@@ -1,0 +1,41 @@
+import { i18n } from 'boot/i18n'
+import { getGlobalLanguage } from 'src/utils/browserUtils'
+
+export const navigationLinks = [
+  {
+    title: 'Home',
+    caption: i18n.global.t('global.title.home.subtitle'),
+    link: '/home',
+    lang: getGlobalLanguage()
+  },
+  {
+    title: 'Workout Builder',
+    caption: 'Build Your Own Workout!',
+    link: '/about',
+    lang: getGlobalLanguage()
+  },
+  {
+    title: i18n.global.t('navigation.aboutus.title'),
+    caption: i18n.global.t('navigation.aboutus.subtitle'),
+    link: '/about',
+    lang: getGlobalLanguage()
+  },
+  {
+    title: i18n.global.t('blog.home.title'),
+    caption: i18n.global.t('blog.home.subtitle'),
+    link: '/blog',
+    lang: getGlobalLanguage()
+  }
+  // {
+  //   title: 'Knowledge Base',
+  //   caption: 'Our library of self found knowledge!',
+  //   icon: 'mdi-bookshelf',
+  //   link: '/knowledge'
+  // }
+  // {
+  //   title: 'Breathing Tool',
+  //   caption: 'Guided breathing with breath speed control and addons!',
+  //   icon: 'mdi-meditation',
+  //   link: '/breath'
+  // }
+]

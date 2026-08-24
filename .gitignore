@@ -1,0 +1,79 @@
+# =========================
+# Temp
+# =========================
+# Local test videos
+frontend/**/*.mp4
+
+
+# =========================
+# OS files
+# =========================
+.DS_Store
+Thumbs.db
+.thumbs.db
+
+
+# =========================
+# Node / Frontend
+# =========================
+frontend/node_modules/
+
+# Quasar generated files
+frontend/.quasar/
+frontend/dist/
+
+
+# =========================
+# Environment / secrets
+# =========================
+.env
+.env.*
+!.env.example
+
+
+# =========================
+# Backend / Maven
+# =========================
+backend/target/
+
+# Keep Maven Wrapper JAR
+!backend/.mvn/wrapper/maven-wrapper.jar
+
+
+# =========================
+# Cordova
+# =========================
+frontend/src-cordova/node_modules/
+frontend/src-cordova/platforms/
+frontend/src-cordova/plugins/
+frontend/src-cordova/www/
+
+
+# =========================
+# Capacitor
+# =========================
+frontend/src-capacitor/node_modules/
+frontend/src-capacitor/www/
+
+
+# =========================
+# Logs
+# =========================
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+
+# =========================
+# IntelliJ IDEA
+# =========================
+.idea/
+*.iml
+*.iws
+*.ipr
+
+
+# =========================
+# VS Code
+# =========================
+.vscode/

@@ -1,0 +1,165 @@
+import { i18n } from 'boot/i18n'
+
+export const ourProjectsData = [
+  {
+    name: i18n.global.t('global.label.general'),
+    info: 'The main projects of the HGC, led by multiple people in the club. Read more on: about us...',
+    img: '../hgc_logo_cut.png',
+    textColor: 'linear-gradient(90deg, #7A4700, brown);',
+    borderColor: 'brown;',
+    content: [
+      {
+        title: 'Human Growth Club - Discord Server',
+        description: 'Our discord server for helping each other grow!',
+        link: 'https://discord.gg/JAwt3BH7gS'
+      }
+    ]
+  },
+  {
+    name: 'Greeen Coach',
+    info: 'Greeen Coach stems from Bavaria Germany and provides coaching on ' +
+      'personal growth and healing practices. He is the creator and maintainer ' +
+      'of the HGC Podcast, YouTube and Instagram channels. He is a founding ' +
+      'member of the HGC and is responsible for starting the human growth ' +
+      'movement (in our community).',
+    img: '../custom/greeen coach.jpg',
+    textColor: 'linear-gradient(90deg, #460, #8C0);',
+    borderColor: '#8C0;',
+    content: [
+      {
+        title: 'The Human Growth Cast (Podcast) on Spotify',
+        description: 'The Human Growth Club Podcast!',
+        link: 'https://open.spotify.com/show/2D7LOQevXUoaucgI4xilfy?si=71c259d5385f46da'
+      },
+      {
+        title: 'Videos About Self Development on YouTube',
+        description: 'Videos about Human Growth!',
+        link: 'https://youtube.com/@HumanGrowthClubHGC-nh9lu'
+      },
+      {
+        title: 'Poetry and Wisdom on Instagram',
+        description: 'Check out my Instagram Page!',
+        link: 'https://www.instagram.com/greeen_coach'
+      }
+    ]
+  },
+  {
+    name: 'Daomi',
+    info: 'Daomi is a musician, software developer and personal growth ' +
+      'enthusiast, based in Germany. He manages the HGC Discord Server and Website. He ' +
+      'also works on projects for the development of the HGC and he would be ' +
+      'really happy if you checked out his music! Thank you!',
+    img: '../custom/daomi-icon.svg',
+    textColor: 'linear-gradient(270deg, orange, darkmagenta);',
+    borderColor: 'orange;',
+    content: [
+      {
+        title: 'Music on Spotify',
+        description: 'Check out my music on Spotify!',
+        link: 'https://open.spotify.com/artist/5ZKVfPvP2IqSSJYsxxAXSY?si=LcdntQZ6QUOHYcANiG4c4g'
+      },
+      {
+        title: 'Music on Youtube',
+        description: 'Check out my music on Youtube Music!',
+        link: 'https://music.youtube.com/channel/UCXl8X20S0HaEYG0DQBmdPqQ'
+      },
+      {
+        title: 'Daomi\'s Website',
+        description: 'Check out my website!',
+        link: 'https://www.daomi.info/'
+      },
+      {
+        title: 'Instagram',
+        description: 'Check out my Instagram channel for music promotions and moments!',
+        link: 'https://www.instagram.com/daomi_music/'
+      },
+      {
+        title: 'Website - The Real Life Game (Task Manager) (Experimental!)',
+        description: 'A video-game in real life!',
+        link: 'https://www.rlgo.info/'
+      }
+    ]
+  }
+]
+
+export const ourProjectsDataDE = [
+  {
+    name: i18n.global.t('global.label.general'),
+    info: 'Die Hauptprojekte des Human Growth Clubs, welche von mehreren ' +
+      'Menschen geführt werden. Lies mehr bei: Über Uns...',
+    img: '../hgc_logo_cut.png',
+    textColor: 'linear-gradient(90deg, #7A4700, brown);',
+    borderColor: 'brown;',
+    content: [
+      {
+        title: 'Der Human Growth Club - Discord Server',
+        description: 'Unser Discord Server über gegenseitige Unterstützung bei persönlichem Wachstum!',
+        link: 'https://discord.gg/JAwt3BH7gS'
+      }
+    ]
+  },
+  {
+    name: 'Greeen Coach',
+    info: 'Greeen Coach stammt aus Bayern, Deutschland und bietet Coaching für ' +
+      'persönliches Wachstum und Heilungspraktiken an. Er ist verantwortlich für ' +
+      'den HGC Podcast, YouTube and Instagram Channel. Er ist ein Gründungsmitglied ' +
+      'des Human Growth Clubs und hat die Wachstumsbewegung (in unserer Gemeinschaft) gestartet.',
+    img: '../custom/greeen coach.jpg',
+    textColor: 'linear-gradient(90deg, #460, #8C0);',
+    borderColor: '#8C0;',
+    content: [
+      {
+        title: 'Der Human Growth Cast (Podcast) auf Spotify',
+        description: 'Der Human Growth Club Podcast!',
+        link: 'https://open.spotify.com/show/2D7LOQevXUoaucgI4xilfy?si=71c259d5385f46da'
+      },
+      {
+        title: 'Videos über persönliche Entwicklung auf YouTube',
+        description: 'Videos über menschliches Wachstum!',
+        link: 'https://youtube.com/@HumanGrowthClubHGC-nh9lu'
+      },
+      {
+        title: 'Poesie und Weisheiten auf Instagram',
+        description: 'Schau dir meinen Instagram Channel an!',
+        link: 'https://www.instagram.com/greeen_coach'
+      }
+    ]
+  },
+  {
+    name: 'Daomi',
+    info: 'Daomi ist ein Musiker, Softwareentwickler und Wachstumsenthusiast aus Deutschland. ' +
+      'Er kümmert sich um den HGC Discord Server und die HGC Website. ' +
+      'Er arbeitet außerdem an verschiedenen Projekten zur Weiterentwicklung des HGCs ' +
+      'und er würde sich riesig freuen, wenn Ihr seine Musik anhören würdet! Vielen Dank!',
+    img: '../custom/daomi-icon.svg',
+    textColor: 'linear-gradient(270deg, orange, darkmagenta);',
+    borderColor: 'orange;',
+    content: [
+      {
+        title: 'Musik auf Spotify',
+        description: 'Es würde mich freuen wenn du meine Musik hörst! Es gibt viele verschiedene Alben! Ich danke dir!',
+        link: 'https://open.spotify.com/artist/5ZKVfPvP2IqSSJYsxxAXSY?si=LcdntQZ6QUOHYcANiG4c4g'
+      },
+      {
+        title: 'Musik auf Youtube',
+        description: 'Es würde mich freuen wenn du meine Musik hörst! Es gibt viele verschiedene Alben! Ich danke dir!',
+        link: 'https://music.youtube.com/channel/UCXl8X20S0HaEYG0DQBmdPqQ'
+      },
+      {
+        title: 'Daomi\'s Webseite',
+        description: 'Schau dir meine Webseite an!',
+        link: 'https://www.daomi.info/'
+      },
+      {
+        title: 'Instagram',
+        description: 'Schau dir meinen Instagram Channel an!',
+        link: 'https://www.instagram.com/daomi_music/'
+      },
+      {
+        title: 'Webseite - Das Lebensspiel (Aufgabenplaner) (Experimentell!)',
+        description: 'Ein Videospiel im echten Leben! (Unfertige Version) (Am besten für temporäre Speicherung benutzt)',
+        link: 'https://www.rlgo.info/'
+      }
+    ]
+  }
+]

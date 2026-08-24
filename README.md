@@ -1,0 +1,46 @@
+# Human Growth Club
+
+
+> A Space To Grow Humans, By Humans!
+
+The official website and digital platform of the **Human Growth Club (HGC)**.
+
+
+## Project
+
+The Human Growth Club is a project focused on personal growth, health, movement, creativity and human connection.
+
+This repository contains the source code for the HGC platform.
+
+### Structure
+
+- `frontend/` — Vue.js / Quasar frontend application
+- `backend/` — Java / Spring Boot backend
+
+## Tech Stack
+
+### Frontend
+- Vue.js
+- Quasar
+- JavaScript
+- npm
+
+### Backend
+- Java
+- Spring Boot
+- Maven
+
+## Development
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+## Author
+
+**Nicolas Müller** — [@Daomi](https://github.com/DaomiOfficial)  
+Human Growth Club

@@ -1,0 +1,63 @@
+{
+  "blog": {
+    "breathwork": {
+      "subtitle": "Lerne den Atem kennen",
+      "title": "Atemübung"
+    },
+    "home": {
+      "subtitle": "Über Wachstum und persönliche Entwicklung",
+      "title": "Wissensdatenbank"
+    },
+    "meditation": {
+      "title": "Meditation"
+    },
+    "nsdr": {
+      "simple": "NSDR",
+      "title": "Schlaflose Tiefenentspannung"
+    },
+    "yoga": {
+      "title": "Yoga"
+    }
+  },
+  "global": {
+    "error": {
+      "imageNotFound": "Bild nicht gefunden"
+    },
+    "label": {
+      "back": "Zurück",
+      "general": "Allgemein",
+      "moreinformation": "Mehr Informationen"
+    },
+    "routing": {
+      "error": "Uups. Diese Seite existiert nicht..."
+    },
+    "title": {
+      "banana": "Bananen",
+      "darkmode": "Nachtmodus",
+      "home": {
+        "subtitle": "Willkommen daheim beim HGC!"
+      },
+      "pages": "Seiten",
+      "projects": "Projekte",
+      "the": "Der",
+      "theHgc": "Der Human Growth Club",
+      "theHgcProjects": "Die Projekte des Human Growth Club",
+      "time": "Zeit",
+      "tools": "Werkzeuge"
+    }
+  },
+  "label": {
+    "itsbananatime": "Es ist Bananenzeit!",
+    "language": {
+      "de": {
+        "notavailable": "Diese Seite ist nicht auf Deutsch verfügbar. Versuchen Sie die Übersetzungsfunktion Ihres Browsers."
+      }
+    }
+  },
+  "navigation": {
+    "aboutus": {
+      "subtitle": "Lerne uns kennen",
+      "title": "Über Uns"
+    }
+  }
+}
