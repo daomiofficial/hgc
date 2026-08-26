@@ -24,10 +24,8 @@
 </template>
 
 <script setup>
-import { storeConfig } from 'stores/storeConfig'
-
 // region VARIABLES
-const StoreConfig = storeConfig()
+
 // endregion
 
 // region PROPS

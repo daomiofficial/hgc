@@ -1,7 +1,6 @@
 import { computed } from 'vue'
 import { storeConfig } from 'stores/storeConfig'
 import { storeChallenges } from 'stores/storeChallenges'
-import { storeBuilder } from 'stores/storeBuilder'
 
 // region VARIABLES
 
@@ -20,7 +19,7 @@ export function setLocalDataToBrowser () {
   if (StoreConfig.value.cookiesAccepted) {
     setLocalStorage({
       StoreConfig: StoreConfig.value.$state,
-      StoreChallenges: StoreChallenges.value.$state,
+      StoreChallenges: StoreChallenges.value.$state
       // StoreBuilder: StoreBuilder.value.$state
     })
   }
