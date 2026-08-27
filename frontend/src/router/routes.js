@@ -11,7 +11,7 @@ const routes = [
       { path: 'blog/breathwork', component: () => import('@/pages/blog/BreathworkIntro.vue') },
       { path: 'blog/nsdr', component: () => import('@/pages/blog/NSDRIntro.vue') },
       { path: 'blog/yoga', component: () => import('@/pages/blog/YogaIntro.vue') },
-      { path: 'blog/meditation', component: () => import('@/pages/blog/MeditationIntro.vue') },
+      { path: 'blog/meditation', component: () => import('@/pages/blog/MeditationIntro.vue') }
     ]
   },
   {
