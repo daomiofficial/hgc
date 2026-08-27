@@ -50,7 +50,7 @@
                 flat
                 bordered
                 class="row q-mt-xs q-px-sm q-py-xs"
-                :class="{ 'bg-primary': element.src === activeVideoSrc }"
+                :class="{ 'bg-primary': element.youtubeId === activeVideoId }"
                 @click="onRowClickEvent(element)"
               >
                 <q-icon
@@ -67,8 +67,46 @@
                   </span>
                 </div>
 
-                <q-tooltip delay="500">
-                  {{ element.src }}
+                <div class="row items-center q-gutter-sm">
+                  <div class="repetition-stepper q-ml-sm" @click.stop>
+                                        <q-input
+                      v-model="element.repetitions"
+                      type="text"
+                      inputmode="numeric"
+                      borderless
+                      dense
+                      class="stepper-input"
+                      @click.stop
+                      @update:model-value="value => element.repetitions = normalizeRepetitions(value)"
+                    />
+
+                    <div class="column">
+                      <q-btn
+                        flat
+                        dense
+                        icon="add"
+                        class="stepper-btn"
+                        @click="element.repetitions = (element.repetitions ?? 1) + 1"
+                      />
+
+                      <q-btn
+                        flat
+                        dense
+                        icon="remove"
+                        class="stepper-btn"
+                        @click="element.repetitions = Math.max(1, (element.repetitions ?? 1) - 1)"
+                      />
+                    </div>
+                  </div>
+
+                  <span>
+                    {{ element.id === lastClickedRow.id ? currentRepetition : 1 }}
+                    / {{ element.repetitions ?? 1 }}
+                  </span>
+                </div>
+
+                <q-tooltip :delay="500">
+                  {{ element.youtubeId }}
                 </q-tooltip>
 
                 <q-space/>
@@ -109,7 +147,7 @@
                 bordered
                 class="row q-mt-xs q-px-sm q-py-xs"
                 @click="onRowClickEvent(element)"
-                :class="{ 'bg-primary': element.src === activeVideoSrc }"
+                :class="{ 'bg-primary': element.youtubeId === activeVideoId }"
               >
                 <q-icon
                   left
@@ -125,8 +163,8 @@
                   </span>
                 </div>
 
-                <q-tooltip delay="500">
-                  {{ element.src }}
+                <q-tooltip :delay="500">
+                  {{ element.youtubeId }}
                 </q-tooltip>
               </q-card>
             </VueDraggable>
@@ -146,27 +184,46 @@
       </div>
     </wrapper-card>
 
-    <!-- Video Section -->
+    <!-- VIDEO PLAYER -->
     <wrapper-card>
       <!--      <iframe-->
       <!--        id="iframe"-->
-      <!--        :src="activeVideoSrc"-->
+      <!--        :src="activeVideoId"-->
       <!--        allowfullscreen-->
       <!--      />-->
-      <video controls id="video" style="width: 100%">
-        <source :src="activeVideoSrc" type="video/mp4">
-      </video>
+      <div
+        id="youtube-player"
+        style="width: 100%; aspect-ratio: 16 / 9"
+      ></div>
     </wrapper-card>
+
+    <!-- SPEED SLIDER -->
+    <div class="q-pa-md">
+      <div class="text-caption">
+        Speed: {{ playbackRate }}x
+      </div>
+
+      <q-slider
+        v-model="playbackRate"
+        :min="0.25"
+        :max="2"
+        :step="0.25"
+        label
+        :label-value="`${playbackRate}x`"
+        @update:model-value="setPlaybackRate"
+      />
+    </div>
   </q-page>
 </template>
 
 <script setup>
 
-import { onMounted, ref } from 'vue'
+import {onMounted, ref} from 'vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
-import { VueDraggable } from 'vue-draggable-plus'
-import { storeBuilder } from '@/stores/storeBuilder'
+import {VueDraggable} from 'vue-draggable-plus'
+import {storeBuilder} from '@/stores/storeBuilder'
+import {videoLibrary as videoLibraryData} from '@/data/videoLibrary'
 
 // region VARIABLES
 
@@ -174,142 +231,45 @@ import { storeBuilder } from '@/stores/storeBuilder'
 // const hgcBuilderStore = storeBuilder
 
 // model
+// Indikatoren
 const enableDrag = ref(true)
 const drag = ref(false)
 const indicatorFirstClick = ref(false)
 const lastClickedRow = ref({})
 
+// Settings
+const playbackRate = ref(1)
+const currentRepetition = ref(1)
+
 const selectOptions = ref(['ALL', 'Breathwork', 'Meditation', 'Mixed'])
 const selection = ref('Breathwork')
+const filterExclusionList = ref([])
 
-const video = ref(null)
+// UI
+let youtubePlayer = null
 
 const videoPlaylist = ref([
   {
     id: 9,
     name: 'Handpan Meditation',
     category: 'Meditation',
-    src: '../builder/Handpan Meditation.mp4'
+    youtubeId: '7oopc1zu72c',
+    playbackRate: 1,
+    repetitions: 1
   }
 ])
-const videoLibrary = ref([
-  { id: 1, name: 'Air Packing', category: 'Breathwork', src: '../builder/Air Packing.mp4' },
-  { id: 3, name: 'Tummo Breathing', category: 'Breathwork', src: '../builder/Tummo Snippet.mp4' },
-  {
-    id: 4,
-    name: 'Tight Bodys (Ext. Breath)',
-    category: 'Mixed',
-    src: '../builder/Tight Bodys Ext. Breath.mp4'
-  },
-  { id: 5, name: 'WHMorning Flow', category: 'Mixed', src: '../builder/WHMorning Flow.mp4' },
-  { id: 6, name: '5-20-10-5 (s)', category: 'Breathwork', src: '../builder/5-20-10-5 (s).mp4' },
-  {
-    id: 7,
-    name: 'Alternated Nostril Breathing',
-    category: 'Breathwork',
-    src: '../builder/Alternated.mp4'
-  },
-  { id: 8, name: 'Box 7-10', category: 'Breathwork', src: '../builder/Box 7-10.mp4' },
-  {
-    id: 10,
-    name: 'Awkward Tabletop Both Sides',
-    category: 'Mixed',
-    src: '../builder/Awkward Tabletop Both Sides.mp4'
-  },
-  {
-    id: 11,
-    name: 'Cat Cow',
-    category: 'Mixed',
-    src: '../builder/Cat Cow.mp4'
-  },
-  {
-    id: 12,
-    name: 'Childs Pose',
-    category: 'Mixed',
-    src: '../builder/Childs Pose.mp4'
-  },
-  {
-    id: 13,
-    name: 'Childs Pose to Down Dog to Squat',
-    category: 'Mixed',
-    src: '../builder/Childs Pose to Down Dog to Squat.mp4'
-  },
-  {
-    id: 14,
-    name: 'Down Dog',
-    category: 'Mixed',
-    src: '../builder/Down Dog.mp4'
-  },
-  {
-    id: 15,
-    name: 'Push Up',
-    category: 'Mixed',
-    src: '../builder/Push Up.mp4'
-  },
-  {
-    id: 16,
-    name: 'Side Plank left',
-    category: 'Mixed',
-    src: '../builder/Side Plank left.mp4'
-  },
-  {
-    id: 17,
-    name: 'Side Plank right',
-    category: 'Mixed',
-    src: '../builder/Side Plank right.mp4'
-  },
-  {
-    id: 18,
-    name: 'Side plank step back left',
-    category: 'Mixed',
-    src: '../builder/Side plank step back left.mp4'
-  },
-  {
-    id: 19,
-    name: 'Side plank step back right',
-    category: 'Mixed',
-    src: '../builder/Side plank step back right.mp4'
-  },
-  {
-    id: 20,
-    name: 'Squat Rest',
-    category: 'Mixed',
-    src: '../builder/Squat Rest.mp4'
-  },
-  {
-    id: 21,
-    name: 'Straddle Forward Fold',
-    category: 'Mixed',
-    src: '../builder/Straddle Forward Fold.mp4'
-  },
-  {
-    id: 22,
-    name: 'Tabletop Side Open Up Both Sides',
-    category: 'Mixed',
-    src: '../builder/Tabletop Side Open Up Both Sides.mp4'
-  }
-])
-const filterExclusionList = ref([])
-const activeVideoSrc = ref(videoPlaylist.value[0].src)
+const activeVideoId = ref(videoPlaylist.value[0].youtubeId)
+const videoLibrary = ref([...videoLibraryData])
+
+// endregion
 
 // region LIFECYCLE HOOKS
 
 /**
  * Load the page data from localStorage once initially
  */
-onMounted(() => {
-  try {
-    video.value = document.getElementById('video')
-  } catch (e) {
-    console.log(e)
-  }
-
-  video.value.addEventListener('ended', () => {
-    if (videoPlaylist.value) {
-      playNextVideo(videoPlaylist.value, lastClickedRow.value)
-    }
-    // reload()
-  }, false)
+onMounted(async () => {
+  await initializeYouTubePlayer()
 
   // add default layout if there is no builder data
   if (!storeBuilder.builderData) {
@@ -326,7 +286,84 @@ onMounted(() => {
 // endregion
 
 // region FUNCTIONS
-function cloneVideo (element) {
+function normalizeRepetitions(value) {
+  const number = parseInt(value, 10)
+
+  if (isNaN(number) || number < 1) {
+    return 1
+  }
+
+  return number
+}
+
+function setPlaybackRate(rate) {
+  const activePlaylistVideo = videoPlaylist.value.find(
+    (video) => video.youtubeId === activeVideoId.value
+  )
+
+  const activeLibraryVideo = videoLibrary.value.find(
+    (video) => video.youtubeId === activeVideoId.value
+  )
+
+  if (activePlaylistVideo) {
+    activePlaylistVideo.playbackRate = rate
+  }
+
+  if (activeLibraryVideo) {
+    activeLibraryVideo.playbackRate = rate
+  }
+
+  youtubePlayer.setPlaybackRate(rate)
+}
+
+function loadYouTubeAPI() {
+  return new Promise((resolve) => {
+    if (window.YT?.Player) {
+      resolve()
+      return
+    }
+
+    const existingScript = document.querySelector(
+      'script[src="https://www.youtube.com/iframe_api"]'
+    )
+
+    if (existingScript) {
+      window.onYouTubeIframeAPIReady = resolve
+      return
+    }
+
+    const script = document.createElement('script')
+    script.src = 'https://www.youtube.com/iframe_api'
+
+    window.onYouTubeIframeAPIReady = resolve
+
+    document.head.appendChild(script)
+  })
+}
+
+async function initializeYouTubePlayer() {
+  await loadYouTubeAPI()
+
+  youtubePlayer = new window.YT.Player('youtube-player', {
+    videoId: activeVideoId.value,
+    playerVars: {
+      controls: 1
+    },
+    events: {
+      onStateChange: onYouTubePlayerStateChange
+    }
+  })
+}
+
+function onYouTubePlayerStateChange(event) {
+  console.log('YouTube player state:', event.data)
+
+  if (event.data === window.YT.PlayerState.ENDED) {
+    playNextVideo(videoPlaylist.value, lastClickedRow.value)
+  }
+}
+
+function cloneVideo(element) {
   return {
     ...element,
     id: crypto.randomUUID()
@@ -336,7 +373,7 @@ function cloneVideo (element) {
 /**
  * Update filter selection
  */
-function updateFilterSelection (modelValue) {
+function updateFilterSelection(modelValue) {
   // push excluded entries back into main list and clear exclusion table
   for (const element of filterExclusionList.value) {
     videoLibrary.value.push(element)
@@ -364,7 +401,7 @@ function updateFilterSelection (modelValue) {
 /**
  * Delete entry from videoPlaylist
  */
-function deleteEntry (element) {
+function deleteEntry(element) {
   videoPlaylist.value = videoPlaylist.value.filter(
     filterElement => filterElement.id !== element.id
   )
@@ -373,40 +410,53 @@ function deleteEntry (element) {
 /**
  *  when clicking on a video in the videoPlaylist table, start the video in the player
  **/
-function onRowClickEvent (row) {
-  // save last clicked row
+function onRowClickEvent(row) {
   lastClickedRow.value = row
-
-  // change first click indicator
   indicatorFirstClick.value = true
 
-  activeVideoSrc.value = (row.src)
+  activeVideoId.value = row.youtubeId
+  playbackRate.value = row.playbackRate ?? 1
+  currentRepetition.value = 1
 
-  video.value.pause()
-  video.value.load()
-  video.value.play()
+  youtubePlayer.loadVideoById(row.youtubeId)
+  youtubePlayer.setPlaybackRate(playbackRate.value)
 }
 
-function playNextVideo (videoPlaylist, row) {
+function playNextVideo(videoPlaylist, row) {
   let rowFromList
+
   if (indicatorFirstClick.value) {
     indicatorFirstClick.value = false
-    // play from clicked video next video in videoPlaylist
     rowFromList = videoPlaylist.find((el) => el.id === row.id)
   } else {
-    // play from currently playing video next video in videoPlaylist
-    rowFromList = videoPlaylist.find((el) => el.src === activeVideoSrc.value)
+    rowFromList = videoPlaylist.find(
+      (el) => el.youtubeId === activeVideoId.value
+    )
   }
 
-  // find video index and get new video src
+  // Aktuelles Video noch einmal abspielen
+  if (currentRepetition.value < (rowFromList.repetitions ?? 1)) {
+    currentRepetition.value++
+
+    youtubePlayer.seekTo(0)
+    youtubePlayer.playVideo()
+    return
+  }
+
+  // Wiederholungen abgeschlossen → nächstes Video
+  currentRepetition.value = 1
+
   const index = videoPlaylist.indexOf(rowFromList)
-  try {
-    activeVideoSrc.value = videoPlaylist[index + 1].src
-    video.value.pause()
-    video.value.load()
-    video.value.play()
-  } catch {
-    video.value.pause()
+  const nextVideo = videoPlaylist[index + 1]
+
+  if (nextVideo) {
+    activeVideoId.value = nextVideo.youtubeId
+    playbackRate.value = nextVideo.playbackRate ?? 1
+
+    youtubePlayer.loadVideoById(nextVideo.youtubeId)
+    youtubePlayer.setPlaybackRate(playbackRate.value)
+  } else {
+    youtubePlayer.pauseVideo()
     console.log('end of playlist')
   }
 }
@@ -414,24 +464,33 @@ function playNextVideo (videoPlaylist, row) {
 // region FUNCTIONS
 
 // region HELPER FUNCTIONS
-/**
- *  translate non embedded url to embedded url
- **/
-// function getId (url) {
-//   const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/
-//   const match = url.match(regExp)
-//
-//   return (match && match[2].length === 11)
-//     ? match[2]
-//     : null
-// }
-//
-// /**
-//  * Updates the browserDB localStorage
-//  */
-// function updateLocalStorage () {
-//   hgcBuilderStore.builderData = videoPlaylist.value
-// }
 
 // endregion HELPER FUNCTIONS
 </script>
+
+<style lang="scss">
+.repetition-stepper {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  //border: 1px solid var(--q-primary);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.stepper-btn {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.stepper-input {
+  width: 32px;
+  //border: none !important;
+  //outline: none !important;
+}
+</style>
