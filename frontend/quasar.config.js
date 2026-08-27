@@ -1,5 +1,3 @@
-/* eslint-env node */
-
 import { configure } from 'quasar/wrappers'
 
 export default configure(function () {
@@ -14,7 +12,7 @@ export default configure(function () {
     ],
 
     extras: [
-      'mdi-v6',
+      'mdi-v7',
       'roboto-font',
       'material-icons',
       'material-icons-outlined'

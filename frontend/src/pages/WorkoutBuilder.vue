@@ -405,7 +405,7 @@ function playNextVideo (videoPlaylist, row) {
     video.value.pause()
     video.value.load()
     video.value.play()
-  } catch (e) {
+  } catch {
     video.value.pause()
     console.log('end of playlist')
   }
