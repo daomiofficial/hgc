@@ -3,7 +3,7 @@ export const videoLibrary = [
     id: 1,
     name: 'Air Packing',
     category: 'Breathwork',
-    youtubeId: 'ZM5Zl7SXDco',
+    youtubeId: 'PPmvh7gBTi0',
     playbackRate: 1,
     repetitions: 1
   },

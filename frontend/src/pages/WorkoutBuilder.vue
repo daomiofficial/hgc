@@ -38,7 +38,7 @@
             <VueDraggable
               v-model="videoPlaylist"
               group="draggable"
-              class="scroll-y q-pr-sm"
+              class="video-list scroll-y q-pr-sm q-mt-xs"
               style="min-height: 30vh; max-height: 40vh"
               :disabled="!enableDrag"
               @start="drag = true"
@@ -49,80 +49,95 @@
                 :key="element.id"
                 flat
                 bordered
-                class="row q-mt-xs q-px-sm q-py-xs"
                 :class="{ 'bg-primary': element.youtubeId === activeVideoId }"
                 @click="onRowClickEvent(element)"
               >
-                <q-icon
-                  left
-                  name="mdi-drag-horizontal-variant"
-                  size="xs"
-                  style="margin-top: auto; margin-bottom: auto"
-                />
+                <!-- VIDEO HEADER -->
+                <div class="row items-center q-px-sm q-pt-xs">
+                  <q-icon
+                    name="mdi-drag-horizontal-variant"
+                    size="xs"
+                  />
 
-                <div style="margin-top: auto; margin-bottom: auto">
-                  {{ element.name }}
-                  <span class="row" style="font-size: 10px">
-                    {{ element.category }}
-                  </span>
+                  <div class="q-ml-sm">
+                    {{ element.name }}
+
+                    <span class="row" style="font-size: 10px">
+                      {{ element.category }}
+                    </span>
+                  </div>
                 </div>
 
-                <div class="row items-center q-gutter-sm">
-                  <div class="repetition-stepper q-ml-sm" @click.stop>
-                                        <q-input
+                <!-- TOOLBAR -->
+                <div class="row items-center justify-end">
+                  <div class="repetition-control" @click.stop>
+                    <q-btn
+                      flat
+                      dense
+                      icon="add"
+                      class="toolbar-btn"
+                      @click="element.repetitions = (element.repetitions ?? 1) + 1"
+                    />
+
+                    <q-input
+                      :model-value="currentRepetition"
+                      type="text"
+                      inputmode="numeric"
+                      maxlength="5"
+                      tabindex="-1"
+                      borderless
+                      dense
+                      readonly
+                      class="reps-display"
+                      @click.stop
+                    />
+
+                    <span class="reps-separator">
+                      /
+                    </span>
+
+                    <q-input
                       v-model="element.repetitions"
                       type="text"
                       inputmode="numeric"
+                      maxlength="5"
                       borderless
                       dense
-                      class="stepper-input"
+                      class="reps-input"
+                      :style="{ width: repetitionWidth(element.repetitions) }"
                       @click.stop
                       @update:model-value="value => element.repetitions = normalizeRepetitions(value)"
                     />
 
-                    <div class="column">
-                      <q-btn
-                        flat
-                        dense
-                        icon="add"
-                        class="stepper-btn"
-                        @click="element.repetitions = (element.repetitions ?? 1) + 1"
-                      />
-
-                      <q-btn
-                        flat
-                        dense
-                        icon="remove"
-                        class="stepper-btn"
-                        @click="element.repetitions = Math.max(1, (element.repetitions ?? 1) - 1)"
-                      />
-                    </div>
+                    <q-btn
+                      flat
+                      dense
+                      icon="remove"
+                      class="toolbar-btn"
+                      @click="element.repetitions = Math.max(1, (element.repetitions ?? 1) - 1)"
+                    />
                   </div>
 
-                  <span>
-                    {{ element.id === lastClickedRow.id ? currentRepetition : 1 }}
-                    / {{ element.repetitions ?? 1 }}
-                  </span>
+                  <q-space/>
+
+                  <q-btn
+                    flat
+                    dense
+                    size="sm"
+                    icon="delete"
+                    class="toolbar-btn"
+                    style="border-radius: 4px 0 0 0 !important;"
+                    @click.stop="deleteEntry(element)"
+                  >
+                    <q-tooltip :delay="500">
+                      {{ $t('global.label.delete.all') }}
+                    </q-tooltip>
+                  </q-btn>
                 </div>
 
                 <q-tooltip :delay="500">
                   {{ element.youtubeId }}
                 </q-tooltip>
-
-                <q-space/>
-
-                <q-btn
-                  flat
-                  round
-                  size="sm"
-                  icon="delete"
-                  style="border: none !important; outline: none;"
-                  @click.stop="deleteEntry(element)"
-                >
-                  <q-tooltip :delay="500">
-                    {{ $t('global.label.delete.all') }}
-                  </q-tooltip>
-                </q-btn>
               </q-card>
             </VueDraggable>
           </div>
@@ -134,7 +149,7 @@
               v-model="videoLibrary"
               :group="{ name: 'draggable', pull: 'clone', put: false }"
               :clone="cloneVideo"
-              class="scroll-y q-pr-sm"
+              class="video-list scroll-y q-pr-sm q-mt-xs"
               style="min-height: 30vh; max-height: 40vh"
               :disabled="!enableDrag"
               @start="drag = true"
@@ -145,7 +160,7 @@
                 :key="element.index"
                 flat
                 bordered
-                class="row q-mt-xs q-px-sm q-py-xs"
+                class="row q-px-sm q-py-xs"
                 @click="onRowClickEvent(element)"
                 :class="{ 'bg-primary': element.youtubeId === activeVideoId }"
               >
@@ -287,13 +302,13 @@ onMounted(async () => {
 
 // region FUNCTIONS
 function normalizeRepetitions(value) {
-  const number = parseInt(value, 10)
+  const number = parseInt(String(value).replace(/\D/g, '').slice(0, 5), 10)
 
   if (isNaN(number) || number < 1) {
     return 1
   }
 
-  return number
+  return Math.min(number, 99999)
 }
 
 function setPlaybackRate(rate) {
@@ -464,21 +479,23 @@ function playNextVideo(videoPlaylist, row) {
 // region FUNCTIONS
 
 // region HELPER FUNCTIONS
+function repetitionWidth(value) {
+  return `calc(${String(value ?? 1).length + 1}ch - 7px)`
+}
 
 // endregion HELPER FUNCTIONS
 </script>
 
 <style lang="scss">
-.repetition-stepper {
+.repetition-control {
   display: flex;
   align-items: center;
   height: 32px;
-  //border: 1px solid var(--q-primary);
   border-radius: 4px;
   overflow: hidden;
 }
 
-.stepper-btn {
+.toolbar-btn {
   width: 30px;
   height: 30px;
   min-height: 30px;
@@ -488,9 +505,56 @@ function playNextVideo(videoPlaylist, row) {
   box-shadow: none !important;
 }
 
-.stepper-input {
+.reps-display {
+  width: 8px;
+  //margin-left: 5px;
+  //margin-right: 2px;
+  text-align: center;
+}
+
+.reps-separator {
+  margin-top: 1px;
+  padding: 0 2px;
+  font-size: 14px;
+  //font-weight: 400;
+}
+
+.reps-input {
   width: 32px;
+  margin-left: 1px;
+  //margin-right: 2px;
+  text-align: center;
   //border: none !important;
   //outline: none !important;
+}
+
+// SCROLLBAR
+.video-list {
+  scrollbar-width: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 2px;
+  padding-top: 2px;
+}
+
+.video-list::-webkit-scrollbar {
+  width: 10px;
+}
+
+.video-list::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 10px;
+}
+
+.video-list::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.6);
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.video-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.9);
 }
 </style>
