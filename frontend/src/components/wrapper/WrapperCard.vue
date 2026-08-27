@@ -18,7 +18,7 @@
 // frameworks
 import { computed } from 'vue'
 // helpers
-import { storeConfig } from 'stores/storeConfig'
+import { storeConfig } from '@/stores/storeConfig'
 
 // >>> Variables <<<
 const StoreConfig = computed(() => storeConfig())

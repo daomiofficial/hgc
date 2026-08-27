@@ -197,16 +197,16 @@
 </template>
 
 <script setup>
-import { storeChallenges } from 'stores/storeChallenges'
+import { storeChallenges } from '@/stores/storeChallenges'
 
-import WrapperCard from 'components/wrapper/WrapperCard.vue'
-import WrapperHeader from 'components/wrapper/WrapperHeader.vue'
-import WrapperHeaderImage from 'components/wrapper/WrapperHeaderImage.vue'
-import WrapperTextBlock from 'components/wrapper/WrapperTextBlock.vue'
-import ButtonInfoDialog from 'components/button/ButtonInfoDialog.vue'
-import WrapperInfoText from 'components/wrapper/WrapperInfoText.vue'
-import WrapperInlineHeader from 'components/wrapper/WrapperInlineHeader.vue'
-import { getGlobalLanguage } from 'src/utils/browserUtils'
+import WrapperCard from '@/components/wrapper/WrapperCard.vue'
+import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
+import WrapperHeaderImage from '@/components/wrapper/WrapperHeaderImage.vue'
+import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
+import ButtonInfoDialog from '@/components/button/ButtonInfoDialog.vue'
+import WrapperInfoText from '@/components/wrapper/WrapperInfoText.vue'
+import WrapperInlineHeader from '@/components/wrapper/WrapperInlineHeader.vue'
+import { getGlobalLanguage } from '@//utils/browserUtils'
 
 const StoreChallenges = storeChallenges()
 </script>

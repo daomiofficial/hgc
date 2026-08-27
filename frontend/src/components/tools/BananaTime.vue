@@ -50,11 +50,11 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { randomChoice } from 'src/utils/mathUtils'
-import { bananaTimes, bananaTimesDE } from 'assets/bananaTimes'
-import { storeConfig } from 'stores/storeConfig'
+import { randomChoice } from '@//utils/mathUtils'
+import { bananaTimes, bananaTimesDE } from '@/assets/bananaTimes'
+import { storeConfig } from '@/stores/storeConfig'
 
-import ConfirmDialog from 'components/dialog/ConfirmDialog.vue'
+import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 
 // PROPS
 defineProps({

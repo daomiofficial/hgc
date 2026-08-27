@@ -19,7 +19,7 @@
 </template>
 
 <script setup>
-import { getGlobalLanguage } from 'src/utils/browserUtils'
+import { getGlobalLanguage } from '@/utils/browserUtils'
 
 defineProps({
   title: { type: String, required: true },

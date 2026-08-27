@@ -1,5 +1,5 @@
-import { i18n } from 'boot/i18n'
-import { getGlobalLanguage } from 'src/utils/browserUtils'
+import { i18n } from '@/boot/i18n'
+import { getGlobalLanguage } from '@/utils/browserUtils'
 
 export const navigationLinks = [
   {

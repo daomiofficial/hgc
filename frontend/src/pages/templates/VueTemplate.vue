@@ -21,11 +21,11 @@
 </template>
 
 <script setup>
-import WrapperCard from 'components/wrapper/WrapperCard.vue'
-import WrapperHeader from 'components/wrapper/WrapperHeader.vue'
-import WrapperInlineHeader from 'components/wrapper/WrapperInlineHeader.vue'
-import WrapperTextBlock from 'components/wrapper/WrapperTextBlock.vue'
-import WrapperHeaderImage from 'components/wrapper/WrapperHeaderImage.vue'
+import WrapperCard from '@/components/wrapper/WrapperCard.vue'
+import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
+import WrapperInlineHeader from '@/components/wrapper/WrapperInlineHeader.vue'
+import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
+import WrapperHeaderImage from '@/components/wrapper/WrapperHeaderImage.vue'
 
 // VARIABLES
 

@@ -11,7 +11,8 @@
         <q-card-section class="row text-left q-pb-none">
           <!-- Button: Enable drag -->
           <q-btn
-            flat dense round
+            flat
+            style="border: none !important; outline: none;"
             :icon="enableDrag ? 'mdi-lock-open-variant-outline' : 'mdi-lock-outline'"
             @click="enableDrag = !enableDrag"
           >
@@ -28,114 +29,113 @@
           />
         </q-card-section>
 
-        <!--        <q-form @submit="submit" class="q-pa-sm q-gutter-sm row">-->
-        <!--          <q-input-->
-        <!--            dense outlined autofocus-->
-        <!--            input-style="text-align: left"-->
-        <!--            class="col"-->
-        <!--            input-class="text-primary text-center"-->
-        <!--            type="url"-->
-        <!--            label="URL *"-->
-        <!--            v-model="urlInput"-->
-        <!--          />-->
-
-        <!--          <q-btn label="Submit" type="submit" color="primary" unelevated outline/>-->
-        <!--        </q-form>-->
-
         <div class="q-pa-sm row q-gutter-sm">
+
+          <!-- VIDEO PLAYLIST -->
           <div class="col">
             Playlist (selected):
             <!--            TODO make draggable area always same size as other side, so pulling in is easier -->
-            <draggable
-              class="scroll-y q-pr-sm" style="min-height: 30vh; max-height: 40vh"
-              :group="'draggable'"
-              v-model="urlsList"
-              item-key="id"
-              @start="drag=true" @end="drag=false"
+            <VueDraggable
+              v-model="videoPlaylist"
+              group="draggable"
+              class="scroll-y q-pr-sm"
+              style="min-height: 30vh; max-height: 40vh"
               :disabled="!enableDrag"
+              @start="drag = true"
+              @end="drag = false"
             >
-              <template #item="{ element }">
-                <q-card
-                  flat bordered
-                  class="row q-mt-xs q-px-sm q-py-xs"
-                  @click="onRowClickEvent(element)"
-                  :class="element.src === activeVideoSrc ? 'bg-primary' : ''"
+              <q-card
+                v-for="element in videoPlaylist"
+                :key="element.id"
+                flat
+                bordered
+                class="row q-mt-xs q-px-sm q-py-xs"
+                :class="{ 'bg-primary': element.src === activeVideoSrc }"
+                @click="onRowClickEvent(element)"
+              >
+                <q-icon
+                  left
+                  name="mdi-drag-horizontal-variant"
+                  size="xs"
+                  style="margin-top: auto; margin-bottom: auto"
+                />
+
+                <div style="margin-top: auto; margin-bottom: auto">
+                  {{ element.name }}
+                  <span class="row" style="font-size: 10px">
+                    {{ element.category }}
+                  </span>
+                </div>
+
+                <q-tooltip delay="500">
+                  {{ element.src }}
+                </q-tooltip>
+
+                <q-space/>
+
+                <q-btn
+                  flat
+                  round
+                  size="sm"
+                  icon="delete"
+                  style="border: none !important; outline: none;"
+                  @click.stop="deleteEntry(element)"
                 >
-                  <q-icon
-                    left
-                    name="mdi-drag-horizontal-variant"
-                    size="xs"
-                    style="margin-top: auto; margin-bottom: auto"
-                  />
-                  <div style="margin-top: auto; margin-bottom: auto">
-                    {{ element.name }}
-                    <span style="font-size: 10px" class="row">{{ element.category }}</span>
-                  </div>
-                  <q-tooltip delay="500">{{ element.src }}</q-tooltip>
-
-                  <q-space/>
-
-                  <!-- Button: Delete -->
-                  <q-btn
-                    flat round
-                    size="sm"
-                    icon="delete"
-                    @click="deleteEntry(element)"
-                  >
-                    <q-tooltip :delay="500">{{ $t('global.label.delete.all') }}</q-tooltip>
-                  </q-btn>
-                </q-card>
-              </template>
-            </draggable>
+                  <q-tooltip :delay="500">
+                    {{ $t('global.label.delete.all') }}
+                  </q-tooltip>
+                </q-btn>
+              </q-card>
+            </VueDraggable>
           </div>
 
+          <!-- VIDEO LIBRARY -->
           <div class="col">
             Library:
-            <!-- :group="{ name: 'draggable', pull: 'clone', put: false }" -->
-            <draggable
-              class="scroll-y q-pr-sm" style="min-height: 30vh; max-height: 40vh"
-              :group="{ name: 'draggable' }"
-              v-model="notWatchingList"
-              item-key="index"
-              @start="drag=true" @end="drag=false"
+            <VueDraggable
+              v-model="videoLibrary"
+              :group="{ name: 'draggable', pull: 'clone', put: false }"
+              :clone="cloneVideo"
+              class="scroll-y q-pr-sm"
+              style="min-height: 30vh; max-height: 40vh"
               :disabled="!enableDrag"
+              @start="drag = true"
+              @end="drag = false"
             >
-              <template #item="{ element }">
-                <q-card
-                  flat bordered
-                  class="row q-mt-xs q-px-sm q-py-xs"
-                  @click="onRowClickEvent(element)"
-                  :class="element.src === activeVideoSrc ? 'bg-primary' : ''"
-                >
-                  <q-icon
-                    left
-                    name="mdi-drag-horizontal-variant"
-                    size="xs"
-                    style="margin-top: auto; margin-bottom: auto"
-                  />
-                  <div style="margin-top: auto; margin-bottom: auto">
-                    {{ element.name }}
-                    <span style="font-size: 10px" class="row">{{ element.category }}</span>
-                  </div>
-                  <q-tooltip delay="500">{{ element.src }}</q-tooltip>
-                  <!--                  <q-space/>-->
-                  <!-- Button: Delete -->
-                  <!--                  <q-btn-->
-                  <!--                    flat round dense-->
-                  <!--                    size="sm"-->
-                  <!--                    icon="delete"-->
-                  <!--                  >-->
-                  <!--                    <q-tooltip :delay="500">{{ $t('global.label.delete.all') }}</q-tooltip>-->
-                  <!--                  </q-btn>-->
-                </q-card>
-              </template>
-            </draggable>
+              <q-card
+                v-for="element in videoLibrary"
+                :key="element.index"
+                flat
+                bordered
+                class="row q-mt-xs q-px-sm q-py-xs"
+                @click="onRowClickEvent(element)"
+                :class="{ 'bg-primary': element.src === activeVideoSrc }"
+              >
+                <q-icon
+                  left
+                  name="mdi-drag-horizontal-variant"
+                  size="xs"
+                  style="margin-top: auto; margin-bottom: auto"
+                />
+
+                <div style="margin-top: auto; margin-bottom: auto">
+                  {{ element.name }}
+                  <span style="font-size: 10px" class="row">
+                    {{ element.category }}
+                  </span>
+                </div>
+
+                <q-tooltip delay="500">
+                  {{ element.src }}
+                </q-tooltip>
+              </q-card>
+            </VueDraggable>
           </div>
 
           <!--          <q-table-->
           <!--            dense flat-->
           <!--            @row-click="onRowClickEvent"-->
-          <!--            :rows="urlsList"-->
+          <!--            :rows="videoPlaylist"-->
           <!--            :columns="columns"-->
           <!--            row-key="id"-->
           <!--            hide-pagination-->
@@ -163,10 +163,10 @@
 <script setup>
 
 import { onMounted, ref } from 'vue'
-import WrapperCard from 'components/wrapper/WrapperCard.vue'
-import WrapperHeader from 'components/wrapper/WrapperHeader.vue'
-import draggable from 'vuedraggable'
-import { storeBuilder } from 'stores/storeBuilder'
+import WrapperCard from '@/components/wrapper/WrapperCard.vue'
+import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
+import { VueDraggable } from 'vue-draggable-plus'
+import { storeBuilder } from '@/stores/storeBuilder'
 
 // region VARIABLES
 
@@ -184,16 +184,7 @@ const selection = ref('Breathwork')
 
 const video = ref(null)
 
-// const urlInput = ref('')
-// const urlModel = ref({})
-// const playlistIndex = ref(0)
-const urlsList = ref([
-  // {
-  //   id: 7,
-  //   name: 'Alternated Nostril Breathing',
-  //   category: 'Breathwork',
-  //   src: '../builder/Alternated.mp4'
-  // },
+const videoPlaylist = ref([
   {
     id: 9,
     name: 'Handpan Meditation',
@@ -201,7 +192,7 @@ const urlsList = ref([
     src: '../builder/Handpan Meditation.mp4'
   }
 ])
-const notWatchingList = ref([
+const videoLibrary = ref([
   { id: 1, name: 'Air Packing', category: 'Breathwork', src: '../builder/Air Packing.mp4' },
   { id: 3, name: 'Tummo Breathing', category: 'Breathwork', src: '../builder/Tummo Snippet.mp4' },
   {
@@ -219,12 +210,6 @@ const notWatchingList = ref([
     src: '../builder/Alternated.mp4'
   },
   { id: 8, name: 'Box 7-10', category: 'Breathwork', src: '../builder/Box 7-10.mp4' },
-  // {
-  //   id: 9,
-  //   name: 'Handpan Meditation',
-  //   category: 'Meditation',
-  //   src: '../builder/Handpan Meditation.mp4'
-  // },
   {
     id: 10,
     name: 'Awkward Tabletop Both Sides',
@@ -305,37 +290,7 @@ const notWatchingList = ref([
   }
 ])
 const filterExclusionList = ref([])
-const activeVideoSrc = ref(urlsList.value[0].src)
-// const columns = ref([
-//   // left upper corner main separator field
-//   {
-//     name: 'name',
-//     required: true,
-//     label: 'Name',
-//     align: 'left',
-//     field: row => row.name,
-//     format: val => `${val}`,
-//     sortable: true,
-//     style: 'width: 10px',
-//     headerStyle: 'width: 10px;'
-//   },
-//   // column fields
-//   { name: 'thumbnail', align: 'center', label: 'Thumbnail', field: 'thumbnail' }
-// ])
-
-// IFRAME
-// const iframe = document.getElementById('iframe')
-
-// player.on('play', function () {
-//   alert('You have played the video')
-// })
-// player.on('ended', function () {
-//   alert('Video play completed')
-// })
-
-// player.getVideoTitle().then(function (title) {
-//   console.log('title:', title)
-// })
+const activeVideoSrc = ref(videoPlaylist.value[0].src)
 
 // region LIFECYCLE HOOKS
 
@@ -350,8 +305,8 @@ onMounted(() => {
   }
 
   video.value.addEventListener('ended', () => {
-    if (urlsList.value) {
-      playNextVideo(urlsList.value, lastClickedRow.value)
+    if (videoPlaylist.value) {
+      playNextVideo(videoPlaylist.value, lastClickedRow.value)
     }
     // reload()
   }, false)
@@ -360,7 +315,7 @@ onMounted(() => {
   if (!storeBuilder.builderData) {
     storeBuilder.builderData = []
   } else {
-    urlsList.value = storeBuilder.builderData
+    videoPlaylist.value = storeBuilder.builderData
   }
 
   if (selection.value) {
@@ -371,18 +326,25 @@ onMounted(() => {
 // endregion
 
 // region FUNCTIONS
+function cloneVideo (element) {
+  return {
+    ...element,
+    id: crypto.randomUUID()
+  }
+}
+
 /**
  * Update filter selection
  */
 function updateFilterSelection (modelValue) {
   // push excluded entries back into main list and clear exclusion table
   for (const element of filterExclusionList.value) {
-    notWatchingList.value.push(element)
+    videoLibrary.value.push(element)
   }
   filterExclusionList.value = []
 
   // push element of filtered category to exclusion table (don't delete)
-  for (const element of notWatchingList.value) {
+  for (const element of videoLibrary.value) {
     if (modelValue === 'ALL') {
       // keep all entries
     } else {
@@ -392,37 +354,24 @@ function updateFilterSelection (modelValue) {
         filterExclusionList.value.push(element)
       }
 
-      // after items have been sucessfully saved in exclusion list, delete entries from urlsList
-      notWatchingList.value = notWatchingList.value.filter((element) => element.category === modelValue)
+      // after items have been sucessfully saved in exclusion list, delete entries from videoPlaylist
+      videoLibrary.value = videoLibrary.value.filter(
+        (element) => element.category === modelValue)
     }
   }
 }
 
 /**
- * Delete entry from urlsList
+ * Delete entry from videoPlaylist
  */
 function deleteEntry (element) {
-  if (urlsList.value.length > 1) {
-    urlsList.value = urlsList.value.filter((filterElement) => filterElement.id === element.id)
-  } else {
-    urlsList.value = []
-  }
+  videoPlaylist.value = videoPlaylist.value.filter(
+    filterElement => filterElement.id !== element.id
+  )
 }
 
 /**
- *  submit a video url to the builder
- **/
-// function submit () {
-//   // TODO NEED A function to check if video url is already there and it deletes duplicates.
-//   urlModel.value = {}
-//   urlModel.value = { name: urlInput.value }
-//   urlsList.value.push(urlModel.value)
-//
-//   // updateLocalStorage()
-// }
-
-/**
- *  when clicking on a video in the playlist table, start the video in the player
+ *  when clicking on a video in the videoPlaylist table, start the video in the player
  **/
 function onRowClickEvent (row) {
   // save last clicked row
@@ -431,22 +380,6 @@ function onRowClickEvent (row) {
   // change first click indicator
   indicatorFirstClick.value = true
 
-  // // get video element
-  // try {
-  //   video.value = document.getElementById('video')
-  //
-  //   video.value.addEventListener('ended', () => {
-  //     if (urlsList.value && lastClickedRow.value) {
-  //       playNextVideo(urlsList.value, lastClickedRow.value)
-  //     }
-  //   }, false)
-  // } catch (e) {
-  //   console.log(e)
-  // }
-
-  // const videoId = getId(rowValue.name)
-  // activeVideoSrc.value = ('//www.youtube.com/embed/' + videoId + '?autoplay=1')
-
   activeVideoSrc.value = (row.src)
 
   video.value.pause()
@@ -454,21 +387,21 @@ function onRowClickEvent (row) {
   video.value.play()
 }
 
-function playNextVideo (urlsList, row) {
-  let rowFromList = ''
+function playNextVideo (videoPlaylist, row) {
+  let rowFromList
   if (indicatorFirstClick.value) {
     indicatorFirstClick.value = false
-    // play from clicked video next video in playlist
-    rowFromList = urlsList.find((el) => el.id === row.id)
+    // play from clicked video next video in videoPlaylist
+    rowFromList = videoPlaylist.find((el) => el.id === row.id)
   } else {
-    // play from currently playing video next video in playlist
-    rowFromList = urlsList.find((el) => el.src === activeVideoSrc.value)
+    // play from currently playing video next video in videoPlaylist
+    rowFromList = videoPlaylist.find((el) => el.src === activeVideoSrc.value)
   }
 
   // find video index and get new video src
-  const index = urlsList.indexOf(rowFromList)
+  const index = videoPlaylist.indexOf(rowFromList)
   try {
-    activeVideoSrc.value = urlsList[index + 1].src
+    activeVideoSrc.value = videoPlaylist[index + 1].src
     video.value.pause()
     video.value.load()
     video.value.play()
@@ -497,7 +430,7 @@ function playNextVideo (urlsList, row) {
 //  * Updates the browserDB localStorage
 //  */
 // function updateLocalStorage () {
-//   hgcBuilderStore.builderData = urlsList.value
+//   hgcBuilderStore.builderData = videoPlaylist.value
 // }
 
 // endregion HELPER FUNCTIONS

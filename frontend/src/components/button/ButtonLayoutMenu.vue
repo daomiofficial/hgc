@@ -54,11 +54,11 @@
 <script setup>
 import { ref } from 'vue'
 
-import { storeConfig } from 'stores/storeConfig'
-import { navigationLinks } from 'assets/navigationLinks'
+import { storeConfig } from '@/stores/storeConfig'
+import { navigationLinks } from '@/assets/navigationLinks'
 
-import LinkButton from 'components/drawer/LinkButton.vue'
-import BananaTime from 'components/tools/BananaTime.vue'
+import LinkButton from '@/components/drawer/LinkButton.vue'
+import BananaTime from '@/components/tools/BananaTime.vue'
 
 // VARIABLES
 const StoreConfig = storeConfig()

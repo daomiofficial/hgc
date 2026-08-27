@@ -31,7 +31,7 @@
 </template>
 
 <script setup>
-import YoutubeShowcase from 'components/youtube/YoutubeShowcase.vue'
-import WrapperInlineHeader from 'components/wrapper/WrapperInlineHeader.vue'
-import WrapperTextBlock from 'components/wrapper/WrapperTextBlock.vue'
+import YoutubeShowcase from '@/components/youtube/YoutubeShowcase.vue'
+import WrapperInlineHeader from '@/components/wrapper/WrapperInlineHeader.vue'
+import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 </script>

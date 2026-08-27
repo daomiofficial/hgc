@@ -1,6 +1,6 @@
 import { computed } from 'vue'
-import { storeConfig } from 'stores/storeConfig'
-import { storeChallenges } from 'stores/storeChallenges'
+import { storeConfig } from '@/stores/storeConfig'
+import { storeChallenges } from '@/stores/storeChallenges'
 
 // region VARIABLES
 

@@ -37,8 +37,8 @@
 
 <script setup>
 // >>> Imports <<<
-import LinkToYoutubeChannel from 'components/youtube/LinkToYoutubeChannel.vue'
-import YoutubeVideo from 'components/youtube/YoutubeVideo.vue'
+import LinkToYoutubeChannel from '@/components/youtube/LinkToYoutubeChannel.vue'
+import YoutubeVideo from '@/components/youtube/YoutubeVideo.vue'
 
 // >>> Info Sources <<<
 // embed recent youtube video:

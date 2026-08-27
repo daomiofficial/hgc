@@ -35,7 +35,7 @@
 </template>
 
 <script setup>
-import { storeConfig } from 'stores/storeConfig'
+import { storeConfig } from '@/stores/storeConfig'
 
 // PROPS
 defineProps({

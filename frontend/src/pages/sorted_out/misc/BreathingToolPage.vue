@@ -91,7 +91,7 @@
 <script>
 import { defineComponent, ref, watch } from 'vue'
 
-import { storeConfig } from 'stores/storeConfig'
+import { storeConfig } from '@/stores/storeConfig'
 
 export default defineComponent({
   name: 'BreathingTool',

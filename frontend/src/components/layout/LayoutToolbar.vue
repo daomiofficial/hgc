@@ -46,9 +46,9 @@
 </template>
 
 <script setup>
-import ButtonLayoutLink from 'components/button/ButtonLayoutLink.vue'
-import BananaTime from 'components/tools/BananaTime.vue'
-import ButtonHome from 'components/button/ButtonHome.vue'
+import ButtonLayoutLink from '@/components/button/ButtonLayoutLink.vue'
+import BananaTime from '@/components/tools/BananaTime.vue'
+import ButtonHome from '@/components/button/ButtonHome.vue'
 </script>
 
 <style>

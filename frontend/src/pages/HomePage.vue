@@ -99,12 +99,12 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 
-import { ourProjectsData, ourProjectsDataDE } from 'assets/OurProjectsData'
+import { ourProjectsData, ourProjectsDataDE } from '@/assets/OurProjectsData'
 
-import WrapperHeader from 'components/wrapper/WrapperHeader.vue'
-import WrapperCard from 'components/wrapper/WrapperCard.vue'
-import ConfirmDialog from 'components/dialog/ConfirmDialog.vue'
-import WrapperTextBlock from 'components/wrapper/WrapperTextBlock.vue'
+import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
+import WrapperCard from '@/components/wrapper/WrapperCard.vue'
+import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
+import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 
 // region VARIABLES
 

@@ -12,5 +12,5 @@
 </template>
 
 <script setup>
-import ButtonLayoutLink from 'components/button/ButtonLayoutLink.vue'
+import ButtonLayoutLink from '@/components/button/ButtonLayoutLink.vue'
 </script>

@@ -20,7 +20,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { storeConfig } from 'stores/storeConfig'
+import { storeConfig } from '@/stores/storeConfig'
 
 // >>> Variables <<<
 const StoreConfig = computed(() => storeConfig())

@@ -19,12 +19,12 @@
 import { onMounted, watch } from 'vue'
 import { Dark } from 'quasar'
 
-import { storeConfig } from 'stores/storeConfig'
-import { storeChallenges } from 'stores/storeChallenges'
-import { setBrowserDataToLocal, setLocalDataToBrowser } from 'src/utils/browserUtils'
+import { storeConfig } from '@/stores/storeConfig'
+import { storeChallenges } from '@/stores/storeChallenges'
+import { setBrowserDataToLocal, setLocalDataToBrowser } from '@//utils/browserUtils'
 
-import LayoutHeader from 'components/layout/LayoutHeader.vue'
-import ConfirmCookiesDialog from 'components/dialog/confirmCookiesDialog.vue'
+import LayoutHeader from '@/components/layout/LayoutHeader.vue'
+import ConfirmCookiesDialog from '@/components/dialog/confirmCookiesDialog.vue'
 
 // region VARIABLES
 

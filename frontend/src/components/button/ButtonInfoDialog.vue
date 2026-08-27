@@ -21,7 +21,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import ConfirmDialog from 'components/dialog/ConfirmDialog.vue'
+import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 
 const show = ref(false)
 </script>
