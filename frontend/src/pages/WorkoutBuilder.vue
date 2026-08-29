@@ -49,7 +49,7 @@
             :key="template.id"
             clickable
             :class="{'active-template': workoutBuilderStore.workoutId === template.id}"
-            @click="editTemplate(template)"
+            @click="selectTemplate(template)"
           >
             <q-item-section>
               {{ template.name }}
@@ -234,7 +234,19 @@
 
           <!-- VIDEO LIBRARY -->
           <div class="col">
-            Library:
+            <div class="row items-center">
+              <span>Library:</span>
+
+              <q-space/>
+
+              <q-btn
+                flat
+                dense
+                icon="settings"
+                label="Manage"
+                @click="showVideoLibraryDialog = true"
+              />
+            </div>
             <VueDraggable
               v-model="videoLibrary"
               :group="{ name: 'draggable', pull: 'clone', put: false }"
@@ -247,7 +259,7 @@
             >
               <q-card
                 v-for="element in videoLibrary"
-                :key="element.index"
+                :key="element.id"
                 flat
                 bordered
                 class="row q-px-sm q-py-xs"
@@ -318,11 +330,51 @@
         @update:model-value="setPlaybackRate"
       />
     </div>
+
+    <!-- UNSAVED CHANGES DIALOG -->
+    <q-dialog v-model="showUnsavedChangesDialog">
+      <q-card style="width: 450px; max-width: 90vw;">
+        <q-card-section>
+          <div class="text-h6">
+            Unsaved Changes
+          </div>
+        </q-card-section>
+
+        <q-card-section>
+          You have unsaved changes in this workout.
+          What would you like to do?
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn
+            flat
+            label="Cancel"
+            @click="cancelSelectTemplate"
+          />
+
+          <q-btn
+            flat
+            label="Discard"
+            @click="discardAndSelectTemplate"
+          />
+
+          <q-btn
+            color="primary"
+            label="Save Changes"
+            @click="saveAndSelectTemplate"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- VIDEO LIBRARY DIALOG -->
+    <VideoLibraryDialog
+      v-model="showVideoLibraryDialog"
+    />
   </q-page>
 </template>
 
 <script setup>
-
 import {computed, onMounted, ref} from 'vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -331,6 +383,8 @@ import {VueDraggable} from 'vue-draggable-plus'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {useStoreWorkoutTemplates} from '@/stores/workout/storeWorkoutTemplates'
+
+import VideoLibraryDialog from '@/components/workout/VideoLibraryDialog.vue'
 
 // region VARIABLES
 
@@ -348,11 +402,13 @@ const enableDrag = ref(true)
 const drag = ref(false)
 const indicatorFirstClick = ref(false)
 const lastClickedRow = ref({})
+const showVideoLibraryDialog = ref(false)
+const showUnsavedChangesDialog = ref(false)
+const pendingTemplate = ref(null)
 
 // Settings
 const playbackRate = ref(1)
 const currentRepetition = ref(1)
-
 const selectOptions = ref(['ALL', 'Breathwork', 'Meditation', 'Mixed'])
 const selection = ref('Breathwork')
 
@@ -409,6 +465,45 @@ onMounted(async () => {
 // endregion
 
 // region FUNCTIONS
+function saveAndSelectTemplate() {
+  onSaveTemplate()
+
+  const template = pendingTemplate.value
+
+  pendingTemplate.value = null
+  showUnsavedChangesDialog.value = false
+
+  if (template) {
+    editTemplate(template)
+  }
+}
+
+function discardAndSelectTemplate() {
+  const template = pendingTemplate.value
+
+  pendingTemplate.value = null
+  showUnsavedChangesDialog.value = false
+
+  if (template) {
+    editTemplate(template)
+  }
+}
+
+function cancelSelectTemplate() {
+  pendingTemplate.value = null
+  showUnsavedChangesDialog.value = false
+}
+
+function selectTemplate(template) {
+  if (workoutBuilderStore.hasUnsavedChanges) {
+    pendingTemplate.value = template
+    showUnsavedChangesDialog.value = true
+    return
+  }
+
+  editTemplate(template)
+}
+
 function editTemplate(template) {
   workoutBuilderStore.setWorkoutId(template.id)
   workoutBuilderStore.setWorkoutName(template.name)
@@ -420,6 +515,8 @@ function editTemplate(template) {
     }))
   )
 
+  workoutBuilderStore.createSnapshot()
+
   activeVideoId.value =
     workoutBuilderStore.playlist[0]?.youtubeId ?? null
 
@@ -430,7 +527,7 @@ function editTemplate(template) {
 
     playbackRate.value = video.playbackRate ?? 1
 
-    youtubePlayer.loadVideoById(activeVideoId.value)
+    youtubePlayer.cueVideoById(activeVideoId.value)
     youtubePlayer.setPlaybackRate(playbackRate.value)
   }
 }
@@ -483,6 +580,8 @@ function onSaveTemplate() {
       ...templateData
     })
 
+    workoutBuilderStore.createSnapshot()
+
     console.log('Template updated:', workoutBuilderStore.workoutId)
     return
   }
@@ -494,6 +593,7 @@ function onSaveTemplate() {
     workoutTemplatesStore.templates.at(-1)
 
   workoutBuilderStore.setWorkoutId(newTemplate.id)
+  workoutBuilderStore.createSnapshot()
 
   console.log('Template created:', newTemplate.id)
 }

@@ -1,4 +1,4 @@
-import { defineStore } from 'pinia'
+import {defineStore} from 'pinia'
 
 const STORAGE_KEY = 'workoutBuilder'
 
@@ -10,7 +10,14 @@ export const useStoreWorkoutBuilder = defineStore(
 
       if (saved) {
         try {
-          return JSON.parse(saved)
+          const state = JSON.parse(saved)
+
+          return {
+            workoutId: state.workoutId ?? null,
+            workoutName: state.workoutName ?? '',
+            playlist: state.playlist ?? [],
+            savedSnapshot: state.savedSnapshot ?? null
+          }
         } catch (error) {
           console.error('Failed to load workout builder:', error)
         }
@@ -19,7 +26,20 @@ export const useStoreWorkoutBuilder = defineStore(
       return {
         workoutId: null,
         workoutName: '',
-        playlist: []
+        playlist: [],
+        savedSnapshot: null
+      }
+    },
+
+    getters: {
+      hasUnsavedChanges: (state) => {
+        const currentState = {
+          workoutId: state.workoutId,
+          workoutName: state.workoutName,
+          playlist: state.playlist
+        }
+
+        return JSON.stringify(currentState) !== state.savedSnapshot
       }
     },
 
@@ -30,9 +50,20 @@ export const useStoreWorkoutBuilder = defineStore(
           JSON.stringify({
             workoutId: this.workoutId,
             workoutName: this.workoutName,
-            playlist: this.playlist
+            playlist: this.playlist,
+            savedSnapshot: this.savedSnapshot
           })
         )
+      },
+
+      createSnapshot() {
+        const currentState = {
+          workoutId: this.workoutId,
+          workoutName: this.workoutName,
+          playlist: this.playlist
+        }
+
+        this.savedSnapshot = JSON.stringify(currentState)
       },
 
       setWorkoutId(id) {
@@ -93,6 +124,7 @@ export const useStoreWorkoutBuilder = defineStore(
         this.workoutName = ''
         this.playlist = []
 
+        this.createSnapshot()
         this.saveToStorage()
       }
     }
