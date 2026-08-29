@@ -29,6 +29,7 @@
           clearable
           placeholder="Search videos..."
           class="col"
+          @clear="search = ''"
         >
           <template #prepend>
             <q-icon name="search" />
@@ -137,8 +138,8 @@
         <q-input
           v-model="videoForm.youtubeId"
           outlined
-          label="YouTube ID"
-          hint="Example: dQw4w9WgXcQ"
+          label="YouTube URL or ID"
+          hint="Paste a YouTube link or video ID"
         />
 
         <q-select
@@ -213,6 +214,7 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
+import { Notify } from 'quasar'
 import { useStoreVideoLibrary } from '@/stores/workout/storeVideoLibrary'
 import { useStoreWorkoutTemplates } from '@/stores/workout/storeWorkoutTemplates'
 
@@ -238,9 +240,12 @@ const deleteDialogVisible = ref(false)
 const videoToDelete = ref(null)
 
 const categoryOptions = [
+  'Mixed',
+  'Calisthenics',
+  'Yoga',
   'Breathwork',
   'Meditation',
-  'Mixed'
+  'Music'
 ]
 
 const videoForm = reactive({
@@ -255,18 +260,30 @@ const dialogVisible = computed({
 })
 
 const filteredVideos = computed(() => {
-  const query = search.value
-  .trim()
-  .toLowerCase()
+  const query = search.value.trim().toLowerCase()
 
   if (!query) {
     return storeVideoLibrary.videos
   }
 
+  const youtubeId = extractYouTubeId(search.value)
+
+  // Fallback: find an 11-character YouTube ID anywhere in the search text
+  const partialYoutubeId =
+    search.value.match(/[a-zA-Z0-9_-]{11}/)?.[0] ?? null
+
   return storeVideoLibrary.videos.filter(video =>
     video.name.toLowerCase().includes(query) ||
     video.category.toLowerCase().includes(query) ||
-    video.youtubeId.toLowerCase().includes(query)
+    video.youtubeId.toLowerCase().includes(query) ||
+    (
+      youtubeId &&
+      video.youtubeId.toLowerCase() === youtubeId.toLowerCase()
+    ) ||
+    (
+      partialYoutubeId &&
+      video.youtubeId.toLowerCase() === partialYoutubeId.toLowerCase()
+    )
   )
 })
 
@@ -335,30 +352,129 @@ function closeVideoDialog() {
   editingVideo.value = null
 }
 
+function extractYouTubeId(value) {
+  const input = value.trim()
+
+  // Direct YouTube ID
+  if (/^[a-zA-Z0-9_-]{11}$/.test(input)) {
+    return input
+  }
+
+  try {
+    const url = new URL(
+      input.startsWith('http')
+        ? input
+        : `https://${input}`
+    )
+
+    const hostname = url.hostname.toLowerCase()
+
+    // youtu.be/VIDEO_ID
+    if (hostname === 'youtu.be') {
+      return url.pathname
+      .split('/')
+      .filter(Boolean)[0] || null
+    }
+
+    // youtube.com/...
+    if (
+      hostname === 'youtube.com' ||
+      hostname === 'www.youtube.com' ||
+      hostname === 'm.youtube.com'
+    ) {
+      // ?v=VIDEO_ID
+      const videoId = url.searchParams.get('v')
+
+      if (videoId) {
+        return videoId
+      }
+
+      // /shorts/VIDEO_ID
+      // /embed/VIDEO_ID
+      // /live/VIDEO_ID
+      const pathParts = url.pathname
+      .split('/')
+      .filter(Boolean)
+
+      const supportedPaths = [
+        'shorts',
+        'embed',
+        'live'
+      ]
+
+      if (
+        supportedPaths.includes(pathParts[0])
+      ) {
+        return pathParts[1] || null
+      }
+    }
+  } catch {
+    return null
+  }
+
+  return null
+}
+
 function saveVideo() {
-  if (
-    !videoForm.name.trim() ||
-    !videoForm.youtubeId.trim()
-  ) {
+  const youtubeId = extractYouTubeId(
+    videoForm.youtubeId
+  )
+
+  if (!videoForm.name.trim()) {
+    Notify.create({
+      type: 'negative',
+      message: 'Please enter a video name.'
+    })
+    return
+  }
+
+  if (!youtubeId) {
+    Notify.create({
+      type: 'negative',
+      message: 'Please enter a valid YouTube URL or video ID.'
+    })
+    return
+  }
+
+  // Prevent duplicate YouTube videos
+  const existingVideo = storeVideoLibrary.videos.find(
+    video =>
+      video.youtubeId === youtubeId &&
+      video.id !== editingVideo.value?.id
+  )
+
+  if (existingVideo) {
+    Notify.create({
+      type: 'warning',
+      message: 'This video is already in your library.'
+    })
     return
   }
 
   if (editingVideo.value) {
-    // Existing video → update
     storeVideoLibrary.updateVideo({
       ...editingVideo.value,
       name: videoForm.name.trim(),
-      youtubeId: videoForm.youtubeId.trim(),
+      youtubeId,
       category: videoForm.category
     })
+
+    Notify.create({
+      type: 'positive',
+      message: 'Video updated successfully.'
+    })
   } else {
-    // New video → create
     storeVideoLibrary.addVideo({
       name: videoForm.name.trim(),
-      youtubeId: videoForm.youtubeId.trim(),
+      youtubeId,
       category: videoForm.category,
       playbackRate: 1,
       repetitions: 1
+    })
+
+    Notify.create({
+      type: 'positive',
+      message: 'Video added to library.'
     })
   }
 

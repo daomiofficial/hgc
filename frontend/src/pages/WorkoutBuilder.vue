@@ -108,12 +108,23 @@
 
           <q-space/>
 
-          <q-select
-            dense
-            outlined
-            v-model="selection"
-            :options="selectOptions"
-          />
+          <div class="row q-gutter-sm">
+            <q-select
+              dense
+              outlined
+              v-model="selection"
+              :options="categoryOptions"
+              label="Category"
+            />
+
+            <q-select
+              dense
+              outlined
+              v-model="sortSelection"
+              :options="sortOptions"
+              label="Sort by"
+            />
+          </div>
         </q-card-section>
 
         <div class="q-pa-sm row q-gutter-sm">
@@ -130,6 +141,7 @@
               :disabled="!enableDrag"
               @start="drag = true"
               @end="drag = false"
+              @add="onLibraryVideoAdded"
             >
               <q-card
                 v-for="element in videoPlaylist"
@@ -375,7 +387,7 @@
 </template>
 
 <script setup>
-import {computed, onMounted, ref} from 'vue'
+import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import {VueDraggable} from 'vue-draggable-plus'
@@ -405,12 +417,36 @@ const lastClickedRow = ref({})
 const showVideoLibraryDialog = ref(false)
 const showUnsavedChangesDialog = ref(false)
 const pendingTemplate = ref(null)
+const fullscreenScrollPosition = ref(0)
+const lastScrollPosition = ref(0)
 
 // Settings
 const playbackRate = ref(1)
 const currentRepetition = ref(1)
-const selectOptions = ref(['ALL', 'Breathwork', 'Meditation', 'Mixed'])
-const selection = ref('Breathwork')
+const categoryOptions = ref([
+  'ALL',
+  'Mixed',
+  'Calisthenics',
+  'Yoga',
+  'Breathwork',
+  'Meditation',
+  'Music'])
+
+const sortOptions = [
+  'Recently added',
+  'Name A–Z',
+  'Last used'
+]
+
+const selection = computed({
+  get: () => storeVideoLibrary.selectedCategory,
+  set: value => storeVideoLibrary.setSelectedCategory(value)
+})
+
+const sortSelection = computed({
+  get: () => storeVideoLibrary.selectedSort,
+  set: value => storeVideoLibrary.setSelectedSort(value)
+})
 
 // UI
 let youtubePlayer = null
@@ -421,14 +457,37 @@ const videoPlaylist = computed({
 })
 
 const activeVideoId = ref(videoPlaylist.value[0]?.youtubeId ?? null)
+
 const videoLibrary = computed(() => {
-  if (selection.value === 'ALL') {
-    return storeVideoLibrary.videos
+  let videos = [...storeVideoLibrary.videos]
+
+  // Category filter
+  if (selection.value !== 'ALL') {
+    videos = videos.filter(
+      video => video.category === selection.value
+    )
   }
 
-  return storeVideoLibrary.videos.filter(
-    video => video.category === selection.value
-  )
+  // Sorting
+  if (sortSelection.value === 'Recently added') {
+    videos.sort(
+      (a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)
+    )
+  }
+
+  if (sortSelection.value === 'Name A–Z') {
+    videos.sort((a, b) =>
+      a.name.localeCompare(b.name)
+    )
+  }
+
+  if (sortSelection.value === 'Last used') {
+    videos.sort(
+      (a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0)
+    )
+  }
+
+  return videos
 })
 
 // endregion
@@ -439,6 +498,8 @@ const videoLibrary = computed(() => {
  * Initial setup loading phase
  */
 onMounted(async () => {
+  window.addEventListener('scroll', rememberScrollPosition)
+  document.addEventListener('fullscreenchange', handleFullscreenChange)
 
   // Default playlist if store is empty
   if (workoutBuilderStore.playlist.length === 0) {
@@ -454,7 +515,9 @@ onMounted(async () => {
   }
 
   // Set initial active video
-  activeVideoId.value = videoPlaylist.value[0]?.youtubeId ?? null
+  const firstVideo = videoPlaylist.value[0]
+  activeVideoId.value = firstVideo?.youtubeId ?? null
+  playbackRate.value = firstVideo?.playbackRate ?? 1
 
   // Initialize YouTube only after activeVideoId exists
   if (activeVideoId.value) {
@@ -462,9 +525,33 @@ onMounted(async () => {
   }
 })
 
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', rememberScrollPosition)
+  document.removeEventListener('fullscreenchange', handleFullscreenChange)
+})
+
 // endregion
 
 // region FUNCTIONS
+function handleFullscreenChange() {
+  if (document.fullscreenElement) {
+    return
+  }
+
+  requestAnimationFrame(() => {
+    window.scrollTo({
+      top: lastScrollPosition.value,
+      behavior: 'instant'
+    })
+  })
+}
+
+function rememberScrollPosition() {
+  if (!document.fullscreenElement) {
+    lastScrollPosition.value = window.scrollY
+  }
+}
+
 function saveAndSelectTemplate() {
   onSaveTemplate()
 
@@ -673,7 +760,18 @@ function onYouTubePlayerStateChange(event) {
 function cloneVideo(element) {
   return {
     ...element,
-    id: crypto.randomUUID()
+    id: crypto.randomUUID(),
+    libraryId: element.id
+  }
+}
+
+function onLibraryVideoAdded(event) {
+  const video = videoPlaylist.value[event.newIndex]
+
+  if (video?.libraryId) {
+    storeVideoLibrary.markVideoAsUsed(video.libraryId)
+
+    delete video.libraryId
   }
 }
 

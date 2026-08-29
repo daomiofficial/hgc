@@ -11,8 +11,22 @@ export const useStoreVideoLibrary = defineStore(
 
       if (saved) {
         try {
+          const state = JSON.parse(saved)
+
+          // Backwards compatibility:
+          // Previously localStorage contained only the video array.
+          if (Array.isArray(state)) {
+            return {
+              videos: state,
+              selectedCategory: 'ALL',
+              selectedSort: 'Recently added'
+            }
+          }
+
           return {
-            videos: JSON.parse(saved)
+            videos: state.videos ?? [],
+            selectedCategory: state.selectedCategory ?? 'ALL',
+            selectedSort: state.selectedSort ?? 'Recently added'
           }
         } catch (error) {
           console.error(
@@ -24,16 +38,15 @@ export const useStoreVideoLibrary = defineStore(
 
       const videos = dataVideoLibrary.map(video => ({
         ...video,
-        id: crypto.randomUUID()
+        id: crypto.randomUUID(),
+        createdAt: Date.now(),
+        lastUsedAt: null
       }))
 
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(videos)
-      )
-
       return {
-        videos
+        videos,
+        selectedCategory: 'ALL',
+        selectedSort: 'Recently added'
       }
     },
 
@@ -41,14 +54,30 @@ export const useStoreVideoLibrary = defineStore(
       saveToStorage() {
         localStorage.setItem(
           STORAGE_KEY,
-          JSON.stringify(this.videos)
+          JSON.stringify({
+            videos: this.videos,
+            selectedCategory: this.selectedCategory,
+            selectedSort: this.selectedSort
+          })
         )
       },
 
+      setSelectedCategory(category) {
+        this.selectedCategory = category
+        this.saveToStorage()
+      },
+
+      setSelectedSort(sort) {
+        this.selectedSort = sort
+        this.saveToStorage()
+      },
+
       addVideo(video) {
-        this.videos.push({
+        this.videos.unshift({
           ...video,
-          id: crypto.randomUUID()
+          id: crypto.randomUUID(),
+          createdAt: Date.now(),
+          lastUsedAt: null
         })
 
         this.saveToStorage()
@@ -75,6 +104,17 @@ export const useStoreVideoLibrary = defineStore(
         )
 
         this.saveToStorage()
+      },
+
+      markVideoAsUsed(id) {
+        const video = this.videos.find(
+          video => video.id === id
+        )
+
+        if (video) {
+          video.lastUsedAt = Date.now()
+          this.saveToStorage()
+        }
       },
 
       clearLibrary() {
