@@ -1,32 +1,12 @@
 <template>
-  <!-- region button bananatime -->
-  <q-btn
-    flat dense stretch
-    class="row q-px-md"
-    :class="navigationDrawerSpecific ? 'full-width' : ''"
-    @click="generateBananaTime()"
-  >
-    <q-img
-      class="q-mr-sm"
-      style="width: 50px;"
-      :style="StoreConfig.darkmodeActive ? 'filter: invert(95%)' : ''"
-      src="/custom/monkey.png"
-    />
-
-    <span class="layout-header-text q-my-auto">{{ $t('global.title.banana') }}<br>{{ $t('global.title.time') }}?</span>
-  </q-btn>
-  <!-- endregion -->
-
-  <!-- region dialog bananatime -->
-  <ConfirmDialog
-    :visible="visible"
-    @update:visible="visible = !visible"
-    @onOkEvent="visible = !visible"
-    disable-close-event
-  >
-    <div class="row q-pa-sm">
-      <q-space/>
-
+  <div>
+    <!-- region button bananatime -->
+    <q-btn
+      flat dense stretch
+      class="row q-px-md"
+      :class="navigationDrawerSpecific ? 'full-width' : ''"
+      @click="generateBananaTime()"
+    >
       <q-img
         class="q-mr-sm"
         style="width: 50px;"
@@ -34,25 +14,51 @@
         src="/custom/monkey.png"
       />
 
-      <span class="layout-header-text q-my-auto">{{ $t('global.title.banana') }}<br>{{ $t('global.title.time') }}?</span>
+      <span class="layout-header-text q-my-auto">{{ $t('global.title.banana') }}<br>{{
+          $t('global.title.time')
+        }}?</span>
+    </q-btn>
+    <!-- endregion -->
 
-      <q-space/>
-    </div>
+    <!-- region dialog bananatime -->
+    <ConfirmDialog
+      :visible="visible"
+      @update:visible="visible = !visible"
+      @onOkEvent="visible = !visible"
+      disable-close-event
+    >
+      <div class="row q-pa-sm">
+        <q-space/>
 
-    <q-separator/>
+        <q-img
+          class="q-mr-sm"
+          style="width: 50px;"
+          :style="StoreConfig.darkmodeActive ? 'filter: invert(95%)' : ''"
+          src="/custom/monkey.png"
+        />
 
-    <div class="q-pa-md">{{ bananaTimeText }}</div>
-  </ConfirmDialog>
+        <span class="layout-header-text q-my-auto">{{ $t('global.title.banana') }}<br>{{
+            $t('global.title.time')
+          }}?</span>
+
+        <q-space/>
+      </div>
+
+      <q-separator/>
+
+      <div class="q-pa-md">{{ bananaTimeText }}</div>
+    </ConfirmDialog>
+  </div>
   <!-- endregion -->
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import {ref} from 'vue'
+import {useI18n} from 'vue-i18n'
 
-import { randomChoice } from '@//utils/mathUtils'
-import { bananaTimes, bananaTimesDE } from '@/assets/bananaTimes'
-import { storeConfig } from '@/stores/storeConfig'
+import {randomChoice} from '@//utils/mathUtils'
+import {bananaTimes, bananaTimesDE} from '@/assets/bananaTimes'
+import {storeConfig} from '@/stores/storeConfig'
 
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 
@@ -74,7 +80,7 @@ const bananaTimeText = ref(i18n.t('label.itsbananatime'))
 /**
  * Generate a random banana time
  */
-function generateBananaTime () {
+function generateBananaTime() {
   // show dialog
   visible.value = !visible.value
 

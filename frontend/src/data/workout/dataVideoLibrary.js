@@ -1,4 +1,12 @@
-export const videoLibrary = [
+export const dataVideoLibrary = [
+  {
+    id: 9,
+    name: 'Handpan Meditation',
+    category: 'Meditation',
+    youtubeId: '7oopc1zu72c',
+    playbackRate: 1,
+    repetitions: 1
+  },
   {
     id: 1,
     name: 'Air Packing',

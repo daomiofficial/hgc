@@ -6,6 +6,92 @@
     <wrapper-card>
       <wrapper-header :title="'Workout Builder'"/>
 
+      <!-- TEMPLATES -->
+      <q-card-section class="row items-center q-pb-none">
+        <q-input
+          v-model="workoutBuilderStore.workoutName"
+          label="Workout Name"
+          outlined
+          dense
+          class="col"
+        />
+
+        <q-btn
+          color="primary"
+          label="Save"
+          class="q-ml-sm"
+          @click="onSaveTemplate"
+        />
+
+        <q-btn
+          flat
+          label="New"
+          class="q-ml-sm"
+          @click="newWorkout"
+        />
+      </q-card-section>
+
+      <q-card-section
+        v-if="workoutTemplatesStore.templates.length"
+        class="q-pt-none"
+      >
+        <div class="text-caption q-mb-xs">
+          Saved Templates
+        </div>
+
+        <q-list
+          :key="$q.dark.isActive"
+          bordered
+          separator
+        >
+          <q-item
+            v-for="template in workoutTemplatesStore.templates"
+            :key="template.id"
+            clickable
+            :class="{'active-template': workoutBuilderStore.workoutId === template.id}"
+            @click="editTemplate(template)"
+          >
+            <q-item-section>
+              {{ template.name }}
+            </q-item-section>
+
+            <q-item-section side>
+              {{ template.playlist.length }} videos
+            </q-item-section>
+
+            <q-item-section side>
+              <q-btn
+                flat
+                dense
+                round
+                style="border: 0 !important;"
+                icon="content_copy"
+                @click.stop="duplicateTemplate(template)"
+              >
+                <q-tooltip>
+                  Duplicate template
+                </q-tooltip>
+              </q-btn>
+            </q-item-section>
+
+            <q-item-section side>
+              <q-btn
+                flat
+                dense
+                round
+                style="border: 0 !important;"
+                icon="delete"
+                @click.stop="deleteTemplate(template.id)"
+              >
+                <q-tooltip>
+                  Delete template
+                </q-tooltip>
+              </q-btn>
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-card-section>
+
       <div class="q-pa-sm">
         <!-- SECTION: Header -->
         <q-card-section class="row text-left q-pb-none">
@@ -23,9 +109,10 @@
           <q-space/>
 
           <q-select
-            dense outlined
-            v-model="selection" :options="selectOptions"
-            @update:model-value="(val) => updateFilterSelection(val)"
+            dense
+            outlined
+            v-model="selection"
+            :options="selectOptions"
           />
         </q-card-section>
 
@@ -76,7 +163,8 @@
                       dense
                       icon="add"
                       class="toolbar-btn"
-                      @click="element.repetitions = (element.repetitions ?? 1) + 1"
+                      @click="workoutBuilderStore.updateVideo(element.id,
+                        { repetitions: (element.repetitions ?? 1) + 1 })"
                     />
 
                     <q-input
@@ -106,7 +194,8 @@
                       class="reps-input"
                       :style="{ width: repetitionWidth(element.repetitions) }"
                       @click.stop
-                      @update:model-value="value => element.repetitions = normalizeRepetitions(value)"
+                      @update:model-value="value => workoutBuilderStore.updateVideo(element.id,
+                        { repetitions: normalizeRepetitions(value) })"
                     />
 
                     <q-btn
@@ -114,7 +203,8 @@
                       dense
                       icon="remove"
                       class="toolbar-btn"
-                      @click="element.repetitions = Math.max(1, (element.repetitions ?? 1) - 1)"
+                      @click="workoutBuilderStore.updateVideo(element.id,
+                        { repetitions: Math.max(1, (element.repetitions ?? 1) - 1) })"
                     />
                   </div>
 
@@ -233,19 +323,26 @@
 
 <script setup>
 
-import {onMounted, ref} from 'vue'
+import {computed, onMounted, ref} from 'vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import {VueDraggable} from 'vue-draggable-plus'
-import {storeBuilder} from '@/stores/storeBuilder'
-import {videoLibrary as videoLibraryData} from '@/data/videoLibrary'
+
+import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
+import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
+import {useStoreWorkoutTemplates} from '@/stores/workout/storeWorkoutTemplates'
 
 // region VARIABLES
 
 // framework
-// const hgcBuilderStore = storeBuilder
+// const hgcBuilderStore = storeWorkoutBuilder
 
 // model
+// data
+const storeVideoLibrary = useStoreVideoLibrary()
+const workoutBuilderStore = useStoreWorkoutBuilder()
+const workoutTemplatesStore = useStoreWorkoutTemplates()
+
 // Indikatoren
 const enableDrag = ref(true)
 const drag = ref(false)
@@ -258,49 +355,149 @@ const currentRepetition = ref(1)
 
 const selectOptions = ref(['ALL', 'Breathwork', 'Meditation', 'Mixed'])
 const selection = ref('Breathwork')
-const filterExclusionList = ref([])
 
 // UI
 let youtubePlayer = null
 
-const videoPlaylist = ref([
-  {
-    id: 9,
-    name: 'Handpan Meditation',
-    category: 'Meditation',
-    youtubeId: '7oopc1zu72c',
-    playbackRate: 1,
-    repetitions: 1
+const videoPlaylist = computed({
+  get: () => workoutBuilderStore.playlist,
+  set: (value) => workoutBuilderStore.setPlaylist(value)
+})
+
+const activeVideoId = ref(videoPlaylist.value[0]?.youtubeId ?? null)
+const videoLibrary = computed(() => {
+  if (selection.value === 'ALL') {
+    return storeVideoLibrary.videos
   }
-])
-const activeVideoId = ref(videoPlaylist.value[0].youtubeId)
-const videoLibrary = ref([...videoLibraryData])
+
+  return storeVideoLibrary.videos.filter(
+    video => video.category === selection.value
+  )
+})
 
 // endregion
 
 // region LIFECYCLE HOOKS
 
 /**
- * Load the page data from localStorage once initially
+ * Initial setup loading phase
  */
 onMounted(async () => {
-  await initializeYouTubePlayer()
 
-  // add default layout if there is no builder data
-  if (!storeBuilder.builderData) {
-    storeBuilder.builderData = []
-  } else {
-    videoPlaylist.value = storeBuilder.builderData
+  // Default playlist if store is empty
+  if (workoutBuilderStore.playlist.length === 0) {
+    const firstVideo = storeVideoLibrary.videos[0]
+
+    if (firstVideo) {
+      workoutBuilderStore.addVideo({
+        ...firstVideo,
+        playbackRate: 1,
+        repetitions: 1
+      })
+    }
   }
 
-  if (selection.value) {
-    updateFilterSelection(selection.value)
+  // Set initial active video
+  activeVideoId.value = videoPlaylist.value[0]?.youtubeId ?? null
+
+  // Initialize YouTube only after activeVideoId exists
+  if (activeVideoId.value) {
+    await initializeYouTubePlayer()
   }
 })
 
 // endregion
 
 // region FUNCTIONS
+function editTemplate(template) {
+  workoutBuilderStore.setWorkoutId(template.id)
+  workoutBuilderStore.setWorkoutName(template.name)
+
+  workoutBuilderStore.setPlaylist(
+    template.playlist.map(video => ({
+      ...video,
+      id: crypto.randomUUID()
+    }))
+  )
+
+  activeVideoId.value =
+    workoutBuilderStore.playlist[0]?.youtubeId ?? null
+
+  currentRepetition.value = 1
+
+  if (activeVideoId.value && youtubePlayer) {
+    const video = workoutBuilderStore.playlist[0]
+
+    playbackRate.value = video.playbackRate ?? 1
+
+    youtubePlayer.loadVideoById(activeVideoId.value)
+    youtubePlayer.setPlaybackRate(playbackRate.value)
+  }
+}
+
+function duplicateTemplate(template) {
+  workoutTemplatesStore.duplicateTemplate(template)
+
+  const newTemplate =
+    workoutTemplatesStore.templates.at(-1)
+
+  editTemplate(newTemplate)
+}
+
+function newWorkout() {
+  workoutBuilderStore.newWorkout()
+
+  activeVideoId.value = null
+  currentRepetition.value = 1
+  playbackRate.value = 1
+
+  youtubePlayer?.stopVideo()
+}
+
+function deleteTemplate(id) {
+  workoutTemplatesStore.deleteTemplate(id)
+}
+
+function onSaveTemplate() {
+  if (!workoutBuilderStore.workoutName?.trim()) {
+    return
+  }
+
+  const templateData = {
+    name: workoutBuilderStore.workoutName.trim(),
+    description: '',
+    playlist: videoPlaylist.value.map(video => ({
+      id: video.id,
+      name: video.name,
+      category: video.category,
+      youtubeId: video.youtubeId,
+      playbackRate: video.playbackRate ?? 1,
+      repetitions: video.repetitions ?? 1
+    }))
+  }
+
+  // Existing template → update
+  if (workoutBuilderStore.workoutId) {
+    workoutTemplatesStore.updateTemplate({
+      id: workoutBuilderStore.workoutId,
+      ...templateData
+    })
+
+    console.log('Template updated:', workoutBuilderStore.workoutId)
+    return
+  }
+
+  // New template → create
+  workoutTemplatesStore.addTemplate(templateData)
+
+  const newTemplate =
+    workoutTemplatesStore.templates.at(-1)
+
+  workoutBuilderStore.setWorkoutId(newTemplate.id)
+
+  console.log('Template created:', newTemplate.id)
+}
+
 function normalizeRepetitions(value) {
   const number = parseInt(String(value).replace(/\D/g, '').slice(0, 5), 10)
 
@@ -313,22 +510,17 @@ function normalizeRepetitions(value) {
 
 function setPlaybackRate(rate) {
   const activePlaylistVideo = videoPlaylist.value.find(
-    (video) => video.youtubeId === activeVideoId.value
-  )
-
-  const activeLibraryVideo = videoLibrary.value.find(
-    (video) => video.youtubeId === activeVideoId.value
+    video => video.youtubeId === activeVideoId.value
   )
 
   if (activePlaylistVideo) {
-    activePlaylistVideo.playbackRate = rate
+    workoutBuilderStore.updateVideo(
+      activePlaylistVideo.id,
+      {playbackRate: rate}
+    )
   }
 
-  if (activeLibraryVideo) {
-    activeLibraryVideo.playbackRate = rate
-  }
-
-  youtubePlayer.setPlaybackRate(rate)
+  youtubePlayer?.setPlaybackRate(rate)
 }
 
 function loadYouTubeAPI() {
@@ -386,40 +578,10 @@ function cloneVideo(element) {
 }
 
 /**
- * Update filter selection
- */
-function updateFilterSelection(modelValue) {
-  // push excluded entries back into main list and clear exclusion table
-  for (const element of filterExclusionList.value) {
-    videoLibrary.value.push(element)
-  }
-  filterExclusionList.value = []
-
-  // push element of filtered category to exclusion table (don't delete)
-  for (const element of videoLibrary.value) {
-    if (modelValue === 'ALL') {
-      // keep all entries
-    } else {
-      if (element.category === modelValue) {
-        // keep entry
-      } else {
-        filterExclusionList.value.push(element)
-      }
-
-      // after items have been sucessfully saved in exclusion list, delete entries from videoPlaylist
-      videoLibrary.value = videoLibrary.value.filter(
-        (element) => element.category === modelValue)
-    }
-  }
-}
-
-/**
  * Delete entry from videoPlaylist
  */
 function deleteEntry(element) {
-  videoPlaylist.value = videoPlaylist.value.filter(
-    filterElement => filterElement.id !== element.id
-  )
+  workoutBuilderStore.removeVideo(element.id)
 }
 
 /**
@@ -487,6 +649,10 @@ function repetitionWidth(value) {
 </script>
 
 <style lang="scss">
+.active-template {
+  border-left: 3px solid var(--q-primary);
+}
+
 .repetition-control {
   display: flex;
   align-items: center;

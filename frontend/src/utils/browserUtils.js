@@ -6,7 +6,7 @@ import { storeChallenges } from '@/stores/storeChallenges'
 
 const StoreConfig = computed(() => storeConfig())
 const StoreChallenges = computed(() => storeChallenges())
-// const StoreBuilder = computed(() => storeBuilder())
+// const StoreBuilder = computed(() => storeWorkoutBuilder())
 
 // endregion
 
