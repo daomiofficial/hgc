@@ -298,32 +298,33 @@
               </q-card>
             </VueDraggable>
           </div>
-
-          <!--          <q-table-->
-          <!--            dense flat-->
-          <!--            @row-click="onRowClickEvent"-->
-          <!--            :rows="videoPlaylist"-->
-          <!--            :columns="columns"-->
-          <!--            row-key="id"-->
-          <!--            hide-pagination-->
-          <!--            hide-header-->
-          <!--            hide-no-data-->
-          <!--          />-->
         </div>
       </div>
     </wrapper-card>
 
     <!-- VIDEO PLAYER -->
     <wrapper-card>
-      <!--      <iframe-->
-      <!--        id="iframe"-->
-      <!--        :src="activeVideoId"-->
-      <!--        allowfullscreen-->
-      <!--      />-->
       <div
-        id="youtube-player"
-        style="width: 100%; aspect-ratio: 16 / 9"
-      ></div>
+        ref="youtubeContainer"
+        class="youtube-container"
+      >
+        <div id="youtube-player"></div>
+
+        <div class="repetition-overlay">
+          <span>{{ currentRepetition }} / {{ activeVideoRepetitions }}</span>
+
+          <q-btn
+            flat
+            round
+            dense
+            icon="fullscreen"
+            class="fullscreen-btn"
+            @click="toggleFullscreen"
+          >
+            <q-tooltip>Fullscreen</q-tooltip>
+          </q-btn>
+        </div>
+      </div>
     </wrapper-card>
 
     <!-- SPEED SLIDER -->
@@ -412,13 +413,11 @@ const workoutTemplatesStore = useStoreWorkoutTemplates()
 // Indikatoren
 const enableDrag = ref(true)
 const drag = ref(false)
-const indicatorFirstClick = ref(false)
-const lastClickedRow = ref({})
 const showVideoLibraryDialog = ref(false)
 const showUnsavedChangesDialog = ref(false)
 const pendingTemplate = ref(null)
-const fullscreenScrollPosition = ref(0)
 const lastScrollPosition = ref(0)
+const youtubeContainer = ref(null)
 
 // Settings
 const playbackRate = ref(1)
@@ -457,6 +456,14 @@ const videoPlaylist = computed({
 })
 
 const activeVideoId = ref(videoPlaylist.value[0]?.youtubeId ?? null)
+
+const activeVideoRepetitions = computed(() => {
+  const video = videoPlaylist.value.find(
+    video => video.youtubeId === activeVideoId.value
+  )
+
+  return video?.repetitions ?? 1
+})
 
 const videoLibrary = computed(() => {
   let videos = [...storeVideoLibrary.videos]
@@ -528,11 +535,26 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', rememberScrollPosition)
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
+
+  youtubePlayer?.destroy()
+  youtubePlayer = null
 })
 
 // endregion
 
 // region FUNCTIONS
+async function toggleFullscreen() {
+  if (!youtubeContainer.value) {
+    return
+  }
+
+  if (document.fullscreenElement) {
+    await document.exitFullscreen()
+  } else {
+    await youtubeContainer.value.requestFullscreen()
+  }
+}
+
 function handleFullscreenChange() {
   if (document.fullscreenElement) {
     return
@@ -741,7 +763,11 @@ async function initializeYouTubePlayer() {
   youtubePlayer = new window.YT.Player('youtube-player', {
     videoId: activeVideoId.value,
     playerVars: {
-      controls: 1
+      controls: 0,
+      fs: 0,
+      rel: 0,
+      iv_load_policy: 3,
+      disablekb: 1
     },
     events: {
       onStateChange: onYouTubePlayerStateChange
@@ -750,10 +776,8 @@ async function initializeYouTubePlayer() {
 }
 
 function onYouTubePlayerStateChange(event) {
-  console.log('YouTube player state:', event.data)
-
   if (event.data === window.YT.PlayerState.ENDED) {
-    playNextVideo(videoPlaylist.value, lastClickedRow.value)
+    playNextVideo()
   }
 }
 
@@ -786,9 +810,6 @@ function deleteEntry(element) {
  *  when clicking on a video in the videoPlaylist table, start the video in the player
  **/
 function onRowClickEvent(row) {
-  lastClickedRow.value = row
-  indicatorFirstClick.value = true
-
   activeVideoId.value = row.youtubeId
   playbackRate.value = row.playbackRate ?? 1
   currentRepetition.value = 1
@@ -797,32 +818,33 @@ function onRowClickEvent(row) {
   youtubePlayer.setPlaybackRate(playbackRate.value)
 }
 
-function playNextVideo(videoPlaylist, row) {
-  let rowFromList
+function playNextVideo() {
+  const currentVideo = videoPlaylist.value.find(
+    video => video.youtubeId === activeVideoId.value
+  )
 
-  if (indicatorFirstClick.value) {
-    indicatorFirstClick.value = false
-    rowFromList = videoPlaylist.find((el) => el.id === row.id)
-  } else {
-    rowFromList = videoPlaylist.find(
-      (el) => el.youtubeId === activeVideoId.value
-    )
+  if (!currentVideo) {
+    console.error('Current video not found in playlist')
+    return
   }
 
-  // Aktuelles Video noch einmal abspielen
-  if (currentRepetition.value < (rowFromList.repetitions ?? 1)) {
+  const repetitions = currentVideo.repetitions ?? 1
+
+  // Noch Wiederholungen übrig
+  if (currentRepetition.value < repetitions) {
     currentRepetition.value++
 
     youtubePlayer.seekTo(0)
     youtubePlayer.playVideo()
+
     return
   }
 
-  // Wiederholungen abgeschlossen → nächstes Video
+  // Wiederholungen abgeschlossen
   currentRepetition.value = 1
 
-  const index = videoPlaylist.indexOf(rowFromList)
-  const nextVideo = videoPlaylist[index + 1]
+  const index = videoPlaylist.value.indexOf(currentVideo)
+  const nextVideo = videoPlaylist.value[index + 1]
 
   if (nextVideo) {
     activeVideoId.value = nextVideo.youtubeId
@@ -920,5 +942,68 @@ function repetitionWidth(value) {
 
 .video-list::-webkit-scrollbar-thumb:hover {
   background: rgba(128, 128, 128, 0.9);
+}
+
+// YOUTUBE CONTAINER
+.youtube-container {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: black;
+}
+
+.youtube-container #youtube-player {
+  width: 100%;
+  height: 100%;
+}
+
+.repetition-overlay {
+  position: absolute;
+  right: 20px;
+  bottom: 30px;
+
+  z-index: 20;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  color: white;
+  font-size: 32px;
+  font-weight: bold;
+
+  text-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.9),
+    0 0 10px rgba(0, 0, 0, 0.8);
+
+  pointer-events: none;
+}
+
+.youtube-container:fullscreen .repetition-overlay {
+  font-size: 48px;
+  right: 40px;
+  bottom: 40px;
+}
+
+.fullscreen-btn {
+  color: white;
+  background: rgba(0, 0, 0, 0.45);
+
+  pointer-events: auto;
+}
+
+.youtube-container:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.youtube-container:fullscreen #youtube-player {
+  width: 100%;
+  height: 100%;
 }
 </style>
