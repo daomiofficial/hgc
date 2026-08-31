@@ -18,6 +18,7 @@ export const useStoreVideoLibrary = defineStore(
           if (Array.isArray(state)) {
             return {
               videos: state,
+              selectedType: 'ALL',
               selectedCategory: 'ALL',
               selectedSort: 'Recently added'
             }
@@ -25,6 +26,7 @@ export const useStoreVideoLibrary = defineStore(
 
           return {
             videos: state.videos ?? [],
+            selectedType: state.selectedType ?? 'ALL',
             selectedCategory: state.selectedCategory ?? 'ALL',
             selectedSort: state.selectedSort ?? 'Recently added'
           }
@@ -45,6 +47,7 @@ export const useStoreVideoLibrary = defineStore(
 
       return {
         videos,
+        selectedType: 'ALL',
         selectedCategory: 'ALL',
         selectedSort: 'Recently added'
       }
@@ -56,10 +59,16 @@ export const useStoreVideoLibrary = defineStore(
           STORAGE_KEY,
           JSON.stringify({
             videos: this.videos,
+            selectedType: this.selectedType,
             selectedCategory: this.selectedCategory,
             selectedSort: this.selectedSort
           })
         )
+      },
+
+      setSelectedType(type) {
+        this.selectedType = type
+        this.saveToStorage()
       },
 
       setSelectedCategory(category) {

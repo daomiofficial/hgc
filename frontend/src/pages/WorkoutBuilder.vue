@@ -95,20 +95,21 @@
       <div class="q-pa-sm">
         <!-- SECTION: Header -->
         <q-card-section class="row text-left q-pb-none">
-          <!-- Button: Enable drag -->
-          <q-btn
-            flat
-            style="border: none !important; outline: none;"
-            :icon="enableDrag ? 'mdi-lock-open-variant-outline' : 'mdi-lock-outline'"
-            @click="enableDrag = !enableDrag"
-          >
-            <q-tooltip v-if="enableDrag" :delay="300">{{ $t('module.quest.lock.open') }}</q-tooltip>
-            <q-tooltip v-else :delay="300">{{ $t('module.quest.lock.close') }}</q-tooltip>
-          </q-btn>
-
           <q-space/>
 
           <div class="row q-gutter-sm">
+            <q-select
+              dense
+              outlined
+              v-model="typeSelection"
+              :options="typeOptions"
+              option-label="label"
+              option-value="value"
+              emit-value
+              map-options
+              label="Type"
+            />
+
             <q-select
               dense
               outlined
@@ -131,7 +132,28 @@
 
           <!-- VIDEO PLAYLIST -->
           <div class="col">
-            Playlist (selected):
+            <div class="row items-center">
+              <span>Playlist (selected):</span>
+
+              <q-space/>
+
+              <!-- Button: Enable drag -->
+              <!-- style="border: none !important; outline: none;" -->
+              <q-btn
+                flat
+                dense
+                class="q-mr-sm q-pr-sm"
+                label="Lock"
+                :icon="enableDrag ? 'mdi-lock-open-variant-outline' : 'mdi-lock-outline'"
+                @click="enableDrag = !enableDrag"
+              >
+                <q-tooltip v-if="enableDrag" :delay="300">{{
+                    $t('module.quest.lock.open')
+                  }}
+                </q-tooltip>
+                <q-tooltip v-else :delay="300">{{ $t('module.quest.lock.close') }}</q-tooltip>
+              </q-btn>
+            </div>
             <!--            TODO make draggable area always same size as other side, so pulling in is easier -->
             <VueDraggable
               v-model="videoPlaylist"
@@ -223,6 +245,7 @@
                   <q-space/>
 
                   <q-btn
+                    v-if="enableDrag"
                     flat
                     dense
                     size="sm"
@@ -254,6 +277,7 @@
               <q-btn
                 flat
                 dense
+                class="q-mr-sm q-pr-sm"
                 icon="settings"
                 label="Manage"
                 @click="showVideoLibraryDialog = true"
@@ -422,20 +446,32 @@ const youtubeContainer = ref(null)
 // Settings
 const playbackRate = ref(1)
 const currentRepetition = ref(1)
-const categoryOptions = ref([
+
+const typeOptions = [
+  {label: 'ALL', value: 'ALL'},
+  {label: 'Bits', value: 'bit'},
+  {label: 'Videos', value: 'video'}
+]
+
+const categoryOptions = [
   'ALL',
   'Mixed',
   'Calisthenics',
   'Yoga',
   'Breathwork',
   'Meditation',
-  'Music'])
+  'Music']
 
 const sortOptions = [
   'Recently added',
   'Name A–Z',
   'Last used'
 ]
+
+const typeSelection = computed({
+  get: () => storeVideoLibrary.selectedType,
+  set: value => storeVideoLibrary.setSelectedType(value)
+})
 
 const selection = computed({
   get: () => storeVideoLibrary.selectedCategory,
@@ -467,6 +503,13 @@ const activeVideoRepetitions = computed(() => {
 
 const videoLibrary = computed(() => {
   let videos = [...storeVideoLibrary.videos]
+
+  // Type filter
+  if (typeSelection.value !== 'ALL') {
+    videos = videos.filter(
+      video => video.type === typeSelection.value
+    )
+  }
 
   // Category filter
   if (selection.value !== 'ALL') {
@@ -675,6 +718,7 @@ function onSaveTemplate() {
     playlist: videoPlaylist.value.map(video => ({
       id: video.id,
       name: video.name,
+      type: video.type,
       category: video.category,
       youtubeId: video.youtubeId,
       playbackRate: video.playbackRate ?? 1,
@@ -763,7 +807,7 @@ async function initializeYouTubePlayer() {
   youtubePlayer = new window.YT.Player('youtube-player', {
     videoId: activeVideoId.value,
     playerVars: {
-      controls: 0,
+      controls: 1,
       fs: 0,
       rel: 0,
       iv_load_policy: 3,
@@ -972,9 +1016,8 @@ function repetitionWidth(value) {
   font-size: 32px;
   font-weight: bold;
 
-  text-shadow:
-    0 2px 4px rgba(0, 0, 0, 0.9),
-    0 0 10px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9),
+  0 0 10px rgba(0, 0, 0, 0.8);
 
   pointer-events: none;
 }
