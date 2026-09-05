@@ -1,20 +1,20 @@
-import { i18n } from '@/boot/i18n'
+// import { i18n } from '@/boot/i18n'
 
 export const ourProjectsData = [
-  {
-    name: i18n.global.t('global.label.general'),
-    info: 'The main projects of the HGC, led by multiple people in the club. Read more on: about us...',
-    img: '../hgc_logo_cut.png',
-    textColor: 'linear-gradient(90deg, #7A4700, brown);',
-    borderColor: 'brown;',
-    content: [
-      {
-        title: 'Human Growth Club - Discord Server',
-        description: 'Our discord server for helping each other grow!',
-        link: 'https://discord.gg/JAwt3BH7gS'
-      }
-    ]
-  },
+  // {
+  //   name: i18n.global.t('global.label.general'),
+  //   info: 'The main projects of the HGC, led by multiple people in the club. Read more on: about us...',
+  //   img: '../hgc_logo_cut.png',
+  //   textColor: 'linear-gradient(90deg, #7A4700, brown);',
+  //   borderColor: 'brown;',
+  //   content: [
+  //     {
+  //       title: 'Human Growth Club - Discord Server',
+  //       description: 'Our discord server for helping each other grow!',
+  //       link: 'https://discord.gg/JAwt3BH7gS'
+  //     }
+  //   ]
+  // },
   {
     name: 'Greeen Coach',
     info: 'Greeen Coach stems from Bavaria Germany and provides coaching on ' +
@@ -83,21 +83,21 @@ export const ourProjectsData = [
 ]
 
 export const ourProjectsDataDE = [
-  {
-    name: i18n.global.t('global.label.general'),
-    info: 'Die Hauptprojekte des Human Growth Clubs, welche von mehreren ' +
-      'Menschen geführt werden. Lies mehr bei: Über Uns...',
-    img: '../hgc_logo_cut.png',
-    textColor: 'linear-gradient(90deg, #7A4700, brown);',
-    borderColor: 'brown;',
-    content: [
-      {
-        title: 'Der Human Growth Club - Discord Server',
-        description: 'Unser Discord Server über gegenseitige Unterstützung bei persönlichem Wachstum!',
-        link: 'https://discord.gg/JAwt3BH7gS'
-      }
-    ]
-  },
+  // {
+  //   name: i18n.global.t('global.label.general'),
+  //   info: 'Die Hauptprojekte des Human Growth Clubs, welche von mehreren ' +
+  //     'Menschen geführt werden. Lies mehr bei: Über Uns...',
+  //   img: '../hgc_logo_cut.png',
+  //   textColor: 'linear-gradient(90deg, #7A4700, brown);',
+  //   borderColor: 'brown;',
+  //   content: [
+  //     {
+  //       title: 'Der Human Growth Club - Discord Server',
+  //       description: 'Unser Discord Server über gegenseitige Unterstützung bei persönlichem Wachstum!',
+  //       link: 'https://discord.gg/JAwt3BH7gS'
+  //     }
+  //   ]
+  // },
   {
     name: 'Greeen Coach',
     info: 'Greeen Coach stammt aus Bayern, Deutschland und bietet Coaching für ' +

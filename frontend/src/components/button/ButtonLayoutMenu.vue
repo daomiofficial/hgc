@@ -55,7 +55,7 @@
 import { ref } from 'vue'
 
 import { storeConfig } from '@/stores/storeConfig'
-import { navigationLinks } from '@/assets/navigationLinks'
+import { navigationLinks } from '@/data/navigationLinks'
 
 import LinkButton from '@/components/drawer/LinkButton.vue'
 import BananaTime from '@/components/tools/BananaTime.vue'

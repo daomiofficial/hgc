@@ -11,7 +11,13 @@ export const navigationLinks = [
   {
     title: 'Workout Builder',
     caption: 'Build Your Own Workout!',
-    link: '/about',
+    link: '/builder',
+    lang: getGlobalLanguage()
+  },
+  {
+    title: 'Video Library',
+    caption: 'Your YouTube & Local Videos Library :)',
+    link: '/video-library',
     lang: getGlobalLanguage()
   },
   {

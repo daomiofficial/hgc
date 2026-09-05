@@ -193,6 +193,7 @@
                 <div class="row items-center justify-end">
                   <div class="repetition-control" @click.stop>
                     <q-btn
+                      v-if="enableDrag"
                       flat
                       dense
                       icon="add"
@@ -211,6 +212,7 @@
                       dense
                       readonly
                       class="reps-display"
+                      :class="{ 'q-ml-xs': !enableDrag }"
                       @click.stop
                     />
 
@@ -223,16 +225,18 @@
                       type="text"
                       inputmode="numeric"
                       maxlength="5"
-                      borderless
                       dense
+                      :readonly="!enableDrag"
                       class="reps-input"
                       :style="{ width: repetitionWidth(element.repetitions) }"
+                      :class="{'reps-input-selected': element.youtubeId === activeVideoId && enableDrag}"
                       @click.stop
                       @update:model-value="value => workoutBuilderStore.updateVideo(element.id,
                         { repetitions: normalizeRepetitions(value) })"
                     />
 
                     <q-btn
+                      v-if="enableDrag"
                       flat
                       dense
                       icon="remove"
@@ -368,6 +372,10 @@
       />
     </div>
 
+    <!-- ------- -->
+    <!-- DIALOGS -->
+    <!-- ------- -->
+
     <!-- UNSAVED CHANGES DIALOG -->
     <q-dialog v-model="showUnsavedChangesDialog">
       <q-card style="width: 450px; max-width: 90vw;">
@@ -405,13 +413,12 @@
     </q-dialog>
 
     <!-- VIDEO LIBRARY DIALOG -->
-    <VideoLibraryDialog
-      v-model="showVideoLibraryDialog"
-    />
+    <VideoLibraryDialog v-model="showVideoLibraryDialog"/>
   </q-page>
 </template>
 
 <script setup>
+// region IMPORTS
 import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -421,7 +428,7 @@ import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {useStoreWorkoutTemplates} from '@/stores/workout/storeWorkoutTemplates'
 
-import VideoLibraryDialog from '@/components/workout/VideoLibraryDialog.vue'
+import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
 
 // region VARIABLES
 
@@ -906,7 +913,7 @@ function playNextVideo() {
 
 // region HELPER FUNCTIONS
 function repetitionWidth(value) {
-  return `calc(${String(value ?? 1).length + 1}ch - 7px)`
+  return `calc(${String(value ?? 1).length + 1}ch - 1px)`
 }
 
 // endregion HELPER FUNCTIONS
@@ -936,7 +943,12 @@ function repetitionWidth(value) {
 }
 
 .reps-display {
-  width: 8px;
+  width: 13px;
+  padding-left: 3px;
+  padding-right: 3px;
+
+  //border-radius: 10px;
+  //background: rgba(0, 0, 0, 0.2);
   //margin-left: 5px;
   //margin-right: 2px;
   text-align: center;
@@ -952,10 +964,16 @@ function repetitionWidth(value) {
 .reps-input {
   width: 32px;
   margin-left: 1px;
+  padding-left: 3px;
   //margin-right: 2px;
   text-align: center;
   //border: none !important;
   //outline: none !important;
+}
+
+.reps-input-selected {
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
 }
 
 // SCROLLBAR
