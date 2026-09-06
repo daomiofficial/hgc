@@ -5,7 +5,8 @@
       <wrapper-header :title="'Video Library'"/>
 
       <VideoLibraryContent
-        v-model="showVideoLibraryDialog"
+        :active-video-id="activeVideoId"
+        @select-video="selectVideo"
       />
     </wrapper-card>
 
@@ -36,29 +37,24 @@
 
 <script setup>
 // region IMPORTS
-import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
+import {onBeforeUnmount, onMounted, ref, watch} from 'vue'
 
 import WrapperCard from "@/components/wrapper/WrapperCard.vue";
 import WrapperHeader from "@/components/wrapper/WrapperHeader.vue";
 
 import VideoLibraryContent from '@/components/video-library/VideoLibraryContent.vue'
 
-import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
+import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 // endregion
 
 // region VARIABLES
-const workoutBuilderStore = useStoreWorkoutBuilder()
+const storeVideoLibrary = useStoreVideoLibrary()
 
 const youtubeContainer = ref(null)
 let youtubePlayer = null
 const lastScrollPosition = ref(0)
-const showVideoLibraryDialog = ref(true)
 
-const videoPlaylist = computed({
-  get: () => workoutBuilderStore.playlist,
-  set: (value) => workoutBuilderStore.setPlaylist(value)
-})
-const activeVideoId = ref(videoPlaylist.value[0]?.youtubeId ?? null)
+const activeVideoId = ref(storeVideoLibrary.videos[0]?.youtubeId ?? null)
 // endregion
 
 // region LIFECYCLE HOOKS
@@ -85,6 +81,23 @@ onBeforeUnmount(() => {
 // endregion
 
 // region FUNCTIONS
+watch(activeVideoId, async (newVideoId) => {
+  if (!newVideoId) {
+    return
+  }
+
+  if (!youtubePlayer) {
+    await initializeYouTubePlayer()
+    return
+  }
+
+  youtubePlayer.loadVideoById(newVideoId)
+})
+
+function selectVideo(video) {
+  activeVideoId.value = video.youtubeId
+}
+
 async function toggleFullscreen() {
   if (!youtubeContainer.value) {
     return

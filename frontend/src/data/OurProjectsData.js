@@ -16,9 +16,29 @@ export const ourProjectsData = [
   //   ]
   // },
   {
+    name: 'HGC Lifestyle Tools',
+    info: 'Tools written by Daomi for externalizing your self coaching to different tools',
+    img: '../hgc_logo_cut_leaf.png',
+    textColor: 'linear-gradient(0deg, #048, #0FF);',
+    borderColor: '#0DA;',
+    content: [
+      {
+        title: 'Workout Builder',
+        description: 'Your mobile workout coach - build your own workout from YouTube & local videos!',
+        link: '/builder'
+      },
+      {
+        title: 'Video Library',
+        description: 'Your mobile video library - everything in one place!',
+        link: '/video-library'
+      }
+    ]
+  },
+  {
     name: 'Greeen Coach',
     info: 'Greeen Coach stems from Bavaria Germany and provides coaching on ' +
-      'personal growth and healing practices. He is the creator and maintainer ' +
+      'personal growth and healing practices. He is the creator and maintainer '
+      +
       'of the HGC Podcast, YouTube and Instagram channels. He is a founding ' +
       'member of the HGC and is responsible for starting the human growth ' +
       'movement (in our community).',
@@ -46,7 +66,8 @@ export const ourProjectsData = [
   {
     name: 'Daomi',
     info: 'Daomi is a musician, software developer and personal growth ' +
-      'enthusiast, based in Germany. He manages the HGC Discord Server and Website. He ' +
+      'enthusiast, based in Germany. He manages the HGC Discord Server and Website. He '
+      +
       'also works on projects for the development of the HGC and he would be ' +
       'really happy if you checked out his music! Thank you!',
     img: '../custom/daomi-icon.svg',
@@ -98,11 +119,34 @@ export const ourProjectsDataDE = [
   //     }
   //   ]
   // },
+
+  {
+    name: 'HGC Lifestyle Tools',
+    info: 'Tools written by Daomi for externalizing your self coaching to different tools',
+    img: '../hgc_logo_cut_leaf.png',
+    textColor: 'linear-gradient(0deg, #048, #0FF);',
+    borderColor: '#0DA;',
+    content: [
+      {
+        title: 'Workout Builder',
+        description: 'Dein mobiler Workout Coach - Baue deine eigenen Workouts aus YouTube & lokalen Videos!',
+        link: '/builder'
+      },
+      {
+        title: 'Video Bibliothek',
+        description: 'Deine mobile Video Bibliothek - Alles an einem Ort!',
+        link: '/video-library'
+      }
+    ]
+  },
   {
     name: 'Greeen Coach',
-    info: 'Greeen Coach stammt aus Bayern, Deutschland und bietet Coaching für ' +
-      'persönliches Wachstum und Heilungspraktiken an. Er ist verantwortlich für ' +
-      'den HGC Podcast, YouTube and Instagram Channel. Er ist ein Gründungsmitglied ' +
+    info: 'Greeen Coach stammt aus Bayern, Deutschland und bietet Coaching für '
+      +
+      'persönliches Wachstum und Heilungspraktiken an. Er ist verantwortlich für '
+      +
+      'den HGC Podcast, YouTube and Instagram Channel. Er ist ein Gründungsmitglied '
+      +
       'des Human Growth Clubs und hat die Wachstumsbewegung (in unserer Gemeinschaft) gestartet.',
     img: '../custom/greeen coach.jpg',
     textColor: 'linear-gradient(90deg, #460, #8C0);',
@@ -127,9 +171,11 @@ export const ourProjectsDataDE = [
   },
   {
     name: 'Daomi',
-    info: 'Daomi ist ein Musiker, Softwareentwickler und Wachstumsenthusiast aus Deutschland. ' +
+    info: 'Daomi ist ein Musiker, Softwareentwickler und Wachstumsenthusiast aus Deutschland. '
+      +
       'Er kümmert sich um den HGC Discord Server und die HGC Website. ' +
-      'Er arbeitet außerdem an verschiedenen Projekten zur Weiterentwicklung des HGCs ' +
+      'Er arbeitet außerdem an verschiedenen Projekten zur Weiterentwicklung des HGCs '
+      +
       'und er würde sich riesig freuen, wenn Ihr seine Musik anhören würdet! Vielen Dank!',
     img: '../custom/daomi-icon.svg',
     textColor: 'linear-gradient(270deg, orange, darkmagenta);',

@@ -457,9 +457,9 @@ const currentRepetition = ref(1)
 const typeOptions = [
   {label: 'ALL', value: 'ALL'},
   {label: 'Bits', value: 'bit'},
+  {label: 'Shorts', value: 'short'},
   {label: 'Videos', value: 'video'}
 ]
-
 const categoryOptions = [
   'ALL',
   'Mixed',
@@ -467,7 +467,8 @@ const categoryOptions = [
   'Yoga',
   'Breathwork',
   'Meditation',
-  'Music']
+  'Music'
+]
 
 const sortOptions = [
   'Recently added',
@@ -508,7 +509,7 @@ const activeVideoRepetitions = computed(() => {
   return video?.repetitions ?? 1
 })
 
-const videoLibrary = computed(() => {
+const videoLibrary = computed(  () => {
   let videos = [...storeVideoLibrary.videos]
 
   // Type filter

@@ -1,25 +1,62 @@
 <template>
   <!-- TOOLBAR -->
-  <q-card-section class="row items-center q-gutter-sm">
-    <q-input
-      v-model="search"
-      outlined
-      dense
-      clearable
-      placeholder="Search videos..."
-      class="col"
-    >
-      <template #prepend>
-        <q-icon name="search"/>
-      </template>
-    </q-input>
+  <q-card-section class="q-gutter-sm">
 
-    <q-btn
-      color="primary"
-      icon="add"
-      label="Add Video"
-      @click="openAddDialog"
-    />
+    <!-- ROW 1: Search + Add -->
+    <div class="row items-center q-gutter-sm">
+      <q-input
+        v-model="search"
+        outlined
+        dense
+        clearable
+        placeholder="Search videos..."
+        class="col"
+      >
+        <template #prepend>
+          <q-icon name="search"/>
+        </template>
+      </q-input>
+
+      <q-btn
+        color="primary"
+        icon="add"
+        label="Add Video"
+        @click="openAddDialog"
+      />
+    </div>
+
+    <!-- ROW 2: Filters -->
+    <div class="row items-center q-gutter-sm">
+      <q-space/>
+
+      <q-select
+        v-model="typeSelection"
+        dense
+        outlined
+        :options="filterTypeOptions"
+        option-label="label"
+        option-value="value"
+        emit-value
+        map-options
+        label="Type"
+      />
+
+      <q-select
+        v-model="selection"
+        dense
+        outlined
+        :options="filterCategoryOptions"
+        label="Category"
+      />
+
+      <q-select
+        v-model="sortSelection"
+        dense
+        outlined
+        :options="sortOptions"
+        label="Sort by"
+      />
+    </div>
   </q-card-section>
 
   <!-- VIDEOS (LIST) -->
@@ -36,7 +73,7 @@
         :key="video.id"
         clickable
         :active="video.youtubeId === activeVideoId"
-        active-class="bg-primary"
+        active-class="video-item-active"
         @click="selectVideo(video)"
       >
         <q-item-section>
@@ -45,6 +82,8 @@
           </q-item-label>
 
           <q-item-label caption>
+            {{ video.type }}
+            ·
             {{ video.category }}
             ·
             {{ video.youtubeId }}
@@ -135,6 +174,17 @@
           label="Category"
           :options="categoryOptions"
         />
+
+        <q-select
+          v-model="videoForm.type"
+          outlined
+          label="Type"
+          :options="typeOptions"
+          option-label="label"
+          option-value="value"
+          emit-value
+          map-options
+        />
       </q-card-section>
 
       <!-- footer -->
@@ -209,7 +259,7 @@ import {useStoreWorkoutTemplates} from '@/stores/workout/storeWorkoutTemplates'
 import {extractYouTubeId} from '@/utils/youtube'
 // endregion
 
-const props = defineProps({
+const {activeVideoId} = defineProps({
   activeVideoId: {
     type: String,
     default: null
@@ -230,11 +280,37 @@ const storeWorkoutTemplates = useStoreWorkoutTemplates()
 // ref
 const search = ref('')
 
+const typeSelection = computed({
+  get: () => storeVideoLibrary.selectedType,
+  set: value => storeVideoLibrary.setSelectedType(value)
+})
+
+const selection = computed({
+  get: () => storeVideoLibrary.selectedCategory,
+  set: value => storeVideoLibrary.setSelectedCategory(value)
+})
+
+const sortSelection = computed({
+  get: () => storeVideoLibrary.selectedSort,
+  set: value => storeVideoLibrary.setSelectedSort(value)
+})
+
 // indicators
 const videoDialogVisible = ref(false)
 const editingVideoId = ref(null)
 const deleteDialogVisible = ref(false)
 const videoToDelete = ref(null)
+
+const typeOptions = [
+  {label: 'Bits', value: 'bit'},
+  {label: 'Shorts', value: 'short'},
+  {label: 'Videos', value: 'video'}
+]
+
+const filterTypeOptions = [
+  {label: 'ALL', value: 'ALL'},
+  ...typeOptions
+]
 
 const categoryOptions = [
   'Mixed',
@@ -245,35 +321,99 @@ const categoryOptions = [
   'Music'
 ]
 
+const filterCategoryOptions = [
+  'ALL',
+  ...categoryOptions
+]
+
+const sortOptions = [
+  'Recently added',
+  'Name A–Z',
+  'Last used',
+  'Category',
+  'Type'
+]
+
 // input object for adding video to library
 const videoForm = reactive({
   name: '',
   youtubeId: '',
-  category: 'Mixed'
+  category: 'Mixed',
+  type: 'short'
 })
 
 // videos object computed to change based on search input field
 const filteredVideos = computed(() => {
   const query = search.value.trim().toLowerCase()
 
-  if (!query) {
-    return storeVideoLibrary.videos
+  let videos = [...storeVideoLibrary.videos]
+
+  // SEARCH
+  if (query) {
+    const youtubeId = extractYouTubeId(search.value)?.toLowerCase()
+
+    videos = videos.filter(video => {
+      const name = video.name?.toLowerCase() ?? ''
+      const category = video.category?.toLowerCase() ?? ''
+      const id = video.youtubeId?.toLowerCase() ?? ''
+
+      return (
+        name.includes(query) ||
+        category.includes(query) ||
+        id.includes(query) ||
+        id === youtubeId
+      )
+    })
   }
 
-  const youtubeId = extractYouTubeId(search.value)?.toLowerCase()
-
-  return storeVideoLibrary.videos.filter(video => {
-    const name = video.name?.toLowerCase() ?? ''
-    const category = video.category?.toLowerCase() ?? ''
-    const id = video.youtubeId?.toLowerCase() ?? ''
-
-    return (
-      name.includes(query) ||
-      category.includes(query) ||
-      id.includes(query) ||
-      id === youtubeId
+  // TYPE
+  if (typeSelection.value !== 'ALL') {
+    videos = videos.filter(
+      video => video.type === typeSelection.value
     )
-  })
+  }
+
+  // CATEGORY
+  if (selection.value !== 'ALL') {
+    videos = videos.filter(
+      video => video.category === selection.value
+    )
+  }
+
+  // SORT
+  if (sortSelection.value === 'Recently added') {
+    videos.sort(
+      (a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)
+    )
+  }
+
+  if (sortSelection.value === 'Name A–Z') {
+    videos.sort((a, b) =>
+      a.name.localeCompare(b.name)
+    )
+  }
+
+  if (sortSelection.value === 'Last used') {
+    videos.sort(
+      (a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0)
+    )
+  }
+
+  if (sortSelection.value === 'Category') {
+    videos.sort((a, b) =>
+      a.category.localeCompare(b.category) ||
+      a.name.localeCompare(b.name)
+    )
+  }
+
+  if (sortSelection.value === 'Type') {
+    videos.sort((a, b) =>
+      a.type.localeCompare(b.type) ||
+      a.name.localeCompare(b.name)
+    )
+  }
+
+  return videos
 })
 
 const deleteUsageCount = computed(() => {
@@ -326,6 +466,7 @@ function openEditDialog(video) {
   videoForm.name = video.name
   videoForm.youtubeId = video.youtubeId
   videoForm.category = video.category
+  videoForm.type = video.type
 
   videoDialogVisible.value = true
 }
@@ -340,6 +481,7 @@ function resetVideoForm() {
   videoForm.name = ''
   videoForm.youtubeId = ''
   videoForm.category = 'Mixed'
+  videoForm.type = 'short'
 }
 
 function saveVideo() {
@@ -381,7 +523,8 @@ function saveVideo() {
       id: editingVideoId.value,
       name: videoForm.name.trim(),
       youtubeId,
-      category: videoForm.category
+      category: videoForm.category,
+      type: videoForm.type
     })
 
     Notify.create({
@@ -393,6 +536,7 @@ function saveVideo() {
       name: videoForm.name.trim(),
       youtubeId,
       category: videoForm.category,
+      type: videoForm.type,
       playbackRate: 1,
       repetitions: 1
     })
@@ -412,5 +556,35 @@ function saveVideo() {
 <style lang="scss">
 .library-btn {
   border: 0 !important;
+}
+
+// VIDEO ITEM
+.video-item-active {
+  background: var(--q-primary);
+  color: white;
+}
+
+.video-item-active .q-item__label {
+  color: white;
+}
+
+.video-item-active .q-item__label--caption {
+  color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.body--dark .video-item-active .q-item__label--caption {
+  color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.q-item:not(.video-item-active) .q-item__label--caption {
+  color: rgba(0, 0, 0, 0.54) !important;
+}
+
+.body--dark .q-item:not(.video-item-active) .q-item__label--caption {
+  color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.video-item-active .library-btn {
+  color: white;
 }
 </style>

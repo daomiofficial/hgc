@@ -1,3 +1,15 @@
+//   'ALL',
+//   'Mixed',
+//   'Calisthenics',
+//   'Yoga',
+//   'Breathwork',
+//   'Meditation',
+//   'Music'
+
+//   'bit'
+//   'short'
+//   'video'
+
 export const dataVideoLibrary = [
   // YOGA
   {
@@ -26,9 +38,25 @@ export const dataVideoLibrary = [
   },
   {
     name: '5 Minute Yoga to Shake Off Sleepiness and Start Strong',
-    type: 'video',
+    type: 'short',
     category: 'Yoga',
     youtubeId: 'Qtg7v1QG0PM',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: '5 Minutes to Get Your Legs Feeling Strong and Awake',
+    type: 'short',
+    category: 'Yoga',
+    youtubeId: 'Ihp1H50mkbY',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'Short Movement Practice to Do Right Now',
+    type: 'short',
+    category: 'Yoga',
+    youtubeId: 'zKxBKgesJ7M',
     playbackRate: 1,
     repetitions: 1
   },
@@ -46,6 +74,15 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Calisthenics',
     youtubeId: '4BOTvaRaDjI',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  // BREATHWORK
+  {
+    name: 'Guided Wim Hof Method Breathing',
+    type: 'video',
+    category: 'Breathwork',
+    youtubeId: 'tybOi4hjZFQ',
     playbackRate: 1,
     repetitions: 1
   }
