@@ -465,6 +465,8 @@ const categoryOptions = [
   'Mixed',
   'Calisthenics',
   'Yoga',
+  'Qi Gong',
+  'Dance',
   'Breathwork',
   'Meditation',
   'Music'
