@@ -92,26 +92,42 @@
 
         <q-item-section side>
           <div class="row q-gutter-xs">
+            <!-- TRACK -->
+            <q-btn
+              flat
+              round
+              dense
+              class="library-btn"
+              icon="fitness_center"
+              @click.stop="trackVideo(video)"
+            >
+              <q-tooltip>
+                Track workout
+              </q-tooltip>
+            </q-btn>
+
+            <!-- EDIT -->
             <q-btn
               flat
               round
               dense
               class="library-btn"
               icon="edit"
-              @click="openEditDialog(video)"
+              @click.stop="openEditDialog(video)"
             >
               <q-tooltip>
                 Edit video
               </q-tooltip>
             </q-btn>
 
+            <!-- DELETE -->
             <q-btn
               flat
               round
               dense
               class="library-btn"
               icon="delete"
-              @click="confirmDeleteVideo(video)"
+              @click.stop="confirmDeleteVideo(video)"
             >
               <q-tooltip>
                 Delete video
@@ -254,8 +270,11 @@
 // region IMPORTS
 import {computed, reactive, ref} from 'vue'
 import {Notify} from 'quasar'
+
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkoutTemplates} from '@/stores/workout/storeWorkoutTemplates'
+import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
+
 import {extractYouTubeId} from '@/utils/youtube'
 // endregion
 
@@ -268,14 +287,11 @@ const {activeVideoId} = defineProps({
 
 const emit = defineEmits(['select-video'])
 
-function selectVideo(video) {
-  emit('select-video', video)
-}
-
 // region VARIABLES
 // stores
 const storeVideoLibrary = useStoreVideoLibrary()
 const storeWorkoutTemplates = useStoreWorkoutTemplates()
+const storeWorkoutStatistics = useStoreWorkoutStatistics()
 
 // ref
 const search = ref('')
@@ -434,6 +450,19 @@ const deleteUsageCount = computed(() => {
 // endregion
 
 // region FUNCTIONS
+function selectVideo(video) {
+  emit('select-video', video)
+}
+
+function trackVideo(video) {
+  storeWorkoutStatistics.trackVideo(video)
+
+  Notify.create({
+    type: 'positive',
+    message: `${video.name} tracked.`
+  })
+}
+
 function confirmDeleteVideo(video) {
   videoToDelete.value = video
   deleteDialogVisible.value = true

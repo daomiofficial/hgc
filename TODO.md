@@ -10,9 +10,17 @@
 >
 >> 07.09.2026
 >>  - [X] add "dance" and "qi gong" to "categories"
+>>  - [X] create statistics section (per day → set of workouts)
+>>  - [X] make statistics draggable (+ lock/unlock)
+>>  - [X] create storeWorkoutStatistics.js
+>>  - [X] add delete & add text entry to statistics
+>>  - [X] add "track" button to videoLibrary entries → adds to statistics
 
 next:
-   - [ ] create statistics section (discuss, mby 3 dots -> add to statistics)
+   - [ ] add +/- to statistics
+   - [ ] add statistics tracking for workout builder (ended)
+   - [ ] add backend OR export/import to statistics tracking, for persistence
+
    - [ ] make fullscreen btn appear and disappear like controls
    - [ ] mobile: fullscreen auto rotate
    - [ ] mobile: make wrapper full width for maximum space

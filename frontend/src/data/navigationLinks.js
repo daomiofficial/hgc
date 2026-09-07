@@ -21,6 +21,12 @@ export const navigationLinks = [
     lang: getGlobalLanguage()
   },
   {
+    title: 'Workout Statistics',
+    caption: 'Track your workouts!',
+    link: '/statistics',
+    lang: getGlobalLanguage()
+  },
+  {
     title: i18n.global.t('navigation.aboutus.title'),
     caption: i18n.global.t('navigation.aboutus.subtitle'),
     link: '/about',
