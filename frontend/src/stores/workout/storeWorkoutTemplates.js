@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+  import {dataWorkoutTemplates} from '@/data/workout/dataWorkoutTemplates'
 
 const STORAGE_KEY = 'hgc-workout-templates'
 
@@ -17,6 +18,23 @@ export const useStoreWorkoutTemplates = defineStore(
           STORAGE_KEY,
           JSON.stringify(this.templates)
         )
+      },
+
+      initializeSeedTemplates() {
+        if (localStorage.getItem(STORAGE_KEY) !== null) {
+          return
+        }
+
+        this.templates = dataWorkoutTemplates.map(template => ({
+          ...template,
+          id: crypto.randomUUID(),
+          playlist: template.playlist.map(video => ({
+            ...video,
+            id: crypto.randomUUID()
+          }))
+        }))
+
+        this.saveToStorage()
       },
 
       addTemplate(template) {

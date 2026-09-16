@@ -32,3 +32,20 @@
     font-size: 20px;
   }
 }
+
+// DARKMODE - DARK SCROLLBAR
+body.body--dark *::-webkit-scrollbar {
+  width: 10px;
+  height: 8px;
+}
+
+body.body--dark *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+body.body--dark *::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.6);
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}

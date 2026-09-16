@@ -1,9 +1,8 @@
 <template>
   <!-- TOOLBAR -->
-  <q-card-section class="q-gutter-sm">
-
+  <q-card-section class="q-gutter-sm q-pb-none">
     <!-- ROW 1: Search + Add -->
-    <div class="row items-center q-gutter-sm">
+    <div class="row items-center q-gutter-x-sm">
       <q-input
         v-model="search"
         outlined
@@ -24,46 +23,52 @@
         @click="openAddDialog"
       />
     </div>
+  </q-card-section>
 
-    <!-- ROW 2: Filters -->
-    <div class="row items-center q-gutter-sm">
-      <q-space/>
-
+  <!-- ROW 2: Filters -->
+  <q-card-section>
+    <div class="filters">
       <q-select
-        v-model="typeSelection"
+        class="filter"
         dense
         outlined
+        v-model="typeSelection"
         :options="filterTypeOptions"
         option-label="label"
         option-value="value"
         emit-value
         map-options
         label="Type"
+        behavior="menu"
       />
 
       <q-select
-        v-model="selection"
+        class="filter"
         dense
         outlined
+        v-model="selection"
         :options="filterCategoryOptions"
         label="Category"
+        behavior="menu"
       />
 
       <q-select
-        v-model="sortSelection"
+        class="filter"
         dense
         outlined
+        v-model="sortSelection"
         :options="sortOptions"
         label="Sort by"
+        behavior="menu"
       />
     </div>
   </q-card-section>
 
   <!-- VIDEOS (LIST) -->
-  <q-card-section class="q-pt-none">
+  <div>
+    <q-separator/>
     <q-list
       :key="$q.dark.isActive"
-      bordered
       separator
       style="max-height: 50vh"
       class="scroll"
@@ -143,7 +148,7 @@
         </q-item-section>
       </q-item>
     </q-list>
-  </q-card-section>
+  </div>
 
   <!-- ------- -->
   <!-- DIALOGS -->

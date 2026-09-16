@@ -65,10 +65,26 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    name: '10 Minutes in the Morning Can Change Your Entire Day',
+    type: 'short',
+    category: 'Yoga',
+    youtubeId: 'PzSVekqNiuA',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
     name: '15 Minutes to Feel Stronger Calmer and More Like Yourself',
     type: 'video',
     category: 'Yoga',
     youtubeId: 'WhWoi5dMwVE',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'Do This in the Morning to Feel Strong and Clear All Day',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: 'ZfF0Av3U2RU',
     playbackRate: 1,
     repetitions: 1
   },
@@ -170,7 +186,7 @@ export const dataVideoLibrary = [
   {
     name: 'Guided Meditation in Himalayan Forest',
     type: 'video',
-    category: 'Breathwork',
+    category: 'Meditation',
     youtubeId: 'BR6yH4S1UMU',
     playbackRate: 1,
     repetitions: 1

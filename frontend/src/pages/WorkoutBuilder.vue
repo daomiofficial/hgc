@@ -107,6 +107,7 @@
             emit-value
             map-options
             label="Type"
+            behavior="menu"
           />
 
           <q-select
@@ -116,6 +117,7 @@
             v-model="selection"
             :options="categoryOptions"
             label="Category"
+            behavior="menu"
           />
 
           <q-select
@@ -125,6 +127,7 @@
             v-model="sortSelection"
             :options="sortOptions"
             label="Sort by"
+            behavior="menu"
           />
         </div>
       </q-card-section>
@@ -562,6 +565,15 @@ onMounted(async () => {
   window.addEventListener('scroll', rememberScrollPosition)
   document.addEventListener('fullscreenchange', handleFullscreenChange)
 
+  // INITIALIZE SEED TEMPLATES
+  workoutTemplatesStore.initializeSeedTemplates()
+  if (
+    !workoutBuilderStore.workoutId &&
+    workoutTemplatesStore.templates.length > 0
+  ) {
+    editTemplate(workoutTemplatesStore.templates[0])
+  }
+
   // Default playlist if store is empty
   if (workoutBuilderStore.playlist.length === 0) {
     const firstVideo = storeVideoLibrary.videos[0]
@@ -948,16 +960,35 @@ function repetitionWidth(value) {
   box-shadow: none !important;
 }
 
+// SORT OPTIONS / FILTERS
 .filters {
   display: flex;
   flex-wrap: nowrap;
   gap: 8px;
+  min-width: 0;
+  width: 100%;
   overflow-x: auto;
-  justify-content: flex-end;
 }
 
 .filter {
   flex: 0 0 auto;
+}
+
+@media (min-width: 768px) {
+  .filters {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 767px) {
+  .filters {
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+
+  .filters::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .active-template {
@@ -1016,6 +1047,7 @@ function repetitionWidth(value) {
   background: rgba(0, 0, 0, 0.2);
 }
 
+// SCROLLBAR
 .video-list {
   display: flex;
   flex-direction: column;
@@ -1025,7 +1057,7 @@ function repetitionWidth(value) {
 }
 
 // SCROLLBAR – MOBILE AUSBLENDEN
-@media (max-width: 1023px) {
+@media (max-width: 767px) {
   .video-list {
     scrollbar-width: none;
   }
@@ -1036,7 +1068,7 @@ function repetitionWidth(value) {
 }
 
 // SCROLLBAR – DESKTOP
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .video-list {
     scrollbar-width: auto;
   }

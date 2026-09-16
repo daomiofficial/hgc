@@ -172,6 +172,36 @@ function rememberScrollPosition() {
 </script>
 
 <style lang="scss">
+// SORT OPTIONS / FILTERS
+.filters {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.filter {
+  flex: 0 0 auto;
+}
+
+@media (min-width: 768px) {
+  .filters {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 767px) {
+  .filters {
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+
+  .filters::-webkit-scrollbar {
+    display: none;
+  }
+}
 
 // VIDEO CONTAINER
 .video-overlay {
