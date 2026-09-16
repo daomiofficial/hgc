@@ -151,12 +151,7 @@
               :icon="enableDrag ? 'mdi-sort-variant-lock-open' : 'mdi-sort-variant-lock'"
               @click="enableDrag = !enableDrag"
             >
-              <q-tooltip v-if="enableDrag" :delay="300">{{
-                  $t('module.quest.lock.open')
-                }}
-              </q-tooltip>
-              <!--                <q-tooltip v-else :delay="300">{{ $t('module.quest.lock.close') }}</q-tooltip>-->
-              <q-tooltip v-else :delay="300">Lock/Unlock Playlist</q-tooltip>
+              <q-tooltip :delay="300">Lock/Unlock Playlist</q-tooltip>
             </q-btn>
           </div>
 
@@ -183,14 +178,17 @@
                 <q-icon
                   name="mdi-drag-horizontal-variant"
                   size="xs"
+                  class="video-drag q-pt-xs"
                 />
 
-                <div class="q-ml-sm">
-                  {{ element.name }}
+                <div class="q-ml-sm video-text">
+                  <div class="video-title">
+                    {{ element.name }}
+                  </div>
 
-                  <span class="row" style="font-size: 10px">
-                      {{ element.category }}
-                    </span>
+                  <div class="video-category">
+                    {{ element.category }}
+                  </div>
                 </div>
               </div>
 
@@ -206,9 +204,14 @@
                     @click.stop="workoutBuilderStore.updateVideo(element.id,
                         { repetitions: (element.repetitions ?? 1) + 1 })"
                   />
+                  <div
+                    v-else
+                    style="width: 26px"
+                    class="add-placeholder"
+                  />
 
                   <q-input
-                    :model-value="currentRepetition"
+                    :model-value="`${completedRepetitions[element.id] ?? 0} / ${element.repetitions ?? 1}`"
                     type="text"
                     inputmode="numeric"
                     maxlength="5"
@@ -222,8 +225,8 @@
                   />
 
                   <span class="reps-separator">
-                      /
-                    </span>
+                    /
+                  </span>
 
                   <q-input
                     v-model="element.repetitions"
@@ -270,7 +273,7 @@
               </div>
 
               <q-tooltip :delay="500">
-                {{ element.youtubeId }}
+                {{ element.name }}
               </q-tooltip>
             </q-card>
           </VueDraggable>
@@ -291,6 +294,7 @@
               @click="showVideoLibraryDialog = true"
             />
           </div>
+
           <VueDraggable
             v-model="videoLibrary"
             :group="{ name: 'draggable', pull: 'clone', put: false }"
@@ -306,26 +310,31 @@
               :key="element.id"
               flat
               bordered
-              class="row q-px-sm q-py-xs"
               @click.stop="onRowClickEvent(element)"
               :class="{ 'bg-primary': element.youtubeId === activeVideoId }"
             >
-              <q-icon
-                left
-                name="mdi-drag-horizontal-variant"
-                size="xs"
-                style="margin-top: auto; margin-bottom: auto"
-              />
 
-              <div style="margin-top: auto; margin-bottom: auto">
-                {{ element.name }}
-                <span style="font-size: 10px" class="row">
+              <!-- VIDEO HEADER -->
+              <div class="row items-center q-px-sm q-py-xs">
+                <q-icon
+                  name="mdi-drag-horizontal-variant"
+                  size="xs"
+                  class="video-drag"
+                />
+
+                <div class="q-ml-sm library-video-text">
+                  <div class="library-video-title">
+                    {{ element.name }}
+                  </div>
+
+                  <div class="library-video-category">
                     {{ element.category }}
-                  </span>
+                  </div>
+                </div>
               </div>
 
               <q-tooltip :delay="500">
-                {{ element.youtubeId }}
+                {{ element.name }}
               </q-tooltip>
             </q-card>
           </VueDraggable>
@@ -456,6 +465,7 @@ const youtubeContainer = ref(null)
 // Settings
 const playbackRate = ref(1)
 const currentRepetition = ref(1)
+const completedRepetitions = ref({})
 
 const typeOptions = [
   {label: 'ALL', value: 'ALL'},
@@ -704,6 +714,8 @@ function editTemplate(template) {
     }))
   )
 
+  completedRepetitions.value = {}
+
   workoutBuilderStore.createSnapshot()
 
   const firstVideo = workoutBuilderStore.playlist[0]
@@ -738,6 +750,7 @@ function newWorkout() {
   activePlaylistItemId.value = null
   activeVideoId.value = null
   currentRepetition.value = 1
+  completedRepetitions.value = {}
   playbackRate.value = 1
 
   youtubePlayer?.stopVideo()
@@ -916,6 +929,9 @@ function playNextVideo() {
   const currentVideo = videoPlaylist.value[currentIndex]
   const repetitions = currentVideo.repetitions ?? 1
 
+  // Aktuelle Wiederholung wurde abgeschlossen
+  completedRepetitions.value[currentVideo.id] = currentRepetition.value
+
   // Noch Wiederholungen übrig
   if (currentRepetition.value < repetitions) {
     currentRepetition.value++
@@ -1013,8 +1029,18 @@ function repetitionWidth(value) {
   box-shadow: none !important;
 }
 
+.add-placeholder {
+  visibility: hidden;
+}
+
+@media (max-width: 767px) {
+  .add-placeholder {
+    display: none;
+  }
+}
+
 .reps-display {
-  width: 13px;
+  width: 14px;
   padding-left: 3px;
   padding-right: 3px;
 
@@ -1154,5 +1180,69 @@ function repetitionWidth(value) {
 .youtube-container:fullscreen #youtube-player {
   width: 100%;
   height: 100%;
+}
+
+// video playlist
+.video-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.video-title {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+@media (max-width: 767px) {
+  .video-drag {
+    display: none;
+  }
+
+  .video-header {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .video-text {
+    margin-left: 0 !important;
+  }
+}
+
+.video-category {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+// library video list
+.library-video-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.library-video-title {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+@media (max-width: 767px) {
+  .library-video-header {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .library-video-text {
+    margin-left: 0 !important;
+  }
+}
+
+.library-video-category {
+  font-size: 10px;
+  opacity: 0.7;
 }
 </style>

@@ -3,12 +3,12 @@
 
 > A Space To Grow Humans, By Humans!
 
-The official website and digital platform of the **Human Growth Club (HGC)**.
+The official website and digital tools of the **Human Growth Club (HGC)**.
 
 
 ## Project
 
-The Human Growth Club is a project focused on personal growth, health, movement, creativity and human connection.
+The Human Growth Club is a community project focused on personal growth, health, movement, creativity and human connection.
 
 This repository contains the source code for the HGC platform.
 

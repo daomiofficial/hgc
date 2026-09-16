@@ -105,8 +105,20 @@ async function toggleFullscreen() {
 
   if (document.fullscreenElement) {
     await document.exitFullscreen()
+
+    try {
+      await screen.orientation.unlock()
+    } catch {
+      // Orientation Lock wird nicht unterstützt
+    }
   } else {
     await youtubeContainer.value.requestFullscreen()
+
+    try {
+      await screen.orientation.lock('landscape')
+    } catch {
+      // Orientation Lock wird nicht unterstützt
+    }
   }
 }
 

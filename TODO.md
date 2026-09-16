@@ -1,5 +1,14 @@
 # HGC – TODO
 
+## Important Notes
+
+- Workout Builder needs *instructional dialog*:
+- Idea: Build Workout Playlist & Save Templates (+ use your own videos)
+- lock button = lock/unlock playlist
+- added videos are saved in cache (deleted when cache deleted)
+- "connect folder" - chrome/edge -> uses direct connection
+- "connect folder" - brave/safari/ecosia -> uses file upload (needs to be repeated)
+
 # Roadmap
 > - [ ] Build "Video Library" Page  
 >> 06.09.2026
@@ -16,7 +25,13 @@
 >>  - [X] add delete & add text entry to statistics
 >>  - [X] add "track" button to videoLibrary entries → adds to statistics
 >
+>> 14.09.2026
 >>  - [X] initialize backend & test API call
+>
+>> 16.09.2026
+>>  - [X] mobile: fullscreen auto rotate
+>>  - [X] mobile/UI/UX design update & clean up
+>>  - [X] deploy website as PWA for offline capabilities
 
 remember: supabase "anon" user grant unrestricted acess to DB zurücknehmen nach implementation auth users
 next:
@@ -30,9 +45,7 @@ next:
    - [ ] add backend OR export/import to statistics tracking, for persistence
 
    - [ ] make fullscreen btn appear and disappear like controls
-   - [ ] mobile: fullscreen auto rotate
    - [ ] mobile: make wrapper full width for maximum space
-   - [ ] mobile: check design & clean up
    - [ ] add "ascending/descending" to sort option
    - [ ] YouTube Playlist Import
    - [ ] pull "categories", "options" and such, from a central point (store or sth.)

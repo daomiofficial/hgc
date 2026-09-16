@@ -22,6 +22,18 @@
         label="Add Video"
         @click="openAddDialog"
       />
+
+      <q-btn
+        color="secondary"
+        icon="folder_open"
+        label="Connect Folder"
+        @click="connectLocalFolder"
+        :disable="!supportsFileSystemAccess"
+      >
+        <q-tooltip>
+          Connect a local folder containing videos
+        </q-tooltip>
+      </q-btn>
     </div>
   </q-card-section>
 
@@ -316,11 +328,13 @@ const sortSelection = computed({
   set: value => storeVideoLibrary.setSelectedSort(value)
 })
 
+
 // indicators
 const videoDialogVisible = ref(false)
 const editingVideoId = ref(null)
 const deleteDialogVisible = ref(false)
 const videoToDelete = ref(null)
+const supportsFileSystemAccess = 'showDirectoryPicker' in window
 
 const typeOptions = [
   {label: 'Bits', value: 'bit'},
@@ -488,6 +502,38 @@ function executeDeleteVideo() {
   )
 
   cancelDeleteVideo()
+}
+
+async function connectLocalFolder() {
+  if (!supportsFileSystemAccess) {
+    Notify.create({
+      type: 'negative',
+      message: 'Your browser does not support local folder access.'
+    })
+    return
+  }
+
+  try {
+    const directoryHandle = await window.showDirectoryPicker()
+
+    console.log('Selected folder:', directoryHandle)
+
+    Notify.create({
+      type: 'positive',
+      message: `Connected: ${directoryHandle.name}`
+    })
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      return
+    }
+
+    console.error(error)
+
+    Notify.create({
+      type: 'negative',
+      message: 'Could not access the selected folder.'
+    })
+  }
 }
 
 function openAddDialog() {
