@@ -133,8 +133,9 @@
       <div class="q-pa-sm row q-gutter-sm">
         <!-- VIDEO PLAYLIST -->
         <div class="col">
+          <!-- header -->
           <div class="row items-center">
-            <span>Playlist (selected):</span>
+            <span>Playlist:</span>
 
             <q-space/>
 
@@ -171,7 +172,7 @@
               :key="element.id"
               flat
               bordered
-              :class="{ 'bg-primary': element.youtubeId === activeVideoId }"
+              :class="{ 'bg-primary': element.id === activePlaylistItemId }"
               @click.stop="onRowClickEvent(element)"
             >
               <!-- VIDEO HEADER -->
@@ -500,11 +501,12 @@ const videoPlaylist = computed({
   set: (value) => workoutBuilderStore.setPlaylist(value)
 })
 
-const activeVideoId = ref(videoPlaylist.value[0]?.youtubeId ?? null)
+const activePlaylistItemId = ref(null)
+const activeVideoId = ref(null)
 
 const activeVideoRepetitions = computed(() => {
   const video = videoPlaylist.value.find(
-    video => video.youtubeId === activeVideoId.value
+    video => video.id === activePlaylistItemId.value
   )
 
   return video?.repetitions ?? 1
@@ -575,6 +577,8 @@ onMounted(async () => {
 
   // Set initial active video
   const firstVideo = videoPlaylist.value[0]
+
+  activePlaylistItemId.value = firstVideo?.id ?? null
   activeVideoId.value = firstVideo?.youtubeId ?? null
   playbackRate.value = firstVideo?.playbackRate ?? 1
 
@@ -690,8 +694,10 @@ function editTemplate(template) {
 
   workoutBuilderStore.createSnapshot()
 
-  activeVideoId.value =
-    workoutBuilderStore.playlist[0]?.youtubeId ?? null
+  const firstVideo = workoutBuilderStore.playlist[0]
+
+  activePlaylistItemId.value = firstVideo?.id ?? null
+  activeVideoId.value = firstVideo?.youtubeId ?? null
 
   currentRepetition.value = 1
 
@@ -717,6 +723,7 @@ function duplicateTemplate(template) {
 function newWorkout() {
   workoutBuilderStore.newWorkout()
 
+  activePlaylistItemId.value = null
   activeVideoId.value = null
   currentRepetition.value = 1
   playbackRate.value = 1
@@ -784,7 +791,7 @@ function normalizeRepetitions(value) {
 
 function setPlaybackRate(rate) {
   const activePlaylistVideo = videoPlaylist.value.find(
-    video => video.youtubeId === activeVideoId.value
+    video => video.id === activePlaylistItemId.value
   )
 
   if (activePlaylistVideo) {
@@ -875,6 +882,7 @@ function deleteEntry(element) {
  *  when clicking on a video in the videoPlaylist table, start the video in the player
  **/
 function onRowClickEvent(row) {
+  activePlaylistItemId.value = row.id
   activeVideoId.value = row.youtubeId
   playbackRate.value = row.playbackRate ?? 1
   currentRepetition.value = 1
@@ -884,15 +892,16 @@ function onRowClickEvent(row) {
 }
 
 function playNextVideo() {
-  const currentVideo = videoPlaylist.value.find(
-    video => video.youtubeId === activeVideoId.value
+  const currentIndex = videoPlaylist.value.findIndex(
+    video => video.id === activePlaylistItemId.value
   )
 
-  if (!currentVideo) {
+  if (currentIndex === -1) {
     console.error('Current video not found in playlist')
     return
   }
 
+  const currentVideo = videoPlaylist.value[currentIndex]
   const repetitions = currentVideo.repetitions ?? 1
 
   // Noch Wiederholungen übrig
@@ -908,10 +917,10 @@ function playNextVideo() {
   // Wiederholungen abgeschlossen
   currentRepetition.value = 1
 
-  const index = videoPlaylist.value.indexOf(currentVideo)
-  const nextVideo = videoPlaylist.value[index + 1]
+  const nextVideo = videoPlaylist.value[currentIndex + 1]
 
   if (nextVideo) {
+    activePlaylistItemId.value = nextVideo.id
     activeVideoId.value = nextVideo.youtubeId
     playbackRate.value = nextVideo.playbackRate ?? 1
 
@@ -1007,9 +1016,7 @@ function repetitionWidth(value) {
   background: rgba(0, 0, 0, 0.2);
 }
 
-// SCROLLBAR
 .video-list {
-  scrollbar-width: auto;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1017,24 +1024,42 @@ function repetitionWidth(value) {
   padding-top: 2px;
 }
 
-.video-list::-webkit-scrollbar {
-  width: 10px;
+// SCROLLBAR – MOBILE AUSBLENDEN
+@media (max-width: 1023px) {
+  .video-list {
+    scrollbar-width: none;
+  }
+
+  .video-list::-webkit-scrollbar {
+    display: none;
+  }
 }
 
-.video-list::-webkit-scrollbar-track {
-  background: transparent;
-  border-radius: 10px;
-}
+// SCROLLBAR – DESKTOP
+@media (min-width: 1024px) {
+  .video-list {
+    scrollbar-width: auto;
+  }
 
-.video-list::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 128, 0.6);
-  border-radius: 10px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
+  .video-list::-webkit-scrollbar {
+    width: 10px;
+  }
 
-.video-list::-webkit-scrollbar-thumb:hover {
-  background: rgba(128, 128, 128, 0.9);
+  .video-list::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 10px;
+  }
+
+  .video-list::-webkit-scrollbar-thumb {
+    background: rgba(128, 128, 128, 0.6);
+    border-radius: 10px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  .video-list::-webkit-scrollbar-thumb:hover {
+    background: rgba(128, 128, 128, 0.9);
+  }
 }
 
 // YOUTUBE CONTAINER
