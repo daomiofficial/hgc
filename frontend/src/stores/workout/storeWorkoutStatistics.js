@@ -14,28 +14,28 @@ function getLocalDateKey(date = new Date()) {
 export const useStoreWorkoutStatistics = defineStore(
   'storeWorkoutStatistics',
   {
-    state: () => {
-      const saved = localStorage.getItem(STORAGE_KEY)
+    state: () => ({
+      statistics: {}
+    }),
 
-      if (saved) {
+    actions: {
+      loadFromStorage() {
+        const saved = localStorage.getItem(STORAGE_KEY)
+
+        if (!saved) {
+          return
+        }
+
         try {
-          return {
-            statistics: JSON.parse(saved)
-          }
+          this.statistics = JSON.parse(saved)
         } catch (error) {
           console.error(
-            'Failed to load workout statistics:',
+            'Failed to load workout statistics from storage:',
             error
           )
         }
-      }
+      },
 
-      return {
-        statistics: {}
-      }
-    },
-
-    actions: {
       async loadFromApi() {
         try {
           const rows = await getStatistics()
@@ -108,6 +108,38 @@ export const useStoreWorkoutStatistics = defineStore(
             name: video.name,
             count: 1
           })
+        }
+
+        this.saveToStorage()
+      },
+
+      increaseCount(date, entryId) {
+        const entry = this.statistics[date]?.find(
+          entry => entry.id === entryId
+        )
+
+        if (!entry) {
+          return
+        }
+
+        entry.count++
+        this.saveToStorage()
+      },
+
+      decreaseCount(date, entryId) {
+        const entry = this.statistics[date]?.find(
+          entry => entry.id === entryId
+        )
+
+        if (!entry) {
+          return
+        }
+
+        entry.count--
+
+        if (entry.count <= 0) {
+          this.deleteEntry(date, entryId)
+          return
         }
 
         this.saveToStorage()

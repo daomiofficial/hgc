@@ -439,6 +439,7 @@ import {VueDraggable} from 'vue-draggable-plus'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {useStoreWorkoutTemplates} from '@/stores/workout/storeWorkoutTemplates'
+import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 
 import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
 
@@ -452,6 +453,7 @@ import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vu
 const storeVideoLibrary = useStoreVideoLibrary()
 const workoutBuilderStore = useStoreWorkoutBuilder()
 const workoutTemplatesStore = useStoreWorkoutTemplates()
+const storeWorkoutStatistics = useStoreWorkoutStatistics()
 
 // Indikatoren
 const enableDrag = ref(false)
@@ -928,6 +930,9 @@ function playNextVideo() {
 
   const currentVideo = videoPlaylist.value[currentIndex]
   const repetitions = currentVideo.repetitions ?? 1
+
+  // Video wurde vollständig abgeschlossen
+  storeWorkoutStatistics.trackVideo(currentVideo)
 
   // Aktuelle Wiederholung wurde abgeschlossen
   completedRepetitions.value[currentVideo.id] = currentRepetition.value

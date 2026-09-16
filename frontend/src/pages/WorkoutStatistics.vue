@@ -12,7 +12,6 @@
         <div
           v-for="day in statisticsByDay"
           :key="day.date"
-          class="q-mb-lg"
         >
           <!-- DATE -->
           <div class="row items-center q-mb-sm">
@@ -89,7 +88,6 @@
               </q-item-section>
 
               <q-item-section>
-
                 <!-- VIDEO -->
                 <q-item-label v-if="entry.type === 'video'">
                   {{ entry.name }}
@@ -107,26 +105,53 @@
                     × {{ entry.count }}
                   </span>
                 </q-item-label>
-
               </q-item-section>
 
-              <!-- DELETE -->
               <q-item-section
                 v-if="enableDrag"
                 side
               >
-                <q-btn
-                  flat
-                  round
-                  dense
-                  class="library-btn"
-                  icon="delete"
-                  @click="deleteEntry(day.date, entry.id)"
-                >
-                  <q-tooltip>
-                    Delete entry
-                  </q-tooltip>
-                </q-btn>
+                <div class="statistics-controls">
+                  <!-- MINUS -->
+                  <q-btn
+                    flat
+                    dense
+                    class="library-btn"
+                    icon="remove"
+                    :disable="entry.count <= 1"
+                    @click="decreaseCount(day.date, entry.id)"
+                  >
+                    <q-tooltip>
+                      Remove one
+                    </q-tooltip>
+                  </q-btn>
+
+                  <!-- PLUS -->
+                  <q-btn
+                    flat
+                    dense
+                    class="library-btn"
+                    icon="add"
+                    @click="increaseCount(day.date, entry.id)"
+                  >
+                    <q-tooltip>
+                      Add one
+                    </q-tooltip>
+                  </q-btn>
+
+                  <!-- DELETE -->
+                  <q-btn
+                    flat
+                    dense
+                    class="library-btn"
+                    icon="delete"
+                    @click="deleteEntry(day.date, entry.id)"
+                  >
+                    <q-tooltip>
+                      Delete entry
+                    </q-tooltip>
+                  </q-btn>
+                </div>
               </q-item-section>
             </q-item>
           </VueDraggable>
@@ -244,15 +269,26 @@ watch(
 // endregion
 
 onMounted(async () => {
-  await storeWorkoutStatistics.loadFromApi()
+  storeWorkoutStatistics.loadFromStorage()
 
-  console.log(
-    'STATISTICS FROM STORE:',
-    storeWorkoutStatistics.statistics
-  )
+  // await storeWorkoutStatistics.loadFromApi()
 })
 
 // region FUNCTIONS
+function decreaseCount(date, entryId) {
+  storeWorkoutStatistics.decreaseCount(
+    date,
+    entryId
+  )
+}
+
+function increaseCount(date, entryId) {
+  storeWorkoutStatistics.increaseCount(
+    date,
+    entryId
+  )
+}
+
 function addTextEntry() {
   const text = newEntryText.value.trim()
 
@@ -342,6 +378,11 @@ function getLocalDateKey(date = new Date()) {
   &:last-child {
     border-bottom: 0;
   }
+}
+
+.statistics-controls {
+  display: flex;
+  align-items: center;
 }
 
 //.body--dark .statistics-item {

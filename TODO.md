@@ -32,6 +32,9 @@
 >>  - [X] mobile: fullscreen auto rotate
 >>  - [X] mobile/UI/UX design update & clean up
 >>  - [X] deploy website as PWA for offline capabilities
+>>  - [X] fix statistics frontend (cache)
+>>  - [X] count ended videos in builder to statistics
+>>  - [X] added +/- to statistic entries
 
 remember: supabase "anon" user grant unrestricted acess to DB zurücknehmen nach implementation auth users
 next:
