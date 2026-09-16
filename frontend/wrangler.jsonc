@@ -3,7 +3,7 @@
   "name": "hgc",
   "compatibility_date": "2026-08-29",
   "assets": {
-    "directory": "./dist/spa",
+    "directory": "./dist/pwa",
     "not_found_handling": "single-page-application"
   }
 }
