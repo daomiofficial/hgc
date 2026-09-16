@@ -17,6 +17,7 @@ Thumbs.db
 # Node / Frontend
 # =========================
 frontend/node_modules/
+*node_modules
 frontend/.env
 
 # Quasar generated files

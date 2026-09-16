@@ -22,6 +22,10 @@ export default configure(function () {
       vueRouterMode: 'history'
     },
 
+    pwa: {
+      workboxMode: 'GenerateSW'
+    },
+
     devServer: {
       server: {
         type: 'http'
