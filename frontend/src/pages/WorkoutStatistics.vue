@@ -201,7 +201,7 @@
 
 <script setup>
 // region IMPORTS
-import {computed, ref, watch} from 'vue'
+import {computed, onMounted, ref, watch} from 'vue'
 import {VueDraggable} from "vue-draggable-plus";
 
 import WrapperCard from "@/components/wrapper/WrapperCard.vue"
@@ -217,7 +217,7 @@ const addEntryDialogVisible = ref(false)
 const newEntryText = ref('')
 const addEntryDate = ref(null)
 const enableDrag = ref(false)
-const drag = ref(false)
+// const drag = ref(false)
 
 const statisticsByDay = computed(() => {
   return Object.entries(storeWorkoutStatistics.statistics)
@@ -242,6 +242,15 @@ watch(
   }
 )
 // endregion
+
+onMounted(async () => {
+  await storeWorkoutStatistics.loadFromApi()
+
+  console.log(
+    'STATISTICS FROM STORE:',
+    storeWorkoutStatistics.statistics
+  )
+})
 
 // region FUNCTIONS
 function addTextEntry() {

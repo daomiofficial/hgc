@@ -1,4 +1,5 @@
 import {defineStore} from 'pinia'
+import {getStatistics} from '@/services/api/statisticsApi'
 
 const STORAGE_KEY = 'hgc-workout-statistics'
 
@@ -35,6 +36,43 @@ export const useStoreWorkoutStatistics = defineStore(
     },
 
     actions: {
+      async loadFromApi() {
+        try {
+          const rows = await getStatistics()
+
+          const statistics = {}
+
+          rows.forEach(row => {
+            if (!statistics[row.date]) {
+              statistics[row.date] = []
+            }
+
+            statistics[row.date].push({
+              id: row.id,
+              type: row.type,
+              videoId: row.video_id,
+              name: row.name,
+              text: row.text,
+              count: row.count,
+              position: row.position
+            })
+          })
+
+          Object.keys(statistics).forEach(date => {
+            statistics[date].sort(
+              (a, b) => a.position - b.position
+            )
+          })
+
+          this.statistics = statistics
+        } catch (error) {
+          console.error(
+            'Failed to load workout statistics from API:',
+            error
+          )
+        }
+      },
+
       saveToStorage() {
         console.log(
           'SAVE STATISTICS:',

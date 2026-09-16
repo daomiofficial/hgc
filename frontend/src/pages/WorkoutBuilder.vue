@@ -6,7 +6,7 @@
     <wrapper-card>
       <wrapper-header :title="'Workout Builder'"/>
 
-      <!-- TEMPLATES -->
+      <!-- TEMPLATES TOOLBAR -->
       <q-card-section class="row items-center q-pb-none">
         <q-input
           v-model="workoutBuilderStore.workoutName"
@@ -31,6 +31,7 @@
         />
       </q-card-section>
 
+      <!-- TEMPLATES LIST -->
       <q-card-section
         v-if="workoutTemplatesStore.templates.length"
         class="q-pt-none"
@@ -92,240 +93,238 @@
         </q-list>
       </q-card-section>
 
-      <div class="q-pa-sm">
-        <!-- SECTION: Header -->
-        <q-card-section class="row text-left q-pb-none">
-          <q-space/>
+      <!-- SORT OPTIONS -->
+      <q-card-section class="q-pb-none">
+        <div class="filters">
+          <q-select
+            class="filter"
+            dense
+            outlined
+            v-model="typeSelection"
+            :options="typeOptions"
+            option-label="label"
+            option-value="value"
+            emit-value
+            map-options
+            label="Type"
+          />
 
-          <div class="row q-gutter-sm">
-            <q-select
-              dense
-              outlined
-              v-model="typeSelection"
-              :options="typeOptions"
-              option-label="label"
-              option-value="value"
-              emit-value
-              map-options
-              label="Type"
-            />
+          <q-select
+            class="filter"
+            dense
+            outlined
+            v-model="selection"
+            :options="categoryOptions"
+            label="Category"
+          />
 
-            <q-select
-              dense
-              outlined
-              v-model="selection"
-              :options="categoryOptions"
-              label="Category"
-            />
+          <q-select
+            class="filter"
+            dense
+            outlined
+            v-model="sortSelection"
+            :options="sortOptions"
+            label="Sort by"
+          />
+        </div>
+      </q-card-section>
 
-            <q-select
-              dense
-              outlined
-              v-model="sortSelection"
-              :options="sortOptions"
-              label="Sort by"
-            />
-          </div>
-        </q-card-section>
+      <!-- wrapper -->
+      <div class="q-pa-sm row q-gutter-sm">
+        <!-- VIDEO PLAYLIST -->
+        <div class="col">
+          <div class="row items-center">
+            <span>Playlist (selected):</span>
 
-        <div class="q-pa-sm row q-gutter-sm">
+            <q-space/>
 
-          <!-- VIDEO PLAYLIST -->
-          <div class="col">
-            <div class="row items-center">
-              <span>Playlist (selected):</span>
-
-              <q-space/>
-
-              <!-- Button: Enable drag -->
-              <!-- style="border: none !important; outline: none;" -->
-              <q-btn
-                flat
-                dense
-                class="q-mr-sm q-pr-sm"
-                label="Lock"
-                :icon="enableDrag ? 'mdi-lock-open-variant-outline' : 'mdi-lock-outline'"
-                @click="enableDrag = !enableDrag"
-              >
-                <q-tooltip v-if="enableDrag" :delay="300">{{
-                    $t('module.quest.lock.open')
-                  }}
-                </q-tooltip>
-                <q-tooltip v-else :delay="300">{{ $t('module.quest.lock.close') }}</q-tooltip>
-              </q-btn>
-            </div>
-            <!--            TODO make draggable area always same size as other side, so pulling in is easier -->
-            <VueDraggable
-              v-model="videoPlaylist"
-              group="draggable"
-              class="video-list scroll-y q-pr-sm q-mt-xs"
-              style="min-height: 30vh; max-height: 40vh"
-              :disabled="!enableDrag"
-              @start="drag = true"
-              @end="drag = false"
-              @add="onLibraryVideoAdded"
+            <!-- Button: Enable drag -->
+            <!-- style="border: none !important; outline: none;" -->
+            <q-btn
+              flat
+              round
+              class="q-mr-sm toolbar-btn"
+              :icon="enableDrag ? 'mdi-sort-variant-lock-open' : 'mdi-sort-variant-lock'"
+              @click="enableDrag = !enableDrag"
             >
-              <q-card
-                v-for="element in videoPlaylist"
-                :key="element.id"
-                flat
-                bordered
-                :class="{ 'bg-primary': element.youtubeId === activeVideoId }"
-                @click="onRowClickEvent(element)"
-              >
-                <!-- VIDEO HEADER -->
-                <div class="row items-center q-px-sm q-pt-xs">
-                  <q-icon
-                    name="mdi-drag-horizontal-variant"
-                    size="xs"
-                  />
+              <q-tooltip v-if="enableDrag" :delay="300">{{
+                  $t('module.quest.lock.open')
+                }}
+              </q-tooltip>
+              <!--                <q-tooltip v-else :delay="300">{{ $t('module.quest.lock.close') }}</q-tooltip>-->
+              <q-tooltip v-else :delay="300">Lock/Unlock Playlist</q-tooltip>
+            </q-btn>
+          </div>
 
-                  <div class="q-ml-sm">
-                    {{ element.name }}
+          <VueDraggable
+            v-model="videoPlaylist"
+            group="draggable"
+            class="video-list scroll-y q-pr-sm q-mt-xs"
+            style="min-height: 30vh; max-height: 40vh"
+            :disabled="!enableDrag"
+            @start="drag = true"
+            @end="drag = false"
+            @add="onLibraryVideoAdded"
+          >
+            <q-card
+              v-for="element in videoPlaylist"
+              :key="element.id"
+              flat
+              bordered
+              :class="{ 'bg-primary': element.youtubeId === activeVideoId }"
+              @click.stop="onRowClickEvent(element)"
+            >
+              <!-- VIDEO HEADER -->
+              <div class="row items-center q-px-sm q-pt-xs">
+                <q-icon
+                  name="mdi-drag-horizontal-variant"
+                  size="xs"
+                />
 
-                    <span class="row" style="font-size: 10px">
+                <div class="q-ml-sm">
+                  {{ element.name }}
+
+                  <span class="row" style="font-size: 10px">
                       {{ element.category }}
                     </span>
-                  </div>
                 </div>
+              </div>
 
-                <!-- TOOLBAR -->
-                <div class="row items-center justify-end">
-                  <div class="repetition-control" @click.stop>
-                    <q-btn
-                      v-if="enableDrag"
-                      flat
-                      dense
-                      icon="add"
-                      class="toolbar-btn"
-                      @click="workoutBuilderStore.updateVideo(element.id,
+              <!-- TOOLBAR -->
+              <div class="row items-center justify-end">
+                <div class="repetition-control" @click.stop>
+                  <q-btn
+                    v-if="enableDrag"
+                    flat
+                    dense
+                    icon="add"
+                    class="list-toolbar-btn"
+                    @click.stop="workoutBuilderStore.updateVideo(element.id,
                         { repetitions: (element.repetitions ?? 1) + 1 })"
-                    />
+                  />
 
-                    <q-input
-                      :model-value="currentRepetition"
-                      type="text"
-                      inputmode="numeric"
-                      maxlength="5"
-                      tabindex="-1"
-                      borderless
-                      dense
-                      readonly
-                      class="reps-display"
-                      :class="{ 'q-ml-xs': !enableDrag }"
-                      @click.stop
-                    />
+                  <q-input
+                    :model-value="currentRepetition"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="5"
+                    tabindex="-1"
+                    borderless
+                    dense
+                    readonly
+                    class="reps-display"
+                    :class="{ 'q-ml-xs': !enableDrag }"
+                    @click.stop
+                  />
 
-                    <span class="reps-separator">
+                  <span class="reps-separator">
                       /
                     </span>
 
-                    <q-input
-                      v-model="element.repetitions"
-                      type="text"
-                      inputmode="numeric"
-                      maxlength="5"
-                      dense
-                      :readonly="!enableDrag"
-                      class="reps-input"
-                      :style="{ width: repetitionWidth(element.repetitions) }"
-                      :class="{'reps-input-selected': element.youtubeId === activeVideoId && enableDrag}"
-                      @click.stop
-                      @update:model-value="value => workoutBuilderStore.updateVideo(element.id,
+                  <q-input
+                    v-model="element.repetitions"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="5"
+                    dense
+                    :readonly="!enableDrag"
+                    class="reps-input"
+                    :style="{ width: repetitionWidth(element.repetitions) }"
+                    :class="{'reps-input-selected': element.youtubeId === activeVideoId && enableDrag}"
+                    @click.stop
+                    @update:model-value="value => workoutBuilderStore.updateVideo(element.id,
                         { repetitions: normalizeRepetitions(value) })"
-                    />
-
-                    <q-btn
-                      v-if="enableDrag"
-                      flat
-                      dense
-                      icon="remove"
-                      class="toolbar-btn"
-                      @click="workoutBuilderStore.updateVideo(element.id,
-                        { repetitions: Math.max(1, (element.repetitions ?? 1) - 1) })"
-                    />
-                  </div>
-
-                  <q-space/>
+                  />
 
                   <q-btn
                     v-if="enableDrag"
                     flat
                     dense
-                    size="sm"
-                    icon="delete"
-                    class="toolbar-btn"
-                    style="border-radius: 4px 0 0 0 !important;"
-                    @click.stop="deleteEntry(element)"
-                  >
-                    <q-tooltip :delay="500">
-                      {{ $t('global.label.delete.all') }}
-                    </q-tooltip>
-                  </q-btn>
+                    icon="remove"
+                    class="list-toolbar-btn"
+                    @click.stop="workoutBuilderStore.updateVideo(element.id,
+                        { repetitions: Math.max(1, (element.repetitions ?? 1) - 1) })"
+                  />
                 </div>
 
-                <q-tooltip :delay="500">
-                  {{ element.youtubeId }}
-                </q-tooltip>
-              </q-card>
-            </VueDraggable>
+                <q-space/>
+
+                <q-btn
+                  v-if="enableDrag"
+                  flat
+                  dense
+                  size="sm"
+                  icon="delete"
+                  class="list-toolbar-btn"
+                  style="border-radius: 4px 0 0 0 !important;"
+                  @click.stop="deleteEntry(element)"
+                >
+                  <q-tooltip :delay="500">
+                    {{ $t('global.label.delete.all') }}
+                  </q-tooltip>
+                </q-btn>
+              </div>
+
+              <q-tooltip :delay="500">
+                {{ element.youtubeId }}
+              </q-tooltip>
+            </q-card>
+          </VueDraggable>
+        </div>
+
+        <!-- VIDEO LIBRARY -->
+        <div class="col">
+          <div class="row items-center">
+            <span>Library:</span>
+
+            <q-space/>
+
+            <q-btn
+              flat
+              round
+              class="q-mr-sm toolbar-btn"
+              icon="settings"
+              @click="showVideoLibraryDialog = true"
+            />
           </div>
-
-          <!-- VIDEO LIBRARY -->
-          <div class="col">
-            <div class="row items-center">
-              <span>Library:</span>
-
-              <q-space/>
-
-              <q-btn
-                flat
-                dense
-                class="q-mr-sm q-pr-sm"
-                icon="settings"
-                label="Manage"
-                @click="showVideoLibraryDialog = true"
-              />
-            </div>
-            <VueDraggable
-              v-model="videoLibrary"
-              :group="{ name: 'draggable', pull: 'clone', put: false }"
-              :clone="cloneVideo"
-              class="video-list scroll-y q-pr-sm q-mt-xs"
-              style="min-height: 30vh; max-height: 40vh"
-              :disabled="!enableDrag"
-              @start="drag = true"
-              @end="drag = false"
+          <VueDraggable
+            v-model="videoLibrary"
+            :group="{ name: 'draggable', pull: 'clone', put: false }"
+            :clone="cloneVideo"
+            class="video-list scroll-y q-pr-sm q-mt-xs"
+            style="min-height: 30vh; max-height: 40vh"
+            :disabled="!enableDrag"
+            @start="drag = true"
+            @end="drag = false"
+          >
+            <q-card
+              v-for="element in videoLibrary"
+              :key="element.id"
+              flat
+              bordered
+              class="row q-px-sm q-py-xs"
+              @click.stop="onRowClickEvent(element)"
+              :class="{ 'bg-primary': element.youtubeId === activeVideoId }"
             >
-              <q-card
-                v-for="element in videoLibrary"
-                :key="element.id"
-                flat
-                bordered
-                class="row q-px-sm q-py-xs"
-                @click="onRowClickEvent(element)"
-                :class="{ 'bg-primary': element.youtubeId === activeVideoId }"
-              >
-                <q-icon
-                  left
-                  name="mdi-drag-horizontal-variant"
-                  size="xs"
-                  style="margin-top: auto; margin-bottom: auto"
-                />
+              <q-icon
+                left
+                name="mdi-drag-horizontal-variant"
+                size="xs"
+                style="margin-top: auto; margin-bottom: auto"
+              />
 
-                <div style="margin-top: auto; margin-bottom: auto">
-                  {{ element.name }}
-                  <span style="font-size: 10px" class="row">
+              <div style="margin-top: auto; margin-bottom: auto">
+                {{ element.name }}
+                <span style="font-size: 10px" class="row">
                     {{ element.category }}
                   </span>
-                </div>
+              </div>
 
-                <q-tooltip :delay="500">
-                  {{ element.youtubeId }}
-                </q-tooltip>
-              </q-card>
-            </VueDraggable>
-          </div>
+              <q-tooltip :delay="500">
+                {{ element.youtubeId }}
+              </q-tooltip>
+            </q-card>
+          </VueDraggable>
         </div>
       </div>
     </wrapper-card>
@@ -442,7 +441,7 @@ const workoutBuilderStore = useStoreWorkoutBuilder()
 const workoutTemplatesStore = useStoreWorkoutTemplates()
 
 // Indikatoren
-const enableDrag = ref(true)
+const enableDrag = ref(false)
 const drag = ref(false)
 const showVideoLibraryDialog = ref(false)
 const showUnsavedChangesDialog = ref(false)
@@ -511,7 +510,7 @@ const activeVideoRepetitions = computed(() => {
   return video?.repetitions ?? 1
 })
 
-const videoLibrary = computed(  () => {
+const videoLibrary = computed(() => {
   let videos = [...storeVideoLibrary.videos]
 
   // Type filter
@@ -603,8 +602,20 @@ async function toggleFullscreen() {
 
   if (document.fullscreenElement) {
     await document.exitFullscreen()
+
+    try {
+      await screen.orientation.unlock()
+    } catch {
+      // Orientation Lock wird nicht unterstützt
+    }
   } else {
     await youtubeContainer.value.requestFullscreen()
+
+    try {
+      await screen.orientation.lock('landscape')
+    } catch {
+      // Orientation Lock wird nicht unterstützt
+    }
   }
 }
 
@@ -923,6 +934,23 @@ function repetitionWidth(value) {
 </script>
 
 <style lang="scss">
+.toolbar-btn {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  justify-content: flex-end;
+}
+
+.filter {
+  flex: 0 0 auto;
+}
+
 .active-template {
   border-left: 3px solid var(--q-primary);
 }
@@ -935,7 +963,7 @@ function repetitionWidth(value) {
   overflow: hidden;
 }
 
-.toolbar-btn {
+.list-toolbar-btn {
   width: 30px;
   height: 30px;
   min-height: 30px;

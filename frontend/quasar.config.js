@@ -44,7 +44,5 @@ export default configure(function () {
         'AppFullscreen'
       ]
     },
-
-    animations: []
   }
 })

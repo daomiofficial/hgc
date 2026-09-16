@@ -15,8 +15,16 @@
 >>  - [X] create storeWorkoutStatistics.js
 >>  - [X] add delete & add text entry to statistics
 >>  - [X] add "track" button to videoLibrary entries → adds to statistics
+>
+>>  - [X] initialize backend & test API call
 
+remember: supabase "anon" user grant unrestricted acess to DB zurücknehmen nach implementation auth users
 next:
+   - [ ] test backend persistence
+   - [ ] add simple auth (login) -> 1 data set per user
+   - [ ] versioning of changes for backend (sync-logic)
+   - [ ] offline-persistence -> pending changes sync logic
+   - [ ] sync-conflict UX dialog
    - [ ] add +/- to statistics
    - [ ] add statistics tracking for workout builder (ended)
    - [ ] add backend OR export/import to statistics tracking, for persistence
