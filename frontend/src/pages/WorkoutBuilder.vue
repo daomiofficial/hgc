@@ -188,6 +188,9 @@
 
                   <div class="video-category">
                     {{ element.category }}
+                    <span v-if="element.description">
+                      · {{ element.description }}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -273,7 +276,7 @@
               </div>
 
               <q-tooltip :delay="500">
-                {{ element.name }}
+                {{ element.originalTitle || element.name }}
               </q-tooltip>
             </q-card>
           </VueDraggable>
@@ -329,12 +332,15 @@
 
                   <div class="library-video-category">
                     {{ element.category }}
+                    <span v-if="element.description">
+                      · {{ element.description }}
+                    </span>
                   </div>
                 </div>
               </div>
 
               <q-tooltip :delay="500">
-                {{ element.name }}
+                {{ element.originalTitle || element.name }}
               </q-tooltip>
             </q-card>
           </VueDraggable>
@@ -358,6 +364,7 @@
             round
             dense
             icon="fullscreen"
+            size="lg"
             class="fullscreen-btn"
             @click="toggleFullscreen"
           >

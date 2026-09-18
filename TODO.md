@@ -36,6 +36,19 @@
 >>  - [X] count ended videos in builder to statistics
 >>  - [X] added +/- to statistic entries
 
+
+   - [ ] create local folder with videos
+   - [ ] implement "connect folder" with chrome/edge
+   - [ ] test with chrome (most important step)
+
+   - [ ] implement "upload folder" for brave/safari/ecosia
+   - [ ] test handling
+   - [ ] create user info (corner popup or sth.)
+
+   - [ ] capacitor app
+   - [ ] implement "connect folder" with capacitor
+
+
 remember: supabase "anon" user grant unrestricted acess to DB zurücknehmen nach implementation auth users
 next:
    - [ ] test backend persistence
