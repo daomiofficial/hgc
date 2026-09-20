@@ -27,6 +27,12 @@ export const navigationLinks = [
     lang: getGlobalLanguage()
   },
   {
+    title: 'Skill-Tree',
+    caption: 'Create Skill Trees!',
+    link: '/skill-tree',
+    lang: getGlobalLanguage()
+  },
+  {
     title: i18n.global.t('navigation.aboutus.title'),
     caption: i18n.global.t('navigation.aboutus.subtitle'),
     link: '/about',

@@ -36,6 +36,12 @@
 >>  - [X] count ended videos in builder to statistics
 >>  - [X] added +/- to statistic entries
 
+Bugfixes
+   - [ ] arrow keys left and right during video (activate youtube UI?)
+   - [ ] track video (even when not "ended", what logic to use? last 80% of video?)
+   - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed)
+
+
 
    - [ ] create local folder with videos
    - [ ] implement "connect folder" with chrome/edge
