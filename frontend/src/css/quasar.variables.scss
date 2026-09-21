@@ -24,3 +24,7 @@ $positive  : #21BA45;
 $negative  : #C10015;
 $info      : #31CCEC;
 $warning   : #F2C037;
+
+// CUSTOM
+$content-max-width: 800px; // scss (static)
+:root {--content-max-width: #{$content-max-width};} // css (available after compilation)

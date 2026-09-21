@@ -35,14 +35,66 @@
 >>  - [X] fix statistics frontend (cache)
 >>  - [X] count ended videos in builder to statistics
 >>  - [X] added +/- to statistic entries
+>
+>> 18.09.2026
+>>  - [X] compressed video library seed data titles / descriptions
+>
+>> 20.09.2026
+>>  - [X] initial commit of functional skilltree page with vue flow! :) (using static data)
+>>  - [X] Added toolbar too skilltree for switching skilltrees, added reorder, added designs
+>
+>> 21.09.2026
+>>  - [X] Integration of RLG into HGC !!! <3 LET'S GOOOO!
+>>  - [X] Fixed layout, css, references, etc. for RLG in HGC
+>   - 
 
 Bugfixes
    - [ ] arrow keys left and right during video (activate youtube UI?)
    - [ ] track video (even when not "ended", what logic to use? last 80% of video?)
    - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed)
 
+DAILIES MODULE REWORK:
+🧭 Dailies – TODO
+
+Phase 1 – Persistente Daten
+
+Daily-Daten von statischer Woche auf datumsbasierte Historie umstellen
+Erfüllung pro Tag dauerhaft speichern
+Alte Wochen bleiben erhalten
+Kein manueller Wochen-Reset mehr
+Daily/Weekly-Frequenz als Eigenschaft der Quest definieren
+
+Phase 2 – Weekly View
+
+Aktuelle Woche anzeigen
+← → Navigation zwischen Kalenderwochen
+„Heute“-Button zum Zurückspringen
+kurze Slide-Animation beim Wochenwechsel
+aktuellen Tag hervorheben
+
+Phase 3 – Monthly View
+
+Umschalter: Weekly / Monthly / Yearly
+Monatsansicht
+Monatsnavigation ← →
+erste Heatmap-/Intensitätsdarstellung
+
+Phase 4 – Yearly Statistics
+
+Jahresansicht als Statistik
+GitHub-artige Heatmap
+Intensität = Erfüllungsgrad
+Basisstatistiken: Erfüllung, aktive Tage, Streak etc.
+
+Später
+
+quantitative Dailies sinnvoll auswerten
+Weeklies / Monthly / Yearly Targets
+Trends und Zusammenhänge
+schönere Analytics/Visualisierungen
 
 
+OTHER PROJECT POINTS:
    - [ ] create local folder with videos
    - [ ] implement "connect folder" with chrome/edge
    - [ ] test with chrome (most important step)
@@ -53,6 +105,8 @@ Bugfixes
 
    - [ ] capacitor app
    - [ ] implement "connect folder" with capacitor
+   - [ ] "arcane" design option for skill tree "futuristic" nennen (arcane anlegen = solid corners)
+   - [ ] skilltree background design settings: Simple: komplett clean , Fantasy: dezentes Raster/Punkte , Arcane: sehr feines magisches Grid , Arcane Glow: Grid + Glow
 
 
 remember: supabase "anon" user grant unrestricted acess to DB zurücknehmen nach implementation auth users

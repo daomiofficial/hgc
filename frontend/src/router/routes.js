@@ -8,6 +8,7 @@ const routes = [
       { path: 'video-library', component: () => import('@/pages/VideoLibrary.vue') },
       { path: 'statistics', component: () => import('@/pages/WorkoutStatistics.vue') },
       { path: 'skill-tree', component: () => import('@/pages/SkillTreePage.vue') },
+      { path: 'rlg', component: () => import('@/pages/RLGPage.vue') },
       { path: 'introduction', alias: 'about', component: () => import('@/pages/AboutUs.vue') },
       // TODO: /blog/ get's 403 error on page reload
       { path: 'blog', component: () => import('@/pages/blog/BlogHomePage.vue') },

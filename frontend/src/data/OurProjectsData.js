@@ -23,15 +23,30 @@ export const ourProjectsData = [
     borderColor: '#0DA;',
     content: [
       {
-        title: 'Workout Builder',
+        title: 'Workout Builder (runs in Cache)',
         description: 'Your mobile workout coach - build your own workout from YouTube & local videos!',
         link: '/builder'
       },
       {
-        title: 'Video Library',
+        title: 'Video Library (runs in Cache)',
         description: 'Your mobile video library - everything in one place!',
         link: '/video-library'
-      }
+      },
+      {
+        title: 'Quest Log (The Real Life Game) (runs in Cache)',
+        description: 'Track your quests & To-Dos',
+        link: '/rlg'
+      },
+      {
+        title: 'Workout Statistics (Demo - runs in Cache)',
+        description: 'Track your progress!',
+        link: '/statistics'
+      },
+      {
+        title: 'Skill-Tree (Demo - static data)',
+        description: 'Check your skills - in real life!',
+        link: '/skill-tree'
+      },
     ]
   },
   {
@@ -128,14 +143,29 @@ export const ourProjectsDataDE = [
     borderColor: '#0DA;',
     content: [
       {
-        title: 'Workout Builder',
+        title: 'Workout Builder (Speichert im Cache)',
         description: 'Dein mobiler Workout Coach - Baue deine eigenen Workouts aus YouTube & lokalen Videos!',
         link: '/builder'
       },
       {
-        title: 'Video Bibliothek',
+        title: 'Video Bibliothek (Speichert im Cache)',
         description: 'Deine mobile Video Bibliothek - Alles an einem Ort!',
         link: '/video-library'
+      },
+      {
+        title: 'Quest Log (The Real Life Game) (Speichert im Cache)',
+        description: 'Schreibe deine Aufgaben auf und tracke deine To-Dos',
+        link: '/rlg'
+      },
+      {
+        title: 'Workout Statistik (Demo - Speichert im Cache)',
+        description: 'Verfolge deinen Fortschritt!',
+        link: '/statistics'
+      },
+      {
+        title: 'Skill-Tree (Demo - Statische Daten)',
+        description: 'Schau dir deine Fähigkeiten an - in Echt!',
+        link: '/skill-tree'
       }
     ]
   },

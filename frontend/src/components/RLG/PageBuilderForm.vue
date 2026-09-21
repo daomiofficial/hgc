@@ -1,0 +1,338 @@
+<template>
+  <!-- Page Builder Form -->
+  <div style="transition: 0.5s" :style="'height:' + containerHeight + 'px'">
+    <!-- SECTION: Toolbar -->
+    <q-toolbar class="row q-px-none q-gutter-xs" ref="refToolbarArea">
+      <!-- Button: Add (Status) Bar Module -->
+      <q-btn
+        round
+        color="primary"
+        icon="mdi-hexagon-slice-2"
+        @click="add('bar')"
+      >
+        <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.bar') }}</q-tooltip>
+      </q-btn>
+
+      <!-- Button: Add Ticker Module -->
+      <q-btn
+        round
+        color="primary"
+        icon="mdi-numeric-positive-1"
+        @click="add('ticker')"
+      >
+        <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.ticker') }}</q-tooltip>
+      </q-btn>
+
+      <!-- Button: Add Quests Module -->
+      <q-btn
+        round
+        color="primary"
+        icon="mdi-format-list-checkbox"
+        @click="add('quests')"
+      >
+        <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.quests') }}</q-tooltip>
+      </q-btn>
+
+      <!-- Button: Add Dailies Module -->
+      <q-btn
+        round
+        color="primary"
+        icon="mdi-table-row"
+        @click="add('dailies')"
+      >
+        <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.dailies') }}</q-tooltip>
+      </q-btn>
+
+      <!-- Button: Add Note Module -->
+      <q-btn
+        round
+        color="primary"
+        icon="mdi-note-plus-outline"
+        @click="add('note')"
+      >
+        <q-tooltip>{{ $t('module.note.create') }}</q-tooltip>
+      </q-btn>
+    </q-toolbar>
+
+    <!-- SECTION: Modules List -->
+    <div v-if="list" class="col q-pt-sm full-width">
+      <VueDraggable
+        v-model="list"
+        @start="drag = true"
+        @end="drag = false"
+        ref="refListArea"
+        handle=".draggablehandle"
+      >
+        <q-card
+          v-for="element in list"
+          :key="element.id"
+          flat
+          bordered
+          class="row q-mt-xs q-px-sm q-py-xs"
+          @contextmenu="edit(element.id, $event)"
+        >
+          <q-icon
+            class="draggablehandle cursor-pointer"
+            left
+            name="mdi-drag-horizontal-variant"
+            size="xs"
+            style="margin-top: auto; margin-bottom: auto"
+          />
+
+          <div style="margin-top: auto; margin-bottom: auto">
+            {{ element.data[0].title }}
+          </div>
+
+          <q-tooltip delay="500">{{ element.type }}</q-tooltip>
+
+          <q-space/>
+
+          <!-- Button: Delete -->
+          <q-btn
+            flat round dense
+            size="sm"
+            icon="delete"
+            @click="remove(element.id)"
+          >
+            <q-tooltip :delay="500">{{ $t('global.label.delete.all') }}</q-tooltip>
+          </q-btn>
+        </q-card>
+      </VueDraggable>
+    </div>
+  </div>
+
+  <!-- DIALOG: Add Module -->
+  <q-dialog v-model="openDialog.editModule">
+    <input-dialog
+      :title="$t('global.label.add.module')"
+      @onSave="save"
+      @onCancel="resetMask"
+    >
+      <!-- CONTENT -->
+      <q-card-section>
+        <div class="q-gutter-sm">
+          <q-input
+            outlined autofocus dense
+            :label="$t('global.label.title')"
+            v-model="moduleData.title"
+          />
+        </div>
+      </q-card-section>
+    </input-dialog>
+  </q-dialog>
+</template>
+
+<script setup>
+import {capitalize, onMounted, reactive, ref, watch} from 'vue'
+import {VueDraggable} from 'vue-draggable-plus'
+
+import {useRLGPagesStore} from "@/stores/RLG/page-store";
+import InputDialog from "@/components/general/InputDialog.vue";
+
+// region VARIABLES
+
+// framework
+const rlgPagesStore = useRLGPagesStore()
+
+// local
+const refToolbarArea = ref(null)
+const refListArea = ref(null)
+const initialHeight = 150
+const containerHeight = ref(JSON.parse(JSON.stringify(initialHeight)))
+const list = ref([])
+const openDialog = reactive({
+  editModule: false
+})
+const drag = ref(false)
+const moduleData = ref({})
+
+// endregion
+
+// region LIFECYCLE HOOKS
+
+/**
+ * Load the page data from localStorage once initially
+ */
+onMounted(() => {
+  if (rlgPagesStore.page1) {
+    list.value = rlgPagesStore.page1
+  }
+  reloadPageBuilderHeight()
+})
+
+/**
+ * Watch @list.value & @drag.value if there is a change in list and save it
+ */
+watch(() => [list.value.length, drag.value], (newValue, oldValue) => {
+  if (newValue[1] === false || newValue[0] > oldValue[0]) {
+    rlgPagesStore.page1 = list.value
+    rlgPagesStore.setLocalStorage()
+  }
+})
+
+// endregion
+
+// region FUNCTIONS
+
+/**
+ * Reset and open module @type edit mask
+ * @param type
+ */
+function add(type) {
+  moduleData.value = {
+    type,
+    id: crypto.randomUUID(),
+    title: ''
+  }
+  openDialog.editModule = true
+}
+
+/**
+ * Edit a module
+ */
+function edit(id, event) {
+  event.preventDefault() // prevent browser context menu on right click
+
+  const obj = list.value.filter(obj => obj.id === id)[0]
+
+  moduleData.value.type = obj.type
+  moduleData.value.id = obj.id
+  moduleData.value.title = obj.data[0].title
+
+  openDialog.editModule = true
+}
+
+/**
+ * Remove module of @id from list
+ * @param id
+ */
+function remove(id) {
+  list.value = list.value.filter(obj => obj.id !== id)
+  reloadPageBuilderHeight()
+}
+
+/**
+ * Save input to module
+ */
+function save() {
+  const existingEntry = list.value.filter(obj => obj.id === moduleData.value.id)
+  console.log(existingEntry[0])
+
+  if (existingEntry.length > 0) {
+    existingEntry[0].data[0].title = moduleData.value.title
+  } else {
+    const newObj = {
+      type: moduleData.value.type,
+      id: moduleData.value.id,
+      data: []
+    }
+
+    if (moduleData.value.title.length === 0) {
+      moduleData.value.title = capitalize(moduleData.value.type)
+    }
+
+    // declares the initial values of newly added objects
+    switch (moduleData.value.type) {
+      case 'bar': {
+        newObj.data[0] = {
+          title: moduleData.value.title,
+          barValue: 0
+        }
+        break
+      }
+      case 'ticker': {
+        newObj.data[0] = {
+          title: moduleData.value.title,
+          tickerValue: 0
+        }
+        break
+      }
+      case 'quests': {
+        newObj.data[0] = {
+          title: moduleData.value.title,
+          quests: [
+            // dummyData.quests
+          ]
+        }
+        break
+      }
+      case 'dailies': {
+        newObj.data[0] = {
+          title: moduleData.value.title,
+          dailyQuests: [
+            // dummyData.dailies
+          ]
+        }
+        break
+      }
+      case 'note': {
+        newObj.data[0] = {
+          title: moduleData.value.title,
+          note: ''
+        }
+        break
+      }
+      case 'inventory': {
+        newObj.data[0] = {
+          title: moduleData.value.title,
+          items: [
+            // dummyData.inventory
+          ]
+        }
+        break
+      }
+    }
+
+    list.value.push(newObj)
+  }
+
+  reloadPageBuilderHeight()
+}
+
+// endregion
+
+// region HELPER FUNCTIONS
+
+/**
+ * Reset input mask
+ */
+function resetMask() {
+  moduleData.value = {title: ''}
+}
+
+/**
+ * Recalculate the page builder container height
+ */
+function reloadPageBuilderHeight() {
+  // clear timeout
+  // let timeout = null
+
+  // if (timeout) {
+  //   timeout.clearTimeout()
+  // }
+
+  // set timeout to wait for a bit, so the DOM can load
+  // timeout = setTimeout(() => {
+  setTimeout(() => {
+    if (refToolbarArea.value && refListArea.value) {
+      // set initial values
+      const listAreaHeight = refListArea.value.$el.clientHeight
+      const toolbarAreaHeight = refToolbarArea.value.$el.clientHeight
+      let height
+
+      if (toolbarAreaHeight === 0 && listAreaHeight === 0) {
+        height = initialHeight // fallback height
+      } else if (listAreaHeight === 0) {
+        height = toolbarAreaHeight
+      } else {
+        height = toolbarAreaHeight + listAreaHeight + 15 // add bottom padding
+      }
+
+      containerHeight.value = height
+      console.log(height)
+    }
+  }, 20)
+}
+
+// endregion
+</script>

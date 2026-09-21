@@ -49,7 +49,7 @@
                       style="border: 1px solid black;"
                       :style="'border-color:' + member.borderColor"
                       v-for="item in member.content" :key="item"
-                      :href="item.link">
+                      :to="item.link">
                       <div
                         class="text-h6"
                         style="

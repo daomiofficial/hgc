@@ -49,3 +49,15 @@ body.body--dark *::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   background-clip: padding-box;
 }
+
+// DARKMODE - BUTTON BORDERLESS
+.toolbar-btn {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.body--dark .rlg-module {
+  background: #151515;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
