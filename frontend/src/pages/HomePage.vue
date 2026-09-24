@@ -48,8 +48,12 @@
                       class="full-width"
                       style="border: 1px solid black;"
                       :style="'border-color:' + member.borderColor"
-                      v-for="item in member.content" :key="item"
-                      :to="item.link">
+                      v-for="item in member.content"
+                      :key="item"
+                      :to="isExternalLink(item.link) ? undefined : item.link"
+                      :href="isExternalLink(item.link) ? item.link : undefined"
+                      :target="isExternalLink(item.link) ? '_blank' : undefined"
+                    >
                       <div
                         class="text-h6"
                         style="
@@ -136,6 +140,10 @@ function showPersonInfoDialog (member) {
       memberData.value = member
     }
   }
+}
+
+function isExternalLink(link) {
+  return link.startsWith('http://') || link.startsWith('https://')
 }
 
 // function test () {

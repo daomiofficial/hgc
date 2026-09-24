@@ -13,6 +13,7 @@ export default configure(function () {
 
     extras: [
       'mdi-v7',
+      'fontawesome-v7',
       'roboto-font',
       'material-icons',
       'material-icons-outlined'

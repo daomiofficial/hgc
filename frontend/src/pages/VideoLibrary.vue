@@ -24,6 +24,7 @@
             round
             dense
             icon="fullscreen"
+            size="lg"
             class="fullscreen-btn"
             @click="toggleFullscreen"
           >
@@ -170,7 +171,7 @@ async function initializeYouTubePlayer() {
       fs: 0,
       rel: 0,
       iv_load_policy: 3,
-      disablekb: 1
+      disablekb: 0
     }
   })
 }

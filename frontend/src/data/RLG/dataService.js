@@ -1,4 +1,76 @@
-import { copyObject } from '@/data/RLG/dataUtils'
+import {copyObject} from '@/data/RLG/dataUtils'
+
+// >>> HELPER FUNCTIONS <<<
+/**
+ * Returns the Monday of the current week.
+ */
+function getCurrentWeekStart() {
+  const date = new Date()
+  const day = date.getDay()
+  const difference = day === 0 ? -6 : 1 - day
+
+  date.setDate(date.getDate() + difference)
+  date.setHours(0, 0, 0, 0)
+
+  return date
+}
+
+/**
+ * Converts a date to a YYYY-MM-DD string.
+ */
+function formatDate(date) {
+  return date.toISOString().split('T')[0]
+}
+
+/**
+ * Returns a date string for a specific day of the current week.
+ */
+function getCurrentWeekDate(dayOffset) {
+  const date = getCurrentWeekStart()
+  date.setDate(date.getDate() + dayOffset)
+
+  return formatDate(date)
+}
+
+// >>> DUMMY DAILY QUESTS <<<
+const monday = getCurrentWeekDate(0)
+const wednesday = getCurrentWeekDate(2)
+const friday = getCurrentWeekDate(4)
+
+const dummyDailyQuests = [
+  {
+    id: 0,
+    name: 'Example',
+    description: 'This is an example description, like for quests.',
+    weeklyTarget: 7,
+    valueInputActive: false,
+    valueType: '',
+    completedDates: [
+      monday,
+      wednesday,
+      friday
+    ],
+    values: {}
+  },
+  {
+    id: 1,
+    name: 'Example - Jog',
+    description: 'You can also add custom values to every day!',
+    weeklyTarget: 20,
+    valueInputActive: true,
+    valueType: 'KM',
+    completedDates: [
+      monday,
+      wednesday,
+      friday
+    ],
+    values: {
+      [monday]: 3,
+      [wednesday]: 7,
+      [friday]: 5
+    }
+  }
+]
 
 // >>> VARIABLES <<<
 const newQuest = {
@@ -14,15 +86,11 @@ const newDaily = {
   id: 0,
   name: '',
   description: '',
+  weeklyTarget: 7,
   valueInputActive: false,
   valueType: '',
-  monday: false,
-  tuesday: false,
-  wednesday: false,
-  thursday: false,
-  friday: false,
-  saturday: false,
-  sunday: false
+  completedDates: [],
+  values: {}
 }
 
 const newNote = {
@@ -37,53 +105,31 @@ const dummyData = {
     id: 0,
     data: [{
       title: 'Quest Log',
-      quests: [ // dummy quest list
+      quests: [
         {
           id: 0,
           checked: false,
           name: 'Example (right click / touch hold)',
-          description: 'This is the quest description, for further information.' +
+          description: 'This is the quest description, for further information.'
+            +
             '\n\n' +
             '(Delete the quest via the button)',
           valueInputActive: false,
           value: 0
-        }]
+        }
+      ]
     }]
   },
+
   dailies: {
     type: 'dailies',
     id: 1,
     data: [{
       title: 'Dailies',
-      dailyQuests: [{
-        id: 0,
-        name: 'Example',
-        description: 'This is an example description, like for quests.',
-        valueInputActive: false,
-        valueType: '',
-        monday: true,
-        tuesday: false,
-        wednesday: false,
-        thursday: true,
-        friday: false,
-        saturday: false,
-        sunday: true
-      }, {
-        id: 1,
-        name: 'Example - Jog',
-        description: 'You can also add custom values to every day!',
-        valueInputActive: true,
-        valueType: 'KM',
-        monday: 3,
-        tuesday: 0,
-        wednesday: 42,
-        thursday: 7,
-        friday: 5,
-        saturday: 210,
-        sunday: 15
-      }]
+      dailyQuests: dummyDailyQuests
     }]
   },
+
   inventory: {
     type: 'inventory',
     id: 2,
@@ -112,10 +158,13 @@ const dummyData = {
         special: 'holy',
         name: 'Die Prophezeiungen von Celestine',
         description: 'Ein Buch über Erkenntnisse der Spiritualität und des Zusammenlebens.',
-        restriction: 'Nur Menschen mit spirituellen Basiskenntnissen und offenem Weltbild ' +
-          'werden die Erkenntnisse verstehen und reflektieren und somit einen großen Nutzen ' +
+        restriction: 'Nur Menschen mit spirituellen Basiskenntnissen und offenem Weltbild '
+          +
+          'werden die Erkenntnisse verstehen und reflektieren und somit einen großen Nutzen '
+          +
           'aus dem Buch ziehen können. Für alle anderen Menschen ist es einfach nur ein Roman.',
-        stats: '(if: able to read) Spirituality +, Perspective +, Communications +, ' +
+        stats: '(if: able to read) Spirituality +, Perspective +, Communications +, '
+          +
           'Understanding +, > New Abilities! <'
       }, {
         id: 2,
@@ -123,12 +172,16 @@ const dummyData = {
         img: '/test_images/48-Laws-Of-Power-Book.jpg',
         special: 'cursed',
         name: 'The 48 Laws Of Power',
-        description: 'A very powerful book, that can teach strength but also lead to great corruption! ' +
+        description: 'A very powerful book, that can teach strength but also lead to great corruption! '
+          +
           'Treat with care!',
-        restriction: 'Vorsicht! Nur Menschen mit Selbstbewusstsein, Reflektionsfähigkeit und Selbst-Beobachtungs-Gabe ' +
-          'werden dieses Buch mit der geringsten möglichen Korruption lesen können. Jeder Unsichere und ' +
+        restriction: 'Vorsicht! Nur Menschen mit Selbstbewusstsein, Reflektionsfähigkeit und Selbst-Beobachtungs-Gabe '
+          +
+          'werden dieses Buch mit der geringsten möglichen Korruption lesen können. Jeder Unsichere und '
+          +
           'Machtbesessene Mensch wird zu Stärke finden, diese aber nur in der Korruption des Bösen nutzen können.',
-        stats: '> Learned: 48 Laws Of Power! <, > Learned: Curse Of Corruption <, ' +
+        stats: '> Learned: 48 Laws Of Power! <, > Learned: Curse Of Corruption <, '
+          +
           'Power ++, Manipulation +, Self-Esteem +, Control +, (if: unaware) Corruption ++,'
       }, {
         id: 3,
@@ -136,10 +189,13 @@ const dummyData = {
         img: '/test_images/Bo-Kampfstab.jpg',
         special: 'bo_stick_fire',
         name: 'Magischer Kampfstab des Feuer',
-        description: 'If an item like this would really exist, this would be a legendary item. ' +
-          'An item that is extremely powerful and useful could be declared "legendary" by you. But beware! ' +
+        description: 'If an item like this would really exist, this would be a legendary item. '
+          +
+          'An item that is extremely powerful and useful could be declared "legendary" by you. But beware! '
+          +
           'Use the "legendary" trait very incisive. You should be very sure, to declare an item legendary!',
-        restriction: 'I deem it very likely, for an item of magic to exist in Real Life to have heavy restrictions to use! ' +
+        restriction: 'I deem it very likely, for an item of magic to exist in Real Life to have heavy restrictions to use! '
+          +
           'Can you create fire from your hands?! Maybe you need to transcend to literal god level to do this.',
         stats: '> Learned: Ability of Fire! <, Strength +++, Defense +, Spirituality +, Magic Powers +, (if: unaware) Corruption +'
       }, {
@@ -156,19 +212,28 @@ const dummyData = {
 }
 
 // >>> FUNCTIONS <<<
-function getNewQuest () {
+/**
+ * Creates a new quest with a unique ID.
+ */
+function getNewQuest() {
   const localNewQuest = copyObject(newQuest)
   localNewQuest.id = crypto.randomUUID()
   return localNewQuest
 }
 
-function getNewDaily () {
+/**
+ * Creates a new daily quest with a unique ID.
+ */
+function getNewDaily() {
   const localNewDaily = copyObject(newDaily)
   localNewDaily.id = crypto.randomUUID()
   return localNewDaily
 }
 
-function getNewNote () {
+/**
+ * Creates a new note with a unique ID.
+ */
+function getNewNote() {
   const localNewNote = copyObject(newNote)
   localNewNote.id = crypto.randomUUID()
   return localNewNote
