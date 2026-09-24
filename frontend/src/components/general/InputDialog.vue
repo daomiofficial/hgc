@@ -15,7 +15,7 @@
       <q-btn
         flat dense
         v-close-popup
-        class="q-pa-md q-pr-lg col"
+        class="q-pa-md col"
         type="submit"
         @click="$emit('onSave')"
         color="primary"
@@ -29,7 +29,7 @@
       <q-btn
         flat dense
         v-close-popup
-        class="q-pa-md q-pr-lg col"
+        class="q-pa-md col"
         @click="$emit('onCancel')"
         icon="fas fa-close"
         :aria-label="$t('global.label.cancel')"

@@ -44,6 +44,24 @@
       "theHgcProjects": "Die Projekte des Human Growth Club",
       "time": "Zeit",
       "tools": "Werkzeuge"
+    },
+    "label": {
+      "add": {
+        "module": "Modul hinzufügen"
+      },
+      "cancel": "Abbrechen",
+      "collection": "Inhalte",
+      "daomi": "DAØMI",
+      "delete": "Löschen",
+      "deleteall": "Alle Einträge löschen",
+      "description": "Beschreibung",
+      "options": "Optionen",
+      "pagebuilder": "Seiten-Baukasten",
+      "pleasetypesomething": "Bitte etwas eingeben!",
+      "resetall": "Alle Einträge auf 0 zurücksetzen",
+      "save": "Speichern",
+      "settings": "Einstellungen",
+      "title": "Titel"
     }
   },
   "label": {
@@ -52,12 +70,136 @@
       "de": {
         "notavailable": "Diese Seite ist nicht auf Deutsch verfügbar. Versuchen Sie die Übersetzungsfunktion Ihres Browsers."
       }
-    }
+    },
+    "edit": "Editieren"
   },
   "navigation": {
     "aboutus": {
       "subtitle": "Lerne uns kennen",
       "title": "Über Uns"
+    }
+  },
+
+  "RLG": {
+    "dailies": {
+      "valueInputActive": "Werteeingabe aktivieren",
+      "valueInputType": "Typ"
+    },
+    "pagebuilder": {
+      "addmodule": {
+        "bar": "Statusleiste hinzufügen",
+        "dailies": "Dailies hinzufügen",
+        "quests": "Quests hinzufügen",
+        "ticker": "Ticker hinzufügen"
+      }
+    },
+    "settings": {
+      "button": {
+        "resetData": {
+          "title": "Einstellungen zurücksetzen (Achtung!)",
+          "tooltip": "Verwende dies, wenn du deine Daten zurücksetzen willst. (Alle Daten werden gelöscht!)"
+        },
+        "resetSettings": {
+          "title": "Daten zurücksetzen (Achtung!)",
+          "tooltip": "Verwende dies, wenn du die Einstellungen auf Standard zurücksetzen willst!"
+        }
+      },
+      "color": {
+        "accent": "Akzentfarbe",
+        "background": "Hintergrundfarbe",
+        "primary": "Primärfarbe",
+        "secondary": "Sekundärfarbe"
+      },
+      "enable": {
+        "background": {
+          "stars": "Aktiviere Sterne im Hintergrund"
+        },
+        "dense": "Aktiviere enge Zeilen",
+        "header": "Daømi Kopf-Leiste deaktivieren",
+        "subtitle": "Untertitel zum RLG aktivieren",
+        "title": "Titel zum RLG aktivieren"
+      },
+      "title": {
+        "UI": "Benutzeroberfläche",
+        "modules": "Module"
+      },
+      "titledebugging": "Debugging"
+    },
+    "ticker": {
+      "create": "Zähler erstellen",
+      "title": "Zähler"
+    }
+  },
+  "RLGPage": {
+    "challenges": {
+      "title": "Herausforderungen"
+    },
+    "dailyquest": {
+      "create": "Tägliche Aufgaben erstellen"
+    },
+    "dailyquests": {
+      "title": "Tägliche Aufgaben"
+    },
+    "items": {
+      "title": "Gegenstände"
+    },
+    "label": {
+      "challenges": {
+        "create": "Herausforderungen erstellen"
+      }
+    },
+    "quest": {
+      "create": "Tagebucheintrag erstellen"
+    },
+    "quests": {
+      "title": "Tagebuch",
+      "valueInputActive": "Mehrfach-Check aktivieren"
+    },
+    "subtitle": {
+      "p1": "BLEIB ein NPC",
+      "p2": "ODER",
+      "p3": "SPIELE das SPIEL"
+    },
+    "title": {
+      "long": "Das Lebens-Spiel",
+      "short": "DLS"
+    }
+  },
+  "main": {
+    "layout": {
+      "label": {
+        "darkmode": "Nachtmodus",
+        "madewithlove": {
+          "p1": "Mit Liebe",
+          "p2": "hergestellt!"
+        }
+      }
+    }
+  },
+  "module": {
+    "dense": "Dünne Module aktivieren",
+    "note": {
+      "create": "Neue Notiz",
+      "userhelp": "Bitte den Editieren-Button benutzen, um diese Notiz anzupassen."
+    },
+    "quest": {
+      "lock": {
+        "close": "Drag & Drop deaktiviert",
+        "open": "Drag & Drop aktiviert"
+      }
+    },
+    "ticker": {
+      "dense": "Ticker Modul verkleinern"
+    },
+    "title": {
+      "size": "Modul Titelgröße in Pixel (Standard: 28)"
+    }
+  },
+  "settings": {
+    "fullscreen": {
+      "off": "Vollbild aus",
+      "on": "Vollbild",
+      "userinfo": "Um den automatischen Vollbildmodus zu betreten, klicken oder berühren. Wenn der Vollbildmodus unerwünscht ist, in den Einstellungen ausschalten."
     }
   }
 }

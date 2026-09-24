@@ -517,6 +517,7 @@ const sortSelection = computed({
 
 // UI
 let youtubePlayer = null
+let videoTrackingInterval = null
 
 const videoPlaylist = computed({
   get: () => workoutBuilderStore.playlist,
@@ -622,6 +623,8 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', rememberScrollPosition)
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
+
+  stopVideoTracking()
 
   youtubePlayer?.destroy()
   youtubePlayer = null
@@ -763,6 +766,7 @@ function newWorkout() {
   playbackRate.value = 1
 
   youtubePlayer?.stopVideo()
+  stopVideoTracking()
 }
 
 function deleteTemplate(id) {
@@ -873,7 +877,7 @@ async function initializeYouTubePlayer() {
       fs: 0,
       rel: 0,
       iv_load_policy: 3,
-      disablekb: 1
+      disablekb: 0
     },
     events: {
       onStateChange: onYouTubePlayerStateChange
@@ -882,8 +886,69 @@ async function initializeYouTubePlayer() {
 }
 
 function onYouTubePlayerStateChange(event) {
+  if (event.data === window.YT.PlayerState.PLAYING) {
+    startVideoTracking()
+  }
+
+  if (event.data === window.YT.PlayerState.PAUSED) {
+    stopVideoTracking()
+  }
+
   if (event.data === window.YT.PlayerState.ENDED) {
+    stopVideoTracking()
     playNextVideo()
+  }
+}
+
+/**
+ * Tracks the active video once 80% of the video has been watched.
+ */
+function trackVideoProgress() {
+  if (!youtubePlayer || !activePlaylistItemId.value) {
+    return
+  }
+
+  const duration = youtubePlayer.getDuration()
+  const currentTime = youtubePlayer.getCurrentTime()
+
+  if (!duration) {
+    return
+  }
+
+  const progress = currentTime / duration
+
+  if (progress >= 0.8) {
+    const video = videoPlaylist.value.find(
+      video => video.id === activePlaylistItemId.value
+    )
+
+    if (!video) {
+      return
+    }
+
+    storeWorkoutStatistics.trackVideo(video)
+    stopVideoTracking()
+  }
+}
+
+/**
+ * Starts tracking the current video's playback progress.
+ */
+function startVideoTracking() {
+  stopVideoTracking()
+
+  videoTrackingInterval = setInterval(() => {
+    trackVideoProgress()
+  }, 5000)
+}
+
+/**
+ * Stops tracking the current video's playback progress.
+ */
+function stopVideoTracking() {
+  if (videoTrackingInterval) {
+    clearInterval(videoTrackingInterval)
+    videoTrackingInterval = null
   }
 }
 
@@ -937,9 +1002,6 @@ function playNextVideo() {
 
   const currentVideo = videoPlaylist.value[currentIndex]
   const repetitions = currentVideo.repetitions ?? 1
-
-  // Video wurde vollständig abgeschlossen
-  storeWorkoutStatistics.trackVideo(currentVideo)
 
   // Aktuelle Wiederholung wurde abgeschlossen
   completedRepetitions.value[currentVideo.id] = currentRepetition.value
@@ -1148,7 +1210,7 @@ function repetitionWidth(value) {
 .repetition-overlay {
   position: absolute;
   right: 20px;
-  bottom: 30px;
+  bottom: 55px;
 
   z-index: 20;
 

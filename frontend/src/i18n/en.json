@@ -44,6 +44,24 @@
       "theHgcProjects": "The Human Growth Club Projects",
       "time": "Time",
       "tools": "Tools"
+    },
+    "label": {
+      "add": {
+        "module": "Add module"
+      },
+      "cancel": "Cancel",
+      "collection": "Collection",
+      "daomi": "DAØMI",
+      "delete": "Delete",
+      "deleteall": "Delete all entries",
+      "description": "Description",
+      "options": "Options",
+      "pagebuilder": "Page Builder",
+      "pleasetypesomething": "Please type something!",
+      "resetall": "Reset all entries to 0",
+      "save": "Save",
+      "settings": "Settings",
+      "title": "Title"
     }
   },
   "label": {
@@ -52,12 +70,136 @@
       "de": {
         "notavailable": "Diese Seite ist nicht auf Deutsch verfügbar. Versuchen Sie die Übersetzungsfunktion Ihres Browsers."
       }
-    }
+    },
+    "edit": "edit"
   },
   "navigation": {
     "aboutus": {
       "subtitle": "Get introduced",
       "title": "About Us"
+    }
+  },
+
+  "RLG": {
+    "dailies": {
+      "valueInputActive": "Enable value input",
+      "valueInputType": "Type"
+    },
+    "pagebuilder": {
+      "addmodule": {
+        "bar": "Add status bar",
+        "dailies": "Add dailies",
+        "quests": "Add quests",
+        "ticker": "Add ticker"
+      }
+    },
+    "settings": {
+      "button": {
+        "resetData": {
+          "title": "Reset Data (Attention!)",
+          "tooltip": "Use this, if you want to reset all you data. (All data will be deleted!)"
+        },
+        "resetSettings": {
+          "title": "Reset Settings (Attention!)",
+          "tooltip": "Use this, if you want to reset you settings to default!"
+        }
+      },
+      "color": {
+        "accent": "Accent color",
+        "background": "Background color",
+        "primary": "Primary color",
+        "secondary": "Secondary color"
+      },
+      "enable": {
+        "background": {
+          "stars": "Enable background stars"
+        },
+        "dense": "Enable dense fields",
+        "header": "Enable Daømi-header",
+        "subtitle": "Enable RLG subtitle",
+        "title": "Enable RLG title"
+      },
+      "title": {
+        "UI": "User interface",
+        "modules": "Modules"
+      },
+      "titledebugging": "Debugging"
+    },
+    "ticker": {
+      "create": "Create ticker",
+      "title": "Ticker"
+    }
+  },
+  "RLGPage": {
+    "challenges": {
+      "title": "Challenges"
+    },
+    "dailyquest": {
+      "create": "Create daily quests"
+    },
+    "dailyquests": {
+      "title": "Daily Quests"
+    },
+    "items": {
+      "title": "Items"
+    },
+    "label": {
+      "challenges": {
+        "create": "Create challenge"
+      }
+    },
+    "quest": {
+      "create": "Create quest"
+    },
+    "quests": {
+      "title": "Quests",
+      "valueInputActive": "Enable multi-check"
+    },
+    "subtitle": {
+      "p1": "STAY an NPC",
+      "p2": "OR",
+      "p3": "PLAY the GAME"
+    },
+    "title": {
+      "long": "The Real Life Game",
+      "short": "RLG"
+    }
+  },
+  "main": {
+    "layout": {
+      "label": {
+        "darkmode": "Darkmode",
+        "madewithlove": {
+          "p1": "Made with",
+          "p2": "love!"
+        }
+      }
+    }
+  },
+  "module": {
+    "dense": "Enable dense modules",
+    "note": {
+      "create": "Create note",
+      "userhelp": "Please use the edit button, to change this note."
+    },
+    "quest": {
+      "lock": {
+        "close": "Drag & drop disabled",
+        "open": "drag & drop enabled"
+      }
+    },
+    "ticker": {
+      "dense": "Enable dense ticker module"
+    },
+    "title": {
+      "size": "Module title size in pixels (default: 28)"
+    }
+  },
+  "settings": {
+    "fullscreen": {
+      "off": "Fullscreen off",
+      "on": "Fullscreen",
+      "userinfo": "To reenter automatic fullscreen, click or touch. If fullscreen is not wanted, disable it in settings."
     }
   }
 }

@@ -16,24 +16,76 @@
     :square="windowWidth < contentMaxWidth"
   >
     <!-- SECTION: Header -->
-    <q-card-section class="row text-left" :class="questsExist ? 'q-pb-none' : ''">
+    <q-card-section class="row text-left" :class="questsExist ? 'q-pb-sm' : ''">
       <div class="h-2 q-pl-sm" :style="'font-size:' + rlgSettingsStore.moduleTitleSize + 'px'">
         {{ modelData.title }}
       </div>
 
       <q-space/>
 
-      <!-- Button: Add New Quest -->
-      <q-btn flat class="toolbar-btn" :dense="rlgSettingsStore.modulesDense" round icon="add"
-             @click="openDialog.editQuest = true">
-        <q-tooltip :delay="500">{{ $t('RLGPage.dailyquest.create') }}</q-tooltip>
-      </q-btn>
+      <!-- Week navigation -->
+      <div class="week-navigation">
+        <!-- Previous week -->
+        <q-btn
+          flat
+          dense
+          round
+          class="toolbar-btn"
+          icon="chevron_left"
+          @click="previousWeek"
+        />
 
-      <!-- Button: Dailies Config -->
-      <q-btn flat class="toolbar-btn" :dense="rlgSettingsStore.modulesDense" round icon="settings"
-             @click="openDialog.config = true">
-        <q-tooltip :delay="500">{{ $t('global.label.settings') }}</q-tooltip>
-      </q-btn>
+        <!-- Selected week -->
+        <div class="column items-center q-px-sm">
+          <div>
+            KW {{ getCalendarWeek(weekStart) }}
+          </div>
+
+          <div class="week-date">
+            {{ formatWeekRange(weekStart) }}
+          </div>
+        </div>
+
+        <!-- Next week -->
+        <q-btn
+          flat
+          dense
+          round
+          class="toolbar-btn"
+          icon="chevron_right"
+          @click="nextWeek"
+        />
+      </div>
+
+      <q-space/>
+
+      <!-- Right buttons -->
+      <div class="row items-center">
+        <!-- Today -->
+        <q-btn
+          v-if="!isCurrentWeek"
+          flat
+          round
+          size="sm"
+          class="toolbar-btn"
+          icon="my_location"
+          @click="goToToday"
+        >
+          <q-tooltip>Heute</q-tooltip>
+        </q-btn>
+
+        <!-- Button: Add New Quest -->
+        <q-btn flat class="toolbar-btn" :dense="rlgSettingsStore.modulesDense" round icon="add"
+               @click="openDialog.editQuest = true">
+          <q-tooltip :delay="500">{{ $t('RLGPage.dailyquest.create') }}</q-tooltip>
+        </q-btn>
+
+        <!-- Button: Dailies Config -->
+        <q-btn flat class="toolbar-btn" :dense="rlgSettingsStore.modulesDense" round icon="settings"
+               @click="openDialog.config = true">
+          <q-tooltip :delay="500">{{ $t('global.label.settings') }}</q-tooltip>
+        </q-btn>
+      </div>
     </q-card-section>
 
     <!-- SECTION: Daily Quests -->
@@ -64,30 +116,54 @@
 
             <!-- SECTION: Daily Quest Weekdays -->
             <q-td
-              v-for="day in weekdays"
-              :key="day"
-              :col-name="day"
+              v-for="day in weekDates"
+              :key="day.dateString"
+              :col-name="day.day"
               :props="props"
-              :style="currentDay === day ? `background-color: ${currentDayBGColor}` : ''"
+              class="daily-day-cell"
+              :style="currentDay === day.day ? `background-color: ${currentDayBGColor}` : ''"
             >
               <div v-if="props.row.valueInputActive" class="inputFieldContainer">
                 <q-input
-                  v-model="props.row[day]"
+                  :model-value="props.row.values[day.dateString] ?? '-'"
                   dense
                   readonly
                   borderless
                   input-class="text-primary text-center"
                   class="inputField"
-                  type="number"
                 >
                   <counter-popup
-                    :value="props.row[day]"
-                    @update:value="value => props.row[day] = value"
+                    :value="props.row.values[day.dateString]"
+                    @update:value="value => setQuestValue(props.row, day.dateString, value)"
                   />
                 </q-input>
               </div>
 
-              <q-checkbox v-else v-model="props.row[day]"/>
+              <q-checkbox
+                v-else
+                :model-value="isQuestCompleted(props.row, day.dateString)"
+                @update:model-value="toggleQuestCompletion(props.row, day.dateString)"
+              />
+            </q-td>
+
+            <!-- Weekly Progress -->
+            <q-td
+              key="progress"
+              :props="props"
+              class="daily-progress"
+            >
+              <div
+                class="daily-progress-value"
+                :style="{ background: getWeeklyProgressBackground(props.row) }"
+              >
+                <template v-if="props.row.valueInputActive">
+                  {{ getWeeklyValue(props.row) }} / {{ props.row.weeklyTarget }}
+                </template>
+
+                <template v-else>
+                  {{ getWeeklyCompletedCount(props.row) }} / {{ props.row.weeklyTarget }}
+                </template>
+              </div>
             </q-td>
 
             <!-- Value Type -->
@@ -149,6 +225,16 @@
               v-model="questData.valueType"
             />
           </div>
+
+          <!-- Field: Weekly Target -->
+          <q-input
+            outlined
+            type="number"
+            min="1"
+            :dense="rlgSettingsStore.dense"
+            label="Weekly target"
+            v-model.number="questData.weeklyTarget"
+          />
         </div>
       </q-card-section>
     </input-dialog>
@@ -162,14 +248,6 @@
     />
   </q-dialog>
 
-  <!-- DIALOG: Reset all quests to 0 -->
-  <q-dialog v-model="openDialog.resetAllQuests">
-    <input-dialog
-      :title="$t('global.label.resetall') + '?'"
-      @onSave="resetAllQuests"
-    />
-  </q-dialog>
-
   <!-- DIALOG: Dailies Config -->
   <q-dialog v-model="openDialog.config">
     <q-card style="min-width: 300px">
@@ -178,12 +256,6 @@
         <div class="h-2">{{ $t('global.label.settings') }}</div>
 
         <q-space/>
-
-        <!-- Button: Reset all quests to 0 -->
-        <q-btn flat round class="toolbar-btn" icon="mdi-reload"
-               @click="openDialog.resetAllQuests = true">
-          <q-tooltip :delay="500">{{ $t('global.label.resetall') }}</q-tooltip>
-        </q-btn>
 
         <!-- Button: Delete all quests -->
         <q-btn flat round class="toolbar-btn" icon="delete"
@@ -269,7 +341,6 @@ const rlgPagesStore = useRLGPagesStore()
 const openDialog = reactive({
   editQuest: false,
   deleteAllQuests: false,
-  resetAllQuests: false,
   config: false
 })
 
@@ -286,16 +357,9 @@ const valueTypeExists = computed(() =>
 )
 
 const currentDay = ref('')
-const currentDayBGColor = ref('#FFF1')
+const currentDayBGColor = '#FFF1'
 
-const pagination = ref({
-  rowsPerPage: 0
-})
-
-const modelData = ref({})
-
-const questData = ref(getNewDaily())
-
+// WEEK SELECTION
 // List of weekdays used by the daily quest table
 const weekdays = [
   'monday',
@@ -306,6 +370,58 @@ const weekdays = [
   'saturday',
   'sunday'
 ]
+
+// Currently selected date used to determine the displayed week
+const selectedDate = ref(new Date())
+// Monday of the currently selected week
+const weekStart = computed(() =>
+  getWeekStart(selectedDate.value)
+)
+// Dates of the seven days displayed in the selected week
+const weekDates = computed(() =>
+  weekdays.map((day, index) => {
+    const date = new Date(
+      weekStart.value.getTime() + index * 24 * 60 * 60 * 1000
+    )
+
+    return {
+      day,
+      date,
+      dateString: formatDate(date)
+    }
+  })
+)
+
+// Indicates whether the currently selected week is the current week
+const isCurrentWeek = computed(() =>
+  formatDate(weekStart.value) === formatDate(getWeekStart(new Date()))
+)
+
+/**
+ * Sets the value for a quest on a specific date and updates its completion.
+ */
+function setQuestValue(quest, date, value) {
+  quest.values[date] = value
+
+  const index = quest.completedDates.indexOf(date)
+
+  if (value > 0 && index === -1) {
+    quest.completedDates.push(date)
+  }
+
+  if (value <= 0 && index !== -1) {
+    quest.completedDates.splice(index, 1)
+  }
+}
+
+// TABLE VIEW
+const pagination = ref({
+  rowsPerPage: 0
+})
+
+const modelData = ref({})
+
+const questData = ref(getNewDaily())
 
 // daily quest columns
 const columns = ref([
@@ -329,6 +445,7 @@ const columns = ref([
   {name: 'friday', align: 'center', label: 'Fri', field: 'friday'},
   {name: 'saturday', align: 'center', label: 'Sat', field: 'saturday'},
   {name: 'sunday', align: 'center', label: 'Sun', field: 'sunday'},
+  {name: 'progress', align: 'center', label: 'Progress', field: 'progress'},
   {name: 'type', align: 'center', label: 'Type', field: 'type'}
 ])
 
@@ -368,6 +485,27 @@ watch(() => modelData.value, () => {
 // endregion
 
 // region FUNCTIONS
+
+// WEEK SELECTION FUNCTIONS
+/**
+ * Moves the selected week one week backwards.
+ */
+function previousWeek() {
+  selectedDate.value = new Date(
+    selectedDate.value.getTime() - 7 * 24 * 60 * 60 * 1000
+  )
+}
+
+/**
+ * Moves the selected week one week forwards.
+ */
+function nextWeek() {
+  selectedDate.value = new Date(
+    selectedDate.value.getTime() + 7 * 24 * 60 * 60 * 1000
+  )
+}
+
+// QUEST FUNCTIONS
 /**
  * Edit quest and update
  */
@@ -378,24 +516,12 @@ function editQuest(id, event) {
 }
 
 /**
- * Process run, when a newly created quest is saved
+ * Saves a newly created or edited quest.
  */
 function saveQuest() {
-  if (questData.value.valueInputActive) {
-    for (const day of weekdays) {
-      if (typeof questData.value[day] === 'boolean') {
-        questData.value[day] = 0
-      }
-    }
-  } else {
+  // Clear value type when value input is disabled
+  if (!questData.value.valueInputActive) {
     questData.value.valueType = ''
-    questData.value.monday = false
-    questData.value.tuesday = false
-    questData.value.wednesday = false
-    questData.value.thursday = false
-    questData.value.friday = false
-    questData.value.saturday = false
-    questData.value.sunday = false
   }
 
   // if id doesn't exist yet, push new quest
@@ -420,20 +546,143 @@ function deleteAllQuests() {
   modelData.value.dailyQuests = []
 }
 
-/**
- * Reset all quests in quest log to default values (false/0)
- */
-function resetAllQuests() {
-  for (const entry of modelData.value.dailyQuests) {
-    for (const day of weekdays) {
-      entry[day] = entry.valueInputActive ? 0 : false
-    }
-  }
-}
-
 // endregion
 
 // region HELPER FUNCTIONS
+/**
+ * Returns whether a quest was completed on the given date.
+ */
+function isQuestCompleted(quest, date) {
+  return quest.completedDates.includes(date)
+}
+
+/**
+ * Toggles completion of a quest for a specific date.
+ */
+function toggleQuestCompletion(quest, date) {
+  const index = quest.completedDates.indexOf(date)
+
+  if (index === -1) {
+    quest.completedDates.push(date)
+  } else {
+    quest.completedDates.splice(index, 1)
+  }
+}
+
+/**
+ * Returns the number of completed days for a quest in the selected week.
+ */
+function getWeeklyCompletedCount(quest) {
+  return weekDates.value.filter(day =>
+    quest.completedDates.includes(day.dateString)
+  ).length
+}
+
+/**
+ * Returns the total value of a quest in the selected week.
+ */
+function getWeeklyValue(quest) {
+  return weekDates.value.reduce((total, day) => {
+    return total + (quest.values[day.dateString] ?? 0)
+  }, 0)
+}
+
+/**
+ * Returns the Monday of the week containing the given date.
+ */
+function getWeekStart(date) {
+  const result = new Date(date)
+  const day = result.getDay()
+
+  const difference = day === 0 ? -6 : 1 - day
+
+  result.setDate(result.getDate() + difference)
+  result.setHours(0, 0, 0, 0)
+
+  return result
+}
+
+/**
+ * Converts a date to a YYYY-MM-DD string.
+ */
+function formatDate(date) {
+  return date.toISOString().split('T')[0]
+}
+
+/**
+ * Returns the date range of the selected week.
+ */
+function formatWeekRange(startDate) {
+  const endDate = new Date(startDate)
+  endDate.setDate(endDate.getDate() + 6)
+
+  const start = startDate.toLocaleDateString('de-DE', {
+    day: '2-digit',
+    month: '2-digit'
+  })
+
+  const end = endDate.toLocaleDateString('de-DE', {
+    day: '2-digit',
+    month: '2-digit'
+  })
+
+  return `${start} – ${end}`
+}
+
+/**
+ * Jumps back to the current week.
+ */
+function goToToday() {
+  selectedDate.value = new Date()
+}
+
+/**
+ * Returns the ISO calendar week for the given date.
+ */
+function getCalendarWeek(date) {
+  const target = new Date(date)
+
+  target.setHours(0, 0, 0, 0)
+
+  target.setDate(
+    target.getDate() + 3 - ((target.getDay() + 6) % 7)
+  )
+
+  const firstThursday = new Date(target.getFullYear(), 0, 4)
+
+  return 1 + Math.round(
+    (target - firstThursday) / 86400000 / 7
+  )
+}
+
+/**
+ * Returns a progress bar based on the completed share of the weekly target.
+ */
+function getWeeklyProgressBackground(quest) {
+  const completed = quest.valueInputActive
+    ? getWeeklyValue(quest)
+    : getWeeklyCompletedCount(quest)
+
+  const target = quest.weeklyTarget
+
+  if (target <= 0) {
+    return 'color-mix(in srgb, var(--q-primary) 20%, transparent)'
+  }
+
+  const progress = Math.min(completed / target, 1)
+  const progressPercent = progress * 100
+
+  return `
+  linear-gradient(
+    to right,
+    color-mix(in srgb, var(--q-primary) 70%, transparent) 0%,
+    color-mix(in srgb, var(--q-primary) 70%, transparent) ${progressPercent}%,
+    color-mix(in srgb, var(--q-primary) 20%, transparent) ${progressPercent}%,
+    color-mix(in srgb, var(--q-primary) 20%, transparent) 100%
+  )
+`
+}
+
 /**
  * Updates the browserDB localStorage
  */
@@ -486,5 +735,50 @@ function reloadListContainer() {
 <style lang="scss">
 .rlg-dailies-table {
   background: transparent;
+
+  .daily-day-cell {
+    width: 32px;
+    min-width: 32px;
+    padding: 0 !important;
+    text-align: center;
+  }
+
+  .daily-day-cell :deep(.q-checkbox) {
+    padding: 0;
+  }
+
+  .daily-day-cell :deep(.q-checkbox__inner) {
+    font-size: 28px;
+  }
+}
+
+.daily-progress {
+  min-width: 70px;
+  padding: 0 6px !important;
+  text-align: center;
+}
+
+.daily-progress-value {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 1;
+}
+
+.week-date {
+  font-size: 0.65rem;
+  opacity: 0.45;
+  line-height: 1;
+}
+
+.week-navigation {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+
+  display: flex;
+  align-items: center;
 }
 </style>

@@ -46,48 +46,195 @@
 >> 21.09.2026
 >>  - [X] Integration of RLG into HGC !!! <3 LET'S GOOOO!
 >>  - [X] Fixed layout, css, references, etc. for RLG in HGC
->   - 
+>
+>> 23.09.2026
+>>  - [X] Dailies Modul auf Datum-Historie Modell mit Navigation umgebaut
+>>  - [X] Dailies Modul um "Wochenziel" und Progress Bar erweitert
+>>  - [X] arrow keys left and right during video (activate youtube controls)
+>>  - [X] updated tracking logic: track video on last 80% of video
+>>  - [X] fix main page to / href issue with URLs
+
+🧭 Milestones - TODO
 
 Bugfixes
-   - [ ] arrow keys left and right during video (activate youtube UI?)
-   - [ ] track video (even when not "ended", what logic to use? last 80% of video?)
    - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed)
+
+---
+
+DATEN PERSISTENZ REWORK:
+🧭 Persistenz – TODO
+
+# HGC Persistenz – Phasen & Subtasks
+
+## Phase 1 – Authentication
+
+* [ ] Supabase Auth einrichten
+* [ ] Login implementieren
+* [ ] Registrierung implementieren
+* [ ] Logout implementieren
+* [ ] Session wiederherstellen
+* [ ] Passwort-Reset implementieren
+* [ ] Auth-State im Frontend verwalten
+* [ ] Geschützte Bereiche / Routen definieren
+
+---
+
+## Phase 2 – Datenmodell & Cloud Persistence
+
+* [ ] Festlegen, welche Daten User-spezifisch sind
+* [ ] PostgreSQL-Tabellen definieren
+* [ ] Beziehungen zwischen Tabellen definieren
+* [ ] User-ID mit den jeweiligen Daten verknüpfen
+* [ ] Supabase RLS Policies erstellen
+* [ ] Workout Templates in Supabase speichern
+* [ ] Workout Templates aus Supabase laden
+* [ ] Änderungen an Workout Templates synchronisieren
+* [ ] Löschen von Workout Templates synchronisieren
+
+---
+
+## Phase 3 – Local Cache ↔ Cloud Sync
+
+* [ ] Bestehenden Local Cache beibehalten
+* [ ] Cloud-Daten beim Start laden
+* [ ] Lokale Daten zunächst sofort anzeigen
+* [ ] Cloud-Daten anschließend synchronisieren
+* [ ] Änderungen lokal speichern
+* [ ] Änderungen zur Synchronisierung markieren
+* [ ] Local → Cloud Sync implementieren
+* [ ] Cloud → Local Sync implementieren
+* [ ] `updatedAt` / Versionsinformationen einführen
+* [ ] Grundlegende Conflict Resolution definieren
+* [ ] Zunächst: Last-Write-Wins
+
+---
+
+## Phase 4 – Offline-First
+
+* [ ] App ohne Internet funktionsfähig halten
+* [ ] Offline-Änderungen lokal speichern
+* [ ] Pending Changes verwalten
+* [ ] Verbindung wiedererkennen
+* [ ] Automatischen Sync bei Wiederverbindung implementieren
+* [ ] Fehlgeschlagene Synchronisierung erneut versuchen
+* [ ] Sync-Status im Store verwalten
+
+---
+
+## Phase 5 – Migration bestehender Daten
+
+* [ ] Bestehende Local-Storage-Daten erkennen
+* [ ] Datenformat / Version prüfen
+* [ ] Migration bestehender Daten vorbereiten
+* [ ] Lokale Daten beim ersten Login importieren
+* [ ] Prüfen, ob bereits Cloud-Daten vorhanden sind
+* [ ] Konflikt zwischen lokalen und Cloud-Daten behandeln
+* [ ] Migration nach erfolgreichem Upload abschließen
+
+---
+
+## Phase 6 – UI & Sync States
+
+* [ ] Login-UI
+* [ ] Registrierungs-UI
+* [ ] Passwort-Reset-UI
+* [ ] Loading States
+* [ ] Offline-Anzeige
+* [ ] Syncing-Anzeige
+* [ ] Sync-Fehler anzeigen
+* [ ] Letzten erfolgreichen Sync anzeigen
+* [ ] Auth-Status im UI anzeigen
+
+---
+
+## Phase 7 – Weitere HGC-Daten migrieren
+
+### Video Library
+
+* [ ] Video Library Cloud-Persistenz
+* [ ] Eigene User-Videos / Metadaten synchronisieren
+* [ ] `lastUsedAt` synchronisieren
+* [ ] Library ↔ Cache synchronisieren
+
+### Workout Statistics
+
+* [ ] Workout Statistics Cloud-Persistenz
+* [ ] Video-Nutzungsstatistiken synchronisieren
+* [ ] Bestehende lokale Statistics migrieren
+* [ ] Statistics ↔ Cache synchronisieren
+
+### RLG / Quest Log
+
+* [ ] RLG-Datenmodell prüfen
+* [ ] Quests Cloud-Persistenz
+* [ ] Dailies Cloud-Persistenz
+* [ ] Fortschritte synchronisieren
+* [ ] Bestehende lokale Daten migrieren
+
+---
+
+## Phase 8 – Stabilisierung & Security
+
+* [ ] RLS Policies vollständig testen
+* [ ] Prüfen, dass User nur eigene Daten lesen können
+* [ ] Prüfen, dass User nur eigene Daten ändern können
+* [ ] Auth-Session-Fehler behandeln
+* [ ] Netzwerkfehler behandeln
+* [ ] Sync-Konflikte testen
+* [ ] Offline/Online-Wechsel testen
+* [ ] Mehrere Geräte testen
+* [ ] Migration mit realistischen Bestandsdaten testen
+* [ ] Datenbank-Backups / Recovery prüfen
+* [ ] Temporäre Test-Permissions entfernen
+
+---
+
+## Architekturziel
+
+```text
+                    ┌──────────────┐
+                    │    User      │
+                    │  Auth /      │
+                    │   Session    │
+                    └──────┬───────┘
+                           │
+                           ▼
+┌──────────────┐     ┌──────────────┐
+│ Local Cache  │ ↔   │   Supabase   │
+│              │     │              │
+│ Pinia        │     │ Auth         │
+│ localStorage │     │ PostgreSQL   │
+│ / IndexedDB  │     │ RLS          │
+└──────────────┘     └──────────────┘
+        ↕                    ↕
+        └─────── Sync ───────┘
+```
+
+## Grundprinzip
+> **Local First, Cloud Sync Second.**
+
+---
 
 DAILIES MODULE REWORK:
 🧭 Dailies – TODO
 
 Phase 1 – Persistente Daten
-
-Daily-Daten von statischer Woche auf datumsbasierte Historie umstellen
-Erfüllung pro Tag dauerhaft speichern
-Alte Wochen bleiben erhalten
-Kein manueller Wochen-Reset mehr
-Daily/Weekly-Frequenz als Eigenschaft der Quest definieren
-
-Phase 2 – Weekly View
-
-Aktuelle Woche anzeigen
-← → Navigation zwischen Kalenderwochen
-„Heute“-Button zum Zurückspringen
 kurze Slide-Animation beim Wochenwechsel
 aktuellen Tag hervorheben
 
 Phase 3 – Monthly View
-
 Umschalter: Weekly / Monthly / Yearly
 Monatsansicht
 Monatsnavigation ← →
 erste Heatmap-/Intensitätsdarstellung
 
 Phase 4 – Yearly Statistics
-
 Jahresansicht als Statistik
 GitHub-artige Heatmap
 Intensität = Erfüllungsgrad
 Basisstatistiken: Erfüllung, aktive Tage, Streak etc.
 
 Später
-
 quantitative Dailies sinnvoll auswerten
 Weeklies / Monthly / Yearly Targets
 Trends und Zusammenhänge
