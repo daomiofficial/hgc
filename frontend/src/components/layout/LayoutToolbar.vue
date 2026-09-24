@@ -30,12 +30,47 @@
 
       <q-separator v-if="$q.screen.gt.xs" vertical inset class="q-my-lg"/>
 
-      <!-- button - workout builder -->
-      <ButtonLayoutLink
-        to="/builder"
-        :label="'Workout Builder'"
-        class="layout-header-text"
-      />
+      <!-- button - tools -->
+      <q-btn-dropdown
+        flat
+        dense
+        stretch
+        no-caps
+        class="row q-px-md q-py-sm layout-header-text"
+        label="LIFESTYLE TOOLS"
+      >
+        <q-list style="min-width: 240px">
+          <q-item clickable v-close-popup to="/rlg">
+            <q-item-section>
+              The Real Life Game (Task Manager)
+            </q-item-section>
+          </q-item>
+
+          <q-item clickable v-close-popup to="/builder">
+            <q-item-section>
+              Workout Builder
+            </q-item-section>
+          </q-item>
+
+          <q-item clickable v-close-popup to="/video-library">
+            <q-item-section>
+              Video Library
+            </q-item-section>
+          </q-item>
+
+          <q-item clickable v-close-popup to="/statistics">
+            <q-item-section>
+              Workout Statistics
+            </q-item-section>
+          </q-item>
+
+          <q-item clickable v-close-popup to="/skill-tree">
+            <q-item-section>
+              Skill-Tree
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-btn-dropdown>
 
       <q-separator v-if="$q.screen.gt.xs" vertical inset class="q-my-lg"/>
 
@@ -61,6 +96,7 @@ import ButtonHome from '@/components/button/ButtonHome.vue'
     font-weight: 300;
   }
 }
+
 @media only screen and (max-width: 1024px) {
   .layout-header-text {
     line-height: 90%;
@@ -69,5 +105,6 @@ import ButtonHome from '@/components/button/ButtonHome.vue'
     font-weight: 300;
   }
 }
+
 /* endregion */
 </style>

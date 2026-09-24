@@ -24,6 +24,18 @@
       />
 
       <q-btn
+        v-if="needsDirectoryPermission"
+        color="warning"
+        icon="folder_open"
+        label="Reconnect Folder"
+        @click="reconnectLocalFolder"
+      >
+        <q-tooltip>
+          Allow HGC to access the previously connected folder again
+        </q-tooltip>
+      </q-btn>
+
+      <q-btn
         color="secondary"
         icon="folder_open"
         label="Connect Folder"
@@ -31,7 +43,14 @@
         :disable="!supportsFileSystemAccess"
       >
         <q-tooltip>
-          Connect a local folder containing videos
+          <template v-if="supportsFileSystemAccess">
+            Connect a local folder containing videos
+          </template>
+
+          <template v-else>
+            Local folder access is not supported in this browser.
+            Enable the File System Access API or use session upload.
+          </template>
         </q-tooltip>
       </q-btn>
     </div>
@@ -94,8 +113,14 @@
         @click="selectVideo(video)"
       >
         <q-item-section>
-          <q-item-label>
-            {{ video.name }}
+          <q-item-label class="row items-center q-gutter-sm">
+            <span>{{ video.name }}</span>
+
+            <q-badge
+              v-if="video.localFilePath"
+              color="primary"
+              label="Local"
+            />
           </q-item-label>
 
           <q-item-label caption>
@@ -285,7 +310,7 @@
 
 <script setup>
 // region IMPORTS
-import {computed, reactive, ref} from 'vue'
+import {computed, onMounted, reactive, ref} from 'vue'
 import {Notify} from 'quasar'
 
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
@@ -293,6 +318,14 @@ import {useStoreWorkoutTemplates} from '@/stores/workout/storeWorkoutTemplates'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 
 import {extractYouTubeId} from '@/utils/youtube'
+import {
+  saveDirectoryHandle,
+  loadDirectoryHandle,
+  verifyDirectoryPermission,
+  getVideoFiles,
+  createVideoFileIndex,
+  findMatchingVideoFile,
+} from '@/utils/localFileSystem'
 // endregion
 
 const {activeVideoId} = defineProps({
@@ -328,13 +361,14 @@ const sortSelection = computed({
   set: value => storeVideoLibrary.setSelectedSort(value)
 })
 
-
 // indicators
 const videoDialogVisible = ref(false)
 const editingVideoId = ref(null)
 const deleteDialogVisible = ref(false)
 const videoToDelete = ref(null)
 const supportsFileSystemAccess = 'showDirectoryPicker' in window
+const savedDirectoryHandle = ref(null)
+const needsDirectoryPermission = ref(false)
 
 const typeOptions = [
   {label: 'Bits', value: 'bit'},
@@ -468,7 +502,63 @@ const deleteUsageCount = computed(() => {
 })
 // endregion
 
+// region LIFECYCLE HOOKS
+// Loads the saved video folder and prepares the first local video for playback.
+onMounted(async () => {
+  if (!supportsFileSystemAccess) {
+    return
+  }
+
+  const directoryHandle = await loadDirectoryHandle()
+
+  if (!directoryHandle) {
+    return
+  }
+
+  savedDirectoryHandle.value = directoryHandle
+  needsDirectoryPermission.value = false
+
+  await scanLocalVideos(directoryHandle)
+
+  const hasPermission = await verifyDirectoryPermission(directoryHandle)
+
+  if (!hasPermission) {
+    needsDirectoryPermission.value = true
+    return
+  }
+
+  await scanLocalVideos(directoryHandle)
+})
+// endregion
+
 // region FUNCTIONS
+// Scans the connected folder and updates automatic local video matches.
+async function scanLocalVideos(directoryHandle) {
+  const videoFiles = await getVideoFiles(directoryHandle)
+  const videoFileIndex = createVideoFileIndex(videoFiles)
+
+  for (const video of storeVideoLibrary.videos) {
+    if (video.localFileMatchType === 'manual') {
+      continue
+    }
+
+    const localFile = findMatchingVideoFile(
+      video,
+      videoFileIndex
+    )
+
+    if (!localFile) {
+      continue
+    }
+
+    storeVideoLibrary.setLocalFile(
+      video.id,
+      localFile.path,
+      'automatic'
+    )
+  }
+}
+
 function selectVideo(video) {
   emit('select-video', video)
 }
@@ -514,9 +604,15 @@ async function connectLocalFolder() {
   }
 
   try {
-    const directoryHandle = await window.showDirectoryPicker()
+    const directoryHandle = await window.showDirectoryPicker({
+      mode: 'read'
+    })
 
-    console.log('Selected folder:', directoryHandle)
+    await saveDirectoryHandle(directoryHandle)
+
+    savedDirectoryHandle.value = directoryHandle
+
+    await scanLocalVideos(directoryHandle)
 
     Notify.create({
       type: 'positive',
@@ -532,6 +628,41 @@ async function connectLocalFolder() {
     Notify.create({
       type: 'negative',
       message: 'Could not access the selected folder.'
+    })
+  }
+}
+
+// Requests access to the previously connected local video folder.
+async function reconnectLocalFolder() {
+  if (!savedDirectoryHandle.value) {
+    return
+  }
+
+  try {
+    const permission = await savedDirectoryHandle.value.requestPermission({
+      mode: 'read'
+    })
+
+    if (permission !== 'granted') {
+      return
+    }
+
+    needsDirectoryPermission.value = false
+
+    await scanLocalVideos(
+      savedDirectoryHandle.value
+    )
+
+    Notify.create({
+      type: 'positive',
+      message: `Folder connected: ${savedDirectoryHandle.value.name}`
+    })
+  } catch (error) {
+    console.error(error)
+
+    Notify.create({
+      type: 'negative',
+      message: 'Could not reconnect the selected folder.'
     })
   }
 }
@@ -636,6 +767,38 @@ function saveVideo() {
 </script>
 
 <style lang="scss">
+// SORT OPTIONS / FILTERS
+.filters {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.filter {
+  flex: 0 0 auto;
+}
+
+@media (min-width: 768px) {
+  .filters {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 767px) {
+  .filters {
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+
+  .filters::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+// ...
 .library-btn {
   border: 0 !important;
 }

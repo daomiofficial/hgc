@@ -53,11 +53,26 @@
 >>  - [X] arrow keys left and right during video (activate youtube controls)
 >>  - [X] updated tracking logic: track video on last 80% of video
 >>  - [X] fix main page to / href issue with URLs
-
-🧭 Milestones - TODO
+>
+>> 24.09.2026
+>   - [X] rlg fixed i18n
+>   - [X] video library: local files system access api integrated
+>   - [X] video library: match local files & youtube videos
+>   - [X] video library: implemented local video player as primary source with youtube as fallback
+>   - [X] added dropdown for tools in mainLayout header
 
 Bugfixes
    - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed)
+
+---
+
+LOKALE VIDEODATEIEN IMPLEMENTIEREN:
+🧭 Local Videos – TODO
+
+Lokale Videos manuell mit Library-Einträgen verbinden
+Lokale Videozuordnungen verwalten & Änderungen erkennen
+Intelligentes Matching & Merge-Dialog entwickeln
+Session-Upload als Fallback für nicht unterstützte Browser
 
 ---
 
@@ -281,3 +296,9 @@ next:
  >>  - [ ] Local Video / Library Import
  >>  - [ ] Sort options (YouTube/Lokal)
  >>  - [ ] Label for Local Files/YouTube (q-label)
+
+
+boxing skill: body hook to lead hook to rear hand combo
+
+explain to user: file system acess api bei brave aktivieren muss weil es grundsätzlich deaktiviert ist: brave://flags/#file-system-access-api
+Hinweis: gibt keinen automatischen zugriff, nutzer wird aufgerufen einen ordner auszuwählen (Keine Sorge!)

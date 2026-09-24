@@ -42,7 +42,9 @@ export const useStoreVideoLibrary = defineStore(
         ...video,
         id: crypto.randomUUID(),
         createdAt: Date.now(),
-        lastUsedAt: null
+        lastUsedAt: null,
+        localFilePath: null,
+        localFileMatchType: null
       }))
 
       return {
@@ -86,7 +88,9 @@ export const useStoreVideoLibrary = defineStore(
           ...video,
           id: crypto.randomUUID(),
           createdAt: Date.now(),
-          lastUsedAt: null
+          lastUsedAt: null,
+          localFilePath: null,
+          localFileMatchType: null
         })
 
         this.saveToStorage()
@@ -105,6 +109,38 @@ export const useStoreVideoLibrary = defineStore(
 
           this.saveToStorage()
         }
+      },
+
+      // Assigns a local file to a library video.
+      setLocalFile(id, path, matchType = 'automatic') {
+        const video = this.videos.find(
+          video => video.id === id
+        )
+
+        if (!video) {
+          return
+        }
+
+        video.localFilePath = path
+        video.localFileMatchType = matchType
+
+        this.saveToStorage()
+      },
+
+      // Removes the local file assignment from a library video.
+      clearLocalFile(id) {
+        const video = this.videos.find(
+          video => video.id === id
+        )
+
+        if (!video) {
+          return
+        }
+
+        video.localFilePath = null
+        video.localFileMatchType = null
+
+        this.saveToStorage()
       },
 
       deleteVideo(id) {
