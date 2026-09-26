@@ -1,63 +1,79 @@
-import { defineStore } from 'pinia'
-import { getCssVar, AppFullscreen } from 'quasar'
+import {defineStore} from 'pinia'
+import {getCssVar, AppFullscreen} from 'quasar'
+
+const LOCAL_STORAGE_KEY = 'rlg.settings'
 
 export const useRLGSettingsStore = defineStore('RLGSettings', {
-  /**
-   * holds entity with data objects
-   * @returns {{colorPrimary: string, localStorageKey: string, colorBackground: string, titleActive: boolean, mainHeaderActive: boolean, backgroundStars: boolean, colorContainer: string, colorSecondary: string, darkMode: boolean, subtitleActive: boolean, dense: boolean}}
-   */
-  state: () => ({
-    localStorageKey: 'rlg.settings',
+  state: () => {
+    const defaults = {
+      localStorageKey: LOCAL_STORAGE_KEY,
 
-    dense: true,
-    darkMode: true,
+      dense: true,
+      darkMode: true,
 
-    fullscreen: false,
-    backgroundStars: false,
+      fullscreen: false,
+      backgroundStars: false,
 
-    mainHeaderActive: true,
-    titleActive: true,
-    subtitleActive: true,
+      mainHeaderActive: true,
+      titleActive: true,
+      subtitleActive: true,
 
-    moduleTitleSize: 22,
-    modulesDense: true,
-    tickerModuleDense: false,
+      moduleTitleSize: 22,
+      modulesDense: true,
+      tickerModuleDense: false,
 
-    colorPrimary: getCssVar('primary'),
-    colorSecondary: getCssVar('secondary'),
-    colorBackground: getCssVar('accent'), // quasar workaround
-    colorContainer: getCssVar('dark') // quasar workaround
-  }),
+      colorPrimary: getCssVar('primary'),
+      colorSecondary: getCssVar('secondary'),
+      colorBackground: getCssVar('accent'),
+      colorContainer: getCssVar('dark')
+    }
 
-  /**
-   * actions (like functions) (incl. setters)
-   */
+    const saved = localStorage.getItem(LOCAL_STORAGE_KEY)
+
+    if (!saved) {
+      return defaults
+    }
+
+    try {
+      return {
+        ...defaults,
+        ...JSON.parse(saved)
+      }
+    } catch (error) {
+      console.error(
+        'Failed to load RLG settings:',
+        error
+      )
+
+      return defaults
+    }
+  },
+
   actions: {
-    /**
-     * Activates/deactivates fullscreen
-     */
-    setFullscreen () {
+    // SAVES ALL RLG SETTINGS
+    saveSettings() {
+      localStorage.setItem(
+        LOCAL_STORAGE_KEY,
+        JSON.stringify(this.$state)
+      )
+    },
+
+    // ACTIVATES OR DEACTIVATES FULLSCREEN
+    setFullscreen() {
       if (this.fullscreen) {
         AppFullscreen.request()
-          .then(() => {
-          // success!
-          // console.log('suc')
-          })
-          .catch(err => {
-          // oh, no!!!
-            setTimeout(() => this.setFullscreen(), 1000)
-            console.log(err)
-          })
-      } else {
-        AppFullscreen.exit()
-          .then(() => {
-          // success!
-          })
-          .catch(err => {
-          // oh, no!!!
-            console.log(err)
-          })
+        .catch(error => {
+          setTimeout(() => this.setFullscreen(), 1000)
+          console.error(error)
+        })
+
+        return
       }
+
+      AppFullscreen.exit()
+      .catch(error => {
+        console.error(error)
+      })
     }
   }
 })

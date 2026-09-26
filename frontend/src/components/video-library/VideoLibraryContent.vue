@@ -59,19 +59,51 @@
   <!-- ROW 2: Filters -->
   <q-card-section>
     <div class="filters">
+      <!-- TYPE FILTER -->
       <q-select
-        class="filter"
+        class="filter filter-type"
         dense
         outlined
         v-model="typeSelection"
-        :options="filterTypeOptions"
+        :options="typeOptions"
         option-label="label"
         option-value="value"
         emit-value
         map-options
+        multiple
         label="Type"
         behavior="menu"
-      />
+      >
+        <!-- DROPDOWN OPTIONS -->
+        <template #option="scope">
+          <q-item
+            v-bind="scope.itemProps"
+            dense
+            clickable
+          >
+            <q-item-section avatar>
+              <q-checkbox
+                :model-value="scope.selected"
+                dense
+                @click.stop="scope.toggleOption(scope.opt)"
+              />
+            </q-item-section>
+
+            <q-item-section>
+              <q-item-label>
+                {{ scope.opt.label }}
+              </q-item-label>
+            </q-item-section>
+          </q-item>
+        </template>
+
+        <!-- COMPACT SELECTED VALUE -->
+        <template #selected>
+          <span class="filter-selected-types">
+            {{ selectedTypeLabel }}
+          </span>
+        </template>
+      </q-select>
 
       <q-select
         class="filter"
@@ -376,11 +408,6 @@ const typeOptions = [
   {label: 'Videos', value: 'video'}
 ]
 
-const filterTypeOptions = [
-  {label: 'ALL', value: 'ALL'},
-  ...typeOptions
-]
-
 const categoryOptions = [
   'Mixed',
   'Calisthenics',
@@ -438,9 +465,9 @@ const filteredVideos = computed(() => {
   }
 
   // TYPE
-  if (typeSelection.value !== 'ALL') {
+  if (typeSelection.value.length > 0) {
     videos = videos.filter(
-      video => video.type === typeSelection.value
+      video => typeSelection.value.includes(video.type)
     )
   }
 
@@ -499,6 +526,20 @@ const deleteUsageCount = computed(() => {
       video.youtubeId === youtubeId
     )
   ).length
+})
+
+// SELECTED TYPE LABEL
+const selectedTypeLabel = computed(() => {
+  const selected = typeSelection.value
+
+  if (!selected || selected.length === 0) {
+    return 'All'
+  }
+
+  return typeOptions
+  .filter(option => selected.includes(option.value))
+  .map(option => option.label)
+  .join(', ')
 })
 // endregion
 
@@ -831,5 +872,18 @@ function saveVideo() {
 
 .video-item-active .library-btn {
   color: white;
+}
+
+// FILTER "TYPE" CSS
+.filter-type {
+  min-width: 150px;
+  max-width: 220px;
+}
+
+.filter-selected-types {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

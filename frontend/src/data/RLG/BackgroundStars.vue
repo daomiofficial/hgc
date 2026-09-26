@@ -76,3 +76,41 @@ function Stars (numberOfStars) {
 
 // endregion
 </script>
+
+<style lang="scss">
+.stars {
+  position: fixed;
+  background: #f1f1f1;
+  z-index: 1;
+  border-radius: 100%;
+  overflow: hidden;
+}
+
+@keyframes blinker {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes slider {
+  0% {
+    transform: translateY(-200px);
+    filter: opacity(0%);
+  }
+
+  10% {
+    transform: translateY(-160px);
+    filter: opacity(100%);
+  }
+
+  90% {
+    transform: translateY(160px);
+    filter: opacity(100%);
+  }
+
+  100% {
+    transform: translateY(200px);
+    filter: opacity(0%);
+  }
+}
+</style>

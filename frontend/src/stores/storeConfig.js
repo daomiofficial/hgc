@@ -5,7 +5,8 @@ export const storeConfig = defineStore('storeConfig', {
   // STATE
   state: () => ({
     cookiesAccepted: false,
-    darkmodeActive: null
+    darkmodeActive: null,
+    revealLayoutHeader: false
   })
 
   // // GETTERS

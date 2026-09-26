@@ -67,10 +67,49 @@
 >>  - [X] added skilltree youtube video integration
 >>  - [X] added detail dialog mobile integration
 >>  - [X] added skill orb & click activation/deactivation of skill (skill tree logic gameification)
->>  - [X] 
+>>  - [X] 6:43 (is this an achievement in cola power & passion or a bit too carefree? eh... progress!!! °°\^^/°°)
 
 Bugfixes
+   - [ ] fix rlg stars not saved & implement into skilltree settings too
+   - [ ] add file system access api not available fallback (webdirectory) (siehe unten)
    - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed)
+
+---
+
+Header Hide/Show Logic:
+Header Auto-Hide – gewünschte Logik
+
+Grundprinzip:
+Der Header bleibt im DOM und wird nur per transform nach oben geschoben bzw. wieder eingeblendet. Dadurch soll das Layout selbst nicht ständig neu berechnet oder verschoben werden.
+
+Desktop / Maus
+
+Wenn „Header automatisch ausblenden“ aktiviert ist:
+
+Beim Laden: Header ist sichtbar.
+Inaktivität: Nach ca. 3 Sekunden ohne relevante Mausbewegung wird der Header ausgeblendet.
+Maus am oberen Bildschirmrand: Sobald die Maus in einen Bereich von ungefähr 0–20 px am oberen Rand kommt, wird der Header sofort wieder eingeblendet.
+Maus über dem Header: Der Header bleibt sichtbar bzw. der Ausblend-Timer wird zurückgesetzt.
+Deaktiviert: Header bleibt dauerhaft sichtbar.
+Die Animation läuft über CSS transform + transition, nicht über Entfernen aus dem DOM.
+Mobile / Touch
+
+Hier gibt es keine Mausbewegung, deshalb orientieren wir uns am Scrollverhalten:
+
+Beim Scrollen nach unten
+→ Header wird ausgeblendet.
+Beim Scrollen nach oben
+→ Header wird nur dann wieder eingeblendet, wenn man sich im oberen Bereich der Seite befindet, ungefähr den ersten 20–25 % des Scrollbereichs.
+Scrollen nach oben im unteren Bereich
+→ Header bleibt ausgeblendet.
+Dadurch erscheint er nicht ständig beim normalen Zurückscrollen.
+Ganz oben auf der Seite (scrollTop ≈ 0)
+→ Header wird immer eingeblendet.
+Scroll-Schwelle: ungefähr 10–15 px, damit kleine Bewegungen bzw. Touch-Jitter nicht ständig zwischen sichtbar/versteckt wechseln.
+Das Ganze soll sich eher wie ein Snap-Verhalten anfühlen:
+eindeutig runter → verstecken
+eindeutig hoch + oberer Bereich → zeigen
+keine dauernde Bewegung entsprechend jedem einzelnen Pixel
 
 ---
 

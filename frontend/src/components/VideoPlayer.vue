@@ -2,6 +2,10 @@
   <div
     ref="videoContainer"
     class="video-container"
+    @mouseenter="handlePlayerEnter"
+    @mouseleave="handlePlayerLeave"
+    @mousemove="handleUserInteraction"
+    @pointerdown="handleUserInteraction"
   >
     <!-- YOUTUBE -->
     <div
@@ -18,6 +22,8 @@
       controls
       playsinline
       @canplay="handleLocalVideoReady"
+      @play="handleLocalVideoPlay"
+      @pause="handleLocalVideoPause"
       @timeupdate="handleLocalVideoProgress"
       @ended="handleVideoEnded"
     />
@@ -31,7 +37,10 @@
     </div>
 
     <!-- FULLSCREEN -->
-    <div class="video-overlay">
+    <div
+      class="video-overlay"
+      :class="{ 'video-overlay--hidden': isPlaying && !showControls }"
+    >
       <q-btn
         flat
         round
@@ -85,7 +94,13 @@ const emit = defineEmits([
 const videoContainer = ref(null)
 const localVideo = ref(null)
 const localVideoUrl = ref(null)
+
 const isLoading = ref(false)
+const isPlaying = ref(false)
+const showControls = ref(true)
+
+let controlsHideTimeout = null
+let playerHovered = false
 
 let youtubePlayer = null
 let youtubePlayerReady = null
@@ -110,6 +125,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('scroll', rememberScrollPosition)
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
 
+  clearTimeout(controlsHideTimeout)
+
   stopYoutubeProgressPolling()
 
   youtubePlayer?.destroy()
@@ -132,8 +149,8 @@ watch(
 )
 // endregion
 
-// region LOCAL VIDEO
-// Starts the local video once it is ready for playback.
+// region FUNCTIONS
+// STARTS THE LOCAL VIDEO ONCE IT IS READY FOR PLAYBACK.
 function handleLocalVideoReady() {
   isLoading.value = false
 
@@ -200,6 +217,21 @@ async function loadLocalVideo(video) {
     return false
   }
 }
+
+// HANDLE LOCAL VIDEO PLAY
+function handleLocalVideoPlay() {
+  isPlaying.value = true
+
+  if (!playerHovered) {
+    scheduleControlsHide()
+  }
+}
+
+// HANDLE LOCAL VIDEO PAUSE
+function handleLocalVideoPause() {
+  isPlaying.value = false
+  showPlayerControls()
+}
 // endregion
 
 // region PLAYBACK
@@ -212,6 +244,8 @@ async function playVideo(video) {
   const request = ++playbackRequest
 
   isLoading.value = true
+  isPlaying.value = false
+  showPlayerControls()
 
   stopYoutubeProgressPolling()
 
@@ -349,10 +383,24 @@ function initializeYouTubePlayer() {
           onStateChange: event => {
             if (event.data === window.YT.PlayerState.PLAYING) {
               isLoading.value = false
+              isPlaying.value = true
+
+              if (!playerHovered) {
+                scheduleControlsHide()
+              }
+
               emit('ready')
             }
 
+            if (event.data === window.YT.PlayerState.PAUSED) {
+              isPlaying.value = false
+              showPlayerControls()
+            }
+
             if (event.data === window.YT.PlayerState.ENDED) {
+              isPlaying.value = false
+              showPlayerControls()
+
               emit('ended')
             }
           },
@@ -417,6 +465,50 @@ function rememberScrollPosition() {
     lastScrollPosition = window.scrollY
   }
 }
+
+/**
+ * SHOW/HIDE CONTROLS (FULLSCREEN)
+ */
+// Shows the fullscreen button and restarts the hide timer.
+function handleUserInteraction() {
+  showPlayerControls()
+
+  if (isPlaying.value && playerHovered) {
+    scheduleControlsHide()
+  }
+}
+
+// Shows the fullscreen button when the mouse enters the player.
+function handlePlayerEnter() {
+  playerHovered = true
+  showPlayerControls()
+}
+
+// Hides the fullscreen button after the mouse leaves the player.
+function handlePlayerLeave() {
+  playerHovered = false
+
+  if (isPlaying.value) {
+    scheduleControlsHide()
+  }
+}
+
+// Starts the timer that hides the fullscreen button.
+function scheduleControlsHide() {
+  clearTimeout(controlsHideTimeout)
+
+  controlsHideTimeout = window.setTimeout(() => {
+    if (isPlaying.value && !playerHovered) {
+      showControls.value = false
+    }
+  }, 4000)
+}
+
+// Shows the fullscreen button and clears the hide timer.
+function showPlayerControls() {
+  clearTimeout(controlsHideTimeout)
+  showControls.value = true
+}
 // endregion
 </script>
 
@@ -446,6 +538,14 @@ function rememberScrollPosition() {
 
   z-index: 20;
 
+  pointer-events: none;
+
+  opacity: 1;
+  //transition: opacity 0.25s ease;
+}
+
+.video-overlay--hidden {
+  opacity: 0;
   pointer-events: none;
 }
 

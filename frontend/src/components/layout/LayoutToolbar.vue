@@ -1,6 +1,6 @@
 <template>
-  <div class="full-width">
-    <div class="row flex-center">
+  <div class="layout-toolbar-scroll">
+    <div class="layout-toolbar">
       <!-- button - knowledge base -->
       <ButtonLayoutLink
         v-if="$q.screen.gt.xs"
@@ -11,7 +11,8 @@
 
       <q-separator
         v-if="$q.screen.gt.xs"
-        vertical inset
+        vertical
+        inset
         class="q-my-lg"
       />
 
@@ -88,6 +89,27 @@ import ButtonHome from '@/components/button/ButtonHome.vue'
 
 <style>
 /* region CUSTOM */
+
+.layout-toolbar-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.layout-toolbar-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.layout-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  width: max-content;
+}
+
+/* DESKTOP */
 @media only screen and (min-width: 1024px) {
   .layout-header-text {
     line-height: 90%;
@@ -97,6 +119,7 @@ import ButtonHome from '@/components/button/ButtonHome.vue'
   }
 }
 
+/* TABLET / MOBILE */
 @media only screen and (max-width: 1024px) {
   .layout-header-text {
     line-height: 90%;

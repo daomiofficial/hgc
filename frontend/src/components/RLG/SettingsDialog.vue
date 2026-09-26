@@ -11,7 +11,10 @@
         :icon="rlgSettingsStore.fullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
         @click="onFullscreen"
       >
-        <q-tooltip v-if="rlgSettingsStore.fullscreen" delay="300">{{ $t('settings.fullscreen.off') }}</q-tooltip>
+        <q-tooltip v-if="rlgSettingsStore.fullscreen" delay="300">{{
+            $t('settings.fullscreen.off')
+          }}
+        </q-tooltip>
         <q-tooltip v-else delay="300">{{ $t('settings.fullscreen.on') }}</q-tooltip>
       </q-btn>
     </q-card-section>
@@ -176,12 +179,12 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { getCssVar, setCssVar } from 'quasar'
+import {ref, watch} from 'vue'
+import {useRouter} from 'vue-router'
+import {getCssVar, setCssVar} from 'quasar'
 import ColorInputField from "@/components/general/ColorInputField.vue"
 import PageBuilderForm from "@/components/RLG/PageBuilderForm.vue"
-import { useRLGSettingsStore } from "@/stores/RLG/settings-store"
+import {useRLGSettingsStore} from "@/stores/RLG/settings-store"
 
 // region VARIABLES
 
@@ -198,14 +201,14 @@ const initialData = ref({
 // endregion
 
 // region LIFECYCLE HOOKS
-
-/**
- * On any change in settings, save
- */
-watch(rlgSettingsStore.$state, () => {
-  localStorage.setItem('rlg.settings', JSON.stringify(rlgSettingsStore.$state))
-})
-
+// SAVES SETTINGS WHEN THEY CHANGE
+watch(
+  () => rlgSettingsStore.$state,
+  () => {
+    rlgSettingsStore.saveSettings()
+  },
+  {deep: true}
+)
 // endregion
 
 // region FUNCTIONS
@@ -213,7 +216,7 @@ watch(rlgSettingsStore.$state, () => {
 /**
  * Activate fullscreen
  */
-function onFullscreen () {
+function onFullscreen() {
   rlgSettingsStore.fullscreen = !rlgSettingsStore.fullscreen
   rlgSettingsStore.setFullscreen()
 }
@@ -223,7 +226,7 @@ function onFullscreen () {
  * @param color
  * @param field
  */
-function updateColor (color, field) {
+function updateColor(color, field) {
   switch (field) {
     case 'colorPrimary':
       setCssVar('primary', color)
@@ -236,33 +239,16 @@ function updateColor (color, field) {
   }
 }
 
-/**
- * resets the application, if there is a problem with the UI or data
- */
-function reset (resetSettings = false, resetPage = false) {
-  let rlgSettings = null
-  let rlgPage = null
-
-  // temp save data, that shall not be reset
-  if (!resetSettings && localStorage.getItem('rlg.settings')) {
-    rlgSettings = JSON.parse(localStorage.getItem('rlg.settings'))
-  }
-  if (!resetPage && localStorage.getItem('rlg.page')) {
-    rlgPage = JSON.parse(localStorage.getItem('rlg.page'))
+// RESETS RLG SETTINGS OR PAGE DATA
+function reset(resetSettings = false, resetPage = false) {
+  if (resetSettings) {
+    localStorage.removeItem('rlg.settings')
   }
 
-  // CLEAR ALL LOCAL DATA
-  localStorage.clear()
-
-  // set temporarily saved data to local store again
-  if (rlgSettings) {
-    localStorage.setItem('rlg.settings', JSON.stringify(rlgSettings))
-  }
-  if (rlgPage) {
-    localStorage.setItem('rlg.page', JSON.stringify(rlgPage))
+  if (resetPage) {
+    localStorage.removeItem('rlg.page')
   }
 
-  // reload page
   $router.go(0)
 }
 

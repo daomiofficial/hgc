@@ -5,6 +5,11 @@
     :class="`skill-tree--${skillTreeDesign.id}`"
   >
 
+    <!-- BACKGROUND STARS -->
+    <BackgroundStars
+      v-if="skillTreeSettingsStore.backgroundStars"
+    />
+
     <!-- TOOLBAR -->
     <div class="skill-tree-toolbar">
       <select
@@ -79,6 +84,15 @@
             />
 
             <span>XP-Bar Shine</span>
+          </label>
+
+          <label class="skill-tree-settings__option">
+            <input
+              v-model="skillTreeSettingsStore.backgroundStars"
+              type="checkbox"
+            />
+
+            <span>Background Stars</span>
           </label>
 
           <div class="skill-tree-settings__label">
@@ -486,7 +500,7 @@
 </template>
 
 <script setup>
-import {h, computed, ref, markRaw} from "vue";
+import {computed, h, markRaw, ref, watch} from 'vue'
 import {VueFlow, MarkerType, useVueFlow} from '@vue-flow/core'
 import {Controls} from '@vue-flow/controls'
 import dagre from '@dagrejs/dagre'
@@ -501,6 +515,9 @@ import {breakdanceSkills, breakdanceConnections} from '@/data/skilltree/breakdan
 import {acrobaticsSkills, acrobaticsConnections} from '@/data/skilltree/acrobatics'
 import {breathworkConnections, breathworkSkills} from "@/data/skilltree/breathwork";
 import {martialArtsConnections, martialArtsSkills} from "@/data/skilltree/martialarts";
+
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 
 // TOOLBAR
 // switchable skilltrees
@@ -531,6 +548,9 @@ const skillTrees = {
     connections: martialArtsConnections
   }
 }
+
+// SETTINGS
+const skillTreeSettingsStore = useSkillTreeSettingsStore()
 
 // settings (switchable tree design)
 const skillTreeDesigns = {
@@ -579,6 +599,19 @@ let mobileSheetStartY = 0
 let mobileSheetStartHeight = 55
 
 const mobileSheetSnapPoints = [25, 55, 90]
+
+// region LIFECYCLE HOOKS
+
+// SAVES SETTINGS WHEN THEY CHANGE
+watch(
+  () => skillTreeSettingsStore.$state,
+  () => {
+    skillTreeSettingsStore.saveSettings()
+  },
+  {deep: true}
+)
+
+// endregion
 
 // CREATE SKILL NODE WITH DESIGN
 const SkillNodeWithDesign = props => {

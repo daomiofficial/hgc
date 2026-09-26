@@ -1,5 +1,5 @@
-import { defineStore } from 'pinia'
-import { dataVideoLibrary } from '@/data/workout/dataVideoLibrary'
+import {defineStore} from 'pinia'
+import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
 
 const STORAGE_KEY = 'hgc-video-library'
 
@@ -18,15 +18,27 @@ export const useStoreVideoLibrary = defineStore(
           if (Array.isArray(state)) {
             return {
               videos: state,
-              selectedType: 'ALL',
+              selectedType: [],
               selectedCategory: 'ALL',
               selectedSort: 'Recently added'
             }
           }
 
+          let selectedType = state.selectedType ?? []
+
+          // Backwards compatibility:
+          // Convert the previous single type value into an array.
+          if (!Array.isArray(selectedType)) {
+            if (!selectedType || selectedType === 'ALL') {
+              selectedType = []
+            } else {
+              selectedType = [selectedType]
+            }
+          }
+
           return {
             videos: state.videos ?? [],
-            selectedType: state.selectedType ?? 'ALL',
+            selectedType,
             selectedCategory: state.selectedCategory ?? 'ALL',
             selectedSort: state.selectedSort ?? 'Recently added'
           }
@@ -49,7 +61,7 @@ export const useStoreVideoLibrary = defineStore(
 
       return {
         videos,
-        selectedType: 'ALL',
+        selectedType: [],
         selectedCategory: 'ALL',
         selectedSort: 'Recently added'
       }
@@ -68,8 +80,12 @@ export const useStoreVideoLibrary = defineStore(
         )
       },
 
-      setSelectedType(type) {
-        this.selectedType = type
+      // Sets the selected video types.
+      setSelectedType(types) {
+        this.selectedType = Array.isArray(types)
+          ? types
+          : []
+
         this.saveToStorage()
       },
 
