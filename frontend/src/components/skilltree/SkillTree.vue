@@ -109,6 +109,7 @@
     </div>
 
     <!-- SKILL TREE -->
+    <!-- Hinweis: min/max zoom noch woanders deklariert -->
     <VueFlow
       ref="vueFlow"
       :zoom-on-pinch="false"
@@ -118,8 +119,8 @@
       :node-types="nodeTypes"
       :edge-types="edgeTypes"
       fit-view-on-init
-      :min-zoom="0.3"
-      :max-zoom="2"
+      :min-zoom="0.1"
+      :max-zoom="8"
       @node-click="handleNodeClick"
       @pane-click="onPaneClick"
       @nodes-change="handleNodesChange"
@@ -225,6 +226,64 @@
             </div>
           </div>
 
+          <!-- SKILL ACTION -->
+          <div class="skill-detail-panel__skill-action">
+
+            <!-- AVAILABLE → ACTIVATE -->
+            <q-btn
+              v-if="selectedNode.data.state === 'available'"
+              class="skill-detail-panel__skill-action-button"
+              label="Skill aktivieren"
+              icon="add_circle"
+              no-caps
+              unelevated
+              @click="toggleSkill(selectedNode.id)"
+            />
+
+            <!-- ACTIVE → DEACTIVATE -->
+            <q-btn
+              v-else-if="selectedNode.data.state === 'active'"
+              class="skill-detail-panel__skill-action-button"
+              label="Skill deaktivieren"
+              icon="remove_circle"
+              no-caps
+              unelevated
+              :disable="!canDeactivateSkill(selectedNode.id)"
+              @click="toggleSkill(selectedNode.id)"
+            />
+
+            <!-- LOCKED -->
+            <div
+              v-else-if="selectedNode.data.state === 'locked'"
+              class="skill-detail-panel__skill-action-info"
+            >
+              <q-icon
+                name="lock"
+                size="18px"
+              />
+
+              <span>
+                Dieser Skill ist noch gesperrt.
+              </span>
+            </div>
+
+            <!-- MASTERED -->
+            <div
+              v-else-if="selectedNode.data.state === 'mastered'"
+              class="skill-detail-panel__skill-action-info"
+            >
+              <q-icon
+                name="star"
+                size="18px"
+              />
+
+              <span>
+                Skill gemeistert
+              </span>
+            </div>
+
+          </div>
+
           <!-- CONTENT -->
           <div
             v-if="selectedNode.data.content?.length"
@@ -249,7 +308,6 @@
                 {{ block.content }}
               </div>
 
-              <!-- YOUTUBE -->
               <!-- YOUTUBE -->
               <div
                 v-if="block.type === 'youtube' && block.youtubeId"
@@ -428,7 +486,7 @@
 </template>
 
 <script setup>
-import {h, computed, ref} from "vue";
+import {h, computed, ref, markRaw} from "vue";
 import {VueFlow, MarkerType, useVueFlow} from '@vue-flow/core'
 import {Controls} from '@vue-flow/controls'
 import dagre from '@dagrejs/dagre'
@@ -441,6 +499,8 @@ import VideoThumbnail from '@/components/VideoThumbnail.vue'
 
 import {breakdanceSkills, breakdanceConnections} from '@/data/skilltree/breakdance'
 import {acrobaticsSkills, acrobaticsConnections} from '@/data/skilltree/acrobatics'
+import {breathworkConnections, breathworkSkills} from "@/data/skilltree/breathwork";
+import {martialArtsConnections, martialArtsSkills} from "@/data/skilltree/martialarts";
 
 // TOOLBAR
 // switchable skilltrees
@@ -457,6 +517,18 @@ const skillTrees = {
     title: 'Akrobatik',
     skills: acrobaticsSkills,
     connections: acrobaticsConnections
+  },
+
+  breathwork: {
+    title: 'Breathwork',
+    skills: breathworkSkills,
+    connections: breathworkConnections
+  },
+
+  martialarts: {
+    title: 'Martial Arts',
+    skills: martialArtsSkills,
+    connections: martialArtsConnections
   }
 }
 
@@ -465,25 +537,29 @@ const skillTreeDesigns = {
   simple: {
     id: 'modern',
     name: 'Modern',
-    masteryStyle: 'standard'
+    masteryStyle: 'standard',
+    orbStyle: 'default'
   },
 
   fantasy: {
     id: 'fantasy',
     name: 'Fantasy',
-    masteryStyle: 'standard'
+    masteryStyle: 'standard',
+    orbStyle: 'gem'
   },
 
   arcane: {
     id: 'arcane',
     name: 'Arcane',
-    masteryStyle: 'standard'
+    masteryStyle: 'standard',
+    orbStyle: 'crystal'
   },
 
   arcaneglow: {
     id: 'arcane',
     name: 'Arcane Glow',
-    masteryStyle: 'arcane'
+    masteryStyle: 'arcane',
+    orbStyle: 'sun'
   }
 }
 const skillTreeDesign = ref(skillTreeDesigns.arcane)
@@ -504,11 +580,13 @@ let mobileSheetStartHeight = 55
 
 const mobileSheetSnapPoints = [25, 55, 90]
 
+// CREATE SKILL NODE WITH DESIGN
 const SkillNodeWithDesign = props => {
   return h(SkillNode, {
     ...props,
     design: skillTreeDesign.value,
-    masteryShine: showMasteryShine.value
+    masteryShine: showMasteryShine.value,
+    onSkillOrbClick: () => toggleSkill(props.data.id)
   })
 }
 
@@ -517,7 +595,7 @@ const nodeTypes = {
 }
 
 const edgeTypes = {
-  skill: SkillEdge
+  skill: markRaw(SkillEdge)
 }
 
 // PINCH ZOOM SPEED FIX
@@ -539,9 +617,9 @@ const handlePinchZoom = event => {
   )
 
   const zoom = Math.max(
-    0.3,
+    0.1,
     Math.min(
-      2,
+      8,
       viewport.zoom * factor
     )
   )
@@ -735,6 +813,8 @@ const switchSkillTree = skillTreeId => {
 
   selectedNode.value = null
   detailEditMode.value = false
+  activeSkillVideoId.value = null
+  showContentSettings.value = false
   mobileSheetHeight.value = 55
 }
 
@@ -750,8 +830,121 @@ const handleNodeClick = ({node}) => {
 const onPaneClick = () => {
   selectedNode.value = null
   detailEditMode.value = false
-  mobileSheetHeight.value = 55
   activeSkillVideoId.value = null
+  showContentSettings.value = false
+  mobileSheetHeight.value = 55
+}
+
+// CHECK SKILL PREREQUISITES
+const areSkillPrerequisitesActive = nodeId => {
+  const prerequisites = edges.value.filter(edge =>
+    edge.target === nodeId &&
+    edge.data?.type === 'prerequisite'
+  )
+
+  // Skills without prerequisites can always be activated.
+  if (!prerequisites.length) {
+    return true
+  }
+
+  // Every prerequisite must currently be active or mastered.
+  return prerequisites.every(edge => {
+    const prerequisiteNode = nodes.value.find(
+      node => node.id === edge.source
+    )
+
+    return ['active', 'mastered'].includes(
+      prerequisiteNode?.data.state
+    )
+  })
+}
+
+// UPDATE SKILL AVAILABILITY
+const updateSkillAvailability = () => {
+  nodes.value = nodes.value.map(node => {
+    // Active and mastered skills are never changed automatically.
+    if (['active', 'mastered'].includes(node.data.state)) {
+      return node
+    }
+
+    return {
+      ...node,
+      data: {
+        ...node.data,
+        state: areSkillPrerequisitesActive(node.id)
+          ? 'available'
+          : 'locked'
+      }
+    }
+  })
+}
+
+// CHECK IF SKILL CAN BE DEACTIVATED
+const canDeactivateSkill = nodeId => {
+  return !edges.value.some(edge => {
+    if (
+      edge.source !== nodeId ||
+      edge.data?.type !== 'prerequisite'
+    ) {
+      return false
+    }
+
+    const dependentNode = nodes.value.find(
+      node => node.id === edge.target
+    )
+
+    return ['active', 'mastered'].includes(
+      dependentNode?.data.state
+    )
+  })
+}
+
+// TOGGLE SKILL
+const toggleSkill = nodeId => {
+  const node = nodes.value.find(
+    node => node.id === nodeId
+  )
+
+  if (!node) {
+    return
+  }
+
+  // AVAILABLE → ACTIVE
+  if (node.data.state === 'available') {
+    nodes.value = nodes.value.map(node =>
+      node.id === nodeId
+        ? {
+          ...node,
+          data: {
+            ...node.data,
+            state: 'active'
+          }
+        }
+        : node
+    )
+
+    updateSkillAvailability()
+  }
+
+  // ACTIVE → AVAILABLE
+  else if (
+    node.data.state === 'active' &&
+    canDeactivateSkill(nodeId)
+  ) {
+    nodes.value = nodes.value.map(node =>
+      node.id === nodeId
+        ? {
+          ...node,
+          data: {
+            ...node.data,
+            state: 'available'
+          }
+        }
+        : node
+    )
+
+    updateSkillAvailability()
+  }
 }
 
 // OPEN SKILL VIDEO
@@ -1334,6 +1527,51 @@ body.body--dark .skill-detail-panel {
   letter-spacing: 0.08em;
 
   opacity: 0.6;
+}
+
+// SKILL ACTION
+.skill-detail-panel__skill-action {
+  margin-top: 20px;
+}
+
+.skill-detail-panel__skill-action-button {
+  width: 100%;
+  min-height: 42px;
+
+  border: 1px solid var(--skill-detail-rarity-color);
+
+  color: var(--skill-detail-rarity-color);
+  background: transparent;
+
+  box-shadow: var(--skill-detail-glow);
+
+  transition: opacity 0.2s ease,
+  box-shadow 0.2s ease;
+
+  &:hover {
+    box-shadow: var(--skill-detail-glow),
+    0 0 10px var(--skill-detail-rarity-color);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    box-shadow: none;
+  }
+}
+
+.skill-detail-panel__skill-action-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 10px 12px;
+
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 8px;
+
+  font-size: 13px;
+
+  opacity: 0.7;
 }
 
 // CONTENT BLOCK

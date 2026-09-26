@@ -55,11 +55,19 @@
 >>  - [X] fix main page to / href issue with URLs
 >
 >> 24.09.2026
->   - [X] rlg fixed i18n
->   - [X] video library: local files system access api integrated
->   - [X] video library: match local files & youtube videos
->   - [X] video library: implemented local video player as primary source with youtube as fallback
->   - [X] added dropdown for tools in mainLayout header
+>>  - [X] rlg fixed i18n
+>>  - [X] video library: local files system access api integrated
+>>  - [X] video library: match local files & youtube videos
+>>  - [X] video library: implemented local video player as primary source with youtube as fallback
+>>  - [X] added dropdown for tools in mainLayout header
+>
+>> 25.09.2026
+>>  - [X] fixed tracking bug on workout builder
+>>  - [X] added skilltree detail view/edit to dialog drawer
+>>  - [X] added skilltree youtube video integration
+>>  - [X] added detail dialog mobile integration
+>>  - [X] added skill orb & click activation/deactivation of skill (skill tree logic gameification)
+>>  - [X] 
 
 Bugfixes
    - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed)
@@ -270,6 +278,8 @@ schönere Analytics/Visualisierungen
 
 
 OTHER PROJECT POINTS:
+   - [ ] more animations & designs for skill orb (fix current designs)
+
    - [ ] create local folder with videos
    - [ ] implement "connect folder" with chrome/edge
    - [ ] test with chrome (most important step)

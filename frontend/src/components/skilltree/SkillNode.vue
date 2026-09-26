@@ -303,6 +303,13 @@
       </svg>
     </div>
 
+    <!-- SKILL ORB -->
+    <SkillOrb
+      :state="data.state"
+      :style-type="design.orbStyle"
+      @click="handleSkillOrbClick"
+    />
+
     <Handle
       type="target"
       :position="Position.Top"
@@ -335,6 +342,7 @@
 <script setup>
 import {computed} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
+import SkillOrb from "@/components/skilltree/SkillOrb.vue";
 
 const props = defineProps({
   data: {
@@ -353,7 +361,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['select'])
+const emit = defineEmits(['select', 'skill-orb-click'])
 
 const masteryProgress = computed(() => {
   return Math.max(
@@ -416,6 +424,11 @@ const sparkParticles = [
 
 const handleClick = () => {
   emit('select', props.data.id)
+}
+
+// HANDLE SKILL ORB CLICK
+const handleSkillOrbClick = () => {
+  emit('skill-orb-click', props.data.id)
 }
 
 const stateLabel = computed(() => {
@@ -496,9 +509,8 @@ const stateLabel = computed(() => {
         white
       )
     );
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.5),
-      0 0 4px var(--skill-node-rarity-color);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 0 4px var(--skill-node-rarity-color);
 
     border-radius: var(--skill-node-mastery-radius);
 
