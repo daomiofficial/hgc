@@ -176,7 +176,7 @@ export function findMatchingVideoFile(video, videoFileIndex) {
   return null
 }
 
-/// Creates a temporary browser URL for a local video file.
+// Creates a temporary browser URL for a local video file.
 export async function createVideoUrl(fileHandle) {
   const file = await fileHandle.getFile()
 

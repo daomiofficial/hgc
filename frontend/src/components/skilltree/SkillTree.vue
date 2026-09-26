@@ -133,140 +133,311 @@
     <div
       v-if="selectedNode"
       class="skill-detail-panel"
+      :class="[
+        `skill-detail-panel--rarity-${selectedNode.data.rarity}`,
+        {'skill-detail-panel--mobile-dragging': isMobileSheetDragging}]"
+      :style="{'--mobile-sheet-height': `${mobileSheetHeight}vh`}"
     >
+      <!-- MOBILE DRAG HANDLE -->
+      <div
+        class="skill-detail-panel__drag-handle"
+        @pointerdown="startMobileSheetDrag"
+        @pointermove="handleMobileSheetDrag"
+        @pointerup="endMobileSheetDrag"
+        @pointercancel="endMobileSheetDrag"
+      >
+        <div class="skill-detail-panel__drag-bar"/>
+      </div>
+
+      <!-- RARITY CORNERS -->
+      <div class="skill-detail-panel__corner skill-detail-panel__corner--tl"/>
+      <div class="skill-detail-panel__corner skill-detail-panel__corner--tr"/>
+      <div class="skill-detail-panel__corner skill-detail-panel__corner--bl"/>
+      <div class="skill-detail-panel__corner skill-detail-panel__corner--br"/>
+
+      <!-- HEADER -->
       <div class="skill-detail-panel__header">
         <div class="skill-detail-panel__icon">
           {{ selectedNode.data.icon }}
         </div>
 
         <div class="skill-detail-panel__title">
-          Skill bearbeiten
+          {{ selectedNode.data.title }}
         </div>
-      </div>
 
-      <div class="skill-detail-panel__field">
-        <label>Titel</label>
+        <q-space/>
 
-        <input
-          :value="selectedNode.data.title"
-          type="text"
-          @input="updateSkill('title', $event.target.value)"
+        <q-btn
+          flat
+          round
+          dense
+          class="toolbar-btn"
+          :icon="detailEditMode ? 'visibility' : 'edit'"
+          @click="detailEditMode = !detailEditMode"
         />
       </div>
 
-      <div class="skill-detail-panel__field">
-        <label>Beschreibung</label>
+      <!-- INHALTE -->
+      <div class="skill-detail-panel__scroll">
+        <!-- VIEW MODE -->
+        <template v-if="!detailEditMode">
 
-        <textarea
-          :value="selectedNode.data.description"
-          rows="4"
-          @input="updateSkill('description', $event.target.value)"
-        />
-      </div>
+          <!-- DESCRIPTION -->
+          <div class="skill-detail-panel__description">
+            {{ selectedNode.data.description }}
+          </div>
 
-      <div class="skill-detail-panel__field">
-        <label>Icon</label>
+          <!-- RARITY -->
+          <div class="skill-detail-panel__field">
+            <label>Rarity</label>
 
-        <input
-          :value="selectedNode.data.icon"
-          type="text"
-          @input="updateSkill('icon', $event.target.value)"
-        />
-      </div>
+            <div class="skill-detail-panel__rarity">
+              {{ rarityLabel }}
+            </div>
+          </div>
 
-      <div class="skill-detail-panel__field">
-        <label>Rarity</label>
+          <!-- MASTERY -->
+          <div class="skill-detail-panel__field">
+            <label>Mastery</label>
 
-        <div class="rarity-buttons">
-          <button
-            type="button"
-            class="rarity-button common"
-            :class="{ active: selectedNode.data.rarity === 'common' }"
-            @click="updateSkill('rarity', 'common')"
+            <div class="skill-detail-panel__mastery">
+              <div class="skill-detail-panel__mastery-bar">
+                <div
+                  class="skill-detail-panel__mastery-progress"
+                  :style="{
+                  width: `${Math.max(0,
+                  Math.min(100,(selectedNode.data.mastery / 1000) * 100))}%`}"
+                />
+              </div>
+
+              <div class="mastery-value">
+                {{ selectedNode.data.mastery }} / 1000
+              </div>
+            </div>
+          </div>
+
+          <!-- STATUS -->
+          <div class="skill-detail-panel__field">
+            <label>Status</label>
+
+            <div class="skill-detail-panel__status">
+              {{ stateLabel }}
+            </div>
+          </div>
+
+          <!-- CONTENT -->
+          <div
+            v-if="selectedNode.data.content?.length"
+            class="skill-detail-panel__content"
           >
-            ●
-          </button>
+            <div class="skill-detail-panel__content-title">
+              Inhalte
+            </div>
 
-          <button
-            type="button"
-            class="rarity-button uncommon"
-            :class="{ active: selectedNode.data.rarity === 'uncommon' }"
-            @click="updateSkill('rarity', 'uncommon')"
-          >
-            ●
-          </button>
+            <div
+              v-for="block in selectedNode.data.content"
+              :key="block.id"
+              class="skill-detail-panel__content-block"
+              :class="{'skill-detail-panel__content-block--video': block.type === 'youtube'}"
+            >
 
-          <button
-            type="button"
-            class="rarity-button rare"
-            :class="{ active: selectedNode.data.rarity === 'rare' }"
-            @click="updateSkill('rarity', 'rare')"
-          >
-            ●
-          </button>
+              <!-- TEXT -->
+              <div
+                v-if="block.type === 'text'"
+                class="skill-detail-panel__text"
+              >
+                {{ block.content }}
+              </div>
 
-          <button
-            type="button"
-            class="rarity-button epic"
-            :class="{ active: selectedNode.data.rarity === 'epic' }"
-            @click="updateSkill('rarity', 'epic')"
-          >
-            ●
-          </button>
+              <!-- YOUTUBE -->
+              <!-- YOUTUBE -->
+              <div
+                v-if="block.type === 'youtube' && block.youtubeId"
+                class="skill-detail-panel__video"
+              >
+                <!-- THUMBNAIL -->
+                <VideoThumbnail
+                  v-if="activeSkillVideoId !== block.id"
+                  :video="{youtubeId: block.youtubeId}"
+                  @play="openSkillVideo(block.id)"
+                />
 
-          <button
-            type="button"
-            class="rarity-button legendary"
-            :class="{ active: selectedNode.data.rarity === 'legendary' }"
-            @click="updateSkill('rarity', 'legendary')"
-          >
-            ●
-          </button>
-        </div>
-      </div>
+                <!-- ACTIVE PLAYER -->
+                <VideoPlayer
+                  v-else
+                  :video="{youtubeId: block.youtubeId}"
+                  :autoplay="false"
+                />
+              </div>
 
-      <div class="skill-detail-panel__field">
-        <label>Mastery</label>
+            </div>
+          </div>
 
-        <input
-          :value="selectedNode.data.mastery"
-          type="range"
-          min="0"
-          max="1000"
-          step="1"
-          @input="updateSkill('mastery', Number($event.target.value))"
-        />
+        </template>
 
-        <div class="mastery-value">
-          {{ selectedNode.data.mastery }} / 1000
-        </div>
-      </div>
+        <!-- EDIT MODE -->
+        <template v-else>
 
-      <div class="skill-detail-panel__field">
-        <label>Status</label>
+          <!-- TITLE -->
+          <div class="skill-detail-panel__field">
+            <label>Titel</label>
 
-        <select
-          :value="selectedNode.data.state"
-          @change="updateSkill('state', $event.target.value)"
-        >
-          <option value="locked">Gesperrt</option>
-          <option value="available">Verfügbar</option>
-          <option value="active">Aktiv</option>
-          <option value="mastered">Gemeistert</option>
-        </select>
+            <input
+              :value="selectedNode.data.title"
+              type="text"
+              @input="updateSkill('title', $event.target.value)"
+            />
+          </div>
+
+          <!-- DESCRIPTION -->
+          <div class="skill-detail-panel__field">
+            <label>Beschreibung</label>
+
+            <textarea
+              :value="selectedNode.data.description"
+              rows="4"
+              @input="updateSkill('description', $event.target.value)"
+            />
+          </div>
+
+          <!-- ICON -->
+          <div class="skill-detail-panel__field">
+            <label>Icon</label>
+
+            <input
+              :value="selectedNode.data.icon"
+              type="text"
+              @input="updateSkill('icon', $event.target.value)"
+            />
+          </div>
+
+          <!-- RARITY -->
+          <div class="skill-detail-panel__field">
+            <label>Rarity</label>
+
+            <div class="rarity-buttons">
+              <button
+                type="button"
+                class="rarity-button common"
+                :class="{ active: selectedNode.data.rarity === 'common' }"
+                @click="updateSkill('rarity', 'common')"
+              >
+                ●
+              </button>
+
+              <button
+                type="button"
+                class="rarity-button uncommon"
+                :class="{ active: selectedNode.data.rarity === 'uncommon' }"
+                @click="updateSkill('rarity', 'uncommon')"
+              >
+                ●
+              </button>
+
+              <button
+                type="button"
+                class="rarity-button rare"
+                :class="{ active: selectedNode.data.rarity === 'rare' }"
+                @click="updateSkill('rarity', 'rare')"
+              >
+                ●
+              </button>
+
+              <button
+                type="button"
+                class="rarity-button epic"
+                :class="{ active: selectedNode.data.rarity === 'epic' }"
+                @click="updateSkill('rarity', 'epic')"
+              >
+                ●
+              </button>
+
+              <button
+                type="button"
+                class="rarity-button legendary"
+                :class="{ active: selectedNode.data.rarity === 'legendary' }"
+                @click="updateSkill('rarity', 'legendary')"
+              >
+                ●
+              </button>
+            </div>
+          </div>
+
+          <!-- MASTERY -->
+          <div class="skill-detail-panel__field">
+            <label>Mastery</label>
+
+            <input
+              :value="selectedNode.data.mastery"
+              type="range"
+              min="0"
+              max="1000"
+              step="1"
+              @input="updateSkill('mastery', Number($event.target.value))"
+            />
+
+            <div class="mastery-value">
+              {{ selectedNode.data.mastery }} / 1000
+            </div>
+          </div>
+
+          <!-- STATUS -->
+          <div class="skill-detail-panel__field">
+            <label>Status</label>
+
+            <select
+              :value="selectedNode.data.state"
+              @change="updateSkill('state', $event.target.value)"
+            >
+              <option value="locked">Gesperrt</option>
+              <option value="available">Verfügbar</option>
+              <option value="active">Aktiv</option>
+              <option value="mastered">Gemeistert</option>
+            </select>
+          </div>
+
+          <!-- CONTENT SETTINGS -->
+          <div class="skill-detail-panel__field">
+            <q-btn
+              class="toolbar-btn"
+              icon="settings"
+              label="Inhalte bearbeiten"
+              @click="showContentSettings = true"
+              no-caps
+              unelevated
+              style="width: 100%"
+            />
+          </div>
+
+        </template>
       </div>
     </div>
+
+    <!-- CONTENT SETTINGS -->
+    <q-dialog
+      v-model="showContentSettings"
+    >
+      <SkillContentSettings
+        v-if="selectedNode"
+        :content="selectedNode.data.content"
+        @update="updateSkill('content', $event)"
+        @close="showContentSettings = false"
+      />
+    </q-dialog>
   </div>
 </template>
 
 <script setup>
-import {h, ref} from "vue";
+import {h, computed, ref} from "vue";
 import {VueFlow, MarkerType, useVueFlow} from '@vue-flow/core'
 import {Controls} from '@vue-flow/controls'
 import dagre from '@dagrejs/dagre'
 
 import SkillNode from '@/components/skilltree/SkillNode.vue'
 import SkillEdge from '@/components/skilltree/SkillEdge.vue'
+import SkillContentSettings from '@/components/skilltree/SkillContentSettings.vue'
+import VideoPlayer from '@/components/VideoPlayer.vue'
+import VideoThumbnail from '@/components/VideoThumbnail.vue'
 
 import {breakdanceSkills, breakdanceConnections} from '@/data/skilltree/breakdance'
 import {acrobaticsSkills, acrobaticsConnections} from '@/data/skilltree/acrobatics'
@@ -318,6 +489,20 @@ const skillTreeDesigns = {
 const skillTreeDesign = ref(skillTreeDesigns.arcane)
 const showSettings = ref(false)
 const showMasteryShine = ref(false)
+const showContentSettings = ref(false)
+// detail window edit / view mode
+const detailEditMode = ref(false)
+// ACTIVE SKILL VIDEO
+const activeSkillVideoId = ref(null)
+
+// MOBILE DETAIL SHEET
+const mobileSheetHeight = ref(55)
+const isMobileSheetDragging = ref(false)
+
+let mobileSheetStartY = 0
+let mobileSheetStartHeight = 55
+
+const mobileSheetSnapPoints = [25, 55, 90]
 
 const SkillNodeWithDesign = props => {
   return h(SkillNode, {
@@ -515,6 +700,31 @@ const edges = ref(
 
 const selectedNode = ref(null)
 
+// DETAIL WINDOW LABELS
+const rarityLabel = computed(() => {
+  const labels = {
+    common: 'Common',
+    uncommon: 'Uncommon',
+    rare: 'Rare',
+    epic: 'Epic',
+    legendary: 'Legendary'
+  }
+
+  return labels[selectedNode.value?.data.rarity] || ''
+})
+
+const stateLabel = computed(() => {
+  const labels = {
+    locked: 'Gesperrt',
+    available: 'Verfügbar',
+    active: 'Aktiv',
+    mastered: 'Gemeistert'
+  }
+
+  return labels[selectedNode.value?.data.state] || ''
+})
+
+// SWITCH SKILLTREE
 const switchSkillTree = skillTreeId => {
   activeSkillTreeId.value = skillTreeId
 
@@ -524,14 +734,81 @@ const switchSkillTree = skillTreeId => {
   edges.value = createEdges(skillTree.connections)
 
   selectedNode.value = null
+  detailEditMode.value = false
+  mobileSheetHeight.value = 55
 }
 
+// HANDLE NODE CLICK
 const handleNodeClick = ({node}) => {
   selectedNode.value = node
+  detailEditMode.value = false
+  mobileSheetHeight.value = 55
+  activeSkillVideoId.value = null
 }
 
+// HANDLE PANE CLICK
 const onPaneClick = () => {
   selectedNode.value = null
+  detailEditMode.value = false
+  mobileSheetHeight.value = 55
+  activeSkillVideoId.value = null
+}
+
+// OPEN SKILL VIDEO
+const openSkillVideo = videoId => {
+  activeSkillVideoId.value = videoId
+}
+
+// START MOBILE SHEET DRAG
+const startMobileSheetDrag = event => {
+  if (window.innerWidth > 600) {
+    return
+  }
+
+  isMobileSheetDragging.value = true
+
+  mobileSheetStartY = event.clientY
+  mobileSheetStartHeight = mobileSheetHeight.value
+
+  event.currentTarget.setPointerCapture(event.pointerId)
+}
+
+// HANDLE MOBILE SHEET DRAG
+const handleMobileSheetDrag = event => {
+  if (!isMobileSheetDragging.value) {
+    return
+  }
+
+  const viewportHeight = window.innerHeight
+  const deltaY = event.clientY - mobileSheetStartY
+
+  // Moving upwards increases the sheet height.
+  const deltaHeight = -(deltaY / viewportHeight) * 100
+
+  mobileSheetHeight.value = Math.max(
+    20,
+    Math.min(92, mobileSheetStartHeight + deltaHeight)
+  )
+}
+
+// END MOBILE SHEET DRAG
+const endMobileSheetDrag = () => {
+  if (!isMobileSheetDragging.value) {
+    return
+  }
+
+  isMobileSheetDragging.value = false
+
+  const currentHeight = mobileSheetHeight.value
+
+  mobileSheetHeight.value = mobileSheetSnapPoints.reduce(
+    (closest, point) => {
+      return Math.abs(point - currentHeight) <
+      Math.abs(closest - currentHeight)
+        ? point
+        : closest
+    }
+  )
 }
 
 const updateSkill = (property, value) => {
@@ -561,31 +838,37 @@ const updateSkill = (property, value) => {
 }
 
 const addSkill = () => {
-  const id = `skill-${Date.now()}`
+  const id = crypto.randomUUID()
 
   const newSkill = {
     id,
-    type: 'skill',
+    title: 'Neuer Skill',
+    icon: '✨',
+    description: 'Beschreibung des neuen Skills.',
+    rarity: 'common',
+    mastery: 0,
+    state: 'available',
     position: {
       x: 300 + nodes.value.length * 30,
       y: 100 + nodes.value.length * 30
     },
-    data: {
-      title: 'Neuer Skill',
-      icon: '✨',
-      description: 'Beschreibung des neuen Skills.',
-      rarity: 'common',
-      mastery: 0,
-      state: 'available'
-    }
+
+    content: []
+  }
+
+  const newNode = {
+    id: newSkill.id,
+    type: 'skill',
+    position: newSkill.position,
+    data: newSkill
   }
 
   nodes.value = [
     ...nodes.value,
-    newSkill
+    newNode
   ]
 
-  selectedNode.value = newSkill
+  selectedNode.value = newNode
 }
 
 const handleNodesChange = changes => {
@@ -646,18 +929,141 @@ const handleConnect = connection => {
   right: 24px;
   z-index: 1000;
 
-  width: 280px;
+  width: 360px;
   max-height: calc(100% - 48px);
   overflow-y: auto;
   padding: 20px;
 
   background: white;
-  border: 2px solid #ddd;
+
+  border: 2px solid var(--skill-detail-rarity-color);
+
   border-radius: 16px;
 
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--skill-detail-glow),
+  0 8px 30px rgba(0, 0, 0, 0.15);
 
   color: #222;
+
+  transition: border-color 0.2s ease,
+  box-shadow 0.2s ease;
+}
+
+// RARITY CORNERS
+.skill-detail-panel__corner {
+  position: absolute;
+  z-index: 2;
+
+  width: 32px;
+  height: 32px;
+
+  pointer-events: none;
+
+  opacity: var(--skill-node-decoration-opacity);
+
+  &--tl {
+    top: -2px;
+    left: -2px;
+
+    background: linear-gradient(
+      to right,
+      var(--skill-detail-rarity-color) 4px,
+      transparent 32px
+    ) left top / 100% 4px no-repeat,
+    linear-gradient(
+      to bottom,
+      var(--skill-detail-rarity-color) 4px,
+      transparent 32px
+    ) left top / 4px 100% no-repeat;
+  }
+
+  &--tr {
+    top: -2px;
+    right: -2px;
+
+    background: linear-gradient(
+      to left,
+      var(--skill-detail-rarity-color) 4px,
+      transparent 32px
+    ) right top / 100% 4px no-repeat,
+    linear-gradient(
+      to bottom,
+      var(--skill-detail-rarity-color) 4px,
+      transparent 32px
+    ) right top / 4px 100% no-repeat;
+  }
+
+  &--bl {
+    bottom: -2px;
+    left: -2px;
+
+    background: linear-gradient(
+      to right,
+      var(--skill-detail-rarity-color) 4px,
+      transparent 32px
+    ) left bottom / 100% 4px no-repeat,
+    linear-gradient(
+      to top,
+      var(--skill-detail-rarity-color) 4px,
+      transparent 32px
+    ) left bottom / 4px 100% no-repeat;
+  }
+
+  &--br {
+    right: -2px;
+    bottom: -2px;
+
+    background: linear-gradient(
+      to left,
+      var(--skill-detail-rarity-color) 4px,
+      transparent 32px
+    ) right bottom / 100% 4px no-repeat,
+    linear-gradient(
+      to top,
+      var(--skill-detail-rarity-color) 4px,
+      transparent 32px
+    ) right bottom / 4px 100% no-repeat;
+  }
+}
+
+// DARK MODE
+body.body--dark .skill-detail-panel {
+  background: #1d1d1d;
+  color: #ffffff;
+
+  // Keep the rarity border and glow in dark mode.
+  border-color: var(--skill-detail-rarity-color);
+
+  box-shadow: var(--skill-detail-glow),
+  0 8px 30px rgba(0, 0, 0, 0.5);
+
+  .rarity-button {
+    background: transparent;
+  }
+
+  .skill-detail-panel__drag-bar {
+    background: #666;
+  }
+
+  .skill-detail-panel__field {
+    input,
+    textarea,
+    select {
+      border-color: #444;
+      background: #2a2a2a;
+      color: #ffffff;
+
+      &:focus {
+        border-color: #a78bfa;
+        background: #333;
+      }
+    }
+  }
+
+  .skill-detail-panel__content-block {
+    border-color: #444;
+    background: #2a2a2a;
+  }
 }
 
 .skill-detail-panel__header {
@@ -891,6 +1297,174 @@ const handleConnect = connection => {
   }
 }
 
+// DETAIL VIEW
+.skill-detail-panel__description {
+  margin-top: 20px;
+
+  font-size: 14px;
+  line-height: 1.5;
+
+  opacity: 0.8;
+}
+
+.skill-detail-panel__rarity {
+  color: var(--skill-detail-rarity-color);
+
+  font-weight: 700;
+  text-transform: uppercase;
+
+  text-shadow: var(--skill-detail-glow);
+}
+
+.skill-detail-panel__status {
+  font-weight: 600;
+}
+
+.skill-detail-panel__content {
+  margin-top: 24px;
+}
+
+.skill-detail-panel__content-title {
+  margin-bottom: 10px;
+
+  font-size: 12px;
+  font-weight: 600;
+
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+
+  opacity: 0.6;
+}
+
+// CONTENT BLOCK
+.skill-detail-panel__content-block {
+  margin-top: 10px;
+  padding: 10px;
+
+  border: 1px solid #ddd;
+  border-radius: 8px;
+
+  background: #fafafa;
+}
+
+// VIDEO CONTENT
+.skill-detail-panel__content-block--video {
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: transparent;
+}
+
+.skill-detail-panel__text {
+  white-space: pre-wrap;
+
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+// MOBILE DETAIL SHEET
+.skill-detail-panel__drag-handle {
+  display: none;
+}
+
+.skill-detail-panel__scroll {
+  min-height: 0;
+}
+
+// MOBILE LAYOUT
+@media (max-width: 600px) {
+
+  .skill-detail-panel {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+
+    width: 100%;
+    height: var(--mobile-sheet-height);
+
+    max-height: none;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 18px 18px 0 0;
+
+    overflow: hidden;
+
+    display: flex;
+    flex-direction: column;
+
+    transition: height 0.25s ease;
+
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.2);
+  }
+
+  // Disable the snap animation while the user is dragging.
+  .skill-detail-panel--mobile-dragging {
+    transition: none;
+  }
+
+  // DRAG HANDLE
+  .skill-detail-panel__drag-handle {
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    height: 32px;
+
+    cursor: grab;
+
+    touch-action: none;
+    user-select: none;
+  }
+
+  .skill-detail-panel__drag-handle:active {
+    cursor: grabbing;
+  }
+
+  .skill-detail-panel__drag-bar {
+    width: 42px;
+    height: 4px;
+
+    border-radius: 999px;
+
+    background: #bbb;
+  }
+
+  // HEADER
+  .skill-detail-panel__header {
+    flex-shrink: 0;
+
+    padding: 4px 16px 14px;
+  }
+
+  // SCROLLABLE CONTENT
+  .skill-detail-panel__scroll {
+    flex: 1;
+
+    min-height: 0;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    padding: 0 16px 24px;
+
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  // VIDEO SHOULD USE THE FULL AVAILABLE WIDTH
+  .skill-detail-panel__content-block--video {
+    margin-left: -16px;
+    margin-right: -16px;
+
+    width: calc(100% + 32px);
+  }
+}
+
 // SKILL NODE DESIGNS
 .skill-tree {
   // MODERN
@@ -1005,4 +1579,60 @@ const handleConnect = connection => {
   --skill-node-decoration-opacity: 0.65;
 }
 
+.skill-detail-panel--rarity-common {
+  --skill-detail-rarity-color: var(--skill-node-color-common);
+  --skill-detail-glow: var(--skill-node-glow-common);
+}
+
+.skill-detail-panel--rarity-uncommon {
+  --skill-detail-rarity-color: var(--skill-node-color-uncommon);
+  --skill-detail-glow: var(--skill-node-glow-uncommon);
+}
+
+.skill-detail-panel--rarity-rare {
+  --skill-detail-rarity-color: var(--skill-node-color-rare);
+  --skill-detail-glow: var(--skill-node-glow-rare);
+}
+
+.skill-detail-panel--rarity-epic {
+  --skill-detail-rarity-color: var(--skill-node-color-epic);
+  --skill-detail-glow: var(--skill-node-glow-epic);
+}
+
+.skill-detail-panel--rarity-legendary {
+  --skill-detail-rarity-color: var(--skill-node-color-legendary);
+  --skill-detail-glow: var(--skill-node-glow-legendary);
+}
+
+// MASTERY
+.skill-detail-panel__mastery-bar {
+  height: 7px;
+
+  background: rgba(0, 0, 0, 0.15);
+
+  border-radius: var(--skill-node-mastery-radius);
+
+  overflow: hidden;
+}
+
+.skill-detail-panel__mastery-progress {
+  height: 100%;
+
+  background: linear-gradient(
+    90deg,
+    var(--skill-detail-rarity-color),
+    color-mix(
+      in srgb,
+      var(--skill-detail-rarity-color) 70%,
+      white
+    )
+  );
+
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5),
+  0 0 4px var(--skill-detail-rarity-color);
+
+  border-radius: var(--skill-node-mastery-radius);
+
+  transition: width 0.4s ease-out;
+}
 </style>

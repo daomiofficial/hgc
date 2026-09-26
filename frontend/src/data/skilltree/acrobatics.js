@@ -7,7 +7,10 @@ export const acrobaticsSkills = [
     rarity: 'common',
     mastery: 0,
     state: 'available',
-    position: {x: 300, y: 50}
+    position: {x: 300, y: 50},
+    // CONTENT
+    // Reihenfolge = Darstellungsreihenfolge im Skill
+    content: []
   },
   {
     id: 'balance',
@@ -17,7 +20,8 @@ export const acrobaticsSkills = [
     rarity: 'common',
     mastery: 0,
     state: 'locked',
-    position: {x: 500, y: 50}
+    position: {x: 500, y: 50},
+    content: []
   },
   {
     id: 'forward-roll',
@@ -27,7 +31,8 @@ export const acrobaticsSkills = [
     rarity: 'common',
     mastery: 0,
     state: 'locked',
-    position: {x: 200, y: 200}
+    position: {x: 200, y: 200},
+    content: []
   },
   {
     id: 'backward-roll',
@@ -37,7 +42,8 @@ export const acrobaticsSkills = [
     rarity: 'common',
     mastery: 0,
     state: 'locked',
-    position: {x: 400, y: 200}
+    position: {x: 400, y: 200},
+    content: []
   },
   {
     id: 'bear-crawl',
@@ -47,7 +53,8 @@ export const acrobaticsSkills = [
     rarity: 'common',
     mastery: 0,
     state: 'locked',
-    position: {x: 600, y: 200}
+    position: {x: 600, y: 200},
+    content: []
   },
   {
     id: 'tripod',
@@ -57,7 +64,8 @@ export const acrobaticsSkills = [
     rarity: 'uncommon',
     mastery: 0,
     state: 'locked',
-    position: {x: 300, y: 350}
+    position: {x: 300, y: 350},
+    content: []
   },
   {
     id: 'handstand',
@@ -67,7 +75,8 @@ export const acrobaticsSkills = [
     rarity: 'rare',
     mastery: 0,
     state: 'locked',
-    position: {x: 500, y: 350}
+    position: {x: 500, y: 350},
+    content: []
   },
   {
     id: 'cartwheel',
@@ -77,7 +86,8 @@ export const acrobaticsSkills = [
     rarity: 'uncommon',
     mastery: 0,
     state: 'locked',
-    position: {x: 700, y: 350}
+    position: {x: 700, y: 350},
+    content: []
   },
   {
     id: 'handstand-roll',
@@ -87,7 +97,8 @@ export const acrobaticsSkills = [
     rarity: 'rare',
     mastery: 0,
     state: 'locked',
-    position: {x: 500, y: 500}
+    position: {x: 500, y: 500},
+    content: []
   },
   {
     id: 'roundoff',
@@ -97,7 +108,8 @@ export const acrobaticsSkills = [
     rarity: 'rare',
     mastery: 0,
     state: 'locked',
-    position: {x: 700, y: 500}
+    position: {x: 700, y: 500},
+    content: []
   },
   {
     id: 'bridge',
@@ -107,7 +119,8 @@ export const acrobaticsSkills = [
     rarity: 'uncommon',
     mastery: 0,
     state: 'locked',
-    position: {x: 100, y: 350}
+    position: {x: 100, y: 350},
+    content: []
   }
 ]
 

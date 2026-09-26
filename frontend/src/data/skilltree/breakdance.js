@@ -7,7 +7,14 @@ export const breakdanceSkills = [
     rarity: 'common',
     mastery: 0,
     state: 'available',
-    position: { x: 300, y: 50 }
+    position: {x: 300, y: 50},
+    content: [
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'ZKL-G-tmPzk'
+      }
+    ]
   },
 
   {
@@ -18,7 +25,8 @@ export const breakdanceSkills = [
     rarity: 'common',
     mastery: 0,
     state: 'locked',
-    position: { x: 50, y: 250 }
+    position: {x: 50, y: 250},
+    content: []
   },
 
   {
@@ -29,7 +37,8 @@ export const breakdanceSkills = [
     rarity: 'common',
     mastery: 0,
     state: 'locked',
-    position: { x: 300, y: 250 }
+    position: {x: 300, y: 250},
+    content: []
   },
 
   {
@@ -40,7 +49,14 @@ export const breakdanceSkills = [
     rarity: 'common',
     mastery: 0,
     state: 'locked',
-    position: { x: 300, y: 450 }
+    position: {x: 300, y: 450},
+    content: [
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'zPdQ1gN7Ngo'
+      }
+    ]
   },
 
   {
@@ -51,7 +67,8 @@ export const breakdanceSkills = [
     rarity: 'common',
     mastery: 0,
     state: 'locked',
-    position: { x: 100, y: 650 }
+    position: {x: 100, y: 650},
+    content: []
   },
 
   {
@@ -62,7 +79,8 @@ export const breakdanceSkills = [
     rarity: 'common',
     mastery: 0,
     state: 'locked',
-    position: { x: 500, y: 650 }
+    position: {x: 500, y: 650},
+    content: []
   },
 
   {
@@ -73,7 +91,8 @@ export const breakdanceSkills = [
     rarity: 'common',
     mastery: 0,
     state: 'locked',
-    position: { x: 100, y: 850 }
+    position: {x: 100, y: 850},
+    content: []
   },
 
   {
@@ -84,7 +103,8 @@ export const breakdanceSkills = [
     rarity: 'uncommon',
     mastery: 0,
     state: 'locked',
-    position: { x: 50, y: 1050 }
+    position: {x: 50, y: 1050},
+    content: []
   },
 
   {
@@ -95,7 +115,8 @@ export const breakdanceSkills = [
     rarity: 'uncommon',
     mastery: 0,
     state: 'locked',
-    position: { x: 450, y: 1050 }
+    position: {x: 450, y: 1050},
+    content: []
   },
 
   {
@@ -106,7 +127,8 @@ export const breakdanceSkills = [
     rarity: 'rare',
     mastery: 0,
     state: 'locked',
-    position: { x: 250, y: 1250 }
+    position: {x: 250, y: 1250},
+    content: []
   },
 
   {
@@ -117,7 +139,14 @@ export const breakdanceSkills = [
     rarity: 'epic',
     mastery: 0,
     state: 'locked',
-    position: { x: 250, y: 1450 }
+    position: {x: 250, y: 1450},
+    content: [
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'dQw4w9WgXcQ'
+      }
+    ]
   }
 ]
 

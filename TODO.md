@@ -74,6 +74,19 @@ Lokale Videozuordnungen verwalten & Änderungen erkennen
 Intelligentes Matching & Merge-Dialog entwickeln
 Session-Upload als Fallback für nicht unterstützte Browser
 
+HGC Offline-Fallback: Für Browser ohne File System Access API einen angenehmen Offline-Workflow mit webkitdirectory bauen:
+Nur wenn der Nutzer offline ist und keine lokalen Videos verfügbar sind, soll HGC zur Ordnerauswahl auffordern.
+Ordnername und Dateimetadaten dauerhaft speichern, aber die großen Videodateien nicht duplizieren.
+
+ja das klingt vernünftig, also einen settings dialog über ein setting button im skill dialog wo man inhaltstypen hinzufügen kann, vermutlich ein vuedraggable element im settings dialog.
+eine liste im skill dialog die darauf basierend dynamisch updated. Elegant.
+Dann kann der Nutzer die Skills beliebig gestalten.
+Typen:
+📝 Text (Titel / Description)
+🎬 YouTube / 🎥 Video (Video / Offline Files)
+🖼️ Bild / 🖼️ Icon
+🔗 Link
+(required: title, rarity, mastery, status)
 ---
 
 DATEN PERSISTENZ REWORK:
@@ -302,3 +315,6 @@ boxing skill: body hook to lead hook to rear hand combo
 
 explain to user: file system acess api bei brave aktivieren muss weil es grundsätzlich deaktiviert ist: brave://flags/#file-system-access-api
 Hinweis: gibt keinen automatischen zugriff, nutzer wird aufgerufen einen ordner auszuwählen (Keine Sorge!)
+
+easter egg einbauen:
+lass uns rick astley irgendwo als kleines gimmik einbauen, wenn die nutzer den skilltree lernen

@@ -475,6 +475,7 @@ const youtubeContainer = ref(null)
 const playbackRate = ref(1)
 const currentRepetition = ref(1)
 const completedRepetitions = ref({})
+const trackedRepetition = ref(null)
 
 const typeOptions = [
   {label: 'ALL', value: 'ALL'},
@@ -716,6 +717,9 @@ function selectTemplate(template) {
 }
 
 function editTemplate(template) {
+  stopVideoTracking()
+  trackedRepetition.value = null
+
   workoutBuilderStore.setWorkoutId(template.id)
   workoutBuilderStore.setWorkoutName(template.name)
 
@@ -763,6 +767,7 @@ function newWorkout() {
   activeVideoId.value = null
   currentRepetition.value = 1
   completedRepetitions.value = {}
+  trackedRepetition.value = null
   playbackRate.value = 1
 
   youtubePlayer?.stopVideo()
@@ -887,6 +892,7 @@ async function initializeYouTubePlayer() {
 
 function onYouTubePlayerStateChange(event) {
   if (event.data === window.YT.PlayerState.PLAYING) {
+    trackVideoProgress()
     startVideoTracking()
   }
 
@@ -904,20 +910,32 @@ function onYouTubePlayerStateChange(event) {
  * Tracks the active video once 80% of the video has been watched.
  */
 function trackVideoProgress() {
+  // Gibt es überhaupt einen Player und ein aktives Playlist-Video?
   if (!youtubePlayer || !activePlaylistItemId.value) {
     return
   }
 
-  const duration = youtubePlayer.getDuration()
-  const currentTime = youtubePlayer.getCurrentTime()
-
-  if (!duration) {
+  //
+  if (trackedRepetition.value === currentRepetition.value) {
     return
   }
 
+  // Wie lang ist das Video?
+  const duration = youtubePlayer.getDuration() // Video Länge
+
+  // Wo sind wir gerade?
+  const currentTime = youtubePlayer.getCurrentTime()
+
+  // Ist mindestens 80 % erreicht?
   const progress = currentTime / duration
 
-  if (progress >= 0.8) {
+  console.log(progress, currentTime, duration)
+
+  if (progress >= 0.75) {
+
+    console.log("progress >= 0.75")
+
+    // Finde das aktuell aktive Video in der Playlist
     const video = videoPlaylist.value.find(
       video => video.id === activePlaylistItemId.value
     )
@@ -925,8 +943,14 @@ function trackVideoProgress() {
     if (!video) {
       return
     }
+    console.log("video track to store !")
 
+
+    // Tracke dieses Video
     storeWorkoutStatistics.trackVideo(video)
+    trackedRepetition.value = currentRepetition.value
+
+    // 7. Stoppe danach das Tracking
     stopVideoTracking()
   }
 }
@@ -937,15 +961,18 @@ function trackVideoProgress() {
 function startVideoTracking() {
   stopVideoTracking()
 
+  console.log('START TRACKING')
+
   videoTrackingInterval = setInterval(() => {
     trackVideoProgress()
-  }, 5000)
+  }, 1000)
 }
 
 /**
  * Stops tracking the current video's playback progress.
  */
 function stopVideoTracking() {
+  console.log('STOP TRACKING')
   if (videoTrackingInterval) {
     clearInterval(videoTrackingInterval)
     videoTrackingInterval = null
@@ -981,6 +1008,9 @@ function deleteEntry(element) {
  *  when clicking on a video in the videoPlaylist table, start the video in the player
  **/
 function onRowClickEvent(row) {
+  stopVideoTracking()
+  trackedRepetition.value = null
+
   activePlaylistItemId.value = row.id
   activeVideoId.value = row.youtubeId
   playbackRate.value = row.playbackRate ?? 1
@@ -1009,6 +1039,7 @@ function playNextVideo() {
   // Noch Wiederholungen übrig
   if (currentRepetition.value < repetitions) {
     currentRepetition.value++
+    trackedRepetition.value = null
 
     youtubePlayer.seekTo(0)
     youtubePlayer.playVideo()
