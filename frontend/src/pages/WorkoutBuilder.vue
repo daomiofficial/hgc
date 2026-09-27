@@ -193,7 +193,7 @@
               flat
               bordered
               :class="{ 'bg-primary': element.id === activePlaylistItemId }"
-              @click.stop="onRowClickEvent(element)"
+              @click.stop="onWorkoutVideoClick(element)"
             >
               <!-- VIDEO HEADER -->
               <div class="row items-center q-px-sm q-pt-xs">
@@ -262,7 +262,7 @@
                     :readonly="!enableDrag"
                     class="reps-input"
                     :style="{ width: repetitionWidth(element.repetitions) }"
-                    :class="{'reps-input-selected': element.youtubeId === activeVideoId && enableDrag}"
+                    :class="{'reps-input-selected': element.id === activePlaylistItemId && enableDrag}"
                     @click.stop
                     @update:model-value="value => workoutBuilderStore.updateVideo(element.id,
                         { repetitions: normalizeRepetitions(value) })"
@@ -333,8 +333,8 @@
               :key="element.id"
               flat
               bordered
-              @click.stop="onRowClickEvent(element)"
-              :class="{ 'bg-primary': element.youtubeId === activeVideoId }"
+              @click.stop="onLibraryVideoClick(element)"
+              :class="{ 'bg-primary': activeVideoSource === 'library' && element.id === activeVideo?.id }"
             >
 
               <!-- VIDEO HEADER -->
@@ -370,28 +370,25 @@
 
     <!-- VIDEO PLAYER -->
     <wrapper-card>
-      <div
-        ref="youtubeContainer"
-        class="youtube-container"
+      <VideoPlayer
+        ref="videoPlayer"
+        :video="activeVideo"
+        :playback-rate="playbackRate"
+        :autoplay="false"
+        @progress="handleVideoProgress"
+        @ended="playNextVideo"
       >
-        <div id="youtube-player"></div>
-
-        <div class="repetition-overlay">
-          <span>{{ currentRepetition }} / {{ activeVideoRepetitions }}</span>
-
-          <q-btn
-            flat
-            round
-            dense
-            icon="fullscreen"
-            size="lg"
-            class="fullscreen-btn"
-            @click="toggleFullscreen"
+        <template #overlay>
+          <span
+            v-if="
+              activeVideoSource === 'workout' &&
+              activeVideoRepetitions > 1
+            "
           >
-            <q-tooltip>Fullscreen</q-tooltip>
-          </q-btn>
-        </div>
-      </div>
+            {{ currentRepetition }} / {{ activeVideoRepetitions }}
+          </span>
+        </template>
+      </VideoPlayer>
     </wrapper-card>
 
     <!-- SPEED SLIDER -->
@@ -552,7 +549,7 @@
 
 <script setup>
 // region IMPORTS
-import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
+import {computed, onMounted, ref} from 'vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import {VueDraggable} from 'vue-draggable-plus'
@@ -563,6 +560,7 @@ import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics
 import {useStoreWorkouts} from "@/stores/workout/storeWorkouts";
 
 import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
+import VideoPlayer from "@/components/VideoPlayer.vue";
 
 // region VARIABLES
 
@@ -576,6 +574,9 @@ const workoutBuilderStore = useStoreWorkoutBuilder() // current builder state sa
 const workoutsStore = useStoreWorkouts() // workouts list saving
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
 
+// objects
+const videoPlayer = ref(null)
+
 // Indikatoren
 const enableDrag = ref(false)
 
@@ -588,9 +589,6 @@ const showDeleteWorkoutDialog = ref(false)
 const pendingWorkout = ref(null)
 const pendingDuplicateWorkout = ref(null)
 const pendingDeleteWorkoutId = ref(null)
-
-const lastScrollPosition = ref(0)
-const youtubeContainer = ref(null)
 
 // Settings
 const playbackRate = ref(1)
@@ -656,16 +654,14 @@ const selectedTypeLabel = computed(() => {
 })
 
 // UI
-let youtubePlayer = null
-let videoTrackingInterval = null
-
 const videoPlaylist = computed({
   get: () => workoutBuilderStore.playlist,
   set: (value) => workoutBuilderStore.setPlaylist(value)
 })
 
 const activePlaylistItemId = ref(null)
-const activeVideoId = ref(null)
+const activeVideo = ref(null)
+const activeVideoSource = ref(null)
 
 const activeVideoRepetitions = computed(() => {
   const video = videoPlaylist.value.find(
@@ -735,88 +731,35 @@ const videoLibrary = computed(() => {
 /**
  * Initial setup loading phase
  */
-onMounted(async () => {
-  window.addEventListener('scroll', rememberScrollPosition)
-  document.addEventListener('fullscreenchange', handleFullscreenChange)
-
-  // INITIALIZE SEED WORKOUTS
+onMounted(() => {
   workoutsStore.initializeSeedWorkouts()
+
+  // Bestehenden Builder wiederherstellen
   if (
-    !workoutBuilderStore.workoutId &&
-    workoutsStore.workouts.length > 0
+    workoutBuilderStore.workoutId &&
+    workoutBuilderStore.playlist.length > 0
   ) {
+    const firstVideo = workoutBuilderStore.playlist[0]
+
+    activePlaylistItemId.value = firstVideo.id
+    activeVideo.value = firstVideo
+    activeVideoSource.value = 'workout'
+
+    playbackRate.value = firstVideo.playbackRate ?? 1
+    currentRepetition.value = 1
+
+    return
+  }
+
+  // Noch kein Workout geöffnet → erstes Workout laden
+  if (workoutsStore.workouts.length > 0) {
     editWorkout(workoutsStore.workouts[0])
   }
-
-  // Set initial active video
-  const firstVideo = videoPlaylist.value[0]
-
-  activePlaylistItemId.value = firstVideo?.id ?? null
-  activeVideoId.value = firstVideo?.youtubeId ?? null
-  playbackRate.value = firstVideo?.playbackRate ?? 1
-
-  // Initialize YouTube only after activeVideoId exists
-  if (activeVideoId.value) {
-    await initializeYouTubePlayer()
-  }
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('scroll', rememberScrollPosition)
-  document.removeEventListener('fullscreenchange', handleFullscreenChange)
-
-  stopVideoTracking()
-
-  youtubePlayer?.destroy()
-  youtubePlayer = null
 })
 
 // endregion
 
 // region FUNCTIONS
-async function toggleFullscreen() {
-  if (!youtubeContainer.value) {
-    return
-  }
-
-  if (document.fullscreenElement) {
-    await document.exitFullscreen()
-
-    try {
-      await screen.orientation.unlock()
-    } catch {
-      // Orientation Lock wird nicht unterstützt
-    }
-  } else {
-    await youtubeContainer.value.requestFullscreen()
-
-    try {
-      await screen.orientation.lock('landscape')
-    } catch {
-      // Orientation Lock wird nicht unterstützt
-    }
-  }
-}
-
-function handleFullscreenChange() {
-  if (document.fullscreenElement) {
-    return
-  }
-
-  requestAnimationFrame(() => {
-    window.scrollTo({
-      top: lastScrollPosition.value,
-      behavior: 'instant'
-    })
-  })
-}
-
-function rememberScrollPosition() {
-  if (!document.fullscreenElement) {
-    lastScrollPosition.value = window.scrollY
-  }
-}
-
 /**
  * Save current changes and continue with the pending action.
  */
@@ -897,7 +840,6 @@ function selectWorkout(workout) {
 }
 
 function editWorkout(workout) {
-  stopVideoTracking()
   trackedRepetition.value = null
 
   workoutBuilderStore.setWorkoutId(workout.id)
@@ -917,14 +859,11 @@ function editWorkout(workout) {
   const firstVideo = workoutBuilderStore.playlist[0]
 
   activePlaylistItemId.value = firstVideo?.id ?? null
-  activeVideoId.value = firstVideo?.youtubeId ?? null
+  activeVideo.value = firstVideo ?? null
+  activeVideoSource.value = firstVideo ? 'workout' : null
+
   playbackRate.value = firstVideo?.playbackRate ?? 1
   currentRepetition.value = 1
-
-  if (activeVideoId.value && youtubePlayer) {
-    youtubePlayer.cueVideoById(activeVideoId.value)
-    youtubePlayer.setPlaybackRate(playbackRate.value)
-  }
 }
 
 /**
@@ -981,14 +920,15 @@ function resetBuilder() {
   workoutBuilderStore.newWorkout()
 
   activePlaylistItemId.value = null
-  activeVideoId.value = null
+  activeVideo.value = null
+  activeVideoSource.value = null
+
   currentRepetition.value = 1
   completedRepetitions.value = {}
   trackedRepetition.value = null
   playbackRate.value = 1
 
-  youtubePlayer?.stopVideo()
-  stopVideoTracking()
+  videoPlayer.value?.pause()
 }
 
 /**
@@ -1137,74 +1077,17 @@ function setPlaybackRate(rate) {
       {playbackRate: rate}
     )
   }
-
-  youtubePlayer?.setPlaybackRate(rate)
-}
-
-function loadYouTubeAPI() {
-  return new Promise((resolve) => {
-    if (window.YT?.Player) {
-      resolve()
-      return
-    }
-
-    const existingScript = document.querySelector(
-      'script[src="https://www.youtube.com/iframe_api"]'
-    )
-
-    if (existingScript) {
-      window.onYouTubeIframeAPIReady = resolve
-      return
-    }
-
-    const script = document.createElement('script')
-    script.src = 'https://www.youtube.com/iframe_api'
-
-    window.onYouTubeIframeAPIReady = resolve
-
-    document.head.appendChild(script)
-  })
-}
-
-async function initializeYouTubePlayer() {
-  await loadYouTubeAPI()
-
-  youtubePlayer = new window.YT.Player('youtube-player', {
-    videoId: activeVideoId.value,
-    playerVars: {
-      controls: 1,
-      fs: 0,
-      rel: 0,
-      iv_load_policy: 3,
-      disablekb: 0
-    },
-    events: {
-      onStateChange: onYouTubePlayerStateChange
-    }
-  })
-}
-
-function onYouTubePlayerStateChange(event) {
-  if (event.data === window.YT.PlayerState.PLAYING) {
-    trackVideoProgress()
-    startVideoTracking()
-  }
-
-  if (event.data === window.YT.PlayerState.PAUSED) {
-    stopVideoTracking()
-  }
-
-  if (event.data === window.YT.PlayerState.ENDED) {
-    stopVideoTracking()
-    playNextVideo()
-  }
 }
 
 /**
  * Tracks the active video once 75% of the video has been watched.
  */
-function trackVideoProgress() {
-  if (!youtubePlayer || !activePlaylistItemId.value) {
+function handleVideoProgress({currentTime, duration}) {
+  if (activeVideoSource.value !== 'workout') {
+    return
+  }
+
+  if (!activePlaylistItemId.value) {
     return
   }
 
@@ -1212,50 +1095,27 @@ function trackVideoProgress() {
     return
   }
 
-  const duration = youtubePlayer.getDuration() // Video Länge
-
   if (duration <= 0) {
     return
   }
 
-  const currentTime = youtubePlayer.getCurrentTime()
   const progress = currentTime / duration
 
-  if (progress >= 0.75) {
-    const video = videoPlaylist.value.find(
-      video => video.id === activePlaylistItemId.value
-    )
-
-    if (!video) {
-      return
-    }
-
-    storeWorkoutStatistics.trackVideo(video)
-    trackedRepetition.value = currentRepetition.value
-
-    stopVideoTracking()
+  if (progress < 0.75) {
+    return
   }
-}
 
-/**
- * Starts tracking the current video's playback progress.
- */
-function startVideoTracking() {
-  stopVideoTracking()
+  const video = videoPlaylist.value.find(
+    video => video.id === activePlaylistItemId.value
+  )
 
-  videoTrackingInterval = setInterval(() => {
-    trackVideoProgress()
-  }, 1000)
-}
-
-/**
- * Stops tracking the current video's playback progress.
- */
-function stopVideoTracking() {
-  if (videoTrackingInterval) {
-    clearInterval(videoTrackingInterval)
-    videoTrackingInterval = null
+  if (!video) {
+    return
   }
+
+  storeWorkoutStatistics.trackVideo(video)
+
+  trackedRepetition.value = currentRepetition.value
 }
 
 function cloneVideo(element) {
@@ -1291,17 +1151,26 @@ function deleteEntry(element) {
 /**
  *  when clicking on a video in the videoPlaylist table, start the video in the player
  **/
-function onRowClickEvent(row) {
-  stopVideoTracking()
+function onWorkoutVideoClick(video) {
   trackedRepetition.value = null
 
-  activePlaylistItemId.value = row.id
-  activeVideoId.value = row.youtubeId
-  playbackRate.value = row.playbackRate ?? 1
+  activePlaylistItemId.value = video.id
+  activeVideo.value = video
+  activeVideoSource.value = 'workout'
+
+  playbackRate.value = video.playbackRate ?? 1
   currentRepetition.value = 1
 
-  youtubePlayer?.loadVideoById(row.youtubeId)
-  youtubePlayer?.setPlaybackRate(playbackRate.value)
+  videoPlayer.value?.play()
+}
+
+function onLibraryVideoClick(video) {
+  activeVideo.value = video
+  activeVideoSource.value = 'library'
+
+  playbackRate.value = video.playbackRate ?? 1
+
+  videoPlayer.value?.play()
 }
 
 function playNextVideo() {
@@ -1317,34 +1186,33 @@ function playNextVideo() {
   const currentVideo = videoPlaylist.value[currentIndex]
   const repetitions = currentVideo.repetitions ?? 1
 
-  // Aktuelle Wiederholung wurde abgeschlossen
-  completedRepetitions.value[currentVideo.id] = currentRepetition.value
+  completedRepetitions.value[currentVideo.id] =
+    currentRepetition.value
 
-  // Noch Wiederholungen übrig
   if (currentRepetition.value < repetitions) {
     currentRepetition.value++
     trackedRepetition.value = null
 
-    youtubePlayer.seekTo(0)
-    youtubePlayer.playVideo()
+    videoPlayer.value?.restart()
 
     return
   }
 
-  // Wiederholungen abgeschlossen
   currentRepetition.value = 1
 
   const nextVideo = videoPlaylist.value[currentIndex + 1]
 
   if (nextVideo) {
     activePlaylistItemId.value = nextVideo.id
-    activeVideoId.value = nextVideo.youtubeId
+    activeVideo.value = nextVideo
+    activeVideoSource.value = 'workout'
+
     playbackRate.value = nextVideo.playbackRate ?? 1
 
-    youtubePlayer.loadVideoById(nextVideo.youtubeId)
-    youtubePlayer.setPlaybackRate(playbackRate.value)
+    videoPlayer.value?.play()
   } else {
-    youtubePlayer.pauseVideo()
+    videoPlayer.value?.pause()
+
     console.log('end of playlist')
   }
 }
@@ -1382,13 +1250,6 @@ function repetitionWidth(value) {
 .filter-type {
   min-width: 150px;
   max-width: 220px;
-}
-
-.filter-selected-types {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @media (min-width: 768px) {
@@ -1519,68 +1380,6 @@ function repetitionWidth(value) {
   .video-list::-webkit-scrollbar-thumb:hover {
     background: rgba(128, 128, 128, 0.9);
   }
-}
-
-// YOUTUBE CONTAINER
-.youtube-container {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: black;
-}
-
-.youtube-container #youtube-player {
-  width: 100%;
-  height: 100%;
-}
-
-.repetition-overlay {
-  position: absolute;
-  right: 20px;
-  bottom: 55px;
-
-  z-index: 20;
-
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  color: white;
-  font-size: 32px;
-  font-weight: bold;
-
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9),
-  0 0 10px rgba(0, 0, 0, 0.8);
-
-  pointer-events: none;
-}
-
-.youtube-container:fullscreen .repetition-overlay {
-  font-size: 48px;
-  right: 40px;
-  bottom: 40px;
-}
-
-.fullscreen-btn {
-  color: white;
-  background: rgba(0, 0, 0, 0.45);
-
-  pointer-events: auto;
-}
-
-.youtube-container:fullscreen {
-  width: 100vw;
-  height: 100vh;
-  aspect-ratio: auto;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.youtube-container:fullscreen #youtube-player {
-  width: 100%;
-  height: 100%;
 }
 
 // video playlist

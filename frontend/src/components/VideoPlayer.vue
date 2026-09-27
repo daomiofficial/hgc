@@ -2,6 +2,10 @@
   <div
     ref="videoContainer"
     class="video-container"
+    :class="{
+      'video-container--local': localVideoUrl,
+      'video-container--youtube': !localVideoUrl
+    }"
     @mouseenter="handlePlayerEnter"
     @mouseleave="handlePlayerLeave"
     @mousemove="handleUserInteraction"
@@ -36,6 +40,14 @@
       <div class="video-spinner"/>
     </div>
 
+    <!-- VIDEO OVERLAY -->
+    <div
+      v-if="$slots.overlay && showOverlay"
+      class="video-player-overlay"
+    >
+      <slot name="overlay"/>
+    </div>
+
     <!-- FULLSCREEN -->
     <div
       class="video-overlay"
@@ -46,7 +58,6 @@
         round
         dense
         icon="fullscreen"
-        size="lg"
         class="fullscreen-btn"
         @click="toggleFullscreen"
       >
@@ -58,7 +69,7 @@
 
 <script setup>
 // region IMPORTS
-import {onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 
 import {
   createVideoUrl,
@@ -66,7 +77,7 @@ import {
   loadDirectoryHandle,
   verifyDirectoryPermission
 } from '@/utils/localFileSystem'
-import {extractYouTubeId} from "@/utils/youtube";
+import {extractYouTubeId} from '@/utils/youtube'
 // endregion
 
 // region PROPS / EMITS
@@ -103,6 +114,7 @@ const localVideoUrl = ref(null)
 const isLoading = ref(false)
 const isPlaying = ref(false)
 const showControls = ref(true)
+const duration = ref(0)
 
 let controlsHideTimeout = null
 let playerHovered = false
@@ -112,6 +124,21 @@ let youtubePlayerReady = null
 let playbackRequest = 0
 let lastScrollPosition = 0
 let youtubeProgressInterval = null
+let playRequested = false
+
+const showOverlay = computed(() => {
+  if (!duration.value) {
+    return false
+  }
+
+  // Kurze Videos: Overlay dauerhaft sichtbar.
+  if (duration.value < 60) {
+    return true
+  }
+
+  // Lange Videos: Overlay folgt der normalen Control-Sichtbarkeit.
+  return showControls.value
+})
 // endregion
 
 // region LIFECYCLE HOOKS
@@ -149,8 +176,15 @@ watch(
   () => props.video,
   video => {
     playVideo(video)
-  },
-  {deep: true}
+  }
+)
+
+// Updates the playback rate without reloading the video.
+watch(
+  () => props.playbackRate,
+  rate => {
+    setPlaybackRate(rate)
+  }
 )
 // endregion
 
@@ -159,11 +193,17 @@ watch(
 function handleLocalVideoReady() {
   isLoading.value = false
 
+  duration.value = localVideo.value?.duration ?? 0
+
+  localVideo.value.playbackRate = props.playbackRate
+
   emit('ready')
 
-  if (!props.autoplay) {
+  if (!props.autoplay && !playRequested) {
     return
   }
+
+  playRequested = false
 
   localVideo.value?.play().catch(() => {
   })
@@ -223,7 +263,7 @@ async function loadLocalVideo(video) {
   }
 }
 
-// HANDLE LOCAL VIDEO PLAY
+// Handles local video playback.
 function handleLocalVideoPlay() {
   isPlaying.value = true
 
@@ -232,7 +272,7 @@ function handleLocalVideoPlay() {
   }
 }
 
-// HANDLE LOCAL VIDEO PAUSE
+// Handles local video pause.
 function handleLocalVideoPause() {
   isPlaying.value = false
   showPlayerControls()
@@ -248,9 +288,13 @@ async function playVideo(video) {
 
   const request = ++playbackRequest
 
+  duration.value = 0
+
   isLoading.value = true
   isPlaying.value = false
   showPlayerControls()
+
+  playRequested = playRequested || props.autoplay
 
   stopYoutubeProgressPolling()
 
@@ -296,17 +340,72 @@ async function playVideo(video) {
     return
   }
 
-  if (props.autoplay) {
+  youtubePlayer.setPlaybackRate(props.playbackRate)
+
+  if (props.autoplay || playRequested) {
     youtubePlayer.loadVideoById(youtubeId)
-    startYoutubeProgressPolling()
+    playRequested = false
   } else {
     youtubePlayer.cueVideoById(youtubeId)
     isLoading.value = false
   }
 }
 
+// Plays the currently loaded video.
+function play() {
+  playRequested = true
+
+  if (localVideo.value) {
+    localVideo.value.play().catch(() => {
+    })
+
+    return
+  }
+
+  // YouTube wird von playVideo() gestartet,
+  // sobald das aktuell angeforderte Video geladen/gecued wurde.
+}
+
+// Pauses the currently playing video.
+function pause() {
+  playRequested = false
+
+  localVideo.value?.pause()
+  youtubePlayer?.pauseVideo?.()
+}
+
+// Restarts the current video from the beginning.
+function restart() {
+  playRequested = true
+
+  if (localVideo.value) {
+    localVideo.value.currentTime = 0
+
+    localVideo.value.play().catch(() => {
+    })
+
+    return
+  }
+
+  if (youtubePlayer) {
+    youtubePlayer.seekTo(0, true)
+    youtubePlayer.playVideo()
+  }
+}
+
+// Sets the playback rate for the active player.
+function setPlaybackRate(rate) {
+  if (localVideo.value) {
+    localVideo.value.playbackRate = rate
+  }
+
+  youtubePlayer?.setPlaybackRate?.(rate)
+}
+
 // Handles the end of a local video.
 function handleVideoEnded() {
+  playRequested = false
+
   emit('ended')
 }
 
@@ -321,15 +420,20 @@ function startYoutubeProgressPolling() {
     }
 
     const currentTime = youtubePlayer.getCurrentTime?.()
-    const duration = youtubePlayer.getDuration?.()
+    const youtubeDuration = youtubePlayer.getDuration?.()
 
-    if (!Number.isFinite(currentTime) || !Number.isFinite(duration)) {
+    if (
+      !Number.isFinite(currentTime) ||
+      !Number.isFinite(youtubeDuration)
+    ) {
       return
     }
 
+    duration.value = youtubeDuration
+
     emit('progress', {
       currentTime,
-      duration
+      duration: youtubeDuration
     })
   }, 250)
 }
@@ -343,6 +447,13 @@ function stopYoutubeProgressPolling() {
   clearInterval(youtubeProgressInterval)
   youtubeProgressInterval = null
 }
+
+// Exposes playback controls to parent components.
+defineExpose({
+  play,
+  pause,
+  restart
+})
 // endregion
 
 // region YOUTUBE
@@ -382,6 +493,8 @@ function initializeYouTubePlayer() {
 
         events: {
           onReady: () => {
+            youtubePlayer.setPlaybackRate(props.playbackRate)
+
             resolve()
           },
 
@@ -389,6 +502,9 @@ function initializeYouTubePlayer() {
             if (event.data === window.YT.PlayerState.PLAYING) {
               isLoading.value = false
               isPlaying.value = true
+              playRequested = false
+
+              startYoutubeProgressPolling()
 
               if (!playerHovered) {
                 scheduleControlsHide()
@@ -399,11 +515,16 @@ function initializeYouTubePlayer() {
 
             if (event.data === window.YT.PlayerState.PAUSED) {
               isPlaying.value = false
+
+              stopYoutubeProgressPolling()
               showPlayerControls()
             }
 
             if (event.data === window.YT.PlayerState.ENDED) {
               isPlaying.value = false
+              playRequested = false
+
+              stopYoutubeProgressPolling()
               showPlayerControls()
 
               emit('ended')
@@ -413,6 +534,7 @@ function initializeYouTubePlayer() {
           onError: event => {
             console.error('YouTube player error:', event.data)
 
+            isLoading.value = false
             emit('error', event.data)
           }
         }
@@ -536,17 +658,25 @@ function showPlayerControls() {
   height: 100%;
 }
 
+// FULLSCREEN BUTTON
 .video-overlay {
   position: absolute;
-  right: 20px;
-  bottom: 30px;
+  left: 50%;
 
   z-index: 20;
 
-  pointer-events: none;
+  transform: translateX(-50%);
 
+  pointer-events: none;
   opacity: 1;
-  //transition: opacity 0.25s ease;
+}
+
+.video-container--youtube .video-overlay {
+  bottom: 13px;
+}
+
+.video-container--local .video-overlay {
+  bottom: 35px;
 }
 
 .video-overlay--hidden {
@@ -559,8 +689,18 @@ function showPlayerControls() {
   background: rgba(0, 0, 0, 0.45);
 
   pointer-events: auto;
+
+  //width: clamp(32px, 10vw, 48px);
+  //height: clamp(32px, 10vw, 48px);
+  //min-width: 0;
+  //min-height: 0;
+  //
+  //padding: 0;
+
+  font-size: clamp(12px, 4vw, 20px);
 }
 
+// FULLSCREEN CONTAINER
 .video-container:fullscreen {
   width: 100vw;
   height: 100vh;
@@ -576,10 +716,13 @@ function showPlayerControls() {
   height: 100%;
 }
 
-.video-container:fullscreen .video-overlay {
-  font-size: 48px;
-  right: 40px;
-  bottom: 40px;
+// FULLSCREEN BUTTON POSITION
+.video-container--youtube:fullscreen .video-overlay {
+  bottom: 13px;
+}
+
+.video-container--local:fullscreen .video-overlay {
+  bottom: 35px;
 }
 
 .video-player {
@@ -622,5 +765,47 @@ function showPlayerControls() {
   to {
     transform: rotate(360deg);
   }
+}
+
+// OVERLAY CONTAINER (e.g. REPS)
+.video-player-overlay {
+  position: absolute;
+  right: 20px;
+
+  z-index: 20;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  color: white;
+  font-size: 32px;
+  font-weight: bold;
+
+  text-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.9),
+    0 0 10px rgba(0, 0, 0, 0.8);
+
+  pointer-events: none;
+}
+
+.video-container--youtube .video-player-overlay {
+  bottom: 90px;
+}
+
+.video-container--local .video-player-overlay {
+  bottom: 75px;
+}
+
+.video-container--youtube:fullscreen .video-player-overlay {
+  bottom: 90px;
+  right: 40px;
+  font-size: 48px;
+}
+
+.video-container--local:fullscreen .video-player-overlay {
+  bottom: 75px;
+  right: 40px;
+  font-size: 48px;
 }
 </style>

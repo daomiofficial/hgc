@@ -1,19 +1,30 @@
 <template>
   <q-toggle
     :size="$q.screen.lt.sm ? 'sm' : 'md'"
-    v-model="StoreConfig.darkmodeActive"
+    :model-value="$q.dark.isActive"
+    @update:model-value="setDarkmode"
     class="float-right"
     color="dark"
     checked-icon="mdi-weather-night"
     unchecked-icon="mdi-brightness-7"
   >
-    <q-tooltip :offset="[0,0]">{{ $t('global.title.darkmode') }}</q-tooltip>
+    <q-tooltip :offset="[0,0]">
+      {{ $t('global.title.darkmode') }}
+    </q-tooltip>
   </q-toggle>
 </template>
 
 <script setup>
+import { useQuasar } from 'quasar'
 import { storeConfig } from '@/stores/storeConfig'
 
-// VARIABLES
-const StoreConfig = storeConfig() // darkmodeActive wird direkt in store geschrieben
+const $q = useQuasar()
+const StoreConfig = storeConfig()
+
+function setDarkmode (value) {
+  StoreConfig.darkmodeActive = value
+  StoreConfig.saveSettings()
+
+  $q.dark.set(value)
+}
 </script>

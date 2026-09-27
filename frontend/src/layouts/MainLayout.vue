@@ -6,7 +6,8 @@
     <!-- header -->
     <LayoutHeader/>
 
-    <confirmCookiesDialog/>
+    <!-- TODO: Cookies Dialog für später aufheben -->
+    <!--<ConfirmCookiesDialog/>-->
 
     <!-- page container -->
     <q-page-container>
@@ -16,35 +17,28 @@
 </template>
 
 <script setup>
-import { onMounted, watch } from 'vue'
-import { Dark } from 'quasar'
+import {watch} from 'vue'
+import {Dark} from 'quasar'
 
-import { storeConfig } from '@/stores/storeConfig'
-import { storeChallenges } from '@/stores/storeChallenges'
-import { setBrowserDataToLocal, setLocalDataToBrowser } from '@/utils/browserUtils'
+import {storeConfig} from '@/stores/storeConfig'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
-import ConfirmCookiesDialog from '@/components/dialog/confirmCookiesDialog.vue'
 
 // region VARIABLES
 
 const StoreConfig = storeConfig()
-const StoreChallenges = storeChallenges()
+
+// Apply saved darkmode preference immediately
+if (StoreConfig.darkmodeActive !== null) {
+  Dark.set(StoreConfig.darkmodeActive)
+} else {
+  Dark.set('auto')
+}
 
 // endregion
 
 // region LIFECYCLE HOOKS
-
-/**
- * Initialize website data globally
- */
-onMounted(() => {
-  setBrowserDataToLocal()
-
-  // Apply the persisted darkmode preference to Quasar
-  Dark.set(StoreConfig.darkmodeActive)
-})
-
+//
 // endregion
 
 // region WATCHERS
@@ -52,35 +46,33 @@ onMounted(() => {
 /**
  * Watch darkmode preference and update Quasar
  */
-watch(() => StoreConfig.darkmodeActive, (value) => {
-  Dark.set(value)
-})
-
-/**
- * Watch changes in storeConfig and save them to browser storage
- */
-watch(StoreConfig, () => {
-  setLocalDataToBrowser()
-})
-
-/**
- * Watch changes in storeChallenges and save them to browser storage
- */
-watch(StoreChallenges, () => {
-  setLocalDataToBrowser()
-})
-
+watch(
+  () => StoreConfig.darkmodeActive,
+  (value) => {
+    if (value !== null) {
+      Dark.set(value)
+    }
+  }
+)
 // endregion
 </script>
 
 <style lang="scss">
 // region OVERWRITE
 
-body.body--light { background: lightgray; } // css for light mode
+body.body--light {
+  background: lightgray;
+}
 
-body.body--dark .q-page { button { border: gray solid 2px; } } // css for dark mode
+body.body--dark .q-page {
+  button {
+    border: gray solid 2px;
+  }
+}
 
-.q-dialog__backdrop { backdrop-filter: blur(1px); }
+.q-dialog__backdrop {
+  backdrop-filter: blur(1px);
+}
 
 // endregion
 </style>

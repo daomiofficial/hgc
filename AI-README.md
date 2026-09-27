@@ -27,14 +27,8 @@ npm run dev
 ```
 
 # HELPER FUNCTIONS
-utils/browserUtils.js:  
-setLocalDataToBrowser
-setBrowserDataToLocal
+utils/browserUtils.js:
 getGlobalLanguage
-getLocalStorage
-setLocalStorage
-setLocalStores
-setLocalStoresDefaultValues
 
 utils/localFileSystem.js:  
 // Opens the IndexedDB database used for local file system handles.  

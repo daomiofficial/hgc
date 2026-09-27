@@ -28,7 +28,7 @@
           :class="$q.dark.isActive ? 'bg-primary' : 'bg-accent'"
           style="min-width: 100px"
           label="Accept cookies"
-          @click="$q.dark.isActive = true"
+          @click="acceptCookies"
           v-close-popup
         />
 
@@ -54,4 +54,15 @@ import {storeConfig} from '@/stores/storeConfig'
 const $q = useQuasar()
 
 const StoreConfig = storeConfig()
+
+// FUNCTIONS
+function acceptCookies () {
+  StoreConfig.cookiesAccepted = true
+
+  if (StoreConfig.darkmodeActive === null) {
+    StoreConfig.darkmodeActive = $q.dark.isActive
+  }
+
+  StoreConfig.saveSettings()
+}
 </script>

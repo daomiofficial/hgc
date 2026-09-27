@@ -1,22 +1,42 @@
 import { defineStore } from 'pinia'
 
+const LOCAL_STORAGE_KEY = 'hgc-config'
+
 export const storeConfig = defineStore('storeConfig', {
 
-  // STATE
-  state: () => ({
-    cookiesAccepted: false,
-    darkmodeActive: null, //save dark mode state over sessions
-    revealLayoutHeader: false //save header layout setting over sessions
-  })
+  state: () => {
+    const defaults = {
+      cookiesAccepted: false,
+      darkmodeActive: null,
+      revealLayoutHeader: false
+    }
 
-  // // GETTERS
-  // getters: {
-  //   // getCookiesAccepted: (state = this.state) => state.cookiesAccepted
-  // },
-  //
-  // // ACTIONS
-  // actions: {
-  //   // setCookiesAccepted (boolean) { this.cookiesAccepted = boolean },
-  // }
+    const saved = localStorage.getItem(LOCAL_STORAGE_KEY)
 
+    if (!saved) {
+      return defaults
+    }
+
+    try {
+      return {
+        ...defaults,
+        ...JSON.parse(saved)
+      }
+    } catch (error) {
+      console.error('Failed to load config:', error)
+
+      return defaults
+    }
+  },
+
+  actions: {
+
+    saveSettings () {
+      localStorage.setItem(
+        LOCAL_STORAGE_KEY,
+        JSON.stringify(this.$state)
+      )
+    }
+
+  }
 })

@@ -82,6 +82,8 @@
 >>  - [X] changed settings button design in RLG
 >>  - [X] fix: "new", "save", "duplicate" & "delete" logic & dialogs for workouts list fixed
 >>  - [X] fix: added video library filter to workout builder - videos showing again
+>>  - [X] feat: implemented videoPlayer component in workoutBuilder (cleaned up)
+>>  - [X] reps komplett ausblenden wenn nur 1 rep und ausblenden wie fullscreen bei video über 60 sec
 
 Bugfixes
    - [ ] workout does not reference video library, instead copies oject (new links/data not copied / connected)
@@ -90,11 +92,10 @@ Bugfixes
    - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed)
 
 Features
+   - [ ] local video same controls as youtube video (while keeping my own fullscreen logic in both)
    - [ ] new filter option "length"
    - [ ] new filter options "ascending", "descending"
    - [ ] new filter options tags
-   - [ ] reps ausblenden nach 4000ms wie fullscreen button wenn video länger als 30s
-   - [ ] reps komplett ausblenden wenn nur 1 rep?
    - [ ] "Eine Landkarte für den Frieden" (based on SkillTree / Map mit Nodes (wie Mario stage 1 - 99 -> goal Weltfrieden "Weg zum Weltfrieden / Der Piratenkönig", zwischenpunkte: Ressourcenverbrauch:Ressourcenwiederherstellung 1:1, Lokale Gemeinschaft, Globale Gemeinschaft, Mehr Ressourcen als Verbrauch 2:1+ (später hierfür Anzeigetool), Kapitalismus überwunden, usw.) Als Background Image eine One Piece Map! man startet unten EIngang der grand line, ganz oben ist "Weltfrieden" beim One Piece)
    - [ ] new tool: music tool oben in header rechts "music symbol" -> benutzt "category: music" und man kann musik abspielen die im Hintergrund läuft auf allen pages! -> wenn man ein videoplayer startet soll die musik ausgehen.
 
@@ -344,7 +345,6 @@ OTHER PROJECT POINTS:
    - [ ] more animations & designs for skill orb (fix current designs)
 
    - [ ] create local folder with videos
-   - [ ] implement "connect folder" with chrome/edge
    - [ ] test with chrome (most important step)
 
    - [ ] implement "upload folder" for brave/safari/ecosia
@@ -368,7 +368,6 @@ next:
    - [ ] add statistics tracking for workout builder (ended)
    - [ ] add backend OR export/import to statistics tracking, for persistence
 
-   - [ ] make fullscreen btn appear and disappear like controls
    - [ ] mobile: make wrapper full width for maximum space
    - [ ] add "ascending/descending" to sort option
    - [ ] YouTube Playlist Import

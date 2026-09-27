@@ -33,6 +33,12 @@ export const navigationLinks = [
     lang: getGlobalLanguage()
   },
   {
+    title: 'World Peace Map',
+    caption: 'The Road To World Peace!',
+    link: '/world-peace-map',
+    lang: getGlobalLanguage()
+  },
+  {
     title: i18n.global.t('navigation.aboutus.title'),
     caption: i18n.global.t('navigation.aboutus.subtitle'),
     link: '/about',
