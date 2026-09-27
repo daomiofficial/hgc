@@ -13,8 +13,8 @@
   <q-drawer
     v-model="showDrawer"
     side="left"
-    overlay bordered :elevated="!StoreConfig.darkmodeActive"
-    :class="StoreConfig.darkmodeActive ? 'text-grey-3' : 'text-black'"
+    overlay bordered :elevated="!$q.dark.isActive"
+    :class="$q.dark.isActive ? 'text-grey-3' : 'text-black'"
   >
     <q-toolbar
       v-if="$q.screen.lt.md"
@@ -27,7 +27,7 @@
     <q-list>
       <!-- header -->
       <q-item-label header>
-        {{ $t('global.title.tools')}}
+        {{ $t('global.title.tools') }}
       </q-item-label>
 
       <q-separator inset/>
@@ -37,7 +37,7 @@
 
       <!-- header -->
       <q-item-label header>
-        {{ $t('global.title.pages')}}
+        {{ $t('global.title.pages') }}
       </q-item-label>
       <q-separator inset/>
 
@@ -52,16 +52,16 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import {ref} from 'vue'
+import {useQuasar} from "quasar";
 
-import { storeConfig } from '@/stores/storeConfig'
-import { navigationLinks } from '@/data/navigationLinks'
+import {navigationLinks} from '@/data/navigationLinks'
 
 import LinkButton from '@/components/drawer/LinkButton.vue'
 import BananaTime from '@/components/tools/BananaTime.vue'
 
 // VARIABLES
-const StoreConfig = storeConfig()
+const $q = useQuasar()
 
 const showDrawer = ref(false)
 </script>

@@ -154,8 +154,8 @@ const moduleData = ref({})
  * Load the page data from localStorage once initially
  */
 onMounted(() => {
-  if (rlgPagesStore.page1) {
-    list.value = rlgPagesStore.page1
+  if (rlgPagesStore.moduleLayout) {
+    list.value = rlgPagesStore.moduleLayout
   }
   reloadPageBuilderHeight()
 })
@@ -165,7 +165,7 @@ onMounted(() => {
  */
 watch(() => [list.value.length, drag.value], (newValue, oldValue) => {
   if (newValue[1] === false || newValue[0] > oldValue[0]) {
-    rlgPagesStore.page1 = list.value
+    rlgPagesStore.moduleLayout = list.value
     rlgPagesStore.setLocalStorage()
   }
 })

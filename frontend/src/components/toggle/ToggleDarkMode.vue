@@ -15,5 +15,5 @@
 import { storeConfig } from '@/stores/storeConfig'
 
 // VARIABLES
-const StoreConfig = storeConfig()
+const StoreConfig = storeConfig() // darkmodeActive wird direkt in store geschrieben
 </script>

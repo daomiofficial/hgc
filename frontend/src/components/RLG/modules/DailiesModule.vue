@@ -454,8 +454,8 @@ const columns = ref([
  * onMounted runs before the page is shown, for initial data load.
  */
 onMounted(() => {
-  // console.log(rlgPagesStore.page1)
-  for (const entry of rlgPagesStore.page1) {
+  // console.log(rlgPagesStore.moduleLayout)
+  for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       modelData.value = entry.data[0]
     }
@@ -687,7 +687,7 @@ function getWeeklyProgressBackground(quest) {
  * Updates the browserDB localStorage
  */
 function updateLocalStorage() {
-  for (const entry of rlgPagesStore.page1) {
+  for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       entry.data[0] = modelData.value
       rlgPagesStore.setLocalStorage()

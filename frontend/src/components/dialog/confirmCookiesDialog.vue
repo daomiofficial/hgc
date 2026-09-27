@@ -6,7 +6,7 @@
     persistent seamless
     transition-show="scale"
     transition-hide="scale">
-    <q-card :style="StoreConfig.darkmodeActive ? 'box-shadow: white 0 0 15px 5px' : ''">
+    <q-card :style="$q.dark.isActive ? 'box-shadow: white 0 0 15px 5px' : ''">
       <!-- cookies text -->
       <div class="q-px-lg q-py-md">
         This website saves <u>cookies</u>, to save your configurations.
@@ -25,10 +25,10 @@
         <q-btn
           flat
           class="col"
-          :class="StoreConfig.darkmodeActive ? 'bg-primary' : 'bg-accent'"
+          :class="$q.dark.isActive ? 'bg-primary' : 'bg-accent'"
           style="min-width: 100px"
           label="Accept cookies"
-          @click="StoreConfig.cookiesAccepted = true"
+          @click="$q.dark.isActive = true"
           v-close-popup
         />
 
@@ -46,8 +46,12 @@
 </template>
 
 <script setup>
-import { storeConfig } from '@/stores/storeConfig'
+import {useQuasar} from "quasar";
+
+import {storeConfig} from '@/stores/storeConfig'
 
 // VARIABLES
+const $q = useQuasar()
+
 const StoreConfig = storeConfig()
 </script>

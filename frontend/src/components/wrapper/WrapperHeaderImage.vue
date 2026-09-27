@@ -4,15 +4,15 @@
     :src="src"
     style="width: auto; transition: 0.5s"
     class="q-mx-auto"
-    :style="{ filter: (StoreConfig.darkmodeActive && darkModeInvert) ? 'invert(100%)' : '', height: heightModel + 'px' }"
+    :style="{ filter: ($q.dark.isActive && darkModeInvert) ? 'invert(100%)' : '', height: heightModel + 'px' }"
     @click="heightModel === heightInPixels ? heightModel = heightModel * 2 : heightModel = heightInPixels"
     loading="lazy"
   >
 </template>
 
 <script setup>
-import { storeConfig } from '@/stores/storeConfig'
 import { ref } from 'vue'
+import {useQuasar} from "quasar";
 
 // PROPS
 const props = defineProps({
@@ -34,6 +34,6 @@ const props = defineProps({
 })
 
 // VARIABLES
-const StoreConfig = storeConfig()
+const $q = useQuasar()
 const heightModel = ref(props.heightInPixels)
 </script>

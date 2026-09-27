@@ -511,7 +511,7 @@ import SkillContentSettings from '@/components/skilltree/SkillContentSettings.vu
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import VideoThumbnail from '@/components/VideoThumbnail.vue'
 
-import {breakdanceSkills, breakdanceConnections} from '@/data/skilltree/breakdance'
+import {danceSkills, danceConnections} from '@/data/skilltree/dance'
 import {acrobaticsSkills, acrobaticsConnections} from '@/data/skilltree/acrobatics'
 import {breathworkConnections, breathworkSkills} from "@/data/skilltree/breathwork";
 import {martialArtsConnections, martialArtsSkills} from "@/data/skilltree/martialarts";
@@ -521,13 +521,13 @@ import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 
 // TOOLBAR
 // switchable skilltrees
-const activeSkillTreeId = ref('breakdance')
+const activeSkillTreeId = ref('dance')
 
 const skillTrees = {
-  breakdance: {
-    title: 'Breakdance',
-    skills: breakdanceSkills,
-    connections: breakdanceConnections
+  dance: {
+    title: 'Dance',
+    skills: danceSkills,
+    connections: danceConnections
   },
 
   acrobatics: {

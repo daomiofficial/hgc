@@ -1,24 +1,27 @@
 import { defineStore } from 'pinia'
 
+const LOCAL_STORAGE_KEY = 'rlg.page'
+
 export const useRLGPagesStore = defineStore('RLGPages', {
   /**
-   * holds data entity with internal objects
-   * @returns {{page1: *[]}} Array of page1
+   * Holds the RLG module layout and data objects.
    */
   state: () => ({
-    localStorageKey: 'rlg.page',
-    page1: Array // holds page structure and data objects
+    moduleLayout: []
   }),
 
-  /**
-   * actions (like functions) (incl. setters)
-   */
   actions: {
     setLocalStorage () {
-      localStorage.setItem(this.localStorageKey, JSON.stringify(this.page1))
+      localStorage.setItem(
+        LOCAL_STORAGE_KEY,
+        JSON.stringify(this.moduleLayout)
+      )
     },
+
     getLocalStorage () {
-      this.page1 = JSON.parse(localStorage.getItem(this.localStorageKey))
+      this.moduleLayout = JSON.parse(
+        localStorage.getItem(LOCAL_STORAGE_KEY)
+      )
     }
   }
 })

@@ -6,21 +6,20 @@ const LOCAL_STORAGE_KEY = 'rlg.settings'
 export const useRLGSettingsStore = defineStore('RLGSettings', {
   state: () => {
     const defaults = {
-      localStorageKey: LOCAL_STORAGE_KEY,
+      // FX
+      backgroundStars: true,
 
-      dense: true,
-      darkMode: true,
-
-      fullscreen: false,
-      backgroundStars: false,
-
+      // objects & titles
       mainHeaderActive: true,
       titleActive: true,
       subtitleActive: true,
 
+      // layout
+      dense: true,
       moduleTitleSize: 22,
       modulesDense: true,
       tickerModuleDense: false,
+      fullscreen: false,
 
       colorPrimary: getCssVar('primary'),
       colorSecondary: getCssVar('secondary'),

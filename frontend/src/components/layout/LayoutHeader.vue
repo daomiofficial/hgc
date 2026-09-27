@@ -1,6 +1,6 @@
 <template>
   <q-header
-    :elevated="!StoreConfig.darkmodeActive"
+    :elevated="!$q.dark.isActive"
     :reveal="StoreConfig.revealLayoutHeader"
     class="bg-primary"
   >
@@ -53,10 +53,15 @@
 </template>
 
 <script setup>
+import {useQuasar} from "quasar";
+
 import ButtonLayoutMenu from '@/components/button/ButtonLayoutMenu.vue'
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import LayoutToolbar from '@/components/layout/LayoutToolbar.vue'
+
 import {storeConfig} from '@/stores/storeConfig'
+
+const $q = useQuasar()
 
 const StoreConfig = storeConfig()
 </script>

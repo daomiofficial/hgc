@@ -101,11 +101,11 @@
         />
 
         <!-- checkbox: enable dense mode -->
-        <!--<q-checkbox-->
-        <!--  dense-->
-        <!--  v-model="rlgSettingsStore.dense"-->
-        <!--  :label="$t('RLG.settings.enable.dense')"-->
-        <!--/>-->
+        <q-checkbox
+          dense
+          v-model="rlgSettingsStore.dense"
+          :label="$t('RLG.settings.enable.dense')"
+        />
 
         <!-- checkbox: enable stars background -->
         <q-checkbox

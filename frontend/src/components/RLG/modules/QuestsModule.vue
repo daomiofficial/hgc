@@ -34,7 +34,8 @@
       </q-btn>
 
       <!-- Button: Add New Quest -->
-      <q-btn flat round class="toolbar-btn" :dense="rlgSettingsStore.modulesDense" icon="add" @click="addQuest">
+      <q-btn flat round class="toolbar-btn" :dense="rlgSettingsStore.modulesDense" icon="add"
+             @click="addQuest">
         <q-tooltip :delay="500">{{ $t('RLGPage.quest.create') }}</q-tooltip>
       </q-btn>
 
@@ -109,13 +110,15 @@
               <q-space/>
 
               <!-- BUTTON: Delete Quest -->
-              <div class="text-right q-my-auto">
+              <div v-if="enableDrag" class="text-right q-my-auto">
                 <q-btn
-                  flat round
+                  flat
+                  round
                   class="toolbar-btn"
                   size="sm"
                   icon="delete"
-                  @click="deleteQuest(element.id)"
+                  @pointerdown.stop
+                  @click.stop="deleteQuest(element.id)"
                 >
                   <q-tooltip :delay="500">{{ $t('global.label.delete') }}</q-tooltip>
                 </q-btn>
@@ -128,10 +131,10 @@
           </q-item>
         </VueDraggable>
 
-          <!-- Button: Add New Quest -->
-          <q-btn class="full-width q-pa-none toolbar-btn" dense flat label="+" @click="addQuest">
-            <q-tooltip :delay="500">{{ $t('RLGPage.quest.create') }}</q-tooltip>
-          </q-btn>
+        <!-- Button: Add New Quest -->
+        <q-btn class="full-width q-pa-none toolbar-btn" dense flat label="+" @click="addQuest">
+          <q-tooltip :delay="500">{{ $t('RLGPage.quest.create') }}</q-tooltip>
+        </q-btn>
       </q-list>
     </q-card-section>
   </q-card>
@@ -190,7 +193,7 @@
 <script setup>
 import {onMounted, reactive, ref, watch} from 'vue'
 import {debounce, getCssVar} from 'quasar'
-import { VueDraggable } from 'vue-draggable-plus'
+import {VueDraggable} from 'vue-draggable-plus'
 
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
 import {useRLGPagesStore} from "@/stores/RLG/page-store";
@@ -236,7 +239,7 @@ const questData = ref(getNewQuest())
  * Load the data for the module once initially
  */
 onMounted(() => {
-  for (const entry of rlgPagesStore.page1) {
+  for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       modelData.value = entry.data[0]
     }
@@ -251,13 +254,6 @@ onMounted(() => {
       windowWidth.value = window.innerWidth
     }, 100)
   )
-})
-
-/**
- * If darkmode changes, change borderColor accordingly
- */
-watch(() => rlgSettingsStore.darkMode, () => {
-  borderColor.value = getCssVar('primary')
 })
 
 /**
@@ -319,6 +315,10 @@ function saveQuest() {
  * Delete one selected row in quest log
  */
 function deleteQuest(id) {
+  if (!enableDrag.value) {
+    return
+  }
+
   modelData.value.quests = modelData.value.quests.filter(obj => obj.id !== id)
   updateLocalStorage()
 }
@@ -338,7 +338,7 @@ function deleteAllQuests() {
  * Updates the browserDB localStorage
  */
 function updateLocalStorage() {
-  for (const entry of rlgPagesStore.page1) {
+  for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       entry.data[0] = modelData.value
       rlgPagesStore.setLocalStorage()

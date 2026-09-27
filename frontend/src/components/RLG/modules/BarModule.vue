@@ -91,7 +91,7 @@ const openDialog = reactive({
  * Load the data for the module once initially
  */
 onMounted(() => {
-  for (const entry of rlgPagesStore.page1) {
+  for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       modelData.value = entry.data[0]
       console.log(modelData.value)
@@ -110,7 +110,7 @@ onMounted(() => {
  * Every time the module is changed, write it into the local storage
  */
 watch(() => modelData.value.barValue, () => {
-  for (const entry of rlgPagesStore.page1) {
+  for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       entry.data[0].barValue = modelData.value.barValue
       rlgPagesStore.setLocalStorage()

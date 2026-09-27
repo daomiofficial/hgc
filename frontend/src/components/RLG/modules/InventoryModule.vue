@@ -105,7 +105,7 @@ const uploadedImage = ref()
  * Load the data for the module once initially
  */
 onMounted(() => {
-  for (const entry of rlgPagesStore.page1) {
+  for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       modelData.value = entry.data[0]
     }
@@ -128,7 +128,7 @@ watch(() => uploadedImage.value, () => {
 //  * Every time the ticker is changed, write it into the local storage
 //  */
 // watch(() => modelData.value.tickerValue, () => {
-//   for (const entry of rlgPagesStore.page1) {
+//   for (const entry of rlgPagesStore.moduleLayout) {
 //     if (entry.id === props.id) {
 //       entry.data[0].tickerValue = modelData.value.tickerValue
 //       rlgPagesStore.setLocalStorage()

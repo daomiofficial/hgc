@@ -10,7 +10,7 @@
       <q-img
         class="q-mr-sm"
         style="width: 50px;"
-        :style="StoreConfig.darkmodeActive ? 'filter: invert(95%)' : ''"
+        :style="$q.dark.isActive ? 'filter: invert(95%)' : ''"
         src="/custom/monkey.png"
       />
 
@@ -33,7 +33,7 @@
         <q-img
           class="q-mr-sm"
           style="width: 50px;"
-          :style="StoreConfig.darkmodeActive ? 'filter: invert(95%)' : ''"
+          :style="$q.dark.isActive ? 'filter: invert(95%)' : ''"
           src="/custom/monkey.png"
         />
 
@@ -55,10 +55,10 @@
 <script setup>
 import {ref} from 'vue'
 import {useI18n} from 'vue-i18n'
+import {useQuasar} from "quasar";
 
 import {randomChoice} from '@//utils/mathUtils'
 import {bananaTimes, bananaTimesDE} from '@/data/bananaTimes'
-import {storeConfig} from '@/stores/storeConfig'
 
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 
@@ -70,8 +70,8 @@ defineProps({
 })
 
 // VARIABLES
-const StoreConfig = storeConfig()
 const i18n = useI18n()
+const $q = useQuasar()
 
 const visible = ref(false)
 const bananaTimeText = ref(i18n.t('label.itsbananatime'))

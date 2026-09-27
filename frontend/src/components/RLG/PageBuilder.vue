@@ -22,7 +22,7 @@ import {useRLGPagesStore} from "@/stores/RLG/page-store";
 const rlgPagesStore = useRLGPagesStore()
 
 // local
-const modulesList = computed(() => rlgPagesStore.page1)
+const modulesList = computed(() => rlgPagesStore.moduleLayout)
 
 // endregion
 
@@ -34,8 +34,8 @@ const modulesList = computed(() => rlgPagesStore.page1)
 onMounted(() => {
   rlgPagesStore.getLocalStorage()
   // + default module layout (if: null)
-  if (!rlgPagesStore.page1) {
-    rlgPagesStore.page1 = [
+  if (!rlgPagesStore.moduleLayout) {
+    rlgPagesStore.moduleLayout = [
       dummyData.quests,
       dummyData.dailies
       // dummyData.inventory

@@ -3,8 +3,8 @@
   <div class="row q-pa-md flex-center">
     <!-- card -->
     <q-card
-      :flat="StoreConfig.darkmodeActive"
-      :bordered="StoreConfig.darkmodeActive"
+      :flat="$q.dark.isActive"
+      :bordered="$q.dark.isActive"
       class="full-width"
       style="max-width: 800px"
     >
@@ -15,11 +15,8 @@
 </template>
 
 <script setup>
-// frameworks
-import { computed } from 'vue'
-// helpers
-import { storeConfig } from '@/stores/storeConfig'
+import {useQuasar} from "quasar";
 
 // >>> Variables <<<
-const StoreConfig = computed(() => storeConfig())
+const $q = useQuasar()
 </script>

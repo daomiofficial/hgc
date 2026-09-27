@@ -10,15 +10,12 @@
   <!-- BUTTON: Settings -->
   <q-btn
     round
-    class="toolbar-btn"
+    class="rlg-settings-btn"
     size="15px"
-    :color="quasar.dark.isActive ? 'dark' : 'white'"
-    :text-color="quasar.dark.isActive ? 'white' : 'black'"
     @click="openDialog.settings = true"
     @mouseenter="transformRotateActive = true"
     @mouseleave="transformRotateActive = false"
     :class="{ transformRotate: transformRotateActive }"
-    :style="transformRotateActive ? 'box-shadow: ' + getCssVar('primary') + ' 0 0 1px 1px !important' : ''"
   >
     <q-icon
       name="settings"
@@ -35,13 +32,11 @@
 
 <script setup>
 import {ref} from 'vue'
-import {getCssVar, useQuasar} from 'quasar'
+import {getCssVar} from 'quasar'
 
 import SettingsDialog from "@/components/RLG/SettingsDialog.vue";
 
 // region VARIABLES
-const quasar = useQuasar()
-
 const transformRotateActive = ref(false)
 const openDialog = ref({settings: false})
 
@@ -49,8 +44,37 @@ const openDialog = ref({settings: false})
 </script>
 
 <style lang="scss" scoped>
+
+// region SETTINGS BUTTON
+
+.body--dark .rlg-settings-btn {
+  background: #151515 !important;
+  color: #fff !important;
+
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+.body--light .rlg-settings-btn {
+  background: #fff !important;
+  color: #000 !important;
+}
+
+// endregion
+
+// region ROTATE
+
 .transformRotate {
   transform: rotate(180deg);
+
+  // Remove module border while rotating
+  border: none !important;
+
+  // Replace normal shadow with primary color
+  box-shadow: var(--q-primary) 0 0 1px 1px !important;
+
   transition: 0.5s;
 }
+
+// endregion
 </style>

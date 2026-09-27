@@ -21,7 +21,7 @@ import { Dark } from 'quasar'
 
 import { storeConfig } from '@/stores/storeConfig'
 import { storeChallenges } from '@/stores/storeChallenges'
-import { setBrowserDataToLocal, setLocalDataToBrowser } from '@//utils/browserUtils'
+import { setBrowserDataToLocal, setLocalDataToBrowser } from '@/utils/browserUtils'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
 import ConfirmCookiesDialog from '@/components/dialog/confirmCookiesDialog.vue'
@@ -40,21 +40,31 @@ const StoreChallenges = storeChallenges()
  */
 onMounted(() => {
   setBrowserDataToLocal()
+
+  // Apply the persisted darkmode preference to Quasar
+  Dark.set(StoreConfig.darkmodeActive)
+})
+
+// endregion
+
+// region WATCHERS
+
+/**
+ * Watch darkmode preference and update Quasar
+ */
+watch(() => StoreConfig.darkmodeActive, (value) => {
+  Dark.set(value)
 })
 
 /**
- * Watch changes in storeConfig and update globally
+ * Watch changes in storeConfig and save them to browser storage
  */
 watch(StoreConfig, () => {
-  // set config to app
-  Dark.set(StoreConfig.darkmodeActive)
-
-  // set config to browser
   setLocalDataToBrowser()
 })
 
 /**
- * Watch changes in storeConfig and update globally
+ * Watch changes in storeChallenges and save them to browser storage
  */
 watch(StoreChallenges, () => {
   setLocalDataToBrowser()

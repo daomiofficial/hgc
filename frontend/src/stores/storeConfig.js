@@ -5,8 +5,8 @@ export const storeConfig = defineStore('storeConfig', {
   // STATE
   state: () => ({
     cookiesAccepted: false,
-    darkmodeActive: null,
-    revealLayoutHeader: false
+    darkmodeActive: null, //save dark mode state over sessions
+    revealLayoutHeader: false //save header layout setting over sessions
   })
 
   // // GETTERS
