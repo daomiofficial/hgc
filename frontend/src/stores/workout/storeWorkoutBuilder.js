@@ -56,6 +56,9 @@ export const useStoreWorkoutBuilder = defineStore(
         )
       },
 
+      /**
+       * Create and persist a snapshot of the current workout state.
+       */
       createSnapshot() {
         const currentState = {
           workoutId: this.workoutId,
@@ -64,6 +67,7 @@ export const useStoreWorkoutBuilder = defineStore(
         }
 
         this.savedSnapshot = JSON.stringify(currentState)
+        this.saveToStorage()
       },
 
       setWorkoutId(id) {
@@ -125,7 +129,17 @@ export const useStoreWorkoutBuilder = defineStore(
         this.playlist = []
 
         this.createSnapshot()
-        this.saveToStorage()
+      },
+
+      removeVideoProperty(id, property) {
+        const video = this.playlist.find(
+          video => video.id === id
+        )
+
+        if (video) {
+          delete video[property]
+          this.saveToStorage()
+        }
       }
     }
   }

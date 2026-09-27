@@ -318,8 +318,8 @@
 
           This video is currently used in
           {{ deleteUsageCount }}
-          {{ deleteUsageCount === 1 ? 'template' : 'templates' }}.
-          Existing templates will not be changed.
+          {{ deleteUsageCount === 1 ? 'workout' : 'workouts' }}.
+          Existing workouts will not be changed.
         </div>
       </q-card-section>
 
@@ -346,7 +346,7 @@ import {computed, onMounted, reactive, ref} from 'vue'
 import {Notify} from 'quasar'
 
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
-import {useStoreWorkoutTemplates} from '@/stores/workout/storeWorkoutTemplates'
+import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 
 import {extractYouTubeId} from '@/utils/youtube'
@@ -372,7 +372,7 @@ const emit = defineEmits(['select-video'])
 // region VARIABLES
 // stores
 const storeVideoLibrary = useStoreVideoLibrary()
-const storeWorkoutTemplates = useStoreWorkoutTemplates()
+const storeWorkouts = useStoreWorkouts()
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
 
 // ref
@@ -521,8 +521,8 @@ const deleteUsageCount = computed(() => {
 
   const youtubeId = videoToDelete.value.youtubeId
 
-  return storeWorkoutTemplates.templates.filter(template =>
-    template.playlist?.some(video =>
+  return storeWorkouts.workouts.filter(workout =>
+    workout.playlist?.some(video =>
       video.youtubeId === youtubeId
     )
   ).length

@@ -79,6 +79,11 @@ const props = defineProps({
   autoplay: {
     type: Boolean,
     default: false
+  },
+
+  playbackRate: {
+    type: Number,
+    default: 1
   }
 })
 

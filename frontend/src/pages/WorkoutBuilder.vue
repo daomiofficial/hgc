@@ -6,7 +6,7 @@
     <wrapper-card>
       <wrapper-header :title="'Workout Builder'"/>
 
-      <!-- TEMPLATES TOOLBAR -->
+      <!-- WORKOUTS TOOLBAR -->
       <q-card-section class="row items-center q-pb-none">
         <q-input
           v-model="workoutBuilderStore.workoutName"
@@ -20,7 +20,7 @@
           color="primary"
           label="Save"
           class="q-ml-sm"
-          @click="onSaveTemplate"
+          @click="onSaveWorkout"
         />
 
         <q-btn
@@ -31,13 +31,13 @@
         />
       </q-card-section>
 
-      <!-- TEMPLATES LIST -->
+      <!-- WORKOUTS LIST -->
       <q-card-section
-        v-if="workoutTemplatesStore.templates.length"
+        v-if="workoutsStore.workouts.length"
         class="q-pt-none"
       >
         <div class="text-caption q-mb-xs">
-          Saved Templates
+          Saved Workouts
         </div>
 
         <q-list
@@ -46,18 +46,18 @@
           separator
         >
           <q-item
-            v-for="template in workoutTemplatesStore.templates"
-            :key="template.id"
+            v-for="workout in workoutsStore.workouts"
+            :key="workout.id"
             clickable
-            :class="{'active-template': workoutBuilderStore.workoutId === template.id}"
-            @click="selectTemplate(template)"
+            :class="{'active-workout': workoutBuilderStore.workoutId === workout.id}"
+            @click="selectWorkout(workout)"
           >
             <q-item-section>
-              {{ template.name }}
+              {{ workout.name }}
             </q-item-section>
 
             <q-item-section side>
-              {{ template.playlist.length }} videos
+              {{ workout.playlist.length }} videos
             </q-item-section>
 
             <q-item-section side>
@@ -67,10 +67,10 @@
                 round
                 style="border: 0 !important;"
                 icon="content_copy"
-                @click.stop="duplicateTemplate(template)"
+                @click.stop="duplicateWorkout(workout)"
               >
                 <q-tooltip>
-                  Duplicate template
+                  Duplicate workout
                 </q-tooltip>
               </q-btn>
             </q-item-section>
@@ -82,10 +82,10 @@
                 round
                 style="border: 0 !important;"
                 icon="delete"
-                @click.stop="deleteTemplate(template.id)"
+                @click.stop="deleteWorkout(workout.id)"
               >
                 <q-tooltip>
-                  Delete template
+                  Delete workout
                 </q-tooltip>
               </q-btn>
             </q-item-section>
@@ -97,7 +97,7 @@
       <q-card-section class="q-pb-none">
         <div class="filters">
           <q-select
-            class="filter"
+            class="filter filter-type"
             dense
             outlined
             v-model="typeSelection"
@@ -106,16 +106,40 @@
             option-value="value"
             emit-value
             map-options
+            multiple
+            :display-value="selectedTypeLabel"
             label="Type"
             behavior="menu"
-          />
+          >
+            <template #option="scope">
+              <q-item
+                v-bind="scope.itemProps"
+                dense
+                clickable
+              >
+                <q-item-section avatar>
+                  <q-checkbox
+                    :model-value="scope.selected"
+                    dense
+                    @click.stop="scope.toggleOption(scope.opt)"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label>
+                    {{ scope.opt.label }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-select>
 
           <q-select
             class="filter"
             dense
             outlined
             v-model="selection"
-            :options="categoryOptions"
+            :options="filterCategoryOptions"
             label="Category"
             behavior="menu"
           />
@@ -161,8 +185,6 @@
             class="video-list scroll-y q-pr-sm q-mt-xs"
             style="min-height: 30vh; max-height: 40vh"
             :disabled="!enableDrag"
-            @start="drag = true"
-            @end="drag = false"
             @add="onLibraryVideoAdded"
           >
             <q-card
@@ -232,7 +254,7 @@
                   </span>
 
                   <q-input
-                    v-model="element.repetitions"
+                    :model-value="element.repetitions"
                     type="text"
                     inputmode="numeric"
                     maxlength="5"
@@ -305,8 +327,6 @@
             class="video-list scroll-y q-pr-sm q-mt-xs"
             style="min-height: 30vh; max-height: 40vh"
             :disabled="!enableDrag"
-            @start="drag = true"
-            @end="drag = false"
           >
             <q-card
               v-for="element in videoLibrary"
@@ -413,19 +433,113 @@
           <q-btn
             flat
             label="Cancel"
-            @click="cancelSelectTemplate"
+            @click="cancelSelectWorkout"
           />
 
           <q-btn
             flat
             label="Discard"
-            @click="discardAndSelectTemplate"
+            @click="discardAndSelectWorkout"
           />
 
           <q-btn
             color="primary"
             label="Save Changes"
-            @click="saveAndSelectTemplate"
+            @click="saveAndSelectWorkout"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- SAVE WORKOUT DIALOG -->
+    <q-dialog v-model="showSaveWorkoutDialog">
+      <q-card style="width: 450px; max-width: 90vw;">
+        <q-card-section>
+          <div class="text-h6">
+            Save Workout
+          </div>
+        </q-card-section>
+
+        <q-card-section>
+          This workout is based on an existing workout.
+          How would you like to save it?
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn
+            flat
+            label="Cancel"
+            @click="cancelSaveWorkout"
+          />
+
+          <q-btn
+            flat
+            label="Save as New"
+            @click="saveWorkoutAsNew"
+          />
+
+          <q-btn
+            color="primary"
+            label="Save"
+            @click="overwriteWorkout"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- DELETE WORKOUT DIALOG -->
+    <q-dialog v-model="showDeleteWorkoutDialog">
+      <q-card style="width: 450px; max-width: 90vw;">
+        <q-card-section>
+          <div class="text-h6">Workout löschen?</div>
+        </q-card-section>
+
+        <q-card-section>
+          Dieses Workout ist aktuell geöffnet.
+          Beim Löschen werden auch deine aktuellen Änderungen verworfen.
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn
+            flat
+            label="Abbrechen"
+            @click="cancelDeleteWorkout"
+          />
+
+          <q-btn
+            color="negative"
+            label="Löschen"
+            @click="confirmDeleteWorkout"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- NEW WORKOUT DIALOG -->
+    <q-dialog v-model="showNewWorkoutDialog">
+      <q-card style="width: 450px; max-width: 90vw;">
+        <q-card-section>
+          <div class="text-h6">
+            New Workout
+          </div>
+        </q-card-section>
+
+        <q-card-section>
+          You have unsaved changes in this workout.
+          Start a new workout and discard them?
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn
+            flat
+            label="Cancel"
+            @click="showNewWorkoutDialog = false"
+          />
+
+          <q-btn
+            color="primary"
+            label="Discard & New"
+            @click="confirmNewWorkout"
           />
         </q-card-actions>
       </q-card>
@@ -445,8 +559,8 @@ import {VueDraggable} from 'vue-draggable-plus'
 
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
-import {useStoreWorkoutTemplates} from '@/stores/workout/storeWorkoutTemplates'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
+import {useStoreWorkouts} from "@/stores/workout/storeWorkouts";
 
 import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
 
@@ -458,16 +572,23 @@ import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vu
 // model
 // data
 const storeVideoLibrary = useStoreVideoLibrary()
-const workoutBuilderStore = useStoreWorkoutBuilder()
-const workoutTemplatesStore = useStoreWorkoutTemplates()
+const workoutBuilderStore = useStoreWorkoutBuilder() // current builder state saving
+const workoutsStore = useStoreWorkouts() // workouts list saving
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
 
 // Indikatoren
 const enableDrag = ref(false)
-const drag = ref(false)
+
 const showVideoLibraryDialog = ref(false)
 const showUnsavedChangesDialog = ref(false)
-const pendingTemplate = ref(null)
+const showSaveWorkoutDialog = ref(false)
+const showNewWorkoutDialog = ref(false)
+const showDeleteWorkoutDialog = ref(false)
+
+const pendingWorkout = ref(null)
+const pendingDuplicateWorkout = ref(null)
+const pendingDeleteWorkoutId = ref(null)
+
 const lastScrollPosition = ref(0)
 const youtubeContainer = ref(null)
 
@@ -478,13 +599,11 @@ const completedRepetitions = ref({})
 const trackedRepetition = ref(null)
 
 const typeOptions = [
-  {label: 'ALL', value: 'ALL'},
   {label: 'Bits', value: 'bit'},
   {label: 'Shorts', value: 'short'},
   {label: 'Videos', value: 'video'}
 ]
 const categoryOptions = [
-  'ALL',
   'Mixed',
   'Calisthenics',
   'Yoga',
@@ -495,10 +614,17 @@ const categoryOptions = [
   'Music'
 ]
 
+const filterCategoryOptions = [
+  'ALL',
+  ...categoryOptions
+]
+
 const sortOptions = [
   'Recently added',
   'Name A–Z',
-  'Last used'
+  'Last used',
+  'Category',
+  'Type'
 ]
 
 const typeSelection = computed({
@@ -514,6 +640,19 @@ const selection = computed({
 const sortSelection = computed({
   get: () => storeVideoLibrary.selectedSort,
   set: value => storeVideoLibrary.setSelectedSort(value)
+})
+
+const selectedTypeLabel = computed(() => {
+  const selected = typeSelection.value
+
+  if (!selected || selected.length === 0) {
+    return 'All'
+  }
+
+  return typeOptions
+  .filter(option => selected.includes(option.value))
+  .map(option => option.label)
+  .join(', ')
 })
 
 // UI
@@ -539,10 +678,10 @@ const activeVideoRepetitions = computed(() => {
 const videoLibrary = computed(() => {
   let videos = [...storeVideoLibrary.videos]
 
-  // Type filter
-  if (typeSelection.value !== 'ALL') {
+  // TYPE
+  if (typeSelection.value.length > 0) {
     videos = videos.filter(
-      video => video.type === typeSelection.value
+      video => typeSelection.value.includes(video.type)
     )
   }
 
@@ -572,6 +711,20 @@ const videoLibrary = computed(() => {
     )
   }
 
+  if (sortSelection.value === 'Category') {
+    videos.sort((a, b) =>
+      a.category.localeCompare(b.category) ||
+      a.name.localeCompare(b.name)
+    )
+  }
+
+  if (sortSelection.value === 'Type') {
+    videos.sort((a, b) =>
+      a.type.localeCompare(b.type) ||
+      a.name.localeCompare(b.name)
+    )
+  }
+
   return videos
 })
 
@@ -586,26 +739,13 @@ onMounted(async () => {
   window.addEventListener('scroll', rememberScrollPosition)
   document.addEventListener('fullscreenchange', handleFullscreenChange)
 
-  // INITIALIZE SEED TEMPLATES
-  workoutTemplatesStore.initializeSeedTemplates()
+  // INITIALIZE SEED WORKOUTS
+  workoutsStore.initializeSeedWorkouts()
   if (
     !workoutBuilderStore.workoutId &&
-    workoutTemplatesStore.templates.length > 0
+    workoutsStore.workouts.length > 0
   ) {
-    editTemplate(workoutTemplatesStore.templates[0])
-  }
-
-  // Default playlist if store is empty
-  if (workoutBuilderStore.playlist.length === 0) {
-    const firstVideo = storeVideoLibrary.videos[0]
-
-    if (firstVideo) {
-      workoutBuilderStore.addVideo({
-        ...firstVideo,
-        playbackRate: 1,
-        repetitions: 1
-      })
-    }
+    editWorkout(workoutsStore.workouts[0])
   }
 
   // Set initial active video
@@ -677,54 +817,94 @@ function rememberScrollPosition() {
   }
 }
 
-function saveAndSelectTemplate() {
-  onSaveTemplate()
+/**
+ * Save current changes and continue with the pending action.
+ */
+function saveAndSelectWorkout() {
+  const workout = pendingWorkout.value
+  const duplicateTarget = pendingDuplicateWorkout.value
 
-  const template = pendingTemplate.value
+  if (workoutBuilderStore.workoutId) {
+    const workoutData = getWorkoutData()
 
-  pendingTemplate.value = null
+    workoutsStore.updateWorkout({
+      id: workoutBuilderStore.workoutId,
+      ...workoutData
+    })
+  } else {
+    saveWorkoutAsNew()
+  }
+
+  pendingWorkout.value = null
+  pendingDuplicateWorkout.value = null
   showUnsavedChangesDialog.value = false
 
-  if (template) {
-    editTemplate(template)
+  if (workout) {
+    editWorkout(workout)
+    return
+  }
+
+  if (duplicateTarget) {
+    duplicateAndEditWorkout(duplicateTarget)
   }
 }
 
-function discardAndSelectTemplate() {
-  const template = pendingTemplate.value
+/**
+ * Discard current changes and continue with the pending action.
+ */
+function discardAndSelectWorkout() {
+  const workout = pendingWorkout.value
+  const duplicateTarget = pendingDuplicateWorkout.value
 
-  pendingTemplate.value = null
+  pendingWorkout.value = null
+  pendingDuplicateWorkout.value = null
   showUnsavedChangesDialog.value = false
 
-  if (template) {
-    editTemplate(template)
+  if (workout) {
+    editWorkout(workout)
+    return
+  }
+
+  if (duplicateTarget) {
+    duplicateAndEditWorkout(duplicateTarget)
   }
 }
 
-function cancelSelectTemplate() {
-  pendingTemplate.value = null
+/**
+ * Cancel the pending workout action.
+ */
+function cancelSelectWorkout() {
+  pendingWorkout.value = null
+  pendingDuplicateWorkout.value = null
   showUnsavedChangesDialog.value = false
 }
 
-function selectTemplate(template) {
+/**
+ * Select a workout.
+ */
+function selectWorkout(workout) {
+  if (workout.id === workoutBuilderStore.workoutId) {
+    return
+  }
+
   if (workoutBuilderStore.hasUnsavedChanges) {
-    pendingTemplate.value = template
+    pendingWorkout.value = workout
     showUnsavedChangesDialog.value = true
     return
   }
 
-  editTemplate(template)
+  editWorkout(workout)
 }
 
-function editTemplate(template) {
+function editWorkout(workout) {
   stopVideoTracking()
   trackedRepetition.value = null
 
-  workoutBuilderStore.setWorkoutId(template.id)
-  workoutBuilderStore.setWorkoutName(template.name)
+  workoutBuilderStore.setWorkoutId(workout.id)
+  workoutBuilderStore.setWorkoutName(workout.name)
 
   workoutBuilderStore.setPlaylist(
-    template.playlist.map(video => ({
+    workout.playlist.map(video => ({
       ...video,
       id: crypto.randomUUID()
     }))
@@ -738,29 +918,66 @@ function editTemplate(template) {
 
   activePlaylistItemId.value = firstVideo?.id ?? null
   activeVideoId.value = firstVideo?.youtubeId ?? null
-
+  playbackRate.value = firstVideo?.playbackRate ?? 1
   currentRepetition.value = 1
 
   if (activeVideoId.value && youtubePlayer) {
-    const video = workoutBuilderStore.playlist[0]
-
-    playbackRate.value = video.playbackRate ?? 1
-
     youtubePlayer.cueVideoById(activeVideoId.value)
     youtubePlayer.setPlaybackRate(playbackRate.value)
   }
 }
 
-function duplicateTemplate(template) {
-  workoutTemplatesStore.duplicateTemplate(template)
+/**
+ * Duplicate a workout.
+ */
+function duplicateWorkout(workout) {
+  if (workoutBuilderStore.hasUnsavedChanges) {
+    pendingDuplicateWorkout.value = workout
+    showUnsavedChangesDialog.value = true
+    return
+  }
 
-  const newTemplate =
-    workoutTemplatesStore.templates.at(-1)
-
-  editTemplate(newTemplate)
+  duplicateAndEditWorkout(workout)
 }
 
+/**
+ * Duplicate a workout and open the created copy.
+ */
+function duplicateAndEditWorkout(workout) {
+  workoutsStore.duplicateWorkout(workout)
+
+  const newWorkout =
+    workoutsStore.workouts.at(-1)
+
+  editWorkout(newWorkout)
+}
+
+/**
+ * Start a new workout.
+ *
+ * Ask for confirmation when the current workout contains unsaved changes.
+ */
 function newWorkout() {
+  if (workoutBuilderStore.hasUnsavedChanges) {
+    showNewWorkoutDialog.value = true
+    return
+  }
+
+  resetBuilder()
+}
+
+/**
+ * Discard current changes and start a new workout.
+ */
+function confirmNewWorkout() {
+  showNewWorkoutDialog.value = false
+  resetBuilder()
+}
+
+/**
+ * Reset the current workout builder state.
+ */
+function resetBuilder() {
   workoutBuilderStore.newWorkout()
 
   activePlaylistItemId.value = null
@@ -774,16 +991,77 @@ function newWorkout() {
   stopVideoTracking()
 }
 
-function deleteTemplate(id) {
-  workoutTemplatesStore.deleteTemplate(id)
+/**
+ * region DELETE WORKOUT
+ */
+
+/**
+ * Delete a workout.
+ * The currently active workout requires confirmation.
+ */
+function deleteWorkout(id) {
+  if (id === workoutBuilderStore.workoutId) {
+    pendingDeleteWorkoutId.value = id
+    showDeleteWorkoutDialog.value = true
+    return
+  }
+
+  workoutsStore.deleteWorkout(id)
 }
 
-function onSaveTemplate() {
+/**
+ * Confirm deletion of the currently active workout.
+ */
+function confirmDeleteWorkout() {
+  const id = pendingDeleteWorkoutId.value
+
+  if (!id) {
+    return
+  }
+
+  workoutsStore.deleteWorkout(id)
+
+  pendingDeleteWorkoutId.value = null
+  showDeleteWorkoutDialog.value = false
+
+  resetBuilder()
+}
+
+/**
+ * Cancel deletion of the currently active workout.
+ */
+function cancelDeleteWorkout() {
+  pendingDeleteWorkoutId.value = null
+  showDeleteWorkoutDialog.value = false
+}
+
+/**
+ * endregion
+ */
+
+/**
+ * Open the save dialog or save a new workout directly.
+ */
+function onSaveWorkout() {
   if (!workoutBuilderStore.workoutName?.trim()) {
     return
   }
 
-  const templateData = {
+  // Existing workout → ask how to save
+  if (workoutBuilderStore.workoutId) {
+    showSaveWorkoutDialog.value = true
+    return
+  }
+
+  // New workout → create workout directly
+  saveWorkoutAsNew()
+}
+
+/**
+ * Create the data object used for saving a workout.
+ */
+function getWorkoutData() {
+  return {
     name: workoutBuilderStore.workoutName.trim(),
     description: '',
     playlist: videoPlaylist.value.map(video => ({
@@ -796,30 +1074,46 @@ function onSaveTemplate() {
       repetitions: video.repetitions ?? 1
     }))
   }
+}
 
-  // Existing template → update
-  if (workoutBuilderStore.workoutId) {
-    workoutTemplatesStore.updateTemplate({
-      id: workoutBuilderStore.workoutId,
-      ...templateData
-    })
+/**
+ * Save the current workout as a new workout.
+ */
+function saveWorkoutAsNew() {
+  showSaveWorkoutDialog.value = false
 
-    workoutBuilderStore.createSnapshot()
+  const workoutData = getWorkoutData()
 
-    console.log('Template updated:', workoutBuilderStore.workoutId)
-    return
-  }
+  workoutsStore.addWorkout(workoutData)
 
-  // New template → create
-  workoutTemplatesStore.addTemplate(templateData)
+  const newWorkout =
+    workoutsStore.workouts.at(-1)
 
-  const newTemplate =
-    workoutTemplatesStore.templates.at(-1)
-
-  workoutBuilderStore.setWorkoutId(newTemplate.id)
+  workoutBuilderStore.setWorkoutId(newWorkout.id)
   workoutBuilderStore.createSnapshot()
+}
 
-  console.log('Template created:', newTemplate.id)
+/**
+ * Overwrite the currently selected workout.
+ */
+function overwriteWorkout() {
+  showSaveWorkoutDialog.value = false
+
+  const workoutData = getWorkoutData()
+
+  workoutsStore.updateWorkout({
+    id: workoutBuilderStore.workoutId,
+    ...workoutData
+  })
+
+  workoutBuilderStore.createSnapshot()
+}
+
+/**
+ * Cancel the save operation.
+ */
+function cancelSaveWorkout() {
+  showSaveWorkoutDialog.value = false
 }
 
 function normalizeRepetitions(value) {
@@ -907,35 +1201,27 @@ function onYouTubePlayerStateChange(event) {
 }
 
 /**
- * Tracks the active video once 80% of the video has been watched.
+ * Tracks the active video once 75% of the video has been watched.
  */
 function trackVideoProgress() {
-  // Gibt es überhaupt einen Player und ein aktives Playlist-Video?
   if (!youtubePlayer || !activePlaylistItemId.value) {
     return
   }
 
-  //
   if (trackedRepetition.value === currentRepetition.value) {
     return
   }
 
-  // Wie lang ist das Video?
   const duration = youtubePlayer.getDuration() // Video Länge
 
-  // Wo sind wir gerade?
-  const currentTime = youtubePlayer.getCurrentTime()
+  if (duration <= 0) {
+    return
+  }
 
-  // Ist mindestens 80 % erreicht?
+  const currentTime = youtubePlayer.getCurrentTime()
   const progress = currentTime / duration
 
-  console.log(progress, currentTime, duration)
-
   if (progress >= 0.75) {
-
-    console.log("progress >= 0.75")
-
-    // Finde das aktuell aktive Video in der Playlist
     const video = videoPlaylist.value.find(
       video => video.id === activePlaylistItemId.value
     )
@@ -943,14 +1229,10 @@ function trackVideoProgress() {
     if (!video) {
       return
     }
-    console.log("video track to store !")
 
-
-    // Tracke dieses Video
     storeWorkoutStatistics.trackVideo(video)
     trackedRepetition.value = currentRepetition.value
 
-    // 7. Stoppe danach das Tracking
     stopVideoTracking()
   }
 }
@@ -961,8 +1243,6 @@ function trackVideoProgress() {
 function startVideoTracking() {
   stopVideoTracking()
 
-  console.log('START TRACKING')
-
   videoTrackingInterval = setInterval(() => {
     trackVideoProgress()
   }, 1000)
@@ -972,7 +1252,6 @@ function startVideoTracking() {
  * Stops tracking the current video's playback progress.
  */
 function stopVideoTracking() {
-  console.log('STOP TRACKING')
   if (videoTrackingInterval) {
     clearInterval(videoTrackingInterval)
     videoTrackingInterval = null
@@ -990,11 +1269,16 @@ function cloneVideo(element) {
 function onLibraryVideoAdded(event) {
   const video = videoPlaylist.value[event.newIndex]
 
-  if (video?.libraryId) {
-    storeVideoLibrary.markVideoAsUsed(video.libraryId)
-
-    delete video.libraryId
+  if (!video?.libraryId) {
+    return
   }
+
+  storeVideoLibrary.markVideoAsUsed(video.libraryId)
+
+  workoutBuilderStore.removeVideoProperty(
+    video.id,
+    'libraryId'
+  )
 }
 
 /**
@@ -1016,8 +1300,8 @@ function onRowClickEvent(row) {
   playbackRate.value = row.playbackRate ?? 1
   currentRepetition.value = 1
 
-  youtubePlayer.loadVideoById(row.youtubeId)
-  youtubePlayer.setPlaybackRate(playbackRate.value)
+  youtubePlayer?.loadVideoById(row.youtubeId)
+  youtubePlayer?.setPlaybackRate(playbackRate.value)
 }
 
 function playNextVideo() {
@@ -1065,7 +1349,7 @@ function playNextVideo() {
   }
 }
 
-// region FUNCTIONS
+// endregion FUNCTIONS
 
 // region HELPER FUNCTIONS
 function repetitionWidth(value) {
@@ -1095,6 +1379,18 @@ function repetitionWidth(value) {
   flex: 0 0 auto;
 }
 
+.filter-type {
+  min-width: 150px;
+  max-width: 220px;
+}
+
+.filter-selected-types {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (min-width: 768px) {
   .filters {
     justify-content: flex-end;
@@ -1112,7 +1408,7 @@ function repetitionWidth(value) {
   }
 }
 
-.active-template {
+.active-workout {
   border-left: 3px solid var(--q-primary);
 }
 
@@ -1306,11 +1602,6 @@ function repetitionWidth(value) {
     display: none;
   }
 
-  .video-header {
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-  }
-
   .video-text {
     margin-left: 0 !important;
   }
@@ -1336,11 +1627,6 @@ function repetitionWidth(value) {
 }
 
 @media (max-width: 767px) {
-  .library-video-header {
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-  }
-
   .library-video-text {
     margin-left: 0 !important;
   }

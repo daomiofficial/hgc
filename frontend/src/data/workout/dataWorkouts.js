@@ -1,4 +1,4 @@
-export const dataWorkoutTemplates = [
+export const dataWorkouts = [
   {
     name: 'Morning Flow',
     description: '',

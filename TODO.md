@@ -3,7 +3,7 @@
 ## Important Notes
 
 - Workout Builder needs *instructional dialog*:
-- Idea: Build Workout Playlist & Save Templates (+ use your own videos)
+- Idea: Build Workout Playlist & Save Workouts (+ use your own videos)
 - lock button = lock/unlock playlist
 - added videos are saved in cache (deleted when cache deleted)
 - "connect folder" - chrome/edge -> uses direct connection
@@ -76,21 +76,25 @@
 >>  - [X] video library type filter multiple option logic
 >>  - [X] rlg settings fix
 >
+>> 27.09.2026
+>>  - [X] fix: delete button in quests module bubbling
+>>  - [X] changed all storeConfig.darkModeActive to $q.dark.isActive
+>>  - [X] changed settings button design in RLG
+>>  - [X] fix: "new", "save", "duplicate" & "delete" logic & dialogs for workouts list fixed
+>>  - [X] fix: added video library filter to workout builder - videos showing again
 
 Bugfixes
-   - [ ] delete button in rlg todo is too small or not working because it needs double tap = then sometimes i delete 2 entries, not good! bei "locked" -> kein delete anzeigen
-   - [ ] website nutzt neue version auf handy nicht (why not?)
-   - [ ] auf handy library in workout builder gone nachdem ich daten eingepflegt habe (vermutlich datenmodell kaputt gegangen)
-   - [ ] template "new" button, sollte nicht einfach das workout löschen = mindestens dialog zur abfrage!
-   - [ ] template "save" dialog (save as new or overwrite) funktioniert nicht
-
-
+   - [ ] workout does not reference video library, instead copies oject (new links/data not copied / connected)
 
    - [ ] add file system access api not available fallback (webdirectory) (siehe unten)
    - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed)
 
 Features
+   - [ ] new filter option "length"
+   - [ ] new filter options "ascending", "descending"
+   - [ ] new filter options tags
    - [ ] reps ausblenden nach 4000ms wie fullscreen button wenn video länger als 30s
+   - [ ] reps komplett ausblenden wenn nur 1 rep?
    - [ ] "Eine Landkarte für den Frieden" (based on SkillTree / Map mit Nodes (wie Mario stage 1 - 99 -> goal Weltfrieden "Weg zum Weltfrieden / Der Piratenkönig", zwischenpunkte: Ressourcenverbrauch:Ressourcenwiederherstellung 1:1, Lokale Gemeinschaft, Globale Gemeinschaft, Mehr Ressourcen als Verbrauch 2:1+ (später hierfür Anzeigetool), Kapitalismus überwunden, usw.) Als Background Image eine One Piece Map! man startet unten EIngang der grand line, ganz oben ist "Weltfrieden" beim One Piece)
    - [ ] new tool: music tool oben in header rechts "music symbol" -> benutzt "category: music" und man kann musik abspielen die im Hintergrund läuft auf allen pages! -> wenn man ein videoplayer startet soll die musik ausgehen.
 
@@ -181,10 +185,10 @@ DATEN PERSISTENZ REWORK:
 * [ ] Beziehungen zwischen Tabellen definieren
 * [ ] User-ID mit den jeweiligen Daten verknüpfen
 * [ ] Supabase RLS Policies erstellen
-* [ ] Workout Templates in Supabase speichern
-* [ ] Workout Templates aus Supabase laden
-* [ ] Änderungen an Workout Templates synchronisieren
-* [ ] Löschen von Workout Templates synchronisieren
+* [ ] Workouts in Supabase speichern
+* [ ] Workouts aus Supabase laden
+* [ ] Änderungen an Workouts synchronisieren
+* [ ] Löschen von Workouts synchronisieren
 
 ---
 
