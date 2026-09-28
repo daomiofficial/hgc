@@ -76,7 +76,7 @@
 >>  - [X] video library type filter multiple option logic
 >>  - [X] rlg settings fix
 >
->> 27.09.2026
+>> 27.09.2026 — großer RLG/HGC-System-Tag
 >>  - [X] fix: delete button in quests module bubbling
 >>  - [X] changed all storeConfig.darkModeActive to $q.dark.isActive
 >>  - [X] changed settings button design in RLG
@@ -84,6 +84,8 @@
 >>  - [X] fix: added video library filter to workout builder - videos showing again
 >>  - [X] feat: implemented videoPlayer component in workoutBuilder (cleaned up)
 >>  - [X] reps komplett ausblenden wenn nur 1 rep und ausblenden wie fullscreen bei video über 60 sec
+>>  - [X] new page: worldPeaceMap introduced!!! <3
+>>  - [X] feat: quests module & bar module overhaul
 
 Bugfixes
    - [ ] workout does not reference video library, instead copies oject (new links/data not copied / connected)
@@ -98,6 +100,52 @@ Features
    - [ ] new filter options tags
    - [ ] "Eine Landkarte für den Frieden" (based on SkillTree / Map mit Nodes (wie Mario stage 1 - 99 -> goal Weltfrieden "Weg zum Weltfrieden / Der Piratenkönig", zwischenpunkte: Ressourcenverbrauch:Ressourcenwiederherstellung 1:1, Lokale Gemeinschaft, Globale Gemeinschaft, Mehr Ressourcen als Verbrauch 2:1+ (später hierfür Anzeigetool), Kapitalismus überwunden, usw.) Als Background Image eine One Piece Map! man startet unten EIngang der grand line, ganz oben ist "Weltfrieden" beim One Piece)
    - [ ] new tool: music tool oben in header rechts "music symbol" -> benutzt "category: music" und man kann musik abspielen die im Hintergrund läuft auf allen pages! -> wenn man ein videoplayer startet soll die musik ausgehen.
+
+---
+
+DATA MIGRATION TO SUPABASE:
+
+Tag 1: localStorage → IndexedDB
+- IndexedDB-Struktur festlegen 
+- bisherigen LocalStorage ersetzen 
+- Laden/Speichern/Delete umstellen 
+- bestehende Daten migrieren 
+- testen: Reload, Offline, mehrere Module
+- 
+Ergebnis: 👉 HGC läuft wieder wie vorher, nur mit IndexedDB.
+
+Tag 2: Auth
+- Supabase Auth einrichten
+- Login/Logout
+- Session erkennen/wiederherstellen
+- User-ID verfügbar machen
+- ggf. Registrierung/Passwort-Reset später
+- 
+-> Noch keine Daten-Synchronisation.
+
+Ergebnis: 👉 HGC weiß: „Dieser Benutzer ist User X.“
+
+Tag 3: IndexedDB ↔ Supabase
+- lokale Daten nach Supabase pushen
+- Supabase-Daten lokal holen
+- Initial Sync
+- Änderungen erkennen
+- Offline-Änderungen später übertragen
+- grundlegendes Konfliktverhalten
+
+Ergebnis: 👉 Offline arbeiten + bei Internet synchronisieren.
+
+Tag 4: Migration / Stabilisierung
+- alle Module überprüfen 
+- alte LocalStorage-Zugriffe entfernen 
+- Fehler aus der Migration beseitigen 
+- Delete/Create/Duplicate testen 
+- Offline → Online testen 
+- Reload testen 
+- ggf. mehrere Geräte testen 
+- alte Datenstruktur aufräumen
+- 
+Ergebnis: 👉 „Das neue System ist jetzt der normale HGC.“
 
 ---
 

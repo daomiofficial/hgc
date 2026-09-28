@@ -1,0 +1,46 @@
+{
+  "name": "Benjamin's Freedom Flow (Qi Gong - WHM - One Piece Outro)",
+  "description": "",
+  "playlist": [
+    {
+      "name": "Shaolin Qi Gong · Ba Duan Jin",
+      "type": "video",
+      "category": "Qi Gong",
+      "youtubeId": "UpN3AcXLSSk",
+      "playbackRate": 1,
+      "repetitions": 1
+    },
+    {
+      "name": "WHM - Guided Wim Hof Method Breathing",
+      "type": "short",
+      "category": "Breathwork",
+      "youtubeId": "tybOi4hjZFQ",
+      "playbackRate": 1,
+      "repetitions": 1
+    },
+    {
+      "name": "One Piece OST: Shizuka na Ikari - Amiudake",
+      "type": "short",
+      "category": "Music",
+      "youtubeId": "S3AHGkkeOTc",
+      "playbackRate": 1,
+      "repetitions": 1
+    },
+    {
+      "name": "One Piece OST: Bet Your Life on it",
+      "type": "short",
+      "category": "Music",
+      "youtubeId": "s78E4XiECZg",
+      "playbackRate": 1,
+      "repetitions": 1
+    },
+    {
+      "name": "One piece Ost - Nakama no Shirushi da!",
+      "type": "short",
+      "category": "Music",
+      "youtubeId": "QxztIKy52mM",
+      "playbackRate": 1,
+      "repetitions": 1
+    }
+  ]
+}

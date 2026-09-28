@@ -39,12 +39,20 @@ export const useStoreWorkouts = defineStore(
       },
 
       addWorkout(workout) {
-        this.workouts.push({
+        const newWorkout = {
           ...workout,
-          id: crypto.randomUUID()
-        })
+          id: crypto.randomUUID(),
+          playlist: workout.playlist.map(video => ({
+            ...video,
+            id: crypto.randomUUID()
+          }))
+        }
+
+        this.workouts.push(newWorkout)
 
         this.saveToStorage()
+
+        return newWorkout
       },
 
       duplicateWorkout(workout) {

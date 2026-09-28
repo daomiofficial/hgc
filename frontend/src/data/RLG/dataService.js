@@ -159,6 +159,16 @@ const dummyData = {
     }]
   },
 
+  bar: {
+    type: 'bar',
+    id: crypto.randomUUID(),
+    data: [{
+      title: "Mana",
+      barValue: 58,
+      barColor: "#195169ff"
+    }]
+  },
+
   inventory: {
     type: 'inventory',
     id: crypto.randomUUID(),

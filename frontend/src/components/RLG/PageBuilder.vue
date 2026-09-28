@@ -37,7 +37,8 @@ onMounted(() => {
   if (!rlgPagesStore.moduleLayout) {
     rlgPagesStore.moduleLayout = [
       dummyData.quests,
-      dummyData.dailies
+      dummyData.dailies,
+      dummyData.bar
       // dummyData.inventory
     ]
   }
