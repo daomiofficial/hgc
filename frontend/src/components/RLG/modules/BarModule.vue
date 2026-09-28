@@ -3,43 +3,37 @@
     class="rlg-module"
     :square="windowWidth < contentMaxWidth"
   >
-    <!-- SECTION: Header -->
-    <q-card-section class="row text-left">
-      <q-space/>
+    <!-- SECTION: Bar -->
+    <q-card-section class="row items-center q-py-sm">
+      <div
+        class="h-2 q-px-sm"
+        :style="'font-size:' + rlgSettingsStore.moduleTitleSize + 'px'"
+      >
+        {{ modelData.title }}
+      </div>
 
-      <!-- Button: Settings -->
+      <!-- BAR -->
+      <q-slider
+        class="col rlg-bar"
+        :style="{ '--bar-color': modelData.barColor }"
+        thumb-size="0px"
+        track-size="30px"
+        v-model="modelData.barValue"
+        label-always
+        :label-value="modelData.title + ': ' + modelData.barValue + '%'"
+      />
+
+      <!-- SETTINGS BUTTON -->
       <q-btn
         flat
         round
-        class="toolbar-btn"
+        class="toolbar-btn q-ml-sm"
         :dense="rlgSettingsStore.modulesDense"
         icon="settings"
         @click="openDialog.settings = true"
       >
         <q-tooltip :delay="500">{{ $t('global.label.settings') }}</q-tooltip>
       </q-btn>
-    </q-card-section>
-
-    <!-- SECTION: Bars -->
-    <q-card-section>
-      <div class="row">
-        <div
-          class="h-2 q-px-sm q-my-auto"
-          :style="'font-size:' + rlgSettingsStore.moduleTitleSize + 'px'">
-          {{ modelData.title }}
-        </div>
-
-        <q-slider
-          class="col rlg-bar"
-          color="primary"
-          thumb-size="0px"
-          track-size="30px"
-          v-model="modelData.barValue"
-          label-always
-          :label-value="modelData.title + ': ' + modelData.barValue + '%'"
-        >
-        </q-slider>
-      </div>
     </q-card-section>
   </q-card>
 
@@ -50,6 +44,17 @@
       <div class="row q-ml-md q-my-sm q-mr-sm">
         <div class="h-2">{{ $t('global.label.settings') }}</div>
       </div>
+
+      <q-card-section>
+        <color-input-field
+          class="col-12 q-mr-sm q-mt-sm"
+          style="max-width: 350px"
+          label="bar color"
+          :dense="rlgSettingsStore.dense"
+          :modelValue="modelData.barColor"
+          @update:model-value="(color) => updateBarColor(color)"
+        />
+      </q-card-section>
     </q-card>
   </q-dialog>
 </template>
@@ -57,6 +62,8 @@
 <script setup>
 import {onMounted, reactive, ref, watch} from 'vue'
 import {debounce} from 'quasar'
+
+import ColorInputField from "@/components/general/ColorInputField.vue";
 
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
 import {useRLGPagesStore} from "@/stores/RLG/page-store";
@@ -119,18 +126,42 @@ watch(() => modelData.value.barValue, () => {
 })
 
 // endregion
+
+// region FUNCTIONS
+function updateBarColor(color) {
+  modelData.value.barColor = color
+
+  for (const entry of rlgPagesStore.moduleLayout) {
+    if (entry.id === props.id) {
+      entry.data[0].barColor = color
+      rlgPagesStore.setLocalStorage()
+    }
+  }
+}
+
+// endregion
 </script>
 
 <style lang="scss">
 .rlg-bar {
-  :deep(.q-slider__track-container) {
-    background: rgba(0, 0, 0, 0.15);
-  }
+  --bar-track: color-mix(in srgb, var(--bar-color) 30%, transparent);
+  --bar-highlight: color-mix(in srgb, var(--bar-color) 80%, white 20%);
 }
 
-.body--dark .rlg-bar {
-  :deep(.q-slider__track-container) {
-    background: rgba(255, 255, 255, 0.12);
-  }
+.rlg-bar .q-slider__selection {
+  background-color: var(--bar-color) !important; // silder color
+}
+
+.rlg-bar .q-slider__thumb {
+  background-color: var(--bar-highlight) !important; // thumb color
+}
+
+.rlg-bar .q-slider__label {
+  color: var(--bar-highlight) !important; // label color
+}
+
+.rlg-bar .q-slider__track {
+  color: var(--bar-highlight) !important; // arrow color
+  background-color: var(--bar-track) !important; // track color
 }
 </style>

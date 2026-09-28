@@ -48,94 +48,92 @@
 
     <!-- SECTION: Quest Log -->
     <q-card-section>
-      <q-list
-        :dense="rlgSettingsStore.dense"
+      <div
         style="border-width: 3px; border-style: dashed; border-radius: 0.2em;"
         :style="'border-color: ' + borderColor + ';'"
       >
         <!-- Quests -->
         <VueDraggable
-          v-model="modelData.quests"
-          @start="drag = true"
-          @end="drag = false"
+          v-model="quests"
           :disabled="!enableDrag"
         >
-          <!-- single row (one quest) -->
-          <q-item
-            v-for="element in modelData.quests"
-            :key="element.id"
-            clickable
-            dense
-            :style="element.checked ? 'opacity: 50%' : ''"
-            @click="onClick(element)"
-            @contextmenu="editQuest(element.id, $event)"
-          >
-            <div class="row full-width">
-              <!-- Checkbox or Value Input -->
-              <div class="text-left row">
-                <div v-if="element.valueInputActive" class="inputFieldContainer">
-                  <q-input
-                    dense readonly borderless
-                    input-class="text-primary text-center"
-                    class="inputField"
-                    style="max-width: 30px"
-                    type="number"
-                    v-model="element.value"
-                    @change="onClick(element)"
-                  />
+            <!-- single row (one quest) -->
+            <q-item
+              v-for="element in quests"
+              :key="element.id"
+              clickable
+              dense
+              :style="element.checked ? 'opacity: 50%' : ''"
+              @click="onClick(element)"
+              @contextmenu="editQuest(element.id, $event)"
+            >
+              <div class="row full-width">
+                <!-- Checkbox or Value Input -->
+                <div class="text-left row">
+                  <div v-if="element.valueInputActive" class="inputFieldContainer">
+                    <q-input
+                      dense readonly borderless
+                      input-class="text-primary text-center"
+                      class="inputField"
+                      style="max-width: 30px"
+                      type="number"
+                      v-model="element.value"
+                      @change="onClick(element)"
+                    />
+                  </div>
+
+                  <div v-else>
+                    <q-checkbox v-model="element.checked" @click="onClick(element, true)"/>
+                  </div>
                 </div>
 
-                <div v-else>
-                  <q-checkbox v-model="element.checked" @click="onClick(element, true)"/>
+                <!-- (if valueInputActive → counter popup on click) -->
+                <counter-popup v-if="element.valueInputActive" :value="element.value"
+                               @update:value="(value) => { element.value = value; onClick(element) }"/>
+
+                <!-- Title & Description -->
+                <q-item-section class="col quest-text">
+                  <div class="quest-title">
+                    {{ element.name }}
+                  </div>
+
+                  <div
+                    v-if="element.description"
+                    class="quest-description text-grey-6"
+                  >
+                    {{ element.description }}
+                  </div>
+                </q-item-section>
+
+                <q-space/>
+
+                <!-- BUTTON: Delete Quest -->
+                <div v-if="enableDrag" class="text-right q-my-auto">
+                  <q-btn
+                    flat
+                    round
+                    class="toolbar-btn"
+                    size="sm"
+                    icon="delete"
+                    @pointerdown.stop
+                    @click.stop="deleteQuest(element.id)"
+                  >
+                    <q-tooltip :delay="500">{{ $t('global.label.delete') }}</q-tooltip>
+                  </q-btn>
                 </div>
+
               </div>
-
-              <!-- (if valueInputActive → counter popup on click) -->
-              <counter-popup v-if="element.valueInputActive" :value="element.value"
-                             @update:value="(value) => { element.value = value; onClick(element) }"/>
-
-              <!-- Title -->
-              <q-item-section class="col" style="
-                  display: -webkit-box;
-                  -webkit-line-clamp: 2;
-                  -webkit-box-orient: vertical;
-                  overflow: hidden;
-                  text-overflow: ellipsis;
-                  margin-top: auto;
-                  margin-bottom: auto;
-                ">
-                {{ element.name }}
-              </q-item-section>
-
-              <q-space/>
-
-              <!-- BUTTON: Delete Quest -->
-              <div v-if="enableDrag" class="text-right q-my-auto">
-                <q-btn
-                  flat
-                  round
-                  class="toolbar-btn"
-                  size="sm"
-                  icon="delete"
-                  @pointerdown.stop
-                  @click.stop="deleteQuest(element.id)"
-                >
-                  <q-tooltip :delay="500">{{ $t('global.label.delete') }}</q-tooltip>
-                </q-btn>
-              </div>
-
-            </div>
-            <!--<q-tooltip :delay="500" :offset="[0,5]" v-if="element.description">-->
-            <!--  {{ element.description }}-->
-            <!--</q-tooltip>-->
-          </q-item>
+              <!--<q-tooltip :delay="500" :offset="[0,5]" v-if="element.description">-->
+              <!--  {{ element.description }}-->
+              <!--</q-tooltip>-->
+            </q-item>
         </VueDraggable>
 
         <!-- Button: Add New Quest -->
         <q-btn class="full-width q-pa-none toolbar-btn" dense flat label="+" @click="addQuest">
           <q-tooltip :delay="500">{{ $t('RLGPage.quest.create') }}</q-tooltip>
         </q-btn>
-      </q-list>
+      </div>
     </q-card-section>
   </q-card>
 
@@ -193,7 +191,7 @@
 <script setup>
 import {onMounted, reactive, ref, watch} from 'vue'
 import {debounce, getCssVar} from 'quasar'
-import {VueDraggable} from 'vue-draggable-plus'
+import {VueDraggable} from "vue-draggable-plus";
 
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
 import {useRLGPagesStore} from "@/stores/RLG/page-store";
@@ -202,6 +200,7 @@ import {getNewQuest} from "@/data/RLG/dataService";
 import CounterPopup from "@/components/RLG/modules/assets/CounterPopup.vue";
 import InputDialog from "@/components/general/InputDialog.vue";
 import {contentMaxWidth} from "@/utils/layoutUtils";
+import {copyObject} from "@/data/RLG/dataUtils";
 
 const props = defineProps({
   id: {
@@ -223,12 +222,11 @@ const openDialog = reactive({
 })
 
 const enableDrag = ref(false)
-const drag = ref(false)
 const borderColor = ref('')
 const windowWidth = ref(window.innerWidth)
 
 const modelData = ref({})
-
+const quests = ref([])
 const questData = ref(getNewQuest())
 
 // endregion
@@ -242,6 +240,7 @@ onMounted(() => {
   for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       modelData.value = entry.data[0]
+      quests.value = [...(modelData.value.quests || [])]
     }
   }
 
@@ -294,7 +293,14 @@ function addQuest() {
  */
 function editQuest(id, event) {
   event.preventDefault() // prevent browser context menu on right click
-  questData.value = modelData.value.quests.filter(obj => obj.id === id)[0]
+
+  const quest = quests.value.find(obj => obj.id === id)
+
+  if (!quest) {
+    return
+  }
+
+  questData.value = copyObject(quest)
   openDialog.editQuest = true
 }
 
@@ -302,9 +308,14 @@ function editQuest(id, event) {
  * Process run, when a quest is saved
  */
 function saveQuest() {
-  // if id doesn't exist yet, push new quest
-  if (modelData.value.quests.filter(obj => obj.id === questData.value.id).length === 0) {
-    modelData.value.quests.push(questData.value)
+  const index = quests.value.findIndex(
+    obj => obj.id === questData.value.id
+  )
+
+  if (index === -1) {
+    quests.value.push(questData.value)
+  } else {
+    quests.value[index] = questData.value
   }
 
   resetQuestMask()
@@ -319,7 +330,7 @@ function deleteQuest(id) {
     return
   }
 
-  modelData.value.quests = modelData.value.quests.filter(obj => obj.id !== id)
+  quests.value = quests.value.filter(obj => obj.id !== id)
   updateLocalStorage()
 }
 
@@ -327,7 +338,7 @@ function deleteQuest(id) {
  * Delete all quests in quest log
  */
 function deleteAllQuests() {
-  modelData.value.quests = []
+  quests.value = []
   updateLocalStorage()
 }
 
@@ -340,7 +351,7 @@ function deleteAllQuests() {
 function updateLocalStorage() {
   for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
-      entry.data[0] = modelData.value
+      entry.data[0].quests = quests.value
       rlgPagesStore.setLocalStorage()
     }
   }
@@ -355,3 +366,29 @@ function resetQuestMask() {
 
 // endregion
 </script>
+
+<style lang="scss">
+.quest-text {
+  min-width: 0;
+}
+
+.quest-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  //margin-top: auto;
+  //margin-bottom: auto;
+}
+
+.quest-description {
+  margin-top: 1px;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

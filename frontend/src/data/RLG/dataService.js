@@ -33,40 +33,40 @@ function getCurrentWeekDate(dayOffset) {
 }
 
 // >>> DUMMY DAILY QUESTS <<<
-const monday = getCurrentWeekDate(0)
 const wednesday = getCurrentWeekDate(2)
+const thursday = getCurrentWeekDate(3)
 const friday = getCurrentWeekDate(4)
 
 const dummyDailyQuests = [
   {
-    id: 0,
-    name: 'Example',
-    description: 'This is an example description, like for quests.',
+    id: crypto.randomUUID(),
+    name: 'Morning Routine (7×/week)',
+    description: 'Choose something small you want to do every day.',
     weeklyTarget: 7,
     valueInputActive: false,
     valueType: '',
     completedDates: [
-      monday,
       wednesday,
+      thursday,
       friday
     ],
     values: {}
   },
   {
-    id: 1,
-    name: 'Example - Jog',
-    description: 'You can also add custom values to every day!',
+    id: crypto.randomUUID,
+    name: 'Jog (20 km/week)',
+    description: 'Dailies can also track values like kilometers, minutes or repetitions.',
     weeklyTarget: 20,
     valueInputActive: true,
     valueType: 'KM',
     completedDates: [
-      monday,
       wednesday,
+      thursday,
       friday
     ],
     values: {
-      [monday]: 3,
-      [wednesday]: 7,
+      [wednesday]: 3,
+      [thursday]: 7,
       [friday]: 5
     }
   }
@@ -74,7 +74,7 @@ const dummyDailyQuests = [
 
 // >>> VARIABLES <<<
 const newQuest = {
-  id: 0,
+  id: crypto.randomUUID(),
   name: '',
   description: '',
   checked: false,
@@ -83,7 +83,7 @@ const newQuest = {
 }
 
 const newDaily = {
-  id: 0,
+  id: crypto.randomUUID(),
   name: '',
   description: '',
   weeklyTarget: 7,
@@ -94,7 +94,7 @@ const newDaily = {
 }
 
 const newNote = {
-  id: 0,
+  id: crypto.randomUUID(),
   title: '',
   note: null
 }
@@ -102,18 +102,47 @@ const newNote = {
 const dummyData = {
   quests: {
     type: 'quests',
-    id: 0,
+    id: crypto.randomUUID(),
     data: [{
       title: 'Quest Log',
       quests: [
         {
-          id: 0,
+          id: crypto.randomUUID(),
           checked: false,
-          name: 'Example (right click / touch hold)',
-          description: 'This is the quest description, for further information.'
-            +
-            '\n\n' +
-            '(Delete the quest via the button)',
+          name: 'Quest - Take 30 seconds to understand the RLG tool -> click to complete',
+          description: 'A quest is a one-time task you want to complete.',
+          valueInputActive: false,
+          value: 0
+        },
+        {
+          id: crypto.randomUUID(),
+          checked: false,
+          name: 'Quest - Create your first quest',
+          description: 'Use the "+" button to create your own quest.',
+          valueInputActive: false,
+          value: 0
+        },
+        {
+          id: crypto.randomUUID(),
+          checked: false,
+          name: 'Quest - Edit a quest',
+          description: 'Right-click or touch and hold to edit.',
+          valueInputActive: false,
+          value: 0
+        },
+        {
+          id: crypto.randomUUID(),
+          checked: false,
+          name: 'Reorder your quests',
+          description: 'Unlock sorting with the lock button, then drag to reorder.',
+          valueInputActive: false,
+          value: 0
+        },
+        {
+          id: crypto.randomUUID(),
+          checked: false,
+          name: 'Clean up your Quest Log',
+          description: 'Unlock sorting and delete all example quests -> YAHOO YOU GOT IT!',
           valueInputActive: false,
           value: 0
         }
@@ -123,7 +152,7 @@ const dummyData = {
 
   dailies: {
     type: 'dailies',
-    id: 1,
+    id: crypto.randomUUID(),
     data: [{
       title: 'Dailies',
       dailyQuests: dummyDailyQuests
@@ -132,11 +161,11 @@ const dummyData = {
 
   inventory: {
     type: 'inventory',
-    id: 2,
+    id: crypto.randomUUID(),
     data: [{
       title: 'Inventory',
       items: [{
-        id: 5,
+        id: crypto.randomUUID(),
         rarity: 'white',
         img: '/test_images/Bo-Kampfstab.jpg',
         name: 'Stick',
@@ -144,7 +173,7 @@ const dummyData = {
           'This probably maxes out at green or blue rarity, if it is useful to you!',
         stats: '(if: useful) Strength +, (if: useful) Defense +'
       }, {
-        id: 0,
+        id: crypto.randomUUID(),
         rarity: 'green',
         img: '/test_images/health_potion.webp',
         name: 'Health Potion',
@@ -152,7 +181,7 @@ const dummyData = {
         stats: 'Energy +, Healthy Body +, Calmness +, Stomach ease +,' +
           'Hydration +, (if: freshly brewed) Warmth +, (if: aesthetic/tasty) Fun +, Hunger -'
       }, {
-        id: 1,
+        id: crypto.randomUUID(),
         rarity: 'blue',
         img: '/test_images/Die-Prophezeiung-Von-Celestine-Book.jpeg',
         special: 'holy',
@@ -167,7 +196,7 @@ const dummyData = {
           +
           'Understanding +, > New Abilities! <'
       }, {
-        id: 2,
+        id: crypto.randomUUID(),
         rarity: 'purple',
         img: '/test_images/48-Laws-Of-Power-Book.jpg',
         special: 'cursed',
@@ -184,7 +213,7 @@ const dummyData = {
           +
           'Power ++, Manipulation +, Self-Esteem +, Control +, (if: unaware) Corruption ++,'
       }, {
-        id: 3,
+        id: crypto.randomUUID(),
         rarity: 'orange',
         img: '/test_images/Bo-Kampfstab.jpg',
         special: 'bo_stick_fire',
@@ -199,7 +228,7 @@ const dummyData = {
           'Can you create fire from your hands?! Maybe you need to transcend to literal god level to do this.',
         stats: '> Learned: Ability of Fire! <, Strength +++, Defense +, Spirituality +, Magic Powers +, (if: unaware) Corruption +'
       }, {
-        id: 4,
+        id: crypto.randomUUID,
         rarity: 'white',
         img: '/test_images/Bo-Kampfstab.jpg',
         name: 'Stick',
