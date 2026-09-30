@@ -210,8 +210,13 @@
 
                   <div class="video-category">
                     {{ element.category }}
+
                     <span v-if="element.description">
                       · {{ element.description }}
+                    </span>
+
+                    <span v-if="element.localFilePath">
+                      · local
                     </span>
                   </div>
                 </div>
@@ -352,8 +357,13 @@
 
                   <div class="library-video-category">
                     {{ element.category }}
+
                     <span v-if="element.description">
                       · {{ element.description }}
+                    </span>
+
+                    <span v-if="element.localFilePath">
+                      · local
                     </span>
                   </div>
                 </div>
@@ -377,6 +387,8 @@
         :autoplay="false"
         @progress="handleVideoProgress"
         @ended="playNextVideo"
+        @previous="playPreviousVideo"
+        @next="playNextVideo"
       >
         <template #overlay>
           <span
@@ -562,6 +574,14 @@ import {useStoreWorkouts} from "@/stores/workout/storeWorkouts";
 import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
 import VideoPlayer from "@/components/VideoPlayer.vue";
 
+import {
+  loadDirectoryHandle,
+  verifyDirectoryPermission,
+  getVideoFiles
+} from '@/utils/localFileSystem'
+
+import {matchVideoToLocalFile} from '@/utils/videoMatching'
+
 // region VARIABLES
 
 // framework
@@ -731,7 +751,7 @@ const videoLibrary = computed(() => {
 /**
  * Initial setup loading phase
  */
-onMounted(() => {
+onMounted(async () => {
   workoutsStore.initializeSeedWorkouts()
 
   // Bestehenden Builder wiederherstellen
@@ -747,6 +767,8 @@ onMounted(() => {
 
     playbackRate.value = firstVideo.playbackRate ?? 1
     currentRepetition.value = 1
+
+    await matchWorkoutVideos()
 
     return
   }
@@ -839,7 +861,7 @@ function selectWorkout(workout) {
   editWorkout(workout)
 }
 
-function editWorkout(workout) {
+async function editWorkout(workout) {
   trackedRepetition.value = null
 
   workoutBuilderStore.setWorkoutId(workout.id)
@@ -854,8 +876,6 @@ function editWorkout(workout) {
 
   completedRepetitions.value = {}
 
-  workoutBuilderStore.createSnapshot()
-
   const firstVideo = workoutBuilderStore.playlist[0]
 
   activePlaylistItemId.value = firstVideo?.id ?? null
@@ -864,6 +884,10 @@ function editWorkout(workout) {
 
   playbackRate.value = firstVideo?.playbackRate ?? 1
   currentRepetition.value = 1
+
+  await matchWorkoutVideos()
+
+  workoutBuilderStore.createSnapshot()
 }
 
 /**
@@ -1056,6 +1080,72 @@ function cancelSaveWorkout() {
   showSaveWorkoutDialog.value = false
 }
 
+// region LOCAL VIDEO MATCHING TO WORKOUT VIDEO
+
+async function matchWorkoutVideos() {
+  const directoryHandle = await loadDirectoryHandle()
+
+  if (!directoryHandle) {
+    return
+  }
+
+  const hasPermission =
+    await verifyDirectoryPermission(directoryHandle)
+
+  if (!hasPermission) {
+    return
+  }
+
+  const videoFiles =
+    await getVideoFiles(directoryHandle)
+
+  for (const video of videoPlaylist.value) {
+    // Manuelle Zuordnungen niemals überschreiben
+    if (video.localFileMatchType === 'manual') {
+      continue
+    }
+
+    // Alten automatischen Match zurücksetzen,
+    // damit beim erneuten Laden wirklich neu geprüft wird.
+    if (video.localFileMatchType === 'automatic') {
+      workoutBuilderStore.updateVideo(
+        video.id,
+        {
+          localFilePath: null,
+          localFileMatchType: null
+        }
+      )
+    }
+
+    const match = videoFiles
+    .map(localFile =>
+      matchVideoToLocalFile(video, localFile)
+    )
+    .filter(Boolean)
+    .reduce(
+      (best, current) =>
+        !best || current.score > best.score
+          ? current
+          : best,
+      null
+    )
+
+    if (!match || match.score < 80) {
+      continue
+    }
+
+    workoutBuilderStore.updateVideo(
+      video.id,
+      {
+        localFilePath: match.file.path,
+        localFileMatchType: 'automatic'
+      }
+    )
+  }
+}
+
+// endregion
+
 function normalizeRepetitions(value) {
   const number = parseInt(String(value).replace(/\D/g, '').slice(0, 5), 10)
 
@@ -1121,24 +1211,19 @@ function handleVideoProgress({currentTime, duration}) {
 function cloneVideo(element) {
   return {
     ...element,
-    id: crypto.randomUUID(),
-    libraryId: element.id
+    id: crypto.randomUUID()
   }
 }
 
 function onLibraryVideoAdded(event) {
   const video = videoPlaylist.value[event.newIndex]
 
-  if (!video?.libraryId) {
+  if (!video) {
     return
   }
 
-  storeVideoLibrary.markVideoAsUsed(video.libraryId)
-
-  workoutBuilderStore.removeVideoProperty(
-    video.id,
-    'libraryId'
-  )
+  // for "last used" sort option
+  storeVideoLibrary.markVideoAsUsed(video.id)
 }
 
 /**
@@ -1169,6 +1254,36 @@ function onLibraryVideoClick(video) {
   activeVideoSource.value = 'library'
 
   playbackRate.value = video.playbackRate ?? 1
+
+  videoPlayer.value?.play()
+}
+
+function playPreviousVideo() {
+  const currentIndex = videoPlaylist.value.findIndex(
+    video => video.id === activePlaylistItemId.value
+  )
+
+  if (currentIndex === -1) {
+    console.error('Current video not found in playlist')
+    return
+  }
+
+  // Wenn wir nicht beim ersten Video sind:
+  // direkt zum vorherigen Video springen.
+  const previousVideo = videoPlaylist.value[currentIndex - 1]
+
+  if (!previousVideo) {
+    return
+  }
+
+  trackedRepetition.value = null
+  currentRepetition.value = 1
+
+  activePlaylistItemId.value = previousVideo.id
+  activeVideo.value = previousVideo
+  activeVideoSource.value = 'workout'
+
+  playbackRate.value = previousVideo.playbackRate ?? 1
 
   videoPlayer.value?.play()
 }

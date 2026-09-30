@@ -53,6 +53,20 @@
       class="video-overlay"
       :class="{ 'video-overlay--hidden': isPlaying && !showControls }"
     >
+      <!-- Button: Vorheriges Video -->
+      <q-btn
+        flat
+        round
+        dense
+        size="md"
+        icon="skip_previous"
+        class="fullscreen-btn q-mr-xs"
+        @click="emit('previous')"
+      >
+        <q-tooltip>Vorheriges Video</q-tooltip>
+      </q-btn>
+
+      <!-- Button: Fullscreen -->
       <q-btn
         flat
         round
@@ -62,6 +76,19 @@
         @click="toggleFullscreen"
       >
         <q-tooltip>Fullscreen</q-tooltip>
+      </q-btn>
+
+      <!-- Button: Nächstes Video -->
+      <q-btn
+        flat
+        round
+        dense
+        size="md"
+        icon="skip_next"
+        class="fullscreen-btn q-ml-xs"
+        @click="emit('next')"
+      >
+        <q-tooltip>Nächstes Video</q-tooltip>
       </q-btn>
     </div>
   </div>
@@ -102,7 +129,9 @@ const emit = defineEmits([
   'progress',
   'ended',
   'ready',
-  'error'
+  'error',
+  'previous',
+  'next'
 ])
 // endregion
 
@@ -277,6 +306,7 @@ function handleLocalVideoPause() {
   isPlaying.value = false
   showPlayerControls()
 }
+
 // endregion
 
 // region PLAYBACK
@@ -544,6 +574,7 @@ function initializeYouTubePlayer() {
 
   return youtubePlayerReady
 }
+
 // endregion
 
 // region FULLSCREEN
@@ -625,7 +656,7 @@ function scheduleControlsHide() {
   clearTimeout(controlsHideTimeout)
 
   controlsHideTimeout = window.setTimeout(() => {
-    if (isPlaying.value && !playerHovered) {
+    if (isPlaying.value) {
       showControls.value = false
     }
   }, 4000)
@@ -636,6 +667,7 @@ function showPlayerControls() {
   clearTimeout(controlsHideTimeout)
   showControls.value = true
 }
+
 // endregion
 </script>
 
@@ -782,9 +814,8 @@ function showPlayerControls() {
   font-size: 32px;
   font-weight: bold;
 
-  text-shadow:
-    0 2px 4px rgba(0, 0, 0, 0.9),
-    0 0 10px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9),
+  0 0 10px rgba(0, 0, 0, 0.8);
 
   pointer-events: none;
 }

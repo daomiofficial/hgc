@@ -38,7 +38,7 @@ export const ourProjectsData = [
         link: '/rlg'
       },
       {
-        title: 'Workout Statistics (Demo - runs in Cache)',
+        title: 'Statistics (Demo - runs in Cache)',
         description: 'Track your progress!',
         link: '/statistics'
       },

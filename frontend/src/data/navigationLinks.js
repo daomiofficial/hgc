@@ -21,7 +21,13 @@ export const navigationLinks = [
     lang: getGlobalLanguage()
   },
   {
-    title: 'Workout Statistics',
+    title: 'Quest Log (The Real Life Game)',
+    caption: 'Your Gamified Personal Task Manager!',
+    link: '/rlg',
+    lang: getGlobalLanguage()
+  },
+  {
+    title: 'Statistics',
     caption: 'Track your workouts!',
     link: '/statistics',
     lang: getGlobalLanguage()

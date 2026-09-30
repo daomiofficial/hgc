@@ -195,6 +195,7 @@ import {VueDraggable} from "vue-draggable-plus";
 
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
 import {useRLGPagesStore} from "@/stores/RLG/page-store";
+import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics';
 import {getNewQuest} from "@/data/RLG/dataService";
 
 import CounterPopup from "@/components/RLG/modules/assets/CounterPopup.vue";
@@ -214,6 +215,7 @@ const props = defineProps({
 // framework
 const rlgSettingsStore = useRLGSettingsStore()
 const rlgPagesStore = useRLGPagesStore()
+const questStatisticsStore = useStoreQuestStatistics()
 
 // local
 const openDialog = reactive({
@@ -237,6 +239,8 @@ const questData = ref(getNewQuest())
  * Load the data for the module once initially
  */
 onMounted(() => {
+  questStatisticsStore.loadFromStorage()
+
   for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       modelData.value = entry.data[0]
@@ -275,6 +279,12 @@ function onClick(element, isCheckbox = false) {
   // prevent check change, when checkbox is clicked, because of v-model in checkbox
   if (!element.valueInputActive && !isCheckbox) {
     element.checked = !element.checked
+  }
+
+  if (element.checked) {
+    questStatisticsStore.trackQuest(element)
+  } else {
+    questStatisticsStore.untrackQuest(element.id)
   }
 
   updateLocalStorage()

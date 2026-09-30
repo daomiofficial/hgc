@@ -61,7 +61,7 @@
 
           <q-item clickable v-close-popup to="/statistics">
             <q-item-section>
-              Workout Statistics
+              Statistics
             </q-item-section>
           </q-item>
 

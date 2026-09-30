@@ -9,7 +9,7 @@ const routes = [
       { path: 'builder', component: () => import('@/pages/WorkoutBuilder.vue') },
       { path: 'video-library', component: () => import('@/pages/VideoLibrary.vue') },
       { path: 'rlg', component: () => import('@/pages/RLGPage.vue') },
-      { path: 'statistics', component: () => import('@/pages/WorkoutStatistics.vue') },
+      { path: 'statistics', component: () => import('@/pages/StatisticsPage.vue') },
       { path: 'skill-tree', component: () => import('@/pages/SkillTreePage.vue') },
       { path: 'world-peace-map', component: () => import('@/pages/WorldPeaceMapPage.vue') },
       // MISC

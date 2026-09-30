@@ -9,6 +9,11 @@
 - "connect folder" - chrome/edge -> uses direct connection
 - "connect folder" - brave/safari/ecosia -> uses file upload (needs to be repeated)
 
+INFO:
+youtube keys are not relevant yet:
+- youtube video loading to videoPlayer needs to youtube keys (unlimited access)
+- become relevant with functions like = "load video duration & originalTitle" and "load youtube playlist into library"
+
 # Roadmap
 > - [ ] Build "Video Library" Page  
 >> 06.09.2026
@@ -86,10 +91,17 @@
 >>  - [X] reps komplett ausblenden wenn nur 1 rep und ausblenden wie fullscreen bei video über 60 sec
 >>  - [X] new page: worldPeaceMap introduced!!! <3
 >>  - [X] feat: quests module & bar module overhaul
+>
+>> 30.09.2026
+>   - [X] added quest statistics tracking to statisticsPage
+>   - [X] extended youtube to local video matching by title & originalTitle raw matching & youtube id matching
+>   - [X] added "previous" & "next" buttons to videoPlayer & fixed controls hide
 
 Bugfixes
-   - [ ] workout does not reference video library, instead copies oject (new links/data not copied / connected)
-
+   - [ ] add possibility to add local video files to library
+   - [ ] add possibility to bulk load local video folder into library
+   - [ ] add "comment" to getVideoFiles() and add comment -> extractYoutubeID from youtube.js logic to videoMatching.js
+   - [ ] (maybe not do) workout does not reference video library, instead copies oject (new links/data not copied / connected)
    - [ ] add file system access api not available fallback (webdirectory) (siehe unten)
    - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed)
 

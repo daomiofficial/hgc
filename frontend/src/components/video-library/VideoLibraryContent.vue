@@ -1,8 +1,8 @@
 <template>
   <!-- TOOLBAR -->
   <q-card-section class="q-gutter-sm q-pb-none">
-    <!-- ROW 1: Search + Add -->
     <div class="row items-center q-gutter-x-sm">
+      <!-- INPUT: SEARCH VIDEO -->
       <q-input
         v-model="search"
         outlined
@@ -16,6 +16,7 @@
         </template>
       </q-input>
 
+      <!-- BUTTON: ADD VIDEO -->
       <q-btn
         color="primary"
         icon="add"
@@ -23,6 +24,7 @@
         @click="openAddDialog"
       />
 
+      <!-- BUTTON: RECONNECT FOLDER -->
       <q-btn
         v-if="needsDirectoryPermission"
         color="warning"
@@ -35,6 +37,7 @@
         </q-tooltip>
       </q-btn>
 
+      <!-- BUTTON: CONNECT FOLDER -->
       <q-btn
         color="secondary"
         icon="folder_open"
@@ -99,12 +102,13 @@
 
         <!-- COMPACT SELECTED VALUE -->
         <template #selected>
-          <span class="filter-selected-types">
-            {{ selectedTypeLabel }}
-          </span>
+            <span class="filter-selected-types">
+              {{ selectedTypeLabel }}
+            </span>
         </template>
       </q-select>
 
+      <!-- CATEGORY FILTER -->
       <q-select
         class="filter"
         dense
@@ -115,6 +119,7 @@
         behavior="menu"
       />
 
+      <!-- SORT OPTIONS -->
       <q-select
         class="filter"
         dense
@@ -223,7 +228,7 @@
   <!-- DIALOGS -->
   <!-- ------- -->
 
-  <!-- ADD / EDIT VIDEO -->
+  <!-- DIALOG: ADD / EDIT VIDEO -->
   <q-dialog v-model="videoDialogVisible">
     <q-card style="width: 500px; max-width: 90vw;">
       <!-- header -->
@@ -249,6 +254,13 @@
           v-model="videoForm.name"
           outlined
           label="Name"
+        />
+
+        <q-input
+          v-model="videoForm.originalTitle"
+          outlined
+          label="Original Title"
+          hint="Optional · used for local video matching"
         />
 
         <q-input
@@ -294,7 +306,7 @@
     </q-card>
   </q-dialog>
 
-  <!-- DELETE CONFIRMATION -->
+  <!-- DIALOG: DELETE CONFIRMATION -->
   <q-dialog v-model="deleteDialogVisible">
     <q-card style="width: 450px; max-width: 90vw;">
       <q-card-section>
@@ -355,9 +367,8 @@ import {
   loadDirectoryHandle,
   verifyDirectoryPermission,
   getVideoFiles,
-  createVideoFileIndex,
-  findMatchingVideoFile,
 } from '@/utils/localFileSystem'
+import {matchVideoToLocalFile} from '@/utils/videoMatching'
 // endregion
 
 const {activeVideoId} = defineProps({
@@ -378,36 +389,25 @@ const storeWorkoutStatistics = useStoreWorkoutStatistics()
 // ref
 const search = ref('')
 
+// active filter selection
 const typeSelection = computed({
   get: () => storeVideoLibrary.selectedType,
   set: value => storeVideoLibrary.setSelectedType(value)
 })
-
 const selection = computed({
   get: () => storeVideoLibrary.selectedCategory,
   set: value => storeVideoLibrary.setSelectedCategory(value)
 })
-
 const sortSelection = computed({
   get: () => storeVideoLibrary.selectedSort,
   set: value => storeVideoLibrary.setSelectedSort(value)
 })
-
-// indicators
-const videoDialogVisible = ref(false)
-const editingVideoId = ref(null)
-const deleteDialogVisible = ref(false)
-const videoToDelete = ref(null)
-const supportsFileSystemAccess = 'showDirectoryPicker' in window
-const savedDirectoryHandle = ref(null)
-const needsDirectoryPermission = ref(false)
-
+// filter options
 const typeOptions = [
   {label: 'Bits', value: 'bit'},
   {label: 'Shorts', value: 'short'},
   {label: 'Videos', value: 'video'}
 ]
-
 const categoryOptions = [
   'Mixed',
   'Calisthenics',
@@ -418,12 +418,10 @@ const categoryOptions = [
   'Meditation',
   'Music'
 ]
-
 const filterCategoryOptions = [
   'ALL',
   ...categoryOptions
 ]
-
 const sortOptions = [
   'Recently added',
   'Name A–Z',
@@ -431,15 +429,19 @@ const sortOptions = [
   'Category',
   'Type'
 ]
+// type label mapping
+const selectedTypeLabel = computed(() => {
+  const selected = typeSelection.value
 
-// input object for adding video to library
-const videoForm = reactive({
-  name: '',
-  youtubeId: '',
-  category: 'Mixed',
-  type: 'short'
+  if (!selected || selected.length === 0) {
+    return 'All'
+  }
+
+  return typeOptions
+  .filter(option => selected.includes(option.value))
+  .map(option => option.label)
+  .join(', ')
 })
-
 // videos object computed to change based on search input field
 const filteredVideos = computed(() => {
   const query = search.value.trim().toLowerCase()
@@ -514,6 +516,24 @@ const filteredVideos = computed(() => {
   return videos
 })
 
+// indicators
+const videoDialogVisible = ref(false)
+const editingVideoId = ref(null)
+const deleteDialogVisible = ref(false)
+const videoToDelete = ref(null)
+const supportsFileSystemAccess = 'showDirectoryPicker' in window
+const savedDirectoryHandle = ref(null)
+const needsDirectoryPermission = ref(false)
+
+// input object for adding video to library
+const videoForm = reactive({
+  name: '',
+  originalTitle: '',
+  youtubeId: '',
+  category: 'Mixed',
+  type: 'short'
+})
+
 const deleteUsageCount = computed(() => {
   if (!videoToDelete.value) {
     return 0
@@ -526,20 +546,6 @@ const deleteUsageCount = computed(() => {
       video.youtubeId === youtubeId
     )
   ).length
-})
-
-// SELECTED TYPE LABEL
-const selectedTypeLabel = computed(() => {
-  const selected = typeSelection.value
-
-  if (!selected || selected.length === 0) {
-    return 'All'
-  }
-
-  return typeOptions
-  .filter(option => selected.includes(option.value))
-  .map(option => option.label)
-  .join(', ')
 })
 // endregion
 
@@ -576,25 +582,32 @@ onMounted(async () => {
 // Scans the connected folder and updates automatic local video matches.
 async function scanLocalVideos(directoryHandle) {
   const videoFiles = await getVideoFiles(directoryHandle)
-  const videoFileIndex = createVideoFileIndex(videoFiles)
 
   for (const video of storeVideoLibrary.videos) {
     if (video.localFileMatchType === 'manual') {
       continue
     }
 
-    const localFile = findMatchingVideoFile(
-      video,
-      videoFileIndex
+    const match = videoFiles
+    .map(localFile =>
+      matchVideoToLocalFile(video, localFile)
+    )
+    .filter(Boolean)
+    .reduce(
+      (best, current) =>
+        !best || current.score > best.score
+          ? current
+          : best,
+      null
     )
 
-    if (!localFile) {
+    if (!match || match.score < 80) {
       continue
     }
 
     storeVideoLibrary.setLocalFile(
       video.id,
-      localFile.path,
+      match.file.path,
       'automatic'
     )
   }
@@ -718,6 +731,7 @@ function openEditDialog(video) {
   editingVideoId.value = video.id
 
   videoForm.name = video.name
+  videoForm.originalTitle = video.originalTitle ?? ''
   videoForm.youtubeId = video.youtubeId
   videoForm.category = video.category
   videoForm.type = video.type
@@ -733,6 +747,7 @@ function closeVideoDialog() {
 
 function resetVideoForm() {
   videoForm.name = ''
+  videoForm.originalTitle = ''
   videoForm.youtubeId = ''
   videoForm.category = 'Mixed'
   videoForm.type = 'short'
@@ -776,6 +791,7 @@ function saveVideo() {
     storeVideoLibrary.updateVideo({
       id: editingVideoId.value,
       name: videoForm.name.trim(),
+      originalTitle: videoForm.originalTitle.trim() || undefined,
       youtubeId,
       category: videoForm.category,
       type: videoForm.type
@@ -788,6 +804,7 @@ function saveVideo() {
   } else {
     storeVideoLibrary.addVideo({
       name: videoForm.name.trim(),
+      originalTitle: videoForm.originalTitle.trim() || undefined,
       youtubeId,
       category: videoForm.category,
       type: videoForm.type,
