@@ -25,7 +25,10 @@
       class="video-player"
       controls
       playsinline
+      @loadstart="console.log('VIDEO: loadstart')"
+      @loadedmetadata="console.log('VIDEO: loadedmetadata')"
       @canplay="handleLocalVideoReady"
+      @error="console.error('VIDEO: ERROR', $event)"
       @play="handleLocalVideoPlay"
       @pause="handleLocalVideoPause"
       @timeupdate="handleLocalVideoProgress"
@@ -256,6 +259,10 @@ function revokeLocalVideoUrl() {
     return
   }
 
+  console.log('LOCAL: REVOKING VIDEO URL', {
+    url: localVideoUrl.value
+  })
+
   URL.revokeObjectURL(localVideoUrl.value)
   localVideoUrl.value = null
 }
@@ -263,15 +270,23 @@ function revokeLocalVideoUrl() {
 // Loads the local file assigned to a video.
 async function loadLocalVideo(video) {
   try {
+    console.log('LOCAL: START', {
+      path: video.localFilePath
+    })
+
     const directoryHandle = await loadDirectoryHandle()
 
     if (!directoryHandle) {
+      console.log('LOCAL: NO DIRECTORY HANDLE')
       return false
     }
 
     if (!await verifyDirectoryPermission(directoryHandle)) {
+      console.log('LOCAL: NO PERMISSION')
       return false
     }
+
+    console.log('LOCAL: ACCESS SUCCESS')
 
     const fileHandle = await getFileHandleByPath(
       directoryHandle,
@@ -279,12 +294,23 @@ async function loadLocalVideo(video) {
     )
 
     if (!fileHandle) {
+      console.log('LOCAL: FILE HANDLE NOT FOUND')
       return false
     }
 
-    return await createVideoUrl(fileHandle)
+    console.log('LOCAL: FILE HANDLE FOUND', {
+      name: fileHandle.name
+    })
+
+    const url = await createVideoUrl(fileHandle)
+
+    console.log('LOCAL: VIDEO URL CREATED', {
+      url
+    })
+
+    return url
   } catch (error) {
-    console.error('Failed to load local video:', error)
+    console.error('LOCAL: FAILED', error)
 
     emit('error', error)
 
@@ -316,10 +342,19 @@ async function playVideo(video) {
     return
   }
 
+  console.log('PLAY VIDEO', {
+    name: video.name,
+    localFilePath: video.localFilePath
+  })
+
   const request = ++playbackRequest
 
-  duration.value = 0
+  console.log('PLAYBACK: START', {
+    request,
+    name: video.name
+  })
 
+  duration.value = 0
   isLoading.value = true
   isPlaying.value = false
   showPlayerControls()
@@ -331,11 +366,17 @@ async function playVideo(video) {
   youtubePlayer?.pauseVideo?.()
   localVideo.value?.pause()
 
+  console.log('PLAYBACK: REVOKE OLD URL', {
+    request,
+    name: video.name
+  })
+
   revokeLocalVideoUrl()
 
-  // Try local video first.
   if (video.localFilePath) {
     const localUrl = await loadLocalVideo(video)
+
+    console.log('LOCAL: loadLocalVideo RESULT', localUrl)
 
     if (request !== playbackRequest) {
       if (localUrl) {
@@ -346,10 +387,14 @@ async function playVideo(video) {
     }
 
     if (localUrl) {
+      console.log('LOCAL: SETTING VIDEO URL')
+
       localVideoUrl.value = localUrl
       return
     }
   }
+
+  // YouTube fallback ...
 
   // Fall back to YouTube.
   const youtubeId = extractYouTubeId(video.youtubeId)

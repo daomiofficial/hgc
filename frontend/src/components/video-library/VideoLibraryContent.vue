@@ -367,6 +367,7 @@ import {
   loadDirectoryHandle,
   verifyDirectoryPermission,
   getVideoFiles,
+  requestDirectoryPermission,
 } from '@/utils/localFileSystem'
 import {matchVideoToLocalFile} from '@/utils/videoMatching'
 // endregion
@@ -563,18 +564,36 @@ onMounted(async () => {
   }
 
   savedDirectoryHandle.value = directoryHandle
-  needsDirectoryPermission.value = false
 
-  await scanLocalVideos(directoryHandle)
+  const hasPermission =
+    await verifyDirectoryPermission(directoryHandle)
 
-  const hasPermission = await verifyDirectoryPermission(directoryHandle)
-
-  if (!hasPermission) {
-    needsDirectoryPermission.value = true
+  if (hasPermission) {
+    needsDirectoryPermission.value = false
+    await scanLocalVideos(directoryHandle)
     return
   }
 
-  await scanLocalVideos(directoryHandle)
+  // Permission is not currently granted.
+  // Try requesting it automatically.
+  try {
+    const requested =
+      await requestDirectoryPermission(directoryHandle)
+
+    if (requested) {
+      needsDirectoryPermission.value = false
+      await scanLocalVideos(directoryHandle)
+      return
+    }
+  } catch (error) {
+    console.log(
+      'PERMISSION: Automatic request unavailable',
+      error
+    )
+  }
+
+  // Android / other user-activation-restricted context
+  needsDirectoryPermission.value = true
 })
 // endregion
 
@@ -665,6 +684,7 @@ async function connectLocalFolder() {
     await saveDirectoryHandle(directoryHandle)
 
     savedDirectoryHandle.value = directoryHandle
+    needsDirectoryPermission.value = false
 
     await scanLocalVideos(directoryHandle)
 
@@ -693,11 +713,12 @@ async function reconnectLocalFolder() {
   }
 
   try {
-    const permission = await savedDirectoryHandle.value.requestPermission({
-      mode: 'read'
-    })
+    const permission =
+      await requestDirectoryPermission(
+        savedDirectoryHandle.value
+      )
 
-    if (permission !== 'granted') {
+    if (!permission) {
       return
     }
 

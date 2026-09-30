@@ -68,10 +68,32 @@ export async function loadDirectoryHandle() {
 }
 
 // Checks whether access to the directory is currently available.
-export async function verifyDirectoryPermission(handle) {
-  const permission = await handle.queryPermission({
+export async function verifyDirectoryPermission(directoryHandle) {
+  if (!directoryHandle) {
+    console.log('PERMISSION: NO HANDLE')
+    return false
+  }
+
+  const permission = await directoryHandle.queryPermission({
     mode: 'read'
   })
+
+  console.log('PERMISSION: QUERY RESULT', permission)
+
+  return permission === 'granted'
+}
+
+export async function requestDirectoryPermission(directoryHandle) {
+  if (!directoryHandle) {
+    console.log('PERMISSION: NO HANDLE')
+    return false
+  }
+
+  const permission = await directoryHandle.requestPermission({
+    mode: 'read'
+  })
+
+  console.log('PERMISSION: REQUEST RESULT', permission)
 
   return permission === 'granted'
 }
@@ -180,6 +202,18 @@ export function findMatchingVideoFile(video, videoFileIndex) {
 export async function createVideoUrl(fileHandle) {
   const file = await fileHandle.getFile()
 
-  return URL.createObjectURL(file)
+  console.log('LOCAL: FILE OBJECT', {
+    name: file.name,
+    size: file.size,
+    type: file.type
+  })
+
+  const url = URL.createObjectURL(file)
+
+  console.log('LOCAL: BLOB URL CREATED', {
+    url
+  })
+
+  return url
 }
 // endregion

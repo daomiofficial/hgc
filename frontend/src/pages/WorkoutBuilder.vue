@@ -770,6 +770,15 @@ onMounted(async () => {
 
     await matchWorkoutVideos()
 
+    const matchedVideo =
+      workoutBuilderStore.playlist.find(
+        video => video.id === activePlaylistItemId.value
+      ) ?? null
+
+    activeVideo.value = matchedVideo
+      ? { ...matchedVideo }
+      : null
+
     return
   }
 
@@ -886,6 +895,16 @@ async function editWorkout(workout) {
   currentRepetition.value = 1
 
   await matchWorkoutVideos()
+
+  // Aktualisiertes Video mit localFilePath übernehmen
+  const matchedVideo =
+    workoutBuilderStore.playlist.find(
+      video => video.id === activePlaylistItemId.value
+    ) ?? null
+
+  activeVideo.value = matchedVideo
+    ? { ...matchedVideo }
+    : null
 
   workoutBuilderStore.createSnapshot()
 }
@@ -1237,6 +1256,14 @@ function deleteEntry(element) {
  *  when clicking on a video in the videoPlaylist table, start the video in the player
  **/
 function onWorkoutVideoClick(video) {
+
+  console.log('WORKOUT VIDEO CLICK', {
+    name: video.name,
+    localFilePath: video.localFilePath,
+    localFileMatchType: video.localFileMatchType,
+    youtubeId: video.youtubeId
+  })
+
   trackedRepetition.value = null
 
   activePlaylistItemId.value = video.id
@@ -1250,6 +1277,13 @@ function onWorkoutVideoClick(video) {
 }
 
 function onLibraryVideoClick(video) {
+  console.log('LIBRARY VIDEO CLICK', {
+    name: video.name,
+    localFilePath: video.localFilePath,
+    localFileMatchType: video.localFileMatchType,
+    youtubeId: video.youtubeId
+  })
+
   activeVideo.value = video
   activeVideoSource.value = 'library'
 
