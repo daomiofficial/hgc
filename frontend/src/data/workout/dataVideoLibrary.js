@@ -16,6 +16,7 @@ export const dataVideoLibrary = [
   // ----
   // YOGA
   // ____
+  // bits
   {
     name: 'Cat Cow',
     type: 'bit',
@@ -40,6 +41,7 @@ export const dataVideoLibrary = [
     playbackRate: 1,
     repetitions: 1
   },
+  // videos
   {
     name: 'B&F - Shake Off Sleepiness & Start Strong',
     description: '5 min - Wrist Warm Up · Cat Cow · Down Dog · Up Dog · Childs Pose',
@@ -81,6 +83,46 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    name: 'B&F - 10 Minutes When Your Body Feels Stiff',
+    description: '10 min',
+    originalTitle: 'Do This for 10 Minutes When Your Body Feels Stiff',
+    type: 'short',
+    category: 'Yoga',
+    youtubeId: 'g9h6anH7n0U',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - 10 Minutes That Instantly Loosen Your Whole Body',
+    description: '10 min',
+    originalTitle: '10 Minutes That Instantly Loosen Your Whole Body',
+    type: 'short',
+    category: 'Yoga',
+    youtubeId: 'o_73FeXw3ZI',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'Yoga Vidya - 5C 12 Sun Salutations (Beginner Course)',
+    description: '10 min',
+    originalTitle: '5C 12 Sun Salutations with Affirmations and Mantras + Deep Relaxation - Yoga Vidya Beginner Course',
+    type: 'short',
+    category: 'Yoga',
+    youtubeId: 'qW2yPNDzZ0Q',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - Move Tension Out of Your Body',
+    description: '15 min',
+    originalTitle: 'Move the Tension Out of Your Body in 15 Minutes',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: 'xiXmiPnSWvY',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
     name: 'B&F - Stronger, Calmer, More Like Yourself',
     description: '15 min',
     originalTitle: '15 Minutes to Feel Stronger Calmer and More Like Yourself',
@@ -91,12 +133,142 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    name: 'Travis Eliot - Yin Yoga for a Sore Back Gentle Practice',
+    description: '15 min - Yin Yoga',
+    originalTitle: '15 Min Yin Yoga for a Sore Back l Gentle Practice to Relieve Back Tension',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: 'UbhQqh-ivNs',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'Yoga Vidya - Yoga for your Back',
+    description: '20 min',
+    originalTitle: 'Yoga for your Back - Yoga Class (20 Minutes)',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: 'DvOBVb-15OA',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - Your Body Needs This on Rest Days',
+    description: '20 min - Yin Yoga - restorative',
+    originalTitle: 'Your Body Needs This on Rest Days',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: 'B4kNiCWTl7M',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - Do This After Waking Up to Feel Ready for Anything',
+    description: '20 min - morning routine - activating',
+    originalTitle: 'Do This After Waking Up to Feel Ready for Anything',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: 'velPc7_mFsk',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - Do This When Your Back Feels Compressed and Tired',
+    description: '25 min - Yin Yoga - restorative',
+    originalTitle: 'Do This When Your Back Feels Compressed and Tired',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: 'CryB4__rCPk',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - Do This Every Day When Your Whole Body Feels Tight',
+    description: '25 min - restorative',
+    originalTitle: 'Do This Every Day When Your Whole Body Feels Tight',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: 'I7AG5OcFM0k',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - Your Entire Back Body Is Tighter Than You Think',
+    description: '25 min - restorative - fascia release - rollout',
+    originalTitle: 'Your Entire Back Body Is Tighter Than You Think',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: 'KSW8sm7Zsgw',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
     name: 'B&F - Strong & Clear Morning',
     description: '30 min',
     originalTitle: 'Do This in the Morning to Feel Strong and Clear All Day',
     type: 'video',
     category: 'Yoga',
     youtubeId: 'ZfF0Av3U2RU',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - Flow For When You’re Sore but Still Want to Move',
+    description: '30 min - grounding flow',
+    originalTitle: 'The Flow You Need When You’re Sore but Still Want to Move',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: 'SSoy5FeQq8s',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - 30 Minutes Full Body Deep Stretches Yoga',
+    description: '30 min - relaxed - stretching practice - back release - twists',
+    originalTitle: '30 Minutes Full Body Deep Stretches Yoga',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: '8lkJi4ldZ90',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - The Beginner Yoga Class That Makes Starting Feel Possible',
+    description: '40 min',
+    originalTitle: 'The Beginner Yoga Class That Makes Starting Feel Possible',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: '8wc2vHxzp-k',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - Tight Front Body Practice',
+    description: '40 min',
+    originalTitle: 'Your Training Is Probably Making Your Front Body Too Tight',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: '-ws2NyGEB7Y',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - This Flow Will Expose How Much Control You Really Have',
+    description: '45 min - medium to advanced - stability - control',
+    originalTitle: 'This 45 Minute Flow Will Expose How Much Control You Really Have',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: 'zsrg-CjhkZY',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'B&F - This Flow Will Expose How Well You Control Your Body',
+    description: '45 min - medium to advanced - stability - control',
+    originalTitle: 'This 45 Minute Flow Will Expose How Well You Control Your Body',
+    type: 'video',
+    category: 'Yoga',
+    youtubeId: 'Fbie_YadIEM',
     playbackRate: 1,
     repetitions: 1
   },
@@ -216,6 +388,39 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Meditation',
     youtubeId: 'BR6yH4S1UMU',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  // -----
+  // MUSIC
+  // -----
+  {
+    name: 'Music - Akasha Meditation',
+    description: '1h - meditative - activating',
+    originalTitle: 'Akasha 1h',
+    type: 'video',
+    category: 'Music',
+    youtubeId: 't-wfK1Dx6Dc',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'Music - Ram Mantra Chanting Meditation (1008 Times)',
+    description: '1h - meditative - mantra',
+    originalTitle: 'RAM Naam Mantra Chants (Jaap) Meditation - 1008 Times | राम मंत्र | Shri RAM Chanting | Lord HANUMAN',
+    type: 'video',
+    category: 'Music',
+    youtubeId: 'dyc7u8V_kB8',
+    playbackRate: 1,
+    repetitions: 1
+  },
+  {
+    name: 'Music - Om Shri Mahalakshmi Namo Namah Meditation (108 Times)',
+    description: '20min - meditative - mantra',
+    originalTitle: 'Om Shri Mahalakshmi Namo Namah 108 Times | Powerful Lakshmi Mantra | Gives Spiritual Growth',
+    type: 'video',
+    category: 'Music',
+    youtubeId: 'xnGkhHkywl8',
     playbackRate: 1,
     repetitions: 1
   }

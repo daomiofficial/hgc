@@ -386,7 +386,7 @@
         :playback-rate="playbackRate"
         :autoplay="false"
         @progress="handleVideoProgress"
-        @ended="playNextVideo"
+        @ended="handleVideoEnded"
         @previous="playPreviousVideo"
         @next="playNextVideo"
       >
@@ -1200,10 +1200,6 @@ function handleVideoProgress({currentTime, duration}) {
     return
   }
 
-  if (trackedRepetition.value === currentRepetition.value) {
-    return
-  }
-
   if (duration <= 0) {
     return
   }
@@ -1211,6 +1207,25 @@ function handleVideoProgress({currentTime, duration}) {
   const progress = currentTime / duration
 
   if (progress < 0.75) {
+    return
+  }
+
+  trackCurrentVideo()
+}
+
+/**
+ * Tracks the current video/repetition once.
+ */
+function trackCurrentVideo() {
+  if (activeVideoSource.value !== 'workout') {
+    return
+  }
+
+  if (!activePlaylistItemId.value) {
+    return
+  }
+
+  if (trackedRepetition.value === currentRepetition.value) {
     return
   }
 
@@ -1225,6 +1240,14 @@ function handleVideoProgress({currentTime, duration}) {
   storeWorkoutStatistics.trackVideo(video)
 
   trackedRepetition.value = currentRepetition.value
+}
+
+/**
+ * Ensures the video is tracked before moving to the next video.
+ */
+function handleVideoEnded() {
+  trackCurrentVideo()
+  playNextVideo()
 }
 
 function cloneVideo(element) {

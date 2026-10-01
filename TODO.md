@@ -108,6 +108,8 @@ youtube keys are not relevant yet:
 >   - [X] feature: settings menu - added backgroundStars options "off", "background" & "overlay"
 >   - [X] feature: settings menu - added darkMode options "dark", "light" & "system"
 >   - [X] feature: hide header logic implemented! :D!!!
+>   - [X] fix: workout statistics tracking
+>   - [X] added more workout videos to library
 
 Bugfixes
    - [ ] think up strategy for "hide header" logic on skilltree & worldmap
