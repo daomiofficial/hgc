@@ -93,9 +93,20 @@ youtube keys are not relevant yet:
 >>  - [X] feat: quests module & bar module overhaul
 >
 >> 30.09.2026
->   - [X] added quest statistics tracking to statisticsPage
->   - [X] extended youtube to local video matching by title & originalTitle raw matching & youtube id matching
->   - [X] added "previous" & "next" buttons to videoPlayer & fixed controls hide
+>>  - [X] added quest statistics tracking to statisticsPage
+>>  - [X] extended youtube to local video matching by title & originalTitle raw matching & youtube id matching
+>>  - [X] added "previous" & "next" buttons to videoPlayer & fixed controls hide
+>
+>> 01.10.2026
+>   - [X] fix: description not wrapping on questLog & updated UI
+>   - [X] fix: checkbox & delete button bubbling when drag is enabled on questLog
+>   - [X] feature: added default filter types: shorts & videos
+>   - [X] fix: skilltree - settings overflowing on android
+>   - [X] fix: skilltree - settings saving to localStorage
+>   - [X] fix: skilltree - save last open skilltree
+>   - [X] feature: backgroundStars for all pages (deleted from skilltrees & rlg individually)
+>   - [X] feature: settings menu - added backgroundStars options "off", "background" & "overlay"
+>   - [X] feature: settings menu - added darkMode options "dark", "light" & "system"
 
 Bugfixes
    - [ ] add possibility to add local video files to library

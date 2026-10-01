@@ -22,32 +22,7 @@
       <ToggleDarkMode/>
 
       <!-- SETTINGS -->
-      <q-btn
-        flat
-        round
-        dense
-        icon="settings"
-      >
-        <q-menu>
-          <q-list style="min-width: 240px">
-            <q-item-label header>
-              Layout-Einstellungen
-            </q-item-label>
-
-            <q-item>
-              <q-item-section>
-                Header beim Scrollen ausblenden
-              </q-item-section>
-
-              <q-item-section side>
-                <q-toggle
-                  v-model="StoreConfig.revealLayoutHeader"
-                />
-              </q-item-section>
-            </q-item>
-          </q-list>
-        </q-menu>
-      </q-btn>
+      <LayoutSettings/>
     </q-toolbar>
   </q-header>
 </template>
@@ -58,6 +33,7 @@ import {useQuasar} from "quasar";
 import ButtonLayoutMenu from '@/components/button/ButtonLayoutMenu.vue'
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import LayoutToolbar from '@/components/layout/LayoutToolbar.vue'
+import LayoutSettings from "@/components/layout/LayoutSettings.vue";
 
 import {storeConfig} from '@/stores/storeConfig'
 

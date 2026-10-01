@@ -56,6 +56,8 @@
         <VueDraggable
           v-model="quests"
           :disabled="!enableDrag"
+          filter=".no-drag"
+          :prevent-on-filter="false"
         >
             <!-- single row (one quest) -->
             <q-item
@@ -69,8 +71,11 @@
             >
               <div class="row full-width">
                 <!-- Checkbox or Value Input -->
-                <div class="text-left row">
-                  <div v-if="element.valueInputActive" class="inputFieldContainer">
+                <div class="no-drag text-left row">
+                  <div
+                    v-if="element.valueInputActive"
+                    class="inputFieldContainer"
+                  >
                     <q-input
                       dense readonly borderless
                       input-class="text-primary text-center"
@@ -78,12 +83,16 @@
                       style="max-width: 30px"
                       type="number"
                       v-model="element.value"
+                      @click.stop
                       @change="onClick(element)"
                     />
                   </div>
 
                   <div v-else>
-                    <q-checkbox v-model="element.checked" @click="onClick(element, true)"/>
+                    <q-checkbox
+                      v-model="element.checked"
+                      @click.stop="onClick(element, true)"
+                    />
                   </div>
                 </div>
 
@@ -99,7 +108,7 @@
 
                   <div
                     v-if="element.description"
-                    class="quest-description text-grey-6"
+                    class="quest-description text-grey-7"
                   >
                     {{ element.description }}
                   </div>
@@ -108,7 +117,7 @@
                 <q-space/>
 
                 <!-- BUTTON: Delete Quest -->
-                <div v-if="enableDrag" class="text-right q-my-auto">
+                <div v-if="enableDrag" class="no-drag text-right q-my-auto">
                   <q-btn
                     flat
                     round
@@ -118,7 +127,9 @@
                     @pointerdown.stop
                     @click.stop="deleteQuest(element.id)"
                   >
-                    <q-tooltip :delay="500">{{ $t('global.label.delete') }}</q-tooltip>
+                    <q-tooltip :delay="500">
+                      {{ $t('global.label.delete') }}
+                    </q-tooltip>
                   </q-btn>
                 </div>
 
@@ -385,20 +396,33 @@ function resetQuestMask() {
 .quest-title {
   overflow: hidden;
   text-overflow: ellipsis;
-
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+
+  line-height: 1.3;
+  //font-size: 0.875rem;
+  //font-size: 0.75rem;
+  //font-weight: 600;
+
+  //margin-top: 1px;
   //margin-top: auto;
   //margin-bottom: auto;
 }
 
 .quest-description {
-  margin-top: 1px;
-  font-size: 0.75rem;
-  line-height: 1.15;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+
+  line-height: 1.15;
+  //line-height: 1.3;
+  font-size: 0.75rem;
+  //font-weight: 400;
+
+  margin-top: 1px;
+  //margin-top: 3px;
 }
 </style>

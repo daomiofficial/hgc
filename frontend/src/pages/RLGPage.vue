@@ -1,7 +1,6 @@
 <template>
   <q-page>
     <div class="rlg-page">
-      <BackgroundStars v-if="rlgSettingsStore.backgroundStars"/>
       <div class="rlg-settings">
         <SettingsButton/>
       </div>
@@ -13,11 +12,6 @@
 <script setup>
 import SettingsButton from "@/components/RLG/SettingsButton.vue";
 import PageBuilder from "@/components/RLG/PageBuilder.vue";
-import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
-import {useRLGSettingsStore} from '@/stores/RLG/settings-store'
-
-const rlgSettingsStore = useRLGSettingsStore()
-
 </script>
 
 <style lang="scss">

@@ -7,8 +7,9 @@ export const storeConfig = defineStore('storeConfig', {
   state: () => {
     const defaults = {
       cookiesAccepted: false,
-      darkmodeActive: null,
-      revealLayoutHeader: false
+      darkmodeActive: true, // default = dark (options: true = dark, false = light, null = system)
+      revealLayoutHeader: false,
+      backgroundStars: 'background' // default = 'background'
     }
 
     const saved = localStorage.getItem(LOCAL_STORAGE_KEY)

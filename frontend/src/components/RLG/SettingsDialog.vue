@@ -107,13 +107,6 @@
           :label="$t('RLG.settings.enable.dense')"
         />
 
-        <!-- checkbox: enable stars background -->
-        <q-checkbox
-          dense
-          v-model="rlgSettingsStore.backgroundStars"
-          :label="$t('RLG.settings.enable.background.stars')"
-        />
-
         <!-- input-field: primary color -->
         <color-input-field
           class="col-12 q-mr-sm q-mt-sm"

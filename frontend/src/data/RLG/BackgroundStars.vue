@@ -81,9 +81,13 @@ function Stars (numberOfStars) {
 .stars {
   position: fixed;
   background: #f1f1f1;
-  z-index: 1;
+  z-index: 0;
   border-radius: 100%;
   overflow: hidden;
+}
+// setting: Über dem Inhalt
+.background-stars--overlay .stars {
+  z-index: 1;
 }
 
 @keyframes blinker {

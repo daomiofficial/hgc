@@ -5,7 +5,10 @@ const LOCAL_STORAGE_KEY = 'hgc-skilltree-settings'
 export const useSkillTreeSettingsStore = defineStore('SkillTreeSettings', {
   state: () => {
     const defaults = {
-      backgroundStars: false
+      masteryShine: false,
+      design: 'arcane',
+      layoutSpacing: 'narrow',
+      activeSkillTreeId: 'dance'
     }
 
     const saved = localStorage.getItem(LOCAL_STORAGE_KEY)
@@ -20,7 +23,10 @@ export const useSkillTreeSettingsStore = defineStore('SkillTreeSettings', {
         ...JSON.parse(saved)
       }
     } catch (error) {
-      console.error('Failed to load SkillTree settings:', error)
+      console.error(
+        'Failed to load SkillTree settings:',
+        error
+      )
 
       return defaults
     }

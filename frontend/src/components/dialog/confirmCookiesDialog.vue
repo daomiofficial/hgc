@@ -56,13 +56,13 @@ const $q = useQuasar()
 const StoreConfig = storeConfig()
 
 // FUNCTIONS
-function acceptCookies () {
+function acceptCookies() {
   StoreConfig.cookiesAccepted = true
 
   if (StoreConfig.darkmodeActive === null) {
     StoreConfig.darkmodeActive = $q.dark.isActive
   }
 
-  StoreConfig.saveSettings()
+  // save wird von watcher in MainLayout ausgeführt
 }
 </script>

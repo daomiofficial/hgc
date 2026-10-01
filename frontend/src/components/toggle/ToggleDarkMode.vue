@@ -23,7 +23,8 @@ const StoreConfig = storeConfig()
 
 function setDarkmode (value) {
   StoreConfig.darkmodeActive = value
-  StoreConfig.saveSettings()
+
+  // save wird von watcher in MainLayout ausgeführt
 
   $q.dark.set(value)
 }

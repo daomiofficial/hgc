@@ -2,13 +2,8 @@
   <!-- SKILLTREE CANVAS -->
   <div
     class="skill-tree"
-    :class="`skill-tree--${skillTreeDesign.id}`"
+    :class="`skill-tree--${skillTreeSettingsStore.design}`"
   >
-
-    <!-- BACKGROUND STARS -->
-    <BackgroundStars
-      v-if="skillTreeSettingsStore.backgroundStars"
-    />
 
     <!-- TOOLBAR -->
     <div class="skill-tree-toolbar">
@@ -28,17 +23,31 @@
       <!-- + SKILL BUTTON -->
       <button
         type="button"
+        class="skill-tree-toolbar__action skill-tree-toolbar__action--add"
         @click="addSkill"
       >
-        + Neuer Skill
+        <span class="skill-tree-toolbar__label">
+          + Neuer Skill
+        </span>
+
+        <span class="skill-tree-toolbar__icon">
+          +
+        </span>
       </button>
 
       <!-- LAYOUT -->
       <button
         type="button"
+        class="skill-tree-toolbar__action skill-tree-toolbar__action--layout"
         @click="layoutNodes"
       >
-        ✨ Layout
+        <span class="skill-tree-toolbar__label">
+          ✨ Layout
+        </span>
+
+        <span class="skill-tree-toolbar__icon">
+          ✨
+        </span>
       </button>
 
       <!-- SETTINGS -->
@@ -69,9 +78,9 @@
             class="skill-tree-settings__option"
           >
             <input
-              v-model="skillTreeDesign"
+              v-model="skillTreeSettingsStore.design"
               type="radio"
-              :value="design"
+              :value="design.id"
             />
 
             <span>{{ design.name }}</span>
@@ -79,20 +88,11 @@
 
           <label class="skill-tree-settings__option">
             <input
-              v-model="showMasteryShine"
+              v-model="skillTreeSettingsStore.masteryShine"
               type="checkbox"
             />
 
             <span>XP-Bar Shine</span>
-          </label>
-
-          <label class="skill-tree-settings__option">
-            <input
-              v-model="skillTreeSettingsStore.backgroundStars"
-              type="checkbox"
-            />
-
-            <span>Background Stars</span>
           </label>
 
           <div class="skill-tree-settings__label">
@@ -101,7 +101,7 @@
 
           <label class="skill-tree-settings__option">
             <input
-              v-model="layoutSpacing"
+              v-model="skillTreeSettingsStore.layoutSpacing"
               type="radio"
               value="narrow"
             />
@@ -111,7 +111,7 @@
 
           <label class="skill-tree-settings__option">
             <input
-              v-model="layoutSpacing"
+              v-model="skillTreeSettingsStore.layoutSpacing"
               type="radio"
               value="wide"
             />
@@ -496,6 +496,7 @@
         @close="showContentSettings = false"
       />
     </q-dialog>
+
   </div>
 </template>
 
@@ -519,10 +520,7 @@ import {martialArtsConnections, martialArtsSkills} from '@/data/skilltree/martia
 
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
-
-import BackgroundStars from '@/data/RLG/BackgroundStars.vue'
 // endregion
-
 
 // region VARIABLES
 
@@ -531,7 +529,12 @@ const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
 
 // SKILL TREES
-const activeSkillTreeId = ref('dance')
+const activeSkillTreeId = computed({
+  get: () => skillTreeSettingsStore.activeSkillTreeId,
+  set: value => {
+    skillTreeSettingsStore.activeSkillTreeId = value
+  }
+})
 
 const skillTrees = {
   dance: {
@@ -583,16 +586,15 @@ const skillTreeDesigns = {
   },
 
   arcaneglow: {
-    id: 'arcane',
+    id: 'arcaneglow',
     name: 'Arcane Glow',
     masteryStyle: 'arcane',
-    orbStyle: 'sun'
+    orbStyle: 'crystal'
+    // TODO: orbStyle: 'sun'
   }
 }
 
-const skillTreeDesign = ref(skillTreeDesigns.arcane)
 const showSettings = ref(false)
-const showMasteryShine = ref(false)
 
 // DETAIL PANEL
 const selectedNode = ref(null)
@@ -603,9 +605,6 @@ const activeSkillVideoId = ref(null)
 // SKILL TREE DATA
 const nodes = ref([])
 const edges = ref([])
-
-// SKILL TREE LAYOUT
-const layoutSpacing = ref('narrow')
 
 // VUE FLOW
 const vueFlow = ref(null)
@@ -631,8 +630,8 @@ const mobileSheetSnapPoints = [25, 55, 90]
 function SkillNodeWithDesign(props) {
   return h(SkillNode, {
     ...props,
-    design: skillTreeDesign.value,
-    masteryShine: showMasteryShine.value,
+    design: skillTreeDesigns[skillTreeSettingsStore.design],
+    masteryShine: skillTreeSettingsStore.masteryShine,
     onSkillOrbClick: () => toggleSkill(props.data.id)
   })
 }
@@ -646,7 +645,6 @@ const edgeTypes = {
 }
 
 // endregion
-
 
 // region COMPUTED
 
@@ -675,7 +673,6 @@ const stateLabel = computed(() => {
 
 // endregion
 
-
 // region LIFECYCLE HOOKS
 
 onMounted(() => {
@@ -687,7 +684,6 @@ onMounted(() => {
 })
 
 // endregion
-
 
 // region WATCHERS
 
@@ -714,7 +710,6 @@ watch(
 )
 
 // endregion
-
 
 // region FUNCTIONS
 
@@ -773,7 +768,6 @@ function switchSkillTree(skillTreeId) {
 }
 
 // endregion
-
 
 // region SKILL ACTIONS
 
@@ -887,7 +881,6 @@ function updateSkill(property, value) {
 
 // endregion
 
-
 // region NODE / EDGE ACTIONS
 
 function handleNodesChange(changes) {
@@ -926,7 +919,6 @@ function handleConnect(connection) {
 
 // endregion
 
-
 // region LAYOUT
 
 function layoutNodes() {
@@ -934,7 +926,7 @@ function layoutNodes() {
 
   graph.setDefaultEdgeLabel(() => ({}))
 
-  const spacing = layoutSpacing.value === 'wide'
+  const spacing = skillTreeSettingsStore.layoutSpacing === 'wide'
     ? {
       nodesep: 140,
       ranksep: 180
@@ -1017,7 +1009,6 @@ function layoutNodes() {
 
 // endregion
 
-
 // region DETAIL PANEL
 
 function handleNodeClick({node}) {
@@ -1040,7 +1031,6 @@ function openSkillVideo(videoId) {
 }
 
 // endregion
-
 
 // region MOBILE SHEET
 
@@ -1098,7 +1088,6 @@ function endMobileSheetDrag() {
 
 // endregion
 
-
 // region ZOOM
 
 function handlePinchZoom(event) {
@@ -1141,7 +1130,6 @@ function handlePinchZoom(event) {
 // endregion
 
 // endregion FUNCTIONS
-
 
 // region HELPER FUNCTIONS
 function refreshSelectedNode() {
@@ -1540,6 +1528,8 @@ body.body--dark .skill-detail-panel {
   gap: 8px;
   align-items: center;
 
+  max-width: calc(100% - 48px);
+
   padding: 8px;
 
   background: white;
@@ -1565,6 +1555,11 @@ body.body--dark .skill-detail-panel {
     cursor: pointer;
   }
 
+  select {
+    min-width: 100px;
+    max-width: 180px;
+  }
+
   button {
     background: #7C3AED;
     color: white;
@@ -1572,6 +1567,54 @@ body.body--dark .skill-detail-panel {
 
     &:hover {
       background: #6D28D9;
+    }
+  }
+
+  &__icon {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .skill-tree-toolbar {
+    top: 12px;
+    left: 12px;
+
+    max-width: calc(100% - 24px);
+
+    gap: 6px;
+    padding: 6px;
+
+    select,
+    button {
+      height: 36px;
+      padding: 0 10px;
+    }
+
+    select {
+      flex: 1;
+      min-width: 0;
+      width: auto;
+    }
+
+    &__label {
+      display: none;
+    }
+
+    &__icon {
+      display: inline;
+    }
+
+    &__action {
+      flex-shrink: 0;
+      width: 36px;
+      padding: 0 !important;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      font-size: 18px !important;
     }
   }
 }
@@ -1939,7 +1982,8 @@ body.body--dark .skill-detail-panel {
 
 // ARCANE
 
-.skill-tree--arcane {
+.skill-tree--arcane,
+.skill-tree--arcaneglow {
   --skill-node-radius: 0px;
   --skill-node-border-width: 4px;
   --skill-node-border-style: solid;

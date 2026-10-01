@@ -6,6 +6,15 @@
     <!-- header -->
     <LayoutHeader/>
 
+    <!-- BACKGROUND STARS -->
+    <BackgroundStars
+      v-if="StoreConfig.backgroundStars !== 'off'"
+      :class="{
+        'background-stars--overlay':
+        StoreConfig.backgroundStars === 'overlay'
+      }"
+    />
+
     <!-- TODO: Cookies Dialog für später aufheben -->
     <!--<ConfirmCookiesDialog/>-->
 
@@ -23,6 +32,7 @@ import {Dark} from 'quasar'
 import {storeConfig} from '@/stores/storeConfig'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
+import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 
 // region VARIABLES
 
@@ -38,7 +48,16 @@ if (StoreConfig.darkmodeActive !== null) {
 // endregion
 
 // region LIFECYCLE HOOKS
-//
+
+watch(
+  () => StoreConfig.$state,
+  () => {
+    StoreConfig.saveSettings()
+  },
+  {
+    deep: true
+  }
+)
 // endregion
 
 // region WATCHERS
@@ -49,11 +68,15 @@ if (StoreConfig.darkmodeActive !== null) {
 watch(
   () => StoreConfig.darkmodeActive,
   (value) => {
-    if (value !== null) {
-      Dark.set(value)
+    if (value === null) {
+      Dark.set('auto')
+      return
     }
+
+    Dark.set(value)
   }
 )
+
 // endregion
 </script>
 

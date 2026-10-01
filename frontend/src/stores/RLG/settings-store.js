@@ -6,9 +6,6 @@ const LOCAL_STORAGE_KEY = 'rlg.settings'
 export const useRLGSettingsStore = defineStore('RLGSettings', {
   state: () => {
     const defaults = {
-      // FX
-      backgroundStars: true,
-
       // objects & titles
       mainHeaderActive: true,
       titleActive: true,

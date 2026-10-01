@@ -3,6 +3,8 @@ import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
 
 const STORAGE_KEY = 'hgc-video-library'
 
+const selectedTypePreset = ['short', 'video']
+
 export const useStoreVideoLibrary = defineStore(
   'storeVideoLibrary',
   {
@@ -18,13 +20,14 @@ export const useStoreVideoLibrary = defineStore(
           if (Array.isArray(state)) {
             return {
               videos: state,
-              selectedType: [],
+              selectedType: [...selectedTypePreset],
               selectedCategory: 'ALL',
               selectedSort: 'Recently added'
             }
           }
 
-          let selectedType = state.selectedType ?? []
+          // save selected types (if undefined = save preset)
+          let selectedType = state.selectedType ?? [...selectedTypePreset]
 
           // Backwards compatibility:
           // Convert the previous single type value into an array.
@@ -61,7 +64,7 @@ export const useStoreVideoLibrary = defineStore(
 
       return {
         videos,
-        selectedType: [],
+        selectedType: [...selectedTypePreset],
         selectedCategory: 'ALL',
         selectedSort: 'Recently added'
       }
