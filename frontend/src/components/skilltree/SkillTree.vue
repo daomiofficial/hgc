@@ -500,7 +500,8 @@
 </template>
 
 <script setup>
-import {computed, h, markRaw, ref, watch} from 'vue'
+// region IMPORTS
+import {computed, h, markRaw, onMounted, ref, watch} from 'vue'
 import {VueFlow, MarkerType, useVueFlow} from '@vue-flow/core'
 import {Controls} from '@vue-flow/controls'
 import dagre from '@dagrejs/dagre'
@@ -513,14 +514,23 @@ import VideoThumbnail from '@/components/VideoThumbnail.vue'
 
 import {danceSkills, danceConnections} from '@/data/skilltree/dance'
 import {acrobaticsSkills, acrobaticsConnections} from '@/data/skilltree/acrobatics'
-import {breathworkConnections, breathworkSkills} from "@/data/skilltree/breathwork";
-import {martialArtsConnections, martialArtsSkills} from "@/data/skilltree/martialarts";
+import {breathworkConnections, breathworkSkills} from '@/data/skilltree/breathwork'
+import {martialArtsConnections, martialArtsSkills} from '@/data/skilltree/martialarts'
 
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
-import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
+import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 
-// TOOLBAR
-// switchable skilltrees
+import BackgroundStars from '@/data/RLG/BackgroundStars.vue'
+// endregion
+
+
+// region VARIABLES
+
+// STORES
+const skillTreeSettingsStore = useSkillTreeSettingsStore()
+const skillTreeStore = useSkillTreeStore()
+
+// SKILL TREES
 const activeSkillTreeId = ref('dance')
 
 const skillTrees = {
@@ -549,10 +559,7 @@ const skillTrees = {
   }
 }
 
-// SETTINGS
-const skillTreeSettingsStore = useSkillTreeSettingsStore()
-
-// settings (switchable tree design)
+// DESIGN SETTINGS
 const skillTreeDesigns = {
   simple: {
     id: 'modern',
@@ -582,14 +589,34 @@ const skillTreeDesigns = {
     orbStyle: 'sun'
   }
 }
+
 const skillTreeDesign = ref(skillTreeDesigns.arcane)
 const showSettings = ref(false)
 const showMasteryShine = ref(false)
-const showContentSettings = ref(false)
-// detail window edit / view mode
+
+// DETAIL PANEL
+const selectedNode = ref(null)
 const detailEditMode = ref(false)
-// ACTIVE SKILL VIDEO
+const showContentSettings = ref(false)
 const activeSkillVideoId = ref(null)
+
+// SKILL TREE DATA
+const nodes = ref([])
+const edges = ref([])
+
+// SKILL TREE LAYOUT
+const layoutSpacing = ref('narrow')
+
+// VUE FLOW
+const vueFlow = ref(null)
+const {getViewport, setViewport} = useVueFlow()
+
+const minZoom = 0.1
+const maxZoom = 8
+const pinchZoomFactor = 4
+
+// HYDRATION
+const isHydrating = ref(false)
 
 // MOBILE DETAIL SHEET
 const mobileSheetHeight = ref(55)
@@ -600,21 +627,8 @@ let mobileSheetStartHeight = 55
 
 const mobileSheetSnapPoints = [25, 55, 90]
 
-// region LIFECYCLE HOOKS
-
-// SAVES SETTINGS WHEN THEY CHANGE
-watch(
-  () => skillTreeSettingsStore.$state,
-  () => {
-    skillTreeSettingsStore.saveSettings()
-  },
-  {deep: true}
-)
-
-// endregion
-
-// CREATE SKILL NODE WITH DESIGN
-const SkillNodeWithDesign = props => {
+// NODE / EDGE TYPES
+function SkillNodeWithDesign(props) {
   return h(SkillNode, {
     ...props,
     design: skillTreeDesign.value,
@@ -631,91 +645,291 @@ const edgeTypes = {
   skill: markRaw(SkillEdge)
 }
 
-// PINCH ZOOM SPEED FIX
-const vueFlow = ref(null)
-const {getViewport, setViewport} = useVueFlow()
-const pinchZoomFactor = 4
-const handlePinchZoom = event => {
-  if (!event.ctrlKey) {
+// endregion
+
+
+// region COMPUTED
+
+const rarityLabel = computed(() => {
+  const labels = {
+    common: 'Common',
+    uncommon: 'Uncommon',
+    rare: 'Rare',
+    epic: 'Epic',
+    legendary: 'Legendary'
+  }
+
+  return labels[selectedNode.value?.data.rarity] || ''
+})
+
+const stateLabel = computed(() => {
+  const labels = {
+    locked: 'Gesperrt',
+    available: 'Verfügbar',
+    active: 'Aktiv',
+    mastered: 'Gemeistert'
+  }
+
+  return labels[selectedNode.value?.data.state] || ''
+})
+
+// endregion
+
+
+// region LIFECYCLE HOOKS
+
+onMounted(() => {
+  isHydrating.value = true
+
+  loadSkillTree(activeSkillTreeId.value)
+
+  isHydrating.value = false
+})
+
+// endregion
+
+
+// region WATCHERS
+
+// Persist skill tree state automatically.
+watch(
+  [nodes, edges],
+  () => {
+    saveSkillTree()
+  },
+  {
+    deep: true
+  }
+)
+
+// Persist general skill tree settings.
+watch(
+  () => skillTreeSettingsStore.$state,
+  () => {
+    skillTreeSettingsStore.saveSettings()
+  },
+  {
+    deep: true
+  }
+)
+
+// endregion
+
+
+// region FUNCTIONS
+
+// region SKILL TREE
+
+function loadSkillTree(skillTreeId) {
+  const skillTree = skillTrees[skillTreeId]
+
+  if (!skillTree) {
     return
   }
 
-  event.preventDefault()
+  const savedState = skillTreeStore.getTreeState(skillTreeId)
 
-  const viewport = getViewport()
+  if (savedState) {
+    nodes.value = JSON.parse(JSON.stringify(savedState.nodes))
+    edges.value = JSON.parse(JSON.stringify(savedState.edges))
 
-  const factor = Math.pow(
-    2,
-    -event.deltaY * 0.002 * pinchZoomFactor
+    return
+  }
+
+  nodes.value = createNodes(skillTree.skills)
+  edges.value = createEdges(skillTree.connections)
+}
+
+function saveSkillTree() {
+  if (isHydrating.value) {
+    return
+  }
+
+  skillTreeStore.saveTreeState(
+    activeSkillTreeId.value,
+    nodes.value,
+    edges.value
+  )
+}
+
+function switchSkillTree(skillTreeId) {
+  if (!skillTrees[skillTreeId]) {
+    return
+  }
+
+  isHydrating.value = true
+
+  activeSkillTreeId.value = skillTreeId
+
+  loadSkillTree(skillTreeId)
+
+  selectedNode.value = null
+  detailEditMode.value = false
+  activeSkillVideoId.value = null
+  showContentSettings.value = false
+  mobileSheetHeight.value = 55
+
+  isHydrating.value = false
+}
+
+// endregion
+
+
+// region SKILL ACTIONS
+
+function toggleSkill(nodeId) {
+  const node = nodes.value.find(
+    node => node.id === nodeId
   )
 
-  const zoom = Math.max(
-    0.1,
-    Math.min(
-      8,
-      viewport.zoom * factor
+  if (!node) {
+    return
+  }
+
+  // AVAILABLE → ACTIVE
+  if (node.data.state === 'available') {
+    nodes.value = nodes.value.map(node =>
+      node.id === nodeId
+        ? {
+          ...node,
+          data: {
+            ...node.data,
+            state: 'active'
+          }
+        }
+        : node
     )
+
+    updateSkillAvailability()
+    refreshSelectedNode()
+  }
+
+  // ACTIVE → AVAILABLE
+  else if (
+    node.data.state === 'active' &&
+    canDeactivateSkill(nodeId)
+  ) {
+    nodes.value = nodes.value.map(node =>
+      node.id === nodeId
+        ? {
+          ...node,
+          data: {
+            ...node.data,
+            state: 'available'
+          }
+        }
+        : node
+    )
+
+    updateSkillAvailability()
+    refreshSelectedNode()
+  }
+}
+
+function addSkill() {
+  const id = crypto.randomUUID()
+
+  const newSkill = {
+    id,
+    title: 'Neuer Skill',
+    icon: '✨',
+    description: 'Beschreibung des neuen Skills.',
+    rarity: 'common',
+    mastery: 0,
+    state: 'available',
+    position: {
+      x: 300 + nodes.value.length * 30,
+      y: 100 + nodes.value.length * 30
+    },
+    content: []
+  }
+
+  const newNode = {
+    id: newSkill.id,
+    type: 'skill',
+    position: newSkill.position,
+    data: newSkill
+  }
+
+  nodes.value = [
+    ...nodes.value,
+    newNode
+  ]
+
+  selectedNode.value = newNode
+}
+
+function updateSkill(property, value) {
+  if (!selectedNode.value) {
+    return
+  }
+
+  const selectedId = selectedNode.value.id
+
+  nodes.value = nodes.value.map(node => {
+    if (node.id !== selectedId) {
+      return node
+    }
+
+    return {
+      ...node,
+      data: {
+        ...node.data,
+        [property]: value
+      }
+    }
+  })
+
+  selectedNode.value = nodes.value.find(
+    node => node.id === selectedId
   )
+}
 
-  const rect = event.currentTarget.getBoundingClientRect()
+// endregion
 
-  const mouseX = event.clientX - rect.left
-  const mouseY = event.clientY - rect.top
 
-  const flowX = (mouseX - viewport.x) / viewport.zoom
-  const flowY = (mouseY - viewport.y) / viewport.zoom
+// region NODE / EDGE ACTIONS
 
-  setViewport({
-    x: mouseX - flowX * zoom,
-    y: mouseY - flowY * zoom,
-    zoom
+function handleNodesChange(changes) {
+  changes.forEach(change => {
+    if (change.type !== 'position' || !change.position) {
+      return
+    }
+
+    nodes.value = nodes.value.map(node => {
+      if (node.id !== change.id) {
+        return node
+      }
+
+      return {
+        ...node,
+        position: change.position
+      }
+    })
   })
 }
 
-// CREATE NODES
-const createNodes = skills => {
-  return skills.map(skill => ({
-    id: skill.id,
-    type: 'skill',
-    position: skill.position,
-    data: skill
-  }))
-}
-
-const createEdges = connections => {
-  return connections.map(connection => {
-    const edge = {
-      id: connection.id,
+function handleConnect(connection) {
+  edges.value = [
+    ...edges.value,
+    {
+      id: `edge-${connection.source}-${connection.target}-${Date.now()}`,
       type: 'skill',
       source: connection.source,
       target: connection.target,
       data: {
-        type: connection.type
+        type: 'related'
       }
     }
-
-    if (connection.type === 'prerequisite') {
-      edge.markerEnd = {
-        type: MarkerType.ArrowClosed,
-        color: '#7C3AED'
-      }
-    }
-
-    if (connection.type === 'recommended') {
-      edge.markerEnd = {
-        type: MarkerType.ArrowClosed,
-        color: '#0891B2'
-      }
-    }
-
-    return edge
-  })
+  ]
 }
 
-// LAYOUT SPACING
-const layoutSpacing = ref('narrow')
+// endregion
 
-const layoutNodes = () => {
+
+// region LAYOUT
+
+function layoutNodes() {
   const graph = new dagre.graphlib.Graph()
 
   graph.setDefaultEdgeLabel(() => ({}))
@@ -772,7 +986,7 @@ const layoutNodes = () => {
   const startTime = performance.now()
   const duration = 1200
 
-  const animate = now => {
+  function animate(now) {
     const progress = Math.min(
       (now - startTime) / duration,
       1
@@ -801,66 +1015,19 @@ const layoutNodes = () => {
   requestAnimationFrame(animate)
 }
 
-const nodes = ref(
-  createNodes(skillTrees[activeSkillTreeId.value].skills)
-)
+// endregion
 
-const edges = ref(
-  createEdges(skillTrees[activeSkillTreeId.value].connections)
-)
 
-const selectedNode = ref(null)
+// region DETAIL PANEL
 
-// DETAIL WINDOW LABELS
-const rarityLabel = computed(() => {
-  const labels = {
-    common: 'Common',
-    uncommon: 'Uncommon',
-    rare: 'Rare',
-    epic: 'Epic',
-    legendary: 'Legendary'
-  }
-
-  return labels[selectedNode.value?.data.rarity] || ''
-})
-
-const stateLabel = computed(() => {
-  const labels = {
-    locked: 'Gesperrt',
-    available: 'Verfügbar',
-    active: 'Aktiv',
-    mastered: 'Gemeistert'
-  }
-
-  return labels[selectedNode.value?.data.state] || ''
-})
-
-// SWITCH SKILLTREE
-const switchSkillTree = skillTreeId => {
-  activeSkillTreeId.value = skillTreeId
-
-  const skillTree = skillTrees[skillTreeId]
-
-  nodes.value = createNodes(skillTree.skills)
-  edges.value = createEdges(skillTree.connections)
-
-  selectedNode.value = null
-  detailEditMode.value = false
-  activeSkillVideoId.value = null
-  showContentSettings.value = false
-  mobileSheetHeight.value = 55
-}
-
-// HANDLE NODE CLICK
-const handleNodeClick = ({node}) => {
+function handleNodeClick({node}) {
   selectedNode.value = node
   detailEditMode.value = false
   mobileSheetHeight.value = 55
   activeSkillVideoId.value = null
 }
 
-// HANDLE PANE CLICK
-const onPaneClick = () => {
+function onPaneClick() {
   selectedNode.value = null
   detailEditMode.value = false
   activeSkillVideoId.value = null
@@ -868,8 +1035,169 @@ const onPaneClick = () => {
   mobileSheetHeight.value = 55
 }
 
-// CHECK SKILL PREREQUISITES
-const areSkillPrerequisitesActive = nodeId => {
+function openSkillVideo(videoId) {
+  activeSkillVideoId.value = videoId
+}
+
+// endregion
+
+
+// region MOBILE SHEET
+
+function startMobileSheetDrag(event) {
+  if (window.innerWidth > 600) {
+    return
+  }
+
+  isMobileSheetDragging.value = true
+
+  mobileSheetStartY = event.clientY
+  mobileSheetStartHeight = mobileSheetHeight.value
+
+  event.currentTarget.setPointerCapture(event.pointerId)
+}
+
+function handleMobileSheetDrag(event) {
+  if (!isMobileSheetDragging.value) {
+    return
+  }
+
+  const viewportHeight = window.innerHeight
+  const deltaY = event.clientY - mobileSheetStartY
+
+  // Moving upwards increases the sheet height.
+  const deltaHeight = -(deltaY / viewportHeight) * 100
+
+  mobileSheetHeight.value = Math.max(
+    20,
+    Math.min(
+      92,
+      mobileSheetStartHeight + deltaHeight
+    )
+  )
+}
+
+function endMobileSheetDrag() {
+  if (!isMobileSheetDragging.value) {
+    return
+  }
+
+  isMobileSheetDragging.value = false
+
+  const currentHeight = mobileSheetHeight.value
+
+  mobileSheetHeight.value = mobileSheetSnapPoints.reduce(
+    (closest, point) => {
+      return Math.abs(point - currentHeight) <
+      Math.abs(closest - currentHeight)
+        ? point
+        : closest
+    }
+  )
+}
+
+// endregion
+
+
+// region ZOOM
+
+function handlePinchZoom(event) {
+  if (!event.ctrlKey) {
+    return
+  }
+
+  event.preventDefault()
+
+  const viewport = getViewport()
+
+  const factor = Math.pow(
+    2,
+    -event.deltaY * 0.002 * pinchZoomFactor
+  )
+
+  const zoom = Math.max(
+    minZoom,
+    Math.min(
+      maxZoom,
+      viewport.zoom * factor
+    )
+  )
+
+  const rect = event.currentTarget.getBoundingClientRect()
+
+  const mouseX = event.clientX - rect.left
+  const mouseY = event.clientY - rect.top
+
+  const flowX = (mouseX - viewport.x) / viewport.zoom
+  const flowY = (mouseY - viewport.y) / viewport.zoom
+
+  setViewport({
+    x: mouseX - flowX * zoom,
+    y: mouseY - flowY * zoom,
+    zoom
+  })
+}
+
+// endregion
+
+// endregion FUNCTIONS
+
+
+// region HELPER FUNCTIONS
+function refreshSelectedNode() {
+  if (!selectedNode.value) {
+    return
+  }
+
+  selectedNode.value = nodes.value.find(
+    node => node.id === selectedNode.value.id
+  ) || null
+}
+
+function createNodes(skills) {
+  return skills.map(skill => ({
+    id: skill.id,
+    type: 'skill',
+    position: {
+      ...skill.position
+    },
+    data: {
+      ...skill
+    }
+  }))
+}
+
+function createEdges(connections) {
+  return connections.map(connection => {
+    const edge = {
+      id: connection.id,
+      type: 'skill',
+      source: connection.source,
+      target: connection.target,
+      data: {
+        type: connection.type
+      }
+    }
+
+    if (connection.type === 'prerequisite') {
+      edge.markerEnd = {
+        type: MarkerType.ArrowClosed,
+        color: '#7C3AED'
+      }
+    }
+
+    if (connection.type === 'recommended') {
+      edge.markerEnd = {
+        type: MarkerType.ArrowClosed,
+        color: '#0891B2'
+      }
+    }
+
+    return edge
+  })
+}
+
+function areSkillPrerequisitesActive(nodeId) {
   const prerequisites = edges.value.filter(edge =>
     edge.target === nodeId &&
     edge.data?.type === 'prerequisite'
@@ -892,8 +1220,7 @@ const areSkillPrerequisitesActive = nodeId => {
   })
 }
 
-// UPDATE SKILL AVAILABILITY
-const updateSkillAvailability = () => {
+function updateSkillAvailability() {
   nodes.value = nodes.value.map(node => {
     // Active and mastered skills are never changed automatically.
     if (['active', 'mastered'].includes(node.data.state)) {
@@ -912,8 +1239,7 @@ const updateSkillAvailability = () => {
   })
 }
 
-// CHECK IF SKILL CAN BE DEACTIVATED
-const canDeactivateSkill = nodeId => {
+function canDeactivateSkill(nodeId) {
   return !edges.value.some(edge => {
     if (
       edge.source !== nodeId ||
@@ -932,208 +1258,7 @@ const canDeactivateSkill = nodeId => {
   })
 }
 
-// TOGGLE SKILL
-const toggleSkill = nodeId => {
-  const node = nodes.value.find(
-    node => node.id === nodeId
-  )
-
-  if (!node) {
-    return
-  }
-
-  // AVAILABLE → ACTIVE
-  if (node.data.state === 'available') {
-    nodes.value = nodes.value.map(node =>
-      node.id === nodeId
-        ? {
-          ...node,
-          data: {
-            ...node.data,
-            state: 'active'
-          }
-        }
-        : node
-    )
-
-    updateSkillAvailability()
-  }
-
-  // ACTIVE → AVAILABLE
-  else if (
-    node.data.state === 'active' &&
-    canDeactivateSkill(nodeId)
-  ) {
-    nodes.value = nodes.value.map(node =>
-      node.id === nodeId
-        ? {
-          ...node,
-          data: {
-            ...node.data,
-            state: 'available'
-          }
-        }
-        : node
-    )
-
-    updateSkillAvailability()
-  }
-}
-
-// OPEN SKILL VIDEO
-const openSkillVideo = videoId => {
-  activeSkillVideoId.value = videoId
-}
-
-// START MOBILE SHEET DRAG
-const startMobileSheetDrag = event => {
-  if (window.innerWidth > 600) {
-    return
-  }
-
-  isMobileSheetDragging.value = true
-
-  mobileSheetStartY = event.clientY
-  mobileSheetStartHeight = mobileSheetHeight.value
-
-  event.currentTarget.setPointerCapture(event.pointerId)
-}
-
-// HANDLE MOBILE SHEET DRAG
-const handleMobileSheetDrag = event => {
-  if (!isMobileSheetDragging.value) {
-    return
-  }
-
-  const viewportHeight = window.innerHeight
-  const deltaY = event.clientY - mobileSheetStartY
-
-  // Moving upwards increases the sheet height.
-  const deltaHeight = -(deltaY / viewportHeight) * 100
-
-  mobileSheetHeight.value = Math.max(
-    20,
-    Math.min(92, mobileSheetStartHeight + deltaHeight)
-  )
-}
-
-// END MOBILE SHEET DRAG
-const endMobileSheetDrag = () => {
-  if (!isMobileSheetDragging.value) {
-    return
-  }
-
-  isMobileSheetDragging.value = false
-
-  const currentHeight = mobileSheetHeight.value
-
-  mobileSheetHeight.value = mobileSheetSnapPoints.reduce(
-    (closest, point) => {
-      return Math.abs(point - currentHeight) <
-      Math.abs(closest - currentHeight)
-        ? point
-        : closest
-    }
-  )
-}
-
-const updateSkill = (property, value) => {
-  if (!selectedNode.value) {
-    return
-  }
-
-  const selectedId = selectedNode.value.id
-
-  nodes.value = nodes.value.map(node => {
-    if (node.id !== selectedId) {
-      return node
-    }
-
-    return {
-      ...node,
-      data: {
-        ...node.data,
-        [property]: value
-      }
-    }
-  })
-
-  selectedNode.value = nodes.value.find(
-    node => node.id === selectedId
-  )
-}
-
-const addSkill = () => {
-  const id = crypto.randomUUID()
-
-  const newSkill = {
-    id,
-    title: 'Neuer Skill',
-    icon: '✨',
-    description: 'Beschreibung des neuen Skills.',
-    rarity: 'common',
-    mastery: 0,
-    state: 'available',
-    position: {
-      x: 300 + nodes.value.length * 30,
-      y: 100 + nodes.value.length * 30
-    },
-
-    content: []
-  }
-
-  const newNode = {
-    id: newSkill.id,
-    type: 'skill',
-    position: newSkill.position,
-    data: newSkill
-  }
-
-  nodes.value = [
-    ...nodes.value,
-    newNode
-  ]
-
-  selectedNode.value = newNode
-}
-
-const handleNodesChange = changes => {
-  changes.forEach(change => {
-    if (change.type !== 'position' || !change.position) {
-      return
-    }
-
-    nodes.value = nodes.value.map(node => {
-      if (node.id !== change.id) {
-        return node
-      }
-
-      return {
-        ...node,
-        position: change.position
-      }
-    })
-  })
-}
-
-const handleConnect = connection => {
-  edges.value = [
-    ...edges.value,
-    {
-      id: `edge-${connection.source}-${connection.target}-${Date.now()}`,
-      type: 'skill',
-      source: connection.source,
-      target: connection.target,
-      data: {
-        type: 'related'
-      }
-    }
-  ]
-}
-
-// region FUNCTIONS
-
-// endregion
+// endregion HELPER FUNCTIONS
 </script>
 
 <style>
