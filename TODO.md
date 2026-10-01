@@ -107,8 +107,10 @@ youtube keys are not relevant yet:
 >   - [X] feature: backgroundStars for all pages (deleted from skilltrees & rlg individually)
 >   - [X] feature: settings menu - added backgroundStars options "off", "background" & "overlay"
 >   - [X] feature: settings menu - added darkMode options "dark", "light" & "system"
+>   - [X] feature: hide header logic implemented! :D!!!
 
 Bugfixes
+   - [ ] think up strategy for "hide header" logic on skilltree & worldmap
    - [ ] add possibility to add local video files to library
    - [ ] add possibility to bulk load local video folder into library
    - [ ] add "comment" to getVideoFiles() and add comment -> extractYoutubeID from youtube.js logic to videoMatching.js
