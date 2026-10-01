@@ -45,13 +45,20 @@
 </template>
 
 <script setup>
+// region IMPORTS
 import {computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref} from 'vue'
-import {VueFlow, useVueFlow, MarkerType} from '@vue-flow/core'
+import {VueFlow, useVueFlow} from '@vue-flow/core'
 import {Controls} from '@vue-flow/controls'
 
 import WorldPeaceMapNode from '@/components/worldpeace/WorldPeaceMapNode.vue'
 import WorldPeaceNode from '@/components/worldpeace/WorldPeaceNode.vue'
 import grandLineMap from '@/assets/grand-line-map-v2-linear.jpg'
+
+import {
+  worldPeaceNodes,
+  worldPeaceEdges
+} from '@/data/worldPeaceMap'
+// endregion
 
 const {getViewport, setViewport} = useVueFlow()
 
@@ -257,10 +264,7 @@ const logicalNodes = ref([
   {
     id: 'map',
     type: 'worldPeaceMap',
-    position: {
-      x: 0,
-      y: 0
-    },
+    position: { x: 0, y: 0 },
     data: {
       image: grandLineMap,
       rotation: 270
@@ -269,66 +273,7 @@ const logicalNodes = ref([
     selectable: false,
     connectable: false
   },
-
-  {
-    id: 'start',
-    type: 'worldPeace',
-    position: {
-      x: 99,
-      y: 1040
-    },
-    data: {
-      label: '🏴 Start',
-      description:
-        'Du hast dich entschieden, Teil der Gemeinschaft zu werden.\n' +
-        'Eine Gemeinschaft von Menschen, die sich für Freiheit, Verantwortung und eine bessere Welt einsetzen.\n'
-        +
-        'Willkommen, Kämpfer für die Freiheit.'
-    },
-    style: {
-      width: '90px',
-      height: '90px'
-    }
-  },
-
-  {
-    id: 'responsibility',
-    type: 'worldPeace',
-    position: {
-      x: 450,
-      y: 1040
-    },
-    data: {
-      label: 'Verantwortung',
-      description:
-        'Deine Macht darf die Freiheit anderer nicht zerstören.'
-    },
-    style: {
-      width: '110px',
-      height: '110px'
-    }
-  },
-
-  {
-    id: 'world-peace',
-    type: 'worldPeace',
-    position: {
-      x: 3977,
-      y: 1029
-    },
-    data: {
-      label: '☮️ Weltfrieden',
-      description:
-        'Eine Welt, in der niemand mehr auf Kosten eines anderen leben muss.\n' +
-        'Eine Welt voller Fülle, Gemeinschaft und Harmonie.\n' +
-        'Wir haben mehr, als wir brauchen, und brauchen weniger, als wir haben.\n' +
-        'Freiheit, ohne Ausbeutung. Wohlstand, ohne Mangel. Gemeinschaft, ohne Zwang.'
-    },
-    style: {
-      width: '110px',
-      height: '110px'
-    }
-  }
+  ...worldPeaceNodes
 ])
 
 // --------------------------------------------------
@@ -441,50 +386,7 @@ onBeforeUnmount(() => {
 // EDGES
 // --------------------------------------------------
 
-const edges = ref([
-  {
-    id: 'start-to-responsibility',
-    source: 'start',
-    sourceHandle: 'top',
-    target: 'responsibility',
-    targetHandle: 'bottom',
-    type: 'smoothstep',
-    style: {
-      stroke: '#76552d',
-      strokeWidth: 3,
-      strokeDasharray: '8 6',
-      strokeLinecap: 'round'
-    },
-    markerEnd: {
-      type: MarkerType.ArrowClosed,
-      width: 18,
-      height: 18,
-      color: '#76552d'
-    },
-    zIndex: 10
-  },
-  {
-    id: 'responsibility-to-world-peace',
-    source: 'responsibility',
-    sourceHandle: 'top',
-    target: 'world-peace',
-    targetHandle: 'bottom',
-    type: 'smoothstep',
-    style: {
-      stroke: '#76552d',
-      strokeWidth: 3,
-      strokeDasharray: '8 6',
-      strokeLinecap: 'round'
-    },
-    markerEnd: {
-      type: MarkerType.ArrowClosed,
-      width: 18,
-      height: 18,
-      color: '#76552d'
-    },
-    zIndex: 10
-  }
-])
+const edges = ref(worldPeaceEdges)
 </script>
 
 <style>

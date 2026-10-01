@@ -81,7 +81,7 @@ const handlePointerUp = event => {
 }
 </script>
 
-<style scoped>
+<style>
 .world-peace-node {
   width: 100%;
   height: 100%;
@@ -153,6 +153,85 @@ const handlePointerUp = event => {
 
 .world-peace-node-tooltip {
   max-width: 320px;
+
+  padding: 12px 14px;
+
+  background:
+    radial-gradient(
+      ellipse at center,
+      #f4dfaa 0%,
+      #e8c987 70%,
+      #d5b36c 100%
+    );
+
+  color: #3d2a16;
+
+  border: 2px solid #76552d;
+  border-radius: 2px;
+
+  box-shadow:
+    3px 4px 8px rgba(40, 25, 10, 0.45),
+    inset 0 0 14px rgba(90, 55, 20, 0.18);
+
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 14px;
+  line-height: 1.4;
+
+  position: relative;
+}
+
+/* Innere gestrichelte "Kartenkante" */
+.world-peace-node-tooltip::before {
+  content: '';
+
+  position: absolute;
+
+  inset: 5px;
+
+  border: 1px dashed rgba(90, 55, 20, 0.3);
+
+  pointer-events: none;
+}
+
+/* Überschrift */
+.world-peace-node-tooltip .text-weight-bold {
+  position: relative;
+  z-index: 1;
+
+  margin-bottom: 5px;
+
+  font-size: 16px;
+  letter-spacing: 0.3px;
+}
+
+/* Beschreibung */
+.world-peace-node-description {
+  position: relative;
+  z-index: 1;
+
+  white-space: pre-line;
+
+  margin-top: 4px;
+}
+
+@media (max-width: 600px) {
+  .world-peace-node-tooltip {
+    max-width: 220px;
+
+    padding: 8px 10px;
+
+    font-size: 10px;
+    line-height: 1.35;
+  }
+
+  .world-peace-node-tooltip .text-weight-bold {
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+
+  .world-peace-node-description {
+    margin-top: 2px;
+  }
 }
 
 .world-peace-node-description {
