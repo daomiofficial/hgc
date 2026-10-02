@@ -12,12 +12,16 @@
 //   'short'  = 120 sec - 15 min
 //   'video'  = 15 min +
 
+// UPDATE VERSION WHEN SEED LIBRARY CHANGES -> for library migration into user library
+export const DATA_VIDEO_LIBRARY_VERSION = 2
+
 export const dataVideoLibrary = [
   // ----
   // YOGA
   // ____
   // bits
   {
+    duration: '5sec',
     name: 'Cat Cow',
     type: 'bit',
     category: 'Yoga',
@@ -26,6 +30,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '5sec',
     name: 'Childs Pose',
     type: 'bit',
     category: 'Yoga',
@@ -34,6 +39,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '5sec',
     name: 'Down Dog',
     type: 'bit',
     category: 'Yoga',
@@ -43,6 +49,7 @@ export const dataVideoLibrary = [
   },
   // videos
   {
+    duration: '5min',
     name: 'B&F - Shake Off Sleepiness & Start Strong',
     description: '5 min - Wrist Warm Up · Cat Cow · Down Dog · Up Dog · Childs Pose',
     originalTitle: '5 Minute Yoga to Shake Off Sleepiness and Start Strong',
@@ -53,6 +60,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '5min',
     name: 'B&F - Strong & Awake Legs',
     description: '5 min',
     originalTitle: '5 Minutes to Get Your Legs Feeling Strong and Awake',
@@ -63,6 +71,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '5min',
     name: 'B&F - Short Movement Practice',
     description: '5 min',
     originalTitle: 'Short Movement Practice to Do Right Now',
@@ -73,6 +82,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '10min',
     name: 'B&F - 10 Minutes Morning Practice',
     description: '10 min',
     originalTitle: '10 Minutes in the Morning Can Change Your Entire Day',
@@ -83,6 +93,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '10min',
     name: 'B&F - 10 Minutes When Your Body Feels Stiff',
     description: '10 min',
     originalTitle: 'Do This for 10 Minutes When Your Body Feels Stiff',
@@ -93,6 +104,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '10min',
     name: 'B&F - 10 Minutes That Instantly Loosen Your Whole Body',
     description: '10 min',
     originalTitle: '10 Minutes That Instantly Loosen Your Whole Body',
@@ -103,6 +115,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '10min',
     name: 'Yoga Vidya - 5C 12 Sun Salutations (Beginner Course)',
     description: '10 min',
     originalTitle: '5C 12 Sun Salutations with Affirmations and Mantras + Deep Relaxation - Yoga Vidya Beginner Course',
@@ -113,6 +126,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '15min',
     name: 'B&F - Move Tension Out of Your Body',
     description: '15 min',
     originalTitle: 'Move the Tension Out of Your Body in 15 Minutes',
@@ -123,6 +137,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '15min',
     name: 'B&F - Stronger, Calmer, More Like Yourself',
     description: '15 min',
     originalTitle: '15 Minutes to Feel Stronger Calmer and More Like Yourself',
@@ -133,6 +148,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '15min',
     name: 'Travis Eliot - Yin Yoga for a Sore Back Gentle Practice',
     description: '15 min - Yin Yoga',
     originalTitle: '15 Min Yin Yoga for a Sore Back l Gentle Practice to Relieve Back Tension',
@@ -143,6 +159,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '20min',
     name: 'Yoga Vidya - Yoga for your Back',
     description: '20 min',
     originalTitle: 'Yoga for your Back - Yoga Class (20 Minutes)',
@@ -153,6 +170,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '20min',
     name: 'B&F - Your Body Needs This on Rest Days',
     description: '20 min - Yin Yoga - restorative',
     originalTitle: 'Your Body Needs This on Rest Days',
@@ -163,6 +181,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '20min',
     name: 'B&F - Do This After Waking Up to Feel Ready for Anything',
     description: '20 min - morning routine - activating',
     originalTitle: 'Do This After Waking Up to Feel Ready for Anything',
@@ -173,6 +192,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '25min',
     name: 'B&F - Do This When Your Back Feels Compressed and Tired',
     description: '25 min - Yin Yoga - restorative',
     originalTitle: 'Do This When Your Back Feels Compressed and Tired',
@@ -183,6 +203,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '25min',
     name: 'B&F - Do This Every Day When Your Whole Body Feels Tight',
     description: '25 min - restorative',
     originalTitle: 'Do This Every Day When Your Whole Body Feels Tight',
@@ -193,6 +214,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '25min',
     name: 'B&F - Your Entire Back Body Is Tighter Than You Think',
     description: '25 min - restorative - fascia release - rollout',
     originalTitle: 'Your Entire Back Body Is Tighter Than You Think',
@@ -203,6 +225,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '30min',
     name: 'B&F - Strong & Clear Morning',
     description: '30 min',
     originalTitle: 'Do This in the Morning to Feel Strong and Clear All Day',
@@ -213,6 +236,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '30min',
     name: 'B&F - Flow For When You’re Sore but Still Want to Move',
     description: '30 min - grounding flow',
     originalTitle: 'The Flow You Need When You’re Sore but Still Want to Move',
@@ -223,6 +247,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '30min',
     name: 'B&F - 30 Minutes Full Body Deep Stretches Yoga',
     description: '30 min - relaxed - stretching practice - back release - twists',
     originalTitle: '30 Minutes Full Body Deep Stretches Yoga',
@@ -233,6 +258,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '40min',
     name: 'B&F - The Beginner Yoga Class That Makes Starting Feel Possible',
     description: '40 min',
     originalTitle: 'The Beginner Yoga Class That Makes Starting Feel Possible',
@@ -243,6 +269,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '40min',
     name: 'B&F - Tight Front Body Practice',
     description: '40 min',
     originalTitle: 'Your Training Is Probably Making Your Front Body Too Tight',
@@ -253,6 +280,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '45min',
     name: 'B&F - This Flow Will Expose How Much Control You Really Have',
     description: '45 min - medium to advanced - stability - control',
     originalTitle: 'This 45 Minute Flow Will Expose How Much Control You Really Have',
@@ -263,6 +291,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '45min',
     name: 'B&F - This Flow Will Expose How Well You Control Your Body',
     description: '45 min - medium to advanced - stability - control',
     originalTitle: 'This 45 Minute Flow Will Expose How Well You Control Your Body',
@@ -276,6 +305,7 @@ export const dataVideoLibrary = [
   // CALISTHENICS
   // ------------
   {
+    duration: '5sec',
     name: 'Push Up',
     type: 'bit',
     category: 'Calisthenics',
@@ -284,6 +314,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '12min',
     name: 'Foundation Training · Dr. Eric Goodman',
     description: '12 min',
     originalTitle: 'Original 12 Minutes of Foundation Training with Dr. Eric Goodman',
@@ -297,6 +328,7 @@ export const dataVideoLibrary = [
   // QI GONG
   // -------
   {
+    duration: '20min',
     name: 'Shaolin Qi Gong · Ba Duan Jin',
     description: '20 min',
     originalTitle: 'Shaolin Qi Gong 🙆🏻‍♂️ 20 Minute Daily Morning Routine 🙆🏻‍♀️ 八段锦 Ba Duan Jin (Complete Form)',
@@ -310,6 +342,7 @@ export const dataVideoLibrary = [
   // DANCE
   // -----
   {
+    duration: '5min',
     name: 'Jungle - Casio',
     type: 'short',
     category: 'Dance',
@@ -318,6 +351,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '5min',
     name: 'C-walk - In Paris',
     type: 'short',
     category: 'Dance',
@@ -329,6 +363,7 @@ export const dataVideoLibrary = [
   // BREATHWORK
   // ----------
   {
+    duration: '3min',
     name: 'B&F - One Minute Energizing Breathwork',
     description: '3 min',
     originalTitle: 'Better than Coffee?! One Minute Exercise to Energize!',
@@ -339,6 +374,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '10min',
     name: 'B&F - Kapalbhati / Fire Breathing',
     description: '10 min',
     originalTitle: 'Energizing and Cleansing Breathwork: Kapalbhati | Breathe and Flow Yoga',
@@ -349,6 +385,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '10min',
     name: 'B&F - Sama Vritti / Box Breathing',
     description: '10 min',
     originalTitle: 'Follow Along Yoga Breathwork: Sama Vritti | Breathe and Flow Yoga',
@@ -359,6 +396,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '10min',
     name: 'B&F - Visama Vritti / 1:4:2 Box Breathing',
     description: '10 min',
     originalTitle: 'Guided Intermediate Breathwork Practice: Visama Vritti | Breathe and Flow Yoga',
@@ -369,6 +407,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '10min',
     name: 'WHM - Guided Wim Hof Method Breathing',
     description: '10 min',
     originalTitle: 'Guided Wim Hof Method Breathing',
@@ -382,6 +421,7 @@ export const dataVideoLibrary = [
   // MEDITATION
   // ----------
   {
+    duration: '10min',
     name: 'Headspace - Guided Meditation in Himalayan Forest',
     description: '10 min',
     originalTitle: 'Guided Meditation in Himalayan Forest',
@@ -395,6 +435,7 @@ export const dataVideoLibrary = [
   // MUSIC
   // -----
   {
+    duration: '1h',
     name: 'Music - Akasha Meditation',
     description: '1h - meditative - activating',
     originalTitle: 'Akasha 1h',
@@ -405,6 +446,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '1h',
     name: 'Music - Ram Mantra Chanting Meditation (1008 Times)',
     description: '1h - meditative - mantra',
     originalTitle: 'RAM Naam Mantra Chants (Jaap) Meditation - 1008 Times | राम मंत्र | Shri RAM Chanting | Lord HANUMAN',
@@ -415,6 +457,7 @@ export const dataVideoLibrary = [
     repetitions: 1
   },
   {
+    duration: '20min',
     name: 'Music - Om Shri Mahalakshmi Namo Namah Meditation (108 Times)',
     description: '20min - meditative - mantra',
     originalTitle: 'Om Shri Mahalakshmi Namo Namah 108 Times | Powerful Lakshmi Mantra | Gives Spiritual Growth',

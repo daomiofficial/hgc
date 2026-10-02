@@ -26,140 +26,285 @@
 
     <!-- OPTION: WORKOUT STATISTICS -->
     <template v-if="activeTab === 'workout'">
+
+      <!-- WORKOUT STATISTICS TABS -->
       <wrapper-card>
-        <q-card-section>
+        <q-card-section class="row items-center q-pb-none">
+          <q-tabs
+            v-model="workoutView"
+            dense
+          >
+            <q-tab
+              name="raw"
+              label="Rohdaten"
+            />
 
-          <!-- LIST HEADER -->
-          <div class="row items-center q-mb-sm">
+            <q-tab
+              name="day"
+              label="Tag"
+            />
 
-            <q-space/>
+            <q-tab
+              name="week"
+              label="Woche"
+            />
+          </q-tabs>
+        </q-card-section>
+      </wrapper-card>
 
-            <!-- Button: enable drag -->
-            <q-btn
-              flat
-              round
-              dense
-              class="q-mr-sm toolbar-btn"
-              :icon="enableWorkoutDrag ? 'mdi-sort-variant-lock-open' : 'mdi-sort-variant-lock'"
-              @click="enableWorkoutDrag = !enableWorkoutDrag"
-            >
-              <q-tooltip :delay="300">
-                {{ enableWorkoutDrag ? 'Lock editing' : 'Unlock editing' }}
-              </q-tooltip>
-            </q-btn>
+      <!-- RAW DATA -->
+      <template v-if="workoutView === 'raw'">
+        <wrapper-card>
+          <q-card-section>
 
-            <!-- Button: add statistic entry -->
-            <q-btn
-              flat
-              round
-              dense
-              class="library-btn"
-              icon="add"
-              @click="openAddEntryDialog(workoutStatisticsByDay[0]?.date)"
-            >
-              <q-tooltip>
-                Add workout
-              </q-tooltip>
-            </q-btn>
-          </div>
+            <!-- LIST HEADER -->
+            <div class="row items-center q-mb-sm">
 
-          <!-- SCROLLABLE STATISTICS LIST -->
-          <div class="statistics-scroll">
+              <q-space/>
+
+              <!-- Button: enable drag -->
+              <q-btn
+                flat
+                round
+                dense
+                class="q-mr-sm toolbar-btn"
+                :icon="enableWorkoutDrag ? 'mdi-sort-variant-lock-open' : 'mdi-sort-variant-lock'"
+                @click="enableWorkoutDrag = !enableWorkoutDrag"
+              >
+                <q-tooltip :delay="300">
+                  {{ enableWorkoutDrag ? 'Lock editing' : 'Unlock editing' }}
+                </q-tooltip>
+              </q-btn>
+
+              <!-- Button: add statistic entry -->
+              <q-btn
+                flat
+                round
+                dense
+                class="library-btn"
+                icon="add"
+                @click="openAddEntryDialog(workoutStatisticsByDay[0]?.date)"
+              >
+                <q-tooltip>
+                  Add workout
+                </q-tooltip>
+              </q-btn>
+            </div>
+
+            <!-- SCROLLABLE STATISTICS LIST -->
+            <div class="statistics-scroll">
+
+              <div
+                v-for="day in workoutStatisticsByDay"
+                :key="day.date"
+                class="statistics-day"
+              >
+                <!-- DATE -->
+                <div class="text-h6 q-mb-sm">
+                  {{ day.label }}
+                </div>
+
+                <!-- ENTRIES -->
+                <VueDraggable
+                  v-model="storeWorkoutStatistics.statistics[day.date]"
+                  group="statistics"
+                  class="statistics-list q-mb-lg"
+                  :disabled="!enableWorkoutDrag"
+                >
+                  <q-item
+                    v-for="entry in storeWorkoutStatistics.statistics[day.date]"
+                    :key="entry.id"
+                    dense
+                    class="statistics-item"
+                  >
+
+                    <!-- DRAG HANDLE -->
+                    <q-item-section
+                      v-if="enableWorkoutDrag"
+                      side
+                    >
+                      <q-icon
+                        name="mdi-drag-horizontal-variant"
+                        size="xs"
+                      />
+                    </q-item-section>
+
+                    <q-item-section>
+                      <template v-if="entry.type === 'video'">
+                        <q-item-label>
+                          {{ entry.name }}
+
+                          <span class="text-grey">
+                          × {{ entry.count }}
+                        </span>
+                        </q-item-label>
+
+                        <q-item-label
+                          v-if="getVideoInfo(entry)"
+                          caption
+                          class="statistics-secondary"
+                        >
+                          {{ formatDuration(getVideoInfo(entry).duration) }}
+
+                          <span v-if="getVideoInfo(entry).category">
+                            · {{ getVideoInfo(entry).category }}
+                          </span>
+                        </q-item-label>
+                      </template>
+
+                      <q-item-label v-else>
+                        {{ entry.text }}
+                      </q-item-label>
+                    </q-item-section>
+
+                    <!-- CONTROLS -->
+                    <q-item-section
+                      v-if="enableWorkoutDrag"
+                      side
+                    >
+                      <div class="statistics-controls">
+
+                        <q-btn
+                          flat
+                          dense
+                          class="library-btn"
+                          icon="remove"
+                          :disable="entry.count <= 1"
+                          @click="decreaseCount(day.date, entry.id)"
+                        >
+                          <q-tooltip>
+                            Remove one
+                          </q-tooltip>
+                        </q-btn>
+
+                        <q-btn
+                          flat
+                          dense
+                          class="library-btn"
+                          icon="add"
+                          @click="increaseCount(day.date, entry.id)"
+                        >
+                          <q-tooltip>
+                            Add one
+                          </q-tooltip>
+                        </q-btn>
+
+                        <q-btn
+                          flat
+                          dense
+                          class="library-btn"
+                          icon="delete"
+                          @click="deleteEntry(day.date, entry.id)"
+                        >
+                          <q-tooltip>
+                            Delete entry
+                          </q-tooltip>
+                        </q-btn>
+
+                      </div>
+                    </q-item-section>
+
+                  </q-item>
+                </VueDraggable>
+              </div>
+
+              <!-- EMPTY STATE -->
+              <div
+                v-if="workoutStatisticsByDay.length === 0"
+                class="text-grey"
+              >
+                No workouts tracked yet.
+              </div>
+
+            </div>
+
+          </q-card-section>
+        </wrapper-card>
+      </template>
+      <!-- end RAW DATA -->
+
+      <!-- DAILY DATA -->
+      <template v-else-if="workoutView === 'day'">
+
+        <wrapper-card>
+          <q-card-section>
 
             <div
               v-for="day in workoutStatisticsByDay"
               :key="day.date"
-              class="statistics-day"
+              class="statistics-day-summary"
             >
-              <!-- DATE -->
-              <div class="text-h6 q-mb-sm">
-                {{ day.label }}
+
+              <!-- DAY HEADER -->
+              <div
+                class="row items-center justify-between q-mb-xs"
+              >
+                <div class="text-h6">
+                  {{ day.label }}
+                </div>
+
+                <strong>
+                  {{ formatDuration(day.summary.totalDuration) }}
+                </strong>
               </div>
 
-              <!-- ENTRIES -->
-              <VueDraggable
-                v-model="storeWorkoutStatistics.statistics[day.date]"
-                group="statistics"
-                class="statistics-list q-mb-lg"
-                :disabled="!enableWorkoutDrag"
+              <!-- CATEGORIES -->
+              <div
+                v-for="(duration, category) in day.summary.categories"
+                :key="category"
+                class="row items-center justify-between text-grey-7"
               >
-                <q-item
-                  v-for="entry in storeWorkoutStatistics.statistics[day.date]"
-                  :key="entry.id"
+            <span>
+              {{ category }}
+            </span>
+
+                <span>
+              {{ formatDuration(duration) }}
+            </span>
+              </div>
+
+              <!-- DETAILS TOGGLE -->
+              <div
+                v-if="day.summary.entries.length > 0"
+                class="row items-center q-mt-sm"
+              >
+                <q-btn
+                  flat
                   dense
-                  class="statistics-item"
+                  no-caps
+                  class="text-grey toolbar-btn"
+                  size="sm"
+                  label="Aktivitäten"
+                  :icon="expandedDays[day.date] ? 'expand_less' : 'expand_more'"
+                  @click="toggleDayDetails(day.date)"
+                />
+              </div>
+
+              <!-- DETAILS -->
+              <div
+                v-if="expandedDays[day.date]"
+                class="q-mt-sm q-ml-md"
+              >
+                <div
+                  v-for="entry in day.summary.entries"
+                  :key="`${day.date}-${entry.name}-${entry.category}`"
+                  class="row items-center justify-between text-caption"
                 >
+              <span>
+                {{ entry.name }}
+                <span class="text-grey">
+                  × {{ entry.count }}
+                </span>
+              </span>
 
-                  <!-- DRAG HANDLE -->
-                  <q-item-section
-                    v-if="enableWorkoutDrag"
-                    side
-                  >
-                    <q-icon
-                      name="mdi-drag-horizontal-variant"
-                      size="xs"
-                    />
-                  </q-item-section>
+                  <span class="text-grey">
+                {{ formatDuration(entry.totalDuration) }}
+              </span>
+                </div>
+              </div>
 
-                  <q-item-section>
-                    <q-item-label>
-                      {{ entry.type === 'video' ? entry.name : entry.text }}
+              <q-separator class="q-mt-md"/>
 
-                      <span class="text-grey">
-                    × {{ entry.count }}
-                  </span>
-                    </q-item-label>
-                  </q-item-section>
-
-                  <!-- CONTROLS -->
-                  <q-item-section
-                    v-if="enableWorkoutDrag"
-                    side
-                  >
-                    <div class="statistics-controls">
-
-                      <q-btn
-                        flat
-                        dense
-                        class="library-btn"
-                        icon="remove"
-                        :disable="entry.count <= 1"
-                        @click="decreaseCount(day.date, entry.id)"
-                      >
-                        <q-tooltip>
-                          Remove one
-                        </q-tooltip>
-                      </q-btn>
-
-                      <q-btn
-                        flat
-                        dense
-                        class="library-btn"
-                        icon="add"
-                        @click="increaseCount(day.date, entry.id)"
-                      >
-                        <q-tooltip>
-                          Add one
-                        </q-tooltip>
-                      </q-btn>
-
-                      <q-btn
-                        flat
-                        dense
-                        class="library-btn"
-                        icon="delete"
-                        @click="deleteEntry(day.date, entry.id)"
-                      >
-                        <q-tooltip>
-                          Delete entry
-                        </q-tooltip>
-                      </q-btn>
-
-                    </div>
-                  </q-item-section>
-
-                </q-item>
-              </VueDraggable>
             </div>
 
             <!-- EMPTY STATE -->
@@ -170,10 +315,91 @@
               No workouts tracked yet.
             </div>
 
-          </div>
+          </q-card-section>
+        </wrapper-card>
+      </template>
+      <!-- end DAILY DATA -->
 
-        </q-card-section>
-      </wrapper-card>
+      <!-- WEEKLY DATA -->
+      <template v-else-if="workoutView === 'week'">
+
+        <wrapper-card>
+          <q-card-section>
+
+            <div
+              v-for="week in workoutStatisticsByWeek"
+              :key="week.startDate"
+              class="statistics-week"
+            >
+
+              <!-- WEEK HEADER -->
+              <div
+                class="row items-center justify-between q-mb-sm"
+              >
+                <div>
+                  <div class="text-h6">
+                    {{ getWeekLabel(week.startDate) }}
+                  </div>
+
+                  <div class="text-caption text-grey">
+                    {{ formatDateRange(week.startDate, week.endDate) }}
+                  </div>
+                </div>
+
+                <strong>
+                  {{ formatDuration(week.totalDuration) }}
+                </strong>
+              </div>
+
+              <!-- CATEGORIES -->
+              <div
+                v-for="(duration, category) in week.categories"
+                :key="category"
+                class="row items-center justify-between text-grey-7"
+              >
+                <span>{{ category }}</span>
+
+                <span>{{ formatDuration(duration) }}</span>
+              </div>
+
+              <!-- DAYS -->
+              <div class="q-mt-md">
+
+                <div class="text-caption text-grey q-mb-xs">
+                  Tage
+                </div>
+
+                <div
+                  v-for="day in week.days"
+                  :key="day.date"
+                  class="row items-center justify-between"
+                >
+                  <span>{{ getWeekdayLabel(day.date) }}</span>
+
+                  <span :class="{'text-grey': day.totalDuration === 0}">
+                    {{ formatDuration(day.totalDuration) }}
+                  </span>
+                </div>
+
+              </div>
+
+              <q-separator class="q-mt-md"/>
+
+            </div>
+
+            <!-- EMPTY STATE -->
+            <div
+              v-if="workoutStatisticsByWeek.length === 0"
+              class="text-grey"
+            >
+              No workouts tracked yet.
+            </div>
+
+          </q-card-section>
+        </wrapper-card>
+
+      </template>
+      <!-- end WEEKLY DATA -->
     </template>
 
     <!-- OPTION: TO-DO STATISTICS -->
@@ -351,8 +577,10 @@ import {computed, onMounted, ref, watch} from 'vue'
 import {VueDraggable} from "vue-draggable-plus"
 
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
+import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {getLocalDateKey} from "@/utils/dateUtils"
+import {formatDuration} from "@/utils/timeUtils"
 
 import WrapperCard from "@/components/wrapper/WrapperCard.vue"
 import WrapperHeader from "@/components/wrapper/WrapperHeader.vue"
@@ -360,9 +588,14 @@ import WrapperHeader from "@/components/wrapper/WrapperHeader.vue"
 
 // region VARIABLES
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
+const storeVideoLibrary = useStoreVideoLibrary()
 const storeQuestStatistics = useStoreQuestStatistics()
 
 const activeTab = ref('workout')
+
+const workoutView = ref('raw')
+
+const expandedDays = ref({})
 
 const addEntryDialogVisible = ref(false)
 const newEntryText = ref('')
@@ -379,8 +612,35 @@ const workoutStatisticsByDay = computed(() => {
   .map(([date, entries]) => ({
     date,
     label: getDateLabel(date),
-    entries
+    entries,
+    summary: storeWorkoutStatistics.getDailySummary(date)
   }))
+})
+
+const workoutStatisticsByWeek = computed(() => {
+  const dates = Object.keys(
+    storeWorkoutStatistics.statistics
+  )
+
+  if (dates.length === 0) {
+    return []
+  }
+
+  const weeks = {}
+
+  dates.forEach(date => {
+    const summary =
+      storeWorkoutStatistics.getWeeklySummary(date)
+
+    const key = summary.startDate
+
+    weeks[key] = summary
+  })
+
+  return Object.values(weeks)
+  .sort((a, b) =>
+    b.startDate.localeCompare(a.startDate)
+  )
 })
 
 const questStatisticsByDay = computed(() => {
@@ -472,6 +732,14 @@ function deleteEntry(date, entryId) {
   )
 }
 
+function toggleDayDetails(date) {
+  expandedDays.value[date] =
+    !expandedDays.value[date]
+}
+
+// endregion
+
+// region HELPER FUNCTIONS
 function getDateLabel(date) {
   const today = getLocalDateKey()
   const yesterday = getLocalDateKey(
@@ -489,6 +757,73 @@ function getDateLabel(date) {
   const [year, month, day] = date.split('-')
 
   return `${day}.${month}.${year}`
+}
+
+function getVideoInfo(entry) {
+  if (entry.type !== 'video') {
+    return null
+  }
+
+  return storeVideoLibrary.videos.find(
+    video => video.id === entry.videoId
+  ) ?? null
+}
+
+function getWeekLabel(date) {
+  const [year, month, day] = date.split('-')
+
+  const targetDate =
+    new Date(`${year}-${month}-${day}T12:00:00`)
+
+  const firstThursday = new Date(targetDate)
+
+  firstThursday.setDate(
+    targetDate.getDate() +
+    (4 - (targetDate.getDay() || 7))
+  )
+
+  const firstDayOfYear =
+    new Date(firstThursday.getFullYear(), 0, 1)
+
+  const weekNumber =
+    Math.ceil(
+      (
+        (
+          firstThursday -
+          firstDayOfYear
+        ) / 86400000 + 1
+      ) / 7
+    )
+
+  return `KW ${weekNumber}`
+}
+
+function formatDateRange(startDate, endDate) {
+  const [, startMonth, startDay] =
+    startDate.split('-')
+
+  const [, endMonth, endDay] =
+    endDate.split('-')
+
+  if (startMonth === endMonth) {
+    return `${startDay}.${startMonth}. – ${endDay}.${endMonth}.`
+  }
+
+  return `${startDay}.${startMonth}. – ${endDay}.${endMonth}.`
+}
+
+function getWeekdayLabel(date) {
+  const dateObject =
+    new Date(`${date}T12:00:00`)
+
+  return dateObject.toLocaleDateString(
+    'de-DE',
+    {
+      weekday: 'short',
+      day: '2-digit',
+      month: '2-digit'
+    }
+  )
 }
 
 // endregion
@@ -538,5 +873,18 @@ function getDateLabel(date) {
 
 .statistics-day {
   margin-bottom: 16px;
+}
+
+.statistics-day-summary {
+  padding-bottom: 4px;
+}
+
+.statistics-secondary {
+  color: #616161;
+  opacity: 1 !important;
+
+  .body--dark & {
+    color: rgba(255, 255, 255, 0.7);
+  }
 }
 </style>

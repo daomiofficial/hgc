@@ -98,18 +98,20 @@ youtube keys are not relevant yet:
 >>  - [X] added "previous" & "next" buttons to videoPlayer & fixed controls hide
 >
 >> 01.10.2026
->   - [X] fix: description not wrapping on questLog & updated UI
->   - [X] fix: checkbox & delete button bubbling when drag is enabled on questLog
->   - [X] feature: added default filter types: shorts & videos
->   - [X] fix: skilltree - settings overflowing on android
->   - [X] fix: skilltree - settings saving to localStorage
->   - [X] fix: skilltree - save last open skilltree
->   - [X] feature: backgroundStars for all pages (deleted from skilltrees & rlg individually)
->   - [X] feature: settings menu - added backgroundStars options "off", "background" & "overlay"
->   - [X] feature: settings menu - added darkMode options "dark", "light" & "system"
->   - [X] feature: hide header logic implemented! :D!!!
->   - [X] fix: workout statistics tracking
->   - [X] added more workout videos to library
+>>  - [X] fix: description not wrapping on questLog & updated UI
+>>  - [X] fix: checkbox & delete button bubbling when drag is enabled on questLog
+>>  - [X] feature: added default filter types: shorts & videos
+>>  - [X] fix: skilltree - settings overflowing on android
+>>  - [X] fix: skilltree - settings saving to localStorage
+>>  - [X] fix: skilltree - save last open skilltree
+>>  - [X] feature: backgroundStars for all pages (deleted from skilltrees & rlg individually)
+>>  - [X] feature: settings menu - added backgroundStars options "off", "background" & "overlay"
+>>  - [X] feature: settings menu - added darkMode options "dark", "light" & "system"
+>>  - [X] feature: hide header logic implemented! :D!!!
+>>  - [X] fix: workout statistics tracking
+>>  - [X] added more workout videos to library
+>
+>>  - [X] Added "day summary" & "week summary" to workout statistics
 
 Bugfixes
    - [ ] think up strategy for "hide header" logic on skilltree & worldmap
@@ -121,12 +123,23 @@ Bugfixes
    - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed)
 
 Features
+   - [ ] implement migration new seed video library with DATA_VIDEO_LIBRARY_VERSION and fixed ID
    - [ ] local video same controls as youtube video (while keeping my own fullscreen logic in both)
    - [ ] new filter option "length"
    - [ ] new filter options "ascending", "descending"
    - [ ] new filter options tags
    - [ ] "Eine Landkarte für den Frieden" (based on SkillTree / Map mit Nodes (wie Mario stage 1 - 99 -> goal Weltfrieden "Weg zum Weltfrieden / Der Piratenkönig", zwischenpunkte: Ressourcenverbrauch:Ressourcenwiederherstellung 1:1, Lokale Gemeinschaft, Globale Gemeinschaft, Mehr Ressourcen als Verbrauch 2:1+ (später hierfür Anzeigetool), Kapitalismus überwunden, usw.) Als Background Image eine One Piece Map! man startet unten EIngang der grand line, ganz oben ist "Weltfrieden" beim One Piece)
    - [ ] new tool: music tool oben in header rechts "music symbol" -> benutzt "category: music" und man kann musik abspielen die im Hintergrund läuft auf allen pages! -> wenn man ein videoplayer startet soll die musik ausgehen.
+   - 
+   - [ ] new tool: lifetime-happiness calculator
+     - uses 7 bars from top to bottom = 7 days
+     - insert: days you work, hours you work (maybe even start to end)
+     - insert: time you drive there and drive back, time you sleep, time you need for food, groceries and householding
+     - show each "time block" in different color
+     - insert: how happy does your work make you - 0 - 100%
+     - "toggle" = show happiness scale
+     - colors switch to (neon)red-green gradient, less happy work = time at work more red, driving time (75%), sleeping time (50%) of work happiness
+     - usage: shows you how much "time" you actually loose & "get stolen" & how much 40 hour work weeks ACTUALLY affect your overall freetime & happiness
 
 ---
 

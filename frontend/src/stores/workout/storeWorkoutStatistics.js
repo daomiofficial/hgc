@@ -1,6 +1,7 @@
 import {defineStore} from 'pinia'
 import {getLocalDateKey} from '@/utils/dateUtils'
 import {getStatistics} from '@/services/api/statisticsApi'
+import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 
 const STORAGE_KEY = 'hgc-workout-statistics'
 
@@ -63,6 +64,130 @@ export const useStoreWorkoutStatistics = defineStore(
             'Failed to load workout statistics from API:',
             error
           )
+        }
+      },
+
+      // get summary of daily activities (category, duration)
+      getDailySummary(date) {
+        const storeVideoLibrary = useStoreVideoLibrary()
+
+        const entries = this.statistics[date] ?? []
+
+        const categories = {}
+        const summaryEntries = []
+
+        entries.forEach(entry => {
+          if (entry.type !== 'video') {
+            return
+          }
+
+          const video = storeVideoLibrary.videos.find(
+            video => video.id === entry.videoId
+          )
+
+          if (!video) {
+            return
+          }
+
+          const duration = Number(video.duration) || 0
+          const totalDuration = duration * entry.count
+          const category = video.category || 'Sonstiges'
+
+          if (!categories[category]) {
+            categories[category] = 0
+          }
+
+          categories[category] += totalDuration
+
+          summaryEntries.push({
+            name: entry.name,
+            category,
+            duration,
+            count: entry.count,
+            totalDuration
+          })
+        })
+
+        const totalDuration = Object.values(categories)
+        .reduce(
+          (total, duration) => total + duration,
+          0
+        )
+
+        return {
+          date,
+          categories,
+          totalDuration,
+          entries: summaryEntries
+        }
+      },
+
+      // get summary of weekly activities (category, duration)
+      getWeeklySummary(date) {
+        const targetDate = new Date(`${date}T12:00:00`)
+
+        const dayOfWeek = targetDate.getDay()
+
+        const mondayOffset =
+          dayOfWeek === 0
+            ? -6
+            : 1 - dayOfWeek
+
+        const startDate = new Date(targetDate)
+        startDate.setDate(
+          targetDate.getDate() + mondayOffset
+        )
+
+        const days = []
+        const categories = {}
+
+        let totalDuration = 0
+
+        for (let i = 0; i < 7; i++) {
+          const currentDate = new Date(startDate)
+
+          currentDate.setDate(
+            startDate.getDate() + i
+          )
+
+          const dateKey =
+            currentDate.toISOString().slice(0, 10)
+
+          const dailySummary =
+            this.getDailySummary(dateKey)
+
+          days.push({
+            date: dateKey,
+            totalDuration: dailySummary.totalDuration,
+            categories: dailySummary.categories
+          })
+
+          totalDuration += dailySummary.totalDuration
+
+          Object.entries(
+            dailySummary.categories
+          ).forEach(([category, duration]) => {
+
+            if (!categories[category]) {
+              categories[category] = 0
+            }
+
+            categories[category] += duration
+          })
+        }
+
+        const endDate = new Date(startDate)
+
+        endDate.setDate(
+          startDate.getDate() + 6
+        )
+
+        return {
+          startDate: startDate.toISOString().slice(0, 10),
+          endDate: endDate.toISOString().slice(0, 10),
+          totalDuration,
+          categories,
+          days
         }
       },
 

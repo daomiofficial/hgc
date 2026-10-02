@@ -1,5 +1,6 @@
 import {defineStore} from 'pinia'
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
+import {parseDuration} from '@/utils/timeUtils'
 
 const STORAGE_KEY = 'hgc-video-library'
 
@@ -55,6 +56,7 @@ export const useStoreVideoLibrary = defineStore(
 
       const videos = dataVideoLibrary.map(video => ({
         ...video,
+        duration: parseDuration(video.duration),
         id: crypto.randomUUID(),
         createdAt: Date.now(),
         lastUsedAt: null,
