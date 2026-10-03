@@ -516,7 +516,16 @@ import VideoThumbnail from '@/components/VideoThumbnail.vue'
 import {danceSkills, danceConnections} from '@/data/skilltree/dance'
 import {acrobaticsSkills, acrobaticsConnections} from '@/data/skilltree/acrobatics'
 import {breathworkConnections, breathworkSkills} from '@/data/skilltree/breathwork'
-import {martialArtsConnections, martialArtsSkills} from '@/data/skilltree/martialarts'
+import {
+  martialArtsConnections,
+  martialArtsSkills,
+  martialArtsVersion
+} from '@/data/skilltree/martialarts'
+import {
+  calisthenicsConnections,
+  calisthenicsSkills,
+  calisthenicsVersion
+} from "@/data/skilltree/calisthenics";
 
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
@@ -555,8 +564,16 @@ const skillTrees = {
     connections: breathworkConnections
   },
 
+  calisthenics: {
+    title: 'Calisthenics',
+    version: calisthenicsVersion,
+    skills: calisthenicsSkills,
+    connections: calisthenicsConnections
+  },
+
   martialarts: {
     title: 'Martial Arts',
+    version: martialArtsVersion,
     skills: martialArtsSkills,
     connections: martialArtsConnections
   }
@@ -740,10 +757,17 @@ function saveSkillTree() {
     return
   }
 
+  const skillTree = skillTrees[activeSkillTreeId.value]
+
+  if (!skillTree) {
+    return
+  }
+
   skillTreeStore.saveTreeState(
     activeSkillTreeId.value,
     nodes.value,
-    edges.value
+    edges.value,
+    skillTree.version || 1
   )
 }
 
