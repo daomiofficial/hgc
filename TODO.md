@@ -113,6 +113,19 @@ youtube keys are not relevant yet:
 >
 >>  - [X] Added "day summary" & "week summary" to workout statistics
 
+**Persistenzschichten**:
+- Schicht A -> localStorage, später IndexedDB (semi vorhanden)
+- Migrationslogik -> Versionierung pro Datensatz & Datenmodell -> Migrationsservices
+    zur Migration siehe: src/migration/README - Migration.md
+- Schicht B -> Backup (download json, upload json)
+- Schicht C -> Supabase (Cloud Persistenz & Sync Strategie)
+
+Schicht	        Problem, das sie löst  
+A: localStorage	Reload / Neustart  
+A+: Migration   Neue HGC-Versionen  
+B: JSON Backup	Datenverlust / Gerätewechsel  
+C: Supabase	    Geräteübergreifende Synchronisierung
+
 Bugfixes
    - [ ] think up strategy for "hide header" logic on skilltree & worldmap
    - [ ] add possibility to add local video files to library
@@ -478,3 +491,43 @@ Hinweis: gibt keinen automatischen zugriff, nutzer wird aufgerufen einen ordner 
 
 easter egg einbauen:
 lass uns rick astley irgendwo als kleines gimmik einbauen, wenn die nutzer den skilltree lernen
+
+
+...
+
+skilltree:
+
+XP = Erfahrung & Wissen
+Wie viel habe ich mich mit einem Skill auseinandergesetzt und wie viel verstehe ich davon?
+
+Mastery = Umsetzungsfähigkeit
+Wie gut kann ich dieses Wissen tatsächlich in Handlung umsetzen?
+
+XP → „Wie viel habe ich mich damit beschäftigt / wie viel weiß ich?“
+Mastery → „Wie gut kann ich es tatsächlich?“
+
++5 = ein bisschen was gelernt / geübt
++10 = gut weitergekommen
++20 = mächtig weitergekommen
+-5 = realisation "habe mich überschätzt" -> das ist etwas gutes! du kennst dich nun besser und gehst realistischer mit der Wahrheit um! Congrats! :)
+
+Und daraus entstehen interessante Kombinationen:
+
+Viel Wissen, wenig Können
+XP 800 / Mastery 250
+„Theoretiker“
+Du verstehst das Thema gut, hast es aber praktisch noch nicht verkörpert.
+
+Wenig Wissen, viel Können
+XP 250 / Mastery 700
+„Praktiker“
+Du kannst etwas ziemlich gut, ohne viel darüber theoretisiert zu haben.
+
+Viel Wissen + viel Können
+XP 850 / Mastery 850
+„Sehr erfahren“
+Hier sind Theorie und Praxis zusammengewachsen.
+
+Wenig Wissen + wenig Können
+XP 50 / Mastery 20
+„Neu“

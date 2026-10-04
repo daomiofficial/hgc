@@ -220,14 +220,38 @@
                 <div
                   class="skill-detail-panel__mastery-progress"
                   :style="{
-                  width: `${Math.max(0,
-                  Math.min(100,(selectedNode.data.mastery / 1000) * 100))}%`}"
+                    width: `${Math.max(
+                      0,
+                      Math.min(100, (selectedNode.data.mastery / 1000) * 100)
+                    )}%`
+                  }"
                 />
               </div>
 
               <div class="mastery-value">
                 {{ selectedNode.data.mastery }} / 1000
               </div>
+            </div>
+
+            <!-- SCHNELLE MASTERY-STEUERUNG -->
+            <div class="skill-detail-panel__mastery-controls">
+              <q-btn
+                dense
+                flat
+                icon="remove"
+                aria-label="Mastery um 5 reduzieren"
+                :disable="selectedNode.data.mastery <= 0"
+                @click="changeMastery(-5)"
+              />
+
+              <q-btn
+                dense
+                flat
+                icon="add"
+                aria-label="Mastery um 5 erhöhen"
+                :disable="selectedNode.data.mastery >= 1000"
+                @click="changeMastery(5)"
+              />
             </div>
           </div>
 
@@ -330,14 +354,14 @@
                 <!-- THUMBNAIL -->
                 <VideoThumbnail
                   v-if="activeSkillVideoId !== block.id"
-                  :video="{youtubeId: block.youtubeId}"
+                  :video="resolveSkillVideo(block.youtubeId)"
                   @play="openSkillVideo(block.id)"
                 />
 
                 <!-- ACTIVE PLAYER -->
                 <VideoPlayer
                   v-else
-                  :video="{youtubeId: block.youtubeId}"
+                  :video="resolveSkillVideo(block.youtubeId)"
                   :autoplay="false"
                 />
               </div>
@@ -514,8 +538,8 @@ import VideoPlayer from '@/components/VideoPlayer.vue'
 import VideoThumbnail from '@/components/VideoThumbnail.vue'
 
 import {danceSkills, danceConnections} from '@/data/skilltree/dance'
-import {acrobaticsSkills, acrobaticsConnections} from '@/data/skilltree/acrobatics'
-import {breathworkConnections, breathworkSkills} from '@/data/skilltree/breathwork'
+// import {acrobaticsSkills, acrobaticsConnections} from '@/data/skilltree/acrobatics'
+// import {breathworkConnections, breathworkSkills} from '@/data/skilltree/breathwork'
 import {
   martialArtsConnections,
   martialArtsSkills,
@@ -529,6 +553,9 @@ import {
 
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
+
+import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
+import {extractYouTubeId} from '@/utils/youtube'
 // endregion
 
 // region VARIABLES
@@ -536,6 +563,7 @@ import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 // STORES
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
+const videoLibraryStore = useStoreVideoLibrary()
 
 // SKILL TREES
 const activeSkillTreeId = computed({
@@ -552,17 +580,17 @@ const skillTrees = {
     connections: danceConnections
   },
 
-  acrobatics: {
-    title: 'Akrobatik',
-    skills: acrobaticsSkills,
-    connections: acrobaticsConnections
-  },
-
-  breathwork: {
-    title: 'Breathwork',
-    skills: breathworkSkills,
-    connections: breathworkConnections
-  },
+  // acrobatics: {
+  //   title: 'Akrobatik',
+  //   skills: acrobaticsSkills,
+  //   connections: acrobaticsConnections
+  // },
+  //
+  // breathwork: {
+  //   title: 'Breathwork',
+  //   skills: breathworkSkills,
+  //   connections: breathworkConnections
+  // },
 
   calisthenics: {
     title: 'Calisthenics',
@@ -941,6 +969,16 @@ function handleConnect(connection) {
   ]
 }
 
+// Mastery in 5er-Schritten direkt im View-Mode ändern
+function changeMastery(amount) {
+  if (!selectedNode.value) return
+
+  const current = Number(selectedNode.value.data.mastery) || 0
+  const next = Math.max(0, Math.min(1000, current + amount))
+
+  updateSkill('mastery', next)
+}
+
 // endregion
 
 // region LAYOUT
@@ -1052,6 +1090,45 @@ function onPaneClick() {
 
 function openSkillVideo(videoId) {
   activeSkillVideoId.value = videoId
+}
+
+function resolveSkillVideo(youtubeId) {
+  if (!youtubeId) {
+    return {
+      youtubeId
+    }
+  }
+
+  const normalizedYoutubeId = extractYouTubeId(
+    youtubeId
+  )
+
+  if (!normalizedYoutubeId) {
+    return {
+      youtubeId
+    }
+  }
+
+  const libraryVideo = videoLibraryStore.videos.find(
+    video => {
+      const libraryYoutubeId = extractYouTubeId(
+        video.youtubeId
+      )
+
+      return libraryYoutubeId === normalizedYoutubeId
+    }
+  )
+
+  if (!libraryVideo) {
+    return {
+      youtubeId
+    }
+  }
+
+  return {
+    ...libraryVideo,
+    youtubeId
+  }
 }
 
 // endregion
@@ -1752,6 +1829,14 @@ body.body--dark .skill-detail-panel {
   letter-spacing: 0.08em;
 
   opacity: 0.6;
+}
+
+.skill-detail-panel__mastery-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
 }
 
 // SKILL ACTION

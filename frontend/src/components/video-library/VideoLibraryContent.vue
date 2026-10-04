@@ -56,6 +56,16 @@
           </template>
         </q-tooltip>
       </q-btn>
+
+      <!-- BUTTON: GET MISSING LOCAL VIDEOS YOUTUBEIDS -->
+      <q-btn
+        v-if="savedDirectoryHandle && !needsDirectoryPermission"
+        flat
+        color="primary"
+        icon="download"
+        label="Missing YouTube IDs"
+        @click="findMissingYouTubeIds"
+      />
     </div>
   </q-card-section>
 
@@ -350,6 +360,58 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+
+  <!-- DIALOG: MISSING YOUTUBE IDS -->
+  <q-dialog v-model="missingIdsDialogVisible">
+    <q-card style="width: 500px; max-width: 90vw;">
+      <q-card-section class="row items-center">
+        <div class="text-h6">
+          Missing YouTube IDs
+        </div>
+
+        <q-space />
+
+        <q-btn
+          flat
+          round
+          dense
+          icon="close"
+          v-close-popup
+        />
+      </q-card-section>
+
+      <q-card-section>
+        <div class="text-caption q-mb-sm">
+          {{ missingYouTubeIds.length }} videos are missing locally
+        </div>
+
+        <q-input
+          v-model="missingIdsText"
+          type="textarea"
+          outlined
+          readonly
+          autogrow
+          input-style="font-family: monospace; min-height: 160px;"
+        />
+      </q-card-section>
+
+      <q-card-actions align="right">
+        <q-btn
+          flat
+          label="Close"
+          v-close-popup
+        />
+
+        <q-btn
+          color="primary"
+          icon="content_copy"
+          label="Copy IDs"
+          :disable="!missingIdsText"
+          @click="copyMissingIds"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup>
@@ -368,6 +430,8 @@ import {
   verifyDirectoryPermission,
   getVideoFiles,
   requestDirectoryPermission,
+  createVideoFileIndex,
+  findMatchingVideoFile,
 } from '@/utils/localFileSystem'
 import {matchVideoToLocalFile} from '@/utils/videoMatching'
 // endregion
@@ -516,6 +580,20 @@ const filteredVideos = computed(() => {
 
   return videos
 })
+// missing youtubeIDs (for local dl)
+const missingIdsDialogVisible = ref(false)
+const missingYouTubeIds = ref([])
+const missingIdsText = computed(() =>
+  missingYouTubeIds.value
+  .map(video => `${video.id} (${video.name})`)
+  .join('\n')
+)
+
+const missingIdsCopyText = computed(() =>
+  missingYouTubeIds.value
+  .map(video => video.id)
+  .join('\n')
+)
 
 // indicators
 const videoDialogVisible = ref(false)
@@ -738,6 +816,90 @@ async function reconnectLocalFolder() {
     Notify.create({
       type: 'negative',
       message: 'Could not reconnect the selected folder.'
+    })
+  }
+}
+
+// Compares all library videos with the currently connected local folder.
+async function findMissingYouTubeIds() {
+  if (!savedDirectoryHandle.value) {
+    return
+  }
+
+  try {
+    const hasPermission = await verifyDirectoryPermission(
+      savedDirectoryHandle.value
+    )
+
+    if (!hasPermission) {
+      needsDirectoryPermission.value = true
+
+      Notify.create({
+        type: 'warning',
+        message: 'Please reconnect your local folder first.'
+      })
+
+      return
+    }
+
+    const videoFiles = await getVideoFiles(
+      savedDirectoryHandle.value
+    )
+
+    const videoFileIndex = createVideoFileIndex(videoFiles)
+
+    missingYouTubeIds.value = storeVideoLibrary.videos
+    .filter(video => {
+      if (!video.youtubeId) {
+        return false
+      }
+
+      return !findMatchingVideoFile(
+        video,
+        videoFileIndex
+      )
+    })
+    .filter((video, index, videos) =>
+      videos.findIndex(
+        item => item.youtubeId === video.youtubeId
+      ) === index
+    )
+    .map(video => ({
+      id: video.youtubeId,
+      name: video.name
+    }))
+
+    missingIdsDialogVisible.value = true
+  } catch (error) {
+    console.error(
+      'Could not find missing YouTube IDs:',
+      error
+    )
+
+    Notify.create({
+      type: 'negative',
+      message: 'Could not scan the local video folder.'
+    })
+  }
+}
+
+// Copies the newline-separated IDs for the download script.
+async function copyMissingIds() {
+  try {
+    await navigator.clipboard.writeText(
+      missingIdsCopyText.value
+    )
+
+    Notify.create({
+      type: 'positive',
+      message: 'YouTube IDs copied.'
+    })
+  } catch (error) {
+    console.error(error)
+
+    Notify.create({
+      type: 'negative',
+      message: 'Could not copy the IDs.'
     })
   }
 }

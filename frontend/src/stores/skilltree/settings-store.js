@@ -5,7 +5,7 @@ const LOCAL_STORAGE_KEY = 'hgc-skilltree-settings'
 export const useSkillTreeSettingsStore = defineStore('SkillTreeSettings', {
   state: () => {
     const defaults = {
-      masteryShine: false,
+      masteryShine: true,
       design: 'arcane',
       layoutSpacing: 'narrow',
       activeSkillTreeId: 'dance'
