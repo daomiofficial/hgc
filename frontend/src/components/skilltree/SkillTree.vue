@@ -537,6 +537,7 @@ import SkillContentSettings from '@/components/skilltree/SkillContentSettings.vu
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import VideoThumbnail from '@/components/VideoThumbnail.vue'
 
+import {energySourcesConnections, energySourcesSkills} from '@/data/skilltree/energysources'
 import {danceSkills, danceConnections} from '@/data/skilltree/dance'
 // import {acrobaticsSkills, acrobaticsConnections} from '@/data/skilltree/acrobatics'
 // import {breathworkConnections, breathworkSkills} from '@/data/skilltree/breathwork'
@@ -574,6 +575,12 @@ const activeSkillTreeId = computed({
 })
 
 const skillTrees = {
+  energysources: {
+    title: 'Energy Sources',
+    skills: energySourcesSkills,
+    connections: energySourcesConnections,
+  },
+
   dance: {
     title: 'Dance',
     skills: danceSkills,

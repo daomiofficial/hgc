@@ -44,3 +44,20 @@ npm run dev
 
 **Nicolas Müller** — [@Daomi](https://github.com/DaomiOfficial)  
 Human Growth Club
+
+
+---
+
+# Git
+### **how to squash commits after push to remote:**
+
+go to main folder (**..\hgc**) → start PowerShell/cmd
+
+**squash last X commits (X = amount)**:  
+```
+git rebase -i HEAD~X
+```
+**push (overwrite remote)**:
+```
+git push --force-with-lease
+```

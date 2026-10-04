@@ -90,7 +90,8 @@
         "bar": "Add status bar",
         "dailies": "Add dailies",
         "quests": "Add quests",
-        "ticker": "Add ticker"
+        "ticker": "Add ticker",
+        "timer": "Add timer"
       }
     },
     "settings": {

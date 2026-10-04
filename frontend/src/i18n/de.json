@@ -90,7 +90,8 @@
         "bar": "Statusleiste hinzufügen",
         "dailies": "Dailies hinzufügen",
         "quests": "Quests hinzufügen",
-        "ticker": "Ticker hinzufügen"
+        "ticker": "Ticker hinzufügen",
+        "timer": "Timer hinzufügen"
       }
     },
     "settings": {

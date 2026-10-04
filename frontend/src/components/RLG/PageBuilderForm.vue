@@ -23,6 +23,16 @@
         <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.ticker') }}</q-tooltip>
       </q-btn>
 
+      <!-- Button: Add Timer Module -->
+      <q-btn
+        round
+        color="primary"
+        icon="mdi-timer-alert-outline"
+        @click="add('timer')"
+      >
+        <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.timer') }}</q-tooltip>
+      </q-btn>
+
       <!-- Button: Add Quests Module -->
       <q-btn
         round
@@ -244,6 +254,16 @@ function save() {
         newObj.data[0] = {
           title: moduleData.value.title,
           tickerValue: 0
+        }
+        break
+      }
+      case 'timer': {
+        newObj.data[0] = {
+          title: moduleData.value.title,
+          message: '',
+          durationHours: 0,
+          durationMinutes: 5,
+          durationSeconds: 0
         }
         break
       }

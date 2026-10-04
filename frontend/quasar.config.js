@@ -24,7 +24,8 @@ export default configure(function () {
     },
 
     pwa: {
-      workboxMode: 'GenerateSW'
+      // workboxMode: 'GenerateSW' // Workbox generates the service worker automatically
+      workboxMode: 'InjectManifest' // Use our custom service worker and inject the precache manifest
     },
 
     devServer: {

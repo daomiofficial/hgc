@@ -8,7 +8,7 @@ export const useSkillTreeSettingsStore = defineStore('SkillTreeSettings', {
       masteryShine: true,
       design: 'arcane',
       layoutSpacing: 'narrow',
-      activeSkillTreeId: 'dance'
+      activeSkillTreeId: 'energysources'
     }
 
     const saved = localStorage.getItem(LOCAL_STORAGE_KEY)

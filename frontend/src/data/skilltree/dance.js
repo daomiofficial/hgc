@@ -13,7 +13,7 @@ export const danceSkills = [
     description: 'Die gemeinsame Basis für verschiedene Tanzstile und freie Bewegung.',
     rarity: 'uncommon',
     mastery: 0,
-    state: 'available',
+    state: 'active',
     position: {x: 600, y: 0},
     content: [
       {
@@ -31,7 +31,7 @@ export const danceSkills = [
     description: 'Rhythmus, Körpergefühl, Gewichtsverlagerung und freie Bewegung als gemeinsame Grundlage des Tanzens.',
     rarity: 'uncommon',
     mastery: 0,
-    state: 'locked',
+    state: 'active',
     position: {x: 600, y: 200},
     content: [
       {
@@ -54,7 +54,7 @@ export const danceSkills = [
     description: 'Breaking mit Top Rock, Footwork, Freezes und Powermoves.',
     rarity: 'rare',
     mastery: 0,
-    state: 'locked',
+    state: 'available',
     position: {x: 100, y: 400},
     content: [
       {
@@ -72,7 +72,7 @@ export const danceSkills = [
     description: 'Rhythmische Footwork mit schnellen, fließenden Schrittfolgen.',
     rarity: 'rare',
     mastery: 0,
-    state: 'locked',
+    state: 'available',
     position: {x: 350, y: 400},
     content: []
   },
@@ -84,7 +84,7 @@ export const danceSkills = [
     description: 'Energiegeladener Tanz mit starken Ganzkörperbewegungen, Rhythmus und Footwork.',
     rarity: 'rare',
     mastery: 0,
-    state: 'locked',
+    state: 'available',
     position: {x: 600, y: 400},
     content: [
       {
@@ -112,7 +112,7 @@ export const danceSkills = [
     description: 'Rhythmischer Tanz mit charakteristischen Schritt-, Hüft- und Ganzkörperbewegungen.',
     rarity: 'rare',
     mastery: 0,
-    state: 'locked',
+    state: 'available',
     position: {x: 850, y: 400},
     content: [
       {
@@ -130,7 +130,7 @@ export const danceSkills = [
     description: 'Charakteristische Bewegungen, Footwork, Slides, Isolations und Grooves inspiriert von Michael Jackson.',
     rarity: 'rare',
     mastery: 0,
-    state: 'locked',
+    state: 'available',
     position: {x: 1100, y: 400},
     content: []
   },
