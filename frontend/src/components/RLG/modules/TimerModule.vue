@@ -547,7 +547,9 @@ async function sendNotification() {
     await registration.showNotification('HGC Timer', {
       body: message,
       icon: '/icons/icon-192x192.png',
-      requireInteraction: true
+      requireInteraction: true,
+      silent: false,
+      vibrate: [200, 100, 200]
     })
   } catch (error) {
     console.error(
