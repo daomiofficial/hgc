@@ -9,7 +9,7 @@
       <!-- WORKOUTS TOOLBAR -->
       <q-card-section class="row items-center q-pb-none">
         <q-input
-          v-model="workoutBuilderStore.workoutName"
+          v-model="storeWorkoutBuilder.workoutName"
           label="Workout Name"
           outlined
           dense
@@ -33,7 +33,7 @@
 
       <!-- WORKOUTS LIST -->
       <q-card-section
-        v-if="workoutsStore.workouts.length"
+        v-if="storeWorkouts.workouts.length"
         class="q-pt-none"
       >
         <div class="text-caption q-mb-xs">
@@ -46,10 +46,10 @@
           separator
         >
           <q-item
-            v-for="workout in workoutsStore.workouts"
+            v-for="workout in storeWorkouts.workouts"
             :key="workout.id"
             clickable
-            :class="{'active-workout': workoutBuilderStore.workoutId === workout.id}"
+            :class="{'active-workout': storeWorkoutBuilder.workoutId === workout.id}"
             @click="selectWorkout(workout)"
           >
             <q-item-section>
@@ -231,7 +231,7 @@
                     dense
                     icon="add"
                     class="list-toolbar-btn"
-                    @click.stop="workoutBuilderStore.updateVideo(element.id,
+                    @click.stop="storeWorkoutBuilder.updateVideo(element.id,
                         { repetitions: (element.repetitions ?? 1) + 1 })"
                   />
                   <div
@@ -269,7 +269,7 @@
                     :style="{ width: repetitionWidth(element.repetitions) }"
                     :class="{'reps-input-selected': element.id === activePlaylistItemId && enableDrag}"
                     @click.stop
-                    @update:model-value="value => workoutBuilderStore.updateVideo(element.id,
+                    @update:model-value="value => storeWorkoutBuilder.updateVideo(element.id,
                         { repetitions: normalizeRepetitions(value) })"
                   />
 
@@ -279,7 +279,7 @@
                     dense
                     icon="remove"
                     class="list-toolbar-btn"
-                    @click.stop="workoutBuilderStore.updateVideo(element.id,
+                    @click.stop="storeWorkoutBuilder.updateVideo(element.id,
                         { repetitions: Math.max(1, (element.repetitions ?? 1) - 1) })"
                   />
                 </div>
@@ -590,8 +590,8 @@ import {matchVideoToLocalFile} from '@/utils/videoMatching'
 // model
 // data
 const storeVideoLibrary = useStoreVideoLibrary()
-const workoutBuilderStore = useStoreWorkoutBuilder() // current builder state saving
-const workoutsStore = useStoreWorkouts() // workouts list saving
+const storeWorkoutBuilder = useStoreWorkoutBuilder() // current builder state saving
+const storeWorkouts = useStoreWorkouts() // workouts list saving
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
 
 // objects
@@ -675,8 +675,8 @@ const selectedTypeLabel = computed(() => {
 
 // UI
 const videoPlaylist = computed({
-  get: () => workoutBuilderStore.playlist,
-  set: (value) => workoutBuilderStore.setPlaylist(value)
+  get: () => storeWorkoutBuilder.playlist,
+  set: (value) => storeWorkoutBuilder.setPlaylist(value)
 })
 
 const activePlaylistItemId = ref(null)
@@ -752,14 +752,14 @@ const videoLibrary = computed(() => {
  * Initial setup loading phase
  */
 onMounted(async () => {
-  workoutsStore.initializeSeedWorkouts()
+  storeWorkouts.initializeSeedWorkouts()
 
   // Bestehenden Builder wiederherstellen
   if (
-    workoutBuilderStore.workoutId &&
-    workoutBuilderStore.playlist.length > 0
+    storeWorkoutBuilder.workoutId &&
+    storeWorkoutBuilder.playlist.length > 0
   ) {
-    const firstVideo = workoutBuilderStore.playlist[0]
+    const firstVideo = storeWorkoutBuilder.playlist[0]
 
     activePlaylistItemId.value = firstVideo.id
     activeVideo.value = firstVideo
@@ -771,7 +771,7 @@ onMounted(async () => {
     await matchWorkoutVideos()
 
     const matchedVideo =
-      workoutBuilderStore.playlist.find(
+      storeWorkoutBuilder.playlist.find(
         video => video.id === activePlaylistItemId.value
       ) ?? null
 
@@ -783,8 +783,8 @@ onMounted(async () => {
   }
 
   // Noch kein Workout geöffnet → erstes Workout laden
-  if (workoutsStore.workouts.length > 0) {
-    editWorkout(workoutsStore.workouts[0])
+  if (storeWorkouts.workouts.length > 0) {
+    editWorkout(storeWorkouts.workouts[0])
   }
 })
 
@@ -798,11 +798,11 @@ function saveAndSelectWorkout() {
   const workout = pendingWorkout.value
   const duplicateTarget = pendingDuplicateWorkout.value
 
-  if (workoutBuilderStore.workoutId) {
+  if (storeWorkoutBuilder.workoutId) {
     const workoutData = getWorkoutData()
 
-    workoutsStore.updateWorkout({
-      id: workoutBuilderStore.workoutId,
+    storeWorkouts.updateWorkout({
+      id: storeWorkoutBuilder.workoutId,
       ...workoutData
     })
   } else {
@@ -857,11 +857,11 @@ function cancelSelectWorkout() {
  * Select a workout.
  */
 function selectWorkout(workout) {
-  if (workout.id === workoutBuilderStore.workoutId) {
+  if (workout.id === storeWorkoutBuilder.workoutId) {
     return
   }
 
-  if (workoutBuilderStore.hasUnsavedChanges) {
+  if (storeWorkoutBuilder.hasUnsavedChanges) {
     pendingWorkout.value = workout
     showUnsavedChangesDialog.value = true
     return
@@ -873,10 +873,10 @@ function selectWorkout(workout) {
 async function editWorkout(workout) {
   trackedRepetition.value = null
 
-  workoutBuilderStore.setWorkoutId(workout.id)
-  workoutBuilderStore.setWorkoutName(workout.name)
+  storeWorkoutBuilder.setWorkoutId(workout.id)
+  storeWorkoutBuilder.setWorkoutName(workout.name)
 
-  workoutBuilderStore.setPlaylist(
+  storeWorkoutBuilder.setPlaylist(
     workout.playlist.map(video => ({
       ...video,
       id: crypto.randomUUID()
@@ -885,7 +885,7 @@ async function editWorkout(workout) {
 
   completedRepetitions.value = {}
 
-  const firstVideo = workoutBuilderStore.playlist[0]
+  const firstVideo = storeWorkoutBuilder.playlist[0]
 
   activePlaylistItemId.value = firstVideo?.id ?? null
   activeVideo.value = firstVideo ?? null
@@ -898,7 +898,7 @@ async function editWorkout(workout) {
 
   // Aktualisiertes Video mit localFilePath übernehmen
   const matchedVideo =
-    workoutBuilderStore.playlist.find(
+    storeWorkoutBuilder.playlist.find(
       video => video.id === activePlaylistItemId.value
     ) ?? null
 
@@ -906,14 +906,14 @@ async function editWorkout(workout) {
     ? { ...matchedVideo }
     : null
 
-  workoutBuilderStore.createSnapshot()
+  storeWorkoutBuilder.createSnapshot()
 }
 
 /**
  * Duplicate a workout.
  */
 function duplicateWorkout(workout) {
-  if (workoutBuilderStore.hasUnsavedChanges) {
+  if (storeWorkoutBuilder.hasUnsavedChanges) {
     pendingDuplicateWorkout.value = workout
     showUnsavedChangesDialog.value = true
     return
@@ -926,10 +926,10 @@ function duplicateWorkout(workout) {
  * Duplicate a workout and open the created copy.
  */
 function duplicateAndEditWorkout(workout) {
-  workoutsStore.duplicateWorkout(workout)
+  storeWorkouts.duplicateWorkout(workout)
 
   const newWorkout =
-    workoutsStore.workouts.at(-1)
+    storeWorkouts.workouts.at(-1)
 
   editWorkout(newWorkout)
 }
@@ -940,7 +940,7 @@ function duplicateAndEditWorkout(workout) {
  * Ask for confirmation when the current workout contains unsaved changes.
  */
 function newWorkout() {
-  if (workoutBuilderStore.hasUnsavedChanges) {
+  if (storeWorkoutBuilder.hasUnsavedChanges) {
     showNewWorkoutDialog.value = true
     return
   }
@@ -960,7 +960,7 @@ function confirmNewWorkout() {
  * Reset the current workout builder state.
  */
 function resetBuilder() {
-  workoutBuilderStore.newWorkout()
+  storeWorkoutBuilder.newWorkout()
 
   activePlaylistItemId.value = null
   activeVideo.value = null
@@ -983,13 +983,13 @@ function resetBuilder() {
  * The currently active workout requires confirmation.
  */
 function deleteWorkout(id) {
-  if (id === workoutBuilderStore.workoutId) {
+  if (id === storeWorkoutBuilder.workoutId) {
     pendingDeleteWorkoutId.value = id
     showDeleteWorkoutDialog.value = true
     return
   }
 
-  workoutsStore.deleteWorkout(id)
+  storeWorkouts.deleteWorkout(id)
 }
 
 /**
@@ -1002,7 +1002,7 @@ function confirmDeleteWorkout() {
     return
   }
 
-  workoutsStore.deleteWorkout(id)
+  storeWorkouts.deleteWorkout(id)
 
   pendingDeleteWorkoutId.value = null
   showDeleteWorkoutDialog.value = false
@@ -1026,12 +1026,12 @@ function cancelDeleteWorkout() {
  * Open the save dialog or save a new workout directly.
  */
 function onSaveWorkout() {
-  if (!workoutBuilderStore.workoutName?.trim()) {
+  if (!storeWorkoutBuilder.workoutName?.trim()) {
     return
   }
 
   // Existing workout → ask how to save
-  if (workoutBuilderStore.workoutId) {
+  if (storeWorkoutBuilder.workoutId) {
     showSaveWorkoutDialog.value = true
     return
   }
@@ -1045,7 +1045,7 @@ function onSaveWorkout() {
  */
 function getWorkoutData() {
   return {
-    name: workoutBuilderStore.workoutName.trim(),
+    name: storeWorkoutBuilder.workoutName.trim(),
     description: '',
     playlist: videoPlaylist.value.map(video => ({
       id: video.id,
@@ -1067,13 +1067,13 @@ function saveWorkoutAsNew() {
 
   const workoutData = getWorkoutData()
 
-  workoutsStore.addWorkout(workoutData)
+  storeWorkouts.addWorkout(workoutData)
 
   const newWorkout =
-    workoutsStore.workouts.at(-1)
+    storeWorkouts.workouts.at(-1)
 
-  workoutBuilderStore.setWorkoutId(newWorkout.id)
-  workoutBuilderStore.createSnapshot()
+  storeWorkoutBuilder.setWorkoutId(newWorkout.id)
+  storeWorkoutBuilder.createSnapshot()
 }
 
 /**
@@ -1084,12 +1084,12 @@ function overwriteWorkout() {
 
   const workoutData = getWorkoutData()
 
-  workoutsStore.updateWorkout({
-    id: workoutBuilderStore.workoutId,
+  storeWorkouts.updateWorkout({
+    id: storeWorkoutBuilder.workoutId,
     ...workoutData
   })
 
-  workoutBuilderStore.createSnapshot()
+  storeWorkoutBuilder.createSnapshot()
 }
 
 /**
@@ -1127,7 +1127,7 @@ async function matchWorkoutVideos() {
     // Alten automatischen Match zurücksetzen,
     // damit beim erneuten Laden wirklich neu geprüft wird.
     if (video.localFileMatchType === 'automatic') {
-      workoutBuilderStore.updateVideo(
+      storeWorkoutBuilder.updateVideo(
         video.id,
         {
           localFilePath: null,
@@ -1153,7 +1153,7 @@ async function matchWorkoutVideos() {
       continue
     }
 
-    workoutBuilderStore.updateVideo(
+    storeWorkoutBuilder.updateVideo(
       video.id,
       {
         localFilePath: match.file.path,
@@ -1181,7 +1181,7 @@ function setPlaybackRate(rate) {
   )
 
   if (activePlaylistVideo) {
-    workoutBuilderStore.updateVideo(
+    storeWorkoutBuilder.updateVideo(
       activePlaylistVideo.id,
       {playbackRate: rate}
     )
@@ -1272,7 +1272,7 @@ function onLibraryVideoAdded(event) {
  * Delete entry from videoPlaylist
  */
 function deleteEntry(element) {
-  workoutBuilderStore.removeVideo(element.id)
+  storeWorkoutBuilder.removeVideo(element.id)
 }
 
 /**

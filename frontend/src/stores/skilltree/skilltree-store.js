@@ -1,3 +1,17 @@
+/**
+ * -------------------------------------------------------------------------
+ * SkillTree Store
+ *
+ * Beschreibung:
+ *
+ * Dieser Store enthält:
+ * load, save & reset store
+ * get, save & reset skilltree
+ * migration logic for seed migration
+ *
+ * -------------------------------------------------------------------------
+ */
+
 import {defineStore} from 'pinia'
 import {ref} from 'vue'
 
@@ -7,16 +21,21 @@ import {
   martialArtsVersion
 } from '@/data/skilltree/martialarts'
 
-const STORAGE_KEY = 'hgc-skilltree-state'
+const STORAGE_KEY = 'hgc-skilltrees'
 
 export const useSkillTreeStore = defineStore('skilltree', () => {
+
+  // region VARIABLES
+
   const savedTrees = ref({
     trees: {}
   })
 
+  // endregion
+
   // region FUNCTIONS
 
-  function loadState() {
+  function loadStore() {
     try {
       const stored = localStorage.getItem(STORAGE_KEY)
 
@@ -33,7 +52,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
       savedTrees.value = migrateState(parsed)
 
-      saveState()
+      saveStore()
     } catch (error) {
       console.error(
         'Skilltree state konnte nicht geladen werden:',
@@ -46,7 +65,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     }
   }
 
-  function saveState() {
+  function saveStore() {
     console.log(
       'LOCALSTORAGE WIRD GESPEICHERT:',
       savedTrees.value.trees?.martialarts?.version
@@ -65,37 +84,32 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     }
   }
 
-  function getTreeState(skillTreeId) {
+  function resetStore() {
+    savedTrees.value = {
+      trees: {}
+    }
+
+    saveStore()
+  }
+
+  function getSkillTree(skillTreeId) {
     return savedTrees.value.trees[skillTreeId] || null
   }
 
-  function saveTreeState(
-    skillTreeId,
-    nodes,
-    edges,
-    version
-  ) {
+  function saveSkillTree(skillTreeId, nodes, edges, version) {
     savedTrees.value.trees[skillTreeId] = {
       version,
       nodes: JSON.parse(JSON.stringify(nodes)),
       edges: JSON.parse(JSON.stringify(edges))
     }
 
-    saveState()
+    saveStore()
   }
 
-  function resetTreeState(skillTreeId) {
+  function resetSkillTree(skillTreeId) {
     delete savedTrees.value.trees[skillTreeId]
 
-    saveState()
-  }
-
-  function resetAll() {
-    savedTrees.value = {
-      trees: {}
-    }
-
-    saveState()
+    saveStore()
   }
 
   // endregion FUNCTIONS
@@ -211,15 +225,23 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
   // endregion MIGRATION
 
-  loadState()
+  // region INITIALIZATION
+
+  loadStore()
+
+  // endregion
+
+// region PUBLIC API
 
   return {
     savedTrees,
-    loadState,
-    saveState,
-    getTreeState,
-    saveTreeState,
-    resetTreeState,
-    resetAll
+    loadStore,
+    saveStore,
+    resetStore,
+    getSkillTree,
+    saveSkillTree,
+    resetSkillTree
   }
+
+  // endregion
 })

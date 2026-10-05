@@ -1,10 +1,28 @@
+/**
+ * -------------------------------------------------------------------------
+ * RLG Settings Store
+ *
+ * Beschreibung:
+ * Verwaltet die Einstellungen des RLG-Moduls.
+ *
+ * Dieser Store enthält:
+ * - load, save & reset store
+ * - layout & display settings
+ * - fullscreen handling
+ * -------------------------------------------------------------------------
+ */
+
 import {defineStore} from 'pinia'
+import {reactive} from 'vue'
 import {getCssVar, AppFullscreen} from 'quasar'
 
-const LOCAL_STORAGE_KEY = 'rlg.settings'
+const STORAGE_KEY = 'rlg.settings'
 
-export const useRLGSettingsStore = defineStore('RLGSettings', {
-  state: () => {
+export const useRLGSettingsStore = defineStore(
+  'RLGSettings',
+  () => {
+
+    // region STATE
     const defaults = {
       // objects & titles
       mainHeaderActive: true,
@@ -24,42 +42,58 @@ export const useRLGSettingsStore = defineStore('RLGSettings', {
       colorContainer: getCssVar('dark')
     }
 
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY)
+    const settings = reactive({...defaults})
 
-    if (!saved) {
-      return defaults
-    }
+    // endregion STATE
 
-    try {
-      return {
-        ...defaults,
-        ...JSON.parse(saved)
+
+    // region FUNCTIONS
+
+    function loadStore() {
+      const saved = localStorage.getItem(STORAGE_KEY)
+
+      if (!saved) {
+        return
       }
-    } catch (error) {
-      console.error(
-        'Failed to load RLG settings:',
-        error
-      )
 
-      return defaults
+      try {
+        Object.assign(
+          settings,
+          defaults,
+          JSON.parse(saved)
+        )
+      } catch (error) {
+        console.error(
+          'Failed to load RLG settings:',
+          error
+        )
+      }
     }
-  },
 
-  actions: {
     // SAVES ALL RLG SETTINGS
-    saveSettings() {
+    function saveStore() {
       localStorage.setItem(
-        LOCAL_STORAGE_KEY,
-        JSON.stringify(this.$state)
+        STORAGE_KEY,
+        JSON.stringify(settings)
       )
-    },
+    }
+
+    function resetStore() {
+      Object.assign(settings, defaults)
+      saveStore()
+    }
+
+    // endregion FUNCTIONS
+
+
+    // region FULLSCREEN
 
     // ACTIVATES OR DEACTIVATES FULLSCREEN
-    setFullscreen() {
-      if (this.fullscreen) {
+    function setFullscreen() {
+      if (settings.fullscreen) {
         AppFullscreen.request()
         .catch(error => {
-          setTimeout(() => this.setFullscreen(), 1000)
+          setTimeout(() => setFullscreen(), 1000)
           console.error(error)
         })
 
@@ -71,5 +105,28 @@ export const useRLGSettingsStore = defineStore('RLGSettings', {
         console.error(error)
       })
     }
+
+    // endregion FULLSCREEN
+
+
+    // region INITIALIZATION
+
+    loadStore()
+
+    // endregion INITIALIZATION
+
+
+    // region PUBLIC API
+
+    return {
+      settings,
+
+      loadStore,
+      saveStore,
+      resetStore,
+      setFullscreen
+    }
+
+    // endregion PUBLIC API
   }
-})
+)

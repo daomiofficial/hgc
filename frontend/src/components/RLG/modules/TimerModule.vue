@@ -53,7 +53,7 @@
       <!-- Nachricht -->
       <q-input
         v-model="modelData.message"
-        :dense="rlgSettingsStore.dense"
+        :dense="rlgSettingsStore.settings.dense"
         outlined
         label="Nachricht"
         class="q-mt-xs q-pa-md"
@@ -716,7 +716,7 @@ watch(
         entry.data[0].durationMinutes = durationMinutes.value
         entry.data[0].durationSeconds = durationSeconds.value
 
-        rlgPagesStore.setLocalStorage()
+        rlgPagesStore.saveStore()
       }
     }
   }

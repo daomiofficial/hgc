@@ -1,43 +1,84 @@
-import { defineStore } from 'pinia'
+/**
+ * -------------------------------------------------------------------------
+ * Config Store
+ *
+ * Beschreibung:
+ * Verwaltet die zentralen Anwendungseinstellungen.
+ *
+ * Dieser Store enthält:
+ * - load, save & reset store
+ * - application configuration
+ * -------------------------------------------------------------------------
+ */
 
-const LOCAL_STORAGE_KEY = 'hgc-config'
+import {defineStore} from 'pinia'
+import {reactive} from 'vue'
 
-export const storeConfig = defineStore('storeConfig', {
+const STORAGE_KEY = 'hgc-config'
 
-  state: () => {
+export const useStoreConfig = defineStore(
+  'storeConfig',
+  () => {
+
+    // region STATE
     const defaults = {
       cookiesAccepted: false,
-      darkmodeActive: true, // default = dark (options: true = dark, false = light, null = system)
+      darkmodeActive: true, // true = dark, false = light, null = system
       revealLayoutHeader: false,
-      backgroundStars: 'background' // default = 'background'
+      backgroundStars: 'background'
     }
 
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY)
+    const settings = reactive({...defaults})
+    // endregion STATE
 
-    if (!saved) {
-      return defaults
-    }
 
-    try {
-      return {
-        ...defaults,
-        ...JSON.parse(saved)
+    // region FUNCTIONS
+
+    function loadStore() {
+      const saved = localStorage.getItem(STORAGE_KEY)
+
+      if (!saved) {
+        return
       }
-    } catch (error) {
-      console.error('Failed to load config:', error)
 
-      return defaults
+      try {
+        Object.assign(
+          settings,
+          defaults,
+          JSON.parse(saved)
+        )
+      } catch (error) {
+        console.error('Failed to load config:', error)
+      }
     }
-  },
 
-  actions: {
-
-    saveSettings () {
+    function saveStore() {
       localStorage.setItem(
-        LOCAL_STORAGE_KEY,
-        JSON.stringify(this.$state)
+        STORAGE_KEY,
+        JSON.stringify(settings)
       )
     }
 
+    function resetStore() {
+      Object.assign(settings, defaults)
+      saveStore()
+    }
+
+    // endregion FUNCTIONS
+
+
+    // region INITIALIZATION
+    loadStore()
+    // endregion INITIALIZATION
+
+
+    // region PUBLIC API
+    return {
+      settings,
+      loadStore,
+      saveStore,
+      resetStore
+    }
+    // endregion PUBLIC API
   }
-})
+)

@@ -32,7 +32,7 @@ const modulesList = computed(() => rlgPagesStore.moduleLayout)
  * Load the page data from localStorage once initially
  */
 onMounted(() => {
-  rlgPagesStore.getLocalStorage()
+  rlgPagesStore.loadStore()
   // + default module layout (if: null)
   if (!rlgPagesStore.moduleLayout) {
     rlgPagesStore.moduleLayout = [

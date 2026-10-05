@@ -32,7 +32,6 @@
 
 <script setup>
 import {ref} from 'vue'
-import {getCssVar} from 'quasar'
 
 import SettingsDialog from "@/components/RLG/SettingsDialog.vue";
 

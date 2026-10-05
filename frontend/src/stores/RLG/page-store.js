@@ -1,27 +1,82 @@
-import { defineStore } from 'pinia'
+/**
+ * -------------------------------------------------------------------------
+ * RLG Pages Store
+ *
+ * Beschreibung:
+ * Verwaltet das Layout und die Datenobjekte der RLG-Seite.
+ *
+ * Dieser Store enthält:
+ * - load, save & reset store
+ * - module layout
+ * -------------------------------------------------------------------------
+ */
 
-const LOCAL_STORAGE_KEY = 'rlg.page'
+import {defineStore} from 'pinia'
+import {ref} from 'vue'
 
-export const useRLGPagesStore = defineStore('RLGPages', {
-  /**
-   * Holds the RLG module layout and data objects.
-   */
-  state: () => ({
-    moduleLayout: []
-  }),
+const STORAGE_KEY = 'rlg.page'
 
-  actions: {
-    setLocalStorage () {
+export const useRLGPagesStore = defineStore(
+  'RLGPages',
+  () => {
+
+    // region STATE
+
+    const moduleLayout = ref([])
+
+    // endregion STATE
+
+
+    // region FUNCTIONS
+
+    function loadStore() {
+      const saved = localStorage.getItem(STORAGE_KEY)
+
+      if (!saved) {
+        return
+      }
+
+      try {
+        moduleLayout.value = JSON.parse(saved)
+      } catch (error) {
+        console.error(
+          'Failed to load RLG page layout:',
+          error
+        )
+      }
+    }
+
+    function saveStore() {
       localStorage.setItem(
-        LOCAL_STORAGE_KEY,
-        JSON.stringify(this.moduleLayout)
-      )
-    },
-
-    getLocalStorage () {
-      this.moduleLayout = JSON.parse(
-        localStorage.getItem(LOCAL_STORAGE_KEY)
+        STORAGE_KEY,
+        JSON.stringify(moduleLayout.value)
       )
     }
+
+    function resetStore() {
+      moduleLayout.value = []
+      saveStore()
+    }
+
+    // endregion FUNCTIONS
+
+
+    // region INITIALIZATION
+
+    loadStore()
+
+    // endregion INITIALIZATION
+
+
+    // region PUBLIC API
+
+    return {
+      moduleLayout,
+      loadStore,
+      saveStore,
+      resetStore
+    }
+
+    // endregion PUBLIC API
   }
-})
+)

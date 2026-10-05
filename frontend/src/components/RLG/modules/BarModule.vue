@@ -7,7 +7,7 @@
     <q-card-section class="row items-center q-py-sm">
       <div
         class="h-2 q-px-sm"
-        :style="'font-size:' + rlgSettingsStore.moduleTitleSize + 'px'"
+        :style="'font-size:' + rlgSettingsStore.settings.moduleTitleSize + 'px'"
       >
         {{ modelData.title }}
       </div>
@@ -28,7 +28,7 @@
         flat
         round
         class="toolbar-btn q-ml-sm"
-        :dense="rlgSettingsStore.modulesDense"
+        :dense="rlgSettingsStore.settings.modulesDense"
         icon="settings"
         @click="openDialog.settings = true"
       >
@@ -50,7 +50,7 @@
           class="col-12 q-mr-sm q-mt-sm"
           style="max-width: 350px"
           label="bar color"
-          :dense="rlgSettingsStore.dense"
+          :dense="rlgSettingsStore.settings.dense"
           :modelValue="modelData.barColor"
           @update:model-value="(color) => updateBarColor(color)"
         />
@@ -120,7 +120,7 @@ watch(() => modelData.value.barValue, () => {
   for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       entry.data[0].barValue = modelData.value.barValue
-      rlgPagesStore.setLocalStorage()
+      rlgPagesStore.saveStore()
     }
   }
 })
@@ -134,7 +134,7 @@ function updateBarColor(color) {
   for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       entry.data[0].barColor = color
-      rlgPagesStore.setLocalStorage()
+      rlgPagesStore.saveStore()
     }
   }
 }

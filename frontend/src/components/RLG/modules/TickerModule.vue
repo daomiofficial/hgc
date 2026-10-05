@@ -5,7 +5,7 @@
     style="max-width: 450px; margin-left: auto; margin-right: auto;"
   >
     <q-input
-      :dense="rlgSettingsStore.tickerModuleDense"
+      :dense="rlgSettingsStore.settings.tickerModuleDense"
       borderless class="q-px-xs"
       v-model="modelData.tickerValue"
       :label="modelData.title"
@@ -16,14 +16,14 @@
       <template v-slot:prepend>
         <q-btn
           flat dense
-          :size="rlgSettingsStore.tickerModuleDense ? 'md' : 'lg'"
+          :size="rlgSettingsStore.settings.tickerModuleDense ? 'md' : 'lg'"
           class="row toolbar-btn" icon="add" @click="modelData.tickerValue++"/>
       </template>
 
       <template v-slot:append>
         <q-btn
           flat dense
-          :size="rlgSettingsStore.tickerModuleDense ? 'md' : 'lg'"
+          :size="rlgSettingsStore.settings.tickerModuleDense ? 'md' : 'lg'"
           class="row toolbar-btn" icon="remove" @click="modelData.tickerValue--"/>
       </template>
     </q-input>
@@ -87,7 +87,7 @@ watch(() => modelData.value.tickerValue, () => {
   for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       entry.data[0].tickerValue = modelData.value.tickerValue
-      rlgPagesStore.setLocalStorage()
+      rlgPagesStore.saveStore()
     }
   }
 })

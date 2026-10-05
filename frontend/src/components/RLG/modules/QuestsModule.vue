@@ -17,7 +17,7 @@
   >
     <!-- SECTION: Header -->
     <q-card-section class="row text-left q-pb-none">
-      <div class="h-2 q-pl-sm" :style="'font-size:' + rlgSettingsStore.moduleTitleSize + 'px'">
+      <div class="h-2 q-pl-sm" :style="'font-size:' + rlgSettingsStore.settings.moduleTitleSize + 'px'">
         {{ modelData.title }}
       </div>
 
@@ -25,7 +25,7 @@
 
       <!-- Button: Enable drag -->
       <q-btn
-        flat round class="toolbar-btn" :dense="rlgSettingsStore.modulesDense"
+        flat round class="toolbar-btn" :dense="rlgSettingsStore.settings.modulesDense"
         :icon="enableDrag ? 'mdi-lock-open-variant-outline' : 'mdi-lock-outline'"
         @click="enableDrag = !enableDrag"
       >
@@ -34,13 +34,13 @@
       </q-btn>
 
       <!-- Button: Add New Quest -->
-      <q-btn flat round class="toolbar-btn" :dense="rlgSettingsStore.modulesDense" icon="add"
+      <q-btn flat round class="toolbar-btn" :dense="rlgSettingsStore.settings.modulesDense" icon="add"
              @click="addQuest">
         <q-tooltip :delay="500">{{ $t('RLGPage.quest.create') }}</q-tooltip>
       </q-btn>
 
       <!-- Button: Delete All Quests -->
-      <q-btn flat round class="toolbar-btn" :dense="rlgSettingsStore.modulesDense" icon="delete"
+      <q-btn flat round class="toolbar-btn" :dense="rlgSettingsStore.settings.modulesDense" icon="delete"
              @click="openDialog.deleteQuest = true">
         <q-tooltip :delay="500">{{ $t('global.label.deleteall') }}</q-tooltip>
       </q-btn>
@@ -160,7 +160,7 @@
           <!-- Field: Title -->
           <q-input
             outlined autofocus
-            :dense="rlgSettingsStore.dense"
+            :dense="rlgSettingsStore.settings.dense"
             :label="$t('global.label.title')"
             v-model="questData.name"
           />
@@ -172,7 +172,7 @@
           <!-- Field: Description -->
           <q-input
             outlined autogrow
-            :dense="rlgSettingsStore.dense"
+            :dense="rlgSettingsStore.settings.dense"
             :label="$t('global.label.description')"
             v-model="questData.description"
           />
@@ -250,7 +250,7 @@ const questData = ref(getNewQuest())
  * Load the data for the module once initially
  */
 onMounted(() => {
-  questStatisticsStore.loadFromStorage()
+  questStatisticsStore.loadStore()
 
   for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
@@ -273,7 +273,7 @@ onMounted(() => {
 /**
  * If primary color changes, change borderColor accordingly
  */
-watch(() => rlgSettingsStore.colorPrimary, () => {
+watch(() => rlgSettingsStore.settings.colorPrimary, () => {
   borderColor.value = getCssVar('primary')
 })
 
@@ -373,7 +373,7 @@ function updateLocalStorage() {
   for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       entry.data[0].quests = quests.value
-      rlgPagesStore.setLocalStorage()
+      rlgPagesStore.saveStore()
     }
   }
 }

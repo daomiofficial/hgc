@@ -176,7 +176,7 @@ onMounted(() => {
 watch(() => [list.value.length, drag.value], (newValue, oldValue) => {
   if (newValue[1] === false || newValue[0] > oldValue[0]) {
     rlgPagesStore.moduleLayout = list.value
-    rlgPagesStore.setLocalStorage()
+    rlgPagesStore.saveStore()
   }
 })
 

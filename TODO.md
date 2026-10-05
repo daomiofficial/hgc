@@ -13,6 +13,9 @@ INFO:
 youtube keys are not relevant yet:
 - youtube video loading to videoPlayer needs to youtube keys (unlimited access)
 - become relevant with functions like = "load video duration & originalTitle" and "load youtube playlist into library"
+notifications (timer module)
+- Activate notifications in browser (promp/hint)
+- Activate vibrate & banner: settings -> notifications -> browser (brave/chrome) -> thgc.info -> activate vibration & banner
 
 # Roadmap
 > - [ ] Build "Video Library" Page  
@@ -83,7 +86,7 @@ youtube keys are not relevant yet:
 >
 >> 27.09.2026 — großer RLG/HGC-System-Tag
 >>  - [X] fix: delete button in quests module bubbling
->>  - [X] changed all storeConfig.darkModeActive to $q.dark.isActive
+>>  - [X] changed all storeConfig.settings.darkModeActive to $q.dark.isActive
 >>  - [X] changed settings button design in RLG
 >>  - [X] fix: "new", "save", "duplicate" & "delete" logic & dialogs for workouts list fixed
 >>  - [X] fix: added video library filter to workout builder - videos showing again
@@ -112,6 +115,8 @@ youtube keys are not relevant yet:
 >>  - [X] added more workout videos to library
 >
 >>  - [X] Added "day summary" & "week summary" to workout statistics
+>>  - [X] Added +- to skilltree mastery
+>>  - [X] Refactored stores
 
 **Persistenzschichten**:
 - Schicht A -> localStorage, später IndexedDB (semi vorhanden)
@@ -531,3 +536,23 @@ Hier sind Theorie und Praxis zusammengewachsen.
 Wenig Wissen + wenig Können
 XP 50 / Mastery 20
 „Neu“
+
+
+---
+
+Für eine sichtbare Timer-Benachrichtigung müssen einmalig
+Benachrichtigungen, Vibration und Banner aktiviert werden.
+
+1. HGC fragt beim ersten Start nach Benachrichtigungen.
+   → Erlauben
+
+2. Android:
+   Einstellungen → Benachrichtigungen → Browser
+   → thgc.info
+
+3. Für thgc.info aktivieren:
+   → Vibration
+   → Banner / Pop-up
+
+Danach erscheint der Timer bei Ablauf mit
+🔊 Ton + 📳 Vibration + 🔔 Banner.

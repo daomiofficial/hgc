@@ -37,7 +37,7 @@ import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import LayoutToolbar from '@/components/layout/LayoutToolbar.vue'
 import LayoutSettings from "@/components/layout/LayoutSettings.vue";
 
-import {storeConfig} from '@/stores/storeConfig'
+import {useStoreConfig} from '@/stores/storeConfig'
 // endregion
 
 // region VARIABLES
@@ -45,7 +45,7 @@ import {storeConfig} from '@/stores/storeConfig'
 const $q = useQuasar()
 
 // stores
-const StoreConfig = storeConfig()
+const storeConfig = useStoreConfig()
 
 // refs
 const headerVisible = ref(true)
@@ -99,7 +99,7 @@ onUnmounted(() => {
 function handleScroll() {
   const scrollTop = window.scrollY
 
-  if (!StoreConfig.revealLayoutHeader) {
+  if (!storeConfig.settings.revealLayoutHeader) {
     headerVisible.value = true
     lastScrollTop = scrollTop
     waitingForReveal = false
@@ -134,7 +134,7 @@ function handleScroll() {
 }
 
 function handleWheel(event) {
-  if (!StoreConfig.revealLayoutHeader) {
+  if (!storeConfig.settings.revealLayoutHeader) {
     return
   }
 
@@ -191,7 +191,7 @@ function handleWheel(event) {
 }
 
 function handleTouchStart(event) {
-  if (!StoreConfig.revealLayoutHeader) {
+  if (!storeConfig.settings.revealLayoutHeader) {
     return
   }
 
@@ -205,7 +205,7 @@ function handleTouchStart(event) {
 }
 
 function handleTouchMove(event) {
-  if (!StoreConfig.revealLayoutHeader) {
+  if (!storeConfig.settings.revealLayoutHeader) {
     return
   }
 

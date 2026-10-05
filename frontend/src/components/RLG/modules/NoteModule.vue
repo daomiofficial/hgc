@@ -17,14 +17,14 @@
     <!-- SECTION: Header -->
     <q-card-section class="row text-left" :class="modelData.note ? 'q-pb-none' : ''">
       <!-- title -->
-      <div class="h-2 q-pl-sm" :style="'font-size:' + rlgSettingsStore.moduleTitleSize + 'px'">
+      <div class="h-2 q-pl-sm" :style="'font-size:' + rlgSettingsStore.settings.moduleTitleSize + 'px'">
         {{ modelData.title }}
       </div>
 
       <q-space/>
 
       <!-- BUTTON: Edit entry -->
-      <q-btn flat class="toolbar-btn" :dense="rlgSettingsStore.modulesDense" round icon="edit"
+      <q-btn flat class="toolbar-btn" :dense="rlgSettingsStore.settings.modulesDense" round icon="edit"
              @click="openDialog.edit = true">
         <q-tooltip :delay="500">{{ $t('label.edit') }}</q-tooltip>
       </q-btn>
@@ -143,7 +143,7 @@ watch(() => modelData.value, () => {
   for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       entry.data[0].note = modelData.value.note
-      rlgPagesStore.setLocalStorage()
+      rlgPagesStore.saveStore()
     }
   }
 }, { deep: true })

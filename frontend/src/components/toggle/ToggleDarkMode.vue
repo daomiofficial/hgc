@@ -16,13 +16,13 @@
 
 <script setup>
 import { useQuasar } from 'quasar'
-import { storeConfig } from '@/stores/storeConfig'
+import { useStoreConfig } from '@/stores/storeConfig'
 
 const $q = useQuasar()
-const StoreConfig = storeConfig()
+const storeConfig = useStoreConfig()
 
 function setDarkmode (value) {
-  StoreConfig.darkmodeActive = value
+  storeConfig.settings.darkmodeActive = value
 
   // save wird von watcher in MainLayout ausgeführt
 

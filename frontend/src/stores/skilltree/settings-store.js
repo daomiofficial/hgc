@@ -1,9 +1,28 @@
+/**
+ * -------------------------------------------------------------------------
+ * SkillTree Settings Store
+ *
+ * Beschreibung:
+ * Verwaltet die Einstellungen des SkillTrees.
+ *
+ * Dieser Store enthält:
+ * - load, save & reset store
+ * - SkillTree settings
+ *
+ * -------------------------------------------------------------------------
+ */
+
 import {defineStore} from 'pinia'
+import {ref} from 'vue'
 
-const LOCAL_STORAGE_KEY = 'hgc-skilltree-settings'
+const STORAGE_KEY = 'hgc-skilltree-settings'
 
-export const useSkillTreeSettingsStore = defineStore('SkillTreeSettings', {
-  state: () => {
+export const useSkillTreeSettingsStore = defineStore(
+  'SkillTreeSettings',
+  () => {
+
+    // region STATE
+
     const defaults = {
       masteryShine: true,
       design: 'arcane',
@@ -11,36 +30,85 @@ export const useSkillTreeSettingsStore = defineStore('SkillTreeSettings', {
       activeSkillTreeId: 'energysources'
     }
 
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY)
+    const masteryShine = ref(defaults.masteryShine)
+    const design = ref(defaults.design)
+    const layoutSpacing = ref(defaults.layoutSpacing)
+    const activeSkillTreeId = ref(defaults.activeSkillTreeId)
 
-    if (!saved) {
-      return defaults
-    }
+    // endregion STATE
 
-    try {
-      return {
-        ...defaults,
-        ...JSON.parse(saved)
+
+    // region FUNCTIONS
+
+    function loadStore() {
+      const saved =
+        localStorage.getItem(STORAGE_KEY)
+
+      if (!saved) {
+        return
       }
-    } catch (error) {
-      console.error(
-        'Failed to load SkillTree settings:',
-        error
-      )
 
-      return defaults
+      try {
+        const state = JSON.parse(saved)
+
+        masteryShine.value = state.masteryShine ?? defaults.masteryShine
+        design.value = state.design ?? defaults.design
+        layoutSpacing.value = state.layoutSpacing ?? defaults.layoutSpacing
+        activeSkillTreeId.value = state.activeSkillTreeId ?? defaults.activeSkillTreeId
+
+      } catch (error) {
+        console.error(
+          'Failed to load SkillTree settings:',
+          error
+        )
+      }
     }
-  },
 
-  actions: {
-
-    // SAVES SKILLTREE SETTINGS
-    saveSettings() {
+    function saveStore() {
       localStorage.setItem(
-        LOCAL_STORAGE_KEY,
-        JSON.stringify(this.$state)
+        STORAGE_KEY,
+        JSON.stringify({
+          masteryShine: masteryShine.value,
+          design: design.value,
+          layoutSpacing: layoutSpacing.value,
+          activeSkillTreeId: activeSkillTreeId.value
+        })
       )
     }
 
+    function resetStore() {
+
+      masteryShine.value = defaults.masteryShine
+      design.value = defaults.design
+      layoutSpacing.value = defaults.layoutSpacing
+      activeSkillTreeId.value = defaults.activeSkillTreeId
+
+      saveStore()
+    }
+
+    // endregion FUNCTIONS
+
+
+    // region INITIALIZATION
+
+    loadStore()
+
+    // endregion INITIALIZATION
+
+
+    // region PUBLIC API
+
+    return {
+      masteryShine,
+      design,
+      layoutSpacing,
+      activeSkillTreeId,
+
+      loadStore,
+      saveStore,
+      resetStore
+    }
+
+    // endregion PUBLIC API
   }
-})
+)

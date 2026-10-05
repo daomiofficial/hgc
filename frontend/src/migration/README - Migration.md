@@ -1,5 +1,18 @@
 Migrations-System Aufschriebe
 
+**STRUKTUR**
+```text
+Daten-Schema-Version wird geändert:
+migration/migrationService.js
+migration/versions/vx-vx
+kümmern sich zusammen drum
+
+Seed-Version wird geändert:
+SkillTrees: Neuer Seed wird als neuer SkillTree angelegt (keine Überschreibung)
+VideoLibrary: Pakete -> z.B. Yoga Basics V2 -> [Später] [Paket integrieren] -> Neue Videos werden hinzugefügt (keine Überschreibung)
+-> vorhandenes kann nicht überschrieben werden, wenn der Nutzer eigene Daten pflegt oder Seed-Daten verändert hat. Das ist seine Welt. Die fassen wir nicht an.
+```
+
 **Versionstypen**:
 ```text
 A. App-Version            (Frontend, PWA, Services)

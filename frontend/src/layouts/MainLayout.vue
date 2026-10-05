@@ -8,10 +8,10 @@
 
     <!-- BACKGROUND STARS -->
     <BackgroundStars
-      v-if="StoreConfig.backgroundStars !== 'off'"
+      v-if="storeConfig.settings.backgroundStars !== 'off'"
       :class="{
         'background-stars--overlay':
-        StoreConfig.backgroundStars === 'overlay'
+        storeConfig.settings.backgroundStars === 'overlay'
       }"
     />
 
@@ -29,18 +29,18 @@
 import {watch} from 'vue'
 import {Dark} from 'quasar'
 
-import {storeConfig} from '@/stores/storeConfig'
+import {useStoreConfig} from '@/stores/storeConfig'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
 import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 
 // region VARIABLES
 
-const StoreConfig = storeConfig()
+const storeConfig = useStoreConfig()
 
 // Apply saved darkmode preference immediately
-if (StoreConfig.darkmodeActive !== null) {
-  Dark.set(StoreConfig.darkmodeActive)
+if (storeConfig.settings.darkmodeActive !== null) {
+  Dark.set(storeConfig.settings.darkmodeActive)
 } else {
   Dark.set('auto')
 }
@@ -50,14 +50,15 @@ if (StoreConfig.darkmodeActive !== null) {
 // region LIFECYCLE HOOKS
 
 watch(
-  () => StoreConfig.$state,
+  () => storeConfig.settings,
   () => {
-    StoreConfig.saveSettings()
+    storeConfig.saveStore()
   },
   {
     deep: true
   }
 )
+
 // endregion
 
 // region WATCHERS
@@ -66,7 +67,7 @@ watch(
  * Watch darkmode preference and update Quasar
  */
 watch(
-  () => StoreConfig.darkmodeActive,
+  () => storeConfig.settings.darkmodeActive,
   (value) => {
     if (value === null) {
       Dark.set('auto')

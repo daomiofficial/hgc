@@ -8,10 +8,10 @@
 
       <q-btn
         flat round
-        :icon="rlgSettingsStore.fullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+        :icon="rlgSettingsStore.settings.fullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
         @click="onFullscreen"
       >
-        <q-tooltip v-if="rlgSettingsStore.fullscreen" delay="300">{{
+        <q-tooltip v-if="rlgSettingsStore.settings.fullscreen" delay="300">{{
             $t('settings.fullscreen.off')
           }}
         </q-tooltip>
@@ -51,13 +51,13 @@
         <!-- checkbox: enable fullscreen always on -->
         <!--<q-checkbox-->
         <!--  dense-->
-        <!--  v-model="rlgSettingsStore.fullscreen"-->
+        <!--  v-model="rlgSettingsStore.settings.fullscreen"-->
         <!--  :label="$t('RLG.settings.enable.header')"-->
         <!--/>-->
 
         <!-- INPUT: module title size -->
         <q-input
-          v-model="rlgSettingsStore.moduleTitleSize"
+          v-model="rlgSettingsStore.settings.moduleTitleSize"
           :label="$t('module.title.size')"
           :aria-label="$t('module.title.size')"
           type="number"
@@ -68,42 +68,42 @@
         <!-- CHECKBOX: modules dense -->
         <q-checkbox
           dense
-          v-model="rlgSettingsStore.modulesDense"
+          v-model="rlgSettingsStore.settings.modulesDense"
           :label="$t('module.dense')"
         />
 
         <!-- CHECKBOX: enable dense ticker module -->
         <q-checkbox
           dense
-          v-model="rlgSettingsStore.tickerModuleDense"
+          v-model="rlgSettingsStore.settings.tickerModuleDense"
           :label="$t('module.ticker.dense')"
         />
 
         <!-- checkbox: enable Daomi header -->
         <!--        <q-checkbox-->
         <!--          dense-->
-        <!--          v-model="rlgSettingsStore.mainHeaderActive"-->
+        <!--          v-model="rlgSettingsStore.settings.mainHeaderActive"-->
         <!--          :label="$t('RLG.settings.enable.header')"-->
         <!--        />-->
 
         <!-- checkbox: enable RLG title -->
         <q-checkbox
           dense
-          v-model="rlgSettingsStore.titleActive"
+          v-model="rlgSettingsStore.settings.titleActive"
           :label="$t('RLG.settings.enable.title')"
         />
 
         <!-- checkbox: enable RLG subtitle -->
         <q-checkbox
           dense
-          v-model="rlgSettingsStore.subtitleActive"
+          v-model="rlgSettingsStore.settings.subtitleActive"
           :label="$t('RLG.settings.enable.subtitle')"
         />
 
         <!-- checkbox: enable dense mode -->
         <q-checkbox
           dense
-          v-model="rlgSettingsStore.dense"
+          v-model="rlgSettingsStore.settings.dense"
           :label="$t('RLG.settings.enable.dense')"
         />
 
@@ -112,10 +112,10 @@
           class="col-12 q-mr-sm q-mt-sm"
           style="max-width: 350px"
           :label="$t('RLG.settings.color.primary')"
-          :dense="rlgSettingsStore.dense"
-          :modelValue="rlgSettingsStore.colorPrimary"
+          :dense="rlgSettingsStore.settings.dense"
+          :modelValue="rlgSettingsStore.settings.colorPrimary"
           @update:model-value="(color) => updateColor(color, 'colorPrimary')"
-          @resetColor="() => rlgSettingsStore.colorPrimary = initialData.colorPrimary"
+          @resetColor="() => rlgSettingsStore.settings.colorPrimary = initialData.colorPrimary"
         />
 
         <!-- input-field: background color -->
@@ -123,10 +123,10 @@
           class="col-12 q-mr-sm q-mt-sm"
           style="max-width: 350px"
           :label="$t('RLG.settings.color.background')"
-          :dense="rlgSettingsStore.dense"
-          :modelValue="rlgSettingsStore.colorBackground"
+          :dense="rlgSettingsStore.settings.dense"
+          :modelValue="rlgSettingsStore.settings.colorBackground"
           @update:model-value="(color) => updateColor(color, 'colorBackground')"
-          @resetColor="() => rlgSettingsStore.colorBackground = initialData.colorBackground"
+          @resetColor="() => rlgSettingsStore.settings.colorBackground = initialData.colorBackground"
         />
       </q-card-section>
     </q-expansion-item>
@@ -196,9 +196,9 @@ const initialData = ref({
 // region LIFECYCLE HOOKS
 // SAVES SETTINGS WHEN THEY CHANGE
 watch(
-  () => rlgSettingsStore.$state,
+  () => rlgSettingsStore.settings,
   () => {
-    rlgSettingsStore.saveSettings()
+    rlgSettingsStore.saveStore()
   },
   {deep: true}
 )
@@ -210,7 +210,7 @@ watch(
  * Activate fullscreen
  */
 function onFullscreen() {
-  rlgSettingsStore.fullscreen = !rlgSettingsStore.fullscreen
+  rlgSettingsStore.settings.fullscreen = !rlgSettingsStore.settings.fullscreen
   rlgSettingsStore.setFullscreen()
 }
 
@@ -223,11 +223,11 @@ function updateColor(color, field) {
   switch (field) {
     case 'colorPrimary':
       setCssVar('primary', color)
-      rlgSettingsStore.colorPrimary = color
+      rlgSettingsStore.settings.colorPrimary = color
       break
     case 'colorBackground':
       setCssVar('accent', color)
-      rlgSettingsStore.colorBackground = color
+      rlgSettingsStore.settings.colorBackground = color
       break
   }
 }

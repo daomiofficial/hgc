@@ -17,7 +17,7 @@
   >
     <!-- SECTION: Header -->
     <q-card-section class="row text-left" :class="questsExist ? 'q-pb-sm' : ''">
-      <div class="h-2 q-pl-sm" :style="'font-size:' + rlgSettingsStore.moduleTitleSize + 'px'">
+      <div class="h-2 q-pl-sm" :style="'font-size:' + rlgSettingsStore.settings.moduleTitleSize + 'px'">
         {{ modelData.title }}
       </div>
 
@@ -75,13 +75,13 @@
         </q-btn>
 
         <!-- Button: Add New Quest -->
-        <q-btn flat class="toolbar-btn" :dense="rlgSettingsStore.modulesDense" round icon="add"
+        <q-btn flat class="toolbar-btn" :dense="rlgSettingsStore.settings.modulesDense" round icon="add"
                @click="openDialog.editQuest = true">
           <q-tooltip :delay="500">{{ $t('RLGPage.dailyquest.create') }}</q-tooltip>
         </q-btn>
 
         <!-- Button: Dailies Config -->
-        <q-btn flat class="toolbar-btn" :dense="rlgSettingsStore.modulesDense" round icon="settings"
+        <q-btn flat class="toolbar-btn" :dense="rlgSettingsStore.settings.modulesDense" round icon="settings"
                @click="openDialog.config = true">
           <q-tooltip :delay="500">{{ $t('global.label.settings') }}</q-tooltip>
         </q-btn>
@@ -94,7 +94,7 @@
       <!-- TABLE: Daily Quests -->
       <q-table
         flat hide-no-data
-        :dense="rlgSettingsStore.dense"
+        :dense="rlgSettingsStore.settings.dense"
         class="q-px-md rlg-dailies-table"
         :rows="modelData.dailyQuests"
         :columns="columns"
@@ -193,7 +193,7 @@
           <!-- Field: Title -->
           <q-input
             outlined autofocus
-            :dense="rlgSettingsStore.dense"
+            :dense="rlgSettingsStore.settings.dense"
             :label="$t('global.label.title')"
             v-model="questData.name"
           />
@@ -201,7 +201,7 @@
           <!-- Field: Description -->
           <q-input
             outlined autogrow
-            :dense="rlgSettingsStore.dense"
+            :dense="rlgSettingsStore.settings.dense"
             :label="$t('global.label.description')"
             v-model="questData.description"
           />
@@ -219,7 +219,7 @@
             <q-input
               class="col"
               outlined autofocus
-              :dense="rlgSettingsStore.dense"
+              :dense="rlgSettingsStore.settings.dense"
               :disable="!questData.valueInputActive"
               :label="$t('RLG.dailies.valueInputType')"
               v-model="questData.valueType"
@@ -231,7 +231,7 @@
             outlined
             type="number"
             min="1"
-            :dense="rlgSettingsStore.dense"
+            :dense="rlgSettingsStore.settings.dense"
             label="Weekly target"
             v-model.number="questData.weeklyTarget"
           />
@@ -471,7 +471,7 @@ onMounted(() => {
   )
 })
 
-watch(() => rlgSettingsStore.colorPrimary, () => {
+watch(() => rlgSettingsStore.settings.colorPrimary, () => {
   reloadListContainer()
 })
 
@@ -690,7 +690,7 @@ function updateLocalStorage() {
   for (const entry of rlgPagesStore.moduleLayout) {
     if (entry.id === props.id) {
       entry.data[0] = modelData.value
-      rlgPagesStore.setLocalStorage()
+      rlgPagesStore.saveStore()
     }
   }
 }

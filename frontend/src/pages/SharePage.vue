@@ -8,8 +8,8 @@ import { getSharedWorkout } from '@/services/share/shareService'
 const route = useRoute()
 const router = useRouter()
 
-const workoutsStore = useStoreWorkouts()
-const workoutBuilderStore = useStoreWorkoutBuilder()
+const storeWorkouts = useStoreWorkouts()
+const storeWorkoutBuilder = useStoreWorkoutBuilder()
 
 onMounted(async () => {
   try {
@@ -17,19 +17,19 @@ onMounted(async () => {
       await getSharedWorkout(route.params.id)
 
     const newWorkout =
-      workoutsStore.addWorkout(sharedWorkout)
+      storeWorkouts.addWorkout(sharedWorkout)
 
-    workoutBuilderStore.setWorkoutId(newWorkout.id)
-    workoutBuilderStore.setWorkoutName(newWorkout.name)
+    storeWorkoutBuilder.setWorkoutId(newWorkout.id)
+    storeWorkoutBuilder.setWorkoutName(newWorkout.name)
 
-    workoutBuilderStore.setPlaylist(
+    storeWorkoutBuilder.setPlaylist(
       newWorkout.playlist.map(video => ({
         ...video,
         id: crypto.randomUUID()
       }))
     )
 
-    workoutBuilderStore.createSnapshot()
+    storeWorkoutBuilder.createSnapshot()
 
     await router.replace('/builder')
   } catch (err) {

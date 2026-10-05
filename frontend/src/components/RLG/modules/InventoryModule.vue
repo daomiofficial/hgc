@@ -131,7 +131,7 @@ watch(() => uploadedImage.value, () => {
 //   for (const entry of rlgPagesStore.moduleLayout) {
 //     if (entry.id === props.id) {
 //       entry.data[0].tickerValue = modelData.value.tickerValue
-//       rlgPagesStore.setLocalStorage()
+//       rlgPagesStore.saveStore()
 //     }
 //   }
 // })

@@ -658,7 +658,7 @@ const questStatisticsByDay = computed(() => {
 watch(
   () => storeWorkoutStatistics.statistics,
   () => {
-    storeWorkoutStatistics.saveToStorage()
+    storeWorkoutStatistics.saveStore()
   },
   {
     deep: true
@@ -668,7 +668,7 @@ watch(
 watch(
   () => storeQuestStatistics.statistics,
   () => {
-    storeQuestStatistics.saveToStorage()
+    storeQuestStatistics.saveStore()
   },
   {
     deep: true
@@ -677,8 +677,8 @@ watch(
 // endregion
 
 onMounted(async () => {
-  storeWorkoutStatistics.loadFromStorage()
-  storeQuestStatistics.loadFromStorage()
+  storeWorkoutStatistics.loadStore()
+  storeQuestStatistics.loadStore()
 
   // await storeWorkoutStatistics.loadFromApi()
 })

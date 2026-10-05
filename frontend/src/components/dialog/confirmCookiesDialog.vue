@@ -1,6 +1,6 @@
 <template>
   <q-dialog
-    v-if="!StoreConfig.cookiesAccepted"
+    v-if="!storeConfig.settings.cookiesAccepted"
     :model-value="true"
     position="bottom"
     persistent seamless
@@ -37,7 +37,7 @@
           class="col"
           style="min-width: 100px"
           label="Don't accept cookies"
-          @click="StoreConfig.cookiesAccepted = false"
+          @click="storeConfig.settings.cookiesAccepted = false"
           v-close-popup
         />
       </div>
@@ -48,19 +48,19 @@
 <script setup>
 import {useQuasar} from "quasar";
 
-import {storeConfig} from '@/stores/storeConfig'
+import {useStoreConfig} from '@/stores/storeConfig'
 
 // VARIABLES
 const $q = useQuasar()
 
-const StoreConfig = storeConfig()
+const storeConfig = useStoreConfig()
 
 // FUNCTIONS
 function acceptCookies() {
-  StoreConfig.cookiesAccepted = true
+  storeConfig.settings.cookiesAccepted = true
 
-  if (StoreConfig.darkmodeActive === null) {
-    StoreConfig.darkmodeActive = $q.dark.isActive
+  if (storeConfig.settings.darkmodeActive === null) {
+    storeConfig.settings.darkmodeActive = $q.dark.isActive
   }
 
   // save wird von watcher in MainLayout ausgeführt

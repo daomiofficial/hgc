@@ -19,7 +19,7 @@
           clickable
           dense
           class="layout-settings__option"
-          @click="StoreConfig.revealLayoutHeader = !StoreConfig.revealLayoutHeader"
+          @click="storeConfig.settings.revealLayoutHeader = !storeConfig.settings.revealLayoutHeader"
         >
           <q-item-section>
             Header beim Scrollen ausblenden
@@ -27,7 +27,7 @@
 
           <q-item-section side>
             <q-toggle
-              v-model="StoreConfig.revealLayoutHeader"
+              v-model="storeConfig.settings.revealLayoutHeader"
               @click.stop
             />
           </q-item-section>
@@ -45,7 +45,7 @@
           clickable
           dense
           class="layout-settings__option"
-          @click="StoreConfig.darkmodeActive = true"
+          @click="storeConfig.settings.darkmodeActive = true"
         >
           <q-item-section>
             Dunkel
@@ -54,7 +54,7 @@
           <q-item-section side>
             <q-radio
               dense
-              v-model="StoreConfig.darkmodeActive"
+              v-model="storeConfig.settings.darkmodeActive"
               :val="true"
               @click.stop
             />
@@ -65,7 +65,7 @@
           clickable
           dense
           class="layout-settings__option"
-          @click="StoreConfig.darkmodeActive = false"
+          @click="storeConfig.settings.darkmodeActive = false"
         >
           <q-item-section>
             Hell
@@ -74,7 +74,7 @@
           <q-item-section side>
             <q-radio
               dense
-              v-model="StoreConfig.darkmodeActive"
+              v-model="storeConfig.settings.darkmodeActive"
               :val="false"
               @click.stop
             />
@@ -85,7 +85,7 @@
           clickable
           dense
           class="layout-settings__option"
-          @click="StoreConfig.darkmodeActive = null"
+          @click="storeConfig.settings.darkmodeActive = null"
         >
           <q-item-section>
             System
@@ -94,7 +94,7 @@
           <q-item-section side>
             <q-radio
               dense
-              v-model="StoreConfig.darkmodeActive"
+              v-model="storeConfig.settings.darkmodeActive"
               :val="null"
               @click.stop
             />
@@ -113,7 +113,7 @@
           clickable
           dense
           class="layout-settings__option"
-          @click="StoreConfig.backgroundStars = 'off'"
+          @click="storeConfig.settings.backgroundStars = 'off'"
         >
           <q-item-section>
             Aus
@@ -122,7 +122,7 @@
           <q-item-section side>
             <q-radio
               dense
-              v-model="StoreConfig.backgroundStars"
+              v-model="storeConfig.settings.backgroundStars"
               val="off"
               @click.stop
             />
@@ -133,7 +133,7 @@
           clickable
           dense
           class="layout-settings__option"
-          @click="StoreConfig.backgroundStars = 'background'"
+          @click="storeConfig.settings.backgroundStars = 'background'"
         >
           <q-item-section>
             Im Hintergrund
@@ -142,7 +142,7 @@
           <q-item-section side>
             <q-radio
               dense
-              v-model="StoreConfig.backgroundStars"
+              v-model="storeConfig.settings.backgroundStars"
               val="background"
               @click.stop
             />
@@ -153,7 +153,7 @@
           clickable
           dense
           class="layout-settings__option"
-          @click="StoreConfig.backgroundStars = 'overlay'"
+          @click="storeConfig.settings.backgroundStars = 'overlay'"
         >
           <q-item-section>
             Über dem Inhalt
@@ -162,7 +162,7 @@
           <q-item-section side>
             <q-radio
               dense
-              v-model="StoreConfig.backgroundStars"
+              v-model="storeConfig.settings.backgroundStars"
               val="overlay"
               @click.stop
             />
@@ -174,11 +174,11 @@
 </template>
 
 <script setup>
-import {storeConfig} from '@/stores/storeConfig'
+import {useStoreConfig} from '@/stores/storeConfig'
 
 // region VARIABLES
 
-const StoreConfig = storeConfig()
+const storeConfig = useStoreConfig()
 
 // endregion
 </script>

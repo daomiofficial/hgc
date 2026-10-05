@@ -1,107 +1,190 @@
-import { defineStore } from 'pinia'
-import { dataWorkouts } from '@/data/workout/dataWorkouts'
+/**
+ * -------------------------------------------------------------------------
+ * Workout Store
+ *
+ * Beschreibung:
+ * Verwaltet die gespeicherten Workouts.
+ *
+ * Dieser Store enthält:
+ * - load, save & reset store
+ * - workout CRUD
+ * - seed initialization
+ *
+ * -------------------------------------------------------------------------
+ */
 
-// TODO: alter key
-const STORAGE_KEY = 'hgc-workout-templates'
+import {defineStore} from 'pinia'
+import {ref} from "vue";
+
+import {dataWorkouts} from '@/data/workout/dataWorkouts'
+
+const STORAGE_KEY = 'hgc-workouts'
 
 export const useStoreWorkouts = defineStore(
   'storeWorkouts',
-  {
-    state: () => ({
-      workouts: JSON.parse(
-        localStorage.getItem(STORAGE_KEY) || '[]'
-      )
-    }),
+  () => {
 
-    actions: {
-      saveToStorage() {
-        localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify(this.workouts)
+    // region STATE
+
+    const workouts = ref([])
+
+    // endregion STATE
+
+
+    // region FUNCTIONS
+
+    function loadStore() {
+      const stored = localStorage.getItem(STORAGE_KEY)
+
+      if (!stored) {
+        return
+      }
+
+      try {
+        workouts.value = JSON.parse(stored)
+      } catch (error) {
+        console.error(
+          'Failed to load workouts:',
+          error
         )
-      },
-
-      initializeSeedWorkouts() {
-        if (localStorage.getItem(STORAGE_KEY) !== null) {
-          return
-        }
-
-        this.workouts = dataWorkouts.map(workout => ({
-          ...workout,
-          id: crypto.randomUUID(),
-          playlist: workout.playlist.map(video => ({
-            ...video,
-            id: crypto.randomUUID()
-          }))
-        }))
-
-        this.saveToStorage()
-      },
-
-      addWorkout(workout) {
-        const newWorkout = {
-          ...workout,
-          id: crypto.randomUUID(),
-          playlist: workout.playlist.map(video => ({
-            ...video,
-            id: crypto.randomUUID()
-          }))
-        }
-
-        this.workouts.push(newWorkout)
-
-        this.saveToStorage()
-
-        return newWorkout
-      },
-
-      duplicateWorkout(workout) {
-        this.workouts.push({
-          ...workout,
-          id: crypto.randomUUID(),
-          playlist: workout.playlist.map(video => ({
-            ...video,
-            id: crypto.randomUUID()
-          }))
-        })
-
-        this.saveToStorage()
-      },
-
-      updateWorkout(updatedWorkout) {
-        const index = this.workouts.findIndex(
-          workout => workout.id === updatedWorkout.id
-        )
-
-        if (index !== -1) {
-          this.workouts[index] = {
-            ...this.workouts[index],
-            ...updatedWorkout
-          }
-
-          this.saveToStorage()
-        }
-      },
-
-      getWorkout(id) {
-        return this.workouts.find(
-          workout => workout.id === id
-        )
-      },
-
-      deleteWorkout(id) {
-        this.workouts = this.workouts.filter(
-          workout => workout.id !== id
-        )
-
-        this.saveToStorage()
-      },
-
-      clearWorkouts() {
-        this.workouts = []
-
-        this.saveToStorage()
       }
     }
+
+    function saveStore() {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(workouts.value)
+      )
+    }
+
+    function resetStore() {
+      workouts.value = []
+
+      saveStore()
+    }
+
+    // endregion FUNCTIONS
+
+
+    // region WORKOUTS
+
+    function initializeSeedWorkouts() {
+      if (localStorage.getItem(STORAGE_KEY) !== null) {
+        return
+      }
+
+      workouts.value = dataWorkouts.map(
+        workout => ({
+          ...workout,
+          id: crypto.randomUUID(),
+          playlist: workout.playlist.map(
+            video => ({
+              ...video,
+              id: crypto.randomUUID()
+            })
+          )
+        })
+      )
+
+      saveStore()
+    }
+
+    function addWorkout(workout) {
+      const newWorkout = {
+        ...workout,
+        id: crypto.randomUUID(),
+        playlist: workout.playlist.map(
+          video => ({
+            ...video,
+            id: crypto.randomUUID()
+          })
+        )
+      }
+
+      workouts.value.push(newWorkout)
+
+      saveStore()
+
+      return newWorkout
+    }
+
+    function duplicateWorkout(workout) {
+      const duplicatedWorkout = {
+        ...workout,
+        id: crypto.randomUUID(),
+        playlist: workout.playlist.map(
+          video => ({
+            ...video,
+            id: crypto.randomUUID()
+          })
+        )
+      }
+
+      workouts.value.push(duplicatedWorkout)
+
+      saveStore()
+    }
+
+    function updateWorkout(updatedWorkout) {
+      const index = workouts.value.findIndex(
+        workout =>
+          workout.id === updatedWorkout.id
+      )
+
+      if (index === -1) {
+        return
+      }
+
+      workouts.value[index] = {
+        ...workouts.value[index],
+        ...updatedWorkout
+      }
+
+      saveStore()
+    }
+
+    function getWorkout(id) {
+      return workouts.value.find(
+        workout => workout.id === id
+      )
+    }
+
+    function deleteWorkout(id) {
+      workouts.value = workouts.value.filter(
+        workout => workout.id !== id
+      )
+
+      saveStore()
+    }
+
+    // endregion WORKOUTS
+
+
+    // region INITIALIZATION
+
+    loadStore()
+
+    // endregion INITIALIZATION
+
+
+    // region PUBLIC API
+
+    return {
+      workouts,
+
+      loadStore,
+      saveStore,
+      resetStore,
+
+      initializeSeedWorkouts,
+
+      addWorkout,
+      duplicateWorkout,
+      updateWorkout,
+      getWorkout,
+      deleteWorkout
+    }
+
+    // endregion PUBLIC API
   }
 )

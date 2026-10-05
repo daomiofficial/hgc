@@ -754,7 +754,7 @@ watch(
 watch(
   () => skillTreeSettingsStore.$state,
   () => {
-    skillTreeSettingsStore.saveSettings()
+    skillTreeSettingsStore.saveStore()
   },
   {
     deep: true
@@ -774,7 +774,7 @@ function loadSkillTree(skillTreeId) {
     return
   }
 
-  const savedState = skillTreeStore.getTreeState(skillTreeId)
+  const savedState = skillTreeStore.getSkillTree(skillTreeId)
 
   if (savedState) {
     nodes.value = JSON.parse(JSON.stringify(savedState.nodes))
@@ -798,7 +798,7 @@ function saveSkillTree() {
     return
   }
 
-  skillTreeStore.saveTreeState(
+  skillTreeStore.saveSkillTree(
     activeSkillTreeId.value,
     nodes.value,
     edges.value,
