@@ -58,6 +58,7 @@
           :disabled="!enableDrag"
           filter=".no-drag"
           :prevent-on-filter="false"
+          @end="updateLocalStorage"
         >
             <!-- single row (one quest) -->
             <q-item

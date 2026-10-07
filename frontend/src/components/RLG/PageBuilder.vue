@@ -13,7 +13,10 @@
 import { computed, onMounted } from 'vue'
 
 import ModuleSelector from '@/components/RLG/ModuleSelector.vue'
+
 import { dummyData } from '@/data/RLG/dataService'
+import {copyObject} from '@/data/RLG/dataUtils'
+
 import {useRLGPagesStore} from "@/stores/RLG/page-store";
 
 // region VARIABLES
@@ -34,13 +37,15 @@ const modulesList = computed(() => rlgPagesStore.moduleLayout)
 onMounted(() => {
   rlgPagesStore.loadStore()
   // + default module layout (if: null)
-  if (!rlgPagesStore.moduleLayout) {
+  if (rlgPagesStore.moduleLayout.length === 0) {
     rlgPagesStore.moduleLayout = [
-      dummyData.quests,
-      dummyData.dailies,
-      dummyData.bar
-      // dummyData.inventory
+      copyObject(dummyData.quests),
+      copyObject(dummyData.dailies),
+      copyObject(dummyData.bar)
+      // copyObject(dummyData.inventory)
     ]
+
+    rlgPagesStore.saveStore()
   }
 })
 

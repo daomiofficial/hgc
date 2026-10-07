@@ -102,7 +102,8 @@
             flat round dense
             size="sm"
             icon="delete"
-            @click="remove(element.id)"
+            @pointerdown.stop
+            @click.stop="confirmRemove(element.id)"
           >
             <q-tooltip :delay="500">{{ $t('global.label.delete.all') }}</q-tooltip>
           </q-btn>
@@ -130,6 +131,34 @@
       </q-card-section>
     </input-dialog>
   </q-dialog>
+
+  <!-- DIALOG: Confirm Removing Module from List -->
+  <q-dialog v-model="openDialog.confirmRemove">
+    <q-card style="min-width: 350px;">
+      <q-card-section>
+        <div class="text-h6">Delete module?</div>
+      </q-card-section>
+
+      <q-card-section>
+        Are you sure you want to delete this module?
+      </q-card-section>
+
+      <q-card-actions align="right">
+        <q-btn
+          flat
+          label="Cancel"
+          v-close-popup
+        />
+
+        <q-btn
+          flat
+          color="negative"
+          label="Delete"
+          @click="removeConfirmed"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup>
@@ -151,10 +180,13 @@ const initialHeight = 150
 const containerHeight = ref(JSON.parse(JSON.stringify(initialHeight)))
 const list = ref([])
 const openDialog = reactive({
-  editModule: false
+  editModule: false,
+  confirmRemove: false
 })
 const drag = ref(false)
 const moduleData = ref({})
+
+const moduleToRemove = ref(null)
 
 // endregion
 
@@ -210,6 +242,22 @@ function edit(id, event) {
   moduleData.value.title = obj.data[0].title
 
   openDialog.editModule = true
+}
+
+/**
+ * confirm that you want to remove the module from the module builder list
+ * @param id
+ */
+function confirmRemove(id) {
+  moduleToRemove.value = id
+  openDialog.confirmRemove = true
+}
+
+function removeConfirmed() {
+  remove(moduleToRemove.value)
+
+  moduleToRemove.value = null
+  openDialog.confirmRemove = false
 }
 
 /**

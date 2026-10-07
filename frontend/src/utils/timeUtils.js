@@ -1,5 +1,28 @@
+/**
+ * -------------------------------------------------------------------------
+ * Time Utilities
+ *
+ * Hilfsfunktionen zur Verarbeitung und Darstellung von Zeitangaben.
+ *
+ * Intern werden Dauern als Sekunden gespeichert.
+ * Für Eingaben und Anzeigen werden menschenlesbare Formate verwendet.
+ * -------------------------------------------------------------------------
+ */
+
 // region DURATION
 
+/**
+ * Wandelt eine menschenlesbare Dauer in Sekunden um.
+ *
+ * Beispiele:
+ * - "10m"        → 600
+ * - "45m"        → 2700
+ * - "1h 15m"     → 4500
+ * - "1h 2m 30s"  → 3750
+ *
+ * @param {string|number} value
+ * @returns {number} Dauer in Sekunden
+ */
 function parseDuration(value) {
   if (typeof value === 'number') {
     return value
@@ -25,6 +48,18 @@ function parseDuration(value) {
   )
 }
 
+/**
+ * Formatiert eine Dauer für die Anzeige in der UI.
+ *
+ * Beispiele:
+ * - 600   → "10 min"
+ * - 2700  → "45 min"
+ * - 3600  → "1h"
+ * - 4500  → "1h 15min"
+ *
+ * @param {number} seconds
+ * @returns {string} Formatierte Dauer
+ */
 function formatDuration(seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0) {
     return '—'
@@ -46,9 +81,56 @@ function formatDuration(seconds) {
   return `${hours}h ${minutes}min`
 }
 
+/**
+ * Formatiert eine Dauer für ein Eingabefeld.
+ *
+ * Im Gegensatz zu formatDuration() wird hier das Eingabeformat
+ * verwendet, das parseDuration() versteht.
+ *
+ * Beispiele:
+ * - 600   → "10m"
+ * - 2700  → "45m"
+ * - 3600  → "1h"
+ * - 4500  → "1h 15m"
+ * - 3630  → "1h 30s"
+ *
+ * @param {number} seconds
+ * @returns {string} Formatierte Eingabe-Dauer
+ */
+function formatDurationInput(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return ''
+  }
+
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const remainingSeconds = seconds % 60
+
+  const parts = []
+
+  if (hours > 0) {
+    parts.push(`${hours}h`)
+  }
+
+  if (minutes > 0) {
+    parts.push(`${minutes}m`)
+  }
+
+  if (remainingSeconds > 0) {
+    parts.push(`${remainingSeconds}s`)
+  }
+
+  return parts.join(' ')
+}
+
 // endregion
+
+// region PUBLIC API
 
 export {
   parseDuration,
-  formatDuration
+  formatDuration,
+  formatDurationInput
 }
+
+// endregion

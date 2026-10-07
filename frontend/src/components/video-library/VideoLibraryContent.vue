@@ -139,6 +139,19 @@
         label="Sort by"
         behavior="menu"
       />
+
+      <!-- SORT DIRECTION -->
+      <q-btn
+        flat
+        round
+        class="toolbar-btn"
+        :icon="sortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
+        @click="toggleSortDirection"
+      >
+        <q-tooltip>
+          {{ sortDirection === 'asc' ? 'Ascending' : 'Descending' }}
+        </q-tooltip>
+      </q-btn>
     </div>
   </q-card-section>
 
@@ -174,8 +187,14 @@
             {{ video.type }}
             ·
             {{ video.category }}
-            ·
-            {{ video.youtubeId }}
+
+            <span v-if="video.duration">
+              · {{ formatDuration(video.duration) }}
+            </span>
+
+            <span v-if="video.description">
+              · {{ video.description }}
+            </span>
           </q-item-label>
         </q-item-section>
 
@@ -263,12 +282,14 @@
         <q-input
           v-model="videoForm.name"
           outlined
-          label="Name"
+          dense
+          label="Title"
         />
 
         <q-input
           v-model="videoForm.originalTitle"
           outlined
+          dense
           label="Original Title"
           hint="Optional · used for local video matching"
         />
@@ -276,13 +297,30 @@
         <q-input
           v-model="videoForm.youtubeId"
           outlined
+          dense
           label="YouTube URL or ID"
-          hint="Paste a YouTube link or video ID"
+        />
+
+        <q-input
+          v-model="videoForm.description"
+          outlined
+          dense
+          label="Description"
+          hint="z. B. Yin Yoga, Grounding Practice, HIIT, cat cow usw."
+        />
+
+        <q-input
+          v-model="videoForm.duration"
+          outlined
+          dense
+          label="Duration"
+          hint="z. B. 10m, 45m oder 1h 15m"
         />
 
         <q-select
           v-model="videoForm.category"
           outlined
+          dense
           label="Category"
           :options="categoryOptions"
         />
@@ -290,6 +328,7 @@
         <q-select
           v-model="videoForm.type"
           outlined
+          dense
           label="Type"
           :options="typeOptions"
           option-label="label"
@@ -369,7 +408,7 @@
           Missing YouTube IDs
         </div>
 
-        <q-space />
+        <q-space/>
 
         <q-btn
           flat
@@ -434,6 +473,7 @@ import {
   findMatchingVideoFile,
 } from '@/utils/localFileSystem'
 import {matchVideoToLocalFile} from '@/utils/videoMatching'
+import {formatDuration, formatDurationInput, parseDuration} from '@/utils/timeUtils'
 // endregion
 
 const {activeVideoId} = defineProps({
@@ -467,6 +507,7 @@ const sortSelection = computed({
   get: () => storeVideoLibrary.selectedSort,
   set: value => storeVideoLibrary.setSelectedSort(value)
 })
+const sortDirection = ref('asc')
 // filter options
 const typeOptions = [
   {label: 'Bits', value: 'bit'},
@@ -489,10 +530,11 @@ const filterCategoryOptions = [
 ]
 const sortOptions = [
   'Recently added',
-  'Name A–Z',
+  'Name',
   'Last used',
   'Category',
-  'Type'
+  'Type',
+  'Duration'
 ]
 // type label mapping
 const selectedTypeLabel = computed(() => {
@@ -545,36 +587,61 @@ const filteredVideos = computed(() => {
     )
   }
 
-  // SORT
+// SORT
+
+  const direction =
+    sortDirection.value === 'asc'
+      ? 1
+      : -1
+
   if (sortSelection.value === 'Recently added') {
-    videos.sort(
-      (a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)
+    videos.sort((a, b) =>
+      direction *
+      ((a.createdAt ?? 0) - (b.createdAt ?? 0))
     )
   }
 
-  if (sortSelection.value === 'Name A–Z') {
+  if (sortSelection.value === 'Name') {
     videos.sort((a, b) =>
+      direction *
       a.name.localeCompare(b.name)
     )
   }
 
   if (sortSelection.value === 'Last used') {
-    videos.sort(
-      (a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0)
+    videos.sort((a, b) =>
+      direction *
+      ((a.lastUsedAt ?? 0) - (b.lastUsedAt ?? 0))
     )
   }
 
   if (sortSelection.value === 'Category') {
     videos.sort((a, b) =>
-      a.category.localeCompare(b.category) ||
-      a.name.localeCompare(b.name)
+      direction *
+      (
+        a.category.localeCompare(b.category) ||
+        a.name.localeCompare(b.name)
+      )
     )
   }
 
   if (sortSelection.value === 'Type') {
     videos.sort((a, b) =>
-      a.type.localeCompare(b.type) ||
-      a.name.localeCompare(b.name)
+      direction *
+      (
+        a.type.localeCompare(b.type) ||
+        a.name.localeCompare(b.name)
+      )
+    )
+  }
+
+  if (sortSelection.value === 'Duration') {
+    videos.sort((a, b) =>
+      direction *
+      (
+        (a.duration ?? 0) - (b.duration ?? 0) ||
+        a.name.localeCompare(b.name)
+      )
     )
   }
 
@@ -609,8 +676,10 @@ const videoForm = reactive({
   name: '',
   originalTitle: '',
   youtubeId: '',
+  description: '',
+  duration: '',
   category: 'Mixed',
-  type: 'short'
+  type: 'short',
 })
 
 const deleteUsageCount = computed(() => {
@@ -676,6 +745,13 @@ onMounted(async () => {
 // endregion
 
 // region FUNCTIONS
+function toggleSortDirection() {
+  sortDirection.value =
+    sortDirection.value === 'asc'
+      ? 'desc'
+      : 'asc'
+}
+
 // Scans the connected folder and updates automatic local video matches.
 async function scanLocalVideos(directoryHandle) {
   const videoFiles = await getVideoFiles(directoryHandle)
@@ -916,6 +992,8 @@ function openEditDialog(video) {
   videoForm.name = video.name
   videoForm.originalTitle = video.originalTitle ?? ''
   videoForm.youtubeId = video.youtubeId
+  videoForm.description = video.description ?? ''
+  videoForm.duration = formatDurationInput(video.duration)
   videoForm.category = video.category
   videoForm.type = video.type
 
@@ -932,6 +1010,8 @@ function resetVideoForm() {
   videoForm.name = ''
   videoForm.originalTitle = ''
   videoForm.youtubeId = ''
+  videoForm.description = ''
+  videoForm.duration = ''
   videoForm.category = 'Mixed'
   videoForm.type = 'short'
 }
@@ -976,6 +1056,8 @@ function saveVideo() {
       name: videoForm.name.trim(),
       originalTitle: videoForm.originalTitle.trim() || undefined,
       youtubeId,
+      description: videoForm.description.trim(),
+      duration: parseDuration(videoForm.duration),
       category: videoForm.category,
       type: videoForm.type
     })
@@ -991,6 +1073,8 @@ function saveVideo() {
       youtubeId,
       category: videoForm.category,
       type: videoForm.type,
+      duration: parseDuration(videoForm.duration),
+      description: videoForm.description.trim(),
       playbackRate: 1,
       repetitions: 1
     })

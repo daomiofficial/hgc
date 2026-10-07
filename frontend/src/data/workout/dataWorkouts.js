@@ -6,7 +6,7 @@ export const dataWorkouts = [
       {
         duration: '5min',
         name: 'B&F - Shake Off Sleepiness & Start Strong',
-        description: '5 min - Wrist Warm Up · Cat Cow · Down Dog · Up Dog · Childs Pose',
+        description: 'Wrist Warm Up · Cat Cow · Down Dog · Up Dog · Childs Pose',
         originalTitle: '5 Minute Yoga to Shake Off Sleepiness and Start Strong',
         type: 'short',
         category: 'Yoga',
@@ -17,7 +17,7 @@ export const dataWorkouts = [
       {
         duration: '10min',
         name: 'B&F - Kapalbhati / Fire Breathing',
-        description: '10 min',
+        description: '',
         originalTitle: 'Energizing and Cleansing Breathwork: Kapalbhati | Breathe and Flow Yoga',
         type: 'short',
         category: 'Breathwork',
@@ -28,7 +28,7 @@ export const dataWorkouts = [
       {
         duration: '10min',
         name: 'Headspace - Guided Meditation in Himalayan Forest',
-        description: '10 min',
+        description: '',
         originalTitle: 'Guided Meditation in Himalayan Forest',
         type: 'short',
         category: 'Meditation',

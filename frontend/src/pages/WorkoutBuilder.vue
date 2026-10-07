@@ -82,6 +82,7 @@
                 round
                 style="border: 0 !important;"
                 icon="delete"
+                @pointerdown.stop
                 @click.stop="deleteWorkout(workout.id)"
               >
                 <q-tooltip>
@@ -153,6 +154,18 @@
             label="Sort by"
             behavior="menu"
           />
+
+          <q-btn
+            flat
+            round
+            class="toolbar-btn"
+            :icon="sortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
+            @click="toggleSortDirection"
+          >
+            <q-tooltip>
+              {{ sortDirection === 'asc' ? 'Ascending' : 'Descending' }}
+            </q-tooltip>
+          </q-btn>
         </div>
       </q-card-section>
 
@@ -211,6 +224,10 @@
                   <div class="video-category">
                     {{ element.category }}
 
+                    <span v-if="element.duration">
+                      · {{ formatDuration(element.duration) }}
+                    </span>
+
                     <span v-if="element.description">
                       · {{ element.description }}
                     </span>
@@ -231,6 +248,7 @@
                     dense
                     icon="add"
                     class="list-toolbar-btn"
+                    @pointerdown.stop
                     @click.stop="storeWorkoutBuilder.updateVideo(element.id,
                         { repetitions: (element.repetitions ?? 1) + 1 })"
                   />
@@ -279,6 +297,7 @@
                     dense
                     icon="remove"
                     class="list-toolbar-btn"
+                    @pointerdown.stop
                     @click.stop="storeWorkoutBuilder.updateVideo(element.id,
                         { repetitions: Math.max(1, (element.repetitions ?? 1) - 1) })"
                   />
@@ -294,6 +313,7 @@
                   icon="delete"
                   class="list-toolbar-btn"
                   style="border-radius: 4px 0 0 0 !important;"
+                  @pointerdown.stop
                   @click.stop="deleteEntry(element)"
                 >
                   <q-tooltip :delay="500">
@@ -357,6 +377,10 @@
 
                   <div class="library-video-category">
                     {{ element.category }}
+
+                    <span v-if="element.duration">
+                      · {{ formatDuration(element.duration) }}
+                    </span>
 
                     <span v-if="element.description">
                       · {{ element.description }}
@@ -581,6 +605,7 @@ import {
 } from '@/utils/localFileSystem'
 
 import {matchVideoToLocalFile} from '@/utils/videoMatching'
+import {formatDuration} from "@/utils/timeUtils";
 
 // region VARIABLES
 
@@ -631,35 +656,32 @@ const categoryOptions = [
   'Meditation',
   'Music'
 ]
-
 const filterCategoryOptions = [
   'ALL',
   ...categoryOptions
 ]
-
 const sortOptions = [
   'Recently added',
-  'Name A–Z',
+  'Name',
   'Last used',
   'Category',
-  'Type'
+  'Type',
+  'Duration'
 ]
+const sortDirection = ref('asc')
 
 const typeSelection = computed({
   get: () => storeVideoLibrary.selectedType,
   set: value => storeVideoLibrary.setSelectedType(value)
 })
-
 const selection = computed({
   get: () => storeVideoLibrary.selectedCategory,
   set: value => storeVideoLibrary.setSelectedCategory(value)
 })
-
 const sortSelection = computed({
   get: () => storeVideoLibrary.selectedSort,
   set: value => storeVideoLibrary.setSelectedSort(value)
 })
-
 const selectedTypeLabel = computed(() => {
   const selected = typeSelection.value
 
@@ -708,36 +730,60 @@ const videoLibrary = computed(() => {
     )
   }
 
-  // Sorting
+  // SORT
+  const direction =
+    sortDirection.value === 'asc'
+      ? 1
+      : -1
+
   if (sortSelection.value === 'Recently added') {
-    videos.sort(
-      (a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)
+    videos.sort((a, b) =>
+      direction *
+      ((a.createdAt ?? 0) - (b.createdAt ?? 0))
     )
   }
 
-  if (sortSelection.value === 'Name A–Z') {
+  if (sortSelection.value === 'Name') {
     videos.sort((a, b) =>
+      direction *
       a.name.localeCompare(b.name)
     )
   }
 
   if (sortSelection.value === 'Last used') {
-    videos.sort(
-      (a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0)
+    videos.sort((a, b) =>
+      direction *
+      ((a.lastUsedAt ?? 0) - (b.lastUsedAt ?? 0))
     )
   }
 
   if (sortSelection.value === 'Category') {
     videos.sort((a, b) =>
-      a.category.localeCompare(b.category) ||
-      a.name.localeCompare(b.name)
+      direction *
+      (
+        a.category.localeCompare(b.category) ||
+        a.name.localeCompare(b.name)
+      )
     )
   }
 
   if (sortSelection.value === 'Type') {
     videos.sort((a, b) =>
-      a.type.localeCompare(b.type) ||
-      a.name.localeCompare(b.name)
+      direction *
+      (
+        a.type.localeCompare(b.type) ||
+        a.name.localeCompare(b.name)
+      )
+    )
+  }
+
+  if (sortSelection.value === 'Duration') {
+    videos.sort((a, b) =>
+      direction *
+      (
+        (a.duration ?? 0) - (b.duration ?? 0) ||
+        a.name.localeCompare(b.name)
+      )
     )
   }
 
@@ -791,6 +837,16 @@ onMounted(async () => {
 // endregion
 
 // region FUNCTIONS
+/**
+ * Switch sort direction on toggle
+ */
+function toggleSortDirection() {
+  sortDirection.value =
+    sortDirection.value === 'asc'
+      ? 'desc'
+      : 'asc'
+}
+
 /**
  * Save current changes and continue with the pending action.
  */
@@ -1053,6 +1109,8 @@ function getWorkoutData() {
       type: video.type,
       category: video.category,
       youtubeId: video.youtubeId,
+      duration: video.duration,
+      description: video.description,
       playbackRate: video.playbackRate ?? 1,
       repetitions: video.repetitions ?? 1
     }))

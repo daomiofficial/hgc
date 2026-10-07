@@ -117,6 +117,37 @@ notifications (timer module)
 >>  - [X] Added "day summary" & "week summary" to workout statistics
 >>  - [X] Added +- to skilltree mastery
 >>  - [X] Refactored stores
+>
+>>  07.10.2026
+>>  - [X] fix: video library & builder not properly showing duration & description
+>>  - [X] feature: filter option: duration, ascending/descending
+>>  - [X] fix: workout builder - list buttons touch on drag=enabled fixed for android
+>>  - [X] fix: quests - speichert umsortieren nicht
+>>  - [X] fix: module builder - delete has now verification
+
+current stack (ca. 1-2h):
+- 20 min    - skilltree - +- for skills (1xp, 5xp, (10xp))
+- 30 min    - +- für dailies (1, 5, 10, 50, 100) (copy component or add "option", not overwrite)
+- 10 min    - header - too large on old phone
+
+next stack:
+
+
+bugtracking:
+- 20 min    - reset stores & ui aus rlg settings dialog auslagern
+- 20 min    - reset dialog global auslagern und überall verwenden
+- 20 min    - sort options auslagern in utility und in library und builder verwenden
+- 20 min    - architektur: stores machen loadStore + initializeSeedData -> dafür überall aus mounted raus (logik: store ist für laden selbst verantwortlich)
+- workout builder can not use mp3 (music) files
+- workout finished dialog! (yay! little sparkly effekt and all) say "3 videos done this workout!" oder so -> track in list tracked videos of this workout (shall reflect what was tracked exactly!) and then show this on the success dialog. (Button -> see statistics oder so)
+- video player m = mute not working, arrow buttons sometimes not working, left right to navigate, up down for volume, (c for subtitles)
+- offline - local files matching (Automatismus bei Library gut, bei Bilder nicht (Vergleichen), Was wenn Video komplett anders benannt wird? (z.b. von "strong & awake legs" zu "horse stance + wheel turns + down dog"))
+- build simple persistence (save all localStorage to supabase & get again - via admin pw in settings top right) v0.1 persistence
+- logik definieren, um neue seed daten in library einzupflegen
+- statistics: based on duration → weekly / monthly view (to compare)
+- +- bei dailies erweitern für kcal (+10, +50, + 100) (copy component, not overwrite) (maybe both a bit bigger on android (dialog view))
+- module builder: delete has no verification!!!
+- quests speichert umsortierung nicht
 
 **Persistenzschichten**:
 - Schicht A -> localStorage, später IndexedDB (semi vorhanden)

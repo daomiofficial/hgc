@@ -17,6 +17,7 @@ import {defineStore} from 'pinia'
 import {ref} from "vue";
 
 import {dataWorkouts} from '@/data/workout/dataWorkouts'
+import {parseDuration} from '@/utils/timeUtils'
 
 const STORAGE_KEY = 'hgc-workouts'
 
@@ -80,7 +81,8 @@ export const useStoreWorkouts = defineStore(
           playlist: workout.playlist.map(
             video => ({
               ...video,
-              id: crypto.randomUUID()
+              id: crypto.randomUUID(),
+              duration: parseDuration(video.duration)
             })
           )
         })
