@@ -98,8 +98,12 @@
                 </div>
 
                 <!-- (if valueInputActive → counter popup on click) -->
-                <counter-popup v-if="element.valueInputActive" :value="element.value"
-                               @update:value="(value) => { element.value = value; onClick(element) }"/>
+                <counter-popup
+                  v-if="element.valueInputActive"
+                  :value="element.value"
+                  :steps="[10, 100]"
+                  @update:value="(value) => { element.value = value; onClick(element) }"
+                />
 
                 <!-- Title & Description -->
                 <q-item-section class="col quest-text">
@@ -214,6 +218,7 @@ import CounterPopup from "@/components/RLG/modules/assets/CounterPopup.vue";
 import InputDialog from "@/components/general/InputDialog.vue";
 import {contentMaxWidth} from "@/utils/layoutUtils";
 import {copyObject} from "@/data/RLG/dataUtils";
+import {useStoreConfig} from "@/stores/storeConfig";
 
 const props = defineProps({
   id: {
@@ -225,6 +230,7 @@ const props = defineProps({
 // region VARIABLES
 
 // framework
+const storeConfig = useStoreConfig()
 const rlgSettingsStore = useRLGSettingsStore()
 const rlgPagesStore = useRLGPagesStore()
 const questStatisticsStore = useStoreQuestStatistics()
@@ -274,7 +280,7 @@ onMounted(() => {
 /**
  * If primary color changes, change borderColor accordingly
  */
-watch(() => rlgSettingsStore.settings.colorPrimary, () => {
+watch(() => storeConfig.settings.colorPrimary, () => {
   borderColor.value = getCssVar('primary')
 })
 

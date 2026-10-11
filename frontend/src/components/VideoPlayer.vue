@@ -51,7 +51,32 @@
       <slot name="overlay"/>
     </div>
 
-    <!-- FULLSCREEN -->
+    <!-- VOLUME OVERLAY -->
+    <Transition name="volume-overlay">
+      <div v-if="volumeOverlayVisible" class="volume-overlay">
+        <q-icon
+          :name="
+            volumeLevel === 0
+              ? 'volume_off'
+              : volumeLevel < 50
+                ? 'volume_down'
+                : 'volume_up'
+          "
+          size="28px"
+        />
+
+        <div class="volume-overlay__bar">
+          <div
+            class="volume-overlay__fill"
+            :style="{ width: `${volumeLevel}%` }"
+          />
+        </div>
+
+        <span>{{ volumeLevel }}%</span>
+      </div>
+    </Transition>
+
+    <!-- PREVIOUS - FULLSCREEN - NEXT -->
     <div
       class="video-overlay"
       :class="{ 'video-overlay--hidden': isPlaying && !showControls }"
@@ -64,7 +89,7 @@
         size="md"
         icon="skip_previous"
         class="fullscreen-btn q-mr-xs"
-        @click="emit('previous')"
+        @click="navigateVideo('previous')"
       >
         <q-tooltip>Vorheriges Video</q-tooltip>
       </q-btn>
@@ -89,7 +114,7 @@
         size="md"
         icon="skip_next"
         class="fullscreen-btn q-ml-xs"
-        @click="emit('next')"
+        @click="navigateVideo('next')"
       >
         <q-tooltip>Nächstes Video</q-tooltip>
       </q-btn>
@@ -99,7 +124,7 @@
 
 <script setup>
 // region IMPORTS
-import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 
 import {
   createVideoUrl,
@@ -148,6 +173,11 @@ const isPlaying = ref(false)
 const showControls = ref(true)
 const duration = ref(0)
 
+// volume overlay
+const volumeOverlayVisible = ref(false)
+const volumeLevel = ref(100)
+let volumeOverlayTimeout = null
+
 let controlsHideTimeout = null
 let playerHovered = false
 
@@ -178,6 +208,7 @@ const showOverlay = computed(() => {
 onMounted(async () => {
   window.addEventListener('scroll', rememberScrollPosition)
   document.addEventListener('fullscreenchange', handleFullscreenChange)
+  window.addEventListener('keydown', handleKeyboardShortcuts)
 
   if (props.video) {
     await playVideo(props.video)
@@ -188,8 +219,10 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', rememberScrollPosition)
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  window.removeEventListener('keydown', handleKeyboardShortcuts)
 
   clearTimeout(controlsHideTimeout)
+  clearTimeout(volumeOverlayTimeout)
 
   stopYoutubeProgressPolling()
 
@@ -204,12 +237,23 @@ onBeforeUnmount(() => {
 
 // region WATCHERS
 // Reloads the player whenever the supplied video changes.
+
 watch(
   () => props.video,
-  video => {
-    playVideo(video)
+  async video => {
+    await playVideo(video)
+    await nextTick()
+
+    // fokus player after video change
+    if (localVideo.value) {
+      localVideo.value.focus()
+    } else {
+      const iframe = videoContainer.value?.querySelector('iframe')
+      iframe?.focus()
+    }
   }
 )
+
 
 // Updates the playback rate without reloading the video.
 watch(
@@ -531,6 +575,120 @@ defineExpose({
 })
 // endregion
 
+// region CONTROLS
+
+
+function handleKeyboardShortcuts(event) {
+  // Nicht auslösen, wenn gerade in ein Eingabefeld getippt wird
+  const target = event.target
+
+  if (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target?.isContentEditable
+  ) {
+    return
+  }
+
+  // Pfeiltasten nur steuern, wenn der Player aktiv ist
+  const playerIsActive =
+    playerHovered ||
+    videoContainer.value?.contains(document.activeElement)
+
+  if (
+    playerIsActive &&
+    (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+  ) {
+    event.preventDefault()
+
+    changeVolume(event.key === 'ArrowUp' ? 1 : -1)
+    handleUserInteraction()
+    return
+  }
+
+  // M = Mute / Unmute (bestehendes Verhalten)
+  if (event.key.toLowerCase() === 'm') {
+    event.preventDefault()
+    toggleMute()
+  }
+}
+
+
+function changeVolume(direction) {
+  if (localVideo.value) {
+    const video = localVideo.value
+
+    const currentVolume = video.muted ? 0 : video.volume
+    const nextVolume = Math.max(
+      0,
+      Math.min(1, currentVolume + direction * 0.05)
+    )
+
+    video.volume = nextVolume
+    video.muted = nextVolume === 0
+
+    volumeLevel.value = Math.round(nextVolume * 100)
+  } else if (youtubePlayerReady && youtubePlayer) {
+    const currentVolume = youtubePlayer.isMuted()
+      ? 0
+      : youtubePlayer.getVolume()
+
+    const nextVolume = Math.max(
+      0,
+      Math.min(100, currentVolume + direction * 5)
+    )
+
+    youtubePlayer.setVolume(nextVolume)
+
+    if (nextVolume > 0 && youtubePlayer.isMuted()) {
+      youtubePlayer.unMute()
+    }
+
+    if (nextVolume === 0) {
+      youtubePlayer.mute()
+    }
+
+    volumeLevel.value = nextVolume
+  } else {
+    return
+  }
+
+  showVolumeOverlay()
+}
+
+function showVolumeOverlay() {
+  volumeOverlayVisible.value = true
+
+  clearTimeout(volumeOverlayTimeout)
+
+  volumeOverlayTimeout = window.setTimeout(() => {
+    volumeOverlayVisible.value = false
+  }, 1200)
+}
+
+function toggleMute() {
+  if (localVideo.value) {
+    localVideo.value.muted = !localVideo.value.muted
+    return
+  }
+
+  if (youtubePlayerReady && youtubePlayer) {
+    if (youtubePlayer.isMuted()) {
+      youtubePlayer.unMute()
+    } else {
+      youtubePlayer.mute()
+    }
+  }
+}
+
+// handle video navigation
+function navigateVideo(direction) {
+  handleUserInteraction()
+  emit(direction)
+}
+
+// endregion
+
 // region YOUTUBE
 // Loads the YouTube IFrame API when needed.
 function loadYouTubeAPI() {
@@ -638,7 +796,15 @@ async function toggleFullscreen() {
       // Orientation Lock wird nicht unterstützt
     }
   } else {
+    // focus player after fullscreen change
     await videoContainer.value.requestFullscreen()
+    handleUserInteraction()
+    if (localVideo.value) {
+      localVideo.value.focus()
+    } else {
+      const iframe = videoContainer.value?.querySelector('iframe')
+      iframe?.focus()
+    }
 
     try {
       await screen.orientation.lock('landscape')
@@ -660,6 +826,18 @@ function handleFullscreenChange() {
       behavior: 'instant'
     })
   })
+
+  // wenn fullscreen verlassen wird → fokus auf player
+  if (!document.fullscreenElement) {
+    handleUserInteraction()
+
+    if (localVideo.value) {
+      localVideo.value.focus()
+    } else {
+      const iframe = videoContainer.value?.querySelector('iframe')
+      iframe?.focus()
+    }
+  }
 }
 
 // Remembers the scroll position before entering fullscreen.
@@ -676,7 +854,7 @@ function rememberScrollPosition() {
 function handleUserInteraction() {
   showPlayerControls()
 
-  if (isPlaying.value && playerHovered) {
+  if (isPlaying.value) {
     scheduleControlsHide()
   }
 }
@@ -884,4 +1062,55 @@ function showPlayerControls() {
   right: 40px;
   font-size: 48px;
 }
+
+// VOLUME OVERLAY
+
+
+/* VOLUME OVERLAY */
+.volume-overlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 30;
+
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding: 14px 18px;
+  border-radius: 12px;
+
+  color: white;
+  background: rgba(0, 0, 0, 0.75);
+
+  pointer-events: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.volume-overlay__bar {
+  width: 100px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.volume-overlay__fill {
+  height: 100%;
+  background: white;
+  transition: width 0.08s ease;
+}
+
+.volume-overlay-enter-active,
+.volume-overlay-leave-active {
+  transition: opacity 0.15s ease;
+}
+
+.volume-overlay-enter-from,
+.volume-overlay-leave-to {
+  opacity: 0;
+}
+
 </style>

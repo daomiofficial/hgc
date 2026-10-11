@@ -132,8 +132,9 @@
                   input-class="text-primary text-center"
                   class="inputField"
                 >
-                  <counter-popup
+                  <CounterPopup
                     :value="props.row.values[day.dateString]"
+                    :steps="[10, 100]"
                     @update:value="value => setQuestValue(props.row, day.dateString, value)"
                   />
                 </q-input>
@@ -319,6 +320,7 @@ import CounterPopup from "@/components/RLG/modules/assets/CounterPopup.vue";
 import InputDialog from "@/components/general/InputDialog.vue";
 import {getNewDaily} from "@/data/RLG/dataService";
 import {contentMaxWidth} from "@/utils/layoutUtils";
+import {useStoreConfig} from "@/stores/storeConfig";
 
 // region PROPS
 
@@ -334,6 +336,7 @@ const props = defineProps({
 // region VARIABLES
 
 // framework
+const storeConfig = useStoreConfig()
 const rlgSettingsStore = useRLGSettingsStore()
 const rlgPagesStore = useRLGPagesStore()
 
@@ -471,7 +474,7 @@ onMounted(() => {
   )
 })
 
-watch(() => rlgSettingsStore.settings.colorPrimary, () => {
+watch(() => storeConfig.settings.colorPrimary, () => {
   reloadListContainer()
 })
 

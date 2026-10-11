@@ -1,85 +1,4 @@
 {
-  "blog": {
-    "breathwork": {
-      "subtitle": "Lerne den Atem kennen",
-      "title": "Atemübung"
-    },
-    "home": {
-      "subtitle": "Über Wachstum und persönliche Entwicklung",
-      "title": "Wissensdatenbank"
-    },
-    "meditation": {
-      "title": "Meditation"
-    },
-    "nsdr": {
-      "simple": "NSDR",
-      "title": "Schlaflose Tiefenentspannung"
-    },
-    "yoga": {
-      "title": "Yoga"
-    }
-  },
-  "global": {
-    "error": {
-      "imageNotFound": "Bild nicht gefunden"
-    },
-    "label": {
-      "back": "Zurück",
-      "general": "Allgemein",
-      "moreinformation": "Mehr Informationen"
-    },
-    "routing": {
-      "error": "Uups. Diese Seite existiert nicht..."
-    },
-    "title": {
-      "banana": "Bananen",
-      "darkmode": "Nachtmodus",
-      "home": {
-        "subtitle": "Willkommen daheim beim HGC!"
-      },
-      "pages": "Seiten",
-      "projects": "Projekte",
-      "the": "Der",
-      "theHgc": "Der Human Growth Club",
-      "theHgcProjects": "Die Projekte des Human Growth Club",
-      "time": "Zeit",
-      "tools": "Werkzeuge"
-    },
-    "label": {
-      "add": {
-        "module": "Modul hinzufügen"
-      },
-      "cancel": "Abbrechen",
-      "collection": "Inhalte",
-      "daomi": "DAØMI",
-      "delete": "Löschen",
-      "deleteall": "Alle Einträge löschen",
-      "description": "Beschreibung",
-      "options": "Optionen",
-      "pagebuilder": "Seiten-Baukasten",
-      "pleasetypesomething": "Bitte etwas eingeben!",
-      "resetall": "Alle Einträge auf 0 zurücksetzen",
-      "save": "Speichern",
-      "settings": "Einstellungen",
-      "title": "Titel"
-    }
-  },
-  "label": {
-    "itsbananatime": "Es ist Bananenzeit!",
-    "language": {
-      "de": {
-        "notavailable": "Diese Seite ist nicht auf Deutsch verfügbar. Versuchen Sie die Übersetzungsfunktion Ihres Browsers."
-      }
-    },
-    "edit": "Editieren"
-  },
-  "navigation": {
-    "aboutus": {
-      "subtitle": "Lerne uns kennen",
-      "title": "Über Uns"
-    }
-  },
-
   "RLG": {
     "dailies": {
       "valueInputActive": "Werteeingabe aktivieren",
@@ -115,10 +34,20 @@
         "background": {
           "stars": "Aktiviere Sterne im Hintergrund"
         },
-        "dense": "Aktiviere enge Zeilen",
         "header": "Daømi Kopf-Leiste deaktivieren",
         "subtitle": "Untertitel zum RLG aktivieren",
         "title": "Titel zum RLG aktivieren"
+      },
+      "module": {
+        "content": {
+          "dense": "Dünne Inhalte aktivieren"
+        },
+        "ticker": {
+          "dense": "Dünnes Zählermodul"
+        },
+        "toolbar": {
+          "dense": "Dünne Werkzeugleiste aktivieren"
+        }
       },
       "title": {
         "UI": "Benutzeroberfläche",
@@ -166,6 +95,75 @@
       "short": "DLS"
     }
   },
+  "blog": {
+    "breathwork": {
+      "subtitle": "Lerne den Atem kennen",
+      "title": "Atemübung"
+    },
+    "home": {
+      "subtitle": "Über Wachstum und persönliche Entwicklung",
+      "title": "Wissensdatenbank"
+    },
+    "meditation": {
+      "title": "Meditation"
+    },
+    "nsdr": {
+      "simple": "NSDR",
+      "title": "Schlaflose Tiefenentspannung"
+    },
+    "yoga": {
+      "title": "Yoga"
+    }
+  },
+  "global": {
+    "error": {
+      "imageNotFound": "Bild nicht gefunden"
+    },
+    "label": {
+      "add": {
+        "module": "Modul hinzufügen"
+      },
+      "cancel": "Abbrechen",
+      "collection": "Inhalte",
+      "daomi": "DAØMI",
+      "delete": "Löschen",
+      "deleteall": "Alle Einträge löschen",
+      "description": "Beschreibung",
+      "options": "Optionen",
+      "pagebuilder": "Seiten-Baukasten",
+      "pleasetypesomething": "Bitte etwas eingeben!",
+      "resetall": "Alle Einträge auf 0 zurücksetzen",
+      "save": "Speichern",
+      "settings": "Einstellungen",
+      "title": "Titel"
+    },
+    "routing": {
+      "error": "Uups. Diese Seite existiert nicht..."
+    },
+    "title": {
+      "banana": "Bananen",
+      "darkmode": "Nachtmodus",
+      "home": {
+        "subtitle": "Willkommen daheim beim HGC!"
+      },
+      "pages": "Seiten",
+      "projects": "Projekte",
+      "the": "Der",
+      "theHgc": "Der Human Growth Club",
+      "theHgcProjects": "Die Projekte des Human Growth Club",
+      "time": "Zeit",
+      "tools": "Werkzeuge"
+    }
+  },
+  "label": {
+    "edit": "Editieren",
+    "itsbananatime": "Es ist Bananenzeit!",
+    "language": {
+      "de": {
+        "notavailable": "Diese Seite ist nicht auf Deutsch verfügbar. Versuchen Sie die Übersetzungsfunktion Ihres Browsers."
+      }
+    }
+  },
   "main": {
     "layout": {
       "label": {
@@ -178,7 +176,6 @@
     }
   },
   "module": {
-    "dense": "Dünne Module aktivieren",
     "note": {
       "create": "Neue Notiz",
       "userhelp": "Bitte den Editieren-Button benutzen, um diese Notiz anzupassen."
@@ -189,11 +186,14 @@
         "open": "Drag & Drop aktiviert"
       }
     },
-    "ticker": {
-      "dense": "Ticker Modul verkleinern"
-    },
     "title": {
       "size": "Modul Titelgröße in Pixel (Standard: 28)"
+    }
+  },
+  "navigation": {
+    "aboutus": {
+      "subtitle": "Lerne uns kennen",
+      "title": "Über Uns"
     }
   },
   "settings": {

@@ -24,23 +24,28 @@
 
         <q-separator vertical/>
 
-        <div class="row">
+
+        <div
+          v-for="step in props.steps"
+          :key="step"
+          class="row"
+        >
           <q-btn
             flat dense
             class="col"
             color="primary"
-            label="+5"
+            :label="'+' + step"
             :size="iconSize"
-            @click="localValue+=5"
+            @click="localValue += step"
           />
 
           <q-btn
             flat dense
             class="col"
             color="primary"
-            label="-5"
+            :label="'-' + step"
             :size="iconSize"
-            @click="localValue-=5"
+            @click="localValue -= step"
           />
         </div>
       </div>
@@ -55,10 +60,16 @@ import { ref, watch } from 'vue'
 // region PROPS
 
 const props = defineProps({
+  // Haupt-Wert, der von der Komponente verändert wird
   value: {
     required: true,
     type: Number,
     default: 0
+  },
+  // Schritte (Buttons) die für die Veränderung eingeblendet werden sollen
+  steps: {
+    type: Array,
+    default: () => [5] // +-1 ist immer aktiviert, +-5 ist default gesetzt
   }
 })
 

@@ -12,7 +12,7 @@
 
     <!--&lt;!&ndash; Button: Delete All Quests &ndash;&gt;-->
     <!--<q-btn flat round icon="delete" @click="deleteAllChallenges">-->
-    <!--  <q-tooltip :delay="500">{{ $t('global.label.delete.all') }}</q-tooltip>-->
+    <!--  <q-tooltip :delay="500">{{ $t('global.label.deleteall') }}</q-tooltip>-->
     <!--</q-btn>-->
   </q-card-section>
 

@@ -216,7 +216,13 @@
             <label>Mastery</label>
 
             <div class="skill-detail-panel__mastery">
-              <div class="skill-detail-panel__mastery-bar">
+              <div
+                class="skill-detail-panel__mastery-bar"
+                :class="{
+                  'skill-detail-panel__mastery-bar--shine':
+                    skillTreeSettingsStore.masteryShine
+                }"
+              >
                 <div
                   class="skill-detail-panel__mastery-progress"
                   :style="{
@@ -236,21 +242,51 @@
             <!-- SCHNELLE MASTERY-STEUERUNG -->
             <div class="skill-detail-panel__mastery-controls">
               <q-btn
+                v-for="step in [10, 5]"
+                :key="`minus-${step}`"
+                dense
+                flat
+                round
+                :label="`−${step}`"
+                :aria-label="`Mastery um ${step} reduzieren`"
+                class="toolbar-btn"
+                style="width: 35.17px; height: 35.17px; font-size: 10px"
+                :disable="selectedNode.data.mastery <= 0"
+                @click="changeMastery(-step)"
+              />
+
+              <q-btn
                 dense
                 flat
                 icon="remove"
-                aria-label="Mastery um 5 reduzieren"
+                aria-label="Mastery um 1 reduzieren"
+                class="toolbar-btn"
                 :disable="selectedNode.data.mastery <= 0"
-                @click="changeMastery(-5)"
+                @click="changeMastery(-1)"
               />
 
               <q-btn
                 dense
                 flat
                 icon="add"
-                aria-label="Mastery um 5 erhöhen"
+                aria-label="Mastery um 1 erhöhen"
+                class="toolbar-btn"
                 :disable="selectedNode.data.mastery >= 1000"
-                @click="changeMastery(5)"
+                @click="changeMastery(1)"
+              />
+
+              <q-btn
+                v-for="step in [5, 10]"
+                :key="`plus-${step}`"
+                dense
+                flat
+                round
+                :label="`+${step}`"
+                :aria-label="`Mastery um ${step} erhöhen`"
+                class="toolbar-btn"
+                style="width: 35.17px; height: 35.17px; font-size: 10px"
+                :disable="selectedNode.data.mastery >= 1000"
+                @click="changeMastery(step)"
               />
             </div>
           </div>
@@ -1842,7 +1878,7 @@ body.body--dark .skill-detail-panel {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 12px;
+  gap: 4px;
   margin-top: 6px;
 }
 
@@ -2169,10 +2205,13 @@ body.body--dark .skill-detail-panel {
   border-radius: var(--skill-node-mastery-radius);
 
   overflow: hidden;
+  position: relative;
 }
 
 .skill-detail-panel__mastery-progress {
+  position: relative;
   height: 100%;
+  overflow: hidden;
 
   background: linear-gradient(
     90deg,
@@ -2190,5 +2229,30 @@ body.body--dark .skill-detail-panel {
   border-radius: var(--skill-node-mastery-radius);
 
   transition: width 0.4s ease-out;
+}
+
+.skill-detail-panel__mastery-bar--shine {
+  .skill-detail-panel__mastery-progress::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 20px;
+
+    background: rgba(255, 255, 255, 0.35);
+
+    transform: skewX(-20deg);
+    animation: mastery-shine 3s infinite;
+  }
+}
+
+@keyframes mastery-shine {
+  from {
+    left: -30px;
+  }
+
+  to {
+    left: 100%;
+  }
 }
 </style>

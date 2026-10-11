@@ -124,30 +124,34 @@ notifications (timer module)
 >>  - [X] fix: workout builder - list buttons touch on drag=enabled fixed for android
 >>  - [X] fix: quests - speichert umsortieren nicht
 >>  - [X] fix: module builder - delete has now verification
+>
+>>  10.10.2026
+>>  - [X] feat: added +-X to CounterPopup component
+>>  - [X] feat: put primaryColor setting into globalConfig
+>>  - [X] feat: Admin Section angelegt -> reset data & ui aus rlg settings dialog ausgelagert
+>>  - [X] feat: VideoPlayer added m for mute, player focus after overlay buttons are clicked
+>>  - [X] feat: skilltree added +- 1, 5 & 10
+>>  - [X] feat: deleted padding for wrapper on small screens
+
 
 current stack (ca. 1-2h):
-- 20 min    - skilltree - +- for skills (1xp, 5xp, (10xp))
-- 30 min    - +- für dailies (1, 5, 10, 50, 100) (copy component or add "option", not overwrite)
-- 10 min    - header - too large on old phone
+- workout builder can not use mp3 (music) files
+- music section in header
 
 next stack:
-
+- video player - up down for volume
 
 bugtracking:
-- 20 min    - reset stores & ui aus rlg settings dialog auslagern
 - 20 min    - reset dialog global auslagern und überall verwenden
 - 20 min    - sort options auslagern in utility und in library und builder verwenden
 - 20 min    - architektur: stores machen loadStore + initializeSeedData -> dafür überall aus mounted raus (logik: store ist für laden selbst verantwortlich)
-- workout builder can not use mp3 (music) files
+
 - workout finished dialog! (yay! little sparkly effekt and all) say "3 videos done this workout!" oder so -> track in list tracked videos of this workout (shall reflect what was tracked exactly!) and then show this on the success dialog. (Button -> see statistics oder so)
-- video player m = mute not working, arrow buttons sometimes not working, left right to navigate, up down for volume, (c for subtitles)
 - offline - local files matching (Automatismus bei Library gut, bei Bilder nicht (Vergleichen), Was wenn Video komplett anders benannt wird? (z.b. von "strong & awake legs" zu "horse stance + wheel turns + down dog"))
 - build simple persistence (save all localStorage to supabase & get again - via admin pw in settings top right) v0.1 persistence
 - logik definieren, um neue seed daten in library einzupflegen
 - statistics: based on duration → weekly / monthly view (to compare)
-- +- bei dailies erweitern für kcal (+10, +50, + 100) (copy component, not overwrite) (maybe both a bit bigger on android (dialog view))
-- module builder: delete has no verification!!!
-- quests speichert umsortierung nicht
+- 10 min    - header - too large on old phone
 
 **Persistenzschichten**:
 - Schicht A -> localStorage, später IndexedDB (semi vorhanden)
@@ -179,7 +183,8 @@ Features
    - [ ] new filter options tags
    - [ ] "Eine Landkarte für den Frieden" (based on SkillTree / Map mit Nodes (wie Mario stage 1 - 99 -> goal Weltfrieden "Weg zum Weltfrieden / Der Piratenkönig", zwischenpunkte: Ressourcenverbrauch:Ressourcenwiederherstellung 1:1, Lokale Gemeinschaft, Globale Gemeinschaft, Mehr Ressourcen als Verbrauch 2:1+ (später hierfür Anzeigetool), Kapitalismus überwunden, usw.) Als Background Image eine One Piece Map! man startet unten EIngang der grand line, ganz oben ist "Weltfrieden" beim One Piece)
    - [ ] new tool: music tool oben in header rechts "music symbol" -> benutzt "category: music" und man kann musik abspielen die im Hintergrund läuft auf allen pages! -> wenn man ein videoplayer startet soll die musik ausgehen.
-   - 
+   - [ ] pilates als sport hinzufügen
+
    - [ ] new tool: lifetime-happiness calculator
      - uses 7 bars from top to bottom = 7 days
      - insert: days you work, hours you work (maybe even start to end)

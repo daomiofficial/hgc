@@ -13,6 +13,7 @@
 
 import {defineStore} from 'pinia'
 import {reactive} from 'vue'
+import {getCssVar, setCssVar} from "quasar";
 
 const STORAGE_KEY = 'hgc-config'
 
@@ -25,7 +26,11 @@ export const useStoreConfig = defineStore(
       cookiesAccepted: false,
       darkmodeActive: true, // true = dark, false = light, null = system
       revealLayoutHeader: false,
-      backgroundStars: 'background'
+      backgroundStars: 'background',
+
+      // colouring
+      colorPrimary: getCssVar('primary'),
+      // colorBackground: getCssVar('accent'),
     }
 
     const settings = reactive({...defaults})
@@ -38,6 +43,7 @@ export const useStoreConfig = defineStore(
       const saved = localStorage.getItem(STORAGE_KEY)
 
       if (!saved) {
+        applyColors()
         return
       }
 
@@ -50,6 +56,8 @@ export const useStoreConfig = defineStore(
       } catch (error) {
         console.error('Failed to load config:', error)
       }
+
+      applyColors()
     }
 
     function saveStore() {
@@ -61,14 +69,22 @@ export const useStoreConfig = defineStore(
 
     function resetStore() {
       Object.assign(settings, defaults)
+      applyColors()
       saveStore()
+    }
+
+    function applyColors() {
+      setCssVar('primary', settings.colorPrimary)
+      // setCssVar('accent', settings.colorBackground)
     }
 
     // endregion FUNCTIONS
 
 
     // region INITIALIZATION
+
     loadStore()
+
     // endregion INITIALIZATION
 
 

@@ -105,7 +105,7 @@
             @pointerdown.stop
             @click.stop="confirmRemove(element.id)"
           >
-            <q-tooltip :delay="500">{{ $t('global.label.delete.all') }}</q-tooltip>
+            <q-tooltip :delay="500">{{ $t('global.label.deleteall') }}</q-tooltip>
           </q-btn>
         </q-card>
       </VueDraggable>

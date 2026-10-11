@@ -317,7 +317,7 @@
                   @click.stop="deleteEntry(element)"
                 >
                   <q-tooltip :delay="500">
-                    {{ $t('global.label.delete.all') }}
+                    {{ $t('global.label.deleteall') }}
                   </q-tooltip>
                 </q-btn>
               </div>
@@ -428,20 +428,22 @@
     </wrapper-card>
 
     <!-- SPEED SLIDER -->
-    <div class="q-pa-md">
-      <div class="text-caption">
-        Speed: {{ playbackRate }}x
-      </div>
+    <div class="row q-pa-md flex-center">
+      <div class="full-width" style="max-width: 800px">
+        <div class="text-caption">
+          Speed: {{ playbackRate }}x
+        </div>
 
-      <q-slider
-        v-model="playbackRate"
-        :min="0.25"
-        :max="2"
-        :step="0.25"
-        label
-        :label-value="`${playbackRate}x`"
-        @update:model-value="setPlaybackRate"
-      />
+        <q-slider
+          v-model="playbackRate"
+          :min="0.25"
+          :max="2"
+          :step="0.25"
+          label
+          :label-value="`${playbackRate}x`"
+          @update:model-value="setPlaybackRate"
+        />
+      </div>
     </div>
 
     <!-- ------- -->

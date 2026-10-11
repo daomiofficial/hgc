@@ -1,85 +1,4 @@
 {
-  "blog": {
-    "breathwork": {
-      "subtitle": "Knowledge of the breath",
-      "title": "Breathwork"
-    },
-    "home": {
-      "subtitle": "About growth and self development",
-      "title": "Knowledge Base"
-    },
-    "meditation": {
-      "title": "Meditation"
-    },
-    "nsdr": {
-      "simple": "NSDR",
-      "title": "Non Sleep Deep Rest"
-    },
-    "yoga": {
-      "title": "Yoga"
-    }
-  },
-  "global": {
-    "error": {
-      "imageNotFound": "Image not found"
-    },
-    "label": {
-      "back": "Back",
-      "general": "General",
-      "moreinformation": "More information"
-    },
-    "routing": {
-      "error": "Oops. This page doesn't exist..."
-    },
-    "title": {
-      "banana": "Banana",
-      "darkmode": "Dark mode",
-      "home": {
-        "subtitle": "Welcome home to the HGC!"
-      },
-      "pages": "Pages",
-      "projects": "Projects",
-      "the": "The",
-      "theHgc": "The Human Growth Club",
-      "theHgcProjects": "The Human Growth Club Projects",
-      "time": "Time",
-      "tools": "Tools"
-    },
-    "label": {
-      "add": {
-        "module": "Add module"
-      },
-      "cancel": "Cancel",
-      "collection": "Collection",
-      "daomi": "DAØMI",
-      "delete": "Delete",
-      "deleteall": "Delete all entries",
-      "description": "Description",
-      "options": "Options",
-      "pagebuilder": "Page Builder",
-      "pleasetypesomething": "Please type something!",
-      "resetall": "Reset all entries to 0",
-      "save": "Save",
-      "settings": "Settings",
-      "title": "Title"
-    }
-  },
-  "label": {
-    "itsbananatime": "It's banana time!",
-    "language": {
-      "de": {
-        "notavailable": "Diese Seite ist nicht auf Deutsch verfügbar. Versuchen Sie die Übersetzungsfunktion Ihres Browsers."
-      }
-    },
-    "edit": "edit"
-  },
-  "navigation": {
-    "aboutus": {
-      "subtitle": "Get introduced",
-      "title": "About Us"
-    }
-  },
-
   "RLG": {
     "dailies": {
       "valueInputActive": "Enable value input",
@@ -115,10 +34,20 @@
         "background": {
           "stars": "Enable background stars"
         },
-        "dense": "Enable dense fields",
         "header": "Enable Daømi-header",
         "subtitle": "Enable RLG subtitle",
         "title": "Enable RLG title"
+      },
+      "module": {
+        "content": {
+          "dense": "Enable dense content"
+        },
+        "ticker": {
+          "dense": "Enable dense ticker module"
+        },
+        "toolbar": {
+          "dense": "Enable dense toolbars"
+        }
       },
       "title": {
         "UI": "User interface",
@@ -166,6 +95,75 @@
       "short": "RLG"
     }
   },
+  "blog": {
+    "breathwork": {
+      "subtitle": "Knowledge of the breath",
+      "title": "Breathwork"
+    },
+    "home": {
+      "subtitle": "About growth and self development",
+      "title": "Knowledge Base"
+    },
+    "meditation": {
+      "title": "Meditation"
+    },
+    "nsdr": {
+      "simple": "NSDR",
+      "title": "Non Sleep Deep Rest"
+    },
+    "yoga": {
+      "title": "Yoga"
+    }
+  },
+  "global": {
+    "error": {
+      "imageNotFound": "Image not found"
+    },
+    "label": {
+      "add": {
+        "module": "Add module"
+      },
+      "cancel": "Cancel",
+      "collection": "Collection",
+      "daomi": "DAØMI",
+      "delete": "Delete",
+      "deleteall": "Delete all entries",
+      "description": "Description",
+      "options": "Options",
+      "pagebuilder": "Page Builder",
+      "pleasetypesomething": "Please type something!",
+      "resetall": "Reset all entries to 0",
+      "save": "Save",
+      "settings": "Settings",
+      "title": "Title"
+    },
+    "routing": {
+      "error": "Oops. This page doesn't exist..."
+    },
+    "title": {
+      "banana": "Banana",
+      "darkmode": "Dark mode",
+      "home": {
+        "subtitle": "Welcome home to the HGC!"
+      },
+      "pages": "Pages",
+      "projects": "Projects",
+      "the": "The",
+      "theHgc": "The Human Growth Club",
+      "theHgcProjects": "The Human Growth Club Projects",
+      "time": "Time",
+      "tools": "Tools"
+    }
+  },
+  "label": {
+    "edit": "edit",
+    "itsbananatime": "It's banana time!",
+    "language": {
+      "de": {
+        "notavailable": "Diese Seite ist nicht auf Deutsch verfügbar. Versuchen Sie die Übersetzungsfunktion Ihres Browsers."
+      }
+    }
+  },
   "main": {
     "layout": {
       "label": {
@@ -178,7 +176,6 @@
     }
   },
   "module": {
-    "dense": "Enable dense modules",
     "note": {
       "create": "Create note",
       "userhelp": "Please use the edit button, to change this note."
@@ -189,11 +186,14 @@
         "open": "drag & drop enabled"
       }
     },
-    "ticker": {
-      "dense": "Enable dense ticker module"
-    },
     "title": {
       "size": "Module title size in pixels (default: 28)"
+    }
+  },
+  "navigation": {
+    "aboutus": {
+      "subtitle": "Get introduced",
+      "title": "About Us"
     }
   },
   "settings": {

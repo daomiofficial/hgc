@@ -14,7 +14,7 @@
 
 import {defineStore} from 'pinia'
 import {reactive} from 'vue'
-import {getCssVar, AppFullscreen} from 'quasar'
+import {AppFullscreen} from 'quasar'
 
 const STORAGE_KEY = 'rlg.settings'
 
@@ -26,8 +26,8 @@ export const useRLGSettingsStore = defineStore(
     const defaults = {
       // objects & titles
       mainHeaderActive: true,
-      titleActive: true,
-      subtitleActive: true,
+      // titleActive: true,
+      // subtitleActive: true,
 
       // layout
       dense: true,
@@ -35,11 +35,6 @@ export const useRLGSettingsStore = defineStore(
       modulesDense: true,
       tickerModuleDense: false,
       fullscreen: false,
-
-      colorPrimary: getCssVar('primary'),
-      colorSecondary: getCssVar('secondary'),
-      colorBackground: getCssVar('accent'),
-      colorContainer: getCssVar('dark')
     }
 
     const settings = reactive({...defaults})

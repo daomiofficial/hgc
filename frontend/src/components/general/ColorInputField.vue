@@ -3,6 +3,7 @@
     outlined
     :dense="dense"
     :label="label"
+    :placeholder="defaultColor"
     v-model="localModelValue"
   >
     <!-- left icons -->
@@ -41,18 +42,20 @@ import { ref, watch } from 'vue'
 // region PROPS
 
 const props = defineProps({
-  label: {
-    type: String,
-    default:
-      ''
-  },
-
   dense: {
     type: Boolean,
     default:
       true
   },
-
+  label: {
+    type: String,
+    default:
+      ''
+  },
+  defaultColor: {
+    type: String,
+    default: ''
+  },
   // the color as hex(a) value
   modelValue: {
     type: String,
