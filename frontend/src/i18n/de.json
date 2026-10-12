@@ -95,26 +95,6 @@
       "short": "DLS"
     }
   },
-  "blog": {
-    "breathwork": {
-      "subtitle": "Lerne den Atem kennen",
-      "title": "Atemübung"
-    },
-    "home": {
-      "subtitle": "Über Wachstum und persönliche Entwicklung",
-      "title": "Wissensdatenbank"
-    },
-    "meditation": {
-      "title": "Meditation"
-    },
-    "nsdr": {
-      "simple": "NSDR",
-      "title": "Schlaflose Tiefenentspannung"
-    },
-    "yoga": {
-      "title": "Yoga"
-    }
-  },
   "global": {
     "error": {
       "imageNotFound": "Bild nicht gefunden"
@@ -123,12 +103,14 @@
       "add": {
         "module": "Modul hinzufügen"
       },
+      "back": "Zurück",
       "cancel": "Abbrechen",
       "collection": "Inhalte",
       "daomi": "DAØMI",
       "delete": "Löschen",
       "deleteall": "Alle Einträge löschen",
       "description": "Beschreibung",
+      "moreinfo": "Mehr Informationen",
       "options": "Optionen",
       "pagebuilder": "Seiten-Baukasten",
       "pleasetypesomething": "Bitte etwas eingeben!",
@@ -153,6 +135,29 @@
       "theHgcProjects": "Die Projekte des Human Growth Club",
       "time": "Zeit",
       "tools": "Werkzeuge"
+    }
+  },
+  "knowledge": {
+    "brandconnections": {
+      "title": "Firmenverbünde"
+    },
+    "breathwork": {
+      "subtitle": "Lerne den Atem kennen",
+      "title": "Atemübung"
+    },
+    "home": {
+      "subtitle": "Über Wachstum und persönliche Entwicklung",
+      "title": "Wissenswelt"
+    },
+    "meditation": {
+      "title": "Meditation"
+    },
+    "nsdr": {
+      "simple": "NSDR",
+      "title": "Schlaflose Tiefenentspannung"
+    },
+    "yoga": {
+      "title": "Yoga"
     }
   },
   "label": {
@@ -201,6 +206,33 @@
       "off": "Vollbild aus",
       "on": "Vollbild",
       "userinfo": "Um den automatischen Vollbildmodus zu betreten, klicken oder berühren. Wenn der Vollbildmodus unerwünscht ist, in den Einstellungen ausschalten."
+    }
+  },
+  "workoutBuilder": {
+    "info": {
+      "addVideos": "Ziehe Videos per Drag & Drop in dein Workout.",
+      "breathingExercise": "Atemübung",
+      "example": "Zum Beispiel:",
+      "exampleDescription": "Ist dein Workout einmal zusammengestellt, musst du es nur noch starten. Die einzelnen Elemente laufen der Reihe nach ab – du kannst dich dann ganz auf deine Praxis konzentrieren.",
+      "exampletitle": "So könnte dein Workout aussehen",
+      "fileConnect": "Verbinde einen lokalen Video-Ordner über File Connect, um lokale Videodateien zu verwenden.",
+      "findVideos": "Sortiere am besten zuerst nach Kategorie und danach nach Länge, um passende Videos schneller zu finden.",
+      "findVideosTitle": "Videos finden",
+      "intro": "Mit dem Workout Builder kannst du aus mehreren Videos eigene Workout-Playlists zusammenstellen, abspielen und speichern.",
+      "libraryTitle": "Video Library",
+      "lockclosed": "Abgesicherter Modus",
+      "locked": "Das Schloss-Icon kennzeichnet, ob deine Playlist editierbar ist oder nicht.",
+      "lockopen": "Editierbarer Modus",
+      "meditation": "Meditation",
+      "nicotiz": "Nicotiz: „Ich liebe dieses Tool!“ xD",
+      "offline": "Videos mit diesem Symbol sind lokal offline verfügbar.",
+      "relaxationMusic": "Entspannungsmusik",
+      "save": "Speichere deine Workouts, um sie später wiederzuverwenden.",
+      "storageTitle": "Wichtiger Hinweis zur Speicherung",
+      "storageWarning": "Aktuell werden deine Daten nur im lokalen Browser-Cache gespeichert. Werden die Browserdaten gelöscht, können deine gespeicherten Workouts und Einstellungen verloren gehen. Sichere wichtige Daten daher separat.",
+      "usagetitle": "Bedienung",
+      "workoutVideo": "Workout/Yoga Video",
+      "youtube": "Du kannst eigene YouTube-Videos über ihre YouTube-ID hinzufügen."
     }
   }
 }

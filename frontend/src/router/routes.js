@@ -16,12 +16,13 @@ const routes = [
       { path: 'share/:id', component: () => import('@/pages/SharePage.vue') },
       // INFO PAGES
       { path: 'introduction', alias: 'about', component: () => import('@/pages/AboutUs.vue') },
-      // TODO: /blog/ get's 403 error on page reload
-      { path: 'blog', component: () => import('@/pages/blog/BlogHomePage.vue') },
-      { path: 'blog/breathwork', component: () => import('@/pages/blog/BreathworkIntro.vue') },
-      { path: 'blog/nsdr', component: () => import('@/pages/blog/NSDRIntro.vue') },
-      { path: 'blog/yoga', component: () => import('@/pages/blog/YogaIntro.vue') },
-      { path: 'blog/meditation', component: () => import('@/pages/blog/MeditationIntro.vue') }
+      // TODO: /knowledge/ get's 403 error on page reload
+      { path: 'knowledge', component: () => import('@/pages/knowledge/KnowledgeHomePage.vue') },
+      { path: 'knowledge/breathwork', component: () => import('@/pages/knowledge/articles/BreathworkIntro.vue') },
+      { path: 'knowledge/nsdr', component: () => import('@/pages/knowledge/articles/NSDRIntro.vue') },
+      { path: 'knowledge/yoga', component: () => import('@/pages/knowledge/articles/YogaIntro.vue') },
+      { path: 'knowledge/meditation', component: () => import('@/pages/knowledge/articles/MeditationIntro.vue') },
+      { path: 'knowledge/brand-connections', component: () => import('@/pages/knowledge/collections/BrandConnectionsPage.vue') }
     ]
   },
   {

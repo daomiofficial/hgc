@@ -5,7 +5,7 @@
     icon="mdi-help-circle-outline"
     @click="show = !show"
   >
-    <q-tooltip :delay="300">{{ $t('global.label.moreinformation') }}</q-tooltip>
+    <q-tooltip :delay="300">{{ $t('global.label.moreinfo') }}</q-tooltip>
   </q-btn>
 
   <confirm-dialog

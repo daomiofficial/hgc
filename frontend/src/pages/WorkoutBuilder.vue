@@ -4,7 +4,13 @@
   <q-page>
     <!-- Builder Section -->
     <wrapper-card>
-      <wrapper-header :title="'Workout Builder'"/>
+      <wrapper-header
+        :title="'Workout Builder'"
+      >
+        <template #info>
+          <WorkoutBuilderPageInfo/>
+        </template>
+      </wrapper-header>
 
       <!-- WORKOUTS TOOLBAR -->
       <q-card-section class="row items-center q-pb-none">
@@ -94,79 +100,9 @@
         </q-list>
       </q-card-section>
 
-      <!-- SORT OPTIONS -->
+      <!-- FILTERS -->
       <q-card-section class="q-pb-none">
-        <div class="filters">
-          <q-select
-            class="filter filter-type"
-            dense
-            outlined
-            v-model="typeSelection"
-            :options="typeOptions"
-            option-label="label"
-            option-value="value"
-            emit-value
-            map-options
-            multiple
-            :display-value="selectedTypeLabel"
-            label="Type"
-            behavior="menu"
-          >
-            <template #option="scope">
-              <q-item
-                v-bind="scope.itemProps"
-                dense
-                clickable
-              >
-                <q-item-section avatar>
-                  <q-checkbox
-                    :model-value="scope.selected"
-                    dense
-                    @click.stop="scope.toggleOption(scope.opt)"
-                  />
-                </q-item-section>
-
-                <q-item-section>
-                  <q-item-label>
-                    {{ scope.opt.label }}
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-            </template>
-          </q-select>
-
-          <q-select
-            class="filter"
-            dense
-            outlined
-            v-model="selection"
-            :options="filterCategoryOptions"
-            label="Category"
-            behavior="menu"
-          />
-
-          <q-select
-            class="filter"
-            dense
-            outlined
-            v-model="sortSelection"
-            :options="sortOptions"
-            label="Sort by"
-            behavior="menu"
-          />
-
-          <q-btn
-            flat
-            round
-            class="toolbar-btn"
-            :icon="sortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
-            @click="toggleSortDirection"
-          >
-            <q-tooltip>
-              {{ sortDirection === 'asc' ? 'Ascending' : 'Descending' }}
-            </q-tooltip>
-          </q-btn>
-        </div>
+        <VideoLibraryFilterToolbar/>
       </q-card-section>
 
       <!-- wrapper -->
@@ -219,6 +155,15 @@
                 <div class="q-ml-sm video-text">
                   <div class="video-title">
                     {{ element.name }}
+
+                    <q-icon
+                      v-if="element.localFilePath"
+                      :class="element.id === activePlaylistItemId ? 'offline-icon-active' : 'text-primary'"
+                      name="o_offline_pin"
+                      size="12px"
+                    >
+                      <q-tooltip>Offline verfügbar</q-tooltip>
+                    </q-icon>
                   </div>
 
                   <div class="video-category">
@@ -230,10 +175,6 @@
 
                     <span v-if="element.description">
                       · {{ element.description }}
-                    </span>
-
-                    <span v-if="element.localFilePath">
-                      · local
                     </span>
                   </div>
                 </div>
@@ -373,6 +314,17 @@
                 <div class="q-ml-sm library-video-text">
                   <div class="library-video-title">
                     {{ element.name }}
+
+                    <q-icon
+                      v-if="element.localFilePath"
+                      :class="['text-primary', {
+                        'offline-icon-active': activeVideoSource === 'library'
+                        && element.id === activeVideo?.id}]"
+                      name="o_offline_pin"
+                      size="12px"
+                    >
+                      <q-tooltip>Offline verfügbar</q-tooltip>
+                    </q-icon>
                   </div>
 
                   <div class="library-video-category">
@@ -597,9 +549,6 @@ import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 import {useStoreWorkouts} from "@/stores/workout/storeWorkouts";
 
-import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
-import VideoPlayer from "@/components/VideoPlayer.vue";
-
 import {
   loadDirectoryHandle,
   verifyDirectoryPermission,
@@ -608,6 +557,11 @@ import {
 
 import {matchVideoToLocalFile} from '@/utils/videoMatching'
 import {formatDuration} from "@/utils/timeUtils";
+
+import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
+import VideoPlayer from "@/components/VideoPlayer.vue";
+import WorkoutBuilderPageInfo from "@/components/page-info/WorkoutBuilderPageInfo.vue";
+import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
 
 // region VARIABLES
 
@@ -643,60 +597,6 @@ const currentRepetition = ref(1)
 const completedRepetitions = ref({})
 const trackedRepetition = ref(null)
 
-const typeOptions = [
-  {label: 'Bits', value: 'bit'},
-  {label: 'Shorts', value: 'short'},
-  {label: 'Videos', value: 'video'}
-]
-const categoryOptions = [
-  'Mixed',
-  'Calisthenics',
-  'Yoga',
-  'Qi Gong',
-  'Dance',
-  'Breathwork',
-  'Meditation',
-  'Music'
-]
-const filterCategoryOptions = [
-  'ALL',
-  ...categoryOptions
-]
-const sortOptions = [
-  'Recently added',
-  'Name',
-  'Last used',
-  'Category',
-  'Type',
-  'Duration'
-]
-const sortDirection = ref('asc')
-
-const typeSelection = computed({
-  get: () => storeVideoLibrary.selectedType,
-  set: value => storeVideoLibrary.setSelectedType(value)
-})
-const selection = computed({
-  get: () => storeVideoLibrary.selectedCategory,
-  set: value => storeVideoLibrary.setSelectedCategory(value)
-})
-const sortSelection = computed({
-  get: () => storeVideoLibrary.selectedSort,
-  set: value => storeVideoLibrary.setSelectedSort(value)
-})
-const selectedTypeLabel = computed(() => {
-  const selected = typeSelection.value
-
-  if (!selected || selected.length === 0) {
-    return 'All'
-  }
-
-  return typeOptions
-  .filter(option => selected.includes(option.value))
-  .map(option => option.label)
-  .join(', ')
-})
-
 // UI
 const videoPlaylist = computed({
   get: () => storeWorkoutBuilder.playlist,
@@ -715,78 +615,97 @@ const activeVideoRepetitions = computed(() => {
   return video?.repetitions ?? 1
 })
 
+/**
+ * videoLibrary object computed to change based on filters
+ * @type {ComputedRef<*[]>}
+ */
 const videoLibrary = computed(() => {
   let videos = [...storeVideoLibrary.videos]
 
+  // TODO: add search?
+
   // TYPE
-  if (typeSelection.value.length > 0) {
-    videos = videos.filter(
-      video => typeSelection.value.includes(video.type)
+  const selectedTypes = storeVideoLibrary.selectedType
+
+  if (selectedTypes.length > 0) {
+    videos = videos.filter(video =>
+      selectedTypes.includes(video.type)
     )
   }
 
-  // Category filter
-  if (selection.value !== 'ALL') {
+  // CATEGORY
+  const selectedCategory = storeVideoLibrary.selectedCategory
+
+  if (selectedCategory !== 'ALL') {
     videos = videos.filter(
-      video => video.category === selection.value
+      video => video.category === selectedCategory
     )
   }
+
+  // DURATION
+  const {min, max} = storeVideoLibrary.durationRange
+
+  videos = videos.filter(video => {
+    // Keep videos with unknown duration visible.
+    if (video.duration == null) {
+      return true
+    }
+
+    // Stored duration is in seconds.
+    const durationInMinutes = video.duration / 60
+
+    return (
+      durationInMinutes >= min &&
+      (max === 180 || durationInMinutes <= max)
+    )
+  })
 
   // SORT
-  const direction =
-    sortDirection.value === 'asc'
-      ? 1
-      : -1
+  const direction = storeVideoLibrary.sortDirection === 'asc' ? 1 : -1
+  const sortSelection = storeVideoLibrary.selectedSort
 
-  if (sortSelection.value === 'Recently added') {
+  // Helper: duration ascending, then name A-Z
+  const sortByDuration = (a, b) =>
+    (a.duration ?? 0) - (b.duration ?? 0) ||
+    (a.name ?? '').localeCompare(b.name ?? '')
+
+  if (sortSelection === 'Recently added') {
     videos.sort((a, b) =>
-      direction *
-      ((a.createdAt ?? 0) - (b.createdAt ?? 0))
+      direction * ((a.createdAt ?? 0) - (b.createdAt ?? 0)) ||
+      sortByDuration(a, b)
     )
   }
 
-  if (sortSelection.value === 'Name') {
+  if (sortSelection === 'Name') {
     videos.sort((a, b) =>
-      direction *
-      a.name.localeCompare(b.name)
+      direction * (a.name ?? '').localeCompare(b.name ?? '') ||
+      sortByDuration(a, b)
     )
   }
 
-  if (sortSelection.value === 'Last used') {
+  if (sortSelection === 'Last used') {
     videos.sort((a, b) =>
-      direction *
-      ((a.lastUsedAt ?? 0) - (b.lastUsedAt ?? 0))
+      direction * ((a.lastUsedAt ?? 0) - (b.lastUsedAt ?? 0)) ||
+      sortByDuration(a, b)
     )
   }
 
-  if (sortSelection.value === 'Category') {
+  if (sortSelection === 'Category') {
     videos.sort((a, b) =>
-      direction *
-      (
-        a.category.localeCompare(b.category) ||
-        a.name.localeCompare(b.name)
-      )
+      direction * (a.category ?? '').localeCompare(b.category ?? '') ||
+      sortByDuration(a, b)
     )
   }
 
-  if (sortSelection.value === 'Type') {
+  if (sortSelection === 'Type') {
     videos.sort((a, b) =>
-      direction *
-      (
-        a.type.localeCompare(b.type) ||
-        a.name.localeCompare(b.name)
-      )
+      direction * (a.type ?? '').localeCompare(b.type ?? '') ||
+      sortByDuration(a, b)
     )
   }
 
-  if (sortSelection.value === 'Duration') {
-    videos.sort((a, b) =>
-      direction *
-      (
-        (a.duration ?? 0) - (b.duration ?? 0) ||
-        a.name.localeCompare(b.name)
-      )
-    )
+  if (sortSelection === 'Duration') {
+    videos.sort((a, b) => sortByDuration(a, b) * direction)
   }
 
   return videos
@@ -824,7 +743,7 @@ onMounted(async () => {
       ) ?? null
 
     activeVideo.value = matchedVideo
-      ? { ...matchedVideo }
+      ? {...matchedVideo}
       : null
 
     return
@@ -839,16 +758,6 @@ onMounted(async () => {
 // endregion
 
 // region FUNCTIONS
-/**
- * Switch sort direction on toggle
- */
-function toggleSortDirection() {
-  sortDirection.value =
-    sortDirection.value === 'asc'
-      ? 'desc'
-      : 'asc'
-}
-
 /**
  * Save current changes and continue with the pending action.
  */
@@ -961,7 +870,7 @@ async function editWorkout(workout) {
     ) ?? null
 
   activeVideo.value = matchedVideo
-    ? { ...matchedVideo }
+    ? {...matchedVideo}
     : null
 
   storeWorkoutBuilder.createSnapshot()
@@ -1360,6 +1269,7 @@ function onWorkoutVideoClick(video) {
 }
 
 function onLibraryVideoClick(video) {
+
   console.log('LIBRARY VIDEO CLICK', {
     name: video.name,
     localFilePath: video.localFilePath,
@@ -1367,6 +1277,7 @@ function onLibraryVideoClick(video) {
     youtubeId: video.youtubeId
   })
 
+  activePlaylistItemId.value = null
   activeVideo.value = video
   activeVideoSource.value = 'library'
 
@@ -1666,5 +1577,14 @@ function repetitionWidth(value) {
 .library-video-category {
   font-size: 10px;
   opacity: 0.7;
+}
+
+.offline-icon-active {
+  color: var(--q-primary);
+  filter: brightness(0.7);
+}
+
+body.body--dark .offline-icon-active {
+  filter: brightness(1.4);
 }
 </style>

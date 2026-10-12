@@ -24,7 +24,18 @@ import {parseDuration} from '@/utils/timeUtils'
 
 const STORAGE_KEY = 'hgc-video-library'
 
+// region PRESETS
+
 const selectedTypePreset = ['short', 'video']
+const selectedDurationRangePreset = {
+  min: 0,
+  max: 180
+}
+const selectedCategoryPreset = 'ALL'
+const selectedSortOptionPreset = 'Category'
+const selectedSortDirectionPreset = 'desc'
+
+// endregion
 
 export const useStoreVideoLibrary = defineStore(
   'storeVideoLibrary',
@@ -34,8 +45,12 @@ export const useStoreVideoLibrary = defineStore(
 
     const videos = ref([])
     const selectedType = ref([...selectedTypePreset])
-    const selectedCategory = ref('ALL')
-    const selectedSort = ref('Recently added')
+    const durationRange = ref({
+      ...selectedDurationRangePreset
+    })
+    const selectedCategory = ref(selectedCategoryPreset)
+    const selectedSort = ref(selectedSortOptionPreset)
+    const sortDirection = ref(selectedSortDirectionPreset)
 
     // endregion STATE
 
@@ -58,8 +73,10 @@ export const useStoreVideoLibrary = defineStore(
         if (Array.isArray(state)) {
           videos.value = state
           selectedType.value = [...selectedTypePreset]
-          selectedCategory.value = 'ALL'
-          selectedSort.value = 'Recently added'
+          durationRange.value = { ...selectedDurationRangePreset }
+          selectedCategory.value = selectedCategoryPreset
+          selectedSort.value = selectedSortOptionPreset
+          sortDirection.value = selectedSortDirectionPreset
 
           saveStore()
           return
@@ -85,11 +102,23 @@ export const useStoreVideoLibrary = defineStore(
         }
 
         videos.value = state.videos ?? []
+
         selectedType.value = loadedSelectedType
         selectedCategory.value =
-          state.selectedCategory ?? 'ALL'
+          state.selectedCategory ?? selectedCategoryPreset
+
         selectedSort.value =
-          state.selectedSort ?? 'Recently added'
+          state.selectedSort ?? selectedSortOptionPreset
+
+        durationRange.value = {
+          min: state.durationRange?.min
+            ?? selectedDurationRangePreset.min,
+          max: state.durationRange?.max
+            ?? selectedDurationRangePreset.max
+        }
+
+        sortDirection.value =
+          state.sortDirection ?? selectedSortDirectionPreset
 
         saveStore()
       } catch (error) {
@@ -108,18 +137,22 @@ export const useStoreVideoLibrary = defineStore(
         JSON.stringify({
           videos: videos.value,
           selectedType: selectedType.value,
+          durationRange: durationRange.value,
           selectedCategory:
             selectedCategory.value,
-          selectedSort: selectedSort.value
+          selectedSort: selectedSort.value,
+          sortDirection: sortDirection.value
         })
       )
     }
 
     function resetStore() {
-      videos.value = []
+      videos.value = [] // TODO: macht das Sinn? Alle videos löschen bei resetStore?
       selectedType.value = [...selectedTypePreset]
-      selectedCategory.value = 'ALL'
-      selectedSort.value = 'Recently added'
+      durationRange.value = { ...selectedDurationRangePreset }
+      selectedCategory.value = selectedCategoryPreset
+      selectedSort.value = selectedSortOptionPreset
+      sortDirection.value = selectedSortDirectionPreset
 
       saveStore()
     }
@@ -154,6 +187,24 @@ export const useStoreVideoLibrary = defineStore(
       saveStore()
     }
 
+    function setDurationRange(range) {
+      const min = Number(range?.min)
+      const max = Number(range?.max)
+
+      if (
+        !Number.isFinite(min) ||
+        !Number.isFinite(max) ||
+        min < 0 ||
+        max > selectedDurationRangePreset.max ||
+        min > max
+      ) {
+        return
+      }
+
+      durationRange.value = { min, max }
+      saveStore()
+    }
+
     function setSelectedCategory(category) {
       selectedCategory.value = category
       saveStore()
@@ -161,6 +212,11 @@ export const useStoreVideoLibrary = defineStore(
 
     function setSelectedSort(sort) {
       selectedSort.value = sort
+      saveStore()
+    }
+
+    function setSortDirection(direction) {
+      sortDirection.value = direction
       saveStore()
     }
 
@@ -282,8 +338,10 @@ export const useStoreVideoLibrary = defineStore(
     return {
       videos,
       selectedType,
+      durationRange,
       selectedCategory,
       selectedSort,
+      sortDirection,
 
       loadStore,
       saveStore,
@@ -292,8 +350,10 @@ export const useStoreVideoLibrary = defineStore(
       initializeSeedVideos,
 
       setSelectedType,
+      setDurationRange,
       setSelectedCategory,
       setSelectedSort,
+      setSortDirection,
 
       addVideo,
       updateVideo,

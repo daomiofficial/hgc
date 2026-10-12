@@ -3,14 +3,14 @@
     <wrapper-info-text v-if="getGlobalLanguage() === 'de'">{{ $t('label.language.de.notavailable') }}</wrapper-info-text>
 
     <wrapper-header
-      :title="$t('blog.nsdr.simple')"
+      :title="$t('knowledge.nsdr.simple')"
       enable-back-button
-      back-button-route-to="/blog"
+      back-button-route-to="/knowledge"
     />
 
     <wrapper-header-image
       class="q-pa-md"
-      src="/blog/NSDR.jpg"
+      src="/knowledge/articles/nsdr-intro/NSDR.jpg"
       :alt-text="$t('global.error.imageNotFound')"
       :height-in-pixels="250"
     />
@@ -38,7 +38,7 @@
           <li>You can set a timer, for example between 10 and 30 minutes.</li>
           <li>It takes between 10-45 minutes for exhaustion to be recovered to the maximum the NDSR
             can provide possible. You will feel, that no more recovery is coming at some point. (Most rested state)</li>
-          <li>We recommend <router-link to="/blog/breathwork">nose breathing</router-link> calmly for a better rest.</li>
+          <li>We recommend <router-link to="/knowledge/breathwork">nose breathing</router-link> calmly for a better rest.</li>
         </ul>
       </ButtonInfoDialog>
 
@@ -58,7 +58,7 @@
 </template>
 
 <script setup>
-import { getGlobalLanguage } from '@//utils/browserUtils'
+import { getGlobalLanguage } from '@/utils/browserUtils'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperInfoText from '@/components/wrapper/WrapperInfoText.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'

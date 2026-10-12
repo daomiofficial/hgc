@@ -95,26 +95,6 @@
       "short": "RLG"
     }
   },
-  "blog": {
-    "breathwork": {
-      "subtitle": "Knowledge of the breath",
-      "title": "Breathwork"
-    },
-    "home": {
-      "subtitle": "About growth and self development",
-      "title": "Knowledge Base"
-    },
-    "meditation": {
-      "title": "Meditation"
-    },
-    "nsdr": {
-      "simple": "NSDR",
-      "title": "Non Sleep Deep Rest"
-    },
-    "yoga": {
-      "title": "Yoga"
-    }
-  },
   "global": {
     "error": {
       "imageNotFound": "Image not found"
@@ -123,12 +103,14 @@
       "add": {
         "module": "Add module"
       },
+      "back": "Back",
       "cancel": "Cancel",
       "collection": "Collection",
       "daomi": "DAØMI",
       "delete": "Delete",
       "deleteall": "Delete all entries",
       "description": "Description",
+      "moreinfo": "More information",
       "options": "Options",
       "pagebuilder": "Page Builder",
       "pleasetypesomething": "Please type something!",
@@ -153,6 +135,29 @@
       "theHgcProjects": "The Human Growth Club Projects",
       "time": "Time",
       "tools": "Tools"
+    }
+  },
+  "knowledge": {
+    "brandconnections": {
+      "title": "Brand Connections"
+    },
+    "breathwork": {
+      "subtitle": "Knowledge of the breath",
+      "title": "Breathwork"
+    },
+    "home": {
+      "subtitle": "About growth and self development",
+      "title": "Knowledge Hub"
+    },
+    "meditation": {
+      "title": "Meditation"
+    },
+    "nsdr": {
+      "simple": "NSDR",
+      "title": "Non Sleep Deep Rest"
+    },
+    "yoga": {
+      "title": "Yoga"
     }
   },
   "label": {
@@ -201,6 +206,33 @@
       "off": "Fullscreen off",
       "on": "Fullscreen",
       "userinfo": "To reenter automatic fullscreen, click or touch. If fullscreen is not wanted, disable it in settings."
+    }
+  },
+  "workoutBuilder": {
+    "info": {
+      "addVideos": "Drag and drop videos into your workout playlist.",
+      "breathingExercise": "Breathing exercise",
+      "example": "For example:",
+      "exampleDescription": "Once you've put your workout together, simply start it. Each element plays in sequence, so you can focus entirely on your practice.",
+      "exampletitle": "See what your workout could look like",
+      "fileConnect": "Connect a local video folder via File Connect to use local video files.",
+      "findVideos": "For best results, filter by category first, then by length to find suitable videos faster.",
+      "findVideosTitle": "Finding Videos",
+      "intro": "With the Workout Builder, you can create, play, and save your own workout playlists using multiple videos.",
+      "libraryTitle": "Video Library",
+      "lockclosed": "safe mode",
+      "locked": "The lock icon indicates locked items.",
+      "lockopen": "editing mode",
+      "meditation": "Meditation",
+      "nicotiz": "Nicotiz: “I love this tool!” xD",
+      "offline": "Videos marked with this icon are available offline locally.",
+      "relaxationMusic": "Relaxation music",
+      "save": "Save your workouts to reuse them later.",
+      "storageTitle": "Important Storage Notice",
+      "storageWarning": "Your data is currently stored only in the local browser cache. If you clear your browser data, your saved workouts and settings may be lost. Make separate backups of any important data.",
+      "usagetitle": "How to use",
+      "workoutVideo": "Workout/Yoga video",
+      "youtube": "You can add your own YouTube videos using their YouTube ID."
     }
   }
 }

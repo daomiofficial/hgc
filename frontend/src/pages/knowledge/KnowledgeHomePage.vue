@@ -3,9 +3,9 @@
     <wrapper-card class="text-center">
       <wrapper-info-text v-if="getGlobalLanguage() === 'de'">{{ $t('label.language.de.notavailable') }}</wrapper-info-text>
 
-      <wrapper-header :title="$t('blog.home.title')"/>
+      <wrapper-header :title="$t('knowledge.home.title')"/>
       <wrapper-text-block class="q-my-sm">
-        The knowledge base features blog pages, with summarized knowledge about growth and self
+        The knowledge hub features pages with summarized knowledge about growth and self
         development topics, for you to learn and grow from.
         <br><br>
         Knowledge Pages:
@@ -37,10 +37,11 @@ import { getGlobalLanguage } from '@//utils/browserUtils'
 const router = useRouter()
 // models
 const treeNodes = reactive([
-  { label: 'Introduction to Breathwork', route: '/blog/breathwork' },
-  { label: 'Introduction to NSDR', route: '/blog/nsdr' },
-  { label: 'Introduction to Yoga', route: '/blog/yoga' },
-  { label: 'Introduction to Meditation', route: '/blog/meditation' }
+  { label: 'Introduction to Breathwork', route: '/knowledge/breathwork' },
+  { label: 'Introduction to NSDR', route: '/knowledge/nsdr' },
+  { label: 'Introduction to Yoga', route: '/knowledge/yoga' },
+  { label: 'Introduction to Meditation', route: '/knowledge/meditation' },
+  { label: 'Brand Connections (for Activism!)', route: '/knowledge/brand-connections' }
 ])
 const selected = ref('')
 

@@ -51,17 +51,11 @@ export const navigationLinks = [
     lang: getGlobalLanguage()
   },
   {
-    title: i18n.global.t('blog.home.title'),
-    caption: i18n.global.t('blog.home.subtitle'),
-    link: '/blog',
+    title: i18n.global.t('knowledge.home.title'),
+    caption: i18n.global.t('knowledge.home.subtitle'),
+    link: '/knowledge',
     lang: getGlobalLanguage()
   }
-  // {
-  //   title: 'Knowledge Base',
-  //   caption: 'Our library of self found knowledge!',
-  //   icon: 'mdi-bookshelf',
-  //   link: '/knowledge'
-  // }
   // {
   //   title: 'Breathing Tool',
   //   caption: 'Guided breathing with breath speed control and addons!',

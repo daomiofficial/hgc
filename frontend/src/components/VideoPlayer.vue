@@ -246,7 +246,7 @@ watch(
 
     // fokus player after video change
     if (localVideo.value) {
-      localVideo.value.focus()
+      localVideo.value.focus({ preventScroll: true })
     } else {
       const iframe = videoContainer.value?.querySelector('iframe')
       iframe?.focus()

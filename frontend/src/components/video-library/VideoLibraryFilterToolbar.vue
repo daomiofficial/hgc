@@ -1,0 +1,330 @@
+<template>
+  <div class="filters">
+
+    <!-- COMBINED FILTER: DURATION + TYPE -->
+    <div class="filter filter-duration-type-input">
+      <q-input
+        :model-value="filterSummary"
+        dense
+        outlined
+        readonly
+        label="Duration / Type"
+        class="combined-filter-input cursor-pointer"
+      >
+        <template #append>
+          <q-icon
+            name="arrow_drop_down"
+            class="cursor-pointer dropdown-icon"
+            :class="{ 'rotate-180': filterMenu }"
+          />
+        </template>
+
+        <q-menu
+          v-model="filterMenu"
+          anchor="bottom left"
+          self="top left"
+          fit
+        >
+          <q-card style="min-width: 280px; max-width: 90vw">
+            <!-- TYPE CHECKBOXES -->
+            <q-card-section class="q-pb-sm">
+              <div class="text-subtitle2 q-mb-sm">
+                Video types
+              </div>
+
+              <q-checkbox
+                v-for="option in typeOptions"
+                :key="option.value"
+                :model-value="typeSelection.includes(option.value)"
+                :label="option.label"
+                dense
+                class="full-width"
+                @update:model-value="
+              checked => toggleType(option.value, checked)
+            "
+              />
+            </q-card-section>
+
+            <q-separator/>
+
+            <!-- DURATION RANGE -->
+            <q-card-section>
+              <div class="row items-center justify-between q-mb-md">
+                <div class="text-subtitle2">Duration</div>
+
+                <div class="text-body2">
+                  {{ durationRange.min }}–{{
+                    durationRange.max === 180 ? '180+' : durationRange.max
+                  }} min
+                </div>
+              </div>
+
+              <q-range
+                v-model="durationRange"
+                :min="0"
+                :max="180"
+                :step="5"
+              />
+
+              <div class="row justify-between text-caption text-grey q-mt-sm">
+                <span>0 min</span>
+                <span>180+ min</span>
+              </div>
+            </q-card-section>
+
+            <q-separator/>
+
+            <q-card-actions align="right">
+              <q-btn
+                flat
+                label="Reset"
+                @click="resetCombinedFilter"
+              />
+              <q-btn
+                flat
+                color="primary"
+                label="Done"
+                v-close-popup
+              />
+            </q-card-actions>
+          </q-card>
+        </q-menu>
+      </q-input>
+    </div>
+
+    <!-- FILTER: CATEGORY -->
+    <q-select
+      class="filter"
+      dense
+      outlined
+      v-model="selection"
+      :options="filterCategoryOptions"
+      label="Category"
+      behavior="menu"
+    />
+
+    <!-- FILTER: SORT OPTIONS -->
+    <q-select
+      class="filter"
+      dense
+      outlined
+      v-model="sortSelection"
+      :options="sortOptions"
+      label="Sort by"
+      behavior="menu"
+    />
+
+    <!-- FILTER: SORT DIRECTION -->
+    <q-btn
+      flat
+      round
+      class="toolbar-btn"
+      :icon="sortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
+      @click="toggleSortDirection"
+    >
+      <q-tooltip>
+        {{ sortDirection === 'asc' ? 'Ascending' : 'Descending' }}
+      </q-tooltip>
+    </q-btn>
+
+  </div>
+</template>
+
+<script setup>
+import {computed, ref} from "vue";
+import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
+
+// region VARIABLES
+
+// stores
+const storeVideoLibrary = useStoreVideoLibrary()
+
+// Combined filter: duration + type
+const filterMenu = ref(false) // Open / close the combined filter menu
+
+const durationRange = computed({
+  get: () => storeVideoLibrary.durationRange,
+  set: value => storeVideoLibrary.setDurationRange(value)
+})
+
+const typeSelection = computed({
+  get: () => storeVideoLibrary.selectedType,
+  set: value => storeVideoLibrary.setSelectedType(value)
+})
+
+const typeOptions = [
+  {label: 'Bits', value: 'bit'},
+  {label: 'Shorts', value: 'short'},
+  {label: 'Videos', value: 'video'}
+]
+
+// type label mapping
+const selectedTypeLabel = computed(() => {
+  const selected = typeSelection.value
+
+  if (!selected || selected.length === 0) {
+    return 'All'
+  }
+
+  return typeOptions
+  .filter(option => selected.includes(option.value))
+  .map(option => option.label)
+  .join(', ')
+})
+
+// Summary duration + type
+const filterSummary = computed(() => {
+  const {min, max} = durationRange.value
+  const maxLabel = max === 180 ? '180+' : max
+
+  return `${min}–${maxLabel} min · ${selectedTypeLabel.value}`
+})
+
+// Filter: category
+const selection = computed({
+  get: () => storeVideoLibrary.selectedCategory,
+  set: value => storeVideoLibrary.setSelectedCategory(value)
+})
+
+const categoryOptions = [
+  'Mixed',
+  'Calisthenics',
+  'Yoga',
+  'Qi Gong',
+  'Dance',
+  'Breathwork',
+  'Meditation',
+  'Music'
+]
+
+const filterCategoryOptions = [
+  'ALL',
+  ...categoryOptions
+]
+
+// Filter: sort options
+const sortSelection = computed({
+  get: () => storeVideoLibrary.selectedSort,
+  set: value => storeVideoLibrary.setSelectedSort(value)
+})
+
+const sortOptions = [
+  'Name',
+  'Duration',
+  'Recently added',
+  'Last used',
+  'Category',
+  'Type'
+]
+
+// Filter: sort direction
+const sortDirection = computed({
+  get: () => storeVideoLibrary.sortDirection,
+  set: value => storeVideoLibrary.setSortDirection(value)
+})
+
+// endregion
+
+// region LIFECYCLE HOOKS
+//
+//
+//
+// endregion
+
+// region FUNCTIONS
+/**
+ * Toggle one type without replacing the other selections
+ */
+function toggleType(value, checked) {
+  if (checked) {
+    if (!typeSelection.value.includes(value)) {
+      typeSelection.value = [...typeSelection.value, value]
+    }
+  } else {
+    typeSelection.value = typeSelection.value.filter(
+      type => type !== value
+    )
+  }
+}
+
+/**
+ * Reset both parts of the filter
+ */
+function resetCombinedFilter() {
+  typeSelection.value = ['short', 'video']
+
+  durationRange.value = {
+    min: 0,
+    max: 180
+  }
+}
+
+/**
+ * Switch sort direction of videos list
+ */
+function toggleSortDirection() {
+  sortDirection.value =
+    sortDirection.value === 'asc'
+      ? 'desc'
+      : 'asc'
+}
+</script>
+
+<style scoped lang="scss">
+// SORT OPTIONS / FILTERS
+.filters {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.filter {
+  flex: 0 0 auto;
+}
+
+@media (min-width: 768px) {
+  .filters {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 767px) {
+  .filters {
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+
+  .filters::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+// TYPE / DURATION FILTER
+.filter-duration-type-input {
+  min-width: 150px;
+  max-width: 220px;
+}
+
+.combined-filter-input {
+  :deep(input) {
+    cursor: pointer !important;
+  }
+
+  &.q-field--outlined.q-field--readonly {
+    :deep(.q-field__control:before) {
+      border-style: solid !important;
+    }
+  }
+}
+
+.dropdown-icon {
+  transition: transform 0.28s;
+}
+
+.rotate-180 {
+  transform: rotate(180deg);
+}
+</style>

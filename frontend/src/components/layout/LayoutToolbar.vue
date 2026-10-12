@@ -1,11 +1,11 @@
 <template>
   <div class="layout-toolbar-scroll">
     <div class="layout-toolbar">
-      <!-- button - knowledge base -->
+      <!-- button - knowledge hub -->
       <ButtonLayoutLink
         v-if="$q.screen.gt.xs"
-        to="/blog"
-        :label="$t('blog.home.title')"
+        to="/knowledge"
+        :label="$t('knowledge.home.title')"
         class="layout-header-text"
       />
 

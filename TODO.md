@@ -132,18 +132,25 @@ notifications (timer module)
 >>  - [X] feat: VideoPlayer added m for mute, player focus after overlay buttons are clicked
 >>  - [X] feat: skilltree added +- 1, 5 & 10
 >>  - [X] feat: deleted padding for wrapper on small screens
+>
+>>  12.10.2026
+>   - [X] feat: videoLibraryFilterToolbar in component ausgelagert
+>   - [X] feat: videoLibrary filters um duration range erweitert
+>   - [X] fix: reworked sorting
 
 
 current stack (ca. 1-2h):
+- android: add video nur kleiner + button
+- android: connect folder & reconnect in 3 dots, stattdessen kleiner Info Button direkt zwischen + und 3 dots wenn folder not connected oder not possible to connect
+
 - workout builder can not use mp3 (music) files
-- music section in header
+- music section in header (check out daomi page)
 
 next stack:
 - video player - up down for volume
 
 bugtracking:
 - 20 min    - reset dialog global auslagern und überall verwenden
-- 20 min    - sort options auslagern in utility und in library und builder verwenden
 - 20 min    - architektur: stores machen loadStore + initializeSeedData -> dafür überall aus mounted raus (logik: store ist für laden selbst verantwortlich)
 
 - workout finished dialog! (yay! little sparkly effekt and all) say "3 videos done this workout!" oder so -> track in list tracked videos of this workout (shall reflect what was tracked exactly!) and then show this on the success dialog. (Button -> see statistics oder so)

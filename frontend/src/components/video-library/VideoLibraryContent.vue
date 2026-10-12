@@ -20,7 +20,7 @@
       <q-btn
         color="primary"
         icon="add"
-        label="Add Video"
+        :label="$q.screen.lt.sm ? 'Video' : 'Add Video'"
         @click="openAddDialog"
       />
 
@@ -29,7 +29,7 @@
         v-if="needsDirectoryPermission"
         color="warning"
         icon="folder_open"
-        label="Reconnect Folder"
+        :label="$q.screen.lt.sm ? 'Reconnect' : 'Reconnect Folder'"
         @click="reconnectLocalFolder"
       >
         <q-tooltip>
@@ -41,7 +41,7 @@
       <q-btn
         color="secondary"
         icon="folder_open"
-        label="Connect Folder"
+        :label="$q.screen.lt.sm ? 'Folder' : 'Connect Folder'"
         @click="connectLocalFolder"
         :disable="!supportsFileSystemAccess"
       >
@@ -57,102 +57,44 @@
         </q-tooltip>
       </q-btn>
 
-      <!-- BUTTON: GET MISSING LOCAL VIDEOS YOUTUBEIDS -->
+
+      <!-- MENU: ADDITIONAL ACTIONS -->
       <q-btn
         v-if="savedDirectoryHandle && !needsDirectoryPermission"
         flat
-        color="primary"
-        icon="download"
-        label="Missing YouTube IDs"
-        @click="findMissingYouTubeIds"
-      />
+        round
+        dense
+        class="toolbar-btn"
+        icon="mdi-dots-vertical"
+        aria-label="More video library actions"
+      >
+        <q-tooltip>More actions</q-tooltip>
+
+        <q-menu anchor="bottom right" self="top right">
+          <q-list style="min-width: 200px">
+            <q-item
+              v-if="savedDirectoryHandle && !needsDirectoryPermission"
+              clickable
+              v-close-popup
+              @click="findMissingYouTubeIds"
+            >
+              <q-item-section avatar>
+                <q-icon name="download" />
+              </q-item-section>
+
+              <q-item-section>
+                Missing YouTube IDs
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
     </div>
   </q-card-section>
 
-  <!-- ROW 2: Filters -->
+  <!-- FILTERS -->
   <q-card-section>
-    <div class="filters">
-      <!-- TYPE FILTER -->
-      <q-select
-        class="filter filter-type"
-        dense
-        outlined
-        v-model="typeSelection"
-        :options="typeOptions"
-        option-label="label"
-        option-value="value"
-        emit-value
-        map-options
-        multiple
-        label="Type"
-        behavior="menu"
-      >
-        <!-- DROPDOWN OPTIONS -->
-        <template #option="scope">
-          <q-item
-            v-bind="scope.itemProps"
-            dense
-            clickable
-          >
-            <q-item-section avatar>
-              <q-checkbox
-                :model-value="scope.selected"
-                dense
-                @click.stop="scope.toggleOption(scope.opt)"
-              />
-            </q-item-section>
-
-            <q-item-section>
-              <q-item-label>
-                {{ scope.opt.label }}
-              </q-item-label>
-            </q-item-section>
-          </q-item>
-        </template>
-
-        <!-- COMPACT SELECTED VALUE -->
-        <template #selected>
-            <span class="filter-selected-types">
-              {{ selectedTypeLabel }}
-            </span>
-        </template>
-      </q-select>
-
-      <!-- CATEGORY FILTER -->
-      <q-select
-        class="filter"
-        dense
-        outlined
-        v-model="selection"
-        :options="filterCategoryOptions"
-        label="Category"
-        behavior="menu"
-      />
-
-      <!-- SORT OPTIONS -->
-      <q-select
-        class="filter"
-        dense
-        outlined
-        v-model="sortSelection"
-        :options="sortOptions"
-        label="Sort by"
-        behavior="menu"
-      />
-
-      <!-- SORT DIRECTION -->
-      <q-btn
-        flat
-        round
-        class="toolbar-btn"
-        :icon="sortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
-        @click="toggleSortDirection"
-      >
-        <q-tooltip>
-          {{ sortDirection === 'asc' ? 'Ascending' : 'Descending' }}
-        </q-tooltip>
-      </q-btn>
-    </div>
+    <VideoLibraryFilterToolbar/>
   </q-card-section>
 
   <!-- VIDEOS (LIST) -->
@@ -165,7 +107,7 @@
       class="scroll"
     >
       <q-item
-        v-for="video in filteredVideos"
+        v-for="video in videoLibrary"
         :key="video.id"
         clickable
         :active="video.youtubeId === activeVideoId"
@@ -174,13 +116,25 @@
       >
         <q-item-section>
           <q-item-label class="row items-center q-gutter-sm">
-            <span>{{ video.name }}</span>
+            <span>
+              <!-- VIDEO TITLE -->
+              {{ video.name }}
 
-            <q-badge
-              v-if="video.localFilePath"
-              color="primary"
-              label="Local"
-            />
+              <!-- OFFLINE BADGE / ICON -->
+              <q-badge
+                v-if="video.localFilePath && !$q.screen.lt.sm"
+                :class="video.youtubeId === activeVideoId ? 'background-blue' : 'background-red'"
+                label="Local"
+              />
+              <q-icon
+                v-if="video.localFilePath && $q.screen.lt.sm"
+                :class="video.youtubeId === activeVideoId ? 'offline-icon-active' : 'text-primary'"
+                name="o_offline_pin"
+                size="12px"
+              >
+                <q-tooltip>Offline verfügbar</q-tooltip>
+              </q-icon>
+            </span>
           </q-item-label>
 
           <q-item-label caption>
@@ -245,7 +199,7 @@
         </q-item-section>
       </q-item>
 
-      <q-item v-if="filteredVideos.length === 0">
+      <q-item v-if="videoLibrary.length === 0">
         <q-item-section class="text-center text-grey">
           No videos found.
         </q-item-section>
@@ -455,8 +409,9 @@
 
 <script setup>
 // region IMPORTS
+
 import {computed, onMounted, reactive, ref} from 'vue'
-import {Notify} from 'quasar'
+import {Notify, useQuasar} from 'quasar'
 
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
@@ -474,6 +429,9 @@ import {
 } from '@/utils/localFileSystem'
 import {matchVideoToLocalFile} from '@/utils/videoMatching'
 import {formatDuration, formatDurationInput, parseDuration} from '@/utils/timeUtils'
+
+import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
+
 // endregion
 
 const {activeVideoId} = defineProps({
@@ -486,6 +444,9 @@ const {activeVideoId} = defineProps({
 const emit = defineEmits(['select-video'])
 
 // region VARIABLES
+// framework
+const $q = useQuasar()
+
 // stores
 const storeVideoLibrary = useStoreVideoLibrary()
 const storeWorkouts = useStoreWorkouts()
@@ -494,63 +455,11 @@ const storeWorkoutStatistics = useStoreWorkoutStatistics()
 // ref
 const search = ref('')
 
-// active filter selection
-const typeSelection = computed({
-  get: () => storeVideoLibrary.selectedType,
-  set: value => storeVideoLibrary.setSelectedType(value)
-})
-const selection = computed({
-  get: () => storeVideoLibrary.selectedCategory,
-  set: value => storeVideoLibrary.setSelectedCategory(value)
-})
-const sortSelection = computed({
-  get: () => storeVideoLibrary.selectedSort,
-  set: value => storeVideoLibrary.setSelectedSort(value)
-})
-const sortDirection = ref('asc')
-// filter options
-const typeOptions = [
-  {label: 'Bits', value: 'bit'},
-  {label: 'Shorts', value: 'short'},
-  {label: 'Videos', value: 'video'}
-]
-const categoryOptions = [
-  'Mixed',
-  'Calisthenics',
-  'Yoga',
-  'Qi Gong',
-  'Dance',
-  'Breathwork',
-  'Meditation',
-  'Music'
-]
-const filterCategoryOptions = [
-  'ALL',
-  ...categoryOptions
-]
-const sortOptions = [
-  'Recently added',
-  'Name',
-  'Last used',
-  'Category',
-  'Type',
-  'Duration'
-]
-// type label mapping
-const selectedTypeLabel = computed(() => {
-  const selected = typeSelection.value
-
-  if (!selected || selected.length === 0) {
-    return 'All'
-  }
-
-  return typeOptions
-  .filter(option => selected.includes(option.value))
-  .map(option => option.label)
-  .join(', ')
-})
-// videos object computed to change based on search input field
-const filteredVideos = computed(() => {
+/**
+ * videoLibrary object computed to change based on filters
+ * @type {ComputedRef<*[]>}
+ */
+const videoLibrary = computed(() => {
   const query = search.value.trim().toLowerCase()
 
   let videos = [...storeVideoLibrary.videos]
@@ -568,85 +477,99 @@ const filteredVideos = computed(() => {
         name.includes(query) ||
         category.includes(query) ||
         id.includes(query) ||
-        id === youtubeId
+        (youtubeId != null && id === youtubeId)
       )
     })
   }
 
   // TYPE
-  if (typeSelection.value.length > 0) {
-    videos = videos.filter(
-      video => typeSelection.value.includes(video.type)
+  const selectedTypes = storeVideoLibrary.selectedType
+
+  if (selectedTypes.length > 0) {
+    videos = videos.filter(video =>
+      selectedTypes.includes(video.type)
     )
   }
 
   // CATEGORY
-  if (selection.value !== 'ALL') {
+  const selectedCategory = storeVideoLibrary.selectedCategory
+
+  if (selectedCategory !== 'ALL') {
     videos = videos.filter(
-      video => video.category === selection.value
+      video => video.category === selectedCategory
     )
   }
 
-// SORT
+  // DURATION
+  const { min, max } = storeVideoLibrary.durationRange
 
-  const direction =
-    sortDirection.value === 'asc'
-      ? 1
-      : -1
+  videos = videos.filter(video => {
+    // Keep videos with unknown duration visible.
+    if (video.duration == null) {
+      return true
+    }
 
-  if (sortSelection.value === 'Recently added') {
+    // Stored duration is in seconds.
+    const durationInMinutes = video.duration / 60
+
+    return (
+      durationInMinutes >= min &&
+      (max === 180 || durationInMinutes <= max)
+    )
+  })
+
+  // SORT
+  const direction = storeVideoLibrary.sortDirection === 'asc' ? 1 : -1
+  const sortSelection = storeVideoLibrary.selectedSort
+
+  // Helper: duration ascending, then name A-Z
+  const sortByDuration = (a, b) =>
+    (a.duration ?? 0) - (b.duration ?? 0) ||
+    (a.name ?? '').localeCompare(b.name ?? '')
+
+  if (sortSelection === 'Recently added') {
     videos.sort((a, b) =>
-      direction *
-      ((a.createdAt ?? 0) - (b.createdAt ?? 0))
+      direction * ((a.createdAt ?? 0) - (b.createdAt ?? 0)) ||
+      sortByDuration(a, b)
     )
   }
 
-  if (sortSelection.value === 'Name') {
+  if (sortSelection === 'Name') {
     videos.sort((a, b) =>
-      direction *
-      a.name.localeCompare(b.name)
+      direction * (a.name ?? '').localeCompare(b.name ?? '') ||
+      sortByDuration(a, b)
     )
   }
 
-  if (sortSelection.value === 'Last used') {
+  if (sortSelection === 'Last used') {
     videos.sort((a, b) =>
-      direction *
-      ((a.lastUsedAt ?? 0) - (b.lastUsedAt ?? 0))
+      direction * ((a.lastUsedAt ?? 0) - (b.lastUsedAt ?? 0)) ||
+      sortByDuration(a, b)
     )
   }
 
-  if (sortSelection.value === 'Category') {
+  if (sortSelection === 'Category') {
     videos.sort((a, b) =>
-      direction *
-      (
-        a.category.localeCompare(b.category) ||
-        a.name.localeCompare(b.name)
-      )
+      direction * (a.category ?? '').localeCompare(b.category ?? '') ||
+      sortByDuration(a, b)
     )
   }
 
-  if (sortSelection.value === 'Type') {
+  if (sortSelection === 'Type') {
     videos.sort((a, b) =>
-      direction *
-      (
-        a.type.localeCompare(b.type) ||
-        a.name.localeCompare(b.name)
-      )
+      direction * (a.type ?? '').localeCompare(b.type ?? '') ||
+      sortByDuration(a, b)
     )
   }
 
-  if (sortSelection.value === 'Duration') {
-    videos.sort((a, b) =>
-      direction *
-      (
-        (a.duration ?? 0) - (b.duration ?? 0) ||
-        a.name.localeCompare(b.name)
-      )
-    )
+  if (sortSelection === 'Duration') {
+    videos.sort((a, b) => sortByDuration(a, b) * direction)
   }
 
   return videos
 })
+
+
 // missing youtubeIDs (for local dl)
 const missingIdsDialogVisible = ref(false)
 const missingYouTubeIds = ref([])
@@ -698,7 +621,9 @@ const deleteUsageCount = computed(() => {
 // endregion
 
 // region LIFECYCLE HOOKS
-// Loads the saved video folder and prepares the first local video for playback.
+/**
+ * Loads the saved video folder and prepares the first local video for playback.
+ */
 onMounted(async () => {
   if (!supportsFileSystemAccess) {
     return
@@ -745,13 +670,6 @@ onMounted(async () => {
 // endregion
 
 // region FUNCTIONS
-function toggleSortDirection() {
-  sortDirection.value =
-    sortDirection.value === 'asc'
-      ? 'desc'
-      : 'asc'
-}
-
 // Scans the connected folder and updates automatic local video matches.
 async function scanLocalVideos(directoryHandle) {
   const videoFiles = await getVideoFiles(directoryHandle)
@@ -1092,37 +1010,6 @@ function saveVideo() {
 </script>
 
 <style lang="scss">
-// SORT OPTIONS / FILTERS
-.filters {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 8px;
-  min-width: 0;
-  width: 100%;
-  overflow-x: auto;
-}
-
-.filter {
-  flex: 0 0 auto;
-}
-
-@media (min-width: 768px) {
-  .filters {
-    justify-content: flex-end;
-  }
-}
-
-@media (max-width: 767px) {
-  .filters {
-    justify-content: flex-start;
-    scrollbar-width: none;
-  }
-
-  .filters::-webkit-scrollbar {
-    display: none;
-  }
-}
-
 // ...
 .library-btn {
   border: 0 !important;
@@ -1158,16 +1045,12 @@ function saveVideo() {
   color: white;
 }
 
-// FILTER "TYPE" CSS
-.filter-type {
-  min-width: 150px;
-  max-width: 220px;
+.offline-icon-active {
+  color: var(--q-primary);
+  filter: brightness(0.7);
 }
 
-.filter-selected-types {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+body.body--dark .offline-icon-active {
+  filter: brightness(1.4);
 }
 </style>

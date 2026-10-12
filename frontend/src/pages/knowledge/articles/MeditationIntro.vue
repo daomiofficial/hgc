@@ -6,14 +6,14 @@
     </wrapper-info-text>
 
     <wrapper-header
-      :title="$t('blog.meditation.title')"
+      :title="$t('knowledge.meditation.title')"
       enable-back-button
-      back-button-route-to="/blog"
+      back-button-route-to="/knowledge"
     />
 
     <wrapper-header-image
       class="q-pa-md"
-      src="/blog/meditation 1920p org.jpg"
+      src="/knowledge/articles/meditation-intro/meditation 1920p org.jpg"
       :alt-text="$t('global.error.imageNotFound')"
       :height-in-pixels="250"
     />
@@ -49,7 +49,7 @@
       </ButtonInfoDialog>
 
       <br>Close your eyes and breathe slowly and deeply through the
-      <router-link to="/blog/breathwork">nose</router-link>
+      <router-link to="/knowledge/breathwork">nose</router-link>
       .
 
       <br>
@@ -126,18 +126,18 @@
       <!--      <a href="https://youtube.com/@BreatheAndFlow?si=lRjQ42zbHgVgjiBz">Breathe and Flow</a>.-->
       <!--    </li>-->
       <!--    <li>Physical yoga practice, is about combining physical fitness, cardio,-->
-      <!--      <router-link to="/blog/breathwork">breathwork</router-link>-->
+      <!--      <router-link to="/knowledge/breathwork">breathwork</router-link>-->
       <!--      and meditation into one.-->
       <!--    </li>-->
       <!--    <li>It is recommended to use-->
-      <!--      <router-link to="/blog/breathwork">focused breathing</router-link>-->
+      <!--      <router-link to="/knowledge/breathwork">focused breathing</router-link>-->
       <!--      and thereby induce meditation, to reach the spiritual and mental component of yoga-->
       <!--      practice.-->
       <!--    </li>-->
       <!--  </ul>-->
       <!--</ButtonInfoDialog>-->
       <!--<br>-->
-      <!-- - <u><router-link to="/blog/breathwork">Breathwork practice</router-link></u>-->
+      <!-- - <u><router-link to="/knowledge/breathwork">Breathwork practice</router-link></u>-->
       <!--like deep nose breathing,-->
       <!--<a href="https://youtu.be/tybOi4hjZFQ?si=fbd9fDWDWdJ9YsAS">Wim Hof Method breathing</a>,-->
       <!--<a href="https://youtu.be/1LWi8oTZ8ew?si=Wf7tg6ZZtz3F1Kzt">tummo breathing</a> (similar to Wim Hof),-->
@@ -171,7 +171,7 @@
 </template>
 
 <script setup>
-import { getGlobalLanguage } from '@//utils/browserUtils'
+import { getGlobalLanguage } from '@/utils/browserUtils'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperInfoText from '@/components/wrapper/WrapperInfoText.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'

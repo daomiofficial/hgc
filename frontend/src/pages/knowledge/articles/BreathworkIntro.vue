@@ -3,14 +3,14 @@
     <wrapper-info-text v-if="getGlobalLanguage() === 'de'">{{ $t('label.language.de.notavailable') }}</wrapper-info-text>
 
     <wrapper-header
-      :title="$t('blog.breathwork.title')"
+      :title="$t('knowledge.breathwork.title')"
       enable-back-button
-      back-button-route-to="/blog"
+      back-button-route-to="/knowledge"
     />
 
     <wrapper-header-image
       class="q-pa-md"
-      src="/blog/Breathwork.jpg"
+      src="/knowledge/articles/breathwork-intro/Breathwork.jpg"
       :alt-text="$t('global.error.imageNotFound')"
       :height-in-pixels="250"
     />
@@ -206,7 +206,7 @@ import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 import ButtonInfoDialog from '@/components/button/ButtonInfoDialog.vue'
 import WrapperInfoText from '@/components/wrapper/WrapperInfoText.vue'
 import WrapperInlineHeader from '@/components/wrapper/WrapperInlineHeader.vue'
-import { getGlobalLanguage } from '@//utils/browserUtils'
+import { getGlobalLanguage } from '@/utils/browserUtils'
 
 const StoreChallenges = storeChallenges()
 </script>
