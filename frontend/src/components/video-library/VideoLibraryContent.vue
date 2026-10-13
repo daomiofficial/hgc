@@ -27,7 +27,7 @@
       <!-- BUTTON: RECONNECT FOLDER -->
       <q-btn
         v-if="needsDirectoryPermission"
-        color="warning"
+        color="accent"
         icon="folder_open"
         :label="$q.screen.lt.sm ? 'Reconnect' : 'Reconnect Folder'"
         @click="reconnectLocalFolder"

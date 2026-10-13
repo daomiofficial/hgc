@@ -5,210 +5,270 @@
     dense
     icon="settings"
   >
-    <q-menu>
-      <q-list style="min-width: 240px">
-        <q-item-label
-          header
-          class="layout-settings__header row"
+    <q-menu v-model="settingsMenuOpen">
+      <q-list style="min-width: 280px">
+        <!-- ---------------------------------- -->
+        <!-- SECTION: LAYOUT & ERSCHEINUNGSBILD -->
+        <!-- ---------------------------------- -->
+        <q-expansion-item
+          group="header-settings"
+          icon="mdi-tune"
+          label="Layout & Erscheinungsbild"
+          caption="Darstellung und Farben"
         >
-          Layout-Einstellungen
+          <q-separator inset/>
 
-          <q-space/>
+          <q-list dense>
+            <!-- Header + Adm*n-Button -->
+            <q-item-label
+              header
+              class="layout-settings__header row"
+            >
+              Layout-Einstellungen
 
-          <q-btn
-            class="admin-button"
-            dense
-            flat
-            size="xs"
-            :ripple="false"
-            @click="handleAdminButton"
-          />
-        </q-item-label>
+              <q-space />
 
-        <!-- SETTING: REVEAL LAYOUT HEADER -->
-        <q-item
-          clickable
-          dense
-          class="layout-settings__option"
-          @click="storeConfig.settings.revealLayoutHeader = !storeConfig.settings.revealLayoutHeader"
-        >
-          <q-item-section>
-            Header beim Scrollen ausblenden
-          </q-item-section>
+              <q-btn
+                class="admin-button"
+                dense
+                flat
+                size="xs"
+                :ripple="false"
+                @click="handleAdminButton"
+              />
+            </q-item-label>
 
-          <q-item-section side>
-            <q-toggle
-              v-model="storeConfig.settings.revealLayoutHeader"
-              @click.stop
-            />
-          </q-item-section>
-        </q-item>
-
-        <!-- SETTING: DARK MODE -->
-        <q-item-label
-          header
-          class="layout-settings__header"
-        >
-          Erscheinungsbild
-        </q-item-label>
-
-        <q-item
-          clickable
-          dense
-          class="layout-settings__option"
-          @click="storeConfig.settings.darkmodeActive = true"
-        >
-          <q-item-section>
-            Dunkel
-          </q-item-section>
-
-          <q-item-section side>
-            <q-radio
+            <!-- SETTING: REVEAL LAYOUT HEADER -->
+            <q-item
+              clickable
               dense
-              v-model="storeConfig.settings.darkmodeActive"
-              :val="true"
-              @click.stop
-            />
-          </q-item-section>
-        </q-item>
+              class="layout-settings__option"
+              @click="storeConfig.settings.revealLayoutHeader = !storeConfig.settings.revealLayoutHeader"
+            >
+              <q-item-section>
+                Header beim Scrollen ausblenden
+              </q-item-section>
 
-        <q-item
-          clickable
-          dense
-          class="layout-settings__option"
-          @click="storeConfig.settings.darkmodeActive = false"
-        >
-          <q-item-section>
-            Hell
-          </q-item-section>
+              <q-item-section side>
+                <q-toggle
+                  v-model="storeConfig.settings.revealLayoutHeader"
+                  @click.stop
+                />
+              </q-item-section>
+            </q-item>
 
-          <q-item-section side>
-            <q-radio
+            <!-- SETTING: DARK MODE -->
+            <q-item-label
+              header
+              class="layout-settings__header"
+            >
+              Erscheinungsbild
+            </q-item-label>
+
+            <q-item
+              clickable
               dense
-              v-model="storeConfig.settings.darkmodeActive"
-              :val="false"
-              @click.stop
-            />
-          </q-item-section>
-        </q-item>
+              class="layout-settings__option"
+              @click="storeConfig.settings.darkmodeActive = true"
+            >
+              <q-item-section>
+                Dunkel
+              </q-item-section>
 
-        <q-item
-          clickable
-          dense
-          class="layout-settings__option"
-          @click="storeConfig.settings.darkmodeActive = null"
-        >
-          <q-item-section>
-            System
-          </q-item-section>
+              <q-item-section side>
+                <q-radio
+                  dense
+                  v-model="storeConfig.settings.darkmodeActive"
+                  :val="true"
+                  @click.stop
+                />
+              </q-item-section>
+            </q-item>
 
-          <q-item-section side>
-            <q-radio
+            <q-item
+              clickable
               dense
-              v-model="storeConfig.settings.darkmodeActive"
-              :val="null"
-              @click.stop
-            />
-          </q-item-section>
-        </q-item>
+              class="layout-settings__option"
+              @click="storeConfig.settings.darkmodeActive = false"
+            >
+              <q-item-section>
+                Hell
+              </q-item-section>
 
-        <!-- SETTING: BACKGROUND STARS -->
-        <q-item-label
-          header
-          class="layout-settings__header"
-        >
-          Background Stars
-        </q-item-label>
+              <q-item-section side>
+                <q-radio
+                  dense
+                  v-model="storeConfig.settings.darkmodeActive"
+                  :val="false"
+                  @click.stop
+                />
+              </q-item-section>
+            </q-item>
 
-        <q-item
-          clickable
-          dense
-          class="layout-settings__option"
-          @click="storeConfig.settings.backgroundStars = 'off'"
-        >
-          <q-item-section>
-            Aus
-          </q-item-section>
-
-          <q-item-section side>
-            <q-radio
+            <q-item
+              clickable
               dense
-              v-model="storeConfig.settings.backgroundStars"
-              val="off"
-              @click.stop
-            />
-          </q-item-section>
-        </q-item>
+              class="layout-settings__option"
+              @click="storeConfig.settings.darkmodeActive = null"
+            >
+              <q-item-section>
+                System
+              </q-item-section>
 
-        <q-item
-          clickable
-          dense
-          class="layout-settings__option"
-          @click="storeConfig.settings.backgroundStars = 'background'"
-        >
-          <q-item-section>
-            Im Hintergrund
-          </q-item-section>
+              <q-item-section side>
+                <q-radio
+                  dense
+                  v-model="storeConfig.settings.darkmodeActive"
+                  :val="null"
+                  @click.stop
+                />
+              </q-item-section>
+            </q-item>
 
-          <q-item-section side>
-            <q-radio
+            <!-- SETTING: BACKGROUND STARS -->
+            <q-item-label
+              header
+              class="layout-settings__header"
+            >
+              Background Stars
+            </q-item-label>
+
+            <q-item
+              clickable
               dense
-              v-model="storeConfig.settings.backgroundStars"
-              val="background"
-              @click.stop
-            />
-          </q-item-section>
-        </q-item>
+              class="layout-settings__option"
+              @click="storeConfig.settings.backgroundStars = 'off'"
+            >
+              <q-item-section>
+                Aus
+              </q-item-section>
 
-        <q-item
-          clickable
-          dense
-          class="layout-settings__option"
-          @click="storeConfig.settings.backgroundStars = 'overlay'"
-        >
-          <q-item-section>
-            Über dem Inhalt
-          </q-item-section>
+              <q-item-section side>
+                <q-radio
+                  dense
+                  v-model="storeConfig.settings.backgroundStars"
+                  val="off"
+                  @click.stop
+                />
+              </q-item-section>
+            </q-item>
 
-          <q-item-section side>
-            <q-radio
+            <q-item
+              clickable
               dense
-              v-model="storeConfig.settings.backgroundStars"
-              val="overlay"
-              @click.stop
+              class="layout-settings__option"
+              @click="storeConfig.settings.backgroundStars = 'background'"
+            >
+              <q-item-section>
+                Im Hintergrund
+              </q-item-section>
+
+              <q-item-section side>
+                <q-radio
+                  dense
+                  v-model="storeConfig.settings.backgroundStars"
+                  val="background"
+                  @click.stop
+                />
+              </q-item-section>
+            </q-item>
+
+            <q-item
+              clickable
+              dense
+              class="layout-settings__option"
+              @click="storeConfig.settings.backgroundStars = 'overlay'"
+            >
+              <q-item-section>
+                Über dem Inhalt
+              </q-item-section>
+
+              <q-item-section side>
+                <q-radio
+                  dense
+                  v-model="storeConfig.settings.backgroundStars"
+                  val="overlay"
+                  @click.stop
+                />
+              </q-item-section>
+            </q-item>
+
+            <!-- SETTING: COLOURING -->
+            <q-item-label
+              header
+              class="layout-settings__header"
+            >
+              Colouring
+            </q-item-label>
+
+            <q-item
+              dense
+              class="layout-settings__option"
+              style="padding-bottom: 8px;"
+            >
+              <ColorInputField
+                class="col-12 q-mr-sm q-mt-sm"
+                style="max-width: 350px"
+                :label="$t('RLG.settings.color.primary')"
+                :default-color="getCssVar('primary')"
+                dense
+                :modelValue="storeConfig.settings.colorPrimary"
+                @update:model-value="(color) => updateColor(color, 'colorPrimary')"
+                @resetColor="() => storeConfig.settings.colorPrimary = initialData.colorPrimary"
+              />
+            </q-item>
+          </q-list>
+        </q-expansion-item>
+
+        <q-separator />
+
+        <!-- ------------------------ -->
+        <!-- SECTION: DATENVERWALTUNG -->
+        <!-- ------------------------ -->
+        <q-expansion-item
+          group="header-settings"
+          icon="mdi-database"
+          label="Datenverwaltung"
+          caption="Backup und Wiederherstellung"
+        >
+          <q-separator inset/>
+
+          <q-card-section class="q-gutter-sm">
+            <div class="text-body2">
+              Sichere deine HGC-Daten als Datei.
+            </div>
+
+            <q-btn
+              flat
+              no-caps
+              dense
+              align="left"
+              icon="download"
+              label="RLG-Backup erstellen"
+              @click="handleRLGBackupExport"
             />
-          </q-item-section>
-        </q-item>
 
-        <!-- SETTING: COLOURING -->
-        <q-item-label
-          header
-          class="layout-settings__header"
-        >
-          Colouring
-        </q-item-label>
+            <q-file
+              v-model="rlgBackupFile"
+              accept=".json,application/json"
+              dense
+              outlined
+              clearable
+              label="RLG-Backup auswählen"
+              :loading="rlgBackupImporting"
+              @update:model-value="handleRLGBackupImport"
+            />
 
-        <q-item
-          dense
-          class="layout-settings__option"
-          style="padding-bottom: 8px;"
-        >
-          <color-input-field
-            class="col-12 q-mr-sm q-mt-sm"
-            style="max-width: 350px"
-            :label="$t('RLG.settings.color.primary')"
-            :default-color="getCssVar('primary')"
-            dense
-            :modelValue="storeConfig.settings.colorPrimary"
-            @update:model-value="(color) => updateColor(color, 'colorPrimary')"
-            @resetColor="() => storeConfig.settings.colorPrimary = initialData.colorPrimary"
-          />
-        </q-item>
+          </q-card-section>
+        </q-expansion-item>
       </q-list>
     </q-menu>
   </q-btn>
 
+
+  <!-- ------------- -->
   <!-- DIALOG: ADMIN -->
+  <!-- ------------- -->
   <q-dialog
     v-model="showAdminDialog"
     persistent
@@ -272,8 +332,15 @@
 <script setup>
 import {ref} from "vue";
 import {useRouter} from "vue-router";
-import {getCssVar, setCssVar} from "quasar";
+import {getCssVar, setCssVar, Dialog, Notify} from "quasar";
+
 import {useStoreConfig} from '@/stores/storeConfig'
+import { useRLGPagesStore } from '@/stores/RLG/page-store'
+import { useRLGSettingsStore } from '@/stores/RLG/settings-store'
+
+import { downloadRLGBackup } from '@/services/backup/rlgBackupService'
+import { readRLGBackupFile, importRLGBackup } from '@/services/backup/rlgBackupImportService'
+
 import ColorInputField from "@/components/general/ColorInputField.vue";
 
 // region VARIABLES
@@ -283,6 +350,11 @@ const $router = useRouter()
 
 // stores
 const storeConfig = useStoreConfig()
+// for backup
+const rlgPagesStore = useRLGPagesStore()
+const rlgSettingsStore = useRLGSettingsStore()
+const rlgBackupFile = ref(null)
+const rlgBackupImporting = ref(false)
 
 // objects
 const initialData = ref({
@@ -290,8 +362,10 @@ const initialData = ref({
   // colorBackground: getCssVar('accent')
 })
 
+// dialogs
 const adminClickCount = ref(0)
 const showAdminDialog = ref(false)
+const settingsMenuOpen = ref(false)
 
 // endregion
 
@@ -315,6 +389,8 @@ function updateColor(color, field) {
   switch (field) {
     case 'colorPrimary':
       setCssVar('primary', color)
+      setCssVar('secondary', 'color-mix(in srgb, var(--q-primary) 60%, black)')
+      setCssVar('accent', 'color-mix(in srgb, var(--q-primary) 80%, white)')
       storeConfig.settings.colorPrimary = color
       break
     // case 'colorBackground':
@@ -353,6 +429,80 @@ function reset(resetSettings = false, resetPage = false) {
 
 
   $router.go(0)
+}
+
+// endregion
+
+// region FUNCTIONS - BACKUP
+function handleRLGBackupExport() {
+  downloadRLGBackup(rlgPagesStore, rlgSettingsStore)
+}
+
+async function handleRLGBackupImport(file) {
+  if (!file) return
+
+  let backup
+
+  try {
+    backup = await readRLGBackupFile(file)
+  } catch (error) {
+    Dialog.create({
+      title: 'Backup ungültig',
+      message: error instanceof Error
+        ? error.message
+        : 'Die Datei konnte nicht gelesen werden.',
+      ok: { label: 'Schließen', flat: true },
+    })
+
+    rlgBackupFile.value = null
+    return
+  }
+
+  Dialog.create({
+    title: 'RLG-Backup wiederherstellen?',
+    message:
+      `Backup vom ${new Date(backup.createdAt).toLocaleString()}. ` +
+      `${backup.sections.pages.length} Module werden übernommen. ` +
+      'Deine bisherigen RLG-Daten und Einstellungen werden ersetzt. ' +
+      'Erstelle vorher ein Backup des aktuellen Standes.',
+    cancel: { label: 'Abbrechen', flat: true },
+    ok: { label: 'Wiederherstellen', color: 'negative' },
+    persistent: true,
+  }).onOk(async () => {
+    if (rlgBackupImporting.value) return
+
+    rlgBackupImporting.value = true
+
+    try {
+      importRLGBackup(
+        backup,
+        rlgPagesStore,
+        rlgSettingsStore,
+      )
+
+      settingsMenuOpen.value = false
+
+      Notify.create({
+        type: 'positive',
+        message: 'RLG-Backup wiederhergestellt',
+        caption: `${backup.sections.pages.length} Module importiert.`,
+        icon: 'check_circle',
+        position: 'top',
+        timeout: 3000,
+      })
+    } catch (error) {
+      Dialog.create({
+        title: 'Import fehlgeschlagen',
+        message: error instanceof Error
+          ? error.message
+          : 'Die Daten konnten nicht wiederhergestellt werden.',
+        ok: { label: 'Schließen', flat: true },
+      })
+    } finally {
+      rlgBackupImporting.value = false
+      rlgBackupFile.value = null
+    }
+  })
 }
 
 // endregion

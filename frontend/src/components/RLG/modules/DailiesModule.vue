@@ -272,6 +272,7 @@
         <VueDraggable
           v-model="modelData.dailyQuests"
           handle=".draggablehandle"
+          @end="rlgPagesStore.saveStore()"
         >
           <!-- single row (one quest) -->
           <q-card
@@ -310,7 +311,7 @@
 </template>
 
 <script setup>
-import {computed, onMounted, reactive, ref, watch} from 'vue'
+import {computed, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
 import {debounce, getCssVar} from 'quasar'
 import {VueDraggable} from 'vue-draggable-plus'
 
@@ -321,6 +322,8 @@ import InputDialog from "@/components/general/InputDialog.vue";
 import {getNewDaily} from "@/data/RLG/dataService";
 import {contentMaxWidth} from "@/utils/layoutUtils";
 import {useStoreConfig} from "@/stores/storeConfig";
+import {copyObject} from "@/data/RLG/dataUtils";
+import {getLocalDateKey} from "@/utils/dateUtils";
 
 // region PROPS
 
@@ -390,14 +393,14 @@ const weekDates = computed(() =>
     return {
       day,
       date,
-      dateString: formatDate(date)
+      dateString: getLocalDateKey(date)
     }
   })
 )
 
 // Indicates whether the currently selected week is the current week
 const isCurrentWeek = computed(() =>
-  formatDate(weekStart.value) === formatDate(getWeekStart(new Date()))
+  getLocalDateKey(weekStart.value) === getLocalDateKey(getWeekStart(new Date()))
 )
 
 /**
@@ -422,7 +425,11 @@ const pagination = ref({
   rowsPerPage: 0
 })
 
-const modelData = ref({})
+const modelData = computed(() =>
+  rlgPagesStore.moduleLayout
+  .find(entry => entry.id === props.id)
+    ?.data?.[0] ?? {}
+)
 
 const questData = ref(getNewDaily())
 
@@ -453,25 +460,22 @@ const columns = ref([
 ])
 
 // region LIFECYCLE HOOKS
+
+const handleResize = debounce(() => {
+  windowWidth.value = window.innerWidth
+}, 100)
+
 /**
  * onMounted runs before the page is shown, for initial data load.
  */
 onMounted(() => {
-  // console.log(rlgPagesStore.moduleLayout)
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      modelData.value = entry.data[0]
-    }
-  }
-
   reloadListContainer()
 
-  // set windowWidth on resize
-  addEventListener('resize',
-    debounce(() => {
-      windowWidth.value = window.innerWidth
-    }, 100)
-  )
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
 })
 
 watch(() => storeConfig.settings.colorPrimary, () => {
@@ -481,9 +485,11 @@ watch(() => storeConfig.settings.colorPrimary, () => {
 /**
  * Process on any change in dailyQuests and save to localStore
  */
-watch(() => modelData.value, () => {
-  updateLocalStorage()
-}, {deep: true})
+watch(
+  () => modelData.value,
+  () => rlgPagesStore.saveStore(),
+  { deep: true }
+)
 
 // endregion
 
@@ -514,7 +520,11 @@ function nextWeek() {
  */
 function editQuest(id, event) {
   event.preventDefault() // prevent browser context menu on right click
-  questData.value = modelData.value.dailyQuests.filter(obj => obj.id === id)[0]
+
+  const quest = modelData.value.dailyQuests.find(obj => obj.id === id)
+  if (!quest) return
+
+  questData.value = copyObject(quest)
   openDialog.editQuest = true
 }
 
@@ -527,11 +537,18 @@ function saveQuest() {
     questData.value.valueType = ''
   }
 
-  // if id doesn't exist yet, push new quest
-  if (modelData.value.dailyQuests.filter(obj => obj.id === questData.value.id).length === 0) {
+  const index = modelData.value.dailyQuests.findIndex(
+    quest => quest.id === questData.value.id
+  )
+
+  if (index === -1) {
+    // if id doesn't exist yet, push new quest
     modelData.value.dailyQuests.push(questData.value)
+  } else {
+    modelData.value.dailyQuests[index] = questData.value
   }
 
+  rlgPagesStore.saveStore()
   resetQuestMask()
 }
 
@@ -603,13 +620,6 @@ function getWeekStart(date) {
   result.setHours(0, 0, 0, 0)
 
   return result
-}
-
-/**
- * Converts a date to a YYYY-MM-DD string.
- */
-function formatDate(date) {
-  return date.toISOString().split('T')[0]
 }
 
 /**
@@ -687,18 +697,6 @@ function getWeeklyProgressBackground(quest) {
 }
 
 /**
- * Updates the browserDB localStorage
- */
-function updateLocalStorage() {
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      entry.data[0] = modelData.value
-      rlgPagesStore.saveStore()
-    }
-  }
-}
-
-/**
  * Reset the "create new quest" mask
  */
 function resetQuestMask() {
@@ -723,11 +721,7 @@ function reloadListContainer() {
       // 'border-top: 1px solid ' + getCssVar('primary')
     }
     if (entry.name === 'type') {
-      if (modelData.value.dailyQuests.filter(obj => obj.valueType.length > 0).length > 0) {
-        entry.label = 'Type'
-      } else {
-        entry.label = ''
-      }
+      entry.label = valueTypeExists.value ? 'Type' : ''
     }
   }
 }

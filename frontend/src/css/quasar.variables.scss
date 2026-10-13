@@ -12,9 +12,13 @@
 // to match your app's branding.
 // Tip: Use the "Theme Builder" on Quasar's documentation website.
 
-$primary   : #668800;
-$secondary : #88BB22;
-$accent    : #8abe23;
+$primary   : #12bfbf;
+$secondary : color-mix(in srgb, var(--q-primary) 60%, black);
+$accent    : color-mix(in srgb, var(--q-primary) 80%, white);
+// old default: green
+//$primary   : #668800;
+//$secondary : #88BB22;
+//$accent    : #8abe23;
 
 //$dark      : #2B2B2B;
 $dark      : #000;

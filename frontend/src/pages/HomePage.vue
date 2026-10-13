@@ -11,7 +11,6 @@
             <q-btn round @click="showPersonInfoDialog(member)">
               <q-avatar class="full-width full-height">
                 <img
-                  :class="member.name === $t('global.label.general') ? 'q-pa-xs' : ''"
                   :src="member.img"
                   :alt="$t('global.error.imageNotFound')"
                   style="width: 13vw; max-width: 120px; min-width: 50px"

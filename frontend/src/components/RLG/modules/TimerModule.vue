@@ -2,190 +2,179 @@
   <q-card
     :square="windowWidth < 450"
     class="rlg-module"
-    style="max-width: 450px; margin-left: auto; margin-right: auto;"
+    style="max-width: 450px; margin: 0 auto;"
   >
     <div class="q-pa-sm">
-
-      <!-- Notification status -->
+      <!-- Benachrichtigungsstatus -->
       <div
         v-if="notificationPermission !== 'granted'"
         class="row items-center justify-between q-mb-sm"
       >
         <div class="text-caption">
-          <template v-if="notificationPermission === 'denied'">
-            Benachrichtigungen sind blockiert
-          </template>
-
-          <template v-else>
-            Benachrichtigungen aktivieren?
-          </template>
+          {{ notificationPermission === 'denied'
+          ? 'Benachrichtigungen sind blockiert'
+          : 'Benachrichtigungen aktivieren?' }}
         </div>
 
         <q-btn
-          v-if="notificationPermission !== 'denied'"
           flat
           dense
           color="primary"
-          icon="notifications"
-          label="Aktivieren"
-          @click="requestNotificationPermission"
-        />
-
-        <q-btn
-          v-else
-          flat
-          dense
-          color="primary"
-          icon="settings"
-          label="Einstellungen"
-          @click="showNotificationSettingsHint"
+          :icon="notificationPermission === 'denied' ? 'settings' : 'notifications'"
+          :label="notificationPermission === 'denied' ? 'Einstellungen' : 'Aktivieren'"
+          @click="notificationPermission === 'denied'
+            ? showNotificationSettingsHint()
+            : requestNotificationPermission()"
         />
       </div>
 
-      <!-- Countdown -->
-      <div
-        class="text-center text-primary q-py-sm"
-        style="font-size: 2.5em; line-height: 1;"
-      >
-        {{ formattedTime }}
+      <!-- Zeitauswahl -->
+      <div v-if="!isDisplayMode">
+        <!-- Stunden-, Minuten- und Sekunden-Picker -->
+        <div class="timer-picker q-mt-sm">
+
+          <!-- Stunden -->
+          <div class="timer-picker-column">
+            <div
+              ref="hoursPicker"
+              class="timer-picker-scroll"
+              @scroll="handlePickerScroll('hours')"
+            >
+              <div class="timer-picker-spacer"></div>
+
+              <div
+                v-for="(hour, index) in hours"
+                :key="index"
+                class="timer-picker-item"
+                :class="{ selected: durationHours === hour }"
+                @click="selectPickerValue('hours', hour)"
+              >
+                {{ String(hour).padStart(2, '0') }}
+              </div>
+
+              <div class="timer-picker-spacer"></div>
+            </div>
+
+            <div class="timer-picker-label">h</div>
+          </div>
+
+          <!-- Minuten -->
+          <div class="timer-picker-column">
+            <div
+              ref="minutesPicker"
+              class="timer-picker-scroll"
+              @scroll="handlePickerScroll('minutes')"
+            >
+              <div class="timer-picker-spacer"></div>
+
+              <div
+                v-for="(minute, index) in minutes"
+                :key="index"
+                class="timer-picker-item"
+                :class="{ selected: durationMinutes === minute }"
+                @click="selectPickerValue('minutes', index)"
+              >
+                {{ String(minute).padStart(2, '0') }}
+              </div>
+
+              <div class="timer-picker-spacer"></div>
+            </div>
+
+            <div class="timer-picker-label">min</div>
+          </div>
+
+          <!-- Sekunden -->
+          <div class="timer-picker-column">
+            <div
+              ref="secondsPicker"
+              class="timer-picker-scroll"
+              @scroll="handlePickerScroll('seconds')"
+            >
+              <div class="timer-picker-spacer"></div>
+
+              <div
+                v-for="(second, index) in seconds"
+                :key="index"
+                class="timer-picker-item"
+                :class="{ selected: durationSeconds === second }"
+                @click="selectPickerValue('seconds', index)"
+              >
+                {{ String(second).padStart(2, '0') }}
+              </div>
+
+              <div class="timer-picker-spacer"></div>
+            </div>
+
+            <div class="timer-picker-label">s</div>
+          </div>
+
+        </div>
+
+        <!-- Nachricht für Benachrichtigung -->
+        <q-input
+          v-model="modelData.message"
+          :dense="rlgSettingsStore.settings.dense"
+          outlined
+          label="Nachricht"
+          class="q-mt-xs q-pa-md"
+        />
+
+        <!-- Steuerung -->
+        <div class="row justify-center q-mt-md">
+          <!-- Start -->
+          <q-btn
+            v-if="!isRunning && !isPaused"
+            color="primary"
+            icon="play_arrow"
+            round
+            class="toolbar-btn"
+            @click="startTimer"
+          />
+        </div>
       </div>
 
-      <!-- Nachricht -->
-      <q-input
-        v-model="modelData.message"
-        :dense="rlgSettingsStore.settings.dense"
-        outlined
-        label="Nachricht"
-        class="q-mt-xs q-pa-md"
-      />
-
-      <!-- Dauer -->
-      <div class="timer-picker q-mt-sm">
-
-        <!-- Stunden -->
-        <div class="timer-picker-column">
-          <div
-            ref="hoursPicker"
-            class="timer-picker-scroll"
-            @scroll="handlePickerScroll('hours')"
-          >
-            <div class="timer-picker-spacer"></div>
-
-            <div
-              v-for="hour in hours"
-              :key="hour"
-              class="timer-picker-item"
-              :class="{ selected: durationHours === hour }"
-              @click="selectPickerValue('hours', hour)"
-            >
-              {{ String(hour).padStart(2, '0') }}
-            </div>
-
-            <div class="timer-picker-spacer"></div>
-          </div>
-
-          <div class="timer-picker-label">h</div>
+      <!-- Display-Ansicht -->
+      <div v-else>
+        <!-- Countdown -->
+        <div
+          class="text-center text-primary q-py-sm"
+          style="font-size: 2.5em; line-height: 1;"
+        >
+          {{ formattedTime }}
         </div>
 
-        <!-- Minuten -->
-        <div class="timer-picker-column">
-          <div
-            ref="minutesPicker"
-            class="timer-picker-scroll"
-            @scroll="handlePickerScroll('minutes')"
-          >
-            <div class="timer-picker-spacer"></div>
+        <!-- Steuerung -->
+        <div class="row justify-center q-mt-md" style="gap: 24px;">
+          <!-- Abbrechen -->
+          <q-btn
+            icon="close"
+            round
+            unelevated
+            outline
+            class="toolbar-btn text-grey"
+            @click="resetTimer"
+          />
 
-            <div
-              v-for="minute in minutes"
-              :key="minute"
-              class="timer-picker-item"
-              :class="{ selected: durationMinutes === minute }"
-              @click="selectPickerValue('minutes', minute)"
-            >
-              {{ String(minute).padStart(2, '0') }}
-            </div>
+          <!-- Pause -->
+          <q-btn
+            v-if="isRunning"
+            color="primary"
+            icon="pause"
+            round
+            class="toolbar-btn"
+            @click="pauseTimer"
+          />
 
-            <div class="timer-picker-spacer"></div>
-          </div>
-
-          <div class="timer-picker-label">min</div>
+          <!-- Fortsetzen -->
+          <q-btn
+            v-if="isPaused"
+            color="primary"
+            icon="play_arrow"
+            round
+            class="toolbar-btn"
+            @click="resumeTimer"
+          />
         </div>
-
-        <!-- Sekunden -->
-        <div class="timer-picker-column">
-          <div
-            ref="secondsPicker"
-            class="timer-picker-scroll"
-            @scroll="handlePickerScroll('seconds')"
-          >
-            <div class="timer-picker-spacer"></div>
-
-            <div
-              v-for="second in seconds"
-              :key="second"
-              class="timer-picker-item"
-              :class="{ selected: durationSeconds === second }"
-              @click="selectPickerValue('seconds', second)"
-            >
-              {{ String(second).padStart(2, '0') }}
-            </div>
-
-            <div class="timer-picker-spacer"></div>
-          </div>
-
-          <div class="timer-picker-label">s</div>
-        </div>
-
-      </div>
-
-      <!-- Steuerung -->
-      <div
-        class="row justify-center q-mt-md"
-        style="gap: 24px;"
-      >
-
-        <!-- Start -->
-        <q-btn
-          v-if="!isRunning && !isPaused"
-          color="primary"
-          icon="play_arrow"
-          round
-          class="toolbar-btn"
-          @click="startTimer"
-        />
-
-        <!-- Abbrechen -->
-        <q-btn
-          v-if="isRunning || isPaused"
-          icon="close"
-          round
-          unelevated
-          outline
-          class="toolbar-btn text-grey"
-          @click="resetTimer"
-        />
-
-        <!-- Pause -->
-        <q-btn
-          v-if="isRunning"
-          color="primary"
-          icon="pause"
-          round
-          class="toolbar-btn"
-          @click="pauseTimer"
-        />
-
-        <!-- Fortsetzen -->
-        <q-btn
-          v-if="isPaused"
-          color="primary"
-          icon="play_arrow"
-          round
-          class="toolbar-btn"
-          @click="resumeTimer"
-        />
-
       </div>
 
     </div>
@@ -212,34 +201,57 @@ const props = defineProps({
 
 // region VARIABLES
 
-// framework
+// Stores und Einstellungen
 const rlgPagesStore = useRLGPagesStore()
 const rlgSettingsStore = useRLGSettingsStore()
 
-// local
-// Timer defaults
 const DEFAULT_DURATION_HOURS = 0
 const DEFAULT_DURATION_MINUTES = 5
 const DEFAULT_DURATION_SECONDS = 0
 
-const windowWidth = ref(window.innerWidth)
+const ITEM_HEIGHT = 40
+const PICKER_CYCLE_COUNT = 5
+const PICKER_CENTER_CYCLE = 2
+const PICKER_CYCLE_LENGTH = 60
+const HOURS_CYCLE_LENGTH = 24
 
-const modelData = ref({
-  message: '',
-  durationHours: DEFAULT_DURATION_HOURS,
-  durationMinutes: DEFAULT_DURATION_MINUTES,
-  durationSeconds: DEFAULT_DURATION_SECONDS
-})
+// Modul- und Timerzustand
+const windowWidth = ref(window.innerWidth)
+const isInitialized = ref(false)
+const isDisplayMode = ref(false)
+const isRunning = ref(false)
+const isPaused = ref(false)
 
 const durationHours = ref(DEFAULT_DURATION_HOURS)
 const durationMinutes = ref(DEFAULT_DURATION_MINUTES)
 const durationSeconds = ref(DEFAULT_DURATION_SECONDS)
 
-const isInitialized = ref(false)
+const hours = Array.from(
+  { length: PICKER_CYCLE_COUNT * HOURS_CYCLE_LENGTH },
+  (_, i) => i % HOURS_CYCLE_LENGTH
+)
 
-const hours = Array.from({length: 100}, (_, i) => i)
-const minutes = Array.from({length: 60}, (_, i) => i)
-const seconds = Array.from({length: 60}, (_, i) => i)
+const minutes = Array.from(
+  { length: PICKER_CYCLE_COUNT * PICKER_CYCLE_LENGTH },
+  (_, i) => i % PICKER_CYCLE_LENGTH
+)
+
+const seconds = Array.from(
+  { length: PICKER_CYCLE_COUNT * PICKER_CYCLE_LENGTH },
+  (_, i) => i % PICKER_CYCLE_LENGTH
+)
+
+const modelData = computed(() => {
+  return rlgPagesStore.moduleLayout
+  .find(entry => entry.id === props.id)
+    ?.data?.[0] ?? {}
+})
+
+const pickerIndices = {
+  hours: DEFAULT_DURATION_HOURS,
+  minutes: PICKER_CENTER_CYCLE * PICKER_CYCLE_LENGTH + DEFAULT_DURATION_MINUTES,
+  seconds: PICKER_CENTER_CYCLE * PICKER_CYCLE_LENGTH + DEFAULT_DURATION_SECONDS
+}
 
 const hoursPicker = ref(null)
 const minutesPicker = ref(null)
@@ -255,391 +267,84 @@ const remainingSeconds = ref(
   )
 )
 
-const isRunning = ref(false)
-const isPaused = ref(false)
-
 const notificationPermission = ref(
   typeof Notification !== 'undefined'
     ? Notification.permission
     : 'denied'
 )
 
-let timerInterval = null
+let timerEndTime = null
 let notificationPermissionStatus = null
 
-// endregion
-
-// region COMPUTED
-
-/**
- * Format remaining seconds as HH:MM:SS
- */
 const formattedTime = computed(() => {
-  const totalSeconds = remainingSeconds.value
+  const hours = Math.floor(remainingSeconds.value / 3600)
+  const minutes = Math.floor((remainingSeconds.value % 3600) / 60)
+  const seconds = remainingSeconds.value % 60
 
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
-
-  return [
-    String(hours).padStart(2, '0'),
-    String(minutes).padStart(2, '0'),
-    String(seconds).padStart(2, '0')
-  ].join(':')
+  return [hours, minutes, seconds]
+  .map(value => String(value).padStart(2, '0'))
+  .join(':')
 })
 
-// endregion
-
-// region METHODS
-/**
- * Handle scrolling of a duration picker
- */
-function handlePickerScroll(type) {
-  if (isRunning.value || isPaused.value) {
-    return
-  }
-
-  clearTimeout(pickerScrollTimers[type])
-
-  pickerScrollTimers[type] = setTimeout(() => {
-    const picker = {
-      hours: hoursPicker.value,
-      minutes: minutesPicker.value,
-      seconds: secondsPicker.value
-    }[type]
-
-    if (!picker) {
-      return
-    }
-
-    const itemHeight = 40
-
-    const index = Math.round(
-      picker.scrollTop / itemHeight
-    )
-
-    const values = {
-      hours,
-      minutes,
-      seconds
-    }[type]
-
-    const value = Math.max(
-      0,
-      Math.min(values.length - 1, index)
-    )
-
-    // Sauber auf die Position einrasten
-    picker.scrollTo({
-      top: value * itemHeight,
-      behavior: 'smooth'
-    })
-
-    if (type === 'hours') {
-      durationHours.value = value
-    }
-
-    if (type === 'minutes') {
-      durationMinutes.value = value
-    }
-
-    if (type === 'seconds') {
-      durationSeconds.value = value
-    }
-
-    updateDuration()
-  }, 100)
-}
-
-/**
- * Select a picker value by clicking it
- */
-function selectPickerValue(type, value) {
-  if (isRunning.value || isPaused.value) {
-    return
-  }
-
-  const picker = {
-    hours: hoursPicker.value,
-    minutes: minutesPicker.value,
-    seconds: secondsPicker.value
-  }[type]
-
-  if (!picker) {
-    return
-  }
-
-  picker.scrollTo({
-    top: value * 40,
-    behavior: 'smooth'
-  })
-
-  if (type === 'hours') {
-    durationHours.value = value
-  }
-
-  if (type === 'minutes') {
-    durationMinutes.value = value
-  }
-
-  if (type === 'seconds') {
-    durationSeconds.value = value
-  }
-
-  updateDuration()
-}
-
-/**
- * Check the current browser notification permission
- */
-function checkNotificationPermission() {
-  if (typeof Notification === 'undefined') {
-    notificationPermission.value = 'denied'
-    return
-  }
-
-  notificationPermission.value = Notification.permission
-}
-
-/**
- * Ask the user to enable browser notifications
- *
- * This function is only called from the "Aktivieren" button,
- * because browsers expect permission requests to originate
- * from a user interaction.
- */
-async function requestNotificationPermission() {
-  if (typeof Notification === 'undefined') {
-    Notify.create({
-      type: 'negative',
-      message: 'Dieser Browser unterstützt keine Benachrichtigungen.'
-    })
-    return
-  }
-
-  if (Notification.permission === 'denied') {
-    checkNotificationPermission()
-
-    showNotificationSettingsHint()
-    return
-  }
-
-  try {
-    const permission = await Notification.requestPermission()
-
-    notificationPermission.value = permission
-
-    if (permission === 'granted') {
-      Notify.create({
-        type: 'positive',
-        message: 'Benachrichtigungen aktiviert.'
-      })
-    }
-  } catch (error) {
-    console.error(
-      '[HGC Timer] Notification-Berechtigung konnte nicht angefordert werden:',
-      error
-    )
-  }
-}
-
-/**
- * Show a hint when notifications are blocked by the browser
- */
-function showNotificationSettingsHint() {
-  Notify.create({
-    type: 'warning',
-    message: 'Bitte Benachrichtigungen für HGC in den Browser-Einstellungen erlauben.'
-  })
-}
-
-/**
- * Start a new timer
- */
-function startTimer() {
-  if (remainingSeconds.value <= 0) {
-    return
-  }
-
-  isRunning.value = true
-  isPaused.value = false
-
-  startInterval()
-}
-
-/**
- * Start the countdown interval
- */
-function startInterval() {
-  clearInterval(timerInterval)
-
-  timerInterval = setInterval(() => {
-    if (remainingSeconds.value <= 1) {
-      clearInterval(timerInterval)
-      timerInterval = null
-
-      isRunning.value = false
-      isPaused.value = false
-
-      sendNotification()
-
-      // Timer nach Ablauf auf die eingestellte Dauer zurücksetzen
-      updateDuration()
-
-      return
-    }
-
-    remainingSeconds.value--
-  }, 1000)
-}
-
-/**
- * Pause the timer
- */
-function pauseTimer() {
-  if (!isRunning.value) {
-    return
-  }
-
-  clearInterval(timerInterval)
-  timerInterval = null
-
-  isRunning.value = false
-  isPaused.value = true
-}
-
-/**
- * Resume a paused timer
- */
-function resumeTimer() {
-  if (!isPaused.value) {
-    return
-  }
-
-  isPaused.value = false
-  isRunning.value = true
-
-  startInterval()
-}
-
-/**
- * Reset the timer
- */
-function resetTimer() {
-  clearInterval(timerInterval)
-  timerInterval = null
-
-  isRunning.value = false
-  isPaused.value = false
-
-  updateDuration()
-}
-
-/**
- * Send notification through the Service Worker
- */
-async function sendNotification() {
-  const message = modelData.value.message || 'Timer abgelaufen'
-
-  try {
-    const registration = await navigator.serviceWorker.ready
-
-    await registration.showNotification('HGC Timer', {
-      body: message,
-      icon: '/icons/icon-192x192.png',
-      requireInteraction: true,
-      silent: false,
-      vibrate: [200, 100, 200]
-    })
-  } catch (error) {
-    console.error(
-      '[HGC Timer] Notification konnte nicht angezeigt werden:',
-      error
-    )
-  }
-}
-
-/**
- * Update remaining time after changing the duration
- */
-function updateDuration() {
-  if (isRunning.value || isPaused.value) {
-    return
-  }
-
-  const hoursValue = Math.max(
-    0,
-    Math.min(99, Math.floor(Number(durationHours.value) || 0))
-  )
-
-  const minutesValue = Math.max(
-    0,
-    Math.min(59, Math.floor(Number(durationMinutes.value) || 0))
-  )
-
-  const secondsValue = Math.max(
-    0,
-    Math.min(59, Math.floor(Number(durationSeconds.value) || 0))
-  )
-
-  durationHours.value = hoursValue
-  durationMinutes.value = minutesValue
-  durationSeconds.value = secondsValue
-
-  remainingSeconds.value = calculateDurationInSeconds(
-    hoursValue,
-    minutesValue,
-    secondsValue
-  )
-}
-
-// endregion
+let timerWorker = null
+let activeTimerRunId = 0
 
 // region LIFECYCLE HOOKS
+
+const handleResize = debounce(() => {
+  windowWidth.value = window.innerWidth
+}, 100)
 
 /**
  * Load the module data and initialize notification handling
  */
 onMounted(async () => {
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      if (!entry.data) {
-        entry.data = []
-      }
+  const entry = rlgPagesStore.moduleLayout.find(
+    entry => entry.id === props.id
+  )
 
-      if (!entry.data[0]) {
-        entry.data[0] = {
-          message: '',
-          durationHours: DEFAULT_DURATION_HOURS,
-          durationMinutes: DEFAULT_DURATION_MINUTES,
-          durationSeconds: DEFAULT_DURATION_SECONDS
-        }
-      }
+  if (entry) {
+    entry.data ??= []
+    entry.data[0] ??= {}
 
-      modelData.value = entry.data[0]
+    const data = entry.data[0]
 
-      // Fehlende Werte aus älteren Timer-Daten ergänzen
-      if (modelData.value.durationHours === undefined) {
-        modelData.value.durationHours = DEFAULT_DURATION_HOURS
-      }
+    data.message ??= ''
+    data.durationHours ??= DEFAULT_DURATION_HOURS
+    data.durationMinutes ??= DEFAULT_DURATION_MINUTES
+    data.durationSeconds ??= DEFAULT_DURATION_SECONDS
+  }
 
-      if (modelData.value.durationMinutes === undefined) {
-        modelData.value.durationMinutes = DEFAULT_DURATION_MINUTES
-      }
+  // start timer worker
+  timerWorker = new Worker(
+    new URL('../../../worker/timer.worker.js', import.meta.url),
+    { type: 'module' }
+  )
 
-      if (modelData.value.durationSeconds === undefined) {
-        modelData.value.durationSeconds = DEFAULT_DURATION_SECONDS
-      }
+  timerWorker.onmessage = ({ data }) => {
+    if (data.runId !== activeTimerRunId) return
+
+    if (data.type === 'tick' && isRunning.value) {
+      remainingSeconds.value = data.remainingSeconds
+    }
+
+    if (data.type === 'paused' && isPaused.value) {
+      remainingSeconds.value = data.remainingSeconds
+    }
+
+    if (data.type === 'finished') {
+      finishTimer()
     }
   }
 
+  timerWorker.onerror = (error) => {
+    console.error('[HGC Timer] Worker-Fehler:', error)
+  }
+
   // Set window width on resize
-  addEventListener(
-    'resize',
-    debounce(() => {
-      windowWidth.value = window.innerWidth
-    }, 100)
-  )
+  window.addEventListener('resize', handleResize)
+
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 
   // Initial notification permission check
   checkNotificationPermission()
@@ -678,19 +383,45 @@ onMounted(async () => {
 
   await nextTick()
 
-  hoursPicker.value?.scrollTo({
-    top: durationHours.value * 40
-  })
+  pickerIndices.hours =
+    PICKER_CENTER_CYCLE * HOURS_CYCLE_LENGTH + durationHours.value
+  pickerIndices.minutes =
+    PICKER_CENTER_CYCLE * PICKER_CYCLE_LENGTH + durationMinutes.value
+  pickerIndices.seconds =
+    PICKER_CENTER_CYCLE * PICKER_CYCLE_LENGTH + durationSeconds.value
 
-  minutesPicker.value?.scrollTo({
-    top: durationMinutes.value * 40
-  })
+  const pickers = [
+    [hoursPicker.value, pickerIndices.hours],
+    [minutesPicker.value, pickerIndices.minutes],
+    [secondsPicker.value, pickerIndices.seconds]
+  ]
 
-  secondsPicker.value?.scrollTo({
-    top: durationSeconds.value * 40
+  pickers.forEach(([picker, index]) => {
+    picker?.scrollTo({ top: index * ITEM_HEIGHT })
   })
 
   isInitialized.value = true
+})
+
+/**
+ * Cleanup timer and notification listeners
+ */
+onUnmounted(() => {
+  Object.values(pickerScrollTimers).forEach(clearTimeout)
+
+  timerWorker?.terminate()
+  timerWorker = null
+
+  removeEventListener('focus', checkNotificationPermission)
+  window.removeEventListener('resize', handleResize)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+
+  if (notificationPermissionStatus) {
+    notificationPermissionStatus.removeEventListener(
+      'change',
+      checkNotificationPermission
+    )
+  }
 })
 
 /**
@@ -704,47 +435,364 @@ watch(
     () => durationSeconds.value
   ],
   () => {
-    // Während der Initialisierung noch nichts speichern
     if (!isInitialized.value) {
       return
     }
 
-    for (const entry of rlgPagesStore.moduleLayout) {
-      if (entry.id === props.id) {
-        entry.data[0].message = modelData.value.message
-        entry.data[0].durationHours = durationHours.value
-        entry.data[0].durationMinutes = durationMinutes.value
-        entry.data[0].durationSeconds = durationSeconds.value
+    modelData.value.durationHours = durationHours.value
+    modelData.value.durationMinutes = durationMinutes.value
+    modelData.value.durationSeconds = durationSeconds.value
 
-        rlgPagesStore.saveStore()
-      }
-    }
+    rlgPagesStore.saveStore()
   }
 )
 
+watch(isDisplayMode, async (displayMode) => {
+  if (displayMode) return
+
+  await nextTick()
+
+  const pickers = [
+    [hoursPicker.value, pickerIndices.hours],
+    [minutesPicker.value, pickerIndices.minutes],
+    [secondsPicker.value, pickerIndices.seconds]
+  ]
+
+  pickers.forEach(([picker, index]) => {
+    picker?.scrollTo({
+      top: index * ITEM_HEIGHT,
+      behavior: 'auto'
+    })
+  })
+})
+
+// endregion
+
+// region FUNCTIONS
 /**
- * Cleanup timer and notification listeners
+ * Handle scrolling of a duration picker
  */
-onUnmounted(() => {
-  clearInterval(timerInterval)
+function handlePickerScroll(type) {
+  if (isRunning.value || isPaused.value) return
 
-  Object.values(pickerScrollTimers).forEach(clearTimeout)
+  clearTimeout(pickerScrollTimers[type])
 
-  removeEventListener('focus', checkNotificationPermission)
+  pickerScrollTimers[type] = setTimeout(() => {
+    const picker = getPicker(type)
+    if (!picker) return
 
-  if (notificationPermissionStatus) {
-    notificationPermissionStatus.removeEventListener(
-      'change',
-      checkNotificationPermission
+    const index = Math.round(picker.scrollTop / ITEM_HEIGHT)
+    const values = { hours, minutes, seconds }[type]
+    const safeIndex = Math.max(0, Math.min(values.length - 1, index))
+
+    applyPickerIndex(type, safeIndex)
+
+    if (type === 'hours' || type === 'minutes' || type === 'seconds') {
+      const value = values[safeIndex]
+      const cycleLength = type === 'hours'
+        ? HOURS_CYCLE_LENGTH
+        : PICKER_CYCLE_LENGTH
+
+      const centeredIndex = PICKER_CENTER_CYCLE * cycleLength + value
+
+      if (safeIndex !== centeredIndex) {
+        pickerIndices[type] = centeredIndex
+
+        picker.scrollTo({
+          top: centeredIndex * ITEM_HEIGHT,
+          behavior: 'auto'
+        })
+      }
+    }
+  }, 100)
+}
+
+/**
+ * Select a picker value by clicking it
+ */
+
+function selectPickerValue(type, index) {
+  if (isRunning.value || isPaused.value) return
+
+  const picker = getPicker(type)
+  const values = { hours, minutes, seconds }[type]
+
+  if (!picker) return
+
+  // Stunden-Template übergibt den Wert, Minuten/Sekunden den Index.
+  if (type === 'hours') {
+    index = PICKER_CENTER_CYCLE * HOURS_CYCLE_LENGTH + index
+  }
+
+  if (index < 0 || index >= values.length) return
+
+  applyPickerIndex(type, index)
+
+  const selectedValue = values[index]
+  const cycleLength = type === 'hours'
+    ? HOURS_CYCLE_LENGTH
+    : PICKER_CYCLE_LENGTH
+
+  const centeredIndex =
+    PICKER_CENTER_CYCLE * cycleLength + selectedValue
+
+  pickerIndices[type] = centeredIndex
+
+  picker.scrollTo({
+    top: centeredIndex * ITEM_HEIGHT,
+    behavior: 'auto'
+  })
+}
+
+
+/**
+ *
+ * @param type
+ * @param index
+ */
+function applyPickerIndex(type, index) {
+  const values = { hours, minutes, seconds }[type]
+  const value = values[index]
+
+  if (type === 'hours') durationHours.value = value
+  else if (type === 'minutes') durationMinutes.value = value
+  else if (type === 'seconds') durationSeconds.value = value
+  else return
+
+  pickerIndices[type] = index
+  updateDuration()
+}
+
+
+function startTimer() {
+  if (remainingSeconds.value <= 0 || !timerWorker) return
+
+  activeTimerRunId += 1
+
+  isDisplayMode.value = true
+  isRunning.value = true
+  isPaused.value = false
+
+  timerEndTime = Date.now() + remainingSeconds.value * 1000
+
+  timerWorker.postMessage({
+    type: 'start',
+    runId: activeTimerRunId,
+    durationSeconds: remainingSeconds.value
+  })
+}
+
+function updateCountdown() {
+  if (!isRunning.value || timerEndTime === null) return
+
+  const millisecondsLeft = timerEndTime - Date.now()
+
+  remainingSeconds.value = Math.max(
+    0,
+    Math.ceil(millisecondsLeft / 1000)
+  )
+
+  if (millisecondsLeft <= 0) {
+    finishTimer()
+  }
+}
+
+function finishTimer() {
+  if (!isRunning.value) return
+
+  isRunning.value = false
+  isPaused.value = false
+  remainingSeconds.value = 0
+  timerEndTime = null
+
+  console.log('[HGC Timer] Timer abgelaufen – sende Notification.')
+  void sendNotification()
+}
+
+function pauseTimer() {
+  if (!isRunning.value || !timerWorker) return
+
+  // Sofort lokal aktualisieren, bevor der Worker antwortet.
+  updateCountdown()
+
+  if (!isRunning.value) return
+
+  isRunning.value = false
+  isPaused.value = true
+  timerEndTime = null
+
+  timerWorker.postMessage({
+    type: 'pause',
+    runId: activeTimerRunId
+  })
+}
+
+function resumeTimer() {
+  if (!isPaused.value || !timerWorker) return
+
+  isPaused.value = false
+  isRunning.value = true
+  timerEndTime = Date.now() + remainingSeconds.value * 1000
+
+  timerWorker.postMessage({
+    type: 'resume',
+    runId: activeTimerRunId
+  })
+}
+
+function resetTimer() {
+  activeTimerRunId += 1
+
+  timerWorker?.postMessage({
+    type: 'reset',
+    runId: activeTimerRunId
+  })
+
+  isRunning.value = false
+  isPaused.value = false
+  timerEndTime = null
+  isDisplayMode.value = false
+
+  updateDuration()
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    updateCountdown()
+  }
+}
+
+// Browserbenachrichtigungen
+/**
+ * Check the current browser notification permission
+ */
+function checkNotificationPermission() {
+  if (typeof Notification === 'undefined') {
+    notificationPermission.value = 'denied'
+    return
+  }
+
+  notificationPermission.value = Notification.permission
+}
+
+/**
+ * Ask the user to enable browser notifications
+ *
+ * This function is only called from the "Aktivieren" button,
+ * because browsers expect permission requests to originate
+ * from a user interaction.
+ */
+async function requestNotificationPermission() {
+  if (typeof Notification === 'undefined') {
+    Notify.create({
+      type: 'negative',
+      message: 'Dieser Browser unterstützt keine Benachrichtigungen.'
+    })
+    return
+  }
+
+  if (Notification.permission === 'denied') {
+    showNotificationSettingsHint()
+    return
+  }
+
+  try {
+    const permission = await Notification.requestPermission()
+    notificationPermission.value = permission
+
+    if (permission === 'granted') {
+      Notify.create({
+        type: 'positive',
+        message: 'Benachrichtigungen aktiviert.'
+      })
+    }
+  } catch (error) {
+    console.error(
+      '[HGC Timer] Notification-Berechtigung konnte nicht angefordert werden:',
+      error
     )
   }
-})
+}
+
+/**
+ * Show a hint when notifications are blocked by the browser
+ */
+function showNotificationSettingsHint() {
+  Notify.create({
+    type: 'warning',
+    message: 'Bitte Benachrichtigungen für HGC in den Browser-Einstellungen erlauben.'
+  })
+}
+
+/**
+ * Send notification through the Service Worker
+ */
+async function sendNotification() {
+  try {
+    if (!('serviceWorker' in navigator)) {
+      throw new Error('Service Worker wird nicht unterstützt.')
+    }
+
+    if (Notification.permission !== 'granted') {
+      throw new Error(
+        `Benachrichtigungsberechtigung: ${Notification.permission}`
+      )
+    }
+
+    const registration = await navigator.serviceWorker.ready
+
+    await registration.showNotification('HGC Timer', {
+      body: modelData.value.message || 'Der Timer ist abgelaufen.',
+      tag: `hgc-timer-${Date.now()}-${activeTimerRunId}`,
+      icon: '/icons/icon-192x192.png',
+      requireInteraction: true,
+      silent: false,
+      vibrate: [200, 100, 200]
+    })
+  } catch (error) {
+    console.error(
+      '[HGC Timer] Notification konnte nicht gesendet werden:',
+      error
+    )
+  }
+}
+
+
+
+/**
+ * Update remaining time after changing the duration
+ */
+function updateDuration() {
+  if (isRunning.value || isPaused.value) return
+
+  durationHours.value = clamp(durationHours.value, 0, 23)
+  durationMinutes.value = clamp(durationMinutes.value, 0, 59)
+  durationSeconds.value = clamp(durationSeconds.value, 0, 59)
+
+  remainingSeconds.value = calculateDurationInSeconds(
+    durationHours.value,
+    durationMinutes.value,
+    durationSeconds.value
+  )
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, Math.floor(Number(value) || 0)))
+}
 
 // endregion
 
 // region HELPER FUNCTIONS
 function calculateDurationInSeconds (hours, minutes, seconds) {
   return hours * 3600 + minutes * 60 + seconds
+}
+
+function getPicker(type) {
+  return {
+    hours: hoursPicker.value,
+    minutes: minutesPicker.value,
+    seconds: secondsPicker.value
+  }[type]
 }
 // endregion
 </script>
@@ -765,16 +813,11 @@ function calculateDurationInSeconds (hours, minutes, seconds) {
 .timer-picker-scroll {
   width: 75px;
   height: 120px;
-
+  overflow-x: hidden;
   overflow-y: auto;
-
   scroll-snap-type: y mandatory;
   overscroll-behavior-y: contain;
-
   scrollbar-width: none;
-
-  /* verhindert horizontales Verschieben */
-  overflow-x: hidden;
 
   /* weicher Übergang oben und unten */
   mask-image: linear-gradient(
@@ -792,18 +835,13 @@ function calculateDurationInSeconds (hours, minutes, seconds) {
 
 .timer-picker-item {
   height: 40px;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   scroll-snap-align: center;
-
   font-size: 1.25rem;
   opacity: 0.45;
-
   cursor: pointer;
-
   user-select: none;
 }
 

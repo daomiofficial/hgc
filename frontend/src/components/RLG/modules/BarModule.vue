@@ -46,7 +46,7 @@
       </div>
 
       <q-card-section>
-        <color-input-field
+        <ColorInputField
           class="col-12 q-mr-sm q-mt-sm"
           style="max-width: 350px"
           label="bar color"
@@ -60,7 +60,7 @@
 </template>
 
 <script setup>
-import {onMounted, reactive, ref, watch} from 'vue'
+import {computed, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
 import {debounce} from 'quasar'
 
 import ColorInputField from "@/components/general/ColorInputField.vue";
@@ -82,7 +82,11 @@ const props = defineProps({
 const rlgSettingsStore = useRLGSettingsStore()
 const rlgPagesStore = useRLGPagesStore()
 
-const modelData = ref({})
+const modelData = computed(() => {
+  return rlgPagesStore.moduleLayout
+  .find(entry => entry.id === props.id)
+    ?.data?.[0] ?? {}
+})
 
 const windowWidth = ref(window.innerWidth)
 
@@ -93,50 +97,45 @@ const openDialog = reactive({
 // endregion
 
 // region LIFECYCLE HOOKS
+const handleResize = debounce(() => {
+  windowWidth.value = window.innerWidth
+}, 100)
 
 /**
  * Load the data for the module once initially
  */
 onMounted(() => {
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      modelData.value = entry.data[0]
-      console.log(modelData.value)
-    }
-  }
+  window.addEventListener('resize', handleResize)
+})
 
-  // set windowWidth on resize
-  addEventListener('resize',
-    debounce(() => {
-      windowWidth.value = window.innerWidth
-    }, 100)
-  )
+/**
+ * clean up
+ */
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
 })
 
 /**
  * Every time the module is changed, write it into the local storage
  */
-watch(() => modelData.value.barValue, () => {
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      entry.data[0].barValue = modelData.value.barValue
-      rlgPagesStore.saveStore()
-    }
-  }
-})
+watch(
+  () => modelData.value.barValue,
+  () => {
+    rlgPagesStore.saveStore()
+  },
+)
 
 // endregion
 
 // region FUNCTIONS
+
+/**
+ * update the bar color
+ * @param color
+ */
 function updateBarColor(color) {
   modelData.value.barColor = color
-
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      entry.data[0].barColor = color
-      rlgPagesStore.saveStore()
-    }
-  }
+  rlgPagesStore.saveStore()
 }
 
 // endregion
@@ -153,7 +152,7 @@ function updateBarColor(color) {
 }
 
 .rlg-bar .q-slider__thumb {
-  background-color: var(--bar-highlight) !important; // thumb color
+  color: var(--bar-highlight) !important; // thumb color
 }
 
 .rlg-bar .q-slider__label {

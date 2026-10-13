@@ -10,7 +10,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import {computed, onMounted, watch} from 'vue'
 
 import ModuleSelector from '@/components/RLG/ModuleSelector.vue'
 
@@ -26,6 +26,14 @@ const rlgPagesStore = useRLGPagesStore()
 
 // local
 const modulesList = computed(() => rlgPagesStore.moduleLayout)
+
+watch(
+  () => rlgPagesStore.moduleLayout,
+  (newValue) => {
+    console.log('[RLG] moduleLayout wurde aktualisiert:', newValue)
+  },
+  { deep: true }
+)
 
 // endregion
 

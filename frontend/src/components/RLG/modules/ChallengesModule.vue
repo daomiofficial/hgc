@@ -94,8 +94,6 @@ const challenges = ref([
 // region LIFECYCLE HOOKS
 
 for (const challenge of challenges.value) {
-  // console.log(challenges.value)
-  // console.log(challenge)
   const onePercentAmount = (challenge.playerOne.amount + challenge.playerTwo.amount) / 100
   challenge.playerOne.percentage = Math.round(challenge.playerOne.amount / onePercentAmount)
   challenge.playerTwo.percentage = Math.round(challenge.playerTwo.amount / onePercentAmount)

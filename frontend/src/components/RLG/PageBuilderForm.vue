@@ -167,6 +167,7 @@ import {VueDraggable} from 'vue-draggable-plus'
 
 import {useRLGPagesStore} from "@/stores/RLG/page-store";
 import InputDialog from "@/components/general/InputDialog.vue";
+import {getCssVar} from "quasar";
 
 // region VARIABLES
 
@@ -294,7 +295,8 @@ function save() {
       case 'bar': {
         newObj.data[0] = {
           title: moduleData.value.title,
-          barValue: 0
+          barValue: 0,
+          barColor: getCssVar('primary'),
         }
         break
       }
@@ -397,7 +399,6 @@ function reloadPageBuilderHeight() {
       }
 
       containerHeight.value = height
-      console.log(height)
     }
   }, 20)
 }

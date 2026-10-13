@@ -16,6 +16,7 @@ youtube keys are not relevant yet:
 notifications (timer module)
 - Activate notifications in browser (promp/hint)
 - Activate vibrate & banner: settings -> notifications -> browser (brave/chrome) -> thgc.info -> activate vibration & banner
+- timer module needs windows permissions: browser->Benachrichtigungen->Banner&Ton&Vibration aktivieren // ->bitte nicht stören automatisch aktivieren->bei verwendung einer app im vollbildmodus deaktivieren sowie im spiel
 
 # Roadmap
 > - [ ] Build "Video Library" Page  
@@ -137,9 +138,13 @@ notifications (timer module)
 >   - [X] feat: videoLibraryFilterToolbar in component ausgelagert
 >   - [X] feat: videoLibrary filters um duration range erweitert
 >   - [X] fix: reworked sorting
+>   - [X] feat: added backup export !!! :OOOO!
 
 
 current stack (ca. 1-2h):
+- edit video -> needs filepath + get filepath button
+- edit video category and type broken- test & fix
+- timer stops counting when tab is left for over a minute
 - android: add video nur kleiner + button
 - android: connect folder & reconnect in 3 dots, stattdessen kleiner Info Button direkt zwischen + und 3 dots wenn folder not connected oder not possible to connect
 

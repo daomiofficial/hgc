@@ -18,7 +18,7 @@ export const ourProjectsData = [
   {
     name: 'HGC Lifestyle Tools',
     info: 'Tools written by Daomi for externalizing your self coaching to different tools',
-    img: '../hgc_logo_cut_leaf.png',
+    img: '../hgc_logo_cut.png',
     textColor: 'linear-gradient(0deg, #048, #0FF);',
     borderColor: '#0DA;',
     content: [
@@ -120,7 +120,7 @@ export const ourProjectsData = [
 
 export const ourProjectsDataDE = [
   // {
-  //   name: i18n.global.t('global.label.general'),
+  //   name: 'General',
   //   info: 'Die Hauptprojekte des Human Growth Clubs, welche von mehreren ' +
   //     'Menschen geführt werden. Lies mehr bei: Über Uns...',
   //   img: '../hgc_logo_cut.png',
@@ -138,7 +138,7 @@ export const ourProjectsDataDE = [
   {
     name: 'HGC Lifestyle Tools',
     info: 'Tools written by Daomi for externalizing your self coaching to different tools',
-    img: '../hgc_logo_cut_leaf.png',
+    img: '../hgc_logo_cut.png',
     textColor: 'linear-gradient(0deg, #048, #0FF);',
     borderColor: '#0DA;',
     content: [

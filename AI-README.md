@@ -522,6 +522,12 @@ icongenie generate -m pwa -i src/public/icons/hgc-master.png
 
 Diese Konventionen sind aus dem zuletzt bekannten Kontext übernommen. Vor einer breiten Refaktorierung im aktuellen Repository verifizieren.
 
+### 11.1 Namenskonventionen
+Schreibweise	  Konvention in unserem HGC-Code	    Beispiel
+PascalCase	      Typen, Interfaces, Klassen	        RLGBackupV1, VideoLibrary
+camelCase	      Funktionen, Variablen, Properties	    createRLGBackup(), createdAt
+UPPER_SNAKE_CASE  Konstanten	                        CURRENT_RLG_BACKUP_VERSION
+
 ---
 
 ## 12. Bekannte UI- und Komponentenbausteine

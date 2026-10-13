@@ -47,6 +47,7 @@ export default configure(function () {
 
       plugins: [
         'Notify',
+        'Dialog',
         'AppFullscreen'
       ]
     },

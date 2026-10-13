@@ -58,7 +58,7 @@
           :disabled="!enableDrag"
           filter=".no-drag"
           :prevent-on-filter="false"
-          @end="updateLocalStorage"
+          @end="rlgPagesStore.saveStore"
         >
             <!-- single row (one quest) -->
             <q-item
@@ -205,7 +205,7 @@
 </template>
 
 <script setup>
-import {onMounted, reactive, ref, watch} from 'vue'
+import {computed, onMounted, reactive, ref, watch} from 'vue'
 import {debounce, getCssVar} from 'quasar'
 import {VueDraggable} from "vue-draggable-plus";
 
@@ -245,8 +245,20 @@ const enableDrag = ref(false)
 const borderColor = ref('')
 const windowWidth = ref(window.innerWidth)
 
-const modelData = ref({})
-const quests = ref([])
+const modelData = computed(() => {
+  return rlgPagesStore.moduleLayout
+  .find(entry => entry.id === props.id)
+    ?.data?.[0] ?? {}
+})
+
+const quests = computed({
+  get: () => modelData.value.quests ?? [],
+  set: (value) => {
+    modelData.value.quests = value
+    rlgPagesStore.saveStore()
+  }
+})
+
 const questData = ref(getNewQuest())
 
 // endregion
@@ -259,17 +271,10 @@ const questData = ref(getNewQuest())
 onMounted(() => {
   questStatisticsStore.loadStore()
 
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      modelData.value = entry.data[0]
-      quests.value = [...(modelData.value.quests || [])]
-    }
-  }
-
-  // set border color once initially
+  // Set border color once initially
   borderColor.value = getCssVar('primary')
 
-  // set windowWidth on resize
+  // Set windowWidth on resize
   addEventListener('resize',
     debounce(() => {
       windowWidth.value = window.innerWidth
@@ -305,7 +310,7 @@ function onClick(element, isCheckbox = false) {
     questStatisticsStore.untrackQuest(element.id)
   }
 
-  updateLocalStorage()
+  rlgPagesStore.saveStore()
 }
 
 /**
@@ -340,26 +345,26 @@ function saveQuest() {
     obj => obj.id === questData.value.id
   )
 
+  const updatedQuests = [...quests.value]
+
   if (index === -1) {
-    quests.value.push(questData.value)
+    updatedQuests.push(questData.value)
   } else {
-    quests.value[index] = questData.value
+    updatedQuests[index] = questData.value
   }
 
+  quests.value = updatedQuests
+
   resetQuestMask()
-  updateLocalStorage()
 }
 
 /**
  * Delete one selected row in quest log
  */
 function deleteQuest(id) {
-  if (!enableDrag.value) {
-    return
-  }
+  if (!enableDrag.value) return
 
   quests.value = quests.value.filter(obj => obj.id !== id)
-  updateLocalStorage()
 }
 
 /**
@@ -367,24 +372,11 @@ function deleteQuest(id) {
  */
 function deleteAllQuests() {
   quests.value = []
-  updateLocalStorage()
 }
 
 // endregion
 
 // region HELPER FUNCTIONS
-/**
- * Updates the browserDB localStorage
- */
-function updateLocalStorage() {
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      entry.data[0].quests = quests.value
-      rlgPagesStore.saveStore()
-    }
-  }
-}
-
 /**
  * Reset the input mask for new/edit quest to default values
  */

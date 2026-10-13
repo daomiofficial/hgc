@@ -26,7 +26,7 @@ export const useStoreConfig = defineStore(
       cookiesAccepted: false,
       darkmodeActive: true, // true = dark, false = light, null = system
       revealLayoutHeader: false,
-      backgroundStars: 'background',
+      backgroundStars: 'overlay',
 
       // colouring
       colorPrimary: getCssVar('primary'),
@@ -75,6 +75,8 @@ export const useStoreConfig = defineStore(
 
     function applyColors() {
       setCssVar('primary', settings.colorPrimary)
+      setCssVar('secondary', 'color-mix(in srgb, var(--q-primary) 60%, black)')
+      setCssVar('accent', 'color-mix(in srgb, var(--q-primary) 80%, white)')
       // setCssVar('accent', settings.colorBackground)
     }
 

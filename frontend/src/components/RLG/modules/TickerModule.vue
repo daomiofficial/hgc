@@ -6,7 +6,8 @@
   >
     <q-input
       :dense="rlgSettingsStore.settings.tickerModuleDense"
-      borderless class="q-px-xs"
+      borderless
+      class="q-px-xs ticker-input"
       v-model="modelData.tickerValue"
       :label="modelData.title"
       style="font-size: 1.25em"
@@ -31,7 +32,7 @@
 </template>
 
 <script setup>
-import {onMounted, ref, watch} from 'vue'
+import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {debounce} from 'quasar'
 
 import {useRLGPagesStore} from "@/stores/RLG/page-store";
@@ -56,41 +57,56 @@ const rlgSettingsStore = useRLGSettingsStore()
 
 // local
 const windowWidth = ref(window.innerWidth)
-const modelData = ref({})
+
+const modelData = computed(() => {
+  return rlgPagesStore.moduleLayout
+  .find(entry => entry.id === props.id)
+    ?.data?.[0] ?? {}
+})
 
 // endregion
 
 // region LIFECYCLE HOOKS
 
+const handleResize = debounce(() => {
+  windowWidth.value = window.innerWidth
+}, 100)
+
 /**
  * Load the data for the module once initially
  */
 onMounted(() => {
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      modelData.value = entry.data[0]
-    }
-  }
+  window.addEventListener('resize', handleResize)
+})
 
-  // set windowWidth on resize
-  addEventListener('resize',
-    debounce(() => {
-      windowWidth.value = window.innerWidth
-    }, 100)
-  )
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
 })
 
 /**
  * Every time the ticker is changed, write it into the local storage
  */
-watch(() => modelData.value.tickerValue, () => {
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      entry.data[0].tickerValue = modelData.value.tickerValue
-      rlgPagesStore.saveStore()
-    }
-  }
-})
+watch(
+  () => modelData.value.tickerValue,
+  () => {
+    rlgPagesStore.saveStore()
+  },
+)
 
 // endregion
 </script>
+
+<style scoped lang="scss">
+/* Hide native number input spin buttons */
+.ticker-input :deep(input::-webkit-inner-spin-button),
+.ticker-input :deep(input::-webkit-outer-spin-button) {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+
+.ticker-input :deep(input[type="number"]) {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+</style>
