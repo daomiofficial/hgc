@@ -37,6 +37,7 @@ import { getGlobalLanguage } from '@//utils/browserUtils'
 const router = useRouter()
 // models
 const treeNodes = reactive([
+  { label: '🫀🫁 Anatomy Tool 💪🛠️', route: '/knowledge/anatomy' },
   { label: 'Introduction to Breathwork', route: '/knowledge/breathwork' },
   { label: 'Introduction to NSDR', route: '/knowledge/nsdr' },
   { label: 'Introduction to Yoga', route: '/knowledge/yoga' },

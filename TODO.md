@@ -135,16 +135,18 @@ notifications (timer module)
 >>  - [X] feat: deleted padding for wrapper on small screens
 >
 >>  12.10.2026
->   - [X] feat: videoLibraryFilterToolbar in component ausgelagert
->   - [X] feat: videoLibrary filters um duration range erweitert
->   - [X] fix: reworked sorting
->   - [X] feat: added backup export !!! :OOOO!
+>>  - [X] feat: videoLibraryFilterToolbar in component ausgelagert
+>>  - [X] feat: videoLibrary filters um duration range erweitert
+>>  - [X] fix: reworked sorting
+>>  - [X] feat: added backup export !!! :OOOO!
+>
+>>  13.10.2026
+>>  - [X] fix: timer running in background
 
 
 current stack (ca. 1-2h):
 - edit video -> needs filepath + get filepath button
 - edit video category and type broken- test & fix
-- timer stops counting when tab is left for over a minute
 - android: add video nur kleiner + button
 - android: connect folder & reconnect in 3 dots, stattdessen kleiner Info Button direkt zwischen + und 3 dots wenn folder not connected oder not possible to connect
 
@@ -164,6 +166,31 @@ bugtracking:
 - logik definieren, um neue seed daten in library einzupflegen
 - statistics: based on duration → weekly / monthly view (to compare)
 - 10 min    - header - too large on old phone
+
+PRIO 1:
+- Video-Tracking im Workout Builder korrigieren.
+  - if video is done on library side of builder, is not tracked -> maybe also track? (extend tracking, so that it needs at least one minute of real playtime to track (if video is not under a minute, i guess or do a percentage watched 20% count up oder so)) otherwise people skipping videos will also track them.
+- Android-Header kompakter gestalten.
+- Berechtigungsabfrage für lokale Videos rechtzeitig auslösen.
+  - hgc: workout builder -> prüfe folder access on video click oder so - jedenfalls muss man erst den library dialog aufmacehn, damit er fragt, das ist zu spät
+PRIO 2:
+- Tagesziele hervorheben, sobald alle erreicht sind. 
+  - alle daily goals reached? = hervorheben, sternchen, goldener Rand beim Tag oder so, irgendwie hervorheben und schön machen ;)
+- Weekly Goals ebenfalls hervorheben.
+  - dasselbe könnte man für die ganze Woche für weekly goals machen (das prio 2)
+- Ziel-Fortschritt farblich darstellen.
+  - daily goal definieren (weekly goal input feld "Vorschlag" wenn leer soll daily goal *7 sein) + coloring if goal met: red on 0, orange below 50%, yellow over 50%, green when done!
+- dailies description (show in front) option machen, wie bei quests. alt. könnte man einen info button nutzen v-if description vorhanden
+- Frontpage säubern: statt das überall steht "speichert im cache", könnten wir ein info icon irgendwo platzieren und den geklammerten Text kürzen. z.B. "local only" oder einfach "demo" oder sogar nur das info icon bei jedem button. idee wäre: neben dem hcg lifestyle tools ein gelbes hinweisschild und vllt. bei jedem button ein kleiner infobutton mit "Speichert so und so, Achtung, wenn du cache löscht"
+PRIO 3-:
+- Subquests für Quests und Dailies.
+  - sind nicht alle subquests erledigt und man will die main quest erledigen kommt ein confirmation dialog "es sind nicht alle subquests erledigt" oder so
+  - sind alle subquests erledigt, kann man die main quest ohne dialog erledigen. Keine automatik, soll manuell bleiben!
+- maybe add little thumbnails to video library (if thumbnail available)
+- maybe add little thumbnails to statistics too?
+- thumbnails for workout builder?
+- video library sort option (offline/local)
+- 
 
 **Persistenzschichten**:
 - Schicht A -> localStorage, später IndexedDB (semi vorhanden)

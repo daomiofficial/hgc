@@ -138,6 +138,9 @@
     }
   },
   "knowledge": {
+    "anatomy": {
+      "title": "Anatomie Werkzeug"
+    },
     "brandconnections": {
       "title": "Firmenverbünde"
     },

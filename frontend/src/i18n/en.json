@@ -138,6 +138,9 @@
     }
   },
   "knowledge": {
+    "anatomy": {
+      "title": "Anatomy Tool"
+    },
     "brandconnections": {
       "title": "Brand Connections"
     },

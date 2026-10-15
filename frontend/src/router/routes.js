@@ -22,7 +22,8 @@ const routes = [
       { path: 'knowledge/nsdr', component: () => import('@/pages/knowledge/articles/NSDRIntro.vue') },
       { path: 'knowledge/yoga', component: () => import('@/pages/knowledge/articles/YogaIntro.vue') },
       { path: 'knowledge/meditation', component: () => import('@/pages/knowledge/articles/MeditationIntro.vue') },
-      { path: 'knowledge/brand-connections', component: () => import('@/pages/knowledge/collections/BrandConnectionsPage.vue') }
+      { path: 'knowledge/brand-connections', component: () => import('@/pages/knowledge/collections/BrandConnectionsPage.vue') },
+      { path: 'knowledge/anatomy', component: () => import('@/pages/knowledge/tools/AnatomyPage.vue') }
     ]
   },
   {
