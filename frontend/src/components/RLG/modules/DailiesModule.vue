@@ -23,39 +23,8 @@
 
       <q-space/>
 
-      <!-- Week navigation -->
-      <div class="week-navigation">
-        <!-- Previous week -->
-        <q-btn
-          flat
-          dense
-          round
-          class="toolbar-btn"
-          icon="chevron_left"
-          @click="previousWeek"
-        />
-
-        <!-- Selected week -->
-        <div class="column items-center q-px-sm">
-          <div>
-            KW {{ getCalendarWeek(weekStart) }}
-          </div>
-
-          <div class="week-date">
-            {{ formatWeekRange(weekStart) }}
-          </div>
-        </div>
-
-        <!-- Next week -->
-        <q-btn
-          flat
-          dense
-          round
-          class="toolbar-btn"
-          icon="chevron_right"
-          @click="nextWeek"
-        />
-      </div>
+      <!-- Date navigation -->
+      <DateNavigation v-model="selectedDate" />
 
       <q-space/>
 
@@ -121,7 +90,13 @@
               :col-name="day.day"
               :props="props"
               class="daily-day-cell"
-              :style="currentDay === day.day ? `background-color: ${currentDayBGColor}` : ''"
+              :class="{
+                'daily-goals-column-complete': areAllDailyGoalsReached(day.dateString),
+                'daily-goals-column-first': getQuestRowIndex(props.row) === 0,
+                'daily-goals-column-last':
+                  getQuestRowIndex(props.row) === modelData.dailyQuests.length - 1
+              }"
+              :style="day.dateString === todayDateKey ? { backgroundColor: currentDayBGColor } : {}"
             >
               <div v-if="props.row.valueInputActive" class="inputFieldContainer">
                 <q-input
@@ -129,7 +104,10 @@
                   dense
                   readonly
                   borderless
-                  input-class="text-primary text-center"
+                  input-class="text-center"
+                  :input-style="props.row.dailyGoalColorsEnabled
+                    ? { color: getDailyGoalColor(props.row, day.dateString) ?? getCssVar('primary') }
+                    : { color: getCssVar('primary') }"
                   class="inputField"
                 >
                   <CounterPopup
@@ -227,6 +205,24 @@
             />
           </div>
 
+          <!-- Field: Daily Target -->
+          <q-input
+            outlined
+            type="number"
+            min="1"
+            :dense="rlgSettingsStore.settings.dense"
+            label="Daily target"
+            v-model.number="questData.dailyTarget"
+            :disable="!questData.valueInputActive"
+          />
+
+          <q-toggle
+            v-model="questData.dailyGoalColorsEnabled"
+            label="Daily-Goal-Farben"
+            :dense="rlgSettingsStore.settings.dense"
+            :disable="!questData.valueInputActive"
+          />
+
           <!-- Field: Weekly Target -->
           <q-input
             outlined
@@ -315,15 +311,18 @@ import {computed, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
 import {debounce, getCssVar} from 'quasar'
 import {VueDraggable} from 'vue-draggable-plus'
 
-import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
-import {useRLGPagesStore} from "@/stores/RLG/page-store";
-import CounterPopup from "@/components/RLG/modules/assets/CounterPopup.vue";
-import InputDialog from "@/components/general/InputDialog.vue";
-import {getNewDaily} from "@/data/RLG/dataService";
 import {contentMaxWidth} from "@/utils/layoutUtils";
-import {useStoreConfig} from "@/stores/storeConfig";
+import {getNewDaily} from "@/data/RLG/dataService";
 import {copyObject} from "@/data/RLG/dataUtils";
 import {getLocalDateKey} from "@/utils/dateUtils";
+
+import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
+import {useRLGPagesStore} from "@/stores/RLG/page-store";
+import {useStoreConfig} from "@/stores/storeConfig";
+
+import CounterPopup from "@/components/RLG/modules/assets/CounterPopup.vue";
+import InputDialog from "@/components/general/InputDialog.vue";
+import DateNavigation from '@/components/general/DateNavigation.vue'
 
 // region PROPS
 
@@ -362,8 +361,10 @@ const valueTypeExists = computed(() =>
   modelData.value.dailyQuests?.some(quest => quest.valueType?.length > 0)
 )
 
-const currentDay = ref('')
 const currentDayBGColor = '#FFF1'
+
+// Today's local date in YYYY-MM-DD format
+const todayDateKey = getLocalDateKey(new Date())
 
 // WEEK SELECTION
 // List of weekdays used by the daily quest table
@@ -407,15 +408,23 @@ const isCurrentWeek = computed(() =>
  * Sets the value for a quest on a specific date and updates its completion.
  */
 function setQuestValue(quest, date, value) {
-  quest.values[date] = value
+  if (!quest.values) {
+    quest.values = {}
+  }
+
+  quest.values[date] = Math.max(0, Number(value) || 0)
+
+  if (!quest.completedDates) {
+    quest.completedDates = []
+  }
 
   const index = quest.completedDates.indexOf(date)
 
-  if (value > 0 && index === -1) {
-    quest.completedDates.push(date)
-  }
-
-  if (value <= 0 && index !== -1) {
+  if (isQuestCompleted(quest, date)) {
+    if (index === -1) {
+      quest.completedDates.push(date)
+    }
+  } else if (index !== -1) {
     quest.completedDates.splice(index, 1)
   }
 }
@@ -482,6 +491,10 @@ watch(() => storeConfig.settings.colorPrimary, () => {
   reloadListContainer()
 })
 
+watch(weekStart, () => {
+  reloadListContainer()
+})
+
 /**
  * Process on any change in dailyQuests and save to localStore
  */
@@ -494,25 +507,6 @@ watch(
 // endregion
 
 // region FUNCTIONS
-
-// WEEK SELECTION FUNCTIONS
-/**
- * Moves the selected week one week backwards.
- */
-function previousWeek() {
-  selectedDate.value = new Date(
-    selectedDate.value.getTime() - 7 * 24 * 60 * 60 * 1000
-  )
-}
-
-/**
- * Moves the selected week one week forwards.
- */
-function nextWeek() {
-  selectedDate.value = new Date(
-    selectedDate.value.getTime() + 7 * 24 * 60 * 60 * 1000
-  )
-}
 
 // QUEST FUNCTIONS
 /**
@@ -532,6 +526,13 @@ function editQuest(id, event) {
  * Saves a newly created or edited quest.
  */
 function saveQuest() {
+  // Ensure targets remain valid for existing quests
+  questData.value.dailyTarget =
+    Math.max(1, Number(questData.value.dailyTarget) || 1)
+
+  questData.value.weeklyTarget =
+    Math.max(1, Number(questData.value.weeklyTarget) || 1)
+
   // Clear value type when value input is disabled
   if (!questData.value.valueInputActive) {
     questData.value.valueType = ''
@@ -573,7 +574,14 @@ function deleteAllQuests() {
  * Returns whether a quest was completed on the given date.
  */
 function isQuestCompleted(quest, date) {
-  return quest.completedDates.includes(date)
+  if (quest.valueInputActive) {
+    const value = quest.values?.[date] ?? 0
+    const target = Number(quest.dailyTarget) || 1
+
+    return value >= target
+  }
+
+  return quest.completedDates?.includes(date) ?? false
 }
 
 /**
@@ -623,49 +631,10 @@ function getWeekStart(date) {
 }
 
 /**
- * Returns the date range of the selected week.
- */
-function formatWeekRange(startDate) {
-  const endDate = new Date(startDate)
-  endDate.setDate(endDate.getDate() + 6)
-
-  const start = startDate.toLocaleDateString('de-DE', {
-    day: '2-digit',
-    month: '2-digit'
-  })
-
-  const end = endDate.toLocaleDateString('de-DE', {
-    day: '2-digit',
-    month: '2-digit'
-  })
-
-  return `${start} – ${end}`
-}
-
-/**
  * Jumps back to the current week.
  */
 function goToToday() {
   selectedDate.value = new Date()
-}
-
-/**
- * Returns the ISO calendar week for the given date.
- */
-function getCalendarWeek(date) {
-  const target = new Date(date)
-
-  target.setHours(0, 0, 0, 0)
-
-  target.setDate(
-    target.getDate() + 3 - ((target.getDay() + 6) % 7)
-  )
-
-  const firstThursday = new Date(target.getFullYear(), 0, 4)
-
-  return 1 + Math.round(
-    (target - firstThursday) / 86400000 / 7
-  )
 }
 
 /**
@@ -703,29 +672,99 @@ function resetQuestMask() {
   questData.value = getNewDaily()
 }
 
+
 function reloadListContainer() {
-  // check what day of the week it is and capitalize current day in list header
-  const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday',
-    'Saturday']
-  const day = weekdays[new Date().getDay()]
-  currentDay.value = day.toLowerCase()
+  // Reset weekday headers to their original labels and styles
+  const originalLabels = {
+    monday: 'Mon',
+    tuesday: 'Tue',
+    wednesday: 'Wed',
+    thursday: 'Thu',
+    friday: 'Fri',
+    saturday: 'Sat',
+    sunday: 'Sun'
+  }
 
   for (const entry of columns.value) {
-    if (entry.name === day.toLowerCase()) {
-      entry.label = entry.label.toUpperCase()
-      // adds color to entry header
-      entry.headerStyle = 'color: ' + getCssVar('primary')
-      // entry.style = 'background: #FFF2;'
-      // entry.headerStyle = 'background: #FFF1; border-radius: 5px;' +
-      //   'border-top: 1px solid ' + getCssVar('primary') + ';'
-      // 'border-top: 1px solid ' + getCssVar('primary')
+    if (originalLabels[entry.name]) {
+      entry.label = originalLabels[entry.name]
+      entry.headerStyle = ''
     }
+
     if (entry.name === 'type') {
       entry.label = valueTypeExists.value ? 'Type' : ''
     }
   }
+
+  // Highlight today's weekday only when its date is in the selected week
+  const todayKey = getLocalDateKey(new Date())
+  const today = weekDates.value.find(day => day.dateString === todayKey)
+
+  if (today) {
+    const entry = columns.value.find(
+      column => column.name === today.day
+    )
+
+    if (entry) {
+      entry.label = entry.label.toUpperCase()
+      entry.headerStyle = 'color: ' + getCssVar('primary')
+    }
+  }
 }
 
+/**
+ * Einfärbung des Value bei valueInputActive von dailies
+ * @param quest
+ * @param date
+ * @returns {string}
+ */
+function getDailyGoalColor(quest, date) {
+  if (!quest.valueInputActive) return 'var(--q-primary)'
+
+  const target = Number(quest.dailyTarget)
+
+  if (!Number.isFinite(target) || target <= 0) {
+    return 'var(--q-primary)'
+  }
+
+  const value = Math.max(0, Number(quest.values?.[date]) || 0)
+  const progress = value / target
+
+  // Ziel übertroffen: volle Primary Color
+  if (progress >= 1) return 'var(--q-primary)'
+
+  // Zwischen 0 und 100 % stufenlos kräftiger werden
+  const strength = 50 + progress * 50
+
+  return `color-mix(in srgb, var(--q-primary) ${strength}%, var(--q-dark))`
+}
+
+/**
+ * Hilfsfunktion für daily goals reached = highlight
+ * @param date
+ * @returns {false|*}
+ */
+function areAllDailyGoalsReached(date) {
+  const quests = modelData.value.dailyQuests ?? []
+
+  const dailyGoals = quests.filter(quest => {
+    if (quest.valueInputActive) {
+      const target = Number(quest.dailyTarget)
+      return Number.isFinite(target) && target > 0
+    }
+
+    return true
+  })
+
+  return dailyGoals.length > 0
+    && dailyGoals.every(quest => isQuestCompleted(quest, date))
+}
+
+function getQuestRowIndex(quest) {
+  return modelData.value.dailyQuests.findIndex(
+    item => item.id === quest.id
+  )
+}
 // endregion
 </script>
 
@@ -764,18 +803,22 @@ function reloadListContainer() {
   opacity: 1;
 }
 
-.week-date {
-  font-size: 0.65rem;
-  opacity: 0.45;
-  line-height: 1;
+// daily goals reached highlight
+.rlg-dailies-table {
+  .daily-goals-column-complete {
+    position: relative;
+    box-shadow: none;
+  }
+
+  .daily-goals-column-complete::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow:
+      inset 6px 0 2px -6px #ffd700,
+      inset -6px 0 2px -6px #ffd700;
+  }
 }
 
-.week-navigation {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-
-  display: flex;
-  align-items: center;
-}
 </style>

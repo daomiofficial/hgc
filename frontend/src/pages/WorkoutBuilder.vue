@@ -105,18 +105,28 @@
         <VideoLibraryFilterToolbar/>
       </q-card-section>
 
-      <!-- wrapper -->
+      <!-- LISTS WRAPPER -->
       <div class="q-pa-sm row q-gutter-sm">
         <!-- VIDEO PLAYLIST -->
         <div class="col">
-          <!-- header -->
+          <!-- PLAYLIST TOOLBAR -->
           <div class="row items-center">
             <span>Playlist:</span>
 
             <q-space/>
 
+            <!-- Button: track workout -->
+            <q-btn
+              flat
+              round
+              class="toolbar-btn"
+              icon="fitness_center"
+              @click="trackWorkout"
+            >
+              <q-tooltip :delay="300">Track workout</q-tooltip>
+            </q-btn>
+
             <!-- Button: Enable drag -->
-            <!-- style="border: none !important; outline: none;" -->
             <q-btn
               flat
               round
@@ -189,6 +199,7 @@
                     dense
                     icon="add"
                     class="list-toolbar-btn"
+                    style="border-radius: 4px 0 0 3px !important;"
                     @pointerdown.stop
                     @click.stop="storeWorkoutBuilder.updateVideo(element.id,
                         { repetitions: (element.repetitions ?? 1) + 1 })"
@@ -238,6 +249,7 @@
                     dense
                     icon="remove"
                     class="list-toolbar-btn"
+                    style="border-radius: 0 4px 0 0 !important;"
                     @pointerdown.stop
                     @click.stop="storeWorkoutBuilder.updateVideo(element.id,
                         { repetitions: Math.max(1, (element.repetitions ?? 1) - 1) })"
@@ -253,13 +265,44 @@
                   size="sm"
                   icon="delete"
                   class="list-toolbar-btn"
-                  style="border-radius: 4px 0 0 0 !important;"
+                  style="border-radius: 4px 4px 0 0 !important;"
                   @pointerdown.stop
                   @click.stop="deleteEntry(element)"
                 >
                   <q-tooltip :delay="500">
                     {{ $t('global.label.deleteall') }}
                   </q-tooltip>
+                </q-btn>
+
+                <!-- BUTTON: TRACK VIDEO -->
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  icon="more_vert"
+                  class="list-toolbar-btn"
+                  style="border-radius: 4px 0 3px 0 !important;"
+                  @pointerdown.stop
+                  @click.stop
+                >
+                  <q-menu>
+                    <q-list dense style="min-width: 160px">
+                      <q-item
+                        clickable
+                        v-close-popup
+                        @click.stop="trackVideo(element, element.repetitions ?? 1)"
+                      >
+                        <q-item-section avatar>
+                          <q-icon name="fitness_center"/>
+                        </q-item-section>
+
+                        <q-item-section>
+                          Track video
+                        </q-item-section>
+                      </q-item>
+                    </q-list>
+                  </q-menu>
                 </q-btn>
               </div>
 
@@ -304,14 +347,14 @@
             >
 
               <!-- VIDEO HEADER -->
-              <div class="row items-center q-px-sm q-py-xs">
+              <div class="row items-center q-pl-sm">
                 <q-icon
                   name="mdi-drag-horizontal-variant"
                   size="xs"
                   class="video-drag"
                 />
 
-                <div class="q-ml-sm library-video-text">
+                <div class="q-ml-sm q-py-xs library-video-text col">
                   <div class="library-video-title">
                     {{ element.name }}
 
@@ -343,6 +386,39 @@
                     </span>
                   </div>
                 </div>
+
+                <!-- BUTTON: TRACK VIDEO -->
+                <div class="column self-stretch justify-end items-end">
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    icon="more_vert"
+                    class="list-toolbar-btn"
+                    style="border-radius: 4px 0 3px 0 !important;"
+                    @pointerdown.stop
+                    @click.stop
+                  >
+                    <q-menu>
+                      <q-list dense style="min-width: 160px">
+                        <q-item
+                          clickable
+                          v-close-popup
+                          @click.stop="trackVideo(element, element.repetitions ?? 1)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="fitness_center"/>
+                          </q-item-section>
+
+                          <q-item-section>
+                            Track video
+                          </q-item-section>
+                        </q-item>
+                      </q-list>
+                    </q-menu>
+                  </q-btn>
+                </div>
               </div>
 
               <q-tooltip :delay="500">
@@ -361,8 +437,7 @@
         :video="activeVideo"
         :playback-rate="playbackRate"
         :autoplay="false"
-        @progress="handleVideoProgress"
-        @ended="handleVideoEnded"
+        @ended="playNextVideo"
         @previous="playPreviousVideo"
         @next="playNextVideo"
       >
@@ -540,6 +615,7 @@
 <script setup>
 // region IMPORTS
 import {computed, onMounted, ref} from 'vue'
+import {Notify} from "quasar";
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import {VueDraggable} from 'vue-draggable-plus'
@@ -595,7 +671,6 @@ const pendingDeleteWorkoutId = ref(null)
 const playbackRate = ref(1)
 const currentRepetition = ref(1)
 const completedRepetitions = ref({})
-const trackedRepetition = ref(null)
 
 // UI
 const videoPlaylist = computed({
@@ -838,8 +913,6 @@ function selectWorkout(workout) {
 }
 
 async function editWorkout(workout) {
-  trackedRepetition.value = null
-
   storeWorkoutBuilder.setWorkoutId(workout.id)
   storeWorkoutBuilder.setWorkoutName(workout.name)
 
@@ -935,7 +1008,6 @@ function resetBuilder() {
 
   currentRepetition.value = 1
   completedRepetitions.value = {}
-  trackedRepetition.value = null
   playbackRate.value = 1
 
   videoPlayer.value?.pause()
@@ -1068,6 +1140,61 @@ function cancelSaveWorkout() {
   showSaveWorkoutDialog.value = false
 }
 
+// region TRACKING
+
+/**
+ * Track a single video manually.
+ * Playlist videos use their configured repetitions.
+ * Library videos are tracked once.
+ */
+function trackVideo(video, repetitions = 1) {
+  const count = Math.max(1, Number(repetitions) || 1)
+
+  for (let i = 0; i < count; i++) {
+    storeWorkoutStatistics.trackVideo(video)
+  }
+
+  Notify.create({
+    type: 'positive',
+    message: `${video.name} tracked ${count} time${count === 1 ? '' : 's'}.`
+  })
+}
+
+/**
+ * Track every playlist video according to its repetitions.
+ */
+function trackWorkout() {
+  if (videoPlaylist.value.length === 0) {
+    Notify.create({
+      type: 'warning',
+      message: 'The playlist is empty.'
+    })
+    return
+  }
+
+  let totalRepetitions = 0
+
+  videoPlaylist.value.forEach(video => {
+    const repetitions = Math.max(
+      1,
+      Number(video.repetitions) || 1
+    )
+
+    for (let i = 0; i < repetitions; i++) {
+      storeWorkoutStatistics.trackVideo(video)
+    }
+
+    totalRepetitions += repetitions
+  })
+
+  Notify.create({
+    type: 'positive',
+    message: `Workout tracked: ${totalRepetitions} repetitions.`
+  })
+}
+
+// endregion
+
 // region LOCAL VIDEO MATCHING TO WORKOUT VIDEO
 
 async function matchWorkoutVideos() {
@@ -1157,68 +1284,6 @@ function setPlaybackRate(rate) {
   }
 }
 
-/**
- * Tracks the active video once 75% of the video has been watched.
- */
-function handleVideoProgress({currentTime, duration}) {
-  if (activeVideoSource.value !== 'workout') {
-    return
-  }
-
-  if (!activePlaylistItemId.value) {
-    return
-  }
-
-  if (duration <= 0) {
-    return
-  }
-
-  const progress = currentTime / duration
-
-  if (progress < 0.75) {
-    return
-  }
-
-  trackCurrentVideo()
-}
-
-/**
- * Tracks the current video/repetition once.
- */
-function trackCurrentVideo() {
-  if (activeVideoSource.value !== 'workout') {
-    return
-  }
-
-  if (!activePlaylistItemId.value) {
-    return
-  }
-
-  if (trackedRepetition.value === currentRepetition.value) {
-    return
-  }
-
-  const video = videoPlaylist.value.find(
-    video => video.id === activePlaylistItemId.value
-  )
-
-  if (!video) {
-    return
-  }
-
-  storeWorkoutStatistics.trackVideo(video)
-
-  trackedRepetition.value = currentRepetition.value
-}
-
-/**
- * Ensures the video is tracked before moving to the next video.
- */
-function handleVideoEnded() {
-  trackCurrentVideo()
-  playNextVideo()
-}
-
 function cloneVideo(element) {
   return {
     ...element,
@@ -1255,8 +1320,6 @@ function onWorkoutVideoClick(video) {
     localFileMatchType: video.localFileMatchType,
     youtubeId: video.youtubeId
   })
-
-  trackedRepetition.value = null
 
   activePlaylistItemId.value = video.id
   activeVideo.value = video
@@ -1304,7 +1367,6 @@ function playPreviousVideo() {
     return
   }
 
-  trackedRepetition.value = null
   currentRepetition.value = 1
 
   activePlaylistItemId.value = previousVideo.id
@@ -1334,7 +1396,6 @@ function playNextVideo() {
 
   if (currentRepetition.value < repetitions) {
     currentRepetition.value++
-    trackedRepetition.value = null
 
     videoPlayer.value?.restart()
 
@@ -1419,8 +1480,7 @@ function repetitionWidth(value) {
 .repetition-control {
   display: flex;
   align-items: center;
-  height: 32px;
-  border-radius: 4px;
+  height: 30px;
   overflow: hidden;
 }
 

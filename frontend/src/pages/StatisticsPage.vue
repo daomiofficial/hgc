@@ -29,7 +29,7 @@
 
       <!-- WORKOUT STATISTICS TABS -->
       <wrapper-card>
-        <q-card-section class="row items-center q-pb-none">
+        <q-card-section class="row items-center q-pb-none scroll">
           <q-tabs
             v-model="workoutView"
             dense
@@ -48,13 +48,30 @@
               name="week"
               label="Woche"
             />
+
+            <q-tab
+              name="week-bars"
+              label="Wochenbalken"
+            />
+
+            <q-tab
+              name="week-line"
+              label="Wochenverlauf"
+            />
           </q-tabs>
         </q-card-section>
-      </wrapper-card>
 
-      <!-- RAW DATA -->
-      <template v-if="workoutView === 'raw'">
-        <wrapper-card>
+        <q-separator/>
+
+        <!-- DATE NAVIGATION -->
+        <q-card-section class="row items-center justify-center" style="height: 60px">
+          <DateNavigation v-model="selectedDate"/>
+        </q-card-section>
+
+        <q-separator/>
+
+        <!-- RAW DATA -->
+        <template v-if="workoutView === 'raw'">
           <q-card-section>
 
             <!-- LIST HEADER -->
@@ -83,7 +100,7 @@
                 dense
                 class="library-btn"
                 icon="add"
-                @click="openAddEntryDialog(workoutStatisticsByDay[0]?.date)"
+                @click="openAddEntryDialog(getLocalDateKey(selectedDate))"
               >
                 <q-tooltip>
                   Add workout
@@ -219,14 +236,11 @@
             </div>
 
           </q-card-section>
-        </wrapper-card>
-      </template>
-      <!-- end RAW DATA -->
+        </template>
+        <!-- end RAW DATA -->
 
-      <!-- DAILY DATA -->
-      <template v-else-if="workoutView === 'day'">
-
-        <wrapper-card>
+        <!-- DAILY DATA -->
+        <template v-else-if="workoutView === 'day'">
           <q-card-section>
 
             <div
@@ -316,14 +330,11 @@
             </div>
 
           </q-card-section>
-        </wrapper-card>
-      </template>
-      <!-- end DAILY DATA -->
+        </template>
+        <!-- end DAILY DATA -->
 
-      <!-- WEEKLY DATA -->
-      <template v-else-if="workoutView === 'week'">
-
-        <wrapper-card>
+        <!-- WEEKLY DATA -->
+        <template v-else-if="workoutView === 'week'">
           <q-card-section>
 
             <div
@@ -396,10 +407,54 @@
             </div>
 
           </q-card-section>
-        </wrapper-card>
+        </template>
+        <!-- end WEEKLY DATA -->
 
-      </template>
-      <!-- end WEEKLY DATA -->
+        <!-- WEEKLY BAR CHARTS -->
+        <template v-else-if="workoutView === 'week-bars'">
+          <q-card-section>
+            <div
+              v-for="week in workoutStatisticsByWeek"
+              :key="week.startDate"
+              class="q-mb-lg"
+            >
+              <WeeklyDurationBarChart :week="week"/>
+              <q-separator class="q-mt-md"/>
+            </div>
+
+            <div
+              v-if="workoutStatisticsByWeek.length === 0"
+              class="text-grey"
+            >
+              No workouts tracked yet.
+            </div>
+          </q-card-section>
+        </template>
+        <!-- end WEEKLY BAR CHARTS -->
+
+        <!-- WEEKLY LINE CHARTS -->
+        <template v-else-if="workoutView === 'week-line'">
+          <q-card-section>
+            <div
+              v-for="week in workoutStatisticsByWeek"
+              :key="week.startDate"
+              class="q-mb-lg"
+            >
+              <WeeklyDurationLineChart :week="week"/>
+              <q-separator class="q-mt-md"/>
+            </div>
+
+            <div
+              v-if="workoutStatisticsByWeek.length === 0"
+              class="text-grey"
+            >
+              No workouts tracked yet.
+            </div>
+          </q-card-section>
+        </template>
+        <!-- end WEEKLY LINE CHARTS -->
+
+      </wrapper-card>
     </template>
 
     <!-- OPTION: TO-DO STATISTICS -->
@@ -584,6 +639,9 @@ import {formatDuration} from "@/utils/timeUtils"
 
 import WrapperCard from "@/components/wrapper/WrapperCard.vue"
 import WrapperHeader from "@/components/wrapper/WrapperHeader.vue"
+import DateNavigation from '@/components/general/DateNavigation.vue'
+import WeeklyDurationBarChart from '@/components/statistics/WeeklyDurationBarChart.vue'
+import WeeklyDurationLineChart from '@/components/statistics/WeeklyDurationLineChart.vue'
 // endregion
 
 // region VARIABLES
@@ -594,6 +652,26 @@ const storeQuestStatistics = useStoreQuestStatistics()
 const activeTab = ref('workout')
 
 const workoutView = ref('raw')
+// Selected date for weekly statistics navigation
+const selectedDate = ref(new Date())
+
+// Ausgewählte Woche: Montag bis Sonntag
+const selectedWeekStart = computed(() => {
+  const date = new Date(selectedDate.value)
+  date.setHours(12, 0, 0, 0)
+
+  const daysSinceMonday = (date.getDay() + 6) % 7
+  date.setDate(date.getDate() - daysSinceMonday)
+
+  return getLocalDateKey(date)
+})
+
+const selectedWeekEnd = computed(() => {
+  const date = new Date(`${selectedWeekStart.value}T12:00:00`)
+  date.setDate(date.getDate() + 6)
+
+  return getLocalDateKey(date)
+})
 
 const expandedDays = ref({})
 
@@ -606,6 +684,10 @@ const enableTodoDrag = ref(false)
 
 const workoutStatisticsByDay = computed(() => {
   return Object.entries(storeWorkoutStatistics.statistics)
+  .filter(([date]) =>
+    date >= selectedWeekStart.value &&
+    date <= selectedWeekEnd.value
+  )
   .sort(([dateA], [dateB]) =>
     dateB.localeCompare(dateA)
   )
@@ -618,29 +700,22 @@ const workoutStatisticsByDay = computed(() => {
 })
 
 const workoutStatisticsByWeek = computed(() => {
-  const dates = Object.keys(
+  const hasEntries = Object.keys(
     storeWorkoutStatistics.statistics
+  ).some(date =>
+    date >= selectedWeekStart.value &&
+    date <= selectedWeekEnd.value
   )
 
-  if (dates.length === 0) {
+  if (!hasEntries) {
     return []
   }
 
-  const weeks = {}
-
-  dates.forEach(date => {
-    const summary =
-      storeWorkoutStatistics.getWeeklySummary(date)
-
-    const key = summary.startDate
-
-    weeks[key] = summary
-  })
-
-  return Object.values(weeks)
-  .sort((a, b) =>
-    b.startDate.localeCompare(a.startDate)
-  )
+  return [
+    storeWorkoutStatistics.getWeeklySummary(
+      selectedWeekStart.value
+    )
+  ]
 })
 
 const questStatisticsByDay = computed(() => {
@@ -764,9 +839,16 @@ function getVideoInfo(entry) {
     return null
   }
 
-  return storeVideoLibrary.videos.find(
+  // Die Statistikdaten sind die primäre Quelle.
+  // Die Library dient nur als Fallback für alte Einträge.
+  const libraryVideo = storeVideoLibrary.videos.find(
     video => video.id === entry.videoId
-  ) ?? null
+  )
+
+  return {
+    duration: entry.duration ?? libraryVideo?.duration ?? 0,
+    category: entry.category ?? libraryVideo?.category ?? null
+  }
 }
 
 function getWeekLabel(date) {

@@ -20,7 +20,6 @@ import {ref} from 'vue'
 
 import {getLocalDateKey} from '@/utils/dateUtils'
 import {getStatistics} from '@/services/api/statisticsApi'
-import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 
 const STORAGE_KEY = 'hgc-workout-statistics'
 
@@ -122,12 +121,9 @@ export const useStoreWorkoutStatistics = defineStore(
     // region SUMMARIES
 
     // Get summary of daily activities (category, duration).
-    function getDailySummary(date) {
-      const storeVideoLibrary =
-        useStoreVideoLibrary()
 
-      const entries =
-        statistics.value[date] ?? []
+    function getDailySummary(date) {
+      const entries = statistics.value[date] ?? []
 
       const categories = {}
       const summaryEntries = []
@@ -137,47 +133,29 @@ export const useStoreWorkoutStatistics = defineStore(
           return
         }
 
-        const video =
-          storeVideoLibrary.videos.find(
-            video =>
-              video.id === entry.videoId
-          )
+        // Legacy-Einträge können noch unvollständige Metadaten besitzen.
+        const duration = Number(entry.duration) || 0
+        const category = entry.category || 'Sonstiges'
+        const count = Number(entry.count) || 0
 
-        if (!video) {
-          return
-        }
+        const totalDuration = duration * count
 
-        const duration =
-          Number(video.duration) || 0
-
-        const totalDuration =
-          duration * entry.count
-
-        const category =
-          video.category || 'Sonstiges'
-
-        if (!categories[category]) {
-          categories[category] = 0
-        }
-
-        categories[category] += totalDuration
+        categories[category] =
+          (categories[category] ?? 0) + totalDuration
 
         summaryEntries.push({
           name: entry.name,
           category,
           duration,
-          count: entry.count,
+          count,
           totalDuration
         })
       })
 
-      const totalDuration =
-        Object.values(categories)
-          .reduce(
-            (total, duration) =>
-              total + duration,
-            0
-          )
+      const totalDuration = Object.values(categories).reduce(
+        (total, duration) => total + duration,
+        0
+      )
 
       return {
         date,
@@ -186,6 +164,7 @@ export const useStoreWorkoutStatistics = defineStore(
         entries: summaryEntries
       }
     }
+
 
     // Get summary of weekly activities (category, duration).
     function getWeeklySummary(date) {
@@ -281,6 +260,7 @@ export const useStoreWorkoutStatistics = defineStore(
 
     // region TRACKING
 
+
     function trackVideo(video) {
       const date = getLocalDateKey()
 
@@ -288,27 +268,34 @@ export const useStoreWorkoutStatistics = defineStore(
         statistics.value[date] = []
       }
 
-      const existingEntry =
-        statistics.value[date].find(
-          entry =>
-            entry.type === 'video' &&
-            entry.videoId === video.id
-        )
+      const existingEntry = statistics.value[date].find(
+        entry =>
+          entry.type === 'video' &&
+          entry.videoId === video.id
+      )
 
       if (existingEntry) {
         existingEntry.count++
+
+        // Metadaten aktualisieren, falls sie inzwischen ergänzt wurden.
+        existingEntry.name = video.name ?? existingEntry.name
+        existingEntry.category = video.category ?? existingEntry.category ?? null
+        existingEntry.duration = video.duration ?? existingEntry.duration ?? null
       } else {
         statistics.value[date].push({
           id: crypto.randomUUID(),
           type: 'video',
           videoId: video.id,
           name: video.name,
+          category: video.category ?? null,
+          duration: video.duration ?? null,
           count: 1
         })
       }
 
       saveStore()
     }
+
 
     function increaseCount(date, entryId) {
       const entry =
