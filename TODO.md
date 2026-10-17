@@ -142,6 +142,9 @@ notifications (timer module)
 >
 >>  13.10.2026
 >>  - [X] fix: timer running in background
+>
+>>  14.-17.10.2026
+>>  - [X] fix:
 
 
 current stack (ca. 1-2h):
@@ -166,6 +169,8 @@ bugtracking:
 - logik definieren, um neue seed daten in library einzupflegen
 - statistics: based on duration → weekly / monthly view (to compare)
 - 10 min    - header - too large on old phone
+
+XXX PLAN: videolibrary kann beide listen anzeigen und umschalten, pflegen. Im Skilltree adden wir einen dailog wo nur die skilltree videos angezeigt werden. und dort bauen wir dann eine logik mit ein, die die video für skilltrees lokal connected und auch die skilltrees offline verfügbar macht
 
 PRIO 1:
 - Video-Tracking im Workout Builder korrigieren.

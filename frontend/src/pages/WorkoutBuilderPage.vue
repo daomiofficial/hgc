@@ -167,7 +167,7 @@
                     {{ element.name }}
 
                     <q-icon
-                      v-if="element.localFilePath"
+                      v-if="storeVideoLibrary.isLocalVideoAvailable(element)"
                       :class="element.id === activePlaylistItemId ? 'offline-icon-active' : 'text-primary'"
                       name="o_offline_pin"
                       size="12px"
@@ -359,7 +359,7 @@
                     {{ element.name }}
 
                     <q-icon
-                      v-if="element.localFilePath"
+                      v-if="storeVideoLibrary.isLocalVideoAvailable(element)"
                       :class="['text-primary', {
                         'offline-icon-active': activeVideoSource === 'library'
                         && element.id === activeVideo?.id}]"
@@ -379,10 +379,6 @@
 
                     <span v-if="element.description">
                       · {{ element.description }}
-                    </span>
-
-                    <span v-if="element.localFilePath">
-                      · local
                     </span>
                   </div>
                 </div>
@@ -625,13 +621,6 @@ import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 import {useStoreWorkouts} from "@/stores/workout/storeWorkouts";
 
-import {
-  loadDirectoryHandle,
-  verifyDirectoryPermission,
-  getVideoFiles
-} from '@/utils/localFileSystem'
-
-import {matchVideoToLocalFile} from '@/utils/videoMatching'
 import {formatDuration} from "@/utils/timeUtils";
 
 import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
@@ -696,6 +685,13 @@ const activeVideoRepetitions = computed(() => {
  */
 const videoLibrary = computed(() => {
   let videos = [...storeVideoLibrary.videos]
+
+  // LOCAL VIDEOS ONLY
+  if (storeVideoLibrary.localVideosOnly) {
+    videos = videos.filter(video =>
+      Boolean(video.localFilePath)
+    )
+  }
 
   // TODO: add search?
 
@@ -810,7 +806,7 @@ onMounted(async () => {
     playbackRate.value = firstVideo.playbackRate ?? 1
     currentRepetition.value = 1
 
-    await matchWorkoutVideos()
+    await refreshLocalAvailability()
 
     const matchedVideo =
       storeWorkoutBuilder.playlist.find(
@@ -917,10 +913,17 @@ async function editWorkout(workout) {
   storeWorkoutBuilder.setWorkoutName(workout.name)
 
   storeWorkoutBuilder.setPlaylist(
-    workout.playlist.map(video => ({
-      ...video,
-      id: crypto.randomUUID()
-    }))
+    workout.playlist.map(video => {
+      const libMatch = storeVideoLibrary.videos.find(
+        v => (video.youtubeId && v.youtubeId === video.youtubeId) || v.id === video.id || v.name === video.name
+      )
+      return {
+        ...video,
+        id: crypto.randomUUID(),
+        localFilePath: video.localFilePath || libMatch?.localFilePath || null,
+        localFileMatchType: video.localFileMatchType || libMatch?.localFileMatchType || null
+      }
+    })
   )
 
   completedRepetitions.value = {}
@@ -933,8 +936,6 @@ async function editWorkout(workout) {
 
   playbackRate.value = firstVideo?.playbackRate ?? 1
   currentRepetition.value = 1
-
-  await matchWorkoutVideos()
 
   // Aktualisiertes Video mit localFilePath übernehmen
   const matchedVideo =
@@ -1195,72 +1196,6 @@ function trackWorkout() {
 
 // endregion
 
-// region LOCAL VIDEO MATCHING TO WORKOUT VIDEO
-
-async function matchWorkoutVideos() {
-  const directoryHandle = await loadDirectoryHandle()
-
-  if (!directoryHandle) {
-    return
-  }
-
-  const hasPermission =
-    await verifyDirectoryPermission(directoryHandle)
-
-  if (!hasPermission) {
-    return
-  }
-
-  const videoFiles =
-    await getVideoFiles(directoryHandle)
-
-  for (const video of videoPlaylist.value) {
-    // Manuelle Zuordnungen niemals überschreiben
-    if (video.localFileMatchType === 'manual') {
-      continue
-    }
-
-    // Alten automatischen Match zurücksetzen,
-    // damit beim erneuten Laden wirklich neu geprüft wird.
-    if (video.localFileMatchType === 'automatic') {
-      storeWorkoutBuilder.updateVideo(
-        video.id,
-        {
-          localFilePath: null,
-          localFileMatchType: null
-        }
-      )
-    }
-
-    const match = videoFiles
-    .map(localFile =>
-      matchVideoToLocalFile(video, localFile)
-    )
-    .filter(Boolean)
-    .reduce(
-      (best, current) =>
-        !best || current.score > best.score
-          ? current
-          : best,
-      null
-    )
-
-    if (!match || match.score < 80) {
-      continue
-    }
-
-    storeWorkoutBuilder.updateVideo(
-      video.id,
-      {
-        localFilePath: match.file.path,
-        localFileMatchType: 'automatic'
-      }
-    )
-  }
-}
-
-// endregion
-
 function normalizeRepetitions(value) {
   const number = parseInt(String(value).replace(/\D/g, '').slice(0, 5), 10)
 
@@ -1313,13 +1248,6 @@ function deleteEntry(element) {
  *  when clicking on a video in the videoPlaylist table, start the video in the player
  **/
 function onWorkoutVideoClick(video) {
-
-  console.log('WORKOUT VIDEO CLICK', {
-    name: video.name,
-    localFilePath: video.localFilePath,
-    localFileMatchType: video.localFileMatchType,
-    youtubeId: video.youtubeId
-  })
 
   activePlaylistItemId.value = video.id
   activeVideo.value = video
@@ -1421,9 +1349,14 @@ function playNextVideo() {
   }
 }
 
+async function refreshLocalAvailability() {
+  await storeVideoLibrary.refreshLocalAvailability()
+}
+
 // endregion FUNCTIONS
 
 // region HELPER FUNCTIONS
+
 function repetitionWidth(value) {
   return `calc(${String(value ?? 1).length + 1}ch - 1px)`
 }

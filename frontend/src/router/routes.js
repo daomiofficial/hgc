@@ -6,8 +6,8 @@ const routes = [
       // HOME PAGE
       { path: 'home', alias: '', component: () => import('@/pages/HomePage.vue') },
       // TOOLS
-      { path: 'builder', component: () => import('@/pages/WorkoutBuilder.vue') },
-      { path: 'video-library', component: () => import('@/pages/VideoLibrary.vue') },
+      { path: 'builder', component: () => import('@/pages/WorkoutBuilderPage.vue') },
+      { path: 'video-library', component: () => import('@/pages/VideoLibraryPage.vue') },
       { path: 'rlg', component: () => import('@/pages/RLGPage.vue') },
       { path: 'statistics', component: () => import('@/pages/StatisticsPage.vue') },
       { path: 'skill-tree', component: () => import('@/pages/SkillTreePage.vue') },
@@ -15,7 +15,7 @@ const routes = [
       // MISC
       { path: 'share/:id', component: () => import('@/pages/SharePage.vue') },
       // INFO PAGES
-      { path: 'introduction', alias: 'about', component: () => import('@/pages/AboutUs.vue') },
+      { path: 'introduction', alias: 'about', component: () => import('@/pages/AboutUsPage.vue') },
       // TODO: /knowledge/ get's 403 error on page reload
       { path: 'knowledge', component: () => import('@/pages/knowledge/KnowledgeHomePage.vue') },
       { path: 'knowledge/breathwork', component: () => import('@/pages/knowledge/articles/BreathworkIntro.vue') },
@@ -28,7 +28,7 @@ const routes = [
   },
   {
     path: '/:catchAll(.*)*',
-    component: () => import('@/pages/ErrorNotFound.vue')
+    component: () => import('@/pages/ErrorNotFoundPage.vue')
   }
 ]
 

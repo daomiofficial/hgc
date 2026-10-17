@@ -423,6 +423,39 @@ const handleWindowResize = debounce(() => {
 ```
 Dann dieselbe Funktionsreferenz bei `addEventListener` und `removeEventListener` verwenden.
 
+### 9.7 Zentrale Videoidentität und Verknüpfungen
+
+**Ziel:** Die Video Library ist die zentrale Verwaltung der Video-Datensätze. Skilltrees und Workouts sollen Videos referenzieren, statt dieselben Videodaten mehrfach unabhängig zu speichern.
+
+#### Grundprinzipien
+
+- Jedes Video besitzt eine stabile, eindeutige `id`.
+- Die Video Library verwaltet die zentralen Videometadaten und – soweit bereits implementiert – die Zuordnung zu lokalen Dateien.
+- Skilltrees und Workouts referenzieren Videos über deren `id` (`videoId` bzw. eine passende ID-Liste).
+- Ein Video kann in mehreren Skilltrees und Workouts verwendet werden, ohne dafür mehrere Video-Datensätze anzulegen.
+- Seed-Videos können feste, statische UUIDs besitzen. Für neu angelegte Nutzerdatensätze wird eine UUID zur Erstellungszeit generiert.
+- UUIDs dürfen beim normalen Laden, Initialisieren oder Aktualisieren nicht erneut generiert werden.
+- Seed-Daten, persistierte Nutzerdaten und deren Verknüpfungen müssen getrennt betrachtet werden. Ein Seed-Update darf nicht unkontrolliert vorhandene Nutzerdaten überschreiben.
+
+#### Verwendung und Filterung
+
+Die Video Library soll perspektivisch nach Verwendung filtern können, beispielsweise:
+
+- alle Videos
+- Videos, die mindestens einem Skilltree zugeordnet sind
+- Videos, die mindestens einem Workout zugeordnet sind
+- Videos, die in beiden Bereichen verwendet werden
+
+Die Filterung soll aus der maßgeblichen Zuordnungsstruktur abgeleitet werden. Dieselbe Beziehung nicht ohne Not an mehreren Stellen redundant speichern.
+
+**Architekturentscheidung noch zu verifizieren:** Ob die Zuordnung ausschließlich in den Skilltree-/Workout-Daten liegt oder teilweise auch im Video-Datensatz gespeichert wird, muss anhand des aktuellen Codes festgelegt werden. Die endgültige Datenstruktur ist noch nicht als vollständig implementiert vorauszusetzen.
+
+#### Migration bestehender Videos
+
+Beim Übergang von eingebetteten YouTube-IDs zu zentralen Video-IDs müssen bestehende Skilltree- und Workout-Referenzen erhalten bleiben. Bestehende Daten sind vor Änderungen zu sichern und bei Bedarf über eine deterministische Migration zu überführen.
+
+Eine UUID ist nur dann eine verlässliche Referenz, wenn der referenzierte Datensatz dauerhaft erhalten bleibt. Backup und Restore müssen daher sowohl die Video-Datensätze als auch die dazugehörigen Skilltree- und Workout-Daten berücksichtigen.
+
 ---
 
 ## 10. PWA, Service Worker und Deployment

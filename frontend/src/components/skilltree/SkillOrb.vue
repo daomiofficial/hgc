@@ -8,7 +8,7 @@
     animation ? `skill-orb--animation-${animation}` : ''
   ]"
     :aria-label="skillOrbLabel"
-    :disabled="state === 'locked' || state === 'mastered'"
+    :disabled="state === 'locked'"
     @pointerdown.stop
     @click.stop="handleClick"
     @animationend="handleAnimationEnd"
@@ -142,7 +142,8 @@ const skillOrbLabel = computed(() => {
   cursor: pointer;
   transform: translateX(-50%);
 
-  box-shadow: 0 0 5px var(--skill-node-rarity-color),
+  box-shadow: 0 0 6px var(--skill-node-rarity-color),
+  0 0 15px var(--skill-node-rarity-color),
   0 0 10px rgba(0, 0, 0, 0.5);
 
   transition: transform 0.15s ease,
@@ -153,8 +154,8 @@ const skillOrbLabel = computed(() => {
   &:hover {
     transform: translateX(-50%) scale(1.18);
 
-    box-shadow: 0 0 6px var(--skill-node-rarity-color),
-    0 0 16px var(--skill-node-rarity-color);
+    box-shadow: 0 0 8px var(--skill-node-rarity-color),
+    0 0 20px var(--skill-node-rarity-color);
   }
 
   &:active {
@@ -170,7 +171,7 @@ const skillOrbLabel = computed(() => {
   border-radius: 50%;
   background: var(--skill-node-rarity-color);
 
-  box-shadow: 0 0 5px var(--skill-node-rarity-color),
+  box-shadow: 0 0 7px var(--skill-node-rarity-color),
   inset 1px 1px 2px rgba(255, 255, 255, 0.75);
 
   transition: background 0.2s ease,
@@ -202,8 +203,8 @@ const skillOrbLabel = computed(() => {
 .skill-orb--active {
   background: var(--skill-node-rarity-color);
 
-  box-shadow: 0 0 7px var(--skill-node-rarity-color),
-  0 0 18px var(--skill-node-rarity-color);
+  box-shadow: 0 0 9px var(--skill-node-rarity-color),
+  0 0 22px var(--skill-node-rarity-color);
 
   .skill-orb__core {
     background: white;
@@ -235,18 +236,21 @@ const skillOrbLabel = computed(() => {
 
 // MASTERED
 .skill-orb--mastered {
+  // Mastered soll optisch identisch zu "active" aussehen,
+  // darf aber nicht anklickbar/deaktivierbar sein.
   background: var(--skill-node-rarity-color);
 
-  box-shadow: 0 0 8px var(--skill-node-rarity-color),
-  0 0 22px var(--skill-node-rarity-color);
+  box-shadow: 0 0 7px var(--skill-node-rarity-color),
+  0 0 18px var(--skill-node-rarity-color);
 
   cursor: default;
 
   .skill-orb__core {
     background: white;
 
-    box-shadow: 0 0 6px white,
-    0 0 14px var(--skill-node-rarity-color);
+    box-shadow: 0 0 5px white,
+    0 0 10px var(--skill-node-rarity-color),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.9);
   }
 }
 
@@ -417,20 +421,23 @@ const skillOrbLabel = computed(() => {
     }
   }
 
-  // Mastered
+  // Mastered — wie "active" (kein separater Mastered-Look für Gem)
   &.skill-orb--mastered {
     .skill-orb__gem {
-      filter: drop-shadow(0 0 6px white) drop-shadow(0 0 12px var(--skill-node-rarity-color)) drop-shadow(0 0 22px var(--skill-node-rarity-color));
+      filter: drop-shadow(0 0 5px white) drop-shadow(0 0 10px var(--skill-node-rarity-color)) drop-shadow(0 0 18px var(--skill-node-rarity-color));
     }
 
     .skill-orb__gem-core {
       background: linear-gradient(
         135deg,
         white 0%,
-        var(--skill-node-rarity-color) 35%,
-        white 65%,
-        var(--skill-node-rarity-color) 100%
+        rgba(255, 255, 255, 0.85) 20%,
+        var(--skill-node-rarity-color) 55%,
+        white 100%
       );
+
+      box-shadow: inset 2px 2px 3px white,
+      inset -2px -2px 3px rgba(0, 0, 0, 0.2);
     }
   }
 }
@@ -1031,21 +1038,31 @@ const skillOrbLabel = computed(() => {
     }
   }
 
-  // MASTERED
+  // MASTERED — wie "active" (kein separater Mastered-Look für Crystal)
   &.skill-orb--mastered {
     .skill-orb__crystal {
-      filter: drop-shadow(0 0 6px white) drop-shadow(0 0 12px var(--skill-node-rarity-color)) drop-shadow(0 0 22px var(--skill-node-rarity-color));
+      filter: drop-shadow(0 0 5px var(--skill-node-rarity-color)) drop-shadow(0 0 12px var(--skill-node-rarity-color)) drop-shadow(0 0 18px rgba(255, 255, 255, 0.15));
     }
 
     .skill-orb__crystal-body {
       background: linear-gradient(
-        135deg,
-        white 0%,
-        var(--skill-node-rarity-color) 30%,
-        white 55%,
-        var(--skill-node-rarity-color) 80%,
-        white 100%
+        145deg,
+        rgba(255, 255, 255, 0.2) 0%,
+        var(--skill-node-rarity-color) 25%,
+        var(--skill-node-rarity-color) 65%,
+        rgba(35, 35, 45, 0.85) 100%
       );
+
+      box-shadow: inset 2px 2px 4px rgba(255, 255, 255, 0.45),
+      inset -2px -3px 5px rgba(0, 0, 0, 0.45);
+    }
+
+    .skill-orb__crystal-core {
+      opacity: 0.7;
+      filter: brightness(1.25);
+
+      box-shadow: 0 0 5px rgba(255, 255, 255, 0.5),
+      0 0 10px var(--skill-node-rarity-color);
     }
   }
 }

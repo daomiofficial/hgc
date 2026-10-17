@@ -27,12 +27,12 @@ export const martialArtsSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'i12A6G_LiJo'
+        videoId: '50b9dd46-c8e9-4c39-be4f-0ec23712d837'
       },
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'dW0SRTg0sxk'
+        videoId: 'f23ff92d-86d4-4422-9329-c07ab036ad65'
       }
     ]
   },
@@ -50,7 +50,7 @@ export const martialArtsSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'Hri2rYgOLKI'
+        videoId: '88b5f92f-1685-4dcd-95b8-e1f0c86654c2'
       }
     ]
   },

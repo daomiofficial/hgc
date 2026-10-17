@@ -21,6 +21,13 @@ import {ref} from 'vue'
 
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
 import {parseDuration} from '@/utils/timeUtils'
+import {
+  loadDirectoryHandle,
+  verifyDirectoryPermission,
+  getVideoFiles,
+  getFileHandleByPath
+} from '@/utils/localFileSystem'
+import {matchVideoToLocalFile} from '@/utils/videoMatching'
 
 const STORAGE_KEY = 'hgc-video-library'
 
@@ -50,6 +57,7 @@ export const useStoreVideoLibrary = defineStore(
     })
     const selectedCategory = ref(selectedCategoryPreset)
     const selectedSort = ref(selectedSortOptionPreset)
+    const localVideosOnly = ref(false)
     const sortDirection = ref(selectedSortDirectionPreset)
 
     // endregion STATE
@@ -103,6 +111,24 @@ export const useStoreVideoLibrary = defineStore(
 
         videos.value = state.videos ?? []
 
+        // Merge any new seed videos from dataVideoLibrary that are not yet in state
+        const existingIds = new Set(videos.value.map(v => v.id))
+        const missingSeedVideos = dataVideoLibrary
+          .filter(v => v.id && !existingIds.has(v.id))
+          .map(video => ({
+            ...video,
+            duration: parseDuration(video.duration),
+            id: video.id ?? crypto.randomUUID(),
+            createdAt: Date.now(),
+            lastUsedAt: null,
+            localFilePath: null,
+            localFileMatchType: null
+          }))
+
+        if (missingSeedVideos.length > 0) {
+          videos.value.push(...missingSeedVideos)
+        }
+
         selectedType.value = loadedSelectedType
         selectedCategory.value =
           state.selectedCategory ?? selectedCategoryPreset
@@ -116,6 +142,8 @@ export const useStoreVideoLibrary = defineStore(
           max: state.durationRange?.max
             ?? selectedDurationRangePreset.max
         }
+
+        localVideosOnly.value = state.localVideosOnly ?? false
 
         sortDirection.value =
           state.sortDirection ?? selectedSortDirectionPreset
@@ -141,6 +169,7 @@ export const useStoreVideoLibrary = defineStore(
           selectedCategory:
             selectedCategory.value,
           selectedSort: selectedSort.value,
+          localVideosOnly: localVideosOnly.value,
           sortDirection: sortDirection.value
         })
       )
@@ -162,7 +191,7 @@ export const useStoreVideoLibrary = defineStore(
         video => ({
           ...video,
           duration: parseDuration(video.duration),
-          id: crypto.randomUUID(),
+          id: video.id ?? crypto.randomUUID(), // use seed data static id prior to generating random id
           createdAt: Date.now(),
           lastUsedAt: null,
           localFilePath: null,
@@ -212,6 +241,11 @@ export const useStoreVideoLibrary = defineStore(
 
     function setSelectedSort(sort) {
       selectedSort.value = sort
+      saveStore()
+    }
+
+    function setLocalVideosOnly(value) {
+      localVideosOnly.value = Boolean(value)
       saveStore()
     }
 
@@ -268,6 +302,9 @@ export const useStoreVideoLibrary = defineStore(
 
     // region LOCAL FILES
 
+    const availableLocalPaths = ref(new Set())
+    const directoryPermissionGranted = ref(false)
+
     // Assigns a local file to a library video.
     function setLocalFile(
       id,
@@ -286,6 +323,7 @@ export const useStoreVideoLibrary = defineStore(
       video.localFileMatchType = matchType
 
       saveStore()
+      refreshLocalAvailability().catch(() => {})
     }
 
     // Removes the local file assignment from a library video.
@@ -302,6 +340,152 @@ export const useStoreVideoLibrary = defineStore(
       video.localFileMatchType = null
 
       saveStore()
+      refreshLocalAvailability().catch(() => {})
+    }
+
+    /**
+     * Re-validates directory permissions and verifies existing local files.
+     */
+    async function refreshLocalAvailability(providedHandle = null) {
+      if (typeof window === 'undefined' || !('showDirectoryPicker' in window)) {
+        availableLocalPaths.value = new Set()
+        directoryPermissionGranted.value = false
+        return false
+      }
+
+      try {
+        const directoryHandle = providedHandle || await loadDirectoryHandle()
+
+        if (!directoryHandle) {
+          availableLocalPaths.value = new Set()
+          directoryPermissionGranted.value = false
+          return false
+        }
+
+        const hasPermission = await verifyDirectoryPermission(directoryHandle)
+        directoryPermissionGranted.value = hasPermission
+
+        if (!hasPermission) {
+          availableLocalPaths.value = new Set()
+          return false
+        }
+
+        const paths = [
+          ...new Set(
+            videos.value
+              .map(video => video.localFilePath)
+              .filter(Boolean)
+          )
+        ]
+
+        const verified = new Set()
+        for (const path of paths) {
+          try {
+            const fileHandle = await getFileHandleByPath(directoryHandle, path)
+            if (fileHandle) {
+              verified.add(path)
+            }
+          } catch (err) {
+            console.warn('Local file verification failed for path:', path, err)
+          }
+        }
+
+        availableLocalPaths.value = verified
+        return true
+      } catch (error) {
+        console.error('Failed to refresh local availability:', error)
+        availableLocalPaths.value = new Set()
+        directoryPermissionGranted.value = false
+        return false
+      }
+    }
+
+    /**
+     * Checks if a video is currently available offline with verified local file access.
+     */
+    function isLocalVideoAvailable(video) {
+      if (!video || !video.localFilePath) {
+        return false
+      }
+      if (!directoryPermissionGranted.value) {
+        return false
+      }
+      return availableLocalPaths.value.has(video.localFilePath)
+    }
+
+    /**
+     * Scans the connected local directory and automatically matches local files with library videos.
+     * Can be called with a provided directory handle or will load the persisted handle.
+     */
+    async function autoMatchLocalFiles(providedHandle = null) {
+      if (typeof window === 'undefined' || !('showDirectoryPicker' in window)) {
+        availableLocalPaths.value = new Set()
+        directoryPermissionGranted.value = false
+        return false
+      }
+
+      try {
+        const directoryHandle = providedHandle || await loadDirectoryHandle()
+
+        if (!directoryHandle) {
+          availableLocalPaths.value = new Set()
+          directoryPermissionGranted.value = false
+          return false
+        }
+
+        const hasPermission = await verifyDirectoryPermission(directoryHandle)
+        directoryPermissionGranted.value = hasPermission
+
+        if (!hasPermission) {
+          availableLocalPaths.value = new Set()
+          return false
+        }
+
+        const videoFiles = await getVideoFiles(directoryHandle)
+        if (!videoFiles || videoFiles.length === 0) {
+          availableLocalPaths.value = new Set()
+          return false
+        }
+
+        let changed = false
+
+        for (const video of videos.value) {
+          // Manuelle Zuordnungen niemals überschreiben
+          if (video.localFileMatchType === 'manual') {
+            continue
+          }
+
+          const match = videoFiles
+            .map(localFile => matchVideoToLocalFile(video, localFile))
+            .filter(Boolean)
+            .reduce(
+              (best, current) =>
+                !best || current.score > best.score ? current : best,
+              null
+            )
+
+          if (match && match.score >= 80) {
+            if (video.localFilePath !== match.file.path || video.localFileMatchType !== 'automatic') {
+              video.localFilePath = match.file.path
+              video.localFileMatchType = 'automatic'
+              changed = true
+            }
+          }
+        }
+
+        if (changed) {
+          saveStore()
+        }
+
+        await refreshLocalAvailability(directoryHandle)
+
+        return true
+      } catch (error) {
+        console.error('Failed to auto-match local files:', error)
+        availableLocalPaths.value = new Set()
+        directoryPermissionGranted.value = false
+        return false
+      }
     }
 
     // endregion LOCAL FILES
@@ -329,6 +513,18 @@ export const useStoreVideoLibrary = defineStore(
     // region INITIALIZATION
 
     loadStore()
+    autoMatchLocalFiles().catch(() => {})
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', () => {
+        refreshLocalAvailability().catch(() => {})
+      })
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          refreshLocalAvailability().catch(() => {})
+        }
+      })
+    }
 
     // endregion INITIALIZATION
 
@@ -341,6 +537,7 @@ export const useStoreVideoLibrary = defineStore(
       durationRange,
       selectedCategory,
       selectedSort,
+      localVideosOnly,
       sortDirection,
 
       loadStore,
@@ -353,14 +550,20 @@ export const useStoreVideoLibrary = defineStore(
       setDurationRange,
       setSelectedCategory,
       setSelectedSort,
+      setLocalVideosOnly,
       setSortDirection,
 
       addVideo,
       updateVideo,
       deleteVideo,
 
+      availableLocalPaths,
+      directoryPermissionGranted,
       setLocalFile,
       clearLocalFile,
+      refreshLocalAvailability,
+      isLocalVideoAvailable,
+      autoMatchLocalFiles,
 
       markVideoAsUsed
     }

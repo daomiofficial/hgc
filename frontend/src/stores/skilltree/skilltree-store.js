@@ -20,6 +20,11 @@ import {
   martialArtsSkills,
   martialArtsVersion
 } from '@/data/skilltree/martialarts'
+import {
+  strengthConnections,
+  strengthSkills,
+  strengthVersion
+} from '@/data/skilltree/strength'
 
 const STORAGE_KEY = 'hgc-skilltrees'
 
@@ -146,10 +151,15 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
           return
         }
 
+        const nodes = (treeState.nodes || []).map(node => ({
+          ...node,
+          type: node.type === 'header' ? 'header' : node.type || 'skill'
+        }))
+
         trees[skillTreeId] = {
           version: 1,
-          nodes: treeState.nodes,
-          edges: treeState.edges
+          nodes,
+          edges: treeState.edges || []
         }
       }
     )
@@ -189,6 +199,21 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       trees.martialarts = createMartialArtsState()
     }
 
+    // STRENGTH MIGRATION
+    const strength = trees.strength
+    const currentStrengthVersion = Number(strength?.version ?? 1)
+    if (strength && currentStrengthVersion < strengthVersion) {
+      console.log(
+        'Strength wird auf Seed-Version',
+        strengthVersion,
+        'migriert.'
+      )
+
+      trees.strength = currentStrengthVersion < 2
+        ? createStrengthState()
+        : migrateStrengthState(strength, currentStrengthVersion)
+    }
+
     return {
       trees
     }
@@ -200,7 +225,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
       nodes: martialArtsSkills.map(skill => ({
         id: skill.id,
-        type: 'skill',
+        type: skill.type === 'header' ? 'header' : 'skill',
         position: {
           ...skill.position
         },
@@ -220,6 +245,130 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
           }
         })
       )
+    }
+  }
+
+  function createStrengthState() {
+    return {
+      version: strengthVersion,
+
+      nodes: strengthSkills.map(skill => ({
+        id: skill.id,
+        type: skill.type === 'header' ? 'header' : 'skill',
+        position: {
+          ...skill.position
+        },
+        data: {
+          ...skill
+        }
+      })),
+
+      edges: strengthConnections.map(connection => ({
+        id: connection.id,
+        type: 'skill',
+        source: connection.source,
+        target: connection.target,
+        data: {
+          type: connection.type
+        }
+      }))
+    }
+  }
+
+  /**
+   * Nominale Node-Größen zum Umrechnen alter (ecken-basierter) Positionen
+   * in Mittelpunkt-Koordinaten.
+   *
+   * Bewusst identische Breite für alle Nodes: Dadurch bleiben Nodes
+   * derselben Spalte auch nach der Umrechnung exakt ausgerichtet.
+   * Die echten Größen werden erst im SkillTree gemessen.
+   */
+  const LEGACY_POSITION_CONVERSION = {
+    width: 200,
+    headerHeight: 42,
+    skillHeight: 150
+  }
+
+  function convertNodeToCenterPosition(node) {
+    if (!node.position) {
+      return node
+    }
+
+    const halfHeight = node.type === 'header'
+      ? LEGACY_POSITION_CONVERSION.headerHeight / 2
+      : LEGACY_POSITION_CONVERSION.skillHeight / 2
+
+    return {
+      ...node,
+      position: {
+        x: node.position.x + LEGACY_POSITION_CONVERSION.width / 2,
+        y: node.position.y + halfHeight
+      }
+    }
+  }
+
+  /**
+   * STRENGTH SEED-MIGRATION
+   *
+   * Gespeicherte Nodes bleiben grundsätzlich erhalten (Skills behalten State,
+   * Mastery und Position). Nachträglich ergänzte Seed-Nodes – z. B. die
+   * Section-Header – werden ergänzt, falls sie fehlen.
+   *
+   * Die Seed-Edges werden durch die aktuelle Definition ersetzt, damit
+   * geänderte Kantentypen (related/prerequisite) greifen.
+   * Selbst gezeichnete Verbindungen (nicht aus dem Seed) bleiben erhalten.
+   *
+   * Ab v4 sind Positionen Mittelpunkte. Ältere (ecken-basierte) Stände werden
+   * einmalig umgerechnet, damit sich das Layout nicht verschiebt.
+   */
+  function migrateStrengthState(state, fromVersion) {
+    const nodes = (state.nodes || []).map(node =>
+      fromVersion < 4
+        ? convertNodeToCenterPosition(node)
+        : node
+    )
+
+    const existingIds = new Set(nodes.map(node => node.id))
+
+    const missingSeedNodes = strengthSkills
+      .filter(skill => !existingIds.has(skill.id))
+      .map(skill => ({
+        id: skill.id,
+        type: skill.type === 'header' ? 'header' : 'skill',
+        position: {
+          ...skill.position
+        },
+        data: {
+          ...skill
+        }
+      }))
+
+    const seedEdges = strengthConnections.map(connection => ({
+      id: connection.id,
+      type: 'skill',
+      source: connection.source,
+      target: connection.target,
+      data: {
+        type: connection.type
+      }
+    }))
+
+    const seedEdgeIds = new Set(seedEdges.map(edge => edge.id))
+
+    const customEdges = (state.edges || []).filter(
+      edge => !seedEdgeIds.has(edge.id)
+    )
+
+    return {
+      version: strengthVersion,
+      nodes: [
+        ...nodes,
+        ...missingSeedNodes
+      ],
+      edges: [
+        ...seedEdges,
+        ...customEdges
+      ]
     }
   }
 

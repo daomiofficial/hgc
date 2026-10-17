@@ -67,6 +67,26 @@ export const worldPeaceNodes = [
     },
     style: {width: '120px', height: '120px'}
   },
+  {
+    id: 'stay-together',
+    type: 'worldPeace',
+    position: {x: 730, y: 1640},
+    data: {
+      label: 'Leitbild: Zusammen-halt',
+      description:
+        'Eine wichtige Philosophie, die ich bisher erkennen durfte ist: Zusammenhalt.\n'
+        + 'Realisiere das, wenn wir nicht zusammenhalten als Menschheit, wird der Krieg untereinander niemals enden!\n\n'
+        + 'Diskriminierung und Faschismus haben in einer freien Welt nichts verloren!\n'
+        + 'Genau so wenig halte ich etwas davon Männer, Frauen, Queers oder Kinder über die anderen zu stellen, wie eine Hautfarbe, Herkunft oder Religion übereinander zu stellen!\n\n'
+        + 'REGEL: Erst wenn wir eine Lösung finden, für ALLE, sind wir wirklich vereint - und somit frei von Kriegen!\n'
+        + '(ALLE = Die Armen und ja, auch die Reichen, die Frauen, Männer und Diversen, Tiere und Pflanzen, sowie alle Religionen, auch der Islam und Ethnizitäten.)\n'
+        + 'Jeder Mensch wächst mit seinem Umfeld auf. Manche werden deshalb böse. Betrachte böse Menschen nicht als Feinde, sondern als Heilungsbedürftige, traumatisierte Menschen.\n'
+        + 'So ist auch ein Trump, ein Merz, ein Elon Musk, ein Putin - ein König oder ein Tyrann - von seinem Umfeld geprägt und dadurch Indoktriniert nach dieser Vorstellung zu handeln.\n'
+        + 'Bekämpfe nicht deinen Gegner, sondern seine Philosophie. Kämpfe mit Mitgefühl, denn als bewusster Mensch musst du stärker sein als sie. Und rechne mit den kindlichen Kriegen, die solche Menschen verursachen.\n'
+        + 'Sei nicht Teil der Zerstörung oder Ausbeutung. Sei Teil der Heilung. Und gehe mit Uns Arm in Arm vorwärts. Zum Licht.\n'
+    },
+    style: {width: '120px', height: '120px'}
+  },
 
   // AKTIVISMUS
   {
@@ -104,6 +124,118 @@ export const worldPeaceNodes = [
         + '- usw.\n'
         + 'Deshalb, GIB NICHT AUF!\n\n'
         + 'FINDE DEINE EIGENE PIRATENCREW!'
+    },
+    style: {width: '120px', height: '120px'}
+  },
+  {
+    id: 'projects',
+    type: 'worldPeace',
+    position: {x: 1030, y: 840},
+    data: {
+      label: 'Projekte',
+      description:
+        'Hast du eine Piratencrew gefunden. Dann sind der wichtigste Schlüssel zur Freiheit: Projekte.\n\n'
+        + 'Es heißt: "Wenn sich das Leben sinnlos anfühlt, gib deinem Leben einen Sinn!"\n'
+        + '(und das kann nur etwas sein, wovon du überzeugt bist)'
+    },
+    style: {width: '120px', height: '120px'}
+  },
+  {
+    id: 'anti-projects',
+    type: 'worldPeace',
+    position: {x: 1030, y: 440},
+    data: {
+      label: 'Illusion: Gegen-aktivismus',
+      description:
+        'Auf dem Weg, die Welt von der Ungleichheit zu befreien, werden mächtige Akteure euch den Weg versperren. Gar euch bekämpfen.\n\n'
+        + 'Ich weise noch einmal darauf hin: Auch wenn dein Feind mordet - überlege dir sehr gut, ob du Feuer mit Feuer bekämpfen möchtest. Oder nicht doch lieber mit Wasser.\n'
+        + 'Greife hart durch, aber sein kein Tyrann wie sie. Sonst landen wir am selben Punkt, nur mit anderen Akteuren.\n\n'
+        + 'Im folgenden betrachten wir ein paar Beispiele...'
+    },
+    style: {width: '120px', height: '120px'}
+  },
+  {
+    id: 'anti-projects-maximizing',
+    type: 'worldPeace',
+    position: {x: 1150, y: 340},
+    data: {
+      label: 'Illusion: Maximierungs-wirtschaft',
+      description:
+        'Es ist ein Irrglaube, das Maximierungswirtschaft zu Wohlstand führt. Es ist lediglich ein Weg die maximale Effizienz im monetären System anzutreiben.\n'
+        + 'Ich vertraue den Menschen, das sie mit nötiger Aufklärung und dem Herzen am richtigen Fleck, das Land zum Wohlstand führen werden, egal wie viel Geld sie einnehmen oder nicht.\n'
+        + 'Ich glaube weiter, das Menschen sich in einer Illusion verfangen zu glauben, Geld würde zu Freude führen, es ist lediglich ein Mittel zum Zweck und kann durchaus glücklich machen, '
+        + 'doch es stellt sich die Frage, ob es nicht wesentlich effizientere Wege zu Freude und Liebe gibt? Und noch mehr stellt sich die Frage ob dieses monetäre Mittel zum Glück nicht einen viel größeren Schaden anrichtet,'
+        + 'als es Lösungen erbringt. Ich möchte nicht sagen, das der Sozialismus die Endlösung ist. Aber ich kritisiere den Kapitalismus in der Hinsicht, das er eben auch nicht die Endlösung für Glück sein wird.\n'
+        + 'Ja ich glaube umso mehr ist es: Zusammenhalt, Nächstenliebe, Essen und Trinken mit anderen zu teilen und sich gegenseitig, vor allem in Not, zu helfen. Und darauf ein Bewusstseinsfundament für das persönliche Leben und Umfeld zu schaffen,'
+        + 'wovon alle um ein mehrfaches stärker profitieren, als wenn sich Arm und Reich kollektiv weiterhin den Arsch bis zur Überflutung aufreißt um sein Kapital und seine Kontrolle über sein Umfeld zu schützen.\n'
+        + 'Wenn du Mittel zur Verfügung hast möchte ich dich dazu anregen zu schauen, wie du sie für das Glück der Welt einsetzen kannst - Nicht um es ewig zu behalten, sondern um etwas positives zu bewirken.\n\n'
+        + 'In der Baghavad Gita heißt es: Du hast nur ein Anrecht auf dein Handeln - Nicht aber auf die Früchte deines handelns.\n'
+        + 'Die soll uns zu verstehen geben, das es wichtiger ist, das richtige zu tun, als den Komfort des Sieges auszukosten - denn sieh hin, wer außer dir leiden muss.'
+    },
+    style: {width: '130px', height: '130px'}
+  },
+  {
+    id: 'anti-projects-lobbyism',
+    type: 'worldPeace',
+    position: {x: 1028, y: 320},
+    data: {
+      label: 'Illusion: Lobbyismus',
+      description:
+        'Wie auch das bestreben nach maximalem Besitz, Kontrolle und Zugang zu weltlichen Begierden - ist Lobbyismus eine ähnliche Form der "Kontrollsuche" in der Unsicherheit dieser monetären Welt.\n\n'
+        + 'Lobbyismus betreiben Menschen, die sich selbst und ihre Familie als wichtiger ansehen, als andere. Doch sehe, das wenn du nur dich versorgst, aber nicht deine Bauern, wirst du letztendlich trotzdem nichts zu Essen haben.\n'
+        + 'Geld, Immobilien, Besitz, das sind Mittel zur Absicherung. Und so treiben auch Politiker und reiche Wirtschaftsmogule unserer Gesellschaft, obwohl sie sooooooooo viel haben, trotzdem aus Angst ein Spiel gegen die Menschheit.\n'
+        + 'Somit gilt es wieder mal: Bekämpfe nicht den Feind, bekämpfe das unhaltbare System.'
+    },
+    style: {width: '120px', height: '120px'}
+  },
+  {
+    id: 'anti-projects-conservatism',
+    type: 'worldPeace',
+    position: {x: 910, y: 350},
+    data: {
+      label: 'Illusion: Konservat-ismus',
+      description:
+        'Konservierung dessen was gut ist, ist eine gute Strategie den Wohlstand eines Volkes zu wahren.\n'
+        + 'Doch wenn die Konservierung zur Hauptstrategie wird, dann folgt daraus: Stagnation und letztendlich: Inflation\n\n'
+        + 'Es ist wichtig in die Zukunft voranzuschreiten, es ist wichtig Veränderungen voranzutreiben und zuzulassen. Und es ist wichtig Inklusiv zu sein, gegenüber allen, die auf dieser Welt leben. Vor allem gegenüber jeden die Leiden.\n'
+        + 'Oft wir Patriotismus, bis zum Nationalsozialismus; Nichtstun, gegenüber der Aussicht einer harten Veränderung; Und der Erhalt von bestehender Wirtschaft, gegenüber neuer Richtungen - bevorzugt.\n'
+        + 'Man sieht es aber in unserer aktuellen Welt: Halten wir fest an Kohle, Gas und Öl, wird uns die Welt irgendwann einholen. Es ist gut mit der Technologie zu gehen, vor allem dann, wenn man sie wohl nutzt.\n'
+        + 'Erhalte was gut ist und lass gehen was zerstört um den Weg zu ebnen für etwas Neues, was Glück bescheren mag und lasse dich nicht von der Versuchung verleiten, du müsstest die Kontrolle behalten. Denn hier beginnt wieder die Illusion. Dein Glück, durch Krieg gewonnen, wir nicht das Glück der Menschheit sein.\n\n'
+        + 'In diesem Kontext siehe:\n'
+        + 'CDU - Katharina Reiche - Gaslobby / Anti-Umwelt Aktivismus - getrieben von Gier\n'
+        + 'CDU - Jens Spahn - Mehrfache Zuwiderhandlung gegenüber der eigenen Verantwortungen als Vertreter des Volkes (Maskendeals, Kind aus dem Ausland) - getrieben von Gier und Idiotie\n'
+        + 'Wirtschaftskriege - Trump und vergangene Machthaber der USA, Putin, China - Kriege führen um die Wirtschaft anzukurbeln, weltliche Ressourcen für sich selbst zu reservieren und einzunehmen, statt global gemeinschaftlich zu handeln - Das ist der Grund für die meisten Kriege\n'
+        + 'Glaubenskriege - Die ganzen Terrororganisationen, der Krieg zwischen Israel und den Palestinensern, (siehe auch: Weltmächte als treibende Kräfte für die Kriege in entfernten Ländern) - Auch wegen Glauben (basically Meinungsverschiedenheiten) werden Kriege geführt. Unglaublich oder? (ich hab nicht das gefühl hier was erklären zu müssen.)\n'
+    },
+    style: {width: '120px', height: '120px'}
+  },
+  {
+    id: 'meta',
+    type: 'worldPeace',
+    position: {x: 810, y: 350},
+    data: {
+      label: 'Bias Actor: Meta, Facebook, WhatsApp, Instagram',
+      description:
+        'Die Firma "Meta" unter Mark Zuckerberg besitzt u.a. Facebook, WhatsApp und Instagram'
+        + 'Wie Meta die Politik beeinflusst:'
+        + '- 2026-10 // Meta sperrt Instagram Account der "No Kings" Proteste in der USA welche sich gegen Trumps Politik aussprechen'
+    },
+    style: {width: '120px', height: '120px'}
+  },
+  {
+    id: 'petitions',
+    type: 'worldPeace',
+    position: {x: 1130, y: 640},
+    data: {
+      label: 'Petitionen',
+      description:
+        'Petitionen sind ein Weg, deine politischen und rechtlichen Überzeugungen und Forderungen in Angriff zu nehmen.\n\n'
+        + 'Petitionen haben folgendes Ziel:\n'
+        + '- Schritt 1: Definiere deine Überzeugungen und Forderungen gründlich aus. Prüfe ob deine Überzeugung gegenüber anderer Meinungen Kraft behält. Prüfe ob deine Forderungen realistisch und umsetzbar sind. (Dabei können dir auch andere Menschen helfen)\n'
+        + '- Schritt 2: Sammle Unterschriften - Mache sichtbar wie viele Menschen hinter deiner Überzeugung und Forderung stehen.\n'
+        + '- Schritt 3: (Empfohlen) Erstelle eine(n) sozialen Kanal/Platform für Menschen, sich über die Petition zusammenzuschließen, zu kommunizieren und sich zu organisieren. Das ist viel Nachhaltiger als eine Unterschriftenplatform allein.\n'
+        + '- Schritt 4: Dranbleiben und geduldig sein. Aktivismus ist ein Kampf der Ausdauer und der klaren Kommunikation. Logik wird immer die Illusion der Blockierer schlagen, auch wenn es lange dauert. Mit eurem Lärm gegen ihren Lärm. Denn wer leise brüllt, wird übertönt werden.\n'
+        + '- Glück oder Scheitern - Sollte die Petition nicht den gewünschten Effekt erzielen gilt es: Sammelt euch, organisiert euch und reevaluiert euren Aktivismus. Erstellt ein neues Konzept und startet erneut. Gebt nicht auf! Viele Veränderungen enstehen erst, mit mehrfachen Nachdruck.\n'
     },
     style: {width: '120px', height: '120px'}
   },
@@ -170,7 +302,7 @@ export const worldPeaceNodes = [
     type: 'worldPeace',
     position: {x: 1830, y: 840},
     data: {
-      label: 'Vermögensdeckel',
+      label: 'Vermögens-deckel',
       description:
         'z.B.: Max. 500 Mil. pro Person, inkl. Immobilien usw.'
     },

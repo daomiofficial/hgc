@@ -16,11 +16,11 @@
     "settings": {
       "button": {
         "resetData": {
-          "title": "Einstellungen zurücksetzen (Achtung!)",
+          "title": "Daten zurücksetzen (Achtung!)",
           "tooltip": "Verwende dies, wenn du deine Daten zurücksetzen willst. (Alle Daten werden gelöscht!)"
         },
         "resetSettings": {
-          "title": "Daten zurücksetzen (Achtung!)",
+          "title": "Einstellungen zurücksetzen (Achtung!)",
           "tooltip": "Verwende dies, wenn du die Einstellungen auf Standard zurücksetzen willst!"
         }
       },

@@ -128,13 +128,17 @@
       ref="vueFlow"
       :zoom-on-pinch="false"
       @wheel.capture="handlePinchZoom"
-      :nodes="nodes"
+      :nodes="flowNodes"
       :edges="edges"
       :node-types="nodeTypes"
       :edge-types="edgeTypes"
       fit-view-on-init
       :min-zoom="0.1"
       :max-zoom="8"
+      :only-render-visible-elements="!renderAllNodes"
+      :select-nodes-on-drag="false"
+      :elevate-nodes-on-select="false"
+      :elevate-edges-on-select="false"
       @node-click="handleNodeClick"
       @pane-click="onPaneClick"
       @nodes-change="handleNodesChange"
@@ -149,7 +153,10 @@
       v-if="selectedNode"
       class="skill-detail-panel"
       :class="[
-        `skill-detail-panel--rarity-${selectedNode.data.rarity}`,
+        isHeaderNode
+          ? 'skill-detail-panel--header-node'
+          : `skill-detail-panel--rarity-${selectedNode.data.rarity}`,
+        {'skill-detail-panel--mastered': !isHeaderNode && selectedNode.data.state === 'mastered'},
         {'skill-detail-panel--mobile-dragging': isMobileSheetDragging}]"
       :style="{'--mobile-sheet-height': `${mobileSheetHeight}vh`}"
     >
@@ -172,7 +179,10 @@
 
       <!-- HEADER -->
       <div class="skill-detail-panel__header">
-        <div class="skill-detail-panel__icon">
+        <div
+          v-if="selectedNode.data.icon"
+          class="skill-detail-panel__icon"
+        >
           {{ selectedNode.data.icon }}
         </div>
 
@@ -194,8 +204,39 @@
 
       <!-- INHALTE -->
       <div class="skill-detail-panel__scroll">
-        <!-- VIEW MODE -->
-        <template v-if="!detailEditMode">
+
+        <!-- HEADER NODE: ONLY TITLE -->
+        <template v-if="isHeaderNode">
+
+          <!-- VIEW MODE -->
+          <div
+            v-if="!detailEditMode"
+            class="skill-detail-panel__description"
+          >
+            Abschnitts-Header. Keine Werte, keine Inhalte – nur ein Titel.
+          </div>
+
+          <!-- EDIT MODE -->
+          <div
+            v-else
+            class="skill-detail-panel__field"
+          >
+            <label>Titel</label>
+
+            <input
+              :value="selectedNode.data.title"
+              type="text"
+              @input="updateSkill('title', $event.target.value)"
+            />
+          </div>
+
+        </template>
+
+        <!-- SKILL NODE -->
+        <template v-else>
+
+          <!-- VIEW MODE -->
+          <template v-if="!detailEditMode">
 
           <!-- DESCRIPTION -->
           <div class="skill-detail-panel__description">
@@ -251,7 +292,7 @@
                 :aria-label="`Mastery um ${step} reduzieren`"
                 class="toolbar-btn"
                 style="width: 35.17px; height: 35.17px; font-size: 10px"
-                :disable="selectedNode.data.mastery <= 0"
+                :disable="!canEditMastery || selectedNode.data.mastery <= 0"
                 @click="changeMastery(-step)"
               />
 
@@ -261,7 +302,7 @@
                 icon="remove"
                 aria-label="Mastery um 1 reduzieren"
                 class="toolbar-btn"
-                :disable="selectedNode.data.mastery <= 0"
+                :disable="!canEditMastery || selectedNode.data.mastery <= 0"
                 @click="changeMastery(-1)"
               />
 
@@ -271,7 +312,7 @@
                 icon="add"
                 aria-label="Mastery um 1 erhöhen"
                 class="toolbar-btn"
-                :disable="selectedNode.data.mastery >= 1000"
+                :disable="!canEditMastery || selectedNode.data.mastery >= 1000"
                 @click="changeMastery(1)"
               />
 
@@ -285,7 +326,7 @@
                 :aria-label="`Mastery um ${step} erhöhen`"
                 class="toolbar-btn"
                 style="width: 35.17px; height: 35.17px; font-size: 10px"
-                :disable="selectedNode.data.mastery >= 1000"
+                :disable="!canEditMastery || selectedNode.data.mastery >= 1000"
                 @click="changeMastery(step)"
               />
             </div>
@@ -371,7 +412,7 @@
               v-for="block in selectedNode.data.content"
               :key="block.id"
               class="skill-detail-panel__content-block"
-              :class="{'skill-detail-panel__content-block--video': block.type === 'youtube'}"
+              :class="{'skill-detail-panel__content-block--video': block.type === 'youtube' || block.type === 'video'}"
             >
 
               <!-- TEXT -->
@@ -382,24 +423,106 @@
                 {{ block.content }}
               </div>
 
-              <!-- YOUTUBE -->
+              <!-- VIDEO / YOUTUBE -->
               <div
-                v-if="block.type === 'youtube' && block.youtubeId"
+                v-if="(block.type === 'youtube' || block.type === 'video') && (block.videoId || block.youtubeId)"
                 class="skill-detail-panel__video"
               >
                 <!-- THUMBNAIL -->
-                <VideoThumbnail
+                <div
                   v-if="activeSkillVideoId !== block.id"
-                  :video="resolveSkillVideo(block.youtubeId)"
-                  @play="openSkillVideo(block.id)"
-                />
+                  class="skill-detail-panel__video-wrapper"
+                >
+                  <VideoThumbnail
+                    :video="resolveSkillVideo(block.videoId || block.youtubeId)"
+                    @play="openSkillVideo(block.id)"
+                  />
+
+                  <div class="skill-detail-panel__video-overlay-actions row items-center q-gutter-xs">
+                    <q-icon
+                      v-if="videoLibraryStore.isLocalVideoAvailable(resolveSkillVideo(block.videoId || block.youtubeId))"
+                      class="text-primary skill-video-offline-icon"
+                      name="o_offline_pin"
+                      size="18px"
+                    >
+                      <q-tooltip>Offline verfügbar</q-tooltip>
+                    </q-icon>
+
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      icon="more_vert"
+                      class="skill-video-more-btn"
+                      @click.stop
+                      @pointerdown.stop
+                    >
+                      <q-menu anchor="bottom right" self="top right">
+                        <q-list dense style="min-width: 160px">
+                          <q-item
+                            clickable
+                            v-close-popup
+                            @click.stop="trackSkillVideo(resolveSkillVideo(block.videoId || block.youtubeId))"
+                          >
+                            <q-item-section avatar>
+                              <q-icon name="fitness_center" />
+                            </q-item-section>
+                            <q-item-section>
+                              Track video
+                            </q-item-section>
+                          </q-item>
+                        </q-list>
+                      </q-menu>
+                    </q-btn>
+                  </div>
+                </div>
 
                 <!-- ACTIVE PLAYER -->
                 <VideoPlayer
                   v-else
-                  :video="resolveSkillVideo(block.youtubeId)"
+                  :video="resolveSkillVideo(block.videoId || block.youtubeId)"
                   :autoplay="false"
-                />
+                >
+                  <template #top-right>
+                    <div class="row items-center q-gutter-xs">
+                      <q-icon
+                        v-if="videoLibraryStore.isLocalVideoAvailable(resolveSkillVideo(block.videoId || block.youtubeId))"
+                        class="text-primary skill-video-offline-icon"
+                        name="o_offline_pin"
+                        size="18px"
+                      >
+                        <q-tooltip>Offline verfügbar</q-tooltip>
+                      </q-icon>
+
+                      <q-btn
+                        flat
+                        round
+                        dense
+                        icon="more_vert"
+                        class="skill-video-more-btn"
+                        @click.stop
+                        @pointerdown.stop
+                      >
+                        <q-menu anchor="bottom right" self="top right">
+                          <q-list dense style="min-width: 160px">
+                            <q-item
+                              clickable
+                              v-close-popup
+                              @click.stop="trackSkillVideo(resolveSkillVideo(block.videoId || block.youtubeId))"
+                            >
+                              <q-item-section avatar>
+                                <q-icon name="fitness_center" />
+                              </q-item-section>
+                              <q-item-section>
+                                Track video
+                              </q-item-section>
+                            </q-item>
+                          </q-list>
+                        </q-menu>
+                      </q-btn>
+                    </div>
+                  </template>
+                </VideoPlayer>
               </div>
 
             </div>
@@ -542,6 +665,8 @@
           </div>
 
         </template>
+
+        </template>
       </div>
     </div>
 
@@ -568,6 +693,7 @@ import {Controls} from '@vue-flow/controls'
 import dagre from '@dagrejs/dagre'
 
 import SkillNode from '@/components/skilltree/SkillNode.vue'
+import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
 import SkillEdge from '@/components/skilltree/SkillEdge.vue'
 import SkillContentSettings from '@/components/skilltree/SkillContentSettings.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
@@ -587,12 +713,20 @@ import {
   calisthenicsSkills,
   calisthenicsVersion
 } from "@/data/skilltree/calisthenics";
+import {
+  strengthConnections,
+  strengthSkills,
+  strengthVersion
+} from "@/data/skilltree/strength";
 
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 
 import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
+import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics';
+import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
 import {extractYouTubeId} from '@/utils/youtube'
+import {Notify} from 'quasar'
 // endregion
 
 // region VARIABLES
@@ -601,6 +735,7 @@ import {extractYouTubeId} from '@/utils/youtube'
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
 const videoLibraryStore = useStoreVideoLibrary()
+const workoutStatisticsStore = useStoreWorkoutStatistics()
 
 // SKILL TREES
 const activeSkillTreeId = computed({
@@ -647,12 +782,21 @@ const skillTrees = {
     version: martialArtsVersion,
     skills: martialArtsSkills,
     connections: martialArtsConnections
+  },
+
+  strength: {
+    title: 'Strength',
+    version: strengthVersion,
+    skills: strengthSkills,
+    connections: strengthConnections
   }
 }
 
 // DESIGN SETTINGS
 const skillTreeDesigns = {
-  simple: {
+  // WICHTIG: Der Key muss dem `id`-Wert (= gespeicherter store-Wert) entsprechen,
+  // sonst liefert `skillTreeDesigns[store.design]` undefined.
+  modern: {
     id: 'modern',
     name: 'Modern',
     masteryStyle: 'standard',
@@ -696,7 +840,28 @@ const edges = ref([])
 
 // VUE FLOW
 const vueFlow = ref(null)
-const {getViewport, setViewport} = useVueFlow()
+const {getViewport, setViewport, onNodesInitialized} = useVueFlow()
+
+// NODE-POSITIONEN
+//
+// Unsere Node-Position ist der MITTELPUNKT des Nodes.
+// Vue Flow erwartet jedoch die obere linke Ecke.
+//
+// Deshalb rechnen wir beim Rendern Mittelpunkt → Ecke (flowNodes)
+// und beim Draggen Ecke → Mittelpunkt zurück (handleNodesChange).
+//
+// nodeDimensions hält die tatsächlich von Vue Flow gemessenen
+// Node-Größen. Vor der ersten Messung nutzen wir DEFAULT_NODE_SIZE.
+const nodeDimensions = ref({})
+
+const DEFAULT_NODE_SIZE = {
+  width: 200,
+  height: 150
+}
+
+// Maximale Mastery eines Skills (= 100 %). Ab hier wird ein aktiver Skill
+// automatisch gemeistert.
+const MASTERY_MAX = 1000
 
 const minZoom = 0.1
 const maxZoom = 8
@@ -715,17 +880,27 @@ let mobileSheetStartHeight = 55
 const mobileSheetSnapPoints = [25, 55, 90]
 
 // NODE / EDGE TYPES
+// Fallback: Ein veralteter/ unbekannter design-Wert im Store darf das
+// Node-Rendering nicht crashen (design.masteryStyle → undefined).
+function resolveDesign() {
+  return (
+    skillTreeDesigns[skillTreeSettingsStore.design] ||
+    skillTreeDesigns.arcane
+  )
+}
+
 function SkillNodeWithDesign(props) {
   return h(SkillNode, {
     ...props,
-    design: skillTreeDesigns[skillTreeSettingsStore.design],
+    design: resolveDesign(),
     masteryShine: skillTreeSettingsStore.masteryShine,
     onSkillOrbClick: () => toggleSkill(props.data.id)
   })
 }
 
 const nodeTypes = {
-  skill: SkillNodeWithDesign
+  skill: SkillNodeWithDesign,
+  header: markRaw(SkillHeaderNode)
 }
 
 const edgeTypes = {
@@ -748,6 +923,18 @@ const rarityLabel = computed(() => {
   return labels[selectedNode.value?.data.rarity] || ''
 })
 
+const isHeaderNode = computed(() => {
+  return selectedNode.value?.type === 'header'
+})
+
+// Mastery darf nur bei aktiven oder gemeisterten Skills geändert werden.
+// Einmal gesetzte Werte bleiben erhalten, auch wenn ein Skill nicht aktiv ist.
+const canEditMastery = computed(() => {
+  return ['active', 'mastered'].includes(
+    selectedNode.value?.data.state
+  )
+})
+
 const stateLabel = computed(() => {
   const labels = {
     locked: 'Gesperrt',
@@ -759,9 +946,48 @@ const stateLabel = computed(() => {
   return labels[selectedNode.value?.data.state] || ''
 })
 
+// Bei einem Design-Wechsel kurzzeitig ALLE Nodes rendern, damit auch die
+// außerhalb des Viewports neu vermessen werden (nodeDimensions) und danach
+// korrekt positioniert sind. Danach wieder Viewport-Culling aktivieren.
+const renderAllNodes = ref(false)
+
+// Vue-Flow-Nodes: Mittelpunkt (unsere Position) → obere linke Ecke.
+const flowNodes = computed(() => {
+  return nodes.value.map(node => {
+    const size = nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
+
+    return {
+      ...node,
+      position: {
+        x: node.position.x - size.width / 2,
+        y: node.position.y - size.height / 2
+      }
+    }
+  })
+})
+
 // endregion
 
 // region LIFECYCLE HOOKS
+
+// Gemessene Node-Größen übernehmen, sobald Vue Flow die Nodes initialisiert
+// hat. Das korrigiert die anfängliche Positionierung (DEFAULT_NODE_SIZE).
+onNodesInitialized(initializedNodes => {
+  const sizes = {
+    ...nodeDimensions.value
+  }
+
+  initializedNodes.forEach(node => {
+    if (node.dimensions) {
+      sizes[node.id] = {
+        width: node.dimensions.width,
+        height: node.dimensions.height
+      }
+    }
+  })
+
+  nodeDimensions.value = sizes
+})
 
 onMounted(() => {
   isHydrating.value = true
@@ -797,6 +1023,26 @@ watch(
   }
 )
 
+// Design-Wechsel: Ein anderes Design verändert die Node-Größen (Border,
+// Ornamente, Verläufe). Mit Viewport-Culling (onlyRenderVisibleElements)
+// wären die Nodes außerhalb des Sichtbereichs nicht gemountet und würden
+// mit veralteten Maßen positioniert. Deshalb beim Wechsel kurzzeitig alle
+// Nodes rendern, neu vermessen lassen und dann wieder culling aktivieren.
+let designRenderTimer = null
+
+watch(
+  () => skillTreeSettingsStore.design,
+  () => {
+    renderAllNodes.value = true
+
+    clearTimeout(designRenderTimer)
+
+    designRenderTimer = setTimeout(() => {
+      renderAllNodes.value = false
+    }, 600)
+  }
+)
+
 // endregion
 
 // region FUNCTIONS
@@ -815,12 +1061,14 @@ function loadSkillTree(skillTreeId) {
   if (savedState) {
     nodes.value = JSON.parse(JSON.stringify(savedState.nodes))
     edges.value = JSON.parse(JSON.stringify(savedState.edges))
-
-    return
+  } else {
+    nodes.value = createNodes(skillTree.skills)
+    edges.value = createEdges(skillTree.connections)
   }
 
-  nodes.value = createNodes(skillTree.skills)
-  edges.value = createEdges(skillTree.connections)
+  // States mit den Prerequisites abgleichen, damit migrierte oder
+  // unter älteren Regeln entstandene Stände sofort konsistent sind.
+  updateSkillAvailability()
 }
 
 function saveSkillTree() {
@@ -969,6 +1217,12 @@ function updateSkill(property, value) {
     }
   })
 
+  // Mastery/State können die Verfügbarkeit bzw. die Meisterung verändern
+  // (z. B. aktiver Skill erreicht 100% Mastery → gemeistert).
+  if (['mastery', 'state'].includes(property)) {
+    updateSkillAvailability()
+  }
+
   selectedNode.value = nodes.value.find(
     node => node.id === selectedId
   )
@@ -980,9 +1234,47 @@ function updateSkill(property, value) {
 
 function handleNodesChange(changes) {
   changes.forEach(change => {
+    // Geänderte Node-Größe übernehmen (z. B. nach Titel-/Content-Änderung).
+    // Der Mittelpunkt bleibt dabei unverändert; flowNodes positioniert neu.
+    if (change.type === 'dimensions' && change.dimensions) {
+      const current = nodeDimensions.value[change.id]
+
+      if (
+        current &&
+        current.width === change.dimensions.width &&
+        current.height === change.dimensions.height
+      ) {
+        return
+      }
+
+      nodeDimensions.value = {
+        ...nodeDimensions.value,
+        [change.id]: {
+          width: change.dimensions.width,
+          height: change.dimensions.height
+        }
+      }
+
+      // Während eines Design-Wechsels (alle Nodes gerendert) den Culling-
+      // Timer zurücksetzen, damit erst nach der letzten Messung wieder
+      // gecullt wird.
+      if (renderAllNodes.value) {
+        clearTimeout(designRenderTimer)
+
+        designRenderTimer = setTimeout(() => {
+          renderAllNodes.value = false
+        }, 300)
+      }
+
+      return
+    }
+
     if (change.type !== 'position' || !change.position) {
       return
     }
+
+    // Vue Flow liefert die obere linke Ecke – wir speichern den Mittelpunkt.
+    const size = nodeDimensions.value[change.id] || DEFAULT_NODE_SIZE
 
     nodes.value = nodes.value.map(node => {
       if (node.id !== change.id) {
@@ -991,7 +1283,10 @@ function handleNodesChange(changes) {
 
       return {
         ...node,
-        position: change.position
+        position: {
+          x: change.position.x + size.width / 2,
+          y: change.position.y + size.height / 2
+        }
       }
     })
   })
@@ -1014,10 +1309,16 @@ function handleConnect(connection) {
 
 // Mastery in 5er-Schritten direkt im View-Mode ändern
 function changeMastery(amount) {
-  if (!selectedNode.value) return
+  if (!selectedNode.value || !canEditMastery.value) {
+    return
+  }
 
   const current = Number(selectedNode.value.data.mastery) || 0
-  const next = Math.max(0, Math.min(1000, current + amount))
+
+  const next = Math.max(
+    0,
+    Math.min(MASTERY_MAX, current + amount)
+  )
 
   updateSkill('mastery', next)
 }
@@ -1047,9 +1348,11 @@ function layoutNodes() {
   })
 
   nodes.value.forEach(node => {
+    const size = nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
+
     graph.setNode(node.id, {
-      width: 180,
-      height: 180
+      width: size.width,
+      height: size.height
     })
   })
 
@@ -1070,11 +1373,12 @@ function layoutNodes() {
     nodes.value.map(node => {
       const position = graph.node(node.id)
 
+      // Dagre liefert bereits den Mittelpunkt – genau unsere Semantik.
       return [
         node.id,
         {
-          x: position.x - 90,
-          y: position.y - 90
+          x: position.x,
+          y: position.y
         }
       ]
     })
@@ -1135,43 +1439,81 @@ function openSkillVideo(videoId) {
   activeSkillVideoId.value = videoId
 }
 
-function resolveSkillVideo(youtubeId) {
-  if (!youtubeId) {
-    return {
-      youtubeId
-    }
+function resolveSkillVideo(idOrBlock) {
+  if (!idOrBlock) {
+    return null
   }
 
-  const normalizedYoutubeId = extractYouTubeId(
-    youtubeId
-  )
+  const videoKey = typeof idOrBlock === 'object'
+    ? (idOrBlock.videoId || idOrBlock.youtubeId || idOrBlock.id)
+    : idOrBlock
 
-  if (!normalizedYoutubeId) {
-    return {
-      youtubeId
-    }
+  if (!videoKey) {
+    return null
   }
 
-  const libraryVideo = videoLibraryStore.videos.find(
-    video => {
-      const libraryYoutubeId = extractYouTubeId(
-        video.youtubeId
-      )
-
-      return libraryYoutubeId === normalizedYoutubeId
-    }
+  // 1. Suche nach Video-ID (UUID) im VideoLibrary Store
+  let libraryVideo = videoLibraryStore.videos.find(
+    video => video.id === videoKey
   )
 
+  // 2. Fallback: Suche in statischer dataVideoLibrary
   if (!libraryVideo) {
-    return {
-      youtubeId
+    libraryVideo = dataVideoLibrary.find(
+      video => video.id === videoKey
+    )
+  }
+
+  // 3. Fallback: Suche nach YouTube-ID / extrahierter ID im Store oder Datensatz
+  if (!libraryVideo) {
+    const normalizedYoutubeId = extractYouTubeId(videoKey)
+    if (normalizedYoutubeId) {
+      libraryVideo = videoLibraryStore.videos.find(video => {
+        return extractYouTubeId(video.youtubeId) === normalizedYoutubeId
+      }) || dataVideoLibrary.find(video => {
+        return extractYouTubeId(video.youtubeId) === normalizedYoutubeId
+      })
     }
   }
 
-  return {
-    ...libraryVideo,
-    youtubeId
+  if (libraryVideo) {
+    return {
+      ...libraryVideo,
+      youtubeId: libraryVideo.youtubeId || extractYouTubeId(videoKey) || videoKey
+    }
   }
+
+  console.warn(
+    `[Skilltree] Video nicht in der Video-Library gefunden: ${videoKey}`
+  )
+
+  const extracted = extractYouTubeId(videoKey)
+  if (extracted) {
+    return {
+      id: videoKey,
+      youtubeId: extracted
+    }
+  }
+
+  return null
+}
+
+function trackSkillVideo(video) {
+  if (!video) {
+    Notify.create({
+      type: 'warning',
+      message: 'Kein Video zum Tracken gefunden.'
+    })
+    return
+  }
+
+  workoutStatisticsStore.trackVideo(video)
+
+  const videoTitle = video.name && video.name !== '-' ? video.name : (video.originalTitle && video.originalTitle !== '-' ? video.originalTitle : 'Video')
+  Notify.create({
+    type: 'positive',
+    message: `${videoTitle} getrackt.`
+  })
 }
 
 // endregion
@@ -1289,7 +1631,8 @@ function refreshSelectedNode() {
 function createNodes(skills) {
   return skills.map(skill => ({
     id: skill.id,
-    type: 'skill',
+    // Seed-Einträge mit type: 'header' werden als Header-Node angelegt.
+    type: skill.type === 'header' ? 'header' : 'skill',
     position: {
       ...skill.position
     },
@@ -1346,6 +1689,11 @@ function areSkillPrerequisitesActive(nodeId) {
       node => node.id === edge.source
     )
 
+    // HEADER: transparent – zählen seine eigenen Prerequisites.
+    if (prerequisiteNode?.type === 'header') {
+      return areSkillPrerequisitesActive(prerequisiteNode.id)
+    }
+
     return ['active', 'mastered'].includes(
       prerequisiteNode?.data.state
     )
@@ -1354,8 +1702,42 @@ function areSkillPrerequisitesActive(nodeId) {
 
 function updateSkillAvailability() {
   nodes.value = nodes.value.map(node => {
-    // Active and mastered skills are never changed automatically.
-    if (['active', 'mastered'].includes(node.data.state)) {
+    // Header haben keinen Fortschritt, werden aber – wie Skills – als
+    // "disabled" markiert, wenn ihre eigenen Voraussetzungen (transparent
+    // durch Header hindurch) nicht erfüllt sind.
+    if (node.type === 'header') {
+      return {
+        ...node,
+        data: {
+          ...node.data,
+          state: areSkillPrerequisitesActive(node.id)
+            ? 'available'
+            : 'locked'
+        }
+      }
+    }
+
+    // Einmal gemeistert bleibt gemeistert (Meilenstein, endgültig).
+    if (node.data.state === 'mastered') {
+      return node
+    }
+
+    // Aus aktiven Skills mit voller Mastery werden gemeisterte Skills.
+    if (
+      node.data.state === 'active' &&
+      Number(node.data.mastery) >= MASTERY_MAX
+    ) {
+      return {
+        ...node,
+        data: {
+          ...node.data,
+          state: 'mastered'
+        }
+      }
+    }
+
+    // Active Skills werden nie automatisch zurückgesetzt.
+    if (node.data.state === 'active') {
       return node
     }
 
@@ -1383,6 +1765,11 @@ function canDeactivateSkill(nodeId) {
     const dependentNode = nodes.value.find(
       node => node.id === edge.target
     )
+
+    // HEADER: selbst nie aktiv – schau weiter nach unten.
+    if (dependentNode?.type === 'header') {
+      return !canDeactivateSkill(dependentNode.id)
+    }
 
     return ['active', 'mastered'].includes(
       dependentNode?.data.state
@@ -1846,12 +2233,14 @@ body.body--dark .skill-detail-panel {
 }
 
 .skill-detail-panel__rarity {
-  color: var(--skill-detail-rarity-color);
+  // Rarity-Text behält immer seine Rarity-Farbe – auch bei "mastered",
+  // wo Rahmen/Glow des Panels auf Gold wechseln.
+  color: var(--skill-detail-rarity-label-color, var(--skill-detail-rarity-color));
 
   font-weight: 700;
   text-transform: uppercase;
 
-  text-shadow: var(--skill-detail-glow);
+  text-shadow: var(--skill-detail-rarity-label-glow, var(--skill-detail-glow));
 }
 
 .skill-detail-panel__status {
@@ -2073,6 +2462,7 @@ body.body--dark .skill-detail-panel {
   --skill-node-color-rare: #3b82f6;
   --skill-node-color-epic: #a855f7;
   --skill-node-color-legendary: #f97316;
+  --skill-node-color-mastered: #f6c453;
 
   --skill-node-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
 
@@ -2085,6 +2475,9 @@ body.body--dark .skill-detail-panel {
   --skill-node-glow-epic: 0 0 14px rgba(168, 85, 247, 0.65);
 
   --skill-node-glow-legendary: 0 0 16px rgba(249, 115, 22, 0.75);
+
+  --skill-node-glow-mastered: 0 0 16px rgba(246, 196, 83, 0.8);
+  --skill-node-glow-mastered-strong: 0 0 20px rgba(255, 216, 115, 0.9);
 
   // DECORATION
 
@@ -2121,6 +2514,9 @@ body.body--dark .skill-detail-panel {
   --skill-node-glow-epic: 0 0 12px rgba(168, 85, 247, 0.7);
 
   --skill-node-glow-legendary: 0 0 15px rgba(249, 115, 22, 0.8);
+
+  --skill-node-glow-mastered: 0 0 15px rgba(246, 196, 83, 0.85);
+  --skill-node-glow-mastered-strong: 0 0 18px rgba(255, 216, 115, 0.95);
 
   // DECORATION
 
@@ -2163,6 +2559,9 @@ body.body--dark .skill-detail-panel {
 
   --skill-node-glow-legendary: 0 0 20px rgba(249, 115, 22, 0.7);
 
+  --skill-node-glow-mastered: 0 0 20px rgba(246, 196, 83, 0.75);
+  --skill-node-glow-mastered-strong: 0 0 23px rgba(255, 216, 115, 0.85);
+
   // DECORATION
   --skill-node-inner-border: inset 0px 0px 6px 2px rgba(120, 80, 30, 0.88);
 
@@ -2173,27 +2572,53 @@ body.body--dark .skill-detail-panel {
 
 .skill-detail-panel--rarity-common {
   --skill-detail-rarity-color: var(--skill-node-color-common);
+  --skill-detail-rarity-label-color: var(--skill-node-color-common);
+  --skill-detail-rarity-label-glow: var(--skill-node-glow-common);
   --skill-detail-glow: var(--skill-node-glow-common);
+}
+
+// HEADER NODE: NEUTRALE FARBE STATT RARITY
+.skill-detail-panel--header-node {
+  --skill-detail-rarity-color: #7C3AED;
+  --skill-detail-glow: 0 0 10px rgba(124, 58, 237, 0.3);
 }
 
 .skill-detail-panel--rarity-uncommon {
   --skill-detail-rarity-color: var(--skill-node-color-uncommon);
+  --skill-detail-rarity-label-color: var(--skill-node-color-uncommon);
+  --skill-detail-rarity-label-glow: var(--skill-node-glow-uncommon);
   --skill-detail-glow: var(--skill-node-glow-uncommon);
 }
 
 .skill-detail-panel--rarity-rare {
   --skill-detail-rarity-color: var(--skill-node-color-rare);
+  --skill-detail-rarity-label-color: var(--skill-node-color-rare);
+  --skill-detail-rarity-label-glow: var(--skill-node-glow-rare);
   --skill-detail-glow: var(--skill-node-glow-rare);
 }
 
 .skill-detail-panel--rarity-epic {
   --skill-detail-rarity-color: var(--skill-node-color-epic);
+  --skill-detail-rarity-label-color: var(--skill-node-color-epic);
+  --skill-detail-rarity-label-glow: var(--skill-node-glow-epic);
   --skill-detail-glow: var(--skill-node-glow-epic);
 }
 
 .skill-detail-panel--rarity-legendary {
   --skill-detail-rarity-color: var(--skill-node-color-legendary);
+  --skill-detail-rarity-label-color: var(--skill-node-color-legendary);
+  --skill-detail-rarity-label-glow: var(--skill-node-glow-legendary);
   --skill-detail-glow: var(--skill-node-glow-legendary);
+}
+
+.skill-detail-panel--mastered {
+  --skill-detail-rarity-color: var(--skill-node-color-mastered);
+  --skill-detail-glow: var(--skill-node-glow-mastered);
+}
+
+.skill-detail-panel--header-node {
+  --skill-detail-rarity-color: #7C3AED;
+  --skill-detail-glow: 0 0 10px rgba(124, 58, 237, 0.3);
 }
 
 // MASTERY
@@ -2253,6 +2678,48 @@ body.body--dark .skill-detail-panel {
 
   to {
     left: 100%;
+  }
+}
+
+// VIDEO BLOCKS & OVERLAY
+.skill-detail-panel__video {
+  position: relative;
+  width: 100%;
+}
+
+.skill-detail-panel__video-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.skill-detail-panel__video-overlay-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+}
+
+.skill-video-offline-icon {
+  color: var(--q-primary);
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  padding: 4px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.skill-video-more-btn {
+  color: white;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  font-size: 12px;
+  transition: background 0.2s ease, transform 0.2s ease;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.85);
+    transform: scale(1.08);
   }
 }
 </style>

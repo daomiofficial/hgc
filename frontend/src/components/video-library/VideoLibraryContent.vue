@@ -122,12 +122,12 @@
 
               <!-- OFFLINE BADGE / ICON -->
               <q-badge
-                v-if="video.localFilePath && !$q.screen.lt.sm"
+                v-if="isLocalVideoAvailable(video) && !$q.screen.lt.sm"
                 :class="video.youtubeId === activeVideoId ? 'background-blue' : 'background-red'"
                 label="Local"
               />
               <q-icon
-                v-if="video.localFilePath && $q.screen.lt.sm"
+                v-if="isLocalVideoAvailable(video) && $q.screen.lt.sm"
                 :class="video.youtubeId === activeVideoId ? 'offline-icon-active' : 'text-primary'"
                 name="o_offline_pin"
                 size="12px"
@@ -422,12 +422,11 @@ import {
   saveDirectoryHandle,
   loadDirectoryHandle,
   verifyDirectoryPermission,
-  getVideoFiles,
   requestDirectoryPermission,
+  getVideoFiles,
   createVideoFileIndex,
-  findMatchingVideoFile,
+  findMatchingVideoFile
 } from '@/utils/localFileSystem'
-import {matchVideoToLocalFile} from '@/utils/videoMatching'
 import {formatDuration, formatDurationInput, parseDuration} from '@/utils/timeUtils'
 
 import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
@@ -480,6 +479,13 @@ const videoLibrary = computed(() => {
         (youtubeId != null && id === youtubeId)
       )
     })
+  }
+
+  // LOCAL VIDEOS ONLY
+  if (storeVideoLibrary.localVideosOnly) {
+    videos = videos.filter(video =>
+      Boolean(video.localFilePath)
+    )
   }
 
   // TYPE
@@ -642,7 +648,8 @@ onMounted(async () => {
 
   if (hasPermission) {
     needsDirectoryPermission.value = false
-    await scanLocalVideos(directoryHandle)
+    await storeVideoLibrary.autoMatchLocalFiles(directoryHandle)
+    await refreshLocalAvailability()
     return
   }
 
@@ -654,7 +661,8 @@ onMounted(async () => {
 
     if (requested) {
       needsDirectoryPermission.value = false
-      await scanLocalVideos(directoryHandle)
+      await storeVideoLibrary.autoMatchLocalFiles(directoryHandle)
+      await refreshLocalAvailability()
       return
     }
   } catch (error) {
@@ -664,46 +672,14 @@ onMounted(async () => {
     )
   }
 
+  await refreshLocalAvailability()
+
   // Android / other user-activation-restricted context
   needsDirectoryPermission.value = true
 })
 // endregion
 
 // region FUNCTIONS
-// Scans the connected folder and updates automatic local video matches.
-async function scanLocalVideos(directoryHandle) {
-  const videoFiles = await getVideoFiles(directoryHandle)
-
-  for (const video of storeVideoLibrary.videos) {
-    if (video.localFileMatchType === 'manual') {
-      continue
-    }
-
-    const match = videoFiles
-    .map(localFile =>
-      matchVideoToLocalFile(video, localFile)
-    )
-    .filter(Boolean)
-    .reduce(
-      (best, current) =>
-        !best || current.score > best.score
-          ? current
-          : best,
-      null
-    )
-
-    if (!match || match.score < 80) {
-      continue
-    }
-
-    storeVideoLibrary.setLocalFile(
-      video.id,
-      match.file.path,
-      'automatic'
-    )
-  }
-}
-
 function selectVideo(video) {
   emit('select-video', video)
 }
@@ -758,7 +734,8 @@ async function connectLocalFolder() {
     savedDirectoryHandle.value = directoryHandle
     needsDirectoryPermission.value = false
 
-    await scanLocalVideos(directoryHandle)
+    await storeVideoLibrary.autoMatchLocalFiles(directoryHandle)
+    await refreshLocalAvailability()
 
     Notify.create({
       type: 'positive',
@@ -796,9 +773,10 @@ async function reconnectLocalFolder() {
 
     needsDirectoryPermission.value = false
 
-    await scanLocalVideos(
+    await storeVideoLibrary.autoMatchLocalFiles(
       savedDirectoryHandle.value
     )
+    await refreshLocalAvailability()
 
     Notify.create({
       type: 'positive',
@@ -1004,6 +982,14 @@ function saveVideo() {
   }
 
   closeVideoDialog()
+}
+
+function isLocalVideoAvailable(video) {
+  return storeVideoLibrary.isLocalVideoAvailable(video)
+}
+
+async function refreshLocalAvailability() {
+  await storeVideoLibrary.refreshLocalAvailability(savedDirectoryHandle.value || null)
 }
 
 // endregion

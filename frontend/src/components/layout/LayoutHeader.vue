@@ -19,6 +19,8 @@
       <q-space/>
 
       <!-- right -->
+      <MusicPlayerButton/>
+
       <ToggleDarkMode/>
 
       <!-- SETTINGS -->
@@ -32,12 +34,13 @@
 import {onMounted, onUnmounted, ref} from 'vue'
 import {useQuasar} from "quasar";
 
+import {useStoreConfig} from '@/stores/storeConfig'
+
 import ButtonLayoutMenu from '@/components/button/ButtonLayoutMenu.vue'
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import LayoutToolbar from '@/components/layout/LayoutToolbar.vue'
 import LayoutSettings from "@/components/layout/LayoutSettings.vue";
-
-import {useStoreConfig} from '@/stores/storeConfig'
+import MusicPlayerButton from "@/components/button/MusicPlayerButton.vue";
 // endregion
 
 // region VARIABLES

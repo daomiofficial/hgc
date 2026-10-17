@@ -99,21 +99,21 @@ export const ourProjectsData = [
         description: 'Check out my music on Youtube Music!',
         link: 'https://music.youtube.com/channel/UCXl8X20S0HaEYG0DQBmdPqQ'
       },
-      {
-        title: 'Daomi\'s Website',
-        description: 'Check out my website!',
-        link: 'https://www.daomi.info/'
-      },
+      // {
+      //   title: 'Daomi\'s Website',
+      //   description: 'Check out my website!',
+      //   link: 'https://www.daomi.info/'
+      // },
       {
         title: 'Instagram',
         description: 'Check out my Instagram channel for music promotions and moments!',
         link: 'https://www.instagram.com/daomi_music/'
       },
-      {
-        title: 'Website - The Real Life Game (Task Manager) (Experimental!)',
-        description: 'A video-game in real life!',
-        link: 'https://www.rlgo.info/'
-      }
+      // {
+      //   title: 'Website - The Real Life Game (Task Manager) (Experimental!)',
+      //   description: 'A video-game in real life!',
+      //   link: 'https://www.rlgo.info/'
+      // }
     ]
   }
 ]
@@ -221,21 +221,21 @@ export const ourProjectsDataDE = [
         description: 'Es würde mich freuen wenn du meine Musik hörst! Es gibt viele verschiedene Alben! Ich danke dir!',
         link: 'https://music.youtube.com/channel/UCXl8X20S0HaEYG0DQBmdPqQ'
       },
-      {
-        title: 'Daomi\'s Webseite',
-        description: 'Schau dir meine Webseite an!',
-        link: 'https://www.daomi.info/'
-      },
+      // {
+      //   title: 'Daomi\'s Webseite',
+      //   description: 'Schau dir meine Webseite an!',
+      //   link: 'https://www.daomi.info/'
+      // },
       {
         title: 'Instagram',
         description: 'Schau dir meinen Instagram Channel an!',
         link: 'https://www.instagram.com/daomi_music/'
       },
-      {
-        title: 'Webseite - Das Lebensspiel (Aufgabenplaner) (Experimentell!)',
-        description: 'Ein Videospiel im echten Leben! (Unfertige Version) (Am besten für temporäre Speicherung benutzt)',
-        link: 'https://www.rlgo.info/'
-      }
+      // {
+      //   title: 'Webseite - Das Lebensspiel (Aufgabenplaner) (Experimentell!)',
+      //   description: 'Ein Videospiel im echten Leben! (Unfertige Version) (Am besten für temporäre Speicherung benutzt)',
+      //   link: 'https://www.rlgo.info/'
+      // }
     ]
   }
 ]

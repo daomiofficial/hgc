@@ -3,7 +3,8 @@
     class="skill-node"
     :class="[
       `skill-node--${data.state}`,
-      `skill-node--rarity-${data.rarity}`
+      `skill-node--rarity-${data.rarity}`,
+      {'skill-node--arcane-mastery': design.masteryStyle === 'arcane'}
     ]"
     @click="handleClick"
   >
@@ -332,6 +333,12 @@
       {{ stateLabel }}
     </div>
 
+    <!-- GOLD EMBLEM WASH (mastered) -->
+    <div
+      v-if="data.state === 'mastered'"
+      class="skill-node__emblem"
+    />
+
     <Handle
       type="source"
       :position="Position.Bottom"
@@ -456,10 +463,15 @@ const stateLabel = computed(() => {
 .skill-node {
   position: relative;
 
+  // Rahmen-Akzent (Border, Ring, Ornamente). Bei "mastered" wird das
+  // auf Gold gesetzt – die Rarity-Farbe (--skill-node-rarity-color)
+  // bleibt erhalten, damit der Orb die Rarity weiter anzeigt.
+  --skill-node-frame-color: var(--skill-node-rarity-color);
+
   min-width: 160px;
   padding: 16px;
 
-  border: var(--skill-node-border-width) var(--skill-node-border-style) var(--skill-node-rarity-color);
+  border: var(--skill-node-border-width) var(--skill-node-border-style) var(--skill-node-frame-color);
 
   border-radius: var(--skill-node-radius);
 
@@ -502,15 +514,15 @@ const stateLabel = computed(() => {
 
     background: linear-gradient(
       90deg,
-      var(--skill-node-rarity-color),
+      var(--skill-node-frame-color),
       color-mix(
         in srgb,
-        var(--skill-node-rarity-color) 70%,
+        var(--skill-node-frame-color) 70%,
         white
       )
     );
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 0 4px var(--skill-node-rarity-color);
+    0 0 4px var(--skill-node-frame-color);
 
     border-radius: var(--skill-node-mastery-radius);
 
@@ -580,11 +592,11 @@ const stateLabel = computed(() => {
   }
 
   &__mastery-progress {
-    //stroke: var(--skill-node-rarity-color);
+    //stroke: var(--skill-node-frame-color);
 
     stroke: color-mix(
       in srgb,
-      var(--skill-node-rarity-color) 65%,
+      var(--skill-node-frame-color) 65%,
       black
     );
 
@@ -595,6 +607,39 @@ const stateLabel = computed(() => {
     //opacity: 0.6;
 
     transition: stroke-dasharray 0.3s ease;
+  }
+
+  // ─────────────────────────────────────────
+  // RING-MASTERY LAYERING (arcaneglow)
+  //
+  // Die XP-Linie läuft um den Node herum.
+  // Reihenfolge von vorne nach hinten:
+  // innerer Rahmen > XP-Linie > äußerer Rahmen
+  // ─────────────────────────────────────────
+
+  &--arcane-mastery {
+    // Inneren Rahmen oberhalb der XP-Linie nachzeichnen,
+    // damit die Linie den Rahmen nicht überlagert.
+    &::before {
+      content: '';
+
+      position: absolute;
+      inset: calc(-1 * var(--skill-node-border-width));
+      z-index: 3;
+
+      border: var(--skill-node-border-width) var(--skill-node-border-style) var(--skill-node-frame-color);
+      border-radius: inherit;
+
+      pointer-events: none;
+    }
+
+    .skill-node__mastery {
+      z-index: 2;
+    }
+
+    .skill-node__corner {
+      z-index: 1;
+    }
   }
 
   // ─────────────────────────────────────────
@@ -735,31 +780,116 @@ const stateLabel = computed(() => {
   &--rarity-common {
     --skill-node-rarity-color: var(--skill-node-color-common);
     --skill-node-glow: var(--skill-node-glow-common);
-    --skill-node-corner-color: var(--skill-node-rarity-color);
+    --skill-node-corner-color: var(--skill-node-frame-color);
   }
 
   &--rarity-uncommon {
     --skill-node-rarity-color: var(--skill-node-color-uncommon);
     --skill-node-glow: var(--skill-node-glow-uncommon);
-    --skill-node-corner-color: var(--skill-node-rarity-color);
+    --skill-node-corner-color: var(--skill-node-frame-color);
   }
 
   &--rarity-rare {
     --skill-node-rarity-color: var(--skill-node-color-rare);
     --skill-node-glow: var(--skill-node-glow-rare);
-    --skill-node-corner-color: var(--skill-node-rarity-color);
+    --skill-node-corner-color: var(--skill-node-frame-color);
   }
 
   &--rarity-epic {
     --skill-node-rarity-color: var(--skill-node-color-epic);
     --skill-node-glow: var(--skill-node-glow-epic);
-    --skill-node-corner-color: var(--skill-node-rarity-color);
+    --skill-node-corner-color: var(--skill-node-frame-color);
   }
 
   &--rarity-legendary {
     --skill-node-rarity-color: var(--skill-node-color-legendary);
     --skill-node-glow: var(--skill-node-glow-legendary);
-    --skill-node-corner-color: var(--skill-node-rarity-color);
+    --skill-node-corner-color: var(--skill-node-frame-color);
+  }
+
+  // ─────────────────────────────────────────
+  // MASTERED FRAME (golden, übersteuert Rarity)
+  // ─────────────────────────────────────────
+
+  &--mastered {
+    // Nur Rahmen/Akzent auf Gold setzen – die Rarity-Farbe bleibt
+    // erhalten, damit der Orb die Rarity weiterhin anzeigt.
+    --skill-node-frame-color: var(--skill-node-color-mastered);
+    --skill-node-glow: var(--skill-node-glow-mastered);
+
+    // Blend-Kontext, damit der Gold-Wash (multiply) nur mit dem
+    // Node selbst verrechnet wird – nicht mit der Karte dahinter.
+    isolation: isolate;
+
+    animation: skill-node-mastered-shimmer 5.5s ease-in-out infinite;
+  }
+
+  // Sanfter Gold-Wash über den gesamten Node (Emblem-Look).
+  &__emblem {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+
+    border-radius: inherit;
+
+    pointer-events: none;
+
+    background:
+      // feine, unregelmäßige Metall-Textur (bricht das Streifenmuster)
+      url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='160'%20height='160'%3E%3Cfilter%20id='n'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.85'%20numOctaves='3'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20type='saturate'%20values='0'/%3E%3C/filter%3E%3Crect%20width='100%25'%20height='100%25'%20filter='url(%23n)'%20opacity='0.28'/%3E%3C/svg%3E") center / 160px 160px,
+      // außermittiger Glanzpunkt (Lichtquelle)
+      radial-gradient(
+        68% 130% at 24% -12%,
+        rgba(255, 252, 232, 0.6) 0%,
+        rgba(255, 240, 190, 0.18) 42%,
+        transparent 70%
+      ),
+      // breite, asymmetrische Reflexion (kein gleichmäßiger Rhythmus)
+      linear-gradient(
+        118deg,
+        rgba(88, 64, 14, 0.85) 0%,
+        rgba(150, 112, 26, 0.6) 24%,
+        rgba(255, 244, 200, 0.55) 39%,
+        rgba(190, 144, 16, 0.55) 51%,
+        rgba(104, 78, 18, 0.78) 70%,
+        rgba(214, 172, 66, 0.5) 86%,
+        rgba(96, 72, 16, 0.8) 100%
+      ),
+      // leichte Vignette für Emblem-Tiefe
+      radial-gradient(
+        135% 135% at 50% 50%,
+        transparent 58%,
+        rgba(88, 64, 14, 0.32) 100%
+      );
+
+    mix-blend-mode: multiply;
+  }
+
+  // Zarter Gold-Schimmer, der diagonal über den Node zieht.
+  &--mastered::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+
+    border-radius: inherit;
+
+    pointer-events: none;
+
+    background: linear-gradient(
+      115deg,
+      transparent 38%,
+      rgba(255, 226, 140, 0.16) 47%,
+      rgba(255, 250, 224, 0.3) 50%,
+      rgba(255, 226, 140, 0.16) 53%,
+      transparent 62%
+    );
+    background-size: 250% 100%;
+    background-position: 200% 0;
+
+    opacity: 0;
+
+    animation: skill-node-mastered-sheen 8s ease-in-out infinite;
   }
 
   // ─────────────────────────────────────────
@@ -787,6 +917,52 @@ const stateLabel = computed(() => {
     letter-spacing: 0.08em;
 
     opacity: 0.55;
+  }
+}
+
+// ─────────────────────────────────────────
+// MASTERED ANIMATIONS
+// ─────────────────────────────────────────
+
+@keyframes skill-node-mastered-shimmer {
+  0%, 100% {
+    box-shadow: var(--skill-node-glow),
+    var(--skill-node-shadow),
+    var(--skill-node-inner-border);
+  }
+
+  50% {
+    box-shadow: var(--skill-node-glow-mastered-strong),
+    var(--skill-node-shadow),
+    var(--skill-node-inner-border);
+  }
+}
+
+@keyframes skill-node-mastered-sheen {
+  0% {
+    background-position: 200% 0;
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  58% {
+    background-position: -200% 0;
+    opacity: 1;
+  }
+
+  72%, 100% {
+    background-position: -200% 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skill-node--mastered,
+  .skill-node--mastered::after {
+    animation: none;
   }
 }
 </style>

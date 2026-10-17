@@ -114,11 +114,25 @@
       behavior="menu"
     />
 
+    <!-- FILTER: LOCAL VIDEOS ONLY -->
+    <q-btn
+      flat
+      round
+      class="toolbar-btn adjacent-filter-btn"
+      :icon="localVideosOnly ? 'mdi-cloud-off-outline' : 'mdi-cloud-outline'"
+      :color="localVideosOnly ? 'primary' : 'grey-7'"
+      @click="toggleLocalVideosOnly"
+    >
+      <q-tooltip>
+        {{ localVideosOnly ? 'Show all videos' : 'Show local videos only' }}
+      </q-tooltip>
+    </q-btn>
+
     <!-- FILTER: SORT DIRECTION -->
     <q-btn
       flat
       round
-      class="toolbar-btn"
+      class="toolbar-btn adjacent-filter-btn"
       :icon="sortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
       @click="toggleSortDirection"
     >
@@ -217,6 +231,16 @@ const sortOptions = [
   'Type'
 ]
 
+// Filter: local videos only
+const localVideosOnly = computed({
+  get: () => storeVideoLibrary.localVideosOnly,
+  set: value => storeVideoLibrary.setLocalVideosOnly(value)
+})
+
+function toggleLocalVideosOnly() {
+  localVideosOnly.value = !localVideosOnly.value
+}
+
 // Filter: sort direction
 const sortDirection = computed({
   get: () => storeVideoLibrary.sortDirection,
@@ -300,6 +324,10 @@ function toggleSortDirection() {
   .filters::-webkit-scrollbar {
     display: none;
   }
+}
+
+.adjacent-filter-btn + .adjacent-filter-btn {
+  margin-left: -8px;
 }
 
 // TYPE / DURATION FILTER

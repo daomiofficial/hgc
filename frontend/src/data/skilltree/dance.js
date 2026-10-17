@@ -19,7 +19,7 @@ export const danceSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'DBGoSFIv__4'
+        videoId: 'f4efc451-6dcc-46fb-aab2-6e65bafbbb51'
       }
     ]
   },
@@ -37,7 +37,7 @@ export const danceSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'QegSjK9Itbs'
+        videoId: 'ec346203-7b3f-4438-a3ca-3d9c9a3b4f9a'
       }
     ]
   },
@@ -60,7 +60,7 @@ export const danceSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'q5Xr0F4a0iU'
+        videoId: '7c7ccb70-c450-4b2f-8702-a9f600eebb85'
       }
     ]
   },
@@ -90,17 +90,17 @@ export const danceSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'uMhW--Rov_M'
+        videoId: '5ce20ef4-a631-4df1-8e22-887be3279a7d'
       },
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: '6IfOhiC4A08'
+        videoId: 'b7b7dd5d-a8ab-4d2f-99b7-6e97e36db5e1'
       },
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'jfcOm2odw90'
+        videoId: 'a98eb066-cab4-43c9-995e-d4bf86034ee5'
       }
     ]
   },
@@ -118,7 +118,7 @@ export const danceSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'VYkvxwXl_Yc'
+        videoId: 'c10de6d0-746b-4399-ae95-fb4c2ae19fa4'
       }
     ]
   },
@@ -153,7 +153,7 @@ export const danceSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'ZKL-G-tmPzk'
+        videoId: '579102ca-629f-49fe-9648-fbd3c501b724'
       }
     ]
   },
@@ -195,7 +195,7 @@ export const danceSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'zPdQ1gN7Ngo'
+        videoId: 'cda7ce60-f149-43d0-8a63-2a9de866c85f'
       }
     ]
   },
@@ -273,7 +273,7 @@ export const danceSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: '0dB7JjpBMtI'
+        videoId: '426fc9d5-484d-4fa1-9c59-5cfd9a4c861d'
       }
     ]
   },
@@ -291,7 +291,7 @@ export const danceSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'dQw4w9WgXcQ'
+        videoId: '4c6e2d39-baa5-4217-863c-f3293c27cfac'
       }
     ]
   }

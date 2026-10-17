@@ -14,19 +14,19 @@
     <!-- YOUTUBE -->
     <div
       id="youtube-player"
-      :class="{ 'video-hidden': localVideoUrl }"
+      :class="{ 'video-hidden': localVideoUrl || hasError }"
     />
 
     <!-- LOCAL VIDEO -->
     <video
-      v-if="localVideoUrl"
+      v-if="localVideoUrl && !hasError"
       ref="localVideo"
       :src="localVideoUrl"
       class="video-player"
       controls
       playsinline
       @canplay="handleLocalVideoReady"
-      @error="console.error('VIDEO: ERROR', $event)"
+      @error="handleLocalVideoError"
       @play="handleLocalVideoPlay"
       @pause="handleLocalVideoPause"
       @timeupdate="handleLocalVideoProgress"
@@ -35,10 +35,45 @@
 
     <!-- LOADING -->
     <div
-      v-if="isLoading"
+      v-if="isLoading && !hasError"
       class="video-loading"
     >
       <div class="video-spinner"/>
+    </div>
+
+    <!-- ERROR / UNAVAILABLE SCREEN -->
+    <div
+      v-if="hasError"
+      class="video-unavailable-screen column flex-center text-center"
+    >
+      <q-icon
+        :name="errorIcon"
+        class="video-unavailable-screen__icon"
+      />
+      <div class="video-unavailable-screen__title text-weight-medium text-grey-2">
+        {{ errorTitle }}
+      </div>
+      <div class="video-unavailable-screen__description text-grey-4">
+        {{ errorDescription }}
+      </div>
+      <q-btn
+        flat
+        dense
+        color="primary"
+        icon="refresh"
+        label="Erneut versuchen"
+        class="video-unavailable-screen__btn"
+        @click="retryPlayback"
+      />
+    </div>
+
+    <!-- TOP-RIGHT OVERLAY -->
+    <div
+      v-if="$slots['top-right']"
+      class="video-overlay-top-right"
+      :class="{ 'video-overlay--hidden': isPlaying && !showControls }"
+    >
+      <slot name="top-right"/>
     </div>
 
     <!-- VIDEO OVERLAY -->
@@ -128,7 +163,8 @@ import {
   createVideoUrl,
   getFileHandleByPath,
   loadDirectoryHandle,
-  verifyDirectoryPermission
+  verifyDirectoryPermission,
+  requestDirectoryPermission
 } from '@/utils/localFileSystem'
 import {extractYouTubeId} from '@/utils/youtube'
 // endregion
@@ -167,6 +203,8 @@ const localVideo = ref(null)
 const localVideoUrl = ref(null)
 
 const isLoading = ref(false)
+const hasError = ref(false)
+const errorType = ref('')
 const isPlaying = ref(false)
 const showControls = ref(true)
 const duration = ref(0)
@@ -199,6 +237,42 @@ const showOverlay = computed(() => {
   // Lange Videos: Overlay folgt der normalen Control-Sichtbarkeit.
   return showControls.value
 })
+
+const errorIcon = computed(() => {
+  if (errorType.value === 'offline') {
+    return 'cloud_off'
+  }
+  return 'videocam_off'
+})
+
+const errorTitle = computed(() => {
+  if (errorType.value === 'offline') {
+    return 'Video offline nicht verfügbar'
+  }
+  if (errorType.value === 'no_source' || errorType.value === 'no_video') {
+    return 'Kein Video verfügbar'
+  }
+  if (errorType.value === 'local_file_missing_and_no_youtube') {
+    return 'Lokale Datei nicht gefunden'
+  }
+  return 'Video nicht verfügbar'
+})
+
+const errorDescription = computed(() => {
+  if (errorType.value === 'offline') {
+    return 'Keine lokale Videodatei zugeordnet und keine Internetverbindung für YouTube vorhanden.'
+  }
+  if (errorType.value === 'local_file_missing_and_no_youtube') {
+    return 'Die verknüpfte lokale Videodatei konnte nicht geladen werden und es ist keine YouTube-ID vorhanden.'
+  }
+  if (errorType.value === 'no_source' || errorType.value === 'no_video') {
+    return 'Für dieses Element wurde weder eine lokale Datei noch eine gültige Video-ID hinterlegt.'
+  }
+  if (errorType.value === 'youtube_error') {
+    return 'Das Video konnte auf YouTube nicht abgespielt werden.'
+  }
+  return 'Das Video konnte weder lokal noch über YouTube geladen werden.'
+})
 // endregion
 
 // region LIFECYCLE HOOKS
@@ -207,6 +281,7 @@ onMounted(async () => {
   window.addEventListener('scroll', rememberScrollPosition)
   document.addEventListener('fullscreenchange', handleFullscreenChange)
   window.addEventListener('keydown', handleKeyboardShortcuts)
+  window.addEventListener('online', handleOnline)
 
   if (props.video) {
     await playVideo(props.video)
@@ -218,6 +293,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('scroll', rememberScrollPosition)
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
   window.removeEventListener('keydown', handleKeyboardShortcuts)
+  window.removeEventListener('online', handleOnline)
 
   clearTimeout(controlsHideTimeout)
   clearTimeout(volumeOverlayTimeout)
@@ -314,7 +390,17 @@ async function loadLocalVideo(video) {
       return false
     }
 
-    if (!await verifyDirectoryPermission(directoryHandle)) {
+    let hasPermission = await verifyDirectoryPermission(directoryHandle)
+
+    if (!hasPermission) {
+      try {
+        hasPermission = await requestDirectoryPermission(directoryHandle)
+      } catch (err) {
+        console.warn('Directory permission request failed:', err)
+      }
+    }
+
+    if (!hasPermission) {
       return false
     }
 
@@ -352,17 +438,52 @@ function handleLocalVideoPause() {
   showPlayerControls()
 }
 
+function handleLocalVideoError(event) {
+  console.error('VIDEO: ERROR', event)
+  isLoading.value = false
+  const youtubeId = extractYouTubeId(props.video?.youtubeId || props.video?.id)
+  if (youtubeId && navigator.onLine) {
+    localVideoUrl.value = null
+    playVideo(props.video)
+  } else {
+    hasError.value = true
+    errorType.value = !navigator.onLine ? 'offline' : 'local_file_missing_and_no_youtube'
+    emit('error', event)
+  }
+}
+
+function handleOnline() {
+  if (hasError.value && (errorType.value === 'offline' || errorType.value === 'network_error')) {
+    retryPlayback()
+  }
+}
+
+function retryPlayback() {
+  hasError.value = false
+  errorType.value = ''
+  youtubePlayerReady = null
+  isLoading.value = true
+  if (props.video) {
+    playVideo(props.video)
+  }
+}
+
 // endregion
 
 // region PLAYBACK
 // Switches between local playback and YouTube.
 async function playVideo(video) {
   if (!video) {
+    isLoading.value = false
+    hasError.value = true
+    errorType.value = 'no_video'
     return
   }
 
   const request = ++playbackRequest
 
+  hasError.value = false
+  errorType.value = ''
   duration.value = 0
   isLoading.value = true
   isPlaying.value = false
@@ -390,24 +511,43 @@ async function playVideo(video) {
 
     if (localUrl) {
       localVideoUrl.value = localUrl
+      isLoading.value = false
+      hasError.value = false
       return
     }
   }
 
-  // YouTube fallback ...
-
   // Fall back to YouTube.
-  const youtubeId = extractYouTubeId(video.youtubeId)
+  const youtubeId = extractYouTubeId(video.youtubeId || video.id)
 
   if (!youtubeId) {
     isLoading.value = false
+    hasError.value = true
+    errorType.value = video.localFilePath ? 'local_file_missing_and_no_youtube' : 'no_source'
     return
   }
 
-  if (!youtubePlayer) {
-    await initializeYouTubePlayer()
-  } else {
-    await youtubePlayerReady
+  if (!navigator.onLine) {
+    isLoading.value = false
+    hasError.value = true
+    errorType.value = 'offline'
+    return
+  }
+
+  try {
+    if (!youtubePlayer) {
+      await initializeYouTubePlayer()
+    } else {
+      await youtubePlayerReady
+    }
+  } catch (err) {
+    console.warn('[VideoPlayer] YouTube initialization failed:', err)
+    if (request === playbackRequest) {
+      isLoading.value = false
+      hasError.value = true
+      errorType.value = !navigator.onLine ? 'offline' : 'network_error'
+    }
+    return
   }
 
   // Ignore this request if a newer video was selected.
@@ -415,14 +555,21 @@ async function playVideo(video) {
     return
   }
 
-  youtubePlayer.setPlaybackRate(props.playbackRate)
+  try {
+    youtubePlayer.setPlaybackRate(props.playbackRate)
 
-  if (props.autoplay || playRequested) {
-    youtubePlayer.loadVideoById(youtubeId)
-    playRequested = false
-  } else {
-    youtubePlayer.cueVideoById(youtubeId)
+    if (props.autoplay || playRequested) {
+      youtubePlayer.loadVideoById(youtubeId)
+      playRequested = false
+    } else {
+      youtubePlayer.cueVideoById(youtubeId)
+      isLoading.value = false
+    }
+  } catch (err) {
+    console.error('YouTube loadVideo error:', err)
     isLoading.value = false
+    hasError.value = true
+    errorType.value = 'youtube_error'
   }
 }
 
@@ -648,16 +795,47 @@ function navigateVideo(direction) {
 // region YOUTUBE
 // Loads the YouTube IFrame API when needed.
 function loadYouTubeAPI() {
-  return new Promise(resolve => {
+  return new Promise((resolve, reject) => {
     if (window.YT?.Player) {
       resolve()
       return
     }
 
-    window.onYouTubeIframeAPIReady = resolve
+    const previousCallback = window.onYouTubeIframeAPIReady
+    window.onYouTubeIframeAPIReady = () => {
+      if (typeof previousCallback === 'function') {
+        previousCallback()
+      }
+      resolve()
+    }
+
+    const existingScript = document.querySelector('script[src*="youtube.com/iframe_api"]')
+    if (existingScript) {
+      setTimeout(() => {
+        if (window.YT?.Player) {
+          resolve()
+        } else {
+          reject(new Error('YouTube API timeout'))
+        }
+      }, 5000)
+      return
+    }
 
     const script = document.createElement('script')
     script.src = 'https://www.youtube.com/iframe_api'
+
+    const timeout = setTimeout(() => {
+      reject(new Error('YouTube API timeout'))
+    }, 5000)
+
+    script.onload = () => {
+      // API calls window.onYouTubeIframeAPIReady
+    }
+
+    script.onerror = () => {
+      clearTimeout(timeout)
+      reject(new Error('YouTube script load error'))
+    }
 
     document.head.appendChild(script)
   })
@@ -670,65 +848,78 @@ function initializeYouTubePlayer() {
   }
 
   youtubePlayerReady = loadYouTubeAPI().then(() => {
-    return new Promise(resolve => {
-      youtubePlayer = new window.YT.Player('youtube-player', {
-        playerVars: {
-          controls: 1,
-          fs: 0,
-          rel: 0,
-          iv_load_policy: 3,
-          disablekb: 0
-        },
-
-        events: {
-          onReady: () => {
-            youtubePlayer.setPlaybackRate(props.playbackRate)
-
-            resolve()
+    return new Promise((resolve, reject) => {
+      try {
+        youtubePlayer = new window.YT.Player('youtube-player', {
+          playerVars: {
+            controls: 1,
+            fs: 0,
+            rel: 0,
+            iv_load_policy: 3,
+            disablekb: 0
           },
 
-          onStateChange: event => {
-            if (event.data === window.YT.PlayerState.PLAYING) {
-              isLoading.value = false
-              isPlaying.value = true
-              playRequested = false
+          events: {
+            onReady: () => {
+              youtubePlayer.setPlaybackRate(props.playbackRate)
 
-              startYoutubeProgressPolling()
+              resolve()
+            },
 
-              if (!playerHovered) {
-                scheduleControlsHide()
+            onStateChange: event => {
+              if (event.data === window.YT.PlayerState.PLAYING) {
+                isLoading.value = false
+                hasError.value = false
+                isPlaying.value = true
+                playRequested = false
+
+                startYoutubeProgressPolling()
+
+                if (!playerHovered) {
+                  scheduleControlsHide()
+                }
+
+                emit('ready')
               }
 
-              emit('ready')
+              if (event.data === window.YT.PlayerState.PAUSED) {
+                isPlaying.value = false
+
+                stopYoutubeProgressPolling()
+                showPlayerControls()
+              }
+
+              if (event.data === window.YT.PlayerState.ENDED) {
+                isPlaying.value = false
+                playRequested = false
+
+                stopYoutubeProgressPolling()
+                showPlayerControls()
+
+                emit('ended')
+              }
+            },
+
+            onError: event => {
+              console.error('YouTube player error:', event.data)
+
+              isLoading.value = false
+              hasError.value = true
+              errorType.value = 'youtube_error'
+              emit('error', event.data)
             }
-
-            if (event.data === window.YT.PlayerState.PAUSED) {
-              isPlaying.value = false
-
-              stopYoutubeProgressPolling()
-              showPlayerControls()
-            }
-
-            if (event.data === window.YT.PlayerState.ENDED) {
-              isPlaying.value = false
-              playRequested = false
-
-              stopYoutubeProgressPolling()
-              showPlayerControls()
-
-              emit('ended')
-            }
-          },
-
-          onError: event => {
-            console.error('YouTube player error:', event.data)
-
-            isLoading.value = false
-            emit('error', event.data)
           }
-        }
-      })
+        })
+      } catch (err) {
+        reject(err)
+      }
     })
+  }).catch(error => {
+    youtubePlayerReady = null
+    isLoading.value = false
+    hasError.value = true
+    errorType.value = !navigator.onLine ? 'offline' : 'network_error'
+    throw error
   })
 
   return youtubePlayerReady
@@ -858,6 +1049,7 @@ function showPlayerControls() {
   aspect-ratio: 16 / 9;
   background: black;
   overflow: hidden;
+  container-type: inline-size;
 }
 
 .video-container #youtube-player,
@@ -959,6 +1151,102 @@ function showPlayerControls() {
 
   background: black;
   z-index: 10;
+}
+
+.video-unavailable-screen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #111;
+  color: white;
+  z-index: 15;
+  user-select: none;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+
+  &__icon {
+    font-size: clamp(22px, 6.5cqi, 40px);
+    color: #9e9e9e;
+    margin-bottom: 2px;
+    flex-shrink: 0;
+  }
+
+  &__title {
+    font-size: clamp(11.5px, 3.4cqi, 15px);
+    line-height: 1.2;
+    margin-top: 2px;
+    max-width: 95%;
+    white-space: normal;
+    word-break: break-word;
+    flex-shrink: 0;
+  }
+
+  &__description {
+    font-size: clamp(9.5px, 2.5cqi, 12px);
+    line-height: 1.25;
+    margin-top: 2px;
+    max-width: 95%;
+    white-space: normal;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  &__btn {
+    margin-top: 4px;
+    font-size: clamp(9.5px, 2.6cqi, 12.5px);
+    padding: 1px 8px;
+    flex-shrink: 0;
+    min-height: 24px;
+  }
+}
+
+// Compact containers (e.g. mobile or small skill detail panel widgets)
+@container (max-width: 320px) {
+  .video-unavailable-screen {
+    padding: 4px 6px;
+
+    &__icon {
+      font-size: 20px;
+      margin-bottom: 0px;
+    }
+
+    &__title {
+      font-size: 11px;
+      margin-top: 1px;
+    }
+
+    &__description {
+      font-size: 9px;
+      -webkit-line-clamp: 1;
+      margin-top: 1px;
+    }
+
+    &__btn {
+      margin-top: 2px;
+      font-size: 9.5px;
+      min-height: 20px;
+      padding: 0 4px;
+    }
+  }
+}
+
+.video-overlay-top-right {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 25;
+  pointer-events: auto;
+  opacity: 1;
+  transition: opacity 0.3s ease;
 }
 
 .video-spinner {

@@ -11,9 +11,7 @@ export const energySourcesSkills = [
     mastery: 0,
     state: 'active',
     position: {x: 600, y: 0},
-    content: [
-
-    ]
+    content: []
   },
 
   {
@@ -33,8 +31,7 @@ export const energySourcesSkills = [
     mastery: 0,
     state: 'available',
     position: {x: 600, y: 200},
-    content: [
-    ]
+    content: []
   },
   {
     id: 'sun',

@@ -22,12 +22,12 @@ export const calisthenicsSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'd-d5kuSFBMk'
+        videoId: '7ef7d29b-0d5b-495d-9b9e-342f824f93a1'
       },
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'Yq3EMpaRPcE'
+        videoId: 'c2459b4b-0082-4803-b7d0-5d48886554ce'
       },
     ]
   },
@@ -45,22 +45,22 @@ export const calisthenicsSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: '9aBKNTFo2E0'
+        videoId: '0534ebe3-98f4-4580-8e6f-d64eba4ec54c'
       },
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'Jbvb_MMGc8s'
+        videoId: 'd4aff47d-a722-4c25-94de-ea3a9eff7758'
       },
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'vEPOU_fKmR8'
+        videoId: '71dc76e0-f294-4ba1-89a6-b101727004df'
       },
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'DpDsRqQ6Bcc'
+        videoId: '1b8fe297-215c-408a-a80b-a7d8ef2def0d'
       },
     ]
   },
@@ -78,12 +78,12 @@ export const calisthenicsSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'AK6yZKvJ0uY'
+        videoId: '514a15da-e510-40e0-92df-91f0210ab82b'
       },
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'BkS1-El_WlE'
+        videoId: '6c3da3eb-d9a6-4c2c-b026-b522f4b37e2f'
       },
     ]
   },
@@ -101,7 +101,25 @@ export const calisthenicsSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'HVV84F_Zn5s'
+        videoId: '2bb6d81e-777e-4fdc-b742-e82414eb3882'
+      },
+    ]
+  },
+
+  {
+    id: 'mobility',
+    title: 'Mobility',
+    icon: '️🤸‍♂️',
+    description: 'Mobilität für den Körper.',
+    rarity: 'rare',
+    mastery: 0,
+    state: 'available',
+    position: {x: 800, y: 250},
+    content: [
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        videoId: '69f44f3c-98b5-4187-9c6c-615a3e977bfc'
       },
     ]
   },
