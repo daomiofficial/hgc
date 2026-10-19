@@ -14,7 +14,8 @@
 import {defineStore} from 'pinia'
 import {ref} from 'vue'
 
-const STORAGE_KEY = 'rlg.page'
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
 
 export const useRLGPagesStore = defineStore(
   'RLGPages',
@@ -29,28 +30,18 @@ export const useRLGPagesStore = defineStore(
 
     // region FUNCTIONS
 
-    function loadStore() {
-      const saved = localStorage.getItem(STORAGE_KEY)
+    async function loadStore() {
+      const saved = await storageService.load(STORAGE_KEYS.rlgPage)
 
       if (!saved) {
         return
       }
 
-      try {
-        moduleLayout.value = JSON.parse(saved)
-      } catch (error) {
-        console.error(
-          'Failed to load RLG page layout:',
-          error
-        )
-      }
+      moduleLayout.value = saved
     }
 
-    function saveStore() {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(moduleLayout.value)
-      )
+    async function saveStore() {
+      await storageService.save(STORAGE_KEYS.rlgPage, moduleLayout.value)
     }
 
     function resetStore() {

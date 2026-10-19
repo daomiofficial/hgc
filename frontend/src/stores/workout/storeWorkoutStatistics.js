@@ -21,7 +21,8 @@ import {ref} from 'vue'
 import {getLocalDateKey} from '@/utils/dateUtils'
 import {getStatistics} from '@/services/api/statisticsApi'
 
-const STORAGE_KEY = 'hgc-workout-statistics'
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
 
 export const useStoreWorkoutStatistics = defineStore(
   'storeWorkoutStatistics',
@@ -36,36 +37,22 @@ export const useStoreWorkoutStatistics = defineStore(
 
     // region FUNCTIONS
 
-    function loadStore() {
-      const saved = localStorage.getItem(STORAGE_KEY)
+    async function loadStore() {
+      const saved = await storageService.load(
+        STORAGE_KEYS.workoutStatistics
+      )
 
       if (!saved) {
         return
       }
 
-      try {
-        statistics.value = JSON.parse(saved)
-      } catch (error) {
-        console.error(
-          'Failed to load workout statistics from storage:',
-          error
-        )
-      }
+      statistics.value = saved
     }
 
-    function saveStore() {
-      console.log(
-        'SAVE STATISTICS:',
-        JSON.stringify(
-          statistics.value,
-          null,
-          2
-        )
-      )
-
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(statistics.value)
+    async function saveStore() {
+      await storageService.save(
+        STORAGE_KEYS.workoutStatistics,
+        statistics.value
       )
     }
 

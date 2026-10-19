@@ -17,7 +17,8 @@
 import {defineStore} from 'pinia'
 import {computed, ref} from 'vue'
 
-const STORAGE_KEY = 'hgc-workout-builder'
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
 
 export const useStoreWorkoutBuilder = defineStore(
   'storeWorkoutBuilder',
@@ -35,37 +36,30 @@ export const useStoreWorkoutBuilder = defineStore(
 
     // region FUNCTIONS
 
-    function loadStore() {
-      const saved = localStorage.getItem(STORAGE_KEY)
+    async function loadStore() {
+      const saved = await storageService.load(
+        STORAGE_KEYS.workoutBuilder
+      )
 
       if (!saved) {
         return
       }
 
-      try {
-        const state = JSON.parse(saved)
-
-        workoutId.value = state.workoutId ?? null
-        workoutName.value = state.workoutName ?? ''
-        playlist.value = state.playlist ?? []
-        savedSnapshot.value = state.savedSnapshot ?? null
-      } catch (error) {
-        console.error(
-          'Failed to load workout builder:',
-          error
-        )
-      }
+      workoutId.value = saved.workoutId ?? null
+      workoutName.value = saved.workoutName ?? ''
+      playlist.value = saved.playlist ?? []
+      savedSnapshot.value = saved.savedSnapshot ?? null
     }
 
-    function saveStore() {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
+    async function saveStore() {
+      await storageService.save(
+        STORAGE_KEYS.workoutBuilder,
+        {
           workoutId: workoutId.value,
           workoutName: workoutName.value,
           playlist: playlist.value,
           savedSnapshot: savedSnapshot.value
-        })
+        }
       )
     }
 

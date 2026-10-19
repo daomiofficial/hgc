@@ -476,7 +476,7 @@ async function handleRLGBackupImport(file) {
     rlgBackupImporting.value = true
 
     try {
-      importRLGBackup(
+      await importRLGBackup(
         backup,
         rlgPagesStore,
         rlgSettingsStore,

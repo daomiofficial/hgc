@@ -42,8 +42,8 @@ watch(
 /**
  * Load the page data from localStorage once initially
  */
-onMounted(() => {
-  rlgPagesStore.loadStore()
+onMounted(async () => {
+  await rlgPagesStore.loadStore()
   // + default module layout (if: null)
   if (rlgPagesStore.moduleLayout.length === 0) {
     rlgPagesStore.moduleLayout = [

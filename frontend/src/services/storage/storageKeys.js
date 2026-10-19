@@ -1,0 +1,32 @@
+/**
+ * -------------------------------------------------------------------------
+ * Storage Keys
+ *
+ * Beschreibung:
+ * Zentrale Liste aller HGC Storage-Keys. Quelle der Wahrheit für
+ * storageService, Backup, Admin-Reset und (später) Sync.
+ *
+ * WICHTIG:
+ * Die Key-Strings DÜRFEN NICHT geändert werden. Ein umbenannter Key
+ * bedeutet, dass bestehende Nutzerdaten im Browser nicht mehr gefunden
+ * werden – die Daten wären da, aber für die App unsichtbar.
+ *
+ * Wird verwendet von:
+ * - storageService (Laden/Speichern)
+ * - Backup & Admin-Reset (Export, Import, Löschungen)
+ * - Sync (V0.4, noch nicht aktiv)
+ * -------------------------------------------------------------------------
+ */
+
+export const STORAGE_KEYS = {
+  config: 'hgc-config',
+  rlgPage: 'rlg.page',
+  rlgSettings: 'rlg.settings',
+  questStatistics: 'hgc-quest-statistics',
+  skilltrees: 'hgc-skilltrees',
+  skilltreeSettings: 'hgc-skilltree-settings',
+  videoLibrary: 'hgc-video-library',
+  workouts: 'hgc-workouts',
+  workoutBuilder: 'hgc-workout-builder',
+  workoutStatistics: 'hgc-workout-statistics'
+}

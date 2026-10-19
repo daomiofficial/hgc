@@ -17,7 +17,8 @@ import {ref} from 'vue'
 
 import {getLocalDateKey} from '@/utils/dateUtils'
 
-const STORAGE_KEY = 'hgc-quest-statistics'
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
 
 export const useStoreQuestStatistics = defineStore(
   'storeQuestStatistics',
@@ -33,28 +34,23 @@ export const useStoreQuestStatistics = defineStore(
     // region FUNCTIONS
 
     // Lädt die gespeicherten Quest-Statistiken aus dem LocalStorage.
-    function loadStore() {
-      const saved = localStorage.getItem(STORAGE_KEY)
+    async function loadStore() {
+      const saved = await storageService.load(
+        STORAGE_KEYS.questStatistics
+      )
 
       if (!saved) {
         return
       }
 
-      try {
-        statistics.value = JSON.parse(saved)
-      } catch (error) {
-        console.error(
-          'Failed to load quest statistics from storage:',
-          error
-        )
-      }
+      statistics.value = saved
     }
 
     // Speichert die aktuellen Quest-Statistiken im LocalStorage.
-    function saveStore() {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(statistics.value)
+    async function saveStore() {
+      await storageService.save(
+        STORAGE_KEYS.questStatistics,
+        statistics.value
       )
     }
 

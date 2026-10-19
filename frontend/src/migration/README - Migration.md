@@ -1,5 +1,9 @@
 Migrations-System Aufschriebe
 
+**STATUS (19.10.2026)**
+V0.1 umgesetzt: `CURRENT_SCHEMA_VERSION = 1`.
+Die erste Migration `v0 → v1` wandelt alte Bestandsdaten (nacktes JSON) beim Laden automatisch in das Envelope-Format um. Neu ist die Hülle, nicht die Store-Daten.
+
 **STRUKTUR**
 ```text
 Daten-Schema-Version wird geändert:
@@ -22,38 +26,85 @@ C. Seed-Version           (Version der mitgelieferten Seed-Daten)
 -> Empfehlung: Eine globale Datenschema-Version,
 nicht pro Datenmodell (wegen Pflegeaufwand)
 
-Beispiel:
-statisics bekommt 'duration'
-workouts bekommt 'duration'
-todos bekommen contentBlock: []
--> nicht separate migration: statistics-v1-v2, workouts-v3-v4 & todos-v2-v3
--> sondern: nur ein v1-v2, wo alle zusammen migriert werden
+ Beispiel:
+ statisics bekommt 'duration'
+ workouts bekommt 'duration'
+ todos bekommen contentBlock: []
+ -> nicht separate migration: statistics-v1-v2, workouts-v3-v4 & todos-v2-v3
+ -> sondern: nur ein v1-v2, wo alle zusammen migriert werden
 ```
 
 **Datenpunkte**:
 ```text
 src/migration/
-│   ├── migrationService.js
-│   ├── v1-v2.js
-│   ├── v2-v3.js
-│   ├── v3-v4.js
-│   └── ...
+│   ├── README - Migration.md
+│   ├── migrationService.js      CURRENT_SCHEMA_VERSION, MIGRATIONS-Kette,
+│   │                            detectSchemaVersion(), migrate()
+│   └── versions/
+│       └── v0-to-v1.js          Altdaten (nacktes JSON) → Envelope
+
+Zusammengehörig:
+src/services/storage/storageKeys.js   Key-Registry (die 10 Storage-Keys)
+src/services/storage/storageService.js  liest/schreibt, erkennt Migrationsbedarf,
+                                        speichert erst NACH Erfolg
+```
+
+**Envelope (ab v1)**:
+```text
+{
+  schemaVersion: 1,
+  data:    <kompletter, unveränderter Store-Datenstand>,
+  sync:    { deviceId, updatedAt, lastSyncedAt, lastSyncedRevision }
+}
+
+- data ist exakt der alte Datenstand -> keine Umbauten in den Stores nötig
+- sync-Metadaten werden beim Speichern geschützt (lastSynced*) und updatedAt aktualisiert
+- deviceId lebt unter "hgc-device-id" AUSSERHALB der Key-Registry:
+  nie exportieren, nie synchronisieren (sonst zwei Geräte mit derselben ID)
 ```
 
 **Migrationsablauf**:
 ```text
-1. storageService lädt Daten aus localStorage
-2. storageService liest schemaVersion
-3. Vergleich: gespeicherte Version < aktuelle Version?
-4. JA = MigrationService wird aufgerufen
-5. MigrationService:
-   v1 → v2
-   v2 → v3
-   v3 → v4
-   ...
-6. MigrationService gibt migrierte Daten zurück
-7. storageService speichert die neue Datenstruktur
-   mit aktueller schemaVersion
-8. Daten werden an die Anwendung zurückgegeben
+1. storageService liest den rohen String aus localStorage
+2. JSON.parse auf einer KOPIE – der Original-String bleibt unangetastet
+3. schemaVersion erkennen (Envelope mit ganzzahliger schemaVersion + data → v; alles andere → 0)
+4. Vergleich: gespeicherte Version < aktuelle Version?
+5. JA = MigrationService-Kette chronologisch: v0 → v1 → v2 → ...
+6. MigrationService gibt die Envelope in aktueller Version zurück
+   (wirft bei Fehlern: Kette unvollständig / Version nicht erhöht / zu neue Version)
+7. storageService speichert erst NACH Erfolg die neue Struktur
+8. Daten gehen an die Anwendung zurück
 9. Nutzer arbeitet mit aktuellem Datenmodell
+```
+
+**Sicherheitsregeln (im Code erzwungen)**:
+```text
+- Migration fehlschlagen → Originale bleiben unangetastet, App erhält die
+  Rohdaten best-effort, KEIN Schreibzugriff
+- gespeicherte Version NEUER als die App → nur lesen, nie überschreiben
+  (gilt auch beim Speichern: eine neuere version wird nie heruntergeschrieben)
+- Speichern nach Migration fehlgeschlagen → Originale bleiben liegen,
+  migrierte Daten gelten zumindest für diese Sitzung
+- Neue Migration bauen: versions/vx-to-v(x+1).js anlegen,
+  in migrationService.js an die Kette ANHÄNGEN, CURRENT_SCHEMA_VERSION erhöhen.
+  Niemals alte Ketteneinträge ändern oder entfernen.
+```
+
+**Schema-Migration ≠ Seed-Migration**:
+```text
+Schema-Migration (dieses System) → Hülle/Struktur der gespeicherten Daten
+                                   (z.B. nackt → Envelope, neue Pflichtfelder)
+
+Store-Interne Seed-Logik          → WELCHE Daten geliefert werden:
+(im jeweiligen Store)               Skilltree migrateState(), Video-Library
+                                    Array-Backwards-Compat, Seed-Merges.
+                                    Bleibt im Store, wird NICHT hierher gezogen.
+```
+
+**Migrationsablauf-Kontext für Migrationen**:
+```text
+migrate(value, { deviceId, now })
+- value:    frisches parse-Ergebnis
+- context:  Device-ID und Zeitstempel für Migrationen,
+            die Sync-Meta brauchen (v0 → v1 setzt deviceId/updatedAt)
 ```

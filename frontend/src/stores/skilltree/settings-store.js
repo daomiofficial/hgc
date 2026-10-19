@@ -15,7 +15,8 @@
 import {defineStore} from 'pinia'
 import {ref} from 'vue'
 
-const STORAGE_KEY = 'hgc-skilltree-settings'
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
 
 export const useSkillTreeSettingsStore = defineStore(
   'SkillTreeSettings',
@@ -40,39 +41,31 @@ export const useSkillTreeSettingsStore = defineStore(
 
     // region FUNCTIONS
 
-    function loadStore() {
-      const saved =
-        localStorage.getItem(STORAGE_KEY)
+    async function loadStore() {
+      const saved = await storageService.load(
+        STORAGE_KEYS.skilltreeSettings
+      )
 
       if (!saved) {
         return
       }
 
-      try {
-        const state = JSON.parse(saved)
-
-        masteryShine.value = state.masteryShine ?? defaults.masteryShine
-        design.value = state.design ?? defaults.design
-        layoutSpacing.value = state.layoutSpacing ?? defaults.layoutSpacing
-        activeSkillTreeId.value = state.activeSkillTreeId ?? defaults.activeSkillTreeId
-
-      } catch (error) {
-        console.error(
-          'Failed to load SkillTree settings:',
-          error
-        )
-      }
+      masteryShine.value = saved.masteryShine ?? defaults.masteryShine
+      design.value = saved.design ?? defaults.design
+      layoutSpacing.value = saved.layoutSpacing ?? defaults.layoutSpacing
+      activeSkillTreeId.value =
+        saved.activeSkillTreeId ?? defaults.activeSkillTreeId
     }
 
-    function saveStore() {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
+    async function saveStore() {
+      await storageService.save(
+        STORAGE_KEYS.skilltreeSettings,
+        {
           masteryShine: masteryShine.value,
           design: design.value,
           layoutSpacing: layoutSpacing.value,
           activeSkillTreeId: activeSkillTreeId.value
-        })
+        }
       )
     }
 

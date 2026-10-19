@@ -752,8 +752,8 @@ watch(
 // endregion
 
 onMounted(async () => {
-  storeWorkoutStatistics.loadStore()
-  storeQuestStatistics.loadStore()
+  await storeWorkoutStatistics.loadStore()
+  await storeQuestStatistics.loadStore()
 
   // await storeWorkoutStatistics.loadFromApi()
 })

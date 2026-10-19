@@ -26,7 +26,8 @@ import {
   strengthVersion
 } from '@/data/skilltree/strength'
 
-const STORAGE_KEY = 'hgc-skilltrees'
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
 
 export const useSkillTreeStore = defineStore('skilltree', () => {
 
@@ -40,24 +41,22 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
   // region FUNCTIONS
 
-  function loadStore() {
+  async function loadStore() {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY)
+      const stored = await storageService.load(STORAGE_KEYS.skilltrees)
 
       if (!stored) {
         return
       }
 
-      const parsed = JSON.parse(stored)
-
       console.log(
         'LOCALSTORAGE VOR MIGRATION:',
-        parsed?.trees?.martialarts?.version
+        stored?.trees?.martialarts?.version
       )
 
-      savedTrees.value = migrateState(parsed)
+      savedTrees.value = migrateState(stored)
 
-      saveStore()
+      await saveStore()
     } catch (error) {
       console.error(
         'Skilltree state konnte nicht geladen werden:',
@@ -70,17 +69,14 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     }
   }
 
-  function saveStore() {
+  async function saveStore() {
     console.log(
       'LOCALSTORAGE WIRD GESPEICHERT:',
       savedTrees.value.trees?.martialarts?.version
     )
 
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(savedTrees.value)
-      )
+      await storageService.save(STORAGE_KEYS.skilltrees, savedTrees.value)
     } catch (error) {
       console.error(
         'Skilltree state konnte nicht gespeichert werden:',

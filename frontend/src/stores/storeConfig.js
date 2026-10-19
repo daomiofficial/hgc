@@ -15,7 +15,8 @@ import {defineStore} from 'pinia'
 import {reactive} from 'vue'
 import {getCssVar, setCssVar} from "quasar";
 
-const STORAGE_KEY = 'hgc-config'
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
 
 export const useStoreConfig = defineStore(
   'storeConfig',
@@ -39,32 +40,25 @@ export const useStoreConfig = defineStore(
 
     // region FUNCTIONS
 
-    function loadStore() {
-      const saved = localStorage.getItem(STORAGE_KEY)
+    async function loadStore() {
+      const saved = await storageService.load(STORAGE_KEYS.config)
 
       if (!saved) {
         applyColors()
         return
       }
 
-      try {
-        Object.assign(
-          settings,
-          defaults,
-          JSON.parse(saved)
-        )
-      } catch (error) {
-        console.error('Failed to load config:', error)
-      }
+      Object.assign(
+        settings,
+        defaults,
+        saved
+      )
 
       applyColors()
     }
 
-    function saveStore() {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(settings)
-      )
+    async function saveStore() {
+      await storageService.save(STORAGE_KEYS.config, settings)
     }
 
     function resetStore() {

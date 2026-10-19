@@ -268,8 +268,8 @@ const questData = ref(getNewQuest())
 /**
  * Load the data for the module once initially
  */
-onMounted(() => {
-  questStatisticsStore.loadStore()
+onMounted(async () => {
+  await questStatisticsStore.loadStore()
 
   // Set border color once initially
   borderColor.value = getCssVar('primary')

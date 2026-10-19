@@ -29,7 +29,8 @@ import {
 } from '@/utils/localFileSystem'
 import {matchVideoToLocalFile} from '@/utils/videoMatching'
 
-const STORAGE_KEY = 'hgc-video-library'
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
 
 // region PRESETS
 
@@ -65,16 +66,16 @@ export const useStoreVideoLibrary = defineStore(
 
     // region FUNCTIONS
 
-    function loadStore() {
-      const saved = localStorage.getItem(STORAGE_KEY)
+    async function loadStore() {
+      const saved = await storageService.load(STORAGE_KEYS.videoLibrary)
 
       if (!saved) {
-        initializeSeedVideos()
+        await initializeSeedVideos()
         return
       }
 
       try {
-        const state = JSON.parse(saved)
+        const state = saved
 
         // Backwards compatibility:
         // Previously localStorage contained only the video array.
@@ -86,7 +87,7 @@ export const useStoreVideoLibrary = defineStore(
           selectedSort.value = selectedSortOptionPreset
           sortDirection.value = selectedSortDirectionPreset
 
-          saveStore()
+          await saveStore()
           return
         }
 
@@ -148,30 +149,29 @@ export const useStoreVideoLibrary = defineStore(
         sortDirection.value =
           state.sortDirection ?? selectedSortDirectionPreset
 
-        saveStore()
+        await saveStore()
       } catch (error) {
         console.error(
           'Failed to load video library:',
           error
         )
 
-        initializeSeedVideos()
+        await initializeSeedVideos()
       }
     }
 
-    function saveStore() {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
+    async function saveStore() {
+      await storageService.save(
+        STORAGE_KEYS.videoLibrary,
+        {
           videos: videos.value,
           selectedType: selectedType.value,
           durationRange: durationRange.value,
-          selectedCategory:
-            selectedCategory.value,
+          selectedCategory: selectedCategory.value,
           selectedSort: selectedSort.value,
           localVideosOnly: localVideosOnly.value,
           sortDirection: sortDirection.value
-        })
+        }
       )
     }
 
@@ -186,7 +186,7 @@ export const useStoreVideoLibrary = defineStore(
       saveStore()
     }
 
-    function initializeSeedVideos() {
+    async function initializeSeedVideos() {
       videos.value = dataVideoLibrary.map(
         video => ({
           ...video,
@@ -199,7 +199,7 @@ export const useStoreVideoLibrary = defineStore(
         })
       )
 
-      saveStore()
+      await saveStore()
     }
 
     // endregion FUNCTIONS
@@ -512,8 +512,14 @@ export const useStoreVideoLibrary = defineStore(
 
     // region INITIALIZATION
 
-    loadStore()
-    autoMatchLocalFiles().catch(() => {})
+    // loadStore ist async – das Auto-Matching darf erst danach laufen,
+    // damit es mit den tatsächlich geladenen Videos arbeitet.
+    async function initializeStore() {
+      await loadStore()
+      await autoMatchLocalFiles().catch(() => {})
+    }
+
+    initializeStore().catch(() => {})
 
     if (typeof window !== 'undefined') {
       window.addEventListener('focus', () => {

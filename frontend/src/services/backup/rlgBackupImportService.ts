@@ -4,14 +4,14 @@ import { validateRLGBackupV1 } from '@/services/backup/rlgBackupValidation'
 
 interface RLGPagesImportTarget {
   moduleLayout: unknown[]
-  saveStore(): void
+  saveStore(): void | Promise<void>
 }
 
 interface RLGSettingsImportTarget {
   settings: RLGBackup['sections']['settings'] & {
     fullscreen: boolean
   }
-  saveStore(): void
+  saveStore(): void | Promise<void>
   setFullscreen(): void
 }
 
@@ -50,7 +50,7 @@ export async function readRLGBackupFile(
  * Bei einem Fehler werden die bisherigen Daten bestmöglich
  * wiederhergestellt.
  */
-export function importRLGBackup(
+export async function importRLGBackup(
   backup: RLGBackup,
   pagesStore: RLGPagesImportTarget,
   settingsStore: RLGSettingsImportTarget,
@@ -80,8 +80,8 @@ export function importRLGBackup(
     )
 
     // Persistieren
-    pagesStore.saveStore()
-    settingsStore.saveStore()
+    await pagesStore.saveStore()
+    await settingsStore.saveStore()
   } catch (error) {
     // Laufenden Zustand zurücksetzen
     pagesStore.moduleLayout = oldPages

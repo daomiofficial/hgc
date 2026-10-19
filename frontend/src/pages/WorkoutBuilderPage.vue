@@ -790,7 +790,7 @@ const videoLibrary = computed(() => {
  * Initial setup loading phase
  */
 onMounted(async () => {
-  storeWorkouts.initializeSeedWorkouts()
+  await storeWorkouts.initializeSeedWorkouts()
 
   // Bestehenden Builder wiederherstellen
   if (

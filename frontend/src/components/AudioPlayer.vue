@@ -264,7 +264,7 @@ onUnmounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .wrapper {
   width: 100%;
   border-radius: 100px;
@@ -274,8 +274,8 @@ onUnmounted(() => {
 }
 
 .container {
-  //background: rgba(0, 0, 0, 0.2);
-  //background: rgba(255, 255, 255, 0.2);
+  /* background: rgba(0, 0, 0, 0.2); */
+  /* background: rgba(255, 255, 255, 0.2); */
   background: rgba(255, 255, 255, 0.7);
 }
 body.body--dark .container {

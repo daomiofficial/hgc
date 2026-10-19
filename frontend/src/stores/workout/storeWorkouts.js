@@ -19,7 +19,8 @@ import {ref} from "vue";
 import {dataWorkouts} from '@/data/workout/dataWorkouts'
 import {parseDuration} from '@/utils/timeUtils'
 
-const STORAGE_KEY = 'hgc-workouts'
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
 
 export const useStoreWorkouts = defineStore(
   'storeWorkouts',
@@ -34,28 +35,18 @@ export const useStoreWorkouts = defineStore(
 
     // region FUNCTIONS
 
-    function loadStore() {
-      const stored = localStorage.getItem(STORAGE_KEY)
+    async function loadStore() {
+      const stored = await storageService.load(STORAGE_KEYS.workouts)
 
       if (!stored) {
         return
       }
 
-      try {
-        workouts.value = JSON.parse(stored)
-      } catch (error) {
-        console.error(
-          'Failed to load workouts:',
-          error
-        )
-      }
+      workouts.value = stored
     }
 
-    function saveStore() {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(workouts.value)
-      )
+    async function saveStore() {
+      await storageService.save(STORAGE_KEYS.workouts, workouts.value)
     }
 
     function resetStore() {
@@ -69,8 +60,10 @@ export const useStoreWorkouts = defineStore(
 
     // region WORKOUTS
 
-    function initializeSeedWorkouts() {
-      if (localStorage.getItem(STORAGE_KEY) !== null) {
+    async function initializeSeedWorkouts() {
+      const stored = await storageService.load(STORAGE_KEYS.workouts)
+
+      if (stored !== null) {
         return
       }
 
@@ -88,7 +81,7 @@ export const useStoreWorkouts = defineStore(
         })
       )
 
-      saveStore()
+      await saveStore()
     }
 
     function addWorkout(workout) {

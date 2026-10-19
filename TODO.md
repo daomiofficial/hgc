@@ -144,8 +144,23 @@ notifications (timer module)
 >>  - [X] fix: timer running in background
 >
 >>  14.-17.10.2026
->>  - [X] fix:
-
+>>  - [X] multiple fixes & changes
+>
+>>  18.10.2026
+>>  - [X] mastered design for skilltrees
+>>  - [X] header nodes for skilltrees
+>>  - [X] v0.1 music player
+>>  - [X] fix: reworked header toolbar for small screens
+>>  - [X] reworked left navigation drawer
+>
+>>  19.10.2026
+>>  - [X] V0.1 storage layer: storageService (async API), Envelope {schemaVersion, data, sync}, deviceId, Key-Registry
+>>  - [X] MigrationService: v0 → v1 (nacktes Alt-JSON → Envelope), Bestandsdaten wandeln beim Laden automatisch um
+>>  - [X] alle 10 Stores auf storageService umgestellt (Storage-Keys unverändert)
+>>  - [X] fix: onMounted await loadStore (PageBuilder Dummy-Überschreibung u. a. Statistics/Quests/WorkoutBuilder)
+>>  - [X] fix: rlgBackupImportService async (importRLGBackup + Rollback weiterhin korrekt)
+>>  - [X] fix: AudioPlayer plain-CSS // Kommentare brachen den PWA-Build
+>>  - [X] AI-README & README - Migration.md auf V0.1-Stand gebracht
 
 current stack (ca. 1-2h):
 - edit video -> needs filepath + get filepath button
@@ -165,7 +180,7 @@ bugtracking:
 
 - workout finished dialog! (yay! little sparkly effekt and all) say "3 videos done this workout!" oder so -> track in list tracked videos of this workout (shall reflect what was tracked exactly!) and then show this on the success dialog. (Button -> see statistics oder so)
 - offline - local files matching (Automatismus bei Library gut, bei Bilder nicht (Vergleichen), Was wenn Video komplett anders benannt wird? (z.b. von "strong & awake legs" zu "horse stance + wheel turns + down dog"))
-- build simple persistence (save all localStorage to supabase & get again - via admin pw in settings top right) v0.1 persistence
+- ~~build simple persistence (save all localStorage to supabase & get again - via admin pw in settings top right) v0.1 persistence~~ → erledigt als V0.1 (19.10.2026, localStorage-Layer über storageService); Supabase-Teil = V0.4 mit Anonymous Auth (keine Admin-PW)
 - logik definieren, um neue seed daten in library einzupflegen
 - statistics: based on duration → weekly / monthly view (to compare)
 - 10 min    - header - too large on old phone
@@ -197,6 +212,55 @@ PRIO 3-:
 - video library sort option (offline/local)
 - 
 
+
+NEUE DATABASE ROADMAP:
+
+V0.1 — Storage-Layer (kein sichtbarer Unterschied für den Nutzer) ✅ FERTIG (19.10.2026)
+
+[X] storageService mit async API (auch wenn localStorage async-backend ist — damit wir später IndexedDB ohne erneuten Refactor tauschen können)
+[X] Envelope mit schemaVersion + sync-Metadaten, deviceId-Generierung
+[X] Erste echte Migration nutzt den leeren MigrationService: nackte Daten → Envelope
+[X] Alle 10 Stores auf storageService umstellen (gleiche Storage-Keys bleiben)
+[X] Ergebnis: Fundament steht, keine Verhaltensänderung — verifiziert: ESLint sauber, PWA-Build erfolgreich
+
+V0.2 — Full Backup + Sicherheitsnetz
+
+RLG-Backup-Prinzip auf die ganze App ausweiten (Export/Import via storageService — kennt ja alle Keys)
+Wird automatisch der "Sicherheits-Snapshot vor erstem Sync"
+
+V0.3 — Change-Tracking (Pilot: Workout Statistics)
+
+updatedAt/updatedBy pro Statistik-Eintrag, touch() in allen Mutations-Actions
+Noch kein Server — nur die Metadatenlandschaft lokal
+
+V0.4 — Supabase Sync Pilot (manueller Knopf)
+
+Supabase Anonymous Auth (kein Login-UI nötig, jeder Browser kriegt eine User-ID, RLS funktioniert ab Tag 1)
+Eine generische Tabelle statt Tabelle-pro-Store:
+hgc_sync_docs(user_id, store_key, payload jsonb, revision, device_id, updated_at,
+PRIMARY KEY (user_id, store_key))
+SyncService: Push/Pull für den Statistics-Store, dokument-basiert mit Merge auf Client-Seite
+"Jetzt synchronisieren"-Button + Sync-Status-Anzeige
+Die alte workout_statistics Testtabelle wird dann obsolet
+
+V0.5 — Merge-Logik + Konflikte
+
+Record-Level-Merge (add/add behalten, edit/edit LWW, delete-Tombstones)
+Conflict-Journal (verlorene Versionen protokollieren)
+Einfacher Konflikt-Dialog für den Nutzer
+
+V0.6+ — Ausrollen & Options
+
+Alle übrigen Stores an Sync anschließen
+Optional: IndexedDB-Tausch (Adapter-Backend — genau dafür ist die API in V0.1 async)
+Optional: Auto-Sync bei Online/Reload, Account-Upgrade (Anonymous → E-Mail verknüpfen)
+
+---
+
+---
+
+---
+
 **Persistenzschichten**:
 - Schicht A -> localStorage, später IndexedDB (semi vorhanden)
 - Migrationslogik -> Versionierung pro Datensatz & Datenmodell -> Migrationsservices
@@ -222,8 +286,8 @@ Bugfixes
 Features
    - [ ] implement migration new seed video library with DATA_VIDEO_LIBRARY_VERSION and fixed ID
    - [ ] local video same controls as youtube video (while keeping my own fullscreen logic in both)
-   - [ ] new filter option "length"
-   - [ ] new filter options "ascending", "descending"
+   - [X] new filter option "length" (07.10.2026: duration-Filter)
+   - [X] new filter options "ascending", "descending" (07.10./12.10.2026: sorting rework)
    - [ ] new filter options tags
    - [ ] "Eine Landkarte für den Frieden" (based on SkillTree / Map mit Nodes (wie Mario stage 1 - 99 -> goal Weltfrieden "Weg zum Weltfrieden / Der Piratenkönig", zwischenpunkte: Ressourcenverbrauch:Ressourcenwiederherstellung 1:1, Lokale Gemeinschaft, Globale Gemeinschaft, Mehr Ressourcen als Verbrauch 2:1+ (später hierfür Anzeigetool), Kapitalismus überwunden, usw.) Als Background Image eine One Piece Map! man startet unten EIngang der grand line, ganz oben ist "Weltfrieden" beim One Piece)
    - [ ] new tool: music tool oben in header rechts "music symbol" -> benutzt "category: music" und man kann musik abspielen die im Hintergrund läuft auf allen pages! -> wenn man ein videoplayer startet soll die musik ausgehen.
@@ -240,87 +304,6 @@ Features
      - usage: shows you how much "time" you actually loose & "get stolen" & how much 40 hour work weeks ACTUALLY affect your overall freetime & happiness
 
 ---
-
-DATA MIGRATION TO SUPABASE:
-
-Tag 1: localStorage → IndexedDB
-- IndexedDB-Struktur festlegen 
-- bisherigen LocalStorage ersetzen 
-- Laden/Speichern/Delete umstellen 
-- bestehende Daten migrieren 
-- testen: Reload, Offline, mehrere Module
-- 
-Ergebnis: 👉 HGC läuft wieder wie vorher, nur mit IndexedDB.
-
-Tag 2: Auth
-- Supabase Auth einrichten
-- Login/Logout
-- Session erkennen/wiederherstellen
-- User-ID verfügbar machen
-- ggf. Registrierung/Passwort-Reset später
-- 
--> Noch keine Daten-Synchronisation.
-
-Ergebnis: 👉 HGC weiß: „Dieser Benutzer ist User X.“
-
-Tag 3: IndexedDB ↔ Supabase
-- lokale Daten nach Supabase pushen
-- Supabase-Daten lokal holen
-- Initial Sync
-- Änderungen erkennen
-- Offline-Änderungen später übertragen
-- grundlegendes Konfliktverhalten
-
-Ergebnis: 👉 Offline arbeiten + bei Internet synchronisieren.
-
-Tag 4: Migration / Stabilisierung
-- alle Module überprüfen 
-- alte LocalStorage-Zugriffe entfernen 
-- Fehler aus der Migration beseitigen 
-- Delete/Create/Duplicate testen 
-- Offline → Online testen 
-- Reload testen 
-- ggf. mehrere Geräte testen 
-- alte Datenstruktur aufräumen
-- 
-Ergebnis: 👉 „Das neue System ist jetzt der normale HGC.“
-
----
-
-Header Hide/Show Logic:
-Header Auto-Hide – gewünschte Logik
-
-Grundprinzip:
-Der Header bleibt im DOM und wird nur per transform nach oben geschoben bzw. wieder eingeblendet. Dadurch soll das Layout selbst nicht ständig neu berechnet oder verschoben werden.
-
-Desktop / Maus
-
-Wenn „Header automatisch ausblenden“ aktiviert ist:
-
-Beim Laden: Header ist sichtbar.
-Inaktivität: Nach ca. 3 Sekunden ohne relevante Mausbewegung wird der Header ausgeblendet.
-Maus am oberen Bildschirmrand: Sobald die Maus in einen Bereich von ungefähr 0–20 px am oberen Rand kommt, wird der Header sofort wieder eingeblendet.
-Maus über dem Header: Der Header bleibt sichtbar bzw. der Ausblend-Timer wird zurückgesetzt.
-Deaktiviert: Header bleibt dauerhaft sichtbar.
-Die Animation läuft über CSS transform + transition, nicht über Entfernen aus dem DOM.
-Mobile / Touch
-
-Hier gibt es keine Mausbewegung, deshalb orientieren wir uns am Scrollverhalten:
-
-Beim Scrollen nach unten
-→ Header wird ausgeblendet.
-Beim Scrollen nach oben
-→ Header wird nur dann wieder eingeblendet, wenn man sich im oberen Bereich der Seite befindet, ungefähr den ersten 20–25 % des Scrollbereichs.
-Scrollen nach oben im unteren Bereich
-→ Header bleibt ausgeblendet.
-Dadurch erscheint er nicht ständig beim normalen Zurückscrollen.
-Ganz oben auf der Seite (scrollTop ≈ 0)
-→ Header wird immer eingeblendet.
-Scroll-Schwelle: ungefähr 10–15 px, damit kleine Bewegungen bzw. Touch-Jitter nicht ständig zwischen sichtbar/versteckt wechseln.
-Das Ganze soll sich eher wie ein Snap-Verhalten anfühlen:
-eindeutig runter → verstecken
-eindeutig hoch + oberer Bereich → zeigen
-keine dauernde Bewegung entsprechend jedem einzelnen Pixel
 
 ---
 
@@ -345,133 +328,6 @@ Typen:
 🖼️ Bild / 🖼️ Icon
 🔗 Link
 (required: title, rarity, mastery, status)
----
-
-DATEN PERSISTENZ REWORK:
-🧭 Persistenz – TODO
-
-# HGC Persistenz – Phasen & Subtasks
-
-## Phase 1 – Authentication
-
-* [ ] Supabase Auth einrichten
-* [ ] Login implementieren
-* [ ] Registrierung implementieren
-* [ ] Logout implementieren
-* [ ] Session wiederherstellen
-* [ ] Passwort-Reset implementieren
-* [ ] Auth-State im Frontend verwalten
-* [ ] Geschützte Bereiche / Routen definieren
-
----
-
-## Phase 2 – Datenmodell & Cloud Persistence
-
-* [ ] Festlegen, welche Daten User-spezifisch sind
-* [ ] PostgreSQL-Tabellen definieren
-* [ ] Beziehungen zwischen Tabellen definieren
-* [ ] User-ID mit den jeweiligen Daten verknüpfen
-* [ ] Supabase RLS Policies erstellen
-* [ ] Workouts in Supabase speichern
-* [ ] Workouts aus Supabase laden
-* [ ] Änderungen an Workouts synchronisieren
-* [ ] Löschen von Workouts synchronisieren
-
----
-
-## Phase 3 – Local Cache ↔ Cloud Sync
-
-* [ ] Bestehenden Local Cache beibehalten
-* [ ] Cloud-Daten beim Start laden
-* [ ] Lokale Daten zunächst sofort anzeigen
-* [ ] Cloud-Daten anschließend synchronisieren
-* [ ] Änderungen lokal speichern
-* [ ] Änderungen zur Synchronisierung markieren
-* [ ] Local → Cloud Sync implementieren
-* [ ] Cloud → Local Sync implementieren
-* [ ] `updatedAt` / Versionsinformationen einführen
-* [ ] Grundlegende Conflict Resolution definieren
-* [ ] Zunächst: Last-Write-Wins
-
----
-
-## Phase 4 – Offline-First
-
-* [ ] App ohne Internet funktionsfähig halten
-* [ ] Offline-Änderungen lokal speichern
-* [ ] Pending Changes verwalten
-* [ ] Verbindung wiedererkennen
-* [ ] Automatischen Sync bei Wiederverbindung implementieren
-* [ ] Fehlgeschlagene Synchronisierung erneut versuchen
-* [ ] Sync-Status im Store verwalten
-
----
-
-## Phase 5 – Migration bestehender Daten
-
-* [ ] Bestehende Local-Storage-Daten erkennen
-* [ ] Datenformat / Version prüfen
-* [ ] Migration bestehender Daten vorbereiten
-* [ ] Lokale Daten beim ersten Login importieren
-* [ ] Prüfen, ob bereits Cloud-Daten vorhanden sind
-* [ ] Konflikt zwischen lokalen und Cloud-Daten behandeln
-* [ ] Migration nach erfolgreichem Upload abschließen
-
----
-
-## Phase 6 – UI & Sync States
-
-* [ ] Login-UI
-* [ ] Registrierungs-UI
-* [ ] Passwort-Reset-UI
-* [ ] Loading States
-* [ ] Offline-Anzeige
-* [ ] Syncing-Anzeige
-* [ ] Sync-Fehler anzeigen
-* [ ] Letzten erfolgreichen Sync anzeigen
-* [ ] Auth-Status im UI anzeigen
-
----
-
-## Phase 7 – Weitere HGC-Daten migrieren
-
-### Video Library
-
-* [ ] Video Library Cloud-Persistenz
-* [ ] Eigene User-Videos / Metadaten synchronisieren
-* [ ] `lastUsedAt` synchronisieren
-* [ ] Library ↔ Cache synchronisieren
-
-### Workout Statistics
-
-* [ ] Workout Statistics Cloud-Persistenz
-* [ ] Video-Nutzungsstatistiken synchronisieren
-* [ ] Bestehende lokale Statistics migrieren
-* [ ] Statistics ↔ Cache synchronisieren
-
-### RLG / Quest Log
-
-* [ ] RLG-Datenmodell prüfen
-* [ ] Quests Cloud-Persistenz
-* [ ] Dailies Cloud-Persistenz
-* [ ] Fortschritte synchronisieren
-* [ ] Bestehende lokale Daten migrieren
-
----
-
-## Phase 8 – Stabilisierung & Security
-
-* [ ] RLS Policies vollständig testen
-* [ ] Prüfen, dass User nur eigene Daten lesen können
-* [ ] Prüfen, dass User nur eigene Daten ändern können
-* [ ] Auth-Session-Fehler behandeln
-* [ ] Netzwerkfehler behandeln
-* [ ] Sync-Konflikte testen
-* [ ] Offline/Online-Wechsel testen
-* [ ] Mehrere Geräte testen
-* [ ] Migration mit realistischen Bestandsdaten testen
-* [ ] Datenbank-Backups / Recovery prüfen
-* [ ] Temporäre Test-Permissions entfernen
 
 ---
 
@@ -545,24 +401,24 @@ OTHER PROJECT POINTS:
 
 remember: supabase "anon" user grant unrestricted acess to DB zurücknehmen nach implementation auth users
 next:
-   - [ ] test backend persistence
-   - [ ] add simple auth (login) -> 1 data set per user
-   - [ ] versioning of changes for backend (sync-logic)
-   - [ ] offline-persistence -> pending changes sync logic
-   - [ ] sync-conflict UX dialog
-   - [ ] add +/- to statistics
-   - [ ] add statistics tracking for workout builder (ended)
-   - [ ] add backend OR export/import to statistics tracking, for persistence
+   - [X] test backend persistence (14.09.2026: backend init + API-Call getestet)
+   - ~~add simple auth (login) -> 1 data set per user~~ → ersetzt durch V0.4 (Anonymous Auth, kein Login-UI)
+   - ~~versioning of changes for backend (sync-logic)~~ → V0.3 (Change-Tracking) + V0.5 (Merge)
+   - ~~offline-persistence -> pending changes sync logic~~ → V0.4 (manueller Sync), Auto-Sync optional in V0.6
+   - ~~sync-conflict UX dialog~~ → V0.5 (Merge-Logik + Konflikt-Dialog)
+   - [X] add +/- to statistics (16.09./10.10.2026)
+   - [X] add statistics tracking for workout builder (ended) (16.09.2026)
+   - ~~add backend OR export/import to statistics tracking, for persistence~~ → RLG-Backup da (12.10.2026); app-weit = V0.2, Cloud-Teil = V0.4
 
    - [ ] mobile: make wrapper full width for maximum space
-   - [ ] add "ascending/descending" to sort option
+   - [X] add "ascending/descending" to sort option (07.10./12.10.2026)
    - [ ] YouTube Playlist Import
    - [ ] pull "categories", "options" and such, from a central point (store or sth.)
    - [ ] add "description" (e.g.: down dog, cat cow, etc.) and "creator" (headspace) fields
    - [ ] add thumbnails to video library
 
  >  - [ ] local files integration
- >>  - [ ] simple video player for local on video library (corner?)
+ >>  - [X] simple video player for local on video library (24.09.2026: lokaler Player als primäre Quelle)
  >>  - [ ] "+" Button "Add" with Dialog Options: YouTube Video, YouTube Playlist, Local Library
  >>  - [ ] Local Video / Library Import
  >>  - [ ] Sort options (YouTube/Lokal)

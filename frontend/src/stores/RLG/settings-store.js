@@ -16,7 +16,8 @@ import {defineStore} from 'pinia'
 import {reactive} from 'vue'
 import {AppFullscreen} from 'quasar'
 
-const STORAGE_KEY = 'rlg.settings'
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
 
 export const useRLGSettingsStore = defineStore(
   'RLGSettings',
@@ -44,33 +45,23 @@ export const useRLGSettingsStore = defineStore(
 
     // region FUNCTIONS
 
-    function loadStore() {
-      const saved = localStorage.getItem(STORAGE_KEY)
+    async function loadStore() {
+      const saved = await storageService.load(STORAGE_KEYS.rlgSettings)
 
       if (!saved) {
         return
       }
 
-      try {
-        Object.assign(
-          settings,
-          defaults,
-          JSON.parse(saved)
-        )
-      } catch (error) {
-        console.error(
-          'Failed to load RLG settings:',
-          error
-        )
-      }
+      Object.assign(
+        settings,
+        defaults,
+        saved
+      )
     }
 
     // SAVES ALL RLG SETTINGS
-    function saveStore() {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(settings)
-      )
+    async function saveStore() {
+      await storageService.save(STORAGE_KEYS.rlgSettings, settings)
     }
 
     function resetStore() {
