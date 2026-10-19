@@ -52,6 +52,10 @@ let cachedDeviceId = null
  * Liefert die stabile ID dieses Browsers/Geräts.
  * Wird einmalig generiert und danach wiederverwendet.
  *
+ * Liegt in der Public API, weil Import-Migrationen (fullBackupService)
+ * und später V0.4-Sync den Kontext deviceId brauchen.
+ * WICHTIG: Die ID darf NIE in Backup-Dateien geschrieben werden.
+ *
  * @returns {string} deviceId
  */
 function getDeviceId() {
@@ -290,9 +294,35 @@ async function save(key, data) {
   writeRaw(key, envelope)
 }
 
+/**
+ * Entfernt die Daten für einen Storage-Key.
+ * Wird vom Admin-Reset (LayoutSettings) und vom 1:1-Backup-Import
+ * genutzt: Registry-Keys ohne Eintrag in der Backup-Datei werden
+ * entfernt, damit der Zustand exakt der Datei entspricht.
+ *
+ * @param {string} key Eintrag aus STORAGE_KEYS
+ * @returns {Promise<void>}
+ */
+async function remove(key) {
+  assertKnownKey(key)
+
+  try {
+    localStorage.removeItem(key)
+  } catch (error) {
+    console.error(
+      `Daten unter "${key}" konnten nicht entfernt werden:`,
+      error
+    )
+
+    throw error
+  }
+}
+
 export const storageService = {
   load,
-  save
+  save,
+  remove,
+  getDeviceId
 }
 
 // endregion PUBLIC API

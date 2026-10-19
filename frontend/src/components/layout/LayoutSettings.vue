@@ -236,7 +236,36 @@
 
           <q-card-section class="q-gutter-sm">
             <div class="text-body2">
-              Sichere deine HGC-Daten als Datei.
+              Sichere ALLE HGC-Daten als eine Datei:
+              Workouts, Statistiken, Video Library, Skilltrees,
+              Quests und Einstellungen.
+            </div>
+
+            <q-btn
+              flat
+              no-caps
+              dense
+              align="left"
+              icon="download"
+              label="Vollständiges Backup herunterladen"
+              @click="handleFullBackupExport"
+            />
+
+            <q-file
+              v-model="fullBackupFile"
+              accept=".json,application/json"
+              dense
+              outlined
+              clearable
+              label="Vollständiges Backup einspielen"
+              :loading="fullBackupImporting"
+              @update:model-value="handleFullBackupImport"
+            />
+
+            <q-separator spaced/>
+
+            <div class="text-body2 text-grey-7">
+              Nur der RLG-Bereich (Module &amp; Einstellungen):
             </div>
 
             <q-btn
@@ -342,6 +371,14 @@ import { useRLGSettingsStore } from '@/stores/RLG/settings-store'
 import { downloadRLGBackup } from '@/services/backup/rlgBackupService'
 import { readRLGBackupFile, importRLGBackup } from '@/services/backup/rlgBackupImportService'
 
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
+import {
+  downloadFullBackup,
+  readFullBackupFile,
+  importFullBackup
+} from '@/services/backup/fullBackupService'
+
 import ColorInputField from "@/components/general/ColorInputField.vue";
 
 // region VARIABLES
@@ -357,6 +394,10 @@ const rlgPagesStore = useRLGPagesStore()
 const rlgSettingsStore = useRLGSettingsStore()
 const rlgBackupFile = ref(null)
 const rlgBackupImporting = ref(false)
+
+// for full backup (V0.2)
+const fullBackupFile = ref(null)
+const fullBackupImporting = ref(false)
 
 // objects
 const initialData = ref({
@@ -404,33 +445,142 @@ function updateColor(color, field) {
 
 /**
  * RESETS RLG SETTINGS OR PAGE DATA
+ *
+ * Keys laufen über die Storage-Registry – neu registrierte Keys
+ * werden automatisch berücksichtigt. Die Device-ID (hgc-device-id)
+ * liegt bewusst außerhalb der Registry und bleibt erhalten:
+ * sie ist keine Nutzerdaten.
+ *
  * @param resetSettings
  * @param resetPage
  */
-function reset(resetSettings = false, resetPage = false) {
+async function reset(resetSettings = false, resetPage = false) {
   if (resetSettings) {
-    localStorage.removeItem('hgc-config')
-    localStorage.removeItem('rlg.settings')
+    await storageService.remove(STORAGE_KEYS.config)
+    await storageService.remove(STORAGE_KEYS.rlgSettings)
   }
 
 
   if (resetPage) {
-    const settingsKeys = [
-      'hgc-config',
-      'rlg.settings',
-      'hgc-skilltree-settings',
+    // Alles löschen, außer den Settings-Bereichen.
+    const keepKeys = [
+      STORAGE_KEYS.config,
+      STORAGE_KEYS.rlgSettings,
+      STORAGE_KEYS.skilltreeSettings,
       // Weitere Settings-Keys hier ergänzen
     ]
 
-    for (const key of Object.keys(localStorage)) {
-      if (!settingsKeys.includes(key)) {
-        localStorage.removeItem(key)
+    for (const key of Object.values(STORAGE_KEYS)) {
+      if (!keepKeys.includes(key)) {
+        await storageService.remove(key)
       }
     }
   }
 
 
   $router.go(0)
+}
+
+// endregion
+
+// region FUNCTIONS - FULL BACKUP (V0.2)
+
+async function handleFullBackupExport() {
+  try {
+    const backup = await downloadFullBackup()
+
+    Notify.create({
+      type: 'positive',
+      message: 'Vollständiges Backup heruntergeladen',
+      caption: `${Object.keys(backup.stores).length} Bereiche gesichert.`,
+      icon: 'check_circle',
+      position: 'top',
+      timeout: 3000,
+    })
+  } catch (error) {
+    Dialog.create({
+      title: 'Export fehlgeschlagen',
+      message: error instanceof Error
+        ? error.message
+        : 'Das Backup konnte nicht erstellt werden.',
+      ok: { label: 'Schließen', flat: true },
+    })
+  }
+}
+
+async function handleFullBackupImport(file) {
+  if (!file) return
+
+  let backup
+
+  try {
+    backup = await readFullBackupFile(file)
+  } catch (error) {
+    Dialog.create({
+      title: 'Backup ungültig',
+      message: error instanceof Error
+        ? error.message
+        : 'Die Datei konnte nicht gelesen werden.',
+      ok: { label: 'Schließen', flat: true },
+    })
+
+    fullBackupFile.value = null
+    return
+  }
+
+  Dialog.create({
+    title: 'Vollständiges Backup einspielen?',
+    message:
+      `Backup vom ${new Date(backup.exportedAt).toLocaleString()} ` +
+      `(${Object.keys(backup.stores).length} Bereiche). ` +
+      'ALLE aktuellen HGC-Daten werden 1:1 durch den Backup-Stand ersetzt. ' +
+      'Dein aktueller Stand wird vorher automatisch als separate Datei ' +
+      'gesichert – jederzeit umkehrbar.',
+    cancel: { label: 'Abbrechen', flat: true },
+    ok: { label: 'Alles ersetzen', color: 'negative' },
+    persistent: true,
+  }).onCancel(() => {
+    fullBackupFile.value = null
+  }).onOk(async () => {
+    if (fullBackupImporting.value) return
+
+    fullBackupImporting.value = true
+
+    try {
+      // Sicherheitsnetz: aktueller Stand geht als eigene Datei raus,
+      // BEVOR irgendetwas überschrieben wird.
+      await downloadFullBackup({ suffix: '-preimport' })
+
+      const result = await importFullBackup(file)
+
+      settingsMenuOpen.value = false
+
+      Dialog.create({
+        title: 'Backup eingespielt',
+        message:
+          `${result.importedKeys.length} Bereiche übernommen` +
+          (result.removedKeys.length > 0
+            ? `, ${result.removedKeys.length} entfernt. `
+            : '. ') +
+          'Die App wird jetzt neu gestartet.',
+        ok: { label: 'Neu starten' },
+        persistent: true,
+      }).onOk(() => {
+        $router.go(0)
+      })
+    } catch (error) {
+      Dialog.create({
+        title: 'Import fehlgeschlagen',
+        message: error instanceof Error
+          ? error.message
+          : 'Die Daten konnten nicht eingespielt werden.',
+        ok: { label: 'Schließen', flat: true },
+      })
+    } finally {
+      fullBackupImporting.value = false
+      fullBackupFile.value = null
+    }
+  })
 }
 
 // endregion

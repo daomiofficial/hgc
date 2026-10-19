@@ -152,6 +152,9 @@ notifications (timer module)
 >>  - [X] v0.1 music player
 >>  - [X] fix: reworked header toolbar for small screens
 >>  - [X] reworked left navigation drawer
+>>  - [X] v0.1 anatomy tool
+>>  - [X] added some fields to worldPeaceMap
+>>  - [X] v0.1 brandConnectionsPage
 >
 >>  19.10.2026
 >>  - [X] V0.1 storage layer: storageService (async API), Envelope {schemaVersion, data, sync}, deviceId, Key-Registry

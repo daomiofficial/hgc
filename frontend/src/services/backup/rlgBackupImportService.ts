@@ -54,7 +54,7 @@ export async function importRLGBackup(
   backup: RLGBackup,
   pagesStore: RLGPagesImportTarget,
   settingsStore: RLGSettingsImportTarget,
-): void {
+): Promise<void> {
   // Sicherheitskopien des aktuellen Zustands
   const oldPages = JSON.parse(
     JSON.stringify(pagesStore.moduleLayout),
