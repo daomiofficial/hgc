@@ -1,11 +1,12 @@
 <template>
-  <div class="layout-toolbar-scroll">
-    <div class="layout-toolbar">
+  <div class="layout-toolbar-scroll full-height">
+    <div class="layout-toolbar full-height">
       <!-- button - knowledge hub -->
       <ButtonLayoutLink
         v-if="$q.screen.gt.xs"
         to="/knowledge"
-        :label="$t('knowledge.home.title')"
+        :label="$q.screen.gt.sm ? $t('knowledge.home.title') : ''"
+        :icon="$q.screen.gt.xs && $q.screen.lt.md ? 'mdi-telescope' : ''"
         class="layout-header-text"
       />
 
@@ -18,26 +19,27 @@
 
       <!-- button - about us -->
       <ButtonLayoutLink
-        v-if="$q.screen.gt.xs"
+        v-if="$q.screen.gt.sm"
         to="/about"
         :label="$t('navigation.aboutus.title')"
         class="layout-header-text"
       />
 
-      <q-separator v-if="$q.screen.gt.xs" vertical inset class="q-my-lg"/>
+      <q-separator v-if="$q.screen.gt.sm" vertical inset class="q-my-lg"/>
 
       <!-- button - HOME -->
-      <ButtonHome/>
+      <ButtonHome v-if="$q.screen.gt.xs" />
 
       <q-separator v-if="$q.screen.gt.xs" vertical inset class="q-my-lg"/>
 
-      <!-- button - tools -->
+      <!-- button - lifestyle tools -->
       <q-btn-dropdown
         flat
         dense
         stretch
         no-caps
-        class="row q-px-md q-py-sm layout-header-text"
+        class="row layout-header-text"
+        :class="$q.screen.lt.sm ? 'q-px-sm' : 'q-px-md'"
         label="LIFESTYLE TOOLS"
       >
         <q-list style="min-width: 240px">
@@ -73,18 +75,21 @@
         </q-list>
       </q-btn-dropdown>
 
-      <q-separator v-if="$q.screen.gt.xs" vertical inset class="q-my-lg"/>
+      <q-separator v-if="$q.screen.gt.sm" vertical inset class="q-my-lg"/>
 
       <!-- button - banana time -->
-      <BananaTime v-if="$q.screen.gt.xs"/>
+      <BananaTime v-if="$q.screen.gt.sm"/>
     </div>
   </div>
 </template>
 
 <script setup>
+import {useQuasar} from 'quasar'
 import ButtonLayoutLink from '@/components/button/ButtonLayoutLink.vue'
 import BananaTime from '@/components/tools/BananaTime.vue'
 import ButtonHome from '@/components/button/ButtonHome.vue'
+
+const $q = useQuasar()
 </script>
 
 <style>

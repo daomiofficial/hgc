@@ -4,6 +4,7 @@
     round
     dense
     icon="settings"
+    :size="$q.screen.lt.xs ? 'sm' : 'md'"
   >
     <q-menu v-model="settingsMenuOpen">
       <q-list style="min-width: 280px">
@@ -332,7 +333,7 @@
 <script setup>
 import {ref} from "vue";
 import {useRouter} from "vue-router";
-import {getCssVar, setCssVar, Dialog, Notify} from "quasar";
+import {useQuasar, getCssVar, setCssVar, Dialog, Notify} from "quasar";
 
 import {useStoreConfig} from '@/stores/storeConfig'
 import { useRLGPagesStore } from '@/stores/RLG/page-store'
@@ -346,6 +347,7 @@ import ColorInputField from "@/components/general/ColorInputField.vue";
 // region VARIABLES
 
 // frameworks
+const $q = useQuasar()
 const $router = useRouter()
 
 // stores

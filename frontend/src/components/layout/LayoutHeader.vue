@@ -6,25 +6,31 @@
   >
     <q-toolbar
       class="layout-header-toolbar"
-      :style="$q.screen.lt.sm ? 'height: 50px' : 'height: auto'"
+      :style="$q.screen.lt.sm ? 'height: 44px' : 'height: auto'"
     >
       <!-- left -->
-      <ButtonLayoutMenu/>
+      <div class="row items-center no-wrap">
+        <ButtonLayoutMenu />
 
-      <q-space/>
+        <ButtonHome
+          v-if="$q.screen.lt.sm"
+        />
+      </div>
+
+      <q-space />
 
       <!-- center -->
-      <LayoutToolbar/>
+      <LayoutToolbar />
 
-      <q-space/>
+      <q-space />
 
       <!-- right -->
-      <MusicPlayerButton/>
+      <MusicPlayerButton />
 
-      <ToggleDarkMode/>
+      <ToggleDarkMode />
 
       <!-- SETTINGS -->
-      <LayoutSettings/>
+      <LayoutSettings />
     </q-toolbar>
   </q-header>
 </template>
@@ -37,6 +43,7 @@ import {useQuasar} from "quasar";
 import {useStoreConfig} from '@/stores/storeConfig'
 
 import ButtonLayoutMenu from '@/components/button/ButtonLayoutMenu.vue'
+import ButtonHome from '@/components/button/ButtonHome.vue'
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import LayoutToolbar from '@/components/layout/LayoutToolbar.vue'
 import LayoutSettings from "@/components/layout/LayoutSettings.vue";

@@ -25,28 +25,55 @@
     </q-toolbar>
 
     <q-list>
-      <!-- header -->
-      <q-item-label header>
-        {{ $t('global.title.tools') }}
-      </q-item-label>
 
-      <q-separator inset/>
+      <!-- TOOLS -->
+      <q-expansion-item
+        group="global-drawer"
+        class="h-4"
+        header-class="text-primary"
+        :label="$t('global.title.tools')"
+        :aria-label="$t('global.title.tools')"
+      >
+        <q-separator inset color="primary"/>
 
-      <!-- banana time -->
-      <BananaTime class="full-width" :navigation-drawer-specific="true"/>
+        <!-- banana time -->
+        <BananaTime class="full-width" :navigation-drawer-specific="true"/>
 
-      <!-- header -->
-      <q-item-label header>
-        {{ $t('global.title.pages') }}
-      </q-item-label>
-      <q-separator inset/>
+        <q-separator inset color="primary"/>
 
-      <!-- list of links -->
-      <LinkButton
-        v-for="link in navigationLinks"
-        :key="link.title"
-        v-bind="link"
-      />
+        <!-- list of links -->
+        <LinkButton
+          v-for="link in navigationToolLinks"
+          :key="link.title"
+          :title="link.title"
+          v-bind="link"
+        />
+      </q-expansion-item>
+
+      <q-separator color="primary"/>
+
+      <!-- PAGES -->
+      <q-expansion-item
+        group="global-drawer"
+        default-opened
+        class="h-4"
+        header-class="text-primary"
+        :label="$t('global.title.pages')"
+        :aria-label="$t('global.title.pages')"
+      >
+        <q-separator inset color="primary"/>
+
+        <!-- list of links -->
+        <LinkButton
+          v-for="link in navigationPageLinks"
+          :key="link.title"
+          :title="link.title"
+          v-bind="link"
+        />
+      </q-expansion-item>
+
+      <q-separator color="primary"/>
+
     </q-list>
   </q-drawer>
 </template>
@@ -55,7 +82,7 @@
 import {ref} from 'vue'
 import {useQuasar} from "quasar";
 
-import {navigationLinks} from '@/data/navigationLinks'
+import {navigationToolLinks, navigationPageLinks} from '@/data/navigationLinks'
 
 import LinkButton from '@/components/drawer/LinkButton.vue'
 import BananaTime from '@/components/tools/BananaTime.vue'

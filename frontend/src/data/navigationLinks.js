@@ -1,13 +1,7 @@
 import { i18n } from '@/boot/i18n'
 import { getGlobalLanguage } from '@/utils/browserUtils'
 
-export const navigationLinks = [
-  {
-    title: 'Home',
-    caption: i18n.global.t('global.title.home.subtitle'),
-    link: '/home',
-    lang: getGlobalLanguage()
-  },
+export const navigationToolLinks = [
   {
     title: 'Workout Builder',
     caption: 'Build Your Own Workout!',
@@ -39,9 +33,30 @@ export const navigationLinks = [
     lang: getGlobalLanguage()
   },
   {
-    title: 'World Peace Map',
+    title: 'World Peace Map (Demo)',
     caption: 'The Road To World Peace!',
     link: '/world-peace-map',
+    lang: getGlobalLanguage()
+  },
+  {
+    title: 'Anatomy Tool (Demo)',
+    caption: 'Check out your muscles!',
+    link: '/knowledge/anatomy',
+    lang: getGlobalLanguage()
+  },
+  // {
+  //   title: 'Breathing Tool',
+  //   caption: 'Guided breathing with breath speed control and addons!',
+  //   icon: 'mdi-meditation',
+  //   link: '/breath'
+  // }
+]
+
+export const navigationPageLinks = [
+  {
+    title: 'Home',
+    caption: i18n.global.t('global.title.home.subtitle'),
+    link: '/home',
     lang: getGlobalLanguage()
   },
   {
