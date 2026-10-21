@@ -46,7 +46,7 @@
  * -------------------------------------------------------------------------
  */
 
-import {supabase} from '@/services/supabase'
+import {supabase, setKeepaliveNext} from '@/services/supabase'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 import {
@@ -55,8 +55,120 @@ import {
 } from '@/migration/migrationService'
 import {mergeStoreData, deepEqual} from '@/services/sync/mergeService'
 
-// Pilot-Store des V0.4-Syncs. Weitere Stores kommen mit V0.6.
-const SYNC_STORE = STORAGE_KEYS.workoutStatistics
+// Stores des Syncs, in dieser Reihenfolge abgearbeitet. V0.4/V0.5
+// war nur der Pilot (Workout-Statistiken); V0.5.1 schließt den
+// RLG-Bereich an (Module + RLG-Einstellungen). Weitere Stores
+// folgen mit V0.6. `label` steht in Dialogen und der Statuszeile –
+// so kann der Nutzer die Meldungen auseinanderhalten.
+//
+// Hinweis RLG-Einstellungen: das Feld `fullscreen` wird vor dem
+// Sync entfernt (gerätespezifisch, gehört nicht auf andere Geräte).
+const SYNC_STORES = [
+  {
+    key: STORAGE_KEYS.workoutStatistics,
+    label: 'Workout-Statistiken',
+    omitField: null
+  },
+  {
+    key: STORAGE_KEYS.rlgPage,
+    label: 'RLG-Seite',
+    omitField: null
+  },
+  {
+    key: STORAGE_KEYS.rlgSettings,
+    label: 'RLG-Einstellungen',
+    omitField: 'fullscreen'
+  }
+]
+
+// Der Pilot-Store bleibt exportiert (Rückwärtskompatibilität und
+// Default-Parameter der Sync-Funktionen).
+const SYNC_STORE = SYNC_STORES[0].key
+
+/**
+ * Findet den Sync-Eintrag zu einem Store-Key.
+ *
+ * @param {string} storeKey Eintrag aus STORAGE_KEYS
+ * @returns {{key: string, label: string, omitField: string|null}|null}
+ */
+function getSyncStore(storeKey) {
+  return SYNC_STORES.find(entry => entry.key === storeKey) ?? null
+}
+
+/**
+ * Bezugszeitpunkte für Blatt-Konflikte auf ROOT-Ebene: bei flachen
+ * Stores (z.B. RLG-Einstellungen) gibt es keine Eintrags-Stempel
+ * (V0.3). Als Ersatz dienen die Speicher-Zeitpunkte der beiden
+ * Seiten aus der Envelope – sonst würde bei einer echten
+ * Doppeländerung immer "lokal" gewinnen, auch wenn das andere
+ * Gerät neuer war.
+ *
+ * @param {Object} info Sync-Metadaten des lokalen Stores
+ * @param {Object} serverDoc Serverzeile aus evaluateSync
+ * @returns {{local: number, server: number}}
+ */
+function storeStamps(info, serverDoc) {
+  return {
+    local: Number(info?.updatedAt) || 0,
+    server: Date.parse(serverDoc?.updated_at ?? '') || 0
+  }
+}
+
+/**
+ * Entfernt gerätespezifische Felder (z.B. `fullscreen`) aus einem
+ * Datenstand – VOR dem Hochladen, damit sie nie auf ein anderes
+ * Gerät wandern. Die lokalen Daten bleiben unangetastet.
+ *
+ * @param {string} storeKey Eintrag aus STORAGE_KEYS
+ * @param {*} data Kompletter Datenstand
+ * @returns {*} Datenstand ohne die Pauschal-Felder des Stores
+ */
+function withoutOmittedFields(storeKey, data) {
+  const omit = getSyncStore(storeKey)?.omitField ?? null
+
+  if (
+    omit === null ||
+    data === null ||
+    typeof data !== 'object' ||
+    Array.isArray(data)
+  ) {
+    return data
+  }
+
+  const copy = {...data}
+  delete copy[omit]
+
+  return copy
+}
+
+/**
+ * Gegenstück für den Pull/Merge: der lokale Wert eines
+ * gerätespezifischen Feldes (z.B. `fullscreen`) wird wieder
+ * eingesetzt, damit eine Übernahme vom Server ihn nicht löscht.
+ *
+ * @param {string} storeKey Eintrag aus STORAGE_KEYS
+ * @param {*} data Datenstand OHNE die Pauschal-Felder
+ * @param {*} localData Aktueller lokaler Stand (Quelle des Werts)
+ * @returns {*} Datenstand mit dem lokalen Wert des Feldes
+ */
+function keepOmittedFields(storeKey, data, localData) {
+  const omit = getSyncStore(storeKey)?.omitField ?? null
+
+  if (
+    omit === null ||
+    data === null ||
+    typeof data !== 'object' ||
+    Array.isArray(data) ||
+    localData === null ||
+    typeof localData !== 'object' ||
+    Array.isArray(localData) ||
+    !(omit in localData)
+  ) {
+    return data
+  }
+
+  return {...data, [omit]: localData[omit]}
+}
 
 
 // region HELPERS
@@ -207,13 +319,19 @@ function migrateServerPayload(payload) {
  *
  * @param {string} storeKey Eintrag aus STORAGE_KEYS
  * @param {Object} data Kompletter Datenstand des Stores
- * @param {{expectedRevision: number}} options Erwarteter Server-Zählstand
+ * @param {{expectedRevision: number, keepalive?: boolean}} options
+ *   Erwarteter Server-Zählstand; keepalive = Request überlebt das
+ *   Schließen (nur beim Auto-Sync-Netz 2).
  * @returns {Promise<number>} Der neue Zählstand
  */
-async function rpcPush(storeKey, data, {expectedRevision}) {
+async function rpcPush(storeKey, data, {expectedRevision, keepalive = false}) {
   const payload = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     data
+  }
+
+  if (keepalive) {
+    setKeepaliveNext(true)
   }
 
   const {data: newRevision, error} = await supabase.rpc('hgc_sync_push', {
@@ -222,6 +340,11 @@ async function rpcPush(storeKey, data, {expectedRevision}) {
     p_device_id: storageService.getDeviceId(),
     p_expected_revision: expectedRevision
   })
+
+  // Sicherheitsnetz: falls die Anfrage gar nicht rausging (Fehler vor
+  // dem fetch), das Flag wieder löschen, damit es nicht auf eine
+  // spätere Anfrage überläuft.
+  setKeepaliveNext(false)
 
   if (error) {
     throw toFriendlyError(error)
@@ -514,15 +637,21 @@ async function evaluateSync(storeKey = SYNC_STORE) {
  *   übergeben, weil der Nutzer dort bewusst überschreibt.
  * @returns {Promise<number>} Der neue Zählstand
  */
-async function pushStore(storeKey = SYNC_STORE, {expectedRevision} = {}) {
+async function pushStore(
+  storeKey = SYNC_STORE,
+  {expectedRevision, keepalive = false} = {}
+) {
   await assertAuthenticated()
 
   const info = await storageService.getSyncInfo(storeKey)
   const localData = await storageService.load(storeKey)
-  const data = localData ?? {}
+
+  // Gerätespezifische Felder (z.B. fullscreen) bleiben lokal.
+  const data = withoutOmittedFields(storeKey, localData ?? {})
 
   const newRevision = await rpcPush(storeKey, data, {
-    expectedRevision: expectedRevision ?? info?.lastSyncedRevision ?? 0
+    expectedRevision: expectedRevision ?? info?.lastSyncedRevision ?? 0,
+    keepalive
   })
 
   // Daten UND Sync-Stampel in einem Schreibvorgang (siehe save()):
@@ -552,7 +681,13 @@ async function pushStore(storeKey = SYNC_STORE, {expectedRevision} = {}) {
 async function pullStore(storeKey = SYNC_STORE, serverDoc) {
   await assertAuthenticated()
 
-  const data = migrateServerPayload(serverDoc.payload)
+  const serverData = migrateServerPayload(serverDoc.payload)
+
+  // V0.5.1: gerätespezifische Felder (z.B. fullscreen in den
+  // RLG-Einstellungen) bleiben erhalten – sie stehen nie auf dem
+  // Server und dürfen hier nicht verloren gehen.
+  const localData = await storageService.load(storeKey)
+  const data = keepOmittedFields(storeKey, serverData, localData)
 
   // lastSyncedData wird zur Basis des nächsten Dreier-Merges.
   await storageService.save(storeKey, data, {
@@ -593,17 +728,31 @@ async function mergeAndPush(storeKey = SYNC_STORE, serverDoc) {
   const localData = await storageService.load(storeKey)
   const serverData = migrateServerPayload(serverDoc.payload)
 
-  const {data: merged, report} = mergeStoreData(base, localData ?? {}, serverData)
+  // Root-Stempel: bei flachen Stores (RLG-Einstellungen ohne
+  // V0.3-Einzelstempel) entscheiden die Speicher-Zeitpunkte beider
+  // Seiten den Feld-Konflikt – sonst gewinnt immer "lokal".
+  const stamps = storeStamps(info, serverDoc)
+
+  const {data: mergedRaw, report} = mergeStoreData(
+    base,
+    localData ?? {},
+    serverData,
+    stamps
+  )
+
+  // Gerätespezifische Felder (fullscreen) bleiben lokal erhalten.
+  const merged = keepOmittedFields(storeKey, mergedRaw, localData)
+
   const localChanged = !deepEqual(merged, localData ?? {})
 
   // Fall 1: inhaltlich identisch mit dem Server → nur Zählstand
   // und Basis übernehmen, kein Upload (verhindert sinnlose
   // Revisions-Sprünge).
-  if (deepEqual(merged, serverData)) {
+  if (deepEqual(withoutOmittedFields(storeKey, merged), serverData)) {
     await storageService.save(storeKey, merged, {
       lastSyncedAt: Date.now(),
       lastSyncedRevision: serverDoc.revision,
-      lastSyncedData: merged,
+      lastSyncedData: withoutOmittedFields(storeKey, merged),
       lastSyncSummary: `Inhalte identisch (Zählstand ${serverDoc.revision})`
     })
 
@@ -616,14 +765,16 @@ async function mergeAndPush(storeKey = SYNC_STORE, serverDoc) {
   }
 
   // Fall 2: hochladen (Guard gegen parallele Änderungen), dann lokal.
-  const newRevision = await rpcPush(storeKey, merged, {
+  const upload = withoutOmittedFields(storeKey, merged)
+
+  const newRevision = await rpcPush(storeKey, upload, {
     expectedRevision: serverDoc.revision
   })
 
   await storageService.save(storeKey, merged, {
     lastSyncedAt: Date.now(),
     lastSyncedRevision: newRevision,
-    lastSyncedData: merged,
+    lastSyncedData: upload,
     lastSyncSummary: buildMergeSummary(report, newRevision)
   })
 
@@ -670,15 +821,127 @@ function buildMergeSummary(report, revision) {
     : `Zusammengeführt (Zählstand ${revision})`
 }
 
+/**
+ * V0.5+: Ein STILLER Sync-Lauf über alle Bereiche – der Kern des
+ * Auto-Sync. Führt ausschließlich die ruhigen Aktionen aus:
+ *
+ * - push     : lokal oben drauflegen
+ * - pull     : Serverstand war eindeutig voraus → nachziehen
+ * - merge    : beide Seiten → Dreier-Merge
+ * - uptodate : nichts zu tun
+ *
+ * NICHT hier drin (bewusst, weil sie eine Nutzerentscheidung
+ * brauchen): bootstrap (Erst-Sync) und conflict. Diese Bereiche
+ * werden nur als `needsAttention` gemeldet – der nächste MANUELLE
+ * Sync fragt dann nach. Es wird NIE eine Sicherungsdatei
+ * (-prepul/-serversync) geschrieben: Dateien entstehen nur beim
+ * bewussten Ersetzen über den manuellen Knopf.
+ *
+ * Es gibt keine Dialoge und keine Meldungen – der Aufrufer entscheidet,
+ * was er mit dem Ergebnis zeigt (Statuszeile / einmalige Meldung nach
+ * stillem Merge).
+ *
+ * @param {{keepalive?: boolean}} [options] keepalive = Push überlebt
+ *   das Schließen (Netz 2). Sonst normal.
+ * @returns {Promise<{lines: string[], needsAttention: string[],
+ *   merged: Array<{key: string, label: string, mergeResult: Object}>,
+ *   revised: boolean, revisedKeys: string[], any: boolean}>}
+ *   lines = Klartext je Bereich; needsAttention = Bereiche mit
+ *   Erst-Sync/Konflikt; revised = lokal wurde etwas geändert
+ *   (Pull/Merge mit localChanged); revisedKeys = welche Store-Keys
+ *   betroffen sind (für das Nachladen der In-Memory-Stores).
+ */
+async function runSilentSync({keepalive = false} = {}) {
+  await assertAuthenticated()
+
+  const result = {
+    lines: [],
+    needsAttention: [],
+    merged: [],
+    revised: false,
+    revisedKeys: [],
+    any: false
+  }
+
+  for (const store of SYNC_STORES) {
+    const evaluation = await evaluateSync(store.key)
+
+    switch (evaluation.action) {
+      case 'uptodate':
+        result.any = true
+        result.lines.push(
+          evaluation.revision === null
+            ? `${store.label}: noch nichts vorhanden`
+            : `${store.label}: aktuell`
+        )
+        break
+
+      case 'push': {
+        const revision = await pushStore(store.key, {keepalive})
+
+        result.any = true
+        result.lines.push(
+          `${store.label}: hochgeladen (Zählstand ${revision})`
+        )
+        break
+      }
+
+      case 'pull':
+        await pullStore(store.key, evaluation.server)
+
+        result.any = true
+        result.revised = true
+        result.revisedKeys.push(store.key)
+        result.lines.push(`${store.label}: Serverstand übernommen`)
+        break
+
+      case 'merge': {
+        const mergeResult = await mergeAndPush(store.key, evaluation.server)
+
+        result.any = true
+        result.merged.push({
+          key: store.key,
+          label: store.label,
+          mergeResult
+        })
+
+        if (mergeResult.localChanged) {
+          result.revised = true
+          result.revisedKeys.push(store.key)
+        }
+
+        result.lines.push(
+          `${store.label}: ` +
+          (mergeResult.adopted
+            ? 'Inhalte identisch'
+            : 'zusammengeführt & hochgeladen')
+        )
+        break
+      }
+
+      case 'bootstrap':
+      case 'conflict':
+        // Braucht eine Entscheidung → still liegen lassen.
+        result.needsAttention.push(store.label)
+        break
+    }
+  }
+
+  return result
+}
+
 // endregion SYNC
 
 export {
   SYNC_STORE,
+  SYNC_STORES,
+  getSyncStore,
   getSessionEmail,
   signInOrSignUp,
   signOut,
   evaluateSync,
   pushStore,
   pullStore,
-  mergeAndPush
+  mergeAndPush,
+  runSilentSync
 }

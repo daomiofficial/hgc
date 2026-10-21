@@ -359,10 +359,23 @@
               </div>
 
               <div
-                v-if="syncStatusLine"
+                v-if="autoSyncLine"
                 class="text-caption text-grey-7"
               >
-                {{ syncStatusLine }}
+                {{ autoSyncLine }}
+              </div>
+
+              <div
+                v-if="syncStatusLines.length"
+                class="text-caption text-grey-7"
+              >
+                <div
+                  v-for="line in syncStatusLines"
+                  :key="line.label"
+                  class="sync-status-line"
+                >
+                  {{ line.text }}
+                </div>
               </div>
 
               <q-btn
@@ -372,9 +385,17 @@
                 align="left"
                 icon="mdi-cloud-sync"
                 label="Jetzt synchronisieren"
-                :loading="syncBusy"
+                :loading="syncBusy || syncAutoRunning"
+                :disable="syncAuto"
                 @click="handleSyncRun"
-              />
+              >
+                <!-- Auto-Sync ist an: Knopf bleibt sichtbar, erklärt
+                     sich aber, statt klickbar zu sein. -->
+                <q-tooltip v-if="syncAuto">
+                  Auto-Sync ist aktiv – läuft automatisch. Ausschalten,
+                  um manuell (mit Dialogen) zu synchronisieren.
+                </q-tooltip>
+              </q-btn>
 
               <q-btn
                 flat
@@ -389,6 +410,20 @@
               <q-separator inset class="q-mt-sm"/>
 
               <q-toggle
+                v-model="syncAuto"
+                dense
+                class="q-mb-none"
+                icon="mdi-autorenew"
+                label="Auto-Sync"
+              />
+
+              <div class="text-caption text-grey-7">
+                Synchronisiert automatisch bei Änderungen (kurz
+                entprellt), beim Weggehen und beim Start. Nur mit
+                Anmeldung – sonst bleibt alles lokal.
+              </div>
+
+              <q-toggle
                 v-model="syncBackupAsk"
                 dense
                 class="q-mb-none"
@@ -401,13 +436,19 @@
               </div>
 
               <div class="text-caption text-grey-7">
-                Pilot-Bereich: Workout-Statistiken.
-                Weitere Bereiche folgen mit V0.6.
+                Bereiche: Workout-Statistiken, RLG-Seite,
+                RLG-Einstellungen. Weitere folgen mit V0.6.
               </div>
             </template>
           </q-card-section>
         </q-expansion-item>
       </q-list>
+
+      <!-- Versionszeile (x.x.x.x): Fuß, unten rechts, klein/grau -->
+      <q-separator/>
+      <div class="text-right text-caption text-grey-6 q-px-md q-py-xs">
+        {{ buildInfoLine }}
+      </div>
     </q-menu>
   </q-btn>
 
@@ -486,6 +527,12 @@
     <q-card style="min-width: 320px; max-width: 420px;">
       <q-card-section>
         <div class="text-h6">Zwei Stände vorhanden</div>
+        <div
+          v-if="bootstrapContext?.storeLabel"
+          class="text-caption text-grey-7"
+        >
+          Bereich: {{ bootstrapContext.storeLabel }}
+        </div>
       </q-card-section>
 
       <q-separator/>
@@ -615,11 +662,17 @@
   <q-dialog
     v-model="showConflictDialog"
     persistent
-    @hide="conflictServer = null"
+    @hide="conflictServer = null; conflictContext = null"
   >
     <q-card style="min-width: 320px; max-width: 440px;">
       <q-card-section>
         <div class="text-h6">Konflikt – automatisch nicht möglich</div>
+        <div
+          v-if="conflictContext?.label"
+          class="text-caption text-grey-7"
+        >
+          Bereich: {{ conflictContext.label }}
+        </div>
       </q-card-section>
 
       <q-separator/>
@@ -682,12 +735,14 @@ import {useQuasar, getCssVar, setCssVar, Dialog, Notify} from "quasar";
 import {useStoreConfig} from '@/stores/storeConfig'
 import { useRLGPagesStore } from '@/stores/RLG/page-store'
 import { useRLGSettingsStore } from '@/stores/RLG/settings-store'
+import { useStoreWorkoutStatistics } from '@/stores/workout/storeWorkoutStatistics'
 
 import { downloadRLGBackup } from '@/services/backup/rlgBackupService'
 import { readRLGBackupFile, importRLGBackup } from '@/services/backup/rlgBackupImportService'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
+import {getBuildInfoLine} from '@/services/buildInfo'
 import {
   downloadFullBackup,
   readFullBackupFile,
@@ -697,6 +752,7 @@ import {
 
 import {
   SYNC_STORE,
+  SYNC_STORES,
   getSessionEmail,
   signInOrSignUp,
   signOut,
@@ -705,6 +761,8 @@ import {
   pullStore,
   mergeAndPush
 } from '@/services/sync/syncService'
+
+import {autoSync} from '@/services/sync/autoSync'
 
 import ColorInputField from "@/components/general/ColorInputField.vue";
 
@@ -719,6 +777,7 @@ const storeConfig = useStoreConfig()
 // for backup
 const rlgPagesStore = useRLGPagesStore()
 const rlgSettingsStore = useRLGSettingsStore()
+const workoutStatisticsStore = useStoreWorkoutStatistics()
 const rlgBackupFile = ref(null)
 const rlgBackupImporting = ref(false)
 
@@ -730,7 +789,7 @@ const fullBackupImporting = ref(false)
 const syncEmail = ref('')
 const syncPassword = ref('')
 const syncUserEmail = ref(null)
-const syncStatusLine = ref('')
+const syncStatusLines = ref([])
 const syncBusy = ref(false)
 const showBootstrapDialog = ref(false)
 const bootstrapContext = ref(null)
@@ -742,6 +801,13 @@ const showBackupChoiceDialog = ref(false)
 const backupChoiceContext = ref(null)
 const showConflictDialog = ref(false)
 const conflictServer = ref(null)
+const conflictContext = ref(null)        // Sync-Eintrag zum Konfliktdialog
+
+// Auto-Sync (V0.5+): Schalter neben dem Sync-Knopf. Greift nur mit
+// Sitzung; ohne Anmeldung bleibt alles lokal (Quelle der Wahrheit).
+const syncAuto = ref(false)
+const syncAutoRunning = ref(false)       // stiller Lauf aktiv (Knopf-Ladezustand)
+const autoSyncLine = ref('')             // Kurzzeile: lebt der Auto-Sync?
 
 // objects
 const initialData = ref({
@@ -753,6 +819,9 @@ const initialData = ref({
 const adminClickCount = ref(0)
 const showAdminDialog = ref(false)
 const settingsMenuOpen = ref(false)
+
+// Versionszeile im Fuß des Settings-Menüs (x.x.x.x, Konzept 21.10.2026)
+const buildInfoLine = getBuildInfoLine()
 
 // endregion
 
@@ -1042,31 +1111,41 @@ async function handleRLGBackupImport(file) {
 // region FUNCTIONS - CLOUD SYNC (V0.4)
 
 /**
- * Aktualisiert Anmelde- und Sync-Statuszeile der Cloud-Sektion.
- * Liest nur die Sync-Hülle – die Store-Daten bleiben unberührt.
+ * Aktualisiert Anmelde- und Sync-Statuszeilen der Cloud-Sektion.
+ * Liest nur die Sync-Hüllen – die Store-Daten bleiben unberührt.
+ * V0.5.1: eine Zeile je Bereich (Statistiken, RLG-Seite,
+ * RLG-Einstellungen), die Bereichsnamen stehen als Präfix.
  */
 async function refreshSyncStatus() {
   try {
     syncUserEmail.value = await getSessionEmail()
 
     if (!syncUserEmail.value) {
-      syncStatusLine.value = ''
+      syncStatusLines.value = []
       return
     }
 
-    const info = await storageService.getSyncInfo(SYNC_STORE)
+    const lines = []
 
-    // V0.5: die Sync-Zusammenfassung (z.B. Merge-Bericht-Zeile)
-    // hängt an der Statuszeile – ohne sie nur der Zählstand.
-    const summary = info?.lastSyncSummary
-      ? ` – ${info.lastSyncSummary}`
-      : ` (Zählstand ${info.lastSyncedRevision ?? '–'})`
+    for (const store of SYNC_STORES) {
+      const info = await storageService.getSyncInfo(store.key)
 
-    syncStatusLine.value = info?.lastSyncedAt
-      ? `Zuletzt synchronisiert: ` +
-        `${new Date(info.lastSyncedAt).toLocaleString('de-DE')}` +
-        `${summary}`
-      : 'Noch nie synchronisiert.'
+      // V0.5: die Sync-Zusammenfassung (z.B. Merge-Bericht-Zeile)
+      // hängt an der Zeile – ohne sie nur der Zählstand.
+      const summary = info?.lastSyncSummary
+        ? ` – ${info.lastSyncSummary}`
+        : ` (Zählstand ${info.lastSyncedRevision ?? '–'})`
+
+      const text = info?.lastSyncedAt
+        ? `Zuletzt synchronisiert: ` +
+          `${new Date(info.lastSyncedAt).toLocaleString('de-DE')}` +
+          `${summary}`
+        : 'Noch nie synchronisiert.'
+
+      lines.push({label: store.key, text: `${store.label}: ${text}`})
+    }
+
+    syncStatusLines.value = lines
   } catch {
     // Statuszeile ist reine Anzeige – Fehler bleiben ohne Folgen.
   }
@@ -1140,6 +1219,10 @@ async function handleSyncLogin() {
 }
 
 async function handleSyncLogout() {
+  // Auto-Sync zuerst stoppen – ohne Sitzung läuft nichts mehr.
+  autoSync.stop()
+  syncAuto.value = false
+
   await signOut()
   await refreshSyncStatus()
 
@@ -1153,9 +1236,114 @@ async function handleSyncLogout() {
 }
 
 /**
- * Der eine Sync-Knopf: bewertet den Zustand (syncService) und
- * führt die sichere Aktion aus. Es gibt keinen Pfad, auf dem
+ * Auto-Sync-Status aus dem Service in die UI spiegeln. Bei einem
+ * beendeten Lauf werden die Statuszeilen aktualisiert (stiller Lauf
+ * hat die Metadaten der Bereiche verändert).
+ *
+ * V0.5++: hat ein stiller Lauf lokal etwas ersetzt (Pull/Merge),
+ * werden die betroffenen In-Memory-Stores nachgeladen – der Nutzer
+ * sieht die Änderung OHNE manuellen Reload. Offene Ansichten, die
+ * ihre Kopie nicht vom Store beziehen, aktualisieren sich weiter
+ * erst beim nächsten Öffnen (bewusst kein harter Neustart wie beim
+ * manuellen Sync, der würde mitten im Arbeiten unterbrechen).
+ *
+ * @param {Object} info Status-Objekt aus autoSync
+ */
+function handleAutoSyncState(info) {
+  syncAutoRunning.value = Boolean(info?.started) && !info?.finished &&
+    !info?.failed
+
+  if (info?.started) {
+    autoSyncLine.value = 'Auto-Sync: läuft …'
+  }
+
+  if (info?.skipped === 'no-session') {
+    autoSyncLine.value = 'Auto-Sync: pausiert (nicht angemeldet)'
+  }
+
+  if (info?.finished) {
+    syncAutoRunning.value = false
+
+    const result = info.result ?? {}
+    const time = new Date().toLocaleTimeString('de-DE')
+
+    // Kurzzeile: zeigt, DASS der Auto-Sync lebt und wann er zuletzt
+    // lief – die eigentliche Prüfhilfe beim Test.
+    autoSyncLine.value = result.revised
+      ? `Auto-Sync: ${time} – Änderung übernommen`
+      : `Auto-Sync: ${time} – geprüft`
+
+    void refreshSyncStatus()
+
+    if (result.revised) {
+      void reloadRevisedStores(result.revisedKeys ?? [])
+    }
+  }
+
+  if (info?.failed) {
+    syncAutoRunning.value = false
+    autoSyncLine.value = 'Auto-Sync: letzter Lauf fehlgeschlagen (offline?)'
+  }
+}
+
+/**
+ * Lädt die In-Memory-Stores nach, die ein stiller Lauf verändert hat.
+ * Deckt die drei Sync-Bereiche ab – alle haben loadStore(), das die
+ * Daten nur aus localStorage liest (kein Netzwerk).
+ *
+ * @param {string[]} keys Betroffene Store-Keys (STORAGE_KEYS)
+ */
+async function reloadRevisedStores(keys) {
+  const reloads = {
+    [STORAGE_KEYS.workoutStatistics]: () => workoutStatisticsStore.loadStore(),
+    [STORAGE_KEYS.rlgPage]: () => rlgPagesStore.loadStore(),
+    [STORAGE_KEYS.rlgSettings]: () => rlgSettingsStore.loadStore(),
+  }
+
+  for (const key of keys) {
+    const reload = reloads[key]
+
+    if (!reload) continue
+
+    try {
+      await reload()
+    } catch (error) {
+      console.error('Store-Nachladen nach Auto-Sync fehlgeschlagen:', error)
+    }
+  }
+}
+
+/**
+ * Einmalige Meldung nach einem STILLEN Merge: er verändert Daten,
+ * das soll der Nutzer wissen (die Statuszeile zeigt sonst nichts
+ * Aufdringliches).
+ *
+ * @param {Object} result Ergebnis aus runSilentSync
+ */
+function handleAutoSyncMerged(result) {
+  const labels = result.merged.map(entry => entry.label).join(', ')
+
+  Notify.create({
+    type: 'info',
+    message: 'Automatisch zusammengeführt',
+    caption: `${labels} – beide Geräte zeigen jetzt denselben Stand.`,
+    icon: 'merge_type',
+    position: 'top',
+    timeout: 4000,
+  })
+}
+
+/**
+ * Der eine Sync-Knopf (V0.5.1): bewertet ALLE Sync-Bereiche
+ * (Workout-Statistiken, RLG-Seite, RLG-Einstellungen) und führt
+ * je Bereich die sichere Aktion aus. Es gibt keinen Pfad, auf dem
  * Daten still überschrieben werden.
+ *
+ * Ablauf bewusst zweistufig:
+ * 1. BEWERTEN (nur lesen) – alle Bereiche werden eingeteilt.
+ * 2. AUSFÜHREN – automatische Aktionen laufen sofort; Bereiche mit
+ *    Erst-Sync/Konflikt öffnen ihren Dialog (mit Bereichsnamen im
+ *    Text). Am Ende EINE Zusammenfassung statt vieler Meldungen.
  */
 async function handleSyncRun() {
   if (syncBusy.value) return
@@ -1163,94 +1351,15 @@ async function handleSyncRun() {
   syncBusy.value = true
 
   try {
-    const result = await evaluateSync(SYNC_STORE)
+    const run = createSyncRun()
 
-    switch (result.action) {
-      case 'uptodate':
-        if (result.revision === null) {
-          Notify.create({
-            type: 'info',
-            message: 'Noch nichts vorhanden zum Synchronisieren',
-            icon: 'info',
-            position: 'top',
-            timeout: 3000,
-          })
-        } else {
-          Notify.create({
-            type: 'info',
-            message: 'Alles aktuell',
-            caption: `Zählstand ${result.revision}`,
-            icon: 'info',
-            position: 'top',
-            timeout: 3000,
-          })
-        }
-        break
+    for (const store of SYNC_STORES) {
+      const result = await evaluateSync(store.key)
 
-      case 'push': {
-        const revision = await pushStore(SYNC_STORE)
-
-        await refreshSyncStatus()
-
-        Notify.create({
-          type: 'positive',
-          message: 'Hochgeladen',
-          caption: `Zählstand ${revision}`,
-          icon: 'cloud_upload',
-          position: 'top',
-          timeout: 3000,
-        })
-        break
-      }
-
-      case 'pull':
-        await pullStore(SYNC_STORE, result.server)
-        showPullDoneDialog(result.server.revision)
-        break
-
-      case 'merge': {
-        // V0.5: beide Seiten geändert → Dreier-Merge, Ergebnis
-        // hochladen, Bericht zeigen.
-        const mergeResult = await mergeAndPush(SYNC_STORE, result.server)
-
-        await refreshSyncStatus()
-
-        if (mergeResult.localChanged) {
-          showMergeDoneDialog(mergeResult)
-        } else {
-          // Inhalt lokal unverändert (z.B. nur Zählstand/Basis) –
-          // kein Neustart nötig, kurze Rückmeldung genügt.
-          Notify.create({
-            type: 'positive',
-            message: mergeResult.adopted
-              ? 'Inhalte waren identisch – Zählstand übernommen'
-              : 'Zusammengeführt & hochgeladen',
-            caption: `Zählstand ${mergeResult.revision}`,
-            icon: 'done_all',
-            position: 'top',
-            timeout: 3500,
-          })
-        }
-        break
-      }
-
-      case 'bootstrap':
-        bootstrapContext.value = {
-          storeKey: SYNC_STORE,
-          serverDoc: result.server,
-          localEntries: result.localEntries,
-          serverTime: new Date(result.server.updated_at).toLocaleString('de-DE'),
-          serverDevice: result.server.device_id
-            ? result.server.device_id.slice(0, 8)
-            : 'unbekannt',
-        }
-        showBootstrapDialog.value = true
-        break
-
-      case 'conflict':
-        openConflictDialog(result.server)
-        break
+      await applySyncResult(run, store, result)
     }
+
+    finishSyncRun(run)
   } catch (error) {
     showSyncError(
       'Synchronisierung fehlgeschlagen',
@@ -1263,22 +1372,150 @@ async function handleSyncRun() {
 }
 
 /**
- * Nach einem Pull ohne Datenverlust: kurze Rückmeldung +
- * Neustart, damit alle abgeleiteten Ansichten den neuen Stand
- * zeigen – dieselbe Strategie wie beim Backup-Import.
+ * Sammelbehälter eines Sync-Durchlaufs über alle Bereiche: merkt
+ * sich die Ergebnisse in Klartext und ob am Ende ein Neustart nötig
+ * ist (irgendwo wurde lokal etwas ersetzt/zusammengeführt).
  *
- * @param {number} revision Der übernommene Zählstand
+ * @returns {Object} Lauf-Objekt
  */
-function showPullDoneDialog(revision) {
-  Dialog.create({
-    title: 'Serverstand übernommen',
-    message:
-      `Zählstand ${revision} wurde geladen. ` +
-      'Die App wird neu gestartet.',
-    ok: {label: 'Neu starten'},
-    persistent: true,
-  }).onOk(() => {
-    $router.go(0)
+function createSyncRun() {
+  return {
+    lines: [],        // Klartext-Zeilen für die Zusammenfassung
+    merged: [],       // Bereiche mit Dreier-Merge (für den Bericht)
+    restartNeeded: false, // mind. ein Bereich hat lokal Daten geändert
+    manual: 0,        // Bereiche, die einen Dialog öffnen (warten auf Nutzer)
+    any: false        // überhaupt etwas passiert?
+  }
+}
+
+/**
+ * Führt die Aktion EINES Bereichs aus und schreibt das Ergebnis in
+ * den Lauf. Automatische Aktionen (push/pull/merge/uptodate) laufen
+ * sofort; bootstrap/conflict öffnen den jeweiligen Dialog und der
+ * Bereich wird nur gezählt (der Dialog übernimmt den Rest).
+ *
+ * @param {Object} run Lauf-Objekt aus createSyncRun
+ * @param {{key: string, label: string}} store Sync-Eintrag
+ * @param {Object} result Ergebnis aus evaluateSync
+ */
+async function applySyncResult(run, store, result) {
+  switch (result.action) {
+    case 'uptodate':
+      run.any = true
+      run.lines.push(
+        result.revision === null
+          ? `${store.label}: noch nichts vorhanden`
+          : `${store.label}: aktuell (Zählstand ${result.revision})`
+      )
+      break
+
+    case 'push': {
+      const revision = await pushStore(store.key)
+
+      run.any = true
+      run.lines.push(`${store.label}: hochgeladen (Zählstand ${revision})`)
+      break
+    }
+
+    case 'pull':
+      await pullStore(store.key, result.server)
+
+      run.any = true
+      run.restartNeeded = true
+      run.lines.push(`${store.label}: Serverstand übernommen`)
+      break
+
+    case 'merge': {
+      const mergeResult = await mergeAndPush(store.key, result.server)
+
+      run.any = true
+      run.merged.push({store, mergeResult})
+
+      if (mergeResult.localChanged) {
+        run.restartNeeded = true
+      }
+
+      run.lines.push(
+        `${store.label}: ` +
+        (mergeResult.adopted
+          ? 'Inhalte identisch, Zählstand übernommen'
+          : 'zusammengeführt & hochgeladen')
+      )
+      break
+    }
+
+    case 'bootstrap':
+      run.any = true
+      run.manual++
+
+      bootstrapContext.value = {
+        storeKey: store.key,
+        storeLabel: store.label,
+        serverDoc: result.server,
+        localEntries: result.localEntries,
+        serverTime: new Date(result.server.updated_at).toLocaleString('de-DE'),
+        serverDevice: result.server.device_id
+          ? result.server.device_id.slice(0, 8)
+          : 'unbekannt',
+      }
+      showBootstrapDialog.value = true
+      break
+
+    case 'conflict':
+      run.any = true
+      run.manual++
+
+      openConflictDialog(result.server, store)
+      break
+  }
+}
+
+/**
+ * Eine Zusammenfassung am Ende statt einer Meldung je Bereich.
+ * - Nur ein Bereich & nur "aktuell"/nichts: kurze Notify (wie V0.4).
+ * - Merge-Bericht(e): eigener Dialog mit Neustart (V0.5-Logik).
+ * - Sonst: Notify mit allen Zeilen als caption.
+ *
+ * @param {Object} run Lauf-Objekt aus createSyncRun
+ */
+function finishSyncRun(run) {
+  // Es warten noch Dialoge (Erst-Sync/Konflikt) – die melden sich
+  // selbst, hier keine zusätzliche Zusammenfassung.
+  if (run.manual > 0) return
+
+  void refreshSyncStatus()
+
+  // Ein Bereich war schon "aktuell": nichts weiter zu melden ist ok,
+  // bei mehreren Bereichen aber soll der Nutzer sehen, dass alle
+  // geprüft wurden.
+  if (run.merged.length > 0) {
+    showMergeDoneDialog(run.merged, run.restartNeeded)
+    return
+  }
+
+  if (!run.any) return
+
+  const caption = run.lines.join(' • ')
+
+  if (run.restartNeeded) {
+    Dialog.create({
+      title: 'Synchronisiert',
+      message: `${caption}. Die App wird neu gestartet.`,
+      ok: {label: 'Neu starten'},
+      persistent: true,
+    }).onOk(() => {
+      $router.go(0)
+    })
+    return
+  }
+
+  Notify.create({
+    type: 'positive',
+    message: 'Synchronisiert',
+    caption,
+    icon: 'done_all',
+    position: 'top',
+    timeout: 4000,
   })
 }
 
@@ -1442,10 +1679,15 @@ async function applyBootstrapLocal() {
  * zurückgesetzt wurde. "Serverstand laden" ist der bewusste
  * Ausweg – sie geht über requestServerReplace (Backup-Wahl).
  *
+ * V0.5.1: der aufrufende Bereich wird mitgegeben, damit der Dialog
+ * benennen kann, für welchen Bereich er gilt.
+ *
  * @param {Object|null} server Aktuelle Serverzeile
+ * @param {{key: string, label: string}} [store] Sync-Eintrag
  */
-function openConflictDialog(server) {
+function openConflictDialog(server, store = null) {
   conflictServer.value = server
+  conflictContext.value = store
   showConflictDialog.value = true
 }
 
@@ -1456,9 +1698,11 @@ function openConflictDialog(server) {
 function requestConflictReplace() {
   if (!conflictServer.value) return
 
+  const storeKey = conflictContext.value?.key ?? SYNC_STORE
+
   showConflictDialog.value = false
 
-  return requestServerReplace(SYNC_STORE, conflictServer.value)
+  return requestServerReplace(storeKey, conflictServer.value)
 }
 
 /**
@@ -1505,25 +1749,38 @@ function buildMergeLines(report) {
 }
 
 /**
- * Merge-Bericht nach einem erfolgreichen Dreier-Merge: zeigt, was
+ * Merge-Bericht nach einem erfolgreichen Sync: zeigt, was
  * zusammengeführt wurde – bewusst pro Sync, kein Dauer-Log.
  *
- * @param {{revision: number, report: Object}} result Ergebnis aus
- *   mergeAndPush
+ * V0.5.1: fasst die Merges ALLER Bereiche in EINEM Dialog zusammen
+ * (Bereichsname als Präfix). Ein Neustart wird nur angeboten, wenn
+ * irgendwo lokale Daten geändert wurden.
+ *
+ * @param {Array<{store: Object, mergeResult: Object}>} merges
+ *   Bereiche mit Dreier-Merge
+ * @param {boolean} restartNeeded mind. ein Bereich hat lokal geändert
  */
-function showMergeDoneDialog(result) {
-  const lines = buildMergeLines(result.report)
+function showMergeDoneDialog(merges, restartNeeded) {
+  const blocks = merges.map(({store, mergeResult}) => {
+    const lines = buildMergeLines(mergeResult.report)
+
+    return `${store.label}: ${lines.join(' • ')}`
+  })
+
+  const tail = restartNeeded
+    ? 'Die App wird neu gestartet.'
+    : 'Kein Neustart nötig.'
 
   Dialog.create({
-    title: 'Zusammengeführt & hochgeladen',
-    message:
-      `${lines.join(' • ')}. ` +
-      `Zählstand ${result.revision} – beide Geräte zeigen jetzt ` +
-      'denselben Stand. Die App wird neu gestartet.',
-    ok: {label: 'Neu starten'},
-    persistent: true,
+    title: 'Zusammengeführt',
+    message: `${blocks.join('\n')} – beide Geräte zeigen jetzt ` +
+      `denselben Stand. ${tail}`,
+    ok: {label: restartNeeded ? 'Neu starten' : 'Schließen'},
+    persistent: restartNeeded,
   }).onOk(() => {
-    $router.go(0)
+    if (restartNeeded) {
+      $router.go(0)
+    }
   })
 }
 
@@ -1533,20 +1790,42 @@ async function loadSyncSettings() {
   const settings = await storageService.load(STORAGE_KEYS.syncSettings)
 
   syncBackupAsk.value = settings?.backupAskBeforeReplace ?? true
+  syncAuto.value = settings?.autoSync === true
 }
 
-watch(syncBackupAsk, () => {
+watch(syncBackupAsk, async () => {
+  // WICHTIG: andere Felder derselben Einstellungsdatei erhalten
+  // (z.B. autoSync) – sonst würde ein Schalter den anderen löschen.
+  const existing = await storageService.load(STORAGE_KEYS.syncSettings)
+
   storageService.save(STORAGE_KEYS.syncSettings, {
+    ...(existing ?? {}),
     backupAskBeforeReplace: syncBackupAsk.value
   })
+})
+
+// Auto-Sync-Schalter (V0.5+): der Service übernimmt das Speichern
+// der Einstellung und alle Netze – die UI spiegelt nur den Zustand.
+watch(syncAuto, (value) => {
+  void autoSync.setEnabled(value)
 })
 
 // Beim Start der App den Anmelde-/Sync-Status und die
 // Sync-Einstellungen ermitteln (beim Öffnen der Sektion
 // zusätzlich über @show).
 onMounted(async () => {
+  autoSync.setHandlers({
+    onState: handleAutoSyncState,
+    onMerged: handleAutoSyncMerged,
+  })
+
   await loadSyncSettings()
   await refreshSyncStatus()
+
+  // Gespeicherte Einstellung greifen lassen (startet bei "an" sofort
+  // einen stillen Lauf – Netz 3).
+  await autoSync.init()
+  syncAuto.value = autoSync.isEnabled()
 })
 
 // endregion
@@ -1556,6 +1835,11 @@ onMounted(async () => {
 .layout-settings__header {
   padding-top: 8px;
   padding-bottom: 4px;
+}
+
+/* V0.5.1: eine Zeile je Sync-Bereich, kompakt lesbar */
+.sync-status-line + .sync-status-line {
+  margin-top: 2px;
 }
 
 .layout-settings__option {

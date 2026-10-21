@@ -73,7 +73,9 @@ Die App ist lokal-first und vollständig ohne Server nutzbar. Eine Geräte-über
 | `vue-draggable-plus` | Sortierbare Listen (Skill-Content, Quests, Listen) | bestätigt |
 | `axios` | HTTP | vorhanden, kaum genutzt (kein aktives Backend); Boot-File wird geladen |
 | `@supabase/supabase-js` | V0.4 Sync-Pilot (Anonymous Auth) | Dependency; Env-Vars `QCLI_SUPABASE_URL` / `QCLI_SUPABASE_PUBLISHABLE_KEY` in `src/services/supabase.js` |
-| `zod` | Validierung der RLG-Backup-Typen (`src/types/rlgBackup.ts`) | bestätigt |
+| `zod` | Validierung der RLG-Backup-Typen (`src/types/rlgBackup.ts`) **und** des Weltfriedens-Node-Frontmatters (`src/data/worldpeace/schema.js`) | bestätigt |
+| `yaml` | Parsen des YAML-Frontmatters der Weltfriedens-Nodes (`src/data/worldpeace/index.js`) | bestätigt |
+| `markdown-it` + `dompurify` | Markdown-Rendering + XSS-Schutz im Weltfriedens-Detail-Panel | bestätigt |
 | Workbox | PWA-Service-Worker | bestätigt |
 
 ---
@@ -254,6 +256,17 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 - **Offene Architekturfrage:** ob die Verwendungs-Zuordnung ausschließlich in den Skilltree-/Workout-Daten liegt oder teilweise auch im Video-Datensatz — anhand des Codes festlegen; redundant an mehreren Stellen speichern ist zu vermeiden.
 - Migration bestehender YouTube-Referenzen: Bestand vor Änderungen sichern; Backup/Restore muss Video-Datensätze **und** referenzierende Skilltree-/Workout-Daten einschließen.
 
+### 9.8 WorldPeaceMap
+- **Architektur:** Vue-Flow-Graph in `src/pages/WorldPeaceMapPage.vue`; Node-Komponente `src/components/worldpeace/WorldPeaceNode.vue`, Hintergrundbild über `WorldPeaceMapNode.vue` (4096×2048, `pointer-events: none`, damit Klicks durchfallen).
+- **Content-Pipeline (Kernstück):** Nodes liegen als **eine Markdown-Datei pro Node** unter `src/data/worldpeace/nodes/*.md` — YAML-Frontmatter plus Markdown-Body. Geladen via `import.meta.glob('./nodes/*.md', {eager: true, query: '?raw'})` in `src/data/worldpeace/index.js`; Frontmatter wird mit `yaml` geparst und mit **zod** validiert. Ein ungültiger Node wirft im DEV **hart** (`Ungültiger Weltfriedens-Node in "<file>"`), damit Tippfehler nicht unbemerkt durchgehen.
+- **Schema** (`src/data/worldpeace/schema.js`): `id`, `label`, `position {x, y}`, `size`, `summary`, `status {text, lastChecked}`, `parties[]`, `facts[]`. `stance` ist ein **Enum** (`pro`/`contra`/`neutral`), kein Freitext — Grundlage für einen späteren Vergleichsmodus. Fakten brauchen zwingend eine `source` (URL), Parteien-Quellen sind optional.
+- **Parteien-Registry** (`src/data/worldpeace/parties.js`): Der Node trägt nur `party: 'spd'`; Name und Farbe kommen zentral aus der Registry (`cdu, csu, spd, gruene, fdp, afd, linke, bsw`). `readableTextColor()` (YIQ-Luminanz) sorgt für lesbaren Text auf der Parteifarbe; unbekannte IDs löst `resolveParty()` neutral auf.
+- **Detail-Panel** (`WorldPeaceDetailPanel.vue`): Alle Bereiche sind `q-expansion-item`. **„Beschreibung"** (startet offen) zeigt die Kurzbeschreibung `summary` direkt und darunter verschachtelt **„Ausführliche Beschreibung"** mit dem Markdown-Body; dazu **„Aktueller Stand"**, **„Position der Parteien"**, **„Fakten"** (alle geschlossen, unabhängig aufklappbar — kein `group`). Panel im Pergament-Look, Darkmode: Expansion-Titel und Chevron bleiben braun statt weiß (Quasar setzt `.q-item--dark` auf `#fff`, wird per `:deep()` überschrieben).
+- **Alte JS-Nodes** (`src/data/worldPeaceMap.js`) funktionieren unverändert weiter: Das Panel normalisiert `description` → `explanation` und rendert es als Markdown. **Noch nicht migriert** (~23 Nodes) — inkl. Kategorien-Ableitung offen.
+- **Interaktion:** Hover = Kurzinfo (Label + Summary, auf Touch deaktiviert), Klick = Panel. Das Panel schließt per Klick auf die Map-Hintergrfläche (Node `id === 'map'`) oder Escape — **kein X-Button**, wie im SkillTree. Mobil als Bottom-Sheet (Snap 25/55/90 vh).
+- **Fallstrick:** `WorldPeaceDetailPanel` bekommt in der Page `:key="selectedNode.id"`. Quasars `default-opened` wird nur beim Setup gelesen — ohne `key` würden aufgeklappte Bereiche von Node zu Node mitwandern.
+- **Inhaltliche Regel:** keine politischen Behauptungen oder Quellen erfinden. Platzhalter sind deutlich markiert und werden vom Nutzer mit geprüften Quellen gefüllt.
+
 ---
 
 ## 10. PWA, Build und Deployment
@@ -298,6 +311,7 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 ## 12. Bekannte UI- und Komponentenbausteine
 - `VideoPlayer.vue` — wiederverwendbar, in Video Library und Workout Builder im Einsatz.
 - `InputDialog.vue`, `CounterPopup.vue`, `SkillContentSettings.vue`, `AudioPlayer.vue` (Header-Musik, WIP).
+- `WorldPeaceDetailPanel.vue` — Detail-Panel der Weltfriedens-Map (alle Bereiche `q-expansion-item`, mobil Bottom-Sheet).
 - Quasar-Komponenten (`q-card`, `q-input`, `q-btn`, `q-dialog`, `q-checkbox` …), `Notify` für UI-Hinweise.
 - Keine vollständige Komponentenliste vorhanden.
 

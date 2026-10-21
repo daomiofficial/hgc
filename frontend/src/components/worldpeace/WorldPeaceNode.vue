@@ -3,7 +3,6 @@
     class="world-peace-node"
     @mouseenter="handleMouseEnter"
     @mouseleave="handleMouseLeave"
-    @pointerup="handlePointerUp"
   >
     <Handle
       id="top"
@@ -24,7 +23,7 @@
     </div>
 
     <q-tooltip
-      v-if="data.description"
+      v-if="tooltipText"
       ref="tooltip"
       no-parent-event
       anchor="top middle"
@@ -37,17 +36,21 @@
       </div>
 
       <div class="world-peace-node-description">
-        {{ data.description }}
+        {{ tooltipText }}
+      </div>
+
+      <div class="world-peace-node-tooltip-hint">
+        Klicken für Details
       </div>
     </q-tooltip>
   </div>
 </template>
 
 <script setup>
-import {ref} from 'vue'
+import {computed, ref} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 
-defineProps({
+const props = defineProps({
   data: {
     type: Object,
     required: true
@@ -55,6 +58,27 @@ defineProps({
 })
 
 const tooltip = ref(null)
+
+// Kurzinfo für den Hover-Tooltip: summary bevorzugt, sonst gekürzte Beschreibung.
+const TOOLTIP_MAX_LENGTH = 140
+
+const tooltipText = computed(() => {
+  const data = props.data
+
+  if (data.summary) {
+    return data.summary
+  }
+
+  const text = data.description ?? data.explanation ?? ''
+
+  if (!text) {
+    return ''
+  }
+
+  return text.length > TOOLTIP_MAX_LENGTH
+    ? `${text.slice(0, TOOLTIP_MAX_LENGTH).trimEnd()}…`
+    : text
+})
 
 const handleMouseEnter = event => {
   if (event.pointerType === 'touch') {
@@ -70,14 +94,6 @@ const handleMouseLeave = event => {
   }
 
   tooltip.value?.hide()
-}
-
-const handlePointerUp = event => {
-  if (event.pointerType !== 'touch') {
-    return
-  }
-
-  tooltip.value?.show()
 }
 </script>
 
@@ -212,6 +228,22 @@ const handlePointerUp = event => {
   white-space: pre-line;
 
   margin-top: 4px;
+}
+
+/* Hinweis, dass ein Klick das Detail-Panel öffnet */
+.world-peace-node-tooltip-hint {
+  position: relative;
+  z-index: 1;
+
+  margin-top: 8px;
+  padding-top: 6px;
+
+  border-top: 1px solid rgba(90, 55, 20, 0.3);
+
+  font-size: 11px;
+  font-style: italic;
+
+  opacity: 0.7;
 }
 
 @media (max-width: 600px) {

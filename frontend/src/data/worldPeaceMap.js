@@ -241,26 +241,9 @@ export const worldPeaceNodes = [
   },
 
   // AKTUELLS RECHT -> POTENZIELLES RECHT
-  {
-    id: 'inheritance-tax',
-    type: 'worldPeace',
-    position: {x: 1730, y: 1640},
-    data: {
-      label: 'Erbschaftssteuer 🔄',
-      description: ''
-    },
-    style: {width: '120px', height: '120px'}
-  },
-  {
-    id: 'minimum-wage',
-    type: 'worldPeace',
-    position: {x: 1830, y: 1640},
-    data: {
-      label: 'Mindestlohn 💰💩',
-      description: '*studie einfügen: höherer mindestlohn führt nicht zu gleichmäßig höheren preisen*'
-    },
-    style: {width: '120px', height: '120px'}
-  },
+  //
+  // 'inheritance-tax' und 'minimum-wage' wurden nach
+  // src/data/worldpeace/nodes/*.md migriert (Frontmatter + Markdown).
 
   // GLOBALE ZIELE
   {

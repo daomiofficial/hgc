@@ -95,6 +95,50 @@ function getDeviceId() {
 // endregion DEVICE ID
 
 
+// region CHANGE LISTENERS (Auto-Sync, V0.5+)
+
+/**
+ * Liste der angemeldeten Zuhörer auf normale Speichervorgänge.
+ * Der Auto-Sync hängt sich hier ein – die Stores selbst müssen
+ * nichts vom Sync wissen.
+ */
+const changeListeners = new Set()
+
+/**
+ * Meldet einen Speichervorgang an alle Zuhörer. Fehler eines
+ * Zuhörers dürfen das Speichern nie stören (reine Benachrichtigung).
+ *
+ * @param {string} key Der gespeicherte Storage-Key
+ */
+function notifyStoreChanged(key) {
+  for (const listener of changeListeners) {
+    try {
+      listener(key)
+    } catch (error) {
+      console.error('Auto-Sync-Benachrichtigung fehlgeschlagen:', error)
+    }
+  }
+}
+
+/**
+ * Meldet einen Zuhörer an: wird bei jedem normalen save() aufgerufen
+ * (nicht bei Sync-internen Speichervorgängen). Der Auto-Sync nutzt
+ * das als Netz 1 (Änderung → entprellter Sync).
+ *
+ * @param {(key: string) => void} listener Zuhörer
+ * @returns {() => void} Abmelde-Funktion
+ */
+function onStoreChanged(listener) {
+  changeListeners.add(listener)
+
+  return () => {
+    changeListeners.delete(listener)
+  }
+}
+
+// endregion CHANGE LISTENERS
+
+
 // region RAW ACCESS
 
 function readRaw(key) {
@@ -327,6 +371,15 @@ async function save(key, data, syncPatch = null) {
   }
 
   writeRaw(key, envelope)
+
+  // Auto-Sync (V0.5+): ein normaler Speichervorgang (OHNE syncPatch)
+  // gilt als "Nutzer hat etwas geändert". Die Meldung ist bewusst
+  // still – der Auto-Sync entscheidet selbst, ob und wann er
+  // synchronisiert. Sync-interne Speichervorgänge (mit Patch) sind
+  // hier absichtlich stumm, sonst würde sich der Sync selbst wecken.
+  if (!syncPatch) {
+    notifyStoreChanged(key)
+  }
 }
 
 /**
@@ -376,7 +429,8 @@ export const storageService = {
   save,
   remove,
   getSyncInfo,
-  getDeviceId
+  getDeviceId,
+  onStoreChanged
 }
 
 // endregion PUBLIC API

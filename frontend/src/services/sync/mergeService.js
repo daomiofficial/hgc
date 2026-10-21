@@ -18,7 +18,15 @@
  *   weg, auch wenn die andere Seite ihn geändert hat. Bewusst ohne
  *   Tombstones – die Basis zeigt die Löschung.
  * - Andere Feldkonflikte → neuerer `updatedAt`-Stempel (V0.3) gewinnt;
- *   ohne Stempel gewinnt lokal.
+ *   ohne Stempel entscheiden die Speicher-Zeitpunkte beider Seiten
+ *   (rootStamps, V0.5.1) – ganz ohne Stempel gewinnt lokal.
+ * - Arrays ohne `id` (Container wie das `data: [ {...} ]` eines
+ *   RLG-Moduls) werden POSITIONSWEISE gemergt (V0.5++, gefixt
+ *   22.10.2026). Vorher wurden solche Einträge stumpf lokal
+ *   übernommen – dadurch gingen alle Server-Änderungen INNERHALB
+ *   eines Moduls (Quests, Dailies, Notizen, Titel) beim Merge
+ *   verloren (Befund aus dem Zwei-Geräte-Test: Statistics syncte,
+ *   RLG nicht).
  * - Reihenfolge: lokale Ordnung als Gerüst, Server-Neuheiten werden
  *   angehängt (Drag-Reorder ist bewusst ungestempelt – Kosmetik).
  *
@@ -179,9 +187,25 @@ function finishEntry(merged, report) {
 /**
  * Merge-Ebene Eintrag (Array-Kind mit id):
  * zählt den Report und leitet die Feld-Zusammenführung ein.
+ *
+ * @param {Object} args
+ * @param {*} args.base Basis-Eintrag
+ * @param {*} args.local Lokaler Eintrag
+ * @param {*} args.server Server-Eintrag
+ * @param {Object} args.report Report-Objekt
+ * @param {{local: number, server: number}|null} [args.fallbackStamps]
+ *   Ersatz-Stempel, falls der Eintrag KEIN eigenes `updatedAt` trägt
+ *   (RLG-Module/Quests haben keine) – sonst würde jeder Feld-Konflikt
+ *   immer lokal entschieden.
  */
-function mergeEntry(base, local, server, report) {
-  const stamps = entryStamps(local, server)
+function mergeEntry({base, local, server, report, fallbackStamps = null}) {
+  const own = entryStamps(local, server)
+
+  // Nur wenn der Eintrag eigene Stempel hat, gewinnen diese; sonst
+  // gelten die durchgereichten (Root-)Stempel.
+  const stamps = (own.local || own.server)
+    ? own
+    : fallbackStamps
 
   // Beide Seiten identisch: bleibt, es sei denn, die Basis weicht ab –
   // dann könnten beide Seiten identisch gezählt haben (3→4 + 3→4 = 5).
@@ -218,17 +242,48 @@ function mergeEntry(base, local, server, report) {
 /**
  * Merge-Ebene Array (Eintragsliste): lokale Ordnung als Gerüst,
  * Server-Neuheiten angehängt, Löschen gewinnt.
+ *
+ * Zwei Sorten von Einträgen:
+ * - MIT `id`  → Identität über die id (Module, Quests/Dailies/Items …)
+ * - OHNE `id` → Container-Array ohne eigene Identität (z.B. das
+ *   `data: [ {...} ]`-Feld eines RLG-Moduls). Solche Einträge werden
+ *   POSITIONSWEISE gegen Basis/Server gemergt – sonst würde der
+ *   Inhalt (title/quests/note/…) bei jeder Änderung stumpf lokal
+ *   übernommen und Server-Änderungen gingen verloren.
  */
-function mergeArrays(base, local, server, report) {
-  const baseById = indexById(Array.isArray(base) ? base : null)
-  const serverById = indexById(server)
+function mergeArrays(base, local, server, report, stamps) {
+  const baseArr = Array.isArray(base) ? base : []
+  const serverArr = Array.isArray(server) ? server : []
+
+  const baseById = indexById(baseArr)
+  const serverById = indexById(serverArr)
   const result = []
   const seen = new Set()
 
-  for (const entry of local) {
+  for (const [index, entry] of local.entries()) {
     if (!entry || entry.id === undefined || entry.id === null) {
-      // Legacy-Eintrag ohne ID – lokal behalten (Verlustverbot)
-      result.push(clone(entry))
+      // Ohne id: positionsweise mergen (Container wie data[0]).
+      const baseEntry = baseArr[index] ?? null
+      const serverEntry = serverArr[index] ?? null
+
+      if (serverEntry === null) {
+        // Kein Gegenstück auf dem Server → lokal behalten.
+        result.push(clone(entry))
+        continue
+      }
+
+      const mergedEntry = mergeEntry({
+        base: baseEntry,
+        local: entry,
+        server: serverEntry,
+        report,
+        fallbackStamps: stamps
+      })
+
+      if (mergedEntry !== null) {
+        result.push(mergedEntry)
+      }
+
       continue
     }
 
@@ -249,15 +304,27 @@ function mergeArrays(base, local, server, report) {
       continue
     }
 
-    const mergedEntry = mergeEntry(baseEntry, entry, serverEntry, report)
+    const mergedEntry = mergeEntry({
+      base: baseEntry,
+      local: entry,
+      server: serverEntry,
+      report,
+      fallbackStamps: stamps
+    })
 
     if (mergedEntry !== null) {
       result.push(mergedEntry)
     }
   }
 
-  for (const entry of server) {
+  for (const [index, entry] of serverArr.entries()) {
     if (!entry || entry.id === undefined || entry.id === null) {
+      // Ohne id: schon positionsweise oben abgedeckt (nur anhängen,
+      // wenn lokal an dieser Position nichts stand).
+      if (index < local.length) {
+        continue
+      }
+
       result.push(clone(entry))
       continue
     }
@@ -283,6 +350,12 @@ function mergeArrays(base, local, server, report) {
  * Merge-Ebene Objekt (Root = Tage, Eintrag = Felder). Fehlende Keys
  * einer Seite zählen nur, wenn dahinter Eintrags-Arrays stecken
  * (z.B. ein ganzer Tag) – Feld-Hinzufügungen bleiben stumm.
+ *
+ * WICHTIG für `stamps`: die Blatt-LWW (letzter Zweig in mergeNode)
+ * nutzt `stamps.local`/`stamps.server`. Hier auf ROOT-Ebene sind
+ * das die Speicher-Zeitpunkte beider Seiten (rootStamps) – sie
+ * gelten für die Felder, deren Eintrag keinen eigenen `updatedAt`
+ * hat (flache Stores wie RLG-Einstellungen).
  */
 function mergeObjects(base, local, server, report, stamps) {
   const result = {}
@@ -381,7 +454,7 @@ function mergeNode(base, local, server, report, stamps, key) {
   }
 
   if (Array.isArray(local) && Array.isArray(server)) {
-    return mergeArrays(b, local, server, report)
+    return mergeArrays(b, local, server, report, stamps)
   }
 
   if (isPlainObject(local) && isPlainObject(server)) {
@@ -429,10 +502,15 @@ function mergeNode(base, local, server, report, stamps, key) {
  *
  * @param {Object|null} base Stand beim letzten Sync (lastSyncedData)
  * @param {Object|null} local lokaler Store-Stand
- * @param {Object|null} serverServer-Daten (migriert)
+ * @param {Object|null} server Server-Daten (migriert)
+ * @param {{local: number, server: number}|null} [rootStamps]
+ *   Ersatz-Stempel für Blatt-Konflikte auf Root-Ebene – nötig für
+ *   Stores ohne V0.3-Einzelstempel (z.B. RLG: es gibt keine
+ *   `updatedAt` in den Einträgen). Fehlt er, gewinnt wie bisher
+ *   lokal.
  * @returns {{data: Object, report: Object}}
  */
-export function mergeStoreData(base, local, server) {
+export function mergeStoreData(base, local, server, rootStamps = null) {
   const report = createReport()
 
   const data = mergeNode(
@@ -440,7 +518,7 @@ export function mergeStoreData(base, local, server) {
     local ?? {},
     server ?? {},
     report,
-    null,
+    rootStamps,
     null
   )
 

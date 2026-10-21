@@ -1,5 +1,22 @@
 # HGC – TODO
 
+## Versionslogik x.x.x.x (Konzept 21.10.2026)
+
+Format: `MAJOR.MINOR.PATCH.BUILD`. **Globale Quelle ist `frontend/package.json` ("version")** – dort steht die manuelle Zahl, die Build-Nummer wird beim Bauen automatisch aus git ergänzt. Anzeige unten rechts im Settings-Menü, klein/grau: `V0.5.0.153`
+
+| Stelle | Beispiel | Bedeutung | Wer pflegt sie? |
+|---|---|---|---|
+| 1. Major | `0` | Neubau/Bruch – bei HGC lange 0 | manuell, sehr selten |
+| 2. Minor | `5` | Roadmap-Meilenstein V0.x (V0.6 → 6) | manuell, **einmal pro Phase**: `npm version 0.6.0 --no-git-tag-version` (aus `frontend/`) |
+| 3. Patch | `0` | Hotfix/Korrektur innerhalb der Phase | manuell, nur wenn nötig (sonst bleibt 0) |
+| 4. Build | `153` | Anzahl der Commits (`git rev-list --count HEAD`) | **automatisch – nie anfassen** |
+
+- **Hybrid**: nur Minor/Patch sind manuell (brauchen Meilenstein-Semantik), die Build-Nummer zählt sich pro Commit selbst hoch und kann nicht vergessen werden.
+- Der Stand gilt erst nach dem Bauen (`quasar dev`-Neustart bzw. `npm run build`) – das Handy zeigt immer die Nummer seines letzten Builds. Wer den aktuellen Code baut, bekommt die höchste Nummer; uncommittete Änderungen erhöhen sie erst nach dem Commit.
+- Keine andere Stelle trägt eine Versionsnummer: `src-pwa/package.json` (1.0.0) ist nur Quasar-Scaffold und wird nirgends ausgewertet. `package-lock.json` folgt package.json automatisch (mit `npm version`).
+- Umsetzung: `quasar.config.js` (Funktion `readBuildInfo`) liest version+commits und injiziert `__APP_BUILD__` per Vite-define; `src/services/buildInfo.js` formatiert; Anzeige in `LayoutSettings.vue`.
+- **CI-Falle (22.10.2026): Cloudflare Pages klont nur EINEN Commit (shallow clone)** → `git rev-list --count HEAD` zählte dort 1 (Handy zeigte `0.6.0.1`). Fix in `readBuildInfo`: prüft `git rev-parse --is-shallow-repository`, ruft bei flachem Repo einmal `git fetch --unshallow --quiet` (nur Metadaten, kein Einfluss auf den Build), zählt dann. Klappt das nicht, gibt es KEINE Build-Nummer (Anzeige `V0.6.0`) statt einer falschen 1. Danach zeigen PC und Handy dieselbe Zahl.
+
 ## Important Notes
 
 - Workout Builder needs *instructional dialog*:
@@ -183,7 +200,23 @@ notifications (timer module)
 >>  - [X] V0.4 Zwei-Geräte-Test PC ↔ Handy (21.10.2026: Round-Trip PC → Server → Handy → PC, Erst-Sync-Dialog mit -prepul-Sicherung, Konflikt-Verweigerung – alles grün)
 >>  - [X] V0.5 Entscheidungen: Basis-Snapshot lastSyncedData + inhaltsbasierter Vergleich, Dreier-Merge mit Zähler-Arithmetik (lokal+server−Basis), Löschen gewinnt, Merge-Bericht statt Log, Backup-Wahl-Einstellung (21.10.2026)
 >>  - [X] V0.5 Code: mergeService + syncService (Aktion "merge", Basis in jeder Sync-Speicherung) + LayoutSettings (Merge-Bericht-Dialog, Backup-Wahl, Konflikt nur noch Fallback) – ESLint + Build grün (21.10.2026)
->>  - [ ] V0.5 Zwei-Geräte-Merge-Test PC ↔ Handy (beide ändern → Merge-Bericht → konvergiert; Zähler-Doppelklick = Summe; Löschen gewinnt)
+>>  - [X] V0.5 Zwei-Geräte-Merge-Test PC ↔ Handy (beide ändern → Merge-Bericht → konvergiert; Zähler-Doppelklick = Summe; Löschen gewinnt)
+>>  - [X] Versionslogik x.x.x.x (21.10.2026): package.json 0.0.9 → 0.5.0 als globale Quelle, Build-Nummer = Commit-Anzahl (automatisch, hybrid), Anzeige klein/grau unten rechts im Settings-Fuß; Format-Doku oben in dieser Datei unter "Versionslogik"
+>
+>>  22.10.2026
+>>  - [X] Weltfriedens-Map: Hover-Tooltip durch Detail-Panel ersetzt (SkillTree-Stil: schließt per Klick auf die Map, kein X-Button, mobil als Bottom-Sheet)
+>>  - [X] Weltfriedens-Map: Content-Pflege über Markdown + YAML-Frontmatter (eine .md-Datei pro Node in src/data/worldpeace/nodes/), validiert über zod — DEV wirft bei ungültigem Node hart
+>>  - [X] Weltfriedens-Map: Parteien-Registry (Node trägt nur die party-ID, Name/Farbe zentral) + stance-Enum pro/contra/neutral als Basis für einen späteren Vergleichsmodus
+>>  - [X] Weltfriedens-Map: Panel-Bereiche als q-expansion-item ("Beschreibung" mit Kurzbeschreibung + verschachtelter "Ausführlicher Beschreibung", plus Aktueller Stand, Position der Parteien, Fakten)
+>>  - [X] Weltfriedens-Map: Darkmode-Fix (Expansion-Titel und Chevron bleiben braun statt weiß)
+>>  - [X] Weltfriedens-Map: 2 Proof-of-Concept-Nodes migriert (minimum-wage, inheritance-tax)
+>>  - [X] RLG im Sync + Backup (V0.5+): Sync-Bereiche = Workout-Statistiken, RLG-Seite, RLG-Einstellungen; fullscreen gerätespezifisch ausgenommen; Bereichsnamen in Dialogen/Statuszeilen; Backup war schon registry-getrieben
+>>  - [X] Auto-Sync (V0.5++): Schalter mit 3 Fangnetzen (Änderung entprellt 2 s / Weggehen keepalive / Start+Online+5-min-Intervall), nur mit Sitzung, still (keine Dialoge/Dateien); manueller Knopf disabled mit Tooltip
+>>  - [X] Versionslogik-CI-Fix: Cloudflare-shallow-clone → git fetch --unshallow im Build, sonst Handy-Zahl falsch (0.6.0.1)
+
+
+- [ ] Weltfriedens-Map: restliche ~23 Nodes aus worldPeaceMap.js nach Markdown migrieren (inkl. Ableitung der Kategorien)
+- [ ] Weltfriedens-Map: Platzhalter in minimum-wage.md / inheritance-tax.md mit echten, geprüften Quellen füllen
 
 current stack (ca. 1-2h):
 - edit video -> needs filepath + get filepath button
@@ -295,11 +328,73 @@ Zwei-Geräte-Test V0.5 (offen):
 [ ] Backup-Wahl AUS: Erst-Sync-Dialog zeigt Häkchen; AN: Auswahldialog mit Abbrechen
 [ ] Upgrade-Fall: Gerät ohne Basis (altes Sync-Meta) → einmal Konfliktdialog/Fallback, danach läuft der Merge
 
+V0.5+ — RLG im Backup & Sync (Entscheidungen 22.10.2026, Code 22.10.2026)
+
+Backup: keine Änderung nötig — fullBackupService läuft über die Registry (Object.values(STORAGE_KEYS)), damit sind rlg.page + rlg.settings schon im Vollbackup, in den Sync-Sicherungsdateien (-prepul/-serversync) und im Admin-Reset.
+
+Sync: drei Bereiche statt Pilot (SYNC_STORES in syncService):
+- Workout-Statistiken (Pilot, unverändert)
+- RLG-Seite (rlg.page = moduleLayout-Array; Module und Quests/Dailies/Items haben IDs → der bestehende Merge greift voll)
+- RLG-Einstellungen (rlg.settings, flaches Objekt)
+- `fullscreen` wird NICHT synchronisiert (gerätespezifisch): vor dem Upload entfernt, beim Pull/Merge bleibt der lokale Wert erhalten (omitField je Store)
+
+Details:
+- handleSyncRun zweistufig: erst alle Bereiche BEWERTEN (nur lesen), dann AUSFÜHREN; am Ende EINE Zusammenfassung statt einer Meldung je Bereich
+- Erst-Sync/Konflikt-Dialoge nennen den Bereich (Titel-Zusatz "Bereich: …") – erscheinen nur beim allerersten RLG-Sync, danach läuft alles automatisch
+- Merge-Bericht-Dialog fasst alle Bereiche zusammen (Bereichsname als Präfix); Neustart nur, wenn tatsächlich lokal Daten geändert wurden
+- Statuszeile: eine Zeile je Bereich (Bereichsname als Präfix, Datum + Zusammenfassung/Zählstand)
+- LWW-Stempel-Ersatz (storeStamps): RLG-Daten haben keine V0.3-Einzelstempel → bei echter Doppeländerung am selben Feld entscheiden die Speicher-Zeitpunkte beider Seiten (sonst würde immer "lokal" gewinnen); ohne Stempel weiter "lokal"
+
+[X] mergeService: mergeStoreData mit optionalem rootStamps (Blatt-Konflikt ohne V0.3-Stempel)
+[X] syncService: SYNC_STORES-Liste (key + label + omitField), getSyncStore, storeStamps, withoutOmittedFields/keepOmittedFields; Pull/Merge erhalten lokale Nur-Gerät-Felder
+[X] LayoutSettings: handleSyncRun/applySyncResult/finishSyncRun (Mehrbereichs-Lauf), Statuszeilen je Bereich, Bereichsnamen in Bootstrap-/Konfliktdialog, zusammengefasster Merge-Dialog
+[X] ESLint + Build grün (22.10.2026)
+[ ] Verifikation: zwei Geräte — RLG-Module auf PC ändern, RLG-Einstellungen am Handy, Sync auf beiden → beide Stände da, fullscreen bleibt lokal
+
+V0.5++ — Auto-Sync (Entscheidungen 22.10.2026, Code 22.10.2026)
+
+Idee: syncen ohne Knopfdruck — bei Änderung, beim Weggehen, beim Start. Wie Cloud-Apps: nicht "jede Änderung sofort", sondern entprellt + Fangnetze.
+
+Entscheidungen (mit Nutzer abgestimmt):
+- Neuer Schalter "Auto-Sync" neben dem Sync-Knopf; MANUELLER Knopf ist bei aktivem Auto-Sync DISABLED (bleibt sichtbar + Tooltip "Auto-Sync ist aktiv – läuft automatisch"). Beim Abmelden wird Auto-Sync gestoppt.
+- Greift NUR mit Sitzung (getSessionEmail). Ohne Anmeldung passiert nichts – App läuft wie gewohnt nur lokal weiter (localStorage bleibt Quelle der Wahrheit).
+- Alle drei Fangnetze:
+  1) ÄNDERUNG: jeder normale storageService.save (OHNE Sync-Patch) plant einen Lauf – entprellt 2 s (drei Klicks = ein Upload). Neue Speicher-Meldung storageService.onStoreChanged; Sync-interne Speichervorgänge (mit Patch) sind stumm → kein Feedback-Loop.
+  2) WEGGEHEN: visibilitychange (hidden) / pagehide → sofortiger Push mit keepalive (fetch keepalive, überlebt das Schließen im Rahmen der Browser-Grenzen; NICHT sendBeacon – das kann keine Supabase-Header). BEST EFFORT, keine Garantie, 64-KB-Grenze.
+  3) START/ONLINE: beim Start, beim Einschalten, bei online und bei Rückkehr der Sichtbarkeit einmal still laufen + Intervall alle 5 min. Das ist die eigentliche Garantie (holt Netz 1/2 nach).
+- STILL: der Auto-Lauf macht nur die ruhigen Aktionen (push/pull/uptodate/merge). bootstrap/conflict werden NUR gemeldet (needsAttention) – der nächste MANUELLE Sync fragt nach. Keine Dialoge, KEINE Sicherungsdateien (-prepul/-serversync entstehen ausschließlich beim bewussten Ersetzen über den manuellen Knopf).
+- Einzige sichtbare Meldung: nach einem STILLEN MERGE einmal kurz "Automatisch zusammengeführt" (Daten wurden verändert → soll der Nutzer wissen). Sonst nur die Statuszeile.
+- Einstellung gerätespezifisch in hgc-sync-settings (autoSync: true/false), Default aus.
+
+Technik:
+- storageService: onStoreChanged(listener) + notifyStoreChanged (nur bei save ohne syncPatch)
+- supabase.js: eigenes fetch im Client, hängt keepalive NUR an die nächste Anfrage (setKeepaliveNext); rpcPush/pushStore mit keepalive-Option
+- syncService: runSilentSync({keepalive}) – Mehrbereichs-Lauf, liefert {lines, needsAttention, merged, revised, any}
+- NEU services/sync/autoSync.js: Schalter, Debounce (2 s), Interval (5 min), die drei Netze, Sicherung gegen Doppelläufe (runQueued); UI-frei, Callbacks onState/onMerged
+- LayoutSettings: Toggle syncAuto, watch → autoSync.setEnabled; onMounted setHandlers + init; Status spiegelt Lauf; Abmelden stoppt Auto-Sync
+
+[X] storageService: Change-Listener (nur Nutzer-Saves, nicht Sync-Saves)
+[X] supabase.js: keepalive-fetch-Wrapper (nur nächste Anfrage)
+[X] syncService: runSilentSync + keepalive in rpcPush/pushStore
+[X] autoSync.js: Toggle/Debounce/Interval/3 Netze/Doppellauf-Schutz
+[X] LayoutSettings: Auto-Sync-Toggle, manuell disabled + Tooltip, stille Merge-Meldung, Stop beim Abmelden
+[X] Nachbesserung 22.10.2026 (Test-Befund: Handy zeigte nichts, auch nach Reload)
+    - runSilentSync liefert jetzt `revisedKeys`; LayoutSettings lädt nach einem stillen Pull/Merge die betroffenen In-Memory-Stores nach (loadStore) → Änderung erscheint OHNE manuellen Reload (kein harter Neustart: der würde mitten im Arbeiten unterbrechen)
+    - Live-Zeile "Auto-Sync: <Uhrzeit> – geprüft / Änderung übernommen / pausiert (nicht angemeldet) / fehlgeschlagen" in der Cloud-Sektion → zeigt schwarz auf weiß, ob der Auto-Sync feuert
+[X] MERGE-BUG RLG gefixt 22.10.2026 (Test-Befund: Auto-Sync klappt für Statistics, aber NICHT für RLG)
+    - Ursache: mergeArrays behandelte Array-Einträge OHNE `id` als "Legacy – lokal behalten". Das `data: [ {...} ]`-Feld JEDES RLG-Moduls hat aber keine id → der komplette Modul-Inhalt (title/quests/dailies/items/note) wurde beim Merge stumpf lokal übernommen, jede Server-Änderung darin ging verloren. Modulebene (Objekte MIT id) funktionierte, deshalb syncten nur Anlegen/Löschen ganzer Module.
+    - Fix 1: Einträge ohne id werden POSITIONSWEISE gemergt (Index gegen Basis/Server), statt übersprungen.
+    - Fix 2: mergeEntry nutzt jetzt die durchgereichten Root-Stempel als Fallback, wenn der Eintrag kein eigenes `updatedAt` hat (RLG-Module/Quests haben keins) – vorher wurden die Stempel durch {0,0} ersetzt → jeder Feld-Konflikt entschied "lokal".
+    - Verifiziert mit Wegwerf-Node-Test (5 RLG-Fälle + 4 Regressionsfälle Statistics/settings/ohne-Basis), alle grün: unterschiedliche Quests im selben Modul, Titel+Quest gleichzeitig, Quest-Löschung, Notiz-LWW, Modul-Anhängen beidseitig; Statistics-Delta-Arithmetik unverändert
+[X] ESLint + Build grün (22.10.2026)
+[ ] Verifikation: Auto an, auf Gerät A etwas ändern → kurz danach oben (Statuszeile + "Auto-Sync"-Zeile); App direkt schließen → beim nächsten Öffnen nachgeholt; Doppeländerung → einmalige Merge-Meldung; Auto aus → Knopf wieder klickbar
+[ ] Verifikation RLG-Merge: auf PC einen Quest ändern/löschen, am Handy einen ANDEREN Quest im selben Modul → nach Sync sind BEIDE Änderungen da; Modul-Titel am PC + Quest am Handy → beides überlebt
+
 V0.6+ — Ausrollen & Options
 
-Alle übrigen Stores an Sync anschließen
+Alle übrigen Stores an Sync anschließen (RLG erledigt in V0.5+; offen: Quests, Skilltrees, Video Library, Workouts …)
+RLG-Stores auf das neue Datenmodell migrieren (V0.3-Stempel je Eintrag) → dann greift der Dreier-Merge voll auch für RLG; bis dahin Fangnetz storeStamps (Speicher-Zeitpunkte)
 Optional: IndexedDB-Tausch (Adapter-Backend — genau dafür ist die API in V0.1 async)
-Optional: Auto-Sync bei Online/Reload (Account-Upgrade entfällt – Auth ist von Anfang an E-Mail+Passwort)
 
 ---
 
@@ -336,6 +431,12 @@ Features
    - [X] new filter options "ascending", "descending" (07.10./12.10.2026: sorting rework)
    - [ ] new filter options tags
    - [ ] "Eine Landkarte für den Frieden" (based on SkillTree / Map mit Nodes (wie Mario stage 1 - 99 -> goal Weltfrieden "Weg zum Weltfrieden / Der Piratenkönig", zwischenpunkte: Ressourcenverbrauch:Ressourcenwiederherstellung 1:1, Lokale Gemeinschaft, Globale Gemeinschaft, Mehr Ressourcen als Verbrauch 2:1+ (später hierfür Anzeigetool), Kapitalismus überwunden, usw.) Als Background Image eine One Piece Map! man startet unten EIngang der grand line, ganz oben ist "Weltfrieden" beim One Piece)
+     - [X] Detail-Panel statt Hover-Tooltip (22.10.2026) — Panel-Verhalten wie SkillTree: schließt per Klick auf die Map-Hintergrfläche, kein X-Button, mobil als Bottom-Sheet
+     - [X] Content-Pflege über Markdown + YAML-Frontmatter statt großer JS-Datei (22.10.2026) — eine .md-Datei pro Node, zod-Validierung, Pflege im Editor, Git als Versionierung, kein Backend
+     - [X] Panel-Bereiche als q-expansion-item, Darkmode-Fix (22.10.2026)
+     - [ ] restliche ~23 Nodes aus src/data/worldPeaceMap.js nach src/data/worldpeace/nodes/ migrieren
+     - [ ] Kategorien aus den 7 Kommentar-Gruppen (START, PHILOSOPHIE, AKTIVISMUS, AKTUELLES RECHT, GLOBALE ZIELE, NEUE WELTORDNUNG, ZIEL) ableiten — sie bilden den Pfad/Phase ab, nicht das Thema
+     - [ ] Platzhalter in minimum-wage.md / inheritance-tax.md mit echten, geprüften Quellen füllen (keine Behauptungen/Quellen erfinden)
    - [ ] new tool: music tool oben in header rechts "music symbol" -> benutzt "category: music" und man kann musik abspielen die im Hintergrund läuft auf allen pages! -> wenn man ein videoplayer startet soll die musik ausgehen.
    - [ ] pilates als sport hinzufügen
 

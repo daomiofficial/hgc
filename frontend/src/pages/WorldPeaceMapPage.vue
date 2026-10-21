@@ -37,9 +37,21 @@
         :min-zoom="minZoom"
         :max-zoom="2"
         @viewport-change="handleViewportChange"
+        @node-click="handleNodeClick"
+        @pane-click="closePanel"
       >
         <Controls/>
       </VueFlow>
+
+      <!-- DETAIL PANEL -->
+      <!-- key: pro Node neu aufbauen, damit aufgeklappte Bereiche nicht
+           von Node zu Node mitwandern (default-opened wird nur beim Setup gelesen). -->
+      <WorldPeaceDetailPanel
+        v-if="selectedNode"
+        :key="selectedNode.id"
+        :node="selectedNode"
+        @close="closePanel"
+      />
     </div>
   </q-page>
 </template>
@@ -58,6 +70,8 @@ import {
   worldPeaceNodes,
   worldPeaceEdges
 } from '@/data/worldPeaceMap'
+import {worldPeaceMarkdownNodes} from '@/data/worldpeace'
+import WorldPeaceDetailPanel from '@/components/worldpeace/WorldPeaceDetailPanel.vue'
 // endregion
 
 const {getViewport, setViewport} = useVueFlow()
@@ -273,7 +287,8 @@ const logicalNodes = ref([
     selectable: false,
     connectable: false
   },
-  ...worldPeaceNodes
+  ...worldPeaceNodes,
+  ...worldPeaceMarkdownNodes
 ])
 
 // --------------------------------------------------
@@ -387,6 +402,28 @@ onBeforeUnmount(() => {
 // --------------------------------------------------
 
 const edges = ref(worldPeaceEdges)
+
+// --------------------------------------------------
+// AUSWAHL / DETAIL PANEL
+// --------------------------------------------------
+
+const selectedNode = ref(null)
+
+const closePanel = () => {
+  selectedNode.value = null
+}
+
+// Der Bild-Node ist der Hintergrund: sein Klick wirkt wie ein Klick auf leere
+// Fläche und schließt das Panel. Er blockiert als großflächiger Node ohnehin
+// jeden echten pane-click (`.vue-flow__node { pointer-events: all }`).
+const handleNodeClick = event => {
+  if (event.node.id === 'map') {
+    closePanel()
+    return
+  }
+
+  selectedNode.value = event.node
+}
 </script>
 
 <style>
