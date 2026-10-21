@@ -138,15 +138,17 @@ function downloadJsonAsFile(data, filename) {
  *
  * @param {{suffix?: string}} options Zusatz für den Dateinamen
  *   (z.B. '-preimport' für das Sicherheitsnetz vor Importen)
- * @returns {Promise<Object>} Das exportierte Backup-Objekt
- *   (für UI-Rückmeldungen wie Anzahl Bereiche)
+ * @returns {Promise<{backup: Object, filename: string}>} Das
+ *   Backup-Objekt (für UI-Rückmeldungen) und der verwendete
+ *   Dateiname (für Hinweise, wo die Datei gelandet ist)
  */
 async function downloadFullBackup({suffix = ''} = {}) {
   const backup = await createFullBackup()
+  const filename = buildBackupFilename(suffix)
 
-  downloadJsonAsFile(backup, buildBackupFilename(suffix))
+  downloadJsonAsFile(backup, filename)
 
-  return backup
+  return {backup, filename}
 }
 
 // endregion EXPORT

@@ -105,6 +105,41 @@ export const useStoreWorkoutStatistics = defineStore(
     // endregion FUNCTIONS
 
 
+    // region CHANGE TRACKING (V0.3)
+
+    /**
+     * Stempelt einen Statistik-Eintrag mit Änderungs-Metadaten.
+     *
+     * Regeln:
+     * - Jede Mutations-Action (Anlegen, Zähler ±, Bearbeiten) ruft
+     *   touch() auf den betroffenen Einträgen auf.
+     * - Bewusst KEIN Watcher: Ladevorgänge (loadStore, loadFromApi)
+     *   und Seeds sind keine Nutzeränderungen und werden nicht
+     *   gestempelt – sonst wäre die History verdreht.
+     * - Die Felder sind optional (lazy): Bestandseinträge ohne
+     *   updatedAt/updatedBy werden beim nächsten echten Change
+     *   normal mitgestempelt. Kein Schema-Sprung nötig.
+     *
+     * Bekannte Lücken (bewusst, Thema V0.4/V0.5):
+     * - Löschen: Der Eintrag existiert danach nicht mehr – es gibt
+     *   nichts zu stempeln. Tombstones sind spätere Arbeit.
+     * - Sortieren/Verschieben per Drag & Drop (StatisticsPage)
+     *   ändert nur Reihenfolge/Datums-Zuordnung und läuft außerhalb
+     *   der Actions – wird hier nicht gestempelt.
+     *
+     * Grundlage für Sync (V0.4) und Merge (V0.5): Dort wird pro
+     * Eintrag verglichen "wann zuletzt geändert, von welchem Gerät".
+     *
+     * @param {Object} entry Ein Statistik-Eintrag (wird verändert)
+     */
+    function touch(entry) {
+      entry.updatedAt = Date.now()
+      entry.updatedBy = storageService.getDeviceId()
+    }
+
+    // endregion CHANGE TRACKING
+
+
     // region SUMMARIES
 
     // Get summary of daily activities (category, duration).
@@ -268,8 +303,10 @@ export const useStoreWorkoutStatistics = defineStore(
         existingEntry.name = video.name ?? existingEntry.name
         existingEntry.category = video.category ?? existingEntry.category ?? null
         existingEntry.duration = video.duration ?? existingEntry.duration ?? null
+
+        touch(existingEntry)
       } else {
-        statistics.value[date].push({
+        const newEntry = {
           id: crypto.randomUUID(),
           type: 'video',
           videoId: video.id,
@@ -277,7 +314,11 @@ export const useStoreWorkoutStatistics = defineStore(
           category: video.category ?? null,
           duration: video.duration ?? null,
           count: 1
-        })
+        }
+
+        touch(newEntry)
+
+        statistics.value[date].push(newEntry)
       }
 
       saveStore()
@@ -296,6 +337,8 @@ export const useStoreWorkoutStatistics = defineStore(
 
       entry.count++
 
+      touch(entry)
+
       saveStore()
     }
 
@@ -312,9 +355,13 @@ export const useStoreWorkoutStatistics = defineStore(
       entry.count--
 
       if (entry.count <= 0) {
+        // Löschungen tracken wir (noch) nicht pro Eintrag:
+        // Tombstones sind V0.4/V0.5-Thema.
         deleteEntry(date, entryId)
         return
       }
+
+      touch(entry)
 
       saveStore()
     }
@@ -329,16 +376,22 @@ export const useStoreWorkoutStatistics = defineStore(
         statistics.value[date] = []
       }
 
-      statistics.value[date].push({
+      const newEntry = {
         id: crypto.randomUUID(),
         type: 'text',
         text,
         count: 1
-      })
+      }
+
+      touch(newEntry)
+
+      statistics.value[date].push(newEntry)
 
       saveStore()
     }
 
+    // Löschungen tracken wir (noch) nicht pro Eintrag: Der Eintrag
+    // existiert danach nicht mehr – Tombstones sind V0.4/V0.5-Thema.
     function deleteEntry(date, entryId) {
       if (!statistics.value[date]) {
         return

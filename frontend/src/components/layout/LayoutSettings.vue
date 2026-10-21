@@ -487,7 +487,7 @@ async function reset(resetSettings = false, resetPage = false) {
 
 async function handleFullBackupExport() {
   try {
-    const backup = await downloadFullBackup()
+    const { backup } = await downloadFullBackup()
 
     Notify.create({
       type: 'positive',
@@ -535,9 +535,9 @@ async function handleFullBackupImport(file) {
       `(${Object.keys(backup.stores).length} Bereiche). ` +
       'ALLE aktuellen HGC-Daten werden 1:1 durch den Backup-Stand ersetzt. ' +
       'Dein aktueller Stand wird vorher automatisch als separate Datei ' +
-      'gesichert – jederzeit umkehrbar.',
+      'in deinen Download-Ordner gesichert – jederzeit umkehrbar.',
     cancel: { label: 'Abbrechen', flat: true },
-    ok: { label: 'Alles ersetzen', color: 'negative' },
+    ok: { label: 'Sichern & Alles ersetzen', color: 'negative' },
     persistent: true,
   }).onCancel(() => {
     fullBackupFile.value = null
@@ -549,7 +549,41 @@ async function handleFullBackupImport(file) {
     try {
       // Sicherheitsnetz: aktueller Stand geht als eigene Datei raus,
       // BEVOR irgendetwas überschrieben wird.
-      await downloadFullBackup({ suffix: '-preimport' })
+      const { filename } = await downloadFullBackup({ suffix: '-preimport' })
+
+      // Auf dem Handy landet der Download unsichtbar in Downloads –
+      // dort gibt es vor dem Weitermachen eine sichtbare Rückfrage.
+      // Am PC zeigt der Browser den Download ohnehin an.
+      if ($q.platform.is.mobile) {
+        const proceed = await new Promise((resolve) => {
+          Dialog.create({
+            title: 'Sicherung gestartet',
+            message:
+              'Dein aktueller Stand wurde als Datei gesichert: ' +
+              `<b>${filename}</b>. ` +
+              'Sie liegt in den Downloads deines Browsers – ' +
+              'auf dem Handy gibt es dafür keine Vorschau. ' +
+              'Danach werden alle HGC-Daten ersetzt. ' +
+              'Abbrechen verändert nichts.',
+            cancel: { label: 'Abbrechen', flat: true },
+            ok: { label: 'Weiter mit dem Import', color: 'negative' },
+            persistent: true,
+          })
+            .onOk(() => resolve(true))
+            .onCancel(() => resolve(false))
+        })
+
+        if (!proceed) {
+          Notify.create({
+            type: 'info',
+            message: 'Import abgebrochen – deine Daten wurden nicht verändert',
+            icon: 'info',
+            position: 'top',
+            timeout: 2500,
+          })
+          return
+        }
+      }
 
       const result = await importFullBackup(file)
 
@@ -562,6 +596,7 @@ async function handleFullBackupImport(file) {
           (result.removedKeys.length > 0
             ? `, ${result.removedKeys.length} entfernt. `
             : '. ') +
+          `Dein vorheriger Stand: ${filename}. ` +
           'Die App wird jetzt neu gestartet.',
         ok: { label: 'Neu starten' },
         persistent: true,

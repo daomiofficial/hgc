@@ -164,6 +164,14 @@ notifications (timer module)
 >>  - [X] fix: rlgBackupImportService async (importRLGBackup + Rollback weiterhin korrekt)
 >>  - [X] fix: AudioPlayer plain-CSS // Kommentare brachen den PWA-Build
 >>  - [X] AI-README & README - Migration.md auf V0.1-Stand gebracht
+>
+>>  20.10.2026
+>>  - [X] V0.2 full backup: fullBackupService (Export aller 10 Registry-Keys, 1:1-Import mit automatischer Migration, Pre-Import-Sicherung als Datei)
+>>  - [X] Vollbackup-UI in LayoutSettings (Datenverwaltung), RLG-Backup bleibt bestehen
+>>  - [X] Admin-Reset über Storage-Registry statt hardcoded Keys (Device-ID bleibt erhalten)
+>>  - [X] storageService: remove() + getDeviceId() in Public API
+>>  - [X] Handy-Fix: sichtbare Rückfrage nach dem stummen Pre-Import-Download ("Sicherung gestartet")
+>>  - [X] V0.3 change tracking: touch() in allen Statistics-Mutations-Actions (lazy updatedAt/updatedBy pro Eintrag, kein Watcher)
 
 current stack (ca. 1-2h):
 - edit video -> needs filepath + get filepath button
@@ -226,15 +234,15 @@ V0.1 — Storage-Layer (kein sichtbarer Unterschied für den Nutzer) ✅ FERTIG 
 [X] Alle 10 Stores auf storageService umstellen (gleiche Storage-Keys bleiben)
 [X] Ergebnis: Fundament steht, keine Verhaltensänderung — verifiziert: ESLint sauber, PWA-Build erfolgreich
 
-V0.2 — Full Backup + Sicherheitsnetz
+V0.2 — Full Backup + Sicherheitsnetz ✅ FERTIG (20.10.2026)
 
-RLG-Backup-Prinzip auf die ganze App ausweiten (Export/Import via storageService — kennt ja alle Keys)
-Wird automatisch der "Sicherheits-Snapshot vor erstem Sync"
+[X] RLG-Backup-Prinzip auf die ganze App ausweiten (Export/Import via storageService — kennt ja alle Keys) → fullBackupService, 1:1-Spiegel-Import, RLG-Backup bleibt bestehen
+[X] Wird automatisch der "Sicherheits-Snapshot vor erstem Sync" → Pre-Import-Datei "-preimport.json", auf dem Handy mit sichtbarer Rückfrage
 
-V0.3 — Change-Tracking (Pilot: Workout Statistics)
+V0.3 — Change-Tracking (Pilot: Workout Statistics) ✅ FERTIG (20.10.2026)
 
-updatedAt/updatedBy pro Statistik-Eintrag, touch() in allen Mutations-Actions
-Noch kein Server — nur die Metadatenlandschaft lokal
+[X] updatedAt/updatedBy pro Statistik-Eintrag, touch() in allen Mutations-Actions (lazy – Bestandseinträge werden beim nächsten Change mitgestempelt; bewusst kein Watcher)
+[X] Noch kein Server — nur die Metadatenlandschaft lokal
 
 V0.4 — Supabase Sync Pilot (manueller Knopf)
 
