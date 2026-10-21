@@ -20,6 +20,12 @@
  * - Envelope bauen: { schemaVersion, data, sync }
  * - sync-Metadaten (lastSyncedAt, lastSyncedRevision) aus einem
  *   vorhandenen Envelope übernehmen, updatedAt aktuallisieren
+ * - optional mit syncPatch: Sync-Metadaten ZUSAMMEN mit den Daten
+ *   in einem Schreibvorgang setzen (V0.4-Sync)
+ *
+ * Zusätzlich liest getSyncInfo() nur die Sync-Hülle – der
+ * Sync-Service (V0.4) braucht "wann zuletzt, welcher Zählstand",
+ * ohne die Store-Daten anzufassen.
  *
  * Die API ist bewusst async, auch wenn das localStorage-Backend
  * synchron ist. Dadurch kann später IndexedDB als Backend getauscht
@@ -267,9 +273,16 @@ async function load(key) {
  *
  * @param {string} key Eintrag aus STORAGE_KEYS
  * @param {*} data Der komplette Datenstand des Stores
+ * @param {{lastSyncedAt?: number, lastSyncedRevision?: number}|null}
+ *   [syncPatch] Nur vom Sync-Service (V0.4): setzt die
+ *   Sync-Metadaten ZUSAMMEN mit den Daten in einem Schreibvorgang.
+ *   WICHTIG: updatedAt und lastSyncedAt bekommen dabei denselben
+ *   Zeitpunkt – nur dann ist die Prüfung "updatedAt > lastSyncedAt
+ *   (seit dem letzten Sync lokal geändert?)" direkt nach einem
+ *   erfolgreichen Sync wieder falsch.
  * @returns {Promise<void>}
  */
-async function save(key, data) {
+async function save(key, data, syncPatch = null) {
   assertKnownKey(key)
 
   if (data === undefined) {
@@ -279,19 +292,44 @@ async function save(key, data) {
   }
 
   const existingSync = readExistingSyncInfo(key)
+  const now = Date.now()
+
+  // Ohne Patch: updatedAt = jetzt, Bestands-Sync-Metadaten bleiben.
+  // Mit Patch: updatedAt = lastSyncedAt = derselbe Sync-Stempel.
+  const syncStamp = syncPatch ? (syncPatch.lastSyncedAt ?? now) : now
 
   const envelope = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     data,
     sync: {
       deviceId: getDeviceId(),
-      updatedAt: Date.now(),
-      lastSyncedAt: existingSync?.lastSyncedAt ?? null,
-      lastSyncedRevision: existingSync?.lastSyncedRevision ?? null
+      updatedAt: syncStamp,
+      lastSyncedAt: syncPatch ? syncStamp : existingSync?.lastSyncedAt ?? null,
+      lastSyncedRevision: syncPatch
+        ? syncPatch.lastSyncedRevision ?? existingSync?.lastSyncedRevision ?? null
+        : existingSync?.lastSyncedRevision ?? null
     }
   }
 
   writeRaw(key, envelope)
+}
+
+/**
+ * Liest NUR die Sync-Metadaten (Envelope.sync) eines Keys – die
+ * Store-Daten bleiben unberührt. Wird vom Sync-Service (V0.4)
+ * genutzt, um zu prüfen: "wann zuletzt synchronisiert und bei
+ * welchem Zählstand?"
+ *
+ * @param {string} key Eintrag aus STORAGE_KEYS
+ * @returns {Promise<Object|null>} sync-Objekt (Kopie) oder null,
+ *   wenn kein Envelope gespeichert ist
+ */
+async function getSyncInfo(key) {
+  assertKnownKey(key)
+
+  const sync = readExistingSyncInfo(key)
+
+  return sync === null ? null : {...sync}
 }
 
 /**
@@ -322,6 +360,7 @@ export const storageService = {
   load,
   save,
   remove,
+  getSyncInfo,
   getDeviceId
 }
 

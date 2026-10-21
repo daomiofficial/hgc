@@ -151,6 +151,37 @@ async function downloadFullBackup({suffix = ''} = {}) {
   return {backup, filename}
 }
 
+/**
+ * Baut aus einem beliebigen Datenstand eine formatkonforme
+ * Backup-Datei und startet den Download. Wird vom Sync (V0.4)
+ * genutzt, um den Server-Snapshot vor dem Überschreiben zu sichern –
+ * dank identischem Format ist die Datei jederzeit über das
+ * Vollbackup-Formular wieder einspielbar.
+ *
+ * @param {Object<string, *>} stores Key → Store-Daten
+ * @param {{suffix?: string, schemaVersion?: number}} [options]
+ *   suffix für den Dateinamen, schemaVersion der enthaltenen Daten
+ * @returns {string} Der verwendete Dateiname
+ */
+function downloadStoresAsBackup(
+  stores,
+  {suffix = '', schemaVersion = CURRENT_SCHEMA_VERSION} = {}
+) {
+  const backup = {
+    format: HGC_BACKUP_FORMAT,
+    formatVersion: CURRENT_HGC_BACKUP_FORMAT_VERSION,
+    schemaVersion,
+    exportedAt: new Date().toISOString(),
+    stores
+  }
+
+  const filename = buildBackupFilename(suffix)
+
+  downloadJsonAsFile(backup, filename)
+
+  return filename
+}
+
 // endregion EXPORT
 
 
@@ -334,5 +365,6 @@ async function importFullBackup(file) {
 export {
   downloadFullBackup,
   readFullBackupFile,
-  importFullBackup
+  importFullBackup,
+  downloadStoresAsBackup
 }

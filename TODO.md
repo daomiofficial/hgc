@@ -172,6 +172,15 @@ notifications (timer module)
 >>  - [X] storageService: remove() + getDeviceId() in Public API
 >>  - [X] Handy-Fix: sichtbare Rückfrage nach dem stummen Pre-Import-Download ("Sicherung gestartet")
 >>  - [X] V0.3 change tracking: touch() in allen Statistics-Mutations-Actions (lazy updatedAt/updatedBy pro Eintrag, kein Watcher)
+>
+>>  21.10.2026
+>>  - [X] V0.4 Entscheidung: Auth-Plan A (E-Mail + Passwort, gleiche Zugangsdaten auf PC & Handy) statt Anonymous Auth – Anonymous kann die Geräte nicht verbinden
+>>  - [X] V0.4 Schritt 1+2: Supabase-Projekt, .env (QCLI_SUPABASE_URL / QCLI_SUPABASE_PUBLISHABLE_KEY) & supabase.js Client existierten bereits
+>>  - [X] V0.4 Schritt 3: Supabase Auth "Confirm email" ausschalten (detaillierte Anleitung 21.10.)
+>>  - [X] V0.4 Schritt 4: SQL im Supabase SQL-Editor ausführen – hgc_sync_docs + RLS + Push-Funktion (Snippet 21.10.)
+>>  - [X] V0.4 Schritt 5 (Code): syncService + "Jetzt synchronisieren"-UI in den Settings, Pilot nur hgc-workout-statistics
+>>  - [X] V0.4 Fundament-Ergänzungen: storageService (getSyncInfo + Sync-Patch in save()), fullBackupService (Server-Snapshot als Backup-Datei)
+>>  - [ ] V0.4 Zwei-Geräte-Test PC ↔ Handy (Ausstehend: erledigt sich beim Testen)
 
 current stack (ca. 1-2h):
 - edit video -> needs filepath + get filepath button
@@ -191,7 +200,7 @@ bugtracking:
 
 - workout finished dialog! (yay! little sparkly effekt and all) say "3 videos done this workout!" oder so -> track in list tracked videos of this workout (shall reflect what was tracked exactly!) and then show this on the success dialog. (Button -> see statistics oder so)
 - offline - local files matching (Automatismus bei Library gut, bei Bilder nicht (Vergleichen), Was wenn Video komplett anders benannt wird? (z.b. von "strong & awake legs" zu "horse stance + wheel turns + down dog"))
-- ~~build simple persistence (save all localStorage to supabase & get again - via admin pw in settings top right) v0.1 persistence~~ → erledigt als V0.1 (19.10.2026, localStorage-Layer über storageService); Supabase-Teil = V0.4 mit Anonymous Auth (keine Admin-PW)
+- ~~build simple persistence (save all localStorage to supabase & get again - via admin pw in settings top right) v0.1 persistence~~ → erledigt als V0.1 (19.10.2026, localStorage-Layer über storageService); Supabase-Teil = V0.4 mit E-Mail+Passwort (Plan A, keine Admin-PW)
 - logik definieren, um neue seed daten in library einzupflegen
 - statistics: based on duration → weekly / monthly view (to compare)
 - 10 min    - header - too large on old phone
@@ -244,14 +253,18 @@ V0.3 — Change-Tracking (Pilot: Workout Statistics) ✅ FERTIG (20.10.2026)
 [X] updatedAt/updatedBy pro Statistik-Eintrag, touch() in allen Mutations-Actions (lazy – Bestandseinträge werden beim nächsten Change mitgestempelt; bewusst kein Watcher)
 [X] Noch kein Server — nur die Metadatenlandschaft lokal
 
-V0.4 — Supabase Sync Pilot (manueller Knopf)
+V0.4 — Supabase Sync Pilot (manueller Knopf) · CODE FERTIG (21.10.2026, ESLint + Build grün) · offen: Zwei-Geräte-Test
 
-Supabase Anonymous Auth (kein Login-UI nötig, jeder Browser kriegt eine User-ID, RLS funktioniert ab Tag 1)
+Auth-Plan A (21.10.2026): E-Mail-Adresse + Passwort, auf PC UND Handy identisch → gleiche user_id → RLS zeigt beide Geräte in dasselbe Fach. Anmeldung fehlgeschlagen oder offline = App läuft nur lokal weiter
+[X] Schritt 1+2: Supabase-Projekt + .env (QCLI_SUPABASE_URL / QCLI_SUPABASE_PUBLISHABLE_KEY) + src/services/supabase.js — existierten bereits (21.10.2026)
+[X] Schritt 3: Supabase Auth → E-Mail-Provider → "Confirm email" AUSSCHALTEN (21.10.2026, erledigt)
+[X] Schritt 4: SQL-Editor → hgc_sync_docs + RLS (auth.uid()) + atomare Push-Funktion mit Revisions-Guard (21.10.2026, erledigt – Tabelle sichtbar)
+[X] Schritt 5 (Code): syncService (auto signIn/signUp, Pull mit Erst-Sync-Dialog, Push nur bei passendem Server-Stand) + "Jetzt synchronisieren"-Sektion in den Settings + Sync-Status-Anzeige; Pilot nur hgc-workout-statistics
+[X] Erst-Sync-Dialog: frisches Gerät mit lokalen Daten wählt explizit "Serverstand laden" oder "Lokalen Stand behalten & hochladen" – nie still überschreiben; beide Wege mit vorheriger Sicherungsdatei (-prepul bzw. -serversync als Vollbackup-Format)
+[X] Beidseitig geändert (ohne Zwischen-Sync): verweigern + Klartext-Meldung statt raten; Ausweg-Option "Serverstand laden" im Konfliktdialog – Merge kommt mit V0.5
 Eine generische Tabelle statt Tabelle-pro-Store:
 hgc_sync_docs(user_id, store_key, payload jsonb, revision, device_id, updated_at,
 PRIMARY KEY (user_id, store_key))
-SyncService: Push/Pull für den Statistics-Store, dokument-basiert mit Merge auf Client-Seite
-"Jetzt synchronisieren"-Button + Sync-Status-Anzeige
 Die alte workout_statistics Testtabelle wird dann obsolet
 
 V0.5 — Merge-Logik + Konflikte
@@ -264,7 +277,7 @@ V0.6+ — Ausrollen & Options
 
 Alle übrigen Stores an Sync anschließen
 Optional: IndexedDB-Tausch (Adapter-Backend — genau dafür ist die API in V0.1 async)
-Optional: Auto-Sync bei Online/Reload, Account-Upgrade (Anonymous → E-Mail verknüpfen)
+Optional: Auto-Sync bei Online/Reload (Account-Upgrade entfällt – Auth ist von Anfang an E-Mail+Passwort)
 
 ---
 
@@ -413,7 +426,7 @@ OTHER PROJECT POINTS:
 remember: supabase "anon" user grant unrestricted acess to DB zurücknehmen nach implementation auth users
 next:
    - [X] test backend persistence (14.09.2026: backend init + API-Call getestet)
-   - ~~add simple auth (login) -> 1 data set per user~~ → ersetzt durch V0.4 (Anonymous Auth, kein Login-UI)
+   - ~~add simple auth (login) -> 1 data set per user~~ → ersetzt durch V0.4 (E-Mail+Passwort, Plan A – gleiche Zugangsdaten auf allen Geräten)
    - ~~versioning of changes for backend (sync-logic)~~ → V0.3 (Change-Tracking) + V0.5 (Merge)
    - ~~offline-persistence -> pending changes sync logic~~ → V0.4 (manueller Sync), Auto-Sync optional in V0.6
    - ~~sync-conflict UX dialog~~ → V0.5 (Merge-Logik + Konflikt-Dialog)
