@@ -273,13 +273,17 @@ async function load(key) {
  *
  * @param {string} key Eintrag aus STORAGE_KEYS
  * @param {*} data Der komplette Datenstand des Stores
- * @param {{lastSyncedAt?: number, lastSyncedRevision?: number}|null}
- *   [syncPatch] Nur vom Sync-Service (V0.4): setzt die
+ * @param {{lastSyncedAt?: number, lastSyncedRevision?: number,
+ *   lastSyncedData?: Object|null, lastSyncSummary?: string|null}|null}
+ *   [syncPatch] Nur vom Sync-Service (V0.4/V0.5): setzt die
  *   Sync-Metadaten ZUSAMMEN mit den Daten in einem Schreibvorgang.
  *   WICHTIG: updatedAt und lastSyncedAt bekommen dabei denselben
  *   Zeitpunkt – nur dann ist die Prüfung "updatedAt > lastSyncedAt
  *   (seit dem letzten Sync lokal geändert?)" direkt nach einem
  *   erfolgreichen Sync wieder falsch.
+ *   lastSyncedData (V0.5) ist die Basis für den Dreier-Merge: der
+ *   Inhalt, wie er beim letzten Sync auf beiden Seiten identisch war.
+ *   Fehlt ein Patch-Feld, bleibt der Bestandswert stehen.
  * @returns {Promise<void>}
  */
 async function save(key, data, syncPatch = null) {
@@ -298,6 +302,8 @@ async function save(key, data, syncPatch = null) {
   // Mit Patch: updatedAt = lastSyncedAt = derselbe Sync-Stempel.
   const syncStamp = syncPatch ? (syncPatch.lastSyncedAt ?? now) : now
 
+  const patch = syncPatch ?? {}
+
   const envelope = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     data,
@@ -305,9 +311,18 @@ async function save(key, data, syncPatch = null) {
       deviceId: getDeviceId(),
       updatedAt: syncStamp,
       lastSyncedAt: syncPatch ? syncStamp : existingSync?.lastSyncedAt ?? null,
-      lastSyncedRevision: syncPatch
-        ? syncPatch.lastSyncedRevision ?? existingSync?.lastSyncedRevision ?? null
-        : existingSync?.lastSyncedRevision ?? null
+      // V0.5: Basis des Dreier-Merges + kurze Sync-Zusammenfassung
+      // für die Statuszeile. Explizit per "in" geprüft, damit ein
+      // Patch ohne diese Felder den Bestand NICHT auf null setzt.
+      lastSyncedRevision: 'lastSyncedRevision' in patch
+        ? patch.lastSyncedRevision
+        : existingSync?.lastSyncedRevision ?? null,
+      lastSyncedData: 'lastSyncedData' in patch
+        ? patch.lastSyncedData
+        : existingSync?.lastSyncedData ?? null,
+      lastSyncSummary: 'lastSyncSummary' in patch
+        ? patch.lastSyncSummary
+        : existingSync?.lastSyncSummary ?? null
     }
   }
 

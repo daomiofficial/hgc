@@ -1,0 +1,450 @@
+/**
+ * -------------------------------------------------------------------------
+ * Merge Service (V0.5)
+ *
+ * Beschreibung:
+ * Dreier-Vergleich (Three-Way-Merge) für den Sync: Basis (Stand beim
+ * letzten Sync), lokaler Stand und Serverstand werden Stück für Stück
+ * zusammengeführt, statt bei jeder Doppel-Änderung zu verweigern.
+ *
+ * Regeln (alle 21.10.2026 mit dem Nutzer abgestimmt):
+ * - Nur eine Seite geändert → diese Seite gewinnt.
+ * - Beide Seiten gleich geblieben → egal, bleibt.
+ * - Zählerfelder (count) → Delta-Arithmetik: gemergt = lokal + server
+ *   − Basis. Beide Seiten zählen, kein Klick geht verloren (Runter-
+ *   Zähler sind negative Deltas). Ergebnis ≤ 0 → Eintrag wird entfernt
+ *   (deckt sich mit decreaseCount, das an der 0 löscht).
+ * - Löschen gewinnt: Eintrag in der Basis, auf einer Seite weg → bleibt
+ *   weg, auch wenn die andere Seite ihn geändert hat. Bewusst ohne
+ *   Tombstones – die Basis zeigt die Löschung.
+ * - Andere Feldkonflikte → neuerer `updatedAt`-Stempel (V0.3) gewinnt;
+ *   ohne Stempel gewinnt lokal.
+ * - Reihenfolge: lokale Ordnung als Gerüst, Server-Neuheiten werden
+ *   angehängt (Drag-Reorder ist bewusst ungestempelt – Kosmetik).
+ *
+ * Der Merge läuft nur, wenn evaluateSync "merge" meldet (beide Seiten
+ * geändert UND Basis vorhanden) – die schnellen Pfade erledigen den
+ * Rest von selbst. Lokal == Server (Inhalt) wird in mergeAndPush
+ * als "adopt" behandelt, ohne hochzuladen.
+ *
+ * Ergebnis: {data, report}. Der Report füllt den Merge-Bericht in der
+ * UI – bewusst Zählwerte statt Eintragsprotokoll (pro-Eintrags-Log
+ * wäre bei hunderten Änderungen unlesbar, Thema evtl. V0.6).
+ *
+ * Wird verwendet von:
+ * - syncService.mergeAndPush() und evaluateSync()
+ * -------------------------------------------------------------------------
+ */
+
+// Zähler-Felder, die arithmetisch zusammengeführt werden. Pilot-
+// Wissen der Statistik (trackVideo / increaseCount / decreaseCount);
+// V0.6 generalisiert, wenn weitere Stores dazukommen.
+const COUNTER_FIELDS = new Set(['count'])
+
+
+// region HELPERS
+
+function clone(value) {
+  return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
+}
+
+function isNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
+ * Zählt ENTRIES in einem Wert – nur Arrays (Tagsammlungen) zählen,
+ * Feldwerte in Einträgen nicht. So bleibt der Report in „N Einträgen"
+ * und wird nicht durch Feld-Hinzufügungen verwässert.
+ */
+function countEntries(value) {
+  return Array.isArray(value) ? value.length : 0
+}
+
+function indexById(entries) {
+  const map = {}
+
+  for (const entry of entries ?? []) {
+    if (entry && entry.id !== undefined && entry.id !== null) {
+      map[entry.id] = entry
+    }
+  }
+
+  return map
+}
+
+function entryStamps(local, server) {
+  return {
+    local: Number(local?.updatedAt) || 0,
+    server: Number(server?.updatedAt) || 0
+  }
+}
+
+function createReport() {
+  return {
+    fromServer: 0,  // Einträge, die vom Server übernommen wurden
+    localNew: 0,    // Einträge, die es nur lokal gibt (neu/geändert)
+    combined: 0,    // Einträge, die beide Seiten geändert haben
+    counters: 0,    // davon arithmetisch zusammengezählte Zähler
+    deleted: 0,     // Einträge, die durch Löschung (einer Seite) weg sind
+    lwwFields: 0    // Felder, die nach neuem Stempel entschieden wurden
+  }
+}
+
+/**
+ * Strukturierte Inhaltsprüfung – rekursiv und reihenfolgeunabhängig
+ * (JSON.stringify reicht nicht: Schlüsselreihenfolge wäre ein
+ * Fehlalarm).
+ */
+export function deepEqual(a, b) {
+  if (a === b) {
+    return true
+  }
+
+  if (a === null || b === null || a === undefined || b === undefined) {
+    return a === b
+  }
+
+  if (typeof a !== 'object') {
+    return false
+  }
+
+  const aIsArray = Array.isArray(a)
+  const bIsArray = Array.isArray(b)
+
+  if (aIsArray !== bIsArray) {
+    return false
+  }
+
+  if (aIsArray) {
+    if (a.length !== b.length) {
+      return false
+    }
+
+    for (let i = 0; i < a.length; i++) {
+      if (!deepEqual(a[i], b[i])) {
+        return false
+      }
+    }
+
+    return true
+  }
+
+  const aKeys = Object.keys(a)
+  const bKeys = Object.keys(b)
+
+  if (aKeys.length !== bKeys.length) {
+    return false
+  }
+
+  for (const key of aKeys) {
+    if (!Object.prototype.hasOwnProperty.call(b, key)) {
+      return false
+    }
+
+    if (!deepEqual(a[key], b[key])) {
+      return false
+    }
+  }
+
+  return true
+}
+
+// endregion HELPERS
+
+
+// region MERGE-KERN
+
+/**
+ * Vereinigt den Eintrag mit Zähler-Logik. Liefert null, wenn der
+ * Zähler-Teilsumme ≤ 0 ergibt (Eintrag stirbt wie bei decreaseCount).
+ */
+function finishEntry(merged, report) {
+  if (
+    isPlainObject(merged) &&
+    isNumber(merged.count) &&
+    merged.count <= 0
+  ) {
+    report.deleted++
+    return null
+  }
+
+  return merged
+}
+
+/**
+ * Merge-Ebene Eintrag (Array-Kind mit id):
+ * zählt den Report und leitet die Feld-Zusammenführung ein.
+ */
+function mergeEntry(base, local, server, report) {
+  const stamps = entryStamps(local, server)
+
+  // Beide Seiten identisch: bleibt, es sei denn, die Basis weicht ab –
+  // dann könnten beide Seiten identisch gezählt haben (3→4 + 3→4 = 5).
+  if (deepEqual(local, server)) {
+    if (base === null || deepEqual(local, base)) {
+      return clone(local)
+    }
+
+    report.combined++
+    return finishEntry(
+      mergeNode(base, local, server, report, stamps, null),
+      report
+    )
+  }
+
+  if (base !== null) {
+    if (deepEqual(local, base)) {
+      report.fromServer++
+      return clone(server)
+    }
+
+    if (deepEqual(server, base)) {
+      return clone(local)
+    }
+  }
+
+  report.combined++
+  return finishEntry(
+    mergeNode(base, local, server, report, stamps, null),
+    report
+  )
+}
+
+/**
+ * Merge-Ebene Array (Eintragsliste): lokale Ordnung als Gerüst,
+ * Server-Neuheiten angehängt, Löschen gewinnt.
+ */
+function mergeArrays(base, local, server, report) {
+  const baseById = indexById(Array.isArray(base) ? base : null)
+  const serverById = indexById(server)
+  const result = []
+  const seen = new Set()
+
+  for (const entry of local) {
+    if (!entry || entry.id === undefined || entry.id === null) {
+      // Legacy-Eintrag ohne ID – lokal behalten (Verlustverbot)
+      result.push(clone(entry))
+      continue
+    }
+
+    seen.add(entry.id)
+
+    const baseEntry = baseById[entry.id] ?? null
+    const serverEntry = serverById[entry.id] ?? null
+
+    if (serverEntry === null) {
+      if (baseEntry !== null) {
+        // Server hat gelöscht → Löschen gewinnt
+        report.deleted++
+        continue
+      }
+
+      report.localNew++
+      result.push(clone(entry))
+      continue
+    }
+
+    const mergedEntry = mergeEntry(baseEntry, entry, serverEntry, report)
+
+    if (mergedEntry !== null) {
+      result.push(mergedEntry)
+    }
+  }
+
+  for (const entry of server) {
+    if (!entry || entry.id === undefined || entry.id === null) {
+      result.push(clone(entry))
+      continue
+    }
+
+    if (seen.has(entry.id)) {
+      continue
+    }
+
+    if (baseById[entry.id] !== undefined) {
+      // Lokal gelöscht → Löschen gewinnt
+      report.deleted++
+      continue
+    }
+
+    report.fromServer++
+    result.push(clone(entry))
+  }
+
+  return result
+}
+
+/**
+ * Merge-Ebene Objekt (Root = Tage, Eintrag = Felder). Fehlende Keys
+ * einer Seite zählen nur, wenn dahinter Eintrags-Arrays stecken
+ * (z.B. ein ganzer Tag) – Feld-Hinzufügungen bleiben stumm.
+ */
+function mergeObjects(base, local, server, report, stamps) {
+  const result = {}
+
+  const keys = new Set([
+    ...Object.keys(local),
+    ...Object.keys(server),
+    ...(base !== null ? Object.keys(base) : [])
+  ])
+
+  for (const key of keys) {
+    const inLocal = Object.prototype.hasOwnProperty.call(local, key)
+    const inServer = Object.prototype.hasOwnProperty.call(server, key)
+    const inBase = base !== null &&
+      Object.prototype.hasOwnProperty.call(base, key)
+
+    const localValue = inLocal ? local[key] : undefined
+    const serverValue = inServer ? server[key] : undefined
+    const baseValue = inBase ? base[key] : undefined
+
+    if (inLocal && inServer) {
+      const merged = mergeNode(
+        inBase ? baseValue : null,
+        localValue,
+        serverValue,
+        report,
+        stamps,
+        key
+      )
+
+      // Leere Tage werden im Store nicht geführt (deleteEntry)
+      if (Array.isArray(merged) && merged.length === 0) {
+        continue
+      }
+
+      result[key] = merged
+      continue
+    }
+
+    if (inLocal) {
+      if (inBase) {
+        // Server hat gelöscht → Löschen gewinnt
+        report.deleted += countEntries(baseValue)
+        continue
+      }
+
+      report.localNew += countEntries(localValue)
+      result[key] = clone(localValue)
+      continue
+    }
+
+    // nur Server
+    if (inBase) {
+      // Lokal gelöscht → Löschen gewinnt
+      report.deleted += countEntries(baseValue)
+      continue
+    }
+
+    report.fromServer += countEntries(serverValue)
+    result[key] = clone(serverValue)
+  }
+
+  return result
+}
+
+/**
+ * Generischer Kern: schnelle Pfade, dann Typ-Dispatch, dann Blatt.
+ *
+ * @param {Object|Array|null} base Basisstand (null = keine Basis)
+ * @param {*} local lokaler Stand
+ * @param {*} server Serverstand
+ * @param {Object} report Report-Objekt (wird gezählt)
+ * @param {{local: number, server: number}|null} stamps V0.3-Stempel
+ *   des tragenden Eintrags – entscheiden Blatt-Konflikte
+ * @param {string|null} key Feldname (für Zähler-Erkennung)
+ */
+function mergeNode(base, local, server, report, stamps, key) {
+  const b = base === undefined ? null : base
+
+  if (deepEqual(local, server)) {
+    // Inhalt beiderseits identisch – nur wenn die Basis abweicht,
+    // lohnt der Durchlauf (Zähler: beide geklickt → trotzdem summieren)
+    if (b === null || deepEqual(local, b)) {
+      return clone(local)
+    }
+  } else if (b !== null) {
+    if (deepEqual(local, b)) {
+      report.fromServer += countEntries(server)
+      return clone(server)
+    }
+
+    if (deepEqual(server, b)) {
+      report.localNew += countEntries(local)
+      return clone(local)
+    }
+  }
+
+  if (Array.isArray(local) && Array.isArray(server)) {
+    return mergeArrays(b, local, server, report)
+  }
+
+  if (isPlainObject(local) && isPlainObject(server)) {
+    return mergeObjects(b, local, server, report, stamps)
+  }
+
+  // Blatt
+  if (
+    key !== null &&
+    COUNTER_FIELDS.has(key) &&
+    isNumber(local) &&
+    isNumber(server) &&
+    b !== null &&
+    isNumber(b)
+  ) {
+    if (local === b) {
+      return server
+    }
+
+    if (server === b) {
+      return local
+    }
+
+    report.counters++
+    return local + server - b
+  }
+
+  if (deepEqual(local, server)) {
+    return clone(local)
+  }
+
+  // Echter Feldkonflikt → neuerer Stempel gewinnt (ohne: lokal)
+  report.lwwFields++
+  const localWins = (stamps?.local ?? 0) >= (stamps?.server ?? 0)
+  return clone(localWins ? local : server)
+}
+
+// endregion MERGE-KERN
+
+
+// region ÖFFENTLICHE API
+
+/**
+ * Führt den Dreier-Merge aus.
+ *
+ * @param {Object|null} base Stand beim letzten Sync (lastSyncedData)
+ * @param {Object|null} local lokaler Store-Stand
+ * @param {Object|null} serverServer-Daten (migriert)
+ * @returns {{data: Object, report: Object}}
+ */
+export function mergeStoreData(base, local, server) {
+  const report = createReport()
+
+  const data = mergeNode(
+    base ?? null,
+    local ?? {},
+    server ?? {},
+    report,
+    null,
+    null
+  )
+
+  return {data: data ?? {}, report}
+}
+
+// endregion ÖFFENTLICHE API

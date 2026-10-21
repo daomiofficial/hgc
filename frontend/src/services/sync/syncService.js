@@ -22,14 +22,24 @@
  *   hgc_sync_push (atomar) – der Client kann nichts stillschweigend
  *   überschreiben.
  * - Pull nur, wenn lokal SEIT dem letzten Sync nichts geändert wurde.
- * - Beides geändert → Aktion "conflict": nichts wird überschrieben,
- *   die UI zeigt Klartext (Merge kommt mit V0.5).
- * - Erst-Sync (noch nie synchronisiert, beide Seiten Daten):
+ * - Beides geändert → Aktion "merge" (V0.5): der Dreier-Merge
+ *   (mergeService) führt Basis, lokal und Server zusammen, lädt das
+ *   Ergebnis hoch und zeigt danach den Merge-Bericht.
+ * - Erst-Sync (noch nie synchronisiert, beiden Seiten Daten):
  *   Aktion "bootstrap" – die UI lässt den Nutzer explizit wählen.
+ * - Fallback "conflict": nur noch, wenn es KEINE Vergleichsbasis
+ *   lastSyncedData gibt (Upgrade-Fall) oder der Server-Zählstand
+ *   kleiner als der letzte ist – dann wird nichts angefasst.
+ *
+ * Vergleich (V0.5): entscheidend ist der INHALT gegen die Basis
+ * lastSyncedData – nicht der Zeitstempel. Der "Phantom-Push"-Bug
+ * (tastloses Nachspeichern erhöht updatedAt, gleicher Inhalt wurde
+ * erneut hochgeladen) ist damit behoben.
  *
  * Regeln:
  * - schreibt NICHT direkt auf localStorage (nur über storageService)
- * - der Server bleibt "dumb": Lagern und Zählen, kein Merge
+ * - der Server bleibt "dumb": Lagern und Zählen, der Merge läuft
+ *   als Volltext-Download auf dem Client
  *
  * Wird verwendet von:
  * - LayoutSettings.vue (Cloud-Sync Sektion)
@@ -43,6 +53,7 @@ import {
   CURRENT_SCHEMA_VERSION,
   migrate
 } from '@/migration/migrationService'
+import {mergeStoreData, deepEqual} from '@/services/sync/mergeService'
 
 // Pilot-Store des V0.4-Syncs. Weitere Stores kommen mit V0.6.
 const SYNC_STORE = STORAGE_KEYS.workoutStatistics
@@ -152,6 +163,79 @@ function assertServerPayload(payload) {
       `${CURRENT_SCHEMA_VERSION}). Aktualisiere zuerst die App.`
     )
   }
+}
+
+/**
+ * Wandelt einen Serverpayload in lokale Store-Daten (V0.4-Kette):
+ * Schema der Quelle rekonstruieren, Migrationskette laufen lassen.
+ * Wird von pullStore UND mergeAndPush genutzt.
+ *
+ * @param {*} payload Serverpayload {schemaVersion, data}
+ * @returns {Object} migrierter Datenstand
+ */
+function migrateServerPayload(payload) {
+  assertServerPayload(payload)
+
+  try {
+    // Wie im Backup-Import: aus dem payload wieder die Envelope
+    // in der Schema-Version der Quelle rekonstruieren.
+    const envelope = payload.schemaVersion < 1
+      ? payload.data // nackte Altdaten (v0)
+      : {
+        schemaVersion: payload.schemaVersion,
+        data: payload.data,
+        sync: null
+      }
+
+    return migrate(envelope, {
+      deviceId: storageService.getDeviceId(),
+      now: Date.now()
+    }).data
+  } catch (error) {
+    throw new Error(
+      `Der Serverstand konnte nicht verarbeitet werden: ` +
+      `${error instanceof Error ? error.message : 'Unbekannter Fehler'}`,
+      {cause: error}
+    )
+  }
+}
+
+/**
+ * Ruft die Server-Funktion hgc_sync_push auf (atomarer
+ * Revisions-Guard). Liefert den neuen Zählstand – oder wirft bei
+ * Abweichung (null) einen klartextigen Fehler: nichts wurde geladen.
+ *
+ * @param {string} storeKey Eintrag aus STORAGE_KEYS
+ * @param {Object} data Kompletter Datenstand des Stores
+ * @param {{expectedRevision: number}} options Erwarteter Server-Zählstand
+ * @returns {Promise<number>} Der neue Zählstand
+ */
+async function rpcPush(storeKey, data, {expectedRevision}) {
+  const payload = {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    data
+  }
+
+  const {data: newRevision, error} = await supabase.rpc('hgc_sync_push', {
+    p_store_key: storeKey,
+    p_payload: payload,
+    p_device_id: storageService.getDeviceId(),
+    p_expected_revision: expectedRevision
+  })
+
+  if (error) {
+    throw toFriendlyError(error)
+  }
+
+  if (newRevision === null) {
+    throw new Error(
+      'Der Serverstand hat sich geändert, seit du ihn zuletzt ' +
+      'geladen hast. Es wurde nichts hochgeladen – bitte erneut ' +
+      'synchronisieren.'
+    )
+  }
+
+  return newRevision
 }
 
 // endregion HELPERS
@@ -314,12 +398,15 @@ async function fetchServerDoc(storeKey) {
  * Bewertet den Sync-Zustand eines Stores – reine Lese-Operation.
  *
  * Ergebnis-Aktionen:
- * - 'uptodate' : nichts zu tun (Server = letzter Stand bzw. nichts da)
+ * - 'uptodate' : nichts zu tun (Inhalt = letzter Stand bzw. nichts da)
  * - 'push'     : lokal geändert → hochladen
  * - 'pull'     : lokal unverändert, Server voraus → herunterladen
+ * - 'merge'    : beide Seiten geändert UND Basis vorhanden →
+ *                Dreier-Merge, Ergebnis wird hochgeladen (V0.5)
  * - 'bootstrap': noch nie synchronisiert, beide Seiten haben Daten →
  *                UI fragt explizit, welche Seite gilt
- * - 'conflict' : beide Seiten geändert → NICHTS anfassen, Klartext
+ * - 'conflict' : Fallback (keine Basis oder Server-Zählstand kleiner)
+ *                → NICHTS anfassen, Klartext
  *
  * @param {string} storeKey Eintrag aus STORAGE_KEYS
  * @returns {Promise<{action: string, server?: Object|null,
@@ -338,13 +425,10 @@ async function evaluateSync(storeKey = SYNC_STORE) {
 
   const lastSyncedRevision = info?.lastSyncedRevision ?? null
 
-  // "Lokal geändert seit dem letzten Sync": updatedAt ist der
-  // Stempel jedes Speichervorgangs (V0.1), lastSyncedAt der des
-  // letzten erfolgreichen Syncs – beide leben in derselben Hülle.
-  const localChanged = info?.lastSyncedAt === null ||
-    info?.lastSyncedAt === undefined
-    ? localEntries > 0
-    : info.updatedAt > info.lastSyncedAt
+  // Basis des Dreier-Merges (V0.5): der Inhalt, wie er beim letzten
+  // Sync auf beiden Seiten identisch war. Fehlt sie (Upgrade-Fall),
+  // gilt unten weiter die Zeitstempel-Logik von V0.4.
+  const base = info?.lastSyncedData ?? null
 
   // Serverfach noch komplett leer
   if (server === null) {
@@ -364,8 +448,46 @@ async function evaluateSync(storeKey = SYNC_STORE) {
     return {action: 'bootstrap', server, localEntries}
   }
 
+  if (server.revision < lastSyncedRevision) {
+    // Server-Zählstand KLEINER als unser letzter – wurde das Fach
+    // zurückgesetzt (z.B. manuell in der DB)? Sicherster Weg:
+    // der Nutzer entscheidet per Konfliktdialog.
+    return {action: 'conflict', server, localEntries}
+  }
+
+  // --- V0.5: Inhalt gegen die Basis vergleichen (immun gegen ---
+  // --- tastloses Nachspeichern, das nur den Zeitstempel anfässt) ---
+  if (base !== null) {
+    if (server.revision === lastSyncedRevision) {
+      if (deepEqual(localData ?? {}, base)) {
+        return {action: 'uptodate', server, revision: server.revision}
+      }
+
+      return {action: 'push', server, localEntries}
+    }
+
+    // Server voraus
+    if (deepEqual(localData ?? {}, base)) {
+      return {action: 'pull', server, localEntries}
+    }
+
+    if (deepEqual(localData ?? {}, server.payload.data)) {
+      // Inhaltlich schon identisch (z.B. Phantom-Push vom anderen
+      // Gerät) → nur Zählstand/Basis übernehmen, kein Upload.
+      return {action: 'pull', server, localEntries}
+    }
+
+    return {action: 'merge', server, localEntries}
+  }
+
+  // --- V0.4-Fallback: noch keine Basis (Upgrade) → Zeitstempel ---
+  // --- wie bisher; die Basis legt der nächste Sync-Schritt an. ---
+  const localChanged = info?.lastSyncedAt === null ||
+    info?.lastSyncedAt === undefined
+    ? localEntries > 0
+    : info.updatedAt > info.lastSyncedAt
+
   if (server.revision > lastSyncedRevision) {
-    // Server voraus: nur sicher ziehen, wenn lokal unverändert.
     if (localChanged) {
       return {action: 'conflict', server, localEntries}
     }
@@ -373,18 +495,11 @@ async function evaluateSync(storeKey = SYNC_STORE) {
     return {action: 'pull', server, localEntries}
   }
 
-  if (server.revision === lastSyncedRevision) {
-    if (localChanged) {
-      return {action: 'push', server, localEntries}
-    }
-
-    return {action: 'uptodate', server, revision: server.revision}
+  if (localChanged) {
+    return {action: 'push', server, localEntries}
   }
 
-  // Server-Zählstand KLEINER als unser letzter – wurde das Fach
-  // zurückgesetzt (z.B. manuell in der DB)? Sichester Weg:
-  // der Nutzer entscheidet per Konfliktdialog.
-  return {action: 'conflict', server, localEntries}
+  return {action: 'uptodate', server, revision: server.revision}
 }
 
 /**
@@ -406,35 +521,17 @@ async function pushStore(storeKey = SYNC_STORE, {expectedRevision} = {}) {
   const localData = await storageService.load(storeKey)
   const data = localData ?? {}
 
-  const payload = {
-    schemaVersion: CURRENT_SCHEMA_VERSION,
-    data
-  }
-
-  const {data: newRevision, error} = await supabase.rpc('hgc_sync_push', {
-    p_store_key: storeKey,
-    p_payload: payload,
-    p_device_id: storageService.getDeviceId(),
-    p_expected_revision: expectedRevision ?? info?.lastSyncedRevision ?? 0
+  const newRevision = await rpcPush(storeKey, data, {
+    expectedRevision: expectedRevision ?? info?.lastSyncedRevision ?? 0
   })
 
-  if (error) {
-    throw toFriendlyError(error)
-  }
-
-  if (newRevision === null) {
-    throw new Error(
-      'Der Serverstand hat sich geändert, seit du ihn zuletzt ' +
-      'geladen hast. Es wurde nichts hochgeladen – bitte erneut ' +
-      'synchronisieren.'
-    )
-  }
-
-  // Daten UND Sync-Stempel in einem Schreibvorgang (siehe save()):
-  // danach ist "updatedAt > lastSyncedAt" wieder korrekt falsch.
+  // Daten UND Sync-Stampel in einem Schreibvorgang (siehe save()):
+  // lastSyncedData wird zur Basis des nächsten Dreier-Merges.
   await storageService.save(storeKey, data, {
     lastSyncedAt: Date.now(),
-    lastSyncedRevision: newRevision
+    lastSyncedRevision: newRevision,
+    lastSyncedData: data,
+    lastSyncSummary: `Hochgeladen (Zählstand ${newRevision})`
   })
 
   return newRevision
@@ -444,8 +541,9 @@ async function pushStore(storeKey = SYNC_STORE, {expectedRevision} = {}) {
  * Zieht den Serverstand herunter und ersetzt den lokalen Stand.
  * Die UI ruft das NUR auf, wenn evaluateSync 'pull' meldet
  * (lokal unverändert) oder der Nutzer den Ersatz explizit
- * gewählt hat (bootstrap/conflict) – in den Ersatz-Fällen wird
- * vorher automatisch eine Sicherungsdatei heruntergeladen.
+ * gewählt hat (bootstrap/conflict) – in den Ersatz-Fällen
+ * entscheidet der Nutzer über ein vorheriges Backup (V0.5,
+ * Einstellung "Vor dem Ersetzen nach Backup fragen").
  *
  * @param {string} storeKey Eintrag aus STORAGE_KEYS
  * @param {Object} serverDoc Zeile von fetchServerDoc/evaluateSync
@@ -454,42 +552,122 @@ async function pushStore(storeKey = SYNC_STORE, {expectedRevision} = {}) {
 async function pullStore(storeKey = SYNC_STORE, serverDoc) {
   await assertAuthenticated()
 
-  const payload = serverDoc.payload
+  const data = migrateServerPayload(serverDoc.payload)
 
-  assertServerPayload(payload)
-
-  let data
-
-  try {
-    // Wie im Backup-Import: aus dem payload wieder die Envelope
-    // in der Schema-Version der Quelle rekonstruieren und durch
-    // die Migrationskette laufen lassen.
-    const envelope = payload.schemaVersion < 1
-      ? payload.data // nackte Altdaten (v0)
-      : {
-        schemaVersion: payload.schemaVersion,
-        data: payload.data,
-        sync: null
-      }
-
-    data = migrate(envelope, {
-      deviceId: storageService.getDeviceId(),
-      now: Date.now()
-    }).data
-  } catch (error) {
-    throw new Error(
-      `Der Serverstand konnte nicht verarbeitet werden: ` +
-      `${error instanceof Error ? error.message : 'Unbekannter Fehler'}`,
-      {cause: error}
-    )
-  }
-
+  // lastSyncedData wird zur Basis des nächsten Dreier-Merges.
   await storageService.save(storeKey, data, {
     lastSyncedAt: Date.now(),
-    lastSyncedRevision: serverDoc.revision
+    lastSyncedRevision: serverDoc.revision,
+    lastSyncedData: data,
+    lastSyncSummary: `Runtergeladen (Zählstand ${serverDoc.revision})`
   })
 
   return serverDoc.revision
+}
+
+/**
+ * V0.5: Dreier-Merge von Basis, lokalem Stand und Serverstand.
+ * Reihenfolge bewusst "erst Server, dann lokal": erst wenn der
+ * Upload per Revisions-Guard geklappt hat, wird lokal gespeichert –
+ * ein Abbruch dazwischen führt beim nächsten Sync einfach nochmal
+ * denselben Merge (konvergiert), es entsteht nie eine leere Basis.
+ *
+ * @param {string} storeKey Eintrag aus STORAGE_KEYS
+ * @param {Object} serverDoc Zeile von fetchServerDoc/evaluateSync
+ * @returns {Promise<{revision: number, report: Object,
+ *   adopted: boolean, localChanged: boolean}>}
+ */
+async function mergeAndPush(storeKey = SYNC_STORE, serverDoc) {
+  await assertAuthenticated()
+
+  const info = await storageService.getSyncInfo(storeKey)
+  const base = info?.lastSyncedData ?? null
+
+  if (base === null) {
+    throw new Error(
+      'Es gibt noch keine Vergleichsbasis – ohne Basis wird nicht ' +
+      'zusammengeführt. Bitte zuerst einmalig synchronisieren.'
+    )
+  }
+
+  const localData = await storageService.load(storeKey)
+  const serverData = migrateServerPayload(serverDoc.payload)
+
+  const {data: merged, report} = mergeStoreData(base, localData ?? {}, serverData)
+  const localChanged = !deepEqual(merged, localData ?? {})
+
+  // Fall 1: inhaltlich identisch mit dem Server → nur Zählstand
+  // und Basis übernehmen, kein Upload (verhindert sinnlose
+  // Revisions-Sprünge).
+  if (deepEqual(merged, serverData)) {
+    await storageService.save(storeKey, merged, {
+      lastSyncedAt: Date.now(),
+      lastSyncedRevision: serverDoc.revision,
+      lastSyncedData: merged,
+      lastSyncSummary: `Inhalte identisch (Zählstand ${serverDoc.revision})`
+    })
+
+    return {
+      revision: serverDoc.revision,
+      report,
+      adopted: true,
+      localChanged
+    }
+  }
+
+  // Fall 2: hochladen (Guard gegen parallele Änderungen), dann lokal.
+  const newRevision = await rpcPush(storeKey, merged, {
+    expectedRevision: serverDoc.revision
+  })
+
+  await storageService.save(storeKey, merged, {
+    lastSyncedAt: Date.now(),
+    lastSyncedRevision: newRevision,
+    lastSyncedData: merged,
+    lastSyncSummary: buildMergeSummary(report, newRevision)
+  })
+
+  return {
+    revision: newRevision,
+    report,
+    adopted: false,
+    localChanged
+  }
+}
+
+/**
+ * Kurze Merge-Zusammenfassung für die "Letzter Sync"-Statuszeile.
+ *
+ * @param {Object} report Report aus mergeStoreData
+ * @param {number} revision Neuer Zählstand
+ * @returns {string} z.B. "Zusammengeführt: 3 übernommen … (Zählstand 7)"
+ */
+function buildMergeSummary(report, revision) {
+  const parts = []
+
+  if (report.fromServer) {
+    parts.push(`${report.fromServer} übernommen`)
+  }
+
+  if (report.localNew) {
+    parts.push(`${report.localNew} lokal`)
+  }
+
+  if (report.combined) {
+    parts.push(`${report.combined} zusammengeführt`)
+  }
+
+  if (report.lwwFields) {
+    parts.push(`${report.lwwFields} entschieden`)
+  }
+
+  if (report.deleted) {
+    parts.push(`${report.deleted} gelöscht`)
+  }
+
+  return parts.length
+    ? `Zusammengeführt: ${parts.join(', ')} (Zählstand ${revision})`
+    : `Zusammengeführt (Zählstand ${revision})`
 }
 
 // endregion SYNC
@@ -501,5 +679,6 @@ export {
   signOut,
   evaluateSync,
   pushStore,
-  pullStore
+  pullStore,
+  mergeAndPush
 }

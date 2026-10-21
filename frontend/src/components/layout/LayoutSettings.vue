@@ -386,6 +386,20 @@
                 @click="handleSyncLogout"
               />
 
+              <q-separator inset class="q-mt-sm"/>
+
+              <q-toggle
+                v-model="syncBackupAsk"
+                dense
+                class="q-mb-none"
+                label="Vor dem Ersetzen nach Backup fragen"
+              />
+
+              <div class="text-caption text-grey-7">
+                Wenn aus: die Backup-Entscheidung erscheint als
+                Häkchen direkt in den Ersetzungs-Dialogen.
+              </div>
+
               <div class="text-caption text-grey-7">
                 Pilot-Bereich: Workout-Statistiken.
                 Weitere Bereiche folgen mit V0.6.
@@ -492,8 +506,15 @@
 
         <div class="text-caption text-grey-7">
           Nichts wird stillschweigend überschrieben –
-          der jeweils andere Stand wird vorher als Datei gesichert.
+          du entscheidest über ein vorheriges Backup.
         </div>
+
+        <q-checkbox
+          v-if="!syncBackupAsk"
+          v-model="inlineBackupWanted"
+          dense
+          label="Vorher lokales Backup anlegen"
+        />
       </q-card-section>
 
       <q-card-actions
@@ -506,7 +527,7 @@
           no-caps
           label="Serverstand laden (diese Daten werden ersetzt)"
           :disable="syncBusy"
-          @click="applyBootstrapServer"
+          @click="requestBootstrapReplace"
         />
 
         <q-btn
@@ -527,10 +548,134 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+
+
+  <!-- ------------------------------------------------- -->
+  <!-- DIALOG: BACKUP-WAHL VOR DEM ERSETZEN (V0.5)      -->
+  <!-- Erscheint nur, wenn die Einstellung "vor dem     -->
+  <!-- Ersetzen nach Backup fragen" AN ist (Default).   -->
+  <!-- ------------------------------------------------- -->
+  <q-dialog
+    v-model="showBackupChoiceDialog"
+    persistent
+    @hide="backupChoiceContext = null"
+  >
+    <q-card style="min-width: 320px; max-width: 420px;">
+      <q-card-section>
+        <div class="text-h6">Vor dem Ersetzen sichern?</div>
+      </q-card-section>
+
+      <q-separator/>
+
+      <q-card-section class="text-body2">
+        Der lokale Stand wird durch den Serverstand ersetzt.
+        Vorher ein lokales Backup anlegen? Es wird als Datei
+        heruntergeladen und lässt sich jederzeit über
+        "Vollständiges Backup einspielen" zurückholen.
+      </q-card-section>
+
+      <q-card-actions
+        align="stretch"
+        class="column q-pa-sm"
+      >
+        <q-btn
+          unelevated
+          color="primary"
+          no-caps
+          label="Ja, sichern &amp; laden"
+          :disable="syncBusy"
+          @click="resolveBackupChoice(true)"
+        />
+
+        <q-btn
+          outline
+          color="primary"
+          no-caps
+          label="Nein, direkt laden"
+          :disable="syncBusy"
+          @click="resolveBackupChoice(false)"
+        />
+
+        <q-btn
+          flat
+          no-caps
+          label="Abbrechen"
+          v-close-popup
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
+
+  <!-- ------------------------------------------------- -->
+  <!-- DIALOG: SYNC-KONFLIKT (V0.5, nur noch Fallback)  -->
+  <!-- Greift nur ohne Vergleichsbasis (Upgrade) oder   -->
+  <!-- bei zurückgesetztem Server-Zählstand.            -->
+  <!-- ------------------------------------------------- -->
+  <q-dialog
+    v-model="showConflictDialog"
+    persistent
+    @hide="conflictServer = null"
+  >
+    <q-card style="min-width: 320px; max-width: 440px;">
+      <q-card-section>
+        <div class="text-h6">Konflikt – automatisch nicht möglich</div>
+      </q-card-section>
+
+      <q-separator/>
+
+      <q-card-section
+        v-if="conflictServer"
+        class="q-gutter-sm"
+      >
+        <div class="text-body2">
+          Auf dem Server liegt Zählstand
+          {{ conflictServer.revision }}
+          (zuletzt {{ new Date(conflictServer.updated_at).toLocaleString('de-DE') }}),
+          und hier lokal hat es Änderungen gegeben.
+          Ohne Vergleichsbasis (noch nie zusammengeführt)
+          kann ich sicherheitshalber nichts zusammenführen –
+          es wird nichts überschrieben.
+        </div>
+
+        <div class="text-caption text-grey-7">
+          Entweder weiter lokal arbeiten und später erneut
+          synchronisieren – oder den Serverstand laden. Die
+          Zusammenführung greift automatisch, sobald einmal
+          erfolgreich synchronisiert wurde.
+        </div>
+
+        <q-checkbox
+          v-if="!syncBackupAsk"
+          v-model="inlineBackupWanted"
+          dense
+          label="Vorher lokales Backup anlegen"
+        />
+      </q-card-section>
+
+      <q-card-actions align="right">
+        <q-btn
+          flat
+          no-caps
+          label="Verstanden"
+          v-close-popup
+        />
+
+        <q-btn
+          unelevated
+          color="negative"
+          no-caps
+          label="Serverstand laden"
+          :disable="syncBusy"
+          @click="requestConflictReplace"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup>
-import {ref, onMounted} from "vue";
+import {ref, onMounted, watch} from "vue";
 import {useRouter} from "vue-router";
 import {useQuasar, getCssVar, setCssVar, Dialog, Notify} from "quasar";
 
@@ -557,7 +702,8 @@ import {
   signOut,
   evaluateSync,
   pushStore,
-  pullStore
+  pullStore,
+  mergeAndPush
 } from '@/services/sync/syncService'
 
 import ColorInputField from "@/components/general/ColorInputField.vue";
@@ -588,6 +734,14 @@ const syncStatusLine = ref('')
 const syncBusy = ref(false)
 const showBootstrapDialog = ref(false)
 const bootstrapContext = ref(null)
+
+// for cloud sync (V0.5: Merge + Backup-Wahl)
+const syncBackupAsk = ref(true)          // Einstellung: Rückfrage vor Ersetzen
+const inlineBackupWanted = ref(true)     // Häkchen in den Ersetzungs-Dialogen
+const showBackupChoiceDialog = ref(false)
+const backupChoiceContext = ref(null)
+const showConflictDialog = ref(false)
+const conflictServer = ref(null)
 
 // objects
 const initialData = ref({
@@ -902,10 +1056,16 @@ async function refreshSyncStatus() {
 
     const info = await storageService.getSyncInfo(SYNC_STORE)
 
+    // V0.5: die Sync-Zusammenfassung (z.B. Merge-Bericht-Zeile)
+    // hängt an der Statuszeile – ohne sie nur der Zählstand.
+    const summary = info?.lastSyncSummary
+      ? ` – ${info.lastSyncSummary}`
+      : ` (Zählstand ${info.lastSyncedRevision ?? '–'})`
+
     syncStatusLine.value = info?.lastSyncedAt
       ? `Zuletzt synchronisiert: ` +
-        `${new Date(info.lastSyncedAt).toLocaleString('de-DE')} ` +
-        `(Zählstand ${info.lastSyncedRevision ?? '–'})`
+        `${new Date(info.lastSyncedAt).toLocaleString('de-DE')}` +
+        `${summary}`
       : 'Noch nie synchronisiert.'
   } catch {
     // Statuszeile ist reine Anzeige – Fehler bleiben ohne Folgen.
@@ -1048,6 +1208,32 @@ async function handleSyncRun() {
         showPullDoneDialog(result.server.revision)
         break
 
+      case 'merge': {
+        // V0.5: beide Seiten geändert → Dreier-Merge, Ergebnis
+        // hochladen, Bericht zeigen.
+        const mergeResult = await mergeAndPush(SYNC_STORE, result.server)
+
+        await refreshSyncStatus()
+
+        if (mergeResult.localChanged) {
+          showMergeDoneDialog(mergeResult)
+        } else {
+          // Inhalt lokal unverändert (z.B. nur Zählstand/Basis) –
+          // kein Neustart nötig, kurze Rückmeldung genügt.
+          Notify.create({
+            type: 'positive',
+            message: mergeResult.adopted
+              ? 'Inhalte waren identisch – Zählstand übernommen'
+              : 'Zusammengeführt & hochgeladen',
+            caption: `Zählstand ${mergeResult.revision}`,
+            icon: 'done_all',
+            position: 'top',
+            timeout: 3500,
+          })
+        }
+        break
+      }
+
       case 'bootstrap':
         bootstrapContext.value = {
           storeKey: SYNC_STORE,
@@ -1062,7 +1248,7 @@ async function handleSyncRun() {
         break
 
       case 'conflict':
-        showConflictDialog(result.server)
+        openConflictDialog(result.server)
         break
     }
   } catch (error) {
@@ -1097,30 +1283,92 @@ function showPullDoneDialog(revision) {
 }
 
 /**
- * Gemeinsamer Weg "lokal ersetzen": vorher den lokalen Stand als
- * Datei sichern (Sicherheitsnetz wie beim Backup-Import), dann
- * den Serverstand laden, dann Neustart.
+ * Einstieg für JEDE Ersetzung (lokal wird durch Serverstand
+ * ersetzt, bootstrap wie conflict). V0.5 kennt zwei Modi:
+ * - Einstellung AN (Default): extra Auswahldialog mit
+ *   [Ja, sichern & laden / Nein, direkt laden / Abbrechen]
+ * - Einstellung AUS: die Entscheidung kam als Häkchen im
+ *   aufrufenden Dialog (inlineBackupWanted)
+ * Saubere Syncs (push/pull/merge) laufen nie über diesen Weg.
  *
  * @param {string} storeKey Eintrag aus STORAGE_KEYS
  * @param {Object} serverDoc Serverzeile aus evaluateSync
  */
-async function applyPullWithBackup(storeKey, serverDoc) {
+function requestServerReplace(storeKey, serverDoc) {
+  if (syncBusy.value || !serverDoc) return
+
+  if (syncBackupAsk.value) {
+    backupChoiceContext.value = {storeKey, serverDoc}
+    showBackupChoiceDialog.value = true
+    return
+  }
+
+  return performServerReplace(storeKey, serverDoc, inlineBackupWanted.value)
+}
+
+/**
+ * "Serverstand laden" im Erst-Sync-Dialog – mit Guard, weil der
+ * Button außerhalb des v-if des Dialoginhalts liegt.
+ */
+function requestBootstrapReplace() {
+  if (!bootstrapContext.value) return
+
+  return requestServerReplace(
+    bootstrapContext.value.storeKey,
+    bootstrapContext.value.serverDoc
+  )
+}
+
+/**
+ * Auflösung des Backup-Wahl-Dialogs (siehe requestServerReplace).
+ *
+ * @param {boolean} withBackup lokales Backup vorher als Datei?
+ */
+function resolveBackupChoice(withBackup) {
+  const context = backupChoiceContext.value
+
+  showBackupChoiceDialog.value = false
+  backupChoiceContext.value = null
+
+  if (!context) return
+
+  return performServerReplace(context.storeKey, context.serverDoc, withBackup)
+}
+
+/**
+ * Gemeinsamer Weg "lokal ersetzen": optional den lokalen Stand
+ * vorher als Datei sichern (Sicherheitsnetz wie beim
+ * Backup-Import), dann den Serverstand laden, dann Neustart.
+ *
+ * @param {string} storeKey Eintrag aus STORAGE_KEYS
+ * @param {Object} serverDoc Serverzeile aus evaluateSync
+ * @param {boolean} withBackup lokales Backup vorher als Datei?
+ */
+async function performServerReplace(storeKey, serverDoc, withBackup) {
   if (syncBusy.value) return
 
   syncBusy.value = true
 
   try {
-    const {filename} = await downloadFullBackup({suffix: '-prepul'})
+    let filename = null
+
+    if (withBackup) {
+      const result = await downloadFullBackup({suffix: '-prepul'})
+      filename = result.filename
+    }
 
     await pullStore(storeKey, serverDoc)
 
     showBootstrapDialog.value = false
+    showConflictDialog.value = false
 
     Dialog.create({
       title: 'Serverstand übernommen',
       message:
-        'Der Serverstand wurde geladen. ' +
-        `Dein vorheriger Stand: ${filename}. ` +
+        (filename
+          ? `Der Serverstand wurde geladen. ` +
+            `Dein vorheriger Stand: ${filename}. `
+          : 'Der Serverstand wurde geladen (ohne Backup, wie gewählt). ') +
         'Die App wird neu gestartet.',
       ok: {label: 'Neu starten'},
       persistent: true,
@@ -1136,15 +1384,6 @@ async function applyPullWithBackup(storeKey, serverDoc) {
   } finally {
     syncBusy.value = false
   }
-}
-
-function applyBootstrapServer() {
-  if (!bootstrapContext.value) return
-
-  return applyPullWithBackup(
-    bootstrapContext.value.storeKey,
-    bootstrapContext.value.serverDoc
-  )
 }
 
 /**
@@ -1198,39 +1437,117 @@ async function applyBootstrapLocal() {
 }
 
 /**
- * Beidseitig geändert: Klartext statt Raten (V0.4 verweigert,
- * V0.5 bringt den Merge). "Serverstand laden" ist die bewusste
- * Zusatzoption – sie ist auch der Ausweg, falls der Sync je in
- * eine Sackgasse gerät.
+ * Fallback-Konflikt (V0.5): greift nur noch, wenn es keine
+ * Vergleichsbasis gibt (Upgrade-Fall) oder der Server-Zählstand
+ * zurückgesetzt wurde. "Serverstand laden" ist der bewusste
+ * Ausweg – sie geht über requestServerReplace (Backup-Wahl).
  *
  * @param {Object|null} server Aktuelle Serverzeile
  */
-function showConflictDialog(server) {
-  const serverInfo = server
-    ? `Server: Zählstand ${server.revision}, zuletzt ` +
-      `${new Date(server.updated_at).toLocaleString('de-DE')}.`
-    : 'Auf dem Server ist kein Stand mehr vorhanden.'
+function openConflictDialog(server) {
+  conflictServer.value = server
+  showConflictDialog.value = true
+}
+
+/**
+ * "Serverstand laden" im Konfliktdialog – ersetzt den lokalen
+ * Stand nach der Backup-Entscheidung (siehe requestServerReplace).
+ */
+function requestConflictReplace() {
+  if (!conflictServer.value) return
+
+  showConflictDialog.value = false
+
+  return requestServerReplace(SYNC_STORE, conflictServer.value)
+}
+
+/**
+ * Baut die Klartext-Zeilen des Merge-Berichts – nur nicht-leere
+ * Zählwerte, verständlich statt technisch.
+ *
+ * @param {Object} Report aus mergeStoreData
+ * @returns {string[]} Zeilen für den Dialog
+ */
+function buildMergeLines(report) {
+  const lines = []
+
+  if (report.fromServer) {
+    lines.push(`${report.fromServer} Einträge vom Server übernommen`)
+  }
+
+  if (report.localNew) {
+    lines.push(`${report.localNew} Einträge lokal angelegt`)
+  }
+
+  if (report.combined) {
+    lines.push(
+      `${report.combined} Einträge auf beiden Geräten geändert – zusammengeführt`
+    )
+  }
+
+  if (report.counters) {
+    lines.push(`davon ${report.counters} Zähler additiv zusammengeführt`)
+  }
+
+  if (report.lwwFields) {
+    lines.push(`${report.lwwFields} Feldänderungen nach neuerem Stand entschieden`)
+  }
+
+  if (report.deleted) {
+    lines.push(`${report.deleted} Einträge gelöscht (Löschen gewinnt)`)
+  }
+
+  if (!lines.length) {
+    lines.push('Keine inhaltlichen Unterschiede')
+  }
+
+  return lines
+}
+
+/**
+ * Merge-Bericht nach einem erfolgreichen Dreier-Merge: zeigt, was
+ * zusammengeführt wurde – bewusst pro Sync, kein Dauer-Log.
+ *
+ * @param {{revision: number, report: Object}} result Ergebnis aus
+ *   mergeAndPush
+ */
+function showMergeDoneDialog(result) {
+  const lines = buildMergeLines(result.report)
 
   Dialog.create({
-    title: 'Konflikt – beide Seiten geändert',
+    title: 'Zusammengeführt & hochgeladen',
     message:
-      `Seit deinem letzten Sync wurde auf dem Server geschrieben ` +
-      `UND hier lokal. Aus Sicherheit wird nichts überschrieben. ` +
-      `${serverInfo} Entweder weiter lokal arbeiten und später ` +
-      'erneut synchronisieren – oder den Serverstand laden ' +
-      '(lokal ersetzt, mit Sicherungsdatei). Die elegante Lösung ' +
-      '(Merge beider Stände) kommt mit V0.5.',
-    cancel: {label: 'Verstanden', flat: true},
-    ok: {label: 'Serverstand laden', color: 'negative'},
+      `${lines.join(' • ')}. ` +
+      `Zählstand ${result.revision} – beide Geräte zeigen jetzt ` +
+      'denselben Stand. Die App wird neu gestartet.',
+    ok: {label: 'Neu starten'},
     persistent: true,
   }).onOk(() => {
-    return applyPullWithBackup(SYNC_STORE, server)
+    $router.go(0)
   })
 }
 
-// Beim Start der App den Anmelde-/Sync-Status ermitteln
-// (beim Öffnen der Sektion zusätzlich über @show).
-onMounted(refreshSyncStatus)
+// V0.5: Einstellung "Vor dem Ersetzen nach Backup fragen" laden
+// (Default: an) und bei Änderung sofort gerätespezifisch speichern.
+async function loadSyncSettings() {
+  const settings = await storageService.load(STORAGE_KEYS.syncSettings)
+
+  syncBackupAsk.value = settings?.backupAskBeforeReplace ?? true
+}
+
+watch(syncBackupAsk, () => {
+  storageService.save(STORAGE_KEYS.syncSettings, {
+    backupAskBeforeReplace: syncBackupAsk.value
+  })
+})
+
+// Beim Start der App den Anmelde-/Sync-Status und die
+// Sync-Einstellungen ermitteln (beim Öffnen der Sektion
+// zusätzlich über @show).
+onMounted(async () => {
+  await loadSyncSettings()
+  await refreshSyncStatus()
+})
 
 // endregion
 </script>

@@ -5,7 +5,7 @@
     :class="$q.screen.lt.sm ? '' : 'q-px-md'"
     :to="to"
     :label="label"
-    :icon="icon"
+    :icon="icon || undefined"
   >
     <slot/>
   </q-btn>

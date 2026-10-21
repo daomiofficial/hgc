@@ -254,7 +254,7 @@ export const worldPeaceNodes = [
   {
     id: 'minimum-wage',
     type: 'worldPeace',
-    position: {x: 1730, y: 1640},
+    position: {x: 1830, y: 1640},
     data: {
       label: 'Mindestlohn 💰💩',
       description: '*studie einfügen: höherer mindestlohn führt nicht zu gleichmäßig höheren preisen*'

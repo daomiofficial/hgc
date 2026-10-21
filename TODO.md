@@ -180,7 +180,10 @@ notifications (timer module)
 >>  - [X] V0.4 Schritt 4: SQL im Supabase SQL-Editor ausführen – hgc_sync_docs + RLS + Push-Funktion (Snippet 21.10.)
 >>  - [X] V0.4 Schritt 5 (Code): syncService + "Jetzt synchronisieren"-UI in den Settings, Pilot nur hgc-workout-statistics
 >>  - [X] V0.4 Fundament-Ergänzungen: storageService (getSyncInfo + Sync-Patch in save()), fullBackupService (Server-Snapshot als Backup-Datei)
->>  - [ ] V0.4 Zwei-Geräte-Test PC ↔ Handy (Ausstehend: erledigt sich beim Testen)
+>>  - [X] V0.4 Zwei-Geräte-Test PC ↔ Handy (21.10.2026: Round-Trip PC → Server → Handy → PC, Erst-Sync-Dialog mit -prepul-Sicherung, Konflikt-Verweigerung – alles grün)
+>>  - [X] V0.5 Entscheidungen: Basis-Snapshot lastSyncedData + inhaltsbasierter Vergleich, Dreier-Merge mit Zähler-Arithmetik (lokal+server−Basis), Löschen gewinnt, Merge-Bericht statt Log, Backup-Wahl-Einstellung (21.10.2026)
+>>  - [X] V0.5 Code: mergeService + syncService (Aktion "merge", Basis in jeder Sync-Speicherung) + LayoutSettings (Merge-Bericht-Dialog, Backup-Wahl, Konflikt nur noch Fallback) – ESLint + Build grün (21.10.2026)
+>>  - [ ] V0.5 Zwei-Geräte-Merge-Test PC ↔ Handy (beide ändern → Merge-Bericht → konvergiert; Zähler-Doppelklick = Summe; Löschen gewinnt)
 
 current stack (ca. 1-2h):
 - edit video -> needs filepath + get filepath button
@@ -253,7 +256,7 @@ V0.3 — Change-Tracking (Pilot: Workout Statistics) ✅ FERTIG (20.10.2026)
 [X] updatedAt/updatedBy pro Statistik-Eintrag, touch() in allen Mutations-Actions (lazy – Bestandseinträge werden beim nächsten Change mitgestempelt; bewusst kein Watcher)
 [X] Noch kein Server — nur die Metadatenlandschaft lokal
 
-V0.4 — Supabase Sync Pilot (manueller Knopf) · CODE FERTIG (21.10.2026, ESLint + Build grün) · offen: Zwei-Geräte-Test
+V0.4 — Supabase Sync Pilot (manueller Knopf) ✅ FERTIG (21.10.2026) — Zwei-Geräte-Test bestätigt: Push/Uptodate/Pull/Erst-Sync-Dialog/Konflikt-Verweigerung
 
 Auth-Plan A (21.10.2026): E-Mail-Adresse + Passwort, auf PC UND Handy identisch → gleiche user_id → RLS zeigt beide Geräte in dasselbe Fach. Anmeldung fehlgeschlagen oder offline = App läuft nur lokal weiter
 [X] Schritt 1+2: Supabase-Projekt + .env (QCLI_SUPABASE_URL / QCLI_SUPABASE_PUBLISHABLE_KEY) + src/services/supabase.js — existierten bereits (21.10.2026)
@@ -262,16 +265,35 @@ Auth-Plan A (21.10.2026): E-Mail-Adresse + Passwort, auf PC UND Handy identisch 
 [X] Schritt 5 (Code): syncService (auto signIn/signUp, Pull mit Erst-Sync-Dialog, Push nur bei passendem Server-Stand) + "Jetzt synchronisieren"-Sektion in den Settings + Sync-Status-Anzeige; Pilot nur hgc-workout-statistics
 [X] Erst-Sync-Dialog: frisches Gerät mit lokalen Daten wählt explizit "Serverstand laden" oder "Lokalen Stand behalten & hochladen" – nie still überschreiben; beide Wege mit vorheriger Sicherungsdatei (-prepul bzw. -serversync als Vollbackup-Format)
 [X] Beidseitig geändert (ohne Zwischen-Sync): verweigern + Klartext-Meldung statt raten; Ausweg-Option "Serverstand laden" im Konfliktdialog – Merge kommt mit V0.5
+[X] Grant-Fix (21.10.2026): erster Sync scheiterte mit "permission denied for table hgc_sync_docs" – half erst GRANT usage/SELECT/INSERT/UPDATE/DELETE auf hgc_sync_docs + EXECUTE auf hgc_sync_push für "authenticated" (das Projekt vergab die Rechte offenbar nicht automatisch); Fehlerdialoge zeigen seither den technischen Grund (cause) mit
 Eine generische Tabelle statt Tabelle-pro-Store:
 hgc_sync_docs(user_id, store_key, payload jsonb, revision, device_id, updated_at,
 PRIMARY KEY (user_id, store_key))
 Die alte workout_statistics Testtabelle wird dann obsolet
 
-V0.5 — Merge-Logik + Konflikte
+V0.5 — Merge (Entscheidungen 21.10.2026, Code 21.10.2026)
 
-Record-Level-Merge (add/add behalten, edit/edit LWW, delete-Tombstones)
-Conflict-Journal (verlorene Versionen protokollieren)
-Einfacher Konflikt-Dialog für den Nutzer
+Entscheidungen (mit Nutzer abgestimmt):
+- Kern: Dreier-Vergleich mit Basis-Snapshot lastSyncedData (ein Slot pro Gerät pro Store, wird bei jedem Sync überschrieben – kein Versionsverlauf, wie der Server es auch ist)
+- Vergleich ist INHALTS-basiert (lokal gegen Basis) statt zeitbasiert – fixet den Phantom-Push-Bug (nach jedem Pull wurde der unveränderte Stand nochmal hochgeladen)
+- Regeln: nur einseitig geändert → gewinnt; beide geändert → pro Feld mergen; Zähler (count) → Delta-Arithmetik lokal + server − Basis (3→4 und 3→4 = 5, kein Klick geht verloren); Ergebnis ≤ 0 → Eintrag raus (wie decreaseCount); Löschen gewinnt (ohne Tombstones – die Basis zeigt die Löschung); Reihenfolge → lokale Ordnung als Gerüst
+- Merge-Bericht-Dialog nach jedem Merge + Merge-Zusammenfassung in der "Zuletzt synchronisiert"-Zeile statt dauerhaftem Eintrags-Log (Dauer-Log bewusst nicht: Datenflut unlesbar; Kompakt-Verlauf evtl. V0.6)
+- Doppel-Änderung am selben Eintrag: automatisch, pro Feld entschieden (Zähler additiv, Text nach neuem Stempel) – Nachfrage-UI später, datenbasiert über die Häufigkeit im Bericht
+- Backup-Wahl: Einstellung "Vor dem Ersetzen nach Backup fragen" (Default AN = Extra-Auswahldialog Ja/Nein/Abbrechen; AUS = Häkchen in den Ersetzungs-Dialogen); saubere Syncs (push/pull/merge) lösen nie eine Rückfrage aus
+
+[X] mergeService (Dreier-Merge, Zähler-Arithmetik, Löschen gewinnt, Report-Zählung)
+[X] syncService: evaluateSync inhaltsbasiert + Aktion "merge"; push/pull legen lastSyncedData+Basis an; mergeAndPush (erst Server-Guard, dann lokal)
+[X] storageService: Sync-Hülle um lastSyncedData (Basis) + lastSyncSummary (Statuszeile) erweitert
+[X] LayoutSettings: Merge-Bericht-Dialog, Backup-Wahl-Einstellung (hgc-sync-settings in der Registry), Auswahldialog, Konfliktdialog als Template mit neuem Text (nur noch Fallback ohne Basis)
+[ ] Verifikation: Zwei-Geräte-Merge-Test (siehe unten)
+
+Zwei-Geräte-Test V0.5 (offen):
+[ ] Beide Seiten geändert → Sync → Merge-Bericht zeigt Zählwerte, Daten konvergieren (z.B. PC: Eintrag X hochgezählt + Handy: Eintrag Y neu → beides da)
+[ ] Zähler-Doppelklick: Basis 3, PC 4, Handy 4 → nach Merge 5
+[ ] Löschen vs. Ändern: Handy löscht Eintrag, PC zählt hoch → Eintrag weg, Bericht nennt es
+[ ] Phantom-Push: nach Pull ohne Änderung Sync → "Alles aktuell" (kein sinnloser Push mehr)
+[ ] Backup-Wahl AUS: Erst-Sync-Dialog zeigt Häkchen; AN: Auswahldialog mit Abbrechen
+[ ] Upgrade-Fall: Gerät ohne Basis (altes Sync-Meta) → einmal Konfliktdialog/Fallback, danach läuft der Merge
 
 V0.6+ — Ausrollen & Options
 

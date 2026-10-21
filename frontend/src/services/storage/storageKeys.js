@@ -14,7 +14,7 @@
  * Wird verwendet von:
  * - storageService (Laden/Speichern)
  * - Backup & Admin-Reset (Export, Import, Löschungen)
- * - Sync (V0.4, noch nicht aktiv)
+ * - Sync (V0.4/V0.5, aktiv)
  * -------------------------------------------------------------------------
  */
 
@@ -28,5 +28,7 @@ export const STORAGE_KEYS = {
   videoLibrary: 'hgc-video-library',
   workouts: 'hgc-workouts',
   workoutBuilder: 'hgc-workout-builder',
-  workoutStatistics: 'hgc-workout-statistics'
+  workoutStatistics: 'hgc-workout-statistics',
+  // V0.5: gerätespezifische Sync-Einstellungen (Backup-Wahl)
+  syncSettings: 'hgc-sync-settings'
 }
