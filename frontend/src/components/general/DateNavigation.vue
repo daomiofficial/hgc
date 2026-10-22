@@ -7,35 +7,41 @@
 
 <template>
   <div class="date-navigation">
-    <!-- Previous week -->
+    <!-- Previous step -->
     <q-btn
       flat
       dense
       round
       class="toolbar-btn"
       icon="chevron_left"
-      @click="previousWeek"
+      @click="changeStep(-1)"
     />
 
-    <!-- Selected week -->
+    <!-- Selected period -->
     <div class="column items-center q-px-sm">
-      <div>
-        KW {{ getCalendarWeek(weekStart) }}
+      <div v-if="isDayMode">
+        {{ dayTitle }}
       </div>
 
-      <div class="week-date">
-        {{ formatWeekRange(weekStart) }}
-      </div>
+      <template v-else>
+        <div>
+          KW {{ getCalendarWeek(weekStart) }}
+        </div>
+
+        <div class="week-date">
+          {{ formatWeekRange(weekStart) }}
+        </div>
+      </template>
     </div>
 
-    <!-- Next week -->
+    <!-- Next step -->
     <q-btn
       flat
       dense
       round
       class="toolbar-btn"
       icon="chevron_right"
-      @click="nextWeek"
+      @click="changeStep(1)"
     />
   </div>
 </template>
@@ -47,26 +53,72 @@ const props = defineProps({
   modelValue: {
     type: Date,
     required: true
+  },
+  // 'week' schaltet in 7-Tage-Schritten (Standard, z. B. Statistik).
+  // 'day' schaltet in Einzeltagen (Ernährungstagebuch).
+  mode: {
+    type: String,
+    default: 'week',
+    validator: value => ['week', 'day'].includes(value)
   }
 })
 
 const emit = defineEmits(['update:modelValue'])
 
+const isDayMode = computed(() => props.mode === 'day')
+
 const weekStart = computed(() => getWeekStart(props.modelValue))
 
-function previousWeek() {
-  changeWeek(-1)
-}
+/**
+ * Überschrift im Tagesmodus: "Heute", "Morgen", "Gestern" – sonst das
+ * Datum mit Wochentag (z. B. "Mo., 27.10.").
+ */
+const dayTitle = computed(() => {
+  const offset = dayOffset(props.modelValue)
 
-function nextWeek() {
-  changeWeek(1)
-}
+  if (offset === 0) {
+    return 'Heute'
+  }
 
-function changeWeek(amount) {
+  if (offset === 1) {
+    return 'Morgen'
+  }
+
+  if (offset === -1) {
+    return 'Gestern'
+  }
+
+  return props.modelValue.toLocaleDateString('de-DE', {
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit'
+  })
+})
+
+function changeStep(amount) {
   const date = new Date(props.modelValue)
-  date.setDate(date.getDate() + amount * 7)
+
+  if (isDayMode.value) {
+    date.setDate(date.getDate() + amount)
+  } else {
+    date.setDate(date.getDate() + amount * 7)
+  }
 
   emit('update:modelValue', date)
+}
+
+/**
+ * Unterschied in ganzen Tagen zwischen dem Datum und heute
+ * (Mitternacht-basiert, damit Uhrzeiten keine Rolle spielen).
+ */
+function dayOffset(date) {
+  const start = new Date(date)
+  start.setHours(0, 0, 0, 0)
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  return Math.round((start - today) / 86400000)
 }
 
 function getWeekStart(date) {

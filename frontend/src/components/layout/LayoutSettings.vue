@@ -736,6 +736,7 @@ import {useStoreConfig} from '@/stores/storeConfig'
 import { useRLGPagesStore } from '@/stores/RLG/page-store'
 import { useRLGSettingsStore } from '@/stores/RLG/settings-store'
 import { useStoreWorkoutStatistics } from '@/stores/workout/storeWorkoutStatistics'
+import { useStoreNutrition } from '@/stores/nutrition/storeNutrition'
 
 import { downloadRLGBackup } from '@/services/backup/rlgBackupService'
 import { readRLGBackupFile, importRLGBackup } from '@/services/backup/rlgBackupImportService'
@@ -778,6 +779,7 @@ const storeConfig = useStoreConfig()
 const rlgPagesStore = useRLGPagesStore()
 const rlgSettingsStore = useRLGSettingsStore()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
+const nutritionStore = useStoreNutrition()
 const rlgBackupFile = ref(null)
 const rlgBackupImporting = ref(false)
 
@@ -1288,7 +1290,7 @@ function handleAutoSyncState(info) {
 
 /**
  * Lädt die In-Memory-Stores nach, die ein stiller Lauf verändert hat.
- * Deckt die drei Sync-Bereiche ab – alle haben loadStore(), das die
+ * Deckt die vier Sync-Bereiche ab – alle haben loadStore(), das die
  * Daten nur aus localStorage liest (kein Netzwerk).
  *
  * @param {string[]} keys Betroffene Store-Keys (STORAGE_KEYS)
@@ -1298,6 +1300,7 @@ async function reloadRevisedStores(keys) {
     [STORAGE_KEYS.workoutStatistics]: () => workoutStatisticsStore.loadStore(),
     [STORAGE_KEYS.rlgPage]: () => rlgPagesStore.loadStore(),
     [STORAGE_KEYS.rlgSettings]: () => rlgSettingsStore.loadStore(),
+    [STORAGE_KEYS.nutrition]: () => nutritionStore.loadStore(),
   }
 
   for (const key of keys) {

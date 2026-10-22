@@ -154,6 +154,14 @@ async function runOnce({keepalive = false} = {}) {
 
     const result = await runSilentSync({keepalive})
 
+    console.log('[AutoSync] Lauf fertig:', {
+      lines: result.lines,
+      revised: result.revised,
+      revisedKeys: result.revisedKeys,
+      merged: result.merged.length,
+      needsAttention: result.needsAttention
+    })
+
     emitState({finished: true, result})
 
     // Ein stiller Merge verändert Daten → EINMAL kurz melden.
@@ -225,6 +233,7 @@ function handleStoreChanged(key) {
   if (!enabled) return
   if (!syncStoreKeys.has(key)) return
 
+  console.log('[AutoSync] Netz 1 (lokale Änderung an ' + key + ') → Lauf geplant')
   scheduleRun()
 }
 
@@ -262,6 +271,7 @@ function handleVisibility() {
 function handleOnline() {
   if (!enabled) return
 
+  console.log('[AutoSync] Netz 3 (online/sichtbar) → Lauf sofort')
   scheduleRun(0)
 }
 
@@ -277,6 +287,7 @@ function handleOnline() {
 function handleRealtimeChange() {
   if (!enabled) return
 
+  console.log('[AutoSync] Netz 4 (Realtime-Signal) → Lauf kurz geplant')
   scheduleRun(REALTIME_DEBOUNCE_MS)
 }
 

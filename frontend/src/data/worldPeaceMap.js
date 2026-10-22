@@ -287,7 +287,9 @@ export const worldPeaceNodes = [
       label: 'Volks-entscheide',
       description:
         'Innerhalb von politischen und lokalen Entscheidungen.\n'
-        + 'Volk > Machthaber'
+        + 'Volk > Machthaber\n'
+        + '2/3 Mehrheit'
+        + 'Veränderung des Grundgesetzes'
     },
     style: {width: '120px', height: '120px'}
   },

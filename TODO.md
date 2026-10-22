@@ -214,7 +214,11 @@ notifications (timer module)
 >>  - [X] Auto-Sync (V0.5++): Schalter mit 3 Fangnetzen (Änderung entprellt 2 s / Weggehen keepalive / Start+Online+5-min-Intervall), nur mit Sitzung, still (keine Dialoge/Dateien); manueller Knopf disabled mit Tooltip
 >>  - [X] Versionslogik-CI-Fix: Cloudflare-shallow-clone → git fetch --unshallow im Build, sonst Handy-Zahl falsch (0.6.0.1)
 
-
+- [ ] World Peace Map Main Nodes -> Rund anders (Meilensteine, besonders)
+- [ ] World Peace -> 2 Levels (grauer Bereich = unerforscht, erforscht = schon geschafft)
+- [ ] World Peace -> Mehrstufiger Ablauf -> Per ChatGPT verschiedene Maps generieren für mehrere Levels
+- maybe neben Philosophie Skill: Lernen zu lernen
+- Skill: Wissen holistisch verknüpfen
 - [ ] Weltfriedens-Map: restliche ~23 Nodes aus worldPeaceMap.js nach Markdown migrieren (inkl. Ableitung der Kategorien)
 - [ ] Weltfriedens-Map: Platzhalter in minimum-wage.md / inheritance-tax.md mit echten, geprüften Quellen füllen
 
@@ -599,6 +603,82 @@ Hinweis: gibt keinen automatischen zugriff, nutzer wird aufgerufen einen ordner 
 easter egg einbauen:
 lass uns rick astley irgendwo als kleines gimmik einbauen, wenn die nutzer den skilltree lernen
 
+...
+
+# HGC – Ernährungstracker: Roadmap
+
+DATA SOURCES:
+- USDSA (EN) // https://fdc.nal.usda.gov/download-datasets
+- BLS (DE) // https://blsdb.de/
+
+Potenziell Datensätze mit automatisch generierten Übersetzungen ergänzen
+
+## Ziel
+Einen lokal nutzbaren Ernährungstracker mit einer umfangreichen Lebensmitteldatenbank entwickeln. Fokus auf Kalorien, Makro- und Mikronährstoffe sowie weitere Nahrungsbestandteile. Die Architektur soll später zusätzliche Datenquellen unterstützen.
+
+## Phase 1 – USDA-Daten importieren
+- USDA FoodData Central als erste Datenquelle integrieren.
+- Für den Start Foundation Foods und SR Legacy prüfen.
+- Importer für CSV/JSON erstellen.
+- Lebensmittel und Nährstoffe anhand der USDA-IDs korrekt verknüpfen.
+- Unnötige Labor-, Analyse- und technische Metadaten herausfiltern.
+
+## Phase 2 – Einheitliches HGC-Datenmodell
+Alle importierten Lebensmittel auf eine gemeinsame Struktur normalisieren.
+
+**Nährwerte pro 100 g essbarem Anteil:**
+- Energie: kcal und kJ
+- Makronährstoffe: Protein, Kohlenhydrate, Fett
+- Weitere Nahrungsbestandteile: z. B. Wasser, Ballaststoffe, Zucker, Stärke und Alkohol
+- Fettsäureprofil: gesättigte, einfach und mehrfach ungesättigte Fettsäuren sowie Omega-3/Omega-6, soweit verfügbar
+- Mikronährstoffe: Vitamine, Mineralstoffe und Spurenelemente
+- Aminosäuren: optional
+
+Zusätzlich speichern:
+- Interne ID, Lebensmittelname und Kategorie
+- Datenquelle und Original-ID
+- Nährstoffeinheiten und Datenqualität
+- Portionsgrößen separat, sofern verfügbar
+
+Fehlende Werte müssen von echten Nullwerten unterscheidbar bleiben. Flüssigkeiten und abweichende Bezugsbasen müssen korrekt behandelt werden.
+
+## Phase 3 – Lokale Datenbank und Suche
+- Normalisierte Lebensmittel lokal in IndexedDB speichern.
+- Offline-Suche nach Lebensmitteln ermöglichen.
+- Lebensmittel auswählen und Mengen in Gramm eingeben.
+- Nährwerte proportional zur eingegebenen Menge berechnen.
+- Speicherbedarf und Suchperformance anhand des tatsächlichen Imports messen.
+
+## Phase 4 – Ernährungstagebuch
+- Lebensmittel zu Mahlzeiten hinzufügen.
+- Tagesübersicht mit Kalorien, Makros und ausgewählten Mikronährstoffen.
+- Einträge bearbeiten und löschen.
+- Eigene Lebensmittel und Mahlzeiten ermöglichen.
+- Daten lokal speichern.
+
+## Phase 5 – Weitere Datenquellen
+- Open Food Facts für Markenprodukte und Barcodes integrieren.
+- Eigenen Importer auf dasselbe HGC-Datenmodell abbilden.
+- Duplikate erkennen, ohne bestehende Nutzerdaten zu überschreiben.
+- Quellen, Lizenzbedingungen und Datenherkunft erhalten.
+
+## Phase 6 – Spätere Erweiterungen
+- Referenzwerte für die tägliche Nährstoffzufuhr als separate Datenebene.
+- Nährstoffziele und Fortschrittsanzeigen.
+- Barcode-Scanner.
+- Optionale Datenpakete und aktualisierbare Kataloge.
+- Synchronisierung und Backups, sofern benötigt.
+
+## Architekturprinzipien
+1. Local-first und offlinefähig.
+2. Externe Datenquellen durch getrennte Importer integrieren.
+3. Einheitliches internes Schema statt direkter Abhängigkeit von Quelldaten.
+4. Original-ID und Datenherkunft für jeden Datensatz bewahren.
+5. Import und Aktualisierung idempotent gestalten: keine Duplikate und kein Verlust von Nutzerdaten.
+6. Tagesreferenzwerte zunächst bewusst nicht implementieren.
+
+## Nächster konkreter Schritt
+USDA-Datensätze und deren Lizenzbedingungen prüfen, einen kleinen repräsentativen Datenausschnitt importieren und daraus das endgültige HGC-Nährstoffschema ableiten. Erst danach den vollständigen Katalog importieren.
 
 ...
 

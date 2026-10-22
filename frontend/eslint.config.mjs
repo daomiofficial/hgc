@@ -18,7 +18,7 @@ export default [
   ...pluginVue.configs['flat/essential'],
 
   {
-    files: ['**/*.{js,vue}'],
+    files: ['**/*.{js,mjs,vue}'],
 
     languageOptions: {
       ecmaVersion: 2021,

@@ -11,6 +11,7 @@ const routes = [
       { path: 'rlg', component: () => import('@/pages/RLGPage.vue') },
       { path: 'statistics', component: () => import('@/pages/StatisticsPage.vue') },
       { path: 'skill-tree', component: () => import('@/pages/SkillTreePage.vue') },
+      { path: 'nutrition', component: () => import('@/pages/NutritionPage.vue') },
       { path: 'world-peace-map', component: () => import('@/pages/WorldPeaceMapPage.vue') },
       // MISC
       { path: 'share/:id', component: () => import('@/pages/SharePage.vue') },

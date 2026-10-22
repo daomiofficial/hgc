@@ -271,7 +271,8 @@ async function load(key) {
     try {
       migrated = migrate(parsed, {
         deviceId: getDeviceId(),
-        now: Date.now()
+        now: Date.now(),
+        key
       })
     } catch (error) {
       console.error(

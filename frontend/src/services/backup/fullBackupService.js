@@ -315,7 +315,7 @@ async function importFullBackup(file) {
     let migrated
 
     try {
-      migrated = migrate(envelope, context)
+      migrated = migrate(envelope, {...context, key})
     } catch (error) {
       throw new Error(
         `Der Bereich "${key}" konnte nicht migriert werden: ` +

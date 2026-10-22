@@ -207,8 +207,8 @@ Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich 
 | `getGlobalLanguage` | `utils/browserUtils.js` | Spracherkennung |
 | `contentMaxWidth` | `utils/layoutUtils.js` | Layout-Breitenwert |
 | `dateUtils`, `timeUtils` | `utils/` | Datums-/Zeit-Helfer |
-| `copyObject` | `data/RLG/dataUtils.js` | Objektkopie |
-| `getNewQuest` | `data/RLG/dataService.js` | neues Quest-Objekt |
+| `copyObject` | `local_assets/RLG/dataUtils.js` | Objektkopie |
+| `getNewQuest` | `local_assets/RLG/dataService.js` | neues Quest-Objekt |
 | `repetitionWidth` | WorkoutBuilder (Helper-Region) | Breite für Reps-Anzeige |
 | `calculateDurationInSeconds` | Timer-Modul | h/m/s → Sekunden |
 

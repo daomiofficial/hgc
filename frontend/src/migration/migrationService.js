@@ -22,15 +22,17 @@
  */
 
 import {migrateV0toV1} from './versions/v0-to-v1'
+import {migrateV1toV2} from './versions/v1-to-v2'
 
 // Zielversion dieser App-Version. Erhöhen, wenn eine neue
 // Migrationsdatei hinzukommt.
-export const CURRENT_SCHEMA_VERSION = 1
+export const CURRENT_SCHEMA_VERSION = 2
 
 // Migrationskette: Jeder Eintrag führt von "from" nach "from + 1".
 // Neue Migrationen hier ANHÄNGEN (niemals alte ändern/entfernen).
 const MIGRATIONS = [
-  {from: 0, migrate: migrateV0toV1}
+  {from: 0, migrate: migrateV0toV1},
+  {from: 1, migrate: migrateV1toV2}
 ]
 
 /**
@@ -67,7 +69,10 @@ export function detectSchemaVersion(value) {
  *   Originaldaten und verhindert Schreibvorgänge.
  *
  * @param {*} value Geladener Wert (Altdaten oder Envelope)
- * @param {{deviceId: string, now: number}} context Kontext für Migrationen
+ * @param {{deviceId: string, now: number, key?: string}} context
+ *   Kontext für Migrationen. `key` ist der Storage-Key des Bereichs –
+ *   nötig, damit eine globale Migration die Store-spezifischen
+ *   Änderungen zuordnen kann (siehe v1 → v2).
  * @returns {*} Envelope in CURRENT_SCHEMA_VERSION
  * @throws Bei fehlender/lückenloser Kette oder nicht erhöhter Version
  */

@@ -116,7 +116,17 @@ export default configure(function () {
 
     pwa: {
       // workboxMode: 'GenerateSW' // Workbox generates the service worker automatically
-      workboxMode: 'InjectManifest' // Use our custom service worker and inject the precache manifest
+      workboxMode: 'InjectManifest', // Use our custom service worker and inject the precache manifest
+
+      extendPWAInjectManifestOptions (cfg) {
+        // Die Katalogdateien werden NICHT vom Service Worker gecacht.
+        // Sie liegen offline in IndexedDB (services/nutrition/catalogCache.js)
+        // und wären im Precache dieselben ~13 MB ein zweites Mal.
+        // Damit ist IndexedDB die einzige Offline-Quelle für den Katalog.
+        cfg.globIgnores = [].concat(cfg.globIgnores ?? [], [
+          '**/data/nutrition-*.json'
+        ])
+      }
     },
 
     devServer: {

@@ -1,0 +1,117 @@
+/**
+ * Ad-hoc-Verifikation der v1→v2-Migration (Ernährungstagebuch).
+ * Ausführen: node frontend/scripts/check-nutrition-migration.mjs
+ *
+ * Prüft:
+ * 1. Schema 2 → 3: id (war foodId) → eigene id + foodId
+ * 2. Zwei Einträge desselben Lebensmittels bekommen VERSCHIEDENE ids
+ * 3. data und sync.lastSyncedData werden KONSISTENT migriert
+ *    (gleicher Eintrag → gleiche id)
+ * 4. Migration ist idempotent (zweiter Lauf ändert nichts)
+ * 5. Andere Stores bleiben unangetastet
+ * 6. Gramm-Werte und target bleiben erhalten
+ */
+
+import {migrateV1toV2} from '../src/migration/versions/v1-to-v2.js'
+import {migrateDiary} from '../src/stores/nutrition/nutritionDiaryMigration.js'
+
+let failures = 0
+
+function check(label, condition, detail = '') {
+  if (condition) {
+    console.log(`  ok   ${label}`)
+  } else {
+    failures++
+    console.log(`  FAIL ${label}${detail ? ' → ' + detail : ''}`)
+  }
+}
+
+// --- Fixture: alter Stand, zwei Einträge desselben Lebensmittels ---
+const diaryV2 = {
+  schema: 2,
+  target: {calories: 2200, carbs: 250, protein: 150, fat: 70},
+  days: {
+    '2026-10-23': [
+      {id: 'bls:C131000', grams: 50},
+      {id: 'bls:C131000', grams: 120},
+      {id: 'bls:F100000', grams: 200}
+    ],
+    '2026-10-22': [
+      {id: 'bls:C131000', grams: 80}
+    ]
+  }
+}
+
+const envelopeV1 = {
+  schemaVersion: 1,
+  data: diaryV2,
+  sync: {
+    deviceId: 'dev-a',
+    updatedAt: 1000,
+    lastSyncedAt: 1000,
+    lastSyncedRevision: 3,
+    lastSyncedData: JSON.parse(JSON.stringify(diaryV2)),
+    lastSyncSummary: 'test'
+  }
+}
+
+console.log('1) Schema-Anhebung data')
+const out = migrateV1toV2(envelopeV1, {deviceId: 'dev-b', now: 2000, key: 'hgc-nutrition'})
+
+check('envelope ist jetzt v2', out.schemaVersion === 2)
+check('data.schema ist 3', out.data.schema === 3)
+check('target erhalten', out.data.target.calories === 2200)
+
+const day1 = out.data.days['2026-10-23']
+check('Tag 1 hat 3 Einträge', day1.length === 3)
+check('Eintrag hat foodId', day1[0].foodId === 'bls:C131000')
+check('Eintrag hat eigene id', typeof day1[0].id === 'string' && day1[0].id.length > 0)
+check('id != foodId', day1[0].id !== day1[0].foodId)
+
+console.log('2) Doppelte Lebensmittel → verschiedene ids')
+check('Eintrag 1 und 2 unterscheiden sich', day1[0].id !== day1[1].id)
+check('gleiche foodId bleibt gleich', day1[0].foodId === day1[1].foodId)
+check('unterschiedliche Gramm erhalten', day1[0].grams === 50 && day1[1].grams === 120)
+
+console.log('3) data und lastSyncedData konsistent')
+const base = out.sync.lastSyncedData
+check('Basis ist auch v2', base.schema === 3)
+check('Basis Tag 1 hat 3 Einträge', base.days['2026-10-23'].length === 3)
+check(
+  'gleicher Eintrag → gleiche id (data vs Basis)',
+  base.days['2026-10-23'][0].id === day1[0].id,
+  `${base.days['2026-10-23'][0].id} vs ${day1[0].id}`
+)
+check('alle ids identisch zwischen data und Basis',
+  JSON.stringify(out.data.days) === JSON.stringify(base.days))
+
+console.log('4) Idempotenz')
+const twice = migrateV1toV2(out, {deviceId: 'dev-b', now: 3000, key: 'hgc-nutrition'})
+check('zweiter Lauf ändert data nicht', JSON.stringify(twice.data) === JSON.stringify(out.data))
+check('zweiter Lauf ändert Basis nicht', JSON.stringify(twice.sync.lastSyncedData) === JSON.stringify(out.sync.lastSyncedData))
+
+console.log('5) Fremde Stores unberührt')
+const otherV1 = {
+  schemaVersion: 1,
+  data: {'2026-10-23': [{id: 'x1', type: 'video', count: 2}]},
+  sync: null
+}
+const otherOut = migrateV1toV2(otherV1, {deviceId: 'dev-b', now: 2000, key: 'hgc-workout-statistics'})
+check('Store-Daten unverändert', JSON.stringify(otherOut.data) === JSON.stringify(otherV1.data))
+check('nur Version angehoben', otherOut.schemaVersion === 2)
+
+console.log('6) Robustheit')
+check('null-Basis bleibt null', migrateV1toV2({schemaVersion: 1, data: diaryV2, sync: null}, {key: 'hgc-nutrition'}).sync === null)
+check('kaputter Eintrag ohne foodId fliegt raus',
+  migrateDiary({schema: 2, days: {'2026-10-23': [{grams: 10}, {id: 'bls:X', grams: 5}]}}).days['2026-10-23'].length === 1)
+check('Demo-Schema 1 → leeres Tagebuch',
+  Object.keys(migrateDiary({current: {}, target: {calories: 1}}).days).length === 0)
+
+console.log('7) Array-Daten (andere Stores) brechen die Kette nicht')
+const arrOut = migrateV1toV2({schemaVersion: 1, data: [1, 2, 3], sync: null}, {key: 'hgc-whatever'})
+check('Version trotzdem angehoben', arrOut.schemaVersion === 2)
+check('Array-Daten unverändert', JSON.stringify(arrOut.data) === '[1,2,3]')
+
+console.log('')
+console.log(failures === 0 ? 'ALLE PRÜFUNGEN BESTANDEN' : `${failures} FEHLGESCHLAGEN`)
+process.exit(failures === 0 ? 0 : 1)

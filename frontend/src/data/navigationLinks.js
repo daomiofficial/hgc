@@ -33,6 +33,12 @@ export const navigationToolLinks = [
     lang: getGlobalLanguage()
   },
   {
+    title: 'Nutrient-Tracker',
+    caption: 'Track your calories, macros and micros!',
+    link: '/nutrition',
+    lang: getGlobalLanguage()
+  },
+  {
     title: 'World Peace Map (Demo)',
     caption: 'The Road To World Peace!',
     link: '/world-peace-map',

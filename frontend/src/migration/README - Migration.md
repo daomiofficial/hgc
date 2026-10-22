@@ -1,6 +1,15 @@
 Migrations-System Aufschriebe
 
-**STATUS (19.10.2026)**
+**STATUS (23.10.2026)**
+V0.2 umgesetzt: `CURRENT_SCHEMA_VERSION = 2`.
+`v1 → v2` hebt die Store-Daten des Ernährungstagebuchs an: Der
+Tagebuch-Eintrag bekommt eine eigene `id` (UUID) und die
+Lebensmittel-Referenz zieht nach `foodId`. Nötig für den Sync-Merge,
+der Array-Einträge über `id` paart (zwei Einträge desselben
+Lebensmittels am selben Tag hätten sonst dieselbe `id`).
+Zugleich wird die Merge-Basis (`sync.lastSyncedData`) mit angehoben,
+damit der nächste Sync nicht über Schema-Grenzen hinweg vergleicht.
+
 V0.1 umgesetzt: `CURRENT_SCHEMA_VERSION = 1`.
 Die erste Migration `v0 → v1` wandelt alte Bestandsdaten (nacktes JSON) beim Laden automatisch in das Envelope-Format um. Neu ist die Hülle, nicht die Store-Daten.
 
@@ -41,7 +50,12 @@ src/migration/
 │   ├── migrationService.js      CURRENT_SCHEMA_VERSION, MIGRATIONS-Kette,
 │   │                            detectSchemaVersion(), migrate()
 │   └── versions/
-│       └── v0-to-v1.js          Altdaten (nacktes JSON) → Envelope
+│       ├── v0-to-v1.js          Altdaten (nacktes JSON) → Envelope
+│       └── v1-to-v2.js          Tagebuch-Eintrag id → id + foodId
+
+Store-Wissen, das die Migration nutzt (eine Quelle für Store + Migration):
+src/stores/nutrition/nutritionDiaryMigration.js
+    migrateDiary(), createDeterministicIdFactory()
 
 Zusammengehörig:
 src/services/storage/storageKeys.js   Key-Registry (die 10 Storage-Keys)
@@ -103,8 +117,12 @@ Store-Interne Seed-Logik          → WELCHE Daten geliefert werden:
 
 **Migrationsablauf-Kontext für Migrationen**:
 ```text
-migrate(value, { deviceId, now })
+migrate(value, { deviceId, now, key })
 - value:    frisches parse-Ergebnis
 - context:  Device-ID und Zeitstempel für Migrationen,
             die Sync-Meta brauchen (v0 → v1 setzt deviceId/updatedAt)
+- key:      Storage-Key des Bereichs. Nötig, damit eine GLOBALE Migration
+            die Store-spezifischen Änderungen zuordnen kann
+            (v1 → v2 hebt z.B. nur hgc-nutrition an). Alle Aufrufer
+            (storageService, syncService, fullBackupService) reichen ihn durch.
 ```

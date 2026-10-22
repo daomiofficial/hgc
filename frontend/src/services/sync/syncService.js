@@ -57,12 +57,17 @@ import {mergeStoreData, deepEqual} from '@/services/sync/mergeService'
 
 // Stores des Syncs, in dieser Reihenfolge abgearbeitet. V0.4/V0.5
 // war nur der Pilot (Workout-Statistiken); V0.5.1 schließt den
-// RLG-Bereich an (Module + RLG-Einstellungen). Weitere Stores
-// folgen mit V0.6. `label` steht in Dialogen und der Statuszeile –
+// RLG-Bereich an (Module + RLG-Einstellungen); V0.6 ergänzt das
+// Ernährungstagebuch. `label` steht in Dialogen und der Statuszeile –
 // so kann der Nutzer die Meldungen auseinanderhalten.
 //
 // Hinweis RLG-Einstellungen: das Feld `fullscreen` wird vor dem
 // Sync entfernt (gerätespezifisch, gehört nicht auf andere Geräte).
+//
+// Hinweis Ernährung: das Eintrags-Schema (id/foodId) wird NICHT hier
+// angehoben, sondern einmalig von der globalen Daten-Migration
+// (migration/versions/v1-to-v2.js) beim Laden über den storageService.
+// Der Sync bekommt dadurch nie Daten in einem alten Store-Schema.
 const SYNC_STORES = [
   {
     key: STORAGE_KEYS.workoutStatistics,
@@ -78,6 +83,11 @@ const SYNC_STORES = [
     key: STORAGE_KEYS.rlgSettings,
     label: 'RLG-Einstellungen',
     omitField: 'fullscreen'
+  },
+  {
+    key: STORAGE_KEYS.nutrition,
+    label: 'Ernährung',
+    omitField: null
   }
 ]
 
@@ -283,9 +293,10 @@ function assertServerPayload(payload) {
  * Wird von pullStore UND mergeAndPush genutzt.
  *
  * @param {*} payload Serverpayload {schemaVersion, data}
+ * @param {string} storeKey Storage-Key des Bereichs (für die Migration)
  * @returns {Object} migrierter Datenstand
  */
-function migrateServerPayload(payload) {
+function migrateServerPayload(payload, storeKey) {
   assertServerPayload(payload)
 
   try {
@@ -301,7 +312,8 @@ function migrateServerPayload(payload) {
 
     return migrate(envelope, {
       deviceId: storageService.getDeviceId(),
-      now: Date.now()
+      now: Date.now(),
+      key: storeKey
     }).data
   } catch (error) {
     throw new Error(
@@ -697,7 +709,7 @@ async function pushStore(
 async function pullStore(storeKey = SYNC_STORE, serverDoc) {
   await assertAuthenticated()
 
-  const serverData = migrateServerPayload(serverDoc.payload)
+  const serverData = migrateServerPayload(serverDoc.payload, storeKey)
 
   // V0.5.1: gerätespezifische Felder (z.B. fullscreen in den
   // RLG-Einstellungen) bleiben erhalten – sie stehen nie auf dem
@@ -742,7 +754,7 @@ async function mergeAndPush(storeKey = SYNC_STORE, serverDoc) {
   }
 
   const localData = await storageService.load(storeKey)
-  const serverData = migrateServerPayload(serverDoc.payload)
+  const serverData = migrateServerPayload(serverDoc.payload, storeKey)
 
   // Root-Stempel: bei flachen Stores (RLG-Einstellungen ohne
   // V0.3-Einzelstempel) entscheiden die Speicher-Zeitpunkte beider

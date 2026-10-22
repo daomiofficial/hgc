@@ -20,6 +20,11 @@
             name="todo"
             label="ToDo"
           />
+
+          <q-tab
+            name="nutrition"
+            label="Ernährung"
+          />
         </q-tabs>
       </q-card-section>
     </wrapper-card>
@@ -570,6 +575,89 @@
       </wrapper-card>
     </template>
 
+    <!-- OPTION: NUTRITION STATISTICS -->
+    <template v-else-if="activeTab === 'nutrition'">
+      <wrapper-card>
+        <q-card-section class="row items-center justify-center" style="height: 60px">
+          <DateNavigation v-model="selectedDate"/>
+        </q-card-section>
+
+        <q-separator/>
+
+        <q-card-section>
+          <div class="row items-center q-mb-md">
+            <div>
+              <div class="text-h6">
+                Verlauf
+              </div>
+
+              <div class="text-caption text-grey">
+                {{ nutritionRangeLabel }}
+              </div>
+            </div>
+
+            <q-space/>
+
+            <div class="text-right">
+              <div class="text-caption text-grey">
+                Ø Kalorien
+              </div>
+
+              <div class="text-subtitle1">
+                {{ formatNumber(nutritionAverage.calories) }} kcal
+              </div>
+            </div>
+          </div>
+
+          <NutritionTrendChart
+            v-if="!nutritionLoading"
+            :days="nutritionChartDays"
+            :target="storeNutrition.target"
+            :series="NUTRITION_SERIES"
+          />
+
+          <div
+            v-else
+            class="text-grey"
+          >
+            Lade Daten …
+          </div>
+
+          <div
+            v-if="!nutritionLoading && !nutritionHasData"
+            class="text-grey q-mt-sm"
+          >
+            Für diesen Zeitraum sind noch keine Einträge vorhanden.
+          </div>
+
+          <!-- PER-DAY NUMBERS -->
+          <div
+            v-if="!nutritionLoading && nutritionHasData"
+            class="q-mt-lg"
+          >
+            <div class="text-caption text-grey q-mb-xs">
+              Tageswerte
+            </div>
+
+            <div
+              v-for="day in nutritionFilledDays"
+              :key="day.date"
+              class="row items-center justify-between"
+            >
+              <span>{{ day.label }}</span>
+
+              <span>
+                {{ formatNumber(day.calories) }} kcal ·
+                KH {{ formatNumber(day.carbs) }} g ·
+                P {{ formatNumber(day.protein) }} g ·
+                F {{ formatNumber(day.fat) }} g
+              </span>
+            </div>
+          </div>
+        </q-card-section>
+      </wrapper-card>
+    </template>
+
     <!-- ------- -->
     <!-- DIALOGS -->
     <!-- ------- -->
@@ -634,12 +722,15 @@ import {VueDraggable} from "vue-draggable-plus"
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
-import {getLocalDateKey} from "@/utils/dateUtils"
+import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
+import {NUTRIENT_SERIES} from '@/stores/nutrition/nutritionDefinitions'
+import {getDateKeyRange, getLocalDateKey} from "@/utils/dateUtils"
 import {formatDuration} from "@/utils/timeUtils"
 
 import WrapperCard from "@/components/wrapper/WrapperCard.vue"
 import WrapperHeader from "@/components/wrapper/WrapperHeader.vue"
 import DateNavigation from '@/components/general/DateNavigation.vue'
+import NutritionTrendChart from '@/components/statistics/NutritionTrendChart.vue'
 import WeeklyDurationBarChart from '@/components/statistics/WeeklyDurationBarChart.vue'
 import WeeklyDurationLineChart from '@/components/statistics/WeeklyDurationLineChart.vue'
 // endregion
@@ -648,8 +739,18 @@ import WeeklyDurationLineChart from '@/components/statistics/WeeklyDurationLineC
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
 const storeVideoLibrary = useStoreVideoLibrary()
 const storeQuestStatistics = useStoreQuestStatistics()
+const storeNutrition = useStoreNutrition()
 
 const activeTab = ref('workout')
+
+// Reihen im Ernährung-Verlauf. Kalorien laufen in der Primärfarbe (im
+// Diagramm gibt es nur diese eine Linie), Makros in den Tracker-Farben.
+const NUTRITION_SERIES = NUTRIENT_SERIES
+
+const nutritionLoading = ref(false)
+
+// Tageswerte des gewählten Zeitraums (für Chart + Liste).
+const nutritionDays = ref([])
 
 const workoutView = ref('raw')
 // Selected date for weekly statistics navigation
@@ -749,6 +850,90 @@ watch(
     deep: true
   }
 )
+
+// region NUTRITION STATISTICS
+
+/**
+ * Lückenlose Tagesliste (Mo–So) des gewählten Zeitraums, inkl. Label.
+ */
+const nutritionChartDays = computed(() => (
+  nutritionDays.value.map(day => ({
+    ...day,
+    label: getShortDayLabel(day.date)
+  }))
+))
+
+/**
+ * Nur Tage mit Einträgen – die Liste soll keine leeren Zeilen zeigen.
+ */
+const nutritionFilledDays = computed(() => (
+  nutritionChartDays.value.filter(day => day.calories > 0)
+))
+
+const nutritionHasData = computed(() => nutritionFilledDays.value.length > 0)
+
+const nutritionAverage = computed(() => {
+  const days = nutritionFilledDays.value
+
+  if (days.length === 0) {
+    return { calories: 0, carbs: 0, protein: 0, fat: 0 }
+  }
+
+  const sum = days.reduce(
+    (acc, day) => ({
+      calories: acc.calories + day.calories,
+      carbs: acc.carbs + day.carbs,
+      protein: acc.protein + day.protein,
+      fat: acc.fat + day.fat
+    }),
+    { calories: 0, carbs: 0, protein: 0, fat: 0 }
+  )
+
+  return Object.fromEntries(
+    Object.entries(sum).map(([key, value]) => [key, value / days.length])
+  )
+})
+
+const nutritionRangeLabel = computed(() => {
+  const start = formatShortDate(selectedWeekStart.value)
+  const end = formatShortDate(selectedWeekEnd.value)
+
+  return `${start} – ${end}`
+})
+
+/**
+ * Lädt die Tageswerte des gewählten Zeitraums aus dem Store.
+ */
+async function refreshNutrition() {
+  nutritionLoading.value = true
+
+  try {
+    await storeNutrition.loadStore()
+    await storeNutrition.loadCatalog()
+
+    const range = getDateKeyRange(
+      selectedWeekStart.value,
+      selectedWeekEnd.value
+    )
+
+    nutritionDays.value = await storeNutrition.getDailyTotals(range)
+  } finally {
+    nutritionLoading.value = false
+  }
+}
+
+// Laden, sobald der Tab geöffnet oder die Woche gewechselt wird.
+watch(
+  [activeTab, selectedWeekStart],
+  async () => {
+    if (activeTab.value === 'nutrition') {
+      await refreshNutrition()
+    }
+  },
+  { immediate: true }
+)
+
+// endregion
 // endregion
 
 onMounted(async () => {
@@ -815,8 +1000,7 @@ function toggleDayDetails(date) {
 // endregion
 
 // region HELPER FUNCTIONS
-function getDateLabel(date) {
-  const today = getLocalDateKey()
+function getDateLabel(date) {  const today = getLocalDateKey()
   const yesterday = getLocalDateKey(
     new Date(Date.now() - 24 * 60 * 60 * 1000)
   )
@@ -832,6 +1016,35 @@ function getDateLabel(date) {
   const [year, month, day] = date.split('-')
 
   return `${day}.${month}.${year}`
+}
+
+/**
+ * Kurzes Tageslabel für die Chart-Achse (z. B. "Mo").
+ */
+function getShortDayLabel(date) {
+  return new Date(`${date}T12:00:00`).toLocaleDateString('de-DE', {
+    weekday: 'short'
+  }).replace('.', '')
+}
+
+/**
+ * Kurzes Datum (z. B. "27.10.") für Zeitraum-Überschriften.
+ */
+function formatShortDate(date) {
+  return new Date(`${date}T12:00:00`).toLocaleDateString('de-DE', {
+    day: '2-digit',
+    month: '2-digit'
+  })
+}
+
+const nutritionNumberFormatter = new Intl.NumberFormat('de-DE', {
+  maximumFractionDigits: 0
+})
+
+function formatNumber(value) {
+  const number = Number(value)
+
+  return nutritionNumberFormatter.format(Number.isFinite(number) ? number : 0)
 }
 
 function getVideoInfo(entry) {
