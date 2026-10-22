@@ -41,10 +41,16 @@ watch(
 
 /**
  * Load the page data from localStorage once initially
+ *
+ * Wichtig (V0.6): Die Beispiel-Module sind NUR eine Anzeige für den
+ * leeren Zustand – sie werden NICHT gespeichert. Früher wurden sie als
+ * echte Daten abgelegt; dadurch sah der Sync einen "lokalen Bestand"
+ * und blockierte den ersten Login (bootstrap statt pull) – der echte
+ * Server-Stand kam nie an. Ohne Speichern bleibt "lokal leer" wahr.
  */
 onMounted(async () => {
   await rlgPagesStore.loadStore()
-  // + default module layout (if: null)
+
   if (rlgPagesStore.moduleLayout.length === 0) {
     rlgPagesStore.moduleLayout = [
       copyObject(dummyData.quests),
@@ -52,8 +58,6 @@ onMounted(async () => {
       copyObject(dummyData.bar)
       // copyObject(dummyData.inventory)
     ]
-
-    rlgPagesStore.saveStore()
   }
 })
 

@@ -488,7 +488,14 @@ async function assertAuthenticated() {
 
     return data.user
   } catch (error) {
-    throw toFriendlyError(error)
+    // toFriendlyError übersetzt die Meldung. Das Original wird hier
+    // ausdrücklich als `cause` mitgegeben, damit die Ursache (und der
+    // Stacktrace) erhalten bleibt – preserve-caught-error.
+    const friendly = toFriendlyError(error)
+
+    friendly.cause = error
+
+    throw error
   }
 }
 
@@ -562,7 +569,16 @@ async function evaluateSync(storeKey = SYNC_STORE) {
     return {action: 'uptodate', revision: null}
   }
 
-  // Noch nie synchronisiert
+  // Noch nie synchronisiert (allererster Sync nach dem Login).
+  //
+  // V0.6: Die RLG-Beispiel-Module werden nur noch ANGEZEIGT, nicht mehr
+  // gespeichert (PageBuilder.vue). Ein frisches Gerät hat darum keinen
+  // gespeicherten rlg.page-Stand → localEntries === 0 → pull. Damit
+  // kommt der echte Server-Stand beim ersten Login sofort an.
+  //
+  // Liegt hier trotzdem lokaler Inhalt, ist er echt (der Nutzer hat
+  // etwas gebaut) → bootstrap: der Nutzer entscheidet (kein stiller
+  // Datenverlust).
   if (lastSyncedRevision === null) {
     if (localEntries === 0) {
       return {action: 'pull', server, localEntries}

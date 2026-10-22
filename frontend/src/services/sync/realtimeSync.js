@@ -68,9 +68,14 @@ function isActive() {
  * bisher (nur langsamer). Deshalb wird hier bewusst nichts geworfen.
  */
 function start() {
-  if (channel !== null) return
+  if (channel !== null) {
+    console.log('[Realtime] start() übersprungen – Kanal ist schon offen')
+    return
+  }
 
   const ownDeviceId = storageService.getDeviceId()
+
+  console.log('[Realtime] start() – eigene device_id =', ownDeviceId)
 
   channel = supabase
     .channel('hgc-sync-docs')
@@ -78,6 +83,8 @@ function start() {
       'postgres_changes',
       {event: '*', schema: 'public', table: SYNC_TABLE},
       (payload) => {
+        console.log('[Realtime] EVENT empfangen:', payload)
+
         try {
           handleChange(payload, ownDeviceId)
         } catch (error) {
@@ -85,7 +92,13 @@ function start() {
         }
       }
     )
-    .subscribe((status) => {
+    .subscribe((status, err) => {
+      console.log('[Realtime] Kanal-Status:', status, err ?? '')
+
+      if (status === 'SUBSCRIBED') {
+        console.log('[Realtime] Kanal steht – hört jetzt auf ' + SYNC_TABLE)
+      }
+
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         console.warn('Realtime-Kanal gestört (Status ' + status + ') – ' +
           'der Sync läuft über die normalen Fangnetze weiter.')
@@ -108,13 +121,23 @@ function handleChange(payload, ownDeviceId) {
   // (es wird immer gepusht/aktualisiert), also defensiv: melden.
   const changedBy = row?.device_id ?? null
 
+  console.log(
+    '[Realtime] handleChange: store_key =', row?.store_key,
+    '| device_id =', changedBy,
+    '| von mir?', changedBy === ownDeviceId
+  )
+
   if (changedBy !== null && changedBy === ownDeviceId) {
     // Unser eigener Push – kein Signal an uns selbst.
+    console.log('[Realtime] eigener Push → ignoriert')
     return
   }
 
   if (typeof onChange === 'function') {
+    console.log('[Realtime] fremde Änderung → Signal feuert')
     onChange()
+  } else {
+    console.warn('[Realtime] fremde Änderung, aber KEIN Handler gesetzt!')
   }
 }
 

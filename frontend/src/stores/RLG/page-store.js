@@ -17,6 +17,105 @@ import {ref} from 'vue'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 
+/**
+ * Repariert einen gespeicherten/gesyncten Modulstand so, dass JEDES
+ * Modul die Form hat, die seine Anzeige erwartet.
+ *
+ * Hintergrund: Bis zum Sync schrieb immer nur EIN Gerät – jedes Modul
+ * hatte darum stets alle Felder. Über den Server kann nun ein älterer
+ * oder anders erzeugter Stand ankommen, dem ein Feld fehlt (z.B. einem
+ * Daily `completedDates`). Ein fehlendes Feld darf NIE die Anzeige
+ * crashen: ein Fehler mitten im Render bricht den ganzen Update-Zyklus
+ * ab und die Oberfläche "hackt". Deshalb wird beim Laden zentral
+ * aufgefüllt, statt in jedem Modul einzeln zu prüfen.
+ *
+ * Es werden nur FEHLENDE Felder ergänzt – vorhandene Werte bleiben
+ * unangetastet (kein Datenverlust).
+ *
+ * @param {*} entry Ein Modul-Eintrag {type, id, data}
+ * @returns {Object|null} reparierter Eintrag (oder null, wenn unbrauchbar)
+ */
+function normalizeModule(entry) {
+  if (!entry || typeof entry !== 'object') {
+    return null
+  }
+
+  if (!Array.isArray(entry.data)) {
+    entry.data = []
+  }
+
+  if (!entry.data[0] || typeof entry.data[0] !== 'object') {
+    entry.data[0] = {}
+  }
+
+  const data = entry.data[0]
+
+  if (typeof data.title !== 'string') {
+    data.title = data.title ?? ''
+  }
+
+  switch (entry.type) {
+    case 'quests':
+      if (!Array.isArray(data.quests)) {
+        data.quests = []
+      }
+      break
+
+    case 'dailies':
+      if (!Array.isArray(data.dailyQuests)) {
+        data.dailyQuests = []
+      }
+      // Jeder Daily braucht die Felder, die die Anzeige liest.
+      for (const daily of data.dailyQuests) {
+        if (!daily || typeof daily !== 'object') continue
+        if (!Array.isArray(daily.completedDates)) daily.completedDates = []
+        if (!daily.values || typeof daily.values !== 'object') daily.values = {}
+      }
+      break
+
+    case 'inventory':
+      if (!Array.isArray(data.items)) {
+        data.items = []
+      }
+      break
+
+    case 'note':
+      if (data.note === undefined) {
+        data.note = null
+      }
+      break
+
+    case 'bar':
+      if (typeof data.barValue !== 'number') data.barValue = Number(data.barValue) || 0
+      break
+
+    case 'ticker':
+      if (typeof data.tickerValue !== 'number') data.tickerValue = Number(data.tickerValue) || 0
+      break
+
+    default:
+      // Unbekannter Modultyp: unverändert lassen (nur Basisfelder oben).
+      break
+  }
+
+  return entry
+}
+
+/**
+ * Repariert ein ganzes Modul-Layout. Ist der Wert kein Array, wird ein
+ * leeres geliefert (defensive: ein kaputter Stand darf nichts crashen).
+ *
+ * @param {*} saved Roher gespeicherter Stand
+ * @returns {Array} repariertes Modul-Layout
+ */
+function normalizeLayout(saved) {
+  if (!Array.isArray(saved)) {
+    return []
+  }
+
+  return saved.map(normalizeModule).filter(entry => entry !== null)
+}
+
 export const useRLGPagesStore = defineStore(
   'RLGPages',
   () => {
@@ -37,7 +136,7 @@ export const useRLGPagesStore = defineStore(
         return
       }
 
-      moduleLayout.value = saved
+      moduleLayout.value = normalizeLayout(saved)
     }
 
     async function saveStore() {

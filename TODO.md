@@ -395,6 +395,16 @@ Technik:
     - NEU services/sync/realtimeSync.js: setHandler/isActive/start/stop; Kanal "hgc-sync-docs"; Selbst-Push-Schutz über device_id (eigene Push-Nachricht wird verworfen → keine Endlosschleife); Fehler ohne Folgen (ohne Kanal greifen die 3 Fangnetze unverändert).
     - autoSync.js: Kanal startet/stoppt MIT dem Schalter (nur bei Auto-Sync an = keine offene Verbindung im Aus-Zustand, mit Nutzer abgestimmt); Signal → scheduleRun(REALTIME_DEBOUNCE_MS 500 ms) → bestehender runOnce; stop() (Abmelden) schließt den Kanal.
     - Verifiziert: ESLint 0, Build 0; Bundle (dist/pwa) enthält hgc-sync-docs + postgres_changes + removeChannel.
+[X] DUMMY-DATEN-BLOCKER + RENDER-CRASH gefixt 22.10.2026 (Test-Befund: "beim Einloggen + Auto-Sync an kommen die Beispiel-Daten statt der Server-Daten; vermutlich Konflikt")
+    - Zwei getrennte Ursachen:
+      (1) PageBuilder.vue speicherte die Beispiel-Module (Quests/Dailies/Bar) als ECHTE Daten in rlg.page. Frisches Gerät → Sync sah "lokalen Bestand" → evaluateSync meldete `bootstrap` → der stille Auto-Sync lässt bootstrap liegen (by design) → der echte Server-Stand kam NIE an. Statistics syncte, weil es KEIN Dummy-Seed hat.
+      (2) DailiesModule renderte unsicher: `quest.completedDates.includes(...)` (Zeile 605) crasht bei fehlendem Feld. Ein gesyncter/älterer Stand ohne `completedDates` riss den ganzen Vue-Update-Zyklus ab → "es hackt rum".
+    - Fix (1): PageBuilder zeigt die Beispiel-Module nur noch AN (kein saveStore beim Mount). Ein frisches Gerät hat damit keinen gespeicherten rlg.page-Stand → localEntries 0 → pull → Server-Daten kommen beim ersten Login sofort. (Entscheidung mit Nutzer: "Dummy nur Anzeige, nie speichern".)
+    - Fix (2a): page-store normalisiert beim Laden JEDES Modul (fehlende Felder auffüllen: quests/dailyQuests/completedDates/values/items/note/barValue/tickerValue) – zentrale Reparatur, nur ergänzend, kein Datenverlust.
+    - Fix (2b): DailiesModule zusätzlich direkt abgesichert (Template values?., toggleQuestCompletion, getWeeklyCompletedCount, getWeeklyValue) – ein Render-Crash darf nie passieren.
+    - evaluateSync: bootstrap bleibt für ECHTE lokale Daten (Nutzer entscheidet, kein stiller Verlust). Server-Vorrang greift über den leeren-lokal-Zweig (Fix 1).
+    - Verifiziert: ESLint 0, Build 0.
+[ ] Verifikation DUMMY/BOOTSTRAP: frisches Gerät (oder localStorage geleert) → einloggen + Auto an → die RLG-Seite zeigt die SERVER-Daten (nicht die Beispiele); kein Dailies-Crash in der Konsole.
 [ ] Verifikation REALTIME: auf dem PC einen Quest ändern und am Handy GLEICHZEITIG zusehen (ohne Reload, ohne Tab-Wechsel) → Änderung erscheint binnen ~1 s; umgekehrt genauso. "Auto-Sync"-Zeile zeigt den Lauf.
 [ ] Verifikation: Auto an, auf Gerät A etwas ändern → kurz danach oben (Statuszeile + "Auto-Sync"-Zeile); App direkt schließen → beim nächsten Öffnen nachgeholt; Doppeländerung → einmalige Merge-Meldung; Auto aus → Knopf wieder klickbar
 [ ] Verifikation RLG-Merge: auf PC einen Quest ändern/löschen, am Handy einen ANDEREN Quest im selben Modul → nach Sync sind BEIDE Änderungen da; Modul-Titel am PC + Quest am Handy → beides überlebt

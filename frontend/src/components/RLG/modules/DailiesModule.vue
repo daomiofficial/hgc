@@ -100,7 +100,7 @@
             >
               <div v-if="props.row.valueInputActive" class="inputFieldContainer">
                 <q-input
-                  :model-value="props.row.values[day.dateString] ?? '-'"
+                  :model-value="props.row.values?.[day.dateString] ?? '-'"
                   dense
                   readonly
                   borderless
@@ -111,7 +111,7 @@
                   class="inputField"
                 >
                   <CounterPopup
-                    :value="props.row.values[day.dateString]"
+                    :value="props.row.values?.[day.dateString]"
                     :steps="[10, 100]"
                     @update:value="value => setQuestValue(props.row, day.dateString, value)"
                   />
@@ -434,11 +434,33 @@ const pagination = ref({
   rowsPerPage: 0
 })
 
-const modelData = computed(() =>
-  rlgPagesStore.moduleLayout
-  .find(entry => entry.id === props.id)
-    ?.data?.[0] ?? {}
-)
+const modelData = computed(() => {
+  const entry = rlgPagesStore.moduleLayout
+    .find(entry => entry.id === props.id)
+
+  if (!entry) {
+    return {}
+  }
+
+  if (!Array.isArray(entry.data)) {
+    entry.data = []
+  }
+
+  if (!entry.data[0]) {
+    entry.data[0] = {}
+  }
+
+  // Immer eine gültige Liste liefern: ein gesyncter/älterer Modulstand
+  // kann Felder vermissen – fehlende Felder dürfen NIE die Anzeige
+  // crashen (ein Render-Fehler bricht den ganzen Update-Zyklus ab).
+  // Wichtig: dieselbe Referenz zurückgeben, damit Schreibzugriffe
+  // (push/assign) weiter im echten Store landen.
+  if (!Array.isArray(entry.data[0].dailyQuests)) {
+    entry.data[0].dailyQuests = []
+  }
+
+  return entry.data[0]
+})
 
 const questData = ref(getNewDaily())
 
@@ -588,6 +610,10 @@ function isQuestCompleted(quest, date) {
  * Toggles completion of a quest for a specific date.
  */
 function toggleQuestCompletion(quest, date) {
+  if (!quest.completedDates) {
+    quest.completedDates = []
+  }
+
   const index = quest.completedDates.indexOf(date)
 
   if (index === -1) {
@@ -602,7 +628,7 @@ function toggleQuestCompletion(quest, date) {
  */
 function getWeeklyCompletedCount(quest) {
   return weekDates.value.filter(day =>
-    quest.completedDates.includes(day.dateString)
+    quest.completedDates?.includes(day.dateString) ?? false
   ).length
 }
 
@@ -611,7 +637,7 @@ function getWeeklyCompletedCount(quest) {
  */
 function getWeeklyValue(quest) {
   return weekDates.value.reduce((total, day) => {
-    return total + (quest.values[day.dateString] ?? 0)
+    return total + (quest.values?.[day.dateString] ?? 0)
   }, 0)
 }
 
