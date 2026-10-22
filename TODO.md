@@ -371,6 +371,7 @@ Technik:
 - supabase.js: eigenes fetch im Client, hängt keepalive NUR an die nächste Anfrage (setKeepaliveNext); rpcPush/pushStore mit keepalive-Option
 - syncService: runSilentSync({keepalive}) – Mehrbereichs-Lauf, liefert {lines, needsAttention, merged, revised, any}
 - NEU services/sync/autoSync.js: Schalter, Debounce (2 s), Interval (5 min), die drei Netze, Sicherung gegen Doppelläufe (runQueued); UI-frei, Callbacks onState/onMerged
+- NEU services/sync/realtimeSync.js (V0.6+): Realtime-Kanal hgc-sync-docs → sofortiges Signal an andere Geräte; Selbst-Push-Schutz über device_id; nur bei Auto-Sync an offen
 - LayoutSettings: Toggle syncAuto, watch → autoSync.setEnabled; onMounted setHandlers + init; Status spiegelt Lauf; Abmelden stoppt Auto-Sync
 
 [X] storageService: Change-Listener (nur Nutzer-Saves, nicht Sync-Saves)
@@ -387,6 +388,14 @@ Technik:
     - Fix 2: mergeEntry nutzt jetzt die durchgereichten Root-Stempel als Fallback, wenn der Eintrag kein eigenes `updatedAt` hat (RLG-Module/Quests haben keins) – vorher wurden die Stempel durch {0,0} ersetzt → jeder Feld-Konflikt entschied "lokal".
     - Verifiziert mit Wegwerf-Node-Test (5 RLG-Fälle + 4 Regressionsfälle Statistics/settings/ohne-Basis), alle grün: unterschiedliche Quests im selben Modul, Titel+Quest gleichzeitig, Quest-Löschung, Notiz-LWW, Modul-Anhängen beidseitig; Statistics-Delta-Arithmetik unverändert
 [X] ESLint + Build grün (22.10.2026)
+[X] REALTIME-SIGNAL (V0.6+, 22.10.2026) — Test-Befund: "Auto-Sync klappt, aber nur wenn ich die Page sofort reloade, sonst dauert es (Timer)"
+    - Ursache: Es gab KEIN Signal zum anderen Gerät. Gerät B erfuhr von einer Änderung auf Gerät A erst beim nächsten EIGENEN Auslöser (Tab-Wechsel, eigener Save, 5-min-Intervall). Das ist normal für Polling – aber nicht "wie Cloud-Apps".
+    - Lösung: Supabase Realtime auf der Tabelle hgc_sync_docs abonnieren (postgres_changes, event '*'). Gerät A pusht → Server meldet "Doc geändert" (NUR ein Signal, KEIN Dateninhalt) → Gerät B startet sofort einen stillen Lauf. Deine Supabase-Instanz hat Realtime schon aktiv → keine Dashboard-Änderung nötig.
+    - Datenlast: praktisch null (Signal ~100 Byte; die Daten holt B weiterhin per normalem Pull). Free-Tier-Grenzen (200 gleichz. Verbindungen / 2 Mio. Messages) werden bei 2 Geräten weit unterschritten → keine Zusatzkosten, kein Extra-Abo.
+    - NEU services/sync/realtimeSync.js: setHandler/isActive/start/stop; Kanal "hgc-sync-docs"; Selbst-Push-Schutz über device_id (eigene Push-Nachricht wird verworfen → keine Endlosschleife); Fehler ohne Folgen (ohne Kanal greifen die 3 Fangnetze unverändert).
+    - autoSync.js: Kanal startet/stoppt MIT dem Schalter (nur bei Auto-Sync an = keine offene Verbindung im Aus-Zustand, mit Nutzer abgestimmt); Signal → scheduleRun(REALTIME_DEBOUNCE_MS 500 ms) → bestehender runOnce; stop() (Abmelden) schließt den Kanal.
+    - Verifiziert: ESLint 0, Build 0; Bundle (dist/pwa) enthält hgc-sync-docs + postgres_changes + removeChannel.
+[ ] Verifikation REALTIME: auf dem PC einen Quest ändern und am Handy GLEICHZEITIG zusehen (ohne Reload, ohne Tab-Wechsel) → Änderung erscheint binnen ~1 s; umgekehrt genauso. "Auto-Sync"-Zeile zeigt den Lauf.
 [ ] Verifikation: Auto an, auf Gerät A etwas ändern → kurz danach oben (Statuszeile + "Auto-Sync"-Zeile); App direkt schließen → beim nächsten Öffnen nachgeholt; Doppeländerung → einmalige Merge-Meldung; Auto aus → Knopf wieder klickbar
 [ ] Verifikation RLG-Merge: auf PC einen Quest ändern/löschen, am Handy einen ANDEREN Quest im selben Modul → nach Sync sind BEIDE Änderungen da; Modul-Titel am PC + Quest am Handy → beides überlebt
 

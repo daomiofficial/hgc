@@ -25,6 +25,11 @@
  *    einmal still laufen lassen – DAS ist die eigentliche Garantie.
  *    Was Netz 1/2 verpasst hat, geht hier spätestens hoch.
  *
+ * Plus Echtzeit (V0.6+, realtimeSync): ein ANDERES Gerät pusht →
+ * Supabase meldet es → sofort ein kurzer stiller Lauf. Damit muss
+ * man nicht mehr auf Tab-Wechsel/5-Minuten-Netz warten. Fällt der
+ * Kanal aus, greifen die drei Fangnetze unverändert weiter.
+ *
  * Still heißt still: läuft nur, wenn eingeloggt; sonst nichts.
  * Der stille Merge (beide Seiten geändert) meldet sich EINMAL kurz,
  * weil er Daten verändert – dafür ein Callback (onMerged).
@@ -37,11 +42,17 @@
 import {storageService} from '@/services/storage/storageService'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {getSessionEmail, runSilentSync, SYNC_STORES} from '@/services/sync/syncService'
+import {realtimeSync} from '@/services/sync/realtimeSync'
 
 // Ruhezeit nach der letzten Änderung, bevor ein Lauf startet.
 // 2 s: wie in gängigen Cloud-Apps (kurz genug für "geht gleich hoch",
 // lang genug gegen Request-Flut beim schnellen Klicken).
 const DEBOUNCE_MS = 2000
+
+// Ruhezeit nach einem REALTIME-Signal (anderes Gerät hat gepusht).
+// Kurz (0,5 s): hier ist schon klar, dass es etwas zu holen gibt –
+// nur schnell aufeinanderfolgende Signale werden gebündelt.
+const REALTIME_DEBOUNCE_MS = 500
 
 // Fangnetz-Intervall (Netz 3 als Ergänzung zu Start/online): alle
 // fünf Minuten ein stiller Lauf – holt nach, was offline liegen blieb.
@@ -255,6 +266,21 @@ function handleOnline() {
 }
 
 /**
+ * Realtime-Signal: ein ANDERES Gerät hat gepusht. Kurz entprellt
+ * einen stillen Lauf anstoßen, damit mehrere Signale (z.B. mehrere
+ * Stores auf einmal) zu einem Lauf gebündelt werden.
+ *
+ * Ob es wirklich etwas zu holen gibt, entscheidet der Lauf selbst
+ * (evaluateSync → meistens "uptodate"). Ein unnötiger Lauf kostet
+ * fast nichts, deshalb ist keine Vorab-Prüfung nötig.
+ */
+function handleRealtimeChange() {
+  if (!enabled) return
+
+  scheduleRun(REALTIME_DEBOUNCE_MS)
+}
+
+/**
  * Hängt die Browser-Ereignisse (Netz 2 + 3) genau einmal an.
  */
 function wireBrowserEvents() {
@@ -303,6 +329,12 @@ async function setEnabled(value) {
     wireBrowserEvents()
     unsubscribeChange = storageService.onStoreChanged(handleStoreChanged)
 
+    // Realtime-Signal: sofort mitbekommen, wenn ein anderes Gerät
+    // pusht (nur solange Auto-Sync an ist → keine offene Verbindung
+    // im Aus-Zustand).
+    realtimeSync.setHandler(handleRealtimeChange)
+    realtimeSync.start()
+
     if (intervalTimer === null) {
       intervalTimer = setInterval(() => {
         cancelScheduled()
@@ -314,6 +346,10 @@ async function setEnabled(value) {
     void runOnce()
   } else {
     cancelScheduled()
+
+    // Kanal wieder schließen – ohne Auto-Sync kein offener Empfang.
+    realtimeSync.setHandler(null)
+    realtimeSync.stop()
 
     if (unsubscribeChange) {
       unsubscribeChange()
@@ -372,6 +408,10 @@ async function init() {
 function stop() {
   cancelScheduled()
 
+  // Realtime-Kanal schließen (z.B. beim Abmelden).
+  realtimeSync.setHandler(null)
+  realtimeSync.stop()
+
   if (unsubscribeChange) {
     unsubscribeChange()
     unsubscribeChange = null
@@ -389,6 +429,7 @@ function stop() {
 
 export const autoSync = {
   DEBOUNCE_MS,
+  REALTIME_DEBOUNCE_MS,
   INTERVAL_MS,
   isEnabled,
   isRunning,
