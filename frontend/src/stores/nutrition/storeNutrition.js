@@ -16,18 +16,28 @@
  *
  * Datenform (Storage-Key hgc-nutrition):
  *   {
- *     schema: 2,
+ *     schema: 3,
  *     target: { calories, carbs, protein, fat },
+ *     pins: { 'bls:C352000': 1730000000000 },
  *     days: {
  *       '2026-10-23': [
  *         { id: '<uuid>', foodId: 'bls:C131000', grams: 50,
+ *           weighedGrams?: 260, edibleShare?: 60,
  *           updatedAt: 1730000000000, updatedBy: '<deviceId>' }
  *       ]
  *     }
  *   }
  *
  * `days` ist nach lokalem Datum (YYYY-MM-DD) geschlüsselt. `target` ist
- * handgepflegt (Tagesziele, bewusst KEINE Referenzwerte).
+ * handgepflegt (Tagesziele, bewusst KEINE Referenzwerte). `pins` ist eine
+ * Objekt-Map (foodId -> Zeitstempel): Objekte werden vom Sync pro Schlüssel
+ * gemergt, Arrays würden vom Merge über die Position gepaart. Pins liegen
+ * bewusst hier und nicht im Katalog – sie sind Nutzerdaten und werden so
+ * automatisch mitgesichert und synchronisiert.
+ *
+ * `grams` ist immer die ESSBARE Menge (die Zahl, mit der gerechnet wird).
+ * `weighedGrams`/`edibleShare` sind optionale Herkunftsangaben, wenn mit
+ * Knochen/Schale gewogen wurde. Sie ändern die Nährwertrechnung nicht.
  *
  * `id` ist der Identitätsschlüssel des EINTRAGS (UUID, unabhängig vom
  * Lebensmittel) – nötig für den Sync: der Dreier-Merge identifiziert
@@ -51,6 +61,7 @@ import {
   isNumericNutrient,
   nutritionCatalogService
 } from '@/services/nutrition/nutritionCatalogService'
+import {searchFoods as searchNutritionFoods} from '@/services/nutrition/nutritionSearch'
 import {
   NUTRITION_SCHEMA_VERSION,
   createId,
@@ -87,6 +98,11 @@ export const useStoreNutrition = defineStore(
     // Datum (YYYY-MM-DD) -> Liste von Einträgen { id, foodId, grams }.
     const days = ref({})
 
+    // Angepinnte Lebensmittel: foodId -> Zeitstempel. Objekt-Map, kein
+    // Array, damit der Sync pro Schlüssel mergen kann (Löschen gewinnt
+    // über die Merge-Basis).
+    const pins = ref({})
+
     // Katalog-Zugriff wird lazy von der Seite angestoßen.
     const catalogReady = ref(false)
     const catalogLoading = ref(false)
@@ -122,20 +138,24 @@ export const useStoreNutrition = defineStore(
     }
 
     /**
-     * Suchindex (id + Namen aller Lebensmittel) über den Service.
+     * Sucht im Katalog-Index. Die eigentliche Logik (Normalisierung,
+     * Synonyme, Komposita, Ranking, Zustand) liegt in nutritionSearch –
+     * hier wird nur der Index geladen und der Pin-Stand durchgereicht.
+     *
+     * Eine leere Suche liefert die angepinnten Lebensmittel.
+     *
+     * @param {string} query
+     * @param {{includeBuckets?: string[], excludeBuckets?: string[]}} [options]
+     * @returns {Promise<Array<object>>}
      */
-    async function searchFoods(query) {
+    async function searchFoods(query, options = {}) {
       const index = await nutritionCatalogService.loadIndex()
-      const needle = query.trim().toLowerCase()
 
-      if (needle.length === 0) {
-        return []
-      }
-
-      return index.foods.filter(food => (
-        food.nameDe.toLowerCase().includes(needle) ||
-        food.nameEn.toLowerCase().includes(needle)
-      ))
+      return searchNutritionFoods(index.foods, query, {
+        pins: pins.value,
+        includeBuckets: options.includeBuckets ?? [],
+        excludeBuckets: options.excludeBuckets ?? []
+      })
     }
 
     /**
@@ -146,6 +166,38 @@ export const useStoreNutrition = defineStore(
     }
 
     // endregion CATALOG
+
+
+    // region PINS
+
+    /**
+     * Pinnt ein Lebensmittel an oder entfernt den Pin.
+     *
+     * @param {string} foodId
+     */
+    function togglePin(foodId) {
+      if (!foodId) {
+        return
+      }
+
+      if (pins.value[foodId]) {
+        delete pins.value[foodId]
+      } else {
+        pins.value[foodId] = Date.now()
+      }
+
+      saveStore()
+    }
+
+    /**
+     * @param {string} foodId
+     * @returns {boolean}
+     */
+    function isPinned(foodId) {
+      return Boolean(foodId && pins.value[foodId])
+    }
+
+    // endregion PINS
 
 
     // region CHANGE TRACKING (V0.6)
@@ -184,9 +236,18 @@ export const useStoreNutrition = defineStore(
     }
 
     /**
-     * Fügt ein Lebensmittel mit Grammzahl zum Tag hinzu.
+     * Fügt ein Lebensmittel mit essbarer Grammzahl zum Tag hinzu.
+     *
+     * `meta.weighedGrams`/`meta.edibleShare` sind optional und nur für
+     * die Anzeige ("260 g gewogen, 60 % essbar"). Gerechnet wird immer
+     * mit `grams` (= essbare Menge).
+     *
+     * @param {string} id Lebensmittel-ID
+     * @param {number} grams essbare Menge
+     * @param {string} [dateKey]
+     * @param {{weighedGrams?: number, edibleShare?: number}} [meta]
      */
-    function addEntry(id, grams, dateKey = getLocalDateKey()) {
+    function addEntry(id, grams, dateKey = getLocalDateKey(), meta = {}) {
       if (!days.value[dateKey]) {
         days.value[dateKey] = []
       }
@@ -195,6 +256,21 @@ export const useStoreNutrition = defineStore(
         id: createId(),
         foodId: id,
         grams: toPositiveNumber(grams)
+      }
+
+      const weighedGrams = toPositiveNumber(meta.weighedGrams)
+      const edibleShare = Math.min(100, toPositiveNumber(meta.edibleShare))
+
+      // Nur speichern, wenn die Angabe tatsächlich etwas aussagt und zur
+      // gerechneten Menge passt (Rundung auf ganze Gramm erlauben).
+      if (
+        weighedGrams > 0 &&
+        edibleShare > 0 &&
+        edibleShare < 100 &&
+        Math.abs(weighedGrams * edibleShare / 100 - entry.grams) <= 1
+      ) {
+        entry.weighedGrams = weighedGrams
+        entry.edibleShare = edibleShare
       }
 
       touch(entry)
@@ -207,7 +283,10 @@ export const useStoreNutrition = defineStore(
     }
 
     /**
-     * Aktualisiert die Grammzahl eines Eintrags.
+     * Aktualisiert die essbare Grammzahl eines Eintrags.
+     *
+     * Ändert der Nutzer die Menge direkt, wird die alte Herkunftsangabe
+     * (gewogen/essbar) entfernt – sie würde sonst nicht mehr passen.
      */
     function updateEntry(dateKey, index, grams) {
       const entry = days.value[dateKey]?.[index]
@@ -216,7 +295,16 @@ export const useStoreNutrition = defineStore(
         return
       }
 
-      entry.grams = toPositiveNumber(grams)
+      const next = toPositiveNumber(grams)
+
+      if (next === entry.grams) {
+        return
+      }
+
+      entry.grams = next
+
+      delete entry.weighedGrams
+      delete entry.edibleShare
 
       touch(entry)
 
@@ -367,12 +455,14 @@ export const useStoreNutrition = defineStore(
         ...normalizeTarget(migrated.target)
       }
       days.value = migrated.days
+      pins.value = migrated.pins
     }
 
     function buildSnapshot() {
       return {
         schema: SCHEMA_VERSION,
         target: normalizeTarget(target.value),
+        pins: {...pins.value},
         days: days.value
       }
     }
@@ -404,6 +494,7 @@ export const useStoreNutrition = defineStore(
       // STATE
       target,
       days,
+      pins,
       catalogReady,
       catalogLoading,
       catalogError,
@@ -412,6 +503,10 @@ export const useStoreNutrition = defineStore(
       loadCatalog,
       searchFoods,
       getFood,
+
+      // PINS
+      togglePin,
+      isPinned,
 
       // ENTRIES
       getEntries,

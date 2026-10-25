@@ -207,6 +207,7 @@
         </div>
 
         <q-select
+          ref="searchSelectRef"
           v-model="selectedFood"
           :options="searchResults"
           :loading="searchLoading"
@@ -224,11 +225,13 @@
           label="Lebensmittel suchen (z. B. Hafer)"
           class="search-field"
           @filter="onFilter"
+          @focus="onSearchFocus"
+          @blur="onSearchBlur"
         >
           <template #no-option>
             <q-item>
               <q-item-section class="text-grey">
-                Kein Treffer
+                {{ emptySearchText }}
               </q-item-section>
             </q-item>
           </template>
@@ -236,18 +239,85 @@
           <template #option="scope">
             <q-item v-bind="scope.itemProps">
               <q-item-section>
-                <q-item-label>{{ scope.opt.nameDe }}</q-item-label>
-                <q-item-label caption>
-                  {{ scope.opt.nameEn }}
+                <q-item-label class="row items-center no-wrap">
+                  <q-icon
+                    v-if="scope.opt.pinned"
+                    name="mdi-pin"
+                    size="14px"
+                    color="primary"
+                    class="q-mr-xs"
+                  />
+
+                  <span class="ellipsis">{{ scope.opt.nameDe }}</span>
                 </q-item-label>
+
+                <q-item-label caption class="row items-center no-wrap q-gutter-xs">
+                  <span class="ellipsis">{{ scope.opt.nameEn }}</span>
+
+                  <q-badge
+                    v-if="scope.opt.state"
+                    :color="stateColor(scope.opt.stateBucket)"
+                    :label="scope.opt.state"
+                  />
+                </q-item-label>
+              </q-item-section>
+
+              <q-item-section side>
+                <q-btn
+                  flat
+                  round
+                  dense
+                  size="sm"
+                  :icon="scope.opt.pinned ? 'mdi-pin' : 'mdi-pin-outline'"
+                  :color="scope.opt.pinned ? 'primary' : 'grey-6'"
+                  @click.stop.prevent="togglePin(scope.opt)"
+                >
+                  <q-tooltip>
+                    {{ scope.opt.pinned ? 'Pin entfernen' : 'Anpinnen' }}
+                  </q-tooltip>
+                </q-btn>
               </q-item-section>
             </q-item>
           </template>
         </q-select>
 
+        <div class="row items-center q-mt-sm q-gutter-none">
+          <span class="text-caption search-filter-label">
+            Nur Zustand anzeigen:
+          </span>
+
+          <q-chip
+            v-for="filter in STATE_FILTERS"
+            :key="filter.value"
+            dense
+            clickable
+            :outline="!isStateIncluded(filter.value)"
+            :color="isStateIncluded(filter.value) ? 'primary' : 'grey-7'"
+            :text-color="isStateIncluded(filter.value) ? 'white' : undefined"
+            :icon="isStateIncluded(filter.value) ? 'mdi-check' : undefined"
+            @click="toggleStateFilter(filter.value)"
+          >
+            {{ filter.label }}
+
+            <q-tooltip>{{ filter.description }}</q-tooltip>
+          </q-chip>
+
+          <q-btn
+            v-if="hasStateFilter"
+            flat
+            dense
+            no-caps
+            size="sm"
+            label="Alle anzeigen"
+            class="toolbar-btn"
+            @click="clearStateFilters"
+          />
+        </div>
+
         <div class="row q-col-gutter-sm q-mt-sm items-start">
           <div class="col-6 col-sm-4">
             <q-input
+              v-if="!weighedMode"
               v-model.number="newGrams"
               type="number"
               min="0"
@@ -256,7 +326,19 @@
               dense
               hide-bottom-space
               suffix="g"
-              label="Menge"
+              label="Menge (essbar)"
+            />
+
+            <q-input
+              v-else
+              :model-value="effectiveGrams"
+              type="number"
+              outlined
+              dense
+              readonly
+              hide-bottom-space
+              suffix="g"
+              label="Menge (essbar)"
             />
           </div>
 
@@ -267,10 +349,85 @@
               color="primary"
               icon="mdi-plus"
               label="Hinzufügen"
-              :disable="!selectedFood || newGrams <= 0"
+              class="add-food-btn"
+              :disable="!selectedFood || effectiveGrams <= 0"
               @click="addSelectedFood"
             />
           </div>
+
+          <div class="col-auto">
+            <q-btn
+              flat
+              round
+              no-caps
+              class="toolbar-btn add-food-settings-btn"
+              :color="weighedMode ? 'primary' : 'grey-7'"
+              icon="mdi-cog-outline"
+              aria-label="Portionsoptionen"
+            >
+              <q-tooltip>
+                Portionsoptionen: mit Knochen/Schale gewogen
+              </q-tooltip>
+
+              <q-menu anchor="bottom right" self="top right">
+                <q-card flat bordered style="min-width: 300px; max-width: 360px;">
+                  <q-card-section class="q-gutter-y-sm">
+                    <div class="text-subtitle2">
+                      Portion
+                    </div>
+
+                    <div class="text-caption text-grey-7">
+                      Standard ist die essbare Menge. Optional kannst du das
+                      Gewicht mit Knochen/Schale und den essbaren Anteil
+                      eingeben.
+                    </div>
+
+                    <q-toggle
+                      :model-value="weighedMode"
+                      dense
+                      label="Mit Knochen/Schale gewogen"
+                      @update:model-value="setWeighedMode"
+                    />
+
+                    <template v-if="weighedMode">
+                      <q-input
+                        v-model.number="weighedGrams"
+                        type="number"
+                        min="0"
+                        step="10"
+                        outlined
+                        dense
+                        hide-bottom-space
+                        suffix="g"
+                        label="Gewogen (mit Knochen/Schale)"
+                      />
+
+                      <q-input
+                        v-model.number="edibleShare"
+                        type="number"
+                        min="1"
+                        max="100"
+                        step="1"
+                        outlined
+                        dense
+                        hide-bottom-space
+                        suffix="%"
+                        label="Essbarer Anteil"
+                      />
+
+                      <div class="text-caption search-filter-label">
+                        = {{ formatNumber(effectiveGrams) }} g essbar
+                      </div>
+                    </template>
+                  </q-card-section>
+                </q-card>
+              </q-menu>
+            </q-btn>
+          </div>
+        </div>
+
+        <div class="text-caption search-hint q-mt-xs">
+          Nährwerte gelten pro 100 g essbarem Anteil.
         </div>
 
         <div
@@ -328,11 +485,30 @@
               <q-item-label caption>
                 {{ formatNumber(entryGrams(index)) }} g ·
                 {{ formatNumber(entryCalories(index)) }} kcal
+
+                <template v-if="entryWeighedLabel(entry)">
+                  · {{ entryWeighedLabel(entry) }}
+                </template>
               </q-item-label>
             </q-item-section>
 
             <q-item-section side>
               <div class="row items-center no-wrap">
+                <q-btn
+                  flat
+                  round
+                  dense
+                  size="sm"
+                  :icon="store.isPinned(entry.foodId) ? 'mdi-pin' : 'mdi-pin-outline'"
+                  :color="store.isPinned(entry.foodId) ? 'primary' : 'grey-6'"
+                  class="toolbar-btn q-mr-xs"
+                  @click="toggleEntryPin(entry)"
+                >
+                  <q-tooltip>
+                    {{ store.isPinned(entry.foodId) ? 'Pin entfernen' : 'Anpinnen' }}
+                  </q-tooltip>
+                </q-btn>
+
                 <q-input
                   v-model.number="gramsDraft[index]"
                   type="number"
@@ -440,6 +616,7 @@ import {
   MACRO_SERIES,
   NUTRIENT_SERIES
 } from '@/stores/nutrition/nutritionDefinitions'
+import {STATE_FILTERS} from '@/services/nutrition/nutritionSearch'
 
 import DateNavigation from '@/components/general/DateNavigation.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
@@ -457,6 +634,16 @@ const CALORIE_RING = {
 }
 
 const CALORIE_CIRCUMFERENCE = 2 * Math.PI * CALORIE_RING.radius
+
+// Farben der Zustands-Badges. Die Gruppen kommen aus nutritionSearch,
+// damit Filter und Badge dieselbe Einteilung verwenden.
+const STATE_BUCKET_COLORS = Object.freeze({
+  roh: 'green-7',
+  gegart: 'blue-7',
+  gebraten: 'orange-8',
+  haltbar: 'brown-6',
+  sonstige: 'grey-7'
+})
 // endregion
 
 // region VARIABLES
@@ -487,10 +674,24 @@ const dayLabel = computed(() => {
 })
 
 // Suchfeld
+const searchSelectRef = ref(null)
 const searchResults = ref([])
 const searchLoading = ref(false)
 const selectedFood = ref(null)
 const newGrams = ref(100)
+const searchQuery = ref('')
+
+// Zustands-Einschlussfilter (leer = alle anzeigen).
+const includedStates = ref([])
+
+// Laufende Suchanfrage: ältere Antworten dürfen neuere nicht überschreiben.
+let searchRequestId = 0
+
+// Optionale Eingabe "gewogen mit Knochen/Schale". Gerechnet wird immer
+// mit der essbaren Menge; die Rohmenge ist nur eine Herkunftsangabe.
+const weighedMode = ref(false)
+const weighedGrams = ref(0)
+const edibleShare = ref(100)
 
 // Einstellungen (Tagesziele) liegen in einem Dialog, damit die Seite
 // schlank bleibt.
@@ -526,6 +727,35 @@ const numberFormatter = new Intl.NumberFormat('de-DE', {
 // endregion
 
 // region COMPUTED
+/**
+ * Menge, mit der gerechnet wird. Im normalen Modus die eingegebene
+ * essbare Menge, im "gewogen"-Modus das Ergebnis aus Rohgewicht und
+ * essbarem Anteil.
+ */
+const effectiveGrams = computed(() => {
+  if (!weighedMode.value) {
+    return toNumber(newGrams.value)
+  }
+
+  const share = Math.min(100, toNumber(edibleShare.value))
+
+  return Math.round(toNumber(weighedGrams.value) * share / 100)
+})
+
+const hasStateFilter = computed(() => includedStates.value.length > 0)
+
+const emptySearchText = computed(() => {
+  if (searchQuery.value.trim() === '') {
+    return 'Noch keine Pins - pinne Lebensmittel mit dem Pin-Symbol.'
+  }
+
+  if (hasStateFilter.value) {
+    return 'Kein Treffer mit den aktiven Zustandsfiltern.'
+  }
+
+  return 'Kein Treffer'
+})
+
 const macros = computed(() => MACRO_DEFINITIONS.map(definition => {
   const percent = getPercent(
     totals[definition.key],
@@ -670,40 +900,213 @@ watch(selectedDateKey, async () => {
 
 // region FUNCTIONS
 /**
- * Sucht im Katalog-Index und befüllt die Auswahlliste.
+ * Sucht im Katalog-Index und befüllt die Auswahlliste. Eine leere
+ * Eingabe zeigt die Pins; ein einzelnes Zeichen wird ignoriert.
  */
 function onFilter(query, update) {
-  if (query.length < 2) {
+  searchQuery.value = query
+
+  runSearch(query).finally(update)
+}
+
+/**
+ * Führt eine Suche aus. Ältere Antworten werden verworfen, damit
+ * schnelles Tippen keine veralteten Treffer anzeigt.
+ */
+async function runSearch(query) {
+  const trimmed = query.trim()
+
+  if (trimmed.length === 1) {
     searchResults.value = []
-    update()
 
     return
   }
 
+  const requestId = ++searchRequestId
+
   searchLoading.value = true
 
-  store.searchFoods(query)
-    .then(results => {
-      searchResults.value = results.slice(0, 30)
+  try {
+    const results = await store.searchFoods(trimmed, {
+      includeBuckets: includedStates.value
     })
-    .finally(() => {
+
+    if (requestId === searchRequestId) {
+      searchResults.value = results.slice(0, 40)
+    }
+  } catch {
+    if (requestId === searchRequestId) {
+      searchResults.value = []
+    }
+  } finally {
+    if (requestId === searchRequestId) {
       searchLoading.value = false
-      update()
-    })
+    }
+  }
+}
+
+/**
+ * QSelect leert sein Eingabefeld beim Verlassen, wenn noch kein
+ * Lebensmittel ausgewählt wurde. Für den Ablauf "Suchbegriff eingeben ->
+ * Zustandsfilter anklicken -> Suchbegriff weiterverwenden" setzen wir den
+ * Text nach dem Reset wieder ein.
+ */
+function restoreSearchInput(query) {
+  if (!searchSelectRef.value || selectedFood.value || query.trim() === '') {
+    return
+  }
+
+  searchSelectRef.value.updateInputValue(query, true, true)
+}
+
+/**
+ * Liest den tatsächlich getippten Text direkt aus dem Feld. QSelect
+ * aktualisiert sein `filter`-Event erst nach dem Input-Debounce; beim
+ * schnellen Wegklicken wäre `searchQuery` sonst noch veraltet.
+ */
+function getSearchInputValue() {
+  const nativeInput = searchSelectRef.value?.$el?.querySelector('input')
+
+  return typeof nativeInput?.value === 'string'
+    ? nativeInput.value
+    : searchQuery.value
+}
+
+/**
+ * Der Reset von QSelect läuft in einem eigenen Focusout-Timer. Ein neuer
+ * Timer aus dem Blur-Handler läuft danach und stellt den Suchbegriff wieder
+ * her, ohne dass der Nutzer das Feld neu tippen muss.
+ */
+function onSearchBlur() {
+  if (selectedFood.value) {
+    return
+  }
+
+  const query = getSearchInputValue()
+
+  searchQuery.value = query
+
+  if (query.trim() === '') {
+    return
+  }
+
+  setTimeout(() => {
+    if (!selectedFood.value && searchQuery.value === query) {
+      restoreSearchInput(query)
+    }
+  }, 0)
+}
+
+/**
+ * Beim Fokussieren den Suchbegriff wiederherstellen und bei leerem Feld
+ * die Pins anzeigen.
+ */
+function onSearchFocus() {
+  if (searchQuery.value.trim() === '') {
+    runSearch('')
+
+    return
+  }
+
+  // QSelect öffnet beim Fokus direkt die Trefferliste. Der Text muss
+  // vorher wieder im Feld stehen, damit mit demselben Begriff gefiltert
+  // wird (inklusive der aktiven Zustandsfilter).
+  restoreSearchInput(searchQuery.value)
+}
+
+/**
+ * Blendet eine Zustandsgruppe ein/aus und sucht sofort neu.
+ *
+ * Einschlussfilter: Eine Auswahl zeigt NUR diese Gruppen; keine Auswahl
+ * zeigt alle. "ohne Angabe" muss also aktiv sein, damit Lebensmittel
+ * ohne Zustand sichtbar bleiben.
+ */
+function toggleStateFilter(bucket) {
+  const index = includedStates.value.indexOf(bucket)
+
+  if (index >= 0) {
+    includedStates.value.splice(index, 1)
+  } else {
+    includedStates.value.push(bucket)
+  }
+
+  runSearch(searchQuery.value)
+}
+
+function clearStateFilters() {
+  includedStates.value = []
+  runSearch(searchQuery.value)
+}
+
+function isStateIncluded(bucket) {
+  return includedStates.value.includes(bucket)
+}
+
+function stateColor(bucket) {
+  return STATE_BUCKET_COLORS[bucket] ?? 'grey-6'
+}
+
+/**
+ * Pinnt einen Suchtreffer an/ab und sortiert die Liste neu.
+ */
+function togglePin(food) {
+  store.togglePin(food.id)
+  runSearch(searchQuery.value)
+}
+
+/**
+ * Pin aus einer Tagebuchzeile heraus setzen/entfernen.
+ */
+function toggleEntryPin(entry) {
+  store.togglePin(entry.foodId)
+  runSearch(searchQuery.value)
+}
+
+/**
+ * Schaltet zwischen "essbare Menge" und "gewogen mit Knochen/Schale".
+ * Beim Ausschalten wird die zuletzt berechnete essbare Menge übernommen.
+ */
+function setWeighedMode(value) {
+  if (value) {
+    weighedGrams.value = toNumber(newGrams.value) || 100
+    edibleShare.value = 100
+  } else {
+    newGrams.value = effectiveGrams.value
+  }
+
+  weighedMode.value = value
 }
 
 /**
  * Legt das gewählte Lebensmittel mit der eingegebenen Menge an.
  */
 async function addSelectedFood() {
-  if (!selectedFood.value || newGrams.value <= 0) {
+  const grams = effectiveGrams.value
+
+  if (!selectedFood.value || grams <= 0) {
     return
   }
 
-  store.addEntry(selectedFood.value, newGrams.value, selectedDateKey.value)
+  const meta = weighedMode.value
+    ? {
+        weighedGrams: toNumber(weighedGrams.value),
+        edibleShare: toNumber(edibleShare.value)
+      }
+    : {}
+
+  store.addEntry(
+    selectedFood.value,
+    grams,
+    selectedDateKey.value,
+    meta
+  )
 
   selectedFood.value = null
+  searchQuery.value = ''
   newGrams.value = 100
+  weighedMode.value = false
+  weighedGrams.value = 0
+  edibleShare.value = 100
 
   await refreshTotals()
   syncGramsDraft()
@@ -728,6 +1131,7 @@ async function commitGrams(index) {
 
   store.updateEntry(selectedDateKey.value, index, value)
   await refreshTotals()
+  syncGramsDraft()
 }
 
 /**
@@ -796,6 +1200,20 @@ function entryName(foodId) {
 
 function entryGrams(index) {
   return entries.value[index]?.grams ?? 0
+}
+
+/**
+ * Herkunftsangabe für gewogene Einträge, z. B.
+ * "260 g gewogen · 60 % essbar". Leer, wenn keine Angabe vorliegt.
+ */
+function entryWeighedLabel(entry) {
+  if (!entry?.weighedGrams || !entry?.edibleShare || entry.edibleShare >= 100) {
+    return ''
+  }
+
+  return `${formatNumber(entry.weighedGrams)} g gewogen · ${
+    formatNumber(entry.edibleShare)
+  } % essbar`
 }
 
 /**
@@ -1027,6 +1445,29 @@ function formatNumber(value) {
 
 .search-field {
   max-width: 480px;
+}
+
+/*
+ * Quasar dimensioniert die Elemente standardmäßig unterschiedlich:
+ * dense q-input = 40px, normaler q-btn = 2.572em (36px),
+ * runder q-btn = 3em (42px). Für die Add-Zeile gleichen wir beide
+ * Buttons bewusst an die 40px der Inputs an.
+ */
+.q-btn.add-food-btn,
+.q-btn.add-food-settings-btn {
+  min-height: 40px;
+}
+
+.q-btn.add-food-settings-btn {
+  min-width: 40px;
+}
+
+.search-filter-label {
+  opacity: 0.6;
+}
+
+.search-hint {
+  opacity: 0.55;
 }
 
 .entries-empty {

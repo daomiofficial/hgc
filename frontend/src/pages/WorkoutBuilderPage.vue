@@ -1365,11 +1365,6 @@ function repetitionWidth(value) {
 </script>
 
 <style lang="scss">
-.toolbar-btn {
-  border: 0 !important;
-  box-shadow: none !important;
-}
-
 // SORT OPTIONS / FILTERS
 .filters {
   display: flex;

@@ -3,6 +3,12 @@ import { getGlobalLanguage } from '@/utils/browserUtils'
 
 export const navigationToolLinks = [
   {
+    title: 'The Real Life Game (Quest Log)',
+    caption: 'Your Gamified Personal Task Manager!',
+    link: '/rlg',
+    lang: getGlobalLanguage()
+  },
+  {
     title: 'Workout Builder',
     caption: 'Build Your Own Workout!',
     link: '/builder',
@@ -12,12 +18,6 @@ export const navigationToolLinks = [
     title: 'Video Library',
     caption: 'Your YouTube & Local Videos Library :)',
     link: '/video-library',
-    lang: getGlobalLanguage()
-  },
-  {
-    title: 'Quest Log (The Real Life Game)',
-    caption: 'Your Gamified Personal Task Manager!',
-    link: '/rlg',
     lang: getGlobalLanguage()
   },
   {

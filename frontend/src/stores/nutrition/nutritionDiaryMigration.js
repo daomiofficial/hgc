@@ -18,13 +18,19 @@
  * - 1 (Demo): { current: {...}, target: {...} } – noch kein Tagebuch.
  * - 2: days = { 'YYYY-MM-DD': [ { id: '<foodId>', grams } ] }
  * - 3: days = { 'YYYY-MM-DD': [ { id: '<uuid>', foodId, grams,
- *                                updatedAt?, updatedBy? } ] }
+ *                                weighedGrams?, edibleShare?,
+ *                                updatedAt?, updatedBy? } ] },
+ *      pins = { '<foodId>': Zeitstempel }
  *
  * Schema 3 trennt die Eintrags-Identität (`id`, UUID) von der
  * Lebensmittel-Referenz (`foodId`). Nötig für den Sync: der Dreier-Merge
  * identifiziert Array-Einträge über `id`. Im Schema 2 war `id` die
  * Lebensmittel-Kennung – zwei Einträge desselben Lebensmittels am selben
  * Tag hätten dieselbe `id` getragen und wären nicht unterscheidbar.
+ *
+ * `pins` kam ohne Schema-Sprung dazu (optional, Standard {}). Die
+ * Migration reicht die Map in JEDEM Zweig weiter – würde sie das nicht
+ * tun, gingen Pins beim Anheben still verloren.
  * -------------------------------------------------------------------------
  */
 
@@ -47,8 +53,8 @@ export const NUTRITION_SCHEMA_VERSION = 3
  *   Für einen deterministischen Lauf (z.B. wenn Daten UND Merge-Basis
  *   migriert werden und übereinstimmende Einträge dieselbe ID bekommen
  *   müssen) eine inhaltsabhängige Fabrik übergeben.
- * @returns {{schema: number, target: Object, days: Object, changed: boolean}}
- *   `changed` = true, wenn eine Migration nötig war.
+ * @returns {{schema: number, target: Object, days: Object, pins: Object,
+ *   changed: boolean}} `changed` = true, wenn eine Migration nötig war.
  */
 export function migrateDiary(saved, idFactory = createId) {
   // Kein Stand oder kein Objekt: leeres Tagebuch.
@@ -57,11 +63,13 @@ export function migrateDiary(saved, idFactory = createId) {
       schema: NUTRITION_SCHEMA_VERSION,
       target: {},
       days: {},
+      pins: {},
       changed: saved !== null && saved !== undefined
     }
   }
 
   const target = saved.target ?? {}
+  const pins = normalizePins(saved.pins)
   const schema = Number.isInteger(saved.schema) ? saved.schema : 1
 
   if (schema === NUTRITION_SCHEMA_VERSION) {
@@ -69,6 +77,7 @@ export function migrateDiary(saved, idFactory = createId) {
       schema,
       target,
       days: saved.days ?? {},
+      pins,
       changed: false
     }
   }
@@ -79,6 +88,7 @@ export function migrateDiary(saved, idFactory = createId) {
       schema: NUTRITION_SCHEMA_VERSION,
       target,
       days: {},
+      pins,
       changed: true
     }
   }
@@ -96,11 +106,19 @@ export function migrateDiary(saved, idFactory = createId) {
         return null
       }
 
-      return {
+      const migrated = {
         id: idFactory(entry, dateKey, index),
         foodId,
         grams: Number(entry?.grams) || 0
       }
+
+      // Optionale Felder erhalten, falls ein Zwischenstand sie schon hat.
+      copyOptionalNumber(migrated, entry, 'weighedGrams')
+      copyOptionalNumber(migrated, entry, 'edibleShare')
+      copyOptionalNumber(migrated, entry, 'updatedAt')
+      copyOptionalString(migrated, entry, 'updatedBy')
+
+      return migrated
     }).filter(entry => entry !== null)
   }
 
@@ -108,8 +126,68 @@ export function migrateDiary(saved, idFactory = createId) {
     schema: NUTRITION_SCHEMA_VERSION,
     target,
     days,
+    pins,
     changed: true
   }
+}
+
+/**
+ * Übernimmt eine optionale positive Zahl, wenn sie gültig ist.
+ *
+ * @param {Object} target
+ * @param {Object} source
+ * @param {string} key
+ */
+function copyOptionalNumber(target, source, key) {
+  const value = Number(source?.[key])
+
+  if (Number.isFinite(value) && value > 0) {
+    target[key] = value
+  }
+}
+
+/**
+ * Übernimmt eine optionale nicht-leere Zeichenkette.
+ *
+ * @param {Object} target
+ * @param {Object} source
+ * @param {string} key
+ */
+function copyOptionalString(target, source, key) {
+  const value = source?.[key]
+
+  if (typeof value === 'string' && value.length > 0) {
+    target[key] = value
+  }
+}
+
+/**
+ * Macht aus einem beliebigen Wert eine saubere Pin-Map.
+ * Nur foodId -> positiver Zeitstempel; alles andere wird verworfen.
+ *
+ * @param {unknown} source
+ * @returns {Object<string, number>}
+ */
+function normalizePins(source) {
+  if (
+    source === null ||
+    typeof source !== 'object' ||
+    Array.isArray(source)
+  ) {
+    return {}
+  }
+
+  const pins = {}
+
+  for (const [foodId, value] of Object.entries(source)) {
+    const timestamp = Number(value)
+
+    if (foodId.length > 0 && Number.isFinite(timestamp) && timestamp > 0) {
+      pins[foodId] = timestamp
+    }
+  }
+
+  return pins
 }
 
 /**

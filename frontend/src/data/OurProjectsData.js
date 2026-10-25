@@ -1,51 +1,46 @@
 // import { i18n } from '@/boot/i18n'
 
 export const ourProjectsData = [
-  // {
-  //   name: i18n.global.t('global.label.general'),
-  //   info: 'The main projects of the HGC, led by multiple people in the club. Read more on: about us...',
-  //   img: '../hgc_logo_cut.png',
-  //   textColor: 'linear-gradient(90deg, #7A4700, brown);',
-  //   borderColor: 'brown;',
-  //   content: [
-  //     {
-  //       title: 'Human Growth Club - Discord Server',
-  //       description: 'Our discord server for helping each other grow!',
-  //       link: 'https://discord.gg/JAwt3BH7gS'
-  //     }
-  //   ]
-  // },
   {
     name: 'HGC Lifestyle Tools',
     info: 'Tools written by Daomi for externalizing your self coaching to different tools',
     img: '../hgc_logo_cut.png',
     textColor: 'linear-gradient(0deg, #048, #0FF);',
     borderColor: '#0DA;',
+    headerInfo: 'All lifestyle tools listed here store their data only in your browser cache. ' +
+      'Clearing your browser data can delete them. You can create a full backup in the settings.',
     content: [
       {
-        title: 'Workout Builder (runs in Cache)',
-        description: 'Your mobile workout coach - build your own workout from YouTube & local videos!',
-        link: '/builder'
-      },
-      {
-        title: 'Video Library (runs in Cache)',
-        description: 'Your mobile video library - everything in one place!',
-        link: '/video-library'
-      },
-      {
-        title: 'Quest Log (The Real Life Game) (runs in Cache)',
+        title: 'The Real Life Game (Task Manager)',
         description: 'Track your quests & To-Dos',
         link: '/rlg'
       },
       {
-        title: 'Statistics (Demo - runs in Cache)',
+        title: 'Workout Builder',
+        description: 'Your mobile workout coach - build your own workout from YouTube & local videos!',
+        link: '/builder'
+      },
+      {
+        title: 'Video Library',
+        description: 'Your mobile video library - everything in one place!',
+        link: '/video-library'
+      },
+      {
+        title: 'Statistics',
         description: 'Track your progress!',
         link: '/statistics'
       },
       {
-        title: 'Skill-Tree (Demo - static data)',
+        title: 'Skill-Tree',
         description: 'Check your skills - in real life!',
-        link: '/skill-tree'
+        link: '/skill-tree',
+        demo: true
+      },
+      {
+        title: 'Nutrient-Tracker',
+        description: 'Track your nutrition!',
+        link: '/nutrition',
+        demo: true
       },
     ]
   },
@@ -141,32 +136,42 @@ export const ourProjectsDataDE = [
     img: '../hgc_logo_cut.png',
     textColor: 'linear-gradient(0deg, #048, #0FF);',
     borderColor: '#0DA;',
+    headerInfo: 'Alle hier aufgeführten Lifestyle-Tools speichern ihre Daten nur lokal im Browser-Cache. ' +
+      'Beim Löschen der Browserdaten können diese verloren gehen. ' +
+      'Ein Vollbackup lässt sich in den Einstellungen vornehmen.',
     content: [
       {
-        title: 'Workout Builder (Speichert im Cache)',
-        description: 'Dein mobiler Workout Coach - Baue deine eigenen Workouts aus YouTube & lokalen Videos!',
-        link: '/builder'
-      },
-      {
-        title: 'Video Bibliothek (Speichert im Cache)',
-        description: 'Deine mobile Video Bibliothek - Alles an einem Ort!',
-        link: '/video-library'
-      },
-      {
-        title: 'Quest Log (The Real Life Game) (Speichert im Cache)',
+        title: 'The Real Life Game (Task Manager)',
         description: 'Schreibe deine Aufgaben auf und tracke deine To-Dos',
         link: '/rlg'
       },
       {
-        title: 'Workout Statistik (Demo - Speichert im Cache)',
+        title: 'Workout Builder',
+        description: 'Dein mobiler Workout Coach - Baue deine eigenen Workouts aus YouTube & lokalen Videos!',
+        link: '/builder'
+      },
+      {
+        title: 'Video Bibliothek',
+        description: 'Deine mobile Video Bibliothek - Alles an einem Ort!',
+        link: '/video-library'
+      },
+      {
+        title: 'Statistics',
         description: 'Verfolge deinen Fortschritt!',
         link: '/statistics'
       },
       {
-        title: 'Skill-Tree (Demo - Statische Daten)',
+        title: 'Skill-Tree',
         description: 'Schau dir deine Fähigkeiten an - in Echt!',
-        link: '/skill-tree'
-      }
+        link: '/skill-tree',
+        demo: true
+      },
+      {
+        title: 'Nutrient-Tracker',
+        description: 'Verfolge deine Ernährung!',
+        link: '/nutrition',
+        demo: true
+      },
     ]
   },
   {

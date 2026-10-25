@@ -2,8 +2,6 @@
   <q-page>
     <wrapper-card>
       <wrapper-header :title="$t('global.title.theHgcProjects')"/>
-
-      <!-- list of members -->
       <q-card-section class="q-gutter-sm">
         <div v-for="member in projectsData" :key="member.name" class="row">
           <!-- member img -->
@@ -22,17 +20,34 @@
           <!-- member info -->
           <div class="col q-ml-md">
             <q-card flat bordered>
-              <q-expansion-item
-                dense hide-expand-icon default-opened
-                :header-style="
-                    'background:' + member.textColor + ';'
-                    + '-webkit-background-clip: text;'
-                    + '-webkit-text-fill-color: transparent;'"
-              >
+              <q-expansion-item dense hide-expand-icon default-opened>
                 <!-- Expansion Item: Header -->
                 <template v-slot:header>
-                  <div class="text-center full-width q-py-sm text-h5">
-                    {{ member.name }}
+                  <div class="full-width row items-center no-wrap q-py-sm">
+                    <!-- left spacer keeps the title centered -->
+                    <div style="width: 40px; flex: 0 0 40px;"/>
+
+                    <div class="col text-h5 text-center" :style="textGradientStyle(member.textColor)">
+                      {{ member.name }}
+                    </div>
+
+                    <!-- optional info button, right aligned -->
+                    <div class="row justify-end items-center" style="width: 40px; flex: 0 0 40px;">
+                      <q-btn
+                        v-if="member.headerInfo"
+                        flat
+                        round
+                        dense
+                        class="toolbar-btn"
+                        color="primary"
+                        icon="mdi-help-circle-outline"
+                        @click.stop
+                      >
+                        <q-tooltip anchor="top middle" self="bottom middle" :delay="200">
+                          <div style="max-width: 280px;">{{ member.headerInfo }}</div>
+                        </q-tooltip>
+                      </q-btn>
+                    </div>
                   </div>
                 </template>
 
@@ -53,15 +68,16 @@
                       :href="isExternalLink(item.link) ? item.link : undefined"
                       :target="isExternalLink(item.link) ? '_blank' : undefined"
                     >
-                      <div
-                        class="text-h6"
-                        style="
-                            background: linear-gradient(black, black);
-                            -webkit-background-clip: text;
-                            -webkit-text-fill-color: transparent;"
-                        :style="'background:' + member.textColor"
-                      >
-                        {{ item.title }}
+                      <div class="text-h6 row items-center no-wrap">
+                        <span :style="textGradientStyle(member.textColor)">{{ item.title }}</span>
+                        <q-badge
+                          v-if="item.demo"
+                          floating
+                          color="orange"
+                          text-color="black"
+                          label="Demo"
+                          class="q-ml-sm"
+                        />
                       </div>
                       <q-tooltip v-if="item.description">{{ item.description }}</q-tooltip>
                     </q-btn>
@@ -143,6 +159,20 @@ function showPersonInfoDialog (member) {
 
 function isExternalLink(link) {
   return link.startsWith('http://') || link.startsWith('https://')
+}
+
+/**
+ * Returns the style object for the gradient text used for member titles.
+ * The color values in OurProjectsData end with a semicolon (they were written
+ * for inline style strings), so strip it before using them as a property value.
+ */
+function textGradientStyle (color) {
+  return {
+    background: color.replace(/;\s*$/, ''),
+    '-webkit-background-clip': 'text',
+    '-webkit-text-fill-color': 'transparent',
+    'background-clip': 'text'
+  }
 }
 
 // function test () {

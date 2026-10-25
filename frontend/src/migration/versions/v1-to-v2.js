@@ -26,7 +26,14 @@
  * Felder:
  * - `id`      eigene UUID des Eintrags (Merge-Schlüssel)
  * - `foodId`  Verweis auf das Katalog-Lebensmittel
- * - `grams`   Menge
+ * - `grams`   Menge (essbar)
+ *
+ * Optionale Felder (`weighedGrams`, `edibleShare`, `updatedAt`,
+ * `updatedBy`) bleiben erhalten, falls ein Zwischenstand sie schon trägt.
+ *
+ * `pins` (foodId -> Zeitstempel) kam ohne Schema-Sprung dazu und wird
+ * hier unverändert durchgereicht. Würde die Migration es nicht in ihr
+ * Ergebnis aufnehmen, gingen Pins beim Anheben verloren.
  *
  * Der context liefert `now` und `deviceId` – beides wird hier NICHT
  * gestempelt: das Schema-Anheben ist keine Nutzeränderung, also bleiben
@@ -139,6 +146,7 @@ function migrateStoreData(key, data, idFactory) {
     return {
       schema: migrated.schema,
       target: migrated.target,
+      pins: migrated.pins,
       days: migrated.days
     }
   }

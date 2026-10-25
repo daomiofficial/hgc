@@ -72,6 +72,12 @@
               Skill-Tree
             </q-item-section>
           </q-item>
+
+          <q-item clickable v-close-popup to="/nutrition">
+            <q-item-section>
+              Nutrient-Tracker
+            </q-item-section>
+          </q-item>
         </q-list>
       </q-btn-dropdown>
 
