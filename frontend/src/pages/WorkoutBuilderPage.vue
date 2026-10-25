@@ -301,6 +301,21 @@
                           Track video
                         </q-item-section>
                       </q-item>
+
+                      <q-item
+                        v-if="!enableDrag"
+                        clickable
+                        v-close-popup
+                        @click.stop="deleteEntry(element)"
+                      >
+                        <q-item-section avatar>
+                          <q-icon name="delete"/>
+                        </q-item-section>
+
+                        <q-item-section>
+                          Delete video
+                        </q-item-section>
+                      </q-item>
                     </q-list>
                   </q-menu>
                 </q-btn>

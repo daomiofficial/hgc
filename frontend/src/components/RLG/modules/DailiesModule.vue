@@ -78,9 +78,22 @@
             <q-td
               key="name"
               :props="props"
-              style="width: 100%; padding: 10px"
+              style="width: 100%; padding: 0 10px"
             >
-              {{ props.row.name }}
+              <div
+                class="daily-name"
+                :class="{ 'daily-name--wrap': isTitleLong(props.row.name) }"
+              >
+                {{ props.row.name }}
+                <q-tooltip :delay="500" :offset="[0,5]">{{ props.row.name }}</q-tooltip>
+              </div>
+
+              <div
+                v-if="props.row.description"
+                class="daily-description text-grey-7"
+              >
+                {{ props.row.description }}
+              </div>
             </q-td>
 
             <!-- SECTION: Daily Quest Weekdays -->
@@ -100,7 +113,7 @@
             >
               <div v-if="props.row.valueInputActive" class="inputFieldContainer">
                 <q-input
-                  :model-value="props.row.values?.[day.dateString] ?? '-'"
+                  :model-value="formatDailyValue(props.row, day.dateString)"
                   dense
                   readonly
                   borderless
@@ -113,6 +126,7 @@
                   <CounterPopup
                     :value="props.row.values?.[day.dateString]"
                     :steps="[10, 100]"
+                    :min="0"
                     @update:value="value => setQuestValue(props.row, day.dateString, value)"
                   />
                 </q-input>
@@ -302,6 +316,23 @@
           </q-card>
         </VueDraggable>
       </q-card-section>
+
+      <!-- SECTION: UI -->
+      <q-separator/>
+
+      <q-card-section>
+        <div class="h-4 q-mb-sm">{{ $t('RLG.settings.title.UI') }}</div>
+
+        <!-- Field: Titel-Länge ab der umgebrochen wird -->
+        <q-input
+          outlined dense
+          type="number"
+          min="1"
+          :label="$t('RLG.dailies.titleWrapLength')"
+          :hint="$t('RLG.dailies.titleWrapLengthHint')"
+          v-model.number="titleWrapLength"
+        />
+      </q-card-section>
     </q-card>
   </q-dialog>
 </template>
@@ -362,6 +393,24 @@ const valueTypeExists = computed(() =>
 )
 
 const currentDayBGColor = '#FFF1'
+
+// Ab dieser Zeichenzahl bricht ein Titel in eine zweite Zeile um.
+// Wird pro Dailys-Modul in data[0] gespeichert (dort, wo auch die
+// Reihenfolge der Dailys liegt) und vom Deep-Watch automatisch gesichert.
+const DEFAULT_TITLE_WRAP_LENGTH = 30
+
+const titleWrapLength = computed({
+  get: () => Number(modelData.value.titleWrapLength) || DEFAULT_TITLE_WRAP_LENGTH,
+  set: (value) => {
+    const length = Number(value)
+
+    if (!Number.isFinite(length) || length < 1) {
+      return
+    }
+
+    modelData.value.titleWrapLength = Math.min(length, 500)
+  }
+})
 
 // Today's local date in YYYY-MM-DD format
 const todayDateKey = getLocalDateKey(new Date())
@@ -739,6 +788,25 @@ function reloadListContainer() {
 }
 
 /**
+ * Anzeige eines Tageswerts: 0 (oder noch kein Eintrag) wird als "-" gezeigt.
+ * Der gespeicherte Wert bleibt unverändert (0), es ändert sich nur die Anzeige.
+ */
+function formatDailyValue(quest, date) {
+  const value = Number(quest.values?.[date]) || 0
+
+  return value > 0 ? value : '-'
+}
+
+/**
+ * Titel bleiben einzeilig, bis sie die eingestellte Zeichenzahl überschreiten.
+ * @param name Titel des Dailies
+ * @returns {boolean} true, wenn der Titel umbrechen darf
+ */
+function isTitleLong(name) {
+  return String(name ?? '').length > titleWrapLength.value
+}
+
+/**
  * Einfärbung des Value bei valueInputActive von dailies
  * @param quest
  * @param date
@@ -827,6 +895,38 @@ function getQuestRowIndex(quest) {
   font-size: 0.85rem;
   font-weight: 600;
   opacity: 1;
+}
+
+// Name & Description in der ersten Spalte
+// Quasar setzt bei fehlendem `wrap-cells` nowrap auf alle Tabellenzellen
+// (q-table--no-wrap); das wird vererbt. Der Titel bleibt darum standardmäßig
+// einzeilig und bricht erst ab der eingestellten Zeichenzahl um
+// (Klasse .daily-name--wrap, max. 2 Zeilen) – sonst würde er die Spalte
+// aufblähen. overflow-wrap: anywhere erlaubt zusätzlich Umbrüche in langen
+// Wörtern/Links, damit nichts aus der Karte hinausläuft.
+.daily-name,
+.daily-description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+
+.daily-name {
+  line-height: 1.3;
+}
+
+.daily-name--wrap {
+  white-space: normal;
+}
+
+.daily-description {
+  white-space: normal;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  margin-top: 1px;
 }
 
 // daily goals reached highlight

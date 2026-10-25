@@ -2,7 +2,9 @@
   "RLG": {
     "dailies": {
       "valueInputActive": "Werteeingabe aktivieren",
-      "valueInputType": "Typ"
+      "valueInputType": "Typ",
+      "titleWrapLength": "Titel umbrechen ab (Zeichen)",
+      "titleWrapLengthHint": "Längere Titel brechen in eine zweite Zeile um."
     },
     "pagebuilder": {
       "addmodule": {

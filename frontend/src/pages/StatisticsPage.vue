@@ -192,7 +192,7 @@
                           class="library-btn"
                           icon="remove"
                           :disable="entry.count <= 1"
-                          @click="decreaseCount(day.date, entry.id)"
+                          @click.stop="decreaseCount(day.date, entry.id)"
                         >
                           <q-tooltip>
                             Remove one
@@ -204,7 +204,7 @@
                           dense
                           class="library-btn"
                           icon="add"
-                          @click="increaseCount(day.date, entry.id)"
+                          @click.stop="increaseCount(day.date, entry.id)"
                         >
                           <q-tooltip>
                             Add one
@@ -216,7 +216,7 @@
                           dense
                           class="library-btn"
                           icon="delete"
-                          @click="deleteEntry(day.date, entry.id)"
+                          @click.stop="deleteEntry(day.date, entry.id)"
                         >
                           <q-tooltip>
                             Delete entry
@@ -546,7 +546,7 @@
                         dense
                         class="library-btn"
                         icon="delete"
-                        @click="storeQuestStatistics.deleteEntry(day.date, entry.id)"
+                        @click.stop="storeQuestStatistics.deleteEntry(day.date, entry.id)"
                       >
                         <q-tooltip>
                           Delete entry

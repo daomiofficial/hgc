@@ -70,6 +70,11 @@ const props = defineProps({
   steps: {
     type: Array,
     default: () => [5] // +-1 ist immer aktiviert, +-5 ist default gesetzt
+  },
+  // Untere Grenze des Wertes (null = keine Grenze)
+  min: {
+    type: Number,
+    default: null
   }
 })
 
@@ -101,6 +106,12 @@ watch(() => props.value, () => {
  * Watch localValue and update to parent
  */
 watch(() => localValue.value, () => {
+  // Untere Grenze beachten, damit der Zähler nicht ins Negative läuft
+  if (props.min !== null && localValue.value < props.min) {
+    localValue.value = props.min
+    return
+  }
+
   emit('update:value', localValue.value)
 })
 

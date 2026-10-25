@@ -10,6 +10,8 @@
     @mouseleave="handlePlayerLeave"
     @mousemove="handleUserInteraction"
     @pointerdown="handleUserInteraction"
+    @touchstart="handleUserInteraction"
+    @click="handleUserInteraction"
   >
     <!-- YOUTUBE -->
     <div
@@ -31,6 +33,8 @@
       @pause="handleLocalVideoPause"
       @timeupdate="handleLocalVideoProgress"
       @ended="handleVideoEnded"
+      @click="handleVideoClick"
+      @touchend="handleVideoTouchEnd"
     />
 
     <!-- LOADING -->
@@ -1004,6 +1008,16 @@ function handleUserInteraction() {
   if (isPlaying.value) {
     scheduleControlsHide()
   }
+}
+
+function handleVideoClick() {
+  // Let native controls handle their own clicks, but also show our overlay
+  handleUserInteraction()
+  // Don't prevent default - let native controls work
+}
+
+function handleVideoTouchEnd() {
+  handleUserInteraction()
 }
 
 // Shows the fullscreen button when the mouse enters the player.

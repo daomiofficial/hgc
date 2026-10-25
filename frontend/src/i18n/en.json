@@ -2,7 +2,9 @@
   "RLG": {
     "dailies": {
       "valueInputActive": "Enable value input",
-      "valueInputType": "Type"
+      "valueInputType": "Type",
+      "titleWrapLength": "Wrap title after (characters)",
+      "titleWrapLengthHint": "Longer titles break into a second line."
     },
     "pagebuilder": {
       "addmodule": {
