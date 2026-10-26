@@ -39,7 +39,7 @@
       <button
         type="button"
         class="skill-tree-toolbar__action skill-tree-toolbar__action--layout"
-        @click="layoutNodes"
+        @click="showLayoutConfirm = true"
       >
         <span class="skill-tree-toolbar__label">
           ✨ Layout
@@ -682,6 +682,25 @@
       />
     </q-dialog>
 
+    <!-- LAYOUT CONFIRMATION -->
+    <ConfirmDialog
+      :visible="showLayoutConfirm"
+      @update:visible="showLayoutConfirm = false"
+      @onCloseEvent="showLayoutConfirm = false"
+      @onOkEvent="confirmLayout"
+    >
+      <div class="q-pa-md" style="max-width: 360px">
+        <div class="text-subtitle1 text-weight-bold q-mb-sm">
+          Skilltree automatisch layouten?
+        </div>
+
+        <div>
+          Alle Nodes werden neu angeordnet. Manuell verschobene Positionen
+          gehen dabei verloren.
+        </div>
+      </div>
+    </ConfirmDialog>
+
   </div>
 </template>
 
@@ -696,6 +715,7 @@ import SkillNode from '@/components/skilltree/SkillNode.vue'
 import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
 import SkillEdge from '@/components/skilltree/SkillEdge.vue'
 import SkillContentSettings from '@/components/skilltree/SkillContentSettings.vue'
+import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import VideoThumbnail from '@/components/VideoThumbnail.vue'
 
@@ -827,6 +847,7 @@ const skillTreeDesigns = {
 }
 
 const showSettings = ref(false)
+const showLayoutConfirm = ref(false)
 
 // DETAIL PANEL
 const selectedNode = ref(null)
@@ -1326,6 +1347,11 @@ function changeMastery(amount) {
 // endregion
 
 // region LAYOUT
+
+function confirmLayout() {
+  showLayoutConfirm.value = false
+  layoutNodes()
+}
 
 function layoutNodes() {
   const graph = new dagre.graphlib.Graph()

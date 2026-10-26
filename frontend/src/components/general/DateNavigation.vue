@@ -1,4 +1,3 @@
-```vue
 <!--
   Component: DateNavigation.vue
   Description: Reusable date navigation for weeks, months and years.
@@ -43,11 +42,26 @@
       icon="chevron_right"
       @click="changeStep(1)"
     />
+
+    <!-- Jump to today -->
+    <q-btn
+      v-if="showToday && !isCurrentPeriod"
+      flat
+      dense
+      round
+      class="toolbar-btn today-btn"
+      icon="my_location"
+      @click="goToToday"
+    >
+      <q-tooltip>Heute</q-tooltip>
+    </q-btn>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+
+import { getLocalDateKey } from '@/utils/dateUtils'
 
 const props = defineProps({
   modelValue: {
@@ -60,6 +74,11 @@ const props = defineProps({
     type: String,
     default: 'week',
     validator: value => ['week', 'day'].includes(value)
+  },
+  // Zeigt einen "Heute"-Button, sobald ein anderer Zeitraum gewählt ist.
+  showToday: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -68,6 +87,16 @@ const emit = defineEmits(['update:modelValue'])
 const isDayMode = computed(() => props.mode === 'day')
 
 const weekStart = computed(() => getWeekStart(props.modelValue))
+
+const isCurrentPeriod = computed(() => {
+  if (isDayMode.value) {
+    return getLocalDateKey(props.modelValue) ===
+      getLocalDateKey(new Date())
+  }
+
+  return getLocalDateKey(weekStart.value) ===
+    getLocalDateKey(getWeekStart(new Date()))
+})
 
 /**
  * Überschrift im Tagesmodus: "Heute", "Morgen", "Gestern" – sonst das
@@ -105,6 +134,13 @@ function changeStep(amount) {
   }
 
   emit('update:modelValue', date)
+}
+
+/**
+ * Springt zurück in den aktuellen Tag bzw. die aktuelle Woche.
+ */
+function goToToday() {
+  emit('update:modelValue', new Date())
 }
 
 /**
@@ -180,5 +216,9 @@ function getCalendarWeek(date) {
   display: flex;
   align-items: center;
 }
+
+.today-btn {
+  position: absolute;
+  left: calc(100% + 4px);
+}
 </style>
-```

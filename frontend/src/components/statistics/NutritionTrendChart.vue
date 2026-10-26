@@ -1,5 +1,8 @@
 <template>
-  <div class="nutrition-chart">
+  <div
+    ref="chartRef"
+    class="nutrition-chart"
+  >
     <!-- LEGEND -->
     <div class="legend">
       <div
@@ -53,13 +56,27 @@
         class="target-line"
       />
 
-      <!-- One line per series -->
+      <!-- One line per series; calories is drawn last so it stays on top. -->
       <path
-        v-for="series in activeSeries"
+        v-for="series in orderedSeries"
         :key="series.key"
         :d="linePath(series)"
-        class="trend-line"
+        :class="['trend-line', {'trend-line--main': series.key === 'calories'}]"
         :style="{ stroke: series.color }"
+      />
+
+      <!-- Hover-Bereiche: ein Streifen pro Tag -->
+      <rect
+        v-for="point in chartPoints"
+        :key="`hit-${point.date}`"
+        :x="xScale(point.date) - hoverBandWidth / 2"
+        :y="margin.top"
+        :width="hoverBandWidth"
+        :height="chartHeight - margin.top"
+        class="hover-target"
+        @mouseenter="showTooltip($event, point.label, tooltipItems(point))"
+        @mousemove="moveTooltip"
+        @mouseleave="hideTooltip"
       />
 
       <!-- X labels -->
@@ -74,12 +91,23 @@
         {{ point.label }}
       </text>
     </svg>
+
+    <ChartTooltip
+      v-if="tooltip"
+      :x="tooltip.x"
+      :y="tooltip.y"
+      :title="tooltip.title"
+      :items="tooltip.items"
+    />
   </div>
 </template>
 
 <script setup>
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
 import {scalePoint, scaleLinear, max, ticks, line} from 'd3'
+
+import ChartTooltip from './ChartTooltip.vue'
+import {useChartTooltip} from '@/composables/useChartTooltip'
 
 const props = defineProps({
   // [{ date, label, calories, carbs, protein, fat }] – absolute Werte.
@@ -111,7 +139,45 @@ const margin = {
 
 const chartHeight = height - margin.bottom
 
+const chartRef = ref(null)
+
+const {
+  tooltip,
+  showTooltip,
+  moveTooltip,
+  hideTooltip
+} = useChartTooltip(chartRef, { margin: 100 })
+
+const numberFormatter = new Intl.NumberFormat('de-DE', {
+  maximumFractionDigits: 0
+})
+
+// Kurzlabels wie in der Tagesliste unter dem Chart.
+const SERIES_SHORT_LABELS = {
+  calories: 'Kalorien',
+  carbs: 'KH',
+  protein: 'P',
+  fat: 'F'
+}
+
 const activeSeries = computed(() => props.series)
+
+/**
+ * Kalorien zuletzt zeichnen, damit die Hauptlinie über den Makros liegt.
+ */
+const orderedSeries = computed(() => {
+  const macroSeries = props.series.filter(
+    item => item.key !== 'calories'
+  )
+
+  const caloriesSeries = props.series.find(
+    item => item.key === 'calories'
+  )
+
+  return caloriesSeries
+    ? [...macroSeries, caloriesSeries]
+    : macroSeries
+})
 
 /**
  * Jeder Tag wird als Prozent des Tagesziels dargestellt. So lassen sich
@@ -122,6 +188,7 @@ const chartPoints = computed(() => (
   props.days.map(day => ({
     date: day.date,
     label: day.label,
+    raw: day,
     values: Object.fromEntries(
       props.series.map(series => [
         series.key,
@@ -150,6 +217,8 @@ const xScale = computed(() => (
     .range([margin.left + 8, width - margin.right - 8])
 ))
 
+const hoverBandWidth = computed(() => xScale.value.step())
+
 const yScale = computed(() => (
   scaleLinear()
     .domain([0, yMax.value])
@@ -166,6 +235,16 @@ function linePath(series) {
   return createLine(chartPoints.value) ?? ''
 }
 
+function tooltipItems(point) {
+  return props.series.map(series => ({
+    label: SERIES_SHORT_LABELS[series.key] ?? series.label,
+    value: `${numberFormatter.format(
+      Number(point.raw[series.key]) || 0
+    )} ${series.suffix}`,
+    color: series.color
+  }))
+}
+
 function percentOfTarget(value, target) {
   const targetValue = Number(target)
 
@@ -179,6 +258,7 @@ function percentOfTarget(value, target) {
 
 <style scoped>
 .nutrition-chart {
+  position: relative;
   width: 100%;
   min-width: 0;
 }
@@ -233,5 +313,14 @@ function percentOfTarget(value, target) {
   stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.trend-line--main {
+  stroke-width: 4;
+}
+
+.hover-target {
+  fill: transparent;
+  pointer-events: all;
 }
 </style>

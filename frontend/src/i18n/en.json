@@ -3,8 +3,9 @@
     "dailies": {
       "valueInputActive": "Enable value input",
       "valueInputType": "Type",
-      "titleWrapLength": "Wrap title after (characters)",
-      "titleWrapLengthHint": "Longer titles break into a second line."
+      "titleWrapLength": "Title length (characters)",
+      "titleWrapLengthHint": "Longer titles are cut off with ….",
+      "showDescription": "Show description"
     },
     "pagebuilder": {
       "addmodule": {

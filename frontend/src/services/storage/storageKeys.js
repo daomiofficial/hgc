@@ -30,6 +30,7 @@ export const STORAGE_KEYS = {
   workoutBuilder: 'hgc-workout-builder',
   workoutStatistics: 'hgc-workout-statistics',
   nutrition: 'hgc-nutrition',
+  statisticsUi: 'hgc-statistics-ui',
   // V0.5: gerätespezifische Sync-Einstellungen (Backup-Wahl)
   syncSettings: 'hgc-sync-settings'
 }

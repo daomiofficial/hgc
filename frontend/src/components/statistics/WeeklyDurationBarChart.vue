@@ -1,209 +1,76 @@
 <template>
-  <div class="weekly-chart">
-    <div class="text-subtitle2 q-mb-xs">
-      {{ weekLabel }}
-    </div>
-
-    <div class="text-caption text-grey q-mb-sm">
-      Gesamt: {{ formatMinutes(week.totalDuration) }}
-    </div>
-
-    <svg
-      class="chart-svg"
-      viewBox="0 0 640 250"
-      role="img"
-      :aria-label="`Trainingsdauer pro Tag für ${weekLabel}`"
-    >
-      <g
-        v-for="tick in yTicks"
-        :key="tick"
-      >
-        <line
-          :x1="margin.left"
-          :x2="width - margin.right"
-          :y1="yScale(tick)"
-          :y2="yScale(tick)"
-          class="grid-line"
-        />
-
-        <text
-          :x="margin.left - 10"
-          :y="yScale(tick) + 4"
-          text-anchor="end"
-          class="axis-label"
-        >
-          {{ tick }}
-        </text>
-      </g>
-
-      <g
-        v-for="day in chartDays"
-        :key="day.date"
-      >
-        <rect
-          :x="xScale(day.label)"
-          :y="yScale(day.minutes)"
-          :width="xScale.bandwidth()"
-          :height="Math.max(0, chartHeight - yScale(day.minutes))"
-          rx="3"
-          class="bar"
-        >
-          <title>
-            {{ day.label }}: {{ formatMinutes(day.seconds) }}
-          </title>
-        </rect>
-
-        <text
-          :x="xScale(day.label) + xScale.bandwidth() / 2"
-          :y="chartHeight + 24"
-          text-anchor="middle"
-          class="axis-label"
-        >
-          {{ day.label }}
-        </text>
-      </g>
-    </svg>
-  </div>
+  <WeeklyBarChart
+    :week="chartWeek"
+    :series="categorySeries"
+    :summary="summary"
+    :format-value="formatMinutes"
+    aria-label="Trainingsdauer pro Tag"
+  />
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { scaleBand, scaleLinear, max, ticks } from 'd3'
+
+import WeeklyBarChart from './WeeklyBarChart.vue'
 
 const props = defineProps({
   week: {
     type: Object,
     required: true
+  },
+  // Optional: Kategorien für gestapelte Balken.
+  categorySeries: {
+    type: Array,
+    default: null
   }
 })
 
-const width = 640
-const height = 250
+const hasCategories = computed(() => (
+  Array.isArray(props.categorySeries) && props.categorySeries.length > 0
+))
 
-const margin = {
-  top: 12,
-  right: 16,
-  bottom: 36,
-  left: 52
-}
-
-const chartHeight = height - margin.bottom
-
-const weekdayFormatter = new Intl.DateTimeFormat('de-DE', {
-  weekday: 'short',
-  timeZone: 'UTC'
-})
-
-const chartDays = computed(() => {
-  const existingDays = new Map(
-    (props.week.days ?? []).map(day => [day.date, day])
-  )
-
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(`${props.week.startDate}T12:00:00Z`)
-    date.setUTCDate(date.getUTCDate() + index)
-
-    const dateKey = date.toISOString().slice(0, 10)
-    const day = existingDays.get(dateKey)
-    const seconds = Number(day?.totalDuration) || 0
+/**
+ * Die Basischarts rechnen in Minuten. Die Workout-Statistik speichert
+ * Dauern in Sekunden, daher hier umrechnen.
+ */
+const chartWeek = computed(() => ({
+  startDate: props.week.startDate,
+  endDate: props.week.endDate,
+  days: (props.week.days ?? []).map(day => {
+    if (!hasCategories.value) {
+      return {
+        date: day.date,
+        value: (Number(day.totalDuration) || 0) / 60
+      }
+    }
 
     return {
-      date: dateKey,
-      label: weekdayFormatter.format(date).replace('.', ''),
-      seconds,
-      minutes: seconds / 60
+      date: day.date,
+      values: Object.fromEntries(
+        props.categorySeries.map(series => [
+          series.key,
+          (Number(day.categories?.[series.key]) || 0) / 60
+        ])
+      )
     }
   })
-})
+}))
 
-const maxMinutes = computed(() =>
-  max(chartDays.value, day => day.minutes) ?? 0
+const summary = computed(() =>
+  `Gesamt: ${formatMinutes((Number(props.week.totalDuration) || 0) / 60)}`
 )
 
-const yMax = computed(() =>
-  maxMinutes.value > 0
-    ? Math.ceil(maxMinutes.value / 10) * 10
-    : 10
-)
-
-const xScale = computed(() =>
-  scaleBand()
-  .domain(chartDays.value.map(day => day.label))
-  .range([margin.left, width - margin.right])
-  .padding(0.25)
-)
-
-const yScale = computed(() =>
-  scaleLinear()
-  .domain([0, yMax.value])
-  .range([chartHeight, margin.top])
-  .nice()
-)
-
-const yTicks = computed(() =>
-  ticks(0, yMax.value, 4)
-)
-
-const weekLabel = computed(() => {
-  const start = formatDate(props.week.startDate)
-  const end = formatDate(props.week.endDate)
-
-  return `${start} – ${end}`
-})
-
-function formatDate(date) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString('de-DE', {
-    day: '2-digit',
-    month: '2-digit'
-  })
-}
-
-function formatMinutes(seconds) {
-  const totalMinutes = Math.round((Number(seconds) || 0) / 60)
+function formatMinutes(minutes) {
+  const totalMinutes = Math.round(Number(minutes) || 0)
   const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
+  const remainingMinutes = totalMinutes % 60
 
   if (hours === 0) {
-    return `${minutes} min`
+    return `${remainingMinutes} min`
   }
 
-  return minutes === 0
+  return remainingMinutes === 0
     ? `${hours} h`
-    : `${hours} h ${minutes} min`
+    : `${hours} h ${remainingMinutes} min`
 }
 </script>
-
-<style scoped>
-.weekly-chart {
-  width: 100%;
-  min-width: 0;
-}
-
-.chart-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.grid-line {
-  /*noinspection CssUnresolvedCustomProperty*/
-  stroke: var(--q-separator-color, rgba(128, 128, 128, 0.25));
-  stroke-dasharray: 3 4;
-}
-
-.axis-label {
-  fill: currentColor;
-  font-size: 12px;
-}
-
-.bar {
-  fill: var(--q-primary);
-  opacity: 0.85;
-  transition: opacity 0.15s ease;
-}
-
-.bar:hover {
-  opacity: 1;
-}
-</style>

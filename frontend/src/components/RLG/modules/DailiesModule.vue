@@ -80,16 +80,13 @@
               :props="props"
               style="width: 100%; padding: 0 10px"
             >
-              <div
-                class="daily-name"
-                :class="{ 'daily-name--wrap': isTitleLong(props.row.name) }"
-              >
-                {{ props.row.name }}
+              <div class="daily-name">
+                {{ truncateTitle(props.row.name) }}
                 <q-tooltip :delay="500" :offset="[0,5]">{{ props.row.name }}</q-tooltip>
               </div>
 
               <div
-                v-if="props.row.description"
+                v-if="props.row.description && showDescription"
                 class="daily-description text-grey-7"
               >
                 {{ props.row.description }}
@@ -332,6 +329,13 @@
           :hint="$t('RLG.dailies.titleWrapLengthHint')"
           v-model.number="titleWrapLength"
         />
+
+        <!-- Field: Description anzeigen -->
+        <q-toggle
+          class="q-mt-md"
+          :label="$t('RLG.dailies.showDescription')"
+          v-model="showDescription"
+        />
       </q-card-section>
     </q-card>
   </q-dialog>
@@ -394,9 +398,10 @@ const valueTypeExists = computed(() =>
 
 const currentDayBGColor = '#FFF1'
 
-// Ab dieser Zeichenzahl bricht ein Titel in eine zweite Zeile um.
-// Wird pro Dailys-Modul in data[0] gespeichert (dort, wo auch die
-// Reihenfolge der Dailys liegt) und vom Deep-Watch automatisch gesichert.
+// Maximale Zeichenzahl der Titelzeile: längere Titel werden mit "…"
+// abgeschnitten (Titel bleiben immer einzeilig).
+// Wird pro Dailies-Modul in data[0] gespeichert (dort, wo auch die
+// Reihenfolge der Dailies liegt) und vom Deep-Watch automatisch gesichert.
 const DEFAULT_TITLE_WRAP_LENGTH = 30
 
 const titleWrapLength = computed({
@@ -409,6 +414,14 @@ const titleWrapLength = computed({
     }
 
     modelData.value.titleWrapLength = Math.min(length, 500)
+  }
+})
+
+// Description in der Namensspalte anzeigen (Default: an)
+const showDescription = computed({
+  get: () => modelData.value.showDescription !== false,
+  set: (value) => {
+    modelData.value.showDescription = !!value
   }
 })
 
@@ -798,12 +811,16 @@ function formatDailyValue(quest, date) {
 }
 
 /**
- * Titel bleiben einzeilig, bis sie die eingestellte Zeichenzahl überschreiten.
+ * Titel bleiben immer einzeilig. Ist der Titel länger als die eingestellte
+ * Zeichenzahl, wird er mit "…" abgeschnitten (der Tooltip zeigt den vollen Text).
  * @param name Titel des Dailies
- * @returns {boolean} true, wenn der Titel umbrechen darf
+ * @returns {string} gekürzter Titel
  */
-function isTitleLong(name) {
-  return String(name ?? '').length > titleWrapLength.value
+function truncateTitle(name) {
+  const title = String(name ?? '')
+  const limit = titleWrapLength.value
+
+  return title.length > limit ? `${title.slice(0, limit).trimEnd()}…` : title
 }
 
 /**
@@ -899,11 +916,11 @@ function getQuestRowIndex(quest) {
 
 // Name & Description in der ersten Spalte
 // Quasar setzt bei fehlendem `wrap-cells` nowrap auf alle Tabellenzellen
-// (q-table--no-wrap); das wird vererbt. Der Titel bleibt darum standardmäßig
-// einzeilig und bricht erst ab der eingestellten Zeichenzahl um
-// (Klasse .daily-name--wrap, max. 2 Zeilen) – sonst würde er die Spalte
-// aufblähen. overflow-wrap: anywhere erlaubt zusätzlich Umbrüche in langen
-// Wörtern/Links, damit nichts aus der Karte hinausläuft.
+// (q-table--no-wrap); das wird vererbt. Beide Zeilen bleiben darum einzeilig:
+// der Titel wird zusätzlich per truncateTitle() auf die eingestellte
+// Zeichenzahl gekürzt, die Description wird per clamp abgeschnitten.
+// overflow-wrap: anywhere erlaubt zusätzlich Umbrüche in langen Wörtern/Links,
+// damit nichts aus der Karte hinausläuft.
 .daily-name,
 .daily-description {
   overflow: hidden;
@@ -916,10 +933,6 @@ function getQuestRowIndex(quest) {
 
 .daily-name {
   line-height: 1.3;
-}
-
-.daily-name--wrap {
-  white-space: normal;
 }
 
 .daily-description {

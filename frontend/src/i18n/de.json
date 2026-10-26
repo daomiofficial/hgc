@@ -3,8 +3,9 @@
     "dailies": {
       "valueInputActive": "Werteeingabe aktivieren",
       "valueInputType": "Typ",
-      "titleWrapLength": "Titel umbrechen ab (Zeichen)",
-      "titleWrapLengthHint": "Längere Titel brechen in eine zweite Zeile um."
+      "titleWrapLength": "Titel-Länge (Zeichen)",
+      "titleWrapLengthHint": "Längere Titel werden mit … abgeschnitten.",
+      "showDescription": "Beschreibung anzeigen"
     },
     "pagebuilder": {
       "addmodule": {

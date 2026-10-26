@@ -38,6 +38,7 @@
           <q-tabs
             v-model="workoutView"
             dense
+            inline-label
           >
             <q-tab
               name="raw"
@@ -56,13 +57,23 @@
 
             <q-tab
               name="week-bars"
-              label="Wochenbalken"
-            />
+              icon="mdi-chart-bar"
+              :label="compactTabs ? undefined : 'Wochenbalken'"
+            >
+              <q-tooltip v-if="compactTabs">
+                Wochenbalken
+              </q-tooltip>
+            </q-tab>
 
             <q-tab
               name="week-line"
-              label="Wochenverlauf"
-            />
+              icon="mdi-chart-line"
+              :label="compactTabs ? undefined : 'Wochenverlauf'"
+            >
+              <q-tooltip v-if="compactTabs">
+                Wochenverlauf
+              </q-tooltip>
+            </q-tab>
           </q-tabs>
         </q-card-section>
 
@@ -70,7 +81,10 @@
 
         <!-- DATE NAVIGATION -->
         <q-card-section class="row items-center justify-center" style="height: 60px">
-          <DateNavigation v-model="selectedDate"/>
+          <DateNavigation
+            v-model="selectedDate"
+            show-today
+          />
         </q-card-section>
 
         <q-separator/>
@@ -415,45 +429,295 @@
         </template>
         <!-- end WEEKLY DATA -->
 
+        <!-- WEEKLY CHART VIEWS -->
+        <template v-else-if="workoutView === 'week-bars' || workoutView === 'week-line'">
+
+          <!-- CATEGORY FILTER FOR CHARTS -->
+          <q-card-section class="row items-center justify-center q-py-md">
+            <q-select
+              v-model="workoutCategory"
+              :options="workoutCategoryOptions"
+              emit-value
+              map-options
+              outlined
+              dense
+              options-dense
+              label="Kategorie-Ansicht"
+              style="width: 240px; max-width: 100%"
+            />
+          </q-card-section>
+
+          <q-separator/>
+
+          <!-- WEEKLY BAR CHARTS -->
+          <template v-if="workoutView === 'week-bars'">
+            <q-card-section>
+              <div
+                v-for="week in workoutChartWeeks"
+                :key="week.startDate"
+                class="q-mb-lg"
+              >
+                <WeeklyDurationBarChart
+                  :week="week"
+                  :category-series="workoutChartCategorySeries"
+                />
+                <q-separator class="q-mt-md"/>
+              </div>
+
+              <div
+                v-if="!workoutChartHasData"
+                class="text-grey"
+              >
+                {{ workoutChartEmptyMessage }}
+              </div>
+            </q-card-section>
+          </template>
+          <!-- end WEEKLY BAR CHARTS -->
+
+          <!-- WEEKLY LINE CHARTS -->
+          <template v-else>
+            <q-card-section>
+              <div
+                v-for="week in workoutChartWeeks"
+                :key="week.startDate"
+                class="q-mb-lg"
+              >
+                <WeeklyDurationLineChart
+                  :week="week"
+                  :category-series="workoutChartCategorySeries"
+                />
+                <q-separator class="q-mt-md"/>
+              </div>
+
+              <div
+                v-if="!workoutChartHasData"
+                class="text-grey"
+              >
+                {{ workoutChartEmptyMessage }}
+              </div>
+            </q-card-section>
+          </template>
+          <!-- end WEEKLY LINE CHARTS -->
+
+        </template>
+        <!-- end WEEKLY CHART VIEWS -->
+
+      </wrapper-card>
+    </template>
+
+    <!-- OPTION: TO-DO STATISTICS -->
+    <template v-else-if="activeTab === 'todo'">
+      <wrapper-card>
+
+        <!-- TO-DO STATISTICS TABS -->
+        <q-card-section class="row items-center q-pb-none scroll">
+          <q-tabs
+            v-model="todoView"
+            dense
+            inline-label
+          >
+            <q-tab
+              name="raw"
+              label="Rohdaten"
+            />
+
+            <q-tab
+              name="week-bars"
+              icon="mdi-chart-bar"
+              :label="compactTabs ? undefined : 'Wochenbalken'"
+            >
+              <q-tooltip v-if="compactTabs">
+                Wochenbalken
+              </q-tooltip>
+            </q-tab>
+
+            <q-tab
+              name="week-line"
+              icon="mdi-chart-line"
+              :label="compactTabs ? undefined : 'Wochenverlauf'"
+            >
+              <q-tooltip v-if="compactTabs">
+                Wochenverlauf
+              </q-tooltip>
+            </q-tab>
+          </q-tabs>
+        </q-card-section>
+
+        <q-separator/>
+
+        <!-- DATE NAVIGATION -->
+        <q-card-section class="row items-center justify-center" style="height: 60px">
+          <DateNavigation
+            v-model="selectedDate"
+            show-today
+          />
+        </q-card-section>
+
+        <q-separator/>
+
+        <!-- RAW DATA -->
+        <template v-if="todoView === 'raw'">
+          <q-card-section>
+
+            <!-- LIST HEADER -->
+            <div class="row items-center q-mb-sm">
+
+              <q-space/>
+
+              <!-- Button: enable drag -->
+              <q-btn
+                flat
+                round
+                dense
+                class="q-mr-sm toolbar-btn"
+                :icon="enableTodoDrag ? 'mdi-sort-variant-lock-open' : 'mdi-sort-variant-lock'"
+                @click="enableTodoDrag = !enableTodoDrag"
+              >
+                <q-tooltip :delay="300">
+                  {{ enableTodoDrag ? 'Lock editing' : 'Unlock editing' }}
+                </q-tooltip>
+              </q-btn>
+
+            </div>
+
+            <!-- SCROLLABLE TO-DO LIST -->
+            <div class="statistics-scroll">
+
+              <div
+                v-for="day in questStatisticsByDay"
+                :key="day.date"
+                class="statistics-day"
+              >
+
+                <!-- DATE -->
+                <div class="text-h6 q-mb-sm">
+                  {{ day.label }}
+                </div>
+
+                <!-- ENTRIES -->
+                <VueDraggable
+                  v-model="storeQuestStatistics.statistics[day.date]"
+                  group="quest-statistics"
+                  class="statistics-list q-mb-lg"
+                  :disabled="!enableTodoDrag"
+                >
+                  <q-item
+                    v-for="entry in day.entries"
+                    :key="entry.id"
+                    dense
+                    class="statistics-item"
+                  >
+
+                    <!-- DRAG HANDLE -->
+                    <q-item-section
+                      v-if="enableTodoDrag"
+                      side
+                    >
+                      <q-icon
+                        name="mdi-drag-horizontal-variant"
+                        size="xs"
+                      />
+                    </q-item-section>
+
+                    <!-- TO-DO NAME -->
+                    <q-item-section>
+                      <q-item-label>
+                        {{ entry.name }}
+                      </q-item-label>
+                    </q-item-section>
+
+                    <!-- CONTROLS -->
+                    <q-item-section
+                      v-if="enableTodoDrag"
+                      side
+                    >
+                      <div class="statistics-controls">
+
+                        <q-btn
+                          flat
+                          dense
+                          class="library-btn"
+                          icon="delete"
+                          @click.stop="storeQuestStatistics.deleteEntry(day.date, entry.id)"
+                        >
+                          <q-tooltip>
+                            Delete entry
+                          </q-tooltip>
+                        </q-btn>
+
+                      </div>
+                    </q-item-section>
+
+                  </q-item>
+                </VueDraggable>
+
+              </div>
+
+              <!-- EMPTY STATE -->
+              <div
+                v-if="questStatisticsByDay.length === 0"
+                class="text-grey"
+              >
+                No ToDos tracked yet.
+              </div>
+
+            </div>
+
+          </q-card-section>
+        </template>
+        <!-- end RAW DATA -->
+
         <!-- WEEKLY BAR CHARTS -->
-        <template v-else-if="workoutView === 'week-bars'">
+        <template v-else-if="todoView === 'week-bars'">
           <q-card-section>
             <div
-              v-for="week in workoutStatisticsByWeek"
+              v-for="week in questStatisticsByWeek"
               :key="week.startDate"
               class="q-mb-lg"
             >
-              <WeeklyDurationBarChart :week="week"/>
+              <WeeklyBarChart
+                :week="week"
+                :summary="`Gesamt: ${formatTodoCount(week.totalTodos)}`"
+                :format-value="formatTodoCount"
+                integer-ticks
+                aria-label="Erledigte ToDos pro Tag"
+              />
               <q-separator class="q-mt-md"/>
             </div>
 
             <div
-              v-if="workoutStatisticsByWeek.length === 0"
+              v-if="questStatisticsByWeek.length === 0"
               class="text-grey"
             >
-              No workouts tracked yet.
+              No ToDos tracked yet.
             </div>
           </q-card-section>
         </template>
         <!-- end WEEKLY BAR CHARTS -->
 
         <!-- WEEKLY LINE CHARTS -->
-        <template v-else-if="workoutView === 'week-line'">
+        <template v-else-if="todoView === 'week-line'">
           <q-card-section>
             <div
-              v-for="week in workoutStatisticsByWeek"
+              v-for="week in questStatisticsByWeek"
               :key="week.startDate"
               class="q-mb-lg"
             >
-              <WeeklyDurationLineChart :week="week"/>
+              <WeeklyLineChart
+                :week="week"
+                :summary="`Gesamt: ${formatTodoCount(week.totalTodos)}`"
+                :format-value="formatTodoCount"
+                integer-ticks
+                aria-label="Erledigte ToDos pro Tag"
+              />
               <q-separator class="q-mt-md"/>
             </div>
 
             <div
-              v-if="workoutStatisticsByWeek.length === 0"
+              v-if="questStatisticsByWeek.length === 0"
               class="text-grey"
             >
-              No workouts tracked yet.
+              No ToDos tracked yet.
             </div>
           </q-card-section>
         </template>
@@ -462,124 +726,14 @@
       </wrapper-card>
     </template>
 
-    <!-- OPTION: TO-DO STATISTICS -->
-    <template v-else-if="activeTab === 'todo'">
-      <wrapper-card>
-        <q-card-section>
-
-          <!-- LIST HEADER -->
-          <div class="row items-center q-mb-sm">
-
-            <q-space/>
-
-            <!-- Button: enable drag -->
-            <q-btn
-              flat
-              round
-              dense
-              class="q-mr-sm toolbar-btn"
-              :icon="enableTodoDrag ? 'mdi-sort-variant-lock-open' : 'mdi-sort-variant-lock'"
-              @click="enableTodoDrag = !enableTodoDrag"
-            >
-              <q-tooltip :delay="300">
-                {{ enableTodoDrag ? 'Lock editing' : 'Unlock editing' }}
-              </q-tooltip>
-            </q-btn>
-
-          </div>
-
-          <!-- SCROLLABLE TO-DO LIST -->
-          <div class="statistics-scroll">
-
-            <div
-              v-for="day in questStatisticsByDay"
-              :key="day.date"
-              class="statistics-day"
-            >
-
-              <!-- DATE -->
-              <div class="text-h6 q-mb-sm">
-                {{ day.label }}
-              </div>
-
-              <!-- ENTRIES -->
-              <VueDraggable
-                v-model="storeQuestStatistics.statistics[day.date]"
-                group="quest-statistics"
-                class="statistics-list q-mb-lg"
-                :disabled="!enableTodoDrag"
-              >
-                <q-item
-                  v-for="entry in day.entries"
-                  :key="entry.id"
-                  dense
-                  class="statistics-item"
-                >
-
-                  <!-- DRAG HANDLE -->
-                  <q-item-section
-                    v-if="enableTodoDrag"
-                    side
-                  >
-                    <q-icon
-                      name="mdi-drag-horizontal-variant"
-                      size="xs"
-                    />
-                  </q-item-section>
-
-                  <!-- TO-DO NAME -->
-                  <q-item-section>
-                    <q-item-label>
-                      {{ entry.name }}
-                    </q-item-label>
-                  </q-item-section>
-
-                  <!-- CONTROLS -->
-                  <q-item-section
-                    v-if="enableTodoDrag"
-                    side
-                  >
-                    <div class="statistics-controls">
-
-                      <q-btn
-                        flat
-                        dense
-                        class="library-btn"
-                        icon="delete"
-                        @click.stop="storeQuestStatistics.deleteEntry(day.date, entry.id)"
-                      >
-                        <q-tooltip>
-                          Delete entry
-                        </q-tooltip>
-                      </q-btn>
-
-                    </div>
-                  </q-item-section>
-
-                </q-item>
-              </VueDraggable>
-
-            </div>
-
-            <!-- EMPTY STATE -->
-            <div
-              v-if="questStatisticsByDay.length === 0"
-              class="text-grey"
-            >
-              No ToDos tracked yet.
-            </div>
-
-          </div>
-
-        </q-card-section>
-      </wrapper-card>
-    </template>
-
     <!-- OPTION: NUTRITION STATISTICS -->
     <template v-else-if="activeTab === 'nutrition'">
       <wrapper-card>
         <q-card-section class="row items-center justify-center" style="height: 60px">
-          <DateNavigation v-model="selectedDate"/>
+          <DateNavigation
+            v-model="selectedDate"
+            show-today
+          />
         </q-card-section>
 
         <q-separator/>
@@ -647,10 +801,10 @@
               <span>{{ day.label }}</span>
 
               <span>
-                {{ formatNumber(day.calories) }} kcal ·
-                KH {{ formatNumber(day.carbs) }} g ·
-                P {{ formatNumber(day.protein) }} g ·
-                F {{ formatNumber(day.fat) }} g
+                <span :style="{ color: NUTRIENT_COLORS.calories }">{{ formatNumber(day.calories) }} kcal</span> ·
+                <span :style="{ color: NUTRIENT_COLORS.carbs }">KH {{ formatNumber(day.carbs) }} g</span> ·
+                <span :style="{ color: NUTRIENT_COLORS.protein }">P {{ formatNumber(day.protein) }} g</span> ·
+                <span :style="{ color: NUTRIENT_COLORS.fat }">F {{ formatNumber(day.fat) }} g</span>
               </span>
             </div>
           </div>
@@ -717,12 +871,15 @@
 <script setup>
 // region IMPORTS
 import {computed, onMounted, ref, watch} from 'vue'
+import {storeToRefs} from 'pinia'
+import {useQuasar} from 'quasar'
 import {VueDraggable} from "vue-draggable-plus"
 
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
+import {useStoreStatisticsUi} from '@/stores/storeStatisticsUi'
 import {NUTRIENT_SERIES} from '@/stores/nutrition/nutritionDefinitions'
 import {getDateKeyRange, getLocalDateKey} from "@/utils/dateUtils"
 import {formatDuration} from "@/utils/timeUtils"
@@ -731,30 +888,88 @@ import WrapperCard from "@/components/wrapper/WrapperCard.vue"
 import WrapperHeader from "@/components/wrapper/WrapperHeader.vue"
 import DateNavigation from '@/components/general/DateNavigation.vue'
 import NutritionTrendChart from '@/components/statistics/NutritionTrendChart.vue'
+import WeeklyBarChart from '@/components/statistics/WeeklyBarChart.vue'
+import WeeklyLineChart from '@/components/statistics/WeeklyLineChart.vue'
 import WeeklyDurationBarChart from '@/components/statistics/WeeklyDurationBarChart.vue'
 import WeeklyDurationLineChart from '@/components/statistics/WeeklyDurationLineChart.vue'
 // endregion
 
 // region VARIABLES
+const $q = useQuasar()
+
+// Auf Android (und schmalen Displays) reicht für die Chart-Tabs das Icon.
+const compactTabs = computed(() =>
+  $q.platform.is.android || $q.screen.lt.sm
+)
+
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
 const storeVideoLibrary = useStoreVideoLibrary()
 const storeQuestStatistics = useStoreQuestStatistics()
 const storeNutrition = useStoreNutrition()
+const storeStatisticsUi = useStoreStatisticsUi()
 
-const activeTab = ref('workout')
+const {
+  activeTab,
+  workoutView,
+  todoView,
+  workoutCategory,
+  selectedDateKey
+} = storeToRefs(storeStatisticsUi)
 
 // Reihen im Ernährung-Verlauf. Kalorien laufen in der Primärfarbe (im
 // Diagramm gibt es nur diese eine Linie), Makros in den Tracker-Farben.
 const NUTRITION_SERIES = NUTRIENT_SERIES
+
+// Farben der Nährwerte für die Punkte in der Tagesliste.
+const NUTRIENT_COLORS = Object.freeze(
+  Object.fromEntries(
+    NUTRIENT_SERIES.map(series => [series.key, series.color])
+  )
+)
 
 const nutritionLoading = ref(false)
 
 // Tageswerte des gewählten Zeitraums (für Chart + Liste).
 const nutritionDays = ref([])
 
-const workoutView = ref('raw')
-// Selected date for weekly statistics navigation
-const selectedDate = ref(new Date())
+// Kategorie-Filter für die Wochen-Charts.
+const WORKOUT_ALL_CATEGORIES = '__all__'
+const WORKOUT_SPLIT_CATEGORIES = '__all_split__'
+
+// Feste Farbpalette für die Kategorien im aufgeteilten Chart.
+const WORKOUT_CATEGORY_COLORS = Object.freeze([
+  '#ef5350',
+  '#42a5f5',
+  '#66bb6a',
+  '#ffa726',
+  '#ab47bc',
+  '#26c6da',
+  '#8d6e63',
+  '#ec407a',
+  '#7e57c2',
+  '#26a69a'
+])
+
+// Letzten Zustand der Statistik-Ansichten speichern.
+watch(
+  [
+    activeTab,
+    workoutView,
+    todoView,
+    workoutCategory,
+    selectedDateKey
+  ],
+  () => storeStatisticsUi.saveStore()
+)
+
+// Die DateNavigation arbeitet mit Date-Objekten, gespeichert wird der
+// lokale Tages-Schlüssel (YYYY-MM-DD), damit die Woche erhalten bleibt.
+const selectedDate = computed({
+  get: () => new Date(`${selectedDateKey.value}T12:00:00`),
+  set: date => {
+    selectedDateKey.value = getLocalDateKey(date)
+  }
+})
 
 // Ausgewählte Woche: Montag bis Sonntag
 const selectedWeekStart = computed(() => {
@@ -819,8 +1034,117 @@ const workoutStatisticsByWeek = computed(() => {
   ]
 })
 
+const workoutCategoryOptions = computed(() => {
+  const categories = new Set()
+
+  Object.values(storeWorkoutStatistics.statistics).forEach(entries => {
+    entries.forEach(entry => {
+      if (entry.type !== 'video') {
+        return
+      }
+
+      categories.add(entry.category || 'Sonstiges')
+    })
+  })
+
+  const categoryOptions = [...categories]
+    .sort((a, b) => a.localeCompare(b, 'de'))
+    .map((category, index) => ({
+      label: category,
+      value: category,
+      color: WORKOUT_CATEGORY_COLORS[
+        index % WORKOUT_CATEGORY_COLORS.length
+      ]
+    }))
+
+  return [
+    {
+      label: 'Alle Kategorien',
+      value: WORKOUT_ALL_CATEGORIES
+    },
+    {
+      label: 'Alle Kategorien (aufgeteilt)',
+      value: WORKOUT_SPLIT_CATEGORIES
+    },
+    ...categoryOptions
+  ]
+})
+
+const workoutChartWeeks = computed(() => (
+  workoutStatisticsByWeek.value
+    .map(week => {
+      if (
+        workoutCategory.value === WORKOUT_ALL_CATEGORIES ||
+        workoutCategory.value === WORKOUT_SPLIT_CATEGORIES
+      ) {
+        return week
+      }
+
+      const days = week.days.map(day => ({
+        ...day,
+        totalDuration: day.categories?.[workoutCategory.value] ?? 0
+      }))
+
+      return {
+        ...week,
+        totalDuration: days.reduce(
+          (total, day) => total + day.totalDuration,
+          0
+        ),
+        days
+      }
+    })
+    .filter(week => week.totalDuration > 0)
+))
+
+const workoutChartCategorySeries = computed(() => {
+  if (workoutCategory.value !== WORKOUT_SPLIT_CATEGORIES) {
+    return null
+  }
+
+  const categoriesWithData = new Set()
+
+  workoutStatisticsByWeek.value.forEach(week => {
+    week.days.forEach(day => {
+      Object.entries(day.categories ?? {}).forEach(([category, duration]) => {
+        if ((Number(duration) || 0) > 0) {
+          categoriesWithData.add(category)
+        }
+      })
+    })
+  })
+
+  return workoutCategoryOptions.value
+    .filter(option => categoriesWithData.has(option.value))
+    .map(option => ({
+      key: option.value,
+      label: option.label,
+      color: option.color
+    }))
+})
+
+const workoutChartHasData = computed(() =>
+  workoutChartWeeks.value.length > 0
+)
+
+const workoutChartEmptyMessage = computed(() => {
+  if (workoutCategory.value === WORKOUT_ALL_CATEGORIES) {
+    return 'No workouts tracked yet.'
+  }
+
+  if (workoutCategory.value === WORKOUT_SPLIT_CATEGORIES) {
+    return 'Keine Workouts in dieser Woche.'
+  }
+
+  return 'Keine Workouts in dieser Kategorie.'
+})
+
 const questStatisticsByDay = computed(() => {
   return Object.entries(storeQuestStatistics.statistics)
+  .filter(([date]) =>
+    date >= selectedWeekStart.value &&
+    date <= selectedWeekEnd.value
+  )
   .sort(([dateA], [dateB]) =>
     dateB.localeCompare(dateA)
   )
@@ -829,6 +1153,37 @@ const questStatisticsByDay = computed(() => {
     label: getDateLabel(date),
     entries
   }))
+})
+
+const questStatisticsByWeek = computed(() => {
+  const hasEntries = Object.keys(
+    storeQuestStatistics.statistics
+  ).some(date =>
+    date >= selectedWeekStart.value &&
+    date <= selectedWeekEnd.value
+  )
+
+  if (!hasEntries) {
+    return []
+  }
+
+  const days = getDateKeyRange(
+    selectedWeekStart.value,
+    selectedWeekEnd.value
+  ).map(date => ({
+    date,
+    value: storeQuestStatistics.statistics[date]?.length ?? 0
+  }))
+
+  return [{
+    startDate: selectedWeekStart.value,
+    endDate: selectedWeekEnd.value,
+    totalTodos: days.reduce(
+      (total, day) => total + day.value,
+      0
+    ),
+    days
+  }]
 })
 
 watch(
@@ -1045,6 +1400,15 @@ function formatNumber(value) {
   const number = Number(value)
 
   return nutritionNumberFormatter.format(Number.isFinite(number) ? number : 0)
+}
+
+/**
+ * Anzahl erledigter ToDos für Chart-Tooltips und Wochensummen.
+ */
+function formatTodoCount(count) {
+  const value = Math.max(0, Math.round(Number(count) || 0))
+
+  return `${value} ${value === 1 ? 'ToDo' : 'ToDos'}`
 }
 
 function getVideoInfo(entry) {
