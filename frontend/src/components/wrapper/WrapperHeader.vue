@@ -1,7 +1,7 @@
 <template>
-  <div class="q-pa-md row">
+  <div class="wrapper-header q-pa-md">
     <!-- BACK BUTTON -->
-    <div v-if="enableBackButton" class="col-auto q-my-auto">
+    <div v-if="enableBackButton" class="wrapper-header-action wrapper-header-action-left">
       <q-btn
         flat
         icon="mdi-arrow-left"
@@ -12,12 +12,12 @@
     </div>
 
     <!-- HEADER TITLE -->
-    <div class="col text-h4 text-weight-bolder text-uppercase text-center full-width">
+    <div class="wrapper-header-title text-h4 text-weight-bolder text-uppercase text-center">
       {{ title }}
     </div>
 
     <!-- INFO BUTTON WITH SLOT -->
-    <div v-if="$slots.info" class="col-auto q-my-auto">
+    <div v-if="$slots.info" class="wrapper-header-action wrapper-header-action-right">
       <q-btn
         flat
         round
@@ -55,6 +55,40 @@
   </div>
   <q-separator/>
 </template>
+
+<style scoped>
+.wrapper-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+}
+
+.wrapper-header-action {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+}
+
+.wrapper-header-action-left {
+  left: 16px;
+}
+
+.wrapper-header-action-right {
+  right: 16px;
+}
+
+.wrapper-header-title {
+  width: 100%;
+  max-width: calc(100% - 128px);
+  white-space: normal;
+  word-break: break-word;
+  padding: 0 8px;
+}
+</style>
 
 <script setup>
 import {ref} from "vue";

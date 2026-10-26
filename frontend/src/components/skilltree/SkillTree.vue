@@ -95,6 +95,19 @@
             <span>XP-Bar Shine</span>
           </label>
 
+          <label class="skill-tree-settings__option">
+            <input
+              v-model="skillTreeSettingsStore.coverLayout"
+              type="checkbox"
+            />
+
+            <span>Bild-Cover (Design B)</span>
+          </label>
+
+          <div class="skill-tree-settings__hint">
+            Bild füllt den ganzen Node, Titel sitzt oben.
+          </div>
+
           <div class="skill-tree-settings__label">
             Layout
           </div>
@@ -179,8 +192,16 @@
 
       <!-- HEADER -->
       <div class="skill-detail-panel__header">
+        <img
+          v-if="selectedNodeImage"
+          class="skill-detail-panel__image"
+          :src="selectedNodeImage"
+          :alt="selectedNode.data.title"
+          @error="detailImageError = true"
+        >
+
         <div
-          v-if="selectedNode.data.icon"
+          v-else-if="selectedNode.data.icon"
           class="skill-detail-panel__icon"
         >
           {{ selectedNode.data.icon }}
@@ -566,6 +587,66 @@
             />
           </div>
 
+          <!-- BILD (ERSETZT DAS ICON) -->
+          <div class="skill-detail-panel__field">
+            <label>Bild statt Icon (optional)</label>
+
+            <div
+              v-if="selectedNode.data.image"
+              class="skill-image-editor__preview-row"
+            >
+              <img
+                class="skill-image-editor__preview"
+                :src="selectedNode.data.image"
+                alt="Vorschau des Skill-Bildes"
+                @error="detailImageError = true"
+              >
+
+              <q-btn
+                flat
+                dense
+                no-caps
+                icon="delete"
+                label="Bild entfernen"
+                class="toolbar-btn"
+                @click="removeSkillImage"
+              />
+            </div>
+
+            <div class="skill-image-editor__row">
+              <input
+                :value="isUploadedSkillImage ? '' : selectedNode.data.image"
+                type="text"
+                placeholder="Bild-URL einfügen"
+                @input="updateSkill('image', $event.target.value.trim())"
+              >
+
+              <q-btn
+                outline
+                dense
+                no-caps
+                icon="upload"
+                label="Hochladen"
+                class="toolbar-btn"
+                :loading="isUploadingSkillImage"
+                @click="triggerSkillImageUpload"
+              />
+            </div>
+
+            <input
+              ref="skillImageInput"
+              class="skill-image-editor__file"
+              type="file"
+              accept="image/*"
+              @change="handleSkillImageUpload"
+            >
+
+            <div class="skill-detail-panel__hint">
+              Ist ein Bild gesetzt, ersetzt es das Icon. Hochgeladene Bilder
+              werden automatisch verkleinert.
+            </div>
+          </div>
+
           <!-- RARITY -->
           <div class="skill-detail-panel__field">
             <label>Rarity</label>
@@ -746,6 +827,7 @@ import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics';
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
 import {extractYouTubeId} from '@/utils/youtube'
+import {readImageFileAsDataUrl} from '@/utils/imageUtils'
 import {Notify} from 'quasar'
 // endregion
 
@@ -855,9 +937,19 @@ const detailEditMode = ref(false)
 const showContentSettings = ref(false)
 const activeSkillVideoId = ref(null)
 
+// BILD IM DETAIL-PANEL
+const detailImageError = ref(false)
+const skillImageInput = ref(null)
+const isUploadingSkillImage = ref(false)
+
 // SKILL TREE DATA
 const nodes = ref([])
 const edges = ref([])
+
+// Tree, zu dem `nodes`/`edges` aktuell gehören. Speichern richtet sich
+// bewusst nach DIESEM Wert, nicht nach der Auswahl im Dropdown – so kann
+// ein Wechsel niemals den einen Tree unter dem anderen Key ablegen.
+const loadedTreeId = ref(null)
 
 // VUE FLOW
 const vueFlow = ref(null)
@@ -915,6 +1007,7 @@ function SkillNodeWithDesign(props) {
     ...props,
     design: resolveDesign(),
     masteryShine: skillTreeSettingsStore.masteryShine,
+    coverLayout: skillTreeSettingsStore.coverLayout,
     onSkillOrbClick: () => toggleSkill(props.data.id)
   })
 }
@@ -947,6 +1040,31 @@ const rarityLabel = computed(() => {
 const isHeaderNode = computed(() => {
   return selectedNode.value?.type === 'header'
 })
+
+// Bild hat Vorrang vor dem Icon. Schlägt das Laden fehl, greift wieder
+// das Icon (z. B. bei einer ungültigen Bild-URL).
+const selectedNodeImage = computed(() => {
+  if (detailImageError.value) {
+    return ''
+  }
+
+  return selectedNode.value?.data.image || ''
+})
+
+const isUploadedSkillImage = computed(() => {
+  const image = selectedNode.value?.data.image
+
+  return typeof image === 'string' && image.startsWith('data:')
+})
+
+// Fehlerzustand zurücksetzen, sobald ein anderer Node oder ein neues Bild
+// angezeigt wird.
+watch(
+  () => `${selectedNode.value?.id ?? ''}|${selectedNode.value?.data.image ?? ''}`,
+  () => {
+    detailImageError.value = false
+  }
+)
 
 // Mastery darf nur bei aktiven oder gemeisterten Skills geändert werden.
 // Einmal gesetzte Werte bleiben erhalten, auch wenn ein Skill nicht aktiv ist.
@@ -1010,12 +1128,35 @@ onNodesInitialized(initializedNodes => {
   nodeDimensions.value = sizes
 })
 
-onMounted(() => {
+onMounted(async () => {
   isHydrating.value = true
 
-  loadSkillTree(activeSkillTreeId.value)
+  try {
+    // Beide Stores kommen asynchron aus dem Storage. Erst warten, dann
+    // den zuletzt aktiven Tree laden – sonst steht beim Start noch der
+    // Default ('energysources') und die Seeds überschreiben den
+    // gespeicherten Stand.
+    await Promise.all([
+      skillTreeSettingsStore.loadStore(),
+      skillTreeStore.loadStore()
+    ])
 
-  isHydrating.value = false
+    // Alte Cross-Tree-Kopien (siehe isForeignTreeState) einmal aufräumen,
+    // bevor irgendein Tree angezeigt wird.
+    repairForeignSkillTrees()
+
+    // Falls der gespeicherte Tree nicht mehr existiert (z. B. entfernt),
+    // auf den ersten verfügbaren Tree zurückfallen.
+    const initialTreeId = skillTrees[activeSkillTreeId.value]
+      ? activeSkillTreeId.value
+      : Object.keys(skillTrees)[0]
+
+    activeSkillTreeId.value = initialTreeId
+
+    loadSkillTree(initialTreeId)
+  } finally {
+    isHydrating.value = false
+  }
 })
 
 // endregion
@@ -1044,15 +1185,16 @@ watch(
   }
 )
 
-// Design-Wechsel: Ein anderes Design verändert die Node-Größen (Border,
-// Ornamente, Verläufe). Mit Viewport-Culling (onlyRenderVisibleElements)
-// wären die Nodes außerhalb des Sichtbereichs nicht gemountet und würden
-// mit veralteten Maßen positioniert. Deshalb beim Wechsel kurzzeitig alle
-// Nodes rendern, neu vermessen lassen und dann wieder culling aktivieren.
+// Design-Wechsel: Ein anderes Design bzw. das Cover-Layout verändert die
+// Node-Größen (Border, Ornamente, Bildfläche). Mit Viewport-Culling
+// (onlyRenderVisibleElements) wären die Nodes außerhalb des Sichtbereichs
+// nicht gemountet und würden mit veralteten Maßen positioniert. Deshalb
+// beim Wechsel kurzzeitig alle Nodes rendern, neu vermessen lassen und
+// danach wieder culling aktivieren.
 let designRenderTimer = null
 
 watch(
-  () => skillTreeSettingsStore.design,
+  () => `${skillTreeSettingsStore.design}|${skillTreeSettingsStore.coverLayout}`,
   () => {
     renderAllNodes.value = true
 
@@ -1079,7 +1221,12 @@ function loadSkillTree(skillTreeId) {
 
   const savedState = skillTreeStore.getSkillTree(skillTreeId)
 
-  if (savedState) {
+  // Reparatur nach dem früheren Mount-Race: dort konnte der Inhalt des
+  // Energy-Trees unter einem anderen Tree (z. B. Strength oder Dance)
+  // gespeichert werden. Siehe isForeignTreeState.
+  const stateIsForeign = dropForeignState(skillTreeId, savedState)
+
+  if (savedState && !stateIsForeign) {
     nodes.value = JSON.parse(JSON.stringify(savedState.nodes))
     edges.value = JSON.parse(JSON.stringify(savedState.edges))
   } else {
@@ -1087,9 +1234,76 @@ function loadSkillTree(skillTreeId) {
     edges.value = createEdges(skillTree.connections)
   }
 
+  // Erst NACH dem Setzen der Daten umschalten: Der Save-Watcher läuft
+  // asynchron und speichert damit garantiert unter dem geladenen Tree.
+  loadedTreeId.value = skillTreeId
+
   // States mit den Prerequisites abgleichen, damit migrierte oder
   // unter älteren Regeln entstandene Stände sofort konsistent sind.
   updateSkillAvailability()
+}
+
+/**
+ * Enthält ein gespeicherter Stand Nodes aus einem ANDEREN Skilltree?
+ *
+ * Sicher, weil die Seed-IDs aller Trees app-weit eindeutig sind: Ein
+ * echter Stand kann niemals einen Seed-Node eines fremden Trees
+ * enthalten. Solche Nodes sind immer eine Kopie des falschen Trees.
+ *
+ * @param {{nodes?: Array}} savedState Gespeicherter Tree-Stand
+ * @param {string} skillTreeId ID des erwarteten Trees
+ * @returns {boolean}
+ */
+function isForeignTreeState(savedState, skillTreeId) {
+  const nodeIds = new Set(
+    (savedState?.nodes ?? []).map(node => node.id)
+  )
+
+  if (nodeIds.size === 0) {
+    return false
+  }
+
+  return Object.entries(skillTrees).some(
+    ([otherId, otherTree]) =>
+      otherId !== skillTreeId &&
+      otherTree.skills.some(skill => nodeIds.has(skill.id))
+  )
+}
+
+/**
+ * Entfernt einen gespeicherten Stand, wenn er zu einem anderen Tree
+ * gehört. Danach greifen beim nächsten Laden die Seeds.
+ *
+ * @param {string} skillTreeId ID des erwarteten Trees
+ * @param {{nodes?: Array}|null} savedState Gespeicherter Stand
+ * @returns {boolean} true, wenn der Stand verworfen wurde
+ */
+function dropForeignState(skillTreeId, savedState) {
+  if (!savedState || !isForeignTreeState(savedState, skillTreeId)) {
+    return false
+  }
+
+  console.warn(
+    `[Skilltree] Gespeicherter Stand von "${skillTreeId}" gehört zu ` +
+    'einem anderen Tree und wird durch die Seeds ersetzt.'
+  )
+
+  skillTreeStore.resetSkillTree(skillTreeId)
+
+  return true
+}
+
+/**
+ * Prüft ALLE gespeicherten Trees auf Cross-Tree-Kopien und räumt sie
+ * auf. Wird beim Öffnen der Seite aufgerufen.
+ */
+function repairForeignSkillTrees() {
+  Object.keys(skillTrees).forEach(skillTreeId => {
+    dropForeignState(
+      skillTreeId,
+      skillTreeStore.getSkillTree(skillTreeId)
+    )
+  })
 }
 
 function saveSkillTree() {
@@ -1097,14 +1311,27 @@ function saveSkillTree() {
     return
   }
 
-  const skillTree = skillTrees[activeSkillTreeId.value]
+  const skillTreeId = loadedTreeId.value
+  const skillTree = skillTrees[skillTreeId]
 
   if (!skillTree) {
     return
   }
 
+  // Letzte Sicherung: Niemals Nodes eines fremden Trees unter diesem
+  // Key speichern. Selbst wenn an anderer Stelle ein Fehler passiert,
+  // kann so kein anderer Skilltree überschrieben werden.
+  if (isForeignTreeState({nodes: nodes.value}, skillTreeId)) {
+    console.error(
+      `[Skilltree] Speichern für "${skillTreeId}" abgebrochen: ` +
+      'Die Nodes gehören zu einem anderen Tree.'
+    )
+
+    return
+  }
+
   skillTreeStore.saveSkillTree(
-    activeSkillTreeId.value,
+    skillTreeId,
     nodes.value,
     edges.value,
     skillTree.version || 1
@@ -1247,6 +1474,59 @@ function updateSkill(property, value) {
   selectedNode.value = nodes.value.find(
     node => node.id === selectedId
   )
+}
+
+function triggerSkillImageUpload() {
+  skillImageInput.value?.click()
+}
+
+function removeSkillImage() {
+  updateSkill('image', '')
+  detailImageError.value = false
+
+  if (skillImageInput.value) {
+    skillImageInput.value.value = ''
+  }
+}
+
+async function handleSkillImageUpload(event) {
+  const file = event.target.files?.[0]
+
+  if (!file) {
+    return
+  }
+
+  const targetNodeId = selectedNode.value?.id
+
+  isUploadingSkillImage.value = true
+
+  try {
+    const dataUrl = await readImageFileAsDataUrl(file)
+
+    // Während des Verkleinerns kann ein anderer Node ausgewählt worden
+    // sein – dann das Bild nicht am falschen Node landen lassen.
+    if (selectedNode.value?.id !== targetNodeId) {
+      return
+    }
+
+    updateSkill('image', dataUrl)
+    detailImageError.value = false
+
+    Notify.create({
+      type: 'positive',
+      message: 'Bild übernommen.'
+    })
+  } catch (error) {
+    Notify.create({
+      type: 'negative',
+      message: error?.message || 'Das Bild konnte nicht übernommen werden.'
+    })
+  } finally {
+    isUploadingSkillImage.value = false
+
+    // Auswahl zurücksetzen, damit dieselbe Datei erneut gewählt werden kann.
+    event.target.value = ''
+  }
 }
 
 // endregion
@@ -1972,6 +2252,69 @@ body.body--dark .skill-detail-panel {
   font-size: 36px;
 }
 
+.skill-detail-panel__image {
+  flex: 0 0 auto;
+
+  width: 44px;
+  height: 44px;
+
+  border-radius: 10px;
+
+  background: rgba(0, 0, 0, 0.06);
+
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+
+  object-fit: cover;
+}
+
+.skill-detail-panel__hint {
+  margin-top: 6px;
+
+  font-size: 12px;
+  line-height: 1.4;
+
+  opacity: 0.55;
+}
+
+.skill-image-editor__preview-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  margin-bottom: 8px;
+}
+
+.skill-image-editor__preview {
+  width: 64px;
+  height: 64px;
+
+  border-radius: 12px;
+
+  background: rgba(0, 0, 0, 0.06);
+
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+
+  object-fit: cover;
+}
+
+.skill-image-editor__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  input {
+    flex: 1 1 160px;
+
+    width: auto;
+    min-width: 0;
+  }
+}
+
+.skill-image-editor__file {
+  display: none;
+}
+
 .skill-detail-panel__title {
   font-size: 20px;
   font-weight: 700;
@@ -2246,6 +2589,15 @@ body.body--dark .skill-detail-panel {
   input {
     margin: 0;
   }
+}
+
+.skill-tree-settings__hint {
+  margin: -2px 0 10px 21px;
+
+  font-size: 11px;
+  line-height: 1.35;
+
+  opacity: 0.5;
 }
 
 // DETAIL VIEW

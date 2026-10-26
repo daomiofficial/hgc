@@ -1,6 +1,13 @@
 Migrations-System Aufschriebe
 
-**STATUS (23.10.2026)**
+**STATUS (27.10.2026)**
+V0.3 umgesetzt: `CURRENT_SCHEMA_VERSION = 3`.
+`v2 → v3` ergänzt in der Video Library bei jedem Video ein `tags`-Array
+(leer, falls noch nicht vorhanden). Vorhandene Tags bleiben unangetastet.
+Die Merge-Basis (`sync.lastSyncedData`) wird wie bei v1 → v2 mit
+angehoben. Beide Library-Formen (Array und `{videos: [...]}`) werden
+unterstützt.
+
 V0.2 umgesetzt: `CURRENT_SCHEMA_VERSION = 2`.
 `v1 → v2` hebt die Store-Daten des Ernährungstagebuchs an: Der
 Tagebuch-Eintrag bekommt eine eigene `id` (UUID) und die
@@ -22,7 +29,10 @@ kümmern sich zusammen drum
 
 Seed-Version wird geändert:
 SkillTrees: Neuer Seed wird als neuer SkillTree angelegt (keine Überschreibung)
-VideoLibrary: Pakete -> z.B. Yoga Basics V2 -> [Später] [Paket integrieren] -> Neue Videos werden hinzugefügt (keine Überschreibung)
+VideoLibrary: `seedVersion` im gespeicherten Store. Neue Videos werden
+hinzugefügt, neue Seed-Tags bei bestehenden Videos ergänzt (keine
+Überschreibung vorhandener Tags). Bei Seed-Änderungen
+`DATA_VIDEO_LIBRARY_VERSION` erhöhen.
 -> vorhandenes kann nicht überschrieben werden, wenn der Nutzer eigene Daten pflegt oder Seed-Daten verändert hat. Das ist seine Welt. Die fassen wir nicht an.
 ```
 
@@ -51,7 +61,8 @@ src/migration/
 │   │                            detectSchemaVersion(), migrate()
 │   └── versions/
 │       ├── v0-to-v1.js          Altdaten (nacktes JSON) → Envelope
-│       └── v1-to-v2.js          Tagebuch-Eintrag id → id + foodId
+│       ├── v1-to-v2.js          Tagebuch-Eintrag id → id + foodId
+│       └── v2-to-v3.js          Video Library: tags-Array ergänzen
 
 Store-Wissen, das die Migration nutzt (eine Quelle für Store + Migration):
 src/stores/nutrition/nutritionDiaryMigration.js

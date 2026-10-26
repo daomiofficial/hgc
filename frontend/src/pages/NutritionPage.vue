@@ -484,7 +484,18 @@
 
               <q-item-label caption>
                 {{ formatNumber(entryGrams(index)) }} g ·
-                {{ formatNumber(entryCalories(index)) }} kcal
+                <span :style="{ color: NUTRIENT_COLORS.calories }">
+                  {{ formatEntryNutrient(index, 'calories') }} kcal
+                </span> ·
+                <span :style="{ color: NUTRIENT_COLORS.carbs }">
+                  KH {{ formatEntryNutrient(index, 'carbs') }} g
+                </span> ·
+                <span :style="{ color: NUTRIENT_COLORS.protein }">
+                  P {{ formatEntryNutrient(index, 'protein') }} g
+                </span> ·
+                <span :style="{ color: NUTRIENT_COLORS.fat }">
+                  F {{ formatEntryNutrient(index, 'fat') }} g
+                </span>
 
                 <template v-if="entryWeighedLabel(entry)">
                   · {{ entryWeighedLabel(entry) }}
@@ -617,6 +628,7 @@ import {
   NUTRIENT_SERIES
 } from '@/stores/nutrition/nutritionDefinitions'
 import {STATE_FILTERS} from '@/services/nutrition/nutritionSearch'
+import {isNumericNutrient} from '@/services/nutrition/nutritionCatalogService'
 
 import DateNavigation from '@/components/general/DateNavigation.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
@@ -627,6 +639,13 @@ import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 // Anzeige-Metadaten (Label, Farbe, Icon) kommen aus nutritionDefinitions,
 // damit Tracker und Statistik dieselben Farben verwenden.
 const MACRO_DEFINITIONS = MACRO_SERIES
+
+// Farben der Nährwerte – dieselben Werte wie in der Statistik.
+const NUTRIENT_COLORS = Object.freeze(
+  Object.fromEntries(
+    NUTRIENT_SERIES.map(series => [series.key, series.color])
+  )
+)
 
 const CALORIE_RING = {
   radius: 84,
@@ -1217,21 +1236,26 @@ function entryWeighedLabel(entry) {
 }
 
 /**
- * kcal eines Eintrags aus dem Cache (pro 100 g skaliert).
+ * Nährwert eines Eintrags aus dem Cache, von 100 g auf die eingetragene
+ * Menge skaliert. Fehlt der Wert im Katalog, wird null geliefert – so
+ * bleibt "keine Angabe" von einer echten Null unterscheidbar.
  */
-function entryCalories(index) {
+function entryNutrient(index, key) {
   const entry = entries.value[index]
   const food = foodCache[entry?.foodId]
+  const value = food?.n?.[NUTRIENT_CODES[key]]
 
-  if (!food) {
-    return 0
-  }
-
-  const value = food.n[NUTRIENT_CODES.calories]
-
-  return typeof value === 'number'
+  return isNumericNutrient(value)
     ? value * (toNumber(entry.grams) / 100)
-    : 0
+    : null
+}
+
+function formatEntryNutrient(index, key) {
+  const value = entryNutrient(index, key)
+
+  return value === null
+    ? '–'
+    : formatNumber(value)
 }
 
 function toNumber(value, fallback = 0) {

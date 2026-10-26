@@ -88,6 +88,11 @@ const SYNC_STORES = [
     key: STORAGE_KEYS.nutrition,
     label: 'Ernährung',
     omitField: null
+  },
+  {
+    key: STORAGE_KEYS.challenges,
+    label: 'Herausforderungen',
+    omitField: null
   }
 ]
 

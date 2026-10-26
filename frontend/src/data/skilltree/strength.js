@@ -41,7 +41,7 @@
 // v4: Node-Positionen sind jetzt MITTELPUNKTE (vorher obere linke Ecke).
 //     Dadurch richten sich Nodes an gemeinsam genutzten x-/y-Werten an
 //     ihren Achsen aus – unabhängig von ihrer Größe.
-export const strengthVersion = 4
+export const strengthVersion = 7
 
 export const strengthSkills = [
   // HAUPTKNOTEN
@@ -201,7 +201,23 @@ export const strengthSkills = [
     mastery: 0,
     state: 'locked',
     position: {x: 550, y: 375},
-    content: [],
+    content: [
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'uUGDRwge4F8', // ScottHermanFitness
+      },
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'UBmpZ7l5Nlk',
+      }
+      // {
+      //   id: crypto.randomUUID(),
+      //   type: 'youtube',
+      //   youtubeId: 'TvPviMnKg6s', // sehr kurz - recap
+      // },
+    ],
   },
   {
     id: 'dumbbell-bench-press',
@@ -247,7 +263,23 @@ export const strengthSkills = [
     mastery: 0,
     state: 'locked',
     position: {x: 900, y: 375},
-    content: [],
+    content: [
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'UBmpZ7l5Nlk', // ScottHermanFitness
+      },
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'djKXLt7kv7Q', // Jeff Nippard
+      },
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'gfUg6qWohTk', // ATHLEAN-X
+      }
+    ],
   },
   {
     id: 'bent-over-dumbbell-row',
@@ -293,7 +325,18 @@ export const strengthSkills = [
     mastery: 0,
     state: 'locked',
     position: {x: 1250, y: 375},
-    content: [],
+    content: [
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'qEwKCR5JCog', // ScottHermanFitness
+      },
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'k6tzKisR3NY', // (kind of overdrive short, though popular)
+      }
+    ],
   },
   {
     id: 'dumbbell-lateral-raise',
@@ -339,7 +382,23 @@ export const strengthSkills = [
     mastery: 0,
     state: 'locked',
     position: {x: 1600, y: 375},
-    content: [],
+    content: [
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'sAq_ocpRh_I', // ScottHermanFitness
+      },
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'zC3nLlEvin4', // ScottHermanFitness
+      },
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'av7-8igSXTs', // LIVESTRONG
+      },
+    ],
   },
   {
     id: 'hammer-curl',
@@ -387,7 +446,7 @@ export const strengthSkills = [
   },
 
   // 6. CORE & STABILITÄT
-  {
+  { // TODO: gefährliche Übung aussortieren!?
     id: 'weighted-dead-bug',
     title: 'Weighted Dead Bug',
     icon: '🧘',
@@ -396,7 +455,38 @@ export const strengthSkills = [
     mastery: 0,
     state: 'locked',
     position: {x: 1950, y: 375},
-    content: [],
+    content: [
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'TDJWeNydYHg', // Dale Dymkoski
+      },
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'yUiZpr9ngIA', // The Condition Co.
+      },
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'JJFSnqwlVv0', // Albany Movement and Fitness
+      },
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: '-8xqJ2xXs2A', // Claire DeFitt
+      },
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'TeNg1oTvlVM', // Caroline Girvan (HIIT Workout)
+      },
+      {
+        id: crypto.randomUUID(),
+        type: 'youtube',
+        youtubeId: 'zechBkcIMf0', // Southern California University of Health Sciences (No Weights)
+      },
+    ],
   },
   {
     id: 'dumbbell-russian-twist',

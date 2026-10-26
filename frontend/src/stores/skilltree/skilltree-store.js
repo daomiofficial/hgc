@@ -25,6 +25,7 @@ import {
   strengthSkills,
   strengthVersion
 } from '@/data/skilltree/strength'
+import {extractYouTubeId} from '@/utils/youtube'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
@@ -196,18 +197,41 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     }
 
     // STRENGTH MIGRATION
+    //
+    // WICHTIG: Der Content-Merge läuft bei JEDEM Laden, unabhängig von der
+    // Version. Grund: `saveSkillTree()` stempelt den gespeicherten Baum mit
+    // der Code-Version (strengthVersion), nicht mit der Version der
+    // tatsächlich gespeicherten Daten. Nach dem ersten Speichern steht im
+    // Storage also bereits die aktuelle Versionsnummer – ein reiner
+    // Versionsvergleich würde neue Seed-Inhalte nie nachziehen.
+    //
+    // Der Merge ist additiv und idempotent (Abgleich über YouTube-ID), kann
+    // also beliebig oft laufen: Nutzerinhalte werden nie überschrieben.
     const strength = trees.strength
     const currentStrengthVersion = Number(strength?.version ?? 1)
-    if (strength && currentStrengthVersion < strengthVersion) {
-      console.log(
-        'Strength wird auf Seed-Version',
-        strengthVersion,
-        'migriert.'
-      )
 
-      trees.strength = currentStrengthVersion < 2
-        ? createStrengthState()
-        : migrateStrengthState(strength, currentStrengthVersion)
+    if (strength) {
+      trees.strength = {
+        ...strength,
+        nodes: mergeSeedContentIntoNodes(
+          strength.nodes || [],
+          strengthSkills
+        )
+      }
+
+      // Strukturelle Änderungen (neue Nodes, Positionen, Edges) bleiben an
+      // die Version gebunden.
+      if (currentStrengthVersion < strengthVersion) {
+        console.log(
+          'Strength wird auf Seed-Version',
+          strengthVersion,
+          'migriert.'
+        )
+
+        trees.strength = currentStrengthVersion < 2
+          ? createStrengthState()
+          : migrateStrengthState(trees.strength, currentStrengthVersion)
+      }
     }
 
     return {
@@ -304,11 +328,112 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
   }
 
   /**
+   * Liefert die YouTube-ID eines Content-Blocks, sofern er ein Video ist.
+   * Dient als Vergleichsschlüssel beim Merge, damit derselbe Clip nicht
+   * doppelt im Node landet – auch wenn er eine andere Block-ID hat.
+   *
+   * @param {Object|null} block Content-Block
+   * @returns {string|null}
+   */
+  function getContentVideoKey(block) {
+    if (!block) {
+      return null
+    }
+
+    if (block.type !== 'youtube' && block.type !== 'video') {
+      return null
+    }
+
+    return extractYouTubeId(block.videoId || block.youtubeId)
+  }
+
+  /**
+   * Ergänzt Seed-Videos in einem Node – rein additiv.
+   *
+   * Vorhandene Blöcke werden weder verändert noch entfernt; eigene Blöcke
+   * des Nutzers (Texte, Bilder, selbst gewählte Videos) bleiben unberührt.
+   * Bereits vorhandene YouTube-IDs werden übersprungen, der Aufruf ist
+   * damit idempotent und kann bei jedem Laden laufen.
+   *
+   * @param {Object} node Gespeicherter Node
+   * @param {Object|null} seedNode Passender Seed-Node
+   * @returns {Object} Node mit ergänztem Content (oder unverändert)
+   */
+  function mergeSeedContent(node, seedNode) {
+    const seedContent = Array.isArray(seedNode?.content)
+      ? seedNode.content
+      : []
+
+    if (seedContent.length === 0) {
+      return node
+    }
+
+    const existingData = node.data || {}
+    const existingContent = Array.isArray(existingData.content)
+      ? existingData.content
+      : []
+
+    const knownVideoKeys = new Set(
+      existingContent
+        .map(getContentVideoKey)
+        .filter(Boolean)
+    )
+
+    const newBlocks = seedContent.filter(block => {
+      const key = getContentVideoKey(block)
+
+      if (!key || knownVideoKeys.has(key)) {
+        return false
+      }
+
+      knownVideoKeys.add(key)
+      return true
+    })
+
+    if (newBlocks.length === 0) {
+      return node
+    }
+
+    return {
+      ...node,
+      data: {
+        ...existingData,
+        content: [...existingContent, ...newBlocks]
+      }
+    }
+  }
+
+  /**
+   * Wendet mergeSeedContent() auf eine Node-Liste an.
+   *
+   * @param {Array} nodes Gespeicherte Nodes
+   * @param {Array} seedSkills Seed-Nodes des Trees
+   * @returns {Array}
+   */
+  function mergeSeedContentIntoNodes(nodes, seedSkills) {
+    const seedNodeMap = new Map(
+      seedSkills.map(skill => [skill.id, skill])
+    )
+
+    return nodes.map(node => {
+      const seedNode = seedNodeMap.get(node.id)
+
+      return seedNode
+        ? mergeSeedContent(node, seedNode)
+        : node
+    })
+  }
+
+  /**
    * STRENGTH SEED-MIGRATION
    *
    * Gespeicherte Nodes bleiben grundsätzlich erhalten (Skills behalten State,
    * Mastery und Position). Nachträglich ergänzte Seed-Nodes – z. B. die
    * Section-Header – werden ergänzt, falls sie fehlen.
+   *
+   * Zusätzlich werden neue YouTube/Video-Blöcke aus dem Seed zu bestehenden
+   * Nodes hinzugefügt, ohne vom Nutzer gepflegte Content-Blöcke zu
+   * überschreiben.
    *
    * Die Seed-Edges werden durch die aktuelle Definition ersetzt, damit
    * geänderte Kantentypen (related/prerequisite) greifen.
@@ -323,6 +448,9 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
         ? convertNodeToCenterPosition(node)
         : node
     )
+
+    // Inhalte wurden bereits in migrateTrees() gemerged. Hier nur noch die
+    // strukturelle Migration (Positionen, fehlende Nodes, Edges).
 
     const existingIds = new Set(nodes.map(node => node.id))
 
@@ -372,7 +500,9 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
   // region INITIALIZATION
 
-  loadStore()
+  // Kein automatisches Laden hier: Der SkillTree ruft loadStore()
+  // in onMounted explizit awaitend auf. Sonst würden asynchrone
+  // Storage-Daten und der erste Render gegeneinander laufen.
 
   // endregion
 

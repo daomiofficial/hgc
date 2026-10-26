@@ -43,6 +43,12 @@
         <Controls/>
       </VueFlow>
 
+      <!-- KAPITEL-NAVIGATION (Handle rechts, Beschreibung gleitet von rechts herein) -->
+      <WorldPeaceChapterNav
+        v-model:open="chapterMenuOpen"
+        v-model:active="activeChapterId"
+      />
+
       <!-- DETAIL PANEL -->
       <!-- key: pro Node neu aufbauen, damit aufgeklappte Bereiche nicht
            von Node zu Node mitwandern (default-opened wird nur beim Setup gelesen). -->
@@ -58,12 +64,15 @@
 
 <script setup>
 // region IMPORTS
-import {computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref} from 'vue'
+import {computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {VueFlow, useVueFlow} from '@vue-flow/core'
 import {Controls} from '@vue-flow/controls'
 
 import WorldPeaceMapNode from '@/components/worldpeace/WorldPeaceMapNode.vue'
 import WorldPeaceNode from '@/components/worldpeace/WorldPeaceNode.vue'
+import WorldPeaceChapterArea from '@/components/worldpeace/WorldPeaceChapterArea.vue'
+import WorldPeaceChapterDim from '@/components/worldpeace/WorldPeaceChapterDim.vue'
+import WorldPeaceChapterNav from '@/components/worldpeace/WorldPeaceChapterNav.vue'
 import grandLineMap from '@/assets/grand-line-map-v2-linear.jpg'
 
 import {
@@ -71,6 +80,7 @@ import {
   worldPeaceEdges
 } from '@/data/worldPeaceMap'
 import {worldPeaceMarkdownNodes} from '@/data/worldpeace'
+import {worldPeacePhases} from '@/data/worldpeace/phases'
 import WorldPeaceDetailPanel from '@/components/worldpeace/WorldPeaceDetailPanel.vue'
 // endregion
 
@@ -78,7 +88,9 @@ const {getViewport, setViewport} = useVueFlow()
 
 const nodeTypes = {
   worldPeaceMap: markRaw(WorldPeaceMapNode),
-  worldPeace: markRaw(WorldPeaceNode)
+  worldPeace: markRaw(WorldPeaceNode),
+  worldPeaceChapterArea: markRaw(WorldPeaceChapterArea),
+  worldPeaceChapterDim: markRaw(WorldPeaceChapterDim)
 }
 
 const mapContainer = ref(null)
@@ -292,6 +304,184 @@ const logicalNodes = ref([
 ])
 
 // --------------------------------------------------
+// KAPITEL-BÄNDER
+//
+// Die Bänder sind Abschnittsmarkierungen auf der Route, keine Container:
+// Stationen werden ausschließlich nach ihrer Zeitposition (x) platziert und
+// keinem Kapitel zugeordnet.
+//
+// Die Route wird gleichmäßig auf die Kapitel verteilt — jedes Band ist
+// gleich groß. Kapitel I liegt am Anfang (bei 270° unten), das letzte am
+// Ziel (oben). Die Bänder liegen hinter den Stationen und sind nicht
+// interaktiv — navigiert wird über die Kapitel-Leiste.
+// --------------------------------------------------
+
+const CHAPTER_AREA_INSET = 24
+
+// Länge eines Bandes auf der Route. Bewusst aus der Anzahl der Kapitel
+// berechnet: Ein Kapitel dazunehmen oder entfernen verteilt die Route neu,
+// statt eine Grenze von Hand nachzuziehen.
+const CHAPTER_SPAN = MAP_WIDTH / worldPeacePhases.length
+
+const chapterMenuOpen = ref(false)
+const activeChapterId = ref(null)
+
+const chapterAreaNodes = computed(() => {
+  return worldPeacePhases.map((phase, index) => {
+    const from = index * CHAPTER_SPAN
+    const to = from + CHAPTER_SPAN
+    const active = phase.id === activeChapterId.value
+
+    // 270°: Die Route läuft auf der x-Achse nach oben. Das Band liegt quer
+    // über die Karte, y ergibt sich aus dem invertierten x-Bereich.
+    if (mapRotation.value === 270) {
+      return {
+        id: `chapter-${phase.id}`,
+        type: 'worldPeaceChapterArea',
+        position: {
+          x: CHAPTER_AREA_INSET,
+          y: MAP_WIDTH - to
+        },
+        data: {...phase, orientation: 'horizontal', active},
+        style: {
+          width: `${MAP_HEIGHT - CHAPTER_AREA_INSET * 2}px`,
+          height: `${to - from}px`,
+          // Bänder dürfen keine Klicks abfangen — sonst würde der
+          // pane-click (Panel schließen) auf der halben Karte nicht mehr
+          // funktionieren.
+          pointerEvents: 'none'
+        },
+        draggable: false,
+        selectable: false,
+        connectable: false,
+        zIndex: 1
+      }
+    }
+
+    // 0°: Die Route läuft auf der x-Achse nach rechts. Das Band steht
+    // senkrecht über die volle Kartenhöhe.
+    return {
+      id: `chapter-${phase.id}`,
+      type: 'worldPeaceChapterArea',
+      position: {
+        x: from,
+        y: CHAPTER_AREA_INSET
+      },
+      data: {...phase, orientation: 'vertical', active},
+      style: {
+        width: `${to - from}px`,
+        height: `${MAP_HEIGHT - CHAPTER_AREA_INSET * 2}px`,
+        pointerEvents: 'none'
+      },
+      draggable: false,
+      selectable: false,
+      connectable: false,
+      zIndex: 1
+    }
+  })
+})
+
+// --------------------------------------------------
+// ABDUNKLUNG DES AKTIVEN KAPITELS
+//
+// Shadow-of-War-Effekt: Ist ein Kapitel aktiv, bleibt nur dessen Band hell,
+// der Rest der Karte legt sich in Schatten. Umgesetzt als zwei Flächen, die
+// genau das Band aussparen — kein Masken-Schnitt, damit die Kante exakt auf
+// der Kapitelgrenze liegt.
+//
+// Die Flächen liegen mit z-index 3 über den Stationen (2). Alles, was im
+// Band steht, ist durch die Lücke sichtbar; alles davor und danach wird
+// abgedunkelt. Ohne aktives Kapitel existieren sie nicht.
+// --------------------------------------------------
+
+const chapterDimNodes = computed(() => {
+  const index = worldPeacePhases.findIndex(
+    phase => phase.id === activeChapterId.value
+  )
+
+  if (index < 0) {
+    return []
+  }
+
+  const from = index * CHAPTER_SPAN
+  const to = from + CHAPTER_SPAN
+
+  if (mapRotation.value === 270) {
+    // y = MAP_WIDTH - x: Das Band liegt zwischen MAP_WIDTH - to (oben) und
+    // MAP_WIDTH - from (unten).
+    const bandStart = MAP_WIDTH - to
+    const bandEnd = MAP_WIDTH - from
+
+    return [
+      {
+        id: 'chapter-dim-before',
+        type: 'worldPeaceChapterDim',
+        position: {x: 0, y: 0},
+        data: {orientation: 'horizontal', edge: 'before'},
+        style: {
+          width: `${MAP_HEIGHT}px`,
+          height: `${bandStart}px`,
+          pointerEvents: 'none'
+        },
+        draggable: false,
+        selectable: false,
+        connectable: false,
+        zIndex: 3
+      },
+      {
+        id: 'chapter-dim-after',
+        type: 'worldPeaceChapterDim',
+        position: {x: 0, y: bandEnd},
+        data: {orientation: 'horizontal', edge: 'after'},
+        style: {
+          width: `${MAP_HEIGHT}px`,
+          height: `${MAP_WIDTH - bandEnd}px`,
+          pointerEvents: 'none'
+        },
+        draggable: false,
+        selectable: false,
+        connectable: false,
+        zIndex: 3
+      }
+    ]
+  }
+
+  // 0°: Die Route läuft nach rechts, das Band steht zwischen `from` und `to`.
+  return [
+    {
+      id: 'chapter-dim-before',
+      type: 'worldPeaceChapterDim',
+      position: {x: 0, y: 0},
+      data: {orientation: 'vertical', edge: 'before'},
+      style: {
+        width: `${from}px`,
+        height: `${MAP_HEIGHT}px`,
+        pointerEvents: 'none'
+      },
+      draggable: false,
+      selectable: false,
+      connectable: false,
+      zIndex: 3
+    },
+    {
+      id: 'chapter-dim-after',
+      type: 'worldPeaceChapterDim',
+      position: {x: to, y: 0},
+      data: {orientation: 'vertical', edge: 'after'},
+      style: {
+        width: `${MAP_WIDTH - to}px`,
+        height: `${MAP_HEIGHT}px`,
+        pointerEvents: 'none'
+      },
+      draggable: false,
+      selectable: false,
+      connectable: false,
+      zIndex: 3
+    }
+  ]
+})
+
+// --------------------------------------------------
 // VUE-FLOW NODES
 //
 // Unsere Position = Mittelpunkt.
@@ -301,10 +491,11 @@ const logicalNodes = ref([
 // --------------------------------------------------
 
 const nodes = computed(() => {
-  return logicalNodes.value.map(node => {
+  const flowNodes = logicalNodes.value.map(node => {
     if (node.id === 'map') {
       return {
         ...node,
+        zIndex: 0,
         data: {
           ...node.data,
           rotation: mapRotation.value
@@ -322,12 +513,26 @@ const nodes = computed(() => {
 
     return {
       ...node,
+      // Stationen liegen über den Kapitel-Bändern.
+      zIndex: 2,
       position: {
         x: position.x - width / 2,
         y: position.y - height / 2
       }
     }
   })
+
+  // Reihenfolge = Stapelreihenfolge bei gleichem z-index:
+  // Karte (0), Kapitel-Bänder (1), Stationen (2), Abdunklung (3).
+  const mapNode = flowNodes.find(node => node.id === 'map')
+  const contentNodes = flowNodes.filter(node => node.id !== 'map')
+
+  return [
+    mapNode,
+    ...chapterAreaNodes.value,
+    ...contentNodes,
+    ...chapterDimNodes.value
+  ]
 })
 
 // --------------------------------------------------
@@ -413,10 +618,21 @@ const closePanel = () => {
   selectedNode.value = null
 }
 
+// Kapitel-Beschreibung und Node-Detail teilen sich denselben Platz rechts.
+// Sobald ein Kapitel aktiv wird, schließt das Node-Detail.
+watch(activeChapterId, chapterId => {
+  if (chapterId) {
+    selectedNode.value = null
+  }
+})
+
 // Der Bild-Node ist der Hintergrund: sein Klick wirkt wie ein Klick auf leere
 // Fläche und schließt das Panel. Er blockiert als großflächiger Node ohnehin
 // jeden echten pane-click (`.vue-flow__node { pointer-events: all }`).
 const handleNodeClick = event => {
+  // Node-Detail und Kapitel-Beschreibung schließen sich gegenseitig aus.
+  chapterMenuOpen.value = false
+
   if (event.node.id === 'map') {
     closePanel()
     return

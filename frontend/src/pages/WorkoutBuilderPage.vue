@@ -102,7 +102,10 @@
 
       <!-- FILTERS -->
       <q-card-section class="q-pb-none">
-        <VideoLibraryFilterToolbar/>
+        <VideoLibraryFilterToolbar
+          searchable
+          v-model:search="librarySearch"
+        />
       </q-card-section>
 
       <!-- LISTS WRAPPER -->
@@ -396,6 +399,11 @@
                       · {{ element.description }}
                     </span>
                   </div>
+
+                  <VideoTagChips
+                    :tags="element.tags"
+                    class="q-mt-xs"
+                  />
                 </div>
 
                 <!-- BUTTON: TRACK VIDEO -->
@@ -637,8 +645,10 @@ import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics
 import {useStoreWorkouts} from "@/stores/workout/storeWorkouts";
 
 import {formatDuration} from "@/utils/timeUtils";
+import {extractYouTubeId} from "@/utils/youtube";
 
 import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
+import VideoTagChips from '@/components/video-library/VideoTagChips.vue'
 import VideoPlayer from "@/components/VideoPlayer.vue";
 import WorkoutBuilderPageInfo from "@/components/page-info/WorkoutBuilderPageInfo.vue";
 import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
@@ -677,6 +687,8 @@ const currentRepetition = ref(1)
 const completedRepetitions = ref({})
 
 // UI
+const librarySearch = ref('')
+
 const videoPlaylist = computed({
   get: () => storeWorkoutBuilder.playlist,
   set: (value) => storeWorkoutBuilder.setPlaylist(value)
@@ -699,7 +711,32 @@ const activeVideoRepetitions = computed(() => {
  * @type {ComputedRef<*[]>}
  */
 const videoLibrary = computed(() => {
+  const rawQuery = String(librarySearch.value ?? '')
+  const query = rawQuery.trim().toLowerCase()
+
   let videos = [...storeVideoLibrary.videos]
+
+  // SEARCH
+  if (query) {
+    const youtubeId = extractYouTubeId(rawQuery)?.toLowerCase()
+
+    videos = videos.filter(video => {
+      const name = video.name?.toLowerCase() ?? ''
+      const category = video.category?.toLowerCase() ?? ''
+      const id = video.youtubeId?.toLowerCase() ?? ''
+      const tags = Array.isArray(video.tags)
+        ? video.tags.map(tag => String(tag ?? '').toLowerCase())
+        : []
+
+      return (
+        name.includes(query) ||
+        category.includes(query) ||
+        id.includes(query) ||
+        tags.some(tag => tag.includes(query)) ||
+        (youtubeId != null && id === youtubeId)
+      )
+    })
+  }
 
   // LOCAL VIDEOS ONLY
   if (storeVideoLibrary.localVideosOnly) {
@@ -707,8 +744,6 @@ const videoLibrary = computed(() => {
       Boolean(video.localFilePath)
     )
   }
-
-  // TODO: add search?
 
   // TYPE
   const selectedTypes = storeVideoLibrary.selectedType
@@ -753,48 +788,71 @@ const videoLibrary = computed(() => {
   // Helper: duration ascending, then name A-Z
   const sortByDuration = (a, b) =>
     (a.duration ?? 0) - (b.duration ?? 0) ||
-    (a.name ?? '').localeCompare(b.name ?? '')
+    (a.name ?? '').localeCompare(b.name ?? '') ||
+    (a.id ?? '').localeCompare(b.id ?? '')
 
+  const sortByName = (a, b) =>
+    (a.name ?? '').localeCompare(b.name ?? '') ||
+    sortByDuration(a, b) ||
+    (a.id ?? '').localeCompare(b.id ?? '')
+
+  const videoArray = Array.isArray(videos) ? videos.slice() : []
+  let sortedVideos
   if (sortSelection === 'Recently added') {
-    videos.sort((a, b) =>
-      direction * ((a.createdAt ?? 0) - (b.createdAt ?? 0)) ||
-      sortByDuration(a, b)
-    )
+    sortedVideos = [...videoArray].sort((a, b) => {
+      const primary = direction * ((a.createdAt ?? 0) - (b.createdAt ?? 0))
+      if (primary !== 0) return primary
+      return sortByDuration(a, b)
+    })
+  } else if (sortSelection === 'Name') {
+    sortedVideos = [...videoArray].sort((a, b) => {
+      const primary = direction * (a.name ?? '').localeCompare(b.name ?? '')
+      if (primary !== 0) return primary
+      return sortByDuration(a, b)
+    })
+  } else if (sortSelection === 'Last used') {
+    sortedVideos = [...videoArray].sort((a, b) => {
+      const primary = direction * ((a.lastUsedAt ?? 0) - (b.lastUsedAt ?? 0))
+      if (primary !== 0) return primary
+      return sortByDuration(a, b)
+    })
+  } else if (sortSelection === 'Category') {
+    sortedVideos = [...videoArray].sort((a, b) => {
+      const primary = direction * (a.category ?? '').localeCompare(b.category ?? '')
+      if (primary !== 0) return primary
+      return (a.duration ?? 0) - (b.duration ?? 0) || sortByName(a, b)
+    })
+  } else if (sortSelection === 'Type') {
+    sortedVideos = [...videoArray].sort((a, b) => {
+      const primary = direction * (a.type ?? '').localeCompare(b.type ?? '')
+      if (primary !== 0) return primary
+      return (a.duration ?? 0) - (b.duration ?? 0) || sortByName(a, b)
+    })
+  } else if (sortSelection === 'Duration') {
+    sortedVideos = [...videoArray].sort((a, b) => {
+      const primary = direction * ((a.duration ?? 0) - (b.duration ?? 0))
+      if (primary !== 0) return primary
+      return sortByName(a, b)
+    })
+  } else {
+    sortedVideos = [...videoArray].sort((a, b) => sortByDuration(a, b))
+  }
+  videos = sortedVideos
+
+  const uniqueVideos = []
+  const seenKeys = new Set()
+  for (const video of videos) {
+    const key = video.id || video.youtubeId || (video.name + (video.duration ?? '') + (video.category ?? ''))
+    if (key && seenKeys.has(key)) {
+      continue
+    }
+    if (key) {
+      seenKeys.add(key)
+    }
+    uniqueVideos.push(video)
   }
 
-  if (sortSelection === 'Name') {
-    videos.sort((a, b) =>
-      direction * (a.name ?? '').localeCompare(b.name ?? '') ||
-      sortByDuration(a, b)
-    )
-  }
-
-  if (sortSelection === 'Last used') {
-    videos.sort((a, b) =>
-      direction * ((a.lastUsedAt ?? 0) - (b.lastUsedAt ?? 0)) ||
-      sortByDuration(a, b)
-    )
-  }
-
-  if (sortSelection === 'Category') {
-    videos.sort((a, b) =>
-      direction * (a.category ?? '').localeCompare(b.category ?? '') ||
-      sortByDuration(a, b)
-    )
-  }
-
-  if (sortSelection === 'Type') {
-    videos.sort((a, b) =>
-      direction * (a.type ?? '').localeCompare(b.type ?? '') ||
-      sortByDuration(a, b)
-    )
-  }
-
-  if (sortSelection === 'Duration') {
-    videos.sort((a, b) => sortByDuration(a, b) * direction)
-  }
-
-  return videos
+  return uniqueVideos
 })
 
 // endregion

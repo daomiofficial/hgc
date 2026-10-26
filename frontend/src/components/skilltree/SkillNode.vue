@@ -4,7 +4,10 @@
     :class="[
       `skill-node--${data.state}`,
       `skill-node--rarity-${data.rarity}`,
-      {'skill-node--arcane-mastery': design.masteryStyle === 'arcane'}
+      {
+        'skill-node--arcane-mastery': design.masteryStyle === 'arcane',
+        'skill-node--cover-layout': coverLayout
+      }
     ]"
     @click="handleClick"
   >
@@ -321,11 +324,61 @@
     <div class="skill-node__corner skill-node__corner--bl"></div>
     <div class="skill-node__corner skill-node__corner--br"></div>
 
-    <div class="skill-node__icon">
+    <!-- DESIGN B: BILD FÜLLT DEN GESAMTEN NODE -->
+    <div
+      v-if="coverLayout && showImage"
+      class="skill-node__cover-image"
+    >
+      <img
+        class="skill-node__cover-image-media"
+        :src="data.image"
+        :alt="data.title"
+        draggable="false"
+        @error="imageFailed = true"
+      >
+
+      <div class="skill-node__cover-scrim"/>
+    </div>
+
+    <!-- BILD ODER ICON
+         In Design B bleibt der Platz erhalten, sichtbar ist dort das Cover. -->
+    <img
+      v-if="showImage"
+      class="skill-node__image"
+      :src="data.image"
+      :alt="data.title"
+      draggable="false"
+      @error="imageFailed = true"
+    >
+
+    <div
+      v-else-if="data.icon"
+      class="skill-node__icon"
+    >
       {{ data.icon }}
     </div>
 
-    <div class="skill-node__title">
+    <!-- DESIGN B OHNE BILD: GROSSES ICON ALS FALLBACK -->
+    <div
+      v-if="coverLayout && !showImage && data.icon"
+      class="skill-node__cover-icon"
+      aria-hidden="true"
+    >
+      {{ data.icon }}
+    </div>
+
+    <!-- TITEL
+         In Design B ist der Titel absolut positioniert (Pille auf der oberen
+         Kante). Der unsichtbare Platzhalter hält die Node-Größe von Design A. -->
+    <div
+      v-if="coverLayout"
+      class="skill-node__title skill-node__title--sizer"
+      aria-hidden="true"
+    >
+      {{ data.title }}
+    </div>
+
+    <div :class="['skill-node__title', {'skill-node__title--pill': coverLayout}]">
       {{ data.title }}
     </div>
 
@@ -347,7 +400,7 @@
 </template>
 
 <script setup>
-import {computed} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import SkillOrb from "@/components/skilltree/SkillOrb.vue";
 
@@ -365,10 +418,30 @@ const props = defineProps({
   masteryShine: {
     type: Boolean,
     default: true
+  },
+
+  coverLayout: {
+    type: Boolean,
+    default: false
   }
 })
 
 const emit = defineEmits(['select', 'skill-orb-click'])
+
+// Eine defekte Bild-URL darf den Node nicht kaputt machen: In dem Fall
+// fällt die Darstellung wieder auf das Icon zurück.
+const imageFailed = ref(false)
+
+watch(
+  () => props.data.image,
+  () => {
+    imageFailed.value = false
+  }
+)
+
+const showImage = computed(
+  () => Boolean(props.data.image) && !imageFailed.value
+)
 
 const masteryProgress = computed(() => {
   return Math.max(
@@ -765,6 +838,143 @@ const stateLabel = computed(() => {
   }
 
   // ─────────────────────────────────────────
+  // DESIGN B: BILD-COVER
+  // ─────────────────────────────────────────
+
+  &--cover-layout {
+    // Bewusst KEINE eigene Größe: Das Bild liegt hinter dem Inhalt, die
+    // Node-Maße kommen weiterhin ausschließlich aus dem normalen Fluss
+    // (Padding, Bildfläche, Titel, Status) und sind damit identisch zu
+    // Design A.
+    isolation: isolate;
+
+    .skill-node__cover-image {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+
+      border-radius: inherit;
+
+      background: var(--skill-node-background);
+
+      overflow: hidden;
+
+      pointer-events: none;
+    }
+
+    .skill-node__cover-image-media {
+      display: block;
+
+      width: 100%;
+      height: 100%;
+
+      object-fit: cover;
+    }
+
+    .skill-node__cover-scrim {
+      position: absolute;
+      inset: 0;
+
+      background: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.08) 0%,
+        transparent 28%,
+        transparent 58%,
+        rgba(0, 0, 0, 0.55) 100%
+      );
+    }
+
+    // Kleines Bild/Icon nur noch als Platzhalter: unsichtbar, aber die
+    // Fläche bleibt reserviert.
+    .skill-node__image,
+    .skill-node__icon {
+      visibility: hidden;
+    }
+
+    // Ohne (ladbares) Bild: großes Icon mittig über dem Cover.
+    .skill-node__cover-icon {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      padding-bottom: 18px;
+
+      font-size: 64px;
+      line-height: 1;
+
+      filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.45));
+    }
+
+    // Unsichtbarer Platzhalter mit den Titel-Maßen aus Design A. Er hält
+    // Breite und Höhe des Nodes, während die Pille frei schweben kann.
+    .skill-node__title--sizer {
+      visibility: hidden;
+    }
+
+    // Titel liegt auf der oberen Kante und läuft halb darüber hinaus.
+    .skill-node__title--pill {
+      position: absolute;
+      // Absolut positionierte Kinder beziehen sich auf die Innenkante des
+      // Rahmens. Der negative Border-Offset setzt die Pillenmitte exakt auf
+      // die Außenkante – unabhängig von der Rahmenbreite des Designs.
+      top: calc(-1 * var(--skill-node-border-width));
+      left: 50%;
+      z-index: 4;
+
+      // Ohne max-content würde die absolut positionierte Pill auf die halbe
+      // Node-Breite geschrumpft und selbst kurze Titel mehrzeilig umbrechen.
+      width: max-content;
+      max-width: calc(100% + 16px);
+
+      padding: 4px 12px;
+
+      border: 1px solid color-mix(
+        in srgb,
+        var(--skill-node-frame-color) 55%,
+        white
+      );
+      border-radius: 999px;
+
+      background: color-mix(
+        in srgb,
+        var(--skill-node-frame-color) 12%,
+        white
+      );
+
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+
+      font-size: 15px;
+      line-height: 1.2;
+
+      text-align: center;
+      overflow-wrap: anywhere;
+
+      transform: translate(-50%, -50%);
+    }
+
+    // Status bleibt im Fluss (gleiche Position und damit gleiche Node-Höhe
+    // wie in Design A), nur eben lesbar auf dem Bild.
+    .skill-node__state {
+      position: relative;
+      z-index: 2;
+
+      color: white;
+
+      opacity: 0.9;
+
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    .skill-node__mastery-bar {
+      z-index: 2;
+    }
+  }
+
+  // ─────────────────────────────────────────
   // STATES
   // ─────────────────────────────────────────
 
@@ -895,6 +1105,26 @@ const stateLabel = computed(() => {
   // ─────────────────────────────────────────
   // CONTENT
   // ─────────────────────────────────────────
+
+  &__image {
+    display: block;
+
+    width: 48px;
+    height: 48px;
+
+    margin: 0 auto 8px;
+
+    border-radius: 12px;
+
+    background: rgba(0, 0, 0, 0.06);
+
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+
+    object-fit: cover;
+
+    user-select: none;
+    pointer-events: none;
+  }
 
   &__icon {
     margin-bottom: 8px;

@@ -13,7 +13,7 @@
 //   'video'  = 15 min +
 
 // UPDATE VERSION WHEN SEED LIBRARY CHANGES -> for library migration into user library
-export const DATA_VIDEO_LIBRARY_VERSION = 3
+export const DATA_VIDEO_LIBRARY_VERSION = 5
 
 export const dataVideoLibrary = [
   // ----
@@ -28,7 +28,8 @@ export const dataVideoLibrary = [
     type: 'bit',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'c26a58ab-72d1-4da9-8d2e-a45592d334c1',
@@ -38,7 +39,8 @@ export const dataVideoLibrary = [
     type: 'bit',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '123116dd-7c04-459b-8cbe-9e592b72d7f7',
@@ -48,7 +50,8 @@ export const dataVideoLibrary = [
     type: 'bit',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // videos
   {
@@ -61,7 +64,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '4af189ec-37ea-46db-85d4-9dd2eef0bf02',
@@ -73,7 +77,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '1ca49565-c404-49d4-938d-7132fbf40980',
@@ -85,7 +90,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '720b0c54-bbf2-45a9-8a17-1e11894dbfaf',
@@ -97,7 +103,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '10a804e4-5475-44b6-b847-79783d8e8617',
@@ -109,7 +116,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '3444a27d-747b-42e5-8d82-800a670bfc5f',
@@ -121,7 +129,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'fd83e4a2-8aab-4920-a319-470162a47f39',
@@ -133,7 +142,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '020d870c-ad47-41d8-b307-e53511c6a601',
@@ -145,7 +155,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'dae88c2f-2b68-45c0-bffb-dbd598069426',
@@ -157,19 +168,21 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'f28c9c5b-9d52-4d76-a733-c9d75036c34f',
     youtubeId: 'UbhQqh-ivNs',
     duration: '15min',
     name: 'Travis Eliot - Yin Yoga for a Sore Back Gentle Practice',
-    description: 'Yin Yoga',
+    description: '',
     originalTitle: '15 Min Yin Yoga for a Sore Back l Gentle Practice to Relieve Back Tension',
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: ['Yin Yoga']
   },
   {
     id: 'e58d8d0e-ec47-4d4f-9520-70cb00700625',
@@ -181,19 +194,21 @@ export const dataVideoLibrary = [
     category: 'Yoga',
     youtubeId: 'DvOBVb-15OA',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '8a1e55d2-e7ce-431b-999a-9bcd2f84f550',
     youtubeId: 'B4kNiCWTl7M',
     duration: '20min',
     name: 'B&F - Your Body Needs This on Rest Days',
-    description: 'Yin Yoga - restorative',
+    description: 'restorative',
     originalTitle: 'Your Body Needs This on Rest Days',
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: ['Yin Yoga']
   },
   {
     id: '8b39d91c-5982-4c88-b439-2fda3a346e4e',
@@ -205,19 +220,21 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '36527c2d-d072-498a-8f42-74a96512d805',
     youtubeId: 'CryB4__rCPk',
     duration: '25min',
     name: 'B&F - Do This When Your Back Feels Compressed and Tired',
-    description: 'Yin Yoga - restorative',
+    description: 'restorative',
     originalTitle: 'Do This When Your Back Feels Compressed and Tired',
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: ['Yin Yoga']
   },
   {
     id: '54d71445-7880-44a8-afd6-9d92e8896630',
@@ -229,7 +246,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '7b17368e-1cc0-436d-a4a2-c57e5d365a83',
@@ -241,7 +259,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '8c667349-9cd7-4cbe-af7a-b12d5e42a73f',
@@ -253,7 +272,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'a34e37d7-4246-45b2-815a-f57169d9d3dd',
@@ -265,7 +285,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'fec00e3c-6a0e-4d27-bbd9-5ca1f8c25069',
@@ -277,7 +298,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'afe87bdc-9117-422a-b12e-fdbfcfdd954e',
@@ -289,7 +311,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '9c4295ea-1d1f-4037-875f-99e88edc9c5f',
@@ -301,7 +324,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '00be52b0-1b3c-4347-8b3d-b1d3cddd2b54',
@@ -313,7 +337,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '1d8a0643-0558-41c1-bc20-59a8783aa471',
@@ -325,7 +350,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Yoga',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // ------------
   // CALISTHENICS
@@ -338,7 +364,8 @@ export const dataVideoLibrary = [
     type: 'bit',
     category: 'Calisthenics',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '3e62a5de-8003-4e05-a996-157176ba4a1a',
@@ -350,7 +377,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Calisthenics',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // -------
   // QI GONG
@@ -365,7 +393,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'eaece136-3221-4513-a234-ede40a11ffdf',
@@ -377,7 +406,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: maybe "MIXED"?
     id: '52514066-b495-4227-8451-0f16589f514e',
@@ -389,7 +419,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: maybe "MIXED"?
     id: '83320acf-4bb5-4f30-abec-b8c1967a2357',
@@ -401,7 +432,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: maybe "MIXED"?
     id: 'f2f05455-ac1e-4353-9376-101c8ea1fed8',
@@ -413,7 +445,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: maybe "MIXED"?
     id: 'ae738642-985e-4498-9868-4739448a3ce9',
@@ -425,7 +458,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: maybe "MIXED"?
     id: '4bec0016-1593-4e76-9795-c548c9adbe09',
@@ -437,7 +471,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: maybe "MIXED"?
     id: 'af58eba4-9357-4bea-b5ec-1f4f3680fde2',
@@ -449,7 +484,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: actually "MIXED"
     id: '04a96524-dff8-4c5c-9909-f48daa9af06b',
@@ -461,7 +497,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: actually "MARTIAL ARTS"
     id: 'f06bfcb0-558c-42ca-9f31-00e7f9fee0b8',
@@ -473,7 +510,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: actually "MARTIAL ARTS"
     id: 'dc06a303-17b8-4422-aef4-08bafb925eaa',
@@ -485,7 +523,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: actually "MARTIAL ARTS"
     id: 'b3bfe202-da6d-4c21-8669-7cc3e3fdca49',
@@ -497,7 +536,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: actually "MARTIAL ARTS"
     id: '939f3efa-9e94-4669-ba98-664c70bcfe91',
@@ -509,7 +549,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: actually "MARTIAL ARTS"
     id: '4a1e5b91-6038-44e2-ba38-20e81632f276',
@@ -521,7 +562,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: actually "MARTIAL ARTS"
     id: '4a1e5b91-6038-44e2-ba38-20e81632f276',
@@ -533,7 +575,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   { // TODO: actually "MARTIAL ARTS"
     id: 'bfe500cf-2e0b-41e8-b83a-0f183ecbf6db',
@@ -545,7 +588,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Qi Gong',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // -----
   // DANCE
@@ -558,7 +602,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Dance',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'a351162f-c673-4ced-9409-1158e03136a4',
@@ -568,7 +613,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Dance',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // ----------
   // BREATHWORK
@@ -583,7 +629,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Breathwork',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '308e3f53-c2ef-4603-a8ef-2a7ddaa51bcb',
@@ -595,7 +642,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Breathwork',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'c740a18b-60ce-417e-a1ef-e34427b48ce9',
@@ -607,7 +655,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Breathwork',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '3fd550b9-345c-4210-9273-62ca6b32e8c8',
@@ -619,7 +668,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Breathwork',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '6f94bbe2-4418-44dc-ac63-dfc3366added',
@@ -631,7 +681,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Breathwork',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // ----------
   // MEDITATION
@@ -646,7 +697,8 @@ export const dataVideoLibrary = [
     type: 'short',
     category: 'Meditation',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // -----
   // MUSIC
@@ -661,7 +713,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Music',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'b51e6634-76b8-49e0-b7b6-5082643cefe3',
@@ -673,7 +726,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Music',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '24b28a20-8636-4a0f-b9d8-110ae13975d5',
@@ -685,7 +739,8 @@ export const dataVideoLibrary = [
     type: 'video',
     category: 'Music',
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
 
   // ---------
@@ -704,7 +759,8 @@ export const dataVideoLibrary = [
     category: 'Dance',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'ec346203-7b3f-4438-a3ca-3d9c9a3b4f9a',
@@ -717,7 +773,8 @@ export const dataVideoLibrary = [
     category: 'Dance',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // breakdance
   {
@@ -731,7 +788,8 @@ export const dataVideoLibrary = [
     category: 'Dance',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '579102ca-629f-49fe-9648-fbd3c501b724',
@@ -744,7 +802,8 @@ export const dataVideoLibrary = [
     category: 'Dance',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'cda7ce60-f149-43d0-8a63-2a9de866c85f',
@@ -757,7 +816,8 @@ export const dataVideoLibrary = [
     category: 'Dance',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '426fc9d5-484d-4fa1-9c59-5cfd9a4c861d',
@@ -770,7 +830,8 @@ export const dataVideoLibrary = [
     category: 'Dance',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '4c6e2d39-baa5-4217-863c-f3293c27cfac',
@@ -783,7 +844,8 @@ export const dataVideoLibrary = [
     category: 'Dance',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // bhangra
   {
@@ -797,7 +859,8 @@ export const dataVideoLibrary = [
     category: 'Dance',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'b7b7dd5d-a8ab-4d2f-99b7-6e97e36db5e1',
@@ -810,7 +873,8 @@ export const dataVideoLibrary = [
     category: 'Dance',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'a98eb066-cab4-43c9-995e-d4bf86034ee5',
@@ -823,7 +887,8 @@ export const dataVideoLibrary = [
     category: 'Dance',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // hagalla
   {
@@ -837,7 +902,8 @@ export const dataVideoLibrary = [
     category: 'Dance',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
 
   // calisthenics skilltree
@@ -852,7 +918,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'c2459b4b-0082-4803-b7d0-5d48886554ce',
@@ -865,7 +932,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // legs
   {
@@ -879,7 +947,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'd4aff47d-a722-4c25-94de-ea3a9eff7758',
@@ -892,7 +961,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '71dc76e0-f294-4ba1-89a6-b101727004df',
@@ -905,7 +975,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '1b8fe297-215c-408a-a80b-a7d8ef2def0d',
@@ -918,7 +989,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // chest
   {
@@ -932,7 +1004,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: '6c3da3eb-d9a6-4c2c-b026-b522f4b37e2f',
@@ -945,7 +1018,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // abs
   {
@@ -959,7 +1033,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // mobility
   {
@@ -973,7 +1048,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
 
   // martialarts skilltree
@@ -989,7 +1065,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   {
     id: 'f23ff92d-86d4-4422-9329-c07ab036ad65',
@@ -1002,7 +1079,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
   // kickboxing
   {
@@ -1016,7 +1094,8 @@ export const dataVideoLibrary = [
     category: 'Calisthenics',
     isSkilltreeVideo: true,
     playbackRate: 1,
-    repetitions: 1
+    repetitions: 1,
+    tags: []
   },
 
 ]

@@ -27,12 +27,14 @@ export const useSkillTreeSettingsStore = defineStore(
     const defaults = {
       masteryShine: true,
       design: 'arcane',
+      coverLayout: false,
       layoutSpacing: 'narrow',
       activeSkillTreeId: 'energysources'
     }
 
     const masteryShine = ref(defaults.masteryShine)
     const design = ref(defaults.design)
+    const coverLayout = ref(defaults.coverLayout)
     const layoutSpacing = ref(defaults.layoutSpacing)
     const activeSkillTreeId = ref(defaults.activeSkillTreeId)
 
@@ -52,6 +54,7 @@ export const useSkillTreeSettingsStore = defineStore(
 
       masteryShine.value = saved.masteryShine ?? defaults.masteryShine
       design.value = saved.design ?? defaults.design
+      coverLayout.value = saved.coverLayout ?? defaults.coverLayout
       layoutSpacing.value = saved.layoutSpacing ?? defaults.layoutSpacing
       activeSkillTreeId.value =
         saved.activeSkillTreeId ?? defaults.activeSkillTreeId
@@ -63,6 +66,7 @@ export const useSkillTreeSettingsStore = defineStore(
         {
           masteryShine: masteryShine.value,
           design: design.value,
+          coverLayout: coverLayout.value,
           layoutSpacing: layoutSpacing.value,
           activeSkillTreeId: activeSkillTreeId.value
         }
@@ -73,6 +77,7 @@ export const useSkillTreeSettingsStore = defineStore(
 
       masteryShine.value = defaults.masteryShine
       design.value = defaults.design
+      coverLayout.value = defaults.coverLayout
       layoutSpacing.value = defaults.layoutSpacing
       activeSkillTreeId.value = defaults.activeSkillTreeId
 
@@ -84,7 +89,9 @@ export const useSkillTreeSettingsStore = defineStore(
 
     // region INITIALIZATION
 
-    loadStore()
+    // Kein automatisches Laden hier: Der SkillTree ruft loadStore()
+    // in onMounted explizit awaitend auf. Sonst würden asynchrone
+    // Storage-Daten und der erste Render gegeneinander laufen.
 
     // endregion INITIALIZATION
 
@@ -94,6 +101,7 @@ export const useSkillTreeSettingsStore = defineStore(
     return {
       masteryShine,
       design,
+      coverLayout,
       layoutSpacing,
       activeSkillTreeId,
 

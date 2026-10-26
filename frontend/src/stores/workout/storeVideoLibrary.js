@@ -19,7 +19,10 @@
 import {defineStore} from 'pinia'
 import {ref} from 'vue'
 
-import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
+import {
+  dataVideoLibrary,
+  DATA_VIDEO_LIBRARY_VERSION
+} from '@/data/workout/dataVideoLibrary'
 import {parseDuration} from '@/utils/timeUtils'
 import {
   loadDirectoryHandle,
@@ -87,6 +90,8 @@ export const useStoreVideoLibrary = defineStore(
           selectedSort.value = selectedSortOptionPreset
           sortDirection.value = selectedSortDirectionPreset
 
+          applySeedUpdates()
+
           await saveStore()
           return
         }
@@ -120,6 +125,7 @@ export const useStoreVideoLibrary = defineStore(
             ...video,
             duration: parseDuration(video.duration),
             id: video.id ?? crypto.randomUUID(),
+            tags: Array.isArray(video.tags) ? video.tags : [],
             createdAt: Date.now(),
             lastUsedAt: null,
             localFilePath: null,
@@ -128,6 +134,14 @@ export const useStoreVideoLibrary = defineStore(
 
         if (missingSeedVideos.length > 0) {
           videos.value.push(...missingSeedVideos)
+        }
+
+        // Neue Seed-Tags in bestehende Library-Einträge übernehmen.
+        // Bestehende Tags und sonstige Nutzeränderungen bleiben erhalten.
+        const storedSeedVersion = Number(state.seedVersion) || 0
+
+        if (storedSeedVersion < DATA_VIDEO_LIBRARY_VERSION) {
+          applySeedUpdates()
         }
 
         selectedType.value = loadedSelectedType
@@ -170,7 +184,8 @@ export const useStoreVideoLibrary = defineStore(
           selectedCategory: selectedCategory.value,
           selectedSort: selectedSort.value,
           localVideosOnly: localVideosOnly.value,
-          sortDirection: sortDirection.value
+          sortDirection: sortDirection.value,
+          seedVersion: DATA_VIDEO_LIBRARY_VERSION
         }
       )
     }
@@ -186,12 +201,73 @@ export const useStoreVideoLibrary = defineStore(
       saveStore()
     }
 
+    /**
+     * Übernimmt neue Tags aus den Seed-Daten in bereits vorhandene
+     * Library-Einträge. Vorhandene Tags bleiben stehen; Seed-Tags werden
+     * nur ergänzt, wenn sie noch nicht vorhanden sind.
+     *
+     * Wird nur ausgeführt, wenn die gespeicherte Seed-Version älter ist
+     * als DATA_VIDEO_LIBRARY_VERSION. Dadurch werden vom Nutzer später
+     * entfernte Tags nicht bei jedem Laden wieder hinzugefügt.
+     */
+    function applySeedUpdates() {
+      const seedVideosById = new Map(
+        dataVideoLibrary
+          .filter(video => video.id)
+          .map(video => [video.id, video])
+      )
+
+      videos.value = videos.value.map(video => {
+        const seedVideo = seedVideosById.get(video.id)
+        const currentTags = Array.isArray(video.tags)
+          ? video.tags
+          : []
+
+        if (!seedVideo) {
+          return Array.isArray(video.tags)
+            ? video
+            : { ...video, tags: currentTags }
+        }
+
+        const knownTags = new Set(
+          currentTags.map(tag => String(tag).toLowerCase())
+        )
+
+        const addedTags = (Array.isArray(seedVideo.tags) ? seedVideo.tags : [])
+          .map(tag => String(tag ?? '').trim())
+          .filter(tag => {
+            if (!tag) {
+              return false
+            }
+
+            const key = tag.toLowerCase()
+
+            if (knownTags.has(key)) {
+              return false
+            }
+
+            knownTags.add(key)
+            return true
+          })
+
+        if (addedTags.length === 0 && Array.isArray(video.tags)) {
+          return video
+        }
+
+        return {
+          ...video,
+          tags: [...currentTags, ...addedTags]
+        }
+      })
+    }
+
     async function initializeSeedVideos() {
       videos.value = dataVideoLibrary.map(
         video => ({
           ...video,
           duration: parseDuration(video.duration),
           id: video.id ?? crypto.randomUUID(), // use seed data static id prior to generating random id
+          tags: Array.isArray(video.tags) ? video.tags : [],
           createdAt: Date.now(),
           lastUsedAt: null,
           localFilePath: null,
@@ -263,6 +339,7 @@ export const useStoreVideoLibrary = defineStore(
       videos.value.unshift({
         ...video,
         id: crypto.randomUUID(),
+        tags: Array.isArray(video.tags) ? video.tags : [],
         createdAt: Date.now(),
         lastUsedAt: null,
         localFilePath: null,

@@ -33,6 +33,15 @@
   }
 }
 
+// DARKMODE - NATIVE FORM CONTROLS
+// Ohne color-scheme bleiben native Widgets (z. B. der +/- Stepper von
+// number-Inputs) in Chrome/Edge hell, obwohl die App dunkel ist. Die
+// Deklaration auf body vererbt sich auf alle q-inputs und weitere
+// native Controls (Datumsfelder, Scrollbars usw.).
+body.body--dark {
+  color-scheme: dark;
+}
+
 // DARKMODE - DARK SCROLLBAR
 body.body--dark *::-webkit-scrollbar {
   width: 10px;

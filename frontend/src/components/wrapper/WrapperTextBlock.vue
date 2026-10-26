@@ -1,7 +1,7 @@
 <template>
-<div class="q-mx-md">
-  <slot/>
-</div>
+  <div class="q-mx-md q-pa-md">
+    <slot />
+  </div>
 </template>
 
 <script setup>

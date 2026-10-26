@@ -42,7 +42,8 @@ const treeNodes = reactive([
   { label: 'Introduction to NSDR', route: '/knowledge/nsdr' },
   { label: 'Introduction to Yoga', route: '/knowledge/yoga' },
   { label: 'Introduction to Meditation', route: '/knowledge/meditation' },
-  { label: 'Brand Connections (for Activism!)', route: '/knowledge/brand-connections' }
+  { label: 'Brand Connections (for Activism!)', route: '/knowledge/brand-connections' },
+  { label: '🌐 Sources 🔗', route: '/knowledge/sources' }
 ])
 const selected = ref('')
 

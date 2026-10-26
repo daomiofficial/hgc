@@ -79,9 +79,10 @@
         @mouseleave="hideTooltip"
       />
 
-      <!-- X labels -->
+      <!-- X labels (bei Monatsdaten ausgedünnt) -->
       <text
         v-for="point in chartPoints"
+        v-show="visibleLabelDates.has(point.date)"
         :key="point.date"
         :x="xScale(point.date)"
         :y="chartHeight + 24"
@@ -215,6 +216,24 @@ const xScale = computed(() => (
   scalePoint()
     .domain(chartPoints.value.map(point => point.date))
     .range([margin.left + 8, width - margin.right - 8])
+))
+
+/**
+ * Bei 28–31 Tagen würden sich die Achsenlabels überlappen. Deshalb nur
+ * jeden n-ten Tag beschriften (die Tooltips bleiben für alle Tage).
+ */
+const labelStep = computed(() => (
+  chartPoints.value.length <= 12
+    ? 1
+    : Math.ceil(chartPoints.value.length / 8)
+))
+
+const visibleLabelDates = computed(() => (
+  new Set(
+    chartPoints.value
+      .filter((point, index) => index % labelStep.value === 0)
+      .map(point => point.date)
+  )
 ))
 
 const hoverBandWidth = computed(() => xScale.value.step())

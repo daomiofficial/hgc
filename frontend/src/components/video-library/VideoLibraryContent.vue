@@ -150,6 +150,11 @@
               · {{ video.description }}
             </span>
           </q-item-label>
+
+          <VideoTagChips
+            :tags="video.tags"
+            class="q-mt-xs"
+          />
         </q-item-section>
 
         <q-item-section side>
@@ -289,6 +294,22 @@
           option-value="value"
           emit-value
           map-options
+        />
+
+        <q-select
+          v-model="videoForm.tags"
+          outlined
+          dense
+          multiple
+          use-input
+          use-chips
+          new-value-mode="add-unique"
+          input-debounce="0"
+          label="Tags"
+          hint="Select existing tags or type a new one and press Enter"
+          :options="tagOptions"
+          @filter="filterTagOptions"
+          @update:model-value="resetTagOptions"
         />
       </q-card-section>
 
@@ -430,6 +451,7 @@ import {
 import {formatDuration, formatDurationInput, parseDuration} from '@/utils/timeUtils'
 
 import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
+import VideoTagChips from "@/components/video-library/VideoTagChips.vue";
 
 // endregion
 
@@ -459,23 +481,29 @@ const search = ref('')
  * @type {ComputedRef<*[]>}
  */
 const videoLibrary = computed(() => {
-  const query = search.value.trim().toLowerCase()
+  // Quasar's clearable input emits null when cleared.
+  const rawQuery = String(search.value ?? '')
+  const query = rawQuery.trim().toLowerCase()
 
   let videos = [...storeVideoLibrary.videos]
 
   // SEARCH
   if (query) {
-    const youtubeId = extractYouTubeId(search.value)?.toLowerCase()
+    const youtubeId = extractYouTubeId(rawQuery)?.toLowerCase()
 
     videos = videos.filter(video => {
       const name = video.name?.toLowerCase() ?? ''
       const category = video.category?.toLowerCase() ?? ''
       const id = video.youtubeId?.toLowerCase() ?? ''
+      const tags = Array.isArray(video.tags)
+        ? video.tags.map(tag => String(tag ?? '').toLowerCase())
+        : []
 
       return (
         name.includes(query) ||
         category.includes(query) ||
         id.includes(query) ||
+        tags.some(tag => tag.includes(query)) ||
         (youtubeId != null && id === youtubeId)
       )
     })
@@ -531,48 +559,71 @@ const videoLibrary = computed(() => {
   // Helper: duration ascending, then name A-Z
   const sortByDuration = (a, b) =>
     (a.duration ?? 0) - (b.duration ?? 0) ||
-    (a.name ?? '').localeCompare(b.name ?? '')
+    (a.name ?? '').localeCompare(b.name ?? '') ||
+    (a.id ?? '').localeCompare(b.id ?? '')
 
+  const sortByName = (a, b) =>
+    (a.name ?? '').localeCompare(b.name ?? '') ||
+    sortByDuration(a, b) ||
+    (a.id ?? '').localeCompare(b.id ?? '')
+
+  const videoArray = Array.isArray(videos) ? videos.slice() : []
+  let sortedVideos
   if (sortSelection === 'Recently added') {
-    videos.sort((a, b) =>
-      direction * ((a.createdAt ?? 0) - (b.createdAt ?? 0)) ||
-      sortByDuration(a, b)
-    )
+    sortedVideos = [...videoArray].sort((a, b) => {
+      const primary = direction * ((a.createdAt ?? 0) - (b.createdAt ?? 0))
+      if (primary !== 0) return primary
+      return sortByDuration(a, b)
+    })
+  } else if (sortSelection === 'Name') {
+    sortedVideos = [...videoArray].sort((a, b) => {
+      const primary = direction * (a.name ?? '').localeCompare(b.name ?? '')
+      if (primary !== 0) return primary
+      return sortByDuration(a, b)
+    })
+  } else if (sortSelection === 'Last used') {
+    sortedVideos = [...videoArray].sort((a, b) => {
+      const primary = direction * ((a.lastUsedAt ?? 0) - (b.lastUsedAt ?? 0))
+      if (primary !== 0) return primary
+      return sortByDuration(a, b)
+    })
+  } else if (sortSelection === 'Category') {
+    sortedVideos = [...videoArray].sort((a, b) => {
+      const primary = direction * (a.category ?? '').localeCompare(b.category ?? '')
+      if (primary !== 0) return primary
+      return (a.duration ?? 0) - (b.duration ?? 0) || sortByName(a, b)
+    })
+  } else if (sortSelection === 'Type') {
+    sortedVideos = [...videoArray].sort((a, b) => {
+      const primary = direction * (a.type ?? '').localeCompare(b.type ?? '')
+      if (primary !== 0) return primary
+      return (a.duration ?? 0) - (b.duration ?? 0) || sortByName(a, b)
+    })
+  } else if (sortSelection === 'Duration') {
+    sortedVideos = [...videoArray].sort((a, b) => {
+      const primary = direction * ((a.duration ?? 0) - (b.duration ?? 0))
+      if (primary !== 0) return primary
+      return sortByName(a, b)
+    })
+  } else {
+    sortedVideos = [...videoArray].sort((a, b) => sortByDuration(a, b))
+  }
+  videos = sortedVideos
+
+  const uniqueVideos = []
+  const seenKeys = new Set()
+  for (const video of videos) {
+    const key = video.id || video.youtubeId || (video.name + (video.duration ?? '') + (video.category ?? ''))
+    if (key && seenKeys.has(key)) {
+      continue
+    }
+    if (key) {
+      seenKeys.add(key)
+    }
+    uniqueVideos.push(video)
   }
 
-  if (sortSelection === 'Name') {
-    videos.sort((a, b) =>
-      direction * (a.name ?? '').localeCompare(b.name ?? '') ||
-      sortByDuration(a, b)
-    )
-  }
-
-  if (sortSelection === 'Last used') {
-    videos.sort((a, b) =>
-      direction * ((a.lastUsedAt ?? 0) - (b.lastUsedAt ?? 0)) ||
-      sortByDuration(a, b)
-    )
-  }
-
-  if (sortSelection === 'Category') {
-    videos.sort((a, b) =>
-      direction * (a.category ?? '').localeCompare(b.category ?? '') ||
-      sortByDuration(a, b)
-    )
-  }
-
-  if (sortSelection === 'Type') {
-    videos.sort((a, b) =>
-      direction * (a.type ?? '').localeCompare(b.type ?? '') ||
-      sortByDuration(a, b)
-    )
-  }
-
-  if (sortSelection === 'Duration') {
-    videos.sort((a, b) => sortByDuration(a, b) * direction)
-  }
-
-  return videos
+  return uniqueVideos
 })
 
 
@@ -609,7 +660,52 @@ const videoForm = reactive({
   duration: '',
   category: 'Mixed',
   type: 'short',
+  tags: []
 })
+
+const categoryOptions = [
+  'Mixed',
+  'Calisthenics',
+  'Yoga',
+  'Qi Gong',
+  'Dance',
+  'Breathwork',
+  'Meditation',
+  'Music'
+]
+
+const typeOptions = [
+  { label: 'Bits', value: 'bit' },
+  { label: 'Shorts', value: 'short' },
+  { label: 'Videos', value: 'video' }
+]
+
+// Tags already used anywhere in the library (case-insensitive, sorted).
+const existingTags = computed(() => {
+  const tags = new Map()
+
+  for (const video of storeVideoLibrary.videos) {
+    for (const tag of video.tags ?? []) {
+      const label = String(tag ?? '').trim()
+
+      if (!label) {
+        continue
+      }
+
+      const key = label.toLowerCase()
+
+      if (!tags.has(key)) {
+        tags.set(key, label)
+      }
+    }
+  }
+
+  return [...tags.values()].sort(
+    (a, b) => a.localeCompare(b)
+  )
+})
+
+const tagOptions = ref([...existingTags.value])
 
 const deleteUsageCount = computed(() => {
   if (!videoToDelete.value) {
@@ -879,6 +975,7 @@ async function copyMissingIds() {
 function openAddDialog() {
   editingVideoId.value = null
   resetVideoForm()
+  resetTagOptions()
   videoDialogVisible.value = true
 }
 
@@ -892,7 +989,11 @@ function openEditDialog(video) {
   videoForm.duration = formatDurationInput(video.duration)
   videoForm.category = video.category
   videoForm.type = video.type
+  videoForm.tags = Array.isArray(video.tags)
+    ? [...video.tags]
+    : []
 
+  resetTagOptions()
   videoDialogVisible.value = true
 }
 
@@ -910,10 +1011,61 @@ function resetVideoForm() {
   videoForm.duration = ''
   videoForm.category = 'Mixed'
   videoForm.type = 'short'
+  videoForm.tags = []
+}
+
+function resetTagOptions() {
+  const selectedTags = new Set(
+    videoForm.tags.map(tag => String(tag).toLowerCase())
+  )
+
+  tagOptions.value = existingTags.value.filter(
+    tag => !selectedTags.has(tag.toLowerCase())
+  )
+}
+
+function filterTagOptions(value, update) {
+  const query = String(value ?? '').trim().toLowerCase()
+  const selectedTags = new Set(
+    videoForm.tags.map(tag => String(tag).toLowerCase())
+  )
+
+  update(() => {
+    tagOptions.value = existingTags.value.filter(tag => {
+      const label = tag.toLowerCase()
+
+      return (
+        !selectedTags.has(label) &&
+        (!query || label.includes(query))
+      )
+    })
+  })
+}
+
+function normalizeTags(tags) {
+  const seen = new Set()
+
+  return (Array.isArray(tags) ? tags : [])
+    .map(tag => String(tag ?? '').trim())
+    .filter(tag => {
+      if (!tag) {
+        return false
+      }
+
+      const key = tag.toLowerCase()
+
+      if (seen.has(key)) {
+        return false
+      }
+
+      seen.add(key)
+      return true
+    })
 }
 
 function saveVideo() {
   const youtubeId = extractYouTubeId(videoForm.youtubeId)
+  const tags = normalizeTags(videoForm.tags)
 
   if (!videoForm.name.trim()) {
     Notify.create({
@@ -955,7 +1107,8 @@ function saveVideo() {
       description: videoForm.description.trim(),
       duration: parseDuration(videoForm.duration),
       category: videoForm.category,
-      type: videoForm.type
+      type: videoForm.type,
+      tags
     })
 
     Notify.create({
@@ -972,7 +1125,8 @@ function saveVideo() {
       duration: parseDuration(videoForm.duration),
       description: videoForm.description.trim(),
       playbackRate: 1,
-      repetitions: 1
+      repetitions: 1,
+      tags
     })
 
     Notify.create({

@@ -1,11 +1,66 @@
 {
+  "ChallengesPage": {
+    "challenge": {
+      "active": "Aktiv",
+      "addValueFor": "Wert für {name} eintragen",
+      "delete": "Herausforderung löschen",
+      "edit": "Herausforderung bearbeiten",
+      "entries": "Einträge",
+      "finish": "Herausforderung beenden",
+      "finished": "Beendet",
+      "finishedTie": "Beendet – Gleichstand",
+      "history": "Verlauf",
+      "leading": "{name} führt mit {diff}",
+      "noEntries": "Noch keine Werte eingetragen.",
+      "quantity": "Mengen-Duell",
+      "removeEntry": "Eintrag löschen",
+      "reopen": "Herausforderung wieder öffnen",
+      "tied": "Gleichstand",
+      "vs": "gegen",
+      "winner": "{name} gewinnt!"
+    },
+    "confirmDelete": {
+      "delete": "Löschen",
+      "text": "„{title}“ und alle Einträge werden gelöscht.",
+      "title": "Herausforderung löschen?"
+    },
+    "editor": {
+      "createTitle": "Herausforderung erstellen",
+      "description": "Beschreibung (optional)",
+      "editTitle": "Herausforderung bearbeiten",
+      "name": "Name der Herausforderung",
+      "namePlaceholder": "z. B. Laufen in km",
+      "playerOne": "Spieler 1",
+      "playerTwo": "Spieler 2",
+      "players": "Teilnehmer",
+      "required": "Bitte dieses Feld ausfüllen.",
+      "unit": "Einheit",
+      "unitHint": "z. B. km, Wiederholungen, Minuten"
+    },
+    "empty": {
+      "text": "Erstelle deine erste Herausforderung und tritt gegen einen Freund an.",
+      "title": "Noch keine Herausforderungen"
+    },
+    "entry": {
+      "amount": "Menge",
+      "for": "{name} · {title}",
+      "invalid": "Bitte eine Zahl größer als 0 eingeben.",
+      "note": "Notiz (optional)",
+      "save": "Wert eintragen",
+      "title": "Wert eintragen"
+    },
+    "intro": "Erstelle ein Mengen-Duell, trage Werte ein und sieh, wer vorne liegt. Die Daten werden vorerst lokal gespeichert.",
+    "newChallenge": "Neue Herausforderung",
+    "subtitle": "Fordere Freunde heraus und wachse gemeinsam.",
+    "title": "Herausforderungen"
+  },
   "RLG": {
     "dailies": {
-      "valueInputActive": "Werteeingabe aktivieren",
-      "valueInputType": "Typ",
+      "showDescription": "Beschreibung anzeigen",
       "titleWrapLength": "Titel-Länge (Zeichen)",
       "titleWrapLengthHint": "Längere Titel werden mit … abgeschnitten.",
-      "showDescription": "Beschreibung anzeigen"
+      "valueInputActive": "Werteeingabe aktivieren",
+      "valueInputType": "Typ"
     },
     "pagebuilder": {
       "addmodule": {
@@ -98,6 +153,19 @@
       "short": "DLS"
     }
   },
+  "dateNavigation": {
+    "next": "Weiter",
+    "period": {
+      "day": "Tag",
+      "month": "Monat",
+      "week": "Woche",
+      "year": "Jahr"
+    },
+    "pickPeriod": "Zeitraum wählen",
+    "pickYear": "Jahr wählen",
+    "previous": "Zurück",
+    "today": "Heute"
+  },
   "global": {
     "error": {
       "imageNotFound": "Bild nicht gefunden"
@@ -162,6 +230,11 @@
       "simple": "NSDR",
       "title": "Schlaflose Tiefenentspannung"
     },
+    "sources": {
+      "intro": "Eine kuratierte Sammlung interessanter Quellen, nach Kategorien sortiert. Die Links öffnen in einem neuen Tab.",
+      "title": "Quellen",
+      "visit": "Besuchen"
+    },
     "yoga": {
       "title": "Yoga"
     }
@@ -212,6 +285,20 @@
       "off": "Vollbild aus",
       "on": "Vollbild",
       "userinfo": "Um den automatischen Vollbildmodus zu betreten, klicken oder berühren. Wenn der Vollbildmodus unerwünscht ist, in den Einstellungen ausschalten."
+    }
+  },
+  "statistics": {
+    "info": {
+      "intro": "Die Statistik-Seite bündelt deine Workout-, ToDo- und Ernährungsdaten. Wechsle oben zwischen den Bereichen und innerhalb eines Bereichs zwischen Rohdaten und Wochen-Charts. Ausgewertet werden nur die Daten, die du in der App erfasst hast.",
+      "navigation": "Mit den Pfeilen navigierst du in der gewählten Einheit (Woche oder Monat). Ein Klick auf die Mitte öffnet den Zeitraum-Picker, in dem du Monate und Jahre direkt anspringen kannst. Der Heute-Button springt zum aktuellen Zeitraum. Die zuletzt gewählte Ansicht, Kategorie, Periode und Woche werden automatisch gespeichert.",
+      "navigationTitle": "Navigation & Ansichten",
+      "nutrition": "Die Ernährung zeigt Kalorien und Makros pro Tag – wahlweise für eine Woche oder einen ganzen Monat. Die Kalorienlinie ist hervorgehoben; die Tageswerte sind farblich den Makros zugeordnet.",
+      "nutritionTitle": "Ernährung",
+      "todo": "Die ToDo-Charts zeigen die Anzahl erledigter ToDos pro Tag.",
+      "todoNote": "Die Anzahl ist ein reiner Tracking-Wert und kein Maß für Aufwand, Dauer oder Schwierigkeit der erledigten ToDos – ein großes und ein kleines ToDo zählen gleich viel.",
+      "todoTitle": "ToDo",
+      "workout": "Die Rohdaten zeigen die erfassten Workouts pro Tag. Wochenbalken und Wochenverlauf stellen die Gesamtdauer dar. Über die Kategorie-Ansicht kannst du einzelne Kategorien oder alle Kategorien aufgeteilt anzeigen.",
+      "workoutTitle": "Workout"
     }
   },
   "workoutBuilder": {

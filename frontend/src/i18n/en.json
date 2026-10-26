@@ -1,11 +1,66 @@
 {
+  "ChallengesPage": {
+    "challenge": {
+      "active": "Active",
+      "addValueFor": "Add value for {name}",
+      "delete": "Delete challenge",
+      "edit": "Edit challenge",
+      "entries": "entries",
+      "finish": "Finish challenge",
+      "finished": "Finished",
+      "finishedTie": "Finished – tie",
+      "history": "History",
+      "leading": "{name} leads by {diff}",
+      "noEntries": "No values added yet.",
+      "quantity": "Quantity duel",
+      "removeEntry": "Delete entry",
+      "reopen": "Reopen challenge",
+      "tied": "Tied",
+      "vs": "vs",
+      "winner": "{name} wins!"
+    },
+    "confirmDelete": {
+      "delete": "Delete",
+      "text": "“{title}” and all its entries will be deleted.",
+      "title": "Delete challenge?"
+    },
+    "editor": {
+      "createTitle": "Create challenge",
+      "description": "Description (optional)",
+      "editTitle": "Edit challenge",
+      "name": "Challenge name",
+      "namePlaceholder": "e.g. Running in km",
+      "playerOne": "Player 1",
+      "playerTwo": "Player 2",
+      "players": "Participants",
+      "required": "Please fill out this field.",
+      "unit": "Unit",
+      "unitHint": "e.g. km, reps, minutes"
+    },
+    "empty": {
+      "text": "Create your first challenge and start competing with a friend.",
+      "title": "No challenges yet"
+    },
+    "entry": {
+      "amount": "Amount",
+      "for": "{name} · {title}",
+      "invalid": "Please enter a number greater than 0.",
+      "note": "Note (optional)",
+      "save": "Add value",
+      "title": "Add value"
+    },
+    "intro": "Create a quantity duel, collect values and see who is ahead. All data is stored locally for now.",
+    "newChallenge": "New challenge",
+    "subtitle": "Challenge your friends and grow together.",
+    "title": "Challenges"
+  },
   "RLG": {
     "dailies": {
-      "valueInputActive": "Enable value input",
-      "valueInputType": "Type",
+      "showDescription": "Show description",
       "titleWrapLength": "Title length (characters)",
       "titleWrapLengthHint": "Longer titles are cut off with ….",
-      "showDescription": "Show description"
+      "valueInputActive": "Enable value input",
+      "valueInputType": "Type"
     },
     "pagebuilder": {
       "addmodule": {
@@ -98,6 +153,19 @@
       "short": "RLG"
     }
   },
+  "dateNavigation": {
+    "next": "Next",
+    "period": {
+      "day": "Day",
+      "month": "Month",
+      "week": "Week",
+      "year": "Year"
+    },
+    "pickPeriod": "Select period",
+    "pickYear": "Select year",
+    "previous": "Previous",
+    "today": "Today"
+  },
   "global": {
     "error": {
       "imageNotFound": "Image not found"
@@ -162,6 +230,11 @@
       "simple": "NSDR",
       "title": "Non Sleep Deep Rest"
     },
+    "sources": {
+      "intro": "A curated collection of interesting sources, categorized for easy browsing. Links open in a new tab.",
+      "title": "Sources",
+      "visit": "Visit"
+    },
     "yoga": {
       "title": "Yoga"
     }
@@ -212,6 +285,20 @@
       "off": "Fullscreen off",
       "on": "Fullscreen",
       "userinfo": "To reenter automatic fullscreen, click or touch. If fullscreen is not wanted, disable it in settings."
+    }
+  },
+  "statistics": {
+    "info": {
+      "intro": "The Statistics page brings together your workout, ToDo and nutrition data. Use the tabs at the top to switch sections; within a section you can choose between raw data and weekly charts. Only data you have recorded in the app is evaluated.",
+      "navigation": "Use the arrows to navigate by the selected unit (week or month). Clicking the centre opens the period picker, where you can jump directly to months and years. The Today button jumps to the current period. The last selected view, category, period and week are saved automatically.",
+      "navigationTitle": "Navigation & views",
+      "nutrition": "Nutrition shows calories and macros per day, either for a week or a whole month. The calorie line is highlighted, and the daily values are colour-coded by macro.",
+      "nutritionTitle": "Nutrition",
+      "todo": "The ToDo charts show the number of completed ToDos per day.",
+      "todoNote": "This is a pure tracking metric, not a measure of effort, duration or difficulty. A large and a small ToDo both count the same.",
+      "todoTitle": "ToDo",
+      "workout": "Raw data lists the workouts recorded per day. Weekly bars and the weekly trend show the total duration. The category view lets you display a single category or all categories split up.",
+      "workoutTitle": "Workout"
     }
   },
   "workoutBuilder": {

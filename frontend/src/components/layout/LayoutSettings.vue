@@ -737,6 +737,7 @@ import { useRLGPagesStore } from '@/stores/RLG/page-store'
 import { useRLGSettingsStore } from '@/stores/RLG/settings-store'
 import { useStoreWorkoutStatistics } from '@/stores/workout/storeWorkoutStatistics'
 import { useStoreNutrition } from '@/stores/nutrition/storeNutrition'
+import { useChallengePageStore } from '@/stores/challenges/storeChallengePage'
 
 import { downloadRLGBackup } from '@/services/backup/rlgBackupService'
 import { readRLGBackupFile, importRLGBackup } from '@/services/backup/rlgBackupImportService'
@@ -780,6 +781,7 @@ const rlgPagesStore = useRLGPagesStore()
 const rlgSettingsStore = useRLGSettingsStore()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
 const nutritionStore = useStoreNutrition()
+const challengePageStore = useChallengePageStore()
 const rlgBackupFile = ref(null)
 const rlgBackupImporting = ref(false)
 
@@ -1301,6 +1303,7 @@ async function reloadRevisedStores(keys) {
     [STORAGE_KEYS.rlgPage]: () => rlgPagesStore.loadStore(),
     [STORAGE_KEYS.rlgSettings]: () => rlgSettingsStore.loadStore(),
     [STORAGE_KEYS.nutrition]: () => nutritionStore.loadStore(),
+    [STORAGE_KEYS.challenges]: () => challengePageStore.loadStore(),
   }
 
   for (const key of keys) {

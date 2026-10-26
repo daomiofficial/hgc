@@ -141,17 +141,75 @@
       </q-tooltip>
     </q-btn>
 
+    <!-- SEARCH -->
+    <template v-if="searchable">
+      <q-input
+        v-if="searchOpen"
+        ref="searchInputRef"
+        v-model="searchValue"
+        class="filter search-input"
+        dense
+        outlined
+        clearable
+        debounce="0"
+        placeholder="Search videos..."
+        @keyup.esc="closeSearch"
+      >
+        <template #prepend>
+          <q-icon name="search"/>
+        </template>
+      </q-input>
+
+      <q-btn
+        flat
+        round
+        class="toolbar-btn adjacent-filter-btn"
+        :icon="searchOpen ? 'close' : 'search'"
+        :color="searchOpen || searchValue ? 'primary' : 'grey-7'"
+        @click="toggleSearch"
+      >
+        <q-tooltip>
+          {{ searchOpen ? 'Close search' : 'Search videos' }}
+        </q-tooltip>
+      </q-btn>
+    </template>
+
   </div>
 </template>
 
 <script setup>
-import {computed, ref} from "vue";
+import {computed, nextTick, ref} from "vue";
 import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
+
+// region PROPS / EMITS
+const props = defineProps({
+  searchable: {
+    type: Boolean,
+    default: false
+  },
+  search: {
+    type: String,
+    default: ''
+  }
+})
+
+const emit = defineEmits(['update:search'])
+
+// endregion
 
 // region VARIABLES
 
 // stores
 const storeVideoLibrary = useStoreVideoLibrary()
+
+// search
+const searchOpen = ref(false)
+const searchInputRef = ref(null)
+
+const searchValue = computed({
+  get: () => props.search ?? '',
+  set: value => emit('update:search', value ?? '')
+})
 
 // Combined filter: duration + type
 const filterMenu = ref(false) // Open / close the combined filter menu
@@ -292,6 +350,26 @@ function toggleSortDirection() {
       ? 'desc'
       : 'asc'
 }
+
+/**
+ * Open the search input and focus it.
+ * Closing also clears the query so the list resets.
+ */
+async function toggleSearch() {
+  if (searchOpen.value) {
+    closeSearch()
+    return
+  }
+
+  searchOpen.value = true
+  await nextTick()
+  searchInputRef.value?.focus()
+}
+
+function closeSearch() {
+  searchValue.value = ''
+  searchOpen.value = false
+}
 </script>
 
 <style scoped lang="scss">
@@ -307,6 +385,16 @@ function toggleSortDirection() {
 
 .filter {
   flex: 0 0 auto;
+}
+
+.search-input {
+  width: 220px;
+}
+
+@media (max-width: 767px) {
+  .search-input {
+    width: 170px;
+  }
 }
 
 @media (min-width: 768px) {

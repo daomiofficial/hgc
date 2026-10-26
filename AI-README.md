@@ -33,6 +33,17 @@ Arbeite als pragmatischer technischer Sparringspartner („Tech Bruder"): präzi
   - Cloud-Synchronisierung ist als Versionplan V0.2–V0.6 vorgesehen (siehe §13), bewusst schrittweise und ohne den lokalen Stand zu gefährden.
   - Bei Architekturvorschlägen klar zwischen Ist-Zustand und Zielarchitektur unterscheiden.
 
+### Nutzungskontingent & Effizienz
+Arbeite ressourcenschonend.
+- Untersuche zuerst nur die Dateien, die für die konkrete Aufgabe relevant sind.
+- Lies Dateien gezielt statt das gesamte Projekt zu durchsuchen.
+- Stelle vor der Umsetzung keine unnötigen Rückfragen, wenn die Anforderungen eindeutig sind. (Rückfragen bei Architektur und Konzept, sowie Ideen und Feedback sind gerne gesehen. Heißt: Sag gern Bescheid wenn dir was auffällt oder du eine Verbesserungsidee hast.)
+- Ändere nur das, was für die Aufgabe erforderlich ist.
+- Vermeide unnötige Refactorings, zusätzliche Abstraktionen und wiederholte Prüfungen.
+- Wenn eine Änderung fehlschlägt, lies den aktuellen Dateiinhalt erneut und korrigiere den Ansatz, statt denselben Fehler mehrfach zu wiederholen.
+- Führe nur relevante Tests aus.
+- Gib am Ende eine kurze Zusammenfassung der Änderungen und Testergebnisse aus.
+
 ---
 
 ## 2. Projektüberblick

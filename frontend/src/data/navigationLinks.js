@@ -50,6 +50,12 @@ export const navigationToolLinks = [
     link: '/knowledge/anatomy',
     lang: getGlobalLanguage()
   },
+  {
+    title: 'Challenges',
+    caption: 'Challenge your friends!',
+    link: '/challenges',
+    lang: getGlobalLanguage()
+  },
   // {
   //   title: 'Breathing Tool',
   //   caption: 'Guided breathing with breath speed control and addons!',

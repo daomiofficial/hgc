@@ -1,6 +1,6 @@
 <template>
   <!-- SECTION: Header -->
-  <q-card-section class="row text-left q-pb-none">
+  <q-card-section v-if="showHeader" class="row text-left q-pb-none">
     <div class="h-2 q-pl-sm">{{ $t('RLGPage.challenges.title') }}</div>
 
     <q-space />
@@ -55,6 +55,17 @@
 <script setup>
 import { ref } from 'vue'
 
+// region PROPS
+
+defineProps({
+  showHeader: {
+    type: Boolean,
+    default: true
+  }
+})
+
+// endregion
+
 // region VARIABLES
 
 // local
@@ -94,9 +105,14 @@ const challenges = ref([
 // region LIFECYCLE HOOKS
 
 for (const challenge of challenges.value) {
-  const onePercentAmount = (challenge.playerOne.amount + challenge.playerTwo.amount) / 100
-  challenge.playerOne.percentage = Math.round(challenge.playerOne.amount / onePercentAmount)
-  challenge.playerTwo.percentage = Math.round(challenge.playerTwo.amount / onePercentAmount)
+  const totalAmount = challenge.playerOne.amount + challenge.playerTwo.amount
+
+  challenge.playerOne.percentage = totalAmount > 0
+    ? Math.round((challenge.playerOne.amount / totalAmount) * 100)
+    : 0
+  challenge.playerTwo.percentage = totalAmount > 0
+    ? Math.round((challenge.playerTwo.amount / totalAmount) * 100)
+    : 0
 }
 
 // endregion

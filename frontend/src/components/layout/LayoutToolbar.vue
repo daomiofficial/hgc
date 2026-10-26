@@ -44,36 +44,72 @@
       >
         <q-list style="min-width: 240px">
           <q-item clickable v-close-popup to="/rlg">
+            <q-item-section side>
+              <q-icon
+                size="sm"
+                name="mdi-checkbox-marked-circle-auto-outline"
+              />
+            </q-item-section>
             <q-item-section>
               The Real Life Game (Task Manager)
             </q-item-section>
           </q-item>
 
           <q-item clickable v-close-popup to="/builder">
+            <q-item-section side>
+              <q-icon
+                size="sm"
+                name="mdi-dumbbell"
+              />
+            </q-item-section>
             <q-item-section>
               Workout Builder
             </q-item-section>
           </q-item>
 
           <q-item clickable v-close-popup to="/video-library">
+            <q-item-section side>
+              <q-icon
+                size="sm"
+                name="mdi-bookshelf"
+              />
+            </q-item-section>
             <q-item-section>
               Video Library
             </q-item-section>
           </q-item>
 
           <q-item clickable v-close-popup to="/statistics">
+            <q-item-section side>
+              <q-icon
+                size="sm"
+                name="mdi-chart-areaspline"
+              />
+            </q-item-section>
             <q-item-section>
               Statistics
             </q-item-section>
           </q-item>
 
           <q-item clickable v-close-popup to="/skill-tree">
+            <q-item-section side>
+              <q-icon
+                size="sm"
+                name="mdi-sitemap-outline"
+              />
+            </q-item-section>
             <q-item-section>
               Skill-Tree
             </q-item-section>
           </q-item>
 
           <q-item clickable v-close-popup to="/nutrition">
+            <q-item-section side>
+              <q-icon
+                size="sm"
+                name="mdi-food-apple"
+              />
+            </q-item-section>
             <q-item-section>
               Nutrient-Tracker
             </q-item-section>

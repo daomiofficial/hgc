@@ -236,12 +236,12 @@ next stack:
 
 bugtracking:
 - 20 min    - reset dialog global auslagern und überall verwenden
-- 20 min    - architektur: stores machen loadStore + initializeSeedData -> dafür überall aus mounted raus (logik: store ist für laden selbst verantwortlich)
+- 20 min    - architektur: stores machen loadStore + initializeSeedData -> dafür überall aus mounted raus (logik: store ist für laden selbst verantwortlich) → V0.7 Store-Vertrag (kein Schreiben beim Laden)
 
 - workout finished dialog! (yay! little sparkly effekt and all) say "3 videos done this workout!" oder so -> track in list tracked videos of this workout (shall reflect what was tracked exactly!) and then show this on the success dialog. (Button -> see statistics oder so)
 - offline - local files matching (Automatismus bei Library gut, bei Bilder nicht (Vergleichen), Was wenn Video komplett anders benannt wird? (z.b. von "strong & awake legs" zu "horse stance + wheel turns + down dog"))
 - ~~build simple persistence (save all localStorage to supabase & get again - via admin pw in settings top right) v0.1 persistence~~ → erledigt als V0.1 (19.10.2026, localStorage-Layer über storageService); Supabase-Teil = V0.4 mit E-Mail+Passwort (Plan A, keine Admin-PW)
-- logik definieren, um neue seed daten in library einzupflegen
+- logik definieren, um neue seed daten in library einzupflegen → V0.7 Seed-Verwaltung („Seeds nachladen")
 - statistics: based on duration → weekly / monthly view (to compare)
 - 10 min    - header - too large on old phone
 
@@ -419,6 +419,98 @@ Alle übrigen Stores an Sync anschließen (RLG erledigt in V0.5+; offen: Quests,
 RLG-Stores auf das neue Datenmodell migrieren (V0.3-Stempel je Eintrag) → dann greift der Dreier-Merge voll auch für RLG; bis dahin Fangnetz storeStamps (Speicher-Zeitpunkte)
 Optional: IndexedDB-Tausch (Adapter-Backend — genau dafür ist die API in V0.1 async)
 
+V0.7 — Seed- & Sync-Architektur für große Stores (KONZEPT 26.10.2026)
+
+Status: Konzept beschlossen (Overlay-Modell), noch KEIN Code.
+Betrifft: hgc-skilltrees, hgc-video-library, hgc-workouts (Reihenfolge = Risiko).
+Nicht betroffen: hgc-quest-statistics (kein Seed → kann sofort synchronisiert werden).
+
+Warum überhaupt?
+Die drei Stores mischen heute Seed-Daten (Code) und Nutzerdaten in EINEM Blob.
+Beim ersten Laden wird der Seed in localStorage kopiert und danach wie Nutzerdaten
+behandelt. Folgen: Duplikate (Workouts: Zufalls-IDs), Wiederauferstehung gelöschter
+Seeds (Video), zerstörte Nutzerdaten bei Seed-Versionssprüngen (Martial Arts) und
+Bloat im Sync. Vor dem Anschließen an SYNC_STORES muss das Modell sauber sein.
+
+Entscheidung: Overlay-Modell
+Seed = Code (nicht synchronisiert). Nutzeränderung = Overlay (wird synchronisiert).
+Zur Laufzeit: sichtbar = Seeds(Code) + added + changed − deleted + Gerätefelder.
+
+Datenmodell (ein Store):
+{
+  seedVersion: 3,                  // höchste integrierte Seed-Generation
+  appliedPackages: [...],          // z.B. 'video:yoga-v2', 'skilltree:strength-v5'
+  added: [ {id, ..., updatedAt} ], // eigene Einträge (stabile UUID)
+  changed: { [seedId]: {changes, updatedAt} }, // nur geänderte Felder
+  deleted: { [id]: deletedAt },    // Grabsteine (Seed ODER eigener Eintrag)
+  settings: {...}                  // UI-Filter/Sortierung → NUR lokal
+}
+
+Regeln (Store-Vertrag):
+1. Stabile IDs: Seeds haben feste IDs; Nutzereinträge UUID. Keine Zufalls-ID für Seeds.
+2. Seeds sind Code: nie in localStorage duplizieren, nie synchronisieren.
+3. Kein Schreiben beim Laden: loadStore() liest nur.
+4. Jede Nutzeränderung stempelt updatedAt (oder Grabstein).
+5. Löschen ist ein Grabstein (deleted[id] = Zeit), keine Schlussfolgerung aus "fehlt".
+6. Gerätespezifische Felder pro Eintrag deklarieren:
+   Video: localFilePath, localFileMatchType, lastUsedAt.
+   Vor Push entfernen, nach Pull wieder einsetzen.
+7. Merge pro Eintrag/Feld (nicht ganzer Store).
+8. Ein Store darf nie andere blockieren (try/catch pro Store in runSilentSync).
+9. Nie leer über nicht-leer pushen (Schutz gegen Datenverlust bei korruptem Store).
+10. Migrationen vorwärts/rein/additiv; Seed-Integration nie destruktiv.
+
+"Seeds nachladen" = Seed-Verwaltung (Entscheidung 26.10.2026)
+Kein Server-Download nötig: Der Seed-Katalog steckt in der App. "Nachladen" heißt:
+die aktuelle Seed-Generation kontrolliert in das Overlay integrieren.
+Dialog "Seeds verwalten" (Settings → Cloud-Sync) mit Vorschau + Bestätigung:
+- Neue Seeds übernehmen: nur fehlende Seed-IDs additiv ergänzen (nie überschreiben).
+- Gelöschte Seeds wiederherstellen: Grabstein(e) entfernen.
+- Auf Seed zurücksetzen: nur changed[seedId] entfernen (nie added anfassen).
+- Paket neu laden: dieselben Aktionen für ein Paket/Baum (z.B. Strength V5).
+- Status: seedVersion, Anzahl added/changed/deleted, unbekannte Seed-IDs
+  ("deine App-Version kennt diesen Seed noch nicht → App aktualisieren").
+Wichtig: Jede Aktion zeigt vorher, WAS sich ändert (Anzahl + Namen) und fragt nach.
+Seed-Integration ist lokal; das Ergebnis (added/changed/deleted) synct normal.
+Unbekannte Seed-IDs werden NICHT gelöscht, sondern erhalten und ignoriert, bis die
+App-Version sie kennt (Vorwärtskompatibilität zwischen Geräten).
+Später optional: Seed-Pakete vom Server (Content-Packs). Das Overlay trägt das
+schon über appliedPackages; heute reichen App-Seeds.
+
+Sync-Diagnose (separat, nicht mit Seeds mischen!)
+Ein Merge-Konflikt ist kein Seed-Problem. Eigener Dialog "Sync-Diagnose":
+- pro Store: lokaler Zählstand, Server-Zählstand, Basis vorhanden?, letzte Meldung
+- Aktionen: Vorschau (Merge ohne Schreiben), Serverstand übernehmen, lokal hochladen
+- bootstrap/conflict werden hier sichtbar und entscheidbar; sie blockieren nie die App.
+
+Bekannte Altlasten, die V0.7 behebt:
+- [ ] dataVideoLibrary: doppelte ID 4a1e5b91-… (zwei Videos) → eindeutige ID
+- [ ] Video: Seeds bei jedem loadStore neu anhängen → Ledger/Tombstone statt "fehlt"
+- [ ] Video: createdAt=Date.now() für Seeds → deterministischer Seed-Stempel
+- [ ] Video: localFilePath/localFileMatchType/lastUsedAt → Gerätefelder
+- [ ] Video: saveStore() am Ende von loadStore() → entfernen (kein Phantom-Sync)
+- [ ] Workouts: crypto.randomUUID() für Seed-Workout + Playlist → stabile Seed-IDs
+- [ ] Skilltree: Martial-Arts-Versionssprung ersetzt ganzen Baum → additiv
+- [ ] Skilltree: Strength ersetzt Seed-Kanten → nur fehlende ergänzen
+- [ ] Skilltree: saveStore() nach loadStore() + verschluckte Fehler → beheben
+- [ ] Sync: hasData({trees:{}}) zählt als "hat Daten" → isEmpty pro Store
+- [ ] Sync: ein werfender Store bricht den ganzen Lauf ab → pro Store isolieren
+- [ ] Sync: {} kann vollen Server überschreiben → "nie leer pushen"-Guard
+- [ ] (Phase 2) Alle drei: updatedAt je Eintrag + Tombstones (Merge-Grundlage)
+
+Rollout (jeweils ESLint+Build grün, Zwei-Geräte-Test):
+- [X] Phase 0: dieses Konzept (26.10.2026)
+- [ ] Phase 1: Seed-Hygiene (Altlasten oben, OHNE updatedAt/Tombstones) — noch OHNE Sync
+- [ ] Phase 2: Overlay + lokale Migration v2→v3 — noch OHNE Sync
+- [ ] Phase 3a: hgc-quest-statistics in SYNC_STORES (kein Seed, einfach)
+- [ ] Phase 3b: hgc-workouts als Overlay-Pilot (kleinster Store)
+- [ ] Phase 3c: hgc-video-library
+- [ ] Phase 3d: hgc-skilltrees (komplexester Store)
+- [ ] Phase 4: Sync-Diagnose + Seed-Verwaltung UI, Vorschau, Guard, pro-Store-Isolation
+- [ ] Verifikation: frisches Gerät → Seeds erscheinen, keine Duplikate, Löschung bleibt,
+      neuer Seed wird nach "Übernehmen" auf beiden Geräten sichtbar, Reset zerstört
+      keine eigenen Einträge, ein kaputter Store blockiert die anderen nicht.
+
 ---
 
 ---
@@ -445,10 +537,10 @@ Bugfixes
    - [ ] add "comment" to getVideoFiles() and add comment -> extractYoutubeID from youtube.js logic to videoMatching.js
    - [ ] (maybe not do) workout does not reference video library, instead copies oject (new links/data not copied / connected)
    - [ ] add file system access api not available fallback (webdirectory) (siehe unten)
-   - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed)
+   - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed) → V0.7 Seed-Verwaltung (Overlay + „Neue Seeds übernehmen", kein Cache-Löschen)
 
 Features
-   - [ ] implement migration new seed video library with DATA_VIDEO_LIBRARY_VERSION and fixed ID
+   - [ ] implement migration new seed video library with DATA_VIDEO_LIBRARY_VERSION and fixed ID → V0.7 (Seed-Ledger + stabile IDs; doppelte ID 4a1e5b91-… zuerst fixen)
    - [ ] local video same controls as youtube video (while keeping my own fullscreen logic in both)
    - [X] new filter option "length" (07.10.2026: duration-Filter)
    - [X] new filter options "ascending", "descending" (07.10./12.10.2026: sorting rework)
