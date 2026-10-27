@@ -738,6 +738,7 @@ import { useRLGSettingsStore } from '@/stores/RLG/settings-store'
 import { useStoreWorkoutStatistics } from '@/stores/workout/storeWorkoutStatistics'
 import { useStoreNutrition } from '@/stores/nutrition/storeNutrition'
 import { useChallengePageStore } from '@/stores/challenges/storeChallengePage'
+import { useStoreStatisticsGoals } from '@/stores/storeStatisticsGoals'
 
 import { downloadRLGBackup } from '@/services/backup/rlgBackupService'
 import { readRLGBackupFile, importRLGBackup } from '@/services/backup/rlgBackupImportService'
@@ -782,6 +783,7 @@ const rlgSettingsStore = useRLGSettingsStore()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
 const nutritionStore = useStoreNutrition()
 const challengePageStore = useChallengePageStore()
+const statisticsGoalsStore = useStoreStatisticsGoals()
 const rlgBackupFile = ref(null)
 const rlgBackupImporting = ref(false)
 
@@ -1292,7 +1294,7 @@ function handleAutoSyncState(info) {
 
 /**
  * Lädt die In-Memory-Stores nach, die ein stiller Lauf verändert hat.
- * Deckt die vier Sync-Bereiche ab – alle haben loadStore(), das die
+ * Deckt alle Sync-Bereiche ab – alle haben loadStore(), das die
  * Daten nur aus localStorage liest (kein Netzwerk).
  *
  * @param {string[]} keys Betroffene Store-Keys (STORAGE_KEYS)
@@ -1304,6 +1306,7 @@ async function reloadRevisedStores(keys) {
     [STORAGE_KEYS.rlgSettings]: () => rlgSettingsStore.loadStore(),
     [STORAGE_KEYS.nutrition]: () => nutritionStore.loadStore(),
     [STORAGE_KEYS.challenges]: () => challengePageStore.loadStore(),
+    [STORAGE_KEYS.statisticsGoals]: () => statisticsGoalsStore.loadStore(),
   }
 
   for (const key of keys) {

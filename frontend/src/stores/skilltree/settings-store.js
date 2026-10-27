@@ -15,6 +15,7 @@
 import {defineStore} from 'pinia'
 import {ref} from 'vue'
 
+import {DEFAULT_TRAINING_CATEGORY} from '@/data/workout/videoCategories'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 
@@ -29,7 +30,9 @@ export const useSkillTreeSettingsStore = defineStore(
       design: 'arcane',
       coverLayout: false,
       layoutSpacing: 'narrow',
-      activeSkillTreeId: 'energysources'
+      activeSkillTreeId: 'energysources',
+      // Zuletzt beim Skill-Tracking gewählte Kategorie.
+      lastTrainingCategory: DEFAULT_TRAINING_CATEGORY
     }
 
     const masteryShine = ref(defaults.masteryShine)
@@ -37,6 +40,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const coverLayout = ref(defaults.coverLayout)
     const layoutSpacing = ref(defaults.layoutSpacing)
     const activeSkillTreeId = ref(defaults.activeSkillTreeId)
+    const lastTrainingCategory = ref(defaults.lastTrainingCategory)
 
     // endregion STATE
 
@@ -58,6 +62,8 @@ export const useSkillTreeSettingsStore = defineStore(
       layoutSpacing.value = saved.layoutSpacing ?? defaults.layoutSpacing
       activeSkillTreeId.value =
         saved.activeSkillTreeId ?? defaults.activeSkillTreeId
+      lastTrainingCategory.value =
+        saved.lastTrainingCategory ?? defaults.lastTrainingCategory
     }
 
     async function saveStore() {
@@ -68,7 +74,8 @@ export const useSkillTreeSettingsStore = defineStore(
           design: design.value,
           coverLayout: coverLayout.value,
           layoutSpacing: layoutSpacing.value,
-          activeSkillTreeId: activeSkillTreeId.value
+          activeSkillTreeId: activeSkillTreeId.value,
+          lastTrainingCategory: lastTrainingCategory.value
         }
       )
     }
@@ -80,6 +87,7 @@ export const useSkillTreeSettingsStore = defineStore(
       coverLayout.value = defaults.coverLayout
       layoutSpacing.value = defaults.layoutSpacing
       activeSkillTreeId.value = defaults.activeSkillTreeId
+      lastTrainingCategory.value = defaults.lastTrainingCategory
 
       saveStore()
     }
@@ -104,6 +112,7 @@ export const useSkillTreeSettingsStore = defineStore(
       coverLayout,
       layoutSpacing,
       activeSkillTreeId,
+      lastTrainingCategory,
 
       loadStore,
       saveStore,

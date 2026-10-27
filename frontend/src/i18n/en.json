@@ -290,7 +290,7 @@
   "statistics": {
     "info": {
       "intro": "The Statistics page brings together your workout, ToDo and nutrition data. Use the tabs at the top to switch sections; within a section you can choose between raw data and weekly charts. Only data you have recorded in the app is evaluated.",
-      "navigation": "Use the arrows to navigate by the selected unit (week or month). Clicking the centre opens the period picker, where you can jump directly to months and years. The Today button jumps to the current period. The last selected view, category, period and week are saved automatically.",
+      "navigation": "Use the arrows to navigate by the selected unit (week or month). Clicking the centre opens the period picker, where you can jump directly to months and years. Use the Goals button next to the tabs to set daily goals for workouts and ToDos; they appear as a dashed line in the charts. The Today button jumps to the current period. The last selected view, category, period and week are saved automatically.",
       "navigationTitle": "Navigation & views",
       "nutrition": "Nutrition shows calories and macros per day, either for a week or a whole month. The calorie line is highlighted, and the daily values are colour-coded by macro.",
       "nutritionTitle": "Nutrition",

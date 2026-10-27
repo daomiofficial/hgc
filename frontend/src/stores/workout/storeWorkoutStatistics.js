@@ -151,7 +151,11 @@ export const useStoreWorkoutStatistics = defineStore(
       const summaryEntries = []
 
       entries.forEach(entry => {
-        if (entry.type !== 'video') {
+        // 'skill' = Skill-Training aus dem Skilltree.
+        // Beide Typen tragen "Dauer pro Einheit × Anzahl Einheiten":
+        // video = Länge pro Anschauen × Anschauen,
+        // skill = Sekunden pro Rep × Reps.
+        if (entry.type !== 'video' && entry.type !== 'skill') {
           return
         }
 
@@ -325,6 +329,132 @@ export const useStoreWorkoutStatistics = defineStore(
     }
 
 
+    /**
+     * Trackt Skill-Training (Reps) in der Workout-Statistik.
+     *
+     * Modell (identisch zur Video-Logik):
+     * - duration = Sekunden pro Wiederholung
+     * - count    = Anzahl Wiederholungen
+     * - Tagessumme = duration * count
+     *
+     * Pro Skill und Tag existiert genau EIN Eintrag: weitere Logs addieren
+     * die Reps. Kategorie und Rep-Länge bleiben dabei die des bestehenden
+     * Eintrags (das Menü ist entsprechend vorbelegt), damit die Zeitrechnung
+     * eindeutig bleibt.
+     *
+     * @param {Object} payload
+     * @param {string} payload.name Anzeigename
+     * @param {string} payload.category Kategorie
+     * @param {number} payload.reps Wiederholungen (>= 1)
+     * @param {number} payload.secondsPerRep Sekunden pro Wiederholung (>= 1)
+     * @param {{treeId: string, nodeId: string}} payload.skillRef Herkunft
+     * @returns {Object|null} Der betroffene Statistik-Eintrag
+     */
+    function trackSkill(payload) {
+      const {
+        name,
+        category,
+        reps,
+        secondsPerRep,
+        skillRef
+      } = payload
+
+      const normalizedReps = Math.max(
+        1,
+        Math.floor(Number(reps) || 0)
+      )
+
+      if (!skillRef?.nodeId) {
+        return null
+      }
+
+      const date = getLocalDateKey()
+
+      if (!statistics.value[date]) {
+        statistics.value[date] = []
+      }
+
+      const existingEntry = statistics.value[date].find(
+        entry =>
+          entry.type === 'skill' &&
+          entry.skillRef?.treeId === skillRef.treeId &&
+          entry.skillRef?.nodeId === skillRef.nodeId
+      )
+
+      if (existingEntry) {
+        existingEntry.count += normalizedReps
+
+        // Name darf der Nutzer beim Nachloggen anpassen; Kategorie und
+        // Rep-Länge bleiben bewusst die des bestehenden Eintrags.
+        existingEntry.name = name || existingEntry.name
+
+        touch(existingEntry)
+        saveStore()
+
+        return existingEntry
+      }
+
+      const normalizedSecondsPerRep = Math.max(
+        1,
+        Math.floor(Number(secondsPerRep) || 0)
+      )
+
+      const newEntry = {
+        id: crypto.randomUUID(),
+        type: 'skill',
+        name,
+        category: category ?? null,
+        duration: normalizedSecondsPerRep,
+        count: normalizedReps,
+        skillRef: {
+          treeId: skillRef.treeId,
+          nodeId: skillRef.nodeId
+        }
+      }
+
+      touch(newEntry)
+
+      statistics.value[date].push(newEntry)
+
+      saveStore()
+
+      return newEntry
+    }
+
+    /**
+     * Setzt die Anzahl (Reps bzw. Durchläufe) eines Eintrags absolut.
+     * Wird vom CounterPopup im Skilltree genutzt.
+     *
+     * @param {string} date Tages-Key
+     * @param {string} entryId Eintrags-ID
+     * @param {number} count Neuer Wert (wird auf >= 1 begrenzt)
+     */
+    function setEntryCount(date, entryId, count) {
+      const entry =
+        statistics.value[date]?.find(
+          entry => entry.id === entryId
+        )
+
+      if (!entry) {
+        return
+      }
+
+      const nextCount = Math.max(
+        1,
+        Math.floor(Number(count) || 0)
+      )
+
+      if (nextCount === entry.count) {
+        return
+      }
+
+      entry.count = nextCount
+
+      touch(entry)
+
+      saveStore()
+    }
+
     function increaseCount(date, entryId) {
       const entry =
         statistics.value[date]?.find(
@@ -435,6 +565,8 @@ export const useStoreWorkoutStatistics = defineStore(
       getWeeklySummary,
 
       trackVideo,
+      trackSkill,
+      setEntryCount,
       increaseCount,
       decreaseCount,
 

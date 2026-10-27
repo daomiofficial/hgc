@@ -93,6 +93,11 @@ const SYNC_STORES = [
     key: STORAGE_KEYS.challenges,
     label: 'Herausforderungen',
     omitField: null
+  },
+  {
+    key: STORAGE_KEYS.statisticsGoals,
+    label: 'Statistik-Ziele',
+    omitField: null
   }
 ]
 

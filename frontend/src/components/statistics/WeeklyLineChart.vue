@@ -13,7 +13,9 @@
     </div>
 
     <div class="text-caption text-grey q-mb-sm">
-      {{ summary }}
+      <span v-if="summary">{{ summary }}</span>
+      <span v-if="summary && hasGoal"> · </span>
+      <span v-if="hasGoal">{{ goalStatusText }}</span>
     </div>
 
     <svg
@@ -51,6 +53,26 @@
         class="trend-line"
         :style="hasSeries ? { stroke: series.color } : undefined"
       />
+
+      <!-- Daily goal -->
+      <g v-if="hasGoal">
+        <line
+          :x1="margin.left"
+          :x2="width - margin.right"
+          :y1="yScale(goalValue)"
+          :y2="yScale(goalValue)"
+          class="goal-line"
+        />
+
+        <text
+          :x="width - margin.right - 4"
+          :y="Math.max(yScale(goalValue) - 5, margin.top + 12)"
+          text-anchor="end"
+          class="goal-label"
+        >
+          {{ goal.label ?? 'Ziel' }}
+        </text>
+      </g>
 
       <template v-if="hasSeries">
         <rect
@@ -144,6 +166,12 @@ const props = defineProps({
   integerTicks: {
     type: Boolean,
     default: false
+  },
+  // Optionales Tagesziel: { value, label }. Wird als gestrichelte
+  // Linie eingezeichnet und fließt in die Y-Skalierung ein.
+  goal: {
+    type: Object,
+    default: null
   }
 })
 
@@ -209,7 +237,11 @@ const chartDays = computed(() => {
     return {
       date: dateKey,
       label: weekdayFormatter.format(date).replace('.', ''),
-      values
+      values,
+      total: seriesList.value.reduce(
+        (sum, series) => sum + values[series.key],
+        0
+      )
     }
   })
 })
@@ -222,13 +254,37 @@ const maxValue = computed(() =>
   ) ?? 0
 )
 
+const hasGoal = computed(() => (
+  props.goal != null &&
+  Number(props.goal.value) > 0
+))
+
+const goalValue = computed(() => (
+  hasGoal.value ? Number(props.goal.value) : 0
+))
+
+const goalDays = computed(() => (
+  hasGoal.value
+    ? chartDays.value.filter(day => day.total >= goalValue.value).length
+    : 0
+))
+
+const goalStatusText = computed(() => (
+  `${goalDays.value}/7 Tage erreicht`
+))
+
 const yMax = computed(() => {
+  const dataMax = Math.max(
+    maxValue.value,
+    hasGoal.value ? goalValue.value : 0
+  )
+
   if (props.integerTicks) {
-    return Math.max(4, Math.ceil(maxValue.value / 4) * 4)
+    return Math.max(4, Math.ceil(dataMax / 4) * 4)
   }
 
-  return maxValue.value > 0
-    ? Math.ceil(maxValue.value / 10) * 10
+  return dataMax > 0
+    ? Math.ceil(dataMax / 10) * 10
     : 10
 })
 
@@ -344,6 +400,21 @@ function formatDate(date) {
 .axis-label {
   fill: currentColor;
   font-size: 12px;
+}
+
+.goal-line {
+  /*noinspection CssUnresolvedCustomProperty*/
+  stroke: var(--q-warning);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+
+.goal-label {
+  /*noinspection CssUnresolvedCustomProperty*/
+  fill: var(--q-warning);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .trend-line {

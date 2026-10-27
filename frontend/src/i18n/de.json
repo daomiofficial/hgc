@@ -290,7 +290,7 @@
   "statistics": {
     "info": {
       "intro": "Die Statistik-Seite bündelt deine Workout-, ToDo- und Ernährungsdaten. Wechsle oben zwischen den Bereichen und innerhalb eines Bereichs zwischen Rohdaten und Wochen-Charts. Ausgewertet werden nur die Daten, die du in der App erfasst hast.",
-      "navigation": "Mit den Pfeilen navigierst du in der gewählten Einheit (Woche oder Monat). Ein Klick auf die Mitte öffnet den Zeitraum-Picker, in dem du Monate und Jahre direkt anspringen kannst. Der Heute-Button springt zum aktuellen Zeitraum. Die zuletzt gewählte Ansicht, Kategorie, Periode und Woche werden automatisch gespeichert.",
+      "navigation": "Mit den Pfeilen navigierst du in der gewählten Einheit (Woche oder Monat). Ein Klick auf die Mitte öffnet den Zeitraum-Picker, in dem du Monate und Jahre direkt anspringen kannst. Über den Ziele-Button neben den Tabs legst du Tagesziele für Workout und ToDos fest; sie erscheinen als gestrichelte Linie in den Charts. Der Heute-Button springt zum aktuellen Zeitraum. Die zuletzt gewählte Ansicht, Kategorie, Periode und Woche werden automatisch gespeichert.",
       "navigationTitle": "Navigation & Ansichten",
       "nutrition": "Die Ernährung zeigt Kalorien und Makros pro Tag – wahlweise für eine Woche oder einen ganzen Monat. Die Kalorienlinie ist hervorgehoben; die Tageswerte sind farblich den Makros zugeordnet.",
       "nutritionTitle": "Ernährung",

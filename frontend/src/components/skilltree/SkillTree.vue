@@ -420,6 +420,157 @@
 
           </div>
 
+          <!-- TRAINING -->
+          <div class="skill-detail-panel__field">
+            <label>Training</label>
+
+            <!-- Heute bereits getrackt: schneller Reps-Zähler -->
+            <div
+              v-if="todaySkillEntry"
+              class="skill-detail-panel__training"
+            >
+              <q-btn
+                flat
+                dense
+                no-caps
+                class="skill-detail-panel__training-chip"
+              >
+                {{ todaySkillEntry.count }} Reps
+                <q-icon
+                  name="expand_more"
+                  size="16px"
+                  class="q-ml-xs"
+                />
+
+                <!-- CounterPopup bringt die ±1-Reihe selbst mit;
+                     steps ergänzen nur die Sprünge. -->
+                <CounterPopup
+                  :value="todaySkillEntry.count"
+                  :steps="[5, 10]"
+                  :min="1"
+                  @update:value="setTodaySkillReps"
+                />
+              </q-btn>
+
+              <div class="skill-detail-panel__training-meta">
+                {{ todaySkillEntry.duration }} s/Rep
+                <span v-if="todaySkillEntry.category">
+                  · {{ todaySkillEntry.category }}
+                </span>
+              </div>
+            </div>
+
+            <q-btn
+              class="skill-detail-panel__training-log"
+              icon="fitness_center"
+              :label="todaySkillEntry ? 'Weitere Reps loggen' : 'Training loggen'"
+              no-caps
+              unelevated
+              @click="prepareTrackSkill"
+            >
+              <!-- Menü hängt bewusst am Button: Quasar öffnet es beim Klick. -->
+              <q-menu
+                v-model="showTrackSkill"
+                class="skill-track-menu"
+              >
+                <div class="skill-track-menu__body">
+                  <div class="skill-track-menu__title">
+                    Training loggen
+                  </div>
+
+                  <div
+                    v-if="selectedNode"
+                    class="skill-track-menu__subtitle"
+                  >
+                    {{ selectedNode.data.title }}
+                  </div>
+
+                  <q-input
+                    v-model="trackSkillForm.title"
+                    label="Titel"
+                    dense
+                    outlined
+                    autofocus
+                    class="skill-track-menu__field"
+                  />
+
+                  <q-input
+                    v-model="trackSkillForm.reps"
+                    label="Reps *"
+                    type="number"
+                    dense
+                    outlined
+                    :min="1"
+                    :max="999"
+                    class="skill-track-menu__field"
+                  />
+
+                  <q-input
+                    v-model="trackSkillForm.secondsPerRep"
+                    label="Länge pro Rep (Sekunden)"
+                    type="number"
+                    dense
+                    outlined
+                    :min="1"
+                    :max="60"
+                    :disable="Boolean(todaySkillEntry)"
+                    class="skill-track-menu__field"
+                  />
+
+                  <q-select
+                    v-model="trackSkillForm.category"
+                    :options="videoCategories"
+                    label="Kategorie"
+                    dense
+                    outlined
+                    :disable="Boolean(todaySkillEntry)"
+                    class="skill-track-menu__field"
+                  />
+
+                  <div
+                    v-if="todaySkillEntry"
+                    class="skill-track-menu__hint"
+                  >
+                    Kategorie und Rep-Länge gelten für den heutigen Eintrag.
+                  </div>
+
+                  <div class="skill-track-menu__summary">
+                    <template v-if="trackSkillValid">
+                      {{ trackSkillReps }} ×
+                      {{ trackSkillForm.secondsPerRep }} s =
+                      {{ formatTrainingDuration(trackSkillTotalSeconds) }}
+                    </template>
+
+                    <span
+                      v-else
+                      class="skill-track-menu__hint"
+                    >
+                      Reps erforderlich (1–999).
+                    </span>
+                  </div>
+
+                  <div class="skill-track-menu__actions">
+                    <q-btn
+                      flat
+                      no-caps
+                      label="Abbrechen"
+                      v-close-popup
+                    />
+
+                    <q-btn
+                      unelevated
+                      no-caps
+                      color="primary"
+                      label="Tracken"
+                      :disable="!trackSkillValid"
+                      @click="submitTrackSkill"
+                    />
+                  </div>
+                </div>
+              </q-menu>
+            </q-btn>
+          </div>
+
           <!-- CONTENT -->
           <div
             v-if="selectedNode.data.content?.length"
@@ -828,6 +979,9 @@ import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
 import {extractYouTubeId} from '@/utils/youtube'
 import {readImageFileAsDataUrl} from '@/utils/imageUtils'
+import {getLocalDateKey} from '@/utils/dateUtils'
+import {videoCategories} from '@/data/workout/videoCategories'
+import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
 import {Notify} from 'quasar'
 // endregion
 
@@ -942,6 +1096,15 @@ const detailImageError = ref(false)
 const skillImageInput = ref(null)
 const isUploadingSkillImage = ref(false)
 
+// SKILL-TRACKING (Reps in die Workout-Statistik)
+const showTrackSkill = ref(false)
+const trackSkillForm = ref({
+  title: '',
+  reps: '',
+  secondsPerRep: 5,
+  category: ''
+})
+
 // SKILL TREE DATA
 const nodes = ref([])
 const edges = ref([])
@@ -950,6 +1113,46 @@ const edges = ref([])
 // bewusst nach DIESEM Wert, nicht nach der Auswahl im Dropdown – so kann
 // ein Wechsel niemals den einen Tree unter dem anderen Key ablegen.
 const loadedTreeId = ref(null)
+
+// Heutiger Statistik-Eintrag des ausgewählten Skills. Es gibt bewusst
+// genau einen pro Skill und Tag; weitere Logs addieren die Reps.
+const todaySkillEntry = computed(() => {
+  if (!selectedNode.value || selectedNode.value.type === 'header') {
+    return null
+  }
+
+  const entries =
+    workoutStatisticsStore.statistics[getLocalDateKey()] ?? []
+
+  return entries.find(
+    entry =>
+      entry.type === 'skill' &&
+      entry.skillRef?.treeId === loadedTreeId.value &&
+      entry.skillRef?.nodeId === selectedNode.value.id
+  ) ?? null
+})
+
+const trackSkillReps = computed(
+  () => Number(trackSkillForm.value.reps)
+)
+
+const trackSkillTotalSeconds = computed(
+  () =>
+    (trackSkillReps.value || 0) *
+    (Number(trackSkillForm.value.secondsPerRep) || 0)
+)
+
+const trackSkillValid = computed(() => {
+  const reps = trackSkillReps.value
+  const secondsPerRep = Number(trackSkillForm.value.secondsPerRep)
+
+  return (
+    Number.isInteger(reps) && reps >= 1 && reps <= 999 &&
+    Number.isInteger(secondsPerRep) &&
+    secondsPerRep >= 1 && secondsPerRep <= 60 &&
+    Boolean(trackSkillForm.value.category)
+  )
+})
 
 // VUE FLOW
 const vueFlow = ref(null)
@@ -1744,6 +1947,89 @@ function onPaneClick() {
 function openSkillVideo(videoId) {
   activeSkillVideoId.value = videoId
 }
+
+// region SKILL TRACKING
+
+/**
+ * Füllt das Tracking-Menü vor. Öffnen übernimmt Quasar (q-menu im Button).
+ */
+function prepareTrackSkill() {
+  if (!selectedNode.value || selectedNode.value.type === 'header') {
+    return
+  }
+
+  const entry = todaySkillEntry.value
+
+  trackSkillForm.value = {
+    title: entry?.name ?? selectedNode.value.data.title ?? '',
+    reps: '',
+    // Bestehender Tageseintrag gibt Kategorie und Rep-Länge vor, damit
+    // die Zeitrechnung des Eintrags eindeutig bleibt.
+    secondsPerRep: entry?.duration ?? 5,
+    category:
+      entry?.category ??
+      skillTreeSettingsStore.lastTrainingCategory ??
+      videoCategories[0]
+  }
+}
+
+function submitTrackSkill() {
+  if (!trackSkillValid.value || !selectedNode.value) {
+    return
+  }
+
+  const reps = trackSkillReps.value
+  const secondsPerRep = Number(trackSkillForm.value.secondsPerRep)
+  const category = trackSkillForm.value.category
+  const title =
+    trackSkillForm.value.title.trim() || selectedNode.value.data.title
+
+  workoutStatisticsStore.trackSkill({
+    name: title,
+    category,
+    reps,
+    secondsPerRep,
+    skillRef: {
+      treeId: loadedTreeId.value,
+      nodeId: selectedNode.value.id
+    }
+  })
+
+  skillTreeSettingsStore.lastTrainingCategory = category
+
+  showTrackSkill.value = false
+
+  Notify.create({
+    type: 'positive',
+    message:
+      `${title}: ${reps} Reps getrackt ` +
+      `(${formatTrainingDuration(trackSkillTotalSeconds.value)}).`
+  })
+}
+
+function setTodaySkillReps(value) {
+  const entry = todaySkillEntry.value
+
+  if (!entry) {
+    return
+  }
+
+  workoutStatisticsStore.setEntryCount(
+    getLocalDateKey(),
+    entry.id,
+    value
+  )
+}
+
+function formatTrainingDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0))
+  const minutes = Math.floor(total / 60)
+  const rest = total % 60
+
+  return `${minutes}:${String(rest).padStart(2, '0')}`
+}
+
+// endregion SKILL TRACKING
 
 function resolveSkillVideo(idOrBlock) {
   if (!idOrBlock) {
@@ -3099,5 +3385,73 @@ body.body--dark .skill-detail-panel {
     background: rgba(0, 0, 0, 0.85);
     transform: scale(1.08);
   }
+}
+
+// SKILL-TRACKING (Detail-Panel)
+.skill-detail-panel__training {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.skill-detail-panel__training-chip {
+  padding: 2px 10px;
+
+  border: 1px solid var(--skill-detail-rarity-color);
+  border-radius: 999px;
+
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--skill-detail-rarity-color);
+}
+
+.skill-detail-panel__training-meta {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.skill-detail-panel__training-log {
+  width: 100%;
+}
+
+// SKILL-TRACKING (Menü)
+.skill-track-menu__body {
+  width: 300px;
+  padding: 16px;
+}
+
+.skill-track-menu__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.skill-track-menu__subtitle {
+  margin-bottom: 12px;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.skill-track-menu__field {
+  margin-bottom: 10px;
+}
+
+.skill-track-menu__hint {
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+.skill-track-menu__summary {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.skill-track-menu__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
 }
 </style>

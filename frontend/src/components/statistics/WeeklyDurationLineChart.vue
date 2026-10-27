@@ -4,6 +4,7 @@
     :series="categorySeries"
     :summary="summary"
     :format-value="formatMinutes"
+    :goal="goal"
     aria-label="Trainingsverlauf pro Woche"
   />
 </template>
@@ -21,6 +22,11 @@ const props = defineProps({
   // Optional: Kategorien für mehrere Linien.
   categorySeries: {
     type: Array,
+    default: null
+  },
+  // Optionales Tagesziel in Minuten: { value, label }.
+  goal: {
+    type: Object,
     default: null
   }
 })

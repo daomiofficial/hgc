@@ -54,6 +54,7 @@ Human Growth Club
 go to main folder (**..\hgc**) → start PowerShell/cmd
 
 **squash last X commits (X = amount)**:  
+(keep first commit as "pick" and rest as "squash")
 ```
 git rebase -i HEAD~X
 ```

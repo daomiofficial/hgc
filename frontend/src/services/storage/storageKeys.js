@@ -32,6 +32,7 @@ export const STORAGE_KEYS = {
   nutrition: 'hgc-nutrition',
   challenges: 'hgc-challenges',
   statisticsUi: 'hgc-statistics-ui',
+  statisticsGoals: 'hgc-statistics-goals',
   // V0.5: gerätespezifische Sync-Einstellungen (Backup-Wahl)
   syncSettings: 'hgc-sync-settings'
 }

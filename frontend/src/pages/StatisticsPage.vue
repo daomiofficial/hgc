@@ -30,6 +30,25 @@
             label="Ernährung"
           />
         </q-tabs>
+
+        <q-space/>
+
+        <!-- GOALS SETTINGS -->
+        <q-btn
+          v-if="activeTab !== 'nutrition'"
+          flat
+          dense
+          no-caps
+          color="primary"
+          class="toolbar-btn"
+          icon="mdi-target"
+          :label="compactTabs ? undefined : 'Ziele'"
+          @click="goalsDialogVisible = true"
+        >
+          <q-tooltip v-if="compactTabs">
+            Ziele
+          </q-tooltip>
+        </q-btn>
       </q-card-section>
     </wrapper-card>
 
@@ -170,7 +189,7 @@
                     </q-item-section>
 
                     <q-item-section>
-                      <template v-if="entry.type === 'video'">
+                      <template v-if="entry.type === 'video' || entry.type === 'skill'">
                         <q-item-label>
                           {{ entry.name }}
 
@@ -184,7 +203,15 @@
                           caption
                           class="statistics-secondary"
                         >
-                          {{ formatDuration(getVideoInfo(entry).duration) }}
+                          <!-- Skill: Gesamtdauer = Reps × Zeit pro Rep. -->
+                          <template v-if="entry.type === 'skill'">
+                            {{ formatSkillTotal(entry) }}
+                            ({{ entry.duration }} s/Rep)
+                          </template>
+
+                          <template v-else>
+                            {{ formatDuration(getVideoInfo(entry).duration) }}
+                          </template>
 
                           <span v-if="getVideoInfo(entry).category">
                             · {{ getVideoInfo(entry).category }}
@@ -464,6 +491,7 @@
                 <WeeklyDurationBarChart
                   :week="week"
                   :category-series="workoutChartCategorySeries"
+                  :goal="workoutChartGoal"
                 />
                 <q-separator class="q-mt-md"/>
               </div>
@@ -489,6 +517,7 @@
                 <WeeklyDurationLineChart
                   :week="week"
                   :category-series="workoutChartCategorySeries"
+                  :goal="workoutChartGoal"
                 />
                 <q-separator class="q-mt-md"/>
               </div>
@@ -683,6 +712,7 @@
                 :week="week"
                 :summary="`Gesamt: ${formatTodoCount(week.totalTodos)}`"
                 :format-value="formatTodoCount"
+                :goal="todoDailyGoal"
                 integer-ticks
                 aria-label="Erledigte ToDos pro Tag"
               />
@@ -711,6 +741,7 @@
                 :week="week"
                 :summary="`Gesamt: ${formatTodoCount(week.totalTodos)}`"
                 :format-value="formatTodoCount"
+                :goal="todoDailyGoal"
                 integer-ticks
                 aria-label="Erledigte ToDos pro Tag"
               />
@@ -824,6 +855,9 @@
     <!-- DIALOGS -->
     <!-- ------- -->
 
+    <!-- STATISTICS GOALS DIALOG -->
+    <StatisticsGoalsDialog v-model="goalsDialogVisible"/>
+
     <!-- ADD ENTRY DIALOG -->
     <q-dialog v-model="addEntryDialogVisible">
       <q-card style="width: 450px; max-width: 90vw;">
@@ -888,6 +922,7 @@ import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {useStoreStatisticsUi} from '@/stores/storeStatisticsUi'
+import {useStoreStatisticsGoals} from '@/stores/storeStatisticsGoals'
 import {NUTRIENT_SERIES} from '@/stores/nutrition/nutritionDefinitions'
 import {getDateKeyRange, getLocalDateKey, getMonthEnd, getMonthStart} from "@/utils/dateUtils"
 import {formatDuration} from "@/utils/timeUtils"
@@ -897,6 +932,7 @@ import WrapperHeader from "@/components/wrapper/WrapperHeader.vue"
 import StatisticsPageInfo from '@/components/page-info/StatisticsPageInfo.vue'
 import DateNavigation from '@/components/general/DateNavigation.vue'
 import NutritionTrendChart from '@/components/statistics/NutritionTrendChart.vue'
+import StatisticsGoalsDialog from '@/components/statistics/StatisticsGoalsDialog.vue'
 import WeeklyBarChart from '@/components/statistics/WeeklyBarChart.vue'
 import WeeklyLineChart from '@/components/statistics/WeeklyLineChart.vue'
 import WeeklyDurationBarChart from '@/components/statistics/WeeklyDurationBarChart.vue'
@@ -916,6 +952,7 @@ const storeVideoLibrary = useStoreVideoLibrary()
 const storeQuestStatistics = useStoreQuestStatistics()
 const storeNutrition = useStoreNutrition()
 const storeStatisticsUi = useStoreStatisticsUi()
+const storeStatisticsGoals = useStoreStatisticsGoals()
 
 const {
   activeTab,
@@ -933,6 +970,31 @@ const NUTRITION_SERIES = NUTRIENT_SERIES
 // Zeiträume der Ernährungsstatistik. "year" bleibt vorerst reine
 // Picker-Navigation, damit die Wochenansicht unverändert bleibt.
 const NUTRITION_PERIODS = Object.freeze(['week', 'month'])
+
+const goalsDialogVisible = ref(false)
+
+// Tagesziele für die Wochen-Charts. 0 = kein Ziel, keine Linie.
+const workoutDailyGoal = computed(() => {
+  const minutes = storeStatisticsGoals.workoutDailyMinutes
+
+  return minutes > 0
+    ? {
+        value: minutes,
+        label: `Ziel ${formatDuration(minutes * 60)}`
+      }
+    : null
+})
+
+const todoDailyGoal = computed(() => {
+  const count = storeStatisticsGoals.todoDailyCount
+
+  return count > 0
+    ? {
+        value: count,
+        label: `Ziel ${formatTodoCount(count)}`
+      }
+    : null
+})
 
 // Farben der Nährwerte für die Punkte in der Tagesliste.
 const NUTRIENT_COLORS = Object.freeze(
@@ -1071,7 +1133,7 @@ const workoutCategoryOptions = computed(() => {
 
   Object.values(storeWorkoutStatistics.statistics).forEach(entries => {
     entries.forEach(entry => {
-      if (entry.type !== 'video') {
+      if (entry.type !== 'video' && entry.type !== 'skill') {
         return
       }
 
@@ -1100,6 +1162,20 @@ const workoutCategoryOptions = computed(() => {
     },
     ...categoryOptions
   ]
+})
+
+// Das globale Workout-Ziel gilt für alle Kategorien zusammen. In der
+// Einzelkategorie-Ansicht wäre eine Linie auf den Kategorie-Wert
+// irreführend, deshalb blenden wir sie dort aus.
+const workoutChartGoal = computed(() => {
+  if (
+    workoutCategory.value === WORKOUT_ALL_CATEGORIES ||
+    workoutCategory.value === WORKOUT_SPLIT_CATEGORIES
+  ) {
+    return workoutDailyGoal.value
+  }
+
+  return null
 })
 
 const workoutChartWeeks = computed(() => (
@@ -1468,12 +1544,26 @@ function formatTodoCount(count) {
   return `${value} ${value === 1 ? 'ToDo' : 'ToDos'}`
 }
 
-function getVideoInfo(entry) {
-  if (entry.type !== 'video') {
-    return null
-  }
+/**
+ * Gesamtdauer eines Skill-Eintrags (Reps × Sekunden pro Rep).
+ * Unter einer Minute in Sekunden, damit kurze Einheiten nicht als
+ * "0 min" erscheinen; darüber wie überall sonst in Minuten.
+ */
+function formatSkillTotal(entry) {
+  const total =
+    (Number(entry.duration) || 0) *
+    (Number(entry.count) || 0)
 
-  // Die Statistikdaten sind die primäre Quelle.
+  return total < 60 ? `${total} s` : formatDuration(total)
+}
+
+function getVideoInfo(entry) {
+  // 'skill' nutzt dieselbe Struktur (duration = Sekunden pro Einheit,
+  // count = Anzahl Einheiten); die Library dient nur Video-Einträgen
+  // als Fallback für Altdaten.
+  if (entry.type !== 'video' && entry.type !== 'skill') {
+    return null
+  }  // Die Statistikdaten sind die primäre Quelle.
   // Die Library dient nur als Fallback für alte Einträge.
   const libraryVideo = storeVideoLibrary.videos.find(
     video => video.id === entry.videoId

@@ -439,6 +439,7 @@ import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 
 import {extractYouTubeId} from '@/utils/youtube'
+import {videoCategories} from '@/data/workout/videoCategories'
 import {
   saveDirectoryHandle,
   loadDirectoryHandle,
@@ -663,16 +664,7 @@ const videoForm = reactive({
   tags: []
 })
 
-const categoryOptions = [
-  'Mixed',
-  'Calisthenics',
-  'Yoga',
-  'Qi Gong',
-  'Dance',
-  'Breathwork',
-  'Meditation',
-  'Music'
-]
+const categoryOptions = videoCategories
 
 const typeOptions = [
   { label: 'Bits', value: 'bit' },

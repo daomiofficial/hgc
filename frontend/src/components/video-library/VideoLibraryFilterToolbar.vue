@@ -180,6 +180,7 @@
 <script setup>
 import {computed, nextTick, ref} from "vue";
 import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
+import {videoCategories} from '@/data/workout/videoCategories';
 
 // region PROPS / EMITS
 const props = defineProps({
@@ -258,16 +259,7 @@ const selection = computed({
   set: value => storeVideoLibrary.setSelectedCategory(value)
 })
 
-const categoryOptions = [
-  'Mixed',
-  'Calisthenics',
-  'Yoga',
-  'Qi Gong',
-  'Dance',
-  'Breathwork',
-  'Meditation',
-  'Music'
-]
+const categoryOptions = videoCategories
 
 const filterCategoryOptions = [
   'ALL',
