@@ -22,6 +22,9 @@
     <q-page-container>
       <router-view/>
     </q-page-container>
+
+    <!-- QUICK MENU (nur wenn Header beim Scrollen ausgeblendet ist) -->
+    <LayoutQuickMenu/>
   </q-layout>
 </template>
 
@@ -32,6 +35,7 @@ import {Dark} from 'quasar'
 import {useStoreConfig} from '@/stores/storeConfig'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
+import LayoutQuickMenu from '@/components/layout/LayoutQuickMenu.vue'
 import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 
 // region VARIABLES

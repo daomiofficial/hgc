@@ -62,6 +62,24 @@ export const useStoreQuestStatistics = defineStore(
     // endregion FUNCTIONS
 
 
+    // region CHANGE TRACKING
+
+    /**
+     * Stempelt einen Statistik-Eintrag mit Änderungs-Metadaten, damit
+     * der Cloud-Sync Änderungen pro Eintrag erkennen kann. Bestands-
+     * einträge ohne Stempel bleiben gültig und werden beim nächsten
+     * echten Change mitgestempelt.
+     *
+     * @param {Object} entry Ein Statistik-Eintrag (wird verändert)
+     */
+    function touch(entry) {
+      entry.updatedAt = Date.now()
+      entry.updatedBy = storageService.getDeviceId()
+    }
+
+    // endregion CHANGE TRACKING
+
+
     // region QUESTS
 
     // Fügt einen erledigten Quest für den heutigen Tag zur Statistik hinzu.
@@ -80,11 +98,15 @@ export const useStoreQuestStatistics = defineStore(
         return
       }
 
-      statistics.value[date].push({
+      const newEntry = {
         id: crypto.randomUUID(),
         questId: quest.id,
         name: quest.name
-      })
+      }
+
+      touch(newEntry)
+
+      statistics.value[date].push(newEntry)
 
       saveStore()
     }
@@ -112,6 +134,78 @@ export const useStoreQuestStatistics = defineStore(
 
 
     // region STATISTICS
+
+    /**
+     * Stempelt einen bestehenden Eintrag als geändert. Wird nach einem
+     * Drag zwischen zwei Tagen genutzt, weil dabei nur die Array-
+     * Zuordnung wechselt und der Eintrag selbst unverändert bleibt.
+     */
+    function touchEntry(date, entryId) {
+      const entry =
+        statistics.value[date]?.find(
+          entry => entry.id === entryId
+        )
+
+      if (!entry) {
+        return
+      }
+
+      touch(entry)
+
+      saveStore()
+    }
+
+    /**
+     * Verschiebt einen Eintrag auf einen anderen Tag.
+     *
+     * `position` bestimmt die Reihenfolge im Zieltages-Array:
+     * - 'start' = an den Anfang (neuerer Tag)
+     * - 'end'   = ans Ende (älterer Tag)
+     *
+     * Ein leerer Quelltag bleibt als leeres Array stehen. Im
+     * Bearbeitungsmodus der Statistik dient er weiter als Drop-Ziel
+     * und wird erst beim Verlassen des Modus aufgeräumt.
+     */
+    function moveEntry(
+      fromDate,
+      entryId,
+      toDate,
+      position = 'end'
+    ) {
+      if (fromDate === toDate) {
+        return
+      }
+
+      const fromEntries = statistics.value[fromDate]
+
+      if (!fromEntries) {
+        return
+      }
+
+      const index = fromEntries.findIndex(
+        entry => entry.id === entryId
+      )
+
+      if (index === -1) {
+        return
+      }
+
+      const [entry] = fromEntries.splice(index, 1)
+
+      if (!statistics.value[toDate]) {
+        statistics.value[toDate] = []
+      }
+
+      if (position === 'start') {
+        statistics.value[toDate].unshift(entry)
+      } else {
+        statistics.value[toDate].push(entry)
+      }
+
+      touch(entry)
+
+      saveStore()
+    }
 
     // Löscht einen Statistik-Eintrag anhand seiner eigenen Entry-ID.
     function deleteEntry(date, entryId) {
@@ -149,6 +243,8 @@ export const useStoreQuestStatistics = defineStore(
       resetStore,
       trackQuest,
       untrackQuest,
+      touchEntry,
+      moveEntry,
       deleteEntry
     }
     // endregion PUBLIC API

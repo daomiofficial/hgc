@@ -21,6 +21,7 @@ import {parseDuration} from '@/utils/timeUtils'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
+import {getSessionEmail} from '@/services/sync/syncService'
 
 export const useStoreWorkouts = defineStore(
   'storeWorkouts',
@@ -64,6 +65,15 @@ export const useStoreWorkouts = defineStore(
       const stored = await storageService.load(STORAGE_KEYS.workouts)
 
       if (stored !== null) {
+        return
+      }
+
+      // Mit angemeldetem Sync-Konto kommen die Templates vom Server.
+      // Würden wir hier Seed-Daten anlegen, hätten beim ersten Sync
+      // beide Seiten Daten → Erst-Sync-Dialog statt automatischem Pull.
+      const syncEmail = await getSessionEmail()
+
+      if (syncEmail) {
         return
       }
 

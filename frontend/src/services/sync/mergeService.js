@@ -27,6 +27,11 @@
  *   eines Moduls (Quests, Dailies, Notizen, Titel) beim Merge
  *   verloren (Befund aus dem Zwei-Geräte-Test: Statistics syncte,
  *   RLG nicht).
+ * - Ausnahme: fachliche Mengen-/Reihenfolgefelder (`hiddenSkillTrees`,
+ *   `skillTreeOrder`) sind Strings ohne `id`. Sie werden als Set bzw.
+ *   sortierte ID-Liste gemergt – sonst würden gleichzeitige
+ *   Verstecken-/Einblenden-Änderungen Einträge verlieren oder
+ *   wiederbeleben.
  * - Reihenfolge: lokale Ordnung als Gerüst, Server-Neuheiten werden
  *   angehängt (Drag-Reorder ist bewusst ungestempelt – Kosmetik).
  *
@@ -48,6 +53,23 @@
 // Wissen der Statistik (trackVideo / increaseCount / decreaseCount);
 // V0.6 generalisiert, wenn weitere Stores dazukommen.
 const COUNTER_FIELDS = new Set(['count'])
+
+// Felder, die fachlich Mengen bzw. sortierte ID-Listen sind. Sie
+// enthalten Strings ohne `id` und dürfen deshalb NICHT positionsweise
+// gemergt werden (sonst gehen bei gleichzeitigen Änderungen Einträge
+// verloren oder werden wiederbelebt).
+const SET_FIELDS = new Set(['hiddenSkillTrees'])
+const ORDER_FIELDS = new Set(['skillTreeOrder'])
+
+// Leere Arrays in diesen Feldern sind gültige Daten und dürfen nicht
+// als "leerer Tag" entfernt werden (sonst fehlen z.B. `nodes`/`edges`
+// eines bewusst leeren Trees).
+const KEEP_EMPTY_ARRAY_FIELDS = new Set([
+  'nodes',
+  'edges',
+  'hiddenSkillTrees',
+  'skillTreeOrder'
+])
 
 
 // region HELPERS
@@ -240,6 +262,113 @@ function mergeEntry({base, local, server, report, fallbackStamps = null}) {
 }
 
 /**
+ * Merge einer String-Menge (z. B. `hiddenSkillTrees`).
+ *
+ * Regeln wie beim restlichen Merge:
+ * - auf beiden Seiten vorhanden → bleibt
+ * - nur auf einer Seite NEU (nicht in der Basis) → wird übernommen
+ * - in der Basis vorhanden und auf einer Seite entfernt → Löschen gewinnt
+ *
+ * Reihenfolge: lokale Reihenfolge, danach serverseitige Neuheiten.
+ */
+function mergeSetArray(base, local, server, report) {
+  const baseSet = new Set(Array.isArray(base) ? base : [])
+  const serverSet = new Set(server)
+  const result = []
+  const seen = new Set()
+
+  for (const value of local) {
+    if (seen.has(value)) {
+      continue
+    }
+
+    if (serverSet.has(value)) {
+      result.push(value)
+      seen.add(value)
+      continue
+    }
+
+    if (baseSet.has(value)) {
+      // Server hat den Eintrag entfernt → Löschen gewinnt.
+      report.deleted++
+      continue
+    }
+
+    report.localNew++
+    result.push(value)
+    seen.add(value)
+  }
+
+  for (const value of server) {
+    if (seen.has(value)) {
+      continue
+    }
+
+    if (baseSet.has(value)) {
+      // Lokal entfernt → Löschen gewinnt.
+      report.deleted++
+      continue
+    }
+
+    report.fromServer++
+    result.push(value)
+    seen.add(value)
+  }
+
+  return result
+}
+
+/**
+ * Merge einer sortierten ID-Liste (z. B. `skillTreeOrder`).
+ *
+ * Gemeinsame IDs bleiben in lokaler Reihenfolge; serverseitig neue IDs
+ * werden hinten angehängt. In der Basis vorhandene IDs, die eine Seite
+ * entfernt hat, fliegen raus (Löschen gewinnt).
+ */
+function mergeOrderedArray(base, local, server, report) {
+  const baseSet = new Set(Array.isArray(base) ? base : [])
+  const localSet = new Set(local)
+  const serverSet = new Set(server)
+  const result = []
+  const seen = new Set()
+
+  for (const value of local) {
+    if (seen.has(value)) {
+      continue
+    }
+
+    if (baseSet.has(value) && !serverSet.has(value)) {
+      report.deleted++
+      continue
+    }
+
+    if (!baseSet.has(value) && !serverSet.has(value)) {
+      report.localNew++
+    }
+
+    result.push(value)
+    seen.add(value)
+  }
+
+  for (const value of server) {
+    if (seen.has(value)) {
+      continue
+    }
+
+    if (baseSet.has(value) && !localSet.has(value)) {
+      report.deleted++
+      continue
+    }
+
+    report.fromServer++
+    result.push(value)
+    seen.add(value)
+  }
+
+  return result
+}
+
+/**
  * Merge-Ebene Array (Eintragsliste): lokale Ordnung als Gerüst,
  * Server-Neuheiten angehängt, Löschen gewinnt.
  *
@@ -386,8 +515,14 @@ function mergeObjects(base, local, server, report, stamps) {
         key
       )
 
-      // Leere Tage werden im Store nicht geführt (deleteEntry)
-      if (Array.isArray(merged) && merged.length === 0) {
+      // Leere Tage werden im Store nicht geführt (deleteEntry);
+      // `nodes`/`edges` und die Settings-Listen sind aber gültige
+      // leere Arrays.
+      if (
+        Array.isArray(merged) &&
+        merged.length === 0 &&
+        !KEEP_EMPTY_ARRAY_FIELDS.has(key)
+      ) {
         continue
       }
 
@@ -454,6 +589,16 @@ function mergeNode(base, local, server, report, stamps, key) {
   }
 
   if (Array.isArray(local) && Array.isArray(server)) {
+    // Mengen-/Reihenfolgefelder dürfen nicht positionsweise gemergt
+    // werden (Strings ohne id).
+    if (SET_FIELDS.has(key)) {
+      return mergeSetArray(b, local, server, report)
+    }
+
+    if (ORDER_FIELDS.has(key)) {
+      return mergeOrderedArray(b, local, server, report)
+    }
+
     return mergeArrays(b, local, server, report, stamps)
   }
 

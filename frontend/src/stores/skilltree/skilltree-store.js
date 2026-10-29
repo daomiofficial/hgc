@@ -25,6 +25,16 @@ import {
   strengthSkills,
   strengthVersion
 } from '@/data/skilltree/strength'
+import {
+  breathworkConnections,
+  breathworkSkills,
+  breathworkVersion
+} from '@/data/skilltree/breathwork'
+import {
+  supplementsConnections,
+  supplementsSkills,
+  supplementsVersion
+} from '@/data/skilltree/supplements'
 import {extractYouTubeId} from '@/utils/youtube'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
@@ -37,6 +47,11 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
   const savedTrees = ref({
     trees: {}
   })
+
+  // Zählt externe Store-Ladevorgänge (z.B. nach Auto-Sync). Die
+  // Skilltree-Seite hängt daran und übernimmt den neuen Stand, ohne
+  // ihn mit dem alten In-Memory-Stand zu überschreiben.
+  const loadGeneration = ref(0)
 
   // endregion
 
@@ -56,6 +71,8 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       )
 
       savedTrees.value = migrateState(stored)
+
+      loadGeneration.value += 1
 
       await saveStore()
     } catch (error) {
@@ -98,11 +115,15 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     return savedTrees.value.trees[skillTreeId] || null
   }
 
-  function saveSkillTree(skillTreeId, nodes, edges, version) {
+  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}) {
     savedTrees.value.trees[skillTreeId] = {
       version,
       nodes: JSON.parse(JSON.stringify(nodes)),
-      edges: JSON.parse(JSON.stringify(edges))
+      edges: JSON.parse(JSON.stringify(edges)),
+      // Nutzer-Overrides für Kanten (gelöscht / Typ geändert). Werden bei
+      // Seed-Migrationen erneut angewendet, damit gelöschte Seed-Kanten
+      // nicht zurückkehren.
+      edgeOverrides: JSON.parse(JSON.stringify(edgeOverrides))
     }
 
     saveStore()
@@ -193,7 +214,10 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
         'migriert.'
       )
 
-      trees.martialarts = createMartialArtsState()
+      trees.martialarts = {
+        ...createMartialArtsState(),
+        edgeOverrides: martialArts.edgeOverrides ?? {}
+      }
     }
 
     // STRENGTH MIGRATION
@@ -229,14 +253,126 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
         )
 
         trees.strength = currentStrengthVersion < 2
-          ? createStrengthState()
-          : migrateStrengthState(trees.strength, currentStrengthVersion)
+          ? {
+            ...createStrengthState(),
+            edgeOverrides: strength.edgeOverrides ?? {}
+          }
+          : {
+            ...migrateStrengthState(trees.strength, currentStrengthVersion),
+            edgeOverrides: strength.edgeOverrides ?? {}
+          }
+      }
+    }
+
+    // BREATHWORK MIGRATION
+    //
+    // Gleiches Muster wie Strength: Videos werden bei jedem Laden additiv
+    // ergänzt, strukturelle Änderungen (neue Übungen, Edges) hängen an der
+    // Version.
+    const breathwork = trees.breathwork
+
+    if (breathwork) {
+      trees.breathwork = {
+        ...breathwork,
+        nodes: mergeSeedContentIntoNodes(
+          breathwork.nodes || [],
+          breathworkSkills
+        )
+      }
+
+      if (Number(breathwork.version ?? 1) < breathworkVersion) {
+        console.log(
+          'Breathwork wird auf Seed-Version',
+          breathworkVersion,
+          'migriert.'
+        )
+
+        trees.breathwork = migrateSeedState(
+          trees.breathwork,
+          breathworkSkills,
+          breathworkConnections,
+          breathworkVersion
+        )
+      }
+    }
+
+    // SUPPLEMENTS MIGRATION
+    const supplements = trees.supplements
+
+    if (supplements) {
+      trees.supplements = {
+        ...supplements,
+        nodes: mergeSeedContentIntoNodes(
+          supplements.nodes || [],
+          supplementsSkills
+        )
+      }
+
+      if (Number(supplements.version ?? 1) < supplementsVersion) {
+        console.log(
+          'Supplements wird auf Seed-Version',
+          supplementsVersion,
+          'migriert.'
+        )
+
+        trees.supplements = migrateSupplementsState(trees.supplements)
       }
     }
 
     return {
-      trees
+      trees: finalizeTrees(trees)
     }
+  }
+
+  /**
+   * Wendet Nutzer-Overrides auf alle Kanten an und stellt sicher, dass jeder
+   * Tree ein `edgeOverrides`-Objekt besitzt.
+   *
+   * Overrides:
+   *   { [edgeId]: { hidden: true } }         → Kante ausgeblendet/gelöscht
+   *   { [edgeId]: { type: 'recommended' } }  → Kantentyp geändert
+   */
+  function applyEdgeOverrides(edges, overrides) {
+    const map =
+      overrides && typeof overrides === 'object' ? overrides : {}
+
+    return (edges || [])
+      .filter(edge => !map[edge.id]?.hidden)
+      .map(edge => {
+        const override = map[edge.id]
+
+        if (!override?.type) {
+          return edge
+        }
+
+        return {
+          ...edge,
+          data: {
+            ...edge.data,
+            type: override.type
+          }
+        }
+      })
+  }
+
+  function finalizeTrees(trees) {
+    for (const id of Object.keys(trees)) {
+      const tree = trees[id]
+
+      if (!tree || typeof tree !== 'object') {
+        continue
+      }
+
+      const edgeOverrides = tree.edgeOverrides ?? {}
+
+      trees[id] = {
+        ...tree,
+        edgeOverrides,
+        edges: applyEdgeOverrides(tree.edges, edgeOverrides)
+      }
+    }
+
+    return trees
   }
 
   function createMartialArtsState() {
@@ -344,7 +480,20 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       return null
     }
 
-    return extractYouTubeId(block.videoId || block.youtubeId)
+    const youtubeId = extractYouTubeId(block.videoId || block.youtubeId)
+
+    if (youtubeId) {
+      return `youtube:${youtubeId}`
+    }
+
+    // Blöcke dürfen auch auf einen Library-Eintrag verweisen (videoId =
+    // UUID). extractYouTubeId() kann daraus keine ID lesen, der Vergleich
+    // muss dann über die Library-ID laufen.
+    if (block.videoId) {
+      return `video:${block.videoId}`
+    }
+
+    return null
   }
 
   /**
@@ -422,6 +571,142 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
         ? mergeSeedContent(node, seedNode)
         : node
     })
+  }
+
+  /**
+   * Strukturelle Seed-Migration ohne Positions-Umrechnung.
+   *
+   * - fehlende Seed-Nodes werden ergänzt (bestehende bleiben unverändert)
+   * - Seed-Edges werden durch die aktuelle Definition ersetzt
+   * - selbst erstellte Edges bleiben erhalten
+   *
+   * Inhalte werden vorher separat gemerged (mergeSeedContentIntoNodes).
+   *
+   * @param {Object} state Gespeicherter Tree-Stand
+   * @param {Array} seedSkills Seed-Nodes
+   * @param {Array} seedConnections Seed-Edges
+   * @param {number} version Ziel-Version
+   * @returns {Object} Migrierter Stand
+   */
+  function migrateSeedState(state, seedSkills, seedConnections, version) {
+    const nodes = state.nodes || []
+    const existingIds = new Set(nodes.map(node => node.id))
+
+    const missingSeedNodes = seedSkills
+      .filter(skill => !existingIds.has(skill.id))
+      .map(skill => ({
+        id: skill.id,
+        type: skill.type === 'header' ? 'header' : 'skill',
+        position: {
+          ...skill.position
+        },
+        data: {
+          ...skill
+        }
+      }))
+
+    const seedEdges = seedConnections.map(connection => ({
+      id: connection.id,
+      type: 'skill',
+      source: connection.source,
+      target: connection.target,
+      data: {
+        type: connection.type
+      }
+    }))
+
+    const seedEdgeIds = new Set(seedEdges.map(edge => edge.id))
+    const seedEdgePairs = new Set(
+      seedEdges.map(edge => `${edge.source}->${edge.target}`)
+    )
+
+    const allNodeIds = new Set([
+      ...nodes.map(node => node.id),
+      ...missingSeedNodes.map(node => node.id)
+    ])
+
+    // Eigene Edges behalten – aber nur, wenn beide Enden noch existieren
+    // und nicht dieselbe Verbindung wie ein Seed-Edge doppelt abbilden.
+    // Alte Seeds können Kanten auf inzwischen entfernte Nodes enthalten.
+    const customEdges = (state.edges || []).filter(
+      edge =>
+        !seedEdgeIds.has(edge.id) &&
+        !seedEdgePairs.has(`${edge.source}->${edge.target}`) &&
+        allNodeIds.has(edge.source) &&
+        allNodeIds.has(edge.target)
+    )
+
+    return {
+      version,
+      nodes: [
+        ...nodes,
+        ...missingSeedNodes
+      ],
+      edges: [
+        ...seedEdges,
+        ...customEdges
+      ],
+      edgeOverrides: state.edgeOverrides ?? {}
+    }
+  }
+
+  /**
+   * SUPPLEMENTS v1 -> v2
+   *
+   * Der Tree wird nach Gruppen (Makros, Vitamine, Mineralstoffe, Weitere)
+   * sortiert. Bestehende Seed-Nodes behalten ihre Daten (Titel, Beschreibung,
+   * Mastery, State, Inhalt), bekommen aber die neuen Positionen und Typen.
+   *
+   * Nodes mit leerer/ungültiger ID werden verworfen: Ein leerer id-Wert
+   * macht den Vue-Flow-Graphen unbrauchbar.
+   */
+  function migrateSupplementsState(state) {
+    // Kanten aus v1, die durch die neue Gruppierung ersetzt wurden.
+    const legacyEdgeIds = new Set([
+      'supplements-to-basics',
+      'basics-to-protein',
+      'basics-to-creatine',
+      'basics-to-omega3',
+      'basics-to-vitamin-d',
+      'basics-to-magnesium'
+    ])
+
+    const edges = (state.edges || []).filter(
+      edge => !legacyEdgeIds.has(edge.id)
+    )
+
+    const seedMap = new Map(
+      supplementsSkills.map(skill => [skill.id, skill])
+    )
+
+    const nodes = (state.nodes || [])
+      .filter(node => node && typeof node.id === 'string' && node.id.trim())
+      .map(node => {
+        const seedNode = seedMap.get(node.id)
+
+        if (!seedNode) {
+          return node
+        }
+
+        return {
+          ...node,
+          type: seedNode.type === 'header' ? 'header' : 'skill',
+          position: {
+            ...seedNode.position
+          }
+        }
+      })
+
+    return migrateSeedState(
+      {
+        ...state,
+        nodes,
+        edges
+      },
+      supplementsSkills,
+      supplementsConnections,
+      supplementsVersion
+    )
   }
 
   /**
@@ -510,6 +795,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
   return {
     savedTrees,
+    loadGeneration,
     loadStore,
     saveStore,
     resetStore,

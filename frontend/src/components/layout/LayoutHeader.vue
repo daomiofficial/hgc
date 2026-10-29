@@ -3,6 +3,8 @@
     :elevated="!$q.dark.isActive"
     :class="{ 'layout-header--hidden': !headerVisible }"
     class="bg-primary"
+    @mouseenter="layoutHeaderStore.setHeaderHovered(true)"
+    @mouseleave="layoutHeaderStore.setHeaderHovered(false)"
   >
     <q-toolbar
       class="layout-header-toolbar"
@@ -27,6 +29,8 @@
       <!-- right -->
       <MusicPlayerButton />
 
+      <MusicPlayer />
+
       <ToggleDarkMode />
 
       <!-- SETTINGS -->
@@ -37,10 +41,12 @@
 
 <script setup>
 // region IMPORTS
-import {onMounted, onUnmounted, ref} from 'vue'
+import {onMounted, onUnmounted, watch} from 'vue'
+import {storeToRefs} from 'pinia'
 import {useQuasar} from "quasar";
 
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 
 import ButtonLayoutMenu from '@/components/button/ButtonLayoutMenu.vue'
 import ButtonHome from '@/components/button/ButtonHome.vue'
@@ -48,6 +54,7 @@ import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import LayoutToolbar from '@/components/layout/LayoutToolbar.vue'
 import LayoutSettings from "@/components/layout/LayoutSettings.vue";
 import MusicPlayerButton from "@/components/button/MusicPlayerButton.vue";
+import MusicPlayer from "@/components/MusicPlayer.vue";
 // endregion
 
 // region VARIABLES
@@ -56,24 +63,62 @@ const $q = useQuasar()
 
 // stores
 const storeConfig = useStoreConfig()
+const layoutHeaderStore = useLayoutHeaderStore()
+const {headerVisible} = storeToRefs(layoutHeaderStore)
 
-// refs
-const headerVisible = ref(true)
+/*
+ * PULL-TO-REVEAL
+ *
+ * Der Header ist im App-Modus standardmäßig weg und kommt nur auf Anfrage.
+ * Die Anfrage ist eine bewusste Zieh-Bewegung am oberen Rand.
+ *
+ * WARUM ES BEI MAUSRAD KEINE GESTEN GIBT
+ * Ein Mausrad liefert nur Wheel-Events. "Eine Geste" wäre dort eine Vermutung
+ * über Pausen – jede Zeitgrenze ist entweder zu kurz (eine Bewegung zerfällt
+ * in mehrere) oder zu lang (ein zügiger zweiter Scroll greift nicht). Darum
+ * wird hier nicht geraten, sondern auf das echte Signal gewartet:
+ *
+ *   `scrollend` – feuert, wenn die Seite tatsächlich zur Ruhe gekommen ist.
+ *
+ * Erst danach ist das Reveal "bewaffnet" (armed), und nur dann kann ein
+ * weiterer Aufwärts-Impuls den Header holen. Eine große Scroll-Bewegung kann
+ * damit nie auslösen: solange sie läuft, feuert kein scrollend.
+ *
+ * TOUCH ist exakt: touchstart … touchend sind echte Gesten. Dort braucht es
+ * keine Bewaffnung – eine Geste, die oben beginnt, ist per Definition die
+ * zweite Bewegung.
+ *
+ * CANVAS-SEITEN (VueFlow) haben kein `scrollY` und damit kein "oben", an dem
+ * man ankommen könnte. Dort – und überall sonst – greift stattdessen ein
+ * echter Zeiger-Zug vom oberen Bildschirmrand nach unten (TOP_EDGE_PULL).
+ * Der Anker ist der Viewport-Rand, nicht der Inhalt. Weil ein Pan immer
+ * pointerdown … pointerup ist, sind die Gestengrenzen exakt und brauchen
+ * keine Zeitvermutung.
+ */
+const TOP_TOLERANCE = 2          // px – strenger Test auf "ganz oben"
+const ARM_FALLBACK_MS = 250      // Fallback, falls `scrollend` nicht feuert
+const PULL_REVEAL_THRESHOLD = 40 // px Zug nach der Bewaffnung
+const TOUCH_JITTER = 1           // px, darunter ist es kein Wischen
 
-const TOP_THRESHOLD = 5
+// Zeiger-Zug vom oberen Rand (Canvas-Seiten, Maus/Stift)
+const TOP_EDGE_ZONE = 24         // px – so nah am Rand muss der Zug beginnen
+const TOP_EDGE_PULL = 60         // px – so weit nach unten ziehen
+
+// Mausrad/Trackpad
+let armed = false
+let armTimer = null
+let pullAccumulator = 0
+
+// Zeiger-Zug
+let edgePullStartY = null
+let edgePullTriggered = false
+
+// Touch
+let touchActive = false
+let touchStartedAtTop = false
+let touchLastY = 0
 
 let lastScrollTop = 0
-let waitingForReveal = false
-
-let wheelGestureActive = false
-let wheelGestureTimeout = null
-
-let headerHiding = false
-let headerHidingTimeout = null
-
-let touchStartY = 0
-let touchGestureActive = false
-let touchCanReveal = false
 
 // endregion
 
@@ -83,200 +128,319 @@ onMounted(() => {
   lastScrollTop = window.scrollY
 
   window.addEventListener('scroll', handleScroll, {passive: true})
-  window.addEventListener('wheel', handleWheel, {passive: false})
+  window.addEventListener('scrollend', handleScrollEnd, {passive: true})
+  window.addEventListener('wheel', handleWheel, {passive: true})
+
+  window.addEventListener('pointerdown', handlePointerDown, {passive: true})
+  window.addEventListener('pointermove', handlePointerMove, {passive: true})
+  window.addEventListener('pointerup', handlePointerEnd, {passive: true})
+  window.addEventListener('pointercancel', handlePointerEnd, {passive: true})
 
   window.addEventListener('touchstart', handleTouchStart, {passive: true})
-  window.addEventListener('touchmove', handleTouchMove, {passive: false})
+  window.addEventListener('touchmove', handleTouchMove, {passive: true})
   window.addEventListener('touchend', handleTouchEnd, {passive: true})
 })
 
 onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll)
+  window.removeEventListener('scrollend', handleScrollEnd)
   window.removeEventListener('wheel', handleWheel)
+
+  window.removeEventListener('pointerdown', handlePointerDown)
+  window.removeEventListener('pointermove', handlePointerMove)
+  window.removeEventListener('pointerup', handlePointerEnd)
+  window.removeEventListener('pointercancel', handlePointerEnd)
 
   window.removeEventListener('touchstart', handleTouchStart)
   window.removeEventListener('touchmove', handleTouchMove)
   window.removeEventListener('touchend', handleTouchEnd)
 
-  clearTimeout(wheelGestureTimeout)
-  clearTimeout(headerHidingTimeout)
+  disarm()
+  endEdgePull()
+  endTouchGesture()
 })
+
+// Setting aus: Header sofort wieder einblenden.
+watch(
+  () => storeConfig.settings.revealLayoutHeader,
+  enabled => layoutHeaderStore.syncFromSetting(enabled),
+  {immediate: true}
+)
 
 // endregion
 
 // region FUNCTIONS
 
-function handleScroll() {
-  const scrollTop = window.scrollY
+// Auf Canvas-Seiten (VueFlow) übernimmt die Canvas-Komponente selbst das
+// "virtuelle Scrollen" (Pan-Richtung). Wheel dort nicht auswerten: auf dem
+// Canvas bedeutet es Zoom, nicht Seiten-Scroll.
+function isCanvasEvent(event) {
+  return Boolean(event.target?.closest?.('.vue-flow'))
+}
 
-  if (!storeConfig.settings.revealLayoutHeader) {
-    headerVisible.value = true
-    lastScrollTop = scrollTop
-    waitingForReveal = false
+function isAtTop() {
+  return window.scrollY <= TOP_TOLERANCE
+}
 
+/**
+ * deltaY ist je nach Browser/Gerät in Pixel, Zeilen oder Seiten angegeben.
+ * Für den Akkumulator brauchen wir vergleichbare Pixel.
+ */
+function wheelDeltaY(event) {
+  if (event.deltaMode === 1) {
+    return event.deltaY * 16
+  }
+
+  if (event.deltaMode === 2) {
+    return event.deltaY * window.innerHeight
+  }
+
+  return event.deltaY
+}
+
+function disarm() {
+  armed = false
+  pullAccumulator = 0
+
+  clearTimeout(armTimer)
+  armTimer = null
+}
+
+/**
+ * Fallback-Bewaffnung für Browser ohne `scrollend`: kurze Ruhe am Rand.
+ * Wird von jedem Scroll-/Wheel-Event zurückgesetzt, solange Bewegung herrscht.
+ */
+function scheduleArmFallback() {
+  clearTimeout(armTimer)
+
+  armTimer = setTimeout(() => {
+    armTimer = null
+    armed = isAtTop()
+  }, ARM_FALLBACK_MS)
+}
+
+function accumulatePull(distance) {
+  pullAccumulator += distance
+
+  if (pullAccumulator < PULL_REVEAL_THRESHOLD) {
     return
   }
 
+  disarm()
+  layoutHeaderStore.revealHeader()
+}
+
+function handleScroll() {
+  const scrollTop = window.scrollY
   const scrollingDown = scrollTop > lastScrollTop
-  const scrollingUp = scrollTop < lastScrollTop
-
-  // USER SCROLLT NACH UNTEN
-  if (scrollingDown) {
-    headerVisible.value = false
-    waitingForReveal = false
-  }
-
-  // USER SCROLLT NACH OBEN
-  if (scrollingUp) {
-    // Wir sind noch nicht oben.
-    if (scrollTop > 0) {
-      waitingForReveal = false
-    }
-
-    // Wir haben den oberen Rand erreicht.
-    // Ab jetzt wartet der Header auf einen NEUEN Scroll-Impuls.
-    if (scrollTop <= TOP_THRESHOLD) {
-      waitingForReveal = true
-    }
-  }
 
   lastScrollTop = scrollTop
+
+  // Nur nach unten. Nach oben scrollen ist die Reveal-Richtung und darf
+  // den Header nicht wieder wegräumen.
+  if (scrollingDown) {
+    layoutHeaderStore.hideHeader()
+  }
+
+  if (headerVisible.value) {
+    return
+  }
+
+  // Es bewegt sich etwas – also nicht bewaffnet.
+  disarm()
+  scheduleArmFallback()
+}
+
+/**
+ * Die Seite steht. Das ist das einzige verlässliche Zeichen dafür, dass eine
+ * Scroll-Bewegung vorbei ist – unabhängig davon, wie sie ausgelöst wurde.
+ */
+function handleScrollEnd() {
+  clearTimeout(armTimer)
+  armTimer = null
+
+  armed = isAtTop()
 }
 
 function handleWheel(event) {
-  if (!storeConfig.settings.revealLayoutHeader) {
+  if (isCanvasEvent(event)) {
     return
   }
 
-  // HEADER WIRD GERADE AUSGEBLENDET
-  // Während der Animation darf die Page noch nicht scrollen.
-  if (headerHiding) {
-    event.preventDefault()
-    return
-  }
+  const deltaY = wheelDeltaY(event)
 
-  // HEADER IST SICHTBAR UND USER SCROLLT NACH UNTEN
-  // Erster Impuls: Header verstecken, Page noch nicht scrollen.
-  if (
-    headerVisible.value &&
-    event.deltaY > 0
-  ) {
-    event.preventDefault()
-
-    headerVisible.value = false
-    waitingForReveal = false
-    headerHiding = true
-
-    clearTimeout(headerHidingTimeout)
-
-    headerHidingTimeout = setTimeout(() => {
-      headerHiding = false
-      waitingForReveal = true
-    }, 300)
-
-    return
-  }
-
-  // Neue Wheel-Geste beginnen
-  if (!wheelGestureActive) {
-    wheelGestureActive = true
-
-    // Diese Geste zählt nur dann zum Revealen,
-    // wenn wir bereits VOR Beginn der Geste ganz oben waren.
-    if (
-      waitingForReveal &&
-      event.deltaY < 0
-    ) {
-      headerVisible.value = true
-      waitingForReveal = false
+  // Header sichtbar: runterscrollen räumt ihn weg.
+  if (headerVisible.value) {
+    if (deltaY > 0) {
+      layoutHeaderStore.hideHeader()
     }
+
+    return
   }
 
-  // Nach kurzer Ruhe beginnt die nächste Wheel-Geste
-  clearTimeout(wheelGestureTimeout)
+  if (deltaY > 0) {
+    disarm()
 
-  wheelGestureTimeout = setTimeout(() => {
-    wheelGestureActive = false
-  }, 120)
+    return
+  }
+
+  if (!isAtTop()) {
+    disarm()
+
+    return
+  }
+
+  // Noch nicht bewaffnet: die Bewegung läuft noch. Bewaffnung neu ansetzen,
+  // falls der Browser kein `scrollend` liefert.
+  if (!armed) {
+    scheduleArmFallback()
+
+    return
+  }
+
+  accumulatePull(-deltaY)
 }
 
 function handleTouchStart(event) {
-  if (!storeConfig.settings.revealLayoutHeader) {
-    return
-  }
+  touchActive = true
+  touchLastY = event.touches[0].clientY
 
-  touchStartY = event.touches[0].clientY
-  touchGestureActive = true
-
-  // Nur wenn wir VOR Beginn dieser Geste
-  // bereits auf das Revealen gewartet haben,
-  // darf diese Geste den Header revealen.
-  touchCanReveal = waitingForReveal
+  // Echte Gestengrenze: hier ist exakt bekannt, ob die Geste oben beginnt.
+  touchStartedAtTop = isAtTop()
+  pullAccumulator = 0
 }
 
 function handleTouchMove(event) {
-  if (!storeConfig.settings.revealLayoutHeader) {
+  if (!touchActive) {
     return
   }
 
-  if (!touchGestureActive) {
+  if (isCanvasEvent(event)) {
+    touchActive = false
+
     return
   }
 
   const currentY = event.touches[0].clientY
-  const deltaY = touchStartY - currentY
+  // positiv = Finger nach oben (Content scrollt runter)
+  const moved = touchLastY - currentY
 
-  // HEADER WIRD GERADE AUSGEBLENDET
-  // Während der Animation darf die Seite nicht scrollen.
-  if (headerHiding) {
-    event.preventDefault()
+  touchLastY = currentY
+
+  if (Math.abs(moved) < TOUCH_JITTER) {
     return
   }
 
-  // HEADER IST SICHTBAR
-  // Finger bewegt sich nach unten:
-  // Header verstecken und ersten Seiten-Scroll blockieren.
-  if (
-    headerVisible.value &&
-    deltaY > 10
-  ) {
-    event.preventDefault()
-
-    headerVisible.value = false
-    waitingForReveal = false
-    headerHiding = true
-
-    clearTimeout(headerHidingTimeout)
-
-    headerHidingTimeout = setTimeout(() => {
-      headerHiding = false
-      waitingForReveal = true
-    }, 300)
-
-    touchGestureActive = false
+  if (headerVisible.value) {
+    if (moved > 0) {
+      layoutHeaderStore.hideHeader()
+    }
 
     return
   }
 
-  // HEADER IST HIDDEN UND DIESE GESTE
-  // begann bereits mit waitingForReveal = true.
-  //
-  // Nur eine NEUE Aufwärts-Geste darf revealen.
-  if (
-    touchCanReveal &&
-    deltaY > 10
-  ) {
-    event.preventDefault()
+  // Geste begann unterhalb des Rands – das ist die erste Bewegung.
+  if (!touchStartedAtTop) {
+    pullAccumulator = 0
 
-    headerVisible.value = true
-    waitingForReveal = false
-    touchCanReveal = false
+    return
   }
+
+  if (moved > 0) {
+    pullAccumulator = 0
+
+    return
+  }
+
+  if (!isAtTop()) {
+    pullAccumulator = 0
+
+    return
+  }
+
+  accumulatePull(-moved)
 }
 
 function handleTouchEnd() {
-  touchGestureActive = false
-  touchCanReveal = false
+  endTouchGesture()
+}
+
+function endTouchGesture() {
+  touchActive = false
+  touchStartedAtTop = false
+  pullAccumulator = 0
+}
+
+/*
+ * ZEIGER-ZUG VOM OBEREN RAND
+ *
+ * Für Seiten ohne Scrollbereich (VueFlow-Canvas). Dort gibt es kein "oben",
+ * an dem man ankommen könnte – also ist der obere Bildschirmrand der Anker.
+ * Ein Zug, der dort beginnt und nach unten geht, ist eine bewusste Geste:
+ *
+ *   pointerdown (clientY <= TOP_EDGE_ZONE)
+ *   pointermove nach unten >= TOP_EDGE_PULL
+ *   → Header
+ *
+ * Das funktioniert auf jeder Seite, ist aber vor allem für Canvas-Seiten
+ * gedacht, wo die Wheel-Logik nicht greift. Nur Maus/Stift: auf Touch würde
+ * ein normaler Wisch am Seitenanfang kollidieren – dort gilt die Touch-Logik
+ * oben, die echte Gestengrenzen hat.
+ */
+function handlePointerDown(event) {
+  if (headerVisible.value) {
+    return
+  }
+
+  if (event.button !== 0) {
+    return
+  }
+
+  // Touch hat seine eigene, exakte Logik.
+  if (event.pointerType === 'touch') {
+    return
+  }
+
+  // Bedienelemente am oberen Rand nicht als Zieh-Fläche missbrauchen.
+  if (event.target?.closest?.('a, button, input, select, textarea, [contenteditable]')) {
+    return
+  }
+
+  if (event.clientY > TOP_EDGE_ZONE) {
+    return
+  }
+
+  edgePullStartY = event.clientY
+  edgePullTriggered = false
+}
+
+function handlePointerMove(event) {
+  if (edgePullStartY === null || edgePullTriggered) {
+    return
+  }
+
+  // Knopf wurde außerhalb des Fensters losgelassen – Zug verwerfen.
+  if (event.buttons === 0) {
+    endEdgePull()
+
+    return
+  }
+
+  if (event.clientY - edgePullStartY < TOP_EDGE_PULL) {
+    return
+  }
+
+  edgePullTriggered = true
+  layoutHeaderStore.revealHeader()
+}
+
+function handlePointerEnd() {
+  endEdgePull()
+}
+
+function endEdgePull() {
+  edgePullStartY = null
+  edgePullTriggered = false
 }
 
 // endregion

@@ -61,6 +61,9 @@ import {mergeStoreData, deepEqual} from '@/services/sync/mergeService'
 // Ernährungstagebuch. `label` steht in Dialogen und der Statuszeile –
 // so kann der Nutzer die Meldungen auseinanderhalten.
 //
+// Zusätzlich synchronisiert: Skilltree-Inhalte und -Einstellungen
+// (Design, Pfeile, Layout, eigene/ausgeblendete Trees, Reihenfolge).
+//
 // Hinweis RLG-Einstellungen: das Feld `fullscreen` wird vor dem
 // Sync entfernt (gerätespezifisch, gehört nicht auf andere Geräte).
 //
@@ -72,6 +75,16 @@ const SYNC_STORES = [
   {
     key: STORAGE_KEYS.workoutStatistics,
     label: 'Workout-Statistiken',
+    omitField: null
+  },
+  {
+    key: STORAGE_KEYS.workouts,
+    label: 'Workout-Templates',
+    omitField: null
+  },
+  {
+    key: STORAGE_KEYS.questStatistics,
+    label: 'ToDo-Statistiken',
     omitField: null
   },
   {
@@ -98,12 +111,30 @@ const SYNC_STORES = [
     key: STORAGE_KEYS.statisticsGoals,
     label: 'Statistik-Ziele',
     omitField: null
+  },
+  {
+    // Inhalte der Skilltrees (Nodes, Kanten, Kanten-Overrides). Die
+    // Metadaten liegen in `skilltreeSettings`; beide Stores werden
+    // gemeinsam synchronisiert, damit keine Ghost-Trees entstehen.
+    key: STORAGE_KEYS.skilltrees,
+    label: 'Skilltree-Inhalte',
+    omitField: null
+  },
+  {
+    // Reine Einstellungen + Metadaten eigener/ausgeblendeter Trees.
+    // Migration: Serverstände laufen wie bei allen Stores durch
+    // migrateServerPayload(); fehlt auf dem Gerät eine Basis, greift
+    // der Bootstrap-/Konfliktdialog statt eines stillen Überschreibens.
+    key: STORAGE_KEYS.skilltreeSettings,
+    label: 'Skilltree-Einstellungen',
+    omitField: null
   }
 ]
 
 // Der Pilot-Store bleibt exportiert (Rückwärtskompatibilität und
-// Default-Parameter der Sync-Funktionen).
-const SYNC_STORE = SYNC_STORES[0].key
+// Default-Parameter der Sync-Funktionen) – bewusst fest verdrahtet,
+// damit neue Bereiche in SYNC_STORES den Default nicht verschieben.
+const SYNC_STORE = STORAGE_KEYS.workoutStatistics
 
 /**
  * Findet den Sync-Eintrag zu einem Store-Key.
@@ -571,6 +602,11 @@ async function evaluateSync(storeKey = SYNC_STORE) {
   const info = await storageService.getSyncInfo(storeKey)
   const localData = await storageService.load(storeKey)
 
+  // Vergleichsstand ohne gerätespezifische Felder: Die Basis und der
+  // Server sind ebenfalls serverförmig. Sonst würde z.B. `fullscreen`
+  // dauerhaft einen Ungleichstand erzeugen und jeden Lauf pushen.
+  const comparableLocal = withoutOmittedFields(storeKey, localData ?? {})
+
   const localEntries = hasData(localData)
     ? (Array.isArray(localData) ? localData.length : Object.keys(localData).length)
     : 0
@@ -620,7 +656,7 @@ async function evaluateSync(storeKey = SYNC_STORE) {
   // --- tastloses Nachspeichern, das nur den Zeitstempel anfässt) ---
   if (base !== null) {
     if (server.revision === lastSyncedRevision) {
-      if (deepEqual(localData ?? {}, base)) {
+      if (deepEqual(comparableLocal, base)) {
         return {action: 'uptodate', server, revision: server.revision}
       }
 
@@ -628,11 +664,11 @@ async function evaluateSync(storeKey = SYNC_STORE) {
     }
 
     // Server voraus
-    if (deepEqual(localData ?? {}, base)) {
+    if (deepEqual(comparableLocal, base)) {
       return {action: 'pull', server, localEntries}
     }
 
-    if (deepEqual(localData ?? {}, server.payload.data)) {
+    if (deepEqual(comparableLocal, server.payload.data)) {
       // Inhaltlich schon identisch (z.B. Phantom-Push vom anderen
       // Gerät) → nur Zählstand/Basis übernehmen, kein Upload.
       return {action: 'pull', server, localEntries}
@@ -692,9 +728,10 @@ async function pushStore(
     keepalive
   })
 
-  // Daten UND Sync-Stampel in einem Schreibvorgang (siehe save()):
-  // lastSyncedData wird zur Basis des nächsten Dreier-Merges.
-  await storageService.save(storeKey, data, {
+  // Lokal den VOLLEN Stand behalten (inkl. gerätespezifischer Felder).
+  // Nur die Merge-Basis (`lastSyncedData`) ist serverförmig, also ohne
+  // die ausgelassenen Felder.
+  await storageService.save(storeKey, localData ?? {}, {
     lastSyncedAt: Date.now(),
     lastSyncedRevision: newRevision,
     lastSyncedData: data,
@@ -727,11 +764,13 @@ async function pullStore(storeKey = SYNC_STORE, serverDoc) {
   const localData = await storageService.load(storeKey)
   const data = keepOmittedFields(storeKey, serverData, localData)
 
-  // lastSyncedData wird zur Basis des nächsten Dreier-Merges.
+  // lastSyncedData wird zur Basis des nächsten Dreier-Merges. Sie muss
+  // serverförmig sein (ohne gerätespezifische Felder), sonst würde der
+  // nächste Merge das Fehlen dieser Felder als Löschung interpretieren.
   await storageService.save(storeKey, data, {
     lastSyncedAt: Date.now(),
     lastSyncedRevision: serverDoc.revision,
-    lastSyncedData: data,
+    lastSyncedData: withoutOmittedFields(storeKey, data),
     lastSyncSummary: `Runtergeladen (Zählstand ${serverDoc.revision})`
   })
 
@@ -882,12 +921,15 @@ function buildMergeSummary(report, revision) {
  * @param {{keepalive?: boolean}} [options] keepalive = Push überlebt
  *   das Schließen (Netz 2). Sonst normal.
  * @returns {Promise<{lines: string[], needsAttention: string[],
+ *   failures: Array<{key: string, label: string, message: string}>,
  *   merged: Array<{key: string, label: string, mergeResult: Object}>,
  *   revised: boolean, revisedKeys: string[], any: boolean}>}
  *   lines = Klartext je Bereich; needsAttention = Bereiche mit
- *   Erst-Sync/Konflikt; revised = lokal wurde etwas geändert
- *   (Pull/Merge mit localChanged); revisedKeys = welche Store-Keys
- *   betroffen sind (für das Nachladen der In-Memory-Stores).
+ *   Erst-Sync/Konflikt; failures = Bereiche, die in diesem Lauf mit
+ *   einem Fehler abgebrochen sind (die übrigen laufen weiter);
+ *   revised = lokal wurde etwas geändert (Pull/Merge mit localChanged);
+ *   revisedKeys = welche Store-Keys betroffen sind (für das Nachladen
+ *   der In-Memory-Stores).
  */
 async function runSilentSync({keepalive = false} = {}) {
   await assertAuthenticated()
@@ -895,6 +937,7 @@ async function runSilentSync({keepalive = false} = {}) {
   const result = {
     lines: [],
     needsAttention: [],
+    failures: [],
     merged: [],
     revised: false,
     revisedKeys: [],
@@ -902,9 +945,10 @@ async function runSilentSync({keepalive = false} = {}) {
   }
 
   for (const store of SYNC_STORES) {
-    const evaluation = await evaluateSync(store.key)
+    try {
+      const evaluation = await evaluateSync(store.key)
 
-    switch (evaluation.action) {
+      switch (evaluation.action) {
       case 'uptodate':
         result.any = true
         result.lines.push(
@@ -962,6 +1006,18 @@ async function runSilentSync({keepalive = false} = {}) {
         // Braucht eine Entscheidung → still liegen lassen.
         result.needsAttention.push(store.label)
         break
+      }
+    } catch (error) {
+      // Ein fehlerhafter Bereich darf die übrigen nicht blockieren.
+      console.error(`[AutoSync] ${store.label} fehlgeschlagen:`, error)
+
+      result.failures.push({
+        key: store.key,
+        label: store.label,
+        message: error?.message ?? String(error)
+      })
+
+      result.lines.push(`${store.label}: fehlgeschlagen`)
     }
   }
 

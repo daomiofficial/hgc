@@ -308,7 +308,7 @@
 
           <q-card-section class="q-gutter-sm">
             <div class="text-body2">
-              Synchronisiert die Workout-Statistiken über HGC-Cloud.
+              Synchronisiert Statistiken, RLG, Ernährung, Herausforderungen und Ziele über HGC-Cloud.
               Melde dich auf ALLEN Geräten mit derselben
               E-Mail-Adresse und demselben Passwort an –
               dann zeigt dasselbe Fach beiden Geräten dieselben Daten.
@@ -736,9 +736,13 @@ import {useStoreConfig} from '@/stores/storeConfig'
 import { useRLGPagesStore } from '@/stores/RLG/page-store'
 import { useRLGSettingsStore } from '@/stores/RLG/settings-store'
 import { useStoreWorkoutStatistics } from '@/stores/workout/storeWorkoutStatistics'
+import { useStoreWorkouts } from '@/stores/workout/storeWorkouts'
 import { useStoreNutrition } from '@/stores/nutrition/storeNutrition'
 import { useChallengePageStore } from '@/stores/challenges/storeChallengePage'
 import { useStoreStatisticsGoals } from '@/stores/storeStatisticsGoals'
+import { useStoreQuestStatistics } from '@/stores/RLG/storeQuestStatistics'
+import { useSkillTreeSettingsStore } from '@/stores/skilltree/settings-store'
+import { useSkillTreeStore } from '@/stores/skilltree/skilltree-store'
 
 import { downloadRLGBackup } from '@/services/backup/rlgBackupService'
 import { readRLGBackupFile, importRLGBackup } from '@/services/backup/rlgBackupImportService'
@@ -780,10 +784,14 @@ const storeConfig = useStoreConfig()
 // for backup
 const rlgPagesStore = useRLGPagesStore()
 const rlgSettingsStore = useRLGSettingsStore()
+const workoutsStore = useStoreWorkouts()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
 const nutritionStore = useStoreNutrition()
 const challengePageStore = useChallengePageStore()
 const statisticsGoalsStore = useStoreStatisticsGoals()
+const questStatisticsStore = useStoreQuestStatistics()
+const skillTreeSettingsStore = useSkillTreeSettingsStore()
+const skillTreeStore = useSkillTreeStore()
 const rlgBackupFile = ref(null)
 const rlgBackupImporting = ref(false)
 
@@ -1271,13 +1279,29 @@ function handleAutoSyncState(info) {
     syncAutoRunning.value = false
 
     const result = info.result ?? {}
+    const failures = result.failures ?? []
     const time = new Date().toLocaleTimeString('de-DE')
 
     // Kurzzeile: zeigt, DASS der Auto-Sync lebt und wann er zuletzt
     // lief – die eigentliche Prüfhilfe beim Test.
-    autoSyncLine.value = result.revised
-      ? `Auto-Sync: ${time} – Änderung übernommen`
-      : `Auto-Sync: ${time} – geprüft`
+    autoSyncLine.value = failures.length
+      ? `Auto-Sync: ${time} – ${failures.length} Bereich(e) fehlgeschlagen`
+      : result.revised
+        ? `Auto-Sync: ${time} – Änderung übernommen`
+        : `Auto-Sync: ${time} – geprüft`
+
+    if (failures.length) {
+      // Gebündelt statt pro Store; Quasar ersetzt dieselbe Gruppe,
+      // damit wiederholte Läufe nicht den Bildschirm zupflastern.
+      Notify.create({
+        group: 'auto-sync-store-error',
+        type: 'warning',
+        message: `Auto-Sync: ${failures.length} Bereich(e) nicht aktualisiert`,
+        caption: failures.map(failure => failure.label).join(', '),
+        position: 'top',
+        timeout: 5000,
+      })
+    }
 
     void refreshSyncStatus()
 
@@ -1301,12 +1325,16 @@ function handleAutoSyncState(info) {
  */
 async function reloadRevisedStores(keys) {
   const reloads = {
+    [STORAGE_KEYS.workouts]: () => workoutsStore.loadStore(),
     [STORAGE_KEYS.workoutStatistics]: () => workoutStatisticsStore.loadStore(),
+    [STORAGE_KEYS.questStatistics]: () => questStatisticsStore.loadStore(),
     [STORAGE_KEYS.rlgPage]: () => rlgPagesStore.loadStore(),
     [STORAGE_KEYS.rlgSettings]: () => rlgSettingsStore.loadStore(),
     [STORAGE_KEYS.nutrition]: () => nutritionStore.loadStore(),
     [STORAGE_KEYS.challenges]: () => challengePageStore.loadStore(),
     [STORAGE_KEYS.statisticsGoals]: () => statisticsGoalsStore.loadStore(),
+    [STORAGE_KEYS.skilltrees]: () => skillTreeStore.loadStore(),
+    [STORAGE_KEYS.skilltreeSettings]: () => skillTreeSettingsStore.loadStore(),
   }
 
   for (const key of keys) {
@@ -1363,9 +1391,20 @@ async function handleSyncRun() {
     const run = createSyncRun()
 
     for (const store of SYNC_STORES) {
-      const result = await evaluateSync(store.key)
+      try {
+        const result = await evaluateSync(store.key)
 
-      await applySyncResult(run, store, result)
+        await applySyncResult(run, store, result)
+      } catch (error) {
+        // Ein Bereich darf die übrigen nicht blockieren.
+        console.error(`[Sync] ${store.label} fehlgeschlagen:`, error)
+
+        run.errors.push({
+          label: store.label,
+          message: error?.message ?? String(error)
+        })
+        run.lines.push(`${store.label}: fehlgeschlagen`)
+      }
     }
 
     finishSyncRun(run)
@@ -1391,6 +1430,7 @@ function createSyncRun() {
   return {
     lines: [],        // Klartext-Zeilen für die Zusammenfassung
     merged: [],       // Bereiche mit Dreier-Merge (für den Bericht)
+    errors: [],       // Bereiche, die in diesem Lauf fehlgeschlagen sind
     restartNeeded: false, // mind. ein Bereich hat lokal Daten geändert
     manual: 0,        // Bereiche, die einen Dialog öffnen (warten auf Nutzer)
     any: false        // überhaupt etwas passiert?
@@ -1488,6 +1528,21 @@ async function applySyncResult(run, store, result) {
  * @param {Object} run Lauf-Objekt aus createSyncRun
  */
 function finishSyncRun(run) {
+  // Fehler einzelner Bereiche melden – auch wenn zusätzlich Dialoge
+  // für Erst-Sync/Konflikt warten.
+  if (run.errors.length > 0) {
+    Notify.create({
+      group: 'sync-store-error',
+      type: 'negative',
+      message: `Synchronisierung: ${run.errors.length} Bereich(e) fehlgeschlagen`,
+      caption: run.errors
+        .map(error => `${error.label}: ${error.message}`)
+        .join(' • '),
+      position: 'top',
+      timeout: 8000,
+    })
+  }
+
   // Es warten noch Dialoge (Erst-Sync/Konflikt) – die melden sich
   // selbst, hier keine zusätzliche Zusammenfassung.
   if (run.manual > 0) return

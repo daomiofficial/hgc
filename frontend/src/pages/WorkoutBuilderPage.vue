@@ -12,93 +12,14 @@
         </template>
       </wrapper-header>
 
-      <!-- WORKOUTS TOOLBAR -->
-      <q-card-section class="row items-center q-pb-none">
-        <q-input
-          v-model="storeWorkoutBuilder.workoutName"
-          label="Workout Name"
-          outlined
-          dense
-          class="col"
-        />
-
-        <q-btn
-          color="primary"
-          label="Save"
-          class="q-ml-sm"
-          @click="onSaveWorkout"
-        />
-
-        <q-btn
-          flat
-          label="New"
-          class="q-ml-sm"
-          @click="newWorkout"
-        />
-      </q-card-section>
-
-      <!-- WORKOUTS LIST -->
-      <q-card-section
-        v-if="storeWorkouts.workouts.length"
-        class="q-pt-none"
-      >
-        <div class="text-caption q-mb-xs">
-          Saved Workouts
-        </div>
-
-        <q-list
-          :key="$q.dark.isActive"
-          bordered
-          separator
-        >
-          <q-item
-            v-for="workout in storeWorkouts.workouts"
-            :key="workout.id"
-            clickable
-            :class="{'active-workout': storeWorkoutBuilder.workoutId === workout.id}"
-            @click="selectWorkout(workout)"
-          >
-            <q-item-section>
-              {{ workout.name }}
-            </q-item-section>
-
-            <q-item-section side>
-              {{ workout.playlist.length }} videos
-            </q-item-section>
-
-            <q-item-section side>
-              <q-btn
-                flat
-                dense
-                round
-                style="border: 0 !important;"
-                icon="content_copy"
-                @click.stop="duplicateWorkout(workout)"
-              >
-                <q-tooltip>
-                  Duplicate workout
-                </q-tooltip>
-              </q-btn>
-            </q-item-section>
-
-            <q-item-section side>
-              <q-btn
-                flat
-                dense
-                round
-                style="border: 0 !important;"
-                icon="delete"
-                @pointerdown.stop
-                @click.stop="deleteWorkout(workout.id)"
-              >
-                <q-tooltip>
-                  Delete workout
-                </q-tooltip>
-              </q-btn>
-            </q-item-section>
-          </q-item>
-        </q-list>
-      </q-card-section>
+      <!-- TEMPLATES -->
+      <WorkoutTemplates
+        @save="onSaveWorkout"
+        @new="newWorkout"
+        @select="selectWorkout"
+        @duplicate="duplicateWorkout"
+        @delete="deleteWorkout"
+      />
 
       <!-- FILTERS -->
       <q-card-section class="q-pb-none">
@@ -154,18 +75,29 @@
               :key="element.id"
               flat
               bordered
-              :class="{ 'bg-primary': element.id === activePlaylistItemId }"
+              :class="{ 'video-item-active': element.id === activePlaylistItemId }"
               @click.stop="onWorkoutVideoClick(element)"
             >
               <!-- VIDEO HEADER -->
               <div class="row items-center q-px-sm q-pt-xs">
                 <q-icon
+                  v-if="enableDrag"
                   name="mdi-drag-horizontal-variant"
                   size="xs"
                   class="video-drag q-pt-xs"
                 />
 
-                <div class="q-ml-sm video-text">
+                <div
+                  class="video-text"
+                  :class="{ 'q-ml-sm': enableDrag }"
+                >
+                  <div
+                    class="video-meta-overline"
+                    :class="{ 'video-meta-overline--active': element.id === activePlaylistItemId }"
+                  >
+                    <span class="video-meta-overline__category">{{ element.category }}</span>
+                    <span v-if="element.duration">• {{ formatDuration(element.duration) }}</span>
+                  </div>
                   <div class="video-title">
                     {{ element.name }}
 
@@ -179,23 +111,31 @@
                     </q-icon>
                   </div>
 
-                  <div class="video-category">
-                    {{ element.category }}
-
-                    <span v-if="element.duration">
-                      · {{ formatDuration(element.duration) }}
-                    </span>
-
-                    <span v-if="element.description">
-                      · {{ element.description }}
-                    </span>
+                  <div
+                    v-if="element.description"
+                    class="video-category"
+                    style="font-size: 11px;"
+                  >
+                    {{ element.description }}
                   </div>
+
+                  <VideoTagChips
+                    :tags="element.tags"
+                    class="q-mt-xs"
+                  />
                 </div>
               </div>
 
               <!-- TOOLBAR -->
-              <div class="row items-center justify-end">
-                <div class="repetition-control" @click.stop>
+              <div
+                class="row items-center justify-end"
+                :style="{ paddingLeft: enableDrag ? null : '8px' }"
+              >
+                <div
+                  class="repetition-control"
+                  :class="{ 'repetition-control--readonly': !enableDrag }"
+                  @click.stop
+                >
                   <q-btn
                     v-if="enableDrag"
                     flat
@@ -207,12 +147,6 @@
                     @click.stop="storeWorkoutBuilder.updateVideo(element.id,
                         { repetitions: (element.repetitions ?? 1) + 1 })"
                   />
-                  <div
-                    v-else
-                    style="width: 26px"
-                    class="add-placeholder"
-                  />
-
                   <q-input
                     :model-value="`${completedRepetitions[element.id] ?? 0} / ${element.repetitions ?? 1}`"
                     type="text"
@@ -223,7 +157,6 @@
                     dense
                     readonly
                     class="reps-display"
-                    :class="{ 'q-ml-xs': !enableDrag }"
                     @click.stop
                   />
 
@@ -361,18 +294,29 @@
               flat
               bordered
               @click.stop="onLibraryVideoClick(element)"
-              :class="{ 'bg-primary': activeVideoSource === 'library' && element.id === activeVideo?.id }"
+              :class="{ 'video-item-active': activeVideoSource === 'library' && element.id === activeVideo?.id }"
             >
 
               <!-- VIDEO HEADER -->
               <div class="row items-center q-pl-sm">
                 <q-icon
+                  v-if="enableDrag"
                   name="mdi-drag-horizontal-variant"
                   size="xs"
                   class="video-drag"
                 />
 
-                <div class="q-ml-sm q-py-xs library-video-text col">
+                <div
+                  class="q-py-xs library-video-text col"
+                  :class="{ 'q-ml-sm': enableDrag }"
+                >
+                  <div
+                    class="video-meta-overline"
+                    :class="{ 'video-meta-overline--active': (activeVideoSource === 'library' && element.id === activeVideo?.id) }"
+                  >
+                    <span class="video-meta-overline__category">{{ element.category }}</span>
+                    <span v-if="element.duration">• {{ formatDuration(element.duration) }}</span>
+                  </div>
                   <div class="library-video-title">
                     {{ element.name }}
 
@@ -388,16 +332,12 @@
                     </q-icon>
                   </div>
 
-                  <div class="library-video-category">
-                    {{ element.category }}
-
-                    <span v-if="element.duration">
-                      · {{ formatDuration(element.duration) }}
-                    </span>
-
-                    <span v-if="element.description">
-                      · {{ element.description }}
-                    </span>
+                  <div
+                    v-if="element.description"
+                    class="library-video-category"
+                    style="font-size: 11px;"
+                  >
+                    {{ element.description }}
                   </div>
 
                   <VideoTagChips
@@ -648,6 +588,7 @@ import {formatDuration} from "@/utils/timeUtils";
 import {extractYouTubeId} from "@/utils/youtube";
 
 import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
+import WorkoutTemplates from '@/components/workout/WorkoutTemplates.vue'
 import VideoTagChips from '@/components/video-library/VideoTagChips.vue'
 import VideoPlayer from "@/components/VideoPlayer.vue";
 import WorkoutBuilderPageInfo from "@/components/page-info/WorkoutBuilderPageInfo.vue";
@@ -1474,15 +1415,19 @@ function repetitionWidth(value) {
   }
 }
 
-.active-workout {
-  border-left: 3px solid var(--q-primary);
-}
-
 .repetition-control {
   display: flex;
   align-items: center;
   height: 30px;
   overflow: hidden;
+}
+
+// view mode: no + / - buttons, so the reps start flush left like the title
+.repetition-control--readonly {
+  .reps-display {
+    padding-left: 0;
+    text-align: left;
+  }
 }
 
 .list-toolbar-btn {
@@ -1493,16 +1438,6 @@ function repetitionWidth(value) {
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-}
-
-.add-placeholder {
-  visibility: hidden;
-}
-
-@media (max-width: 767px) {
-  .add-placeholder {
-    display: none;
-  }
 }
 
 .reps-display {
@@ -1584,6 +1519,47 @@ function repetitionWidth(value) {
   .video-list::-webkit-scrollbar-thumb:hover {
     background: rgba(128, 128, 128, 0.9);
   }
+}
+
+.video-meta-overline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.6;
+  line-height: 1.1;
+  margin-bottom: 2px;
+}
+
+.video-meta-overline__category {
+  font-weight: 400;
+}
+
+.video-meta-overline--active {
+  opacity: 1;
+}
+
+.video-meta-overline--active .video-meta-overline__category {
+  color: var(--q-primary);
+}
+
+.video-item-active {
+  background: linear-gradient(
+    355deg,
+    color-mix(in srgb, var(--q-primary) 60%, black),
+    color-mix(in srgb, var(--q-primary) 30%, black)
+  );
+  color: white;
+}
+
+.video-item-active .video-meta-overline {
+  opacity: 0.9;
+}
+
+.video-item-active .video-meta-overline--active {
+  opacity: 1;
 }
 
 // video playlist

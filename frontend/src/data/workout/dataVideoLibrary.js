@@ -684,6 +684,19 @@ export const dataVideoLibrary = [
     repetitions: 1,
     tags: []
   },
+  {
+    id: 'cd40a993-e32d-4757-88ed-f82c78779776',
+    youtubeId: '1LWi8oTZ8ew',
+    duration: '20min',
+    name: 'B&F - Tummo Breathing',
+    description: '',
+    originalTitle: 'This Ancient Breathing Practice Changes How You Feel in 20 Minutes',
+    type: 'video',
+    category: 'Breathwork',
+    playbackRate: 1,
+    repetitions: 1,
+    tags: []
+  },
   // ----------
   // MEDITATION
   // ----------

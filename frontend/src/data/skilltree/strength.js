@@ -267,7 +267,7 @@ export const strengthSkills = [
       {
         id: crypto.randomUUID(),
         type: 'youtube',
-        youtubeId: 'UBmpZ7l5Nlk', // ScottHermanFitness
+        youtubeId: '6TSP1TRMUzs', // ScottHermanFitness
       },
       {
         id: crypto.randomUUID(),

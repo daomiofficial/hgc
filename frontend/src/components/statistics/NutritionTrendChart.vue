@@ -109,6 +109,7 @@ import {scalePoint, scaleLinear, max, ticks, line} from 'd3'
 
 import ChartTooltip from './ChartTooltip.vue'
 import {useChartTooltip} from '@/composables/useChartTooltip'
+import {getVisibleLabelDates} from '@/utils/chartUtils'
 
 const props = defineProps({
   // [{ date, label, calories, carbs, protein, fat }] – absolute Werte.
@@ -222,18 +223,8 @@ const xScale = computed(() => (
  * Bei 28–31 Tagen würden sich die Achsenlabels überlappen. Deshalb nur
  * jeden n-ten Tag beschriften (die Tooltips bleiben für alle Tage).
  */
-const labelStep = computed(() => (
-  chartPoints.value.length <= 12
-    ? 1
-    : Math.ceil(chartPoints.value.length / 8)
-))
-
 const visibleLabelDates = computed(() => (
-  new Set(
-    chartPoints.value
-      .filter((point, index) => index % labelStep.value === 0)
-      .map(point => point.date)
-  )
+  getVisibleLabelDates(chartPoints.value)
 ))
 
 const hoverBandWidth = computed(() => xScale.value.step())

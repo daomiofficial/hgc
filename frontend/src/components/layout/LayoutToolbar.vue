@@ -43,75 +43,21 @@
         label="LIFESTYLE TOOLS"
       >
         <q-list style="min-width: 240px">
-          <q-item clickable v-close-popup to="/rlg">
-            <q-item-section side>
+          <q-item
+            v-for="tool in lifestyleTools"
+            :key="tool.link"
+            clickable
+            v-close-popup
+            :to="tool.link"
+          >
+            <q-item-section v-if="tool.icon" side>
               <q-icon
                 size="sm"
-                name="mdi-checkbox-marked-circle-auto-outline"
+                :name="tool.icon"
               />
             </q-item-section>
             <q-item-section>
-              The Real Life Game (Task Manager)
-            </q-item-section>
-          </q-item>
-
-          <q-item clickable v-close-popup to="/builder">
-            <q-item-section side>
-              <q-icon
-                size="sm"
-                name="mdi-dumbbell"
-              />
-            </q-item-section>
-            <q-item-section>
-              Workout Builder
-            </q-item-section>
-          </q-item>
-
-          <q-item clickable v-close-popup to="/video-library">
-            <q-item-section side>
-              <q-icon
-                size="sm"
-                name="mdi-bookshelf"
-              />
-            </q-item-section>
-            <q-item-section>
-              Video Library
-            </q-item-section>
-          </q-item>
-
-          <q-item clickable v-close-popup to="/statistics">
-            <q-item-section side>
-              <q-icon
-                size="sm"
-                name="mdi-chart-areaspline"
-              />
-            </q-item-section>
-            <q-item-section>
-              Statistics
-            </q-item-section>
-          </q-item>
-
-          <q-item clickable v-close-popup to="/skill-tree">
-            <q-item-section side>
-              <q-icon
-                size="sm"
-                name="mdi-sitemap-outline"
-              />
-            </q-item-section>
-            <q-item-section>
-              Skill-Tree
-            </q-item-section>
-          </q-item>
-
-          <q-item clickable v-close-popup to="/nutrition">
-            <q-item-section side>
-              <q-icon
-                size="sm"
-                name="mdi-food-apple"
-              />
-            </q-item-section>
-            <q-item-section>
-              Nutrient-Tracker
+              {{ tool.title }}
             </q-item-section>
           </q-item>
         </q-list>
@@ -130,6 +76,7 @@ import {useQuasar} from 'quasar'
 import ButtonLayoutLink from '@/components/button/ButtonLayoutLink.vue'
 import BananaTime from '@/components/tools/BananaTime.vue'
 import ButtonHome from '@/components/button/ButtonHome.vue'
+import {lifestyleTools} from '@/data/lifestyleTools'
 
 const $q = useQuasar()
 </script>

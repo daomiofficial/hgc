@@ -25,7 +25,10 @@ const DEFAULTS = Object.freeze({
   // Muss zu WORKOUT_ALL_CATEGORIES in StatisticsPage.vue passen.
   workoutCategory: '__all__',
   // 'week' oder 'month' für die Ernährungsstatistik.
-  nutritionPeriod: 'week'
+  nutritionPeriod: 'week',
+  // 'week' oder 'month' für die Chart-Ansichten von Workout und ToDo.
+  workoutPeriod: 'week',
+  todoPeriod: 'week'
 })
 
 function getCurrentDateKey() {
@@ -43,6 +46,8 @@ export const useStoreStatisticsUi = defineStore(
     const todoView = ref(DEFAULTS.todoView)
     const workoutCategory = ref(DEFAULTS.workoutCategory)
     const nutritionPeriod = ref(DEFAULTS.nutritionPeriod)
+    const workoutPeriod = ref(DEFAULTS.workoutPeriod)
+    const todoPeriod = ref(DEFAULTS.todoPeriod)
     const selectedDateKey = ref(getCurrentDateKey())
 
     // endregion STATE
@@ -67,6 +72,14 @@ export const useStoreStatisticsUi = defineStore(
         nutritionPeriod.value = saved.nutritionPeriod
       }
 
+      if (['week', 'month'].includes(saved.workoutPeriod)) {
+        workoutPeriod.value = saved.workoutPeriod
+      }
+
+      if (['week', 'month'].includes(saved.todoPeriod)) {
+        todoPeriod.value = saved.todoPeriod
+      }
+
       if (
         typeof saved.selectedDateKey === 'string' &&
         /^\d{4}-\d{2}-\d{2}$/.test(saved.selectedDateKey)
@@ -82,6 +95,8 @@ export const useStoreStatisticsUi = defineStore(
         todoView: todoView.value,
         workoutCategory: workoutCategory.value,
         nutritionPeriod: nutritionPeriod.value,
+        workoutPeriod: workoutPeriod.value,
+        todoPeriod: todoPeriod.value,
         selectedDateKey: selectedDateKey.value
       })
     }
@@ -92,6 +107,8 @@ export const useStoreStatisticsUi = defineStore(
       todoView.value = DEFAULTS.todoView
       workoutCategory.value = DEFAULTS.workoutCategory
       nutritionPeriod.value = DEFAULTS.nutritionPeriod
+      workoutPeriod.value = DEFAULTS.workoutPeriod
+      todoPeriod.value = DEFAULTS.todoPeriod
       selectedDateKey.value = getCurrentDateKey()
 
       saveStore()
@@ -115,6 +132,8 @@ export const useStoreStatisticsUi = defineStore(
       todoView,
       workoutCategory,
       nutritionPeriod,
+      workoutPeriod,
+      todoPeriod,
       selectedDateKey,
 
       loadStore,

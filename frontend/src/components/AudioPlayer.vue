@@ -1,21 +1,22 @@
 <template>
   <!-- Audio Player Container -->
-  <q-footer class="bg-transparent q-px-md q-pb-md">
-    <q-card flat class="wrapper" style="max-width: 800px; margin: auto">
-      <q-card-section class="row items-center q-pa-none container">
-        <!-- Play / Pause -->
-        <q-btn
-          dense
-          round
-          flat
-          :ripple="false"
-          class="q-ml-xs btn--no-hover"
-          color="primary"
-          :icon="playback ? 'mdi-pause' : 'mdi-play'"
-          @click="onPlayButton"
-        >
-          <q-tooltip>{{ playback ? 'Pause' : 'Play' }}</q-tooltip>
-        </q-btn>
+  <q-footer class="bg-transparent q-px-md q-pb-md audio-player-footer">
+    <transition name="audio-player-fade" appear>
+      <q-card v-if="isPlayerVisible" flat class="wrapper" style="max-width: 900px; margin: auto">
+        <q-card-section class="row items-center q-pa-none container">
+          <!-- Play / Pause -->
+          <q-btn
+            dense
+            round
+            flat
+            :ripple="false"
+            class="q-ml-xs btn--no-hover"
+            color="primary"
+            :icon="playback ? 'mdi-pause' : 'mdi-play'"
+            @click="onPlayButton"
+          >
+            <q-tooltip>{{ playback ? 'Pause' : 'Play' }}</q-tooltip>
+          </q-btn>
 
         <!-- Playback Timeline -->
         <!-- old daomi color scheme: color="orange" -->
@@ -56,7 +57,7 @@
         <!-- old daomi color scheme: color="orange" -->
         <q-slider
           v-model="volume"
-          class="col-3 q-ml-sm q-mr-md"
+          class="col-3 q-ml-sm"
           track-size="7px"
           thumb-size="17px"
           color="primary"
@@ -66,23 +67,55 @@
           :max="1"
           :step="0.01"
         />
+
+        <!-- Settings / File Picker -->
+        <q-btn
+          dense
+          round
+          flat
+          :ripple="false"
+          class="q-ml-sm q-mr-xs btn--no-hover"
+          color="primary"
+          icon="mdi-cog-outline"
+        >
+          <q-menu anchor="top right" self="bottom right">
+            <div class="q-pa-md" style="min-width: 250px">
+              <q-file
+                v-model="audioFile"
+                label="Audiodatei auswählen"
+                accept="audio/*"
+                outlined
+                dense
+              />
+            </div>
+          </q-menu>
+          <q-tooltip>Einstellungen</q-tooltip>
+        </q-btn>
       </q-card-section>
     </q-card>
+    </transition>
   </q-footer>
 </template>
 
 <script setup>
 import {onMounted, onUnmounted, ref, watch} from 'vue'
+import {useMusicPlayer} from '@/composables/useMusicPlayer'
 
 const props = defineProps({
   src: {
     type: String,
-    required: true
+    default: ''
   }
 })
 
+const {audioFile, isPlayerVisible} = useMusicPlayer()
+
 // Audio element
-const audio = new Audio(props.src)
+const audio = new Audio()
+
+if (props.src) {
+  audio.src = props.src
+}
 
 // Reactive state
 const playback = ref(false)
@@ -118,7 +151,7 @@ function formatTimestamp(totalSeconds) {
 
 // Initialize duration after metadata loads
 function audioPlayerInitialize() {
-  length.value = Number.isFinite(audio.duration) ? audio.duration : 0
+  length.value = Number.isFinite(audio.duration) && audio.duration !== Infinity ? audio.duration : 0
 }
 
 // Update timeline while playing
@@ -200,7 +233,7 @@ onMounted(() => {
 
   // Beim ersten Öffnen (Datei wurde gerade gewählt) direkt starten.
   // Der File-Pick ist ein User-Gesture, deshalb erlauben Browser play().
-  if (audio.src) {
+  if (audio.src && audio.src !== window.location.href) {
     audio.play().catch(() => {
       // Autoplay wurde vom Browser blockiert – kein Fehler, User kann manuell starten.
       playback.value = false
@@ -265,6 +298,31 @@ onUnmounted(() => {
 </script>
 
 <style scoped lang="scss">
+.audio-player-footer {
+  pointer-events: none;
+}
+
+.audio-player-footer :deep(.q-card) {
+  pointer-events: all;
+}
+
+.audio-player-fade-enter-active,
+.audio-player-fade-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.audio-player-fade-enter-from,
+.audio-player-fade-leave-to {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+.audio-player-fade-enter-to,
+.audio-player-fade-leave-from {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 .wrapper {
   width: 100%;
   border-radius: 100px;

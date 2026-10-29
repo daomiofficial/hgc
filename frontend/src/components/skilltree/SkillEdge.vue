@@ -21,24 +21,36 @@ const props = defineProps([
 ])
 
 const edgeStyle = computed(() => {
-  if (props.data?.type === 'prerequisite') {
-    return {
-      stroke: '#7C3AED',
+  const type = props.data?.type
+
+  let base
+
+  // Der Linientyp bestimmt nur noch die Strichart – die Farbe kommt aus
+  // dem Ziel-Node (Rarity/Mastered/Grau) und wird in SkillTree.vue
+  // berechnet.
+  if (type === 'prerequisite') {
+    base = {
       strokeWidth: 3
     }
-  }
-
-  if (props.data?.type === 'recommended') {
-    return {
-      stroke: '#0891B2',
+  } else if (type === 'recommended') {
+    base = {
       strokeWidth: 2,
       strokeDasharray: '6 4'
     }
+  } else {
+    // Verwandt: gepunktet.
+    base = {
+      strokeWidth: 2,
+      strokeDasharray: '2 4',
+      strokeLinecap: 'round'
+    }
   }
 
-  return {
-    stroke: '#999',
-    strokeWidth: 2
-  }
+  base.stroke = props.data?.edgeColor ?? '#d1d5db'
+  base.opacity = String(props.data?.edgeOpacity ?? 1)
+
+  base.transition = 'opacity 0.2s ease, stroke 0.2s ease'
+
+  return base
 })
 </script>

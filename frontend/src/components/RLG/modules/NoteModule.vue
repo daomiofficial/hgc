@@ -81,7 +81,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue'
+import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
 import {useRLGPagesStore} from "@/stores/RLG/page-store";
@@ -148,9 +148,42 @@ watch(() => modelData.value, () => {
   }
 }, { deep: true })
 
+// Listener nur anhängen, solange der Dialog offen ist
+watch(() => openDialog.edit, (isOpen) => {
+  if (isOpen) {
+    document.addEventListener('keydown', handleEnterSave)
+  } else {
+    document.removeEventListener('keydown', handleEnterSave)
+  }
+})
+
+onUnmounted(() => {
+  document.removeEventListener('keydown', handleEnterSave)
+})
+
 // endregion
 
 // region FUNCTIONS
+
+/**
+ * Handle Enter in the note dialog: save, even if the editor has no focus yet
+ * (focus sits on the dialog container right after opening).
+ * Buttons keep their normal Enter behaviour (toolbar, save, cancel).
+ * @param event Keyboard event
+ */
+function handleEnterSave (event) {
+  if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) {
+    return
+  }
+
+  if (event.target?.closest?.('button')) {
+    return
+  }
+
+  event.preventDefault()
+
+  saveNote()
+}
 
 /**
  * Save the edited note

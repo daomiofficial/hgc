@@ -111,10 +111,17 @@
         :key="video.id"
         clickable
         :active="video.youtubeId === activeVideoId"
-        active-class="video-item-active"
+        active-class="video-item-active-secondary"
         @click="selectVideo(video)"
       >
         <q-item-section>
+          <div
+            class="video-meta-overline"
+            :class="{ 'video-meta-overline--active': video.youtubeId === activeVideoId }"
+          >
+            <span class="video-meta-overline__category">{{ video.category }}</span>
+            <span v-if="video.duration">• {{ formatDuration(video.duration) }}</span>
+          </div>
           <q-item-label class="row items-center q-gutter-sm">
             <span>
               <!-- VIDEO TITLE -->
@@ -137,18 +144,12 @@
             </span>
           </q-item-label>
 
-          <q-item-label caption>
-            {{ video.type }}
-            ·
-            {{ video.category }}
-
-            <span v-if="video.duration">
-              · {{ formatDuration(video.duration) }}
-            </span>
-
-            <span v-if="video.description">
-              · {{ video.description }}
-            </span>
+          <q-item-label
+            v-if="video.description"
+            caption
+            style="font-size: 11px;"
+          >
+            {{ video.description }}
           </q-item-label>
 
           <VideoTagChips
@@ -1142,38 +1143,76 @@ async function refreshLocalAvailability() {
 </script>
 
 <style lang="scss">
+.video-meta-overline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.6;
+  line-height: 1.1;
+  margin-bottom: 2px;
+}
+
+.video-meta-overline__category {
+  font-weight: 400;
+}
+
+.video-meta-overline--active {
+  opacity: 1;
+}
+
+.video-meta-overline--active .video-meta-overline__category {
+  color: var(--q-primary);
+}
+
+.video-item-active-secondary .video-meta-overline {
+  opacity: 0.9;
+}
+
+.video-item-active-secondary .video-meta-overline--active {
+  opacity: 1;
+}
+
 // ...
 .library-btn {
   border: 0 !important;
 }
 
 // VIDEO ITEM
-.video-item-active {
-  background: var(--q-primary);
+// Aktiver Eintrag: dunkler Farbverlauf wie im AudioPlayer, aber deutlich
+// abgedunkelt, damit weiße Schrift gut lesbar bleibt.
+.video-item-active-secondary {
+  background: linear-gradient(
+    355deg,
+    color-mix(in srgb, var(--q-primary) 60%, black),
+    color-mix(in srgb, var(--q-primary) 30%, black)
+  );
   color: white;
 }
 
-.video-item-active .q-item__label {
+.video-item-active-secondary .q-item__label {
   color: white;
 }
 
-.video-item-active .q-item__label--caption {
+.video-item-active-secondary .q-item__label--caption {
   color: rgba(255, 255, 255, 0.7) !important;
 }
 
-.body--dark .video-item-active .q-item__label--caption {
+.body--dark .video-item-active-secondary .q-item__label--caption {
   color: rgba(255, 255, 255, 0.7) !important;
 }
 
-.q-item:not(.video-item-active) .q-item__label--caption {
+.q-item:not(.video-item-active-secondary) .q-item__label--caption {
   color: rgba(0, 0, 0, 0.54) !important;
 }
 
-.body--dark .q-item:not(.video-item-active) .q-item__label--caption {
+.body--dark .q-item:not(.video-item-active-secondary) .q-item__label--caption {
   color: rgba(255, 255, 255, 0.7) !important;
 }
 
-.video-item-active .library-btn {
+.video-item-active-secondary .library-btn {
   color: white;
 }
 

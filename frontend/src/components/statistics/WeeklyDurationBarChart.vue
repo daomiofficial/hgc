@@ -5,12 +5,13 @@
     :summary="summary"
     :format-value="formatMinutes"
     :goal="goal"
+    :period="period"
     aria-label="Trainingsdauer pro Tag"
   />
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { useDurationChart } from '@/composables/useDurationChart'
 
 import WeeklyBarChart from './WeeklyBarChart.vue'
 
@@ -28,55 +29,14 @@ const props = defineProps({
   goal: {
     type: Object,
     default: null
+  },
+  // 'week' oder 'month' für Achsenlabels und Tagesanzahl.
+  period: {
+    type: String,
+    default: 'week',
+    validator: value => ['week', 'month'].includes(value)
   }
 })
 
-const hasCategories = computed(() => (
-  Array.isArray(props.categorySeries) && props.categorySeries.length > 0
-))
-
-/**
- * Die Basischarts rechnen in Minuten. Die Workout-Statistik speichert
- * Dauern in Sekunden, daher hier umrechnen.
- */
-const chartWeek = computed(() => ({
-  startDate: props.week.startDate,
-  endDate: props.week.endDate,
-  days: (props.week.days ?? []).map(day => {
-    if (!hasCategories.value) {
-      return {
-        date: day.date,
-        value: (Number(day.totalDuration) || 0) / 60
-      }
-    }
-
-    return {
-      date: day.date,
-      values: Object.fromEntries(
-        props.categorySeries.map(series => [
-          series.key,
-          (Number(day.categories?.[series.key]) || 0) / 60
-        ])
-      )
-    }
-  })
-}))
-
-const summary = computed(() =>
-  `Gesamt: ${formatMinutes((Number(props.week.totalDuration) || 0) / 60)}`
-)
-
-function formatMinutes(minutes) {
-  const totalMinutes = Math.round(Number(minutes) || 0)
-  const hours = Math.floor(totalMinutes / 60)
-  const remainingMinutes = totalMinutes % 60
-
-  if (hours === 0) {
-    return `${remainingMinutes} min`
-  }
-
-  return remainingMinutes === 0
-    ? `${hours} h`
-    : `${hours} h ${remainingMinutes} min`
-}
+const { chartWeek, summary, formatMinutes } = useDurationChart(props)
 </script>

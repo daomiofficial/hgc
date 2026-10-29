@@ -9,7 +9,7 @@
     class="weekly-chart"
   >
     <div class="text-subtitle2 q-mb-xs">
-      {{ weekLabel }}
+      {{ rangeLabel }}
     </div>
 
     <div class="text-caption text-grey q-mb-sm">
@@ -83,7 +83,7 @@
           :width="day.width"
           :height="chartHeight - margin.top"
           class="hover-target"
-          @mouseenter="showTooltip($event, day.label, tooltipItems(day))"
+          @mouseenter="showTooltip($event, day.tooltipLabel, tooltipItems(day))"
           @mousemove="moveTooltip"
           @mouseleave="hideTooltip"
         />
@@ -97,7 +97,7 @@
           :cy="yScale(day.values.__value)"
           r="12"
           class="hover-target"
-          @mouseenter="showTooltip($event, day.label, tooltipItems(day))"
+          @mouseenter="showTooltip($event, day.tooltipLabel, tooltipItems(day))"
           @mousemove="moveTooltip"
           @mouseleave="hideTooltip"
         />
@@ -108,6 +108,7 @@
         :key="day.date"
       >
         <text
+          v-show="visibleLabelDates.has(day.date)"
           :x="xScale(day.label)"
           :y="chartHeight + 24"
           text-anchor="middle"
@@ -130,14 +131,22 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { scalePoint, scaleLinear, max, ticks, line } from 'd3'
+import { scalePoint, scaleLinear, max, line } from 'd3'
+
+import {
+  getChartRangeLabel,
+  getChartYMax,
+  getChartYTicks
+} from '@/utils/chartUtils'
+import { useDailyChart } from '@/composables/useDailyChart'
 
 import ChartLegend from './ChartLegend.vue'
 import ChartTooltip from './ChartTooltip.vue'
 import { useChartTooltip } from '@/composables/useChartTooltip'
 
 const props = defineProps({
-  // Woche mit lückenlosen Tageswerten: { startDate, endDate, days: [{ date, value }] }
+  // Zeitraum (Woche oder Monat) mit lückenlosen Tageswerten:
+  // { startDate, endDate, days: [{ date, value }] }.
   // Im Kategorien-Modus enthalten die Tage stattdessen `values: { key: value }`.
   week: {
     type: Object,
@@ -160,7 +169,7 @@ const props = defineProps({
   },
   ariaLabel: {
     type: String,
-    default: 'Wochenverlauf'
+    default: 'Zeitraumverlauf'
   },
   // Ganzzahlige Achsen (z. B. für Anzahlen statt Minuten).
   integerTicks: {
@@ -172,6 +181,12 @@ const props = defineProps({
   goal: {
     type: Object,
     default: null
+  },
+  // 'week' oder 'month': steuert Achsenlabels und die Tagesanzahl.
+  period: {
+    type: String,
+    default: 'week',
+    validator: value => ['week', 'month'].includes(value)
   }
 })
 
@@ -196,55 +211,15 @@ const margin = {
 
 const chartHeight = height - margin.bottom
 
-const weekdayFormatter = new Intl.DateTimeFormat('de-DE', {
-  weekday: 'short',
-  timeZone: 'UTC'
-})
-
-const hasSeries = computed(() => (
-  Array.isArray(props.series) && props.series.length > 0
-))
-
-const seriesList = computed(() => (
-  hasSeries.value
-    ? props.series
-    : [{ key: '__value', color: null }]
-))
-
-const chartDays = computed(() => {
-  const existingDays = new Map(
-    (props.week.days ?? []).map(day => [day.date, day])
-  )
-
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(`${props.week.startDate}T12:00:00Z`)
-    date.setUTCDate(date.getUTCDate() + index)
-
-    const dateKey = date.toISOString().slice(0, 10)
-    const day = existingDays.get(dateKey)
-
-    const values = Object.fromEntries(
-      seriesList.value.map(series => [
-        series.key,
-        Number(
-          hasSeries.value
-            ? day?.values?.[series.key]
-            : day?.value
-        ) || 0
-      ])
-    )
-
-    return {
-      date: dateKey,
-      label: weekdayFormatter.format(date).replace('.', ''),
-      values,
-      total: seriesList.value.reduce(
-        (sum, series) => sum + values[series.key],
-        0
-      )
-    }
-  })
-})
+const {
+  hasSeries,
+  seriesList,
+  chartDays,
+  visibleLabelDates,
+  hasGoal,
+  goalValue,
+  goalStatusText
+} = useDailyChart(props)
 
 const maxValue = computed(() =>
   max(
@@ -254,39 +229,15 @@ const maxValue = computed(() =>
   ) ?? 0
 )
 
-const hasGoal = computed(() => (
-  props.goal != null &&
-  Number(props.goal.value) > 0
-))
-
-const goalValue = computed(() => (
-  hasGoal.value ? Number(props.goal.value) : 0
-))
-
-const goalDays = computed(() => (
-  hasGoal.value
-    ? chartDays.value.filter(day => day.total >= goalValue.value).length
-    : 0
-))
-
-const goalStatusText = computed(() => (
-  `${goalDays.value}/7 Tage erreicht`
-))
-
-const yMax = computed(() => {
-  const dataMax = Math.max(
-    maxValue.value,
-    hasGoal.value ? goalValue.value : 0
+const yMax = computed(() => (
+  getChartYMax(
+    Math.max(
+      maxValue.value,
+      hasGoal.value ? goalValue.value : 0
+    ),
+    props.integerTicks
   )
-
-  if (props.integerTicks) {
-    return Math.max(4, Math.ceil(dataMax / 4) * 4)
-  }
-
-  return dataMax > 0
-    ? Math.ceil(dataMax / 10) * 10
-    : 10
-})
+))
 
 const xScale = computed(() =>
   scalePoint()
@@ -301,15 +252,9 @@ const yScale = computed(() =>
   .nice()
 )
 
-const yTicks = computed(() => {
-  const values = ticks(0, yMax.value, 4)
-
-  if (!props.integerTicks) {
-    return values
-  }
-
-  return [...new Set(values.map(value => Math.round(value)))]
-})
+const yTicks = computed(() => (
+  getChartYTicks(yMax.value, props.integerTicks)
+))
 
 const linePaths = computed(() => {
   const chartData = chartDays.value
@@ -351,8 +296,12 @@ const hoverBands = computed(() => {
   })
 })
 
-const weekLabel = computed(() => (
-  `${formatDate(props.week.startDate)} – ${formatDate(props.week.endDate)}`
+const rangeLabel = computed(() => (
+  getChartRangeLabel(
+    props.week.startDate,
+    props.week.endDate,
+    props.period
+  )
 ))
 
 function tooltipItems(day) {
@@ -367,13 +316,6 @@ function tooltipItems(day) {
       value: props.formatValue(day.values[series.key]),
       color: series.color
     }))
-}
-
-function formatDate(date) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString('de-DE', {
-    day: '2-digit',
-    month: '2-digit'
-  })
 }
 </script>
 

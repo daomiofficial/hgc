@@ -1,5 +1,41 @@
 // app global css in SCSS form
 
+// Vue Flow Controls (Zoom +/−, Fit View, Interaktions-Lock)
+// Das Paket bringt ein eigenes Stylesheet mit Button-Größe, Icon-
+// Skalierung (max. 12 px) sowie Hover-/Disabled-Zuständen mit. Ohne
+// diesen Import kollabieren die Inline-SVGs auf 0×0 und es bleiben
+// leere native Buttons übrig.
+@import '@vue-flow/controls/dist/style.css';
+
+// DARKMODE - VUE FLOW CONTROLS
+// Die Bibliothek liefert helle Buttons. Im Dark Mode an die Node-Menüs
+// angleichen und den globalen 2px-Rahmen aus MainLayout überschreiben.
+body.body--dark .q-page .vue-flow__controls {
+  box-shadow: none;
+}
+
+body.body--dark .q-page .vue-flow__controls-button {
+  background: rgba(34, 32, 42, 0.92);
+  border: 0;
+  color: #f0f0f0;
+
+  svg {
+    fill: currentColor;
+  }
+
+  & + & {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  &:hover {
+    background: rgba(48, 45, 60, 0.96);
+  }
+
+  &:disabled svg {
+    fill-opacity: 0.4;
+  }
+}
+
 /* display mobile when the browser window is XXXXpx width or less */
 @media only screen and (max-width: 600px) {
   body {

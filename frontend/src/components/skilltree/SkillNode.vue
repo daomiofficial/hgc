@@ -6,7 +6,9 @@
       `skill-node--rarity-${data.rarity}`,
       {
         'skill-node--arcane-mastery': design.masteryStyle === 'arcane',
-        'skill-node--cover-layout': coverLayout
+        'skill-node--cover-layout': coverLayout,
+        'skill-node--transparent': transparentMode,
+        'skill-node--edit': editMode
       }
     ]"
     @click="handleClick"
@@ -314,9 +316,26 @@
       @click="handleSkillOrbClick"
     />
 
+    <!--
+      ANKER für Kanten: immer exakt am Rahmen, unabhängig vom Modus.
+      Sie sind unsichtbar und nicht interaktiv – nur die Kantengeometrie
+      hängt an ihnen.
+    -->
     <Handle
+      id="anchor-top"
       type="target"
       :position="Position.Top"
+      :connectable="false"
+      class="skill-node__handle-anchor"
+    />
+
+    <!-- GREIFPUNKT: visuell außerhalb des Nodes. Immer gerendert, damit
+         Vue Flow seine Position messen kann; in der Ansicht unsichtbar. -->
+    <Handle
+      id="grab-top"
+      type="target"
+      :position="Position.Top"
+      class="skill-node__handle-grab"
     />
 
     <div class="skill-node__corner skill-node__corner--tl"></div>
@@ -382,7 +401,10 @@
       {{ data.title }}
     </div>
 
-    <div class="skill-node__state">
+    <div
+      class="skill-node__state"
+      :class="{'skill-node__state--view': !editMode}"
+    >
       {{ stateLabel }}
     </div>
 
@@ -392,15 +414,108 @@
       class="skill-node__emblem"
     />
 
+    <!-- ANKER unten: Endpunkt der Kanten, immer am Rahmen. -->
     <Handle
+      id="anchor-bottom"
       type="source"
       :position="Position.Bottom"
+      :connectable="false"
+      class="skill-node__handle-anchor"
     />
+
+    <!-- GREIFPUNKT unten: immer gerendert, in der Ansicht unsichtbar. -->
+    <Handle
+      id="grab-bottom"
+      type="source"
+      :position="Position.Bottom"
+      class="skill-node__handle-grab"
+    />
+
+    <!-- EDIT-MODUS: NODE-MENÜ (oben rechts) -->
+    <div
+      v-if="editMode"
+      class="skill-node__menu"
+      :class="{'skill-node__menu--open': isMenuOpen}"
+      @pointerdown.stop
+    >
+      <q-btn
+        class="skill-node__menu-button toolbar-btn"
+        icon="mdi-dots-vertical"
+        dense
+        flat
+        round
+        aria-label="Skill-Menü"
+        @click.stop
+      >
+        <q-menu
+          anchor="bottom right"
+          self="top right"
+          @show="isMenuOpen = true"
+          @hide="isMenuOpen = false"
+        >
+          <q-list dense style="min-width: 170px">
+            <q-item
+              clickable
+              v-close-popup
+              @click="emit('copy-node', data.id)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-content-copy"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Kopieren
+              </q-item-section>
+            </q-item>
+
+            <q-item
+              clickable
+              v-close-popup
+              @click="emit('duplicate-node', data.id)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-content-duplicate"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Duplizieren
+              </q-item-section>
+            </q-item>
+
+            <q-separator/>
+
+            <q-item
+              clickable
+              v-close-popup
+              class="text-negative"
+              @click="emit('delete-node', data.id)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-trash-can-outline"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Löschen
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
+    </div>
   </div>
 </template>
 
 <script setup>
-import {computed, ref, watch} from 'vue'
+import {computed, inject, ref, watch} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import SkillOrb from "@/components/skilltree/SkillOrb.vue";
 
@@ -423,14 +538,34 @@ const props = defineProps({
   coverLayout: {
     type: Boolean,
     default: false
+  },
+
+  transparentMode: {
+    type: Boolean,
+    default: true
   }
 })
 
-const emit = defineEmits(['select', 'skill-orb-click'])
+const emit = defineEmits([
+  'select',
+  'skill-orb-click',
+  'duplicate-node',
+  'copy-node',
+  'delete-node'
+])
+
+// Edit-Modus kommt als Ref vom SkillTree. Dadurch reagieren die Nodes
+// sofort auf den Toolbar-Umschalter, ohne dass Vue Flow neu rendern muss.
+const editMode = inject('skillTreeEditMode', ref(false))
 
 // Eine defekte Bild-URL darf den Node nicht kaputt machen: In dem Fall
 // fällt die Darstellung wieder auf das Icon zurück.
 const imageFailed = ref(false)
+
+// Das Menü liegt in einem Portal außerhalb des Nodes – solange es offen
+// ist, muss der 3-Punkte-Button sichtbar bleiben, auch wenn der Zeiger
+// den Node verlässt.
+const isMenuOpen = ref(false)
 
 watch(
   () => props.data.image,
@@ -535,7 +670,6 @@ const stateLabel = computed(() => {
 <style scoped lang="scss">
 .skill-node {
   position: relative;
-
   // Rahmen-Akzent (Border, Ring, Ornamente). Bei "mastered" wird das
   // auf Gold gesetzt – die Rarity-Farbe (--skill-node-rarity-color)
   // bleibt erhalten, damit der Orb die Rarity weiter anzeigt.
@@ -978,9 +1112,23 @@ const stateLabel = computed(() => {
   // STATES
   // ─────────────────────────────────────────
 
+  // Ohne transparentes Design: verfügbar sieht aus wie aktiv, gesperrt
+  // bleibt abgedunkelt und entsättigt.
   &--locked {
     opacity: 0.45;
     filter: grayscale(0.8);
+  }
+
+  // Transparentes Design (Standard): nur die noch nicht erreichten
+  // Zustände treten in den Hintergrund.
+  &--transparent#{&}--available {
+    opacity: 0.5;
+    filter: grayscale(1);
+  }
+
+  &--transparent#{&}--locked {
+    opacity: 0.2;
+    filter: grayscale(1);
   }
 
   // ─────────────────────────────────────────
@@ -1147,6 +1295,12 @@ const stateLabel = computed(() => {
     letter-spacing: 0.08em;
 
     opacity: 0.55;
+
+    // In der Ansicht bleibt der Platz erhalten (stabile Node-Größe),
+    // der Status-Text wird aber ausgeblendet.
+    &--view {
+      visibility: hidden;
+    }
   }
 }
 
@@ -1189,10 +1343,132 @@ const stateLabel = computed(() => {
   }
 }
 
+/*
+ * Verbindungspunkte
+ *
+ * Vue Flow setzt das Kantenende auf die Kante des Handles (oben die
+ * Oberkante, unten die Unterkante), nicht auf dessen Mitte. Ein normal
+ * großer Handle würde die Linie daher um eine halbe Handle-Höhe plus
+ * Rahmenbreite verschieben.
+ *
+ * Deshalb gibt es zwei Arten von Handles:
+ *  - Anker: 0 × 0 px, unsichtbar, immer exakt auf der Außenkante des
+ *    Rahmens. An ihnen hängen alle Kanten (sourceHandle/targetHandle).
+ *  - Greifpunkte: sichtbar und nur im Edit-Modus, außerhalb des Nodes,
+ *    damit man sie frei greifen kann.
+ */
+.skill-node :deep(.skill-node__handle-anchor) {
+  width: 0;
+  height: 0;
+  min-width: 0;
+  min-height: 0;
+
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+
+  opacity: 0;
+  pointer-events: none;
+}
+
+// Anker exakt auf der Außenkante (Positionierung bezieht sich auf die
+// Innenkante des Rahmens).
+.skill-node :deep(.skill-node__handle-anchor.vue-flow__handle-top) {
+  top: calc(-1 * var(--skill-node-border-width, 2px));
+}
+
+.skill-node :deep(.skill-node__handle-anchor.vue-flow__handle-bottom) {
+  bottom: calc(-1 * var(--skill-node-border-width, 2px));
+}
+
+// Greifpunkte im Edit-Modus nach außen schieben; in der Ansicht unsichtbar
+// (aber im Layout, damit Vue Flow die Bounds messen kann).
+.skill-node:not(.skill-node--edit) :deep(.skill-node__handle-grab) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.skill-node--edit :deep(.skill-node__handle-grab.vue-flow__handle-top) {
+  top: -16px;
+}
+
+.skill-node--edit :deep(.skill-node__handle-grab.vue-flow__handle-bottom) {
+  bottom: -24px;
+}
+
+// Design B: Pille ragt über die Oberkante – Punkt im Edit-Modus darüber setzen.
+.skill-node--edit.skill-node--cover-layout :deep(.skill-node__handle-grab.vue-flow__handle-top) {
+  top: -32px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skill-node--mastered,
   .skill-node--mastered::after {
     animation: none;
+  }
+}
+
+// NODE-MENÜ (nur im Edit-Modus)
+// Bubble hängt halb über der oberen rechten Ecke, damit sie sichtbar
+// zum Node gehört, aber nicht im Inhalt liegt.
+.skill-node__menu {
+  position: absolute;
+  top: -15px;
+  right: -15px;
+  z-index: 6;
+
+  // Wie die 3-Punkte-Bubble an den Verbindungen: erst bei Hover sichtbar.
+  // Der Button ragt über den Node hinaus; da er ein Kind des Nodes ist,
+  // gilt :hover auch dann weiter, wenn der Zeiger auf dem Überstand liegt.
+  opacity: 0;
+  pointer-events: none;
+
+  transition: opacity 0.15s ease;
+}
+
+.skill-node:hover .skill-node__menu,
+.skill-node:focus-within .skill-node__menu,
+.skill-node__menu--open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+// Touch-Geräte kennen kein Hover – dort bleibt der Button sichtbar.
+@media (hover: none) {
+  .skill-node__menu {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.skill-node__menu-button {
+  width: 22px;
+  height: 22px;
+  min-width: 22px !important;
+  min-height: 22px;
+  padding: 0;
+
+  background: rgba(255, 255, 255, 0.82);
+  color: rgba(0, 0, 0, 0.7);
+
+  font-size: 12px !important;
+
+  backdrop-filter: blur(4px);
+
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.95);
+  }
+}
+
+// Dark Mode: gleiche Optik wie die 3-Punkte-Bubble an den Verbindungen.
+body.body--dark .skill-node__menu-button {
+  background: rgba(34, 32, 42, 0.92);
+  color: #f0f0f0;
+
+  &:hover {
+    background: rgba(48, 45, 60, 0.96);
   }
 }
 </style>

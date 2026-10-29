@@ -18,7 +18,7 @@
 import {defineStore} from 'pinia'
 import {ref} from 'vue'
 
-import {getLocalDateKey} from '@/utils/dateUtils'
+import {getDateKeyRange, getLocalDateKey} from '@/utils/dateUtils'
 import {getStatistics} from '@/services/api/statisticsApi'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
@@ -170,6 +170,7 @@ export const useStoreWorkoutStatistics = defineStore(
           (categories[category] ?? 0) + totalDuration
 
         summaryEntries.push({
+          id: entry.id,
           name: entry.name,
           category,
           duration,
@@ -192,93 +193,70 @@ export const useStoreWorkoutStatistics = defineStore(
     }
 
 
+    // Get summary of a date range (category, duration).
+    // Liefert lückenlose Tageswerte für Charts (Woche oder Monat).
+    function getRangeSummary(startDate, endDate) {
+      const days = []
+      const categories = {}
+
+      let totalDuration = 0
+
+      getDateKeyRange(startDate, endDate).forEach(dateKey => {
+        const dailySummary = getDailySummary(dateKey)
+
+        days.push({
+          date: dateKey,
+          totalDuration: dailySummary.totalDuration,
+          categories: dailySummary.categories
+        })
+
+        totalDuration += dailySummary.totalDuration
+
+        Object.entries(dailySummary.categories).forEach(
+          ([category, duration]) => {
+            categories[category] =
+              (categories[category] ?? 0) + duration
+          }
+        )
+      })
+
+      return {
+        startDate,
+        endDate,
+        totalDuration,
+        categories,
+        days
+      }
+    }
+
+
     // Get summary of weekly activities (category, duration).
     function getWeeklySummary(date) {
-      const targetDate =
-        new Date(`${date}T12:00:00`)
+      const targetDate = new Date(`${date}T12:00:00`)
 
-      const dayOfWeek =
-        targetDate.getDay()
+      const dayOfWeek = targetDate.getDay()
 
       const mondayOffset =
         dayOfWeek === 0
           ? -6
           : 1 - dayOfWeek
 
-      const startDate =
-        new Date(targetDate)
+      const startDate = new Date(targetDate)
 
       startDate.setDate(
         targetDate.getDate() + mondayOffset
       )
 
-      const days = []
-      const categories = {}
-
-      let totalDuration = 0
-
-      for (let i = 0; i < 7; i++) {
-        const currentDate =
-          new Date(startDate)
-
-        currentDate.setDate(
-          startDate.getDate() + i
-        )
-
-        const dateKey =
-          currentDate
-            .toISOString()
-            .slice(0, 10)
-
-        const dailySummary =
-          getDailySummary(dateKey)
-
-        days.push({
-          date: dateKey,
-          totalDuration:
-            dailySummary.totalDuration,
-          categories:
-            dailySummary.categories
-        })
-
-        totalDuration +=
-          dailySummary.totalDuration
-
-        Object.entries(
-          dailySummary.categories
-        ).forEach(
-          ([category, duration]) => {
-            if (!categories[category]) {
-              categories[category] = 0
-            }
-
-            categories[category] += duration
-          }
-        )
-      }
-
-      const endDate =
-        new Date(startDate)
+      const endDate = new Date(startDate)
 
       endDate.setDate(
         startDate.getDate() + 6
       )
 
-      return {
-        startDate:
-          startDate
-            .toISOString()
-            .slice(0, 10),
-
-        endDate:
-          endDate
-            .toISOString()
-            .slice(0, 10),
-
-        totalDuration,
-        categories,
-        days
-      }
+      return getRangeSummary(
+        getLocalDateKey(startDate),
+        getLocalDateKey(endDate)
+      )
     }
 
     // endregion SUMMARIES
@@ -382,7 +360,8 @@ export const useStoreWorkoutStatistics = defineStore(
       )
 
       if (existingEntry) {
-        existingEntry.count += normalizedReps
+        existingEntry.count =
+          (Number(existingEntry.count) || 0) + normalizedReps
 
         // Name darf der Nutzer beim Nachloggen anpassen; Kategorie und
         // Rep-Länge bleiben bewusst die des bestehenden Eintrags.
@@ -466,6 +445,78 @@ export const useStoreWorkoutStatistics = defineStore(
       }
 
       entry.count++
+
+      touch(entry)
+
+      saveStore()
+    }
+
+    /**
+     * Stempelt einen bestehenden Eintrag als geändert. Wird nach einem
+     * Drag zwischen zwei Tagen genutzt, weil dabei nur die Array-
+     * Zuordnung wechselt und der Eintrag selbst unverändert bleibt.
+     */
+    function touchEntry(date, entryId) {
+      const entry =
+        statistics.value[date]?.find(
+          entry => entry.id === entryId
+        )
+
+      if (!entry) {
+        return
+      }
+
+      touch(entry)
+
+      saveStore()
+    }
+
+    /**
+     * Verschiebt einen Eintrag auf einen anderen Tag.
+     *
+     * `position` bestimmt die Reihenfolge im Zieltages-Array:
+     * - 'start' = an den Anfang (neuerer Tag)
+     * - 'end'   = ans Ende (älterer Tag)
+     *
+     * Ein leerer Quelltag bleibt zunächst als leeres Array stehen. Im
+     * Bearbeitungsmodus der Statistik dient er weiter als Drop-Ziel und
+     * wird erst beim Verlassen des Modus aufgeräumt.
+     */
+    function moveEntry(
+      fromDate,
+      entryId,
+      toDate,
+      position = 'end'
+    ) {
+      if (fromDate === toDate) {
+        return
+      }
+
+      const fromEntries = statistics.value[fromDate]
+
+      if (!fromEntries) {
+        return
+      }
+
+      const index = fromEntries.findIndex(
+        entry => entry.id === entryId
+      )
+
+      if (index === -1) {
+        return
+      }
+
+      const [entry] = fromEntries.splice(index, 1)
+
+      if (!statistics.value[toDate]) {
+        statistics.value[toDate] = []
+      }
+
+      if (position === 'start') {
+        statistics.value[toDate].unshift(entry)
+      } else {
+        statistics.value[toDate].push(entry)
+      }
 
       touch(entry)
 
@@ -562,6 +613,7 @@ export const useStoreWorkoutStatistics = defineStore(
       loadFromApi,
 
       getDailySummary,
+      getRangeSummary,
       getWeeklySummary,
 
       trackVideo,
@@ -569,6 +621,8 @@ export const useStoreWorkoutStatistics = defineStore(
       setEntryCount,
       increaseCount,
       decreaseCount,
+      touchEntry,
+      moveEntry,
 
       addTextEntry,
       deleteEntry

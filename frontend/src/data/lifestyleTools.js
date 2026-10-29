@@ -1,0 +1,44 @@
+/**
+ * -------------------------------------------------------------------------
+ * Lifestyle Tools
+ *
+ * Zentrale Liste der Werkzeuge, die im Header-Dropdown "LIFESTYLE TOOLS"
+ * und im Quick-Menu (LayoutQuickMenu) angeboten werden. Eine Quelle,
+ * damit beide Menüs niemals auseinanderlaufen.
+ *
+ * icon ist optional – nur Einträge mit icon zeigen eins an.
+ * -------------------------------------------------------------------------
+ */
+
+export const lifestyleTools = [
+  {
+    title: 'The Real Life Game (Task Manager)',
+    link: '/rlg',
+    icon: 'mdi-checkbox-marked-circle-auto-outline'
+  },
+  {
+    title: 'Workout Builder',
+    link: '/builder',
+    icon: 'mdi-dumbbell'
+  },
+  {
+    title: 'Video Library',
+    link: '/video-library',
+    icon: 'mdi-bookshelf'
+  },
+  {
+    title: 'Statistics',
+    link: '/statistics',
+    icon: 'mdi-chart-areaspline'
+  },
+  {
+    title: 'Skill-Tree',
+    link: '/skill-tree',
+    icon: 'mdi-sitemap-outline'
+  },
+  {
+    title: 'Nutrient-Tracker',
+    link: '/nutrition',
+    icon: 'mdi-food-apple'
+  }
+]

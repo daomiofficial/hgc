@@ -1,26 +1,136 @@
 <template>
   <div
     class="skill-header-node"
-    :class="{'skill-header-node--disabled': isDisabled}"
+    :class="{
+      'skill-header-node--disabled': isDisabled,
+      'skill-header-node--mastered': isMastered,
+      'skill-header-node--edit': editMode
+    }"
   >
+    <!-- ANKER: immer exakt am Rahmen, nur für die Kantengeometrie. -->
     <Handle
+      id="anchor-top"
       type="target"
       :position="Position.Top"
+      :connectable="false"
+      class="skill-header-node__handle-anchor"
+    />
+
+    <!-- GREIFPUNKT: außerhalb des Rahmens; immer gerendert, damit Vue Flow
+         die Bounds messen kann. In der Ansicht unsichtbar. -->
+    <Handle
+      id="grab-top"
+      type="target"
+      :position="Position.Top"
+      class="skill-header-node__handle-grab"
     />
 
     <div class="skill-header-node__bubble">
       {{ data.title }}
     </div>
 
+    <!-- ANKER unten: Endpunkt der Kanten, immer am Rahmen. -->
     <Handle
+      id="anchor-bottom"
       type="source"
       :position="Position.Bottom"
+      :connectable="false"
+      class="skill-header-node__handle-anchor"
     />
+
+    <!-- GREIFPUNKT unten: immer gerendert, in der Ansicht unsichtbar. -->
+    <Handle
+      id="grab-bottom"
+      type="source"
+      :position="Position.Bottom"
+      class="skill-header-node__handle-grab"
+    />
+
+    <!-- EDIT-MODUS: NODE-MENÜ (oben rechts) -->
+    <div
+      v-if="editMode"
+      class="skill-header-node__menu"
+      :class="{'skill-header-node__menu--open': isMenuOpen}"
+      @pointerdown.stop
+    >
+      <q-btn
+        class="skill-header-node__menu-button toolbar-btn"
+        icon="mdi-dots-vertical"
+        dense
+        flat
+        round
+        aria-label="Abschnitts-Menü"
+        @click.stop
+      >
+        <q-menu
+          anchor="bottom right"
+          self="top right"
+          @show="isMenuOpen = true"
+          @hide="isMenuOpen = false"
+        >
+          <q-list dense style="min-width: 170px">
+            <q-item
+              clickable
+              v-close-popup
+              @click="emit('copy-node', data.id)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-content-copy"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Kopieren
+              </q-item-section>
+            </q-item>
+
+            <q-item
+              clickable
+              v-close-popup
+              @click="emit('duplicate-node', data.id)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-content-duplicate"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Duplizieren
+              </q-item-section>
+            </q-item>
+
+            <q-separator/>
+
+            <q-item
+              clickable
+              v-close-popup
+              class="text-negative"
+              @click="emit('delete-node', data.id)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-trash-can-outline"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Löschen
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
+    </div>
   </div>
 </template>
 
 <script setup>
-import {computed} from 'vue'
+import {computed, inject, ref} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 
 const props = defineProps({
@@ -30,11 +140,22 @@ const props = defineProps({
   }
 })
 
+const emit = defineEmits(['duplicate-node', 'copy-node', 'delete-node'])
+
+const editMode = inject('skillTreeEditMode', ref(false))
+
+// Menü liegt im Portal: Button sichtbar halten, solange es offen ist.
+const isMenuOpen = ref(false)
+
 /*
  * Header sind nie "aktiv". Solange ihre Voraussetzungen nicht erfüllt sind,
  * erscheinen sie ausgegraut – analog zu gesperrten Skill-Nodes.
  */
 const isDisabled = computed(() => props.data.state === 'locked')
+
+// Gold nur, wenn der komplette prerequisite-Branch darunter gemeistert
+// ist (wird in SkillTree.vue berechnet).
+const isMastered = computed(() => props.data.state === 'mastered')
 </script>
 
 <style scoped lang="scss">
@@ -52,14 +173,20 @@ const isDisabled = computed(() => props.data.state === 'locked')
 .skill-header-node {
   position: relative;
 
+  // Neutraler Rahmen, der sich an Light/Dark anpasst (kein Lila).
+  --skill-header-border-color: rgba(0, 0, 0, 0.18);
+  --skill-header-border-color-hover: rgba(0, 0, 0, 0.34);
+  --skill-header-hover-glow: 0 0 12px rgba(0, 0, 0, 0.12);
+  --skill-header-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+
   padding: 10px 24px;
 
-  border: 2px solid color-mix(in srgb, #7C3AED 55%, transparent);
+  border: 2px solid var(--skill-header-border-color);
   border-radius: 999px;
 
   background: var(--skill-node-background, #ffffff);
 
-  box-shadow: var(--skill-node-shadow, 0 4px 14px rgba(0, 0, 0, 0.16));
+  box-shadow: var(--skill-header-shadow);
 
   color: #222;
 
@@ -81,9 +208,9 @@ const isDisabled = computed(() => props.data.state === 'locked')
   }
 
   &:hover {
-    border-color: #7C3AED;
-    box-shadow: var(--skill-node-shadow, 0 4px 14px rgba(0, 0, 0, 0.16)),
-    0 0 12px rgba(124, 58, 237, 0.35);
+    border-color: var(--skill-header-border-color-hover);
+    box-shadow: var(--skill-header-shadow),
+    var(--skill-header-hover-glow);
   }
 
   /*
@@ -97,10 +224,224 @@ const isDisabled = computed(() => props.data.state === 'locked')
     filter: grayscale(0.8);
 
     &:hover {
-      border-color: color-mix(in srgb, #7C3AED 55%, transparent);
+      border-color: var(--skill-header-border-color);
 
-      box-shadow: var(--skill-node-shadow, 0 4px 14px rgba(0, 0, 0, 0.16));
+      box-shadow: var(--skill-header-shadow);
     }
+  }
+}
+
+body.body--dark .skill-header-node {
+  --skill-header-border-color: rgba(255, 255, 255, 0.18);
+  --skill-header-border-color-hover: rgba(255, 255, 255, 0.36);
+  --skill-header-hover-glow: 0 0 12px rgba(255, 255, 255, 0.1);
+  --skill-header-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+/*
+ * MASTERED: Gold, analog zum Mastered-Ring der Skill-Nodes.
+ * Der Status wird in SkillTree.vue vergeben, sobald der komplette
+ * prerequisite-Branch unter dem Header gemeistert ist.
+ *
+ * Hintergrund: metallischer Goldverlauf quer durch die Pille (statt des
+ * diagonalen Emblem-Washs der Skill-Nodes) mit feiner Textur und
+ * statischem Lichtreflex – passend zur breiten Header-Form.
+ */
+.skill-header-node--mastered,
+body.body--dark .skill-header-node--mastered {
+  --skill-header-border-color: var(--skill-node-color-mastered, #f6c453);
+  --skill-header-border-color-hover: #ffd873;
+  --skill-header-hover-glow: 0 0 18px rgba(246, 196, 83, 0.55);
+  --skill-header-shadow: 0 0 16px rgba(246, 196, 83, 0.75),
+  inset 0 0 0 1px rgba(255, 216, 115, 0.35);
+
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.32) 0%,
+      rgba(255, 255, 255, 0) 52%
+    ),
+    linear-gradient(
+      100deg,
+      #c99a26 0%,
+      #f6c453 18%,
+      #ffe6a0 40%,
+      #e8b93f 58%,
+      #f9d36f 78%,
+      #c99a26 100%
+    );
+
+  color: #3b2a06;
+
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+
+  animation: skill-header-mastered-shimmer 5.5s ease-in-out infinite;
+}
+
+/* Feine Metall-Textur + außermittiger Lichtreflex, passend zur Pille. */
+.skill-header-node--mastered::before {
+  content: '';
+
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+
+  border-radius: inherit;
+
+  pointer-events: none;
+
+  background:
+    url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='160'%20height='160'%3E%3Cfilter%20id='n'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.85'%20numOctaves='3'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20type='saturate'%20values='0'/%3E%3C/filter%3E%3Crect%20width='100%25'%20height='100%25'%20filter='url(%23n)'%20opacity='0.22'/%3E%3C/svg%3E") center / 160px 160px,
+    radial-gradient(
+      90% 220% at 28% -40%,
+      rgba(255, 255, 255, 0.65) 0%,
+      rgba(255, 248, 220, 0.18) 42%,
+      transparent 70%
+    );
+
+  mix-blend-mode: soft-light;
+}
+
+.skill-header-node--mastered .skill-header-node__bubble {
+  position: relative;
+  z-index: 1;
+}
+
+body.body--dark .skill-header-node.skill-header-node--mastered {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.2) 0%,
+      rgba(255, 255, 255, 0) 55%
+    ),
+    linear-gradient(
+      100deg,
+      #b8871f 0%,
+      #e3b23c 20%,
+      #f8d878 42%,
+      #d9a92f 60%,
+      #f0c95f 80%,
+      #b8871f 100%
+    );
+
+  color: #2e2104;
+
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+@keyframes skill-header-mastered-shimmer {
+  0%,
+  100% {
+    box-shadow: var(--skill-header-shadow);
+  }
+
+  50% {
+    box-shadow: 0 0 20px rgba(255, 216, 115, 0.9),
+    inset 0 0 0 1px rgba(255, 216, 115, 0.5);
+  }
+}
+
+/*
+ * Verbindungspunkte
+ *
+ * Wie bei den Skill-Nodes: Anker (0 × 0, unsichtbar, exakt auf der
+ * Außenkante) für die Kantengeometrie; Greifpunkte nur im Edit-Modus
+ * außerhalb des Rahmens.
+ */
+.skill-header-node :deep(.skill-header-node__handle-anchor) {
+  width: 0;
+  height: 0;
+  min-width: 0;
+  min-height: 0;
+
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+
+  opacity: 0;
+  pointer-events: none;
+}
+
+.skill-header-node :deep(.skill-header-node__handle-anchor.vue-flow__handle-top) {
+  top: -1px;
+}
+
+.skill-header-node :deep(.skill-header-node__handle-anchor.vue-flow__handle-bottom) {
+  bottom: -1px;
+}
+
+.skill-header-node:not(.skill-header-node--edit) :deep(.skill-header-node__handle-grab) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.skill-header-node--edit :deep(.skill-header-node__handle-grab.vue-flow__handle-top) {
+  top: -14px;
+}
+
+.skill-header-node--edit :deep(.skill-header-node__handle-grab.vue-flow__handle-bottom) {
+  bottom: -14px;
+}
+
+// NODE-MENÜ (nur im Edit-Modus)
+.skill-header-node__menu {
+  position: absolute;
+  top: -15px;
+  right: -15px;
+  z-index: 6;
+
+  // Erst bei Hover sichtbar (wie die Kanten-Bubble). Der Button ragt über
+  // den Node hinaus und bleibt über :hover erreichbar, weil er ein Kind
+  // des Nodes ist.
+  opacity: 0;
+  pointer-events: none;
+
+  transition: opacity 0.15s ease;
+}
+
+.skill-header-node:hover .skill-header-node__menu,
+.skill-header-node:focus-within .skill-header-node__menu,
+.skill-header-node__menu--open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+// Touch-Geräte kennen kein Hover – dort bleibt der Button sichtbar.
+@media (hover: none) {
+  .skill-header-node__menu {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.skill-header-node__menu-button {
+  width: 22px;
+  height: 22px;
+  min-width: 22px !important;
+  min-height: 22px;
+  padding: 0;
+
+  background: rgba(255, 255, 255, 0.82);
+  color: rgba(0, 0, 0, 0.7);
+
+  font-size: 12px !important;
+
+  backdrop-filter: blur(4px);
+
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.95);
+  }
+}
+
+// Dark Mode: gleiche Optik wie die 3-Punkte-Bubble an den Verbindungen.
+body.body--dark .skill-header-node__menu-button {
+  background: rgba(34, 32, 42, 0.92);
+  color: #f0f0f0;
+
+  &:hover {
+    background: rgba(48, 45, 60, 0.96);
   }
 }
 </style>

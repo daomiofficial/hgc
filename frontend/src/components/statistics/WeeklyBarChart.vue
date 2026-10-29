@@ -9,7 +9,7 @@
     class="weekly-chart"
   >
     <div class="text-subtitle2 q-mb-xs">
-      {{ weekLabel }}
+      {{ rangeLabel }}
     </div>
 
     <div class="text-caption text-grey q-mb-sm">
@@ -24,6 +24,18 @@
       role="img"
       :aria-label="ariaLabel"
     >
+      <!-- Glow wird an der unteren Diagrammkante abgeschnitten. -->
+      <defs>
+        <clipPath :id="glowClipId">
+          <rect
+            x="0"
+            y="0"
+            :width="width"
+            :height="chartHeight"
+          />
+        </clipPath>
+      </defs>
+
       <g
         v-for="tick in yTicks"
         :key="tick"
@@ -47,26 +59,27 @@
       </g>
 
       <g
-        v-for="day in chartDays"
+        v-for="day in renderDays"
         :key="day.date"
       >
-        <rect
-          v-for="segment in day.segments"
-          :key="segment.key"
-          :x="xScale(day.label)"
-          :y="yScale(segment.end)"
-          :width="xScale.bandwidth()"
-          :height="Math.max(0, yScale(segment.start) - yScale(segment.end))"
-          :rx="hasSeries ? 0 : 3"
-          class="bar"
-          :style="hasSeries ? { fill: segment.color } : undefined"
-          @mouseenter="showTooltip($event, day.label, tooltipItems(day))"
-          @mousemove="moveTooltip"
-          @mouseleave="hideTooltip"
-        />
+        <g :clip-path="`url(#${glowClipId})`">
+          <g :class="{ 'bar-group--goal-reached': isGoalReached(day) }">
+            <path
+              v-for="segment in day.renderSegments"
+              :key="segment.key"
+              :d="segment.path"
+              class="bar"
+              :style="hasSeries ? { fill: segment.color } : undefined"
+              @mouseenter="showTooltip($event, day.tooltipLabel, tooltipItems(day))"
+              @mousemove="moveTooltip"
+              @mouseleave="hideTooltip"
+            />
+          </g>
+        </g>
 
         <text
-          :x="xScale(day.label) + xScale.bandwidth() / 2"
+          v-show="visibleLabelDates.has(day.date)"
+          :x="day.x + day.width / 2"
           :y="chartHeight + 24"
           text-anchor="middle"
           class="axis-label"
@@ -107,15 +120,23 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
-import { scaleBand, scaleLinear, max, ticks } from 'd3'
+import { computed, ref, useId } from 'vue'
+import { scaleBand, scaleLinear, max } from 'd3'
+
+import {
+  getChartRangeLabel,
+  getChartYMax,
+  getChartYTicks
+} from '@/utils/chartUtils'
+import { useDailyChart } from '@/composables/useDailyChart'
 
 import ChartLegend from './ChartLegend.vue'
 import ChartTooltip from './ChartTooltip.vue'
 import { useChartTooltip } from '@/composables/useChartTooltip'
 
 const props = defineProps({
-  // Woche mit lückenlosen Tageswerten: { startDate, endDate, days: [{ date, value }] }
+  // Zeitraum (Woche oder Monat) mit lückenlosen Tageswerten:
+  // { startDate, endDate, days: [{ date, value }] }.
   // Im Kategorien-Modus enthalten die Tage stattdessen `values: { key: value }`.
   week: {
     type: Object,
@@ -138,7 +159,7 @@ const props = defineProps({
   },
   ariaLabel: {
     type: String,
-    default: 'Wochendiagramm'
+    default: 'Zeitraumdiagramm'
   },
   // Ganzzahlige Achsen (z. B. für Anzahlen statt Minuten).
   integerTicks: {
@@ -150,11 +171,22 @@ const props = defineProps({
   goal: {
     type: Object,
     default: null
+  },
+  // 'week' oder 'month': steuert Achsenlabels und die Tagesanzahl.
+  period: {
+    type: String,
+    default: 'week',
+    validator: value => ['week', 'month'].includes(value)
   }
 })
 
 const width = 640
 const height = 250
+
+const glowClipId = `weekly-bar-glow-${useId()}`
+
+// Leichte Rundung nur an der Oberseite der Balken.
+const BAR_CORNER_RADIUS = 4
 
 const chartRef = ref(null)
 
@@ -174,51 +206,25 @@ const margin = {
 
 const chartHeight = height - margin.bottom
 
-const weekdayFormatter = new Intl.DateTimeFormat('de-DE', {
-  weekday: 'short',
-  timeZone: 'UTC'
-})
+const {
+  hasSeries,
+  seriesList,
+  chartDays: baseDays,
+  visibleLabelDates,
+  hasGoal,
+  goalValue,
+  goalStatusText
+} = useDailyChart(props)
 
-const hasSeries = computed(() => (
-  Array.isArray(props.series) && props.series.length > 0
-))
-
-const seriesList = computed(() => (
-  hasSeries.value
-    ? props.series
-    : [{ key: '__value', color: null }]
-))
-
-const chartDays = computed(() => {
-  const existingDays = new Map(
-    (props.week.days ?? []).map(day => [day.date, day])
-  )
-
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(`${props.week.startDate}T12:00:00Z`)
-    date.setUTCDate(date.getUTCDate() + index)
-
-    const dateKey = date.toISOString().slice(0, 10)
-    const day = existingDays.get(dateKey)
-
-    const values = Object.fromEntries(
-      seriesList.value.map(series => [
-        series.key,
-        Number(
-          hasSeries.value
-            ? day?.values?.[series.key]
-            : day?.value
-        ) || 0
-      ])
-    )
-
+const chartDays = computed(() => (
+  baseDays.value.map(day => {
     let cumulative = 0
 
-    const segments = seriesList.value.map(series => {
-      const value = values[series.key]
+    const segments = seriesList.value.map(seriesItem => {
+      const value = day.values[seriesItem.key]
       const segment = {
-        key: series.key,
-        color: series.color,
+        key: seriesItem.key,
+        color: seriesItem.color,
         value,
         start: cumulative,
         end: cumulative + value
@@ -230,52 +236,75 @@ const chartDays = computed(() => {
     })
 
     return {
-      date: dateKey,
-      label: weekdayFormatter.format(date).replace('.', ''),
-      values,
-      segments,
-      total: cumulative
+      ...day,
+      segments
     }
   })
-})
+))
 
 const maxValue = computed(() =>
   max(chartDays.value, day => day.total) ?? 0
 )
 
-const hasGoal = computed(() => (
-  props.goal != null &&
-  Number(props.goal.value) > 0
-))
+function isGoalReached(day) {
+  return hasGoal.value && day.total >= goalValue.value
+}
 
-const goalValue = computed(() => (
-  hasGoal.value ? Number(props.goal.value) : 0
-))
-
-const goalDays = computed(() => (
-  hasGoal.value
-    ? chartDays.value.filter(day => day.total >= goalValue.value).length
-    : 0
-))
-
-const goalStatusText = computed(() => (
-  `${goalDays.value}/7 Tage erreicht`
-))
-
-const yMax = computed(() => {
-  const dataMax = Math.max(
-    maxValue.value,
-    hasGoal.value ? goalValue.value : 0
-  )
-
-  if (props.integerTicks) {
-    return Math.max(4, Math.ceil(dataMax / 4) * 4)
+/**
+ * Im gestapelten Balken wird nur das oberste nicht-leere Segment
+ * abgerundet – sonst entstünden Rundungen an den Zwischenkanten.
+ */
+function isTopBarSegment(segments, index) {
+  for (let i = segments.length - 1; i >= 0; i--) {
+    if (segments[i].value > 0) {
+      return i === index
+    }
   }
 
-  return dataMax > 0
-    ? Math.ceil(dataMax / 10) * 10
-    : 10
-})
+  return false
+}
+
+/**
+ * Zeichnet ein Balkensegment mit gerader Unterkante und optional
+ * abgerundeten oberen Ecken.
+ */
+function barPath(x, barWidth, segment, rounded) {
+  const top = yScale.value(segment.end)
+  const bottom = yScale.value(segment.start)
+  const barHeight = Math.max(0, bottom - top)
+
+  if (barHeight <= 0) {
+    return ''
+  }
+
+  const radius = rounded
+    ? Math.min(BAR_CORNER_RADIUS, barWidth / 2, barHeight / 2)
+    : 0
+
+  if (radius <= 0) {
+    return `M ${x} ${top} h ${barWidth} v ${barHeight} h ${-barWidth} Z`
+  }
+
+  return [
+    `M ${x} ${bottom}`,
+    `L ${x} ${top + radius}`,
+    `Q ${x} ${top} ${x + radius} ${top}`,
+    `L ${x + barWidth - radius} ${top}`,
+    `Q ${x + barWidth} ${top} ${x + barWidth} ${top + radius}`,
+    `L ${x + barWidth} ${bottom}`,
+    'Z'
+  ].join(' ')
+}
+
+const yMax = computed(() => (
+  getChartYMax(
+    Math.max(
+      maxValue.value,
+      hasGoal.value ? goalValue.value : 0
+    ),
+    props.integerTicks
+  )
+))
 
 const xScale = computed(() =>
   scaleBand()
@@ -291,22 +320,46 @@ const yScale = computed(() =>
   .nice()
 )
 
-const yTicks = computed(() => {
-  const values = ticks(0, yMax.value, 4)
+/**
+ * Pfade werden vorab berechnet, damit Hover-Events (Tooltip) keine
+ * erneute Geometrieberechnung auslösen.
+ */
+const renderDays = computed(() => {
+  const bandwidth = xScale.value.bandwidth()
 
-  if (!props.integerTicks) {
-    return values
-  }
+  return chartDays.value.map(day => {
+    const x = xScale.value(day.label)
 
-  return [...new Set(values.map(value => Math.round(value)))]
+    return {
+      ...day,
+      x,
+      width: bandwidth,
+      renderSegments: day.segments
+        .map((segment, index) => ({
+          ...segment,
+          path: barPath(
+            x,
+            bandwidth,
+            segment,
+            isTopBarSegment(day.segments, index)
+          )
+        }))
+        .filter(segment => segment.path)
+    }
+  })
 })
 
-const weekLabel = computed(() => {
-  const start = formatDate(props.week.startDate)
-  const end = formatDate(props.week.endDate)
+const yTicks = computed(() => (
+  getChartYTicks(yMax.value, props.integerTicks)
+))
 
-  return `${start} – ${end}`
-})
+const rangeLabel = computed(() => (
+  getChartRangeLabel(
+    props.week.startDate,
+    props.week.endDate,
+    props.period
+  )
+))
 
 function tooltipItems(day) {
   if (!hasSeries.value) {
@@ -320,13 +373,6 @@ function tooltipItems(day) {
       value: props.formatValue(day.values[series.key]),
       color: series.color
     }))
-}
-
-function formatDate(date) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString('de-DE', {
-    day: '2-digit',
-    month: '2-digit'
-  })
 }
 </script>
 
@@ -378,5 +424,12 @@ function formatDate(date) {
 
 .bar:hover {
   opacity: 1;
+}
+
+/* Achievement-Feedback: Tagesziel erreicht → goldener Glow. */
+.bar-group--goal-reached {
+  filter:
+    drop-shadow(0 0 4px rgba(255, 193, 7, 0.95))
+    drop-shadow(0 0 10px rgba(255, 193, 7, 0.55));
 }
 </style>

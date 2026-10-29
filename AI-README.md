@@ -26,6 +26,7 @@ Arbeite als pragmatischer technischer Sparringspartner („Tech Bruder"): präzi
   - Keine unnötigen Nebenbaustellen aufmachen.
 
 ### Technische Leitlinien
+- **Quasar-Komponenten haben Vorrang vor nativen HTML-Elementen.** Für UI immer `q-btn`, `q-select`, `q-input`, `q-checkbox` usw. verwenden — auch wenn ein natives Element (z. B. `<button>`, `<select>`) technisch ausreichen würde. Nur wenn Quasar die benötigte Funktionalität nicht abbildet, auf native Elemente zurückgreifen (und das kurz kommentieren).
 - Bestehende lokale Nutzung und persistierte persönliche Daten haben hohen Stellenwert.
   - Datenmodelländerungen sollen nicht zum Löschen vorhandener Nutzerdaten führen.
   - Historische Datenformate werden zentral migriert (MigrationService), nicht durch verstreute Versionsabfragen in Feature-Komponenten.

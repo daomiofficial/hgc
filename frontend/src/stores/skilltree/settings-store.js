@@ -29,18 +29,37 @@ export const useSkillTreeSettingsStore = defineStore(
       masteryShine: true,
       design: 'arcane',
       coverLayout: false,
+      // Standard: noch nicht erreichte Skills treten in den Hintergrund.
+      // Eigener Key, damit ein alter gespeicherter Wert (früher Standard
+      // false) nicht fälschlich übernommen wird.
+      transparentMode: true,
+      // Pfeilspitzen an Verbindungen sind eine reine Design-Option und
+      // standardmäßig aus.
+      connectionArrows: false,
       layoutSpacing: 'narrow',
       activeSkillTreeId: 'energysources',
       // Zuletzt beim Skill-Tracking gewählte Kategorie.
-      lastTrainingCategory: DEFAULT_TRAINING_CATEGORY
+      lastTrainingCategory: DEFAULT_TRAINING_CATEGORY,
+      // Vom Nutzer erstellte Skilltrees (nur Metadaten, Inhalte liegen
+      // im Skilltree-Store unter hgc-skilltrees).
+      customSkillTrees: {},
+      // Ausgeblendete Skilltrees (Seed- und eigene).
+      hiddenSkillTrees: [],
+      // Anzeigereihenfolge der Skilltrees (Select + Verwaltungsmenü).
+      skillTreeOrder: []
     }
 
     const masteryShine = ref(defaults.masteryShine)
     const design = ref(defaults.design)
     const coverLayout = ref(defaults.coverLayout)
+    const transparentMode = ref(defaults.transparentMode)
+    const connectionArrows = ref(defaults.connectionArrows)
     const layoutSpacing = ref(defaults.layoutSpacing)
     const activeSkillTreeId = ref(defaults.activeSkillTreeId)
     const lastTrainingCategory = ref(defaults.lastTrainingCategory)
+    const customSkillTrees = ref({...defaults.customSkillTrees})
+    const hiddenSkillTrees = ref([...defaults.hiddenSkillTrees])
+    const skillTreeOrder = ref([...defaults.skillTreeOrder])
 
     // endregion STATE
 
@@ -59,11 +78,38 @@ export const useSkillTreeSettingsStore = defineStore(
       masteryShine.value = saved.masteryShine ?? defaults.masteryShine
       design.value = saved.design ?? defaults.design
       coverLayout.value = saved.coverLayout ?? defaults.coverLayout
+      transparentMode.value =
+        saved.transparentMode ?? defaults.transparentMode
+      connectionArrows.value =
+        saved.connectionArrows ?? defaults.connectionArrows
       layoutSpacing.value = saved.layoutSpacing ?? defaults.layoutSpacing
       activeSkillTreeId.value =
         saved.activeSkillTreeId ?? defaults.activeSkillTreeId
       lastTrainingCategory.value =
         saved.lastTrainingCategory ?? defaults.lastTrainingCategory
+
+      // Defensiv: Nur ein echtes Objekt mit brauchbaren Einträgen übernehmen.
+      // Eine kaputte Struktur darf die Tree-Auswahl nicht unbrauchbar machen.
+      const savedCustomTrees = saved.customSkillTrees
+
+      customSkillTrees.value =
+        savedCustomTrees &&
+        typeof savedCustomTrees === 'object' &&
+        !Array.isArray(savedCustomTrees)
+          ? Object.fromEntries(
+            Object.entries(savedCustomTrees).filter(
+              ([, tree]) => tree && typeof tree === 'object'
+            )
+          )
+          : {...defaults.customSkillTrees}
+
+      hiddenSkillTrees.value = Array.isArray(saved.hiddenSkillTrees)
+        ? saved.hiddenSkillTrees.filter(id => typeof id === 'string')
+        : [...defaults.hiddenSkillTrees]
+
+      skillTreeOrder.value = Array.isArray(saved.skillTreeOrder)
+        ? saved.skillTreeOrder.filter(id => typeof id === 'string')
+        : [...defaults.skillTreeOrder]
     }
 
     async function saveStore() {
@@ -73,9 +119,14 @@ export const useSkillTreeSettingsStore = defineStore(
           masteryShine: masteryShine.value,
           design: design.value,
           coverLayout: coverLayout.value,
+          transparentMode: transparentMode.value,
+          connectionArrows: connectionArrows.value,
           layoutSpacing: layoutSpacing.value,
           activeSkillTreeId: activeSkillTreeId.value,
-          lastTrainingCategory: lastTrainingCategory.value
+          lastTrainingCategory: lastTrainingCategory.value,
+          customSkillTrees: customSkillTrees.value,
+          hiddenSkillTrees: hiddenSkillTrees.value,
+          skillTreeOrder: skillTreeOrder.value
         }
       )
     }
@@ -85,9 +136,14 @@ export const useSkillTreeSettingsStore = defineStore(
       masteryShine.value = defaults.masteryShine
       design.value = defaults.design
       coverLayout.value = defaults.coverLayout
+      transparentMode.value = defaults.transparentMode
+      connectionArrows.value = defaults.connectionArrows
       layoutSpacing.value = defaults.layoutSpacing
       activeSkillTreeId.value = defaults.activeSkillTreeId
       lastTrainingCategory.value = defaults.lastTrainingCategory
+      customSkillTrees.value = {...defaults.customSkillTrees}
+      hiddenSkillTrees.value = [...defaults.hiddenSkillTrees]
+      skillTreeOrder.value = [...defaults.skillTreeOrder]
 
       saveStore()
     }
@@ -110,9 +166,14 @@ export const useSkillTreeSettingsStore = defineStore(
       masteryShine,
       design,
       coverLayout,
+      transparentMode,
+      connectionArrows,
       layoutSpacing,
       activeSkillTreeId,
       lastTrainingCategory,
+      customSkillTrees,
+      hiddenSkillTrees,
+      skillTreeOrder,
 
       loadStore,
       saveStore,

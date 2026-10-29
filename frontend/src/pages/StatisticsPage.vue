@@ -81,20 +81,20 @@
             <q-tab
               name="week-bars"
               icon="mdi-chart-bar"
-              :label="compactTabs ? undefined : 'Wochenbalken'"
+              :label="compactTabs ? undefined : 'Balkendiagramm'"
             >
               <q-tooltip v-if="compactTabs">
-                Wochenbalken
+                Balkendiagramm
               </q-tooltip>
             </q-tab>
 
             <q-tab
               name="week-line"
               icon="mdi-chart-line"
-              :label="compactTabs ? undefined : 'Wochenverlauf'"
+              :label="compactTabs ? undefined : 'Liniendiagramm'"
             >
               <q-tooltip v-if="compactTabs">
-                Wochenverlauf
+                Liniendiagramm
               </q-tooltip>
             </q-tab>
           </q-tabs>
@@ -106,7 +106,10 @@
         <q-card-section class="row items-center justify-center" style="height: 60px">
           <DateNavigation
             v-model="selectedDate"
+            :period="workoutNavigationPeriod"
+            :available-periods="workoutChartPeriods"
             show-today
+            @update:period="workoutPeriod = $event"
           />
         </q-card-section>
 
@@ -150,13 +153,23 @@
               </q-btn>
             </div>
 
+            <!-- DRAG HINT -->
+            <div
+              v-if="enableWorkoutDrag"
+              class="text-caption text-grey q-mb-sm"
+            >
+              Einträge per Drag verschieben. Über die Tagesgrenze
+              hinausziehen, um den Tag zu wechseln.
+            </div>
+
             <!-- SCROLLABLE STATISTICS LIST -->
             <div class="statistics-scroll">
 
               <div
-                v-for="day in workoutStatisticsByDay"
+                v-for="day in workoutRawDays"
                 :key="day.date"
                 class="statistics-day"
+                :data-date="day.date"
               >
                 <!-- DATE -->
                 <div class="text-h6 q-mb-sm">
@@ -168,11 +181,16 @@
                   v-model="storeWorkoutStatistics.statistics[day.date]"
                   group="statistics"
                   class="statistics-list q-mb-lg"
+                  :class="{ 'statistics-list--empty': enableWorkoutDrag && !(storeWorkoutStatistics.statistics[day.date]?.length) }"
+                  :data-date="day.date"
                   :disabled="!enableWorkoutDrag"
+                  @start="event => onWorkoutDragStart(event, day.date)"
+                  @end="onWorkoutDragEnd"
                 >
                   <q-item
                     v-for="entry in storeWorkoutStatistics.statistics[day.date]"
                     :key="entry.id"
+                    :data-entry-id="entry.id"
                     dense
                     class="statistics-item"
                   >
@@ -277,7 +295,7 @@
 
               <!-- EMPTY STATE -->
               <div
-                v-if="workoutStatisticsByDay.length === 0"
+                v-if="!enableWorkoutDrag && workoutStatisticsByDay.length === 0"
                 class="text-grey"
               >
                 No workouts tracked yet.
@@ -351,7 +369,7 @@
               >
                 <div
                   v-for="entry in day.summary.entries"
-                  :key="`${day.date}-${entry.name}-${entry.category}`"
+                  :key="entry.id"
                   class="row items-center justify-between text-caption"
                 >
               <span>
@@ -492,6 +510,7 @@
                   :week="week"
                   :category-series="workoutChartCategorySeries"
                   :goal="workoutChartGoal"
+                  :period="workoutPeriod"
                 />
                 <q-separator class="q-mt-md"/>
               </div>
@@ -518,6 +537,7 @@
                   :week="week"
                   :category-series="workoutChartCategorySeries"
                   :goal="workoutChartGoal"
+                  :period="workoutPeriod"
                 />
                 <q-separator class="q-mt-md"/>
               </div>
@@ -557,20 +577,20 @@
             <q-tab
               name="week-bars"
               icon="mdi-chart-bar"
-              :label="compactTabs ? undefined : 'Wochenbalken'"
+              :label="compactTabs ? undefined : 'Balkendiagramm'"
             >
               <q-tooltip v-if="compactTabs">
-                Wochenbalken
+                Balkendiagramm
               </q-tooltip>
             </q-tab>
 
             <q-tab
               name="week-line"
               icon="mdi-chart-line"
-              :label="compactTabs ? undefined : 'Wochenverlauf'"
+              :label="compactTabs ? undefined : 'Liniendiagramm'"
             >
               <q-tooltip v-if="compactTabs">
-                Wochenverlauf
+                Liniendiagramm
               </q-tooltip>
             </q-tab>
           </q-tabs>
@@ -582,7 +602,10 @@
         <q-card-section class="row items-center justify-center" style="height: 60px">
           <DateNavigation
             v-model="selectedDate"
+            :period="todoNavigationPeriod"
+            :available-periods="todoChartPeriods"
             show-today
+            @update:period="todoPeriod = $event"
           />
         </q-card-section>
 
@@ -613,13 +636,23 @@
 
             </div>
 
+            <!-- DRAG HINT -->
+            <div
+              v-if="enableTodoDrag"
+              class="text-caption text-grey q-mb-sm"
+            >
+              Einträge per Drag verschieben. Über die Tagesgrenze
+              hinausziehen, um den Tag zu wechseln.
+            </div>
+
             <!-- SCROLLABLE TO-DO LIST -->
             <div class="statistics-scroll">
 
               <div
-                v-for="day in questStatisticsByDay"
+                v-for="day in todoRawDays"
                 :key="day.date"
                 class="statistics-day"
+                :data-date="day.date"
               >
 
                 <!-- DATE -->
@@ -632,11 +665,16 @@
                   v-model="storeQuestStatistics.statistics[day.date]"
                   group="quest-statistics"
                   class="statistics-list q-mb-lg"
+                  :class="{ 'statistics-list--empty': enableTodoDrag && !(storeQuestStatistics.statistics[day.date]?.length) }"
+                  :data-date="day.date"
                   :disabled="!enableTodoDrag"
+                  @start="event => onTodoDragStart(event, day.date)"
+                  @end="onTodoDragEnd"
                 >
                   <q-item
-                    v-for="entry in day.entries"
+                    v-for="entry in storeQuestStatistics.statistics[day.date]"
                     :key="entry.id"
+                    :data-entry-id="entry.id"
                     dense
                     class="statistics-item"
                   >
@@ -688,7 +726,7 @@
 
               <!-- EMPTY STATE -->
               <div
-                v-if="questStatisticsByDay.length === 0"
+                v-if="!enableTodoDrag && questStatisticsByDay.length === 0"
                 class="text-grey"
               >
                 No ToDos tracked yet.
@@ -704,15 +742,16 @@
         <template v-else-if="todoView === 'week-bars'">
           <q-card-section>
             <div
-              v-for="week in questStatisticsByWeek"
-              :key="week.startDate"
+              v-for="range in questChartWeeks"
+              :key="range.startDate"
               class="q-mb-lg"
             >
               <WeeklyBarChart
-                :week="week"
-                :summary="`Gesamt: ${formatTodoCount(week.totalTodos)}`"
+                :week="range"
+                :summary="`Gesamt: ${formatTodoCount(range.totalTodos)}`"
                 :format-value="formatTodoCount"
                 :goal="todoDailyGoal"
+                :period="todoPeriod"
                 integer-ticks
                 aria-label="Erledigte ToDos pro Tag"
               />
@@ -720,10 +759,10 @@
             </div>
 
             <div
-              v-if="questStatisticsByWeek.length === 0"
+              v-if="questChartWeeks.length === 0"
               class="text-grey"
             >
-              No ToDos tracked yet.
+              {{ questChartEmptyMessage }}
             </div>
           </q-card-section>
         </template>
@@ -733,15 +772,16 @@
         <template v-else-if="todoView === 'week-line'">
           <q-card-section>
             <div
-              v-for="week in questStatisticsByWeek"
-              :key="week.startDate"
+              v-for="range in questChartWeeks"
+              :key="range.startDate"
               class="q-mb-lg"
             >
               <WeeklyLineChart
-                :week="week"
-                :summary="`Gesamt: ${formatTodoCount(week.totalTodos)}`"
+                :week="range"
+                :summary="`Gesamt: ${formatTodoCount(range.totalTodos)}`"
                 :format-value="formatTodoCount"
                 :goal="todoDailyGoal"
+                :period="todoPeriod"
                 integer-ticks
                 aria-label="Erledigte ToDos pro Tag"
               />
@@ -749,10 +789,10 @@
             </div>
 
             <div
-              v-if="questStatisticsByWeek.length === 0"
+              v-if="questChartWeeks.length === 0"
               class="text-grey"
             >
-              No ToDos tracked yet.
+              {{ questChartEmptyMessage }}
             </div>
           </q-card-section>
         </template>
@@ -925,6 +965,7 @@ import {useStoreStatisticsUi} from '@/stores/storeStatisticsUi'
 import {useStoreStatisticsGoals} from '@/stores/storeStatisticsGoals'
 import {NUTRIENT_SERIES} from '@/stores/nutrition/nutritionDefinitions'
 import {getDateKeyRange, getLocalDateKey, getMonthEnd, getMonthStart} from "@/utils/dateUtils"
+import {formatChartDate, getChartDayLabel, getChartRangeLabel} from "@/utils/chartUtils"
 import {formatDuration} from "@/utils/timeUtils"
 
 import WrapperCard from "@/components/wrapper/WrapperCard.vue"
@@ -960,6 +1001,8 @@ const {
   todoView,
   workoutCategory,
   nutritionPeriod,
+  workoutPeriod,
+  todoPeriod,
   selectedDateKey
 } = storeToRefs(storeStatisticsUi)
 
@@ -970,6 +1013,36 @@ const NUTRITION_SERIES = NUTRIENT_SERIES
 // Zeiträume der Ernährungsstatistik. "year" bleibt vorerst reine
 // Picker-Navigation, damit die Wochenansicht unverändert bleibt.
 const NUTRITION_PERIODS = Object.freeze(['week', 'month'])
+
+// Zeiträume für die Chart-Ansichten von Workout und ToDo.
+const CHART_PERIODS = Object.freeze(['week', 'month'])
+
+const isWorkoutChartView = computed(() => (
+  workoutView.value === 'week-bars' ||
+  workoutView.value === 'week-line'
+))
+
+const isTodoChartView = computed(() => (
+  todoView.value === 'week-bars' ||
+  todoView.value === 'week-line'
+))
+
+// Außerhalb der Chart-Ansichten bleibt die Navigation wochenbasiert.
+const workoutNavigationPeriod = computed(() => (
+  isWorkoutChartView.value ? workoutPeriod.value : 'week'
+))
+
+const todoNavigationPeriod = computed(() => (
+  isTodoChartView.value ? todoPeriod.value : 'week'
+))
+
+const workoutChartPeriods = computed(() => (
+  isWorkoutChartView.value ? CHART_PERIODS : []
+))
+
+const todoChartPeriods = computed(() => (
+  isTodoChartView.value ? CHART_PERIODS : []
+))
 
 const goalsDialogVisible = ref(false)
 
@@ -1034,6 +1107,8 @@ watch(
     todoView,
     workoutCategory,
     nutritionPeriod,
+    workoutPeriod,
+    todoPeriod,
     selectedDateKey
   ],
   () => storeStatisticsUi.saveStore()
@@ -1066,22 +1141,43 @@ const selectedWeekEnd = computed(() => {
   return getLocalDateKey(date)
 })
 
+// Kalendermonat des ausgewählten Datums (für die Monats-Charts).
+const selectedMonthStart = computed(() => (
+  getLocalDateKey(getMonthStart(selectedDate.value))
+))
+
+const selectedMonthEnd = computed(() => (
+  getLocalDateKey(getMonthEnd(selectedDate.value))
+))
+
+/**
+ * Liefert den Zeitraum passend zum Ansichtsmodus. Tages- und
+ * Wochenlisten bleiben unabhängig davon wochenbasiert.
+ */
+function getSelectedRange(period) {
+  return period === 'month'
+    ? {
+        startDate: selectedMonthStart.value,
+        endDate: selectedMonthEnd.value
+      }
+    : {
+        startDate: selectedWeekStart.value,
+        endDate: selectedWeekEnd.value
+      }
+}
+
 // Zeitraum der Ernährungsstatistik: Woche (Mo–So) oder Kalendermonat.
-const nutritionRangeStart = computed(() => {
-  if (nutritionPeriod.value === 'month') {
-    return getLocalDateKey(getMonthStart(selectedDate.value))
-  }
+const nutritionRangeStart = computed(() => (
+  nutritionPeriod.value === 'month'
+    ? selectedMonthStart.value
+    : selectedWeekStart.value
+))
 
-  return selectedWeekStart.value
-})
-
-const nutritionRangeEnd = computed(() => {
-  if (nutritionPeriod.value === 'month') {
-    return getLocalDateKey(getMonthEnd(selectedDate.value))
-  }
-
-  return selectedWeekEnd.value
-})
+const nutritionRangeEnd = computed(() => (
+  nutritionPeriod.value === 'month'
+    ? selectedMonthEnd.value
+    : selectedWeekEnd.value
+))
 
 const expandedDays = ref({})
 
@@ -1092,11 +1188,20 @@ const addEntryDate = ref(null)
 const enableWorkoutDrag = ref(false)
 const enableTodoDrag = ref(false)
 
-const workoutStatisticsByDay = computed(() => {
-  return Object.entries(storeWorkoutStatistics.statistics)
-  .filter(([date]) =>
-    date >= selectedWeekStart.value &&
-    date <= selectedWeekEnd.value
+// Ab dieser Distanz außerhalb der Tagesliste gilt ein Drag als
+// "Tag wechseln" (darunter bleibt es ein Einsortieren im selben Tag).
+const DAY_DRAG_THRESHOLD = 64
+const workoutDragSource = ref(null)
+const todoDragSource = ref(null)
+
+/**
+ * Tage der aktuellen Woche mit Einträgen, absteigend sortiert.
+ */
+function getDaysWithEntries(statistics) {
+  return Object.entries(statistics)
+  .filter(([date, entries]) =>
+    isDateInSelectedWeek(date) &&
+    entries.length > 0
   )
   .sort(([dateA], [dateB]) =>
     dateB.localeCompare(dateA)
@@ -1104,17 +1209,50 @@ const workoutStatisticsByDay = computed(() => {
   .map(([date, entries]) => ({
     date,
     label: getDateLabel(date),
-    entries,
-    summary: storeWorkoutStatistics.getDailySummary(date)
+    entries
   }))
-})
+}
+
+const workoutStatisticsByDay = computed(() => (
+  getDaysWithEntries(storeWorkoutStatistics.statistics).map(day => ({
+    ...day,
+    summary: storeWorkoutStatistics.getDailySummary(day.date)
+  }))
+))
+
+/**
+ * Im Bearbeitungsmodus werden alle sieben Tage gerendert – auch leere.
+ * So ist jeder Tag ein großes Drop-Ziel. Die Reihenfolge bleibt
+ * absteigend (heute oben, gestern darunter).
+ */
+function buildRawDragDays(enabled) {
+  if (!enabled) {
+    return null
+  }
+
+  return getDateKeyRange(
+    selectedWeekStart.value,
+    selectedWeekEnd.value
+  )
+  .reverse()
+  .map(date => ({
+    date,
+    label: getDateLabel(date)
+  }))
+}
+
+const workoutRawDays = computed(() => (
+  buildRawDragDays(enableWorkoutDrag.value) ??
+  workoutStatisticsByDay.value
+))
 
 const workoutStatisticsByWeek = computed(() => {
-  const hasEntries = Object.keys(
+  const hasEntries = Object.entries(
     storeWorkoutStatistics.statistics
-  ).some(date =>
+  ).some(([date, entries]) =>
     date >= selectedWeekStart.value &&
-    date <= selectedWeekEnd.value
+    date <= selectedWeekEnd.value &&
+    entries.length > 0
   )
 
   if (!hasEntries) {
@@ -1178,32 +1316,48 @@ const workoutChartGoal = computed(() => {
   return null
 })
 
-const workoutChartWeeks = computed(() => (
-  workoutStatisticsByWeek.value
-    .map(week => {
-      if (
-        workoutCategory.value === WORKOUT_ALL_CATEGORIES ||
-        workoutCategory.value === WORKOUT_SPLIT_CATEGORIES
-      ) {
-        return week
-      }
+/**
+ * Datenbasis der Workout-Charts: eine Woche oder der ganze Kalendermonat.
+ * Beide werden als lückenlose Tagesreihe geliefert.
+ */
+const workoutChartRange = computed(() => {
+  if (workoutPeriod.value !== 'month') {
+    return workoutStatisticsByWeek.value[0] ?? null
+  }
 
-      const days = week.days.map(day => ({
-        ...day,
-        totalDuration: day.categories?.[workoutCategory.value] ?? 0
-      }))
+  const { startDate, endDate } = getSelectedRange('month')
 
-      return {
-        ...week,
-        totalDuration: days.reduce(
-          (total, day) => total + day.totalDuration,
-          0
-        ),
-        days
-      }
-    })
-    .filter(week => week.totalDuration > 0)
-))
+  return storeWorkoutStatistics.getRangeSummary(startDate, endDate)
+})
+
+const workoutChartWeeks = computed(() => {
+  const range = workoutChartRange.value
+
+  if (!range) {
+    return []
+  }
+
+  if (
+    workoutCategory.value === WORKOUT_ALL_CATEGORIES ||
+    workoutCategory.value === WORKOUT_SPLIT_CATEGORIES
+  ) {
+    return range.totalDuration > 0 ? [range] : []
+  }
+
+  const days = range.days.map(day => ({
+    ...day,
+    totalDuration: day.categories?.[workoutCategory.value] ?? 0
+  }))
+
+  const totalDuration = days.reduce(
+    (total, day) => total + day.totalDuration,
+    0
+  )
+
+  return totalDuration > 0
+    ? [{ ...range, totalDuration, days }]
+    : []
+})
 
 const workoutChartCategorySeries = computed(() => {
   if (workoutCategory.value !== WORKOUT_SPLIT_CATEGORIES) {
@@ -1211,14 +1365,13 @@ const workoutChartCategorySeries = computed(() => {
   }
 
   const categoriesWithData = new Set()
+  const range = workoutChartRange.value
 
-  workoutStatisticsByWeek.value.forEach(week => {
-    week.days.forEach(day => {
-      Object.entries(day.categories ?? {}).forEach(([category, duration]) => {
-        if ((Number(duration) || 0) > 0) {
-          categoriesWithData.add(category)
-        }
-      })
+  range?.days.forEach(day => {
+    Object.entries(day.categories ?? {}).forEach(([category, duration]) => {
+      if ((Number(duration) || 0) > 0) {
+        categoriesWithData.add(category)
+      }
     })
   })
 
@@ -1236,67 +1389,83 @@ const workoutChartHasData = computed(() =>
 )
 
 const workoutChartEmptyMessage = computed(() => {
+  const isMonth = workoutPeriod.value === 'month'
+
   if (workoutCategory.value === WORKOUT_ALL_CATEGORIES) {
-    return 'No workouts tracked yet.'
+    return isMonth
+      ? 'Keine Workouts in diesem Monat.'
+      : 'No workouts tracked yet.'
   }
 
   if (workoutCategory.value === WORKOUT_SPLIT_CATEGORIES) {
-    return 'Keine Workouts in dieser Woche.'
+    return isMonth
+      ? 'Keine Workouts in diesem Monat.'
+      : 'Keine Workouts in dieser Woche.'
   }
 
-  return 'Keine Workouts in dieser Kategorie.'
+  return isMonth
+    ? 'Keine Workouts in dieser Kategorie in diesem Monat.'
+    : 'Keine Workouts in dieser Kategorie.'
 })
 
-const questStatisticsByDay = computed(() => {
-  return Object.entries(storeQuestStatistics.statistics)
-  .filter(([date]) =>
-    date >= selectedWeekStart.value &&
-    date <= selectedWeekEnd.value
-  )
-  .sort(([dateA], [dateB]) =>
-    dateB.localeCompare(dateA)
-  )
-  .map(([date, entries]) => ({
-    date,
-    label: getDateLabel(date),
-    entries
-  }))
-})
+const questStatisticsByDay = computed(() => (
+  getDaysWithEntries(storeQuestStatistics.statistics)
+))
 
-const questStatisticsByWeek = computed(() => {
-  const hasEntries = Object.keys(
-    storeQuestStatistics.statistics
-  ).some(date =>
-    date >= selectedWeekStart.value &&
-    date <= selectedWeekEnd.value
-  )
+/**
+ * Im Bearbeitungsmodus werden – wie bei den Workout-Rohdaten – alle
+ * sieben Tage der Woche als Drop-Ziele gerendert.
+ */
+const todoRawDays = computed(() => (
+  buildRawDragDays(enableTodoDrag.value) ??
+  questStatisticsByDay.value
+))
 
-  if (!hasEntries) {
-    return []
-  }
-
-  const days = getDateKeyRange(
-    selectedWeekStart.value,
-    selectedWeekEnd.value
-  ).map(date => ({
+/**
+ * ToDo-Tagesreihe für einen beliebigen Zeitraum (Woche oder Monat).
+ */
+function buildQuestRange(startDate, endDate) {
+  const days = getDateKeyRange(startDate, endDate).map(date => ({
     date,
     value: storeQuestStatistics.statistics[date]?.length ?? 0
   }))
 
-  return [{
-    startDate: selectedWeekStart.value,
-    endDate: selectedWeekEnd.value,
+  return {
+    startDate,
+    endDate,
     totalTodos: days.reduce(
       (total, day) => total + day.value,
       0
     ),
     days
-  }]
+  }
+}
+
+const questChartRange = computed(() => {
+  const { startDate, endDate } = getSelectedRange(todoPeriod.value)
+
+  return buildQuestRange(startDate, endDate)
 })
+
+const questChartWeeks = computed(() => (
+  questChartRange.value.totalTodos > 0
+    ? [questChartRange.value]
+    : []
+))
+
+const questChartEmptyMessage = computed(() => (
+  todoPeriod.value === 'month'
+    ? 'Keine ToDos in diesem Monat.'
+    : 'No ToDos tracked yet.'
+))
 
 watch(
   () => storeWorkoutStatistics.statistics,
   () => {
+    if (enableWorkoutDrag.value) {
+      ensureWorkoutDragDays()
+    }
+
     storeWorkoutStatistics.saveStore()
   },
   {
@@ -1304,9 +1473,63 @@ watch(
   }
 )
 
+// Bearbeitungsmodus: alle Tage der Woche als Drop-Ziele bereitstellen
+// bzw. leere Tages-Arrays beim Verlassen wieder aufräumen.
+watch(enableWorkoutDrag, enabled => {
+  if (enabled) {
+    ensureWorkoutDragDays()
+  } else {
+    cleanupEmptyWorkoutDays()
+  }
+})
+
+watch(selectedWeekStart, () => {
+  if (enableWorkoutDrag.value) {
+    cleanupEmptyWorkoutDays()
+    ensureWorkoutDragDays()
+  }
+
+  if (enableTodoDrag.value) {
+    cleanupEmptyTodoDays()
+    ensureTodoDragDays()
+  }
+})
+
+// Beim Verlassen der Rohdaten-Ansicht den Bearbeitungsmodus beenden,
+// damit keine leeren Tages-Arrays zurückbleiben.
+watch([activeTab, workoutView], ([tab, view]) => {
+  if (
+    enableWorkoutDrag.value &&
+    (tab !== 'workout' || view !== 'raw')
+  ) {
+    enableWorkoutDrag.value = false
+  }
+})
+
+watch(enableTodoDrag, enabled => {
+  if (enabled) {
+    ensureTodoDragDays()
+  } else {
+    cleanupEmptyTodoDays()
+  }
+})
+
+watch([activeTab, todoView], ([tab, view]) => {
+  if (
+    enableTodoDrag.value &&
+    (tab !== 'todo' || view !== 'raw')
+  ) {
+    enableTodoDrag.value = false
+  }
+})
+
 watch(
   () => storeQuestStatistics.statistics,
   () => {
+    if (enableTodoDrag.value) {
+      ensureTodoDragDays()
+    }
+
     storeQuestStatistics.saveStore()
   },
   {
@@ -1322,19 +1545,13 @@ watch(
  * kurze Datumsangaben.
  */
 const nutritionChartDays = computed(() => (
-  nutritionDays.value.map(day => (
-    nutritionPeriod.value === 'month'
-      ? {
-          ...day,
-          label: getDayOfMonthLabel(day.date),
-          listLabel: formatShortDate(day.date)
-        }
-      : {
-          ...day,
-          label: getShortDayLabel(day.date),
-          listLabel: getShortDayLabel(day.date)
-        }
-  ))
+  nutritionDays.value.map(day => ({
+    ...day,
+    label: getChartDayLabel(day.date, nutritionPeriod.value),
+    listLabel: nutritionPeriod.value === 'month'
+      ? formatChartDate(day.date)
+      : getChartDayLabel(day.date, 'week')
+  }))
 ))
 
 /**
@@ -1368,19 +1585,13 @@ const nutritionAverage = computed(() => {
   )
 })
 
-const nutritionRangeLabel = computed(() => {
-  if (nutritionPeriod.value === 'month') {
-    return selectedDate.value.toLocaleDateString('de-DE', {
-      month: 'long',
-      year: 'numeric'
-    })
-  }
-
-  const start = formatShortDate(nutritionRangeStart.value)
-  const end = formatShortDate(nutritionRangeEnd.value)
-
-  return `${start} – ${end}`
-})
+const nutritionRangeLabel = computed(() => (
+  getChartRangeLabel(
+    nutritionRangeStart.value,
+    nutritionRangeEnd.value,
+    nutritionPeriod.value
+  )
+))
 
 /**
  * Lädt die Tageswerte des gewählten Zeitraums aus dem Store.
@@ -1439,6 +1650,201 @@ function increaseCount(date, entryId) {
   )
 }
 
+/**
+ * Stellt sicher, dass jeder Tag der aktuellen Woche ein Array hat.
+ * Nur so können leere Tage im Bearbeitungsmodus als Drop-Ziel dienen.
+ */
+function ensureDragDays(statistics) {
+  for (
+    const date
+    of getDateKeyRange(selectedWeekStart.value, selectedWeekEnd.value)
+  ) {
+    if (!Array.isArray(statistics[date])) {
+      statistics[date] = []
+    }
+  }
+}
+
+/**
+ * Entfernt leere Tages-Arrays, damit sie nicht dauerhaft gespeichert
+ * oder synchronisiert werden.
+ */
+function cleanupEmptyDays(statistics) {
+  for (const [date, entries] of Object.entries(statistics)) {
+    if (Array.isArray(entries) && entries.length === 0) {
+      delete statistics[date]
+    }
+  }
+}
+
+function ensureWorkoutDragDays() {
+  ensureDragDays(storeWorkoutStatistics.statistics)
+}
+
+function cleanupEmptyWorkoutDays() {
+  cleanupEmptyDays(storeWorkoutStatistics.statistics)
+}
+
+function ensureTodoDragDays() {
+  ensureDragDays(storeQuestStatistics.statistics)
+}
+
+function cleanupEmptyTodoDays() {
+  cleanupEmptyDays(storeQuestStatistics.statistics)
+}
+
+function createDragStartHandler(sourceRef) {
+  return (event, date) => {
+    sourceRef.value = {
+      date,
+      rect: event?.from?.getBoundingClientRect?.() ?? null
+    }
+  }
+}
+
+/**
+ * Gemeinsame Drag-Auswertung: Cross-Day-Drops hat VueDraggable bereits
+ * erledigt. Bleibt der Drop im selben Tag, prüfen wir die Distanz zur
+ * Tagesliste. Erst ab DAY_DRAG_THRESHOLD wird daraus ein Tageswechsel.
+ */
+function createDragEndHandler(sourceRef, statisticsStore) {
+  return event => {
+    const source = sourceRef.value
+    sourceRef.value = null
+
+    if (!source) {
+      return
+    }
+
+    const entryId = getDraggedEntryId(
+      event,
+      statisticsStore.statistics[source.date] ?? []
+    )
+
+    if (!entryId) {
+      return
+    }
+
+    // Bereits in einen anderen Tag gezogen: nur Änderungsstempel setzen.
+    if (event.from !== event.to) {
+      const targetDate = getDayDateFromElement(event.to)
+
+      if (targetDate) {
+        statisticsStore.touchEntry(targetDate, entryId)
+      }
+
+      return
+    }
+
+    const target = resolveSameDayDragTarget(event, source)
+
+    if (!target || !isDateInSelectedWeek(target.date)) {
+      return
+    }
+
+    statisticsStore.moveEntry(
+      source.date,
+      entryId,
+      target.date,
+      target.position
+    )
+  }
+}
+
+const onWorkoutDragStart = createDragStartHandler(workoutDragSource)
+const onWorkoutDragEnd = createDragEndHandler(
+  workoutDragSource,
+  storeWorkoutStatistics
+)
+
+const onTodoDragStart = createDragStartHandler(todoDragSource)
+const onTodoDragEnd = createDragEndHandler(
+  todoDragSource,
+  storeQuestStatistics
+)
+
+function resolveSameDayDragTarget(event, source) {
+  const pointerY = getPointerClientY(event.originalEvent)
+
+  if (!Number.isFinite(pointerY) || !source.rect) {
+    return null
+  }
+
+  // Unterhalb der Liste = älterer Tag (in der Anzeige darunter).
+  if (pointerY > source.rect.bottom + DAY_DRAG_THRESHOLD) {
+    return {
+      date: shiftDateKey(source.date, -1),
+      position: 'end'
+    }
+  }
+
+  // Oberhalb der Liste = neuerer Tag (in der Anzeige darüber).
+  if (pointerY < source.rect.top - DAY_DRAG_THRESHOLD) {
+    return {
+      date: shiftDateKey(source.date, 1),
+      position: 'start'
+    }
+  }
+
+  return null
+}
+
+function getDraggedEntryId(event, entries) {
+  const datasetId = event?.item?.dataset?.entryId
+
+  if (datasetId) {
+    return datasetId
+  }
+
+  const index = event?.newDraggableIndex
+
+  return index != null
+    ? entries[index]?.id ?? null
+    : null
+}
+
+function getDayDateFromElement(element) {
+  if (!element) {
+    return null
+  }
+
+  if (element.dataset?.date) {
+    return element.dataset.date
+  }
+
+  return element.closest?.('.statistics-day')?.dataset?.date ?? null
+}
+
+function getPointerClientY(event) {
+  if (!event) {
+    return null
+  }
+
+  if (typeof event.clientY === 'number') {
+    return event.clientY
+  }
+
+  const touch = event.changedTouches?.[0] ?? event.touches?.[0]
+
+  return typeof touch?.clientY === 'number'
+    ? touch.clientY
+    : null
+}
+
+function shiftDateKey(dateKey, amount) {
+  const date = new Date(`${dateKey}T12:00:00`)
+  date.setDate(date.getDate() + amount)
+
+  return getLocalDateKey(date)
+}
+
+function isDateInSelectedWeek(dateKey) {
+  return (
+    dateKey >= selectedWeekStart.value &&
+    dateKey <= selectedWeekEnd.value
+  )
+}
+
 function addTextEntry() {
   const text = newEntryText.value.trim()
 
@@ -1481,7 +1887,8 @@ function toggleDayDetails(date) {
 // endregion
 
 // region HELPER FUNCTIONS
-function getDateLabel(date) {  const today = getLocalDateKey()
+function getDateLabel(date) {
+  const today = getLocalDateKey()
   const yesterday = getLocalDateKey(
     new Date(Date.now() - 24 * 60 * 60 * 1000)
   )
@@ -1497,32 +1904,6 @@ function getDateLabel(date) {  const today = getLocalDateKey()
   const [year, month, day] = date.split('-')
 
   return `${day}.${month}.${year}`
-}
-
-/**
- * Kurzes Tageslabel für die Chart-Achse (z. B. "Mo").
- */
-function getShortDayLabel(date) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString('de-DE', {
-    weekday: 'short'
-  }).replace('.', '')
-}
-
-/**
- * Tagesnummer für die Monats-Achse (z. B. "27").
- */
-function getDayOfMonthLabel(date) {
-  return String(new Date(`${date}T12:00:00`).getDate())
-}
-
-/**
- * Kurzes Datum (z. B. "27.10.") für Zeitraum-Überschriften.
- */
-function formatShortDate(date) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString('de-DE', {
-    day: '2-digit',
-    month: '2-digit'
-  })
 }
 
 const nutritionNumberFormatter = new Intl.NumberFormat('de-DE', {
@@ -1563,7 +1944,9 @@ function getVideoInfo(entry) {
   // als Fallback für Altdaten.
   if (entry.type !== 'video' && entry.type !== 'skill') {
     return null
-  }  // Die Statistikdaten sind die primäre Quelle.
+  }
+
+  // Die Statistikdaten sind die primäre Quelle.
   // Die Library dient nur als Fallback für alte Einträge.
   const libraryVideo = storeVideoLibrary.videos.find(
     video => video.id === entry.videoId
@@ -1605,15 +1988,8 @@ function getWeekLabel(date) {
 }
 
 function formatDateRange(startDate, endDate) {
-  const [, startMonth, startDay] =
-    startDate.split('-')
-
-  const [, endMonth, endDay] =
-    endDate.split('-')
-
-  if (startMonth === endMonth) {
-    return `${startDay}.${startMonth}. – ${endDay}.${endMonth}.`
-  }
+  const [, startMonth, startDay] = startDate.split('-')
+  const [, endMonth, endDay] = endDate.split('-')
 
   return `${startDay}.${startMonth}. – ${endDay}.${endMonth}.`
 }
@@ -1647,6 +2023,21 @@ function getWeekdayLabel(date) {
 
   .body--dark & {
     border-color: rgba(255, 255, 255, 0.28);
+  }
+}
+
+/* Leerer Tag im Bearbeitungsmodus: große, sichtbare Drop-Fläche. */
+.statistics-list--empty {
+  min-height: 72px;
+  border-style: dashed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &::after {
+    content: 'Eintrag hier ablegen';
+    font-size: 0.75rem;
+    opacity: 0.45;
   }
 }
 

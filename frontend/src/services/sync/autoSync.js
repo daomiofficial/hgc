@@ -159,6 +159,7 @@ async function runOnce({keepalive = false} = {}) {
       revised: result.revised,
       revisedKeys: result.revisedKeys,
       merged: result.merged.length,
+      failures: result.failures.length,
       needsAttention: result.needsAttention
     })
 
