@@ -71,6 +71,14 @@ import {mergeStoreData, deepEqual} from '@/services/sync/mergeService'
 // angehoben, sondern einmalig von der globalen Daten-Migration
 // (migration/versions/v1-to-v2.js) beim Laden über den storageService.
 // Der Sync bekommt dadurch nie Daten in einem alten Store-Schema.
+//
+// Bewusst NICHT in dieser Liste: der Config-Store (STORAGE_KEYS.config).
+// Er enthält gerätespezifische Darstellung – "Header beim Scrollen
+// ausblenden" (revealLayoutHeader), Dark Mode und die Akzentfarbe.
+// Diese Einstellungen gelten pro Gerät und sollen nicht zwischen Handy
+// und PC hin- und herwandern. Wer den Store später doch anschließt,
+// muss revealLayoutHeader (und ggf. weitere Felder) ausnehmen – das
+// aktuelle omitField kann nur EIN Feld pro Store.
 const SYNC_STORES = [
   {
     key: STORAGE_KEYS.workoutStatistics,

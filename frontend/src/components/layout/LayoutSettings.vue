@@ -58,6 +58,21 @@
               </q-item-section>
             </q-item>
 
+            <!-- SETTING: DARK MODE (nur mobil – am Desktop sitzt der Toggle im Header) -->
+            <q-item
+              v-if="$q.screen.lt.sm"
+              dense
+              class="layout-settings__option"
+            >
+              <q-item-section>
+                Dark Mode
+              </q-item-section>
+
+              <q-item-section side>
+                <ToggleDarkMode/>
+              </q-item-section>
+            </q-item>
+
             <!-- SETTING: DARK MODE -->
             <q-item-label
               header
@@ -801,6 +816,7 @@ import {
 import {autoSync} from '@/services/sync/autoSync'
 
 import ColorInputField from "@/components/general/ColorInputField.vue";
+import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 
 // region VARIABLES
 

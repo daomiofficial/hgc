@@ -6,10 +6,11 @@
       `skill-tree--${skillTreeSettingsStore.design}`,
       {
         'skill-tree--selection-mode': isSelectionMode,
-        'skill-tree--space-panning': isSpacePanning
+        'skill-tree--space-panning': isSpacePanning,
+        'skill-tree--uniform-node-size': isUniformNodeSizeTree
       }
     ]"
-    @pointerdown="handleVueFlowPointerDown"
+    :style="uniformNodeSizeStyle"
     @pointerup="handleVueFlowPointerUp"
     @pointercancel="handleVueFlowPointerCancel"
     @pointermove.passive="handleEdgeHover"
@@ -192,7 +193,7 @@
       <template v-if="isEditMode">
         <!-- AUSWAHLMODUS: Links-Drag zieht eine Auswahlbox -->
         <q-btn
-          class="skill-tree-toolbar__icon-btn"
+          class="skill-tree-toolbar__icon-btn skill-tree-toolbar__desktop-edit"
           :class="{'skill-tree-toolbar__icon-btn--active': isSelectionMode}"
           icon="mdi-selection"
           dense
@@ -210,7 +211,7 @@
 
         <!-- + SKILL BUTTON -->
         <q-btn
-          class="skill-tree-toolbar__action"
+          class="skill-tree-toolbar__action skill-tree-toolbar__desktop-edit"
           dense
           flat
           no-caps
@@ -232,7 +233,7 @@
         <!-- + SKILL EINFÜGEN (nur wenn etwas kopiert wurde) -->
         <q-btn
           v-if="hasSkillClipboard"
-          class="skill-tree-toolbar__action"
+          class="skill-tree-toolbar__action skill-tree-toolbar__desktop-edit"
           dense
           flat
           no-caps
@@ -253,7 +254,7 @@
 
         <!-- LAYOUT -->
         <q-btn
-          class="skill-tree-toolbar__action"
+          class="skill-tree-toolbar__action skill-tree-toolbar__desktop-edit"
           dense
           flat
           no-caps
@@ -270,7 +271,123 @@
 
           <q-tooltip>Skilltree automatisch layouten</q-tooltip>
         </q-btn>
+
       </template>
+
+      <!-- MOBIL: Die Toolbar-Aktionen in einem Menü bündeln, damit die
+           Leiste auf schmalen Screens nicht überläuft. Vollbild ist auch
+           außerhalb des Edit-Modus verfügbar. -->
+      <q-btn
+        class="skill-tree-toolbar__icon-btn skill-tree-toolbar__mobile-menu"
+        icon="mdi-dots-horizontal"
+        dense
+        flat
+        aria-label="Weitere Optionen"
+      >
+        <q-menu
+          anchor="bottom right"
+          self="top right"
+        >
+          <q-list dense style="min-width: 220px">
+            <template v-if="isEditMode">
+              <q-item
+                clickable
+                v-close-popup
+                @click="isSelectionMode = !isSelectionMode"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="mdi-selection"
+                    size="18px"
+                  />
+                </q-item-section>
+
+                <q-item-section>Auswahlmodus</q-item-section>
+
+                <q-item-section
+                  v-if="isSelectionMode"
+                  side
+                >
+                  <q-icon
+                    name="check"
+                    size="16px"
+                  />
+                </q-item-section>
+              </q-item>
+
+              <q-separator/>
+
+              <q-item
+                clickable
+                v-close-popup
+                @click="addSkill"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="add"
+                    size="18px"
+                  />
+                </q-item-section>
+
+                <q-item-section>Neuer Skill</q-item-section>
+              </q-item>
+
+              <q-item
+                v-if="hasSkillClipboard"
+                clickable
+                v-close-popup
+                @click="pasteSkill"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="mdi-content-paste"
+                    size="18px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  „{{ skillClipboardLabel }}“ einfügen
+                </q-item-section>
+              </q-item>
+
+              <q-item
+                clickable
+                v-close-popup
+                @click="showLayoutConfirm = true"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="auto_awesome"
+                    size="18px"
+                  />
+                </q-item-section>
+
+                <q-item-section>Layout</q-item-section>
+              </q-item>
+
+              <q-separator v-if="AppFullscreen.isCapable"/>
+            </template>
+
+            <q-item
+              v-if="AppFullscreen.isCapable"
+              clickable
+              v-close-popup
+              @click="toggleFullscreen"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  :name="isFullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                {{ isFullscreen ? 'Vollbild beenden' : 'Vollbild' }}
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
 
       <!-- SETTINGS -->
       <div class="skill-tree-settings">
@@ -384,6 +501,66 @@
           </label>
         </div>
       </div>
+
+      <!-- HEADER- & SEITEN-MENÜ
+           Nur sichtbar, wenn der Header ausgeblendet ist. Auf dem Canvas gibt
+           es kein Scrollen, also braucht es hier einen direkten Zugang. -->
+      <q-btn
+        v-if="!layoutHeaderStore.headerVisible"
+        class="skill-tree-toolbar__icon-btn"
+        icon="mdi-dots-vertical"
+        dense
+        flat
+        aria-label="Header anzeigen und Seite wechseln"
+      >
+        <q-tooltip>Header anzeigen / Seite wechseln</q-tooltip>
+
+        <q-menu
+          anchor="bottom right"
+          self="top right"
+        >
+          <q-list dense style="min-width: 260px">
+            <q-item
+              clickable
+              v-close-popup
+              @click="layoutHeaderStore.revealHeader()"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-chevron-down"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>Header anzeigen</q-item-section>
+            </q-item>
+
+            <q-item
+              v-if="AppFullscreen.isCapable"
+              clickable
+              v-close-popup
+              @click="toggleFullscreen"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  :name="isFullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                {{ isFullscreen ? 'Vollbild beenden' : 'Vollbild' }}
+              </q-item-section>
+            </q-item>
+
+            <q-separator/>
+
+            <div class="q-px-md q-py-sm">
+              <ToolSwitcherSelect class="full-width"/>
+            </div>
+          </q-list>
+        </q-menu>
+      </q-btn>
     </div>
 
     <!-- VERBINDUNGS-BUBBLE -->
@@ -1411,7 +1588,8 @@ import {readImageFileAsDataUrl} from '@/utils/imageUtils'
 import {getLocalDateKey} from '@/utils/dateUtils'
 import {videoCategories} from '@/data/workout/videoCategories'
 import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
-import {Notify} from 'quasar'
+import ToolSwitcherSelect from '@/components/layout/ToolSwitcherSelect.vue'
+import {AppFullscreen, Notify} from 'quasar'
 // endregion
 
 // region VARIABLES
@@ -1430,6 +1608,14 @@ const activeSkillTreeId = computed({
     skillTreeSettingsStore.activeSkillTreeId = value
   }
 })
+
+// Bäume, in denen alle Skill-Nodes dieselbe Größe wie ihr Root-Node
+// haben (Tree-ID → Root-Node-ID). Die Maße werden zur Laufzeit vom
+// Root-Node gemessen, damit sie zu Design/Cover-Layout passen.
+const uniformNodeSizeRoots = {
+  strength: 'dumbells',
+  breathwork: 'box-breathing'
+}
 
 const seedSkillTrees = {
   energysources: {
@@ -1624,6 +1810,15 @@ const isEditMode = ref(false)
 // zieht eine Auswahlbox.
 const isSelectionMode = ref(false)
 
+// Vollbild im mobilen Toolbar-Menü (gleiche Funktion wie im Header-Menü).
+const isFullscreen = computed(() => AppFullscreen.isActive)
+
+function toggleFullscreen() {
+  AppFullscreen.toggle().catch(() => {
+    // Browser hat die Anfrage abgelehnt (z. B. kein User-Gesture-Kontext).
+  })
+}
+
 // Leertaste schaltet im Auswahlmodus temporär auf Pannen um. Nötig, weil
 // Vue Flow bei aktivierter Auswahl (`panOnDrag=false`) kein Links-Pan mehr
 // erlaubt; während Space wird deshalb auf `panOnDrag=true` umgeschaltet.
@@ -1711,7 +1906,6 @@ const vueFlow = ref(null)
 const {getViewport, setViewport, onNodesInitialized, updateNodeInternals, getSelectedNodes, removeSelectedNodes} = useVueFlow()
 
 const isVueFlowPanning = ref(false)
-const isVueFlowBackgroundClickPaused = ref(false)
 
 // Zoom (Wheel/Trackpad-Pinch) läuft nicht immer über zuverlässige
 // move-start/move-end-Events. Deshalb ein kurzer Debounce: solange
@@ -1726,9 +1920,6 @@ let pendingExternalTreeReload = false
 const isVueFlowInteracting = computed(
   () => isVueFlowPanning.value || isVueFlowZooming.value
 )
-
-let vueFlowPointerDownPos = null
-let vueFlowPointerDownTime = 0
 
 // VIRTUELLES SCROLLEN (Header-Auto-Hide)
 //
@@ -1764,6 +1955,30 @@ const DEFAULT_NODE_SIZE = {
   width: 200,
   height: 150
 }
+
+// Einheitliche Node-Größe: Maße kommen vom Root-Node des aktiven Trees.
+const isUniformNodeSizeTree = computed(
+  () => Boolean(uniformNodeSizeRoots[activeSkillTreeId.value])
+)
+
+const uniformNodeSizeStyle = computed(() => {
+  const rootId = uniformNodeSizeRoots[activeSkillTreeId.value]
+
+  if (!rootId) {
+    return null
+  }
+
+  const size = nodeDimensions.value[rootId]
+
+  if (!size) {
+    return null
+  }
+
+  return {
+    '--skill-node-uniform-width': `${size.width}px`,
+    '--skill-node-uniform-height': `${size.height}px`
+  }
+})
 
 // Maximale Mastery eines Skills (= 100 %). Ab hier wird ein aktiver Skill
 // automatisch gemeistert.
@@ -2115,16 +2330,8 @@ watch(isSelectionMode, enabled => {
   }
 })
 
-// Klick-Pause ist bewusst eine eigene Klasse: Sie darf nicht mit dem
-// Pan-Status vermischt werden, sonst bleibt sie hängen, wenn Vue Flow bei
-// einem Klick ohne Bewegung kein move-end auslöst.
-watch(isVueFlowBackgroundClickPaused, (paused) => {
-  document.documentElement.classList.toggle('is-stars-click-paused', paused)
-}, { immediate: true })
-
 onUnmounted(() => {
   document.documentElement.classList.remove('is-vueflow-interacting')
-  document.documentElement.classList.remove('is-stars-click-paused')
   clearTimeout(zoomInteractionTimer)
   setNodeAnimationsPaused(false)
 
@@ -2260,20 +2467,6 @@ function startZoomInteraction() {
   }, 160)
 }
 
-function isVueFlowPaneTarget(event) {
-  const target = event.target
-
-  if (!(target instanceof Element)) {
-    return false
-  }
-
-  // Nur der freie Canvas zählt: keine Nodes, Toolbar oder Detail-Panel.
-  return Boolean(target.closest('.vue-flow')) &&
-    !target.closest('.vue-flow__node') &&
-    !target.closest('.vue-flow__controls') &&
-    !target.closest('.vue-flow__minimap')
-}
-
 /*
  * Header-Auto-Hide auf der Canvas.
  *
@@ -2375,52 +2568,18 @@ function handleVueFlowMoveEnd() {
   resetVirtualScroll()
 }
 
-function handleVueFlowPointerDown(event) {
-  if (event.button !== 0 || !isVueFlowPaneTarget(event)) {
-    return
-  }
-
-  vueFlowPointerDownPos = { x: event.clientX, y: event.clientY }
-  vueFlowPointerDownTime = Date.now()
-}
-
-function clearVueFlowPointerDown() {
-  vueFlowPointerDownPos = null
-  vueFlowPointerDownTime = 0
-}
-
-function handleVueFlowPointerUp(event) {
-  const start = vueFlowPointerDownPos
-  const startedAt = vueFlowPointerDownTime
-
+function handleVueFlowPointerUp() {
   // move-end ist bei einem Klick ohne Bewegung nicht verlässlich. Ohne
   // dieses Reset würde die Pan-Pause dauerhaft aktiv bleiben.
   isVueFlowPanning.value = false
   virtualScrollTracking = false
   resetVirtualScroll()
-
-  clearVueFlowPointerDown()
-
-  if (!start) {
-    return
-  }
-
-  const dx = Math.abs(event.clientX - start.x)
-  const dy = Math.abs(event.clientY - start.y)
-  const dt = Date.now() - startedAt
-
-  // Nur ein echter Klick (kaum Bewegung, kurze Dauer) toggelt die Sterne.
-  // Im Edit-Modus wird häufig zum Deselektieren geklickt – dort nicht toggeln.
-  if (!isEditMode.value && dx < 6 && dy < 6 && dt < 400) {
-    isVueFlowBackgroundClickPaused.value = !isVueFlowBackgroundClickPaused.value
-  }
 }
 
 function handleVueFlowPointerCancel() {
   isVueFlowPanning.value = false
   virtualScrollTracking = false
   resetVirtualScroll()
-  clearVueFlowPointerDown()
 }
 
 // Gemessene Node-Größen übernehmen, sobald Vue Flow die Nodes initialisiert
@@ -4887,6 +5046,53 @@ body.body--dark .skill-header-node {
   border-radius: 6px;
 }
 
+/* Einheitliche Node-Größe (z. B. Strength): Breite/Höhe des Root-Nodes. */
+.skill-tree--uniform-node-size .vue-flow__node .skill-node {
+  box-sizing: border-box;
+
+  width: var(--skill-node-uniform-width, 160px);
+  height: var(--skill-node-uniform-height, 148px);
+
+  padding: 10px 12px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/*
+ * Etwas kompaktere Abstände, damit zwei Titelzeilen in die feste Höhe
+ * des Root-Nodes passen.
+ */
+.skill-tree--uniform-node-size .skill-node__icon {
+  margin-bottom: 4px;
+  font-size: 28px;
+}
+
+.skill-tree--uniform-node-size .skill-node__state {
+  margin-top: 4px;
+}
+
+/* Titel darf höchstens zwei Zeilen belegen; der Rest wird abgeschnitten. */
+.skill-tree--uniform-node-size .skill-node__title:not(.skill-node__title--pill):not(.skill-node__title--sizer) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+
+  flex: 0 0 auto;
+
+  max-width: 100%;
+  max-height: 2.5em;
+
+  overflow: hidden;
+  overflow-wrap: anywhere;
+
+  font-size: 16px;
+  line-height: 1.25;
+}
+
 /* Auswahlmodus: Fadenkreuz signalisiert „Box aufziehen“. */
 .skill-tree--selection-mode .vue-flow__pane {
   cursor: crosshair;
@@ -5264,6 +5470,11 @@ body.body--dark .skill-detail-panel {
   }
 }
 
+// Mobile Bearbeitungsmenü: nur auf schmalen Screens sichtbar.
+.skill-tree-toolbar__mobile-menu {
+  display: none;
+}
+
 @media (max-width: 600px) {
   .skill-tree-toolbar {
     top: 12px;
@@ -5271,7 +5482,7 @@ body.body--dark .skill-detail-panel {
 
     max-width: calc(100% - 24px);
 
-    gap: 6px;
+    gap: 4px;
     padding: 6px;
 
     &__label {
@@ -5280,6 +5491,15 @@ body.body--dark .skill-detail-panel {
 
     &__icon {
       display: inline;
+    }
+
+    // Die einzelnen Edit-Aktionen wandern in das Mobile-Menü.
+    .skill-tree-toolbar__desktop-edit {
+      display: none !important;
+    }
+
+    .skill-tree-toolbar__mobile-menu {
+      display: inline-flex;
     }
 
     .skill-tree-toolbar__action {

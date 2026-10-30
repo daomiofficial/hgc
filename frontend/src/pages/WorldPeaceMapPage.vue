@@ -9,13 +9,29 @@
       @mousemove="handleMouseMove"
       @wheel="handleWheel"
     >
-      <q-btn
-        class="rotation-button"
-        round
-        color="primary"
-        icon="rotate_90_degrees_ccw"
-        @click="rotateMap"
-      />
+      <div class="map-controls">
+        <q-btn
+          round
+          color="primary"
+          icon="rotate_90_degrees_ccw"
+          aria-label="Karte drehen"
+          @click="rotateMap"
+        >
+          <q-tooltip>Karte drehen</q-tooltip>
+        </q-btn>
+
+        <!-- Header ist ausgeblendet: hier zurückholen (Canvas hat kein Scrollen). -->
+        <q-btn
+          v-if="showHeaderReveal"
+          round
+          class="header-reveal-button"
+          icon="mdi-chevron-down"
+          aria-label="Header anzeigen"
+          @click="layoutHeaderStore.revealHeader()"
+        >
+          <q-tooltip>Header anzeigen</q-tooltip>
+        </q-btn>
+      </div>
 
       <div class="coordinates-display">
         X: {{ mouseCoordinates.x }}
@@ -82,9 +98,20 @@ import {
 import {worldPeaceMarkdownNodes} from '@/data/worldpeace'
 import {worldPeacePhases} from '@/data/worldpeace/phases'
 import WorldPeaceDetailPanel from '@/components/worldpeace/WorldPeaceDetailPanel.vue'
+
+import {useStoreConfig} from '@/stores/storeConfig'
+import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 // endregion
 
 const {getViewport, setViewport} = useVueFlow()
+
+const storeConfig = useStoreConfig()
+const layoutHeaderStore = useLayoutHeaderStore()
+
+// Header ist weg und der App-Modus aktiv → Chevron zum Zurückholen zeigen.
+const showHeaderReveal = computed(
+  () => storeConfig.settings.revealLayoutHeader && !layoutHeaderStore.headerVisible
+)
 
 const nodeTypes = {
   worldPeaceMap: markRaw(WorldPeaceMapNode),
@@ -659,11 +686,28 @@ const handleNodeClick = event => {
   overflow: hidden;
 }
 
-.rotation-button {
+.map-controls {
   position: absolute;
   top: 16px;
   left: 16px;
   z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/*
+ * Neutraler Hintergrund statt --q-primary: der Button ist kein Kartenwerkzeug,
+ * sondern gehört zur App-Navigation. Hell auf Hell, dunkel auf Dunkel.
+ */
+.header-reveal-button {
+  background: #f5f5f5;
+  color: #222;
+}
+
+body.body--dark .header-reveal-button {
+  background: #2a2a2a;
+  color: #f0f0f0;
 }
 
 .coordinates-display {

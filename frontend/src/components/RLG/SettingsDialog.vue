@@ -7,7 +7,9 @@
       <q-space/>
 
       <q-btn
-        flat round
+        flat
+        round
+        dense
         :icon="rlgSettingsStore.settings.fullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
         @click="onFullscreen"
       >
@@ -17,6 +19,9 @@
         </q-tooltip>
         <q-tooltip v-else delay="300">{{ $t('settings.fullscreen.on') }}</q-tooltip>
       </q-btn>
+
+      <!-- Header ist ausgeblendet: hier zurückholen + Seite wechseln. -->
+      <HeaderRevealMenu class="q-ml-xs"/>
     </q-card-section>
 
     <q-separator/>
@@ -115,11 +120,13 @@
 import {watch} from 'vue'
 import PageBuilderForm from "@/components/RLG/PageBuilderForm.vue"
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store"
+import HeaderRevealMenu from "@/components/layout/HeaderRevealMenu.vue"
 
 // region VARIABLES
 
 // framework
 const rlgSettingsStore = useRLGSettingsStore()
+
 // endregion
 
 // region LIFECYCLE HOOKS

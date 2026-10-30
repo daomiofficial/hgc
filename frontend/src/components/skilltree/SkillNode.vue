@@ -1064,7 +1064,9 @@ const stateLabel = computed(() => {
       width: max-content;
       max-width: calc(100% + 16px);
 
-      padding: 4px 12px;
+      // Kompaktere Pille: Bei zweizeiligen Titeln wirkte der Wrapper
+      // sonst schnell zu hoch/klobig.
+      padding: 2px 10px;
 
       border: 1px solid color-mix(
         in srgb,
@@ -1082,7 +1084,7 @@ const stateLabel = computed(() => {
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
 
       font-size: 15px;
-      line-height: 1.2;
+      line-height: 1.1;
 
       text-align: center;
       overflow-wrap: anywhere;

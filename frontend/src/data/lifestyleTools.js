@@ -3,7 +3,7 @@
  * Lifestyle Tools
  *
  * Zentrale Liste der Werkzeuge, die im Header-Dropdown "LIFESTYLE TOOLS"
- * und im Quick-Menu (LayoutQuickMenu) angeboten werden. Eine Quelle,
+ * und im Werkzeug-Select (ToolSwitcherSelect) angeboten werden. Eine Quelle,
  * damit beide Menüs niemals auseinanderlaufen.
  *
  * icon ist optional – nur Einträge mit icon zeigen eins an.

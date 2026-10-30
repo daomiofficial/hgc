@@ -8,7 +8,7 @@
   >
     <q-toolbar
       class="layout-header-toolbar"
-      :style="$q.screen.lt.sm ? 'height: 44px' : 'height: auto'"
+      :style="$q.screen.lt.sm ? 'height: 44px; min-height: 44px' : 'height: auto'"
     >
       <!-- left -->
       <div class="row items-center no-wrap">
@@ -31,10 +31,26 @@
 
       <MusicPlayer />
 
-      <ToggleDarkMode />
+      <!-- Dark-Mode-Toggle: auf dem Desktop hier, auf dem Handy in den
+           Einstellungen (der Header ist dort zu schmal für das breite Element). -->
+      <ToggleDarkMode v-if="!$q.screen.lt.sm" />
 
       <!-- SETTINGS -->
       <LayoutSettings />
+
+      <!-- HEADER AUSBLENDEN (nur wenn der App-Modus aktiv ist) -->
+      <q-btn
+        v-if="storeConfig.settings.revealLayoutHeader"
+        flat
+        round
+        dense
+        icon="mdi-chevron-up"
+        :size="$q.screen.lt.xs ? 'sm' : 'md'"
+        aria-label="Header ausblenden"
+        @click="layoutHeaderStore.hideHeader()"
+      >
+        <q-tooltip>Header ausblenden</q-tooltip>
+      </q-btn>
     </q-toolbar>
   </q-header>
 </template>
@@ -84,9 +100,13 @@ const {headerVisible} = storeToRefs(layoutHeaderStore)
  * weiterer Aufwärts-Impuls den Header holen. Eine große Scroll-Bewegung kann
  * damit nie auslösen: solange sie läuft, feuert kein scrollend.
  *
- * TOUCH ist exakt: touchstart … touchend sind echte Gesten. Dort braucht es
- * keine Bewaffnung – eine Geste, die oben beginnt, ist per Definition die
- * zweite Bewegung.
+ * TOUCH bewusst OHNE Geste: Auf dem Handy konkurriert ein "nach unten
+ * ziehen am oberen Rand" mit dem browser-eigenen Pull-to-Refresh, mit
+ * Momentum-Scrolling (der Finger, der das Nachlaufen stoppt, ist schon eine
+ * Geste) und mit der Adressleisten-Höhe, die `scrollY` wandern lässt. Alles
+ * davon ist geraten und fühlt sich unzuverlässig an. Dort gibt es darum
+ * einen sichtbaren Zugang: den Chevron im Header (zum Ausblenden) und in
+ * der Skilltree-Toolbar das Menü mit "Header anzeigen".
  *
  * CANVAS-SEITEN (VueFlow) haben kein `scrollY` und damit kein "oben", an dem
  * man ankommen könnte. Dort – und überall sonst – greift stattdessen ein
@@ -98,7 +118,6 @@ const {headerVisible} = storeToRefs(layoutHeaderStore)
 const TOP_TOLERANCE = 2          // px – strenger Test auf "ganz oben"
 const ARM_FALLBACK_MS = 250      // Fallback, falls `scrollend` nicht feuert
 const PULL_REVEAL_THRESHOLD = 40 // px Zug nach der Bewaffnung
-const TOUCH_JITTER = 1           // px, darunter ist es kein Wischen
 
 // Zeiger-Zug vom oberen Rand (Canvas-Seiten, Maus/Stift)
 const TOP_EDGE_ZONE = 24         // px – so nah am Rand muss der Zug beginnen
@@ -112,11 +131,6 @@ let pullAccumulator = 0
 // Zeiger-Zug
 let edgePullStartY = null
 let edgePullTriggered = false
-
-// Touch
-let touchActive = false
-let touchStartedAtTop = false
-let touchLastY = 0
 
 let lastScrollTop = 0
 
@@ -135,10 +149,6 @@ onMounted(() => {
   window.addEventListener('pointermove', handlePointerMove, {passive: true})
   window.addEventListener('pointerup', handlePointerEnd, {passive: true})
   window.addEventListener('pointercancel', handlePointerEnd, {passive: true})
-
-  window.addEventListener('touchstart', handleTouchStart, {passive: true})
-  window.addEventListener('touchmove', handleTouchMove, {passive: true})
-  window.addEventListener('touchend', handleTouchEnd, {passive: true})
 })
 
 onUnmounted(() => {
@@ -151,13 +161,8 @@ onUnmounted(() => {
   window.removeEventListener('pointerup', handlePointerEnd)
   window.removeEventListener('pointercancel', handlePointerEnd)
 
-  window.removeEventListener('touchstart', handleTouchStart)
-  window.removeEventListener('touchmove', handleTouchMove)
-  window.removeEventListener('touchend', handleTouchEnd)
-
   disarm()
   endEdgePull()
-  endTouchGesture()
 })
 
 // Setting aus: Header sofort wieder einblenden.
@@ -301,76 +306,6 @@ function handleWheel(event) {
   accumulatePull(-deltaY)
 }
 
-function handleTouchStart(event) {
-  touchActive = true
-  touchLastY = event.touches[0].clientY
-
-  // Echte Gestengrenze: hier ist exakt bekannt, ob die Geste oben beginnt.
-  touchStartedAtTop = isAtTop()
-  pullAccumulator = 0
-}
-
-function handleTouchMove(event) {
-  if (!touchActive) {
-    return
-  }
-
-  if (isCanvasEvent(event)) {
-    touchActive = false
-
-    return
-  }
-
-  const currentY = event.touches[0].clientY
-  // positiv = Finger nach oben (Content scrollt runter)
-  const moved = touchLastY - currentY
-
-  touchLastY = currentY
-
-  if (Math.abs(moved) < TOUCH_JITTER) {
-    return
-  }
-
-  if (headerVisible.value) {
-    if (moved > 0) {
-      layoutHeaderStore.hideHeader()
-    }
-
-    return
-  }
-
-  // Geste begann unterhalb des Rands – das ist die erste Bewegung.
-  if (!touchStartedAtTop) {
-    pullAccumulator = 0
-
-    return
-  }
-
-  if (moved > 0) {
-    pullAccumulator = 0
-
-    return
-  }
-
-  if (!isAtTop()) {
-    pullAccumulator = 0
-
-    return
-  }
-
-  accumulatePull(-moved)
-}
-
-function handleTouchEnd() {
-  endTouchGesture()
-}
-
-function endTouchGesture() {
-  touchActive = false
-  touchStartedAtTop = false
-  pullAccumulator = 0
-}
-
 /*
  * ZEIGER-ZUG VOM OBEREN RAND
  *
@@ -383,9 +318,9 @@ function endTouchGesture() {
  *   → Header
  *
  * Das funktioniert auf jeder Seite, ist aber vor allem für Canvas-Seiten
- * gedacht, wo die Wheel-Logik nicht greift. Nur Maus/Stift: auf Touch würde
- * ein normaler Wisch am Seitenanfang kollidieren – dort gilt die Touch-Logik
- * oben, die echte Gestengrenzen hat.
+ * gedacht, wo die Wheel-Logik nicht greift. Nur Maus/Stift: auf Touch wird
+ * bewusst keine Geste angeboten (siehe Kopfkommentar), dort übernimmt der
+ * Griff in der Ecke.
  */
 function handlePointerDown(event) {
   if (headerVisible.value) {
@@ -396,7 +331,7 @@ function handlePointerDown(event) {
     return
   }
 
-  // Touch hat seine eigene, exakte Logik.
+  // Touch hat keine Zieh-Geste – dort übernimmt der Griff in der Ecke.
   if (event.pointerType === 'touch') {
     return
   }
@@ -449,6 +384,18 @@ function endEdgePull() {
 <style scoped>
 .layout-header-toolbar {
   flex-wrap: nowrap;
+}
+
+/*
+ * Auf schmalen Geräten zählt jeder Pixel Breite. Statt die Buttons zu
+ * verkleinern (Tap-Ziele sollen >= 36px bleiben) wird der Rahmen enger:
+ * Quasars Standard sind 12px links/rechts.
+ */
+@media only screen and (max-width: 599px) {
+  .layout-header-toolbar {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
 }
 
 .layout-header-toolbar > :deep(.layout-toolbar-scroll) {

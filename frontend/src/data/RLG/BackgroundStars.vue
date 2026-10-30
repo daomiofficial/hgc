@@ -78,14 +78,10 @@ function handleBlur() {
 /**
      * Start stars background on component call
      */
-function isClickPaused() {
-  return document.documentElement.classList.contains('is-stars-click-paused')
-}
-
 function regenerateStars() {
-  // Während einer Pause (Tab weg, Fenster ohne Fokus oder Klick-Toggle)
-  // keine neuen Positionen erzeugen – sonst springt das Muster.
-  if (isPaused || isClickPaused()) {
+  // Während einer Pause (Tab weg oder Fenster ohne Fokus) keine neuen
+  // Positionen erzeugen – sonst springt das Muster.
+  if (isPaused) {
     return
   }
 
@@ -193,11 +189,6 @@ function Stars (numberOfStars) {
 
 // Pausiere Stern-Animationen wenn Tab/Fenster nicht aktiv ist
 .is-stars-paused .stars {
-  animation-play-state: paused !important;
-}
-
-// Per Klick auf den VueFlow-Hintergrund pausiert (Toggle)
-.is-stars-click-paused .stars {
   animation-play-state: paused !important;
 }
 
