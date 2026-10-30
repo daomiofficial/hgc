@@ -4,36 +4,82 @@
  * quasar.config file > pwa > workboxMode is set to "InjectManifest"
  */
 
-import { clientsClaim } from 'workbox-core'
+import { ExpirationPlugin } from 'workbox-expiration'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
+import { CacheFirst } from 'workbox-strategies'
 import {
   cleanupOutdatedCaches,
   createHandlerBoundToURL,
   precacheAndRoute
 } from 'workbox-precaching'
 
+// ============================================================
+// region UPDATE
+// ============================================================
+
+/**
+ * Neuen Worker sofort aktivieren, damit der nächste Reload
+ * garantiert die neue Version liefert.
+ *
+ * Bewusst KEIN clientsClaim(): bestehende Tabs behalten ihren
+ * alten Worker + Cache, bis sie neu laden. Dadurch entsteht kein
+ * Chunk-Mismatch mitten in der Sitzung (alte Seite + neuer Cache).
+ * Der Reload passiert kontrolliert über den Update-Banner.
+ */
 self.skipWaiting()
-clientsClaim()
 
-// ============================================================
-// region CUSTOM
-// ============================================================
-
+// endregion UPDATE
 
 
 // ============================================================
-// endregion
+// region PRECACHE
 // ============================================================
-
 
 // Use with precache injection
 precacheAndRoute(self.__WB_MANIFEST)
 
 cleanupOutdatedCaches()
 
+// endregion PRECACHE
+
+
+// ============================================================
+// region RUNTIME CACHE
+// ============================================================
+
+/**
+ * Bilder (Wissensseiten, Custom-Grafiken, große Karten) werden
+ * NICHT vorab installiert. Sie landen beim ersten Anzeigen im
+ * Runtime-Cache und bleiben 30 Tage verfügbar. Das hält den
+ * Service-Worker-Install klein und Updates schnell.
+ *
+ * Nur same-origin: YouTube-Thumbnails & Co. werden nicht
+ * mitgespeichert.
+ */
+registerRoute(
+  ({request, url}) =>
+    request.destination === 'image' &&
+    url.origin === self.location.origin,
+  new CacheFirst({
+    cacheName: 'hgc-runtime-images',
+    plugins: [
+      new ExpirationPlugin({
+        maxEntries: 80,
+        maxAgeSeconds: 30 * 24 * 60 * 60
+      })
+    ]
+  })
+)
+
+// endregion RUNTIME CACHE
+
+
+// ============================================================
+// region NAVIGATION
+// ============================================================
+
 if (import.meta.env.QUASAR_PROD) {
   // Non-SSR/SSG fallbacks to index.html
-  // Production SSR/SSG fallbacks to offline.html (except for dev)
   registerRoute(
     new NavigationRoute(
       createHandlerBoundToURL(import.meta.env.QUASAR_PWA_FALLBACK_HTML),
@@ -46,3 +92,5 @@ if (import.meta.env.QUASAR_PROD) {
     )
   )
 }
+
+// endregion NAVIGATION

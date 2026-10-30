@@ -20,6 +20,7 @@
 
     <!-- page container -->
     <q-page-container>
+      <PwaUpdateBanner/>
       <router-view/>
     </q-page-container>
 
@@ -36,6 +37,7 @@ import {useStoreConfig} from '@/stores/storeConfig'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
 import LayoutQuickMenu from '@/components/layout/LayoutQuickMenu.vue'
+import PwaUpdateBanner from '@/components/layout/PwaUpdateBanner.vue'
 import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 
 // region VARIABLES

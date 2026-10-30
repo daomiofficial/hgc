@@ -119,13 +119,25 @@ export default configure(function () {
       workboxMode: 'InjectManifest', // Use our custom service worker and inject the precache manifest
 
       extendPWAInjectManifestOptions (cfg) {
-        // Die Katalogdateien werden NICHT vom Service Worker gecacht.
-        // Sie liegen offline in IndexedDB (services/nutrition/catalogCache.js)
-        // und wären im Precache dieselben ~13 MB ein zweites Mal.
-        // Damit ist IndexedDB die einzige Offline-Quelle für den Katalog.
+        // Precache-Diät (V0.7, PWA-Update):
+        // - Der Ernährungskatalog liegt offline in IndexedDB
+        //   (services/nutrition/catalogCache.js) und wäre im Precache
+        //   dieselben ~13 MB ein zweites Mal.
+        // - Wissens-/Custom-Bilder und .xcf-Quelldateien werden nicht
+        //   vorab installiert. Sie kommen bei Bedarf über den
+        //   Runtime-Cache in src-pwa/sw/custom-sw.js (30 Tage).
+        // - maximumFileSizeToCacheInBytes verhindert, dass versehentlich
+        //   große Einzeldateien (Karten, Videos) im Precache landen.
         cfg.globIgnores = [].concat(cfg.globIgnores ?? [], [
-          '**/data/nutrition-*.json'
+          '**/data/nutrition-*.json',
+          '**/knowledge/**',
+          '**/custom/**',
+          '**/*.xcf',
+          '**/_headers',
+          '**/sources'
         ])
+
+        cfg.maximumFileSizeToCacheInBytes = 1024 * 1024
       }
     },
 

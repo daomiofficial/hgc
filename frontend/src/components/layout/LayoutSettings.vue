@@ -442,6 +442,31 @@
             </template>
           </q-card-section>
         </q-expansion-item>
+
+        <!-- UPDATE: manuelle PWA-Prüfung -->
+        <q-separator inset/>
+        <q-item
+          clickable
+          dense
+          class="layout-settings__option"
+          @click="handlePwaCheck"
+        >
+          <q-item-section avatar>
+            <q-icon name="system_update" size="xs" />
+          </q-item-section>
+
+          <q-item-section>
+            Nach Update suchen
+          </q-item-section>
+
+          <q-item-section side>
+            <q-spinner
+              v-if="pwaChecking"
+              size="xs"
+              color="primary"
+            />
+          </q-item-section>
+        </q-item>
       </q-list>
 
       <!-- Versionszeile (x.x.x.x): Fuß, unten rechts, klein/grau -->
@@ -728,7 +753,7 @@
 </template>
 
 <script setup>
-import {ref, onMounted, watch} from "vue";
+import {ref, onMounted, onUnmounted, watch} from "vue";
 import {useRouter} from "vue-router";
 import {useQuasar, getCssVar, setCssVar, Dialog, Notify} from "quasar";
 
@@ -750,6 +775,10 @@ import { readRLGBackupFile, importRLGBackup } from '@/services/backup/rlgBackupI
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 import {getBuildInfoLine} from '@/services/buildInfo'
+import {
+  PWA_CHECK_RESULT_EVENT,
+  requestPwaUpdateCheck
+} from '@/services/pwaUpdate'
 import {
   downloadFullBackup,
   readFullBackupFile,
@@ -837,6 +866,9 @@ const settingsMenuOpen = ref(false)
 // Versionszeile im Fuß des Settings-Menüs (x.x.x.x, Konzept 21.10.2026)
 const buildInfoLine = getBuildInfoLine()
 
+// PWA-Update: manuelle Prüfung (Spinner im Settings-Menü)
+const pwaChecking = ref(false)
+
 // endregion
 
 // region FUNCTIONS
@@ -847,6 +879,98 @@ function handleAdminButton() {
   if (adminClickCount.value >= 5) {
     showAdminDialog.value = true
     adminClickCount.value = 0
+  }
+}
+
+/**
+ * PWA-Update: manuelle Prüfung anstoßen. Das Ergebnis kommt
+ * asynchron als PWA_CHECK_RESULT_EVENT aus src-pwa/register-sw.js.
+ */
+function handlePwaCheck() {
+  pwaChecking.value = true
+  requestPwaUpdateCheck()
+
+  // Sicherheitsnetz: im Dev-Modus (kein Service Worker) oder bei
+  // einem verschluckten Ereignis den Spinner wieder ausblenden.
+  setTimeout(() => {
+    pwaChecking.value = false
+  }, 4000)
+}
+
+/**
+ * Zeigt das Ergebnis der manuellen Update-Prüfung.
+ *
+ * @param {CustomEvent} event detail.status:
+ *   checking | available | downloading | current | unavailable | error
+ */
+function handlePwaCheckResult(event) {
+  const status = event?.detail?.status
+
+  // Eine andere Prüfung läuft bereits: Spinner anlassen.
+  if (status === 'checking') {
+    pwaChecking.value = true
+    return
+  }
+
+  pwaChecking.value = false
+
+  if (status === 'available') {
+    Notify.create({
+      type: 'info',
+      message: 'Neue Version verfügbar',
+      caption: 'Oben erscheint ein Hinweis. Dort kannst du neu laden.',
+      icon: 'system_update',
+      position: 'top',
+      timeout: 5000,
+    })
+    return
+  }
+
+  if (status === 'downloading') {
+    Notify.create({
+      type: 'info',
+      message: 'Neue Version wird geladen …',
+      caption: 'Du wirst benachrichtigt, sobald sie bereit ist.',
+      icon: 'cloud_download',
+      position: 'top',
+      timeout: 5000,
+    })
+    return
+  }
+
+  if (status === 'current') {
+    Notify.create({
+      type: 'positive',
+      message: 'Du bist aktuell',
+      caption: 'Es gibt keine neuere Version.',
+      icon: 'done_all',
+      position: 'top',
+      timeout: 3000,
+    })
+    return
+  }
+
+  if (status === 'unavailable') {
+    Notify.create({
+      type: 'warning',
+      message: 'Update-Prüfung nicht verfügbar',
+      caption: 'Im Entwicklungsmodus gibt es keinen Service Worker.',
+      icon: 'info',
+      position: 'top',
+      timeout: 4000,
+    })
+    return
+  }
+
+  if (status === 'error') {
+    Notify.create({
+      type: 'negative',
+      message: 'Update-Prüfung fehlgeschlagen',
+      caption: 'Bitte später erneut versuchen.',
+      icon: 'error',
+      position: 'top',
+      timeout: 4000,
+    })
   }
 }
 
@@ -1890,6 +2014,15 @@ onMounted(async () => {
   // einen stillen Lauf – Netz 3).
   await autoSync.init()
   syncAuto.value = autoSync.isEnabled()
+})
+
+// PWA-Update: Ergebnis der manuellen Prüfung anzeigen.
+onMounted(() => {
+  window.addEventListener(PWA_CHECK_RESULT_EVENT, handlePwaCheckResult)
+})
+
+onUnmounted(() => {
+  window.removeEventListener(PWA_CHECK_RESULT_EVENT, handlePwaCheckResult)
 })
 
 // endregion

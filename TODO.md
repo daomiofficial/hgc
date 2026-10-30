@@ -511,6 +511,54 @@ Rollout (jeweils ESLint+Build grün, Zwei-Geräte-Test):
       neuer Seed wird nach "Übernehmen" auf beiden Geräten sichtbar, Reset zerstört
       keine eigenen Einträge, ein kaputter Store blockiert die anderen nicht.
 
+V0.7a — PWA-Update (CODE 30.10.2026)
+
+Problem: Nach einem Deploy brauchten PC/Handy 5–6 Reloads. Ursachen:
+- register-sw.js hatte einen leeren updated-Hook (kein Hinweis).
+- Es gab keinen aktiven registration.update()-Aufruf; der Browser
+  prüfte nur gedrosselt/soft.
+- Der Precache war 12,51 MB groß (174 Dateien).
+- .xcf-Quelldateien und Wissens-/Custom-Bilder lagen im Precache.
+
+Lösung:
+- register-sw.js: updateViaCache:'none', aktive Prüfung bei Start,
+  Sichtbarkeit, online, alle 15 min und per Settings-Knopf.
+- Update-Banner (PwaUpdateBanner.vue) mit "Später" / "Jetzt neu laden".
+- custom-sw.js: skipWaiting bleibt, clientsClaim entfernt → nächster
+  Reload liefert sicher die neue Version, laufende Tabs behalten bis
+  dahin ihren alten Cache (kein Chunk-Mismatch).
+- Precache-Diät: knowledge/**, custom/**, *.xcf, _headers, sources
+  und nutrition-*.json ignoriert; maximumFileSizeToCacheInBytes 1 MB.
+- Runtime-Cache für same-origin-Bilder (30 Tage, 80 Einträge).
+- public/_headers für Cloudflare: sw.js no-store, index/manifest
+  no-cache, /assets/* immutable.
+
+Dateien:
+- src-pwa/register-sw.js (Update-Check, Banner-Events, Reload)
+- src-pwa/sw/custom-sw.js (skipWaiting, Runtime-Cache)
+- src/services/pwaUpdate.js (gemeinsame Eventnamen/Helfer)
+- src/components/layout/PwaUpdateBanner.vue (Banner)
+- src/layouts/MainLayout.vue (Banner eingebunden)
+- src/components/layout/LayoutSettings.vue ("Nach Update suchen")
+- quasar.config.js (Precache-Diät)
+- public/_headers (Cloudflare)
+
+Verifikation (30.10.2026): ESLint 0, Build 0.
+Precache: 174 Dateien / 12,51 MB → 165 Dateien / 6,04 MB.
+dist/pwa/sw.js: skipWaiting ✓, clients.claim ✗ (bewusst),
+hgc-runtime-images ✓, knowledge/custom nicht im Precache ✓.
+dist/pwa/_headers vorhanden ✓; updateViaCache + Banner im Bundle ✓.
+
+Einmaliger Umstieg: Beim letzten Deploy mit dem ALTEN Code muss die
+PWA auf dem Handy einmal komplett geschlossen und neu geöffnet werden
+(der alte Code kennt den Banner noch nicht). Danach erscheint bei
+jedem Deploy der Banner → ein Klick → neue Version.
+
+- [ ] Verifikation auf thgc.info: Deploy → Banner erscheint ohne
+      manuelles Reload; "Jetzt neu laden" → genau ein Reload, neue
+      Build-Nummer; "Später" → App bleibt nutzbar; Settings →
+      "Nach Update suchen" meldet "Du bist aktuell" bzw. "verfügbar".
+
 ---
 
 ---
@@ -774,7 +822,22 @@ USDA-Datensätze und deren Lizenzbedingungen prüfen, einen kleinen repräsentat
 
 ...
 
-skilltree:
+# Erweitertes Skilltree Konzept
+
+A. Skillgraph – das Wissen
+Alle Fähigkeiten, Konzepte und ihre Beziehungen. Zum Beispiel, dass Mobility, Balance und Körperspannung für bestimmte Calisthenics-Skills relevant sind.
+Beantwortet: Was hängt womit zusammen?
+
+B. Progression Tree – der Lernpfad
+Ein kuratierter Weg durch den Skillgraph mit Einstiegspunkten, Voraussetzungen, optionalen Abzweigungen und Meilensteinen.
+Beantwortet: Was sollte ich als Nächstes lernen?
+
+C. Quests & Challenges – die Aktionen
+Konkrete Aufgaben, Trainings, Übungen oder Projekte, mit denen der Nutzer Skills erwirbt und Fortschritt nachweist.
+Beantwortet: Was muss ich tatsächlich tun?
+
+
+## Weiteres Skilltree Konzept
 
 XP = Erfahrung & Wissen
 Wie viel habe ich mich mit einem Skill auseinandergesetzt und wie viel verstehe ich davon?
