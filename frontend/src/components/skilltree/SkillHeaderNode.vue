@@ -48,7 +48,7 @@
 
     <!-- EDIT-MODUS: NODE-MENÜ (oben rechts) -->
     <div
-      v-if="editMode"
+      v-if="editMode && !data.embeddedTreeId"
       class="skill-header-node__menu"
       :class="{'skill-header-node__menu--open': isMenuOpen}"
       @pointerdown.stop
@@ -103,6 +103,23 @@
               </q-item-section>
             </q-item>
 
+            <q-item
+              clickable
+              v-close-popup
+              @click="emit('replace-node', data.id)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-swap-horizontal"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Durch Skill ersetzen
+              </q-item-section>
+            </q-item>
+
             <q-separator/>
 
             <q-item
@@ -140,7 +157,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['duplicate-node', 'copy-node', 'delete-node'])
+const emit = defineEmits(['duplicate-node', 'copy-node', 'replace-node', 'delete-node'])
 
 const editMode = inject('skillTreeEditMode', ref(false))
 
@@ -415,16 +432,16 @@ body.body--dark .skill-header-node.skill-header-node--mastered {
 }
 
 .skill-header-node__menu-button {
-  width: 22px;
-  height: 22px;
-  min-width: 22px !important;
-  min-height: 22px;
+  width: calc(22px * var(--skilltree-menu-scale, 1));
+  height: calc(22px * var(--skilltree-menu-scale, 1));
+  min-width: calc(22px * var(--skilltree-menu-scale, 1)) !important;
+  min-height: calc(22px * var(--skilltree-menu-scale, 1));
   padding: 0;
 
   background: rgba(255, 255, 255, 0.82);
   color: rgba(0, 0, 0, 0.7);
 
-  font-size: 12px !important;
+  font-size: calc(12px * var(--skilltree-menu-scale, 1)) !important;
 
   backdrop-filter: blur(4px);
 

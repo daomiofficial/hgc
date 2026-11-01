@@ -588,6 +588,7 @@ Bugfixes
    - [ ] think up strategy for persistence (when seed data changes -> i need to delete cache to show it, persistence gone) maybe button (add new seed) → V0.7 Seed-Verwaltung (Overlay + „Neue Seeds übernehmen", kein Cache-Löschen)
 
 Features
+   - [ ] Single-Store-Backup / -Restore zusätzlich zum Full Backup (einzelne Registry-Bereiche gezielt exportieren/importieren; ersetzt die entfernte RLG-Backup-UI).
    - [ ] implement migration new seed video library with DATA_VIDEO_LIBRARY_VERSION and fixed ID → V0.7 (Seed-Ledger + stabile IDs; doppelte ID 4a1e5b91-… zuerst fixen)
    - [ ] local video same controls as youtube video (while keeping my own fullscreen logic in both)
    - [X] new filter option "length" (07.10.2026: duration-Filter)
@@ -707,6 +708,7 @@ OTHER PROJECT POINTS:
    - [ ] implement "connect folder" with capacitor
    - [ ] "arcane" design option for skill tree "futuristic" nennen (arcane anlegen = solid corners)
    - [ ] skilltree background design settings: Simple: komplett clean , Fantasy: dezentes Raster/Punkte , Arcane: sehr feines magisches Grid , Arcane Glow: Grid + Glow
+   - [ ] skilltree resizable nodes (Konzept): per-Tree-Standardgröße + Presets in den Skilltree-Settings, später per-Node-Override mit Snap; Details im Chat-Konzept (11/2026). Phase 1: Presets/Default pro Tree, Phase 2: Resize-Handles + Snap + Persistenz, Phase 3: Content-Skalierung/Container-Queries.
 
 
 remember: supabase "anon" user grant unrestricted acess to DB zurücknehmen nach implementation auth users

@@ -1,0 +1,30 @@
+# HGC — Agent Instructions
+
+Repo-weite Anweisungen für alle Agenten und Chats. Bewusst dünn gehalten: die
+Architektur- und Wissensbasis steht in `AI-README.md`.
+
+## Vor der Arbeit
+
+1. **`AI-README.md` lesen** — Architektur-Basis und gemeinsame „Mindmap" (~10k Tokens). Einmal pro Chat, nicht vor jedem Prompt. Bei sehr langen Sessions, nach Kontext-Verdichtung oder wenn Details fehlen: betroffene Abschnitte erneut lesen.
+2. Bei Widerspruch zwischen README und Code gilt der **Code**; die README danach korrigieren.
+3. Bestehende Dateien und ihre Einbindung prüfen, bevor etwas ersetzt oder gelöscht wird.
+
+## Nach jeder Aufgabe (PRIO 0)
+
+- `AI-README.md` aktualisieren, **bevor** die Abschluss-Zusammenfassung ausgegeben wird:
+  Architektur-Delta, neue Entscheidungen, offene Punkte/Risiken, Stand/Datum.
+- Kompakt halten: **≤ 500 Zeilen gesamt**, keine Code-Dumps, **nichts auslagern** — verdichten.
+- Grenze: Arbeitsvorrat/Aufgaben → `TODO.md`; Struktur, Wissen, Entscheidungen, Risiken → `AI-README.md`.
+- Bei Teilabbruch oder offenen Resten: diese als offene Punkte in der README festhalten.
+
+## Qualität
+
+- **Quasar-Komponenten statt nativer HTML-Elemente**; Ausnahmen kurz kommentieren.
+- **Storage-Keys ändern sich nie.** Datenmodelländerungen brauchen eine Migration, keine stillen Umbenennungen.
+- Vor Abschluss: ESLint über die geänderten Dateien; bei Struktur- oder Build-Nähe zusätzlich ein Produktions-Build.
+
+## Umgebung (Windows / PowerShell)
+
+- `npx` / `npm` scheitern ggf. an der Execution Policy → `npm.cmd` bzw. direkt `node .\node_modules\...` aufrufen.
+- Build: `cd frontend; node .\node_modules\@quasar\app-vite\bin\quasar.js build`
+- Lint: `cd frontend; node .\node_modules\eslint\bin\eslint.js src --ext .js,.vue`

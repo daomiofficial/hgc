@@ -8,6 +8,7 @@
       </div>
 
       <q-btn
+        class="toolbar-btn"
         flat
         round
         dense
@@ -61,60 +62,96 @@
             <!-- VIDEO / YOUTUBE EDITOR -->
             <div
               v-if="block.type === 'youtube' || block.type === 'video'"
-              class="column q-gutter-y-xs full-width"
+              class="full-width"
             >
-              <q-select
-                v-model="block.videoId"
-                :options="filteredVideoOptions"
-                option-label="label"
-                option-value="value"
-                emit-value
-                map-options
-                use-input
-                input-debounce="0"
-                @filter="filterVideos"
-                outlined
-                dense
-                label="Video aus Bibliothek auswählen"
-                placeholder="Video suchen..."
-                clearable
-              >
-                <template #option="scope">
-                  <q-item v-bind="scope.itemProps">
-                    <q-item-section>
-                      <q-item-label>{{ scope.opt.title }}</q-item-label>
-                      <q-item-label caption>
-                        {{ scope.opt.type }}
-                        <template v-if="scope.opt.category">
-                          · {{ scope.opt.category }}
-                        </template>
-                        <span v-if="scope.opt.durationFormatted">
-                          · {{ scope.opt.durationFormatted }}
-                        </span>
-                        <span v-if="scope.opt.description">
-                          · {{ scope.opt.description }}
-                        </span>
-                      </q-item-label>
-                    </q-item-section>
-                  </q-item>
-                </template>
-              </q-select>
+              <!-- Ein einziges Feld: hält jede URL/ID. Die Video-Bibliothek
+                   erscheint nur als optionale Autocomplete-Liste. -->
+              <div class="skill-content-settings__video-field">
+                <q-input
+                  :model-value="getVideoInputValue(block)"
+                  outlined
+                  dense
+                  clearable
+                  label="YouTube-Link oder Video-ID"
+                  placeholder="URL einfügen oder Video suchen…"
+                  :hint="getVideoHint(block)"
+                  @update:model-value="value => handleVideoInput(block, value)"
+                >
+                  <template #append>
+                    <q-btn
+                      class="toolbar-btn"
+                      flat
+                      round
+                      dense
+                      icon="video_library"
+                      aria-label="Videos aus der Bibliothek anzeigen"
+                      @click.stop="openVideoMenu(block)"
+                    />
+                  </template>
+                </q-input>
 
-              <!-- MANUELLE EINGABE / FALLBACK FALLS NICHT IN DER BIBLIOTHEK -->
-              <q-input
-                v-if="!hasMatchingLibraryVideo(block.videoId)"
-                v-model="block.videoId"
-                outlined
-                dense
-                label="Video-ID / YouTube-ID (Manuell)"
-                placeholder="z. B. UUID oder YouTube-ID"
-              />
+                <q-menu
+                  :model-value="isVideoMenuOpen(block)"
+                  no-parent-event
+                  no-focus
+                  anchor="bottom left"
+                  self="top left"
+                  :offset="[0, 4]"
+                  class="skill-content-settings__video-menu"
+                  @update:model-value="value => setVideoMenuOpen(block, value)"
+                >
+                  <q-list
+                    dense
+                    class="scroll"
+                    style="min-width: 320px; max-width: 480px; max-height: 280px"
+                  >
+                    <q-item
+                      v-for="video in getVideoSuggestions(getVideoInputValue(block))"
+                      :key="video.value"
+                      clickable
+                      :active="isCurrentLibraryVideo(block, video)"
+                      v-close-popup
+                      @mousedown.prevent
+                      @click="selectLibraryVideo(block, video)"
+                    >
+                      <q-item-section>
+                        <q-item-label>{{ video.title }}</q-item-label>
+                        <q-item-label caption>
+                          {{ video.type }}
+                          <template v-if="video.category">
+                            · {{ video.category }}
+                          </template>
+                          <span v-if="video.durationFormatted">
+                            · {{ video.durationFormatted }}
+                          </span>
+                          <span v-if="video.description">
+                            · {{ video.description }}
+                          </span>
+                        </q-item-label>
+                      </q-item-section>
+                    </q-item>
+
+                    <q-item
+                      v-if="getVideoSuggestions(getVideoInputValue(block)).length === 0"
+                      disable
+                    >
+                      <q-item-section>
+                        <q-item-label caption>
+                          Kein Bibliothekstreffer – die eingegebene URL/ID wird
+                          trotzdem übernommen.
+                        </q-item-label>
+                      </q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-menu>
+              </div>
             </div>
 
           </div>
 
           <!-- REMOVE -->
           <q-btn
+            class="toolbar-btn"
             flat
             round
             dense
@@ -176,6 +213,7 @@ import {VueDraggable} from 'vue-draggable-plus'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
 import {formatDuration, parseDuration} from '@/utils/timeUtils'
+import {extractYouTubeId} from '@/utils/youtube'
 
 // PROPS
 const props = defineProps({
@@ -232,6 +270,7 @@ const videoOptions = computed(() => {
     const title = v.name && v.name !== '-' ? v.name : (v.originalTitle && v.originalTitle !== '-' ? v.originalTitle : v.description || v.youtubeId || v.id)
     const durationSec = typeof v.duration === 'number' ? v.duration : parseDuration(v.duration)
     const durationFormatted = durationSec > 0 ? formatDuration(durationSec) : ''
+    const youtubeId = extractYouTubeId(v.youtubeId || '') || ''
 
     return {
       label: title,
@@ -242,32 +281,94 @@ const videoOptions = computed(() => {
       duration: durationSec,
       durationFormatted: durationFormatted,
       description: v.description && v.description !== '-' ? v.description : '',
-      youtubeId: v.youtubeId
+      youtubeId: youtubeId
     }
   })
 })
 
-const filteredVideoOptions = ref(videoOptions.value)
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-watch(videoOptions, newOptions => {
-  filteredVideoOptions.value = newOptions
-})
+const findLibraryVideoOption = videoId => {
+  if (!videoId) return null
 
-const filterVideos = (val, update) => {
-  update(() => {
-    if (!val) {
-      filteredVideoOptions.value = videoOptions.value
-      return
-    }
-    const needle = val.toLowerCase().trim()
-    filteredVideoOptions.value = videoOptions.value.filter(v => {
-      const title = (v.title || v.label || '').toLowerCase()
-      const category = (v.category || '').toLowerCase()
-      const type = (v.type || '').toLowerCase()
-      const description = (v.description || '').toLowerCase()
-      const youtubeId = (v.youtubeId || '').toLowerCase()
-      const durationStr = (v.durationFormatted || '').toLowerCase()
-      const value = (v.value || '').toLowerCase()
+  return videoOptions.value.find(v => v.value === videoId) ||
+    videoOptions.value.find(v => v.youtubeId === videoId) ||
+    null
+}
+
+/**
+ * Anzeige im Feld: Bei Bibliotheksvideos steht dort die lesbare YouTube-ID
+ * statt der internen UUID. Der gespeicherte Wert bleibt die UUID, solange
+ * das Feld nicht verändert wird.
+ */
+const getVideoInputValue = block => {
+  const libraryVideo = findLibraryVideoOption(block.videoId)
+
+  return libraryVideo?.youtubeId || block.videoId || ''
+}
+
+const getVideoHint = block => {
+  const libraryVideo = findLibraryVideoOption(block.videoId)
+
+  return libraryVideo
+    ? `Bibliothek: ${libraryVideo.title}`
+    : 'Eigene YouTube-URL/ID oder Treffer aus der Bibliothek.'
+}
+
+// Autocomplete-Menü: pro Block ein eigener Offen-Zustand, damit mehrere
+// Video-Blöcke im selben Dialog unabhängig bleiben.
+const openVideoMenus = ref({})
+
+const isVideoMenuOpen = block => Boolean(openVideoMenus.value[block.id])
+
+const setVideoMenuOpen = (block, open) => {
+  openVideoMenus.value[block.id] = open
+}
+
+const openVideoMenu = block => {
+  setVideoMenuOpen(block, true)
+}
+
+const handleVideoInput = (block, value) => {
+  // Jede Eingabe bleibt unverändert im Modell – auch URLs und fremde IDs.
+  block.videoId = value ?? ''
+
+  if (looksLikeVideoReference(block.videoId)) {
+    setVideoMenuOpen(block, false)
+  } else {
+    openVideoMenu(block)
+  }
+}
+
+/**
+ * URLs und IDs werden nicht als Suchtext missbraucht: Steht bereits ein
+ * Video-Verweis im Feld, zeigt das Menü die ersten Bibliothekstreffer.
+ * Titel-Suchen filtern dagegen normal.
+ */
+const looksLikeVideoReference = value => {
+  const text = String(value || '').trim()
+
+  return Boolean(extractYouTubeId(text)) || UUID_PATTERN.test(text)
+}
+
+const MAX_VIDEO_SUGGESTIONS = 8
+
+const getVideoSuggestions = value => {
+  const text = String(value || '').trim()
+  const needle = looksLikeVideoReference(text)
+    ? ''
+    : text.toLowerCase()
+
+  const matches = needle
+    ? videoOptions.value.filter(video => {
+      const title = (video.title || '').toLowerCase()
+      const category = (video.category || '').toLowerCase()
+      const type = (video.type || '').toLowerCase()
+      const description = (video.description || '').toLowerCase()
+      const youtubeId = (video.youtubeId || '').toLowerCase()
+      const duration = (video.durationFormatted || '').toLowerCase()
+      const id = (video.value || '').toLowerCase()
 
       return (
         title.includes(needle) ||
@@ -275,17 +376,25 @@ const filterVideos = (val, update) => {
         type.includes(needle) ||
         description.includes(needle) ||
         youtubeId.includes(needle) ||
-        durationStr.includes(needle) ||
-        value.includes(needle)
+        duration.includes(needle) ||
+        id.includes(needle)
       )
     })
-  })
+    : videoOptions.value
+
+  return matches.slice(0, MAX_VIDEO_SUGGESTIONS)
 }
 
-const hasMatchingLibraryVideo = videoId => {
-  if (!videoId) return true
-  return videoOptions.value.some(v => v.value === videoId)
+const selectLibraryVideo = (block, video) => {
+  // UUID behalten: Damit bleibt die Zuordnung zur Library (inkl. lokaler
+  // Datei) erhalten. Das Feld zeigt über getVideoInputValue() die YouTube-ID.
+  block.videoId = video.value
+  setVideoMenuOpen(block, false)
 }
+
+const isCurrentLibraryVideo = (block, video) =>
+  block.videoId === video.value ||
+  block.videoId === video.youtubeId
 
 // GET BLOCK LABEL
 const getBlockLabel = type => {
@@ -331,9 +440,15 @@ const save = () => {
     'update',
     localContent.value.map(block => {
       const result = { ...block }
+
       if (result.type === 'youtube' || result.type === 'video') {
-        result.videoId = result.videoId || result.youtubeId || ''
+        // Eingaben unverändert übernehmen: URL bleibt URL, ID bleibt ID.
+        // resolveSkillVideo() löst beides auf.
+        result.videoId = String(
+          result.videoId || result.youtubeId || ''
+        ).trim()
       }
+
       return result
     })
   )
@@ -385,6 +500,14 @@ const save = () => {
 .skill-content-settings__info {
   flex: 1;
   min-width: 0;
+}
+
+.skill-content-settings__video-field {
+  width: 100%;
+}
+
+.skill-content-settings__video-menu {
+  max-width: 90vw;
 }
 
 .skill-content-settings__type {

@@ -36,6 +36,8 @@ export const useSkillTreeSettingsStore = defineStore(
       // Pfeilspitzen an Verbindungen sind eine reine Design-Option und
       // standardmäßig aus.
       connectionArrows: false,
+      // Typ, mit dem neue Verbindungen angelegt werden.
+      defaultEdgeType: 'related',
       layoutSpacing: 'narrow',
       activeSkillTreeId: 'energysources',
       // Zuletzt beim Skill-Tracking gewählte Kategorie.
@@ -46,7 +48,10 @@ export const useSkillTreeSettingsStore = defineStore(
       // Ausgeblendete Skilltrees (Seed- und eigene).
       hiddenSkillTrees: [],
       // Anzeigereihenfolge der Skilltrees (Select + Verwaltungsmenü).
-      skillTreeOrder: []
+      skillTreeOrder: [],
+      // Expand/Collapse-Zustand eingebetteter Sub-Trees:
+      // { 'mainId:subTreeId': {expanded: boolean} }
+      subtreeViewState: {}
     }
 
     const masteryShine = ref(defaults.masteryShine)
@@ -54,12 +59,14 @@ export const useSkillTreeSettingsStore = defineStore(
     const coverLayout = ref(defaults.coverLayout)
     const transparentMode = ref(defaults.transparentMode)
     const connectionArrows = ref(defaults.connectionArrows)
+    const defaultEdgeType = ref(defaults.defaultEdgeType)
     const layoutSpacing = ref(defaults.layoutSpacing)
     const activeSkillTreeId = ref(defaults.activeSkillTreeId)
     const lastTrainingCategory = ref(defaults.lastTrainingCategory)
     const customSkillTrees = ref({...defaults.customSkillTrees})
     const hiddenSkillTrees = ref([...defaults.hiddenSkillTrees])
     const skillTreeOrder = ref([...defaults.skillTreeOrder])
+    const subtreeViewState = ref({...defaults.subtreeViewState})
 
     // endregion STATE
 
@@ -82,6 +89,10 @@ export const useSkillTreeSettingsStore = defineStore(
         saved.transparentMode ?? defaults.transparentMode
       connectionArrows.value =
         saved.connectionArrows ?? defaults.connectionArrows
+      defaultEdgeType.value =
+        ['prerequisite', 'recommended', 'related'].includes(saved.defaultEdgeType)
+          ? saved.defaultEdgeType
+          : defaults.defaultEdgeType
       layoutSpacing.value = saved.layoutSpacing ?? defaults.layoutSpacing
       activeSkillTreeId.value =
         saved.activeSkillTreeId ?? defaults.activeSkillTreeId
@@ -110,6 +121,13 @@ export const useSkillTreeSettingsStore = defineStore(
       skillTreeOrder.value = Array.isArray(saved.skillTreeOrder)
         ? saved.skillTreeOrder.filter(id => typeof id === 'string')
         : [...defaults.skillTreeOrder]
+
+      subtreeViewState.value =
+        saved.subtreeViewState &&
+        typeof saved.subtreeViewState === 'object' &&
+        !Array.isArray(saved.subtreeViewState)
+          ? {...saved.subtreeViewState}
+          : {...defaults.subtreeViewState}
     }
 
     async function saveStore() {
@@ -121,12 +139,14 @@ export const useSkillTreeSettingsStore = defineStore(
           coverLayout: coverLayout.value,
           transparentMode: transparentMode.value,
           connectionArrows: connectionArrows.value,
+          defaultEdgeType: defaultEdgeType.value,
           layoutSpacing: layoutSpacing.value,
           activeSkillTreeId: activeSkillTreeId.value,
           lastTrainingCategory: lastTrainingCategory.value,
           customSkillTrees: customSkillTrees.value,
           hiddenSkillTrees: hiddenSkillTrees.value,
-          skillTreeOrder: skillTreeOrder.value
+          skillTreeOrder: skillTreeOrder.value,
+          subtreeViewState: subtreeViewState.value
         }
       )
     }
@@ -138,12 +158,14 @@ export const useSkillTreeSettingsStore = defineStore(
       coverLayout.value = defaults.coverLayout
       transparentMode.value = defaults.transparentMode
       connectionArrows.value = defaults.connectionArrows
+      defaultEdgeType.value = defaults.defaultEdgeType
       layoutSpacing.value = defaults.layoutSpacing
       activeSkillTreeId.value = defaults.activeSkillTreeId
       lastTrainingCategory.value = defaults.lastTrainingCategory
       customSkillTrees.value = {...defaults.customSkillTrees}
       hiddenSkillTrees.value = [...defaults.hiddenSkillTrees]
       skillTreeOrder.value = [...defaults.skillTreeOrder]
+      subtreeViewState.value = {...defaults.subtreeViewState}
 
       saveStore()
     }
@@ -168,12 +190,14 @@ export const useSkillTreeSettingsStore = defineStore(
       coverLayout,
       transparentMode,
       connectionArrows,
+      defaultEdgeType,
       layoutSpacing,
       activeSkillTreeId,
       lastTrainingCategory,
       customSkillTrees,
       hiddenSkillTrees,
       skillTreeOrder,
+      subtreeViewState,
 
       loadStore,
       saveStore,

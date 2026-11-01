@@ -4,13 +4,13 @@
     class="skill-tree"
     :class="[
       `skill-tree--${skillTreeSettingsStore.design}`,
+      'skill-tree--fixed-node-size',
       {
         'skill-tree--selection-mode': isSelectionMode,
-        'skill-tree--space-panning': isSpacePanning,
-        'skill-tree--uniform-node-size': isUniformNodeSizeTree
+        'skill-tree--space-panning': isSpacePanning
       }
     ]"
-    :style="uniformNodeSizeStyle"
+    :style="menuScaleStyle"
     @pointerup="handleVueFlowPointerUp"
     @pointercancel="handleVueFlowPointerCancel"
     @pointermove.passive="handleEdgeHover"
@@ -72,6 +72,22 @@
                   @update:model-value="setSkillTreeVisibility(tree.id, $event)"
                 />
 
+                <span
+                  v-if="treeUsageMap[tree.id]?.isMain"
+                  class="skill-tree-menu__badge"
+                  :title="`Enthält ${treeUsageMap[tree.id].subtreeCount} Sub-Trees`"
+                >
+                  {{ treeUsageMap[tree.id].subtreeCount }} Sub
+                </span>
+
+                <span
+                  v-if="treeUsageMap[tree.id]?.isSubtree"
+                  class="skill-tree-menu__badge skill-tree-menu__badge--sub"
+                  :title="`Wird in ${treeUsageMap[tree.id].parents.length} Main-Tree(s) verwendet`"
+                >
+                  Sub
+                </span>
+
                 <button
                   type="button"
                   class="skill-tree-menu__name"
@@ -82,6 +98,95 @@
                 </button>
               </div>
             </VueDraggable>
+
+            <!-- SUB-TREES DES AKTIVEN TREES -->
+            <div class="skill-tree-menu__section skill-tree-menu__subtrees">
+              <div class="skill-tree-menu__section-title">
+                Sub-Trees von {{ activeSkillTreeTitle }}
+              </div>
+
+              <VueDraggable
+                v-if="activeSubtreeEntries.length > 0"
+                v-model="orderedSubtreeEntries"
+                :animation="150"
+                handle=".skill-tree-menu__subtree-drag"
+                class="skill-tree-menu__subtree-list"
+              >
+                <div
+                  v-for="subTree in orderedSubtreeEntries"
+                  :key="subTree.id"
+                  class="skill-tree-menu__subtree-row"
+                >
+                  <span
+                    class="skill-tree-menu__drag skill-tree-menu__subtree-drag"
+                    @click.stop.prevent
+                  >
+                    <q-icon
+                      name="mdi-drag-vertical"
+                      size="16px"
+                    />
+                  </span>
+
+                  <button
+                    type="button"
+                    class="skill-tree-menu__name"
+                    :title="`${subTree.title} einzeln öffnen`"
+                    @click="openSubtreeStandalone(subTree.id)"
+                  >
+                    {{ subTree.title }}
+                  </button>
+
+                  <span
+                    class="skill-tree-menu__badge"
+                    :class="{'skill-tree-menu__badge--sub': subTree.mode === 'reference'}"
+                  >
+                    {{ subTree.mode === 'embedded' ? 'Tree' : 'Ref' }}
+                  </span>
+
+                  <span class="skill-tree-menu__subtree-count">
+                    {{ subTree.skillCount }}
+                  </span>
+
+                  <q-btn
+                    class="toolbar-btn"
+                    flat
+                    round
+                    dense
+                    icon="mdi-close"
+                    :aria-label="`${subTree.title} entfernen`"
+                    @click.stop="removeSubtreeFromActive(subTree.id)"
+                  >
+                    <q-tooltip>Sub-Tree entfernen</q-tooltip>
+                  </q-btn>
+                </div>
+              </VueDraggable>
+
+              <div
+                v-else
+                class="skill-tree-menu__hint"
+              >
+                Keine Sub-Trees
+              </div>
+
+              <div
+                v-if="activeTreeUsage.isSubtree"
+                class="skill-tree-menu__hint"
+              >
+                Dieser Tree ist selbst ein Sub-Tree. Eigene Sub-Trees sind
+                in v1 nicht möglich.
+              </div>
+
+              <q-btn
+                flat
+                dense
+                no-caps
+                icon="mdi-plus"
+                label="Referenzkarte hinzufügen"
+                class="skill-tree-menu__subtree-add full-width toolbar-btn"
+                :disable="activeTreeUsage.isSubtree"
+                @click="openSubtreePicker('reference')"
+              />
+            </div>
 
             <!-- NEUER SKILLTREE -->
             <div class="skill-tree-menu__create">
@@ -94,6 +199,7 @@
               />
 
               <q-btn
+                class="toolbar-btn"
                 flat
                 dense
                 round
@@ -117,7 +223,7 @@
                   no-caps
                   icon="mdi-upload-outline"
                   label="Import"
-                  class="skill-tree-menu__io-btn"
+                  class="skill-tree-menu__io-btn toolbar-btn"
                   @click="triggerSkillTreeImport"
                 >
                   <q-tooltip>Skilltree aus JSON importieren</q-tooltip>
@@ -129,7 +235,7 @@
                   no-caps
                   icon="mdi-download-outline"
                   label="Export"
-                  class="skill-tree-menu__io-btn"
+                  class="skill-tree-menu__io-btn toolbar-btn"
                   @click="exportActiveSkillTree"
                 >
                   <q-tooltip>Aktuellen Skilltree als JSON speichern</q-tooltip>
@@ -152,7 +258,7 @@
                 no-caps
                 color="negative"
                 icon="mdi-trash-can-outline"
-                class="full-width"
+                class="full-width toolbar-btn"
                 :label="`Aktuellen Skilltree löschen (${activeSkillTreeTitle})`"
                 @click="requestDeleteActiveSkillTree"
               />
@@ -173,6 +279,19 @@
         aria-label="Skilltree auswählen"
         @update:model-value="switchSkillTree"
       />
+
+      <!-- ZURÜCK ZUM MAIN-TREE, wenn ein Sub-Tree einzeln geöffnet wurde -->
+      <q-btn
+        v-if="subtreeReturnTreeId && subtreeReturnTitle"
+        class="skill-tree-toolbar__icon-btn skill-tree-toolbar__back"
+        icon="mdi-arrow-left"
+        dense
+        flat
+        :aria-label="`Zurück zu ${subtreeReturnTitle}`"
+        @click="returnToParentTree"
+      >
+        <q-tooltip>Zurück zu {{ subtreeReturnTitle }}</q-tooltip>
+      </q-btn>
 
       <!-- VIEW / EDIT UMSCHALTER -->
       <q-btn
@@ -209,47 +328,136 @@
           </q-tooltip>
         </q-btn>
 
-        <!-- + SKILL BUTTON -->
+        <!-- + HINZUFÜGEN: SKILLS UND SUB-TREES -->
         <q-btn
-          class="skill-tree-toolbar__action skill-tree-toolbar__desktop-edit"
+          class="skill-tree-toolbar__icon-btn"
+          icon="add"
           dense
           flat
-          no-caps
-          aria-label="Neuen Skill anlegen"
-          @click="addSkill"
+          aria-label="Skill oder Sub-Tree hinzufügen"
         >
-          <q-icon
-            name="add"
-            size="18px"
-          />
+          <q-tooltip>
+            Skill oder Sub-Tree hinzufügen
+          </q-tooltip>
 
-          <span class="skill-tree-toolbar__label q-ml-xs">
-            Neuer Skill
-          </span>
+          <q-menu
+            v-model="showAddMenu"
+            :auto-close="false"
+            persistent
+            anchor="bottom left"
+            self="top left"
+          >
+            <q-list
+              dense
+              class="skill-add-menu"
+              style="min-width: 300px"
+            >
+              <q-item class="skill-add-menu__header">
+                <q-item-section>
+                  <q-item-label class="text-weight-bold">
+                    Hinzufügen
+                  </q-item-label>
+                </q-item-section>
 
-          <q-tooltip>Neuen Skill anlegen</q-tooltip>
-        </q-btn>
+                <q-item-section side>
+                  <q-btn
+                    class="toolbar-btn"
+                    flat
+                    round
+                    dense
+                    icon="close"
+                    aria-label="Menü schließen"
+                    @click.stop="showAddMenu = false"
+                  />
+                </q-item-section>
+              </q-item>
 
-        <!-- + SKILL EINFÜGEN (nur wenn etwas kopiert wurde) -->
-        <q-btn
-          v-if="hasSkillClipboard"
-          class="skill-tree-toolbar__action skill-tree-toolbar__desktop-edit"
-          dense
-          flat
-          no-caps
-          :aria-label="`„${skillClipboardLabel}“ einfügen`"
-          @click="pasteSkill"
-        >
-          <q-icon
-            name="mdi-content-paste"
-            size="18px"
-          />
+              <q-separator/>
 
-          <span class="skill-tree-toolbar__label q-ml-xs">
-            Skill einfügen
-          </span>
+              <q-item
+                clickable
+                @click="addHeaderNode"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="mdi-format-header-1"
+                    size="20px"
+                  />
+                </q-item-section>
 
-          <q-tooltip>„{{ skillClipboardLabel }}“ einfügen</q-tooltip>
+                <q-item-section>
+                  <q-item-label>Neuer Header</q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <q-item
+                clickable
+                @click="addSkill"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="add"
+                    size="20px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label>Neuer Skill</q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <q-item
+                v-if="hasSkillClipboard"
+                clickable
+                @click="pasteSkill"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="mdi-content-paste"
+                    size="20px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label>Skill einfügen</q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <q-separator/>
+
+              <q-item
+                clickable
+                @click="openSubtreePicker('reference')"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="mdi-card-text-outline"
+                    size="20px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label>Tree-Referenz</q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <q-item
+                clickable
+                @click="openSubtreePicker('embedded')"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="mdi-file-tree-outline"
+                    size="20px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label>Sub-Tree</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
         </q-btn>
 
         <!-- LAYOUT -->
@@ -320,39 +528,6 @@
               <q-item
                 clickable
                 v-close-popup
-                @click="addSkill"
-              >
-                <q-item-section avatar>
-                  <q-icon
-                    name="add"
-                    size="18px"
-                  />
-                </q-item-section>
-
-                <q-item-section>Neuer Skill</q-item-section>
-              </q-item>
-
-              <q-item
-                v-if="hasSkillClipboard"
-                clickable
-                v-close-popup
-                @click="pasteSkill"
-              >
-                <q-item-section avatar>
-                  <q-icon
-                    name="mdi-content-paste"
-                    size="18px"
-                  />
-                </q-item-section>
-
-                <q-item-section>
-                  „{{ skillClipboardLabel }}“ einfügen
-                </q-item-section>
-              </q-item>
-
-              <q-item
-                clickable
-                v-close-popup
                 @click="showLayoutConfirm = true"
               >
                 <q-item-section avatar>
@@ -414,24 +589,24 @@
             Design
           </div>
 
+          <q-select
+            v-model="skillTreeSettingsStore.design"
+            :options="designOptions"
+            emit-value
+            map-options
+            dense
+            outlined
+            class="skill-tree-settings__select"
+          />
+
           <label
-            v-for="design in Object.values(skillTreeDesigns)"
-            :key="design.id"
             class="skill-tree-settings__option"
+            :class="{'skill-tree-settings__option--disabled': !designSupportsMasteryShine}"
           >
-            <input
-              v-model="skillTreeSettingsStore.design"
-              type="radio"
-              :value="design.id"
-            />
-
-            <span>{{ design.name }}</span>
-          </label>
-
-          <label class="skill-tree-settings__option">
             <input
               v-model="skillTreeSettingsStore.masteryShine"
               type="checkbox"
+              :disabled="!designSupportsMasteryShine"
             />
 
             <span>XP-Bar Shine</span>
@@ -443,7 +618,7 @@
               type="checkbox"
             />
 
-            <span>Bild-Cover (Design B)</span>
+            <span>Bild-Cover</span>
           </label>
 
           <div class="skill-tree-settings__hint">
@@ -499,6 +674,19 @@
 
             <span>Wide</span>
           </label>
+
+          <q-select
+            v-model="skillTreeSettingsStore.defaultEdgeType"
+            :options="edgeTypeOptions"
+            option-label="label"
+            option-value="value"
+            emit-value
+            map-options
+            dense
+            outlined
+            label="Neue Verbindungen"
+            class="skill-tree-settings__select skill-tree-settings__select--edge"
+          />
         </div>
       </div>
 
@@ -656,6 +844,7 @@
       ref="vueFlow"
       :zoom-on-pinch="false"
       @wheel.capture="handlePinchZoom"
+      @viewport-change="handleViewportChange"
       :nodes="flowNodes"
       :edges="flowEdges"
       :node-types="nodeTypes"
@@ -672,6 +861,9 @@
       :elements-selectable="isEditMode"
       :delete-key-code="isEditMode ? 'Backspace' : null"
       @node-click="handleNodeClick"
+      @node-drag="handleSubtreeCardDrag"
+      @node-drag-stop="handleSubtreeCardDragStop"
+      @selection-drag-stop="handleSelectedNodesDragStop"
       @pane-click="onPaneClick"
       @nodes-change="handleNodesChange"
       @connect="handleConnect"
@@ -744,11 +936,16 @@
         <q-space/>
 
         <q-btn
+          v-if="isEditMode && !selectedNodeIsEmbedded"
           flat
           round
           dense
           class="toolbar-btn"
           :icon="detailEditMode ? 'visibility' : 'edit'"
+          :aria-label="detailEditMode
+            ? 'Detail-Ansicht anzeigen'
+            : 'Detail-Bearbeitung aktivieren'"
+          :aria-pressed="detailEditMode"
           @click="detailEditMode = !detailEditMode"
         />
       </div>
@@ -832,7 +1029,10 @@
             </div>
 
             <!-- SCHNELLE MASTERY-STEUERUNG -->
-            <div class="skill-detail-panel__mastery-controls">
+            <div
+              v-if="!selectedNodeIsEmbedded"
+              class="skill-detail-panel__mastery-controls"
+            >
               <q-btn
                 v-for="step in [10, 5]"
                 :key="`minus-${step}`"
@@ -893,7 +1093,10 @@
           </div>
 
           <!-- SKILL ACTION -->
-          <div class="skill-detail-panel__skill-action">
+          <div
+            v-if="!selectedNodeIsEmbedded"
+            class="skill-detail-panel__skill-action"
+          >
 
             <!-- AVAILABLE → ACTIVATE -->
             <q-btn
@@ -951,7 +1154,10 @@
           </div>
 
           <!-- TRAINING -->
-          <div class="skill-detail-panel__field">
+          <div
+            v-if="!selectedNodeIsEmbedded"
+            class="skill-detail-panel__field"
+          >
             <label>Training</label>
 
             <!-- Heute bereits getrackt: schneller Reps-Zähler -->
@@ -1081,6 +1287,7 @@
 
                   <div class="skill-track-menu__actions">
                     <q-btn
+                      class="toolbar-btn"
                       flat
                       no-caps
                       label="Abbrechen"
@@ -1409,7 +1616,12 @@
               <option value="locked">Gesperrt</option>
               <option value="available">Verfügbar</option>
               <option value="active">Aktiv</option>
-              <option value="mastered">Gemeistert</option>
+              <option
+                value="mastered"
+                :disabled="Number(selectedNode.data.mastery) < MASTERY_MAX"
+              >
+                Gemeistert
+              </option>
             </select>
           </div>
 
@@ -1459,6 +1671,90 @@
         @update="updateSkill('content', $event)"
         @close="showContentSettings = false"
       />
+    </q-dialog>
+
+    <!-- SUB-TREE HINZUFÜGEN -->
+    <q-dialog v-model="showSubtreePicker">
+      <q-card class="skill-subtree-picker">
+        <q-card-section class="skill-subtree-picker__header">
+          <div>
+            <div class="text-subtitle1 text-weight-bold">
+              {{ subtreeInsertMode === 'embedded'
+                ? 'Subtree einfügen'
+                : 'Referenzkarte einfügen' }}
+            </div>
+            <div class="text-caption">
+              <template v-if="subtreeInsertMode === 'embedded'">
+                Der Tree wird als aufklappbarer Bereich eingebettet. Die
+                Nodes sind sichtbar und können angeklickt werden.
+              </template>
+              <template v-else>
+                Der Tree wird nur als verlinkte Karte angezeigt – ohne
+                Nodes im Main-Canvas.
+              </template>
+            </div>
+          </div>
+
+          <q-btn
+            class="toolbar-btn"
+            flat
+            round
+            dense
+            icon="close"
+            aria-label="Dialog schließen"
+            @click="showSubtreePicker = false"
+          />
+        </q-card-section>
+
+        <q-card-section>
+          <q-select
+            v-model="subtreeToAdd"
+            :options="subtreeOptions"
+            option-label="label"
+            option-value="value"
+            emit-value
+            map-options
+            outlined
+            dense
+            label="Skilltree auswählen"
+            placeholder="Tree suchen…"
+            :disable="subtreeOptions.length === 0"
+          />
+
+          <div
+            v-if="subtreeOptions.length === 0"
+            class="skill-subtree-picker__hint"
+          >
+            Kein geeigneter Tree vorhanden. Alle Trees sind bereits
+            enthalten oder selbst Main-Trees.
+          </div>
+          <div
+            v-else
+            class="skill-subtree-picker__hint"
+          >
+            Nur Trees ohne eigene Sub-Trees können in v1 hinzugefügt werden.
+          </div>
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn
+            class="toolbar-btn"
+            flat
+            no-caps
+            label="Abbrechen"
+            @click="showSubtreePicker = false"
+          />
+
+          <q-btn
+            unelevated
+            color="primary"
+            no-caps
+            label="Hinzufügen"
+            :disable="!subtreeToAdd"
+            @click="confirmAddSubtree"
+          />
+        </q-card-actions>
+      </q-card>
     </q-dialog>
 
     <!-- LAYOUT CONFIRMATION -->
@@ -1525,6 +1821,28 @@
           den Seed zurückgesetzt und der Tree ausgeblendet. Über das Auge
           im Skilltree-Menü lässt er sich wieder einblenden.
         </div>
+
+        <div
+          v-if="treeToDelete?.parents?.length"
+          class="q-mt-sm"
+        >
+          Der Tree wird aktuell in
+          <strong>
+            {{ treeToDelete.parents
+              .map(id => allSkillTrees[id]?.title ?? id)
+              .join(', ') }}
+          </strong>
+          verwendet. Die Verknüpfungen werden dabei entfernt; die
+          Main-Trees bleiben erhalten.
+        </div>
+
+        <div
+          v-if="treeToDelete?.subtreeCount > 0"
+          class="q-mt-sm"
+        >
+          Die {{ treeToDelete.subtreeCount }} enthaltenen Sub-Trees bleiben
+          eigenständig erhalten.
+        </div>
       </div>
     </ConfirmDialog>
 
@@ -1540,6 +1858,8 @@ import dagre from '@dagrejs/dagre'
 
 import SkillNode from '@/components/skilltree/SkillNode.vue'
 import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
+import SkillSubtreeCard from '@/components/skilltree/SkillSubtreeCard.vue'
+import SkillSubtreeFrame from '@/components/skilltree/SkillSubtreeFrame.vue'
 import SkillEdge from '@/components/skilltree/SkillEdge.vue'
 import SkillContentSettings from '@/components/skilltree/SkillContentSettings.vue'
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
@@ -1608,14 +1928,6 @@ const activeSkillTreeId = computed({
     skillTreeSettingsStore.activeSkillTreeId = value
   }
 })
-
-// Bäume, in denen alle Skill-Nodes dieselbe Größe wie ihr Root-Node
-// haben (Tree-ID → Root-Node-ID). Die Maße werden zur Laufzeit vom
-// Root-Node gemessen, damit sie zu Design/Cover-Layout passen.
-const uniformNodeSizeRoots = {
-  strength: 'dumbells',
-  breathwork: 'box-breathing'
-}
 
 const seedSkillTrees = {
   energysources: {
@@ -1706,6 +2018,24 @@ const skillTreeDesigns = {
   }
 }
 
+// Auswahl-Optionen für das Design-Select in den Einstellungen.
+const designOptions = computed(() =>
+  Object.values(skillTreeDesigns).map(design => ({
+    label: design.name,
+    value: design.id
+  }))
+)
+
+// "XP-Bar Shine" betrifft nur die Standard-Mastery-Leiste. Bei Arcane-Glow
+// läuft die Mastery als Ring um den Node – die Option ist dort ohne Effekt.
+const designSupportsMasteryShine = computed(() => {
+  const design =
+    skillTreeDesigns[skillTreeSettingsStore.design] ||
+    skillTreeDesigns.arcane
+
+  return design.masteryStyle !== 'arcane'
+})
+
 // Vom Nutzer erstellte Skilltrees (nur Metadaten; Inhalte liegen im
 // Skilltree-Store). Seeds kommen aus dem Code.
 const customSkillTrees = computed(
@@ -1793,6 +2123,19 @@ const treeToDelete = ref(null)
 const showDeleteTreeConfirm = ref(false)
 const skillTreeFileInput = ref(null)
 
+// MULTI-SKILLTREE (Schritt 2): Sub-Trees verwalten und einzeln öffnen.
+const showSubtreePicker = ref(false)
+const subtreeToAdd = ref(null)
+const subtreeInsertMode = ref('reference')
+const subtreeReturnTreeId = ref(null)
+const draggingSubtreeCardId = ref(null)
+const showAddMenu = ref(false)
+
+// Während des Auto-Layouts werden Karten/Subtree-Frames animiert. Die
+// Ziel-Offsets liegen hier (treeId → frameOrigin), bis sie am Ende in den
+// Store geschrieben werden.
+const layoutSubtreeOrigins = ref({})
+
 // Zwischenablage für einzelne Skills. Bewusst NICHT in der Storage-Registry:
 // flüchtiger UI-Zustand, kein Nutzerdokument (kein Backup, kein Sync).
 const SKILL_CLIPBOARD_KEY = 'hgc-skilltree-clipboard'
@@ -1803,6 +2146,161 @@ const skillClipboardLabel = ref('')
 // (kein Verschieben, Anlegen, Verbinden oder Löschen). Details, Mastery
 // und Videos bleiben nutzbar.
 const isEditMode = ref(false)
+
+// ── Multi-Skilltree (Schritt 2) ───────────────────────────────────────────
+
+const treeUsageMap = computed(() => {
+  const map = {}
+
+  for (const id of Object.keys(allSkillTrees.value)) {
+    map[id] = skillTreeStore.getTreeUsage(id)
+  }
+
+  return map
+})
+
+const activeTreeUsage = computed(
+  () => treeUsageMap.value[activeSkillTreeId.value] ?? {
+    treeId: activeSkillTreeId.value,
+    parents: [],
+    subtreeCount: 0,
+    isMain: false,
+    isSubtree: false
+  }
+)
+
+const activeSubtreeEntries = computed(() => {
+  const mainId = activeSkillTreeId.value
+  const state = skillTreeStore.getSkillTree(mainId)
+  const refs = [...(state?.composition?.subtrees ?? [])]
+    .sort((a, b) => a.order - b.order)
+
+  return refs.map(ref => {
+    const meta = allSkillTrees.value[ref.treeId]
+    const subState = skillTreeStore.getSkillTree(ref.treeId)
+    const subNodes = subState?.nodes ?? (meta?.skills ?? []).map(skill => ({
+      id: skill.id,
+      type: skill.type === 'header' ? 'header' : 'skill',
+      position: {...skill.position},
+      data: {...skill}
+    }))
+    const subEdges = subState?.edges ?? (meta?.connections ?? []).map(connection => ({
+      id: connection.id,
+      source: connection.source,
+      target: connection.target,
+      data: {type: connection.type}
+    }))
+    const skillNodes = subNodes.filter(node => node?.type !== 'header')
+    const masteredCount = skillNodes.filter(
+      node => node?.data?.state === 'mastered'
+    ).length
+    const progress = skillNodes.length > 0
+      ? Math.round((masteredCount / skillNodes.length) * 100)
+      : 0
+    const mode = ref.mode === 'embedded' ? 'embedded' : 'reference'
+    const viewKey = `${mainId}:${ref.treeId}`
+    const expanded = mode === 'embedded' &&
+      skillTreeSettingsStore.subtreeViewState?.[viewKey]?.expanded !== false
+
+    return {
+      id: ref.treeId,
+      title: meta?.title ?? ref.treeId,
+      exists: Boolean(meta),
+      mode,
+      expanded,
+      viewKey,
+      frameOrigin: ref.frameOrigin ?? {x: 0, y: 0},
+      territory: subState?.territory ?? {
+        x: -300,
+        y: -200,
+        width: 600,
+        height: 400
+      },
+      nodes: subNodes,
+      edges: subEdges,
+      skillCount: skillNodes.length,
+      masteredCount,
+      progress
+    }
+  })
+})
+
+const orderedSubtreeEntries = computed({
+  get: () => activeSubtreeEntries.value,
+  set: entries => {
+    const currentIds = activeSubtreeEntries.value.map(entry => entry.id)
+    const nextIds = entries.map(entry => entry.id)
+
+    if (
+      currentIds.length === nextIds.length &&
+      currentIds.every((id, index) => id === nextIds[index])
+    ) {
+      return
+    }
+
+    skillTreeStore.reorderSubtrees(
+      activeSkillTreeId.value,
+      nextIds
+    )
+  }
+})
+
+const subtreeOptions = computed(() => {
+  const activeId = activeSkillTreeId.value
+  const existingIds = new Set(
+    activeSubtreeEntries.value.map(entry => entry.id)
+  )
+
+  return Object.entries(allSkillTrees.value)
+    .filter(([id]) => id !== activeId && !existingIds.has(id))
+    .filter(([id]) => {
+      const state = skillTreeStore.getSkillTree(id)
+
+      return (state?.composition?.subtrees?.length ?? 0) === 0
+    })
+    .map(([id, tree]) => ({
+      label: tree.title,
+      value: id
+    }))
+})
+
+function subtreeOrigin(entry) {
+  return layoutSubtreeOrigins.value[entry.id] ?? entry.frameOrigin
+}
+
+const subtreeCardNodes = computed(() =>
+  activeSubtreeEntries.value
+    .filter(entry => entry.mode === 'reference')
+    .map(entry => {
+      const origin = subtreeOrigin(entry)
+
+      return {
+        id: `subtree-card-${entry.id}`,
+        type: 'subtreeCard',
+        position: {
+          x: origin.x,
+          y: origin.y
+        },
+        data: {
+          treeId: entry.id,
+          title: entry.title,
+          missing: !entry.exists,
+          skillCount: entry.skillCount,
+          masteredCount: entry.masteredCount,
+          progress: entry.progress,
+          editable: isEditMode.value
+        },
+        draggable: isEditMode.value,
+        selectable: isEditMode.value,
+        connectable: false,
+        deletable: false
+      }
+    })
+)
+
+const subtreeReturnTitle = computed(
+  () => allSkillTrees.value[subtreeReturnTreeId.value]?.title ?? ''
+)
 
 // Auswahlmodus (nur im Edit-Modus): Links-Drag zieht eine Auswahlbox.
 // Pannen läuft dann über Leertaste + Ziehen.
@@ -1905,6 +2403,43 @@ const trackSkillValid = computed(() => {
 const vueFlow = ref(null)
 const {getViewport, setViewport, onNodesInitialized, updateNodeInternals, getSelectedNodes, removeSelectedNodes} = useVueFlow()
 
+// 3-Punkte-Menüs sollen beim Zoomen eine konstante, gut klickbare
+// Bildschirmgröße behalten. Die Skalierung passiert im Canvas – dort wird
+// sie vom Zoom multipliziert, deshalb rechnet der Faktor gegen.
+//
+// Global begrenzt: Bei extremem Zoom-in/-out wird der Button im Canvas
+// sonst absurd groß (bzw. winzig). Die Grenzen gelten für alle
+// 3-Punkte-Buttons (SkillNode, Header, Karte, Frame, Kanten-Bubble).
+const MENU_BUTTON_BASE_SIZE = 22
+const MENU_BUTTON_ICON_SIZE = 12
+const MENU_BUTTON_SCREEN_SIZE = 22
+const MENU_SCALE_MIN = 0.2
+const MENU_SCALE_MAX = 10
+
+const viewportZoom = ref(1)
+
+function menuScaleForZoom(zoom) {
+  if (!Number.isFinite(zoom) || zoom <= 0) {
+    return 1
+  }
+
+  const raw = MENU_BUTTON_SCREEN_SIZE / (MENU_BUTTON_BASE_SIZE * zoom)
+
+  return Math.min(MENU_SCALE_MAX, Math.max(MENU_SCALE_MIN, raw))
+}
+
+const menuScale = computed(() => menuScaleForZoom(viewportZoom.value))
+
+const menuScaleStyle = computed(() => ({
+  '--skilltree-menu-scale': menuScale.value.toFixed(3)
+}))
+
+function handleViewportChange(viewport) {
+  if (Number.isFinite(viewport?.zoom) && viewport.zoom > 0) {
+    viewportZoom.value = viewport.zoom
+  }
+}
+
 const isVueFlowPanning = ref(false)
 
 // Zoom (Wheel/Trackpad-Pinch) läuft nicht immer über zuverlässige
@@ -1951,34 +2486,13 @@ let virtualScrollDirection = 0
 // Node-Größen. Vor der ersten Messung nutzen wir DEFAULT_NODE_SIZE.
 const nodeDimensions = ref({})
 
+// Einheitliche Node-Größe für ALLE Trees: Breite/Höhe sind fest und
+// unabhängig vom Titel. Lange Titel werden umgebrochen (max. 2 Zeilen),
+// statt den Node zu verbreitern. Das gilt auch für eingebettete Sub-Trees.
 const DEFAULT_NODE_SIZE = {
   width: 200,
   height: 150
 }
-
-// Einheitliche Node-Größe: Maße kommen vom Root-Node des aktiven Trees.
-const isUniformNodeSizeTree = computed(
-  () => Boolean(uniformNodeSizeRoots[activeSkillTreeId.value])
-)
-
-const uniformNodeSizeStyle = computed(() => {
-  const rootId = uniformNodeSizeRoots[activeSkillTreeId.value]
-
-  if (!rootId) {
-    return null
-  }
-
-  const size = nodeDimensions.value[rootId]
-
-  if (!size) {
-    return null
-  }
-
-  return {
-    '--skill-node-uniform-width': `${size.width}px`,
-    '--skill-node-uniform-height': `${size.height}px`
-  }
-})
 
 // Maximale Mastery eines Skills (= 100 %). Ab hier wird ein aktiver Skill
 // automatisch gemeistert.
@@ -2011,31 +2525,101 @@ function resolveDesign() {
 }
 
 function SkillNodeWithDesign(props) {
+  const embedded = Boolean(props.data?.embeddedTreeId)
+
   return h(SkillNode, {
     ...props,
     design: resolveDesign(),
     masteryShine: skillTreeSettingsStore.masteryShine,
     coverLayout: skillTreeSettingsStore.coverLayout,
     transparentMode: skillTreeSettingsStore.transparentMode,
-    onSkillOrbClick: () => toggleSkill(props.data.id),
-    onDuplicateNode: nodeId => duplicateSkill(nodeId),
-    onCopyNode: nodeId => copySkill(nodeId),
-    onDeleteNode: nodeId => requestDeleteSkill(nodeId)
+    onSkillOrbClick: () => {
+      if (!embedded) {
+        toggleSkill(props.data.id)
+      }
+    },
+    onDuplicateNode: nodeId => {
+      if (!embedded) {
+        duplicateSkill(nodeId)
+      }
+    },
+    onCopyNode: nodeId => {
+      if (!embedded) {
+        copySkill(nodeId)
+      }
+    },
+    onReplaceNode: nodeId => {
+      if (!embedded) {
+        replaceNodeType(nodeId)
+      }
+    },
+    onDeleteNode: nodeId => {
+      if (!embedded) {
+        requestDeleteSkill(nodeId)
+      }
+    }
   })
 }
 
 function SkillHeaderNodeWithActions(props) {
+  const embedded = Boolean(props.data?.embeddedTreeId)
+
   return h(SkillHeaderNode, {
     ...props,
-    onDuplicateNode: nodeId => duplicateSkill(nodeId),
-    onCopyNode: nodeId => copySkill(nodeId),
-    onDeleteNode: nodeId => requestDeleteSkill(nodeId)
+    onDuplicateNode: nodeId => {
+      if (!embedded) {
+        duplicateSkill(nodeId)
+      }
+    },
+    onCopyNode: nodeId => {
+      if (!embedded) {
+        copySkill(nodeId)
+      }
+    },
+    onReplaceNode: nodeId => {
+      if (!embedded) {
+        replaceNodeType(nodeId)
+      }
+    },
+    onDeleteNode: nodeId => {
+      if (!embedded) {
+        requestDeleteSkill(nodeId)
+      }
+    }
+  })
+}
+
+function SkillSubtreeCardWithActions(props) {
+  return h(SkillSubtreeCard, {
+    ...props,
+    onOpen: treeId => {
+      // Nach einem Drag darf der abschließende Klick die Karte nicht öffnen.
+      if (draggingSubtreeCardId.value) {
+        return
+      }
+
+      openSubtreeStandalone(treeId)
+    },
+    onRemove: treeId => removeSubtreeFromActive(treeId),
+    onEmbed: treeId => setSubtreeModeForActive(treeId, 'embedded')
+  })
+}
+
+function SkillSubtreeFrameWithActions(props) {
+  return h(SkillSubtreeFrame, {
+    ...props,
+    onToggle: treeId => toggleSubtreeExpanded(treeId),
+    onOpen: treeId => openSubtreeStandalone(treeId),
+    onRemove: treeId => removeSubtreeFromActive(treeId),
+    onReference: treeId => setSubtreeModeForActive(treeId, 'reference')
   })
 }
 
 const nodeTypes = {
   skill: SkillNodeWithDesign,
-  header: markRaw(SkillHeaderNodeWithActions)
+  header: markRaw(SkillHeaderNodeWithActions),
+  subtreeCard: markRaw(SkillSubtreeCardWithActions),
+  subtreeFrame: markRaw(SkillSubtreeFrameWithActions)
 }
 
 const edgeTypes = {
@@ -2061,6 +2645,12 @@ const rarityLabel = computed(() => {
 const isHeaderNode = computed(() => {
   return selectedNode.value?.type === 'header'
 })
+
+// Eingebettete Sub-Tree-Nodes sind in Step 3 read-only. Änderungen bleiben
+// dem eigenständig geöffneten Sub-Tree vorbehalten.
+const selectedNodeIsEmbedded = computed(
+  () => Boolean(selectedNode.value?.data?.embeddedTreeId)
+)
 
 // Bild hat Vorrang vor dem Icon. Schlägt das Laden fehl, greift wieder
 // das Icon (z. B. bei einer ungültigen Bild-URL).
@@ -2090,9 +2680,10 @@ watch(
 // Mastery darf nur bei aktiven oder gemeisterten Skills geändert werden.
 // Einmal gesetzte Werte bleiben erhalten, auch wenn ein Skill nicht aktiv ist.
 const canEditMastery = computed(() => {
-  return ['active', 'mastered'].includes(
-    selectedNode.value?.data.state
-  )
+  return !selectedNodeIsEmbedded.value &&
+    ['active', 'mastered'].includes(
+      selectedNode.value?.data.state
+    )
 })
 
 const stateLabel = computed(() => {
@@ -2111,9 +2702,118 @@ const stateLabel = computed(() => {
 // korrekt positioniert sind. Danach wieder Viewport-Culling aktivieren.
 const renderAllNodes = ref(false)
 
+// ── Eingebettete Sub-Trees (Step 3, read-only) ───────────────────────────
+
+const embeddedSubtreeEntries = computed(() =>
+  activeSubtreeEntries.value.filter(
+    entry => entry.mode === 'embedded' && entry.exists
+  )
+)
+
+const subtreeFrameNodes = computed(() =>
+  embeddedSubtreeEntries.value.map(entry => {
+    const origin = subtreeOrigin(entry)
+
+    return {
+      id: `subtree-frame-${entry.id}`,
+      type: 'subtreeFrame',
+      position: {
+        x: origin.x,
+        y: origin.y
+      },
+      data: {
+        treeId: entry.id,
+        title: entry.title,
+        expanded: entry.expanded,
+        width: entry.expanded ? entry.territory.width : 300,
+        height: entry.expanded ? entry.territory.height : 64,
+        skillCount: entry.skillCount,
+        masteredCount: entry.masteredCount,
+        editable: isEditMode.value
+      },
+      draggable: isEditMode.value,
+      selectable: isEditMode.value,
+      connectable: false,
+      deletable: false,
+      zIndex: 0
+    }
+  })
+)
+
+const embeddedSubtreeNodes = computed(() => {
+  const result = []
+
+  for (const entry of embeddedSubtreeEntries.value) {
+    if (!entry.expanded) {
+      continue
+    }
+
+    for (const node of entry.nodes) {
+      const viewId = `subtree-node:${entry.id}:${node.id}`
+      const size = nodeDimensions.value[viewId] || DEFAULT_NODE_SIZE
+      const localCenter = node.position ?? {x: 0, y: 0}
+      const origin = subtreeOrigin(entry)
+      const worldCenter = {
+        x: origin.x + (localCenter.x - entry.territory.x),
+        y: origin.y + (localCenter.y - entry.territory.y)
+      }
+
+      result.push({
+        ...node,
+        id: viewId,
+        type: node.type === 'header' ? 'header' : 'skill',
+        position: {
+          x: worldCenter.x - size.width / 2,
+          y: worldCenter.y - size.height / 2
+        },
+        data: {
+          ...node.data,
+          embeddedTreeId: entry.id,
+          embeddedNodeId: node.id
+        },
+        draggable: false,
+        selectable: false,
+        connectable: false,
+        deletable: false,
+        zIndex: 1
+      })
+    }
+  }
+
+  return result
+})
+
+const embeddedSubtreeEdges = computed(() => {
+  const result = []
+
+  for (const entry of embeddedSubtreeEntries.value) {
+    if (!entry.expanded) {
+      continue
+    }
+
+    for (const edge of entry.edges) {
+      result.push({
+        ...edge,
+        id: `subtree-edge:${entry.id}:${edge.id}`,
+        source: `subtree-node:${entry.id}:${edge.source}`,
+        target: `subtree-node:${entry.id}:${edge.target}`,
+        data: {
+          ...edge.data,
+          embeddedTreeId: entry.id
+        },
+        zIndex: 0
+      })
+    }
+  }
+
+  return result
+})
+
 // Vue-Flow-Nodes: Mittelpunkt (unsere Position) → obere linke Ecke.
+// Sub-Tree-Karten liegen bereits in Weltkoordinaten (frameOrigin) und
+// werden nur angehängt – ihre Nodes werden in Schritt 3 folgen.
 const flowNodes = computed(() => {
-  return nodes.value.map(node => {
+  const skillNodes = nodes.value.map(node => {
     const size = nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
 
     return {
@@ -2124,6 +2824,13 @@ const flowNodes = computed(() => {
       }
     }
   })
+
+  return [
+    ...subtreeFrameNodes.value,
+    ...skillNodes,
+    ...embeddedSubtreeNodes.value,
+    ...subtreeCardNodes.value
+  ]
 })
 
 /*
@@ -2161,9 +2868,11 @@ const EDGE_LOCKED_OPACITY_SOLID = 0.45
 const BRANCH_EDGE_TYPES = ['prerequisite', 'recommended']
 
 const flowEdges = computed(() => {
+  const allNodes = [...nodes.value, ...embeddedSubtreeNodes.value]
+  const allEdges = [...edges.value, ...embeddedSubtreeEdges.value]
   const targetNodes = {}
 
-  for (const node of nodes.value) {
+  for (const node of allNodes) {
     targetNodes[node.id] = node
   }
 
@@ -2198,14 +2907,14 @@ const flowEdges = computed(() => {
 
     visited.add(nodeId)
 
-    const branchEdges = edges.value.filter(edge =>
+    const branchEdges = allEdges.filter(edge =>
       edge.source === nodeId &&
       BRANCH_EDGE_TYPES.includes(edge.data?.type)
     )
 
     const candidateEdges = branchEdges.length
       ? branchEdges
-      : edges.value.filter(edge =>
+      : allEdges.filter(edge =>
         edge.source === nodeId &&
         edge.data?.type !== 'related'
       )
@@ -2231,10 +2940,14 @@ const flowEdges = computed(() => {
   // Edit: Kanten laufen von Greifpunkt zu Greifpunkt, weil diese außerhalb
   // des Nodes sitzen und sonst neben der Linie stünden.
   const editing = isEditMode.value
-  const sourceHandle = editing ? 'grab-bottom' : 'anchor-bottom'
-  const targetHandle = editing ? 'grab-top' : 'anchor-top'
 
-  return edges.value.map(edge => {
+  return allEdges.map(edge => {
+    const isEmbeddedEdge = edge.id.startsWith('subtree-edge:')
+    const sourceHandle =
+      editing && !isEmbeddedEdge ? 'grab-bottom' : 'anchor-bottom'
+    const targetHandle =
+      editing && !isEmbeddedEdge ? 'grab-top' : 'anchor-top'
+
     // Header-Ziele liefern den nächsten echten Skill (rekursiv).
     const targetNode =
       resolveColorTarget(edge.target) ?? targetNodes[edge.target]
@@ -2311,6 +3024,13 @@ watch(isEditMode, async () => {
   isEdgeMenuOpen = false
   clearTimeout(edgeBubbleHideTimer)
   isSelectionMode.value = false
+  showAddMenu.value = false
+
+  // Globaler Bearbeiten-Modus und Detail-Panel synchron halten: Beim
+  // Aktivieren ist der Node direkt editierbar, beim Verlassen wieder
+  // reine Ansicht. Das Auge im Panel erlaubt weiterhin einen kurzen
+  // Blick in die Ansicht, ohne den globalen Modus zu verlassen.
+  detailEditMode.value = isEditMode.value && !selectedNodeIsEmbedded.value
 
   // Außerhalb des Edit-Modus macht eine Mehrfachauswahl keinen Sinn
   // (Nodes sind nicht draggable) – Markierungen deshalb aufheben.
@@ -2921,7 +3641,7 @@ function saveSkillTree() {
   )
 }
 
-function switchSkillTree(skillTreeId) {
+function switchSkillTree(skillTreeId, options = {}) {
   if (!allSkillTrees.value[skillTreeId]) {
     return
   }
@@ -2929,6 +3649,7 @@ function switchSkillTree(skillTreeId) {
   isHydrating.value = true
 
   activeSkillTreeId.value = skillTreeId
+  subtreeReturnTreeId.value = options.returnTo ?? null
 
   loadSkillTree(skillTreeId)
 
@@ -2936,10 +3657,388 @@ function switchSkillTree(skillTreeId) {
   detailEditMode.value = false
   activeSkillVideoId.value = null
   showContentSettings.value = false
+  showAddMenu.value = false
   mobileSheetHeight.value = 55
 
   isHydrating.value = false
 }
+
+// region SUB-TREE VERWALTUNG
+
+/**
+ * Sorgt dafür, dass ein Tree einen gespeicherten State besitzt.
+ * Composition-Referenzen arbeiten bewusst nur mit gespeicherten IDs –
+ * ein noch nie geöffneter Seed-Tree wird hier materialisiert.
+ */
+function ensureTreeState(treeId) {
+  if (loadedTreeId.value === treeId) {
+    saveSkillTree()
+  }
+
+  if (skillTreeStore.getSkillTree(treeId)) {
+    return true
+  }
+
+  const meta = allSkillTrees.value[treeId]
+
+  if (!meta) {
+    return false
+  }
+
+  skillTreeStore.saveSkillTree(
+    treeId,
+    createNodes(meta.skills ?? []),
+    createEdges(meta.connections ?? []),
+    meta.version ?? 1
+  )
+
+  return true
+}
+
+function getNextSubtreeFrameOrigin() {
+  const state = skillTreeStore.getSkillTree(activeSkillTreeId.value)
+  const territory = state?.territory
+  const baseX = territory ? territory.x + territory.width + 240 : 1200
+  let baseY = territory ? territory.y : 0
+
+  // Untereinander platzieren: eingebettete Sub-Trees können sehr groß
+  // werden, ein festes Raster würde sie überlappen lassen.
+  for (const entry of activeSubtreeEntries.value) {
+    const height = entry.mode === 'embedded'
+      ? (entry.expanded ? entry.territory.height : 64)
+      : 120
+
+    baseY = Math.max(
+      baseY,
+      entry.frameOrigin.y + height + 160
+    )
+  }
+
+  return {
+    x: baseX,
+    y: baseY
+  }
+}
+
+function openSubtreePicker(mode = 'reference') {
+  subtreeInsertMode.value = mode === 'embedded' ? 'embedded' : 'reference'
+  showAddMenu.value = false
+  showTreeMenu.value = false
+  subtreeToAdd.value = null
+  showSubtreePicker.value = true
+}
+
+async function confirmAddSubtree() {
+  const subTreeId = subtreeToAdd.value
+  const mainTreeId = activeSkillTreeId.value
+
+  if (!subTreeId) {
+    return
+  }
+
+  if (activeTreeUsage.value.isSubtree) {
+    Notify.create({
+      type: 'warning',
+      message: 'Ein Sub-Tree kann in v1 keine eigenen Sub-Trees enthalten.'
+    })
+
+    return
+  }
+
+  if (
+    !ensureTreeState(mainTreeId) ||
+    !ensureTreeState(subTreeId)
+  ) {
+    Notify.create({
+      type: 'negative',
+      message: 'Der Skilltree konnte nicht vorbereitet werden.'
+    })
+
+    return
+  }
+
+  const result = skillTreeStore.addSubtree(
+    mainTreeId,
+    subTreeId,
+    getNextSubtreeFrameOrigin(),
+    subtreeInsertMode.value
+  )
+
+  if (!result.ok) {
+    const messages = {
+      missing: 'Der gewählte Tree wurde nicht gefunden.',
+      self: 'Ein Tree kann nicht sein eigener Sub-Tree sein.',
+      container: 'Dieser Tree enthält bereits Sub-Trees und kann noch nicht als Sub-Tree verwendet werden.',
+      nested: 'Ein Sub-Tree kann in v1 keine eigenen Sub-Trees enthalten.',
+      duplicate: 'Dieser Tree ist bereits enthalten.',
+      cycle: 'Diese Zuordnung würde einen Zyklus erzeugen.'
+    }
+
+    Notify.create({
+      type: 'warning',
+      message: messages[result.reason] ?? 'Der Sub-Tree konnte nicht hinzugefügt werden.'
+    })
+
+    return
+  }
+
+  const title = allSkillTrees.value[subTreeId]?.title ?? subTreeId
+
+  if (subtreeInsertMode.value === 'embedded') {
+    const viewKey = `${mainTreeId}:${subTreeId}`
+
+    // Doppelt absichern: Auch wenn der Eintrag durch Alt-Daten oder einen
+    // parallelen Tab noch als Referenz vorliegt, muss die Auswahl
+    // „Subtree einfügen“ den Modus sicher setzen.
+    skillTreeStore.setSubtreeMode(mainTreeId, subTreeId, 'embedded')
+
+    skillTreeSettingsStore.subtreeViewState = {
+      ...(skillTreeSettingsStore.subtreeViewState ?? {}),
+      [viewKey]: {expanded: true}
+    }
+  }
+
+  showSubtreePicker.value = false
+  subtreeToAdd.value = null
+
+  Notify.create({
+    type: 'positive',
+    message: subtreeInsertMode.value === 'embedded'
+      ? `„${title}“ als Sub-Tree eingebettet.`
+      : `„${title}“ als Referenzkarte hinzugefügt.`
+  })
+
+  await nextTick()
+
+  // Nicht auf fitView() verlassen: Der neue Frame ist beim ersten Messen
+  // oft noch nicht erfasst und landet dadurch außerhalb des Viewports.
+  // Stattdessen deterministisch auf den neuen Eintrag zentrieren.
+  setTimeout(() => {
+    focusSubtreeEntry(subTreeId)
+  }, 120)
+}
+
+/**
+ * Zentriert den Viewport auf einen Sub-Tree-Eintrag. Für eingebettete
+ * Sub-Trees wird das Territorium verwendet (bekannt aus dem Store), für
+ * Referenzkarten eine feste Kartengröße – unabhängig von der Messung
+ * durch Vue Flow.
+ */
+function focusSubtreeEntry(subTreeId) {
+  const entry = activeSubtreeEntries.value.find(item => item.id === subTreeId)
+
+  if (!entry) {
+    return
+  }
+
+  const container = vueFlow.value?.$el ?? document.querySelector('.vue-flow')
+  const bounds = container?.getBoundingClientRect?.()
+
+  if (!bounds) {
+    return
+  }
+
+  const padding = 72
+  const target = entry.mode === 'embedded'
+    ? {
+      x: entry.frameOrigin.x,
+      y: entry.frameOrigin.y,
+      width: Math.max(entry.territory.width, 300),
+      height: Math.max(entry.territory.height, entry.expanded ? 120 : 64)
+    }
+    : {
+      x: entry.frameOrigin.x,
+      y: entry.frameOrigin.y,
+      width: 300,
+      height: 90
+    }
+
+  const zoom = Math.min(
+    maxZoom,
+    Math.max(
+      minZoom,
+      Math.min(
+        (bounds.width - padding * 2) / target.width,
+        (bounds.height - padding * 2) / target.height,
+        1.2
+      )
+    )
+  )
+
+  setViewport({
+    x: bounds.width / 2 - (target.x + target.width / 2) * zoom,
+    y: bounds.height / 2 - (target.y + target.height / 2) * zoom,
+    zoom
+  })
+}
+
+function removeSubtreeFromActive(subTreeId) {
+  const mainTreeId = activeSkillTreeId.value
+  const title = allSkillTrees.value[subTreeId]?.title ?? subTreeId
+
+  if (!skillTreeStore.removeSubtree(mainTreeId, subTreeId)) {
+    return
+  }
+
+  Notify.create({
+    type: 'positive',
+    message: `„${title}“ aus diesem Tree entfernt. Der Sub-Tree bleibt erhalten.`
+  })
+}
+
+function toggleSubtreeExpanded(treeId) {
+  const key = `${activeSkillTreeId.value}:${treeId}`
+  const current = skillTreeSettingsStore.subtreeViewState?.[key]?.expanded !== false
+
+  skillTreeSettingsStore.subtreeViewState = {
+    ...(skillTreeSettingsStore.subtreeViewState ?? {}),
+    [key]: {
+      ...(skillTreeSettingsStore.subtreeViewState?.[key] ?? {}),
+      expanded: !current
+    }
+  }
+}
+
+function setSubtreeModeForActive(treeId, mode) {
+  const mainId = activeSkillTreeId.value
+  const title = allSkillTrees.value[treeId]?.title ?? treeId
+
+  if (!skillTreeStore.setSubtreeMode(mainId, treeId, mode)) {
+    return
+  }
+
+  if (mode === 'embedded') {
+    const key = `${mainId}:${treeId}`
+
+    skillTreeSettingsStore.subtreeViewState = {
+      ...(skillTreeSettingsStore.subtreeViewState ?? {}),
+      [key]: {expanded: true}
+    }
+  }
+
+  Notify.create({
+    type: 'positive',
+    message: mode === 'embedded'
+      ? `„${title}“ wird jetzt eingebettet angezeigt.`
+      : `„${title}“ wird jetzt als Referenzkarte angezeigt.`
+  })
+}
+
+function openSubtreeStandalone(treeId) {
+  if (!allSkillTrees.value[treeId]) {
+    return
+  }
+
+  if (!ensureTreeState(treeId)) {
+    return
+  }
+
+  const returnTo = activeSkillTreeId.value
+
+  showTreeMenu.value = false
+  showSubtreePicker.value = false
+
+  switchSkillTree(treeId, {returnTo})
+}
+
+function returnToParentTree() {
+  const parentId = subtreeReturnTreeId.value
+
+  if (parentId && allSkillTrees.value[parentId]) {
+    switchSkillTree(parentId)
+    return
+  }
+
+  subtreeReturnTreeId.value = null
+}
+
+function handleSubtreeCardDrag({node}) {
+  if (node?.type !== 'subtreeCard') {
+    return
+  }
+
+  // Erst bei echter Bewegung markieren. Ein reiner Klick auf die Karte
+  // soll weiterhin den Sub-Tree öffnen.
+  draggingSubtreeCardId.value = node.id
+}
+
+function handleSubtreeCardDragStop({node}) {
+  // Auch wenn ein Skill-/Header-Node gezogen wurde: Eine Mehrfachauswahl
+  // kann Karten/Frames enthalten, die mitgewandert sind.
+  persistSelectedSubtreeOrigins(node)
+
+  // Klick nach dem Drag unterdrücken; im nächsten Tick ist der Guard weg.
+  setTimeout(() => {
+    draggingSubtreeCardId.value = null
+  }, 0)
+}
+
+/**
+ * Schreibt die neue Position einer Karte/eines Frames in die Composition
+ * und räumt den lokalen Drag-Override auf.
+ */
+function persistSubtreeOrigin (treeId, origin) {
+  if (!treeId || !origin) {
+    return
+  }
+
+  const entry = activeSubtreeEntries.value.find(item => item.id === treeId)
+  const current = entry?.frameOrigin
+
+  if (
+    !current ||
+    Math.round(current.x) !== Math.round(origin.x) ||
+    Math.round(current.y) !== Math.round(origin.y)
+  ) {
+    skillTreeStore.moveSubtree(activeSkillTreeId.value, treeId, {
+      x: origin.x,
+      y: origin.y
+    })
+  }
+
+  if (layoutSubtreeOrigins.value[treeId]) {
+    const next = {...layoutSubtreeOrigins.value}
+    delete next[treeId]
+    layoutSubtreeOrigins.value = next
+  }
+}
+
+/**
+ * Persistiert alle ausgewählten Karten/Frames (plus optional den gerade
+ * gezogenen Node). Skill-/Header-Nodes werden bereits über
+ * handleNodesChange gespeichert.
+ */
+function persistSelectedSubtreeOrigins (extraNode = null) {
+  const seen = new Set()
+  const nodesToCheck = [
+    ...(getSelectedNodes.value ?? []),
+    extraNode
+  ]
+
+  nodesToCheck.forEach(node => {
+    if (
+      !node ||
+      (node.type !== 'subtreeCard' && node.type !== 'subtreeFrame')
+    ) {
+      return
+    }
+
+    const treeId = node.data?.treeId
+
+    if (!treeId || seen.has(treeId)) {
+      return
+    }
+
+    seen.add(treeId)
+    persistSubtreeOrigin(treeId, node.position)
+  })
+}
+
+function handleSelectedNodesDragStop () {
+  persistSelectedSubtreeOrigins()
+}
+
+// endregion SUB-TREE VERWALTUNG
 
 // region SKILLTREE-VERWALTUNG
 
@@ -3343,11 +4442,14 @@ function loadSkillTreeFromMenu(id) {
 
 function requestDeleteActiveSkillTree() {
   const id = activeSkillTreeId.value
+  const usage = skillTreeStore.getTreeUsage(id)
 
   treeToDelete.value = {
     id,
     title: allSkillTrees.value[id]?.title ?? id,
-    isCustom: isCustomSkillTree(id)
+    isCustom: isCustomSkillTree(id),
+    parents: usage.parents,
+    subtreeCount: usage.subtreeCount
   }
 
   showTreeMenu.value = false
@@ -3380,6 +4482,12 @@ function confirmDeleteSkillTree() {
     return
   }
 
+  // Referenzen aus Main-Trees lösen. Die Sub-Trees selbst bleiben dabei
+  // unangetastet – hier wird nur der zu löschende Tree entfernt.
+  for (const parentId of target.parents ?? []) {
+    skillTreeStore.removeSubtree(parentId, target.id)
+  }
+
   // Gespeicherten Stand in beiden Fällen entfernen.
   skillTreeStore.resetSkillTree(target.id)
 
@@ -3407,7 +4515,11 @@ function confirmDeleteSkillTree() {
   }
 
   if (activeSkillTreeId.value === target.id) {
+    const returnId = subtreeReturnTreeId.value
     const nextId =
+      (returnId && returnId !== target.id && allSkillTrees.value[returnId]
+        ? returnId
+        : null) ??
       Object.keys(visibleSkillTrees.value)[0] ??
       Object.keys(allSkillTrees.value)[0]
 
@@ -3424,6 +4536,10 @@ function confirmDeleteSkillTree() {
 // region SKILL ACTIONS
 
 function toggleSkill(nodeId) {
+  if (selectedNodeIsEmbedded.value || String(nodeId).startsWith('subtree-node:')) {
+    return
+  }
+
   const node = nodes.value.find(
     node => node.id === nodeId
   )
@@ -3495,6 +4611,34 @@ function getViewportCenterPosition() {
     x: (bounds.width / 2 - viewport.x) / zoom,
     y: (bounds.height / 2 - viewport.y) / zoom
   }
+}
+
+function addHeaderNode() {
+  if (!isEditMode.value) {
+    return
+  }
+
+  const id = crypto.randomUUID()
+  const headerNode = {
+    id,
+    type: 'header',
+    position: getViewportCenterPosition(),
+    data: {
+      id,
+      title: 'Neuer Header',
+      description: '',
+      state: 'available',
+      content: []
+    }
+  }
+
+  nodes.value = [
+    ...nodes.value,
+    headerNode
+  ]
+
+  selectedNode.value = headerNode
+  detailEditMode.value = true
 }
 
 function addSkill() {
@@ -3617,6 +4761,73 @@ function duplicateSkill(nodeId) {
 }
 
 /**
+ * Ersetzt einen Skill durch einen Header (oder umgekehrt) an derselben
+ * Position. ID, Titel und alle Verbindungen bleiben erhalten.
+ *
+ * Skill → Header: Alle Skill-Daten (Beschreibung, Icon, Bild, Rarity,
+ * Mastery, Status, Inhalte) entfallen.
+ * Header → Skill: Frischer Skill mit Default-Werten, nur der Titel bleibt.
+ */
+function replaceNodeType(nodeId) {
+  if (!isEditMode.value) {
+    return
+  }
+
+  const source = nodes.value.find(item => item.id === nodeId)
+
+  if (!source) {
+    return
+  }
+
+  const isHeader = source.type === 'header'
+  const title = source.data?.title ?? ''
+  const nextType = isHeader ? 'skill' : 'header'
+  const nextData = isHeader
+    ? {
+      id: source.id,
+      title,
+      description: '',
+      icon: '',
+      image: '',
+      rarity: 'common',
+      mastery: 0,
+      state: 'available',
+      content: []
+    }
+    : {
+      id: source.id,
+      title,
+      state: 'available',
+      content: []
+    }
+
+  const replacement = {
+    ...source,
+    type: nextType,
+    data: nextData
+  }
+
+  nodes.value = nodes.value.map(node =>
+    node.id === nodeId ? replacement : node
+  )
+
+  // Header-Status und Freischaltungen aus den (unveränderten) Kanten neu
+  // berechnen. Kanten referenzieren nur die ID und bleiben dadurch gültig.
+  updateSkillAvailability()
+  refreshSelectedNode()
+
+  // Andere Node-Komponente (Header ↔ Skill) hat andere Handles → neu messen.
+  nextTick(() => updateNodeInternals())
+
+  Notify.create({
+    type: 'positive',
+    message: isHeader
+      ? `„${title}“ ist jetzt ein Skill.`
+      : `„${title}“ ist jetzt ein Header.`
+  })
+}
+
+/**
  * Liest die Skill-Zwischenablage defensiv: Ein kaputter oder veralteter
  * Eintrag darf den Skilltree nicht blockieren.
  */
@@ -3735,7 +4946,7 @@ function pasteSkill() {
 }
 
 function updateSkill(property, value) {
-  if (!selectedNode.value) {
+  if (!selectedNode.value || selectedNodeIsEmbedded.value) {
     return
   }
 
@@ -3825,6 +5036,39 @@ async function handleSkillImageUpload(event) {
 
 function handleNodesChange(changes) {
   changes.forEach(change => {
+    // Karten/Frames sind keine Skill-Nodes: Position/Größe werden separat
+    // gepflegt. Beim (Multi-)Drag aktualisieren wir nur den lokalen
+    // Override; in den Store schreibt erst der Drag-Stop.
+    // Eingebettete Sub-Tree-Nodes dürfen ihre Größe melden, aber keine
+    // Position ändern (read-only).
+    if (
+      change.id?.startsWith('subtree-card-') ||
+      change.id?.startsWith('subtree-frame-')
+    ) {
+      if (change.type === 'position' && change.position) {
+        const treeId = change.id.replace(/^subtree-(?:card|frame)-/, '')
+
+        if (treeId) {
+          layoutSubtreeOrigins.value = {
+            ...layoutSubtreeOrigins.value,
+            [treeId]: {
+              x: change.position.x,
+              y: change.position.y
+            }
+          }
+        }
+      }
+
+      return
+    }
+
+    if (
+      change.id?.startsWith('subtree-node:') &&
+      change.type !== 'dimensions'
+    ) {
+      return
+    }
+
     // Geänderte Node-Größe übernehmen (z. B. nach Titel-/Content-Änderung).
     // Der Mittelpunkt bleibt dabei unverändert; flowNodes positioniert neu.
     if (change.type === 'dimensions' && change.dimensions) {
@@ -3901,18 +5145,42 @@ function handleConnect(connection) {
     return
   }
 
+  const defaultType = ['prerequisite', 'recommended', 'related'].includes(
+    skillTreeSettingsStore.defaultEdgeType
+  )
+    ? skillTreeSettingsStore.defaultEdgeType
+    : 'related'
+
+  const newEdge = {
+    id: `edge-${connection.source}-${connection.target}-${Date.now()}`,
+    type: 'skill',
+    source: connection.source,
+    target: connection.target,
+    data: {
+      type: defaultType
+    }
+  }
+
+  if (
+    defaultType === 'prerequisite' &&
+    wouldCreatePrerequisiteCycle(newEdge.id, newEdge)
+  ) {
+    Notify.create({
+      message: 'Nicht möglich: Diese Verbindung würde einen Zyklus erzeugen.',
+      color: 'negative'
+    })
+
+    return
+  }
+
   edges.value = normalizeEdges([
     ...edges.value,
-    {
-      id: `edge-${connection.source}-${connection.target}-${Date.now()}`,
-      type: 'skill',
-      source: connection.source,
-      target: connection.target,
-      data: {
-        type: 'related'
-      }
-    }
+    newEdge
   ])
+
+  if (defaultType === 'prerequisite') {
+    updateSkillAvailability()
+  }
 }
 
 // Mastery in 5er-Schritten direkt im View-Mode ändern
@@ -3997,6 +5265,104 @@ function layoutNodes() {
     })
   )
 
+  /*
+   * Karten und Subtree-Frames hängen nicht am Dagre-Graph (keine Kanten).
+   * Sie bekommen daher eine eigene Spalte rechts neben dem gelayouteten
+   * Hauptbaum – inkl. Umbruch in weitere Spalten, wenn die Spalte zu hoch
+   * würde. frameOrigin ist die linke obere Ecke.
+   */
+  const subtreeTargets = new Map()
+  const subtreeSizes = new Map()
+  const entries = activeSubtreeEntries.value
+
+  let mainMinX = Infinity
+  let mainMinY = Infinity
+  let mainMaxX = -Infinity
+  let mainMaxY = -Infinity
+
+  if (nodes.value.length > 0) {
+    nodes.value.forEach(node => {
+      const target = targetPositions.get(node.id)
+      const size = nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
+
+      mainMinX = Math.min(mainMinX, target.x - size.width / 2)
+      mainMinY = Math.min(mainMinY, target.y - size.height / 2)
+      mainMaxX = Math.max(mainMaxX, target.x + size.width / 2)
+      mainMaxY = Math.max(mainMaxY, target.y + size.height / 2)
+    })
+  }
+
+  if (nodes.value.length > 0 && entries.length > 0) {
+    const gapX = 200
+    const gapY = 120
+    const columnLimit = Math.max(mainMaxY - mainMinY, 900)
+
+    let columnX = mainMaxX + gapX
+    let columnWidth = 0
+    let cursorY = mainMinY
+
+    for (const entry of entries) {
+      const size = entry.mode === 'embedded'
+        ? {
+          width: entry.expanded ? entry.territory.width : 300,
+          height: entry.expanded ? entry.territory.height : 64
+        }
+        : (nodeDimensions.value[`subtree-card-${entry.id}`] || {
+          width: 300,
+          height: 90
+        })
+
+      if (cursorY > mainMinY && cursorY + size.height > mainMinY + columnLimit) {
+        columnX += columnWidth + gapX
+        columnWidth = 0
+        cursorY = mainMinY
+      }
+
+      subtreeTargets.set(entry.id, {
+        x: columnX,
+        y: cursorY
+      })
+      subtreeSizes.set(entry.id, size)
+
+      columnWidth = Math.max(columnWidth, size.width)
+      cursorY += size.height + gapY
+    }
+  }
+
+  // Gesamte Ziel-Bounding-Box (Hauptbaum + Karten/Frames) für den Fit.
+  const contentBounds = Number.isFinite(mainMinX)
+    ? entries.reduce(
+      (bounds, entry) => {
+        const target = subtreeTargets.get(entry.id)
+        const size = subtreeSizes.get(entry.id)
+
+        if (!target || !size) {
+          return bounds
+        }
+
+        bounds.left = Math.min(bounds.left, target.x)
+        bounds.top = Math.min(bounds.top, target.y)
+        bounds.right = Math.max(bounds.right, target.x + size.width)
+        bounds.bottom = Math.max(bounds.bottom, target.y + size.height)
+
+        return bounds
+      },
+      {
+        left: mainMinX,
+        top: mainMinY,
+        right: mainMaxX,
+        bottom: mainMaxY
+      }
+    )
+    : null
+
+  const startSubtreeOrigins = new Map(
+    entries.map(entry => [
+      entry.id,
+      {...entry.frameOrigin}
+    ])
+  )
+
   const startTime = performance.now()
   const duration = 1200
 
@@ -4021,12 +5387,101 @@ function layoutNodes() {
       }
     })
 
+    if (subtreeTargets.size > 0) {
+      const nextOrigins = {...layoutSubtreeOrigins.value}
+
+      entries.forEach(entry => {
+        const start = startSubtreeOrigins.get(entry.id)
+        const target = subtreeTargets.get(entry.id)
+
+        if (!start || !target) {
+          return
+        }
+
+        nextOrigins[entry.id] = {
+          x: start.x + (target.x - start.x) * eased,
+          y: start.y + (target.y - start.y) * eased
+        }
+      })
+
+      layoutSubtreeOrigins.value = nextOrigins
+    }
+
     if (progress < 1) {
       requestAnimationFrame(animate)
+      return
+    }
+
+    // Endpositionen der Karten/Frames dauerhaft speichern und die
+    // Animations-Overrides entfernen.
+    if (subtreeTargets.size > 0) {
+      const mainTreeId = activeSkillTreeId.value
+
+      entries.forEach(entry => {
+        const target = subtreeTargets.get(entry.id)
+
+        if (!target) {
+          return
+        }
+
+        const current = entry.frameOrigin
+
+        if (
+          Math.round(current.x) !== Math.round(target.x) ||
+          Math.round(current.y) !== Math.round(target.y)
+        ) {
+          skillTreeStore.moveSubtree(mainTreeId, entry.id, target)
+        }
+      })
+
+      layoutSubtreeOrigins.value = {}
+    }
+
+    // Ergebnis in den Blick holen – inkl. der Karten/Subtree-Frames, die
+    // jetzt rechts neben dem Hauptbaum liegen.
+    if (contentBounds) {
+      fitLayoutContent(contentBounds)
     }
   }
 
   requestAnimationFrame(animate)
+}
+
+/**
+ * Setzt den Viewport so, dass die gesamte Layout-Bounding-Box (Hauptbaum
+ * plus Karten/Subtree-Frames) mit Rand sichtbar ist. Deterministisch über
+ * Weltkoordinaten – unabhängig davon, wann Vue Flow die Nodes neu misst.
+ */
+function fitLayoutContent(bounds) {
+  const container = vueFlow.value?.$el ?? document.querySelector('.vue-flow')
+  const rect = container?.getBoundingClientRect?.()
+
+  if (!rect || !bounds) {
+    return
+  }
+
+  const paddingX = 80
+  const paddingTop = 120
+  const paddingBottom = 80
+  const width = Math.max(bounds.right - bounds.left, 1)
+  const height = Math.max(bounds.bottom - bounds.top, 1)
+  const zoom = Math.min(
+    maxZoom,
+    Math.max(
+      minZoom,
+      Math.min(
+        (rect.width - paddingX * 2) / width,
+        (rect.height - paddingTop - paddingBottom) / height,
+        1.2
+      )
+    )
+  )
+
+  setViewport({
+    x: (rect.width - width * zoom) / 2 - bounds.left * zoom,
+    y: paddingTop + ((rect.height - paddingTop - paddingBottom) - height * zoom) / 2 - bounds.top * zoom,
+    zoom
+  })
 }
 
 // endregion
@@ -4034,8 +5489,23 @@ function layoutNodes() {
 // region DETAIL PANEL
 
 function handleNodeClick({node}) {
+  // Sub-Tree-Karten sind reine Navigation und öffnen den Tree selbst.
+  if (node?.type === 'subtreeCard') {
+    return
+  }
+
+  // Eingebettete Sub-Tree-Nodes: auswählen, aber read-only.
+  if (node?.data?.embeddedTreeId) {
+    selectedNode.value = node
+    detailEditMode.value = false
+    mobileSheetHeight.value = 55
+    activeSkillVideoId.value = null
+    return
+  }
+
   selectedNode.value = node
-  detailEditMode.value = false
+  // Im globalen Bearbeiten-Modus direkt mit offenem Formular starten.
+  detailEditMode.value = isEditMode.value
   mobileSheetHeight.value = 55
   activeSkillVideoId.value = null
 }
@@ -4070,7 +5540,11 @@ function openSkillVideo(videoId) {
  * Füllt das Tracking-Menü vor. Öffnen übernimmt Quasar (q-menu im Button).
  */
 function prepareTrackSkill() {
-  if (!selectedNode.value || selectedNode.value.type === 'header') {
+  if (
+    !selectedNode.value ||
+    selectedNode.value.type === 'header' ||
+    selectedNodeIsEmbedded.value
+  ) {
     return
   }
 
@@ -4440,6 +5914,22 @@ const hoveredEdge = ref(null)
 let edgeBubbleHideTimer = null
 let isEdgeMenuOpen = false
 
+// Beim Zoomen die sichtbare Bubble mit derselben Regel nachziehen, damit
+// sie nicht nur beim ersten Hover korrekt groß ist.
+watch(viewportZoom, zoom => {
+  if (!hoveredEdge.value) {
+    return
+  }
+
+  const scale = menuScaleForZoom(zoom)
+
+  hoveredEdge.value = {
+    ...hoveredEdge.value,
+    size: Math.round(MENU_BUTTON_BASE_SIZE * scale * zoom),
+    iconSize: Math.round(MENU_BUTTON_ICON_SIZE * scale * zoom)
+  }
+})
+
 const hoveredEdgeType = computed(() => {
   const id = hoveredEdge.value?.id
 
@@ -4456,17 +5946,18 @@ function showEdgeBubble (id, x, y) {
   }
 
   // Die Node-Menü-Buttons liegen im gezoomten Canvas und skalieren mit.
-  // Die Bubble liegt im Screen-Space – deshalb hier dieselbe Skalierung
+  // Die Bubble liegt im Screen-Space - deshalb hier dieselbe Skalierung
   // anwenden, damit beide Buttons gleich groß wirken.
   const zoom = getViewport().zoom || 1
+  const scale = menuScaleForZoom(zoom)
 
   clearTimeout(edgeBubbleHideTimer)
   hoveredEdge.value = {
     id,
     x,
     y,
-    size: Math.round(22 * zoom),
-    iconSize: Math.round(12 * zoom)
+    size: Math.round(MENU_BUTTON_BASE_SIZE * scale * zoom),
+    iconSize: Math.round(MENU_BUTTON_ICON_SIZE * scale * zoom)
   }
 }
 
@@ -4764,9 +6255,21 @@ function updateSkillAvailability() {
       return node
     }
 
-    // Einmal gemeistert bleibt gemeistert (Meilenstein, endgültig).
+    // Gemeistert ist kein endgültiger Meilenstein: Nur volle Mastery
+    // (100 %) hält den Status. Sinkt die Mastery wieder darunter, wird
+    // der Skill erneut "aktiv" und kann normal weiterbearbeitet werden.
     if (node.data.state === 'mastered') {
-      return node
+      if (Number(node.data.mastery) >= MASTERY_MAX) {
+        return node
+      }
+
+      return {
+        ...node,
+        data: {
+          ...node.data,
+          state: 'active'
+        }
+      }
     }
 
     // Aus aktiven Skills mit voller Mastery werden gemeisterte Skills.
@@ -5047,7 +6550,7 @@ body.body--dark .skill-header-node {
 }
 
 /* Einheitliche Node-Größe (z. B. Strength): Breite/Höhe des Root-Nodes. */
-.skill-tree--uniform-node-size .vue-flow__node .skill-node {
+.skill-tree--fixed-node-size .vue-flow__node .skill-node {
   box-sizing: border-box;
 
   width: var(--skill-node-uniform-width, 160px);
@@ -5065,17 +6568,17 @@ body.body--dark .skill-header-node {
  * Etwas kompaktere Abstände, damit zwei Titelzeilen in die feste Höhe
  * des Root-Nodes passen.
  */
-.skill-tree--uniform-node-size .skill-node__icon {
+.skill-tree--fixed-node-size .skill-node__icon {
   margin-bottom: 4px;
   font-size: 28px;
 }
 
-.skill-tree--uniform-node-size .skill-node__state {
+.skill-tree--fixed-node-size .skill-node__state {
   margin-top: 4px;
 }
 
 /* Titel darf höchstens zwei Zeilen belegen; der Rest wird abgeschnitten. */
-.skill-tree--uniform-node-size .skill-node__title:not(.skill-node__title--pill):not(.skill-node__title--sizer) {
+.skill-tree--fixed-node-size .skill-node__title:not(.skill-node__title--pill):not(.skill-node__title--sizer) {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -5658,9 +7161,18 @@ body.body--dark .skill-edge-bubble__btn {
   }
 }
 
+// HINZUFÜGEN-MENÜ
+.skill-add-menu {
+  padding: 4px 0;
+}
+
+.skill-add-menu__header {
+  min-height: 40px;
+}
+
 // SKILLTREE-MENÜ
 .skill-tree-menu__body {
-  width: 280px;
+  width: 320px;
   padding: 12px;
 }
 
@@ -5760,6 +7272,96 @@ body.body--dark .skill-edge-bubble__btn {
   text-decoration: line-through;
 }
 
+// Badges für Main-/Sub-Tree-Rollen
+.skill-tree-menu__badge {
+  flex-shrink: 0;
+
+  padding: 1px 5px;
+
+  border-radius: 999px;
+
+  background: color-mix(in srgb, var(--q-primary) 16%, transparent);
+  color: var(--q-primary);
+
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+
+  &--sub {
+    background: rgba(127, 127, 127, 0.14);
+    color: inherit;
+    opacity: 0.7;
+  }
+}
+
+// Sub-Tree-Verwaltung im Menü
+.skill-tree-menu__subtree-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.skill-tree-menu__subtree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  padding: 2px 4px;
+
+  border-radius: 8px;
+
+  &:hover {
+    background: rgba(127, 127, 127, 0.12);
+  }
+}
+
+.skill-tree-menu__subtree-count {
+  flex-shrink: 0;
+
+  min-width: 20px;
+
+  font-size: 10px;
+  text-align: right;
+  opacity: 0.5;
+}
+
+.skill-tree-menu__hint {
+  padding: 2px 4px 4px;
+
+  font-size: 11px;
+  opacity: 0.55;
+}
+
+.skill-tree-menu__subtree-add {
+  margin-top: 2px;
+
+  justify-content: flex-start;
+}
+
+.skill-subtree-picker {
+  width: min(440px, 92vw);
+}
+
+.skill-subtree-picker__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.skill-subtree-picker__hint {
+  margin-top: 8px;
+
+  font-size: 11px;
+  line-height: 1.4;
+  opacity: 0.6;
+}
+
 .skill-tree-menu__create {
   display: flex;
   align-items: center;
@@ -5853,6 +7455,18 @@ body.body--dark .skill-edge-bubble__btn {
   opacity: 0.55;
 }
 
+.skill-tree-settings__select {
+  width: 100%;
+  margin-bottom: 4px;
+
+  font-size: 13px;
+}
+
+.skill-tree-settings__select--edge {
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
 .skill-tree-settings__option {
   display: flex;
   align-items: center;
@@ -5866,6 +7480,11 @@ body.body--dark .skill-edge-bubble__btn {
 
   input {
     margin: 0;
+  }
+
+  &--disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
   }
 }
 

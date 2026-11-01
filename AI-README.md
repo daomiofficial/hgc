@@ -3,7 +3,9 @@
 
 > Zweck dieser Datei: Einen neuen Chat schnell und zuverlässig in den aktuellen Stand des HGC-Projekts einführen, damit Architekturentscheidungen, technische Konventionen und offene Arbeiten nicht jedes Mal neu erklärt werden müssen.
 >
-> **Stand: 19.10.2026** — V0.1 (Storage-Layer) ist implementiert und verifiziert (ESLint sauber, Produktions-Build erfolgreich).
+> **Stand: 02.11.2026** — diese Datei ist die gemeinsame Architektur-Basis („Mindmap") aller Chats und wird nach jeder Aufgabe gepflegt (siehe §1, PRIO 0).
+>
+> **Einstieg:** `AGENTS.md` im Repo-Root wird von OpenCode V2 automatisch beim Session-Start geladen und verweist hierher.
 >
 > **Wichtig:** Dieses Dokument unterscheidet zwischen bestätigten Informationen, geplanten Entscheidungen und Punkten, die anhand des aktuellen Codes geprüft werden müssen. Bei Widerspruch gilt immer der aktuelle Quellcode.
 
@@ -27,6 +29,7 @@ Arbeite als pragmatischer technischer Sparringspartner („Tech Bruder"): präzi
 
 ### Technische Leitlinien
 - **Quasar-Komponenten haben Vorrang vor nativen HTML-Elementen.** Für UI immer `q-btn`, `q-select`, `q-input`, `q-checkbox` usw. verwenden — auch wenn ein natives Element (z. B. `<button>`, `<select>`) technisch ausreichen würde. Nur wenn Quasar die benötigte Funktionalität nicht abbildet, auf native Elemente zurückgreifen (und das kurz kommentieren).
+- **`toolbar-btn` für Default-Buttons:** einfache `q-btn` (flat/round/dense, Icon- oder Text-Buttons) bekommen `class="toolbar-btn"` — entfernt Border und Box-Shadow (`app.scss`). Nicht setzen bei Buttons mit eigener Rahmen-/Füll-CSS (Toolbar-Icon-Buttons mit bewusst sichtbarem Rahmen, Edge-Bubble, Primary/Outline-Aktionen).
 - Bestehende lokale Nutzung und persistierte persönliche Daten haben hohen Stellenwert.
   - Datenmodelländerungen sollen nicht zum Löschen vorhandener Nutzerdaten führen.
   - Historische Datenformate werden zentral migriert (MigrationService), nicht durch verstreute Versionsabfragen in Feature-Komponenten.
@@ -44,6 +47,28 @@ Arbeite ressourcenschonend.
 - Wenn eine Änderung fehlschlägt, lies den aktuellen Dateiinhalt erneut und korrigiere den Ansatz, statt denselben Fehler mehrfach zu wiederholen.
 - Führe nur relevante Tests aus.
 - Gib am Ende eine kurze Zusammenfassung der Änderungen und Testergebnisse aus.
+
+### PRIO 0 — AI-README nach jeder Aufgabe pflegen
+
+Diese Datei ist die gemeinsame Architektur-Basis („Mindmap") aller Chats. **Nach jeder Aufgabe — auch nach einer abgebrochenen oder teilweise erledigten — wird sie aktualisiert, bevor die Abschluss-Zusammenfassung ausgegeben wird.** Sie wächst nicht durch Anhängen, sondern wird verdichtet.
+
+**Lesezeitpunkt:** einmal zu **Beginn eines Chats** (neue Session = neuer Kontext). **Nicht vor jedem Prompt** — das würde pro Nachricht ~10k Tokens kosten, ohne etwas zu bringen. Erneut gelesen wird nur unmittelbar **vor dem Schreiben** eines Updates (wegen parallel arbeitender Chats) und wenn der eigene Kontext das Dokument nicht mehr enthält.
+
+**Pflichtschritte**
+
+1. **Architektur-Delta eintragen:** Was ist neu, was ist weggefallen, was hat sich geändert? Die betroffenen Abschnitte (§2–§12) **direkt anpassen**, nicht nur einen Eintrag ergänzen. Gelöschte Komponenten/Services/Konventionen explizit als entfernt kennzeichnen, solange die Erinnerung daran relevant ist.
+2. **Entscheidungen festhalten:** Neue Architekturentscheidungen in die Liste in §13 aufnehmen („nicht mehr diskutieren"). Überholte Entscheidungen als *überholt* markieren statt stillschweigend löschen — sonst werden sie im nächsten Chat neu ausdiskutiert.
+3. **Offene Punkte sammeln:** Nicht erledigte Punkte, Fehlerpotenziale, fehlende Bugfixes, Sicherheitsrisiken und Ideen in §13 „Offene Punkte" — jeweils mit kurzer Einschätzung (Prio/Schwere), damit nichts untergeht.
+4. **Stand aktualisieren:** Datum im Kopf, und die Statusspalte in §13, wenn ein Roadmap-Schritt vorangekommen ist.
+5. **Redundanz prüfen:** Vor dem Schreiben die betroffenen Abschnitte lesen. Doppelte Aussagen zusammenführen, veraltete ersetzen, Widersprüche auflösen. Kein Änderungslog — der aktuelle Stand der Abschnitte *ist* die Dokumentation.
+
+**Regeln**
+
+- **Kompakt & Größenbudget:** Stichpunkte und Tabellen, keine Code-Dumps, keine Begründungsketten. Richtwerte: **Gesamt ≤ 500 Zeilen (≈ 10k Tokens)**, pro Hauptabschnitt ≤ 70 Zeilen, pro Unterabschnitt ≤ 12 Zeilen, ein Bullet ≤ 2 Zeilen, Codeblöcke ≤ 12 Zeilen und nur für Struktur/Formate. **Nichts auslagern** — bei Überschreitung wird verdichtet: Aussagen zusammenführen, auf Dateipfade verweisen statt Inhalte zu kopieren, Details in den Code-Kommentar verlagern.
+- **Nur Architektur-Relevantes:** Kleine Bugfixes ohne Strukturbezug gehören nicht hierher. **Grenze zu `TODO.md`: Arbeitsvorrat/Aufgaben → `TODO.md`; Struktur, Wissen, Entscheidungen und Risiken → hier.**
+- **Quellcode gewinnt:** Bei Widerspruch README ↔ Code gilt der Code; anschließend die README korrigieren.
+- **Vor dem Schreiben neu lesen:** Mehrere Chats können parallel arbeiten. Die Datei unmittelbar vor der Änderung erneut lesen und punktuell patchen — keine konkurrierenden Varianten oder doppelten Abschnitte stehen lassen.
+- **Vorschläge ja, Umbau nein:** Architektur-Schwächen, Bugs, Sicherheitslücken und Verbesserungsideen dürfen jederzeit gemeldet und als Vorschlag notiert werden — aber nicht ungefragt umgesetzt.
 
 ---
 
@@ -80,12 +105,12 @@ Die App ist lokal-first und vollständig ohne Server nutzbar. Eine Geräte-über
 |---|---|---|
 | `vue`, `quasar`, `pinia`, `vue-router`, `vue-i18n` | Kern-Framework | bestätigt |
 | `@vue-flow/core` + Background/Controls | Skilltree- und WorldPeaceMap-Graphen | bestätigt |
-| `@dagrejs/dagre` | Graph-Layout | **Dependency, nirgends importiert — aktuell ungenutzt** |
+| `@dagrejs/dagre` | Graph-Layout | SkillTree-Auto-Layout (`SkillTree.vue`) |
 | `d3` | Skalen/Linien in den Statistik-Charts (`WeeklyDurationLineChart`, `WeeklyDurationBarChart`) | bestätigt im Einsatz |
 | `vue-draggable-plus` | Sortierbare Listen (Skill-Content, Quests, Listen) | bestätigt |
 | `axios` | HTTP | vorhanden, kaum genutzt (kein aktives Backend); Boot-File wird geladen |
-| `@supabase/supabase-js` | V0.4 Sync-Pilot (Anonymous Auth) | Dependency; Env-Vars `QCLI_SUPABASE_URL` / `QCLI_SUPABASE_PUBLISHABLE_KEY` in `src/services/supabase.js` |
-| `zod` | Validierung der RLG-Backup-Typen (`src/types/rlgBackup.ts`) **und** des Weltfriedens-Node-Frontmatters (`src/data/worldpeace/schema.js`) | bestätigt |
+| `@supabase/supabase-js` | Cloud-Sync (E-Mail+Passwort, RLS, `hgc_sync_docs`, Merge/Auto-Sync/Realtime) | aktiv; Env-Vars `QCLI_SUPABASE_URL` / `QCLI_SUPABASE_PUBLISHABLE_KEY` in `src/services/supabase.js` |
+| `zod` | Validierung des Weltfriedens-Node-Frontmatters (`src/data/worldpeace/schema.js`) | bestätigt |
 | `yaml` | Parsen des YAML-Frontmatters der Weltfriedens-Nodes (`src/data/worldpeace/index.js`) | bestätigt |
 | `markdown-it` + `dompurify` | Markdown-Rendering + XSS-Schutz im Weltfriedens-Detail-Panel | bestätigt |
 | Workbox | PWA-Service-Worker | bestätigt |
@@ -95,7 +120,7 @@ Die App ist lokal-first und vollständig ohne Server nutzbar. Eine Geräte-über
 ## 4. Architektur und Datenhaltung — Ist-Zustand (V0.1, bestätigt)
 
 ### Der zentrale Satz
-**`storageService` (`src/services/storage/storageService.js`) ist die EINZIGE Stelle der App, die `localStorage` liest oder schreibt.** Alle 10 Stores laufen darüber. Ausnahmen (bewusst): der Admin-Reset in `LayoutSettings.vue` (roh, wird in V0.2 aufgeräumt) und der Byte-Rollback im RLG-Backup-Import.
+**`storageService` (`src/services/storage/storageService.js`) ist die EINZIGE Stelle der App, die `localStorage` liest oder schreibt.** Alle Stores laufen darüber. Ausnahmen (bewusst): keine; der Admin-Reset nutzt inzwischen `storageService.remove()`.
 
 ```text
 UI / Pages / Components
@@ -187,6 +212,8 @@ storageService liest roh → JSON.parse (Kopie!)
 | Workout-Builder | `stores/workout/storeWorkoutBuilder.js` | `hgc-workout-builder` | aktuell geöffnetes Workout |
 | `useStoreWorkoutStatistics` | `stores/workout/storeWorkoutStatistics.js` | `hgc-workout-statistics` | **Pilot für V0.3 Change-Tracking und V0.4 Sync** |
 
+Die Registry ist inzwischen auf **15 Keys** gewachsen: zusätzlich `hgc-challenges`, `hgc-statistics-ui`, `hgc-statistics-goals` und `hgc-sync-settings` (gerätespezifisch). Die Tabelle listet die ursprünglichen 10; die neuen Stores laufen ebenfalls über storageService.
+
 Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich für Directory Handles (das bleibt so — es sind keine Nutzerdaten-Dokumente).
 
 ---
@@ -196,13 +223,14 @@ Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich 
 | Name | Aufgabe | Status |
 |---|---|---|
 | `storageService` (`@/services/storage/storageService`) | Einziger localStorage-Zugang, Envelope, Device-ID | implementiert (V0.1) |
-| `storageKeys` (`@/services/storage/storageKeys`) | Key-Registry (10 Keys) | implementiert (V0.1) |
+| `storageKeys` (`@/services/storage/storageKeys`) | Key-Registry (15 Keys) | implementiert (V0.1) |
 | `migrationService` (`@/migration/migrationService`) | Schema-Migrations-Orchestrierung | implementiert (V0.1) |
 | `dataService` (`@/data/RLG/dataService`) | RLG-Datenhelfer, u. a. `getNewQuest()` | bestätigt |
 | `dataUtils` (`@/data/RLG/dataUtils`) | `copyObject()` u. a. | bestätigt |
-| Backup-Services (`@/services/backup/`) | RLG-Export/Import, byte-level Rollback, Zod-Validierung (`types/rlgBackup.ts`); `importRLGBackup()` ist async | bestätigt; **V0.2 weitet das auf die ganze App aus** |
-| `statisticsApi` (`@/services/api/statisticsApi`) | Test-Abfrage der Supabase-Tabelle `workout_statistics` (`loadFromApi()` in StatisticsPage auskommentiert) | Testüberbleibsel, wird mit V0.4 obsolet |
-| `supabase` (`@/services/supabase`) | Supabase-Client | vorhanden, für V0.4 vorgesehen |
+| Backup-Services (`@/services/backup/`) | Full Backup (Registry), Store-Export, Pre-Import-Sicherung; RLG-Backup-UI und -Services entfernt | implementiert (V0.2) |
+| `statisticsApi` (`@/services/api/statisticsApi`) | Test-Abfrage der Supabase-Tabelle `workout_statistics` (`loadFromApi()` in StatisticsPage auskommentiert) | Testüberbleibsel, seit V0.4 obsolet |
+| `supabase` (`@/services/supabase`) | Supabase-Client | vorhanden, aktiv für Sync |
+| Sync-Services (`services/sync/`) | syncService (10 Bereiche, Push/Pull/Merge), mergeService (Dreier-Merge), autoSync (3 Netze), realtimeSync (Signal) | implementiert (V0.4–V0.6) |
 | `share-service` | Share-Links; V0.1 lädt Workouts aus statischem JSON | später Backend über dieselbe Schnittstelle |
 
 ---
@@ -246,6 +274,21 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 - Vue Flow; Beispiele: Breakdance, Akrobatik. Node-Felder: Titel, Beschreibung, Icon, Seltenheit (`common`–`legendary`), Mastery (0–1000), Status (`locked`, `available`, `active`, `mastered`). XP = Wissen, Mastery = Umsetzung (Doku in TODO.md).
 - **Skill-Content:** `content`-Array im Datenmodell, IDs via `crypto.randomUUID()`, Reihenfolge = Anzeigereihenfolge. `contentSettings` ist entfernt und **nicht wieder einführen** (nur nach ausdrücklicher Entscheidung). Editor: `SkillContentSettings.vue` (Text-/Video-/Bild-/Link-Blöcke, `VueDraggable`).
 - Seed-Skilltrees werden als **neuer Skilltree angelegt**, nie überschrieben.
+- **Mastered-Regel:** „Gemeistert“ gilt nur bei voller Mastery (`1000`). Sinkt der Wert wieder darunter, wird der Skill automatisch wieder `active` (Gold/Ring verschwindet); Header-Gold folgt dem prerequisite-Branch. Ein „Gemeistert“-Status ist damit kein endgültiger Meilenstein mehr und über die Mastery rücksetzbar; im Detail-Panel ist die Option „Gemeistert“ unter 100 % deaktiviert.
+- **Node-Typ wechseln:** Im 3-Punkte-Menü „Durch Header ersetzen“ (Skill) bzw. „Durch Skill ersetzen“ (Header). ID, Titel, Position und alle Verbindungen bleiben erhalten. Skill → Header verwirft alle Skill-Daten (nur Titel/State bleiben), Header → Skill erzeugt einen frischen Skill mit Defaults (Titel bleibt). Danach werden Verfügbarkeit/Header-Gold neu berechnet.
+- **Node-Größe ist titelunabhängig:** alle Skill-Nodes sind fix `160×148` (CSS-Fallbacks, Klasse `skill-tree--fixed-node-size`), Titel max. 2 Zeilen mit Clipping. Gilt auch für eingebettete Sub-Trees. Die frühere Root-Messung (`uniformNodeSizeRoots`) ist entfernt – vorher machten lange Titel Nodes breiter und eingebettete Nodes hatten keine feste Größe.
+- **Settings:** Design-Auswahl als `q-select` (Modern/Fantasy/Arcane/Arcane Glow) statt vier Radios (spart Platz); der Cover-Toggle heißt „Bild-Cover“ (ohne „Design B“). „XP-Bar Shine“ ist bei Arcane Glow deaktiviert (dort läuft die Mastery als Ring statt Leiste).
+- **Default-Verbindungstyp:** Einstellungen → „Neue Verbindungen“ (kompakter `q-select`: Prerequisite/Empfohlen/Verwandt) speichert `defaultEdgeType` in `hgc-skilltree-settings` (Default `related`). `handleConnect` nutzt den Wert; bei `prerequisite` greift zusätzlich die Zyklusprüfung.
+- **Multi-Skilltree (Composition, v1):** `schemaVersion: 2`; jeder Tree hat `territory` (Welt-Bounding-Box) und `composition.subtrees[] = {treeId, order, mode, frameOrigin}`. `mode: 'reference'` = reine Verlinkungskarte ohne Nodes, `mode: 'embedded'` = aufklappbarer Frame mit sichtbaren, klickbaren Nodes (read-only; Bearbeitung über „einzeln öffnen“). Nur ein Level; verschachtelte Sub-Trees werden abgelehnt, Zyklen bereinigt. Fehlender `mode` wird als `reference` normalisiert.
+- **Karten/Frame-Interaktion:** 3-Punkte-Menü oben rechts (`top/right: -15px`, Bubble wie `SkillNode`). Beim eingebetteten Frame hängt das Menü am **Header (Karte)** oben rechts, nicht an der äußeren gestrichelten Territorium-Ecke – nur der Header ist hover-/klickbar, dadurch bleibt der Button erreichbar. Menü bietet Moduswechsel (Referenz ↔ eingebettet), Zuklappen/Aufklappen und Löschen der Verknüpfung (Tree bleibt bestehen). Nur der Pfeil-Button (`toolbar-btn`) öffnet den Tree; der Kartenkörper verlinkt nicht, bleibt aber draggable.
+- **Menü-Button-Skalierung:** `menuScaleForZoom()` zielt auf eine konstante Bildschirmgröße (22 px) und rechnet gegen den Canvas-Zoom (`--skilltree-menu-scale`). Global begrenzt (`MENU_SCALE_MIN 0.2`, `MENU_SCALE_MAX 10`), damit Buttons im Canvas nicht absurd groß/winzig werden. Gilt für SkillNode, Header, Karte, Frame **und** die Kanten-Bubble (Screen-Space, wird bei Zoom per Watcher nachgezogen).
+- **Visuelle Unterscheidung:** Referenzkarte = solide Primärfarbe, Link-Icon, Meta „Referenzkarte · nur Verlinkung · n Skills“, keine Nodes. Eingebetteter Subtree = gestrichelter Container (Territorium), Header-Meta „Subtree · n Skills · gemeistert/zugeklappt“, auf-/zuklappbar per Chevron im Header **oder** 3-Punkte-Menü („Subtree zuklappen/aufklappen“). Zugeklappt bleiben Rahmenform und „zugeklappt“-Label als Unterscheidung zur Referenzkarte; der Header wird vertikal zentriert, damit die Rahmenabstände oben/unten gleich sind.
+- **Bestandsdaten:** Vor Einführung der Modi angelegte Einträge sind `reference` und sehen daher wie Karten aus; Umstellung über das 3-Punkte-Menü („Als aufklappbaren Subtree einbetten“), neu eingefügte Sub-Trees sind direkt `embedded` + aufgeklappt.
+- **`+`-Menü (Edit):** Neuer Header, Neuer Skill, Skill einfügen, Tree-Referenz, Sub-Tree (ohne Untertitel); bleibt offen bis `+`/`X`. Embedded-IDs: `subtree-frame-<treeId>`, `subtree-node:<treeId>:<nodeId>`, `subtree-edge:<treeId>:<edgeId>`; Expand-Zustand in `hgc-skilltree-settings` unter `<mainId>:<subtreeId>`.
+- **Nach dem Einfügen** wird der Viewport deterministisch auf den neuen Eintrag zentriert (`focusSubtreeEntry`, `setViewport` anhand von `frameOrigin` + Territorium/Kartengröße). `fitView()` allein reichte nicht: der neue Frame war beim ersten Messen oft noch nicht erfasst und blieb außerhalb des Viewports – dadurch wirkte „Subtree einfügen“ wie „nichts passiert“/alte Karte sichtbar. Der eingebettete Modus wird nach dem Add zusätzlich defensiv per `setSubtreeMode` gesetzt.
+- **Auto-Layout:** Dagre layoutet Skill-/Header-Nodes; Referenzkarten und Subtree-Frames werden anschließend rechts in Spalten platziert (gemessene Kartengröße bzw. Territorium, Umbruch bei zu hoher Spalte), mitanimiert und am Ende per `moveSubtree` in `composition.frameOrigin` gespeichert. Danach holt `fitLayoutContent()` (deterministischer `setViewport`) die Gesamt-Bounding-Box in den Blick.
+- **Auswahlmodus / Multi-Drag:** Referenzkarten und Subtree-Frames sind im Edit-Modus `selectable`/`draggable` und werden von der Auswahlbox erfasst. Während des Drags hält `layoutSubtreeOrigins` die Position lokal (kein Store-Spam); bei `selection-drag-stop` bzw. `node-drag-stop` werden alle ausgewählten Karten/Frames über `moveSubtree` persistiert. Eingebettete Sub-Tree-Nodes bleiben read-only und folgen ihrem Frame.
+- Keine Cross-Tree-Edges/Bridges; eingebettete Frames sind noch nicht frei verschiebbar (nur über Multi-Auswahl; Header blockiert Einzel-Drag).
 
 ### 9.4 RLG / Selbstmanagement
 - Seiten und modulare Layouts über `useRLGPagesStore`; Quests, Dailies (Datum-Historie + Wochenziele), Notes, Bar, Tracker, Timer.
@@ -279,13 +322,23 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 - **Fallstrick:** `WorldPeaceDetailPanel` bekommt in der Page `:key="selectedNode.id"`. Quasars `default-opened` wird nur beim Setup gelesen — ohne `key` würden aufgeklappte Bereiche von Node zu Node mitwandern.
 - **Inhaltliche Regel:** keine politischen Behauptungen oder Quellen erfinden. Platzhalter sind deutlich markiert und werden vom Nutzer mit geprüften Quellen gefüllt.
 
+### 9.9 Layout, Header & App-Modus
+- **App-Modus:** Setting `revealLayoutHeader` im Config-Store (**gerätespezifisch, nicht im Sync** — `config` steht bewusst nicht in `SYNC_STORES`). Scrollen/Pannen blendet den Header **nur aus**, nie ein.
+- **Desktop-Reveal:** Zieh-Geste am oberen Rand; ausgewertet wird erst nach `scrollend` (kein Raten von Gestengrenzen beim Mausrad). Touch hat **bewusst keine** Geste — konkurriert mit Pull-to-Refresh, Momentum und Adressleiste.
+- **Manuelle Zugänge:** Header-Chevron-Up (ausblenden) · `WrapperHeader` rechts (Info + Chevron, auf Tool-Seiten 3-Dots-Menü) · SkillTree-Toolbar · WorldPeaceMap-Controls · RLG-Settings-Dialog.
+- **Komponenten:** `wrapper/WrapperHeader.vue` (Titel exakt zentriert, Side-Buttons absolut), `layout/HeaderRevealMenu.vue` (Header anzeigen + Vollbild + Werkzeug-Select), `layout/ToolSwitcherSelect.vue` (Quelle `data/lifestyleTools.js`). `LayoutQuickMenu.vue` ist **entfernt**.
+- **Store:** `stores/layoutHeaderStore.js` — `headerVisible`, `hideHeader()`, `revealHeader()` (mit 8 s Auto-Hide, abgebrochen bei Hover), `setHeaderHovered()`, `syncFromSetting()`.
+- **Favicon:** `utils/dynamicFavicon.js` zeichnet den Baum auf `settings.colorPrimary` (Canvas → Data-URL → `<link rel="icon">`), rund mit Verlauf. PWA-/OS-Icon bleibt statisch (`manifest.json`).
+- **Statische Icons:** `index.html` verweist auf `icons/favicon-*.png` + `favicon.ico`; das alte Set liegt in `public/icons/old-icons/`.
+
 ---
 
 ## 10. PWA, Build und Deployment
 
 ### Konfiguration
 - `quasar.config.js`: `pwa.workboxMode: 'InjectManifest'`, `boot: ['i18n', 'axios']`, `vueRouterMode: 'history'`, Quasar-Plugins `Notify`, `AppFullscreen`, Component `QVideo`, Dev-Port `8081`.
-- Custom Service Worker: `src-pwa/custom/sw.js` (precache, `cleanupOutdatedCaches`, Navigation-Route nur bei `QUASAR_PROD`).
+- Custom Service Worker: `src-pwa/sw/custom-sw.js` (precache, `cleanupOutdatedCaches`, Runtime-Cache für same-origin-Bilder, Navigation-Route nur bei `QUASAR_PROD`).
+- **PWA-Update (V0.7a):** `src-pwa/register-sw.js` prüft aktiv (`updateViaCache: 'none'`; Start/Sichtbarkeit/online/15 min/Knopf) und meldet per `hgc:pwa-update-available`; `PwaUpdateBanner.vue` bietet „Später / Jetzt neu laden". `skipWaiting` an, bewusst **kein** `clientsClaim` (laufende Tabs behalten ihren Cache bis zum Reload). Precache-Diät + `public/_headers` für Cloudflare. Einmaliger Umstieg: alte PWA einmal komplett schließen.
 
 ### Befehle (Windows/PowerShell!)
 ```powershell
@@ -314,9 +367,9 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 ### 11.1 Namenskonventionen
 | Schreibweise | Konvention | Beispiel |
 |---|---|---|
-| PascalCase | Typen, Interfaces, Klassen | `RLGBackupV1`, `VideoLibrary` |
-| camelCase | Funktionen, Variablen, Properties | `createRLGBackup()`, `createdAt` |
-| UPPER_SNAKE_CASE | Konstanten | `CURRENT_RLG_BACKUP_VERSION` |
+| PascalCase | Typen, Interfaces, Klassen | `VideoLibrary`, `WorldPeaceNode` |
+| camelCase | Funktionen, Variablen, Properties | `createFullBackup()`, `createdAt` |
+| UPPER_SNAKE_CASE | Konstanten | `CURRENT_SCHEMA_VERSION` |
 
 ---
 
@@ -335,16 +388,27 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 
 | Version | Inhalt | Status |
 |---|---|---|
-| **V0.1** | Storage-Layer: storageService, Envelope `{schemaVersion, data, sync}`, MigrationService, alle 10 Stores async, Keys unverändert | ✅ **fertig 19.10.2026** (Lint + Build grün) |
-| **V0.2** | Full Backup: RLG-Backup-Prinzip app-weit (Export/Import über storageService), automatischer „Sicherheits-Snapshot vor erstem Sync"; Admin-Reset aufräumen | als Nächstes |
-| **V0.3** | Change-Tracking: `updatedAt`/`updatedBy` pro Statistik-Eintrag (Pilot: Workout Statistics), nur Metadatenlandschaft lokal | geplant |
-| **V0.4** | Supabase-Sync-Pilot: **Anonymous Auth** (kein Login-UI, RLS ab Tag 1), generische Tabelle `hgc_sync_docs(user_id, store_key, payload jsonb, revision, device_id, updated_at)`, dokument-basiert mit Merge auf Client, **manueller** „Jetzt synchronisieren"-Button | geplant; `statisticsApi` wird obsolet |
-| **V0.5** | Merge-Logik & Konflikte: Record-Level-Merge (add/add behalten, edit/edit LWW, Delete-Tombstones), Conflict-Journal, einfacher Konflikt-Dialog | geplant |
-| **V0.6+** | Rollout auf alle Stores; optional IndexedDB-Backend, Auto-Sync, Account-Upgrade (Anonymous → E-Mail) | optional |
+| **V0.1** | Storage-Layer: storageService, Envelope `{schemaVersion, data, sync}`, MigrationService, alle Stores async, Keys unverändert | ✅ 19.10.2026 |
+| **V0.2** | Full Backup: Export/Import aller Registry-Keys, Pre-Import-Sicherung, Admin-Reset | ✅ 20.10.2026 |
+| **V0.3** | Change-Tracking: `updatedAt`/`updatedBy` pro Statistik-Eintrag (Pilot Workout Statistics) | ✅ 20.10.2026 |
+| **V0.4** | Supabase-Sync: **E-Mail+Passwort** (Plan A), RLS, `hgc_sync_docs`, manueller Knopf | ✅ 21.10.2026 |
+| **V0.5** | Dreier-Merge (`lastSyncedData`), Backup-Wahl, Merge-/Konfliktdialog | ✅ 21.–22.10.2026 |
+| **V0.5+** | RLG im Sync, Auto-Sync (3 Netze), Realtime-Signal, pro-Store-Isolierung | ✅ 22.10.2026 |
+| **V0.6** | Weitere Stores (Workouts, ToDo-Statistiken, Ernährung, Challenges, Statistik-Ziele, Skilltrees), Sync-Protokoll + Live-Status, PWA-Update | ✅ 02.11.2026 (Deploy-Test PWA offen) |
+| **V0.7** | Seed-/Sync-Architektur für große Stores (Overlay-Modell) | Konzept 26.10.2026; Phase 1 offen |
 
-**Getroffene Entscheidungen (nicht mehr diskutieren, außer Nutzer will es anders):** localStorage bleibt vorerst Backend · Storage-Keys bleiben identisch · Sync zunächst manuell per Button · Anonymous Auth statt Login-UI · Workout Statistics als Pilot-Store · eine generische Sync-Tabelle statt Tabelle-pro-Store.
+**Getroffene Entscheidungen (nicht mehr diskutieren, außer Nutzer will es anders):** localStorage bleibt vorerst Backend · Storage-Keys bleiben identisch · Sync per Button UND Auto-Sync (Schalter) · E-Mail+Passwort (Plan A) statt Anonymous · Workout Statistics als Pilot-Store · eine generische Sync-Tabelle statt Tabelle-pro-Store · Sync-Protokoll zeigt nur den letzten Lauf (keine Historie).
 
-### Weitere offene Themen
+### Offene Punkte, Risiken & Ideen (Sammelstelle laut §1, PRIO 0)
+- **V0.7 vs. Code:** Workouts und Skilltrees sind bereits in `SYNC_STORES`, obwohl die Seed-Hygiene (V0.7 Phase 1: stabile IDs, keine destruktive Seed-Migration, Tombstones) noch offen ist → Risiko Duplikate/Datenverlust. Video Library ist bewusst noch nicht im Sync.
+- **PWA-Update (V0.7a):** Code + Build grün (Precache 12,51 → 6,04 MB); Deploy-Test auf thgc.info offen (Banner, ein Reload, `_headers`).
+- **Sync-Protokoll:** zeigt nur den letzten Lauf je Bereich (kein Verlauf); nach Reload aus `lastSyncSummary` rekonstruiert.
+- **Backup-UI:** RLG-Backup-UI entfernt (Vollbackup deckt RLG ab); generisches Single-Store-Backup/-Restore als TODO vorgemerkt.
+- **SkillTree-Toolbar bei 360px:** Zusätzlicher 36px-Button + Select mit `min-width: 140px` — im Edit-Modus Überlauf möglich. `min-width` auf Mobile prüfen/senken.
+- **WorldPeaceMap:** Pan blendet den Header nicht aus (keine Store-Anbindung) — der Header verschwindet dort nur über den Chevron.
+- **`hgc.png`** (altes Icon) wird nur noch von der nicht gerouteten `pages/templates/VueTemplate.vue` referenziert — ersetzen oder Datei löschen.
+- **iOS/Windows-Icons:** `apple-icon-*` und `ms-icon-144x144.png` liegen bereit, sind aber nicht in `index.html` verlinkt (Home-Screen/Windows-Kachel).
+- **Favicon:** nur der aktuelle Tab ändert sich — PWA-/OS-Icon bleibt statisch; Browser cachen Favicons hartnäckig.
 - Vollständige Inventur von Utils/Helpers/Paketen (teilweise in §8 erledigt).
 - Android-/Browser-UX für lokale Videoordner ohne `showDirectoryPicker()`.
 - Workout-Fortschritt/Reps-Overlay und Video-Tracking-Logik (PRIO 1 in TODO.md).
@@ -363,6 +427,7 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 5. Änderungen klar mit Dateipfad, Einfüge-/Ersetzungsstelle und Prüfweg beschreiben; kleine, überprüfbare Schritte.
 6. Bei Widerspruch zwischen README und Repository gilt der **aktuelle Quellcode**; anschließend die README aktualisieren.
 7. Vor Abschluss: `npx.cmd eslint` über geänderte Dateien und bei Bedarf `npm.cmd run build` laufen lassen.
+8. **Nach der Aufgabe: AI-README aktualisieren** (§1, PRIO 0) — Architektur-Delta, Entscheidungen, offene Punkte, Stand.
 
 ---
 
@@ -372,11 +437,35 @@ Erledigt: Storage-Keys & Persistenzpfade (§4/§6), Migration (§5), Paket-Nutzu
 - [ ] Routen und Page-Komponenten vollständig erfassen.
 - [ ] Services/Utils-Prompts aus §7/§8 gegen den Code prüfen (Statusspalten).
 - [ ] Tests, Format-Konfiguration und kritische Persistenzpfade dokumentieren.
-- [ ] README nach wesentlichen Architekturänderungen aktualisieren.
+
+> README-Pflege nach Aufgaben ist keine Checkliste mehr, sondern Pflicht: §1, PRIO 0.
 
 ---
 
-**Aktueller Schwerpunkt (19.10.2026):** V0.1 Storage-Layer ist fertig und verifiziert. Als Nächstes: Aufklärungsphase zu V0.2 (Full Backup), dann Umsetzung.
+## 16. Sicherheit (v0.1)
+
+> Bewusst schlank: gesicherte Fakten und Prüfpunkte. Kein Anspruch auf Vollständigkeit — bei sicherheitsrelevanten Änderungen hier ergänzen.
+
+### Grundmodell
+- **Lokal-first:** Nutzerdaten liegen im Browser (localStorage) und verlassen das Gerät nur bei explizitem Sync oder Backup-Export.
+- **Keine Verschlüsselung at rest:** Wer Zugriff auf Gerät/Browserprofil hat, kann die Daten lesen. Bekannt und akzeptiert.
+- **Backups sind Klartext-JSON** über alle registrierten Stores (inkl. Config) — nicht öffentlich teilen.
+- **Device-ID** (`hgc-device-id`) liegt außerhalb der Key-Registry und ist damit nicht in Sync oder Backup (§4) — bei neuen Exportpfaden erneut prüfen.
+
+### Secrets & Auth
+- Supabase nur über Env-Vars `QCLI_SUPABASE_URL` / `QCLI_SUPABASE_PUBLISHABLE_KEY` (`services/supabase.js`), nie im Repo.
+- Der Publishable/Anon-Key ist **bewusst öffentlich**. Schutz kommt ausschließlich aus **RLS**, nicht aus dem Key.
+- Auth: E-Mail+Passwort (Plan A), Auto-SignUp beim ersten Login, Session im Browser.
+
+### Prüfpunkte (offen)
+- [ ] **RLS auf `hgc_sync_docs`:** nur `user_id = auth.uid()` les-/schreibbar. Ohne RLS sind fremde Stände lesbar.
+- [ ] **XSS:** Markdown nur über `markdown-it` + `dompurify` rendern (Weltfriedens-Panel). Jeder neue Render-Pfad für datengetriebenes HTML ebenso.
+- [ ] **Share-Links** (später Backend): Zugriff serverseitig prüfen, nicht nur über eine schwer ratbare ID.
+- [ ] **Dependencies:** `npm audit` vor Releases; Supabase/Quasar aktuell halten.
+
+---
+
+**Aktueller Schwerpunkt (02.11.2026):** Cloud-Sync-UI (schlanke graue Infotexte, Daten-Tooltip, Auto-Sync-Toggle neben dem Sync-Knopf, Live-Protokoll je Bereich), Datenverwaltung entschlackt (RLG-Backup-UI entfernt, Single-Store-Backup geplant) und PWA-Update (V0.7a). Parallel Multi-Skilltree-Composition (§9.3). Offene Punkte siehe §13.
 
 ---
 

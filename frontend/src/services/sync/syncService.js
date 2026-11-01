@@ -907,6 +907,27 @@ function buildMergeSummary(report, revision) {
 }
 
 /**
+ * Baut einen strukturierten Protokoll-Eintrag für das Sync-Log.
+ * Die UI rendert daraus Richtung (hoch/runter), Zählstand und Text.
+ *
+ * @param {{key: string, label: string}} store Sync-Bereich
+ * @param {'up'|'down'|'both'|'none'|'attention'|'error'} action
+ * @param {number|null} revision Server-Zählstand (oder null)
+ * @param {string} text Kurztext für die Zeile
+ * @returns {{key: string, label: string, action: string,
+ *   revision: number|null, text: string}}
+ */
+function makeSyncEntry(store, action, revision, text) {
+  return {
+    key: store.key,
+    label: store.label,
+    action,
+    revision: revision ?? null,
+    text
+  }
+}
+
+/**
  * V0.5+: Ein STILLER Sync-Lauf über alle Bereiche – der Kern des
  * Auto-Sync. Führt ausschließlich die ruhigen Aktionen aus:
  *
@@ -928,13 +949,16 @@ function buildMergeSummary(report, revision) {
  *
  * @param {{keepalive?: boolean}} [options] keepalive = Push überlebt
  *   das Schließen (Netz 2). Sonst normal.
- * @returns {Promise<{lines: string[], needsAttention: string[],
+ * @returns {Promise<{lines: string[], entries: Array<Object>,
+ *   needsAttention: string[],
  *   failures: Array<{key: string, label: string, message: string}>,
  *   merged: Array<{key: string, label: string, mergeResult: Object}>,
  *   revised: boolean, revisedKeys: string[], any: boolean}>}
- *   lines = Klartext je Bereich; needsAttention = Bereiche mit
- *   Erst-Sync/Konflikt; failures = Bereiche, die in diesem Lauf mit
- *   einem Fehler abgebrochen sind (die übrigen laufen weiter);
+ *   lines = Klartext je Bereich; entries = strukturierte Log-Zeilen
+ *   (Richtung + Zählstand, für das Live-Protokoll in den Settings);
+ *   needsAttention = Bereiche mit Erst-Sync/Konflikt;
+ *   failures = Bereiche, die in diesem Lauf mit einem Fehler
+ *   abgebrochen sind (die übrigen laufen weiter);
  *   revised = lokal wurde etwas geändert (Pull/Merge mit localChanged);
  *   revisedKeys = welche Store-Keys betroffen sind (für das Nachladen
  *   der In-Memory-Stores).
@@ -944,6 +968,7 @@ async function runSilentSync({keepalive = false} = {}) {
 
   const result = {
     lines: [],
+    entries: [],
     needsAttention: [],
     failures: [],
     merged: [],
@@ -957,14 +982,25 @@ async function runSilentSync({keepalive = false} = {}) {
       const evaluation = await evaluateSync(store.key)
 
       switch (evaluation.action) {
-      case 'uptodate':
+      case 'uptodate': {
+        const revision = evaluation.revision ?? null
+
         result.any = true
         result.lines.push(
-          evaluation.revision === null
+          revision === null
             ? `${store.label}: noch nichts vorhanden`
             : `${store.label}: aktuell`
         )
+        result.entries.push(makeSyncEntry(
+          store,
+          'none',
+          revision,
+          revision === null
+            ? 'noch nichts vorhanden'
+            : `aktuell · Zählstand ${revision}`
+        ))
         break
+      }
 
       case 'push': {
         const revision = await pushStore(store.key, {keepalive})
@@ -973,17 +1009,32 @@ async function runSilentSync({keepalive = false} = {}) {
         result.lines.push(
           `${store.label}: hochgeladen (Zählstand ${revision})`
         )
+        result.entries.push(makeSyncEntry(
+          store,
+          'up',
+          revision,
+          `hochgeladen · Zählstand ${revision}`
+        ))
         break
       }
 
-      case 'pull':
+      case 'pull': {
         await pullStore(store.key, evaluation.server)
+
+        const revision = evaluation.server.revision
 
         result.any = true
         result.revised = true
         result.revisedKeys.push(store.key)
         result.lines.push(`${store.label}: Serverstand übernommen`)
+        result.entries.push(makeSyncEntry(
+          store,
+          'down',
+          revision,
+          `runtergeladen · Zählstand ${revision}`
+        ))
         break
+      }
 
       case 'merge': {
         const mergeResult = await mergeAndPush(store.key, evaluation.server)
@@ -1006,14 +1057,30 @@ async function runSilentSync({keepalive = false} = {}) {
             ? 'Inhalte identisch'
             : 'zusammengeführt & hochgeladen')
         )
+        result.entries.push(makeSyncEntry(
+          store,
+          mergeResult.adopted ? 'none' : 'both',
+          mergeResult.revision,
+          mergeResult.adopted
+            ? `Inhalte identisch · Zählstand ${mergeResult.revision}`
+            : `zusammengeführt & hochgeladen · Zählstand ` +
+              `${mergeResult.revision}`
+        ))
         break
       }
 
       case 'bootstrap':
-      case 'conflict':
+      case 'conflict': {
         // Braucht eine Entscheidung → still liegen lassen.
         result.needsAttention.push(store.label)
+        result.entries.push(makeSyncEntry(
+          store,
+          'attention',
+          evaluation.server?.revision ?? null,
+          'wartet auf Entscheidung'
+        ))
         break
+      }
       }
     } catch (error) {
       // Ein fehlerhafter Bereich darf die übrigen nicht blockieren.
@@ -1024,6 +1091,13 @@ async function runSilentSync({keepalive = false} = {}) {
         label: store.label,
         message: error?.message ?? String(error)
       })
+
+      result.entries.push(makeSyncEntry(
+        store,
+        'error',
+        null,
+        'fehlgeschlagen'
+      ))
 
       result.lines.push(`${store.label}: fehlgeschlagen`)
     }

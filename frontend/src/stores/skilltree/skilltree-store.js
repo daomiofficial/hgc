@@ -36,6 +36,16 @@ import {
   supplementsVersion
 } from '@/data/skilltree/supplements'
 import {extractYouTubeId} from '@/utils/youtube'
+import {
+  SKILLTREE_SCHEMA_VERSION,
+  expandTerritory,
+  getTreeUsage as getTreeUsageFromTrees,
+  normalizeFrameOrigin,
+  normalizeTerritory,
+  sanitizeComposition,
+  sanitizeTreeCompositions,
+  wouldCreateCompositionCycle
+} from '@/utils/skilltree/treeComposition'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
@@ -45,6 +55,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
   // region VARIABLES
 
   const savedTrees = ref({
+    schemaVersion: SKILLTREE_SCHEMA_VERSION,
     trees: {}
   })
 
@@ -82,6 +93,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       )
 
       savedTrees.value = {
+        schemaVersion: SKILLTREE_SCHEMA_VERSION,
         trees: {}
       }
     }
@@ -105,6 +117,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
   function resetStore() {
     savedTrees.value = {
+      schemaVersion: SKILLTREE_SCHEMA_VERSION,
       trees: {}
     }
 
@@ -116,14 +129,23 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
   }
 
   function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}) {
+    const existing = savedTrees.value.trees[skillTreeId] ?? {}
+
     savedTrees.value.trees[skillTreeId] = {
+      ...existing,
       version,
       nodes: JSON.parse(JSON.stringify(nodes)),
       edges: JSON.parse(JSON.stringify(edges)),
       // Nutzer-Overrides für Kanten (gelöscht / Typ geändert). Werden bei
       // Seed-Migrationen erneut angewendet, damit gelöschte Seed-Kanten
       // nicht zurückkehren.
-      edgeOverrides: JSON.parse(JSON.stringify(edgeOverrides))
+      edgeOverrides: JSON.parse(JSON.stringify(edgeOverrides)),
+
+      // Multi-Skilltree-Grundlage: Territory wächst nur, wird nie
+      // verkleinert. Die Composition bleibt beim normalen Speichern
+      // unangetastet und wird separat über die Subtree-Helfer gepflegt.
+      territory: expandTerritory(existing.territory, nodes),
+      composition: existing.composition ?? {subtrees: []}
     }
 
     saveStore()
@@ -134,6 +156,288 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
     saveStore()
   }
+
+  // region MULTI-SKILLTREE
+
+  function getTreeUsage(skillTreeId) {
+    return getTreeUsageFromTrees(
+      savedTrees.value.trees,
+      skillTreeId
+    )
+  }
+
+  /**
+   * Hängt einen bestehenden Tree als Sub-Tree an einen Main-Tree.
+   * Es wird nur referenziert – Nodes/Edges bleiben im Sub-Tree.
+   *
+   * @returns {{ok: boolean, reason?: string}}
+   */
+  function addSubtree(mainTreeId, subTreeId, frameOrigin = {x: 0, y: 0}, mode = 'reference') {
+    const trees = savedTrees.value.trees
+    const mainTree = trees[mainTreeId]
+    const subTree = trees[subTreeId]
+
+    if (!mainTree || !subTree) {
+      return {ok: false, reason: 'missing'}
+    }
+
+    if (mainTreeId === subTreeId) {
+      return {ok: false, reason: 'self'}
+    }
+
+    // v1: nur eine Ebene. Ein Tree, der selbst als Sub-Tree verwendet
+    // wird, darf keine eigenen Sub-Trees bekommen.
+    if (getTreeUsageFromTrees(trees, mainTreeId).isSubtree) {
+      return {ok: false, reason: 'nested'}
+    }
+
+    // v1: nur eine Ebene. Ein Tree, der selbst Sub-Trees hat, darf nicht
+    // als Sub-Tree verwendet werden.
+    if ((subTree.composition?.subtrees?.length ?? 0) > 0) {
+      return {ok: false, reason: 'container'}
+    }
+
+    if (wouldCreateCompositionCycle(trees, mainTreeId, subTreeId)) {
+      return {ok: false, reason: 'cycle'}
+    }
+
+    const composition = sanitizeComposition(
+      mainTreeId,
+      mainTree.composition,
+      Object.keys(trees)
+    )
+
+    if (composition.subtrees.some(item => item.treeId === subTreeId)) {
+      return {ok: false, reason: 'duplicate'}
+    }
+
+    trees[mainTreeId] = {
+      ...mainTree,
+      composition: {
+        subtrees: [
+          ...composition.subtrees,
+          {
+            treeId: subTreeId,
+            order: composition.subtrees.length,
+            mode: mode === 'embedded' ? 'embedded' : 'reference',
+            frameOrigin: normalizeFrameOrigin(frameOrigin)
+          }
+        ]
+      }
+    }
+
+    saveStore()
+
+    return {ok: true}
+  }
+
+  function removeSubtree(mainTreeId, subTreeId) {
+    const mainTree = savedTrees.value.trees[mainTreeId]
+
+    if (!mainTree) {
+      return false
+    }
+
+    const composition = sanitizeComposition(
+      mainTreeId,
+      mainTree.composition,
+      Object.keys(savedTrees.value.trees)
+    )
+    const nextSubtrees = composition.subtrees.filter(
+      item => item.treeId !== subTreeId
+    )
+
+    if (nextSubtrees.length === composition.subtrees.length) {
+      return false
+    }
+
+    savedTrees.value.trees[mainTreeId] = {
+      ...mainTree,
+      composition: {
+        subtrees: nextSubtrees.map((item, index) => ({
+          ...item,
+          order: index
+        }))
+      }
+    }
+
+    saveStore()
+
+    return true
+  }
+
+  function moveSubtree(mainTreeId, subTreeId, frameOrigin) {
+    const mainTree = savedTrees.value.trees[mainTreeId]
+
+    if (!mainTree) {
+      return false
+    }
+
+    const composition = sanitizeComposition(
+      mainTreeId,
+      mainTree.composition,
+      Object.keys(savedTrees.value.trees)
+    )
+    const nextSubtrees = composition.subtrees.map(item =>
+      item.treeId === subTreeId
+        ? {...item, frameOrigin: normalizeFrameOrigin(frameOrigin)}
+        : item
+    )
+
+    const moved = nextSubtrees.find(item => item.treeId === subTreeId)
+
+    if (!moved) {
+      return false
+    }
+
+    savedTrees.value.trees[mainTreeId] = {
+      ...mainTree,
+      composition: {
+        subtrees: nextSubtrees
+      }
+    }
+
+    saveStore()
+
+    return true
+  }
+
+  function reorderSubtrees(mainTreeId, orderedTreeIds) {
+    const mainTree = savedTrees.value.trees[mainTreeId]
+
+    if (!mainTree) {
+      return false
+    }
+
+    const composition = sanitizeComposition(
+      mainTreeId,
+      mainTree.composition,
+      Object.keys(savedTrees.value.trees)
+    )
+    const byId = new Map(
+      composition.subtrees.map(item => [item.treeId, item])
+    )
+    const ordered = []
+
+    for (const id of orderedTreeIds ?? []) {
+      const item = byId.get(id)
+
+      if (item) {
+        ordered.push(item)
+        byId.delete(id)
+      }
+    }
+
+    // Nicht übergebene Einträge hinten anhängen – nichts geht verloren.
+    ordered.push(...byId.values())
+
+    savedTrees.value.trees[mainTreeId] = {
+      ...mainTree,
+      composition: {
+        subtrees: ordered.map((item, index) => ({
+          ...item,
+          order: index
+        }))
+      }
+    }
+
+    saveStore()
+
+    return true
+  }
+
+  function setSubtreeMode(mainTreeId, subTreeId, mode) {
+    const mainTree = savedTrees.value.trees[mainTreeId]
+
+    if (!mainTree) {
+      return false
+    }
+
+    const composition = sanitizeComposition(
+      mainTreeId,
+      mainTree.composition,
+      Object.keys(savedTrees.value.trees)
+    )
+    const nextSubtrees = composition.subtrees.map(item =>
+      item.treeId === subTreeId
+        ? {
+          ...item,
+          mode: mode === 'embedded' ? 'embedded' : 'reference'
+        }
+        : item
+    )
+
+    if (!nextSubtrees.some(item => item.treeId === subTreeId)) {
+      return false
+    }
+
+    savedTrees.value.trees[mainTreeId] = {
+      ...mainTree,
+      composition: {
+        subtrees: nextSubtrees
+      }
+    }
+
+    saveStore()
+
+    return true
+  }
+
+  function setTreeTerritory(skillTreeId, territory) {
+    const tree = savedTrees.value.trees[skillTreeId]
+
+    if (!tree) {
+      return false
+    }
+
+    savedTrees.value.trees[skillTreeId] = {
+      ...tree,
+      territory: expandTerritory(
+        normalizeTerritory(territory, tree.nodes),
+        tree.nodes
+      )
+    }
+
+    saveStore()
+
+    return true
+  }
+
+  /**
+   * Bereinigt alle Compositionen (fehlende Referenzen, Duplikate,
+   * Selbstreferenzen, Zyklen) und ergänzt fehlende Territorien.
+   * Wird nach Migrationen und später auch nach Sync-Pulls genutzt.
+   */
+  function sanitizeCompositions() {
+    const {trees, changed} = sanitizeTreeCompositions(
+      savedTrees.value.trees
+    )
+
+    let territoryChanged = false
+    const normalizedTrees = {}
+
+    for (const [id, tree] of Object.entries(trees)) {
+      const territory = expandTerritory(tree.territory, tree.nodes)
+
+      if (JSON.stringify(territory) !== JSON.stringify(tree.territory)) {
+        territoryChanged = true
+      }
+
+      normalizedTrees[id] = {
+        ...tree,
+        territory
+      }
+    }
+
+    if (changed || territoryChanged) {
+      savedTrees.value.trees = normalizedTrees
+      saveStore()
+    }
+
+    return changed || territoryChanged
+  }
+
+  // endregion MULTI-SKILLTREE
 
   // endregion FUNCTIONS
 
@@ -320,8 +624,28 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     }
 
     return {
-      trees: finalizeTrees(trees)
+      schemaVersion: SKILLTREE_SCHEMA_VERSION,
+      trees: prepareStoredTrees(finalizeTrees(trees))
     }
+  }
+
+  /**
+   * Ergänzt die Multi-Skilltree-Grundlage für alle gespeicherten Trees:
+   * - Composition bereinigen (fehlende Referenzen, Duplikate, Zyklen)
+   * - Territory berechnen bzw. so erweitern, dass alle Nodes hineinpassen
+   */
+  function prepareStoredTrees(trees) {
+    const {trees: sanitizedTrees} = sanitizeTreeCompositions(trees)
+    const preparedTrees = {}
+
+    for (const [id, tree] of Object.entries(sanitizedTrees)) {
+      preparedTrees[id] = {
+        ...tree,
+        territory: expandTerritory(tree.territory, tree.nodes)
+      }
+    }
+
+    return preparedTrees
   }
 
   /**
@@ -801,7 +1125,17 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     resetStore,
     getSkillTree,
     saveSkillTree,
-    resetSkillTree
+    resetSkillTree,
+
+    // Multi-Skilltree-Grundlage (Schritt 1)
+    getTreeUsage,
+    addSubtree,
+    removeSubtree,
+    moveSubtree,
+    reorderSubtrees,
+    setSubtreeMode,
+    setTreeTerritory,
+    sanitizeCompositions
   }
 
   // endregion

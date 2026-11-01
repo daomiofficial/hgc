@@ -1,0 +1,333 @@
+<template>
+  <div
+    class="skill-subtree-frame"
+    :class="{
+      'skill-subtree-frame--collapsed': !data.expanded
+    }"
+    :style="{
+      width: `${data.width}px`,
+      height: `${data.height}px`
+    }"
+  >
+    <div
+      class="skill-subtree-frame__header"
+      @pointerdown.stop
+    >
+      <div class="skill-subtree-frame__icon">
+        <q-icon
+          name="mdi-file-tree-outline"
+          size="18px"
+        />
+      </div>
+
+      <div class="skill-subtree-frame__body">
+        <div class="skill-subtree-frame__title">
+          {{ data.title }}
+        </div>
+
+        <div class="skill-subtree-frame__meta">
+          Subtree
+          · {{ data.skillCount }} Skills
+          <template v-if="data.expanded">
+            · {{ data.masteredCount }} gemeistert
+          </template>
+          <template v-else>
+            · zugeklappt
+          </template>
+        </div>
+      </div>
+
+      <div class="skill-subtree-frame__actions">
+        <q-btn
+          class="toolbar-btn"
+          flat
+          round
+          dense
+          :icon="data.expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+          :aria-label="data.expanded ? 'Sub-Tree zuklappen' : 'Sub-Tree aufklappen'"
+          @click.stop="emit('toggle', data.treeId)"
+        >
+          <q-tooltip>
+            {{ data.expanded ? 'Sub-Tree zuklappen' : 'Sub-Tree aufklappen' }}
+          </q-tooltip>
+        </q-btn>
+
+        <q-btn
+          class="toolbar-btn"
+          flat
+          round
+          dense
+          icon="mdi-arrow-top-right"
+          aria-label="Sub-Tree einzeln öffnen"
+          @pointerdown.stop
+          @click.stop="emit('open', data.treeId)"
+        >
+          <q-tooltip>Sub-Tree einzeln öffnen</q-tooltip>
+        </q-btn>
+      </div>
+
+      <!-- 3-Punkte-Menü: am Header (= Karte) oben rechts, wie bei SkillNodes -->
+      <div
+        v-if="data.editable"
+        class="skill-subtree-frame__menu"
+      :class="{'skill-subtree-frame__menu--open': isMenuOpen}"
+      @pointerdown.stop
+    >
+      <q-btn
+        class="skill-subtree-frame__menu-button toolbar-btn"
+        flat
+        round
+        dense
+        icon="mdi-dots-vertical"
+        aria-label="Subtree-Menü"
+        @click.stop
+      >
+        <q-menu
+          anchor="bottom right"
+          self="top right"
+          @show="isMenuOpen = true"
+          @hide="isMenuOpen = false"
+        >
+          <q-list dense style="min-width: 250px">
+            <q-item
+              clickable
+              v-close-popup
+              @click="emit('toggle', data.treeId)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  :name="data.expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                {{ data.expanded ? 'Subtree zuklappen' : 'Subtree aufklappen' }}
+              </q-item-section>
+            </q-item>
+
+            <q-item
+              clickable
+              v-close-popup
+              @click="emit('reference', data.treeId)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-card-text-outline"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Nur als Referenzkarte anzeigen
+              </q-item-section>
+            </q-item>
+
+            <q-item
+              clickable
+              v-close-popup
+              @click="emit('remove', data.treeId)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-delete-outline"
+                  size="18px"
+                  color="negative"
+                />
+              </q-item-section>
+
+              <q-item-section class="text-negative">
+                „{{ data.title }}“ löschen
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+        </q-btn>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import {ref} from 'vue'
+
+defineProps({
+  data: {
+    type: Object,
+    required: true
+  }
+})
+
+const emit = defineEmits([
+  'toggle',
+  'open',
+  'remove',
+  'reference'
+])
+
+const isMenuOpen = ref(false)
+</script>
+
+<style scoped lang="scss">
+.skill-subtree-frame {
+  position: relative;
+
+  border: 1px dashed color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 18px;
+
+  background: color-mix(in srgb, currentColor 2.5%, transparent);
+
+  color: inherit;
+
+  // Der Rahmen selbst darf keine Klicks abfangen – nur der Header.
+  pointer-events: none;
+
+  &--collapsed {
+    width: 300px !important;
+    height: 64px !important;
+
+    background: color-mix(in srgb, currentColor 6%, transparent);
+  }
+
+  &__header {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 2;
+
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    max-width: calc(100% - 16px);
+    padding: 7px 9px;
+
+    border: 1px dashed color-mix(in srgb, currentColor 32%, transparent);
+    border-radius: 12px;
+
+    background: color-mix(in srgb, currentColor 8%, transparent);
+
+    pointer-events: auto;
+    cursor: default;
+  }
+
+  &--collapsed &__header {
+    top: 50%;
+    right: 8px;
+    max-width: none;
+
+    // Zugeklappt vertikal zentrieren, damit der Abstand zum gestrichelten
+    // Rahmen oben und unten gleich ist (die Höhe hängt vom Inhalt ab).
+    transform: translateY(-50%);
+  }
+
+  &__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    width: 30px;
+    height: 30px;
+
+    border-radius: 8px;
+
+    background: color-mix(in srgb, currentColor 8%, transparent);
+
+    opacity: 0.8;
+  }
+
+  &__body {
+    min-width: 0;
+  }
+
+  &__title {
+    max-width: 180px;
+
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__meta {
+    margin-top: 2px;
+
+    font-size: 10px;
+    line-height: 1.3;
+
+    opacity: 0.6;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 1px;
+
+    margin-left: auto;
+  }
+
+  // 3-Punkte-Menü: gleiche Bubble wie an den Skill-Nodes.
+  &__menu {
+    position: absolute;
+    top: -15px;
+    right: -15px;
+    z-index: 6;
+
+    opacity: 0;
+    pointer-events: none;
+
+    transition: opacity 0.15s ease;
+  }
+
+  &:hover &__menu,
+  &:focus-within &__menu,
+  &__header:hover &__menu,
+  &__menu--open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  &__menu-button {
+    width: calc(22px * var(--skilltree-menu-scale, 1));
+    height: calc(22px * var(--skilltree-menu-scale, 1));
+    min-width: calc(22px * var(--skilltree-menu-scale, 1)) !important;
+    min-height: calc(22px * var(--skilltree-menu-scale, 1));
+    padding: 0;
+
+    background: rgba(255, 255, 255, 0.82);
+    color: rgba(0, 0, 0, 0.7);
+
+    font-size: calc(12px * var(--skilltree-menu-scale, 1)) !important;
+
+    backdrop-filter: blur(4px);
+
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.95);
+    }
+  }
+}
+
+@media (hover: none) {
+  .skill-subtree-frame__menu {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+body.body--dark .skill-subtree-frame__menu-button {
+  background: rgba(34, 32, 42, 0.92);
+  color: #f0f0f0;
+
+  &:hover {
+    background: rgba(48, 45, 60, 0.96);
+  }
+}
+</style>

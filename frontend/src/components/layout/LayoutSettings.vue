@@ -250,10 +250,8 @@
           <q-separator inset/>
 
           <q-card-section class="q-gutter-sm">
-            <div class="text-body2">
-              Sichere ALLE HGC-Daten als eine Datei:
-              Workouts, Statistiken, Video Library, Skilltrees,
-              Quests und Einstellungen.
+            <div class="text-caption text-grey-7">
+              Sichert alle registrierten HGC-Bereiche als eine Datei.
             </div>
 
             <q-btn
@@ -276,34 +274,6 @@
               :loading="fullBackupImporting"
               @update:model-value="handleFullBackupImport"
             />
-
-            <q-separator spaced/>
-
-            <div class="text-body2 text-grey-7">
-              Nur der RLG-Bereich (Module &amp; Einstellungen):
-            </div>
-
-            <q-btn
-              flat
-              no-caps
-              dense
-              align="left"
-              icon="download"
-              label="RLG-Backup erstellen"
-              @click="handleRLGBackupExport"
-            />
-
-            <q-file
-              v-model="rlgBackupFile"
-              accept=".json,application/json"
-              dense
-              outlined
-              clearable
-              label="RLG-Backup auswählen"
-              :loading="rlgBackupImporting"
-              @update:model-value="handleRLGBackupImport"
-            />
-
           </q-card-section>
         </q-expansion-item>
 
@@ -321,12 +291,32 @@
         >
           <q-separator inset/>
 
-          <q-card-section class="q-gutter-sm">
-            <div class="text-body2">
-              Synchronisiert Statistiken, RLG, Ernährung, Herausforderungen und Ziele über HGC-Cloud.
-              Melde dich auf ALLEN Geräten mit derselben
-              E-Mail-Adresse und demselben Passwort an –
-              dann zeigt dasselbe Fach beiden Geräten dieselben Daten.
+          <q-card-section class="q-gutter-xs">
+            <div class="text-caption text-grey-7">
+              Daten bleiben lokal im Browser.
+              <span
+                class="sync-data-term"
+                tabindex="0"
+              >
+                Cloud-Sync
+                <q-tooltip
+                  max-width="280px"
+                  anchor="bottom middle"
+                  self="top middle"
+                >
+                  <div class="text-caption text-weight-medium q-mb-xs">
+                    Synchronisiert:
+                  </div>
+                  <div
+                    v-for="store in SYNC_STORES"
+                    :key="store.key"
+                    class="text-caption"
+                  >
+                    • {{ store.label }}
+                  </div>
+                </q-tooltip>
+              </span>
+              optional – nur nach Anmeldung.
             </div>
 
             <!-- STATUS: NICHT ANGEMELDET -->
@@ -362,98 +352,125 @@
 
               <div class="text-caption text-grey-7">
                 Beim ersten Klick wird das Konto automatisch angelegt.
-                Ohne Anmeldung bzw. ohne Verbindung läuft
-                alles wie gewohnt nur lokal weiter.
+                Ohne Anmeldung bleibt alles lokal.
               </div>
             </template>
 
             <!-- STATUS: ANGEMELDET -->
             <template v-else>
-              <div class="text-body2">
-                Angemeldet als {{ syncUserEmail }}
-              </div>
-
-              <div
-                v-if="autoSyncLine"
-                class="text-caption text-grey-7"
-              >
-                {{ autoSyncLine }}
-              </div>
-
-              <div
-                v-if="syncStatusLines.length"
-                class="text-caption text-grey-7"
-              >
-                <div
-                  v-for="line in syncStatusLines"
-                  :key="line.label"
-                  class="sync-status-line"
-                >
-                  {{ line.text }}
+              <!-- KONTO -->
+              <div class="row items-center q-gutter-sm">
+                <div class="col ellipsis text-body2">
+                  Angemeldet als {{ syncUserEmail }}
                 </div>
+
+                <q-btn
+                  flat
+                  no-caps
+                  dense
+                  icon="mdi-logout"
+                  label="Abmelden"
+                  @click="handleSyncLogout"
+                />
               </div>
 
-              <q-btn
-                flat
-                no-caps
-                dense
-                align="left"
-                icon="mdi-cloud-sync"
-                label="Jetzt synchronisieren"
-                :loading="syncBusy || syncAutoRunning"
-                :disable="syncAuto"
-                @click="handleSyncRun"
+              <q-separator inset/>
+
+              <!-- SYNC -->
+              <div class="row items-center q-gutter-sm">
+                <q-toggle
+                  v-model="syncAuto"
+                  dense
+                  class="q-mb-none"
+                  icon="mdi-autorenew"
+                >
+                  Auto-Sync
+                  <q-tooltip>
+                    Synchronisiert automatisch bei Änderungen (kurz
+                    entprellt), beim Weggehen und beim Start. Nur mit
+                    Anmeldung – sonst bleibt alles lokal.
+                  </q-tooltip>
+                </q-toggle>
+
+                <q-btn
+                  flat
+                  no-caps
+                  dense
+                  align="left"
+                  icon="mdi-cloud-sync"
+                  label="Jetzt synchronisieren"
+                  class="col"
+                  :loading="syncBusy || syncAutoRunning"
+                  :disable="syncAuto"
+                  @click="handleSyncRun"
+                >
+                  <!-- Auto-Sync ist an: Knopf bleibt sichtbar, erklärt
+                       sich aber, statt klickbar zu sein. -->
+                  <q-tooltip v-if="syncAuto">
+                    Auto-Sync ist aktiv – läuft automatisch. Ausschalten,
+                    um manuell (mit Dialogen) zu synchronisieren.
+                  </q-tooltip>
+                </q-btn>
+              </div>
+
+              <div
+                v-if="syncLogLine"
+                class="text-caption text-grey-7"
               >
-                <!-- Auto-Sync ist an: Knopf bleibt sichtbar, erklärt
-                     sich aber, statt klickbar zu sein. -->
-                <q-tooltip v-if="syncAuto">
-                  Auto-Sync ist aktiv – läuft automatisch. Ausschalten,
-                  um manuell (mit Dialogen) zu synchronisieren.
-                </q-tooltip>
-              </q-btn>
-
-              <q-btn
-                flat
-                no-caps
-                dense
-                align="left"
-                icon="mdi-logout"
-                label="Abmelden"
-                @click="handleSyncLogout"
-              />
-
-              <q-separator inset class="q-mt-sm"/>
-
-              <q-toggle
-                v-model="syncAuto"
-                dense
-                class="q-mb-none"
-                icon="mdi-autorenew"
-                label="Auto-Sync"
-              />
-
-              <div class="text-caption text-grey-7">
-                Synchronisiert automatisch bei Änderungen (kurz
-                entprellt), beim Weggehen und beim Start. Nur mit
-                Anmeldung – sonst bleibt alles lokal.
+                {{ syncLogLine }}
               </div>
 
+              <q-expansion-item
+                dense
+                dense-toggle
+                icon="mdi-history"
+                label="Protokoll"
+                :caption="syncLogCaption"
+                class="sync-log"
+              >
+                <q-separator inset/>
+
+                <div class="q-px-sm q-py-xs">
+                  <div
+                    v-for="entry in syncLogEntries"
+                    :key="entry.key"
+                    class="sync-log-line"
+                  >
+                    <q-icon
+                      :name="entry.icon"
+                      size="14px"
+                      class="q-mr-xs"
+                      :class="entry.iconClass"
+                    />
+                    <span class="text-weight-medium">
+                      {{ entry.label }}
+                    </span>
+                    <span class="text-grey-7"> – {{ entry.text }}</span>
+                  </div>
+
+                  <div
+                    v-if="!syncLogEntries.length"
+                    class="text-caption text-grey-7"
+                  >
+                    Noch kein Lauf in dieser Sitzung.
+                  </div>
+                </div>
+              </q-expansion-item>
+
+              <q-separator inset/>
+
+              <!-- KONFLIKT -->
               <q-toggle
                 v-model="syncBackupAsk"
                 dense
                 class="q-mb-none"
-                label="Vor dem Ersetzen nach Backup fragen"
-              />
-
-              <div class="text-caption text-grey-7">
-                Wenn aus: die Backup-Entscheidung erscheint als
-                Häkchen direkt in den Ersetzungs-Dialogen.
-              </div>
-
-              <div class="text-caption text-grey-7">
-                Bereiche: Workout-Statistiken, RLG-Seite,
-                RLG-Einstellungen. Weitere folgen mit V0.6.
-              </div>
+              >
+                Bei Datenkonflikt Backup anbieten
+                <q-tooltip>
+                  AN: eigener Backup-Dialog. AUS: Häkchen direkt im
+                  Ersetzen-Dialog.
+                </q-tooltip>
+              </q-toggle>
             </template>
           </q-card-section>
         </q-expansion-item>
@@ -768,7 +785,7 @@
 </template>
 
 <script setup>
-import {ref, onMounted, onUnmounted, watch} from "vue";
+import {computed, ref, onMounted, onUnmounted, watch} from "vue";
 import {useRouter} from "vue-router";
 import {useQuasar, getCssVar, setCssVar, Dialog, Notify} from "quasar";
 
@@ -783,9 +800,6 @@ import { useStoreStatisticsGoals } from '@/stores/storeStatisticsGoals'
 import { useStoreQuestStatistics } from '@/stores/RLG/storeQuestStatistics'
 import { useSkillTreeSettingsStore } from '@/stores/skilltree/settings-store'
 import { useSkillTreeStore } from '@/stores/skilltree/skilltree-store'
-
-import { downloadRLGBackup } from '@/services/backup/rlgBackupService'
-import { readRLGBackupFile, importRLGBackup } from '@/services/backup/rlgBackupImportService'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
@@ -837,9 +851,6 @@ const statisticsGoalsStore = useStoreStatisticsGoals()
 const questStatisticsStore = useStoreQuestStatistics()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
-const rlgBackupFile = ref(null)
-const rlgBackupImporting = ref(false)
-
 // for full backup (V0.2)
 const fullBackupFile = ref(null)
 const fullBackupImporting = ref(false)
@@ -848,7 +859,7 @@ const fullBackupImporting = ref(false)
 const syncEmail = ref('')
 const syncPassword = ref('')
 const syncUserEmail = ref(null)
-const syncStatusLines = ref([])
+const syncLogEntries = ref([])
 const syncBusy = ref(false)
 const showBootstrapDialog = ref(false)
 const bootstrapContext = ref(null)
@@ -866,7 +877,23 @@ const conflictContext = ref(null)        // Sync-Eintrag zum Konfliktdialog
 // Sitzung; ohne Anmeldung bleibt alles lokal (Quelle der Wahrheit).
 const syncAuto = ref(false)
 const syncAutoRunning = ref(false)       // stiller Lauf aktiv (Knopf-Ladezustand)
-const autoSyncLine = ref('')             // Kurzzeile: lebt der Auto-Sync?
+const syncLogLine = ref('')              // Kurzzeile: letzter Lauf (Auto/Manuell)
+
+// Protokoll-Kopf: Anzahl der Bereiche bzw. "noch leer".
+const syncLogCaption = computed(() => {
+  const count = syncLogEntries.value.length
+  return count ? `${count} Bereiche` : 'noch leer'
+})
+
+// Icons/Farben je Sync-Richtung im Protokoll.
+const SYNC_LOG_ICONS = {
+  up: {name: 'mdi-cloud-upload', class: 'text-primary'},
+  down: {name: 'mdi-cloud-download', class: 'text-info'},
+  both: {name: 'mdi-swap-vertical', class: 'text-primary'},
+  none: {name: 'mdi-cloud-check', class: 'text-grey-6'},
+  attention: {name: 'mdi-alert', class: 'text-warning'},
+  error: {name: 'mdi-alert-circle', class: 'text-negative'},
+}
 
 // objects
 const initialData = ref({
@@ -1187,119 +1214,151 @@ async function handleFullBackupImport(file) {
 
 // endregion
 
-// region FUNCTIONS - BACKUP
-function handleRLGBackupExport() {
-  downloadRLGBackup(rlgPagesStore, rlgSettingsStore)
-}
-
-async function handleRLGBackupImport(file) {
-  if (!file) return
-
-  let backup
-
-  try {
-    backup = await readRLGBackupFile(file)
-  } catch (error) {
-    Dialog.create({
-      title: 'Backup ungültig',
-      message: error instanceof Error
-        ? error.message
-        : 'Die Datei konnte nicht gelesen werden.',
-      ok: { label: 'Schließen', flat: true },
-    })
-
-    rlgBackupFile.value = null
-    return
-  }
-
-  Dialog.create({
-    title: 'RLG-Backup wiederherstellen?',
-    message:
-      `Backup vom ${new Date(backup.createdAt).toLocaleString()}. ` +
-      `${backup.sections.pages.length} Module werden übernommen. ` +
-      'Deine bisherigen RLG-Daten und Einstellungen werden ersetzt. ' +
-      'Erstelle vorher ein Backup des aktuellen Standes.',
-    cancel: { label: 'Abbrechen', flat: true },
-    ok: { label: 'Wiederherstellen', color: 'negative' },
-    persistent: true,
-  }).onOk(async () => {
-    if (rlgBackupImporting.value) return
-
-    rlgBackupImporting.value = true
-
-    try {
-      await importRLGBackup(
-        backup,
-        rlgPagesStore,
-        rlgSettingsStore,
-      )
-
-      settingsMenuOpen.value = false
-
-      Notify.create({
-        type: 'positive',
-        message: 'RLG-Backup wiederhergestellt',
-        caption: `${backup.sections.pages.length} Module importiert.`,
-        icon: 'check_circle',
-        position: 'top',
-        timeout: 3000,
-      })
-    } catch (error) {
-      Dialog.create({
-        title: 'Import fehlgeschlagen',
-        message: error instanceof Error
-          ? error.message
-          : 'Die Daten konnten nicht wiederhergestellt werden.',
-        ok: { label: 'Schließen', flat: true },
-      })
-    } finally {
-      rlgBackupImporting.value = false
-      rlgBackupFile.value = null
-    }
-  })
-}
-
-// endregion
-
-
 // region FUNCTIONS - CLOUD SYNC (V0.4)
 
 /**
- * Aktualisiert Anmelde- und Sync-Statuszeilen der Cloud-Sektion.
- * Liest nur die Sync-Hüllen – die Store-Daten bleiben unberührt.
- * V0.5.1: eine Zeile je Bereich (Statistiken, RLG-Seite,
- * RLG-Einstellungen), die Bereichsnamen stehen als Präfix.
+ * Baut einen Protokoll-Eintrag für das Sync-Log. Die UI rendert
+ * daraus Icon, Bereichsname und Klartext (Richtung + Zählstand).
+ *
+ * @param {{key: string, label: string}} store Sync-Bereich
+ * @param {'up'|'down'|'both'|'none'|'attention'|'error'} action
+ * @param {number|null} revision Server-Zählstand
+ * @param {string} text Kurztext
+ * @returns {Object} Log-Eintrag
+ */
+function makeSyncLogEntry(store, action, revision, text) {
+  const icon = SYNC_LOG_ICONS[action] ?? SYNC_LOG_ICONS.none
+
+  return {
+    key: store.key,
+    label: store.label,
+    action,
+    revision: revision ?? null,
+    text,
+    icon: icon.name,
+    iconClass: icon.class,
+  }
+}
+
+/**
+ * Ersetzt den Eintrag eines Bereichs (gleicher key) oder hängt ihn
+ * an. So bleibt das Protokoll live, ohne pro Lauf zu wachsen.
+ *
+ * @param {Object} entry Eintrag aus makeSyncLogEntry
+ */
+function upsertSyncLogEntry(entry) {
+  const index = syncLogEntries.value.findIndex(
+    item => item.key === entry.key
+  )
+
+  const next = syncLogEntries.value.slice()
+
+  if (index >= 0) {
+    next[index] = {...next[index], ...entry}
+  } else {
+    next.push(entry)
+  }
+
+  syncLogEntries.value = next
+}
+
+/**
+ * Formatiert den gespeicherten Sync-Stand kompakt für das Protokoll.
+ * Die ausführliche Merge-Zusammenfassung bleibt im Merge-Dialog; hier
+ * zählt nur Richtung + Zählstand.
+ *
+ * @param {string|null} summary lastSyncSummary
+ * @param {number|null} revision lastSyncedRevision
+ * @returns {string} Kurztext
+ */
+function formatPersistedSyncText(summary, revision) {
+  const text = String(summary ?? '')
+  const count = revision ?? '–'
+
+  if (text.startsWith('Hochgeladen')) {
+    return `hochgeladen · Zählstand ${count}`
+  }
+
+  if (text.startsWith('Runtergeladen')) {
+    return `runtergeladen · Zählstand ${count}`
+  }
+
+  if (text.startsWith('Zusammengeführt')) {
+    return `zusammengeführt · Zählstand ${count}`
+  }
+
+  if (text.startsWith('Inhalte identisch')) {
+    return `Inhalte identisch · Zählstand ${count}`
+  }
+
+  return revision !== null
+    ? `Zählstand ${count}`
+    : 'Noch nie synchronisiert'
+}
+
+/**
+ * Leitet aus der gespeicherten Sync-Zusammenfassung die Richtung
+ * für das Icon ab.
+ *
+ * @param {string|null|undefined} summary lastSyncSummary
+ * @returns {'up'|'down'|'both'|'none'}
+ */
+function classifySyncSummary(summary) {
+  const text = String(summary ?? '')
+
+  if (text.startsWith('Hochgeladen')) return 'up'
+  if (text.startsWith('Runtergeladen')) return 'down'
+  if (text.startsWith('Zusammengeführt')) return 'both'
+
+  return 'none'
+}
+
+/**
+ * Aktualisiert Anmelde-Status und das Sync-Protokoll aus den
+ * gespeicherten Sync-Hüllen (nur lesen). Wird beim Öffnen der
+ * Cloud-Sektion aufgerufen; ein laufender Auto-/Manuell-Lauf
+ * überschreibt die Einträge anschließend live.
  */
 async function refreshSyncStatus() {
   try {
     syncUserEmail.value = await getSessionEmail()
 
     if (!syncUserEmail.value) {
-      syncStatusLines.value = []
+      syncLogEntries.value = []
+      syncLogLine.value = ''
       return
     }
 
-    const lines = []
+    const entries = []
+    let latest = 0
 
     for (const store of SYNC_STORES) {
       const info = await storageService.getSyncInfo(store.key)
+      const revision = info?.lastSyncedRevision ?? null
+      const summary = info?.lastSyncSummary ?? null
 
-      // V0.5: die Sync-Zusammenfassung (z.B. Merge-Bericht-Zeile)
-      // hängt an der Zeile – ohne sie nur der Zählstand.
-      const summary = info?.lastSyncSummary
-        ? ` – ${info.lastSyncSummary}`
-        : ` (Zählstand ${info.lastSyncedRevision ?? '–'})`
+      entries.push(makeSyncLogEntry(
+        store,
+        classifySyncSummary(summary),
+        revision,
+        formatPersistedSyncText(summary, revision)
+      ))
 
-      const text = info?.lastSyncedAt
-        ? `Zuletzt synchronisiert: ` +
-          `${new Date(info.lastSyncedAt).toLocaleString('de-DE')}` +
-          `${summary}`
-        : 'Noch nie synchronisiert.'
-
-      lines.push({label: store.key, text: `${store.label}: ${text}`})
+      if (info?.lastSyncedAt) {
+        latest = Math.max(latest, info.lastSyncedAt)
+      }
     }
 
-    syncStatusLines.value = lines
+    syncLogEntries.value = entries
+
+    // Live-Zeile eines Laufs nicht überschreiben; nur beim ersten
+    // Öffnen (oder nach Reload) den letzten Stand zeigen.
+    if (!syncLogLine.value && latest) {
+      syncLogLine.value = `Zuletzt: ${new Date(latest).toLocaleString(
+        'de-DE',
+        {dateStyle: 'short', timeStyle: 'short'}
+      )}`
+    }
   } catch {
     // Statuszeile ist reine Anzeige – Fehler bleiben ohne Folgen.
   }
@@ -1408,11 +1467,11 @@ function handleAutoSyncState(info) {
     !info?.failed
 
   if (info?.started) {
-    autoSyncLine.value = 'Auto-Sync: läuft …'
+    syncLogLine.value = 'Auto-Sync: läuft …'
   }
 
   if (info?.skipped === 'no-session') {
-    autoSyncLine.value = 'Auto-Sync: pausiert (nicht angemeldet)'
+    syncLogLine.value = 'Auto-Sync: pausiert (nicht angemeldet)'
   }
 
   if (info?.finished) {
@@ -1424,11 +1483,23 @@ function handleAutoSyncState(info) {
 
     // Kurzzeile: zeigt, DASS der Auto-Sync lebt und wann er zuletzt
     // lief – die eigentliche Prüfhilfe beim Test.
-    autoSyncLine.value = failures.length
+    syncLogLine.value = failures.length
       ? `Auto-Sync: ${time} – ${failures.length} Bereich(e) fehlgeschlagen`
       : result.revised
         ? `Auto-Sync: ${time} – Änderung übernommen`
         : `Auto-Sync: ${time} – geprüft`
+
+    // Live-Protokoll: ein Eintrag je Bereich (hoch/runter + Zählstand).
+    if (Array.isArray(result.entries)) {
+      for (const entry of result.entries) {
+        upsertSyncLogEntry(makeSyncLogEntry(
+          entry,
+          entry.action,
+          entry.revision,
+          entry.text
+        ))
+      }
+    }
 
     if (failures.length) {
       // Gebündelt statt pro Store; Quasar ersetzt dieselbe Gruppe,
@@ -1443,8 +1514,6 @@ function handleAutoSyncState(info) {
       })
     }
 
-    void refreshSyncStatus()
-
     if (result.revised) {
       void reloadRevisedStores(result.revisedKeys ?? [])
     }
@@ -1452,7 +1521,7 @@ function handleAutoSyncState(info) {
 
   if (info?.failed) {
     syncAutoRunning.value = false
-    autoSyncLine.value = 'Auto-Sync: letzter Lauf fehlgeschlagen (offline?)'
+    syncLogLine.value = 'Auto-Sync: letzter Lauf fehlgeschlagen (offline?)'
   }
 }
 
@@ -1526,6 +1595,7 @@ async function handleSyncRun() {
   if (syncBusy.value) return
 
   syncBusy.value = true
+  syncLogLine.value = 'Manuell: läuft …'
 
   try {
     const run = createSyncRun()
@@ -1544,6 +1614,13 @@ async function handleSyncRun() {
           message: error?.message ?? String(error)
         })
         run.lines.push(`${store.label}: fehlgeschlagen`)
+
+        upsertSyncLogEntry(makeSyncLogEntry(
+          store,
+          'error',
+          null,
+          'fehlgeschlagen'
+        ))
       }
     }
 
@@ -1589,30 +1666,56 @@ function createSyncRun() {
  */
 async function applySyncResult(run, store, result) {
   switch (result.action) {
-    case 'uptodate':
+    case 'uptodate': {
+      const revision = result.revision ?? null
+
       run.any = true
       run.lines.push(
-        result.revision === null
+        revision === null
           ? `${store.label}: noch nichts vorhanden`
-          : `${store.label}: aktuell (Zählstand ${result.revision})`
+          : `${store.label}: aktuell (Zählstand ${revision})`
       )
+      upsertSyncLogEntry(makeSyncLogEntry(
+        store,
+        'none',
+        revision,
+        revision === null
+          ? 'noch nichts vorhanden'
+          : `aktuell · Zählstand ${revision}`
+      ))
       break
+    }
 
     case 'push': {
       const revision = await pushStore(store.key)
 
       run.any = true
       run.lines.push(`${store.label}: hochgeladen (Zählstand ${revision})`)
+      upsertSyncLogEntry(makeSyncLogEntry(
+        store,
+        'up',
+        revision,
+        `hochgeladen · Zählstand ${revision}`
+      ))
       break
     }
 
-    case 'pull':
+    case 'pull': {
       await pullStore(store.key, result.server)
+
+      const revision = result.server.revision
 
       run.any = true
       run.restartNeeded = true
       run.lines.push(`${store.label}: Serverstand übernommen`)
+      upsertSyncLogEntry(makeSyncLogEntry(
+        store,
+        'down',
+        revision,
+        `runtergeladen · Zählstand ${revision}`
+      ))
       break
+    }
 
     case 'merge': {
       const mergeResult = await mergeAndPush(store.key, result.server)
@@ -1630,6 +1733,15 @@ async function applySyncResult(run, store, result) {
           ? 'Inhalte identisch, Zählstand übernommen'
           : 'zusammengeführt & hochgeladen')
       )
+      upsertSyncLogEntry(makeSyncLogEntry(
+        store,
+        mergeResult.adopted ? 'none' : 'both',
+        mergeResult.revision,
+        mergeResult.adopted
+          ? `Inhalte identisch · Zählstand ${mergeResult.revision}`
+          : `zusammengeführt & hochgeladen · Zählstand ` +
+            `${mergeResult.revision}`
+      ))
       break
     }
 
@@ -1648,6 +1760,12 @@ async function applySyncResult(run, store, result) {
           : 'unbekannt',
       }
       showBootstrapDialog.value = true
+      upsertSyncLogEntry(makeSyncLogEntry(
+        store,
+        'attention',
+        result.server.revision,
+        'wartet auf Entscheidung'
+      ))
       break
 
     case 'conflict':
@@ -1655,6 +1773,12 @@ async function applySyncResult(run, store, result) {
       run.manual++
 
       openConflictDialog(result.server, store)
+      upsertSyncLogEntry(makeSyncLogEntry(
+        store,
+        'attention',
+        result.server?.revision ?? null,
+        'wartet auf Entscheidung'
+      ))
       break
   }
 }
@@ -1668,6 +1792,20 @@ async function applySyncResult(run, store, result) {
  * @param {Object} run Lauf-Objekt aus createSyncRun
  */
 function finishSyncRun(run) {
+  const time = new Date().toLocaleTimeString('de-DE')
+
+  // Live-Zeile: was ist in diesem manuellen Lauf passiert?
+  if (run.errors.length > 0) {
+    syncLogLine.value =
+      `Manuell: ${time} – ${run.errors.length} Bereich(e) fehlgeschlagen`
+  } else if (run.manual > 0) {
+    syncLogLine.value = `Manuell: ${time} – wartet auf Entscheidung`
+  } else if (run.restartNeeded) {
+    syncLogLine.value = `Manuell: ${time} – Änderung übernommen`
+  } else {
+    syncLogLine.value = `Manuell: ${time} – geprüft`
+  }
+
   // Fehler einzelner Bereiche melden – auch wenn zusätzlich Dialoge
   // für Erst-Sync/Konflikt warten.
   if (run.errors.length > 0) {
@@ -1687,7 +1825,9 @@ function finishSyncRun(run) {
   // selbst, hier keine zusätzliche Zusammenfassung.
   if (run.manual > 0) return
 
-  void refreshSyncStatus()
+  // refreshSyncStatus() bewusst NICHT hier: die Live-Einträge sind
+  // genauer (z.B. "aktuell" statt der letzten gespeicherten
+  // Zusammenfassung). Beim nächsten Öffnen wird ohnehin neu gelesen.
 
   // Ein Bereich war schon "aktuell": nichts weiter zu melden ist ok,
   // bei mehreren Bereichen aber soll der Nutzer sehen, dass alle
@@ -1800,6 +1940,20 @@ async function performServerReplace(storeKey, serverDoc, withBackup) {
 
     await pullStore(storeKey, serverDoc)
 
+    const store = SYNC_STORES.find(entry => entry.key === storeKey)
+
+    if (store) {
+      upsertSyncLogEntry(makeSyncLogEntry(
+        store,
+        'down',
+        serverDoc.revision,
+        `runtergeladen · Zählstand ${serverDoc.revision}`
+      ))
+    }
+
+    syncLogLine.value =
+      `Serverstand: ${new Date().toLocaleTimeString('de-DE')} – übernommen`
+
     showBootstrapDialog.value = false
     showConflictDialog.value = false
 
@@ -1852,6 +2006,20 @@ async function applyBootstrapLocal() {
     const revision = await pushStore(storeKey, {
       expectedRevision: serverDoc.revision
     })
+
+    const store = SYNC_STORES.find(entry => entry.key === storeKey)
+
+    if (store) {
+      upsertSyncLogEntry(makeSyncLogEntry(
+        store,
+        'up',
+        revision,
+        `hochgeladen · Zählstand ${revision}`
+      ))
+    }
+
+    syncLogLine.value =
+      `Lokal: ${new Date().toLocaleTimeString('de-DE')} – hochgeladen`
 
     showBootstrapDialog.value = false
 
@@ -2050,9 +2218,21 @@ onUnmounted(() => {
   padding-bottom: 4px;
 }
 
-/* V0.5.1: eine Zeile je Sync-Bereich, kompakt lesbar */
-.sync-status-line + .sync-status-line {
+/* V0.7: Sync-Protokoll – eine kompakte Zeile je Bereich */
+.sync-log-line {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sync-log-line + .sync-log-line {
   margin-top: 2px;
+}
+
+/* Tooltip-Trigger im Cloud-Sync-Text */
+.sync-data-term {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: help;
 }
 
 .layout-settings__option {

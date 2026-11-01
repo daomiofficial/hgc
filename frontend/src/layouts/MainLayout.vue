@@ -31,6 +31,7 @@ import {watch} from 'vue'
 import {Dark} from 'quasar'
 
 import {useStoreConfig} from '@/stores/storeConfig'
+import {updateFavicon} from '@/utils/dynamicFavicon'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
 import PwaUpdateBanner from '@/components/layout/PwaUpdateBanner.vue'
@@ -78,6 +79,17 @@ watch(
 
     Dark.set(value)
   }
+)
+
+/**
+ * Favicon an die Akzentfarbe des Nutzers anpassen.
+ * CSS kommt dafür nicht in Frage – das Icon wird im Canvas gezeichnet
+ * und als Data-URL in den <link rel="icon"> geschrieben.
+ */
+watch(
+  () => storeConfig.settings.colorPrimary,
+  color => updateFavicon(color),
+  {immediate: true}
 )
 
 // endregion
