@@ -338,7 +338,7 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 - Challenges: eigenes Tool `/challenges` (nicht RLG). Phase 2 = geteilte Cloud-Challenges (`challenges`/`challenge_participants`/`challenge_entries`, Status `pending|active|declined|finished`).
 - Regeln: nur Freunde, genau zwei Teilnehmer; jeder schreibt/löscht nur eigene Einträge; beide dürfen beenden/reopen; Einheit nach Annahme fix; Owner löscht pending/declined/finished.
 - Freunde: `profiles`/`friendships` wie Phase 1; Freundescode, eine Anfrage + Annahme. RPCs für Freunde + Challenges (`challenge_create/respond/add_entry/delete_entry/finish/reopen/delete/overview`); RLS + `security definer`.
-- UI: Tabs + `FriendsPanel` („Herausfordern“) + `CloudChallengeDialog` + `useCloudChallengesStore`/`challengeApi` + `ChallengeCard` (Cloud-Status + read-only Legacy); `hgc-challenges` nur noch lokaler Altbestand, **nicht mehr im Sync**. SQL-Historie: `supabase/migrations/20261102_profiles.sql`, `..._friends_phase1.sql`, `..._challenges_phase2.sql` (alle angewendet).
+- UI: Tabs + `FriendsPanel` („Herausfordern“) + `CloudChallengeDialog` + `useCloudChallengesStore`/`challengeApi` + `ChallengeCard` (Cloud-Status + read-only Legacy); `hgc-challenges` nur noch lokaler Altbestand, **nicht mehr im Sync**. SQL-Historie: `supabase/migrations/20261102_profiles.sql`, `..._friends_phase1.sql`, `..._challenges_phase2.sql`; Realtime-Migration `20261103_challenges_realtime.sql` (ausführen) mit signal-only/debounced Kanal + Fokus-Fallback.
 
 ---
 
@@ -405,14 +405,14 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 | **V0.5+** | RLG im Sync, Auto-Sync (3 Netze), Realtime-Signal, pro-Store-Isolierung | ✅ 22.10.2026 |
 | **V0.6** | Weitere Stores (Workouts, ToDo-Statistiken, Ernährung, Challenges, Statistik-Ziele, Skilltrees), Sync-Protokoll + Live-Status, PWA-Update | ✅ 02.11.2026 (Deploy-Test PWA offen) |
 | **V0.7** | Seed-/Sync-Architektur für große Stores (Overlay-Modell) | Konzept 26.10.2026; Phase 1 offen |
-| **V0.8** | Social-Backend: Phase 1 `profiles`/`friendships` ✅; Phase 2 Cloud-Challenges (Statusmodell, eigene Einträge, beenden/reopen, Altbestand read-only) | ✅ 02.11.2026 (Zwei-Account-Test grün); Realtime/Enddatum offen |
+| **V0.8** | Social-Backend: Phase 1 `profiles`/`friendships` ✅; Phase 2 Cloud-Challenges (Statusmodell, eigene Einträge, beenden/reopen, Altbestand read-only) | ✅ 02.11.2026 (Zwei-Account-Test grün); Realtime-Code ✅, SQL offen; Enddatum offen |
 
 **Getroffene Entscheidungen (nicht mehr diskutieren, außer Nutzer will es anders):** localStorage bleibt vorerst Backend · Storage-Keys bleiben identisch · Sync per Button UND Auto-Sync (Schalter) · E-Mail+Passwort (Plan A) statt Anonymous · Workout Statistics als Pilot-Store · eine generische Sync-Tabelle statt Tabelle-pro-Store · Sync-Protokoll zeigt nur den letzten Lauf (keine Historie) · Freundescode statt Benutzername · gegenseitige Anfrage mit Annahme · Challenge-Einträge nur selbst · beide dürfen beenden/reopen · Einheit nach Annahme sperren · Cloud-Challenges ersetzen den lokalen Schreibmodus, Altbestand bleibt read-only.
 
 ### Offene Punkte, Risiken & Ideen (Sammelstelle laut §1, PRIO 0)
 - **V0.7 vs. Code:** Workouts und Skilltrees sind bereits in `SYNC_STORES`, obwohl die Seed-Hygiene (V0.7 Phase 1: stabile IDs, keine destruktive Seed-Migration, Tombstones) noch offen ist → Risiko Duplikate/Datenverlust. Video Library ist bewusst noch nicht im Sync.
-- **Challenges Phase 2:** angewendet und mit zwei Accounts getestet. Offen: Realtime, Enddatum, Altbestand-Import und der Invite-Flow (Link/WhatsApp/SMS, Gast-Profil).
-- **Social-Realtime:** Freunde/Challenges noch ohne Kanal; Aktualisierung beim Öffnen/manuell. Login-UI ist doppelt (Settings + FriendsPanel).
+- **Challenges Phase 2:** angewendet und mit zwei Accounts getestet. Offen: Realtime-SQL `20261103` ausführen, Enddatum, Altbestand-Import und der Invite-Flow (Link/WhatsApp/SMS, Gast-Profil).
+- **Social-Realtime:** Challenges-Kanal ist implementiert (signal-only, Debounce, RLS, Fokus-Fallback); Freunde-Realtime fehlt noch. Login-UI ist doppelt (Settings + FriendsPanel).
 - **Auth-Risiko:** „Confirm email" aus; für echte Duelle braucht jede Person einen eigenen Account. Freundescode ist ein Bearer-Token (10 Hex, regenerierbar).
 - **PWA-Update (V0.7a):** Code + Build grün (Precache 12,51 → 6,04 MB); Deploy-Test auf thgc.info offen (Banner, ein Reload, `_headers`).
 - **Sync-Protokoll:** zeigt nur den letzten Lauf je Bereich (kein Verlauf); nach Reload aus `lastSyncSummary` rekonstruiert.
@@ -477,7 +477,7 @@ Erledigt: Storage-Keys & Persistenzpfade (§4/§6), Migration (§5), Paket-Nutzu
 
 ---
 
-**Aktueller Schwerpunkt (02.11.2026):** Social-Phase 2 (Cloud-Challenges) läuft im Zwei-Account-Test; als Nächstes Cross-Device-Test/Push und Invite-Flow. Dazu weiterhin PWA-Update (V0.7a) und Multi-Skilltree-Composition (§9.3). Offene Punkte siehe §13.
+**Aktueller Schwerpunkt (02.11.2026):** Social-Phase 2 (Cloud-Challenges) mit Zwei-Account-Test; Realtime-Code steht, SQL-Migration `20261103` ausführen, dann Cross-Device-Test/Push und Invite-Flow. Dazu weiterhin PWA-Update (V0.7a) und Multi-Skilltree-Composition (§9.3). Offene Punkte siehe §13.
 
 ---
 

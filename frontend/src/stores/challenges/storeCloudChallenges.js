@@ -27,6 +27,10 @@ import {
   respondToChallenge
 } from '@/services/challenges/challengeApi'
 import {
+  startChallengeRealtime,
+  stopChallengeRealtime
+} from '@/services/challenges/realtimeChallenges'
+import {
   sortChallengeViews,
   toCloudChallengeView
 } from '@/data/challenges/challengeData'
@@ -46,6 +50,7 @@ export const useCloudChallengesStore = defineStore(
 
     let authListenerBound = false
     let loadPromise = null
+    let realtimeWanted = false
 
     // endregion STATE
 
@@ -124,10 +129,15 @@ export const useCloudChallengesStore = defineStore(
 
         if (!session.value) {
           challenges.value = []
+          stopChallengeRealtime()
           return
         }
 
         challenges.value = await getChallenges()
+
+        if (realtimeWanted) {
+          startChallengeRealtime(handleRealtimeChange)
+        }
       } catch (loadError) {
         console.error('Herausforderungen konnten nicht geladen werden:', loadError)
 
@@ -136,6 +146,33 @@ export const useCloudChallengesStore = defineStore(
         loaded.value = true
         loading.value = false
       }
+    }
+
+    /**
+     * Realtime-Signal: Übersicht neu laden. Der Service debounced bereits.
+     */
+    function handleRealtimeChange() {
+      void loadStore({force: true})
+    }
+
+    /**
+     * Startet den Realtime-Kanal, sobald die Seite ihn braucht.
+     * Mehrfachaufrufe sind unkritisch.
+     */
+    function startRealtime() {
+      realtimeWanted = true
+
+      if (session.value) {
+        startChallengeRealtime(handleRealtimeChange)
+      }
+    }
+
+    /**
+     * Schließt den Realtime-Kanal (z. B. beim Verlassen der Seite).
+     */
+    function stopRealtime() {
+      realtimeWanted = false
+      stopChallengeRealtime()
     }
 
     /**
@@ -248,6 +285,7 @@ export const useCloudChallengesStore = defineStore(
      * Leert den Store (z. B. nach dem Abmelden).
      */
     function clear() {
+      stopChallengeRealtime()
       session.value = null
       challenges.value = []
       loaded.value = false
@@ -271,6 +309,8 @@ export const useCloudChallengesStore = defineStore(
       views,
 
       loadStore,
+      startRealtime,
+      stopRealtime,
       create,
       respond,
       addEntry,

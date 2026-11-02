@@ -586,12 +586,16 @@ Phase 2 (Cloud-Challenges) — UMGESETZT & GETESTET:
 - [X] Migrationen im Repo: `20261102_profiles.sql`,
       `20261102_friends_phase1.sql`, `20261102_challenges_phase2.sql`
       + `README.md`.
+- [X] Realtime-Code für Challenges: signal-only, Debounce, RLS,
+      Fokus-/Visibility-Fallback (`realtimeChallenges.js`).
+- [ ] SQL `20261103_challenges_realtime.sql` im Supabase-Editor ausführen.
+- [ ] Zwei-Geräte-Test: Eintrag auf A erscheint auf B ohne Reload.
 
 Nächste Schritte (Phase 3):
 - [ ] Cross-Device-Test nach Push (Handy + PC, PWA-Cache, mobile UX).
 - [ ] Invite-Flow konzipieren: Link/WhatsApp/SMS, Gast via Anonymous Auth,
       Claim auf echtes Konto, Token-Expiry/Widerruf.
-- [ ] Realtime für Freundes-/Challenge-Updates.
+- [ ] Realtime für Freundes-Updates (Challenge-Realtime ist da).
 - [ ] Enddatum (Prio 3).
 - [ ] Altbestand-Import/-Archivierung komfortabler.
 

@@ -21,6 +21,7 @@ Die Reihenfolge steht hier – **nicht** nach alphabetischer Sortierung gehen
 | 00 | `20261102_profiles.sql` | `profiles`, Backfill, Signup-Trigger | ✅ 02.11.2026 |
 | 01 | `20261102_friends_phase1.sql` | `friendships`, RLS, Freundes-RPCs | ✅ 02.11.2026 |
 | 02 | `20261102_challenges_phase2.sql` | `challenges`, Teilnehmer, Einträge, RLS, Challenge-RPCs | ✅ 02.11.2026 |
+| 03 | `20261103_challenges_realtime.sql` | Realtime-Publication + `replica identity full` | ⏳ ausführen |
 
 ## Regeln
 
@@ -43,5 +44,6 @@ In dieser Reihenfolge ausführen:
 1. `20261102_profiles.sql`
 2. `20261102_friends_phase1.sql`
 3. `20261102_challenges_phase2.sql`
+4. `20261103_challenges_realtime.sql`
 
-Danach sind Auth-Trigger, Profile, Freundschaften und Challenges vollständig.
+Danach sind Auth-Trigger, Profile, Freundschaften, Challenges und Realtime vollständig.

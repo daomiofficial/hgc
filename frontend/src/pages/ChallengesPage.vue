@@ -241,7 +241,7 @@
 </template>
 
 <script setup>
-import {computed, onMounted, ref} from 'vue'
+import {computed, onMounted, onUnmounted, ref} from 'vue'
 import {Notify} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
@@ -322,13 +322,34 @@ const deleteActionLabel = computed(() => {
 // region LIFECYCLE HOOKS
 
 onMounted(() => {
+  cloudStore.startRealtime()
   void cloudStore.loadStore()
   void challengeStore.loadStore()
+
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
+onUnmounted(() => {
+  cloudStore.stopRealtime()
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 
 // endregion LIFECYCLE HOOKS
 
 // region FUNCTIONS
+
+/**
+ * Fallback, wenn die App aus dem Hintergrund zurückkommt und der
+ * Realtime-Kanal zwischenzeitlich geschlossen wurde.
+ */
+function handleVisibilityChange() {
+  if (document.visibilityState !== 'visible') {
+    return
+  }
+
+  cloudStore.startRealtime()
+  void cloudStore.loadStore({force: true})
+}
 
 /**
  * Lädt die Cloud-Challenges neu.
