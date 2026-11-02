@@ -36,6 +36,9 @@ export const useRLGSettingsStore = defineStore(
       modulesDense: true,
       tickerModuleDense: false,
       fullscreen: false,
+
+      // quests
+      questsStartWithNeutralDifficulty: false,
     }
 
     const settings = reactive({...defaults})

@@ -43,6 +43,27 @@
 
     <q-separator/>
 
+    <!-- SECTION: Quests -->
+    <q-expansion-item
+      class="h-4"
+      group="settings"
+      :label="$t('RLG.settings.title.quests')"
+      :aria-label="$t('RLG.settings.title.quests')"
+    >
+      <q-separator inset/>
+
+      <q-card-section class="flex" style="flex-direction: column">
+        <!-- checkbox: new quests start with neutral difficulty -->
+        <q-checkbox
+          dense
+          v-model="rlgSettingsStore.settings.questsStartWithNeutralDifficulty"
+          :label="$t('RLG.settings.quest.neutralDifficulty')"
+        />
+      </q-card-section>
+    </q-expansion-item>
+
+    <q-separator/>
+
     <!-- SECTION: UI -->
     <q-expansion-item
       class="h-4"

@@ -9,6 +9,7 @@
     <q-expansion-item
       class="h-4"
       header-class="text-primary"
+      expand-icon-class="text-primary"
       :label="$t('workoutBuilder.info.exampletitle')"
       :aria-label="$t('workoutBuilder.info.exampletitle')"
     >
@@ -42,6 +43,7 @@
     <q-expansion-item
       class="h-4"
       header-class="text-primary"
+      expand-icon-class="text-primary"
       :label="$t('workoutBuilder.info.usagetitle')"
       :aria-label="$t('workoutBuilder.info.usagetitle')"
     >

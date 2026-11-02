@@ -3,9 +3,7 @@
 
 > Zweck dieser Datei: Einen neuen Chat schnell und zuverlässig in den aktuellen Stand des HGC-Projekts einführen, damit Architekturentscheidungen, technische Konventionen und offene Arbeiten nicht jedes Mal neu erklärt werden müssen.
 >
-> **Stand: 02.11.2026** — diese Datei ist die gemeinsame Architektur-Basis („Mindmap") aller Chats und wird nach jeder Aufgabe gepflegt (siehe §1, PRIO 0).
->
-> **Einstieg:** `AGENTS.md` im Repo-Root wird von OpenCode V2 automatisch beim Session-Start geladen und verweist hierher.
+> **Stand: 02.11.2026** — diese Datei ist die gemeinsame Architektur-Basis („Mindmap") aller Chats und wird nach jeder Aufgabe gepflegt (siehe §1, PRIO 0). Einstieg: `AGENTS.md` im Repo-Root wird von OpenCode V2 automatisch beim Session-Start geladen und verweist hierher.
 >
 > **Wichtig:** Dieses Dokument unterscheidet zwischen bestätigten Informationen, geplanten Entscheidungen und Punkten, die anhand des aktuellen Codes geprüft werden müssen. Bei Widerspruch gilt immer der aktuelle Quellcode.
 
@@ -296,6 +294,7 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 ### 9.4 RLG / Selbstmanagement
 - Seiten und modulare Layouts über `useRLGPagesStore`; Quests, Dailies (Datum-Historie + Wochenziele), Notes, Bar, Tracker, Timer.
 - Quest-Dialog mit Name, Beschreibung, optionalem `valueInputActive`; Statistiken über `useStoreQuestStatistics`.
+- **Quest-Klassifikation (02.11.2026):** pro Quest `difficulty` (`''` | `trivial`…`veryHard` → Titelfarbe), `types[]` (`solo, group, elite, chain, daily, repeatable` → `q-badge`-Pills unter der Beschreibung), `priority` (`0` = keine | `1`–`4` → Flaggen-Icon). Absolute Selbsteinschätzung, keine Referenzstufe; Defaults in `normalizeModule()`; Light-/Dark-Farben getrennt in `QuestsModule.vue`. RLG-Setting `questsStartWithNeutralDifficulty` (Default `false`) setzt bei neuen Quests `difficulty = 'normal'`.
 - Übersetzungen über `$t(...)` / vue-i18n.
 
 ### 9.5 Page Builder
@@ -386,8 +385,8 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 - `VideoPlayer.vue` — wiederverwendbar, in Video Library und Workout Builder im Einsatz.
 - `InputDialog.vue`, `CounterPopup.vue`, `SkillContentSettings.vue`, `AudioPlayer.vue` (Header-Musik, WIP).
 - `WorldPeaceDetailPanel.vue` — Detail-Panel der Weltfriedens-Map (alle Bereiche `q-expansion-item`, mobil Bottom-Sheet).
-- Quasar-Komponenten (`q-card`, `q-input`, `q-btn`, `q-dialog`, `q-checkbox` …), `Notify` für UI-Hinweise.
-- Keine vollständige Komponentenliste vorhanden.
+- **Quasar-Gotcha:** `.q-item--dark .q-item__section--side` setzt `color-mix(currentColor 70%, transparent)` — im Dark Mode werden Side-Sections (Chevrons, Icons) also gedämpft. Bei farbigen Expansion-Headern (`header-class="text-primary"`) deshalb zusätzlich `expand-icon-class="text-primary"` setzen, sonst bleibt der Chevron blass.
+- Quasar-Komponenten (`q-card`, `q-input`, `q-btn`, `q-dialog`, `q-checkbox` …), `Notify` für UI-Hinweise. Keine vollständige Komponentenliste vorhanden.
 
 ---
 
@@ -424,6 +423,7 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 - Vollständige Inventur von Utils/Helpers/Paketen (teilweise in §8 erledigt).
 - Android-/Browser-UX für lokale Videoordner ohne `showDirectoryPicker()`.
 - Workout-Fortschritt/Reps-Overlay und Video-Tracking-Logik (PRIO 1 in TODO.md).
+- **Quests-Klassifikation (02.11.2026, V1 gebaut):** drei unabhängige Achsen — Schwierigkeit (Titelfarbe), Typen (Soft-Pill-Badges unter der Beschreibung), Priorität (Flaggen-Icon). Absolute Selbsteinschätzung, „Daily" bleibt vorerst. **Badge-Typografie bewusst im Test:** `font-weight: 500` (vorher 600) + `letter-spacing: .03em` — Rückfall auf 600 vorgemerkt. Offen: progressive Difficulty/Referenzstufe, Randstreifen statt Flagge, Filter/Sortierung (fights manuelle Drag-Reihenfolge), Übernahme in Dailies.
 - Seed-Strategie: neue Seed-Daten einpflegen, ohne bestehende zu überschreiben.
 - Share: spätere Backend-Anbindung über dieselbe Service-Schnittstelle.
 

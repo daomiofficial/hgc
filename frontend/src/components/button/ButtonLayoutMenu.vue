@@ -31,6 +31,7 @@
         group="global-drawer"
         class="h-4"
         header-class="text-primary"
+        expand-icon-class="text-primary"
         :label="$t('global.title.tools')"
         :aria-label="$t('global.title.tools')"
       >
@@ -58,6 +59,7 @@
         default-opened
         class="h-4"
         header-class="text-primary"
+        expand-icon-class="text-primary"
         :label="$t('global.title.pages')"
         :aria-label="$t('global.title.pages')"
       >

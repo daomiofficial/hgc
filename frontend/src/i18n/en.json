@@ -194,6 +194,9 @@
         "subtitle": "Enable RLG subtitle",
         "title": "Enable RLG title"
       },
+      "quest": {
+        "neutralDifficulty": "Start new quests with difficulty “Normal”"
+      },
       "module": {
         "content": {
           "dense": "Enable dense content"
@@ -207,7 +210,8 @@
       },
       "title": {
         "UI": "User interface",
-        "modules": "Modules"
+        "modules": "Modules",
+        "quests": "Quests"
       },
       "titledebugging": "Debugging"
     },
@@ -239,7 +243,35 @@
     },
     "quests": {
       "title": "Quests",
-      "valueInputActive": "Enable multi-check"
+      "valueInputActive": "Enable multi-check",
+      "classification": {
+        "difficultyLabel": "Difficulty",
+        "difficultyNone": "None",
+        "typesLabel": "Types",
+        "priorityLabel": "Priority",
+        "priorityNone": "No priority",
+        "difficulty": {
+          "trivial": "Trivial",
+          "easy": "Easy",
+          "normal": "Normal",
+          "hard": "Hard",
+          "veryHard": "Very hard"
+        },
+        "types": {
+          "solo": "Solo",
+          "group": "Group",
+          "elite": "Elite",
+          "chain": "Chain",
+          "daily": "Daily",
+          "repeatable": "Repeatable"
+        },
+        "priority": {
+          "1": "P1 – Critical",
+          "2": "P2 – High",
+          "3": "P3 – Normal",
+          "4": "P4 – Low"
+        }
+      }
     },
     "subtitle": {
       "p1": "STAY an NPC",

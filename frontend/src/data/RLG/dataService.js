@@ -83,7 +83,10 @@ const newQuest = {
   description: '',
   checked: false,
   valueInputActive: false,
-  value: 0
+  value: 0,
+  difficulty: '',
+  types: [],
+  priority: 0
 }
 
 const newDaily = {

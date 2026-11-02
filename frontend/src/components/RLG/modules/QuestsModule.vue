@@ -105,10 +105,25 @@
                   @update:value="(value) => { element.value = value; onClick(element) }"
                 />
 
-                <!-- Title & Description -->
+                <!-- Title, Description & Classification -->
                 <q-item-section class="col quest-text">
-                  <div class="quest-title">
-                    {{ element.name }}
+                  <div class="row items-start no-wrap">
+                    <!-- Priority flag -->
+                    <q-icon
+                      v-if="element.priority"
+                      name="flag"
+                      size="14px"
+                      class="quest-priority-flag"
+                      :class="priorityClass(element.priority)"
+                    >
+                      <q-tooltip :delay="500">
+                        {{ $t('RLGPage.quests.classification.priority.' + element.priority) }}
+                      </q-tooltip>
+                    </q-icon>
+
+                    <div class="quest-title col" :class="difficultyClass(element.difficulty)">
+                      {{ element.name }}
+                    </div>
                   </div>
 
                   <div
@@ -116,6 +131,18 @@
                     class="quest-description text-grey-7"
                   >
                     {{ element.description }}
+                  </div>
+
+                  <!-- Types -->
+                  <div v-if="questTypes(element).length" class="quest-badges">
+                    <q-badge
+                      v-for="type in questTypes(element)"
+                      :key="type"
+                      class="quest-badge"
+                      :class="`quest-badge--${type}`"
+                    >
+                      {{ $t('RLGPage.quests.classification.types.' + type) }}
+                    </q-badge>
                   </div>
                 </q-item-section>
 
@@ -182,6 +209,37 @@
             v-model="questData.description"
           />
 
+          <!-- Field: Difficulty (colours the title) -->
+          <q-select
+            outlined
+            :dense="rlgSettingsStore.settings.dense"
+            emit-value map-options
+            :options="difficultyOptions"
+            :label="$t('RLGPage.quests.classification.difficultyLabel')"
+            v-model="questData.difficulty"
+          />
+
+          <!-- Field: Quest types (multiple badges) -->
+          <q-select
+            outlined
+            :dense="rlgSettingsStore.settings.dense"
+            multiple use-chips
+            emit-value map-options
+            :options="typeOptions"
+            :label="$t('RLGPage.quests.classification.typesLabel')"
+            v-model="questData.types"
+          />
+
+          <!-- Field: Priority (flag) -->
+          <q-select
+            outlined
+            :dense="rlgSettingsStore.settings.dense"
+            emit-value map-options
+            :options="priorityOptions"
+            :label="$t('RLGPage.quests.classification.priorityLabel')"
+            v-model="questData.priority"
+          />
+
           <!-- Checkbox: Enable Value Input? -->
           <q-checkbox
             class="col q-ml-xs q-mr-sm q-mt-md"
@@ -207,6 +265,7 @@
 <script setup>
 import {computed, onMounted, reactive, ref, watch} from 'vue'
 import {debounce, getCssVar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 import {VueDraggable} from "vue-draggable-plus";
 
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
@@ -234,6 +293,7 @@ const storeConfig = useStoreConfig()
 const rlgSettingsStore = useRLGSettingsStore()
 const rlgPagesStore = useRLGPagesStore()
 const questStatisticsStore = useStoreQuestStatistics()
+const {t} = useI18n()
 
 // local
 const openDialog = reactive({
@@ -260,6 +320,35 @@ const quests = computed({
 })
 
 const questData = ref(getNewQuest())
+
+// Klassifikation: Schwierigkeit (Titelfarbe), Typen (Badges), Priorität (Flagge).
+// Die Reihenfolge der Arrays ist auch die Anzeige-Reihenfolge.
+const DIFFICULTIES = ['trivial', 'easy', 'normal', 'hard', 'veryHard']
+const QUEST_TYPES = ['solo', 'group', 'elite', 'chain', 'daily', 'repeatable']
+const PRIORITIES = [1, 2, 3, 4]
+
+const difficultyOptions = computed(() => [
+  {value: '', label: t('RLGPage.quests.classification.difficultyNone')},
+  ...DIFFICULTIES.map(id => ({
+    value: id,
+    label: t(`RLGPage.quests.classification.difficulty.${id}`)
+  }))
+])
+
+const typeOptions = computed(() =>
+  QUEST_TYPES.map(id => ({
+    value: id,
+    label: t(`RLGPage.quests.classification.types.${id}`)
+  }))
+)
+
+const priorityOptions = computed(() => [
+  {value: 0, label: t('RLGPage.quests.classification.priorityNone')},
+  ...PRIORITIES.map(priority => ({
+    value: priority,
+    label: t(`RLGPage.quests.classification.priority.${priority}`)
+  }))
+])
 
 // endregion
 
@@ -382,6 +471,42 @@ function deleteAllQuests() {
  */
 function resetQuestMask() {
   questData.value = getNewQuest()
+
+  // Setting: neue Quests mit neutraler Schwierigkeit starten ("Normal")
+  if (rlgSettingsStore.settings.questsStartWithNeutralDifficulty) {
+    questData.value.difficulty = 'normal'
+  }
+}
+
+/**
+ * CSS-Klasse der Schwierigkeit für den Titel (leer = Standard-Textfarbe)
+ * @param difficulty Schwierigkeits-ID
+ */
+function difficultyClass(difficulty) {
+  if (!difficulty) {
+    return ''
+  }
+
+  return `quest-difficulty--${difficulty === 'veryHard' ? 'very-hard' : difficulty}`
+}
+
+/**
+ * CSS-Klasse der Prioritäts-Flagge: dieselben Farben wie die Titel-Farben
+ * (P1 = very hard, P2 = hard, P3 = normal, P4 = neutral/trivial)
+ * @param priority 1-4
+ */
+function priorityClass(priority) {
+  return `quest-priority--p${priority}`
+}
+
+/**
+ * Bekannte Typen einer Quest in Anzeige-Reihenfolge (unbekannte IDs ignorieren)
+ * @param quest Quest-Datensatz
+ */
+function questTypes(quest) {
+  const types = quest.types ?? []
+
+  return QUEST_TYPES.filter(id => types.includes(id))
 }
 
 // endregion
@@ -395,6 +520,7 @@ function resetQuestMask() {
 .quest-title {
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -423,5 +549,172 @@ function resetQuestMask() {
 
   margin-top: 1px;
   //margin-top: 3px;
+}
+
+// --- Classification ---
+
+// Difficulty colours the title. Light & dark are split, because the vivid
+// palette (yellow/green) is unreadable on a light background.
+// Dark = the requested palette, light = same hue one step darker (AA contrast).
+.quest-difficulty--trivial {
+  color: #6b7280;
+}
+
+.quest-difficulty--easy {
+  color: #447929;
+}
+
+.quest-difficulty--normal {
+  color: #a16207;
+}
+
+.quest-difficulty--hard {
+  color: #c2410c;
+}
+
+.quest-difficulty--very-hard {
+  color: #dc2626;
+}
+
+body.body--dark .quest-difficulty--trivial {
+  color: #9ca3af;
+}
+
+body.body--dark .quest-difficulty--easy {
+  color: #73b856;
+}
+
+body.body--dark .quest-difficulty--normal {
+  color: #facc15;
+}
+
+body.body--dark .quest-difficulty--hard {
+  color: #f97316;
+}
+
+body.body--dark .quest-difficulty--very-hard {
+  color: #ef4444;
+}
+
+// Priority flag in front of the title
+.quest-priority-flag {
+  margin-top: 2px;
+  margin-right: 3px;
+}
+
+// Flag colours mirror the difficulty title colours:
+// P1 = very hard, P2 = hard, P3 = normal, P4 = neutral
+.quest-priority--p1 {
+  color: #dc2626;
+}
+
+.quest-priority--p2 {
+  color: #c2410c;
+}
+
+.quest-priority--p3 {
+  color: #a16207;
+}
+
+.quest-priority--p4 {
+  color: #6b7280;
+}
+
+body.body--dark .quest-priority--p1 {
+  color: #ef4444;
+}
+
+body.body--dark .quest-priority--p2 {
+  color: #f97316;
+}
+
+body.body--dark .quest-priority--p3 {
+  color: #facc15;
+}
+
+body.body--dark .quest-priority--p4 {
+  color: #9ca3af;
+}
+
+// Type badges on their own line below the title.
+// Soft pills: tinted background + stronger text of the same hue, no shadow,
+// no gradient, no icons. Same padding/font for every type.
+.quest-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.quest-badges .quest-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  -webkit-font-smoothing: antialiased;
+}
+
+// Light mode
+.quest-badges .quest-badge--solo {
+  background-color: #e3f2fd;
+  color: #1565c0;
+}
+
+.quest-badges .quest-badge--group {
+  background-color: #fef9c3;
+  color: #854d0e;
+}
+
+.quest-badges .quest-badge--elite {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.quest-badges .quest-badge--chain {
+  background-color: #f5f5f5;
+  color: #424242;
+}
+
+.quest-badges .quest-badge--daily {
+  background-color: #e8f5e9;
+  color: #2e7d32;
+}
+
+.quest-badges .quest-badge--repeatable {
+  background-color: #e0f7fa;
+  color: #00838f;
+}
+
+// Dark mode: dark tinted backgrounds + medium-light text of the same hue
+body.body--dark .quest-badges .quest-badge--solo {
+  background-color: #0f2138;
+  color: #3b82f6;
+}
+
+body.body--dark .quest-badges .quest-badge--group {
+  background-color: #241f06;
+  color: #ca8a04;
+}
+
+body.body--dark .quest-badges .quest-badge--elite {
+  background-color: #341114;
+  color: #ef4444;
+}
+
+body.body--dark .quest-badges .quest-badge--chain {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #e4e4e4;
+}
+
+body.body--dark .quest-badges .quest-badge--daily {
+  background-color: #17251a;
+  color: #66bb6a;
+}
+
+body.body--dark .quest-badges .quest-badge--repeatable {
+  background-color: #0e2429;
+  color: #26c6da;
 }
 </style>

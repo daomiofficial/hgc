@@ -194,6 +194,9 @@
         "subtitle": "Untertitel zum RLG aktivieren",
         "title": "Titel zum RLG aktivieren"
       },
+      "quest": {
+        "neutralDifficulty": "Neue Quests mit Schwierigkeit „Normal“ starten"
+      },
       "module": {
         "content": {
           "dense": "Dünne Inhalte aktivieren"
@@ -207,7 +210,8 @@
       },
       "title": {
         "UI": "Benutzeroberfläche",
-        "modules": "Module"
+        "modules": "Module",
+        "quests": "Quests"
       },
       "titledebugging": "Debugging"
     },
@@ -239,7 +243,35 @@
     },
     "quests": {
       "title": "Tagebuch",
-      "valueInputActive": "Mehrfach-Check aktivieren"
+      "valueInputActive": "Mehrfach-Check aktivieren",
+      "classification": {
+        "difficultyLabel": "Schwierigkeit",
+        "difficultyNone": "Keine",
+        "typesLabel": "Typen",
+        "priorityLabel": "Priorität",
+        "priorityNone": "Keine Priorität",
+        "difficulty": {
+          "trivial": "Trivial",
+          "easy": "Einfach",
+          "normal": "Normal",
+          "hard": "Schwer",
+          "veryHard": "Sehr schwer"
+        },
+        "types": {
+          "solo": "Solo",
+          "group": "Gruppe",
+          "elite": "Elite",
+          "chain": "Kette",
+          "daily": "Täglich",
+          "repeatable": "Wiederholbar"
+        },
+        "priority": {
+          "1": "P1 – Kritisch",
+          "2": "P2 – Hoch",
+          "3": "P3 – Normal",
+          "4": "P4 – Niedrig"
+        }
+      }
     },
     "subtitle": {
       "p1": "BLEIB ein NPC",

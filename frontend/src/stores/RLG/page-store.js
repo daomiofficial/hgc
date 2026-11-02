@@ -59,6 +59,13 @@ function normalizeModule(entry) {
       if (!Array.isArray(data.quests)) {
         data.quests = []
       }
+      // Jede Quest braucht die Felder der Klassifikation (Bestandsdaten).
+      for (const quest of data.quests) {
+        if (!quest || typeof quest !== 'object') continue
+        if (typeof quest.difficulty !== 'string') quest.difficulty = ''
+        if (!Array.isArray(quest.types)) quest.types = []
+        if (typeof quest.priority !== 'number') quest.priority = 0
+      }
       break
 
     case 'dailies':
