@@ -86,6 +86,7 @@ Die App ist lokal-first und vollständig ohne Server nutzbar. Eine Geräte-über
   - **Werkzeug: Workout Builder:** Videoabfolgen und Wiederholungen zusammenstellen, Vorlagen speichern, Workouts ausführen.
   - **Werkzeug: Skilltree:** Kompetenzen und Lernpfade als verknüpfte Knoten (Vue Flow); Videos/Inhalte an Skills hängen.
   - **Werkzeug: Statistics:** Trainings- und Nutzungsstatistiken (inkl. Quest-Statistiken).
+  - **Werkzeug: Challenges / Freunde:** Mengen-Duell (lokal) plus Freundesliste und Anfragen über Supabase; Cloud-Challenges folgen.
   - **Werkzeug: RLG / Selbstmanagement:** Quests/Todos, Dailies, Notes, Bar, Tracker, Timer.
   - **Page Builder / Modul-Layout:** Fundament des RLG: Module auf Seiten zusammenstellen.
   - **Werkzeug: WorldPeaceMap:** Vue-Flow-Roadmap für mehr Freiheit und Frieden.
@@ -197,7 +198,7 @@ storageService liest roh → JSON.parse (Kopie!)
 
 ---
 
-## 6. Bekannte Stores (vollständige Liste — alle auf storageService)
+## 6. Bekannte Stores (storageService + Cloud-Ausnahmen)
 
 | Store | Pfad | Storage-Key | Hinweise |
 |---|---|---|---|
@@ -211,6 +212,7 @@ storageService liest roh → JSON.parse (Kopie!)
 | `useStoreWorkouts` | `stores/workout/storeWorkouts.js` | `hgc-workouts` | `initializeSeedWorkouts()` ist async |
 | Workout-Builder | `stores/workout/storeWorkoutBuilder.js` | `hgc-workout-builder` | aktuell geöffnetes Workout |
 | `useStoreWorkoutStatistics` | `stores/workout/storeWorkoutStatistics.js` | `hgc-workout-statistics` | **Pilot für V0.3 Change-Tracking und V0.4 Sync** |
+| `useFriendsStore` | `stores/challenges/storeFriends.js` | — (Supabase) | Profil, Freunde, Anfragen; kein storageService |
 
 Die Registry ist inzwischen auf **15 Keys** gewachsen: zusätzlich `hgc-challenges`, `hgc-statistics-ui`, `hgc-statistics-goals` und `hgc-sync-settings` (gerätespezifisch). Die Tabelle listet die ursprünglichen 10; die neuen Stores laufen ebenfalls über storageService.
 
@@ -229,8 +231,9 @@ Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich 
 | `dataUtils` (`@/data/RLG/dataUtils`) | `copyObject()` u. a. | bestätigt |
 | Backup-Services (`@/services/backup/`) | Full Backup (Registry), Store-Export, Pre-Import-Sicherung; RLG-Backup-UI und -Services entfernt | implementiert (V0.2) |
 | `statisticsApi` (`@/services/api/statisticsApi`) | Test-Abfrage der Supabase-Tabelle `workout_statistics` (`loadFromApi()` in StatisticsPage auskommentiert) | Testüberbleibsel, seit V0.4 obsolet |
-| `supabase` (`@/services/supabase`) | Supabase-Client | vorhanden, aktiv für Sync |
-| Sync-Services (`services/sync/`) | syncService (10 Bereiche, Push/Pull/Merge), mergeService (Dreier-Merge), autoSync (3 Netze), realtimeSync (Signal) | implementiert (V0.4–V0.6) |
+| `supabase` (`@/services/supabase`) | Supabase-Client | vorhanden, aktiv für Sync & Friends |
+| Sync-Services (`services/sync/`) | syncService (9 Bereiche, Push/Pull/Merge), mergeService (Dreier-Merge), autoSync (3 Netze), realtimeSync (Signal) | implementiert (V0.4–V0.6) |
+| `friendService` (`@/services/challenges/friendService`) | Supabase-RPCs für Profil/Freunde; kein direkter Tabellen-Write | implementiert (Phase 1) |
 | `share-service` | Share-Links; V0.1 lädt Workouts aus statischem JSON | später Backend über dieselbe Schnittstelle |
 
 ---
@@ -331,6 +334,12 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 - **Favicon:** `utils/dynamicFavicon.js` zeichnet den Baum auf `settings.colorPrimary` (Canvas → Data-URL → `<link rel="icon">`), rund mit Verlauf. PWA-/OS-Icon bleibt statisch (`manifest.json`).
 - **Statische Icons:** `index.html` verweist auf `icons/favicon-*.png` + `favicon.ico`; das alte Set liegt in `public/icons/old-icons/`.
 
+### 9.10 Challenges & Freunde (Social, Phase 2)
+- Challenges: eigenes Tool `/challenges` (nicht RLG). Phase 2 = geteilte Cloud-Challenges (`challenges`/`challenge_participants`/`challenge_entries`, Status `pending|active|declined|finished`).
+- Regeln: nur Freunde, genau zwei Teilnehmer; jeder schreibt/löscht nur eigene Einträge; beide dürfen beenden/reopen; Einheit nach Annahme fix; Owner löscht pending/declined/finished.
+- Freunde: `profiles`/`friendships` wie Phase 1; Freundescode, eine Anfrage + Annahme. RPCs für Freunde + Challenges (`challenge_create/respond/add_entry/delete_entry/finish/reopen/delete/overview`); RLS + `security definer`.
+- UI: Tabs + `FriendsPanel` („Herausfordern“) + `CloudChallengeDialog` + `useCloudChallengesStore`/`challengeApi` + `ChallengeCard` (Cloud-Status + read-only Legacy); `hgc-challenges` nur noch lokaler Altbestand, **nicht mehr im Sync**. SQL-Historie: `supabase/migrations/20261102_profiles.sql`, `..._friends_phase1.sql`, `..._challenges_phase2.sql` (alle angewendet).
+
 ---
 
 ## 10. PWA, Build und Deployment
@@ -396,25 +405,27 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 | **V0.5+** | RLG im Sync, Auto-Sync (3 Netze), Realtime-Signal, pro-Store-Isolierung | ✅ 22.10.2026 |
 | **V0.6** | Weitere Stores (Workouts, ToDo-Statistiken, Ernährung, Challenges, Statistik-Ziele, Skilltrees), Sync-Protokoll + Live-Status, PWA-Update | ✅ 02.11.2026 (Deploy-Test PWA offen) |
 | **V0.7** | Seed-/Sync-Architektur für große Stores (Overlay-Modell) | Konzept 26.10.2026; Phase 1 offen |
+| **V0.8** | Social-Backend: Phase 1 `profiles`/`friendships` ✅; Phase 2 Cloud-Challenges (Statusmodell, eigene Einträge, beenden/reopen, Altbestand read-only) | ✅ 02.11.2026 (Zwei-Account-Test grün); Realtime/Enddatum offen |
 
-**Getroffene Entscheidungen (nicht mehr diskutieren, außer Nutzer will es anders):** localStorage bleibt vorerst Backend · Storage-Keys bleiben identisch · Sync per Button UND Auto-Sync (Schalter) · E-Mail+Passwort (Plan A) statt Anonymous · Workout Statistics als Pilot-Store · eine generische Sync-Tabelle statt Tabelle-pro-Store · Sync-Protokoll zeigt nur den letzten Lauf (keine Historie).
+**Getroffene Entscheidungen (nicht mehr diskutieren, außer Nutzer will es anders):** localStorage bleibt vorerst Backend · Storage-Keys bleiben identisch · Sync per Button UND Auto-Sync (Schalter) · E-Mail+Passwort (Plan A) statt Anonymous · Workout Statistics als Pilot-Store · eine generische Sync-Tabelle statt Tabelle-pro-Store · Sync-Protokoll zeigt nur den letzten Lauf (keine Historie) · Freundescode statt Benutzername · gegenseitige Anfrage mit Annahme · Challenge-Einträge nur selbst · beide dürfen beenden/reopen · Einheit nach Annahme sperren · Cloud-Challenges ersetzen den lokalen Schreibmodus, Altbestand bleibt read-only.
 
 ### Offene Punkte, Risiken & Ideen (Sammelstelle laut §1, PRIO 0)
 - **V0.7 vs. Code:** Workouts und Skilltrees sind bereits in `SYNC_STORES`, obwohl die Seed-Hygiene (V0.7 Phase 1: stabile IDs, keine destruktive Seed-Migration, Tombstones) noch offen ist → Risiko Duplikate/Datenverlust. Video Library ist bewusst noch nicht im Sync.
+- **Challenges Phase 2:** angewendet und mit zwei Accounts getestet. Offen: Realtime, Enddatum, Altbestand-Import und der Invite-Flow (Link/WhatsApp/SMS, Gast-Profil).
+- **Social-Realtime:** Freunde/Challenges noch ohne Kanal; Aktualisierung beim Öffnen/manuell. Login-UI ist doppelt (Settings + FriendsPanel).
+- **Auth-Risiko:** „Confirm email" aus; für echte Duelle braucht jede Person einen eigenen Account. Freundescode ist ein Bearer-Token (10 Hex, regenerierbar).
 - **PWA-Update (V0.7a):** Code + Build grün (Precache 12,51 → 6,04 MB); Deploy-Test auf thgc.info offen (Banner, ein Reload, `_headers`).
 - **Sync-Protokoll:** zeigt nur den letzten Lauf je Bereich (kein Verlauf); nach Reload aus `lastSyncSummary` rekonstruiert.
 - **Backup-UI:** RLG-Backup-UI entfernt (Vollbackup deckt RLG ab); generisches Single-Store-Backup/-Restore als TODO vorgemerkt.
 - **SkillTree-Toolbar bei 360px:** Zusätzlicher 36px-Button + Select mit `min-width: 140px` — im Edit-Modus Überlauf möglich. `min-width` auf Mobile prüfen/senken.
 - **WorldPeaceMap:** Pan blendet den Header nicht aus (keine Store-Anbindung) — der Header verschwindet dort nur über den Chevron.
-- **`hgc.png`** (altes Icon) wird nur noch von der nicht gerouteten `pages/templates/VueTemplate.vue` referenziert — ersetzen oder Datei löschen.
-- **iOS/Windows-Icons:** `apple-icon-*` und `ms-icon-144x144.png` liegen bereit, sind aber nicht in `index.html` verlinkt (Home-Screen/Windows-Kachel).
+- **Icons:** `hgc.png` wird nur noch von der nicht gerouteten `pages/templates/VueTemplate.vue` referenziert; `apple-icon-*`/`ms-icon-144x144.png` sind nicht in `index.html` verlinkt (Home-Screen/Windows-Kachel).
 - **Favicon:** nur der aktuelle Tab ändert sich — PWA-/OS-Icon bleibt statisch; Browser cachen Favicons hartnäckig.
 - Vollständige Inventur von Utils/Helpers/Paketen (teilweise in §8 erledigt).
 - Android-/Browser-UX für lokale Videoordner ohne `showDirectoryPicker()`.
 - Workout-Fortschritt/Reps-Overlay und Video-Tracking-Logik (PRIO 1 in TODO.md).
 - Seed-Strategie: neue Seed-Daten einpflegen, ohne bestehende zu überschreiben.
 - Share: spätere Backend-Anbindung über dieselbe Service-Schnittstelle.
-- Admin-Reset in `LayoutSettings.vue` (hardcoded Keys + Loop) → V0.2.
 
 ---
 
@@ -456,6 +467,7 @@ Erledigt: Storage-Keys & Persistenzpfade (§4/§6), Migration (§5), Paket-Nutzu
 - Supabase nur über Env-Vars `QCLI_SUPABASE_URL` / `QCLI_SUPABASE_PUBLISHABLE_KEY` (`services/supabase.js`), nie im Repo.
 - Der Publishable/Anon-Key ist **bewusst öffentlich**. Schutz kommt ausschließlich aus **RLS**, nicht aus dem Key.
 - Auth: E-Mail+Passwort (Plan A), Auto-SignUp beim ersten Login, Session im Browser.
+- **Social-RLS (Phase 1+2):** `profiles` nur eigene Zeile; `friendships`/`challenges`/`challenge_entries` nur Beteiligte; alle Schreibpfade sind `security definer`-RPCs mit `auth.uid()`. Keine User-IDs vom Client. Freundescode ist ein Bearer-Token (10 Hex, regenerierbar).
 
 ### Prüfpunkte (offen)
 - [ ] **RLS auf `hgc_sync_docs`:** nur `user_id = auth.uid()` les-/schreibbar. Ohne RLS sind fremde Stände lesbar.
@@ -465,7 +477,7 @@ Erledigt: Storage-Keys & Persistenzpfade (§4/§6), Migration (§5), Paket-Nutzu
 
 ---
 
-**Aktueller Schwerpunkt (02.11.2026):** Cloud-Sync-UI (schlanke graue Infotexte, Daten-Tooltip, Auto-Sync-Toggle neben dem Sync-Knopf, Live-Protokoll je Bereich), Datenverwaltung entschlackt (RLG-Backup-UI entfernt, Single-Store-Backup geplant) und PWA-Update (V0.7a). Parallel Multi-Skilltree-Composition (§9.3). Offene Punkte siehe §13.
+**Aktueller Schwerpunkt (02.11.2026):** Social-Phase 2 (Cloud-Challenges) läuft im Zwei-Account-Test; als Nächstes Cross-Device-Test/Push und Invite-Flow. Dazu weiterhin PWA-Update (V0.7a) und Multi-Skilltree-Composition (§9.3). Offene Punkte siehe §13.
 
 ---
 

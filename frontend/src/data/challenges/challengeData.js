@@ -14,8 +14,17 @@
 
 export const CHALLENGE_TYPE_QUANTITY = 'quantity'
 
+export const CHALLENGE_STATUS_PENDING = 'pending'
 export const CHALLENGE_STATUS_ACTIVE = 'active'
+export const CHALLENGE_STATUS_DECLINED = 'declined'
 export const CHALLENGE_STATUS_FINISHED = 'finished'
+
+const CHALLENGE_STATUS_ORDER = {
+  [CHALLENGE_STATUS_PENDING]: 0,
+  [CHALLENGE_STATUS_ACTIVE]: 1,
+  [CHALLENGE_STATUS_DECLINED]: 2,
+  [CHALLENGE_STATUS_FINISHED]: 3
+}
 
 /**
  * Erzeugt eine leere Herausforderung mit zwei Teilnehmern.
@@ -263,4 +272,104 @@ export function formatChallengeDate(timestamp) {
     dateStyle: 'short',
     timeStyle: 'short'
   })
+}
+
+/**
+ * Wandelt eine Cloud-Challenge (Supabase) in das Anzeige-Modell der
+ * ChallengeCard um. Das Modell ist kompatibel zum lokalen MVP, damit
+ * dieselbe Karte beide Quellen darstellen kann.
+ *
+ * @param {Object} cloudChallenge Rohdaten aus challenge_overview
+ * @param {string|null} currentUserId Aktueller User
+ * @returns {Object} Anzeige-Modell
+ */
+export function toCloudChallengeView(cloudChallenge, currentUserId) {
+  const participants = (cloudChallenge.participants ?? []).map(
+    (participant, index) => ({
+      id: participant.userId,
+      name: participant.displayName,
+      color: index === 0 ? 'positive' : 'negative',
+      role: participant.role,
+      acceptedAt: participant.acceptedAt
+    })
+  )
+
+  const entries = (cloudChallenge.entries ?? []).map(entry => ({
+    id: entry.id,
+    participantId: entry.userId,
+    amount: Number(entry.amount),
+    note: entry.note ?? '',
+    createdAt: parseChallengeDate(entry.createdAt)
+  }))
+
+  return {
+    id: cloudChallenge.id,
+    type: cloudChallenge.type ?? CHALLENGE_TYPE_QUANTITY,
+    title: cloudChallenge.title ?? '',
+    description: cloudChallenge.description ?? '',
+    unit: cloudChallenge.unit ?? '',
+    status: cloudChallenge.status ?? CHALLENGE_STATUS_ACTIVE,
+    createdAt: parseChallengeDate(cloudChallenge.createdAt),
+    updatedAt: parseChallengeDate(cloudChallenge.updatedAt),
+    participants,
+    entries,
+    myRole: cloudChallenge.myRole ?? null,
+    currentUserId,
+    readonly: false
+  }
+}
+
+/**
+ * Wandelt eine alte lokale Challenge in das Anzeige-Modell um.
+ * Sie bleibt schreibgeschützt, damit der Altbestand sichtbar bleibt.
+ *
+ * @param {Object} localChallenge Lokale Challenge
+ * @returns {Object} Anzeige-Modell
+ */
+export function toLegacyChallengeView(localChallenge) {
+  return {
+    ...localChallenge,
+    myRole: null,
+    currentUserId: null,
+    readonly: true
+  }
+}
+
+/**
+ * Sortiert Challenge-Ansichten: offene Einladungen zuerst (eingehende
+ * vor ausgehenden), dann aktive, abgelehnte und beendete.
+ *
+ * @param {Array<Object>} views Challenge-Ansichten
+ * @returns {Array<Object>} Sortierte Kopie
+ */
+export function sortChallengeViews(views) {
+  return [...views].sort((a, b) => {
+    const statusA = CHALLENGE_STATUS_ORDER[a.status] ?? 9
+    const statusB = CHALLENGE_STATUS_ORDER[b.status] ?? 9
+
+    if (statusA !== statusB) {
+      return statusA - statusB
+    }
+
+    if (a.status === CHALLENGE_STATUS_PENDING &&
+        a.myRole !== b.myRole) {
+      return a.myRole === 'opponent' ? -1 : 1
+    }
+
+    return b.updatedAt - a.updatedAt
+  })
+}
+
+/**
+ * @param {string|null} value ISO-Zeitstempel
+ * @returns {number} Millisekunden oder 0
+ */
+function parseChallengeDate(value) {
+  if (!value) {
+    return 0
+  }
+
+  const time = Date.parse(value)
+
+  return Number.isNaN(time) ? 0 : time
 }

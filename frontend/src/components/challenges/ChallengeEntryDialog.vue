@@ -7,7 +7,7 @@
 
         <q-space/>
 
-        <q-btn flat round dense icon="close" @click="open = false"/>
+        <q-btn class="toolbar-btn" flat round dense icon="close" @click="open = false"/>
       </q-card-section>
 
       <q-separator/>
@@ -25,6 +25,7 @@
             v-model="amount"
             type="number"
             inputmode="decimal"
+            step="any"
             outlined
             dense
             autofocus
@@ -40,15 +41,32 @@
             maxlength="120"
             :label="$t('ChallengesPage.entry.note')"
           />
+
+          <q-banner
+            v-if="errorMessage"
+            dense
+            rounded
+            class="bg-negative text-white"
+          >
+            {{ errorMessage }}
+          </q-banner>
         </q-card-section>
 
         <q-separator/>
 
         <q-card-actions align="right">
-          <q-btn flat :label="$t('global.label.cancel')" @click="open = false"/>
           <q-btn
+            class="toolbar-btn"
+            flat
+            :disable="busy"
+            :label="$t('global.label.cancel')"
+            @click="open = false"
+          />
+          <q-btn
+            class="toolbar-btn"
             type="submit"
             color="primary"
+            :loading="busy"
             :label="$t('ChallengesPage.entry.save')"
           />
         </q-card-actions>
@@ -73,10 +91,14 @@ const props = defineProps({
   participant: {
     type: Object,
     default: null
+  },
+  saveHandler: {
+    type: Function,
+    default: null
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'save'])
+const emit = defineEmits(['update:modelValue'])
 
 // region VARIABLES
 
@@ -85,6 +107,8 @@ const {t} = useI18n()
 const formRef = ref(null)
 const amount = ref(null)
 const note = ref('')
+const busy = ref(false)
+const errorMessage = ref('')
 
 const open = computed({
   get: () => props.modelValue,
@@ -121,6 +145,8 @@ watch(
 function resetForm() {
   amount.value = null
   note.value = ''
+  busy.value = false
+  errorMessage.value = ''
 
   nextTick(() => {
     formRef.value?.resetValidation()
@@ -128,7 +154,9 @@ function resetForm() {
 }
 
 /**
- * Validiert und meldet den neuen Wert an die Seite.
+ * Validiert und übergibt den neuen Wert an die Seite.
+ * Der Dialog bleibt bei einem Fehler offen, damit die Eingabe nicht
+ * verloren geht (z. B. wenn die Challenge inzwischen beendet wurde).
  */
 async function save() {
   const valid = await formRef.value?.validate()
@@ -137,12 +165,24 @@ async function save() {
     return
   }
 
-  emit('save', {
-    amount: Number(amount.value),
-    note: note.value.trim()
-  })
+  busy.value = true
+  errorMessage.value = ''
 
-  open.value = false
+  try {
+    if (props.saveHandler) {
+      await props.saveHandler({
+        amount: Number(amount.value),
+        note: note.value.trim()
+      })
+    }
+
+    open.value = false
+  } catch (error) {
+    errorMessage.value = error?.message ??
+      t('ChallengesPage.friends.unknownError')
+  } finally {
+    busy.value = false
+  }
 }
 
 // endregion

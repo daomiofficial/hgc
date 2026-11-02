@@ -3,73 +3,200 @@
     <WrapperCard>
       <WrapperHeader :title="$t('ChallengesPage.title')" />
 
-      <!-- SECTION: Intro & Create -->
-      <div class="row items-center q-pa-md q-col-gutter-sm">
-        <div class="col-12 col-sm">
-          <div class="text-subtitle1">
-            {{ $t('ChallengesPage.subtitle') }}
-          </div>
+      <!-- SECTION: Tabs -->
+      <q-tabs
+        v-model="tab"
+        dense
+        align="left"
+        active-color="primary"
+        indicator-color="primary"
+      >
+        <q-tab
+          name="challenges"
+          icon="mdi-flag-checkered"
+          :label="$t('ChallengesPage.tabs.challenges')"
+        />
 
-          <div class="text-caption text-grey-7 q-mt-xs">
-            {{ $t('ChallengesPage.intro') }}
-          </div>
-        </div>
-
-        <div class="col-12 col-sm-auto">
-          <q-btn
-            class="full-width"
-            color="primary"
-            icon="add"
-            :label="$t('ChallengesPage.newChallenge')"
-            @click="openCreate"
-          />
-        </div>
-      </div>
+        <q-tab
+          name="friends"
+          icon="mdi-account-group"
+          :label="$t('ChallengesPage.tabs.friends')"
+        />
+      </q-tabs>
 
       <q-separator/>
 
-      <!-- SECTION: Empty state -->
-      <div v-if="challenges.length === 0" class="q-pa-xl text-center">
-        <q-icon name="mdi-flag-checkered" size="56px" class="text-grey-5"/>
+      <q-tab-panels v-model="tab" animated class="bg-transparent">
+        <!-- TAB: Challenges -->
+        <q-tab-panel name="challenges" class="q-pa-none">
+          <div v-if="!cloudStore.loaded" class="q-pa-xl text-center">
+            <q-spinner color="primary" size="32px"/>
 
-        <div class="text-h6 q-mt-md">
-          {{ $t('ChallengesPage.empty.title') }}
-        </div>
+            <div class="text-caption text-grey-7 q-mt-sm">
+              {{ $t('ChallengesPage.friends.loading') }}
+            </div>
+          </div>
 
-        <div class="text-body2 text-grey-7 q-mt-xs">
-          {{ $t('ChallengesPage.empty.text') }}
-        </div>
+          <template v-else>
+            <!-- Not logged in -->
+            <div v-if="!cloudStore.isLoggedIn" class="q-pa-lg text-center">
+              <q-icon
+                name="mdi-account-lock-outline"
+                size="56px"
+                class="text-grey-5"
+              />
 
-        <q-btn
-          class="q-mt-md"
-          outline
-          color="primary"
-          icon="add"
-          :label="$t('ChallengesPage.newChallenge')"
-          @click="openCreate"
-        />
-      </div>
+              <div class="text-h6 q-mt-md">
+                {{ $t('ChallengesPage.friends.loginTitle') }}
+              </div>
 
-      <!-- SECTION: Challenge list -->
-      <div v-else class="q-pa-md q-gutter-y-md">
-        <ChallengeCard
-          v-for="challenge in sortedChallenges"
-          :key="challenge.id"
-          :challenge="challenge"
-          @edit="openEdit"
-          @delete="confirmDelete"
-          @add-entry="openEntry"
-          @remove-entry="removeEntry"
-          @toggle-status="toggleStatus"
-        />
-      </div>
+              <div class="text-body2 text-grey-7 q-mt-xs">
+                {{ $t('ChallengesPage.cloud.loginText') }}
+              </div>
+
+              <q-btn
+                class="toolbar-btn q-mt-md"
+                color="primary"
+                icon="mdi-login"
+                :label="$t('ChallengesPage.cloud.goFriends')"
+                @click="tab = 'friends'"
+              />
+            </div>
+
+            <template v-else>
+              <!-- SECTION: Intro & Create -->
+              <div class="row items-center q-pa-md q-col-gutter-sm">
+                <div class="col-12 col-sm">
+                  <div class="text-subtitle1">
+                    {{ $t('ChallengesPage.subtitle') }}
+                  </div>
+
+                  <div class="text-caption text-grey-7 q-mt-xs">
+                    {{ $t('ChallengesPage.intro') }}
+                  </div>
+                </div>
+
+                <div class="col-12 col-sm-auto">
+                  <div class="row items-center q-gutter-sm">
+                    <q-btn
+                      class="toolbar-btn"
+                      color="primary"
+                      icon="add"
+                      :label="$t('ChallengesPage.newChallenge')"
+                      @click="openCreate"
+                    />
+
+                    <q-btn
+                      class="toolbar-btn"
+                      flat
+                      round
+                      dense
+                      icon="refresh"
+                      :loading="cloudStore.loading"
+                      :aria-label="$t('ChallengesPage.friends.reload')"
+                      @click="reload"
+                    >
+                      <q-tooltip>{{ $t('ChallengesPage.friends.reload') }}</q-tooltip>
+                    </q-btn>
+                  </div>
+                </div>
+              </div>
+
+              <q-separator/>
+
+              <div v-if="cloudStore.error" class="q-pa-md">
+                <q-banner dense rounded class="bg-negative text-white">
+                  {{ cloudStore.error }}
+                </q-banner>
+              </div>
+
+              <!-- Empty state -->
+              <div
+                v-if="cloudViews.length === 0 && !cloudStore.loading && !cloudStore.error"
+                class="q-pa-xl text-center"
+              >
+                <q-icon
+                  name="mdi-flag-checkered"
+                  size="56px"
+                  class="text-grey-5"
+                />
+
+                <div class="text-h6 q-mt-md">
+                  {{ $t('ChallengesPage.empty.title') }}
+                </div>
+
+                <div class="text-body2 text-grey-7 q-mt-xs">
+                  {{ $t('ChallengesPage.empty.text') }}
+                </div>
+
+                <q-btn
+                  class="toolbar-btn q-mt-md"
+                  outline
+                  color="primary"
+                  icon="add"
+                  :label="$t('ChallengesPage.newChallenge')"
+                  @click="openCreate"
+                />
+              </div>
+
+              <!-- Challenge list -->
+              <div v-else class="q-pa-md q-gutter-y-md">
+                <ChallengeCard
+                  v-for="challenge in cloudViews"
+                  :key="challenge.id"
+                  :challenge="challenge"
+                  @respond="respond"
+                  @add-entry="openEntry"
+                  @remove-entry="removeEntry"
+                  @finish="finish"
+                  @reopen="reopen"
+                  @delete="confirmDelete"
+                />
+              </div>
+            </template>
+
+            <!-- Legacy local challenges -->
+            <template v-if="legacyViews.length">
+              <q-separator/>
+
+              <q-expansion-item
+                icon="history"
+                :label="$t('ChallengesPage.legacy.title')"
+                :caption="$t('ChallengesPage.legacy.caption')"
+              >
+                <div class="q-pa-md">
+                  <div class="text-caption text-grey-7 q-mb-md">
+                    {{ $t('ChallengesPage.legacy.text') }}
+                  </div>
+
+                  <div class="q-gutter-y-md">
+                    <ChallengeCard
+                      v-for="challenge in legacyViews"
+                      :key="challenge.id"
+                      :challenge="challenge"
+                      :allow-delete="true"
+                      @delete="confirmLegacyDelete"
+                    />
+                  </div>
+                </div>
+              </q-expansion-item>
+            </template>
+          </template>
+        </q-tab-panel>
+
+        <!-- TAB: Friends -->
+        <q-tab-panel name="friends" class="q-pa-none">
+          <FriendsPanel @challenge="openCreateForFriend"/>
+        </q-tab-panel>
+      </q-tab-panels>
     </WrapperCard>
 
-    <!-- DIALOG: Create / Edit challenge -->
-    <ChallengeEditorDialog
-      v-model="editorOpen"
-      :challenge="editingChallenge"
-      @save="saveChallenge"
+    <!-- DIALOG: Create challenge -->
+    <CloudChallengeDialog
+      v-model="createOpen"
+      :friend="createFriend"
+      @saved="handleChallengeSaved"
+      @go-friends="tab = 'friends'"
     />
 
     <!-- DIALOG: Add value -->
@@ -77,29 +204,34 @@
       v-model="entryOpen"
       :challenge="entryChallenge"
       :participant="entryParticipant"
-      @save="saveEntry"
+      :save-handler="saveEntry"
     />
 
     <!-- DIALOG: Confirm delete -->
     <q-dialog v-model="deleteOpen">
       <q-card style="width: 100%; max-width: 420px">
         <q-card-section class="text-h6">
-          {{ $t('ChallengesPage.confirmDelete.title') }}
+          {{ deleteDialogTitle }}
         </q-card-section>
 
         <q-card-section class="q-pt-none">
-          {{ $t('ChallengesPage.confirmDelete.text', {
-            title: challengeToDelete?.title ?? ''
-          }) }}
+          {{ deleteDialogText }}
         </q-card-section>
 
         <q-card-actions align="right">
-          <q-btn flat :label="$t('global.label.cancel')" v-close-popup/>
+          <q-btn
+            class="toolbar-btn"
+            flat
+            :label="$t('global.label.cancel')"
+            v-close-popup
+          />
 
           <q-btn
+            class="toolbar-btn"
             flat
             color="negative"
-            :label="$t('ChallengesPage.confirmDelete.delete')"
+            :loading="deleting"
+            :label="deleteActionLabel"
             @click="deleteConfirmed"
           />
         </q-card-actions>
@@ -110,120 +242,307 @@
 
 <script setup>
 import {computed, onMounted, ref} from 'vue'
+import {Notify} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import ChallengeCard from '@/components/challenges/ChallengeCard.vue'
-import ChallengeEditorDialog from '@/components/challenges/ChallengeEditorDialog.vue'
 import ChallengeEntryDialog from '@/components/challenges/ChallengeEntryDialog.vue'
+import CloudChallengeDialog from '@/components/challenges/CloudChallengeDialog.vue'
+import FriendsPanel from '@/components/challenges/FriendsPanel.vue'
 
 import {useChallengePageStore} from '@/stores/challenges/storeChallengePage'
-import {CHALLENGE_STATUS_ACTIVE} from '@/data/challenges/challengeData'
+import {useCloudChallengesStore} from '@/stores/challenges/storeCloudChallenges'
+import {
+  sortChallengeViews,
+  toLegacyChallengeView
+} from '@/data/challenges/challengeData'
 
 // region VARIABLES
 
-const challengeStore = useChallengePageStore()
+const {t} = useI18n()
 
-const editorOpen = ref(false)
-const editingChallenge = ref(null)
+const challengeStore = useChallengePageStore()
+const cloudStore = useCloudChallengesStore()
+
+const tab = ref('challenges')
+
+const createOpen = ref(false)
+const createFriend = ref(null)
 
 const entryOpen = ref(false)
 const entryChallenge = ref(null)
 const entryParticipant = ref(null)
+const entryClientId = ref(null)
 
 const deleteOpen = ref(false)
-const challengeToDelete = ref(null)
+const deleteTarget = ref(null)
+const deleting = ref(false)
 
-const challenges = computed(() => challengeStore.challenges)
+const cloudViews = computed(() => cloudStore.views)
 
-const sortedChallenges = computed(() => {
-  return [...challenges.value].sort((a, b) => {
-    if (a.status !== b.status) {
-      return a.status === CHALLENGE_STATUS_ACTIVE ? -1 : 1
-    }
+const legacyViews = computed(() => {
+  const views = challengeStore.challenges.map(toLegacyChallengeView)
 
-    return b.updatedAt - a.updatedAt
-  })
+  return sortChallengeViews(views)
 })
 
-// endregion
+const isWithdrawing = computed(() => {
+  return deleteTarget.value?.challenge?.status === 'pending'
+})
+
+const deleteDialogTitle = computed(() => {
+  return t(
+    isWithdrawing.value
+      ? 'ChallengesPage.confirmDelete.withdrawTitle'
+      : 'ChallengesPage.confirmDelete.title'
+  )
+})
+
+const deleteDialogText = computed(() => {
+  return t(
+    isWithdrawing.value
+      ? 'ChallengesPage.confirmDelete.withdrawText'
+      : 'ChallengesPage.confirmDelete.text',
+    {title: deleteTarget.value?.challenge?.title ?? ''}
+  )
+})
+
+const deleteActionLabel = computed(() => {
+  return t(
+    isWithdrawing.value
+      ? 'ChallengesPage.confirmDelete.withdraw'
+      : 'ChallengesPage.confirmDelete.delete'
+  )
+})
+
+// endregion VARIABLES
 
 // region LIFECYCLE HOOKS
 
 onMounted(() => {
+  void cloudStore.loadStore()
   void challengeStore.loadStore()
 })
 
-// endregion
+// endregion LIFECYCLE HOOKS
 
 // region FUNCTIONS
 
+/**
+ * Lädt die Cloud-Challenges neu.
+ */
+function reload() {
+  void cloudStore.loadStore()
+}
+
+/**
+ * Öffnet den Editor ohne vorausgewählten Freund.
+ */
 function openCreate() {
-  editingChallenge.value = null
-  editorOpen.value = true
+  createFriend.value = null
+  createOpen.value = true
 }
 
-function openEdit(challenge) {
-  editingChallenge.value = challenge
-  editorOpen.value = true
+/**
+ * Öffnet den Editor mit einem Freund aus der Freundesliste.
+ *
+ * @param {Object} friend Freund
+ */
+function openCreateForFriend(friend) {
+  createFriend.value = friend
+  createOpen.value = true
 }
 
-function saveChallenge(payload) {
-  if (editingChallenge.value) {
-    challengeStore.updateChallenge(editingChallenge.value.id, payload)
-  } else {
-    challengeStore.createChallenge(payload)
+/**
+ * Nach dem Anlegen zur Herausforderungsliste wechseln.
+ */
+function handleChallengeSaved() {
+  tab.value = 'challenges'
+}
+
+/**
+ * Nimmt eine Einladung an oder lehnt sie ab.
+ *
+ * @param {Object} challenge Challenge
+ * @param {boolean} accept true = annehmen
+ */
+async function respond(challenge, accept) {
+  try {
+    await cloudStore.respond(challenge.id, accept)
+
+    Notify.create({
+      type: 'positive',
+      message: t(
+        accept
+          ? 'ChallengesPage.cloud.accepted'
+          : 'ChallengesPage.cloud.declined'
+      )
+    })
+  } catch (error) {
+    Notify.create({
+      type: 'negative',
+      message: error?.message ?? t('ChallengesPage.friends.unknownError')
+    })
   }
-
-  editingChallenge.value = null
 }
 
+/**
+ * Öffnet den Werte-Dialog für die eigene Seite.
+ *
+ * @param {Object} challenge Challenge
+ * @param {Object} participant Eigener Teilnehmer
+ */
 function openEntry(challenge, participant) {
   entryChallenge.value = challenge
   entryParticipant.value = participant
+  entryClientId.value = crypto.randomUUID()
   entryOpen.value = true
 }
 
-function saveEntry({amount, note}) {
-  if (!entryChallenge.value || !entryParticipant.value) {
+/**
+ * Speichert einen eigenen Wert.
+ *
+ * @param {{amount: number, note: string}} payload Wert und Notiz
+ */
+async function saveEntry({amount, note}) {
+  if (!entryChallenge.value) {
     return
   }
 
-  challengeStore.addEntry(
+  await cloudStore.addEntry(
     entryChallenge.value.id,
-    entryParticipant.value.id,
     amount,
-    note
+    note,
+    entryClientId.value
   )
 
   entryChallenge.value = null
   entryParticipant.value = null
+  entryClientId.value = null
 }
 
-function removeEntry(challenge, entry) {
-  challengeStore.removeEntry(challenge.id, entry.id)
+/**
+ * Löscht einen eigenen Eintrag.
+ *
+ * @param {Object} challenge Challenge
+ * @param {Object} entry Eintrag
+ */
+async function removeEntry(challenge, entry) {
+  try {
+    await cloudStore.removeEntry(entry.id)
+  } catch (error) {
+    Notify.create({
+      type: 'negative',
+      message: error?.message ?? t('ChallengesPage.friends.unknownError')
+    })
+  }
 }
 
-function toggleStatus(challenge) {
-  challengeStore.toggleStatus(challenge.id)
+/**
+ * Beendet eine Challenge.
+ *
+ * @param {Object} challenge Challenge
+ */
+async function finish(challenge) {
+  try {
+    await cloudStore.finish(challenge.id)
+
+    Notify.create({
+      type: 'positive',
+      message: t('ChallengesPage.cloud.finished')
+    })
+  } catch (error) {
+    Notify.create({
+      type: 'negative',
+      message: error?.message ?? t('ChallengesPage.friends.unknownError')
+    })
+  }
 }
 
+/**
+ * Öffnet eine beendete Challenge wieder.
+ *
+ * @param {Object} challenge Challenge
+ */
+async function reopen(challenge) {
+  try {
+    await cloudStore.reopen(challenge.id)
+
+    Notify.create({
+      type: 'positive',
+      message: t('ChallengesPage.cloud.reopened')
+    })
+  } catch (error) {
+    Notify.create({
+      type: 'negative',
+      message: error?.message ?? t('ChallengesPage.friends.unknownError')
+    })
+  }
+}
+
+/**
+ * Öffnet die Löschbestätigung für eine Cloud-Challenge.
+ *
+ * @param {Object} challenge Challenge
+ */
 function confirmDelete(challenge) {
-  challengeToDelete.value = challenge
+  deleteTarget.value = {kind: 'cloud', challenge}
   deleteOpen.value = true
 }
 
-function deleteConfirmed() {
-  if (!challengeToDelete.value) {
+/**
+ * Öffnet die Löschbestätigung für eine lokale Alt-Challenge.
+ *
+ * @param {Object} challenge Challenge
+ */
+function confirmLegacyDelete(challenge) {
+  deleteTarget.value = {kind: 'legacy', challenge}
+  deleteOpen.value = true
+}
+
+/**
+ * Löscht die ausgewählte Challenge (Cloud oder lokal).
+ */
+async function deleteConfirmed() {
+  if (!deleteTarget.value) {
     return
   }
 
-  challengeStore.removeChallenge(challengeToDelete.value.id)
-  challengeToDelete.value = null
-  deleteOpen.value = false
+  deleting.value = true
+
+  const withdrawing = isWithdrawing.value
+
+  try {
+    if (deleteTarget.value.kind === 'cloud') {
+      await cloudStore.remove(deleteTarget.value.challenge.id)
+    } else {
+      challengeStore.removeChallenge(deleteTarget.value.challenge.id)
+    }
+
+    Notify.create({
+      type: 'positive',
+      message: t(
+        withdrawing
+          ? 'ChallengesPage.cloud.withdrawn'
+          : 'ChallengesPage.cloud.deleted'
+      )
+    })
+
+    deleteOpen.value = false
+    deleteTarget.value = null
+  } catch (error) {
+    Notify.create({
+      type: 'negative',
+      message: error?.message ?? t('ChallengesPage.friends.unknownError')
+    })
+  } finally {
+    deleting.value = false
+  }
 }
 
-// endregion
+// endregion FUNCTIONS
 </script>
 
 <style scoped lang="scss">

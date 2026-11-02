@@ -8,10 +8,14 @@
             <div class="text-h6 ellipsis">{{ challenge.title }}</div>
 
             <q-badge
-              :color="isFinished ? 'grey-7' : 'positive'"
-              :label="isFinished
-                ? $t('ChallengesPage.challenge.finished')
-                : $t('ChallengesPage.challenge.active')"
+              :color="statusColor"
+              :label="statusLabel"
+            />
+
+            <q-badge
+              v-if="challenge.readonly"
+              color="grey-6"
+              :label="$t('ChallengesPage.challenge.localOnly')"
             />
           </div>
 
@@ -30,35 +34,60 @@
           </div>
         </div>
 
-        <q-btn flat round dense icon="more_vert" class="q-ml-sm">
+        <q-btn
+          v-if="hasMenu"
+          flat
+          round
+          dense
+          icon="more_vert"
+          class="toolbar-btn q-ml-sm"
+        >
           <q-menu>
-            <q-list style="min-width: 220px">
-              <q-item clickable v-close-popup @click="$emit('edit', challenge)">
+            <q-list style="min-width: 240px">
+              <q-item
+                v-if="canFinish"
+                clickable
+                v-close-popup
+                @click="$emit('finish', challenge)"
+              >
                 <q-item-section avatar>
-                  <q-icon name="edit"/>
+                  <q-icon name="flag"/>
                 </q-item-section>
-                <q-item-section>{{ $t('ChallengesPage.challenge.edit') }}</q-item-section>
-              </q-item>
 
-              <q-item clickable v-close-popup @click="$emit('toggle-status', challenge)">
-                <q-item-section avatar>
-                  <q-icon :name="isFinished ? 'play_arrow' : 'flag'"/>
-                </q-item-section>
                 <q-item-section>
-                  {{ isFinished
-                    ? $t('ChallengesPage.challenge.reopen')
-                    : $t('ChallengesPage.challenge.finish') }}
+                  {{ $t('ChallengesPage.challenge.finish') }}
                 </q-item-section>
               </q-item>
 
-              <q-separator/>
+              <q-item
+                v-if="canReopen"
+                clickable
+                v-close-popup
+                @click="$emit('reopen', challenge)"
+              >
+                <q-item-section avatar>
+                  <q-icon name="replay"/>
+                </q-item-section>
 
-              <q-item clickable v-close-popup @click="$emit('delete', challenge)">
+                <q-item-section>
+                  {{ $t('ChallengesPage.challenge.reopen') }}
+                </q-item-section>
+              </q-item>
+
+              <q-separator v-if="canDelete && (canFinish || canReopen)"/>
+
+              <q-item
+                v-if="canDelete"
+                clickable
+                v-close-popup
+                @click="$emit('delete', challenge)"
+              >
                 <q-item-section avatar>
                   <q-icon name="delete" color="negative"/>
                 </q-item-section>
+
                 <q-item-section class="text-negative">
-                  {{ $t('ChallengesPage.challenge.delete') }}
+                  {{ deleteLabel }}
                 </q-item-section>
               </q-item>
             </q-list>
@@ -106,37 +135,51 @@
         />
       </div>
 
-      <div class="text-center text-caption text-grey-8 q-mt-sm">
-        {{ leaderText }}
+      <div class="row items-center justify-center q-gutter-xs q-mt-sm text-grey-8">
+        <q-icon v-if="isFinished" name="emoji_events" size="sm"/>
+        <span class="text-center">{{ statusHint }}</span>
       </div>
 
-      <div v-if="!isFinished" class="row q-col-gutter-sm q-mt-md">
+      <!-- Eingehende Einladung: annehmen oder ablehnen -->
+      <div v-if="canRespond" class="row q-col-gutter-sm q-mt-md">
         <div class="col-12 col-sm-6">
           <q-btn
-            outline
-            class="full-width"
+            class="toolbar-btn full-width"
             color="positive"
-            icon="add"
-            :label="$t('ChallengesPage.challenge.addValueFor', {name: participantOne.name})"
-            @click="$emit('add-entry', challenge, participantOne)"
+            icon="check"
+            :label="$t('ChallengesPage.friends.accept')"
+            @click="$emit('respond', challenge, true)"
           />
         </div>
 
         <div class="col-12 col-sm-6">
           <q-btn
+            class="toolbar-btn full-width"
             outline
-            class="full-width"
             color="negative"
-            icon="add"
-            :label="$t('ChallengesPage.challenge.addValueFor', {name: participantTwo.name})"
-            @click="$emit('add-entry', challenge, participantTwo)"
+            icon="close"
+            :label="$t('ChallengesPage.friends.decline')"
+            @click="$emit('respond', challenge, false)"
           />
         </div>
       </div>
 
-      <div v-else class="row items-center justify-center q-gutter-sm q-mt-md text-grey-8">
-        <q-icon name="emoji_events" size="sm"/>
-        <span>{{ leaderText }}</span>
+      <!-- Eigener Wert -->
+      <div v-else-if="canAddEntry" class="q-mt-md">
+        <q-btn
+          class="toolbar-btn full-width"
+          outline
+          :color="myParticipant.color"
+          icon="add"
+          :label="$t('ChallengesPage.challenge.addValue')"
+          @click="$emit('add-entry', challenge, myParticipant)"
+        >
+          <q-tooltip>
+            {{ $t('ChallengesPage.challenge.addValueHint', {
+              name: myParticipant.name
+            }) }}
+          </q-tooltip>
+        </q-btn>
       </div>
     </q-card-section>
 
@@ -153,7 +196,7 @@
             <q-icon
               name="circle"
               size="12px"
-              :color="entry.participantId === participantOne.id ? 'positive' : 'negative'"
+              :color="entryColor(entry)"
             />
           </q-item-section>
 
@@ -169,8 +212,9 @@
             </q-item-label>
           </q-item-section>
 
-          <q-item-section v-if="!isFinished" side>
+          <q-item-section v-if="canDeleteEntry(entry)" side>
             <q-btn
+              class="toolbar-btn"
               flat
               round
               dense
@@ -184,7 +228,10 @@
       </q-list>
     </q-expansion-item>
 
-    <q-card-section v-else class="text-caption text-grey-7 text-center q-pt-none">
+    <q-card-section
+      v-else-if="showEmptyEntries"
+      class="text-caption text-grey-7 text-center q-pt-none"
+    >
       {{ $t('ChallengesPage.challenge.noEntries') }}
     </q-card-section>
   </q-card>
@@ -195,7 +242,10 @@ import {computed} from 'vue'
 import {useI18n} from 'vue-i18n'
 
 import {
+  CHALLENGE_STATUS_ACTIVE,
+  CHALLENGE_STATUS_DECLINED,
   CHALLENGE_STATUS_FINISHED,
+  CHALLENGE_STATUS_PENDING,
   formatChallengeDate,
   formatChallengeValue,
   getChallengeLeader,
@@ -207,10 +257,21 @@ const props = defineProps({
   challenge: {
     type: Object,
     required: true
+  },
+  allowDelete: {
+    type: Boolean,
+    default: false
   }
 })
 
-defineEmits(['edit', 'delete', 'add-entry', 'remove-entry', 'toggle-status'])
+defineEmits([
+  'respond',
+  'finish',
+  'reopen',
+  'delete',
+  'add-entry',
+  'remove-entry'
+])
 
 // region VARIABLES
 
@@ -222,9 +283,88 @@ const participantTwo = computed(() => props.challenge.participants[1])
 const totals = computed(() => getChallengeTotals(props.challenge))
 const percentages = computed(() => getChallengePercentages(props.challenge))
 const leader = computed(() => getChallengeLeader(props.challenge))
+
+const isPending = computed(
+  () => props.challenge.status === CHALLENGE_STATUS_PENDING
+)
+const isActive = computed(
+  () => props.challenge.status === CHALLENGE_STATUS_ACTIVE
+)
+const isDeclined = computed(
+  () => props.challenge.status === CHALLENGE_STATUS_DECLINED
+)
 const isFinished = computed(
   () => props.challenge.status === CHALLENGE_STATUS_FINISHED
 )
+const isReadonly = computed(() => Boolean(props.challenge.readonly))
+
+const myParticipant = computed(() => {
+  return props.challenge.participants.find(participant => {
+    return participant.id === props.challenge.currentUserId
+  }) ?? null
+})
+
+const canRespond = computed(() => {
+  return !isReadonly.value &&
+    isPending.value &&
+    props.challenge.myRole === 'opponent'
+})
+
+const canAddEntry = computed(() => {
+  return !isReadonly.value &&
+    isActive.value &&
+    Boolean(myParticipant.value)
+})
+
+const canFinish = computed(() => {
+  return !isReadonly.value && isActive.value
+})
+
+const canReopen = computed(() => {
+  return !isReadonly.value && isFinished.value
+})
+
+const canDelete = computed(() => {
+  if (isReadonly.value) {
+    return props.allowDelete
+  }
+
+  return props.challenge.myRole === 'owner' &&
+    (isPending.value || isDeclined.value || isFinished.value)
+})
+
+const hasMenu = computed(() => {
+  return canFinish.value || canReopen.value || canDelete.value
+})
+
+const statusLabel = computed(() => {
+  const labels = {
+    [CHALLENGE_STATUS_PENDING]: t('ChallengesPage.challenge.pending'),
+    [CHALLENGE_STATUS_ACTIVE]: t('ChallengesPage.challenge.active'),
+    [CHALLENGE_STATUS_DECLINED]: t('ChallengesPage.challenge.declined'),
+    [CHALLENGE_STATUS_FINISHED]: t('ChallengesPage.challenge.finished')
+  }
+
+  return labels[props.challenge.status] ??
+    t('ChallengesPage.challenge.active')
+})
+
+const statusColor = computed(() => {
+  const colors = {
+    [CHALLENGE_STATUS_PENDING]: 'warning',
+    [CHALLENGE_STATUS_ACTIVE]: 'positive',
+    [CHALLENGE_STATUS_DECLINED]: 'negative',
+    [CHALLENGE_STATUS_FINISHED]: 'grey-7'
+  }
+
+  return colors[props.challenge.status] ?? 'positive'
+})
+
+const deleteLabel = computed(() => {
+  return isPending.value
+    ? t('ChallengesPage.challenge.withdraw')
+    : t('ChallengesPage.challenge.delete')
+})
 
 const entries = computed(() => {
   return [...props.challenge.entries].sort((a, b) => b.createdAt - a.createdAt)
@@ -249,7 +389,25 @@ const leaderText = computed(() => {
   })
 })
 
-// endregion
+const statusHint = computed(() => {
+  if (isPending.value) {
+    return canRespond.value
+      ? t('ChallengesPage.challenge.incomingHint')
+      : t('ChallengesPage.challenge.waitingForOpponent')
+  }
+
+  if (isDeclined.value) {
+    return t('ChallengesPage.challenge.declinedHint')
+  }
+
+  return leaderText.value
+})
+
+const showEmptyEntries = computed(() => {
+  return isActive.value || isFinished.value
+})
+
+// endregion VARIABLES
 
 // region FUNCTIONS
 
@@ -265,7 +423,31 @@ function participantName(participantId) {
     ?.name ?? ''
 }
 
-// endregion
+/**
+ * Farbe des Eintrags anhand des Teilnehmers.
+ *
+ * @param {Object} entry Eintrag
+ * @returns {string} Quasar-Farbe
+ */
+function entryColor(entry) {
+  return entry.participantId === participantOne.value.id
+    ? 'positive'
+    : 'negative'
+}
+
+/**
+ * Darf der aktuelle User diesen Eintrag löschen?
+ *
+ * @param {Object} entry Eintrag
+ * @returns {boolean} true = löschbar
+ */
+function canDeleteEntry(entry) {
+  return !isReadonly.value &&
+    isActive.value &&
+    entry.participantId === props.challenge.currentUserId
+}
+
+// endregion FUNCTIONS
 </script>
 
 <style scoped lang="scss">

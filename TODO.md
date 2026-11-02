@@ -561,6 +561,42 @@ jedem Deploy der Banner → ein Klick → neue Version.
 
 ---
 
+V0.8 — Social / Challenges-Backend (PHASE 1+2 ✅ 02.11.2026)
+
+Phase 1 (Freunde) umgesetzt:
+- [X] Supabase: profiles (id = auth.users.id, display_name, friend_code),
+      friendships, RLS; RPCs send/respond/remove, my_profile,
+      update_my_profile, regenerate_friend_code, friend_overview.
+- [X] SQL im Supabase-Editor ausgeführt; Migrationen im Repo historisiert.
+- [X] Frontend: friendService, useFriendsStore, Tabs "Herausforderungen/Freunde",
+      FriendsPanel, Profil-/Add-/Login-Dialog; i18n DE/EN.
+- [X] Zwei-Account-Test: Anfrage per Code, Annahme, Freund sichtbar.
+
+Phase 2 (Cloud-Challenges) — UMGESETZT & GETESTET:
+- [X] Tabellen challenges/challenge_participants/challenge_entries;
+      Status pending/active/declined/finished; RLS; RPCs.
+- [X] Nur eigene Einträge (user_id = auth.uid()), Annahme/Ablehnung,
+      beide dürfen beenden/reopen; Einheit nach Annahme fix.
+- [X] Frontend: challengeApi, useCloudChallengesStore, CloudChallengeDialog,
+      ChallengeCard-Statusmodi, "Herausfordern" in der Freundesliste.
+- [X] hgc-challenges aus SYNC_STORES entfernt; lokaler Altbestand read-only.
+- [X] SQL `supabase/migrations/20261102_challenges_phase2.sql` ausgeführt.
+- [X] Zwei-Account-Test: anfordern → annehmen → je eigene Werte →
+      beenden/reopen → löschen.
+- [X] Migrationen im Repo: `20261102_profiles.sql`,
+      `20261102_friends_phase1.sql`, `20261102_challenges_phase2.sql`
+      + `README.md`.
+
+Nächste Schritte (Phase 3):
+- [ ] Cross-Device-Test nach Push (Handy + PC, PWA-Cache, mobile UX).
+- [ ] Invite-Flow konzipieren: Link/WhatsApp/SMS, Gast via Anonymous Auth,
+      Claim auf echtes Konto, Token-Expiry/Widerruf.
+- [ ] Realtime für Freundes-/Challenge-Updates.
+- [ ] Enddatum (Prio 3).
+- [ ] Altbestand-Import/-Archivierung komfortabler.
+
+---
+
 ---
 
 ---

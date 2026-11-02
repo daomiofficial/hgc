@@ -795,7 +795,6 @@ import { useRLGSettingsStore } from '@/stores/RLG/settings-store'
 import { useStoreWorkoutStatistics } from '@/stores/workout/storeWorkoutStatistics'
 import { useStoreWorkouts } from '@/stores/workout/storeWorkouts'
 import { useStoreNutrition } from '@/stores/nutrition/storeNutrition'
-import { useChallengePageStore } from '@/stores/challenges/storeChallengePage'
 import { useStoreStatisticsGoals } from '@/stores/storeStatisticsGoals'
 import { useStoreQuestStatistics } from '@/stores/RLG/storeQuestStatistics'
 import { useSkillTreeSettingsStore } from '@/stores/skilltree/settings-store'
@@ -846,7 +845,6 @@ const rlgSettingsStore = useRLGSettingsStore()
 const workoutsStore = useStoreWorkouts()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
 const nutritionStore = useStoreNutrition()
-const challengePageStore = useChallengePageStore()
 const statisticsGoalsStore = useStoreStatisticsGoals()
 const questStatisticsStore = useStoreQuestStatistics()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
@@ -1540,7 +1538,6 @@ async function reloadRevisedStores(keys) {
     [STORAGE_KEYS.rlgPage]: () => rlgPagesStore.loadStore(),
     [STORAGE_KEYS.rlgSettings]: () => rlgSettingsStore.loadStore(),
     [STORAGE_KEYS.nutrition]: () => nutritionStore.loadStore(),
-    [STORAGE_KEYS.challenges]: () => challengePageStore.loadStore(),
     [STORAGE_KEYS.statisticsGoals]: () => statisticsGoalsStore.loadStore(),
     [STORAGE_KEYS.skilltrees]: () => skillTreeStore.loadStore(),
     [STORAGE_KEYS.skilltreeSettings]: () => skillTreeSettingsStore.loadStore(),
