@@ -73,11 +73,11 @@ import {mergeStoreData, deepEqual} from '@/services/sync/mergeService'
 // Der Sync bekommt dadurch nie Daten in einem alten Store-Schema.
 //
 // Bewusst NICHT in dieser Liste: der Config-Store (STORAGE_KEYS.config).
-// Er enthält gerätespezifische Darstellung – "Header beim Scrollen
-// ausblenden" (revealLayoutHeader), Dark Mode und die Akzentfarbe.
+// Er enthält gerätespezifische Darstellung – "Header-Verhalten"
+// (headerMode), Dark Mode und die Akzentfarbe.
 // Diese Einstellungen gelten pro Gerät und sollen nicht zwischen Handy
 // und PC hin- und herwandern. Wer den Store später doch anschließt,
-// muss revealLayoutHeader (und ggf. weitere Felder) ausnehmen – das
+// muss headerMode (und ggf. weitere Felder) ausnehmen – das
 // aktuelle omitField kann nur EIN Feld pro Store.
 const SYNC_STORES = [
   {
@@ -113,6 +113,14 @@ const SYNC_STORES = [
   {
     key: STORAGE_KEYS.statisticsGoals,
     label: 'Statistik-Ziele',
+    omitField: null
+  },
+  {
+    // Persönliche Quellen (flaches Array). Jeder Eintrag trägt id und
+    // numerisches updatedAt → Eintrags-LWW im Dreier-Merge; Löschen
+    // gewinnt wie bei den anderen Listen-Stores.
+    key: STORAGE_KEYS.sources,
+    label: 'Quellen',
     omitField: null
   },
   {

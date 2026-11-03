@@ -431,9 +431,9 @@ async function loadLocalVideo(video) {
 function handleLocalVideoPlay() {
   isPlaying.value = true
 
-  if (!playerHovered) {
-    scheduleControlsHide()
-  }
+  // Playback counts as interaction: show the overlay and start the
+  // inactivity timer.
+  showPlayerControls()
 }
 
 // Handles local video pause.
@@ -879,9 +879,11 @@ function initializeYouTubePlayer() {
 
                 startYoutubeProgressPolling()
 
-                if (!playerHovered) {
-                  scheduleControlsHide()
-                }
+                // Playback counts as interaction: show the overlay and
+                // start the inactivity timer. Hovering must NOT keep it
+                // visible – the iframe swallows mousemove events, so a
+                // hover-based exception would keep the overlay forever.
+                showPlayerControls()
 
                 emit('ready')
               }
@@ -1000,14 +1002,15 @@ function rememberScrollPosition() {
 
 /**
  * SHOW/HIDE CONTROLS (FULLSCREEN)
+ *
+ * Hiding is purely inactivity-based: any interaction shows the overlay
+ * and restarts the timer, and the timer always runs while playing.
+ * Hover must not suppress hiding – otherwise the YouTube iframe (which
+ * swallows mousemove) would keep the overlay on screen forever.
  */
-// Shows the fullscreen button and restarts the hide timer.
+// Shows the overlay and restarts the hide timer.
 function handleUserInteraction() {
   showPlayerControls()
-
-  if (isPlaying.value) {
-    scheduleControlsHide()
-  }
 }
 
 function handleVideoClick() {
@@ -1020,22 +1023,18 @@ function handleVideoTouchEnd() {
   handleUserInteraction()
 }
 
-// Shows the fullscreen button when the mouse enters the player.
+// Entering the player counts as interaction (shows + restarts timer).
 function handlePlayerEnter() {
   playerHovered = true
   showPlayerControls()
 }
 
-// Hides the fullscreen button after the mouse leaves the player.
+// Only needed for the keyboard shortcuts (volume keys).
 function handlePlayerLeave() {
   playerHovered = false
-
-  if (isPlaying.value) {
-    scheduleControlsHide()
-  }
 }
 
-// Starts the timer that hides the fullscreen button.
+// Starts the timer that hides the overlay while playing.
 function scheduleControlsHide() {
   clearTimeout(controlsHideTimeout)
 
@@ -1046,10 +1045,14 @@ function scheduleControlsHide() {
   }, 4000)
 }
 
-// Shows the fullscreen button and clears the hide timer.
+// Shows the overlay – and restarts the hide timer while playing.
 function showPlayerControls() {
   clearTimeout(controlsHideTimeout)
   showControls.value = true
+
+  if (isPlaying.value) {
+    scheduleControlsHide()
+  }
 }
 
 // endregion
@@ -1096,7 +1099,12 @@ function showPlayerControls() {
   bottom: 35px;
 }
 
-.video-overlay--hidden {
+// Both overlay variants must hide. Two classes → higher specificity than
+// the single-class base rules (.video-overlay / .video-overlay-top-right),
+// which would otherwise win by source order and keep the top-right slot
+// (e.g. the skill video 3-dots button) visible.
+.video-overlay.video-overlay--hidden,
+.video-overlay-top-right.video-overlay--hidden {
   opacity: 0;
   pointer-events: none;
 }

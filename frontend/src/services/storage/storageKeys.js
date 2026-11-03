@@ -33,6 +33,8 @@ export const STORAGE_KEYS = {
   challenges: 'hgc-challenges',
   statisticsUi: 'hgc-statistics-ui',
   statisticsGoals: 'hgc-statistics-goals',
+  // V0.8: persönliche Quellen des Nutzers (Quellen-Tool)
+  sources: 'hgc-sources',
   // V0.5: gerätespezifische Sync-Einstellungen (Backup-Wahl)
   syncSettings: 'hgc-sync-settings'
 }

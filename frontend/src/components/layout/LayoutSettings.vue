@@ -39,23 +39,34 @@
               />
             </q-item-label>
 
-            <!-- SETTING: REVEAL LAYOUT HEADER -->
+            <!-- SETTING: HEADER-VERHALTEN (normal / scroll / auto) -->
             <q-item
-              clickable
               dense
               class="layout-settings__option"
-              @click="storeConfig.settings.revealLayoutHeader = !storeConfig.settings.revealLayoutHeader"
             >
-              <q-item-section>
-                Header beim Scrollen ausblenden
-              </q-item-section>
-
-              <q-item-section side>
-                <q-toggle
-                  v-model="storeConfig.settings.revealLayoutHeader"
-                  @click.stop
-                />
-              </q-item-section>
+              <q-select
+                v-model="storeConfig.settings.headerMode"
+                :options="headerModes"
+                option-label="label"
+                option-value="id"
+                emit-value
+                map-options
+                outlined
+                dense
+                class="col-12"
+                label="Header-Verhalten"
+              >
+                <template #option="scope">
+                  <q-item v-bind="scope.itemProps">
+                    <q-item-section>
+                      <q-item-label>{{ scope.opt.label }}</q-item-label>
+                      <q-item-label caption>
+                        {{ scope.opt.caption }}
+                      </q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </template>
+              </q-select>
             </q-item>
 
             <!-- SETTING: DARK MODE (nur mobil – am Desktop sitzt der Toggle im Header) -->
@@ -232,6 +243,49 @@
                 @update:model-value="(color) => updateColor(color, 'colorPrimary')"
                 @resetColor="() => storeConfig.settings.colorPrimary = initialData.colorPrimary"
               />
+            </q-item>
+
+            <!-- SETTING: HEADER-VERLAUF (Presets mit Swatch) -->
+            <q-item
+              dense
+              class="layout-settings__option"
+              style="padding-bottom: 8px;"
+            >
+              <q-select
+                v-model="storeConfig.settings.headerGradient"
+                :options="headerGradients"
+                option-label="label"
+                option-value="id"
+                emit-value
+                map-options
+                outlined
+                dense
+                class="col-12"
+                label="Header-Verlauf"
+              >
+                <template #option="scope">
+                  <q-item v-bind="scope.itemProps">
+                    <q-item-section avatar>
+                      <span
+                        class="gradient-swatch"
+                        :style="{ background: scope.opt.css }"
+                      />
+                    </q-item-section>
+
+                    <q-item-section>
+                      {{ scope.opt.label }}
+                    </q-item-section>
+                  </q-item>
+                </template>
+
+                <template #selected>
+                  <span
+                    class="gradient-swatch"
+                    :style="{ background: selectedHeaderGradient.css }"
+                  />
+                  <span class="q-ml-sm">{{ selectedHeaderGradient.label }}</span>
+                </template>
+              </q-select>
             </q-item>
           </q-list>
         </q-expansion-item>
@@ -799,6 +853,7 @@ import { useStoreStatisticsGoals } from '@/stores/storeStatisticsGoals'
 import { useStoreQuestStatistics } from '@/stores/RLG/storeQuestStatistics'
 import { useSkillTreeSettingsStore } from '@/stores/skilltree/settings-store'
 import { useSkillTreeStore } from '@/stores/skilltree/skilltree-store'
+import { useStoreSources } from '@/stores/sources/storeSources'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
@@ -830,6 +885,8 @@ import {autoSync} from '@/services/sync/autoSync'
 
 import ColorInputField from "@/components/general/ColorInputField.vue";
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
+import {headerGradients, resolveHeaderGradient} from '@/data/headerGradients'
+import {headerModes} from '@/data/headerModes'
 
 // region VARIABLES
 
@@ -849,6 +906,7 @@ const statisticsGoalsStore = useStoreStatisticsGoals()
 const questStatisticsStore = useStoreQuestStatistics()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
+const sourcesStore = useStoreSources()
 // for full backup (V0.2)
 const fullBackupFile = ref(null)
 const fullBackupImporting = ref(false)
@@ -898,6 +956,11 @@ const initialData = ref({
   colorPrimary: getCssVar('primary'),
   // colorBackground: getCssVar('accent')
 })
+
+// Header-Verlauf: aktuelles Preset für den Swatch im Select
+const selectedHeaderGradient = computed(
+  () => resolveHeaderGradient(storeConfig.settings.headerGradient)
+)
 
 // dialogs
 const adminClickCount = ref(0)
@@ -1541,6 +1604,7 @@ async function reloadRevisedStores(keys) {
     [STORAGE_KEYS.statisticsGoals]: () => statisticsGoalsStore.loadStore(),
     [STORAGE_KEYS.skilltrees]: () => skillTreeStore.loadStore(),
     [STORAGE_KEYS.skilltreeSettings]: () => skillTreeSettingsStore.loadStore(),
+    [STORAGE_KEYS.sources]: () => sourcesStore.loadStore(),
   }
 
   for (const key of keys) {
@@ -2236,6 +2300,15 @@ onUnmounted(() => {
   min-height: 28px;
   padding-top: 0;
   padding-bottom: 0;
+}
+
+/* Farbchip für die Header-Verlauf-Presets (Select + Dropdown) */
+.gradient-swatch {
+  display: inline-block;
+  width: 28px;
+  height: 16px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
 
 .admin-button {

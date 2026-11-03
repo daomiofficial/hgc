@@ -2,7 +2,7 @@
   <q-header
     :elevated="!$q.dark.isActive"
     :class="{ 'layout-header--hidden': !headerVisible }"
-    class="bg-primary"
+    :style="{ background: headerBackground }"
     @mouseenter="layoutHeaderStore.setHeaderHovered(true)"
     @mouseleave="layoutHeaderStore.setHeaderHovered(false)"
   >
@@ -27,6 +27,22 @@
       <q-space />
 
       <!-- right -->
+      <!-- HEADER AUSBLENDEN (nur wenn ein Ausblend-Modus aktiv ist).
+           Bewusst links vom Musik-Button: ganz rechts liegt der Settings-Button. -->
+      <q-btn
+        v-if="headerMode !== 'normal'"
+        flat
+        round
+        dense
+        icon="mdi-chevron-up"
+        :size="$q.screen.lt.xs ? 'sm' : 'md'"
+        class="layout-header-hide-btn"
+        aria-label="Header ausblenden"
+        @click="layoutHeaderStore.hideHeader()"
+      >
+        <q-tooltip>Header ausblenden</q-tooltip>
+      </q-btn>
+
       <MusicPlayerButton />
 
       <MusicPlayer />
@@ -35,34 +51,21 @@
            Einstellungen (der Header ist dort zu schmal für das breite Element). -->
       <ToggleDarkMode v-if="!$q.screen.lt.sm" />
 
-      <!-- SETTINGS -->
+      <!-- SETTINGS (bleibt ganz rechts außen) -->
       <LayoutSettings />
-
-      <!-- HEADER AUSBLENDEN (nur wenn der App-Modus aktiv ist) -->
-      <q-btn
-        v-if="storeConfig.settings.revealLayoutHeader"
-        flat
-        round
-        dense
-        icon="mdi-chevron-up"
-        :size="$q.screen.lt.xs ? 'sm' : 'md'"
-        aria-label="Header ausblenden"
-        @click="layoutHeaderStore.hideHeader()"
-      >
-        <q-tooltip>Header ausblenden</q-tooltip>
-      </q-btn>
     </q-toolbar>
   </q-header>
 </template>
 
 <script setup>
 // region IMPORTS
-import {onMounted, onUnmounted, watch} from 'vue'
+import {computed, onMounted, onUnmounted, watch} from 'vue'
 import {storeToRefs} from 'pinia'
 import {useQuasar} from "quasar";
 
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
+import {resolveHeaderGradient} from '@/data/headerGradients'
 
 import ButtonLayoutMenu from '@/components/button/ButtonLayoutMenu.vue'
 import ButtonHome from '@/components/button/ButtonHome.vue'
@@ -81,6 +84,21 @@ const $q = useQuasar()
 const storeConfig = useStoreConfig()
 const layoutHeaderStore = useLayoutHeaderStore()
 const {headerVisible} = storeToRefs(layoutHeaderStore)
+
+/*
+ * Header-Hintergrund aus dem gewählten Preset (data/headerGradients.js).
+ * Inline-Style statt Klasse, damit Einstellungen und Swatches dieselbe
+ * CSS-Recipe verwenden und nichts doppelt gepflegt werden muss.
+ */
+const headerBackground = computed(
+  () => resolveHeaderGradient(storeConfig.settings.headerGradient).css
+)
+
+// Header-Verhalten: 'normal' | 'scroll' | 'auto' (data/headerModes.js)
+const headerMode = computed(() => storeConfig.settings.headerMode ?? 'normal')
+
+// Scroll-/Gesten-Logik gibt es nur im Modus 'scroll'.
+const scrollMode = computed(() => headerMode.value === 'scroll')
 
 /*
  * PULL-TO-REVEAL
@@ -165,10 +183,11 @@ onUnmounted(() => {
   endEdgePull()
 })
 
-// Setting aus: Header sofort wieder einblenden.
+// Moduswechsel: 'normal' zeigt den Header dauerhaft, 'auto' blendet ihn
+// sofort aus, 'scroll' lässt ihn stehen (erstes Scrollen blendet aus).
 watch(
-  () => storeConfig.settings.revealLayoutHeader,
-  enabled => layoutHeaderStore.syncFromSetting(enabled),
+  headerMode,
+  mode => layoutHeaderStore.syncFromMode(mode),
   {immediate: true}
 )
 
@@ -236,6 +255,10 @@ function accumulatePull(distance) {
 }
 
 function handleScroll() {
+  if (!scrollMode.value) {
+    return
+  }
+
   const scrollTop = window.scrollY
   const scrollingDown = scrollTop > lastScrollTop
 
@@ -261,6 +284,10 @@ function handleScroll() {
  * Scroll-Bewegung vorbei ist – unabhängig davon, wie sie ausgelöst wurde.
  */
 function handleScrollEnd() {
+  if (!scrollMode.value) {
+    return
+  }
+
   clearTimeout(armTimer)
   armTimer = null
 
@@ -268,7 +295,7 @@ function handleScrollEnd() {
 }
 
 function handleWheel(event) {
-  if (isCanvasEvent(event)) {
+  if (!scrollMode.value || isCanvasEvent(event)) {
     return
   }
 
@@ -323,7 +350,8 @@ function handleWheel(event) {
  * Griff in der Ecke.
  */
 function handlePointerDown(event) {
-  if (headerVisible.value) {
+  // Keine Zieh-Geste außerhalb des Scroll-Modus ('auto' = nur Chevron).
+  if (!scrollMode.value || headerVisible.value) {
     return
   }
 
@@ -395,6 +423,24 @@ function endEdgePull() {
   .layout-header-toolbar {
     padding-left: 4px;
     padding-right: 4px;
+  }
+}
+
+/*
+ * Abstand zum Musik-Button.
+ *
+ * Die Buttons im rechten Cluster liegen ohne eigenen Margin direkt
+ * nebeneinander. Einzige Ausnahme ist der Dark-Mode-Toggle: sein
+ * `.q-toggle__inner` hat `padding: .325em .3em` bei `font-size: 40px`
+ * (size="md") – also 12px sichtbarer Leerraum links und rechts.
+ *
+ * Damit der Chevron denselben Rhythmus hat, bekommt er genau diesen Wert.
+ * Unter 1024px ist der Toggle ausgeblendet (er wandert in die Settings),
+ * dort liegen alle Buttons wieder direkt aneinander – also 0.
+ */
+@media only screen and (min-width: 1024px) {
+  .layout-header-hide-btn {
+    margin-right: 12px;
   }
 }
 

@@ -195,7 +195,10 @@
         "title": "Titel zum RLG aktivieren"
       },
       "quest": {
-        "neutralDifficulty": "Neue Quests mit Schwierigkeit „Normal“ starten"
+        "neutralDifficulty": "Neue Quests mit Schwierigkeit „Normal“ starten",
+        "fontFamily": "Schriftart der ToDo-Texte",
+        "fontDefault": "Standard (Roboto)",
+        "fontSerif": "System-Serife"
       },
       "module": {
         "content": {
@@ -360,9 +363,41 @@
       "simple": "NSDR",
       "title": "Schlaflose Tiefenentspannung"
     },
-    "sources": {
+    "recommendedSources": {
       "intro": "Eine kuratierte Sammlung interessanter Quellen, nach Kategorien sortiert. Die Links öffnen in einem neuen Tab.",
+      "title": "Empfohlene Quellen",
+      "visit": "Besuchen"
+    },
+    "sources": {
+      "add": "Quelle hinzufügen",
+      "cancel": "Abbrechen",
+      "category": "Kategorie",
+      "delete": "Löschen",
+      "deleteConfirm": "„{name}“ wirklich löschen? Das kann nicht rückgängig gemacht werden.",
+      "description": "Beschreibung",
+      "edit": "Bearbeiten",
+      "editorEdit": "Quelle bearbeiten",
+      "editorNew": "Neue Quelle",
+      "empty": "Noch keine Quellen. Füge deine erste Quelle hinzu, um deine eigene Sammlung zu starten.",
+      "intro": "Deine persönliche Sammlung von Quellen. Füge Links hinzu, die du behalten möchtest, und öffne sie direkt.",
+      "name": "Name",
+      "newSource": "Neue Quelle",
+      "noResults": "Keine passenden Quellen gefunden.",
+      "required": "Pflichtfeld",
+      "save": "Speichern",
+      "search": "Quellen durchsuchen…",
+      "sortAscending": "Aufsteigend",
+      "sortBy": "Sortieren",
+      "sortCategory": "Kategorie",
+      "sortCreatedAt": "Zuletzt hinzugefügt",
+      "sortDescending": "Absteigend",
+      "sortLastUsed": "Zuletzt benutzt",
+      "sortManual": "Manuell",
+      "sortName": "Name",
       "title": "Quellen",
+      "url": "URL",
+      "urlHint": "https://beispiel.de",
+      "urlInvalid": "Bitte eine gültige http(s)-URL eingeben.",
       "visit": "Besuchen"
     },
     "yoga": {

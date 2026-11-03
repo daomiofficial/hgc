@@ -4,6 +4,7 @@
     :class="[
       `skill-node--${data.state}`,
       `skill-node--rarity-${data.rarity}`,
+      designId ? `skill-node--design-${designId}` : '',
       {
         'skill-node--arcane-mastery': design.masteryStyle === 'arcane',
         'skill-node--cover-layout': coverLayout,
@@ -545,6 +546,12 @@ const props = defineProps({
   design: {
     type: Object,
     required: true
+  },
+
+  // Nur bei Test-/Vergleichs-Nodes: eigenes Design unabhängig vom Tree.
+  designId: {
+    type: String,
+    default: ''
   },
 
   masteryShine: {

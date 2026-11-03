@@ -81,9 +81,9 @@ import ToolSwitcherSelect from '@/components/layout/ToolSwitcherSelect.vue'
 const storeConfig = useStoreConfig()
 const layoutHeaderStore = useLayoutHeaderStore()
 
-// Nur zeigen, wenn der App-Modus aktiv ist und der Header wirklich weg ist.
+// Nur zeigen, wenn ein Ausblend-Modus aktiv ist und der Header wirklich weg ist.
 const show = computed(
-  () => storeConfig.settings.revealLayoutHeader && !layoutHeaderStore.headerVisible
+  () => storeConfig.settings.headerMode !== 'normal' && !layoutHeaderStore.headerVisible
 )
 
 // AppFullscreen.isActive ist reaktiv (Quasar-Plugin) – kein eigener Listener nötig.

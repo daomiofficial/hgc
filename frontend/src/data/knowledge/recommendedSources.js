@@ -1,4 +1,4 @@
-export const sourcesData = [
+export const recommendedSourcesData = [
   {
     name: 'Kommunen',
     items: [

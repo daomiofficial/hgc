@@ -1,95 +1,665 @@
 <template>
   <wrapper-card class="text-center">
-    <wrapper-info-text v-if="getGlobalLanguage() === 'de'">{{
-        $t('label.language.de.notavailable')
-      }}
-    </wrapper-info-text>
-
     <wrapper-header
       :title="$t('knowledge.sources.title')"
       enable-back-button
       back-button-route-to="/knowledge"
-    />
+    >
+      <template #info>
+        <div class="text-body2 text-left">
+          {{ $t('knowledge.sources.intro') }}
+        </div>
+      </template>
+    </wrapper-header>
 
     <wrapper-text-block>
-      {{ $t('knowledge.sources.intro') }}
+      <!-- Suche + neue Quelle -->
+      <div class="row items-center no-wrap q-gutter-sm q-mt-md">
+        <q-input
+          v-model="search"
+          class="col"
+          outlined dense
+          clearable
+          hide-bottom-space
+          :placeholder="$t('knowledge.sources.search')"
+          :aria-label="$t('knowledge.sources.search')"
+          @keyup.enter="openFirstResult"
+        >
+          <template #prepend>
+            <q-icon name="search"/>
+          </template>
+        </q-input>
 
-      <div v-for="category in sources" :key="category.name">
+        <q-btn
+          class="source-add-btn"
+          color="primary"
+          icon="add"
+          :aria-label="$t('knowledge.sources.add')"
+        >
+          <q-menu
+            v-model="showAddMenu"
+            anchor="bottom right"
+            self="top right"
+            :offset="[0, 8]"
+            @before-show="resetNewSource"
+          >
+            <q-card class="source-add-menu" flat>
+              <q-card-section class="q-pb-none">
+                <div class="text-subtitle1 text-weight-medium">
+                  {{ $t('knowledge.sources.newSource') }}
+                </div>
+              </q-card-section>
 
-        <WrapperInlineHeader :label="category.name"/>
+              <q-card-section class="q-gutter-sm">
+                <q-input
+                  v-model="newSource.name"
+                  outlined dense
+                  autofocus
+                  :label="$t('knowledge.sources.name')"
+                  :error="newNameError"
+                  :error-message="$t('knowledge.sources.required')"
+                  @update:model-value="newNameError = false"
+                />
 
-        <q-list class="text-left">
-          <template v-for="source in category.items" :key="source.name">
+                <q-input
+                  v-model="newSource.description"
+                  outlined dense
+                  autogrow
+                  type="textarea"
+                  :label="$t('knowledge.sources.description')"
+                />
 
-            <!-- main source -->
+                <q-input
+                  v-model="newSource.url"
+                  outlined dense
+                  type="url"
+                  :label="$t('knowledge.sources.url')"
+                  :hint="$t('knowledge.sources.urlHint')"
+                  :error="newUrlError"
+                  :error-message="$t('knowledge.sources.urlInvalid')"
+                  @update:model-value="newUrlError = false"
+                />
+
+                <q-select
+                  v-model="newSource.category"
+                  outlined dense
+                  clearable
+                  use-input
+                  new-value-mode="add-unique"
+                  :options="categoryNames"
+                  :label="$t('knowledge.sources.category')"
+                  options-dense
+                />
+              </q-card-section>
+
+              <q-card-actions align="right">
+                <q-btn
+                  class="toolbar-btn"
+                  flat
+                  no-caps
+                  :label="$t('knowledge.sources.cancel')"
+                  v-close-popup
+                />
+                <q-btn
+                  color="primary"
+                  no-caps
+                  :label="$t('knowledge.sources.save')"
+                  @click="createSource"
+                />
+              </q-card-actions>
+            </q-card>
+          </q-menu>
+        </q-btn>
+      </div>
+
+      <!-- Filter: Kategorie + Sortierung -->
+      <div class="source-filters q-mt-sm">
+        <q-select
+          v-model="selectedCategory"
+          class="source-filter"
+          dense outlined
+          clearable
+          emit-value
+          map-options
+          :options="categoryFilterOptions"
+          :label="$t('knowledge.sources.category')"
+          options-dense
+        />
+
+        <q-select
+          v-model="sortKey"
+          class="source-filter"
+          dense outlined
+          emit-value
+          map-options
+          :options="sortOptions"
+          :label="$t('knowledge.sources.sortBy')"
+          options-dense
+        />
+
+        <q-btn
+          flat round
+          class="toolbar-btn"
+          :icon="sortDesc ? 'mdi-sort-descending' : 'mdi-sort-ascending'"
+          :disable="sortKey === 'manual'"
+          :aria-label="sortDesc
+            ? $t('knowledge.sources.sortDescending')
+            : $t('knowledge.sources.sortAscending')"
+          @click="toggleSortDirection"
+        >
+          <q-tooltip>
+            {{ sortDesc
+              ? $t('knowledge.sources.sortDescending')
+              : $t('knowledge.sources.sortAscending') }}
+          </q-tooltip>
+        </q-btn>
+      </div>
+
+      <!-- Quellenliste (Suche + Kategorie-Filter + Sortierung) -->
+      <q-list v-if="filteredSources.length" class="text-left q-mt-md" separator>
+        <template v-for="source in filteredSources" :key="source.id">
+
+          <!-- Quelle -->
+          <q-item>
+            <q-item-section avatar>
+              <q-icon name="link" color="primary" size="xs"/>
+            </q-item-section>
+
+            <q-item-section>
+              <q-item-label>{{ source.name }}</q-item-label>
+
+              <q-item-label
+                v-if="source.description || sortKey === 'createdAt'"
+                caption
+              >
+                <template v-if="sortKey === 'createdAt'">{{ formatDate(source.createdAt) }}</template>
+                <template v-if="sortKey === 'createdAt' && source.description"> · </template>
+                <template v-if="source.description">{{ source.description }}</template>
+              </q-item-label>
+
+              <q-item-label caption class="ellipsis">{{ source.url }}</q-item-label>
+            </q-item-section>
+
+            <q-item-section side>
+              <div class="row q-gutter-xs">
+                <q-btn
+                  class="toolbar-btn"
+                  flat round dense
+                  icon="open_in_new"
+                  :href="source.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :aria-label="$t('knowledge.sources.visit')"
+                  @click="store.markSourceUsed(source.id)"
+                />
+
+                <q-btn
+                  class="toolbar-btn"
+                  flat round dense
+                  icon="edit"
+                  :aria-label="$t('knowledge.sources.edit')"
+                  @click="openEditDialog(source)"
+                />
+
+                <q-btn
+                  class="toolbar-btn"
+                  flat round dense
+                  icon="delete"
+                  color="negative"
+                  :aria-label="$t('knowledge.sources.delete')"
+                  @click="openDeleteDialog(source)"
+                />
+              </div>
+            </q-item-section>
+          </q-item>
+
+          <!-- Unterlinks der Quelle -->
+          <div v-if="source.subLinks && source.subLinks.length" class="source-sublinks">
             <q-item
-              :clickable="!!source.url"
-              :tag="source.url ? 'a' : 'div'"
-              :href="source.url || undefined"
-              :target="source.url ? '_blank' : undefined"
-              :rel="source.url ? 'noopener noreferrer' : undefined"
+              v-for="subLink in source.subLinks"
+              :key="subLink.url || subLink.name"
+              dense
+              clickable
+              tag="a"
+              :href="subLink.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              @click="store.markSourceUsed(source.id)"
             >
               <q-item-section avatar>
-                <q-icon name="link" color="primary" size="xs"/>
+                <q-icon name="subdirectory_arrow_right" color="primary" size="xs"/>
               </q-item-section>
 
               <q-item-section>
-                <q-item-label>{{ source.name }}</q-item-label>
-                <q-item-label v-if="source.description" caption>{{ source.description }}</q-item-label>
+                <q-item-label>{{ subLink.name }}</q-item-label>
+                <q-item-label v-if="subLink.description" caption>{{ subLink.description }}</q-item-label>
               </q-item-section>
 
-              <q-item-section v-if="source.url" side>
+              <q-item-section side>
                 <q-icon name="open_in_new" size="xs"/>
               </q-item-section>
             </q-item>
+          </div>
 
-            <!-- sub links of the main source -->
-            <div v-if="source.subLinks && source.subLinks.length" class="source-sublinks">
-              <q-item
-                v-for="subLink in source.subLinks"
-                :key="subLink.url || subLink.name"
-                dense
-                clickable
-                tag="a"
-                :href="subLink.url"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <q-item-section avatar>
-                  <q-icon name="subdirectory_arrow_right" color="primary" size="xs"/>
-                </q-item-section>
+        </template>
+      </q-list>
 
-                <q-item-section>
-                  <q-item-label>{{ subLink.name }}</q-item-label>
-                  <q-item-label v-if="subLink.description" caption>{{ subLink.description }}</q-item-label>
-                </q-item-section>
+      <!-- Keine Treffer -->
+      <div v-else-if="search.trim() || selectedCategory" class="q-mt-md q-pa-lg text-grey-6">
+        {{ $t('knowledge.sources.noResults') }}
+      </div>
 
-                <q-item-section side>
-                  <q-icon name="open_in_new" size="xs"/>
-                </q-item-section>
-              </q-item>
-            </div>
-
-          </template>
-        </q-list>
-
+      <!-- Leerzustand -->
+      <div v-else class="q-mt-md q-pa-lg text-grey-6">
+        {{ $t('knowledge.sources.empty') }}
       </div>
     </wrapper-text-block>
     <br>
   </wrapper-card>
+
+  <!-- Quelle bearbeiten -->
+  <q-dialog v-model="showEditor">
+    <q-card class="source-dialog">
+      <q-card-section class="q-pb-none">
+        <div class="text-h6">
+          {{ $t('knowledge.sources.editorEdit') }}
+        </div>
+      </q-card-section>
+
+      <q-card-section class="q-gutter-md">
+        <q-input
+          v-model="form.name"
+          outlined dense
+          autofocus
+          :label="$t('knowledge.sources.name')"
+          :error="nameError"
+          :error-message="$t('knowledge.sources.required')"
+          @update:model-value="nameError = false"
+        />
+
+        <q-input
+          v-model="form.description"
+          outlined dense
+          autogrow
+          type="textarea"
+          :label="$t('knowledge.sources.description')"
+        />
+
+        <q-input
+          v-model="form.url"
+          outlined dense
+          type="url"
+          :label="$t('knowledge.sources.url')"
+          :hint="$t('knowledge.sources.urlHint')"
+          :error="urlError"
+          :error-message="$t('knowledge.sources.urlInvalid')"
+          @update:model-value="urlError = false"
+        />
+
+        <q-select
+          v-model="form.category"
+          outlined dense
+          clearable
+          use-input
+          new-value-mode="add-unique"
+          :options="categoryNames"
+          :label="$t('knowledge.sources.category')"
+          options-dense
+        />
+      </q-card-section>
+
+      <q-card-actions align="right">
+        <q-btn
+          class="toolbar-btn"
+          flat
+          no-caps
+          :label="$t('knowledge.sources.cancel')"
+          v-close-popup
+        />
+        <q-btn
+          color="primary"
+          no-caps
+          :label="$t('knowledge.sources.save')"
+          @click="saveSource"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
+  <!-- Quelle löschen -->
+  <q-dialog v-model="showDelete">
+    <q-card class="source-dialog">
+      <q-card-section class="text-h6">
+        {{ $t('knowledge.sources.delete') }}
+      </q-card-section>
+
+      <q-card-section>
+        {{ $t('knowledge.sources.deleteConfirm', {name: sourceToDelete?.name}) }}
+      </q-card-section>
+
+      <q-card-actions align="right">
+        <q-btn
+          class="toolbar-btn"
+          flat
+          no-caps
+          :label="$t('knowledge.sources.cancel')"
+          v-close-popup
+        />
+        <q-btn
+          color="negative"
+          no-caps
+          :label="$t('knowledge.sources.delete')"
+          @click="deleteSourceConfirmed"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup>
-import {getGlobalLanguage} from '@/utils/browserUtils'
+import {computed, onMounted, reactive, ref} from 'vue'
+import {storeToRefs} from 'pinia'
+import {useI18n} from 'vue-i18n'
+
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
-import WrapperInfoText from '@/components/wrapper/WrapperInfoText.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
-import WrapperInlineHeader from '@/components/wrapper/WrapperInlineHeader.vue'
-import {sourcesData as sources} from '@/data/knowledge/sources'
+
+import {normalizeSourceUrl, useStoreSources} from '@/stores/sources/storeSources'
+
+// VARIABLES
+// store
+const store = useStoreSources()
+const {sources} = storeToRefs(store)
+
+// i18n
+const {t} = useI18n()
+
+// search
+const search = ref('')
+
+// filters
+const selectedCategory = ref(null)
+const sortKey = ref('createdAt')
+const sortDesc = ref(true)
+
+// dialogs
+const showAddMenu = ref(false)
+const showEditor = ref(false)
+const showDelete = ref(false)
+
+// models
+const editingSource = ref(null)
+const sourceToDelete = ref(null)
+const form = reactive({
+  name: '',
+  description: '',
+  url: '',
+  category: ''
+})
+const newSource = reactive({
+  name: '',
+  description: '',
+  url: '',
+  category: ''
+})
+const nameError = ref(false)
+const urlError = ref(false)
+const newNameError = ref(false)
+const newUrlError = ref(false)
+
+// COMPUTED
+const sortOptions = computed(() => [
+  {label: t('knowledge.sources.sortCreatedAt'), value: 'createdAt'},
+  {label: t('knowledge.sources.sortLastUsed'), value: 'lastUsedAt'},
+  {label: t('knowledge.sources.sortName'), value: 'name'},
+  {label: t('knowledge.sources.sortCategory'), value: 'category'},
+  {label: t('knowledge.sources.sortManual'), value: 'manual'}
+])
+
+const categoryNames = computed(() => {
+  const seen = new Map()
+
+  for (const source of sources.value) {
+    if (!source.category) continue
+
+    const key = source.category.toLowerCase()
+
+    if (!seen.has(key)) {
+      seen.set(key, source.category)
+    }
+  }
+
+  return [...seen.values()].sort(
+    (a, b) => a.localeCompare(b, undefined, {sensitivity: 'base'})
+  )
+})
+
+const searchedSources = computed(() => {
+  const query = search.value.trim().toLowerCase()
+
+  if (!query) {
+    return sources.value
+  }
+
+  return sources.value.filter(source =>
+    source.name.toLowerCase().includes(query) ||
+    source.url.toLowerCase().includes(query)
+  )
+})
+
+const categoryFilterOptions = computed(() => {
+  const counts = new Map()
+
+  for (const source of searchedSources.value) {
+    if (!source.category) continue
+
+    const key = source.category.toLowerCase()
+    const entry = counts.get(key)
+
+    if (entry) {
+      entry.count++
+    } else {
+      counts.set(key, {label: source.category, count: 1})
+    }
+  }
+
+  return [...counts.values()]
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, {sensitivity: 'base'}))
+    .map(entry => ({
+      label: `${entry.label} (${entry.count})`,
+      value: entry.label
+    }))
+})
+
+const filteredSources = computed(() => {
+  const categoryKey = selectedCategory.value?.toLowerCase()
+
+  const list = categoryKey
+    ? searchedSources.value.filter(
+      source => source.category.toLowerCase() === categoryKey
+    )
+    : [...searchedSources.value]
+
+  if (sortKey.value === 'manual') {
+    return list
+  }
+
+  return list.sort(compareSources)
+})
+
+// FUNCTIONS
+function compareSources(a, b) {
+  let primary = 0
+
+  switch (sortKey.value) {
+  case 'createdAt':
+    primary = a.createdAt - b.createdAt
+    break
+  case 'lastUsedAt':
+    primary = (a.lastUsedAt ?? 0) - (b.lastUsedAt ?? 0)
+    break
+  case 'name':
+    primary = a.name.localeCompare(b.name, undefined, {sensitivity: 'base'})
+    break
+  case 'category':
+    primary = a.category.localeCompare(b.category, undefined, {sensitivity: 'base'})
+    break
+  }
+
+  // Gleiche Werte immer A–Z – die Richtung gilt nur für das Sortierfeld.
+  if (primary === 0) {
+    return a.name.localeCompare(b.name, undefined, {sensitivity: 'base'})
+  }
+
+  return sortDesc.value ? -primary : primary
+}
+
+function toggleSortDirection() {
+  sortDesc.value = !sortDesc.value
+}
+
+function formatDate(timestamp) {
+  return new Date(timestamp).toLocaleDateString()
+}
+
+function resetNewSource() {
+  newSource.name = ''
+  newSource.description = ''
+  newSource.url = ''
+  newSource.category = ''
+  newNameError.value = false
+  newUrlError.value = false
+}
+
+function isValidHttpUrl(value) {
+  try {
+    const url = new URL(normalizeSourceUrl(value))
+
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+function createSource() {
+  newNameError.value = !newSource.name.trim()
+  newUrlError.value = !isValidHttpUrl(newSource.url)
+
+  if (newNameError.value || newUrlError.value) {
+    return
+  }
+
+  store.addSource({
+    name: newSource.name,
+    description: newSource.description,
+    url: newSource.url,
+    category: newSource.category
+  })
+
+  // Neue Quelle sichtbar machen: aktive Suche/Filter lösen.
+  search.value = ''
+  selectedCategory.value = null
+  resetNewSource()
+  showAddMenu.value = false
+}
+
+function openEditDialog(source) {
+  editingSource.value = source
+  form.name = source.name
+  form.description = source.description
+  form.url = source.url
+  form.category = source.category
+  nameError.value = false
+  urlError.value = false
+  showEditor.value = true
+}
+
+function saveSource() {
+  nameError.value = !form.name.trim()
+  urlError.value = !isValidHttpUrl(form.url)
+
+  if (nameError.value || urlError.value) {
+    return
+  }
+
+  store.updateSource({
+    ...editingSource.value,
+    name: form.name,
+    description: form.description,
+    url: form.url,
+    category: form.category
+  })
+
+  showEditor.value = false
+}
+
+function openFirstResult() {
+  if (!search.value.trim() || !filteredSources.value.length) {
+    return
+  }
+
+  const source = filteredSources.value[0]
+
+  store.markSourceUsed(source.id)
+  window.open(source.url, '_blank', 'noopener,noreferrer')
+}
+
+function openDeleteDialog(source) {
+  sourceToDelete.value = source
+  showDelete.value = true
+}
+
+function deleteSourceConfirmed() {
+  if (sourceToDelete.value) {
+    store.deleteSource(sourceToDelete.value.id)
+  }
+
+  sourceToDelete.value = null
+  showDelete.value = false
+}
+
+// LIFECYCLE HOOKS
+onMounted(async () => {
+  await store.loadStore()
+})
 </script>
 
 <style scoped>
+.source-dialog {
+  width: 100%;
+  max-width: 520px;
+}
+
+.source-add-menu {
+  width: 360px;
+  max-width: 90vw;
+}
+
+/* Quadratisch, exakt so hoch wie das dense Suchfeld (40 px),
+   nur leicht abgerundet statt rund. */
+.source-add-btn {
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.source-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.source-filter {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .source-sublinks {
   margin-left: 24px;
   padding-left: 8px;

@@ -251,8 +251,19 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       return false
     }
 
+    // Verknüpfungen zur entfernten Karte/zum entfernten Frame mit löschen.
+    const removedNodeIds = [
+      `subtree-card-${subTreeId}`,
+      `subtree-frame-${subTreeId}`
+    ]
+
     savedTrees.value.trees[mainTreeId] = {
       ...mainTree,
+      edges: (mainTree.edges ?? []).filter(
+        edge =>
+          !removedNodeIds.includes(edge.source) &&
+          !removedNodeIds.includes(edge.target)
+      ),
       composition: {
         subtrees: nextSubtrees.map((item, index) => ({
           ...item,

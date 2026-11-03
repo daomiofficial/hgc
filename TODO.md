@@ -35,6 +35,11 @@ notifications (timer module)
 - Activate vibrate & banner: settings -> notifications -> browser (brave/chrome) -> thgc.info -> activate vibration & banner
 - timer module needs windows permissions: browser->Benachrichtigungen->Banner&Ton&Vibration aktivieren // ->bitte nicht stören automatisch aktivieren->bei verwendung einer app im vollbildmodus deaktivieren sowie im spiel
 
+# TEMP: Design Test (04.11.2026)
+> - [ ] Nach dem Design-Vergleich **4 Sample-Nodes** entfernen: `design-test-modern`, `design-test-fantasy`, `design-test-arcane`, `design-test-arcaneglow`.
+> - [ ] Danach entscheiden: `design-test-current` behalten oder den kompletten Tree löschen.
+> - [ ] Temporären Seed `designTest` in `SkillTree.vue` und `src/data/skilltree/designTest.js` entfernen.
+
 # Roadmap
 > - [ ] Build "Video Library" Page  
 >> 06.09.2026
@@ -935,3 +940,19 @@ Benachrichtigungen, Vibration und Banner aktiviert werden.
 
 Danach erscheint der Timer bei Ablauf mit
 🔊 Ton + 📳 Vibration + 🔔 Banner.
+
+# Quellen-Tool (03.11.2026)
+
+## V1 - gebaut
+- [x] Empfohlene Quellen: `/knowledge/recommended-sources` (statisch, kuratiert, Kategorien + `subLinks`)
+- [x] Quellen-Tool: `/knowledge/sources` mit CRUD (`useStoreSources`, `hgc-sources`), leerer Start, Suche (Titel+URL) und `+`-Menü (Titel/Beschreibung/URL/Kategorie)
+- [x] Kategorie-Filter (q-select mit Counts), Sortierung (createdAt/lastUsed/Name/Kategorie/Manuell) + Richtung, Datum bei createdAt neben der Beschreibung
+- [x] Fullbackup + Auto-Sync für `hgc-sources` (SYNC_STORES, Store-Nachladen in LayoutSettings)
+
+## Offen
+- [ ] Tags: einheitliches Vokabular (Suche/Autocomplete + Nutzungszahl), noch kein UI
+- [ ] Sub-Links (`subLinks`) im Editor pflegbar
+- [ ] Drag-Reihenfolge für "Manuell" + Sortier-Persistenz
+- [ ] "Übernehmen" aus den empfohlenen Quellen (Opt-in, keine Auto-Übernahme)
+- [ ] Import/Export als JSON
+- [ ] Bias-Kennzeichnung (Perspektive/Rationale) - bewusst zurückgestellt

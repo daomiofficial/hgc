@@ -39,6 +39,7 @@ export const useRLGSettingsStore = defineStore(
 
       // quests
       questsStartWithNeutralDifficulty: false,
+      questFontFamily: '',
     }
 
     const settings = reactive({...defaults})

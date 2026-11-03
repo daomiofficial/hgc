@@ -35,6 +35,25 @@ import {storageService} from '@/services/storage/storageService'
  * @param {*} entry Ein Modul-Eintrag {type, id, data}
  * @returns {Object|null} reparierter Eintrag (oder null, wenn unbrauchbar)
  */
+/**
+ * Repariert eine Quest rekursiv (Bestandsdaten ohne Klassifikation/Sub-Quests)
+ * @param quest Quest-Datensatz
+ */
+function normalizeQuest(quest) {
+  if (!quest || typeof quest !== 'object') {
+    return
+  }
+
+  if (typeof quest.difficulty !== 'string') quest.difficulty = ''
+  if (!Array.isArray(quest.types)) quest.types = []
+  if (typeof quest.priority !== 'number') quest.priority = 0
+  if (!Array.isArray(quest.children)) quest.children = []
+
+  for (const child of quest.children) {
+    normalizeQuest(child)
+  }
+}
+
 function normalizeModule(entry) {
   if (!entry || typeof entry !== 'object') {
     return null
@@ -61,10 +80,7 @@ function normalizeModule(entry) {
       }
       // Jede Quest braucht die Felder der Klassifikation (Bestandsdaten).
       for (const quest of data.quests) {
-        if (!quest || typeof quest !== 'object') continue
-        if (typeof quest.difficulty !== 'string') quest.difficulty = ''
-        if (!Array.isArray(quest.types)) quest.types = []
-        if (typeof quest.priority !== 'number') quest.priority = 0
+        normalizeQuest(quest)
       }
       break
 

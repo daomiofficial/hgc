@@ -24,6 +24,7 @@ const routes = [
       { path: 'knowledge/yoga', component: () => import('@/pages/knowledge/articles/YogaIntro.vue') },
       { path: 'knowledge/meditation', component: () => import('@/pages/knowledge/articles/MeditationIntro.vue') },
       { path: 'knowledge/brand-connections', component: () => import('@/pages/knowledge/collections/BrandConnectionsPage.vue') },
+      { path: 'knowledge/recommended-sources', component: () => import('@/pages/knowledge/collections/RecommendedSourcesPage.vue') },
       { path: 'knowledge/sources', component: () => import('@/pages/knowledge/collections/SourcesPage.vue') },
       { path: 'knowledge/anatomy', component: () => import('@/pages/knowledge/tools/AnatomyPage.vue') },
       { path: 'challenges', component: () => import('@/pages/ChallengesPage.vue') }

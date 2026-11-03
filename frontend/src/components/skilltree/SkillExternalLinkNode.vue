@@ -1,0 +1,386 @@
+<template>
+  <div
+    class="skill-external-link-node"
+    :class="{'skill-external-link-node--edit': editMode}"
+    :aria-label="`${data.title} öffnen`"
+    role="link"
+    tabindex="0"
+    @pointerdown="rememberPointer"
+    @click="openLink"
+    @keydown.enter.prevent="emit('open-link', data.url)"
+    @keydown.space.prevent="emit('open-link', data.url)"
+  >
+    <!-- Anker: nur Kantengeometrie, immer exakt am Rahmen. -->
+    <Handle
+      id="anchor-top"
+      type="target"
+      :position="Position.Top"
+      :connectable="false"
+      class="skill-external-link-node__handle-anchor"
+    />
+
+    <Handle
+      id="grab-top"
+      type="target"
+      :position="Position.Top"
+      class="skill-external-link-node__handle-grab"
+    />
+
+    <div class="skill-external-link-node__icon">
+      <q-icon
+        name="mdi-link-variant"
+        size="18px"
+      />
+    </div>
+
+    <div class="skill-external-link-node__body">
+      <div class="skill-external-link-node__title">
+        {{ data.title }}
+      </div>
+
+      <div class="skill-external-link-node__url">
+        {{ displayUrl }}
+      </div>
+    </div>
+
+    <q-icon
+      class="skill-external-link-node__arrow"
+      name="mdi-open-in-new"
+      size="16px"
+    />
+
+    <Handle
+      id="anchor-bottom"
+      type="source"
+      :position="Position.Bottom"
+      :connectable="false"
+      class="skill-external-link-node__handle-anchor"
+    />
+
+    <Handle
+      id="grab-bottom"
+      type="source"
+      :position="Position.Bottom"
+      class="skill-external-link-node__handle-grab"
+    />
+
+    <!-- 3-Punkte-Menü: gleiches Design wie bei den Skill-Nodes. -->
+    <div
+      v-if="editMode && !data.embeddedTreeId"
+      class="skill-external-link-node__menu"
+      :class="{'skill-external-link-node__menu--open': isMenuOpen}"
+      @pointerdown.stop
+      @click.stop
+    >
+      <q-btn
+        class="skill-external-link-node__menu-button toolbar-btn"
+        icon="mdi-dots-vertical"
+        dense
+        flat
+        round
+        aria-label="Link-Menü"
+        @click.stop
+      >
+        <q-menu
+          anchor="bottom right"
+          self="top right"
+          @show="isMenuOpen = true"
+          @hide="isMenuOpen = false"
+        >
+          <q-list dense style="min-width: 190px">
+            <q-item
+              clickable
+              v-close-popup
+              @click="emit('edit-node', data.id)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-pencil-outline"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Bearbeiten
+              </q-item-section>
+            </q-item>
+
+            <q-separator/>
+
+            <q-item
+              clickable
+              v-close-popup
+              class="text-negative"
+              @click="emit('delete-node', data.id)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-trash-can-outline"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Löschen
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import {computed, inject, ref} from 'vue'
+import {Handle, Position} from '@vue-flow/core'
+
+const props = defineProps({
+  data: {
+    type: Object,
+    required: true
+  }
+})
+
+const emit = defineEmits([
+  'open-link',
+  'edit-node',
+  'delete-node'
+])
+
+const editMode = inject('skillTreeEditMode', ref(false))
+const isMenuOpen = ref(false)
+
+// Klick öffnet den Link – aber nicht nach einem Drag (Multi-Select).
+let pointerStart = null
+
+function rememberPointer(event) {
+  pointerStart = {
+    x: event.clientX,
+    y: event.clientY
+  }
+}
+
+function openLink(event) {
+  if (!props.data?.url) {
+    return
+  }
+
+  if (pointerStart) {
+    const moved = Math.hypot(
+      event.clientX - pointerStart.x,
+      event.clientY - pointerStart.y
+    )
+
+    pointerStart = null
+
+    if (moved > 4) {
+      return
+    }
+  }
+
+  emit('open-link', props.data.url)
+}
+
+const displayUrl = computed(() => {
+  const raw = String(props.data?.url ?? '').trim()
+
+  if (!raw) {
+    return 'Kein Link hinterlegt'
+  }
+
+  return raw
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/$/, '')
+})
+</script>
+
+<style scoped lang="scss">
+.skill-external-link-node {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  width: 240px;
+  padding: 12px 14px;
+
+  border: 1px solid color-mix(in srgb, var(--q-primary) 45%, transparent);
+  border-radius: 14px;
+
+  background: color-mix(in srgb, var(--q-primary) 8%, transparent);
+
+  color: inherit;
+
+  cursor: pointer;
+  user-select: none;
+
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: var(--q-primary);
+    background: color-mix(in srgb, var(--q-primary) 14%, transparent);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--q-primary) 28%, transparent);
+  }
+
+  &__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    width: 34px;
+    height: 34px;
+
+    border-radius: 10px;
+
+    background: color-mix(in srgb, var(--q-primary) 16%, transparent);
+  }
+
+  &__body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__title {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
+
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-clamp: 2;
+
+    max-height: 2.5em;
+
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  &__url {
+    margin-top: 3px;
+
+    font-size: 11px;
+    line-height: 1.3;
+
+    opacity: 0.6;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__arrow {
+    flex-shrink: 0;
+
+    opacity: 0.55;
+  }
+
+  // Anker: unsichtbar und nur für die Kantengeometrie.
+  :deep(.skill-external-link-node__handle-anchor) {
+    width: 0;
+    height: 0;
+    min-width: 0;
+    min-height: 0;
+
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+
+    opacity: 0;
+  }
+
+  :deep(.skill-external-link-node__handle-anchor.vue-flow__handle-top) {
+    top: -1px;
+  }
+
+  :deep(.skill-external-link-node__handle-anchor.vue-flow__handle-bottom) {
+    bottom: -1px;
+  }
+
+  // Greifpunkte: außerhalb des Rahmens, im Edit-Modus sichtbar.
+  :deep(.skill-external-link-node__handle-grab) {
+    width: 10px;
+    height: 10px;
+
+    border: 2px solid var(--q-primary);
+    background: rgba(255, 255, 255, 0.9);
+  }
+
+  &:not(&--edit) :deep(.skill-external-link-node__handle-grab) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  &--edit :deep(.skill-external-link-node__handle-grab.vue-flow__handle-top) {
+    top: -14px;
+  }
+
+  &--edit :deep(.skill-external-link-node__handle-grab.vue-flow__handle-bottom) {
+    bottom: -14px;
+  }
+
+  // 3-Punkte-Menü: gleiche Bubble wie an den Skill-Nodes.
+  &__menu {
+    position: absolute;
+    top: -15px;
+    right: -15px;
+    z-index: 6;
+
+    opacity: 0;
+    pointer-events: none;
+
+    transition: opacity 0.15s ease;
+  }
+
+  &:hover &__menu,
+  &:focus-within &__menu,
+  &__menu--open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  &__menu-button {
+    width: calc(22px * var(--skilltree-menu-scale, 1));
+    height: calc(22px * var(--skilltree-menu-scale, 1));
+    min-width: calc(22px * var(--skilltree-menu-scale, 1)) !important;
+    min-height: calc(22px * var(--skilltree-menu-scale, 1));
+    padding: 0;
+
+    background: rgba(255, 255, 255, 0.82);
+    color: rgba(0, 0, 0, 0.7);
+
+    font-size: calc(12px * var(--skilltree-menu-scale, 1)) !important;
+
+    backdrop-filter: blur(4px);
+
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.95);
+    }
+  }
+}
+
+@media (hover: none) {
+  .skill-external-link-node__menu {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+body.body--dark .skill-external-link-node__menu-button {
+  background: rgba(34, 32, 42, 0.92);
+  color: #f0f0f0;
+
+  &:hover {
+    background: rgba(48, 45, 60, 0.96);
+  }
+}
+</style>

@@ -86,7 +86,8 @@ const newQuest = {
   value: 0,
   difficulty: '',
   types: [],
-  priority: 0
+  priority: 0,
+  children: []
 }
 
 const newDaily = {

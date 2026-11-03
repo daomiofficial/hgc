@@ -17,6 +17,8 @@ import {getCssVar, setCssVar} from "quasar";
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
+import {headerGradientIds} from '@/data/headerGradients'
+import {headerModeIds} from '@/data/headerModes'
 
 export const useStoreConfig = defineStore(
   'storeConfig',
@@ -26,11 +28,12 @@ export const useStoreConfig = defineStore(
     const defaults = {
       cookiesAccepted: false,
       darkmodeActive: true, // true = dark, false = light, null = system
-      revealLayoutHeader: false,
+      headerMode: 'normal', // 'normal' | 'scroll' | 'auto' (data/headerModes.js)
       backgroundStars: 'overlay',
 
       // colouring
       colorPrimary: getCssVar('primary'),
+      headerGradient: 'solid', // 'solid' | 'depth' | 'glow' | 'edge' | 'diagonal'
       // colorBackground: getCssVar('accent'),
     }
 
@@ -53,6 +56,27 @@ export const useStoreConfig = defineStore(
         defaults,
         saved
       )
+
+      // Altbestand: `headerGradient` war ein Boolean (true = Verlauf).
+      // Jetzt eine Preset-ID – unbekannte Werte fallen auf 'solid'.
+      if (
+        typeof settings.headerGradient !== 'string' ||
+        !headerGradientIds.includes(settings.headerGradient)
+      ) {
+        settings.headerGradient = settings.headerGradient === true
+          ? 'depth'
+          : 'solid'
+      }
+
+      // Altbestand: `revealLayoutHeader` (Boolean) → `headerMode`.
+      // true = "blendet beim Scrollen aus", false = "immer sichtbar".
+      if (!headerModeIds.includes(settings.headerMode)) {
+        settings.headerMode = settings.revealLayoutHeader === true
+          ? 'scroll'
+          : 'normal'
+      }
+
+      delete settings.revealLayoutHeader
 
       applyColors()
     }

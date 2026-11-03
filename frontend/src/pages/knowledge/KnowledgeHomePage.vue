@@ -43,7 +43,8 @@ const treeNodes = reactive([
   { label: 'Introduction to Yoga', route: '/knowledge/yoga' },
   { label: 'Introduction to Meditation', route: '/knowledge/meditation' },
   { label: 'Brand Connections (for Activism!)', route: '/knowledge/brand-connections' },
-  { label: '🌐 Sources 🔗', route: '/knowledge/sources' }
+  { label: '🌐 Empfohlene Quellen 🔗', route: '/knowledge/recommended-sources' },
+  { label: '🌐 Quellen 🔗', route: '/knowledge/sources' }
 ])
 const selected = ref('')
 

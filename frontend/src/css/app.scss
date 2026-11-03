@@ -106,3 +106,22 @@ body.body--dark *::-webkit-scrollbar-thumb {
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: none;
 }
+
+// FLAGGEN-EMOJIS
+// Windows' "Segoe UI Emoji" enthält bewusst keine Länderflaggen – dort
+// werden Regional-Indicator-Paare als Buchstaben (z. B. "CN") gerendert.
+// Der Subset-Font liefert nur U+1F1E6–U+1F1FF (Twemoji-Flaggen, ~77 KB)
+// und wird dank unicode-range erst geladen, wenn eine Flagge erscheint.
+// Alle anderen Emojis bleiben beim System-Font.
+@font-face {
+  font-family: 'Twemoji Flags';
+  src: url('../assets/fonts/TwemojiFlags.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+1F1E6-1F1FF;
+}
+
+body {
+  font-family: 'Roboto', 'Twemoji Flags', '-apple-system', 'Helvetica Neue',
+    Helvetica, Arial, sans-serif;
+}
+

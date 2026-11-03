@@ -108,9 +108,9 @@ const {getViewport, setViewport} = useVueFlow()
 const storeConfig = useStoreConfig()
 const layoutHeaderStore = useLayoutHeaderStore()
 
-// Header ist weg und der App-Modus aktiv → Chevron zum Zurückholen zeigen.
+// Header ist weg und ein Ausblend-Modus aktiv → Chevron zum Zurückholen zeigen.
 const showHeaderReveal = computed(
-  () => storeConfig.settings.revealLayoutHeader && !layoutHeaderStore.headerVisible
+  () => storeConfig.settings.headerMode !== 'normal' && !layoutHeaderStore.headerVisible
 )
 
 const nodeTypes = {

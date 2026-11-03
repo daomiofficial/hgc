@@ -296,7 +296,7 @@
       <!-- VIEW / EDIT UMSCHALTER -->
       <q-btn
         class="skill-tree-toolbar__icon-btn"
-        :icon="isEditMode ? 'mdi-pencil-outline' : 'mdi-eye-outline'"
+        :icon="isEditMode ? 'mdi-eye-outline' : 'mdi-pencil-outline'"
         dense
         flat
         :aria-label="isEditMode ? 'Zur Ansicht wechseln' : 'Bearbeiten aktivieren'"
@@ -330,7 +330,7 @@
 
         <!-- + HINZUFÜGEN: SKILLS UND SUB-TREES -->
         <q-btn
-          class="skill-tree-toolbar__icon-btn"
+          class="skill-tree-toolbar__icon-btn skill-tree-toolbar__icon-btn--accent"
           icon="add"
           dense
           flat
@@ -454,6 +454,24 @@
 
                 <q-item-section>
                   <q-item-label>Sub-Tree</q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <q-separator/>
+
+              <q-item
+                clickable
+                @click="openExternalLinkDialog()"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="mdi-link-variant"
+                    size="20px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label>External Link</q-item-label>
                 </q-item-section>
               </q-item>
             </q-list>
@@ -786,7 +804,7 @@
             </q-item-label>
 
             <q-item
-              v-for="option in edgeTypeOptions"
+              v-for="option in hoveredEdgeTypeOptions"
               :key="option.value"
               clickable
               v-close-popup
@@ -879,8 +897,38 @@
       <!--      <Background/>-->
       <!-- Zoom + Fit View. Der Interaktions-Lock ist überflüssig: Im
            View-Modus sind Nodes nicht selektierbar/draggbar, im Edit-Modus
-           steuert der Modus-Umschalter die Interaktion. -->
-      <Controls :show-interactive="false"/>
+           steuert der Modus-Umschalter die Interaktion.
+           Die ±-Buttons sind per Slot ersetzt: identische Optik, aber
+           ×2/÷2 statt der 1,2-Schritte von Vue Flow. -->
+      <Controls :show-interactive="false">
+        <template #control-zoom-in>
+          <ControlButton
+            class="vue-flow__controls-zoomin"
+            :disabled="zoomInDisabled"
+            aria-label="Hineinzoomen (verdoppeln)"
+            title="Hineinzoomen (×2)"
+            @click="stepZoom(1)"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <path d="M32 18.133H18.133V32h-4.266V18.133H0v-4.266h13.867V0h4.266v13.867H32z"/>
+            </svg>
+          </ControlButton>
+        </template>
+
+        <template #control-zoom-out>
+          <ControlButton
+            class="vue-flow__controls-zoomout"
+            :disabled="zoomOutDisabled"
+            aria-label="Herauszoomen (halbieren)"
+            title="Herauszoomen (÷2)"
+            @click="stepZoom(-1)"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 5">
+              <path d="M0 0h32v4.2H0z"/>
+            </svg>
+          </ControlButton>
+        </template>
+      </Controls>
     </VueFlow>
 
     <!-- DETAIL PANEL -->
@@ -905,12 +953,6 @@
       >
         <div class="skill-detail-panel__drag-bar"/>
       </div>
-
-      <!-- RARITY CORNERS -->
-      <div class="skill-detail-panel__corner skill-detail-panel__corner--tl"/>
-      <div class="skill-detail-panel__corner skill-detail-panel__corner--tr"/>
-      <div class="skill-detail-panel__corner skill-detail-panel__corner--bl"/>
-      <div class="skill-detail-panel__corner skill-detail-panel__corner--br"/>
 
       <!-- HEADER -->
       <div class="skill-detail-panel__header">
@@ -987,9 +1029,11 @@
           <template v-if="!detailEditMode">
 
           <!-- DESCRIPTION -->
-          <div class="skill-detail-panel__description">
-            {{ selectedNode.data.description }}
-          </div>
+          <RichTextView
+            class="skill-detail-panel__description"
+            :model-value="selectedNode.data.description || ''"
+            collapsible
+          />
 
           <!-- RARITY -->
           <div class="skill-detail-panel__field">
@@ -1034,7 +1078,7 @@
               class="skill-detail-panel__mastery-controls"
             >
               <q-btn
-                v-for="step in [10, 5]"
+                v-for="step in [50, 10, 5]"
                 :key="`minus-${step}`"
                 dense
                 flat
@@ -1042,7 +1086,7 @@
                 :label="`−${step}`"
                 :aria-label="`Mastery um ${step} reduzieren`"
                 class="toolbar-btn"
-                style="width: 35.17px; height: 35.17px; font-size: 10px"
+                style="width: 32px; height: 32px; font-size: 10px"
                 :disable="!canEditMastery || selectedNode.data.mastery <= 0"
                 @click="changeMastery(-step)"
               />
@@ -1068,7 +1112,7 @@
               />
 
               <q-btn
-                v-for="step in [5, 10]"
+                v-for="step in [5, 10, 50]"
                 :key="`plus-${step}`"
                 dense
                 flat
@@ -1076,7 +1120,7 @@
                 :label="`+${step}`"
                 :aria-label="`Mastery um ${step} erhöhen`"
                 class="toolbar-btn"
-                style="width: 35.17px; height: 35.17px; font-size: 10px"
+                style="width: 32px; height: 32px; font-size: 10px"
                 :disable="!canEditMastery || selectedNode.data.mastery >= 1000"
                 @click="changeMastery(step)"
               />
@@ -1457,10 +1501,10 @@
           <div class="skill-detail-panel__field">
             <label>Beschreibung</label>
 
-            <textarea
-              :value="selectedNode.data.description"
-              rows="4"
-              @input="updateSkill('description', $event.target.value)"
+            <RichTextInput
+              :model-value="selectedNode.data.description || ''"
+              placeholder="Kurze Beschreibung …"
+              @update:model-value="updateSkill('description', $event)"
             />
           </div>
 
@@ -1468,11 +1512,18 @@
           <div class="skill-detail-panel__field">
             <label>Icon</label>
 
-            <input
-              :value="selectedNode.data.icon"
-              type="text"
-              @input="updateSkill('icon', $event.target.value)"
-            />
+            <div class="skill-detail-panel__icon-row">
+              <input
+                :value="selectedNode.data.icon"
+                type="text"
+                @input="updateSkill('icon', $event.target.value)"
+              />
+
+              <EmojiPickerButton
+                :model-value="selectedNode.data.icon || ''"
+                @update:model-value="updateSkill('icon', $event)"
+              />
+            </div>
           </div>
 
           <!-- BILD (ERSETZT DAS ICON) -->
@@ -1757,6 +1808,72 @@
       </q-card>
     </q-dialog>
 
+    <!-- EXTERNAL LINK (ANLEGEN / BEARBEITEN) -->
+    <q-dialog v-model="showExternalLinkDialog">
+      <q-card style="width: min(420px, 92vw)">
+        <q-card-section class="row items-center justify-between">
+          <div class="text-subtitle1 text-weight-bold">
+            {{ externalLinkNodeId ? 'Link bearbeiten' : 'External Link' }}
+          </div>
+
+          <q-btn
+            class="toolbar-btn"
+            flat
+            round
+            dense
+            icon="close"
+            aria-label="Dialog schließen"
+            @click="showExternalLinkDialog = false"
+          />
+        </q-card-section>
+
+        <q-card-section class="q-gutter-y-md">
+          <q-input
+            v-model="externalLinkForm.title"
+            dense
+            outlined
+            label="Titel"
+            autofocus
+            @keyup.enter="saveExternalLink"
+          />
+
+          <q-input
+            v-model="externalLinkForm.url"
+            dense
+            outlined
+            label="Link (URL)"
+            placeholder="https://…"
+            @keyup.enter="saveExternalLink"
+          />
+
+          <div
+            v-if="externalLinkError"
+            class="text-negative text-caption"
+          >
+            {{ externalLinkError }}
+          </div>
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn
+            class="toolbar-btn"
+            flat
+            no-caps
+            label="Abbrechen"
+            @click="showExternalLinkDialog = false"
+          />
+
+          <q-btn
+            unelevated
+            color="primary"
+            no-caps
+            :label="externalLinkNodeId ? 'Speichern' : 'Hinzufügen'"
+            @click="saveExternalLink"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
     <!-- LAYOUT CONFIRMATION -->
     <ConfirmDialog
       :visible="showLayoutConfirm"
@@ -1785,12 +1902,12 @@
     >
       <div class="q-pa-md" style="max-width: 360px">
         <div class="text-subtitle1 text-weight-bold q-mb-sm">
-          Skill löschen?
+          Node löschen?
         </div>
 
         <div>
           „{{ nodeToDelete?.data.title }}“ wird aus dem Skilltree entfernt.
-          Verbindungen zu diesem Skill werden ebenfalls gelöscht.
+          Verbindungen zu diesem Node werden ebenfalls gelöscht.
           Das lässt sich nicht rückgängig machen.
         </div>
       </div>
@@ -1853,11 +1970,14 @@
 // region IMPORTS
 import {computed, h, markRaw, nextTick, onMounted, onUnmounted, provide, ref, watch} from 'vue'
 import {VueFlow, MarkerType, useVueFlow} from '@vue-flow/core'
-import {Controls} from '@vue-flow/controls'
+// ControlButton wird für die eigenen ±-Buttons gebraucht: Sie übernehmen
+// Optik/Position des Pakets, zoomen aber in ×2-Schritten statt ×1,2.
+import {ControlButton, Controls} from '@vue-flow/controls'
 import dagre from '@dagrejs/dagre'
 
 import SkillNode from '@/components/skilltree/SkillNode.vue'
 import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
+import SkillExternalLinkNode from '@/components/skilltree/SkillExternalLinkNode.vue'
 import SkillSubtreeCard from '@/components/skilltree/SkillSubtreeCard.vue'
 import SkillSubtreeFrame from '@/components/skilltree/SkillSubtreeFrame.vue'
 import SkillEdge from '@/components/skilltree/SkillEdge.vue'
@@ -1896,6 +2016,9 @@ import {
   supplementsVersion
 } from "@/data/skilltree/supplements";
 
+// TEMP: Design-Vergleich (wird nach dem Test wieder entfernt).
+import {designTestSkills} from '@/data/skilltree/designTest'
+
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
@@ -1909,12 +2032,16 @@ import {getLocalDateKey} from '@/utils/dateUtils'
 import {videoCategories} from '@/data/workout/videoCategories'
 import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
 import ToolSwitcherSelect from '@/components/layout/ToolSwitcherSelect.vue'
-import {AppFullscreen, Notify} from 'quasar'
+import EmojiPickerButton from '@/components/general/EmojiPickerButton.vue'
+import RichTextInput from '@/components/general/RichTextInput.vue'
+import RichTextView from '@/components/general/RichTextView.vue'
+import {AppFullscreen, Notify, useQuasar} from 'quasar'
 // endregion
 
 // region VARIABLES
 
 // STORES
+const $q = useQuasar()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
 const layoutHeaderStore = useLayoutHeaderStore()
@@ -1981,6 +2108,13 @@ const seedSkillTrees = {
     version: supplementsVersion,
     skills: supplementsSkills,
     connections: supplementsConnections
+  },
+
+  // TEMP: nur für den Design-Vergleich, nach dem Test wieder entfernen.
+  designTest: {
+    title: 'Design Test',
+    skills: designTestSkills,
+    connections: []
   }
 }
 
@@ -2128,6 +2262,12 @@ const showSubtreePicker = ref(false)
 const subtreeToAdd = ref(null)
 const subtreeInsertMode = ref('reference')
 const subtreeReturnTreeId = ref(null)
+
+// External-Link-Node: Anlegen/Bearbeiten über einen kleinen Dialog.
+const showExternalLinkDialog = ref(false)
+const externalLinkNodeId = ref(null)
+const externalLinkForm = ref({title: '', url: ''})
+const externalLinkError = ref('')
 const draggingSubtreeCardId = ref(null)
 const showAddMenu = ref(false)
 
@@ -2292,7 +2432,7 @@ const subtreeCardNodes = computed(() =>
         },
         draggable: isEditMode.value,
         selectable: isEditMode.value,
-        connectable: false,
+        connectable: isEditMode.value,
         deletable: false
       }
     })
@@ -2401,7 +2541,7 @@ const trackSkillValid = computed(() => {
 
 // VUE FLOW
 const vueFlow = ref(null)
-const {getViewport, setViewport, onNodesInitialized, updateNodeInternals, getSelectedNodes, removeSelectedNodes} = useVueFlow()
+const {getViewport, setViewport, zoomTo, onNodesInitialized, updateNodeInternals, getSelectedNodes, removeSelectedNodes} = useVueFlow()
 
 // 3-Punkte-Menüs sollen beim Zoomen eine konstante, gut klickbare
 // Bildschirmgröße behalten. Die Skalierung passiert im Canvas – dort wird
@@ -2526,10 +2666,13 @@ function resolveDesign() {
 
 function SkillNodeWithDesign(props) {
   const embedded = Boolean(props.data?.embeddedTreeId)
+  const designOverride = props.data?.designOverride
+  const designId = skillTreeDesigns[designOverride] ? designOverride : ''
 
   return h(SkillNode, {
     ...props,
-    design: resolveDesign(),
+    design: designId ? skillTreeDesigns[designId] : resolveDesign(),
+    designId,
     masteryShine: skillTreeSettingsStore.masteryShine,
     coverLayout: skillTreeSettingsStore.coverLayout,
     transparentMode: skillTreeSettingsStore.transparentMode,
@@ -2589,6 +2732,31 @@ function SkillHeaderNodeWithActions(props) {
   })
 }
 
+function SkillExternalLinkNodeWithActions(props) {
+  const embedded = Boolean(props.data?.embeddedTreeId)
+
+  return h(SkillExternalLinkNode, {
+    ...props,
+    onOpenLink: url => {
+      const safeUrl = normalizeExternalUrl(url)
+
+      if (safeUrl) {
+        window.open(safeUrl, '_blank', 'noopener,noreferrer')
+      }
+    },
+    onEditNode: nodeId => {
+      if (!embedded) {
+        openExternalLinkDialog(nodeId)
+      }
+    },
+    onDeleteNode: nodeId => {
+      if (!embedded) {
+        requestDeleteSkill(nodeId)
+      }
+    }
+  })
+}
+
 function SkillSubtreeCardWithActions(props) {
   return h(SkillSubtreeCard, {
     ...props,
@@ -2618,6 +2786,7 @@ function SkillSubtreeFrameWithActions(props) {
 const nodeTypes = {
   skill: SkillNodeWithDesign,
   header: markRaw(SkillHeaderNodeWithActions),
+  externalLink: markRaw(SkillExternalLinkNodeWithActions),
   subtreeCard: markRaw(SkillSubtreeCardWithActions),
   subtreeFrame: markRaw(SkillSubtreeFrameWithActions)
 }
@@ -2733,7 +2902,7 @@ const subtreeFrameNodes = computed(() =>
       },
       draggable: isEditMode.value,
       selectable: isEditMode.value,
-      connectable: false,
+      connectable: isEditMode.value,
       deletable: false,
       zIndex: 0
     }
@@ -2858,9 +3027,20 @@ const EDGE_RARITY_COLORS = {
 
 const EDGE_MASTERED_COLOR = '#f6c453'
 const EDGE_INACTIVE_COLOR = '#d1d5db'
+// Im Light Mode ist #d1d5db auf weißem Canvas kaum sichtbar.
+const EDGE_INACTIVE_COLOR_LIGHT = '#94a3b8'
 const EDGE_AVAILABLE_OPACITY = 0.5
 const EDGE_LOCKED_OPACITY = 0.2
 const EDGE_LOCKED_OPACITY_SOLID = 0.45
+
+const edgeInactiveColor = computed(() =>
+  $q.dark.isActive ? EDGE_INACTIVE_COLOR : EDGE_INACTIVE_COLOR_LIGHT
+)
+
+// Rarity "common" nutzt denselben neutralen Grauton.
+const edgeCommonColor = computed(() =>
+  $q.dark.isActive ? EDGE_RARITY_COLORS.common : EDGE_INACTIVE_COLOR_LIGHT
+)
 
 // Kanten, die einen "Branch" definieren. "Verwandt" ist nur eine
 // Querverbindung und zählt weder für die Farb-Durchreichung noch für
@@ -2869,12 +3049,19 @@ const BRANCH_EDGE_TYPES = ['prerequisite', 'recommended']
 
 const flowEdges = computed(() => {
   const allNodes = [...nodes.value, ...embeddedSubtreeNodes.value]
-  const allEdges = [...edges.value, ...embeddedSubtreeEdges.value]
   const targetNodes = {}
 
   for (const node of allNodes) {
     targetNodes[node.id] = node
   }
+
+  // Karten/Frames können gelöscht/umgeschaltet werden; Kanten zu nicht
+  // (mehr) existierenden Nodes würden sonst als Geisterkanten hängen.
+  const validNodeIds = new Set(flowNodes.value.map(node => node.id))
+
+  const allEdges = [...edges.value, ...embeddedSubtreeEdges.value].filter(
+    edge => validNodeIds.has(edge.source) && validNodeIds.has(edge.target)
+  )
 
   /*
    * Header sind nur strukturell. Für die Linienfarbe zählt der nächste
@@ -2893,7 +3080,7 @@ const flowEdges = computed(() => {
       return null
     }
 
-    if (node.type !== 'header') {
+    if (node.type !== 'header' && node.type !== 'externalLink') {
       return node
     }
 
@@ -2955,15 +3142,29 @@ const flowEdges = computed(() => {
     const targetState = targetNode?.data?.state ?? 'locked'
     const targetRarity = targetNode?.data?.rarity ?? 'common'
 
-    let edgeColor = EDGE_INACTIVE_COLOR
+    let edgeColor = edgeInactiveColor.value
     let edgeOpacity = 1
 
-    if (targetState === 'mastered') {
+    const touchesSubtree =
+      isSubtreeEndpoint(edge.source) ||
+      isSubtreeEndpoint(edge.target)
+
+    if (touchesSubtree) {
+      // Reine Verknüpfung: neutral, voll sichtbar – kein State-Fluss.
+      edgeColor = edgeInactiveColor.value
+      edgeOpacity = 1
+    } else if (targetState === 'mastered') {
       edgeColor = EDGE_MASTERED_COLOR
     } else if (targetState === 'active') {
-      edgeColor = EDGE_RARITY_COLORS[targetRarity] ?? EDGE_RARITY_COLORS.common
+      edgeColor = targetRarity === 'common'
+        ? edgeCommonColor.value
+        : (EDGE_RARITY_COLORS[targetRarity] ?? edgeCommonColor.value)
     } else if (targetState === 'available') {
       edgeOpacity = EDGE_AVAILABLE_OPACITY
+    } else if (targetNode?.type === 'externalLink') {
+      // Info-Node ohne eigenen Status: neutrale Linie, voll sichtbar.
+      edgeColor = edgeInactiveColor.value
+      edgeOpacity = 1
     } else {
       edgeOpacity = transparent ? EDGE_LOCKED_OPACITY : EDGE_LOCKED_OPACITY_SOLID
     }
@@ -3720,6 +3921,108 @@ function getNextSubtreeFrameOrigin() {
   }
 }
 
+/**
+ * Normalisiert eine eingegebene URL: ergänzt fehlendes https:// und
+ * akzeptiert nur http(s). Leerer/ungültiger Wert → ''.
+ */
+function normalizeExternalUrl(raw) {
+  const value = String(raw ?? '').trim()
+
+  if (!value) {
+    return ''
+  }
+
+  const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(value)
+    ? value
+    : `https://${value}`
+
+  try {
+    const url = new URL(candidate)
+
+    return ['http:', 'https:'].includes(url.protocol)
+      ? url.toString()
+      : ''
+  } catch {
+    return ''
+  }
+}
+
+function openExternalLinkDialog(nodeId = null) {
+  if (!isEditMode.value) {
+    return
+  }
+
+  const node = nodeId
+    ? nodes.value.find(item => item.id === nodeId)
+    : null
+
+  externalLinkNodeId.value = node?.id ?? null
+  externalLinkForm.value = {
+    title: node?.data?.title ?? '',
+    url: node?.data?.url ?? ''
+  }
+  externalLinkError.value = ''
+  showAddMenu.value = false
+  showExternalLinkDialog.value = true
+}
+
+function saveExternalLink() {
+  const title = externalLinkForm.value.title.trim()
+  const safeUrl = normalizeExternalUrl(externalLinkForm.value.url)
+
+  if (!title) {
+    externalLinkError.value = 'Bitte einen Titel angeben.'
+    return
+  }
+
+  if (!safeUrl) {
+    externalLinkError.value = 'Bitte eine gültige http(s)-URL angeben.'
+    return
+  }
+
+  const editingId = externalLinkNodeId.value
+
+  if (editingId) {
+    nodes.value = nodes.value.map(node =>
+      node.id === editingId
+        ? {
+          ...node,
+          data: {
+            ...node.data,
+            title,
+            url: safeUrl
+          }
+        }
+        : node
+    )
+    refreshSelectedNode()
+  } else {
+    const id = crypto.randomUUID()
+
+    nodes.value = [
+      ...nodes.value,
+      {
+        id,
+        type: 'externalLink',
+        position: getViewportCenterPosition(),
+        data: {
+          id,
+          title,
+          url: safeUrl
+        },
+        draggable: isEditMode.value,
+        selectable: isEditMode.value,
+        connectable: true,
+        deletable: false
+      }
+    ]
+  }
+
+  externalLinkError.value = ''
+  externalLinkNodeId.value = null
+  showExternalLinkDialog.value = false
+}
+
 function openSubtreePicker(mode = 'reference') {
   subtreeInsertMode.value = mode === 'embedded' ? 'embedded' : 'reference'
   showAddMenu.value = false
@@ -3880,6 +4183,16 @@ function removeSubtreeFromActive(subTreeId) {
     return
   }
 
+  // Verknüpfungen zur Karte/zum Frame mit entfernen.
+  const removedNodeIds = new Set([
+    `subtree-card-${subTreeId}`,
+    `subtree-frame-${subTreeId}`
+  ])
+
+  edges.value = edges.value.filter(edge =>
+    !removedNodeIds.has(edge.source) && !removedNodeIds.has(edge.target)
+  )
+
   Notify.create({
     type: 'positive',
     message: `„${title}“ aus diesem Tree entfernt. Der Sub-Tree bleibt erhalten.`
@@ -3902,9 +4215,25 @@ function toggleSubtreeExpanded(treeId) {
 function setSubtreeModeForActive(treeId, mode) {
   const mainId = activeSkillTreeId.value
   const title = allSkillTrees.value[treeId]?.title ?? treeId
+  const previousMode = activeSubtreeEntries.value.find(
+    entry => entry.id === treeId
+  )?.mode
 
   if (!skillTreeStore.setSubtreeMode(mainId, treeId, mode)) {
     return
+  }
+
+  // Karte und Frame haben unterschiedliche Node-IDs – bestehende
+  // Verknüpfungen auf die neue ID umziehen.
+  if (previousMode && previousMode !== mode) {
+    const fromId = `subtree-${previousMode === 'embedded' ? 'frame' : 'card'}-${treeId}`
+    const toId = `subtree-${mode === 'embedded' ? 'frame' : 'card'}-${treeId}`
+
+    edges.value = edges.value.map(edge => ({
+      ...edge,
+      source: edge.source === fromId ? toId : edge.source,
+      target: edge.target === fromId ? toId : edge.target
+    }))
   }
 
   if (mode === 'embedded') {
@@ -4486,6 +4815,19 @@ function confirmDeleteSkillTree() {
   // unangetastet – hier wird nur der zu löschende Tree entfernt.
   for (const parentId of target.parents ?? []) {
     skillTreeStore.removeSubtree(parentId, target.id)
+  }
+
+  // Falls der aktive Tree betroffen ist: auch die In-Memory-Kanten säubern,
+  // sonst schreibt der nächste Save die verwaisten Verknüpfungen zurück.
+  if ((target.parents ?? []).includes(activeSkillTreeId.value)) {
+    const removedNodeIds = new Set([
+      `subtree-card-${target.id}`,
+      `subtree-frame-${target.id}`
+    ])
+
+    edges.value = edges.value.filter(edge =>
+      !removedNodeIds.has(edge.source) && !removedNodeIds.has(edge.target)
+    )
   }
 
   // Gespeicherten Stand in beiden Fällen entfernen.
@@ -5127,18 +5469,42 @@ function handleNodesChange(changes) {
   })
 }
 
+function isSubtreeEndpoint(nodeId) {
+  return typeof nodeId === 'string' &&
+    (nodeId.startsWith('subtree-card-') || nodeId.startsWith('subtree-frame-'))
+}
+
+function isExternalLinkEndpoint(nodeId) {
+  return nodes.value.some(
+    node => node.id === nodeId && node.type === 'externalLink'
+  )
+}
+
+// Diese Endpunkte sind reine Info-/Verknüpfungs-Nodes: keine
+// Prerequisite-Kanten, kein State-Pass-Through.
+function isVisualOnlyEndpoint(nodeId) {
+  return isSubtreeEndpoint(nodeId) || isExternalLinkEndpoint(nodeId)
+}
+
 function handleConnect(connection) {
+  if (connection.source === connection.target) {
+    return
+  }
+
+  const source = connection.source
+  const target = connection.target
+
   // Zwischen zwei Nodes darf nur EINE Verbindung existieren – egal in
   // welche Richtung. Ein zweiter Versuch auf dasselbe Paar wird
   // abgelehnt, statt eine doppelte Kante anzulegen.
   const alreadyConnected = edges.value.some(edge =>
-    (edge.source === connection.source && edge.target === connection.target) ||
-    (edge.source === connection.target && edge.target === connection.source)
+    (edge.source === source && edge.target === target) ||
+    (edge.source === target && edge.target === source)
   )
 
   if (alreadyConnected) {
     Notify.create({
-      message: 'Nicht möglich: Zwischen diesen beiden Skills existiert bereits eine Verbindung.',
+      message: 'Nicht möglich: Zwischen diesen beiden Nodes existiert bereits eine Verbindung.',
       color: 'negative'
     })
 
@@ -5151,18 +5517,29 @@ function handleConnect(connection) {
     ? skillTreeSettingsStore.defaultEdgeType
     : 'related'
 
+  // Referenzkarten, Sub-Trees und External-Link-Nodes sind nur visuell
+  // verknüpft. Prerequisite würde den State-Fluss beeinflussen und wird
+  // deshalb zu „Verwandt“.
+  const blocksPrerequisite =
+    isVisualOnlyEndpoint(source) || isVisualOnlyEndpoint(target)
+
+  const resolvedType =
+    blocksPrerequisite && defaultType === 'prerequisite'
+      ? 'related'
+      : defaultType
+
   const newEdge = {
-    id: `edge-${connection.source}-${connection.target}-${Date.now()}`,
+    id: `edge-${source}-${target}-${Date.now()}`,
     type: 'skill',
-    source: connection.source,
-    target: connection.target,
+    source,
+    target,
     data: {
-      type: defaultType
+      type: resolvedType
     }
   }
 
   if (
-    defaultType === 'prerequisite' &&
+    resolvedType === 'prerequisite' &&
     wouldCreatePrerequisiteCycle(newEdge.id, newEdge)
   ) {
     Notify.create({
@@ -5178,7 +5555,7 @@ function handleConnect(connection) {
     newEdge
   ])
 
-  if (defaultType === 'prerequisite') {
+  if (resolvedType === 'prerequisite') {
     updateSkillAvailability()
   }
 }
@@ -5238,6 +5615,17 @@ function layoutNodes() {
   })
 
   edges.value.forEach(edge => {
+    // Referenzkarten/Sub-Trees hängen nicht am Dagre-Graph. Kanten zu
+    // ihnen sind rein visuell und dürfen das Layout nicht verzerren.
+    if (
+      !graph.hasNode(edge.source) ||
+      !graph.hasNode(edge.target) ||
+      isSubtreeEndpoint(edge.source) ||
+      isSubtreeEndpoint(edge.target)
+    ) {
+      return
+    }
+
     graph.setEdge(edge.source, edge.target)
   })
 
@@ -5266,10 +5654,11 @@ function layoutNodes() {
   )
 
   /*
-   * Karten und Subtree-Frames hängen nicht am Dagre-Graph (keine Kanten).
-   * Sie bekommen daher eine eigene Spalte rechts neben dem gelayouteten
-   * Hauptbaum – inkl. Umbruch in weitere Spalten, wenn die Spalte zu hoch
-   * würde. frameOrigin ist die linke obere Ecke.
+   * Karten und Subtree-Frames hängen nicht am Dagre-Graph. Sie werden
+   * bevorzugt direkt neben ihre verbundenen Nodes gelegt (die Kante ist
+   * eine visuelle Verknüpfung). Nur ohne Verbindung – oder wenn rund um
+   * die Anker kein freier Platz ist – landen sie in der Fallback-Spalte
+   * rechts neben dem Hauptbaum. frameOrigin ist die linke obere Ecke.
    */
   const subtreeTargets = new Map()
   const subtreeSizes = new Map()
@@ -5280,49 +5669,171 @@ function layoutNodes() {
   let mainMaxX = -Infinity
   let mainMaxY = -Infinity
 
+  const mainRects = []
+  const mainRectById = new Map()
+
   if (nodes.value.length > 0) {
     nodes.value.forEach(node => {
       const target = targetPositions.get(node.id)
       const size = nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
 
-      mainMinX = Math.min(mainMinX, target.x - size.width / 2)
-      mainMinY = Math.min(mainMinY, target.y - size.height / 2)
-      mainMaxX = Math.max(mainMaxX, target.x + size.width / 2)
-      mainMaxY = Math.max(mainMaxY, target.y + size.height / 2)
+      const rect = {
+        x: target.x - size.width / 2,
+        y: target.y - size.height / 2,
+        width: size.width,
+        height: size.height
+      }
+
+      mainRects.push(rect)
+      mainRectById.set(node.id, rect)
+
+      mainMinX = Math.min(mainMinX, rect.x)
+      mainMinY = Math.min(mainMinY, rect.y)
+      mainMaxX = Math.max(mainMaxX, rect.x + rect.width)
+      mainMaxY = Math.max(mainMaxY, rect.y + rect.height)
     })
   }
 
-  if (nodes.value.length > 0 && entries.length > 0) {
+  const subtreeIdFromNodeId = nodeId => {
+    if (nodeId?.startsWith('subtree-card-')) {
+      return nodeId.slice('subtree-card-'.length)
+    }
+
+    if (nodeId?.startsWith('subtree-frame-')) {
+      return nodeId.slice('subtree-frame-'.length)
+    }
+
+    return null
+  }
+
+  // Verbundene Haupt-Nodes je Karte/Frame (nur direkte Kanten).
+  const connectedMainNodes = new Map()
+
+  for (const edge of edges.value) {
+    const sourceTreeId = subtreeIdFromNodeId(edge.source)
+    const targetTreeId = subtreeIdFromNodeId(edge.target)
+
+    if (sourceTreeId && mainRectById.has(edge.target)) {
+      if (!connectedMainNodes.has(sourceTreeId)) {
+        connectedMainNodes.set(sourceTreeId, new Set())
+      }
+
+      connectedMainNodes.get(sourceTreeId).add(edge.target)
+    }
+
+    if (targetTreeId && mainRectById.has(edge.source)) {
+      if (!connectedMainNodes.has(targetTreeId)) {
+        connectedMainNodes.set(targetTreeId, new Set())
+      }
+
+      connectedMainNodes.get(targetTreeId).add(edge.source)
+    }
+  }
+
+  const placementGap = 80
+  const collisionPadding = 40
+  const placedRects = [...mainRects]
+  const fallbackEntries = []
+
+  const overlaps = (a, b) =>
+    a.x < b.x + b.width + collisionPadding &&
+    a.x + a.width + collisionPadding > b.x &&
+    a.y < b.y + b.height + collisionPadding &&
+    a.y + a.height + collisionPadding > b.y
+
+  for (const entry of entries) {
+    const size = entry.mode === 'embedded'
+      ? {
+        width: entry.expanded ? entry.territory.width : 300,
+        height: entry.expanded ? entry.territory.height : 64
+      }
+      : (nodeDimensions.value[`subtree-card-${entry.id}`] || {
+        width: 300,
+        height: 90
+      })
+
+    subtreeSizes.set(entry.id, size)
+
+    const connectedIds = connectedMainNodes.get(entry.id)
+    const anchors = connectedIds
+      ? [...connectedIds]
+        .map(nodeId => mainRectById.get(nodeId))
+        .filter(Boolean)
+      : []
+
+    if (anchors.length === 0) {
+      fallbackEntries.push(entry)
+      continue
+    }
+
+    const anchorMinX = Math.min(...anchors.map(rect => rect.x))
+    const anchorMaxX = Math.max(...anchors.map(rect => rect.x + rect.width))
+    const anchorMinY = Math.min(...anchors.map(rect => rect.y))
+    const anchorMaxY = Math.max(...anchors.map(rect => rect.y + rect.height))
+    const anchorCenterX = (anchorMinX + anchorMaxX) / 2
+    const anchorCenterY = (anchorMinY + anchorMaxY) / 2
+
+    const candidates = [
+      {x: anchorMaxX + placementGap, y: anchorCenterY - size.height / 2},
+      {x: mainMaxX + placementGap, y: anchorCenterY - size.height / 2},
+      {x: anchorMinX - placementGap - size.width, y: anchorCenterY - size.height / 2},
+      {x: mainMinX - placementGap - size.width, y: anchorCenterY - size.height / 2},
+      {x: anchorCenterX - size.width / 2, y: anchorMaxY + placementGap},
+      {x: anchorCenterX - size.width / 2, y: anchorMinY - placementGap - size.height}
+    ]
+
+    const placement = candidates
+      .map(candidate => ({
+        ...candidate,
+        width: size.width,
+        height: size.height
+      }))
+      .find(candidate => !placedRects.some(rect => overlaps(rect, candidate)))
+
+    if (!placement) {
+      fallbackEntries.push(entry)
+      continue
+    }
+
+    subtreeTargets.set(entry.id, {
+      x: placement.x,
+      y: placement.y
+    })
+    placedRects.push(placement)
+  }
+
+  if (fallbackEntries.length > 0) {
     const gapX = 200
     const gapY = 120
-    const columnLimit = Math.max(mainMaxY - mainMinY, 900)
+    const columnLimit = Number.isFinite(mainMaxY - mainMinY)
+      ? Math.max(mainMaxY - mainMinY, 900)
+      : 900
+    const rightEdge = placedRects.reduce(
+      (max, rect) => Math.max(max, rect.x + rect.width),
+      Number.isFinite(mainMaxX) ? mainMaxX : 0
+    )
+    const startY = Number.isFinite(mainMinY) ? mainMinY : 0
 
-    let columnX = mainMaxX + gapX
+    let columnX = rightEdge + gapX
     let columnWidth = 0
-    let cursorY = mainMinY
+    let cursorY = startY
 
-    for (const entry of entries) {
-      const size = entry.mode === 'embedded'
-        ? {
-          width: entry.expanded ? entry.territory.width : 300,
-          height: entry.expanded ? entry.territory.height : 64
-        }
-        : (nodeDimensions.value[`subtree-card-${entry.id}`] || {
-          width: 300,
-          height: 90
-        })
+    for (const entry of fallbackEntries) {
+      const size = subtreeSizes.get(entry.id)
 
-      if (cursorY > mainMinY && cursorY + size.height > mainMinY + columnLimit) {
+      if (
+        cursorY > startY &&
+        cursorY + size.height > startY + columnLimit
+      ) {
         columnX += columnWidth + gapX
         columnWidth = 0
-        cursorY = mainMinY
+        cursorY = startY
       }
 
       subtreeTargets.set(entry.id, {
         x: columnX,
         y: cursorY
       })
-      subtreeSizes.set(entry.id, size)
 
       columnWidth = Math.max(columnWidth, size.width)
       cursorY += size.height + gapY
@@ -5491,6 +6002,12 @@ function fitLayoutContent(bounds) {
 function handleNodeClick({node}) {
   // Sub-Tree-Karten sind reine Navigation und öffnen den Tree selbst.
   if (node?.type === 'subtreeCard') {
+    return
+  }
+
+  // External-Link-Nodes öffnen beim Klick die URL (im Node selbst) und
+  // haben kein Detail-Panel mit State/Mastery.
+  if (node?.type === 'externalLink') {
     return
   }
 
@@ -5758,6 +6275,39 @@ function endMobileSheetDrag() {
 
 // region ZOOM
 
+// ±-Buttons: bewusst grobe Stufen. Vue Flow zoomt pro Klick nur um 1,2 -
+// bei großen Trees braucht man damit viele Klicks, um die Ansicht zu
+// wechseln. ×2 / ÷2 ist ein Sprung in eine klar andere Ansicht.
+const ZOOM_STEP_FACTOR = 2
+
+const zoomInDisabled = computed(
+  () => viewportZoom.value >= maxZoom - 0.001
+)
+
+const zoomOutDisabled = computed(
+  () => viewportZoom.value <= minZoom + 0.001
+)
+
+/**
+ * Zoomt um eine feste Stufe relativ zum aktuellen Zoom.
+ * @param {1|-1} direction 1 = verdoppeln, -1 = halbieren
+ */
+function stepZoom(direction) {
+  const current = getViewport().zoom || 1
+  const factor = direction > 0 ? ZOOM_STEP_FACTOR : 1 / ZOOM_STEP_FACTOR
+  const target = Math.min(maxZoom, Math.max(minZoom, current * factor))
+
+  if (Math.abs(target - current) < 0.001) {
+    return
+  }
+
+  // Kurze Animation: Der Sprung bleibt nachvollziehbar, und die
+  // Pan/Zoom-Pausen (Endlos-Effekte) greifen wie bei Wheel-Zoom.
+  // 160 ms = dieselbe Fensterbreite wie der Zoom-Interaktions-Lock.
+  startZoomInteraction()
+  zoomTo(target, {duration: 160})
+}
+
 function handlePinchZoom(event) {
   startZoomInteraction()
 
@@ -5816,7 +6366,9 @@ function createNodes(skills) {
   return skills.map(skill => ({
     id: skill.id,
     // Seed-Einträge mit type: 'header' werden als Header-Node angelegt.
-    type: skill.type === 'header' ? 'header' : 'skill',
+    type: skill.type === 'header'
+      ? 'header'
+      : (skill.type === 'externalLink' ? 'externalLink' : 'skill'),
     position: {
       ...skill.position
     },
@@ -5896,9 +6448,27 @@ function withEdgeAnchors(edge) {
 }
 
 function normalizeEdges(edgeList) {
-  return (edgeList ?? []).map(edge =>
-    withEdgeMarker(withEdgeAnchors(edge))
-  )
+  return (edgeList ?? []).map(edge => {
+    const normalized = withEdgeMarker(withEdgeAnchors(edge))
+
+    // Sicherheitsnetz: Altdaten/Importe dürfen keine Prerequisite-Kante
+    // an Referenzkarten, Sub-Trees oder External Links enthalten.
+    if (
+      (isVisualOnlyEndpoint(edge.source) ||
+        isVisualOnlyEndpoint(edge.target)) &&
+      normalized.data?.type === 'prerequisite'
+    ) {
+      return {
+        ...normalized,
+        data: {
+          ...normalized.data,
+          type: 'related'
+        }
+      }
+    }
+
+    return normalized
+  })
 }
 
 // region KANTEN-BEARBEITUNG (Edit-Modus)
@@ -5939,6 +6509,27 @@ const hoveredEdgeType = computed(() => {
 
   return edges.value.find(edge => edge.id === id)?.data?.type ?? ''
 })
+
+// Referenzkarten/Sub-Trees sind reine Verknüpfungen: nur „Empfohlen“ und
+// „Verwandt“ sind erlaubt, kein Prerequisite/State-Pass-Through.
+const hoveredEdgeBlocksPrerequisite = computed(() => {
+  const id = hoveredEdge.value?.id
+
+  if (!id) {
+    return false
+  }
+
+  const edge = edges.value.find(item => item.id === id)
+
+  return Boolean(edge) &&
+    (isVisualOnlyEndpoint(edge.source) || isVisualOnlyEndpoint(edge.target))
+})
+
+const hoveredEdgeTypeOptions = computed(() =>
+  hoveredEdgeBlocksPrerequisite.value
+    ? edgeTypeOptions.filter(option => option.value !== 'prerequisite')
+    : edgeTypeOptions
+)
 
 function showEdgeBubble (id, x, y) {
   if (!isEditMode.value) {
@@ -6091,6 +6682,22 @@ function setEdgeType (edgeId, type) {
     return
   }
 
+  // Referenzkarten, Sub-Trees und External Links: nur „Empfohlen“ und
+  // „Verwandt“.
+  if (
+    type === 'prerequisite' &&
+    (isVisualOnlyEndpoint(edge.source) || isVisualOnlyEndpoint(edge.target))
+  ) {
+    Notify.create({
+      message:
+        'External Links, Referenzkarten und Sub-Trees unterstützen nur ' +
+        '„Empfohlen“ und „Verwandt“.',
+      color: 'negative'
+    })
+
+    return
+  }
+
   if (type === 'prerequisite' && wouldCreatePrerequisiteCycle(edgeId, edge)) {
     Notify.create({
       message: 'Nicht möglich: Diese Verbindung würde einen Zyklus erzeugen.',
@@ -6193,8 +6800,8 @@ function areSkillPrerequisitesActive(nodeId) {
       node => node.id === edge.source
     )
 
-    // HEADER: transparent – zählen seine eigenen Prerequisites.
-    if (prerequisiteNode?.type === 'header') {
+    // HEADER/INFO-NODE: transparent - zählen ihre eigenen Prerequisites.
+    if (['header', 'externalLink'].includes(prerequisiteNode?.type)) {
       return areSkillPrerequisitesActive(prerequisiteNode.id)
     }
 
@@ -6233,7 +6840,7 @@ function collectPrerequisiteBranch (nodeId, nodeLookup, visited = new Set()) {
       continue
     }
 
-    if (child.type === 'header') {
+    if (child.type === 'header' || child.type === 'externalLink') {
       result.push(...collectPrerequisiteBranch(child.id, nodeLookup, visited))
       continue
     }
@@ -6251,7 +6858,7 @@ function updateSkillAvailability() {
   // Pass 1: Skills. Header werden hier ausgelassen und erst danach
   // anhand der aktualisierten Skill-States berechnet.
   nodes.value = nodes.value.map(node => {
-    if (node.type === 'header') {
+    if (node.type === 'header' || node.type === 'externalLink') {
       return node
     }
 
@@ -6346,8 +6953,8 @@ function canDeactivateSkill(nodeId) {
       node => node.id === edge.target
     )
 
-    // HEADER: selbst nie aktiv – schau weiter nach unten.
-    if (dependentNode?.type === 'header') {
+    // HEADER/INFO-NODE: selbst nie aktiv - schau weiter nach unten.
+    if (['header', 'externalLink'].includes(dependentNode?.type)) {
       return !canDeactivateSkill(dependentNode.id)
     }
 
@@ -6633,6 +7240,7 @@ body.body--dark .skill-header-node {
   width: 360px;
   max-height: calc(100% - 48px);
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 20px;
 
   background: white;
@@ -6651,82 +7259,6 @@ body.body--dark .skill-header-node {
 }
 
 // RARITY CORNERS
-.skill-detail-panel__corner {
-  position: absolute;
-  z-index: 2;
-
-  width: 32px;
-  height: 32px;
-
-  pointer-events: none;
-
-  opacity: var(--skill-node-decoration-opacity);
-
-  &--tl {
-    top: -2px;
-    left: -2px;
-
-    background: linear-gradient(
-      to right,
-      var(--skill-detail-rarity-color) 4px,
-      transparent 32px
-    ) left top / 100% 4px no-repeat,
-    linear-gradient(
-      to bottom,
-      var(--skill-detail-rarity-color) 4px,
-      transparent 32px
-    ) left top / 4px 100% no-repeat;
-  }
-
-  &--tr {
-    top: -2px;
-    right: -2px;
-
-    background: linear-gradient(
-      to left,
-      var(--skill-detail-rarity-color) 4px,
-      transparent 32px
-    ) right top / 100% 4px no-repeat,
-    linear-gradient(
-      to bottom,
-      var(--skill-detail-rarity-color) 4px,
-      transparent 32px
-    ) right top / 4px 100% no-repeat;
-  }
-
-  &--bl {
-    bottom: -2px;
-    left: -2px;
-
-    background: linear-gradient(
-      to right,
-      var(--skill-detail-rarity-color) 4px,
-      transparent 32px
-    ) left bottom / 100% 4px no-repeat,
-    linear-gradient(
-      to top,
-      var(--skill-detail-rarity-color) 4px,
-      transparent 32px
-    ) left bottom / 4px 100% no-repeat;
-  }
-
-  &--br {
-    right: -2px;
-    bottom: -2px;
-
-    background: linear-gradient(
-      to left,
-      var(--skill-detail-rarity-color) 4px,
-      transparent 32px
-    ) right bottom / 100% 4px no-repeat,
-    linear-gradient(
-      to top,
-      var(--skill-detail-rarity-color) 4px,
-      transparent 32px
-    ) right bottom / 4px 100% no-repeat;
-  }
-}
-
 // DARK MODE
 body.body--dark .skill-detail-panel {
   background: #1d1d1d;
@@ -6758,6 +7290,30 @@ body.body--dark .skill-detail-panel {
         border-color: #a78bfa;
         background: #333;
       }
+    }
+
+    // Rich-Text-Editor an die übrigen Feld-Inputs angleichen (#2a2a2a
+    // statt Quasars q-dark-Schwarz, gleicher Radius wie Titel/Icon).
+    :deep(.rich-text-input .q-editor) {
+      border-color: #444;
+
+      background: #2a2a2a;
+      color: #ffffff;
+
+      &:focus-within {
+        border-color: #a78bfa;
+        background: #333;
+      }
+    }
+
+    :deep(.rich-text-input .q-editor__toolbar) {
+      border-bottom-color: #444;
+      background: transparent;
+    }
+
+    :deep(.rich-text-input .q-editor__content) {
+      background: transparent;
+      color: inherit;
     }
   }
 
@@ -6880,8 +7436,43 @@ body.body--dark .skill-detail-panel {
     }
   }
 
+  // Rich-Text-Editor wie die übrigen Feld-Inputs aussehen lassen.
+  :deep(.rich-text-input .q-editor) {
+    border: 1px solid #ddd;
+    border-radius: 8px;
+
+    background: #fafafa;
+    color: #222;
+
+    &:focus-within {
+      border-color: #7C3AED;
+      background: white;
+    }
+  }
+
+  :deep(.rich-text-input .q-editor__toolbar) {
+    border-bottom-color: #ddd;
+    background: transparent;
+  }
+
+  :deep(.rich-text-input .q-editor__content) {
+    background: transparent;
+    color: inherit;
+  }
+
   textarea {
     resize: vertical;
+  }
+}
+
+.skill-detail-panel__icon-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  input {
+    flex: 1;
+    min-width: 0;
   }
 }
 
@@ -7044,6 +7635,18 @@ body.body--dark .skill-detail-panel {
     border-color: #7c3aed;
     color: #7c3aed !important;
     box-shadow: inset 0 0 0 1px #7c3aed;
+  }
+
+  // Primäraktion (z. B. „+“): gleiche Optik wie der Layout-Button.
+  &.skill-tree-toolbar__icon-btn--accent {
+    background: #7c3aed !important;
+    color: #ffffff !important;
+
+    border-color: #6d28d9;
+
+    &:hover {
+      background: #6d28d9 !important;
+    }
   }
 }
 
@@ -7519,6 +8122,17 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__icon-btn {
     color: #c4b5fd !important;
     box-shadow: inset 0 0 0 1px #7c3aed;
   }
+
+  &.skill-tree-toolbar__icon-btn--accent {
+    background: #7c3aed !important;
+    color: #ffffff !important;
+
+    border-color: #6d28d9;
+
+    &:hover {
+      background: #6d28d9 !important;
+    }
+  }
 }
 
 body.body--dark .skill-tree-toolbar .skill-tree-toolbar__action {
@@ -7789,7 +8403,8 @@ body.body--dark .skill-tree-settings__menu {
 }
 
 // SKILL NODE DESIGNS
-.skill-tree {
+.skill-tree,
+:global(.skill-node--design-modern) {
   // MODERN
 
   --skill-node-radius: 16px;
@@ -7834,7 +8449,8 @@ body.body--dark .skill-tree-settings__menu {
 
 // FANTASY
 
-.skill-tree--fantasy {
+.skill-tree--fantasy,
+:global(.skill-node--design-fantasy) {
   --skill-node-radius: 3px;
   --skill-node-border-width: 10px;
   --skill-node-border-style: ridge;
@@ -7874,7 +8490,9 @@ body.body--dark .skill-tree-settings__menu {
 // ARCANE
 
 .skill-tree--arcane,
-.skill-tree--arcaneglow {
+.skill-tree--arcaneglow,
+:global(.skill-node--design-arcane),
+:global(.skill-node--design-arcaneglow) {
   --skill-node-radius: 0px;
   --skill-node-border-width: 4px;
   --skill-node-border-style: solid;

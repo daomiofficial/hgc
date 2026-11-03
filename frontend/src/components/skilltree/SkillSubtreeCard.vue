@@ -6,6 +6,38 @@
       'skill-subtree-card--editable': data.editable
     }"
   >
+    <!-- Anker: exakt am Rahmen, nur für die Kantengeometrie. -->
+    <Handle
+      id="anchor-top"
+      type="target"
+      :position="Position.Top"
+      :connectable="false"
+      class="skill-subtree-card__handle-anchor"
+    />
+
+    <Handle
+      id="anchor-bottom"
+      type="source"
+      :position="Position.Bottom"
+      :connectable="false"
+      class="skill-subtree-card__handle-anchor"
+    />
+
+    <!-- Greifpunkte: nur im Edit-Modus sichtbar. -->
+    <Handle
+      id="grab-top"
+      type="target"
+      :position="Position.Top"
+      class="skill-subtree-card__handle-grab"
+    />
+
+    <Handle
+      id="grab-bottom"
+      type="source"
+      :position="Position.Bottom"
+      class="skill-subtree-card__handle-grab"
+    />
+
     <div class="skill-subtree-card__icon">
       <q-icon
         :name="data.missing ? 'mdi-alert-outline' : 'mdi-file-link-outline'"
@@ -123,6 +155,7 @@
 
 <script setup>
 import {ref} from 'vue'
+import {Handle, Position} from '@vue-flow/core'
 
 defineProps({
   data: {
@@ -300,6 +333,42 @@ const isMenuOpen = ref(false)
     opacity: 1;
     pointer-events: auto;
   }
+}
+
+// Verbindungspunkte (wie Skill-/Header-Nodes)
+.skill-subtree-card :deep(.skill-subtree-card__handle-anchor) {
+  width: 0;
+  height: 0;
+  min-width: 0;
+  min-height: 0;
+
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+
+  opacity: 0;
+  pointer-events: none;
+}
+
+.skill-subtree-card :deep(.skill-subtree-card__handle-anchor.vue-flow__handle-top) {
+  top: -1px;
+}
+
+.skill-subtree-card :deep(.skill-subtree-card__handle-anchor.vue-flow__handle-bottom) {
+  bottom: -1px;
+}
+
+.skill-subtree-card:not(.skill-subtree-card--editable) :deep(.skill-subtree-card__handle-grab) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.skill-subtree-card--editable :deep(.skill-subtree-card__handle-grab.vue-flow__handle-top) {
+  top: -14px;
+}
+
+.skill-subtree-card--editable :deep(.skill-subtree-card__handle-grab.vue-flow__handle-bottom) {
+  bottom: -14px;
 }
 
 body.body--dark .skill-subtree-card__menu-button {

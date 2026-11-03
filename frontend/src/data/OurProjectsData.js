@@ -42,6 +42,12 @@ export const ourProjectsData = [
         link: '/nutrition',
         demo: true
       },
+      {
+        title: 'Sources',
+        description: 'Collect and manage your own sources!',
+        link: '/knowledge/sources',
+        demo: true
+      },
     ]
   },
   {
@@ -170,6 +176,12 @@ export const ourProjectsDataDE = [
         title: 'Nutrient-Tracker',
         description: 'Verfolge deine Ernährung!',
         link: '/nutrition',
+        demo: true
+      },
+      {
+        title: 'Sources',
+        description: 'Sammle und verwalte deine eigenen Quellen!',
+        link: '/knowledge/sources',
         demo: true
       },
     ]

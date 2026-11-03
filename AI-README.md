@@ -3,7 +3,7 @@
 
 > Zweck dieser Datei: Einen neuen Chat schnell und zuverlässig in den aktuellen Stand des HGC-Projekts einführen, damit Architekturentscheidungen, technische Konventionen und offene Arbeiten nicht jedes Mal neu erklärt werden müssen.
 >
-> **Stand: 02.11.2026** — diese Datei ist die gemeinsame Architektur-Basis („Mindmap") aller Chats und wird nach jeder Aufgabe gepflegt (siehe §1, PRIO 0). Einstieg: `AGENTS.md` im Repo-Root wird von OpenCode V2 automatisch beim Session-Start geladen und verweist hierher.
+> **Stand: 03.11.2026** — diese Datei ist die gemeinsame Architektur-Basis („Mindmap") aller Chats und wird nach jeder Aufgabe gepflegt (siehe §1, PRIO 0). Einstieg: `AGENTS.md` im Repo-Root wird von OpenCode V2 automatisch beim Session-Start geladen und verweist hierher.
 >
 > **Wichtig:** Dieses Dokument unterscheidet zwischen bestätigten Informationen, geplanten Entscheidungen und Punkten, die anhand des aktuellen Codes geprüft werden müssen. Bei Widerspruch gilt immer der aktuelle Quellcode.
 
@@ -24,6 +24,7 @@ Arbeite als pragmatischer technischer Sparringspartner („Tech Bruder"): präzi
   - Bei fehlendem Quellcode gezielt danach fragen, statt eine nicht passende Projektstruktur zu erfinden.
   - Nach Möglichkeit kleine, überprüfbare Schritte vorschlagen.
   - Keine unnötigen Nebenbaustellen aufmachen.
+  - **Dev-Server-Neustart aktiv vorschlagen**, wenn eine Änderung im Browser nicht sichtbar wird: HMR greift bei neuen SFC-Dateien, verschobenen `<style>`-Blöcken, CSS-Variablen und geänderten Store-Defaults nicht zuverlässig. Der Nutzer musste mehrfach neu starten, bevor eine Änderung erschien — am Ende der Zusammenfassung kurz darauf hinweisen, statt den Code zu verdächtigen.
 
 ### Technische Leitlinien
 - **Quasar-Komponenten haben Vorrang vor nativen HTML-Elementen.** Für UI immer `q-btn`, `q-select`, `q-input`, `q-checkbox` usw. verwenden — auch wenn ein natives Element (z. B. `<button>`, `<select>`) technisch ausreichen würde. Nur wenn Quasar die benötigte Funktionalität nicht abbildet, auf native Elemente zurückgreifen (und das kurz kommentieren).
@@ -109,8 +110,7 @@ Die App ist lokal-first und vollständig ohne Server nutzbar. Eine Geräte-über
 | `vue-draggable-plus` | Sortierbare Listen (Skill-Content, Quests, Listen) | bestätigt |
 | `axios` | HTTP | vorhanden, kaum genutzt (kein aktives Backend); Boot-File wird geladen |
 | `@supabase/supabase-js` | Cloud-Sync (E-Mail+Passwort, RLS, `hgc_sync_docs`, Merge/Auto-Sync/Realtime) | aktiv; Env-Vars `QCLI_SUPABASE_URL` / `QCLI_SUPABASE_PUBLISHABLE_KEY` in `src/services/supabase.js` |
-| `zod` | Validierung des Weltfriedens-Node-Frontmatters (`src/data/worldpeace/schema.js`) | bestätigt |
-| `yaml` | Parsen des YAML-Frontmatters der Weltfriedens-Nodes (`src/data/worldpeace/index.js`) | bestätigt |
+| `zod` + `yaml` | Frontmatter-Validierung/Parsen der Weltfriedens-Nodes (`data/worldpeace/schema.js`, `index.js`) | bestätigt |
 | `markdown-it` + `dompurify` | Markdown-Rendering + XSS-Schutz im Weltfriedens-Detail-Panel | bestätigt |
 | Workbox | PWA-Service-Worker | bestätigt |
 
@@ -210,9 +210,10 @@ storageService liest roh → JSON.parse (Kopie!)
 | `useStoreWorkouts` | `stores/workout/storeWorkouts.js` | `hgc-workouts` | `initializeSeedWorkouts()` ist async |
 | Workout-Builder | `stores/workout/storeWorkoutBuilder.js` | `hgc-workout-builder` | aktuell geöffnetes Workout |
 | `useStoreWorkoutStatistics` | `stores/workout/storeWorkoutStatistics.js` | `hgc-workout-statistics` | **Pilot für V0.3 Change-Tracking und V0.4 Sync** |
+| `useStoreSources` | `stores/sources/storeSources.js` | `hgc-sources` | persönliche Quellen (Quellen-Tool); im Sync + Fullbackup |
 | `useFriendsStore` | `stores/challenges/storeFriends.js` | — (Supabase) | Profil, Freunde, Anfragen; kein storageService |
 
-Die Registry ist inzwischen auf **15 Keys** gewachsen: zusätzlich `hgc-challenges`, `hgc-statistics-ui`, `hgc-statistics-goals` und `hgc-sync-settings` (gerätespezifisch). Die Tabelle listet die ursprünglichen 10; die neuen Stores laufen ebenfalls über storageService.
+Die Registry ist inzwischen auf **16 Keys** gewachsen: zusätzlich `hgc-challenges`, `hgc-statistics-ui`, `hgc-statistics-goals`, `hgc-sources` und `hgc-sync-settings` (gerätespezifisch). Die Tabelle listet die ursprünglichen 10; die neuen Stores laufen ebenfalls über storageService.
 
 Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich für Directory Handles (das bleibt so — es sind keine Nutzerdaten-Dokumente).
 
@@ -230,7 +231,7 @@ Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich 
 | Backup-Services (`@/services/backup/`) | Full Backup (Registry), Store-Export, Pre-Import-Sicherung; RLG-Backup-UI und -Services entfernt | implementiert (V0.2) |
 | `statisticsApi` (`@/services/api/statisticsApi`) | Test-Abfrage der Supabase-Tabelle `workout_statistics` (`loadFromApi()` in StatisticsPage auskommentiert) | Testüberbleibsel, seit V0.4 obsolet |
 | `supabase` (`@/services/supabase`) | Supabase-Client | vorhanden, aktiv für Sync & Friends |
-| Sync-Services (`services/sync/`) | syncService (9 Bereiche, Push/Pull/Merge), mergeService (Dreier-Merge), autoSync (3 Netze), realtimeSync (Signal) | implementiert (V0.4–V0.6) |
+| Sync-Services (`services/sync/`) | syncService (8 Bereiche inkl. Workout-Templates, Push/Pull/Merge), mergeService (Dreier-Merge), autoSync (3 Netze), realtimeSync (Signal) | implementiert (V0.4–V0.6) |
 | `friendService` (`@/services/challenges/friendService`) | Supabase-RPCs für Profil/Freunde; kein direkter Tabellen-Write | implementiert (Phase 1) |
 | `share-service` | Share-Links; V0.1 lädt Workouts aus statischem JSON | später Backend über dieselbe Schnittstelle |
 
@@ -248,8 +249,7 @@ Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich 
 | `getGlobalLanguage` | `utils/browserUtils.js` | Spracherkennung |
 | `contentMaxWidth` | `utils/layoutUtils.js` | Layout-Breitenwert |
 | `dateUtils`, `timeUtils` | `utils/` | Datums-/Zeit-Helfer |
-| `copyObject` | `local_assets/RLG/dataUtils.js` | Objektkopie |
-| `getNewQuest` | `local_assets/RLG/dataService.js` | neues Quest-Objekt |
+| `copyObject`, `getNewQuest` | `local_assets/RLG/` (`dataUtils.js`, `dataService.js`) | Objektkopie, neues Quest-Objekt |
 | `repetitionWidth` | WorkoutBuilder (Helper-Region) | Breite für Reps-Anzeige |
 | `calculateDurationInSeconds` | Timer-Modul | h/m/s → Sekunden |
 
@@ -264,37 +264,58 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 - Kategorien: `Mixed`, `Calisthenics`, `Yoga`, `Qi Gong`, `Dance`, `Breathwork`, `Meditation`, `Music`. Typen: `bit`, `short`, `video`.
 - **Lokale Dateien:** `showDirectoryPicker()` (File System Access API) als Feature-Erkennung; Handles in IndexedDB. Auf Android nicht zuverlässig verfügbar → `webkitdirectory`-Fallback für Brave/Safari/Ecosia als offene UX-Aufgabe. Die lokale Mediathek ist sehr groß (ca. 11 GB) → **keine vollständige Kopie in IndexedDB**.
 - Seed-Videos haben feste IDs; `initializeSeedVideos()`/Seed-Merge fügt nur Neues hinzu, überschreibt nie Nutzerdaten.
+- **Tags (02.11.2026):** freies `tags[]` pro Video als **Zusatzfilter** (kein Ersatz für die Kategorie). Normalisierung klein/getrimmt im Store (`normalizeTag`/`normalizeTags`, `allTags`); Chips über der Liste (Top 12, OR-Verknüpfung), Autocomplete im Edit-Dialog, Anzeige max. 4 + „+N".
 - Beim Löschen werden Verwendungen in Workouts berücksichtigt.
 
 ### 9.2 Workout Builder
 - Videos in fester Reihenfolge, Reps pro Video, Vorlagen speichern, Videos abspielen, Fortschritt/Reps-Overlay.
-- **`VideoPlayer.vue` ist als wiederverwendbare Komponente umgesetzt** und in Video Library und Workout Builder im Einsatz (Fulllscreen-Logik selbst gehalten; Tasten: `m` = mute).
+- **Templates (02.11.2026):** `components/workout/WorkoutTemplates.vue` — Liste inline oben (Klick lädt Playlist, Duplicate/Delete je Zeile), Settings-Icon öffnet Dialog mit `VueDraggable` (Reihenfolge), Name/Save/New ebenfalls dort. UI-Label „Templates", intern weiter `storeWorkouts`/`hgc-workouts`. `hgc-workouts` ist im Sync (Seed-Guard: mit Login kein Seeding, sonst Erst-Sync-Konflikt).
+- **`VideoPlayer.vue` ist als wiederverwendbare Komponente umgesetzt** und in Video Library, Workout Builder und SkillTree (Slot `top-right`) im Einsatz (Fulllscreen-Logik selbst gehalten; Tasten: `m` = mute).
+- **Overlay-Auto-Hide (02.11.2026):** strikt inaktivitätsbasiert (4 s, nur während Wiedergabe); jede beobachtbare Interaktion zeigt das Overlay und startet den Timer neu. Hover/Pause/Fokus blockieren das Ausblenden **nie** — das YouTube-iframe schluckt `mousemove`, eine Hover-Ausnahme hielte das Overlay sonst dauerhaft sichtbar.
+- **Overlay-Grenzen:** Mausbewegung über dem iframe ist nicht erkennbar (nur `mouseenter` am Container, API-State-Wechsel, eigene Buttons). Beide Varianten (unten + `top-right`, z. B. SkillTree-Track-Menü) hängen an `.video-overlay--hidden`; der **kombinierte** Selektor ist nötig, sonst gewinnen die Basisklassen per Quellreihenfolge.
 - Tracking: Videos werden ab den letzten 80 % der Wiedergabe geteilt; offene Debatte (PRIO 1 in TODO): echte Mindestspielzeit statt reiner Prozentgrenze.
 
 ### 9.3 Skilltree
-- Vue Flow; Beispiele: Breakdance, Akrobatik. Node-Felder: Titel, Beschreibung, Icon, Seltenheit (`common`–`legendary`), Mastery (0–1000), Status (`locked`, `available`, `active`, `mastered`). XP = Wissen, Mastery = Umsetzung (Doku in TODO.md).
-- **Skill-Content:** `content`-Array im Datenmodell, IDs via `crypto.randomUUID()`, Reihenfolge = Anzeigereihenfolge. `contentSettings` ist entfernt und **nicht wieder einführen** (nur nach ausdrücklicher Entscheidung). Editor: `SkillContentSettings.vue` (Text-/Video-/Bild-/Link-Blöcke, `VueDraggable`).
+- Vue Flow; Beispiele: Breakdance, Akrobatik. Node-Felder: Titel, Beschreibung, Icon, Seltenheit (`common`–`legendary`), Mastery (0–1000), Status (`locked`, `available`, `active`, `mastered`). XP = Wissen, Mastery = Umsetzung (Doku in TODO.md). **Skill-Content:** `content`-Array, IDs via `crypto.randomUUID()`, Reihenfolge = Anzeige; `contentSettings` ist entfernt und **nicht wieder einführen** (Editor: `SkillContentSettings.vue`, Text-/Video-/Bild-/Link-Blöcke, `VueDraggable`).
 - Seed-Skilltrees werden als **neuer Skilltree angelegt**, nie überschrieben.
 - **Mastered-Regel:** „Gemeistert“ gilt nur bei voller Mastery (`1000`). Sinkt der Wert wieder darunter, wird der Skill automatisch wieder `active` (Gold/Ring verschwindet); Header-Gold folgt dem prerequisite-Branch. Ein „Gemeistert“-Status ist damit kein endgültiger Meilenstein mehr und über die Mastery rücksetzbar; im Detail-Panel ist die Option „Gemeistert“ unter 100 % deaktiviert.
+- **Mastery-Schnellsteuerung:** Im Detail-Panel (View) acht Buttons: −50/−10/−5/−1/+1/+5/+10/+50; 32 px, damit die Reihe ohne X-Overflow in die 360-px-Panelbreite passt.
+- **Design-Vergleich (TEMP):** `SkillNode` akzeptiert `designId`/`data.designOverride`; die Design-CSS-Variablen gelten zusätzlich für `skill-node--design-<id>` (global, weil Vue-Flow-Nodes außerhalb des Scopes rendern). Temporärer Seed `designTest` („Design Test“, 5 Nodes: Modern/Fantasy/Arcane/Arcane Glow/Aktuell, gleiche Rarity/Mastery); nach dem Vergleich 4 Nodes + Seed/`data/skilltree/designTest.js` entfernen.
 - **Node-Typ wechseln:** Im 3-Punkte-Menü „Durch Header ersetzen“ (Skill) bzw. „Durch Skill ersetzen“ (Header). ID, Titel, Position und alle Verbindungen bleiben erhalten. Skill → Header verwirft alle Skill-Daten (nur Titel/State bleiben), Header → Skill erzeugt einen frischen Skill mit Defaults (Titel bleibt). Danach werden Verfügbarkeit/Header-Gold neu berechnet.
+- **External-Link-Node:** `+`-Menü → „External Link“ (Titel + URL; fehlendes `https://` wird ergänzt, nur http(s) erlaubt). Klick öffnet die URL in einem neuen Tab; das 3-Punkte-Menü bietet Bearbeiten/Löschen. Reiner Info-Node ohne State/Mastery, verhält sich für Voraussetzungen transparent wie ein Header, ist verbindbar sowie multi-select-/dragfähig.
 - **Node-Größe ist titelunabhängig:** alle Skill-Nodes sind fix `160×148` (CSS-Fallbacks, Klasse `skill-tree--fixed-node-size`), Titel max. 2 Zeilen mit Clipping. Gilt auch für eingebettete Sub-Trees. Die frühere Root-Messung (`uniformNodeSizeRoots`) ist entfernt – vorher machten lange Titel Nodes breiter und eingebettete Nodes hatten keine feste Größe.
-- **Settings:** Design-Auswahl als `q-select` (Modern/Fantasy/Arcane/Arcane Glow) statt vier Radios (spart Platz); der Cover-Toggle heißt „Bild-Cover“ (ohne „Design B“). „XP-Bar Shine“ ist bei Arcane Glow deaktiviert (dort läuft die Mastery als Ring statt Leiste).
-- **Default-Verbindungstyp:** Einstellungen → „Neue Verbindungen“ (kompakter `q-select`: Prerequisite/Empfohlen/Verwandt) speichert `defaultEdgeType` in `hgc-skilltree-settings` (Default `related`). `handleConnect` nutzt den Wert; bei `prerequisite` greift zusätzlich die Zyklusprüfung.
+- **Settings – Design:** Design-Auswahl als `q-select` (Modern/Fantasy/Arcane/Arcane Glow) statt vier Radios; der Cover-Toggle heißt „Bild-Cover“. „XP-Bar Shine“ ist bei Arcane Glow deaktiviert (dort läuft die Mastery als Ring statt Leiste).
+- **Default-Verbindungstyp:** Einstellungen → „Neue Verbindungen“ (kompakter `q-select`: Prerequisite/Empfohlen/Verwandt) speichert `defaultEdgeType` in `hgc-skilltree-settings` (Default `related`); `handleConnect` nutzt den Wert, bei `prerequisite` inkl. Zyklusprüfung.
+- **View/Edit-Toggle:** Das Icon zeigt die Aktion, nicht den Zustand – View-Modus = Stift („Bearbeiten aktivieren“), Edit-Modus = Auge („Zur Ansicht wechseln“); gilt für Canvas-Toolbar und Detail-Panel.
+- **`+`-Button:** nutzt als Primäraktion dieselbe Purple-Optik wie „Layout“ (`__icon-btn--accent`, `#7c3aed`/`#6d28d9`).
+- **Toolbar bei 360px:** 36px-Zusatzbutton + Select (`min-width: 140px`) im Edit-Modus überlaufgefährdet.
+- **Emoji-Picker:** `components/general/EmojiPickerButton.vue` kapselt `vue3-emoji-picker` v2 als `q-menu`-Button (Suche, Kategorien, Skin Tones, deutsche i18n, Dark-Theme; Emoji-Daten lazy beim Öffnen). Wiederverwendbar per `v-model` + Props (Theme, Kategorien, Recent/Raster, Picker-Größe, Positionen, i18n, Menüanker, Button/Verhalten), Events `select|open|close`, `defineExpose`. Beim Skill-Icon rechts neben dem Feld; Auswahl schreibt `data.icon`.
+- **Länderflaggen:** Windows' Segoe UI Emoji enthält keine Flaggen (zeigt „CN“ statt 🇨🇳). Deshalb hängt `assets/fonts/TwemojiFlags.woff2` (77 KB Subset, Twemoji/CC-BY-4.0, nur `U+1F1E6–1F1FF`) global im Body-Font-Stack; dank `unicode-range` lädt sie erst, wenn eine Flagge erscheint, alle anderen Emojis bleiben System-Font.
+- **Rich-Text – Architektur:** `components/general/RichTextInput.vue` (Quasar `q-editor`, **kein** Extra-Paket) und `RichTextView.vue` trennen Eingabe/Ausgabe. Gespeichert wird HTML; Altbestand als reiner Text wird in `utils/richText.js` lazy zu `<br>`-HTML normalisiert (kein Storage-Key-Wechsel). `RichTextView` rendert nur DOMPurify-bereinigt (Tag-/Attribut-Allowlist, **kein `style`**); `RichTextInput` bereinigt nur Werte von außen, eigene Emits bleiben unangetastet.
+- **Rich-Text – Toolbar:** Fett/Kursiv/Unterstrichen, Textfarben (Dropdown inkl. Standardfarbe), Listen, Formatierung entfernen, Undo/Redo; leer = 4 Zeilen (`min-height: 6.5rem`), Auto-Expand bis `65vh`, danach scrollt der Editor intern. `body { font-weight: 300 }` macht `<b>` sonst nur zu 400 – Editor und View setzen `b/strong` auf 700 (ebenso `i/em`, `u`, `s/del`).
+- **Rich-Text – Editor-Optik:** Die native Auswahl färbt Text weiß; `::selection` im Editor ist transluzent (`rgba(124,58,237,.35)`) mit `color: inherit`, damit die Textfarbe beim Markieren sichtbar bleibt. Im Detail-Panel gleiche Optik wie die Feld-Inputs (`#2a2a2a`, Rand `#444`, Radius 8 px, Fokus `#333`/`#a78bfa`) statt Quasars `q-dark`-Schwarz.
+- **Beschreibung im View:** `RichTextView` hat `collapsible` + `collapsedLines` (Default 3): geklemmt via `max-height: collapsedLines * 1.5em`, Toggle „Mehr/Weniger anzeigen“ nur bei Überlauf (`scrollHeight` > Limit, Messung per `ResizeObserver`); im Detail-Panel aktiv. Der Toggle erbt bewusst die Panel-Textfarbe (`color: inherit`), nicht die Primär-/Rarity-Farbe.
 - **Multi-Skilltree (Composition, v1):** `schemaVersion: 2`; jeder Tree hat `territory` (Welt-Bounding-Box) und `composition.subtrees[] = {treeId, order, mode, frameOrigin}`. `mode: 'reference'` = reine Verlinkungskarte ohne Nodes, `mode: 'embedded'` = aufklappbarer Frame mit sichtbaren, klickbaren Nodes (read-only; Bearbeitung über „einzeln öffnen“). Nur ein Level; verschachtelte Sub-Trees werden abgelehnt, Zyklen bereinigt. Fehlender `mode` wird als `reference` normalisiert.
-- **Karten/Frame-Interaktion:** 3-Punkte-Menü oben rechts (`top/right: -15px`, Bubble wie `SkillNode`). Beim eingebetteten Frame hängt das Menü am **Header (Karte)** oben rechts, nicht an der äußeren gestrichelten Territorium-Ecke – nur der Header ist hover-/klickbar, dadurch bleibt der Button erreichbar. Menü bietet Moduswechsel (Referenz ↔ eingebettet), Zuklappen/Aufklappen und Löschen der Verknüpfung (Tree bleibt bestehen). Nur der Pfeil-Button (`toolbar-btn`) öffnet den Tree; der Kartenkörper verlinkt nicht, bleibt aber draggable.
+- **Karten/Frame – Menü:** 3-Punkte-Menü oben rechts (`top/right: -15px`, Bubble wie `SkillNode`). Beim eingebetteten Frame hängt es am **Header (Karte)** oben rechts, nicht an der äußeren gestrichelten Territorium-Ecke – nur der Header ist hover-/klickbar, dadurch bleibt der Button erreichbar.
+- **Karten/Frame – Aktionen:** Menü bietet Moduswechsel (Referenz ↔ eingebettet), Zuklappen/Aufklappen und Löschen der Verknüpfung (Tree bleibt bestehen). Nur der Pfeil-Button (`toolbar-btn`) öffnet den Tree; der Kartenkörper verlinkt nicht, bleibt aber draggable.
 - **Menü-Button-Skalierung:** `menuScaleForZoom()` zielt auf eine konstante Bildschirmgröße (22 px) und rechnet gegen den Canvas-Zoom (`--skilltree-menu-scale`). Global begrenzt (`MENU_SCALE_MIN 0.2`, `MENU_SCALE_MAX 10`), damit Buttons im Canvas nicht absurd groß/winzig werden. Gilt für SkillNode, Header, Karte, Frame **und** die Kanten-Bubble (Screen-Space, wird bei Zoom per Watcher nachgezogen).
-- **Visuelle Unterscheidung:** Referenzkarte = solide Primärfarbe, Link-Icon, Meta „Referenzkarte · nur Verlinkung · n Skills“, keine Nodes. Eingebetteter Subtree = gestrichelter Container (Territorium), Header-Meta „Subtree · n Skills · gemeistert/zugeklappt“, auf-/zuklappbar per Chevron im Header **oder** 3-Punkte-Menü („Subtree zuklappen/aufklappen“). Zugeklappt bleiben Rahmenform und „zugeklappt“-Label als Unterscheidung zur Referenzkarte; der Header wird vertikal zentriert, damit die Rahmenabstände oben/unten gleich sind.
-- **Bestandsdaten:** Vor Einführung der Modi angelegte Einträge sind `reference` und sehen daher wie Karten aus; Umstellung über das 3-Punkte-Menü („Als aufklappbaren Subtree einbetten“), neu eingefügte Sub-Trees sind direkt `embedded` + aufgeklappt.
+- **Zoom-Buttons:** Die ±-Controls von Vue Flow zoomen mit Faktor 1,2 pro Klick – bei großen Trees zu langsam. Beide Buttons sind deshalb per `#control-zoom-in/out`-Slot ersetzt (`ControlButton` behält Optik/Position) und rufen `stepZoom(±1)` auf: ×2 bzw. ÷2 relativ zum aktuellen Zoom, geklemmt auf `minZoom`/`maxZoom` (0,1–8), 160 ms Animation + `startZoomInteraction()` (Endlos-Effekte pausieren). Disabled-Zustand an den Grenzen via `zoomInDisabled`/`zoomOutDisabled`.
+- **Visuelle Unterscheidung:** Referenzkarte = solide Primärfarbe, Link-Icon, Meta „Referenzkarte · nur Verlinkung · n Skills“, keine Nodes. Eingebetteter Subtree = gestrichelter Container (Territorium), Header-Meta „Subtree · n Skills · gemeistert/zugeklappt“, auf-/zuklappbar per Chevron im Header **oder** 3-Punkte-Menü.
+- **Zugeklappt & Bestand:** Zugeklappt bleiben Rahmenform und „zugeklappt“-Label als Unterscheidung zur Referenzkarte; der Header wird vertikal zentriert. Vor Einführung der Modi angelegte Einträge sind `reference`; Umstellung über das 3-Punkte-Menü („Als aufklappbaren Subtree einbetten“), neue Sub-Trees sind direkt `embedded` + aufgeklappt.
 - **`+`-Menü (Edit):** Neuer Header, Neuer Skill, Skill einfügen, Tree-Referenz, Sub-Tree (ohne Untertitel); bleibt offen bis `+`/`X`. Embedded-IDs: `subtree-frame-<treeId>`, `subtree-node:<treeId>:<nodeId>`, `subtree-edge:<treeId>:<edgeId>`; Expand-Zustand in `hgc-skilltree-settings` unter `<mainId>:<subtreeId>`.
 - **Nach dem Einfügen** wird der Viewport deterministisch auf den neuen Eintrag zentriert (`focusSubtreeEntry`, `setViewport` anhand von `frameOrigin` + Territorium/Kartengröße). `fitView()` allein reichte nicht: der neue Frame war beim ersten Messen oft noch nicht erfasst und blieb außerhalb des Viewports – dadurch wirkte „Subtree einfügen“ wie „nichts passiert“/alte Karte sichtbar. Der eingebettete Modus wird nach dem Add zusätzlich defensiv per `setSubtreeMode` gesetzt.
-- **Auto-Layout:** Dagre layoutet Skill-/Header-Nodes; Referenzkarten und Subtree-Frames werden anschließend rechts in Spalten platziert (gemessene Kartengröße bzw. Territorium, Umbruch bei zu hoher Spalte), mitanimiert und am Ende per `moveSubtree` in `composition.frameOrigin` gespeichert. Danach holt `fitLayoutContent()` (deterministischer `setViewport`) die Gesamt-Bounding-Box in den Blick.
-- **Auswahlmodus / Multi-Drag:** Referenzkarten und Subtree-Frames sind im Edit-Modus `selectable`/`draggable` und werden von der Auswahlbox erfasst. Während des Drags hält `layoutSubtreeOrigins` die Position lokal (kein Store-Spam); bei `selection-drag-stop` bzw. `node-drag-stop` werden alle ausgewählten Karten/Frames über `moveSubtree` persistiert. Eingebettete Sub-Tree-Nodes bleiben read-only und folgen ihrem Frame.
-- Keine Cross-Tree-Edges/Bridges; eingebettete Frames sind noch nicht frei verschiebbar (nur über Multi-Auswahl; Header blockiert Einzel-Drag).
+- **Auto-Layout:** Dagre layoutet Skill-/Header-Nodes. Referenzkarten/-Frames mit Verbindung werden danach bevorzugt am verbundenen Node platziert (rechts/links/darunter/darüber, Kollisionsprüfung mit 40 px Puffer); ohne Verbindung oder ohne freien Platz landen sie in der Fallback-Spalte rechts (Umbruch bei Überhöhe). Alles animiert, Endposition per `moveSubtree` in `composition.frameOrigin`, danach `fitLayoutContent()`.
+- **Detail-Panel-Deko:** Die vier Arcane-Eckornamente sind entfernt – sie lagen im Scroll-Container (untere Ecken am Scroll-Inhalt statt am sichtbaren Panel) und erzeugten durch `left/right: -2px` einen 2-px-X-Scrollbalken. Panel hat jetzt `overflow-x: hidden`; vertikales Scrollen bleibt.
+- **Auswahlmodus / Multi-Drag:** Karten/Frames sind im Edit-Modus `selectable`/`draggable` und werden von der Auswahlbox erfasst. Während des Drags hält `layoutSubtreeOrigins` die Position lokal (kein Store-Spam); bei `selection-drag-stop`/`node-drag-stop` werden alle über `moveSubtree` persistiert. Eingebettete Sub-Tree-Nodes bleiben read-only und folgen ihrem Frame; Frames sind nur per Multi-Auswahl verschiebbar (Header blockiert Einzel-Drag).
+- **Verknüpfen (Karten/Frames):** Karten/Frames haben dieselben `anchor-*`/`grab-*`-Handles wie Skills und sind im Edit-Modus connectable. Kanten sind rein visuell: nur `related`/`recommended` (Prerequisite wird beim Anlegen/Laden zu `related`, im Kantenmenü ausgeblendet), keine State-Berechnung, neutral gefärbt. Auto-Layout nutzt sie nur zur Kartenplatzierung, nicht für Dagre; beim Moduswechsel Karte↔Frame werden Endpunkt-IDs umgeschrieben, beim Entfernen Kanten gelöscht.
+- **External Links:** ebenfalls reine Info-Nodes; Prerequisite-Kanten zu/von ihnen werden zu `related` normalisiert und im Kantenmenü ausgeblendet. Die neutrale Kantenfarbe ist theme-aware (`#d1d5db` dark / `#94a3b8` light), damit Verknüpfungen auf hellem Canvas sichtbar bleiben.
 
 ### 9.4 RLG / Selbstmanagement
 - Seiten und modulare Layouts über `useRLGPagesStore`; Quests, Dailies (Datum-Historie + Wochenziele), Notes, Bar, Tracker, Timer.
 - Quest-Dialog mit Name, Beschreibung, optionalem `valueInputActive`; Statistiken über `useStoreQuestStatistics`.
-- **Quest-Klassifikation (02.11.2026):** pro Quest `difficulty` (`''` | `trivial`…`veryHard` → Titelfarbe), `types[]` (`solo, group, elite, chain, daily, repeatable` → `q-badge`-Pills unter der Beschreibung), `priority` (`0` = keine | `1`–`4` → Flaggen-Icon). Absolute Selbsteinschätzung, keine Referenzstufe; Defaults in `normalizeModule()`; Light-/Dark-Farben getrennt in `QuestsModule.vue`. RLG-Setting `questsStartWithNeutralDifficulty` (Default `false`) setzt bei neuen Quests `difficulty = 'normal'`.
+- **Quest-Klassifikation (02.11.2026):** pro Quest `difficulty` (`''` | `trivial`…`veryHard` → Titelfarbe), `types[]` (`solo, group, elite, chain, daily, repeatable` → `q-badge`-Pills unter der Beschreibung), `priority` (`0` = keine | `1`–`4` → Flaggen-Icon). Absolute Selbsteinschätzung, keine Referenzstufe; Defaults in `normalizeModule()`; Light-/Dark-Farben getrennt in `QuestsModule.vue`.
+- **Quest-Settings:** `questsStartWithNeutralDifficulty` (Default `false`) setzt bei neuen Quests `difficulty = 'normal'`. `questFontFamily` (Default `''` = Roboto) setzt die Schrift von Titel/Beschreibung über `--quest-font-family` (Karte in `QuestsModule`, genutzt in `QuestRow`).
+- **Quest-Struktur (02.11.2026):** rekursiv über `children[]` (beliebige Tiefe). Rendering + Drag liegen in `QuestRow.vue` (referenziert sich selbst), die Top-Level-Liste in `QuestsModule.vue`; Drag nur am Griff (`.drag-handle`), alle Listen teilen `group="quests"`; Konstanten/Helper in `data/RLG/questClassification.js`.
 - Übersetzungen über `$t(...)` / vue-i18n.
 
 ### 9.5 Page Builder
@@ -318,26 +339,35 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 - **Content-Pipeline (Kernstück):** Nodes liegen als **eine Markdown-Datei pro Node** unter `src/data/worldpeace/nodes/*.md` — YAML-Frontmatter plus Markdown-Body. Geladen via `import.meta.glob('./nodes/*.md', {eager: true, query: '?raw'})` in `src/data/worldpeace/index.js`; Frontmatter wird mit `yaml` geparst und mit **zod** validiert. Ein ungültiger Node wirft im DEV **hart** (`Ungültiger Weltfriedens-Node in "<file>"`), damit Tippfehler nicht unbemerkt durchgehen.
 - **Schema** (`src/data/worldpeace/schema.js`): `id`, `label`, `position {x, y}`, `size`, `summary`, `status {text, lastChecked}`, `parties[]`, `facts[]`. `stance` ist ein **Enum** (`pro`/`contra`/`neutral`), kein Freitext — Grundlage für einen späteren Vergleichsmodus. Fakten brauchen zwingend eine `source` (URL), Parteien-Quellen sind optional.
 - **Parteien-Registry** (`src/data/worldpeace/parties.js`): Der Node trägt nur `party: 'spd'`; Name und Farbe kommen zentral aus der Registry (`cdu, csu, spd, gruene, fdp, afd, linke, bsw`). `readableTextColor()` (YIQ-Luminanz) sorgt für lesbaren Text auf der Parteifarbe; unbekannte IDs löst `resolveParty()` neutral auf.
-- **Detail-Panel** (`WorldPeaceDetailPanel.vue`): Alle Bereiche sind `q-expansion-item`. **„Beschreibung"** (startet offen) zeigt die Kurzbeschreibung `summary` direkt und darunter verschachtelt **„Ausführliche Beschreibung"** mit dem Markdown-Body; dazu **„Aktueller Stand"**, **„Position der Parteien"**, **„Fakten"** (alle geschlossen, unabhängig aufklappbar — kein `group`). Panel im Pergament-Look, Darkmode: Expansion-Titel und Chevron bleiben braun statt weiß (Quasar setzt `.q-item--dark` auf `#fff`, wird per `:deep()` überschrieben).
+- **Detail-Panel** (`WorldPeaceDetailPanel.vue`): Alle Bereiche sind `q-expansion-item`. **„Beschreibung“** (startet offen) zeigt `summary` und darunter **„Ausführliche Beschreibung“** mit dem Markdown-Body; dazu **„Aktueller Stand“**, **„Position der Parteien“**, **„Fakten“** (alle geschlossen, unabhängig aufklappbar — kein `group`).
+- **Detail-Panel-Optik:** Pergament-Look. Im Darkmode bleiben Expansion-Titel und Chevron braun statt weiß (Quasar setzt `.q-item--dark` auf `#fff`, wird per `:deep()` überschrieben).
 - **Alte JS-Nodes** (`src/data/worldPeaceMap.js`) funktionieren unverändert weiter: Das Panel normalisiert `description` → `explanation` und rendert es als Markdown. **Noch nicht migriert** (~23 Nodes) — inkl. Kategorien-Ableitung offen.
 - **Interaktion:** Hover = Kurzinfo (Label + Summary, auf Touch deaktiviert), Klick = Panel. Das Panel schließt per Klick auf die Map-Hintergrfläche (Node `id === 'map'`) oder Escape — **kein X-Button**, wie im SkillTree. Mobil als Bottom-Sheet (Snap 25/55/90 vh).
 - **Fallstrick:** `WorldPeaceDetailPanel` bekommt in der Page `:key="selectedNode.id"`. Quasars `default-opened` wird nur beim Setup gelesen — ohne `key` würden aufgeklappte Bereiche von Node zu Node mitwandern.
 - **Inhaltliche Regel:** keine politischen Behauptungen oder Quellen erfinden. Platzhalter sind deutlich markiert und werden vom Nutzer mit geprüften Quellen gefüllt.
 
 ### 9.9 Layout, Header & App-Modus
-- **App-Modus:** Setting `revealLayoutHeader` im Config-Store (**gerätespezifisch, nicht im Sync** — `config` steht bewusst nicht in `SYNC_STORES`). Scrollen/Pannen blendet den Header **nur aus**, nie ein.
+- **Header-Verhalten:** `headerMode` (Config-Store, **gerätespezifisch, nicht im Sync**): `normal` (immer sichtbar), `scroll` (Scrollen blendet nur aus, Reveal per Chevron/Pull), `auto` (von sich aus weg, keine Scroll-Logik, nur Chevron). Reveal-Buttons links vom Musik-Button, Settings bleibt rechts außen. `headerGradient` wählt ein Preset aus `data/headerGradients.js`; Header-Background als Inline-Style aus derselben Quelle wie die Swatches.
+- **SkillTree-Viewport:** Die Seite nutzt `:style-fn` von `q-page` und setzt `height = screen.height - header/footer offset` (kein `90vh` mehr). Dadurch füllt der Canvas exakt den sichtbaren Bereich; bei sichtbarem Header entsteht kein vertikaler Scrollbalken. `overflow: hidden` auf der Seite.
 - **Desktop-Reveal:** Zieh-Geste am oberen Rand; ausgewertet wird erst nach `scrollend` (kein Raten von Gestengrenzen beim Mausrad). Touch hat **bewusst keine** Geste — konkurriert mit Pull-to-Refresh, Momentum und Adressleiste.
 - **Manuelle Zugänge:** Header-Chevron-Up (ausblenden) · `WrapperHeader` rechts (Info + Chevron, auf Tool-Seiten 3-Dots-Menü) · SkillTree-Toolbar · WorldPeaceMap-Controls · RLG-Settings-Dialog.
 - **Komponenten:** `wrapper/WrapperHeader.vue` (Titel exakt zentriert, Side-Buttons absolut), `layout/HeaderRevealMenu.vue` (Header anzeigen + Vollbild + Werkzeug-Select), `layout/ToolSwitcherSelect.vue` (Quelle `data/lifestyleTools.js`). `LayoutQuickMenu.vue` ist **entfernt**.
 - **Store:** `stores/layoutHeaderStore.js` — `headerVisible`, `hideHeader()`, `revealHeader()` (mit 8 s Auto-Hide, abgebrochen bei Hover), `setHeaderHovered()`, `syncFromSetting()`.
 - **Favicon:** `utils/dynamicFavicon.js` zeichnet den Baum auf `settings.colorPrimary` (Canvas → Data-URL → `<link rel="icon">`), rund mit Verlauf. PWA-/OS-Icon bleibt statisch (`manifest.json`).
-- **Statische Icons:** `index.html` verweist auf `icons/favicon-*.png` + `favicon.ico`; das alte Set liegt in `public/icons/old-icons/`.
+- **Statische Icons:** `index.html` verweist auf `icons/favicon-*.png` + `favicon.ico`; das alte Set liegt in `public/icons/old-icons/`. `apple-icon-*`/`ms-icon-144x144.png` sind nicht verlinkt (Home-Screen/Windows-Kachel); `hgc.png` nur noch in `pages/templates/VueTemplate.vue`. Das dynamische Favicon ändert nur den Tab — PWA-/OS-Icon bleibt statisch, Browser cachen Favicons hartnäckig.
 
 ### 9.10 Challenges & Freunde (Social, Phase 2)
 - Challenges: eigenes Tool `/challenges` (nicht RLG). Phase 2 = geteilte Cloud-Challenges (`challenges`/`challenge_participants`/`challenge_entries`, Status `pending|active|declined|finished`).
 - Regeln: nur Freunde, genau zwei Teilnehmer; jeder schreibt/löscht nur eigene Einträge; beide dürfen beenden/reopen; Einheit nach Annahme fix; Owner löscht pending/declined/finished.
 - Freunde: `profiles`/`friendships` wie Phase 1; Freundescode, eine Anfrage + Annahme. RPCs für Freunde + Challenges (`challenge_create/respond/add_entry/delete_entry/finish/reopen/delete/overview`); RLS + `security definer`.
 - UI: Tabs + `FriendsPanel` („Herausfordern“) + `CloudChallengeDialog` + `useCloudChallengesStore`/`challengeApi` + `ChallengeCard` (Cloud-Status + read-only Legacy); `hgc-challenges` nur noch lokaler Altbestand, **nicht mehr im Sync**. SQL-Historie: `supabase/migrations/20261102_profiles.sql`, `..._friends_phase1.sql`, `..._challenges_phase2.sql`; Realtime-Migration `20261103_challenges_realtime.sql` (ausführen) mit signal-only/debounced Kanal + Fokus-Fallback.
+
+### 9.11 Quellen (empfohlen vs. eigene)
+- Zwei getrennte Ebenen: **Empfohlene Quellen** (`/knowledge/recommended-sources`, `RecommendedSourcesPage.vue` + `data/knowledge/recommendedSources.js`, statisch/kuratiert, Kategorien + `subLinks`) und **Quellen** (`/knowledge/sources`, `SourcesPage.vue`, Nutzer-CRUD ohne Seed) mit Suchfeld (Titel+URL, Enter öffnet den ersten Treffer) und `+`-`q-menu` (Titel/Beschreibung/URL/Kategorie) rechts daneben.
+- Beide nutzen dieselbe Listen-Optik: `q-list`, Main-Eintrag als `q-item`, Sub-Links eingerückt mit linker Linie. `WrapperInlineHeader` gibt es nur in der kuratierten Seite. Im Tool: Filterzeile mit Kategorie-`q-select` (Trefferzahl in Klammern, Suche berücksichtigt) und Sortier-`q-select` + Asc/Desc-Button; Sorten `createdAt` (Default, neueste oben), `lastUsedAt`, Name, Kategorie (Kategorie zuerst, dann A–Z), Manuell.
+- Nutzerdaten: `useStoreSources` (`hgc-sources`, im Sync + Fullbackup), Felder `id/name/url/description/category/tags/subLinks/createdAt/updatedAt/lastUsedAt`; die drei Zeitfelder sind numerische Stempel (Eintrags-LWW), `markSourceUsed()` ist auf 5 min gedrosselt; `tags` ist reserviert (noch kein UI); leerer Start.
+- Quellen-Liste: Titel → Beschreibung (grau) → URL (grau); bei Sortierung `createdAt` steht das Datum links vor der Beschreibung. Kategorie-Freitext im Formular wird nur getrimmt, Optionen case-insensitiv dedupliziert.
+- i18n: `knowledge.recommendedSources.*` (statisch) vs. `knowledge.sources.*` (Tool inkl. Dialog-/Validierungstexten).
 
 ---
 
@@ -359,6 +389,7 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 - **Plain-CSS-`<style>`-Blöcke kennen keine `//`-Kommentare** — sie brechen den Produktions-Build (lightningcss). In `<style lang="scss">` sind `//`-Kommentare legal. (Stand 19.10.2026: `AudioPlayer.vue` war die letzte Stelle, behoben.)
 - `:deep()`-Warnungen des Minifiers sind nur Warnungen, kein Build-Stop.
 - Bei lokalen Tests immer prüfen, dass wirklich der **aktuelle Build** und die richtige Origin ausgeliefert werden (LAN-Adresse hatte schon mal einen alten Stand serviert).
+- **Dev-Server neu starten**, wenn Änderungen im Browser ausbleiben: HMR übernimmt neue SFC-Dateien, verschobene `<style>`-Blöcke, CSS-Variablen und geänderte Store-Defaults nicht zuverlässig (real aufgetreten bei `QuestRow.vue` + `--quest-font-family`).
 
 ### Deployment / Icons
 - **Cloudflare Pages** ist per Git verbunden: Push → automatischer Build/Deploy. Service-Worker-Updates können im Browser zeitversetzt ankommen.
@@ -371,6 +402,7 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 - Alle Datenobjekte tragen `content: []`; Content-IDs via `crypto.randomUUID()`; Array-Reihenfolge = Anzeigereihenfolge.
 - Seed-Daten und persönliche Nutzerdaten werden nie unkontrolliert vermischt oder überschrieben.
 - Vor Änderungen an persistenten Strukturen: alte und neue Shape gegenüberstellen und eine Migration (§5) erwägen.
+- **Neue Settings- und Datenfelder: immer prüfen, ob sie im Fullbackup und im Auto-Sync landen.** Fullbackup nimmt automatisch alle Keys aus `STORAGE_KEYS` (also den ganzen Store inkl. neuer Felder) – ein Feld außerhalb der Registry fehlt dort. Auto-Sync kennt nur `SYNC_STORES`: entweder bewusst aufnehmen oder bewusst gerätespezifisch lassen (`config` ist absichtlich draußen, siehe §9.9) und das im Feld kommentieren.
 
 ### 11.1 Namenskonventionen
 | Schreibweise | Konvention | Beispiel |
@@ -402,29 +434,30 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 | **V0.4** | Supabase-Sync: **E-Mail+Passwort** (Plan A), RLS, `hgc_sync_docs`, manueller Knopf | ✅ 21.10.2026 |
 | **V0.5** | Dreier-Merge (`lastSyncedData`), Backup-Wahl, Merge-/Konfliktdialog | ✅ 21.–22.10.2026 |
 | **V0.5+** | RLG im Sync, Auto-Sync (3 Netze), Realtime-Signal, pro-Store-Isolierung | ✅ 22.10.2026 |
-| **V0.6** | Weitere Stores (Workouts, ToDo-Statistiken, Ernährung, Challenges, Statistik-Ziele, Skilltrees), Sync-Protokoll + Live-Status, PWA-Update | ✅ 02.11.2026 (Deploy-Test PWA offen) |
+| **V0.6** | Weitere Stores (Workout-Templates, ToDo-Statistiken, Ernährung, Challenges, Statistik-Ziele), Sync-Protokoll + Live-Status, PWA-Update. *Skilltrees sind **nicht** im Sync.* | ✅ 02.11.2026 (Deploy-Test PWA offen) |
 | **V0.7** | Seed-/Sync-Architektur für große Stores (Overlay-Modell) | Konzept 26.10.2026; Phase 1 offen |
 | **V0.8** | Social-Backend: Phase 1 `profiles`/`friendships` ✅; Phase 2 Cloud-Challenges (Statusmodell, eigene Einträge, beenden/reopen, Altbestand read-only) | ✅ 02.11.2026 (Zwei-Account-Test grün); Realtime-Code ✅, SQL offen; Enddatum offen |
 
-**Getroffene Entscheidungen (nicht mehr diskutieren, außer Nutzer will es anders):** localStorage bleibt vorerst Backend · Storage-Keys bleiben identisch · Sync per Button UND Auto-Sync (Schalter) · E-Mail+Passwort (Plan A) statt Anonymous · Workout Statistics als Pilot-Store · eine generische Sync-Tabelle statt Tabelle-pro-Store · Sync-Protokoll zeigt nur den letzten Lauf (keine Historie) · Freundescode statt Benutzername · gegenseitige Anfrage mit Annahme · Challenge-Einträge nur selbst · beide dürfen beenden/reopen · Einheit nach Annahme sperren · Cloud-Challenges ersetzen den lokalen Schreibmodus, Altbestand bleibt read-only.
+**Getroffene Entscheidungen (nicht mehr diskutieren, außer Nutzer will es anders):**
+- **Persistenz/Auth:** localStorage bleibt vorerst Backend · Storage-Keys bleiben identisch · Sync per Button UND Auto-Sync (Schalter) · E-Mail+Passwort (Plan A) statt Anonymous.
+- **Sync-Architektur:** Workout Statistics als Pilot-Store · eine generische Sync-Tabelle statt Tabelle-pro-Store · Sync-Protokoll zeigt nur den letzten Lauf (keine Historie).
+- **Social:** Freundescode statt Benutzername · gegenseitige Anfrage mit Annahme · Challenge-Einträge nur selbst · beide dürfen beenden/reopen · Einheit nach Annahme sperren · Cloud-Challenges ersetzen den lokalen Schreibmodus, Altbestand bleibt read-only.
+- **UI/Daten:** Video-Tags sind Zusatzfilter (nie Ersatz der Kategorie) · Templates = UI-Label für Workouts (intern unverändert) · Player-Overlay blendet strikt nach Inaktivität aus (Hover blockiert nie) · Nutzer-Quellen getrennt von kuratierten Quellen (eigener Store, kein Seed, kein Auto-Merge).
 
-### Offene Punkte, Risiken & Ideen (Sammelstelle laut §1, PRIO 0)
-- **V0.7 vs. Code:** Workouts und Skilltrees sind bereits in `SYNC_STORES`, obwohl die Seed-Hygiene (V0.7 Phase 1: stabile IDs, keine destruktive Seed-Migration, Tombstones) noch offen ist → Risiko Duplikate/Datenverlust. Video Library ist bewusst noch nicht im Sync.
+### Offene Punkte, Risiken & Ideen (Sammelstelle laut §1, PRIO 0 — erledigte Punkte regelmäßig entfernen)
+- **V0.7 vs. Code:** `hgc-workouts` (Templates) ist seit 02.11.2026 in `SYNC_STORES`; Skilltrees sind **nicht** im Sync, Video Library ebenfalls nicht. Die Seed-Hygiene (stabile IDs, keine destruktive Seed-Migration, Tombstones) bleibt offen → Duplikat-Risiko beim ersten Sync auf einem Gerät, das bereits lokal geseedet hat (Seed-Guard greift nur bei Login).
 - **Challenges Phase 2:** angewendet und mit zwei Accounts getestet. Offen: Realtime-SQL `20261103` ausführen, Enddatum, Altbestand-Import und der Invite-Flow (Link/WhatsApp/SMS, Gast-Profil).
-- **Social-Realtime:** Challenges-Kanal ist implementiert (signal-only, Debounce, RLS, Fokus-Fallback); Freunde-Realtime fehlt noch. Login-UI ist doppelt (Settings + FriendsPanel).
-- **Auth-Risiko:** „Confirm email" aus; für echte Duelle braucht jede Person einen eigenen Account. Freundescode ist ein Bearer-Token (10 Hex, regenerierbar).
+- **Social-Realtime/Auth:** Challenges-Kanal implementiert (signal-only, Debounce, RLS, Fokus-Fallback); Freunde-Realtime und doppelte Login-UI (Settings + FriendsPanel) offen. „Confirm email" aus; für echte Duelle braucht jede Person einen eigenen Account. Freundescode ist ein Bearer-Token (10 Hex, regenerierbar).
+- **Konto-Bereich (Konzept 04.11.2026, nicht umgesetzt):** eigene Settings-Sektion „Konto" für E-Mail-, Passwort- und Anzeigenamen-Änderung + Freundesliste; Cloud-Sync behält nur Sync-Themen. Details im Chat.
 - **PWA-Update (V0.7a):** Code + Build grün (Precache 12,51 → 6,04 MB); Deploy-Test auf thgc.info offen (Banner, ein Reload, `_headers`).
-- **Sync-Protokoll:** zeigt nur den letzten Lauf je Bereich (kein Verlauf); nach Reload aus `lastSyncSummary` rekonstruiert.
-- **Backup-UI:** RLG-Backup-UI entfernt (Vollbackup deckt RLG ab); generisches Single-Store-Backup/-Restore als TODO vorgemerkt.
-- **SkillTree-Toolbar bei 360px:** Zusätzlicher 36px-Button + Select mit `min-width: 140px` — im Edit-Modus Überlauf möglich. `min-width` auf Mobile prüfen/senken.
+- **Backup/Sync-Abdeckung (03.11.2026):** Vollbackup = alle 16 Registry-Keys (Device-ID ausgenommen), inkl. `hgc-sources`; `hgc-sync-settings` gerätespezifisch, aber im Fullbackup. RLG vollständig im Sync; nicht im Sync: `hgc-config`, `hgc-video-library`, `hgc-workout-builder`, `hgc-statistics-ui`. `omitField` kann nur EIN Gerätefeld je Store (`fullscreen`), daher wandern `dense`, `modulesDense`, `moduleTitleSize`, `questFontFamily` mit. Generisches Single-Store-Backup/-Restore offen.
 - **WorldPeaceMap:** Pan blendet den Header nicht aus (keine Store-Anbindung) — der Header verschwindet dort nur über den Chevron.
-- **Icons:** `hgc.png` wird nur noch von der nicht gerouteten `pages/templates/VueTemplate.vue` referenziert; `apple-icon-*`/`ms-icon-144x144.png` sind nicht in `index.html` verlinkt (Home-Screen/Windows-Kachel).
-- **Favicon:** nur der aktuelle Tab ändert sich — PWA-/OS-Icon bleibt statisch; Browser cachen Favicons hartnäckig.
-- Vollständige Inventur von Utils/Helpers/Paketen (teilweise in §8 erledigt).
-- Android-/Browser-UX für lokale Videoordner ohne `showDirectoryPicker()`.
-- Workout-Fortschritt/Reps-Overlay und Video-Tracking-Logik (PRIO 1 in TODO.md).
-- **Quests-Klassifikation (02.11.2026, V1 gebaut):** drei unabhängige Achsen — Schwierigkeit (Titelfarbe), Typen (Soft-Pill-Badges unter der Beschreibung), Priorität (Flaggen-Icon). Absolute Selbsteinschätzung, „Daily" bleibt vorerst. **Badge-Typografie bewusst im Test:** `font-weight: 500` (vorher 600) + `letter-spacing: .03em` — Rückfall auf 600 vorgemerkt. Offen: progressive Difficulty/Referenzstufe, Randstreifen statt Flagge, Filter/Sortierung (fights manuelle Drag-Reihenfolge), Übernahme in Dailies.
-- Seed-Strategie: neue Seed-Daten einpflegen, ohne bestehende zu überschreiben.
+- Android-/Browser-UX für lokale Videoordner ohne `showDirectoryPicker()`; Workout-Fortschritt/Reps-Overlay und Video-Tracking-Logik siehe §9.2 (PRIO 1 in TODO.md).
+- **Backup-/Sync-Abdeckung (geprüft 03.11.2026):** Quellen (`hgc-sources`) sind in `SYNC_STORES` + Fullbackup; Einträge tragen numerische `updatedAt`-Stempel für den Dreier-Merge.
+- **Unterquests (02.11.2026, Batch 1 gebaut):** rekursive `children[]` (beliebige Tiefe) mit `QuestRow.vue`, Nested-Drag (`group="quests"`, Griff), Delete kaskadiert über die Struktur, Statistik zählt jede Quest (Parents + Kinder je 1), kein Auto-Complete. **Offen (Batch 2/3):** Dialoge für Löschen/Abschließen, Fortschritt `2/5` (Checkbox nur bei Parents), Collapse pro Quest.
+- **Quests-Klassifikation (02.11.2026, V1 gebaut):** drei unabhängige Achsen — Schwierigkeit (Titelfarbe), Typen (Soft-Pill-Badges unter der Beschreibung), Priorität (Flaggen-Icon). Absolute Selbsteinschätzung, „Daily" bleibt vorerst. Badge-Typografie bewusst im Test: `font-weight: 500` (vorher 600) + `letter-spacing: .03em` — Rückfall auf 600 vorgemerkt.
+- **Quests-Klassifikation – offen:** progressive Difficulty/Referenzstufe, Randstreifen statt Flagge, Filter/Sortierung (fights manuelle Drag-Reihenfolge), Übernahme in Dailies.
+- **Quellen-Tool (03.11.2026, V1):** Suche (Titel+URL), Kategorie-Filter mit Counts, Sortierung (createdAt/lastUsed/Name/Kategorie/Manuell + Richtung), `+`-Menü (Titel/Beschreibung/URL/Kategorie), `hgc-sources` (Sync + Fullbackup). Offen: Tags (einheitliches Vokabular + Autocomplete + Nutzungszahl), `subLinks`-Editor, Drag-Reihenfolge, Sortier-Persistenz, Import/Export, „Übernehmen" aus den empfohlenen Quellen, Bias-Kennzeichnung (zurückgestellt).
 - Share: spätere Backend-Anbindung über dieselbe Service-Schnittstelle.
 
 ---
@@ -432,24 +465,18 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 ## 14. Was ein neuer Chat zuerst tun sollte
 
 1. Diese Datei als **Kontext**, nicht als garantierten Quellcode, behandeln.
-2. Nutzer nicht erneut nach hier dokumentierten Entscheidungen fragen.
-3. Bei konkreten Codeänderungen die aktuelle Datei anfordern, sofern ihr Inhalt nicht vorliegt.
-4. Die konkrete Aufgabe fokussiert bearbeiten; keine komplette Projektinventur erzwingen.
-5. Änderungen klar mit Dateipfad, Einfüge-/Ersetzungsstelle und Prüfweg beschreiben; kleine, überprüfbare Schritte.
-6. Bei Widerspruch zwischen README und Repository gilt der **aktuelle Quellcode**; anschließend die README aktualisieren.
-7. Vor Abschluss: `npx.cmd eslint` über geänderte Dateien und bei Bedarf `npm.cmd run build` laufen lassen.
-8. **Nach der Aufgabe: AI-README aktualisieren** (§1, PRIO 0) — Architektur-Delta, Entscheidungen, offene Punkte, Stand.
+2. Nutzer nicht erneut nach hier dokumentierten Entscheidungen fragen; bei Codeänderungen die aktuelle Datei anfordern, falls sie nicht vorliegt.
+3. Die konkrete Aufgabe fokussiert bearbeiten; keine komplette Projektinventur erzwingen.
+4. Änderungen klar mit Dateipfad, Einfüge-/Ersetzungsstelle und Prüfweg beschreiben; kleine, überprüfbare Schritte.
+5. Bei Widerspruch zwischen README und Repository gilt der **aktuelle Quellcode**; anschließend die README aktualisieren.
+6. Vor Abschluss: `npx.cmd eslint` über geänderte Dateien und bei Bedarf `npm.cmd run build` laufen lassen.
+7. **Nach der Aufgabe: AI-README aktualisieren** (§1, PRIO 0) — Architektur-Delta, Entscheidungen, offene Punkte, Stand.
 
 ---
 
 ## 15. Repository-Audit-Checkliste (Restposten)
-
-Erledigt: Storage-Keys & Persistenzpfade (§4/§6), Migration (§5), Paket-Nutzung d3/dagre (§3).
-- [ ] Routen und Page-Komponenten vollständig erfassen.
-- [ ] Services/Utils-Prompts aus §7/§8 gegen den Code prüfen (Statusspalten).
-- [ ] Tests, Format-Konfiguration und kritische Persistenzpfade dokumentieren.
-
-> README-Pflege nach Aufgaben ist keine Checkliste mehr, sondern Pflicht: §1, PRIO 0.
+Erledigt: Storage-Keys & Persistenzpfade (§4/§6), Migration (§5), Paket-Nutzung d3/dagre (§3). Offen: Routen/Pages, Services/Utils (§7/§8), Test-/Format-Konfiguration prüfen.
+> README-Pflege nach Aufgaben ist Pflicht: §1, PRIO 0.
 
 ---
 
@@ -477,7 +504,7 @@ Erledigt: Storage-Keys & Persistenzpfade (§4/§6), Migration (§5), Paket-Nutzu
 
 ---
 
-**Aktueller Schwerpunkt (02.11.2026):** Social-Phase 2 (Cloud-Challenges) mit Zwei-Account-Test; Realtime-Code steht, SQL-Migration `20261103` ausführen, dann Cross-Device-Test/Push und Invite-Flow. Dazu weiterhin PWA-Update (V0.7a) und Multi-Skilltree-Composition (§9.3). Offene Punkte siehe §13.
+**Aktueller Schwerpunkt (03.11.2026):** Quellen-Tool (§9.11) — V1 mit Suche, Add-Menü und Nutzer-CRUD steht, als Nächstes Kategorien/Tags/`subLinks`-Editor sowie „Übernehmen" aus den empfohlenen Quellen. Parallel weiterhin Social-Phase 2 (Realtime-SQL `20261103`, Invite-Flow), PWA-Update (V0.7a) und Multi-Skilltree-Composition (§9.3). Offene Punkte siehe §13.
 
 ---
 

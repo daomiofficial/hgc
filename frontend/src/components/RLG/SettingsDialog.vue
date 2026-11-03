@@ -59,6 +59,26 @@
           v-model="rlgSettingsStore.settings.questsStartWithNeutralDifficulty"
           :label="$t('RLG.settings.quest.neutralDifficulty')"
         />
+
+        <!-- SELECT: font of the quest title/description -->
+        <q-select
+          outlined dense
+          class="q-mt-md"
+          emit-value map-options
+          :options="fontOptions"
+          :label="$t('RLG.settings.quest.fontFamily')"
+          v-model="rlgSettingsStore.settings.questFontFamily"
+        >
+          <template v-slot:option="scope">
+            <q-item v-bind="scope.itemProps">
+              <q-item-section>
+                <q-item-label :style="{ fontFamily: scope.opt.value || 'inherit' }">
+                  {{ scope.opt.label }}
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+          </template>
+        </q-select>
       </q-card-section>
     </q-expansion-item>
 
@@ -138,7 +158,8 @@
 </template>
 
 <script setup>
-import {watch} from 'vue'
+import {computed, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
 import PageBuilderForm from "@/components/RLG/PageBuilderForm.vue"
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store"
 import HeaderRevealMenu from "@/components/layout/HeaderRevealMenu.vue"
@@ -147,6 +168,23 @@ import HeaderRevealMenu from "@/components/layout/HeaderRevealMenu.vue"
 
 // framework
 const rlgSettingsStore = useRLGSettingsStore()
+const {t} = useI18n()
+
+/**
+ * Schriftarten für die ToDo-Texte. Bewusst web-safe Stacks, damit sie ohne
+ * Webfont-Laden auf Desktop und Android funktionieren.
+ * '' = aktuelle App-Schrift (Roboto).
+ */
+const fontOptions = computed(() => [
+  {value: '', label: t('RLG.settings.quest.fontDefault')},
+  {value: "Georgia, 'Times New Roman', serif", label: 'Georgia'},
+  {value: "'Times New Roman', Times, serif", label: 'Times New Roman'},
+  {value: "'Palatino Linotype', 'Book Antiqua', Palatino, serif", label: 'Palatino'},
+  {value: "Garamond, 'EB Garamond', 'Times New Roman', serif", label: 'Garamond'},
+  {value: "'Bookman Old Style', Bookman, Georgia, serif", label: 'Bookman'},
+  {value: "'Courier New', Courier, monospace", label: 'Courier New'},
+  {value: 'serif', label: t('RLG.settings.quest.fontSerif')}
+])
 
 // endregion
 
