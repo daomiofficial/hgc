@@ -52,3 +52,54 @@ export const NUTRIENT_SERIES = Object.freeze([
 export const MACRO_SERIES = Object.freeze(
   NUTRIENT_SERIES.filter(series => series.key !== 'calories')
 )
+
+// Farben der Zustands-Badges für Lebensmittel. Die Gruppen selbst kommen
+// aus nutritionSearch; hier liegt nur die UI-Zuordnung (Tracker + Picker).
+export const STATE_BUCKET_COLORS = Object.freeze({
+  roh: 'green-7',
+  gegart: 'blue-7',
+  gebraten: 'orange-8',
+  haltbar: 'brown-6',
+  sonstige: 'grey-7'
+})
+
+/**
+ * Anzeige-Reihenfolge der Mikronährstoffe unter den Makro-Karten.
+ *
+ * Nur Code + kurzer Anzeigename stehen hier; Einheit und vollständiger
+ * BLS-Name kommen aus den Katalog-Metadaten (`catalog.nutrients`).
+ * Unterformen (z. B. einzelne Tocopherole oder Vitamin-D-Fraktionen)
+ * werden bewusst nicht zusätzlich gelistet, damit die Liste schlank bleibt.
+ */
+export const MICRONUTRIENT_DEFINITIONS = Object.freeze([
+  // Vitamine
+  { code: 'VITA', label: 'Vitamin A (RE)' },
+  { code: 'VITD', label: 'Vitamin D' },
+  { code: 'VITE', label: 'Vitamin E' },
+  { code: 'VITK', label: 'Vitamin K' },
+  { code: 'THIA', label: 'Vitamin B1' },
+  { code: 'RIBF', label: 'Vitamin B2' },
+  { code: 'NIAEQ', label: 'Niacin (Äquivalent)' },
+  { code: 'PANTAC', label: 'Pantothensäure' },
+  { code: 'VITB6', label: 'Vitamin B6' },
+  { code: 'BIOT', label: 'Biotin' },
+  { code: 'FOL', label: 'Folat (Äquivalent)' },
+  { code: 'VITB12', label: 'Vitamin B12' },
+  { code: 'VITC', label: 'Vitamin C' },
+
+  // Mengen- und Spurenelemente
+  { code: 'NA', label: 'Natrium' },
+  { code: 'K', label: 'Kalium' },
+  { code: 'CA', label: 'Calcium' },
+  { code: 'MG', label: 'Magnesium' },
+  { code: 'P', label: 'Phosphor' },
+  { code: 'FE', label: 'Eisen' },
+  { code: 'ZN', label: 'Zink' },
+  { code: 'ID', label: 'Iodid' },
+  { code: 'CU', label: 'Kupfer' },
+  { code: 'MN', label: 'Mangan' },
+  { code: 'FD', label: 'Fluorid' },
+  { code: 'CR', label: 'Chrom' },
+  { code: 'MO', label: 'Molybdän' },
+  { code: 'CLD', label: 'Chlorid' }
+])

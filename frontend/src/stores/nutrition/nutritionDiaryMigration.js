@@ -20,7 +20,8 @@
  * - 3: days = { 'YYYY-MM-DD': [ { id: '<uuid>', foodId, grams,
  *                                weighedGrams?, edibleShare?,
  *                                updatedAt?, updatedBy? } ] },
- *      pins = { '<foodId>': Zeitstempel }
+ *      pins = { '<foodId>': Zeitstempel },
+ *      recipes = { '<recipeId>': { id, title, ingredients, ... } }
  *
  * Schema 3 trennt die Eintrags-Identität (`id`, UUID) von der
  * Lebensmittel-Referenz (`foodId`). Nötig für den Sync: der Dreier-Merge
@@ -28,11 +29,16 @@
  * Lebensmittel-Kennung – zwei Einträge desselben Lebensmittels am selben
  * Tag hätten dieselbe `id` getragen und wären nicht unterscheidbar.
  *
- * `pins` kam ohne Schema-Sprung dazu (optional, Standard {}). Die
- * Migration reicht die Map in JEDEM Zweig weiter – würde sie das nicht
- * tun, gingen Pins beim Anheben still verloren.
+ * `pins` und `recipes` kamen ohne Schema-Sprung dazu (optional). Die
+ * Migration reicht beide Maps in JEDEM Zweig weiter – würden sie das nicht
+ * tun, gingen Pins/Rezepte beim Anheben still verloren.
  * -------------------------------------------------------------------------
  */
+
+import {
+  normalizeRecipeIngredients,
+  normalizeRecipeTitle
+} from '@/services/nutrition/nutritionRecipeModel'
 
 // Aktuelle Version des gespeicherten Tagebuch-Schemas.
 export const NUTRITION_SCHEMA_VERSION = 3
@@ -54,7 +60,8 @@ export const NUTRITION_SCHEMA_VERSION = 3
  *   migriert werden und übereinstimmende Einträge dieselbe ID bekommen
  *   müssen) eine inhaltsabhängige Fabrik übergeben.
  * @returns {{schema: number, target: Object, days: Object, pins: Object,
- *   changed: boolean}} `changed` = true, wenn eine Migration nötig war.
+ *   recipes: Object, changed: boolean}} `changed` = true, wenn eine
+ *   Migration nötig war.
  */
 export function migrateDiary(saved, idFactory = createId) {
   // Kein Stand oder kein Objekt: leeres Tagebuch.
@@ -64,12 +71,14 @@ export function migrateDiary(saved, idFactory = createId) {
       target: {},
       days: {},
       pins: {},
+      recipes: {},
       changed: saved !== null && saved !== undefined
     }
   }
 
   const target = saved.target ?? {}
   const pins = normalizePins(saved.pins)
+  const recipes = normalizeRecipes(saved.recipes)
   const schema = Number.isInteger(saved.schema) ? saved.schema : 1
 
   if (schema === NUTRITION_SCHEMA_VERSION) {
@@ -78,6 +87,7 @@ export function migrateDiary(saved, idFactory = createId) {
       target,
       days: saved.days ?? {},
       pins,
+      recipes,
       changed: false
     }
   }
@@ -89,6 +99,7 @@ export function migrateDiary(saved, idFactory = createId) {
       target,
       days: {},
       pins,
+      recipes,
       changed: true
     }
   }
@@ -127,6 +138,7 @@ export function migrateDiary(saved, idFactory = createId) {
     target,
     days,
     pins,
+    recipes,
     changed: true
   }
 }
@@ -188,6 +200,51 @@ function normalizePins(source) {
   }
 
   return pins
+}
+
+/**
+ * Macht aus einem beliebigen Wert eine saubere Rezept-Map.
+ * Nur Rezepte mit ID und Titel bleiben erhalten; Zutaten werden auf
+ * gültige foodId + positive Grammzahl normalisiert.
+ *
+ * @param {unknown} source
+ * @returns {Object<string, object>}
+ */
+function normalizeRecipes(source) {
+  if (
+    source === null ||
+    typeof source !== 'object' ||
+    Array.isArray(source)
+  ) {
+    return {}
+  }
+
+  const recipes = {}
+
+  for (const [key, recipe] of Object.entries(source)) {
+    if (recipe === null || typeof recipe !== 'object' || Array.isArray(recipe)) {
+      continue
+    }
+
+    const id = typeof recipe.id === 'string' && recipe.id.length > 0
+      ? recipe.id
+      : key
+
+    if (typeof id !== 'string' || id.length === 0) {
+      continue
+    }
+
+    const title = normalizeRecipeTitle(recipe.title)
+
+    recipes[id] = {
+      ...recipe,
+      id,
+      title: title || 'Unbenanntes Rezept',
+      ingredients: normalizeRecipeIngredients(recipe.ingredients)
+    }
+  }
+
+  return recipes
 }
 
 /**

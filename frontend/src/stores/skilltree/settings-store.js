@@ -36,6 +36,13 @@ export const useSkillTreeSettingsStore = defineStore(
       // Pfeilspitzen an Verbindungen sind eine reine Design-Option und
       // standardmäßig aus.
       connectionArrows: false,
+      // Verlauf der Verbindungen: default (Bézier), game (90°),
+      // futuristic (45°-Schrägen), direct (Luftlinie).
+      connectionStyle: 'default',
+      // Hover-Hervorhebung: überfahrene und geöffnete Skills voll sichtbar.
+      hoverHighlight: true,
+      // Layout-Modus: 'compact' (bisher) oder 'strict' (nur Prerequisite).
+      layoutMode: 'compact',
       // Typ, mit dem neue Verbindungen angelegt werden.
       defaultEdgeType: 'related',
       layoutSpacing: 'narrow',
@@ -59,6 +66,9 @@ export const useSkillTreeSettingsStore = defineStore(
     const coverLayout = ref(defaults.coverLayout)
     const transparentMode = ref(defaults.transparentMode)
     const connectionArrows = ref(defaults.connectionArrows)
+    const connectionStyle = ref(defaults.connectionStyle)
+    const hoverHighlight = ref(defaults.hoverHighlight)
+    const layoutMode = ref(defaults.layoutMode)
     const defaultEdgeType = ref(defaults.defaultEdgeType)
     const layoutSpacing = ref(defaults.layoutSpacing)
     const activeSkillTreeId = ref(defaults.activeSkillTreeId)
@@ -89,8 +99,18 @@ export const useSkillTreeSettingsStore = defineStore(
         saved.transparentMode ?? defaults.transparentMode
       connectionArrows.value =
         saved.connectionArrows ?? defaults.connectionArrows
+      connectionStyle.value =
+        ['default', 'game', 'futuristic', 'direct'].includes(saved.connectionStyle)
+          ? saved.connectionStyle
+          : defaults.connectionStyle
+      hoverHighlight.value =
+        saved.hoverHighlight ?? defaults.hoverHighlight
+      layoutMode.value =
+        saved.layoutMode === 'strict' || saved.layoutMode === 'compact'
+          ? saved.layoutMode
+          : defaults.layoutMode
       defaultEdgeType.value =
-        ['prerequisite', 'recommended', 'related'].includes(saved.defaultEdgeType)
+        ['prerequisite', 'recommended', 'possibility', 'related'].includes(saved.defaultEdgeType)
           ? saved.defaultEdgeType
           : defaults.defaultEdgeType
       layoutSpacing.value = saved.layoutSpacing ?? defaults.layoutSpacing
@@ -139,6 +159,9 @@ export const useSkillTreeSettingsStore = defineStore(
           coverLayout: coverLayout.value,
           transparentMode: transparentMode.value,
           connectionArrows: connectionArrows.value,
+          connectionStyle: connectionStyle.value,
+          hoverHighlight: hoverHighlight.value,
+          layoutMode: layoutMode.value,
           defaultEdgeType: defaultEdgeType.value,
           layoutSpacing: layoutSpacing.value,
           activeSkillTreeId: activeSkillTreeId.value,
@@ -158,6 +181,9 @@ export const useSkillTreeSettingsStore = defineStore(
       coverLayout.value = defaults.coverLayout
       transparentMode.value = defaults.transparentMode
       connectionArrows.value = defaults.connectionArrows
+      connectionStyle.value = defaults.connectionStyle
+      hoverHighlight.value = defaults.hoverHighlight
+      layoutMode.value = defaults.layoutMode
       defaultEdgeType.value = defaults.defaultEdgeType
       layoutSpacing.value = defaults.layoutSpacing
       activeSkillTreeId.value = defaults.activeSkillTreeId
@@ -190,6 +216,9 @@ export const useSkillTreeSettingsStore = defineStore(
       coverLayout,
       transparentMode,
       connectionArrows,
+      connectionStyle,
+      hoverHighlight,
+      layoutMode,
       defaultEdgeType,
       layoutSpacing,
       activeSkillTreeId,

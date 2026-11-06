@@ -19,10 +19,15 @@
  *     schema: 3,
  *     target: { calories, carbs, protein, fat },
  *     pins: { 'bls:C352000': 1730000000000 },
+ *     recipes: { '<recipeId>': { id, title, ingredients: [{ foodId, grams }], ... } },
  *     days: {
  *       '2026-10-23': [
- *         { id: '<uuid>', foodId: 'bls:C131000', grams: 50,
+ *         { id: '<uuid>', type: 'food', foodId: 'bls:C131000', grams: 50,
  *           weighedGrams?: 260, edibleShare?: 60,
+ *           updatedAt: 1730000000000, updatedBy: '<deviceId>' },
+ *         { id: '<uuid>', type: 'recipe', recipeId: '<recipeId>',
+ *           title: 'Bowl', ingredients: [{ foodId, grams }],
+ *           recipeGrams: 450, grams: 225,
  *           updatedAt: 1730000000000, updatedBy: '<deviceId>' }
  *       ]
  *     }
@@ -34,6 +39,12 @@
  * gemergt, Arrays würden vom Merge über die Position gepaart. Pins liegen
  * bewusst hier und nicht im Katalog – sie sind Nutzerdaten und werden so
  * automatisch mitgesichert und synchronisiert.
+ *
+ * `recipes` ist ebenfalls eine Objekt-Map (recipeId -> Rezept), damit der
+ * Sync pro Rezept mergen kann. Ein Rezept-Eintrag im Tag ist ein Snapshot:
+ * `ingredients` + `recipeGrams` bleiben die Originalmenge, `grams` ist die
+ * gewählte Gesamtmenge. Änderungen am Rezept verändern vergangene Tage
+ * dadurch nicht; ein gelöschtes Rezept bleibt im Tagebuch lesbar.
  *
  * `grams` ist immer die ESSBARE Menge (die Zahl, mit der gerechnet wird).
  * `weighedGrams`/`edibleShare` sind optionale Herkunftsangaben, wenn mit
@@ -62,6 +73,17 @@ import {
   nutritionCatalogService
 } from '@/services/nutrition/nutritionCatalogService'
 import {searchFoods as searchNutritionFoods} from '@/services/nutrition/nutritionSearch'
+import {
+  normalizeRecipeIngredients,
+  normalizeRecipeTitle,
+  recipeEntryScale,
+  recipeTotalGrams
+} from '@/services/nutrition/nutritionRecipeModel'
+import {
+  searchRecipes,
+  toRecipeSearchResult
+} from '@/services/nutrition/nutritionRecipes'
+import {MICRONUTRIENT_DEFINITIONS} from './nutritionDefinitions'
 import {
   NUTRITION_SCHEMA_VERSION,
   createId,
@@ -102,6 +124,10 @@ export const useStoreNutrition = defineStore(
     // Array, damit der Sync pro Schlüssel mergen kann (Löschen gewinnt
     // über die Merge-Basis).
     const pins = ref({})
+
+    // Eigene Rezepte: recipeId -> Rezept. Objekt-Map aus demselben Grund
+    // wie pins; die Reihenfolge wird in der UI über den Titel bestimmt.
+    const recipes = ref({})
 
     // Katalog-Zugriff wird lazy von der Seite angestoßen.
     const catalogReady = ref(false)
@@ -159,6 +185,54 @@ export const useStoreNutrition = defineStore(
     }
 
     /**
+     * Kombinierte Suche für das Haupt-Suchfeld: eigene Rezepte zuerst,
+     * danach BLS-Lebensmittel. Bei aktiven Zustandsfiltern werden Rezepte
+     * ausgeblendet, weil sie keinen BLS-Zustand haben. `onlyRecipes`
+     * liefert ausschließlich Rezepte (Rezepte-Tag).
+     *
+     * @param {string} query
+     * @param {{includeBuckets?: string[], excludeBuckets?: string[],
+     *   onlyRecipes?: boolean}} [options]
+     * @returns {Promise<Array<object>>}
+     */
+    async function searchAll(query, options = {}) {
+      const recipeResults = searchRecipes(
+        Object.values(recipes.value),
+        query
+      ).map(toRecipeSearchResult)
+
+      if (options.onlyRecipes) {
+        return recipeResults
+      }
+
+      const includeBuckets = options.includeBuckets ?? []
+      const index = await nutritionCatalogService.loadIndex()
+      const foodResults = searchNutritionFoods(index.foods, query, {
+        pins: pins.value,
+        includeBuckets,
+        excludeBuckets: options.excludeBuckets ?? []
+      })
+
+      return includeBuckets.length === 0
+        ? [...recipeResults, ...foodResults]
+        : foodResults
+    }
+
+    /**
+     * Alle Rezepte, alphabetisch sortiert.
+     */
+    function getRecipes() {
+      return searchRecipes(Object.values(recipes.value), '')
+    }
+
+    /**
+     * Ein einzelnes Rezept oder null.
+     */
+    function getRecipe(id) {
+      return recipes.value[id] ?? null
+    }
+
+    /**
      * Ein Lebensmittel inklusive Nährwerten.
      */
     async function getFood(id) {
@@ -198,6 +272,133 @@ export const useStoreNutrition = defineStore(
     }
 
     // endregion PINS
+
+
+    // region RECIPES
+
+    /**
+     * Legt ein neues Rezept an. Der Titel ist Pflicht; Zutaten werden auf
+     * gültige foodId + positive Grammzahl normalisiert.
+     *
+     * @param {string} title
+     * @param {Array<{foodId: string, grams: number}>} ingredients
+     * @returns {Object|null}
+     */
+    function addRecipe(title, ingredients) {
+      const normalizedTitle = normalizeRecipeTitle(title)
+
+      if (normalizedTitle.length === 0) {
+        return null
+      }
+
+      const id = createId()
+      const recipe = {
+        id,
+        title: normalizedTitle,
+        ingredients: normalizeRecipeIngredients(ingredients),
+        createdAt: Date.now()
+      }
+
+      touch(recipe)
+      recipes.value[id] = recipe
+      saveStore()
+
+      return recipe
+    }
+
+    /**
+     * Aktualisiert Titel und Zutaten eines bestehenden Rezepts.
+     * Bereits angelegte Tagebuch-Einträge bleiben unverändert (Snapshot).
+     *
+     * @param {string} id
+     * @param {string} title
+     * @param {Array<{foodId: string, grams: number}>} ingredients
+     * @returns {Object|null}
+     */
+    function updateRecipe(id, title, ingredients) {
+      const recipe = recipes.value[id]
+
+      if (!recipe) {
+        return null
+      }
+
+      const normalizedTitle = normalizeRecipeTitle(title)
+
+      if (normalizedTitle.length > 0) {
+        recipe.title = normalizedTitle
+      }
+
+      recipe.ingredients = normalizeRecipeIngredients(ingredients)
+      touch(recipe)
+      saveStore()
+
+      return recipe
+    }
+
+    /**
+     * Löscht ein Rezept. Tagebuch-Einträge mit Rezept-Snapshot bleiben
+     * bewusst erhalten und weiter lesbar.
+     *
+     * @param {string} id
+     * @returns {boolean}
+     */
+    function removeRecipe(id) {
+      if (!recipes.value[id]) {
+        return false
+      }
+
+      delete recipes.value[id]
+      saveStore()
+
+      return true
+    }
+
+    /**
+     * Fügt ein Rezept als einen Tages-Eintrag hinzu.
+     *
+     * Der Eintrag speichert einen Snapshot von Titel und Zutaten. `grams`
+     * ist die gewählte Gesamtmenge; die Zutaten werden für die Anzeige
+     * über `grams / recipeGrams` skaliert.
+     *
+     * @param {string} recipeId
+     * @param {number} grams gewählte Gesamtmenge
+     * @param {string} [dateKey]
+     * @returns {Object|null}
+     */
+    function addRecipeEntry(recipeId, grams, dateKey = getLocalDateKey()) {
+      const recipe = recipes.value[recipeId]
+      const totalGrams = recipeTotalGrams(recipe)
+      const amount = toPositiveNumber(grams)
+
+      if (!recipe || totalGrams <= 0 || amount <= 0) {
+        return null
+      }
+
+      if (!days.value[dateKey]) {
+        days.value[dateKey] = []
+      }
+
+      const entry = {
+        id: createId(),
+        type: 'recipe',
+        recipeId: recipe.id,
+        title: recipe.title,
+        ingredients: recipe.ingredients.map(ingredient => ({
+          foodId: ingredient.foodId,
+          grams: ingredient.grams
+        })),
+        recipeGrams: totalGrams,
+        grams: amount
+      }
+
+      touch(entry)
+      days.value[dateKey].push(entry)
+      saveStore()
+
+      return entry
+    }
+
+    // endregion RECIPES
 
 
     // region CHANGE TRACKING (V0.6)
@@ -254,6 +455,7 @@ export const useStoreNutrition = defineStore(
 
       const entry = {
         id: createId(),
+        type: 'food',
         foodId: id,
         grams: toPositiveNumber(grams)
       }
@@ -384,6 +586,68 @@ export const useStoreNutrition = defineStore(
     }
 
     /**
+     * Summiert die Mikronährstoffe des Tages für die Anzeige unter den
+     * Makro-Karten.
+     *
+     * Fehlende Angaben zählen nicht als 0: `value` bleibt `null`, wenn
+     * kein Eintrag einen Zahlenwert hat. `missing` zählt die Einträge,
+     * bei denen der Wert fehlt – so kann die UI Mindestwerte markieren.
+     *
+     * @param {string} [dateKey]
+     * @returns {Promise<Array<{code: string, label: string, unit: string,
+     *   value: number|null, missing: number}>>}
+     */
+    async function getMicronutrientTotals(dateKey = getLocalDateKey()) {
+      const [foods, definitions] = await Promise.all([
+        nutritionCatalogService.loadFoods(),
+        nutritionCatalogService.loadNutrients()
+      ])
+
+      const definitionsByCode = new Map(
+        (definitions ?? []).map(definition => [definition.code, definition])
+      )
+      const entries = getEntries(dateKey)
+      const sums = new Map()
+      let componentCount = 0
+
+      for (const entry of entries) {
+        forEachEntryComponent(entry, (component, entryScale) => {
+          componentCount++
+
+          const food = foods.get(component.foodId)
+          const factor = entryScale * toPositiveNumber(component.grams) / 100
+
+          for (const { code } of MICRONUTRIENT_DEFINITIONS) {
+            const value = food?.n?.[code]
+
+            if (!isNumericNutrient(value)) {
+              continue
+            }
+
+            const sum = sums.get(code) ?? { value: 0, known: 0 }
+
+            sum.value += value * factor
+            sum.known += 1
+            sums.set(code, sum)
+          }
+        })
+      }
+
+      return MICRONUTRIENT_DEFINITIONS.map(definition => {
+        const sum = sums.get(definition.code)
+        const metadata = definitionsByCode.get(definition.code)
+
+        return {
+          code: definition.code,
+          label: definition.label,
+          unit: metadata?.unit ?? '',
+          value: sum?.value ?? null,
+          missing: componentCount - (sum?.known ?? 0)
+        }
+      })
+    }
+
+    /**
      * Summiert die Einträge eines Tages in die vier Werte.
      *
      * @param {Array<{id: string, grams: number}>} entries
@@ -398,21 +662,23 @@ export const useStoreNutrition = defineStore(
       }
 
       for (const entry of entries) {
-        const food = foods.get(entry.foodId)
+        forEachEntryComponent(entry, (component, entryScale) => {
+          const food = foods.get(component.foodId)
 
-        if (!food) {
-          continue
-        }
-
-        const factor = toPositiveNumber(entry.grams) / 100
-
-        for (const [key, code] of Object.entries(NUTRIENT_CODES)) {
-          const value = food.n[code]
-
-          if (isNumericNutrient(value)) {
-            totals[key] += value * factor
+          if (!food) {
+            return
           }
-        }
+
+          const factor = entryScale * toPositiveNumber(component.grams) / 100
+
+          for (const [key, code] of Object.entries(NUTRIENT_CODES)) {
+            const value = food.n[code]
+
+            if (isNumericNutrient(value)) {
+              totals[key] += value * factor
+            }
+          }
+        })
       }
 
       return totals
@@ -456,6 +722,7 @@ export const useStoreNutrition = defineStore(
       }
       days.value = migrated.days
       pins.value = migrated.pins
+      recipes.value = migrated.recipes
     }
 
     function buildSnapshot() {
@@ -463,6 +730,7 @@ export const useStoreNutrition = defineStore(
         schema: SCHEMA_VERSION,
         target: normalizeTarget(target.value),
         pins: {...pins.value},
+        recipes: {...recipes.value},
         days: days.value
       }
     }
@@ -485,6 +753,32 @@ export const useStoreNutrition = defineStore(
       )
     }
 
+    /**
+     * Zerlegt einen Tagebuch-Eintrag in seine Nährwert-Komponenten.
+     * Ein Lebensmittel ist eine Komponente; ein Rezept liefert alle
+     * Zutaten mit dem gemeinsamen Skalierungsfaktor des Eintrags.
+     *
+     * @param {Object} entry
+     * @param {(component: Object, entryScale: number) => void} callback
+     */
+    function forEachEntryComponent(entry, callback) {
+      if (entry?.type === 'recipe') {
+        const scale = recipeEntryScale(entry)
+
+        if (scale <= 0) {
+          return
+        }
+
+        for (const ingredient of entry.ingredients ?? []) {
+          callback(ingredient, scale)
+        }
+
+        return
+      }
+
+      callback(entry, 1)
+    }
+
     // endregion HELPER FUNCTIONS
 
 
@@ -495,6 +789,7 @@ export const useStoreNutrition = defineStore(
       target,
       days,
       pins,
+      recipes,
       catalogReady,
       catalogLoading,
       catalogError,
@@ -502,11 +797,20 @@ export const useStoreNutrition = defineStore(
       // CATALOG
       loadCatalog,
       searchFoods,
+      searchAll,
       getFood,
+      getRecipes,
+      getRecipe,
 
       // PINS
       togglePin,
       isPinned,
+
+      // RECIPES
+      addRecipe,
+      updateRecipe,
+      removeRecipe,
+      addRecipeEntry,
 
       // ENTRIES
       getEntries,
@@ -519,6 +823,7 @@ export const useStoreNutrition = defineStore(
       // TOTALS
       getTotals,
       getDailyTotals,
+      getMicronutrientTotals,
 
       // PERSISTENCE
       loadStore,

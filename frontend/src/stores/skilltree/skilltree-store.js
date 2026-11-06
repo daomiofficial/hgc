@@ -128,7 +128,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     return savedTrees.value.trees[skillTreeId] || null
   }
 
-  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}) {
+  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}, collapsedNodes) {
     const existing = savedTrees.value.trees[skillTreeId] ?? {}
 
     savedTrees.value.trees[skillTreeId] = {
@@ -140,6 +140,13 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       // Seed-Migrationen erneut angewendet, damit gelöschte Seed-Kanten
       // nicht zurückkehren.
       edgeOverrides: JSON.parse(JSON.stringify(edgeOverrides)),
+
+      // UI-Zustand: eingeklappte Zweige. Ohne Argument bleibt der
+      // bisherige Stand erhalten (zahlreiche Aufrufer kennen das Feld
+      // nicht).
+      collapsedNodes: collapsedNodes
+        ? [...new Set(collapsedNodes)]
+        : (existing.collapsedNodes ?? []),
 
       // Multi-Skilltree-Grundlage: Territory wächst nur, wird nie
       // verkleinert. Die Composition bleibt beim normalen Speichern
@@ -972,6 +979,9 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     )
 
     return {
+      // UI-Zustand (z. B. collapsedNodes) und Composition überleben die
+      // Seed-Migration; nodes/edges/version werden unten ersetzt.
+      ...state,
       version,
       nodes: [
         ...nodes,
@@ -1104,6 +1114,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     )
 
     return {
+      ...state,
       version: strengthVersion,
       nodes: [
         ...nodes,

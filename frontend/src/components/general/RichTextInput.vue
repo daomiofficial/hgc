@@ -19,12 +19,68 @@
       @focus="emit('focus', $event)"
       @blur="emit('blur', $event)"
     />
+
+    <q-dialog
+      v-model="csvDialog"
+      @hide="applyPendingCsv"
+    >
+      <q-card class="rich-text-input__csv-dialog">
+        <q-card-section class="q-pb-none">
+          <div class="text-subtitle2">
+            CSV als Tabelle einfügen
+          </div>
+
+          <div class="text-caption rich-text-input__csv-hint">
+            Trennzeichen: Komma, Semikolon oder Tab (z. B. direkt aus Excel).
+            Anführungszeichen werden unterstützt.
+          </div>
+        </q-card-section>
+
+        <q-card-section class="q-pt-sm">
+          <q-input
+            v-model="csvText"
+            class="rich-text-input__csv-field"
+            type="textarea"
+            outlined
+            dense
+            autogrow
+            :rows="6"
+            placeholder="Name;Wert&#10;Kraft;80&#10;Ausdauer;65"
+            @keydown.enter.ctrl.prevent="insertCsv"
+          />
+
+          <q-checkbox
+            v-model="csvHeader"
+            dense
+            label="Erste Zeile als Kopfzeile"
+          />
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn
+            v-close-popup
+            flat
+            no-caps
+            label="Abbrechen"
+          />
+
+          <q-btn
+            unelevated
+            no-caps
+            color="primary"
+            label="Einfügen"
+            :disable="!csvText.trim()"
+            @click="insertCsv"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </div>
 </template>
 
 <script setup>
 import {computed, ref} from 'vue'
-import {sanitizeRichText} from '@/utils/richText'
+import {csvToTableHtml, sanitizeRichText} from '@/utils/richText'
 
 // Textfarben: QEditor bringt dafür keinen fertigen Toolbar-Eintrag mit,
 // `foreColor` ist aber ein natives contenteditable-Kommando.
@@ -75,6 +131,16 @@ const COLOR_DEFINITIONS = {
   }
 }
 
+// CSV-Import: öffnet einen kleinen Dialog und fügt eine echte HTML-Tabelle
+// ein (wird wie aller andere Rich-Text als HTML gespeichert).
+const CSV_TABLE_DEFINITION = {
+  'insert-csv-table': {
+    icon: 'mdi-table-plus',
+    tip: 'CSV als Tabelle einfügen',
+    handler: () => openCsvDialog()
+  }
+}
+
 const props = defineProps({
   // HTML (oder Altbestand als reiner Text) – wird beim Einlesen normalisiert.
   modelValue: {
@@ -120,6 +186,7 @@ const props = defineProps({
         ]
       }],
       ['unordered', 'ordered'],
+      ['insert-csv-table'],
       ['removeFormat', 'undo', 'redo']
     ]
   },
@@ -157,6 +224,19 @@ const emit = defineEmits([
 
 const editorRef = ref(null)
 
+// CSV-Import-Dialog
+const csvDialog = ref(false)
+const csvText = ref('')
+const csvHeader = ref(true)
+
+// Auswahl im Editor, die vor dem Öffnen des Dialogs gespeichert wurde.
+let savedRange = null
+
+// HTML, das nach dem Schließen des Dialogs eingefügt wird. Während der
+// Dialog offen ist, liegt ein Fokus-Trap auf ihm – execCommand würde
+// dann nicht im Editor landen.
+let pendingTableHtml = ''
+
 // Letzter Wert, den der Editor selbst abgegeben hat. Nur Werte von außen
 // (Node-Wechsel, Import, Backup) werden bereinigt – sonst würde DOMPurify
 // bei jedem Tastendruck das HTML neu serialisieren und den Cursor verschieben.
@@ -174,8 +254,95 @@ const editorValue = computed(() => {
 
 const mergedDefinitions = computed(() => ({
   ...COLOR_DEFINITIONS,
+  ...CSV_TABLE_DEFINITION,
   ...(props.definitions ?? {})
 }))
+
+function getContentEl() {
+  return editorRef.value?.getContentEl?.() ?? null
+}
+
+function openCsvDialog() {
+  savedRange = null
+
+  const selection = window.getSelection?.()
+  const contentEl = getContentEl()
+
+  // Nur merken, wenn die Auswahl wirklich im Editor liegt.
+  if (selection?.rangeCount && contentEl) {
+    const range = selection.getRangeAt(0)
+
+    if (contentEl.contains(range.commonAncestorContainer)) {
+      savedRange = range.cloneRange()
+    }
+  }
+
+  csvText.value = ''
+  csvHeader.value = true
+  csvDialog.value = true
+}
+
+function insertCsv() {
+  const html = csvToTableHtml(csvText.value, {
+    header: csvHeader.value
+  })
+
+  if (!html) {
+    return
+  }
+
+  // Der eigentliche Insert passiert erst nach dem Schließen des Dialogs
+  // (Fokus-Trap), siehe applyPendingCsv().
+  pendingTableHtml = html
+  csvDialog.value = false
+}
+
+function applyPendingCsv() {
+  const html = pendingTableHtml
+
+  pendingTableHtml = ''
+
+  if (!html) {
+    return
+  }
+
+  const contentEl = getContentEl()
+
+  if (!contentEl) {
+    return
+  }
+
+  contentEl.focus()
+
+  const selection = window.getSelection()
+
+  if (savedRange) {
+    selection.removeAllRanges()
+    selection.addRange(savedRange)
+  } else {
+    // Kein Cursor im Editor: Tabelle ans Ende hängen.
+    const range = document.createRange()
+
+    range.selectNodeContents(contentEl)
+    range.collapse(false)
+
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }
+
+  const before = contentEl.innerHTML
+
+  document.execCommand('insertHTML', false, html)
+
+  // Fallback: Browser ohne insertHTML hängt die Tabelle ans Ende.
+  if (contentEl.innerHTML === before) {
+    contentEl.insertAdjacentHTML('beforeend', html)
+  }
+
+  updateValue(contentEl.innerHTML)
+
+  savedRange = null
+}
 
 function updateValue(value) {
   lastEmitted.value = value
@@ -234,9 +401,61 @@ defineExpose({
       color: inherit;
     }
 
+    // Tabellen (CSV-Import): gleiche Optik wie in der View.
+    :deep(.q-editor__content table) {
+      width: 100%;
+      margin: 0.4em 0;
+
+      border-collapse: collapse;
+      table-layout: fixed;
+
+      font-size: 12px;
+    }
+
+    :deep(.q-editor__content th),
+    :deep(.q-editor__content td) {
+      padding: 3px 6px;
+
+      border: 1px solid color-mix(
+        in srgb,
+        currentColor 35%,
+        transparent
+      );
+
+      text-align: left;
+      vertical-align: top;
+
+      overflow-wrap: anywhere;
+    }
+
+    :deep(.q-editor__content th) {
+      font-weight: 700;
+
+      background: color-mix(
+        in srgb,
+        currentColor 10%,
+        transparent
+      );
+    }
+
     :deep(.q-editor) {
       border-radius: 8px;
     }
+  }
+
+  &__csv-dialog {
+    width: min(420px, 92vw);
+  }
+
+  &__csv-hint {
+    margin-top: 2px;
+
+    opacity: 0.7;
+  }
+
+  &__csv-field :deep(textarea) {
+    font-family: monospace;
+    font-size: 12px;
   }
 }
 </style>

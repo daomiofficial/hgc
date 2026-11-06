@@ -7,7 +7,12 @@
       designId ? `skill-node--design-${designId}` : '',
       {
         'skill-node--arcane-mastery': design.masteryStyle === 'arcane',
+        'skill-node--collapsed': collapsed,
+        'skill-node--has-collapse': canCollapse,
+        'skill-node--hover-highlight': hoverHighlight,
+        'skill-node--detail-selected': detailSelected,
         'skill-node--cover-layout': coverLayout,
+        'skill-node--image-background': imageCover,
         'skill-node--transparent': transparentMode,
         'skill-node--edit': editMode
       }
@@ -42,38 +47,38 @@
         <defs>
 
           <!--
-            Der eigentliche Mastery-Pfad.
-            Alle Partikel bewegen sich auf genau diesem Pfad.
+            Partikel-Pfade: drei leicht versetzte Varianten desselben
+            Rings, damit die Sterne nicht exakt auf einer Linie kleben.
+            Der Ring startet bei 12 Uhr (oben mittig) und läuft im
+            Uhrzeigersinn einmal herum – dort endet er auch wieder.
           -->
           <path
-            :id="`mastery-path-${data.id}`"
-            d="M 2 2 H 98 V 98 H 2 Z"
-            pathLength="100"
-          />
-
-          <path
             :id="`mastery-path-a-${data.id}`"
-            d="M 2 2 H 98 V 98 H 2 Z"
+            :d="ARCANE_RING_PATH"
           />
 
           <path
             :id="`mastery-path-b-${data.id}`"
-            d="M 2 3.5 H 96.5 V 97 H 3.5 Z"
+            :d="ARCANE_RING_PATH_B"
           />
 
           <path
             :id="`mastery-path-c-${data.id}`"
-            d="M 3.5 2 H 98 V 96.5 H 2 Z"
+            :d="ARCANE_RING_PATH_C"
           />
 
           <!--
             Maske:
-            Partikel sind nur dort sichtbar,
-            wo bereits Mastery vorhanden ist.
+            Partikel sind nur dort sichtbar, wo bereits Mastery vorhanden
+            ist. Bewusst ein eigener <path> statt <use>: Nur so greift
+            `pathLength="100"` für das Dasharray der Maske – sonst würde
+            sie in User-Units rechnen und die Partikel an mehreren
+            Stellen des Rings auftauchen.
           -->
           <mask :id="`mastery-spark-mask-${data.id}`">
-            <use
-              :href="`#mastery-path-${data.id}`"
+            <path
+              :d="ARCANE_RING_PATH"
+              pathLength="100"
               fill="none"
               stroke="white"
               stroke-width="6"
@@ -86,25 +91,17 @@
         </defs>
 
         <!-- Hintergrund -->
-        <rect
+        <path
           class="skill-node__mastery-background"
-          x="2"
-          y="2"
-          width="96"
-          height="96"
-          rx="2"
+          :d="ARCANE_RING_PATH"
           pathLength="100"
         />
 
         <!-- Mastery -->
-        <rect
+        <path
           v-if="masteryProgress > 0"
           class="skill-node__mastery-progress"
-          x="2"
-          y="2"
-          width="96"
-          height="96"
-          rx="2"
+          :d="ARCANE_RING_PATH"
           pathLength="100"
           :style="{
             strokeDasharray: `${masteryProgress} 100`
@@ -344,9 +341,13 @@
     <div class="skill-node__corner skill-node__corner--bl"></div>
     <div class="skill-node__corner skill-node__corner--br"></div>
 
-    <!-- DESIGN B: BILD FÜLLT DEN GESAMTEN NODE -->
+    <!-- BILD-HINTERGRUND
+         Wird gezeigt bei aktivem "Bild-Cover", im Bild-Verschieben-Modus
+         oder wenn der Node eine gespeicherte Bildposition hat.
+         Der Modus (imageEditing) macht die Ebene greifbar; sonst ist sie
+         rein dekorativ. Der Inhalt (Titel, Orb, Rahmen …) liegt darüber. -->
     <div
-      v-if="coverLayout && showImage"
+      v-if="showImage && imageCover"
       class="skill-node__cover-image"
     >
       <img
@@ -354,11 +355,25 @@
         :src="data.image"
         :alt="data.title"
         draggable="false"
+        :style="coverImageStyle"
         @error="imageFailed = true"
       >
 
       <div class="skill-node__cover-scrim"/>
     </div>
+
+    <!-- Unsichtbare Greiffläche im Bild-Modus: liegt über dem Inhalt,
+         damit man das Bild überall ziehen kann, ohne Titel/Orb zu treffen. -->
+    <div
+      v-if="imageEditing"
+      class="skill-node__image-drag-layer"
+      @pointerdown="handleImagePointerDown"
+      @pointermove="handleImagePointerMove"
+      @pointerup="handleImagePointerUp"
+      @pointercancel="handleImagePointerUp"
+      @wheel.stop.prevent="handleImageWheel"
+      @click.stop
+    />
 
     <!-- BILD ODER ICON
          In Design B bleibt der Platz erhalten, sichtbar ist dort das Cover. -->
@@ -413,6 +428,47 @@
     <div
       v-if="data.state === 'mastered'"
       class="skill-node__emblem"
+    />
+
+    <!-- ZWEIG EINKLAPPEN
+         Hängt als kleine Pille an der Unterkante. Eingeklappt bleibt sie
+         sichtbar und nennt die Anzahl der ausgeblendeten Nodes; offen
+         erscheint nur der Chevron (bei Hover/Fokus). -->
+    <q-btn
+      v-if="canCollapse"
+      class="skill-node__collapse"
+      :class="{'skill-node__collapse--folded': collapsed}"
+      :aria-label="collapseLabel"
+      :title="collapseLabel"
+      dense
+      flat
+      round
+      @click.stop="handleCollapseClick"
+      @pointerdown.stop
+    >
+      <q-icon
+        :name="collapsed ? 'mdi-chevron-down' : 'mdi-chevron-up'"
+        size="14px"
+      />
+
+      <span
+        v-if="collapsed"
+        class="skill-node__collapse-count"
+      >{{ descendantCount }}</span>
+    </q-btn>
+
+    <!-- BILD-MODUS: Position übernehmen (unten rechts, spiegelt das Einklapp-Badge) -->
+    <q-btn
+      v-if="imageEditing"
+      class="skill-node__image-done"
+      icon="mdi-check"
+      dense
+      flat
+      round
+      aria-label="Bildposition übernehmen"
+      title="Bildposition übernehmen"
+      @pointerdown.stop.prevent
+      @click.stop="finishImageEdit"
     />
 
     <!-- ANKER unten: Endpunkt der Kanten, immer am Rahmen. -->
@@ -486,6 +542,42 @@
 
               <q-item-section>
                 Duplizieren
+              </q-item-section>
+            </q-item>
+
+            <q-item
+              v-if="showImage"
+              clickable
+              v-close-popup
+              @click="emit('edit-image', data.id)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-cursor-move"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Bild verschieben
+              </q-item-section>
+            </q-item>
+
+            <q-item
+              v-if="data.imageFit"
+              clickable
+              v-close-popup
+              @click="emit('reset-image-fit', data.id)"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-restore"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Bild zurücksetzen
               </q-item-section>
             </q-item>
 
@@ -567,6 +659,38 @@ const props = defineProps({
   transparentMode: {
     type: Boolean,
     default: true
+  },
+
+  // Für das Einklappen von Zweigen: true = Zweig ist zu, die Node zeigt
+  // dann die Anzahl der ausgeblendeten Nodes.
+  collapsed: {
+    type: Boolean,
+    default: false
+  },
+
+  // Anzahl aller Nodes unterhalb dieses Nodes (0 = kein Zweig).
+  descendantCount: {
+    type: Number,
+    default: 0
+  },
+
+  // Hover-Hervorhebung: überfahrene und geöffnete Skills voll sichtbar.
+  hoverHighlight: {
+    type: Boolean,
+    default: true
+  },
+
+  // true, solange dieser Node im Detail-Panel geöffnet ist.
+  detailSelected: {
+    type: Boolean,
+    default: false
+  },
+
+  // Bild-Verschieben-Modus: Bild wird greifbar (Drag/Pinch/Wheel),
+  // restlicher Node-Inhalt bleibt unverändert.
+  imageEditing: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -576,7 +700,11 @@ const emit = defineEmits([
   'duplicate-node',
   'copy-node',
   'replace-node',
-  'delete-node'
+  'delete-node',
+  'toggle-collapse',
+  'edit-image',
+  'reset-image-fit',
+  'finish-image-edit'
 ])
 
 // Edit-Modus kommt als Ref vom SkillTree. Dadurch reagieren die Nodes
@@ -591,6 +719,196 @@ const imageFailed = ref(false)
 // ist, muss der 3-Punkte-Button sichtbar bleiben, auch wenn der Zeiger
 // den Node verlässt.
 const isMenuOpen = ref(false)
+
+// ─────────────────────────────────────────
+// BILD-POSITION (Cover / "Bild verschieben")
+// ─────────────────────────────────────────
+
+const IMAGE_SCALE_MIN = 1
+const IMAGE_SCALE_MAX = 4
+
+/**
+ * Normalisiert die Bildposition:
+ * - `scale` 1…4 (1 = füllt den Node wie `object-fit: cover`)
+ * - `x`/`y` in Prozent der Bildfläche, begrenzt auf den Bereich, in dem
+ *   das Bild den Node noch vollständig bedeckt.
+ */
+function normalizeImageFit(fit) {
+  const scale = Math.min(
+    IMAGE_SCALE_MAX,
+    Math.max(IMAGE_SCALE_MIN, Number(fit?.scale) || 1)
+  )
+  const maxOffset = (scale - 1) * 50
+
+  return {
+    scale,
+    x: Math.min(maxOffset, Math.max(-maxOffset, Number(fit?.x) || 0)),
+    y: Math.min(maxOffset, Math.max(-maxOffset, Number(fit?.y) || 0))
+  }
+}
+
+// Lokaler Stand während des Verschiebens; gespeichert wird erst beim
+// Bestätigen über den Check-Button.
+const localImageFit = ref(normalizeImageFit(props.data.imageFit))
+
+const imagePointers = new Map()
+let imageDrag = null
+let imagePinch = null
+
+function resetImageGesture() {
+  imagePointers.clear()
+  imageDrag = null
+  imagePinch = null
+}
+
+watch(
+  () => props.imageEditing,
+  editing => {
+    if (!editing) {
+      resetImageGesture()
+
+      return
+    }
+
+    localImageFit.value = normalizeImageFit(props.data.imageFit)
+    resetImageGesture()
+  }
+)
+
+// Bei aktivem "Bild-Cover", im Bearbeitungsmodus und bei gespeicherter
+// Position wird das Bild als Hintergrund gerendert.
+const imageCover = computed(
+  () => props.coverLayout || props.imageEditing || Boolean(props.data.imageFit)
+)
+
+const imageFit = computed(() => (
+  props.imageEditing
+    ? localImageFit.value
+    : normalizeImageFit(props.data.imageFit)
+))
+
+const coverImageStyle = computed(() => ({
+  transform: `translate(${imageFit.value.x}%, ${imageFit.value.y}%) ` +
+    `scale(${imageFit.value.scale})`
+}))
+
+function pointerDistance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y)
+}
+
+function handleImagePointerDown(event) {
+  if (!props.imageEditing) {
+    return
+  }
+
+  event.preventDefault()
+  event.stopPropagation()
+
+  event.currentTarget?.setPointerCapture?.(event.pointerId)
+
+  imagePointers.set(event.pointerId, {
+    x: event.clientX,
+    y: event.clientY
+  })
+
+  if (imagePointers.size === 1) {
+    imageDrag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      fit: {...localImageFit.value}
+    }
+    imagePinch = null
+
+    return
+  }
+
+  if (imagePointers.size === 2) {
+    imageDrag = null
+    imagePinch = {
+      distance: pointerDistance(...imagePointers.values()),
+      fit: {...localImageFit.value}
+    }
+  }
+}
+
+function handleImagePointerMove(event) {
+  if (!props.imageEditing || !imagePointers.has(event.pointerId)) {
+    return
+  }
+
+  event.preventDefault()
+
+  imagePointers.set(event.pointerId, {
+    x: event.clientX,
+    y: event.clientY
+  })
+
+  // Zwei Finger: Pinch-Zoom um die Node-Mitte.
+  if (imagePointers.size >= 2 && imagePinch) {
+    const [a, b] = [...imagePointers.values()]
+    const distance = pointerDistance(a, b)
+
+    if (imagePinch.distance > 0) {
+      localImageFit.value = normalizeImageFit({
+        ...imagePinch.fit,
+        scale: imagePinch.fit.scale * (distance / imagePinch.distance)
+      })
+    }
+
+    return
+  }
+
+  if (!imageDrag || imageDrag.pointerId !== event.pointerId) {
+    return
+  }
+
+  const rect = event.currentTarget?.getBoundingClientRect?.()
+
+  if (!rect?.width || !rect?.height) {
+    return
+  }
+
+  localImageFit.value = normalizeImageFit({
+    ...imageDrag.fit,
+    x: imageDrag.fit.x +
+      ((event.clientX - imageDrag.startX) / rect.width) * 100,
+    y: imageDrag.fit.y +
+      ((event.clientY - imageDrag.startY) / rect.height) * 100
+  })
+}
+
+function handleImagePointerUp(event) {
+  imagePointers.delete(event.pointerId)
+
+  event.currentTarget?.releasePointerCapture?.(event.pointerId)
+
+  if (imagePointers.size < 2) {
+    imagePinch = null
+  }
+
+  if (imagePointers.size === 0) {
+    imageDrag = null
+  }
+}
+
+function handleImageWheel(event) {
+  if (!props.imageEditing) {
+    return
+  }
+
+  const factor = Math.exp(-event.deltaY * 0.0015)
+
+  localImageFit.value = normalizeImageFit({
+    ...localImageFit.value,
+    scale: localImageFit.value.scale * factor
+  })
+}
+
+function finishImageEdit() {
+  emit('finish-image-edit', props.data.id, {...localImageFit.value})
+}
+
 
 watch(
   () => props.data.image,
@@ -612,6 +930,53 @@ const masteryProgress = computed(() => {
     )
   )
 })
+
+// ─────────────────────────────────────────
+// ARCANE-GLOW-RING
+// ─────────────────────────────────────────
+
+/*
+ * Der Ring beginnt bei 12 Uhr (oben mittig) und läuft im Uhrzeigersinn
+ * einmal herum. Vorher startete er in der linken oberen Ecke, wodurch
+ * die XP-Linie und die Partikel "falsch" begannen.
+ *
+ * `pathLength="100"` normalisiert die Länge: Die Prozent-Dasharrays
+ * (Mastery 0–100) funktionieren damit unabhängig von der Ringgröße.
+ *
+ * Die Partikel laufen auf zwei leicht eingerückten Varianten, damit sie
+ * nicht exakt auf derselben Linie kleben.
+ */
+const ARCANE_RING_PATH =
+  'M 50 2 H 96 A 2 2 0 0 1 98 4 V 96 A 2 2 0 0 1 96 98 ' +
+  'H 4 A 2 2 0 0 1 2 96 V 4 A 2 2 0 0 1 4 2 H 50'
+
+const ARCANE_RING_PATH_B =
+  'M 50 3 H 96 A 1 1 0 0 1 97 4 V 96 A 1 1 0 0 1 96 97 ' +
+  'H 4 A 1 1 0 0 1 3 96 V 4 A 1 1 0 0 1 4 3 H 50'
+
+const ARCANE_RING_PATH_C =
+  'M 50 3.5 H 95.75 A 0.75 0.75 0 0 1 96.5 4.25 V 95.75 ' +
+  'A 0.75 0.75 0 0 1 95.75 96.5 H 4.25 A 0.75 0.75 0 0 1 3.5 95.75 ' +
+  'V 4.25 A 0.75 0.75 0 0 1 4.25 3.5 H 50'
+
+// Einklappen nur im Haupt-Tree: eingebettete Sub-Trees sind read-only
+// und folgen ihrer Karte.
+const canCollapse = computed(
+  () => props.descendantCount > 0 && !props.data.embeddedTreeId
+)
+
+const collapseLabel = computed(() => {
+  const count = props.descendantCount
+  const unit = count === 1 ? 'Node' : 'Nodes'
+
+  return props.collapsed
+    ? `${count} ${unit} ausgeblendet – Zweig ausklappen`
+    : `Zweig einklappen (${count} ${unit})`
+})
+
+function handleCollapseClick() {
+  emit('toggle-collapse', props.data.id)
+}
 
 /*
  * Nur acht Partikel.
@@ -1000,11 +1365,15 @@ const stateLabel = computed(() => {
   // DESIGN B: BILD-COVER
   // ─────────────────────────────────────────
 
-  &--cover-layout {
-    // Bewusst KEINE eigene Größe: Das Bild liegt hinter dem Inhalt, die
-    // Node-Maße kommen weiterhin ausschließlich aus dem normalen Fluss
-    // (Padding, Bildfläche, Titel, Status) und sind damit identisch zu
-    // Design A.
+  // ─────────────────────────────────────────
+  // BILD-HINTERGRUND
+  //
+  // Gilt für „Bild-Cover“ UND für Nodes mit eigener Bildposition
+  // (`imageFit`): In beiden Fällen liegt das Bild hinter dem Inhalt.
+  // ─────────────────────────────────────────
+
+  &--cover-layout,
+  &--image-background {
     isolation: isolate;
 
     .skill-node__cover-image {
@@ -1028,6 +1397,23 @@ const stateLabel = computed(() => {
       height: 100%;
 
       object-fit: cover;
+
+      transform-origin: center center;
+    }
+
+    // Bild-Modus: unsichtbare Greiffläche über dem Inhalt.
+    .skill-node__image-drag-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 7;
+
+      cursor: grab;
+
+      touch-action: none;
+
+      &:active {
+        cursor: grabbing;
+      }
     }
 
     .skill-node__cover-scrim {
@@ -1043,9 +1429,31 @@ const stateLabel = computed(() => {
       );
     }
 
-    // Kleines Bild/Icon nur noch als Platzhalter: unsichtbar, aber die
+    // Kleines Bild nur noch als Platzhalter: unsichtbar, aber die
     // Fläche bleibt reserviert.
-    .skill-node__image,
+    .skill-node__image {
+      visibility: hidden;
+    }
+  }
+
+  // In Design A liegen Titel/Icon im normalen Fluss und würden sonst
+  // hinter dem absolut positionierten Bild (z-index 0) verschwinden.
+  &--image-background:not(&--cover-layout) {
+    .skill-node__title,
+    .skill-node__icon {
+      position: relative;
+      z-index: 2;
+    }
+
+    // Titel liegt hier direkt auf dem Foto (kein Scrim wie im Cover);
+    // ein weicher Schatten hält ihn auch auf hellen Bildern lesbar.
+    .skill-node__title {
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65),
+      0 0 12px rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  &--cover-layout {
     .skill-node__icon {
       visibility: hidden;
     }
@@ -1117,18 +1525,9 @@ const stateLabel = computed(() => {
       transform: translate(-50%, -50%);
     }
 
-    // Status bleibt im Fluss (gleiche Position und damit gleiche Node-Höhe
-    // wie in Design A), nur eben lesbar auf dem Bild.
-    .skill-node__state {
-      position: relative;
-      z-index: 2;
-
-      color: white;
-
-      opacity: 0.9;
-
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
-    }
+    // Status-Chip bleibt absolut über dem Orb (Basisregel, z-index 6).
+    // Früher stand er hier wieder im Fluss – dadurch schob ihn ein
+    // mehrzeiliger Titel nach unten.
 
     .skill-node__mastery-bar {
       z-index: 2;
@@ -1156,6 +1555,34 @@ const stateLabel = computed(() => {
   &--transparent#{&}--locked {
     opacity: 0.2;
     filter: grayscale(1);
+  }
+
+  // Eingeklappte Nodes sind die Zusammenfassung ihres Zweigs: Das
+  // Zähl-Badge und der Chevron würden von der State-Dämpfung sonst
+  // fast unsichtbar (Standard-Zustand eines frischen Trees = locked).
+  &--locked#{&}--collapsed,
+  &--available#{&}--collapsed {
+    opacity: 1;
+    filter: none;
+  }
+
+  // Offener Zweig: Die State-Dämpfung bleibt im Ruhezustand unverändert
+  // (keine zusätzliche Fläche über dem Node). Beim Hover wird der Node
+  // kurz voll sichtbar, damit der Einklapp-Chevron lesbar ist.
+  &--has-collapse#{&}--locked:not(.skill-node--collapsed):hover,
+  &--has-collapse#{&}--available:not(.skill-node--collapsed):hover {
+    opacity: 1;
+    filter: none;
+  }
+
+  // Hover-Hervorhebung (Option, Default an): Jeder überfahrene Skill und
+  // der im Detail-Panel geöffnete Skill werden voll sichtbar.
+  &--hover-highlight#{&}--locked:not(.skill-node--collapsed):hover,
+  &--hover-highlight#{&}--available:not(.skill-node--collapsed):hover,
+  &--hover-highlight#{&}--locked#{&}--detail-selected,
+  &--hover-highlight#{&}--available#{&}--detail-selected {
+    opacity: 1;
+    filter: none;
   }
 
   // ─────────────────────────────────────────
@@ -1312,22 +1739,159 @@ const stateLabel = computed(() => {
     font-weight: 600;
   }
 
+  // Status-Hinweis (nur Edit-Modus).
+  // Liegt direkt auf dem SkillOrb, ist aber reiner Hinweis: `pointer-events:
+  // none` sorgt dafür, dass der Klick immer den Orb darunter trifft.
+  // Absolute Positionierung verhindert, dass der Text je nach Titelzeilen
+  // unterschiedlich hoch sitzt.
   &__state {
-    margin-top: 8px;
+    position: absolute;
+    left: 50%;
+    // Mitte exakt auf die Orb-Mitte legen. `bottom` bezieht sich auf die
+    // Padding-Box – und genau dort liegt auch die Orb-Mitte (bottom: -11px
+    // bei 22 px Höhe), unabhängig von der Rahmenbreite des Designs.
+    bottom: 0;
+    z-index: 6;
 
-    font-size: 11px;
+    transform: translate(-50%, 50%);
+
+    padding: 1px 6px;
+
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 999px;
+
+    background: rgba(10, 10, 16, 0.34);
+
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.35),
+    inset 0 0 4px rgba(255, 255, 255, 0.18);
+
+    color: rgba(255, 255, 255, 0.92);
+
+    font-size: 8.5px;
     font-weight: 600;
+    line-height: 1.25;
 
     text-transform: uppercase;
     letter-spacing: 0.08em;
+    text-shadow: 0 0 4px rgba(255, 255, 255, 0.55);
+    white-space: nowrap;
 
-    opacity: 0.55;
+    pointer-events: none;
+    user-select: none;
 
     // In der Ansicht bleibt der Platz erhalten (stabile Node-Größe),
     // der Status-Text wird aber ausgeblendet.
     &--view {
       visibility: hidden;
     }
+  }
+}
+
+// ─────────────────────────────────────────
+// BILD-POSITION: BESTÄTIGEN
+// ─────────────────────────────────────────
+
+// Kleiner Check-Button unten rechts (spiegelt das Einklapp-Badge links).
+.skill-node__image-done {
+  position: absolute;
+  right: 10px;
+  bottom: -12px;
+  z-index: 8;
+
+  min-width: 24px;
+  min-height: 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+
+  color: #22c55e;
+  background: var(--skill-node-background);
+
+  // MainLayout setzt im Dark Mode global einen grauen 2-px-Rahmen auf
+  // alle Buttons – der ist hier spezifischer und muss überschrieben werden.
+  border: 1px solid rgba(34, 197, 94, 0.85) !important;
+  border-radius: 50%;
+
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25),
+  0 0 8px rgba(34, 197, 94, 0.45);
+
+  -webkit-tap-highlight-color: transparent;
+
+  &:hover {
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3),
+    0 0 12px rgba(34, 197, 94, 0.65);
+  }
+}
+
+// ─────────────────────────────────────────
+// ZWEIG EINKLAPPEN
+// ─────────────────────────────────────────
+// Kleine Pille unten links:
+//  - eingeklappt: Chevron + Anzahl der ausgeblendeten Nodes (immer sichtbar)
+//  - offen: nur ein runder Chevron-Button, der erst bei Hover/Fokus auftaucht
+//
+// Bewusst NICHT mittig: Dort sitzt der SkillOrb (Status-Kugel) und darunter
+// starten die Verbindungen zum nächsten Node.
+.skill-node__collapse {
+  position: absolute;
+  left: 10px;
+  bottom: -12px;
+  z-index: 5;
+
+  min-width: 20px;
+  min-height: 20px;
+  height: 20px;
+  padding: 0 5px;
+
+  color: inherit;
+  background: var(--skill-node-background);
+  // !important: MainLayout setzt im Dark Mode global
+  // `body.body--dark .q-page button { border: gray solid 2px }`.
+  // Diese Regel ist spezifischer als eine normale Klassenregel.
+  border: 1px solid var(--skill-node-frame-color) !important;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+
+  transition: opacity 0.15s ease, box-shadow 0.15s ease;
+
+  -webkit-tap-highlight-color: transparent;
+
+  & :deep(.q-btn__content) {
+    flex-wrap: nowrap;
+    gap: 2px;
+    line-height: 1;
+  }
+
+  // Offener Zweig: erst bei Hover/Fokus sichtbar, damit die Nodes nicht
+  // mit Chevrons zugepflastert sind. Eingeklappt bleibt die Pille stehen.
+  &:not(.skill-node__collapse--folded) {
+    padding: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &:hover {
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  }
+}
+
+.skill-node__collapse-count {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.skill-node:hover .skill-node__collapse:not(.skill-node__collapse--folded),
+.skill-node__collapse:not(.skill-node__collapse--folded):focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+// Touch: kein Hover – dort bleibt der Chevron erreichbar.
+@media (hover: none) {
+  .skill-node__collapse:not(.skill-node__collapse--folded) {
+    opacity: 0.55;
+    pointer-events: auto;
   }
 }
 

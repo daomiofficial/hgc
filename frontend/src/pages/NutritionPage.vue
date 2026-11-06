@@ -196,251 +196,428 @@
             </div>
           </div>
         </div>
+
+        <!-- MICRONUTRIENTS (collapsible daily totals) -->
+        <q-btn
+          flat
+          no-caps
+          class="micronutrients-toggle toolbar-btn"
+          :aria-expanded="showMicronutrients"
+          aria-controls="micronutrients-panel"
+          @click="showMicronutrients = !showMicronutrients"
+        >
+          <span class="micronutrients-toggle__label">Mikronährstoffe</span>
+
+          <q-icon
+            :name="showMicronutrients ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+            size="18px"
+            class="micronutrients-toggle__chevron"
+          />
+        </q-btn>
+
+        <q-slide-transition>
+          <div
+            v-show="showMicronutrients"
+            id="micronutrients-panel"
+            class="micronutrients-panel"
+          >
+            <div
+              v-for="nutrient in micronutrients"
+              :key="nutrient.code"
+              class="micronutrient-row"
+            >
+              <span class="micronutrient-label">{{ nutrient.label }}</span>
+
+              <span class="micronutrient-value">
+                <template v-if="nutrient.value === null">
+                  –
+                </template>
+
+                <template v-else>
+                  {{ formatMicronutrient(nutrient.value) }} {{ nutrient.unit }}<span
+                    v-if="nutrient.missing > 0"
+                    class="micronutrient-partial"
+                  >*</span>
+                </template>
+              </span>
+            </div>
+
+            <div
+              v-if="hasPartialMicronutrients"
+              class="micronutrients-note"
+            >
+              * Mindestwert, da für einzelne Lebensmittel keine Angabe vorliegt.
+            </div>
+          </div>
+        </q-slide-transition>
       </q-card-section>
 
       <q-separator/>
 
       <!-- FOOD SEARCH -->
-      <q-card-section>
-        <div class="text-subtitle1 text-weight-medium q-mb-md">
-          Lebensmittel hinzufügen
+      <q-card-section class="add-section">
+        <div class="add-section__header">
+          <div class="add-section__icon">
+            <q-icon name="mdi-plus-circle-outline" size="22px"/>
+          </div>
+
+          <div>
+            <div class="text-subtitle1 text-weight-medium">
+              Lebensmittel oder Rezept hinzufügen
+            </div>
+
+            <div class="text-caption add-section__subtitle">
+              Suchen, filtern und die Menge festlegen.
+            </div>
+          </div>
         </div>
 
-        <q-select
-          ref="searchSelectRef"
-          v-model="selectedFood"
-          :options="searchResults"
-          :loading="searchLoading"
-          option-label="nameDe"
-          option-value="id"
-          emit-value
-          map-options
-          use-input
-          hide-selected
-          fill-input
-          input-debounce="200"
-          outlined
-          dense
-          hide-bottom-space
-          label="Lebensmittel suchen (z. B. Hafer)"
-          class="search-field"
-          @filter="onFilter"
-          @focus="onSearchFocus"
-          @blur="onSearchBlur"
-        >
-          <template #no-option>
-            <q-item>
-              <q-item-section class="text-grey">
-                {{ emptySearchText }}
-              </q-item-section>
-            </q-item>
-          </template>
-
-          <template #option="scope">
-            <q-item v-bind="scope.itemProps">
-              <q-item-section>
-                <q-item-label class="row items-center no-wrap">
-                  <q-icon
-                    v-if="scope.opt.pinned"
-                    name="mdi-pin"
-                    size="14px"
-                    color="primary"
-                    class="q-mr-xs"
-                  />
-
-                  <span class="ellipsis">{{ scope.opt.nameDe }}</span>
-                </q-item-label>
-
-                <q-item-label caption class="row items-center no-wrap q-gutter-xs">
-                  <span class="ellipsis">{{ scope.opt.nameEn }}</span>
-
-                  <q-badge
-                    v-if="scope.opt.state"
-                    :color="stateColor(scope.opt.stateBucket)"
-                    :label="scope.opt.state"
-                  />
-                </q-item-label>
-              </q-item-section>
-
-              <q-item-section side>
-                <q-btn
-                  flat
-                  round
-                  dense
-                  size="sm"
-                  :icon="scope.opt.pinned ? 'mdi-pin' : 'mdi-pin-outline'"
-                  :color="scope.opt.pinned ? 'primary' : 'grey-6'"
-                  @click.stop.prevent="togglePin(scope.opt)"
-                >
-                  <q-tooltip>
-                    {{ scope.opt.pinned ? 'Pin entfernen' : 'Anpinnen' }}
-                  </q-tooltip>
-                </q-btn>
-              </q-item-section>
-            </q-item>
-          </template>
-        </q-select>
-
-        <div class="row items-center q-mt-sm q-gutter-none">
-          <span class="text-caption search-filter-label">
-            Nur Zustand anzeigen:
-          </span>
-
-          <q-chip
-            v-for="filter in STATE_FILTERS"
-            :key="filter.value"
-            dense
-            clickable
-            :outline="!isStateIncluded(filter.value)"
-            :color="isStateIncluded(filter.value) ? 'primary' : 'grey-7'"
-            :text-color="isStateIncluded(filter.value) ? 'white' : undefined"
-            :icon="isStateIncluded(filter.value) ? 'mdi-check' : undefined"
-            @click="toggleStateFilter(filter.value)"
-          >
-            {{ filter.label }}
-
-            <q-tooltip>{{ filter.description }}</q-tooltip>
-          </q-chip>
-
-          <q-btn
-            v-if="hasStateFilter"
-            flat
-            dense
-            no-caps
-            size="sm"
-            label="Alle anzeigen"
-            class="toolbar-btn"
-            @click="clearStateFilters"
-          />
-        </div>
-
-        <div class="row q-col-gutter-sm q-mt-sm items-start">
-          <div class="col-6 col-sm-4">
-            <q-input
-              v-if="!weighedMode"
-              v-model.number="newGrams"
-              type="number"
-              min="0"
-              step="10"
+        <div class="add-panel">
+          <div class="add-panel__content">
+            <div class="add-panel__search row items-center no-wrap q-gutter-sm">
+            <q-select
+              ref="searchSelectRef"
+              v-model="selectedFood"
+              :options="searchResults"
+              :loading="searchLoading"
+              option-label="nameDe"
+              option-value="id"
+              emit-value
+              map-options
+              use-input
+              hide-selected
+              fill-input
+              input-debounce="200"
               outlined
               dense
               hide-bottom-space
-              suffix="g"
-              label="Menge (essbar)"
-            />
+              :label="searchLabel"
+              class="search-field col"
+              @filter="onFilter"
+              @focus="onSearchFocus"
+              @blur="onSearchBlur"
+            >
+              <template #prepend>
+                <q-icon name="mdi-magnify" size="18px"/>
+              </template>
 
-            <q-input
-              v-else
-              :model-value="effectiveGrams"
-              type="number"
-              outlined
-              dense
-              readonly
-              hide-bottom-space
-              suffix="g"
-              label="Menge (essbar)"
-            />
-          </div>
+              <template #no-option>
+                <q-item>
+                  <q-item-section class="text-grey">
+                    {{ emptySearchText }}
+                  </q-item-section>
+                </q-item>
+              </template>
 
-          <div class="col-auto">
-            <q-btn
-              unelevated
-              no-caps
-              color="primary"
-              icon="mdi-plus"
-              label="Hinzufügen"
-              class="add-food-btn"
-              :disable="!selectedFood || effectiveGrams <= 0"
-              @click="addSelectedFood"
-            />
-          </div>
+              <template #option="scope">
+                <q-item v-bind="scope.itemProps">
+                  <q-item-section>
+                    <q-item-label class="row items-center no-wrap">
+                      <q-icon
+                        v-if="scope.opt.type === 'recipe'"
+                        name="mdi-book-open-variant"
+                        size="15px"
+                        color="secondary"
+                        class="q-mr-xs"
+                      />
 
-          <div class="col-auto">
+                      <q-icon
+                        v-else-if="scope.opt.pinned"
+                        name="mdi-pin"
+                        size="14px"
+                        color="primary"
+                        class="q-mr-xs"
+                      />
+
+                      <span class="ellipsis">{{ scope.opt.nameDe }}</span>
+
+                      <q-badge
+                        v-if="scope.opt.type === 'recipe'"
+                        color="secondary"
+                        label="Rezept"
+                        class="q-ml-sm"
+                      />
+                    </q-item-label>
+
+                    <q-item-label caption class="row items-center no-wrap q-gutter-xs">
+                      <template v-if="scope.opt.type === 'recipe'">
+                        <span class="ellipsis">
+                          {{ scope.opt.ingredientCount }}
+                          {{ scope.opt.ingredientCount === 1 ? 'Zutat' : 'Zutaten' }} ·
+                          {{ formatNumber(scope.opt.totalGrams) }} g
+                        </span>
+                      </template>
+
+                      <template v-else>
+                        <span class="ellipsis">{{ scope.opt.nameEn }}</span>
+
+                        <q-badge
+                          v-if="scope.opt.state"
+                          :color="stateColor(scope.opt.stateBucket)"
+                          :label="scope.opt.state"
+                        />
+                      </template>
+                    </q-item-label>
+                  </q-item-section>
+
+                  <q-item-section v-if="scope.opt.type !== 'recipe'" side>
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      size="sm"
+                      :icon="scope.opt.pinned ? 'mdi-pin' : 'mdi-pin-outline'"
+                      :color="scope.opt.pinned ? 'primary' : 'grey-6'"
+                      @click.stop.prevent="togglePin(scope.opt)"
+                    >
+                      <q-tooltip>
+                        {{ scope.opt.pinned ? 'Pin entfernen' : 'Anpinnen' }}
+                      </q-tooltip>
+                    </q-btn>
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+
             <q-btn
               flat
               round
-              no-caps
-              class="toolbar-btn add-food-settings-btn"
-              :color="weighedMode ? 'primary' : 'grey-7'"
-              icon="mdi-cog-outline"
-              aria-label="Portionsoptionen"
+              class="toolbar-btn recipe-library-btn"
+              icon="mdi-bookshelf"
+              aria-label="Rezepte verwalten"
+              @click="showRecipeLibrary = true"
             >
-              <q-tooltip>
-                Portionsoptionen: mit Knochen/Schale gewogen
-              </q-tooltip>
-
-              <q-menu anchor="bottom right" self="top right">
-                <q-card flat bordered style="min-width: 300px; max-width: 360px;">
-                  <q-card-section class="q-gutter-y-sm">
-                    <div class="text-subtitle2">
-                      Portion
-                    </div>
-
-                    <div class="text-caption text-grey-7">
-                      Standard ist die essbare Menge. Optional kannst du das
-                      Gewicht mit Knochen/Schale und den essbaren Anteil
-                      eingeben.
-                    </div>
-
-                    <q-toggle
-                      :model-value="weighedMode"
-                      dense
-                      label="Mit Knochen/Schale gewogen"
-                      @update:model-value="setWeighedMode"
-                    />
-
-                    <template v-if="weighedMode">
-                      <q-input
-                        v-model.number="weighedGrams"
-                        type="number"
-                        min="0"
-                        step="10"
-                        outlined
-                        dense
-                        hide-bottom-space
-                        suffix="g"
-                        label="Gewogen (mit Knochen/Schale)"
-                      />
-
-                      <q-input
-                        v-model.number="edibleShare"
-                        type="number"
-                        min="1"
-                        max="100"
-                        step="1"
-                        outlined
-                        dense
-                        hide-bottom-space
-                        suffix="%"
-                        label="Essbarer Anteil"
-                      />
-
-                      <div class="text-caption search-filter-label">
-                        = {{ formatNumber(effectiveGrams) }} g essbar
-                      </div>
-                    </template>
-                  </q-card-section>
-                </q-card>
-              </q-menu>
+              <q-tooltip>Rezepte verwalten</q-tooltip>
             </q-btn>
           </div>
-        </div>
 
-        <div class="text-caption search-hint q-mt-xs">
-          Nährwerte gelten pro 100 g essbarem Anteil.
-        </div>
+          <div class="add-panel__filters">
+            <span class="add-panel__filter-label">
+              <q-icon name="mdi-filter-variant" size="14px"/>
+              Filter
+            </span>
 
-        <div
-          v-if="store.catalogError"
-          class="text-negative text-caption q-mt-sm"
-        >
-          <q-icon name="mdi-alert-circle-outline" size="14px"/>
-          Lebensmitteldaten konnten nicht geladen werden.
+            <q-chip
+              dense
+              clickable
+              :outline="!recipeOnly"
+              :color="recipeOnly ? 'primary' : 'grey-7'"
+              :text-color="recipeOnly ? 'white' : undefined"
+              :icon="recipeOnly ? 'mdi-check' : 'mdi-book-open-variant'"
+              @click="toggleRecipeOnly"
+            >
+              Rezepte
+
+              <q-tooltip>Nur eigene Rezepte anzeigen</q-tooltip>
+            </q-chip>
+
+            <q-separator
+              vertical
+              class="add-panel__filter-separator"
+            />
+
+            <template v-if="!recipeOnly">
+              <span class="add-panel__filter-label">
+                Zustand
+              </span>
+
+              <q-chip
+                v-for="filter in STATE_FILTERS"
+                :key="filter.value"
+                dense
+                clickable
+                :outline="!isStateIncluded(filter.value)"
+                :color="isStateIncluded(filter.value) ? 'primary' : 'grey-7'"
+                :text-color="isStateIncluded(filter.value) ? 'white' : undefined"
+                :icon="isStateIncluded(filter.value) ? 'mdi-check' : undefined"
+                @click="toggleStateFilter(filter.value)"
+              >
+                {{ filter.label }}
+
+                <q-tooltip>{{ filter.description }}</q-tooltip>
+              </q-chip>
+
+              <q-btn
+                v-if="hasStateFilter"
+                flat
+                dense
+                no-caps
+                size="sm"
+                label="Alle anzeigen"
+                class="toolbar-btn add-panel__clear-filter"
+                @click="clearStateFilters"
+              />
+            </template>
+
+            <span
+              v-else
+              class="add-panel__filter-note"
+            >
+              Rezepte haben keinen BLS-Zustand.
+            </span>
+          </div>
+
+          <q-separator class="add-panel__divider"/>
+
+          <div class="add-panel__amount row q-col-gutter-sm items-center">
+            <div class="col-12 col-sm-6 col-md-5">
+              <q-input
+                v-if="!weighedMode"
+                v-model.number="newGrams"
+                type="number"
+                min="0"
+                step="10"
+                outlined
+                dense
+                hide-bottom-space
+                suffix="g"
+                label="Menge (essbar)"
+              />
+
+              <q-input
+                v-else
+                :model-value="effectiveGrams"
+                type="number"
+                outlined
+                dense
+                readonly
+                hide-bottom-space
+                suffix="g"
+                label="Menge (essbar)"
+              />
+            </div>
+
+            <q-space/>
+
+            <div class="col-auto">
+              <q-btn
+                flat
+                round
+                no-caps
+                class="toolbar-btn add-food-settings-btn"
+                :color="weighedMode ? 'primary' : 'grey-7'"
+                icon="mdi-cog-outline"
+                aria-label="Portionsoptionen"
+                :disable="selectedIsRecipe"
+              >
+                <q-tooltip>
+                  {{ selectedIsRecipe
+                    ? 'Portionsoptionen gelten nur für einzelne Lebensmittel'
+                    : 'Portionsoptionen: mit Knochen/Schale gewogen' }}
+                </q-tooltip>
+
+                <q-menu anchor="bottom right" self="top right">
+                  <q-card flat bordered style="min-width: 300px; max-width: 360px;">
+                    <q-card-section class="q-gutter-y-sm">
+                      <div class="text-subtitle2">
+                        Portion
+                      </div>
+
+                      <div class="text-caption text-grey-7">
+                        Standard ist die essbare Menge. Optional kannst du das
+                        Gewicht mit Knochen/Schale und den essbaren Anteil
+                        eingeben.
+                      </div>
+
+                      <q-toggle
+                        :model-value="weighedMode"
+                        dense
+                        label="Mit Knochen/Schale gewogen"
+                        @update:model-value="setWeighedMode"
+                      />
+
+                      <template v-if="weighedMode">
+                        <q-input
+                          v-model.number="weighedGrams"
+                          type="number"
+                          min="0"
+                          step="10"
+                          outlined
+                          dense
+                          hide-bottom-space
+                          suffix="g"
+                          label="Gewogen (mit Knochen/Schale)"
+                        />
+
+                        <q-input
+                          v-model.number="edibleShare"
+                          type="number"
+                          min="1"
+                          max="100"
+                          step="1"
+                          outlined
+                          dense
+                          hide-bottom-space
+                          suffix="%"
+                          label="Essbarer Anteil"
+                        />
+
+                        <div class="text-caption search-filter-label">
+                          = {{ formatNumber(effectiveGrams) }} g essbar
+                        </div>
+                      </template>
+                    </q-card-section>
+                  </q-card>
+                </q-menu>
+              </q-btn>
+            </div>
+          </div>
+
+          <div
+            v-if="selectedIsRecipe && selectedRecipe"
+            class="add-panel__hint"
+          >
+            <q-icon
+              name="mdi-book-open-variant"
+              size="14px"
+            />
+
+            <span>
+              Rezept: {{ selectedRecipe.ingredients.length }}
+              {{ selectedRecipe.ingredients.length === 1 ? 'Zutat' : 'Zutaten' }} ·
+              {{ formatNumber(recipeTotalGrams(selectedRecipe)) }} g gesamt.
+              Die Menge skaliert alle Zutaten.
+            </span>
+          </div>
+
+          <div
+            v-else
+            class="add-panel__hint"
+          >
+            <q-icon
+              name="mdi-information-outline"
+              size="14px"
+            />
+
+            <span>Nährwerte gelten pro 100 g essbarem Anteil.</span>
+          </div>
+
+          <div
+            v-if="store.catalogError"
+            class="add-panel__error"
+          >
+            <q-icon name="mdi-alert-circle-outline" size="14px"/>
+            Lebensmitteldaten konnten nicht geladen werden.
+          </div>
+          </div>
+
+          <q-btn
+            unelevated
+            no-caps
+            color="primary"
+            label="Hinzufügen"
+            icon-right="mdi-chevron-down"
+            class="add-food-btn add-panel__submit"
+            :disable="!selectedFood || effectiveGrams <= 0 || (selectedIsRecipe && !selectedRecipe)"
+            @click="addSelectedFood"
+          />
         </div>
       </q-card-section>
 
+      <q-separator/>
+
       <!-- ENTRIES OF THE SELECTED DAY -->
-      <q-card-section class="q-pt-none">
+      <q-card-section>
         <div class="row items-center q-mb-sm">
           <div class="text-subtitle1 text-weight-medium">
             Einträge
@@ -473,78 +650,206 @@
           separator
           class="entries-list"
         >
-          <q-item
+          <template
             v-for="(entry, index) in entries"
             :key="entry.id"
           >
-            <q-item-section>
-              <q-item-label>
-                {{ entryName(entry.foodId) }}
-              </q-item-label>
+            <template v-if="entry.type === 'recipe'">
+              <q-item class="recipe-entry">
+                <q-item-section avatar>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    :icon="isRecipeEntryExpanded(entry.id)
+                      ? 'mdi-chevron-up'
+                      : 'mdi-chevron-down'"
+                    class="toolbar-btn"
+                    :aria-label="isRecipeEntryExpanded(entry.id)
+                      ? 'Zutaten ausblenden'
+                      : 'Zutaten anzeigen'"
+                    @click="toggleRecipeEntry(entry.id)"
+                  >
+                    <q-tooltip>
+                      {{ isRecipeEntryExpanded(entry.id)
+                        ? 'Zutaten ausblenden'
+                        : 'Zutaten anzeigen' }}
+                    </q-tooltip>
+                  </q-btn>
+                </q-item-section>
 
-              <q-item-label caption>
-                {{ formatNumber(entryGrams(index)) }} g ·
-                <span :style="{ color: NUTRIENT_COLORS.calories }">
-                  {{ formatEntryNutrient(index, 'calories') }} kcal
-                </span> ·
-                <span :style="{ color: NUTRIENT_COLORS.carbs }">
-                  KH {{ formatEntryNutrient(index, 'carbs') }} g
-                </span> ·
-                <span :style="{ color: NUTRIENT_COLORS.protein }">
-                  P {{ formatEntryNutrient(index, 'protein') }} g
-                </span> ·
-                <span :style="{ color: NUTRIENT_COLORS.fat }">
-                  F {{ formatEntryNutrient(index, 'fat') }} g
-                </span>
+                <q-item-section>
+                  <q-item-label class="row items-center no-wrap">
+                    <q-icon
+                      name="mdi-book-open-variant"
+                      size="15px"
+                      color="secondary"
+                      class="q-mr-xs"
+                    />
 
-                <template v-if="entryWeighedLabel(entry)">
-                  · {{ entryWeighedLabel(entry) }}
-                </template>
-              </q-item-label>
-            </q-item-section>
+                    <span class="ellipsis">{{ entryName(entry) }}</span>
 
-            <q-item-section side>
-              <div class="row items-center no-wrap">
-                <q-btn
-                  flat
-                  round
-                  dense
-                  size="sm"
-                  :icon="store.isPinned(entry.foodId) ? 'mdi-pin' : 'mdi-pin-outline'"
-                  :color="store.isPinned(entry.foodId) ? 'primary' : 'grey-6'"
-                  class="toolbar-btn q-mr-xs"
-                  @click="toggleEntryPin(entry)"
+                    <q-badge
+                      color="secondary"
+                      label="Rezept"
+                      class="q-ml-sm"
+                    />
+                  </q-item-label>
+
+                  <q-item-label caption>
+                    {{ formatNumber(entryGrams(index)) }} g ·
+                    <span :style="{ color: NUTRIENT_COLORS.calories }">
+                      {{ formatEntryNutrient(index, 'calories') }} kcal
+                    </span> ·
+                    <span :style="{ color: NUTRIENT_COLORS.carbs }">
+                      KH {{ formatEntryNutrient(index, 'carbs') }} g
+                    </span> ·
+                    <span :style="{ color: NUTRIENT_COLORS.protein }">
+                      P {{ formatEntryNutrient(index, 'protein') }} g
+                    </span> ·
+                    <span :style="{ color: NUTRIENT_COLORS.fat }">
+                      F {{ formatEntryNutrient(index, 'fat') }} g
+                    </span>
+                    <span
+                      v-if="entryHasPartialNutrients(index)"
+                      class="entry-partial"
+                      title="Mindestwert – für einzelne Zutaten fehlt die Angabe."
+                    >*</span>
+                  </q-item-label>
+                </q-item-section>
+
+                <q-item-section side>
+                  <div class="row items-center no-wrap">
+                    <q-input
+                      v-model.number="gramsDraft[index]"
+                      type="number"
+                      min="0"
+                      step="10"
+                      outlined
+                      dense
+                      hide-bottom-space
+                      suffix="g"
+                      class="entry-grams"
+                      @blur="commitGrams(index)"
+                      @keyup.enter="commitGrams(index)"
+                    />
+
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      icon="mdi-close"
+                      class="toolbar-btn q-ml-xs"
+                      @click="removeEntry(index)"
+                    />
+                  </div>
+                </q-item-section>
+              </q-item>
+
+              <q-slide-transition>
+                <div
+                  v-show="isRecipeEntryExpanded(entry.id)"
+                  class="recipe-entry__ingredients"
                 >
-                  <q-tooltip>
-                    {{ store.isPinned(entry.foodId) ? 'Pin entfernen' : 'Anpinnen' }}
-                  </q-tooltip>
-                </q-btn>
+                  <div
+                    v-for="(ingredient, ingredientIndex) in recipeEntryIngredients(entry)"
+                    :key="`${entry.id}-${ingredient.foodId}-${ingredientIndex}`"
+                    class="recipe-ingredient-row"
+                  >
+                    <span class="recipe-ingredient-row__name">
+                      {{ foodCache[ingredient.foodId]?.nameDe ?? ingredient.foodId }}
+                    </span>
 
-                <q-input
-                  v-model.number="gramsDraft[index]"
-                  type="number"
-                  min="0"
-                  step="10"
-                  outlined
-                  dense
-                  hide-bottom-space
-                  suffix="g"
-                  class="entry-grams"
-                  @blur="commitGrams(index)"
-                  @keyup.enter="commitGrams(index)"
-                />
+                    <span class="recipe-ingredient-row__values">
+                      {{ formatNumber(ingredient.grams) }} g ·
+                      <span :style="{ color: NUTRIENT_COLORS.calories }">
+                        {{ formatIngredientNutrient(ingredient, 'calories') }} kcal
+                      </span> ·
+                      <span :style="{ color: NUTRIENT_COLORS.carbs }">
+                        KH {{ formatIngredientNutrient(ingredient, 'carbs') }} g
+                      </span> ·
+                      <span :style="{ color: NUTRIENT_COLORS.protein }">
+                        P {{ formatIngredientNutrient(ingredient, 'protein') }} g
+                      </span> ·
+                      <span :style="{ color: NUTRIENT_COLORS.fat }">
+                        F {{ formatIngredientNutrient(ingredient, 'fat') }} g
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </q-slide-transition>
+            </template>
 
-                <q-btn
-                  flat
-                  round
-                  dense
-                  icon="mdi-close"
-                  class="toolbar-btn q-ml-xs"
-                  @click="removeEntry(index)"
-                />
-              </div>
-            </q-item-section>
-          </q-item>
+            <q-item v-else>
+              <q-item-section>
+                <q-item-label>
+                  {{ entryName(entry) }}
+                </q-item-label>
+
+                <q-item-label caption>
+                  {{ formatNumber(entryGrams(index)) }} g ·
+                  <span :style="{ color: NUTRIENT_COLORS.calories }">
+                    {{ formatEntryNutrient(index, 'calories') }} kcal
+                  </span> ·
+                  <span :style="{ color: NUTRIENT_COLORS.carbs }">
+                    KH {{ formatEntryNutrient(index, 'carbs') }} g
+                  </span> ·
+                  <span :style="{ color: NUTRIENT_COLORS.protein }">
+                    P {{ formatEntryNutrient(index, 'protein') }} g
+                  </span> ·
+                  <span :style="{ color: NUTRIENT_COLORS.fat }">
+                    F {{ formatEntryNutrient(index, 'fat') }} g
+                  </span>
+
+                  <template v-if="entryWeighedLabel(entry)">
+                    · {{ entryWeighedLabel(entry) }}
+                  </template>
+                </q-item-label>
+              </q-item-section>
+
+              <q-item-section side>
+                <div class="row items-center no-wrap">
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    :icon="store.isPinned(entry.foodId) ? 'mdi-pin' : 'mdi-pin-outline'"
+                    :color="store.isPinned(entry.foodId) ? 'primary' : 'grey-6'"
+                    class="toolbar-btn q-mr-xs"
+                    @click="toggleEntryPin(entry)"
+                  >
+                    <q-tooltip>
+                      {{ store.isPinned(entry.foodId) ? 'Pin entfernen' : 'Anpinnen' }}
+                    </q-tooltip>
+                  </q-btn>
+
+                  <q-input
+                    v-model.number="gramsDraft[index]"
+                    type="number"
+                    min="0"
+                    step="10"
+                    outlined
+                    dense
+                    hide-bottom-space
+                    suffix="g"
+                    class="entry-grams"
+                    @blur="commitGrams(index)"
+                    @keyup.enter="commitGrams(index)"
+                  />
+
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="mdi-close"
+                    class="toolbar-btn q-ml-xs"
+                    @click="removeEntry(index)"
+                  />
+                </div>
+              </q-item-section>
+            </q-item>
+          </template>
         </q-list>
       </q-card-section>
     </wrapper-card>
@@ -610,6 +915,11 @@
         </q-card-actions>
       </q-card>
     </q-dialog>
+
+    <!-- RECIPE LIBRARY -->
+    <NutritionRecipeLibraryDialog
+      v-model="showRecipeLibrary"
+    />
   </q-page>
 </template>
 
@@ -625,11 +935,19 @@ import {
 } from '@/stores/nutrition/storeNutrition'
 import {
   MACRO_SERIES,
-  NUTRIENT_SERIES
+  NUTRIENT_SERIES,
+  STATE_BUCKET_COLORS
 } from '@/stores/nutrition/nutritionDefinitions'
 import {STATE_FILTERS} from '@/services/nutrition/nutritionSearch'
+import {
+  isRecipeId,
+  recipeEntryIngredients,
+  recipeIdFromSearchId,
+  recipeTotalGrams
+} from '@/services/nutrition/nutritionRecipeModel'
 import {isNumericNutrient} from '@/services/nutrition/nutritionCatalogService'
 
+import NutritionRecipeLibraryDialog from '@/components/nutrition/NutritionRecipeLibraryDialog.vue'
 import DateNavigation from '@/components/general/DateNavigation.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -653,16 +971,6 @@ const CALORIE_RING = {
 }
 
 const CALORIE_CIRCUMFERENCE = 2 * Math.PI * CALORIE_RING.radius
-
-// Farben der Zustands-Badges. Die Gruppen kommen aus nutritionSearch,
-// damit Filter und Badge dieselbe Einteilung verwenden.
-const STATE_BUCKET_COLORS = Object.freeze({
-  roh: 'green-7',
-  gegart: 'blue-7',
-  gebraten: 'orange-8',
-  haltbar: 'brown-6',
-  sonstige: 'grey-7'
-})
 // endregion
 
 // region VARIABLES
@@ -700,6 +1008,11 @@ const selectedFood = ref(null)
 const newGrams = ref(100)
 const searchQuery = ref('')
 
+// Rezept-Filter im Haupt-Suchfeld und Rezept-Bibliothek.
+const recipeOnly = ref(false)
+const showRecipeLibrary = ref(false)
+const expandedRecipeEntries = reactive({})
+
 // Zustands-Einschlussfilter (leer = alle anzeigen).
 const includedStates = ref([])
 
@@ -723,6 +1036,10 @@ const gramsDraft = reactive({})
 // Zwischenspeicher: id -> Nährwerte des Lebensmittels (für die Listenzeile).
 const foodCache = reactive({})
 
+// Mikronährstoff-Tageswerte; standardmäßig eingeklappt.
+const showMicronutrients = ref(false)
+const micronutrients = ref([])
+
 const entries = computed(() => store.getEntries(selectedDateKey.value))
 
 const totals = reactive({
@@ -742,6 +1059,17 @@ const targetFields = NUTRIENT_SERIES.map(({key, label, suffix, color}) => ({
 
 const numberFormatter = new Intl.NumberFormat('de-DE', {
   maximumFractionDigits: 1
+})
+
+// Mikros können sehr klein sein (z. B. Vitamin B12). Zwei Nachkommastellen
+// reichen für die normale Anzeige; unter 1 g/mg/µg bleiben drei
+// signifikante Stellen, damit aus 0,004 nicht fälschlich "0" wird.
+const micronutrientFormatter = new Intl.NumberFormat('de-DE', {
+  maximumFractionDigits: 2
+})
+
+const micronutrientPreciseFormatter = new Intl.NumberFormat('de-DE', {
+  maximumSignificantDigits: 3
 })
 // endregion
 
@@ -763,13 +1091,35 @@ const effectiveGrams = computed(() => {
 
 const hasStateFilter = computed(() => includedStates.value.length > 0)
 
+const searchLabel = computed(() => (
+  recipeOnly.value
+    ? 'Rezept suchen (z. B. Bowl)'
+    : 'Rezept/Lebensmittel suchen (z. B. Hafer)'
+))
+
+const selectedIsRecipe = computed(() => isRecipeId(selectedFood.value))
+
+const selectedRecipe = computed(() => {
+  const recipeId = recipeIdFromSearchId(selectedFood.value)
+
+  return recipeId ? store.getRecipe(recipeId) : null
+})
+
 const emptySearchText = computed(() => {
   if (searchQuery.value.trim() === '') {
-    return 'Noch keine Pins - pinne Lebensmittel mit dem Pin-Symbol.'
+    if (recipeOnly.value) {
+      return 'Noch keine Rezepte angelegt.'
+    }
+
+    return 'Noch keine Pins oder Rezepte - pinne Lebensmittel oder lege ein Rezept an.'
+  }
+
+  if (recipeOnly.value) {
+    return 'Kein Rezept gefunden.'
   }
 
   if (hasStateFilter.value) {
-    return 'Kein Treffer mit den aktiven Zustandsfiltern.'
+    return 'Kein Treffer mit den aktiven Zustandsfiltern (Rezepte sind ausgeblendet).'
   }
 
   return 'Kein Treffer'
@@ -790,6 +1140,12 @@ const macros = computed(() => MACRO_DEFINITIONS.map(definition => {
     overflow: Math.min(100, Math.max(0, percent - 100))
   }
 }))
+
+const hasPartialMicronutrients = computed(() => (
+  micronutrients.value.some(nutrient => (
+    nutrient.value !== null && nutrient.missing > 0
+  ))
+))
 
 const remainingCalories = computed(() => (
   toNumber(store.target.calories) - totals.calories
@@ -913,7 +1269,46 @@ onMounted(async () => {
  */
 watch(selectedDateKey, async () => {
   syncGramsDraft()
+  Object.keys(expandedRecipeEntries).forEach(key => delete expandedRecipeEntries[key])
   await refreshTotals()
+})
+
+/**
+ * Rezept auswählen: Menge mit der Rezept-Gesamtmenge vorbelegen und die
+ * "gewogen"-Option zurücksetzen (sie gilt nur für einzelne Lebensmittel).
+ */
+watch(selectedFood, value => {
+  if (!isRecipeId(value)) {
+    return
+  }
+
+  const recipeId = recipeIdFromSearchId(value)
+  const recipe = recipeId ? store.getRecipe(recipeId) : null
+
+  if (!recipe) {
+    return
+  }
+
+  weighedMode.value = false
+  weighedGrams.value = 0
+  edibleShare.value = 100
+  newGrams.value = recipeTotalGrams(recipe)
+})
+
+/**
+ * Nach dem Schließen der Bibliothek die kombinierte Suche aktualisieren,
+ * damit neue/geänderte/gelöschte Rezepte sofort im Suchfeld stimmen.
+ */
+watch(showRecipeLibrary, open => {
+  if (open) {
+    return
+  }
+
+  if (selectedIsRecipe.value && !selectedRecipe.value) {
+    selectedFood.value = null
+  }
+
+  runSearch(searchQuery.value)
 })
 // endregion
 
@@ -946,8 +1341,9 @@ async function runSearch(query) {
   searchLoading.value = true
 
   try {
-    const results = await store.searchFoods(trimmed, {
-      includeBuckets: includedStates.value
+    const results = await store.searchAll(trimmed, {
+      includeBuckets: includedStates.value,
+      onlyRecipes: recipeOnly.value
     })
 
     if (requestId === searchRequestId) {
@@ -1046,7 +1442,22 @@ function toggleStateFilter(bucket) {
   if (index >= 0) {
     includedStates.value.splice(index, 1)
   } else {
+    recipeOnly.value = false
     includedStates.value.push(bucket)
+  }
+
+  runSearch(searchQuery.value)
+}
+
+/**
+ * Rezepte-Tag: schaltet auf ausschließlich Rezepte um. Beim Einschalten
+ * werden Zustandsfilter geleert, weil Rezepte keinen BLS-Zustand haben.
+ */
+function toggleRecipeOnly() {
+  recipeOnly.value = !recipeOnly.value
+
+  if (recipeOnly.value) {
+    includedStates.value = []
   }
 
   runSearch(searchQuery.value)
@@ -1106,6 +1517,13 @@ async function addSelectedFood() {
     return
   }
 
+  const isRecipe = selectedIsRecipe.value
+  const recipe = selectedRecipe.value
+
+  if (isRecipe && !recipe) {
+    return
+  }
+
   const meta = weighedMode.value
     ? {
         weighedGrams: toNumber(weighedGrams.value),
@@ -1113,12 +1531,16 @@ async function addSelectedFood() {
       }
     : {}
 
-  store.addEntry(
-    selectedFood.value,
-    grams,
-    selectedDateKey.value,
-    meta
-  )
+  if (isRecipe) {
+    store.addRecipeEntry(recipe.id, grams, selectedDateKey.value)
+  } else {
+    store.addEntry(
+      selectedFood.value,
+      grams,
+      selectedDateKey.value,
+      meta
+    )
+  }
 
   selectedFood.value = null
   searchQuery.value = ''
@@ -1131,7 +1553,7 @@ async function addSelectedFood() {
   syncGramsDraft()
 
   $q.notify({
-    message: 'Lebensmittel hinzugefügt',
+    message: isRecipe ? 'Rezept hinzugefügt' : 'Lebensmittel hinzugefügt',
     color: 'primary',
     icon: 'mdi-check',
     position: 'top'
@@ -1182,12 +1604,17 @@ async function resetDay() {
  * Summiert die Einträge des angezeigten Tages in die reaktiven `totals`.
  */
 async function refreshTotals() {
-  const result = await store.getTotals(selectedDateKey.value)
+  const [result, microResult] = await Promise.all([
+    store.getTotals(selectedDateKey.value),
+    store.getMicronutrientTotals(selectedDateKey.value)
+  ])
 
   totals.calories = result.calories
   totals.carbs = result.carbs
   totals.protein = result.protein
   totals.fat = result.fat
+
+  micronutrients.value = microResult
 
   await cacheFoods()
 }
@@ -1198,9 +1625,21 @@ async function refreshTotals() {
  * jedem Rendern async nachfragen.
  */
 async function cacheFoods() {
+  const foodIds = new Set()
+
   for (const entry of entries.value) {
-    if (foodCache[entry.foodId] === undefined) {
-      foodCache[entry.foodId] = await store.getFood(entry.foodId) ?? null
+    if (entry.type === 'recipe') {
+      for (const ingredient of entry.ingredients ?? []) {
+        foodIds.add(ingredient.foodId)
+      }
+    } else if (entry.foodId) {
+      foodIds.add(entry.foodId)
+    }
+  }
+
+  for (const foodId of foodIds) {
+    if (foodCache[foodId] === undefined) {
+      foodCache[foodId] = await store.getFood(foodId) ?? null
     }
   }
 }
@@ -1213,8 +1652,12 @@ function syncGramsDraft() {
   })
 }
 
-function entryName(foodId) {
-  return foodCache[foodId]?.nameDe ?? foodId
+function entryName(entry) {
+  if (entry?.type === 'recipe') {
+    return entry.title || 'Rezept'
+  }
+
+  return foodCache[entry?.foodId]?.nameDe ?? entry?.foodId ?? ''
 }
 
 function entryGrams(index) {
@@ -1226,7 +1669,12 @@ function entryGrams(index) {
  * "260 g gewogen · 60 % essbar". Leer, wenn keine Angabe vorliegt.
  */
 function entryWeighedLabel(entry) {
-  if (!entry?.weighedGrams || !entry?.edibleShare || entry.edibleShare >= 100) {
+  if (
+    entry?.type === 'recipe' ||
+    !entry?.weighedGrams ||
+    !entry?.edibleShare ||
+    entry.edibleShare >= 100
+  ) {
     return ''
   }
 
@@ -1242,7 +1690,33 @@ function entryWeighedLabel(entry) {
  */
 function entryNutrient(index, key) {
   const entry = entries.value[index]
-  const food = foodCache[entry?.foodId]
+
+  if (!entry) {
+    return null
+  }
+
+  if (entry.type === 'recipe') {
+    const recipeGrams = toNumber(entry.recipeGrams)
+    const scale = recipeGrams > 0
+      ? toNumber(entry.grams) / recipeGrams
+      : 0
+    let total = 0
+    let hasValue = false
+
+    for (const ingredient of entry.ingredients ?? []) {
+      const food = foodCache[ingredient.foodId]
+      const value = food?.n?.[NUTRIENT_CODES[key]]
+
+      if (isNumericNutrient(value)) {
+        total += value * toNumber(ingredient.grams) * scale / 100
+        hasValue = true
+      }
+    }
+
+    return hasValue ? total : null
+  }
+
+  const food = foodCache[entry.foodId]
   const value = food?.n?.[NUTRIENT_CODES[key]]
 
   return isNumericNutrient(value)
@@ -1256,6 +1730,47 @@ function formatEntryNutrient(index, key) {
   return value === null
     ? '–'
     : formatNumber(value)
+}
+
+/**
+ * Rezept-Zeile: Mindestwert-Marker, wenn einer Zutat einer der vier
+ * angezeigten Makrowerte fehlt.
+ */
+function entryHasPartialNutrients(index) {
+  const entry = entries.value[index]
+
+  if (entry?.type !== 'recipe') {
+    return false
+  }
+
+  return (entry.ingredients ?? []).some(ingredient => {
+    const food = foodCache[ingredient.foodId]
+
+    if (!food) {
+      return true
+    }
+
+    return Object.values(NUTRIENT_CODES).some(
+      code => !isNumericNutrient(food.n?.[code])
+    )
+  })
+}
+
+function formatIngredientNutrient(ingredient, key) {
+  const food = foodCache[ingredient.foodId]
+  const value = food?.n?.[NUTRIENT_CODES[key]]
+
+  return isNumericNutrient(value)
+    ? formatNumber(value * toNumber(ingredient.grams) / 100)
+    : '–'
+}
+
+function toggleRecipeEntry(entryId) {
+  expandedRecipeEntries[entryId] = !expandedRecipeEntries[entryId]
+}
+
+function isRecipeEntryExpanded(entryId) {
+  return Boolean(expandedRecipeEntries[entryId])
 }
 
 function toNumber(value, fallback = 0) {
@@ -1278,6 +1793,16 @@ function getPercent(current, target) {
 
 function formatNumber(value) {
   return numberFormatter.format(toNumber(value))
+}
+
+function formatMicronutrient(value) {
+  if (value === 0) {
+    return '0'
+  }
+
+  return Math.abs(value) < 1
+    ? micronutrientPreciseFormatter.format(value)
+    : micronutrientFormatter.format(value)
 }
 // endregion
 </script>
@@ -1467,8 +1992,240 @@ function formatNumber(value) {
   opacity: 0.7;
 }
 
+/*
+ * Bewusst als breiter, flacher Text-Button statt als QExpansionItem:
+ * Der Header soll farblos bleiben und der Chevron mittig unter den
+ * Makro-Karten sitzen. Die Liste selbst ist eine kompakte Read-only-
+ * Anzeige; deshalb reichen schmale Zeilen mit feinen Trennlinien.
+ */
+.micronutrients-toggle {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 8px;
+  color: inherit;
+  opacity: 0.62;
+  transition: opacity 150ms ease;
+}
+
+.micronutrients-toggle:hover,
+.micronutrients-toggle:focus-visible {
+  opacity: 1;
+}
+
+.micronutrients-toggle__label {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.micronutrients-toggle__chevron {
+  margin-left: 6px;
+  opacity: 0.8;
+}
+
+.micronutrients-panel {
+  padding: 2px 4px 4px;
+}
+
+.micronutrient-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 2px;
+  font-size: 0.8rem;
+  line-height: 1.3;
+
+  & + & {
+    border-top: 1px solid rgba(0, 0, 0, 0.07);
+  }
+
+  .body--dark & {
+    border-top-color: rgba(255, 255, 255, 0.08);
+  }
+}
+
+.micronutrient-label {
+  opacity: 0.72;
+}
+
+.micronutrient-value {
+  flex-shrink: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.micronutrient-partial {
+  margin-left: 1px;
+  opacity: 0.6;
+}
+
+.micronutrients-note {
+  padding: 8px 2px 0;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  opacity: 0.5;
+}
+
+.add-section {
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+
+.add-section__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.add-section__icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--q-primary);
+  background: color-mix(in srgb, var(--q-primary) 12%, transparent);
+}
+
+.add-section__subtitle {
+  opacity: 0.55;
+}
+
+.add-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.02);
+
+  .body--dark & {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.025);
+  }
+}
+
+.add-panel__content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 14px 10px;
+}
+
+.add-panel__search {
+  width: 100%;
+}
+
+.add-panel__search .search-field {
+  max-width: none;
+}
+
+.add-panel__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.add-panel__filters .q-chip {
+  margin: 0;
+}
+
+.add-panel__filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 2px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+
+.add-panel__filter-separator {
+  align-self: center;
+  height: 18px;
+  margin: 0 4px;
+  opacity: 0.35;
+}
+
+.add-panel__filter-note {
+  font-size: 0.75rem;
+  opacity: 0.5;
+}
+
+.add-panel__clear-filter {
+  margin-left: 2px;
+  opacity: 0.7;
+}
+
+.add-panel__divider {
+  margin: 0;
+  opacity: 0.6;
+}
+
+.add-panel__amount {
+  align-items: center;
+}
+
+.add-panel__hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  opacity: 0.55;
+}
+
+.add-panel__hint .q-icon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.add-panel__submit {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 0;
+  font-weight: 600;
+}
+
+.add-panel__error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--q-negative);
+  font-size: 0.75rem;
+}
+
+.recipe-library-btn {
+  min-height: 40px;
+  min-width: 40px;
+  background: rgba(0, 0, 0, 0.04);
+  transition: background-color 150ms ease;
+
+  .body--dark & {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.07);
+
+    .body--dark & {
+      background: rgba(255, 255, 255, 0.1);
+    }
+  }
+}
+
 .search-field {
   max-width: 480px;
+  min-width: 0;
 }
 
 /*
@@ -1490,10 +2247,6 @@ function formatNumber(value) {
   opacity: 0.6;
 }
 
-.search-hint {
-  opacity: 0.55;
-}
-
 .entries-empty {
   padding: 12px 0;
   opacity: 0.55;
@@ -1510,6 +2263,50 @@ function formatNumber(value) {
 
 .entry-grams {
   width: 110px;
+}
+
+.entry-partial {
+  margin-left: 2px;
+  opacity: 0.6;
+}
+
+.recipe-entry__ingredients {
+  padding: 2px 16px 10px 56px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  background: rgba(0, 0, 0, 0.015);
+
+  .body--dark & {
+    border-top-color: rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.02);
+  }
+}
+
+.recipe-ingredient-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  font-size: 0.78rem;
+  line-height: 1.3;
+
+  & + & {
+    border-top: 1px solid rgba(0, 0, 0, 0.05);
+  }
+
+  .body--dark & {
+    border-top-color: rgba(255, 255, 255, 0.06);
+  }
+}
+
+.recipe-ingredient-row__name {
+  opacity: 0.72;
+}
+
+.recipe-ingredient-row__values {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .values-field + .values-field {

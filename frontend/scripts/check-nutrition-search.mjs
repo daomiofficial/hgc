@@ -195,6 +195,35 @@ check('Komposita: Hähnchenflügel', () => {
   assert.equal(topId('haehnchenfluegel'), 'bls:V417100')
 })
 
+check('Haferflocken: getrennte BLS-Schreibweise zuerst', () => {
+  assert.equal(topId('Haferflocken'), 'bls:C133000')
+  assert.equal(topId('haferflocken'), 'bls:C133000')
+})
+
+check('Katalogschreibweise: Brokkoli findet Broccoli', () => {
+  assert.ok(top('Brokkoli').nameDe.includes('Broccoli'))
+  assert.equal(topId('Brokkoli'), topId('Broccoli'))
+})
+
+check('Pluralformen: Beeren, Kerne und Pilze', () => {
+  assert.ok(top('Blaubeeren').nameDe.includes('Heidelbeere'))
+  assert.ok(top('Walnüsse').nameDe.includes('Walnuss'))
+  assert.ok(top('Pfifferlinge').nameDe.includes('Pfifferling'))
+  assert.ok(top('Kürbiskerne').nameDe.includes('Kürbiskern'))
+})
+
+check('Regionale Begriffe: Marillen, Karfiol und Paradeiser', () => {
+  assert.ok(top('Marillen').nameDe.includes('Aprikose'))
+  assert.ok(top('Karfiol').nameDe.includes('Blumenkohl'))
+  assert.ok(top('Paradeiser').nameDe.includes('Tomate'))
+})
+
+check('Englische Varianten: arugula, squid und oatmeal', () => {
+  assert.ok(top('arugula').nameDe.includes('Rucola'))
+  assert.ok(top('squid').nameDe.includes('Tintenfisch'))
+  assert.ok(top('oatmeal').nameDe.includes('Hafer Flocken'))
+})
+
 check('Kompositum mit Synonym: Hühnerbrust', () => {
   assert.equal(topId('Hühnerbrust'), 'bls:V4A6100')
   assert.equal(topId('Huehnerbrust'), 'bls:V4A6100')

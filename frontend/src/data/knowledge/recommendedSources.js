@@ -8,6 +8,15 @@ export const recommendedSourcesData = [
         url: 'https://gen-deutschland.de/',
       }
     ]
+  },  {
+    name: 'Tools',
+    items: [
+      {
+        name: 'AlternativeTo - Find Alternative Software',
+        description: 'Find alternative software to popular, expensive & problematic software',
+        url: 'https://alternativeto.net/',
+      }
+    ]
   },
   {
     name: 'Plants',

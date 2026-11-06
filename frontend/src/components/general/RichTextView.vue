@@ -210,6 +210,44 @@ onBeforeUnmount(() => {
     font-family: monospace;
   }
 
+  // Tabellen (CSV-Import). Feste Spaltenbreite + Umbruch, damit auch
+  // breite Tabellen im 360-px-Panel ohne X-Scrollbalken passen.
+  :deep(table) {
+    width: 100%;
+    margin: 0.4em 0;
+
+    border-collapse: collapse;
+    table-layout: fixed;
+
+    font-size: 12px;
+  }
+
+  :deep(th),
+  :deep(td) {
+    padding: 3px 6px;
+
+    border: 1px solid color-mix(
+      in srgb,
+      currentColor 35%,
+      transparent
+    );
+
+    text-align: left;
+    vertical-align: top;
+
+    overflow-wrap: anywhere;
+  }
+
+  :deep(th) {
+    font-weight: 700;
+
+    background: color-mix(
+      in srgb,
+      currentColor 10%,
+      transparent
+    );
+  }
+
   :deep(hr) {
     margin: 0.5em 0;
 

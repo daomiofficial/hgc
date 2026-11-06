@@ -38,6 +38,19 @@ const diaryV2 = {
     'bls:invalid': -1,
     '': 5
   },
+  recipes: {
+    'recipe-1': {
+      id: 'recipe-1',
+      title: 'Test-Bowl',
+      ingredients: [
+        {foodId: 'bls:C131000', grams: 100},
+        {foodId: 'bls:F100000', grams: 50}
+      ],
+      createdAt: 100,
+      updatedAt: 200,
+      updatedBy: 'dev-a'
+    }
+  },
   days: {
     '2026-10-23': [
       {
@@ -85,6 +98,12 @@ check(
   JSON.stringify(out.data.pins)
 )
 check(
+  'Rezepte bleiben beim Schema-Anheben erhalten',
+  out.data.recipes['recipe-1']?.title === 'Test-Bowl' &&
+  out.data.recipes['recipe-1']?.ingredients.length === 2,
+  JSON.stringify(out.data.recipes)
+)
+check(
   'Portionsfelder erhalten',
   out.data.days['2026-10-23'][0].weighedGrams === 100 &&
   out.data.days['2026-10-23'][0].edibleShare === 50
@@ -112,6 +131,10 @@ check('Basis ist auch v2', base.schema === 3)
 check(
   'Basis-Pins identisch zu data',
   JSON.stringify(base.pins) === JSON.stringify(out.data.pins)
+)
+check(
+  'Basis-Rezepte identisch zu data',
+  JSON.stringify(base.recipes) === JSON.stringify(out.data.recipes)
 )
 check('Basis Tag 1 hat 3 Einträge', base.days['2026-10-23'].length === 3)
 check(
@@ -149,6 +172,17 @@ const schema3 = {
   schema: 3,
   target: {calories: 1800},
   pins: {'bls:C131000': 999, 'bls:bad': 'x'},
+  recipes: {
+    'recipe-1': {
+      id: 'recipe-1',
+      title: '  Test-Bowl  ',
+      ingredients: [
+        {foodId: 'bls:C131000', grams: 100},
+        {foodId: '', grams: 50},
+        {foodId: 'bls:F100000', grams: 0}
+      ]
+    }
+  },
   days: {
     '2026-10-23': [{
       id: 'entry-1',
@@ -167,6 +201,16 @@ check(
   'Schema 3 Pins bleiben erhalten',
   JSON.stringify(s3.pins) === JSON.stringify({'bls:C131000': 999}),
   JSON.stringify(s3.pins)
+)
+check(
+  'Schema 3 Rezepte werden normalisiert',
+  s3.recipes['recipe-1']?.title === 'Test-Bowl' &&
+  s3.recipes['recipe-1']?.ingredients.length === 1,
+  JSON.stringify(s3.recipes)
+)
+check(
+  'Rezepte als Array werden verworfen',
+  Object.keys(migrateDiary({schema: 3, recipes: ['x']}).recipes).length === 0
 )
 check(
   'Schema 3 Portionsfelder bleiben erhalten',

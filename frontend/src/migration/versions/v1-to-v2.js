@@ -33,7 +33,8 @@
  *
  * `pins` (foodId -> Zeitstempel) kam ohne Schema-Sprung dazu und wird
  * hier unverändert durchgereicht. Würde die Migration es nicht in ihr
- * Ergebnis aufnehmen, gingen Pins beim Anheben verloren.
+ * Ergebnis aufnehmen, gingen Pins beim Anheben verloren. Dasselbe gilt
+ * für die optionale `recipes`-Map (recipeId -> Rezept).
  *
  * Der context liefert `now` und `deviceId` – beides wird hier NICHT
  * gestempelt: das Schema-Anheben ist keine Nutzeränderung, also bleiben
@@ -147,6 +148,7 @@ function migrateStoreData(key, data, idFactory) {
       schema: migrated.schema,
       target: migrated.target,
       pins: migrated.pins,
+      recipes: migrated.recipes,
       days: migrated.days
     }
   }

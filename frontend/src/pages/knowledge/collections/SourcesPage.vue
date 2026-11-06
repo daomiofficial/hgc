@@ -85,10 +85,13 @@
                   outlined dense
                   clearable
                   use-input
+                  input-debounce="0"
                   new-value-mode="add-unique"
                   :options="categoryNames"
                   :label="$t('knowledge.sources.category')"
+                  :hint="$t('knowledge.sources.categoryHint')"
                   options-dense
+                  @input-value="newCategoryInput = $event"
                 />
               </q-card-section>
 
@@ -166,7 +169,17 @@
             </q-item-section>
 
             <q-item-section>
-              <q-item-label>{{ source.name }}</q-item-label>
+              <q-item-label>
+                <span class="source-name">{{ source.name }}</span>
+                <q-badge
+                  v-if="source.category"
+                  class="source-category"
+                  outline
+                  color="primary"
+                >
+                  {{ source.category }}
+                </q-badge>
+              </q-item-label>
 
               <q-item-label
                 v-if="source.description || sortKey === 'createdAt'"
@@ -301,10 +314,13 @@
           outlined dense
           clearable
           use-input
+          input-debounce="0"
           new-value-mode="add-unique"
           :options="categoryNames"
           :label="$t('knowledge.sources.category')"
+          :hint="$t('knowledge.sources.categoryHint')"
           options-dense
+          @input-value="formCategoryInput = $event"
         />
       </q-card-section>
 
@@ -407,6 +423,13 @@ const nameError = ref(false)
 const urlError = ref(false)
 const newNameError = ref(false)
 const newUrlError = ref(false)
+// Freitext, der im q-select getippt, aber noch nicht mit Enter bestätigt
+// wurde – wird beim Speichern als Kategorie übernommen.
+const newCategoryInput = ref('')
+const formCategoryInput = ref('')
+
+// CONSTANTS
+const UNCATEGORIZED = '__uncategorized__'
 
 // COMPUTED
 const sortOptions = computed(() => [
@@ -450,9 +473,13 @@ const searchedSources = computed(() => {
 
 const categoryFilterOptions = computed(() => {
   const counts = new Map()
+  let uncategorized = 0
 
   for (const source of searchedSources.value) {
-    if (!source.category) continue
+    if (!source.category) {
+      uncategorized++
+      continue
+    }
 
     const key = source.category.toLowerCase()
     const entry = counts.get(key)
@@ -464,22 +491,34 @@ const categoryFilterOptions = computed(() => {
     }
   }
 
-  return [...counts.values()]
+  const options = [...counts.values()]
     .sort((a, b) => a.label.localeCompare(b.label, undefined, {sensitivity: 'base'}))
     .map(entry => ({
       label: `${entry.label} (${entry.count})`,
       value: entry.label
     }))
+
+  if (uncategorized > 0) {
+    options.push({
+      label: `${t('knowledge.sources.uncategorized')} (${uncategorized})`,
+      value: UNCATEGORIZED
+    })
+  }
+
+  return options
 })
 
 const filteredSources = computed(() => {
+  const isUncategorized = selectedCategory.value === UNCATEGORIZED
   const categoryKey = selectedCategory.value?.toLowerCase()
 
-  const list = categoryKey
-    ? searchedSources.value.filter(
-      source => source.category.toLowerCase() === categoryKey
-    )
-    : [...searchedSources.value]
+  const list = isUncategorized
+    ? searchedSources.value.filter(source => !source.category)
+    : categoryKey
+      ? searchedSources.value.filter(
+        source => source.category.toLowerCase() === categoryKey
+      )
+      : [...searchedSources.value]
 
   if (sortKey.value === 'manual') {
     return list
@@ -528,6 +567,7 @@ function resetNewSource() {
   newSource.description = ''
   newSource.url = ''
   newSource.category = ''
+  newCategoryInput.value = ''
   newNameError.value = false
   newUrlError.value = false
 }
@@ -542,6 +582,22 @@ function isValidHttpUrl(value) {
   }
 }
 
+/**
+ * Nutzt die vorhandene Schreibweise einer Kategorie, wenn sie schon
+ * existiert (case-insensitiv) – verhindert "Ernährung" vs "ernährung".
+ */
+function resolveCategory(value) {
+  const trimmed = String(value || '').trim()
+
+  if (!trimmed) {
+    return ''
+  }
+
+  return categoryNames.value.find(
+    name => name.toLowerCase() === trimmed.toLowerCase()
+  ) || trimmed
+}
+
 function createSource() {
   newNameError.value = !newSource.name.trim()
   newUrlError.value = !isValidHttpUrl(newSource.url)
@@ -554,7 +610,8 @@ function createSource() {
     name: newSource.name,
     description: newSource.description,
     url: newSource.url,
-    category: newSource.category
+    // Noch nicht mit Enter bestätigten Freitext mitnehmen.
+    category: resolveCategory(newSource.category || newCategoryInput.value)
   })
 
   // Neue Quelle sichtbar machen: aktive Suche/Filter lösen.
@@ -570,6 +627,7 @@ function openEditDialog(source) {
   form.description = source.description
   form.url = source.url
   form.category = source.category
+  formCategoryInput.value = ''
   nameError.value = false
   urlError.value = false
   showEditor.value = true
@@ -588,9 +646,11 @@ function saveSource() {
     name: form.name,
     description: form.description,
     url: form.url,
-    category: form.category
+    // Noch nicht mit Enter bestätigten Freitext mitnehmen.
+    category: resolveCategory(form.category || formCategoryInput.value)
   })
 
+  formCategoryInput.value = ''
   showEditor.value = false
 }
 
@@ -658,6 +718,15 @@ onMounted(async () => {
 .source-filter {
   flex: 1 1 0;
   min-width: 0;
+}
+
+.source-name {
+  overflow-wrap: anywhere;
+}
+
+.source-category {
+  margin-left: 8px;
+  vertical-align: middle;
 }
 
 .source-sublinks {

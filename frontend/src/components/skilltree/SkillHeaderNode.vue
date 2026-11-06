@@ -4,6 +4,8 @@
     :class="{
       'skill-header-node--disabled': isDisabled,
       'skill-header-node--mastered': isMastered,
+      'skill-header-node--collapsed': collapsed,
+      'skill-header-node--has-collapse': canCollapse,
       'skill-header-node--edit': editMode
     }"
   >
@@ -28,6 +30,30 @@
     <div class="skill-header-node__bubble">
       {{ data.title }}
     </div>
+
+    <!-- ZWEIG EINKLAPPEN (analog zum Skill-Node) -->
+    <q-btn
+      v-if="canCollapse"
+      class="skill-header-node__collapse"
+      :class="{'skill-header-node__collapse--folded': collapsed}"
+      :aria-label="collapseLabel"
+      :title="collapseLabel"
+      dense
+      flat
+      round
+      @click.stop="handleCollapseClick"
+      @pointerdown.stop
+    >
+      <q-icon
+        :name="collapsed ? 'mdi-chevron-down' : 'mdi-chevron-up'"
+        size="14px"
+      />
+
+      <span
+        v-if="collapsed"
+        class="skill-header-node__collapse-count"
+      >{{ descendantCount }}</span>
+    </q-btn>
 
     <!-- ANKER unten: Endpunkt der Kanten, immer am Rahmen. -->
     <Handle
@@ -154,10 +180,27 @@ const props = defineProps({
   data: {
     type: Object,
     required: true
+  },
+
+  // Einklappen von Zweigen (wie beim Skill-Node).
+  collapsed: {
+    type: Boolean,
+    default: false
+  },
+
+  descendantCount: {
+    type: Number,
+    default: 0
   }
 })
 
-const emit = defineEmits(['duplicate-node', 'copy-node', 'replace-node', 'delete-node'])
+const emit = defineEmits([
+  'duplicate-node',
+  'copy-node',
+  'replace-node',
+  'delete-node',
+  'toggle-collapse'
+])
 
 const editMode = inject('skillTreeEditMode', ref(false))
 
@@ -173,6 +216,23 @@ const isDisabled = computed(() => props.data.state === 'locked')
 // Gold nur, wenn der komplette prerequisite-Branch darunter gemeistert
 // ist (wird in SkillTree.vue berechnet).
 const isMastered = computed(() => props.data.state === 'mastered')
+
+const canCollapse = computed(
+  () => props.descendantCount > 0 && !props.data.embeddedTreeId
+)
+
+const collapseLabel = computed(() => {
+  const count = props.descendantCount
+  const unit = count === 1 ? 'Node' : 'Nodes'
+
+  return props.collapsed
+    ? `${count} ${unit} ausgeblendet – Zweig ausklappen`
+    : `Zweig einklappen (${count} ${unit})`
+})
+
+function handleCollapseClick() {
+  emit('toggle-collapse', props.data.id)
+}
 </script>
 
 <style scoped lang="scss">
@@ -245,6 +305,88 @@ const isMastered = computed(() => props.data.state === 'mastered')
 
       box-shadow: var(--skill-header-shadow);
     }
+  }
+
+  // Eingeklappte Header bleiben voll sichtbar, damit das Zähl-Badge
+  // lesbar ist (analog zum Skill-Node).
+  &--disabled#{&}--collapsed {
+    opacity: 1;
+    filter: none;
+  }
+
+  // Hover hebt die Dämpfung bei Headern mit Einklapp-Chevron auf,
+  // sonst wäre der Button (Kind des Headers) kaum sichtbar.
+  &--disabled#{&}--has-collapse:hover {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+// ─────────────────────────────────────────
+// ZWEIG EINKLAPPEN
+// ─────────────────────────────────────────
+
+// Kopfzeilen-Badge: eingeklappt immer sichtbar, offen dezent.
+.skill-header-node__collapse {
+  position: absolute;
+  left: 14px;
+  bottom: -12px;
+  z-index: 5;
+
+  min-width: 20px;
+  min-height: 20px;
+  height: 20px;
+  padding: 0 5px;
+
+  color: inherit;
+  // Übernimmt exakt die Fläche des Headers (inkl. Dark-Mode-Override
+  // `body.body--dark .skill-header-node { background: #24212c }`).
+  background: inherit;
+  // MainLayout setzt im Dark Mode global einen grauen 2-px-Rahmen auf
+  // alle Buttons – der ist hier spezifischer und muss überschrieben werden.
+  border: 1px solid var(--skill-header-border-color-hover) !important;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+
+  transition: opacity 0.15s ease, box-shadow 0.15s ease;
+
+  -webkit-tap-highlight-color: transparent;
+
+  & :deep(.q-btn__content) {
+    flex-wrap: nowrap;
+    gap: 2px;
+    line-height: 1;
+  }
+
+  // Offener Zweig: erst bei Hover/Fokus sichtbar, eingeklappt bleibt die
+  // Pille mit der Anzahl dauerhaft stehen (auch im Ansichtsmodus).
+  &:not(.skill-header-node__collapse--folded) {
+    padding: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &:hover {
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  }
+}
+
+.skill-header-node__collapse-count {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.skill-header-node:hover .skill-header-node__collapse:not(.skill-header-node__collapse--folded),
+.skill-header-node__collapse:not(.skill-header-node__collapse--folded):focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .skill-header-node__collapse:not(.skill-header-node__collapse--folded) {
+    opacity: 0.8;
+    pointer-events: auto;
   }
 }
 
