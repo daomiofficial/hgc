@@ -430,6 +430,31 @@ async function rpcPush(storeKey, data, {expectedRevision, keepalive = false}) {
 
 // region AUTH
 
+// Auth-Cache (V0.6+): getUser() ist ein Netzwerk-Roundtrip. Ein Lauf
+// ruft assertAuthenticated pro Store mehrfach auf – ohne Cache sind
+// das schnell 20+ Requests. Der Cache lebt nur im Arbeitsspeicher,
+// wird bei Login/Logout/Token-Events geleert und ersetzt KEINE
+// Server-Autorisierung: Jede DB-Anfrage trägt weiterhin das JWT und
+// wird von RLS geprüft.
+const AUTH_CACHE_MS = 30 * 1000
+let cachedAuthUser = null
+let cachedAuthAt = 0
+
+// Bei Auth-Wechseln sofort reagieren: Logout leert den Cache,
+// Login/Token-Refresh übernimmt den User aus der Session.
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === 'SIGNED_OUT') {
+    cachedAuthUser = null
+    cachedAuthAt = 0
+    return
+  }
+
+  if (session?.user) {
+    cachedAuthUser = session.user
+    cachedAuthAt = Date.now()
+  }
+})
+
 /**
  * E-Mail-Adresse des aktuell angemeldeten Kontos oder null.
  * Liest die lokal gespeicherte Sitzung (kein Netzwerk-Aufruf).
@@ -472,8 +497,12 @@ async function signInOrSignUp(emailKontoName, password) {
 
   if (!signInError) {
     const {data} = await supabase.auth.getSession()
+    const user = data.session.user
 
-    return data.session.user
+    cachedAuthUser = user
+    cachedAuthAt = Date.now()
+
+    return user
   }
 
   const signInMessage = String(signInError.message ?? '')
@@ -502,6 +531,9 @@ async function signInOrSignUp(emailKontoName, password) {
   }
 
   if (signUpData.session) {
+    cachedAuthUser = signUpData.user
+    cachedAuthAt = Date.now()
+
     return signUpData.user
   }
 
@@ -524,6 +556,9 @@ async function signInOrSignUp(emailKontoName, password) {
  * @returns {Promise<void>}
  */
 async function signOut() {
+  cachedAuthUser = null
+  cachedAuthAt = 0
+
   try {
     await supabase.auth.signOut()
   } catch (error) {
@@ -543,6 +578,10 @@ async function signOut() {
  * @returns {Promise<Object>} Supabase-User
  */
 async function assertAuthenticated() {
+  if (cachedAuthUser && Date.now() - cachedAuthAt < AUTH_CACHE_MS) {
+    return cachedAuthUser
+  }
+
   try {
     const {data, error} = await supabase.auth.getUser()
 
@@ -550,8 +589,16 @@ async function assertAuthenticated() {
       throw error
     }
 
+    if (data?.user) {
+      cachedAuthUser = data.user
+      cachedAuthAt = Date.now()
+    }
+
     return data.user
   } catch (error) {
+    cachedAuthUser = null
+    cachedAuthAt = 0
+
     // toFriendlyError übersetzt die Meldung. Das Original wird hier
     // ausdrücklich als `cause` mitgegeben, damit die Ursache (und der
     // Stacktrace) erhalten bleibt – preserve-caught-error.
@@ -559,7 +606,7 @@ async function assertAuthenticated() {
 
     friendly.cause = error
 
-    throw error
+    throw friendly
   }
 }
 
@@ -950,8 +997,13 @@ function makeSyncEntry(store, action, revision, text) {
  * was er mit dem Ergebnis zeigt (Statuszeile / einmalige Meldung nach
  * stillem Merge).
  *
- * @param {{keepalive?: boolean}} [options] keepalive = Push überlebt
- *   das Schließen (Netz 2). Sonst normal.
+ * @param {{keepalive?: boolean, focusKeys?: string[],
+ *   onlyKeys?: string[]}} [options]
+ *   keepalive = Push überlebt das Schließen (Netz 2).
+ *   focusKeys = lokal geänderte Bereiche, zuerst verarbeiten
+ *   (Push/Realtime-Event geht früh raus).
+ *   onlyKeys = vom Realtime-Signal gemeldete Bereiche; nur diese
+ *   prüfen statt aller 10.
  * @returns {Promise<{lines: string[], entries: Array<Object>,
  *   needsAttention: string[],
  *   failures: Array<{key: string, label: string, message: string}>,
@@ -966,7 +1018,11 @@ function makeSyncEntry(store, action, revision, text) {
  *   revisedKeys = welche Store-Keys betroffen sind (für das Nachladen
  *   der In-Memory-Stores).
  */
-async function runSilentSync({keepalive = false} = {}) {
+async function runSilentSync({
+  keepalive = false,
+  focusKeys = [],
+  onlyKeys = []
+} = {}) {
   await assertAuthenticated()
 
   const result = {
@@ -980,7 +1036,31 @@ async function runSilentSync({keepalive = false} = {}) {
     any: false
   }
 
-  for (const store of SYNC_STORES) {
+  const focusSet = new Set(focusKeys ?? [])
+  const onlySet = new Set(onlyKeys ?? [])
+
+  let selected = SYNC_STORES
+
+  if (onlySet.size > 0) {
+    const matching = SYNC_STORES.filter(
+      store => onlySet.has(store.key) || focusSet.has(store.key)
+    )
+
+    // Unbekannter Key (z.B. neuere App-Version auf dem anderen Gerät):
+    // sicherheitshalber alle Bereiche prüfen.
+    if (matching.length > 0) {
+      selected = matching
+    }
+  }
+
+  // Lokale Änderungen zuerst – der Push/Realtime-Event geht dann früh
+  // raus, während der Rest des Laufs noch arbeitet.
+  const stores = [
+    ...selected.filter(store => focusSet.has(store.key)),
+    ...selected.filter(store => !focusSet.has(store.key))
+  ]
+
+  for (const store of stores) {
     try {
       const evaluation = await evaluateSync(store.key)
 

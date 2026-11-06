@@ -9,6 +9,13 @@ import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {dirname, join} from 'node:path'
 
+import {
+  buildReferenceIndex,
+  getReferencePair,
+  getReferencePercent,
+  getReferenceStatusKey
+} from '../src/services/nutrition/nutritionReferences.js'
+
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const dataDir = join(scriptDir, '..', 'public', 'data')
 
@@ -158,6 +165,50 @@ for (const value of eu.values) {
 }
 check('EU: BLS-Mapping und Einheitenfaktoren konsistent', euMappingErrors.length === 0, euMappingErrors.slice(0, 5).join('; '))
 check('EU: direkte Tageswerte haben Einheitenfaktor', eu.values.every(value => value.blsCode === null || Number.isFinite(value.unitFactor)))
+
+// ---- Anzeige-Modell ----------------------------------------------------
+// Dieselbe Aufbereitung, die die Mikronährstoffliste verwendet.
+
+const referenceIndex = buildReferenceIndex(dge, eu)
+const pair = code => getReferencePair(referenceIndex, code)
+
+check('Modell: Default-Gruppe ist Männer 25–51', referenceIndex.dgeGroup?.id === 'adult-25-51-years-male')
+
+const vitaminA = pair('VITAA')
+check('Modell: Vitamin A kombiniert DGE-RAE und EU-NRV', vitaminA.dge?.value === 850 && vitaminA.dge?.unit === 'µg RAE' && vitaminA.eu?.value === 800)
+check('Modell: EU-Vitamin A ist als näherungsweise markiert', vitaminA.eu?.approximate === true)
+
+const vitaminB6 = pair('VITB6')
+check('Modell: Vitamin B6 rechnet µg in mg um', vitaminB6.dge?.unitFactor === 0.001 && getReferencePercent({value: 800}, vitaminB6.dge) === 50)
+
+const zinc = pair('ZN')
+check('Modell: Zink nutzt mittlere Phytatzufuhr', zinc.dge?.value === 14)
+
+const copper = pair('CU')
+check('Modell: Kupferbereich nutzt Untergrenze als Ziel', copper.dge?.valueKind === 'range' && copper.dge?.target === 1 && copper.dge?.max === 1.5)
+
+check('Modell: Bereichsfarben richten sich nach min und max', () => {
+  const reference = copper.dge
+
+  return getReferenceStatusKey(reference, 0.4) === 'very-low' &&
+    getReferenceStatusKey(reference, 0.8) === 'low' &&
+    getReferenceStatusKey(reference, 1.2) === 'on' &&
+    getReferenceStatusKey(reference, 1.8) === 'high' &&
+    getReferenceStatusKey(reference, 3.1) === 'very-high'
+})
+
+check('Modell: Einzelziel behält die Prozentbänder', () => {
+  const reference = vitaminB6.dge
+
+  return getReferenceStatusKey(reference, 0.4) === 'very-low' &&
+    getReferenceStatusKey(reference, 0.9) === 'low' &&
+    getReferenceStatusKey(reference, 1.5) === 'on' &&
+    getReferenceStatusKey(reference, 2) === 'high' &&
+    getReferenceStatusKey(reference, 3.2) === 'very-high'
+})
+
+check('Modell: fehlende EU-Referenz bleibt null', pair('FOL').eu === null)
+check('Modell: Prozent ohne Tageswert bleibt null', getReferencePercent({value: null}, copper.dge) === null)
 
 // ---- Ergebnis ----------------------------------------------------------
 

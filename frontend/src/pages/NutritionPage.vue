@@ -221,12 +221,53 @@
             id="micronutrients-panel"
             class="micronutrients-panel"
           >
+            <div class="micronutrient-row micronutrient-row--head">
+              <span class="micronutrient-label">Nährstoff</span>
+              <span class="micronutrient-value">Heute</span>
+
+              <span class="micronutrient-refs micronutrient-refs--head">
+                <span
+                  class="micronutrient-ref"
+                  :title="'Tagesbedarf DGE (' + DEFAULT_DGE_GROUP_LABEL + ')'"
+                >DGE</span>
+                <span
+                  class="micronutrient-ref"
+                  title="Tagesbedarf EU (NRV, Erwachsene)"
+                >EU</span>
+              </span>
+            </div>
+
+            <div class="micronutrients-reference-note">
+              DGE: {{ DEFAULT_DGE_GROUP_LABEL }} · EU: Erwachsene (NRV) ·
+              ~ = näherungsweise Zuordnung. Bei Bereichen: Prozent zur
+              Untergrenze, Farbe nach min–max.
+            </div>
+
+            <div class="micronutrients-reference-legend">
+              <span
+                v-for="status in REFERENCE_STATUS_LEGEND"
+                :key="status.key"
+                class="micronutrients-reference-legend__item"
+                :class="'micronutrients-reference-legend__item--' + status.key"
+              >{{ status.label }}</span>
+            </div>
+
             <div
-              v-for="nutrient in micronutrients"
+              v-if="referencesLoading"
+              class="micronutrients-reference-loading"
+            >
+              Referenzwerte werden geladen …
+            </div>
+
+            <div
+              v-for="nutrient in micronutrientRows"
               :key="nutrient.code"
               class="micronutrient-row"
             >
-              <span class="micronutrient-label">{{ nutrient.label }}</span>
+              <span
+                class="micronutrient-label"
+                :title="nutrient.label"
+              >{{ nutrient.label }}</span>
 
               <span class="micronutrient-value">
                 <template v-if="nutrient.value === null">
@@ -239,6 +280,30 @@
                     class="micronutrient-partial"
                   >*</span>
                 </template>
+              </span>
+
+              <span class="micronutrient-refs">
+                <span
+                  class="micronutrient-ref"
+                  :title="nutrient.dge.title"
+                >
+                  <span
+                    class="micronutrient-ref__percent"
+                    :class="'micronutrient-ref__percent--' + nutrient.dge.status"
+                  >{{ nutrient.dge.percentText }}</span>
+                  <span class="micronutrient-ref__amount">{{ nutrient.dge.amountText }}</span>
+                </span>
+
+                <span
+                  class="micronutrient-ref"
+                  :title="nutrient.eu.title"
+                >
+                  <span
+                    class="micronutrient-ref__percent"
+                    :class="'micronutrient-ref__percent--' + nutrient.eu.status"
+                  >{{ nutrient.eu.percentText }}</span>
+                  <span class="micronutrient-ref__amount">{{ nutrient.eu.amountText }}</span>
+                </span>
               </span>
             </div>
 
@@ -946,6 +1011,14 @@ import {
   recipeTotalGrams
 } from '@/services/nutrition/nutritionRecipeModel'
 import {isNumericNutrient} from '@/services/nutrition/nutritionCatalogService'
+import {
+  DEFAULT_DGE_GROUP_ID,
+  DEFAULT_DGE_GROUP_LABEL,
+  getReferencePair,
+  getReferencePercent,
+  getReferenceStatusKey,
+  loadMicronutrientReferences
+} from '@/services/nutrition/nutritionReferences'
 
 import NutritionRecipeLibraryDialog from '@/components/nutrition/NutritionRecipeLibraryDialog.vue'
 import DateNavigation from '@/components/general/DateNavigation.vue'
@@ -1039,6 +1112,8 @@ const foodCache = reactive({})
 // Mikronährstoff-Tageswerte; standardmäßig eingeklappt.
 const showMicronutrients = ref(false)
 const micronutrients = ref([])
+const micronutrientReferences = ref(null)
+const referencesLoading = ref(false)
 
 const entries = computed(() => store.getEntries(selectedDateKey.value))
 
@@ -1145,6 +1220,25 @@ const hasPartialMicronutrients = computed(() => (
   micronutrients.value.some(nutrient => (
     nutrient.value !== null && nutrient.missing > 0
   ))
+))
+
+/**
+ * Mikro-Zeilen plus DGE-/EU-Referenz. Die Referenzen werden erst beim
+ * Öffnen des Panels geladen; bis dahin bleiben die Zellen leer (–).
+ */
+const micronutrientRows = computed(() => (
+  micronutrients.value.map(nutrient => {
+    const references = getReferencePair(
+      micronutrientReferences.value,
+      nutrient.code
+    )
+
+    return {
+      ...nutrient,
+      dge: buildReferenceCell(nutrient, references.dge),
+      eu: buildReferenceCell(nutrient, references.eu)
+    }
+  })
 ))
 
 const remainingCalories = computed(() => (
@@ -1271,6 +1365,16 @@ watch(selectedDateKey, async () => {
   syncGramsDraft()
   Object.keys(expandedRecipeEntries).forEach(key => delete expandedRecipeEntries[key])
   await refreshTotals()
+})
+
+/**
+ * Referenzwerte erst laden, wenn die Mikro-Liste wirklich geöffnet wird.
+ * Die Dateien sind zwar klein, aber im Normalfall nicht nötig.
+ */
+watch(showMicronutrients, visible => {
+  if (visible) {
+    ensureMicronutrientReferences()
+  }
 })
 
 /**
@@ -1620,6 +1724,29 @@ async function refreshTotals() {
 }
 
 /**
+ * Lädt DGE-/EU-Referenzwerte einmalig beim Öffnen der Mikro-Liste.
+ * Fehler dürfen die Liste nicht blockieren: dann bleiben die
+ * Referenzspalten einfach leer.
+ */
+async function ensureMicronutrientReferences() {
+  if (micronutrientReferences.value !== null || referencesLoading.value) {
+    return
+  }
+
+  referencesLoading.value = true
+
+  try {
+    micronutrientReferences.value = await loadMicronutrientReferences(
+      DEFAULT_DGE_GROUP_ID
+    )
+  } catch (error) {
+    console.warn('Referenzwerte konnten nicht geladen werden:', error)
+  } finally {
+    referencesLoading.value = false
+  }
+}
+
+/**
  * Lädt die Nährwerte aller eingetragenen Lebensmittel in den Cache,
  * wenn sie noch nicht dort sind. So muss die Listenzeile nicht bei
  * jedem Rendern async nachfragen.
@@ -1803,6 +1930,111 @@ function formatMicronutrient(value) {
   return Math.abs(value) < 1
     ? micronutrientPreciseFormatter.format(value)
     : micronutrientFormatter.format(value)
+}
+
+/**
+ * Baut die zwei Zeilen einer Referenzzelle: Prozent + Empfehlungsmenge.
+ * Fehlt eine Referenz, bleibt die Zelle bewusst leer (–), damit sie nicht
+ * mit einer echten 0 verwechselt wird.
+ */
+const REFERENCE_STATUS_LEGEND = Object.freeze([
+  {key: 'very-low', label: 'deutlich unter'},
+  {key: 'low', label: 'etwas unter'},
+  {key: 'on', label: 'im Ziel'},
+  {key: 'high', label: 'über'},
+  {key: 'very-high', label: 'stark über'}
+])
+
+const REFERENCE_STATUS_BY_KEY = new Map(
+  REFERENCE_STATUS_LEGEND.map(status => [status.key, status])
+)
+
+const REFERENCE_STATUS_NONE = Object.freeze({
+  key: 'none',
+  label: 'keine Angabe'
+})
+
+function buildReferenceCell(nutrient, reference) {
+  if (!reference) {
+    return {
+      percentText: '–',
+      amountText: '–',
+      status: 'none',
+      title: 'Keine Referenz hinterlegt'
+    }
+  }
+
+  const percent = getReferencePercent(nutrient, reference)
+  const factor = Number.isFinite(reference.unitFactor)
+    ? reference.unitFactor
+    : 1
+  const current = Number.isFinite(nutrient.value)
+    ? nutrient.value * factor
+    : null
+  const status = REFERENCE_STATUS_BY_KEY.get(
+    getReferenceStatusKey(reference, current)
+  ) ?? REFERENCE_STATUS_NONE
+
+  return {
+    percentText: formatReferencePercent(percent, reference),
+    amountText: formatReferenceAmount(reference),
+    status: status.key,
+    title: referenceTitle(reference, percent, status.label)
+  }
+}
+
+function formatReferencePercent(percent, reference) {
+  if (percent === null) {
+    return '–'
+  }
+
+  const value = percent > 999 ? '>999' : String(percent)
+
+  return `${reference.approximate ? '~' : ''}${value} %`
+}
+
+function formatReferenceAmount(reference) {
+  if (reference.valueKind === 'range') {
+    return `${formatNumber(reference.min)}–${formatNumber(reference.max)} ${reference.unit}`
+  }
+
+  if (reference.valueKind === 'operator') {
+    return `${reference.operator} ${formatNumber(reference.value)} ${reference.unit}`
+  }
+
+  if (reference.valueKind === 'text') {
+    return reference.text
+  }
+
+  if (reference.valueKind === 'number') {
+    return `${formatNumber(reference.value)} ${reference.unit}`
+  }
+
+  return '–'
+}
+
+function referenceTitle(reference, percent, statusLabel) {
+  const source = reference.source === 'dge' ? 'DGE' : 'EU'
+  const parts = [`${source}: ${reference.label}`]
+
+  if (reference.target !== null) {
+    parts.push(`Empfehlung: ${formatReferenceAmount(reference)}`)
+  }
+
+  if (percent !== null) {
+    parts.push(`Heute: ${formatReferencePercent(percent, reference)}`)
+    parts.push(`Status: ${statusLabel}`)
+  }
+
+  if (reference.valueKind === 'range') {
+    parts.push('Prozent bezieht sich auf die Untergrenze')
+  }
+
+  if (reference.approximate) {
+    parts.push('näherungsweise Zuordnung')
+  }
+
+  return parts.join(' · ')
 }
 // endregion
 </script>
@@ -2029,8 +2261,7 @@ function formatMicronutrient(value) {
 .micronutrient-row {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   padding: 7px 2px;
   font-size: 0.8rem;
   line-height: 1.3;
@@ -2044,14 +2275,114 @@ function formatMicronutrient(value) {
   }
 }
 
+.micronutrient-row--head {
+  padding-top: 3px;
+  padding-bottom: 5px;
+}
+
+.micronutrient-row--head .micronutrient-label,
+.micronutrient-row--head .micronutrient-value {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  opacity: 0.5;
+}
+
 .micronutrient-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   opacity: 0.72;
 }
 
 .micronutrient-value {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  min-width: 68px;
+  text-align: right;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.micronutrient-refs {
+  display: grid;
+  flex: 0 0 30%;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  min-width: 132px;
+  max-width: 220px;
+  text-align: right;
+}
+
+.micronutrient-ref {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.micronutrient-refs--head .micronutrient-ref {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  opacity: 0.55;
+}
+
+.micronutrient-ref__percent {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.micronutrient-ref__percent--none {
+  color: inherit;
+  background: transparent;
+  opacity: 0.55;
+}
+
+.micronutrient-ref__percent--very-low,
+.micronutrients-reference-legend__item--very-low {
+  color: #ef5350;
+}
+
+.micronutrient-ref__percent--low,
+.micronutrients-reference-legend__item--low {
+  color: #ffa726;
+}
+
+.micronutrient-ref__percent--on,
+.micronutrients-reference-legend__item--on {
+  color: #66bb6a;
+}
+
+.micronutrient-ref__percent--high,
+.micronutrients-reference-legend__item--high {
+  color: #42a5f5;
+}
+
+.micronutrient-ref__percent--very-high,
+.micronutrients-reference-legend__item--very-high {
+  color: #ab47bc;
+}
+
+.micronutrient-ref__amount {
+  max-width: 100%;
+  margin-top: 1px;
+  overflow: hidden;
+  font-size: 0.68rem;
+  opacity: 0.55;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -2060,11 +2391,41 @@ function formatMicronutrient(value) {
   opacity: 0.6;
 }
 
-.micronutrients-note {
+.micronutrients-note,
+.micronutrients-reference-loading,
+.micronutrients-reference-note {
   padding: 8px 2px 0;
   font-size: 0.68rem;
   line-height: 1.35;
   opacity: 0.5;
+}
+
+.micronutrients-reference-note {
+  font-size: 0.66rem;
+  opacity: 0.45;
+}
+
+.micronutrients-reference-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 3px 2px 0;
+  font-size: 0.64rem;
+  line-height: 1.35;
+}
+
+.micronutrients-reference-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.micronutrients-reference-legend__item::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
 }
 
 .add-section {

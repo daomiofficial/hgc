@@ -45,7 +45,8 @@ let onChange = null
  * Legt den Callback fest, der bei einer FREMDEN Änderung gerufen wird.
  * Der Aufrufer (autoSync) hängt daran seinen stillen Lauf.
  *
- * @param {Function|null} cb Callback, ohne Argumente
+ * @param {((storeKey: string|null) => void)|null} cb Callback mit dem
+ *   geänderten `store_key` (oder null, wenn nicht ermittelbar)
  */
 function setHandler(cb) {
   onChange = typeof cb === 'function' ? cb : null
@@ -120,9 +121,10 @@ function handleChange(payload, ownDeviceId) {
   // keine device_id zum Prüfen. Löschungen entstehen im Sync nie
   // (es wird immer gepusht/aktualisiert), also defensiv: melden.
   const changedBy = row?.device_id ?? null
+  const storeKey = row?.store_key ?? null
 
   console.log(
-    '[Realtime] handleChange: store_key =', row?.store_key,
+    '[Realtime] handleChange: store_key =', storeKey,
     '| device_id =', changedBy,
     '| von mir?', changedBy === ownDeviceId
   )
@@ -134,8 +136,11 @@ function handleChange(payload, ownDeviceId) {
   }
 
   if (typeof onChange === 'function') {
-    console.log('[Realtime] fremde Änderung → Signal feuert')
-    onChange()
+    console.log(
+      '[Realtime] fremde Änderung → Signal feuert',
+      storeKey ? `(${storeKey})` : '(ohne Store-Key)'
+    )
+    onChange(storeKey)
   } else {
     console.warn('[Realtime] fremde Änderung, aber KEIN Handler gesetzt!')
   }

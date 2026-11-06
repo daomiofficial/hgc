@@ -3155,6 +3155,7 @@ function SkillNodeWithDesign(props) {
     transparentMode: skillTreeSettingsStore.transparentMode,
     hoverHighlight: skillTreeSettingsStore.hoverHighlight,
     detailSelected: Boolean(props.data?.detailSelected),
+    hoverPreviewSuppressed: Boolean(props.data?.hoverPreviewSuppressed),
     onSkillOrbClick: () => {
       if (!embedded) {
         toggleSkill(props.data.id)
@@ -3630,7 +3631,8 @@ const flowNodes = computed(() => {
         // Anzahl aller Nodes unterhalb (nur für den Badge relevant).
         descendantCount: collapseDescendantsByNode.value.get(node.id)?.size ?? 0,
         // Für die Hover-Hervorhebung im Node selbst.
-        detailSelected: selectedNode.value?.id === node.id
+        detailSelected: selectedNode.value?.id === node.id,
+        hoverPreviewSuppressed: hoverPreviewSuppressedNodeId.value === node.id
       }
     }
   })
@@ -3690,6 +3692,10 @@ const edgeCommonColor = computed(() =>
 // Fokus für "Verwandt": Hover über einem Node oder der im Detail-Panel
 // geöffnete Node.
 const hoveredNodeId = ref(null)
+
+// Unterdrückt nach einem Klick die Hover-Vorschau, bis die Maus den Node
+// verlässt und wieder betritt.
+const hoverPreviewSuppressedNodeId = ref(null)
 
 const focusedNodeIds = computed(() => {
   const ids = new Set()
@@ -6839,6 +6845,7 @@ function handleNodeClick({node}) {
 
   // Eingebettete Sub-Tree-Nodes: auswählen, aber read-only.
   if (node?.data?.embeddedTreeId) {
+    hoverPreviewSuppressedNodeId.value = node.id
     selectedNode.value = node
     detailEditMode.value = false
     mobileSheetHeight.value = 55
@@ -6846,6 +6853,7 @@ function handleNodeClick({node}) {
     return
   }
 
+  hoverPreviewSuppressedNodeId.value = node?.id ?? null
   selectedNode.value = node
   // Im globalen Bearbeiten-Modus direkt mit offenem Formular starten.
   detailEditMode.value = isEditMode.value
@@ -6860,16 +6868,32 @@ function onPaneClick() {
   showContentSettings.value = false
   mobileSheetHeight.value = 55
   hoveredNodeId.value = null
+  hoverPreviewSuppressedNodeId.value = null
 }
 
 // Hover-Fokus für sehr dezente "Verwandt"-Kanten.
 function handleNodeMouseEnter({node}) {
-  hoveredNodeId.value = node?.id ?? null
+  const id = node?.id ?? null
+
+  hoveredNodeId.value = id
+
+  // Frischer Hover nach dem Verlassen: Vorschau wieder erlauben.
+  if (id && hoverPreviewSuppressedNodeId.value === id) {
+    hoverPreviewSuppressedNodeId.value = null
+  }
 }
 
 function handleNodeMouseLeave({node}) {
-  if (hoveredNodeId.value === node?.id) {
+  const id = node?.id ?? null
+
+  if (hoveredNodeId.value === id) {
     hoveredNodeId.value = null
+  }
+
+  // Der geöffnete Node behält nach dem Verlassen seinen echten
+  // (deaktivierten) Look, bis er erneut betreten wird.
+  if (id && selectedNode.value?.id === id) {
+    hoverPreviewSuppressedNodeId.value = id
   }
 }
 

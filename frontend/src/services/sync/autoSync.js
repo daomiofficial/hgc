@@ -63,10 +63,20 @@ let enabled = false
 let running = false          // ein stiller Lauf läuft gerade
 let runQueued = false        // während des Laufs kam eine neue Anfrage
 let queuedKeepalive = false  // die nachgehängte Anfrage soll keepalive
+let queuedFull = false       // die nachgehängte Anfrage ist ein Voll-Lauf
 let debounceTimer = null
 let intervalTimer = null
 let unsubscribeChange = null
 let wired = false            // Browser-Ereignisse schon angehängt?
+
+// Gezielte Läufe (V0.6+):
+// - focusKeys: lokal geänderte Stores → zuerst verarbeiten, damit der
+//   Push/Realtime-Event früh rausgeht (der Rest läuft danach).
+// - onlyKeys: vom Realtime-Signal gemeldete Stores → nur diese prüfen,
+//   statt alle 10. Das ist der größte Latenz-Gewinn.
+let pendingFocusKeys = new Set()
+let pendingOnlyKeys = new Set()
+let scheduledFull = false    // der nächste geplante Lauf ist ein Voll-Lauf
 
 // Callbacks der UI (optional).
 let onState = null           // (info) => void – Statuszeile aktualisieren
@@ -124,22 +134,32 @@ function setHandlers({onState: stateCb = null, onMerged: mergedCb = null} = {}) 
  * eines Laufs eine neue Anfrage, wird nach dem Ende genau ein weiterer
  * Lauf angehängt (runQueued).
  *
- * @param {{keepalive?: boolean}} [options] keepalive = Netz 2 (Beim-
- *   Weggehen-Push, überlebt das Schließen)
+ * @param {{keepalive?: boolean, full?: boolean}} [options]
+ *   full = alle Stores prüfen (Start/online/5-Minuten/Beim-Weggehen).
+ *   Ohne full werden nur die gepufferten Focus-/Realtime-Stores
+ *   verarbeitet; focusKeys zuerst.
  * @returns {Promise<Object|null>} Ergebnis oder null (übersprungen)
  */
-async function runOnce({keepalive = false} = {}) {
+async function runOnce({keepalive = false, full = false} = {}) {
   if (!enabled) return null
 
   if (running) {
     runQueued = true
     queuedKeepalive = queuedKeepalive || keepalive
+    queuedFull = queuedFull || full
     return null
   }
 
   // Sperre SOFORT setzen (vor jedem await), damit zwei fast gleichzeitige
   // Aufrufe sich nicht überholen – der zweite hängt sich als Nachlauf an.
   running = true
+
+  // Puffer leeren. Ein Voll-Lauf ignoriert die gezielten Keys bewusst –
+  // er deckt sie sowieso ab.
+  const focusKeys = full ? [] : [...pendingFocusKeys]
+  const onlyKeys = full ? [] : [...pendingOnlyKeys]
+  pendingFocusKeys.clear()
+  pendingOnlyKeys.clear()
 
   try {
     // Ohne Sitzung still schlafen – nur lokales Speichern, wie bisher.
@@ -152,9 +172,11 @@ async function runOnce({keepalive = false} = {}) {
 
     emitState({started: true})
 
-    const result = await runSilentSync({keepalive})
+    const result = await runSilentSync({keepalive, focusKeys, onlyKeys})
 
     console.log('[AutoSync] Lauf fertig:', {
+      focusKeys,
+      onlyKeys,
       lines: result.lines,
       revised: result.revised,
       revisedKeys: result.revisedKeys,
@@ -186,10 +208,12 @@ async function runOnce({keepalive = false} = {}) {
 
     if (runQueued) {
       const keep = queuedKeepalive
+      const runFull = queuedFull
 
       runQueued = false
       queuedKeepalive = false
-      void runOnce({keepalive: keep})
+      queuedFull = false
+      void runOnce({keepalive: keep, full: runFull})
     }
   }
 }
@@ -199,9 +223,29 @@ async function runOnce({keepalive = false} = {}) {
  * Timer zurück – erst nach DEBOUNCE_MS Ruhe geht der Lauf raus.
  *
  * @param {number} [delay] Ruhezeit in ms (Default DEBOUNCE_MS)
+ * @param {{focusKey?: string|null, onlyKey?: string|null,
+ *   full?: boolean}} [options] focusKey = lokal geändert (zuerst
+ *   verarbeiten), onlyKey = Realtime-Store (nur diesen prüfen),
+ *   full = alle Stores prüfen (Fangnetz).
  */
-function scheduleRun(delay = DEBOUNCE_MS) {
+function scheduleRun(delay = DEBOUNCE_MS, {
+  focusKey = null,
+  onlyKey = null,
+  full = false
+} = {}) {
   if (!enabled) return
+
+  if (full) {
+    scheduledFull = true
+  }
+
+  if (focusKey) {
+    pendingFocusKeys.add(focusKey)
+  }
+
+  if (onlyKey) {
+    pendingOnlyKeys.add(onlyKey)
+  }
 
   if (debounceTimer !== null) {
     clearTimeout(debounceTimer)
@@ -209,7 +253,10 @@ function scheduleRun(delay = DEBOUNCE_MS) {
 
   debounceTimer = setTimeout(() => {
     debounceTimer = null
-    void runOnce()
+
+    const runFull = scheduledFull
+    scheduledFull = false
+    void runOnce({full: runFull})
   }, delay)
 }
 
@@ -222,6 +269,8 @@ function cancelScheduled() {
     clearTimeout(debounceTimer)
     debounceTimer = null
   }
+
+  scheduledFull = false
 }
 
 /**
@@ -235,7 +284,7 @@ function handleStoreChanged(key) {
   if (!syncStoreKeys.has(key)) return
 
   console.log('[AutoSync] Netz 1 (lokale Änderung an ' + key + ') → Lauf geplant')
-  scheduleRun()
+  scheduleRun(DEBOUNCE_MS, {focusKey: key})
 }
 
 /**
@@ -249,7 +298,8 @@ function handleHide() {
   cancelScheduled()
 
   // keepalive: der Request soll das Schließen überleben.
-  void runOnce({keepalive: true})
+  // Voll-Lauf: beim Weggehen sollen alle gepufferten Änderungen raus.
+  void runOnce({keepalive: true, full: true})
 }
 
 /**
@@ -273,23 +323,32 @@ function handleOnline() {
   if (!enabled) return
 
   console.log('[AutoSync] Netz 3 (online/sichtbar) → Lauf sofort')
-  scheduleRun(0)
+  scheduleRun(0, {full: true})
 }
 
 /**
- * Realtime-Signal: ein ANDERES Gerät hat gepusht. Kurz entprellt
- * einen stillen Lauf anstoßen, damit mehrere Signale (z.B. mehrere
- * Stores auf einmal) zu einem Lauf gebündelt werden.
+ * Realtime-Signal: ein ANDERES Gerät hat gepusht. Das Signal enthält
+ * den geänderten `store_key` – damit wird nur dieser Bereich geprüft
+ * statt aller 10. Mehrere Signale werden kurz gebündelt.
  *
- * Ob es wirklich etwas zu holen gibt, entscheidet der Lauf selbst
- * (evaluateSync → meistens "uptodate"). Ein unnötiger Lauf kostet
- * fast nichts, deshalb ist keine Vorab-Prüfung nötig.
+ * @param {string|null} storeKey Geänderter Sync-Store (oder null)
  */
-function handleRealtimeChange() {
+function handleRealtimeChange(storeKey = null) {
   if (!enabled) return
 
-  console.log('[AutoSync] Netz 4 (Realtime-Signal) → Lauf kurz geplant')
-  scheduleRun(REALTIME_DEBOUNCE_MS)
+  if (storeKey && syncStoreKeys.has(storeKey)) {
+    console.log(
+      '[AutoSync] Netz 4 (Realtime-Signal für ' + storeKey +
+      ') → Lauf kurz geplant'
+    )
+    scheduleRun(REALTIME_DEBOUNCE_MS, {onlyKey: storeKey})
+    return
+  }
+
+  // Unbekannter/fehlender Key (z.B. DELETE ohne store_key):
+  // sicherheitshalber alle Bereiche prüfen.
+  console.log('[AutoSync] Netz 4 (Realtime-Signal ohne Store-Key) → voller Lauf')
+  scheduleRun(REALTIME_DEBOUNCE_MS, {full: true})
 }
 
 /**
@@ -350,14 +409,17 @@ async function setEnabled(value) {
     if (intervalTimer === null) {
       intervalTimer = setInterval(() => {
         cancelScheduled()
-        void runOnce()
+        void runOnce({full: true})
       }, INTERVAL_MS)
     }
 
     // Netz 3: beim Einschalten/Start einmal sofort nachholen.
-    void runOnce()
+    void runOnce({full: true})
   } else {
     cancelScheduled()
+    pendingFocusKeys.clear()
+    pendingOnlyKeys.clear()
+    queuedFull = false
 
     // Kanal wieder schließen – ohne Auto-Sync kein offener Empfang.
     realtimeSync.setHandler(null)
@@ -419,6 +481,9 @@ async function init() {
  */
 function stop() {
   cancelScheduled()
+  pendingFocusKeys.clear()
+  pendingOnlyKeys.clear()
+  queuedFull = false
 
   // Realtime-Kanal schließen (z.B. beim Abmelden).
   realtimeSync.setHandler(null)

@@ -73,7 +73,7 @@ export const STATE_BUCKET_COLORS = Object.freeze({
  */
 export const MICRONUTRIENT_DEFINITIONS = Object.freeze([
   // Vitamine
-  { code: 'VITA', label: 'Vitamin A (RE)' },
+  { code: 'VITAA', label: 'Vitamin A (RAE)' },
   { code: 'VITD', label: 'Vitamin D' },
   { code: 'VITE', label: 'Vitamin E' },
   { code: 'VITK', label: 'Vitamin K' },
