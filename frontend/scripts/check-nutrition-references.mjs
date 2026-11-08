@@ -22,6 +22,7 @@ const dataDir = join(scriptDir, '..', 'public', 'data')
 const catalog = readJson(join(dataDir, 'nutrition-catalog.json'))
 const dge = readJson(join(dataDir, 'nutrition-reference-dge.json'))
 const eu = readJson(join(dataDir, 'nutrition-reference-eu-nrv.json'))
+const bounds = readJson(join(dataDir, 'nutrition-reference-bounds.json'))
 
 const catalogByCode = new Map(catalog.nutrients.map(entry => [entry.code, entry]))
 const checks = []
@@ -166,26 +167,39 @@ for (const value of eu.values) {
 check('EU: BLS-Mapping und Einheitenfaktoren konsistent', euMappingErrors.length === 0, euMappingErrors.slice(0, 5).join('; '))
 check('EU: direkte Tageswerte haben Einheitenfaktor', eu.values.every(value => value.blsCode === null || Number.isFinite(value.unitFactor)))
 
+// ---- Kuratierte Min-/Max-Bereiche --------------------------------------
+
+check('Bounds: Meta-Schema 1', bounds.meta?.schema === 1)
+check('Bounds: 27 Einträge', Object.keys(bounds.bounds ?? {}).length === 27, String(Object.keys(bounds.bounds ?? {}).length))
+check('Bounds: alle Codes sind BLS-Codes', Object.keys(bounds.bounds ?? {}).every(code => catalogByCode.has(code)))
+check('Bounds: min/max plausibel', Object.values(bounds.bounds ?? {}).every(bound => (
+  Number.isFinite(bound.min) &&
+  bound.min > 0 &&
+  (bound.max === null || (Number.isFinite(bound.max) && bound.max > bound.min)) &&
+  typeof bound.unit === 'string' &&
+  bound.unit.length > 0
+)))
+
 // ---- Anzeige-Modell ----------------------------------------------------
 // Dieselbe Aufbereitung, die die Mikronährstoffliste verwendet.
 
-const referenceIndex = buildReferenceIndex(dge, eu)
+const referenceIndex = buildReferenceIndex(dge, eu, undefined, bounds)
 const pair = code => getReferencePair(referenceIndex, code)
 
 check('Modell: Default-Gruppe ist Männer 25–51', referenceIndex.dgeGroup?.id === 'adult-25-51-years-male')
 
 const vitaminA = pair('VITAA')
-check('Modell: Vitamin A kombiniert DGE-RAE und EU-NRV', vitaminA.dge?.value === 850 && vitaminA.dge?.unit === 'µg RAE' && vitaminA.eu?.value === 800)
-check('Modell: EU-Vitamin A ist als näherungsweise markiert', vitaminA.eu?.approximate === true)
+check('Modell: Vitamin A nutzt den kuratierten Bereich', vitaminA.dge?.source === 'bounds' && vitaminA.dge?.min === 875 && vitaminA.dge?.max === 3000 && vitaminA.dge?.unit === 'µg RAE')
+check('Modell: EU-Vitamin A ist als näherungsweise markiert', vitaminA.eu?.value === 800 && vitaminA.eu?.approximate === true)
 
 const vitaminB6 = pair('VITB6')
-check('Modell: Vitamin B6 rechnet µg in mg um', vitaminB6.dge?.unitFactor === 0.001 && getReferencePercent({value: 800}, vitaminB6.dge) === 50)
+check('Modell: Vitamin B6 rechnet µg in mg um', vitaminB6.dge?.unitFactor === 0.001 && getReferencePercent({value: 800}, vitaminB6.dge) === 53)
 
 const zinc = pair('ZN')
-check('Modell: Zink nutzt mittlere Phytatzufuhr', zinc.dge?.value === 14)
+check('Modell: Zink nutzt gemittelten Min/Max-Bereich', zinc.dge?.min === 12 && zinc.dge?.max === 32)
 
 const copper = pair('CU')
-check('Modell: Kupferbereich nutzt Untergrenze als Ziel', copper.dge?.valueKind === 'range' && copper.dge?.target === 1 && copper.dge?.max === 1.5)
+check('Modell: Kupfer nutzt gemittelten Min/Max-Bereich', copper.dge?.valueKind === 'range' && copper.dge?.target === 0.9 && copper.dge?.max === 7.5)
 
 check('Modell: Bereichsfarben richten sich nach min und max', () => {
   const reference = copper.dge
@@ -193,18 +207,34 @@ check('Modell: Bereichsfarben richten sich nach min und max', () => {
   return getReferenceStatusKey(reference, 0.4) === 'very-low' &&
     getReferenceStatusKey(reference, 0.8) === 'low' &&
     getReferenceStatusKey(reference, 1.2) === 'on' &&
-    getReferenceStatusKey(reference, 1.8) === 'high' &&
-    getReferenceStatusKey(reference, 3.1) === 'very-high'
+    getReferenceStatusKey(reference, 8) === 'high' &&
+    getReferenceStatusKey(reference, 16) === 'very-high'
 })
 
-check('Modell: Einzelziel behält die Prozentbänder', () => {
-  const reference = vitaminB6.dge
+check('Modell: Min ohne UL bleibt oben grün', () => {
+  const reference = pair('VITK').dge
+
+  return getReferenceStatusKey(reference, 40) === 'very-low' &&
+    getReferenceStatusKey(reference, 60) === 'low' &&
+    getReferenceStatusKey(reference, 100) === 'on' &&
+    getReferenceStatusKey(reference, 500) === 'on'
+})
+
+check('Modell: EU-Einzelziel behält die Prozentbänder', () => {
+  const reference = pair('VITB6').eu
 
   return getReferenceStatusKey(reference, 0.4) === 'very-low' &&
     getReferenceStatusKey(reference, 0.9) === 'low' &&
     getReferenceStatusKey(reference, 1.5) === 'on' &&
     getReferenceStatusKey(reference, 2) === 'high' &&
     getReferenceStatusKey(reference, 3.2) === 'very-high'
+})
+
+check('Modell: UL wird als Obergrenze erkannt', () => {
+  const reference = pair('VITC').dge
+
+  return getReferenceStatusKey(reference, 2500) === 'high' &&
+    getReferenceStatusKey(reference, 4500) === 'very-high'
 })
 
 check('Modell: fehlende EU-Referenz bleibt null', pair('FOL').eu === null)

@@ -1,0 +1,263 @@
+{
+  "meta": {
+    "schema": 1,
+    "id": "hgc-nutrition-reference-bounds",
+    "title": "Kuratierte Min-/Max-Bereiche für Mikronährstoffe",
+    "language": "de",
+    "generatedAt": "2026-11-08",
+    "referenceGroup": "Erwachsene, männlich, 25–51 Jahre",
+    "note": "Bevölkerungs-Referenzwerte, keine medizinische Empfehlung. min = durchschnittliche RDA/AI (Unterversorgungsschwelle), max = durchschnittliche UL (Obergrenze) aus DGE, NIH/NASEM, EFSA und WHO. max = null bedeutet: keine belastbare Obergrenze für die Gesamtzufuhr.",
+    "unitFactorHint": "Werte sind bereits in der Anzeige-Einheit gespeichert; die Umrechnung aus BLS-Einheiten kommt aus der DGE-Referenz.",
+    "sources": {
+      "dge": "https://www.dge.de/wissenschaft/referenzwerte-tool",
+      "nih": "https://ods.od.nih.gov/HealthInformation/nutrientrecommendations.aspx",
+      "efsa": "https://www.efsa.europa.eu/sites/default/files/2024-05/ul-summary-report.pdf",
+      "whoSodium": "https://www.who.int/news-room/fact-sheets/detail/salt-reduction"
+    }
+  },
+  "bounds": {
+    "VITAA": {
+      "label": "Vitamin A (RAE)",
+      "unit": "µg RAE",
+      "min": 875,
+      "max": 3000,
+      "minNote": "DGE 850 / NIH 900",
+      "maxNote": "EFSA 3000 / NIH 3000",
+      "note": "Obergrenze gilt für präformiertes Vitamin A (Retinol/Retinylester)."
+    },
+    "VITD": {
+      "label": "Vitamin D",
+      "unit": "µg",
+      "min": 18,
+      "max": 100,
+      "minNote": "DGE 20 / NIH 15",
+      "maxNote": "EFSA 100 / NIH 100",
+      "note": "Obergrenze für die Gesamtzufuhr aus allen Quellen."
+    },
+    "VITE": {
+      "label": "Vitamin E",
+      "unit": "mg",
+      "min": 12,
+      "max": 650,
+      "minNote": "DGE 8 / NIH 15",
+      "maxNote": "EFSA 300 / NIH 1000",
+      "note": "Die UL-Unterschiede zwischen EFSA und NIH sind groß; 650 mg ist der Mittelwert."
+    },
+    "VITK": {
+      "label": "Vitamin K",
+      "unit": "µg",
+      "min": 95,
+      "max": null,
+      "minNote": "DGE 70 / NIH 120",
+      "maxNote": "keine UL (EFSA/NIH)",
+      "note": "Keine belastbare Obergrenze für die Gesamtzufuhr."
+    },
+    "THIA": {
+      "label": "Vitamin B1",
+      "unit": "mg",
+      "min": 1.2,
+      "max": null,
+      "minNote": "DGE 1,2 / NIH 1,2",
+      "maxNote": "keine UL",
+      "note": "Keine belastbare Obergrenze."
+    },
+    "RIBF": {
+      "label": "Vitamin B2",
+      "unit": "mg",
+      "min": 1.4,
+      "max": null,
+      "minNote": "DGE 1,4 / NIH 1,3",
+      "maxNote": "keine UL",
+      "note": "Keine belastbare Obergrenze."
+    },
+    "NIAEQ": {
+      "label": "Niacin (Äquivalent)",
+      "unit": "mg",
+      "min": 16,
+      "max": null,
+      "minNote": "DGE 15 / NIH 16",
+      "maxNote": "keine UL für Niacin-Äquivalent; Nicotinsäure-UL 10–35 mg",
+      "note": "Die Obergrenze gilt nur für freie Nicotinsäure in Supplementen, nicht für Niacin aus Lebensmitteln."
+    },
+    "PANTAC": {
+      "label": "Pantothensäure",
+      "unit": "mg",
+      "min": 5,
+      "max": null,
+      "minNote": "DGE 5 / NIH 5",
+      "maxNote": "keine UL",
+      "note": "Keine belastbare Obergrenze."
+    },
+    "VITB6": {
+      "label": "Vitamin B6",
+      "unit": "mg",
+      "min": 1.5,
+      "max": 56,
+      "minNote": "DGE 1,6 / NIH 1,3",
+      "maxNote": "EFSA 12 / NIH 100",
+      "note": "EFSA senkte die UL wegen peripherer Neuropathie deutlich; 56 mg ist der Mittelwert."
+    },
+    "BIOT": {
+      "label": "Biotin",
+      "unit": "µg",
+      "min": 35,
+      "max": null,
+      "minNote": "DGE 40 / NIH 30",
+      "maxNote": "keine UL",
+      "note": "Keine belastbare Obergrenze."
+    },
+    "FOL": {
+      "label": "Folat (Äquivalent)",
+      "unit": "µg",
+      "min": 350,
+      "max": null,
+      "minNote": "DGE 300 / NIH 400",
+      "maxNote": "keine UL für Lebensmittel-Folat; Folsäure-UL 1000 µg",
+      "note": "Die 1000-µg-UL gilt nur für zugesetzte Folsäure, nicht für natürliches Folat aus Lebensmitteln."
+    },
+    "VITB12": {
+      "label": "Vitamin B12",
+      "unit": "µg",
+      "min": 3,
+      "max": null,
+      "minNote": "DGE 4 / NIH 2,4",
+      "maxNote": "keine UL",
+      "note": "Keine belastbare Obergrenze."
+    },
+    "VITC": {
+      "label": "Vitamin C",
+      "unit": "mg",
+      "min": 100,
+      "max": 2000,
+      "minNote": "DGE 110 / NIH 90",
+      "maxNote": "NIH 2000; EFSA ohne UL",
+      "note": "Obergrenze nach NIH; EFSA hat keine UL abgeleitet."
+    },
+    "NA": {
+      "label": "Natrium",
+      "unit": "mg",
+      "min": 1500,
+      "max": 2000,
+      "minNote": "DGE 1500 / NIH 1500",
+      "maxNote": "WHO <2000; NIH CDRR 2300; keine UL",
+      "note": "Kein klassischer UL; 2000 mg ist die WHO-Richtung für Blutdruck."
+    },
+    "K": {
+      "label": "Kalium",
+      "unit": "mg",
+      "min": 3700,
+      "max": null,
+      "minNote": "DGE 4000 / NIH 3400",
+      "maxNote": "keine UL",
+      "note": "Keine belastbare Obergrenze für gesunde Erwachsene."
+    },
+    "CA": {
+      "label": "Calcium",
+      "unit": "mg",
+      "min": 1000,
+      "max": 2500,
+      "minNote": "DGE 1000 / NIH 1000",
+      "maxNote": "EFSA 2500 / NIH 2500",
+      "note": "Obergrenze für die Gesamtzufuhr."
+    },
+    "MG": {
+      "label": "Magnesium",
+      "unit": "mg",
+      "min": 400,
+      "max": null,
+      "minNote": "DGE 350 / NIH 420",
+      "maxNote": "keine UL aus Lebensmitteln; Supplement-UL 250–350 mg",
+      "note": "Die Supplement-UL gilt nur für leicht lösliche Magnesiumsalze, nicht für Magnesium aus Lebensmitteln."
+    },
+    "P": {
+      "label": "Phosphor",
+      "unit": "mg",
+      "min": 620,
+      "max": 4000,
+      "minNote": "DGE 550 / NIH 700",
+      "maxNote": "NIH 4000; EFSA ohne UL",
+      "note": "Obergrenze nach NIH für Erwachsene bis 70 Jahre."
+    },
+    "FE": {
+      "label": "Eisen",
+      "unit": "mg",
+      "min": 10,
+      "max": 42,
+      "minNote": "DGE 11 / NIH 8",
+      "maxNote": "NIH 45 / EFSA 40",
+      "note": "Eisen-UL gilt für die Gesamtzufuhr; bei Eisenmangel kann eine höhere Zufuhr medizinisch nötig sein."
+    },
+    "ZN": {
+      "label": "Zink",
+      "unit": "mg",
+      "min": 12,
+      "max": 32,
+      "minNote": "DGE 14 (mittlere Phytatzufuhr) / NIH 11",
+      "maxNote": "NIH 40 / EFSA 25",
+      "note": "Die DGE-Minimum hängt von der Phytatzufuhr ab."
+    },
+    "ID": {
+      "label": "Iodid",
+      "unit": "µg",
+      "min": 150,
+      "max": 850,
+      "minNote": "DGE 150 / NIH 150",
+      "maxNote": "NIH 1100 / EFSA 600",
+      "note": "Obergrenze für die Gesamtzufuhr inklusive Supplemente."
+    },
+    "CU": {
+      "label": "Kupfer",
+      "unit": "mg",
+      "min": 0.9,
+      "max": 7.5,
+      "minNote": "DGE 1,0 / NIH 0,9",
+      "maxNote": "EFSA 5 / NIH 10",
+      "note": "DGE führt zusätzlich einen Schätzbereich von 1–1,5 mg."
+    },
+    "MN": {
+      "label": "Mangan",
+      "unit": "mg",
+      "min": 2.2,
+      "max": 9.5,
+      "minNote": "DGE 2,0 / NIH 2,3",
+      "maxNote": "EFSA 8 / NIH 11",
+      "note": "DGE führt zusätzlich einen Schätzbereich von 2–5 mg."
+    },
+    "FD": {
+      "label": "Fluorid",
+      "unit": "mg",
+      "min": 4,
+      "max": 6.7,
+      "minNote": "DGE 3,5 / NIH 4",
+      "maxNote": "NIH 10 / EFSA 3,3",
+      "note": "EFSA bewertet 6,7 mg als Mittelwert; die sichere Zufuhr liegt niedriger."
+    },
+    "CR": {
+      "label": "Chrom",
+      "unit": "µg",
+      "min": 32.5,
+      "max": null,
+      "minNote": "DGE 30 / NIH 35",
+      "maxNote": "keine UL",
+      "note": "Keine belastbare Obergrenze."
+    },
+    "MO": {
+      "label": "Molybdän",
+      "unit": "µg",
+      "min": 47.5,
+      "max": 1300,
+      "minNote": "DGE 50 / NIH 45",
+      "maxNote": "NIH 2000 / EFSA 600",
+      "note": "Obergrenze für die Gesamtzufuhr."
+    },
+    "CLD": {
+      "label": "Chlorid",
+      "unit": "mg",
+      "min": 2300,
+      "max": null,
+      "minNote": "DGE 2300 / NIH 2300",
+      "maxNote": "keine UL",
+      "note": "Keine belastbare Obergrenze."
+    }
+  }
+}

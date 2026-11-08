@@ -214,6 +214,13 @@
                           <span class="text-grey">
                           × {{ entry.count }}
                         </span>
+
+                          <span
+                            v-if="entry.type === 'skill' && entry.weight != null"
+                            class="text-grey"
+                          >
+                            · {{ formatEntryWeight(entry) }} kg
+                          </span>
                         </q-item-label>
 
                         <q-item-label
@@ -1936,6 +1943,34 @@ function formatSkillTotal(entry) {
     (Number(entry.count) || 0)
 
   return total < 60 ? `${total} s` : formatDuration(total)
+}
+
+function formatWeight(value) {
+  const number = Number(value)
+
+  if (!Number.isFinite(number)) {
+    return ''
+  }
+
+  return number.toLocaleString('de-DE', {
+    maximumFractionDigits: 2
+  })
+}
+
+function formatEntryWeight(entry) {
+  if (!entry || entry.weight == null) {
+    return ''
+  }
+
+  const value = formatWeight(entry.weight)
+  const min = Number(entry.weightMin)
+  const max = Number(entry.weightMax)
+  const varied =
+    Number.isFinite(min) &&
+    Number.isFinite(max) &&
+    min !== max
+
+  return `${varied ? 'Ø ' : ''}${value}`
 }
 
 function getVideoInfo(entry) {

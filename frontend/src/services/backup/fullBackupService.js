@@ -37,6 +37,7 @@ import {
   CURRENT_SCHEMA_VERSION,
   migrate
 } from '@/migration/migrationService'
+import {pendingMergeStore} from '@/services/sync/pendingMerge'
 
 // Erkennungsmerkmale unserer Backup-Dateien.
 // "format" identifiziert die Datei generell als HGC-Vollbackup,
@@ -353,6 +354,10 @@ async function importFullBackup(file) {
       removedKeys.push(key)
     }
   }
+
+  // Ein Fullbackup-Import ist ein bewusster Neustart der lokalen Daten:
+  // ein evtl. alter "Merge unterbrochen"-Marker ist damit ungültig.
+  pendingMergeStore.clearAll()
 
   return {
     importedKeys: Object.keys(migratedStores),

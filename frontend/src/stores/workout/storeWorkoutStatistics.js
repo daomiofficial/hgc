@@ -325,6 +325,7 @@ export const useStoreWorkoutStatistics = defineStore(
      * @param {string} payload.category Kategorie
      * @param {number} payload.reps Wiederholungen (>= 1)
      * @param {number} payload.secondsPerRep Sekunden pro Wiederholung (>= 1)
+     * @param {number} [payload.weight] Gewicht in kg (optional)
      * @param {{treeId: string, nodeId: string}} payload.skillRef Herkunft
      * @returns {Object|null} Der betroffene Statistik-Eintrag
      */
@@ -334,6 +335,7 @@ export const useStoreWorkoutStatistics = defineStore(
         category,
         reps,
         secondsPerRep,
+        weight,
         skillRef
       } = payload
 
@@ -341,6 +343,14 @@ export const useStoreWorkoutStatistics = defineStore(
         1,
         Math.floor(Number(reps) || 0)
       )
+
+      const rawWeight = weight === '' || weight == null
+        ? null
+        : Number(weight)
+      const normalizedWeight = rawWeight != null && Number.isFinite(rawWeight)
+        ? Math.max(0, rawWeight)
+        : null
+      const hasWeight = normalizedWeight != null
 
       if (!skillRef?.nodeId) {
         return null
@@ -360,8 +370,55 @@ export const useStoreWorkoutStatistics = defineStore(
       )
 
       if (existingEntry) {
-        existingEntry.count =
-          (Number(existingEntry.count) || 0) + normalizedReps
+        const previousCount = Number(existingEntry.count) || 0
+        const hasExistingWeight =
+          existingEntry.weight != null &&
+          Number.isFinite(Number(existingEntry.weight))
+
+        // Gewicht als gewichtetes Mittel über die gewichteten Reps führen.
+        // Ohne neues Gewicht wird das bisherige Gewicht fortgeschrieben.
+        if (hasWeight || hasExistingWeight) {
+          const effectiveWeight = hasWeight
+            ? normalizedWeight
+            : Number(existingEntry.weight)
+          const previousWeightedCount = Number(existingEntry.weightedCount)
+          const weightedCount =
+            Number.isFinite(previousWeightedCount) &&
+            previousWeightedCount > 0
+              ? previousWeightedCount
+              : (hasExistingWeight ? previousCount : 0)
+          const previousWeightSum = Number(existingEntry.weightSum)
+          const weightSum = Number.isFinite(previousWeightSum)
+            ? previousWeightSum
+            : (hasExistingWeight ? effectiveWeight * previousCount : 0)
+          const nextWeightSum =
+            weightSum + effectiveWeight * normalizedReps
+          const nextWeightedCount = weightedCount + normalizedReps
+
+          existingEntry.weightSum = nextWeightSum
+          existingEntry.weightedCount = nextWeightedCount
+          existingEntry.weight = nextWeightSum / nextWeightedCount
+
+          if (hasWeight) {
+            const currentMin = Number(existingEntry.weightMin)
+            const currentMax = Number(existingEntry.weightMax)
+            const baseMin = Number.isFinite(currentMin)
+              ? currentMin
+              : (hasExistingWeight
+                ? Number(existingEntry.weight)
+                : normalizedWeight)
+            const baseMax = Number.isFinite(currentMax)
+              ? currentMax
+              : (hasExistingWeight
+                ? Number(existingEntry.weight)
+                : normalizedWeight)
+
+            existingEntry.weightMin = Math.min(baseMin, normalizedWeight)
+            existingEntry.weightMax = Math.max(baseMax, normalizedWeight)
+          }
+        }
+
+        existingEntry.count = previousCount + normalizedReps
 
         // Name darf der Nutzer beim Nachloggen anpassen; Kategorie und
         // Rep-Länge bleiben bewusst die des bestehenden Eintrags.
@@ -385,6 +442,15 @@ export const useStoreWorkoutStatistics = defineStore(
         category: category ?? null,
         duration: normalizedSecondsPerRep,
         count: normalizedReps,
+        ...(hasWeight
+          ? {
+            weight: normalizedWeight,
+            weightSum: normalizedWeight * normalizedReps,
+            weightedCount: normalizedReps,
+            weightMin: normalizedWeight,
+            weightMax: normalizedWeight
+          }
+          : {}),
         skillRef: {
           treeId: skillRef.treeId,
           nodeId: skillRef.nodeId

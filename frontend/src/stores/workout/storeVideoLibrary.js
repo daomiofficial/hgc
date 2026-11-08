@@ -24,6 +24,7 @@ import {
   DATA_VIDEO_LIBRARY_VERSION
 } from '@/data/workout/dataVideoLibrary'
 import {parseDuration} from '@/utils/timeUtils'
+import {extractYouTubeId} from '@/utils/youtube'
 import {
   loadDirectoryHandle,
   verifyDirectoryPermission,
@@ -45,6 +46,181 @@ const selectedDurationRangePreset = {
 const selectedCategoryPreset = 'ALL'
 const selectedSortOptionPreset = 'Category'
 const selectedSortDirectionPreset = 'desc'
+
+// endregion
+
+
+// region IDENTITY & REPAIR
+
+/**
+ * Stabile Identität eines Library-Eintrags.
+ *
+ * YouTube-Videos werden über ihre `youtubeId` identifiziert. Grund: Die
+ * `id` war früher die YouTube-ID und wurde mit Seed-Version 3 auf feste
+ * UUIDs umgestellt. Der Merge verglich aber nur `id` – dadurch wurden
+ * alle bestehenden Einträge beim nächsten Laden erneut als Seed
+ * angelegt (jedes Video doppelt/dreifach in der Library).
+ */
+function videoIdentity(video) {
+  const raw = String(video?.youtubeId ?? '').trim()
+  const youtubeId = extractYouTubeId(raw) || raw
+
+  if (youtubeId) {
+    return `yt:${youtubeId.toLowerCase()}`
+  }
+
+  const id = String(video?.id ?? '').trim()
+
+  return id ? `id:${id}` : ''
+}
+
+/**
+ * Tags zusammenführen: case-insensitiv, Reihenfolge und Schreibweise
+ * des Basis-Eintrags bleiben erhalten.
+ */
+function unionTags(...lists) {
+  const seen = new Set()
+  const result = []
+
+  for (const list of lists) {
+    for (const tag of Array.isArray(list) ? list : []) {
+      const label = String(tag ?? '').trim()
+
+      if (!label) {
+        continue
+      }
+
+      const key = label.toLowerCase()
+
+      if (seen.has(key)) {
+        continue
+      }
+
+      seen.add(key)
+      result.push(label)
+    }
+  }
+
+  return result
+}
+
+/**
+ * IDs zusammenführen (für `legacyIds`): alte IDs bleiben auflösbar,
+ * damit SkillTree-Referenzen auf einen entfernten Duplikat-Eintrag
+ * weiterhin auf das vorhandene Video zeigen.
+ */
+function unionIds(...values) {
+  const seen = new Set()
+  const result = []
+
+  for (const value of values) {
+    const items = Array.isArray(value) ? value : [value]
+
+    for (const item of items) {
+      const id = String(item ?? '').trim()
+
+      if (!id || seen.has(id)) {
+        continue
+      }
+
+      seen.add(id)
+      result.push(id)
+    }
+  }
+
+  return result
+}
+
+/**
+ * Vereinigt zwei Einträge desselben Videos. Der erste Eintrag bleibt
+ * die Basis (Reihenfolge, ID, Nutzerdaten); fehlende Felder, Tags und
+ * eine lokale Dateizuordnung werden aus dem Duplikat ergänzt.
+ */
+function mergeDuplicateVideos(base, duplicate) {
+  const merged = {...base}
+
+  merged.tags = unionTags(base.tags, duplicate.tags)
+
+  for (const field of ['name', 'originalTitle', 'youtubeId', 'description', 'duration', 'category', 'type']) {
+    const current = merged[field]
+
+    if ((current === undefined || current === null || current === '') && duplicate[field]) {
+      merged[field] = duplicate[field]
+    }
+  }
+
+  // Lokale Dateizuordnung: manuelle Zuordnung gewinnt, sonst die erste.
+  if (
+    duplicate.localFilePath &&
+    (
+      !merged.localFilePath ||
+      (merged.localFileMatchType !== 'manual' && duplicate.localFileMatchType === 'manual')
+    )
+  ) {
+    merged.localFilePath = duplicate.localFilePath
+    merged.localFileMatchType = duplicate.localFileMatchType ?? merged.localFileMatchType ?? null
+  }
+
+  if (!merged.createdAt || (duplicate.createdAt && duplicate.createdAt < merged.createdAt)) {
+    merged.createdAt = duplicate.createdAt
+  }
+
+  if (Number(duplicate.lastUsedAt) > Number(merged.lastUsedAt ?? 0)) {
+    merged.lastUsedAt = duplicate.lastUsedAt
+  }
+
+  const legacyIds = unionIds(merged.legacyIds, duplicate.legacyIds, duplicate.id)
+    .filter(id => id !== merged.id)
+
+  if (legacyIds.length) {
+    merged.legacyIds = legacyIds
+  }
+
+  return merged
+}
+
+/**
+ * Entfernt doppelte Videos (gleiche Identität) und repariert
+ * kollidierende IDs. Läuft bei jedem Laden; das Ergebnis wird direkt
+ * gespeichert. Kollidierende IDs entstehen z. B. durch doppelt
+ * vergebene Seed-IDs – die UI würde sonst immer nur den ersten
+ * Eintrag bearbeiten/löschen.
+ */
+function normalizeLibrary(list) {
+  const byIdentity = new Map()
+  const usedIds = new Set()
+  const result = []
+
+  for (const video of Array.isArray(list) ? list : []) {
+    if (!video || typeof video !== 'object') {
+      continue
+    }
+
+    const identity = videoIdentity(video)
+    const existingIndex = identity ? byIdentity.get(identity) : undefined
+
+    if (existingIndex !== undefined) {
+      result[existingIndex] = mergeDuplicateVideos(result[existingIndex], video)
+      continue
+    }
+
+    const entry = {...video}
+
+    if (!entry.id || usedIds.has(entry.id)) {
+      entry.id = crypto.randomUUID()
+    }
+
+    usedIds.add(entry.id)
+
+    if (identity) {
+      byIdentity.set(identity, result.length)
+    }
+
+    result.push(entry)
+  }
+
+  return result
+}
 
 // endregion
 
@@ -83,7 +259,7 @@ export const useStoreVideoLibrary = defineStore(
         // Backwards compatibility:
         // Previously localStorage contained only the video array.
         if (Array.isArray(state)) {
-          videos.value = state
+          videos.value = mergeSeedVideos(state)
           selectedType.value = [...selectedTypePreset]
           durationRange.value = { ...selectedDurationRangePreset }
           selectedCategory.value = selectedCategoryPreset
@@ -115,26 +291,9 @@ export const useStoreVideoLibrary = defineStore(
           }
         }
 
-        videos.value = state.videos ?? []
-
-        // Merge any new seed videos from dataVideoLibrary that are not yet in state
-        const existingIds = new Set(videos.value.map(v => v.id))
-        const missingSeedVideos = dataVideoLibrary
-          .filter(v => v.id && !existingIds.has(v.id))
-          .map(video => ({
-            ...video,
-            duration: parseDuration(video.duration),
-            id: video.id ?? crypto.randomUUID(),
-            tags: Array.isArray(video.tags) ? video.tags : [],
-            createdAt: Date.now(),
-            lastUsedAt: null,
-            localFilePath: null,
-            localFileMatchType: null
-          }))
-
-        if (missingSeedVideos.length > 0) {
-          videos.value.push(...missingSeedVideos)
-        }
+        // Seeds nach Identität (youtubeId) mergen und Duplikate aus
+        // früheren Seed-Versionen aufräumen.
+        videos.value = mergeSeedVideos(state.videos ?? [])
 
         // Neue Seed-Tags in bestehende Library-Einträge übernehmen.
         // Bestehende Tags und sonstige Nutzeränderungen bleiben erhalten.
@@ -202,6 +361,42 @@ export const useStoreVideoLibrary = defineStore(
     }
 
     /**
+     * Merged fehlende Seeds in eine Library-Liste und räumt Duplikate
+     * auf. Identität ist die youtubeId – nicht die `id`, die sich
+     * zwischen Seed-Versionen geändert hat.
+     */
+    function mergeSeedVideos(list) {
+      const videosList = Array.isArray(list) ? list : []
+      const existing = new Set(
+        videosList.map(videoIdentity).filter(Boolean)
+      )
+
+      const missingSeeds = []
+
+      for (const seed of dataVideoLibrary) {
+        const identity = videoIdentity(seed)
+
+        if (!identity || existing.has(identity)) {
+          continue
+        }
+
+        existing.add(identity)
+
+        missingSeeds.push({
+          ...seed,
+          duration: parseDuration(seed.duration),
+          tags: Array.isArray(seed.tags) ? seed.tags : [],
+          createdAt: Date.now(),
+          lastUsedAt: null,
+          localFilePath: null,
+          localFileMatchType: null
+        })
+      }
+
+      return normalizeLibrary([...videosList, ...missingSeeds])
+    }
+
+    /**
      * Übernimmt neue Tags aus den Seed-Daten in bereits vorhandene
      * Library-Einträge. Vorhandene Tags bleiben stehen; Seed-Tags werden
      * nur ergänzt, wenn sie noch nicht vorhanden sind.
@@ -211,14 +406,14 @@ export const useStoreVideoLibrary = defineStore(
      * entfernte Tags nicht bei jedem Laden wieder hinzugefügt.
      */
     function applySeedUpdates() {
-      const seedVideosById = new Map(
+      const seedVideosByIdentity = new Map(
         dataVideoLibrary
-          .filter(video => video.id)
-          .map(video => [video.id, video])
+          .map(video => [videoIdentity(video), video])
+          .filter(([identity]) => Boolean(identity))
       )
 
       videos.value = videos.value.map(video => {
-        const seedVideo = seedVideosById.get(video.id)
+        const seedVideo = seedVideosByIdentity.get(videoIdentity(video))
         const currentTags = Array.isArray(video.tags)
           ? video.tags
           : []
@@ -262,18 +457,7 @@ export const useStoreVideoLibrary = defineStore(
     }
 
     async function initializeSeedVideos() {
-      videos.value = dataVideoLibrary.map(
-        video => ({
-          ...video,
-          duration: parseDuration(video.duration),
-          id: video.id ?? crypto.randomUUID(), // use seed data static id prior to generating random id
-          tags: Array.isArray(video.tags) ? video.tags : [],
-          createdAt: Date.now(),
-          lastUsedAt: null,
-          localFilePath: null,
-          localFileMatchType: null
-        })
-      )
+      videos.value = mergeSeedVideos([])
 
       await saveStore()
     }
@@ -336,6 +520,19 @@ export const useStoreVideoLibrary = defineStore(
     // region VIDEOS
 
     function addVideo(video) {
+      // Schutz gegen Duplikate: gleiche youtubeId = gleiches Video.
+      const identity = videoIdentity(video)
+
+      if (identity) {
+        const existing = videos.value.find(
+          entry => videoIdentity(entry) === identity
+        )
+
+        if (existing) {
+          return existing
+        }
+      }
+
       videos.value.unshift({
         ...video,
         id: crypto.randomUUID(),

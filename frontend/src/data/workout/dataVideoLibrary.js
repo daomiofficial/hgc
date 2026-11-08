@@ -13,7 +13,7 @@
 //   'video'  = 15 min +
 
 // UPDATE VERSION WHEN SEED LIBRARY CHANGES -> for library migration into user library
-export const DATA_VIDEO_LIBRARY_VERSION = 5
+export const DATA_VIDEO_LIBRARY_VERSION = 6
 
 export const dataVideoLibrary = [
   // ----
@@ -566,7 +566,7 @@ export const dataVideoLibrary = [
     tags: []
   },
   { // TODO: actually "MARTIAL ARTS"
-    id: '4a1e5b91-6038-44e2-ba38-20e81632f276',
+    id: '5e7d2b41-9c3a-4f8e-b1d6-3a7c9f2e5b84',
     youtubeId: 'BoBuLx7icSI',
     duration: '1min',
     name: 'Shi Heng Yi - Shaolin Kung Fu Forms - Shi San Quan (Demonstration)',

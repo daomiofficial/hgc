@@ -15,7 +15,8 @@
         'skill-node--cover-layout': coverLayout,
         'skill-node--image-background': imageCover,
         'skill-node--transparent': transparentMode,
-        'skill-node--edit': editMode
+        'skill-node--edit': editMode,
+        'skill-node--expanded': expanded
       }
     ]"
     @click="handleClick"
@@ -622,6 +623,28 @@
         </q-menu>
       </q-btn>
     </div>
+
+    <!-- ANSICHT: NODE VERGRÖSSERN (unten rechts)
+         Gleiche Bubble wie das 3-Punkte-Menü, nur an der unteren Ecke.
+         Der Pfeil zeigt nach außen (vergrößern) bzw. nach innen
+         (verkleinern), wenn der Node bereits 2x ist. -->
+    <div
+      v-if="!data.embeddedTreeId && !imageEditing"
+      class="skill-node__zoom"
+      :class="{'skill-node__zoom--open': expanded}"
+      @pointerdown.stop
+    >
+      <q-btn
+        class="skill-node__menu-button toolbar-btn"
+        :icon="expanded ? 'mdi-arrow-top-left' : 'mdi-arrow-bottom-right'"
+        dense
+        flat
+        round
+        :aria-label="zoomLabel"
+        :title="zoomLabel"
+        @click.stop="toggleExpanded"
+      />
+    </div>
   </div>
 </template>
 
@@ -727,6 +750,18 @@ const imageFailed = ref(false)
 // ist, muss der 3-Punkte-Button sichtbar bleiben, auch wenn der Zeiger
 // den Node verlässt.
 const isMenuOpen = ref(false)
+
+// Temporäre Vergrößerung (2x) zum Betrachten des Node-Bildes. Rein lokal:
+// wird nicht gespeichert und beim Verlassen des Trees zurückgesetzt.
+const expanded = ref(false)
+
+const zoomLabel = computed(
+  () => (expanded.value ? 'Node verkleinern' : 'Node vergrößern')
+)
+
+function toggleExpanded() {
+  expanded.value = !expanded.value
+}
 
 // ─────────────────────────────────────────
 // BILD-POSITION (Cover / "Bild verschieben")
@@ -1565,28 +1600,23 @@ const stateLabel = computed(() => {
     filter: grayscale(1);
   }
 
-  // Eingeklappte Nodes sind die Zusammenfassung ihres Zweigs: Das
-  // Zähl-Badge und der Chevron würden von der State-Dämpfung sonst
-  // fast unsichtbar (Standard-Zustand eines frischen Trees = locked).
-  &--locked#{&}--collapsed,
-  &--available#{&}--collapsed {
-    opacity: 1;
-    filter: none;
-  }
+  // Eingeklappte Nodes erhalten KEINE Sonderbehandlung: Sie werden wie
+  // jeder andere inaktive Node gedämpft. Das Zähl-Badge erbt die
+  // State-Dämpfung und wird erst bei Hover/Auswahl voll sichtbar.
 
   // Offener Zweig: Die State-Dämpfung bleibt im Ruhezustand unverändert
   // (keine zusätzliche Fläche über dem Node). Beim Hover wird der Node
   // kurz voll sichtbar, damit der Einklapp-Chevron lesbar ist.
-  &--has-collapse#{&}--locked:not(.skill-node--collapsed):not(.skill-node--hover-preview-suppressed):hover,
-  &--has-collapse#{&}--available:not(.skill-node--collapsed):not(.skill-node--hover-preview-suppressed):hover {
+  &--has-collapse#{&}--locked:not(.skill-node--hover-preview-suppressed):hover,
+  &--has-collapse#{&}--available:not(.skill-node--hover-preview-suppressed):hover {
     opacity: 1;
     filter: none;
   }
 
   // Hover-Hervorhebung (Option, Default an): Jeder überfahrene Skill und
   // der im Detail-Panel geöffnete Skill werden voll sichtbar.
-  &--hover-highlight#{&}--locked:not(.skill-node--collapsed):not(.skill-node--hover-preview-suppressed):hover,
-  &--hover-highlight#{&}--available:not(.skill-node--collapsed):not(.skill-node--hover-preview-suppressed):hover,
+  &--hover-highlight#{&}--locked:not(.skill-node--hover-preview-suppressed):hover,
+  &--hover-highlight#{&}--available:not(.skill-node--hover-preview-suppressed):hover,
   &--hover-highlight#{&}--locked#{&}--detail-selected:not(.skill-node--hover-preview-suppressed),
   &--hover-highlight#{&}--available#{&}--detail-selected:not(.skill-node--hover-preview-suppressed) {
     opacity: 1;
@@ -2069,5 +2099,56 @@ body.body--dark .skill-node__menu-button {
   &:hover {
     background: rgba(48, 45, 60, 0.96);
   }
+}
+
+// ─────────────────────────────────────────
+// VERGRÖSSERN (Bubble unten rechts)
+// ─────────────────────────────────────────
+
+// Gleiches Design wie das Menü oben rechts, nur an der unteren Ecke.
+// Sichtbar bei Hover, Detailauswahl (Klick) oder solange 2x aktiv ist.
+.skill-node__zoom {
+  position: absolute;
+  right: -15px;
+  bottom: -15px;
+  z-index: 6;
+
+  opacity: 0;
+  pointer-events: none;
+
+  transition: opacity 0.15s ease;
+}
+
+.skill-node:hover .skill-node__zoom,
+.skill-node:focus-within .skill-node__zoom,
+.skill-node--detail-selected .skill-node__zoom,
+.skill-node--expanded .skill-node__zoom {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+// Touch-Geräte: kein Hover. Deshalb erst nach Klick (Detailauswahl) bzw.
+// im aufgeklappten Zustand zeigen – nicht dauerhaft auf allen Nodes.
+@media (hover: none) {
+  .skill-node--detail-selected .skill-node__zoom,
+  .skill-node--expanded .skill-node__zoom {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+// 2x nach unten rechts: Ursprung oben links, damit die Node an ihrer
+// Position bleibt und nur nach rechts/unten wächst. Das Bild wächst mit.
+.skill-node--expanded {
+  transform: scale(2);
+  transform-origin: top left;
+
+  z-index: 20;
+}
+
+// Der vergrößerte Node ragt über Nachbarn. Ohne diesen Vorrang würden
+// später gerenderte Nodes die Zoom-Bubble überdecken und Klicks abfangen.
+:global(.vue-flow__node:has(.skill-node--expanded)) {
+  z-index: 30 !important;
 }
 </style>

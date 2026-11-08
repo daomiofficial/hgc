@@ -110,6 +110,46 @@
           </q-btn>
         </div>
 
+        <!-- ACTIONS: 3-dot menu, only on devices with a mouse (hover) -->
+        <div
+          v-if="!isMobile"
+          class="quest-row-actions no-drag q-my-auto"
+          :class="{ 'quest-row-actions--open': menuOpen }"
+        >
+          <q-btn
+            flat round dense
+            class="toolbar-btn"
+            icon="more_vert"
+            @pointerdown.stop
+            @click.stop
+          >
+            <q-menu
+              anchor="bottom right"
+              self="top right"
+              @show="menuOpen = true"
+              @hide="menuOpen = false"
+            >
+              <q-list dense style="min-width: 160px">
+                <q-item clickable v-close-popup @click="$emit('edit', quest.id)">
+                  <q-item-section avatar>
+                    <q-icon name="edit" size="18px"/>
+                  </q-item-section>
+                  <q-item-section>{{ $t('label.edit') }}</q-item-section>
+                </q-item>
+
+                <q-item clickable v-close-popup @click="removeQuest">
+                  <q-item-section avatar>
+                    <q-icon name="delete" size="18px" color="negative"/>
+                  </q-item-section>
+                  <q-item-section class="text-negative">
+                    {{ $t('global.label.delete') }}
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-menu>
+          </q-btn>
+        </div>
+
       </div>
     </q-item>
 
@@ -143,7 +183,10 @@
 </template>
 
 <script setup>
+import {computed, ref} from 'vue'
 import {VueDraggable} from 'vue-draggable-plus'
+import {Platform, useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import {useRLGPagesStore} from '@/stores/RLG/page-store'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
@@ -176,14 +219,24 @@ const emit = defineEmits(['edit', 'remove'])
 
 const rlgPagesStore = useRLGPagesStore()
 const questStatisticsStore = useStoreQuestStatistics()
+const $q = useQuasar()
+const {t} = useI18n()
+
+// Auf Touch-Geräten gibt es kein Hover → kein 3-Punkte-Menü
+const isMobile = Platform.is.mobile
+
+// Menü offen halten, auch wenn die Maus die Zeile verlässt
+const menuOpen = ref(false)
 
 // Das Quest-Objekt gehört dem Page-Store. Haken, Werte und Drag werden
 // bewusst direkt am Objekt geändert (wie bisher im Modul).
-const quest = props.item
+// Wichtig: computed statt fester Referenz — sonst zeigt die Zeile nach einem
+// Ersetzen des Objekts (Edit-Dialog, Sync-Pull) weiter den alten Stand.
+const quest = computed(() => props.item)
 
 // Quests aus älteren Ständen haben noch kein children-Array
-if (!Array.isArray(quest.children)) {
-  quest.children = []
+if (!Array.isArray(quest.value.children)) {
+  quest.value.children = []
 }
 
 // endregion
@@ -195,14 +248,14 @@ if (!Array.isArray(quest.children)) {
  * @param isCheckbox if the checkbox was clicked, don't toggle (v-model does)
  */
 function onClick(isCheckbox = false) {
-  if (!quest.valueInputActive && !isCheckbox) {
-    quest.checked = !quest.checked
+  if (!quest.value.valueInputActive && !isCheckbox) {
+    quest.value.checked = !quest.value.checked
   }
 
-  if (quest.checked) {
-    questStatisticsStore.trackQuest(quest)
+  if (quest.value.checked) {
+    questStatisticsStore.trackQuest(quest.value)
   } else {
-    questStatisticsStore.untrackQuest(quest.id)
+    questStatisticsStore.untrackQuest(quest.value.id)
   }
 
   rlgPagesStore.saveStore()
@@ -214,24 +267,36 @@ function onClick(isCheckbox = false) {
  */
 function onContextMenu(event) {
   event.preventDefault()
-  emit('edit', quest.id)
+  emit('edit', quest.value.id)
 }
 
 /**
- * Ask the module to remove this quest (incl. its sub-quests)
+ * Ask the module to remove this quest incl. its sub-quests (with confirmation)
  */
 function removeQuest() {
-  emit('remove', quest.id)
+  const children = quest.value.children?.length ?? 0
+
+  $q.dialog({
+    title: t('global.label.delete'),
+    message: children > 0
+      ? t('RLGPage.quests.deleteWithChildren', {name: quest.value.name, count: children})
+      : t('RLGPage.quests.deleteConfirm', {name: quest.value.name}),
+    persistent: true,
+    cancel: {label: t('global.label.cancel'), flat: true},
+    ok: {label: t('global.label.delete'), color: 'negative', flat: true}
+  }).onOk(() => {
+    emit('remove', quest.value.id)
+  })
 }
 
 /**
  * Save after a drop and protect against a quest landing in its own child list
  */
 function onDragEnd() {
-  const index = quest.children.indexOf(quest)
+  const index = quest.value.children.indexOf(quest.value)
 
   if (index !== -1) {
-    quest.children.splice(index, 1)
+    quest.value.children.splice(index, 1)
   }
 
   rlgPagesStore.saveStore()
@@ -247,6 +312,20 @@ function onDragEnd() {
   position: relative;
   display: flex;
   flex-direction: column;
+}
+
+// 3-dot menu: only visible while its row is hovered (desktop/mouse only)
+.quest-row-actions {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.q-item:hover .quest-row-actions,
+.quest-row-actions:focus-within,
+.quest-row-actions--open {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 // Trailing drop areas only exist while dragging is enabled: without it a

@@ -28,7 +28,8 @@
         flat
         dense
         no-caps
-        label="Jetzt neu laden"
+        :label="syncActivity ? 'Sync läuft …' : 'Jetzt neu laden'"
+        :disable="syncActivity"
         @click="reload"
       />
     </template>
@@ -42,6 +43,7 @@ import {
   PWA_UPDATE_AVAILABLE_EVENT,
   activatePwaUpdate
 } from '@/services/pwaUpdate'
+import {syncActivity} from '@/services/sync/syncActivity'
 
 // region STATE
 
@@ -61,6 +63,12 @@ function dismiss() {
 }
 
 function reload() {
+  // Nie mitten in einem Sync/Merge neu laden – das Pending-Journal
+  // würde den Merge sonst als "unterbrochen" markieren.
+  if (syncActivity.value) {
+    return
+  }
+
   visible.value = false
   activatePwaUpdate()
 }

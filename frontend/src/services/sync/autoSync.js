@@ -43,6 +43,8 @@ import {storageService} from '@/services/storage/storageService'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {getSessionEmail, runSilentSync, SYNC_STORES} from '@/services/sync/syncService'
 import {realtimeSync} from '@/services/sync/realtimeSync'
+import {withSyncLock} from '@/services/sync/syncLock'
+import {syncActivity} from '@/services/sync/syncActivity'
 
 // Ruhezeit nach der letzten Änderung, bevor ein Lauf startet.
 // 2 s: wie in gängigen Cloud-Apps (kurz genug für "geht gleich hoch",
@@ -153,6 +155,7 @@ async function runOnce({keepalive = false, full = false} = {}) {
   // Sperre SOFORT setzen (vor jedem await), damit zwei fast gleichzeitige
   // Aufrufe sich nicht überholen – der zweite hängt sich als Nachlauf an.
   running = true
+  syncActivity.value = true
 
   // Puffer leeren. Ein Voll-Lauf ignoriert die gezielten Keys bewusst –
   // er deckt sie sowieso ab.
@@ -172,7 +175,10 @@ async function runOnce({keepalive = false, full = false} = {}) {
 
     emitState({started: true})
 
-    const result = await runSilentSync({keepalive, focusKeys, onlyKeys})
+    // Tabübergreifende Sperre: kein zweiter Tab darf parallel mergen.
+    const result = await withSyncLock(
+      () => runSilentSync({keepalive, focusKeys, onlyKeys})
+    )
 
     console.log('[AutoSync] Lauf fertig:', {
       focusKeys,
@@ -214,6 +220,8 @@ async function runOnce({keepalive = false, full = false} = {}) {
       queuedKeepalive = false
       queuedFull = false
       void runOnce({keepalive: keep, full: runFull})
+    } else {
+      syncActivity.value = false
     }
   }
 }

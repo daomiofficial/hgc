@@ -228,8 +228,8 @@
               <span class="micronutrient-refs micronutrient-refs--head">
                 <span
                   class="micronutrient-ref"
-                  :title="'Tagesbedarf DGE (' + DEFAULT_DGE_GROUP_LABEL + ')'"
-                >DGE</span>
+                  :title="'Kuratierter Min–Max-Bereich (DGE/EFSA/NIH/WHO, ' + DEFAULT_DGE_GROUP_LABEL + ')'"
+                >Bereich</span>
                 <span
                   class="micronutrient-ref"
                   title="Tagesbedarf EU (NRV, Erwachsene)"
@@ -238,9 +238,9 @@
             </div>
 
             <div class="micronutrients-reference-note">
-              DGE: {{ DEFAULT_DGE_GROUP_LABEL }} · EU: Erwachsene (NRV) ·
-              ~ = näherungsweise Zuordnung. Bei Bereichen: Prozent zur
-              Untergrenze, Farbe nach min–max.
+              Bereich: Min/Max-Ø aus DGE/EFSA/NIH/WHO
+              ({{ DEFAULT_DGE_GROUP_LABEL }}) · EU: NRV Erwachsene ·
+              Min = Unterversorgung, Max = Obergrenze.
             </div>
 
             <div class="micronutrients-reference-legend">
@@ -321,22 +321,6 @@
 
       <!-- FOOD SEARCH -->
       <q-card-section class="add-section">
-        <div class="add-section__header">
-          <div class="add-section__icon">
-            <q-icon name="mdi-plus-circle-outline" size="22px"/>
-          </div>
-
-          <div>
-            <div class="text-subtitle1 text-weight-medium">
-              Lebensmittel oder Rezept hinzufügen
-            </div>
-
-            <div class="text-caption add-section__subtitle">
-              Suchen, filtern und die Menge festlegen.
-            </div>
-          </div>
-        </div>
-
         <div class="add-panel">
           <div class="add-panel__content">
             <div class="add-panel__search row items-center no-wrap q-gutter-sm">
@@ -524,8 +508,8 @@
 
           <q-separator class="add-panel__divider"/>
 
-          <div class="add-panel__amount row q-col-gutter-sm items-center">
-            <div class="col-12 col-sm-6 col-md-5">
+          <div class="add-panel__amount row q-col-gutter-sm items-center justify-between">
+            <div class="col col-sm-6 col-md-5">
               <q-input
                 v-if="!weighedMode"
                 v-model.number="newGrams"
@@ -551,8 +535,6 @@
                 label="Menge (essbar)"
               />
             </div>
-
-            <q-space/>
 
             <div class="col-auto">
               <q-btn
@@ -643,18 +625,6 @@
               {{ formatNumber(recipeTotalGrams(selectedRecipe)) }} g gesamt.
               Die Menge skaliert alle Zutaten.
             </span>
-          </div>
-
-          <div
-            v-else
-            class="add-panel__hint"
-          >
-            <q-icon
-              name="mdi-information-outline"
-              size="14px"
-            />
-
-            <span>Nährwerte gelten pro 100 g essbarem Anteil.</span>
           </div>
 
           <div
@@ -2007,14 +1977,22 @@ function formatReferenceAmount(reference) {
   }
 
   if (reference.valueKind === 'number') {
-    return `${formatNumber(reference.value)} ${reference.unit}`
+    const prefix = reference.source === 'bounds' && reference.max === null
+      ? 'ab '
+      : ''
+
+    return `${prefix}${formatNumber(reference.value)} ${reference.unit}`
   }
 
   return '–'
 }
 
 function referenceTitle(reference, percent, statusLabel) {
-  const source = reference.source === 'dge' ? 'DGE' : 'EU'
+  const source = reference.source === 'eu'
+    ? 'EU'
+    : reference.source === 'bounds'
+      ? 'Bereich'
+      : 'DGE'
   const parts = [`${source}: ${reference.label}`]
 
   if (reference.target !== null) {
@@ -2028,6 +2006,18 @@ function referenceTitle(reference, percent, statusLabel) {
 
   if (reference.valueKind === 'range') {
     parts.push('Prozent bezieht sich auf die Untergrenze')
+  }
+
+  if (reference.minNote) {
+    parts.push(`Min: ${reference.minNote}`)
+  }
+
+  if (reference.maxNote) {
+    parts.push(`Max: ${reference.maxNote}`)
+  }
+
+  if (reference.note) {
+    parts.push(reference.note)
   }
 
   if (reference.approximate) {

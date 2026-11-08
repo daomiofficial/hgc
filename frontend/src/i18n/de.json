@@ -247,6 +247,8 @@
     "quests": {
       "title": "Tagebuch",
       "valueInputActive": "Mehrfach-Check aktivieren",
+      "deleteConfirm": "„{name}“ wird gelöscht.",
+      "deleteWithChildren": "„{name}“ und alle Unterquests ({count}) werden gelöscht.",
       "classification": {
         "difficultyLabel": "Schwierigkeit",
         "difficultyNone": "Keine",

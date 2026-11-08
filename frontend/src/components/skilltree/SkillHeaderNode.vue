@@ -6,6 +6,7 @@
       'skill-header-node--mastered': isMastered,
       'skill-header-node--collapsed': collapsed,
       'skill-header-node--has-collapse': canCollapse,
+      'skill-header-node--multiline': Boolean(data.multiline),
       'skill-header-node--edit': editMode
     }"
   >
@@ -282,6 +283,21 @@ function handleCollapseClick() {
     letter-spacing: 0.06em;
 
     white-space: nowrap;
+  }
+
+  // Mehrzeilig: Text bricht um und respektiert Zeilenumbrüche aus dem
+  // Edit-Feld. Die Pille wird zum abgerundeten Rechteck.
+  &--multiline {
+    max-width: 360px;
+    padding: 12px 20px;
+
+    border-radius: 18px;
+
+    .skill-header-node__bubble {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
   }
 
   &:hover {

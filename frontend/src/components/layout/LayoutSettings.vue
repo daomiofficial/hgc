@@ -836,6 +836,81 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+
+  <!-- ------------------------------------------------- -->
+  <!-- DIALOG: UNTERBROCHENER MERGE (V0.6+)              -->
+  <!-- ------------------------------------------------- -->
+  <q-dialog
+    v-model="showPendingMergeDialog"
+    persistent
+    @hide="pendingMergeContext = null"
+  >
+    <q-card style="min-width: 340px; max-width: 460px;">
+      <q-card-section>
+        <div class="text-h6">Merge unterbrochen</div>
+        <div
+          v-if="pendingMergeContext?.storeLabel"
+          class="text-caption text-grey-7"
+        >
+          Bereich: {{ pendingMergeContext.storeLabel }}
+        </div>
+      </q-card-section>
+
+      <q-separator/>
+
+      <q-card-section class="text-body2 q-gutter-xs">
+        <div>
+          Der letzte Merge wurde nicht abgeschlossen (z.B. durch einen
+          Reload mitten im Merge). Es wurde nichts automatisch
+          überschrieben.
+        </div>
+        <div class="text-caption text-grey-7">
+          Server-Zählstand:
+          {{ pendingMergeContext?.serverDoc?.revision ?? '–' }}
+        </div>
+      </q-card-section>
+
+      <q-card-actions vertical align="stretch">
+        <q-btn
+          flat
+          no-caps
+          align="left"
+          icon="cloud_download"
+          label="Serverstand laden"
+          :disable="pendingMergeBusy || !pendingMergeContext?.serverDoc"
+          @click="pendingMergeLoadServer"
+        />
+        <q-btn
+          flat
+          no-caps
+          align="left"
+          icon="cloud_upload"
+          label="Lokalen Stand hochladen"
+          :loading="pendingMergeBusy"
+          :disable="pendingMergeBusy || !pendingMergeContext?.localEntries"
+          @click="pendingMergeKeepLocal"
+        />
+        <q-btn
+          v-if="pendingMergeCanRetry"
+          flat
+          no-caps
+          align="left"
+          icon="merge_type"
+          label="Erneut zusammenführen"
+          :loading="pendingMergeBusy"
+          :disable="pendingMergeBusy"
+          @click="pendingMergeRetry"
+        />
+        <q-btn
+          flat
+          no-caps
+          align="left"
+          label="Später"
+          @click="showPendingMergeDialog = false"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup>
@@ -882,6 +957,9 @@ import {
 } from '@/services/sync/syncService'
 
 import {autoSync} from '@/services/sync/autoSync'
+import {pendingMergeStore} from '@/services/sync/pendingMerge'
+import {withSyncLock} from '@/services/sync/syncLock'
+import {syncActivity} from '@/services/sync/syncActivity'
 
 import ColorInputField from "@/components/general/ColorInputField.vue";
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
@@ -928,6 +1006,30 @@ const backupChoiceContext = ref(null)
 const showConflictDialog = ref(false)
 const conflictServer = ref(null)
 const conflictContext = ref(null)        // Sync-Eintrag zum Konfliktdialog
+
+// Unterbrochener Merge (V0.6+): Journal-Marker wurde beim Start/Reload
+// gefunden. Der Nutzer entscheidet, nichts wird still überschrieben.
+const showPendingMergeDialog = ref(false)
+const pendingMergeContext = ref(null)
+const pendingMergeBusy = ref(false)
+
+// "Erneut zusammenführen" ist nur sicher, wenn der Server-Zählstand
+// noch dem Stand VOR dem unterbrochenen Push entspricht.
+const pendingMergeCanRetry = computed(() => {
+  const ctx = pendingMergeContext.value
+  const pending = ctx?.pendingMerge
+  const server = ctx?.serverDoc
+
+  if (!pending || !server || !ctx?.localEntries) {
+    return false
+  }
+
+  if (pending.phase === 'pushed') {
+    return false
+  }
+
+  return server.revision === pending.serverRevisionBefore
+})
 
 // Auto-Sync (V0.5+): Schalter neben dem Sync-Knopf. Greift nur mit
 // Sitzung; ohne Anmeldung bleibt alles lokal (Quelle der Wahrheit).
@@ -1130,6 +1232,9 @@ async function reset(resetSettings = false, resetPage = false) {
         await storageService.remove(key)
       }
     }
+
+    // Ein Daten-Reset macht offene Merge-Marker ungültig.
+    pendingMergeStore.clearAll()
   }
 
 
@@ -1397,13 +1502,23 @@ async function refreshSyncStatus() {
       const info = await storageService.getSyncInfo(store.key)
       const revision = info?.lastSyncedRevision ?? null
       const summary = info?.lastSyncSummary ?? null
+      const pending = pendingMergeStore.get(store.key)
 
-      entries.push(makeSyncLogEntry(
-        store,
-        classifySyncSummary(summary),
-        revision,
-        formatPersistedSyncText(summary, revision)
-      ))
+      if (pending) {
+        entries.push(makeSyncLogEntry(
+          store,
+          'attention',
+          revision,
+          'Merge unterbrochen – bitte manuell prüfen'
+        ))
+      } else {
+        entries.push(makeSyncLogEntry(
+          store,
+          classifySyncSummary(summary),
+          revision,
+          formatPersistedSyncText(summary, revision)
+        ))
+      }
 
       if (info?.lastSyncedAt) {
         latest = Math.max(latest, info.lastSyncedAt)
@@ -1540,6 +1655,7 @@ function handleAutoSyncState(info) {
 
     const result = info.result ?? {}
     const failures = result.failures ?? []
+    const needsAttention = result.needsAttention ?? []
     const time = new Date().toLocaleTimeString('de-DE')
 
     // Kurzzeile: zeigt, DASS der Auto-Sync lebt und wann er zuletzt
@@ -1572,6 +1688,23 @@ function handleAutoSyncState(info) {
         caption: failures.map(failure => failure.label).join(', '),
         position: 'top',
         timeout: 5000,
+      })
+    }
+
+    if (needsAttention.length) {
+      // Bootstrap/Conflict/unterbrochener Merge: braucht eine
+      // Nutzerentscheidung. Der stille Lauf hat nichts überschrieben.
+      Notify.create({
+        group: 'auto-sync-attention',
+        type: 'warning',
+        message:
+          `Auto-Sync: ${needsAttention.length} Bereich(e) ` +
+          'brauchen eine Entscheidung',
+        caption:
+          `${needsAttention.join(', ')} – bitte manuell synchronisieren.`,
+        icon: 'sync_problem',
+        position: 'top',
+        timeout: 6000,
       })
     }
 
@@ -1656,34 +1789,38 @@ async function handleSyncRun() {
   if (syncBusy.value) return
 
   syncBusy.value = true
+  syncActivity.value = true
   syncLogLine.value = 'Manuell: läuft …'
 
   try {
     const run = createSyncRun()
 
-    for (const store of SYNC_STORES) {
-      try {
-        const result = await evaluateSync(store.key)
+    // Tabübergreifende Sperre: kein zweiter Tab darf parallel mergen.
+    await withSyncLock(async () => {
+      for (const store of SYNC_STORES) {
+        try {
+          const result = await evaluateSync(store.key)
 
-        await applySyncResult(run, store, result)
-      } catch (error) {
-        // Ein Bereich darf die übrigen nicht blockieren.
-        console.error(`[Sync] ${store.label} fehlgeschlagen:`, error)
+          await applySyncResult(run, store, result)
+        } catch (error) {
+          // Ein Bereich darf die übrigen nicht blockieren.
+          console.error(`[Sync] ${store.label} fehlgeschlagen:`, error)
 
-        run.errors.push({
-          label: store.label,
-          message: error?.message ?? String(error)
-        })
-        run.lines.push(`${store.label}: fehlgeschlagen`)
+          run.errors.push({
+            label: store.label,
+            message: error?.message ?? String(error)
+          })
+          run.lines.push(`${store.label}: fehlgeschlagen`)
 
-        upsertSyncLogEntry(makeSyncLogEntry(
-          store,
-          'error',
-          null,
-          'fehlgeschlagen'
-        ))
+          upsertSyncLogEntry(makeSyncLogEntry(
+            store,
+            'error',
+            null,
+            'fehlgeschlagen'
+          ))
+        }
       }
-    }
+    })
 
     finishSyncRun(run)
   } catch (error) {
@@ -1693,6 +1830,7 @@ async function handleSyncRun() {
       'Unbekannter Fehler beim Synchronisieren.'
     )
   } finally {
+    syncActivity.value = false
     syncBusy.value = false
   }
 }
@@ -1748,7 +1886,9 @@ async function applySyncResult(run, store, result) {
     }
 
     case 'push': {
-      const revision = await pushStore(store.key)
+      const revision = await pushStore(store.key, {
+        expectedRevision: result.server?.revision ?? 0
+      })
 
       run.any = true
       run.lines.push(`${store.label}: hochgeladen (Zählstand ${revision})`)
@@ -1762,7 +1902,9 @@ async function applySyncResult(run, store, result) {
     }
 
     case 'pull': {
-      await pullStore(store.key, result.server)
+      await pullStore(store.key, result.server, {
+        expectedLocalUpdatedAt: result.localUpdatedAt
+      })
 
       const revision = result.server.revision
 
@@ -1779,7 +1921,11 @@ async function applySyncResult(run, store, result) {
     }
 
     case 'merge': {
-      const mergeResult = await mergeAndPush(store.key, result.server)
+      const mergeResult = await mergeAndPush(
+        store.key,
+        result.server,
+        {expectedLocalUpdatedAt: result.localUpdatedAt}
+      )
 
       run.any = true
       run.merged.push({store, mergeResult})
@@ -1805,6 +1951,26 @@ async function applySyncResult(run, store, result) {
       ))
       break
     }
+
+    case 'pendingMerge':
+      run.any = true
+      run.manual++
+
+      pendingMergeContext.value = {
+        storeKey: store.key,
+        storeLabel: store.label,
+        serverDoc: result.server,
+        pendingMerge: result.pendingMerge,
+        localEntries: result.localEntries ?? 0
+      }
+      showPendingMergeDialog.value = true
+      upsertSyncLogEntry(makeSyncLogEntry(
+        store,
+        'attention',
+        result.server?.revision ?? null,
+        'Merge unterbrochen – bitte manuell prüfen'
+      ))
+      break
 
     case 'bootstrap':
       run.any = true
@@ -1990,6 +2156,7 @@ async function performServerReplace(storeKey, serverDoc, withBackup) {
   if (syncBusy.value) return
 
   syncBusy.value = true
+  syncActivity.value = true
 
   try {
     let filename = null
@@ -2038,6 +2205,7 @@ async function performServerReplace(storeKey, serverDoc, withBackup) {
       'Der Serverstand konnte nicht geladen werden.'
     )
   } finally {
+    syncActivity.value = false
     syncBusy.value = false
   }
 }
@@ -2052,6 +2220,7 @@ async function applyBootstrapLocal() {
   if (syncBusy.value || !bootstrapContext.value) return
 
   syncBusy.value = true
+  syncActivity.value = true
 
   try {
     const {storeKey, serverDoc} = bootstrapContext.value
@@ -2102,7 +2271,117 @@ async function applyBootstrapLocal() {
       'Der lokale Stand konnte nicht hochgeladen werden.'
     )
   } finally {
+    syncActivity.value = false
     syncBusy.value = false
+  }
+}
+
+/**
+ * Pending-Merge: Serverstand laden.
+ * Nutzt den vorhandenen Ersetzen-Weg inkl. Backup-Wahl.
+ */
+function pendingMergeLoadServer() {
+  const ctx = pendingMergeContext.value
+
+  if (!ctx?.serverDoc) {
+    return
+  }
+
+  showPendingMergeDialog.value = false
+
+  return requestServerReplace(ctx.storeKey, ctx.serverDoc)
+}
+
+/**
+ * Pending-Merge: lokalen Stand bewusst hochladen (überschreibt den
+ * Serverstand). Nur nach ausdrücklicher Bestätigung.
+ */
+async function pendingMergeKeepLocal() {
+  const ctx = pendingMergeContext.value
+
+  if (!ctx || !ctx.localEntries || pendingMergeBusy.value) {
+    return
+  }
+
+  pendingMergeBusy.value = true
+  syncActivity.value = true
+
+  try {
+    await withSyncLock(async () => {
+      await pushStore(ctx.storeKey, {
+        expectedRevision: ctx.serverDoc?.revision ?? 0
+      })
+      pendingMergeStore.clear(ctx.storeKey)
+    })
+
+    showPendingMergeDialog.value = false
+    await refreshSyncStatus()
+    void reloadRevisedStores([ctx.storeKey])
+
+    Notify.create({
+      type: 'positive',
+      message: 'Lokaler Stand hochgeladen',
+      caption: 'Der unterbrochene Merge wurde durch den lokalen Stand ersetzt.',
+      icon: 'cloud_upload',
+      position: 'top',
+      timeout: 5000,
+    })
+  } catch (error) {
+    showSyncError(
+      'Lokaler Stand konnte nicht hochgeladen werden',
+      error,
+      'Der unterbrochene Merge konnte nicht aufgelöst werden.'
+    )
+  } finally {
+    syncActivity.value = false
+    pendingMergeBusy.value = false
+  }
+}
+
+/**
+ * Pending-Merge: erneut zusammenführen. Nur wenn der Server-Zählstand
+ * noch dem Stand VOR dem unterbrochenen Push entspricht.
+ */
+async function pendingMergeRetry() {
+  const ctx = pendingMergeContext.value
+
+  if (
+    !ctx?.serverDoc ||
+    !pendingMergeCanRetry.value ||
+    pendingMergeBusy.value
+  ) {
+    return
+  }
+
+  pendingMergeBusy.value = true
+  syncActivity.value = true
+
+  try {
+    await withSyncLock(async () => {
+      await mergeAndPush(ctx.storeKey, ctx.serverDoc)
+    })
+
+    showPendingMergeDialog.value = false
+    await refreshSyncStatus()
+    void reloadRevisedStores([ctx.storeKey])
+
+    Notify.create({
+      type: 'positive',
+      message: 'Merge abgeschlossen',
+      caption: 'Der unterbrochene Merge wurde erneut ausgeführt.',
+      icon: 'merge_type',
+      position: 'top',
+      timeout: 5000,
+    })
+  } catch (error) {
+    showSyncError(
+      'Merge konnte nicht abgeschlossen werden',
+      error,
+      'Der unterbrochene Merge konnte nicht erneut ausgeführt werden.'
+    )
+  } finally {
+    syncActivity.value = false
+    pendingMergeBusy.value = false
   }
 }
 

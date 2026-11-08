@@ -780,10 +780,15 @@ const videoLibrary = computed(() => {
   }
   videos = sortedVideos
 
+  // Safety net: der Store räumt Duplikate bereits auf, hier wird
+  // zusätzlich über die youtubeId (stabile Video-Identität) entdoppelt.
   const uniqueVideos = []
   const seenKeys = new Set()
   for (const video of videos) {
-    const key = video.id || video.youtubeId || (video.name + (video.duration ?? '') + (video.category ?? ''))
+    const youtubeId = String(video.youtubeId ?? '').trim().toLowerCase()
+    const key = youtubeId
+      ? `yt:${youtubeId}`
+      : video.id || (video.name + (video.duration ?? '') + (video.category ?? ''))
     if (key && seenKeys.has(key)) {
       continue
     }

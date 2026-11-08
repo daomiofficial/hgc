@@ -40,6 +40,31 @@ notifications (timer module)
 > - [ ] Danach entscheiden: `design-test-current` behalten oder den kompletten Tree löschen.
 > - [ ] Temporären Seed `designTest` in `SkillTree.vue` und `src/data/skilltree/designTest.js` entfernen.
 
+## Architektur-Review Frontend (06.11.2026)
+> Analyse ohne Codeänderung. Reihenfolge = Aufwand/Nutzen.
+
+**Quick Wins (Bugfixes)**
+- [ ] `data/RLG/dataService.js`: `formatDate` auf `getLocalDateKey` umstellen (UTC-Bug) + `crypto.randomUUID` → `crypto.randomUUID()` (Z. 58, 251).
+- [ ] `NoteModule.vue`: Notes über `RichTextView`/`sanitizeRichText` rendern statt rohem `v-html`.
+- [ ] `RLGPage.vue` + `DailiesModule.vue`: `:deep()` in globalen Styles entfernen (wird nicht angewendet).
+- [ ] `WrapperCard.vue` + `QuestsModule.vue`: Resize-Listener mit Referenz speichern und in `onUnmounted` entfernen.
+- [ ] `SkillTree`/`storeVideoLibrary`: `loadStore()` nur speichern, wenn sich Daten wirklich geändert haben (Auto-Sync-Trigger).
+
+**Struktur**
+- [ ] Eine Tool-Registry statt drei Listen (`lifestyleTools`, `navigationLinks`, `OurProjectsData`).
+- [ ] `VideoListItem.vue` für Library/Builder/Skilltree; `createModule(type)` für Modul-Defaults zentralisieren.
+- [ ] `SkillTree.vue` splitten: Detail-Panel, Toolbar/Menüs, Layout/Composition, Clipboard.
+- [ ] `LayoutSettings.vue` in Appearance/Backup/Cloud-Sync splitten; `StatisticsPage` in drei Tab-Komponenten.
+- [ ] `VideoPlayer`: DOM-ID per `useId()` statt fixem `youtube-player`.
+
+**Aufräumen/Tooling**
+- [ ] Prettier als devDependency (oder `format`-Script entfernen), Test-Setup (Vitest) für Merge/Migration/Nutrition-Search.
+- [ ] Totholz entfernen: `pages/sorted_out`, `templates/VueTemplate.vue`, `InventoryModule`, `ChallengesModule`, `skilltree/nutritioning.js`, `acrobatics.js`, ungenutzte WAVs/Bilder, `services/api/statisticsApi.js`, `boot/axios.js`.
+- [ ] Share-ID validieren (`/^[a-z0-9-]+$/`) und Cloudflare-SPA-Fallback (`_redirects` oder Worker) prüfen.
+
+**Konto-Bereich (Konzept 04.11.2026, nicht umgesetzt)**
+- [ ] Eigene Settings-Sektion „Konto": E-Mail-, Passwort- und Anzeigename ändern + Freundesliste; Cloud-Sync behält nur Sync-Themen.
+
 # Roadmap
 > - [ ] Build "Video Library" Page  
 >> 06.09.2026
@@ -515,6 +540,20 @@ Rollout (jeweils ESLint+Build grün, Zwei-Geräte-Test):
 - [ ] Verifikation: frisches Gerät → Seeds erscheinen, keine Duplikate, Löschung bleibt,
       neuer Seed wird nach "Übernehmen" auf beiden Geräten sichtbar, Reset zerstört
       keine eigenen Einträge, ein kaputter Store blockiert die anderen nicht.
+
+V0.7b — Sync-Safety (CODE 06.11.2026)
+
+Auslöser: Auto-Sync hat nach einem Merge/Reload lokale Handydaten überschrieben.
+
+- [X] Merge-Journal `hgc-sync-pending-merge` (außerhalb der Registry): unterbrochener Merge wird erkannt; kein stiller zweiter Merge. Manueller Dialog: Serverstand laden / Lokalen Stand hochladen / Erneut zusammenführen.
+- [X] Local-Changed-Guard: Pull/Merge bricht ab, wenn sich der lokale Store während des Laufs geändert hat (`updatedAt`-Vergleich); es wird nichts überschrieben.
+- [X] Cross-Tab-Lock (Web Locks `hgc-sync-run`): nur ein Tab/Fenster synct gleichzeitig.
+- [X] Reload-Stopp: PWA-Update-Banner deaktiviert „Jetzt neu laden" während `syncActivity` läuft.
+- [X] Auth-Cache 30 s (memory-only, wird bei Auth-Events geleert, RLS bleibt Autorität).
+- [ ] Verifikation: Reload mitten im Merge → Pending-Dialog, kein Doppel-Merge; lokale Änderung während Pull → Pull bricht ab, Daten bleiben.
+- [ ] Edit-Lock für ungespeicherte In-Memory-Änderungen (Skilltree/RLG) — offen.
+- [ ] Account-Guard (`lastSyncedAccountId`) — Account-Wechsel darf nicht als Dreier-Merge laufen.
+- [ ] Server-History (letzte 10 Versionen pro Store) + 3-Punkte-UI im Protokoll — geplant.
 
 V0.7a — PWA-Update (CODE 30.10.2026)
 

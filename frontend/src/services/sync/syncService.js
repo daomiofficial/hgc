@@ -54,6 +54,7 @@ import {
   migrate
 } from '@/migration/migrationService'
 import {mergeStoreData, deepEqual} from '@/services/sync/mergeService'
+import {pendingMergeStore} from '@/services/sync/pendingMerge'
 
 // Stores des Syncs, in dieser Reihenfolge abgearbeitet. V0.4/V0.5
 // war nur der Pilot (Workout-Statistiken); V0.5.1 schließt den
@@ -304,6 +305,33 @@ function hasData(data) {
   }
 
   return true
+}
+
+/**
+ * Store-spezifische Leer-Prüfung für die Sync-Sicherheit.
+ * `hasData` ist bewusst grob. Stores, die strukturell immer Keys
+ * tragen (Skilltrees: `schemaVersion` + `trees`, Nutrition: `days`),
+ * brauchen eine tiefere Prüfung – sonst würde ein leerer Store als
+ * "hat Daten" gelten und könnte den Server überschreiben.
+ *
+ * @param {string} storeKey Eintrag aus STORAGE_KEYS
+ * @param {*} data Store-Daten
+ * @returns {boolean} true = fachlich leer
+ */
+function isEmptyStoreData(storeKey, data) {
+  if (!hasData(data)) {
+    return true
+  }
+
+  if (storeKey === STORAGE_KEYS.skilltrees) {
+    return !data?.trees || Object.keys(data.trees).length === 0
+  }
+
+  if (storeKey === STORAGE_KEYS.nutrition) {
+    return !data?.days || Object.keys(data.days).length === 0
+  }
+
+  return false
 }
 
 /**
@@ -648,10 +676,13 @@ async function fetchServerDoc(storeKey) {
  *                UI fragt explizit, welche Seite gilt
  * - 'conflict' : Fallback (keine Basis oder Server-Zählstand kleiner)
  *                → NICHTS anfassen, Klartext
+ * - 'pendingMerge': ein früherer Merge wurde unterbrochen (z.B. Reload)
+ *                → NICHT still erneut mergen, Nutzer entscheidet
  *
  * @param {string} storeKey Eintrag aus STORAGE_KEYS
  * @returns {Promise<{action: string, server?: Object|null,
- *   localEntries?: number, revision?: number}>}
+ *   localEntries?: number, revision?: number,
+ *   localUpdatedAt?: number|null, pendingMerge?: Object}>}
  */
 async function evaluateSync(storeKey = SYNC_STORE) {
   await assertAuthenticated()
@@ -670,11 +701,26 @@ async function evaluateSync(storeKey = SYNC_STORE) {
     : 0
 
   const lastSyncedRevision = info?.lastSyncedRevision ?? null
+  const localUpdatedAt = info?.updatedAt ?? null
 
   // Basis des Dreier-Merges (V0.5): der Inhalt, wie er beim letzten
   // Sync auf beiden Seiten identisch war. Fehlt sie (Upgrade-Fall),
   // gilt unten weiter die Zeitstempel-Logik von V0.4.
   const base = info?.lastSyncedData ?? null
+
+  // Ein unterbrochener Merge hat Vorrang vor allen normalen Aktionen.
+  // Sonst würde der nächste Lauf mit der alten Basis erneut mergen
+  // (doppelte Zähler / inkonsistente Stände).
+  const pendingMerge = pendingMergeStore.get(storeKey)
+
+  if (pendingMerge) {
+    return {
+      action: 'pendingMerge',
+      server,
+      localEntries,
+      pendingMerge
+    }
+  }
 
   // Serverfach noch komplett leer
   if (server === null) {
@@ -697,7 +743,7 @@ async function evaluateSync(storeKey = SYNC_STORE) {
   // Datenverlust).
   if (lastSyncedRevision === null) {
     if (localEntries === 0) {
-      return {action: 'pull', server, localEntries}
+      return {action: 'pull', server, localEntries, localUpdatedAt}
     }
 
     return {action: 'bootstrap', server, localEntries}
@@ -718,21 +764,30 @@ async function evaluateSync(storeKey = SYNC_STORE) {
         return {action: 'uptodate', server, revision: server.revision}
       }
 
+      // Lokal leer, Basis nicht-leer → eher korrupt/geleert als ein
+      // bewusster Push. Der Nutzer entscheidet (Konfliktdialog).
+      if (
+        isEmptyStoreData(storeKey, comparableLocal) &&
+        !isEmptyStoreData(storeKey, base)
+      ) {
+        return {action: 'conflict', server, localEntries, localUpdatedAt}
+      }
+
       return {action: 'push', server, localEntries}
     }
 
     // Server voraus
     if (deepEqual(comparableLocal, base)) {
-      return {action: 'pull', server, localEntries}
+      return {action: 'pull', server, localEntries, localUpdatedAt}
     }
 
     if (deepEqual(comparableLocal, server.payload.data)) {
       // Inhaltlich schon identisch (z.B. Phantom-Push vom anderen
       // Gerät) → nur Zählstand/Basis übernehmen, kein Upload.
-      return {action: 'pull', server, localEntries}
+      return {action: 'pull', server, localEntries, localUpdatedAt}
     }
 
-    return {action: 'merge', server, localEntries}
+    return {action: 'merge', server, localEntries, localUpdatedAt}
   }
 
   // --- V0.4-Fallback: noch keine Basis (Upgrade) → Zeitstempel ---
@@ -747,14 +802,36 @@ async function evaluateSync(storeKey = SYNC_STORE) {
       return {action: 'conflict', server, localEntries}
     }
 
-    return {action: 'pull', server, localEntries}
+    return {action: 'pull', server, localEntries, localUpdatedAt}
   }
 
   if (localChanged) {
+    if (
+      isEmptyStoreData(storeKey, localData) &&
+      !isEmptyStoreData(storeKey, base)
+    ) {
+      return {action: 'conflict', server, localEntries, localUpdatedAt}
+    }
+
     return {action: 'push', server, localEntries}
   }
 
   return {action: 'uptodate', server, revision: server.revision}
+}
+
+/**
+ * Fehler, wenn sich der lokale Store WÄHREND eines Pulls/Merges
+ * verändert hat. Dann darf der Serverstand nicht mehr lokal
+ * geschrieben werden – sonst gehen die neuen Änderungen verloren.
+ *
+ * @returns {Error}
+ */
+function localChangedDuringSyncError() {
+  return new Error(
+    'Der lokale Stand hat sich während des Synchronisierens ' +
+    'geändert. Es wurde nichts überschrieben – bitte erneut ' +
+    'synchronisieren.'
+  )
 }
 
 /**
@@ -781,6 +858,19 @@ async function pushStore(
   // Gerätespezifische Felder (z.B. fullscreen) bleiben lokal.
   const data = withoutOmittedFields(storeKey, localData ?? {})
 
+  // NIEMALS einen leeren Stand über eine nicht-leere Basis hochladen.
+  // Das ist der gefährlichste Datenverlust-Pfad (z.B. korrupter Store).
+  if (
+    isEmptyStoreData(storeKey, data) &&
+    !isEmptyStoreData(storeKey, info?.lastSyncedData)
+  ) {
+    throw new Error(
+      'Der lokale Stand ist leer, aber die letzte Sync-Basis nicht. ' +
+      'Es wird nichts hochgeladen – bitte zuerst den Serverstand laden ' +
+      'oder ein Backup prüfen.'
+    )
+  }
+
   const newRevision = await rpcPush(storeKey, data, {
     expectedRevision: expectedRevision ?? info?.lastSyncedRevision ?? 0,
     keepalive
@@ -796,6 +886,9 @@ async function pushStore(
     lastSyncSummary: `Hochgeladen (Zählstand ${newRevision})`
   })
 
+  // Ein bewusster Push löst einen evtl. offenen Merge-Marker auf.
+  pendingMergeStore.clear(storeKey)
+
   return newRevision
 }
 
@@ -809,10 +902,26 @@ async function pushStore(
  *
  * @param {string} storeKey Eintrag aus STORAGE_KEYS
  * @param {Object} serverDoc Zeile von fetchServerDoc/evaluateSync
+ * @param {{expectedLocalUpdatedAt?: number|null}} [options]
+ *   Erwarteter lokaler Speicher-Stempel aus evaluateSync. Hat sich der
+ *   lokale Store seitdem geändert, wird NICHTS überschrieben.
  * @returns {Promise<number>} Der übernommene Zählstand
  */
-async function pullStore(storeKey = SYNC_STORE, serverDoc) {
+async function pullStore(
+  storeKey = SYNC_STORE,
+  serverDoc,
+  {expectedLocalUpdatedAt = null} = {}
+) {
   await assertAuthenticated()
+
+  const info = await storageService.getSyncInfo(storeKey)
+
+  if (
+    expectedLocalUpdatedAt !== null &&
+    (info?.updatedAt ?? null) !== expectedLocalUpdatedAt
+  ) {
+    throw localChangedDuringSyncError()
+  }
 
   const serverData = migrateServerPayload(serverDoc.payload, storeKey)
 
@@ -821,6 +930,17 @@ async function pullStore(storeKey = SYNC_STORE, serverDoc) {
   // Server und dürfen hier nicht verloren gehen.
   const localData = await storageService.load(storeKey)
   const data = keepOmittedFields(storeKey, serverData, localData)
+
+  // Kurz vor dem Schreiben erneut prüfen: in der Zwischenzeit kann
+  // der Nutzer lokal gespeichert haben (z.B. während des Server-Fetch).
+  const currentInfo = await storageService.getSyncInfo(storeKey)
+
+  if (
+    expectedLocalUpdatedAt !== null &&
+    (currentInfo?.updatedAt ?? null) !== expectedLocalUpdatedAt
+  ) {
+    throw localChangedDuringSyncError()
+  }
 
   // lastSyncedData wird zur Basis des nächsten Dreier-Merges. Sie muss
   // serverförmig sein (ohne gerätespezifische Felder), sonst würde der
@@ -832,22 +952,29 @@ async function pullStore(storeKey = SYNC_STORE, serverDoc) {
     lastSyncSummary: `Runtergeladen (Zählstand ${serverDoc.revision})`
   })
 
+  // Ein bewusster Pull löst einen evtl. offenen Merge-Marker auf.
+  pendingMergeStore.clear(storeKey)
+
   return serverDoc.revision
 }
 
 /**
  * V0.5: Dreier-Merge von Basis, lokalem Stand und Serverstand.
- * Reihenfolge bewusst "erst Server, dann lokal": erst wenn der
- * Upload per Revisions-Guard geklappt hat, wird lokal gespeichert –
- * ein Abbruch dazwischen führt beim nächsten Sync einfach nochmal
- * denselben Merge (konvergiert), es entsteht nie eine leere Basis.
+ * Reihenfolge bewusst "erst Server, dann lokal": der Server-Push ist
+ * der Commit des Merges. Ein Reload/Fehler dazwischen wird über das
+ * Pending-Journal erkannt – der nächste Lauf mergt NICHT still mit
+ * der alten Basis (sonst doppelte Zähler), sondern fragt den Nutzer.
  *
  * @param {string} storeKey Eintrag aus STORAGE_KEYS
  * @param {Object} serverDoc Zeile von fetchServerDoc/evaluateSync
  * @returns {Promise<{revision: number, report: Object,
  *   adopted: boolean, localChanged: boolean}>}
  */
-async function mergeAndPush(storeKey = SYNC_STORE, serverDoc) {
+async function mergeAndPush(
+  storeKey = SYNC_STORE,
+  serverDoc,
+  {expectedLocalUpdatedAt = null} = {}
+) {
   await assertAuthenticated()
 
   const info = await storageService.getSyncInfo(storeKey)
@@ -858,6 +985,13 @@ async function mergeAndPush(storeKey = SYNC_STORE, serverDoc) {
       'Es gibt noch keine Vergleichsbasis – ohne Basis wird nicht ' +
       'zusammengeführt. Bitte zuerst einmalig synchronisieren.'
     )
+  }
+
+  if (
+    expectedLocalUpdatedAt !== null &&
+    (info?.updatedAt ?? null) !== expectedLocalUpdatedAt
+  ) {
+    throw localChangedDuringSyncError()
   }
 
   const localData = await storageService.load(storeKey)
@@ -880,6 +1014,15 @@ async function mergeAndPush(storeKey = SYNC_STORE, serverDoc) {
 
   const localChanged = !deepEqual(merged, localData ?? {})
 
+  // Während der Merge-Berechnung kann der Nutzer lokal gespeichert
+  // haben. Dann ist der Merge-Ergebnisstand veraltet → nichts pushen
+  // und nichts lokal überschreiben.
+  const beforeSaveInfo = await storageService.getSyncInfo(storeKey)
+
+  if ((beforeSaveInfo?.updatedAt ?? null) !== (info?.updatedAt ?? null)) {
+    throw localChangedDuringSyncError()
+  }
+
   // Fall 1: inhaltlich identisch mit dem Server → nur Zählstand
   // und Basis übernehmen, kein Upload (verhindert sinnlose
   // Revisions-Sprünge).
@@ -890,6 +1033,8 @@ async function mergeAndPush(storeKey = SYNC_STORE, serverDoc) {
       lastSyncedData: withoutOmittedFields(storeKey, merged),
       lastSyncSummary: `Inhalte identisch (Zählstand ${serverDoc.revision})`
     })
+
+    pendingMergeStore.clear(storeKey)
 
     return {
       revision: serverDoc.revision,
@@ -902,9 +1047,36 @@ async function mergeAndPush(storeKey = SYNC_STORE, serverDoc) {
   // Fall 2: hochladen (Guard gegen parallele Änderungen), dann lokal.
   const upload = withoutOmittedFields(storeKey, merged)
 
+  // Merge-Journal: Ab hier kann ein Reload den lokalen Save verhindern.
+  // Der Marker verhindert, dass der nächste Lauf still mit der alten
+  // Basis erneut mergt (doppelte Zähler).
+  const pendingBase = {
+    startedAt: Date.now(),
+    serverRevisionBefore: serverDoc.revision,
+    phase: 'before-push'
+  }
+
+  pendingMergeStore.set(storeKey, pendingBase)
+
   const newRevision = await rpcPush(storeKey, upload, {
     expectedRevision: serverDoc.revision
   })
+
+  pendingMergeStore.set(storeKey, {
+    ...pendingBase,
+    phase: 'pushed',
+    newRevision
+  })
+
+  // Nach dem Push kann der Nutzer lokal gespeichert haben. Dann NICHT
+  // den Merge über den neuen lokalen Stand schreiben – der Server hat
+  // das Merge-Ergebnis, die lokale Änderung bleibt erhalten. Der
+  // Pending-Marker erzwingt beim nächsten Lauf eine Entscheidung.
+  const afterPushInfo = await storageService.getSyncInfo(storeKey)
+
+  if ((afterPushInfo?.updatedAt ?? null) !== (info?.updatedAt ?? null)) {
+    throw localChangedDuringSyncError()
+  }
 
   await storageService.save(storeKey, merged, {
     lastSyncedAt: Date.now(),
@@ -912,6 +1084,8 @@ async function mergeAndPush(storeKey = SYNC_STORE, serverDoc) {
     lastSyncedData: upload,
     lastSyncSummary: buildMergeSummary(report, newRevision)
   })
+
+  pendingMergeStore.clear(storeKey)
 
   return {
     revision: newRevision,
@@ -1011,7 +1185,7 @@ function makeSyncEntry(store, action, revision, text) {
  *   revised: boolean, revisedKeys: string[], any: boolean}>}
  *   lines = Klartext je Bereich; entries = strukturierte Log-Zeilen
  *   (Richtung + Zählstand, für das Live-Protokoll in den Settings);
- *   needsAttention = Bereiche mit Erst-Sync/Konflikt;
+ *   needsAttention = Bereiche mit Erst-Sync/Konflikt/unterbrochenem Merge;
  *   failures = Bereiche, die in diesem Lauf mit einem Fehler
  *   abgebrochen sind (die übrigen laufen weiter);
  *   revised = lokal wurde etwas geändert (Pull/Merge mit localChanged);
@@ -1086,7 +1260,10 @@ async function runSilentSync({
       }
 
       case 'push': {
-        const revision = await pushStore(store.key, {keepalive})
+        const revision = await pushStore(store.key, {
+          keepalive,
+          expectedRevision: evaluation.server?.revision ?? 0
+        })
 
         result.any = true
         result.lines.push(
@@ -1102,7 +1279,9 @@ async function runSilentSync({
       }
 
       case 'pull': {
-        await pullStore(store.key, evaluation.server)
+        await pullStore(store.key, evaluation.server, {
+          expectedLocalUpdatedAt: evaluation.localUpdatedAt
+        })
 
         const revision = evaluation.server.revision
 
@@ -1120,7 +1299,11 @@ async function runSilentSync({
       }
 
       case 'merge': {
-        const mergeResult = await mergeAndPush(store.key, evaluation.server)
+        const mergeResult = await mergeAndPush(
+          store.key,
+          evaluation.server,
+          {expectedLocalUpdatedAt: evaluation.localUpdatedAt}
+        )
 
         result.any = true
         result.merged.push({
@@ -1148,6 +1331,22 @@ async function runSilentSync({
             ? `Inhalte identisch · Zählstand ${mergeResult.revision}`
             : `zusammengeführt & hochgeladen · Zählstand ` +
               `${mergeResult.revision}`
+        ))
+        break
+      }
+
+      case 'pendingMerge': {
+        // Ein früherer Merge wurde unterbrochen → nicht still erneut
+        // mergen, der Nutzer entscheidet manuell.
+        result.needsAttention.push(store.label)
+        result.lines.push(
+          `${store.label}: Merge unterbrochen – bitte manuell prüfen`
+        )
+        result.entries.push(makeSyncEntry(
+          store,
+          'attention',
+          evaluation.server?.revision ?? null,
+          'Merge unterbrochen – bitte manuell prüfen'
         ))
         break
       }

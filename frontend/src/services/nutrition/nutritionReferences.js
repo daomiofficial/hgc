@@ -30,8 +30,10 @@ import {catalogCache} from './catalogCache.js'
 
 const DGE_URL = '/data/nutrition-reference-dge.json'
 const EU_URL = '/data/nutrition-reference-eu-nrv.json'
+const BOUNDS_URL = '/data/nutrition-reference-bounds.json'
 const DGE_CACHE_KEY = 'reference-dge'
 const EU_CACHE_KEY = 'reference-eu'
+const BOUNDS_CACHE_KEY = 'reference-bounds'
 
 export const DEFAULT_DGE_GROUP_ID = 'adult-25-51-years-male'
 export const DEFAULT_DGE_GROUP_LABEL = 'Männer 25–51'
@@ -50,8 +52,10 @@ const CODE_ALIASES = Object.freeze({
 
 let dgePromise = null
 let euPromise = null
+let boundsPromise = null
 let dgeData = null
 let euData = null
+let boundsData = null
 
 const referenceCache = new Map()
 
@@ -68,14 +72,18 @@ const referenceCache = new Map()
 export async function loadMicronutrientReferences (
   dgeGroupId = DEFAULT_DGE_GROUP_ID
 ) {
-  const [dge, eu] = await Promise.all([loadDge(), loadEu()])
+  const [dge, eu, bounds] = await Promise.all([
+    loadDge(),
+    loadEu(),
+    loadBounds()
+  ])
   const cacheKey = dgeGroupId
 
   if (referenceCache.has(cacheKey)) {
     return referenceCache.get(cacheKey)
   }
 
-  const references = buildReferenceIndex(dge, eu, dgeGroupId)
+  const references = buildReferenceIndex(dge, eu, dgeGroupId, bounds)
   referenceCache.set(cacheKey, references)
 
   return references
@@ -88,9 +96,15 @@ export async function loadMicronutrientReferences (
  * @param {object} dge
  * @param {object} eu
  * @param {string} dgeGroupId
- * @returns {{dgeGroup: object|null, dgeByCode: Map<string, object>, euByCode: Map<string, object>}}
+ * @param {object|null} [bounds]
+ * @returns {{dgeGroup: object|null, dgeByCode: Map<string, object>, euByCode: Map<string, object>, boundsByCode: Map<string, object>}}
  */
-export function buildReferenceIndex (dge, eu, dgeGroupId = DEFAULT_DGE_GROUP_ID) {
+export function buildReferenceIndex (
+  dge,
+  eu,
+  dgeGroupId = DEFAULT_DGE_GROUP_ID,
+  bounds = null
+) {
   const group = (dge?.populationGroups ?? []).find(
     entry => entry.id === dgeGroupId
   ) ?? null
@@ -145,7 +159,11 @@ export function buildReferenceIndex (dge, eu, dgeGroupId = DEFAULT_DGE_GROUP_ID)
     }
   }
 
-  return {dgeGroup: group, dgeByCode, euByCode}
+  const boundsByCode = new Map(
+    Object.entries(bounds?.bounds ?? {})
+  )
+
+  return {dgeGroup: group, dgeByCode, euByCode, boundsByCode}
 }
 
 /**
@@ -187,7 +205,45 @@ export function getReferencePair (references, code) {
     }
   }
 
+  const bound = references.boundsByCode?.get(code)
+
+  if (bound) {
+    dge = applyBoundsReference(dge, bound)
+  }
+
   return {dge, eu}
+}
+
+/**
+ * Ersetzt den DGE-Einzelwert durch den kuratierten Min-/Max-Bereich.
+ * `unitFactor` bleibt vom DGE-Eintrag erhalten, damit der BLS-Wert in
+ * derselben Einheit ankommt wie die Grenzen.
+ *
+ * @param {object|null} reference
+ * @param {object} bound
+ * @returns {object}
+ */
+function applyBoundsReference (reference, bound) {
+  const hasMax = Number.isFinite(bound.max)
+  const min = Number.isFinite(bound.min) ? bound.min : null
+
+  return {
+    ...(reference ?? {}),
+    source: 'bounds',
+    label: bound.label ?? reference?.label ?? '',
+    match: 'curated',
+    approximate: false,
+    valueKind: hasMax ? 'range' : 'number',
+    min,
+    max: hasMax ? bound.max : null,
+    value: hasMax ? null : min,
+    target: min,
+    unit: bound.unit ?? reference?.unit ?? '',
+    unitFactor: reference?.unitFactor ?? 1,
+    note: bound.note ?? null,
+    minNote: bound.minNote ?? null,
+    maxNote: bound.maxNote ?? null
+  }
 }
 
 /**
@@ -248,6 +304,14 @@ export function getReferenceStatusKey (reference, current) {
     return 'on'
   }
 
+  if (isLowerBoundReference(reference)) {
+    if (current < reference.min) {
+      return current / reference.min < 0.5 ? 'very-low' : 'low'
+    }
+
+    return 'on'
+  }
+
   if (!Number.isFinite(reference.target) || reference.target <= 0) {
     return 'none'
   }
@@ -283,6 +347,19 @@ function isRangeReference (reference) {
     Number.isFinite(reference.max) &&
     reference.min > 0 &&
     reference.max > reference.min
+}
+
+/**
+ * Untergrenze ohne belastbare Obergrenze: Ab erreichtem Minimum ist der
+ * Status grün, darüber gibt es keine „zu viel“-Warnung.
+ *
+ * @param {object} reference
+ * @returns {boolean}
+ */
+function isLowerBoundReference (reference) {
+  return Number.isFinite(reference.min) &&
+    reference.min > 0 &&
+    !Number.isFinite(reference.max)
 }
 
 /**
@@ -468,6 +545,26 @@ async function loadEu () {
   euData = await euPromise
 
   return euData
+}
+
+/**
+ * Kuratierte Min-/Max-Bereiche. Sie sind bewusst eine eigene Datei und
+ * überschreiben nur die DGE-Spalte; die EU-NRV bleibt unverändert.
+ *
+ * @returns {Promise<object>}
+ */
+async function loadBounds () {
+  if (boundsData !== null) {
+    return boundsData
+  }
+
+  if (boundsPromise === null) {
+    boundsPromise = loadWithCache(BOUNDS_URL, BOUNDS_CACHE_KEY)
+  }
+
+  boundsData = await boundsPromise
+
+  return boundsData
 }
 
 /**

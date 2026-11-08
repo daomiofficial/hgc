@@ -36,7 +36,7 @@
 
       <!-- Button: Add New Quest -->
       <q-btn flat round class="toolbar-btn" :dense="rlgSettingsStore.settings.modulesDense" icon="add"
-             @click="addQuest">
+             @click="addQuest()">
         <q-tooltip :delay="500">{{ $t('RLGPage.quest.create') }}</q-tooltip>
       </q-btn>
 
@@ -53,6 +53,16 @@
         style="border-width: 3px; border-style: dashed; border-radius: 0.2em;"
         :style="'border-color: ' + borderColor + ';'"
       >
+        <!-- Button: Add New Quest (top of list → new quest is inserted on top) -->
+        <q-btn
+          v-if="enableDrag"
+          class="full-width q-pa-none toolbar-btn quest-add-btn"
+          dense flat label="+"
+          @click="addQuest('top')"
+        >
+          <q-tooltip :delay="500">{{ $t('RLGPage.quest.create') }}</q-tooltip>
+        </q-btn>
+
         <!-- Quests -->
         <VueDraggable
           v-model="quests"
@@ -77,8 +87,13 @@
           />
         </VueDraggable>
 
-        <!-- Button: Add New Quest -->
-        <q-btn class="full-width q-pa-none toolbar-btn" dense flat label="+" @click="addQuest">
+        <!-- Button: Add New Quest (bottom of list → new quest is appended) -->
+        <q-btn
+          v-if="enableDrag"
+          class="full-width q-pa-none toolbar-btn quest-add-btn"
+          dense flat label="+"
+          @click="addQuest()"
+        >
           <q-tooltip :delay="500">{{ $t('RLGPage.quest.create') }}</q-tooltip>
         </q-btn>
       </div>
@@ -211,6 +226,9 @@ const enableDrag = ref(false)
 const borderColor = ref('')
 const windowWidth = ref(window.innerWidth)
 
+// Wohin eine neue Quest beim Speichern gesetzt wird ('top' | 'bottom')
+const addPosition = ref('bottom')
+
 const modelData = computed(() => {
   return rlgPagesStore.moduleLayout
   .find(entry => entry.id === props.id)
@@ -291,9 +309,11 @@ watch(() => storeConfig.settings.colorPrimary, () => {
 
 /**
  * Add quest to quest log
+ * @param position 'top' = insert at the beginning of the list, otherwise append
  */
-function addQuest() {
+function addQuest(position = 'bottom') {
   resetQuestMask()
+  addPosition.value = position
   openDialog.editQuest = true
 }
 
@@ -316,9 +336,12 @@ function editQuest(id) {
  */
 function saveQuest() {
   const quest = copyObject(questData.value)
+  const position = addPosition.value
 
   if (replaceQuest(quests.value, quest)) {
     rlgPagesStore.saveStore()
+  } else if (position === 'top') {
+    quests.value = [quest, ...quests.value]
   } else {
     quests.value = [...quests.value, quest]
   }
@@ -351,6 +374,7 @@ function deleteAllQuests() {
  */
 function resetQuestMask() {
   questData.value = getNewQuest()
+  addPosition.value = 'bottom'
 
   // Setting: neue Quests mit neutraler Schwierigkeit starten ("Normal")
   if (rlgSettingsStore.settings.questsStartWithNeutralDifficulty) {
@@ -414,3 +438,12 @@ function removeQuestFromTree(list, id) {
 
 // endregion
 </script>
+
+<style lang="scss">
+// Kompakter "+"-Button über und unter der Liste.
+// Quasar setzt für .q-btn--dense min-height: 2em (≈28px).
+.quest-add-btn.q-btn--dense {
+  min-height: 24px;
+  line-height: 1.4;
+}
+</style>

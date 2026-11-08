@@ -247,6 +247,8 @@
     "quests": {
       "title": "Quests",
       "valueInputActive": "Enable multi-check",
+      "deleteConfirm": "“{name}” will be deleted.",
+      "deleteWithChildren": "“{name}” and all sub-quests ({count}) will be deleted.",
       "classification": {
         "difficultyLabel": "Difficulty",
         "difficultyNone": "None",

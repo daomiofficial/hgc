@@ -236,7 +236,7 @@
                   icon="mdi-download-outline"
                   label="Export"
                   class="skill-tree-menu__io-btn toolbar-btn"
-                  @click="exportActiveSkillTree"
+                  @click="openExportDialog"
                 >
                   <q-tooltip>Aktuellen Skilltree als JSON speichern</q-tooltip>
                 </q-btn>
@@ -1323,11 +1323,67 @@
           {{ selectedNode.data.icon }}
         </div>
 
-        <div class="skill-detail-panel__title">
-          {{ selectedNode.data.title }}
-        </div>
+        <div class="skill-detail-panel__heading">
+          <div class="skill-detail-panel__title">
+            {{ selectedNode.data.title }}
+          </div>
 
-        <q-space/>
+          <div
+            v-if="!isHeaderNode && !detailEditMode"
+            class="skill-detail-panel__meta"
+          >
+            <span class="skill-detail-panel__rarity-chip">
+              <q-icon
+                name="mdi-diamond-stone"
+                size="11px"
+              />
+              {{ rarityLabel }}
+            </span>
+
+            <span
+              class="skill-detail-panel__state-chip"
+              :class="`skill-detail-panel__state-chip--${selectedNode.data.state}`"
+              :title="stateLabel"
+            >
+              <span class="skill-detail-panel__state-dot"/>
+
+              {{ stateLabel }}
+
+              <q-btn
+                v-if="!selectedNodeIsEmbedded &&
+                  (selectedNode.data.state === 'available' ||
+                    selectedNode.data.state === 'active')"
+                class="skill-detail-panel__state-action"
+                :icon="selectedNode.data.state === 'active'
+                  ? 'remove'
+                  : 'add'"
+                dense
+                flat
+                round
+                size="14px"
+                :aria-label="stateActionTooltip"
+                :title="stateActionTooltip"
+                :disable="selectedNode.data.state === 'active' &&
+                  !canDeactivateSkill(selectedNode.id)"
+                @click.stop="toggleSkill(selectedNode.id)"
+              >
+                <q-tooltip>{{ stateActionTooltip }}</q-tooltip>
+              </q-btn>
+
+              <q-icon
+                v-else-if="selectedNode.data.state === 'locked'"
+                name="lock"
+                size="11px"
+              />
+
+              <q-icon
+                v-else-if="selectedNode.data.state === 'mastered'"
+                name="star"
+                size="11px"
+              />
+            </span>
+          </div>
+        </div>
 
         <q-btn
           v-if="isEditMode && !selectedNodeIsEmbedded"
@@ -1343,6 +1399,11 @@
           @click="detailEditMode = !detailEditMode"
         />
       </div>
+
+      <q-separator
+        inset
+        class="skill-detail-panel__mobile-separator"
+      />
 
       <!-- INHALTE -->
       <div class="skill-detail-panel__scroll">
@@ -1365,10 +1426,28 @@
           >
             <label>Titel</label>
 
+            <textarea
+              v-if="selectedNode.data.multiline"
+              rows="2"
+              class="skill-detail-panel__title-textarea"
+              :value="selectedNode.data.title"
+              @input="updateSkill('title', $event.target.value)"
+            />
+
             <input
+              v-else
               :value="selectedNode.data.title"
               type="text"
               @input="updateSkill('title', $event.target.value)"
+            />
+
+            <q-checkbox
+              dense
+              size="sm"
+              class="skill-detail-panel__multiline-checkbox"
+              :model-value="Boolean(selectedNode.data.multiline)"
+              label="Mehrzeilig"
+              @update:model-value="updateSkill('multiline', $event)"
             />
           </div>
 
@@ -1387,13 +1466,27 @@
             collapsible
           />
 
-          <!-- RARITY -->
-          <div class="skill-detail-panel__field">
-            <label>Rarity</label>
+          <!-- PERSÖNLICHE NOTIZ -->
+          <div
+            v-if="hasRichTextContent(selectedNode.data.personalNote)"
+            class="skill-detail-panel__personal-note"
+          >
+            <div class="skill-detail-panel__note-head">
+              <span class="skill-detail-panel__note-label">
+                Persönliche Notiz
+              </span>
 
-            <div class="skill-detail-panel__rarity">
-              {{ rarityLabel }}
+              <span class="skill-detail-panel__note-badge">
+                {{ selectedNode.data.personalNoteOrigin === 'imported'
+                  ? 'Kommentar des Erstellers'
+                  : 'Privat' }}
+              </span>
             </div>
+
+            <RichTextView
+              :model-value="selectedNode.data.personalNote"
+              collapsible
+            />
           </div>
 
           <!-- MASTERY -->
@@ -1479,76 +1572,6 @@
             </div>
           </div>
 
-          <!-- STATUS -->
-          <div class="skill-detail-panel__field">
-            <label>Status</label>
-
-            <div class="skill-detail-panel__status">
-              {{ stateLabel }}
-            </div>
-          </div>
-
-          <!-- SKILL ACTION -->
-          <div
-            v-if="!selectedNodeIsEmbedded"
-            class="skill-detail-panel__skill-action"
-          >
-
-            <!-- AVAILABLE → ACTIVATE -->
-            <q-btn
-              v-if="selectedNode.data.state === 'available'"
-              class="skill-detail-panel__skill-action-button"
-              label="Skill aktivieren"
-              icon="add_circle"
-              no-caps
-              unelevated
-              @click="toggleSkill(selectedNode.id)"
-            />
-
-            <!-- ACTIVE → DEACTIVATE -->
-            <q-btn
-              v-else-if="selectedNode.data.state === 'active'"
-              class="skill-detail-panel__skill-action-button"
-              label="Skill deaktivieren"
-              icon="remove_circle"
-              no-caps
-              unelevated
-              :disable="!canDeactivateSkill(selectedNode.id)"
-              @click="toggleSkill(selectedNode.id)"
-            />
-
-            <!-- LOCKED -->
-            <div
-              v-else-if="selectedNode.data.state === 'locked'"
-              class="skill-detail-panel__skill-action-info"
-            >
-              <q-icon
-                name="lock"
-                size="18px"
-              />
-
-              <span>
-                Dieser Skill ist noch gesperrt.
-              </span>
-            </div>
-
-            <!-- MASTERED -->
-            <div
-              v-else-if="selectedNode.data.state === 'mastered'"
-              class="skill-detail-panel__skill-action-info"
-            >
-              <q-icon
-                name="star"
-                size="18px"
-              />
-
-              <span>
-                Skill gemeistert
-              </span>
-            </div>
-
-          </div>
-
           <!-- TRAINING -->
           <div
             v-if="!selectedNodeIsEmbedded"
@@ -1586,6 +1609,9 @@
 
               <div class="skill-detail-panel__training-meta">
                 {{ todaySkillEntry.duration }} s/Rep
+                <span v-if="todaySkillEntry.weight != null">
+                  · {{ formatEntryWeight(todaySkillEntry) }} kg
+                </span>
                 <span v-if="todaySkillEntry.category">
                   · {{ todaySkillEntry.category }}
                 </span>
@@ -1638,6 +1664,19 @@
                   />
 
                   <q-input
+                    v-model="trackSkillForm.weight"
+                    label="Gewicht (optional)"
+                    type="number"
+                    suffix="kg"
+                    dense
+                    outlined
+                    :min="0"
+                    :max="2000"
+                    step="0.5"
+                    class="skill-track-menu__field"
+                  />
+
+                  <q-input
                     v-model="trackSkillForm.secondsPerRep"
                     label="Länge pro Rep (Sekunden)"
                     type="number"
@@ -1671,6 +1710,9 @@
                       {{ trackSkillReps }} ×
                       {{ trackSkillForm.secondsPerRep }} s =
                       {{ formatTrainingDuration(trackSkillTotalSeconds) }}
+                      <span v-if="trackSkillWeight != null">
+                        · {{ formatWeight(trackSkillWeight) }} kg
+                      </span>
                     </template>
 
                     <span
@@ -1857,6 +1899,23 @@
               :model-value="selectedNode.data.description || ''"
               placeholder="Kurze Beschreibung …"
               @update:model-value="updateSkill('description', $event)"
+            />
+          </div>
+
+          <!-- PERSÖNLICHE NOTIZ -->
+          <div class="skill-detail-panel__field skill-detail-panel__note-edit">
+            <label>Persönliche Notiz</label>
+
+            <div class="skill-detail-panel__hint">
+              Nur für dich – wird standardmäßig nicht exportiert.
+              Für Meinung und Erfahrung; die Beschreibung bleibt neutral
+              und faktisch.
+            </div>
+
+            <RichTextInput
+              :model-value="selectedNode.data.personalNote || ''"
+              placeholder="Eigene Meinung, Erfahrung, Vorbehalte …"
+              @update:model-value="updateSkill('personalNote', $event)"
             />
           </div>
 
@@ -2271,6 +2330,63 @@
           {{ pendingLayoutMode === 'strict'
             ? 'Nur Voraussetzungen bilden die Hierarchie. Empfohlen, Möglichkeit und Verwandt werden nur gezeichnet.'
             : 'Kompakt: alle Verbindungstypen beeinflussen die Anordnung.' }}
+        </div>
+      </div>
+    </ConfirmDialog>
+
+    <!-- EXPORT OPTIONS -->
+    <ConfirmDialog
+      :visible="showExportDialog"
+      @update:visible="showExportDialog = false"
+      @onCloseEvent="showExportDialog = false"
+      @onOkEvent="confirmExport"
+    >
+      <div class="q-pa-md" style="max-width: 400px">
+        <div class="text-subtitle1 text-weight-bold q-mb-sm">
+          Skilltree exportieren
+        </div>
+
+        <div class="q-mb-md">
+          Wähle, welche persönlichen Daten in der JSON-Datei landen.
+          Die Beschreibung bleibt immer enthalten.
+        </div>
+
+        <q-checkbox
+          v-model="exportOptions.personalNotes"
+          dense
+          label="Persönliche Notizen"
+          class="skill-export-option"
+        />
+
+        <div class="skill-export-option__hint">
+          Enthält subjektive Meinungen und Erfahrungen.
+        </div>
+
+        <q-checkbox
+          v-model="exportOptions.mastery"
+          dense
+          label="Mastery-Level"
+          class="skill-export-option"
+        />
+
+        <div class="skill-export-option__hint">
+          Persönlicher Fortschritt (0–1000).
+        </div>
+
+        <q-checkbox
+          v-model="exportOptions.state"
+          dense
+          label="Aktivierungsstatus"
+          class="skill-export-option"
+        />
+
+        <div class="skill-export-option__hint">
+          Ob ein Skill aktiv, verfügbar, gesperrt oder gemeistert ist.
+        </div>
+
+        <div class="text-caption q-mt-md" style="opacity: 0.65">
+          Für geteilte Trees: Beschreibung neutral und faktisch halten,
+          persönliche Einordnungen in die Notiz schreiben.
         </div>
       </div>
     </ConfirmDialog>
@@ -2709,6 +2825,12 @@ function isCustomSkillTree(id) {
 
 const showLayoutConfirm = ref(false)
 const pendingLayoutMode = ref('compact')
+const showExportDialog = ref(false)
+const exportOptions = ref({
+  personalNotes: false,
+  mastery: true,
+  state: true
+})
 const showDeleteSkillConfirm = ref(false)
 const nodeToDelete = ref(null)
 
@@ -2947,6 +3069,7 @@ const showTrackSkill = ref(false)
 const trackSkillForm = ref({
   title: '',
   reps: '',
+  weight: '',
   secondsPerRep: 5,
   category: ''
 })
@@ -2990,6 +3113,12 @@ const trackSkillReps = computed(
   () => Number(trackSkillForm.value.reps)
 )
 
+const trackSkillWeight = computed(() => {
+  const raw = String(trackSkillForm.value.weight ?? '').trim()
+
+  return raw === '' ? null : Number(raw)
+})
+
 const trackSkillTotalSeconds = computed(
   () =>
     (trackSkillReps.value || 0) *
@@ -2999,11 +3128,16 @@ const trackSkillTotalSeconds = computed(
 const trackSkillValid = computed(() => {
   const reps = trackSkillReps.value
   const secondsPerRep = Number(trackSkillForm.value.secondsPerRep)
+  const weight = trackSkillWeight.value
+  const weightValid =
+    weight === null ||
+    (Number.isFinite(weight) && weight >= 0 && weight <= 2000)
 
   return (
     Number.isInteger(reps) && reps >= 1 && reps <= 999 &&
     Number.isInteger(secondsPerRep) &&
     secondsPerRep >= 1 && secondsPerRep <= 60 &&
+    weightValid &&
     Boolean(trackSkillForm.value.category)
   )
 })
@@ -3371,6 +3505,22 @@ const stateLabel = computed(() => {
   }
 
   return labels[selectedNode.value?.data.state] || ''
+})
+
+const stateActionTooltip = computed(() => {
+  const node = selectedNode.value
+
+  if (!node) {
+    return ''
+  }
+
+  if (node.data.state === 'active') {
+    return canDeactivateSkill(node.id)
+      ? 'Skill deaktivieren'
+      : 'Skill kann nicht deaktiviert werden, solange andere Skills davon abhängen.'
+  }
+
+  return 'Skill aktivieren'
 })
 
 // Bei einem Design-Wechsel kurzzeitig ALLE Nodes rendern, damit auch die
@@ -5211,10 +5361,19 @@ function createSkillTree() {
  * Exportiert den aktuell geöffneten Skilltree als JSON-Datei.
  * Quelle ist bewusst der In-Memory-Stand (nodes/edges), damit auch die
  * letzte Änderung enthalten ist, die noch nicht gespeichert wurde.
+ *
+ * Persönliche Daten (Notizen, Mastery, Aktivierungsstatus) werden nur
+ * aufgenommen, wenn die jeweilige Export-Option aktiv ist.
  */
-function exportActiveSkillTree() {
+function exportActiveSkillTree(options = {}) {
   const id = activeSkillTreeId.value
   const meta = allSkillTrees.value[id]
+
+  const resolvedOptions = {
+    personalNotes: Boolean(options.personalNotes),
+    mastery: options.mastery !== false,
+    state: options.state !== false
+  }
 
   if (!id || !meta) {
     Notify.create({
@@ -5222,7 +5381,7 @@ function exportActiveSkillTree() {
       message: 'Kein Skilltree geöffnet.'
     })
 
-    return
+    return false
   }
 
   const storedState = skillTreeStore.getSkillTree(id)
@@ -5241,16 +5400,39 @@ function exportActiveSkillTree() {
       message: 'Für diesen Skilltree ist kein Stand vorhanden.'
     })
 
-    return
+    return false
   }
+
+  const exportedNodes = (treeState.nodes ?? []).map(node => {
+    const data = {...(node.data ?? {})}
+
+    if (!resolvedOptions.personalNotes) {
+      delete data.personalNote
+      delete data.personalNoteOrigin
+    }
+
+    if (!resolvedOptions.mastery) {
+      delete data.mastery
+    }
+
+    if (!resolvedOptions.state) {
+      delete data.state
+    }
+
+    return {
+      ...node,
+      data
+    }
+  })
 
   const payload = {
     format: 'hgc-skilltree',
-    formatVersion: 1,
+    formatVersion: 2,
     id,
     title: meta.title,
     version: treeState.version ?? 1,
-    nodes: treeState.nodes ?? [],
+    exportOptions: resolvedOptions,
+    nodes: exportedNodes,
     edges: treeState.edges ?? []
   }
 
@@ -5274,6 +5456,24 @@ function exportActiveSkillTree() {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 
   showTreeMenu.value = false
+
+  return true
+}
+
+function openExportDialog() {
+  exportOptions.value = {
+    personalNotes: false,
+    mastery: true,
+    state: true
+  }
+  showTreeMenu.value = false
+  showExportDialog.value = true
+}
+
+function confirmExport() {
+  if (exportActiveSkillTree(exportOptions.value)) {
+    showExportDialog.value = false
+  }
 }
 
 function triggerSkillTreeImport() {
@@ -5373,6 +5573,8 @@ function importSkillTree(payload, fileName = '') {
         state: 'available',
         content: [],
         ...(node.data ?? {}),
+        // Mitgelieferte Notizen stammen vom Ersteller, nicht vom Importeur.
+        personalNoteOrigin: node.data?.personalNote ? 'imported' : undefined,
         id: newId
       }
     })
@@ -5677,6 +5879,7 @@ function addHeaderNode() {
       title: 'Neuer Header',
       description: '',
       state: 'available',
+      multiline: false,
       content: []
     }
   }
@@ -5702,7 +5905,7 @@ function addSkill() {
     id,
     title: 'Neuer Skill',
     icon: '✨',
-    description: 'Beschreibung des neuen Skills.',
+    description: '',
     rarity: 'common',
     mastery: 0,
     state: 'available',
@@ -6010,12 +6213,19 @@ function updateSkill(property, value) {
       return node
     }
 
+    const nextData = {
+      ...node.data,
+      [property]: value
+    }
+
+    // Eine bearbeitete importierte Notiz wird zur eigenen Notiz.
+    if (property === 'personalNote' && value) {
+      nextData.personalNoteOrigin = 'own'
+    }
+
     return {
       ...node,
-      data: {
-        ...node.data,
-        [property]: value
-      }
+      data: nextData
     }
   })
 
@@ -6028,6 +6238,15 @@ function updateSkill(property, value) {
   selectedNode.value = nodes.value.find(
     node => node.id === selectedId
   )
+
+  // Header-Größe hängt am Titel (ein-/mehrzeilig): Handles und Kanten
+  // nach dem nächsten Render neu messen.
+  if (
+    selectedNode.value?.type === 'header' &&
+    ['title', 'multiline'].includes(property)
+  ) {
+    nextTick(() => updateNodeInternals())
+  }
 }
 
 /**
@@ -6932,6 +7151,9 @@ function prepareTrackSkill() {
   trackSkillForm.value = {
     title: entry?.name ?? selectedNode.value.data.title ?? '',
     reps: '',
+    weight: entry?.weight != null
+      ? Math.round(Number(entry.weight) * 100) / 100
+      : '',
     // Bestehender Tageseintrag gibt Kategorie und Rep-Länge vor, damit
     // die Zeitrechnung des Eintrags eindeutig bleibt.
     secondsPerRep: entry?.duration ?? 5,
@@ -6948,15 +7170,20 @@ function submitTrackSkill() {
   }
 
   const reps = trackSkillReps.value
+  const weight = trackSkillWeight.value
   const secondsPerRep = Number(trackSkillForm.value.secondsPerRep)
   const category = trackSkillForm.value.category
   const title =
     trackSkillForm.value.title.trim() || selectedNode.value.data.title
+  const weightLabel = weight != null
+    ? ` @ ${formatWeight(weight)} kg`
+    : ''
 
   workoutStatisticsStore.trackSkill({
     name: title,
     category,
     reps,
+    weight,
     secondsPerRep,
     skillRef: {
       treeId: loadedTreeId.value,
@@ -6971,7 +7198,7 @@ function submitTrackSkill() {
   Notify.create({
     type: 'positive',
     message:
-      `${title}: ${reps} Reps getrackt ` +
+      `${title}: ${reps} Reps${weightLabel} getrackt ` +
       `(${formatTrainingDuration(trackSkillTotalSeconds.value)}).`
   })
 }
@@ -6998,6 +7225,54 @@ function formatTrainingDuration(seconds) {
   return `${minutes}:${String(rest).padStart(2, '0')}`
 }
 
+function formatWeight(value) {
+  const number = Number(value)
+
+  if (!Number.isFinite(number)) {
+    return ''
+  }
+
+  return number.toLocaleString('de-DE', {
+    maximumFractionDigits: 2
+  })
+}
+
+function formatEntryWeight(entry) {
+  if (!entry || entry.weight == null) {
+    return ''
+  }
+
+  const value = formatWeight(entry.weight)
+  const min = Number(entry.weightMin)
+  const max = Number(entry.weightMax)
+  const varied =
+    Number.isFinite(min) &&
+    Number.isFinite(max) &&
+    min !== max
+
+  return `${varied ? 'Ø ' : ''}${value}`
+}
+
+/**
+ * Rich-Text gilt nur als vorhanden, wenn sichtbarer Inhalt übrig bleibt.
+ * Leere Absätze, <br> oder einzelne Leerzeichen sollen keinen Block zeigen.
+ */
+function hasRichTextContent(value) {
+  const html = String(value ?? '')
+
+  if (!html.trim()) {
+    return false
+  }
+
+  const container = document.createElement('div')
+  container.innerHTML = html
+
+  return (
+    container.textContent.trim().length > 0 ||
+    Boolean(container.querySelector('img, video, audio, iframe, table'))
+  )
+}
+
 // endregion SKILL TRACKING
 
 function resolveSkillVideo(idOrBlock) {
@@ -7017,6 +7292,15 @@ function resolveSkillVideo(idOrBlock) {
   let libraryVideo = videoLibraryStore.videos.find(
     video => video.id === videoKey
   )
+
+  // 1b. Alte IDs zusammengeführter Duplikate (Dedupe im Library-Store)
+  if (!libraryVideo) {
+    libraryVideo = videoLibraryStore.videos.find(
+      video =>
+        Array.isArray(video.legacyIds) &&
+        video.legacyIds.includes(videoKey)
+    )
+  }
 
   // 2. Fallback: Suche in statischer dataVideoLibrary
   if (!libraryVideo) {
@@ -8368,6 +8652,158 @@ body.body--dark .skill-detail-panel {
   gap: 12px;
 }
 
+.skill-detail-panel__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.skill-detail-panel__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  margin-top: 5px;
+}
+
+.skill-detail-panel__rarity-chip,
+.skill-detail-panel__state-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  height: 20px;
+  padding: 0 7px;
+
+  border-radius: 999px;
+
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.skill-detail-panel__rarity-chip {
+  // Rarity-Text behält immer seine Rarity-Farbe – auch bei "mastered",
+  // wo Rahmen/Glow des Panels auf Gold wechseln.
+  color: var(--skill-detail-rarity-label-color, var(--skill-detail-rarity-color));
+
+  border: 1px solid currentColor;
+  background: transparent;
+
+  text-shadow: var(--skill-detail-rarity-label-glow, var(--skill-detail-glow));
+}
+
+.skill-detail-panel__state-chip {
+  color: var(--skill-detail-state-color, #64748b);
+
+  border: 1px solid currentColor;
+  background: var(--skill-detail-state-bg, rgba(100, 116, 139, 0.12));
+
+  &--available {
+    --skill-detail-state-color: #0369a1;
+    --skill-detail-state-bg: rgba(3, 105, 161, 0.1);
+  }
+
+  &--active {
+    --skill-detail-state-color: #0f766e;
+    --skill-detail-state-bg: rgba(15, 118, 110, 0.1);
+  }
+
+  &--locked {
+    --skill-detail-state-color: #64748b;
+    --skill-detail-state-bg: rgba(100, 116, 139, 0.12);
+  }
+
+  &--mastered {
+    --skill-detail-state-color: #b45309;
+    --skill-detail-state-bg: rgba(180, 83, 9, 0.1);
+  }
+}
+
+body.body--dark .skill-detail-panel__state-chip {
+  &--available {
+    --skill-detail-state-color: #7dd3fc;
+    --skill-detail-state-bg: rgba(125, 211, 252, 0.12);
+  }
+
+  &--active {
+    --skill-detail-state-color: #5eead4;
+    --skill-detail-state-bg: rgba(94, 234, 212, 0.12);
+  }
+
+  &--locked {
+    --skill-detail-state-color: #94a3b8;
+    --skill-detail-state-bg: rgba(148, 163, 184, 0.12);
+  }
+
+  &--mastered {
+    --skill-detail-state-color: #f6c453;
+    --skill-detail-state-bg: rgba(246, 196, 83, 0.12);
+  }
+}
+
+.skill-detail-panel__state-dot {
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background: currentColor;
+}
+
+.skill-detail-panel__state-action {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+
+  // Ring aussen buendig mit dem Chip-Border: 20 px Durchmesser, rechts
+  // bis an die Aussenkante des Chips gezogen.
+  margin: 0 -8px 0 0;
+
+  color: inherit;
+
+  // Der Ring sitzt jetzt am Rand der Click-Area (Button-Box), nicht mehr
+  // eingebettet im Icon. 2 px, damit er so kraftvoll wie der alte
+  // Icon-Ring wirkt.
+  border: 1px solid currentColor !important;
+  border-radius: 50%;
+
+  outline: none !important;
+  box-shadow: none !important;
+
+  opacity: 0.75;
+
+  // Plus/Minus darin klein halten, damit es mit Abstand im Ring sitzt.
+  // Absolut zentriert, weil QBtn das Icon sonst baseline-versetzt.
+  position: relative;
+
+  :deep(.q-icon) {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+
+    display: block;
+
+    width: 17px;
+    height: 17px;
+    min-width: 17px;
+
+    font-size: 17px !important;
+    line-height: 17px !important;
+
+    transform: translate(-50%, -50%);
+  }
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
 .skill-detail-panel__icon {
   font-size: 36px;
 }
@@ -8392,6 +8828,19 @@ body.body--dark .skill-detail-panel {
 
   font-size: 12px;
   line-height: 1.4;
+
+  opacity: 0.55;
+}
+
+.skill-export-option {
+  margin-top: 8px;
+}
+
+.skill-export-option__hint {
+  margin: 2px 0 0 32px;
+
+  font-size: 11px;
+  line-height: 1.3;
 
   opacity: 0.55;
 }
@@ -8502,6 +8951,19 @@ body.body--dark .skill-detail-panel {
   textarea {
     resize: vertical;
   }
+}
+
+.skill-detail-panel__title-textarea {
+  min-height: 58px;
+
+  line-height: 1.35;
+  white-space: pre-wrap;
+}
+
+.skill-detail-panel__multiline-checkbox {
+  margin-top: 4px;
+
+  font-size: 12px;
 }
 
 .skill-detail-panel__icon-row {
@@ -9309,19 +9771,52 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   opacity: 0.8;
 }
 
-.skill-detail-panel__rarity {
-  // Rarity-Text behält immer seine Rarity-Farbe – auch bei "mastered",
-  // wo Rahmen/Glow des Panels auf Gold wechseln.
-  color: var(--skill-detail-rarity-label-color, var(--skill-detail-rarity-color));
+// Persönliche Notiz: bewusst als eigener, abgesetzter Block.
+.skill-detail-panel__personal-note {
+  margin-top: 16px;
+  padding: 12px 14px;
 
-  font-weight: 700;
-  text-transform: uppercase;
+  border: 1px dashed rgba(127, 127, 127, 0.35);
+  border-radius: 10px;
 
-  text-shadow: var(--skill-detail-rarity-label-glow, var(--skill-detail-glow));
+  background: rgba(124, 58, 237, 0.07);
 }
 
-.skill-detail-panel__status {
+.skill-detail-panel__note-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  margin-bottom: 6px;
+}
+
+.skill-detail-panel__note-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  opacity: 0.7;
+}
+
+.skill-detail-panel__note-badge {
+  padding: 2px 7px;
+
+  border-radius: 999px;
+
+  background: rgba(124, 58, 237, 0.2);
+
+  font-size: 10px;
   font-weight: 600;
+  line-height: 1.4;
+
+  opacity: 0.9;
+}
+
+.skill-detail-panel__note-edit {
+  padding-top: 12px;
+
+  border-top: 1px dashed rgba(127, 127, 127, 0.3);
 }
 
 .skill-detail-panel__content {
@@ -9346,51 +9841,6 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   align-items: center;
   gap: 4px;
   margin-top: 6px;
-}
-
-// SKILL ACTION
-.skill-detail-panel__skill-action {
-  margin-top: 20px;
-}
-
-.skill-detail-panel__skill-action-button {
-  width: 100%;
-  min-height: 42px;
-
-  border: 1px solid var(--skill-detail-rarity-color);
-
-  color: var(--skill-detail-rarity-color);
-  background: transparent;
-
-  box-shadow: var(--skill-detail-glow);
-
-  transition: opacity 0.2s ease,
-  box-shadow 0.2s ease;
-
-  &:hover {
-    box-shadow: var(--skill-detail-glow),
-    0 0 10px var(--skill-detail-rarity-color);
-  }
-
-  &:disabled {
-    opacity: 0.35;
-    box-shadow: none;
-  }
-}
-
-.skill-detail-panel__skill-action-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  padding: 10px 12px;
-
-  border: 1px solid rgba(128, 128, 128, 0.3);
-  border-radius: 8px;
-
-  font-size: 13px;
-
-  opacity: 0.7;
 }
 
 // CONTENT BLOCK
@@ -9428,8 +9878,19 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   min-height: 0;
 }
 
+// Trennlinie zwischen fixem Header und Scrollbereich: nur im mobilen
+// Sheet (Android/Small Screen), auf Desktop bleibt sie unsichtbar.
+.skill-detail-panel__mobile-separator {
+  display: none;
+}
+
 // MOBILE LAYOUT
 @media (max-width: 600px) {
+  .skill-detail-panel__mobile-separator {
+    display: block;
+
+    flex-shrink: 0;
+  }
 
   .skill-detail-panel {
     top: auto;

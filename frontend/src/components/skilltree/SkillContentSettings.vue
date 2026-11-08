@@ -260,8 +260,18 @@ watch(
 const videoOptions = computed(() => {
   const allVideos = [...storeVideoLibrary.videos]
   const existingIds = new Set(allVideos.map(v => v.id))
+  const existingYoutubeIds = new Set(
+    allVideos
+      .map(v => extractYouTubeId(v.youtubeId || '') || '')
+      .filter(Boolean)
+  )
+
   dataVideoLibrary.forEach(seed => {
-    if (seed.id && !existingIds.has(seed.id)) {
+    const youtubeId = extractYouTubeId(seed.youtubeId || '') || ''
+
+    // Identität ist die youtubeId – Seeds mit abweichender ID aber
+    // gleichem Video dürfen nicht doppelt in der Auswahl landen.
+    if (seed.id && !existingIds.has(seed.id) && !(youtubeId && existingYoutubeIds.has(youtubeId))) {
       allVideos.push(seed)
     }
   })
@@ -276,6 +286,8 @@ const videoOptions = computed(() => {
       label: title,
       title: title,
       value: v.id,
+      // Alte IDs zusammengeführter Duplikate bleiben auflösbar.
+      legacyIds: Array.isArray(v.legacyIds) ? v.legacyIds : [],
       type: v.type,
       category: v.category,
       duration: durationSec,
@@ -293,6 +305,7 @@ const findLibraryVideoOption = videoId => {
   if (!videoId) return null
 
   return videoOptions.value.find(v => v.value === videoId) ||
+    videoOptions.value.find(v => v.legacyIds.includes(videoId)) ||
     videoOptions.value.find(v => v.youtubeId === videoId) ||
     null
 }
