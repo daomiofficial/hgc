@@ -1491,7 +1491,7 @@
 
           <!-- MASTERY -->
           <div class="skill-detail-panel__field">
-            <label>Mastery</label>
+            <label>{{ t('SkillTree.mastery.label') }}</label>
 
             <div class="skill-detail-panel__mastery">
               <div
@@ -1529,7 +1529,7 @@
                 flat
                 round
                 :label="`−${step}`"
-                :aria-label="`Mastery um ${step} reduzieren`"
+                :aria-label="t('SkillTree.mastery.decrease', {step})"
                 class="toolbar-btn"
                 style="width: 32px; height: 32px; font-size: 10px"
                 :disable="!canEditMastery || selectedNode.data.mastery <= 0"
@@ -1540,7 +1540,7 @@
                 dense
                 flat
                 icon="remove"
-                aria-label="Mastery um 1 reduzieren"
+                :aria-label="t('SkillTree.mastery.decrease', {step: 1})"
                 class="toolbar-btn"
                 :disable="!canEditMastery || selectedNode.data.mastery <= 0"
                 @click="changeMastery(-1)"
@@ -1550,7 +1550,7 @@
                 dense
                 flat
                 icon="add"
-                aria-label="Mastery um 1 erhöhen"
+                :aria-label="t('SkillTree.mastery.increase', {step: 1})"
                 class="toolbar-btn"
                 :disable="!canEditMastery || selectedNode.data.mastery >= 1000"
                 @click="changeMastery(1)"
@@ -1563,7 +1563,7 @@
                 flat
                 round
                 :label="`+${step}`"
-                :aria-label="`Mastery um ${step} erhöhen`"
+                :aria-label="t('SkillTree.mastery.increase', {step})"
                 class="toolbar-btn"
                 style="width: 32px; height: 32px; font-size: 10px"
                 :disable="!canEditMastery || selectedNode.data.mastery >= 1000"
@@ -1999,13 +1999,15 @@
 
           <!-- RARITY -->
           <div class="skill-detail-panel__field">
-            <label>Rarity</label>
+            <label>{{ t('SkillTree.rarity.label') }}</label>
 
             <div class="rarity-buttons">
               <button
                 type="button"
                 class="rarity-button common"
                 :class="{ active: selectedNode.data.rarity === 'common' }"
+                :aria-label="t('SkillTree.rarity.common')"
+                :title="t('SkillTree.rarity.common')"
                 @click="updateSkill('rarity', 'common')"
               >
                 ●
@@ -2015,6 +2017,8 @@
                 type="button"
                 class="rarity-button uncommon"
                 :class="{ active: selectedNode.data.rarity === 'uncommon' }"
+                :aria-label="t('SkillTree.rarity.uncommon')"
+                :title="t('SkillTree.rarity.uncommon')"
                 @click="updateSkill('rarity', 'uncommon')"
               >
                 ●
@@ -2024,6 +2028,8 @@
                 type="button"
                 class="rarity-button rare"
                 :class="{ active: selectedNode.data.rarity === 'rare' }"
+                :aria-label="t('SkillTree.rarity.rare')"
+                :title="t('SkillTree.rarity.rare')"
                 @click="updateSkill('rarity', 'rare')"
               >
                 ●
@@ -2033,6 +2039,8 @@
                 type="button"
                 class="rarity-button epic"
                 :class="{ active: selectedNode.data.rarity === 'epic' }"
+                :aria-label="t('SkillTree.rarity.epic')"
+                :title="t('SkillTree.rarity.epic')"
                 @click="updateSkill('rarity', 'epic')"
               >
                 ●
@@ -2042,6 +2050,8 @@
                 type="button"
                 class="rarity-button legendary"
                 :class="{ active: selectedNode.data.rarity === 'legendary' }"
+                :aria-label="t('SkillTree.rarity.legendary')"
+                :title="t('SkillTree.rarity.legendary')"
                 @click="updateSkill('rarity', 'legendary')"
               >
                 ●
@@ -2051,7 +2061,7 @@
 
           <!-- MASTERY -->
           <div class="skill-detail-panel__field">
-            <label>Mastery</label>
+            <label>{{ t('SkillTree.mastery.label') }}</label>
 
             <input
               :value="selectedNode.data.mastery"
@@ -2365,7 +2375,7 @@
         <q-checkbox
           v-model="exportOptions.mastery"
           dense
-          label="Mastery-Level"
+          :label="t('SkillTree.mastery.level')"
           class="skill-export-option"
         />
 
@@ -2467,6 +2477,7 @@
 <script setup>
 // region IMPORTS
 import {computed, h, markRaw, nextTick, onMounted, onUnmounted, provide, ref, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
 import {VueFlow, MarkerType, useVueFlow} from '@vue-flow/core'
 // ControlButton wird für die eigenen ±-Buttons gebraucht: Sie übernehmen
 // Optik/Position des Pakets, zoomen aber in ×2-Schritten statt ×1,2.
@@ -2486,6 +2497,7 @@ import VideoThumbnail from '@/components/VideoThumbnail.vue'
 import {VueDraggable} from 'vue-draggable-plus'
 
 import {energySourcesConnections, energySourcesSkills} from '@/data/skilltree/energysources'
+import {exampleConnections, exampleSkills} from '@/data/skilltree/example'
 import {danceSkills, danceConnections} from '@/data/skilltree/dance'
 // import {acrobaticsSkills, acrobaticsConnections} from '@/data/skilltree/acrobatics'
 import {
@@ -2540,6 +2552,7 @@ import {AppFullscreen, Notify, useQuasar} from 'quasar'
 
 // STORES
 const $q = useQuasar()
+const {t} = useI18n()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
 const layoutHeaderStore = useLayoutHeaderStore()
@@ -2555,6 +2568,13 @@ const activeSkillTreeId = computed({
 })
 
 const seedSkillTrees = {
+  // Onboarding-Tree: bewusst zuerst, damit neue Nutzer ihn direkt sehen.
+  example: {
+    title: 'Beispiel-Tree',
+    skills: exampleSkills,
+    connections: exampleConnections
+  },
+
   energysources: {
     title: 'Energy Sources',
     skills: energySourcesSkills,
@@ -3441,15 +3461,13 @@ const edgeTypes = {
 // region COMPUTED
 
 const rarityLabel = computed(() => {
-  const labels = {
-    common: 'Common',
-    uncommon: 'Uncommon',
-    rare: 'Rare',
-    epic: 'Epic',
-    legendary: 'Legendary'
+  const rarity = selectedNode.value?.data.rarity
+
+  if (!['common', 'uncommon', 'rare', 'epic', 'legendary'].includes(rarity)) {
+    return ''
   }
 
-  return labels[selectedNode.value?.data.rarity] || ''
+  return t(`SkillTree.rarity.${rarity}`)
 })
 
 const isHeaderNode = computed(() => {
@@ -7625,21 +7643,25 @@ function normalizeEdges(edgeList) {
 
 // region KANTEN-BEARBEITUNG (Edit-Modus)
 
-const edgeTypeOptions = [
-  {value: 'prerequisite', label: 'Prerequisite'},
-  {value: 'recommended', label: 'Empfohlen'},
+const edgeTypeOptions = computed(() => [
+  {value: 'prerequisite', label: t('SkillTree.edgeTypes.prerequisite')},
+  {value: 'recommended', label: t('SkillTree.edgeTypes.recommended')},
   {
     value: 'possibility',
-    label: 'Möglichkeit',
+    label: t('SkillTree.edgeTypes.possibility'),
     hint: 'Neutraler Weg – kein Muss, keine Empfehlung.'
   },
-  {value: 'related', label: 'Verwandt', hint: 'Nur assoziativ – sehr dezent.'}
-]
+  {
+    value: 'related',
+    label: t('SkillTree.edgeTypes.related'),
+    hint: 'Nur assoziativ – sehr dezent.'
+  }
+])
 
 const defaultEdgeTypeLabel = computed(
-  () => edgeTypeOptions.find(
+  () => edgeTypeOptions.value.find(
     option => option.value === skillTreeSettingsStore.defaultEdgeType
-  )?.label ?? 'Verwandt'
+  )?.label ?? t('SkillTree.edgeTypes.related')
 )
 
 const layoutModeOptions = [
@@ -7755,7 +7777,7 @@ function convertSelectedEdges (type) {
     updateSkillAvailability()
   }
 
-  const label = edgeTypeOptions.find(
+  const label = edgeTypeOptions.value.find(
     option => option.value === type
   )?.label ?? type
 
@@ -7769,8 +7791,12 @@ function convertSelectedEdges (type) {
   }
 
   if (skippedVisual > 0) {
+    const prerequisiteLabel = edgeTypeOptions.value.find(
+      option => option.value === 'prerequisite'
+    )?.label ?? t('SkillTree.edgeTypes.prerequisite')
+
     parts.push(
-      `${skippedVisual} ohne Prerequisite (Karten/Links) übersprungen.`
+      `${skippedVisual} ohne ${prerequisiteLabel} (Karten/Links) übersprungen.`
     )
   }
 
@@ -7837,8 +7863,8 @@ const hoveredEdgeBlocksPrerequisite = computed(() => {
 
 const hoveredEdgeTypeOptions = computed(() =>
   hoveredEdgeBlocksPrerequisite.value
-    ? edgeTypeOptions.filter(option => option.value !== 'prerequisite')
-    : edgeTypeOptions
+    ? edgeTypeOptions.value.filter(option => option.value !== 'prerequisite')
+    : edgeTypeOptions.value
 )
 
 function showEdgeBubble (id, x, y) {

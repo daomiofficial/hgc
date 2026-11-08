@@ -456,6 +456,28 @@
       "userinfo": "To reenter automatic fullscreen, click or touch. If fullscreen is not wanted, disable it in settings."
     }
   },
+  "SkillTree": {
+    "edgeTypes": {
+      "prerequisite": "Prerequisite",
+      "recommended": "Recommended",
+      "possibility": "Possibility",
+      "related": "Related"
+    },
+    "mastery": {
+      "label": "Mastery",
+      "level": "Mastery level",
+      "decrease": "Decrease mastery by {step}",
+      "increase": "Increase mastery by {step}"
+    },
+    "rarity": {
+      "label": "Rarity",
+      "common": "Common",
+      "uncommon": "Uncommon",
+      "rare": "Rare",
+      "epic": "Epic",
+      "legendary": "Legendary"
+    }
+  },
   "statistics": {
     "info": {
       "intro": "The Statistics page brings together your workout, ToDo and nutrition data. Use the tabs at the top to switch sections; within a section you can choose between raw data and weekly charts. Only data you have recorded in the app is evaluated.",

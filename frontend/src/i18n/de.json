@@ -456,6 +456,28 @@
       "userinfo": "Um den automatischen Vollbildmodus zu betreten, klicken oder berühren. Wenn der Vollbildmodus unerwünscht ist, in den Einstellungen ausschalten."
     }
   },
+  "SkillTree": {
+    "edgeTypes": {
+      "prerequisite": "Voraussetzung",
+      "recommended": "Empfohlen",
+      "possibility": "Möglichkeit",
+      "related": "Verwandt"
+    },
+    "mastery": {
+      "label": "Meisterschaft",
+      "level": "Meisterschaftsstufe",
+      "decrease": "Meisterschaft um {step} verringern",
+      "increase": "Meisterschaft um {step} erhöhen"
+    },
+    "rarity": {
+      "label": "Seltenheit",
+      "common": "Gewöhnlich",
+      "uncommon": "Ungewöhnlich",
+      "rare": "Selten",
+      "epic": "Episch",
+      "legendary": "Legendär"
+    }
+  },
   "statistics": {
     "info": {
       "intro": "Die Statistik-Seite bündelt deine Workout-, ToDo- und Ernährungsdaten. Wechsle oben zwischen den Bereichen und innerhalb eines Bereichs zwischen Rohdaten und Wochen-Charts. Ausgewertet werden nur die Daten, die du in der App erfasst hast.",

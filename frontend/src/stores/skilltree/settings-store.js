@@ -28,7 +28,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const defaults = {
       masteryShine: true,
       design: 'arcane',
-      coverLayout: false,
+      coverLayout: true,
       // Standard: noch nicht erreichte Skills treten in den Hintergrund.
       // Eigener Key, damit ein alter gespeicherter Wert (früher Standard
       // false) nicht fälschlich übernommen wird.
@@ -46,7 +46,7 @@ export const useSkillTreeSettingsStore = defineStore(
       // Typ, mit dem neue Verbindungen angelegt werden.
       defaultEdgeType: 'related',
       layoutSpacing: 'narrow',
-      activeSkillTreeId: 'energysources',
+      activeSkillTreeId: 'example',
       // Zuletzt beim Skill-Tracking gewählte Kategorie.
       lastTrainingCategory: DEFAULT_TRAINING_CATEGORY,
       // Vom Nutzer erstellte Skilltrees (nur Metadaten, Inhalte liegen
