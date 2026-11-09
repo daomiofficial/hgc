@@ -17,6 +17,7 @@
 import {defineStore} from 'pinia'
 import {computed, ref} from 'vue'
 
+import {getLocalDateKey} from '@/utils/dateUtils'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 
@@ -30,6 +31,11 @@ export const useStoreWorkoutBuilder = defineStore(
     const workoutName = ref('')
     const playlist = ref([])
     const savedSnapshot = ref(null)
+
+    // Aktuelle Workout-Session (Checkbox-Tracking). Device-lokal,
+    // überlebt App-Reloads, endet spätestens um Mitternacht.
+    const sessionId = ref(null)
+    const sessionStartedAt = ref(null)
 
     // endregion STATE
 
@@ -49,6 +55,8 @@ export const useStoreWorkoutBuilder = defineStore(
       workoutName.value = saved.workoutName ?? ''
       playlist.value = saved.playlist ?? []
       savedSnapshot.value = saved.savedSnapshot ?? null
+      sessionId.value = saved.sessionId ?? null
+      sessionStartedAt.value = saved.sessionStartedAt ?? null
     }
 
     async function saveStore() {
@@ -58,7 +66,9 @@ export const useStoreWorkoutBuilder = defineStore(
           workoutId: workoutId.value,
           workoutName: workoutName.value,
           playlist: playlist.value,
-          savedSnapshot: savedSnapshot.value
+          savedSnapshot: savedSnapshot.value,
+          sessionId: sessionId.value,
+          sessionStartedAt: sessionStartedAt.value
         }
       )
     }
@@ -68,6 +78,8 @@ export const useStoreWorkoutBuilder = defineStore(
       workoutName.value = ''
       playlist.value = []
       savedSnapshot.value = null
+      sessionId.value = null
+      sessionStartedAt.value = null
 
       saveStore()
     }
@@ -110,10 +122,46 @@ export const useStoreWorkoutBuilder = defineStore(
       workoutName.value = ''
       playlist.value = []
 
+      startSession()
       createSnapshot()
     }
 
     // endregion WORKOUT
+
+
+    // region SESSION
+
+    /**
+     * Startet eine neue Workout-Session (Checkbox-Tracking).
+     * Wird beim Laden/Neu-Anklicken eines Templates, bei "New" und
+     * nach Datumswechsel ausgelöst.
+     */
+    function startSession() {
+      sessionId.value = crypto.randomUUID()
+      sessionStartedAt.value = Date.now()
+
+      saveStore()
+
+      return sessionId.value
+    }
+
+    /**
+     * Stellt sicher, dass eine Session für HEUTE existiert.
+     * App-Reloads behalten die Session; ein Datumswechsel startet neu.
+     */
+    function ensureSession() {
+      const startedDate = sessionStartedAt.value
+        ? getLocalDateKey(new Date(sessionStartedAt.value))
+        : null
+
+      if (!sessionId.value || startedDate !== getLocalDateKey()) {
+        return startSession()
+      }
+
+      return sessionId.value
+    }
+
+    // endregion SESSION
 
 
     // region PLAYLIST
@@ -173,7 +221,10 @@ export const useStoreWorkoutBuilder = defineStore(
 
     // region INITIALIZATION
 
-    loadStore()
+    // Aufrufer (WorkoutBuilderPage) warten auf `ready`, bevor sie
+    // Session/Playlist anfassen – sonst könnte ein Save vor dem Load
+    // den gespeicherten Builder-Stand überschreiben.
+    const ready = loadStore()
 
     // endregion INITIALIZATION
 
@@ -185,6 +236,9 @@ export const useStoreWorkoutBuilder = defineStore(
       workoutName,
       playlist,
       savedSnapshot,
+      sessionId,
+      sessionStartedAt,
+      ready,
 
       loadStore,
       saveStore,
@@ -196,6 +250,9 @@ export const useStoreWorkoutBuilder = defineStore(
       setWorkoutName,
       setPlaylist,
       newWorkout,
+
+      startSession,
+      ensureSession,
 
       addVideo,
       updateVideo,

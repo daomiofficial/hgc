@@ -24,7 +24,7 @@ import {
   DATA_VIDEO_LIBRARY_VERSION
 } from '@/data/workout/dataVideoLibrary'
 import {parseDuration} from '@/utils/timeUtils'
-import {extractYouTubeId} from '@/utils/youtube'
+import {getVideoKey} from '@/utils/videoIdentity'
 import {
   loadDirectoryHandle,
   verifyDirectoryPermission,
@@ -53,7 +53,7 @@ const selectedSortDirectionPreset = 'desc'
 // region IDENTITY & REPAIR
 
 /**
- * Stabile Identität eines Library-Eintrags.
+ * Stabile Identität eines Library-Eintrags (siehe utils/videoIdentity).
  *
  * YouTube-Videos werden über ihre `youtubeId` identifiziert. Grund: Die
  * `id` war früher die YouTube-ID und wurde mit Seed-Version 3 auf feste
@@ -61,18 +61,7 @@ const selectedSortDirectionPreset = 'desc'
  * alle bestehenden Einträge beim nächsten Laden erneut als Seed
  * angelegt (jedes Video doppelt/dreifach in der Library).
  */
-function videoIdentity(video) {
-  const raw = String(video?.youtubeId ?? '').trim()
-  const youtubeId = extractYouTubeId(raw) || raw
-
-  if (youtubeId) {
-    return `yt:${youtubeId.toLowerCase()}`
-  }
-
-  const id = String(video?.id ?? '').trim()
-
-  return id ? `id:${id}` : ''
-}
+const videoIdentity = getVideoKey
 
 /**
  * Tags zusammenführen: case-insensitiv, Reihenfolge und Schreibweise

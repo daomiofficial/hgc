@@ -35,90 +35,32 @@
           anchor="bottom left"
           self="top left"
         >
-          <div class="skill-tree-menu__body">
-            <div class="skill-tree-menu__title">
-              Skilltrees
-            </div>
-
-            <VueDraggable
-              v-model="orderedSkillTreeEntries"
-              :animation="150"
-              handle=".skill-tree-menu__drag"
-              class="skill-tree-menu__list"
-            >
-              <div
-                v-for="tree in orderedSkillTreeEntries"
-                :key="tree.id"
-                class="skill-tree-menu__row"
-                :class="{
-                  'skill-tree-menu__row--hidden': isSkillTreeHidden(tree.id),
-                  'skill-tree-menu__row--active': tree.id === activeSkillTreeId
-                }"
-              >
-                <span
-                  class="skill-tree-menu__drag"
-                  @click.stop.prevent
-                >
-                  <q-icon
-                    name="mdi-drag-vertical"
-                    size="16px"
-                  />
-                </span>
-
-                <q-checkbox
-                  :model-value="!isSkillTreeHidden(tree.id)"
-                  dense
-                  :aria-label="`${tree.title} ${isSkillTreeHidden(tree.id) ? 'einblenden' : 'ausblenden'}`"
-                  @update:model-value="setSkillTreeVisibility(tree.id, $event)"
-                />
-
-                <span
-                  v-if="treeUsageMap[tree.id]?.isMain"
-                  class="skill-tree-menu__badge"
-                  :title="`Enthält ${treeUsageMap[tree.id].subtreeCount} Sub-Trees`"
-                >
-                  {{ treeUsageMap[tree.id].subtreeCount }} Sub
-                </span>
-
-                <span
-                  v-if="treeUsageMap[tree.id]?.isSubtree"
-                  class="skill-tree-menu__badge skill-tree-menu__badge--sub"
-                  :title="`Wird in ${treeUsageMap[tree.id].parents.length} Main-Tree(s) verwendet`"
-                >
-                  Sub
-                </span>
-
-                <button
-                  type="button"
-                  class="skill-tree-menu__name"
-                  :title="`${tree.title} laden`"
-                  @click="loadSkillTreeFromMenu(tree.id)"
-                >
-                  {{ tree.title }}
-                </button>
-              </div>
-            </VueDraggable>
-
-            <!-- SUB-TREES DES AKTIVEN TREES -->
-            <div class="skill-tree-menu__section skill-tree-menu__subtrees">
-              <div class="skill-tree-menu__section-title">
-                Sub-Trees von {{ activeSkillTreeTitle }}
-              </div>
-
+          <q-expansion-item
+            class="skill-tree-menu__expansion"
+            dense
+            default-opened
+            group="skill-tree-menu"
+            icon="mdi-file-tree"
+            label="Skilltrees"
+          >
+            <div class="skill-tree-menu__body">
               <VueDraggable
-                v-if="activeSubtreeEntries.length > 0"
-                v-model="orderedSubtreeEntries"
+                v-model="orderedSkillTreeEntries"
                 :animation="150"
-                handle=".skill-tree-menu__subtree-drag"
-                class="skill-tree-menu__subtree-list"
+                handle=".skill-tree-menu__drag"
+                class="skill-tree-menu__list"
               >
                 <div
-                  v-for="subTree in orderedSubtreeEntries"
-                  :key="subTree.id"
-                  class="skill-tree-menu__subtree-row"
+                  v-for="tree in orderedSkillTreeEntries"
+                  :key="tree.id"
+                  class="skill-tree-menu__row"
+                  :class="{
+                    'skill-tree-menu__row--hidden': isSkillTreeHidden(tree.id),
+                    'skill-tree-menu__row--active': tree.id === activeSkillTreeId
+                  }"
                 >
                   <span
-                    class="skill-tree-menu__drag skill-tree-menu__subtree-drag"
+                    class="skill-tree-menu__drag"
                     @click.stop.prevent
                   >
                     <q-icon
@@ -127,143 +69,305 @@
                     />
                   </span>
 
+                  <q-checkbox
+                    :model-value="!isSkillTreeHidden(tree.id)"
+                    dense
+                    :aria-label="`${tree.title} ${isSkillTreeHidden(tree.id) ? 'einblenden' : 'ausblenden'}`"
+                    @update:model-value="setSkillTreeVisibility(tree.id, $event)"
+                  />
+
+                  <span
+                    v-if="treeUsageMap[tree.id]?.isMain"
+                    class="skill-tree-menu__badge"
+                    :title="`Enthält ${treeUsageMap[tree.id].subtreeCount} Sub-Trees`"
+                  >
+                    {{ treeUsageMap[tree.id].subtreeCount }} Sub
+                  </span>
+
+                  <span
+                    v-if="treeUsageMap[tree.id]?.isSubtree"
+                    class="skill-tree-menu__badge skill-tree-menu__badge--sub"
+                    :title="`Wird in ${treeUsageMap[tree.id].parents.length} Main-Tree(s) verwendet`"
+                  >
+                    Sub
+                  </span>
+
                   <button
                     type="button"
                     class="skill-tree-menu__name"
-                    :title="`${subTree.title} einzeln öffnen`"
-                    @click="openSubtreeStandalone(subTree.id)"
+                    :title="`${tree.title} laden`"
+                    @click="loadSkillTreeFromMenu(tree.id)"
                   >
-                    {{ subTree.title }}
+                    {{ tree.title }}
                   </button>
-
-                  <span
-                    class="skill-tree-menu__badge"
-                    :class="{'skill-tree-menu__badge--sub': subTree.mode === 'reference'}"
-                  >
-                    {{ subTree.mode === 'embedded' ? 'Tree' : 'Ref' }}
-                  </span>
-
-                  <span class="skill-tree-menu__subtree-count">
-                    {{ subTree.skillCount }}
-                  </span>
-
-                  <q-btn
-                    class="toolbar-btn"
-                    flat
-                    round
-                    dense
-                    icon="mdi-close"
-                    :aria-label="`${subTree.title} entfernen`"
-                    @click.stop="removeSubtreeFromActive(subTree.id)"
-                  >
-                    <q-tooltip>Sub-Tree entfernen</q-tooltip>
-                  </q-btn>
                 </div>
               </VueDraggable>
 
-              <div
-                v-else
-                class="skill-tree-menu__hint"
-              >
-                Keine Sub-Trees
+              <!-- SUB-TREES DES AKTIVEN TREES -->
+              <div class="skill-tree-menu__section skill-tree-menu__subtrees">
+                <div class="skill-tree-menu__section-title">
+                  Sub-Trees von {{ activeSkillTreeTitle }}
+                </div>
+
+                <VueDraggable
+                  v-if="activeSubtreeEntries.length > 0"
+                  v-model="orderedSubtreeEntries"
+                  :animation="150"
+                  handle=".skill-tree-menu__subtree-drag"
+                  class="skill-tree-menu__subtree-list"
+                >
+                  <div
+                    v-for="subTree in orderedSubtreeEntries"
+                    :key="subTree.id"
+                    class="skill-tree-menu__subtree-row"
+                  >
+                    <span
+                      class="skill-tree-menu__drag skill-tree-menu__subtree-drag"
+                      @click.stop.prevent
+                    >
+                      <q-icon
+                        name="mdi-drag-vertical"
+                        size="16px"
+                      />
+                    </span>
+
+                    <button
+                      type="button"
+                      class="skill-tree-menu__name"
+                      :title="`${subTree.title} einzeln öffnen`"
+                      @click="openSubtreeStandalone(subTree.id)"
+                    >
+                      {{ subTree.title }}
+                    </button>
+
+                    <span
+                      class="skill-tree-menu__badge"
+                      :class="{'skill-tree-menu__badge--sub': subTree.mode === 'reference'}"
+                    >
+                      {{ subTree.mode === 'embedded' ? 'Tree' : 'Ref' }}
+                    </span>
+
+                    <span class="skill-tree-menu__subtree-count">
+                      {{ subTree.skillCount }}
+                    </span>
+
+                    <q-btn
+                      class="toolbar-btn"
+                      flat
+                      round
+                      dense
+                      icon="mdi-close"
+                      :aria-label="`${subTree.title} entfernen`"
+                      @click.stop="removeSubtreeFromActive(subTree.id)"
+                    >
+                      <q-tooltip>Sub-Tree entfernen</q-tooltip>
+                    </q-btn>
+                  </div>
+                </VueDraggable>
+
+                <div
+                  v-else
+                  class="skill-tree-menu__hint"
+                >
+                  Keine Sub-Trees
+                </div>
+
+                <div
+                  v-if="activeTreeUsage.isSubtree"
+                  class="skill-tree-menu__hint"
+                >
+                  Dieser Tree ist selbst ein Sub-Tree. Eigene Sub-Trees sind
+                  in v1 nicht möglich.
+                </div>
+
+                <q-btn
+                  flat
+                  dense
+                  no-caps
+                  icon="mdi-plus"
+                  label="Referenzkarte hinzufügen"
+                  class="skill-tree-menu__subtree-add full-width toolbar-btn"
+                  :disable="activeTreeUsage.isSubtree"
+                  @click="openSubtreePicker('reference')"
+                />
               </div>
 
-              <div
-                v-if="activeTreeUsage.isSubtree"
-                class="skill-tree-menu__hint"
-              >
-                Dieser Tree ist selbst ein Sub-Tree. Eigene Sub-Trees sind
-                in v1 nicht möglich.
+              <!-- NEUER SKILLTREE -->
+              <div class="skill-tree-menu__create">
+                <q-input
+                  v-model="newSkillTreeTitle"
+                  dense
+                  outlined
+                  placeholder="Neuer Skilltree"
+                  @keyup.enter="createSkillTree"
+                />
+
+                <q-btn
+                  class="toolbar-btn"
+                  flat
+                  dense
+                  round
+                  icon="mdi-plus"
+                  aria-label="Skilltree anlegen"
+                  :disable="!newSkillTreeTitle.trim()"
+                  @click="createSkillTree"
+                />
               </div>
 
-              <q-btn
-                flat
-                dense
-                no-caps
-                icon="mdi-plus"
-                label="Referenzkarte hinzufügen"
-                class="skill-tree-menu__subtree-add full-width toolbar-btn"
-                :disable="activeTreeUsage.isSubtree"
-                @click="openSubtreePicker('reference')"
-              />
+              <!-- IMPORT / EXPORT -->
+              <div class="skill-tree-menu__section">
+                <div class="skill-tree-menu__section-title">
+                  Import / Export
+                </div>
+
+                <div class="skill-tree-menu__io">
+                  <q-btn
+                    flat
+                    dense
+                    no-caps
+                    icon="mdi-upload-outline"
+                    label="Import"
+                    class="skill-tree-menu__io-btn toolbar-btn"
+                    @click="triggerSkillTreeImport"
+                  >
+                    <q-tooltip>Skilltree aus JSON importieren</q-tooltip>
+                  </q-btn>
+
+                  <q-btn
+                    flat
+                    dense
+                    no-caps
+                    icon="mdi-download-outline"
+                    label="Export"
+                    class="skill-tree-menu__io-btn toolbar-btn"
+                    @click="openExportDialog"
+                  >
+                    <q-tooltip>Aktuellen Skilltree als JSON speichern</q-tooltip>
+                  </q-btn>
+
+                  <input
+                    ref="skillTreeFileInput"
+                    type="file"
+                    accept=".json,application/json"
+                    class="skill-tree-menu__file"
+                    @change="handleSkillTreeFile"
+                  >
+                </div>
+              </div>
+
+              <div class="skill-tree-menu__danger">
+                <q-btn
+                  flat
+                  dense
+                  no-caps
+                  color="negative"
+                  icon="mdi-trash-can-outline"
+                  class="full-width toolbar-btn"
+                  :label="`Aktuellen Skilltree löschen (${activeSkillTreeTitle})`"
+                  @click="requestDeleteActiveSkillTree"
+                />
+              </div>
             </div>
+          </q-expansion-item>
 
-            <!-- NEUER SKILLTREE -->
-            <div class="skill-tree-menu__create">
+          <q-separator />
+
+          <q-expansion-item
+            v-model="isGlobalSkillsOpen"
+            class="skill-tree-menu__expansion"
+            dense
+            group="skill-tree-menu"
+            icon="mdi-lightning-bolt"
+            label="Skills"
+            caption="Globale Skill-Liste (Demo)"
+          >
+            <div class="skill-tree-menu__body skill-tree-menu__body--skills">
               <q-input
-                v-model="newSkillTreeTitle"
+                v-model="globalSkillQuery"
+                class="skill-global__search"
                 dense
                 outlined
-                placeholder="Neuer Skilltree"
-                @keyup.enter="createSkillTree"
-              />
+                clearable
+                debounce="120"
+                placeholder="Skill suchen …"
+              >
+                <template #prepend>
+                  <q-icon name="mdi-magnify" />
+                </template>
+              </q-input>
 
-              <q-btn
-                class="toolbar-btn"
-                flat
-                dense
-                round
-                icon="mdi-plus"
-                aria-label="Skilltree anlegen"
-                :disable="!newSkillTreeTitle.trim()"
-                @click="createSkillTree"
-              />
-            </div>
-
-            <!-- IMPORT / EXPORT -->
-            <div class="skill-tree-menu__section">
-              <div class="skill-tree-menu__section-title">
-                Import / Export
+              <div class="skill-global__hint">
+                Demo: Skills aus allen Trees, nach Titel gruppiert.
               </div>
 
-              <div class="skill-tree-menu__io">
-                <q-btn
-                  flat
-                  dense
-                  no-caps
-                  icon="mdi-upload-outline"
-                  label="Import"
-                  class="skill-tree-menu__io-btn toolbar-btn"
-                  @click="triggerSkillTreeImport"
+              <div
+                v-if="globalSkillSuggestions.length > 0"
+                class="skill-global__suggestions"
+              >
+                <button
+                  v-for="skill in globalSkillSuggestions"
+                  :key="`suggestion-${skill.key}`"
+                  type="button"
+                  class="skill-global__suggestion"
+                  @click="applyGlobalSkillSuggestion(skill)"
                 >
-                  <q-tooltip>Skilltree aus JSON importieren</q-tooltip>
-                </q-btn>
-
-                <q-btn
-                  flat
-                  dense
-                  no-caps
-                  icon="mdi-download-outline"
-                  label="Export"
-                  class="skill-tree-menu__io-btn toolbar-btn"
-                  @click="openExportDialog"
-                >
-                  <q-tooltip>Aktuellen Skilltree als JSON speichern</q-tooltip>
-                </q-btn>
-
-                <input
-                  ref="skillTreeFileInput"
-                  type="file"
-                  accept=".json,application/json"
-                  class="skill-tree-menu__file"
-                  @change="handleSkillTreeFile"
-                >
+                  <span class="skill-global__suggestion-icon">{{ skill.icon }}</span>
+                  <span class="skill-global__suggestion-title">{{ skill.title }}</span>
+                  <span class="skill-global__suggestion-tree">{{ skill.treeTitles.join(', ') }}</span>
+                </button>
               </div>
-            </div>
 
-            <div class="skill-tree-menu__danger">
-              <q-btn
-                flat
-                dense
-                no-caps
-                color="negative"
-                icon="mdi-trash-can-outline"
-                class="full-width toolbar-btn"
-                :label="`Aktuellen Skilltree löschen (${activeSkillTreeTitle})`"
-                @click="requestDeleteActiveSkillTree"
-              />
+              <q-list dense class="skill-global__list">
+                <q-item
+                  v-for="skill in globalSkillList"
+                  :key="skill.key"
+                  clickable
+                  dense
+                  class="skill-global__item"
+                  :class="{'skill-global__item--selected': skill.key === globalSkillSelectedKey}"
+                  @click="globalSkillSelectedKey = skill.key"
+                >
+                  <q-item-section avatar class="skill-global__avatar">
+                    {{ skill.icon }}
+                  </q-item-section>
+
+                  <q-item-section>
+                    <q-item-label class="skill-global__item-title">
+                      {{ skill.title }}
+                    </q-item-label>
+                    <q-item-label caption class="skill-global__item-meta">
+                      <span
+                        v-if="skill.treeTitles.length > 1"
+                        class="skill-global__count"
+                      >{{ skill.treeTitles.length }}× </span>
+                      {{ skill.treeTitles.join(' · ') }} · {{ rarityText(skill.rarity) }}
+                    </q-item-label>
+                  </q-item-section>
+
+                  <q-item-section side class="skill-global__side">
+                    <q-btn
+                      class="skill-global__link toolbar-btn"
+                      flat
+                      dense
+                      round
+                      icon="mdi-arrow-top-right"
+                      size="16px"
+                      :aria-label="`${skill.title} im Skilltree öffnen`"
+                      :title="`Im Skilltree öffnen: ${skill.treeTitles[0]}`"
+                      @click.stop="jumpToGlobalSkill(skill)"
+                    />
+                  </q-item-section>
+                </q-item>
+
+                <div
+                  v-if="globalSkillList.length === 0"
+                  class="skill-global__empty"
+                >
+                  Keine Skills gefunden.
+                </div>
+              </q-list>
             </div>
-          </div>
+          </q-expansion-item>
         </q-menu>
       </q-btn>
 
@@ -2857,6 +2961,15 @@ const nodeToDelete = ref(null)
 // SKILLTREE-VERWALTUNG
 const showTreeMenu = ref(false)
 const newSkillTreeTitle = ref('')
+
+// DEMO: globale Skill-Liste im Bibliotheks-Menü.
+const isGlobalSkillsOpen = ref(false)
+const globalSkillQuery = ref('')
+const globalSkillSelectedKey = ref('')
+
+const normalizedGlobalSkillQuery = computed(
+  () => String(globalSkillQuery.value ?? '').trim().toLowerCase()
+)
 const treeToDelete = ref(null)
 const showDeleteTreeConfirm = ref(false)
 const skillTreeFileInput = ref(null)
@@ -3164,7 +3277,7 @@ const trackSkillValid = computed(() => {
 
 // VUE FLOW
 const vueFlow = ref(null)
-const {getViewport, setViewport, zoomTo, onNodesInitialized, updateNodeInternals, getSelectedNodes, removeSelectedNodes} = useVueFlow()
+const {getViewport, setViewport, setCenter, zoomTo, onNodesInitialized, updateNodeInternals, getSelectedNodes, removeSelectedNodes} = useVueFlow()
 
 // 3-Punkte-Menüs sollen beim Zoomen eine konstante, gut klickbare
 // Bildschirmgröße behalten. Die Skalierung passiert im Canvas – dort wird
@@ -3460,15 +3573,181 @@ const edgeTypes = {
 
 // region COMPUTED
 
-const rarityLabel = computed(() => {
-  const rarity = selectedNode.value?.data.rarity
+const RARITY_VALUES = ['common', 'uncommon', 'rare', 'epic', 'legendary']
 
-  if (!['common', 'uncommon', 'rare', 'epic', 'legendary'].includes(rarity)) {
-    return ''
+function rarityText(rarity) {
+  return RARITY_VALUES.includes(rarity)
+    ? t(`SkillTree.rarity.${rarity}`)
+    : ''
+}
+
+const rarityLabel = computed(
+  () => rarityText(selectedNode.value?.data.rarity)
+)
+
+// ─────────────────────────────────────────
+// GLOBALE SKILL-LISTE (DEMO)
+// ─────────────────────────────────────────
+
+/**
+ * Skill-Daten eines Trees:
+ * - aktiver Tree: In-Memory-Nodes (auch ungespeicherte Änderungen)
+ * - sonst: gespeicherter Stand, sonst Seed-Definition
+ */
+function getTreeSkillData(treeId, tree) {
+  const sourceNodes = treeId === activeSkillTreeId.value && nodes.value.length
+    ? nodes.value
+    : skillTreeStore.getSkillTree(treeId)?.nodes
+
+  if (Array.isArray(sourceNodes) && sourceNodes.length) {
+    return sourceNodes
+      .filter(node => node.type === 'skill')
+      .map(node => node.data ?? {})
   }
 
-  return t(`SkillTree.rarity.${rarity}`)
+  return (tree.skills ?? []).filter(
+    skill => skill.type !== 'header' && skill.type !== 'externalLink'
+  )
+}
+
+const globalSkills = computed(() => {
+  if (!isGlobalSkillsOpen.value) {
+    return []
+  }
+
+  const grouped = new Map()
+
+  for (const [treeId, tree] of Object.entries(allSkillTrees.value)) {
+    for (const skill of getTreeSkillData(treeId, tree)) {
+      const title = String(skill.title ?? '').trim()
+
+      if (!title) {
+        continue
+      }
+
+      const key = title.toLowerCase()
+      let entry = grouped.get(key)
+
+      if (!entry) {
+        entry = {
+          key,
+          title,
+          icon: skill.icon || '•',
+          rarity: skill.rarity ?? 'common',
+          treeIds: [],
+          treeTitles: [],
+          occurrences: []
+        }
+        grouped.set(key, entry)
+      }
+
+      if (!entry.treeIds.includes(treeId)) {
+        entry.treeIds.push(treeId)
+        entry.treeTitles.push(tree.title)
+      }
+
+      if (
+        skill.id &&
+        !entry.occurrences.some(
+          item => item.treeId === treeId && item.nodeId === skill.id
+        )
+      ) {
+        entry.occurrences.push({
+          treeId,
+          treeTitle: tree.title,
+          nodeId: skill.id
+        })
+      }
+    }
+  }
+
+  return [...grouped.values()].sort(
+    (a, b) => a.title.localeCompare(b.title, 'de')
+  )
 })
+
+const globalSkillMatches = computed(() => {
+  const query = normalizedGlobalSkillQuery.value
+
+  if (!query) {
+    return globalSkills.value
+  }
+
+  return globalSkills.value.filter(
+    skill => skill.title.toLowerCase().includes(query)
+  )
+})
+
+const globalSkillSuggestions = computed(() => {
+  const query = normalizedGlobalSkillQuery.value
+
+  if (!query) {
+    return []
+  }
+
+  if (globalSkills.value.some(skill => skill.title.toLowerCase() === query)) {
+    return []
+  }
+
+  return globalSkillMatches.value.slice(0, 6)
+})
+
+const globalSkillList = computed(
+  () => globalSkillMatches.value.slice(0, 100)
+)
+
+function applyGlobalSkillSuggestion(skill) {
+  globalSkillQuery.value = skill.title
+  globalSkillSelectedKey.value = skill.key
+}
+
+/**
+ * Springt zum ersten Vorkommen eines globalen Skills:
+ * Tree laden (falls nötig), Node auswählen und zentrieren.
+ * Desktop: Bibliotheks-Menü bleibt offen. Mobil: schließen,
+ * weil Menü + Detail-Sheet sonst zu viel Fläche belegen.
+ */
+async function jumpToGlobalSkill(skill) {
+  const occurrence = skill?.occurrences?.[0]
+
+  if (!occurrence) {
+    return
+  }
+
+  if (isSkillTreeHidden(occurrence.treeId)) {
+    skillTreeSettingsStore.hiddenSkillTrees = hiddenSkillTreeIds.value.filter(
+      id => id !== occurrence.treeId
+    )
+  }
+
+  if (activeSkillTreeId.value !== occurrence.treeId) {
+    switchSkillTree(occurrence.treeId)
+  }
+
+  await nextTick()
+
+  const node = nodes.value.find(item => item.id === occurrence.nodeId)
+
+  if (!node) {
+    return
+  }
+
+  handleNodeClick({node})
+
+  const width = node.dimensions?.width || 160
+  const height = node.dimensions?.height || 148
+  const zoom = Math.max(getViewport().zoom || 1, 0.8)
+
+  setCenter(
+    node.position.x + width / 2,
+    node.position.y + height / 2,
+    {zoom, duration: 300}
+  )
+
+  if ($q.screen.lt.sm) {
+    showTreeMenu.value = false
+  }
+}
 
 const isHeaderNode = computed(() => {
   return selectedNode.value?.type === 'header'
@@ -9382,14 +9661,179 @@ body.body--dark .skill-edge-bubble__btn {
 // SKILLTREE-MENÜ
 .skill-tree-menu__body {
   width: 320px;
+  max-height: min(55vh, 520px);
+
   padding: 12px;
+
+  // Der Menü-Inhalt scrollt in der Section, nicht das ganze QMenu.
+  // Dadurch bleibt der „Skills“-Header bei offener Skilltrees-Section
+  // sichtbar.
+  overflow-y: auto;
 }
 
-.skill-tree-menu__title {
+.skill-tree-menu__expansion {
+  :deep(.q-item) {
+    min-height: 38px;
+    padding: 0 4px;
+  }
+
+  :deep(.q-item__label) {
+    font-size: 13px;
+  }
+
+  :deep(.q-item__label--caption) {
+    font-size: 11px;
+    opacity: 0.6;
+  }
+
+  :deep(.q-expansion-item__content) {
+    padding-top: 2px;
+  }
+}
+
+// SKILLS-DEMO (globale Liste)
+.skill-tree-menu__body--skills {
+  padding-top: 4px;
+}
+
+.skill-global__search {
+  margin-bottom: 2px;
+}
+
+.skill-global__hint {
   margin-bottom: 8px;
 
-  font-size: 14px;
+  font-size: 11px;
+  line-height: 1.35;
+
+  opacity: 0.6;
+}
+
+.skill-global__suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+
+  margin-bottom: 8px;
+  padding: 3px;
+
+  border-radius: 8px;
+
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.skill-global__suggestion {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  width: 100%;
+
+  margin: 0;
+  padding: 4px 6px;
+
+  border: 0;
+  border-radius: 6px;
+
+  background: none;
+  color: inherit;
+
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(127, 127, 127, 0.16);
+  }
+}
+
+.skill-global__suggestion-icon {
+  flex-shrink: 0;
+
+  width: 16px;
+
+  text-align: center;
+}
+
+.skill-global__suggestion-title {
+  flex: 1;
+  min-width: 0;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-global__suggestion-tree {
+  flex-shrink: 0;
+
+  max-width: 90px;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  font-size: 10px;
+
+  opacity: 0.55;
+}
+
+.skill-global__list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.skill-global__item {
+  border-radius: 8px;
+
+  &--selected {
+    background: rgba(127, 127, 127, 0.16);
+  }
+}
+
+.skill-global__avatar {
+  min-width: 26px;
+
+  font-size: 16px;
+}
+
+.skill-global__item-title {
+  font-size: 12px;
+}
+
+.skill-global__item-meta {
+  font-size: 10px;
+}
+
+.skill-global__side {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+
+  flex-shrink: 0;
+}
+
+.skill-global__link {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+}
+
+.skill-global__count {
   font-weight: 700;
+}
+
+.skill-global__empty {
+  padding: 12px;
+
+  font-size: 12px;
+  text-align: center;
+
+  opacity: 0.6;
 }
 
 .skill-tree-menu__list {
@@ -9773,6 +10217,12 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   color: #f0f0f0;
 
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+// Zwei Sections (Skilltrees/Skills) können höher werden als der Viewport.
+:global(.skill-tree-menu) {
+  max-height: min(82vh, 760px);
+  overflow-y: auto;
 }
 
 // Das Q-Menü der Skilltree-Verwaltung nutzt Quasars Dark-Theme (Schwarz).

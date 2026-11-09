@@ -974,6 +974,7 @@ import {NUTRIENT_SERIES} from '@/stores/nutrition/nutritionDefinitions'
 import {getDateKeyRange, getLocalDateKey, getMonthEnd, getMonthStart} from "@/utils/dateUtils"
 import {formatChartDate, getChartDayLabel, getChartRangeLabel} from "@/utils/chartUtils"
 import {formatDuration} from "@/utils/timeUtils"
+import {getVideoKey} from "@/utils/videoIdentity"
 
 import WrapperCard from "@/components/wrapper/WrapperCard.vue"
 import WrapperHeader from "@/components/wrapper/WrapperHeader.vue"
@@ -1984,7 +1985,9 @@ function getVideoInfo(entry) {
   // Die Statistikdaten sind die primäre Quelle.
   // Die Library dient nur als Fallback für alte Einträge.
   const libraryVideo = storeVideoLibrary.videos.find(
-    video => video.id === entry.videoId
+    video =>
+      video.id === entry.videoId ||
+      (entry.videoKey && getVideoKey(video) === entry.videoKey)
   )
 
   return {

@@ -136,11 +136,30 @@
         flat
         round
         dense
+        size="md"
         icon="fullscreen"
         class="fullscreen-btn"
         @click="toggleFullscreen"
       >
         <q-tooltip>Fullscreen</q-tooltip>
+      </q-btn>
+
+      <!-- Button: Check (nur im Workout Builder) -->
+      <q-btn
+        v-if="trackable"
+        flat
+        round
+        dense
+        size="md"
+        :color="tracked ? 'primary' : ''"
+        :icon="tracked ? 'mdi-checkbox-marked-outline' : 'mdi-checkbox-blank-outline'"
+        class="fullscreen-btn overlay-check-btn q-ml-xs"
+        :aria-label="tracked ? 'Erledigung entfernen' : 'Als erledigt markieren'"
+        @click="toggleTracked"
+      >
+        <q-tooltip>
+          {{ tracked ? 'Erledigung entfernen' : 'Als erledigt markieren' }}
+        </q-tooltip>
       </q-btn>
 
       <!-- Button: Nächstes Video -->
@@ -188,6 +207,18 @@ const props = defineProps({
   playbackRate: {
     type: Number,
     default: 1
+  },
+
+  // Checkbox-Tracking (nur Workout Builder). Der Player kennt keine
+  // Stores – die Parent-Komponente liefert Zustand und Aktion.
+  trackable: {
+    type: Boolean,
+    default: false
+  },
+
+  tracked: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -197,7 +228,8 @@ const emit = defineEmits([
   'ready',
   'error',
   'previous',
-  'next'
+  'next',
+  'toggle-track'
 ])
 // endregion
 
@@ -794,6 +826,12 @@ function navigateVideo(direction) {
   emit(direction)
 }
 
+// handle checkbox tracking (Parent schreibt in die Statistik)
+function toggleTracked() {
+  handleUserInteraction()
+  emit('toggle-track')
+}
+
 // endregion
 
 // region YOUTUBE
@@ -1123,6 +1161,16 @@ function showPlayerControls() {
   //padding: 0;
 
   font-size: clamp(12px, 4vw, 20px);
+}
+
+// Icon size of the check button only (not the button size).
+// Change the variable to adjust: 18px, 1.25em, clamp(12px, 4vw, 20px) …
+.video-overlay .overlay-check-btn {
+  --overlay-check-icon-size: 1.4em;
+
+  .q-icon {
+    font-size: var(--overlay-check-icon-size);
+  }
 }
 
 // FULLSCREEN CONTAINER

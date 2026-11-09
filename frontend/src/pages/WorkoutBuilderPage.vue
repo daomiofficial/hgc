@@ -39,15 +39,51 @@
 
             <q-space/>
 
-            <!-- Button: track workout -->
+            <!-- Button: check all / uncheck all videos -->
             <q-btn
               flat
               round
               class="toolbar-btn"
-              icon="fitness_center"
-              @click="trackWorkout"
+              :icon="allVideosChecked
+                ? 'mdi-checkbox-multiple-marked-outline'
+                : 'mdi-checkbox-multiple-blank-outline'"
+              :aria-label="allVideosChecked ? 'Uncheck all videos' : 'Check all videos'"
+              @click="toggleAllVideosChecked"
             >
-              <q-tooltip :delay="300">Track workout</q-tooltip>
+              <q-tooltip :delay="300">
+                {{ allVideosChecked ? 'Uncheck all videos' : 'Check all videos' }}
+              </q-tooltip>
+            </q-btn>
+
+            <!-- Button: playlist display options -->
+            <q-btn
+              flat
+              round
+              class="toolbar-btn"
+              icon="tune"
+              aria-label="Playlist display options"
+            >
+              <q-tooltip :delay="300">Playlist display</q-tooltip>
+
+              <q-menu anchor="bottom right" self="top right">
+                <q-list dense style="min-width: 260px">
+                  <q-item tag="label" v-ripple>
+                    <q-item-section>
+                      <q-item-label>Show checkboxes</q-item-label>
+
+                      <q-item-label caption>
+                        Checkbox column in playlist rows
+                      </q-item-label>
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-toggle
+                        v-model="storeConfig.settings.showPlaylistCheckboxes"
+                      />
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-menu>
             </q-btn>
 
             <!-- Button: Enable drag -->
@@ -88,8 +124,27 @@
                 />
 
                 <div
+                  v-if="showPlaylistCheckboxes"
+                  class="playlist-check"
+                  :class="{ 'playlist-check--after-drag': enableDrag }"
+                  @click.stop
+                  @pointerdown.stop
+                >
+                  <q-checkbox
+                    dense
+                    :checked-icon="'mdi-checkbox-marked-outline'"
+                    :unchecked-icon="'mdi-checkbox-blank-outline'"
+                    :model-value="isVideoChecked(element)"
+                    :aria-label="isVideoChecked(element)
+                      ? 'Erledigung entfernen'
+                      : 'Als erledigt markieren'"
+                    @update:model-value="toggleVideoChecked(element)"
+                  />
+                </div>
+
+                <div
                   class="video-text"
-                  :class="{ 'q-ml-sm': enableDrag }"
+                  :class="{ 'q-ml-sm': enableDrag || showPlaylistCheckboxes }"
                 >
                   <div
                     class="video-meta-overline"
@@ -129,7 +184,7 @@
               <!-- TOOLBAR -->
               <div
                 class="row items-center justify-end"
-                :style="{ paddingLeft: enableDrag ? null : '8px' }"
+                :style="{ paddingLeft: repetitionToolbarPadding }"
               >
                 <div
                   class="repetition-control"
@@ -210,7 +265,7 @@
                   </q-tooltip>
                 </q-btn>
 
-                <!-- BUTTON: TRACK VIDEO -->
+                <!-- BUTTON: VIDEO OPTIONS -->
                 <q-btn
                   flat
                   dense
@@ -218,23 +273,46 @@
                   size="sm"
                   icon="more_vert"
                   class="list-toolbar-btn"
+                  :class="{ 'playlist-check-done': !showPlaylistCheckboxes && isVideoChecked(element) }"
                   style="border-radius: 4px 0 3px 0 !important;"
                   @pointerdown.stop
                   @click.stop
                 >
                   <q-menu>
-                    <q-list dense style="min-width: 160px">
+                    <q-list dense style="min-width: 180px">
+                      <!-- Check, wenn die Spalte ausgeblendet ist -->
                       <q-item
+                        v-if="!showPlaylistCheckboxes"
                         clickable
                         v-close-popup
-                        @click.stop="trackVideo(element, element.repetitions ?? 1)"
+                        @click.stop="toggleVideoChecked(element)"
                       >
                         <q-item-section avatar>
-                          <q-icon name="fitness_center"/>
+                          <q-icon
+                            :name="isVideoChecked(element)
+                              ? 'mdi-checkbox-marked-outline'
+                              : 'mdi-checkbox-blank-outline'"
+                            :color="isVideoChecked(element) ? 'primary' : undefined"
+                          />
                         </q-item-section>
 
                         <q-item-section>
-                          Track video
+                          {{ isVideoChecked(element) ? 'Checked' : 'Not checked' }}
+                        </q-item-section>
+                      </q-item>
+
+                      <!-- Log reps (unabhängig vom Check) -->
+                      <q-item
+                        clickable
+                        v-close-popup
+                        @click.stop="openLogReps(element)"
+                      >
+                        <q-item-section avatar>
+                          <q-icon name="exposure_plus_1"/>
+                        </q-item-section>
+
+                        <q-item-section>
+                          Log reps
                         </q-item-section>
                       </q-item>
 
@@ -396,9 +474,12 @@
         :video="activeVideo"
         :playback-rate="playbackRate"
         :autoplay="false"
+        :trackable="activeVideoSource === 'workout' && Boolean(activePlaylistItemId)"
+        :tracked="activeVideoChecked"
         @ended="playNextVideo"
         @previous="playPreviousVideo"
         @next="playNextVideo"
+        @toggle-track="toggleActiveVideoChecked"
       >
         <template #overlay>
           <span
@@ -566,6 +647,110 @@
       </q-card>
     </q-dialog>
 
+    <!-- LOG REPS DIALOG -->
+    <q-dialog v-model="showLogRepsDialog">
+      <q-card style="width: 380px; max-width: 92vw;">
+        <q-card-section class="row items-center q-pb-sm">
+          <div class="text-h6">
+            Log reps
+          </div>
+
+          <q-space/>
+
+          <q-btn
+            flat
+            round
+            dense
+            icon="close"
+            @click="showLogRepsDialog = false"
+          />
+        </q-card-section>
+
+        <q-separator/>
+
+        <q-card-section>
+          <div class="text-body2 ellipsis q-mb-xs">
+            {{ logRepsVideo?.name }}
+          </div>
+
+          <div class="row items-center justify-between q-mt-md">
+            <div>
+              <div class="text-caption text-grey-7">
+                Today
+              </div>
+
+              <div class="text-h5">
+                {{ logRepsCount }}
+              </div>
+            </div>
+
+            <div class="row items-center q-gutter-sm">
+              <q-btn
+                round
+                dense
+                outline
+                icon="remove"
+                aria-label="Remove one rep"
+                :disable="logRepsCount <= 0"
+                @click="adjustLogReps(-1)"
+              />
+
+              <q-btn
+                round
+                dense
+                color="primary"
+                icon="add"
+                aria-label="Add one rep"
+                @click="adjustLogReps(1)"
+              />
+            </div>
+          </div>
+
+          <div class="text-caption text-grey-7 q-mt-sm">
+            Plan: {{ logRepsVideo?.repetitions ?? 1 }} reps
+          </div>
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn
+            color="primary"
+            label="Done"
+            @click="showLogRepsDialog = false"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- NEW SESSION DIALOG -->
+    <q-dialog v-model="showNewSessionDialog">
+      <q-card style="width: 420px; max-width: 92vw;">
+        <q-card-section>
+          <div class="text-h6">
+            Start new session?
+          </div>
+        </q-card-section>
+
+        <q-card-section>
+          Checked videos stay in your statistics. The new session starts
+          with empty checkboxes, so you can track each video again.
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn
+            flat
+            label="Cancel"
+            @click="showNewSessionDialog = false"
+          />
+
+          <q-btn
+            color="primary"
+            label="Start new session"
+            @click="startNewSession"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
     <!-- VIDEO LIBRARY DIALOG -->
     <VideoLibraryDialog v-model="showVideoLibraryDialog"/>
   </q-page>
@@ -573,19 +758,24 @@
 
 <script setup>
 // region IMPORTS
-import {computed, onMounted, ref} from 'vue'
+import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
 import {Notify} from "quasar";
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import {VueDraggable} from 'vue-draggable-plus'
 
+import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
-import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
+import {
+  normalizeTrackingPeriod,
+  useStoreWorkoutStatistics
+} from '@/stores/workout/storeWorkoutStatistics'
 import {useStoreWorkouts} from "@/stores/workout/storeWorkouts";
 
 import {formatDuration} from "@/utils/timeUtils";
 import {extractYouTubeId} from "@/utils/youtube";
+import {getVideoKey} from "@/utils/videoIdentity";
 
 import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
 import WorkoutTemplates from '@/components/workout/WorkoutTemplates.vue'
@@ -601,6 +791,7 @@ import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFi
 
 // model
 // data
+const storeConfig = useStoreConfig()
 const storeVideoLibrary = useStoreVideoLibrary()
 const storeWorkoutBuilder = useStoreWorkoutBuilder() // current builder state saving
 const storeWorkouts = useStoreWorkouts() // workouts list saving
@@ -613,6 +804,9 @@ const videoPlayer = ref(null)
 const enableDrag = ref(false)
 
 const showVideoLibraryDialog = ref(false)
+const showLogRepsDialog = ref(false)
+const logRepsVideo = ref(null)
+const showNewSessionDialog = ref(false)
 const showUnsavedChangesDialog = ref(false)
 const showSaveWorkoutDialog = ref(false)
 const showNewWorkoutDialog = ref(false)
@@ -621,6 +815,9 @@ const showDeleteWorkoutDialog = ref(false)
 const pendingWorkout = ref(null)
 const pendingDuplicateWorkout = ref(null)
 const pendingDeleteWorkoutId = ref(null)
+
+// Session-/Periodenwechsel um Mitternacht (ohne Reload) erkennen.
+let sessionTimer = null
 
 // Settings
 const playbackRate = ref(1)
@@ -646,6 +843,65 @@ const activeVideoRepetitions = computed(() => {
 
   return video?.repetitions ?? 1
 })
+
+// region TRACKING STATE
+
+/** Checkbox-Spalte in der Playlist (globale UI-Präferenz). */
+const showPlaylistCheckboxes = computed(() =>
+  storeConfig.settings.showPlaylistCheckboxes !== false
+)
+
+// 28px Checkbox-Spalte + 4px Ausgleich des negativen Margins im Header.
+// Im Edit-Mode wird bewusst NICHT die Drag-Handle-Breite addiert.
+const CHECK_COLUMN_OFFSET = 32
+
+/**
+ * Linker Abstand der Reps-Toolbar: liegt die Checkbox-Spalte davor,
+ * rutscht die Reps-Zeile um eine Spaltenbreite nach rechts (unter den
+ * Titel). Ohne Spalte bleibt der bisherige Abstand.
+ */
+const repetitionToolbarPadding = computed(() => {
+  const base = enableDrag.value ? 0 : 8
+  const checkOffset = showPlaylistCheckboxes.value ? CHECK_COLUMN_OFFSET : 0
+  const total = base + checkOffset
+
+  return total > 0 ? `${total}px` : null
+})
+
+/** Reset-Periode des aktiven Templates (Bestand = session). */
+const activeTrackingPeriod = computed(() => {
+  const workout = storeWorkoutBuilder.workoutId
+    ? storeWorkouts.getWorkout(storeWorkoutBuilder.workoutId)
+    : null
+
+  return normalizeTrackingPeriod(workout?.trackingPeriod)
+})
+
+/** videoKeys, die in der aktuellen Periode erledigt sind. */
+const checkedVideoKeys = computed(() =>
+  storeWorkoutStatistics.getCheckedVideoKeys({
+    period: activeTrackingPeriod.value,
+    sessionId: storeWorkoutBuilder.sessionId
+  })
+)
+
+const activeVideoChecked = computed(() =>
+  Boolean(activeVideo.value) && isVideoChecked(activeVideo.value)
+)
+
+/** Sind alle Playlist-Zeilen in der aktuellen Periode erledigt? */
+const allVideosChecked = computed(() =>
+  videoPlaylist.value.length > 0 &&
+  videoPlaylist.value.every(video => isVideoChecked(video))
+)
+
+const logRepsCount = computed(() =>
+  logRepsVideo.value
+    ? storeWorkoutStatistics.getTrackedReps(logRepsVideo.value)
+    : 0
+)
+
+// endregion
 
 /**
  * videoLibrary object computed to change based on filters
@@ -809,7 +1065,19 @@ const videoLibrary = computed(() => {
  * Initial setup loading phase
  */
 onMounted(async () => {
+  // Erst den gespeicherten Builder-Stand laden, bevor Session/Playlist
+  // angefasst werden (verhindert Überschreiben durch frühe Saves).
+  await storeWorkoutBuilder.ready
   await storeWorkouts.initializeSeedWorkouts()
+
+  // Session für heute sicherstellen (überlebt App-Reloads).
+  storeWorkoutBuilder.ensureSession()
+  document.addEventListener('visibilitychange', handleSessionVisibility)
+
+  // Mitternacht: Session/Perioden-Status auch bei offener App neu bewerten.
+  sessionTimer = window.setInterval(() => {
+    storeWorkoutBuilder.ensureSession()
+  }, 60_000)
 
   // Bestehenden Builder wiederherstellen
   if (
@@ -845,6 +1113,21 @@ onMounted(async () => {
   }
 })
 
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', handleSessionVisibility)
+  clearInterval(sessionTimer)
+  sessionTimer = null
+})
+
+/**
+ * Nach Mitternacht (App wieder sichtbar) eine neue Session starten.
+ */
+function handleSessionVisibility() {
+  if (document.visibilityState === 'visible') {
+    storeWorkoutBuilder.ensureSession()
+  }
+}
+
 // endregion
 
 // region FUNCTIONS
@@ -854,6 +1137,14 @@ onMounted(async () => {
 function saveAndSelectWorkout() {
   const workout = pendingWorkout.value
   const duplicateTarget = pendingDuplicateWorkout.value
+
+  // Klick auf das aktive Template: nach dem Speichern NICHT neu laden –
+  // der Builder ist bereits der neue gespeicherte Stand.
+  const isActiveWorkout = Boolean(
+    workout &&
+    storeWorkoutBuilder.workoutId &&
+    workout.id === storeWorkoutBuilder.workoutId
+  )
 
   if (storeWorkoutBuilder.workoutId) {
     const workoutData = getWorkoutData()
@@ -871,13 +1162,30 @@ function saveAndSelectWorkout() {
   showUnsavedChangesDialog.value = false
 
   if (workout) {
-    editWorkout(workout)
+    if (isActiveWorkout) {
+      storeWorkoutBuilder.createSnapshot()
+      return
+    }
+
+    editWorkout(freshWorkout(workout))
     return
   }
 
   if (duplicateTarget) {
-    duplicateAndEditWorkout(duplicateTarget)
+    duplicateAndEditWorkout(freshWorkout(duplicateTarget))
   }
+}
+
+/**
+ * Holt den aktuellen Stand eines Templates aus dem Store (das
+ * übergebene Objekt kann nach einem Save veraltet sein).
+ */
+function freshWorkout(workout) {
+  if (!workout?.id) {
+    return workout
+  }
+
+  return storeWorkouts.getWorkout(workout.id) ?? workout
 }
 
 /**
@@ -892,12 +1200,12 @@ function discardAndSelectWorkout() {
   showUnsavedChangesDialog.value = false
 
   if (workout) {
-    editWorkout(workout)
+    editWorkout(freshWorkout(workout))
     return
   }
 
   if (duplicateTarget) {
-    duplicateAndEditWorkout(duplicateTarget)
+    duplicateAndEditWorkout(freshWorkout(duplicateTarget))
   }
 }
 
@@ -914,17 +1222,49 @@ function cancelSelectWorkout() {
  * Select a workout.
  */
 function selectWorkout(workout) {
-  if (workout.id === storeWorkoutBuilder.workoutId) {
-    return
-  }
+  const isActiveWorkout = workout.id === storeWorkoutBuilder.workoutId
 
+  // Auch beim aktiven Template gilt: ungespeicherte Änderungen zuerst
+  // klären (Save / Discard / Cancel).
   if (storeWorkoutBuilder.hasUnsavedChanges) {
     pendingWorkout.value = workout
     showUnsavedChangesDialog.value = true
     return
   }
 
+  if (isActiveWorkout) {
+    // Daily/Weekly: Ein Session-Neustart ändert keine Checkbox –
+    // der Klick hat nichts zu tun (kein Dialog, keine Notification).
+    if (activeTrackingPeriod.value !== 'session') {
+      return
+    }
+
+    // Session: bei gesetzten Checks erst bestätigen lassen.
+    if (checkedVideoKeys.value.size > 0) {
+      showNewSessionDialog.value = true
+      return
+    }
+
+    startNewSession()
+    return
+  }
+
   editWorkout(workout)
+}
+
+/**
+ * Startet eine neue Session. Statistik-Marker bleiben erhalten; nur
+ * die Session-Checkboxen beginnen leer.
+ */
+function startNewSession() {
+  storeWorkoutBuilder.startSession()
+  showNewSessionDialog.value = false
+
+  Notify.create({
+    type: 'info',
+    message: 'New session started.',
+    timeout: 1800
+  })
 }
 
 async function editWorkout(workout) {
@@ -966,6 +1306,7 @@ async function editWorkout(workout) {
     ? {...matchedVideo}
     : null
 
+  storeWorkoutBuilder.startSession()
   storeWorkoutBuilder.createSnapshot()
 }
 
@@ -1106,6 +1447,7 @@ function getWorkoutData() {
   return {
     name: storeWorkoutBuilder.workoutName.trim(),
     description: '',
+    trackingPeriod: activeTrackingPeriod.value,
     playlist: videoPlaylist.value.map(video => ({
       id: video.id,
       name: video.name,
@@ -1163,9 +1505,8 @@ function cancelSaveWorkout() {
 // region TRACKING
 
 /**
- * Track a single video manually.
- * Playlist videos use their configured repetitions.
- * Library videos are tracked once.
+ * Track a library video manually (Library-Spalte). Zählt einmal pro
+ * repetition, unabhängig vom Checkbox-Tracking.
  */
 function trackVideo(video, repetitions = 1) {
   const count = Math.max(1, Number(repetitions) || 1)
@@ -1176,14 +1517,142 @@ function trackVideo(video, repetitions = 1) {
 
   Notify.create({
     type: 'positive',
-    message: `${video.name} tracked ${count} time${count === 1 ? '' : 's'}.`
+    message: `${video.name} tracked ${count} time${count === 1 ? '' : 's'} in statistics.`
   })
 }
 
 /**
- * Track every playlist video according to its repetitions.
+ * Ist die Playlist-Zeile in der aktuellen Template-Periode erledigt?
  */
-function trackWorkout() {
+function isVideoChecked(video) {
+  const key = getVideoKey(video)
+
+  return Boolean(key) && checkedVideoKeys.value.has(key)
+}
+
+/**
+ * Check/Uncheck einer Playlist-Zeile. Check zählt die geplanten Reps
+ * und legt einen Marker an, Uncheck nimmt genau diesen wieder zurück.
+ */
+function toggleVideoChecked(video) {
+  if (!video) {
+    return
+  }
+
+  // Nach Mitternacht automatisch eine neue Session beginnen.
+  storeWorkoutBuilder.ensureSession()
+
+  const period = activeTrackingPeriod.value
+
+  if (isVideoChecked(video)) {
+    const result = storeWorkoutStatistics.untrackCheckedVideo(video, {
+      period,
+      sessionId: storeWorkoutBuilder.sessionId
+    })
+
+    if (result.removed > 0) {
+      Notify.create({
+        type: 'info',
+        message: `Removed from statistics: ${video.name}`,
+        caption: `${result.reps} rep${result.reps === 1 ? '' : 's'} un-tracked`,
+        timeout: 1800
+      })
+    }
+
+    return
+  }
+
+  const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
+    period,
+    reps: video.repetitions ?? 1,
+    sessionId: storeWorkoutBuilder.sessionId
+  })
+
+  if (marker) {
+    Notify.create({
+      type: 'positive',
+      message: `Tracked in statistics: ${video.name}`,
+      caption: `${marker.reps} rep${marker.reps === 1 ? '' : 's'}`,
+      timeout: 1800
+    })
+  }
+}
+
+function toggleActiveVideoChecked() {
+  // Immer die aktuelle Playlist-Zeile nutzen (Reps können sich
+  // geändert haben, seit das Video aktiv wurde).
+  const video = videoPlaylist.value.find(
+    entry => entry.id === activePlaylistItemId.value
+  ) ?? activeVideo.value
+
+  if (!video) {
+    return
+  }
+
+  toggleVideoChecked(video)
+}
+
+/**
+ * Toolbar-Toggle: check all / uncheck all.
+ */
+function toggleAllVideosChecked() {
+  if (allVideosChecked.value) {
+    uncheckAllVideos()
+    return
+  }
+
+  checkAllVideos()
+}
+
+/**
+ * Uncheck-all: alle erledigten Playlist-Zeilen der Periode zurücksetzen.
+ */
+function uncheckAllVideos() {
+  storeWorkoutBuilder.ensureSession()
+
+  const period = activeTrackingPeriod.value
+  let unchecked = 0
+  let repsRemoved = 0
+
+  videoPlaylist.value.forEach(video => {
+    if (!isVideoChecked(video)) {
+      return
+    }
+
+    const result = storeWorkoutStatistics.untrackCheckedVideo(video, {
+      period,
+      sessionId: storeWorkoutBuilder.sessionId
+    })
+
+    if (result.removed > 0) {
+      unchecked++
+      repsRemoved += result.reps
+    }
+  })
+
+  if (unchecked === 0) {
+    Notify.create({
+      type: 'info',
+      message: 'No videos are checked.'
+    })
+
+    return
+  }
+
+  Notify.create({
+    type: 'info',
+    message: `${unchecked} video${unchecked === 1 ? '' : 's'} removed from statistics.`,
+    caption: `${repsRemoved} rep${repsRemoved === 1 ? '' : 's'} un-tracked`,
+    timeout: 1800
+  })
+}
+
+/**
+ * Check-all: alle noch offenen Playlist-Zeilen erledigen.
+ */
+function checkAllVideos() {
+  storeWorkoutBuilder.ensureSession()
+
   if (videoPlaylist.value.length === 0) {
     Notify.create({
       type: 'warning',
@@ -1192,25 +1661,64 @@ function trackWorkout() {
     return
   }
 
-  let totalRepetitions = 0
+  let checked = 0
+  let repsTracked = 0
 
   videoPlaylist.value.forEach(video => {
-    const repetitions = Math.max(
-      1,
-      Number(video.repetitions) || 1
-    )
-
-    for (let i = 0; i < repetitions; i++) {
-      storeWorkoutStatistics.trackVideo(video)
+    if (isVideoChecked(video)) {
+      return
     }
 
-    totalRepetitions += repetitions
+    const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
+      period: activeTrackingPeriod.value,
+      reps: video.repetitions ?? 1,
+      sessionId: storeWorkoutBuilder.sessionId
+    })
+
+    if (marker) {
+      checked++
+      repsTracked += marker.reps
+    }
   })
+
+  if (checked === 0) {
+    Notify.create({
+      type: 'info',
+      message: 'All videos are already checked.'
+    })
+
+    return
+  }
 
   Notify.create({
     type: 'positive',
-    message: `Workout tracked: ${totalRepetitions} repetitions.`
+    message: `${checked} video${checked === 1 ? '' : 's'} tracked in statistics.`,
+    caption: `${repsTracked} rep${repsTracked === 1 ? '' : 's'}`,
+    timeout: 1800
   })
+}
+
+/**
+ * Log reps: unabhängige Anpassung des heutigen Counts.
+ */
+function openLogReps(video) {
+  if (!video) {
+    return
+  }
+
+  logRepsVideo.value = video
+  showLogRepsDialog.value = true
+}
+
+function adjustLogReps(delta) {
+  if (!logRepsVideo.value) {
+    return
+  }
+
+  storeWorkoutStatistics.adjustTrackedReps(
+    logRepsVideo.value,
+    delta
+  )
 }
 
 // endregion
@@ -1571,6 +2079,45 @@ function repetitionWidth(value) {
 .video-text {
   min-width: 0;
   flex: 1;
+}
+
+// Checkbox-/Status-Spalte in der Playlist
+.playlist-check {
+  display: flex;
+  align-items: center;
+  margin-left: -4px;
+
+  .q-checkbox__inner {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+  }
+
+  // Outlined checkbox icons (matched to the overlay check button).
+  .q-checkbox__icon {
+    font-size: 22px;
+  }
+}
+
+// Drag-Handle und Checkbox brauchen sichtbaren Abstand.
+.playlist-check--after-drag {
+  margin-left: 6px;
+}
+
+// Status-Punkt am 3-Dots-Button, wenn die Spalte ausgeblendet ist
+.playlist-check-done {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: 2px;
+    right: 2px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--q-primary);
+  }
 }
 
 .video-title {

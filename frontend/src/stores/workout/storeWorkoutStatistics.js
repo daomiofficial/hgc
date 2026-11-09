@@ -18,11 +18,30 @@
 import {defineStore} from 'pinia'
 import {ref} from 'vue'
 
-import {getDateKeyRange, getLocalDateKey} from '@/utils/dateUtils'
+import {
+  getDateKeyRange,
+  getLocalDateKey,
+  getWeekEnd,
+  getWeekStart
+} from '@/utils/dateUtils'
+import {getVideoKey} from '@/utils/videoIdentity'
 import {getStatistics} from '@/services/api/statisticsApi'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
+
+// Tracking-Perioden der Template-Checkboxen.
+export const TRACKING_PERIODS = ['session', 'daily', 'weekly']
+
+/**
+ * Normalisiert eine Template-Periode; unbekannte/fehlende Werte
+ * fallen auf `session` (Default für Bestands-Templates).
+ */
+export function normalizeTrackingPeriod(period) {
+  return TRACKING_PERIODS.includes(period)
+    ? period
+    : 'session'
+}
 
 export const useStoreWorkoutStatistics = defineStore(
   'storeWorkoutStatistics',
@@ -267,43 +286,16 @@ export const useStoreWorkoutStatistics = defineStore(
 
     function trackVideo(video) {
       const date = getLocalDateKey()
+      const entry = ensureVideoEntry(video, date)
 
-      if (!statistics.value[date]) {
-        statistics.value[date] = []
-      }
+      entry.count = (Number(entry.count) || 0) + 1
 
-      const existingEntry = statistics.value[date].find(
-        entry =>
-          entry.type === 'video' &&
-          entry.videoId === video.id
-      )
+      applyVideoMeta(entry, video)
 
-      if (existingEntry) {
-        existingEntry.count++
-
-        // Metadaten aktualisieren, falls sie inzwischen ergänzt wurden.
-        existingEntry.name = video.name ?? existingEntry.name
-        existingEntry.category = video.category ?? existingEntry.category ?? null
-        existingEntry.duration = video.duration ?? existingEntry.duration ?? null
-
-        touch(existingEntry)
-      } else {
-        const newEntry = {
-          id: crypto.randomUUID(),
-          type: 'video',
-          videoId: video.id,
-          name: video.name,
-          category: video.category ?? null,
-          duration: video.duration ?? null,
-          count: 1
-        }
-
-        touch(newEntry)
-
-        statistics.value[date].push(newEntry)
-      }
-
+      touch(entry)
       saveStore()
+
+      return entry
     }
 
 
@@ -616,6 +608,303 @@ export const useStoreWorkoutStatistics = defineStore(
     // endregion TRACKING
 
 
+    // region VIDEO CHECKS (Checkbox-Tracking)
+
+    /**
+     * Ein Video-Eintrag gilt als derselbe, wenn der stabile videoKey
+     * passt. Für Altdaten (vor videoKey) zählt zusätzlich die videoId.
+     */
+    function videoMatchesEntry(entry, video, key) {
+      if (!entry || entry.type !== 'video') {
+        return false
+      }
+
+      if (key && entry.videoKey === key) {
+        return true
+      }
+
+      return Boolean(video?.id && entry.videoId === video.id)
+    }
+
+    function findVideoEntry(video, date, key = getVideoKey(video)) {
+      return (statistics.value[date] ?? []).find(
+        entry => videoMatchesEntry(entry, video, key)
+      ) ?? null
+    }
+
+    /**
+     * Holt den Tages-Eintrag eines Videos oder legt ihn an.
+     * `checks` hält die Check-Marker (id/at/sessionId/reps).
+     */
+    function ensureVideoEntry(video, date, key = getVideoKey(video)) {
+      const existing = findVideoEntry(video, date, key)
+
+      if (existing) {
+        if (key && !existing.videoKey) {
+          existing.videoKey = key
+        }
+
+        if (!Array.isArray(existing.checks)) {
+          existing.checks = []
+        }
+
+        return existing
+      }
+
+      if (!statistics.value[date]) {
+        statistics.value[date] = []
+      }
+
+      const entry = {
+        id: crypto.randomUUID(),
+        type: 'video',
+        videoId: video?.id ?? null,
+        videoKey: key || null,
+        name: video?.name,
+        category: video?.category ?? null,
+        duration: video?.duration ?? null,
+        count: 0,
+        checks: []
+      }
+
+      statistics.value[date].push(entry)
+
+      return entry
+    }
+
+    function applyVideoMeta(entry, video) {
+      if (!entry || !video) {
+        return
+      }
+
+      entry.name = video.name ?? entry.name
+      entry.category = video.category ?? entry.category ?? null
+      entry.duration = video.duration ?? entry.duration ?? null
+    }
+
+    /**
+     * Datums-Keys der aktuellen Periode. Sessions enden spätestens um
+     * Mitternacht, daher immer nur „heute".
+     */
+    function periodDateKeys(period) {
+      if (normalizeTrackingPeriod(period) === 'weekly') {
+        return getDateKeyRange(getWeekStart(), getWeekEnd())
+      }
+
+      return [getLocalDateKey()]
+    }
+
+    /**
+     * Ist das Video in der Periode als erledigt markiert?
+     * - session: Check-Marker mit current sessionId
+     * - daily:   Marker im heutigen Eintrag
+     * - weekly:  Marker in der aktuellen Woche (Mo–So)
+     */
+    function isVideoChecked(video, {period = 'session', sessionId = null} = {}) {
+      const normalizedPeriod = normalizeTrackingPeriod(period)
+      const key = getVideoKey(video)
+
+      for (const date of periodDateKeys(normalizedPeriod)) {
+        const entry = findVideoEntry(video, date, key)
+        const checks = Array.isArray(entry?.checks) ? entry.checks : []
+
+        if (normalizedPeriod === 'session') {
+          if (sessionId && checks.some(check => check.sessionId === sessionId)) {
+            return true
+          }
+
+          continue
+        }
+
+        if (checks.length > 0) {
+          return true
+        }
+      }
+
+      return false
+    }
+
+    /**
+     * Set aller videoKeys, die in der Periode erledigt sind (für die
+     * Listen-Darstellung und Bulk-Check).
+     */
+    function getCheckedVideoKeys({period = 'session', sessionId = null} = {}) {
+      const normalizedPeriod = normalizeTrackingPeriod(period)
+      const keys = new Set()
+
+      for (const date of periodDateKeys(normalizedPeriod)) {
+        for (const entry of statistics.value[date] ?? []) {
+          if (!entry?.videoKey) {
+            continue
+          }
+
+          const checks = Array.isArray(entry.checks) ? entry.checks : []
+          const done = normalizedPeriod === 'session'
+            ? Boolean(sessionId) && checks.some(check => check.sessionId === sessionId)
+            : checks.length > 0
+
+          if (done) {
+            keys.add(entry.videoKey)
+          }
+        }
+      }
+
+      return keys
+    }
+
+    /** Heute getrackte Reps eines Videos (unabhängig vom Check). */
+    function getTrackedReps(video, date = getLocalDateKey()) {
+      const entry = findVideoEntry(video, date)
+
+      return Math.max(0, Number(entry?.count) || 0)
+    }
+
+    /**
+     * Check: erledigt die Zeile für die Periode. Zählt die geplanten
+     * Reps und legt einen Marker für exaktes Uncheck an.
+     * Idempotent: ist die Periode schon erledigt, passiert nichts.
+     */
+    function trackCheckedVideo(
+      video,
+      {reps = 1, sessionId = null, period = 'session'} = {}
+    ) {
+      if (isVideoChecked(video, {period, sessionId})) {
+        return null
+      }
+
+      const date = getLocalDateKey()
+      const entry = ensureVideoEntry(video, date)
+      const normalizedReps = Math.max(1, Math.floor(Number(reps) || 1))
+
+      entry.checks.push({
+        id: crypto.randomUUID(),
+        at: Date.now(),
+        sessionId: sessionId ?? null,
+        reps: normalizedReps
+      })
+
+      entry.count = (Number(entry.count) || 0) + normalizedReps
+
+      applyVideoMeta(entry, video)
+      touch(entry)
+      saveStore()
+
+      return entry.checks.at(-1)
+    }
+
+    /**
+     * Uncheck: entfernt die Check-Marker der aktuellen Periode und
+     * zieht genau deren Reps ab (Snapshot). Count 0 ⇒ Eintrag löschen
+     * (dadurch gehen auch verbliebene Marker weg → Auto-Uncheck).
+     */
+    function untrackCheckedVideo(
+      video,
+      {period = 'session', sessionId = null} = {}
+    ) {
+      const normalizedPeriod = normalizeTrackingPeriod(period)
+      const key = getVideoKey(video)
+      let removed = 0
+      let repsRemoved = 0
+
+      for (const date of periodDateKeys(normalizedPeriod)) {
+        const entry = findVideoEntry(video, date, key)
+
+        if (!entry) {
+          continue
+        }
+
+        const checks = Array.isArray(entry.checks) ? entry.checks : []
+        const keep = []
+        const remove = []
+
+        for (const check of checks) {
+          const matches = normalizedPeriod === 'session'
+            ? Boolean(sessionId) && check.sessionId === sessionId
+            : true
+
+          if (matches) {
+            remove.push(check)
+          } else {
+            keep.push(check)
+          }
+        }
+
+        if (remove.length === 0) {
+          continue
+        }
+
+        const repsToRemove = remove.reduce(
+          (sum, check) => sum + (Number(check.reps) || 0),
+          0
+        )
+
+        entry.checks = keep
+        entry.count = Math.max(
+          0,
+          (Number(entry.count) || 0) - repsToRemove
+        )
+
+        removed += remove.length
+        repsRemoved += repsToRemove
+
+        if (entry.count <= 0) {
+          deleteEntry(date, entry.id)
+        } else {
+          touch(entry)
+        }
+      }
+
+      if (removed > 0) {
+        saveStore()
+      }
+
+      return {removed, reps: repsRemoved}
+    }
+
+    /**
+     * Log reps: unabhängige Anpassung des Tages-Counts.
+     * Min 0; bei 0 wird der Eintrag (inkl. Marker) entfernt.
+     */
+    function adjustTrackedReps(video, delta, date = getLocalDateKey()) {
+      const amount = Math.trunc(Number(delta) || 0)
+
+      if (amount === 0) {
+        return getTrackedReps(video, date)
+      }
+
+      const key = getVideoKey(video)
+      let entry = findVideoEntry(video, date, key)
+
+      if (!entry) {
+        if (amount < 0) {
+          return 0
+        }
+
+        entry = ensureVideoEntry(video, date, key)
+      }
+
+      const nextCount = Math.max(
+        0,
+        (Number(entry.count) || 0) + amount
+      )
+
+      if (nextCount === 0) {
+        deleteEntry(date, entry.id)
+        return 0
+      }
+
+      entry.count = nextCount
+
+      applyVideoMeta(entry, video)
+      touch(entry)
+      saveStore()
+
+      return nextCount
+    }
+
+    // endregion VIDEO CHECKS
+
+
     // region ENTRIES
 
     function addTextEntry(text, date = getLocalDateKey()) {
@@ -689,6 +978,13 @@ export const useStoreWorkoutStatistics = defineStore(
       decreaseCount,
       touchEntry,
       moveEntry,
+
+      isVideoChecked,
+      getCheckedVideoKeys,
+      getTrackedReps,
+      trackCheckedVideo,
+      untrackCheckedVideo,
+      adjustTrackedReps,
 
       addTextEntry,
       deleteEntry

@@ -35,6 +35,10 @@ export const useStoreConfig = defineStore(
       colorPrimary: getCssVar('primary'),
       headerGradient: 'solid', // 'solid' | 'depth' | 'glow' | 'edge' | 'diagonal'
       // colorBackground: getCssVar('accent'),
+
+      // Workout-Builder-Playlist: Checkbox-/Status-Spalte anzeigen.
+      // Globale UI-Präferenz (gerätespezifisch, kein Sync).
+      showPlaylistCheckboxes: true,
     }
 
     const settings = reactive({...defaults})

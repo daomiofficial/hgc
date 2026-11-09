@@ -269,6 +269,13 @@ bugtracking:
 - 20 min    - architektur: stores machen loadStore + initializeSeedData -> dafür überall aus mounted raus (logik: store ist für laden selbst verantwortlich) → V0.7 Store-Vertrag (kein Schreiben beim Laden)
 
 - workout finished dialog! (yay! little sparkly effekt and all) say "3 videos done this workout!" oder so -> track in list tracked videos of this workout (shall reflect what was tracked exactly!) and then show this on the success dialog. (Button -> see statistics oder so)
+
+Tracking-Checkbox (09.11.2026, V1 gebaut):
+- [x] Statistik: `videoKey` (yt:/local:), Check-Marker, Log-reps, Uncheck per Marker-Snapshot, 0 ⇒ Eintrag löschen/Auto-Uncheck
+- [x] Builder: Session (`sessionId` in `hgc-workout-builder`), Checkbox-Spalte (Setting `showPlaylistCheckboxes`), 3-Dots-Fallback + Status-Punkt, Overlay-Check, Check all
+- [x] Templates: Pencil/Eye-Modus, Duplicate/Delete/Tracking-Menü (session/daily/weekly, Default session)
+- [ ] Solo-Export Workout Builder: `showPlaylistCheckboxes` aus `hgc-config` mit exportieren – sonst ist der Export unvollständig (das Setting steuert die Builder-Playlist-UI).
+- [ ] Offen: RLG-Anbindung (read-only), Check-Status pro Zeile bei Duplikat-Videos, Sync-Randfall Count-0-Löschung (Delete-wins).
 - offline - local files matching (Automatismus bei Library gut, bei Bilder nicht (Vergleichen), Was wenn Video komplett anders benannt wird? (z.b. von "strong & awake legs" zu "horse stance + wheel turns + down dog"))
 - ~~build simple persistence (save all localStorage to supabase & get again - via admin pw in settings top right) v0.1 persistence~~ → erledigt als V0.1 (19.10.2026, localStorage-Layer über storageService); Supabase-Teil = V0.4 mit E-Mail+Passwort (Plan A, keine Admin-PW)
 - logik definieren, um neue seed daten in library einzupflegen → V0.7 Seed-Verwaltung („Seeds nachladen")

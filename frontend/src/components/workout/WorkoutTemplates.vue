@@ -16,17 +16,31 @@
 
       <q-space/>
 
+      <!-- BUTTON: VIEW/EDIT MODE -->
+      <q-btn
+        flat
+        round
+        class="toolbar-btn"
+        :icon="editMode ? 'mdi-eye-outline' : 'mdi-pencil-outline'"
+        :aria-label="editMode ? 'Zur Ansicht wechseln' : 'Templates bearbeiten'"
+        @click="editMode = !editMode"
+      >
+        <q-tooltip :delay="300">
+          {{ editMode ? 'Done' : 'Edit templates' }}
+        </q-tooltip>
+      </q-btn>
+
       <!-- BUTTON: TEMPLATE SETTINGS -->
       <q-btn
         flat
         round
         class="toolbar-btn"
         icon="settings"
-        aria-label="Template settings"
+        aria-label="Manage templates"
         @click="settingsDialogVisible = true"
       >
         <q-tooltip :delay="300">
-          Template settings
+          Manage templates
         </q-tooltip>
       </q-btn>
     </div>
@@ -55,11 +69,84 @@
 
           <q-item-label caption>
             {{ template.playlist?.length ?? 0 }} videos
+
+            <!-- Daily/Weekly als kleines Badge, auch im View-Mode. -->
+            <template v-if="trackingPeriodOf(template) !== 'session'">
+              <q-badge
+                rounded
+                outline
+                color="secondary"
+                :label="trackingPeriodLabel(template)"
+                class="template-period-badge q-ml-xs"
+              />
+            </template>
+
+            <!-- Session ist Default; nur im Edit-Mode als Text. -->
+            <template v-else-if="editMode">
+              · {{ trackingPeriodLabel(template) }}
+            </template>
           </q-item-label>
         </q-item-section>
 
-        <q-item-section side>
+        <q-item-section
+          v-if="editMode"
+          side
+        >
           <div class="row q-gutter-xs">
+            <!-- Tracking -->
+            <q-btn
+              flat
+              round
+              dense
+              class="template-action-btn"
+              icon="tune"
+              @pointerdown.stop
+              @click.stop
+            >
+              <q-tooltip>
+                Check reset
+              </q-tooltip>
+
+              <q-menu
+                anchor="bottom right"
+                self="top right"
+                @click.stop
+              >
+                <q-list dense style="min-width: 250px">
+                  <q-item-label header>
+                    Check reset
+                  </q-item-label>
+
+                  <q-item
+                    v-for="option in trackingOptions"
+                    :key="option.value"
+                    clickable
+                    v-close-popup
+                    @click.stop="setTrackingPeriod(template, option.value)"
+                  >
+                    <q-item-section side>
+                      <q-icon
+                        :name="trackingPeriodOf(template) === option.value
+                          ? 'radio_button_checked'
+                          : 'radio_button_unchecked'"
+                        size="xs"
+                      />
+                    </q-item-section>
+
+                    <q-item-section>
+                      <q-item-label>
+                        {{ option.label }}
+                      </q-item-label>
+
+                      <q-item-label caption>
+                        {{ option.hint }}
+                      </q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-menu>
+            </q-btn>
+
             <!-- Duplicate -->
             <q-btn
               flat
@@ -67,6 +154,7 @@
               dense
               class="template-action-btn"
               icon="content_copy"
+              @pointerdown.stop
               @click.stop="emit('duplicate', template)"
             >
               <q-tooltip>
@@ -209,6 +297,27 @@ import {VueDraggable} from 'vue-draggable-plus'
 
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
+import {normalizeTrackingPeriod} from '@/stores/workout/storeWorkoutStatistics'
+// endregion
+
+// region CONSTANTS
+const trackingOptions = [
+  {
+    value: 'session',
+    label: 'Session',
+    hint: 'Reset bei Template-Reload, New und Mitternacht'
+  },
+  {
+    value: 'daily',
+    label: 'Daily',
+    hint: 'Reset um Mitternacht'
+  },
+  {
+    value: 'weekly',
+    label: 'Weekly',
+    hint: 'Reset am Montag'
+  }
+]
 // endregion
 
 // region EMITS
@@ -226,6 +335,7 @@ const storeWorkoutBuilder = useStoreWorkoutBuilder()
 const storeWorkouts = useStoreWorkouts()
 
 const settingsDialogVisible = ref(false)
+const editMode = ref(false)
 
 /**
  * Templates shown in the list, already in the persisted order.
@@ -245,6 +355,32 @@ const canSave = computed(() =>
 function saveTemplateOrder() {
   storeWorkouts.saveStore()
 }
+
+/**
+ * Reset-Periode eines Templates (Bestandsdaten ohne Feld = session).
+ */
+function trackingPeriodOf(template) {
+  return normalizeTrackingPeriod(template?.trackingPeriod)
+}
+
+function trackingPeriodLabel(template) {
+  const option = trackingOptions.find(
+    entry => entry.value === trackingPeriodOf(template)
+  )
+
+  return option?.label ?? 'Session'
+}
+
+function setTrackingPeriod(template, period) {
+  if (!template || trackingPeriodOf(template) === period) {
+    return
+  }
+
+  storeWorkouts.updateWorkout({
+    id: template.id,
+    trackingPeriod: period
+  })
+}
 // endregion
 </script>
 
@@ -260,6 +396,16 @@ function saveTemplateOrder() {
   padding: 0;
   border: 0 !important;
   box-shadow: none !important;
+}
+
+.template-period-badge {
+  padding: 2px 6px;
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 1px;
 }
 
 .template-item-active {
