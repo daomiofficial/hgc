@@ -43,7 +43,7 @@
         <q-tooltip>Header ausblenden</q-tooltip>
       </q-btn>
 
-      <MusicPlayerButton />
+      <MusicPlayerButton v-if="!isMusicPage" />
 
       <MusicPlayer />
 
@@ -62,10 +62,12 @@
 import {computed, onMounted, onUnmounted, watch} from 'vue'
 import {storeToRefs} from 'pinia'
 import {useQuasar} from "quasar";
+import {useRoute} from 'vue-router'
 
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {resolveHeaderGradient} from '@/data/headerGradients'
+import {MUSIC_PAGE_PATH} from '@/composables/useMusicNavigation'
 
 import ButtonLayoutMenu from '@/components/button/ButtonLayoutMenu.vue'
 import ButtonHome from '@/components/button/ButtonHome.vue'
@@ -79,6 +81,10 @@ import MusicPlayer from "@/components/MusicPlayer.vue";
 // region VARIABLES
 // framework
 const $q = useQuasar()
+const route = useRoute()
+
+// Auf der Music-Page gibt es keinen Musik-Button – die Page ist der Player.
+const isMusicPage = computed(() => route.path === MUSIC_PAGE_PATH)
 
 // stores
 const storeConfig = useStoreConfig()

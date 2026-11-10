@@ -2,8 +2,28 @@
   <!-- Audio Player Container -->
   <q-footer class="bg-transparent q-px-md q-pb-md audio-player-footer">
     <transition name="audio-player-fade" appear>
-      <q-card v-if="isPlayerVisible" flat class="wrapper" style="max-width: 900px; margin: auto">
+      <q-card
+        v-if="showPlayer"
+        flat
+        class="wrapper"
+        style="max-width: 900px; margin: auto"
+      >
         <q-card-section class="row items-center q-pa-none container">
+          <!-- Previous -->
+          <q-btn
+            dense
+            round
+            flat
+            :ripple="false"
+            class="q-ml-xs btn--no-hover"
+            color="primary"
+            icon="mdi-skip-previous"
+            :disable="!hasPrevious"
+            @click="previous"
+          >
+            <q-tooltip>Vorheriger Titel</q-tooltip>
+          </q-btn>
+
           <!-- Play / Pause -->
           <q-btn
             dense
@@ -12,288 +32,344 @@
             :ripple="false"
             class="q-ml-xs btn--no-hover"
             color="primary"
-            :icon="playback ? 'mdi-pause' : 'mdi-play'"
-            @click="onPlayButton"
+            :icon="isPlaying ? 'mdi-pause' : 'mdi-play'"
+            :disable="!hasTrack"
+            @click="togglePlay"
           >
-            <q-tooltip>{{ playback ? 'Pause' : 'Play' }}</q-tooltip>
+            <q-tooltip>{{ isPlaying ? 'Pause' : 'Play' }}</q-tooltip>
           </q-btn>
 
-        <!-- Playback Timeline -->
-        <!-- old daomi color scheme: color="orange" -->
-        <q-slider
-          v-model="time"
-          class="col q-ml-md"
-          track-size="7px"
-          thumb-size="17px"
-          color="primary"
-          selection-color="secondary"
-          inner-track-color="black"
-          :min="0"
-          :max="length"
-          @pan="onTimeDrag"
-          @change="onTimeInput"
-        />
+          <!-- Next -->
+          <q-btn
+            dense
+            round
+            flat
+            :ripple="false"
+            class="q-ml-xs btn--no-hover"
+            color="primary"
+            icon="mdi-skip-next"
+            :disable="!hasNext"
+            @click="next"
+          >
+            <q-tooltip>Nächster Titel</q-tooltip>
+          </q-btn>
 
-        <!-- Playback Timestamp -->
-        <div class="q-ml-sm">
-          {{ timestamp }}
-        </div>
+          <!-- Current track title (desktop) -->
+          <div
+            v-if="$q.screen.gt.sm && currentTrack"
+            class="q-ml-sm music-track-title ellipsis"
+          >
+            {{ currentTrack.title }}
+          </div>
 
-        <!-- Volume On / Off -->
-        <q-btn
-          dense
-          round
-          flat
-          :ripple="false"
-          class="q-ml-md btn--no-hover"
-          color="primary"
-          :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
-          @click="onVolumeButton"
-        >
-          <q-tooltip>Volume On/Off</q-tooltip>
-        </q-btn>
+          <!-- Playback Timeline -->
+          <q-slider
+            v-model="time"
+            class="col q-ml-sm"
+            track-size="7px"
+            thumb-size="17px"
+            color="primary"
+            selection-color="secondary"
+            inner-track-color="black"
+            :min="0"
+            :max="duration"
+            @pan="onPan"
+            @change="onChange"
+          />
 
-        <!-- Volume Slider -->
-        <!-- old daomi color scheme: color="orange" -->
-        <q-slider
-          v-model="volume"
-          class="col-3 q-ml-sm"
-          track-size="7px"
-          thumb-size="17px"
-          color="primary"
-          selection-color="secondary"
-          inner-track-color="black"
-          :min="0"
-          :max="1"
-          :step="0.01"
-        />
+          <!-- Playback Timestamp (desktop) -->
+          <div
+            v-if="$q.screen.gt.sm"
+            class="q-ml-sm"
+          >
+            {{ elapsed }}
+          </div>
 
-        <!-- Settings / File Picker -->
-        <q-btn
-          dense
-          round
-          flat
-          :ripple="false"
-          class="q-ml-sm q-mr-xs btn--no-hover"
-          color="primary"
-          icon="mdi-cog-outline"
-        >
-          <q-menu anchor="top right" self="bottom right">
-            <div class="q-pa-md" style="min-width: 250px">
-              <q-file
-                v-model="audioFile"
-                label="Audiodatei auswählen"
-                accept="audio/*"
-                outlined
-                dense
-              />
-            </div>
-          </q-menu>
-          <q-tooltip>Einstellungen</q-tooltip>
-        </q-btn>
-      </q-card-section>
-    </q-card>
+          <!-- Volume On / Off -->
+          <q-btn
+            dense
+            round
+            flat
+            :ripple="false"
+            class="q-ml-sm btn--no-hover"
+            color="primary"
+            :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
+            @click="onVolumeButton"
+          >
+            <q-tooltip>Volume On/Off</q-tooltip>
+          </q-btn>
+
+          <!-- Volume Slider (desktop) -->
+          <q-slider
+            v-if="$q.screen.gt.sm"
+            v-model="volume"
+            class="col-3 q-ml-sm"
+            track-size="7px"
+            thumb-size="17px"
+            color="primary"
+            selection-color="secondary"
+            inner-track-color="black"
+            :min="0"
+            :max="1"
+            :step="0.01"
+          />
+
+          <!-- Playback error -->
+          <q-icon
+            v-if="error"
+            name="mdi-alert-circle"
+            color="negative"
+            class="q-ml-sm"
+          >
+            <q-tooltip>{{ error }}</q-tooltip>
+          </q-icon>
+
+          <!-- Music page / minimize -->
+          <q-btn
+            dense
+            round
+            flat
+            :ripple="false"
+            class="q-ml-sm btn--no-hover"
+            color="primary"
+            :icon="onMusicPage ? 'mdi-chevron-down' : 'mdi-arrow-expand'"
+            @click="toggleMusicPage"
+          >
+            <q-tooltip>
+              {{ onMusicPage ? 'Player minimieren' : 'Music-Page öffnen' }}
+            </q-tooltip>
+          </q-btn>
+
+          <!-- Music library -->
+          <q-btn
+            dense
+            round
+            flat
+            :ripple="false"
+            class="q-ml-sm btn--no-hover"
+            color="primary"
+            icon="mdi-playlist-music"
+            @click="openLibrary"
+          >
+            <q-tooltip>Musikbibliothek</q-tooltip>
+          </q-btn>
+
+          <!-- Settings / Folder / File Picker -->
+          <q-btn
+            dense
+            round
+            flat
+            :ripple="false"
+            class="q-ml-xs q-mr-xs btn--no-hover"
+            color="primary"
+            icon="mdi-cog-outline"
+          >
+            <q-menu anchor="top right" self="bottom right">
+              <div class="q-pa-md" style="min-width: 280px">
+                <div class="row items-center no-wrap q-gutter-sm">
+                  <q-icon name="mdi-folder-music-outline" size="22px" />
+
+                  <div class="col" style="min-width: 0">
+                    <div class="text-caption text-grey-6">Musikordner</div>
+                    <div class="text-body2 ellipsis">
+                      {{ musicStore.directoryName || 'Nicht verbunden' }}
+                    </div>
+                  </div>
+
+                  <q-btn
+                    dense
+                    round
+                    flat
+                    icon="mdi-folder-open"
+                    :disable="!supportsFileSystemAccess"
+                    @click="onFolderButton"
+                  >
+                    <q-tooltip>Musikordner verbinden</q-tooltip>
+                  </q-btn>
+
+                  <q-btn
+                    dense
+                    round
+                    flat
+                    icon="mdi-sync"
+                    :loading="musicStore.isScanning"
+                    :disable="!musicStore.directoryPermissionGranted || musicStore.isScanning"
+                    @click="onSyncButton"
+                  >
+                    <q-tooltip>Mit Ordner synchronisieren</q-tooltip>
+                  </q-btn>
+                </div>
+
+                <div
+                  v-if="musicStore.directoryName"
+                  class="text-caption text-grey-6 q-mt-xs"
+                >
+                  {{ musicStore.availableCount }} Titel
+                  <span v-if="musicStore.missingCount">
+                    · {{ musicStore.missingCount }} fehlen
+                  </span>
+                </div>
+
+                <q-banner
+                  v-if="needsReconnect"
+                  dense
+                  class="bg-warning text-black q-mt-sm rounded-borders"
+                >
+                  Ordnerverbindung getrennt.
+                  <template #action>
+                    <q-btn
+                      flat
+                      dense
+                      color="black"
+                      label="Verbinden"
+                      @click="onReconnectButton"
+                    />
+                  </template>
+                </q-banner>
+
+                <q-separator class="q-my-sm" />
+
+                <!-- Fallback: einzelne Datei ohne Ordner spielen -->
+                <q-file
+                  label="Audiodatei auswählen"
+                  accept="audio/*"
+                  outlined
+                  dense
+                  @update:model-value="onFilePicked"
+                />
+              </div>
+            </q-menu>
+            <q-tooltip>Einstellungen</q-tooltip>
+          </q-btn>
+        </q-card-section>
+      </q-card>
     </transition>
   </q-footer>
 </template>
 
 <script setup>
-import {onMounted, onUnmounted, ref, watch} from 'vue'
+import {computed, onMounted, watch} from 'vue'
+import {useQuasar} from 'quasar'
+import {useRoute, useRouter} from 'vue-router'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {useMusicFolderActions} from '@/composables/useMusicFolderActions'
+import {useMusicSeek} from '@/composables/useMusicSeek'
+import {
+  MUSIC_PAGE_PATH,
+  useMusicNavigation
+} from '@/composables/useMusicNavigation'
 
-const props = defineProps({
-  src: {
-    type: String,
-    default: ''
-  }
-})
+const $q = useQuasar()
+const route = useRoute()
+const router = useRouter()
 
-const {audioFile, isPlayerVisible} = useMusicPlayer()
+const {
+  isPlayerVisible,
+  isPlaying,
+  currentTrack,
+  volume,
+  error,
+  hasTrack,
+  hasNext,
+  hasPrevious,
+  togglePlay,
+  next,
+  previous,
+  toggleMute,
+  playFile,
+  openPlayer,
+  openLibrary
+} = useMusicPlayer()
 
-// Audio element
-const audio = new Audio()
+const {
+  time,
+  duration,
+  onPan,
+  onChange,
+  elapsed
+} = useMusicSeek()
 
-if (props.src) {
-  audio.src = props.src
+const {
+  store: musicStore,
+  connect,
+  reconnect,
+  sync
+} = useMusicFolderActions()
+
+const {remember, getReturnPath} = useMusicNavigation()
+
+const supportsFileSystemAccess = 'showDirectoryPicker' in window
+
+const needsReconnect = computed(
+  () => Boolean(musicStore.directoryName) && !musicStore.directoryPermissionGranted
+)
+
+const onMusicPage = computed(() => route.path === MUSIC_PAGE_PATH)
+
+// Auf der Music-Page ist die Overlay-Leiste der Player – dort immer zeigen.
+const showPlayer = computed(
+  () => isPlayerVisible.value || onMusicPage.value
+)
+
+/*
+ * Letzte Nicht-Music-Seite merken. Beim Verlassen der Music-Page die
+ * Overlay-Leiste aktivieren, damit sie nach Browser-Back/Tool-Wechsel
+ * sofort wieder da ist – ohne den laufenden Track anzufassen.
+ */
+let wasOnMusicPage = onMusicPage.value
+
+watch(
+  () => route.fullPath,
+  () => {
+    if (!onMusicPage.value) {
+      remember(route.fullPath)
+    }
+
+    if (wasOnMusicPage && !onMusicPage.value) {
+      openPlayer()
+    }
+
+    wasOnMusicPage = onMusicPage.value
+  },
+  {immediate: true}
+)
+
+function onVolumeButton() {
+  toggleMute()
 }
 
-// Reactive state
-const playback = ref(false)
-const time = ref(0)
-const length = ref(0)
-const timestamp = ref('0:00')
-const volume = ref(1)
-
-// Internal state
-let timeIsBeingDragged = false
-let rememberVolume = 1
-
-// Format seconds as m:ss or h:mm:ss
-function formatTimestamp(totalSeconds) {
-  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) {
-    return '0:00'
+function onFilePicked(file) {
+  if (file) {
+    playFile(file)
   }
-
-  const seconds = Math.floor(totalSeconds)
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  const remainingSeconds = seconds % 60
-
-  const paddedMinutes = String(minutes).padStart(2, '0')
-  const paddedSeconds = String(remainingSeconds).padStart(2, '0')
-
-  if (hours > 0) {
-    return `${hours}:${paddedMinutes}:${paddedSeconds}`
-  }
-
-  return `${minutes}:${paddedSeconds}`
 }
 
-// Initialize duration after metadata loads
-function audioPlayerInitialize() {
-  length.value = Number.isFinite(audio.duration) && audio.duration !== Infinity ? audio.duration : 0
+function onFolderButton() {
+  connect()
 }
 
-// Update timeline while playing
-function onTimeUpdate() {
-  if (timeIsBeingDragged) {
+function onSyncButton() {
+  sync()
+}
+
+function onReconnectButton() {
+  reconnect()
+}
+
+function toggleMusicPage() {
+  if (onMusicPage.value) {
+    openPlayer()
+    router.push(getReturnPath())
     return
   }
 
-  time.value = audio.currentTime
-  timestamp.value = formatTimestamp(audio.currentTime)
+  router.push(MUSIC_PAGE_PATH)
 }
 
-// Keep playback state synchronized with the audio element
-function onPlay() {
-  playback.value = true
-}
-
-function onPause() {
-  playback.value = false
-}
-
-function onEnded() {
-  playback.value = false
-}
-
-// Play / Pause
-async function onPlayButton() {
-  if (audio.paused) {
-    try {
-      await audio.play()
-    } catch (error) {
-      playback.value = false
-      console.error('Audio playback could not be started:', error)
-    }
-  } else {
-    audio.pause()
-  }
-}
-
-// Track dragging
-function onTimeDrag(phase) {
-  if (phase === 'start') {
-    timeIsBeingDragged = true
-  } else if (phase === 'end') {
-    timeIsBeingDragged = false
-  }
-}
-
-// Seek to selected position
-function onTimeInput() {
-  audio.currentTime = time.value
-  timestamp.value = formatTimestamp(time.value)
-  timeIsBeingDragged = false
-}
-
-// Mute / Unmute
-function onVolumeButton() {
-  if (volume.value > 0) {
-    rememberVolume = volume.value
-    volume.value = 0
-  } else {
-    volume.value = rememberVolume > 0 ? rememberVolume : 1
-  }
-}
-
-// Lifecycle
-onMounted(() => {
-  audio.addEventListener('loadedmetadata', audioPlayerInitialize)
-  audio.addEventListener('timeupdate', onTimeUpdate)
-  audio.addEventListener('play', onPlay)
-  audio.addEventListener('pause', onPause)
-  audio.addEventListener('ended', onEnded)
-
-  audio.volume = volume.value
-
-  if (audio.readyState >= 1) {
-    audioPlayerInitialize()
-  }
-
-  // Beim ersten Öffnen (Datei wurde gerade gewählt) direkt starten.
-  // Der File-Pick ist ein User-Gesture, deshalb erlauben Browser play().
-  if (audio.src && audio.src !== window.location.href) {
-    audio.play().catch(() => {
-      // Autoplay wurde vom Browser blockiert – kein Fehler, User kann manuell starten.
-      playback.value = false
-    })
-  }
-})
-
-// Update audio source when the prop changes
-watch(
-  () => props.src,
-  async (newSrc) => {
-    // Gleiche Quelle erneut setzen: nichts tun, sonst startet der Track neu.
-    if (newSrc === audio.getAttribute('src')) {
-      return
-    }
-
-    audio.pause()
-
-    time.value = 0
-    length.value = 0
-    timestamp.value = '0:00'
-    playback.value = false
-    timeIsBeingDragged = false
-
-    if (!newSrc) {
-      // Quelle entfernt: Player bleibt, zeigt aber nur noch Leerzustand.
-      audio.removeAttribute('src')
-      audio.load()
-      return
-    }
-
-    audio.src = newSrc
-    audio.load()
-
-    try {
-      await audio.play()
-    } catch (error) {
-      playback.value = false
-      console.error('Audio playback could not be started:', error)
-    }
-  }
-)
-
-// Synchronize volume slider with audio element
-watch(volume, (newVolume) => {
-  audio.volume = newVolume
-})
-
-// Cleanup
-onUnmounted(() => {
-  audio.pause()
-
-  audio.removeEventListener('loadedmetadata', audioPlayerInitialize)
-  audio.removeEventListener('timeupdate', onTimeUpdate)
-  audio.removeEventListener('play', onPlay)
-  audio.removeEventListener('pause', onPause)
-  audio.removeEventListener('ended', onEnded)
-
-  audio.removeAttribute('src')
-  audio.load()
+onMounted(async () => {
+  // Erst den gespeicherten Stand laden, dann die Ordnerberechtigung prüfen.
+  await musicStore.loadStore()
+  await musicStore.restoreFolder()
 })
 </script>
 
@@ -331,11 +407,16 @@ onUnmounted(() => {
   padding: 3px 4px;
 }
 
+.music-track-title {
+  max-width: 180px;
+}
+
 .container {
   /* background: rgba(0, 0, 0, 0.2); */
   /* background: rgba(255, 255, 255, 0.2); */
   background: rgba(255, 255, 255, 0.7);
 }
+
 body.body--dark .container {
   background: rgba(0, 0, 0, 0.7);
 }

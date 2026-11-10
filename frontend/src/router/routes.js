@@ -8,6 +8,7 @@ const routes = [
       // TOOLS
       { path: 'builder', component: () => import('@/pages/WorkoutBuilderPage.vue') },
       { path: 'video-library', component: () => import('@/pages/VideoLibraryPage.vue') },
+      { path: 'music', component: () => import('@/pages/MusicPage.vue') },
       { path: 'rlg', component: () => import('@/pages/RLGPage.vue') },
       { path: 'statistics', alias: 'statistic', component: () => import('@/pages/StatisticsPage.vue') },
       { path: 'skill-tree',  alias: ['skill-trees', 'skilltree', 'skilltrees'], component: () => import('@/pages/SkillTreePage.vue') },

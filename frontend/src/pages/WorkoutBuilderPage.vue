@@ -124,7 +124,7 @@
                 />
 
                 <div
-                  v-if="showPlaylistCheckboxes"
+                  v-if="showPlaylistCheckboxes && isFollowVideo(element)"
                   class="playlist-check"
                   :class="{ 'playlist-check--after-drag': enableDrag }"
                   @click.stop
@@ -144,7 +144,7 @@
 
                 <div
                   class="video-text"
-                  :class="{ 'q-ml-sm': enableDrag || showPlaylistCheckboxes }"
+                  :class="{ 'q-ml-sm': enableDrag || (showPlaylistCheckboxes && isFollowVideo(element)) }"
                 >
                   <div
                     class="video-meta-overline"
@@ -155,6 +155,63 @@
                   </div>
                   <div class="video-title">
                     {{ element.name }}
+
+                    <q-btn
+                      v-if="element.source === 'skill'"
+                      class="video-training-type"
+                      :class="`video-training-type--${trainingTypeOf(element)}`"
+                      dense
+                      flat
+                      no-caps
+                      :aria-label="$t('SkillTree.trainingType.label')"
+                      :title="$t('SkillTree.trainingType.label')"
+                      @click.stop
+                    >
+                      <q-icon
+                        class="video-training-type__source"
+                        name="mdi-diamond-stone"
+                        size="10px"
+                      />
+                      <span class="video-training-type__label">
+                        {{ $t('SkillTree.trainingType.' + trainingTypeOf(element)) }}
+                      </span>
+                      <q-icon
+                        class="video-training-type__chevron"
+                        name="mdi-chevron-down"
+                        size="11px"
+                      />
+
+                      <q-menu
+                        anchor="bottom right"
+                        self="top right"
+                        @click.stop
+                      >
+                        <q-list dense style="min-width: 170px">
+                          <q-item
+                            v-for="option in trainingTypeOptions"
+                            :key="option.value"
+                            clickable
+                            v-close-popup
+                            @click="setTrainingType(element, option.value)"
+                          >
+                            <q-item-section avatar>
+                              <q-icon :name="option.icon" size="18px" />
+                            </q-item-section>
+
+                            <q-item-section>
+                              {{ $t('SkillTree.trainingType.' + option.value) }}
+                            </q-item-section>
+
+                            <q-item-section
+                              v-if="trainingTypeOf(element) === option.value"
+                              side
+                            >
+                              <q-icon name="check" size="16px" />
+                            </q-item-section>
+                          </q-item>
+                        </q-list>
+                      </q-menu>
+                    </q-btn>
 
                     <q-icon
                       v-if="storeVideoLibrary.isLocalVideoAvailable(element)"
@@ -184,9 +241,11 @@
               <!-- TOOLBAR -->
               <div
                 class="row items-center justify-end"
-                :style="{ paddingLeft: repetitionToolbarPadding }"
+                :style="{ paddingLeft: rowToolbarPadding(element) }"
               >
+                <!-- FOLLOW: Video-Durchläufe -->
                 <div
+                  v-if="isFollowVideo(element)"
                   class="repetition-control"
                   :class="{ 'repetition-control--readonly': !enableDrag }"
                   @click.stop
@@ -247,6 +306,86 @@
                   />
                 </div>
 
+                <!-- REPS: Sätze × Reps (Satz-Chips darunter) -->
+                <div
+                  v-else-if="isRepsVideo(element)"
+                  class="set-reps-control"
+                  :class="{ 'set-reps-control--readonly': !enableDrag }"
+                  @click.stop
+                  @pointerdown.stop
+                >
+                  <q-input
+                    :model-value="element.sets ?? SETS_DEFAULT"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="2"
+                    dense
+                    :readonly="!enableDrag"
+                    class="reps-input"
+                    :aria-label="$t('workoutBuilder.sets')"
+                    @click.stop
+                    @update:model-value="value => storeWorkoutBuilder.updateVideo(element.id,
+                        { sets: normalizeSetCount(value) })"
+                  />
+
+                  <span class="reps-separator">
+                    ×
+                  </span>
+
+                  <q-input
+                    :model-value="element.reps ?? REPS_DEFAULT"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="3"
+                    dense
+                    :readonly="!enableDrag"
+                    class="reps-input"
+                    :aria-label="$t('workoutBuilder.repsPerSet')"
+                    @click.stop
+                    @update:model-value="value => storeWorkoutBuilder.updateVideo(element.id,
+                        { reps: normalizeRepsPerSet(value) })"
+                  />
+                </div>
+
+                <!-- TUTORIAL: heute geloggte Reps + manuelles Loggen -->
+                <q-btn
+                  v-else
+                  flat
+                  dense
+                  no-caps
+                  size="sm"
+                  icon="add"
+                  class="tutorial-reps-btn"
+                  @pointerdown.stop
+                  @click.stop="openLogReps(element)"
+                >
+                  {{ storeWorkoutStatistics.getTrackedReps(element) }}
+                  {{ $t('workoutBuilder.reps') }}
+                </q-btn>
+
+                <!-- SATZ-CHIPS (nur reps) -->
+                <div
+                  v-if="isRepsVideo(element)"
+                  class="video-set-chips"
+                  @click.stop
+                  @pointerdown.stop
+                >
+                  <q-btn
+                    v-for="index in setCount(element)"
+                    :key="index"
+                    round
+                    dense
+                    unelevated
+                    size="sm"
+                    class="video-set-chip"
+                    :class="{ 'video-set-chip--done': isSetDone(element, index - 1) }"
+                    :aria-label="$t('workoutBuilder.setToggle', { index })"
+                    @click.stop="toggleVideoSet(element, index - 1)"
+                  >
+                    {{ index }}
+                  </q-btn>
+                </div>
+
                 <q-space/>
 
                 <q-btn
@@ -273,7 +412,7 @@
                   size="sm"
                   icon="more_vert"
                   class="list-toolbar-btn"
-                  :class="{ 'playlist-check-done': !showPlaylistCheckboxes && isVideoChecked(element) }"
+                  :class="{ 'playlist-check-done': !showPlaylistCheckboxes && isPlaylistEntryDone(element) }"
                   style="border-radius: 4px 0 3px 0 !important;"
                   @pointerdown.stop
                   @click.stop
@@ -282,7 +421,7 @@
                     <q-list dense style="min-width: 180px">
                       <!-- Check, wenn die Spalte ausgeblendet ist -->
                       <q-item
-                        v-if="!showPlaylistCheckboxes"
+                        v-if="!showPlaylistCheckboxes && isFollowVideo(element)"
                         clickable
                         v-close-popup
                         @click.stop="toggleVideoChecked(element)"
@@ -474,7 +613,7 @@
         :video="activeVideo"
         :playback-rate="playbackRate"
         :autoplay="false"
-        :trackable="activeVideoSource === 'workout' && Boolean(activePlaylistItemId)"
+        :trackable="activeVideoSource === 'workout' && Boolean(activePlaylistItemId) && isFollowVideo(activeVideo)"
         :tracked="activeVideoChecked"
         @ended="playNextVideo"
         @previous="playPreviousVideo"
@@ -485,6 +624,7 @@
           <span
             v-if="
               activeVideoSource === 'workout' &&
+              isFollowVideo(activeVideo) &&
               activeVideoRepetitions > 1
             "
           >
@@ -832,6 +972,120 @@ const videoPlaylist = computed({
   set: (value) => storeWorkoutBuilder.setPlaylist(value)
 })
 
+// Trainingsart pro Playlist-Eintrag (Badge-Mini-Select).
+const TRAINING_TYPES = ['follow', 'reps', 'tutorial']
+
+const trainingTypeOptions = [
+  { value: 'follow', icon: 'mdi-play-circle-outline' },
+  { value: 'reps', icon: 'mdi-repeat' },
+  { value: 'tutorial', icon: 'mdi-school-outline' }
+]
+
+function trainingTypeOf(video) {
+  return TRAINING_TYPES.includes(video?.trainingType)
+    ? video.trainingType
+    : 'follow'
+}
+
+function setTrainingType(video, trainingType) {
+  if (!video?.id || !TRAINING_TYPES.includes(trainingType)) {
+    return
+  }
+
+  storeWorkoutBuilder.updateVideo(video.id, { trainingType })
+
+  // Der Player hält beim Restore eine Kopie des aktiven Videos.
+  if (activePlaylistItemId.value === video.id && activeVideo.value) {
+    activeVideo.value = { ...activeVideo.value, trainingType }
+  }
+}
+
+const isRepsVideo = video => trainingTypeOf(video) === 'reps'
+const isTutorialVideo = video => trainingTypeOf(video) === 'tutorial'
+const isFollowVideo = video => trainingTypeOf(video) === 'follow'
+
+// Sätze/Reps pro Playlist-Item (nur `reps`). `repetitions` bleibt
+// weiterhin die Anzahl der Video-Durchläufe für `follow`.
+const SETS_DEFAULT = 3
+const REPS_DEFAULT = 10
+const SETS_MAX = 50
+const REPS_MAX = 999
+
+function normalizeSetCount(value) {
+  const number = parseInt(String(value).replace(/\D/g, '').slice(0, 2), 10)
+
+  if (isNaN(number) || number < 1) {
+    return SETS_DEFAULT
+  }
+
+  return Math.min(number, SETS_MAX)
+}
+
+function normalizeRepsPerSet(value) {
+  const number = parseInt(String(value).replace(/\D/g, '').slice(0, 3), 10)
+
+  if (isNaN(number) || number < 1) {
+    return REPS_DEFAULT
+  }
+
+  return Math.min(number, REPS_MAX)
+}
+
+function setCount(video) {
+  return normalizeSetCount(video?.sets ?? SETS_DEFAULT)
+}
+
+function repsPerSet(video) {
+  return normalizeRepsPerSet(video?.reps ?? REPS_DEFAULT)
+}
+
+/**
+ * Erledigte Satz-Indizes der laufenden Session. Der Getter liest den
+ * Statistik-Store, daher reagiert die Zeile automatisch auf Änderungen.
+ */
+function checkedSetIndexes(video) {
+  if (!video) {
+    return new Set()
+  }
+
+  return new Set(
+    storeWorkoutStatistics.getCheckedSetIndexes(video, {
+      sessionId: storeWorkoutBuilder.sessionId
+    })
+  )
+}
+
+function isSetDone(video, index) {
+  return checkedSetIndexes(video).has(index)
+}
+
+function toggleVideoSet(video, index) {
+  if (!video) {
+    return
+  }
+
+  storeWorkoutBuilder.ensureSession()
+
+  storeWorkoutStatistics.toggleVideoSet(video, {
+    setIndex: index,
+    reps: repsPerSet(video),
+    sessionId: storeWorkoutBuilder.sessionId
+  })
+}
+
+/** Zeile erledigt? follow = Video-Check, reps = alle Sätze, tutorial nie. */
+function isPlaylistEntryDone(video) {
+  if (isRepsVideo(video)) {
+    return checkedSetIndexes(video).size >= setCount(video)
+  }
+
+  if (isTutorialVideo(video)) {
+    return false
+  }
+
+  return isVideoChecked(video)
+}
+
 const activePlaylistItemId = ref(null)
 const activeVideo = ref(null)
 const activeVideoSource = ref(null)
@@ -856,17 +1110,18 @@ const showPlaylistCheckboxes = computed(() =>
 const CHECK_COLUMN_OFFSET = 32
 
 /**
- * Linker Abstand der Reps-Toolbar: liegt die Checkbox-Spalte davor,
- * rutscht die Reps-Zeile um eine Spaltenbreite nach rechts (unter den
- * Titel). Ohne Spalte bleibt der bisherige Abstand.
+ * Linker Abstand der Toolbar je Zeile: nur `follow` hat die
+ * Checkbox-Spalte davor. Reps/Tutorial starten ohne Spalten-Offset.
  */
-const repetitionToolbarPadding = computed(() => {
+function rowToolbarPadding(video) {
   const base = enableDrag.value ? 0 : 8
-  const checkOffset = showPlaylistCheckboxes.value ? CHECK_COLUMN_OFFSET : 0
+  const checkOffset = showPlaylistCheckboxes.value && isFollowVideo(video)
+    ? CHECK_COLUMN_OFFSET
+    : 0
   const total = base + checkOffset
 
   return total > 0 ? `${total}px` : null
-})
+}
 
 /** Reset-Periode des aktiven Templates (Bestand = session). */
 const activeTrackingPeriod = computed(() => {
@@ -886,13 +1141,18 @@ const checkedVideoKeys = computed(() =>
 )
 
 const activeVideoChecked = computed(() =>
-  Boolean(activeVideo.value) && isVideoChecked(activeVideo.value)
+  Boolean(activeVideo.value) && isPlaylistEntryDone(activeVideo.value)
+)
+
+/** Videos, die überhaupt einen Erledigt-Zustand haben (ohne Tutorials). */
+const checkablePlaylistVideos = computed(() =>
+  videoPlaylist.value.filter(video => !isTutorialVideo(video))
 )
 
 /** Sind alle Playlist-Zeilen in der aktuellen Periode erledigt? */
 const allVideosChecked = computed(() =>
-  videoPlaylist.value.length > 0 &&
-  videoPlaylist.value.every(video => isVideoChecked(video))
+  checkablePlaylistVideos.value.length > 0 &&
+  checkablePlaylistVideos.value.every(video => isPlaylistEntryDone(video))
 )
 
 const logRepsCount = computed(() =>
@@ -1079,11 +1339,10 @@ onMounted(async () => {
     storeWorkoutBuilder.ensureSession()
   }, 60_000)
 
-  // Bestehenden Builder wiederherstellen
-  if (
-    storeWorkoutBuilder.workoutId &&
-    storeWorkoutBuilder.playlist.length > 0
-  ) {
+  // Bestehenden Builder wiederherstellen – auch ohne Template (z. B.
+  // eine per Skilltree eingefügte Playlist). Sonst würde der Auto-Load
+  // des ersten Templates die ungespeicherte Playlist überschreiben.
+  if (storeWorkoutBuilder.playlist.length > 0) {
     const firstVideo = storeWorkoutBuilder.playlist[0]
 
     activePlaylistItemId.value = firstVideo.id
@@ -1457,7 +1716,10 @@ function getWorkoutData() {
       duration: video.duration,
       description: video.description,
       playbackRate: video.playbackRate ?? 1,
-      repetitions: video.repetitions ?? 1
+      repetitions: video.repetitions ?? 1,
+      trainingType: video.trainingType ?? 'follow',
+      sets: video.sets ?? SETS_DEFAULT,
+      reps: video.reps ?? REPS_DEFAULT
     }))
   }
 }
@@ -1615,7 +1877,9 @@ function uncheckAllVideos() {
   let repsRemoved = 0
 
   videoPlaylist.value.forEach(video => {
-    if (!isVideoChecked(video)) {
+    const hasSets = isRepsVideo(video) && checkedSetIndexes(video).size > 0
+
+    if (!isVideoChecked(video) && !hasSets) {
       return
     }
 
@@ -1665,7 +1929,36 @@ function checkAllVideos() {
   let repsTracked = 0
 
   videoPlaylist.value.forEach(video => {
-    if (isVideoChecked(video)) {
+    if (isTutorialVideo(video) || isPlaylistEntryDone(video)) {
+      return
+    }
+
+    if (isRepsVideo(video)) {
+      const reps = repsPerSet(video)
+      const doneSets = checkedSetIndexes(video)
+      let setsTracked = 0
+
+      for (let index = 0; index < setCount(video); index++) {
+        if (doneSets.has(index)) {
+          continue
+        }
+
+        const result = storeWorkoutStatistics.toggleVideoSet(video, {
+          setIndex: index,
+          reps,
+          sessionId: storeWorkoutBuilder.sessionId
+        })
+
+        if (result.checked) {
+          repsTracked += result.reps
+          setsTracked++
+        }
+      }
+
+      if (setsTracked > 0) {
+        checked++
+      }
+
       return
     }
 
@@ -1987,6 +2280,73 @@ function repetitionWidth(value) {
   background: rgba(0, 0, 0, 0.2);
 }
 
+// REPS: Sätze × Reps
+.set-reps-control {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 30px;
+  overflow: hidden;
+}
+
+.tutorial-reps-btn {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 6px;
+  font-size: 10px;
+}
+
+// SATZ-CHIPS
+.video-set-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+
+  // Bei vielen Sätzen horizontal scrollen statt die Zeile zu sprengen.
+  min-width: 0;
+  max-width: 46%;
+  margin-left: 6px;
+  padding-bottom: 2px;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+
+.video-set-chip {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+
+  font-size: 10px;
+  font-weight: 700;
+
+  color: inherit;
+  background: transparent;
+  // !important: MainLayout setzt im Dark Mode global graue 2-px-Borders.
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent) !important;
+  opacity: 0.75;
+}
+
+.video-set-chip--done {
+  color: var(--q-primary);
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  border-color: color-mix(in srgb, var(--q-primary) 65%, transparent) !important;
+  opacity: 1;
+}
+
+.video-item-active .video-set-chip--done {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.85) !important;
+}
+
 // SCROLLBAR
 .video-list {
   display: flex;
@@ -2048,6 +2408,68 @@ function repetitionWidth(value) {
 
 .video-meta-overline__category {
   font-weight: 400;
+}
+
+.video-training-type {
+  // Basis-Farbe pro Trainingsart; die aktive Zeile leitet daraus eine
+  // aufgehellte Variante ab (dunkler Teal-Hintergrund).
+  --training-type-base: var(--q-primary);
+  --training-type-color: var(--training-type-base);
+  --training-type-bg: rgba(124, 58, 237, 0.12);
+
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+
+  height: 18px !important;
+  min-height: 18px !important;
+
+  margin: 0 4px;
+  padding: 0 5px;
+
+  // !important: MainLayout setzt im Dark Mode global
+  // `body.body--dark .q-page button { border: gray solid 2px }`.
+  border: 1px solid color-mix(in srgb, var(--training-type-color) 55%, transparent) !important;
+  border-radius: 999px;
+
+  background: var(--training-type-bg);
+  color: var(--training-type-color);
+
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  vertical-align: middle;
+
+  .q-btn__content {
+    flex-wrap: nowrap;
+    gap: 2px;
+
+    line-height: 1;
+  }
+}
+
+.video-training-type--reps {
+  --training-type-base: #f59e0b;
+  --training-type-color: #f59e0b;
+  --training-type-bg: rgba(245, 158, 11, 0.14);
+}
+
+.video-training-type--tutorial {
+  --training-type-base: #14b8a6;
+  --training-type-color: #14b8a6;
+  --training-type-bg: rgba(20, 184, 166, 0.14);
+}
+
+// Aktive Zeile: Teal-farbener Hintergrund würde die Typ-Farbe schlucken.
+.video-item-active .video-training-type {
+  --training-type-color: color-mix(in srgb, var(--training-type-base) 40%, white);
+  --training-type-bg: rgba(0, 0, 0, 0.22);
+}
+
+.video-training-type__chevron {
+  opacity: 0.7;
 }
 
 .video-meta-overline--active {

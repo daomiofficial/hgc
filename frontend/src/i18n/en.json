@@ -476,6 +476,34 @@
       "rare": "Rare",
       "epic": "Epic",
       "legendary": "Legendary"
+    },
+    "playlist": {
+      "title": "Training playlist",
+      "add": "Add to training playlist",
+      "remove": "Remove from training playlist",
+      "removeItem": "Remove from training playlist",
+      "empty": "No videos in the training playlist yet.",
+      "clear": "Clear all",
+      "clearOk": "Clear",
+      "clearTitle": "Clear training playlist?",
+      "clearMessage": "All entries will be removed from the training playlist.",
+      "insert": "Insert into Workout Builder",
+      "replaceTitle": "Replace playlist?",
+      "replaceMessage": "The current Workout Builder playlist will be cleared and replaced with this training playlist. Templates stay unchanged.",
+      "replaceOk": "Replace",
+      "cancel": "Cancel",
+      "inserted": "Inserted into Workout Builder: {count}",
+      "skipped": "Skipped: {count}",
+      "goToBuilder": "Go to Builder",
+      "badge": "Skill",
+      "addedToast": "“{title}” added to the training playlist.",
+      "removedToast": "“{title}” removed from the training playlist."
+    },
+    "trainingType": {
+      "label": "Training type",
+      "follow": "Video",
+      "reps": "Reps",
+      "tutorial": "Tutorial"
     }
   },
   "statistics": {
@@ -493,6 +521,10 @@
     }
   },
   "workoutBuilder": {
+    "sets": "Sets",
+    "reps": "Reps",
+    "repsPerSet": "Reps per set",
+    "setToggle": "Toggle set {index}",
     "info": {
       "addVideos": "Drag and drop videos into your workout playlist.",
       "breathingExercise": "Breathing exercise",

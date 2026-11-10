@@ -1,0 +1,1008 @@
+/**
+ * -------------------------------------------------------------------------
+ * Music Library Store
+ *
+ * Beschreibung:
+ * Verwaltet die lokale Musikbibliothek. Die Audiodateien selbst bleiben im
+ * per File System Access verbundenen Ordner – gespeichert werden nur
+ * relative Pfade, Metadaten, User-Tags und Playlists.
+ *
+ * Identität: `path` (relativ zum verbundenen Musikordner). Ein Abgleich
+ * mit dem Ordner legt neue Titel an, aktualisiert Metadaten und markiert
+ * verschwundene Dateien als `missing`. Es wird NIE automatisch gelöscht –
+ * ein kurz nicht erreichbarer Ordner (z. B. externe Platte) darf die
+ * Library nicht leeren. Aufräumen nur explizit über removeMissingTracks().
+ *
+ * Ordnerstruktur: `folderPath` wird aus `path` abgeleitet und ist die
+ * Grundlage für den Ordnerbaum im Library-Dialog. Unterordner sind damit
+ * automatisch Kategorien, ohne eigene Playlist-Einträge.
+ *
+ * Playlists:
+ * - `manual`: geordnete `trackIds`
+ * - `folder`: live aus `folderPath` aufgelöst (verknüpft)
+ * - Kopien einer Ordner-Playlist sind `manual` mit `origin: 'folder'`
+ *
+ * Metadaten: Beim Sync werden für neue bzw. noch nicht gelesene Tracks
+ * (metaVersion < 1) Titel/Artist/Album/Genre/Jahr gelesen. Cover bleiben
+ * lazy in useMusicCover.
+ *
+ * Bewusst NICHT im Sync (wie die Video Library): Pfade sind
+ * gerätespezifisch. Im Fullbackup ist der Store über die Key-Registry
+ * automatisch enthalten.
+ * -------------------------------------------------------------------------
+ */
+
+import {computed, ref} from 'vue'
+import {defineStore} from 'pinia'
+
+import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {storageService} from '@/services/storage/storageService'
+import {
+  getAudioFiles,
+  getDirectoryHandleByPath,
+  getFileHandleByPath,
+  loadMusicDirectoryHandle,
+  requestDirectoryPermission,
+  saveMusicDirectoryHandle,
+  verifyDirectoryPermission
+} from '@/utils/localFileSystem'
+
+const MUSIC_SCHEMA = 2
+
+// Übliche Cover-Namen im Track-Ordner. Der erste Treffer gewinnt.
+const COVER_FILE_NAMES = [
+  'cover.jpg', 'cover.jpeg', 'cover.png', 'cover.webp',
+  'folder.jpg', 'folder.jpeg', 'folder.png', 'folder.webp',
+  'front.jpg', 'front.jpeg', 'front.png', 'front.webp',
+  'album.jpg', 'album.jpeg', 'album.png', 'album.webp'
+]
+
+function deriveTitle(fileName) {
+  return String(fileName || '')
+  .replace(/\.[^/.]+$/, '')
+  .trim()
+}
+
+function deriveFolderPath(path) {
+  return String(path || '')
+  .split('/')
+  .slice(0, -1)
+  .join('/')
+}
+
+function normalizeString(value) {
+  return String(value || '').trim()
+}
+
+function normalizeTags(tags) {
+  if (!Array.isArray(tags)) {
+    return []
+  }
+
+  return [...new Set(
+    tags
+    .map(tag => String(tag).trim())
+    .filter(Boolean)
+  )]
+}
+
+/**
+ * Ergänzt fehlende Felder, damit auch ältere/importierte Einträge nutzbar
+ * bleiben. Der Pfad ist die Identität und darf nicht leer sein.
+ */
+function normalizeTrack(track) {
+  const now = Date.now()
+  const path = normalizeString(track.path)
+  const fileName = normalizeString(
+    track.fileName || track.name || path.split('/').pop()
+  )
+
+  return {
+    id: track.id || crypto.randomUUID(),
+    path,
+    folderPath: normalizeString(track.folderPath ?? deriveFolderPath(path)),
+    fileName,
+    title: normalizeString(track.title) || deriveTitle(fileName),
+    artist: normalizeString(track.artist),
+    album: normalizeString(track.album),
+    genre: normalizeString(track.genre),
+    year: Number.isFinite(track.year) ? track.year : null,
+    duration: Number.isFinite(track.duration) ? track.duration : null,
+    tags: normalizeTags(track.tags),
+    metaVersion: Number.isFinite(track.metaVersion) ? track.metaVersion : 0,
+    addedAt: Number.isFinite(track.addedAt) ? track.addedAt : now,
+    missing: Boolean(track.missing)
+  }
+}
+
+function normalizePlaylist(playlist) {
+  const now = Date.now()
+  const type = playlist.type === 'folder' ? 'folder' : 'manual'
+
+  return {
+    id: playlist.id || crypto.randomUUID(),
+    name: normalizeString(playlist.name) || 'Playlist',
+    type,
+    origin: playlist.origin === 'folder' ? 'folder' : 'manual',
+    trackIds: Array.isArray(playlist.trackIds)
+      ? playlist.trackIds.filter(Boolean)
+      : [],
+    folderPath: normalizeString(playlist.folderPath),
+    includeSubfolders: playlist.includeSubfolders !== false,
+    createdAt: Number.isFinite(playlist.createdAt) ? playlist.createdAt : now,
+    updatedAt: Number.isFinite(playlist.updatedAt) ? playlist.updatedAt : now
+  }
+}
+
+// Natürliche Sortierung: "Track 2" vor "Track 10".
+function compareTracks(a, b) {
+  return a.path.localeCompare(b.path, 'de', {
+    numeric: true,
+    sensitivity: 'base'
+  })
+}
+
+function compareStrings(a, b) {
+  return a.localeCompare(b, 'de', {
+    numeric: true,
+    sensitivity: 'base'
+  })
+}
+
+/**
+ * Liest die wichtigsten Tags einer Audiodatei. Cover werden bewusst
+ * übersprungen (die kommen lazy aus useMusicCover).
+ */
+async function readTrackMetadata(fileHandle) {
+  try {
+    const file = await fileHandle.getFile()
+    const {parseBlob} = await import('music-metadata')
+    const metadata = await parseBlob(file, {
+      duration: false,
+      skipCovers: true
+    })
+
+    const common = metadata.common || {}
+
+    return {
+      title: normalizeString(common.title),
+      artist: normalizeString(common.artist),
+      album: normalizeString(common.album),
+      genre: Array.isArray(common.genre)
+        ? common.genre.map(normalizeString).filter(Boolean).join(', ')
+        : normalizeString(common.genre),
+      year: Number.isFinite(common.year) ? common.year : null
+    }
+  } catch (error) {
+    console.warn('Musik-Metadaten konnten nicht gelesen werden:', error)
+    return null
+  }
+}
+
+export const useStoreMusicLibrary = defineStore(
+  'storeMusicLibrary',
+  () => {
+
+    // region STATE
+
+    const tracks = ref([])
+    const playlists = ref([])
+    const directoryName = ref('')
+    const directoryPermissionGranted = ref(false)
+    const availablePaths = ref(new Set())
+    const isScanning = ref(false)
+    const scanProgress = ref({done: 0, total: 0})
+    const lastSyncAt = ref(null)
+    const isLoaded = ref(false)
+
+    // endregion STATE
+
+
+    // region LIFECYCLE
+
+    // Verhindert, dass ein früher Save den noch nicht geladenen Stand
+    // überschreibt (loadStore läuft beim Store-Start asynchron).
+    let markReady
+    const ready = new Promise(resolve => {
+      markReady = resolve
+    })
+
+    // Mehrfache loadStore-Aufrufe (z. B. Player + Dialog) teilen sich
+    // denselben Ladevorgang.
+    let loadPromise = null
+
+    // endregion LIFECYCLE
+
+
+    // region FUNCTIONS
+
+    async function loadStore() {
+      if (isLoaded.value) {
+        return
+      }
+
+      if (!loadPromise) {
+        loadPromise = (async () => {
+          try {
+            const saved = await storageService.load(STORAGE_KEYS.music)
+
+            if (saved) {
+              tracks.value = Array.isArray(saved.tracks)
+                ? saved.tracks
+                  .map(normalizeTrack)
+                  .filter(track => track.path)
+                : []
+
+              playlists.value = Array.isArray(saved.playlists)
+                ? saved.playlists.map(normalizePlaylist)
+                : []
+
+              directoryName.value = normalizeString(saved.directoryName)
+              lastSyncAt.value = Number.isFinite(saved.lastSyncAt)
+                ? saved.lastSyncAt
+                : null
+            }
+          } finally {
+            isLoaded.value = true
+            markReady()
+          }
+        })()
+      }
+
+      return loadPromise
+    }
+
+    async function saveStore() {
+      await ready
+
+      await storageService.save(STORAGE_KEYS.music, {
+        schema: MUSIC_SCHEMA,
+        tracks: tracks.value,
+        playlists: playlists.value,
+        directoryName: directoryName.value,
+        lastSyncAt: lastSyncAt.value
+      })
+    }
+
+    // endregion FUNCTIONS
+
+
+    // region FOLDER CONNECTION
+
+    /**
+     * Öffnet den Ordner-Picker und verbindet einen Musikordner.
+     * Fehler (z. B. AbortError beim Abbrechen) werden bewusst nach oben
+     * gereicht – die UI entscheidet über die Rückmeldung.
+     *
+     * @returns {Promise<boolean>} true, wenn der Ordner verbunden wurde
+     */
+    async function connectFolder() {
+      if (typeof window === 'undefined' || !('showDirectoryPicker' in window)) {
+        return false
+      }
+
+      const directoryHandle = await window.showDirectoryPicker({
+        id: 'hgc-music',
+        mode: 'read'
+      })
+
+      await saveMusicDirectoryHandle(directoryHandle)
+
+      directoryName.value = directoryHandle.name
+      directoryPermissionGranted.value = true
+
+      await syncWithFolder(directoryHandle)
+
+      return true
+    }
+
+    /**
+     * Prüft beim App-Start, ob der gespeicherte Ordner noch erreichbar ist.
+     * Scannt bewusst NICHT – das übernimmt syncWithFolder() beim Verbinden
+     * oder auf explizite Anfrage.
+     *
+     * @returns {Promise<boolean>} true, wenn die Berechtigung noch gilt
+     */
+    async function restoreFolder() {
+      try {
+        const directoryHandle = await loadMusicDirectoryHandle()
+
+        if (!directoryHandle) {
+          // Handle fehlt (z. B. IndexedDB geleert): gespeicherten Namen
+          // verwerfen, damit die UI "Ordner verbinden" statt "reconnect" zeigt.
+          directoryName.value = ''
+          directoryPermissionGranted.value = false
+          return false
+        }
+
+        directoryName.value = directoryHandle.name
+
+        const granted = await verifyDirectoryPermission(directoryHandle)
+        directoryPermissionGranted.value = granted
+
+        return granted
+      } catch (error) {
+        console.error('Musikordner-Berechtigung konnte nicht geprüft werden:', error)
+        directoryPermissionGranted.value = false
+
+        return false
+      }
+    }
+
+    /**
+     * Fordert die Berechtigung erneut an. MUSS aus einer User-Gesture
+     * (Button-Klick) aufgerufen werden – sonst verweigern die Browser
+     * den Prompt.
+     *
+     * @returns {Promise<boolean>} true, wenn verbunden und synchronisiert
+     */
+    async function reconnectFolder() {
+      try {
+        const directoryHandle = await loadMusicDirectoryHandle()
+
+        if (!directoryHandle) {
+          directoryPermissionGranted.value = false
+          return false
+        }
+
+        const granted = await requestDirectoryPermission(directoryHandle)
+        directoryPermissionGranted.value = granted
+
+        if (!granted) {
+          return false
+        }
+
+        directoryName.value = directoryHandle.name
+
+        return await syncWithFolder(directoryHandle)
+      } catch (error) {
+        console.error('Musikordner konnte nicht erneut verbunden werden:', error)
+        directoryPermissionGranted.value = false
+
+        return false
+      }
+    }
+
+    /**
+     * Leichtgewichtiger Check ohne vollständigen Scan: prüft nur, ob die
+     * bereits bekannten Pfade noch existieren. Gut geeignet beim Öffnen
+     * des Players.
+     */
+    async function refreshAvailability(providedHandle = null) {
+      try {
+        const directoryHandle = providedHandle || await loadMusicDirectoryHandle()
+
+        if (!directoryHandle) {
+          availablePaths.value = new Set()
+          directoryPermissionGranted.value = false
+          return false
+        }
+
+        const granted = await verifyDirectoryPermission(directoryHandle)
+        directoryPermissionGranted.value = granted
+
+        if (!granted) {
+          availablePaths.value = new Set()
+          return false
+        }
+
+        const verified = new Set()
+
+        for (const track of tracks.value) {
+          if (track.missing) {
+            continue
+          }
+
+          const fileHandle = await getFileHandleByPath(
+            directoryHandle,
+            track.path
+          )
+
+          if (fileHandle) {
+            verified.add(track.path)
+          }
+        }
+
+        availablePaths.value = verified
+
+        return true
+      } catch (error) {
+        console.error('Musikdateien konnten nicht geprüft werden:', error)
+        availablePaths.value = new Set()
+        directoryPermissionGranted.value = false
+
+        return false
+      }
+    }
+
+    // endregion FOLDER CONNECTION
+
+
+    // region SYNC
+
+    /**
+     * Liest Metadaten für neue bzw. noch nicht gelesene Tracks.
+     * Bewusst gedrosselt, damit die UI während des Scans bedienbar bleibt.
+     *
+     * @param {Array<{track: Object, fileHandle: FileSystemFileHandle}>} entries
+     */
+    async function parsePendingMetadata(entries) {
+      if (!entries.length) {
+        return
+      }
+
+      scanProgress.value = {done: 0, total: entries.length}
+
+      const queue = [...entries]
+      const workerCount = Math.min(4, queue.length)
+
+      const workers = Array.from({length: workerCount}, async () => {
+        while (queue.length) {
+          const entry = queue.shift()
+          const metadata = await readTrackMetadata(entry.fileHandle)
+
+          if (metadata) {
+            if (metadata.title) {
+              entry.track.title = metadata.title
+            }
+
+            entry.track.artist = metadata.artist
+            entry.track.album = metadata.album
+            entry.track.genre = metadata.genre
+            entry.track.year = metadata.year
+            entry.track.metaVersion = 1
+          }
+
+          scanProgress.value = {
+            done: scanProgress.value.done + 1,
+            total: scanProgress.value.total
+          }
+        }
+      })
+
+      await Promise.all(workers)
+    }
+
+    /**
+     * Gleicht die Library mit dem Ordnerinhalt ab.
+     *
+     * - neue Datei  → neuer Track
+     * - bekannte Datei → Metadaten aktualisieren, `missing` zurücksetzen
+     * - fehlende Datei → `missing: true`, Eintrag bleibt erhalten
+     *
+     * @param {FileSystemDirectoryHandle|null} providedHandle
+     * @returns {Promise<boolean>} true, wenn gescannt wurde
+     */
+    async function syncWithFolder(providedHandle = null) {
+      if (isScanning.value) {
+        return false
+      }
+
+      try {
+        const directoryHandle = providedHandle || await loadMusicDirectoryHandle()
+
+        if (!directoryHandle) {
+          directoryPermissionGranted.value = false
+          availablePaths.value = new Set()
+          return false
+        }
+
+        const granted = await verifyDirectoryPermission(directoryHandle)
+        directoryPermissionGranted.value = granted
+
+        if (!granted) {
+          availablePaths.value = new Set()
+          return false
+        }
+
+        isScanning.value = true
+        scanProgress.value = {done: 0, total: 0}
+
+        const files = await getAudioFiles(directoryHandle)
+        const byPath = new Map(
+          tracks.value.map(track => [track.path, track])
+        )
+        const seenPaths = new Set()
+        const nextTracks = []
+        const pendingMetadata = []
+
+        for (const file of files) {
+          seenPaths.add(file.path)
+
+          const existing = byPath.get(file.path)
+          const folderPath = deriveFolderPath(file.path)
+
+          if (existing) {
+            existing.fileName = file.name
+            existing.folderPath = folderPath
+            existing.missing = false
+            nextTracks.push(existing)
+
+            if ((existing.metaVersion || 0) < 1) {
+              pendingMetadata.push({
+                track: existing,
+                fileHandle: file.handle
+              })
+            }
+
+            continue
+          }
+
+          const track = normalizeTrack({
+            path: file.path,
+            folderPath,
+            fileName: file.name,
+            addedAt: Date.now()
+          })
+
+          nextTracks.push(track)
+          pendingMetadata.push({
+            track,
+            fileHandle: file.handle
+          })
+        }
+
+        for (const track of tracks.value) {
+          if (seenPaths.has(track.path)) {
+            continue
+          }
+
+          track.missing = true
+          nextTracks.push(track)
+        }
+
+        tracks.value = nextTracks.sort(compareTracks)
+        availablePaths.value = seenPaths
+        directoryName.value = directoryHandle.name
+        lastSyncAt.value = Date.now()
+
+        // Erst die Liste sichern, dann Metadaten nachziehen. Bricht die
+        // App während des Parsens ab, bleibt die Bibliothek trotzdem da.
+        await saveStore()
+        await parsePendingMetadata(pendingMetadata)
+        await saveStore()
+
+        return true
+      } catch (error) {
+        console.error('Musikordner konnte nicht synchronisiert werden:', error)
+        return false
+      } finally {
+        isScanning.value = false
+      }
+    }
+
+    // endregion SYNC
+
+
+    // region TRACKS
+
+    /**
+     * Liefert das File-Handle für einen Track. Prüft dabei die Berechtigung,
+     * weil sie zwischen zwei Aufrufen verloren gehen kann.
+     *
+     * @returns {Promise<FileSystemFileHandle|null>}
+     */
+    async function getFileHandleForTrack(track) {
+      if (!track?.path) {
+        return null
+      }
+
+      try {
+        const directoryHandle = await loadMusicDirectoryHandle()
+
+        if (!directoryHandle) {
+          return null
+        }
+
+        const granted = await verifyDirectoryPermission(directoryHandle)
+        directoryPermissionGranted.value = granted
+
+        if (!granted) {
+          return null
+        }
+
+        return await getFileHandleByPath(directoryHandle, track.path)
+      } catch (error) {
+        console.error('Musikdatei konnte nicht aufgelöst werden:', error)
+        directoryPermissionGranted.value = false
+
+        return null
+      }
+    }
+
+    /**
+     * Sucht ein Cover im Ordner des Tracks (cover.jpg, folder.jpg, …).
+     * Liefert die Datei oder null – die UI zeigt dann den Fallback.
+     *
+     * @returns {Promise<File|null>}
+     */
+    async function getCoverFile(track) {
+      if (!track?.path) {
+        return null
+      }
+
+      try {
+        const directoryHandle = await loadMusicDirectoryHandle()
+
+        if (!directoryHandle) {
+          return null
+        }
+
+        const granted = await verifyDirectoryPermission(directoryHandle)
+        directoryPermissionGranted.value = granted
+
+        if (!granted) {
+          return null
+        }
+
+        const folderHandle = await getDirectoryHandleByPath(
+          directoryHandle,
+          track.folderPath || deriveFolderPath(track.path)
+        )
+
+        if (!folderHandle) {
+          return null
+        }
+
+        for (const fileName of COVER_FILE_NAMES) {
+          try {
+            const fileHandle = await folderHandle.getFileHandle(fileName)
+            return await fileHandle.getFile()
+          } catch {
+            // Datei fehlt – nächsten Namen probieren.
+          }
+        }
+
+        return null
+      } catch (error) {
+        console.error('Cover konnte nicht geladen werden:', error)
+        return null
+      }
+    }
+
+    function isTrackAvailable(track) {
+      if (!track?.path || track.missing) {
+        return false
+      }
+
+      if (!directoryPermissionGranted.value) {
+        return false
+      }
+
+      return availablePaths.value.has(track.path)
+    }
+
+    function setTrackTags(trackId, tags) {
+      const track = tracks.value.find(item => item.id === trackId)
+
+      if (!track) {
+        return
+      }
+
+      track.tags = normalizeTags(tags)
+      saveStore()
+    }
+
+    /**
+     * Entfernt alle als fehlend markierten Einträge und räumt deren
+     * Referenzen aus manuellen Playlists. Bewusst nur auf explizite Anfrage.
+     *
+     * @returns {Promise<number>} Anzahl entfernter Einträge
+     */
+    async function removeMissingTracks() {
+      const removedIds = new Set(
+        tracks.value
+        .filter(track => track.missing)
+        .map(track => track.id)
+      )
+
+      if (!removedIds.size) {
+        return 0
+      }
+
+      tracks.value = tracks.value.filter(track => !track.missing)
+
+      for (const playlist of playlists.value) {
+        if (playlist.trackIds.length) {
+          playlist.trackIds = playlist.trackIds.filter(
+            id => !removedIds.has(id)
+          )
+        }
+      }
+
+      await saveStore()
+
+      return removedIds.size
+    }
+
+    // endregion TRACKS
+
+
+    // region PLAYLISTS
+
+    function createPlaylist({
+      name,
+      type = 'manual',
+      origin = 'manual',
+      trackIds = [],
+      folderPath = '',
+      includeSubfolders = true
+    }) {
+      const now = Date.now()
+      const playlist = normalizePlaylist({
+        id: crypto.randomUUID(),
+        name,
+        type,
+        origin,
+        trackIds,
+        folderPath,
+        includeSubfolders,
+        createdAt: now,
+        updatedAt: now
+      })
+
+      playlists.value.push(playlist)
+      saveStore()
+
+      return playlist
+    }
+
+    function createFolderPlaylist({
+      name,
+      folderPath,
+      includeSubfolders = true,
+      copy = false
+    }) {
+      if (copy) {
+        const trackIds = getFolderTracks(folderPath, includeSubfolders)
+        .map(track => track.id)
+
+        return createPlaylist({
+          name,
+          type: 'manual',
+          origin: 'folder',
+          trackIds,
+          folderPath,
+          includeSubfolders
+        })
+      }
+
+      return createPlaylist({
+        name,
+        type: 'folder',
+        origin: 'folder',
+        folderPath,
+        includeSubfolders
+      })
+    }
+
+    function updatePlaylist(id, patch) {
+      const playlist = playlists.value.find(item => item.id === id)
+
+      if (!playlist) {
+        return null
+      }
+
+      Object.assign(playlist, patch, {updatedAt: Date.now()})
+      saveStore()
+
+      return playlist
+    }
+
+    function deletePlaylist(id) {
+      playlists.value = playlists.value.filter(item => item.id !== id)
+      saveStore()
+    }
+
+    function addTracksToPlaylist(id, trackIds) {
+      const playlist = playlists.value.find(item => item.id === id)
+
+      if (!playlist || playlist.type !== 'manual') {
+        return
+      }
+
+      const existing = new Set(playlist.trackIds)
+
+      for (const trackId of trackIds) {
+        if (!existing.has(trackId)) {
+          playlist.trackIds.push(trackId)
+          existing.add(trackId)
+        }
+      }
+
+      playlist.updatedAt = Date.now()
+      saveStore()
+    }
+
+    function removePlaylistTrack(id, index) {
+      const playlist = playlists.value.find(item => item.id === id)
+
+      if (!playlist || playlist.type !== 'manual') {
+        return
+      }
+
+      playlist.trackIds.splice(index, 1)
+      playlist.updatedAt = Date.now()
+      saveStore()
+    }
+
+    function movePlaylistTrack(id, from, to) {
+      const playlist = playlists.value.find(item => item.id === id)
+
+      if (!playlist || playlist.type !== 'manual') {
+        return
+      }
+
+      if (to < 0 || to >= playlist.trackIds.length) {
+        return
+      }
+
+      const [trackId] = playlist.trackIds.splice(from, 1)
+      playlist.trackIds.splice(to, 0, trackId)
+      playlist.updatedAt = Date.now()
+      saveStore()
+    }
+
+    function folderMatches(track, folderPath, includeSubfolders = true) {
+      if (!folderPath) {
+        return includeSubfolders || track.folderPath === ''
+      }
+
+      if (track.folderPath === folderPath) {
+        return true
+      }
+
+      return includeSubfolders &&
+        track.folderPath.startsWith(`${folderPath}/`)
+    }
+
+    function getFolderTracks(folderPath = '', includeSubfolders = true) {
+      return tracks.value.filter(
+        track => folderMatches(track, folderPath, includeSubfolders)
+      )
+    }
+
+    function getPlaylistTracks(playlist) {
+      if (!playlist) {
+        return []
+      }
+
+      if (playlist.type === 'folder') {
+        return getFolderTracks(
+          playlist.folderPath,
+          playlist.includeSubfolders
+        )
+      }
+
+      const byId = new Map(
+        tracks.value.map(track => [track.id, track])
+      )
+
+      return playlist.trackIds
+      .map(id => byId.get(id))
+      .filter(Boolean)
+    }
+
+    // endregion PLAYLISTS
+
+
+    // region COMPUTED
+
+    const trackCount = computed(() => tracks.value.length)
+
+    const availableCount = computed(
+      () => tracks.value.filter(track => !track.missing).length
+    )
+
+    const missingCount = computed(
+      () => tracks.value.filter(track => track.missing).length
+    )
+
+    const folderPaths = computed(() => {
+      const paths = new Set()
+
+      for (const track of tracks.value) {
+        const parts = track.folderPath.split('/').filter(Boolean)
+        let current = ''
+
+        for (const part of parts) {
+          current = current ? `${current}/${part}` : part
+          paths.add(current)
+        }
+      }
+
+      return [...paths].sort(compareStrings)
+    })
+
+    const allGenres = computed(() => {
+      const genres = new Set()
+
+      for (const track of tracks.value) {
+        for (const genre of track.genre.split(',')) {
+          const value = genre.trim()
+
+          if (value) {
+            genres.add(value)
+          }
+        }
+      }
+
+      return [...genres].sort(compareStrings)
+    })
+
+    const allTags = computed(() => {
+      const tags = new Set()
+
+      for (const track of tracks.value) {
+        for (const tag of track.tags) {
+          tags.add(tag)
+        }
+      }
+
+      return [...tags].sort(compareStrings)
+    })
+
+    const manualPlaylists = computed(
+      () => playlists.value.filter(playlist => playlist.type === 'manual')
+    )
+
+    // endregion COMPUTED
+
+
+    // region INITIALIZATION
+
+    loadStore()
+
+    // endregion INITIALIZATION
+
+
+    // region PUBLIC API
+
+    return {
+      tracks,
+      playlists,
+      directoryName,
+      directoryPermissionGranted,
+      availablePaths,
+      isScanning,
+      scanProgress,
+      lastSyncAt,
+      isLoaded,
+
+      trackCount,
+      availableCount,
+      missingCount,
+      folderPaths,
+      allGenres,
+      allTags,
+      manualPlaylists,
+
+      loadStore,
+      saveStore,
+
+      connectFolder,
+      restoreFolder,
+      reconnectFolder,
+      refreshAvailability,
+      syncWithFolder,
+
+      getFileHandleForTrack,
+      getCoverFile,
+      isTrackAvailable,
+      setTrackTags,
+      removeMissingTracks,
+
+      createPlaylist,
+      createFolderPlaylist,
+      updatePlaylist,
+      deletePlaylist,
+      addTracksToPlaylist,
+      removePlaylistTrack,
+      movePlaylistTrack,
+      getFolderTracks,
+      getPlaylistTracks
+    }
+
+    // endregion PUBLIC API
+  }
+)

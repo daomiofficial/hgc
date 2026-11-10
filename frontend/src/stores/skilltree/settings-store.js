@@ -52,6 +52,10 @@ export const useSkillTreeSettingsStore = defineStore(
       // Vom Nutzer erstellte Skilltrees (nur Metadaten, Inhalte liegen
       // im Skilltree-Store unter hgc-skilltrees).
       customSkillTrees: {},
+      // Staging-Playlist für den Workout Builder (Video-Snapshots aus
+      // Skill-Inhalten). Bewusst noch in den Settings; bei Ausbau
+      // (mehrere Listen, Referenzen) eigener Store.
+      workoutSkillPlaylist: [],
       // Ausgeblendete Skilltrees (Seed- und eigene).
       hiddenSkillTrees: [],
       // Anzeigereihenfolge der Skilltrees (Select + Verwaltungsmenü).
@@ -74,6 +78,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const activeSkillTreeId = ref(defaults.activeSkillTreeId)
     const lastTrainingCategory = ref(defaults.lastTrainingCategory)
     const customSkillTrees = ref({...defaults.customSkillTrees})
+    const workoutSkillPlaylist = ref([...defaults.workoutSkillPlaylist])
     const hiddenSkillTrees = ref([...defaults.hiddenSkillTrees])
     const skillTreeOrder = ref([...defaults.skillTreeOrder])
     const subtreeViewState = ref({...defaults.subtreeViewState})
@@ -138,6 +143,16 @@ export const useSkillTreeSettingsStore = defineStore(
         ? saved.hiddenSkillTrees.filter(id => typeof id === 'string')
         : [...defaults.hiddenSkillTrees]
 
+      workoutSkillPlaylist.value = Array.isArray(saved.workoutSkillPlaylist)
+        ? saved.workoutSkillPlaylist.filter(
+          item =>
+            item &&
+            typeof item === 'object' &&
+            typeof item.key === 'string' &&
+            item.key
+        )
+        : []
+
       skillTreeOrder.value = Array.isArray(saved.skillTreeOrder)
         ? saved.skillTreeOrder.filter(id => typeof id === 'string')
         : [...defaults.skillTreeOrder]
@@ -167,6 +182,7 @@ export const useSkillTreeSettingsStore = defineStore(
           activeSkillTreeId: activeSkillTreeId.value,
           lastTrainingCategory: lastTrainingCategory.value,
           customSkillTrees: customSkillTrees.value,
+          workoutSkillPlaylist: workoutSkillPlaylist.value,
           hiddenSkillTrees: hiddenSkillTrees.value,
           skillTreeOrder: skillTreeOrder.value,
           subtreeViewState: subtreeViewState.value
@@ -189,6 +205,7 @@ export const useSkillTreeSettingsStore = defineStore(
       activeSkillTreeId.value = defaults.activeSkillTreeId
       lastTrainingCategory.value = defaults.lastTrainingCategory
       customSkillTrees.value = {...defaults.customSkillTrees}
+      workoutSkillPlaylist.value = [...defaults.workoutSkillPlaylist]
       hiddenSkillTrees.value = [...defaults.hiddenSkillTrees]
       skillTreeOrder.value = [...defaults.skillTreeOrder]
       subtreeViewState.value = {...defaults.subtreeViewState}
@@ -224,6 +241,7 @@ export const useSkillTreeSettingsStore = defineStore(
       activeSkillTreeId,
       lastTrainingCategory,
       customSkillTrees,
+      workoutSkillPlaylist,
       hiddenSkillTrees,
       skillTreeOrder,
       subtreeViewState,

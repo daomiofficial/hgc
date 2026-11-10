@@ -1,10 +1,283 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useStoreMusicLibrary } from '@/stores/music/storeMusicLibrary'
+
+/*
+ * Zentraler Musik-Player-State.
+ *
+ * Das <audio>-Element lebt bewusst hier und nicht in AudioPlayer.vue:
+ * - Wiedergabe läuft weiter, wenn die Leiste zugeklappt oder die
+ *   Komponente neu gerendert wird.
+ * - Queue, Auto-Next und die Library-Liste steuern denselben Player.
+ * - Object-URLs werden an genau einer Stelle erzeugt und widerrufen.
+ */
 
 const isPlayerVisible = ref(false)
-const audioFile = ref(null)
-const audioUrl = ref('')
+const isLibraryOpen = ref(false)
 
+const queue = ref([])
+const queueIndex = ref(-1)
+const queueLabel = ref('')
+const currentTrack = ref(null)
+
+const isPlaying = ref(false)
+const currentTime = ref(0)
+const duration = ref(0)
+const volume = ref(1)
+const error = ref('')
+
+let audio = null
 let currentObjectUrl = ''
+let rememberVolume = 1
+
+const hasTrack = computed(() => Boolean(currentTrack.value))
+
+const hasNext = computed(
+  () => queueIndex.value >= 0 && queueIndex.value < queue.value.length - 1
+)
+
+const hasPrevious = computed(
+  () => queueIndex.value > 0 || currentTime.value > 3
+)
+
+function updateDuration() {
+  duration.value = Number.isFinite(audio.duration) ? audio.duration : 0
+}
+
+function bindAudioEvents(player) {
+  player.addEventListener('loadedmetadata', updateDuration)
+  player.addEventListener('durationchange', updateDuration)
+
+  player.addEventListener('timeupdate', () => {
+    currentTime.value = player.currentTime
+  })
+
+  player.addEventListener('play', () => {
+    isPlaying.value = true
+    error.value = ''
+  })
+
+  player.addEventListener('pause', () => {
+    isPlaying.value = false
+  })
+
+  player.addEventListener('ended', () => {
+    isPlaying.value = false
+    void next()
+  })
+
+  player.addEventListener('error', () => {
+    if (!player.src) {
+      return
+    }
+
+    isPlaying.value = false
+    error.value = 'Die Audiodatei konnte nicht abgespielt werden.'
+  })
+}
+
+function getAudio() {
+  if (audio) {
+    return audio
+  }
+
+  if (typeof Audio === 'undefined') {
+    return null
+  }
+
+  audio = new Audio()
+  audio.preload = 'metadata'
+  audio.volume = volume.value
+  bindAudioEvents(audio)
+
+  return audio
+}
+
+function revokeObjectUrl() {
+  if (!currentObjectUrl) {
+    return
+  }
+
+  URL.revokeObjectURL(currentObjectUrl)
+  currentObjectUrl = ''
+}
+
+function resetPlaybackState() {
+  currentTime.value = 0
+  duration.value = 0
+  isPlaying.value = false
+  error.value = ''
+}
+
+/**
+ * Löst einen Queue-Eintrag zur echten Datei auf. Library-Tracks laufen
+ * über den FSA-Ordner, Einzeldateien aus dem Picker bringen ihr File mit.
+ */
+async function resolveTrackFile(track) {
+  if (!track) {
+    return null
+  }
+
+  if (track.file) {
+    return track.file
+  }
+
+  const store = useStoreMusicLibrary()
+  const fileHandle = await store.getFileHandleForTrack(track)
+
+  if (!fileHandle) {
+    return null
+  }
+
+  try {
+    return await fileHandle.getFile()
+  } catch (loadError) {
+    console.error('Musikdatei konnte nicht gelesen werden:', loadError)
+    return null
+  }
+}
+
+async function loadQueueIndex(index) {
+  const item = queue.value[index]
+  const player = getAudio()
+
+  if (!item || !player) {
+    return false
+  }
+
+  const file = await resolveTrackFile(item)
+
+  if (!file) {
+    isPlaying.value = false
+    error.value = 'Datei nicht gefunden. Bitte die Ordnerverbindung prüfen.'
+    return false
+  }
+
+  player.pause()
+  player.removeAttribute('src')
+  player.load()
+  revokeObjectUrl()
+
+  resetPlaybackState()
+
+  queueIndex.value = index
+  currentTrack.value = item
+
+  currentObjectUrl = URL.createObjectURL(file)
+  player.src = currentObjectUrl
+  player.volume = volume.value
+  player.load()
+
+  isPlayerVisible.value = true
+
+  try {
+    await player.play()
+    return true
+  } catch (playError) {
+    console.error('Audio playback could not be started:', playError)
+    isPlaying.value = false
+    error.value = 'Wiedergabe konnte nicht gestartet werden.'
+    return false
+  }
+}
+
+async function playQueue(tracks, startIndex = 0, label = '') {
+  if (!Array.isArray(tracks) || tracks.length === 0) {
+    return false
+  }
+
+  queue.value = [...tracks]
+  queueLabel.value = label
+  isPlayerVisible.value = true
+
+  const index = Math.min(
+    Math.max(Number(startIndex) || 0, 0),
+    tracks.length - 1
+  )
+
+  return loadQueueIndex(index)
+}
+
+async function playFile(file) {
+  if (!file) {
+    return false
+  }
+
+  const title = file.name.replace(/\.[^/.]+$/, '').trim()
+
+  return playQueue([
+    {
+      id: `file:${file.name}:${file.lastModified}`,
+      title,
+      fileName: file.name,
+      path: file.name,
+      file
+    }
+  ], 0)
+}
+
+async function togglePlay() {
+  const player = getAudio()
+
+  if (!player || !currentTrack.value) {
+    return
+  }
+
+  if (player.paused) {
+    try {
+      await player.play()
+    } catch (playError) {
+      console.error('Audio playback could not be started:', playError)
+      isPlaying.value = false
+      error.value = 'Wiedergabe konnte nicht gestartet werden.'
+    }
+
+    return
+  }
+
+  player.pause()
+}
+
+function seek(seconds) {
+  const player = getAudio()
+
+  if (!player || !player.src) {
+    return
+  }
+
+  const max = Number.isFinite(player.duration) ? player.duration : 0
+  const value = Math.min(Math.max(Number(seconds) || 0, 0), max || 0)
+
+  player.currentTime = value
+  currentTime.value = value
+}
+
+async function next() {
+  if (!hasNext.value) {
+    return false
+  }
+
+  return loadQueueIndex(queueIndex.value + 1)
+}
+
+async function previous() {
+  // Klick nach ein paar Sekunden: erst an den Anfang, dann ein Titel zurück.
+  if (currentTime.value > 3 || !hasPrevious.value) {
+    seek(0)
+    return true
+  }
+
+  return loadQueueIndex(queueIndex.value - 1)
+}
+
+function toggleMute() {
+  if (volume.value > 0) {
+    rememberVolume = volume.value
+    volume.value = 0
+    return
+  }
+
+  volume.value = rememberVolume > 0 ? rememberVolume : 1
+}
 
 function togglePlayer() {
   isPlayerVisible.value = !isPlayerVisible.value
@@ -18,29 +291,47 @@ function closePlayer() {
   isPlayerVisible.value = false
 }
 
-watch(audioFile, (newFile) => {
-  if (currentObjectUrl) {
-    URL.revokeObjectURL(currentObjectUrl)
-    currentObjectUrl = ''
-  }
+function openLibrary() {
+  isLibraryOpen.value = true
+}
 
-  if (!newFile) {
-    audioUrl.value = ''
-    return
+watch(volume, value => {
+  if (audio) {
+    audio.volume = value
   }
-
-  currentObjectUrl = URL.createObjectURL(newFile)
-  audioUrl.value = currentObjectUrl
-  isPlayerVisible.value = true
 })
 
 export function useMusicPlayer() {
   return {
     isPlayerVisible,
-    audioFile,
-    audioUrl,
+    isLibraryOpen,
+
+    queue,
+    queueIndex,
+    queueLabel,
+    currentTrack,
+
+    isPlaying,
+    currentTime,
+    duration,
+    volume,
+    error,
+
+    hasTrack,
+    hasNext,
+    hasPrevious,
+
     togglePlayer,
     openPlayer,
-    closePlayer
+    closePlayer,
+    openLibrary,
+
+    playFile,
+    playQueue,
+    togglePlay,
+    seek,
+    next,
+    previous,
+    toggleMute
   }
 }

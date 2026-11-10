@@ -19,6 +19,7 @@ import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 import {headerGradientIds} from '@/data/headerGradients'
 import {headerModeIds} from '@/data/headerModes'
+import {DEFAULT_MUSIC_COVER_ASPECT} from '@/data/musicCoverAspects'
 
 export const useStoreConfig = defineStore(
   'storeConfig',
@@ -39,6 +40,9 @@ export const useStoreConfig = defineStore(
       // Workout-Builder-Playlist: Checkbox-/Status-Spalte anzeigen.
       // Globale UI-Präferenz (gerätespezifisch, kein Sync).
       showPlaylistCheckboxes: true,
+
+      // Music-Page: Cover-Format (1:1 Default, 'auto', 16:9, 4:3, 3:2, 9:16).
+      musicCoverAspect: DEFAULT_MUSIC_COVER_ASPECT,
     }
 
     const settings = reactive({...defaults})

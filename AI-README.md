@@ -3,7 +3,7 @@
 
 > Zweck dieser Datei: Einen neuen Chat schnell und zuverlässig in den aktuellen Stand des HGC-Projekts einführen, damit Architekturentscheidungen, technische Konventionen und offene Arbeiten nicht jedes Mal neu erklärt werden müssen.
 >
-> **Stand: 09.11.2026** — diese Datei ist die gemeinsame Architektur-Basis („Mindmap") aller Chats und wird nach jeder Aufgabe gepflegt (siehe §1, PRIO 0). Einstieg: `AGENTS.md` im Repo-Root wird von OpenCode V2 automatisch beim Session-Start geladen und verweist hierher.
+> **Stand: 10.11.2026** — diese Datei ist die gemeinsame Architektur-Basis („Mindmap") aller Chats und wird nach jeder Aufgabe gepflegt (siehe §1, PRIO 0). Einstieg: `AGENTS.md` im Repo-Root wird von OpenCode V2 automatisch beim Session-Start geladen und verweist hierher.
 >
 > **Wichtig:** Dieses Dokument unterscheidet zwischen bestätigten Informationen, geplanten Entscheidungen und Punkten, die anhand des aktuellen Codes geprüft werden müssen. Bei Widerspruch gilt immer der aktuelle Quellcode.
 
@@ -97,9 +97,9 @@ Die App ist lokal-first und vollständig ohne Server nutzbar. Eine Geräte-über
 
 ### Basis
 - **Vue 3** (Composition API, `<script setup>`), **Quasar 2**, **Vite / Quasar CLI**, **Pinia**, **Vue Router**, **vue-i18n**, **Workbox** (PWA, `InjectManifest`).
-- Aktuelle Paketstand-Builds (Stand 19.10.2026, **vor Änderungen immer `frontend/package.json` prüfen**): quasar v2.32.2 · @quasar/app-vite v3.8.1 · vite v8.2.2. Scripts: `dev`, `build`, `build:pwa`, `lint`, `format`.
+- Aktuelle Paketstand-Builds (Stand 10.11.2026, **vor Änderungen immer `frontend/package.json` prüfen**): quasar v2.32.2 · @quasar/app-vite v3.8.1 · vite v8.2.2. Scripts: `dev`, `build`, `build:pwa`, `lint`, `format`.
 
-### Packages / Nutzung (Stand 19.10.2026)
+### Packages / Nutzung (Stand 10.11.2026)
 | Package | Einsatz | Status |
 |---|---|---|
 | `vue`, `quasar`, `pinia`, `vue-router`, `vue-i18n` | Kern-Framework | bestätigt |
@@ -111,7 +111,7 @@ Die App ist lokal-first und vollständig ohne Server nutzbar. Eine Geräte-über
 | `@supabase/supabase-js` | Cloud-Sync (E-Mail+Passwort, RLS, `hgc_sync_docs`, Merge/Auto-Sync/Realtime) | aktiv; Env-Vars `QCLI_SUPABASE_URL` / `QCLI_SUPABASE_PUBLISHABLE_KEY` in `src/services/supabase.js` |
 | `zod` + `yaml` | Frontmatter-Validierung/Parsen der Weltfriedens-Nodes (`data/worldpeace/schema.js`, `index.js`) | bestätigt |
 | `markdown-it` + `dompurify` | Markdown-Rendering + XSS-Schutz im Weltfriedens-Detail-Panel | bestätigt |
-| Workbox | PWA-Service-Worker | bestätigt |
+| `music-metadata` | Eingebettete Cover/Tags lokaler Audiodateien (`parseBlob`, lazy in `useMusicCover`) | bestätigt |
 
 ---
 
@@ -163,15 +163,15 @@ Jeder Storage-Key enthält ein Envelope statt nackter Daten:
 
 ---
 
-## 5. Schema-Migration — implementiert (Stand 19.10.2026)
+## 5. Schema-Migration — implementiert (Stand 10.11.2026)
 
-**Status:** `migrationService` ist keine Planung mehr, sondern in Betrieb. Erste Migration `v0 → v1` (nacktes Alt-JSON → Envelope) wandelt automatisch alle Bestandsdaten um.
+**Status:** `migrationService` ist keine Planung mehr, sondern in Betrieb. Die Kette läuft inzwischen bis `v4` (v0 → v1 Envelope, v1 → v2 Nutrition, v2 → v3 Video-Tags, v3 → v4 Musikbibliothek).
 
 ### Struktur
 ```text
 src/migration/
 ├── README - Migration.md     Konzept (Versionstypen A/B/C, Seed-Regeln)
-├── migrationService.js       CURRENT_SCHEMA_VERSION = 1, MIGRATIONS-Kette,
+├── migrationService.js       CURRENT_SCHEMA_VERSION = 4, MIGRATIONS-Kette,
 │                             detectSchemaVersion(), migrate()
 └── versions/
     └── v0-to-v1.js           Altdaten (nacktes JSON) → Envelope
@@ -181,7 +181,7 @@ src/migration/
 ```text
 storageService liest roh → JSON.parse (Kopie!)
   → detectSchemaVersion()   (Envelope mit ganzzahliger schemaVersion + data → Version, sonst 0)
-  → gespeichert < CURRENT  → migrate()-Kette chronologisch: v0 → v1 → v2 …
+  → gespeichert < CURRENT  → migrate()-Kette chronologisch: v0 → … → v4
   → erst NACH Erfolg wird persistiert
   → gespeichert > CURRENT  → nur lesen, nie überschreiben (App ist zu alt)
   → Fehler (Parse/Migration/Speichern) → Originale bleiben unangetastet
@@ -199,7 +199,7 @@ storageService liest roh → JSON.parse (Kopie!)
 
 | Store | Pfad | Storage-Key | Hinweise |
 |---|---|---|---|
-| `useStoreConfig` | `stores/storeConfig.js` | `hgc-config` | Globale Settings (DarkMode, BackgroundStars, PrimaryColor); `showPlaylistCheckboxes` (Builder-Playlist, Default an) |
+| `useStoreConfig` | `stores/storeConfig.js` | `hgc-config` | Globale Settings (DarkMode, BackgroundStars, PrimaryColor); `showPlaylistCheckboxes` (Builder-Playlist, Default an); `musicCoverAspect` (Music-Page-Cover, Default 1:1) |
 | `useRLGPagesStore` | `stores/RLG/page-store.js` | `rlg.page` | `moduleLayout`, Seiten/Module |
 | `useRLGSettingsStore` | `stores/RLG/settings-store.js` | `rlg.settings` | RLG-Einstellungen (dense, fullscreen …) |
 | `useStoreQuestStatistics` | `stores/RLG/storeQuestStatistics.js` | `hgc-quest-statistics` | Quest-/Dailies-Fortschritt |
@@ -213,7 +213,7 @@ storageService liest roh → JSON.parse (Kopie!)
 | `useStoreNutrition` | `stores/nutrition/storeNutrition.js` | `hgc-nutrition` | Ernährungstagebuch Schema 3 (Tage, Ziele, Pins); Katalog read-only; im Sync + Fullbackup |
 | `useFriendsStore` | `stores/challenges/storeFriends.js` | — (Supabase) | Profil, Freunde, Anfragen; kein storageService |
 
-Die Registry ist inzwischen auf **16 Keys** gewachsen: zusätzlich `hgc-challenges`, `hgc-statistics-ui`, `hgc-statistics-goals`, `hgc-sources` und `hgc-sync-settings` (gerätespezifisch). Die Tabelle listet die ursprünglichen 10; die neuen Stores laufen ebenfalls über storageService.
+Die Registry ist inzwischen auf **17 Keys** gewachsen: zusätzlich `hgc-challenges`, `hgc-statistics-ui`, `hgc-statistics-goals`, `hgc-sources`, `hgc-music` (Musikbibliothek: Pfade/Metadaten/Tags/Playlists, Dateien bleiben im FSA-Ordner) und `hgc-sync-settings` (gerätespezifisch). Die Tabelle listet die ursprünglichen 10; die neuen Stores laufen ebenfalls über storageService.
 
 Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich für Directory Handles (das bleibt so — es sind keine Nutzerdaten-Dokumente).
 
@@ -224,7 +224,7 @@ Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich 
 | Name | Aufgabe | Status |
 |---|---|---|
 | `storageService` (`@/services/storage/storageService`) | Einziger localStorage-Zugang, Envelope, Device-ID | implementiert (V0.1) |
-| `storageKeys` (`@/services/storage/storageKeys`) | Key-Registry (15 Keys) | implementiert (V0.1) |
+| `storageKeys` (`@/services/storage/storageKeys`) | Key-Registry (17 Keys) | implementiert (V0.1) |
 | `migrationService` (`@/migration/migrationService`) | Schema-Migrations-Orchestrierung | implementiert (V0.1) |
 | `dataService` (`@/data/RLG/dataService`) | RLG-Datenhelfer, u. a. `getNewQuest()` | bestätigt |
 | `dataUtils` (`@/data/RLG/dataUtils`) | `copyObject()` u. a. | bestätigt |
@@ -243,7 +243,7 @@ Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich 
 |---|---|---|
 | `extractYouTubeId` | `utils/youtube.js` | YouTube-ID aus URL/Text |
 | `matchVideoToLocalFile` | `utils/videoMatching.js` | lokalen Videofeed an Library-Eintrag matchen |
-| `openDatabase`, `saveDirectoryHandle`, `loadDirectoryHandle`, `verifyDirectoryPermission`, `getVideoFiles`, `getFileHandleByPath`, `createVideoFileIndex`, `findMatchingVideoFile`, `createVideoUrl` | `utils/localFileSystem.js` | File System Access API + IndexedDB-Handles für lokale Videos |
+| `openDatabase`, `saveDirectoryHandle`, `loadDirectoryHandle`, `saveMusicDirectoryHandle`, `loadMusicDirectoryHandle`, `verifyDirectoryPermission`, `getVideoFiles`, `getAudioFiles`, `getFileHandleByPath`, `createVideoFileIndex`, `findMatchingVideoFile`, `createVideoUrl` | `utils/localFileSystem.js` | File System Access API + IndexedDB-Handles für lokale Videos und Musik (getrennte Keys `videoDirectory`/`musicDirectory`) |
 | `randomChoice` | `utils/mathUtils.js` | zufälliges Element eines Arrays |
 | `showNotification` | `utils/notificationHelper.js` | UI-Notification (Quasar `Notify`) |
 | `getGlobalLanguage` | `utils/browserUtils.js` | Spracherkennung |
@@ -271,8 +271,8 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 ### 9.2 Workout Builder
 - Videos in fester Reihenfolge, Reps pro Video, Vorlagen speichern, Videos abspielen, Fortschritt/Reps-Overlay.
 - **Templates (02.11.2026):** `components/workout/WorkoutTemplates.vue` — Liste inline oben (Klick lädt Playlist, Duplicate/Delete je Zeile), Settings-Icon öffnet Dialog mit `VueDraggable` (Reihenfolge), Name/Save/New ebenfalls dort. UI-Label „Templates", intern weiter `storeWorkouts`/`hgc-workouts`. `hgc-workouts` ist im Sync (Seed-Guard: mit Login kein Seeding, sonst Erst-Sync-Konflikt).
-- **Checkbox-Tracking (09.11.2026):** `videoKey` = `yt:`+youtubeId / `local:`+UUID; Check = Marker (`id/at/sessionId/reps`) + `count += reps`; Uncheck entfernt genau diese Marker, „Log reps" unabhängig (Tages-Count ±, 0 ⇒ Eintrag löschen). Reset: `session` (Template laden/neu/New/Mitternacht; Reload hält; Re-Click fragt per Dialog), `daily`, `weekly` (Mo–So; Re-Click ohne Dialog); Spalte via `showPlaylistCheckboxes` (Default an), sonst 3-Dots; Bulk = Check all; Overlay-Check nur Builder.
-- **`VideoPlayer.vue` ist als wiederverwendbare Komponente umgesetzt** und in Video Library, Workout Builder und SkillTree (Slot `top-right`) im Einsatz (Fulllscreen-Logik selbst gehalten; Tasten: `m` = mute).
+- **Checkbox-Tracking (09.11.2026):** `videoKey` = `yt:`+youtubeId / `local:`+UUID; Check = Marker (`id/at/sessionId/reps`) + `count += reps`; Uncheck entfernt genau diese Marker, „Log reps" unabhängig (Tages-Count ±, 0 ⇒ Eintrag löschen). Reset: `session` (Template laden/neu/New/Mitternacht; Reload hält; Re-Click fragt per Dialog), `daily`, `weekly` (Mo–So; Re-Click ohne Dialog); Spalte via `showPlaylistCheckboxes` (Default an); Bulk = Check all; Overlay-Check nur Builder.
+- **`VideoPlayer.vue` ist als wiederverwendbare Komponente umgesetzt** und in Video Library, Workout Builder und SkillTree (Slot `top-right`) im Einsatz (Fulllscreen-Logik selbst gehalten; Tasten: `m` = mute). Burger (`menu`) zwischen Previous/Fullscreen öffnet ein `q-menu` mit Icon-Toggles für Loop (`loopEnabled`; lokal `:loop`, YouTube `seekTo(0)`+`play` bei `ENDED`) und Mute (`isMuted`, Sync mit nativen Controls via `volumechange`).
 - **Overlay-Auto-Hide (02.11.2026):** strikt inaktivitätsbasiert (4 s, nur während Wiedergabe); jede beobachtbare Interaktion zeigt das Overlay und startet den Timer neu. Hover/Pause/Fokus blockieren das Ausblenden **nie** — das YouTube-iframe schluckt `mousemove`, eine Hover-Ausnahme hielte das Overlay sonst dauerhaft sichtbar.
 - **Overlay-Grenzen:** Mausbewegung über dem iframe ist nicht erkennbar (nur `mouseenter` am Container, API-State-Wechsel, eigene Buttons). Beide Varianten (unten + `top-right`, z. B. SkillTree-Track-Menü) hängen an `.video-overlay--hidden`; der **kombinierte** Selektor ist nötig, sonst gewinnen die Basisklassen per Quellreihenfolge.
 - Tracking: Videos werden ab den letzten 80 % der Wiedergabe geteilt; offene Debatte (PRIO 1 in TODO): echte Mindestspielzeit statt reiner Prozentgrenze.
@@ -315,6 +315,8 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 - **Visuelle Unterscheidung:** Referenzkarte = solide Primärfarbe, Link-Icon, Meta „Referenzkarte · nur Verlinkung · n Skills“, keine Nodes. Eingebetteter Subtree = gestrichelter Container (Territorium), Header-Meta „Subtree · n Skills · gemeistert/zugeklappt“, auf-/zuklappbar per Chevron im Header **oder** 3-Punkte-Menü.
 - **Zugeklappt & Bestand:** Zugeklappt bleiben Rahmenform und „zugeklappt“-Label als Unterscheidung zur Referenzkarte; der Header wird vertikal zentriert. Vor Einführung der Modi angelegte Einträge sind `reference`; Umstellung über das 3-Punkte-Menü („Als aufklappbaren Subtree einbetten“), neue Sub-Trees sind direkt `embedded` + aufgeklappt.
 - **Bibliothek – Sections (Demo 09.11.2026):** Zwei Accordion-Sections (`group`): „Skilltrees“ (default offen) und „Skills“. Section-Body max. 55vh (scrollt intern), dadurch bleibt der Skills-Header sichtbar. Skills sammelt Nodes aus Seeds + Store, gruppiert nach Titel, mit Suche/Autocomplete (Clear null-sicher) und Liste (max. 100). Link-Button springt in den Tree, zentriert/selectiert den Node (Desktop: Menü bleibt offen, mobil zu). Identität/Dedupe + Workout-Builder: Phase 2–4.
+- **Trainings-Playlist (10.11.2026):** Video-Menü: „Zur Trainings-Playlist“ (Toggle per `videoKey`, `mdi-playlist-plus/check`). Staging = `workoutSkillPlaylist` in den Skilltree-Settings (Store-TODO). Toolbar (`mdi-playlist-play`, Badge): Drag, Untertitel/Tree, Remove, Clear (Confirm). Einfügen ersetzt die Builder-Playlist (Confirm, Templates bleiben), neue Session, `source: 'skill'`; Badge im Builder = Trainingsart-Select. Template-Save verliert `source`/`skillTitle` (TODO).
+- **Trainings-Playlist-Achsen & Badge (10.11.2026):** `source`, `trainingType` (`follow`/`reps`/`tutorial`), `playback` getrennt; `repetitions` bleibt Video-Durchläufe. Badge = Mini-Select (Diamond, Art, Chevron; Primary/Amber/Teal, 18 px), schreibt `trainingType` (auch Template); Border `!important` gegen die globale Dark-Mode-Regel. `reps`: `sets × reps` + Satz-Chips (Marker/Reps je Satz in der Video-Statistik); `tutorial`: kein Video-Check, nur „Log reps“; `follow` unverändert.
 - **`+`-Menü (Edit):** Neuer Header, Neuer Skill, Skill einfügen, Tree-Referenz, Sub-Tree (ohne Untertitel); bleibt offen bis `+`/`X`. Neuer Skill startet mit leerer Beschreibung. Embedded-IDs: `subtree-frame-<treeId>`, `subtree-node:<treeId>:<nodeId>`, `subtree-edge:<treeId>:<edgeId>`; Expand-Zustand in `hgc-skilltree-settings` unter `<mainId>:<subtreeId>`.
 - **Nach dem Einfügen** wird der Viewport deterministisch auf den neuen Eintrag zentriert (`focusSubtreeEntry`, `setViewport` anhand von `frameOrigin` + Territorium/Kartengröße). `fitView()` allein reichte nicht: der neue Frame war beim ersten Messen oft noch nicht erfasst und blieb außerhalb des Viewports – dadurch wirkte „Subtree einfügen“ wie „nichts passiert“/alte Karte sichtbar. Der eingebettete Modus wird nach dem Add zusätzlich defensiv per `setSubtreeMode` gesetzt.
 - **Auto-Layout:** Dagre layoutet Skill-/Header-Nodes. Referenzkarten/-Frames mit Verbindung werden danach bevorzugt am verbundenen Node platziert (rechts/links/darunter/darüber, Kollisionsprüfung mit 40 px Puffer); ohne Verbindung oder ohne freien Platz landen sie in der Fallback-Spalte rechts (Umbruch bei Überhöhe). Alles animiert, Endposition per `moveSubtree` in `composition.frameOrigin`, danach `fitLayoutContent()`.
@@ -393,6 +395,10 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 - **Rezept-UI:** `NutritionRecipeLibraryDialog` (isolierte Liste, Suche, Neu/Bearbeiten/Löschen) + `NutritionRecipeDialog` (Titel, Zutatenliste, `NutritionFoodPicker`). Hauptsuche kombiniert Rezepte zuerst + BLS; Chip „Rezepte“ filtert nur Rezepte, Zustandsfilter blenden Rezepte aus. Add-Bereich als gruppiertes Panel mit Filter-/Mengenzeile und full-width Footer-CTA; Drag-Reorder v1 bewusst nicht.
 - **Referenzwerte:** DGE/ÖGE, EU-NRV und kuratierte Min/Max-Bounds (`nutrition-reference-bounds.json`) liegen in `public/data`; `nutritionReferences.js` bindet sie ein. Bounds = Ø aus DGE/NIH/EFSA/WHO (Männer 25–51), `unitFactor` BLS→Referenz-Einheit, Alias VITAA↔VITA, NIAEQ↔NIA, Zink mittlere Phytatzufuhr. Prüfung: `check-nutrition-references.mjs`; DGE-Importer `build-nutrition-references.py`.
 
+### 9.13 Musik-Tool
+- **Architektur:** `<audio>` ist ein Singleton in `composables/useMusicPlayer.js` (Queue, Auto-Next, Seek, Volume, URL-Lifecycle); `AudioPlayer.vue` ist reine UI, `MusicLibraryDialog.vue` hat Tabs „Titel/Playlists", Ordnerbaum, Genre/Tag-Filter und Playlist-Editor, `MusicPlayer.vue` teleportet beides nach `body`. `MusicPage.vue` (`/music`) zeigt Cover/Titel/Dateiname; Overlay-Leiste ist dort der Player. Expand/Minimieren merken die letzte Seite, Back zeigt die Leiste; Audio läuft weiter.
+- **Ordner & Sync:** `useStoreMusicLibrary` (`hgc-music`, Schema 2) hält `tracks` (folderPath, artist/album/genre/year, tags, metaVersion) und `playlists`. Ein FSA-Root; der Ordnerbaum bildet die Kategorien, Unterordner sind keine Auto-Playlists. Abgleich markiert `missing`, löscht nie automatisch; Metadaten werden beim Sync für neue Tracks gedrosselt gelesen (`music-metadata`, lazy). Playlists: manuell + Ordner (verknüpft/Kopie). Nicht im Sync, im Fullbackup.
+
 ---
 
 ## 10. PWA, Build und Deployment
@@ -440,7 +446,7 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 ---
 
 ## 12. Bekannte UI- und Komponentenbausteine
-- `InputDialog.vue`, `CounterPopup.vue`, `SkillContentSettings.vue`, `AudioPlayer.vue` (Header-Musik, WIP).
+- `InputDialog.vue`, `CounterPopup.vue`, `SkillContentSettings.vue`, `AudioPlayer.vue` + `MusicLibraryDialog.vue` + `MusicPage.vue`/`MusicCover.vue` (Header-Musik: Leiste = reine UI um `useMusicPlayer`; Library mit Ordnerbaum, Genre/Tag-Filtern, Playlist-Tabs/Editor; `/music` mit Cover/Format-Select, Titel/Dateiname; Overlay-Leiste ist dort der Player).
 - `WorldPeaceDetailPanel.vue` — Detail-Panel der Weltfriedens-Map (alle Bereiche `q-expansion-item`, mobil Bottom-Sheet).
 - **Quasar-Gotcha:** `.q-item--dark .q-item__section--side` setzt `color-mix(currentColor 70%, transparent)` — im Dark Mode werden Side-Sections (Chevrons, Icons) also gedämpft. Bei farbigen Expansion-Headern (`header-class="text-primary"`) deshalb zusätzlich `expand-icon-class="text-primary"` setzen, sonst bleibt der Chevron blass.
 
@@ -466,23 +472,18 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 - **Persistenz/Auth:** localStorage bleibt vorerst Backend · Storage-Keys bleiben identisch · Sync per Button UND Auto-Sync (Schalter) · E-Mail+Passwort (Plan A) statt Anonymous.
 - **Sync-Architektur:** generische Sync-Tabelle · Protokoll nur letzter Lauf · Realtime-Signal mit `store_key` (nur geänderten Store) · Auth-Cache 30 s (memory-only, RLS bleibt Autorität) · **Merge-Safety:** Pending-Journal, Local-Changed-Guard, Cross-Tab-Lock, PWA-Reload-Stopp · Account-Guard offen.
 - **Social:** Freundescode statt Benutzername · gegenseitige Anfrage mit Annahme · Challenge-Einträge nur selbst · beide dürfen beenden/reopen · Einheit nach Annahme sperren · Cloud-Challenges ersetzen den lokalen Schreibmodus, Altbestand bleibt read-only.
-- **UI/Daten:** Video-Tags sind Zusatzfilter (nie Ersatz der Kategorie) · Video-Identität = `youtubeId`, sonst UUID (Dedupe: erster Eintrag, alte IDs als `legacyIds`) · Templates = UI-Label für Workouts · Checkbox-Tracking: Check = Plan-Reps + Marker, Uncheck = nur Marker-Reps, Log reps unabhängig, Reset session/daily/weekly · Player-Overlay blendet strikt nach Inaktivität aus (Hover blockiert nie) · Nutzer-Quellen getrennt von kuratierten Quellen (eigener Store, kein Seed, kein Auto-Merge).
+- **UI/Daten:** Video-Tags sind Zusatzfilter (nie Ersatz der Kategorie) · Video-Identität = `youtubeId`, sonst UUID (Dedupe: erster Eintrag, alte IDs als `legacyIds`) · Templates = UI-Label für Workouts · Checkbox-Tracking: Check = Plan-Reps + Marker, Uncheck = nur Marker-Reps, Log reps unabhängig, Reset session/daily/weekly · Player-Overlay blendet strikt nach Inaktivität aus (Hover blockiert nie) · Nutzer-Quellen getrennt von kuratierten Quellen (eigener Store).
 - **Nutrition:** BLS bleibt read-only Katalog, Tagebuch separat · Mikros als Tages-Summen aus `MICRONUTRIENT_DEFINITIONS` · fehlende Mikro-Angaben werden als `-`/Mindestwert (`*`) markiert, nicht als 0 · Unterformen einzelner Vitamine werden nicht separat gelistet · Rezepte als eigene Objekt-Map im Tagebuch, Tages-Einträge als Snapshot, keine verschachtelten Rezepte · Synonyme code-only in `nutritionSynonyms.js` (normalisiert, ohne BLS-IDs), getrennt vom Katalog; keine Nutzer-UI.
-- **Nutrition-Referenzen:** DGE/EU/Bounds als eigene Service-Ebene · DGE-Default Männer 25–51 (Profilwahl offen) · Bounds min/max, ohne UL ab min grün · fehlende Referenz = „–“, nie 0.
+- **Nutrition-Referenzen:** DGE/EU/Bounds als eigene Service-Ebene · DGE-Default Männer 25–51 (Profilwahl offen) · Bounds min/max, ohne UL ab min grün · fehlende Referenz = „–", nie 0.
+- **Musik:** ein FSA-Root; `hgc-music` (Schema 2) mit `folderPath`, Metadaten, User-Tags, `metaVersion` und Playlists · `<audio>` als Singleton in `useMusicPlayer` (Queue/Auto-Next), `AudioPlayer` nur UI · Ordnerbaum = Kategorien; Playlists manuell + Ordner (verknüpft/Kopie) · Cover: Tags → Ordner → Symbol, Format wählbar · Sync markiert `missing`, löscht nie automatisch; nicht im Sync, im Fullbackup.
 
 ### Offene Punkte, Risiken & Ideen (Sammelstelle laut §1, PRIO 0 — erledigte Punkte regelmäßig entfernen)
-### Architektur-Review Frontend (06.11.2026, nur Analyse)
-- **Monolithen:** `SkillTree.vue` 9,9k Zeilen (Template 2,3k / Script 5,6k / CSS 1,9k), `NutritionPage` 2,7k, `LayoutSettings` 2,3k, `StatisticsPage` 2,1k. Aufteilung nach Detail-Panel/Toolbar, Tabs und Settings-Sektionen naheliegend.
-- **Doppelte Quellen:** Tool-/Link-Listen in `data/lifestyleTools.js`, `data/navigationLinks.js`, `data/OurProjectsData.js` divergieren; Modul-Defaults in `dataService.dummyData` + `PageBuilderForm.save()`; Seed-Registry in `SkillTree.vue` + `skilltree-store.js`; `callRpc` in `friendService`/`challengeApi`.
-- **Konkrete Bugs:** UTC-Datumsbug und `crypto.randomUUID` ohne `()` (`data/RLG/dataService.js`); ungesichertes `v-html` (`NoteModule`); wirkungsloses `:deep()` in globalen Styles (`RLGPage`, `DailiesModule`); Resize-Listener-Leak (`WrapperCard`, `QuestsModule`); `loadStore()` speichert und triggert Auto-Sync (Skilltree, Video Library).
-- **Tooling/Totholz:** `format` ohne Prettier, kein Test-/Typecheck-Script; `axios`-Boot + `statisticsApi` obsolet; `sorted_out`, `InventoryModule`, `ChallengesModule`, `skilltree/nutritioning.js`, `acrobatics.js`, ~29 MB WAVs ungenutzt. Reihenfolge: Quick Wins → gemeinsame Registry + `VideoListItem` → SkillTree/Settings/Statistics splitten.
-- **Sync-/Backup-Abdeckung (06.11.2026):** Vollbackup: 16 Keys (ohne Device-ID), `hgc-sync-settings` gerätespezifisch. Sync: 10 Stores inkl. Skilltrees/Settings (alte Notiz überholt). Nicht im Sync: `hgc-config`, `hgc-video-library`, `hgc-workout-builder`, `hgc-statistics-ui`; `omitField` deckt nur EIN Gerätefeld (`fullscreen`), `dense`/`questFontFamily` wandern mit. Offen: Seed-Hygiene (stabile IDs, Tombstones), Single-Store-Backup; Dedupe nur `hgc-video-library` (Workout-Playlists: Kopien).
+- **Architektur-Review (06.11.2026, nur Analyse):** Details/Reihenfolge in `TODO.md` → „Architektur-Review Frontend": Monolithen (SkillTree 9,9k, Nutrition 2,7k, LayoutSettings 2,3k, Statistics 2,1k), doppelte Tool-/Seed-Listen, Quick-Win-Bugs (UTC, `randomUUID`, `v-html`, Resize-Leaks, Auto-Sync-Trigger), Totholz, fehlendes Test-Setup.
+- **Sync-/Backup-Abdeckung (06.11.2026):** Vollbackup: 17 Keys (ohne Device-ID), `hgc-sync-settings` gerätespezifisch. Sync: 10 Stores inkl. Skilltrees/Settings (alte Notiz überholt). Nicht im Sync: `hgc-config`, `hgc-video-library`, `hgc-workout-builder`, `hgc-statistics-ui`, `hgc-music`; `omitField` deckt nur EIN Gerätefeld (`fullscreen`), `dense`/`questFontFamily` wandern mit. Offen: Seed-Hygiene (stabile IDs, Tombstones), Single-Store-Backup.
 - **Challenges/Social:** Phase 2 mit zwei Accounts getestet; offen sind Realtime-SQL `20261103`, Enddatum, Altbestand-Import, Invite-Flow (Link/WhatsApp/SMS, Gast-Profil), Freunde-Realtime und die doppelte Login-UI (Settings + FriendsPanel). „Confirm email" aus; Freundescode = Bearer-Token (10 Hex, regenerierbar).
 - **UX-Restposten:** WorldPeaceMap-Pan blendet den Header nicht aus (keine Store-Anbindung); Android-/Browser-UX für lokale Videoordner ohne `showDirectoryPicker()`; Workout-Fortschritt/Reps-Overlay und Video-Tracking siehe §9.2 (PRIO 1 in TODO.md).
-- **Quests (02.11.2026):** Unterquests via rekursive `children[]` (beliebige Tiefe, `QuestRow`, Nested-Drag, Kaskadenlöschen, Statistik je Quest, kein Auto-Complete) + 3 Achsen (Difficulty=Titelfarbe, Types=Badges, Priority=Flagge; Badge-Typo `400`+`.03em`); „+" oben/unten (nur Drag-Modus), 3-Punkte-Hovermenü (nur Desktop) mit Edit/Delete, Delete mit `$q.dialog`-Confirm. Offen: Erledigen-Dialog, Fortschritt `2/5`, Collapse, progressive Difficulty, Filter/Sortierung (vs. Drag), Dailies.
-- **Quellen-Tool (03.11.2026, V1):** Suche (Titel+URL), Kategorie-Filter mit Counts, Sortierung (createdAt/lastUsed/Name/Kategorie/Manuell + Richtung), `+`-Menü (Titel/Beschreibung/URL/Kategorie), `hgc-sources` (Sync + Fullbackup). Offen: Tags (einheitliches Vokabular + Autocomplete + Nutzungszahl), `subLinks`-Editor, Drag-Reihenfolge, Sortier-Persistenz, Import/Export, „Übernehmen" aus den empfohlenen Quellen, Bias-Kennzeichnung (zurückgestellt).
 - **Checkbox-Tracking (09.11.2026):** umgesetzt; offen/riskant: Count-0-Löschung ist Delete-wins beim Sync (kann Tages-Zählungen anderer Geräte mitnehmen), Duplikat-Zeilen desselben Videos teilen den Check-Status. RLG-Anbindung weiter offen.
-- **Nutrition-Synonyme (06.11.2026):** Katalogweiter Audit umgesetzt; offen ist eine UI zum Selbstpflegen eigener Synonyme. Einige Kräuter/Gewürze fehlen im BLS (u. a. Oregano, Kurkuma, Muskat, Kümmel, Minze) – Synonyms können fehlende Foods nicht ersetzen.
+- **Musik-Tool (10.11.2026):** Player, Ordnerbaum, Metadaten/Tags, Playlists (manuell + Ordner) und `/music` stehen. Offen: mehrere Roots, Smart-Playlists, Volume/letzter Track persistieren, MediaSession, i18n, Android-Fallback ohne `showDirectoryPicker()`, YouTube-Mini-Player (sichtbares Video, kein Audio-Only).
 
 ---
 
@@ -527,7 +528,7 @@ Erledigt (Review 06.11.2026): Storage/Migration/Pakete/Routen/Pages/Services/Uti
 
 ---
 
-**Aktueller Schwerpunkt (09.11.2026):** Checkbox-Tracking im Workout Builder (Check/Uncheck, Log reps, Session/Daily/Weekly, Overlay + Playlist-Spalte) und Video-Library-Dedupe. Parallel **Sync-Safety** (Journal, Local-Changed-Guard, Cross-Tab-Lock, Reload-Stopp; Auto-Sync bis Zwei-Geräte-Test aus, **Account-Guard offen**), Quellen-Tool (§9.11), Social-Phase 2 (Realtime-SQL `20261103`, Invite-Flow), PWA-Update (V0.7a) und Multi-Skilltree (§9.3). Offene Punkte siehe §13.
+**Aktueller Schwerpunkt (10.11.2026):** Skilltree-Trainings-Playlist (Staging → Builder, `trainingType`-Badge, Player-Toolbar Loop/Mute, `reps` mit Sätzen, `tutorial` ohne Video-Check; offen: Statistik-Identität, Gewicht). Daneben Musik-Tool lokal fertig inkl. Ordnerbaum, Metadaten/Tags, Playlists und `/music`-Page mit Cover (offen: mehrere Roots, Smart-Playlists, Volume-Persistenz, MediaSession, i18n), **Sync-Safety** (Account-Guard offen), Quellen-Tool (§9.11), Social-Phase 2 (Realtime-SQL `20261103`), PWA-Update (V0.7a) und Multi-Skilltree (§9.3). Offene Punkte siehe §13.
 
 ---
 

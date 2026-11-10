@@ -1,7 +1,19 @@
 // region IndexedDB
 const DATABASE_NAME = 'hgc'
 const STORE_NAME = 'fileSystem'
-const DIRECTORY_HANDLE_KEY = 'videoDirectory'
+
+/*
+ * Getrennte Ordner pro Domäne: Videos und Musik werden unabhängig
+ * voneinander verbunden. Beide Handles liegen im selben IndexedDB-Store,
+ * nur unter unterschiedlichen Keys – dafür ist keine Schema-Änderung nötig.
+ */
+const VIDEO_DIRECTORY_HANDLE_KEY = 'videoDirectory'
+const MUSIC_DIRECTORY_HANDLE_KEY = 'musicDirectory'
+
+const VIDEO_EXTENSIONS = ['mp4', 'webm', 'ogg', 'mov']
+const AUDIO_EXTENSIONS = [
+  'mp3', 'm4a', 'm4b', 'aac', 'flac', 'ogg', 'oga', 'opus', 'wav', 'webm'
+]
 
 // Opens the IndexedDB database used for local file system handles.
 function openDatabase() {
@@ -24,15 +36,15 @@ function openDatabase() {
 // endregion
 
 // region Directory Handle
-// Saves the connected video directory handle persistently.
-export async function saveDirectoryHandle(handle) {
+// Saves a directory handle persistently under the given IndexedDB key.
+async function saveDirectoryHandleByKey(key, handle) {
   const database = await openDatabase()
 
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORE_NAME, 'readwrite')
     const store = transaction.objectStore(STORE_NAME)
 
-    store.put(handle, DIRECTORY_HANDLE_KEY)
+    store.put(handle, key)
 
     transaction.oncomplete = () => {
       database.close()
@@ -46,14 +58,14 @@ export async function saveDirectoryHandle(handle) {
   })
 }
 
-// Loads the previously connected video directory handle.
-export async function loadDirectoryHandle() {
+// Loads a persisted directory handle from the given IndexedDB key.
+async function loadDirectoryHandleByKey(key) {
   const database = await openDatabase()
 
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORE_NAME, 'readonly')
     const store = transaction.objectStore(STORE_NAME)
-    const request = store.get(DIRECTORY_HANDLE_KEY)
+    const request = store.get(key)
 
     request.onsuccess = () => {
       database.close()
@@ -67,10 +79,29 @@ export async function loadDirectoryHandle() {
   })
 }
 
+// Saves the connected video directory handle persistently.
+export async function saveDirectoryHandle(handle) {
+  return saveDirectoryHandleByKey(VIDEO_DIRECTORY_HANDLE_KEY, handle)
+}
+
+// Loads the previously connected video directory handle.
+export async function loadDirectoryHandle() {
+  return loadDirectoryHandleByKey(VIDEO_DIRECTORY_HANDLE_KEY)
+}
+
+// Saves the connected music directory handle persistently.
+export async function saveMusicDirectoryHandle(handle) {
+  return saveDirectoryHandleByKey(MUSIC_DIRECTORY_HANDLE_KEY, handle)
+}
+
+// Loads the previously connected music directory handle.
+export async function loadMusicDirectoryHandle() {
+  return loadDirectoryHandleByKey(MUSIC_DIRECTORY_HANDLE_KEY)
+}
+
 // Checks whether access to the directory is currently available.
 export async function verifyDirectoryPermission(directoryHandle) {
   if (!directoryHandle) {
-    console.log('PERMISSION: NO HANDLE')
     return false
   }
 
@@ -78,14 +109,11 @@ export async function verifyDirectoryPermission(directoryHandle) {
     mode: 'read'
   })
 
-  console.log('PERMISSION: QUERY RESULT', permission)
-
   return permission === 'granted'
 }
 
 export async function requestDirectoryPermission(directoryHandle) {
   if (!directoryHandle) {
-    console.log('PERMISSION: NO HANDLE')
     return false
   }
 
@@ -93,14 +121,13 @@ export async function requestDirectoryPermission(directoryHandle) {
     mode: 'read'
   })
 
-  console.log('PERMISSION: REQUEST RESULT', permission)
-
   return permission === 'granted'
 }
 
-// Returns all video files contained in the directory and its subdirectories.
-export async function getVideoFiles(directoryHandle) {
-  const videoFiles = []
+// Returns all files with one of the given extensions, recursively.
+async function getFilesByExtension(directoryHandle, extensions) {
+  const files = []
+  const allowedExtensions = new Set(extensions)
 
   async function scanDirectory(handle, path = '') {
     for await (const [name, entry] of handle.entries()) {
@@ -113,11 +140,11 @@ export async function getVideoFiles(directoryHandle) {
 
       const extension = name.split('.').pop()?.toLowerCase()
 
-      if (!['mp4', 'webm', 'ogg', 'mov'].includes(extension)) {
+      if (!allowedExtensions.has(extension)) {
         continue
       }
 
-      videoFiles.push({
+      files.push({
         name,
         path: entryPath,
         handle: entry
@@ -127,7 +154,34 @@ export async function getVideoFiles(directoryHandle) {
 
   await scanDirectory(directoryHandle)
 
-  return videoFiles
+  return files
+}
+
+// Returns all video files contained in the directory and its subdirectories.
+export async function getVideoFiles(directoryHandle) {
+  return getFilesByExtension(directoryHandle, VIDEO_EXTENSIONS)
+}
+
+// Returns all audio files contained in the directory and its subdirectories.
+export async function getAudioFiles(directoryHandle) {
+  return getFilesByExtension(directoryHandle, AUDIO_EXTENSIONS)
+}
+
+// Resolves a relative directory path to its handle (empty path = root).
+export async function getDirectoryHandleByPath(directoryHandle, path) {
+  const parts = String(path || '').split('/').filter(Boolean)
+
+  let currentHandle = directoryHandle
+
+  for (const part of parts) {
+    try {
+      currentHandle = await currentHandle.getDirectoryHandle(part)
+    } catch {
+      return null
+    }
+  }
+
+  return currentHandle
 }
 
 // Resolves a relative video path to its local file handle.

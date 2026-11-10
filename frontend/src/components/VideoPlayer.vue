@@ -27,10 +27,12 @@
       class="video-player"
       controls
       playsinline
+      :loop="loopEnabled"
       @canplay="handleLocalVideoReady"
       @error="handleLocalVideoError"
       @play="handleLocalVideoPlay"
       @pause="handleLocalVideoPause"
+      @volumechange="handleLocalVolumeChange"
       @timeupdate="handleLocalVideoProgress"
       @ended="handleVideoEnded"
       @click="handleVideoClick"
@@ -129,6 +131,56 @@
         @click="navigateVideo('previous')"
       >
         <q-tooltip>Vorheriges Video</q-tooltip>
+      </q-btn>
+
+      <!-- Button: Optionen (ausfahrbare Mini-Toolbar) -->
+      <q-btn
+        flat
+        round
+        dense
+        size="md"
+        icon="menu"
+        class="fullscreen-btn q-mr-xs"
+        aria-label="Wiedergabe-Optionen"
+        @click.stop
+      >
+        <q-tooltip>Wiedergabe-Optionen</q-tooltip>
+
+        <q-menu
+          anchor="top middle"
+          self="bottom middle"
+          dark
+          transition-show="scale"
+          transition-hide="scale"
+          class="video-controls-menu"
+          @click.stop
+        >
+          <div class="video-controls-toolbar">
+            <q-btn
+              flat
+              round
+              dense
+              :icon="loopEnabled ? 'repeat_on' : 'repeat'"
+              :class="{ 'video-controls-btn--active': loopEnabled }"
+              aria-label="Loop umschalten"
+              @click="toggleLoop"
+            >
+              <q-tooltip>{{ loopEnabled ? 'Loop aus' : 'Loop an' }}</q-tooltip>
+            </q-btn>
+
+            <q-btn
+              flat
+              round
+              dense
+              :icon="isMuted ? 'volume_off' : 'volume_up'"
+              :class="{ 'video-controls-btn--active': isMuted }"
+              :aria-label="isMuted ? 'Ton an' : 'Stummschalten'"
+              @click="toggleMute"
+            >
+              <q-tooltip>{{ isMuted ? 'Ton an' : 'Stummschalten' }}</q-tooltip>
+            </q-btn>
+          </div>
+        </q-menu>
       </q-btn>
 
       <!-- Button: Fullscreen -->
@@ -249,6 +301,10 @@ const duration = ref(0)
 const volumeOverlayVisible = ref(false)
 const volumeLevel = ref(100)
 let volumeOverlayTimeout = null
+
+// Wiedergabe-Optionen (Mini-Toolbar)
+const loopEnabled = ref(false)
+const isMuted = ref(false)
 
 let controlsHideTimeout = null
 let playerHovered = false
@@ -766,6 +822,7 @@ function changeVolume(direction) {
     video.volume = nextVolume
     video.muted = nextVolume === 0
 
+    isMuted.value = video.muted
     volumeLevel.value = Math.round(nextVolume * 100)
   } else if (youtubePlayerReady && youtubePlayer) {
     const currentVolume = youtubePlayer.isMuted()
@@ -785,6 +842,9 @@ function changeVolume(direction) {
 
     if (nextVolume === 0) {
       youtubePlayer.mute()
+      isMuted.value = true
+    } else {
+      isMuted.value = youtubePlayer.isMuted()
     }
 
     volumeLevel.value = nextVolume
@@ -808,16 +868,36 @@ function showVolumeOverlay() {
 function toggleMute() {
   if (localVideo.value) {
     localVideo.value.muted = !localVideo.value.muted
+    isMuted.value = localVideo.value.muted
     return
   }
 
   if (youtubePlayerReady && youtubePlayer) {
     if (youtubePlayer.isMuted()) {
       youtubePlayer.unMute()
+      isMuted.value = false
     } else {
       youtubePlayer.mute()
+      isMuted.value = true
     }
   }
+}
+
+function toggleLoop() {
+  loopEnabled.value = !loopEnabled.value
+}
+
+// Hält Icon/Status synchron, wenn über die nativen Video-Controls
+// stummgeschaltet oder die Lautstärke geändert wird.
+function handleLocalVolumeChange() {
+  if (!localVideo.value) {
+    return
+  }
+
+  isMuted.value = localVideo.value.muted
+  volumeLevel.value = Math.round(
+    (localVideo.value.muted ? 0 : localVideo.value.volume) * 100
+  )
 }
 
 // handle video navigation
@@ -904,6 +984,7 @@ function initializeYouTubePlayer() {
           events: {
             onReady: () => {
               youtubePlayer.setPlaybackRate(props.playbackRate)
+              isMuted.value = Boolean(youtubePlayer.isMuted?.())
 
               resolve()
             },
@@ -934,6 +1015,13 @@ function initializeYouTubePlayer() {
               }
 
               if (event.data === window.YT.PlayerState.ENDED) {
+                if (loopEnabled.value) {
+                  playRequested = true
+                  youtubePlayer.seekTo(0, true)
+                  youtubePlayer.playVideo()
+                  return
+                }
+
                 isPlaying.value = false
                 playRequested = false
 
@@ -1161,6 +1249,35 @@ function showPlayerControls() {
   //padding: 0;
 
   font-size: clamp(12px, 4vw, 20px);
+}
+
+// AUSFAHRBARE WIEDERGABE-TOOLBAR
+.video-controls-menu {
+  padding: 3px;
+
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+
+  background: rgba(20, 20, 20, 0.92);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.video-controls-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  .q-btn {
+    color: rgba(255, 255, 255, 0.85);
+
+    &:hover {
+      color: #fff;
+    }
+  }
+}
+
+.video-controls-btn--active {
+  color: var(--q-primary) !important;
 }
 
 // Icon size of the check button only (not the button size).

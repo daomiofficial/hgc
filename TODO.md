@@ -40,6 +40,17 @@ notifications (timer module)
 > - [ ] Danach entscheiden: `design-test-current` behalten oder den kompletten Tree löschen.
 > - [ ] Temporären Seed `designTest` in `SkillTree.vue` und `src/data/skilltree/designTest.js` entfernen.
 
+## Skilltree-Trainings-Playlist (10.11.2026)
+
+> Stand: Staging, Badge-Mini-Select, Player-Toolbar und Reps-/Tutorial-Zeilenlogik stehen; Rest offen.
+
+- [x] Reps-/Tutorial-Zeilen-UI: `sets × reps` + Satz-Chips (Marker/Reps je Satz), Tutorial ohne Video-Check, `repetitions` bleibt Video-Durchläufe (10.11.2026).
+- [ ] `weight` (optional) am Playlist-Item + UI/Statistik.
+- [ ] Statistik: `trainingType` mitspeichern; Identität `videoKey + trainingType` oder eigener `exerciseKey`; `reps`/`tutorial` nicht als Video-Abschluss zählen.
+- [ ] Template-Save: `source`, `skillTitle`, `skillVideoKey` mitnehmen (heute nur `trainingType`).
+- [ ] Eigener Store für `workoutSkillPlaylist` statt Skilltree-Settings.
+- [ ] Player-Toolbar: überlappt bei sichtbaren nativen YouTube-Controls Settings/Volume; Offset oder separate Position prüfen.
+
 ## Architektur-Review Frontend (06.11.2026)
 > Analyse ohne Codeänderung. Reihenfolge = Aufwand/Nutzen.
 
@@ -1002,3 +1013,71 @@ Danach erscheint der Timer bei Ablauf mit
 - [ ] "Übernehmen" aus den empfohlenen Quellen (Opt-in, keine Auto-Übernahme)
 - [ ] Import/Export als JSON
 - [ ] Bias-Kennzeichnung (Perspektive/Rationale) - bewusst zurückgestellt
+
+# Musik-Tool (10.11.2026)
+
+## V1 - gebaut
+- [x] FSA-Basis: eigener Ordner-Key `musicDirectory`, `save/loadMusicDirectoryHandle`, `getAudioFiles` (`utils/localFileSystem.js`)
+- [x] `hgc-music` in der Key-Registry (Fullbackup automatisch, **nicht** im Sync)
+- [x] `useStoreMusicLibrary` (`stores/music/storeMusicLibrary.js`): Ordner verbinden/wiederherstellen, Sync mit `missing`-Markierung, Verfügbarkeits-Check, `getFileHandleForTrack`
+- [x] Player-State zentralisiert: `<audio>` in `useMusicPlayer` (Queue, Auto-Next, Seek, Volume, Object-URL-Lifecycle); `AudioPlayer.vue` ist reine UI
+- [x] Settings-Menü: Icon-Button „Musikordner verbinden" + Sync + Ordnername/Status; `q-file` bleibt als Fallback
+- [x] Reconnect-Prompt (Banner in Settings + Library) bei verlorener Berechtigung; Fehler beim Abspielen landen als Tooltip in der Leiste
+- [x] Library-Dialog: Suche, Liste, aktueller Track, `missing`-Einträge gedimmt + „Fehlende entfernen", Klick = Play, Auto-Next
+- [x] Player-Leiste: Prev/Play/Next, Titel (Desktop), Library-Button, Volume-Slider nur ab `sm`
+- [x] Auto-Sync beim Öffnen des Dialogs (5-Minuten-Throttle) + manueller Sync
+
+## V2 - Now-Playing-Page (10.11.2026)
+- [x] Eigene `/music`-Page: Cover im Originalformat zentriert, Titel + Dateiname darunter, Queue; Overlay-Leiste ist dort der Player (kein Inset-Player)
+- [x] Ordner-Cover (`cover/folder/front/album` als jpg/jpeg/png/webp) via `getCoverFile`
+- [x] Cover-Reihenfolge final: eingebettete Tags (`music-metadata`, lazy) → Ordner-Cover → schlichtes Musik-Symbol (kein generierter Verlauf mehr)
+- [x] Cover-Format-Select unten rechts am Cover (1:1 Default, Auto, 16:9, 4:3, 3:2, 9:16); gespeichert in `hgc-config`
+- [x] Overlay-Leiste auf `/music` sichtbar; der Expand-Button wird dort zum Minimieren-Button, Musik-Button im Header bleibt auf der Page aus
+- [x] Nahtloser Wechsel Overlay ↔ `/music`: Toggle-Button, Browser-Back aktiviert die Leiste wieder (gemeinsamer Audio-Singleton)
+- [x] Tool-Einträge: `lifestyleTools`, `OurProjectsData` (EN/DE), `navigationLinks`; Route `/music`
+
+## V3 - Ordnerbaum, Metadaten & Playlists (10.11.2026)
+- [x] Ordnerbaum im Library-Dialog (Desktop) / Ordner-Select (Mobil); Kategorien aus `folderPath`
+- [x] Metadaten beim Sync für neue Tracks (Titel/Artist/Album/Genre/Jahr, `music-metadata` lazy, `metaVersion`)
+- [x] User-Tags pro Track bearbeiten, Chips in der Liste, Tag-Filter
+- [x] Playlists: manuell + Ordner (verknüpft/Kopie), Library-Tab, Editor, Play/Reorder/Remove
+- [x] Queue-Label (Playlist-/Ordner-Name auf `/music`)
+- [x] Migration v3→v4 (folderPath, Metadaten, Tags, Playlists)
+
+## Offen
+- [ ] Persistenz: Volume/Mute/letzter Track (Ort noch offen: `hgc-config` oder `hgc-music`)
+- [ ] i18n für Player-Labels (aktuell hart deutsch), MediaSession-Metadaten + Action-Handler
+- [ ] Android-/Browser-Fallback ohne `showDirectoryPicker()` (wie Video Library, offen)
+- [ ] Mehrere Musik-Roots mit Quellen-Select (v1 bewusst ein Root)
+- [ ] Smart-Playlists (Regeln, match all/any)
+- [ ] YouTube als Mini-Player (sichtbares Video, kein Audio-Only) - bewusst verschoben
+
+# Musik-Playlists & Quellen (Stand 10.11.2026)
+
+## Entscheidungen
+- v1: ein FSA-Root; mehrere Roots später mit Quellen-Select und `sourceId` (Track-Identität dann `sourceId + path`).
+- Playlists: `manual` (feste Reihenfolge) + `folder` (verknüpft oder Kopie); `smart` später.
+- Metatags beim Scan für neue Tracks (`music-metadata`, gedrosselt, `metaVersion`); User-Tags separat.
+- Kategorien: Ordnerpfad (automatisch) → Metatags (Artist/Album/Genre/Jahr) → User-Tags (querschnittlich) → Playlists (Kurierung); Quellen später.
+- Migration v3→v4 umgesetzt: `folderPath`, Metadaten, Tags, Playlists; ein Root (`musicDirectory`).
+- `hgc-music` bleibt ein Key und außerhalb des Syncs; Playlists/Tags im Fullbackup, Handles nicht.
+- UI umgesetzt: Library-Tabs „Titel“/„Playlists“, Ordnerbaum, Genre/Tag-Filter, Playlist-Editor; Quellenliste später.
+
+## Phasen
+- [x] P1 Ordnerbaum + Migration (ein Root): `folderPath`, Ordnerbaum/Select, v3→v4
+- [x] P2 Playlists: Store-CRUD, Library-Tab, Editor, „Aus Ordner“ (verknüpft/Kopie), Queue-Label
+- [x] P3 Metadaten/Tags: Tag-Parsing beim Sync, Genre/Artist/Album-Filter, Tag-Editor
+- [ ] P4 Smart Playlists (Regeln, match all/any)
+- [ ] P5 Mehrere Roots: Quellen-Select, `sourceId`, per-Source-Handles
+
+## Offene Designpunkte
+- Datei-Umbenennung bricht Playlist-Referenzen (Content-Hash später)
+- localStorage-Größe bei vielen Metatags; ggf. Tracks später nach IndexedDB
+- Playlist-Sync über Geräte braucht stabile Track-Identität
+
+# Quests - offen (02.11.2026)
+- [ ] Erledigen-Dialog, Fortschritt `2/5`, Collapse für Unterquests
+- [ ] Progressive Difficulty, Filter/Sortierung (vs. Drag), Dailies-Anbindung
+
+# Nutrition - offen
+- [ ] UI zum Selbstpflegen eigener Synonyme; einige Kräuter/Gewürze fehlen im BLS (u. a. Oregano, Kurkuma, Muskat, Kümmel, Minze)

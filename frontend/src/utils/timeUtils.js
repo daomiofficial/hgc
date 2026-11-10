@@ -123,6 +123,36 @@ function formatDurationInput(seconds) {
   return parts.join(' ')
 }
 
+/**
+ * Formatiert Sekunden als Player-Zeit (m:ss oder h:mm:ss).
+ *
+ * Beispiele:
+ * - 65   → "1:05"
+ * - 3661 → "1:01:01"
+ *
+ * @param {number} totalSeconds
+ * @returns {string} Formatierte Player-Zeit
+ */
+function formatTimestamp(totalSeconds) {
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) {
+    return '0:00'
+  }
+
+  const seconds = Math.floor(totalSeconds)
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const remainingSeconds = seconds % 60
+
+  const paddedMinutes = String(minutes).padStart(2, '0')
+  const paddedSeconds = String(remainingSeconds).padStart(2, '0')
+
+  if (hours > 0) {
+    return `${hours}:${paddedMinutes}:${paddedSeconds}`
+  }
+
+  return `${minutes}:${paddedSeconds}`
+}
+
 // endregion
 
 // region PUBLIC API
@@ -130,7 +160,8 @@ function formatDurationInput(seconds) {
 export {
   parseDuration,
   formatDuration,
-  formatDurationInput
+  formatDurationInput,
+  formatTimestamp
 }
 
 // endregion

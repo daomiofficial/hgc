@@ -35,6 +35,9 @@ export const STORAGE_KEYS = {
   statisticsGoals: 'hgc-statistics-goals',
   // V0.8: persönliche Quellen des Nutzers (Quellen-Tool)
   sources: 'hgc-sources',
+  // Musikbibliothek: nur Pfade/Metadaten, die Audiodateien bleiben im
+  // per File System Access verbundenen Ordner.
+  music: 'hgc-music',
   // V0.5: gerätespezifische Sync-Einstellungen (Backup-Wahl)
   syncSettings: 'hgc-sync-settings'
 }

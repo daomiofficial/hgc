@@ -80,6 +80,11 @@ import {pendingMergeStore} from '@/services/sync/pendingMerge'
 // und PC hin- und herwandern. Wer den Store später doch anschließt,
 // muss headerMode (und ggf. weitere Felder) ausnehmen – das
 // aktuelle omitField kann nur EIN Feld pro Store.
+//
+// Ebenfalls bewusst draußen: hgc-video-library und hgc-music. Beide
+// referenzieren lokale Ordner über die File System Access API; die
+// relativen Pfade sind nur auf dem jeweiligen Gerät gültig. Ein Sync
+// würde auf dem zweiten Gerät lediglich "fehlende Dateien" erzeugen.
 const SYNC_STORES = [
   {
     key: STORAGE_KEYS.workoutStatistics,

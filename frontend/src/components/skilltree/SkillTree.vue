@@ -703,6 +703,116 @@
 
       </template>
 
+      <!-- TRAININGS-PLAYLIST (Staging für den Workout Builder) -->
+      <q-btn
+        class="skill-tree-toolbar__icon-btn"
+        icon="mdi-playlist-play"
+        dense
+        flat
+        :aria-label="t('SkillTree.playlist.title')"
+      >
+        <q-badge
+          v-if="workoutSkillPlaylistCount > 0"
+          class="skill-playlist-badge"
+          color="primary"
+          floating
+          rounded
+        >
+          {{ workoutSkillPlaylistCount }}
+        </q-badge>
+
+        <q-tooltip>{{ t('SkillTree.playlist.title') }}</q-tooltip>
+
+        <q-menu
+          v-model="showPlaylistMenu"
+          class="skill-playlist-menu"
+          anchor="bottom right"
+          self="top right"
+        >
+          <div class="skill-playlist-menu__body">
+            <div class="skill-playlist-menu__title">
+              {{ t('SkillTree.playlist.title') }}
+            </div>
+
+            <VueDraggable
+              v-if="workoutSkillPlaylist.length"
+              v-model="workoutSkillPlaylist"
+              :animation="150"
+              handle=".skill-playlist-menu__drag"
+              class="skill-playlist-menu__list"
+            >
+              <div
+                v-for="item in workoutSkillPlaylist"
+                :key="item.key"
+                class="skill-playlist-menu__row"
+              >
+                <span
+                  class="skill-playlist-menu__drag"
+                  @click.stop.prevent
+                >
+                  <q-icon name="mdi-drag-vertical" size="16px" />
+                </span>
+
+                <div class="skill-playlist-menu__text">
+                  <div class="skill-playlist-menu__name">
+                    {{ item.name }}
+                  </div>
+
+                  <div
+                    v-if="workoutPlaylistItemMeta(item)"
+                    class="skill-playlist-menu__meta"
+                  >
+                    {{ workoutPlaylistItemMeta(item) }}
+                  </div>
+                </div>
+
+                <q-btn
+                  class="toolbar-btn"
+                  flat
+                  dense
+                  round
+                  icon="mdi-close"
+                  size="14px"
+                  :aria-label="t('SkillTree.playlist.removeItem')"
+                  @click.stop="removeWorkoutSkillPlaylistItem(item.key)"
+                />
+              </div>
+            </VueDraggable>
+
+            <div
+              v-else
+              class="skill-playlist-menu__empty"
+            >
+              {{ t('SkillTree.playlist.empty') }}
+            </div>
+
+            <div class="skill-playlist-menu__actions">
+              <q-btn
+                flat
+                dense
+                no-caps
+                color="negative"
+                class="skill-playlist-menu__clear toolbar-btn"
+                :label="t('SkillTree.playlist.clear')"
+                :disable="!workoutSkillPlaylist.length"
+                @click="requestClearWorkoutSkillPlaylist"
+              />
+
+              <q-btn
+                unelevated
+                no-caps
+                color="primary"
+                icon="mdi-playlist-play"
+                class="skill-playlist-menu__insert"
+                :label="t('SkillTree.playlist.insert')"
+                :disable="!workoutSkillPlaylist.length"
+                @click="insertWorkoutSkillPlaylist"
+              />
+            </div>
+          </div>
+        </q-menu>
+      </q-btn>
+
       <!-- MOBIL: Die Toolbar-Aktionen in einem Menü bündeln, damit die
            Leiste auf schmalen Screens nicht überläuft. Vollbild ist auch
            außerhalb des Edit-Modus verfügbar. -->
@@ -1922,6 +2032,28 @@
                               Track video
                             </q-item-section>
                           </q-item>
+
+                          <q-separator />
+
+                          <q-item
+                            clickable
+                            v-close-popup
+                            :disable="!resolveBlockVideo(block)"
+                            @click.stop="toggleBlockVideoInPlaylist(block)"
+                          >
+                            <q-item-section avatar>
+                              <q-icon
+                                :name="isBlockVideoInPlaylist(block)
+                                  ? 'mdi-playlist-check'
+                                  : 'mdi-playlist-plus'"
+                              />
+                            </q-item-section>
+                            <q-item-section>
+                              {{ isBlockVideoInPlaylist(block)
+                                ? t('SkillTree.playlist.remove')
+                                : t('SkillTree.playlist.add') }}
+                            </q-item-section>
+                          </q-item>
                         </q-list>
                       </q-menu>
                     </q-btn>
@@ -1966,6 +2098,28 @@
                               </q-item-section>
                               <q-item-section>
                                 Track video
+                              </q-item-section>
+                            </q-item>
+
+                            <q-separator />
+
+                            <q-item
+                              clickable
+                              v-close-popup
+                              :disable="!resolveBlockVideo(block)"
+                              @click.stop="toggleBlockVideoInPlaylist(block)"
+                            >
+                              <q-item-section avatar>
+                                <q-icon
+                                  :name="isBlockVideoInPlaylist(block)
+                                    ? 'mdi-playlist-check'
+                                    : 'mdi-playlist-plus'"
+                                />
+                              </q-item-section>
+                              <q-item-section>
+                                {{ isBlockVideoInPlaylist(block)
+                                  ? t('SkillTree.playlist.remove')
+                                  : t('SkillTree.playlist.add') }}
                               </q-item-section>
                             </q-item>
                           </q-list>
@@ -2582,6 +2736,7 @@
 // region IMPORTS
 import {computed, h, markRaw, nextTick, onMounted, onUnmounted, provide, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
 import {VueFlow, MarkerType, useVueFlow} from '@vue-flow/core'
 // ControlButton wird für die eigenen ±-Buttons gebraucht: Sie übernehmen
 // Optik/Position des Pakets, zoomen aber in ×2-Schritten statt ×1,2.
@@ -2639,8 +2794,10 @@ import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 
 import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics';
+import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder';
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
 import {extractYouTubeId} from '@/utils/youtube'
+import {getVideoKey} from '@/utils/videoIdentity'
 import {readImageFileAsDataUrl} from '@/utils/imageUtils'
 import {getLocalDateKey} from '@/utils/dateUtils'
 import {videoCategories} from '@/data/workout/videoCategories'
@@ -2657,10 +2814,12 @@ import {AppFullscreen, Notify, useQuasar} from 'quasar'
 // STORES
 const $q = useQuasar()
 const {t} = useI18n()
+const router = useRouter()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
 const layoutHeaderStore = useLayoutHeaderStore()
 const videoLibraryStore = useStoreVideoLibrary()
+const workoutBuilderStore = useStoreWorkoutBuilder()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
 
 // SKILL TREES
@@ -2961,6 +3120,22 @@ const nodeToDelete = ref(null)
 // SKILLTREE-VERWALTUNG
 const showTreeMenu = ref(false)
 const newSkillTreeTitle = ref('')
+
+// Trainings-Playlist (Staging für den Workout Builder).
+const showPlaylistMenu = ref(false)
+
+const workoutSkillPlaylist = computed({
+  get: () => skillTreeSettingsStore.workoutSkillPlaylist ?? [],
+  set: value => {
+    skillTreeSettingsStore.workoutSkillPlaylist = Array.isArray(value)
+      ? value
+      : []
+  }
+})
+
+const workoutSkillPlaylistCount = computed(
+  () => workoutSkillPlaylist.value.length
+)
 
 // DEMO: globale Skill-Liste im Bibliotheks-Menü.
 const isGlobalSkillsOpen = ref(false)
@@ -3747,6 +3922,272 @@ async function jumpToGlobalSkill(skill) {
   if ($q.screen.lt.sm) {
     showTreeMenu.value = false
   }
+}
+
+// ─────────────────────────────────────────
+// TRAININGS-PLAYLIST (STAGING FÜR WORKOUT BUILDER)
+// ─────────────────────────────────────────
+
+function isSkillVideoInPlaylist(video) {
+  const key = getVideoKey(video)
+
+  return (
+    Boolean(key) &&
+    workoutSkillPlaylist.value.some(item => item.key === key)
+  )
+}
+
+function buildWorkoutPlaylistEntry(video) {
+  const key = getVideoKey(video)
+
+  if (!key || !selectedNode.value) {
+    return null
+  }
+
+  const title = selectedNode.value.data.title || video.name || ''
+
+  return {
+    key,
+    videoId: video.id ?? null,
+    youtubeId: video.youtubeId ?? null,
+    localFilePath: video.localFilePath ?? null,
+    localFileMatchType: video.localFileMatchType ?? null,
+    name: title,
+    videoName: video.name ?? '',
+    sourceTreeTitle: activeSkillTreeTitle.value ?? '',
+    category: video.category ?? '',
+    duration: video.duration ?? null,
+    description: video.description ?? '',
+    type: video.type ?? (video.youtubeId ? 'youtube' : 'local'),
+    addedAt: Date.now()
+  }
+}
+
+/**
+ * Toggle ein Skill-Video in der Trainings-Playlist.
+ * Identität = videoKey (YouTube-ID bzw. lokale UUID), damit dasselbe
+ * Video aus mehreren Skills nur einmal enthalten ist.
+ */
+function toggleSkillVideoInPlaylist(video) {
+  const key = getVideoKey(video)
+
+  if (!key) {
+    return
+  }
+
+  const list = [...workoutSkillPlaylist.value]
+  const index = list.findIndex(item => item.key === key)
+
+  if (index >= 0) {
+    const [removed] = list.splice(index, 1)
+    workoutSkillPlaylist.value = list
+
+    Notify.create({
+      type: 'info',
+      message: t('SkillTree.playlist.removedToast', {
+        title: removed?.name ?? ''
+      })
+    })
+
+    return
+  }
+
+  const entry = buildWorkoutPlaylistEntry(video)
+
+  if (!entry) {
+    return
+  }
+
+  list.push(entry)
+  workoutSkillPlaylist.value = list
+
+  Notify.create({
+    type: 'positive',
+    message: t('SkillTree.playlist.addedToast', {title: entry.name})
+  })
+}
+
+function removeWorkoutSkillPlaylistItem(key) {
+  workoutSkillPlaylist.value = workoutSkillPlaylist.value.filter(
+    item => item.key !== key
+  )
+}
+
+function resolveBlockVideo(block) {
+  return resolveSkillVideo(block?.videoId || block?.youtubeId)
+}
+
+function isBlockVideoInPlaylist(block) {
+  return isSkillVideoInPlaylist(resolveBlockVideo(block))
+}
+
+function toggleBlockVideoInPlaylist(block) {
+  toggleSkillVideoInPlaylist(resolveBlockVideo(block))
+}
+
+function workoutPlaylistItemMeta(item) {
+  const parts = []
+
+  if (item.videoName && item.videoName !== item.name) {
+    parts.push(item.videoName)
+  }
+
+  if (item.sourceTreeTitle) {
+    parts.push(item.sourceTreeTitle)
+  }
+
+  return parts.join(' · ')
+}
+
+function resolveStagedVideo(item) {
+  let live = null
+
+  if (item.videoId) {
+    live = videoLibraryStore.videos.find(
+      video => video.id === item.videoId
+    ) ?? null
+  }
+
+  if (!live && item.youtubeId) {
+    const youtubeId = extractYouTubeId(item.youtubeId)
+
+    if (youtubeId) {
+      live = videoLibraryStore.videos.find(
+        video => extractYouTubeId(video.youtubeId) === youtubeId
+      ) ?? null
+    }
+  }
+
+  const merged = {
+    ...item,
+    ...(live ?? {})
+  }
+
+  // Name bleibt bewusst der Skill-Titel, nicht der Video-Titel.
+  merged.name = item.name
+  merged.youtubeId = merged.youtubeId ?? item.youtubeId ?? null
+  merged.localFilePath = merged.localFilePath ?? item.localFilePath ?? null
+  merged.localFileMatchType =
+    merged.localFileMatchType ?? item.localFileMatchType ?? null
+
+  if (!merged.youtubeId && !merged.localFilePath) {
+    return null
+  }
+
+  return merged
+}
+
+function toWorkoutBuilderItem(item) {
+  const video = resolveStagedVideo(item)
+
+  if (!video) {
+    return null
+  }
+
+  return {
+    id: crypto.randomUUID(),
+    name: item.name || video.name || '',
+    type: video.type || (video.youtubeId ? 'youtube' : 'local'),
+    category: video.category || item.sourceTreeTitle || t('SkillTree.playlist.badge'),
+    youtubeId: video.youtubeId ?? null,
+    duration: video.duration ?? null,
+    description: video.description || item.description || '',
+    playbackRate: 1,
+    repetitions: 1,
+    trainingType: 'follow',
+    sets: 3,
+    reps: 10,
+    // Marker für die Builder-Playlist (Badge). Kein Schema-Bruch.
+    source: 'skill',
+    skillTitle: item.name || '',
+    skillVideoKey: item.key || '',
+    localFilePath: video.localFilePath ?? null,
+    localFileMatchType: video.localFileMatchType ?? null
+  }
+}
+
+function requestClearWorkoutSkillPlaylist() {
+  if (!workoutSkillPlaylist.value.length) {
+    return
+  }
+
+  $q.dialog({
+    title: t('SkillTree.playlist.clearTitle'),
+    message: t('SkillTree.playlist.clearMessage'),
+    cancel: t('SkillTree.playlist.cancel'),
+    ok: t('SkillTree.playlist.clearOk'),
+    color: 'negative',
+    persistent: true
+  }).onOk(() => {
+    workoutSkillPlaylist.value = []
+  })
+}
+
+async function insertWorkoutSkillPlaylist() {
+  const staging = workoutSkillPlaylist.value
+
+  if (!staging.length) {
+    return
+  }
+
+  const insert = async () => {
+    await workoutBuilderStore.ready
+
+    const items = []
+    let skipped = 0
+
+    for (const entry of staging) {
+      const item = toWorkoutBuilderItem(entry)
+
+      if (item) {
+        items.push(item)
+      } else {
+        skipped++
+      }
+    }
+
+    if (!items.length) {
+      Notify.create({
+        type: 'negative',
+        message: t('SkillTree.playlist.skipped', {count: skipped})
+      })
+
+      return
+    }
+
+    workoutBuilderStore.setPlaylist(items)
+    workoutBuilderStore.startSession()
+    showPlaylistMenu.value = false
+
+    Notify.create({
+      type: 'positive',
+      message: t('SkillTree.playlist.inserted', {count: items.length}),
+      caption: skipped > 0
+        ? t('SkillTree.playlist.skipped', {count: skipped})
+        : undefined,
+      actions: [
+        {
+          label: t('SkillTree.playlist.goToBuilder'),
+          color: 'white',
+          handler: () => router.push('/builder')
+        }
+      ]
+    })
+  }
+
+  if (!workoutBuilderStore.playlist?.length) {
+    await insert()
+
+    return
+  }
+
+  $q.dialog({
+    title: t('SkillTree.playlist.replaceTitle'),
+    message: t('SkillTree.playlist.replaceMessage'),
+    cancel: t('SkillTree.playlist.cancel'),
+    ok: t('SkillTree.playlist.replaceOk'),
+    persistent: true
+  }).onOk(insert)
 }
 
 const isHeaderNode = computed(() => {
@@ -9669,6 +10110,109 @@ body.body--dark .skill-edge-bubble__btn {
   // Dadurch bleibt der „Skills“-Header bei offener Skilltrees-Section
   // sichtbar.
   overflow-y: auto;
+}
+
+// TRAININGS-PLAYLIST
+.skill-playlist-badge {
+  font-size: 9px;
+}
+
+.skill-playlist-menu__body {
+  width: 320px;
+  padding: 12px;
+}
+
+.skill-playlist-menu__title {
+  margin-bottom: 8px;
+
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.skill-playlist-menu__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  max-height: min(45vh, 320px);
+  overflow-y: auto;
+}
+
+.skill-playlist-menu__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 4px;
+
+  border-radius: 8px;
+
+  &:hover {
+    background: rgba(127, 127, 127, 0.12);
+  }
+}
+
+.skill-playlist-menu__drag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  opacity: 0.45;
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.skill-playlist-menu__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.skill-playlist-menu__name {
+  overflow: hidden;
+
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-playlist-menu__meta {
+  overflow: hidden;
+
+  font-size: 10px;
+
+  opacity: 0.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-playlist-menu__empty {
+  padding: 14px 4px;
+
+  font-size: 12px;
+  text-align: center;
+
+  opacity: 0.6;
+}
+
+.skill-playlist-menu__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  margin-top: 10px;
+}
+
+.skill-playlist-menu__clear {
+  align-self: flex-start;
+}
+
+.skill-playlist-menu__insert {
+  width: 100%;
 }
 
 .skill-tree-menu__expansion {

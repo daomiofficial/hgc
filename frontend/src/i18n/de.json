@@ -476,6 +476,34 @@
       "rare": "Selten",
       "epic": "Episch",
       "legendary": "Legendär"
+    },
+    "playlist": {
+      "title": "Trainings-Playlist",
+      "add": "Zur Trainings-Playlist hinzufügen",
+      "remove": "Aus Trainings-Playlist entfernen",
+      "removeItem": "Aus der Trainings-Playlist entfernen",
+      "empty": "Noch keine Videos in der Trainings-Playlist.",
+      "clear": "Alle löschen",
+      "clearOk": "Löschen",
+      "clearTitle": "Trainings-Playlist leeren?",
+      "clearMessage": "Alle Einträge werden aus der Trainings-Playlist entfernt.",
+      "insert": "In Workout Builder einfügen",
+      "replaceTitle": "Playlist ersetzen?",
+      "replaceMessage": "Die aktuelle Playlist im Workout Builder wird geleert und mit dieser Trainings-Playlist ersetzt. Templates bleiben unverändert.",
+      "replaceOk": "Ersetzen",
+      "cancel": "Abbrechen",
+      "inserted": "In den Workout Builder übernommen: {count}",
+      "skipped": "Übersprungen: {count}",
+      "goToBuilder": "Zum Builder",
+      "badge": "Skill",
+      "addedToast": "„{title}“ zur Trainings-Playlist hinzugefügt.",
+      "removedToast": "„{title}“ aus der Trainings-Playlist entfernt."
+    },
+    "trainingType": {
+      "label": "Trainingsart",
+      "follow": "Video",
+      "reps": "Reps",
+      "tutorial": "Tutorial"
     }
   },
   "statistics": {
@@ -493,6 +521,10 @@
     }
   },
   "workoutBuilder": {
+    "sets": "Sätze",
+    "reps": "Reps",
+    "repsPerSet": "Reps pro Satz",
+    "setToggle": "Satz {index} umschalten",
     "info": {
       "addVideos": "Ziehe Videos per Drag & Drop in dein Workout.",
       "breathingExercise": "Atemübung",

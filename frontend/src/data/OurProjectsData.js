@@ -26,6 +26,11 @@ export const ourProjectsData = [
         link: '/video-library'
       },
       {
+        title: 'Music',
+        description: 'Play your local music with covers and a queue!',
+        link: '/music'
+      },
+      {
         title: 'Statistics',
         description: 'Track your progress!',
         link: '/statistics'
@@ -160,6 +165,11 @@ export const ourProjectsDataDE = [
         title: 'Video Bibliothek',
         description: 'Deine mobile Video Bibliothek - Alles an einem Ort!',
         link: '/video-library'
+      },
+      {
+        title: 'Musik',
+        description: 'Spiele deine lokale Musik mit Covern und Queue!',
+        link: '/music'
       },
       {
         title: 'Statistics',

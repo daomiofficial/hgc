@@ -1,0 +1,200 @@
+<template>
+  <div
+    class="music-cover-frame"
+    :class="{ 'music-cover-frame--auto': isAuto }"
+    :style="frameStyle"
+  >
+    <div
+      class="music-cover"
+      :class="{ 'music-cover--fallback': !coverUrl }"
+    >
+      <img
+        v-if="coverUrl"
+        :src="coverUrl"
+        :alt="track?.title || 'Cover'"
+        class="music-cover__image"
+      />
+
+      <div v-else class="music-cover__fallback">
+        <q-icon name="mdi-music-note" size="72px" />
+      </div>
+    </div>
+
+    <!-- Cover-Format: 1:1, Auto, 16:9 … -->
+    <q-btn
+      round
+      dense
+      flat
+      class="music-cover__design-btn"
+      icon="mdi-aspect-ratio"
+      aria-label="Cover-Format"
+    >
+      <q-tooltip>Cover-Format</q-tooltip>
+
+      <q-menu anchor="top right" self="bottom right">
+        <q-list dense style="min-width: 170px">
+          <q-item
+            v-for="option in musicCoverAspects"
+            :key="option.value"
+            clickable
+            v-close-popup
+            :active="option.value === aspect"
+            active-class="music-cover__design-item--active"
+            @click="selectAspect(option.value)"
+          >
+            <q-item-section avatar>
+              <q-icon :name="option.icon" />
+            </q-item-section>
+
+            <q-item-section>
+              {{ option.label }}
+            </q-item-section>
+
+            <q-item-section v-if="option.value === aspect" side>
+              <q-icon name="mdi-check" />
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-menu>
+    </q-btn>
+  </div>
+</template>
+
+<script setup>
+import {computed} from 'vue'
+import {musicCoverAspects} from '@/data/musicCoverAspects'
+
+const props = defineProps({
+  track: {
+    type: Object,
+    default: null
+  },
+  coverUrl: {
+    type: String,
+    default: ''
+  },
+  aspect: {
+    type: String,
+    default: '1:1'
+  }
+})
+
+const emit = defineEmits(['update:aspect'])
+
+// Feste Formate: Breite so wählen, dass die Höhe 60vh nicht überschreitet.
+const ASPECT_RATIOS = {
+  '1:1': {css: '1 / 1', factor: 1},
+  '16:9': {css: '16 / 9', factor: 16 / 9},
+  '4:3': {css: '4 / 3', factor: 4 / 3},
+  '3:2': {css: '3 / 2', factor: 3 / 2},
+  '9:16': {css: '9 / 16', factor: 9 / 16}
+}
+
+const isAuto = computed(() => props.aspect === 'auto')
+
+const frameStyle = computed(() => {
+  if (isAuto.value) {
+    return {}
+  }
+
+  const ratio = ASPECT_RATIOS[props.aspect] || ASPECT_RATIOS['1:1']
+
+  return {
+    aspectRatio: ratio.css,
+    width: `min(100%, calc(60vh * ${ratio.factor}))`
+  }
+})
+
+function selectAspect(value) {
+  emit('update:aspect', value)
+}
+</script>
+
+<style scoped lang="scss">
+.music-cover-frame {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  margin-inline: auto;
+  border-radius: 18px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
+}
+
+.music-cover-frame--auto {
+  display: inline-block;
+  max-height: 60vh;
+}
+
+.music-cover {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #e3e3e3;
+}
+
+body.body--dark .music-cover {
+  background: #2a2a2a;
+}
+
+.music-cover-frame--auto .music-cover {
+  display: inline-block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 60vh;
+}
+
+.music-cover__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.music-cover-frame--auto .music-cover__image {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+}
+
+.music-cover-frame--auto .music-cover--fallback {
+  width: min(100%, 320px);
+  aspect-ratio: 1 / 1;
+}
+
+.music-cover__fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(0, 0, 0, 0.32);
+}
+
+body.body--dark .music-cover__fallback {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.music-cover__design-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+}
+
+.music-cover__design-btn:hover {
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.music-cover__design-item--active {
+  background: rgba(124, 58, 237, 0.14);
+}
+</style>

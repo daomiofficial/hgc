@@ -706,7 +706,9 @@ export const useStoreWorkoutStatistics = defineStore(
 
       for (const date of periodDateKeys(normalizedPeriod)) {
         const entry = findVideoEntry(video, date, key)
-        const checks = Array.isArray(entry?.checks) ? entry.checks : []
+        // Satz-Marker (reps) sind kein Video-Check.
+        const checks = (Array.isArray(entry?.checks) ? entry.checks : [])
+          .filter(check => !Number.isInteger(check.setIndex))
 
         if (normalizedPeriod === 'session') {
           if (sessionId && checks.some(check => check.sessionId === sessionId)) {
@@ -738,7 +740,8 @@ export const useStoreWorkoutStatistics = defineStore(
             continue
           }
 
-          const checks = Array.isArray(entry.checks) ? entry.checks : []
+          const checks = (Array.isArray(entry.checks) ? entry.checks : [])
+            .filter(check => !Number.isInteger(check.setIndex))
           const done = normalizedPeriod === 'session'
             ? Boolean(sessionId) && checks.some(check => check.sessionId === sessionId)
             : checks.length > 0
@@ -859,6 +862,80 @@ export const useStoreWorkoutStatistics = defineStore(
       }
 
       return {removed, reps: repsRemoved}
+    }
+
+    /**
+     * Satz-Toggle (reps): bucht genau `reps` Reps auf den heutigen Count
+     * und legt einen Marker mit `setIndex` an. Abwählen entfernt nur
+     * diesen Satz wieder (Snapshot der Reps).
+     */
+    function toggleVideoSet(
+      video,
+      {setIndex = 0, reps = 1, sessionId = null} = {}
+    ) {
+      const normalizedIndex = Math.max(0, Math.trunc(Number(setIndex) || 0))
+      const normalizedReps = Math.max(1, Math.floor(Number(reps) || 1))
+      const date = getLocalDateKey()
+      const key = getVideoKey(video)
+      const existing = findVideoEntry(video, date, key)
+      const checks = Array.isArray(existing?.checks) ? existing.checks : []
+      const existingCheck = checks.find(
+        check => check.sessionId === sessionId
+          && check.setIndex === normalizedIndex
+      )
+
+      if (existingCheck) {
+        const removedReps = Number(existingCheck.reps) || 0
+
+        existing.checks = checks.filter(check => check !== existingCheck)
+        existing.count = Math.max(
+          0,
+          (Number(existing.count) || 0) - removedReps
+        )
+
+        if (existing.count <= 0) {
+          deleteEntry(date, existing.id)
+        } else {
+          touch(existing)
+          saveStore()
+        }
+
+        return {checked: false, reps: removedReps}
+      }
+
+      const entry = ensureVideoEntry(video, date, key)
+
+      entry.checks.push({
+        id: crypto.randomUUID(),
+        at: Date.now(),
+        sessionId: sessionId ?? null,
+        reps: normalizedReps,
+        setIndex: normalizedIndex
+      })
+
+      entry.count = (Number(entry.count) || 0) + normalizedReps
+
+      applyVideoMeta(entry, video)
+      touch(entry)
+      saveStore()
+
+      return {checked: true, reps: normalizedReps}
+    }
+
+    /**
+     * Erledigte Satz-Indizes der aktuellen Session (für die Chips).
+     * Marker ohne `setIndex` (normale Video-Checks) werden ignoriert.
+     */
+    function getCheckedSetIndexes(video, {sessionId = null} = {}) {
+      const entry = findVideoEntry(video, getLocalDateKey())
+      const checks = Array.isArray(entry?.checks) ? entry.checks : []
+
+      return checks
+        .filter(check =>
+          check.sessionId === sessionId
+          && Number.isInteger(check.setIndex)
+        )
+        .map(check => check.setIndex)
     }
 
     /**
@@ -984,6 +1061,8 @@ export const useStoreWorkoutStatistics = defineStore(
       getTrackedReps,
       trackCheckedVideo,
       untrackCheckedVideo,
+      toggleVideoSet,
+      getCheckedSetIndexes,
       adjustTrackedReps,
 
       addTextEntry,
