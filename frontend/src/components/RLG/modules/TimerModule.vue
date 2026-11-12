@@ -119,6 +119,29 @@
           class="q-mt-xs q-pa-md"
         />
 
+        <!-- Wiederholung der Benachrichtigung -->
+        <div class="q-px-md">
+          <q-toggle
+            dense
+            v-model="repeatEnabled"
+            label="Erneut erinnern"
+          />
+
+          <q-select
+            v-if="repeatEnabled"
+            outlined dense
+            class="q-mt-xs"
+            emit-value map-options
+            :options="repeatOptions"
+            label="Intervall"
+            v-model="repeatIntervalMinutes"
+          />
+
+          <div v-if="repeatEnabled" class="text-caption text-grey-6 q-mt-xs">
+            Nach Ablauf alle {{ repeatIntervalMinutes }} Minuten erneut, bis du stoppst.
+          </div>
+        </div>
+
         <!-- Steuerung -->
         <div class="row justify-center q-mt-md">
           <!-- Start -->
@@ -141,6 +164,23 @@
           style="font-size: 2.5em; line-height: 1;"
         >
           {{ formattedTime }}
+        </div>
+
+        <!-- Wiederholte Erinnerung läuft -->
+        <div
+          v-if="isRepeating"
+          class="row items-center justify-center q-gutter-xs"
+        >
+          <q-icon name="notifications_active" size="16px" color="primary"/>
+          <span class="text-caption">
+            Erinnerung alle {{ repeatIntervalMinutes }} min
+          </span>
+          <q-btn
+            flat dense size="sm"
+            class="toolbar-btn"
+            label="Stopp"
+            @click="stopRepeatAndSave"
+          />
         </div>
 
         <!-- Steuerung -->
@@ -276,6 +316,40 @@ const notificationPermission = ref(
 let timerEndTime = null
 let notificationPermissionStatus = null
 
+// Wiederholte Benachrichtigung nach Ablauf
+const repeatOptions = [5, 10, 15, 20, 30, 45, 60, 90, 120].map(minutes => ({
+  value: minutes,
+  label: `alle ${minutes} Minuten`
+}))
+
+const isRepeating = ref(false)
+let repeatTimeoutId = null
+// Zeitpunkt der nächsten Erinnerung (ms) – wird mitgespeichert
+let repeatNextAt = null
+
+const repeatEnabled = computed({
+  get: () => !!modelData.value.repeatEnabled,
+  set: (value) => {
+    modelData.value.repeatEnabled = !!value
+
+    if (!value) {
+      stopRepeatAndSave()
+    }
+  }
+})
+
+const repeatIntervalMinutes = computed({
+  get: () => Number(modelData.value.repeatIntervalMinutes) || 30,
+  set: (value) => {
+    modelData.value.repeatIntervalMinutes = clamp(value, 1, 720)
+
+    // Laufende Wiederholung übernimmt das neue Intervall sofort
+    if (isRepeating.value) {
+      startRepeat()
+    }
+  }
+})
+
 const formattedTime = computed(() => {
   const hours = Math.floor(remainingSeconds.value / 3600)
   const minutes = Math.floor((remainingSeconds.value % 3600) / 60)
@@ -313,6 +387,15 @@ onMounted(async () => {
     data.durationHours ??= DEFAULT_DURATION_HOURS
     data.durationMinutes ??= DEFAULT_DURATION_MINUTES
     data.durationSeconds ??= DEFAULT_DURATION_SECONDS
+    data.repeatEnabled ??= false
+    data.repeatIntervalMinutes ??= 30
+
+    // Persistierter Lauf (Reload / PWA-Neustart)
+    data.timerEndTime ??= null
+    data.timerPaused ??= false
+    data.timerRemaining ??= 0
+    data.timerRepeating ??= false
+    data.timerRepeatNextAt ??= null
   }
 
   // start timer worker
@@ -400,6 +483,9 @@ onMounted(async () => {
     picker?.scrollTo({ top: index * ITEM_HEIGHT })
   })
 
+  // Lauf aus dem Speicher wiederherstellen (Reload / PWA-Neustart)
+  restorePersistedRun()
+
   isInitialized.value = true
 })
 
@@ -408,6 +494,8 @@ onMounted(async () => {
  */
 onUnmounted(() => {
   Object.values(pickerScrollTimers).forEach(clearTimeout)
+
+  stopRepeat()
 
   timerWorker?.terminate()
   timerWorker = null
@@ -430,6 +518,8 @@ onUnmounted(() => {
 watch(
   [
     () => modelData.value.message,
+    () => modelData.value.repeatEnabled,
+    () => modelData.value.repeatIntervalMinutes,
     () => durationHours.value,
     () => durationMinutes.value,
     () => durationSeconds.value
@@ -567,18 +657,32 @@ function applyPickerIndex(type, index) {
 function startTimer() {
   if (remainingSeconds.value <= 0 || !timerWorker) return
 
-  activeTimerRunId += 1
+  stopRepeat()
 
   isDisplayMode.value = true
+
+  startWorker(remainingSeconds.value)
+
+  persistRun()
+}
+
+/**
+ * Start the worker for a given number of seconds
+ * @param secondsLeft seconds to count down
+ * @param endTime fixed end timestamp (restore); null = computed from now
+ */
+function startWorker(secondsLeft, endTime = null) {
+  activeTimerRunId += 1
+
   isRunning.value = true
   isPaused.value = false
-
-  timerEndTime = Date.now() + remainingSeconds.value * 1000
+  remainingSeconds.value = secondsLeft
+  timerEndTime = endTime ?? Date.now() + secondsLeft * 1000
 
   timerWorker.postMessage({
     type: 'start',
     runId: activeTimerRunId,
-    durationSeconds: remainingSeconds.value
+    durationSeconds: secondsLeft
   })
 }
 
@@ -607,6 +711,70 @@ function finishTimer() {
 
   console.log('[HGC Timer] Timer abgelaufen – sende Notification.')
   void sendNotification()
+
+  startRepeat()
+  persistRun()
+}
+
+/**
+ * Start repeating the notification in the configured interval
+ */
+function startRepeat() {
+  clearRepeatTimeout()
+
+  if (!modelData.value.repeatEnabled) {
+    isRepeating.value = false
+    repeatNextAt = null
+    persistRun()
+    return
+  }
+
+  scheduleNextRepeat()
+  persistRun()
+}
+
+/**
+ * Schedule the next reminder. Timeout chain instead of setInterval, so the
+ * next due time can be persisted and resumed after a reload.
+ * @param delayMs optional delay (used when restoring); null = configured interval
+ */
+function scheduleNextRepeat(delayMs = null) {
+  clearRepeatTimeout()
+
+  const delay = delayMs ?? repeatIntervalMinutes.value * 60 * 1000
+
+  isRepeating.value = true
+  repeatNextAt = Date.now() + delay
+
+  repeatTimeoutId = setTimeout(() => {
+    void sendNotification()
+    scheduleNextRepeat()
+    persistRun()
+  }, delay)
+}
+
+function clearRepeatTimeout() {
+  if (repeatTimeoutId !== null) {
+    clearTimeout(repeatTimeoutId)
+    repeatTimeoutId = null
+  }
+}
+
+/**
+ * Stop the repeated notification
+ */
+function stopRepeat() {
+  clearRepeatTimeout()
+  isRepeating.value = false
+  repeatNextAt = null
+}
+
+/**
+ * Stop the repeated notification and persist it ("Stopp" button)
+ */
+function stopRepeatAndSave() {
+  stopRepeat()
+  persistRun()
 }
 
 function pauseTimer() {
@@ -621,6 +789,8 @@ function pauseTimer() {
   isPaused.value = true
   timerEndTime = null
 
+  persistRun()
+
   timerWorker.postMessage({
     type: 'pause',
     runId: activeTimerRunId
@@ -634,6 +804,14 @@ function resumeTimer() {
   isRunning.value = true
   timerEndTime = Date.now() + remainingSeconds.value * 1000
 
+  persistRun()
+
+  // Nach einem Reload lief im Worker noch kein Timer → neu starten
+  if (activeTimerRunId === 0) {
+    startWorker(remainingSeconds.value, timerEndTime)
+    return
+  }
+
   timerWorker.postMessage({
     type: 'resume',
     runId: activeTimerRunId
@@ -642,6 +820,8 @@ function resumeTimer() {
 
 function resetTimer() {
   activeTimerRunId += 1
+
+  stopRepeat()
 
   timerWorker?.postMessage({
     type: 'reset',
@@ -654,6 +834,71 @@ function resetTimer() {
   isDisplayMode.value = false
 
   updateDuration()
+
+  persistRun()
+}
+
+/**
+ * Persist the current run in the module data, so a reload can resume it
+ */
+function persistRun() {
+  const data = modelData.value
+
+  data.timerEndTime = isRunning.value ? timerEndTime : null
+  data.timerPaused = isPaused.value
+  data.timerRemaining = remainingSeconds.value
+  data.timerRepeating = isRepeating.value
+  data.timerRepeatNextAt = repeatNextAt
+
+  rlgPagesStore.saveStore()
+}
+
+/**
+ * Resume a run that was persisted before the reload:
+ * running countdown → continue, finished in the meantime → notify once,
+ * paused → stay paused, active repeat → reschedule.
+ */
+function restorePersistedRun() {
+  const data = modelData.value
+
+  if (!timerWorker) return
+
+  const endTime = Number(data.timerEndTime) || null
+
+  // 1) Countdown lief beim Verlassen noch
+  if (endTime !== null && !data.timerPaused) {
+    const secondsLeft = Math.ceil((endTime - Date.now()) / 1000)
+
+    isDisplayMode.value = true
+
+    if (secondsLeft > 0) {
+      startWorker(secondsLeft, endTime)
+      return
+    }
+
+    // Während der Abwesenheit abgelaufen → einmal nachfeuern
+    isRunning.value = true
+    remainingSeconds.value = 0
+    finishTimer()
+    return
+  }
+
+  // 2) Pausiert
+  if (data.timerPaused) {
+    isDisplayMode.value = true
+    isPaused.value = true
+    remainingSeconds.value = Math.max(0, Number(data.timerRemaining) || 0)
+  }
+
+  // 3) Wiederholung fortsetzen (verpasste Erinnerung feuert sofort einmal)
+  if (data.timerRepeating) {
+    const nextAt = Number(data.timerRepeatNextAt) || 0
+    const delay = Math.max(0, nextAt - Date.now())
+
+    isDisplayMode.value = true
+
+    scheduleNextRepeat(delay)
+  }
 }
 
 function handleVisibilityChange() {

@@ -110,7 +110,7 @@
                 </q-banner>
               </div>
 
-              <!-- Empty state -->
+              <!-- Empty state (no cloud challenges at all) -->
               <div
                 v-if="cloudViews.length === 0 && !cloudStore.loading && !cloudStore.error"
                 class="q-pa-xl text-center"
@@ -139,20 +139,58 @@
                 />
               </div>
 
-              <!-- Challenge list -->
-              <div v-else class="q-pa-md q-gutter-y-md">
+              <!-- Nur Archiv vorhanden -->
+              <div
+                v-else-if="!cloudStore.loading && activeViews.length === 0"
+                class="q-pa-lg text-center text-grey-7"
+              >
+                {{ $t('ChallengesPage.empty.noActive') }}
+              </div>
+
+              <!-- Aktive Challenge-Liste -->
+              <div
+                v-else-if="activeViews.length > 0"
+                class="q-pa-md q-gutter-y-md"
+              >
                 <ChallengeCard
-                  v-for="challenge in cloudViews"
+                  v-for="challenge in activeViews"
                   :key="challenge.id"
                   :challenge="challenge"
                   @respond="respond"
                   @add-entry="openEntry"
                   @remove-entry="removeEntry"
+                  @check-in="checkIn"
                   @finish="finish"
                   @reopen="reopen"
                   @delete="confirmDelete"
                 />
               </div>
+
+              <!-- Archiv: beendete und abgelehnte Challenges -->
+              <template v-if="archivedViews.length">
+                <q-separator/>
+
+                <q-expansion-item
+                  icon="archive"
+                  :label="archiveLabel"
+                  :caption="$t('ChallengesPage.archive.caption')"
+                >
+                  <div class="q-pa-md q-gutter-y-md">
+                    <ChallengeCard
+                      v-for="challenge in archivedViews"
+                      :key="challenge.id"
+                      :challenge="challenge"
+                      @respond="respond"
+                      @add-entry="openEntry"
+                      @remove-entry="removeEntry"
+                      @check-in="checkIn"
+                      @finish="finish"
+                      @reopen="reopen"
+                      @delete="confirmDelete"
+                    />
+                  </div>
+                </q-expansion-item>
+              </template>
             </template>
 
             <!-- Legacy local challenges -->
@@ -204,6 +242,7 @@
       v-model="entryOpen"
       :challenge="entryChallenge"
       :participant="entryParticipant"
+      :metric="entryChallenge?.metric ?? 'quantity'"
       :save-handler="saveEntry"
     />
 
@@ -255,6 +294,11 @@ import FriendsPanel from '@/components/challenges/FriendsPanel.vue'
 import {useChallengePageStore} from '@/stores/challenges/storeChallengePage'
 import {useCloudChallengesStore} from '@/stores/challenges/storeCloudChallenges'
 import {
+  CHALLENGE_STATUS_ACTIVE,
+  CHALLENGE_STATUS_DECLINED,
+  CHALLENGE_STATUS_FINISHED,
+  CHALLENGE_STATUS_PENDING,
+  getLocalDateKey,
   sortChallengeViews,
   toLegacyChallengeView
 } from '@/data/challenges/challengeData'
@@ -281,6 +325,24 @@ const deleteTarget = ref(null)
 const deleting = ref(false)
 
 const cloudViews = computed(() => cloudStore.views)
+
+const activeViews = computed(() => {
+  return cloudViews.value.filter(view =>
+    view.status === CHALLENGE_STATUS_PENDING ||
+    view.status === CHALLENGE_STATUS_ACTIVE
+  )
+})
+
+const archivedViews = computed(() => {
+  return cloudViews.value.filter(view =>
+    view.status === CHALLENGE_STATUS_FINISHED ||
+    view.status === CHALLENGE_STATUS_DECLINED
+  )
+})
+
+const archiveLabel = computed(() => {
+  return `${t('ChallengesPage.archive.title')} (${archivedViews.value.length})`
+})
 
 const legacyViews = computed(() => {
   const views = challengeStore.challenges.map(toLegacyChallengeView)
@@ -442,6 +504,33 @@ async function saveEntry({amount, note}) {
   entryChallenge.value = null
   entryParticipant.value = null
   entryClientId.value = null
+}
+
+/**
+ * Setzt den heutigen Check-in für die eigene Seite.
+ *
+ * @param {Object} challenge Challenge
+ */
+async function checkIn(challenge) {
+  try {
+    await cloudStore.addEntry(
+      challenge.id,
+      1,
+      '',
+      crypto.randomUUID(),
+      getLocalDateKey()
+    )
+
+    Notify.create({
+      type: 'positive',
+      message: t('ChallengesPage.challenge.checkinSaved')
+    })
+  } catch (error) {
+    Notify.create({
+      type: 'negative',
+      message: error?.message ?? t('ChallengesPage.friends.unknownError')
+    })
+  }
 }
 
 /**

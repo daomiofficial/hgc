@@ -21,7 +21,14 @@
             }) }}
           </div>
 
+          <ChallengeDurationInput
+            v-if="metric === 'duration'"
+            v-model="amount"
+            :label="$t('ChallengesPage.entry.duration')"
+          />
+
           <q-input
+            v-else
             v-model="amount"
             type="number"
             inputmode="decimal"
@@ -79,6 +86,8 @@
 import {computed, nextTick, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 
+import ChallengeDurationInput from '@/components/challenges/ChallengeDurationInput.vue'
+
 const props = defineProps({
   modelValue: {
     type: Boolean,
@@ -91,6 +100,10 @@ const props = defineProps({
   participant: {
     type: Object,
     default: null
+  },
+  metric: {
+    type: String,
+    default: 'quantity'
   },
   saveHandler: {
     type: Function,
@@ -162,6 +175,11 @@ async function save() {
   const valid = await formRef.value?.validate()
 
   if (!valid) {
+    return
+  }
+
+  if (props.metric === 'duration' && Number(amount.value) <= 0) {
+    errorMessage.value = t('ChallengesPage.entry.durationInvalid')
     return
   }
 

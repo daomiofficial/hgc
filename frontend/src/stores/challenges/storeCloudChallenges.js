@@ -210,14 +210,23 @@ export const useCloudChallengesStore = defineStore(
      * @param {string} challengeId Challenge-ID
      * @param {number} amount Wert
      * @param {string} note Notiz
+     * @param {string} [clientId] Idempotenz-ID
+     * @param {string|null} [periodKey] Datum für Check-ins
      * @returns {Promise<Object>} Eintrag
      */
-    async function addEntry(challengeId, amount, note, clientId) {
+    async function addEntry(
+      challengeId,
+      amount,
+      note,
+      clientId,
+      periodKey = null
+    ) {
       const result = await addChallengeEntry(
         challengeId,
         amount,
         note,
-        clientId ?? crypto.randomUUID()
+        clientId ?? crypto.randomUUID(),
+        periodKey
       )
 
       await loadStore({force: true})

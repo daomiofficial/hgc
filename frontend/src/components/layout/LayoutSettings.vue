@@ -9,6 +9,24 @@
     <q-menu v-model="settingsMenuOpen">
       <q-list style="min-width: 280px">
         <!-- ---------------------------------- -->
+        <!-- TOOLBAR: CHARAKTER-PROFIL          -->
+        <!-- Bewusst keine Expansion-Section:   -->
+        <!-- eine dünne Zeile, ein Klick.       -->
+        <!-- ---------------------------------- -->
+        <q-btn
+          flat
+          no-caps
+          dense
+          align="left"
+          icon="mdi-account-circle-outline"
+          label="Profil"
+          class="layout-settings__profile-button toolbar-btn full-width"
+          @click="openCharacterProfile"
+        />
+
+        <q-separator/>
+
+        <!-- ---------------------------------- -->
         <!-- SECTION: LAYOUT & ERSCHEINUNGSBILD -->
         <!-- ---------------------------------- -->
         <q-expansion-item
@@ -911,6 +929,203 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+
+  <!-- ------------------------------------------------- -->
+  <!-- DIALOG: OFFENE SYNC-ENTSCHEIDUNGEN (Queue)       -->
+  <!-- ------------------------------------------------- -->
+  <q-dialog v-model="showDecisionQueueDialog" persistent>
+    <q-card style="min-width: 320px; max-width: 680px; width: 100%;">
+      <q-card-section class="row items-center q-gutter-sm">
+        <q-icon name="rule" size="24px" />
+
+        <div>
+          <div class="text-h6">Offene Sync-Entscheidungen</div>
+          <div class="text-caption text-grey-7">
+            {{ decisionQueueOpenCount }} Bereich(e) brauchen eine Entscheidung
+          </div>
+        </div>
+
+        <q-space />
+
+        <q-btn
+          flat
+          round
+          dense
+          icon="close"
+          aria-label="Schließen"
+          :disable="decisionQueueBusy"
+          @click="showDecisionQueueDialog = false"
+        />
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-section class="q-pa-none">
+        <q-list separator>
+          <q-item
+            v-for="item in decisionQueue"
+            :key="item.storeKey"
+            class="column items-stretch"
+          >
+            <q-item-section>
+              <q-item-label>{{ item.storeLabel }}</q-item-label>
+
+              <q-item-label caption>
+                Server: Zählstand {{ item.serverDoc?.revision ?? '–' }}
+                · Lokal: {{ item.localEntries }} Einträge
+              </q-item-label>
+
+              <q-item-label caption class="text-grey-7">
+                {{ item.hint }}
+              </q-item-label>
+
+              <q-item-label
+                v-if="item.message"
+                caption
+                :class="item.status === 'error'
+                  ? 'text-negative'
+                  : item.status === 'done'
+                    ? 'text-positive'
+                    : 'text-grey-7'"
+              >
+                {{ item.message }}
+              </q-item-label>
+            </q-item-section>
+
+            <q-item-section class="q-pt-none">
+              <q-select
+                v-model="item.choice"
+                :options="decisionOptions(item)"
+                emit-value
+                map-options
+                dense
+                outlined
+                label="Aktion"
+                class="q-mt-xs"
+                :disable="decisionQueueBusy || item.status === 'done'"
+                @update:model-value="resetDecisionItem(item)"
+              />
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-section class="q-py-sm">
+        <q-checkbox
+          v-model="queueBackupWanted"
+          dense
+          label="Vor dem Ersetzen ein lokales Backup anlegen"
+          :disable="decisionQueueBusy"
+        />
+      </q-card-section>
+
+      <q-card-actions align="right">
+        <q-btn
+          flat
+          no-caps
+          label="Später"
+          :disable="decisionQueueBusy"
+          @click="showDecisionQueueDialog = false"
+        />
+
+        <q-btn
+          unelevated
+          color="primary"
+          no-caps
+          icon="play_arrow"
+          label="Ausführen"
+          :loading="decisionQueueBusy"
+          :disable="decisionQueueBusy || !decisionQueueHasChoice"
+          @click="applyDecisionQueue"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
+  <!-- ------------------------------------------------- -->
+  <!-- DIALOG: SYNC-ERGEBNIS (manueller Lauf)            -->
+  <!-- ------------------------------------------------- -->
+  <q-dialog v-model="showSyncResultDialog">
+    <q-card style="min-width: 360px; max-width: 620px; width: 100%;">
+      <q-card-section class="row items-center q-gutter-sm">
+        <q-icon name="sync" size="24px" />
+
+        <div>
+          <div class="text-h6">Sync-Ergebnis</div>
+          <div class="text-caption text-grey-7">
+            {{ syncResultSubtitle }}
+          </div>
+        </div>
+
+        <q-space />
+
+        <q-btn
+          flat
+          round
+          dense
+          icon="close"
+          aria-label="Schließen"
+          @click="showSyncResultDialog = false"
+        />
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-section class="q-pa-none">
+        <q-list separator>
+          <q-item
+            v-for="entry in syncResultEntries"
+            :key="entry.key"
+          >
+            <q-item-section avatar>
+              <q-icon
+                :name="syncResultMeta(entry.status).icon"
+                :class="syncResultMeta(entry.status).color"
+              />
+            </q-item-section>
+
+            <q-item-section>
+              <q-item-label class="row items-center q-gutter-xs">
+                <span>{{ entry.label }}</span>
+                <q-badge
+                  v-if="syncCounterChanged(entry)"
+                  color="primary"
+                  outline
+                  :label="`Zählstand ${formatSyncRevision(entry.serverBefore)} → ${formatSyncRevision(entry.revisionAfter)}`"
+                />
+              </q-item-label>
+
+              <q-item-label caption>
+                Server: {{ formatSyncRevision(entry.serverBefore) }}
+                → {{ formatSyncRevision(entry.revisionAfter) }}
+                · Lokal: {{ formatSyncRevision(entry.localBefore) }}
+              </q-item-label>
+
+              <q-item-label
+                caption
+                :class="syncResultMeta(entry.status).color"
+              >
+                {{ entry.text }}
+              </q-item-label>
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-actions align="right">
+        <q-btn
+          flat
+          no-caps
+          label="Schließen"
+          v-close-popup
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup>
@@ -1037,6 +1252,355 @@ const syncAuto = ref(false)
 const syncAutoRunning = ref(false)       // stiller Lauf aktiv (Knopf-Ladezustand)
 const syncLogLine = ref('')              // Kurzzeile: letzter Lauf (Auto/Manuell)
 
+// Sync-Ergebnisdialog (manueller Lauf): pro Store Server-/Lokal-Zählstand
+// vorher → nachher + Status. Wird live während des Laufs befüllt.
+const showSyncResultDialog = ref(false)
+const syncResultEntries = ref([])
+
+const SYNC_RESULT_META = {
+  pending: {icon: 'mdi-clock-outline', color: 'text-grey-6'},
+  uploaded: {icon: 'mdi-cloud-upload', color: 'text-primary'},
+  downloaded: {icon: 'mdi-cloud-download', color: 'text-info'},
+  merged: {icon: 'mdi-swap-vertical', color: 'text-primary'},
+  unchanged: {icon: 'mdi-check', color: 'text-grey-6'},
+  waiting: {icon: 'mdi-alert', color: 'text-warning'},
+  error: {icon: 'mdi-alert-circle', color: 'text-negative'}
+}
+
+function syncResultMeta(status) {
+  return SYNC_RESULT_META[status] ?? SYNC_RESULT_META.pending
+}
+
+function formatSyncRevision(value) {
+  return value === null || value === undefined ? '–' : String(value)
+}
+
+function createSyncResultEntries() {
+  return SYNC_STORES.map(store => ({
+    key: store.key,
+    label: store.label,
+    status: 'pending',
+    serverBefore: null,
+    localBefore: null,
+    revisionAfter: null,
+    text: 'wird geprüft …'
+  }))
+}
+
+function setSyncResultEntry(storeKey, patch) {
+  const index = syncResultEntries.value.findIndex(
+    entry => entry.key === storeKey
+  )
+
+  if (index < 0) {
+    return
+  }
+
+  const next = syncResultEntries.value.slice()
+
+  next[index] = {...next[index], ...patch}
+  syncResultEntries.value = next
+}
+
+function syncCounterChanged(entry) {
+  return (
+    entry.revisionAfter !== null &&
+    entry.revisionAfter !== undefined &&
+    entry.revisionAfter !== entry.serverBefore
+  )
+}
+
+// Entscheidungs-Queue (manueller Lauf): alle offenen Bereiche werden
+// gesammelt und in EINEM Dialog entschieden. Danach laufen die
+// Entscheidungen nacheinander, ohne Full-Reload.
+const showDecisionQueueDialog = ref(false)
+const decisionQueue = ref([])
+const decisionQueueBusy = ref(false)
+const queueBackupWanted = ref(true)
+
+const decisionQueueOpenCount = computed(
+  () => decisionQueue.value.filter(item => item.status !== 'done').length
+)
+
+const decisionQueueHasChoice = computed(
+  () => decisionQueue.value.some(
+    item => item.choice && item.status !== 'done'
+  )
+)
+
+const syncResultSubtitle = computed(() => {
+  if (syncBusy.value) {
+    return 'Läuft …'
+  }
+
+  if (
+    showDecisionQueueDialog.value ||
+    decisionQueue.value.some(item => item.status !== 'done')
+  ) {
+    return 'Entscheidungen offen – Zählstand vorher → nachher'
+  }
+
+  return 'Fertig – Zählstand vorher → nachher'
+})
+
+/**
+ * "Erneut zusammenführen" ist nur sicher, wenn der Server-Zählstand
+ * noch dem Stand VOR dem unterbrochenen Push entspricht.
+ *
+ * @param {Object} pending Pending-Merge-Marker
+ * @param {Object} server Serverzeile
+ * @returns {boolean}
+ */
+function canRetryPendingMerge(pending, server) {
+  if (!pending || !server) {
+    return false
+  }
+
+  if (pending.phase === 'pushed') {
+    return false
+  }
+
+  return server.revision === pending.serverRevisionBefore
+}
+
+/**
+ * Auswahlmöglichkeiten eines Queue-Eintrags. Server-laden ist immer
+ * möglich; lokal-hochladen nur, wenn lokale Daten existieren.
+ *
+ * @param {Object} item Queue-Eintrag
+ * @returns {Array<{label: string, value: string}>}
+ */
+function decisionOptions(item) {
+  const options = []
+
+  if (item.serverDoc) {
+    options.push({label: 'Serverstand laden (ersetzt lokal)', value: 'server'})
+  }
+
+  if (item.localEntries > 0) {
+    options.push({label: 'Lokal behalten & hochladen', value: 'local'})
+  }
+
+  if (item.kind === 'pendingMerge' && item.canRetry) {
+    options.push({label: 'Erneut zusammenführen', value: 'retry'})
+  }
+
+  return options
+}
+
+/**
+ * Nach einer Fehlermeldung darf derselbe Eintrag erneut gewählt werden.
+ *
+ * @param {Object} item Queue-Eintrag
+ */
+function resetDecisionItem(item) {
+  if (item.status === 'error') {
+    item.status = 'open'
+    item.message = ''
+  }
+}
+
+/**
+ * Öffnet die Queue mit den im Lauf gesammelten offenen Bereichen.
+ *
+ * @param {Array<Object>} items Offene Bereiche aus applySyncResult
+ */
+function openDecisionQueue(items) {
+  decisionQueue.value = items.map(item => ({
+    ...item,
+    choice: null,
+    status: 'open',
+    message: ''
+  }))
+  queueBackupWanted.value = syncBackupAsk.value || inlineBackupWanted.value
+  showDecisionQueueDialog.value = true
+}
+
+/**
+ * Führt die gewählten Queue-Aktionen nacheinander aus. Bewusst EINE
+ * tabübergreifende Sperre für den ganzen Block; danach ein Hot-Reload
+ * aller lokal veränderten Stores statt eines Full-Reloads.
+ */
+async function applyDecisionQueue() {
+  if (decisionQueueBusy.value) return
+
+  const items = decisionQueue.value.filter(
+    item =>
+      item.choice &&
+      item.status !== 'done' &&
+      item.status !== 'busy'
+  )
+
+  if (!items.length) return
+
+  decisionQueueBusy.value = true
+  syncActivity.value = true
+
+  const revisedKeys = []
+  let backupFilename = null
+
+  try {
+    if (
+      queueBackupWanted.value &&
+      items.some(item => item.choice === 'server')
+    ) {
+      const backup = await downloadFullBackup({suffix: '-presync'})
+
+      backupFilename = backup.filename
+    }
+
+    await withSyncLock(async () => {
+      for (const item of items) {
+        item.status = 'busy'
+        item.message = 'läuft …'
+
+        try {
+          if (item.choice === 'server') {
+            await pullStore(item.storeKey, item.serverDoc, {
+              expectedLocalUpdatedAt: item.localUpdatedAt
+            })
+            pendingMergeStore.clear(item.storeKey)
+            revisedKeys.push(item.storeKey)
+
+            item.status = 'done'
+            item.message =
+              `Serverstand übernommen · Zählstand ${item.serverDoc.revision}`
+            setSyncResultEntry(item.storeKey, {
+              status: 'downloaded',
+              revisionAfter: item.serverDoc.revision,
+              text: item.message
+            })
+            upsertSyncLogEntry(makeSyncLogEntry(
+              {key: item.storeKey, label: item.storeLabel},
+              'down',
+              item.serverDoc.revision,
+              `runtergeladen · Zählstand ${item.serverDoc.revision}`
+            ))
+          } else if (item.choice === 'local') {
+            const revision = await pushStore(item.storeKey, {
+              expectedRevision: item.serverDoc?.revision ?? 0
+            })
+            pendingMergeStore.clear(item.storeKey)
+
+            item.status = 'done'
+            item.message = `hochgeladen · Zählstand ${revision}`
+            setSyncResultEntry(item.storeKey, {
+              status: 'uploaded',
+              revisionAfter: revision,
+              text: item.message
+            })
+            upsertSyncLogEntry(makeSyncLogEntry(
+              {key: item.storeKey, label: item.storeLabel},
+              'up',
+              revision,
+              `hochgeladen · Zählstand ${revision}`
+            ))
+          } else if (item.choice === 'retry') {
+            const mergeResult = await mergeAndPush(
+              item.storeKey,
+              item.serverDoc,
+              {expectedLocalUpdatedAt: item.localUpdatedAt}
+            )
+
+            if (mergeResult.localChanged) {
+              revisedKeys.push(item.storeKey)
+            }
+
+            item.status = 'done'
+            item.message = mergeResult.adopted
+              ? 'Inhalte identisch – nur Zählstand übernommen'
+              : `zusammengeführt & hochgeladen · Zählstand ` +
+                `${mergeResult.revision}`
+            setSyncResultEntry(item.storeKey, {
+              status: mergeResult.adopted ? 'unchanged' : 'merged',
+              revisionAfter: mergeResult.revision,
+              text: item.message
+            })
+            upsertSyncLogEntry(makeSyncLogEntry(
+              {key: item.storeKey, label: item.storeLabel},
+              mergeResult.adopted ? 'none' : 'both',
+              mergeResult.revision,
+              mergeResult.adopted
+                ? `Inhalte identisch · Zählstand ${mergeResult.revision}`
+                : `zusammengeführt & hochgeladen · Zählstand ` +
+                  `${mergeResult.revision}`
+            ))
+          }
+        } catch (error) {
+          console.error(
+            `[Sync] ${item.storeLabel} (Queue) fehlgeschlagen:`,
+            error
+          )
+
+          item.status = 'error'
+          item.message = error?.message ?? String(error)
+          setSyncResultEntry(item.storeKey, {
+            status: 'error',
+            text: `fehlgeschlagen: ${item.message}`
+          })
+          upsertSyncLogEntry(makeSyncLogEntry(
+            {key: item.storeKey, label: item.storeLabel},
+            'error',
+            null,
+            'fehlgeschlagen'
+          ))
+        }
+      }
+    })
+
+    // Einmaliger Hot-Reload statt Seiten-Reload.
+    if (revisedKeys.length) {
+      await reloadRevisedStores([...new Set(revisedKeys)])
+    }
+
+    await refreshSyncStatus()
+
+    const failed = decisionQueue.value.filter(
+      item => item.status === 'error'
+    ).length
+
+    syncLogLine.value =
+      `Manuell: ${new Date().toLocaleTimeString('de-DE')} – ` +
+      (failed
+        ? `${failed} Bereich(e) fehlgeschlagen`
+        : 'Entscheidungen ausgeführt')
+
+    if (failed) {
+      Notify.create({
+        group: 'sync-decision-queue',
+        type: 'warning',
+        message: `${failed} Bereich(e) konnten nicht angewendet werden`,
+        caption: 'Die übrigen Entscheidungen wurden ausgeführt.',
+        position: 'top',
+        timeout: 6000,
+      })
+      return
+    }
+
+    showDecisionQueueDialog.value = false
+
+    Notify.create({
+      type: 'positive',
+      message: 'Entscheidungen angewendet',
+      caption: backupFilename
+        ? `Vorheriges Backup: ${backupFilename}`
+        : 'Die betroffenen Bereiche wurden neu geladen.',
+      icon: 'done_all',
+      position: 'top',
+      timeout: 5000,
+    })
+  } catch (error) {
+    showSyncError(
+      'Entscheidungen konnten nicht angewendet werden',
+      error,
+      'Die offenen Sync-Entscheidungen wurden nicht vollständig ausgeführt.'
+    )
+  } finally {
+    decisionQueueBusy.value = false
+    syncActivity.value = false
+  }
+}
+
 // Protokoll-Kopf: Anzahl der Bereiche bzw. "noch leer".
 const syncLogCaption = computed(() => {
   const count = syncLogEntries.value.length
@@ -1078,6 +1642,15 @@ const pwaChecking = ref(false)
 // endregion
 
 // region FUNCTIONS
+
+/**
+ * Öffnet das Charakter-Profil. Das Menü wird vorher geschlossen,
+ * damit die Seite nicht unter dem offenen Settings-Menü startet.
+ */
+function openCharacterProfile() {
+  settingsMenuOpen.value = false
+  $router.push('/profile')
+}
 
 function handleAdminButton() {
   adminClickCount.value++
@@ -1779,11 +2352,12 @@ function handleAutoSyncMerged(result) {
  * je Bereich die sichere Aktion aus. Es gibt keinen Pfad, auf dem
  * Daten still überschrieben werden.
  *
- * Ablauf bewusst zweistufig:
+ * Ablauf bewusst dreistufig:
  * 1. BEWERTEN (nur lesen) – alle Bereiche werden eingeteilt.
- * 2. AUSFÜHREN – automatische Aktionen laufen sofort; Bereiche mit
- *    Erst-Sync/Konflikt öffnen ihren Dialog (mit Bereichsnamen im
- *    Text). Am Ende EINE Zusammenfassung statt vieler Meldungen.
+ * 2. AUSFÜHREN – automatische Aktionen laufen sofort; lokal
+ *    veränderte Stores werden direkt hot-reloaded.
+ * 3. ENTSCHEIDEN – alle offenen Bereiche landen in EINER Queue;
+ *    danach ein weiterer Hot-Reload. Kein Seiten-Reload nötig.
  */
 async function handleSyncRun() {
   if (syncBusy.value) return
@@ -1791,6 +2365,10 @@ async function handleSyncRun() {
   syncBusy.value = true
   syncActivity.value = true
   syncLogLine.value = 'Manuell: läuft …'
+
+  // Ergebnisdialog: live pro Bereich Server-/Lokal-Zählstand + Aktion.
+  syncResultEntries.value = createSyncResultEntries()
+  showSyncResultDialog.value = true
 
   try {
     const run = createSyncRun()
@@ -1812,6 +2390,11 @@ async function handleSyncRun() {
           })
           run.lines.push(`${store.label}: fehlgeschlagen`)
 
+          setSyncResultEntry(store.key, {
+            status: 'error',
+            text: `fehlgeschlagen: ${error?.message ?? String(error)}`
+          })
+
           upsertSyncLogEntry(makeSyncLogEntry(
             store,
             'error',
@@ -1822,7 +2405,18 @@ async function handleSyncRun() {
       }
     })
 
+    // Automatisch übernommene Stände sofort in die In-Memory-Stores
+    // spiegeln – statt die Seite neu zu laden.
+    if (run.revisedKeys.length) {
+      await reloadRevisedStores([...new Set(run.revisedKeys)])
+    }
+
     finishSyncRun(run)
+
+    // Alle offenen Bereiche in EINEM Dialog entscheiden.
+    if (run.manualItems.length) {
+      openDecisionQueue(run.manualItems)
+    }
   } catch (error) {
     showSyncError(
       'Synchronisierung fehlgeschlagen',
@@ -1847,8 +2441,10 @@ function createSyncRun() {
     lines: [],        // Klartext-Zeilen für die Zusammenfassung
     merged: [],       // Bereiche mit Dreier-Merge (für den Bericht)
     errors: [],       // Bereiche, die in diesem Lauf fehlgeschlagen sind
+    revisedKeys: [],  // lokal veränderte Stores (für den Hot-Reload)
+    manualItems: [],  // offene Bereiche für die Entscheidungs-Queue
     restartNeeded: false, // mind. ein Bereich hat lokal Daten geändert
-    manual: 0,        // Bereiche, die einen Dialog öffnen (warten auf Nutzer)
+    manual: 0,        // Bereiche, die eine Entscheidung brauchen
     any: false        // überhaupt etwas passiert?
   }
 }
@@ -1856,14 +2452,21 @@ function createSyncRun() {
 /**
  * Führt die Aktion EINES Bereichs aus und schreibt das Ergebnis in
  * den Lauf. Automatische Aktionen (push/pull/merge/uptodate) laufen
- * sofort; bootstrap/conflict öffnen den jeweiligen Dialog und der
- * Bereich wird nur gezählt (der Dialog übernimmt den Rest).
+ * sofort; bootstrap/conflict/pendingMerge werden für die gemeinsame
+ * Entscheidungs-Queue gesammelt und nur gezählt.
  *
  * @param {Object} run Lauf-Objekt aus createSyncRun
  * @param {{key: string, label: string}} store Sync-Eintrag
  * @param {Object} result Ergebnis aus evaluateSync
  */
 async function applySyncResult(run, store, result) {
+  setSyncResultEntry(store.key, {
+    serverBefore: result.server?.revision ?? null,
+    localBefore: result.localEntries ?? null,
+    status: 'pending',
+    text: 'wird verarbeitet …'
+  })
+
   switch (result.action) {
     case 'uptodate': {
       const revision = result.revision ?? null
@@ -1882,6 +2485,13 @@ async function applySyncResult(run, store, result) {
           ? 'noch nichts vorhanden'
           : `aktuell · Zählstand ${revision}`
       ))
+      setSyncResultEntry(store.key, {
+        status: 'unchanged',
+        revisionAfter: revision,
+        text: revision === null
+          ? 'nichts vorhanden'
+          : 'aktuell – nichts zu tun'
+      })
       break
     }
 
@@ -1898,6 +2508,11 @@ async function applySyncResult(run, store, result) {
         revision,
         `hochgeladen · Zählstand ${revision}`
       ))
+      setSyncResultEntry(store.key, {
+        status: 'uploaded',
+        revisionAfter: revision,
+        text: `hochgeladen · Zählstand ${revision}`
+      })
       break
     }
 
@@ -1910,6 +2525,7 @@ async function applySyncResult(run, store, result) {
 
       run.any = true
       run.restartNeeded = true
+      run.revisedKeys.push(store.key)
       run.lines.push(`${store.label}: Serverstand übernommen`)
       upsertSyncLogEntry(makeSyncLogEntry(
         store,
@@ -1917,6 +2533,11 @@ async function applySyncResult(run, store, result) {
         revision,
         `runtergeladen · Zählstand ${revision}`
       ))
+      setSyncResultEntry(store.key, {
+        status: 'downloaded',
+        revisionAfter: revision,
+        text: `runtergeladen · Zählstand ${revision}`
+      })
       break
     }
 
@@ -1932,6 +2553,7 @@ async function applySyncResult(run, store, result) {
 
       if (mergeResult.localChanged) {
         run.restartNeeded = true
+        run.revisedKeys.push(store.key)
       }
 
       run.lines.push(
@@ -1949,63 +2571,89 @@ async function applySyncResult(run, store, result) {
           : `zusammengeführt & hochgeladen · Zählstand ` +
             `${mergeResult.revision}`
       ))
+      setSyncResultEntry(store.key, {
+        status: mergeResult.adopted ? 'unchanged' : 'merged',
+        revisionAfter: mergeResult.revision,
+        text: mergeResult.adopted
+          ? 'Inhalte identisch – nur Zählstand übernommen'
+          : `zusammengeführt & hochgeladen · Zählstand ` +
+            `${mergeResult.revision}`
+      })
       break
     }
 
     case 'pendingMerge':
       run.any = true
       run.manual++
-
-      pendingMergeContext.value = {
+      run.manualItems.push({
         storeKey: store.key,
         storeLabel: store.label,
+        kind: 'pendingMerge',
         serverDoc: result.server,
         pendingMerge: result.pendingMerge,
-        localEntries: result.localEntries ?? 0
-      }
-      showPendingMergeDialog.value = true
+        localEntries: result.localEntries ?? 0,
+        localUpdatedAt: result.localUpdatedAt ?? null,
+        canRetry: canRetryPendingMerge(result.pendingMerge, result.server),
+        hint: 'Der letzte Merge wurde unterbrochen.'
+      })
       upsertSyncLogEntry(makeSyncLogEntry(
         store,
         'attention',
         result.server?.revision ?? null,
         'Merge unterbrochen – bitte manuell prüfen'
       ))
+      setSyncResultEntry(store.key, {
+        status: 'waiting',
+        text: 'Merge unterbrochen – Entscheidung nötig'
+      })
       break
 
     case 'bootstrap':
       run.any = true
       run.manual++
-
-      bootstrapContext.value = {
+      run.manualItems.push({
         storeKey: store.key,
         storeLabel: store.label,
+        kind: 'bootstrap',
         serverDoc: result.server,
-        localEntries: result.localEntries,
-        serverTime: new Date(result.server.updated_at).toLocaleString('de-DE'),
-        serverDevice: result.server.device_id
-          ? result.server.device_id.slice(0, 8)
-          : 'unbekannt',
-      }
-      showBootstrapDialog.value = true
+        localEntries: result.localEntries ?? 0,
+        localUpdatedAt: result.localUpdatedAt ?? null,
+        hint: 'Beide Seiten haben Daten, aber es gibt noch keine gemeinsame Basis.'
+      })
       upsertSyncLogEntry(makeSyncLogEntry(
         store,
         'attention',
         result.server.revision,
         'wartet auf Entscheidung'
       ))
+      setSyncResultEntry(store.key, {
+        status: 'waiting',
+        text: 'Erst-Sync – Entscheidung nötig'
+      })
       break
 
     case 'conflict':
       run.any = true
       run.manual++
-
-      openConflictDialog(result.server, store)
+      run.manualItems.push({
+        storeKey: store.key,
+        storeLabel: store.label,
+        kind: 'conflict',
+        serverDoc: result.server,
+        localEntries: result.localEntries ?? 0,
+        localUpdatedAt: result.localUpdatedAt ?? null,
+        hint: 'Server-Zählstand kleiner oder ohne Basis – Überschreiben ist eine bewusste Entscheidung.'
+      })
       upsertSyncLogEntry(makeSyncLogEntry(
         store,
         'attention',
         result.server?.revision ?? null,
         'wartet auf Entscheidung'
       ))
+      setSyncResultEntry(store.key, {
+        status: 'waiting',
+        text: 'Konflikt – Entscheidung nötig'
+      })
       break
   }
 }
@@ -2020,6 +2668,19 @@ async function applySyncResult(run, store, result) {
  */
 function finishSyncRun(run) {
   const time = new Date().toLocaleTimeString('de-DE')
+
+  // Bereiche, die nach einem offenen Dialog nicht mehr geprüft wurden,
+  // klar als "nicht geprüft" markieren (kein stiller pending-Zustand).
+  syncResultEntries.value = syncResultEntries.value.map(entry => {
+    if (entry.status !== 'pending') {
+      return entry
+    }
+
+    return {
+      ...entry,
+      text: 'nicht geprüft – bitte erneut synchronisieren'
+    }
+  })
 
   // Live-Zeile: was ist in diesem manuellen Lauf passiert?
   if (run.errors.length > 0) {
@@ -2060,25 +2721,17 @@ function finishSyncRun(run) {
   // bei mehreren Bereichen aber soll der Nutzer sehen, dass alle
   // geprüft wurden.
   if (run.merged.length > 0) {
-    showMergeDoneDialog(run.merged, run.restartNeeded)
+    showMergeDoneDialog(run.merged)
     return
   }
 
   if (!run.any) return
 
-  const caption = run.lines.join(' • ')
+  // Der Ergebnisdialog zeigt jede Zeile bereits an – keine doppelte
+  // Meldung zusätzlich.
+  if (showSyncResultDialog.value) return
 
-  if (run.restartNeeded) {
-    Dialog.create({
-      title: 'Synchronisiert',
-      message: `${caption}. Die App wird neu gestartet.`,
-      ok: {label: 'Neu starten'},
-      persistent: true,
-    }).onOk(() => {
-      $router.go(0)
-    })
-    return
-  }
+  const caption = run.lines.join(' • ')
 
   Notify.create({
     type: 'positive',
@@ -2177,6 +2830,11 @@ async function performServerReplace(storeKey, serverDoc, withBackup) {
         serverDoc.revision,
         `runtergeladen · Zählstand ${serverDoc.revision}`
       ))
+      setSyncResultEntry(storeKey, {
+        status: 'downloaded',
+        revisionAfter: serverDoc.revision,
+        text: `runtergeladen · Zählstand ${serverDoc.revision}`
+      })
     }
 
     syncLogLine.value =
@@ -2185,18 +2843,18 @@ async function performServerReplace(storeKey, serverDoc, withBackup) {
     showBootstrapDialog.value = false
     showConflictDialog.value = false
 
-    Dialog.create({
-      title: 'Serverstand übernommen',
-      message:
-        (filename
-          ? `Der Serverstand wurde geladen. ` +
-            `Dein vorheriger Stand: ${filename}. `
-          : 'Der Serverstand wurde geladen (ohne Backup, wie gewählt). ') +
-        'Die App wird neu gestartet.',
-      ok: {label: 'Neu starten'},
-      persistent: true,
-    }).onOk(() => {
-      $router.go(0)
+    // Kein Full-Reload: den betroffenen Store direkt nachladen.
+    await reloadRevisedStores([storeKey])
+
+    Notify.create({
+      type: 'positive',
+      message: 'Serverstand übernommen',
+      caption: filename
+        ? `Dein vorheriger Stand: ${filename}`
+        : 'Der Bereich wurde neu geladen.',
+      icon: 'cloud_download',
+      position: 'top',
+      timeout: 5000,
     })
   } catch (error) {
     showSyncError(
@@ -2246,6 +2904,11 @@ async function applyBootstrapLocal() {
         revision,
         `hochgeladen · Zählstand ${revision}`
       ))
+      setSyncResultEntry(storeKey, {
+        status: 'uploaded',
+        revisionAfter: revision,
+        text: `hochgeladen · Zählstand ${revision}`
+      })
     }
 
     syncLogLine.value =
@@ -2308,10 +2971,15 @@ async function pendingMergeKeepLocal() {
 
   try {
     await withSyncLock(async () => {
-      await pushStore(ctx.storeKey, {
+      const revision = await pushStore(ctx.storeKey, {
         expectedRevision: ctx.serverDoc?.revision ?? 0
       })
       pendingMergeStore.clear(ctx.storeKey)
+      setSyncResultEntry(ctx.storeKey, {
+        status: 'uploaded',
+        revisionAfter: revision,
+        text: `hochgeladen · Zählstand ${revision}`
+      })
     })
 
     showPendingMergeDialog.value = false
@@ -2358,7 +3026,15 @@ async function pendingMergeRetry() {
 
   try {
     await withSyncLock(async () => {
-      await mergeAndPush(ctx.storeKey, ctx.serverDoc)
+      const mergeResult = await mergeAndPush(ctx.storeKey, ctx.serverDoc)
+      setSyncResultEntry(ctx.storeKey, {
+        status: mergeResult.adopted ? 'unchanged' : 'merged',
+        revisionAfter: mergeResult.revision,
+        text: mergeResult.adopted
+          ? 'Inhalte identisch – nur Zählstand übernommen'
+          : `zusammengeführt & hochgeladen · Zählstand ` +
+            `${mergeResult.revision}`
+      })
     })
 
     showPendingMergeDialog.value = false
@@ -2383,24 +3059,6 @@ async function pendingMergeRetry() {
     syncActivity.value = false
     pendingMergeBusy.value = false
   }
-}
-
-/**
- * Fallback-Konflikt (V0.5): greift nur noch, wenn es keine
- * Vergleichsbasis gibt (Upgrade-Fall) oder der Server-Zählstand
- * zurückgesetzt wurde. "Serverstand laden" ist der bewusste
- * Ausweg – sie geht über requestServerReplace (Backup-Wahl).
- *
- * V0.5.1: der aufrufende Bereich wird mitgegeben, damit der Dialog
- * benennen kann, für welchen Bereich er gilt.
- *
- * @param {Object|null} server Aktuelle Serverzeile
- * @param {{key: string, label: string}} [store] Sync-Eintrag
- */
-function openConflictDialog(server, store = null) {
-  conflictServer.value = server
-  conflictContext.value = store
-  showConflictDialog.value = true
 }
 
 /**
@@ -2470,29 +3128,19 @@ function buildMergeLines(report) {
  *
  * @param {Array<{store: Object, mergeResult: Object}>} merges
  *   Bereiche mit Dreier-Merge
- * @param {boolean} restartNeeded mind. ein Bereich hat lokal geändert
  */
-function showMergeDoneDialog(merges, restartNeeded) {
+function showMergeDoneDialog(merges) {
   const blocks = merges.map(({store, mergeResult}) => {
     const lines = buildMergeLines(mergeResult.report)
 
     return `${store.label}: ${lines.join(' • ')}`
   })
 
-  const tail = restartNeeded
-    ? 'Die App wird neu gestartet.'
-    : 'Kein Neustart nötig.'
-
   Dialog.create({
     title: 'Zusammengeführt',
     message: `${blocks.join('\n')} – beide Geräte zeigen jetzt ` +
-      `denselben Stand. ${tail}`,
-    ok: {label: restartNeeded ? 'Neu starten' : 'Schließen'},
-    persistent: restartNeeded,
-  }).onOk(() => {
-    if (restartNeeded) {
-      $router.go(0)
-    }
+      'denselben Stand. Die Bereiche wurden neu geladen.',
+    ok: {label: 'Schließen'},
   })
 }
 
@@ -2556,6 +3204,13 @@ onUnmounted(() => {
 .layout-settings__header {
   padding-top: 8px;
   padding-bottom: 4px;
+}
+
+/* Dünne Toolbar-Zeile über "Layout & Erscheinungsbild" */
+.layout-settings__profile-button {
+  min-height: 40px;
+  padding: 0 16px;
+  font-weight: 500;
 }
 
 /* V0.7: Sync-Protokoll – eine kompakte Zeile je Bereich */

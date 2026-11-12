@@ -1,0 +1,340 @@
+@import '@vue-flow/core/dist/style.css';
+@import '@vue-flow/core/dist/theme-default.css';
+
+/*
+ * Verbindungspunkte (Handles)
+ *
+ * Etwas größer als der Vue-Flow-Standard (6 px), damit sie sichtbar und
+ * per Maus/Touch gut greifbar sind. Die Trefferfläche wird zusätzlich per
+ * Pseudo-Element vergrößert – das ändert die Optik nicht, nur das Ziel.
+ */
+.skill-tree .vue-flow__handle {
+  width: 12px;
+  height: 12px;
+  min-width: 12px;
+  min-height: 12px;
+
+  border: 2px solid #fff;
+  background: var(--skill-node-frame-color, #7c3aed);
+
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.skill-tree .vue-flow__handle::after {
+  content: '';
+
+  position: absolute;
+  inset: -6px;
+
+  border-radius: 50%;
+}
+
+/*
+ * DARK MODE: Skill- und Header-Nodes
+ *
+ * Dunkler, leicht violetter Hintergrund (nicht komplett schwarz, damit
+ * sich die Nodes vom Seitenhintergrund abheben) und helle Schrift.
+ *
+ * Das Mastered-Design ist bewusst ausgenommen: Es behält seinen hellen
+ * Untergrund und die Gold-Emblem-Schicht, damit der Gold-Look in beiden
+ * Modi exakt gleich bleibt.
+ */
+body.body--dark .skill-node:not(.skill-node--mastered) {
+  --skill-node-background: linear-gradient(
+    135deg,
+    #262330 0%,
+    #201d28 50%,
+    #262330 100%
+  );
+  --skill-node-inner-border: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --skill-node-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+
+  color: #e9e6f2;
+}
+
+body.body--dark .skill-node:not(.skill-node--mastered) .skill-node__mastery-bar {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+body.body--dark .skill-node:not(.skill-node--mastered) .skill-node__image {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+body.body--dark .skill-node:not(.skill-node--mastered) .skill-node__title--pill {
+  border-color: color-mix(
+    in srgb,
+    var(--skill-node-frame-color) 55%,
+    #2b2836
+  );
+  background: color-mix(
+    in srgb,
+    var(--skill-node-frame-color) 18%,
+    #1f1d27
+  );
+  color: #f2f0ff;
+}
+
+body.body--dark .skill-header-node {
+  --skill-node-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+
+  background: #24212c;
+  color: #e9e6f2;
+}
+
+/*
+ * Während Pan/Zoom werden alle Endlos-Effekte der Nodes angehalten.
+ * Das betrifft bewusst nur Animationszeit, nicht das Design: Nach dem
+ * Loslassen läuft alles exakt dort weiter, wo es aufgehört hat.
+ *
+ * Grund: Filter- und Box-Shadow-Animationen müssen sonst jeden Frame neu
+ * gerastert werden – zusammen mit dem Viewport-Transform reicht das
+ * Compositing-Budget nicht mehr.
+ */
+.is-vueflow-interacting {
+  .skill-orb,
+  .skill-orb *,
+  .skill-node__mastery-bar--shine .skill-node__mastery-bar-progress::after,
+  .skill-node--mastered,
+  .skill-node--mastered::after,
+  .skill-header-node--mastered {
+    animation-play-state: paused !important;
+  }
+
+  /*
+   * Der Filter-Glow der Orbs (drop-shadow) bleibt auch im pausierten
+   * Zustand eine eigene Raster-Ebene und ist beim Pan/Zoom der größte
+   * Einzelposten. Während der Bewegung wird er deshalb entfernt.
+   *
+   * Stattdessen bekommen Gem und Crystal einen statischen, günstigen
+   * Box-Shadow-Glow direkt auf der sichtbaren Form (nicht auf dem
+   * transparenten Orb-Button – das erzeugte den abgesetzten Halo).
+   * Die Orb-Animationen sind währenddessen pausiert.
+   */
+  .skill-orb,
+  .skill-orb * {
+    filter: none !important;
+    text-shadow: none !important;
+  }
+
+  /*
+   * Sanfter, statischer Glow während der Bewegung – exakt im Orb-Zentrum.
+   *
+   * Bewusst kein Box-Shadow (das erzeugt je nach Form einen abgesetzten
+   * Halo/Ring) und kein Filter (Rasterkosten). Ein radialer Verlauf ist
+   * günstig, mittig und ohne Kante.
+   */
+  .skill-orb--gem::before,
+  .skill-orb--crystal::before {
+    content: '';
+
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 0;
+
+    width: 30px;
+    height: 30px;
+
+    transform: translate(-50%, -50%);
+
+    border-radius: 50%;
+
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--skill-node-rarity-color) 55%, transparent) 0%,
+      color-mix(in srgb, var(--skill-node-rarity-color) 25%, transparent) 35%,
+      transparent 70%
+    );
+
+    pointer-events: none;
+  }
+
+  /*
+   * Der Stern-Glow ist mit 1vw (~16 px bei 1600 px Breite) pro Stern sehr
+   * teuer. Während der Bewegung wird er verkleinert, die Sterne bleiben
+   * aber sichtbar.
+   */
+  .stars {
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.9) !important;
+  }
+}
+
+/*
+ * MEHRFACHAUSWAHL
+ * Ring am Node-Wrapper statt am .skill-node: dessen opacity/filter
+ * (locked/available) würde den Ring sonst mit ausgrauen.
+ */
+.skill-tree .vue-flow__node.selected,
+.skill-tree .vue-flow__node.detail-selected {
+  outline: 2px solid var(--q-primary, #7c3aed);
+  outline-offset: 4px;
+  border-radius: 18px;
+}
+
+/*
+ * Das automatische Rechteck um alle markierten Nodes bleibt unsichtbar –
+ * die einzelnen Ringe reichen. Die Drag-Fläche bleibt erhalten.
+ */
+.skill-tree .vue-flow__nodesselection-rect {
+  background: transparent;
+  border: 0;
+}
+
+/* Auswahlbox beim Aufziehen */
+.skill-tree .vue-flow__selection {
+  background: rgba(124, 58, 237, 0.08);
+  border: 1px dashed rgba(124, 58, 237, 0.8);
+  border-radius: 6px;
+}
+
+/* Einheitliche Node-Größe (z. B. Strength): Breite/Höhe des Root-Nodes. */
+.skill-tree--fixed-node-size .vue-flow__node .skill-node {
+  box-sizing: border-box;
+
+  width: var(--skill-node-uniform-width, 160px);
+  height: var(--skill-node-uniform-height, 148px);
+
+  padding: 10px 12px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/*
+ * Etwas kompaktere Abstände, damit zwei Titelzeilen in die feste Höhe
+ * des Root-Nodes passen.
+ */
+.skill-tree--fixed-node-size .skill-node__icon {
+  margin-bottom: 4px;
+  font-size: 28px;
+}
+
+/* Titel darf höchstens zwei Zeilen belegen; der Rest wird abgeschnitten. */
+.skill-tree--fixed-node-size .skill-node__title:not(.skill-node__title--pill):not(.skill-node__title--sizer) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+
+  flex: 0 0 auto;
+
+  max-width: 100%;
+  max-height: 2.5em;
+
+  overflow: hidden;
+  overflow-wrap: anywhere;
+
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+/* Auswahlmodus: Fadenkreuz signalisiert „Box aufziehen“. */
+.skill-tree--selection-mode .vue-flow__pane {
+  cursor: crosshair;
+}
+
+/* Im View-Modus sind Nodes weder draggbar noch selektierbar. */
+.skill-tree .vue-flow__node:not(.selectable) {
+  cursor: default;
+}
+
+/* Leertaste gedrückt: Panning-Cursor. */
+.skill-tree--selection-mode.skill-tree--space-panning .vue-flow__pane {
+  cursor: grab;
+}
+
+.skill-tree--selection-mode.skill-tree--space-panning .vue-flow__pane.dragging {
+  cursor: grabbing;
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * HERVORHEBUNG (Filtermenü)
+ * Wrapper-Klasse + CSS-Variablen kommen aus flowNodes(); die
+ * Variablen werden pro Node inline gesetzt (heat 0..1).
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree .vue-flow__node.skill-heat .skill-node {
+  transition: opacity 0.25s ease,
+  filter 0.25s ease,
+  box-shadow 0.25s ease;
+}
+
+/* Leuchten: warmer Glow, Intensität nach Heat. */
+.skill-tree .vue-flow__node.skill-heat--glow .skill-node {
+  box-shadow: 0 0 var(--skill-heat-glow, 8px) var(--skill-heat-color, transparent),
+  var(--skill-node-glow),
+  var(--skill-node-shadow) !important;
+}
+
+/* Abblenden: wenig genutzt = blasser/entsättigt, viel genutzt = klar. */
+.skill-tree .vue-flow__node.skill-heat--fade .skill-node {
+  opacity: calc(0.3 + (var(--skill-heat, 0) * 0.7)) !important;
+  filter: grayscale(calc(1 - var(--skill-heat, 0)))
+  brightness(calc(0.72 + (var(--skill-heat, 0) * 0.45))) !important;
+}
+
+/* Hover/Auswahl bleibt lesbar, ohne die Heat-Wertung zu ändern. */
+.skill-tree .vue-flow__node.skill-heat--fade .skill-node:hover,
+.skill-tree .vue-flow__node.skill-heat--fade .skill-node.skill-node--detail-selected {
+  opacity: 1 !important;
+  filter: grayscale(0.15) brightness(1.05) !important;
+}
+
+/* Rahmen: farbiger Ring + dezenter Glow. */
+.skill-tree .vue-flow__node.skill-heat--ring .skill-node {
+  box-shadow: inset 0 0 0 2px var(--skill-heat-color-strong, transparent),
+  0 0 calc(var(--skill-heat-glow, 8px) / 2) var(--skill-heat-color, transparent),
+  var(--skill-node-glow),
+  var(--skill-node-shadow) !important;
+}
+
+/* FILTERMENÜ */
+.skill-tree-filter-menu {
+  border-radius: 12px;
+}
+
+.skill-tree-filter-menu__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  width: 300px;
+  padding: 14px;
+}
+
+.skill-tree-filter-menu__section-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.skill-tree-filter-menu__select .q-field__control {
+  border-radius: 8px;
+}
+
+.skill-tree-filter-menu__range {
+  border-radius: 8px;
+}
+
+.skill-tree-filter-menu__hint {
+  font-size: 11px;
+  line-height: 1.35;
+  opacity: 0.65;
+}
+
+.skill-tree-filter-menu__toggle {
+  margin-top: 2px;
+}
+
+.skill-tree-filter-menu__hint--warn {
+  color: var(--q-warning);
+  opacity: 1;
+}
+
+.skill-tree-filter-menu__apply {
+  margin-top: 2px;
+  border-radius: 8px;
+}

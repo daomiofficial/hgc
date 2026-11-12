@@ -7,8 +7,9 @@ export const ourProjectsData = [
     img: '../hgc_logo_cut.png',
     textColor: 'linear-gradient(0deg, #048, #0FF);',
     borderColor: '#0DA;',
-    headerInfo: 'All lifestyle tools listed here store their data only in your browser cache. ' +
-      'Clearing your browser data can delete them. You can create a full backup in the settings.',
+    headerInfo: 'Most tools store their data locally in your browser. ' +
+      'Challenges & Friends use your HGC cloud account. Clearing browser data ' +
+      'can delete local data; a full backup is available in settings.',
     content: [
       {
         title: 'The Real Life Game (Task Manager)',
@@ -24,11 +25,6 @@ export const ourProjectsData = [
         title: 'Video Library',
         description: 'Your mobile video library - everything in one place!',
         link: '/video-library'
-      },
-      {
-        title: 'Music',
-        description: 'Play your local music with covers and a queue!',
-        link: '/music'
       },
       {
         title: 'Statistics',
@@ -51,6 +47,12 @@ export const ourProjectsData = [
         title: 'Sources',
         description: 'Collect and manage your own sources!',
         link: '/knowledge/sources',
+        demo: true
+      },
+      {
+        title: 'Challenges',
+        description: 'Challenge your friends and grow together!',
+        link: '/challenges',
         demo: true
       },
     ]
@@ -147,9 +149,10 @@ export const ourProjectsDataDE = [
     img: '../hgc_logo_cut.png',
     textColor: 'linear-gradient(0deg, #048, #0FF);',
     borderColor: '#0DA;',
-    headerInfo: 'Alle hier aufgeführten Lifestyle-Tools speichern ihre Daten nur lokal im Browser-Cache. ' +
-      'Beim Löschen der Browserdaten können diese verloren gehen. ' +
-      'Ein Vollbackup lässt sich in den Einstellungen vornehmen.',
+    headerInfo: 'Die meisten Tools speichern ihre Daten lokal im Browser. ' +
+      'Herausforderungen & Freunde nutzen dein HGC-Cloud-Konto. Beim Löschen ' +
+      'der Browserdaten können lokale Daten verloren gehen; ein Vollbackup ' +
+      'gibt es in den Einstellungen.',
     content: [
       {
         title: 'The Real Life Game (Task Manager)',
@@ -165,11 +168,6 @@ export const ourProjectsDataDE = [
         title: 'Video Bibliothek',
         description: 'Deine mobile Video Bibliothek - Alles an einem Ort!',
         link: '/video-library'
-      },
-      {
-        title: 'Musik',
-        description: 'Spiele deine lokale Musik mit Covern und Queue!',
-        link: '/music'
       },
       {
         title: 'Statistics',
@@ -192,6 +190,12 @@ export const ourProjectsDataDE = [
         title: 'Sources',
         description: 'Sammle und verwalte deine eigenen Quellen!',
         link: '/knowledge/sources',
+        demo: true
+      },
+      {
+        title: 'Herausforderungen',
+        description: 'Fordere deine Freunde heraus und wachse gemeinsam!',
+        link: '/challenges',
         demo: true
       },
     ]

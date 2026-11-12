@@ -145,6 +145,14 @@ const SYNC_STORES = [
     key: STORAGE_KEYS.skilltreeSettings,
     label: 'Skilltree-Einstellungen',
     omitField: null
+  },
+  {
+    // Charakter-Profil (Demo 0.1): Profilkopf + Werte + Anzeigefelder.
+    // Werte und Felder tragen IDs, damit der Dreier-Merge Einträge paaren
+    // kann; der Profilkopf wird als Objekt je Schlüssel zusammengeführt.
+    key: STORAGE_KEYS.characterProfile,
+    label: 'Charakter-Profil',
+    omitField: null
   }
 ]
 
@@ -723,6 +731,7 @@ async function evaluateSync(storeKey = SYNC_STORE) {
       action: 'pendingMerge',
       server,
       localEntries,
+      localUpdatedAt,
       pendingMerge
     }
   }
@@ -730,10 +739,10 @@ async function evaluateSync(storeKey = SYNC_STORE) {
   // Serverfach noch komplett leer
   if (server === null) {
     if (localEntries > 0) {
-      return {action: 'push', localEntries}
+      return {action: 'push', localEntries, localUpdatedAt}
     }
 
-    return {action: 'uptodate', revision: null}
+    return {action: 'uptodate', revision: null, localEntries}
   }
 
   // Noch nie synchronisiert (allererster Sync nach dem Login).
@@ -751,14 +760,14 @@ async function evaluateSync(storeKey = SYNC_STORE) {
       return {action: 'pull', server, localEntries, localUpdatedAt}
     }
 
-    return {action: 'bootstrap', server, localEntries}
+    return {action: 'bootstrap', server, localEntries, localUpdatedAt}
   }
 
   if (server.revision < lastSyncedRevision) {
     // Server-Zählstand KLEINER als unser letzter – wurde das Fach
     // zurückgesetzt (z.B. manuell in der DB)? Sicherster Weg:
     // der Nutzer entscheidet per Konfliktdialog.
-    return {action: 'conflict', server, localEntries}
+    return {action: 'conflict', server, localEntries, localUpdatedAt}
   }
 
   // --- V0.5: Inhalt gegen die Basis vergleichen (immun gegen ---
@@ -766,7 +775,12 @@ async function evaluateSync(storeKey = SYNC_STORE) {
   if (base !== null) {
     if (server.revision === lastSyncedRevision) {
       if (deepEqual(comparableLocal, base)) {
-        return {action: 'uptodate', server, revision: server.revision}
+        return {
+          action: 'uptodate',
+          server,
+          revision: server.revision,
+          localEntries
+        }
       }
 
       // Lokal leer, Basis nicht-leer → eher korrupt/geleert als ein
@@ -778,7 +792,7 @@ async function evaluateSync(storeKey = SYNC_STORE) {
         return {action: 'conflict', server, localEntries, localUpdatedAt}
       }
 
-      return {action: 'push', server, localEntries}
+      return {action: 'push', server, localEntries, localUpdatedAt}
     }
 
     // Server voraus
@@ -804,7 +818,7 @@ async function evaluateSync(storeKey = SYNC_STORE) {
 
   if (server.revision > lastSyncedRevision) {
     if (localChanged) {
-      return {action: 'conflict', server, localEntries}
+      return {action: 'conflict', server, localEntries, localUpdatedAt}
     }
 
     return {action: 'pull', server, localEntries, localUpdatedAt}
@@ -818,10 +832,15 @@ async function evaluateSync(storeKey = SYNC_STORE) {
       return {action: 'conflict', server, localEntries, localUpdatedAt}
     }
 
-    return {action: 'push', server, localEntries}
+    return {action: 'push', server, localEntries, localUpdatedAt}
   }
 
-  return {action: 'uptodate', server, revision: server.revision}
+  return {
+    action: 'uptodate',
+    server,
+    revision: server.revision,
+    localEntries
+  }
 }
 
 /**

@@ -376,6 +376,12 @@ onMounted(async () => {
 <style scoped lang="scss">
 .audio-player-footer {
   pointer-events: none;
+  z-index: 3500;
+}
+
+/* Über dem Video-Fullscreen: Platz für dessen Bottom-Controls lassen. */
+body.video-fullscreen .audio-player-footer {
+  bottom: 88px;
 }
 
 .audio-player-footer :deep(.q-card) {

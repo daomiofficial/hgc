@@ -22,6 +22,7 @@ Die Reihenfolge steht hier – **nicht** nach alphabetischer Sortierung gehen
 | 01 | `20261102_friends_phase1.sql` | `friendships`, RLS, Freundes-RPCs | ✅ 02.11.2026 |
 | 02 | `20261102_challenges_phase2.sql` | `challenges`, Teilnehmer, Einträge, RLS, Challenge-RPCs | ✅ 02.11.2026 |
 | 03 | `20261103_challenges_realtime.sql` | Realtime-Publication + `replica identity full` | ⏳ ausführen |
+| 04 | `20261104_challenge_types.sql` | Typen: quantity/best/checkin, Modus/Regel/Metrik, Check-in period_key | ⏳ ausführen |
 
 ## Regeln
 
@@ -45,5 +46,6 @@ In dieser Reihenfolge ausführen:
 2. `20261102_friends_phase1.sql`
 3. `20261102_challenges_phase2.sql`
 4. `20261103_challenges_realtime.sql`
+5. `20261104_challenge_types.sql`
 
 Danach sind Auth-Trigger, Profile, Freundschaften, Challenges und Realtime vollständig.

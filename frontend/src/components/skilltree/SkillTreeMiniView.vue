@@ -1,0 +1,283 @@
+<template>
+  <div
+    class="skill-tree skill-tree--fixed-node-size skill-tree-mini"
+    :class="`skill-tree--${designId}`"
+  >
+    <VueFlow
+      v-if="flowNodes.length"
+      :key="treeId"
+      :nodes="flowNodes"
+      :edges="flowEdges"
+      :node-types="nodeTypes"
+      :edge-types="edgeTypes"
+      fit-view-on-init
+      :min-zoom="0.05"
+      :max-zoom="4"
+      :nodes-draggable="false"
+      :nodes-connectable="false"
+      :elements-selectable="false"
+      :zoom-on-double-click="false"
+      :pan-on-drag="true"
+      :prevent-scrolling="true"
+      class="skill-tree-mini__flow"
+    />
+
+    <div
+      v-else
+      class="skill-tree-mini__empty"
+    >
+      Kein Skilltree ausgewählt.
+    </div>
+  </div>
+</template>
+
+<script setup>
+import {computed, h, markRaw} from 'vue'
+import {useQuasar} from 'quasar'
+import {VueFlow} from '@vue-flow/core'
+
+import SkillNode from '@/components/skilltree/SkillNode.vue'
+import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
+import SkillExternalLinkNode from '@/components/skilltree/SkillExternalLinkNode.vue'
+import SkillEdge from '@/components/skilltree/SkillEdge.vue'
+import '@/css/skilltree-flow.css'
+import '@/css/skilltree-node-designs.css'
+import {seedSkillTrees, skillTreeDesigns} from '@/data/skilltree/catalog'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
+
+const props = defineProps({
+  // ID des Trees, der in dieser Spalte angezeigt wird.
+  treeId: {
+    type: String,
+    default: ''
+  }
+})
+
+const $q = useQuasar()
+const skillTreeStore = useSkillTreeStore()
+const skillTreeSettingsStore = useSkillTreeSettingsStore()
+
+const designId = computed(() =>
+  skillTreeDesigns[skillTreeSettingsStore.design]
+    ? skillTreeSettingsStore.design
+    : 'arcane'
+)
+
+// Gespeicherter Stand hat Vorrang; Seeds dienen als Fallback für Trees,
+// die noch nie auf der normalen Skilltree-Seite geöffnet wurden.
+const savedTree = computed(
+  () => (props.treeId ? skillTreeStore.getSkillTree(props.treeId) : null)
+)
+const seedTree = computed(() => seedSkillTrees[props.treeId] ?? null)
+
+const SUPPORTED_NODE_TYPES = new Set(['skill', 'header', 'externalLink'])
+
+const rawNodes = computed(() => {
+  if (savedTree.value?.nodes?.length) {
+    return savedTree.value.nodes
+  }
+
+  if (!seedTree.value) {
+    return []
+  }
+
+  return (seedTree.value.skills ?? []).map(skill => ({
+    id: skill.id,
+    type: skill.type === 'header'
+      ? 'header'
+      : (skill.type === 'externalLink' ? 'externalLink' : 'skill'),
+    position: {...skill.position},
+    data: {...skill}
+  }))
+})
+
+const flowNodes = computed(() =>
+  rawNodes.value
+    .filter(node => SUPPORTED_NODE_TYPES.has(node.type ?? 'skill'))
+    .map(node => ({
+      ...node,
+      type: node.type ?? 'skill',
+      data: {...node.data}
+    }))
+)
+
+const rawEdges = computed(() => {
+  if (savedTree.value?.nodes?.length) {
+    return savedTree.value.edges ?? []
+  }
+
+  return (seedTree.value?.connections ?? []).map((connection, index) => ({
+    id: connection.id ?? `mini-edge-${index + 1}`,
+    source: connection.source,
+    target: connection.target,
+    data: {type: connection.type}
+  }))
+})
+
+const EDGE_RARITY_COLORS = {
+  common: '#d1d5db',
+  uncommon: '#22c55e',
+  rare: '#3b82f6',
+  epic: '#a855f7',
+  legendary: '#f97316'
+}
+
+const flowEdges = computed(() => {
+  const nodeById = new Map(flowNodes.value.map(node => [node.id, node]))
+  const activeEdgeColor = $q.dark.isActive ? '#d1d5db' : '#94a3b8'
+
+  return rawEdges.value
+    .filter(edge => nodeById.has(edge.source) && nodeById.has(edge.target))
+    .map(edge => {
+      const target = nodeById.get(edge.target)
+      const state = target?.data?.state ?? 'locked'
+      const rarity = target?.data?.rarity ?? 'common'
+
+      let edgeColor = activeEdgeColor
+      let edgeOpacity = 1
+
+      if (state === 'mastered') {
+        edgeColor = '#f6c453'
+      } else if (state === 'active') {
+        edgeColor = rarity === 'common'
+          ? activeEdgeColor
+          : (EDGE_RARITY_COLORS[rarity] ?? activeEdgeColor)
+      } else if (state === 'available') {
+        edgeOpacity = 0.5
+      } else if (target?.type === 'externalLink') {
+        edgeOpacity = 1
+      } else {
+        edgeOpacity = skillTreeSettingsStore.transparentMode ? 0.2 : 0.45
+      }
+
+      if (edge.data?.type === 'related') {
+        edgeOpacity = 0.2
+      }
+
+      return {
+        ...edge,
+        type: 'skill',
+        sourceHandle: 'anchor-bottom',
+        targetHandle: 'anchor-top',
+        data: {
+          ...(edge.data ?? {}),
+          edgeColor,
+          edgeOpacity,
+          connectionStyle: skillTreeSettingsStore.connectionStyle
+        }
+      }
+    })
+})
+
+function resolveNodeDesign(data) {
+  const override = data?.designOverride
+
+  if (skillTreeDesigns[override]) {
+    return override
+  }
+
+  return designId.value
+}
+
+// Leichte Wrapper: Sie liefern dem bestehenden Node-Design die Props,
+// die im Hauptbaum sonst `SkillNodeWithDesign` setzt. Interaktionen
+// (Auswahl, Bearbeiten, Einklappen) bleiben in der Fokus-Ansicht aus.
+const MiniSkillNode = markRaw({
+  name: 'MiniSkillNode',
+  props: {
+    data: {
+      type: Object,
+      required: true
+    }
+  },
+  setup(nodeProps) {
+    return () => {
+      const currentDesignId = resolveNodeDesign(nodeProps.data)
+
+      return h(SkillNode, {
+        data: nodeProps.data,
+        design: skillTreeDesigns[currentDesignId],
+        designId: currentDesignId,
+        masteryShine: skillTreeSettingsStore.masteryShine,
+        masteryDisplayMode: skillTreeSettingsStore.masteryDisplayMode,
+        coverLayout: skillTreeSettingsStore.coverLayout,
+        transparentMode: skillTreeSettingsStore.transparentMode,
+        hoverHighlight: skillTreeSettingsStore.hoverHighlight,
+        collapsed: false,
+        descendantCount: 0
+      })
+    }
+  }
+})
+
+const MiniHeaderNode = markRaw({
+  name: 'MiniHeaderNode',
+  props: {
+    data: {
+      type: Object,
+      required: true
+    }
+  },
+  setup(nodeProps) {
+    return () => h(SkillHeaderNode, {
+      data: nodeProps.data,
+      collapsed: false,
+      descendantCount: 0
+    })
+  }
+})
+
+const MiniExternalLinkNode = markRaw({
+  name: 'MiniExternalLinkNode',
+  props: {
+    data: {
+      type: Object,
+      required: true
+    }
+  },
+  setup(nodeProps) {
+    return () => h(SkillExternalLinkNode, {
+      data: nodeProps.data
+    })
+  }
+})
+
+const nodeTypes = {
+  skill: MiniSkillNode,
+  header: MiniHeaderNode,
+  externalLink: MiniExternalLinkNode
+}
+
+const edgeTypes = {
+  skill: markRaw(SkillEdge)
+}
+</script>
+
+<style scoped>
+.skill-tree-mini {
+  position: relative;
+
+  width: 100%;
+  height: 100%;
+
+  overflow: hidden;
+}
+
+.skill-tree-mini__flow {
+  width: 100%;
+  height: 100%;
+}
+
+.skill-tree-mini__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  height: 100%;
+
+  font-size: 13px;
+  opacity: 0.55;
+}
+</style>

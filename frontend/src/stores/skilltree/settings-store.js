@@ -60,6 +60,28 @@ export const useSkillTreeSettingsStore = defineStore(
       hiddenSkillTrees: [],
       // Anzeigereihenfolge der Skilltrees (Select + Verwaltungsmenü).
       skillTreeOrder: [],
+      // Hervorhebungssystem: Metrik + Darstellung + Zeitfenster für
+      // Nutzungs-Hervorhebungen (siehe Toolbar-Filtermenü).
+      skillHighlightMode: 'off',
+      skillHighlightStyle: 'glow',
+      skillHighlightRange: 30,
+      // Freischalt-Animation: neue verfügbare Skills nach einer
+      // Aktivierung nacheinander kurz in den Fokus rücken.
+      skillUnlockAnimation: false,
+      // Toolbar-Auswahlmodus (Mehrfachauswahl) bleibt über Reloads,
+      // Auto-Sync und Fullbackup erhalten.
+      skillSelectionMode: false,
+      // Drei gewählte Trees für die Fokus-Ansicht (3-Spalten-Vergleich).
+      focusViewTreeIds: [],
+      // Mastery-Anzeige: 'bar' = aktueller 0-1000-Balken,
+      // 'levels' = XP-Stufen 1-5 (5 = gemeistert).
+      masteryDisplayMode: 'bar',
+      // Zuletzt gewähltes Layout-Preset im Filtermenü (Aktion, kein Auto-Layout).
+      skillLayoutPreset: 'standard',
+      // Nutzerdefinierte Anzeigenamen pro Tree (Seed- und eigene Trees).
+      // Getrennt von `customSkillTrees`, damit auch Seeds umbenannt werden
+      // können, ohne die Seed-Daten zu verändern.
+      skillTreeTitles: {},
       // Expand/Collapse-Zustand eingebetteter Sub-Trees:
       // { 'mainId:subTreeId': {expanded: boolean} }
       subtreeViewState: {}
@@ -81,6 +103,15 @@ export const useSkillTreeSettingsStore = defineStore(
     const workoutSkillPlaylist = ref([...defaults.workoutSkillPlaylist])
     const hiddenSkillTrees = ref([...defaults.hiddenSkillTrees])
     const skillTreeOrder = ref([...defaults.skillTreeOrder])
+    const skillTreeTitles = ref({...defaults.skillTreeTitles})
+    const skillHighlightMode = ref(defaults.skillHighlightMode)
+    const skillHighlightStyle = ref(defaults.skillHighlightStyle)
+    const skillHighlightRange = ref(defaults.skillHighlightRange)
+    const skillUnlockAnimation = ref(defaults.skillUnlockAnimation)
+    const skillSelectionMode = ref(defaults.skillSelectionMode)
+    const focusViewTreeIds = ref([...defaults.focusViewTreeIds])
+    const masteryDisplayMode = ref(defaults.masteryDisplayMode)
+    const skillLayoutPreset = ref(defaults.skillLayoutPreset)
     const subtreeViewState = ref({...defaults.subtreeViewState})
 
     // endregion STATE
@@ -157,6 +188,58 @@ export const useSkillTreeSettingsStore = defineStore(
         ? saved.skillTreeOrder.filter(id => typeof id === 'string')
         : [...defaults.skillTreeOrder]
 
+      const savedTitles = saved.skillTreeTitles
+      skillTreeTitles.value =
+        savedTitles &&
+        typeof savedTitles === 'object' &&
+        !Array.isArray(savedTitles)
+          ? Object.fromEntries(
+            Object.entries(savedTitles).filter(
+              ([id, title]) => typeof id === 'string' && typeof title === 'string'
+            )
+          )
+          : {...defaults.skillTreeTitles}
+
+      skillHighlightMode.value =
+        ['off', 'usage', 'recency', 'neglect', 'mastery', 'state'].includes(
+          saved.skillHighlightMode
+        )
+          ? saved.skillHighlightMode
+          : defaults.skillHighlightMode
+      skillHighlightStyle.value =
+        ['glow', 'fade', 'ring'].includes(saved.skillHighlightStyle)
+          ? saved.skillHighlightStyle
+          : defaults.skillHighlightStyle
+      skillHighlightRange.value =
+        [7, 30, 90].includes(Number(saved.skillHighlightRange))
+          ? Number(saved.skillHighlightRange)
+          : defaults.skillHighlightRange
+      skillUnlockAnimation.value =
+        typeof saved.skillUnlockAnimation === 'boolean'
+          ? saved.skillUnlockAnimation
+          : defaults.skillUnlockAnimation
+      skillLayoutPreset.value =
+        ['standard', 'focus', 'spine'].includes(saved.skillLayoutPreset)
+          ? saved.skillLayoutPreset
+          : defaults.skillLayoutPreset
+      skillSelectionMode.value =
+        typeof saved.skillSelectionMode === 'boolean'
+          ? saved.skillSelectionMode
+          : defaults.skillSelectionMode
+
+      // Fokus-Ansicht: genau die gespeicherten IDs übernehmen, Duplikate
+      // und Nicht-Strings verwerfen. Die UI füllt leere Slots selbst auf.
+      focusViewTreeIds.value = Array.isArray(saved.focusViewTreeIds)
+        ? [...new Set(
+          saved.focusViewTreeIds.filter(id => typeof id === 'string' && id)
+        )].slice(0, 3)
+        : [...defaults.focusViewTreeIds]
+
+      masteryDisplayMode.value =
+        ['bar', 'levels'].includes(saved.masteryDisplayMode)
+          ? saved.masteryDisplayMode
+          : defaults.masteryDisplayMode
+
       subtreeViewState.value =
         saved.subtreeViewState &&
         typeof saved.subtreeViewState === 'object' &&
@@ -185,6 +268,15 @@ export const useSkillTreeSettingsStore = defineStore(
           workoutSkillPlaylist: workoutSkillPlaylist.value,
           hiddenSkillTrees: hiddenSkillTrees.value,
           skillTreeOrder: skillTreeOrder.value,
+          skillTreeTitles: skillTreeTitles.value,
+          skillHighlightMode: skillHighlightMode.value,
+          skillHighlightStyle: skillHighlightStyle.value,
+          skillHighlightRange: skillHighlightRange.value,
+          skillUnlockAnimation: skillUnlockAnimation.value,
+          skillLayoutPreset: skillLayoutPreset.value,
+          skillSelectionMode: skillSelectionMode.value,
+          focusViewTreeIds: focusViewTreeIds.value,
+          masteryDisplayMode: masteryDisplayMode.value,
           subtreeViewState: subtreeViewState.value
         }
       )
@@ -208,6 +300,15 @@ export const useSkillTreeSettingsStore = defineStore(
       workoutSkillPlaylist.value = [...defaults.workoutSkillPlaylist]
       hiddenSkillTrees.value = [...defaults.hiddenSkillTrees]
       skillTreeOrder.value = [...defaults.skillTreeOrder]
+      skillTreeTitles.value = {...defaults.skillTreeTitles}
+      skillHighlightMode.value = defaults.skillHighlightMode
+      skillHighlightStyle.value = defaults.skillHighlightStyle
+      skillHighlightRange.value = defaults.skillHighlightRange
+      skillUnlockAnimation.value = defaults.skillUnlockAnimation
+      skillLayoutPreset.value = defaults.skillLayoutPreset
+      skillSelectionMode.value = defaults.skillSelectionMode
+      focusViewTreeIds.value = [...defaults.focusViewTreeIds]
+      masteryDisplayMode.value = defaults.masteryDisplayMode
       subtreeViewState.value = {...defaults.subtreeViewState}
 
       saveStore()
@@ -244,6 +345,15 @@ export const useSkillTreeSettingsStore = defineStore(
       workoutSkillPlaylist,
       hiddenSkillTrees,
       skillTreeOrder,
+      skillTreeTitles,
+      skillHighlightMode,
+      skillHighlightStyle,
+      skillHighlightRange,
+      skillUnlockAnimation,
+      skillLayoutPreset,
+      skillSelectionMode,
+      focusViewTreeIds,
+      masteryDisplayMode,
       subtreeViewState,
 
       loadStore,

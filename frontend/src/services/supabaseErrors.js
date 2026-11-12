@@ -103,6 +103,52 @@ export function toFriendlyMessage(error) {
     return 'Der Eintrag konnte nicht eindeutig zugeordnet werden.'
   }
 
+  if (message.includes('checkin_exists')) {
+    return 'Für heute ist bereits ein Check-in vorhanden.'
+  }
+
+  if (message.includes('challenge_ended')) {
+    return 'Die Deadline dieser Herausforderung ist abgelaufen.'
+  }
+
+  if (message.includes('period_key_missing')) {
+    return 'Für einen Check-in fehlt das Datum.'
+  }
+
+  if (message.includes('target_required')) {
+    return 'Bitte ein Ziel angeben.'
+  }
+
+  if (message.includes('target_invalid')) {
+    return 'Das Ziel muss größer als 0 sein.'
+  }
+
+  if (message.includes('time_window_required')) {
+    return 'Bitte ein Zeitfenster angeben.'
+  }
+
+  if (message.includes('time_window_invalid')) {
+    return 'Das Zeitfenster muss größer als 0 sein.'
+  }
+
+  if (message.includes('ends_at_required')) {
+    return 'Für diesen Modus ist eine Deadline nötig.'
+  }
+
+  if (message.includes('ends_at_invalid')) {
+    return 'Die Deadline muss in der Zukunft liegen.'
+  }
+
+  if (
+    message.includes('mode_invalid') ||
+    message.includes('rule_invalid') ||
+    message.includes('config_invalid') ||
+    message.includes('aggregation_invalid') ||
+    message.includes('type_not_supported')
+  ) {
+    return 'Diese Challenge-Konfiguration ist ungültig.'
+  }
+
   if (/could not find the function|function .* does not exist/i.test(message)) {
     return 'Die Server-Funktionen sind noch nicht eingerichtet.'
   }

@@ -54,15 +54,24 @@ export async function getChallenges() {
 /**
  * Neue Herausforderung an einen Freund senden.
  *
- * @param {{friendId: string, title: string, description: string, unit: string}} payload
+ * @param {Object} payload Challenge-Konfiguration
  * @returns {Promise<{id: string, status: string}>}
  */
 export async function createChallenge(payload) {
   return callRpc('challenge_create', {
     p_friend_id: payload.friendId,
+    p_type: payload.type,
+    p_mode: payload.mode,
+    p_rule: payload.rule,
+    p_metric: payload.metric,
+    p_aggregation: payload.aggregation,
     p_title: payload.title,
     p_description: payload.description,
-    p_unit: payload.unit
+    p_unit: payload.unit,
+    p_target_value: payload.targetValue ?? null,
+    p_time_window_seconds: payload.timeWindowSeconds ?? null,
+    p_ends_at: payload.endsAt ?? null,
+    p_config: payload.config ?? {}
   })
 }
 
@@ -87,19 +96,22 @@ export async function respondToChallenge(challengeId, accept) {
  * @param {number} amount Wert
  * @param {string} note Notiz
  * @param {string} clientId Idempotenz-ID
+ * @param {string|null} [periodKey] Datum für Check-ins
  * @returns {Promise<Object>} Eintrag
  */
 export async function addChallengeEntry(
   challengeId,
   amount,
   note,
-  clientId
+  clientId,
+  periodKey = null
 ) {
   return callRpc('challenge_add_entry', {
     p_challenge_id: challengeId,
     p_amount: amount,
     p_note: note,
-    p_client_id: clientId
+    p_client_id: clientId,
+    p_period_key: periodKey
   })
 }
 

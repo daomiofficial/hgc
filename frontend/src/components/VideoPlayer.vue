@@ -4,7 +4,8 @@
     class="video-container"
     :class="{
       'video-container--local': localVideoUrl,
-      'video-container--youtube': !localVideoUrl
+      'video-container--youtube': !localVideoUrl,
+      'video-container--fullscreen': isFullscreen
     }"
     @mouseenter="handlePlayerEnter"
     @mouseleave="handlePlayerLeave"
@@ -179,6 +180,20 @@
             >
               <q-tooltip>{{ isMuted ? 'Ton an' : 'Stummschalten' }}</q-tooltip>
             </q-btn>
+
+            <q-btn
+              flat
+              round
+              dense
+              icon="mdi-music"
+              :class="{ 'video-controls-btn--active': isMusicPlayerVisible }"
+              aria-label="Musikplayer"
+              @click="toggleMusicPlayer"
+            >
+              <q-tooltip>
+                {{ isMusicPlayerVisible ? 'Musikplayer ausblenden' : 'Musikplayer öffnen' }}
+              </q-tooltip>
+            </q-btn>
           </div>
         </q-menu>
       </q-btn>
@@ -242,6 +257,7 @@ import {
   requestDirectoryPermission
 } from '@/utils/localFileSystem'
 import {extractYouTubeId} from '@/utils/youtube'
+import {useMusicPlayer} from '@/composables/useMusicPlayer'
 // endregion
 
 // region PROPS / EMITS
@@ -295,7 +311,13 @@ const hasError = ref(false)
 const errorType = ref('')
 const isPlaying = ref(false)
 const showControls = ref(true)
+const isFullscreen = ref(false)
 const duration = ref(0)
+
+const {
+  isPlayerVisible: isMusicPlayerVisible,
+  togglePlayer: toggleMusicPlayer
+} = useMusicPlayer()
 
 // volume overlay
 const volumeOverlayVisible = ref(false)
@@ -386,6 +408,12 @@ onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
   window.removeEventListener('keydown', handleKeyboardShortcuts)
   window.removeEventListener('online', handleOnline)
+
+  document.body.classList.remove('video-fullscreen')
+
+  if (document.fullscreenElement === document.documentElement) {
+    document.exitFullscreen().catch(() => {})
+  }
 
   clearTimeout(controlsHideTimeout)
   clearTimeout(volumeOverlayTimeout)
@@ -1075,8 +1103,9 @@ async function toggleFullscreen() {
       // Orientation Lock wird nicht unterstützt
     }
   } else {
-    // focus player after fullscreen change
-    await videoContainer.value.requestFullscreen()
+    // Das komplette Dokument in Fullscreen nehmen, damit Music-Overlay
+    // und Quasar-Dialoge (Portale im <body>) sichtbar bleiben.
+    await document.documentElement.requestFullscreen()
     handleUserInteraction()
     if (localVideo.value) {
       localVideo.value.focus()
@@ -1095,7 +1124,10 @@ async function toggleFullscreen() {
 
 // Restores the previous scroll position after leaving fullscreen.
 function handleFullscreenChange() {
-  if (document.fullscreenElement) {
+  isFullscreen.value = document.fullscreenElement === document.documentElement
+  document.body.classList.toggle('video-fullscreen', isFullscreen.value)
+
+  if (isFullscreen.value) {
     return
   }
 
@@ -1107,15 +1139,13 @@ function handleFullscreenChange() {
   })
 
   // wenn fullscreen verlassen wird → fokus auf player
-  if (!document.fullscreenElement) {
-    handleUserInteraction()
+  handleUserInteraction()
 
-    if (localVideo.value) {
-      localVideo.value.focus()
-    } else {
-      const iframe = videoContainer.value?.querySelector('iframe')
-      iframe?.focus()
-    }
+  if (localVideo.value) {
+    localVideo.value.focus()
+  } else {
+    const iframe = videoContainer.value?.querySelector('iframe')
+    iframe?.focus()
   }
 }
 
@@ -1291,28 +1321,38 @@ function showPlayerControls() {
 }
 
 // FULLSCREEN CONTAINER
-.video-container:fullscreen {
+.video-container--fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+
   width: 100vw;
   height: 100vh;
   aspect-ratio: auto;
+
+  background: #000;
 
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.video-container:fullscreen #youtube-player {
+.video-container--fullscreen #youtube-player {
   width: 100%;
   height: 100%;
 }
 
 // FULLSCREEN BUTTON POSITION
-.video-container--youtube:fullscreen .video-overlay {
+.video-container--youtube.video-container--fullscreen .video-overlay {
   bottom: 13px;
 }
 
-.video-container--local:fullscreen .video-overlay {
+.video-container--local.video-container--fullscreen .video-overlay {
   bottom: 35px;
+}
+
+:global(body.video-fullscreen) {
+  overflow: hidden;
 }
 
 .video-player {
@@ -1482,13 +1522,13 @@ function showPlayerControls() {
   bottom: 75px;
 }
 
-.video-container--youtube:fullscreen .video-player-overlay {
+.video-container--youtube.video-container--fullscreen .video-player-overlay {
   bottom: 90px;
   right: 40px;
   font-size: 48px;
 }
 
-.video-container--local:fullscreen .video-player-overlay {
+.video-container--local.video-container--fullscreen .video-player-overlay {
   bottom: 75px;
   right: 40px;
   font-size: 48px;

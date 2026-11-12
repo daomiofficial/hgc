@@ -12,7 +12,9 @@ const routes = [
       { path: 'rlg', component: () => import('@/pages/RLGPage.vue') },
       { path: 'statistics', alias: 'statistic', component: () => import('@/pages/StatisticsPage.vue') },
       { path: 'skill-tree',  alias: ['skill-trees', 'skilltree', 'skilltrees'], component: () => import('@/pages/SkillTreePage.vue') },
+      { path: 'skill-tree/focus', component: () => import('@/pages/SkillTreeFocusPage.vue') },
       { path: 'nutrition', component: () => import('@/pages/NutritionPage.vue') },
+      { path: 'profile', alias: 'character', component: () => import('@/pages/CharacterProfilePage.vue') },
       { path: 'world-peace-map', alias: 'wpm', component: () => import('@/pages/WorldPeaceMapPage.vue') },
       // MISC
       { path: 'share/:id', component: () => import('@/pages/SharePage.vue') },

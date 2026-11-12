@@ -14,6 +14,7 @@
     @pointerup="handleVueFlowPointerUp"
     @pointercancel="handleVueFlowPointerCancel"
     @pointermove.passive="handleEdgeHover"
+    @pointerdown.capture="handleSelectionPointerDown"
     @wheel.passive="startZoomInteraction"
   >
 
@@ -35,10 +36,27 @@
           anchor="bottom left"
           self="top left"
         >
+          <!-- FOKUS-ANSICHT: eigene Toolbar ganz oben, ohne Expansion. -->
+          <div class="skill-tree-menu__toolbar">
+            <q-btn
+              class="toolbar-btn skill-tree-menu__toolbar-btn"
+              flat
+              dense
+              no-caps
+              icon="mdi-view-column-outline"
+              label="3 page view"
+              @click="openFocusView"
+            >
+              <q-tooltip>Drei Skilltrees nebeneinander anzeigen</q-tooltip>
+            </q-btn>
+          </div>
+
+          <q-separator />
+
           <q-expansion-item
+            v-model="isSkillTreesOpen"
             class="skill-tree-menu__expansion"
             dense
-            default-opened
             group="skill-tree-menu"
             icon="mdi-file-tree"
             label="Skilltrees"
@@ -100,6 +118,18 @@
                   >
                     {{ tree.title }}
                   </button>
+
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="mdi-pencil-outline"
+                    class="toolbar-btn skill-tree-menu__rename"
+                    :aria-label="`${tree.title} umbenennen`"
+                    @click.stop="openRenameSkillTree(tree.id)"
+                  >
+                    <q-tooltip>Umbenennen</q-tooltip>
+                  </q-btn>
                 </div>
               </VueDraggable>
 
@@ -398,18 +428,161 @@
       </q-btn>
 
       <!-- VIEW / EDIT UMSCHALTER -->
+      <div class="skill-tree-toolbar__mode-stack">
+        <q-btn
+          class="skill-tree-toolbar__icon-btn"
+          :icon="isEditMode ? 'mdi-eye-outline' : 'mdi-pencil-outline'"
+          dense
+          flat
+          :aria-label="isEditMode ? 'Zur Ansicht wechseln' : 'Bearbeiten aktivieren'"
+          :aria-pressed="isEditMode"
+          @click="isEditMode = !isEditMode"
+        >
+          <q-tooltip>
+            {{ isEditMode ? 'Zur Ansicht wechseln' : 'Bearbeiten aktivieren' }}
+          </q-tooltip>
+        </q-btn>
+
+        <!-- AUSFAHRBARE EDIT-TOOLBAR -->
+        <q-btn
+          v-if="isEditMode"
+          class="skill-tree-toolbar__subtree-btn"
+          :class="{ 'skill-tree-toolbar__subtree-btn--active': isSubtreeDragMode }"
+          icon="mdi-file-tree"
+          dense
+          flat
+          :aria-label="isSubtreeDragMode
+            ? 'Subtree-Drag deaktivieren'
+            : 'Subtree-Drag aktivieren'"
+          :aria-pressed="isSubtreeDragMode"
+          @click="isSubtreeDragMode = !isSubtreeDragMode"
+        >
+          <q-tooltip>
+            {{ isSubtreeDragMode
+              ? 'Subtree-Drag aktiv: alle folgenden Skills wandern mit.'
+              : 'Gesamten Subtree beim Ziehen mitnehmen' }}
+          </q-tooltip>
+        </q-btn>
+      </div>
+
+      <!-- HERVORHEBUNG & LAYOUT -->
       <q-btn
         class="skill-tree-toolbar__icon-btn"
-        :icon="isEditMode ? 'mdi-eye-outline' : 'mdi-pencil-outline'"
+        icon="mdi-filter-variant"
         dense
         flat
-        :aria-label="isEditMode ? 'Zur Ansicht wechseln' : 'Bearbeiten aktivieren'"
-        :aria-pressed="isEditMode"
-        @click="isEditMode = !isEditMode"
+        aria-label="Hervorhebung und Layout"
       >
-        <q-tooltip>
-          {{ isEditMode ? 'Zur Ansicht wechseln' : 'Bearbeiten aktivieren' }}
-        </q-tooltip>
+        <q-tooltip>Hervorhebung & Layout</q-tooltip>
+
+        <q-menu
+          class="skill-tree-filter-menu"
+          anchor="bottom left"
+          self="top left"
+        >
+          <div class="skill-tree-filter-menu__body">
+            <div class="skill-tree-filter-menu__section-title">
+              Hervorhebung
+            </div>
+
+            <q-select
+              v-model="skillTreeSettingsStore.skillHighlightMode"
+              :options="highlightModeOptions"
+              emit-value
+              map-options
+              dense
+              outlined
+              label="System"
+              class="skill-tree-filter-menu__select"
+            />
+
+            <q-select
+              v-model="skillTreeSettingsStore.skillHighlightStyle"
+              :options="highlightStyleOptions"
+              emit-value
+              map-options
+              dense
+              outlined
+              label="Darstellung"
+              class="skill-tree-filter-menu__select"
+              :disable="skillTreeSettingsStore.skillHighlightMode === 'off'"
+            />
+
+            <q-btn-toggle
+              v-if="highlightUsesRange"
+              v-model="skillTreeSettingsStore.skillHighlightRange"
+              :options="highlightRangeOptions"
+              spread
+              no-caps
+              unelevated
+              toggle-color="primary"
+              class="skill-tree-filter-menu__range"
+            />
+
+            <div class="skill-tree-filter-menu__hint">
+              {{ highlightHint }}
+            </div>
+
+            <q-toggle
+              v-model="skillTreeSettingsStore.skillUnlockAnimation"
+              dense
+              label="Freischalt-Animation"
+              class="skill-tree-filter-menu__toggle"
+            />
+
+            <div class="skill-tree-filter-menu__hint">
+              Neu verfügbare Skills nach dem Aktivieren nacheinander
+              zeigen (max. 10).
+            </div>
+
+            <q-separator class="q-my-sm"/>
+
+            <div class="skill-tree-filter-menu__section-title">
+              Layout
+            </div>
+
+            <q-select
+              v-model="skillTreeSettingsStore.skillLayoutPreset"
+              :options="layoutPresetOptions"
+              emit-value
+              map-options
+              dense
+              outlined
+              label="Preset"
+              class="skill-tree-filter-menu__select"
+            />
+
+            <div
+              v-if="layoutPresetNeedsFocus && !layoutPresetTargetLabel"
+              class="skill-tree-filter-menu__hint skill-tree-filter-menu__hint--warn"
+            >
+              Zuerst einen Skill im Canvas auswählen.
+            </div>
+            <div
+              v-else-if="layoutPresetNeedsFocus"
+              class="skill-tree-filter-menu__hint"
+            >
+              Fokus: {{ layoutPresetTargetLabel }}
+            </div>
+            <div
+              v-else-if="skillTreeSettingsStore.skillLayoutPreset === 'spine'"
+              class="skill-tree-filter-menu__hint"
+            >
+              Zentriert die längste Prerequisite-Kette; Zweige bleiben links/rechts.
+            </div>
+
+            <q-btn
+              class="skill-tree-filter-menu__apply"
+              color="primary"
+              unelevated
+              no-caps
+              label="Layout anwenden"
+              :disable="!canApplyLayoutPreset"
+              @click="applyLayoutPreset"
+              v-close-popup
+            />
+          </div>
+        </q-menu>
       </q-btn>
 
       <!-- NUR IM EDIT-MODUS: STRUKTUR ÄNDERN -->
@@ -430,8 +603,8 @@
           >
             <q-tooltip>
               {{ isSelectionMode
-                ? 'Auswahlmodus aktiv: Links ziehen = Auswahlbox. Pannen mit Leertaste + Ziehen.'
-                : 'Auswahlmodus: Mehrere Nodes per Box markieren' }}
+                ? 'Auswahlmodus aktiv: Links ziehen = Auswahlbox. Strg+Klick ergänzt. Pannen mit Leertaste. Modus endet beim Verschieben.'
+                : 'Auswahlmodus: Box aufziehen oder Strg+Klick; endet automatisch beim Verschieben.' }}
             </q-tooltip>
           </q-btn>
 
@@ -1459,9 +1632,10 @@
       @move="handleVueFlowMove"
       @move-end="handleVueFlowMoveEnd"
       :pan-on-drag="isSelectionMode && !isSpacePanning ? false : true"
-      :selection-key-code="isEditMode
-        ? (isSelectionMode && !isSpacePanning ? true : 'Shift')
-        : null"
+      :selection-key-code="selectionKeyCode"
+      multi-selection-key-code="Control"
+      @selection-end="handleSelectionEnd"
+      @node-drag-start="handleNodeDragStart"
       selection-mode="partial"
     >
       <!--      <Background/>-->
@@ -1600,7 +1774,59 @@
         </div>
 
         <q-btn
-          v-if="isEditMode && !selectedNodeIsEmbedded"
+          v-if="!isHeaderNode && !selectedNodeIsEmbedded && selectedNode.type === 'skill'"
+          flat
+          dense
+          no-caps
+          class="toolbar-btn skill-detail-panel__focus-btn"
+          :class="`skill-detail-panel__focus-btn--${focusTierOf(selectedNode)}`"
+          :aria-label="`Fokus: ${focusTierLabel(selectedNode)}`"
+          @click.stop
+        >
+          <q-icon name="mdi-target" size="15px"/>
+
+          <span class="skill-detail-panel__focus-btn__label">
+            {{ focusTierOf(selectedNode)
+              ? `F${focusTierOf(selectedNode)}`
+              : 'Fokus' }}
+          </span>
+
+          <q-tooltip>{{ focusTierLabel(selectedNode) }}</q-tooltip>
+
+          <q-menu anchor="bottom right" self="top right">
+            <q-list dense style="min-width: 210px">
+              <q-item-label header>
+                Fokus-Stufe
+              </q-item-label>
+
+              <q-item
+                v-for="option in focusTierOptions"
+                :key="option.value"
+                clickable
+                v-close-popup
+                @click="setFocusTier(selectedNode, option.value)"
+              >
+                <q-item-section avatar>
+                  <q-icon :name="option.icon" size="18px"/>
+                </q-item-section>
+
+                <q-item-section>
+                  {{ option.label }}
+                </q-item-section>
+
+                <q-item-section
+                  v-if="focusTierOf(selectedNode) === option.value"
+                  side
+                >
+                  <q-icon name="check" size="16px"/>
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
+
+        <q-btn
+          v-if="detailPanelEditable"
           flat
           round
           dense
@@ -1611,7 +1837,11 @@
             : 'Detail-Bearbeitung aktivieren'"
           :aria-pressed="detailEditMode"
           @click="detailEditMode = !detailEditMode"
-        />
+        >
+          <q-tooltip>
+            {{ detailEditMode ? 'Detail-Ansicht' : 'Detail bearbeiten' }}
+          </q-tooltip>
+        </q-btn>
       </div>
 
       <q-separator
@@ -1706,6 +1936,17 @@
           <!-- MASTERY -->
           <div class="skill-detail-panel__field">
             <label>{{ t('SkillTree.mastery.label') }}</label>
+
+            <q-select
+              v-model="skillTreeSettingsStore.masteryDisplayMode"
+              :options="masteryDisplayOptions"
+              emit-value
+              map-options
+              dense
+              outlined
+              :label="t('SkillTree.mastery.style')"
+              class="skill-detail-panel__mastery-style"
+            />
 
             <div class="skill-detail-panel__mastery">
               <div
@@ -2177,68 +2418,110 @@
             />
           </div>
 
-          <!-- ICON -->
+          <!-- ICON / BILD -->
           <div class="skill-detail-panel__field">
-            <label>Icon</label>
+            <label>Icon / Bild</label>
 
-            <div class="skill-detail-panel__icon-row">
+            <div class="skill-detail-panel__icon-image-row">
               <input
+                class="skill-detail-panel__icon-input"
                 :value="selectedNode.data.icon"
                 type="text"
-                @input="updateSkill('icon', $event.target.value)"
-              />
+                aria-label="Icon"
+                @input="updateSkill('icon', firstIconGrapheme($event.target.value))"
+              >
 
               <EmojiPickerButton
                 :model-value="selectedNode.data.icon || ''"
+                :show-current="false"
                 @update:model-value="updateSkill('icon', $event)"
               />
-            </div>
-          </div>
-
-          <!-- BILD (ERSETZT DAS ICON) -->
-          <div class="skill-detail-panel__field">
-            <label>Bild statt Icon (optional)</label>
-
-            <div
-              v-if="selectedNode.data.image"
-              class="skill-image-editor__preview-row"
-            >
-              <img
-                class="skill-image-editor__preview"
-                :src="selectedNode.data.image"
-                alt="Vorschau des Skill-Bildes"
-                @error="detailImageError = true"
-              >
 
               <q-btn
+                class="skill-detail-panel__image-btn"
+                :class="{
+                  'skill-detail-panel__image-btn--empty':
+                    !selectedNode.data.image
+                }"
                 flat
                 dense
-                no-caps
-                icon="delete"
-                label="Bild entfernen"
-                class="toolbar-btn"
-                @click="removeSkillImage"
-              />
-            </div>
-
-            <div class="skill-image-editor__row">
-              <input
-                :value="isUploadedSkillImage ? '' : selectedNode.data.image"
-                type="text"
-                placeholder="Bild-URL einfügen"
-                @input="updateSkill('image', $event.target.value.trim())"
+                round
+                :aria-label="selectedNode.data.image
+                  ? 'Bild ändern'
+                  : 'Bild hinzufügen'"
               >
+                <img
+                  v-if="selectedNode.data.image && !detailImageError"
+                  class="skill-detail-panel__image-thumb"
+                  :src="selectedNode.data.image"
+                  alt=""
+                  @error="detailImageError = true"
+                >
+
+                <q-icon
+                  v-else
+                  :name="detailImageError
+                    ? 'mdi-image-broken-variant'
+                    : 'mdi-image-plus'"
+                  size="20px"
+                />
+
+                <q-tooltip>
+                  {{ selectedNode.data.image
+                    ? 'Bild ändern (URL oder Upload)'
+                    : 'Bild statt Icon hinzufügen' }}
+                </q-tooltip>
+
+                <!-- URL/Upload bleiben erreichbar, ohne die Icon-Zeile zu sprengen. -->
+                <q-menu
+                  anchor="bottom right"
+                  self="top right"
+                  class="skill-detail-panel__image-menu"
+                  @show="detailImageError = false"
+                >
+                  <div class="skill-detail-panel__image-menu-body">
+                    <div class="skill-detail-panel__image-menu-row">
+                      <input
+                        :value="isUploadedSkillImage ? '' : selectedNode.data.image"
+                        type="text"
+                        placeholder="Bild-URL einfügen"
+                        @input="updateSkill('image', $event.target.value.trim())"
+                      >
+
+                      <q-btn
+                        outline
+                        dense
+                        round
+                        icon="upload"
+                        class="toolbar-btn"
+                        aria-label="Bild hochladen"
+                        :loading="isUploadingSkillImage"
+                        @click="triggerSkillImageUpload"
+                      >
+                        <q-tooltip>Bild hochladen</q-tooltip>
+                      </q-btn>
+                    </div>
+
+                    <div class="skill-detail-panel__hint">
+                      Bild ersetzt das Icon. Uploads werden automatisch
+                      verkleinert.
+                    </div>
+                  </div>
+                </q-menu>
+              </q-btn>
 
               <q-btn
-                outline
+                v-if="selectedNode.data.image"
+                flat
                 dense
-                no-caps
-                icon="upload"
-                label="Hochladen"
+                round
+                icon="delete"
                 class="toolbar-btn"
-                :loading="isUploadingSkillImage"
-                @click="triggerSkillImageUpload"
-              />
+                aria-label="Bild entfernen"
+                @click="removeSkillImage"
+              >
+                <q-tooltip>Bild entfernen</q-tooltip>
+              </q-btn>
             </div>
 
             <input
@@ -2248,11 +2531,6 @@
               accept="image/*"
               @change="handleSkillImageUpload"
             >
-
-            <div class="skill-detail-panel__hint">
-              Ist ein Bild gesetzt, ersetzt es das Icon. Hochgeladene Bilder
-              werden automatisch verkleinert.
-            </div>
           </div>
 
           <!-- RARITY -->
@@ -2320,6 +2598,17 @@
           <!-- MASTERY -->
           <div class="skill-detail-panel__field">
             <label>{{ t('SkillTree.mastery.label') }}</label>
+
+            <q-select
+              v-model="skillTreeSettingsStore.masteryDisplayMode"
+              :options="masteryDisplayOptions"
+              emit-value
+              map-options
+              dense
+              outlined
+              :label="t('SkillTree.mastery.style')"
+              class="skill-detail-panel__mastery-style"
+            />
 
             <input
               :value="selectedNode.data.mastery"
@@ -2553,6 +2842,65 @@
       </q-card>
     </q-dialog>
 
+    <!-- SKILLTREE UMBENENNEN -->
+    <q-dialog v-model="showRenameTreeDialog">
+      <q-card style="width: min(400px, 92vw)">
+        <q-card-section class="row items-center justify-between">
+          <div class="text-subtitle1 text-weight-bold">
+            Skilltree umbenennen
+          </div>
+
+          <q-btn
+            class="toolbar-btn"
+            flat
+            round
+            dense
+            icon="close"
+            aria-label="Dialog schließen"
+            @click="closeRenameSkillTree"
+          />
+        </q-card-section>
+
+        <q-card-section class="q-gutter-y-md">
+          <q-input
+            v-model="renameTreeTitle"
+            dense
+            outlined
+            label="Name"
+            maxlength="80"
+            autofocus
+            @keyup.enter="renameSkillTree"
+          />
+
+          <div
+            v-if="renameTreeError"
+            class="text-negative text-caption"
+          >
+            {{ renameTreeError }}
+          </div>
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn
+            class="toolbar-btn"
+            flat
+            no-caps
+            label="Abbrechen"
+            @click="closeRenameSkillTree"
+          />
+
+          <q-btn
+            unelevated
+            color="primary"
+            no-caps
+            label="Speichern"
+            :disable="!renameTreeTitle.trim()"
+            @click="renameSkillTree"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
     <!-- LAYOUT CONFIRMATION -->
     <ConfirmDialog
       :visible="showLayoutConfirm"
@@ -2650,6 +2998,17 @@
 
         <div class="skill-export-option__hint">
           Ob ein Skill aktiv, verfügbar, gesperrt oder gemeistert ist.
+        </div>
+
+        <q-checkbox
+          v-model="exportOptions.focusTiers"
+          dense
+          label="Fokus-Stufen"
+          class="skill-export-option"
+        />
+
+        <div class="skill-export-option__hint">
+          Persönliche Trainingsabsicht (Stufen 1–3).
         </div>
 
         <div class="text-caption q-mt-md" style="opacity: 0.65">
@@ -2755,38 +3114,13 @@ import VideoPlayer from '@/components/VideoPlayer.vue'
 import VideoThumbnail from '@/components/VideoThumbnail.vue'
 import {VueDraggable} from 'vue-draggable-plus'
 
-import {energySourcesConnections, energySourcesSkills} from '@/data/skilltree/energysources'
-import {exampleConnections, exampleSkills} from '@/data/skilltree/example'
-import {danceSkills, danceConnections} from '@/data/skilltree/dance'
-// import {acrobaticsSkills, acrobaticsConnections} from '@/data/skilltree/acrobatics'
-import {
-  breathworkConnections,
-  breathworkSkills,
-  breathworkVersion
-} from '@/data/skilltree/breathwork'
-import {
-  martialArtsConnections,
-  martialArtsSkills,
-  martialArtsVersion
-} from '@/data/skilltree/martialarts'
-import {
-  calisthenicsConnections,
-  calisthenicsSkills,
-  calisthenicsVersion
-} from "@/data/skilltree/calisthenics";
-import {
-  strengthConnections,
-  strengthSkills,
-  strengthVersion
-} from "@/data/skilltree/strength";
-import {
-  supplementsConnections,
-  supplementsSkills,
-  supplementsVersion
-} from "@/data/skilltree/supplements";
+// Gemeinsame Styles für Haupt- und Fokus-Ansicht. Sie liegen außerhalb
+// dieser Komponente, weil die Fokus-Ansicht sie ohne SkillTree-Instanz
+// laden muss.
+import '@/css/skilltree-flow.css'
+import '@/css/skilltree-node-designs.css'
 
-// TEMP: Design-Vergleich (wird nach dem Test wieder entfernt).
-import {designTestSkills} from '@/data/skilltree/designTest'
+import {buildSkillTreeCatalog, seedSkillTrees, skillTreeDesigns} from '@/data/skilltree/catalog'
 
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
@@ -2830,109 +3164,7 @@ const activeSkillTreeId = computed({
   }
 })
 
-const seedSkillTrees = {
-  // Onboarding-Tree: bewusst zuerst, damit neue Nutzer ihn direkt sehen.
-  example: {
-    title: 'Beispiel-Tree',
-    skills: exampleSkills,
-    connections: exampleConnections
-  },
-
-  energysources: {
-    title: 'Energy Sources',
-    skills: energySourcesSkills,
-    connections: energySourcesConnections,
-  },
-
-  dance: {
-    title: 'Dance',
-    skills: danceSkills,
-    connections: danceConnections
-  },
-
-  // acrobatics: {
-  //   title: 'Akrobatik',
-  //   skills: acrobaticsSkills,
-  //   connections: acrobaticsConnections
-  // },
-
-  breathwork: {
-    title: 'Breathwork',
-    version: breathworkVersion,
-    skills: breathworkSkills,
-    connections: breathworkConnections
-  },
-
-  calisthenics: {
-    title: 'Calisthenics',
-    version: calisthenicsVersion,
-    skills: calisthenicsSkills,
-    connections: calisthenicsConnections
-  },
-
-  martialarts: {
-    title: 'Martial Arts',
-    version: martialArtsVersion,
-    skills: martialArtsSkills,
-    connections: martialArtsConnections
-  },
-
-  strength: {
-    title: 'Strength',
-    version: strengthVersion,
-    skills: strengthSkills,
-    connections: strengthConnections
-  },
-
-  supplements: {
-    title: 'Supplements',
-    version: supplementsVersion,
-    skills: supplementsSkills,
-    connections: supplementsConnections
-  },
-
-  // TEMP: nur für den Design-Vergleich, nach dem Test wieder entfernen.
-  designTest: {
-    title: 'Design Test',
-    skills: designTestSkills,
-    connections: []
-  }
-}
-
-// DESIGN SETTINGS
-const skillTreeDesigns = {
-  // WICHTIG: Der Key muss dem `id`-Wert (= gespeicherter store-Wert) entsprechen,
-  // sonst liefert `skillTreeDesigns[store.design]` undefined.
-  modern: {
-    id: 'modern',
-    name: 'Modern',
-    masteryStyle: 'standard',
-    orbStyle: 'default'
-  },
-
-  fantasy: {
-    id: 'fantasy',
-    name: 'Fantasy',
-    masteryStyle: 'standard',
-    orbStyle: 'gem'
-  },
-
-  arcane: {
-    id: 'arcane',
-    name: 'Arcane',
-    masteryStyle: 'standard',
-    orbStyle: 'crystal'
-  },
-
-  arcaneglow: {
-    id: 'arcaneglow',
-    name: 'Arcane Glow',
-    masteryStyle: 'arcane',
-    orbStyle: 'crystal'
-    // TODO: orbStyle: 'sun'
-  }
-}
-
+// Seeds und Design-Presets liegen zentral in @/data/skilltree/catalog.
 // Auswahl-Optionen für das Design-Select in den Einstellungen.
 const designOptions = computed(() =>
   Object.values(skillTreeDesigns).map(design => ({
@@ -3043,28 +3275,11 @@ const hiddenSkillTreeIds = computed(
 
 // Alle Trees in der vom Nutzer festgelegten Reihenfolge. Unbekannte IDs
 // (neue Seeds, frisch importierte Trees) hängen hinten an.
-const allSkillTrees = computed(() => {
-  const trees = {
-    ...seedSkillTrees,
-    ...customSkillTrees.value
-  }
-
-  const ordered = {}
-
-  for (const id of skillTreeSettingsStore.skillTreeOrder ?? []) {
-    if (trees[id]) {
-      ordered[id] = trees[id]
-    }
-  }
-
-  for (const [id, tree] of Object.entries(trees)) {
-    if (!ordered[id]) {
-      ordered[id] = tree
-    }
-  }
-
-  return ordered
-})
+const allSkillTrees = computed(() => buildSkillTreeCatalog({
+  customSkillTrees: customSkillTrees.value,
+  skillTreeTitles: skillTreeSettingsStore.skillTreeTitles ?? {},
+  skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? []
+}))
 
 const visibleSkillTrees = computed(() =>
   Object.fromEntries(
@@ -3112,7 +3327,8 @@ const showExportDialog = ref(false)
 const exportOptions = ref({
   personalNotes: false,
   mastery: true,
-  state: true
+  state: true,
+  focusTiers: false
 })
 const showDeleteSkillConfirm = ref(false)
 const nodeToDelete = ref(null)
@@ -3120,6 +3336,14 @@ const nodeToDelete = ref(null)
 // SKILLTREE-VERWALTUNG
 const showTreeMenu = ref(false)
 const newSkillTreeTitle = ref('')
+
+// Umbenennen (Seed- und eigene Trees). Der Name liegt als Override in den
+// Settings; Referenzkarten und Subtree-Frames lesen ihn live aus
+// `allSkillTrees`.
+const showRenameTreeDialog = ref(false)
+const renameTreeId = ref(null)
+const renameTreeTitle = ref('')
+const renameTreeError = ref('')
 
 // Trainings-Playlist (Staging für den Workout Builder).
 const showPlaylistMenu = ref(false)
@@ -3139,6 +3363,7 @@ const workoutSkillPlaylistCount = computed(
 
 // DEMO: globale Skill-Liste im Bibliotheks-Menü.
 const isGlobalSkillsOpen = ref(false)
+const isSkillTreesOpen = ref(false)
 const globalSkillQuery = ref('')
 const globalSkillSelectedKey = ref('')
 
@@ -3335,10 +3560,30 @@ const subtreeReturnTitle = computed(
 )
 
 // Auswahlmodus (nur im Edit-Modus): Links-Drag zieht eine Auswahlbox.
-// Pannen läuft dann über Leertaste + Ziehen.
-// Ohne den Modus bleibt alles beim Alten: Links-Drag pannt, Shift+Drag
-// zieht eine Auswahlbox.
-const isSelectionMode = ref(false)
+// Pannen läuft dann über Leertaste + Ziehen. Ohne den Modus bleibt
+// Links-Drag Pan; Strg+Drag zieht eine Auswahlbox (Shift nicht mehr).
+const isSelectionMode = computed({
+  get: () => skillTreeSettingsStore.skillSelectionMode === true,
+  set: value => {
+    skillTreeSettingsStore.skillSelectionMode = Boolean(value)
+  }
+})
+
+// Subtree-Drag: beim Ziehen eines Skills wandern alle folgenden,
+// stärker verbundenen Skills mit (related nur, wenn es nichts Stärkeres gibt).
+const isSubtreeDragMode = ref(false)
+let subtreePointerRootId = null
+
+// Strg+Drag = Auswahlbox, im aktiven Auswahlmodus immer.
+const selectionKeyCode = computed(() => {
+  if (!isEditMode.value) {
+    return null
+  }
+
+  return isSelectionMode.value && !isSpacePanning.value
+    ? true
+    : 'Control'
+})
 
 // Vollbild im mobilen Toolbar-Menü (gleiche Funktion wie im Header-Menü).
 const isFullscreen = computed(() => AppFullscreen.isActive)
@@ -3417,6 +3662,276 @@ const todaySkillEntry = computed(() => {
   ) ?? null
 })
 
+const highlightModeOptions = [
+  {label: 'Aus', value: 'off'},
+  {label: 'Fokus-Stufen', value: 'focus'},
+  {label: 'Fokus × Nutzung', value: 'focusUsage'},
+  {label: 'Nutzung (gewichtet)', value: 'usage'},
+  {label: 'Zuletzt genutzt', value: 'recency'},
+  {label: 'Vernachlässigt', value: 'neglect'},
+  {label: 'Meisterschaft', value: 'mastery'},
+  {label: 'Status', value: 'state'}
+]
+
+const highlightStyleOptions = [
+  {label: 'Leuchten', value: 'glow'},
+  {label: 'Abblenden', value: 'fade'},
+  {label: 'Rahmen', value: 'ring'}
+]
+
+const highlightRangeOptions = [
+  {label: '7 Tage', value: 7},
+  {label: '30 Tage', value: 30},
+  {label: '90 Tage', value: 90}
+]
+
+const layoutPresetOptions = [
+  {label: 'Standard (Dagre)', value: 'standard'},
+  {label: 'Fokus unter Skill', value: 'focus'},
+  {label: 'Prerequisite-Mitte', value: 'spine'}
+]
+
+// Fokus-Stufen: manuelle Trainingsabsicht (0 = kein Fokus).
+const focusTierOptions = [
+  {value: 0, label: 'Kein Fokus', icon: 'mdi-circle-outline'},
+  {value: 1, label: 'Beobachten', icon: 'mdi-eye-outline'},
+  {value: 2, label: 'Als Nächstes', icon: 'mdi-arrow-right-bold-outline'},
+  {value: 3, label: 'Primärer Fokus', icon: 'mdi-target'}
+]
+
+function focusTierOf(node) {
+  const value = Number(node?.data?.focusTier)
+  return [1, 2, 3].includes(value) ? value : 0
+}
+
+function focusTierLabel(node) {
+  return focusTierOptions.find(
+    option => option.value === focusTierOf(node)
+  )?.label ?? 'Kein Fokus'
+}
+
+function setFocusTier(node, tier) {
+  if (!node?.id || node.type !== 'skill') {
+    return
+  }
+
+  const value = [1, 2, 3].includes(Number(tier)) ? Number(tier) : 0
+
+  updateSkill('focusTier', value)
+  updateSkill('focusUpdatedAt', value ? Date.now() : null)
+}
+
+const highlightHint = computed(() => {
+  switch (skillTreeSettingsStore.skillHighlightMode) {
+    case 'focus':
+      return 'Stufe 3 leuchtet am stärksten, Stufe 2 mittel, Stufe 1 dezent; ohne Fokus bleibt der Node gedimmt.'
+    case 'focusUsage':
+      return 'Fokus-Stufe setzt die Grundhelligkeit, die tatsächliche Nutzung moduliert sie.'
+    case 'usage':
+      return 'Heller = häufiger genutzt. Ältere Einheiten zählen weniger (Abklingen).'
+    case 'recency':
+      return 'Heller = zuletzt genutzt; ältere Nutzung blendet über den Zeitraum ab.'
+    case 'neglect':
+      return 'Heller = länger nicht genutzt – gut zum Auffinden von Lücken.'
+    case 'mastery':
+      return 'Heller = höhere Meisterschaft (0–1000).'
+    case 'state':
+      return 'Intensität nach Status: gemeistert > aktiv > verfügbar > gesperrt.'
+    default:
+      return 'Keine Hervorhebung aktiv.'
+  }
+})
+
+const highlightUsesRange = computed(() =>
+  ['usage', 'recency', 'neglect', 'focusUsage'].includes(
+    skillTreeSettingsStore.skillHighlightMode
+  )
+)
+
+/**
+ * Nutzungs-Rohdaten für alle Trees (Key `treeId:nodeId`). Wird sowohl
+ * für den aktiven Tree als auch für eingebettete Sub-Tree-Nodes genutzt.
+ * Score = Reps mit exponentiellem Abklingen; Halbwertszeit ≈ Zeitraum/4.
+ */
+const skillHighlightUsage = computed(() => {
+  const mode = skillTreeSettingsStore.skillHighlightMode
+  const range = Number(skillTreeSettingsStore.skillHighlightRange) || 30
+  const map = new Map()
+  const treeMax = new Map()
+
+  if (!['usage', 'recency', 'neglect', 'focusUsage'].includes(mode)) {
+    return {map, treeMax}
+  }
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  for (const [dateKey, entries] of Object.entries(
+    workoutStatisticsStore.statistics ?? {}
+  )) {
+    const date = new Date(`${dateKey}T00:00:00`)
+
+    if (Number.isNaN(date.getTime())) {
+      continue
+    }
+
+    const daysAgo = Math.floor((today - date) / 86400000)
+
+    if (daysAgo < 0 || daysAgo > range) {
+      continue
+    }
+
+    const decay = Math.pow(0.5, daysAgo / Math.max(1, range / 4))
+
+    for (const entry of entries ?? []) {
+      if (
+        entry?.type !== 'skill' ||
+        !entry.skillRef?.treeId ||
+        !entry.skillRef?.nodeId
+      ) {
+        continue
+      }
+
+      const key = `${entry.skillRef.treeId}:${entry.skillRef.nodeId}`
+      const record = map.get(key) ?? {score: 0, lastDays: null}
+
+      record.score += (Number(entry.count) || 0) * decay
+
+      if (record.lastDays == null || daysAgo < record.lastDays) {
+        record.lastDays = daysAgo
+      }
+
+      map.set(key, record)
+    }
+  }
+
+  for (const [key, record] of map) {
+    const treeId = key.slice(0, key.indexOf(':'))
+
+    treeMax.set(treeId, Math.max(treeMax.get(treeId) ?? 0, record.score))
+  }
+
+  return {map, treeMax}
+})
+
+/** Heat 0..1 eines Nodes; `null` = keine Hervorhebung für diesen Node. */
+function highlightValueFor(treeId, nodeId, data) {
+  const mode = skillTreeSettingsStore.skillHighlightMode
+
+  if (mode === 'off' || !treeId || !nodeId) {
+    return null
+  }
+
+  const {map, treeMax} = skillHighlightUsage.value
+  const record = map.get(`${treeId}:${nodeId}`)
+  const maxScore = treeMax.get(treeId) ?? 0
+  const range = Number(skillTreeSettingsStore.skillHighlightRange) || 30
+  const tier = [1, 2, 3].includes(Number(data?.focusTier))
+    ? Number(data.focusTier)
+    : 0
+  let value = 0
+
+  if (mode === 'focus') {
+    value = tier / 3
+  } else if (mode === 'focusUsage') {
+    const usageHeat = maxScore > 0 && record
+      ? Math.sqrt(record.score / maxScore)
+      : 0
+    value = (tier / 3) * (0.35 + usageHeat * 0.65)
+  } else if (mode === 'usage') {
+    value = maxScore > 0 && record
+      ? Math.sqrt(record.score / maxScore)
+      : 0
+  } else if (mode === 'recency') {
+    value = record?.lastDays != null
+      ? 1 - Math.min(record.lastDays / range, 1)
+      : 0
+  } else if (mode === 'neglect') {
+    value = record?.lastDays != null
+      ? Math.min(record.lastDays / range, 1)
+      : 1
+  } else if (mode === 'mastery') {
+    value = (Number(data?.mastery) || 0) / 1000
+  } else if (mode === 'state') {
+    value = {
+      mastered: 1,
+      active: 0.75,
+      available: 0.4,
+      locked: 0.12
+    }[data?.state] ?? 0
+  }
+
+  return Math.max(0, Math.min(1, value))
+}
+
+const skillHighlightHeat = computed(() => {
+  const heat = new Map()
+  const mode = skillTreeSettingsStore.skillHighlightMode
+
+  if (mode === 'off') {
+    return heat
+  }
+
+  for (const node of nodes.value) {
+    if (node.type === 'header' || node.type === 'externalLink') {
+      continue
+    }
+
+    const value = highlightValueFor(
+      loadedTreeId.value,
+      node.id,
+      node.data
+    )
+
+    if (value != null) {
+      heat.set(node.id, value)
+    }
+  }
+
+  return heat
+})
+
+function heatStyleVars(heat) {
+  const t = Math.max(0, Math.min(1, heat))
+  const low = [56, 189, 248]
+  const high = [251, 146, 60]
+  const rgb = low.map((channel, index) =>
+    Math.round(channel + (high[index] - channel) * t)
+  )
+  const alpha = 0.12 + t * 0.5
+
+  return {
+    '--skill-heat': t.toFixed(3),
+    '--skill-heat-color': `rgba(${rgb.join(', ')}, ${alpha.toFixed(2)})`,
+    '--skill-heat-color-strong': `rgba(${rgb.join(', ')}, ${(0.4 + t * 0.55).toFixed(2)})`,
+    '--skill-heat-glow': `${Math.round(4 + t * 24)}px`
+  }
+}
+
+const layoutPresetNeedsFocus = computed(
+  () => skillTreeSettingsStore.skillLayoutPreset === 'focus'
+)
+
+const layoutPresetTargetLabel = computed(() => {
+  const node = selectedNode.value
+
+  if (!node || node.type !== 'skill') {
+    return ''
+  }
+
+  return node.data?.title || ''
+})
+
+const canApplyLayoutPreset = computed(() => {
+  if (!layoutPresetNeedsFocus.value) {
+    return true
+  }
+
+  return Boolean(layoutPresetTargetLabel.value)
+})
+
+
+
 const trackSkillReps = computed(
   () => Number(trackSkillForm.value.reps)
 )
@@ -3452,7 +3967,7 @@ const trackSkillValid = computed(() => {
 
 // VUE FLOW
 const vueFlow = ref(null)
-const {getViewport, setViewport, setCenter, zoomTo, onNodesInitialized, updateNodeInternals, getSelectedNodes, removeSelectedNodes} = useVueFlow()
+const {getViewport, setViewport, setCenter, zoomTo, onNodesInitialized, updateNodeInternals, getSelectedNodes, addSelectedNodes, removeSelectedNodes, multiSelectionActive, userSelectionActive, userSelectionRect} = useVueFlow()
 
 // 3-Punkte-Menüs sollen beim Zoomen eine konstante, gut klickbare
 // Bildschirmgröße behalten. Die Skalierung passiert im Canvas – dort wird
@@ -3554,6 +4069,12 @@ const MASTERY_MAX = 1000
 // davon unberührt.
 const MASTERY_SLIDER_STEP = 5
 
+// Anzeige-Modus der Mastery: klassischer 0-1000-Balken oder XP-Stufen.
+const masteryDisplayOptions = computed(() => [
+  {label: t('SkillTree.mastery.styleBar'), value: 'bar'},
+  {label: t('SkillTree.mastery.styleLevels'), value: 'levels'}
+])
+
 const minZoom = 0.1
 const maxZoom = 8
 const pinchZoomFactor = 4
@@ -3593,6 +4114,7 @@ function SkillNodeWithDesign(props) {
     descendantCount: props.data?.descendantCount ?? 0,
     imageEditing: imageEditNodeId.value === props.data.id,
     masteryShine: skillTreeSettingsStore.masteryShine,
+    masteryDisplayMode: skillTreeSettingsStore.masteryDisplayMode,
     coverLayout: skillTreeSettingsStore.coverLayout,
     transparentMode: skillTreeSettingsStore.transparentMode,
     hoverHighlight: skillTreeSettingsStore.hoverHighlight,
@@ -4157,6 +4679,9 @@ async function insertWorkoutSkillPlaylist() {
 
     workoutBuilderStore.setPlaylist(items)
     workoutBuilderStore.startSession()
+    // Staging nach erfolgreichem Einfügen leeren – die Videos liegen jetzt
+    // in der Builder-Playlist und sollen nicht erneut angeboten werden.
+    workoutSkillPlaylist.value = []
     showPlaylistMenu.value = false
 
     Notify.create({
@@ -4198,6 +4723,16 @@ const isHeaderNode = computed(() => {
 // dem eigenständig geöffneten Sub-Tree vorbehalten.
 const selectedNodeIsEmbedded = computed(
   () => Boolean(selectedNode.value?.data?.embeddedTreeId)
+)
+
+// Detail-Panel kann nur echte Skill-/Header-Nodes bearbeiten. Frames und
+// Karten sind reine Verknüpfungen (Titel gehören dem verlinkten Tree).
+const detailPanelEditable = computed(
+  () => Boolean(selectedNode.value) &&
+    !selectedNodeIsEmbedded.value &&
+    !['subtreeFrame', 'subtreeCard', 'externalLink'].includes(
+      selectedNode.value.type
+    )
 )
 
 // Bild hat Vorrang vor dem Icon. Schlägt das Laden fehl, greift wieder
@@ -4322,6 +4857,11 @@ const embeddedSubtreeNodes = computed(() => {
         y: origin.y + (localCenter.y - entry.territory.y)
       }
 
+      const heat = node.type === 'header' || node.type === 'externalLink'
+        ? null
+        : highlightValueFor(entry.id, node.id, node.data)
+      const heatStyle = skillTreeSettingsStore.skillHighlightStyle
+
       result.push({
         ...node,
         id: viewId,
@@ -4330,6 +4870,12 @@ const embeddedSubtreeNodes = computed(() => {
           x: worldCenter.x - size.width / 2,
           y: worldCenter.y - size.height / 2
         },
+        class: heat != null
+          ? `skill-heat skill-heat--${heatStyle}`
+          : node.class,
+        style: heat != null
+          ? {...(node.style && typeof node.style === 'object' ? node.style : {}), ...heatStyleVars(heat)}
+          : node.style,
         data: {
           ...node.data,
           embeddedTreeId: entry.id,
@@ -4493,9 +5039,16 @@ function toggleNodeCollapse(nodeId) {
 }
 
 const flowNodes = computed(() => {
+  const heatMap = skillHighlightHeat.value
+  const heatStyle = skillTreeSettingsStore.skillHighlightStyle
+
   const skillNodes = nodes.value.map(node => {
     const size = nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
     const collapsed = collapsedNodeIdSet.value.has(node.id)
+    const heat = heatMap.get(node.id)
+    const hasHeat = heat != null &&
+      node.type !== 'header' &&
+      node.type !== 'externalLink'
 
     return {
       ...node,
@@ -4503,8 +5056,12 @@ const flowNodes = computed(() => {
       // wie im Edit-Modus – rein visuell, ohne Vue-Flow-Selektion.
       class: [
         node.class,
-        selectedNode.value?.id === node.id ? 'detail-selected' : ''
+        selectedNode.value?.id === node.id ? 'detail-selected' : '',
+        hasHeat ? `skill-heat skill-heat--${heatStyle}` : ''
       ].filter(Boolean).join(' ') || undefined,
+      style: hasHeat
+        ? {...(node.style && typeof node.style === 'object' ? node.style : {}), ...heatStyleVars(heat)}
+        : node.style,
       // Eingeklappte Zweige bleiben im Store/State, werden aber nicht
       // gerendert. `hidden` statt Entfernen aus dem Array: Positionen und
       // Messungen bleiben erhalten, und Vue Flow meldet keine Löschung.
@@ -4806,18 +5363,22 @@ watch(isEditMode, async () => {
   hoveredEdge.value = null
   isEdgeMenuOpen = false
   clearTimeout(edgeBubbleHideTimer)
-  isSelectionMode.value = false
   showAddMenu.value = false
 
   // Globaler Bearbeiten-Modus und Detail-Panel synchron halten: Beim
   // Aktivieren ist der Node direkt editierbar, beim Verlassen wieder
   // reine Ansicht. Das Auge im Panel erlaubt weiterhin einen kurzen
   // Blick in die Ansicht, ohne den globalen Modus zu verlassen.
-  detailEditMode.value = isEditMode.value && !selectedNodeIsEmbedded.value
+  detailEditMode.value = isEditMode.value && detailPanelEditable.value
 
   // Außerhalb des Edit-Modus macht eine Mehrfachauswahl keinen Sinn
   // (Nodes sind nicht draggable) – Markierungen deshalb aufheben.
+  // Der persistierte Auswahlmodus bleibt beim Wechsel in den Edit-Modus
+  // erhalten und wird nur beim Verlassen zurückgesetzt.
   if (!isEditMode.value) {
+    isSelectionMode.value = false
+    isSubtreeDragMode.value = false
+    subtreePointerRootId = null
     clearNodeSelection()
   }
 
@@ -4828,12 +5389,215 @@ watch(isEditMode, async () => {
   updateNodeInternals()
 })
 
+/**
+ * IDs aller Nodes, die beim Subtree-Drag mitwandern.
+ * Folgekanten: prerequisite/recommended/possibility; `related` nur dann,
+ * wenn ein Node ausschließlich related-Ausgänge hat. External Links und
+ * Subtree-Karten bleiben außen vor.
+ */
+function collectSubtreeDragNodeIds(rootId) {
+  const nodeById = new Map(nodes.value.map(node => [node.id, node]))
+  const outgoing = new Map()
+
+  for (const edge of edges.value) {
+    if (!nodeById.has(edge.source) || !nodeById.has(edge.target)) {
+      continue
+    }
+
+    if (!outgoing.has(edge.source)) {
+      outgoing.set(edge.source, [])
+    }
+
+    outgoing.get(edge.source).push({
+      id: edge.target,
+      type: edge.data?.type ?? 'related'
+    })
+  }
+
+  const result = new Set()
+  const queue = [rootId]
+
+  while (queue.length > 0) {
+    const nodeId = queue.shift()
+    const links = outgoing.get(nodeId) ?? []
+    const strongLinks = links.filter(link => link.type !== 'related')
+    const follow = strongLinks.length > 0 ? strongLinks : links
+
+    for (const link of follow) {
+      if (link.id === rootId || result.has(link.id)) {
+        continue
+      }
+
+      const target = nodeById.get(link.id)
+
+      if (!target || target.type === 'externalLink') {
+        continue
+      }
+
+      result.add(link.id)
+      queue.push(link.id)
+    }
+  }
+
+  return result
+}
+
+// Strg+Drag: Vor dem Box-Start die bestehende Auswahl sichern, weil
+// Vue Flow sie beim Aufziehen der Box leert. Nach dem Loslassen wird die
+// alte Gruppe wieder ergänzt (Datei-Manager-Verhalten).
+let selectionPointerSnapshot = null
+
+function handleSelectionPointerDown(event) {
+  if (event?.button !== 0) {
+    return
+  }
+
+  subtreePointerRootId = null
+
+  // Subtree-Drag: schon beim Pointerdown die ganze Folgegruppe
+  // selektieren, damit Vue Flow sie als Gruppe mitzieht.
+  if (isSubtreeDragMode.value && isEditMode.value) {
+    const nodeElement = event.target?.closest?.('.vue-flow__node')
+    const nodeId = nodeElement?.getAttribute('data-id')
+    const rootNode = nodes.value.find(node => node.id === nodeId)
+
+    if (rootNode && rootNode.type !== 'externalLink') {
+      const descendantIds = collectSubtreeDragNodeIds(rootNode.id)
+      const selection = [
+        rootNode,
+        ...nodes.value.filter(node => descendantIds.has(node.id))
+      ]
+      const previousMultiState = multiSelectionActive.value
+
+      multiSelectionActive.value = false
+      addSelectedNodes(selection)
+      multiSelectionActive.value = previousMultiState
+
+      subtreePointerRootId = rootNode.id
+    }
+  }
+
+  selectionPointerSnapshot = {
+    nodes: [...(getSelectedNodes.value ?? [])],
+    additive: Boolean(
+      event.ctrlKey ||
+      event.metaKey ||
+      isSelectionMode.value
+    ),
+    x: event.clientX,
+    y: event.clientY
+  }
+}
+
+function handleSelectionEnd(event) {
+  const snapshot = selectionPointerSnapshot
+  selectionPointerSnapshot = null
+
+  if (!snapshot?.additive || snapshot.nodes.length === 0) {
+    return
+  }
+
+  // Reiner Strg+Klick auf die Fläche (ohne Ziehen) soll wie ein
+  // Hintergrundklick die Auswahl leeren, nicht wiederherstellen.
+  const moved = Math.hypot(
+    (event?.clientX ?? snapshot.x) - snapshot.x,
+    (event?.clientY ?? snapshot.y) - snapshot.y
+  )
+
+  if (moved < 4) {
+    return
+  }
+
+  const currentIds = new Set(
+    (getSelectedNodes.value ?? []).map(node => node.id)
+  )
+  const missing = snapshot.nodes.filter(
+    node => !currentIds.has(node.id) && !node.data?.embeddedTreeId
+  )
+
+  if (missing.length === 0) {
+    return
+  }
+
+  const previousMultiState = multiSelectionActive.value
+  multiSelectionActive.value = true
+  addSelectedNodes(missing)
+  multiSelectionActive.value = previousMultiState
+}
+
+/*
+ * Additive Box-Auswahl: Vue Flow ersetzt beim Aufziehen die Auswahl in
+ * jedem Pointermove durch die Nodes im Rechteck. Dadurch verschwinden
+ * bereits per Strg+Klick gewählte Nodes kurzzeitig (und sind beim
+ * Loslassen nur über den Snapshot wieder da).
+ *
+ * Solange die Box aktiv ist, die gesicherte Auswahl nach jedem
+ * Auswahl-Update wieder ergänzen. `flush: 'post'` sorgt dafür, dass die
+ * Node-Flags von Vue Flow bereits aktualisiert sind; der zusätzliche
+ * Paint-Schritt dazwischen entfällt.
+ */
+watch(
+  [() => getSelectedNodes.value.map(node => node.id), userSelectionActive],
+  () => {
+    const snapshot = selectionPointerSnapshot
+    const rect = userSelectionRect.value
+
+    if (!snapshot?.additive || !userSelectionActive.value) {
+      return
+    }
+
+    // Winzige Bewegung (Strg+Klick mit Jitter) soll weiterhin als
+    // Hintergrundklick die Auswahl leeren, nicht wiederherstellen.
+    if (!rect || Math.max(rect.width, rect.height) < 4) {
+      return
+    }
+
+    const currentIds = new Set(
+      (getSelectedNodes.value ?? []).map(node => node.id)
+    )
+    const missing = snapshot.nodes.filter(
+      node => !currentIds.has(node.id) && !node.data?.embeddedTreeId
+    )
+
+    if (missing.length === 0) {
+      return
+    }
+
+    const previousMultiState = multiSelectionActive.value
+    multiSelectionActive.value = true
+    addSelectedNodes(missing)
+    multiSelectionActive.value = previousMultiState
+  },
+  {flush: 'post'}
+)
+
+// Toolbar-Auswahlmodus ist einmalig: Sobald die ausgewählten Skills
+// tatsächlich verschoben werden, fällt der Modus automatisch aus.
+// Bis dahin dürfen beliebig viele Auswahlversuche stattfinden.
+function handleNodeDragStart() {
+  if (!isSelectionMode.value) {
+    return
+  }
+
+  isSelectionMode.value = false
+}
+
 // Auswahlmodus aus → Space-Pan zurücksetzen (sonst bliebe der Zustand
 // hängen, wenn man Space beim Umschalten noch hält).
 watch(isSelectionMode, enabled => {
   if (!enabled) {
     isSpacePanning.value = false
   }
+})
+
+// Library-Menü startet bei jedem Öffnen zugeklappt.
+watch(showTreeMenu, open => {
+  if (!open) {
+    return
+  }
+
+  isSkillTreesOpen.value = false
+  isGlobalSkillsOpen.value = false
 })
 
 onUnmounted(() => {
@@ -6014,6 +6778,84 @@ function createUniqueSkillTreeTitle(baseTitle, suffix = '') {
   return candidate
 }
 
+/**
+ * Öffnet den Umbenennen-Dialog für einen Tree (Seed oder eigener Tree).
+ */
+function openRenameSkillTree(treeId) {
+  const tree = allSkillTrees.value[treeId]
+
+  if (!tree) {
+    return
+  }
+
+  renameTreeId.value = treeId
+  renameTreeTitle.value = tree.title
+  renameTreeError.value = ''
+  showRenameTreeDialog.value = true
+}
+
+function closeRenameSkillTree() {
+  showRenameTreeDialog.value = false
+  renameTreeId.value = null
+  renameTreeTitle.value = ''
+  renameTreeError.value = ''
+}
+
+/**
+ * Speichert den neuen Namen als Override in den Settings. Referenzkarten
+ * und eingebettete Frames hängen an `allSkillTrees` und ziehen automatisch
+ * nach. Zurücksetzen auf den Originalnamen entfernt den Override.
+ */
+function renameSkillTree() {
+  const treeId = renameTreeId.value
+
+  if (!treeId) {
+    return
+  }
+
+  const nextTitle = renameTreeTitle.value.trim()
+
+  if (!nextTitle) {
+    renameTreeError.value = 'Bitte einen Namen eingeben.'
+    return
+  }
+
+  const duplicate = Object.entries(allSkillTrees.value).some(
+    ([id, tree]) =>
+      id !== treeId &&
+      tree.title.trim().toLowerCase() === nextTitle.toLowerCase()
+  )
+
+  if (duplicate) {
+    renameTreeError.value = 'Dieser Name ist bereits vergeben.'
+    return
+  }
+
+  const originalTitle = (
+    seedSkillTrees[treeId]?.title
+    ?? customSkillTrees.value[treeId]?.title
+    ?? ''
+  ).trim()
+
+  const titles = {...(skillTreeSettingsStore.skillTreeTitles ?? {})}
+
+  if (nextTitle === originalTitle) {
+    delete titles[treeId]
+  } else {
+    titles[treeId] = nextTitle
+  }
+
+  skillTreeSettingsStore.skillTreeTitles = titles
+
+  closeRenameSkillTree()
+
+  Notify.create({
+    type: 'positive',
+    message: `Skilltree umbenannt in „${nextTitle}“.`,
+    timeout: 1800
+  })
+}
+
 function createSkillTree() {
   const rawTitle = newSkillTreeTitle.value.trim()
 
@@ -6157,6 +6999,11 @@ function exportActiveSkillTree(options = {}) {
       delete data.state
     }
 
+    if (!resolvedOptions.focusTiers) {
+      delete data.focusTier
+      delete data.focusUpdatedAt
+    }
+
     return {
       ...node,
       data
@@ -6202,7 +7049,8 @@ function openExportDialog() {
   exportOptions.value = {
     personalNotes: false,
     mastery: true,
-    state: true
+    state: true,
+    focusTiers: false
   }
   showTreeMenu.value = false
   showExportDialog.value = true
@@ -6416,6 +7264,16 @@ function loadSkillTreeFromMenu(id) {
   showTreeMenu.value = false
 }
 
+/**
+ * Öffnet die Fokus-Ansicht als eigene Full-Page-Route. Die drei Slots
+ * werden dort aus `focusViewTreeIds` geladen und sind unabhängig vom
+ * aktiven Tree der normalen Ansicht.
+ */
+function openFocusView() {
+  showTreeMenu.value = false
+  router.push('/skill-tree/focus')
+}
+
 function requestDeleteActiveSkillTree() {
   const id = activeSkillTreeId.value
   const usage = skillTreeStore.getTreeUsage(id)
@@ -6479,6 +7337,15 @@ function confirmDeleteSkillTree() {
 
   // Gespeicherten Stand in beiden Fällen entfernen.
   skillTreeStore.resetSkillTree(target.id)
+
+  // Einen gesetzten Anzeigenamen ebenfalls verwerfen, damit ein neu
+  // eingeblendeter Seed wieder seinen Originaltitel bekommt.
+  const nextTitles = {...(skillTreeSettingsStore.skillTreeTitles ?? {})}
+
+  if (nextTitles[target.id]) {
+    delete nextTitles[target.id]
+    skillTreeSettingsStore.skillTreeTitles = nextTitles
+  }
 
   if (target.isCustom) {
     const nextCustom = {...customSkillTrees.value}
@@ -6551,7 +7418,7 @@ function toggleSkill(nodeId) {
         : node
     )
 
-    updateSkillAvailability()
+    updateSkillAvailability({animateUnlocks: true})
     refreshSelectedNode()
   }
 
@@ -6970,7 +7837,9 @@ function updateSkill(property, value) {
   // Mastery/State können die Verfügbarkeit bzw. die Meisterung verändern
   // (z. B. aktiver Skill erreicht 100% Mastery → gemeistert).
   if (['mastery', 'state'].includes(property)) {
-    updateSkillAvailability()
+    updateSkillAvailability({
+      animateUnlocks: property === 'state' && value === 'active'
+    })
   }
 
   selectedNode.value = nodes.value.find(
@@ -7023,6 +7892,31 @@ function resetNodeImageFit(nodeId) {
   if (imageEditNodeId.value === nodeId) {
     imageEditNodeId.value = null
   }
+}
+
+// Ein Icon-Feld = genau ein Graphem. Intl.Segmenter hält auch
+// zusammengesetzte Emojis (Flags, ZWJ-Familien) zusammen.
+const iconGraphemeSegmenter =
+  typeof Intl !== 'undefined' && Intl.Segmenter
+    ? new Intl.Segmenter(undefined, {granularity: 'grapheme'})
+    : null
+
+function firstIconGrapheme(value) {
+  const text = String(value ?? '').trimStart()
+
+  if (!text) {
+    return ''
+  }
+
+  if (iconGraphemeSegmenter) {
+    const first = iconGraphemeSegmenter
+      .segment(text)[Symbol.iterator]()
+      .next().value
+
+    return first?.segment ?? ''
+  }
+
+  return Array.from(text)[0] ?? ''
 }
 
 function triggerSkillImageUpload() {
@@ -7312,7 +8206,238 @@ function openLayoutDialog() {
   showLayoutConfirm.value = true
 }
 
-function layoutNodes() {
+function applyLayoutPreset() {
+  const preset = skillTreeSettingsStore.skillLayoutPreset
+
+  if (preset === 'focus' && !layoutPresetTargetLabel.value) {
+    Notify.create({
+      type: 'warning',
+      message: 'Für den Fokus-Layout zuerst einen Skill auswählen.',
+      timeout: 2200
+    })
+    return
+  }
+
+  layoutNodes(preset)
+}
+
+/**
+ * Adjazenz aller sichtbaren Skill-/Header-Nodes (ungerichtet, ohne
+ * Sub-Tree-Endpunkte). Basis für das Fokus-Layout.
+ */
+function buildLayoutAdjacency() {
+  const adjacency = new Map(nodes.value.map(node => [node.id, []]))
+
+  for (const edge of edges.value) {
+    if (
+      !adjacency.has(edge.source) ||
+      !adjacency.has(edge.target) ||
+      isSubtreeEndpoint(edge.source) ||
+      isSubtreeEndpoint(edge.target)
+    ) {
+      continue
+    }
+
+    adjacency.get(edge.source).push(edge.target)
+    adjacency.get(edge.target).push(edge.source)
+  }
+
+  return adjacency
+}
+
+/**
+ * Fokus-Layout: der gewählte Skill bleibt an seiner Position, alle
+ * anderen Nodes werden nach Graph-Abstand in geraden Reihen darunter
+ * verteilt (Breite zentriert unter dem Fokus).
+ */
+function buildFocusTargets(focusId, spacing) {
+  const focusNode = nodes.value.find(node => node.id === focusId)
+
+  if (!focusNode) {
+    return null
+  }
+
+  const adjacency = buildLayoutAdjacency()
+  const distance = new Map([[focusId, 0]])
+  const queue = [focusId]
+
+  while (queue.length > 0) {
+    const id = queue.shift()
+
+    for (const next of adjacency.get(id) ?? []) {
+      if (distance.has(next)) {
+        continue
+      }
+
+      distance.set(next, distance.get(id) + 1)
+      queue.push(next)
+    }
+  }
+
+  const groups = new Map()
+
+  for (const node of nodes.value) {
+    const d = distance.has(node.id)
+      ? distance.get(node.id)
+      : Number.MAX_SAFE_INTEGER
+
+    if (!groups.has(d)) {
+      groups.set(d, [])
+    }
+
+    groups.get(d).push(node)
+  }
+
+  const anchor = focusNode.position ?? {x: 0, y: 0}
+  const targets = new Map()
+  const distances = [...groups.keys()].sort((a, b) => a - b)
+
+  let y = anchor.y
+  let previousHeight = 0
+
+  distances.forEach((d, index) => {
+    const row = groups.get(d)
+      .slice()
+      .sort((a, b) =>
+        a.position.x - b.position.x || a.id.localeCompare(b.id)
+      )
+    const sizes = row.map(node =>
+      nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
+    )
+    const rowHeight = Math.max(...sizes.map(size => size.height))
+    const totalWidth = sizes.reduce((sum, size) => sum + size.width, 0) +
+      spacing.nodesep * Math.max(0, row.length - 1)
+
+    if (index > 0) {
+      y += previousHeight / 2 + spacing.ranksep + rowHeight / 2
+    }
+
+    let x = anchor.x - totalWidth / 2
+
+    row.forEach((node, i) => {
+      const size = sizes[i]
+      targets.set(node.id, {
+        x: x + size.width / 2,
+        y
+      })
+      x += size.width + spacing.nodesep
+    })
+
+    previousHeight = rowHeight
+  })
+
+  return targets
+}
+
+/**
+ * Prerequisite-Mitte: behält das Dagre-Layout, verschiebt aber jede
+ * Rang-Zeile so, dass der Knoten der längsten Prerequisite-Kette exakt
+ * in der Mitte (x = 0) liegt. Zweige bleiben dadurch links/rechts.
+ */
+function centerPrerequisiteSpine(targets) {
+  const prerequisiteEdges = edges.value.filter(edge =>
+    edge.data?.type === 'prerequisite' &&
+    targets.has(edge.source) &&
+    targets.has(edge.target) &&
+    !isSubtreeEndpoint(edge.source) &&
+    !isSubtreeEndpoint(edge.target)
+  )
+
+  if (prerequisiteEdges.length === 0) {
+    return false
+  }
+
+  const ids = [...targets.keys()]
+  const adjacency = new Map(ids.map(id => [id, []]))
+  const indegree = new Map(ids.map(id => [id, 0]))
+
+  for (const edge of prerequisiteEdges) {
+    adjacency.get(edge.source).push(edge.target)
+    indegree.set(edge.target, indegree.get(edge.target) + 1)
+  }
+
+  const queue = ids.filter(id => indegree.get(id) === 0)
+  const order = []
+
+  while (queue.length > 0) {
+    const id = queue.shift()
+    order.push(id)
+
+    for (const next of adjacency.get(id)) {
+      indegree.set(next, indegree.get(next) - 1)
+
+      if (indegree.get(next) === 0) {
+        queue.push(next)
+      }
+    }
+  }
+
+  const distance = new Map(ids.map(id => [id, 0]))
+  const previous = new Map()
+
+  for (const id of order) {
+    for (const next of adjacency.get(id)) {
+      if (distance.get(id) + 1 > distance.get(next)) {
+        distance.set(next, distance.get(id) + 1)
+        previous.set(next, id)
+      }
+    }
+  }
+
+  if (order.length === 0) {
+    return false
+  }
+
+  let endId = order[0]
+
+  for (const id of order) {
+    if (distance.get(id) > distance.get(endId)) {
+      endId = id
+    }
+  }
+
+  const chain = []
+
+  while (endId) {
+    chain.unshift(endId)
+    endId = previous.get(endId)
+  }
+
+  if (chain.length < 2) {
+    return false
+  }
+
+  const chainSet = new Set(chain)
+  const ranks = new Map()
+
+  for (const [id, position] of targets) {
+    const key = Math.round(position.y)
+
+    if (!ranks.has(key)) {
+      ranks.set(key, [])
+    }
+
+    ranks.get(key).push(id)
+  }
+
+  for (const idsAtRank of ranks.values()) {
+    const spineId = idsAtRank.find(id => chainSet.has(id))
+
+    if (!spineId) {
+      continue
+    }
+
+    const offset = -targets.get(spineId).x
+
+    for (const id of idsAtRank) {
+      targets.get(id).x += offset
+    }
+  }
+
+  return true
+}
+
+function layoutNodes(preset = 'standard') {
   const graph = new dagre.graphlib.Graph()
 
   graph.setDefaultEdgeLabel(() => ({}))
@@ -7421,7 +8546,7 @@ function layoutNodes() {
     ])
   )
 
-  const targetPositions = new Map(
+  let targetPositions = new Map(
     nodes.value.map(node => {
       const position = graph.node(node.id)
 
@@ -7435,6 +8560,27 @@ function layoutNodes() {
       ]
     })
   )
+
+  if (preset === 'focus') {
+    const focusTargets = buildFocusTargets(
+      selectedNode.value?.id,
+      spacing
+    )
+
+    if (focusTargets) {
+      targetPositions = focusTargets
+    }
+  } else if (preset === 'spine') {
+    const centered = centerPrerequisiteSpine(targetPositions)
+
+    if (!centered) {
+      Notify.create({
+        type: 'info',
+        message: 'Keine Prerequisite-Kette gefunden – Standard-Layout bleibt.',
+        timeout: 2200
+      })
+    }
+  }
 
   /*
    * Karten und Subtree-Frames hängen nicht am Dagre-Graph. Sie werden
@@ -7495,29 +8641,50 @@ function layoutNodes() {
     return null
   }
 
-  // Verbundene Haupt-Nodes je Karte/Frame (nur direkte Kanten).
+  // Verbundene Haupt-Nodes je Karte/Frame (nur direkte Kanten) inkl.
+  // Kanten-Priorität, damit die Karte am stärksten Anker landet.
   const connectedMainNodes = new Map()
+  const connectedMainPriority = new Map()
+
+  const connectionPriority = edge => ({
+    prerequisite: 4,
+    recommended: 3,
+    possibility: 2,
+    related: 1
+  }[edge.data?.type] ?? 0)
+
+  const addConnection = (treeId, nodeId, priority) => {
+    if (!connectedMainNodes.has(treeId)) {
+      connectedMainNodes.set(treeId, new Set())
+      connectedMainPriority.set(treeId, new Map())
+    }
+
+    connectedMainNodes.get(treeId).add(nodeId)
+
+    const priorities = connectedMainPriority.get(treeId)
+    priorities.set(
+      nodeId,
+      Math.max(priorities.get(nodeId) ?? 0, priority)
+    )
+  }
 
   for (const edge of edges.value) {
     const sourceTreeId = subtreeIdFromNodeId(edge.source)
     const targetTreeId = subtreeIdFromNodeId(edge.target)
+    const priority = connectionPriority(edge)
 
     if (sourceTreeId && mainRectById.has(edge.target)) {
-      if (!connectedMainNodes.has(sourceTreeId)) {
-        connectedMainNodes.set(sourceTreeId, new Set())
-      }
-
-      connectedMainNodes.get(sourceTreeId).add(edge.target)
+      addConnection(sourceTreeId, edge.target, priority)
     }
 
     if (targetTreeId && mainRectById.has(edge.source)) {
-      if (!connectedMainNodes.has(targetTreeId)) {
-        connectedMainNodes.set(targetTreeId, new Set())
-      }
-
-      connectedMainNodes.get(targetTreeId).add(edge.source)
+      addConnection(targetTreeId, edge.source, priority)
     }
   }
+
+  const mainCenterX = Number.isFinite(mainMinX)
+    ? mainMinX + (mainMaxX - mainMinX) / 2
+    : 0
 
   const placementGap = 80
   const collisionPadding = 40
@@ -7544,10 +8711,15 @@ function layoutNodes() {
     subtreeSizes.set(entry.id, size)
 
     const connectedIds = connectedMainNodes.get(entry.id)
+    const priorities = connectedMainPriority.get(entry.id) ?? new Map()
     const anchors = connectedIds
       ? [...connectedIds]
-        .map(nodeId => mainRectById.get(nodeId))
-        .filter(Boolean)
+        .map(nodeId => ({
+          nodeId,
+          rect: mainRectById.get(nodeId),
+          priority: priorities.get(nodeId) ?? 0
+        }))
+        .filter(anchor => Boolean(anchor.rect))
       : []
 
     if (anchors.length === 0) {
@@ -7555,29 +8727,85 @@ function layoutNodes() {
       continue
     }
 
-    const anchorMinX = Math.min(...anchors.map(rect => rect.x))
-    const anchorMaxX = Math.max(...anchors.map(rect => rect.x + rect.width))
-    const anchorMinY = Math.min(...anchors.map(rect => rect.y))
-    const anchorMaxY = Math.max(...anchors.map(rect => rect.y + rect.height))
-    const anchorCenterX = (anchorMinX + anchorMaxX) / 2
-    const anchorCenterY = (anchorMinY + anchorMaxY) / 2
+    // Stärkste Verbindung zuerst; bei Gleichstand der Anker, der näher
+    // an der Baummitte liegt (verhindert Ausreißer an den Rand).
+    anchors.sort((a, b) => {
+      if (b.priority !== a.priority) {
+        return b.priority - a.priority
+      }
 
+      const centerA = a.rect.x + a.rect.width / 2
+      const centerB = b.rect.x + b.rect.width / 2
+
+      return Math.abs(centerA - mainCenterX) -
+        Math.abs(centerB - mainCenterX)
+    })
+
+    const anchor = anchors[0].rect
+    const anchorCenterX = anchor.x + anchor.width / 2
+    const anchorCenterY = anchor.y + anchor.height / 2
+    const belowY = anchor.y + anchor.height + placementGap
+    const sideCenterY = anchorCenterY - size.height / 2
+    const centerX = anchorCenterX - size.width / 2
+    const rightX = anchor.x + anchor.width + placementGap
+    const leftX = anchor.x - placementGap - size.width
+
+    // Bewusst NUR lokale Kandidaten: unter dem Anker zuerst, dann direkt
+    // daneben, dann in einer lokalen Spalte darunter. Keine globale
+    // "rechts neben den ganzen Baum"-Position für verbundene Karten.
     const candidates = [
-      {x: anchorMaxX + placementGap, y: anchorCenterY - size.height / 2},
-      {x: mainMaxX + placementGap, y: anchorCenterY - size.height / 2},
-      {x: anchorMinX - placementGap - size.width, y: anchorCenterY - size.height / 2},
-      {x: mainMinX - placementGap - size.width, y: anchorCenterY - size.height / 2},
-      {x: anchorCenterX - size.width / 2, y: anchorMaxY + placementGap},
-      {x: anchorCenterX - size.width / 2, y: anchorMinY - placementGap - size.height}
+      {x: centerX, y: belowY},
+      {x: rightX, y: belowY},
+      {x: leftX, y: belowY},
+      {x: rightX, y: sideCenterY},
+      {x: leftX, y: sideCenterY}
     ]
 
-    const placement = candidates
+    for (let step = 1; step <= 8; step++) {
+      const stepY = belowY + step * (size.height + placementGap / 2)
+
+      candidates.push({x: centerX, y: stepY})
+      candidates.push({
+        x: centerX - step * (size.width / 2 + placementGap / 2),
+        y: stepY
+      })
+      candidates.push({
+        x: centerX + step * (size.width / 2 + placementGap / 2),
+        y: stepY
+      })
+    }
+
+    let placement = candidates
       .map(candidate => ({
         ...candidate,
         width: size.width,
         height: size.height
       }))
       .find(candidate => !placedRects.some(rect => overlaps(rect, candidate)))
+
+    // Letzter lokaler Ausweg: unterhalb des Baums, aber horizontal am
+    // Anker ausgerichtet (nicht am anderen Ende der Zeichenfläche).
+    if (!placement && Number.isFinite(mainMaxY)) {
+      let y = mainMaxY + placementGap
+      let guard = 0
+
+      while (guard < 40) {
+        const candidate = {
+          x: centerX,
+          y,
+          width: size.width,
+          height: size.height
+        }
+
+        if (!placedRects.some(rect => overlaps(rect, candidate))) {
+          placement = candidate
+          break
+        }
+
+        y += size.height + placementGap / 2
+        guard++
+      }
+    }
 
     if (!placement) {
       fallbackEntries.push(entry)
@@ -7788,7 +9016,12 @@ function fitLayoutContent(bounds) {
 
 // region DETAIL PANEL
 
-function handleNodeClick({node}) {
+function handleNodeClick({node, event}) {
+  const keepSubtreeSelection = isSubtreeDragMode.value &&
+    subtreePointerRootId === node?.id
+
+  subtreePointerRootId = null
+
   // Sub-Tree-Karten sind reine Navigation und öffnen den Tree selbst.
   if (node?.type === 'subtreeCard') {
     return
@@ -7797,6 +9030,22 @@ function handleNodeClick({node}) {
   // External-Link-Nodes öffnen beim Klick die URL (im Node selbst) und
   // haben kein Detail-Panel mit State/Mastery.
   if (node?.type === 'externalLink') {
+    return
+  }
+
+  // Strg+Klick ändert nur die Auswahl (Datei-Manager-Verhalten) und
+  // lässt das Detail-Panel unangetastet.
+  if (event?.ctrlKey || event?.metaKey) {
+    return
+  }
+
+  // Subtree-Frames sind reine Verknüpfungen: Panel zeigt nur Info,
+  // keine Bearbeitung (Titel gehört zum verlinkten Tree).
+  if (node?.type === 'subtreeFrame') {
+    selectedNode.value = node
+    detailEditMode.value = false
+    mobileSheetHeight.value = 55
+    activeSkillVideoId.value = null
     return
   }
 
@@ -7812,8 +9061,23 @@ function handleNodeClick({node}) {
 
   hoverPreviewSuppressedNodeId.value = node?.id ?? null
   selectedNode.value = node
-  // Im globalen Bearbeiten-Modus direkt mit offenem Formular starten.
+
+  // Ohne Strg: Ein Klick auf einen bereits mitselektierten Skill
+  // reduziert die Gruppe auf genau diesen Skill.
+  const selectedNodes = getSelectedNodes.value ?? []
+
+  if (selectedNodes.length > 1 && !keepSubtreeSelection) {
+    addSelectedNodes([node])
+  }
+
+  // Globaler Bearbeiten-Modus hat Vorrang. Im View-Modus bleibt der
+  // zuletzt explizit gewählte Panel-Modus erhalten (sticky), damit man
+  // mehrere Skills nacheinander bearbeiten kann, ohne jedes Mal neu
+  // umzuschalten. Ein Klick auf die Canvas-Fläche setzt ihn zurück.
   detailEditMode.value = isEditMode.value
+    ? true
+    : detailEditMode.value
+
   mobileSheetHeight.value = 55
   activeSkillVideoId.value = null
 }
@@ -8910,7 +10174,150 @@ function collectPrerequisiteBranch (nodeId, nodeLookup, visited = new Set()) {
   return result
 }
 
-function updateSkillAvailability() {
+// ─────────────────────────────────────────
+// FREISCHALT-ANIMATION
+// ─────────────────────────────────────────
+
+let unlockSequenceActive = false
+let unlockSequenceToken = 0
+
+function unlockAnimationWait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
+function findRenderedSkillNode(nodeId) {
+  const wrapper = [...document.querySelectorAll('.vue-flow__node')]
+    .find(element => element.getAttribute('data-id') === nodeId)
+
+  return wrapper?.querySelector('.skill-node') ?? null
+}
+
+function animateUnlockedNode(nodeId) {
+  const element = findRenderedSkillNode(nodeId)
+
+  if (!element?.animate) {
+    return
+  }
+
+  const baseShadow = getComputedStyle(element).boxShadow
+  const glowShadow = !baseShadow || baseShadow === 'none'
+    ? '0 0 42px rgba(124, 58, 237, 0.85)'
+    : `0 0 42px rgba(124, 58, 237, 0.85), ${baseShadow}`
+
+  element.animate([
+    {
+      opacity: 0.45,
+      filter: 'brightness(0.55) saturate(0.35)',
+      transform: 'scale(0.92)',
+      boxShadow: '0 0 0 rgba(124, 58, 237, 0)'
+    },
+    {
+      opacity: 1,
+      filter: 'brightness(1.35) saturate(1.35)',
+      transform: 'scale(1.05)',
+      boxShadow: glowShadow,
+      offset: 0.42
+    },
+    {
+      opacity: 1,
+      filter: 'brightness(1) saturate(1)',
+      transform: 'scale(1)',
+      boxShadow: baseShadow
+    }
+  ], {
+    duration: 850,
+    easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+  })
+}
+
+/**
+ * Zeigt frisch freigeschaltete Skills nacheinander: zentrieren, kurz
+ * aufleuchten, weiter zum nächsten. Maximal 10 Stationen, danach wird
+ * der ursprüngliche Viewport wiederhergestellt.
+ */
+async function playUnlockSequence(candidates) {
+  if (
+    unlockSequenceActive ||
+    !candidates.length ||
+    !skillTreeSettingsStore.skillUnlockAnimation ||
+    prefersReducedMotion()
+  ) {
+    return
+  }
+
+  const sequenceTreeId = loadedTreeId.value
+  const token = ++unlockSequenceToken
+  const originalViewport = {...getViewport()}
+  const originalRenderAll = renderAllNodes.value
+
+  unlockSequenceActive = true
+  renderAllNodes.value = true
+
+  await nextTick()
+
+  try {
+    for (const node of candidates.slice(0, 10)) {
+      if (
+        token !== unlockSequenceToken ||
+        loadedTreeId.value !== sequenceTreeId
+      ) {
+        break
+      }
+
+      const liveNode = nodes.value.find(item => item.id === node.id)
+
+      if (!liveNode || liveNode.data?.state !== 'available') {
+        continue
+      }
+
+      const size = nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
+      const container =
+        vueFlow.value?.$el ??
+        document.querySelector('.vue-flow')
+      const viewportWidth =
+        container?.getBoundingClientRect?.().width ?? 1000
+      const targetZoom = Math.max(
+        1.2,
+        Math.min(4, (viewportWidth * 0.4) / Math.max(1, size.width))
+      )
+
+      await setCenter(liveNode.position.x, liveNode.position.y, {
+        zoom: targetZoom,
+        duration: 350
+      })
+      await unlockAnimationWait(300)
+
+      if (token !== unlockSequenceToken) {
+        break
+      }
+
+      animateUnlockedNode(node.id)
+      await unlockAnimationWait(1150)
+    }
+  } finally {
+    if (loadedTreeId.value === sequenceTreeId) {
+      await setViewport(originalViewport, {duration: 500})
+      await unlockAnimationWait(550)
+    }
+
+    renderAllNodes.value = originalRenderAll
+
+    if (token === unlockSequenceToken) {
+      unlockSequenceActive = false
+    }
+  }
+}
+
+function updateSkillAvailability(options = {}) {
+  const previousStates = options.animateUnlocks
+    ? new Map(nodes.value.map(node => [node.id, node.data?.state]))
+    : null
+
   // Pass 1: Skills. Header werden hier ausgelassen und erst danach
   // anhand der aktualisierten Skill-States berechnet.
   nodes.value = nodes.value.map(node => {
@@ -8994,6 +10401,32 @@ function updateSkillAvailability() {
       }
     }
   })
+
+  if (
+    options.animateUnlocks &&
+    previousStates &&
+    skillTreeSettingsStore.skillUnlockAnimation
+  ) {
+    const unlocked = nodes.value
+      .filter(node =>
+        node.type !== 'header' &&
+        node.type !== 'externalLink' &&
+        node.data?.state === 'available' &&
+        previousStates.get(node.id) !== 'available' &&
+        !hiddenNodeIds.value.has(node.id)
+      )
+      .sort(
+        (first, second) =>
+          (first.position?.x ?? 0) - (second.position?.x ?? 0)
+      )
+      .slice(0, 10)
+
+    if (unlocked.length > 0) {
+      playUnlockSequence(unlocked).catch(error => {
+        console.warn('[Skilltree] Freischalt-Animation abgebrochen:', error)
+      })
+    }
+  }
 }
 
 function canDeactivateSkill(nodeId) {
@@ -9023,258 +10456,7 @@ function canDeactivateSkill(nodeId) {
 // endregion HELPER FUNCTIONS
 </script>
 
-<style>
-@import '@vue-flow/core/dist/style.css';
-@import '@vue-flow/core/dist/theme-default.css';
 
-/*
- * Verbindungspunkte (Handles)
- *
- * Etwas größer als der Vue-Flow-Standard (6 px), damit sie sichtbar und
- * per Maus/Touch gut greifbar sind. Die Trefferfläche wird zusätzlich per
- * Pseudo-Element vergrößert – das ändert die Optik nicht, nur das Ziel.
- */
-.skill-tree .vue-flow__handle {
-  width: 12px;
-  height: 12px;
-  min-width: 12px;
-  min-height: 12px;
-
-  border: 2px solid #fff;
-  background: var(--skill-node-frame-color, #7c3aed);
-
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-}
-
-.skill-tree .vue-flow__handle::after {
-  content: '';
-
-  position: absolute;
-  inset: -6px;
-
-  border-radius: 50%;
-}
-
-/*
- * DARK MODE: Skill- und Header-Nodes
- *
- * Dunkler, leicht violetter Hintergrund (nicht komplett schwarz, damit
- * sich die Nodes vom Seitenhintergrund abheben) und helle Schrift.
- *
- * Das Mastered-Design ist bewusst ausgenommen: Es behält seinen hellen
- * Untergrund und die Gold-Emblem-Schicht, damit der Gold-Look in beiden
- * Modi exakt gleich bleibt.
- */
-body.body--dark .skill-node:not(.skill-node--mastered) {
-  --skill-node-background: linear-gradient(
-    135deg,
-    #262330 0%,
-    #201d28 50%,
-    #262330 100%
-  );
-  --skill-node-inner-border: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --skill-node-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
-
-  color: #e9e6f2;
-}
-
-body.body--dark .skill-node:not(.skill-node--mastered) .skill-node__mastery-bar {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-body.body--dark .skill-node:not(.skill-node--mastered) .skill-node__image {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-body.body--dark .skill-node:not(.skill-node--mastered) .skill-node__title--pill {
-  border-color: color-mix(
-    in srgb,
-    var(--skill-node-frame-color) 55%,
-    #2b2836
-  );
-  background: color-mix(
-    in srgb,
-    var(--skill-node-frame-color) 18%,
-    #1f1d27
-  );
-  color: #f2f0ff;
-}
-
-body.body--dark .skill-header-node {
-  --skill-node-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
-
-  background: #24212c;
-  color: #e9e6f2;
-}
-
-/*
- * Während Pan/Zoom werden alle Endlos-Effekte der Nodes angehalten.
- * Das betrifft bewusst nur Animationszeit, nicht das Design: Nach dem
- * Loslassen läuft alles exakt dort weiter, wo es aufgehört hat.
- *
- * Grund: Filter- und Box-Shadow-Animationen müssen sonst jeden Frame neu
- * gerastert werden – zusammen mit dem Viewport-Transform reicht das
- * Compositing-Budget nicht mehr.
- */
-.is-vueflow-interacting {
-  .skill-orb,
-  .skill-orb *,
-  .skill-node__mastery-bar--shine .skill-node__mastery-bar-progress::after,
-  .skill-node--mastered,
-  .skill-node--mastered::after,
-  .skill-header-node--mastered {
-    animation-play-state: paused !important;
-  }
-
-  /*
-   * Der Filter-Glow der Orbs (drop-shadow) bleibt auch im pausierten
-   * Zustand eine eigene Raster-Ebene und ist beim Pan/Zoom der größte
-   * Einzelposten. Während der Bewegung wird er deshalb entfernt.
-   *
-   * Stattdessen bekommen Gem und Crystal einen statischen, günstigen
-   * Box-Shadow-Glow direkt auf der sichtbaren Form (nicht auf dem
-   * transparenten Orb-Button – das erzeugte den abgesetzten Halo).
-   * Die Orb-Animationen sind währenddessen pausiert.
-   */
-  .skill-orb,
-  .skill-orb * {
-    filter: none !important;
-    text-shadow: none !important;
-  }
-
-  /*
-   * Sanfter, statischer Glow während der Bewegung – exakt im Orb-Zentrum.
-   *
-   * Bewusst kein Box-Shadow (das erzeugt je nach Form einen abgesetzten
-   * Halo/Ring) und kein Filter (Rasterkosten). Ein radialer Verlauf ist
-   * günstig, mittig und ohne Kante.
-   */
-  .skill-orb--gem::before,
-  .skill-orb--crystal::before {
-    content: '';
-
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    z-index: 0;
-
-    width: 30px;
-    height: 30px;
-
-    transform: translate(-50%, -50%);
-
-    border-radius: 50%;
-
-    background: radial-gradient(
-      circle,
-      color-mix(in srgb, var(--skill-node-rarity-color) 55%, transparent) 0%,
-      color-mix(in srgb, var(--skill-node-rarity-color) 25%, transparent) 35%,
-      transparent 70%
-    );
-
-    pointer-events: none;
-  }
-
-  /*
-   * Der Stern-Glow ist mit 1vw (~16 px bei 1600 px Breite) pro Stern sehr
-   * teuer. Während der Bewegung wird er verkleinert, die Sterne bleiben
-   * aber sichtbar.
-   */
-  .stars {
-    box-shadow: 0 0 6px rgba(255, 255, 255, 0.9) !important;
-  }
-}
-
-/*
- * MEHRFACHAUSWAHL
- * Ring am Node-Wrapper statt am .skill-node: dessen opacity/filter
- * (locked/available) würde den Ring sonst mit ausgrauen.
- */
-.skill-tree .vue-flow__node.selected,
-.skill-tree .vue-flow__node.detail-selected {
-  outline: 2px solid var(--q-primary, #7c3aed);
-  outline-offset: 4px;
-  border-radius: 18px;
-}
-
-/*
- * Das automatische Rechteck um alle markierten Nodes bleibt unsichtbar –
- * die einzelnen Ringe reichen. Die Drag-Fläche bleibt erhalten.
- */
-.skill-tree .vue-flow__nodesselection-rect {
-  background: transparent;
-  border: 0;
-}
-
-/* Auswahlbox beim Aufziehen */
-.skill-tree .vue-flow__selection {
-  background: rgba(124, 58, 237, 0.08);
-  border: 1px dashed rgba(124, 58, 237, 0.8);
-  border-radius: 6px;
-}
-
-/* Einheitliche Node-Größe (z. B. Strength): Breite/Höhe des Root-Nodes. */
-.skill-tree--fixed-node-size .vue-flow__node .skill-node {
-  box-sizing: border-box;
-
-  width: var(--skill-node-uniform-width, 160px);
-  height: var(--skill-node-uniform-height, 148px);
-
-  padding: 10px 12px;
-
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-/*
- * Etwas kompaktere Abstände, damit zwei Titelzeilen in die feste Höhe
- * des Root-Nodes passen.
- */
-.skill-tree--fixed-node-size .skill-node__icon {
-  margin-bottom: 4px;
-  font-size: 28px;
-}
-
-/* Titel darf höchstens zwei Zeilen belegen; der Rest wird abgeschnitten. */
-.skill-tree--fixed-node-size .skill-node__title:not(.skill-node__title--pill):not(.skill-node__title--sizer) {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  line-clamp: 2;
-
-  flex: 0 0 auto;
-
-  max-width: 100%;
-  max-height: 2.5em;
-
-  overflow: hidden;
-  overflow-wrap: anywhere;
-
-  font-size: 16px;
-  line-height: 1.25;
-}
-
-/* Auswahlmodus: Fadenkreuz signalisiert „Box aufziehen“. */
-.skill-tree--selection-mode .vue-flow__pane {
-  cursor: crosshair;
-}
-
-/* Im View-Modus sind Nodes weder draggbar noch selektierbar. */
-.skill-tree .vue-flow__node:not(.selectable) {
-  cursor: default;
-}
-
-/* Leertaste gedrückt: Panning-Cursor. */
-.skill-tree--selection-mode.skill-tree--space-panning .vue-flow__pane {
-  cursor: grab;
-}
-
-.skill-tree--selection-mode.skill-tree--space-panning .vue-flow__pane.dragging {
-  cursor: grabbing;
-}
-</style>
 
 <style scoped lang="scss">
 .skill-tree {
@@ -9469,6 +10651,71 @@ body.body--dark .skill-detail-panel {
   }
 }
 
+// FOKUS-STUFE (Detail-Panel-Header)
+.skill-detail-panel__focus-btn {
+  --focus-color: #64748b;
+  --focus-bg: rgba(100, 116, 139, 0.1);
+
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 8px !important;
+
+  border: 1px solid currentColor;
+  border-radius: 999px;
+
+  background: var(--focus-bg);
+  color: var(--focus-color);
+
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  &--1 {
+    --focus-color: #0891b2;
+    --focus-bg: rgba(8, 145, 178, 0.12);
+  }
+
+  &--2 {
+    --focus-color: #b45309;
+    --focus-bg: rgba(180, 83, 9, 0.12);
+  }
+
+  &--3 {
+    --focus-color: #be185d;
+    --focus-bg: rgba(190, 24, 93, 0.14);
+
+    box-shadow: 0 0 8px rgba(190, 24, 93, 0.35);
+  }
+}
+
+.skill-detail-panel__focus-btn__label {
+  line-height: 1;
+}
+
+body.body--dark .skill-detail-panel__focus-btn {
+  --focus-color: #94a3b8;
+  --focus-bg: rgba(148, 163, 184, 0.12);
+
+  &--1 {
+    --focus-color: #67e8f9;
+    --focus-bg: rgba(103, 232, 249, 0.14);
+  }
+
+  &--2 {
+    --focus-color: #fbbf24;
+    --focus-bg: rgba(251, 191, 36, 0.14);
+  }
+
+  &--3 {
+    --focus-color: #f9a8d4;
+    --focus-bg: rgba(249, 168, 212, 0.16);
+
+    box-shadow: 0 0 10px rgba(249, 168, 212, 0.4);
+  }
+}
+
 body.body--dark .skill-detail-panel__state-chip {
   &--available {
     --skill-detail-state-color: #7dd3fc;
@@ -9591,35 +10838,75 @@ body.body--dark .skill-detail-panel__state-chip {
   opacity: 0.55;
 }
 
-.skill-image-editor__preview-row {
+.skill-detail-panel__icon-image-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-
-  margin-bottom: 8px;
+  gap: 6px;
 }
 
-.skill-image-editor__preview {
-  width: 64px;
-  height: 64px;
+// Icon-Feld: genau eine Icon-Breite, ein Graphem (Helper im Script).
+.skill-detail-panel__icon-image-row .skill-detail-panel__icon-input {
+  flex: 0 0 44px;
 
-  border-radius: 12px;
+  width: 44px;
+  min-width: 44px;
+
+  padding: 6px 4px;
+
+  font-size: 20px;
+  line-height: 1;
+
+  text-align: center;
+}
+
+.skill-detail-panel__image-btn {
+  flex: 0 0 36px;
+
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+
+  border: 1px solid rgba(127, 127, 127, 0.35);
+  border-radius: 8px;
 
   background: rgba(0, 0, 0, 0.06);
 
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+
+.skill-detail-panel__image-btn--empty {
+  border-style: dashed;
+}
+
+.skill-detail-panel__image-thumb {
+  display: block;
+
+  width: 100%;
+  height: 100%;
 
   object-fit: cover;
 }
 
-.skill-image-editor__row {
+.skill-detail-panel__image-menu {
+  min-width: 280px;
+}
+
+.skill-detail-panel__image-menu-body {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
 
+  padding: 10px;
+}
+
+.skill-detail-panel__image-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
   input {
-    flex: 1 1 160px;
+    flex: 1 1 180px;
 
     width: auto;
     min-width: 0;
@@ -9710,17 +10997,6 @@ body.body--dark .skill-detail-panel__state-chip {
   margin-top: 4px;
 
   font-size: 12px;
-}
-
-.skill-detail-panel__icon-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-
-  input {
-    flex: 1;
-    min-width: 0;
-  }
 }
 
 .rarity-buttons {
@@ -9894,6 +11170,64 @@ body.body--dark .skill-detail-panel__state-chip {
     &:hover {
       background: #6d28d9 !important;
     }
+  }
+}
+
+// EDIT-MODUS: Drawer-Schaltfläche (Subtree-Drag) unter Auge/Stift
+.skill-tree-toolbar__mode-stack {
+  position: relative;
+
+  display: inline-flex;
+}
+
+.skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  z-index: 5;
+
+  transform: translateX(-50%);
+
+  width: 36px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 !important;
+
+  background: #f5f5f5 !important;
+  color: #374151 !important;
+
+  border: 1px solid #d1d5db;
+  border-radius: 0 0 10px 10px;
+
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+
+  &:hover {
+    background: #ececec !important;
+  }
+
+  &--active {
+    background: #7c3aed !important;
+    color: #ffffff !important;
+
+    border-color: #6d28d9;
+  }
+}
+
+body.body--dark .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
+  background: #2a2a2a !important;
+  color: #f0f0f0 !important;
+
+  border-color: #3f3f3f;
+
+  &:hover {
+    background: #333333 !important;
+  }
+
+  &--active {
+    background: #7c3aed !important;
+    color: #ffffff !important;
+
+    border-color: #6d28d9;
   }
 }
 
@@ -10100,6 +11434,20 @@ body.body--dark .skill-edge-bubble__btn {
 }
 
 // SKILLTREE-MENÜ
+.skill-tree-menu__toolbar {
+  display: flex;
+  gap: 4px;
+
+  padding: 8px;
+}
+
+.skill-tree-menu__toolbar-btn {
+  flex: 1;
+  justify-content: flex-start;
+
+  font-size: 13px;
+}
+
 .skill-tree-menu__body {
   width: 320px;
   max-height: min(55vh, 520px);
@@ -10453,6 +11801,23 @@ body.body--dark .skill-edge-bubble__btn {
     outline-offset: 2px;
     border-radius: 4px;
   }
+}
+
+// Umbenennen: kompakt, im Ruhezustand dezent, bei Hover/Fokus klar.
+.skill-tree-menu__rename {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+
+  opacity: 0.55;
+}
+
+.skill-tree-menu__row:hover .skill-tree-menu__rename,
+.skill-tree-menu__rename:focus-visible {
+  opacity: 1;
 }
 
 .skill-tree-menu__row--active {
@@ -11003,135 +12368,6 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   }
 }
 
-// SKILL NODE DESIGNS
-.skill-tree,
-:global(.skill-node--design-modern) {
-  // MODERN
-
-  --skill-node-radius: 16px;
-  --skill-node-border-width: 3px;
-  --skill-node-border-style: solid;
-
-  --skill-node-mastery-radius: 4px;
-
-  --skill-node-background: #ffffff;
-
-  --skill-node-color-common: #d1d5db;
-  --skill-node-color-uncommon: #22c55e;
-  --skill-node-color-rare: #3b82f6;
-  --skill-node-color-epic: #a855f7;
-  --skill-node-color-legendary: #f97316;
-  --skill-node-color-mastered: #f6c453;
-
-  --skill-node-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
-
-  --skill-node-glow-common: 0 0 8px rgba(156, 163, 175, 0.3);
-
-  --skill-node-glow-uncommon: 0 0 10px rgba(34, 197, 94, 0.45);
-
-  --skill-node-glow-rare: 0 0 12px rgba(59, 130, 246, 0.55);
-
-  --skill-node-glow-epic: 0 0 14px rgba(168, 85, 247, 0.65);
-
-  --skill-node-glow-legendary: 0 0 16px rgba(249, 115, 22, 0.75);
-
-  --skill-node-glow-mastered: 0 0 16px rgba(246, 196, 83, 0.8);
-  --skill-node-glow-mastered-strong: 0 0 20px rgba(255, 216, 115, 0.9);
-
-  // DECORATION
-
-  --skill-node-inner-border: inset 0 0 0 1px rgba(120, 80, 30, 0.18);
-
-  --skill-node-corner-size: 0px;
-  --skill-node-corner-color: transparent;
-  --skill-node-decoration-opacity: 0;
-}
-
-
-// FANTASY
-
-.skill-tree--fantasy,
-:global(.skill-node--design-fantasy) {
-  --skill-node-radius: 3px;
-  --skill-node-border-width: 10px;
-  --skill-node-border-style: ridge;
-
-  --skill-node-mastery-radius: 0px;
-
-  --skill-node-background: #fffdf7;
-  //
-  //--skill-node-shadow:
-  //  inset 2px 2px 0 rgba(255, 255, 255, 0.8),
-  //  inset -2px -2px 0 rgba(0, 0, 0, 0.15),
-  //  0 5px 14px rgba(0, 0, 0, 0.25);
-
-  --skill-node-glow-common: 0 0 5px rgba(156, 163, 175, 0.25);
-
-  --skill-node-glow-uncommon: 0 0 8px rgba(34, 197, 94, 0.45);
-
-  --skill-node-glow-rare: 0 0 10px rgba(59, 130, 246, 0.55);
-
-  --skill-node-glow-epic: 0 0 12px rgba(168, 85, 247, 0.7);
-
-  --skill-node-glow-legendary: 0 0 15px rgba(249, 115, 22, 0.8);
-
-  --skill-node-glow-mastered: 0 0 15px rgba(246, 196, 83, 0.85);
-  --skill-node-glow-mastered-strong: 0 0 18px rgba(255, 216, 115, 0.95);
-
-  // DECORATION
-
-  --skill-node-inner-border: inset 1px 1px 4px 2px rgba(120, 80, 30, 0.88);
-
-  --skill-node-corner-size: 0px;
-  --skill-node-corner-color: transparent;
-  --skill-node-decoration-opacity: 0;
-}
-
-
-// ARCANE
-
-.skill-tree--arcane,
-.skill-tree--arcaneglow,
-:global(.skill-node--design-arcane),
-:global(.skill-node--design-arcaneglow) {
-  --skill-node-radius: 0px;
-  --skill-node-border-width: 4px;
-  --skill-node-border-style: solid;
-
-  --skill-node-mastery-radius: 2px;
-
-  --skill-node-background: linear-gradient(
-    135deg,
-    #ffffff 0%,
-    #f8f5ff 50%,
-    #ffffff 100%
-  );
-
-  --skill-node-shadow: 0 0 0 1px rgba(124, 58, 237, 0.15),
-  0 0 12px rgba(124, 58, 237, 0.15),
-  0 6px 18px rgba(0, 0, 0, 0.15);
-
-  --skill-node-glow-common: 0 0 8px rgba(156, 163, 175, 0.2);
-
-  --skill-node-glow-uncommon: 0 0 12px rgba(34, 197, 94, 0.35);
-
-  --skill-node-glow-rare: 0 0 14px rgba(59, 130, 246, 0.45);
-
-  --skill-node-glow-epic: 0 0 16px rgba(168, 85, 247, 0.55);
-
-  --skill-node-glow-legendary: 0 0 20px rgba(249, 115, 22, 0.7);
-
-  --skill-node-glow-mastered: 0 0 20px rgba(246, 196, 83, 0.75);
-  --skill-node-glow-mastered-strong: 0 0 23px rgba(255, 216, 115, 0.85);
-
-  // DECORATION
-  --skill-node-inner-border: inset 0px 0px 6px 2px rgba(120, 80, 30, 0.88);
-
-  --skill-node-corner-size: 24px;
-  --skill-node-corner-width: 4px;
-  --skill-node-decoration-opacity: 0.65;
-}
-
 .skill-detail-panel--rarity-common {
   --skill-detail-rarity-color: var(--skill-node-color-common);
   --skill-detail-rarity-label-color: var(--skill-node-color-common);
@@ -11184,6 +12420,10 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
 }
 
 // MASTERY
+.skill-detail-panel__mastery-style {
+  margin-bottom: 8px;
+}
+
 .skill-detail-panel__mastery-bar {
   height: 7px;
 

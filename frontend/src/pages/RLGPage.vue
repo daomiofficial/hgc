@@ -12,6 +12,10 @@
 <script setup>
 import SettingsButton from "@/components/RLG/SettingsButton.vue";
 import PageBuilder from "@/components/RLG/PageBuilder.vue";
+
+// Name ist nötig für <keep-alive :include> in MainLayout: die RLG-Seite bleibt
+// im Speicher, damit laufende Module (z. B. der Timer) weiterarbeiten.
+defineOptions({name: 'RLGPage'})
 </script>
 
 <style lang="scss">

@@ -51,6 +51,45 @@ notifications (timer module)
 - [ ] Eigener Store für `workoutSkillPlaylist` statt Skilltree-Settings.
 - [ ] Player-Toolbar: überlappt bei sichtbaren nativen YouTube-Controls Settings/Volume; Offset oder separate Position prüfen.
 
+## Skilltree-Hervorhebung & Layout (12.11.2026)
+
+> Stand: Filtermenü mit Hervorhebungs-Metriken/Stilen und drei Layout-Presets.
+
+- [ ] Heat-Kalibrierung mit echten Nutzungsdaten (Halbwertszeit, Sqrt-Normalisierung, Schwellen).
+- [ ] Fokus-Layout: Karten/Subtree-Frames in die Reihen integrieren (aktuell bestehende Kartenplatzierung).
+- [ ] Prerequisite-Mitte v2: Zweige nach Subtree-Breite balancieren statt nur Rang-Zeilen zu verschieben.
+- [ ] Layout-Preset „aktuell aktiv“ kennzeichnen bzw. nach manuellem Drag zurücksetzen.
+- [ ] Fokus-Queue v2: Stufen 1–3 per Drag sortierbar, „Heute trainieren“-Liste und automatische Empfehlung.
+- [ ] Fokus-Stufen mit Statistik koppeln (z. B. „seit X Tagen nicht trainiert“ im Fokus-Chip).
+- [ ] Unverbundene Karten/Sub-Trees: Fallback-Spalte prüfen (aktuell rechts neben dem Baum).
+
+## Skilltree-Fokus-Ansicht „3 page view" (12.11.2026)
+
+> Umgesetzt: Bibliotheks-Toolbar, Route `/skill-tree/focus`, drei Spalten mit Select + Jump, read-only Mini-Flow, Slot-Persistenz (`focusViewTreeIds`).
+
+- [ ] Eingebettete Sub-Trees (Composition) in der Mini-Ansicht darstellen (aktuell nur Haupt-Nodes).
+- [ ] Node-Klick als Sprung in den normalen Skilltree inkl. Auswahl/Zentrierung.
+- [ ] Mobile/Tablet-Layout: drei Spalten untereinander oder Swipe (aktuell Desktop-Grid).
+- [ ] Mini-Ansicht: Auto-Fit bei Größenänderung/Spaltenwechsel prüfen.
+- [ ] Optionale Zoom-Synchronisation der drei Spalten (gemeinsamer Fokus-Level).
+
+## Skilltree-Mastery-Anzeige (12.11.2026)
+
+> Umgesetzt: `masteryDisplayMode` (`bar`/`levels`), q-select im Detail-Panel, Stufen-Badge 2–5 am Node (5 = 1000/gemeistert).
+
+- [ ] Eigenes XP-/Level-Feld pro Skill statt Ableitung aus `mastery`; Level-Up-Regeln und Stufe 0 = deaktiviert.
+- [ ] Stufen-Farben/Skins pro Design abstimmen (aktuell Rahmenfarbe, Stufe 5 = Gold).
+- [ ] Detail-Panel im Stufen-Modus zusätzlich „Stufe X/5“ anzeigen (aktuell weiter 0–1000).
+
+## Skilltree-Freischalt-Animation (12.11.2026)
+
+> Umgesetzt: `skillUnlockAnimation` im Filtermenü, Sequenz für neu verfügbare Skills (max. 10), Web-Animations-API, exakter Viewport-Restore.
+
+- [ ] Mit mehreren gleichzeitig freigeschalteten Skills testen (Reihenfolge, 10-Cap, Gesamtdauer).
+- [ ] Abbruch bei Nutzer-Interaktion oder neuer Aktivierung während der Sequenz definieren.
+- [ ] Dauer/Intensität als Settings (statt fix ~1,8 s und 40 % Viewport-Breite).
+- [ ] Mobile: Zoom, Viewport-Restore und Performance prüfen.
+
 ## Architektur-Review Frontend (06.11.2026)
 > Analyse ohne Codeänderung. Reihenfolge = Aufwand/Nutzen.
 
@@ -567,7 +606,11 @@ Auslöser: Auto-Sync hat nach einem Merge/Reload lokale Handydaten überschriebe
 - [X] Local-Changed-Guard: Pull/Merge bricht ab, wenn sich der lokale Store während des Laufs geändert hat (`updatedAt`-Vergleich); es wird nichts überschrieben.
 - [X] Cross-Tab-Lock (Web Locks `hgc-sync-run`): nur ein Tab/Fenster synct gleichzeitig.
 - [X] Reload-Stopp: PWA-Update-Banner deaktiviert „Jetzt neu laden" während `syncActivity` läuft.
+- [X] Sync-Ergebnisdialog (manuell): pro Bereich Server-/Lokal-Zählstand vorher → nachher, Aktion (hochgeladen/runtergeladen/zusammengeführt/aktuell/wartet/Fehler) und Zählstandswechsel.
+- [X] Entscheidungs-Queue statt Einzeldialoge: alle offenen Bereiche werden in einem Lauf gesammelt und in EINEM Dialog entschieden; danach ein Hot-Reload der betroffenen Stores.
+- [X] Hot-Reload statt Seiten-Reload nach Pull/Merge/Server-Übernahme (`reloadRevisedStores`, inkl. Skilltree-`loadGeneration`); Full-Reload nur noch bei Reset/Fullbackup-Import.
 - [X] Auth-Cache 30 s (memory-only, wird bei Auth-Events geleert, RLS bleibt Autorität).
+- [ ] Verifikation Queue/Hot-Reload: Bootstrap-Kette in einem Lauf auflösen, kein Seiten-Reload; Workout-Statistiken erscheint nach Auflösung als `hochgeladen`/`runtergeladen`; offene Bereiche bleiben bei „Später“ unverändert.
 - [ ] Verifikation: Reload mitten im Merge → Pending-Dialog, kein Doppel-Merge; lokale Änderung während Pull → Pull bricht ab, Daten bleiben.
 - [ ] Edit-Lock für ungespeicherte In-Memory-Änderungen (Skilltree/RLG) — offen.
 - [ ] Account-Guard (`lastSyncedAccountId`) — Account-Wechsel darf nicht als Dreier-Merge laufen.
@@ -651,6 +694,7 @@ Phase 2 (Cloud-Challenges) — UMGESETZT & GETESTET:
 - [X] Realtime-Code für Challenges: signal-only, Debounce, RLS,
       Fokus-/Visibility-Fallback (`realtimeChallenges.js`).
 - [ ] SQL `20261103_challenges_realtime.sql` im Supabase-Editor ausführen.
+- [ ] SQL `20261104_challenge_types.sql` im Supabase-Editor ausführen.
 - [ ] Zwei-Geräte-Test: Eintrag auf A erscheint auf B ohne Reload.
 
 Nächste Schritte (Phase 3):
@@ -658,7 +702,16 @@ Nächste Schritte (Phase 3):
 - [ ] Invite-Flow konzipieren: Link/WhatsApp/SMS, Gast via Anonymous Auth,
       Claim auf echtes Konto, Token-Expiry/Widerruf.
 - [ ] Realtime für Freundes-Updates (Challenge-Realtime ist da).
-- [ ] Enddatum (Prio 3).
+- [X] Typ-Framework: `metric`/`aggregation`/`rule`/`mode`, `config`,
+      `target_value`, `ends_at`; **Co-op Default**, Versus Option.
+- [X] Erste Typen im Frontend: Mengen-Ziel + Bestleistung (Count/Time) +
+      Check-in `total_days`.
+- [ ] Typen-Test mit zwei Accounts: Co-op/Versus, Ziel, Deadline,
+      Bestleistung Count/Time, Check-in heute.
+- [ ] Danach Workout-Einzelvideo (Source-Referenz auf Workout-Session)
+      und Skill (Demo nur Seed-Skills).
+- [ ] Challenge-Statistik als Social-Layer; keine Doppelzählung in
+      Workout-/Quest-/Daily-Statistik (Domain-Event bleibt Quelle).
 - [ ] Altbestand-Import/-Archivierung komfortabler.
 
 ---
@@ -1034,7 +1087,8 @@ Danach erscheint der Timer bei Ablauf mit
 - [x] Cover-Format-Select unten rechts am Cover (1:1 Default, Auto, 16:9, 4:3, 3:2, 9:16); gespeichert in `hgc-config`
 - [x] Overlay-Leiste auf `/music` sichtbar; der Expand-Button wird dort zum Minimieren-Button, Musik-Button im Header bleibt auf der Page aus
 - [x] Nahtloser Wechsel Overlay ↔ `/music`: Toggle-Button, Browser-Back aktiviert die Leiste wieder (gemeinsamer Audio-Singleton)
-- [x] Tool-Einträge: `lifestyleTools`, `OurProjectsData` (EN/DE), `navigationLinks`; Route `/music`
+- [x] Route `/music`; bewusst kein Tool-Listen-Eintrag (Homepage/Dropdown/Side-Nav) — Einstieg nur Header-Symbol, Page über Overlay-Expand
+- [x] Video-Player: Musik-Button im Burger-Menü; Fullscreen über `<html>` + fixierten Video-Container, Music-Overlay bleibt darüber (z-index 3500, bottom 88px)
 
 ## V3 - Ordnerbaum, Metadaten & Playlists (10.11.2026)
 - [x] Ordnerbaum im Library-Dialog (Desktop) / Ordner-Select (Mobil); Kategorien aus `folderPath`

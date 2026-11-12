@@ -313,7 +313,14 @@ function save() {
           message: '',
           durationHours: 0,
           durationMinutes: 5,
-          durationSeconds: 0
+          durationSeconds: 0,
+          repeatEnabled: false,
+          repeatIntervalMinutes: 30,
+          timerEndTime: null,
+          timerPaused: false,
+          timerRemaining: 0,
+          timerRepeating: false,
+          timerRepeatNextAt: null
         }
         break
       }

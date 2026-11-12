@@ -27,11 +27,6 @@ export const lifestyleTools = [
     icon: 'mdi-bookshelf'
   },
   {
-    title: 'Music',
-    link: '/music',
-    icon: 'mdi-music'
-  },
-  {
     title: 'Statistics',
     link: '/statistics',
     icon: 'mdi-chart-areaspline'

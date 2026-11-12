@@ -7,6 +7,7 @@
       designId ? `skill-node--design-${designId}` : '',
       {
         'skill-node--arcane-mastery': design.masteryStyle === 'arcane',
+        'skill-node--mastery-levels': masteryDisplay === 'levels',
         'skill-node--collapsed': collapsed,
         'skill-node--has-collapse': canCollapse,
         'skill-node--hover-highlight': hoverHighlight,
@@ -22,9 +23,21 @@
     @click="handleClick"
   >
 
+    <!-- FOKUS-STUFE (persönliche Trainingsabsicht) -->
+    <div
+      v-if="focusTier"
+      class="skill-node__focus-badge"
+      :class="`skill-node__focus-badge--${focusTier}`"
+      :title="`Fokus-Stufe ${focusTier}`"
+      :aria-label="`Fokus-Stufe ${focusTier}`"
+    >
+      <q-icon name="mdi-target" size="10px"/>
+      <span>{{ focusTier }}</span>
+    </div>
+
     <!-- STANDARD MASTERY -->
     <div
-      v-if="design.masteryStyle === 'standard'"
+      v-if="masteryDisplay === 'bar' && design.masteryStyle === 'standard'"
       class="skill-node__mastery-bar"
       :class="{'skill-node__mastery-bar--shine': masteryShine}"
     >
@@ -38,7 +51,7 @@
 
     <!-- ARCANE MASTERY -->
     <div
-      v-if="design.masteryStyle === 'arcane'"
+      v-if="masteryDisplay === 'bar' && design.masteryStyle === 'arcane'"
       class="skill-node__mastery"
     >
       <svg
@@ -307,6 +320,17 @@
 
         </g>
       </svg>
+    </div>
+
+    <!-- XP-STUFE (Modus "Stufen", 2-5; 5 = gemeistert) -->
+    <div
+      v-if="masteryDisplay === 'levels' && masteryLevel > 1"
+      class="skill-node__level-badge"
+      :class="`skill-node__level-badge--${masteryLevel}`"
+      :title="`Stufe ${masteryLevel}`"
+      :aria-label="`Stufe ${masteryLevel}`"
+    >
+      {{ masteryLevel }}
     </div>
 
     <!-- SKILL ORB -->
@@ -675,6 +699,13 @@ const props = defineProps({
     default: true
   },
 
+  // 'bar' = klassischer 0-1000-Balken/Ring,
+  // 'levels' = XP-Stufen 1-5 (5 = gemeistert).
+  masteryDisplayMode: {
+    type: String,
+    default: 'bar'
+  },
+
   coverLayout: {
     type: Boolean,
     default: false
@@ -974,6 +1005,28 @@ const masteryProgress = computed(() => {
   )
 })
 
+// Stufen-Anzeige: 1-5, wobei 5 nur bei voller Mastery (1000) erreicht
+// wird. 0/1 zeigen bewusst keine Zahl am Node.
+const masteryDisplay = computed(
+  () => (props.masteryDisplayMode === 'levels' ? 'levels' : 'bar')
+)
+
+const masteryLevel = computed(() => {
+  const mastery = Number(props.data?.mastery) || 0
+
+  if (mastery >= 1000) {
+    return 5
+  }
+
+  return Math.max(1, Math.min(5, Math.floor(mastery / 250) + 1))
+})
+
+const focusTier = computed(() => {
+  const value = Number(props.data?.focusTier)
+
+  return [1, 2, 3].includes(value) ? value : 0
+})
+
 // ─────────────────────────────────────────
 // ARCANE-GLOW-RING
 // ─────────────────────────────────────────
@@ -1130,6 +1183,85 @@ const stateLabel = computed(() => {
   box-shadow 0.2s ease,
   border-color 0.2s ease,
   opacity 0.2s ease;
+
+  // ─────────────────────────────────────────
+  // FOKUS-STUFE
+  // ─────────────────────────────────────────
+
+  &__focus-badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    z-index: 6;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+
+    min-width: 20px;
+    height: 18px;
+    padding: 0 4px;
+
+    border: 1px solid currentColor;
+    border-radius: 999px;
+
+    background: #111827;
+    color: #67e8f9;
+
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+
+    pointer-events: none;
+  }
+
+  &__focus-badge--2 {
+    color: #fbbf24;
+  }
+
+  &__focus-badge--3 {
+    color: #f9a8d4;
+
+    box-shadow: 0 0 8px rgba(249, 168, 212, 0.55);
+  }
+
+  // XP-STUFE (Modus "Stufen")
+  &__level-badge {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    z-index: 6;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 22px;
+    height: 22px;
+
+    border: 1px solid currentColor;
+    border-radius: 50%;
+
+    background: #111827;
+    color: var(--skill-node-frame-color, #7c3aed);
+
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+
+    pointer-events: none;
+  }
+
+  &__level-badge--5 {
+    color: #f6c453;
+
+    box-shadow: 0 0 10px rgba(246, 196, 83, 0.6);
+  }
 
   // ─────────────────────────────────────────
   // STANDARD MASTERY

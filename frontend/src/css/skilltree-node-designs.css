@@ -1,0 +1,116 @@
+.skill-tree,
+.skill-node--design-modern {
+
+  --skill-node-radius: 16px;
+  --skill-node-border-width: 3px;
+  --skill-node-border-style: solid;
+
+  --skill-node-mastery-radius: 4px;
+
+  --skill-node-background: #ffffff;
+
+  --skill-node-color-common: #d1d5db;
+  --skill-node-color-uncommon: #22c55e;
+  --skill-node-color-rare: #3b82f6;
+  --skill-node-color-epic: #a855f7;
+  --skill-node-color-legendary: #f97316;
+  --skill-node-color-mastered: #f6c453;
+
+  --skill-node-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+
+  --skill-node-glow-common: 0 0 8px rgba(156, 163, 175, 0.3);
+
+  --skill-node-glow-uncommon: 0 0 10px rgba(34, 197, 94, 0.45);
+
+  --skill-node-glow-rare: 0 0 12px rgba(59, 130, 246, 0.55);
+
+  --skill-node-glow-epic: 0 0 14px rgba(168, 85, 247, 0.65);
+
+  --skill-node-glow-legendary: 0 0 16px rgba(249, 115, 22, 0.75);
+
+  --skill-node-glow-mastered: 0 0 16px rgba(246, 196, 83, 0.8);
+  --skill-node-glow-mastered-strong: 0 0 20px rgba(255, 216, 115, 0.9);
+
+
+  --skill-node-inner-border: inset 0 0 0 1px rgba(120, 80, 30, 0.18);
+
+  --skill-node-corner-size: 0px;
+  --skill-node-corner-color: transparent;
+  --skill-node-decoration-opacity: 0;
+}
+
+
+
+.skill-tree--fantasy,
+.skill-node--design-fantasy {
+  --skill-node-radius: 3px;
+  --skill-node-border-width: 10px;
+  --skill-node-border-style: ridge;
+
+  --skill-node-mastery-radius: 0px;
+
+  --skill-node-background: #fffdf7;
+
+  --skill-node-glow-common: 0 0 5px rgba(156, 163, 175, 0.25);
+
+  --skill-node-glow-uncommon: 0 0 8px rgba(34, 197, 94, 0.45);
+
+  --skill-node-glow-rare: 0 0 10px rgba(59, 130, 246, 0.55);
+
+  --skill-node-glow-epic: 0 0 12px rgba(168, 85, 247, 0.7);
+
+  --skill-node-glow-legendary: 0 0 15px rgba(249, 115, 22, 0.8);
+
+  --skill-node-glow-mastered: 0 0 15px rgba(246, 196, 83, 0.85);
+  --skill-node-glow-mastered-strong: 0 0 18px rgba(255, 216, 115, 0.95);
+
+
+  --skill-node-inner-border: inset 1px 1px 4px 2px rgba(120, 80, 30, 0.88);
+
+  --skill-node-corner-size: 0px;
+  --skill-node-corner-color: transparent;
+  --skill-node-decoration-opacity: 0;
+}
+
+
+
+.skill-tree--arcane,
+.skill-tree--arcaneglow,
+.skill-node--design-arcane,
+.skill-node--design-arcaneglow {
+  --skill-node-radius: 0px;
+  --skill-node-border-width: 4px;
+  --skill-node-border-style: solid;
+
+  --skill-node-mastery-radius: 2px;
+
+  --skill-node-background: linear-gradient(
+    135deg,
+    #ffffff 0%,
+    #f8f5ff 50%,
+    #ffffff 100%
+  );
+
+  --skill-node-shadow: 0 0 0 1px rgba(124, 58, 237, 0.15),
+  0 0 12px rgba(124, 58, 237, 0.15),
+  0 6px 18px rgba(0, 0, 0, 0.15);
+
+  --skill-node-glow-common: 0 0 8px rgba(156, 163, 175, 0.2);
+
+  --skill-node-glow-uncommon: 0 0 12px rgba(34, 197, 94, 0.35);
+
+  --skill-node-glow-rare: 0 0 14px rgba(59, 130, 246, 0.45);
+
+  --skill-node-glow-epic: 0 0 16px rgba(168, 85, 247, 0.55);
+
+  --skill-node-glow-legendary: 0 0 20px rgba(249, 115, 22, 0.7);
+
+  --skill-node-glow-mastered: 0 0 20px rgba(246, 196, 83, 0.75);
+  --skill-node-glow-mastered-strong: 0 0 23px rgba(255, 216, 115, 0.85);
+
+  --skill-node-inner-border: inset 0px 0px 6px 2px rgba(120, 80, 30, 0.88);
+
+  --skill-node-corner-size: 24px;
+  --skill-node-corner-width: 4px;
+  --skill-node-decoration-opacity: 0.65;
+}

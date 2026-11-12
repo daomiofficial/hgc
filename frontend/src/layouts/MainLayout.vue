@@ -21,7 +21,14 @@
     <!-- page container -->
     <q-page-container>
       <PwaUpdateBanner/>
-      <router-view/>
+
+      <!-- RLG bleibt im Speicher: sonst würde bei jedem Seitenwechsel der
+           laufende Timer (Web Worker, Benachrichtigungen) beendet. -->
+      <router-view v-slot="{ Component }">
+        <keep-alive :include="cachedPages">
+          <component :is="Component"/>
+        </keep-alive>
+      </router-view>
     </q-page-container>
   </q-layout>
 </template>
@@ -38,6 +45,10 @@ import PwaUpdateBanner from '@/components/layout/PwaUpdateBanner.vue'
 import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 
 // region VARIABLES
+
+// Seiten, die im Speicher bleiben (laufende Timer überleben den Seitenwechsel).
+// Bewusst nur die RLG-Seite, nicht alle Routen.
+const cachedPages = ['RLGPage']
 
 const storeConfig = useStoreConfig()
 

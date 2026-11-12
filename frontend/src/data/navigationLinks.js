@@ -21,12 +21,6 @@ export const navigationToolLinks = [
     lang: getGlobalLanguage()
   },
   {
-    title: 'Music',
-    caption: 'Play your local music with covers and a queue!',
-    link: '/music',
-    lang: getGlobalLanguage()
-  },
-  {
     title: 'Statistics',
     caption: 'Track your workouts!',
     link: '/statistics',

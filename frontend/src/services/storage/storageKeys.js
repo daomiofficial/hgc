@@ -38,6 +38,8 @@ export const STORAGE_KEYS = {
   // Musikbibliothek: nur Pfade/Metadaten, die Audiodateien bleiben im
   // per File System Access verbundenen Ordner.
   music: 'hgc-music',
+  // Charakter-Profil (Demo 0.1): Profilkopf, Werte, Anzeigefelder.
+  characterProfile: 'hgc-character-profile',
   // V0.5: gerätespezifische Sync-Einstellungen (Backup-Wahl)
   syncSettings: 'hgc-sync-settings'
 }

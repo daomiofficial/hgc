@@ -51,11 +51,13 @@
             <!-- TEXT EDITOR -->
             <q-input
               v-if="block.type === 'text'"
+              :ref="el => setBlockInputRef(block.id, el)"
               v-model="block.content"
               outlined
               dense
               type="textarea"
-              rows="4"
+              rows="1"
+              autogrow
               placeholder="Text eingeben..."
             />
 
@@ -68,6 +70,7 @@
                    erscheint nur als optionale Autocomplete-Liste. -->
               <div class="skill-content-settings__video-field">
                 <q-input
+                  :ref="el => setBlockInputRef(block.id, el)"
                   :model-value="getVideoInputValue(block)"
                   outlined
                   dense
@@ -208,7 +211,7 @@
 </template>
 
 <script setup>
-import {computed, ref, watch} from 'vue'
+import {computed, nextTick, ref, watch} from 'vue'
 import {VueDraggable} from 'vue-draggable-plus'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
@@ -422,22 +425,54 @@ const getBlockLabel = type => {
   return 'Unbekannter Inhalt'
 }
 
+// Fokus nach dem Anlegen: QInput-Instanzen je Block-ID sammeln, damit
+// der Cursor direkt im neuen Feld landet (Text markiert = direkt tippen).
+const blockInputRefs = new Map()
+
+const setBlockInputRef = (blockId, el) => {
+  if (el) {
+    blockInputRefs.set(blockId, el)
+  } else {
+    blockInputRefs.delete(blockId)
+  }
+}
+
+const focusBlockInput = async blockId => {
+  await nextTick()
+  await nextTick()
+
+  const input = blockInputRefs.get(blockId)
+
+  if (!input) {
+    return
+  }
+
+  input.focus?.()
+  input.select?.()
+}
+
 // ADD TEXT BLOCK
-const addTextBlock = () => {
-  localContent.value.push({
+const addTextBlock = async () => {
+  const block = {
     id: crypto.randomUUID(),
     type: 'text',
     content: 'Neuer Text'
-  })
+  }
+
+  localContent.value.push(block)
+  await focusBlockInput(block.id)
 }
 
 // ADD VIDEO BLOCK
-const addVideoBlock = () => {
-  localContent.value.push({
+const addVideoBlock = async () => {
+  const block = {
     id: crypto.randomUUID(),
     type: 'youtube',
     videoId: ''
-  })
+  }
+
+  localContent.value.push(block)
+  await focusBlockInput(block.id)
 }
 
 // REMOVE BLOCK
