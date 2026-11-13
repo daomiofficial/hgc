@@ -28,7 +28,7 @@ Arbeite als pragmatischer technischer Sparringspartner („Tech Bruder"): präzi
 
 ### Technische Leitlinien
 - **Quasar-Komponenten haben Vorrang vor nativen HTML-Elementen.** Für UI immer `q-btn`, `q-select`, `q-input`, `q-checkbox` usw. verwenden — auch wenn ein natives Element (z. B. `<button>`, `<select>`) technisch ausreichen würde. Nur wenn Quasar die benötigte Funktionalität nicht abbildet, auf native Elemente zurückgreifen (und das kurz kommentieren).
-- **`toolbar-btn` für Default-Buttons:** einfache `q-btn` (flat/round/dense, Icon- oder Text-Buttons) bekommen `class="toolbar-btn"` — entfernt Border und Box-Shadow (`app.scss`). Nicht setzen bei Buttons mit eigener Rahmen-/Füll-CSS (Toolbar-Icon-Buttons mit bewusst sichtbarem Rahmen, Edge-Bubble, Primary/Outline-Aktionen).
+- **`toolbar-btn` ist der Default für Buttons:** fast alle `q-btn` (Icon-only, flat/round/dense, Text-Buttons) bekommen `class="toolbar-btn"`; die globale Dark-Mode-Regel setzt sonst einen grellen grauen/weißen Border. Borderless ist Standard (~90 %). Nicht setzen bei bewusst gerahmten Aktionen (Outline, Edge-Bubble, eigene Rahmen-CSS) oder wenn die Komponente den Rahmen selbst gestaltet.
 - Bestehende lokale Nutzung und persistierte persönliche Daten haben hohen Stellenwert.
   - Datenmodelländerungen sollen nicht zum Löschen vorhandener Nutzerdaten führen.
   - Historische Datenformate werden zentral migriert (MigrationService), nicht durch verstreute Versionsabfragen in Feature-Komponenten.
@@ -85,7 +85,7 @@ Die App ist lokal-first und vollständig ohne Server nutzbar. Eine Geräte-über
   - **Werkzeug: Workout Builder:** Videoabfolgen und Wiederholungen zusammenstellen, Vorlagen speichern, Workouts ausführen.
   - **Werkzeug: Skilltree:** Kompetenzen und Lernpfade als verknüpfte Knoten (Vue Flow); Videos/Inhalte an Skills hängen.
   - **Werkzeug: Statistics:** Trainings- und Nutzungsstatistiken (inkl. Quest-Statistiken).
-  - **Werkzeug: Challenges / Freunde:** Cloud-Mengen-Duell mit Freunden (RLS, Realtime), Freundesliste; auch in der HomePage-Tool-Liste (EN/DE, Demo).
+  - **Werkzeug: Challenges / Freunde:** Cloud-Mengen-Duell mit Freunden (RLS, Realtime), Freundesliste; auch in der HomePage-Tool-Liste (EN/DE, Demo) unter Skill-Tree.
   - **Werkzeug: RLG / Selbstmanagement:** Quests/Todos, Dailies, Notes, Bar, Tracker, Timer.
   - **Page Builder / Modul-Layout:** Fundament des RLG: Module auf Seiten zusammenstellen.
   - **Werkzeug: WorldPeaceMap:** Vue-Flow-Roadmap für mehr Freiheit und Frieden.
@@ -224,7 +224,7 @@ Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich 
 | Name | Aufgabe | Status |
 |---|---|---|
 | `storageService` (`@/services/storage/storageService`) | Einziger localStorage-Zugang, Envelope, Device-ID | implementiert (V0.1) |
-| `storageKeys` (`@/services/storage/storageKeys`) | Key-Registry (17 Keys) | implementiert (V0.1) |
+| `storageKeys` (`@/services/storage/storageKeys`) | Key-Registry (18 Keys) | implementiert (V0.1) |
 | `migrationService` (`@/migration/migrationService`) | Schema-Migrations-Orchestrierung | implementiert (V0.1) |
 | `dataService` (`@/data/RLG/dataService`) | RLG-Datenhelfer, u. a. `getNewQuest()` | bestätigt |
 | `dataUtils` (`@/data/RLG/dataUtils`) | `copyObject()` u. a. | bestätigt |
@@ -371,8 +371,8 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 ### 9.10 Challenges & Freunde (Social, Phase 2)
 - Challenges: eigenes Tool `/challenges` (nicht RLG). Phase 2 = geteilte Cloud-Challenges (`challenges`/`challenge_participants`/`challenge_entries`, Status `pending|active|declined|finished`).
 - Regeln: nur Freunde, genau zwei Teilnehmer; jeder schreibt/löscht nur eigene Einträge; beide dürfen beenden/reopen; Einheit nach Annahme fix; Owner löscht pending/declined/finished.
-- Freunde: `profiles`/`friendships` wie Phase 1; Freundescode, eine Anfrage + Annahme. RPCs für Freunde + Challenges (`challenge_create/respond/add_entry/delete_entry/finish/reopen/delete/overview`); RLS + `security definer`.
-- UI: Tabs + `FriendsPanel`/`FriendsDialog` + `CloudChallengeDialog` (Titel, Mitspieler-Select, Modus-/Typ-/Regel-Kacheln, Deadline-Chips, Live-Summary, sticky Footer, mobil voll) + `useCloudChallengesStore`/`challengeApi` + `ChallengeCard`; `hgc-challenges` nur Altbestand, **nicht im Sync**. Aktive Liste + Archiv-Expansion (beendet/abgelehnt); Typen 1–3; SQL-Historie `supabase/migrations/` (00–02 angewendet, 03/04 offen), Realtime signal-only/debounced + Fokus-Fallback.
+- Freunde: `profiles`/`friendships` wie Phase 1; Freundescode, eine Anfrage + Annahme. RPCs für Freunde + Challenges (`challenge_create/respond/add_entry/delete_entry/finish/reopen/delete/overview`); RLS + `security definer`. Anzeigename = `profiles.display_name` (Supabase, nur für Freunde sichtbar), bewusst getrennt vom lokalen `profile.name` in `hgc-character-profile`.
+- UI: Tabs + `FriendsPanel`/`FriendsDialog` + `CloudChallengeDialog` (Titel, Mitspieler-Select, Modus-/Typ-/Regel-Kacheln, Deadline-Chips, Summary, sticky Footer) + `useCloudChallengesStore`/`challengeApi` + `ChallengeCard`; `hgc-challenges` nur Altbestand, **nicht im Sync**. Aktive Liste + Archiv-Expansion (beendet/abgelehnt); Typen 1–3; Header-Dropdown Lifestyle; SQL-Historie `supabase/migrations/` (00–02 angewendet, 03/04 offen), Realtime signal-only/debounced + Fokus-Fallback.
 
 ### 9.11 Quellen (empfohlen vs. eigene)
 - Zwei getrennte Ebenen: **Empfohlene Quellen** (`/knowledge/recommended-sources`, `RecommendedSourcesPage.vue` + `data/knowledge/recommendedSources.js`, statisch/kuratiert, Kategorien + `subLinks`) und **Quellen** (`/knowledge/sources`, `SourcesPage.vue`, Nutzer-CRUD ohne Seed) mit Suchfeld (Titel+URL, Enter öffnet den ersten Treffer) und `+`-`q-menu` (Titel/Beschreibung/URL/Kategorie) rechts daneben.
@@ -464,14 +464,14 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 | **V0.4** | Supabase-Sync: **E-Mail+Passwort** (Plan A), RLS, `hgc_sync_docs`, manueller Knopf | ✅ 21.10.2026 |
 | **V0.5** | Dreier-Merge (`lastSyncedData`), Backup-Wahl, Merge-/Konfliktdialog | ✅ 21.–22.10.2026 |
 | **V0.5+** | RLG im Sync, Auto-Sync (3 Netze), Realtime-Signal, pro-Store-Isolierung | ✅ 22.10.2026 |
-| **V0.6** | Weitere Stores (Workout-Templates, ToDo-Statistiken, Ernährung, Challenges, Statistik-Ziele, **Skilltrees**), Sync-Protokoll + Live-Status, gezielte Realtime-Läufe + Auth-Cache, **Merge-Safety** (Journal, Local-Changed-Guard, Cross-Tab-Lock, Reload-Stopp), **Ergebnisdialog + Entscheidungs-Queue** (Hot-Reload statt Seiten-Reload), PWA-Update | ✅ 06.11.2026 (Safety-Fix; Deploy-Test PWA offen) |
+| **V0.6** | Weitere Stores (Workout-Templates, ToDo-Statistiken, Ernährung, Challenges, Statistik-Ziele, **Skilltrees**), Sync-Protokoll (Zeitstempel, Deltas) + Live-Status, gezielte Realtime-Läufe + Auth-Cache, **Merge-Safety** (Journal, Local-Changed-Guard, Cross-Tab-Lock, Reload-Stopp), **Ergebnisdialog + Entscheidungs-Queue** (Hot-Reload statt Seiten-Reload), **Account-Guard** (Konto-ID je Store), fachliche Datenzähler, PWA-Update | ✅ 06.11.2026 (Safety-Fix; Deploy-Test PWA offen) |
 | **V0.7** | Seed-/Sync-Architektur für große Stores (Overlay-Modell) | Konzept 26.10.2026; Phase 1 offen |
 | **V0.8** | Social-Backend: Phase 1 `profiles`/`friendships` ✅; Phase 2 Cloud-Challenges (Statusmodell, eigene Einträge, beenden/reopen, Altbestand read-only); Typen 1–3 (Mengen-Ziel, Bestleistung, Check-in) | ✅ 02.11.2026 (Zwei-Account-Test grün); Realtime + Typen-Code ✅, SQL 03/04 offen; Workout/Skill offen |
 
 **Getroffene Entscheidungen (nicht mehr diskutieren, außer Nutzer will es anders):**
 - **Persistenz/Auth:** localStorage bleibt vorerst Backend · Storage-Keys bleiben identisch · Sync per Button UND Auto-Sync (Schalter) · E-Mail+Passwort (Plan A) statt Anonymous.
-- **Sync-Architektur:** generische Sync-Tabelle · Protokoll nur letzter Lauf · Realtime-Signal mit `store_key` (nur geänderten Store) · Auth-Cache 30 s (memory-only, RLS bleibt Autorität) · **Merge-Safety:** Pending-Journal, Local-Changed-Guard, Cross-Tab-Lock, PWA-Reload-Stopp · manueller Ergebnisdialog + Entscheidungs-Queue (Hot-Reload, kein Seiten-Reload) · Account-Guard offen.
-- **Social:** Freundescode statt Benutzername · gegenseitige Anfrage mit Annahme · Challenge-Einträge nur selbst · beide dürfen beenden/reopen · Einheit nach Annahme sperren · Cloud-Challenges ersetzen den lokalen Schreibmodus, Altbestand bleibt read-only · Challenge-Typen über Metrik/Aggregation/Regel/Modus, **Co-op Default**, Versus Option; Challenge referenziert Domain-Stats (Workout/Quest/Daily), keine zweite Statistik.
+- **Sync-Architektur:** generische Sync-Tabelle · Protokoll nur letzter Lauf · Realtime-Signal mit `store_key` (nur geänderten Store) · Auth-Cache 30 s (memory-only, RLS bleibt Autorität) · **Merge-Safety:** Pending-Journal, Local-Changed-Guard, Cross-Tab-Lock, PWA-Reload-Stopp · manueller Ergebnisdialog + Entscheidungs-Queue (Hot-Reload, kein Seiten-Reload) · **Account-Guard aktiv** (Konto-ID je Store; Backup-Import leert die Sync-Basis).
+- **Social:** Freundescode statt Benutzername · gegenseitige Anfrage mit Annahme · Challenge-Einträge nur selbst · beide dürfen beenden/reopen · Einheit nach Annahme sperren · Cloud-Challenges ersetzen den lokalen Schreibmodus, Altbestand bleibt read-only · Challenge-Typen über Metrik/Aggregation/Regel/Modus, **Co-op Default**, Versus Option; Challenge referenziert Domain-Stats, keine zweite Statistik. Liste stabil nach `createdAt` (Statuswechsel verschieben nicht).
 - **UI/Daten:** Video-Tags sind Zusatzfilter (nie Ersatz der Kategorie) · Video-Identität = `youtubeId`, sonst UUID (Dedupe: erster Eintrag, alte IDs als `legacyIds`) · Templates = UI-Label für Workouts · Checkbox-Tracking: Check = Plan-Reps + Marker, Uncheck = nur Marker-Reps, Log reps unabhängig, Reset session/daily/weekly · Player-Overlay blendet strikt nach Inaktivität aus (Hover blockiert nie) · Nutzer-Quellen getrennt von kuratierten Quellen (eigener Store).
 - **Nutrition:** BLS bleibt read-only Katalog, Tagebuch separat · Mikros als Tages-Summen aus `MICRONUTRIENT_DEFINITIONS` · fehlende Mikro-Angaben werden als `-`/Mindestwert (`*`) markiert, nicht als 0 · Unterformen einzelner Vitamine werden nicht separat gelistet · Rezepte als eigene Objekt-Map im Tagebuch, Tages-Einträge als Snapshot, keine verschachtelten Rezepte · Synonyme code-only in `nutritionSynonyms.js` (normalisiert, ohne BLS-IDs), getrennt vom Katalog; keine Nutzer-UI.
 - **Nutrition-Referenzen:** DGE/EU/Bounds als eigene Service-Ebene · DGE-Default Männer 25–51 (Profilwahl offen) · Bounds min/max, ohne UL ab min grün · fehlende Referenz = „–", nie 0.
@@ -479,12 +479,12 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 - **Charakter-Profil:** Demo 0.1 als eigene Seite + `hgc-character-profile` (Sync + Fullbackup) · Live-Zahlen nur lesen, keine Duplikate · Anzeigefelder frei kombinierbar, Ansicht pro Karte umschaltbar.
 
 ### Offene Punkte, Risiken & Ideen (Sammelstelle laut §1, PRIO 0 — erledigte Punkte regelmäßig entfernen)
-- **Sync-/Backup-Abdeckung (12.11.2026):** Vollbackup: 18 Keys (ohne Device-ID), `hgc-sync-settings` gerätespezifisch. Sync: 11 Stores inkl. Skilltrees/Settings und Charakter-Profil. Nicht im Sync: `hgc-config`, `hgc-video-library`, `hgc-workout-builder`, `hgc-statistics-ui`, `hgc-music`; `omitField` deckt nur EIN Gerätefeld (`fullscreen`), `dense`/`questFontFamily` wandern mit. Offen: Seed-Hygiene (stabile IDs, Tombstones), Single-Store-Backup, Queue/Hot-Reload (Test offen).
-- **Challenges/Social:** Phase 2 mit zwei Accounts getestet; offen sind Realtime-SQL `20261103`, Typen-SQL `20261104` + Zwei-Geräte-Test, Workout-/Skill-Typen, Invite-Flow (Link/WhatsApp/SMS, Gast-Profil), Freunde-Realtime und die doppelte Login-UI (Settings + FriendsPanel). „Confirm email" aus; Freundescode = Bearer-Token (10 Hex, regenerierbar). Check-in-Team-Ziel = Summe beider Tage (Union offen); kein Auto-Finish bei Ziel/Deadline (manuell).
+- **Sync-/Backup-Abdeckung (12.11.2026):** Vollbackup: 18 Keys (ohne Device-ID), `hgc-sync-settings` gerätespezifisch. Sync: 11 Stores inkl. Skilltrees/Settings und Charakter-Profil. Nicht im Sync: `hgc-config`, `hgc-video-library`, `hgc-workout-builder`, `hgc-statistics-ui`, `hgc-music`; `omitField` deckt nur EIN Gerätefeld (`fullscreen`), `dense`/`questFontFamily` wandern mit. Offen: Seed-Hygiene (stabile IDs, Tombstones), Single-Store-Backup, Queue/Hot-Reload/Account-Guard (Test offen).
+- **Challenges/Social:** Phase 2 mit zwei Accounts getestet; offen sind Realtime-SQL `20261103`, Typen-SQL `20261104` + Zwei-Geräte-Test, Workout-/Skill-Typen, Invite-Flow (Link/WhatsApp/SMS, Gast-Profil), Freunde-Realtime und die doppelte Login-UI (Settings + FriendsPanel). „Confirm email" aus; Freundescode = Bearer-Token (10 Hex, regenerierbar). Check-in-Team-Tage: Summe (Union offen); kein Auto-Finish (manuell); Coop-Balken geteilt ok, Versus-Profilfarben + Avatare später (profiles+RPC).
 - **UX-Restposten:** WorldPeaceMap-Pan blendet den Header nicht aus (keine Store-Anbindung); Android-/Browser-UX für lokale Videoordner ohne `showDirectoryPicker()`; Workout-Fortschritt/Reps-Overlay und Video-Tracking siehe §9.2 (PRIO 1 in TODO.md).
 - **Checkbox-Tracking (09.11.2026):** umgesetzt; offen/riskant: Count-0-Löschung ist Delete-wins beim Sync (kann Tages-Zählungen anderer Geräte mitnehmen), Duplikat-Zeilen desselben Videos teilen den Check-Status. RLG-Anbindung weiter offen.
-- **Musik-Tool (10.11.2026):** Player, Ordnerbaum, Metadaten/Tags, Playlists (manuell + Ordner) und `/music` stehen. Offen: mehrere Roots, Smart-Playlists, Volume/letzter Track persistieren, MediaSession, i18n, Android-Fallback ohne `showDirectoryPicker()`, YouTube-Mini-Player (sichtbares Video, kein Audio-Only).
-- **Charakter-Profil (12.11.2026):** Demo 0.1. Offen: Karten-Reihenfolge (Drag), weitere Ansichten (Quests, Ernährung, Training), Profilbild-Größe im Sync beobachten, Erfolge konfigurierbar, Verknüpfung mit Social-Profil.
+- **Musik-Tool (10.11.2026):** Player, Ordnerbaum, Metadaten/Tags, Playlists (manuell + Ordner) und `/music` stehen. Offen: mehrere Roots, Smart-Playlists, Volume/letzter Track persistieren, MediaSession, i18n, Android-Fallback ohne `showDirectoryPicker()`, YouTube-Mini-Player (sichtbares Video, kein Audio-Only). `/music` ist seit 12.11. aus allen Tool-Listen entfernt und nur über den Player-Expand erreichbar – Absicht?
+- **Charakter-Profil (12.11.2026):** Demo 0.1. **Bug:** Profil-Statistiken lesen `node.state/mastery`, gespeicherte Skilltree-Nodes liefern sie unter `node.data.*` → geöffnete Trees zählen 0 gemeistert/aktiv (nur ungeöffnete Seeds stimmen). Offen: Karten-Drag, weitere Ansichten, Avatar-Größe im Sync, Erfolge konfigurierbar, Social-Verknüpfung; i18n fehlt; unbekannte Feldtypen werden beim Laden verworfen (Alt-Client kann neuere Karten beim Speichern löschen).
 
 ---
 ## 14. Was ein neuer Chat zuerst tun sollte
@@ -528,7 +528,7 @@ Erledigt (Review 06.11.2026): Storage/Migration/Pakete/Routen/Pages/Services/Uti
 
 ---
 
-**Aktueller Schwerpunkt (12.11.2026):** Skilltree: Trainings-Playlist, Hervorhebung/Layout-Presets, umbenennbare Trees (live in Karte/Frame); offen: Statistik-Identität, Gewicht. Daneben Musik-Tool (Ordnerbaum, Tags, Playlists, Cover; offen: Roots, Smart-Playlists, Volume, MediaSession, i18n), **Sync-Safety** (Account-Guard offen), Quellen-Tool, Social-Phase 2, PWA-Update (V0.7a), Multi-Skilltree, Charakter-Profil (Demo 0.1). Offene Punkte siehe §13.
+**Aktueller Schwerpunkt (13.11.2026):** Skilltree: Trainings-Playlist, Hervorhebung/Layout-Presets, umbenennbare Trees (live in Karte/Frame); offen: Statistik-Identität, Gewicht. Daneben Musik-Tool (Ordnerbaum, Tags, Playlists, Cover; offen: Roots, Smart-Playlists, Volume, MediaSession, i18n), **Sync-Safety** (Bootstrap 13.11. ok; Queue/Hot-Reload, Account-Guard aktiv), Quellen-Tool, Social-Phase 2, PWA-Update (V0.7a), Multi-Skilltree, Charakter-Profil (Demo 0.1). Offene Punkte siehe §13.
 
 ---
 

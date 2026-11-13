@@ -90,6 +90,17 @@ notifications (timer module)
 - [ ] Dauer/Intensität als Settings (statt fix ~1,8 s und 40 % Viewport-Breite).
 - [ ] Mobile: Zoom, Viewport-Restore und Performance prüfen.
 
+## Social-Identität & Challenge-Farben (Konzept 12.11.2026)
+
+> Coop-Team-Balken bleibt bewusst geteilt; Versus soll später Profilfarben/Avatare nutzen.
+
+- [ ] Versus: Profilfarben der Teilnehmer statt festem `positive`/`negative`; Fallback auf kuratierte, kontrastgeprüfte Palette.
+- [ ] `profiles.profile_color` (Hex, 6-stellig) + RPC `set_profile_color`; Rückgabe in `my_profile`, `friend_overview`, `challenge_overview` (nicht über `hgc-config` – gerätespezifisch, nicht im Sync).
+- [ ] Farbwahl: kuratierte Palette und/oder freie Profilfarbe; Kontrast in Dark/Light prüfen, Kollisionen beider Teilnehmer abfangen.
+- [ ] Coop-Anonymität: prüfen, ob die Einzelwerte unter dem Team-Balken optional/versteckt werden.
+- [ ] Profilbilder: `profiles.avatar_path` + Supabase Storage (Bucket + RLS) oder komprimiertes Thumbnail; Anzeige in Freunden, Challenges, Profil; Fallback Initialen.
+- [ ] Profilfarben/Avatare erst nach den offenen SQL-Migrationen 03/04 und dem Zwei-Geräte-Test angehen.
+
 ## Architektur-Review Frontend (06.11.2026)
 > Analyse ohne Codeänderung. Reihenfolge = Aufwand/Nutzen.
 
@@ -606,15 +617,20 @@ Auslöser: Auto-Sync hat nach einem Merge/Reload lokale Handydaten überschriebe
 - [X] Local-Changed-Guard: Pull/Merge bricht ab, wenn sich der lokale Store während des Laufs geändert hat (`updatedAt`-Vergleich); es wird nichts überschrieben.
 - [X] Cross-Tab-Lock (Web Locks `hgc-sync-run`): nur ein Tab/Fenster synct gleichzeitig.
 - [X] Reload-Stopp: PWA-Update-Banner deaktiviert „Jetzt neu laden" während `syncActivity` läuft.
-- [X] Sync-Ergebnisdialog (manuell): pro Bereich Server-/Lokal-Zählstand vorher → nachher, Aktion (hochgeladen/runtergeladen/zusammengeführt/aktuell/wartet/Fehler) und Zählstandswechsel.
+- [X] Sync-Ergebnisdialog (manuell): pro Bereich Server-/Lokal-Zählstand vorher → nachher, Aktion (hochgeladen/runtergeladen/zusammengeführt/aktuell/wartet/Fehler), Zählstandswechsel und fachlicher Datenzähler (z.B. „22 Trees").
 - [X] Entscheidungs-Queue statt Einzeldialoge: alle offenen Bereiche werden in einem Lauf gesammelt und in EINEM Dialog entschieden; danach ein Hot-Reload der betroffenen Stores.
 - [X] Hot-Reload statt Seiten-Reload nach Pull/Merge/Server-Übernahme (`reloadRevisedStores`, inkl. Skilltree-`loadGeneration`); Full-Reload nur noch bei Reset/Fullbackup-Import.
+- [X] Fachliche Datenzähler je Store (`unit` + `countStoreEntries`): Skilltrees zählen Trees, Ernährung Tage+Rezepte, RLG Seiten – nicht mehr die Top-Level-Keys des Store-Objekts.
+- [X] Protokoll-Zeitstempel (Header-Q-Menü + Ergebnisdialog) und Delta-Badges: `Zählstand +1`/`unverändert`, `Bestand +N Trees`, „neu"-Marker + linker Farbbalken für den letzten Lauf; relativer Zeit-Tooltip.
+- [X] Account-Guard (`lastSyncedAccountId`): Konto-ID wird je Store gespeichert und bei jedem Push/Pull/Merge/„aktuell" gestempelt; bei Wechsel `accountChanged` → Auto-Sync stoppt, die Queue bietet „Serverstand dieses Kontos laden" oder bewusst „Lokale Daten hochladen".
+- [X] Backup-Import leert Sync-Basis, Revision und Konto-Zuordnung – ein Restore startet keinen falschen Dreier-Merge.
 - [X] Auth-Cache 30 s (memory-only, wird bei Auth-Events geleert, RLS bleibt Autorität).
-- [ ] Verifikation Queue/Hot-Reload: Bootstrap-Kette in einem Lauf auflösen, kein Seiten-Reload; Workout-Statistiken erscheint nach Auflösung als `hochgeladen`/`runtergeladen`; offene Bereiche bleiben bei „Später“ unverändert.
+- [ ] Verifikation Queue/Hot-Reload: Bootstrap-Kette in einem Lauf auflösen, kein Seiten-Reload; Workout-Statistiken erscheint nach Auflösung als `hochgeladen`/`runtergeladen`; offene Bereiche bleiben bei „Später“ unverändert. Praxis 13.11.: ein Bootstrap-Dialog, danach kein Konflikt mehr; Protokoll- und Zwei-Geräte-Test offen.
+- [ ] Verifikation Account-Guard: Konto A → B wechseln, Auto-Sync darf nichts übertragen; Queue zeigt `anderes Konto`; nach bewusster Wahl wird B korrekt zugeordnet. Beim ersten Sync nach dem Update wird die aktuelle Konto-ID je Store eingetragen – bis dahin nicht mit einem anderen Konto anmelden.
 - [ ] Verifikation: Reload mitten im Merge → Pending-Dialog, kein Doppel-Merge; lokale Änderung während Pull → Pull bricht ab, Daten bleiben.
-- [ ] Edit-Lock für ungespeicherte In-Memory-Änderungen (Skilltree/RLG) — offen.
-- [ ] Account-Guard (`lastSyncedAccountId`) — Account-Wechsel darf nicht als Dreier-Merge laufen.
-- [ ] Server-History (letzte 10 Versionen pro Store) + 3-Punkte-UI im Protokoll — geplant.
+- [ ] Edit-Lock für ungespeicherte In-Memory-Änderungen (Skilltree/RLG) – offen.
+- [ ] Protokoll-Ausbau (optional): Run-Historie statt Upsert, Filter „nur geänderte", Per-Feld-Diff, „neu seit letztem Öffnen".
+- [ ] Server-History (letzte 10 Versionen pro Store) + 3-Punkte-UI im Protokoll – geplant.
 
 V0.7a — PWA-Update (CODE 30.10.2026)
 

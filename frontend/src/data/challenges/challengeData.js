@@ -45,13 +45,6 @@ export const CHALLENGE_STATUS_ACTIVE = 'active'
 export const CHALLENGE_STATUS_DECLINED = 'declined'
 export const CHALLENGE_STATUS_FINISHED = 'finished'
 
-const CHALLENGE_STATUS_ORDER = {
-  [CHALLENGE_STATUS_PENDING]: 0,
-  [CHALLENGE_STATUS_ACTIVE]: 1,
-  [CHALLENGE_STATUS_DECLINED]: 2,
-  [CHALLENGE_STATUS_FINISHED]: 3
-}
-
 /**
  * Erzeugt eine leere lokale Legacy-Herausforderung mit zwei Teilnehmern.
  *
@@ -813,27 +806,21 @@ export function toLegacyChallengeView(localChallenge) {
 }
 
 /**
- * Sortiert Challenge-Ansichten: offene Einladungen zuerst (eingehende
- * vor ausgehenden), dann aktive, abgelehnte und beendete.
+ * Sortiert Challenge-Ansichten stabil nach Erstellzeit (neueste zuerst).
+ * Statuswechsel (annehmen, beenden, reopen) verschieben eine Karte nicht.
  *
  * @param {Array<Object>} views Challenge-Ansichten
  * @returns {Array<Object>} Sortierte Kopie
  */
 export function sortChallengeViews(views) {
   return [...views].sort((a, b) => {
-    const statusA = CHALLENGE_STATUS_ORDER[a.status] ?? 9
-    const statusB = CHALLENGE_STATUS_ORDER[b.status] ?? 9
+    const createdDiff = (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)
 
-    if (statusA !== statusB) {
-      return statusA - statusB
+    if (createdDiff !== 0) {
+      return createdDiff
     }
 
-    if (a.status === CHALLENGE_STATUS_PENDING &&
-        a.myRole !== b.myRole) {
-      return a.myRole === 'opponent' ? -1 : 1
-    }
-
-    return b.updatedAt - a.updatedAt
+    return String(a.id).localeCompare(String(b.id))
   })
 }
 

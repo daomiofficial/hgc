@@ -38,6 +38,12 @@ export const ourProjectsData = [
         demo: true
       },
       {
+        title: 'Challenges',
+        description: 'Challenge your friends and grow together!',
+        link: '/challenges',
+        demo: true
+      },
+      {
         title: 'Nutrient-Tracker',
         description: 'Track your nutrition!',
         link: '/nutrition',
@@ -47,12 +53,6 @@ export const ourProjectsData = [
         title: 'Sources',
         description: 'Collect and manage your own sources!',
         link: '/knowledge/sources',
-        demo: true
-      },
-      {
-        title: 'Challenges',
-        description: 'Challenge your friends and grow together!',
-        link: '/challenges',
         demo: true
       },
     ]
@@ -181,6 +181,12 @@ export const ourProjectsDataDE = [
         demo: true
       },
       {
+        title: 'Herausforderungen',
+        description: 'Fordere deine Freunde heraus und wachse gemeinsam!',
+        link: '/challenges',
+        demo: true
+      },
+      {
         title: 'Nutrient-Tracker',
         description: 'Verfolge deine Ernährung!',
         link: '/nutrition',
@@ -190,12 +196,6 @@ export const ourProjectsDataDE = [
         title: 'Sources',
         description: 'Sammle und verwalte deine eigenen Quellen!',
         link: '/knowledge/sources',
-        demo: true
-      },
-      {
-        title: 'Herausforderungen',
-        description: 'Fordere deine Freunde heraus und wachse gemeinsam!',
-        link: '/challenges',
         demo: true
       },
     ]

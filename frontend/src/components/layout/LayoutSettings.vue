@@ -507,6 +507,7 @@
                     v-for="entry in syncLogEntries"
                     :key="entry.key"
                     class="sync-log-line"
+                    :class="{'is-fresh': isFreshSyncEntry(entry)}"
                   >
                     <q-icon
                       :name="entry.icon"
@@ -517,7 +518,21 @@
                     <span class="text-weight-medium">
                       {{ entry.label }}
                     </span>
-                    <span class="text-grey-7"> – {{ entry.text }}</span>
+                    <span class="text-grey-7 sync-log-text">
+                      – {{ entry.text }}
+                    </span>
+                    <span
+                      v-if="isFreshSyncEntry(entry)"
+                      class="sync-log-new"
+                    >
+                      neu
+                    </span>
+                    <span
+                      class="sync-log-time"
+                      :title="formatSyncRelative(entry.at)"
+                    >
+                      {{ formatSyncTimestamp(entry.at) }}
+                    </span>
                   </div>
 
                   <div
@@ -972,7 +987,10 @@
 
               <q-item-label caption>
                 Server: Zählstand {{ item.serverDoc?.revision ?? '–' }}
-                · Lokal: {{ item.localEntries }} Einträge
+                <template v-if="item.serverDoc">
+                  · {{ item.serverEntries }} {{ item.unit }}
+                </template>
+                · Lokal: {{ item.localEntries }} {{ item.unit }}
               </q-item-label>
 
               <q-item-label caption class="text-grey-7">
@@ -1089,18 +1107,39 @@
             <q-item-section>
               <q-item-label class="row items-center q-gutter-xs">
                 <span>{{ entry.label }}</span>
+
                 <q-badge
-                  v-if="syncCounterChanged(entry)"
-                  color="primary"
+                  v-if="syncCounterBadge(entry)"
+                  :color="syncCounterBadge(entry).color"
                   outline
-                  :label="`Zählstand ${formatSyncRevision(entry.serverBefore)} → ${formatSyncRevision(entry.revisionAfter)}`"
+                  :label="syncCounterBadge(entry).label"
+                />
+
+                <q-badge
+                  v-if="syncEntriesBadge(entry)"
+                  :color="syncEntriesBadge(entry).color"
+                  outline
+                  :label="syncEntriesBadge(entry).label"
                 />
               </q-item-label>
 
               <q-item-label caption>
-                Server: {{ formatSyncRevision(entry.serverBefore) }}
+                Server-Zählstand:
+                {{ formatSyncRevision(entry.serverBefore) }}
                 → {{ formatSyncRevision(entry.revisionAfter) }}
-                · Lokal: {{ formatSyncRevision(entry.localBefore) }}
+                <span
+                  class="text-grey-6"
+                  :title="formatSyncRelative(entry.at)"
+                >
+                  · {{ formatSyncTimestamp(entry.at) }}
+                </span>
+              </q-item-label>
+
+              <q-item-label caption>
+                Server-Daten: {{ formatSyncRevision(entry.serverEntriesBefore) }}
+                {{ entry.unit }} ·
+                Lokal: {{ formatSyncRevision(entry.localBefore) }}
+                {{ entry.unit }}
               </q-item-label>
 
               <q-item-label
@@ -1168,7 +1207,9 @@ import {
   evaluateSync,
   pushStore,
   pullStore,
-  mergeAndPush
+  mergeAndPush,
+  stampSyncAccount,
+  countStoreEntries
 } from '@/services/sync/syncService'
 
 import {autoSync} from '@/services/sync/autoSync'
@@ -1251,6 +1292,7 @@ const pendingMergeCanRetry = computed(() => {
 const syncAuto = ref(false)
 const syncAutoRunning = ref(false)       // stiller Lauf aktiv (Knopf-Ladezustand)
 const syncLogLine = ref('')              // Kurzzeile: letzter Lauf (Auto/Manuell)
+const syncLogRunAt = ref(0)              // Start des letzten Laufs (für "neu"-Marker)
 
 // Sync-Ergebnisdialog (manueller Lauf): pro Store Server-/Lokal-Zählstand
 // vorher → nachher + Status. Wird live während des Laufs befüllt.
@@ -1275,14 +1317,84 @@ function formatSyncRevision(value) {
   return value === null || value === undefined ? '–' : String(value)
 }
 
+/**
+ * Absoluter Zeitstempel für einen Protokoll-Eintrag.
+ *
+ * @param {number|null} at Epoch-Millisekunden
+ * @returns {string} z.B. "13.11.26, 14:32"
+ */
+function formatSyncTimestamp(at) {
+  if (!at) {
+    return '–'
+  }
+
+  return new Date(at).toLocaleString('de-DE', {
+    dateStyle: 'short',
+    timeStyle: 'short'
+  })
+}
+
+/**
+ * Relative Zeit für den Tooltip – schneller lesbar als ein Datum.
+ *
+ * @param {number|null} at Epoch-Millisekunden
+ * @returns {string}
+ */
+function formatSyncRelative(at) {
+  if (!at) {
+    return ''
+  }
+
+  const diff = Math.max(0, Date.now() - at)
+
+  if (diff < 60 * 1000) {
+    return 'gerade eben'
+  }
+
+  if (diff < 60 * 60 * 1000) {
+    return `vor ${Math.floor(diff / (60 * 1000))} Min.`
+  }
+
+  if (diff < 24 * 60 * 60 * 1000) {
+    return `vor ${Math.floor(diff / (60 * 60 * 1000))} Std.`
+  }
+
+  return ''
+}
+
+/**
+ * "Neu" im Protokoll = in diesem Lauf tatsächlich geändert.
+ * Unveränderte Stores tragen zwar denselben Zeitstempel, aber keinen
+ * Marker – so sieht man sofort, was der Lauf bewegt hat.
+ *
+ * @param {Object} entry Protokoll-Eintrag
+ * @returns {boolean}
+ */
+function isFreshSyncEntry(entry) {
+  if (!syncLogRunAt.value || !entry?.at) {
+    return false
+  }
+
+  if (
+    !['up', 'down', 'both', 'attention', 'error'].includes(entry.action)
+  ) {
+    return false
+  }
+
+  return entry.at >= syncLogRunAt.value
+}
+
 function createSyncResultEntries() {
   return SYNC_STORES.map(store => ({
     key: store.key,
     label: store.label,
+    unit: store.unit ?? 'Einträge',
     status: 'pending',
     serverBefore: null,
+    serverEntriesBefore: null,
     localBefore: null,
     revisionAfter: null,
+    at: null,
     text: 'wird geprüft …'
   }))
 }
@@ -1298,16 +1410,78 @@ function setSyncResultEntry(storeKey, patch) {
 
   const next = syncResultEntries.value.slice()
 
-  next[index] = {...next[index], ...patch}
+  // Jede Änderung bekommt automatisch ihren Zeitstempel. Ein explizit
+  // mitgegebenes `at` (z.B. aus einem Serverstand) gewinnt.
+  next[index] = {...next[index], at: Date.now(), ...patch}
   syncResultEntries.value = next
 }
 
-function syncCounterChanged(entry) {
-  return (
-    entry.revisionAfter !== null &&
-    entry.revisionAfter !== undefined &&
-    entry.revisionAfter !== entry.serverBefore
-  )
+/**
+ * Differenz des Server-Zählstands vor/nach der Aktion.
+ *
+ * @param {Object} entry Ergebnis-Eintrag
+ * @returns {number|null} null = keine Aktion/kein Zähler
+ */
+function syncCounterDelta(entry) {
+  if (
+    entry.serverBefore === null ||
+    entry.serverBefore === undefined ||
+    entry.revisionAfter === null ||
+    entry.revisionAfter === undefined
+  ) {
+    return null
+  }
+
+  return entry.revisionAfter - entry.serverBefore
+}
+
+function syncCounterBadge(entry) {
+  const delta = syncCounterDelta(entry)
+
+  if (delta === null) {
+    return null
+  }
+
+  if (delta === 0) {
+    return {color: 'grey', label: 'Zählstand unverändert'}
+  }
+
+  return {
+    color: delta > 0 ? 'positive' : 'negative',
+    label: `Zählstand ${delta > 0 ? '+' : ''}${delta}`
+  }
+}
+
+/**
+ * Differenz der fachlichen Datenmenge (lokal gegenüber Server-Bestand).
+ *
+ * @param {Object} entry Ergebnis-Eintrag
+ * @returns {number|null} null = unbekannt
+ */
+function syncEntriesDelta(entry) {
+  if (
+    entry.serverEntriesBefore === null ||
+    entry.serverEntriesBefore === undefined ||
+    entry.localBefore === null ||
+    entry.localBefore === undefined
+  ) {
+    return null
+  }
+
+  return entry.localBefore - entry.serverEntriesBefore
+}
+
+function syncEntriesBadge(entry) {
+  const delta = syncEntriesDelta(entry)
+
+  if (delta === null || delta === 0) {
+    return null
+  }
+
+  return {
+    color: delta > 0 ? 'positive' : 'warning',
+    label: `Bestand ${delta > 0 ? '+' : ''}${delta} ${entry.unit}`
+  }
 }
 
 // Entscheidungs-Queue (manueller Lauf): alle offenen Bereiche werden
@@ -1408,6 +1582,12 @@ function resetDecisionItem(item) {
 function openDecisionQueue(items) {
   decisionQueue.value = items.map(item => ({
     ...item,
+    unit: SYNC_STORES.find(store => store.key === item.storeKey)?.unit ??
+      'Einträge',
+    serverEntries: countStoreEntries(
+      item.storeKey,
+      item.serverDoc?.payload?.data
+    ),
     choice: null,
     status: 'open',
     message: ''
@@ -1601,10 +1781,20 @@ async function applyDecisionQueue() {
   }
 }
 
-// Protokoll-Kopf: Anzahl der Bereiche bzw. "noch leer".
+// Protokoll-Kopf: Anzahl der Bereiche bzw. "noch leer"; zusätzlich
+// die Zahl der Bereiche, die im letzten Lauf tatsächlich geändert wurden.
 const syncLogCaption = computed(() => {
   const count = syncLogEntries.value.length
-  return count ? `${count} Bereiche` : 'noch leer'
+
+  if (!count) {
+    return 'noch leer'
+  }
+
+  const changed = syncLogEntries.value.filter(isFreshSyncEntry).length
+
+  return changed
+    ? `${count} Bereiche · ${changed} neu`
+    : `${count} Bereiche`
 })
 
 // Icons/Farben je Sync-Richtung im Protokoll.
@@ -1963,9 +2153,10 @@ async function handleFullBackupImport(file) {
  * @param {'up'|'down'|'both'|'none'|'attention'|'error'} action
  * @param {number|null} revision Server-Zählstand
  * @param {string} text Kurztext
+ * @param {number|null} [at] Zeitpunkt (Default: jetzt)
  * @returns {Object} Log-Eintrag
  */
-function makeSyncLogEntry(store, action, revision, text) {
+function makeSyncLogEntry(store, action, revision, text, at = Date.now()) {
   const icon = SYNC_LOG_ICONS[action] ?? SYNC_LOG_ICONS.none
 
   return {
@@ -1973,6 +2164,7 @@ function makeSyncLogEntry(store, action, revision, text) {
     label: store.label,
     action,
     revision: revision ?? null,
+    at: at ?? null,
     text,
     icon: icon.name,
     iconClass: icon.class,
@@ -2082,14 +2274,16 @@ async function refreshSyncStatus() {
           store,
           'attention',
           revision,
-          'Merge unterbrochen – bitte manuell prüfen'
+          'Merge unterbrochen – bitte manuell prüfen',
+          pending.startedAt ?? info?.lastSyncedAt ?? null
         ))
       } else {
         entries.push(makeSyncLogEntry(
           store,
           classifySyncSummary(summary),
           revision,
-          formatPersistedSyncText(summary, revision)
+          formatPersistedSyncText(summary, revision),
+          info?.lastSyncedAt ?? null
         ))
       }
 
@@ -2216,6 +2410,7 @@ function handleAutoSyncState(info) {
     !info?.failed
 
   if (info?.started) {
+    syncLogRunAt.value = Date.now()
     syncLogLine.value = 'Auto-Sync: läuft …'
   }
 
@@ -2364,6 +2559,7 @@ async function handleSyncRun() {
 
   syncBusy.value = true
   syncActivity.value = true
+  syncLogRunAt.value = Date.now()
   syncLogLine.value = 'Manuell: läuft …'
 
   // Ergebnisdialog: live pro Bereich Server-/Lokal-Zählstand + Aktion.
@@ -2462,6 +2658,10 @@ function createSyncRun() {
 async function applySyncResult(run, store, result) {
   setSyncResultEntry(store.key, {
     serverBefore: result.server?.revision ?? null,
+    serverEntriesBefore: countStoreEntries(
+      store.key,
+      result.server?.payload?.data
+    ),
     localBefore: result.localEntries ?? null,
     status: 'pending',
     text: 'wird verarbeitet …'
@@ -2492,6 +2692,10 @@ async function applySyncResult(run, store, result) {
           ? 'nichts vorhanden'
           : 'aktuell – nichts zu tun'
       })
+
+      // Altbestand ohne Konto-ID: jetzt dem aktuellen Konto zuordnen,
+      // damit der Account-Guard beim nächsten Wechsel greift.
+      await stampSyncAccount(store.key)
       break
     }
 
@@ -2581,6 +2785,30 @@ async function applySyncResult(run, store, result) {
       })
       break
     }
+
+    case 'accountChanged':
+      run.any = true
+      run.manual++
+      run.manualItems.push({
+        storeKey: store.key,
+        storeLabel: store.label,
+        kind: 'accountChanged',
+        serverDoc: result.server,
+        localEntries: result.localEntries ?? 0,
+        localUpdatedAt: result.localUpdatedAt ?? null,
+        hint: 'Dieser Bereich wurde zuletzt mit einem anderen Konto synchronisiert. Nichts wird automatisch übernommen.'
+      })
+      upsertSyncLogEntry(makeSyncLogEntry(
+        store,
+        'attention',
+        result.server?.revision ?? null,
+        'anderes Konto – bitte manuell prüfen'
+      ))
+      setSyncResultEntry(store.key, {
+        status: 'waiting',
+        text: 'anderes Konto – Entscheidung nötig'
+      })
+      break
 
     case 'pendingMerge':
       run.any = true
@@ -3215,12 +3443,47 @@ onUnmounted(() => {
 
 /* V0.7: Sync-Protokoll – eine kompakte Zeile je Bereich */
 .sync-log-line {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
   font-size: 12px;
   line-height: 1.5;
+  padding: 1px 2px;
+  border-left: 2px solid transparent;
+  border-radius: 3px;
 }
 
 .sync-log-line + .sync-log-line {
   margin-top: 2px;
+}
+
+.sync-log-line.is-fresh {
+  border-left-color: var(--q-primary);
+}
+
+.sync-log-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sync-log-new {
+  flex: 0 0 auto;
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  color: var(--q-primary);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.sync-log-time {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: #9e9e9e;
+  font-size: 10px;
+  white-space: nowrap;
 }
 
 /* Tooltip-Trigger im Cloud-Sync-Text */

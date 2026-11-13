@@ -37,6 +37,11 @@ export const lifestyleTools = [
     icon: 'mdi-sitemap-outline'
   },
   {
+    title: 'Challenges',
+    link: '/challenges',
+    icon: 'mdi-flag-checkered'
+  },
+  {
     title: 'Nutrient-Tracker',
     link: '/nutrition',
     icon: 'mdi-food-apple'

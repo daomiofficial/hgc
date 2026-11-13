@@ -242,6 +242,7 @@
           <q-space/>
 
           <q-btn
+            class="toolbar-btn"
             flat
             round
             dense
@@ -345,6 +346,7 @@
             class="row justify-end q-gutter-sm"
           >
             <q-btn
+              class="toolbar-btn"
               flat
               dense
               no-caps
@@ -354,6 +356,7 @@
             />
 
             <q-btn
+              class="toolbar-btn"
               flat
               dense
               no-caps
@@ -368,7 +371,8 @@
             v-model="draft.name"
             dense
             outlined
-            label="Name"
+            label="Profilname"
+            hint="Nur in deinem Charakterprofil sichtbar. Freunde sehen einen separaten Anzeigenamen."
             maxlength="60"
           />
 
@@ -395,6 +399,7 @@
 
         <q-card-actions align="right">
           <q-btn
+            class="toolbar-btn"
             flat
             no-caps
             label="Abbrechen"
@@ -402,6 +407,7 @@
           />
 
           <q-btn
+            class="toolbar-btn"
             unelevated
             color="primary"
             no-caps

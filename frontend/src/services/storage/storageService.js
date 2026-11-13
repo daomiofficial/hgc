@@ -319,6 +319,7 @@ async function load(key) {
  * @param {string} key Eintrag aus STORAGE_KEYS
  * @param {*} data Der komplette Datenstand des Stores
  * @param {{lastSyncedAt?: number, lastSyncedRevision?: number,
+ *   lastSyncedAccountId?: string|null,
  *   lastSyncedData?: Object|null, lastSyncSummary?: string|null}|null}
  *   [syncPatch] Nur vom Sync-Service (V0.4/V0.5): setzt die
  *   Sync-Metadaten ZUSAMMEN mit den Daten in einem Schreibvorgang.
@@ -362,6 +363,12 @@ async function save(key, data, syncPatch = null) {
       lastSyncedRevision: 'lastSyncedRevision' in patch
         ? patch.lastSyncedRevision
         : existingSync?.lastSyncedRevision ?? null,
+      // Account-Guard: zu welchem Konto gehört die Vergleichsbasis?
+      // Fehlt der Wert (Altbestand), bleibt er null; der nächste
+      // erfolgreiche Sync trägt die aktuelle Konto-ID ein.
+      lastSyncedAccountId: 'lastSyncedAccountId' in patch
+        ? patch.lastSyncedAccountId
+        : existingSync?.lastSyncedAccountId ?? null,
       lastSyncedData: 'lastSyncedData' in patch
         ? patch.lastSyncedData
         : existingSync?.lastSyncedData ?? null,

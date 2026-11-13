@@ -333,7 +333,17 @@ async function importFullBackup(file) {
   // heruntergeladene "-preimport.json" ist der Rettungsanker.
   for (const [key, data] of Object.entries(migratedStores)) {
     try {
-      await storageService.save(key, data)
+      // Import ist ein bewusster Daten-Neustart: Die alte Sync-Basis,
+      // Revision und Konto-Zuordnung gehören zu den ERSETZTEN Daten
+      // und würden sonst einen falschen Dreier-Merge erzeugen.
+      // Deshalb werden die Sync-Metadaten hier ausdrücklich geleert.
+      await storageService.save(key, data, {
+        lastSyncedAt: null,
+        lastSyncedRevision: null,
+        lastSyncedAccountId: null,
+        lastSyncedData: null,
+        lastSyncSummary: null
+      })
     } catch (error) {
       throw new Error(
         `Der Bereich "${key}" konnte nicht gespeichert werden: ` +

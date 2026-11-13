@@ -134,12 +134,39 @@ const fieldMeta = computed(
 }
 
 .profile-field__select :deep(.q-field__control) {
-  min-height: 32px;
-  height: 32px;
+  min-height: 34px;
+  height: 34px;
+  border-radius: 10px;
+  /* Quasar setzt hier sonst Primary auf Icon/Text. */
+  color: inherit;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  transition: background-color 0.16s ease;
 }
 
 .profile-field__select :deep(.q-field__marginal) {
-  height: 32px;
+  height: 34px;
+}
+
+/*
+ * Weiche statt harter Quasar-Outline: im Ruhezustand fast unsichtbar,
+ * Hover/Fokus bleiben neutral (kein Primary) und nur leicht sichtbar.
+ */
+.profile-field__select :deep(.q-field__control:before) {
+  border: 1px solid transparent;
+  transition: border-color 0.16s ease;
+}
+
+.profile-field__select :deep(.q-field__control:hover:before) {
+  border-color: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.profile-field__select.q-field--highlighted :deep(.q-field__control:before) {
+  border-color: color-mix(in srgb, currentColor 26%, transparent);
+}
+
+.profile-field__select.q-field--highlighted :deep(.q-field__control:after) {
+  border-width: 1px;
+  border-color: color-mix(in srgb, currentColor 32%, transparent);
 }
 
 /*

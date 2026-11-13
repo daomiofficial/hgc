@@ -34,6 +34,7 @@
 
     <div class="row justify-end">
       <q-btn
+        class="toolbar-btn"
         flat
         dense
         no-caps
@@ -57,6 +58,7 @@
           <q-space/>
 
           <q-btn
+            class="toolbar-btn"
             flat
             round
             dense
@@ -84,6 +86,7 @@
               />
 
               <q-btn
+                class="toolbar-btn"
                 flat
                 round
                 dense
@@ -132,6 +135,7 @@
 
         <q-card-actions align="right">
           <q-btn
+            class="toolbar-btn"
             flat
             no-caps
             label="Abbrechen"
@@ -139,6 +143,7 @@
           />
 
           <q-btn
+            class="toolbar-btn"
             unelevated
             color="primary"
             no-caps

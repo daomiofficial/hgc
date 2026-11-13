@@ -39,7 +39,10 @@ export function migrateV0toV1(legacyValue, context) {
       deviceId: context.deviceId,
       updatedAt: context.now,
       lastSyncedAt: null,
-      lastSyncedRevision: null
+      lastSyncedRevision: null,
+      lastSyncedAccountId: null,
+      lastSyncedData: null,
+      lastSyncSummary: null
     }
   }
 }

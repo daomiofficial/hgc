@@ -22,11 +22,12 @@
             color="primary"
             outline
             label="aktiv"
-            class="q-ml-xs"
+            class="profile-trees__active-badge"
           />
         </div>
 
         <q-btn
+          class="toolbar-btn"
           flat
           round
           dense
@@ -38,19 +39,21 @@
         </q-btn>
       </div>
 
-      <div class="profile-trees__meta text-caption text-grey-7">
-        {{ tree.mastered }} / {{ tree.total }} gemeistert
-        · {{ tree.active }} aktiv
-      </div>
+      <div class="profile-trees__details">
+        <div class="profile-trees__meta text-caption text-grey-7">
+          {{ tree.mastered }} / {{ tree.total }} gemeistert
+          · {{ tree.active }} aktiv
+        </div>
 
-      <q-linear-progress
-        :value="tree.progress"
-        color="primary"
-        size="6px"
-        rounded
-        track-color="transparent"
-        class="profile-trees__bar"
-      />
+        <q-linear-progress
+          :value="tree.progress"
+          color="primary"
+          size="6px"
+          rounded
+          track-color="transparent"
+          class="profile-trees__bar"
+        />
+      </div>
     </div>
 
     <div
@@ -163,7 +166,7 @@ async function openTree(treeId) {
 .profile-trees__row {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
   border-radius: 10px;
@@ -174,17 +177,18 @@ async function openTree(treeId) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 28px;
+  min-height: 32px;
 }
 
 .profile-trees__title-row {
   display: flex;
   align-items: center;
+  gap: 6px;
   min-width: 0;
 }
 
 .profile-trees__icon {
-  margin-right: 6px;
+  flex: 0 0 auto;
   color: var(--q-primary);
 }
 
@@ -195,12 +199,20 @@ async function openTree(treeId) {
   white-space: nowrap;
 }
 
-.profile-trees__meta {
+.profile-trees__active-badge {
+  flex: 0 0 auto;
+}
+
+.profile-trees__details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* Bündig mit dem Titeltext, nicht mit dem Icon. */
   padding-left: 24px;
+  padding-right: 2px;
 }
 
 .profile-trees__bar {
-  margin-left: 24px;
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
 </style>

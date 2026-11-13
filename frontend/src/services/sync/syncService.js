@@ -62,6 +62,10 @@ import {pendingMergeStore} from '@/services/sync/pendingMerge'
 // Ernährungstagebuch. `label` steht in Dialogen und der Statuszeile –
 // so kann der Nutzer die Meldungen auseinanderhalten.
 //
+// `unit` ist NUR das menschenlesbare Label für den Datenzähler in der
+// Sync-Queue (z.B. "22 Trees"). Es ist ausdrücklich NICHT der
+// Server-Revisionszähler; der zählt Uploads, nicht Einträge.
+//
 // Zusätzlich synchronisiert: Skilltree-Inhalte und -Einstellungen
 // (Design, Pfeile, Layout, eigene/ausgeblendete Trees, Reihenfolge).
 //
@@ -89,36 +93,43 @@ const SYNC_STORES = [
   {
     key: STORAGE_KEYS.workoutStatistics,
     label: 'Workout-Statistiken',
+    unit: 'Tage',
     omitField: null
   },
   {
     key: STORAGE_KEYS.workouts,
     label: 'Workout-Templates',
+    unit: 'Vorlagen',
     omitField: null
   },
   {
     key: STORAGE_KEYS.questStatistics,
     label: 'ToDo-Statistiken',
+    unit: 'Tage',
     omitField: null
   },
   {
     key: STORAGE_KEYS.rlgPage,
     label: 'RLG-Seite',
+    unit: 'Seiten',
     omitField: null
   },
   {
     key: STORAGE_KEYS.rlgSettings,
     label: 'RLG-Einstellungen',
+    unit: 'Einstellungen',
     omitField: 'fullscreen'
   },
   {
     key: STORAGE_KEYS.nutrition,
     label: 'Ernährung',
+    unit: 'Einträge',
     omitField: null
   },
   {
     key: STORAGE_KEYS.statisticsGoals,
     label: 'Statistik-Ziele',
+    unit: 'Ziele',
     omitField: null
   },
   {
@@ -127,6 +138,7 @@ const SYNC_STORES = [
     // gewinnt wie bei den anderen Listen-Stores.
     key: STORAGE_KEYS.sources,
     label: 'Quellen',
+    unit: 'Quellen',
     omitField: null
   },
   {
@@ -135,6 +147,7 @@ const SYNC_STORES = [
     // gemeinsam synchronisiert, damit keine Ghost-Trees entstehen.
     key: STORAGE_KEYS.skilltrees,
     label: 'Skilltree-Inhalte',
+    unit: 'Trees',
     omitField: null
   },
   {
@@ -144,6 +157,7 @@ const SYNC_STORES = [
     // der Bootstrap-/Konfliktdialog statt eines stillen Überschreibens.
     key: STORAGE_KEYS.skilltreeSettings,
     label: 'Skilltree-Einstellungen',
+    unit: 'Einstellungen',
     omitField: null
   },
   {
@@ -152,6 +166,7 @@ const SYNC_STORES = [
     // kann; der Profilkopf wird als Objekt je Schlüssel zusammengeführt.
     key: STORAGE_KEYS.characterProfile,
     label: 'Charakter-Profil',
+    unit: 'Bereiche',
     omitField: null
   }
 ]
@@ -321,6 +336,44 @@ function hasData(data) {
 }
 
 /**
+ * Menschenlesbarer Datenzähler eines Stores – NICHT der Revisionszähler.
+ *
+ * Viele Stores haben eine Hülle (Skilltrees: `schemaVersion` + `trees`,
+ * Ernährung: `days` + Rezepte). `Object.keys(data).length` würde dann
+ * 2 statt 22 Trees anzeigen. Diese Funktion zählt die fachlichen
+ * Einträge; die Einheit steht in `SYNC_STORES[].unit`.
+ *
+ * @param {string} storeKey Eintrag aus STORAGE_KEYS
+ * @param {*} data Store-Daten
+ * @returns {number} Anzahl der fachlichen Einträge
+ */
+function countStoreEntries(storeKey, data) {
+  if (!hasData(data)) {
+    return 0
+  }
+
+  if (storeKey === STORAGE_KEYS.skilltrees) {
+    return Object.keys(data?.trees ?? {}).length
+  }
+
+  if (storeKey === STORAGE_KEYS.nutrition) {
+    const days = Object.keys(data?.days ?? {}).length
+    const recipes = Object.keys(data?.recipes ?? {}).length
+    const pins = Array.isArray(data?.pins)
+      ? data.pins.length
+      : Object.keys(data?.pins ?? {}).length
+
+    return days + recipes + pins
+  }
+
+  if (Array.isArray(data)) {
+    return data.length
+  }
+
+  return Object.keys(data ?? {}).length
+}
+
+/**
  * Store-spezifische Leer-Prüfung für die Sync-Sicherheit.
  * `hasData` ist bewusst grob. Stores, die strukturell immer Keys
  * tragen (Skilltrees: `schemaVersion` + `trees`, Nutrition: `days`),
@@ -341,7 +394,20 @@ function isEmptyStoreData(storeKey, data) {
   }
 
   if (storeKey === STORAGE_KEYS.nutrition) {
-    return !data?.days || Object.keys(data.days).length === 0
+    // Rezepte/Pins sind Nutzerdaten, auch wenn noch kein Tag existiert.
+    return (
+      !hasData(data?.days) &&
+      !hasData(data?.recipes) &&
+      !hasData(data?.pins)
+    )
+  }
+
+  if (storeKey === STORAGE_KEYS.characterProfile) {
+    return (
+      !hasData(data?.profile) &&
+      !hasData(data?.attributes) &&
+      !hasData(data?.fields)
+    )
   }
 
   return false
@@ -691,14 +757,18 @@ async function fetchServerDoc(storeKey) {
  *                → NICHTS anfassen, Klartext
  * - 'pendingMerge': ein früherer Merge wurde unterbrochen (z.B. Reload)
  *                → NICHT still erneut mergen, Nutzer entscheidet
+ * - 'accountChanged': die gespeicherte Sync-Basis gehört zu einem
+ *                anderen Konto → NICHTS automatisch mischen
  *
  * @param {string} storeKey Eintrag aus STORAGE_KEYS
  * @returns {Promise<{action: string, server?: Object|null,
  *   localEntries?: number, revision?: number,
- *   localUpdatedAt?: number|null, pendingMerge?: Object}>}
+ *   localUpdatedAt?: number|null, pendingMerge?: Object,
+ *   accountId?: string|null, lastSyncedAccountId?: string|null}>}
  */
 async function evaluateSync(storeKey = SYNC_STORE) {
-  await assertAuthenticated()
+  const user = await assertAuthenticated()
+  const accountId = user?.id ?? null
 
   const server = await fetchServerDoc(storeKey)
   const info = await storageService.getSyncInfo(storeKey)
@@ -709,17 +779,34 @@ async function evaluateSync(storeKey = SYNC_STORE) {
   // dauerhaft einen Ungleichstand erzeugen und jeden Lauf pushen.
   const comparableLocal = withoutOmittedFields(storeKey, localData ?? {})
 
-  const localEntries = hasData(localData)
-    ? (Array.isArray(localData) ? localData.length : Object.keys(localData).length)
-    : 0
+  const localEntries = countStoreEntries(storeKey, localData)
 
   const lastSyncedRevision = info?.lastSyncedRevision ?? null
+  const lastSyncedAccountId = info?.lastSyncedAccountId ?? null
   const localUpdatedAt = info?.updatedAt ?? null
 
   // Basis des Dreier-Merges (V0.5): der Inhalt, wie er beim letzten
   // Sync auf beiden Seiten identisch war. Fehlt sie (Upgrade-Fall),
   // gilt unten weiter die Zeitstempel-Logik von V0.4.
   const base = info?.lastSyncedData ?? null
+
+  // Kontowechsel hat Vorrang vor allem anderen: Die lokale Basis
+  // (lastSyncedData) gehört dann zu einem fremden Account. Ein Merge
+  // damit würde Änderungen falsch interpretieren und Daten mischen.
+  if (
+    lastSyncedAccountId !== null &&
+    accountId !== null &&
+    lastSyncedAccountId !== accountId
+  ) {
+    return {
+      action: 'accountChanged',
+      server,
+      localEntries,
+      localUpdatedAt,
+      accountId,
+      lastSyncedAccountId
+    }
+  }
 
   // Ein unterbrochener Merge hat Vorrang vor allen normalen Aktionen.
   // Sonst würde der nächste Lauf mit der alten Basis erneut mergen
@@ -738,7 +825,7 @@ async function evaluateSync(storeKey = SYNC_STORE) {
 
   // Serverfach noch komplett leer
   if (server === null) {
-    if (localEntries > 0) {
+    if (!isEmptyStoreData(storeKey, localData)) {
       return {action: 'push', localEntries, localUpdatedAt}
     }
 
@@ -749,14 +836,14 @@ async function evaluateSync(storeKey = SYNC_STORE) {
   //
   // V0.6: Die RLG-Beispiel-Module werden nur noch ANGEZEIGT, nicht mehr
   // gespeichert (PageBuilder.vue). Ein frisches Gerät hat darum keinen
-  // gespeicherten rlg.page-Stand → localEntries === 0 → pull. Damit
+  // gespeicherten rlg.page-Stand → kein lokaler Inhalt → pull. Damit
   // kommt der echte Server-Stand beim ersten Login sofort an.
   //
   // Liegt hier trotzdem lokaler Inhalt, ist er echt (der Nutzer hat
   // etwas gebaut) → bootstrap: der Nutzer entscheidet (kein stiller
   // Datenverlust).
   if (lastSyncedRevision === null) {
-    if (localEntries === 0) {
+    if (isEmptyStoreData(storeKey, localData)) {
       return {action: 'pull', server, localEntries, localUpdatedAt}
     }
 
@@ -775,6 +862,13 @@ async function evaluateSync(storeKey = SYNC_STORE) {
   if (base !== null) {
     if (server.revision === lastSyncedRevision) {
       if (deepEqual(comparableLocal, base)) {
+        // Gleicher Zählstand heißt nicht automatisch gleicher Inhalt:
+        // Nach einem Konto-Wechsel oder Server-Reset kann die Revision
+        // zufällig passen, der Serverstand aber ein anderer sein.
+        if (!deepEqual(server.payload.data, base)) {
+          return {action: 'conflict', server, localEntries, localUpdatedAt}
+        }
+
         return {
           action: 'uptodate',
           server,
@@ -874,7 +968,8 @@ async function pushStore(
   storeKey = SYNC_STORE,
   {expectedRevision, keepalive = false} = {}
 ) {
-  await assertAuthenticated()
+  const user = await assertAuthenticated()
+  const accountId = user?.id ?? null
 
   const info = await storageService.getSyncInfo(storeKey)
   const localData = await storageService.load(storeKey)
@@ -907,7 +1002,8 @@ async function pushStore(
     lastSyncedAt: Date.now(),
     lastSyncedRevision: newRevision,
     lastSyncedData: data,
-    lastSyncSummary: `Hochgeladen (Zählstand ${newRevision})`
+    lastSyncSummary: `Hochgeladen (Zählstand ${newRevision})`,
+    lastSyncedAccountId: accountId
   })
 
   // Ein bewusster Push löst einen evtl. offenen Merge-Marker auf.
@@ -936,7 +1032,8 @@ async function pullStore(
   serverDoc,
   {expectedLocalUpdatedAt = null} = {}
 ) {
-  await assertAuthenticated()
+  const user = await assertAuthenticated()
+  const accountId = user?.id ?? null
 
   const info = await storageService.getSyncInfo(storeKey)
 
@@ -973,7 +1070,8 @@ async function pullStore(
     lastSyncedAt: Date.now(),
     lastSyncedRevision: serverDoc.revision,
     lastSyncedData: withoutOmittedFields(storeKey, data),
-    lastSyncSummary: `Runtergeladen (Zählstand ${serverDoc.revision})`
+    lastSyncSummary: `Runtergeladen (Zählstand ${serverDoc.revision})`,
+    lastSyncedAccountId: accountId
   })
 
   // Ein bewusster Pull löst einen evtl. offenen Merge-Marker auf.
@@ -999,7 +1097,8 @@ async function mergeAndPush(
   serverDoc,
   {expectedLocalUpdatedAt = null} = {}
 ) {
-  await assertAuthenticated()
+  const user = await assertAuthenticated()
+  const accountId = user?.id ?? null
 
   const info = await storageService.getSyncInfo(storeKey)
   const base = info?.lastSyncedData ?? null
@@ -1055,7 +1154,8 @@ async function mergeAndPush(
       lastSyncedAt: Date.now(),
       lastSyncedRevision: serverDoc.revision,
       lastSyncedData: withoutOmittedFields(storeKey, merged),
-      lastSyncSummary: `Inhalte identisch (Zählstand ${serverDoc.revision})`
+      lastSyncSummary: `Inhalte identisch (Zählstand ${serverDoc.revision})`,
+      lastSyncedAccountId: accountId
     })
 
     pendingMergeStore.clear(storeKey)
@@ -1106,7 +1206,8 @@ async function mergeAndPush(
     lastSyncedAt: Date.now(),
     lastSyncedRevision: newRevision,
     lastSyncedData: upload,
-    lastSyncSummary: buildMergeSummary(report, newRevision)
+    lastSyncSummary: buildMergeSummary(report, newRevision),
+    lastSyncedAccountId: accountId
   })
 
   pendingMergeStore.clear(storeKey)
@@ -1117,6 +1218,54 @@ async function mergeAndPush(
     adopted: false,
     localChanged
   }
+}
+
+/**
+ * Trägt die aktuelle Konto-ID in die Sync-Metadaten eines Stores ein,
+ * ohne die Store-Daten zu verändern.
+ *
+ * Wird für "uptodate"-Stores genutzt: Nach dem Upgrade haben alte
+ * Stände noch keine `lastSyncedAccountId`. So wird der Account-Guard
+ * auch dann scharf, wenn ein Store einfach nur unverändert ist.
+ *
+ * @param {string} storeKey Eintrag aus STORAGE_KEYS
+ * @param {string|null} [accountId] Aktuelle User-ID (sonst frisch laden)
+ */
+async function stampSyncAccount(storeKey = SYNC_STORE, accountId = null) {
+  const info = await storageService.getSyncInfo(storeKey)
+
+  if (!info) {
+    return
+  }
+
+  // Ohne jemals erfolgten Sync gibt es keine Basis, die geschützt
+  // werden müsste – der erste Push/Pull setzt die Konto-ID selbst.
+  if (
+    info.lastSyncedRevision === null ||
+    info.lastSyncedRevision === undefined
+  ) {
+    return
+  }
+
+  const currentId = accountId ?? (await assertAuthenticated())?.id ?? null
+
+  if (!currentId || info.lastSyncedAccountId === currentId) {
+    return
+  }
+
+  const data = await storageService.load(storeKey)
+
+  if (data === null) {
+    return
+  }
+
+  await storageService.save(storeKey, data, {
+    lastSyncedAt: info.lastSyncedAt ?? Date.now(),
+    lastSyncedRevision: info.lastSyncedRevision,
+    lastSyncedData: info.lastSyncedData ?? null,
+    lastSyncSummary: info.lastSyncSummary ?? null,
+    lastSyncedAccountId: currentId
+  })
 }
 
 /**
@@ -1280,6 +1429,10 @@ async function runSilentSync({
             ? 'noch nichts vorhanden'
             : `aktuell · Zählstand ${revision}`
         ))
+
+        // Upgrade-Fall: alte Stände ohne Konto-ID bekommen sie hier,
+        // damit der Account-Guard danach auch bei "aktuell" greift.
+        await stampSyncAccount(store.key)
         break
       }
 
@@ -1375,6 +1528,22 @@ async function runSilentSync({
         break
       }
 
+      case 'accountChanged': {
+        // Die Basis gehört zu einem anderen Konto → niemals still
+        // mergen oder hochladen. Der Nutzer entscheidet manuell.
+        result.needsAttention.push(store.label)
+        result.lines.push(
+          `${store.label}: anderes Konto – bitte manuell prüfen`
+        )
+        result.entries.push(makeSyncEntry(
+          store,
+          'attention',
+          evaluation.server?.revision ?? null,
+          'anderes Konto – bitte manuell prüfen'
+        ))
+        break
+      }
+
       case 'bootstrap':
       case 'conflict': {
         // Braucht eine Entscheidung → still liegen lassen.
@@ -1425,5 +1594,7 @@ export {
   pushStore,
   pullStore,
   mergeAndPush,
+  stampSyncAccount,
+  countStoreEntries,
   runSilentSync
 }
