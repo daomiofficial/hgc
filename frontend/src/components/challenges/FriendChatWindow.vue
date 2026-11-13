@@ -1,0 +1,1009 @@
+<template>
+  <q-dialog
+    v-model="open"
+    seamless
+    position="bottom"
+    class="chat-dialog"
+  >
+    <q-card
+      class="chat-window"
+      :class="`chat-window--${design}`"
+      :style="designStyles"
+    >
+      <!-- SECTION: Header -->
+      <div class="chat-window__header">
+        <q-btn
+          class="toolbar-btn chat-window__settings-btn"
+          flat
+          round
+          dense
+          icon="mdi-cog-outline"
+          aria-label="Chat-Design öffnen"
+        >
+          <q-tooltip>Chat-Design</q-tooltip>
+
+          <q-menu
+            anchor="bottom left"
+            self="top left"
+            :offset="[0, 4]"
+          >
+            <q-list class="chat-settings">
+              <q-item-label header>
+                Design
+              </q-item-label>
+
+              <q-item>
+                <q-select
+                  v-model="design"
+                  :options="CHAT_BUBBLE_DESIGNS"
+                  option-label="label"
+                  option-value="id"
+                  emit-value
+                  map-options
+                  dense
+                  outlined
+                  options-dense
+                  class="full-width chat-settings__select"
+                >
+                  <template #option="scope">
+                    <q-item v-bind="scope.itemProps">
+                      <q-item-section>
+                        <q-item-label>{{ scope.opt.label }}</q-item-label>
+                        <q-item-label caption>
+                          {{ scope.opt.description }}
+                        </q-item-label>
+                      </q-item-section>
+                    </q-item>
+                  </template>
+                </q-select>
+              </q-item>
+
+              <q-item v-if="design === 'custom'">
+                <div class="full-width q-gutter-y-sm">
+                  <ColorInputField
+                    v-model="customOwnColor"
+                    label="Eigene Farbe"
+                    :default-color="defaultOwnColor"
+                    dense
+                    @resetColor="resetOwnColor"
+                  />
+
+                  <ColorInputField
+                    v-model="customFriendColor"
+                    label="Farbe Gegenüber"
+                    :default-color="DEFAULT_CHAT_BUBBLE_FRIEND_COLOR"
+                    dense
+                    @resetColor="resetFriendColor"
+                  />
+                </div>
+              </q-item>
+
+              <q-item-label caption class="q-px-sm q-pb-sm">
+                E2E-Demo · Schlüssel nur in diesem Browser · Verlauf 30 Tage
+              </q-item-label>
+            </q-list>
+          </q-menu>
+        </q-btn>
+
+        <q-avatar
+          size="34px"
+          color="primary"
+          text-color="white"
+          class="chat-window__friend-avatar"
+        >
+          <q-icon name="mdi-account" size="20px" />
+        </q-avatar>
+
+        <div class="chat-window__identity">
+          <div class="chat-window__name">
+            {{ friendName }}
+          </div>
+
+          <div class="chat-window__subline">
+            <q-icon name="mdi-lock-outline" size="12px" />
+            E2E-Demo · 30 Tage
+          </div>
+        </div>
+
+        <q-space/>
+
+        <q-btn
+          class="toolbar-btn"
+          flat
+          round
+          dense
+          icon="close"
+          aria-label="Chat schließen"
+          @click="open = false"
+        >
+          <q-tooltip>Chat schließen</q-tooltip>
+        </q-btn>
+      </div>
+
+      <q-separator/>
+
+      <!-- SECTION: Messages -->
+      <div
+        ref="messageListRef"
+        class="chat-window__messages"
+      >
+        <div
+          v-if="chatLoading || keyStatus === 'preparing'"
+          class="chat-window__state"
+        >
+          <q-spinner color="primary" size="24px" />
+          <span>Chat wird vorbereitet …</span>
+        </div>
+
+        <div
+          v-else-if="keyStatus === 'friend-key-missing'"
+          class="chat-window__state"
+        >
+          <q-icon name="mdi-key-alert-outline" size="30px" color="warning" />
+
+          <div>
+            Dein Freund hat den Chat noch nicht geöffnet.
+            Sein Chat-Schlüssel fehlt noch.
+          </div>
+
+          <q-btn
+            class="toolbar-btn"
+            flat
+            dense
+            no-caps
+            color="primary"
+            icon="refresh"
+            label="Erneut prüfen"
+            :loading="chatLoading"
+            @click="retryChat"
+          />
+        </div>
+
+        <div
+          v-else-if="keyStatus === 'error'"
+          class="chat-window__state"
+        >
+          <q-icon name="mdi-alert-circle-outline" size="30px" color="negative" />
+          <div>{{ chatError || 'Chat konnte nicht geöffnet werden.' }}</div>
+        </div>
+
+        <template v-else>
+          <div
+            v-if="chatError"
+            class="chat-window__error"
+          >
+            {{ chatError }}
+          </div>
+
+          <div
+            v-if="hasOlderMessages"
+            class="chat-window__history"
+          >
+            <q-btn
+              class="toolbar-btn"
+              flat
+              dense
+              no-caps
+              icon="mdi-history"
+              label="Ältere Nachrichten laden"
+              :loading="loadingOlder"
+              @click="loadOlderMessages"
+            />
+          </div>
+
+          <div
+            v-for="message in messages"
+            :key="message.id"
+            class="chat-message"
+            :class="{
+              'chat-message--own': message.own,
+              'chat-message--failed': message.decryptFailed
+            }"
+          >
+            <q-avatar
+              v-if="!message.own"
+              size="28px"
+              color="grey-7"
+              text-color="white"
+              class="chat-message__avatar"
+            >
+              <q-icon name="mdi-account" size="18px" />
+            </q-avatar>
+
+            <div
+              class="chat-message__bubble"
+              :style="bubbleStyles[message.id]"
+            >
+              <template
+                v-for="(part, partIndex) in linkifyText(message.text)"
+                :key="partIndex"
+              >
+                <a
+                  v-if="part.href"
+                  :href="part.href"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="chat-message__link"
+                >{{ part.text }}</a>
+
+                <span v-else>{{ part.text }}</span>
+              </template>
+            </div>
+
+            <q-avatar
+              v-if="message.own"
+              size="28px"
+              color="primary"
+              text-color="white"
+              class="chat-message__avatar"
+            >
+              <q-icon name="mdi-account" size="18px" />
+            </q-avatar>
+          </div>
+
+          <div
+            v-if="messages.length === 0 && keyStatus === 'ready'"
+            class="chat-window__state chat-window__state--empty"
+          >
+            <q-icon name="mdi-message-text-outline" size="30px" color="grey-6" />
+
+            <div>
+              Noch keine Nachrichten.
+              Schreib die erste.
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <q-separator/>
+
+      <!-- SECTION: Composer -->
+      <div
+        class="chat-window__composer"
+        @keydown.enter.exact.prevent="sendMessage"
+      >
+        <q-input
+          v-model="draftMessage"
+          type="textarea"
+          autogrow
+          dense
+          borderless
+          :maxlength="MAX_MESSAGE_LENGTH"
+          :disable="keyStatus !== 'ready'"
+          class="chat-window__input"
+          placeholder="Nachricht schreiben …"
+          aria-label="Nachricht schreiben"
+        >
+          <template #append>
+            <span
+              v-if="draftMessage.length > 0"
+              class="chat-window__counter"
+            >
+              {{ draftMessage.length }}/{{ MAX_MESSAGE_LENGTH }}
+            </span>
+          </template>
+        </q-input>
+
+        <q-btn
+          class="toolbar-btn chat-window__send"
+          unelevated
+          round
+          dense
+          color="primary"
+          icon="mdi-send"
+          aria-label="Nachricht senden"
+          :loading="sending"
+          :disable="!draftMessage.trim() || keyStatus !== 'ready'"
+          @click="sendMessage"
+        >
+          <q-tooltip>Nachricht senden</q-tooltip>
+        </q-btn>
+      </div>
+    </q-card>
+  </q-dialog>
+</template>
+
+<script setup>
+import {computed, nextTick, ref, watch} from 'vue'
+
+import ColorInputField from '@/components/general/ColorInputField.vue'
+import {useFriendChat} from '@/composables/useFriendChat'
+import {useStoreConfig} from '@/stores/storeConfig'
+import {
+  CHAT_BUBBLE_DESIGNS,
+  CHAT_BUBBLE_DESIGN_IDS,
+  DEFAULT_CHAT_BUBBLE_DESIGN,
+  DEFAULT_CHAT_BUBBLE_FRIEND_COLOR
+} from '@/data/challenges/chatBubbleDesigns'
+
+const props = defineProps({
+  modelValue: {
+    type: Boolean,
+    default: false
+  },
+  friend: {
+    type: Object,
+    default: null
+  }
+})
+
+const emit = defineEmits(['update:modelValue'])
+
+// region CONSTANTS
+
+const MAX_MESSAGE_LENGTH = 2000
+
+// endregion CONSTANTS
+
+// region VARIABLES
+
+const storeConfig = useStoreConfig()
+
+const {
+  messages,
+  loading: chatLoading,
+  loadingOlder,
+  sending,
+  error: chatError,
+  keyStatus,
+  hasMore: hasOlderMessages,
+  connect: connectChat,
+  disconnect: disconnectChat,
+  loadOlderMessages: loadOlderChatMessages,
+  send: sendChat
+} = useFriendChat()
+
+const draftMessage = ref('')
+const messageListRef = ref(null)
+
+const design = computed({
+  get: () => CHAT_BUBBLE_DESIGN_IDS.includes(storeConfig.settings.chatBubbleDesign)
+    ? storeConfig.settings.chatBubbleDesign
+    : DEFAULT_CHAT_BUBBLE_DESIGN,
+  set: value => {
+    if (CHAT_BUBBLE_DESIGN_IDS.includes(value)) {
+      storeConfig.settings.chatBubbleDesign = value
+    }
+  }
+})
+
+const defaultOwnColor = computed(
+  () => String(storeConfig.settings.colorPrimary || '#7c3aed').trim()
+    || '#7c3aed'
+)
+
+const customOwnColor = computed({
+  get: () => String(
+    storeConfig.settings.chatBubbleOwnColor || defaultOwnColor.value
+  ),
+  set: value => {
+    storeConfig.settings.chatBubbleOwnColor = value
+  }
+})
+
+const customFriendColor = computed({
+  get: () => String(
+    storeConfig.settings.chatBubbleFriendColor
+      || DEFAULT_CHAT_BUBBLE_FRIEND_COLOR
+  ),
+  set: value => {
+    storeConfig.settings.chatBubbleFriendColor = value
+  }
+})
+
+function resetOwnColor() {
+  storeConfig.settings.chatBubbleOwnColor = defaultOwnColor.value
+}
+
+function resetFriendColor() {
+  storeConfig.settings.chatBubbleFriendColor = DEFAULT_CHAT_BUBBLE_FRIEND_COLOR
+}
+
+/**
+ * Einfache Hex-Verarbeitung für Custom-Farben (3/6/8 Stellen).
+ * Kein vollständiger CSS-Parser – reicht für ColorInputField-Werte.
+ */
+function hexRgb(color) {
+  const raw = String(color || '').trim().replace(/^#/, '')
+
+  if (!/^[0-9a-f]{3,8}$/i.test(raw)) {
+    return null
+  }
+
+  let hex = raw.slice(0, 6)
+
+  if (raw.length === 3) {
+    hex = raw.split('').map(char => char + char).join('')
+  }
+
+  if (hex.length !== 6) {
+    return null
+  }
+
+  return {
+    r: parseInt(hex.slice(0, 2), 16),
+    g: parseInt(hex.slice(2, 4), 16),
+    b: parseInt(hex.slice(4, 6), 16)
+  }
+}
+
+function complementaryColor(color) {
+  const rgb = hexRgb(color)
+
+  if (!rgb) {
+    return '#7c3aed'
+  }
+
+  const channel = value => (255 - value)
+    .toString(16)
+    .padStart(2, '0')
+
+  return `#${channel(rgb.r)}${channel(rgb.g)}${channel(rgb.b)}`
+}
+
+function readableTextColor(color) {
+  const rgb = hexRgb(color)
+
+  if (!rgb) {
+    return '#ffffff'
+  }
+
+  const luminance = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255
+
+  return luminance > 0.55 ? '#111111' : '#ffffff'
+}
+
+const designStyles = computed(() => {
+  if (design.value === 'complementary') {
+    return {
+      '--chat-complement-color': complementaryColor(defaultOwnColor.value)
+    }
+  }
+
+  if (design.value === 'custom') {
+    return {
+      '--chat-custom-own': customOwnColor.value,
+      '--chat-custom-friend': customFriendColor.value,
+      '--chat-custom-own-text': readableTextColor(customOwnColor.value),
+      '--chat-custom-friend-text': readableTextColor(customFriendColor.value)
+    }
+  }
+
+  return {}
+})
+
+const open = computed({
+  get: () => props.modelValue,
+  set: value => emit('update:modelValue', value)
+})
+
+const friendName = computed(
+  () => String(props.friend?.displayName || '').trim() || 'Freund'
+)
+
+/**
+ * Zerlegt reinen Text in Text- und Link-Teile. Es wird kein HTML
+ * gerendert: Links werden als echte <a>-Tags ausgegeben, der Rest bleibt
+ * escaped.
+ */
+function linkifyText(text) {
+  const source = String(text || '')
+  const pattern = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi
+  const parts = []
+  let lastIndex = 0
+
+  for (const match of source.matchAll(pattern)) {
+    if (match.index > lastIndex) {
+      parts.push({
+        text: source.slice(lastIndex, match.index)
+      })
+    }
+
+    let label = match[0]
+    let trailing = ''
+
+    while (/[.,!?;:)\]}]+$/.test(label)) {
+      trailing = label.slice(-1) + trailing
+      label = label.slice(0, -1)
+    }
+
+    if (label) {
+      parts.push({
+        text: label,
+        href: label.startsWith('www.') ? `https://${label}` : label
+      })
+    }
+
+    if (trailing) {
+      parts.push({text: trailing})
+    }
+
+    lastIndex = match.index + match[0].length
+  }
+
+  if (lastIndex < source.length) {
+    parts.push({text: source.slice(lastIndex)})
+  }
+
+  return parts.length > 0 ? parts : [{text: source}]
+}
+
+/**
+ * Regenbogen läuft über alle eigenen Nachrichten von oben nach unten.
+ * Jede Bubble bekommt den passenden Ausschnitt des Farbverlaufs, damit
+ * kein Sprung zwischen zwei eigenen Nachrichten entsteht.
+ */
+function rainbowHue(index, total) {
+  return Math.round((index / Math.max(total, 1)) * 330)
+}
+
+const bubbleStyles = computed(() => {
+  const mode = design.value
+
+  if (mode !== 'rainbow' && mode !== 'double-rainbow') {
+    return {}
+  }
+
+  const ownMessages = messages.value.filter(message => message.own)
+  const friendMessages = messages.value.filter(message => !message.own)
+  const styles = {}
+
+  ownMessages.forEach((message, index) => {
+    const start = rainbowHue(index, ownMessages.length)
+    const end = rainbowHue(index + 1, ownMessages.length)
+
+    styles[message.id] = {
+      background: `linear-gradient(180deg, hsl(${start} 72% 60%), `
+        + `hsl(${end} 72% 60%))`,
+      color: '#111'
+    }
+  })
+
+  if (mode === 'double-rainbow') {
+    friendMessages.forEach((message, index) => {
+      const start = rainbowHue(index, friendMessages.length)
+      const end = rainbowHue(index + 1, friendMessages.length)
+
+      styles[message.id] = {
+        background: `linear-gradient(180deg, `
+          + `hsl(${start} 65% 58% / 0.18), `
+          + `hsl(${end} 65% 58% / 0.18))`
+      }
+    })
+  }
+
+  return styles
+})
+
+// endregion VARIABLES
+
+// region LIFECYCLE HOOKS
+
+watch(
+  [() => props.modelValue, () => props.friend?.userId],
+  async ([isOpen]) => {
+    if (!isOpen) {
+      disconnectChat()
+      return
+    }
+
+    draftMessage.value = ''
+
+    await connectChat(props.friend)
+    await scrollToBottom()
+  },
+  {immediate: true}
+)
+
+watch(
+  () => messages.value.length,
+  async (next, previous) => {
+    if (!props.modelValue || next <= previous) {
+      return
+    }
+
+    await nextTick()
+
+    const element = messageListRef.value
+
+    if (!element) {
+      return
+    }
+
+    const distance = element.scrollHeight
+      - element.scrollTop
+      - element.clientHeight
+
+    if (distance < 140) {
+      element.scrollTop = element.scrollHeight
+    }
+  }
+)
+
+// endregion LIFECYCLE HOOKS
+
+// region FUNCTIONS
+
+async function scrollToBottom() {
+  await nextTick()
+
+  const element = messageListRef.value
+
+  if (element) {
+    element.scrollTop = element.scrollHeight
+  }
+}
+
+/**
+ * Lädt die nächste ältere Seite und hält die aktuelle Scrollposition,
+ * damit der gerade gelesene Inhalt nicht wegspringt.
+ */
+async function loadOlderMessages() {
+  const element = messageListRef.value
+  const previousHeight = element?.scrollHeight ?? 0
+  const previousTop = element?.scrollTop ?? 0
+
+  await loadOlderChatMessages()
+
+  await nextTick()
+
+  if (element) {
+    element.scrollTop = element.scrollHeight - previousHeight + previousTop
+  }
+}
+
+async function retryChat() {
+  await connectChat(props.friend)
+  await scrollToBottom()
+}
+
+async function sendMessage() {
+  if (
+    !draftMessage.value.trim()
+    || sending.value
+    || keyStatus.value !== 'ready'
+  ) {
+    return
+  }
+
+  const text = draftMessage.value.slice(0, MAX_MESSAGE_LENGTH)
+  const sent = await sendChat(text)
+
+  if (sent) {
+    draftMessage.value = ''
+    await scrollToBottom()
+  }
+}
+
+// endregion FUNCTIONS
+</script>
+
+<style lang="scss">
+/*
+ * Der Chat liegt bewusst außerhalb der normalen Dialogmitte: QDialog nutzt
+ * position="bottom" + eigene Breite/Höhe, per Flex nach rechts geschoben.
+ */
+.chat-dialog .q-dialog__inner--bottom {
+  align-items: flex-end !important;
+  justify-content: flex-end !important;
+  padding: 0 24px 24px !important;
+}
+
+.chat-dialog .q-dialog__inner--bottom > .chat-window {
+  width: clamp(320px, 30vw, 560px);
+  height: clamp(360px, 55vh, 620px);
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 48px);
+  margin: 0 !important;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 16px;
+}
+
+@media (max-width: 599px) {
+  .chat-dialog .q-dialog__inner--bottom {
+    padding: 0 12px 12px !important;
+  }
+
+  .chat-dialog .q-dialog__inner--bottom > .chat-window {
+    width: 100% !important;
+    height: min(65vh, 560px);
+    max-width: 100%;
+    max-height: calc(100vh - 24px);
+  }
+}
+
+.chat-window {
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-window__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 10px 8px 12px;
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--q-primary) 12%, transparent),
+      transparent 70%
+    );
+}
+
+.chat-window__settings-btn {
+  flex: 0 0 auto;
+  margin-right: -2px;
+}
+
+.chat-window__friend-avatar {
+  flex: 0 0 auto;
+}
+
+.chat-settings {
+  min-width: 260px;
+  padding: 4px 8px 8px;
+}
+
+.chat-settings .q-item {
+  padding: 4px 0;
+}
+
+/* Auch der Design-Select bleibt neutral statt harter Quasar-Outline. */
+.chat-settings__select .q-field__control {
+  color: inherit;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.chat-settings__select .q-field__control:before {
+  border-color: transparent;
+}
+
+.chat-settings__select .q-field__control:hover:before {
+  border-color: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.chat-settings__select.q-field--highlighted .q-field__control:before {
+  border-color: color-mix(in srgb, currentColor 26%, transparent);
+}
+
+.chat-settings__select.q-field--highlighted .q-field__control:after {
+  border-width: 1px;
+  border-color: color-mix(in srgb, currentColor 32%, transparent);
+}
+
+.chat-settings__colors .q-field__control {
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.chat-settings__colors .q-field__control:before {
+  border-color: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.chat-settings__colors .q-field--highlighted .q-field__control:after {
+  border-width: 1px;
+  border-color: color-mix(in srgb, currentColor 32%, transparent);
+}
+
+.chat-settings__colors .q-field__append .q-btn {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.chat-window__identity {
+  min-width: 0;
+}
+
+.chat-window__name {
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-window__subline {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 1px;
+  font-size: 0.68rem;
+  color: color-mix(in srgb, currentColor 60%, transparent);
+}
+
+.chat-window__state {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 12px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-align: center;
+  color: color-mix(in srgb, currentColor 68%, transparent);
+}
+
+.chat-window__state--empty {
+  color: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.chat-window__error {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #ff5252 16%, transparent);
+  color: #ffb4b4;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.chat-window__messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.chat-window__history {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 2px;
+}
+
+.chat-message {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.chat-message--own {
+  justify-content: flex-end;
+}
+
+.chat-message__avatar {
+  flex: 0 0 auto;
+}
+
+.chat-message__bubble {
+  max-width: 78%;
+  padding: 8px 11px;
+  border: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+  border-radius: 14px;
+  border-bottom-left-radius: 4px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  font-size: 0.86rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chat-message__link {
+  color: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.chat-message--failed .chat-message__bubble {
+  opacity: 0.72;
+  font-style: italic;
+}
+
+.chat-message--own .chat-message__bubble {
+  border-color: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  border-radius: 14px;
+  border-bottom-right-radius: 4px;
+  background: color-mix(in srgb, var(--q-primary) 18%, transparent);
+}
+
+/* Borderless: nur Flächen, keine Ränder; neutrale Fläche hebt sich leicht ab. */
+.chat-window--borderless .chat-message__bubble {
+  border-color: transparent;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.chat-window--borderless .chat-message--own .chat-message__bubble {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--q-primary) 20%, transparent);
+}
+
+/* Double Primary: beide Seiten primary, die eigene Nachricht stärker. */
+.chat-window--double-primary .chat-message__bubble {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--q-primary) 8%, transparent);
+}
+
+.chat-window--double-primary .chat-message--own .chat-message__bubble {
+  background: color-mix(in srgb, var(--q-primary) 24%, transparent);
+}
+
+/* Complementary: Gegenüber dezent in der Gegenfarbe zur Primary-Farbe. */
+.chat-window--complementary .chat-message__bubble {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--chat-complement-color) 18%, transparent);
+}
+
+.chat-window--complementary .chat-message--own .chat-message__bubble {
+  border-color: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  background: color-mix(in srgb, var(--q-primary) 18%, transparent);
+}
+
+/* Custom: feste, frei gewählte Farben – Text passt sich der Helligkeit an. */
+.chat-window--custom .chat-message__bubble {
+  border-color: transparent;
+  color: var(--chat-custom-friend-text);
+  background: var(--chat-custom-friend);
+}
+
+.chat-window--custom .chat-message--own .chat-message__bubble {
+  color: var(--chat-custom-own-text);
+  background: var(--chat-custom-own);
+}
+
+/* Slick: transparente Flächen, nur Outline und Text. */
+.chat-window--slick .chat-message__bubble {
+  border-color: color-mix(in srgb, currentColor 28%, transparent);
+  background: transparent;
+}
+
+.chat-window--slick .chat-message--own .chat-message__bubble {
+  border-color: color-mix(in srgb, var(--q-primary) 65%, transparent);
+  color: var(--q-primary);
+  background: transparent;
+}
+
+/* Rainbow: Hintergründe kommen inline aus der Farbverteilung, ohne Ränder. */
+.chat-window--rainbow .chat-message__bubble,
+.chat-window--double-rainbow .chat-message__bubble {
+  border-color: transparent;
+}
+
+.chat-window__composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+
+.chat-window__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-window__input .q-field__control {
+  min-height: 38px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.chat-window__input .q-field__native,
+.chat-window__input textarea {
+  max-height: 104px;
+  padding: 0;
+  line-height: 1.4;
+  overflow-y: auto;
+}
+
+.chat-window__counter {
+  font-size: 0.62rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.chat-window__send {
+  flex: 0 0 auto;
+  margin-bottom: 2px;
+}
+</style>

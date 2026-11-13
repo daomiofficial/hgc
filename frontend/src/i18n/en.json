@@ -159,6 +159,7 @@
       "alreadyRequested": "You have already sent a request.",
       "cancelRequest": "Cancel request",
       "challenge": "Challenge",
+      "chat": "Open chat",
       "codeNotFound": "No user found with this code.",
       "codeRegenerated": "New friend code created.",
       "copied": "Code copied.",

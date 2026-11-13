@@ -224,7 +224,10 @@
 
         <!-- TAB: Friends -->
         <q-tab-panel name="friends" class="q-pa-none">
-          <FriendsPanel @challenge="openCreateForFriend"/>
+          <FriendsPanel
+            @challenge="openCreateForFriend"
+            @chat="openChat"
+          />
         </q-tab-panel>
       </q-tab-panels>
     </WrapperCard>
@@ -276,6 +279,12 @@
         </q-card-actions>
       </q-card>
     </q-dialog>
+
+    <!-- FENSTER: Demo-Chat mit einem Freund -->
+    <FriendChatWindow
+      v-model="chatOpen"
+      :friend="chatFriend"
+    />
   </q-page>
 </template>
 
@@ -289,6 +298,7 @@ import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import ChallengeCard from '@/components/challenges/ChallengeCard.vue'
 import ChallengeEntryDialog from '@/components/challenges/ChallengeEntryDialog.vue'
 import CloudChallengeDialog from '@/components/challenges/CloudChallengeDialog.vue'
+import FriendChatWindow from '@/components/challenges/FriendChatWindow.vue'
 import FriendsPanel from '@/components/challenges/FriendsPanel.vue'
 
 import {useChallengePageStore} from '@/stores/challenges/storeChallengePage'
@@ -314,6 +324,9 @@ const tab = ref('challenges')
 
 const createOpen = ref(false)
 const createFriend = ref(null)
+
+const chatOpen = ref(false)
+const chatFriend = ref(null)
 
 const entryOpen = ref(false)
 const entryChallenge = ref(null)
@@ -436,6 +449,16 @@ function openCreate() {
 function openCreateForFriend(friend) {
   createFriend.value = friend
   createOpen.value = true
+}
+
+/**
+ * Öffnet das Demo-Chatfenster für einen Freund.
+ *
+ * @param {Object} friend Freund
+ */
+function openChat(friend) {
+  chatFriend.value = friend
+  chatOpen.value = true
 }
 
 /**

@@ -299,6 +299,19 @@
                   flat
                   round
                   dense
+                  color="primary"
+                  icon="mdi-chat-outline"
+                  :aria-label="$t('ChallengesPage.friends.chat')"
+                  @click="$emit('chat', friend)"
+                >
+                  <q-tooltip>{{ $t('ChallengesPage.friends.chat') }}</q-tooltip>
+                </q-btn>
+
+                <q-btn
+                  class="toolbar-btn"
+                  flat
+                  round
+                  dense
                   icon="more_vert"
                   :aria-label="$t('ChallengesPage.friends.remove')"
                 >
@@ -376,13 +389,18 @@ import FriendProfileDialog from '@/components/challenges/FriendProfileDialog.vue
 import FriendAddDialog from '@/components/challenges/FriendAddDialog.vue'
 
 import {useFriendsStore} from '@/stores/challenges/storeFriends'
+import {
+  ensureChatIdentity,
+  publicKeyText
+} from '@/services/challenges/chatCrypto'
+import {publishChatKey} from '@/services/challenges/chatApi'
 
 // region VARIABLES
 
 const {t} = useI18n()
 const store = useFriendsStore()
 
-defineEmits(['challenge'])
+defineEmits(['challenge', 'chat'])
 
 const loginOpen = ref(false)
 const profileOpen = ref(false)
@@ -399,8 +417,9 @@ const initials = computed(() => initialsFor(store.displayName))
 
 // region LIFECYCLE HOOKS
 
-onMounted(() => {
-  void store.loadStore()
+onMounted(async () => {
+  await store.loadStore()
+  await ensureChatKey()
 })
 
 // endregion LIFECYCLE HOOKS
@@ -408,10 +427,29 @@ onMounted(() => {
 // region FUNCTIONS
 
 /**
+ * Veröffentlicht den öffentlichen Chat-Schlüssel, sobald der Nutzer
+ * angemeldet ist. So müssen nicht beide Seiten erst den Chat öffnen.
+ */
+async function ensureChatKey() {
+  const userId = store.session?.userId
+
+  if (!userId) {
+    return
+  }
+
+  try {
+    const identity = await ensureChatIdentity(userId)
+    await publishChatKey(publicKeyText(identity))
+  } catch (error) {
+    console.warn('Chat-Schlüssel konnte nicht veröffentlicht werden:', error)
+  }
+}
+
+/**
  * Lädt die Freundesdaten neu.
  */
 function reload() {
-  void store.loadStore()
+  void store.loadStore().then(ensureChatKey)
 }
 
 /**

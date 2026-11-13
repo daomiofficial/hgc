@@ -20,6 +20,11 @@ import {storageService} from '@/services/storage/storageService'
 import {headerGradientIds} from '@/data/headerGradients'
 import {headerModeIds} from '@/data/headerModes'
 import {DEFAULT_MUSIC_COVER_ASPECT} from '@/data/musicCoverAspects'
+import {
+  CHAT_BUBBLE_DESIGN_IDS,
+  DEFAULT_CHAT_BUBBLE_DESIGN,
+  DEFAULT_CHAT_BUBBLE_FRIEND_COLOR
+} from '@/data/challenges/chatBubbleDesigns'
 
 export const useStoreConfig = defineStore(
   'storeConfig',
@@ -43,6 +48,11 @@ export const useStoreConfig = defineStore(
 
       // Music-Page: Cover-Format (1:1 Default, 'auto', 16:9, 4:3, 3:2, 9:16).
       musicCoverAspect: DEFAULT_MUSIC_COVER_ASPECT,
+
+      // Freunde-Chat: Bubble-Design (gerätespezifische UI-Präferenz).
+      chatBubbleDesign: DEFAULT_CHAT_BUBBLE_DESIGN,
+      chatBubbleOwnColor: getCssVar('primary'),
+      chatBubbleFriendColor: DEFAULT_CHAT_BUBBLE_FRIEND_COLOR,
     }
 
     const settings = reactive({...defaults})
@@ -82,6 +92,24 @@ export const useStoreConfig = defineStore(
         settings.headerMode = settings.revealLayoutHeader === true
           ? 'scroll'
           : 'normal'
+      }
+
+      if (!CHAT_BUBBLE_DESIGN_IDS.includes(settings.chatBubbleDesign)) {
+        settings.chatBubbleDesign = DEFAULT_CHAT_BUBBLE_DESIGN
+      }
+
+      if (
+        typeof settings.chatBubbleOwnColor !== 'string' ||
+        !settings.chatBubbleOwnColor
+      ) {
+        settings.chatBubbleOwnColor = defaults.chatBubbleOwnColor
+      }
+
+      if (
+        typeof settings.chatBubbleFriendColor !== 'string' ||
+        !settings.chatBubbleFriendColor
+      ) {
+        settings.chatBubbleFriendColor = DEFAULT_CHAT_BUBBLE_FRIEND_COLOR
       }
 
       delete settings.revealLayoutHeader

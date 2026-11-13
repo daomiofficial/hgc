@@ -33,7 +33,10 @@
       <q-separator/>
 
       <q-card-section class="q-pa-none friends-dialog__body">
-        <FriendsPanel @challenge="friend => emit('challenge', friend)" />
+        <FriendsPanel
+          @challenge="friend => emit('challenge', friend)"
+          @chat="handleChat"
+        />
       </q-card-section>
     </q-card>
   </q-dialog>
@@ -51,12 +54,24 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'challenge'])
+const emit = defineEmits(['update:modelValue', 'challenge', 'chat'])
 
 const open = computed({
   get: () => props.modelValue,
   set: value => emit('update:modelValue', value)
 })
+
+/**
+ * Der Chat lebt außerhalb des Freundes-Dialogs. Dadurch bleibt der
+ * Blick frei auf das schwebende Chatfenster und der Dialog-Fokus-Trap
+ * kann das Eingabefeld nicht blockieren.
+ *
+ * @param {Object} friend Freund aus der Liste
+ */
+function handleChat(friend) {
+  open.value = false
+  emit('chat', friend)
+}
 </script>
 
 <style scoped>

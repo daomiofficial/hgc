@@ -34,7 +34,7 @@
 </template>
 
 <script setup>
-import {computed, h, markRaw} from 'vue'
+import {computed, h, markRaw, nextTick, onBeforeUnmount, watch} from 'vue'
 import {useQuasar} from 'quasar'
 import {VueFlow, useVueFlow} from '@vue-flow/core'
 
@@ -66,7 +66,7 @@ const MIN_ZOOM = 0.05
 const MAX_ZOOM = 8
 const PINCH_ZOOM_FACTOR = 4
 
-const {getViewport, setViewport} = useVueFlow()
+const {getViewport, setViewport, fitView} = useVueFlow()
 
 function handlePinchZoom(event) {
   if (!event.ctrlKey) {
@@ -98,6 +98,32 @@ function handlePinchZoom(event) {
     zoom
   })
 }
+
+// Beim Tree-Wechsel den neuen Baum einmal vollständig zentrieren.
+// Kurz warten, bis Vue Flow die neuen Nodes gemessen hat; das entspricht
+// dem Fit-View-Button der nativen Vue-Flow-Toolbar.
+let centerTreeTimer = null
+
+function centerTree() {
+  clearTimeout(centerTreeTimer)
+
+  nextTick(() => {
+    centerTreeTimer = setTimeout(() => {
+      centerTreeTimer = null
+      fitView({padding: 0.1, duration: 260})
+    }, 120)
+  })
+}
+
+watch(
+  () => props.treeId,
+  () => centerTree(),
+  {flush: 'post'}
+)
+
+onBeforeUnmount(() => {
+  clearTimeout(centerTreeTimer)
+})
 
 const designId = computed(() =>
   skillTreeDesigns[skillTreeSettingsStore.design]

@@ -424,6 +424,7 @@
     <FriendsDialog
       v-model="friendsOpen"
       @challenge="openFriendChallenge"
+      @chat="openFriendChat"
     />
 
     <!-- DIALOG: Challenge direkt aus dem Freunde-Dialog -->
@@ -432,6 +433,12 @@
       :friend="friendChallengeTarget"
       @saved="handleFriendChallengeSaved"
       @go-friends="handleChallengeGoFriends"
+    />
+
+    <!-- FENSTER: Demo-Chat mit einem Freund -->
+    <FriendChatWindow
+      v-model="friendChatOpen"
+      :friend="friendChatTarget"
     />
   </q-page>
 </template>
@@ -445,6 +452,7 @@ import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import ProfileFieldCard from '@/components/profile/ProfileFieldCard.vue'
 import FriendsDialog from '@/components/challenges/FriendsDialog.vue'
 import CloudChallengeDialog from '@/components/challenges/CloudChallengeDialog.vue'
+import FriendChatWindow from '@/components/challenges/FriendChatWindow.vue'
 
 import {
   AVATAR_SCALE_MAX,
@@ -478,6 +486,8 @@ const savingProfile = ref(false)
 const friendsOpen = ref(false)
 const friendChallengeOpen = ref(false)
 const friendChallengeTarget = ref(null)
+const friendChatOpen = ref(false)
+const friendChatTarget = ref(null)
 
 // Bildausschnitt im Dialog: Pointer-Drag + Mausrad/Slider.
 const avatarEditorRef = ref(null)
@@ -663,6 +673,16 @@ function openFriendChallenge(friend) {
   friendsOpen.value = false
   friendChallengeTarget.value = friend
   friendChallengeOpen.value = true
+}
+
+/**
+ * Öffnet das Demo-Chatfenster für den gewählten Freund.
+ *
+ * @param {Object} friend Freund aus der Liste
+ */
+function openFriendChat(friend) {
+  friendChatTarget.value = friend
+  friendChatOpen.value = true
 }
 
 function handleFriendChallengeSaved() {

@@ -372,7 +372,7 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 ### 9.10 Challenges & Freunde (Social, Phase 2)
 - Challenges: eigenes Tool `/challenges` (nicht RLG). Phase 2 = geteilte Cloud-Challenges (`challenges`/`challenge_participants`/`challenge_entries`, Status `pending|active|declined|finished`).
 - Regeln: nur Freunde, genau zwei Teilnehmer; jeder schreibt/löscht nur eigene Einträge; beide dürfen beenden/reopen; Einheit nach Annahme fix; Owner löscht pending/declined/finished.
-- Freunde: `profiles`/`friendships` wie Phase 1; Freundescode, eine Anfrage + Annahme. RPCs für Freunde + Challenges (`challenge_create/respond/add_entry/delete_entry/finish/reopen/delete/overview`); RLS + `security definer`. Anzeigename = `profiles.display_name` (Supabase, nur für Freunde sichtbar), bewusst getrennt vom lokalen `profile.name` in `hgc-character-profile`.
+- Freunde: `profiles`/`friendships` (Freundescode, Anfrage + Annahme, `security definer`-RPCs); Anzeigename `profiles.display_name` (Supabase) getrennt vom lokalen `profile.name` (`hgc-character-profile`). Chat live: `FriendChatWindow`/`useFriendChat`/`chatCrypto`, E2EE Web Crypto ECDH-P256/AES-GCM, Geräte-Key in IndexedDB (kein Signal/Forward Secrecy), Text+Links, 2k, 20er-Historie, 30-Tage-Retention, Migration `20261113_chat.sql`; Designs in `hgc-config`.
 - UI: Tabs + `FriendsPanel`/`FriendsDialog` + `CloudChallengeDialog` (Titel, Mitspieler-Select, Modus-/Typ-/Regel-Kacheln, Deadline-Chips, Summary, sticky Footer) + `useCloudChallengesStore`/`challengeApi` + `ChallengeCard`; `hgc-challenges` nur Altbestand, **nicht im Sync**. Aktive Liste + Archiv-Expansion (beendet/abgelehnt); Typen 1–3; Header-Dropdown Lifestyle; SQL-Historie `supabase/migrations/` (00–02 angewendet, 03/04 offen), Realtime signal-only/debounced + Fokus-Fallback.
 
 ### 9.11 Quellen (empfohlen vs. eigene)
@@ -528,7 +528,7 @@ Erledigt (Review 06.11.2026): Storage/Migration/Pakete/Routen/Pages/Services/Uti
 
 ---
 
-**Aktueller Schwerpunkt (13.11.2026):** Workout Builder: einheitliche Checkbox als einziger Commit-Punkt für Video/Reps/Tutorial, Sätze/Reps lokal. Skilltree: Trainings-Playlist, Hervorhebung/Layout-Presets, umbenennbare Trees (live in Karte/Frame); offen: Statistik-Identität, Gewicht. Daneben Musik-Tool (Ordnerbaum, Tags, Playlists, Cover; offen: Roots, Smart-Playlists, Volume, MediaSession, i18n), **Sync-Safety** (Bootstrap 13.11. ok; Queue/Hot-Reload, Account-Guard aktiv), Quellen-Tool, Social-Phase 2, PWA-Update (V0.7a), Multi-Skilltree, Charakter-Profil (Demo 0.1). Offene Punkte siehe §13.
+**Aktueller Schwerpunkt (13.11.2026):** Workout Builder: Checkbox als zentraler Commit-Punkt, Sätze/Reps lokal. Skilltree: Trainings-Playlist, Hervorhebung/Layout-Presets, umbenennbare Trees; offen: Statistik-Identität, Gewicht. Daneben Musik-Tool (Roots, Smart-Playlists, Volume, MediaSession, i18n offen), Sync-Safety (Bootstrap; Queue/Hot-Reload, Account-Guard aktiv), Quellen-Tool, Social-Phase 2, PWA-Update, Multi-Skilltree, Charakter-Profil + Freunde (Demo-Chat). Offene Punkte siehe §13.
 
 ---
 
