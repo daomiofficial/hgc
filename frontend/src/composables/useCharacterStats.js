@@ -69,6 +69,14 @@ function collectWorkoutStats(statistics) {
       }
 
       if (entry?.type === 'video') {
+        // Sets/Reps: `duration` = Sekunden pro Rep, `count` = Reps.
+        if (entry.trainingType === 'reps' || entry.trainingType === 'tutorial') {
+          reps += count
+          sessions += Array.isArray(entry.checks) ? entry.checks.length : 0
+          seconds += duration * count
+          return
+        }
+
         sessions += count
         seconds += duration * count
       }

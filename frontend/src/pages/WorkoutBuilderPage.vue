@@ -124,7 +124,7 @@
                 />
 
                 <div
-                  v-if="showPlaylistCheckboxes && isFollowVideo(element)"
+                  v-if="showPlaylistCheckboxes"
                   class="playlist-check"
                   :class="{ 'playlist-check--after-drag': enableDrag }"
                   @click.stop
@@ -144,7 +144,7 @@
 
                 <div
                   class="video-text"
-                  :class="{ 'q-ml-sm': enableDrag || (showPlaylistCheckboxes && isFollowVideo(element)) }"
+                  :class="{ 'q-ml-sm': enableDrag || showPlaylistCheckboxes }"
                 >
                   <div
                     class="video-meta-overline"
@@ -157,7 +157,7 @@
                     {{ element.name }}
 
                     <q-btn
-                      v-if="element.source === 'skill'"
+                      v-if="enableDrag"
                       class="video-training-type"
                       :class="`video-training-type--${trainingTypeOf(element)}`"
                       dense
@@ -169,11 +169,13 @@
                     >
                       <q-icon
                         class="video-training-type__source"
-                        name="mdi-diamond-stone"
+                        :name="element.source === 'skill'
+                          ? 'mdi-diamond-stone'
+                          : trainingTypeIcon(element)"
                         size="10px"
                       />
                       <span class="video-training-type__label">
-                        {{ $t('SkillTree.trainingType.' + trainingTypeOf(element)) }}
+                        {{ $t('SkillTree.trainingType.' + trainingTypeOf(element) + '.name') }}
                       </span>
                       <q-icon
                         class="video-training-type__chevron"
@@ -186,7 +188,7 @@
                         self="top right"
                         @click.stop
                       >
-                        <q-list dense style="min-width: 170px">
+                        <q-list dense style="min-width: 250px">
                           <q-item
                             v-for="option in trainingTypeOptions"
                             :key="option.value"
@@ -199,7 +201,54 @@
                             </q-item-section>
 
                             <q-item-section>
-                              {{ $t('SkillTree.trainingType.' + option.value) }}
+                              <div class="training-type-option">
+                                <span>
+                                  {{ $t('SkillTree.trainingType.' + option.value + '.name') }}
+                                </span>
+
+                                <span
+                                  v-if="option.hint"
+                                  class="training-type-option__hint"
+                                >
+                                  {{ $t('SkillTree.trainingType.' + option.value + '.hint') }}
+                                </span>
+                              </div>
+                            </q-item-section>
+
+                            <!-- Info: Details zur Trainingsart (mini-Dialog) -->
+                            <q-item-section side>
+                              <div @click.stop>
+                                <ButtonInfoDialog
+                                  mini
+                                  :title="$t('SkillTree.trainingType.' + option.value + '.name')"
+                                  :tooltip="$t('global.label.moreinfo')"
+                                >
+                                  <div class="training-type-info">
+                                    <p class="q-mb-sm">
+                                      {{ $t('SkillTree.trainingType.' + option.value + '.summary') }}
+                                    </p>
+
+                                    <p
+                                      v-if="option.tip"
+                                      class="q-mb-sm"
+                                    >
+                                      <q-icon
+                                        name="mdi-lightbulb-on-outline"
+                                        size="16px"
+                                        class="q-mr-xs"
+                                      />
+                                      {{ $t('SkillTree.trainingType.' + option.value + '.tip') }}
+                                    </p>
+
+                                    <p class="q-mb-none">
+                                      <strong>
+                                        {{ $t('SkillTree.trainingType.statsTitle') }}:
+                                      </strong>
+                                      {{ $t('SkillTree.trainingType.' + option.value + '.stats') }}
+                                    </p>
+                                  </div>
+                                </ButtonInfoDialog>
+                              </div>
                             </q-item-section>
 
                             <q-item-section
@@ -241,7 +290,7 @@
               <!-- TOOLBAR -->
               <div
                 class="row items-center justify-end"
-                :style="{ paddingLeft: rowToolbarPadding(element) }"
+                :style="{ paddingLeft: rowToolbarPadding() }"
               >
                 <!-- FOLLOW: Video-Durchläufe -->
                 <div
@@ -310,7 +359,6 @@
                 <div
                   v-else-if="isRepsVideo(element)"
                   class="set-reps-control"
-                  :class="{ 'set-reps-control--readonly': !enableDrag }"
                   @click.stop
                   @pointerdown.stop
                 >
@@ -322,6 +370,8 @@
                     dense
                     :readonly="!enableDrag"
                     class="reps-input"
+                    :class="{ 'reps-input-selected': element.id === activePlaylistItemId && enableDrag }"
+                    :style="{ width: repetitionWidth(element.sets ?? SETS_DEFAULT) }"
                     :aria-label="$t('workoutBuilder.sets')"
                     @click.stop
                     @update:model-value="value => storeWorkoutBuilder.updateVideo(element.id,
@@ -340,6 +390,8 @@
                     dense
                     :readonly="!enableDrag"
                     class="reps-input"
+                    :class="{ 'reps-input-selected': element.id === activePlaylistItemId && enableDrag }"
+                    :style="{ width: repetitionWidth(element.reps ?? REPS_DEFAULT) }"
                     :aria-label="$t('workoutBuilder.repsPerSet')"
                     @click.stop
                     @update:model-value="value => storeWorkoutBuilder.updateVideo(element.id,
@@ -348,42 +400,91 @@
                 </div>
 
                 <!-- TUTORIAL: heute geloggte Reps + manuelles Loggen -->
-                <q-btn
+                <div
                   v-else
-                  flat
-                  dense
-                  no-caps
-                  size="sm"
-                  icon="add"
-                  class="tutorial-reps-btn"
+                  class="tutorial-reps-control"
+                  @click.stop
                   @pointerdown.stop
-                  @click.stop="openLogReps(element)"
                 >
-                  {{ storeWorkoutStatistics.getTrackedReps(element) }}
-                  {{ $t('workoutBuilder.reps') }}
-                </q-btn>
+                  <span class="tutorial-reps-label">
+                    {{ $t('workoutBuilder.reps') }}:
+                    {{ storeWorkoutBuilder.getProgress(element.id).reps }}
+                  </span>
+
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="add"
+                    color="primary"
+                    class="toolbar-btn tutorial-reps-add"
+                    @pointerdown.stop
+                    @click.stop="openLogReps(element)"
+                  >
+                    <q-tooltip>Log reps</q-tooltip>
+                  </q-btn>
+                </div>
+
+                <!-- REP-LÄNGE (nur Sets/Reps, nur Edit-Mode) -->
+                <div
+                  v-if="enableDrag && !isFollowVideo(element)"
+                  class="rep-duration-control"
+                  @click.stop
+                  @pointerdown.stop
+                >
+                  <q-icon
+                    name="mdi-timer-outline"
+                    size="12px"
+                  />
+
+                  <q-input
+                    :model-value="repDurationOf(element)"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="2"
+                    dense
+                    class="rep-duration-input"
+                    :aria-label="$t('workoutBuilder.repDuration')"
+                    @click.stop
+                    @update:model-value="value => updateRepDuration(element, value)"
+                  />
+
+                  <span class="rep-duration-unit">
+                    {{ $t('workoutBuilder.repDurationShort') }}
+                  </span>
+
+                  <q-tooltip :delay="400">
+                    {{ $t('workoutBuilder.repDuration') }}
+                  </q-tooltip>
+                </div>
 
                 <!-- SATZ-CHIPS (nur reps) -->
                 <div
                   v-if="isRepsVideo(element)"
-                  class="video-set-chips"
+                  class="video-sets"
                   @click.stop
                   @pointerdown.stop
                 >
-                  <q-btn
-                    v-for="index in setCount(element)"
-                    :key="index"
-                    round
-                    dense
-                    unelevated
-                    size="sm"
-                    class="video-set-chip"
-                    :class="{ 'video-set-chip--done': isSetDone(element, index - 1) }"
-                    :aria-label="$t('workoutBuilder.setToggle', { index })"
-                    @click.stop="toggleVideoSet(element, index - 1)"
-                  >
-                    {{ index }}
-                  </q-btn>
+                  <span class="video-sets__label">
+                    {{ $t('workoutBuilder.sets') }}:
+                  </span>
+
+                  <div class="video-set-chips">
+                    <q-btn
+                      v-for="index in setCount(element)"
+                      :key="index"
+                      round
+                      dense
+                      unelevated
+                      size="sm"
+                      class="video-set-chip"
+                      :class="{ 'video-set-chip--done': isSetDone(element, index - 1) }"
+                      :aria-label="$t('workoutBuilder.setToggle', { index })"
+                      @click.stop="toggleVideoSet(element, index - 1)"
+                    >
+                      {{ index }}
+                    </q-btn>
+                  </div>
                 </div>
 
                 <q-space/>
@@ -421,7 +522,7 @@
                     <q-list dense style="min-width: 180px">
                       <!-- Check, wenn die Spalte ausgeblendet ist -->
                       <q-item
-                        v-if="!showPlaylistCheckboxes && isFollowVideo(element)"
+                        v-if="!showPlaylistCheckboxes"
                         clickable
                         v-close-popup
                         @click.stop="toggleVideoChecked(element)"
@@ -442,6 +543,7 @@
 
                       <!-- Log reps (unabhängig vom Check) -->
                       <q-item
+                        v-if="!isRepsVideo(element)"
                         clickable
                         v-close-popup
                         @click.stop="openLogReps(element)"
@@ -613,8 +715,9 @@
         :video="activeVideo"
         :playback-rate="playbackRate"
         :autoplay="false"
-        :trackable="activeVideoSource === 'workout' && Boolean(activePlaylistItemId) && isFollowVideo(activeVideo)"
+        :trackable="activeVideoSource === 'workout' && Boolean(activePlaylistItemId)"
         :tracked="activeVideoChecked"
+        :track-as-menu="Boolean(activeTrackMenuVideo)"
         @ended="playNextVideo"
         @previous="playPreviousVideo"
         @next="playNextVideo"
@@ -630,6 +733,140 @@
           >
             {{ currentRepetition }} / {{ activeVideoRepetitions }}
           </span>
+        </template>
+
+        <!-- Tracking-Menü im Player (Sets/Reps): Sätze/Reps erfassen,
+             am Ende wie gewohnt per Checkbox committen. -->
+        <template #track-menu>
+          <q-menu
+            v-if="activeTrackMenuVideo"
+            anchor="top middle"
+            self="bottom middle"
+            dark
+            transition-show="scale"
+            transition-hide="scale"
+            class="player-track-menu"
+            @show="videoPlayer?.holdControls(true)"
+            @hide="videoPlayer?.holdControls(false)"
+          >
+            <div class="player-track-menu__body">
+              <div class="player-track-menu__title ellipsis">
+                {{ activeTrackMenuVideo.name }}
+              </div>
+
+              <!-- Sets: Plan read-only, nur die Satz-Chips werden getrackt -->
+              <template v-if="activeTrackMenuIsSets">
+                <div class="player-track-menu__meta">
+                  {{ $t('workoutBuilder.sets') }}:
+                  <strong>
+                    {{ setCount(activeTrackMenuVideo) }}
+                    × {{ repsPerSet(activeTrackMenuVideo) }}
+                  </strong>
+                  · {{ repDurationOf(activeTrackMenuVideo) }}
+                  {{ $t('workoutBuilder.repDurationShort') }}
+                </div>
+
+                <div class="player-track-menu__sets">
+                  <q-btn
+                    v-for="index in setCount(activeTrackMenuVideo)"
+                    :key="index"
+                    round
+                    dense
+                    unelevated
+                    class="video-set-chip"
+                    :class="{ 'video-set-chip--done': isSetDone(activeTrackMenuVideo, index - 1) }"
+                    :aria-label="$t('workoutBuilder.setToggle', { index })"
+                    @click="toggleVideoSet(activeTrackMenuVideo, index - 1)"
+                  >
+                    {{ index }}
+                  </q-btn>
+                </div>
+              </template>
+
+              <!-- Reps: nur Reps tracken (+/− in 1er- und 5er-Schritten) -->
+              <template v-else>
+                <div class="player-track-menu__meta">
+                  {{ repDurationOf(activeTrackMenuVideo) }}
+                  {{ $t('workoutBuilder.repDurationShort') }}
+                </div>
+
+                <div class="player-track-menu__reps">
+                  <div class="reps-stepper">
+                    <q-btn
+                      round
+                      dense
+                      flat
+                      label="−5"
+                      class="toolbar-btn reps-stepper__step"
+                      aria-label="Remove five reps"
+                      :disable="localRepsOf(activeTrackMenuVideo) <= 0"
+                      @click="adjustVideoReps(activeTrackMenuVideo, -5)"
+                    />
+
+                    <q-btn
+                      round
+                      dense
+                      flat
+                      icon="remove"
+                      class="toolbar-btn"
+                      aria-label="Remove one rep"
+                      :disable="localRepsOf(activeTrackMenuVideo) <= 0"
+                      @click="adjustVideoReps(activeTrackMenuVideo, -1)"
+                    />
+
+                    <span class="reps-stepper__value">
+                      {{ localRepsOf(activeTrackMenuVideo) }}
+                    </span>
+
+                    <q-btn
+                      round
+                      dense
+                      flat
+                      icon="add"
+                      class="toolbar-btn"
+                      aria-label="Add one rep"
+                      @click="adjustVideoReps(activeTrackMenuVideo, 1)"
+                    />
+
+                    <q-btn
+                      round
+                      dense
+                      flat
+                      label="+5"
+                      class="toolbar-btn reps-stepper__step"
+                      aria-label="Add five reps"
+                      @click="adjustVideoReps(activeTrackMenuVideo, 5)"
+                    />
+                  </div>
+
+                  <span class="text-caption text-grey-5">
+                    {{ $t('workoutBuilder.reps') }}
+                  </span>
+                </div>
+              </template>
+
+              <div class="player-track-menu__tip">
+                {{ $t('SkillTree.trainingType.' + trainingTypeOf(activeTrackMenuVideo) + '.tip') }}
+              </div>
+
+              <q-separator dark class="q-my-sm"/>
+
+              <q-btn
+                class="toolbar-btn full-width"
+                no-caps
+                color="primary"
+                :flat="activeVideoChecked"
+                :icon="activeVideoChecked
+                  ? 'mdi-checkbox-marked-outline'
+                  : 'mdi-checkbox-blank-outline'"
+                :label="activeVideoChecked
+                  ? 'Erledigung entfernen'
+                  : 'Als erledigt markieren'"
+                v-close-popup
+                @click="toggleVideoChecked(activeTrackMenuVideo)"
+              />
+            </div>
+          </q-menu>
         </template>
       </VideoPlayer>
     </wrapper-card>
@@ -816,7 +1053,9 @@
           <div class="row items-center justify-between q-mt-md">
             <div>
               <div class="text-caption text-grey-7">
-                Today
+                {{ isTutorialVideo(logRepsVideo)
+                  ? $t('workoutBuilder.reps')
+                  : 'Today' }}
               </div>
 
               <div class="text-h5">
@@ -824,12 +1063,24 @@
               </div>
             </div>
 
-            <div class="row items-center q-gutter-sm">
+            <div class="reps-stepper">
               <q-btn
                 round
                 dense
-                outline
+                flat
+                label="−5"
+                class="toolbar-btn reps-stepper__step"
+                aria-label="Remove five reps"
+                :disable="logRepsCount <= 0"
+                @click="adjustLogReps(-5)"
+              />
+
+              <q-btn
+                round
+                dense
+                flat
                 icon="remove"
+                class="toolbar-btn"
                 aria-label="Remove one rep"
                 :disable="logRepsCount <= 0"
                 @click="adjustLogReps(-1)"
@@ -838,16 +1089,32 @@
               <q-btn
                 round
                 dense
-                color="primary"
+                flat
                 icon="add"
+                class="toolbar-btn"
                 aria-label="Add one rep"
                 @click="adjustLogReps(1)"
+              />
+
+              <q-btn
+                round
+                dense
+                flat
+                label="+5"
+                class="toolbar-btn reps-stepper__step"
+                aria-label="Add five reps"
+                @click="adjustLogReps(5)"
               />
             </div>
           </div>
 
           <div class="text-caption text-grey-7 q-mt-sm">
-            Plan: {{ logRepsVideo?.repetitions ?? 1 }} reps
+            <template v-if="isTutorialVideo(logRepsVideo)">
+              Reps stay in the builder until you check the video.
+            </template>
+            <template v-else>
+              Plan: {{ logRepsVideo?.repetitions ?? 1 }} reps
+            </template>
           </div>
         </q-card-section>
 
@@ -908,6 +1175,7 @@ import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {
+  normalizeRepDuration,
   normalizeTrackingPeriod,
   useStoreWorkoutStatistics
 } from '@/stores/workout/storeWorkoutStatistics'
@@ -923,6 +1191,7 @@ import VideoTagChips from '@/components/video-library/VideoTagChips.vue'
 import VideoPlayer from "@/components/VideoPlayer.vue";
 import WorkoutBuilderPageInfo from "@/components/page-info/WorkoutBuilderPageInfo.vue";
 import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
+import ButtonInfoDialog from '@/components/button/ButtonInfoDialog.vue'
 
 // region VARIABLES
 
@@ -973,18 +1242,26 @@ const videoPlaylist = computed({
 })
 
 // Trainingsart pro Playlist-Eintrag (Badge-Mini-Select).
+// Interne Werte bleiben stabil (persistiert in Templates/Statistik):
+// follow = Video · reps = Sets (Sätze × Reps) · tutorial = Reps (nur Reps).
 const TRAINING_TYPES = ['follow', 'reps', 'tutorial']
 
 const trainingTypeOptions = [
   { value: 'follow', icon: 'mdi-play-circle-outline' },
-  { value: 'reps', icon: 'mdi-repeat' },
-  { value: 'tutorial', icon: 'mdi-school-outline' }
+  { value: 'reps', icon: 'mdi-repeat', hint: true, tip: true },
+  { value: 'tutorial', icon: 'mdi-counter', tip: true }
 ]
 
 function trainingTypeOf(video) {
   return TRAINING_TYPES.includes(video?.trainingType)
     ? video.trainingType
     : 'follow'
+}
+
+function trainingTypeIcon(video) {
+  return trainingTypeOptions.find(
+    option => option.value === trainingTypeOf(video)
+  )?.icon ?? 'mdi-play-circle-outline'
 }
 
 function setTrainingType(video, trainingType) {
@@ -1039,26 +1316,49 @@ function repsPerSet(video) {
   return normalizeRepsPerSet(video?.reps ?? REPS_DEFAULT)
 }
 
+/** Rep-Länge (Sekunden pro Rep) für Sets/Reps. */
+function repDurationOf(video) {
+  return normalizeRepDuration(video?.repDuration)
+}
+
 /**
- * Erledigte Satz-Indizes der laufenden Session. Der Getter liest den
- * Statistik-Store, daher reagiert die Zeile automatisch auf Änderungen.
+ * Rep-Länge ändern (nur Plan-Metadaten). Bei bereits abgehakter
+ * Zeile wird der Statistik-Eintrag mit der neuen Dauer neu gebucht.
+ */
+function updateRepDuration(video, value) {
+  if (!video) {
+    return
+  }
+
+  storeWorkoutBuilder.updateVideo(video.id, {
+    repDuration: normalizeRepDuration(value)
+  })
+
+  resyncCheckedVideo(video)
+}
+
+/**
+ * Lokal angehakte Sätze der laufenden Session (Builder-Store, nicht
+ * Statistik). Nach einem Check wird der Commit-Stand als Basis
+ * übernommen, damit spätere Änderungen als Delta wirken.
  */
 function checkedSetIndexes(video) {
   if (!video) {
     return new Set()
   }
 
-  return new Set(
-    storeWorkoutStatistics.getCheckedSetIndexes(video, {
-      sessionId: storeWorkoutBuilder.sessionId
-    })
-  )
+  return new Set(storeWorkoutBuilder.getProgress(video.id).sets)
 }
 
 function isSetDone(video, index) {
   return checkedSetIndexes(video).has(index)
 }
 
+/**
+ * Satz-Chip an/aus – nur Builder-lokal. Ist die Zeile bereits
+ * abgehakt, wird der Statistik-Commit mit dem neuen Stand neu gebucht
+ * (bzw. abgehakt, wenn kein Satz mehr übrig ist).
+ */
 function toggleVideoSet(video, index) {
   if (!video) {
     return
@@ -1066,23 +1366,28 @@ function toggleVideoSet(video, index) {
 
   storeWorkoutBuilder.ensureSession()
 
-  storeWorkoutStatistics.toggleVideoSet(video, {
-    setIndex: index,
-    reps: repsPerSet(video),
-    sessionId: storeWorkoutBuilder.sessionId
-  })
+  const wasChecked = isVideoChecked(video)
+
+  storeWorkoutBuilder.toggleSetProgress(video.id, index)
+
+  if (!wasChecked) {
+    return
+  }
+
+  if (storeWorkoutBuilder.getProgress(video.id).sets.length === 0) {
+    storeWorkoutStatistics.untrackCheckedVideo(video, {
+      period: activeTrackingPeriod.value,
+      sessionId: storeWorkoutBuilder.sessionId
+    })
+
+    return
+  }
+
+  resyncCheckedVideo(video)
 }
 
-/** Zeile erledigt? follow = Video-Check, reps = alle Sätze, tutorial nie. */
+/** Zeile erledigt? Für alle Formate zählt ausschließlich die Checkbox. */
 function isPlaylistEntryDone(video) {
-  if (isRepsVideo(video)) {
-    return checkedSetIndexes(video).size >= setCount(video)
-  }
-
-  if (isTutorialVideo(video)) {
-    return false
-  }
-
   return isVideoChecked(video)
 }
 
@@ -1110,14 +1415,13 @@ const showPlaylistCheckboxes = computed(() =>
 const CHECK_COLUMN_OFFSET = 32
 
 /**
- * Linker Abstand der Toolbar je Zeile: nur `follow` hat die
- * Checkbox-Spalte davor. Reps/Tutorial starten ohne Spalten-Offset.
+ * Linker Abstand der Toolbar je Zeile. Die Checkbox-Spalte gilt für
+ * alle Trainingsarten, daher verschiebt sie den Toolbar-Inhalt immer
+ * nach rechts (im Edit-Mode wirkt sie als Platzhalter).
  */
-function rowToolbarPadding(video) {
+function rowToolbarPadding() {
   const base = enableDrag.value ? 0 : 8
-  const checkOffset = showPlaylistCheckboxes.value && isFollowVideo(video)
-    ? CHECK_COLUMN_OFFSET
-    : 0
+  const checkOffset = showPlaylistCheckboxes.value ? CHECK_COLUMN_OFFSET : 0
   const total = base + checkOffset
 
   return total > 0 ? `${total}px` : null
@@ -1144,10 +1448,46 @@ const activeVideoChecked = computed(() =>
   Boolean(activeVideo.value) && isPlaylistEntryDone(activeVideo.value)
 )
 
-/** Videos, die überhaupt einen Erledigt-Zustand haben (ohne Tutorials). */
-const checkablePlaylistVideos = computed(() =>
-  videoPlaylist.value.filter(video => !isTutorialVideo(video))
+/**
+ * Aktives Playlist-Video mit Reps-/Sets-Tracking. Nur dann wird der
+ * Overlay-Check zu einem Menü (Follow behält den direkten Check).
+ */
+const activeTrackMenuVideo = computed(() => {
+  const video = videoPlaylist.value.find(
+    entry => entry.id === activePlaylistItemId.value
+  )
+
+  if (!video || isFollowVideo(video)) {
+    return null
+  }
+
+  return video
+})
+
+const activeTrackMenuIsSets = computed(() =>
+  Boolean(activeTrackMenuVideo.value) && isRepsVideo(activeTrackMenuVideo.value)
 )
+
+function localRepsOf(video) {
+  return video ? storeWorkoutBuilder.getProgress(video.id).reps : 0
+}
+
+/**
+ * Reps im Player-Menü (+/-) – lokal, bei bereits abgehakter Zeile
+ * wird der Statistik-Eintrag direkt mitgezogen.
+ */
+function adjustVideoReps(video, delta) {
+  if (!video) {
+    return
+  }
+
+  storeWorkoutBuilder.ensureSession()
+  storeWorkoutBuilder.adjustProgressReps(video.id, delta)
+  resyncCheckedVideo(video)
+}
+
+/** Alle Playlist-Zeilen haben jetzt einen Erledigt-Zustand. */
+const checkablePlaylistVideos = computed(() => videoPlaylist.value)
 
 /** Sind alle Playlist-Zeilen in der aktuellen Periode erledigt? */
 const allVideosChecked = computed(() =>
@@ -1155,11 +1495,18 @@ const allVideosChecked = computed(() =>
   checkablePlaylistVideos.value.every(video => isPlaylistEntryDone(video))
 )
 
-const logRepsCount = computed(() =>
-  logRepsVideo.value
-    ? storeWorkoutStatistics.getTrackedReps(logRepsVideo.value)
-    : 0
-)
+const logRepsCount = computed(() => {
+  const video = logRepsVideo.value
+
+  if (!video) {
+    return 0
+  }
+
+  // Tutorial-Reps bleiben bis zum Check im Builder.
+  return isTutorialVideo(video)
+    ? storeWorkoutBuilder.getProgress(video.id).reps
+    : storeWorkoutStatistics.getTrackedReps(video)
+})
 
 // endregion
 
@@ -1719,7 +2066,15 @@ function getWorkoutData() {
       repetitions: video.repetitions ?? 1,
       trainingType: video.trainingType ?? 'follow',
       sets: video.sets ?? SETS_DEFAULT,
-      reps: video.reps ?? REPS_DEFAULT
+      reps: video.reps ?? REPS_DEFAULT,
+      // Rep-Länge nur für Sets/Reps speichern (follow nutzt die Videolänge).
+      repDuration: trainingTypeOf(video) === 'follow'
+        ? undefined
+        : normalizeRepDuration(video.repDuration),
+      // Herkunft/Metadaten von SkillTree-Einträgen erhalten (Badge).
+      source: video.source === 'skill' ? 'skill' : undefined,
+      skillTitle: video.skillTitle,
+      skillVideoKey: video.skillVideoKey
     }))
   }
 }
@@ -1793,8 +2148,10 @@ function isVideoChecked(video) {
 }
 
 /**
- * Check/Uncheck einer Playlist-Zeile. Check zählt die geplanten Reps
- * und legt einen Marker an, Uncheck nimmt genau diesen wieder zurück.
+ * Check/Uncheck einer Playlist-Zeile.
+ * - Check bucht die Zeile in die Statistik (je Trainingsart
+ *   unterschiedlich, siehe `videoCommitValues()`).
+ * - Uncheck nimmt genau diesen Commit wieder zurück.
  */
 function toggleVideoChecked(video) {
   if (!video) {
@@ -1824,9 +2181,18 @@ function toggleVideoChecked(video) {
     return
   }
 
+  const {reps, sets} = videoCommitValues(video)
+
+  // Sätze/Reps: Commit-Stand als lokale Basis übernehmen, damit
+  // spätere Änderungen als Delta auf dem Eintrag landen.
+  if (sets) {
+    storeWorkoutBuilder.setSetProgress(video.id, sets)
+  }
+
   const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
     period,
-    reps: video.repetitions ?? 1,
+    reps,
+    sets,
     sessionId: storeWorkoutBuilder.sessionId
   })
 
@@ -1834,10 +2200,61 @@ function toggleVideoChecked(video) {
     Notify.create({
       type: 'positive',
       message: `Tracked in statistics: ${video.name}`,
-      caption: `${marker.reps} rep${marker.reps === 1 ? '' : 's'}`,
+      caption: commitCaption(video, marker),
       timeout: 1800
     })
   }
+}
+
+/**
+ * Was beim Abhaken gebucht wird:
+ * - follow:   geplante Durchläufe
+ * - reps:     angehakte Sätze, ohne lokale Auswahl der ganze Plan
+ * - tutorial: lokal geloggte Reps (0 ist erlaubt)
+ *
+ * `fallbackToPlan: false` wird beim Neu-Buchen einer bereits
+ * abgehakten Zeile genutzt: dann zählt ausschließlich die lokale
+ * Auswahl (0 Sätze = nichts mehr erledigt).
+ */
+function videoCommitValues(video, {fallbackToPlan = true} = {}) {
+  if (isRepsVideo(video)) {
+    const maxSets = setCount(video)
+    const doneSets = [...new Set(
+      storeWorkoutBuilder.getProgress(video.id).sets
+        .filter(index => index >= 0 && index < maxSets)
+    )]
+    const sets = doneSets.length > 0 || !fallbackToPlan
+      ? doneSets
+      : Array.from({length: maxSets}, (_, index) => index)
+
+    return {
+      reps: sets.length * repsPerSet(video),
+      sets
+    }
+  }
+
+  if (isTutorialVideo(video)) {
+    return {
+      reps: storeWorkoutBuilder.getProgress(video.id).reps,
+      sets: null
+    }
+  }
+
+  return {reps: video.repetitions ?? 1, sets: null}
+}
+
+function commitCaption(video, marker) {
+  if (isRepsVideo(video)) {
+    const sets = marker.sets?.length ?? 0
+
+    return `${sets} set${sets === 1 ? '' : 's'} · ${marker.reps} reps`
+  }
+
+  if (isTutorialVideo(video) && marker.reps === 0) {
+    return 'marked as done'
+  }
+
+  return `${marker.reps} rep${marker.reps === 1 ? '' : 's'}`
 }
 
 function toggleActiveVideoChecked() {
@@ -1877,9 +2294,7 @@ function uncheckAllVideos() {
   let repsRemoved = 0
 
   videoPlaylist.value.forEach(video => {
-    const hasSets = isRepsVideo(video) && checkedSetIndexes(video).size > 0
-
-    if (!isVideoChecked(video) && !hasSets) {
+    if (!isVideoChecked(video)) {
       return
     }
 
@@ -1929,42 +2344,20 @@ function checkAllVideos() {
   let repsTracked = 0
 
   videoPlaylist.value.forEach(video => {
-    if (isTutorialVideo(video) || isPlaylistEntryDone(video)) {
+    if (isPlaylistEntryDone(video)) {
       return
     }
 
-    if (isRepsVideo(video)) {
-      const reps = repsPerSet(video)
-      const doneSets = checkedSetIndexes(video)
-      let setsTracked = 0
+    const {reps, sets} = videoCommitValues(video)
 
-      for (let index = 0; index < setCount(video); index++) {
-        if (doneSets.has(index)) {
-          continue
-        }
-
-        const result = storeWorkoutStatistics.toggleVideoSet(video, {
-          setIndex: index,
-          reps,
-          sessionId: storeWorkoutBuilder.sessionId
-        })
-
-        if (result.checked) {
-          repsTracked += result.reps
-          setsTracked++
-        }
-      }
-
-      if (setsTracked > 0) {
-        checked++
-      }
-
-      return
+    if (sets) {
+      storeWorkoutBuilder.setSetProgress(video.id, sets)
     }
 
     const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
       period: activeTrackingPeriod.value,
-      reps: video.repetitions ?? 1,
+      reps,
+      sets,
       sessionId: storeWorkoutBuilder.sessionId
     })
 
@@ -2004,14 +2397,45 @@ function openLogReps(video) {
 }
 
 function adjustLogReps(delta) {
-  if (!logRepsVideo.value) {
+  const video = logRepsVideo.value
+
+  if (!video) {
     return
   }
 
-  storeWorkoutStatistics.adjustTrackedReps(
-    logRepsVideo.value,
-    delta
-  )
+  // Tutorial-Reps bleiben bis zum Check im Builder.
+  if (isTutorialVideo(video)) {
+    storeWorkoutBuilder.adjustProgressReps(video.id, delta)
+    resyncCheckedVideo(video)
+    return
+  }
+
+  storeWorkoutStatistics.adjustTrackedReps(video, delta)
+}
+
+/**
+ * Ist die Zeile bereits abgehakt, wird der gespeicherte Commit nach
+ * einer Änderung des lokalen Fortschritts neu gebucht (alter Marker
+ * zurück, neuer Stand rein).
+ */
+function resyncCheckedVideo(video) {
+  if (!video || !isVideoChecked(video)) {
+    return
+  }
+
+  const period = activeTrackingPeriod.value
+  const sessionId = storeWorkoutBuilder.sessionId
+
+  storeWorkoutStatistics.untrackCheckedVideo(video, {period, sessionId})
+
+  const {reps, sets} = videoCommitValues(video, {fallbackToPlan: false})
+
+  storeWorkoutStatistics.trackCheckedVideo(video, {
+    period,
+    reps,
+    sets,
+    sessionId
+  })
 }
 
 // endregion
@@ -2280,23 +2704,93 @@ function repetitionWidth(value) {
   background: rgba(0, 0, 0, 0.2);
 }
 
-// REPS: Sätze × Reps
+// REPS: Sätze × Reps – beide Felder wie das Video-Reps-Input (zentriert).
 .set-reps-control {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   height: 30px;
   overflow: hidden;
+
+  .reps-separator {
+    padding: 0 2px;
+  }
 }
 
-.tutorial-reps-btn {
-  height: 30px;
-  min-height: 30px;
-  padding: 0 6px;
+// REP-LÄNGE (Sekunden pro Rep, nur Sets/Reps im Edit-Mode)
+.rep-duration-control {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+
+  margin: 0 6px;
+  opacity: 0.9;
+
+  .q-field__control {
+    height: 24px;
+    min-height: 24px;
+  }
+
+  .q-field__native {
+    padding: 0;
+    text-align: center;
+  }
+}
+
+.rep-duration-input {
+  width: 26px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.rep-duration-unit {
   font-size: 10px;
+  white-space: nowrap;
+}
+
+// TUTORIAL: Label + separater Reps-Button
+.tutorial-reps-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  min-width: 0;
+}
+
+.tutorial-reps-label {
+  font-size: 10px;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.tutorial-reps-add {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 2px;
+  font-size: 12px;
 }
 
 // SATZ-CHIPS
+.video-sets {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
+
+  min-width: 0;
+  max-width: 46%;
+  margin-left: 6px;
+}
+
+.video-sets__label {
+  flex: 0 0 auto;
+
+  font-size: 10px;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
 .video-set-chips {
   display: flex;
   flex-wrap: nowrap;
@@ -2305,8 +2799,6 @@ function repetitionWidth(value) {
 
   // Bei vielen Sätzen horizontal scrollen statt die Zeile zu sprengen.
   min-width: 0;
-  max-width: 46%;
-  margin-left: 6px;
   padding-bottom: 2px;
 
   overflow-x: auto;
@@ -2345,6 +2837,83 @@ function repetitionWidth(value) {
   color: #fff;
   background: rgba(255, 255, 255, 0.28);
   border-color: rgba(255, 255, 255, 0.85) !important;
+}
+
+// TRACK-MENÜ IM VIDEO-PLAYER (Sets/Reps)
+.player-track-menu__body {
+  min-width: 220px;
+  padding: 12px;
+}
+
+.player-track-menu__title {
+  max-width: 240px;
+
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.player-track-menu__meta {
+  margin-top: 2px;
+
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.player-track-menu__sets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.player-track-menu__reps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+// Reps-Stepper (Log-Dialog + Player-Menü), kompakt wie die
+// Mastery-Buttons im Skilltree: −5 · − · + · +5.
+.reps-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  .q-btn {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0;
+
+    // Sanfter Background, damit die vier Buttons als Buttons lesbar
+    // sind (funktioniert in Light & Dark über currentColor).
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+}
+
+.reps-stepper__step {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.reps-stepper__value {
+  min-width: 26px;
+
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.player-track-menu__tip {
+  max-width: 240px;
+  margin-top: 10px;
+
+  font-size: 10px;
+  line-height: 1.35;
+  opacity: 0.7;
 }
 
 // SCROLLBAR
@@ -2415,7 +2984,7 @@ function repetitionWidth(value) {
   // aufgehellte Variante ab (dunkler Teal-Hintergrund).
   --training-type-base: var(--q-primary);
   --training-type-color: var(--training-type-base);
-  --training-type-bg: rgba(124, 58, 237, 0.12);
+  --training-type-bg: color-mix(in srgb, var(--q-primary) 12%, transparent);
 
   display: inline-flex;
   align-items: center;
@@ -2450,19 +3019,7 @@ function repetitionWidth(value) {
   }
 }
 
-.video-training-type--reps {
-  --training-type-base: #f59e0b;
-  --training-type-color: #f59e0b;
-  --training-type-bg: rgba(245, 158, 11, 0.14);
-}
-
-.video-training-type--tutorial {
-  --training-type-base: #14b8a6;
-  --training-type-color: #14b8a6;
-  --training-type-bg: rgba(20, 184, 166, 0.14);
-}
-
-// Aktive Zeile: Teal-farbener Hintergrund würde die Typ-Farbe schlucken.
+// Aktive Zeile: Der Primary-Hintergrund würde die Badge-Farbe schlucken.
 .video-item-active .video-training-type {
   --training-type-color: color-mix(in srgb, var(--training-type-base) 40%, white);
   --training-type-bg: rgba(0, 0, 0, 0.22);
@@ -2470,6 +3027,19 @@ function repetitionWidth(value) {
 
 .video-training-type__chevron {
   opacity: 0.7;
+}
+
+// Menü-Optionen: Name + optionale Zusatzinfo (nur im Select, nicht im Badge)
+.training-type-option {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.training-type-option__hint {
+  font-size: 10px;
+  opacity: 0.65;
+  white-space: nowrap;
 }
 
 .video-meta-overline--active {

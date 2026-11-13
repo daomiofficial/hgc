@@ -599,9 +599,25 @@
     },
     "trainingType": {
       "label": "Training type",
-      "follow": "Video",
-      "reps": "Reps",
-      "tutorial": "Tutorial"
+      "statsTitle": "Statistics",
+      "follow": {
+        "name": "Video",
+        "summary": "Counted once per video – or once per repetition if you do several.",
+        "stats": "Video length and category."
+      },
+      "reps": {
+        "name": "Sets",
+        "hint": "Sets × reps",
+        "summary": "Tracks sets × reps – useful for shorts, bits, repeat videos and tutorials.",
+        "tip": "Turn on loop and mute in the video player and do the reps along with it.",
+        "stats": "Reps and category – no video length."
+      },
+      "tutorial": {
+        "name": "Reps",
+        "summary": "Tracks reps only – useful for shorts, bits and tutorials.",
+        "tip": "Turn on loop and mute in the video player and do the reps along with it.",
+        "stats": "Reps and category – no video length."
+      }
     }
   },
   "statistics": {
@@ -622,6 +638,8 @@
     "sets": "Sets",
     "reps": "Reps",
     "repsPerSet": "Reps per set",
+    "repDuration": "Seconds per rep",
+    "repDurationShort": "s/rep",
     "setToggle": "Toggle set {index}",
     "info": {
       "addVideos": "Drag and drop videos into your workout playlist.",

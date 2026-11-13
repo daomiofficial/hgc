@@ -42,12 +42,14 @@ notifications (timer module)
 
 ## Skilltree-Trainings-Playlist (10.11.2026)
 
-> Stand: Staging, Badge-Mini-Select, Player-Toolbar und Reps-/Tutorial-Zeilenlogik stehen; Rest offen.
+> Stand: Staging, Badge-Mini-Select, Player-Toolbar und einheitliche Checkbox (Video/Reps/Tutorial) stehen; Rest offen.
 
-- [x] Reps-/Tutorial-Zeilen-UI: `sets × reps` + Satz-Chips (Marker/Reps je Satz), Tutorial ohne Video-Check, `repetitions` bleibt Video-Durchläufe (10.11.2026).
+- [x] Reps-/Tutorial-Zeilen-UI: `sets × reps` + Satz-Chips, Tutorial `Reps: x` + `+`; Sätze/Reps nur builder-lokal, Commit per Checkbox (13.11.2026).
 - [ ] `weight` (optional) am Playlist-Item + UI/Statistik.
-- [ ] Statistik: `trainingType` mitspeichern; Identität `videoKey + trainingType` oder eigener `exerciseKey`; `reps`/`tutorial` nicht als Video-Abschluss zählen.
-- [ ] Template-Save: `source`, `skillTitle`, `skillVideoKey` mitnehmen (heute nur `trainingType`).
+- [x] Statistik: `trainingType` mitspeichern (13.11.2026); offen: Identität `videoKey + trainingType` oder eigener `exerciseKey`.
+- [x] Template-Save: `source`, `skillTitle`, `skillVideoKey` mitnehmen (13.11.2026).
+- [x] Track-Video-Kategorie im Skill-Detail-Panel (13.11.2026); offen: gleiche Auswahl im Workout-Player/Builder und bei `trackCheckedVideo`.
+- [x] Reps/Tutorial: Rep-Länge (s/Rep) je Playlist-Item, Default 5; Commit schreibt s/Rep als `duration`, Charts/Profil rechnen `duration × count` (13.11.2026).
 - [ ] Eigener Store für `workoutSkillPlaylist` statt Skilltree-Settings.
 - [ ] Player-Toolbar: überlappt bei sichtbaren nativen YouTube-Controls Settings/Volume; Offset oder separate Position prüfen.
 
@@ -337,12 +339,13 @@ bugtracking:
 
 - workout finished dialog! (yay! little sparkly effekt and all) say "3 videos done this workout!" oder so -> track in list tracked videos of this workout (shall reflect what was tracked exactly!) and then show this on the success dialog. (Button -> see statistics oder so)
 
-Tracking-Checkbox (09.11.2026, V1 gebaut):
+Tracking-Checkbox (09.11.2026, V1; 13.11.2026 V2 = einheitlicher Commit):
 - [x] Statistik: `videoKey` (yt:/local:), Check-Marker, Log-reps, Uncheck per Marker-Snapshot, 0 ⇒ Eintrag löschen/Auto-Uncheck
 - [x] Builder: Session (`sessionId` in `hgc-workout-builder`), Checkbox-Spalte (Setting `showPlaylistCheckboxes`), 3-Dots-Fallback + Status-Punkt, Overlay-Check, Check all
 - [x] Templates: Pencil/Eye-Modus, Duplicate/Delete/Tracking-Menü (session/daily/weekly, Default session)
+- [x] Einheitliche Checkbox für alle drei Formate; Sätze/Reps nur in `sessionProgress` (Builder), Commit erst per Check (13.11.2026).
 - [ ] Solo-Export Workout Builder: `showPlaylistCheckboxes` aus `hgc-config` mit exportieren – sonst ist der Export unvollständig (das Setting steuert die Builder-Playlist-UI).
-- [ ] Offen: RLG-Anbindung (read-only), Check-Status pro Zeile bei Duplikat-Videos, Sync-Randfall Count-0-Löschung (Delete-wins).
+- [ ] Offen: RLG-Anbindung (read-only), Check-Status pro Zeile bei Duplikat-Videos, Sync-Randfall Count-0-Löschung (Delete-wins), Alt-Einträge ohne Rep-Länge (0 min).
 - offline - local files matching (Automatismus bei Library gut, bei Bilder nicht (Vergleichen), Was wenn Video komplett anders benannt wird? (z.b. von "strong & awake legs" zu "horse stance + wheel turns + down dog"))
 - ~~build simple persistence (save all localStorage to supabase & get again - via admin pw in settings top right) v0.1 persistence~~ → erledigt als V0.1 (19.10.2026, localStorage-Layer über storageService); Supabase-Teil = V0.4 mit E-Mail+Passwort (Plan A, keine Admin-PW)
 - logik definieren, um neue seed daten in library einzupflegen → V0.7 Seed-Verwaltung („Seeds nachladen")

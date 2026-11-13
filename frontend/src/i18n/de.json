@@ -599,9 +599,25 @@
     },
     "trainingType": {
       "label": "Trainingsart",
-      "follow": "Video",
-      "reps": "Reps",
-      "tutorial": "Tutorial"
+      "statsTitle": "Statistik",
+      "follow": {
+        "name": "Video",
+        "summary": "Wird einmal pro Video gezählt – bei mehreren Wiederholungen pro Durchlauf.",
+        "stats": "Videolänge und Kategorie."
+      },
+      "reps": {
+        "name": "Sets",
+        "hint": "Sätze × Reps",
+        "summary": "Trackt Sätze × Reps – sinnvoll für Shorts, Bits, Wiederholungsvideos und Tutorials.",
+        "tip": "Im Video Player Loop und Mute einschalten und dazu die Reps machen.",
+        "stats": "Reps und Kategorie – keine Videolänge."
+      },
+      "tutorial": {
+        "name": "Reps",
+        "summary": "Trackt nur Reps – sinnvoll für Shorts, Bits und Tutorials.",
+        "tip": "Im Video Player Loop und Mute einschalten und dazu die Reps machen.",
+        "stats": "Reps und Kategorie – keine Videolänge."
+      }
     }
   },
   "statistics": {
@@ -622,6 +638,8 @@
     "sets": "Sätze",
     "reps": "Reps",
     "repsPerSet": "Reps pro Satz",
+    "repDuration": "Sekunden pro Rep",
+    "repDurationShort": "s/Rep",
     "setToggle": "Satz {index} umschalten",
     "info": {
       "addVideos": "Ziehe Videos per Drag & Drop in dein Workout.",

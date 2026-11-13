@@ -43,6 +43,31 @@ export function normalizeTrackingPeriod(period) {
     : 'session'
 }
 
+// Trainingsart eines Video-Statistik-Eintrags. Fehlende Werte sind
+// Bestandsdaten und werden wie ein normales Video behandelt.
+export const VIDEO_TRAINING_TYPES = ['follow', 'reps', 'tutorial']
+
+export function normalizeVideoTrainingType(type) {
+  return VIDEO_TRAINING_TYPES.includes(type)
+    ? type
+    : 'follow'
+}
+
+// Rep-Länge (Sekunden pro Rep) für Sets/Reps. Semantik wie beim
+// Skill-Tracking: `duration` = s/Rep, `count` = Reps.
+export const REP_DURATION_DEFAULT = 5
+export const REP_DURATION_MAX = 60
+
+export function normalizeRepDuration(value) {
+  const number = Math.trunc(Number(value) || 0)
+
+  if (number < 1) {
+    return REP_DURATION_DEFAULT
+  }
+
+  return Math.min(number, REP_DURATION_MAX)
+}
+
 export const useStoreWorkoutStatistics = defineStore(
   'storeWorkoutStatistics',
   () => {
@@ -56,6 +81,38 @@ export const useStoreWorkoutStatistics = defineStore(
 
     // region FUNCTIONS
 
+    /**
+     * Altbestand: Das Satz-Tracking schrieb Reps direkt als `count` und
+     * übernahm die Video-Länge als `duration`. Solche Einträge werden
+     * als `reps` markiert und ihre Video-Länge entfernt, damit sie die
+     * Dauer-Charts nicht mehr verfälschen.
+     */
+    function migrateLegacyRepsEntries(data) {
+      Object.values(data ?? {}).forEach(entries => {
+        if (!Array.isArray(entries)) {
+          return
+        }
+
+        entries.forEach(entry => {
+          if (entry?.type !== 'video' || entry.trainingType) {
+            return
+          }
+
+          const checks = Array.isArray(entry.checks) ? entry.checks : []
+          const hasSetMarkers = checks.some(
+            check => Number.isInteger(check.setIndex)
+          )
+
+          if (hasSetMarkers) {
+            entry.trainingType = 'reps'
+            entry.duration = null
+          }
+        })
+      })
+
+      return data
+    }
+
     async function loadStore() {
       const saved = await storageService.load(
         STORAGE_KEYS.workoutStatistics
@@ -65,7 +122,7 @@ export const useStoreWorkoutStatistics = defineStore(
         return
       }
 
-      statistics.value = saved
+      statistics.value = migrateLegacyRepsEntries(saved)
     }
 
     async function saveStore() {
@@ -183,6 +240,8 @@ export const useStoreWorkoutStatistics = defineStore(
         const category = entry.category || 'Sonstiges'
         const count = Number(entry.count) || 0
 
+        // Einheitliche Semantik: `duration` ist die Zeit pro Einheit –
+        // Videolänge bei `follow`, Sekunden pro Rep bei Sets/Reps/Skill.
         const totalDuration = duration * count
 
         categories[category] =
@@ -192,6 +251,7 @@ export const useStoreWorkoutStatistics = defineStore(
           id: entry.id,
           name: entry.name,
           category,
+          trainingType: normalizeVideoTrainingType(entry.trainingType),
           duration,
           count,
           totalDuration
@@ -284,13 +344,13 @@ export const useStoreWorkoutStatistics = defineStore(
     // region TRACKING
 
 
-    function trackVideo(video) {
+    function trackVideo(video, {category = null} = {}) {
       const date = getLocalDateKey()
       const entry = ensureVideoEntry(video, date)
 
       entry.count = (Number(entry.count) || 0) + 1
 
-      applyVideoMeta(entry, video)
+      applyVideoMeta(entry, video, category)
 
       touch(entry)
       saveStore()
@@ -634,7 +694,9 @@ export const useStoreWorkoutStatistics = defineStore(
 
     /**
      * Holt den Tages-Eintrag eines Videos oder legt ihn an.
-     * `checks` hält die Check-Marker (id/at/sessionId/reps).
+     * `checks` hält die Check-Marker (id/at/sessionId/reps/sets).
+     * `duration` = Zeit pro Einheit: Videolänge bei `follow`,
+     * Sekunden pro Rep bei Sets/Reps.
      */
     function ensureVideoEntry(video, date, key = getVideoKey(video)) {
       const existing = findVideoEntry(video, date, key)
@@ -655,6 +717,8 @@ export const useStoreWorkoutStatistics = defineStore(
         statistics.value[date] = []
       }
 
+      const trainingType = normalizeVideoTrainingType(video?.trainingType)
+
       const entry = {
         id: crypto.randomUUID(),
         type: 'video',
@@ -662,7 +726,10 @@ export const useStoreWorkoutStatistics = defineStore(
         videoKey: key || null,
         name: video?.name,
         category: video?.category ?? null,
-        duration: video?.duration ?? null,
+        trainingType,
+        duration: trainingType === 'follow'
+          ? (video?.duration ?? null)
+          : normalizeRepDuration(video?.repDuration),
         count: 0,
         checks: []
       }
@@ -672,14 +739,34 @@ export const useStoreWorkoutStatistics = defineStore(
       return entry
     }
 
-    function applyVideoMeta(entry, video) {
+    function applyVideoMeta(entry, video, categoryOverride = null) {
       if (!entry || !video) {
         return
       }
 
       entry.name = video.name ?? entry.name
-      entry.category = video.category ?? entry.category ?? null
-      entry.duration = video.duration ?? entry.duration ?? null
+      entry.category = categoryOverride ?? video.category ?? entry.category ?? null
+
+      const previousType = normalizeVideoTrainingType(entry.trainingType)
+
+      if (video.trainingType) {
+        entry.trainingType = normalizeVideoTrainingType(video.trainingType)
+      }
+
+      // `duration` = Zeit pro Einheit: Videolänge bei `follow`,
+      // Sekunden pro Rep bei Sets/Reps.
+      if (normalizeVideoTrainingType(entry.trainingType) === 'follow') {
+        entry.duration = video.duration ?? entry.duration ?? null
+      } else {
+        // Beim Typwechsel nicht die alte Videolänge als s/Rep übernehmen.
+        const fallback = previousType === normalizeVideoTrainingType(entry.trainingType)
+          ? entry.duration
+          : null
+
+        entry.duration = normalizeRepDuration(
+          video.repDuration ?? fallback
+        )
+      }
     }
 
     /**
@@ -763,13 +850,15 @@ export const useStoreWorkoutStatistics = defineStore(
     }
 
     /**
-     * Check: erledigt die Zeile für die Periode. Zählt die geplanten
-     * Reps und legt einen Marker für exaktes Uncheck an.
+     * Check: erledigt die Zeile für die Periode. Bucht die übergebenen
+     * Reps (bei `reps` die angehakten Sätze, bei `tutorial` die lokal
+     * geloggten Reps, bei `follow` die Durchläufe) und legt einen
+     * Marker für exaktes Uncheck an.
      * Idempotent: ist die Periode schon erledigt, passiert nichts.
      */
     function trackCheckedVideo(
       video,
-      {reps = 1, sessionId = null, period = 'session'} = {}
+      {reps = 1, sets = null, sessionId = null, period = 'session'} = {}
     ) {
       if (isVideoChecked(video, {period, sessionId})) {
         return null
@@ -777,14 +866,20 @@ export const useStoreWorkoutStatistics = defineStore(
 
       const date = getLocalDateKey()
       const entry = ensureVideoEntry(video, date)
-      const normalizedReps = Math.max(1, Math.floor(Number(reps) || 1))
-
-      entry.checks.push({
+      const normalizedReps = Math.max(0, Math.floor(Number(reps) || 0))
+      const marker = {
         id: crypto.randomUUID(),
         at: Date.now(),
         sessionId: sessionId ?? null,
         reps: normalizedReps
-      })
+      }
+
+      // Nur `reps`-Format: welche Sätze in den Commit eingeflossen sind.
+      if (Array.isArray(sets) && sets.length > 0) {
+        marker.sets = sets.map(index => Math.max(0, Math.trunc(index) || 0))
+      }
+
+      entry.checks.push(marker)
 
       entry.count = (Number(entry.count) || 0) + normalizedReps
 
@@ -865,9 +960,9 @@ export const useStoreWorkoutStatistics = defineStore(
     }
 
     /**
-     * Satz-Toggle (reps): bucht genau `reps` Reps auf den heutigen Count
-     * und legt einen Marker mit `setIndex` an. Abwählen entfernt nur
-     * diesen Satz wieder (Snapshot der Reps).
+     * Legacy: direktes Satz-Tracking schrieb Reps sofort in die
+     * Statistik. Der Builder nutzt stattdessen den lokalen Fortschritt
+     * und committet erst über `trackCheckedVideo()`.
      */
     function toggleVideoSet(
       video,
@@ -923,8 +1018,8 @@ export const useStoreWorkoutStatistics = defineStore(
     }
 
     /**
-     * Erledigte Satz-Indizes der aktuellen Session (für die Chips).
-     * Marker ohne `setIndex` (normale Video-Checks) werden ignoriert.
+     * Legacy: liest Satz-Marker alter Reps-Einträge. Neue Commits
+     * speichern die Sätze im Check-Marker (`sets`).
      */
     function getCheckedSetIndexes(video, {sessionId = null} = {}) {
       const entry = findVideoEntry(video, getLocalDateKey())

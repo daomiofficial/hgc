@@ -222,11 +222,15 @@
         :icon="tracked ? 'mdi-checkbox-marked-outline' : 'mdi-checkbox-blank-outline'"
         class="fullscreen-btn overlay-check-btn q-ml-xs"
         :aria-label="tracked ? 'Erledigung entfernen' : 'Als erledigt markieren'"
-        @click="toggleTracked"
+        @click="handleTrackClick"
       >
-        <q-tooltip>
+        <q-tooltip v-if="!trackAsMenu">
           {{ tracked ? 'Erledigung entfernen' : 'Als erledigt markieren' }}
         </q-tooltip>
+
+        <!-- Optionales Tracking-Menü (Reps/Sets) aus der Parent-Komponente.
+             Im Menü-Modus öffnet der Klick auf den Button dieses q-menu. -->
+        <slot name="track-menu"/>
       </q-btn>
 
       <!-- Button: Nächstes Video -->
@@ -287,6 +291,14 @@ const props = defineProps({
   tracked: {
     type: Boolean,
     default: false
+  },
+
+  // Öffnet statt des direkten Toggles ein Tracking-Menü (Slot
+  // `track-menu`, z. B. Sätze/Reps erfassen). Der Commit selbst läuft
+  // weiterhin über die Parent-Komponente.
+  trackAsMenu: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -330,6 +342,7 @@ const isMuted = ref(false)
 
 let controlsHideTimeout = null
 let playerHovered = false
+let controlsHold = false
 
 let youtubePlayer = null
 let youtubePlayerReady = null
@@ -794,7 +807,8 @@ function stopYoutubeProgressPolling() {
 defineExpose({
   play,
   pause,
-  restart
+  restart,
+  holdControls
 })
 // endregion
 
@@ -938,6 +952,16 @@ function navigateVideo(direction) {
 function toggleTracked() {
   handleUserInteraction()
   emit('toggle-track')
+}
+
+// Klick auf den Track-Button: im Menü-Modus übernimmt das eingebettete
+// q-menu das Öffnen, sonst direkt togglen.
+function handleTrackClick() {
+  if (props.trackAsMenu) {
+    return
+  }
+
+  toggleTracked()
 }
 
 // endregion
@@ -1194,8 +1218,12 @@ function handlePlayerLeave() {
 function scheduleControlsHide() {
   clearTimeout(controlsHideTimeout)
 
+  if (controlsHold) {
+    return
+  }
+
   controlsHideTimeout = window.setTimeout(() => {
-    if (isPlaying.value) {
+    if (isPlaying.value && !controlsHold) {
       showControls.value = false
     }
   }, 4000)
@@ -1205,6 +1233,21 @@ function scheduleControlsHide() {
 function showPlayerControls() {
   clearTimeout(controlsHideTimeout)
   showControls.value = true
+
+  if (isPlaying.value) {
+    scheduleControlsHide()
+  }
+}
+
+// Hält das Overlay sichtbar, solange z. B. ein Tracking-Menü offen ist.
+function holdControls(value) {
+  controlsHold = Boolean(value)
+
+  if (controlsHold) {
+    clearTimeout(controlsHideTimeout)
+    showControls.value = true
+    return
+  }
 
   if (isPlaying.value) {
     scheduleControlsHide()

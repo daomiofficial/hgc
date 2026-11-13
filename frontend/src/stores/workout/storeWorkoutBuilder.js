@@ -37,10 +37,21 @@ export const useStoreWorkoutBuilder = defineStore(
     const sessionId = ref(null)
     const sessionStartedAt = ref(null)
 
+    // Session-lokaler Trainingsfortschritt pro Playlist-Item
+    // ({ [id]: { sets: number[], reps: number } }). Wird bewusst NICHT
+    // in die Statistik geschrieben – erst der Checkbox-Commit tut das.
+    const sessionProgress = ref({})
+
     // endregion STATE
 
 
     // region FUNCTIONS
+
+    function normalizeProgress(value) {
+      return value && typeof value === 'object' && !Array.isArray(value)
+        ? value
+        : {}
+    }
 
     async function loadStore() {
       const saved = await storageService.load(
@@ -57,6 +68,7 @@ export const useStoreWorkoutBuilder = defineStore(
       savedSnapshot.value = saved.savedSnapshot ?? null
       sessionId.value = saved.sessionId ?? null
       sessionStartedAt.value = saved.sessionStartedAt ?? null
+      sessionProgress.value = normalizeProgress(saved.sessionProgress)
     }
 
     async function saveStore() {
@@ -68,7 +80,8 @@ export const useStoreWorkoutBuilder = defineStore(
           playlist: playlist.value,
           savedSnapshot: savedSnapshot.value,
           sessionId: sessionId.value,
-          sessionStartedAt: sessionStartedAt.value
+          sessionStartedAt: sessionStartedAt.value,
+          sessionProgress: sessionProgress.value
         }
       )
     }
@@ -80,6 +93,7 @@ export const useStoreWorkoutBuilder = defineStore(
       savedSnapshot.value = null
       sessionId.value = null
       sessionStartedAt.value = null
+      sessionProgress.value = {}
 
       saveStore()
     }
@@ -134,11 +148,13 @@ export const useStoreWorkoutBuilder = defineStore(
     /**
      * Startet eine neue Workout-Session (Checkbox-Tracking).
      * Wird beim Laden/Neu-Anklicken eines Templates, bei "New" und
-     * nach Datumswechsel ausgelöst.
+     * nach Datumswechsel ausgelöst. Der lokale Fortschritt (Sätze/
+     * Reps) gehört zur Session und startet daher ebenfalls leer.
      */
     function startSession() {
       sessionId.value = crypto.randomUUID()
       sessionStartedAt.value = Date.now()
+      sessionProgress.value = {}
 
       saveStore()
 
@@ -162,6 +178,110 @@ export const useStoreWorkoutBuilder = defineStore(
     }
 
     // endregion SESSION
+
+
+    // region SESSION PROGRESS
+
+    /**
+     * Lokaler Fortschritt eines Playlist-Items. Fehlende Werte werden
+     * als „nichts erledigt" gelesen (kein Schreibzugriff).
+     */
+    function getProgress(videoId) {
+      const entry = sessionProgress.value[videoId]
+
+      return {
+        sets: Array.isArray(entry?.sets) ? [...entry.sets] : [],
+        reps: Math.max(0, Math.trunc(Number(entry?.reps) || 0))
+      }
+    }
+
+    function ensureProgress(videoId) {
+      if (!sessionProgress.value[videoId]) {
+        sessionProgress.value[videoId] = {sets: [], reps: 0}
+      }
+
+      return sessionProgress.value[videoId]
+    }
+
+    /**
+     * Satz-Chip an/aus (nur Builder, keine Statistik).
+     */
+    function toggleSetProgress(videoId, index) {
+      if (!videoId) {
+        return []
+      }
+
+      const normalized = Math.max(0, Math.trunc(Number(index) || 0))
+      const entry = ensureProgress(videoId)
+
+      entry.sets = entry.sets.includes(normalized)
+        ? entry.sets.filter(value => value !== normalized)
+        : [...entry.sets, normalized].sort((a, b) => a - b)
+
+      saveStore()
+
+      return entry.sets
+    }
+
+    /**
+     * Setzt den lokalen Satz-Stand komplett (z. B. als Basis nach einem
+     * Checkbox-Commit, damit spätere Änderungen als Delta wirken).
+     */
+    function setSetProgress(videoId, indexes) {
+      if (!videoId) {
+        return []
+      }
+
+      const entry = ensureProgress(videoId)
+
+      entry.sets = [
+        ...new Set(
+          (Array.isArray(indexes) ? indexes : [])
+            .map(index => Math.max(0, Math.trunc(Number(index) || 0)))
+        )
+      ].sort((a, b) => a - b)
+
+      saveStore()
+
+      return entry.sets
+    }
+
+    /**
+     * Reps loggen (+/-, min 0) – ebenfalls nur Builder-lokal.
+     */
+    function adjustProgressReps(videoId, delta) {
+      if (!videoId) {
+        return 0
+      }
+
+      const amount = Math.trunc(Number(delta) || 0)
+
+      if (amount === 0) {
+        return getProgress(videoId).reps
+      }
+
+      const entry = ensureProgress(videoId)
+
+      entry.reps = Math.max(
+        0,
+        (Number(entry.reps) || 0) + amount
+      )
+
+      saveStore()
+
+      return entry.reps
+    }
+
+    function clearProgress(videoId) {
+      if (!videoId || !sessionProgress.value[videoId]) {
+        return
+      }
+
+      delete sessionProgress.value[videoId]
+      saveStore()
+    }
+
+    // endregion SESSION PROGRESS
 
 
     // region PLAYLIST
@@ -238,6 +358,7 @@ export const useStoreWorkoutBuilder = defineStore(
       savedSnapshot,
       sessionId,
       sessionStartedAt,
+      sessionProgress,
       ready,
 
       loadStore,
@@ -253,6 +374,12 @@ export const useStoreWorkoutBuilder = defineStore(
 
       startSession,
       ensureSession,
+
+      getProgress,
+      toggleSetProgress,
+      setSetProgress,
+      adjustProgressReps,
+      clearProgress,
 
       addVideo,
       updateVideo,

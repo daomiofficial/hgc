@@ -2259,12 +2259,19 @@
                       @click.stop
                       @pointerdown.stop
                     >
-                      <q-menu anchor="bottom right" self="top right">
-                        <q-list dense style="min-width: 160px">
+                      <q-menu
+                        anchor="bottom right"
+                        self="top right"
+                        @hide="closeTrackVideoPanel"
+                      >
+                        <q-list
+                          v-if="!isTrackVideoPanelOpen(block)"
+                          dense
+                          style="min-width: 160px"
+                        >
                           <q-item
                             clickable
-                            v-close-popup
-                            @click.stop="trackSkillVideo(resolveSkillVideo(block.videoId || block.youtubeId))"
+                            @click.stop="openTrackVideoPanel(block)"
                           >
                             <q-item-section avatar>
                               <q-icon name="fitness_center" />
@@ -2296,6 +2303,47 @@
                             </q-item-section>
                           </q-item>
                         </q-list>
+
+                        <div
+                          v-else
+                          class="skill-video-track-panel"
+                        >
+                          <div class="skill-video-track-panel__title">
+                            Video tracken
+                          </div>
+
+                          <q-select
+                            v-model="trackVideoCategory"
+                            :options="videoCategories"
+                            dense
+                            outlined
+                            label="Kategorie"
+                            class="skill-video-track-panel__select"
+                          />
+
+                          <div class="skill-video-track-panel__actions">
+                            <q-btn
+                              flat
+                              dense
+                              no-caps
+                              label="Abbrechen"
+                              v-close-popup
+                              @click.stop="closeTrackVideoPanel"
+                            />
+
+                            <q-btn
+                              unelevated
+                              dense
+                              no-caps
+                              color="primary"
+                              icon="send"
+                              label="Senden"
+                              v-close-popup
+                              :disable="!trackVideoCategory"
+                              @click.stop="submitTrackVideo(block)"
+                            />
+                          </div>
+                        </div>
                       </q-menu>
                     </q-btn>
                   </div>
@@ -2327,12 +2375,19 @@
                         @click.stop
                         @pointerdown.stop
                       >
-                        <q-menu anchor="bottom right" self="top right">
-                          <q-list dense style="min-width: 160px">
+                        <q-menu
+                          anchor="bottom right"
+                          self="top right"
+                          @hide="closeTrackVideoPanel"
+                        >
+                          <q-list
+                            v-if="!isTrackVideoPanelOpen(block)"
+                            dense
+                            style="min-width: 160px"
+                          >
                             <q-item
                               clickable
-                              v-close-popup
-                              @click.stop="trackSkillVideo(resolveSkillVideo(block.videoId || block.youtubeId))"
+                              @click.stop="openTrackVideoPanel(block)"
                             >
                               <q-item-section avatar>
                                 <q-icon name="fitness_center" />
@@ -2364,6 +2419,47 @@
                               </q-item-section>
                             </q-item>
                           </q-list>
+
+                          <div
+                            v-else
+                            class="skill-video-track-panel"
+                          >
+                            <div class="skill-video-track-panel__title">
+                              Video tracken
+                            </div>
+
+                            <q-select
+                              v-model="trackVideoCategory"
+                              :options="videoCategories"
+                              dense
+                              outlined
+                              label="Kategorie"
+                              class="skill-video-track-panel__select"
+                            />
+
+                            <div class="skill-video-track-panel__actions">
+                              <q-btn
+                                flat
+                                dense
+                                no-caps
+                                label="Abbrechen"
+                                v-close-popup
+                                @click.stop="closeTrackVideoPanel"
+                              />
+
+                              <q-btn
+                                unelevated
+                                dense
+                                no-caps
+                                color="primary"
+                                icon="send"
+                                label="Senden"
+                                v-close-popup
+                                :disable="!trackVideoCategory"
+                                @click.stop="submitTrackVideo(block)"
+                              />
+                            </div>
+                          </div>
                         </q-menu>
                       </q-btn>
                     </div>
@@ -3134,7 +3230,7 @@ import {extractYouTubeId} from '@/utils/youtube'
 import {getVideoKey} from '@/utils/videoIdentity'
 import {readImageFileAsDataUrl} from '@/utils/imageUtils'
 import {getLocalDateKey} from '@/utils/dateUtils'
-import {videoCategories} from '@/data/workout/videoCategories'
+import {DEFAULT_TRAINING_CATEGORY, videoCategories} from '@/data/workout/videoCategories'
 import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
 import ToolSwitcherSelect from '@/components/layout/ToolSwitcherSelect.vue'
 import EmojiPickerButton from '@/components/general/EmojiPickerButton.vue'
@@ -3611,6 +3707,10 @@ const detailEditMode = ref(false)
 const imageEditNodeId = ref(null)
 const showContentSettings = ref(false)
 const activeSkillVideoId = ref(null)
+
+// Kategorie-Auswahl vor dem Tracken eines Skill-Videos.
+const trackVideoPanelBlockId = ref(null)
+const trackVideoCategory = ref(DEFAULT_TRAINING_CATEGORY)
 
 // BILD IM DETAIL-PANEL
 const detailImageError = ref(false)
@@ -9345,7 +9445,51 @@ function resolveSkillVideo(idOrBlock) {
   return null
 }
 
-function trackSkillVideo(video) {
+function isTrackVideoPanelOpen(block) {
+  return trackVideoPanelBlockId.value === block?.id
+}
+
+function defaultTrackVideoCategory(video) {
+  const category = video?.category
+
+  return videoCategories.includes(category)
+    ? category
+    : DEFAULT_TRAINING_CATEGORY
+}
+
+function openTrackVideoPanel(block) {
+  const video = resolveSkillVideo(block?.videoId || block?.youtubeId)
+
+  if (!video) {
+    Notify.create({
+      type: 'warning',
+      message: 'Kein Video zum Tracken gefunden.'
+    })
+
+    return
+  }
+
+  trackVideoPanelBlockId.value = block.id
+  trackVideoCategory.value = defaultTrackVideoCategory(video)
+}
+
+function closeTrackVideoPanel() {
+  trackVideoPanelBlockId.value = null
+}
+
+function submitTrackVideo(block) {
+  const video = resolveSkillVideo(block?.videoId || block?.youtubeId)
+  const category = trackVideoCategory.value
+
+  if (!video || !category) {
+    return
+  }
+
+  trackSkillVideo(video, {category})
+  closeTrackVideoPanel()
+}
+
+function trackSkillVideo(video, options = {}) {
   if (!video) {
     Notify.create({
       type: 'warning',
@@ -9354,12 +9498,16 @@ function trackSkillVideo(video) {
     return
   }
 
-  workoutStatisticsStore.trackVideo(video)
+  workoutStatisticsStore.trackVideo(video, {category: options.category})
 
   const videoTitle = video.name && video.name !== '-' ? video.name : (video.originalTitle && video.originalTitle !== '-' ? video.originalTitle : 'Video')
+  const category = options.category || video.category
+
   Notify.create({
     type: 'positive',
-    message: `${videoTitle} getrackt.`
+    message: category
+      ? `${videoTitle} als ${category} getrackt.`
+      : `${videoTitle} getrackt.`
   })
 }
 
@@ -12523,6 +12671,32 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
     background: rgba(0, 0, 0, 0.85);
     transform: scale(1.08);
   }
+}
+
+// Kategorie-Auswahl vor dem Tracken eines Skill-Videos
+.skill-video-track-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  width: 240px;
+  padding: 12px;
+}
+
+.skill-video-track-panel__title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.skill-video-track-panel__select {
+  width: 100%;
+}
+
+.skill-video-track-panel__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 // SKILL-TRACKING (Detail-Panel)

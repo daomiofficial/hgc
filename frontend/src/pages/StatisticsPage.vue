@@ -211,9 +211,21 @@
                         <q-item-label>
                           {{ entry.name }}
 
-                          <span class="text-grey">
-                          × {{ entry.count }}
-                        </span>
+                          <span
+                            v-if="isRepsEntry(entry)"
+                            class="text-grey"
+                          >
+                            <template v-if="entry.count > 0">
+                              {{ entry.count }} {{ $t('workoutBuilder.reps') }}
+                            </template>
+                          </span>
+
+                          <span
+                            v-else
+                            class="text-grey"
+                          >
+                            × {{ entry.count }}
+                          </span>
 
                           <span
                             v-if="entry.type === 'skill' && entry.weight != null"
@@ -234,12 +246,23 @@
                             ({{ entry.duration }} s/Rep)
                           </template>
 
-                          <template v-else>
+                          <!-- Sets/Reps: Rep-Länge (s/Rep) × Reps. -->
+                          <template v-else-if="isRepsEntry(entry)">
+                            <template v-if="entry.count > 0">
+                              {{ formatSkillTotal(entry) }}
+                              <template v-if="entry.duration">
+                                ({{ entry.duration }} s/Rep)
+                              </template>
+                            </template>
+                          </template>
+
+                          <template v-else-if="isFollowEntry(entry)">
                             {{ formatDuration(getVideoInfo(entry).duration) }}
                           </template>
 
                           <span v-if="getVideoInfo(entry).category">
-                            · {{ getVideoInfo(entry).category }}
+                            <span v-if="entry.type === 'skill' || isFollowEntry(entry) || isRepsEntry(entry)">· </span>
+                            {{ getVideoInfo(entry).category }}
                           </span>
                         </q-item-label>
                       </template>
@@ -382,11 +405,19 @@
               <span>
                 {{ entry.name }}
                 <span class="text-grey">
-                  × {{ entry.count }}
+                  <template v-if="entry.trainingType === 'reps' || entry.trainingType === 'tutorial'">
+                    {{ entry.count }} {{ $t('workoutBuilder.reps') }}
+                  </template>
+                  <template v-else>
+                    × {{ entry.count }}
+                  </template>
                 </span>
               </span>
 
-                  <span class="text-grey">
+                  <span
+                    v-if="entry.totalDuration > 0"
+                    class="text-grey"
+                  >
                 {{ formatDuration(entry.totalDuration) }}
               </span>
                 </div>
@@ -1972,6 +2003,25 @@ function formatEntryWeight(entry) {
     min !== max
 
   return `${varied ? 'Ø ' : ''}${value}`
+}
+
+/**
+ * Trainingsart eines Statistik-Eintrags. Bestandsdaten ohne
+ * `trainingType` gelten als normales Video (`follow`).
+ */
+function entryTrainingType(entry) {
+  return entry?.trainingType === 'reps' || entry?.trainingType === 'tutorial'
+    ? entry.trainingType
+    : 'follow'
+}
+
+/** Reps/Tutorial: `count` sind Reps, keine Video-Länge. */
+function isRepsEntry(entry) {
+  return entry?.type === 'video' && entryTrainingType(entry) !== 'follow'
+}
+
+function isFollowEntry(entry) {
+  return entryTrainingType(entry) === 'follow'
 }
 
 function getVideoInfo(entry) {
