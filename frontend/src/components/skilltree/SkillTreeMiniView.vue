@@ -11,8 +11,10 @@
       :node-types="nodeTypes"
       :edge-types="edgeTypes"
       fit-view-on-init
-      :min-zoom="0.05"
-      :max-zoom="4"
+      :zoom-on-pinch="false"
+      @wheel.capture="handlePinchZoom"
+      :min-zoom="MIN_ZOOM"
+      :max-zoom="MAX_ZOOM"
       :nodes-draggable="false"
       :nodes-connectable="false"
       :elements-selectable="false"
@@ -34,7 +36,7 @@
 <script setup>
 import {computed, h, markRaw} from 'vue'
 import {useQuasar} from 'quasar'
-import {VueFlow} from '@vue-flow/core'
+import {VueFlow, useVueFlow} from '@vue-flow/core'
 
 import SkillNode from '@/components/skilltree/SkillNode.vue'
 import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
@@ -57,6 +59,45 @@ const props = defineProps({
 const $q = useQuasar()
 const skillTreeStore = useSkillTreeStore()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
+
+// Gleiche Zoom-Logik wie im großen Skilltree: Trackpad-Pinch zoomt
+// deutlich schneller als Vue Flow standardmäßig.
+const MIN_ZOOM = 0.05
+const MAX_ZOOM = 8
+const PINCH_ZOOM_FACTOR = 4
+
+const {getViewport, setViewport} = useVueFlow()
+
+function handlePinchZoom(event) {
+  if (!event.ctrlKey) {
+    return
+  }
+
+  event.preventDefault()
+
+  const viewport = getViewport()
+  const currentZoom = viewport.zoom || 1
+  const factor = Math.pow(
+    2,
+    -event.deltaY * 0.002 * PINCH_ZOOM_FACTOR
+  )
+  const zoom = Math.max(
+    MIN_ZOOM,
+    Math.min(MAX_ZOOM, currentZoom * factor)
+  )
+
+  const rect = event.currentTarget.getBoundingClientRect()
+  const mouseX = event.clientX - rect.left
+  const mouseY = event.clientY - rect.top
+  const flowX = (mouseX - viewport.x) / currentZoom
+  const flowY = (mouseY - viewport.y) / currentZoom
+
+  setViewport({
+    x: mouseX - flowX * zoom,
+    y: mouseY - flowY * zoom,
+    zoom
+  })
+}
 
 const designId = computed(() =>
   skillTreeDesigns[skillTreeSettingsStore.design]

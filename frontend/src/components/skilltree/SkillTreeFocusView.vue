@@ -41,7 +41,7 @@
           />
 
           <q-btn
-            class="skill-tree-focus__jump"
+            class="toolbar-btn skill-tree-focus__jump"
             icon="mdi-arrow-top-right"
             dense
             flat
@@ -250,6 +250,56 @@ onMounted(async () => {
 
 .skill-tree-focus__select {
   width: min(260px, 100%);
+}
+
+/*
+ * Weiche Anzeige-Felder wie im Charakterprofil: fast unsichtbarer
+ * Ruhezustand, dezenter Hover/Fokus, kein harter Quasar-Outline.
+ */
+.skill-tree-focus__select :deep(.q-field__control) {
+  min-height: 34px;
+  height: 34px;
+
+  border-radius: 10px;
+
+  color: inherit;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+
+  transition: background-color 0.16s ease;
+}
+
+.skill-tree-focus__select :deep(.q-field__marginal) {
+  height: 34px;
+}
+
+.skill-tree-focus__select :deep(.q-field__control:before) {
+  border: 1px solid transparent;
+
+  transition: border-color 0.16s ease;
+}
+
+.skill-tree-focus__select :deep(.q-field__control:hover:before) {
+  border-color: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.skill-tree-focus__select.q-field--highlighted
+  :deep(.q-field__control:before) {
+  border-color: color-mix(in srgb, currentColor 26%, transparent);
+}
+
+.skill-tree-focus__select.q-field--highlighted
+  :deep(.q-field__control:after) {
+  border-width: 1px;
+  border-color: color-mix(in srgb, currentColor 32%, transparent);
+}
+
+.skill-tree-focus__select :deep(.q-field__native) {
+  min-height: 30px;
+  padding: 0;
+
+  line-height: 1.2;
+
+  align-items: center;
 }
 
 .skill-tree-focus__jump {

@@ -116,6 +116,12 @@ notifications (timer module)
 - [ ] `VideoListItem.vue` für Library/Builder/Skilltree; `createModule(type)` für Modul-Defaults zentralisieren.
 - [ ] `SkillTree.vue` splitten: Detail-Panel, Toolbar/Menüs, Layout/Composition, Clipboard.
 - [ ] `LayoutSettings.vue` in Appearance/Backup/Cloud-Sync splitten; `StatisticsPage` in drei Tab-Komponenten.
+- [X] Settings-UX (13.11.2026): „Datenverwaltung" und „Cloud-Sync" zu einer Section **„Daten & Sync"** zusammengeführt; Subheader „Synchronisation" und „Backup"; Backup-Zeile `Backup: [⬇] [⬆]` mit Icon-Buttons, Tooltips und Einspielen in Primary; Warnung im Tooltip + Bestätigungsdialog; verstecktes QFile statt Formularfeld.
+- [X] Backup-Frage aus dem Menü in die Entscheidungs-Queue verlagert: ein Häkchen „Vor dem Ersetzen ein lokales Backup anlegen"; die letzte Wahl wird als Default gemerkt (`backupAskBeforeReplace`). Der Menü-Toggle ist entfernt.
+- [X] `ButtonInfoDialog` um `mini`-Modus erweitert: 16-px-Icon, 32-px-Touchfläche, Tap öffnet Dialog (mobil Bottom-Sheet), Desktop-Hover-Tooltip; Default-Verhalten unverändert. Erster Einsatz: Info-Icon rechts neben „Synchronisation".
+- [X] Sync-Info-Dialog ausführlich: „Lokal & privat" (offline außer Online-Funktionen, keine Analytics/Werbe-Cookies, ohne Anmeldung kein Upload), „Synchronisation – optional" (Store-Liste per Hover/Tap-Tooltip, Online-Funktionen-Tooltip), „Alternative: Backup" (manuell, ohne Anmeldung/Cloud); Inline-Beschreibung entfernt.
+- [X] Konto/Anmeldung aus „Daten & Sync" in die obere Toolbar verlagert: „Profil" + „Anmelden/Konto" nebeneinander, Login/Logout im Konto-Dialog; Sync-Section zeigt nur noch „Nicht angemeldet – Sync ist optional" bzw. die Sync-Steuerung.
+- [ ] Settings-UX Rest: Cloud-Sync als Statuskopf + klare Primäraktion, „Was wird synchronisiert?" als sichtbare Sektion, Sicherheits-Einstellung bündeln, „Zuletzt gesichert" anzeigen, mobil stapeln.
 - [ ] `VideoPlayer`: DOM-ID per `useId()` statt fixem `youtube-player`.
 
 **Aufräumen/Tooling**
@@ -621,7 +627,7 @@ Auslöser: Auto-Sync hat nach einem Merge/Reload lokale Handydaten überschriebe
 - [X] Entscheidungs-Queue statt Einzeldialoge: alle offenen Bereiche werden in einem Lauf gesammelt und in EINEM Dialog entschieden; danach ein Hot-Reload der betroffenen Stores.
 - [X] Hot-Reload statt Seiten-Reload nach Pull/Merge/Server-Übernahme (`reloadRevisedStores`, inkl. Skilltree-`loadGeneration`); Full-Reload nur noch bei Reset/Fullbackup-Import.
 - [X] Fachliche Datenzähler je Store (`unit` + `countStoreEntries`): Skilltrees zählen Trees, Ernährung Tage+Rezepte, RLG Seiten – nicht mehr die Top-Level-Keys des Store-Objekts.
-- [X] Protokoll-Zeitstempel (Header-Q-Menü + Ergebnisdialog) und Delta-Badges: `Zählstand +1`/`unverändert`, `Bestand +N Trees`, „neu"-Marker + linker Farbbalken für den letzten Lauf; relativer Zeit-Tooltip.
+- [X] Protokoll-Zeitstempel (Header-Q-Menü + Ergebnisdialog) und Delta-Badges: `Zählstand +1`/`unverändert`, `Bestand +N Trees`, „neu"-Marker + linker Farbbalken für den letzten Lauf; relativer Zeit-Tooltip; Zeitstempel der im letzten Lauf geänderten Stores fett (mehrere Stores desselben Laufs gemeinsam).
 - [X] Account-Guard (`lastSyncedAccountId`): Konto-ID wird je Store gespeichert und bei jedem Push/Pull/Merge/„aktuell" gestempelt; bei Wechsel `accountChanged` → Auto-Sync stoppt, die Queue bietet „Serverstand dieses Kontos laden" oder bewusst „Lokale Daten hochladen".
 - [X] Backup-Import leert Sync-Basis, Revision und Konto-Zuordnung – ein Restore startet keinen falschen Dreier-Merge.
 - [X] Auth-Cache 30 s (memory-only, wird bei Auth-Events geleert, RLS bleibt Autorität).
@@ -663,6 +669,8 @@ Dateien:
 - src/components/layout/LayoutSettings.vue ("Nach Update suchen")
 - quasar.config.js (Precache-Diät)
 - public/_headers (Cloudflare)
+
+Fix 13.11.2026: „Nach Update suchen" ist jetzt ein kompakter Icon-Button links neben der Version in der Fußzeile (Tooltip, Lade-Spinner); die eigene Menüzeile entfällt.
 
 Verifikation (30.10.2026): ESLint 0, Build 0.
 Precache: 174 Dateien / 12,51 MB → 165 Dateien / 6,04 MB.

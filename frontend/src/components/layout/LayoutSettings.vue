@@ -9,20 +9,39 @@
     <q-menu v-model="settingsMenuOpen">
       <q-list style="min-width: 280px">
         <!-- ---------------------------------- -->
-        <!-- TOOLBAR: CHARAKTER-PROFIL          -->
+        <!-- TOOLBAR: PROFIL + KONTO             -->
         <!-- Bewusst keine Expansion-Section:   -->
-        <!-- eine dünne Zeile, ein Klick.       -->
+        <!-- zwei dünne Zeilen, je ein Klick.    -->
         <!-- ---------------------------------- -->
-        <q-btn
-          flat
-          no-caps
-          dense
-          align="left"
-          icon="mdi-account-circle-outline"
-          label="Profil"
-          class="layout-settings__profile-button toolbar-btn full-width"
-          @click="openCharacterProfile"
-        />
+        <div class="layout-settings__topbar">
+          <q-btn
+            flat
+            no-caps
+            dense
+            align="left"
+            icon="mdi-account-circle-outline"
+            label="Profil"
+            class="layout-settings__profile-button toolbar-btn"
+            @click="openCharacterProfile"
+          />
+
+          <q-btn
+            flat
+            no-caps
+            dense
+            align="left"
+            :icon="syncUserEmail
+              ? 'mdi-account-check-outline'
+              : 'mdi-login'"
+            :label="syncUserEmail ? 'Konto' : 'Anmelden'"
+            class="layout-settings__profile-button toolbar-btn"
+            @click="showAccountDialog = true"
+          >
+            <q-tooltip v-if="syncUserEmail">
+              Angemeldet als {{ syncUserEmail }}
+            </q-tooltip>
+          </q-btn>
+        </div>
 
         <q-separator/>
 
@@ -310,144 +329,192 @@
 
         <q-separator />
 
-        <!-- ------------------------ -->
-        <!-- SECTION: DATENVERWALTUNG -->
-        <!-- ------------------------ -->
-        <q-expansion-item
-          group="header-settings"
-          icon="mdi-database"
-          label="Datenverwaltung"
-          caption="Backup und Wiederherstellung"
-        >
-          <q-separator inset/>
-
-          <q-card-section class="q-gutter-sm">
-            <div class="text-caption text-grey-7">
-              Sichert alle registrierten HGC-Bereiche als eine Datei.
-            </div>
-
-            <q-btn
-              flat
-              no-caps
-              dense
-              align="left"
-              icon="download"
-              label="Vollständiges Backup herunterladen"
-              @click="handleFullBackupExport"
-            />
-
-            <q-file
-              v-model="fullBackupFile"
-              accept=".json,application/json"
-              dense
-              outlined
-              clearable
-              label="Vollständiges Backup einspielen"
-              :loading="fullBackupImporting"
-              @update:model-value="handleFullBackupImport"
-            />
-          </q-card-section>
-        </q-expansion-item>
-
-        <q-separator />
-
         <!-- ------------------ -->
-        <!-- SECTION: CLOUD-SYNC (V0.4) -->
+        <!-- SECTION: DATEN & SYNC -->
         <!-- ------------------ -->
         <q-expansion-item
           group="header-settings"
-          icon="mdi-cloud-sync-outline"
-          label="Cloud-Sync"
-          caption="Zwischen PC und Handy"
+          icon="mdi-database-sync"
+          label="Daten & Sync"
+          caption="Geräteabgleich & Backup"
           @show="refreshSyncStatus"
         >
           <q-separator inset/>
 
           <q-card-section class="q-gutter-xs">
-            <div class="text-caption text-grey-7">
-              Daten bleiben lokal im Browser.
-              <span
-                class="sync-data-term"
-                tabindex="0"
+            <div class="row items-center q-mb-xs">
+              <div class="text-overline text-grey-7 col">
+                Synchronisation
+              </div>
+
+              <ButtonInfoDialog
+                mini
+                title="Synchronisation"
+                tooltip="Was wird synchronisiert?"
+                aria-label="Was wird synchronisiert?"
               >
-                Cloud-Sync
-                <q-tooltip
-                  max-width="280px"
-                  anchor="bottom middle"
-                  self="top middle"
-                >
-                  <div class="text-caption text-weight-medium q-mb-xs">
-                    Synchronisiert:
+                <div class="q-gutter-md">
+                  <div>
+                    <div class="row items-center q-gutter-sm">
+                      <q-icon
+                        name="mdi-shield-lock-outline"
+                        size="20px"
+                        class="text-primary"
+                      />
+                      <div class="text-subtitle2">Lokal &amp; privat</div>
+                    </div>
+
+                    <div class="text-body2 q-mt-xs">
+                      Deine Daten liegen lokal im Browser.
+                    </div>
+
+                    <div class="text-body2">
+                      Die App funktioniert vollständig offline – außer
+                      <span
+                        class="sync-data-term"
+                        role="button"
+                        tabindex="0"
+                        @click="showOnlineFeaturesTooltip = !showOnlineFeaturesTooltip"
+                        @keydown.enter.prevent="showOnlineFeaturesTooltip = !showOnlineFeaturesTooltip"
+                        @keydown.space.prevent="showOnlineFeaturesTooltip = !showOnlineFeaturesTooltip"
+                      >
+                        Online-Funktionen
+                        <q-tooltip
+                          v-model="showOnlineFeaturesTooltip"
+                          max-width="280px"
+                        >
+                          <div class="text-caption text-weight-medium q-mb-xs">
+                            Online-Funktionen:
+                          </div>
+                          <div class="text-caption">• YouTube-Integration</div>
+                          <div class="text-caption">• Cloud-Sync</div>
+                          <div class="text-caption">• Freunde</div>
+                          <div class="text-caption">• Herausforderungen</div>
+                        </q-tooltip>
+                      </span>.
+                    </div>
+
+                    <div class="text-body2 q-mt-sm">
+                      Deine Daten sind vollständig privat. Ohne Anmeldung
+                      wird nichts hochgeladen. Es gibt keine versteckten
+                      Analytics, keine Werbe-Cookies und kein Profiling.
+                    </div>
+
+                    <div class="text-body2 text-weight-medium q-mt-xs">
+                      Wir respektieren Privatsphäre.
+                    </div>
                   </div>
-                  <div
-                    v-for="store in SYNC_STORES"
-                    :key="store.key"
-                    class="text-caption"
-                  >
-                    • {{ store.label }}
+
+                  <q-separator/>
+
+                  <div>
+                    <div class="row items-center q-gutter-sm">
+                      <q-icon
+                        name="mdi-cloud-sync-outline"
+                        size="20px"
+                        class="text-primary"
+                      />
+                      <div class="text-subtitle2">
+                        Synchronisation – optional
+                      </div>
+                    </div>
+
+                    <div class="text-body2 q-mt-xs">
+                      Wenn du PC und Handy automatisch abgleichen willst,
+                      melde dich an. Übertragen werden diese Bereiche:
+                      <span
+                        class="sync-data-term"
+                        role="button"
+                        tabindex="0"
+                        @click="showSyncStoresTooltip = !showSyncStoresTooltip"
+                        @keydown.enter.prevent="showSyncStoresTooltip = !showSyncStoresTooltip"
+                        @keydown.space.prevent="showSyncStoresTooltip = !showSyncStoresTooltip"
+                      >
+                        Synchronisation
+                        <q-tooltip
+                          v-model="showSyncStoresTooltip"
+                          max-width="280px"
+                        >
+                          <div class="text-caption text-weight-medium q-mb-xs">
+                            Synchronisiert:
+                          </div>
+                          <div
+                            v-for="store in SYNC_STORES"
+                            :key="store.key"
+                            class="text-caption"
+                          >
+                            • {{ store.label }}
+                          </div>
+                        </q-tooltip>
+                      </span>. Ohne Anmeldung bleibt alles lokal.
+                    </div>
                   </div>
-                </q-tooltip>
-              </span>
-              optional – nur nach Anmeldung.
+
+                  <q-separator/>
+
+                  <div>
+                    <div class="row items-center q-gutter-sm">
+                      <q-icon
+                        name="mdi-database"
+                        size="20px"
+                        class="text-primary"
+                      />
+                      <div class="text-subtitle2">Alternative: Backup</div>
+                    </div>
+
+                    <div class="text-body2 q-mt-xs">
+                      Du kannst Daten auch manuell zwischen Geräten
+                      übertragen:
+                      <b>
+                        Backup →
+                        <q-icon
+                          name="download"
+                          size="14px"
+                          class="vertical-middle q-mr-xs"
+                        />
+                        Sichern
+                      </b>
+                      auf Gerät A,
+                      <b>
+                        Backup →
+                        <q-icon
+                          name="upload"
+                          size="14px"
+                          class="vertical-middle q-mr-xs text-primary"
+                        />
+                        Einspielen
+                      </b>
+                      auf Gerät B. Das braucht keine Anmeldung und keine Cloud.
+                    </div>
+                  </div>
+
+                  <div class="text-caption text-grey-7">
+                    Sync ersetzt kein Backup. Beides ist sinnvoll.
+                  </div>
+                </div>
+              </ButtonInfoDialog>
             </div>
 
-            <!-- STATUS: NICHT ANGEMELDET -->
+            <!-- KONTO-STATUS -->
             <template v-if="!syncUserEmail">
-              <q-input
-                v-model="syncEmail"
-                dense
-                outlined
-                type="email"
-                label="E-Mail-Adresse (kein Postfach nötig)"
-                @keyup.enter="handleSyncLogin"
-              />
-
-              <q-input
-                v-model="syncPassword"
-                dense
-                outlined
-                type="password"
-                label="Passwort"
-                @keyup.enter="handleSyncLogin"
-              />
-
-              <q-btn
-                flat
-                no-caps
-                dense
-                align="left"
-                icon="mdi-login"
-                label="Anmelden"
-                :loading="syncBusy"
-                @click="handleSyncLogin"
-              />
-
-              <div class="text-caption text-grey-7">
-                Beim ersten Klick wird das Konto automatisch angelegt.
-                Ohne Anmeldung bleibt alles lokal.
-              </div>
-            </template>
-
-            <!-- STATUS: ANGEMELDET -->
-            <template v-else>
-              <!-- KONTO -->
               <div class="row items-center q-gutter-sm">
-                <div class="col ellipsis text-body2">
-                  Angemeldet als {{ syncUserEmail }}
+                <div class="col text-caption text-grey-7">
+                  Nicht angemeldet – Sync ist optional.
                 </div>
 
                 <q-btn
                   flat
                   no-caps
                   dense
-                  icon="mdi-logout"
-                  label="Abmelden"
-                  @click="handleSyncLogout"
+                  icon="mdi-login"
+                  label="Anmelden"
+                  @click="showAccountDialog = true"
                 />
               </div>
+            </template>
 
-              <q-separator inset/>
-
+            <!-- SYNC (nur angemeldet) -->
+            <template v-else>
               <!-- SYNC -->
               <div class="row items-center q-gutter-sm">
                 <q-toggle
@@ -529,6 +596,7 @@
                     </span>
                     <span
                       class="sync-log-time"
+                      :class="{'sync-log-time--latest': isLatestSyncEntry(entry)}"
                       :title="formatSyncRelative(entry.at)"
                     >
                       {{ formatSyncTimestamp(entry.at) }}
@@ -543,58 +611,203 @@
                   </div>
                 </div>
               </q-expansion-item>
-
-              <q-separator inset/>
-
-              <!-- KONFLIKT -->
-              <q-toggle
-                v-model="syncBackupAsk"
-                dense
-                class="q-mb-none"
-              >
-                Bei Datenkonflikt Backup anbieten
-                <q-tooltip>
-                  AN: eigener Backup-Dialog. AUS: Häkchen direkt im
-                  Ersetzen-Dialog.
-                </q-tooltip>
-              </q-toggle>
             </template>
+
+            <q-separator class="q-my-sm"/>
+
+            <div class="row items-center q-gutter-sm">
+              <span class="text-overline text-grey-7">Backup:</span>
+
+              <q-btn
+                flat
+                round
+                dense
+                size="sm"
+                icon="download"
+                aria-label="Backup sichern"
+                @click="handleFullBackupExport"
+              >
+                <q-tooltip>
+                  Backup sichern – alle Bereiche als Datei
+                </q-tooltip>
+              </q-btn>
+
+              <q-btn
+                unelevated
+                round
+                dense
+                size="sm"
+                color="primary"
+                icon="upload"
+                aria-label="Backup einspielen"
+                :loading="fullBackupImporting"
+                @click="openBackupFilePicker"
+              >
+                <q-tooltip max-width="260px">
+                  Backup einspielen – ersetzt alle lokalen Daten.
+                  Vorher wird automatisch eine Sicherung heruntergeladen.
+                </q-tooltip>
+              </q-btn>
+            </div>
+
+            <!-- Verstecktes Datei-Feld: wird vom „Einspielen“-Button
+                 geöffnet, damit die Aktion nicht wie ein Formularfeld
+                 aussieht. -->
+            <q-file
+              ref="fullBackupFileInput"
+              v-model="fullBackupFile"
+              class="hidden"
+              accept=".json,application/json"
+              @update:model-value="handleFullBackupImport"
+            />
           </q-card-section>
         </q-expansion-item>
 
-        <!-- UPDATE: manuelle PWA-Prüfung -->
-        <q-separator inset/>
-        <q-item
-          clickable
-          dense
-          class="layout-settings__option"
-          @click="handlePwaCheck"
-        >
-          <q-item-section avatar>
-            <q-icon name="system_update" size="xs" />
-          </q-item-section>
-
-          <q-item-section>
-            Nach Update suchen
-          </q-item-section>
-
-          <q-item-section side>
-            <q-spinner
-              v-if="pwaChecking"
-              size="xs"
-              color="primary"
-            />
-          </q-item-section>
-        </q-item>
+        <!-- UPDATE: manuelle PWA-Prüfung jetzt unten links neben der Version -->
       </q-list>
 
-      <!-- Versionszeile (x.x.x.x): Fuß, unten rechts, klein/grau -->
+      <!-- Fußzeile: Update-Prüfung links, Version rechts -->
       <q-separator/>
-      <div class="text-right text-caption text-grey-6 q-px-md q-py-xs">
-        {{ buildInfoLine }}
+      <div class="layout-settings__footer q-px-md q-py-xs">
+        <q-btn
+          flat
+          dense
+          round
+          size="sm"
+          icon="system_update"
+          aria-label="Nach Update suchen"
+          :loading="pwaChecking"
+          @click="handlePwaCheck"
+        >
+          <q-tooltip>Nach Update suchen</q-tooltip>
+        </q-btn>
+
+        <div class="text-caption text-grey-6 q-ml-auto">
+          {{ buildInfoLine }}
+        </div>
       </div>
     </q-menu>
   </q-btn>
+
+
+  <!-- ------------------------------- -->
+  <!-- DIALOG: KONTO / ANMELDUNG       -->
+  <!-- ------------------------------- -->
+  <q-dialog v-model="showAccountDialog">
+    <q-card style="min-width: 320px; max-width: 440px; width: 100%;">
+      <q-card-section class="row items-center q-gutter-sm">
+        <q-icon
+          :name="syncUserEmail
+            ? 'mdi-account-check-outline'
+            : 'mdi-login'"
+          size="22px"
+        />
+
+        <div class="text-h6">
+          {{ syncUserEmail ? 'Konto' : 'Anmelden' }}
+        </div>
+
+        <q-space/>
+
+        <q-btn
+          flat
+          round
+          dense
+          icon="close"
+          aria-label="Schließen"
+          v-close-popup
+        />
+      </q-card-section>
+
+      <q-separator/>
+
+      <q-card-section
+        v-if="!syncUserEmail"
+        class="q-gutter-sm"
+      >
+        <div class="text-caption text-grey-7">
+          Melde dich an, um PC und Handy zu synchronisieren.
+          Ohne Anmeldung bleibt alles lokal.
+        </div>
+
+        <q-input
+          v-model="syncEmail"
+          dense
+          outlined
+          type="email"
+          label="E-Mail-Adresse"
+          @keyup.enter="handleSyncLogin"
+        />
+
+        <q-input
+          v-model="syncPassword"
+          dense
+          outlined
+          type="password"
+          label="Passwort"
+          @keyup.enter="handleSyncLogin"
+        />
+
+        <div class="text-caption text-grey-7">
+          Beim ersten Klick wird das Konto automatisch angelegt.
+          Ein Postfach ist nicht nötig – die Adresse dient nur als
+          Konto-Name.
+        </div>
+      </q-card-section>
+
+      <q-card-section
+        v-else
+        class="q-gutter-sm"
+      >
+        <div class="text-body2">
+          Angemeldet als <b>{{ syncUserEmail }}</b>
+        </div>
+
+        <div class="text-caption text-grey-7">
+          Sync ist optional. Deine Daten bleiben lokal, bis du
+          synchronisierst.
+        </div>
+      </q-card-section>
+
+      <q-card-actions align="right">
+        <template v-if="!syncUserEmail">
+          <q-btn
+            flat
+            no-caps
+            label="Abbrechen"
+            v-close-popup
+          />
+
+          <q-btn
+            unelevated
+            no-caps
+            color="primary"
+            label="Anmelden / Konto anlegen"
+            :loading="syncBusy"
+            @click="handleSyncLogin"
+          />
+        </template>
+
+        <template v-else>
+          <q-btn
+            flat
+            no-caps
+            label="Schließen"
+            v-close-popup
+          />
+
+          <q-btn
+            outline
+            no-caps
+            color="negative"
+            label="Abmelden"
+            :disable="syncBusy"
+            @click="handleSyncLogout"
+          />
+        </template>
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
 
 
   <!-- ------------- -->
@@ -1036,7 +1249,12 @@
           dense
           label="Vor dem Ersetzen ein lokales Backup anlegen"
           :disable="decisionQueueBusy"
-        />
+        >
+          <q-tooltip max-width="260px">
+            Gilt für Server-Downloads in dieser Queue. Vorher wird eine
+            vollständige Backup-Datei erstellt.
+          </q-tooltip>
+        </q-checkbox>
       </q-card-section>
 
       <q-card-actions align="right">
@@ -1128,7 +1346,7 @@
                 {{ formatSyncRevision(entry.serverBefore) }}
                 → {{ formatSyncRevision(entry.revisionAfter) }}
                 <span
-                  class="text-grey-6"
+                  class="text-grey-6 text-weight-medium"
                   :title="formatSyncRelative(entry.at)"
                 >
                   · {{ formatSyncTimestamp(entry.at) }}
@@ -1218,6 +1436,7 @@ import {withSyncLock} from '@/services/sync/syncLock'
 import {syncActivity} from '@/services/sync/syncActivity'
 
 import ColorInputField from "@/components/general/ColorInputField.vue";
+import ButtonInfoDialog from '@/components/button/ButtonInfoDialog.vue'
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import {headerGradients, resolveHeaderGradient} from '@/data/headerGradients'
 import {headerModes} from '@/data/headerModes'
@@ -1243,6 +1462,7 @@ const skillTreeStore = useSkillTreeStore()
 const sourcesStore = useStoreSources()
 // for full backup (V0.2)
 const fullBackupFile = ref(null)
+const fullBackupFileInput = ref(null)
 const fullBackupImporting = ref(false)
 
 // for cloud sync (V0.4)
@@ -1293,6 +1513,9 @@ const syncAuto = ref(false)
 const syncAutoRunning = ref(false)       // stiller Lauf aktiv (Knopf-Ladezustand)
 const syncLogLine = ref('')              // Kurzzeile: letzter Lauf (Auto/Manuell)
 const syncLogRunAt = ref(0)              // Start des letzten Laufs (für "neu"-Marker)
+const showSyncStoresTooltip = ref(false) // Tooltip mit der Store-Liste im Info-Dialog
+const showOnlineFeaturesTooltip = ref(false) // Tooltip mit den Online-Funktionen
+const showAccountDialog = ref(false) // Konto/Anmeldung oben in der Toolbar
 
 // Sync-Ergebnisdialog (manueller Lauf): pro Store Server-/Lokal-Zählstand
 // vorher → nachher + Status. Wird live während des Laufs befüllt.
@@ -1382,6 +1605,53 @@ function isFreshSyncEntry(entry) {
   }
 
   return entry.at >= syncLogRunAt.value
+}
+
+/**
+ * Jüngster Protokoll-Zeitstempel (Fallback nach einem Reload, wenn
+ * der Start des letzten Laufs nicht mehr im Speicher steht).
+ *
+ * @returns {number|null}
+ */
+const latestSyncLogAt = computed(() => {
+  const times = syncLogEntries.value
+    .map(entry => entry.at)
+    .filter(at => typeof at === 'number' && at > 0)
+
+  return times.length ? Math.max(...times) : null
+})
+
+/**
+ * Zeitstempel des letzten Laufs. Während einer Sitzung ist das der
+ * Lauf-Start; nach einem Reload werden alle Einträge innerhalb eines
+ * kurzen Fensters um den jüngsten Zeitstempel gemeinsam markiert.
+ * So werden zwei Stores aus demselben Lauf beide hervorgehoben.
+ * Nur tatsächlich geänderte Stores werden fett – unveränderte
+ * behalten ihren grauen Zeitstempel.
+ *
+ * @param {Object} entry Protokoll-Eintrag
+ * @returns {boolean}
+ */
+function isLatestSyncEntry(entry) {
+  if (!entry?.at) {
+    return false
+  }
+
+  if (
+    !['up', 'down', 'both', 'attention', 'error'].includes(entry.action)
+  ) {
+    return false
+  }
+
+  if (syncLogRunAt.value > 0) {
+    return entry.at >= syncLogRunAt.value
+  }
+
+  if (latestSyncLogAt.value === null) {
+    return false
+  }
+
+  return Math.abs(entry.at - latestSyncLogAt.value) <= 5000
 }
 
 function createSyncResultEntries() {
@@ -1592,7 +1862,7 @@ function openDecisionQueue(items) {
     status: 'open',
     message: ''
   }))
-  queueBackupWanted.value = syncBackupAsk.value || inlineBackupWanted.value
+  queueBackupWanted.value = syncBackupAsk.value
   showDecisionQueueDialog.value = true
 }
 
@@ -2008,6 +2278,15 @@ async function reset(resetSettings = false, resetPage = false) {
 
 // region FUNCTIONS - FULL BACKUP (V0.2)
 
+/**
+ * Öffnet den Datei-Dialog für das Einspielen eines Backups.
+ * Der sichtbare Button bleibt kompakt; das eigentliche QFile ist
+ * versteckt und übernimmt Auswahl + Validierung.
+ */
+function openBackupFilePicker() {
+  fullBackupFileInput.value?.pickFiles()
+}
+
 async function handleFullBackupExport() {
   try {
     const { backup } = await downloadFullBackup()
@@ -2356,6 +2635,8 @@ async function handleSyncLogin() {
 
     await refreshSyncStatus()
 
+    showAccountDialog.value = false
+
     Notify.create({
       type: 'positive',
       message: 'Angemeldet',
@@ -2381,6 +2662,8 @@ async function handleSyncLogout() {
 
   await signOut()
   await refreshSyncStatus()
+
+  showAccountDialog.value = false
 
   Notify.create({
     type: 'info',
@@ -3383,13 +3666,20 @@ async function loadSyncSettings() {
 
 watch(syncBackupAsk, async () => {
   // WICHTIG: andere Felder derselben Einstellungsdatei erhalten
-  // (z.B. autoSync) – sonst würde ein Schalter den anderen löschen.
+  // (z.B. autoSync) - sonst würde ein Schalter den anderen löschen.
   const existing = await storageService.load(STORAGE_KEYS.syncSettings)
 
   storageService.save(STORAGE_KEYS.syncSettings, {
     ...(existing ?? {}),
     backupAskBeforeReplace: syncBackupAsk.value
   })
+})
+
+// Die Backup-Wahl in der Entscheidungs-Queue ist die einzige sichtbare
+// Stelle dafür. Sie aktualisiert die gemerkte Voreinstellung, damit
+// der nächste Sync-Dialog dieselbe Wahl vorauswählt.
+watch(queueBackupWanted, (value) => {
+  syncBackupAsk.value = value
 })
 
 // Auto-Sync-Schalter (V0.5+): der Service übernimmt das Speichern
@@ -3435,10 +3725,33 @@ onUnmounted(() => {
 }
 
 /* Dünne Toolbar-Zeile über "Layout & Erscheinungsbild" */
+.layout-settings__topbar {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px;
+}
+
 .layout-settings__profile-button {
   min-height: 40px;
   padding: 0 16px;
   font-weight: 500;
+}
+
+.layout-settings__topbar .layout-settings__profile-button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+/* Fußzeile im Settings-Menü: Update-Prüfung links, Version rechts */
+.layout-settings__footer {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+}
+
+.layout-settings__footer .q-btn {
+  margin-left: -8px;
 }
 
 /* V0.7: Sync-Protokoll – eine kompakte Zeile je Bereich */
@@ -3486,12 +3799,21 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-/* Tooltip-Trigger im Cloud-Sync-Text */
+/* Datum/Uhrzeit des letzten Laufs: nur fett, normale Textfarbe.
+   Bei zwei Stores aus demselben Lauf sind beide Zeitstempel fett. */
+.sync-log-time--latest {
+  color: inherit;
+  font-weight: 700;
+}
+
+/* Tooltip-Trigger im Sync-Info-Dialog (Store-Liste) */
 .sync-data-term {
   text-decoration: underline dotted;
   text-underline-offset: 2px;
   cursor: help;
+  font-weight: 500;
 }
+
 
 .layout-settings__option {
   min-height: 28px;
