@@ -17,8 +17,6 @@ const DB_VERSION = 1
 const STORE_NAME = 'identities'
 const ECDH_CURVE = 'P-256'
 const ALGORITHM = 'ECDH-P256-AES-GCM'
-const HKDF_SALT = 'hgc-chat-v1'
-const HKDF_INFO = 'chat-message-aes-gcm'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -190,28 +188,15 @@ async function importFriendPublicKey(publicKeyTextValue) {
 export async function deriveChatKey(identity, friendPublicKeyText) {
   const friendPublicKey = await importFriendPublicKey(friendPublicKeyText)
 
-  const sharedBits = await crypto.subtle.deriveBits(
+  /*
+   * Demo-Vereinfachung: ECDH-Schlüssel direkt als AES-GCM-Key nutzen.
+   * Das passt zu den bereits gespeicherten Private-Key-Usages
+   * (deriveKey). Eine HKDF-Stufe kann später ergänzt werden, benötigt
+   * dann aber eine Key-Rotation bzw. Migration.
+   */
+  return crypto.subtle.deriveKey(
     {name: 'ECDH', public: friendPublicKey},
     identity.privateKey,
-    256
-  )
-
-  const hkdfKey = await crypto.subtle.importKey(
-    'raw',
-    sharedBits,
-    'HKDF',
-    false,
-    ['deriveKey']
-  )
-
-  return crypto.subtle.deriveKey(
-    {
-      name: 'HKDF',
-      hash: 'SHA-256',
-      salt: encoder.encode(HKDF_SALT),
-      info: encoder.encode(HKDF_INFO)
-    },
-    hkdfKey,
     {name: 'AES-GCM', length: 256},
     false,
     ['encrypt', 'decrypt']

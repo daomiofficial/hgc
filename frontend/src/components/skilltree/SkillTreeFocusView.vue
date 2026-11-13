@@ -28,7 +28,7 @@
       >
         <div class="skill-tree-focus__head">
           <q-select
-            :model-value="treeId"
+            :model-value="selectionKeyForSlot(index)"
             :options="optionsFor(index)"
             class="skill-tree-focus__select"
             dense
@@ -38,7 +38,36 @@
             options-dense
             :aria-label="`Skilltree für Spalte ${index + 1}`"
             @update:model-value="setSlot(index, $event)"
-          />
+          >
+            <template #option="scope">
+              <q-item v-bind="scope.itemProps">
+                <q-item-section
+                  v-if="scope.opt.scope"
+                  avatar
+                >
+                  <q-icon
+                    name="mdi-subdirectory-arrow-right"
+                    size="18px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label
+                    :class="{'skill-tree-focus__option--scope': scope.opt.scope}"
+                  >
+                    {{ scope.opt.label }}
+                  </q-item-label>
+
+                  <q-item-label
+                    v-if="scope.opt.treeTitle"
+                    caption
+                  >
+                    {{ scope.opt.treeTitle }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-select>
 
           <q-btn
             class="toolbar-btn skill-tree-focus__jump"
@@ -55,7 +84,10 @@
         </div>
 
         <div class="skill-tree-focus__flow">
-          <SkillTreeMiniView :tree-id="treeId" />
+          <SkillTreeMiniView
+            :tree-id="treeId"
+            :scope-root-id="slotScopeRootIds[index]"
+          />
         </div>
       </q-card>
     </div>
@@ -67,7 +99,7 @@ import {computed, onMounted, ref} from 'vue'
 import {useRouter} from 'vue-router'
 
 import SkillTreeMiniView from '@/components/skilltree/SkillTreeMiniView.vue'
-import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {buildSkillTreeCatalog, seedSkillTrees} from '@/data/skilltree/catalog'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 
@@ -76,6 +108,7 @@ const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
 
 const slotIds = ref(['', '', ''])
+const slotScopeRootIds = ref([null, null, null])
 
 const allTrees = computed(() => buildSkillTreeCatalog({
   customSkillTrees: skillTreeSettingsStore.customSkillTrees ?? {},
@@ -87,31 +120,150 @@ const hiddenTreeIds = computed(
   () => skillTreeSettingsStore.hiddenSkillTrees ?? []
 )
 
+function getTreeNodes(treeId) {
+  const savedTree = skillTreeStore.getSkillTree(treeId)
+
+  if (savedTree?.nodes?.length) {
+    return savedTree.nodes
+  }
+
+  return seedSkillTrees[treeId]?.skills ?? []
+}
+
+// q-select-Werte sind Strings; darin stecken Tree-ID und optionaler Scope.
+function selectionKey(treeId, scopeRootId = null) {
+  return JSON.stringify({t: treeId, s: scopeRootId || null})
+}
+
+function parseSelectionKey(value) {
+  if (typeof value !== 'string' || !value) {
+    return {treeId: '', scopeRootId: null}
+  }
+
+  try {
+    const parsed = JSON.parse(value)
+
+    if (parsed && typeof parsed === 'object') {
+      return {
+        treeId: String(parsed.t ?? ''),
+        scopeRootId: parsed.s || null
+      }
+    }
+  } catch {
+    // Alte Werte waren reine Tree-IDs.
+  }
+
+  return {treeId: value, scopeRootId: null}
+}
+
+function isScopeRoot(treeId, scopeRootId) {
+  if (!treeId || !scopeRootId) {
+    return false
+  }
+
+  return getTreeNodes(treeId).some(node =>
+    node.id === scopeRootId &&
+    node.type === 'header' &&
+    node.data?.scopeRoot === true
+  )
+}
+
+const treeEntries = computed(() => {
+  const entries = []
+
+  for (const [treeId, tree] of Object.entries(allTrees.value)) {
+    entries.push({
+      key: selectionKey(treeId),
+      treeId,
+      scopeRootId: null,
+      label: tree.title,
+      treeTitle: '',
+      scope: false
+    })
+
+    const headers = getTreeNodes(treeId).filter(node =>
+      node.type === 'header' &&
+      node.data?.scopeRoot === true
+    )
+
+    for (const header of headers) {
+      const scopeTitle = String(header.data?.title || 'Teil-Tree')
+        .replace(/\s+/g, ' ')
+        .trim()
+
+      entries.push({
+        key: selectionKey(treeId, header.id),
+        treeId,
+        scopeRootId: header.id,
+        label: `${tree.title} › ${scopeTitle}`,
+        treeTitle: '',
+        scope: true
+      })
+    }
+  }
+
+  return entries
+})
+
+function selectionKeyForSlot(index) {
+  return selectionKey(
+    slotIds.value[index],
+    slotScopeRootIds.value[index]
+  )
+}
+
 function optionsFor(index) {
   const hidden = new Set(hiddenTreeIds.value)
-  const selected = slotIds.value[index]
+  const selectedTreeId = slotIds.value[index]
 
-  return Object.entries(allTrees.value)
-    .filter(([id]) => !hidden.has(id) || id === selected)
-    .map(([id, tree]) => ({
-      label: tree.title,
-      value: id
+  return treeEntries.value
+    .filter(entry =>
+      !hidden.has(entry.treeId) ||
+      entry.treeId === selectedTreeId
+    )
+    .map(entry => ({
+      label: entry.label,
+      value: entry.key,
+      treeTitle: entry.scope ? entry.treeTitle : '',
+      scope: entry.scope
     }))
 }
 
 function persistSlots() {
   skillTreeSettingsStore.focusViewTreeIds = [...slotIds.value]
+  skillTreeSettingsStore.focusViewScopeRoots = [...slotScopeRootIds.value]
   skillTreeSettingsStore.saveStore()
 }
 
-function setSlot(index, treeId) {
-  if (!treeId || slotIds.value[index] === treeId) {
+function setSlot(index, key) {
+  const selection = parseSelectionKey(key)
+
+  if (!selection.treeId) {
     return
   }
 
-  const next = [...slotIds.value]
-  next[index] = treeId
-  slotIds.value = next
+  const scopeRootId = isScopeRoot(
+    selection.treeId,
+    selection.scopeRootId
+  )
+    ? selection.scopeRootId
+    : null
+
+  if (
+    slotIds.value[index] === selection.treeId &&
+    slotScopeRootIds.value[index] === scopeRootId
+  ) {
+    return
+  }
+
+  const nextIds = [...slotIds.value]
+  const nextScopes = [...slotScopeRootIds.value]
+
+  nextIds[index] = selection.treeId
+  nextScopes[index] = scopeRootId
+
+  slotIds.value = nextIds
+  slotScopeRootIds.value = nextScopes
   persistSlots()
 }
 
@@ -141,6 +293,7 @@ function initSlots() {
   }
 
   const stored = skillTreeSettingsStore.focusViewTreeIds ?? []
+  const storedScopes = skillTreeSettingsStore.focusViewScopeRoots ?? []
   const next = [0, 1, 2].map(index => {
     const storedId = stored[index]
 
@@ -150,10 +303,23 @@ function initSlots() {
 
     return preferred[index] ?? ''
   })
+  const nextScopes = next.map((treeId, index) => {
+    const scopeRootId = storedScopes[index]
+
+    return isScopeRoot(treeId, scopeRootId) ? scopeRootId : null
+  })
 
   slotIds.value = next
+  slotScopeRootIds.value = nextScopes
 
-  if (next.some((id, index) => id !== stored[index])) {
+  const treesChanged = next.some(
+    (id, index) => id !== stored[index]
+  )
+  const scopesChanged = nextScopes.some(
+    (id, index) => id !== (storedScopes[index] ?? null)
+  )
+
+  if (treesChanged || scopesChanged) {
     persistSlots()
   }
 }
@@ -300,6 +466,10 @@ onMounted(async () => {
   line-height: 1.2;
 
   align-items: center;
+}
+
+.skill-tree-focus__option--scope {
+  font-weight: 500;
 }
 
 .skill-tree-focus__jump {

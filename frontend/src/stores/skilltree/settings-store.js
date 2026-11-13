@@ -73,6 +73,8 @@ export const useSkillTreeSettingsStore = defineStore(
       skillSelectionMode: false,
       // Drei gewählte Trees für die Fokus-Ansicht (3-Spalten-Vergleich).
       focusViewTreeIds: [],
+      // Optionale Header-Scopes pro Slot (parallel zu focusViewTreeIds).
+      focusViewScopeRoots: [],
       // Mastery-Anzeige: 'bar' = aktueller 0-1000-Balken,
       // 'levels' = XP-Stufen 1-5 (5 = gemeistert).
       masteryDisplayMode: 'bar',
@@ -110,6 +112,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const skillUnlockAnimation = ref(defaults.skillUnlockAnimation)
     const skillSelectionMode = ref(defaults.skillSelectionMode)
     const focusViewTreeIds = ref([...defaults.focusViewTreeIds])
+    const focusViewScopeRoots = ref([...defaults.focusViewScopeRoots])
     const masteryDisplayMode = ref(defaults.masteryDisplayMode)
     const skillLayoutPreset = ref(defaults.skillLayoutPreset)
     const subtreeViewState = ref({...defaults.subtreeViewState})
@@ -235,6 +238,12 @@ export const useSkillTreeSettingsStore = defineStore(
         )].slice(0, 3)
         : [...defaults.focusViewTreeIds]
 
+      focusViewScopeRoots.value = Array.isArray(saved.focusViewScopeRoots)
+        ? saved.focusViewScopeRoots.slice(0, 3).map(
+          id => (typeof id === 'string' && id ? id : null)
+        )
+        : [...defaults.focusViewScopeRoots]
+
       masteryDisplayMode.value =
         ['bar', 'levels'].includes(saved.masteryDisplayMode)
           ? saved.masteryDisplayMode
@@ -276,6 +285,7 @@ export const useSkillTreeSettingsStore = defineStore(
           skillLayoutPreset: skillLayoutPreset.value,
           skillSelectionMode: skillSelectionMode.value,
           focusViewTreeIds: focusViewTreeIds.value,
+          focusViewScopeRoots: focusViewScopeRoots.value,
           masteryDisplayMode: masteryDisplayMode.value,
           subtreeViewState: subtreeViewState.value
         }
@@ -308,6 +318,7 @@ export const useSkillTreeSettingsStore = defineStore(
       skillLayoutPreset.value = defaults.skillLayoutPreset
       skillSelectionMode.value = defaults.skillSelectionMode
       focusViewTreeIds.value = [...defaults.focusViewTreeIds]
+      focusViewScopeRoots.value = [...defaults.focusViewScopeRoots]
       masteryDisplayMode.value = defaults.masteryDisplayMode
       subtreeViewState.value = {...defaults.subtreeViewState}
 
@@ -353,6 +364,7 @@ export const useSkillTreeSettingsStore = defineStore(
       skillLayoutPreset,
       skillSelectionMode,
       focusViewTreeIds,
+      focusViewScopeRoots,
       masteryDisplayMode,
       subtreeViewState,
 

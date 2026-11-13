@@ -53,6 +53,12 @@ const props = defineProps({
   treeId: {
     type: String,
     default: ''
+  },
+
+  // Optionaler Header-Scope: nur dieser Teil des Trees wird gezeigt.
+  scopeRootId: {
+    type: String,
+    default: ''
   }
 })
 
@@ -116,7 +122,7 @@ function centerTree() {
 }
 
 watch(
-  () => props.treeId,
+  [() => props.treeId, () => props.scopeRootId],
   () => centerTree(),
   {flush: 'post'}
 )
@@ -159,16 +165,6 @@ const rawNodes = computed(() => {
   }))
 })
 
-const flowNodes = computed(() =>
-  rawNodes.value
-    .filter(node => SUPPORTED_NODE_TYPES.has(node.type ?? 'skill'))
-    .map(node => ({
-      ...node,
-      type: node.type ?? 'skill',
-      data: {...node.data}
-    }))
-)
-
 const rawEdges = computed(() => {
   if (savedTree.value?.nodes?.length) {
     return savedTree.value.edges ?? []
@@ -181,6 +177,69 @@ const rawEdges = computed(() => {
     data: {type: connection.type}
   }))
 })
+
+// Header-Scope: Root + Nachfahren über starke Kanten; `related` nur,
+// wenn ein Node keine stärkere ausgehende Kante hat (wie Subtree-Drag).
+const scopeNodeIds = computed(() => {
+  if (!props.scopeRootId) {
+    return null
+  }
+
+  const nodeIds = new Set(rawNodes.value.map(node => node.id))
+
+  if (!nodeIds.has(props.scopeRootId)) {
+    return null
+  }
+
+  const outgoing = new Map()
+
+  for (const edge of rawEdges.value) {
+    if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) {
+      continue
+    }
+
+    if (!outgoing.has(edge.source)) {
+      outgoing.set(edge.source, [])
+    }
+
+    outgoing.get(edge.source).push({
+      id: edge.target,
+      type: edge.data?.type ?? 'related'
+    })
+  }
+
+  const visited = new Set([props.scopeRootId])
+  const queue = [props.scopeRootId]
+
+  while (queue.length > 0) {
+    const nodeId = queue.shift()
+    const links = outgoing.get(nodeId) ?? []
+    const strongLinks = links.filter(link => link.type !== 'related')
+    const chosenLinks = strongLinks.length > 0 ? strongLinks : links
+
+    for (const link of chosenLinks) {
+      if (visited.has(link.id)) {
+        continue
+      }
+
+      visited.add(link.id)
+      queue.push(link.id)
+    }
+  }
+
+  return visited
+})
+
+const flowNodes = computed(() =>
+  rawNodes.value
+    .filter(node => SUPPORTED_NODE_TYPES.has(node.type ?? 'skill'))
+    .filter(node => !scopeNodeIds.value || scopeNodeIds.value.has(node.id))
+    .map(node => ({
+      ...node,
+      type: node.type ?? 'skill',
+      data: {...node.data}
+    }))
+)
 
 const EDGE_RARITY_COLORS = {
   common: '#d1d5db',

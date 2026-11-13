@@ -7,7 +7,10 @@
   >
     <q-card
       class="chat-window"
-      :class="`chat-window--${design}`"
+      :class="[
+        `chat-window--${design}`,
+        {'chat-window--transparent': backgroundTransparent}
+      ]"
       :style="designStyles"
     >
       <!-- SECTION: Header -->
@@ -81,6 +84,25 @@
               <q-item-label caption class="q-px-sm q-pb-sm">
                 E2E-Demo · Schlüssel nur in diesem Browser · Verlauf 30 Tage
               </q-item-label>
+
+              <q-separator spaced />
+
+              <q-item tag="label" class="chat-settings__toggle">
+                <q-item-section>
+                  <q-item-label>Background transparency</q-item-label>
+                  <q-item-label caption>
+                    Sterne scheinen im Overlay-Modus durch
+                  </q-item-label>
+                </q-item-section>
+
+                <q-item-section side>
+                  <q-toggle
+                    v-model="backgroundTransparent"
+                    dense
+                    color="primary"
+                  />
+                </q-item-section>
+              </q-item>
             </q-list>
           </q-menu>
         </q-btn>
@@ -388,6 +410,17 @@ const customFriendColor = computed({
   ),
   set: value => {
     storeConfig.settings.chatBubbleFriendColor = value
+  }
+})
+
+/**
+ * Default ist transparent; nur ein explizites false schaltet auf die
+ * solide Fläche. So bleibt der Altbestand (Feld fehlt) beim neuen Look.
+ */
+const backgroundTransparent = computed({
+  get: () => storeConfig.settings.chatBackgroundTransparent !== false,
+  set: value => {
+    storeConfig.settings.chatBackgroundTransparent = value === true
   }
 })
 
@@ -716,6 +749,22 @@ async function sendMessage() {
 .chat-window {
   display: flex;
   flex-direction: column;
+  transition: background-color 160ms ease;
+}
+
+/*
+ * Halbtransparenter Modus (Default): dieselbe Grundfläche wie die
+ * Wrapper, aber mit Alpha. Die Background-Stars liegen im Overlay-Modus
+ * bei z-index 1 und damit unter dem Dialog – ohne Alpha bliebe die
+ * Fläche solide und würde sie verdecken. Bewusst ohne backdrop-filter,
+ * damit die Sterne scharf bleiben.
+ */
+.chat-window.chat-window--transparent {
+  background: color-mix(in srgb, var(--q-dark) 72%, transparent);
+}
+
+body.body--light .chat-window.chat-window--transparent {
+  background: color-mix(in srgb, #fff 78%, transparent);
 }
 
 .chat-window__header {
@@ -982,9 +1031,17 @@ async function sendMessage() {
 
 .chat-window__input .q-field__control {
   min-height: 38px;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: 12px;
   background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+/*
+ * Quasar setzt für borderless+dense `padding-left/right: 0` mit höherer
+ * Spezifität. Ohne diese Regel klebt der Platzhalter am linken Rand.
+ */
+.chat-window__input.q-field--borderless.q-field--dense .q-field__control {
+  padding: 4px 12px;
 }
 
 .chat-window__input .q-field__native,
@@ -1005,5 +1062,15 @@ async function sendMessage() {
 .chat-window__send {
   flex: 0 0 auto;
   margin-bottom: 2px;
+}
+
+/* Button bleibt 40px, nur das Papierflieger-Icon wird kleiner. */
+.chat-window__send .q-icon {
+  font-size: 18px;
+}
+
+.chat-settings__toggle .q-item__label--caption {
+  line-height: 1.3;
+  white-space: normal;
 }
 </style>

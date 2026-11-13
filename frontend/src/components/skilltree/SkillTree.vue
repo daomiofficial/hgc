@@ -1861,6 +1861,10 @@
             class="skill-detail-panel__description"
           >
             Abschnitts-Header. Keine Werte, keine Inhalte – nur ein Titel.
+            <template v-if="selectedNode.data.scopeRoot">
+              <br>
+              Wird im 3-Panel-View als eigener Teil-Tree angeboten.
+            </template>
           </div>
 
           <!-- EDIT MODE -->
@@ -1893,6 +1897,19 @@
               label="Mehrzeilig"
               @update:model-value="updateSkill('multiline', $event)"
             />
+
+            <q-toggle
+              dense
+              size="sm"
+              class="skill-detail-panel__scope-toggle"
+              :model-value="Boolean(selectedNode.data.scopeRoot)"
+              label="Als Teil-Tree anbieten"
+              @update:model-value="updateSkill('scopeRoot', $event)"
+            />
+
+            <div class="skill-detail-panel__hint">
+              Erscheint im 3-Panel-View als eigener Eintrag unter diesem Tree.
+            </div>
           </div>
 
         </template>
@@ -7585,6 +7602,7 @@ function addHeaderNode() {
       description: '',
       state: 'available',
       multiline: false,
+      scopeRoot: false,
       content: []
     }
   }
@@ -7759,6 +7777,7 @@ function replaceNodeType(nodeId) {
       id: source.id,
       title,
       state: 'available',
+      scopeRoot: false,
       content: []
     }
 
@@ -11142,6 +11161,12 @@ body.body--dark .skill-detail-panel__state-chip {
 }
 
 .skill-detail-panel__multiline-checkbox {
+  margin-top: 4px;
+
+  font-size: 12px;
+}
+
+.skill-detail-panel__scope-toggle {
   margin-top: 4px;
 
   font-size: 12px;

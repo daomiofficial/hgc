@@ -53,6 +53,10 @@ export const useStoreConfig = defineStore(
       chatBubbleDesign: DEFAULT_CHAT_BUBBLE_DESIGN,
       chatBubbleOwnColor: getCssVar('primary'),
       chatBubbleFriendColor: DEFAULT_CHAT_BUBBLE_FRIEND_COLOR,
+
+      // Chatfenster halbtransparent, damit die Sterne im Overlay-Modus
+      // durchscheinen. false = solide Fläche wie zuvor.
+      chatBackgroundTransparent: true,
     }
 
     const settings = reactive({...defaults})
@@ -110,6 +114,10 @@ export const useStoreConfig = defineStore(
         !settings.chatBubbleFriendColor
       ) {
         settings.chatBubbleFriendColor = DEFAULT_CHAT_BUBBLE_FRIEND_COLOR
+      }
+
+      if (typeof settings.chatBackgroundTransparent !== 'boolean') {
+        settings.chatBackgroundTransparent = true
       }
 
       delete settings.revealLayoutHeader

@@ -34,6 +34,15 @@ const MESSAGE_PAGE_SIZE = 20
 const MESSAGE_HISTORY_LIMIT = 100
 const MAX_MESSAGE_LENGTH = 2000
 
+/*
+ * Fortlaufender Suffix für Realtime-Topics. `supabase.channel(topic)`
+ * liefert bei gleichem Topic eine bereits abonnierte Instanz zurück;
+ * ein weiteres `.on()` nach `.subscribe()` wirft dann
+ * "cannot add postgres_changes callbacks ... after subscribe()".
+ * Eindeutige Topics umgehen den Channel-Cache zuverlässig.
+ */
+let channelSequence = 0
+
 export function useFriendChat() {
   const messages = ref([])
   const loading = ref(false)
@@ -234,12 +243,21 @@ export function useFriendChat() {
   }
 
   function subscribeToMessages() {
-    if (!conversationId) {
+    if (!conversationId || !session?.userId) {
       return
     }
 
+    channelSequence += 1
+
+    const topic = [
+      'hgc-chat',
+      conversationId,
+      session.userId,
+      channelSequence
+    ].join(':')
+
     channel = supabase
-      .channel(`hgc-chat:${conversationId}:${session.userId}`)
+      .channel(topic)
       .on(
         'postgres_changes',
         {

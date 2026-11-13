@@ -103,6 +103,20 @@ notifications (timer module)
 - [ ] Profilbilder: `profiles.avatar_path` + Supabase Storage (Bucket + RLS) oder komprimiertes Thumbnail; Anzeige in Freunden, Challenges, Profil; Fallback Initialen.
 - [ ] Profilfarben/Avatare erst nach den offenen SQL-Migrationen 03/04 und dem Zwei-Geräte-Test angehen.
 
+## Skilltree-Modularisierung / Teil-Trees (13.11.2026)
+
+> v1 umgesetzt: Header mit `data.scopeRoot` werden im 3-Panel-View als `Tree › Header` angeboten; der Scope folgt starken Kanten (prerequisite/recommended/possibility, `related` nur ohne stärkere Kante).
+
+- [x] **v1:** Virtuelle Header-Scopes, view-only, keine Datenmigration.
+- [ ] **v2:** Gespeicherte Views/Scopes (`skillTreeScopes`), Verwaltung, Export/Share.
+- [ ] **v3:** Header-Bereich als eigenen Tree/Sub-Tree auslagern (Move/Copy, Grenzkanten-Vorschau, Parent-Stub).
+- [ ] **v4:** Gruppen/Tags als First-Class-Modell; Nodes in mehreren Gruppen, Cross-Group-Kanten normal.
+- [ ] **v5:** Echte Cross-Tree-Edges (Single-Canvas mit Namespace-IDs oder Ports/Interfaces).
+- [ ] Scope-Grenzkanten: ausblenden vs. Grenz-Stub vs. Nachbar-Nodes einbeziehen.
+- [ ] Scopes für alle Trees vs. nur opt-in (Custom Trees / markierte Header).
+- [ ] Scope-Titel: Header-Titel vs. eigenes `scopeTitle` (falls Header mehrzeilig/technisch sind).
+- [ ] Scope-Verwaltung im normalen Skilltree (Breadcrumb/Ansicht-Wechsler), nicht nur im 3-Panel-View.
+
 ## Architektur-Review Frontend (06.11.2026)
 > Analyse ohne Codeänderung. Reihenfolge = Aufwand/Nutzen.
 
