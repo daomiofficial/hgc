@@ -129,12 +129,15 @@
           class="q-mt-sm"
         />
 
-        <div class="row justify-between text-caption text-grey-7 q-mt-xs">
-          <span>
-            {{ participantOne.name }}: {{ formatScore(scoreOne) }}
-          </span>
-          <span>
-            {{ participantTwo.name }}: {{ formatScore(scoreTwo) }}
+        <div
+          class="text-caption text-grey-7 q-mt-xs"
+          :class="isMulti ? 'column q-gutter-y-xs' : 'row justify-between'"
+        >
+          <span
+            v-for="entry in scores"
+            :key="`team-score-${entry.participant.id}`"
+          >
+            {{ entry.participant.name }}: {{ formatScore(entry.score) }}
           </span>
         </div>
       </template>
@@ -178,69 +181,112 @@
 
       <!-- Versus -->
       <template v-else>
-        <div class="row items-end q-col-gutter-sm">
-          <div class="col-5 text-right">
-            <div class="text-subtitle2 text-weight-medium ellipsis">
-              {{ participantOne.name }}
+        <template v-if="usesVersusList">
+          <div class="q-gutter-y-sm">
+            <div
+              v-for="entry in scores"
+              :key="entry.participant.id"
+            >
+              <div class="row items-center justify-between">
+                <div class="row items-center q-gutter-xs">
+                  <q-icon
+                    v-if="isLeader(entry)"
+                    name="emoji_events"
+                    color="warning"
+                    size="sm"
+                  />
+
+                  <span class="text-subtitle2 text-weight-medium ellipsis">
+                    {{ entry.participant.name }}
+                  </span>
+                </div>
+
+                <span
+                  class="text-h6"
+                  :class="`text-${entry.participant.color}`"
+                >
+                  {{ formatScore(entry.score) }}
+                </span>
+              </div>
+
+              <q-linear-progress
+                v-if="hasTarget"
+                :value="targetProgress(entry.score) / 100"
+                :color="entry.participant.color"
+                track-color="grey-3"
+                rounded
+                size="10px"
+                class="q-mt-xs"
+              />
             </div>
-            <div class="text-h5 text-positive">
-              {{ formatScore(scoreOne) }}
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="row items-end q-col-gutter-sm">
+            <div class="col-5 text-right">
+              <div class="text-subtitle2 text-weight-medium ellipsis">
+                {{ participantOne.name }}
+              </div>
+              <div class="text-h5 text-positive">
+                {{ formatScore(scoreOne) }}
+              </div>
+            </div>
+
+            <div class="col-2 text-center text-caption text-grey-7 q-pb-sm">
+              {{ $t('ChallengesPage.challenge.vs') }}
+            </div>
+
+            <div class="col-5 text-left">
+              <div class="text-subtitle2 text-weight-medium ellipsis">
+                {{ participantTwo.name }}
+              </div>
+              <div class="text-h5 text-negative">
+                {{ formatScore(scoreTwo) }}
+              </div>
             </div>
           </div>
 
-          <div class="col-2 text-center text-caption text-grey-7 q-pb-sm">
-            {{ $t('ChallengesPage.challenge.vs') }}
+          <!-- Ziel-Fortschritt pro Person -->
+          <div v-if="hasTarget" class="q-mt-md q-gutter-y-sm">
+            <div
+              v-for="entry in scores"
+              :key="entry.participant.id"
+            >
+              <div class="row justify-between text-caption text-grey-7">
+                <span>{{ entry.participant.name }}</span>
+                <span>
+                  {{ formatScore(entry.score) }} / {{ targetText }}
+                </span>
+              </div>
+
+              <q-linear-progress
+                :value="targetProgress(entry.score) / 100"
+                :color="entry.participant.color"
+                track-color="grey-3"
+                rounded
+                size="10px"
+                class="q-mt-xs"
+              />
+            </div>
           </div>
 
-          <div class="col-5 text-left">
-            <div class="text-subtitle2 text-weight-medium ellipsis">
-              {{ participantTwo.name }}
-            </div>
-            <div class="text-h5 text-negative">
-              {{ formatScore(scoreTwo) }}
-            </div>
-          </div>
-        </div>
-
-        <!-- Ziel-Fortschritt pro Person -->
-        <div v-if="hasTarget" class="q-mt-md q-gutter-y-sm">
+          <!-- Ohne Ziel: relativer Vergleich (nur bei Summe/Tage sinnvoll) -->
           <div
-            v-for="entry in scores"
-            :key="entry.participant.id"
+            v-else-if="challenge.aggregation !== 'max' &&
+              challenge.aggregation !== 'min'"
+            class="challenge-progress q-mt-md"
           >
-            <div class="row justify-between text-caption text-grey-7">
-              <span>{{ entry.participant.name }}</span>
-              <span>
-                {{ formatScore(entry.score) }} / {{ targetText }}
-              </span>
-            </div>
-
-            <q-linear-progress
-              :value="targetProgress(entry.score) / 100"
-              :color="entry.participant.color"
-              track-color="grey-3"
-              rounded
-              size="10px"
-              class="q-mt-xs"
+            <div
+              class="challenge-progress__part challenge-progress__part--one"
+              :style="{width: percentages[0] + '%'}"
+            />
+            <div
+              class="challenge-progress__part challenge-progress__part--two"
+              :style="{width: percentages[1] + '%'}"
             />
           </div>
-        </div>
-
-        <!-- Ohne Ziel: relativer Vergleich (nur bei Summe/Tage sinnvoll) -->
-        <div
-          v-else-if="challenge.aggregation !== 'max' &&
-            challenge.aggregation !== 'min'"
-          class="challenge-progress q-mt-md"
-        >
-          <div
-            class="challenge-progress__part challenge-progress__part--one"
-            :style="{width: percentages[0] + '%'}"
-          />
-          <div
-            class="challenge-progress__part challenge-progress__part--two"
-            :style="{width: percentages[1] + '%'}"
-          />
-        </div>
+        </template>
       </template>
 
       <div class="row items-center justify-center q-gutter-xs q-mt-sm text-grey-8">
@@ -456,6 +502,12 @@ const isCoop = computed(
 const isCheckin = computed(
   () => props.challenge.metric === CHALLENGE_METRIC_CHECKIN
 )
+const isMulti = computed(
+  () => props.challenge.participants.length > 2
+)
+const usesVersusList = computed(
+  () => props.challenge.participants.length !== 2
+)
 const isExpired = computed(() => isChallengeExpired(props.challenge))
 
 const hasTarget = computed(() => {
@@ -487,7 +539,8 @@ const todayChecked = computed(() => {
 const canRespond = computed(() => {
   return !isReadonly.value &&
     isPending.value &&
-    props.challenge.myRole === 'opponent'
+    props.challenge.myRole === 'opponent' &&
+    !myParticipant.value?.acceptedAt
 })
 
 const canAddEntry = computed(() => {
@@ -499,11 +552,15 @@ const canAddEntry = computed(() => {
 })
 
 const canFinish = computed(() => {
-  return !isReadonly.value && isActive.value
+  return !isReadonly.value &&
+    isActive.value &&
+    (!isMulti.value || props.challenge.myRole === 'owner')
 })
 
 const canReopen = computed(() => {
-  return !isReadonly.value && isFinished.value
+  return !isReadonly.value &&
+    isFinished.value &&
+    (!isMulti.value || props.challenge.myRole === 'owner')
 })
 
 const canDelete = computed(() => {
@@ -655,7 +712,9 @@ const statusHint = computed(() => {
   if (isPending.value) {
     return canRespond.value
       ? t('ChallengesPage.challenge.incomingHint')
-      : t('ChallengesPage.challenge.waitingForOpponent')
+      : (isMulti.value
+          ? t('ChallengesPage.challenge.waitingForPlayers')
+          : t('ChallengesPage.challenge.waitingForOpponent'))
   }
 
   if (isDeclined.value) {
@@ -763,9 +822,20 @@ function participantName(participantId) {
  * @returns {string} Quasar-Farbe
  */
 function entryColor(entry) {
-  return entry.participantId === participantOne.value.id
-    ? 'positive'
-    : 'negative'
+  return props.challenge.participants.find(participant => {
+    return participant.id === entry.participantId
+  })?.color ?? 'grey'
+}
+
+/**
+ * Ist dieser Teilnehmer aktuell vorne (für die Krone in Multi-Versus)?
+ *
+ * @param {Object} entry Score-Eintrag
+ * @returns {boolean} true = Führender
+ */
+function isLeader(entry) {
+  return !leader.value.tie &&
+    leader.value.participant?.id === entry.participant.id
 }
 
 /**

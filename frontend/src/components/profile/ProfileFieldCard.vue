@@ -67,6 +67,13 @@
         v-else-if="field.type === 'attributes'"
       />
 
+      <ProfilePointsView
+        v-else-if="field.type === 'points'"
+        :points="field.points || []"
+        :values="values"
+        @update-points="points => emit('update-points', points)"
+      />
+
       <ProfileSkilltreesView
         v-else-if="field.type === 'skilltrees'"
       />
@@ -89,6 +96,7 @@ import {
 
 import ProfileStatsView from '@/components/profile/ProfileStatsView.vue'
 import ProfileAttributesView from '@/components/profile/ProfileAttributesView.vue'
+import ProfilePointsView from '@/components/profile/ProfilePointsView.vue'
 import ProfileSkilltreesView from '@/components/profile/ProfileSkilltreesView.vue'
 import ProfileAchievementsView from '@/components/profile/ProfileAchievementsView.vue'
 
@@ -100,10 +108,15 @@ const props = defineProps({
   stats: {
     type: Object,
     required: true
+  },
+  // Abgeleitete Live-Werte (z. B. Charakterpunkte aus Skilltrees).
+  values: {
+    type: Object,
+    default: null
   }
 })
 
-const emit = defineEmits(['update-type', 'remove'])
+const emit = defineEmits(['update-type', 'update-points', 'remove'])
 
 const fieldMeta = computed(
   () => resolveProfileFieldType(props.field.type)

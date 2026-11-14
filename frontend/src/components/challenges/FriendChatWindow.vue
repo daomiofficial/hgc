@@ -109,11 +109,18 @@
 
         <q-avatar
           size="34px"
-          color="primary"
-          text-color="white"
+          :color="friendAvatar ? undefined : 'primary'"
+          :text-color="friendAvatar ? undefined : 'white'"
           class="chat-window__friend-avatar"
         >
-          <q-icon name="mdi-account" size="20px" />
+          <img
+            v-if="friendAvatar"
+            :src="friendAvatar"
+            alt=""
+            class="chat-window__friend-avatar-image"
+          />
+
+          <template v-else>{{ friendInitials }}</template>
         </q-avatar>
 
         <div class="chat-window__identity">
@@ -150,7 +157,31 @@
         class="chat-window__messages"
       >
         <div
-          v-if="chatLoading || keyStatus === 'preparing'"
+          v-if="keyStatus === 'locked'"
+          class="chat-window__state"
+        >
+          <q-icon name="mdi-lock-outline" size="30px" color="warning" />
+
+          <div>
+            {{ chatError || 'Chat ist gesperrt.' }}
+            <br />
+            Gib die Passphrase ein, um fortzufahren.
+          </div>
+
+          <q-btn
+            class="toolbar-btn"
+            flat
+            dense
+            no-caps
+            color="primary"
+            icon="mdi-lock-open-outline"
+            label="Passphrase eingeben"
+            @click="retryChat"
+          />
+        </div>
+
+        <div
+          v-else-if="chatLoading || keyStatus === 'preparing'"
           class="chat-window__state"
         >
           <q-spinner color="primary" size="24px" />
@@ -214,7 +245,7 @@
           </div>
 
           <div
-            v-for="message in messages"
+            v-for="message in displayMessages"
             :key="message.id"
             class="chat-message"
             :class="{
@@ -236,20 +267,30 @@
               class="chat-message__bubble"
               :style="bubbleStyles[message.id]"
             >
-              <template
-                v-for="(part, partIndex) in linkifyText(message.text)"
-                :key="partIndex"
+              <div
+                v-if="message.parsed.text"
+                class="chat-message__text"
               >
-                <a
-                  v-if="part.href"
-                  :href="part.href"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="chat-message__link"
-                >{{ part.text }}</a>
+                <template
+                  v-for="(part, partIndex) in linkifyText(message.parsed.text)"
+                  :key="partIndex"
+                >
+                  <a
+                    v-if="part.href"
+                    :href="part.href"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="chat-message__link"
+                  >{{ part.text }}</a>
 
-                <span v-else>{{ part.text }}</span>
-              </template>
+                  <span v-else>{{ part.text }}</span>
+                </template>
+              </div>
+
+              <ChatAttachmentChip
+                v-if="message.parsed.attachment"
+                :attachment="message.parsed.attachment"
+              />
             </div>
 
             <q-avatar
@@ -280,55 +321,224 @@
       <q-separator/>
 
       <!-- SECTION: Composer -->
-      <div
-        class="chat-window__composer"
-        @keydown.enter.exact.prevent="sendMessage"
-      >
-        <q-input
-          v-model="draftMessage"
-          type="textarea"
-          autogrow
-          dense
-          borderless
-          :maxlength="MAX_MESSAGE_LENGTH"
-          :disable="keyStatus !== 'ready'"
-          class="chat-window__input"
-          placeholder="Nachricht schreiben …"
-          aria-label="Nachricht schreiben"
-        >
-          <template #append>
-            <span
-              v-if="draftMessage.length > 0"
-              class="chat-window__counter"
-            >
-              {{ draftMessage.length }}/{{ MAX_MESSAGE_LENGTH }}
-            </span>
-          </template>
-        </q-input>
+      <div class="chat-window__composer">
+        <ChatAttachmentChip
+          v-if="pendingAttachment"
+          :attachment="pendingAttachment"
+          removable
+          class="chat-window__pending"
+          @remove="clearAttachment"
+        />
 
-        <q-btn
-          class="toolbar-btn chat-window__send"
-          unelevated
-          round
-          dense
-          color="primary"
-          icon="mdi-send"
-          aria-label="Nachricht senden"
-          :loading="sending"
-          :disable="!draftMessage.trim() || keyStatus !== 'ready'"
-          @click="sendMessage"
-        >
-          <q-tooltip>Nachricht senden</q-tooltip>
-        </q-btn>
+        <div class="chat-window__composer-row">
+          <q-btn
+            class="toolbar-btn chat-window__tool"
+            flat
+            round
+            dense
+            icon="mdi-paperclip"
+            aria-label="Anhang hinzufügen"
+            :disable="keyStatus !== 'ready'"
+          >
+            <q-tooltip>Anhang</q-tooltip>
+
+            <q-menu
+              anchor="top left"
+              self="bottom left"
+              :offset="[0, -4]"
+            >
+              <q-list style="min-width: 230px">
+                <q-item-label header>
+                  Anhang hinzufügen
+                </q-item-label>
+
+                <q-item
+                  clickable
+                  v-close-popup
+                  @click="addDemoAttachment('skilltree')"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="mdi-sitemap-outline" />
+                  </q-item-section>
+
+                  <q-item-section>
+                    <q-item-label>Skilltree</q-item-label>
+                    <q-item-label caption>
+                      Demo-Skilltree anhängen
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+
+                <q-item
+                  clickable
+                  v-close-popup
+                  @click="addDemoAttachment('workout')"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="mdi-dumbbell" />
+                  </q-item-section>
+
+                  <q-item-section>
+                    <q-item-label>Workout</q-item-label>
+                    <q-item-label caption>
+                      Demo-Workout anhängen
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-menu>
+          </q-btn>
+
+          <q-input
+            v-model="draftMessage"
+            type="textarea"
+            autogrow
+            dense
+            borderless
+            :maxlength="composerLimit"
+            :disable="keyStatus !== 'ready'"
+            class="chat-window__input"
+            placeholder="Nachricht schreiben …"
+            aria-label="Nachricht schreiben"
+            @keydown.enter.exact.prevent="sendMessage"
+          >
+            <template #append>
+              <span
+                v-if="draftMessage.length > 0"
+                class="chat-window__counter"
+              >
+                {{ draftMessage.length }}/{{ composerLimit }}
+              </span>
+            </template>
+          </q-input>
+
+          <q-btn
+            class="toolbar-btn chat-window__tool"
+            flat
+            round
+            dense
+            icon="mdi-sword-cross"
+            aria-label="Challenge anhängen"
+            :disable="keyStatus !== 'ready'"
+            @click="challengeOpen = true"
+          >
+            <q-tooltip>Challenge</q-tooltip>
+          </q-btn>
+
+          <q-btn
+            class="toolbar-btn chat-window__send"
+            unelevated
+            round
+            dense
+            color="primary"
+            icon="mdi-send"
+            aria-label="Nachricht senden"
+            :loading="sending"
+            :disable="!canSend"
+            @click="sendMessage"
+          >
+            <q-tooltip>Nachricht senden</q-tooltip>
+          </q-btn>
+        </div>
+      </div>
+
+      <!-- SECTION: Passphrase (Chat-Backup / neues Gerät) -->
+      <div
+        v-if="passphraseMode"
+        class="chat-window__passphrase"
+        @keydown.enter.prevent="submitPassphrase"
+      >
+        <div class="chat-window__passphrase-card">
+          <q-icon
+            name="mdi-lock-outline"
+            size="28px"
+            color="primary"
+          />
+
+          <div class="chat-window__passphrase-title">
+            {{
+              passphraseMode === 'setup'
+                ? 'Chat-Backup sichern'
+                : 'Chat entsperren'
+            }}
+          </div>
+
+          <p class="chat-window__passphrase-text">
+            <template v-if="passphraseMode === 'setup'">
+              Lege eine Passphrase fest, damit du den Chat auf anderen
+              Geräten entsperren kannst. Sie verlässt dieses Gerät nie.
+            </template>
+
+            <template v-else>
+              Dieses Gerät kennt den Chat-Schlüssel noch nicht. Gib die
+              Passphrase ein, die du auf deinem ersten Gerät festgelegt hast.
+            </template>
+          </p>
+
+          <q-input
+            v-model="passphrase"
+            type="password"
+            dense
+            outlined
+            autocomplete="off"
+            label="Passphrase"
+            class="chat-window__passphrase-input"
+            :error="Boolean(passphraseError)"
+            :error-message="passphraseError"
+          />
+
+          <q-input
+            v-if="passphraseMode === 'setup'"
+            v-model="passphraseRepeat"
+            type="password"
+            dense
+            outlined
+            autocomplete="off"
+            label="Passphrase wiederholen"
+            class="chat-window__passphrase-input"
+          />
+
+          <div class="chat-window__passphrase-actions">
+            <q-btn
+              class="toolbar-btn"
+              flat
+              dense
+              no-caps
+              :label="passphraseMode === 'setup' ? 'Ohne Backup' : 'Abbrechen'"
+              @click="cancelPassphrase"
+            />
+
+            <q-btn
+              class="toolbar-btn"
+              color="primary"
+              unelevated
+              dense
+              no-caps
+              :label="passphraseMode === 'setup'
+                ? 'Sichern & öffnen'
+                : 'Entsperren'"
+              @click="submitPassphrase"
+            />
+          </div>
+        </div>
       </div>
     </q-card>
   </q-dialog>
+
+  <CloudChallengeDialog
+    v-model="challengeOpen"
+    :friend="friend"
+    draft-only
+    @draft="attachChallenge"
+  />
 </template>
 
 <script setup>
 import {computed, nextTick, ref, watch} from 'vue'
 
 import ColorInputField from '@/components/general/ColorInputField.vue'
+import ChatAttachmentChip from '@/components/challenges/ChatAttachmentChip.vue'
+import CloudChallengeDialog from '@/components/challenges/CloudChallengeDialog.vue'
 import {useFriendChat} from '@/composables/useFriendChat'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {
@@ -337,6 +547,16 @@ import {
   DEFAULT_CHAT_BUBBLE_DESIGN,
   DEFAULT_CHAT_BUBBLE_FRIEND_COLOR
 } from '@/data/challenges/chatBubbleDesigns'
+import {
+  CHAT_ATTACHMENT_DEMOS,
+  chatPayloadOverhead,
+  fitChatPayload,
+  parseChatPayload
+} from '@/data/challenges/chatAttachments'
+import {
+  CHALLENGE_MODE_COOP,
+  CHALLENGE_TYPE_CHECKIN
+} from '@/data/challenges/challengeData'
 
 const props = defineProps({
   modelValue: {
@@ -378,6 +598,39 @@ const {
 const draftMessage = ref('')
 const messageListRef = ref(null)
 
+const pendingAttachment = ref(null)
+const challengeOpen = ref(false)
+
+const displayMessages = computed(
+  () => messages.value.map(message => ({
+    ...message,
+    parsed: parseChatPayload(message.text)
+  }))
+)
+
+const composerLimit = computed(() => {
+  if (!pendingAttachment.value) {
+    return MAX_MESSAGE_LENGTH
+  }
+
+  return Math.max(
+    0,
+    MAX_MESSAGE_LENGTH - chatPayloadOverhead(pendingAttachment.value)
+  )
+})
+
+const canSend = computed(
+  () => keyStatus.value === 'ready' &&
+    (Boolean(draftMessage.value.trim()) || Boolean(pendingAttachment.value))
+)
+
+const passphraseMode = ref('')
+const passphrase = ref('')
+const passphraseRepeat = ref('')
+const passphraseError = ref('')
+
+let passphraseResolver = null
+
 const design = computed({
   get: () => CHAT_BUBBLE_DESIGN_IDS.includes(storeConfig.settings.chatBubbleDesign)
     ? storeConfig.settings.chatBubbleDesign
@@ -414,11 +667,11 @@ const customFriendColor = computed({
 })
 
 /**
- * Default ist transparent; nur ein explizites false schaltet auf die
- * solide Fläche. So bleibt der Altbestand (Feld fehlt) beim neuen Look.
+ * Default ist die solide Fläche; nur ein explizites true schaltet auf
+ * den halbtransparenten Modus.
  */
 const backgroundTransparent = computed({
-  get: () => storeConfig.settings.chatBackgroundTransparent !== false,
+  get: () => storeConfig.settings.chatBackgroundTransparent === true,
   set: value => {
     storeConfig.settings.chatBackgroundTransparent = value === true
   }
@@ -513,6 +766,34 @@ const open = computed({
 const friendName = computed(
   () => String(props.friend?.displayName || '').trim() || 'Freund'
 )
+
+const friendAvatar = computed(
+  () => String(props.friend?.avatar || '').trim()
+)
+
+/**
+ * Bis zu zwei Initialen als Fallback, analog zur Profilseite.
+ *
+ * @param {string} name Anzeigename
+ * @returns {string} Initialen oder '?'
+ */
+function makeInitials(name) {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+
+  if (parts.length === 0) {
+    return '?'
+  }
+
+  return parts
+    .slice(0, 2)
+    .map(part => part[0].toUpperCase())
+    .join('')
+}
+
+const friendInitials = computed(() => makeInitials(props.friend?.displayName))
 
 /**
  * Zerlegt reinen Text in Text- und Link-Teile. Es wird kein HTML
@@ -616,17 +897,28 @@ watch(
   [() => props.modelValue, () => props.friend?.userId],
   async ([isOpen]) => {
     if (!isOpen) {
+      cancelPassphrase()
+      pendingAttachment.value = null
+      challengeOpen.value = false
       disconnectChat()
       return
     }
 
     draftMessage.value = ''
+    pendingAttachment.value = null
+    challengeOpen.value = false
 
-    await connectChat(props.friend)
+    await connectChat(props.friend, {requestPassphrase})
     await scrollToBottom()
   },
   {immediate: true}
 )
+
+watch(composerLimit, limit => {
+  if (draftMessage.value.length > limit) {
+    draftMessage.value = draftMessage.value.slice(0, limit)
+  }
+})
 
 watch(
   () => messages.value.length,
@@ -686,24 +978,155 @@ async function loadOlderMessages() {
 }
 
 async function retryChat() {
-  await connectChat(props.friend)
+  await connectChat(props.friend, {requestPassphrase})
   await scrollToBottom()
 }
 
-async function sendMessage() {
-  if (
-    !draftMessage.value.trim()
-    || sending.value
-    || keyStatus.value !== 'ready'
-  ) {
+/**
+ * Wird vom Chat-Composable aufgerufen, wenn eine Passphrase nötig ist.
+ * Liefert die Eingabe als Promise; null = abgebrochen.
+ *
+ * @param {{mode: string, error?: string}} context setup oder unlock
+ * @returns {Promise<string|null>}
+ */
+function requestPassphrase(context = {}) {
+  if (passphraseResolver) {
+    passphraseResolver(null)
+    passphraseResolver = null
+  }
+
+  passphraseMode.value = context.mode === 'setup' ? 'setup' : 'unlock'
+  passphrase.value = ''
+  passphraseRepeat.value = ''
+  passphraseError.value = context.error || ''
+
+  return new Promise(resolve => {
+    passphraseResolver = resolve
+  })
+}
+
+function resolvePassphrase(value) {
+  const resolve = passphraseResolver
+
+  passphraseResolver = null
+  passphraseMode.value = ''
+  passphrase.value = ''
+  passphraseRepeat.value = ''
+  passphraseError.value = ''
+
+  resolve?.(value)
+}
+
+function cancelPassphrase() {
+  if (!passphraseResolver) {
     return
   }
 
-  const text = draftMessage.value.slice(0, MAX_MESSAGE_LENGTH)
-  const sent = await sendChat(text)
+  resolvePassphrase(null)
+}
+
+function submitPassphrase() {
+  const value = String(passphrase.value || '')
+
+  if (!value) {
+    passphraseError.value = 'Bitte eine Passphrase eingeben.'
+    return
+  }
+
+  if (passphraseMode.value === 'setup') {
+    if (value.length < 8) {
+      passphraseError.value = 'Mindestens 8 Zeichen.'
+      return
+    }
+
+    if (value !== passphraseRepeat.value) {
+      passphraseError.value = 'Die Passphrasen stimmen nicht überein.'
+      return
+    }
+  }
+
+  resolvePassphrase(value)
+}
+
+/**
+ * Hängt einen festen Demo-Anhang (Skilltree/Workout) an den Composer.
+ *
+ * @param {string} type Anhang-Typ
+ */
+function addDemoAttachment(type) {
+  const demo = CHAT_ATTACHMENT_DEMOS[type]
+
+  if (!demo) {
+    return
+  }
+
+  pendingAttachment.value = {...demo}
+}
+
+function clearAttachment() {
+  pendingAttachment.value = null
+}
+
+/**
+ * Kurze Beschreibung einer Challenge für die Anhang-Karte.
+ *
+ * @param {Object} payload Payload aus dem Challenge-Dialog
+ * @returns {string} Anzeigetext
+ */
+function challengeSubtitle(payload) {
+  const parts = [
+    payload.mode === CHALLENGE_MODE_COOP ? 'Co-op' : 'Versus'
+  ]
+
+  if (payload.type === CHALLENGE_TYPE_CHECKIN) {
+    parts.push('Check-in')
+  } else if (payload.targetValue) {
+    parts.push(
+      `${payload.targetValue}${payload.unit ? ` ${payload.unit}` : ''}`
+    )
+  }
+
+  return parts.join(' · ')
+}
+
+/**
+ * Übernimmt eine im Dialog definierte Challenge als Anhang. Sie wird
+ * noch nicht gesendet – erst der Senden-Button schickt sie raus.
+ *
+ * @param {Object} payload Challenge-Payload
+ */
+function attachChallenge(payload) {
+  if (!payload) {
+    return
+  }
+
+  pendingAttachment.value = {
+    type: 'challenge',
+    title: payload.title || 'Herausforderung',
+    subtitle: challengeSubtitle(payload)
+  }
+}
+
+async function sendMessage() {
+  if (!canSend.value || sending.value) {
+    return
+  }
+
+  const payload = fitChatPayload(
+    draftMessage.value.trim(),
+    pendingAttachment.value,
+    MAX_MESSAGE_LENGTH
+  )
+
+  if (!payload) {
+    return
+  }
+
+  const sent = await sendChat(payload)
 
   if (sent) {
     draftMessage.value = ''
+    pendingAttachment.value = null
     await scrollToBottom()
   }
 }
@@ -788,6 +1211,15 @@ body.body--light .chat-window.chat-window--transparent {
 
 .chat-window__friend-avatar {
   flex: 0 0 auto;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.chat-window__friend-avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .chat-settings {
@@ -922,6 +1354,9 @@ body.body--light .chat-window.chat-window--transparent {
 }
 
 .chat-message__bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   max-width: 78%;
   padding: 8px 11px;
   border: 1px solid color-mix(in srgb, currentColor 8%, transparent);
@@ -931,7 +1366,12 @@ body.body--light .chat-window.chat-window--transparent {
   font-size: 0.86rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.chat-message__text {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .chat-message__link {
@@ -1018,10 +1458,25 @@ body.body--light .chat-window.chat-window--transparent {
 
 .chat-window__composer {
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   padding: 10px;
   background: color-mix(in srgb, currentColor 3%, transparent);
+}
+
+.chat-window__composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.chat-window__tool {
+  flex: 0 0 auto;
+  margin-bottom: 2px;
+}
+
+.chat-window__pending {
+  align-self: stretch;
 }
 
 .chat-window__input {
@@ -1069,8 +1524,66 @@ body.body--light .chat-window.chat-window--transparent {
   font-size: 18px;
 }
 
+.chat-window__tool .q-icon {
+  font-size: 20px;
+}
+
 .chat-settings__toggle .q-item__label--caption {
   line-height: 1.3;
   white-space: normal;
+}
+
+/* Passphrase-Overlay (Chat-Backup / neues Gerät) */
+.chat-window__passphrase {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: color-mix(in srgb, var(--q-dark) 82%, transparent);
+}
+
+body.body--light .chat-window__passphrase {
+  background: color-mix(in srgb, #fff 88%, transparent);
+}
+
+.chat-window__passphrase-card {
+  width: min(100%, 320px);
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--q-dark) 94%, transparent);
+  text-align: center;
+}
+
+body.body--light .chat-window__passphrase-card {
+  background: #fff;
+}
+
+.chat-window__passphrase-title {
+  margin-top: 6px;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.chat-window__passphrase-text {
+  margin: 8px 0 14px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: color-mix(in srgb, currentColor 66%, transparent);
+}
+
+.chat-window__passphrase-input {
+  margin-top: 8px;
+  text-align: left;
+}
+
+.chat-window__passphrase-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
 }
 </style>

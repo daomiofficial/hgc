@@ -1,0 +1,271 @@
+/**
+ * -------------------------------------------------------------------------
+ * Skill Progress
+ *
+ * Zentrale Definition der Fortschritts-Modi und Level-Schwellen.
+ *
+ * Wichtig:
+ * - Gespeichert werden Zahlen (`mastery`, `xp`), keine Levels.
+ * - Levels werden immer abgeleitet. Dadurch können Schwellen später
+ *   angepasst werden, ohne Nutzerdaten zu migrieren.
+ * - `progressDisplay.mastery = null` bedeutet: Tree-/Global-Default nutzen.
+ * -------------------------------------------------------------------------
+ */
+
+import {normalizeCharacterPointStat} from '@/data/profile/characterPoints'
+
+// Die vier sichtbaren Fortschritts-Modi.
+export const PROGRESS_MODES = Object.freeze([
+  'binary',
+  'percent',
+  'bar',
+  'levels'
+])
+
+// XP kann zusätzlich komplett ausgeblendet werden.
+export const XP_DISPLAY_MODES = Object.freeze([
+  'off',
+  ...PROGRESS_MODES
+])
+
+// Per-Skill gespeicherte XP-Overrides. `null` erbt den globalen Default,
+// `hidden` blendet XP bewusst nur für diesen Skill aus.
+export const XP_OVERRIDE_MODES = Object.freeze([
+  'hidden',
+  ...PROGRESS_MODES
+])
+
+// Level 1-5 werden ab diesen kumulierten XP-Ständen erreicht.
+export const XP_LEVEL_THRESHOLDS = Object.freeze([
+  750,
+  1500,
+  2250,
+  3000,
+  3750
+])
+
+// Höchster XP-Stand = Level 5. XP bleibt damit analog zu Mastery eine
+// 0-basierte Zahl; Level werden nie gespeichert.
+export const XP_MAX = XP_LEVEL_THRESHOLDS[XP_LEVEL_THRESHOLDS.length - 1]
+
+// Mastery bleibt bei 0-1000; Level 5 entspricht voller Mastery.
+export const MASTERY_LEVEL_THRESHOLDS = Object.freeze([
+  200,
+  400,
+  600,
+  800,
+  1000
+])
+
+export const MASTERY_MAX = 1000
+
+// Namensstile für die 5 Stufen. Dreyfus ist der Default; Gaming nutzt
+// die übliche, kürzere Progression aus Spielen.
+export const LEVEL_NAMING_STYLES = Object.freeze({
+  dreyfus: Object.freeze([
+    'Anfänger',
+    'Fortgeschrittener Anfänger',
+    'Kompetent',
+    'Erfahren',
+    'Experte'
+  ]),
+  gaming: Object.freeze([
+    'Rookie',
+    'Apprentice',
+    'Adept',
+    'Veteran',
+    'Legend'
+  ])
+})
+
+export const DEFAULT_LEVEL_NAMING_STYLE = 'dreyfus'
+
+export function getLevelLabels(style) {
+  return LEVEL_NAMING_STYLES[style] ?? LEVEL_NAMING_STYLES.dreyfus
+}
+
+export function clampProgressValue(value, max = MASTERY_MAX) {
+  const numeric = Number(value)
+
+  if (!Number.isFinite(numeric)) {
+    return 0
+  }
+
+  return Math.max(0, Math.min(max, numeric))
+}
+
+/**
+ * Liefert 0-5. 0 bedeutet: noch kein Meilenstein erreicht.
+ *
+ * @param {number} value
+ * @param {number[]} thresholds
+ * @returns {number}
+ */
+export function levelFromValue(value, thresholds) {
+  const numeric = Math.max(0, Number(value) || 0)
+  let level = 0
+
+  for (const threshold of thresholds) {
+    if (numeric < threshold) {
+      break
+    }
+
+    level += 1
+  }
+
+  return level
+}
+
+export function xpLevelFromValue(value) {
+  return levelFromValue(value, XP_LEVEL_THRESHOLDS)
+}
+
+export function masteryLevelFromValue(value) {
+  return levelFromValue(value, MASTERY_LEVEL_THRESHOLDS)
+}
+
+/**
+ * Untergrenze einer Stufe. Level 0 beginnt bei 0, Level 1 bei 200 usw.
+ * Damit lassen sich Stufen-Sprünge bauen, ohne Schwellen zu duplizieren.
+ *
+ * @param {number} level 0-5
+ * @returns {number}
+ */
+export function masteryLevelMinValue(level) {
+  const numeric = Math.max(0, Math.min(5, Number(level) || 0))
+
+  if (numeric <= 0) {
+    return 0
+  }
+
+  return MASTERY_LEVEL_THRESHOLDS[numeric - 1]
+}
+
+/**
+ * Löst den Mastery-Anzeigemodus auf: Skill-Override vor globalem Default.
+ *
+ * @param {Object} data Skill-Daten
+ * @param {string} globalDefault globaler Default
+ * @returns {string} binary/percent/bar/levels
+ */
+export function resolveMasteryDisplayMode(data, globalDefault) {
+  const override = data?.progressDisplay?.mastery
+
+  if (PROGRESS_MODES.includes(override)) {
+    return override
+  }
+
+  return PROGRESS_MODES.includes(globalDefault) ? globalDefault : 'bar'
+}
+
+/**
+ * XP-Varianten derselben Helfer. XP (Wissen) und Mastery (Umsetzung)
+ * bleiben getrennte Achsen, teilen sich aber die Level-Logik.
+ */
+export function clampXp(value) {
+  return clampProgressValue(value, XP_MAX)
+}
+
+export function xpFromPercent(percent) {
+  const numeric = Number(percent)
+
+  if (!Number.isFinite(numeric)) {
+    return 0
+  }
+
+  return clampXp(Math.round((numeric / 100) * XP_MAX))
+}
+
+export function xpPercentFromValue(value) {
+  return Math.round((clampXp(value) / XP_MAX) * 100)
+}
+
+export function xpLevelMinValue(level) {
+  const numeric = Math.max(0, Math.min(5, Number(level) || 0))
+
+  if (numeric <= 0) {
+    return 0
+  }
+
+  return XP_LEVEL_THRESHOLDS[numeric - 1]
+}
+
+export function percentFromMastery(value) {
+  return Math.round(clampProgressValue(value) / 10)
+}
+
+export function masteryFromPercent(percent) {
+  const numeric = Number(percent)
+
+  if (!Number.isFinite(numeric)) {
+    return 0
+  }
+
+  return clampProgressValue(Math.round(numeric * 10))
+}
+
+export function normalizeProgressDisplay(display) {
+  const source =
+    display && typeof display === 'object'
+      ? display
+      : {}
+
+  return {
+    mastery: PROGRESS_MODES.includes(source.mastery)
+      ? source.mastery
+      : null,
+    // 'off' aus Phase 1 bedeutete „nicht gesetzt“ und wird zu null
+    // (globaler Default). Explizites Aus heißt jetzt 'hidden'.
+    xp: XP_OVERRIDE_MODES.includes(source.xp)
+      ? source.xp
+      : null
+  }
+}
+
+export function createDefaultSkillProgress() {
+  return {
+    xp: 0,
+    progressDisplay: {
+      mastery: null,
+      xp: null
+    }
+  }
+}
+
+export function normalizeSkillProgressData(data) {
+  if (!data || typeof data !== 'object') {
+    return data
+  }
+
+  const numericXp = Number(data.xp)
+
+  return {
+    ...data,
+    xp: Number.isFinite(numericXp)
+      ? Math.min(XP_MAX, Math.max(0, Math.round(numericXp)))
+      : 0,
+    progressDisplay: normalizeProgressDisplay(data.progressDisplay),
+    pointStat: normalizeCharacterPointStat(data.pointStat)
+  }
+}
+
+/**
+ * Normalisiert alle Skill-Nodes eines Trees. Header und External Links
+ * haben keinen Fortschritt und bleiben unangetastet.
+ */
+export function normalizeSkillProgressNodes(nodes) {
+  return (nodes ?? []).map(node => {
+    if (!node || typeof node !== 'object') {
+      return node
+    }
+
+    if (node.type === 'header' || node.type === 'externalLink') {
+      return node
+    }
+
+    return {
+      ...node,
+      data: normalizeSkillProgressData(node.data)
+    }
+  })
+}

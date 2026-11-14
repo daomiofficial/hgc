@@ -24,6 +24,12 @@ export const PROFILE_FIELD_TYPES = [
     description: 'Eigene Charakterwerte von 0 bis 100.'
   },
   {
+    id: 'points',
+    label: 'Charakterpunkte',
+    icon: 'mdi-radar',
+    description: 'Punkte aus Skill-Stufen – nach Eigenschaften verteilt.'
+  },
+  {
     id: 'skilltrees',
     label: 'Fokus-Skilltrees',
     icon: 'mdi-sitemap-outline',

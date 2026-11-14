@@ -858,7 +858,14 @@ export const useStoreWorkoutStatistics = defineStore(
      */
     function trackCheckedVideo(
       video,
-      {reps = 1, sets = null, sessionId = null, period = 'session'} = {}
+      {
+        reps = 1,
+        sets = null,
+        mastery = 0,
+        skillRef = null,
+        sessionId = null,
+        period = 'session'
+      } = {}
     ) {
       if (isVideoChecked(video, {period, sessionId})) {
         return null
@@ -867,6 +874,7 @@ export const useStoreWorkoutStatistics = defineStore(
       const date = getLocalDateKey()
       const entry = ensureVideoEntry(video, date)
       const normalizedReps = Math.max(0, Math.floor(Number(reps) || 0))
+      const normalizedMastery = Math.max(0, Math.floor(Number(mastery) || 0))
       const marker = {
         id: crypto.randomUUID(),
         at: Date.now(),
@@ -877,6 +885,16 @@ export const useStoreWorkoutStatistics = defineStore(
       // Nur `reps`-Format: welche Sätze in den Commit eingeflossen sind.
       if (Array.isArray(sets) && sets.length > 0) {
         marker.sets = sets.map(index => Math.max(0, Math.trunc(index) || 0))
+      }
+
+      // Skill-Verknüpfung: tatsächlich gebuchte Mastery für exaktes
+      // Uncheck (Snapshot, inkl. Clamping am 1000er-Limit).
+      if (normalizedMastery > 0 && skillRef?.treeId && skillRef?.nodeId) {
+        marker.mastery = normalizedMastery
+        marker.skillRef = {
+          treeId: skillRef.treeId,
+          nodeId: skillRef.nodeId
+        }
       }
 
       entry.checks.push(marker)
@@ -903,6 +921,10 @@ export const useStoreWorkoutStatistics = defineStore(
       const key = getVideoKey(video)
       let removed = 0
       let repsRemoved = 0
+
+      // Gebuchte Mastery je Skill, damit der Aufrufer sie exakt
+      // zurückschreiben kann (auch bei mehreren Tagen/Perioden).
+      const masteryByRef = new Map()
 
       for (const date of periodDateKeys(normalizedPeriod)) {
         const entry = findVideoEntry(video, date, key)
@@ -931,6 +953,24 @@ export const useStoreWorkoutStatistics = defineStore(
           continue
         }
 
+        for (const check of remove) {
+          const amount = Number(check.mastery) || 0
+
+          if (amount > 0 && check.skillRef?.treeId && check.skillRef?.nodeId) {
+            const refKey = `${check.skillRef.treeId}:${check.skillRef.nodeId}`
+            const existing = masteryByRef.get(refKey) ?? {
+              skillRef: {
+                treeId: check.skillRef.treeId,
+                nodeId: check.skillRef.nodeId
+              },
+              amount: 0
+            }
+
+            existing.amount += amount
+            masteryByRef.set(refKey, existing)
+          }
+        }
+
         const repsToRemove = remove.reduce(
           (sum, check) => sum + (Number(check.reps) || 0),
           0
@@ -956,7 +996,11 @@ export const useStoreWorkoutStatistics = defineStore(
         saveStore()
       }
 
-      return {removed, reps: repsRemoved}
+      return {
+        removed,
+        reps: repsRemoved,
+        mastery: [...masteryByRef.values()]
+      }
     }
 
     /**

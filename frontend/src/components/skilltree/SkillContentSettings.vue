@@ -103,6 +103,24 @@
                   class="skill-content-settings__video-menu"
                   @update:model-value="value => setVideoMenuOpen(block, value)"
                 >
+                  <div class="q-px-sm q-py-xs row items-center">
+                    <q-toggle
+                      v-model="videoPickerOfflineOnly"
+                      dense
+                      icon="o_offline_pin"
+                      :label="`Nur offline (${offlineVideoCount})`"
+                    />
+
+                    <q-space/>
+
+                    <span class="text-caption text-grey-7">
+                      {{ getVideoSuggestions(getVideoInputValue(block)).length }}
+                      Treffer
+                    </span>
+                  </div>
+
+                  <q-separator/>
+
                   <q-list
                     dense
                     class="scroll"
@@ -132,6 +150,28 @@
                           </span>
                         </q-item-label>
                       </q-item-section>
+
+                      <q-item-section side>
+                        <q-icon
+                          v-if="video.offline"
+                          name="o_offline_pin"
+                          color="primary"
+                          size="18px"
+                        >
+                          <q-tooltip>Offline verfügbar</q-tooltip>
+                        </q-icon>
+
+                        <q-icon
+                          v-else
+                          name="mdi-cloud-outline"
+                          color="grey-6"
+                          size="18px"
+                        >
+                          <q-tooltip>
+                            Nur online – keine lokale Datei zugeordnet
+                          </q-tooltip>
+                        </q-icon>
+                      </q-item-section>
                     </q-item>
 
                     <q-item
@@ -140,8 +180,14 @@
                     >
                       <q-item-section>
                         <q-item-label caption>
-                          Kein Bibliothekstreffer – die eingegebene URL/ID wird
-                          trotzdem übernommen.
+                          <template v-if="videoPickerOfflineOnly">
+                            Kein Offline-Treffer – Filter ausschalten oder in
+                            der Video Library eine lokale Datei zuordnen.
+                          </template>
+                          <template v-else>
+                            Kein Bibliothekstreffer – die eingegebene URL/ID
+                            wird trotzdem übernommen.
+                          </template>
                         </q-item-label>
                       </q-item-section>
                     </q-item>
@@ -296,10 +342,17 @@ const videoOptions = computed(() => {
       duration: durationSec,
       durationFormatted: durationFormatted,
       description: v.description && v.description !== '-' ? v.description : '',
-      youtubeId: youtubeId
+      youtubeId: youtubeId,
+      localFilePath: v.localFilePath ?? null,
+      // Offline = Library-Video + lokale Datei + verbundener Ordner.
+      offline: storeVideoLibrary.isLocalVideoAvailable(v)
     }
   })
 })
+
+const offlineVideoCount = computed(
+  () => videoOptions.value.filter(video => video.offline).length
+)
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -327,14 +380,21 @@ const getVideoInputValue = block => {
 const getVideoHint = block => {
   const libraryVideo = findLibraryVideoOption(block.videoId)
 
-  return libraryVideo
-    ? `Bibliothek: ${libraryVideo.title}`
-    : 'Eigene YouTube-URL/ID oder Treffer aus der Bibliothek.'
+  if (!libraryVideo) {
+    return 'Eigene YouTube-URL/ID oder Treffer aus der Bibliothek.'
+  }
+
+  return libraryVideo.offline
+    ? `Bibliothek: ${libraryVideo.title} · offline verfügbar`
+    : `Bibliothek: ${libraryVideo.title} · nur online`
 }
 
 // Autocomplete-Menü: pro Block ein eigener Offen-Zustand, damit mehrere
 // Video-Blöcke im selben Dialog unabhängig bleiben.
 const openVideoMenus = ref({})
+
+// Filter im Bibliotheks-Menü: nur Videos, die auch offline verfügbar sind.
+const videoPickerOfflineOnly = ref(false)
 
 const isVideoMenuOpen = block => Boolean(openVideoMenus.value[block.id])
 
@@ -376,7 +436,7 @@ const getVideoSuggestions = value => {
     ? ''
     : text.toLowerCase()
 
-  const matches = needle
+  const base = needle
     ? videoOptions.value.filter(video => {
       const title = (video.title || '').toLowerCase()
       const category = (video.category || '').toLowerCase()
@@ -397,6 +457,16 @@ const getVideoSuggestions = value => {
       )
     })
     : videoOptions.value
+
+  const matches = videoPickerOfflineOnly.value
+    ? base.filter(video => video.offline)
+    : base
+
+  // Beim Offline-Filter bewusst alle Treffer zeigen (die Liste scrollt).
+  // Sonst bleibt die kurze Vorschlagsliste für die normale Suche.
+  if (videoPickerOfflineOnly.value) {
+    return matches
+  }
 
   return matches.slice(0, MAX_VIDEO_SUGGESTIONS)
 }

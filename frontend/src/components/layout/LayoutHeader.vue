@@ -43,6 +43,8 @@
         <q-tooltip>Header ausblenden</q-tooltip>
       </q-btn>
 
+      <OfflineFilesButton />
+
       <MusicPlayerButton v-if="!isMusicPage" />
 
       <MusicPlayer />
@@ -74,6 +76,7 @@ import ButtonHome from '@/components/button/ButtonHome.vue'
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import LayoutToolbar from '@/components/layout/LayoutToolbar.vue'
 import LayoutSettings from "@/components/layout/LayoutSettings.vue";
+import OfflineFilesButton from "@/components/localFiles/OfflineFilesButton.vue";
 import MusicPlayerButton from "@/components/button/MusicPlayerButton.vue";
 import MusicPlayer from "@/components/MusicPlayer.vue";
 // endregion

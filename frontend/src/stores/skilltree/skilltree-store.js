@@ -50,6 +50,9 @@ import {
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 
+// Mastery-Skala (Skilltree-Detailpanel nutzt denselben Maximalwert).
+const MASTERY_MAX = 1000
+
 export const useSkillTreeStore = defineStore('skilltree', () => {
 
   // region VARIABLES
@@ -68,11 +71,17 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
   // region FUNCTIONS
 
+  // Wurde der Store in dieser Session schon geladen? Der Builder nutzt
+  // ihn nur lesend (Skill-Links/Mastery) und soll keinen doppelten
+  // Storage-Load auslösen, wenn die SkillTree-Seite ihn schon geladen hat.
+  let loadedOnce = false
+
   async function loadStore() {
     try {
       const stored = await storageService.load(STORAGE_KEYS.skilltrees)
 
       if (!stored) {
+        loadedOnce = true
         return
       }
 
@@ -82,6 +91,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       )
 
       savedTrees.value = migrateState(stored)
+      loadedOnce = true
 
       loadGeneration.value += 1
 
@@ -97,6 +107,14 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
         trees: {}
       }
     }
+  }
+
+  async function ensureLoaded() {
+    if (loadedOnce) {
+      return
+    }
+
+    await loadStore()
   }
 
   async function saveStore() {
@@ -163,6 +181,80 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
     saveStore()
   }
+
+  // region SKILL REFERENCE / MASTERY
+
+  /**
+   * Holt den Skill-Node zu einer Referenz ({treeId, nodeId}).
+   * Header und External-Links sind keine Skills und liefern null.
+   */
+  function getSkillNode(skillRef) {
+    const treeId = skillRef?.treeId
+    const nodeId = skillRef?.nodeId
+
+    if (!treeId || !nodeId) {
+      return null
+    }
+
+    const tree = savedTrees.value.trees[treeId]
+
+    if (!Array.isArray(tree?.nodes)) {
+      return null
+    }
+
+    const node = tree.nodes.find(entry => entry.id === nodeId)
+
+    if (!node || node.type === 'header' || node.type === 'externalLink') {
+      return null
+    }
+
+    if (!node.data || typeof node.data !== 'object') {
+      return null
+    }
+
+    return node
+  }
+
+  /**
+   * Bucht Mastery direkt auf einen Skill (0–1000) und liefert die
+   * tatsächlich angewendete Menge (Clamping kann sie verkleinern).
+   * Wird vom Workout-Tracking genutzt; XP bleibt unberührt.
+   */
+  function addSkillMastery(skillRef, delta) {
+    const node = getSkillNode(skillRef)
+    const amount = Math.trunc(Number(delta) || 0)
+
+    if (!node || amount === 0) {
+      return 0
+    }
+
+    const current = Math.max(
+      0,
+      Math.min(MASTERY_MAX, Number(node.data.mastery) || 0)
+    )
+    const next = Math.max(0, Math.min(MASTERY_MAX, current + amount))
+    const applied = next - current
+
+    if (applied === 0) {
+      return 0
+    }
+
+    node.data.mastery = next
+
+    // Meistert-Status an der Mastery spiegeln (die Tree-Seite
+    // berechnet beim Öffnen zusätzlich die Verfügbarkeit).
+    if (next >= MASTERY_MAX && node.data.state === 'active') {
+      node.data.state = 'mastered'
+    } else if (next < MASTERY_MAX && node.data.state === 'mastered') {
+      node.data.state = 'active'
+    }
+
+    saveStore()
+
+    return applied
+  }
+
+  // endregion SKILL REFERENCE / MASTERY
 
   // region MULTI-SKILLTREE
 
@@ -1143,11 +1235,14 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     savedTrees,
     loadGeneration,
     loadStore,
+    ensureLoaded,
     saveStore,
     resetStore,
     getSkillTree,
     saveSkillTree,
     resetSkillTree,
+    getSkillNode,
+    addSkillMastery,
 
     // Multi-Skilltree-Grundlage (Schritt 1)
     getTreeUsage,

@@ -1,0 +1,100 @@
+<template>
+  <template v-if="store.supported">
+    <q-btn
+      flat
+      round
+      dense
+      icon="mdi-folder-network"
+      class="relative-position"
+      :size="$q.screen.lt.xs ? 'sm' : 'md'"
+      aria-label="Offline-Dateien"
+      @click="showDialog = true"
+    >
+      <span
+        class="offline-files-button__dot"
+        :class="dotClass"
+      />
+
+      <q-tooltip>{{ tooltip }}</q-tooltip>
+    </q-btn>
+
+    <OfflineFilesDialog v-model="showDialog" />
+  </template>
+</template>
+
+<script setup>
+import {computed, onMounted, ref} from 'vue'
+import {useQuasar} from 'quasar'
+
+import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
+import OfflineFilesDialog from '@/components/localFiles/OfflineFilesDialog.vue'
+
+const $q = useQuasar()
+const store = useLocalFileAccessStore()
+
+const showDialog = ref(false)
+
+onMounted(() => {
+  void store.init()
+})
+
+const dotClass = computed(() => {
+  if (store.videoConnected && store.musicConnected) {
+    return 'is-ok'
+  }
+
+  if (store.videoConnected || store.musicConnected) {
+    return 'is-partial'
+  }
+
+  if (
+    store.videoPermission === 'prompt' ||
+    store.musicPermission === 'prompt'
+  ) {
+    return 'is-attention'
+  }
+
+  return 'is-off'
+})
+
+const tooltip = computed(() => {
+  if (store.videoConnected && store.musicConnected) {
+    return 'Offline-Dateien · verbunden'
+  }
+
+  if (store.videoConnected || store.musicConnected) {
+    return 'Offline-Dateien · teilweise verbunden'
+  }
+
+  return 'Offline-Dateien'
+})
+</script>
+
+<style scoped>
+.offline-files-button__dot {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--q-color-surface, #fff);
+  pointer-events: none;
+}
+
+.offline-files-button__dot.is-ok {
+  background: #21ba45;
+}
+
+.offline-files-button__dot.is-partial {
+  background: #f2c037;
+}
+
+.offline-files-button__dot.is-attention {
+  background: #ff9800;
+}
+
+.offline-files-button__dot.is-off {
+  background: #9e9e9e;
+}
+</style>

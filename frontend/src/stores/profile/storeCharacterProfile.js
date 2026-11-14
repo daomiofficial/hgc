@@ -21,6 +21,9 @@ import {
   PROFILE_ATTRIBUTE_COLORS,
   PROFILE_FIELD_TYPE_IDS
 } from '@/data/profile/profileFieldTypes'
+import {
+  normalizeCharacterPointStats
+} from '@/data/profile/characterPoints'
 
 export const AVATAR_SCALE_MIN = 1
 export const AVATAR_SCALE_MAX = 4
@@ -142,12 +145,20 @@ function normalizeFields(fields) {
 
   return fields
     .filter(field => field && PROFILE_FIELD_TYPE_IDS.includes(field.type))
-    .map(field => ({
-      id: typeof field.id === 'string' && field.id
-        ? field.id
-        : crypto.randomUUID(),
-      type: field.type
-    }))
+    .map(field => {
+      const normalized = {
+        id: typeof field.id === 'string' && field.id
+          ? field.id
+          : crypto.randomUUID(),
+        type: field.type
+      }
+
+      if (field.type === 'points') {
+        normalized.points = normalizeCharacterPointStats(field.points)
+      }
+
+      return normalized
+    })
 }
 
 export const useCharacterProfileStore = defineStore(
@@ -241,6 +252,10 @@ export const useCharacterProfileStore = defineStore(
         type
       }
 
+      if (type === 'points') {
+        field.points = []
+      }
+
       fields.value = [...fields.value, field]
 
       saveStore()
@@ -256,6 +271,22 @@ export const useCharacterProfileStore = defineStore(
       fields.value = fields.value.map(field =>
         field.id === id
           ? {...field, type}
+          : field
+      )
+
+      saveStore()
+    }
+
+    /**
+     * Speichert die ausgewählten Eigenschaften eines Charakterpunkte-
+     * Feldes (Reihenfolge = Anzeige-Reihenfolge).
+     */
+    function updateFieldPoints(id, points) {
+      const normalized = normalizeCharacterPointStats(points)
+
+      fields.value = fields.value.map(field =>
+        field.id === id
+          ? {...field, points: normalized}
           : field
       )
 
@@ -294,6 +325,7 @@ export const useCharacterProfileStore = defineStore(
 
       addField,
       updateFieldType,
+      updateFieldPoints,
       removeField
     }
 

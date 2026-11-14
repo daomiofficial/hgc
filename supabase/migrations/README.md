@@ -23,6 +23,7 @@ Die Reihenfolge steht hier – **nicht** nach alphabetischer Sortierung gehen
 | 02 | `20261102_challenges_phase2.sql` | `challenges`, Teilnehmer, Einträge, RLS, Challenge-RPCs | ✅ 02.11.2026 |
 | 03 | `20261103_challenges_realtime.sql` | Realtime-Publication + `replica identity full` | ⏳ ausführen |
 | 04 | `20261104_challenge_types.sql` | Typen: quantity/best/checkin, Modus/Regel/Metrik, Check-in period_key | ⏳ ausführen |
+| 05 | `20261115_challenges_multiplayer.sql` | Multiplayer (1–7 Freunde, max. 8 Teilnehmer), Alle-Antworten-Start, Owner-only Finish bei >2 | ⏳ nach 04 ausführen |
 
 ## Regeln
 
@@ -47,5 +48,6 @@ In dieser Reihenfolge ausführen:
 3. `20261102_challenges_phase2.sql`
 4. `20261103_challenges_realtime.sql`
 5. `20261104_challenge_types.sql`
+6. `20261115_challenges_multiplayer.sql`
 
 Danach sind Auth-Trigger, Profile, Freundschaften, Challenges und Realtime vollständig.

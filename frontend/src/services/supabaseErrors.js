@@ -47,6 +47,22 @@ export function toFriendlyMessage(error) {
     return 'Du kannst dich nicht selbst herausfordern.'
   }
 
+  if (message.includes('players_required')) {
+    return 'Bitte mindestens einen Mitspieler auswählen.'
+  }
+
+  if (message.includes('too_many_players')) {
+    return 'Maximal 8 Teilnehmer pro Herausforderung.'
+  }
+
+  if (message.includes('duplicate_player')) {
+    return 'Ein Mitspieler ist doppelt ausgewählt.'
+  }
+
+  if (message.includes('owner_only')) {
+    return 'Nur der Ersteller kann diese Herausforderung beenden oder wieder öffnen.'
+  }
+
   if (message.includes('title_invalid')) {
     return 'Der Titel muss 1 bis 80 Zeichen lang sein.'
   }

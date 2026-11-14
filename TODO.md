@@ -37,6 +37,7 @@ notifications (timer module)
 
 # TEMP: Design Test (04.11.2026)
 > - [ ] Nach dem Design-Vergleich **4 Sample-Nodes** entfernen: `design-test-modern`, `design-test-fantasy`, `design-test-arcane`, `design-test-arcaneglow`.
+> - [ ] `design-test-arcaneglow` referenziert den entfernten Border-Stil; beim Aufräumen ersetzen oder löschen.
 > - [ ] Danach entscheiden: `design-test-current` behalten oder den kompletten Tree löschen.
 > - [ ] Temporären Seed `designTest` in `SkillTree.vue` und `src/data/skilltree/designTest.js` entfernen.
 
@@ -50,6 +51,7 @@ notifications (timer module)
 - [x] Template-Save: `source`, `skillTitle`, `skillVideoKey` mitnehmen (13.11.2026).
 - [x] Track-Video-Kategorie im Skill-Detail-Panel (13.11.2026); offen: gleiche Auswahl im Workout-Player/Builder und bei `trackCheckedVideo`.
 - [x] Reps/Tutorial: Rep-Länge (s/Rep) je Playlist-Item, Default 5; Commit schreibt s/Rep als `duration`, Charts/Profil rechnen `duration × count` (13.11.2026).
+- [x] `skillRef {treeId,nodeId}` am Playlist-Item/Template; Mastery 1:1 aus Workout-Reps (nur Sets/Reps), reversibel per Marker; Broken-Link-Icon/-Tooltip (14.11.2026). Offen: Badge/Icon klickbar → Skill öffnen.
 - [ ] Eigener Store für `workoutSkillPlaylist` statt Skilltree-Settings.
 - [ ] Player-Toolbar: überlappt bei sichtbaren nativen YouTube-Controls Settings/Volume; Offset oder separate Position prüfen.
 
@@ -75,13 +77,54 @@ notifications (timer module)
 - [ ] Mini-Ansicht: Auto-Fit bei Größenänderung/Spaltenwechsel prüfen.
 - [ ] Optionale Zoom-Synchronisation der drei Spalten (gemeinsamer Fokus-Level).
 
-## Skilltree-Mastery-Anzeige (12.11.2026)
+## Skilltree-Mastery-Anzeige (14.11.2026)
 
-> Umgesetzt: `masteryDisplayMode` (`bar`/`levels`), q-select im Detail-Panel, Stufen-Badge 2–5 am Node (5 = 1000/gemeistert).
+> Umgesetzt: Anzeige-Modi Binär/%/Balken/Stufen, globale Standard-Anzeige, Stufen 0–5 (Badge ab 1, 5 = Gold), Dreyfus/Gaming-Namen im Detail-Panel.
 
-- [ ] Eigenes XP-/Level-Feld pro Skill statt Ableitung aus `mastery`; Level-Up-Regeln und Stufe 0 = deaktiviert.
+- [x] XP-Feld + Level-Schwellen definiert (Phase 1, 14.11.2026).
 - [ ] Stufen-Farben/Skins pro Design abstimmen (aktuell Rahmenfarbe, Stufe 5 = Gold).
-- [ ] Detail-Panel im Stufen-Modus zusätzlich „Stufe X/5“ anzeigen (aktuell weiter 0–1000).
+- [x] Detail-Panel im Stufen-Modus: 5 Segmente, „Level X · Name“, Rest-Mastery bis zur nächsten Stufe, ±Stufe-Sprung (14.11.2026).
+- [x] View/Edit-Trennung (14.11.2026): View nur Bar/±, Anzeige-Optionen im Edit-Gear; Levels = 5 Segmente + Stufenbar (View) bzw. Stufen-Slider (Edit), Sprung bei 100 %/0 %.
+
+## Skilltree-Node-Designs (14.11.2026)
+
+> Border-Stil und kombinierbare Fortschritts-Bausteine sind getrennt; das Detail-Panel bleibt die vollständige Ansicht (5 Segmente + Balken + Text).
+
+- [x] **Border:** Modern/Fantasy/Arcane; „Arcane Glow“ entfernt und beim Laden zu Arcane + Fortschritts-Stil „Rahmen“ migriert.
+- [x] **Fortschritt:** Checkboxen für 2 Kreise/Balken/5 Striche/Rahmen; Kreis-Platzierung inline/am Rand; Balken liegen unter den Strichen der jeweiligen Achse; XP-Ring außen dünner um den Mastery-Ring.
+- [x] Glow-Ringe designabhängig (14.11.2026): Modern rund (Radius 10), Arcane eckig (2), Fantasy eckig+dicker (5) und weiter außen.
+- [x] Toolbar links per Chevron ein-/ausklappbar; eingeklappt bleibt nur der dünne Button (14.11.2026).
+- [x] Branch-Isolation: Chevron oben am Node blendet alles außer dem Branch darunter aus; erneutes Klicken hebt auf (14.11.2026).
+- [x] Filter-Button markiert ein aktives Hervorhebungs-System; `focus`/`focusUsage` bleiben jetzt auch nach Reload erhalten (14.11.2026).
+- [x] Inaktive Cover-Nodes: Titel-Pille bleibt deckend (Kanten scheinen nicht mehr durch), nur die Kinder werden gedimmt (14.11.2026).
+- [x] Bild-Drag: Option „frei“ im Bild-Modus erlaubt Verschieben über den Bildrand hinaus (`imageFit.free`); Drag läuft 1:1 zum Zeiger auch bei Canvas-Zoom (14.11.2026).
+- [x] 3-Punkte- und Bild-Zoom-Button: Default 20 px (wie Einklapp-Chevron), skalieren mit dem Canvas-Zoom, sichtbar begrenzt auf 50–150 % (14.11.2026).
+- [x] Profil-Charakterpunkte live an die Skilltree-Stufen gekoppelt (1 Punkt je Stufe, Tree-Wert nötig); Demo-Werte entfernt (14.11.2026).
+- [x] XP folgt der XP-Sichtbarkeit: aus = keine XP-Reihe/-Ring; kein zweiter „mit XP“-Schalter.
+- [x] Balken liegen unten mittig (40 px Abstand zu den Eckbadges); Meilensteine nutzen dieselbe Zone.
+- [x] Edit-Slider in Achsenfarbe (14.11.2026): Mastery = Rarity-/Segmentfarbe, XP = Hellblau (#38bdf8).
+- [x] Edit: Seltenheit/Status als Chip-Menüs im Header; die separaten Sections darunter entfernt (14.11.2026).
+- [x] Detail-Header: Bild+Titel in Zeile 1; Rarity/Status/Fokus gestapelt links, Edit rechts (14.11.2026).
+- [x] Beschreibung im View als neutraler Block (Label + Rahmen); persönliche Notiz bleibt violett/dashed (14.11.2026).
+- [ ] Feinschliff bei 160×148: lange Titel, Bild-Cover, Mobile und 2 Achsen gleichzeitig visuell prüfen.
+- [ ] Per-Skill-Override für die Fortschritts-Bausteine? (aktuell global)
+
+## Skilltree-Fortschritt: 4 Modi + XP (Phasenplan, 14.11.2026)
+
+> Phase 1–3 umgesetzt: `src/utils/skilltree/skillProgress.js`; `xp` + `progressDisplay` werden beim Laden/Speichern/Import/Paste normalisiert. UI für Binär/%/Balken/Stufen auf beiden Achsen, globale Standard-Anzeigen, Dreyfus/Gaming-Namen.
+
+- [x] **Phase 1:** Foundation (`xp` default 0, `progressDisplay {mastery, xp}`, Schwellen, Normalisierung).
+- [x] **Phase 2a:** Binär + Prozent für Mastery (Node + Detail-Panel, per-Skill `progressDisplay.mastery`); Binär nutzt den State, Prozent skaliert 0–100 % auf 0–1000. Level 0 ohne Zahl. **Standard (global)** als Reset; Settings-Default (Default `bar`); Prozent-Buttons `−10 %/−5 %/−1 %/+1 %/+5 %/+10 %`; Level-Namen Dreyfus/Gaming. (14.11.2026)
+- [x] **Phase 2b:** 1–1000 + 5 Stufen für Mastery (14.11.2026): Badge ab Level 1, Level 0 ohne Zahl; Schwellen 200/400/600/800/1000; Detail zeigt 5 Segmente, „Level n · Name“ und Rest bis zur nächsten Stufe, ±Stufe springt auf die Schwelle; Dreyfus (Anfänger → Experte) bzw. Gaming (Rookie → Legend); Level 5 = Gold, „Meister“ = `mastered` danach.
+- [x] **Phase 3:** XP-Achse + XP-Anzeige (14.11.2026): `xp` 0–3750, Schwellen 750/1500/2250/3000/3750; Modi Aus/Binär/%/Balken/Stufen; globaler Default `skillXpDefaultDisplay` (Default `off`), per Skill `hidden` = nur dort aus; XP-Balken unten mit eigener Farbe, XP-Badge rechts unten; Detail-Panel + Edit-Slider; XP-Level setzt kein `mastered`. Legacy `xp:'off'` wird zu `null` (globaler Default).
+- [x] **Phase 4a:** Charakterpunkte v1 (14.11.2026): Tree-Leitwert in Settings → Fortschritt, Skill-Override im Detail-Panel (`pointStat`, `none` = bewusst aus); nur `levels`, `active`/`mastered`, 1 Punkt/Stufe; Summe in `utils/skilltree/skillPoints.js`, eingebettete Kopien zählen nicht; Profil zeigt Live-Werte.
+- [x] Tree-Leitwert aus den Design-Settings ins Bibliotheksmenü verschoben (q-select je Tree, 14.11.2026).
+- [ ] **Phase 4b:** 5-Stufen-Plan pro Skill (`pointPlan`: Stufe 1–5 → je ein Charakterwert) inkl. Presets (alle/3-2/50-50); Plan hat Vorrang vor `pointStat`, dann Tree-Leitwert.
+- [ ] **Phase 4c:** Optional: XP-Level als eigene Wissenspunkte, Punkte-Historie/Respec, dynamische Balkenskala im Profil prüfen.
+- [ ] **Phase 5:** XP-/Mastery-Quellen automatisieren, Schwellen/Labels konfigurierbar, alte `masteryDisplayMode`-Logik ablösen.
+- [x] XP-Erfassung ab `available` (14.11.2026); Mastery bleibt ab `active`, `locked` ist für beides gesperrt.
+- [ ] Offen: Primärachse am Node, Export/Import der Punkte-Zuordnung prüfen, Punkte für Binär/Prozent bewusst 0.
+- [x] XP nutzt vorerst dieselben Dreyfus/Gaming-Namen wie Mastery (14.11.2026); eigene Wissens-Labels später prüfen.
 
 ## Skilltree-Freischalt-Animation (12.11.2026)
 
@@ -137,6 +180,9 @@ notifications (timer module)
 - [X] `ButtonInfoDialog` um `mini`-Modus erweitert: 16-px-Icon, 32-px-Touchfläche, Tap öffnet Dialog (mobil Bottom-Sheet), Desktop-Hover-Tooltip; Default-Verhalten unverändert. Erster Einsatz: Info-Icon rechts neben „Synchronisation".
 - [X] Sync-Info-Dialog ausführlich: „Lokal & privat" (offline außer Online-Funktionen, keine Analytics/Werbe-Cookies, ohne Anmeldung kein Upload), „Synchronisation – optional" (Store-Liste per Hover/Tap-Tooltip, Online-Funktionen-Tooltip), „Alternative: Backup" (manuell, ohne Anmeldung/Cloud); Inline-Beschreibung entfernt.
 - [X] Konto/Anmeldung aus „Daten & Sync" in die obere Toolbar verlagert: „Profil" + „Anmelden/Konto" nebeneinander, Login/Logout im Konto-Dialog; Sync-Section zeigt nur noch „Nicht angemeldet – Sync ist optional" bzw. die Sync-Steuerung.
+- [X] Offline-Hub: `localFileAccessStore` + Header-Button „Offline-Dateien" + Dialog für Video-/Musikordner; Start prüft nur `queryPermission()`, `requestPermission()`/`showDirectoryPicker()` nur per Klick; Auto-Prompts aus VideoLibraryContent, VideoPlayer und Music-Store entfernt; Store-Watcher aktualisieren Verfügbarkeit.
+- [X] Skilltree-Video-Picker (Schritt 1): pro Bibliotheksvideo Offline-Pin oder Cloud-Icon, Filter „Nur offline", Offline-Zähler, Hint „offline verfügbar"/„nur online".
+- [ ] Verifikation Offline-Hub: beide Ordner verbinden, Seitenwechsel ohne erneuten Prompt, Trennen/Neuverbinden, Musikbibliothek nach Verbinden scannen; Android-Fallback prüfen.
 - [ ] Settings-UX Rest: Cloud-Sync als Statuskopf + klare Primäraktion, „Was wird synchronisiert?" als sichtbare Sektion, Sicherheits-Einstellung bündeln, „Zuletzt gesichert" anzeigen, mobil stapeln.
 - [ ] `VideoPlayer`: DOM-ID per `useId()` statt fixem `youtube-player`.
 
@@ -736,6 +782,10 @@ Phase 2 (Cloud-Challenges) — UMGESETZT & GETESTET:
       Fokus-/Visibility-Fallback (`realtimeChallenges.js`).
 - [ ] SQL `20261103_challenges_realtime.sql` im Supabase-Editor ausführen.
 - [ ] SQL `20261104_challenge_types.sql` im Supabase-Editor ausführen.
+- [ ] SQL `20261115_challenges_multiplayer.sql` nach 04 ausführen.
+- [X] Multiplayer-Code (15.11.2026): 1–7 Freunde je Challenge (max. 8 inkl. Owner), Status aktiv erst wenn alle geantwortet haben, Owner-only Finish/Reopen bei >2, Multi-Karten/Selects.
+- [ ] Multiplayer-Test: 3 Accounts, ein Decline, alle-antworten-Start, Owner-Finish, Versus-Liste.
+- [ ] Multi-Offen: offene Einladung nachträglich entfernen bzw. Start erzwingen (aktuell blockiert eine nicht beantwortete Einladung den Start; Owner kann nur die pending-Challenge löschen).
 - [ ] Zwei-Geräte-Test: Eintrag auf A erscheint auf B ohne Reload.
 
 Nächste Schritte (Phase 3):

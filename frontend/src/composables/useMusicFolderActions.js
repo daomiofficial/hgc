@@ -9,16 +9,20 @@ import { useStoreMusicLibrary } from '@/stores/music/storeMusicLibrary'
 export function useMusicFolderActions() {
   const $q = useQuasar()
   const store = useStoreMusicLibrary()
+  const supportsFileSystemAccess =
+    typeof window !== 'undefined' && 'showDirectoryPicker' in window
 
   async function connect() {
     try {
       const connected = await store.connectFolder()
 
       if (!connected) {
-        Notify.create({
-          type: 'warning',
-          message: 'Dieser Browser unterstützt keinen lokalen Ordnerzugriff.'
-        })
+        if (!supportsFileSystemAccess) {
+          Notify.create({
+            type: 'warning',
+            message: 'Dieser Browser unterstützt keinen lokalen Ordnerzugriff.'
+          })
+        }
 
         return false
       }

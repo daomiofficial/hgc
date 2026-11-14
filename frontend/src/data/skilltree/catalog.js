@@ -116,36 +116,33 @@ export const seedSkillTrees = {
 }
 
 // DESIGN SETTINGS
+// Border-Stil: Rahmen, Orb und Grundlook. Der Fortschritt (Mastery/XP)
+// wird separat über `nodeProgressModes` gesteuert.
 export const skillTreeDesigns = {
   // WICHTIG: Der Key muss dem `id`-Wert (= gespeicherter store-Wert) entsprechen,
   // sonst liefert `skillTreeDesigns[store.design]` undefined.
   modern: {
     id: 'modern',
     name: 'Modern',
-    masteryStyle: 'standard',
-    orbStyle: 'default'
+    orbStyle: 'default',
+    // Glow-Ring folgt dem modernen 16px-Radius des Nodes.
+    ring: {inset: 2, radius: 10, strokeWidth: 3}
   },
 
   fantasy: {
     id: 'fantasy',
     name: 'Fantasy',
-    masteryStyle: 'standard',
-    orbStyle: 'gem'
+    orbStyle: 'gem',
+    // Eckig, aber dicker und etwas weiter außen, damit der 10px-Rahmen
+    // den Ring nicht optisch schluckt.
+    ring: {inset: 1, radius: 3, strokeWidth: 5}
   },
 
   arcane: {
     id: 'arcane',
     name: 'Arcane',
-    masteryStyle: 'standard',
-    orbStyle: 'crystal'
-  },
-
-  arcaneglow: {
-    id: 'arcaneglow',
-    name: 'Arcane Glow',
-    masteryStyle: 'arcane',
-    orbStyle: 'crystal'
-    // TODO: orbStyle: 'sun'
+    orbStyle: 'crystal',
+    ring: {inset: 2, radius: 2, strokeWidth: 3}
   }
 }
 

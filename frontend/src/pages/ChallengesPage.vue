@@ -289,9 +289,10 @@
 </template>
 
 <script setup>
-import {computed, onMounted, onUnmounted, ref} from 'vue'
+import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {Notify} from 'quasar'
 import {useI18n} from 'vue-i18n'
+import {useRoute, useRouter} from 'vue-router'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -316,11 +317,36 @@ import {
 // region VARIABLES
 
 const {t} = useI18n()
+const route = useRoute()
+const router = useRouter()
 
 const challengeStore = useChallengePageStore()
 const cloudStore = useCloudChallengesStore()
 
-const tab = ref('challenges')
+function tabFromQuery(value) {
+  return value === 'friends' ? 'friends' : 'challenges'
+}
+
+const tab = ref(tabFromQuery(route.query.tab))
+
+watch(
+  () => route.query.tab,
+  value => {
+    tab.value = tabFromQuery(value)
+  }
+)
+
+// Tab-Wechsel in der URL halten, damit der Settings-Button erneut
+// zuverlässig auf "Freunde" springen kann.
+watch(tab, value => {
+  if (tabFromQuery(route.query.tab) === value) {
+    return
+  }
+
+  void router.replace({
+    query: {...route.query, tab: value}
+  })
+})
 
 const createOpen = ref(false)
 const createFriend = ref(null)

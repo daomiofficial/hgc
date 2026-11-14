@@ -19,9 +19,14 @@ import {
   decryptChatText,
   deriveChatKey,
   encryptChatText,
-  ensureChatIdentity,
   publicKeyText
 } from '@/services/challenges/chatCrypto'
+import {
+  BACKUP_MISMATCH,
+  PASSPHRASE_CANCELLED,
+  PASSPHRASE_INVALID,
+  prepareChatIdentity
+} from '@/services/challenges/chatIdentity'
 import {
   getChatMessages,
   getFriendChatKey,
@@ -290,7 +295,7 @@ export function useFriendChat() {
     resetState()
   }
 
-  async function connect(targetFriend) {
+  async function connect(targetFriend, options = {}) {
     disconnect()
 
     friend = targetFriend
@@ -321,7 +326,10 @@ export function useFriendChat() {
 
       session = sessionInfo
 
-      identity = await ensureChatIdentity(session.userId)
+      identity = await prepareChatIdentity(
+        session.userId,
+        options.requestPassphrase
+      )
 
       if (!isCurrent(token)) {
         return
@@ -372,6 +380,24 @@ export function useFriendChat() {
       keyStatus.value = 'ready'
     } catch (connectError) {
       if (!isCurrent(token)) {
+        return
+      }
+
+      if (connectError?.code === PASSPHRASE_CANCELLED) {
+        keyStatus.value = 'locked'
+        error.value = ''
+        return
+      }
+
+      if (connectError?.code === PASSPHRASE_INVALID) {
+        keyStatus.value = 'locked'
+        error.value = connectError.message
+        return
+      }
+
+      if (connectError?.code === BACKUP_MISMATCH) {
+        keyStatus.value = 'error'
+        error.value = connectError.message
         return
       }
 

@@ -40,6 +40,8 @@ export const STORAGE_KEYS = {
   music: 'hgc-music',
   // Charakter-Profil (Demo 0.1): Profilkopf, Werte, Anzeigefelder.
   characterProfile: 'hgc-character-profile',
+  // Session-Questlines (Demo): Questlines mit Trigger und Text-Blöcken.
+  questlines: 'hgc-questlines',
   // V0.5: gerätespezifische Sync-Einstellungen (Backup-Wahl)
   syncSettings: 'hgc-sync-settings'
 }

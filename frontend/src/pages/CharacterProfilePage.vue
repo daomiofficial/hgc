@@ -170,7 +170,9 @@
           :key="field.id"
           :field="field"
           :stats="stats"
+          :values="characterPointValues"
           @update-type="type => store.updateFieldType(field.id, type)"
+          @update-points="points => store.updateFieldPoints(field.id, points)"
           @remove="store.removeField(field.id)"
         />
 
@@ -189,7 +191,7 @@
                 Anzeigefeld hinzufügen
               </div>
               <div class="profile-add__caption">
-                Statistiken, Werte, Fokus-Skilltrees oder Erfolge
+                Statistiken, Werte, Charakterpunkte, Fokus-Skilltrees oder Erfolge
               </div>
             </div>
           </div>
@@ -371,9 +373,9 @@
             v-model="draft.name"
             dense
             outlined
-            label="Profilname"
-            hint="Nur in deinem Charakterprofil sichtbar. Freunde sehen einen separaten Anzeigenamen."
-            maxlength="60"
+            label="Anzeigename (öffentlich)"
+            hint="Gilt für Profil, Freunde, Chat und Challenges."
+            maxlength="40"
           />
 
           <q-input
@@ -467,7 +469,12 @@ import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useCharacterStats} from '@/composables/useCharacterStats'
+import {calculateCharacterPointTotals} from '@/utils/skilltree/skillPoints'
 import {PROFILE_FIELD_TYPES} from '@/data/profile/profileFieldTypes'
+import {
+  pushPublicProfile,
+  syncPublicProfile
+} from '@/services/profile/publicProfile'
 
 const store = useCharacterProfileStore()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
@@ -477,6 +484,15 @@ const skillTreeStore = useSkillTreeStore()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 
 const {stats} = useCharacterStats()
+
+const characterPointValues = computed(() =>
+  calculateCharacterPointTotals({
+    trees: skillTreeStore.savedTrees?.trees ?? {},
+    treePointStats: skillTreeSettingsStore.skillTreePointStats,
+    masteryDefaultDisplay:
+      skillTreeSettingsStore.skillProgressDefaultDisplay
+  })
+)
 
 const showEditor = ref(false)
 const draft = ref({})
@@ -723,6 +739,16 @@ async function saveProfile() {
   try {
     await store.updateProfile(draft.value)
     showEditor.value = false
+
+    // Lokaler Profilname/Avatar ist die Quelle; Cloud-Profil nachziehen.
+    // Fehler (offline/nicht angemeldet) dürfen das lokale Speichern nicht
+    // blockieren.
+    void pushPublicProfile({
+      name: draft.value.name,
+      avatar: draft.value.avatar
+    }).catch(error => {
+      console.warn('Öffentliches Profil konnte nicht aktualisiert werden:', error)
+    })
   } catch (error) {
     Notify.create({
       type: 'negative',
@@ -810,6 +836,24 @@ onMounted(async () => {
     skillTreeStore.loadStore(),
     skillTreeSettingsStore.loadStore()
   ])
+
+  /*
+   * Einmaliger Abgleich zwischen lokalem Profilnamen und Cloud-Profil:
+   * E-Mail-Platzhalter wird durch den Profilnamen ersetzt, ein bewusst
+   * gesetzter Cloud-Name wird lokal übernommen.
+   */
+  try {
+    const pulledName = await syncPublicProfile({
+      name: store.profile.name,
+      avatar: store.profile.avatar
+    })
+
+    if (pulledName && pulledName !== store.profile.name) {
+      await store.updateProfile({name: pulledName})
+    }
+  } catch (error) {
+    console.warn('Öffentliches Profil konnte nicht abgeglichen werden:', error)
+  }
 })
 </script>
 

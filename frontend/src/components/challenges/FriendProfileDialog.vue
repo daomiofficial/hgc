@@ -14,95 +14,118 @@
 
       <q-separator/>
 
-      <q-form ref="formRef" @submit.prevent="save">
-        <q-card-section class="q-gutter-sm">
-          <q-input
-            v-model="displayName"
-            outlined
-            dense
-            maxlength="40"
-            counter
-            :label="$t('ChallengesPage.friends.displayName')"
-            :hint="$t('ChallengesPage.friends.displayNameHint')"
-            :rules="[required]"
-          />
+      <q-card-section class="q-gutter-sm">
+        <!-- SECTION: Public identity (read-only) -->
+        <div class="row items-center q-gutter-md">
+          <q-avatar
+            size="52px"
+            :color="publicAvatar ? undefined : 'primary'"
+            :text-color="publicAvatar ? undefined : 'white'"
+          >
+            <img
+              v-if="publicAvatar"
+              :src="publicAvatar"
+              alt=""
+              class="friend-profile__avatar-image"
+            />
 
-          <div class="q-mt-md">
+            <template v-else>{{ initials }}</template>
+          </q-avatar>
+
+          <div class="col">
             <div class="text-caption text-grey-7">
-              {{ $t('ChallengesPage.friends.friendCode') }}
+              {{ $t('ChallengesPage.friends.publicName') }}
             </div>
 
-            <div class="row items-center q-gutter-sm q-mt-xs">
-              <q-input
-                :model-value="store.friendCode"
-                outlined
-                dense
-                readonly
-                class="col"
-                input-style="font-family: monospace; letter-spacing: 0.08em"
-              >
-                <template v-slot:append>
-                  <q-btn class="toolbar-btn"
-                    flat
-                    round
-                    dense
-                    icon="content_copy"
-                    :aria-label="$t('ChallengesPage.friends.copyCode')"
-                    @click="copyCode"
-                  >
-                    <q-tooltip>{{ $t('ChallengesPage.friends.copyCode') }}</q-tooltip>
-                  </q-btn>
-                </template>
-              </q-input>
-
-              <q-btn class="toolbar-btn"
-                outline
-                dense
-                color="primary"
-                icon="refresh"
-                :label="$t('ChallengesPage.friends.regenerateCode')"
-                @click="confirmRegenerate"
-              />
-            </div>
-
-            <div class="text-caption text-grey-7 q-mt-xs">
-              {{ $t('ChallengesPage.friends.friendCodeHint') }}
+            <div class="text-subtitle1">
+              {{ publicName || $t('ChallengesPage.friends.noName') }}
             </div>
           </div>
 
-          <q-banner
-            v-if="errorMessage"
+          <q-btn
+            class="toolbar-btn"
+            outline
             dense
-            rounded
-            class="bg-negative text-white"
-          >
-            {{ errorMessage }}
-          </q-banner>
-        </q-card-section>
-
-        <q-separator/>
-
-        <q-card-actions align="right">
-          <q-btn class="toolbar-btn" flat :label="$t('global.label.cancel')" v-close-popup/>
-
-          <q-btn class="toolbar-btn"
-            type="submit"
+            no-caps
             color="primary"
-            :loading="busy"
-            :label="$t('ChallengesPage.friends.save')"
+            icon="mdi-account-edit-outline"
+            :label="$t('ChallengesPage.friends.editInProfile')"
+            @click="openProfile"
           />
-        </q-card-actions>
-      </q-form>
+        </div>
+
+        <div class="text-caption text-grey-7">
+          {{ $t('ChallengesPage.friends.publicNameHint') }}
+        </div>
+
+        <!-- SECTION: Friend code -->
+        <div class="q-mt-md">
+          <div class="text-caption text-grey-7">
+            {{ $t('ChallengesPage.friends.friendCode') }}
+          </div>
+
+          <div class="row items-center q-gutter-sm q-mt-xs">
+            <q-input
+              :model-value="store.friendCode"
+              outlined
+              dense
+              readonly
+              class="col"
+              input-style="font-family: monospace; letter-spacing: 0.08em"
+            >
+              <template v-slot:append>
+                <q-btn class="toolbar-btn"
+                  flat
+                  round
+                  dense
+                  icon="content_copy"
+                  :aria-label="$t('ChallengesPage.friends.copyCode')"
+                  @click="copyCode"
+                >
+                  <q-tooltip>{{ $t('ChallengesPage.friends.copyCode') }}</q-tooltip>
+                </q-btn>
+              </template>
+            </q-input>
+
+            <q-btn class="toolbar-btn"
+              outline
+              dense
+              color="primary"
+              icon="refresh"
+              :label="$t('ChallengesPage.friends.regenerateCode')"
+              @click="confirmRegenerate"
+            />
+          </div>
+
+          <div class="text-caption text-grey-7 q-mt-xs">
+            {{ $t('ChallengesPage.friends.friendCodeHint') }}
+          </div>
+        </div>
+      </q-card-section>
+
+      <q-separator/>
+
+      <q-card-actions align="right">
+        <q-btn
+          class="toolbar-btn"
+          flat
+          :label="$t('global.label.cancel')"
+          v-close-popup
+        />
+      </q-card-actions>
     </q-card>
   </q-dialog>
 </template>
 
 <script setup>
-import {computed, nextTick, ref, watch} from 'vue'
+import {computed, watch} from 'vue'
 import {Notify, useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
 
 import {useFriendsStore} from '@/stores/challenges/storeFriends'
+import {useCharacterProfileStore} from '@/stores/profile/storeCharacterProfile'
+import {isPlaceholderName} from '@/services/profile/publicProfile'
 
 const props = defineProps({
   modelValue: {
@@ -117,22 +140,28 @@ const emit = defineEmits(['update:modelValue'])
 
 const {t} = useI18n()
 const $q = useQuasar()
+const router = useRouter()
 const store = useFriendsStore()
-
-const formRef = ref(null)
-const displayName = ref('')
-const busy = ref(false)
-const errorMessage = ref('')
+const profileStore = useCharacterProfileStore()
 
 const open = computed({
   get: () => props.modelValue,
   set: value => emit('update:modelValue', value)
 })
 
-const required = value => {
-  return Boolean(String(value ?? '').trim()) ||
-    t('ChallengesPage.friends.required')
-}
+const publicName = computed(() => {
+  const local = String(profileStore.profile?.name || '').trim()
+
+  if (!isPlaceholderName(local)) {
+    return local
+  }
+
+  return store.displayName || local
+})
+const publicAvatar = computed(
+  () => String(profileStore.profile?.avatar || '').trim()
+)
+const initials = computed(() => initialsFor(publicName.value))
 
 // endregion VARIABLES
 
@@ -141,17 +170,9 @@ const required = value => {
 watch(
   () => props.modelValue,
   isOpen => {
-    if (!isOpen) {
-      return
+    if (isOpen) {
+      void profileStore.loadStore()
     }
-
-    displayName.value = store.displayName
-    busy.value = false
-    errorMessage.value = ''
-
-    nextTick(() => {
-      formRef.value?.resetValidation()
-    })
   }
 )
 
@@ -160,33 +181,33 @@ watch(
 // region FUNCTIONS
 
 /**
- * Speichert den Anzeigenamen.
+ * Bis zu zwei Initialen als Avatar-Fallback.
+ *
+ * @param {string} name Anzeigename
+ * @returns {string} Initialen
  */
-async function save() {
-  const valid = await formRef.value?.validate()
+function initialsFor(name) {
+  const parts = String(name ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
 
-  if (!valid) {
-    return
+  if (parts.length === 0) {
+    return '?'
   }
 
-  busy.value = true
-  errorMessage.value = ''
+  return parts
+    .slice(0, 2)
+    .map(part => part[0].toUpperCase())
+    .join('')
+}
 
-  try {
-    await store.saveName(displayName.value.trim())
-
-    Notify.create({
-      type: 'positive',
-      message: t('ChallengesPage.friends.profileSaved')
-    })
-
-    open.value = false
-  } catch (error) {
-    errorMessage.value = error?.message ??
-      t('ChallengesPage.friends.unknownError')
-  } finally {
-    busy.value = false
-  }
+/**
+ * Der einzige Editor für Name und Bild ist die Profilseite.
+ */
+function openProfile() {
+  open.value = false
+  void router.push('/profile')
 }
 
 /**
@@ -247,3 +268,11 @@ function confirmRegenerate() {
 
 // endregion FUNCTIONS
 </script>
+
+<style scoped>
+.friend-profile__avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+</style>

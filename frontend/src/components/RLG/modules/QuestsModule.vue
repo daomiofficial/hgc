@@ -351,12 +351,10 @@ function saveQuest() {
 
 /**
  * Delete one selected row in quest log incl. its sub-quests
+ * Funktioniert in beiden Modi: Papierkorb (Edit-Modus) und 3-Punkte-Menü.
  */
 function removeQuest(id) {
-  if (!enableDrag.value) return
-
-  removeQuestFromTree(quests.value, id)
-  rlgPagesStore.saveStore()
+  quests.value = removeQuestFromTree(quests.value, id)
 }
 
 /**
@@ -424,16 +422,16 @@ function replaceQuest(list, quest) {
  * Remove a quest (incl. its sub-quests) from the tree
  * @param list quests to search
  * @param id quest id
+ * @returns {Array} new list without the quest (immer eine neue Referenz,
+ *          damit die Liste zuverlässig neu rendert und gespeichert wird)
  */
 function removeQuestFromTree(list, id) {
-  const index = list.findIndex(entry => entry.id === id)
-
-  if (index !== -1) {
-    list.splice(index, 1)
-    return true
-  }
-
-  return list.some(entry => removeQuestFromTree(entry.children ?? [], id))
+  return list
+  .filter(entry => entry.id !== id)
+  .map(entry => ({
+    ...entry,
+    children: removeQuestFromTree(entry.children ?? [], id)
+  }))
 }
 
 // endregion

@@ -20,7 +20,9 @@ const CHAT_ERROR_TEXT = {
   public_key_invalid: 'Der Chat-Schlüssel ist ungültig.',
   client_id_missing: 'Die Nachricht konnte nicht eindeutig zugeordnet werden.',
   message_not_saved: 'Die Nachricht konnte nicht gespeichert werden.',
-  invalid_friend: 'Dieser Chatpartner ist ungültig.'
+  invalid_friend: 'Dieser Chatpartner ist ungültig.',
+  chat_key_missing: 'Der Chat-Schlüssel fehlt. Bitte Chat neu öffnen.',
+  backup_invalid: 'Das Chat-Backup ist ungültig.'
 }
 
 async function callRpc(name, args = {}) {
@@ -59,6 +61,46 @@ export async function publishChatKey(publicKeyText) {
   await callRpc('publish_chat_key', {
     p_public_key: publicKeyText
   })
+}
+
+/**
+ * Passphrase-verschlüsseltes Backup des privaten Chat-Schlüssels.
+ */
+export async function publishChatKeyBackup({
+  wrappedPrivateKey,
+  wrapSalt,
+  wrapIv,
+  wrapIterations,
+  publicKey
+}) {
+  await callRpc('publish_chat_key_backup', {
+    p_wrapped_private_key: wrappedPrivateKey,
+    p_wrap_salt: wrapSalt,
+    p_wrap_iv: wrapIv,
+    p_wrap_iterations: wrapIterations,
+    p_public_key: publicKey
+  })
+}
+
+/**
+ * Eigenes Backup lesen. null, wenn noch keines existiert.
+ */
+export async function getMyChatKeyBackup() {
+  const data = await callRpc('get_my_chat_key_backup')
+
+  if (!data?.wrappedPrivateKey) {
+    return null
+  }
+
+  return {
+    publicKey: data.publicKey ?? '',
+    backupPublicKey: data.backupPublicKey ?? '',
+    wrappedPrivateKey: data.wrappedPrivateKey,
+    wrapSalt: data.wrapSalt,
+    wrapIv: data.wrapIv,
+    wrapIterations: Number(data.wrapIterations) || 0,
+    wrapAlg: data.wrapAlg ?? ''
+  }
 }
 
 export async function getFriendChatKey(friendId) {

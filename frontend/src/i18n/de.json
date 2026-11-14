@@ -48,6 +48,7 @@
       "until": "bis",
       "vs": "gegen",
       "waitingForOpponent": "Warte auf Annahme",
+      "waitingForPlayers": "Warte auf die Antworten der anderen Mitspieler.",
       "winner": "{name} gewinnt!",
       "withdraw": "Einladung zurückziehen"
     },
@@ -84,8 +85,9 @@
       "directionLower": "Schneller ist besser",
       "editTitle": "Herausforderung bearbeiten",
       "friendNoMatch": "Kein Freund gefunden.",
-      "friendRequired": "Bitte einen Freund auswählen.",
+      "friendRequired": "Bitte mindestens einen Mitspieler auswählen.",
       "goFriends": "Zu den Freunden",
+      "maxPlayers": "Maximal 8 Teilnehmer (inkl. dir).",
       "measure": "Messwert",
       "measureCount": "Wiederholungen",
       "measureDuration": "Zeit",
@@ -100,6 +102,7 @@
       "playerPlaceholder": "Name eingeben …",
       "playerTwo": "Spieler 2",
       "players": "Teilnehmer",
+      "playersHint": "Bis zu 7 Freunde – maximal 8 Teilnehmer inkl. dir.",
       "positiveRequired": "Bitte eine Zahl größer als 0 eingeben.",
       "required": "Bitte dieses Feld ausfüllen.",
       "rule": "Abschlussregel",
@@ -132,7 +135,8 @@
       "typeHintCheckin": "Tägliche Check-ins – zählt Tage, nicht Mengen.",
       "typeHintQuantity": "Sammle Werte bis zum Ziel – gemeinsam oder gegeneinander.",
       "unit": "Einheit",
-      "unitPlaceholder": "z. B. km"
+      "unitPlaceholder": "z. B. km",
+      "validationFailed": "Bitte prüfe die markierten Felder."
     },
     "empty": {
       "noActive": "Keine aktiven Herausforderungen.",
@@ -168,8 +172,9 @@
       "decline": "Ablehnen",
       "declinedByThem": "Deine Anfrage wurde abgelehnt. Die Person kann dich später selbst anfragen.",
       "displayName": "Anzeigename für Freunde",
-      "displayNameHint": "Wird in der Cloud gespeichert und ist für deine Freunde sichtbar. Unabhängig vom Profilnamen im Charakterprofil.",
-      "editProfile": "Freunde-Profil bearbeiten",
+      "displayNameHint": "Wird mit deinem Profil-Anzeigenamen synchronisiert und ist für Freunde sichtbar.",
+      "editInProfile": "Im Profil bearbeiten",
+      "editProfile": "Profil & Freundescode",
       "email": "E-Mail-Adresse",
       "friendCode": "Freundescode",
       "friendCodeHint": "Teile diesen Code, damit dich Freunde hinzufügen können.",
@@ -192,6 +197,8 @@
       "password": "Passwort",
       "profileMissing": "Dein Freunde-Profil ist noch nicht vollständig. Lege zuerst einen Anzeigenamen für Freunde fest.",
       "profileSaved": "Profil gespeichert.",
+      "publicName": "Anzeigename (öffentlich)",
+      "publicNameHint": "Name und Bild änderst du unter Profil. Sie gelten für Freunde, Chat und Challenges.",
       "regenerateCode": "Neuen Code erzeugen",
       "regenerateConfirmText": "Der alte Code wird ungültig. Bereits gesendete Anfragen bleiben bestehen.",
       "regenerateConfirmTitle": "Freundescode neu erzeugen?",
@@ -563,10 +570,25 @@
       "label": "Meisterschaft",
       "level": "Meisterschaftsstufe",
       "style": "Anzeige",
+      "styleDefault": "Standard (global)",
+      "styleBinary": "Binär (an/aus)",
+      "stylePercent": "Prozent (0–100 %)",
       "styleBar": "Balken (0–1000)",
       "styleLevels": "Stufen (1–5)",
+      "namingDreyfus": "Dreyfus",
+      "namingGaming": "Gaming",
       "decrease": "Meisterschaft um {step} verringern",
       "increase": "Meisterschaft um {step} erhöhen"
+    },
+    "xp": {
+      "label": "XP (Wissen)",
+      "style": "XP-Anzeige",
+      "styleOff": "Aus (keine XP-Anzeige)",
+      "styleHidden": "Aus (nur dieser Skill)",
+      "styleBinary": "Binär (XP vorhanden)",
+      "stylePercent": "Prozent (0–100 %)",
+      "styleBar": "Balken (0–3750)",
+      "styleLevels": "Stufen (1–5)"
     },
     "rarity": {
       "label": "Seltenheit",
@@ -641,6 +663,11 @@
     "repsPerSet": "Reps pro Satz",
     "repDuration": "Sekunden pro Rep",
     "repDurationShort": "s/Rep",
+    "skillLink": {
+      "linked": "Verbunden mit Skill „{title}“ – Reps zählen als Mastery.",
+      "linkedOnly": "Verbunden mit Skill „{title}“.",
+      "broken": "Nicht mehr mit Skill verbunden – Reps zählen nicht für Mastery."
+    },
     "setToggle": "Satz {index} umschalten",
     "info": {
       "addVideos": "Ziehe Videos per Drag & Drop in dein Workout.",

@@ -6,8 +6,9 @@
       `skill-node--rarity-${data.rarity}`,
       designId ? `skill-node--design-${designId}` : '',
       {
-        'skill-node--arcane-mastery': design.masteryStyle === 'arcane',
-        'skill-node--mastery-levels': masteryDisplay === 'levels',
+        'skill-node--badges-border': badgesAtBorder,
+        'skill-node--has-stack-progress': hasStackProgress,
+        'skill-node--progress-frame': showFrame,
         'skill-node--collapsed': collapsed,
         'skill-node--has-collapse': canCollapse,
         'skill-node--hover-highlight': hoverHighlight,
@@ -35,24 +36,73 @@
       <span>{{ focusTier }}</span>
     </div>
 
-    <!-- STANDARD MASTERY -->
+    <!-- FORTSCHRITTS-STAPEL:
+         Striche und Balken liegen pro Achse untereinander. -->
     <div
-      v-if="masteryDisplay === 'bar' && design.masteryStyle === 'standard'"
-      class="skill-node__mastery-bar"
-      :class="{'skill-node__mastery-bar--shine': masteryShine}"
+      v-if="hasStackProgress"
+      class="skill-node__progress-stack"
     >
-      <div
-        class="skill-node__mastery-bar-progress"
-        :style="{
-      width: `${masteryProgress}%`
-    }"
-      />
+      <template v-if="showMasteryStack">
+        <div
+          v-if="showMasterySegments"
+          class="skill-node__milestone-row"
+        >
+          <span
+            v-for="step in 5"
+            :key="`mastery-step-${step}`"
+            class="skill-node__milestone-segment"
+            :class="{
+              'skill-node__milestone-segment--filled': step <= masteryLevel
+            }"
+          />
+        </div>
+
+        <div
+          v-if="showMasteryBar"
+          class="skill-node__progress-bar"
+          :class="{'skill-node__progress-bar--shine': masteryShine}"
+          :title="`Mastery: ${masteryPercent} %`"
+        >
+          <div
+            class="skill-node__progress-bar-fill"
+            :style="{width: `${masteryProgress}%`}"
+          />
+        </div>
+      </template>
+
+      <template v-if="showXpStack">
+        <div
+          v-if="showXpSegments"
+          class="skill-node__milestone-row skill-node__milestone-row--xp"
+        >
+          <span
+            v-for="step in 5"
+            :key="`xp-step-${step}`"
+            class="skill-node__milestone-segment"
+            :class="{
+              'skill-node__milestone-segment--filled': step <= xpLevel
+            }"
+          />
+        </div>
+
+        <div
+          v-if="showXpBar"
+          class="skill-node__progress-bar skill-node__progress-bar--xp"
+          :title="`${xpValue} XP`"
+        >
+          <div
+            class="skill-node__progress-bar-fill"
+            :style="{width: `${xpProgress}%`}"
+          />
+        </div>
+      </template>
     </div>
 
-    <!-- ARCANE MASTERY -->
+    <!-- RAHMEN: Mastery-Ring -->
     <div
-      v-if="masteryDisplay === 'bar' && design.masteryStyle === 'arcane'"
+      v-if="showMasteryRing"
       class="skill-node__mastery"
+      :style="{'--skill-node-ring-stroke': `${ringConfig.strokeWidth}`}"
     >
       <svg
         class="skill-node__mastery-svg"
@@ -69,17 +119,17 @@
           -->
           <path
             :id="`mastery-path-a-${data.id}`"
-            :d="ARCANE_RING_PATH"
+            :d="masteryRingPath"
           />
 
           <path
             :id="`mastery-path-b-${data.id}`"
-            :d="ARCANE_RING_PATH_B"
+            :d="masteryRingPathB"
           />
 
           <path
             :id="`mastery-path-c-${data.id}`"
-            :d="ARCANE_RING_PATH_C"
+            :d="masteryRingPathC"
           />
 
           <!--
@@ -92,7 +142,7 @@
           -->
           <mask :id="`mastery-spark-mask-${data.id}`">
             <path
-              :d="ARCANE_RING_PATH"
+              :d="masteryRingPath"
               pathLength="100"
               fill="none"
               stroke="white"
@@ -108,7 +158,7 @@
         <!-- Hintergrund -->
         <path
           class="skill-node__mastery-background"
-          :d="ARCANE_RING_PATH"
+          :d="masteryRingPath"
           pathLength="100"
         />
 
@@ -116,7 +166,7 @@
         <path
           v-if="masteryProgress > 0"
           class="skill-node__mastery-progress"
-          :d="ARCANE_RING_PATH"
+          :d="masteryRingPath"
           pathLength="100"
           :style="{
             strokeDasharray: `${masteryProgress} 100`
@@ -322,15 +372,99 @@
       </svg>
     </div>
 
-    <!-- XP-STUFE (Modus "Stufen", 2-5; 5 = gemeistert) -->
+    <!-- RAHMEN: XP-Ring (innen) -->
     <div
-      v-if="masteryDisplay === 'levels' && masteryLevel > 1"
+      v-if="showXpRing"
+      class="skill-node__xp-ring"
+      :style="{'--skill-node-ring-stroke-xp': `${xpRingStrokeWidth}`}"
+      :title="`XP: ${xpValue}`"
+      :aria-label="`${xpValue} XP`"
+    >
+      <svg
+        class="skill-node__xp-ring-svg"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+      >
+        <path
+          class="skill-node__xp-ring-background"
+          :d="xpRingPath"
+          pathLength="100"
+        />
+
+        <path
+          v-if="xpProgress > 0"
+          class="skill-node__xp-ring-progress"
+          :d="xpRingPath"
+          pathLength="100"
+          :style="{strokeDasharray: `${xpProgress} 100`}"
+        />
+      </svg>
+    </div>
+
+    <!-- STUFEN (Meilensteine 1-5; Level 0 bleibt ohne Zahl) -->
+    <div
+      v-if="showMasteryLevelBadge && masteryLevel > 0"
       class="skill-node__level-badge"
       :class="`skill-node__level-badge--${masteryLevel}`"
-      :title="`Stufe ${masteryLevel}`"
-      :aria-label="`Stufe ${masteryLevel}`"
+      :title="`Stufe ${masteryLevel} · ${masteryLevelLabel}`"
+      :aria-label="`Stufe ${masteryLevel}: ${masteryLevelLabel}`"
     >
       {{ masteryLevel }}
+    </div>
+
+    <!-- PROZENT (Mastery 0-100 %) -->
+    <div
+      v-if="showMasteryPercentBadge"
+      class="skill-node__value-badge skill-node__value-badge--percent"
+      :title="`${masteryPercent} %`"
+      :aria-label="`${masteryPercent} Prozent`"
+    >
+      {{ masteryPercent }} %
+    </div>
+
+    <!-- BINÄR (gelernt / nicht gelernt) -->
+    <div
+      v-if="showMasteryBinaryBadge"
+      class="skill-node__value-badge skill-node__value-badge--binary"
+      title="Gelernt"
+      aria-label="Gelernt"
+    >
+      <q-icon
+        name="mdi-check-bold"
+        size="14px"
+      />
+    </div>
+
+    <!-- XP-BADGES (Wissen; rechts unten, Mastery bleibt links) -->
+    <div
+      v-if="showXpPercentBadge"
+      class="skill-node__xp-badge"
+      :title="`${xpPercent} % XP`"
+      :aria-label="`${xpPercent} Prozent XP`"
+    >
+      {{ xpPercent }} %
+    </div>
+
+    <div
+      v-if="showXpLevelBadge && xpLevel > 0"
+      class="skill-node__xp-badge skill-node__xp-badge--level"
+      :class="`skill-node__xp-badge--${xpLevel}`"
+      :title="`XP-Stufe ${xpLevel} · ${xpLevelLabel}`"
+      :aria-label="`XP-Stufe ${xpLevel}: ${xpLevelLabel}`"
+    >
+      {{ xpLevel }}
+    </div>
+
+    <div
+      v-if="showXpBinaryBadge"
+      class="skill-node__xp-badge skill-node__xp-badge--binary"
+      title="XP vorhanden"
+      aria-label="XP vorhanden"
+    >
+      <q-icon
+        name="mdi-lightbulb-on-outline"
+        size="13px"
+      />
     </div>
 
     <!-- SKILL ORB -->
@@ -481,6 +615,53 @@
         v-if="collapsed"
         class="skill-node__collapse-count"
       >{{ descendantCount }}</span>
+    </q-btn>
+
+    <!-- ALLES DARÜBER EINKLAPPEN
+         Oben links, Gegenstück zum Einklappen unten. Blendet alles außer
+         diesem Branch aus; aktiv bleibt der Button sichtbar. -->
+    <q-btn
+      v-if="canIsolate"
+      class="skill-node__isolate"
+      :class="{'skill-node__isolate--active': isolated}"
+      :aria-label="isolateLabel"
+      :title="isolateLabel"
+      dense
+      flat
+      round
+      @click.stop="handleIsolateClick"
+      @pointerdown.stop
+    >
+      <q-icon
+        :name="isolated
+          ? 'mdi-chevron-double-down'
+          : 'mdi-chevron-double-up'"
+        size="14px"
+      />
+      <q-tooltip>{{ isolateLabel }}</q-tooltip>
+    </q-btn>
+
+    <!-- BILD-MODUS: Freies Verschieben (links neben „übernehmen“) -->
+    <q-btn
+      v-if="imageEditing"
+      class="skill-node__image-free"
+      :class="{'skill-node__image-free--active': freeImagePan}"
+      :icon="freeImagePan ? 'mdi-arrow-expand-all' : 'mdi-crop-square'"
+      dense
+      flat
+      round
+      :aria-label="freeImagePan
+        ? 'Freies Verschieben aktiv – Bild bleibt nicht mehr am Rand'
+        : 'Über den Bildrand hinaus verschieben'"
+      :aria-pressed="freeImagePan"
+      @pointerdown.stop.prevent
+      @click.stop="toggleFreeImagePan"
+    >
+      <q-tooltip>
+        {{ freeImagePan
+          ? 'Freies Verschieben aus: Bild stoppt wieder am Rand'
+          : 'Über den Bildrand hinaus verschieben' }}
+      </q-tooltip>
     </q-btn>
 
     <!-- BILD-MODUS: Position übernehmen (unten rechts, spiegelt das Einklapp-Badge) -->
@@ -676,6 +857,22 @@
 import {computed, inject, ref, watch} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import SkillOrb from "@/components/skilltree/SkillOrb.vue";
+import {
+  DEFAULT_NODE_BADGE_PLACEMENT,
+  DEFAULT_NODE_PROGRESS_MODES,
+  NODE_BADGE_PLACEMENT_IDS,
+  NODE_PROGRESS_MODE_IDS
+} from '@/data/skilltree/progressStyles'
+import {
+  getLevelLabels,
+  masteryLevelFromValue,
+  percentFromMastery,
+  PROGRESS_MODES,
+  XP_DISPLAY_MODES,
+  XP_MAX,
+  xpLevelFromValue,
+  xpPercentFromValue
+} from '@/utils/skilltree/skillProgress'
 
 const props = defineProps({
   data: {
@@ -700,10 +897,34 @@ const props = defineProps({
   },
 
   // 'bar' = klassischer 0-1000-Balken/Ring,
-  // 'levels' = XP-Stufen 1-5 (5 = gemeistert).
+  // 'levels' = Stufen 0-5 (5 = gemeistert).
   masteryDisplayMode: {
     type: String,
     default: 'bar'
+  },
+
+  // Namensstil der 5 Stufen (Dreyfus/Gaming). Nur Anzeige, keine Daten.
+  levelNamingStyle: {
+    type: String,
+    default: 'dreyfus'
+  },
+
+  // XP-Anzeige (Wissen): off/binary/percent/bar/levels.
+  xpDisplayMode: {
+    type: String,
+    default: 'off'
+  },
+
+  // Kombinierbare Bausteine: badges/bars/milestones/frame.
+  progressModes: {
+    type: Array,
+    default: () => [...DEFAULT_NODE_PROGRESS_MODES]
+  },
+
+  // Kreise: inline in der Node oder am Rand (halb außen).
+  badgePlacement: {
+    type: String,
+    default: DEFAULT_NODE_BADGE_PLACEMENT
   },
 
   coverLayout: {
@@ -727,6 +948,18 @@ const props = defineProps({
   descendantCount: {
     type: Number,
     default: 0
+  },
+
+  // true, wenn der Node den Branch isolieren darf (nicht in Mini-/Sub-Trees).
+  canIsolate: {
+    type: Boolean,
+    default: false
+  },
+
+  // true, wenn aktuell nur der Branch unter diesem Node sichtbar ist.
+  isolated: {
+    type: Boolean,
+    default: false
   },
 
   // Hover-Hervorhebung: überfahrene und geöffnete Skills voll sichtbar.
@@ -764,6 +997,7 @@ const emit = defineEmits([
   'replace-node',
   'delete-node',
   'toggle-collapse',
+  'toggle-isolate',
   'edit-image',
   'reset-image-fit',
   'finish-image-edit'
@@ -801,29 +1035,47 @@ function toggleExpanded() {
 const IMAGE_SCALE_MIN = 1
 const IMAGE_SCALE_MAX = 4
 
+// Freies Verschieben: deutlich mehr Spielraum als der Rand erlaubt,
+// damit das Bild bewusst über die Node-Kante hinaus wandern kann.
+const IMAGE_FREE_OFFSET_MAX = 100
+
 /**
  * Normalisiert die Bildposition:
  * - `scale` 1…4 (1 = füllt den Node wie `object-fit: cover`)
- * - `x`/`y` in Prozent der Bildfläche, begrenzt auf den Bereich, in dem
- *   das Bild den Node noch vollständig bedeckt.
+ * - `x`/`y` in Prozent der Bildfläche. Standardmäßig begrenzt auf den
+ *   Bereich, in dem das Bild den Node noch vollständig bedeckt.
+ * - `free` hebt diese Grenze auf: Das Bild darf über den Rand hinaus.
  */
 function normalizeImageFit(fit) {
   const scale = Math.min(
     IMAGE_SCALE_MAX,
     Math.max(IMAGE_SCALE_MIN, Number(fit?.scale) || 1)
   )
-  const maxOffset = (scale - 1) * 50
+  const free = fit?.free === true
+  const maxOffset = free ? IMAGE_FREE_OFFSET_MAX : (scale - 1) * 50
 
   return {
     scale,
     x: Math.min(maxOffset, Math.max(-maxOffset, Number(fit?.x) || 0)),
-    y: Math.min(maxOffset, Math.max(-maxOffset, Number(fit?.y) || 0))
+    y: Math.min(maxOffset, Math.max(-maxOffset, Number(fit?.y) || 0)),
+    free
   }
 }
 
 // Lokaler Stand während des Verschiebens; gespeichert wird erst beim
 // Bestätigen über den Check-Button.
 const localImageFit = ref(normalizeImageFit(props.data.imageFit))
+
+// Freies Verschieben ist nur eine Bearbeitungs-Option; gespeichert wird
+// sie zusammen mit der Position, damit der Ausschnitt reproduzierbar bleibt.
+const freeImagePan = computed(() => localImageFit.value.free === true)
+
+function toggleFreeImagePan() {
+  localImageFit.value = normalizeImageFit({
+    ...localImageFit.value,
+    free: !freeImagePan.value
+  })
+}
 
 const imagePointers = new Map()
 let imageDrag = null
@@ -937,18 +1189,23 @@ function handleImagePointerMove(event) {
     return
   }
 
-  const rect = event.currentTarget?.getBoundingClientRect?.()
+  // Die Bildposition rechnet in Prozent der unskalierten Node-Fläche.
+  // `offsetWidth`/`offsetHeight` ignorieren den Vue-Flow-Zoom, damit sich
+  // das Bild bei jedem Zoom direkt am Zeiger bewegt (`getBoundingClientRect`
+  // wäre um den Zoomfaktor größer und der Drag dadurch träge).
+  const width = event.currentTarget?.offsetWidth
+  const height = event.currentTarget?.offsetHeight
 
-  if (!rect?.width || !rect?.height) {
+  if (!width || !height) {
     return
   }
 
   localImageFit.value = normalizeImageFit({
     ...imageDrag.fit,
     x: imageDrag.fit.x +
-      ((event.clientX - imageDrag.startX) / rect.width) * 100,
+      ((event.clientX - imageDrag.startX) / width) * 100,
     y: imageDrag.fit.y +
-      ((event.clientY - imageDrag.startY) / rect.height) * 100
+      ((event.clientY - imageDrag.startY) / height) * 100
   })
 }
 
@@ -1005,21 +1262,168 @@ const masteryProgress = computed(() => {
   )
 })
 
-// Stufen-Anzeige: 1-5, wobei 5 nur bei voller Mastery (1000) erreicht
-// wird. 0/1 zeigen bewusst keine Zahl am Node.
+// Stufen-Anzeige: 0-5. Level 0 hat noch keinen Meilenstein erreicht und
+// zeigt bewusst keine Zahl am Node; ab Level 1 erscheint der Badge.
 const masteryDisplay = computed(
-  () => (props.masteryDisplayMode === 'levels' ? 'levels' : 'bar')
+  () => (PROGRESS_MODES.includes(props.masteryDisplayMode)
+    ? props.masteryDisplayMode
+    : 'bar')
 )
 
-const masteryLevel = computed(() => {
-  const mastery = Number(props.data?.mastery) || 0
+const masteryPercent = computed(
+  () => percentFromMastery(props.data?.mastery ?? 0)
+)
 
-  if (mastery >= 1000) {
-    return 5
-  }
+const masteryIsLearned = computed(
+  () => props.data?.state === 'active' || props.data?.state === 'mastered'
+)
 
-  return Math.max(1, Math.min(5, Math.floor(mastery / 250) + 1))
+const masteryLevel = computed(
+  () => masteryLevelFromValue(props.data?.mastery ?? 0)
+)
+
+const masteryLevelLabel = computed(
+  () => getLevelLabels(props.levelNamingStyle)[masteryLevel.value - 1] ?? ''
+)
+
+// XP (Wissen) ist eine eigene Achse: gleiche Level-Logik, eigene Farbe
+// und eigene Badge-Position, damit Mastery und XP gleichzeitig lesbar
+// bleiben.
+const xpDisplay = computed(
+  () => (XP_DISPLAY_MODES.includes(props.xpDisplayMode)
+    ? props.xpDisplayMode
+    : 'off')
+)
+
+const xpValue = computed(() => {
+  const numeric = Number(props.data?.xp) || 0
+
+  return Math.max(0, Math.min(XP_MAX, numeric))
 })
+
+const xpProgress = computed(() => (xpValue.value / XP_MAX) * 100)
+
+const xpPercent = computed(() => xpPercentFromValue(xpValue.value))
+
+const xpLevel = computed(() => xpLevelFromValue(xpValue.value))
+
+const xpLevelLabel = computed(
+  () => getLevelLabels(props.levelNamingStyle)[xpLevel.value - 1] ?? ''
+)
+
+const xpIsPresent = computed(() => xpValue.value > 0)
+
+// ─────────────────────────────────────────
+// NODE-LAYOUT (Border-Stil ist getrennt)
+// ─────────────────────────────────────────
+
+// Vier kombinierbare Bausteine. Eine leere Auswahl ist gültig.
+const activeProgressModes = computed(() => {
+  const source = Array.isArray(props.progressModes)
+    ? props.progressModes
+    : []
+  const selected = new Set(
+    source.filter(id => NODE_PROGRESS_MODE_IDS.includes(id))
+  )
+
+  return selected
+})
+
+const showBadges = computed(
+  () => activeProgressModes.value.has('badges')
+)
+
+const showBars = computed(
+  () => activeProgressModes.value.has('bars')
+)
+
+const showMilestones = computed(
+  () => activeProgressModes.value.has('milestones')
+)
+
+const showFrame = computed(
+  () => activeProgressModes.value.has('frame')
+)
+
+const resolvedBadgePlacement = computed(
+  () => (NODE_BADGE_PLACEMENT_IDS.includes(props.badgePlacement)
+    ? props.badgePlacement
+    : DEFAULT_NODE_BADGE_PLACEMENT)
+)
+
+const badgesAtBorder = computed(
+  () => showBadges.value && resolvedBadgePlacement.value === 'border'
+)
+
+// Balken gelten für `bar` und `levels`; Prozent bleibt beim Kreis.
+// 5 Striche nur für `levels`.
+
+const showMasteryBar = computed(
+  () => showBars.value &&
+    ['bar', 'levels'].includes(masteryDisplay.value)
+)
+
+const showMasterySegments = computed(
+  () => showMilestones.value && masteryDisplay.value === 'levels'
+)
+
+const showMasteryRing = computed(
+  () => showFrame.value &&
+    ['bar', 'levels', 'percent'].includes(masteryDisplay.value)
+)
+
+const showMasteryLevelBadge = computed(
+  () => showBadges.value && masteryDisplay.value === 'levels'
+)
+
+const showMasteryPercentBadge = computed(
+  () => showBadges.value && masteryDisplay.value === 'percent'
+)
+
+const showMasteryBinaryBadge = computed(
+  () => showBadges.value &&
+    masteryDisplay.value === 'binary' &&
+    masteryIsLearned.value
+)
+
+const showXpBar = computed(
+  () => showBars.value && ['bar', 'levels'].includes(xpDisplay.value)
+)
+
+const showXpSegments = computed(
+  () => showMilestones.value && xpDisplay.value === 'levels'
+)
+
+const showXpRing = computed(
+  () => showFrame.value &&
+    ['bar', 'levels', 'percent'].includes(xpDisplay.value)
+)
+
+const showXpLevelBadge = computed(
+  () => showBadges.value && xpDisplay.value === 'levels'
+)
+
+const showXpPercentBadge = computed(
+  () => showBadges.value && xpDisplay.value === 'percent'
+)
+
+const showXpBinaryBadge = computed(
+  () => showBadges.value &&
+    xpDisplay.value === 'binary' &&
+    xpIsPresent.value
+)
+
+const showMasteryStack = computed(
+  () => showMasteryBar.value || showMasterySegments.value
+)
+
+const showXpStack = computed(
+  () => showXpBar.value || showXpSegments.value
+)
+
+const hasStackProgress = computed(
+  () => showMasteryStack.value || showXpStack.value
+)
 
 const focusTier = computed(() => {
   const value = Number(props.data?.focusTier)
@@ -1028,32 +1432,71 @@ const focusTier = computed(() => {
 })
 
 // ─────────────────────────────────────────
-// ARCANE-GLOW-RING
+// GLOW-RINGE
 // ─────────────────────────────────────────
 
 /*
  * Der Ring beginnt bei 12 Uhr (oben mittig) und läuft im Uhrzeigersinn
- * einmal herum. Vorher startete er in der linken oberen Ecke, wodurch
- * die XP-Linie und die Partikel "falsch" begannen.
+ * einmal herum. `pathLength="100"` normalisiert die Länge, damit die
+ * Prozent-Dasharrays unabhängig von der Ringgröße funktionieren.
  *
- * `pathLength="100"` normalisiert die Länge: Die Prozent-Dasharrays
- * (Mastery 0–100) funktionieren damit unabhängig von der Ringgröße.
- *
- * Die Partikel laufen auf zwei leicht eingerückten Varianten, damit sie
- * nicht exakt auf derselben Linie kleben.
+ * Form und Strichstärke kommen aus dem Border-Stil (`design.ring`):
+ * Modern folgt dem 16px-Radius, Arcane bleibt eckig, Fantasy wird
+ * eckig und dicker, damit der 10px-Rahmen den Ring nicht schluckt.
  */
-const ARCANE_RING_PATH =
-  'M 50 2 H 96 A 2 2 0 0 1 98 4 V 96 A 2 2 0 0 1 96 98 ' +
-  'H 4 A 2 2 0 0 1 2 96 V 4 A 2 2 0 0 1 4 2 H 50'
+const ringConfig = computed(() => {
+  const ring = props.design?.ring
+  const numeric = value => Number.isFinite(Number(value))
 
-const ARCANE_RING_PATH_B =
-  'M 50 3 H 96 A 1 1 0 0 1 97 4 V 96 A 1 1 0 0 1 96 97 ' +
-  'H 4 A 1 1 0 0 1 3 96 V 4 A 1 1 0 0 1 4 3 H 50'
+  return {
+    inset: numeric(ring?.inset) ? Number(ring.inset) : 2,
+    radius: numeric(ring?.radius) ? Number(ring.radius) : 2,
+    strokeWidth: numeric(ring?.strokeWidth)
+      ? Number(ring.strokeWidth)
+      : 3
+  }
+})
 
-const ARCANE_RING_PATH_C =
-  'M 50 3.5 H 95.75 A 0.75 0.75 0 0 1 96.5 4.25 V 95.75 ' +
-  'A 0.75 0.75 0 0 1 95.75 96.5 H 4.25 A 0.75 0.75 0 0 1 3.5 95.75 ' +
-  'V 4.25 A 0.75 0.75 0 0 1 4.25 3.5 H 50'
+function roundedRingPath(inset, radius) {
+  const max = 100 - inset
+  const r = Math.max(0, Math.min(radius, (max - inset) / 2))
+  const corner = inset + r
+
+  return `M 50 ${inset} H ${max - r} A ${r} ${r} 0 0 1 ${max} ${corner} ` +
+    `V ${max - r} A ${r} ${r} 0 0 1 ${max - r} ${max} ` +
+    `H ${corner} A ${r} ${r} 0 0 1 ${inset} ${max - r} ` +
+    `V ${corner} A ${r} ${r} 0 0 1 ${corner} ${inset} H 50`
+}
+
+const masteryRingPath = computed(
+  () => roundedRingPath(
+    ringConfig.value.inset,
+    ringConfig.value.radius
+  )
+)
+
+const masteryRingPathB = computed(
+  () => roundedRingPath(
+    ringConfig.value.inset + 1,
+    Math.max(1, ringConfig.value.radius - 1)
+  )
+)
+
+const masteryRingPathC = computed(
+  () => roundedRingPath(
+    ringConfig.value.inset + 1.5,
+    Math.max(0.75, ringConfig.value.radius - 1.25)
+  )
+)
+
+// XP-Ring außen um den Mastery-Ring: gleiche Form, etwas größerer Radius.
+const xpRingPath = computed(
+  () => roundedRingPath(0, ringConfig.value.radius + 1)
+)
+
+const xpRingStrokeWidth = computed(
+  () => Math.max(1, ringConfig.value.strokeWidth - 1.5)
+)
 
 // Einklappen nur im Haupt-Tree: eingebettete Sub-Trees sind read-only
 // und folgen ihrer Karte.
@@ -1072,6 +1515,15 @@ const collapseLabel = computed(() => {
 
 function handleCollapseClick() {
   emit('toggle-collapse', props.data.id)
+}
+
+const isolateLabel = computed(() => props.isolated
+  ? 'Branch-Isolation aufheben'
+  : 'Alles darüber einklappen'
+)
+
+function handleIsolateClick() {
+  emit('toggle-isolate', props.data.id)
 }
 
 /*
@@ -1263,25 +1715,76 @@ const stateLabel = computed(() => {
     box-shadow: 0 0 10px rgba(246, 196, 83, 0.6);
   }
 
-  // ─────────────────────────────────────────
-  // STANDARD MASTERY
-  // ─────────────────────────────────────────
+  // XP-ACHSE (Wissen)
+  // Eigene Farbe (Himmelblau), damit sie nie mit Mastery verwechselt wird.
 
-  &__mastery-bar {
+  &__xp-badge {
     position: absolute;
-    left: 12px;
-    right: 12px;
+    right: 8px;
+    bottom: 8px;
+    z-index: 6;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+
+    border: 1px solid currentColor;
+    border-radius: 999px;
+
+    background: #111827;
+    color: #67e8f9;
+
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+
+    pointer-events: none;
+  }
+
+  &__xp-badge--5 {
+    color: #a5f3fc;
+
+    box-shadow: 0 0 8px rgba(103, 232, 249, 0.6);
+  }
+
+  &__xp-badge--binary {
+    width: 22px;
+    padding: 0;
+  }
+
+  // FORTSCHRITTS-STAPEL (Striche + Balken pro Achse)
+  &__progress-stack {
+    position: absolute;
+    left: 40px;
+    right: 40px;
     bottom: 12px;
+    z-index: 5;
 
-    height: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
 
-    background: rgba(0, 0, 0, 0.15);
-    border-radius: var(--skill-node-mastery-radius);
+    pointer-events: none;
+  }
+
+  &__progress-bar {
+    height: 4px;
+
+    background: rgba(0, 0, 0, 0.12);
+    border-radius: 999px;
     overflow: hidden;
   }
 
-  &__mastery-bar-progress {
+  &__progress-bar-fill {
     position: relative;
+
     height: 100%;
 
     background: linear-gradient(
@@ -1296,27 +1799,156 @@ const stateLabel = computed(() => {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5),
     0 0 4px var(--skill-node-frame-color);
 
-    border-radius: var(--skill-node-mastery-radius);
+    border-radius: 999px;
 
     transition: width 0.4s ease-out;
     overflow: hidden;
   }
 
-  &__mastery-bar--shine {
-    .skill-node__mastery-bar-progress::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 20px;
+  &__progress-bar--xp .skill-node__progress-bar-fill {
+    background: linear-gradient(90deg, #0284c7, #67e8f9);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 0 5px rgba(56, 189, 248, 0.6);
+  }
 
-      background: rgba(255, 255, 255, 0.35);
+  &__progress-bar--shine .skill-node__progress-bar-fill::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 20px;
 
-      transform: skewX(-20deg);
-      animation: mastery-shine 3s infinite;
+    background: rgba(255, 255, 255, 0.35);
+
+    transform: skewX(-20deg);
+    animation: mastery-shine 3s infinite;
+  }
+
+  &__milestone-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+  }
+
+  &__milestone-segment {
+    height: 4px;
+
+    border-radius: 999px;
+
+    background: rgba(0, 0, 0, 0.15);
+  }
+
+  &__milestone-segment--filled {
+    background: var(--skill-node-frame-color, #7c3aed);
+
+    box-shadow: 0 0 3px var(--skill-node-frame-color, #7c3aed);
+  }
+
+  &__milestone-row--xp &__milestone-segment--filled {
+    background: #0ea5e9;
+
+    box-shadow: 0 0 3px rgba(56, 189, 248, 0.7);
+  }
+
+  // RAHMEN: XP-Ring außen um den Mastery-Ring
+  &__xp-ring {
+    position: absolute;
+    z-index: 1;
+
+    top: -8px;
+    left: -8px;
+
+    width: calc(100% + 16px);
+    height: calc(100% + 16px);
+
+    pointer-events: none;
+  }
+
+  &__xp-ring-svg {
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    overflow: visible;
+  }
+
+  &__xp-ring-background,
+  &__xp-ring-progress {
+    fill: none;
+  }
+
+  &__xp-ring-background {
+    stroke: rgba(0, 0, 0, 0.06);
+    stroke-width: var(--skill-node-ring-stroke-xp, 1.5);
+  }
+
+  &__xp-ring-progress {
+    stroke: #38bdf8;
+    stroke-width: var(--skill-node-ring-stroke-xp, 1.5);
+    stroke-linecap: round;
+
+    filter: drop-shadow(0 0 2px rgba(56, 189, 248, 0.65));
+
+    transition: stroke-dasharray 0.3s ease;
+  }
+
+  // Prozent-/Binär-Anzeige (Modi "percent" und "binary")
+  &__value-badge {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    z-index: 6;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+
+    border: 1px solid currentColor;
+    border-radius: 999px;
+
+    background: #111827;
+    color: var(--skill-node-frame-color, #7c3aed);
+
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+
+    pointer-events: none;
+  }
+
+  &__value-badge--binary {
+    width: 22px;
+    padding: 0;
+
+    color: #4ade80;
+  }
+
+  // Kreise am Rand: halb außen an den unteren Ecken.
+  // Der Zoom-/Expand-Button rechts rückt nach innen, damit der Kreis Platz hat.
+  &--badges-border {
+    .skill-node__level-badge,
+    .skill-node__value-badge {
+      left: -16px;
+    }
+
+    .skill-node__xp-badge {
+      right: -16px;
+    }
+
+    .skill-node__zoom {
+      right: 26px;
     }
   }
 
+  // Balken laufen jetzt über den Fortschritts-Stapel (__progress-bar).
   @keyframes mastery-shine {
     from {
       left: -30px;
@@ -1360,7 +1992,7 @@ const stateLabel = computed(() => {
 
   &__mastery-background {
     stroke: rgba(0, 0, 0, 0.08);
-    stroke-width: 3;
+    stroke-width: var(--skill-node-ring-stroke, 3);
   }
 
   &__mastery-progress {
@@ -1372,7 +2004,7 @@ const stateLabel = computed(() => {
       black
     );
 
-    stroke-width: 3;
+    stroke-width: var(--skill-node-ring-stroke, 3);
     stroke-linecap: round;
 
 
@@ -1382,16 +2014,16 @@ const stateLabel = computed(() => {
   }
 
   // ─────────────────────────────────────────
-  // RING-MASTERY LAYERING (arcaneglow)
+  // RING-MASTERY LAYERING (Fortschritts-Stil "frame")
   //
-  // Die XP-Linie läuft um den Node herum.
+  // Mastery- und XP-Ring laufen um den Node herum.
   // Reihenfolge von vorne nach hinten:
-  // innerer Rahmen > XP-Linie > äußerer Rahmen
+  // innerer Rahmen > Ringe > äußerer Rahmen
   // ─────────────────────────────────────────
 
-  &--arcane-mastery {
-    // Inneren Rahmen oberhalb der XP-Linie nachzeichnen,
-    // damit die Linie den Rahmen nicht überlagert.
+  &--progress-frame {
+    // Inneren Rahmen oberhalb der Ringe nachzeichnen,
+    // damit die Linien den Rahmen nicht überlagern.
     &::before {
       content: '';
 
@@ -1405,7 +2037,8 @@ const stateLabel = computed(() => {
       pointer-events: none;
     }
 
-    .skill-node__mastery {
+    .skill-node__mastery,
+    .skill-node__xp-ring {
       z-index: 2;
     }
 
@@ -1704,7 +2337,7 @@ const stateLabel = computed(() => {
     // Früher stand er hier wieder im Fluss – dadurch schob ihn ein
     // mehrzeiliger Titel nach unten.
 
-    .skill-node__mastery-bar {
+    .skill-node__progress-stack {
       z-index: 2;
     }
   }
@@ -1730,6 +2363,52 @@ const stateLabel = computed(() => {
   &--transparent#{&}--locked {
     opacity: 0.2;
     filter: grayscale(1);
+  }
+
+  // Cover-Layout: Der Titel überragt den Node. Bei Gruppen-Opacity scheinen
+  // die Kanten durch die Titel-Pille. Deshalb hier nicht das ganze Node
+  // dimmen, sondern nur die Kinder außer dem Titel – die Pille bleibt
+  // deckend und verdeckt die Linien.
+  &--transparent#{&}--available#{&}--cover-layout {
+    opacity: 1;
+    filter: none;
+
+    border-color: color-mix(
+      in srgb,
+      var(--skill-node-frame-color) 38%,
+      transparent
+    );
+    box-shadow: none;
+
+    > :not(.skill-node__title) {
+      opacity: 0.5;
+      filter: grayscale(1);
+    }
+
+    > .skill-node__title {
+      color: color-mix(in srgb, currentColor 82%, transparent);
+    }
+  }
+
+  &--transparent#{&}--locked#{&}--cover-layout {
+    opacity: 1;
+    filter: none;
+
+    border-color: color-mix(
+      in srgb,
+      var(--skill-node-frame-color) 20%,
+      transparent
+    );
+    box-shadow: none;
+
+    > :not(.skill-node__title) {
+      opacity: 0.2;
+      filter: grayscale(1);
+    }
+
+    > .skill-node__title {
+      color: color-mix(in srgb, currentColor 62%, transparent);
+    }
   }
 
   // Eingeklappte Nodes erhalten KEINE Sonderbehandlung: Sie werden wie
@@ -1958,13 +2637,13 @@ const stateLabel = computed(() => {
 }
 
 // ─────────────────────────────────────────
-// BILD-POSITION: BESTÄTIGEN
+// BILD-POSITION: BESTÄTIGEN & FREI VERSCHIEBEN
 // ─────────────────────────────────────────
 
-// Kleiner Check-Button unten rechts (spiegelt das Einklapp-Badge links).
-.skill-node__image-done {
+// Beide kleinen Bubble-Buttons unten rechts: identische Geometrie.
+.skill-node__image-done,
+.skill-node__image-free {
   position: absolute;
-  right: 10px;
   bottom: -12px;
   z-index: 8;
 
@@ -1974,22 +2653,56 @@ const stateLabel = computed(() => {
   height: 24px;
   padding: 0;
 
-  color: #22c55e;
   background: var(--skill-node-background);
+  border-radius: 50%;
+
+  -webkit-tap-highlight-color: transparent;
+}
+
+// Kleiner Check-Button unten rechts (spiegelt das Einklapp-Badge links).
+.skill-node__image-done {
+  right: 10px;
+
+  color: #22c55e;
 
   // MainLayout setzt im Dark Mode global einen grauen 2-px-Rahmen auf
   // alle Buttons – der ist hier spezifischer und muss überschrieben werden.
   border: 1px solid rgba(34, 197, 94, 0.85) !important;
-  border-radius: 50%;
 
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25),
   0 0 8px rgba(34, 197, 94, 0.45);
 
-  -webkit-tap-highlight-color: transparent;
-
   &:hover {
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3),
     0 0 12px rgba(34, 197, 94, 0.65);
+  }
+}
+
+// Freies Verschieben: links daneben. Aktiv = lila gefüllt, damit der
+// Zustand ohne Tooltip erkennbar ist.
+.skill-node__image-free {
+  right: 42px;
+
+  color: #a78bfa;
+
+  border: 1px solid rgba(167, 139, 250, 0.7) !important;
+
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25),
+  0 0 6px rgba(167, 139, 250, 0.35);
+
+  &:hover {
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3),
+    0 0 10px rgba(167, 139, 250, 0.6);
+  }
+
+  &--active {
+    color: #f8fafc;
+
+    background: #7c3aed;
+
+    border-color: #c4b5fd !important;
+
+    box-shadow: 0 0 10px rgba(124, 58, 237, 0.75);
   }
 }
 
@@ -2002,6 +2715,57 @@ const stateLabel = computed(() => {
 //
 // Bewusst NICHT mittig: Dort sitzt der SkillOrb (Status-Kugel) und darunter
 // starten die Verbindungen zum nächsten Node.
+// Branch-Isolation: gleiche Pille wie das Einklappen unten, aber oben links.
+// Blendet alles außer dem Branch unter diesem Node aus.
+.skill-node__isolate {
+  position: absolute;
+  left: 10px;
+  top: -12px;
+  z-index: 5;
+
+  min-width: 20px;
+  min-height: 20px;
+  height: 20px;
+  padding: 0 5px;
+
+  color: inherit;
+  background: var(--skill-node-background);
+  border: 1px solid var(--skill-node-frame-color) !important;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+
+  opacity: 0;
+  pointer-events: none;
+
+  transition: opacity 0.15s ease, box-shadow 0.15s ease;
+
+  -webkit-tap-highlight-color: transparent;
+
+  & :deep(.q-btn__content) {
+    flex-wrap: nowrap;
+    gap: 2px;
+    line-height: 1;
+  }
+
+  &:hover {
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  }
+}
+
+.skill-node:hover .skill-node__isolate,
+.skill-node:focus-within .skill-node__isolate,
+.skill-node__isolate--active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .skill-node__isolate {
+    opacity: 0.55;
+    pointer-events: auto;
+  }
+}
+
 .skill-node__collapse {
   position: absolute;
   left: 10px;
@@ -2203,10 +2967,10 @@ const stateLabel = computed(() => {
 }
 
 .skill-node__menu-button {
-  width: calc(22px * var(--skilltree-menu-scale, 1));
-  height: calc(22px * var(--skilltree-menu-scale, 1));
-  min-width: calc(22px * var(--skilltree-menu-scale, 1)) !important;
-  min-height: calc(22px * var(--skilltree-menu-scale, 1));
+  width: calc(20px * var(--skilltree-menu-scale, 1));
+  height: calc(20px * var(--skilltree-menu-scale, 1));
+  min-width: calc(20px * var(--skilltree-menu-scale, 1)) !important;
+  min-height: calc(20px * var(--skilltree-menu-scale, 1));
   padding: 0;
 
   background: rgba(255, 255, 255, 0.82);

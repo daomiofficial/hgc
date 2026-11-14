@@ -99,6 +99,38 @@ export async function loadMusicDirectoryHandle() {
   return loadDirectoryHandleByKey(MUSIC_DIRECTORY_HANDLE_KEY)
 }
 
+// Removes a persisted directory handle from IndexedDB.
+async function removeDirectoryHandleByKey(key) {
+  const database = await openDatabase()
+
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(STORE_NAME, 'readwrite')
+    const store = transaction.objectStore(STORE_NAME)
+
+    store.delete(key)
+
+    transaction.oncomplete = () => {
+      database.close()
+      resolve()
+    }
+
+    transaction.onerror = () => {
+      database.close()
+      reject(transaction.error)
+    }
+  })
+}
+
+// Removes the connected video directory handle.
+export async function clearDirectoryHandle() {
+  return removeDirectoryHandleByKey(VIDEO_DIRECTORY_HANDLE_KEY)
+}
+
+// Removes the connected music directory handle.
+export async function clearMusicDirectoryHandle() {
+  return removeDirectoryHandleByKey(MUSIC_DIRECTORY_HANDLE_KEY)
+}
+
 // Checks whether access to the directory is currently available.
 export async function verifyDirectoryPermission(directoryHandle) {
   if (!directoryHandle) {
@@ -110,6 +142,19 @@ export async function verifyDirectoryPermission(directoryHandle) {
   })
 
   return permission === 'granted'
+}
+
+// Returns the raw permission state ('granted' | 'prompt' | 'denied').
+export async function getDirectoryPermissionState(directoryHandle) {
+  if (!directoryHandle) {
+    return 'unavailable'
+  }
+
+  try {
+    return await directoryHandle.queryPermission({mode: 'read'})
+  } catch {
+    return 'unknown'
+  }
 }
 
 export async function requestDirectoryPermission(directoryHandle) {

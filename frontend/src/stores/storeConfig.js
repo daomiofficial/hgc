@@ -25,6 +25,11 @@ import {
   DEFAULT_CHAT_BUBBLE_DESIGN,
   DEFAULT_CHAT_BUBBLE_FRIEND_COLOR
 } from '@/data/challenges/chatBubbleDesigns'
+import {
+  DEFAULT_QUESTLINE_SOUND_VOLUME,
+  QUESTLINE_SOUND_OPTIONS,
+  normalizeQuestlineSoundUrl
+} from '@/data/questlines/questlineSounds'
 
 export const useStoreConfig = defineStore(
   'storeConfig',
@@ -55,8 +60,14 @@ export const useStoreConfig = defineStore(
       chatBubbleFriendColor: DEFAULT_CHAT_BUBBLE_FRIEND_COLOR,
 
       // Chatfenster halbtransparent, damit die Sterne im Overlay-Modus
-      // durchscheinen. false = solide Fläche wie zuvor.
-      chatBackgroundTransparent: true,
+      // durchscheinen. false = solide Fläche (Default, weniger ablenkend).
+      chatBackgroundTransparent: false,
+      chatTransparencyDefaultVersion: 1,
+
+      // Questline-Narrator: kurzer Weiter-Sound + Lautstärke.
+      // Gerätespezifische UI-Präferenz, default aus ('' = kein Sound).
+      questlineNextSound: '',
+      questlineSoundVolume: DEFAULT_QUESTLINE_SOUND_VOLUME,
     }
 
     const settings = reactive({...defaults})
@@ -117,8 +128,36 @@ export const useStoreConfig = defineStore(
       }
 
       if (typeof settings.chatBackgroundTransparent !== 'boolean') {
-        settings.chatBackgroundTransparent = true
+        settings.chatBackgroundTransparent = false
       }
+
+      /*
+       * Einmalige Korrektur: Das Feld wurde kurz mit Default `true`
+       * eingeführt und konnte deshalb bereits gespeichert worden sein.
+       * Der Marker verhindert, dass eine spätere bewusste Aktivierung
+       * beim nächsten Laden wieder überschrieben wird.
+       */
+      if (Number(saved.chatTransparencyDefaultVersion) < 1) {
+        settings.chatBackgroundTransparent = false
+      }
+
+      settings.chatTransparencyDefaultVersion = 1
+
+      // Questline-Sounds: unbekannte/entfernte Sound-Pfade fallen auf
+      // "aus" zurück; die Lautstärke bleibt im Bereich 0–1.
+      const nextSound = normalizeQuestlineSoundUrl(settings.questlineNextSound)
+
+      settings.questlineNextSound = QUESTLINE_SOUND_OPTIONS.some(
+        option => option.value === nextSound
+      )
+        ? nextSound
+        : ''
+
+      const soundVolume = Number(settings.questlineSoundVolume)
+
+      settings.questlineSoundVolume = Number.isFinite(soundVolume)
+        ? Math.min(1, Math.max(0, soundVolume))
+        : DEFAULT_QUESTLINE_SOUND_VOLUME
 
       delete settings.revealLayoutHeader
 

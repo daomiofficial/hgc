@@ -178,7 +178,7 @@ export const useCloudChallengesStore = defineStore(
     /**
      * Neue Herausforderung an einen Freund senden.
      *
-     * @param {{friendId: string, title: string, description: string, unit: string}} payload
+     * @param {{friendIds: string[], title: string, description: string, unit: string}} payload
      * @returns {Promise<Object>} Ergebnis
      */
     async function create(payload) {

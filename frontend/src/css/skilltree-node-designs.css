@@ -75,9 +75,7 @@
 
 
 .skill-tree--arcane,
-.skill-tree--arcaneglow,
-.skill-node--design-arcane,
-.skill-node--design-arcaneglow {
+.skill-node--design-arcane {
   --skill-node-radius: 0px;
   --skill-node-border-width: 4px;
   --skill-node-border-style: solid;

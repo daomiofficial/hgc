@@ -432,7 +432,7 @@
 <script setup>
 // region IMPORTS
 
-import {computed, onMounted, reactive, ref} from 'vue'
+import {computed, onMounted, reactive, ref, watch} from 'vue'
 import {Notify, useQuasar} from 'quasar'
 
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
@@ -442,14 +442,11 @@ import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics
 import {extractYouTubeId} from '@/utils/youtube'
 import {videoCategories} from '@/data/workout/videoCategories'
 import {
-  saveDirectoryHandle,
-  loadDirectoryHandle,
-  verifyDirectoryPermission,
-  requestDirectoryPermission,
   getVideoFiles,
   createVideoFileIndex,
   findMatchingVideoFile
 } from '@/utils/localFileSystem'
+import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {formatDuration, formatDurationInput, parseDuration} from '@/utils/timeUtils'
 
 import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
@@ -474,6 +471,7 @@ const $q = useQuasar()
 const storeVideoLibrary = useStoreVideoLibrary()
 const storeWorkouts = useStoreWorkouts()
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
+const localFiles = useLocalFileAccessStore()
 
 // ref
 const search = ref('')
@@ -725,11 +723,13 @@ const deleteUsageCount = computed(() => {
  * Loads the saved video folder and prepares the first local video for playback.
  */
 onMounted(async () => {
-  if (!supportsFileSystemAccess) {
+  await localFiles.init()
+
+  if (!localFiles.supported) {
     return
   }
 
-  const directoryHandle = await loadDirectoryHandle()
+  const directoryHandle = localFiles.videoHandle
 
   if (!directoryHandle) {
     return
@@ -737,40 +737,28 @@ onMounted(async () => {
 
   savedDirectoryHandle.value = directoryHandle
 
-  const hasPermission =
-    await verifyDirectoryPermission(directoryHandle)
+  const hasPermission = await localFiles.refreshPermission('video')
 
-  if (hasPermission) {
-    needsDirectoryPermission.value = false
-    await storeVideoLibrary.autoMatchLocalFiles(directoryHandle)
-    await refreshLocalAvailability()
-    return
-  }
-
-  // Permission is not currently granted.
-  // Try requesting it automatically.
-  try {
-    const requested =
-      await requestDirectoryPermission(directoryHandle)
-
-    if (requested) {
-      needsDirectoryPermission.value = false
-      await storeVideoLibrary.autoMatchLocalFiles(directoryHandle)
-      await refreshLocalAvailability()
-      return
-    }
-  } catch (error) {
-    console.log(
-      'PERMISSION: Automatic request unavailable',
-      error
-    )
-  }
+  needsDirectoryPermission.value = !hasPermission
 
   await refreshLocalAvailability()
-
-  // Android / other user-activation-restricted context
-  needsDirectoryPermission.value = true
 })
+
+// Der zentrale Offline-Hub kann den Ordner auch außerhalb dieser Seite
+// verbinden/trennen. Dann Status nachziehen; das Auto-Matching macht
+// der Video-Library-Store zentral.
+watch(
+  () => localFiles.revision,
+  () => {
+    savedDirectoryHandle.value = localFiles.videoHandle
+    needsDirectoryPermission.value =
+      Boolean(localFiles.videoHandle) && !localFiles.videoConnected
+
+    if (localFiles.videoConnected) {
+      void refreshLocalAvailability()
+    }
+  }
+)
 // endregion
 
 // region FUNCTIONS
@@ -810,7 +798,7 @@ function executeDeleteVideo() {
 }
 
 async function connectLocalFolder() {
-  if (!supportsFileSystemAccess) {
+  if (!localFiles.supported) {
     Notify.create({
       type: 'negative',
       message: 'Your browser does not support local folder access.'
@@ -819,16 +807,17 @@ async function connectLocalFolder() {
   }
 
   try {
-    const directoryHandle = await window.showDirectoryPicker({
-      mode: 'read'
-    })
+    const connected = await localFiles.connect('video', {forcePick: true})
 
-    await saveDirectoryHandle(directoryHandle)
+    if (!connected) {
+      return
+    }
+
+    const directoryHandle = localFiles.videoHandle
 
     savedDirectoryHandle.value = directoryHandle
     needsDirectoryPermission.value = false
 
-    await storeVideoLibrary.autoMatchLocalFiles(directoryHandle)
     await refreshLocalAvailability()
 
     Notify.create({
@@ -836,10 +825,6 @@ async function connectLocalFolder() {
       message: `Connected: ${directoryHandle.name}`
     })
   } catch (error) {
-    if (error.name === 'AbortError') {
-      return
-    }
-
     console.error(error)
 
     Notify.create({
@@ -851,25 +836,20 @@ async function connectLocalFolder() {
 
 // Requests access to the previously connected local video folder.
 async function reconnectLocalFolder() {
-  if (!savedDirectoryHandle.value) {
+  if (!localFiles.videoHandle) {
     return
   }
 
   try {
-    const permission =
-      await requestDirectoryPermission(
-        savedDirectoryHandle.value
-      )
+    const connected = await localFiles.connect('video')
 
-    if (!permission) {
+    if (!connected) {
       return
     }
 
+    savedDirectoryHandle.value = localFiles.videoHandle
     needsDirectoryPermission.value = false
 
-    await storeVideoLibrary.autoMatchLocalFiles(
-      savedDirectoryHandle.value
-    )
     await refreshLocalAvailability()
 
     Notify.create({
@@ -893,9 +873,7 @@ async function findMissingYouTubeIds() {
   }
 
   try {
-    const hasPermission = await verifyDirectoryPermission(
-      savedDirectoryHandle.value
-    )
+    const hasPermission = await localFiles.refreshPermission('video')
 
     if (!hasPermission) {
       needsDirectoryPermission.value = true

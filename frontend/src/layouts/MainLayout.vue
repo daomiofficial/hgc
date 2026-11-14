@@ -15,6 +15,9 @@
       }"
     />
 
+    <!-- GLOBAL NARRATOR: führt aktive Questlines aus (App-Trigger) -->
+    <QuestlineNarrator/>
+
     <!-- TODO: Cookies Dialog für später aufheben -->
     <!--<ConfirmCookiesDialog/>-->
 
@@ -42,6 +45,7 @@ import {updateFavicon} from '@/utils/dynamicFavicon'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
 import PwaUpdateBanner from '@/components/layout/PwaUpdateBanner.vue'
+import QuestlineNarrator from '@/components/questlines/QuestlineNarrator.vue'
 import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 
 // region VARIABLES

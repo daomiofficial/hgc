@@ -168,6 +168,15 @@ const SYNC_STORES = [
     label: 'Charakter-Profil',
     unit: 'Bereiche',
     omitField: null
+  },
+  {
+    // Session-Questlines (Demo): Questlines mit Trigger + Text-Blöcken.
+    // Questline und Block tragen id + updatedAt → Eintrags-LWW im
+    // Dreier-Merge; Löschen gewinnt wie bei den anderen Listen-Stores.
+    key: STORAGE_KEYS.questlines,
+    label: 'Questlines',
+    unit: 'Questlines',
+    omitField: null
   }
 ]
 
@@ -366,6 +375,10 @@ function countStoreEntries(storeKey, data) {
     return days + recipes + pins
   }
 
+  if (storeKey === STORAGE_KEYS.questlines) {
+    return Array.isArray(data?.questlines) ? data.questlines.length : 0
+  }
+
   if (Array.isArray(data)) {
     return data.length
   }
@@ -408,6 +421,10 @@ function isEmptyStoreData(storeKey, data) {
       !hasData(data?.attributes) &&
       !hasData(data?.fields)
     )
+  }
+
+  if (storeKey === STORAGE_KEYS.questlines) {
+    return !hasData(data?.questlines)
   }
 
   return false

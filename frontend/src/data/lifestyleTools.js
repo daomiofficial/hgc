@@ -39,11 +39,16 @@ export const lifestyleTools = [
   {
     title: 'Challenges',
     link: '/challenges',
-    icon: 'mdi-flag-checkered'
+    icon: 'mdi-sword-cross'
   },
   {
     title: 'Nutrient-Tracker',
     link: '/nutrition',
     icon: 'mdi-food-apple'
+  },
+  {
+    title: 'Questlines',
+    link: '/questlines',
+    icon: 'mdi-playlist-edit'
   }
 ]

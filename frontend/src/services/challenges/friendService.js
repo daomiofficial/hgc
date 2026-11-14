@@ -73,6 +73,19 @@ export async function regenerateFriendCode() {
   return callRpc('regenerate_friend_code')
 }
 
+/**
+ * Profilbild am Cloud-Profil veröffentlichen (Data-URL).
+ * Leerer String entfernt das Bild.
+ *
+ * @param {string} avatar Data-URL oder ''
+ * @returns {Promise<void>}
+ */
+export async function publishProfileAvatar(avatar) {
+  return callRpc('publish_profile_avatar', {
+    p_avatar: avatar || ''
+  })
+}
+
 // endregion PROFILE
 
 

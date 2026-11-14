@@ -55,6 +55,12 @@ export const ourProjectsData = [
         link: '/knowledge/sources',
         demo: true
       },
+      {
+        title: 'Questlines',
+        description: 'Plan session questlines that react to app triggers!',
+        link: '/questlines',
+        demo: true
+      },
     ]
   },
   {
@@ -196,6 +202,12 @@ export const ourProjectsDataDE = [
         title: 'Sources',
         description: 'Sammle und verwalte deine eigenen Quellen!',
         link: '/knowledge/sources',
+        demo: true
+      },
+      {
+        title: 'Questlines',
+        description: 'Plane Session-Questlines, die auf App-Trigger reagieren!',
+        link: '/questlines',
         demo: true
       },
     ]

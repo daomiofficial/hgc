@@ -7,9 +7,9 @@
     :size="$q.screen.lt.xs ? 'sm' : 'md'"
   >
     <q-menu v-model="settingsMenuOpen">
-      <q-list style="min-width: 280px">
+      <q-list style="min-width: 340px">
         <!-- ---------------------------------- -->
-        <!-- TOOLBAR: PROFIL + KONTO             -->
+        <!-- TOOLBAR: PROFIL + FREUNDE + KONTO   -->
         <!-- Bewusst keine Expansion-Section:   -->
         <!-- zwei dünne Zeilen, je ein Klick.    -->
         <!-- ---------------------------------- -->
@@ -23,6 +23,17 @@
             label="Profil"
             class="layout-settings__profile-button toolbar-btn"
             @click="openCharacterProfile"
+          />
+
+          <q-btn
+            flat
+            no-caps
+            dense
+            align="left"
+            icon="mdi-account-group-outline"
+            label="Freunde"
+            class="layout-settings__profile-button toolbar-btn"
+            @click="openFriends"
           />
 
           <q-btn
@@ -2110,6 +2121,14 @@ const pwaChecking = ref(false)
 function openCharacterProfile() {
   settingsMenuOpen.value = false
   $router.push('/profile')
+}
+
+/**
+ * Öffnet die Freunde direkt im Freunde-Tab der Challenges-Seite.
+ */
+function openFriends() {
+  settingsMenuOpen.value = false
+  $router.push({path: '/challenges', query: {tab: 'friends'}})
 }
 
 function handleAdminButton() {

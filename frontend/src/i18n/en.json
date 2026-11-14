@@ -48,6 +48,7 @@
       "until": "until",
       "vs": "vs",
       "waitingForOpponent": "Waiting for acceptance",
+      "waitingForPlayers": "Waiting for the other players to respond.",
       "winner": "{name} wins!",
       "withdraw": "Withdraw invitation"
     },
@@ -84,8 +85,9 @@
       "directionLower": "Faster is better",
       "editTitle": "Edit challenge",
       "friendNoMatch": "No friend found.",
-      "friendRequired": "Please select a friend.",
+      "friendRequired": "Please select at least one player.",
       "goFriends": "Go to friends",
+      "maxPlayers": "Maximum 8 players (including you).",
       "measure": "Metric",
       "measureCount": "Reps",
       "measureDuration": "Time",
@@ -100,6 +102,7 @@
       "playerPlaceholder": "Type a name…",
       "playerTwo": "Player 2",
       "players": "Participants",
+      "playersHint": "Up to 7 friends – maximum 8 players including you.",
       "positiveRequired": "Please enter a number greater than 0.",
       "required": "Please fill out this field.",
       "rule": "Completion rule",
@@ -132,7 +135,8 @@
       "typeHintCheckin": "Daily check-ins – counts days, not amounts.",
       "typeHintQuantity": "Collect values toward a target – together or against each other.",
       "unit": "Unit",
-      "unitPlaceholder": "e.g. km"
+      "unitPlaceholder": "e.g. km",
+      "validationFailed": "Please check the highlighted fields."
     },
     "empty": {
       "noActive": "No active challenges.",
@@ -168,8 +172,9 @@
       "decline": "Decline",
       "declinedByThem": "Your request was declined. They can send you a request later.",
       "displayName": "Display name for friends",
-      "displayNameHint": "Stored in the cloud and visible to your friends. Separate from your character profile name.",
-      "editProfile": "Edit friends profile",
+      "displayNameHint": "Synced with your profile display name and visible to friends.",
+      "editInProfile": "Edit in profile",
+      "editProfile": "Profile & friend code",
       "email": "Email address",
       "friendCode": "Friend code",
       "friendCodeHint": "Share this code so friends can add you.",
@@ -192,6 +197,8 @@
       "password": "Password",
       "profileMissing": "Your friends profile is incomplete. Please set a display name for friends first.",
       "profileSaved": "Profile saved.",
+      "publicName": "Display name (public)",
+      "publicNameHint": "Change name and picture in your profile. They are used for friends, chat and challenges.",
       "regenerateCode": "Create new code",
       "regenerateConfirmText": "The old code becomes invalid. Requests already sent remain.",
       "regenerateConfirmTitle": "Create a new friend code?",
@@ -563,10 +570,25 @@
       "label": "Mastery",
       "level": "Mastery level",
       "style": "Display",
+      "styleDefault": "Default (global)",
+      "styleBinary": "Binary (on/off)",
+      "stylePercent": "Percent (0–100%)",
       "styleBar": "Bar (0–1000)",
       "styleLevels": "Levels (1–5)",
+      "namingDreyfus": "Dreyfus",
+      "namingGaming": "Gaming",
       "decrease": "Decrease mastery by {step}",
       "increase": "Increase mastery by {step}"
+    },
+    "xp": {
+      "label": "XP (knowledge)",
+      "style": "XP display",
+      "styleOff": "Off (no XP display)",
+      "styleHidden": "Off (this skill only)",
+      "styleBinary": "Binary (XP present)",
+      "stylePercent": "Percent (0–100%)",
+      "styleBar": "Bar (0–3750)",
+      "styleLevels": "Levels (1–5)"
     },
     "rarity": {
       "label": "Rarity",
@@ -641,6 +663,11 @@
     "repsPerSet": "Reps per set",
     "repDuration": "Seconds per rep",
     "repDurationShort": "s/rep",
+    "skillLink": {
+      "linked": "Linked to skill “{title}” – reps count as mastery.",
+      "linkedOnly": "Linked to skill “{title}”.",
+      "broken": "No longer linked to a skill – reps do not count toward mastery."
+    },
     "setToggle": "Toggle set {index}",
     "info": {
       "addVideos": "Drag and drop videos into your workout playlist.",

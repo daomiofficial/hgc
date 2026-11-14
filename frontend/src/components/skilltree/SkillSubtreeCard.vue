@@ -307,10 +307,10 @@ const isMenuOpen = ref(false)
   }
 
   &__menu-button {
-    width: calc(22px * var(--skilltree-menu-scale, 1));
-    height: calc(22px * var(--skilltree-menu-scale, 1));
-    min-width: calc(22px * var(--skilltree-menu-scale, 1)) !important;
-    min-height: calc(22px * var(--skilltree-menu-scale, 1));
+    width: calc(20px * var(--skilltree-menu-scale, 1));
+    height: calc(20px * var(--skilltree-menu-scale, 1));
+    min-width: calc(20px * var(--skilltree-menu-scale, 1)) !important;
+    min-height: calc(20px * var(--skilltree-menu-scale, 1));
     padding: 0;
 
     background: rgba(255, 255, 255, 0.82);

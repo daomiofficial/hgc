@@ -9,7 +9,11 @@
       <!-- SECTION: Header -->
       <q-card-section class="row items-center q-pb-sm">
         <div class="text-h6">
-          {{ $t('ChallengesPage.editor.createTitle') }}
+          {{
+            draftOnly
+              ? 'Challenge anhängen'
+              : $t('ChallengesPage.editor.createTitle')
+          }}
         </div>
 
         <q-space/>
@@ -79,16 +83,20 @@
             <!-- Mitspieler -->
             <div v-if="hasFriends" class="challenge-field">
               <q-select
-                v-model="form.friendId"
+                v-model="form.friendIds"
                 :options="filteredFriendOptions"
                 emit-value
                 map-options
+                multiple
+                use-chips
+                hide-selected
                 use-input
-                fill-input
                 input-debounce="0"
+                :max-values="7"
                 hide-bottom-space
                 outlined
                 dense
+                :disable="draftOnly"
                 :label="$t('ChallengesPage.editor.player')"
                 :placeholder="$t('ChallengesPage.editor.playerPlaceholder')"
                 :rules="friendRules"
@@ -106,6 +114,10 @@
                   </q-item>
                 </template>
               </q-select>
+
+              <div v-if="!draftOnly" class="challenge-field-hint">
+                {{ $t('ChallengesPage.editor.playersHint') }}
+              </div>
             </div>
 
             <!-- Modus -->
@@ -368,10 +380,10 @@
             class="toolbar-btn"
             type="submit"
             color="primary"
-            icon="send"
+            :icon="submitIcon"
             :loading="busy"
             :disable="!hasFriends"
-            :label="$t('ChallengesPage.editor.send')"
+            :label="submitLabel"
           />
         </q-card-actions>
       </q-form>
@@ -416,10 +428,14 @@ const props = defineProps({
   friend: {
     type: Object,
     default: null
+  },
+  draftOnly: {
+    type: Boolean,
+    default: false
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'saved', 'go-friends'])
+const emit = defineEmits(['update:modelValue', 'saved', 'draft', 'go-friends'])
 
 // region VARIABLES
 
@@ -465,7 +481,7 @@ const form = reactive({
   mode: CHALLENGE_MODE_COOP,
   rule: CHALLENGE_RULE_TEAM_TARGET,
   metric: CHALLENGE_METRIC_QUANTITY,
-  friendId: '',
+  friendIds: [],
   title: '',
   description: '',
   unit: '',
@@ -480,6 +496,16 @@ const open = computed({
   set: value => emit('update:modelValue', value)
 })
 
+const submitLabel = computed(
+  () => props.draftOnly
+    ? 'Übernehmen'
+    : t('ChallengesPage.editor.send')
+)
+
+const submitIcon = computed(
+  () => props.draftOnly ? 'mdi-paperclip-plus' : 'send'
+)
+
 const hasFriends = computed(() => friendsStore.friends.length > 0)
 
 const friendOptions = computed(() => {
@@ -493,21 +519,21 @@ const friendOptions = computed(() => {
     }))
 })
 
-const selectedFriend = computed(() => {
-  const match = friendsStore.friends.find(
-    friend => friend.userId === form.friendId
-  )
-
-  if (match) {
-    return match
-  }
-
-  return props.friend?.userId === form.friendId ? props.friend : null
+const selectedFriends = computed(() => {
+  return form.friendIds
+    .map(friendId => {
+      return friendsStore.friends.find(
+        friend => friend.userId === friendId
+      ) ?? (props.friend?.userId === friendId ? props.friend : null)
+    })
+    .filter(Boolean)
 })
 
 const friendRules = [
-  () => Boolean(form.friendId) ||
-    t('ChallengesPage.editor.friendRequired')
+  value => (Array.isArray(value) && value.length > 0) ||
+    t('ChallengesPage.editor.friendRequired'),
+  value => !Array.isArray(value) || value.length <= 7 ||
+    t('ChallengesPage.editor.maxPlayers')
 ]
 
 const typeOptions = computed(() => [
@@ -673,12 +699,16 @@ const unitLabel = computed(() => {
 const summaryText = computed(() => {
   const parts = []
 
-  if (selectedFriend.value) {
+  if (selectedFriends.value.length > 0) {
     parts.push(t(
       form.mode === CHALLENGE_MODE_COOP
         ? 'ChallengesPage.editor.summaryCoop'
         : 'ChallengesPage.editor.summaryVersus',
-      {name: selectedFriend.value.displayName}
+      {
+        name: selectedFriends.value
+          .map(friend => friend.displayName)
+          .join(', ')
+      }
     ))
   }
 
@@ -953,16 +983,12 @@ function normalizeName(value) {
 function filterFriends(value, update) {
   update(() => {
     const query = normalizeName(value)
-    const selectedLabel = normalizeName(selectedFriend.value?.displayName)
 
-    if (!query || query === selectedLabel) {
-      filteredFriendOptions.value = friendOptions.value
-      return
-    }
-
-    filteredFriendOptions.value = friendOptions.value.filter(
-      option => normalizeName(option.label).includes(query)
-    )
+    filteredFriendOptions.value = query
+      ? friendOptions.value.filter(
+        option => normalizeName(option.label).includes(query)
+      )
+      : friendOptions.value
   })
 }
 
@@ -975,7 +1001,7 @@ function resetForm() {
   form.rule = CHALLENGE_RULE_TEAM_TARGET
   form.metric = CHALLENGE_METRIC_QUANTITY
   form.aggregation = CHALLENGE_AGGREGATION_SUM
-  form.friendId = props.friend?.userId ?? ''
+  form.friendIds = props.friend ? [props.friend.userId] : []
   filteredFriendOptions.value = friendOptions.value
   form.title = ''
   form.description = ''
@@ -1106,7 +1132,7 @@ function buildPayload() {
   }
 
   return {
-    friendId: form.friendId,
+    friendIds: [...form.friendIds],
     type: form.type,
     mode: form.mode,
     rule: form.rule,
@@ -1125,12 +1151,48 @@ function buildPayload() {
 }
 
 /**
+ * Scrollt zum ersten ungültigen Feld, fokussiert es und zeigt einen Hinweis.
+ * Wichtig nach dem Validieren: erst `nextTick`, damit die Fehlermeldung
+ * (und ggf. das dynamische Bottom-Padding) bereits gerendert ist.
+ */
+async function revealFirstInvalidField() {
+  await nextTick()
+
+  const root = formRef.value?.$el
+  const field = root?.querySelector('.q-field--error')
+
+  Notify.create({
+    type: 'warning',
+    message: t('ChallengesPage.editor.validationFailed'),
+    timeout: 2500
+  })
+
+  if (!field) {
+    return
+  }
+
+  field.scrollIntoView({behavior: 'smooth', block: 'center'})
+
+  const control = field.querySelector(
+    'input, textarea, .q-field__native'
+  )
+
+  control?.focus({preventScroll: true})
+}
+
+/**
  * Sendet die Herausforderung an den ausgewählten Freund.
  */
 async function submit() {
   const valid = await formRef.value?.validate()
 
-  if (!valid || !form.friendId) {
+  if (!valid) {
+    await revealFirstInvalidField()
+    return
+  }
+
+  if (!form.friendIds.length) {
+    await revealFirstInvalidField()
     return
   }
 
@@ -1144,11 +1206,19 @@ async function submit() {
     return
   }
 
+  const payload = buildPayload()
+
+  if (props.draftOnly) {
+    emit('draft', payload)
+    open.value = false
+    return
+  }
+
   busy.value = true
   errorMessage.value = ''
 
   try {
-    await cloudStore.create(buildPayload())
+    await cloudStore.create(payload)
 
     Notify.create({
       type: 'positive',

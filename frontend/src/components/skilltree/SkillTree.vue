@@ -19,7 +19,27 @@
   >
 
     <!-- TOOLBAR -->
-    <div class="skill-tree-toolbar">
+    <div
+      class="skill-tree-toolbar"
+      :class="{'skill-tree-toolbar--collapsed': isToolbarCollapsed}"
+    >
+      <!-- TOOLBAR EIN-/AUSKLAPPEN -->
+      <q-btn
+        class="toolbar-btn skill-tree-toolbar__collapse-btn"
+        :icon="isToolbarCollapsed ? 'mdi-chevron-right' : 'mdi-chevron-left'"
+        dense
+        flat
+        size="16px"
+        :aria-label="isToolbarCollapsed
+          ? 'Toolbar ausklappen'
+          : 'Toolbar einklappen'"
+        @click="isToolbarCollapsed = !isToolbarCollapsed"
+      >
+        <q-tooltip>
+          {{ isToolbarCollapsed ? 'Toolbar ausklappen' : 'Toolbar einklappen' }}
+        </q-tooltip>
+      </q-btn>
+
       <!-- SKILLTREE-VERWALTUNG -->
       <q-btn
         class="skill-tree-toolbar__icon-btn"
@@ -77,6 +97,7 @@
                     'skill-tree-menu__row--active': tree.id === activeSkillTreeId
                   }"
                 >
+                  <div class="skill-tree-menu__row-main">
                   <span
                     class="skill-tree-menu__drag"
                     @click.stop.prevent
@@ -130,6 +151,30 @@
                   >
                     <q-tooltip>Umbenennen</q-tooltip>
                   </q-btn>
+                  </div>
+
+                  <div class="skill-tree-menu__row-points">
+                    <span class="skill-tree-menu__points-label">
+                      Charakterwert
+                    </span>
+
+                    <q-select
+                      :model-value="
+                        skillTreeSettingsStore.skillTreePointStats?.[tree.id]
+                          ?? CHARACTER_POINT_NONE
+                      "
+                      :options="treePointStatOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      class="skill-tree-menu__points-select"
+                      :aria-label="`Charakterwert für ${tree.title}`"
+                      @update:model-value="setTreePointStat(tree.id, $event)"
+                    />
+                  </div>
                 </div>
               </VueDraggable>
 
@@ -468,12 +513,20 @@
       <!-- HERVORHEBUNG & LAYOUT -->
       <q-btn
         class="skill-tree-toolbar__icon-btn"
+        :class="{'skill-tree-toolbar__icon-btn--active': isHighlightActive}"
         icon="mdi-filter-variant"
         dense
         flat
-        aria-label="Hervorhebung und Layout"
+        :aria-label="isHighlightActive
+          ? 'Hervorhebung aktiv – Filter und Layout öffnen'
+          : 'Hervorhebung und Layout'"
+        :aria-pressed="isHighlightActive"
       >
-        <q-tooltip>Hervorhebung & Layout</q-tooltip>
+        <q-tooltip>
+          {{ isHighlightActive
+            ? 'Hervorhebung aktiv – Filter & Layout'
+            : 'Hervorhebung & Layout' }}
+        </q-tooltip>
 
         <q-menu
           class="skill-tree-filter-menu"
@@ -1162,28 +1215,81 @@
                       map-options
                       dense
                       outlined
-                      label="Design"
+                      label="Border-Stil"
                       class="skill-tree-settings__select"
                     />
+
+                    <div class="skill-tree-settings__hint">
+                      Rahmen, Orb und Grundlook des Nodes.
+                    </div>
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <div class="skill-tree-settings__label">
+                      Fortschritt am Node
+                    </div>
+
+                    <q-option-group
+                      :model-value="skillTreeSettingsStore.nodeProgressModes"
+                      :options="progressModeOptions"
+                      type="checkbox"
+                      dense
+                      class="skill-tree-settings__progress-modes"
+                      @update:model-value="
+                        value => skillTreeSettingsStore.nodeProgressModes = value
+                      "
+                    />
+
+                    <div class="skill-tree-settings__hint">
+                      Mehrfachauswahl: Kreise, Balken, Striche und Rahmen
+                      lassen sich kombinieren. Ist XP aus, wird nur Mastery
+                      gezeigt.
+                    </div>
+
+                    <div
+                      class="skill-tree-settings__subfield"
+                      :class="{
+                        'skill-tree-settings__subfield--disabled':
+                          !badgeModeActive
+                      }"
+                    >
+                      <div class="skill-tree-settings__label">
+                        Kreise platzieren
+                      </div>
+
+                      <q-btn-toggle
+                        v-model="skillTreeSettingsStore.nodeBadgePlacement"
+                        :options="badgePlacementOptions"
+                        :disable="!badgeModeActive"
+                        no-caps
+                        dense
+                        unelevated
+                        toggle-color="primary"
+                        class="skill-tree-settings__badge-placement"
+                      />
+
+                      <div class="skill-tree-settings__hint">
+                        Inline = im Node. Am Rand = halb außen an den
+                        unteren Ecken.
+                      </div>
+                    </div>
                   </div>
 
                   <q-item
                     tag="label"
                     dense
                     class="skill-tree-settings__option"
-                    :class="{'skill-tree-settings__option--disabled': !designSupportsMasteryShine}"
                   >
                     <q-item-section>
-                      <q-item-label>XP-Bar Shine</q-item-label>
+                      <q-item-label>Balken-Glanz</q-item-label>
                       <q-item-label caption>
-                        Glanz-Effekt auf der Fortschrittsleiste.
+                        Glanz-Effekt auf Fortschrittsbalken.
                       </q-item-label>
                     </q-item-section>
 
                     <q-item-section side>
                       <q-toggle
                         v-model="skillTreeSettingsStore.masteryShine"
-                        :disable="!designSupportsMasteryShine"
                         dense
                       />
                     </q-item-section>
@@ -1400,6 +1506,72 @@
                         </q-item>
                       </template>
                     </q-select>
+                  </div>
+                </q-list>
+              </q-expansion-item>
+
+              <q-separator/>
+
+              <!-- FORTSCHRITT -->
+              <q-expansion-item
+                group="skilltree-settings"
+                icon="mdi-chart-timeline-variant"
+                label="Fortschritt"
+                caption="Standard-Anzeigen und Level-Namen"
+              >
+                <q-separator inset/>
+
+                <q-list dense class="skill-tree-settings__section">
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.skillProgressDefaultDisplay"
+                      :options="masteryModeOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      label="Standard-Anzeige"
+                      class="skill-tree-settings__select"
+                    />
+
+                    <div class="skill-tree-settings__hint">
+                      Meisterschaft (Umsetzung), gilt für Skills ohne eigene
+                      Anzeige.
+                    </div>
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.skillXpDefaultDisplay"
+                      :options="xpModeOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      label="Standard-Anzeige XP"
+                      class="skill-tree-settings__select"
+                    />
+
+                    <div class="skill-tree-settings__hint">
+                      XP (Wissen), Standard für Skills ohne eigene XP-Anzeige.
+                    </div>
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.levelNamingStyle"
+                      :options="levelNamingOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      label="Level-Namen"
+                      class="skill-tree-settings__select"
+                    />
+
+                    <div class="skill-tree-settings__hint">
+                      {{ levelNamingPreview }}
+                    </div>
                   </div>
                 </q-list>
               </q-expansion-item>
@@ -1696,6 +1868,7 @@
 
       <!-- HEADER -->
       <div class="skill-detail-panel__header">
+        <div class="skill-detail-panel__header-main">
         <img
           v-if="selectedNodeImage"
           class="skill-detail-panel__image"
@@ -1715,12 +1888,19 @@
           <div class="skill-detail-panel__title">
             {{ selectedNode.data.title }}
           </div>
+        </div>
+        </div>
 
+        <div class="skill-detail-panel__header-actions">
           <div
-            v-if="!isHeaderNode && !detailEditMode"
+            v-if="!isHeaderNode"
             class="skill-detail-panel__meta"
           >
-            <span class="skill-detail-panel__rarity-chip">
+            <!-- VIEW: fest. EDIT: Menü mit den 5 Stufen. -->
+            <span
+              v-if="!detailEditMode || selectedNodeIsEmbedded"
+              class="skill-detail-panel__rarity-chip"
+            >
               <q-icon
                 name="mdi-diamond-stone"
                 size="11px"
@@ -1729,16 +1909,131 @@
             </span>
 
             <span
+              v-else
+              class="skill-detail-panel__rarity-chip skill-detail-panel__rarity-chip--editable"
+              role="button"
+              tabindex="0"
+              :aria-label="`Seltenheit ändern: ${rarityLabel}`"
+              @keydown.enter.prevent="openRarityMenu"
+              @keydown.space.prevent="openRarityMenu"
+            >
+              <q-icon
+                name="mdi-diamond-stone"
+                size="11px"
+              />
+              {{ rarityLabel }}
+              <q-icon
+                name="mdi-menu-down"
+                size="12px"
+                class="skill-detail-panel__chip-caret"
+              />
+
+              <q-menu
+                ref="rarityMenuRef"
+                anchor="bottom left"
+                self="top left"
+              >
+                <q-list dense style="min-width: 180px">
+                  <q-item-label header>
+                    Seltenheit
+                  </q-item-label>
+
+                  <q-item
+                    v-for="option in rarityOptions"
+                    :key="`rarity-${option.value}`"
+                    clickable
+                    v-close-popup
+                    @click="updateSkill('rarity', option.value)"
+                  >
+                    <q-item-section avatar>
+                      <q-icon
+                        name="mdi-diamond-stone"
+                        size="14px"
+                        :class="`skill-detail-panel__rarity-swatch--${option.value}`"
+                      />
+                    </q-item-section>
+
+                    <q-item-section>
+                      {{ option.label }}
+                    </q-item-section>
+
+                    <q-item-section
+                      v-if="selectedNode.data.rarity === option.value"
+                      side
+                    >
+                      <q-icon name="check" size="16px"/>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-menu>
+            </span>
+
+            <span
               class="skill-detail-panel__state-chip"
-              :class="`skill-detail-panel__state-chip--${selectedNode.data.state}`"
-              :title="stateLabel"
+              :class="[
+                `skill-detail-panel__state-chip--${selectedNode.data.state}`,
+                {'skill-detail-panel__state-chip--editable':
+                  detailEditMode && !selectedNodeIsEmbedded}
+              ]"
+              :title="detailEditMode ? 'Status ändern' : stateLabel"
+              :role="detailEditMode && !selectedNodeIsEmbedded ? 'button' : null"
+              :tabindex="detailEditMode && !selectedNodeIsEmbedded ? 0 : null"
+              :aria-label="detailEditMode ? `Status ändern: ${stateLabel}` : null"
+              @keydown.enter.prevent="openStateMenu"
+              @keydown.space.prevent="openStateMenu"
             >
               <span class="skill-detail-panel__state-dot"/>
 
               {{ stateLabel }}
 
+              <!-- EDIT: Status-Menü mit allen 4 Optionen. -->
+              <template v-if="detailEditMode && !selectedNodeIsEmbedded">
+                <q-icon
+                  name="mdi-menu-down"
+                  size="12px"
+                  class="skill-detail-panel__chip-caret"
+                />
+
+                <q-menu
+                  ref="stateMenuRef"
+                  anchor="bottom left"
+                  self="top left"
+                >
+                  <q-list dense style="min-width: 190px">
+                    <q-item-label header>
+                      Status
+                    </q-item-label>
+
+                    <q-item
+                      v-for="option in stateOptions"
+                      :key="`state-${option.value}`"
+                      clickable
+                      v-close-popup
+                      :disable="option.disabled"
+                      @click="updateSkill('state', option.value)"
+                    >
+                      <q-item-section avatar>
+                        <q-icon :name="option.icon" size="16px"/>
+                      </q-item-section>
+
+                      <q-item-section>
+                        {{ option.label }}
+                      </q-item-section>
+
+                      <q-item-section
+                        v-if="selectedNode.data.state === option.value"
+                        side
+                      >
+                        <q-icon name="check" size="16px"/>
+                      </q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-menu>
+              </template>
+
+              <!-- VIEW: aktiv/verfügbar direkt umschalten. -->
               <q-btn
-                v-if="!selectedNodeIsEmbedded &&
+                v-else-if="!selectedNodeIsEmbedded &&
                   (selectedNode.data.state === 'available' ||
                     selectedNode.data.state === 'active')"
                 class="skill-detail-panel__state-action"
@@ -1770,78 +2065,78 @@
                 size="11px"
               />
             </span>
+
+            <q-btn
+              v-if="!isHeaderNode && !selectedNodeIsEmbedded && selectedNode.type === 'skill'"
+              flat
+              dense
+              no-caps
+              class="toolbar-btn skill-detail-panel__focus-btn"
+              :class="`skill-detail-panel__focus-btn--${focusTierOf(selectedNode)}`"
+              :aria-label="`Fokus: ${focusTierLabel(selectedNode)}`"
+              @click.stop
+            >
+              <q-icon name="mdi-target" size="15px"/>
+
+              <span class="skill-detail-panel__focus-btn__label">
+                {{ focusTierOf(selectedNode)
+                  ? `F${focusTierOf(selectedNode)}`
+                  : 'Fokus' }}
+              </span>
+
+              <q-tooltip>{{ focusTierLabel(selectedNode) }}</q-tooltip>
+
+              <q-menu anchor="bottom left" self="top left">
+                <q-list dense style="min-width: 210px">
+                  <q-item-label header>
+                    Fokus-Stufe
+                  </q-item-label>
+
+                  <q-item
+                    v-for="option in focusTierOptions"
+                    :key="option.value"
+                    clickable
+                    v-close-popup
+                    @click="setFocusTier(selectedNode, option.value)"
+                  >
+                    <q-item-section avatar>
+                      <q-icon :name="option.icon" size="18px"/>
+                    </q-item-section>
+
+                    <q-item-section>
+                      {{ option.label }}
+                    </q-item-section>
+
+                    <q-item-section
+                      v-if="focusTierOf(selectedNode) === option.value"
+                      side
+                    >
+                      <q-icon name="check" size="16px"/>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-menu>
+            </q-btn>
           </div>
+
+          <q-btn
+            v-if="detailPanelEditable"
+            flat
+            round
+            dense
+            class="toolbar-btn"
+            :icon="detailEditMode ? 'visibility' : 'edit'"
+            :aria-label="detailEditMode
+              ? 'Detail-Ansicht anzeigen'
+              : 'Detail-Bearbeitung aktivieren'"
+            :aria-pressed="detailEditMode"
+            @click="detailEditMode = !detailEditMode"
+          >
+            <q-tooltip>
+              {{ detailEditMode ? 'Detail-Ansicht' : 'Detail bearbeiten' }}
+            </q-tooltip>
+          </q-btn>
         </div>
-
-        <q-btn
-          v-if="!isHeaderNode && !selectedNodeIsEmbedded && selectedNode.type === 'skill'"
-          flat
-          dense
-          no-caps
-          class="toolbar-btn skill-detail-panel__focus-btn"
-          :class="`skill-detail-panel__focus-btn--${focusTierOf(selectedNode)}`"
-          :aria-label="`Fokus: ${focusTierLabel(selectedNode)}`"
-          @click.stop
-        >
-          <q-icon name="mdi-target" size="15px"/>
-
-          <span class="skill-detail-panel__focus-btn__label">
-            {{ focusTierOf(selectedNode)
-              ? `F${focusTierOf(selectedNode)}`
-              : 'Fokus' }}
-          </span>
-
-          <q-tooltip>{{ focusTierLabel(selectedNode) }}</q-tooltip>
-
-          <q-menu anchor="bottom right" self="top right">
-            <q-list dense style="min-width: 210px">
-              <q-item-label header>
-                Fokus-Stufe
-              </q-item-label>
-
-              <q-item
-                v-for="option in focusTierOptions"
-                :key="option.value"
-                clickable
-                v-close-popup
-                @click="setFocusTier(selectedNode, option.value)"
-              >
-                <q-item-section avatar>
-                  <q-icon :name="option.icon" size="18px"/>
-                </q-item-section>
-
-                <q-item-section>
-                  {{ option.label }}
-                </q-item-section>
-
-                <q-item-section
-                  v-if="focusTierOf(selectedNode) === option.value"
-                  side
-                >
-                  <q-icon name="check" size="16px"/>
-                </q-item-section>
-              </q-item>
-            </q-list>
-          </q-menu>
-        </q-btn>
-
-        <q-btn
-          v-if="detailPanelEditable"
-          flat
-          round
-          dense
-          class="toolbar-btn"
-          :icon="detailEditMode ? 'visibility' : 'edit'"
-          :aria-label="detailEditMode
-            ? 'Detail-Ansicht anzeigen'
-            : 'Detail-Bearbeitung aktivieren'"
-          :aria-pressed="detailEditMode"
-          @click="detailEditMode = !detailEditMode"
-        >
-          <q-tooltip>
-            {{ detailEditMode ? 'Detail-Ansicht' : 'Detail bearbeiten' }}
-          </q-tooltip>
-        </q-btn>
       </div>
 
       <q-separator
@@ -1921,11 +2216,22 @@
           <template v-if="!detailEditMode">
 
           <!-- DESCRIPTION -->
-          <RichTextView
-            class="skill-detail-panel__description"
-            :model-value="selectedNode.data.description || ''"
-            collapsible
-          />
+          <div
+            v-if="hasRichTextContent(selectedNode.data.description)"
+            class="skill-detail-panel__description-block"
+          >
+            <div class="skill-detail-panel__note-head">
+              <span class="skill-detail-panel__note-label">
+                Beschreibung
+              </span>
+            </div>
+
+            <RichTextView
+              class="skill-detail-panel__description"
+              :model-value="selectedNode.data.description || ''"
+              collapsible
+            />
+          </div>
 
           <!-- PERSÖNLICHE NOTIZ -->
           <div
@@ -1954,19 +2260,31 @@
           <div class="skill-detail-panel__field">
             <label>{{ t('SkillTree.mastery.label') }}</label>
 
-            <q-select
-              v-model="skillTreeSettingsStore.masteryDisplayMode"
-              :options="masteryDisplayOptions"
-              emit-value
-              map-options
-              dense
-              outlined
-              :label="t('SkillTree.mastery.style')"
-              class="skill-detail-panel__mastery-style"
-            />
-
-            <div class="skill-detail-panel__mastery">
+            <div
+              v-if="selectedMasteryDisplay !== 'binary'"
+              class="skill-detail-panel__mastery"
+            >
+              <!-- Stufen: 5 diskrete Meilensteine statt Dauerbalken -->
               <div
+                v-if="selectedMasteryDisplay === 'levels'"
+                class="skill-detail-panel__level-track"
+                :aria-label="`Stufe ${selectedMasteryLevel} von 5`"
+              >
+                <div
+                  v-for="step in 5"
+                  :key="`mastery-level-${step}`"
+                  class="skill-detail-panel__level-segment"
+                  :class="{
+                    'skill-detail-panel__level-segment--filled':
+                      step <= selectedMasteryLevel,
+                    'skill-detail-panel__level-segment--gold':
+                      selectedMasteryLevel === 5
+                  }"
+                />
+              </div>
+
+              <div
+                v-else
                 class="skill-detail-panel__mastery-bar"
                 :class="{
                   'skill-detail-panel__mastery-bar--shine':
@@ -1984,62 +2302,241 @@
                 />
               </div>
 
-              <div class="mastery-value">
-                {{ selectedNode.data.mastery }} / 1000
+              <div
+                v-if="selectedMasteryDisplay === 'levels'"
+                class="skill-detail-panel__mastery-bar skill-detail-panel__level-progress"
+              >
+                <div
+                  class="skill-detail-panel__mastery-progress"
+                  :style="{width: `${selectedMasteryLevelProgress}%`}"
+                />
               </div>
+
+              <div class="mastery-value">
+                <template v-if="selectedMasteryDisplay === 'percent'">
+                  {{ selectedMasteryPercent }} %
+                </template>
+                <template v-else-if="selectedMasteryDisplay === 'levels'">
+                  {{ selectedMasteryLevel > 0
+                    ? `Level ${selectedMasteryLevel} · ${selectedMasteryLevelLabel}`
+                    : 'Noch kein Level' }}
+                </template>
+                <template v-else>
+                  {{ selectedNode.data.mastery }} / 1000
+                </template>
+              </div>
+
+              <div
+                v-if="selectedMasteryDisplay === 'levels'"
+                class="skill-detail-panel__level-caption"
+              >
+                {{ selectedMasteryLevelCaption }}
+              </div>
+            </div>
+
+            <div
+              v-else
+              class="skill-detail-panel__hint"
+            >
+              Binär: gelernt / nicht gelernt. Der Status-Chip oben schaltet
+              den Skill.
             </div>
 
             <!-- SCHNELLE MASTERY-STEUERUNG -->
             <div
-              v-if="!selectedNodeIsEmbedded"
+              v-if="!selectedNodeIsEmbedded && selectedMasteryDisplay !== 'binary'"
               class="skill-detail-panel__mastery-controls"
             >
               <q-btn
-                v-for="step in [50, 10, 5]"
+                v-for="step in masteryDecreaseSteps"
                 :key="`minus-${step}`"
                 dense
                 flat
                 round
-                :label="`−${step}`"
-                :aria-label="t('SkillTree.mastery.decrease', {step})"
+                :label="masteryStepLabel(step, '−')"
+                :aria-label="t('SkillTree.mastery.decrease', {
+                  step: isPercentMastery ? `${step} %` : step
+                })"
                 class="toolbar-btn"
                 style="width: 32px; height: 32px; font-size: 10px"
                 :disable="!canEditMastery || selectedNode.data.mastery <= 0"
-                @click="changeMastery(-step)"
+                @click="changeMasteryDisplay(-step)"
               />
 
               <q-btn
                 dense
                 flat
                 icon="remove"
-                :aria-label="t('SkillTree.mastery.decrease', {step: 1})"
+                :aria-label="isPercentMastery
+                  ? 'Meisterschaft um 1 % verringern'
+                  : t('SkillTree.mastery.decrease', {step: 1})"
                 class="toolbar-btn"
                 :disable="!canEditMastery || selectedNode.data.mastery <= 0"
-                @click="changeMastery(-1)"
+                @click="changeMasteryDisplay(-1)"
               />
 
               <q-btn
                 dense
                 flat
                 icon="add"
-                :aria-label="t('SkillTree.mastery.increase', {step: 1})"
+                :aria-label="isPercentMastery
+                  ? 'Meisterschaft um 1 % erhöhen'
+                  : t('SkillTree.mastery.increase', {step: 1})"
                 class="toolbar-btn"
                 :disable="!canEditMastery || selectedNode.data.mastery >= 1000"
-                @click="changeMastery(1)"
+                @click="changeMasteryDisplay(1)"
               />
 
               <q-btn
-                v-for="step in [5, 10, 50]"
+                v-for="step in masteryIncreaseSteps"
                 :key="`plus-${step}`"
                 dense
                 flat
                 round
-                :label="`+${step}`"
-                :aria-label="t('SkillTree.mastery.increase', {step})"
+                :label="masteryStepLabel(step, '+')"
+                :aria-label="t('SkillTree.mastery.increase', {
+                  step: isPercentMastery ? `${step} %` : step
+                })"
                 class="toolbar-btn"
                 style="width: 32px; height: 32px; font-size: 10px"
                 :disable="!canEditMastery || selectedNode.data.mastery >= 1000"
-                @click="changeMastery(step)"
+                @click="changeMasteryDisplay(step)"
+              />
+            </div>
+          </div>
+
+          <!-- XP (WISSEN) -->
+          <div class="skill-detail-panel__field">
+            <label>{{ t('SkillTree.xp.label') }}</label>
+
+            <div
+              v-if="selectedXpDisplay === 'off'"
+              class="skill-detail-panel__hint"
+            >
+              XP (Wissen) wird für diesen Skill nicht angezeigt.
+            </div>
+
+            <div
+              v-else-if="selectedXpDisplay === 'binary'"
+              class="skill-detail-panel__hint"
+            >
+              Binär: XP vorhanden / kein XP (ab 1 XP).
+            </div>
+
+            <template v-else>
+              <div
+                v-if="selectedXpDisplay === 'levels'"
+                class="skill-detail-panel__level-track skill-detail-panel__level-track--xp"
+                :aria-label="`XP-Stufe ${selectedXpLevel} von 5`"
+              >
+                <div
+                  v-for="step in 5"
+                  :key="`xp-level-${step}`"
+                  class="skill-detail-panel__level-segment"
+                  :class="{
+                    'skill-detail-panel__level-segment--filled':
+                      step <= selectedXpLevel,
+                    'skill-detail-panel__level-segment--max':
+                      selectedXpLevel === 5
+                  }"
+                />
+              </div>
+
+              <div
+                v-else
+                class="skill-detail-panel__mastery-bar skill-detail-panel__mastery-bar--xp"
+              >
+                <div
+                  class="skill-detail-panel__mastery-progress"
+                  :style="{width: `${selectedXpPercent}%`}"
+                />
+              </div>
+
+              <div
+                v-if="selectedXpDisplay === 'levels'"
+                class="skill-detail-panel__mastery-bar skill-detail-panel__level-progress"
+              >
+                <div
+                  class="skill-detail-panel__mastery-progress"
+                  :style="{width: `${selectedXpLevelProgress}%`}"
+                />
+              </div>
+
+              <div class="mastery-value">
+                <template v-if="selectedXpDisplay === 'percent'">
+                  {{ selectedXpPercent }} %
+                </template>
+                <template v-else-if="selectedXpDisplay === 'levels'">
+                  {{ selectedXpLevel > 0
+                    ? `Level ${selectedXpLevel} · ${selectedXpLevelLabel}`
+                    : 'Noch kein Level' }}
+                </template>
+                <template v-else>
+                  {{ selectedXpValue }} / {{ XP_MAX }} XP
+                </template>
+              </div>
+
+              <div
+                v-if="selectedXpDisplay === 'levels'"
+                class="skill-detail-panel__level-caption"
+              >
+                {{ selectedXpLevelCaption }}
+              </div>
+            </template>
+
+            <!-- SCHNELLE XP-STEUERUNG -->
+            <div
+              v-if="!selectedNodeIsEmbedded
+                && selectedXpDisplay !== 'off'
+                && selectedXpDisplay !== 'binary'"
+              class="skill-detail-panel__mastery-controls"
+            >
+              <q-btn
+                v-for="step in xpDecreaseSteps"
+                  :key="`xp-minus-${step}`"
+                  dense
+                  flat
+                  round
+                  :label="xpStepLabel(step, '−')"
+                  :aria-label="`XP um ${isPercentXp ? `${step} %` : step} verringern`"
+                  class="toolbar-btn"
+                  style="width: 32px; height: 32px; font-size: 10px"
+                  :disable="!canEditXp || selectedXpValue <= 0"
+                  @click="changeXpDisplay(-step)"
+                />
+
+                <q-btn
+                  v-for="step in xpIncreaseSteps"
+                  :key="`xp-plus-${step}`"
+                  dense
+                  flat
+                  round
+                  :label="xpStepLabel(step, '+')"
+                  :aria-label="`XP um ${isPercentXp ? `${step} %` : step} erhöhen`"
+                  class="toolbar-btn"
+                  style="width: 32px; height: 32px; font-size: 10px"
+                  :disable="!canEditXp || selectedXpValue >= XP_MAX"
+                  @click="changeXpDisplay(step)"
+                />
+
+              <q-btn
+                dense
+                flat
+                icon="remove"
+                aria-label="XP um 1 verringern"
+                class="toolbar-btn"
+                :disable="!canEditXp || selectedXpValue <= 0"
+                @click="changeXp(-1)"
+              />
+
+              <q-btn
+                dense
+                flat
+                icon="add"
+                aria-label="XP um 1 erhöhen"
+                class="toolbar-btn"
+                :disable="!canEditXp || selectedXpValue >= XP_MAX"
+                @click="changeXp(1)"
               />
             </div>
           </div>
@@ -2646,115 +3143,317 @@
             >
           </div>
 
-          <!-- RARITY -->
+          <!-- MASTERY -->
           <div class="skill-detail-panel__field">
-            <label>{{ t('SkillTree.rarity.label') }}</label>
+            <div class="skill-detail-panel__field-head">
+              <label>{{ t('SkillTree.mastery.label') }}</label>
 
-            <div class="rarity-buttons">
-              <button
-                type="button"
-                class="rarity-button common"
-                :class="{ active: selectedNode.data.rarity === 'common' }"
-                :aria-label="t('SkillTree.rarity.common')"
-                :title="t('SkillTree.rarity.common')"
-                @click="updateSkill('rarity', 'common')"
+              <q-btn
+                class="toolbar-btn"
+                flat
+                dense
+                round
+                icon="mdi-cog-outline"
+                aria-label="Anzeige-Optionen"
+                @click="progressOptionsOpen = true"
               >
-                ●
-              </button>
+                <q-tooltip>Anzeige-Optionen</q-tooltip>
+              </q-btn>
+            </div>
 
-              <button
-                type="button"
-                class="rarity-button uncommon"
-                :class="{ active: selectedNode.data.rarity === 'uncommon' }"
-                :aria-label="t('SkillTree.rarity.uncommon')"
-                :title="t('SkillTree.rarity.uncommon')"
-                @click="updateSkill('rarity', 'uncommon')"
+            <template v-if="selectedMasteryDisplay !== 'binary'">
+              <div
+                v-if="selectedMasteryDisplay === 'levels'"
+                class="skill-detail-panel__level-track"
+                :aria-label="`Stufe ${selectedMasteryLevel} von 5`"
               >
-                ●
-              </button>
+                <div
+                  v-for="step in 5"
+                  :key="`mastery-edit-level-${step}`"
+                  class="skill-detail-panel__level-segment"
+                  :class="{
+                    'skill-detail-panel__level-segment--filled':
+                      step <= selectedMasteryLevel,
+                    'skill-detail-panel__level-segment--gold':
+                      selectedMasteryLevel === 5
+                  }"
+                />
+              </div>
 
-              <button
-                type="button"
-                class="rarity-button rare"
-                :class="{ active: selectedNode.data.rarity === 'rare' }"
-                :aria-label="t('SkillTree.rarity.rare')"
-                :title="t('SkillTree.rarity.rare')"
-                @click="updateSkill('rarity', 'rare')"
-              >
-                ●
-              </button>
+              <q-slider
+                v-if="selectedMasteryDisplay === 'percent'"
+                :model-value="selectedMasteryPercent"
+                :min="0"
+                :max="100"
+                :step="1"
+                label
+                :label-value="`${selectedMasteryPercent} %`"
+                :disable="!canEditMastery"
+                class="skill-detail-panel__mastery-slider skill-detail-panel__mastery-slider--mastery"
+                @update:model-value="setMasterySlider"
+              />
 
-              <button
-                type="button"
-                class="rarity-button epic"
-                :class="{ active: selectedNode.data.rarity === 'epic' }"
-                :aria-label="t('SkillTree.rarity.epic')"
-                :title="t('SkillTree.rarity.epic')"
-                @click="updateSkill('rarity', 'epic')"
-              >
-                ●
-              </button>
+              <q-slider
+                v-else-if="selectedMasteryDisplay === 'levels'"
+                :model-value="selectedMasteryLevelProgress"
+                :min="0"
+                :max="100"
+                :step="1"
+                label
+                :label-value="`${selectedMasteryLevelProgress} %`"
+                :disable="!canEditMastery"
+                class="skill-detail-panel__mastery-slider skill-detail-panel__level-progress skill-detail-panel__mastery-slider--mastery"
+                @update:model-value="setMasteryLevelProgress"
+                @change="resetMasteryLevelJumpLock"
+              />
 
-              <button
-                type="button"
-                class="rarity-button legendary"
-                :class="{ active: selectedNode.data.rarity === 'legendary' }"
-                :aria-label="t('SkillTree.rarity.legendary')"
-                :title="t('SkillTree.rarity.legendary')"
-                @click="updateSkill('rarity', 'legendary')"
+              <q-slider
+                v-else
+                :model-value="Number(selectedNode.data.mastery) || 0"
+                :min="0"
+                :max="MASTERY_MAX"
+                :step="MASTERY_SLIDER_STEP"
+                label
+                :label-value="`${Number(selectedNode.data.mastery) || 0} / ${MASTERY_MAX}`"
+                :disable="!canEditMastery"
+                class="skill-detail-panel__mastery-slider skill-detail-panel__mastery-slider--mastery"
+                @update:model-value="setMasterySlider"
+              />
+
+              <div class="mastery-value">
+                {{ selectedMasteryDisplay === 'percent'
+                  ? `${selectedMasteryPercent} %`
+                  : `${selectedNode.data.mastery} / 1000` }}
+              </div>
+
+              <div
+                v-if="selectedMasteryDisplay === 'levels'"
+                class="skill-detail-panel__level-caption"
               >
-                ●
-              </button>
+                {{ selectedMasteryLevelCaption }}
+              </div>
+
+              <div
+                v-if="selectedMasteryDisplay === 'levels' && !selectedNodeIsEmbedded"
+                class="skill-detail-panel__mastery-controls"
+              >
+                <q-btn
+                  dense
+                  outline
+                  no-caps
+                  icon="mdi-chevron-double-down"
+                  label="Stufe zurück"
+                  class="skill-detail-panel__level-jump"
+                  :disable="!canEditMastery || selectedMasteryLevel <= 0"
+                  @click="changeMasteryLevel(-1)"
+                >
+                  <q-tooltip>
+                    Zur vorherigen Stufe ({{ previousMasteryLevelThreshold }})
+                  </q-tooltip>
+                </q-btn>
+
+                <q-btn
+                  dense
+                  outline
+                  no-caps
+                  icon-right="mdi-chevron-double-up"
+                  label="Nächste Stufe"
+                  class="skill-detail-panel__level-jump"
+                  :disable="!canEditMastery || selectedMasteryLevel >= 5"
+                  @click="changeMasteryLevel(1)"
+                >
+                  <q-tooltip>
+                    {{ nextMasteryLevelThreshold === null
+                      ? 'Maximalstufe erreicht'
+                      : `Nächste Stufe ab ${nextMasteryLevelThreshold} Mastery` }}
+                  </q-tooltip>
+                </q-btn>
+              </div>
+            </template>
+
+            <div
+              v-else
+              class="skill-detail-panel__hint"
+            >
+              Binär: gelernt / nicht gelernt. Der Status oben schaltet den
+              Skill.
             </div>
           </div>
 
-          <!-- MASTERY -->
+          <!-- XP (WISSEN) -->
           <div class="skill-detail-panel__field">
-            <label>{{ t('SkillTree.mastery.label') }}</label>
+            <div class="skill-detail-panel__field-head">
+              <label>{{ t('SkillTree.xp.label') }}</label>
+
+              <q-btn
+                class="toolbar-btn"
+                flat
+                dense
+                round
+                icon="mdi-cog-outline"
+                aria-label="Anzeige-Optionen"
+                @click="progressOptionsOpen = true"
+              >
+                <q-tooltip>Anzeige-Optionen</q-tooltip>
+              </q-btn>
+            </div>
+
+            <template
+              v-if="selectedXpDisplay !== 'off' && selectedXpDisplay !== 'binary'"
+            >
+              <div
+                v-if="selectedXpDisplay === 'levels'"
+                class="skill-detail-panel__level-track skill-detail-panel__level-track--xp"
+                :aria-label="`XP-Stufe ${selectedXpLevel} von 5`"
+              >
+                <div
+                  v-for="step in 5"
+                  :key="`xp-edit-level-${step}`"
+                  class="skill-detail-panel__level-segment"
+                  :class="{
+                    'skill-detail-panel__level-segment--filled':
+                      step <= selectedXpLevel,
+                    'skill-detail-panel__level-segment--max':
+                      selectedXpLevel === 5
+                  }"
+                />
+              </div>
+
+              <q-slider
+                v-if="selectedXpDisplay === 'percent'"
+                :model-value="selectedXpPercent"
+                :min="0"
+                :max="100"
+                :step="1"
+                label
+                :label-value="`${selectedXpPercent} %`"
+                :disable="!canEditXp"
+                class="skill-detail-panel__mastery-slider skill-detail-panel__mastery-slider--xp"
+                @update:model-value="setXpSlider"
+              />
+
+              <q-slider
+                v-else-if="selectedXpDisplay === 'levels'"
+                :model-value="selectedXpLevelProgress"
+                :min="0"
+                :max="100"
+                :step="1"
+                label
+                :label-value="`${selectedXpLevelProgress} %`"
+                :disable="!canEditXp"
+                class="skill-detail-panel__mastery-slider skill-detail-panel__level-progress skill-detail-panel__mastery-slider--xp"
+                @update:model-value="setXpLevelProgress"
+                @change="resetXpLevelJumpLock"
+              />
+
+              <q-slider
+                v-else
+                :model-value="Number(selectedNode.data.xp) || 0"
+                :min="0"
+                :max="XP_MAX"
+                :step="XP_SLIDER_STEP"
+                label
+                :label-value="`${Number(selectedNode.data.xp) || 0} / ${XP_MAX}`"
+                :disable="!canEditXp"
+                class="skill-detail-panel__mastery-slider skill-detail-panel__mastery-slider--xp"
+                @update:model-value="setXpSlider"
+              />
+
+              <div class="mastery-value">
+                <template v-if="selectedXpDisplay === 'percent'">
+                  {{ selectedXpPercent }} %
+                </template>
+                <template v-else-if="selectedXpDisplay === 'levels'">
+                  {{ selectedXpLevel > 0
+                    ? `Level ${selectedXpLevel} · ${selectedXpLevelLabel}`
+                    : 'Noch kein Level' }}
+                </template>
+                <template v-else>
+                  {{ selectedNode.data.xp }} / {{ XP_MAX }} XP
+                </template>
+              </div>
+
+              <div
+                v-if="selectedXpDisplay === 'levels'"
+                class="skill-detail-panel__level-caption"
+              >
+                {{ selectedXpLevelCaption }}
+              </div>
+
+              <div
+                v-if="selectedXpDisplay === 'levels' && !selectedNodeIsEmbedded"
+                class="skill-detail-panel__mastery-controls"
+              >
+                <q-btn
+                  dense
+                  outline
+                  no-caps
+                  icon="mdi-chevron-double-down"
+                  label="Stufe zurück"
+                  class="skill-detail-panel__level-jump"
+                  :disable="!canEditXp || selectedXpLevel <= 0"
+                  @click="changeXpLevel(-1)"
+                >
+                  <q-tooltip>
+                    Zur vorherigen Stufe ({{ previousXpLevelThreshold }} XP)
+                  </q-tooltip>
+                </q-btn>
+
+                <q-btn
+                  dense
+                  outline
+                  no-caps
+                  icon-right="mdi-chevron-double-up"
+                  label="Nächste Stufe"
+                  class="skill-detail-panel__level-jump"
+                  :disable="!canEditXp || selectedXpLevel >= 5"
+                  @click="changeXpLevel(1)"
+                >
+                  <q-tooltip>
+                    {{ nextXpLevelThreshold === null
+                      ? 'Maximalstufe erreicht'
+                      : `Nächste Stufe ab ${nextXpLevelThreshold} XP` }}
+                  </q-tooltip>
+                </q-btn>
+              </div>
+            </template>
+
+            <div
+              v-else-if="selectedXpDisplay === 'off'"
+              class="skill-detail-panel__hint"
+            >
+              XP wird nicht angezeigt. Anzeige-Optionen oben öffnen, um Wissen
+              zu erfassen.
+            </div>
+
+            <div
+              v-else
+              class="skill-detail-panel__hint"
+            >
+              Binär: XP vorhanden / kein XP (ab 1 XP).
+            </div>
+          </div>
+
+          <!-- CHARAKTERWERT -->
+          <div class="skill-detail-panel__field">
+            <label>Charakterwert</label>
 
             <q-select
-              v-model="skillTreeSettingsStore.masteryDisplayMode"
-              :options="masteryDisplayOptions"
+              :model-value="selectedSkillPointStatOption"
+              :options="skillPointStatOptions"
               emit-value
               map-options
               dense
               outlined
-              :label="t('SkillTree.mastery.style')"
+              label="Zählt zu"
+              :disable="selectedNodeIsEmbedded"
               class="skill-detail-panel__mastery-style"
+              @update:model-value="setSkillPointStat"
             />
 
-            <input
-              :value="selectedNode.data.mastery"
-              type="range"
-              min="0"
-              :max="MASTERY_MAX"
-              :step="MASTERY_SLIDER_STEP"
-              @input="updateSkill('mastery', snapMasteryToStep(Number($event.target.value)))"
-            />
-
-            <div class="mastery-value">
-              {{ selectedNode.data.mastery }} / 1000
+            <div class="skill-detail-panel__hint">
+              {{ selectedSkillPointHint }}
             </div>
-          </div>
-
-          <!-- STATUS -->
-          <div class="skill-detail-panel__field">
-            <label>Status</label>
-
-            <select
-              :value="selectedNode.data.state"
-              @change="updateSkill('state', $event.target.value)"
-            >
-              <option value="locked">Gesperrt</option>
-              <option value="available">Verfügbar</option>
-              <option value="active">Aktiv</option>
-              <option
-                value="mastered"
-                :disabled="Number(selectedNode.data.mastery) < MASTERY_MAX"
-              >
-                Gemeistert
-              </option>
-            </select>
           </div>
 
           <!-- CONTENT SETTINGS -->
@@ -2803,6 +3502,63 @@
         @update="updateSkill('content', $event)"
         @close="showContentSettings = false"
       />
+    </q-dialog>
+
+    <!-- ANZEIGE-OPTIONEN (MASTERY / XP) -->
+    <q-dialog v-model="progressOptionsOpen">
+      <q-card style="width: min(380px, 92vw)">
+        <q-card-section class="row items-center justify-between">
+          <div class="text-subtitle1 text-weight-bold">
+            Anzeige-Optionen
+          </div>
+
+          <q-btn
+            class="toolbar-btn"
+            flat
+            round
+            dense
+            icon="close"
+            aria-label="Dialog schließen"
+            @click="progressOptionsOpen = false"
+          />
+        </q-card-section>
+
+        <q-card-section class="q-pt-none q-gutter-y-md">
+          <div class="skill-detail-panel__field">
+            <label>{{ t('SkillTree.mastery.label') }}</label>
+
+            <q-select
+              :model-value="selectedMasteryDisplayOption"
+              :options="masteryDisplayOptions"
+              emit-value
+              map-options
+              dense
+              outlined
+              :label="t('SkillTree.mastery.style')"
+              :disable="selectedNodeIsEmbedded"
+              class="skill-detail-panel__mastery-style"
+              @update:model-value="setMasteryDisplay"
+            />
+          </div>
+
+          <div class="skill-detail-panel__field">
+            <label>{{ t('SkillTree.xp.label') }}</label>
+
+            <q-select
+              :model-value="selectedXpDisplayOption"
+              :options="xpOverrideOptions"
+              emit-value
+              map-options
+              dense
+              outlined
+              :label="t('SkillTree.xp.style')"
+              :disable="selectedNodeIsEmbedded"
+              class="skill-detail-panel__mastery-style"
+              @update:model-value="setXpDisplay"
+            />
+          </div>
+        </q-card-section>
+      </q-card>
     </q-dialog>
 
     <!-- SUB-TREE HINZUFÜGEN -->
@@ -3234,6 +3990,7 @@ import '@/css/skilltree-flow.css'
 import '@/css/skilltree-node-designs.css'
 
 import {buildSkillTreeCatalog, seedSkillTrees, skillTreeDesigns} from '@/data/skilltree/catalog'
+import {NODE_BADGE_PLACEMENTS, NODE_PROGRESS_MODES} from '@/data/skilltree/progressStyles'
 
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
@@ -3247,6 +4004,32 @@ import {extractYouTubeId} from '@/utils/youtube'
 import {getVideoKey} from '@/utils/videoIdentity'
 import {readImageFileAsDataUrl} from '@/utils/imageUtils'
 import {getLocalDateKey} from '@/utils/dateUtils'
+import {
+  createDefaultSkillProgress,
+  getLevelLabels,
+  masteryFromPercent,
+  masteryLevelFromValue,
+  masteryLevelMinValue,
+  normalizeSkillProgressData,
+  normalizeSkillProgressNodes,
+  percentFromMastery,
+  PROGRESS_MODES,
+  resolveMasteryDisplayMode,
+  XP_DISPLAY_MODES,
+  XP_MAX,
+  xpFromPercent,
+  xpLevelFromValue,
+  xpLevelMinValue,
+  xpPercentFromValue
+} from '@/utils/skilltree/skillProgress'
+import {resolveSkillPointStat} from '@/utils/skilltree/skillPoints'
+import {
+  CHARACTER_POINT_NONE,
+  CHARACTER_POINT_STATS,
+  CHARACTER_POINT_STAT_IDS,
+  normalizeCharacterPointStat,
+  resolveCharacterPointStat
+} from '@/data/profile/characterPoints'
 import {DEFAULT_TRAINING_CATEGORY, videoCategories} from '@/data/workout/videoCategories'
 import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
 import ToolSwitcherSelect from '@/components/layout/ToolSwitcherSelect.vue'
@@ -3286,15 +4069,25 @@ const designOptions = computed(() =>
   }))
 )
 
-// "XP-Bar Shine" betrifft nur die Standard-Mastery-Leiste. Bei Arcane-Glow
-// läuft die Mastery als Ring um den Node – die Option ist dort ohne Effekt.
-const designSupportsMasteryShine = computed(() => {
-  const design =
-    skillTreeDesigns[skillTreeSettingsStore.design] ||
-    skillTreeDesigns.arcane
+// Border-Stil (Rahmen/Orb) und die kombinierbaren Fortschritts-Bausteine
+// (Kreise/Balken/Striche/Rahmen) sind bewusst getrennt.
+const progressModeOptions = computed(() =>
+  NODE_PROGRESS_MODES.map(mode => ({
+    label: mode.label,
+    value: mode.id
+  }))
+)
 
-  return design.masteryStyle !== 'arcane'
-})
+const badgePlacementOptions = computed(() =>
+  NODE_BADGE_PLACEMENTS.map(placement => ({
+    label: placement.label,
+    value: placement.id
+  }))
+)
+
+const badgeModeActive = computed(
+  () => skillTreeSettingsStore.nodeProgressModes.includes('badges')
+)
 
 // Verbindungs-Stile: Der Wert landet pro Kante in `data.connectionStyle`;
 // SkillEdge erzeugt daraus den passenden SVG-Pfad.
@@ -3448,6 +4241,8 @@ const nodeToDelete = ref(null)
 
 // SKILLTREE-VERWALTUNG
 const showTreeMenu = ref(false)
+// Toolbar links oben ein-/ausklappen; nur der dünne Chevron bleibt stehen.
+const isToolbarCollapsed = ref(false)
 const newSkillTreeTitle = ref('')
 
 // Umbenennen (Seed- und eigene Trees). Der Name liegt als Override in den
@@ -3719,6 +4514,7 @@ provide('skillTreeEditMode', isEditMode)
 // DETAIL PANEL
 const selectedNode = ref(null)
 const detailEditMode = ref(false)
+const progressOptionsOpen = ref(false)
 
 // Node, dessen Bildhintergrund gerade verschoben/gezoomt wird (Edit-Modus).
 const imageEditNodeId = ref(null)
@@ -3756,6 +4552,10 @@ const edgeOverrides = ref({})
 // Ein eingeklappter Node blendet seinen gesamten Zweig unter sich aus.
 const collapsedNodeIds = ref([])
 
+// Branch-Isolation: Alles außer diesem Node + Nachfahren wird ausgeblendet.
+// Bewusst session-lokal; das Einklappen bleibt wie bisher pro Tree gespeichert.
+const isolatedNodeId = ref(null)
+
 // Tree, zu dem `nodes`/`edges` aktuell gehören. Speichern richtet sich
 // bewusst nach DIESEM Wert, nicht nach der Auswahl im Dropdown – so kann
 // ein Wechsel niemals den einen Tree unter dem anderen Key ablegen.
@@ -3789,6 +4589,11 @@ const highlightModeOptions = [
   {label: 'Meisterschaft', value: 'mastery'},
   {label: 'Status', value: 'state'}
 ]
+
+// Filter-Button markieren, sobald ein Hervorhebungs-System läuft.
+const isHighlightActive = computed(
+  () => skillTreeSettingsStore.skillHighlightMode !== 'off'
+)
 
 const highlightStyleOptions = [
   {label: 'Leuchten', value: 'glow'},
@@ -4086,18 +4891,15 @@ const trackSkillValid = computed(() => {
 const vueFlow = ref(null)
 const {getViewport, setViewport, setCenter, zoomTo, onNodesInitialized, updateNodeInternals, getSelectedNodes, addSelectedNodes, removeSelectedNodes, multiSelectionActive, userSelectionActive, userSelectionRect} = useVueFlow()
 
-// 3-Punkte-Menüs sollen beim Zoomen eine konstante, gut klickbare
-// Bildschirmgröße behalten. Die Skalierung passiert im Canvas – dort wird
-// sie vom Zoom multipliziert, deshalb rechnet der Faktor gegen.
-//
-// Global begrenzt: Bei extremem Zoom-in/-out wird der Button im Canvas
-// sonst absurd groß (bzw. winzig). Die Grenzen gelten für alle
-// 3-Punkte-Buttons (SkillNode, Header, Karte, Frame, Kanten-Bubble).
-const MENU_BUTTON_BASE_SIZE = 22
+// 3-Punkte-/Zoom-Buttons sollen standardmäßig so groß wie der
+// Einklapp-Chevron sein (20 px) und mit dem Canvas-Zoom mitwachsen.
+// Begrenzt wird nur der sichtbare Anteil: 50 % (10 px) bis 150 % (30 px).
+// Die Skalierung passiert im Canvas – dort multipliziert der Zoom den
+// Faktor, deshalb rechnet der Faktor gegen.
+const MENU_BUTTON_BASE_SIZE = 20
 const MENU_BUTTON_ICON_SIZE = 12
-const MENU_BUTTON_SCREEN_SIZE = 22
-const MENU_SCALE_MIN = 0.2
-const MENU_SCALE_MAX = 10
+const MENU_SCALE_MIN = 0.5
+const MENU_SCALE_MAX = 1.5
 
 const viewportZoom = ref(1)
 
@@ -4106,9 +4908,13 @@ function menuScaleForZoom(zoom) {
     return 1
   }
 
-  const raw = MENU_BUTTON_SCREEN_SIZE / (MENU_BUTTON_BASE_SIZE * zoom)
+  // Sichtbare Zielgröße = Basis * geklemmter Zoom, also 50–150 %.
+  const clampedZoom = Math.min(
+    MENU_SCALE_MAX,
+    Math.max(MENU_SCALE_MIN, zoom)
+  )
 
-  return Math.min(MENU_SCALE_MAX, Math.max(MENU_SCALE_MIN, raw))
+  return clampedZoom / zoom
 }
 
 const menuScale = computed(() => menuScaleForZoom(viewportZoom.value))
@@ -4187,10 +4993,394 @@ const MASTERY_MAX = 1000
 const MASTERY_SLIDER_STEP = 5
 
 // Anzeige-Modus der Mastery: klassischer 0-1000-Balken oder XP-Stufen.
-const masteryDisplayOptions = computed(() => [
+const masteryModeOptions = computed(() => [
+  {label: t('SkillTree.mastery.styleBinary'), value: 'binary'},
+  {label: t('SkillTree.mastery.stylePercent'), value: 'percent'},
   {label: t('SkillTree.mastery.styleBar'), value: 'bar'},
   {label: t('SkillTree.mastery.styleLevels'), value: 'levels'}
 ])
+
+const masteryDisplayOptions = computed(() => [
+  {label: t('SkillTree.mastery.styleDefault'), value: 'default'},
+  ...masteryModeOptions.value
+])
+
+const levelNamingOptions = computed(() => [
+  {label: t('SkillTree.mastery.namingDreyfus'), value: 'dreyfus'},
+  {label: t('SkillTree.mastery.namingGaming'), value: 'gaming'}
+])
+
+const levelNamingPreview = computed(() =>
+  getLevelLabels(skillTreeSettingsStore.levelNamingStyle).join(' → ')
+)
+
+function resolveMasteryDisplay(data) {
+  return resolveMasteryDisplayMode(
+    data,
+    skillTreeSettingsStore.skillProgressDefaultDisplay
+  )
+}
+
+const selectedMasteryDisplay = computed(
+  () => resolveMasteryDisplay(selectedNode.value?.data)
+)
+
+const selectedMasteryDisplayOption = computed(() => {
+  const override = selectedNode.value?.data?.progressDisplay?.mastery
+
+  return PROGRESS_MODES.includes(override)
+    ? override
+    : 'default'
+})
+
+const selectedMasteryPercent = computed(
+  () => percentFromMastery(selectedNode.value?.data?.mastery ?? 0)
+)
+
+const selectedMasteryLevel = computed(
+  () => masteryLevelFromValue(selectedNode.value?.data?.mastery ?? 0)
+)
+
+const selectedMasteryLevelLabel = computed(() =>
+  getLevelLabels(skillTreeSettingsStore.levelNamingStyle)[
+    selectedMasteryLevel.value - 1
+  ] ?? ''
+)
+
+const nextMasteryLevel = computed(
+  () => (selectedMasteryLevel.value < 5 ? selectedMasteryLevel.value + 1 : null)
+)
+
+const nextMasteryLevelThreshold = computed(() =>
+  nextMasteryLevel.value === null
+    ? null
+    : masteryLevelMinValue(nextMasteryLevel.value)
+)
+
+const previousMasteryLevelThreshold = computed(() =>
+  masteryLevelMinValue(Math.max(0, selectedMasteryLevel.value - 1))
+)
+
+const selectedMasteryLevelCaption = computed(() => {
+  if (selectedMasteryLevel.value >= 5) {
+    return 'Maximalstufe erreicht'
+  }
+
+  const mastery = Number(selectedNode.value?.data?.mastery) || 0
+  const nextLevel = nextMasteryLevel.value
+
+  return `${mastery} / ${masteryLevelMinValue(nextLevel)} bis ${
+    getLevelLabels(skillTreeSettingsStore.levelNamingStyle)[nextLevel - 1]
+  }`
+})
+
+const selectedMasteryLevelProgress = computed(() =>
+  levelProgressPercent(
+    selectedNode.value?.data?.mastery,
+    selectedMasteryLevel.value,
+    masteryLevelMinValue,
+    MASTERY_MAX
+  )
+)
+
+const isPercentMastery = computed(
+  () => selectedMasteryDisplay.value === 'percent'
+)
+
+const masteryDecreaseSteps = computed(
+  () => (isPercentMastery.value ? [10, 5] : [50, 10, 5])
+)
+
+const masteryIncreaseSteps = computed(
+  () => (isPercentMastery.value ? [5, 10] : [5, 10, 50])
+)
+
+function masteryStepLabel(step, sign) {
+  return isPercentMastery.value
+    ? `${sign}${step} %`
+    : `${sign}${step}`
+}
+
+function changeMasteryDisplay(step) {
+  changeMastery(isPercentMastery.value ? step * 10 : step)
+}
+
+function setMasteryDisplay(value) {
+  if (!selectedNode.value || selectedNodeIsEmbedded.value) {
+    return
+  }
+
+  if (value !== 'default' && !PROGRESS_MODES.includes(value)) {
+    return
+  }
+
+  updateSkill('progressDisplay', {
+    ...(selectedNode.value.data.progressDisplay ?? {}),
+    mastery: value === 'default' ? null : value
+  })
+}
+
+// ─────────────────────────────────────────
+// XP-ACHSE (Wissen)
+// ─────────────────────────────────────────
+
+const XP_SLIDER_STEP = 5
+
+const xpModeOptions = computed(() => [
+  {label: t('SkillTree.xp.styleOff'), value: 'off'},
+  {label: t('SkillTree.xp.styleBinary'), value: 'binary'},
+  {label: t('SkillTree.xp.stylePercent'), value: 'percent'},
+  {label: t('SkillTree.xp.styleBar'), value: 'bar'},
+  {label: t('SkillTree.xp.styleLevels'), value: 'levels'}
+])
+
+const xpOverrideOptions = computed(() => [
+  {label: t('SkillTree.mastery.styleDefault'), value: 'default'},
+  {label: t('SkillTree.xp.styleHidden'), value: 'hidden'},
+  {label: t('SkillTree.xp.styleBinary'), value: 'binary'},
+  {label: t('SkillTree.xp.stylePercent'), value: 'percent'},
+  {label: t('SkillTree.xp.styleBar'), value: 'bar'},
+  {label: t('SkillTree.xp.styleLevels'), value: 'levels'}
+])
+
+function resolveXpDisplay(data) {
+  const override = data?.progressDisplay?.xp
+
+  if (override === 'hidden') {
+    return 'off'
+  }
+
+  if (PROGRESS_MODES.includes(override)) {
+    return override
+  }
+
+  return XP_DISPLAY_MODES.includes(
+    skillTreeSettingsStore.skillXpDefaultDisplay
+  )
+    ? skillTreeSettingsStore.skillXpDefaultDisplay
+    : 'off'
+}
+
+const selectedXpDisplay = computed(
+  () => resolveXpDisplay(selectedNode.value?.data)
+)
+
+const selectedXpDisplayOption = computed(() => {
+  const override = selectedNode.value?.data?.progressDisplay?.xp
+
+  if (override === 'hidden' || PROGRESS_MODES.includes(override)) {
+    return override
+  }
+
+  return 'default'
+})
+
+const selectedXpValue = computed(
+  () => Number(selectedNode.value?.data?.xp) || 0
+)
+
+const selectedXpPercent = computed(
+  () => xpPercentFromValue(selectedXpValue.value)
+)
+
+const selectedXpLevel = computed(
+  () => xpLevelFromValue(selectedXpValue.value)
+)
+
+const selectedXpLevelLabel = computed(() =>
+  getLevelLabels(skillTreeSettingsStore.levelNamingStyle)[
+    selectedXpLevel.value - 1
+  ] ?? ''
+)
+
+const nextXpLevel = computed(
+  () => (selectedXpLevel.value < 5 ? selectedXpLevel.value + 1 : null)
+)
+
+const nextXpLevelThreshold = computed(() =>
+  nextXpLevel.value === null
+    ? null
+    : xpLevelMinValue(nextXpLevel.value)
+)
+
+const previousXpLevelThreshold = computed(() =>
+  xpLevelMinValue(Math.max(0, selectedXpLevel.value - 1))
+)
+
+const selectedXpLevelCaption = computed(() => {
+  if (selectedXpLevel.value >= 5) {
+    return 'Maximalstufe erreicht'
+  }
+
+  const nextLevel = nextXpLevel.value
+
+  return `${selectedXpValue.value} / ${
+    xpLevelMinValue(nextLevel)
+  } XP bis ${getLevelLabels(skillTreeSettingsStore.levelNamingStyle)[nextLevel - 1]}`
+})
+
+const selectedXpLevelProgress = computed(() =>
+  levelProgressPercent(
+    selectedXpValue.value,
+    selectedXpLevel.value,
+    xpLevelMinValue,
+    XP_MAX
+  )
+)
+
+const isPercentXp = computed(
+  () => selectedXpDisplay.value === 'percent'
+)
+
+const xpDecreaseSteps = computed(
+  () => (isPercentXp.value ? [10, 5] : [50, 10, 5])
+)
+
+const xpIncreaseSteps = computed(
+  () => (isPercentXp.value ? [5, 10] : [5, 10, 50])
+)
+
+function xpStepLabel(step, sign) {
+  return isPercentXp.value
+    ? `${sign}${step} %`
+    : `${sign}${step}`
+}
+
+function changeXpDisplay(step) {
+  changeXp(
+    isPercentXp.value
+      ? Math.round((step / 100) * XP_MAX)
+      : step
+  )
+}
+
+function setXpDisplay(value) {
+  if (!selectedNode.value || selectedNodeIsEmbedded.value) {
+    return
+  }
+
+  if (value !== 'default' && value !== 'hidden' && !PROGRESS_MODES.includes(value)) {
+    return
+  }
+
+  updateSkill('progressDisplay', {
+    ...(selectedNode.value.data.progressDisplay ?? {}),
+    xp: value === 'default' ? null : value
+  })
+}
+
+// ─────────────────────────────────────────
+// CHARAKTERPUNKTE (Zuordnung)
+// ─────────────────────────────────────────
+
+const characterPointStatOptions = computed(() =>
+  CHARACTER_POINT_STATS.map(stat => ({
+    label: stat.label,
+    value: stat.id
+  }))
+)
+
+const treePointStatOptions = computed(() => [
+  {label: 'Kein Wert', value: CHARACTER_POINT_NONE},
+  ...characterPointStatOptions.value
+])
+
+const selectedTreePointStat = computed(() => {
+  const treeId =
+    selectedNode.value?.data?.embeddedTreeId ||
+    activeSkillTreeId.value
+  const value = skillTreeSettingsStore.skillTreePointStats?.[treeId]
+
+  return CHARACTER_POINT_STAT_IDS.includes(value) ? value : null
+})
+
+const skillPointStatOptions = computed(() => {
+  const treeLabel = resolveCharacterPointStat(
+    selectedTreePointStat.value
+  )?.label
+
+  return [
+    {
+      label: treeLabel
+        ? `Tree-Standard (${treeLabel})`
+        : 'Tree-Standard (kein Wert)',
+      value: 'inherit'
+    },
+    {label: 'Kein Charakterwert', value: CHARACTER_POINT_NONE},
+    ...characterPointStatOptions.value
+  ]
+})
+
+const selectedSkillPointStatOption = computed(
+  () => normalizeCharacterPointStat(
+    selectedNode.value?.data?.pointStat
+  ) ?? 'inherit'
+)
+
+const selectedEffectivePointStat = computed(
+  () => resolveSkillPointStat(
+    selectedNode.value?.data,
+    selectedTreePointStat.value
+  )
+)
+
+const selectedSkillPointHint = computed(() => {
+  const statId = selectedEffectivePointStat.value
+
+  if (!statId) {
+    return 'Kein Charakterwert gesetzt – dieser Skill zählt nicht zu den Charakterpunkten.'
+  }
+
+  const label = resolveCharacterPointStat(statId)?.label ?? statId
+
+  if (selectedMasteryDisplay.value !== 'levels') {
+    return `${label}: zählt nur im Stufen-Modus.`
+  }
+
+  if (!['active', 'mastered'].includes(selectedNode.value?.data?.state)) {
+    return `${label}: zählt ab Aktivierung.`
+  }
+
+  const level = masteryLevelFromValue(
+    selectedNode.value?.data?.mastery ?? 0
+  )
+
+  return `${label}: ${level} ${level === 1 ? 'Punkt' : 'Punkte'}.`
+})
+
+function setSkillPointStat(value) {
+  if (!selectedNode.value || selectedNodeIsEmbedded.value) {
+    return
+  }
+
+  if (
+    value !== 'inherit' &&
+    value !== CHARACTER_POINT_NONE &&
+    !CHARACTER_POINT_STAT_IDS.includes(value)
+  ) {
+    return
+  }
+
+  updateSkill('pointStat', value === 'inherit' ? null : value)
+}
+
+function setTreePointStat(treeId, value) {
+  if (!treeId) {
+    return
+  }
+
+  const next = {...(skillTreeSettingsStore.skillTreePointStats ?? {})}
+
+  if (value === CHARACTER_POINT_NONE) {
+    delete next[treeId]
+  } else if (CHARACTER_POINT_STAT_IDS.includes(value)) {
+    next[treeId] = value
+  } else {
+    return
+  }
+
+  skillTreeSettingsStore.skillTreePointStats = next
+}
 
 const minZoom = 0.1
 const maxZoom = 8
@@ -4209,8 +5399,8 @@ let mobileSheetStartHeight = 55
 const mobileSheetSnapPoints = [25, 55, 90]
 
 // NODE / EDGE TYPES
-// Fallback: Ein veralteter/ unbekannter design-Wert im Store darf das
-// Node-Rendering nicht crashen (design.masteryStyle → undefined).
+// Fallback: Ein veralteter/unbekannter design-Wert im Store darf das
+// Node-Rendering nicht crashen (design.orbStyle → undefined).
 function resolveDesign() {
   return (
     skillTreeDesigns[skillTreeSettingsStore.design] ||
@@ -4229,9 +5419,15 @@ function SkillNodeWithDesign(props) {
     designId,
     collapsed: Boolean(props.data?.collapsed),
     descendantCount: props.data?.descendantCount ?? 0,
+    canIsolate: !embedded,
+    isolated: isolatedNodeId.value === props.data.id,
     imageEditing: imageEditNodeId.value === props.data.id,
     masteryShine: skillTreeSettingsStore.masteryShine,
-    masteryDisplayMode: skillTreeSettingsStore.masteryDisplayMode,
+    masteryDisplayMode: resolveMasteryDisplay(props.data),
+    xpDisplayMode: resolveXpDisplay(props.data),
+    progressModes: skillTreeSettingsStore.nodeProgressModes,
+    badgePlacement: skillTreeSettingsStore.nodeBadgePlacement,
+    levelNamingStyle: skillTreeSettingsStore.levelNamingStyle,
     coverLayout: skillTreeSettingsStore.coverLayout,
     transparentMode: skillTreeSettingsStore.transparentMode,
     hoverHighlight: skillTreeSettingsStore.hoverHighlight,
@@ -4245,6 +5441,11 @@ function SkillNodeWithDesign(props) {
     onToggleCollapse: nodeId => {
       if (!embedded) {
         toggleNodeCollapse(nodeId)
+      }
+    },
+    onToggleIsolate: nodeId => {
+      if (!embedded) {
+        toggleNodeIsolation(nodeId)
       }
     },
     onEditImage: nodeId => {
@@ -4398,6 +5599,19 @@ function rarityText(rarity) {
 const rarityLabel = computed(
   () => rarityText(selectedNode.value?.data.rarity)
 )
+
+const rarityOptions = computed(() =>
+  ['common', 'uncommon', 'rare', 'epic', 'legendary'].map(value => ({
+    value,
+    label: t(`SkillTree.rarity.${value}`)
+  }))
+)
+
+const rarityMenuRef = ref(null)
+
+function openRarityMenu() {
+  rarityMenuRef.value?.show()
+}
 
 // ─────────────────────────────────────────
 // GLOBALE SKILL-LISTE (DEMO)
@@ -4594,6 +5808,13 @@ function buildWorkoutPlaylistEntry(video) {
     name: title,
     videoName: video.name ?? '',
     sourceTreeTitle: activeSkillTreeTitle.value ?? '',
+    // Skill-Node-Referenz: wird von Workout-Speicherung/Statistik
+    // genutzt, um Reps als Mastery zu buchen und die Verbindung
+    // wiederzufinden (treeId + nodeId, keine Kopie der Skill-Daten).
+    skillRef: {
+      treeId: loadedTreeId.value ?? activeSkillTreeId.value,
+      nodeId: selectedNode.value.id
+    },
     category: video.category ?? '',
     duration: video.duration ?? null,
     description: video.description ?? '',
@@ -4740,6 +5961,8 @@ function toWorkoutBuilderItem(item) {
     source: 'skill',
     skillTitle: item.name || '',
     skillVideoKey: item.key || '',
+    // Echte Referenz auf den Skill-Node (für Mastery + Backlink).
+    skillRef: item.skillRef ?? null,
     localFilePath: video.localFilePath ?? null,
     localFileMatchType: video.localFileMatchType ?? null
   }
@@ -4877,11 +6100,30 @@ watch(
   }
 )
 
+// Anzeige-Optionen schließen, sobald ein anderer Node gewählt wird.
+watch(
+  () => selectedNode.value?.id,
+  () => {
+    progressOptionsOpen.value = false
+    masteryLevelJumpUntil = 0
+    xpLevelJumpUntil = 0
+  }
+)
+
 // Mastery darf nur bei aktiven oder gemeisterten Skills geändert werden.
 // Einmal gesetzte Werte bleiben erhalten, auch wenn ein Skill nicht aktiv ist.
 const canEditMastery = computed(() => {
   return !selectedNodeIsEmbedded.value &&
     ['active', 'mastered'].includes(
+      selectedNode.value?.data.state
+    )
+})
+
+// XP ist Wissen und darf früher erfasst werden als die Umsetzung:
+// auch bei `available`. `locked` bleibt gesperrt.
+const canEditXp = computed(() => {
+  return !selectedNodeIsEmbedded.value &&
+    ['available', 'active', 'mastered'].includes(
       selectedNode.value?.data.state
     )
 })
@@ -4896,6 +6138,25 @@ const stateLabel = computed(() => {
 
   return labels[selectedNode.value?.data.state] || ''
 })
+
+const stateOptions = computed(() => [
+  {value: 'locked', label: 'Gesperrt', icon: 'lock'},
+  {value: 'available', label: 'Verfügbar', icon: 'lock-open-variant'},
+  {value: 'active', label: 'Aktiv', icon: 'play-circle-outline'},
+  {
+    value: 'mastered',
+    label: 'Gemeistert',
+    icon: 'star',
+    disabled:
+      (Number(selectedNode.value?.data?.mastery) || 0) < MASTERY_MAX
+  }
+])
+
+const stateMenuRef = ref(null)
+
+function openStateMenu() {
+  stateMenuRef.value?.show()
+}
 
 const stateActionTooltip = computed(() => {
   const node = selectedNode.value
@@ -5112,8 +6373,22 @@ const collapsedNodeIdSet = computed(
   () => new Set(collapsedNodeIds.value)
 )
 
+// Branch-Isolation: sichtbar bleiben der gewählte Node und alle Nachfahren.
+const isolatedNodeIdSet = computed(() => {
+  const id = isolatedNodeId.value
+
+  if (!id || !nodes.value.some(node => node.id === id)) {
+    return null
+  }
+
+  const descendants = collapseDescendantsByNode.value.get(id)
+
+  return new Set([id, ...(descendants ?? [])])
+})
+
 // Sichtbarkeit: Ein Node verschwindet, sobald er Nachfahre eines
 // eingeklappten Nodes ist. Der eingeklappte Node selbst bleibt sichtbar.
+// Bei aktiver Branch-Isolation bleibt nur dieser Branch sichtbar.
 const hiddenNodeIds = computed(() => {
   const hidden = new Set()
 
@@ -5126,6 +6401,16 @@ const hiddenNodeIds = computed(() => {
 
     for (const childId of descendants) {
       hidden.add(childId)
+    }
+  }
+
+  const isolated = isolatedNodeIdSet.value
+
+  if (isolated) {
+    for (const node of nodes.value) {
+      if (!isolated.has(node.id)) {
+        hidden.add(node.id)
+      }
     }
   }
 
@@ -5144,6 +6429,24 @@ function toggleNodeCollapse(nodeId) {
   collapsedNodeIds.value = [...next]
 
   // Das Detail-Panel darf keinen gerade ausgeblendeten Node anzeigen.
+  if (
+    selectedNode.value &&
+    hiddenNodeIds.value.has(selectedNode.value.id)
+  ) {
+    selectedNode.value = null
+    detailEditMode.value = false
+  }
+
+  hoveredEdge.value = null
+}
+
+/**
+ * Alles außer dem Branch unter `nodeId` ausblenden. Erneutes Auslösen
+ * auf demselben Node hebt die Isolation wieder auf.
+ */
+function toggleNodeIsolation(nodeId) {
+  isolatedNodeId.value = isolatedNodeId.value === nodeId ? null : nodeId
+
   if (
     selectedNode.value &&
     hiddenNodeIds.value.has(selectedNode.value.id)
@@ -5487,6 +6790,9 @@ watch(isEditMode, async () => {
   // reine Ansicht. Das Auge im Panel erlaubt weiterhin einen kurzen
   // Blick in die Ansicht, ohne den globalen Modus zu verlassen.
   detailEditMode.value = isEditMode.value && detailPanelEditable.value
+  progressOptionsOpen.value = false
+  masteryLevelJumpUntil = 0
+  xpLevelJumpUntil = 0
 
   // Außerhalb des Edit-Modus macht eine Mehrfachauswahl keinen Sinn
   // (Nodes sind nicht draggable) – Markierungen deshalb aufheben.
@@ -5801,8 +7107,8 @@ function resetSelectionPanning () {
   isSpacePanning.value = false
 }
 
-// SMIL-Animationen (Partikel um den Node bei "arcaneglow") reagieren nicht
-// auf animation-play-state, deshalb müssen sie per SVG-API pausiert werden.
+// SMIL-Animationen (Partikel um den Node im Fortschritts-Stil "Rahmen")
+// reagieren nicht auf animation-play-state, deshalb per SVG-API pausieren.
 function setNodeAnimationsPaused(paused) {
   document.querySelectorAll('.skill-node__mastery-svg').forEach(svg => {
     if (typeof svg.pauseAnimations !== 'function') {
@@ -6087,7 +7393,7 @@ watch(
 let designRenderTimer = null
 
 watch(
-  () => `${skillTreeSettingsStore.design}|${skillTreeSettingsStore.coverLayout}`,
+  () => `${skillTreeSettingsStore.design}|${skillTreeSettingsStore.nodeProgressModes.join(',')}|${skillTreeSettingsStore.nodeBadgePlacement}|${skillTreeSettingsStore.coverLayout}`,
   () => {
     renderAllNodes.value = true
 
@@ -6163,6 +7469,10 @@ function applyStoredTreeState(skillTreeId, savedState) {
     edgeOverrides.value = {}
   }
 
+  // Phase 1 Fortschritt: numerische Basis für XP/Anzeige-Modi ergänzen.
+  // Idempotent und ohne sichtbare Änderung am bestehenden Mastery-Verhalten.
+  nodes.value = normalizeSkillProgressNodes(nodes.value)
+
   // Eingeklappte Zweige gehören zum gespeicherten UI-Zustand des Trees.
   // Unbekannte IDs (Node gelöscht) werden verworfen.
   const knownNodeIds = new Set(nodes.value.map(node => node.id))
@@ -6170,6 +7480,9 @@ function applyStoredTreeState(skillTreeId, savedState) {
   collapsedNodeIds.value = (savedState?.collapsedNodes ?? []).filter(
     id => knownNodeIds.has(id)
   )
+
+  // Branch-Isolation ist session-lokal und startet bei jedem Tree-Wechsel neu.
+  isolatedNodeId.value = null
 
   hoveredEdge.value = null
 
@@ -6295,10 +7608,12 @@ function saveSkillTree() {
     return
   }
 
+  const nodesToSave = normalizeSkillProgressNodes(nodes.value)
+
   // Letzte Sicherung: Niemals Nodes eines fremden Trees unter diesem
   // Key speichern. Selbst wenn an anderer Stelle ein Fehler passiert,
   // kann so kein anderer Skilltree überschrieben werden.
-  if (isForeignTreeState({nodes: nodes.value}, skillTreeId)) {
+  if (isForeignTreeState({nodes: nodesToSave}, skillTreeId)) {
     console.error(
       `[Skilltree] Speichern für "${skillTreeId}" abgebrochen: ` +
       'Die Nodes gehören zu einem anderen Tree.'
@@ -6309,7 +7624,7 @@ function saveSkillTree() {
 
   skillTreeStore.saveSkillTree(
     skillTreeId,
-    nodes.value,
+    nodesToSave,
     edges.value,
     skillTree.version || 1,
     edgeOverrides.value,
@@ -6364,7 +7679,7 @@ function ensureTreeState(treeId) {
 
   skillTreeStore.saveSkillTree(
     treeId,
-    createNodes(meta.skills ?? []),
+    normalizeSkillProgressNodes(createNodes(meta.skills ?? [])),
     createEdges(meta.connections ?? []),
     meta.version ?? 1
   )
@@ -7273,6 +8588,9 @@ function importSkillTree(payload, fileName = '') {
         description: '',
         rarity: 'common',
         mastery: 0,
+        ...(node.type === 'header' || node.type === 'externalLink'
+          ? {}
+          : createDefaultSkillProgress()),
         state: 'available',
         content: [],
         ...(node.data ?? {}),
@@ -7631,6 +8949,7 @@ function addSkill() {
     description: '',
     rarity: 'common',
     mastery: 0,
+    ...createDefaultSkillProgress(),
     state: 'available',
     position: getViewportCenterPosition(),
     content: []
@@ -7726,6 +9045,11 @@ function duplicateSkill(nodeId) {
     ...clone.data,
     id: newId
   }
+
+  if (clone.type !== 'header' && clone.type !== 'externalLink') {
+    clone.data = normalizeSkillProgressData(clone.data)
+  }
+
   clone.position = {
     x: source.position.x + 40,
     y: source.position.y + 40
@@ -7778,6 +9102,7 @@ function replaceNodeType(nodeId) {
       title,
       state: 'available',
       scopeRoot: false,
+      ...createDefaultSkillProgress(),
       content: []
     }
 
@@ -7910,6 +9235,11 @@ function pasteSkill() {
     ...clone.data,
     id: newId
   }
+
+  if (clone.type !== 'header' && clone.type !== 'externalLink') {
+    clone.data = normalizeSkillProgressData(clone.data)
+  }
+
   clone.position = getViewportCenterPosition()
 
   nodes.value = [
@@ -8296,6 +9626,155 @@ function changeMastery(amount) {
 }
 
 /**
+ * Fortschritt innerhalb der aktuellen Stufe (0–100).
+ * Am oberen Rand einer Stufe bewusst 100 %, damit der Slider beim
+ * Herunterziehen wieder auf der vorherigen Stufe oben landet.
+ */
+function levelProgressPercent(value, level, minValue, maxValue) {
+  const start = minValue(level)
+  const next = level >= 5 ? maxValue : minValue(level + 1)
+
+  if (next <= start) {
+    return 100
+  }
+
+  const numeric = Math.max(start, Math.min(next, Number(value) || 0))
+
+  return Math.ceil(((numeric - start) / (next - start)) * 100)
+}
+
+/**
+ * Setzt den stufenrelativen Fortschritt (0–100) mit Stufenwechsel:
+ * 100 % → nächste Stufe (Slider bei 0), 0 % → vorherige Stufe (Slider 100).
+ */
+function applyLevelProgress(progress, field, level, minValue, maxValue, canEdit) {
+  if (!canEdit) {
+    return false
+  }
+
+  const numeric = Math.max(0, Math.min(100, Number(progress) || 0))
+
+  if (numeric >= 100) {
+    if (level >= 5) {
+      updateSkill(field, maxValue)
+      return false
+    }
+
+    updateSkill(field, minValue(level + 1))
+    return true
+  }
+
+  if (numeric <= 0) {
+    if (level <= 0) {
+      updateSkill(field, 0)
+      return false
+    }
+
+    updateSkill(field, minValue(level) - 1)
+    return true
+  }
+
+  const start = minValue(level)
+  const next = level >= 5 ? maxValue : minValue(level + 1)
+
+  if (next <= start) {
+    updateSkill(field, maxValue)
+    return false
+  }
+
+  const value = start + Math.round(((next - start) * numeric) / 100)
+
+  updateSkill(field, Math.min(next - 1, Math.max(start, value)))
+  return false
+}
+
+// Während eines Drags nur EIN Stufenwechsel: Ein kurzer Zeit-Lock
+// verhindert Ketten-Sprünge, falls der Zeiger am Rand bleibt.
+let masteryLevelJumpUntil = 0
+let xpLevelJumpUntil = 0
+
+function setMasteryLevelProgress(value) {
+  const now = Date.now()
+
+  if (now < masteryLevelJumpUntil) {
+    return
+  }
+
+  if (applyLevelProgress(
+    value,
+    'mastery',
+    selectedMasteryLevel.value,
+    masteryLevelMinValue,
+    MASTERY_MAX,
+    canEditMastery.value
+  )) {
+    masteryLevelJumpUntil = now + 500
+  }
+}
+
+function setXpLevelProgress(value) {
+  const now = Date.now()
+
+  if (now < xpLevelJumpUntil) {
+    return
+  }
+
+  if (applyLevelProgress(
+    value,
+    'xp',
+    selectedXpLevel.value,
+    xpLevelMinValue,
+    XP_MAX,
+    canEditXp.value
+  )) {
+    xpLevelJumpUntil = now + 500
+  }
+}
+
+function resetMasteryLevelJumpLock() {
+  masteryLevelJumpUntil = 0
+}
+
+function resetXpLevelJumpLock() {
+  xpLevelJumpUntil = 0
+}
+
+/**
+ * Slider im Edit-Modus: Prozent- und 1–1000-Modus teilen sich denselben
+ * Setter; der Slider liefert je nach Modus 0–100 oder 0–1000.
+ */
+function setMasterySlider(value) {
+  if (!canEditMastery.value) {
+    return
+  }
+
+  updateSkill(
+    'mastery',
+    isPercentMastery.value
+      ? masteryFromPercent(Number(value))
+      : snapMasteryToStep(Number(value))
+  )
+}
+
+/**
+ * Stufen-Sprung: setzt die Mastery exakt auf die Untergrenze der Zielstufe.
+ * `−1` von Level 2 führt damit auf 200 (Level 1), nicht auf 399.
+ */
+function changeMasteryLevel(direction) {
+  if (!selectedNode.value || !canEditMastery.value) {
+    return
+  }
+
+  const targetLevel = selectedMasteryLevel.value + direction
+
+  if (targetLevel < 0 || targetLevel > 5) {
+    return
+  }
+
+  updateSkill('mastery', masteryLevelMinValue(targetLevel))
+}
+
+/**
  * Rundet einen Slider-Wert auf den nächsten 5er-Schritt und klemmt ihn
  * in den gültigen Bereich. Der Slider selbst hat `step=5`; das Runden
  * hier ist die Absicherung für programmatische/ältere Werte.
@@ -8305,6 +9784,53 @@ function snapMasteryToStep(value) {
     Math.round(value / MASTERY_SLIDER_STEP) * MASTERY_SLIDER_STEP
 
   return Math.max(0, Math.min(MASTERY_MAX, rounded))
+}
+
+// XP im View-Modus um feste Beträge ändern (Wissen, 0-XP_MAX).
+function changeXp(amount) {
+  if (!selectedNode.value || !canEditXp.value) {
+    return
+  }
+
+  const current = Number(selectedNode.value.data.xp) || 0
+
+  updateSkill('xp', Math.max(0, Math.min(XP_MAX, current + amount)))
+}
+
+/**
+ * XP-Slider im Edit-Modus: Prozent oder 1–XP_MAX.
+ */
+function setXpSlider(value) {
+  if (!canEditXp.value) {
+    return
+  }
+
+  updateSkill(
+    'xp',
+    isPercentXp.value
+      ? xpFromPercent(Number(value))
+      : snapXpToStep(Number(value))
+  )
+}
+
+function changeXpLevel(direction) {
+  if (!selectedNode.value || !canEditXp.value) {
+    return
+  }
+
+  const targetLevel = selectedXpLevel.value + direction
+
+  if (targetLevel < 0 || targetLevel > 5) {
+    return
+  }
+
+  updateSkill('xp', xpLevelMinValue(targetLevel))
+}
+
+function snapXpToStep(value) {
+  const rounded = Math.round(value / XP_SLIDER_STEP) * XP_SLIDER_STEP
+
+  return Math.max(0, Math.min(XP_MAX, rounded))
 }
 
 // endregion
@@ -10688,8 +12214,9 @@ body.body--dark .skill-detail-panel {
   box-shadow: var(--skill-detail-glow),
   0 8px 30px rgba(0, 0, 0, 0.5);
 
-  .rarity-button {
-    background: transparent;
+  .skill-detail-panel__description-block {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.04);
   }
 
   .skill-detail-panel__drag-bar {
@@ -10743,7 +12270,21 @@ body.body--dark .skill-detail-panel {
 
 .skill-detail-panel__header {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+// Zeile 1: Bild/Icon + Titel. Zeile 2: Badges links, Edit rechts.
+.skill-detail-panel__header-main {
+  display: flex;
   align-items: center;
+  gap: 12px;
+}
+
+.skill-detail-panel__header-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
   gap: 12px;
 }
 
@@ -10753,12 +12294,15 @@ body.body--dark .skill-detail-panel {
 }
 
 .skill-detail-panel__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  flex: 1;
+  min-width: 0;
 
-  margin-top: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+
+  margin-top: 0;
 }
 
 .skill-detail-panel__rarity-chip,
@@ -10789,6 +12333,46 @@ body.body--dark .skill-detail-panel {
   background: transparent;
 
   text-shadow: var(--skill-detail-rarity-label-glow, var(--skill-detail-glow));
+}
+
+// Edit-Modus: Chips sind Menü-Anker (Seltenheit / Status).
+.skill-detail-panel__rarity-chip--editable,
+.skill-detail-panel__state-chip--editable {
+  cursor: pointer;
+  user-select: none;
+
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+}
+
+.skill-detail-panel__chip-caret {
+  margin-left: 1px;
+
+  opacity: 0.65;
+}
+
+// Farbpunkte im Seltenheits-Menü (gleiche Palette wie die Nodes).
+.skill-detail-panel__rarity-swatch--common {
+  color: #9ca3af;
+}
+
+.skill-detail-panel__rarity-swatch--uncommon {
+  color: #22c55e;
+}
+
+.skill-detail-panel__rarity-swatch--rare {
+  color: #3b82f6;
+}
+
+.skill-detail-panel__rarity-swatch--epic {
+  color: #a855f7;
+}
+
+.skill-detail-panel__rarity-swatch--legendary {
+  color: #f97316;
 }
 
 .skill-detail-panel__state-chip {
@@ -11172,63 +12756,6 @@ body.body--dark .skill-detail-panel__state-chip {
   font-size: 12px;
 }
 
-.rarity-buttons {
-  display: flex;
-  gap: 8px;
-}
-
-.rarity-button {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-
-  border: 2px solid transparent;
-  border-radius: 8px;
-
-  background: #f5f5f5;
-
-  font-size: 18px;
-  line-height: 1;
-
-  cursor: pointer;
-
-  opacity: 0.5;
-
-  transition: opacity 0.15s ease,
-  transform 0.15s ease,
-  border-color 0.15s ease;
-
-  &:hover {
-    opacity: 0.8;
-    transform: scale(1.05);
-  }
-
-  &.active {
-    opacity: 1;
-    border-color: currentColor;
-  }
-
-  &.common {
-    color: #9ca3af;
-  }
-
-  &.uncommon {
-    color: #22c55e;
-  }
-
-  &.rare {
-    color: #3b82f6;
-  }
-
-  &.epic {
-    color: #a855f7;
-  }
-
-  &.legendary {
-    color: #f97316;
-  }
-}
-
 // TOOLBAR
 .skill-tree-toolbar {
   position: absolute;
@@ -11249,6 +12776,39 @@ body.body--dark .skill-detail-panel__state-chip {
   border-radius: 12px;
 
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+
+  // Dünner Ein-/Ausklapp-Chevron ganz links.
+  &__collapse-btn {
+    flex: 0 0 auto;
+
+    width: 18px;
+    min-width: 18px;
+    height: 32px;
+    padding: 0;
+
+    border: 1px solid rgba(127, 127, 127, 0.25);
+    border-radius: 6px;
+
+    opacity: 0.65;
+
+    transition: opacity 0.15s ease,
+    background-color 0.15s ease;
+
+    &:hover {
+      opacity: 1;
+      background: rgba(127, 127, 127, 0.12);
+    }
+  }
+
+  // Eingeklappt: nur der Chevron bleibt stehen.
+  &--collapsed {
+    gap: 0;
+    padding: 4px;
+
+    > *:not(.skill-tree-toolbar__collapse-btn) {
+      display: none;
+    }
+  }
 
   &__label {
     white-space: nowrap;
@@ -11912,8 +13472,8 @@ body.body--dark .skill-edge-bubble__btn {
 
 .skill-tree-menu__row {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
+  gap: 2px;
 
   padding: 2px 4px;
 
@@ -11923,6 +13483,44 @@ body.body--dark .skill-edge-bubble__btn {
 
   &:hover {
     background: rgba(127, 127, 127, 0.12);
+  }
+}
+
+.skill-tree-menu__row-main {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+// Charakterwert-Zeile pro Tree (Leitwert für alle Skills des Trees).
+.skill-tree-menu__row-points {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 0 0 2px 24px;
+}
+
+.skill-tree-menu__points-label {
+  flex-shrink: 0;
+
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+
+  opacity: 0.55;
+}
+
+.skill-tree-menu__points-select {
+  flex: 1;
+  min-width: 0;
+
+  font-size: 12px;
+
+  :deep(.q-field__control) {
+    height: 30px;
+    min-height: 30px;
   }
 }
 
@@ -12234,6 +13832,36 @@ body.body--dark .skill-edge-bubble__btn {
   opacity: 0.55;
 }
 
+// Charakterwerte pro Tree: scrollbare, kompakte Liste.
+.skill-tree-settings__label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+// Vier kombinierbare Fortschritts-Bausteine als Checkboxen.
+.skill-tree-settings__progress-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  margin-top: 4px;
+}
+
+.skill-tree-settings__subfield {
+  margin-top: 10px;
+  padding: 10px 0 0 12px;
+
+  border-left: 2px solid rgba(127, 127, 127, 0.18);
+
+  &--disabled {
+    opacity: 0.5;
+  }
+}
+
+.skill-tree-settings__badge-placement {
+  margin-top: 6px;
+}
+
 // DARK MODE: Toolbar + Settings-Menü
 body.body--dark .skill-tree-toolbar {
   background: #1f1f1f;
@@ -12329,6 +13957,22 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   opacity: 0.8;
 }
 
+// Beschreibung: neutraler Rahmen, damit sie sich von den Anzeigen abhebt.
+// Die persönliche Notiz bleibt bewusst violett/dashed (eigene Stimme).
+.skill-detail-panel__description-block {
+  margin-top: 20px;
+  padding: 12px 14px;
+
+  border: 1px solid rgba(127, 127, 127, 0.22);
+  border-radius: 10px;
+
+  background: rgba(127, 127, 127, 0.045);
+}
+
+.skill-detail-panel__description-block .skill-detail-panel__description {
+  margin-top: 0;
+}
+
 // Persönliche Notiz: bewusst als eigener, abgesetzter Block.
 .skill-detail-panel__personal-note {
   margin-top: 16px;
@@ -12395,10 +14039,84 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
 
 .skill-detail-panel__mastery-controls {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 4px;
   margin-top: 6px;
+}
+
+// Stufen-Modus: fünf diskrete Meilensteine statt eines Dauerbalkens.
+.skill-detail-panel__level-track {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+}
+
+.skill-detail-panel__level-segment {
+  height: 7px;
+
+  border-radius: var(--skill-node-mastery-radius);
+
+  background: rgba(0, 0, 0, 0.15);
+
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.skill-detail-panel__level-segment--filled {
+  background: linear-gradient(
+    90deg,
+    var(--skill-detail-rarity-color),
+    color-mix(in srgb, var(--skill-detail-rarity-color) 70%, white)
+  );
+
+  box-shadow: 0 0 4px var(--skill-detail-rarity-color);
+}
+
+// Level 5 ist der Meister-Abschluss und bleibt gold.
+.skill-detail-panel__level-segment--gold {
+  background: linear-gradient(90deg, #d9a441, #f6c453) !important;
+  box-shadow: 0 0 6px rgba(246, 196, 83, 0.65) !important;
+}
+
+// XP-Variante (Wissen): gleiche Geometrie, eigene Farbe.
+.skill-detail-panel__mastery-bar--xp .skill-detail-panel__mastery-progress {
+  background: linear-gradient(90deg, #0284c7, #67e8f9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5),
+  0 0 4px rgba(56, 189, 248, 0.55);
+}
+
+.skill-detail-panel__level-track--xp
+.skill-detail-panel__level-segment--filled {
+  background: linear-gradient(90deg, #0284c7, #67e8f9);
+  box-shadow: 0 0 4px rgba(56, 189, 248, 0.6);
+}
+
+.skill-detail-panel__level-track--xp
+.skill-detail-panel__level-segment--max {
+  background: linear-gradient(90deg, #0ea5e9, #a5f3fc) !important;
+  box-shadow: 0 0 8px rgba(103, 232, 249, 0.75) !important;
+}
+
+.skill-detail-panel__level-caption {
+  margin-top: 4px;
+
+  font-size: 11px;
+  text-align: center;
+
+  opacity: 0.65;
+}
+
+.skill-detail-panel__level-progress {
+  margin-top: 8px;
+}
+
+.skill-detail-panel__level-jump {
+  min-height: 32px;
+  padding: 0 8px;
+
+  font-size: 11px;
+  font-weight: 600;
 }
 
 // CONTENT BLOCK
@@ -12595,6 +14313,32 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
 // MASTERY
 .skill-detail-panel__mastery-style {
   margin-bottom: 8px;
+}
+
+.skill-detail-panel__field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+
+  label {
+    margin-bottom: 0;
+  }
+}
+
+.skill-detail-panel__mastery-slider {
+  margin: 4px 0 8px;
+
+  // Quasar färbt Track, Selection und Thumb über --q-primary.
+  // Mastery nutzt die Rarity-/Segmentfarbe, XP das Hellblau der XP-Striche.
+  &--mastery {
+    --q-primary: var(--skill-detail-rarity-color, #7c3aed);
+  }
+
+  &--xp {
+    --q-primary: #38bdf8;
+  }
 }
 
 .skill-detail-panel__mastery-bar {

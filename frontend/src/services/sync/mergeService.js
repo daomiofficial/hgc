@@ -68,7 +68,9 @@ const KEEP_EMPTY_ARRAY_FIELDS = new Set([
   'nodes',
   'edges',
   'hiddenSkillTrees',
-  'skillTreeOrder'
+  'skillTreeOrder',
+  'questlines',
+  'blocks'
 ])
 
 

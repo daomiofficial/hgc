@@ -35,18 +35,29 @@
       <!-- Profile -->
       <div class="q-pa-md row items-center q-col-gutter-md">
         <div class="col-auto">
-          <q-avatar size="56px" color="primary" text-color="white">
-            {{ initials }}
+          <q-avatar
+            size="56px"
+            :color="publicAvatar ? undefined : 'primary'"
+            :text-color="publicAvatar ? undefined : 'white'"
+          >
+            <img
+              v-if="publicAvatar"
+              :src="publicAvatar"
+              alt=""
+              class="friends-panel__avatar-image"
+            />
+
+            <template v-else>{{ initials }}</template>
           </q-avatar>
         </div>
 
         <div class="col">
           <div class="text-subtitle1">
-            {{ store.displayName || $t('ChallengesPage.friends.noName') }}
+            {{ publicName || $t('ChallengesPage.friends.noName') }}
           </div>
 
-          <div class="text-caption text-grey-7 ellipsis">
-            {{ store.session?.email }}
+          <div class="text-caption text-grey-7">
+            {{ $t('ChallengesPage.friends.publicName') }}
           </div>
         </div>
 
@@ -286,6 +297,7 @@
                   class="toolbar-btn"
                   round
                   dense
+                  outline
                   color="primary"
                   icon="mdi-sword-cross"
                   :aria-label="$t('ChallengesPage.friends.challenge')"
@@ -296,11 +308,11 @@
 
                 <q-btn
                   class="toolbar-btn"
-                  flat
                   round
                   dense
+                  outline
                   color="primary"
-                  icon="mdi-chat-outline"
+                  icon="mdi-chat"
                   :aria-label="$t('ChallengesPage.friends.chat')"
                   @click="$emit('chat', friend)"
                 >
@@ -389,16 +401,22 @@ import FriendProfileDialog from '@/components/challenges/FriendProfileDialog.vue
 import FriendAddDialog from '@/components/challenges/FriendAddDialog.vue'
 
 import {useFriendsStore} from '@/stores/challenges/storeFriends'
+import {useCharacterProfileStore} from '@/stores/profile/storeCharacterProfile'
 import {
   ensureChatIdentity,
   publicKeyText
 } from '@/services/challenges/chatCrypto'
-import {publishChatKey} from '@/services/challenges/chatApi'
+import {getMyChatKeyBackup, publishChatKey} from '@/services/challenges/chatApi'
+import {
+  isPlaceholderName,
+  syncPublicProfile
+} from '@/services/profile/publicProfile'
 
 // region VARIABLES
 
 const {t} = useI18n()
 const store = useFriendsStore()
+const profileStore = useCharacterProfileStore()
 
 defineEmits(['challenge', 'chat'])
 
@@ -411,7 +429,19 @@ const friendToRemove = ref(null)
 const removing = ref(false)
 const pendingAction = ref('')
 
-const initials = computed(() => initialsFor(store.displayName))
+const publicName = computed(() => {
+  const local = String(profileStore.profile?.name || '').trim()
+
+  if (!isPlaceholderName(local)) {
+    return local
+  }
+
+  return store.displayName || local
+})
+const publicAvatar = computed(
+  () => String(profileStore.profile?.avatar || '').trim()
+)
+const initials = computed(() => initialsFor(publicName.value))
 
 // endregion VARIABLES
 
@@ -420,6 +450,7 @@ const initials = computed(() => initialsFor(store.displayName))
 onMounted(async () => {
   await store.loadStore()
   await ensureChatKey()
+  await ensurePublicProfile()
 })
 
 // endregion LIFECYCLE HOOKS
@@ -429,6 +460,11 @@ onMounted(async () => {
 /**
  * Veröffentlicht den öffentlichen Chat-Schlüssel, sobald der Nutzer
  * angemeldet ist. So müssen nicht beide Seiten erst den Chat öffnen.
+ *
+ * Achtung: Hat ein anderes Gerät bereits ein Passphrase-Backup mit einem
+ * abweichenden Schlüssel, wird hier NICHTS veröffentlicht. Sonst würde
+ * dieses Gerät den gemeinsamen Schlüssel überschreiben; das Entsperren
+ * passiert beim Öffnen des Chats.
  */
 async function ensureChatKey() {
   const userId = store.session?.userId
@@ -439,9 +475,51 @@ async function ensureChatKey() {
 
   try {
     const identity = await ensureChatIdentity(userId)
-    await publishChatKey(publicKeyText(identity))
+    const publicKey = publicKeyText(identity)
+
+    let backup = null
+
+    try {
+      backup = await getMyChatKeyBackup()
+    } catch (error) {
+      // Migration noch nicht eingespielt: ohne Backup normal weiter.
+      console.warn('Chat-Backup konnte nicht geprüft werden:', error)
+    }
+
+    if (backup?.backupPublicKey && backup.backupPublicKey !== publicKey) {
+      return
+    }
+
+    await publishChatKey(publicKey)
   } catch (error) {
     console.warn('Chat-Schlüssel konnte nicht veröffentlicht werden:', error)
+  }
+}
+
+/**
+ * Gleicht den lokalen Profilnamen und das Bild mit dem Cloud-Profil ab.
+ * Ein bewusst gesetzter Cloud-Name wird lokal übernommen; ein
+ * E-Mail-Platzhalter wird durch den Profilnamen ersetzt.
+ */
+async function ensurePublicProfile() {
+  if (!store.session?.userId) {
+    return
+  }
+
+  try {
+    await profileStore.loadStore()
+
+    const pulledName = await syncPublicProfile({
+      name: profileStore.profile?.name,
+      avatar: profileStore.profile?.avatar,
+      cloudProfile: store.profile
+    })
+
+    if (pulledName && pulledName !== profileStore.profile?.name) {
+      await profileStore.updateProfile({name: pulledName})
+    }
+  } catch (error) {
+    console.warn('Öffentliches Profil konnte nicht abgeglichen werden:', error)
   }
 }
 
@@ -449,7 +527,11 @@ async function ensureChatKey() {
  * Lädt die Freundesdaten neu.
  */
 function reload() {
-  void store.loadStore().then(ensureChatKey)
+  void (async () => {
+    await store.loadStore()
+    await ensureChatKey()
+    await ensurePublicProfile()
+  })()
 }
 
 /**
@@ -619,5 +701,11 @@ async function removeConfirmed() {
 .friend-code {
   font-family: monospace;
   letter-spacing: 0.08em;
+}
+
+.friends-panel__avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 </style>

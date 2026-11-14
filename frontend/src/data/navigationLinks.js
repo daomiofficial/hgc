@@ -39,6 +39,12 @@ export const navigationToolLinks = [
     lang: getGlobalLanguage()
   },
   {
+    title: 'Questlines',
+    caption: 'Session questlines with app triggers!',
+    link: '/questlines',
+    lang: getGlobalLanguage()
+  },
+  {
     title: 'World Peace Map (Demo)',
     caption: 'The Road To World Peace!',
     link: '/world-peace-map',

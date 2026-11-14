@@ -32,7 +32,7 @@
  * -------------------------------------------------------------------------
  */
 
-import {computed, ref} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {defineStore} from 'pinia'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
@@ -40,12 +40,9 @@ import {storageService} from '@/services/storage/storageService'
 import {
   getAudioFiles,
   getDirectoryHandleByPath,
-  getFileHandleByPath,
-  loadMusicDirectoryHandle,
-  requestDirectoryPermission,
-  saveMusicDirectoryHandle,
-  verifyDirectoryPermission
+  getFileHandleByPath
 } from '@/utils/localFileSystem'
+import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 
 const MUSIC_SCHEMA = 2
 
@@ -182,6 +179,7 @@ async function readTrackMetadata(fileHandle) {
 export const useStoreMusicLibrary = defineStore(
   'storeMusicLibrary',
   () => {
+    const localFiles = useLocalFileAccessStore()
 
     // region STATE
 
@@ -277,18 +275,19 @@ export const useStoreMusicLibrary = defineStore(
      * @returns {Promise<boolean>} true, wenn der Ordner verbunden wurde
      */
     async function connectFolder() {
-      if (typeof window === 'undefined' || !('showDirectoryPicker' in window)) {
+      if (!localFiles.supported) {
         return false
       }
 
-      const directoryHandle = await window.showDirectoryPicker({
-        id: 'hgc-music',
-        mode: 'read'
-      })
+      const connected = await localFiles.connect('music', {forcePick: true})
 
-      await saveMusicDirectoryHandle(directoryHandle)
+      if (!connected) {
+        return false
+      }
 
-      directoryName.value = directoryHandle.name
+      const directoryHandle = localFiles.musicHandle
+
+      directoryName.value = directoryHandle?.name ?? ''
       directoryPermissionGranted.value = true
 
       await syncWithFolder(directoryHandle)
@@ -305,7 +304,9 @@ export const useStoreMusicLibrary = defineStore(
      */
     async function restoreFolder() {
       try {
-        const directoryHandle = await loadMusicDirectoryHandle()
+        await localFiles.init()
+
+        const directoryHandle = localFiles.musicHandle
 
         if (!directoryHandle) {
           // Handle fehlt (z. B. IndexedDB geleert): gespeicherten Namen
@@ -317,7 +318,8 @@ export const useStoreMusicLibrary = defineStore(
 
         directoryName.value = directoryHandle.name
 
-        const granted = await verifyDirectoryPermission(directoryHandle)
+        const granted = await localFiles.refreshPermission('music')
+
         directoryPermissionGranted.value = granted
 
         return granted
@@ -338,21 +340,17 @@ export const useStoreMusicLibrary = defineStore(
      */
     async function reconnectFolder() {
       try {
-        const directoryHandle = await loadMusicDirectoryHandle()
+        const connected = await localFiles.connect('music')
 
-        if (!directoryHandle) {
+        if (!connected) {
           directoryPermissionGranted.value = false
           return false
         }
 
-        const granted = await requestDirectoryPermission(directoryHandle)
-        directoryPermissionGranted.value = granted
+        const directoryHandle = localFiles.musicHandle
 
-        if (!granted) {
-          return false
-        }
-
-        directoryName.value = directoryHandle.name
+        directoryName.value = directoryHandle?.name ?? ''
+        directoryPermissionGranted.value = true
 
         return await syncWithFolder(directoryHandle)
       } catch (error) {
@@ -370,7 +368,9 @@ export const useStoreMusicLibrary = defineStore(
      */
     async function refreshAvailability(providedHandle = null) {
       try {
-        const directoryHandle = providedHandle || await loadMusicDirectoryHandle()
+        await localFiles.init()
+
+        const directoryHandle = providedHandle || localFiles.musicHandle
 
         if (!directoryHandle) {
           availablePaths.value = new Set()
@@ -378,7 +378,7 @@ export const useStoreMusicLibrary = defineStore(
           return false
         }
 
-        const granted = await verifyDirectoryPermission(directoryHandle)
+        const granted = await localFiles.refreshPermission('music')
         directoryPermissionGranted.value = granted
 
         if (!granted) {
@@ -479,7 +479,9 @@ export const useStoreMusicLibrary = defineStore(
       }
 
       try {
-        const directoryHandle = providedHandle || await loadMusicDirectoryHandle()
+        await localFiles.init()
+
+        const directoryHandle = providedHandle || localFiles.musicHandle
 
         if (!directoryHandle) {
           directoryPermissionGranted.value = false
@@ -487,7 +489,7 @@ export const useStoreMusicLibrary = defineStore(
           return false
         }
 
-        const granted = await verifyDirectoryPermission(directoryHandle)
+        const granted = await localFiles.refreshPermission('music')
         directoryPermissionGranted.value = granted
 
         if (!granted) {
@@ -588,13 +590,15 @@ export const useStoreMusicLibrary = defineStore(
       }
 
       try {
-        const directoryHandle = await loadMusicDirectoryHandle()
+        await localFiles.init()
+
+        const directoryHandle = localFiles.musicHandle
 
         if (!directoryHandle) {
           return null
         }
 
-        const granted = await verifyDirectoryPermission(directoryHandle)
+        const granted = await localFiles.refreshPermission('music')
         directoryPermissionGranted.value = granted
 
         if (!granted) {
@@ -622,13 +626,15 @@ export const useStoreMusicLibrary = defineStore(
       }
 
       try {
-        const directoryHandle = await loadMusicDirectoryHandle()
+        await localFiles.init()
+
+        const directoryHandle = localFiles.musicHandle
 
         if (!directoryHandle) {
           return null
         }
 
-        const granted = await verifyDirectoryPermission(directoryHandle)
+        const granted = await localFiles.refreshPermission('music')
         directoryPermissionGranted.value = granted
 
         if (!granted) {
@@ -952,6 +958,35 @@ export const useStoreMusicLibrary = defineStore(
     // region INITIALIZATION
 
     loadStore()
+
+    // Zentraler Offline-Hub: Verbindung kann außerhalb des Music-Tools
+    // geändert werden. Nach einem Ordnerwechsel voll scannen, sonst nur
+    // die bekannten Pfade prüfen.
+    let lastMusicHandle = null
+
+    watch(
+      () => localFiles.revision,
+      () => {
+        const handle = localFiles.musicHandle
+        const changed = handle !== lastMusicHandle
+
+        lastMusicHandle = handle
+
+        if (localFiles.musicConnected) {
+          directoryName.value = localFiles.musicName
+
+          if (changed) {
+            lastSyncAt.value = null
+            syncWithFolder().catch(() => {})
+          } else {
+            refreshAvailability().catch(() => {})
+          }
+        } else {
+          availablePaths.value = new Set()
+          directoryPermissionGranted.value = false
+        }
+      }
+    )
 
     // endregion INITIALIZATION
 

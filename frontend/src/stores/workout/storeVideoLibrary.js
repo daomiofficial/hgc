@@ -17,7 +17,7 @@
  */
 
 import {defineStore} from 'pinia'
-import {ref} from 'vue'
+import {ref, watch} from 'vue'
 
 import {
   dataVideoLibrary,
@@ -26,12 +26,11 @@ import {
 import {parseDuration} from '@/utils/timeUtils'
 import {getVideoKey} from '@/utils/videoIdentity'
 import {
-  loadDirectoryHandle,
-  verifyDirectoryPermission,
   getVideoFiles,
   getFileHandleByPath
 } from '@/utils/localFileSystem'
 import {matchVideoToLocalFile} from '@/utils/videoMatching'
+import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
@@ -216,6 +215,7 @@ function normalizeLibrary(list) {
 export const useStoreVideoLibrary = defineStore(
   'storeVideoLibrary',
   () => {
+    const localFiles = useLocalFileAccessStore()
 
     // region STATE
 
@@ -610,14 +610,16 @@ export const useStoreVideoLibrary = defineStore(
      * Re-validates directory permissions and verifies existing local files.
      */
     async function refreshLocalAvailability(providedHandle = null) {
-      if (typeof window === 'undefined' || !('showDirectoryPicker' in window)) {
+      if (!localFiles.supported) {
         availableLocalPaths.value = new Set()
         directoryPermissionGranted.value = false
         return false
       }
 
       try {
-        const directoryHandle = providedHandle || await loadDirectoryHandle()
+        await localFiles.init()
+
+        const directoryHandle = providedHandle || localFiles.videoHandle
 
         if (!directoryHandle) {
           availableLocalPaths.value = new Set()
@@ -625,7 +627,7 @@ export const useStoreVideoLibrary = defineStore(
           return false
         }
 
-        const hasPermission = await verifyDirectoryPermission(directoryHandle)
+        const hasPermission = await localFiles.refreshPermission('video')
         directoryPermissionGranted.value = hasPermission
 
         if (!hasPermission) {
@@ -681,14 +683,16 @@ export const useStoreVideoLibrary = defineStore(
      * Can be called with a provided directory handle or will load the persisted handle.
      */
     async function autoMatchLocalFiles(providedHandle = null) {
-      if (typeof window === 'undefined' || !('showDirectoryPicker' in window)) {
+      if (!localFiles.supported) {
         availableLocalPaths.value = new Set()
         directoryPermissionGranted.value = false
         return false
       }
 
       try {
-        const directoryHandle = providedHandle || await loadDirectoryHandle()
+        await localFiles.init()
+
+        const directoryHandle = providedHandle || localFiles.videoHandle
 
         if (!directoryHandle) {
           availableLocalPaths.value = new Set()
@@ -696,7 +700,7 @@ export const useStoreVideoLibrary = defineStore(
           return false
         }
 
-        const hasPermission = await verifyDirectoryPermission(directoryHandle)
+        const hasPermission = await localFiles.refreshPermission('video')
         directoryPermissionGranted.value = hasPermission
 
         if (!hasPermission) {
@@ -796,6 +800,28 @@ export const useStoreVideoLibrary = defineStore(
     }
 
     // endregion INITIALIZATION
+
+
+    // region WATCHERS
+
+    // Zentraler Offline-Hub: nach Verbinden/Trennen die lokalen Pfade
+    // neu prüfen, ohne dass die Seiten selbst Permissions anfragen.
+    watch(
+      () => localFiles.revision,
+      () => {
+        if (localFiles.videoConnected) {
+          // Nach Verbinden/Neuverbinden den Ordner einmal abgleichen –
+          // damit auch Skilltree/Workout Builder ohne Besuch der
+          // Video-Library die lokalen Pfade kennen.
+          autoMatchLocalFiles().catch(() => {})
+        } else {
+          availableLocalPaths.value = new Set()
+          directoryPermissionGranted.value = false
+        }
+      }
+    )
+
+    // endregion WATCHERS
 
 
     // region PUBLIC API

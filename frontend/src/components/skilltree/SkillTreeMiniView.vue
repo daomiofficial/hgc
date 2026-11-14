@@ -45,6 +45,11 @@ import SkillEdge from '@/components/skilltree/SkillEdge.vue'
 import '@/css/skilltree-flow.css'
 import '@/css/skilltree-node-designs.css'
 import {seedSkillTrees, skillTreeDesigns} from '@/data/skilltree/catalog'
+import {
+  PROGRESS_MODES,
+  resolveMasteryDisplayMode,
+  XP_DISPLAY_MODES
+} from '@/utils/skilltree/skillProgress'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 
@@ -306,6 +311,31 @@ function resolveNodeDesign(data) {
   return designId.value
 }
 
+function resolveXpDisplay(data) {
+  const override = data?.progressDisplay?.xp
+
+  if (override === 'hidden') {
+    return 'off'
+  }
+
+  if (PROGRESS_MODES.includes(override)) {
+    return override
+  }
+
+  return XP_DISPLAY_MODES.includes(
+    skillTreeSettingsStore.skillXpDefaultDisplay
+  )
+    ? skillTreeSettingsStore.skillXpDefaultDisplay
+    : 'off'
+}
+
+function resolveMasteryDisplay(data) {
+  return resolveMasteryDisplayMode(
+    data,
+    skillTreeSettingsStore.skillProgressDefaultDisplay
+  )
+}
+
 // Leichte Wrapper: Sie liefern dem bestehenden Node-Design die Props,
 // die im Hauptbaum sonst `SkillNodeWithDesign` setzt. Interaktionen
 // (Auswahl, Bearbeiten, Einklappen) bleiben in der Fokus-Ansicht aus.
@@ -326,7 +356,11 @@ const MiniSkillNode = markRaw({
         design: skillTreeDesigns[currentDesignId],
         designId: currentDesignId,
         masteryShine: skillTreeSettingsStore.masteryShine,
-        masteryDisplayMode: skillTreeSettingsStore.masteryDisplayMode,
+        masteryDisplayMode: resolveMasteryDisplay(nodeProps.data),
+        xpDisplayMode: resolveXpDisplay(nodeProps.data),
+        progressModes: skillTreeSettingsStore.nodeProgressModes,
+        badgePlacement: skillTreeSettingsStore.nodeBadgePlacement,
+        levelNamingStyle: skillTreeSettingsStore.levelNamingStyle,
         coverLayout: skillTreeSettingsStore.coverLayout,
         transparentMode: skillTreeSettingsStore.transparentMode,
         hoverHighlight: skillTreeSettingsStore.hoverHighlight,

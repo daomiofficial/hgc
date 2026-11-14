@@ -262,6 +262,33 @@
                       </q-menu>
                     </q-btn>
 
+                    <!-- Skill-Verknüpfung: verbunden / verloren -->
+                    <q-icon
+                      v-if="skillLinkOf(element).isSkill"
+                      :name="skillLinkOf(element).linked
+                        ? 'mdi-link-variant'
+                        : 'mdi-link-variant-off'"
+                      class="q-ml-xs"
+                      :class="skillLinkOf(element).linked
+                        ? 'text-primary'
+                        : 'text-warning'"
+                      size="12px"
+                    >
+                      <q-tooltip>
+                        {{ skillLinkOf(element).linked
+                          ? (isFollowVideo(element)
+                            ? $t('workoutBuilder.skillLink.linkedOnly', {
+                              title: skillLinkOf(element).node?.data?.title
+                                || element.skillTitle
+                            })
+                            : $t('workoutBuilder.skillLink.linked', {
+                              title: skillLinkOf(element).node?.data?.title
+                                || element.skillTitle
+                            }))
+                          : $t('workoutBuilder.skillLink.broken') }}
+                      </q-tooltip>
+                    </q-icon>
+
                     <q-icon
                       v-if="storeVideoLibrary.isLocalVideoAvailable(element)"
                       :class="element.id === activePlaylistItemId ? 'offline-icon-active' : 'text-primary'"
@@ -754,6 +781,29 @@
                 {{ activeTrackMenuVideo.name }}
               </div>
 
+              <!-- Skill-Verknüpfung (Mastery) -->
+              <div
+                v-if="skillLinkOf(activeTrackMenuVideo).isSkill"
+                class="player-track-menu__link"
+                :class="{ 'player-track-menu__link--broken': !skillLinkOf(activeTrackMenuVideo).linked }"
+              >
+                <q-icon
+                  :name="skillLinkOf(activeTrackMenuVideo).linked
+                    ? 'mdi-link-variant'
+                    : 'mdi-link-variant-off'"
+                  size="12px"
+                />
+
+                <span>
+                  {{ skillLinkOf(activeTrackMenuVideo).linked
+                    ? $t('workoutBuilder.skillLink.linked', {
+                      title: skillLinkOf(activeTrackMenuVideo).node?.data?.title
+                        || activeTrackMenuVideo.skillTitle
+                    })
+                    : $t('workoutBuilder.skillLink.broken') }}
+                </span>
+              </div>
+
               <!-- Sets: Plan read-only, nur die Satz-Chips werden getrackt -->
               <template v-if="activeTrackMenuIsSets">
                 <div class="player-track-menu__meta">
@@ -1174,6 +1224,7 @@ import {VueDraggable} from 'vue-draggable-plus'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
+import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {
   normalizeRepDuration,
   normalizeTrackingPeriod,
@@ -1205,6 +1256,7 @@ const storeVideoLibrary = useStoreVideoLibrary()
 const storeWorkoutBuilder = useStoreWorkoutBuilder() // current builder state saving
 const storeWorkouts = useStoreWorkouts() // workouts list saving
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
+const storeSkilltree = useSkillTreeStore()
 
 // objects
 const videoPlayer = ref(null)
@@ -1322,6 +1374,73 @@ function repDurationOf(video) {
 }
 
 /**
+ * Skill-Referenz eines Playlist-Items ({treeId, nodeId}) oder null.
+ * `source:'skill'` ohne Ref (Altdaten) gilt als verloren.
+ */
+function skillRefOf(video) {
+  const ref = video?.skillRef
+
+  if (!ref?.treeId || !ref?.nodeId) {
+    return null
+  }
+
+  return {treeId: ref.treeId, nodeId: ref.nodeId}
+}
+
+/** Ist die Zeile ein Skill-Item (inkl. Altdaten ohne Ref)? */
+function isSkillEntry(video) {
+  return video?.source === 'skill' || Boolean(skillRefOf(video))
+}
+
+/**
+ * Zustand der Skill-Verknüpfung: existiert Tree + Skill-Node noch?
+ * Liefert den Live-Node (Titel/Mastery) für Tooltip und Mastery-Buchung.
+ */
+function skillLinkOf(video) {
+  if (!isSkillEntry(video)) {
+    return {isSkill: false, linked: false, node: null}
+  }
+
+  const ref = skillRefOf(video)
+  const node = ref ? storeSkilltree.getSkillNode(ref) : null
+
+  return {
+    isSkill: true,
+    linked: Boolean(node),
+    node: node ?? null
+  }
+}
+
+/**
+ * Bucht Reps als Mastery (1 Rep = 1 Punkt), nur für Sets/Reps.
+ * Liefert die tatsächlich gebuchte Menge (0 bei verlorener Verbindung).
+ */
+function applySkillMastery(video, reps) {
+  if (!isRepsVideo(video) && !isTutorialVideo(video)) {
+    return 0
+  }
+
+  const ref = skillRefOf(video)
+
+  if (!ref) {
+    return 0
+  }
+
+  return storeSkilltree.addSkillMastery(ref, Math.max(0, Math.trunc(reps) || 0))
+}
+
+/** Nimmt die von `untrackCheckedVideo()` gemeldete Mastery zurück. */
+function revertSkillMastery(result) {
+  ;(result?.mastery ?? []).forEach(entry => {
+    if (!entry?.skillRef || !entry.amount) {
+      return
+    }
+
+    storeSkilltree.addSkillMastery(entry.skillRef, -entry.amount)
+  })
+}
+
+/**
  * Rep-Länge ändern (nur Plan-Metadaten). Bei bereits abgehakter
  * Zeile wird der Statistik-Eintrag mit der neuen Dauer neu gebucht.
  */
@@ -1375,10 +1494,12 @@ function toggleVideoSet(video, index) {
   }
 
   if (storeWorkoutBuilder.getProgress(video.id).sets.length === 0) {
-    storeWorkoutStatistics.untrackCheckedVideo(video, {
+    const result = storeWorkoutStatistics.untrackCheckedVideo(video, {
       period: activeTrackingPeriod.value,
       sessionId: storeWorkoutBuilder.sessionId
     })
+
+    revertSkillMastery(result)
 
     return
   }
@@ -1676,6 +1797,9 @@ onMounted(async () => {
   // angefasst werden (verhindert Überschreiben durch frühe Saves).
   await storeWorkoutBuilder.ready
   await storeWorkouts.initializeSeedWorkouts()
+  // Skilltree nur lesend (Skill-Links/Mastery) – lädt, falls noch nicht
+  // von der SkillTree-Seite geladen.
+  await storeSkilltree.ensureLoaded()
 
   // Session für heute sicherstellen (überlebt App-Reloads).
   storeWorkoutBuilder.ensureSession()
@@ -2074,7 +2198,10 @@ function getWorkoutData() {
       // Herkunft/Metadaten von SkillTree-Einträgen erhalten (Badge).
       source: video.source === 'skill' ? 'skill' : undefined,
       skillTitle: video.skillTitle,
-      skillVideoKey: video.skillVideoKey
+      skillVideoKey: video.skillVideoKey,
+      // Echte Skill-Referenz (Mastery + Backlink); additiv, alte
+      // Templates bleiben gültig.
+      skillRef: skillRefOf(video) ?? undefined
     }))
   }
 }
@@ -2169,6 +2296,8 @@ function toggleVideoChecked(video) {
       sessionId: storeWorkoutBuilder.sessionId
     })
 
+    revertSkillMastery(result)
+
     if (result.removed > 0) {
       Notify.create({
         type: 'info',
@@ -2189,10 +2318,15 @@ function toggleVideoChecked(video) {
     storeWorkoutBuilder.setSetProgress(video.id, sets)
   }
 
+  // Skill-Verknüpfung: Reps werden 1:1 als Mastery gebucht.
+  const mastery = applySkillMastery(video, reps)
+
   const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
     period,
     reps,
     sets,
+    mastery,
+    skillRef: skillRefOf(video),
     sessionId: storeWorkoutBuilder.sessionId
   })
 
@@ -2244,17 +2378,23 @@ function videoCommitValues(video, {fallbackToPlan = true} = {}) {
 }
 
 function commitCaption(video, marker) {
+  let caption
+
   if (isRepsVideo(video)) {
     const sets = marker.sets?.length ?? 0
 
-    return `${sets} set${sets === 1 ? '' : 's'} · ${marker.reps} reps`
+    caption = `${sets} set${sets === 1 ? '' : 's'} · ${marker.reps} reps`
+  } else if (isTutorialVideo(video) && marker.reps === 0) {
+    caption = 'marked as done'
+  } else {
+    caption = `${marker.reps} rep${marker.reps === 1 ? '' : 's'}`
   }
 
-  if (isTutorialVideo(video) && marker.reps === 0) {
-    return 'marked as done'
-  }
+  const mastery = Number(marker.mastery) || 0
 
-  return `${marker.reps} rep${marker.reps === 1 ? '' : 's'}`
+  return mastery > 0
+    ? `${caption} · +${mastery} mastery`
+    : caption
 }
 
 function toggleActiveVideoChecked() {
@@ -2302,6 +2442,8 @@ function uncheckAllVideos() {
       period,
       sessionId: storeWorkoutBuilder.sessionId
     })
+
+    revertSkillMastery(result)
 
     if (result.removed > 0) {
       unchecked++
@@ -2354,10 +2496,14 @@ function checkAllVideos() {
       storeWorkoutBuilder.setSetProgress(video.id, sets)
     }
 
+    const mastery = applySkillMastery(video, reps)
+
     const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
       period: activeTrackingPeriod.value,
       reps,
       sets,
+      mastery,
+      skillRef: skillRefOf(video),
       sessionId: storeWorkoutBuilder.sessionId
     })
 
@@ -2426,14 +2572,22 @@ function resyncCheckedVideo(video) {
   const period = activeTrackingPeriod.value
   const sessionId = storeWorkoutBuilder.sessionId
 
-  storeWorkoutStatistics.untrackCheckedVideo(video, {period, sessionId})
+  const result = storeWorkoutStatistics.untrackCheckedVideo(video, {
+    period,
+    sessionId
+  })
+
+  revertSkillMastery(result)
 
   const {reps, sets} = videoCommitValues(video, {fallbackToPlan: false})
+  const mastery = applySkillMastery(video, reps)
 
   storeWorkoutStatistics.trackCheckedVideo(video, {
     period,
     reps,
     sets,
+    mastery,
+    skillRef: skillRefOf(video),
     sessionId
   })
 }
@@ -2857,6 +3011,22 @@ function repetitionWidth(value) {
 
   font-size: 11px;
   opacity: 0.8;
+}
+
+.player-track-menu__link {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 5px;
+
+  font-size: 10px;
+  line-height: 1.3;
+  opacity: 0.8;
+}
+
+.player-track-menu__link--broken {
+  color: var(--q-warning);
+  opacity: 1;
 }
 
 .player-track-menu__sets {

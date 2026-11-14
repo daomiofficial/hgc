@@ -58,8 +58,8 @@ export async function getChallenges() {
  * @returns {Promise<{id: string, status: string}>}
  */
 export async function createChallenge(payload) {
-  return callRpc('challenge_create', {
-    p_friend_id: payload.friendId,
+  return callRpc('challenge_create_multi', {
+    p_friend_ids: payload.friendIds,
     p_type: payload.type,
     p_mode: payload.mode,
     p_rule: payload.rule,

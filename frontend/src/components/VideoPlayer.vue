@@ -255,11 +255,9 @@ import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 
 import {
   createVideoUrl,
-  getFileHandleByPath,
-  loadDirectoryHandle,
-  verifyDirectoryPermission,
-  requestDirectoryPermission
+  getFileHandleByPath
 } from '@/utils/localFileSystem'
+import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {extractYouTubeId} from '@/utils/youtube'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 // endregion
@@ -330,6 +328,8 @@ const {
   isPlayerVisible: isMusicPlayerVisible,
   togglePlayer: toggleMusicPlayer
 } = useMusicPlayer()
+
+const localFiles = useLocalFileAccessStore()
 
 // volume overlay
 const volumeOverlayVisible = ref(false)
@@ -517,21 +517,15 @@ function revokeLocalVideoUrl() {
 // Loads the local file assigned to a video.
 async function loadLocalVideo(video) {
   try {
-    const directoryHandle = await loadDirectoryHandle()
+    await localFiles.init()
+
+    const directoryHandle = localFiles.videoHandle
 
     if (!directoryHandle) {
       return false
     }
 
-    let hasPermission = await verifyDirectoryPermission(directoryHandle)
-
-    if (!hasPermission) {
-      try {
-        hasPermission = await requestDirectoryPermission(directoryHandle)
-      } catch (err) {
-        console.warn('Directory permission request failed:', err)
-      }
-    }
+    const hasPermission = await localFiles.refreshPermission('video')
 
     if (!hasPermission) {
       return false
@@ -1396,6 +1390,24 @@ function holdControls(value) {
 
 :global(body.video-fullscreen) {
   overflow: hidden;
+}
+
+/*
+ * Während des Video-Fullscreens ist die App-Chrome weg.
+ *
+ * Der Player nimmt bewusst das GANZE Dokument in Fullscreen (damit
+ * Quasar-Portale wie Dialoge und das Musik-Overlay sichtbar bleiben).
+ * Dadurch liegt der Layout-Header weiter im Dokument und wird nur vom
+ * Player-Overlay (z-index 3000) überdeckt. Das ist eine reine
+ * Stapelreihenfolge-Annahme: `.video-container` hat `container-type:
+ * inline-size` (erzeugt Containment + Stacking Context) und der Header
+ * `position: fixed` mit eigenem Kontext – je nach Browser/Scroll-Zustand
+ * kann der Header dadurch wieder obenauf landen.
+ *
+ * Darum hier explizit ausblenden statt auf z-index zu vertrauen.
+ */
+:global(body.video-fullscreen .q-header) {
+  display: none !important;
 }
 
 .video-player {

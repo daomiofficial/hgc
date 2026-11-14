@@ -16,6 +16,19 @@ import {defineStore} from 'pinia'
 import {ref} from 'vue'
 
 import {DEFAULT_TRAINING_CATEGORY} from '@/data/workout/videoCategories'
+import {CHARACTER_POINT_STAT_IDS} from '@/data/profile/characterPoints'
+import {
+  DEFAULT_NODE_BADGE_PLACEMENT,
+  DEFAULT_NODE_PROGRESS_MODES,
+  normalizeNodeBadgePlacement,
+  normalizeNodeProgressModes
+} from '@/data/skilltree/progressStyles'
+import {
+  DEFAULT_LEVEL_NAMING_STYLE,
+  LEVEL_NAMING_STYLES,
+  PROGRESS_MODES,
+  XP_DISPLAY_MODES
+} from '@/utils/skilltree/skillProgress'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 
@@ -28,6 +41,10 @@ export const useSkillTreeSettingsStore = defineStore(
     const defaults = {
       masteryShine: true,
       design: 'arcane',
+      // Kombinierbare Fortschritts-Bausteine am Node (Kreise/Balken/Striche/Rahmen).
+      nodeProgressModes: [...DEFAULT_NODE_PROGRESS_MODES],
+      // Kreise: inline in der Node oder am Rand (halb außen).
+      nodeBadgePlacement: DEFAULT_NODE_BADGE_PLACEMENT,
       coverLayout: true,
       // Standard: noch nicht erreichte Skills treten in den Hintergrund.
       // Eigener Key, damit ein alter gespeicherter Wert (früher Standard
@@ -78,6 +95,15 @@ export const useSkillTreeSettingsStore = defineStore(
       // Mastery-Anzeige: 'bar' = aktueller 0-1000-Balken,
       // 'levels' = XP-Stufen 1-5 (5 = gemeistert).
       masteryDisplayMode: 'bar',
+      // Standard-Anzeige für Skills ohne eigenen Override.
+      skillProgressDefaultDisplay: 'bar',
+      // Standard-Anzeige der XP-Achse (Wissen). 'off' hält Nodes ruhig.
+      skillXpDefaultDisplay: 'off',
+      // Namensstil der 5 Level (Dreyfus oder Gaming).
+      levelNamingStyle: DEFAULT_LEVEL_NAMING_STYLE,
+      // Leitwert je Tree für Charakterpunkte: {treeId: statId}.
+      // Leerer Eintrag = Tree trägt keine Punkte bei.
+      skillTreePointStats: {},
       // Zuletzt gewähltes Layout-Preset im Filtermenü (Aktion, kein Auto-Layout).
       skillLayoutPreset: 'standard',
       // Nutzerdefinierte Anzeigenamen pro Tree (Seed- und eigene Trees).
@@ -91,6 +117,8 @@ export const useSkillTreeSettingsStore = defineStore(
 
     const masteryShine = ref(defaults.masteryShine)
     const design = ref(defaults.design)
+    const nodeProgressModes = ref([...defaults.nodeProgressModes])
+    const nodeBadgePlacement = ref(defaults.nodeBadgePlacement)
     const coverLayout = ref(defaults.coverLayout)
     const transparentMode = ref(defaults.transparentMode)
     const connectionArrows = ref(defaults.connectionArrows)
@@ -114,6 +142,10 @@ export const useSkillTreeSettingsStore = defineStore(
     const focusViewTreeIds = ref([...defaults.focusViewTreeIds])
     const focusViewScopeRoots = ref([...defaults.focusViewScopeRoots])
     const masteryDisplayMode = ref(defaults.masteryDisplayMode)
+    const skillProgressDefaultDisplay = ref(defaults.skillProgressDefaultDisplay)
+    const skillXpDefaultDisplay = ref(defaults.skillXpDefaultDisplay)
+    const levelNamingStyle = ref(defaults.levelNamingStyle)
+    const skillTreePointStats = ref({...defaults.skillTreePointStats})
     const skillLayoutPreset = ref(defaults.skillLayoutPreset)
     const subtreeViewState = ref({...defaults.subtreeViewState})
 
@@ -121,6 +153,26 @@ export const useSkillTreeSettingsStore = defineStore(
 
 
     // region FUNCTIONS
+
+    function normalizeTreePointStats(value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        return {}
+      }
+
+      const result = {}
+
+      for (const [treeId, stat] of Object.entries(value)) {
+        if (
+          typeof treeId === 'string' &&
+          treeId &&
+          CHARACTER_POINT_STAT_IDS.includes(stat)
+        ) {
+          result[treeId] = stat
+        }
+      }
+
+      return result
+    }
 
     async function loadStore() {
       const saved = await storageService.load(
@@ -132,7 +184,38 @@ export const useSkillTreeSettingsStore = defineStore(
       }
 
       masteryShine.value = saved.masteryShine ?? defaults.masteryShine
-      design.value = saved.design ?? defaults.design
+
+      // Migration: Der frühere Border-Stil "Arcane Glow" war in Wahrheit
+      // Arcane + Fortschritts-Ring. Beim Laden sauber trennen.
+      const legacyArcaneGlow = saved.design === 'arcaneglow'
+
+      design.value = legacyArcaneGlow
+        ? 'arcane'
+        : (['modern', 'fantasy', 'arcane'].includes(saved.design)
+          ? saved.design
+          : defaults.design)
+
+      // Migration des früheren Einzel-Stils auf die kombinierbaren Bausteine.
+      const legacyProgressStyle = saved.nodeProgressStyle
+      const legacyProgressModes =
+        legacyProgressStyle === 'focus'
+          ? ['badges', 'bars']
+          : legacyProgressStyle === 'badges'
+            ? ['badges']
+            : legacyProgressStyle === 'milestones'
+              ? ['milestones']
+              : legacyProgressStyle === 'frame'
+                ? ['frame']
+                : null
+
+      nodeProgressModes.value = normalizeNodeProgressModes(
+        saved.nodeProgressModes ??
+        legacyProgressModes ??
+        (legacyArcaneGlow ? ['frame'] : undefined)
+      )
+      nodeBadgePlacement.value = normalizeNodeBadgePlacement(
+        saved.nodeBadgePlacement
+      )
       coverLayout.value = saved.coverLayout ?? defaults.coverLayout
       transparentMode.value =
         saved.transparentMode ?? defaults.transparentMode
@@ -204,9 +287,16 @@ export const useSkillTreeSettingsStore = defineStore(
           : {...defaults.skillTreeTitles}
 
       skillHighlightMode.value =
-        ['off', 'usage', 'recency', 'neglect', 'mastery', 'state'].includes(
-          saved.skillHighlightMode
-        )
+        [
+          'off',
+          'focus',
+          'focusUsage',
+          'usage',
+          'recency',
+          'neglect',
+          'mastery',
+          'state'
+        ].includes(saved.skillHighlightMode)
           ? saved.skillHighlightMode
           : defaults.skillHighlightMode
       skillHighlightStyle.value =
@@ -249,6 +339,27 @@ export const useSkillTreeSettingsStore = defineStore(
           ? saved.masteryDisplayMode
           : defaults.masteryDisplayMode
 
+      skillProgressDefaultDisplay.value =
+        PROGRESS_MODES.includes(saved.skillProgressDefaultDisplay)
+          ? saved.skillProgressDefaultDisplay
+          : (saved.masteryDisplayMode === 'levels'
+            ? 'levels'
+            : defaults.skillProgressDefaultDisplay)
+
+      skillXpDefaultDisplay.value =
+        XP_DISPLAY_MODES.includes(saved.skillXpDefaultDisplay)
+          ? saved.skillXpDefaultDisplay
+          : defaults.skillXpDefaultDisplay
+
+      levelNamingStyle.value =
+        LEVEL_NAMING_STYLES[saved.levelNamingStyle]
+          ? saved.levelNamingStyle
+          : defaults.levelNamingStyle
+
+      skillTreePointStats.value = normalizeTreePointStats(
+        saved.skillTreePointStats
+      )
+
       subtreeViewState.value =
         saved.subtreeViewState &&
         typeof saved.subtreeViewState === 'object' &&
@@ -263,6 +374,8 @@ export const useSkillTreeSettingsStore = defineStore(
         {
           masteryShine: masteryShine.value,
           design: design.value,
+          nodeProgressModes: nodeProgressModes.value,
+          nodeBadgePlacement: nodeBadgePlacement.value,
           coverLayout: coverLayout.value,
           transparentMode: transparentMode.value,
           connectionArrows: connectionArrows.value,
@@ -287,6 +400,10 @@ export const useSkillTreeSettingsStore = defineStore(
           focusViewTreeIds: focusViewTreeIds.value,
           focusViewScopeRoots: focusViewScopeRoots.value,
           masteryDisplayMode: masteryDisplayMode.value,
+          skillProgressDefaultDisplay: skillProgressDefaultDisplay.value,
+          skillXpDefaultDisplay: skillXpDefaultDisplay.value,
+          levelNamingStyle: levelNamingStyle.value,
+          skillTreePointStats: skillTreePointStats.value,
           subtreeViewState: subtreeViewState.value
         }
       )
@@ -296,6 +413,8 @@ export const useSkillTreeSettingsStore = defineStore(
 
       masteryShine.value = defaults.masteryShine
       design.value = defaults.design
+      nodeProgressModes.value = [...defaults.nodeProgressModes]
+      nodeBadgePlacement.value = defaults.nodeBadgePlacement
       coverLayout.value = defaults.coverLayout
       transparentMode.value = defaults.transparentMode
       connectionArrows.value = defaults.connectionArrows
@@ -320,6 +439,10 @@ export const useSkillTreeSettingsStore = defineStore(
       focusViewTreeIds.value = [...defaults.focusViewTreeIds]
       focusViewScopeRoots.value = [...defaults.focusViewScopeRoots]
       masteryDisplayMode.value = defaults.masteryDisplayMode
+      skillProgressDefaultDisplay.value = defaults.skillProgressDefaultDisplay
+      skillXpDefaultDisplay.value = defaults.skillXpDefaultDisplay
+      levelNamingStyle.value = defaults.levelNamingStyle
+      skillTreePointStats.value = {...defaults.skillTreePointStats}
       subtreeViewState.value = {...defaults.subtreeViewState}
 
       saveStore()
@@ -342,6 +465,8 @@ export const useSkillTreeSettingsStore = defineStore(
     return {
       masteryShine,
       design,
+      nodeProgressModes,
+      nodeBadgePlacement,
       coverLayout,
       transparentMode,
       connectionArrows,
@@ -366,6 +491,10 @@ export const useSkillTreeSettingsStore = defineStore(
       focusViewTreeIds,
       focusViewScopeRoots,
       masteryDisplayMode,
+      skillProgressDefaultDisplay,
+      skillXpDefaultDisplay,
+      levelNamingStyle,
+      skillTreePointStats,
       subtreeViewState,
 
       loadStore,

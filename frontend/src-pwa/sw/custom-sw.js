@@ -6,7 +6,7 @@
 
 import { ExpirationPlugin } from 'workbox-expiration'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
-import { CacheFirst } from 'workbox-strategies'
+import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies'
 import {
   cleanupOutdatedCaches,
   createHandlerBoundToURL,
@@ -65,6 +65,27 @@ registerRoute(
     plugins: [
       new ExpirationPlugin({
         maxEntries: 80,
+        maxAgeSeconds: 30 * 24 * 60 * 60
+      })
+    ]
+  })
+)
+
+/**
+ * Questline-/Narrator-Audio (`public/sounds/`) nach dem ersten Abspielen
+ * offline verfügbar machen. StaleWhileRevalidate, damit ausgetauschte
+ * Sound-Dateien beim nächsten Abspielen aktualisiert werden.
+ * Nur same-origin.
+ */
+registerRoute(
+  ({request, url}) =>
+    (request.destination === 'audio' || url.pathname.startsWith('/sounds/')) &&
+    url.origin === self.location.origin,
+  new StaleWhileRevalidate({
+    cacheName: 'hgc-runtime-audio',
+    plugins: [
+      new ExpirationPlugin({
+        maxEntries: 12,
         maxAgeSeconds: 30 * 24 * 60 * 60
       })
     ]

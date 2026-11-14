@@ -45,6 +45,17 @@ export const CHALLENGE_STATUS_ACTIVE = 'active'
 export const CHALLENGE_STATUS_DECLINED = 'declined'
 export const CHALLENGE_STATUS_FINISHED = 'finished'
 
+const CHALLENGE_MULTI_PARTICIPANT_COLORS = [
+  'positive',
+  'negative',
+  'primary',
+  'deep-orange',
+  'teal',
+  'purple',
+  'amber',
+  'cyan'
+]
+
 /**
  * Erzeugt eine leere lokale Legacy-Herausforderung mit zwei Teilnehmern.
  *
@@ -300,21 +311,30 @@ export function getTeamScore(challenge) {
  */
 export function getChallengePercentages(challenge) {
   const scores = getChallengeScores(challenge)
-  const total = scores.reduce((sum, entry) => {
-    return sum + (Number.isFinite(Number(entry.score)) ? Number(entry.score) : 0)
-  }, 0)
 
   if (scores.length === 0) {
     return []
   }
 
+  const values = scores.map(entry => {
+    const numeric = Number(entry.score)
+
+    return Number.isFinite(numeric) ? Math.max(0, numeric) : 0
+  })
+  const total = values.reduce((sum, value) => sum + value, 0)
+
   if (total <= 0) {
     return scores.map(() => Math.round(100 / scores.length))
   }
 
-  const first = Math.round((Number(scores[0].score) / total) * 100)
+  // Bei zwei Teilnehmern exakt 100 % halten (bestehende Optik).
+  if (values.length === 2) {
+    const first = Math.round((values[0] / total) * 100)
 
-  return [first, 100 - first]
+    return [first, 100 - first]
+  }
+
+  return values.map(value => Math.round((value / total) * 100))
 }
 
 /**
@@ -342,49 +362,46 @@ export function getChallengeLeader(challenge) {
     return {tie: true, participant: null, diff: 0, direction: 'higher'}
   }
 
-  const [first, second] = scores
-  const firstScore = first.score
-  const secondScore = second.score
   const direction = challenge.aggregation === CHALLENGE_AGGREGATION_MIN
     ? 'lower'
     : 'higher'
+  const comparable = scores.filter(entry => {
+    return entry.score !== null && Number.isFinite(Number(entry.score))
+  })
 
-  if (firstScore === null && secondScore === null) {
+  if (comparable.length === 0) {
     return {tie: true, participant: null, diff: 0, direction}
   }
 
-  if (firstScore === null) {
+  if (comparable.length === 1) {
     return {
       tie: false,
-      participant: second.participant,
-      diff: Number(secondScore) || 0,
+      participant: comparable[0].participant,
+      diff: Number(comparable[0].score) || 0,
       direction
     }
   }
 
-  if (secondScore === null) {
-    return {
-      tie: false,
-      participant: first.participant,
-      diff: Number(firstScore) || 0,
-      direction
-    }
-  }
+  const sorted = comparable.slice().sort((a, b) => {
+    return direction === 'lower'
+      ? Number(a.score) - Number(b.score)
+      : Number(b.score) - Number(a.score)
+  })
+  const best = sorted[0]
+  const second = sorted[1]
+  const topScore = Number(best.score)
+  const tiedAtTop = sorted.filter(entry => {
+    return Number(entry.score) === topScore
+  })
 
-  const diff = Math.abs(Number(firstScore) - Number(secondScore))
-
-  if (diff === 0) {
+  if (tiedAtTop.length > 1) {
     return {tie: true, participant: null, diff: 0, direction}
   }
-
-  const firstWins = direction === 'lower'
-    ? Number(firstScore) < Number(secondScore)
-    : Number(firstScore) > Number(secondScore)
 
   return {
     tie: false,
-    participant: firstWins ? first.participant : second.participant,
-    diff,
+    participant: best.participant,
+    diff: Math.abs(topScore - Number(second.score)),
     direction
   }
 }
@@ -731,15 +748,35 @@ export function getChallengeTypeI18nKey(type) {
  * @returns {Object} Anzeige-Modell
  */
 export function toCloudChallengeView(cloudChallenge, currentUserId) {
-  const participants = (cloudChallenge.participants ?? []).map(
-    (participant, index) => ({
+  const rawParticipants = (cloudChallenge.participants ?? []).map(
+    participant => ({
       id: participant.userId,
       name: participant.displayName,
-      color: index === 0 ? 'positive' : 'negative',
       role: participant.role,
       acceptedAt: participant.acceptedAt
     })
   )
+
+  const sortedParticipants = rawParticipants.slice().sort((a, b) => {
+    if (a.role === 'owner' && b.role !== 'owner') {
+      return -1
+    }
+
+    if (b.role === 'owner' && a.role !== 'owner') {
+      return 1
+    }
+
+    return String(a.name).localeCompare(String(b.name))
+  })
+
+  const palette = sortedParticipants.length > 2
+    ? CHALLENGE_MULTI_PARTICIPANT_COLORS
+    : ['positive', 'negative']
+
+  const participants = sortedParticipants.map((participant, index) => ({
+    ...participant,
+    color: palette[index % palette.length]
+  }))
 
   const entries = (cloudChallenge.entries ?? []).map(entry => ({
     id: entry.id,
