@@ -446,7 +446,7 @@
 </template>
 
 <script setup>
-import {computed, onMounted, ref} from 'vue'
+import {computed, onMounted, ref, watch} from 'vue'
 import {Notify} from 'quasar'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
@@ -475,6 +475,7 @@ import {
   pushPublicProfile,
   syncPublicProfile
 } from '@/services/profile/publicProfile'
+import {useFriendsStore} from '@/stores/challenges/storeFriends'
 
 const store = useCharacterProfileStore()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
@@ -482,6 +483,7 @@ const questStatisticsStore = useStoreQuestStatistics()
 const nutritionStore = useStoreNutrition()
 const skillTreeStore = useSkillTreeStore()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
+const friendsStore = useFriendsStore()
 
 const {stats} = useCharacterStats()
 
@@ -853,6 +855,13 @@ onMounted(async () => {
     }
   } catch (error) {
     console.warn('Öffentliches Profil konnte nicht abgeglichen werden:', error)
+  }
+})
+
+// Nach dem Schließen des Chats die Ungelesen-Zähler aktualisieren.
+watch(friendChatOpen, isOpen => {
+  if (!isOpen && friendsStore.isLoggedIn) {
+    void friendsStore.loadStore()
   }
 })
 </script>

@@ -256,12 +256,12 @@
                             </template>
                           </template>
 
-                          <template v-else-if="isFollowEntry(entry)">
+                          <template v-else-if="isDurationEntry(entry)">
                             {{ formatDuration(getVideoInfo(entry).duration) }}
                           </template>
 
                           <span v-if="getVideoInfo(entry).category">
-                            <span v-if="entry.type === 'skill' || isFollowEntry(entry) || isRepsEntry(entry)">· </span>
+                            <span v-if="entry.type === 'skill' || isDurationEntry(entry) || isRepsEntry(entry)">· </span>
                             {{ getVideoInfo(entry).category }}
                           </span>
                         </q-item-label>
@@ -999,6 +999,7 @@ import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
+import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useStoreStatisticsUi} from '@/stores/storeStatisticsUi'
 import {useStoreStatisticsGoals} from '@/stores/storeStatisticsGoals'
 import {NUTRIENT_SERIES} from '@/stores/nutrition/nutritionDefinitions'
@@ -1031,6 +1032,8 @@ const storeWorkoutStatistics = useStoreWorkoutStatistics()
 const storeVideoLibrary = useStoreVideoLibrary()
 const storeQuestStatistics = useStoreQuestStatistics()
 const storeNutrition = useStoreNutrition()
+// Für Rückbuchungen von Skill-XP/Mastery beim Bearbeiten von Einträgen.
+const storeSkillTree = useSkillTreeStore()
 const storeStatisticsUi = useStoreStatisticsUi()
 const storeStatisticsGoals = useStoreStatisticsGoals()
 
@@ -1670,6 +1673,7 @@ watch(
 onMounted(async () => {
   await storeWorkoutStatistics.loadStore()
   await storeQuestStatistics.loadStore()
+  await storeSkillTree.loadStore()
 
   // await storeWorkoutStatistics.loadFromApi()
 })
@@ -2017,11 +2021,13 @@ function entryTrainingType(entry) {
 
 /** Reps/Tutorial: `count` sind Reps, keine Video-Länge. */
 function isRepsEntry(entry) {
-  return entry?.type === 'video' && entryTrainingType(entry) !== 'follow'
+  return entry?.type === 'video' &&
+    ['reps', 'tutorial'].includes(entryTrainingType(entry))
 }
 
-function isFollowEntry(entry) {
-  return entryTrainingType(entry) === 'follow'
+function isDurationEntry(entry) {
+  return entry?.type === 'video' &&
+    ['follow', 'knowledge'].includes(entryTrainingType(entry))
 }
 
 function getVideoInfo(entry) {

@@ -227,6 +227,12 @@ import {debounce, Notify} from 'quasar'
 
 import {useRLGPagesStore} from '@/stores/RLG/page-store'
 import {useRLGSettingsStore} from '@/stores/RLG/settings-store'
+import {
+  getNotificationPermission,
+  isNotificationSupported,
+  requestNotificationPermission as requestBrowserNotificationPermission,
+  sendBrowserNotification
+} from '@/services/notifications/browserNotifications'
 
 // region PROPS
 
@@ -307,11 +313,7 @@ const remainingSeconds = ref(
   )
 )
 
-const notificationPermission = ref(
-  typeof Notification !== 'undefined'
-    ? Notification.permission
-    : 'denied'
-)
+const notificationPermission = ref(getNotificationPermission())
 
 let timerEndTime = null
 let notificationPermissionStatus = null
@@ -912,12 +914,7 @@ function handleVisibilityChange() {
  * Check the current browser notification permission
  */
 function checkNotificationPermission() {
-  if (typeof Notification === 'undefined') {
-    notificationPermission.value = 'denied'
-    return
-  }
-
-  notificationPermission.value = Notification.permission
+  notificationPermission.value = getNotificationPermission()
 }
 
 /**
@@ -928,7 +925,7 @@ function checkNotificationPermission() {
  * from a user interaction.
  */
 async function requestNotificationPermission() {
-  if (typeof Notification === 'undefined') {
+  if (!isNotificationSupported()) {
     Notify.create({
       type: 'negative',
       message: 'Dieser Browser unterstützt keine Benachrichtigungen.'
@@ -936,26 +933,19 @@ async function requestNotificationPermission() {
     return
   }
 
-  if (Notification.permission === 'denied') {
+  if (getNotificationPermission() === 'denied') {
     showNotificationSettingsHint()
     return
   }
 
-  try {
-    const permission = await Notification.requestPermission()
-    notificationPermission.value = permission
+  const permission = await requestBrowserNotificationPermission()
+  notificationPermission.value = permission
 
-    if (permission === 'granted') {
-      Notify.create({
-        type: 'positive',
-        message: 'Benachrichtigungen aktiviert.'
-      })
-    }
-  } catch (error) {
-    console.error(
-      '[HGC Timer] Notification-Berechtigung konnte nicht angefordert werden:',
-      error
-    )
+  if (permission === 'granted') {
+    Notify.create({
+      type: 'positive',
+      message: 'Benachrichtigungen aktiviert.'
+    })
   }
 }
 
@@ -973,33 +963,15 @@ function showNotificationSettingsHint() {
  * Send notification through the Service Worker
  */
 async function sendNotification() {
-  try {
-    if (!('serviceWorker' in navigator)) {
-      throw new Error('Service Worker wird nicht unterstützt.')
-    }
-
-    if (Notification.permission !== 'granted') {
-      throw new Error(
-        `Benachrichtigungsberechtigung: ${Notification.permission}`
-      )
-    }
-
-    const registration = await navigator.serviceWorker.ready
-
-    await registration.showNotification('HGC Timer', {
-      body: modelData.value.message || 'Der Timer ist abgelaufen.',
-      tag: `hgc-timer-${Date.now()}-${activeTimerRunId}`,
-      icon: '/icons/icon-192x192.png',
-      requireInteraction: true,
-      silent: false,
-      vibrate: [200, 100, 200]
-    })
-  } catch (error) {
-    console.error(
-      '[HGC Timer] Notification konnte nicht gesendet werden:',
-      error
-    )
-  }
+  await sendBrowserNotification({
+    title: 'HGC Timer',
+    body: modelData.value.message || 'Der Timer ist abgelaufen.',
+    tag: `hgc-timer-${Date.now()}-${activeTimerRunId}`,
+    icon: '/icons/icon-192x192.png',
+    requireInteraction: true,
+    silent: false,
+    vibrate: [200, 100, 200]
+  })
 }
 
 

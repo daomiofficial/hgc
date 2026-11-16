@@ -22,6 +22,7 @@ import {
   createChatIdentity,
   ensureChatIdentity,
   hasPrivateJwk,
+  publicKeyMatches,
   publicKeyText,
   saveChatIdentity,
   unwrapPrivateKey,
@@ -99,7 +100,7 @@ export async function prepareChatIdentity(userId, requestPassphrase) {
   // ---------------------------------------------------------------------
   // Dieses Gerät hat bereits den passenden Schlüssel.
   // ---------------------------------------------------------------------
-  if (backup.backupPublicKey === publicKeyText(identity)) {
+  if (publicKeyMatches(backup.backupPublicKey, identity.publicJwk)) {
     return identity
   }
 
@@ -144,7 +145,7 @@ export async function prepareChatIdentity(userId, requestPassphrase) {
 
   if (
     backup.backupPublicKey &&
-    publicKeyText(unlocked) !== backup.backupPublicKey
+    !publicKeyMatches(backup.backupPublicKey, unlocked.publicJwk)
   ) {
     throw createChatError(
       BACKUP_MISMATCH,

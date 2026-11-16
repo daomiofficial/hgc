@@ -34,6 +34,10 @@
         />
       </div>
     </div>
+
+    <div v-if="hint" class="challenge-duration-hint">
+      {{ hint }}
+    </div>
   </div>
 </template>
 
@@ -46,6 +50,10 @@ const props = defineProps({
     default: 0
   },
   label: {
+    type: String,
+    default: ''
+  },
+  hint: {
     type: String,
     default: ''
   },
@@ -100,5 +108,12 @@ const seconds = computed({
 <style scoped>
 .challenge-duration-label {
   opacity: 0.78;
+}
+
+.challenge-duration-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.35;
+  opacity: 0.7;
 }
 </style>

@@ -203,6 +203,24 @@ export const useFriendsStore = defineStore(
       error.value = ''
     }
 
+    /**
+     * Setzt den Ungelesen-Zähler eines Freundes lokal auf 0. Der
+     * serverseitige Lesestand wird beim Öffnen des Chats gesetzt.
+     *
+     * @param {string} userId Freund-ID
+     */
+    function markFriendRead(userId) {
+      if (!userId) {
+        return
+      }
+
+      friends.value = friends.value.map(friend =>
+        friend.userId === userId
+          ? {...friend, unreadCount: 0}
+          : friend
+      )
+    }
+
     // endregion FUNCTIONS
 
 
@@ -224,6 +242,7 @@ export const useFriendsStore = defineStore(
 
       loadStore,
       saveName,
+      markFriendRead,
       createNewFriendCode,
       addFriend,
       respond,

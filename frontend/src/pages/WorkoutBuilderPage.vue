@@ -426,6 +426,18 @@
                   />
                 </div>
 
+                <!-- WISSEN: nur als gesehen markieren -->
+                <div
+                  v-else-if="isKnowledgeVideo(element)"
+                  class="tutorial-reps-control"
+                  @click.stop
+                  @pointerdown.stop
+                >
+                  <span class="tutorial-reps-label">
+                    {{ $t('SkillTree.trainingType.knowledge.name') }}
+                  </span>
+                </div>
+
                 <!-- TUTORIAL: heute geloggte Reps + manuelles Loggen -->
                 <div
                   v-else
@@ -454,7 +466,7 @@
 
                 <!-- REP-LÄNGE (nur Sets/Reps, nur Edit-Mode) -->
                 <div
-                  v-if="enableDrag && !isFollowVideo(element)"
+                  v-if="enableDrag && (isRepsVideo(element) || isTutorialVideo(element))"
                   class="rep-duration-control"
                   @click.stop
                   @pointerdown.stop
@@ -748,6 +760,7 @@
         @ended="playNextVideo"
         @previous="playPreviousVideo"
         @next="playNextVideo"
+        @progress="handlePlayerProgress"
         @toggle-track="toggleActiveVideoChecked"
       >
         <template #overlay>
@@ -1226,6 +1239,11 @@ import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {
+  applyKnowledgeRewards,
+  applyRepRewards,
+  applyWorkoutRewards
+} from '@/services/skilltree/skillTrackingRewards'
+import {
   normalizeRepDuration,
   normalizeTrackingPeriod,
   useStoreWorkoutStatistics
@@ -1296,12 +1314,13 @@ const videoPlaylist = computed({
 // Trainingsart pro Playlist-Eintrag (Badge-Mini-Select).
 // Interne Werte bleiben stabil (persistiert in Templates/Statistik):
 // follow = Video · reps = Sets (Sätze × Reps) · tutorial = Reps (nur Reps).
-const TRAINING_TYPES = ['follow', 'reps', 'tutorial']
+const TRAINING_TYPES = ['follow', 'reps', 'tutorial', 'knowledge']
 
 const trainingTypeOptions = [
   { value: 'follow', icon: 'mdi-play-circle-outline' },
   { value: 'reps', icon: 'mdi-repeat', hint: true, tip: true },
-  { value: 'tutorial', icon: 'mdi-counter', tip: true }
+  { value: 'tutorial', icon: 'mdi-counter', tip: true },
+  { value: 'knowledge', icon: 'mdi-book-open-variant', tip: true }
 ]
 
 function trainingTypeOf(video) {
@@ -1332,6 +1351,7 @@ function setTrainingType(video, trainingType) {
 const isRepsVideo = video => trainingTypeOf(video) === 'reps'
 const isTutorialVideo = video => trainingTypeOf(video) === 'tutorial'
 const isFollowVideo = video => trainingTypeOf(video) === 'follow'
+const isKnowledgeVideo = video => trainingTypeOf(video) === 'knowledge'
 
 // Sätze/Reps pro Playlist-Item (nur `reps`). `repetitions` bleibt
 // weiterhin die Anzahl der Video-Durchläufe für `follow`.
@@ -1412,31 +1432,57 @@ function skillLinkOf(video) {
 }
 
 /**
- * Bucht Reps als Mastery (1 Rep = 1 Punkt), nur für Sets/Reps.
- * Liefert die tatsächlich gebuchte Menge (0 bei verlorener Verbindung).
+ * Bucht Tracking-Rewards auf den verknüpften Skill:
+ * - Sets/Reps: 1 Rep = 1 Mastery (kein XP)
+ * - Workout-Video: 1 Mastery pro angefangene Minute (kein XP)
+ * - Wissensvideo: 1 XP pro angefangene Minute (keine Mastery)
+ * Wissens-XP gibt es nur einmal pro Tag und Video.
+ * Liefert die tatsächlich gebuchten Werte (0 bei verlorener Verbindung).
  */
-function applySkillMastery(video, reps) {
-  if (!isRepsVideo(video) && !isTutorialVideo(video)) {
-    return 0
-  }
-
+function applySkillRewards(video, reps) {
   const ref = skillRefOf(video)
 
   if (!ref) {
-    return 0
+    return {mastery: 0, xp: 0}
   }
 
-  return storeSkilltree.addSkillMastery(ref, Math.max(0, Math.trunc(reps) || 0))
+  if (isKnowledgeVideo(video)) {
+    return {
+      mastery: 0,
+      xp: applyKnowledgeRewards(ref, video.duration)
+    }
+  }
+
+  if (isFollowVideo(video)) {
+    return {
+      mastery: applyWorkoutRewards(ref, video.duration),
+      xp: 0
+    }
+  }
+
+  if (!isRepsVideo(video) && !isTutorialVideo(video)) {
+    return {mastery: 0, xp: 0}
+  }
+
+  return applyRepRewards(ref, Math.max(0, Math.trunc(reps) || 0))
 }
 
-/** Nimmt die von `untrackCheckedVideo()` gemeldete Mastery zurück. */
-function revertSkillMastery(result) {
+/** Nimmt die von `untrackCheckedVideo()` gemeldeten Rewards zurück. */
+function revertSkillRewards(result) {
   ;(result?.mastery ?? []).forEach(entry => {
     if (!entry?.skillRef || !entry.amount) {
       return
     }
 
     storeSkilltree.addSkillMastery(entry.skillRef, -entry.amount)
+  })
+
+  ;(result?.xp ?? []).forEach(entry => {
+    if (!entry?.skillRef || !entry.amount) {
+      return
+    }
+
+    storeSkilltree.addSkillXp(entry.skillRef, -entry.amount)
   })
 }
 
@@ -1499,7 +1545,7 @@ function toggleVideoSet(video, index) {
       sessionId: storeWorkoutBuilder.sessionId
     })
 
-    revertSkillMastery(result)
+    revertSkillRewards(result)
 
     return
   }
@@ -1515,6 +1561,56 @@ function isPlaylistEntryDone(video) {
 const activePlaylistItemId = ref(null)
 const activeVideo = ref(null)
 const activeVideoSource = ref(null)
+
+/**
+ * Cacht die echte Videolänge aus dem Player. YouTube-Objekte enthalten
+ * oft nur die ID; die Dauer wird so beim ersten Abspielen nachgetragen
+ * und steht später für Follow-XP und die Statistik bereit.
+ */
+function handlePlayerProgress({duration} = {}) {
+  const seconds = Number(duration)
+
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return
+  }
+
+  const rounded = Math.round(seconds)
+  const video = activeVideo.value
+
+  if (!video) {
+    return
+  }
+
+  if (Math.abs((Number(video.duration) || 0) - rounded) < 1) {
+    return
+  }
+
+  video.duration = rounded
+
+  const item = videoPlaylist.value.find(
+    entry => entry.id === activePlaylistItemId.value
+  )
+
+  if (item) {
+    storeWorkoutBuilder.updateVideo(item.id, {duration: rounded})
+  }
+
+  if (video.youtubeId) {
+    const libraryVideo = storeVideoLibrary.videos.find(
+      entry => entry.youtubeId === video.youtubeId
+    )
+
+    if (
+      libraryVideo &&
+      Math.abs((Number(libraryVideo.duration) || 0) - rounded) >= 1
+    ) {
+      storeVideoLibrary.updateVideo({
+        id: libraryVideo.id,
+        duration: rounded
+      })
+    }
+  }
+}
 
 const activeVideoRepetitions = computed(() => {
   const video = videoPlaylist.value.find(
@@ -1578,7 +1674,7 @@ const activeTrackMenuVideo = computed(() => {
     entry => entry.id === activePlaylistItemId.value
   )
 
-  if (!video || isFollowVideo(video)) {
+  if (!video || isFollowVideo(video) || isKnowledgeVideo(video)) {
     return null
   }
 
@@ -2296,7 +2392,7 @@ function toggleVideoChecked(video) {
       sessionId: storeWorkoutBuilder.sessionId
     })
 
-    revertSkillMastery(result)
+    revertSkillRewards(result)
 
     if (result.removed > 0) {
       Notify.create({
@@ -2318,14 +2414,15 @@ function toggleVideoChecked(video) {
     storeWorkoutBuilder.setSetProgress(video.id, sets)
   }
 
-  // Skill-Verknüpfung: Reps werden 1:1 als Mastery gebucht.
-  const mastery = applySkillMastery(video, reps)
+  // Skill-Verknüpfung: Reps buchen XP + Mastery, Follow-Videos XP.
+  const rewards = applySkillRewards(video, reps)
 
   const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
     period,
     reps,
     sets,
-    mastery,
+    mastery: rewards.mastery,
+    xp: rewards.xp,
     skillRef: skillRefOf(video),
     sessionId: storeWorkoutBuilder.sessionId
   })
@@ -2380,7 +2477,9 @@ function videoCommitValues(video, {fallbackToPlan = true} = {}) {
 function commitCaption(video, marker) {
   let caption
 
-  if (isRepsVideo(video)) {
+  if (isKnowledgeVideo(video)) {
+    caption = 'als Wissen erfasst'
+  } else if (isRepsVideo(video)) {
     const sets = marker.sets?.length ?? 0
 
     caption = `${sets} set${sets === 1 ? '' : 's'} · ${marker.reps} reps`
@@ -2391,10 +2490,17 @@ function commitCaption(video, marker) {
   }
 
   const mastery = Number(marker.mastery) || 0
+  const xp = Number(marker.xp) || 0
 
-  return mastery > 0
-    ? `${caption} · +${mastery} mastery`
-    : caption
+  if (mastery > 0) {
+    return `${caption} · +${mastery} mastery`
+  }
+
+  if (xp > 0) {
+    return `${caption} · +${xp} XP`
+  }
+
+  return caption
 }
 
 function toggleActiveVideoChecked() {
@@ -2443,7 +2549,7 @@ function uncheckAllVideos() {
       sessionId: storeWorkoutBuilder.sessionId
     })
 
-    revertSkillMastery(result)
+    revertSkillRewards(result)
 
     if (result.removed > 0) {
       unchecked++
@@ -2496,13 +2602,14 @@ function checkAllVideos() {
       storeWorkoutBuilder.setSetProgress(video.id, sets)
     }
 
-    const mastery = applySkillMastery(video, reps)
+    const rewards = applySkillRewards(video, reps)
 
     const marker = storeWorkoutStatistics.trackCheckedVideo(video, {
       period: activeTrackingPeriod.value,
       reps,
       sets,
-      mastery,
+      mastery: rewards.mastery,
+      xp: rewards.xp,
       skillRef: skillRefOf(video),
       sessionId: storeWorkoutBuilder.sessionId
     })
@@ -2577,16 +2684,17 @@ function resyncCheckedVideo(video) {
     sessionId
   })
 
-  revertSkillMastery(result)
+  revertSkillRewards(result)
 
   const {reps, sets} = videoCommitValues(video, {fallbackToPlan: false})
-  const mastery = applySkillMastery(video, reps)
+  const rewards = applySkillRewards(video, reps)
 
   storeWorkoutStatistics.trackCheckedVideo(video, {
     period,
     reps,
     sets,
-    mastery,
+    mastery: rewards.mastery,
+    xp: rewards.xp,
     skillRef: skillRefOf(video),
     sessionId
   })

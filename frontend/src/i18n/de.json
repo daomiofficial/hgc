@@ -164,6 +164,7 @@
       "cancelRequest": "Zurückziehen",
       "challenge": "Herausfordern",
       "chat": "Chat öffnen",
+      "chatWithUnread": "Chat öffnen · {count} ungelesen",
       "codeNotFound": "Kein Nutzer mit diesem Code gefunden.",
       "codeRegenerated": "Neuer Freundescode erzeugt.",
       "copied": "Code kopiert.",
@@ -215,10 +216,11 @@
       "required": "Bitte dieses Feld ausfüllen.",
       "save": "Speichern",
       "sendRequest": "Anfrage senden",
+      "title": "Freunde",
       "unknownError": "Unbekannter Fehler.",
       "wantsToBeFriends": "möchte dich als Freund hinzufügen"
     },
-    "intro": "Erstelle eine Herausforderung mit einem Freund – Mengen-Ziel, Bestleistung oder Check-in.",
+    "intro": "Erstelle eine Herausforderung mit Freunden – Mengen-Ziel, Bestleistung oder Check-in.",
     "legacy": {
       "caption": "Nur auf diesem Gerät · schreibgeschützt",
       "text": "Diese Herausforderungen stammen aus der lokalen MVP-Version. Sie werden nicht zwischen Accounts geteilt und können nur gelöscht werden.",
@@ -238,10 +240,6 @@
       "teamTarget": "Gemeinsames Ziel"
     },
     "subtitle": "Fordere Freunde heraus und wachse gemeinsam.",
-    "tabs": {
-      "challenges": "Herausforderungen",
-      "friends": "Freunde"
-    },
     "title": "Herausforderungen",
     "types": {
       "best": "Bestleistung",
@@ -624,22 +622,28 @@
       "label": "Trainingsart",
       "statsTitle": "Statistik",
       "follow": {
-        "name": "Video",
-        "summary": "Wird einmal pro Video gezählt – bei mehreren Wiederholungen pro Durchlauf.",
-        "stats": "Videolänge und Kategorie."
+        "name": "Workout",
+        "summary": "Mittrainieren – zählt 1 Mastery pro angefangene Minute.",
+        "stats": "Videolänge, Kategorie und Mastery."
       },
       "reps": {
         "name": "Sets",
         "hint": "Sätze × Reps",
         "summary": "Trackt Sätze × Reps – sinnvoll für Shorts, Bits, Wiederholungsvideos und Tutorials.",
         "tip": "Im Video Player Loop und Mute einschalten und dazu die Reps machen.",
-        "stats": "Reps und Kategorie – keine Videolänge."
+        "stats": "Reps, Kategorie und Mastery – keine Videolänge."
       },
       "tutorial": {
         "name": "Reps",
         "summary": "Trackt nur Reps – sinnvoll für Shorts, Bits und Tutorials.",
         "tip": "Im Video Player Loop und Mute einschalten und dazu die Reps machen.",
-        "stats": "Reps und Kategorie – keine Videolänge."
+        "stats": "Reps, Kategorie und Mastery – keine Videolänge."
+      },
+      "knowledge": {
+        "name": "Wissen",
+        "summary": "Nur ansehen – zählt 1 XP pro angefangene Minute, keine Mastery.",
+        "tip": "Ideal für Erklär- und Theorievideos.",
+        "stats": "Videolänge, Kategorie und XP."
       }
     }
   },

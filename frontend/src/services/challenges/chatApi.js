@@ -145,3 +145,16 @@ export async function sendChatMessage({
 
   return mapMessage(row)
 }
+
+/**
+ * Eigenen Lesestand der Konversation setzen (für den Ungelesen-Badge).
+ *
+ * @param {string} conversationId Konversation
+ * @param {string|null} readAt Zeitpunkt der zuletzt gesehenen Nachricht
+ */
+export async function markChatRead(conversationId, readAt = null) {
+  await callRpc('mark_chat_read', {
+    p_conversation_id: conversationId,
+    p_read_at: readAt || new Date().toISOString()
+  })
+}

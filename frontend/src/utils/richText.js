@@ -37,9 +37,14 @@ export function isRichTextHtml(value) {
   return typeof value === 'string' && HTML_TAG_PATTERN.test(value)
 }
 
+// Bereits vorhandene HTML-Entities (z. B. `&amp;`, `&#38;`) dürfen beim
+// wiederholten Normalisieren nicht erneut escaped werden. Sonst wird aus
+// „Tom & Jerry“ nach dem zweiten Laden „Tom &amp;amp; Jerry“.
+const HTML_ENTITY_PATTERN = /&(?!(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);)/gi
+
 function escapeHtml(value) {
   return value
-    .replace(/&/g, '&amp;')
+    .replace(HTML_ENTITY_PATTERN, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
 }

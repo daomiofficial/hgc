@@ -2827,6 +2827,17 @@
                           </div>
 
                           <q-select
+                            v-model="trackVideoTrainingType"
+                            :options="trackVideoUsageOptions"
+                            emit-value
+                            map-options
+                            dense
+                            outlined
+                            label="Nutzung"
+                            class="skill-video-track-panel__select"
+                          />
+
+                          <q-select
                             v-model="trackVideoCategory"
                             :options="videoCategories"
                             dense
@@ -2868,6 +2879,7 @@
                   v-else
                   :video="resolveSkillVideo(block.videoId || block.youtubeId)"
                   :autoplay="false"
+                  @progress="event => handleSkillVideoProgress(block, event)"
                 >
                   <template #top-right>
                     <div class="row items-center q-gutter-xs">
@@ -2941,6 +2953,17 @@
                             <div class="skill-video-track-panel__title">
                               Video tracken
                             </div>
+
+                            <q-select
+                              v-model="trackVideoTrainingType"
+                              :options="trackVideoUsageOptions"
+                              emit-value
+                              map-options
+                              dense
+                              outlined
+                              label="Nutzung"
+                              class="skill-video-track-panel__select"
+                            />
 
                             <q-select
                               v-model="trackVideoCategory"
@@ -3999,6 +4022,10 @@ import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics';
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder';
+import {
+  applyKnowledgeRewards,
+  applyWorkoutRewards
+} from '@/services/skilltree/skillTrackingRewards';
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
 import {extractYouTubeId} from '@/utils/youtube'
 import {getVideoKey} from '@/utils/videoIdentity'
@@ -4524,6 +4551,13 @@ const activeSkillVideoId = ref(null)
 // Kategorie-Auswahl vor dem Tracken eines Skill-Videos.
 const trackVideoPanelBlockId = ref(null)
 const trackVideoCategory = ref(DEFAULT_TRAINING_CATEGORY)
+const trackVideoTrainingType = ref('follow')
+
+// Nutzung im Skill-Panel: Workout gibt Mastery, Wissen gibt XP.
+const trackVideoUsageOptions = [
+  {label: 'Workout', value: 'follow'},
+  {label: 'Wissen', value: 'knowledge'}
+]
 
 // BILD IM DETAIL-PANEL
 const detailImageError = ref(false)
@@ -5790,7 +5824,7 @@ function isSkillVideoInPlaylist(video) {
   )
 }
 
-function buildWorkoutPlaylistEntry(video) {
+function buildWorkoutPlaylistEntry(video, block = null) {
   const key = getVideoKey(video)
 
   if (!key || !selectedNode.value) {
@@ -5815,8 +5849,9 @@ function buildWorkoutPlaylistEntry(video) {
       treeId: loadedTreeId.value ?? activeSkillTreeId.value,
       nodeId: selectedNode.value.id
     },
-    category: video.category ?? '',
-    duration: video.duration ?? null,
+    category: block?.category ?? video.category ?? '',
+    trainingType: block?.trainingType ?? video.trainingType ?? 'follow',
+    duration: block?.duration ?? video.duration ?? null,
     description: video.description ?? '',
     type: video.type ?? (video.youtubeId ? 'youtube' : 'local'),
     addedAt: Date.now()
@@ -5828,7 +5863,7 @@ function buildWorkoutPlaylistEntry(video) {
  * Identität = videoKey (YouTube-ID bzw. lokale UUID), damit dasselbe
  * Video aus mehreren Skills nur einmal enthalten ist.
  */
-function toggleSkillVideoInPlaylist(video) {
+function toggleSkillVideoInPlaylist(video, block = null) {
   const key = getVideoKey(video)
 
   if (!key) {
@@ -5852,7 +5887,7 @@ function toggleSkillVideoInPlaylist(video) {
     return
   }
 
-  const entry = buildWorkoutPlaylistEntry(video)
+  const entry = buildWorkoutPlaylistEntry(video, block)
 
   if (!entry) {
     return
@@ -5882,7 +5917,7 @@ function isBlockVideoInPlaylist(block) {
 }
 
 function toggleBlockVideoInPlaylist(block) {
-  toggleSkillVideoInPlaylist(resolveBlockVideo(block))
+  toggleSkillVideoInPlaylist(resolveBlockVideo(block), block)
 }
 
 function workoutPlaylistItemMeta(item) {
@@ -5954,7 +5989,7 @@ function toWorkoutBuilderItem(item) {
     description: video.description || item.description || '',
     playbackRate: 1,
     repetitions: 1,
-    trainingType: 'follow',
+    trainingType: video.trainingType ?? 'follow',
     sets: 3,
     reps: 10,
     // Marker für die Builder-Playlist (Badge). Kein Schema-Bruch.
@@ -10848,6 +10883,16 @@ function submitTrackSkill() {
       `${title}: ${reps} Reps${weightLabel} getrackt ` +
       `(${formatTrainingDuration(trackSkillTotalSeconds.value)}).`
   })
+
+  if (selectedNode.value.data.state === 'locked') {
+    Notify.create({
+      type: 'info',
+      message:
+        'Gesperrter Skill: Der Eintrag zählt nur in der Statistik, ' +
+        'es gibt noch keine XP oder Mastery.',
+      timeout: 2600
+    })
+  }
 }
 
 function setTodaySkillReps(value) {
@@ -10994,6 +11039,27 @@ function isTrackVideoPanelOpen(block) {
   return trackVideoPanelBlockId.value === block?.id
 }
 
+/**
+ * Cacht die echte Videolänge am Block. Reine YouTube-IDs haben keine
+ * Metadaten; nach dem ersten Abspielen steht die Länge für XP/Mastery
+ * und die Statistik bereit.
+ */
+function handleSkillVideoProgress(block, {duration} = {}) {
+  const seconds = Number(duration)
+
+  if (!block || !Number.isFinite(seconds) || seconds <= 0) {
+    return
+  }
+
+  const rounded = Math.round(seconds)
+
+  if (Math.abs((Number(block.duration) || 0) - rounded) < 1) {
+    return
+  }
+
+  block.duration = rounded
+}
+
 function defaultTrackVideoCategory(video) {
   const category = video?.category
 
@@ -11015,7 +11081,11 @@ function openTrackVideoPanel(block) {
   }
 
   trackVideoPanelBlockId.value = block.id
-  trackVideoCategory.value = defaultTrackVideoCategory(video)
+  trackVideoCategory.value = block?.category ??
+    defaultTrackVideoCategory(video)
+  trackVideoTrainingType.value = block?.trainingType === 'knowledge'
+    ? 'knowledge'
+    : 'follow'
 }
 
 function closeTrackVideoPanel() {
@@ -11025,12 +11095,19 @@ function closeTrackVideoPanel() {
 function submitTrackVideo(block) {
   const video = resolveSkillVideo(block?.videoId || block?.youtubeId)
   const category = trackVideoCategory.value
+  const trainingType = trackVideoTrainingType.value === 'knowledge'
+    ? 'knowledge'
+    : 'follow'
 
   if (!video || !category) {
     return
   }
 
-  trackSkillVideo(video, {category})
+  // Auswahl am Block merken: nächstes Mal ist sie vorbelegt.
+  block.category = category
+  block.trainingType = trainingType
+
+  trackSkillVideo(video, {category, trainingType, block})
   closeTrackVideoPanel()
 }
 
@@ -11043,16 +11120,49 @@ function trackSkillVideo(video, options = {}) {
     return
   }
 
-  workoutStatisticsStore.trackVideo(video, {category: options.category})
+  const trainingType = options.trainingType === 'knowledge'
+    ? 'knowledge'
+    : 'follow'
+  const duration = Number(video.duration) ||
+    Number(options.block?.duration) ||
+    null
+  const skillRef = selectedNode.value
+    ? {
+      treeId: loadedTreeId.value ?? activeSkillTreeId.value,
+      nodeId: selectedNode.value.id
+    }
+    : null
+
+  let mastery = 0
+  let xp = 0
+
+  if (skillRef) {
+    if (trainingType === 'knowledge') {
+      xp = applyKnowledgeRewards(skillRef, duration)
+    } else {
+      mastery = applyWorkoutRewards(skillRef, duration)
+    }
+  }
+
+  workoutStatisticsStore.trackVideo(video, {
+    category: options.category,
+    trainingType,
+    skillRef,
+    duration,
+    mastery,
+    xp
+  })
 
   const videoTitle = video.name && video.name !== '-' ? video.name : (video.originalTitle && video.originalTitle !== '-' ? video.originalTitle : 'Video')
   const category = options.category || video.category
+  const reward = mastery > 0
+    ? ` · +${mastery} Mastery`
+    : (xp > 0 ? ` · +${xp} XP` : '')
+  const label = trainingType === 'knowledge' ? 'Wissen' : 'Workout'
 
   Notify.create({
     type: 'positive',
-    message: category
-      ? `${videoTitle} als ${category} getrackt.`
-      : `${videoTitle} getrackt.`
+    message: `${videoTitle} als ${label}${category ? ` (${category})` : ''} getrackt${reward}.`
   })
 }
 

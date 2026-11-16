@@ -93,6 +93,34 @@
                   </template>
                 </q-input>
 
+                <div class="skill-content-settings__video-meta">
+                  <q-select
+                    :model-value="block.trainingType ?? 'follow'"
+                    :options="videoUsageOptions"
+                    emit-value
+                    map-options
+                    dense
+                    outlined
+                    label="Nutzung"
+                    class="skill-content-settings__video-select"
+                    @update:model-value="value => block.trainingType = value"
+                  >
+                    <q-tooltip>
+                      Workout = Mastery pro Minute, Wissen = XP pro Minute
+                    </q-tooltip>
+                  </q-select>
+
+                  <q-select
+                    :model-value="block.category ?? DEFAULT_TRAINING_CATEGORY"
+                    :options="videoCategories"
+                    dense
+                    outlined
+                    label="Kategorie"
+                    class="skill-content-settings__video-select"
+                    @update:model-value="value => block.category = value"
+                  />
+                </div>
+
                 <q-menu
                   :model-value="isVideoMenuOpen(block)"
                   no-parent-event
@@ -261,6 +289,10 @@ import {computed, nextTick, ref, watch} from 'vue'
 import {VueDraggable} from 'vue-draggable-plus'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
+import {
+  DEFAULT_TRAINING_CATEGORY,
+  videoCategories
+} from '@/data/workout/videoCategories'
 import {formatDuration, parseDuration} from '@/utils/timeUtils'
 import {extractYouTubeId} from '@/utils/youtube'
 
@@ -339,6 +371,7 @@ const videoOptions = computed(() => {
       legacyIds: Array.isArray(v.legacyIds) ? v.legacyIds : [],
       type: v.type,
       category: v.category,
+      trainingType: v.trainingType ?? 'follow',
       duration: durationSec,
       durationFormatted: durationFormatted,
       description: v.description && v.description !== '-' ? v.description : '',
@@ -353,6 +386,12 @@ const videoOptions = computed(() => {
 const offlineVideoCount = computed(
   () => videoOptions.value.filter(video => video.offline).length
 )
+
+// Nutzung des Videos: Wissen gibt XP, Workout gibt Mastery.
+const videoUsageOptions = [
+  {label: 'Workout', value: 'follow'},
+  {label: 'Wissen', value: 'knowledge'}
+]
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -538,7 +577,9 @@ const addVideoBlock = async () => {
   const block = {
     id: crypto.randomUUID(),
     type: 'youtube',
-    videoId: ''
+    videoId: '',
+    category: DEFAULT_TRAINING_CATEGORY,
+    trainingType: 'follow'
   }
 
   localContent.value.push(block)
@@ -622,6 +663,17 @@ const save = () => {
 
 .skill-content-settings__video-field {
   width: 100%;
+}
+
+.skill-content-settings__video-meta {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.skill-content-settings__video-select {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .skill-content-settings__video-menu {

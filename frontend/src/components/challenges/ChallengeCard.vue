@@ -4,34 +4,57 @@
     <q-card-section class="q-pb-sm">
       <div class="row items-start no-wrap">
         <div class="col">
-          <div class="row items-center q-gutter-xs">
-            <div class="text-h6 ellipsis">{{ challenge.title }}</div>
+          <div class="row items-center challenge-title-row">
+            <div
+              class="challenge-mode-icon"
+              :aria-label="modeLabel"
+              role="img"
+            >
+              <q-icon
+                :name="modeIcon"
+                :color="modeColor"
+                size="20px"
+              />
+
+              <q-tooltip>{{ modeLabel }}</q-tooltip>
+            </div>
+
+            <div class="text-h6 ellipsis challenge-title">
+              {{ challenge.title }}
+            </div>
 
             <q-badge
+              class="challenge-header-badge"
               :color="statusColor"
               :label="statusLabel"
             />
 
             <q-badge
-              :color="isCoop ? 'primary' : 'deep-orange'"
-              :label="modeLabel"
-            />
-
-            <q-badge
               v-if="isExpired && !isFinished && !isDeclined"
+              class="challenge-header-badge"
               color="negative"
               :label="$t('ChallengesPage.challenge.expired')"
             />
 
             <q-badge
               v-if="challenge.readonly"
+              class="challenge-header-badge"
               color="grey-6"
               :label="$t('ChallengesPage.challenge.localOnly')"
             />
           </div>
 
           <div class="text-caption text-grey-7 q-mt-xs">
-            {{ metaText }}
+            <template
+              v-for="(part, index) in metaParts"
+              :key="`meta-${index}`"
+            >
+              <span v-if="index > 0"> · </span>
+
+              <span :class="{'text-weight-bold': part.strong}">
+                {{ part.text }}
+              </span>
+            </template>
           </div>
 
           <div v-if="challenge.description" class="text-body2 q-mt-sm">
@@ -136,8 +159,17 @@
           <span
             v-for="entry in scores"
             :key="`team-score-${entry.participant.id}`"
+            class="row items-center no-wrap"
           >
-            {{ entry.participant.name }}: {{ formatScore(entry.score) }}
+            <PlayerName
+              :name="entry.participant.name"
+              :avatar="participantAvatar(entry.participant)"
+              :size="14"
+            />
+
+            <span class="q-ml-xs">
+              : {{ formatScore(entry.score) }}
+            </span>
           </span>
         </div>
       </template>
@@ -151,7 +183,11 @@
         >
           <div class="row items-center justify-between">
             <div class="text-subtitle2">
-              {{ entry.participant.name }}
+              <PlayerName
+                :name="entry.participant.name"
+                :avatar="participantAvatar(entry.participant)"
+                :size="14"
+              />
             </div>
 
             <div class="row items-center q-gutter-xs">
@@ -196,9 +232,12 @@
                     size="sm"
                   />
 
-                  <span class="text-subtitle2 text-weight-medium ellipsis">
-                    {{ entry.participant.name }}
-                  </span>
+                  <PlayerName
+                    class="text-subtitle2 text-weight-medium"
+                    :name="entry.participant.name"
+                    :avatar="participantAvatar(entry.participant)"
+                    :size="14"
+                  />
                 </div>
 
                 <span
@@ -225,8 +264,13 @@
         <template v-else>
           <div class="row items-end q-col-gutter-sm">
             <div class="col-5 text-right">
-              <div class="text-subtitle2 text-weight-medium ellipsis">
-                {{ participantOne.name }}
+              <div class="text-subtitle2 text-weight-medium">
+                <PlayerName
+                  :name="participantOne.name"
+                  :avatar="participantAvatar(participantOne)"
+                  :size="14"
+                  reverse
+                />
               </div>
               <div class="text-h5 text-positive">
                 {{ formatScore(scoreOne) }}
@@ -238,8 +282,12 @@
             </div>
 
             <div class="col-5 text-left">
-              <div class="text-subtitle2 text-weight-medium ellipsis">
-                {{ participantTwo.name }}
+              <div class="text-subtitle2 text-weight-medium">
+                <PlayerName
+                  :name="participantTwo.name"
+                  :avatar="participantAvatar(participantTwo)"
+                  :size="14"
+                />
               </div>
               <div class="text-h5 text-negative">
                 {{ formatScore(scoreTwo) }}
@@ -357,6 +405,8 @@
     </q-card-section>
 
     <!-- SECTION: History -->
+    <q-separator v-if="entries.length"/>
+
     <q-expansion-item
       v-if="entries.length"
       dense
@@ -365,25 +415,25 @@
     >
       <q-list separator>
         <q-item v-for="entry in entries" :key="entry.id">
-          <q-item-section avatar>
-            <q-icon
-              name="circle"
-              size="12px"
-              :color="entryColor(entry)"
-            />
-          </q-item-section>
-
           <q-item-section>
-            <q-item-label>
-              {{ participantName(entry.participantId) }} ·
+            <q-item-label class="row items-center no-wrap">
+              <PlayerName
+                :name="participantName(entry.participantId)"
+                :avatar="participantAvatar(participantById(entry.participantId))"
+                :size="14"
+              />
 
-              <template v-if="isCheckin">
-                {{ $t('ChallengesPage.challenge.checkinEntry') }}
-              </template>
+              <span class="q-ml-xs">·</span>
 
-              <template v-else>
-                {{ formatScore(entry.amount) }}
-              </template>
+              <span class="q-ml-xs">
+                <template v-if="isCheckin">
+                  {{ $t('ChallengesPage.challenge.checkinEntry') }}
+                </template>
+
+                <template v-else>
+                  {{ formatScore(entry.amount) }}
+                </template>
+              </span>
             </q-item-label>
 
             <q-item-label caption>
@@ -448,6 +498,8 @@ import {
   isTargetReached
 } from '@/data/challenges/challengeData'
 
+import PlayerName from '@/components/challenges/PlayerName.vue'
+
 const props = defineProps({
   challenge: {
     type: Object,
@@ -456,6 +508,10 @@ const props = defineProps({
   allowDelete: {
     type: Boolean,
     default: false
+  },
+  avatars: {
+    type: Object,
+    default: () => ({})
   }
 })
 
@@ -605,6 +661,14 @@ const modeLabel = computed(() => {
     : t('ChallengesPage.modes.versus')
 })
 
+const modeIcon = computed(
+  () => isCoop.value ? 'mdi-account-group' : 'mdi-sword-cross'
+)
+
+const modeColor = computed(
+  () => isCoop.value ? 'primary' : 'deep-orange'
+)
+
 const typeLabel = computed(() => {
   return t(getChallengeTypeI18nKey(props.challenge.type))
 })
@@ -621,22 +685,22 @@ const deadlineText = computed(() => {
     : date.toLocaleDateString()
 })
 
-const metaText = computed(() => {
-  const parts = [typeLabel.value]
+const metaParts = computed(() => {
+  const parts = [{text: typeLabel.value}]
 
   if (props.challenge.timeWindowSeconds) {
-    parts.push(
-      `${t('ChallengesPage.challenge.timeWindow')} ` +
-      formatChallengeDuration(props.challenge.timeWindowSeconds)
-    )
+    parts.push({
+      text: `${t('ChallengesPage.challenge.timeWindow')} ` +
+        formatChallengeDuration(props.challenge.timeWindowSeconds)
+    })
   }
 
   if (props.challenge.metric === 'duration') {
-    parts.push(
-      props.challenge.aggregation === CHALLENGE_AGGREGATION_MIN
+    parts.push({
+      text: props.challenge.aggregation === CHALLENGE_AGGREGATION_MIN
         ? t('ChallengesPage.challenge.fasterIsBetter')
         : t('ChallengesPage.challenge.longerIsBetter')
-    )
+    })
   }
 
   if (
@@ -646,24 +710,29 @@ const metaText = computed(() => {
     props.challenge.aggregation !== CHALLENGE_AGGREGATION_MIN &&
     props.challenge.aggregation !== CHALLENGE_AGGREGATION_MAX
   ) {
-    parts.push(props.challenge.unit)
+    parts.push({text: props.challenge.unit})
   }
 
   if (hasTarget.value) {
-    parts.push(`${t('ChallengesPage.challenge.target')}: ${targetText.value}`)
+    parts.push({
+      text: `${t('ChallengesPage.challenge.target')}: ${targetText.value}`,
+      strong: true
+    })
   }
 
   if (deadlineText.value) {
-    parts.push(`${t('ChallengesPage.challenge.until')} ${deadlineText.value}`)
+    parts.push({
+      text: `${t('ChallengesPage.challenge.until')} ${deadlineText.value}`
+    })
   }
 
   if (entries.value.length) {
-    parts.push(
-      `${entries.value.length} ${t('ChallengesPage.challenge.entries')}`
-    )
+    parts.push({
+      text: `${entries.value.length} ${t('ChallengesPage.challenge.entries')}`
+    })
   }
 
-  return parts.join(' · ')
+  return parts
 })
 
 const deleteLabel = computed(() => {
@@ -816,15 +885,30 @@ function participantName(participantId) {
 }
 
 /**
- * Farbe des Eintrags anhand des Teilnehmers.
+ * Avatar eines Teilnehmers: bevorzugt aus den Challenge-Daten, sonst aus
+ * der Freundesliste (die Avatare kommen aus dem öffentlichen Profil).
  *
- * @param {Object} entry Eintrag
- * @returns {string} Quasar-Farbe
+ * @param {Object|null} participant Teilnehmer
+ * @returns {string} Data-URL oder ''
  */
-function entryColor(entry) {
+function participantAvatar(participant) {
+  if (!participant) {
+    return ''
+  }
+
+  return participant.avatar || props.avatars[participant.id] || ''
+}
+
+/**
+ * Teilnehmer anhand der ID.
+ *
+ * @param {string} participantId Teilnehmer-ID
+ * @returns {Object|null} Teilnehmer
+ */
+function participantById(participantId) {
   return props.challenge.participants.find(participant => {
-    return participant.id === entry.participantId
-  })?.color ?? 'grey'
+    return participant.id === participantId
+  }) ?? null
 }
 
 /**
@@ -868,6 +952,30 @@ function canDeleteEntry(entry) {
 </script>
 
 <style scoped lang="scss">
+.challenge-mode-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.challenge-title-row {
+  column-gap: 8px;
+  row-gap: 4px;
+}
+
+.challenge-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.challenge-header-badge {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
 .challenge-progress {
   display: flex;
   width: 100%;

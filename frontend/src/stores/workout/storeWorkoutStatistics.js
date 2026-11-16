@@ -26,6 +26,10 @@ import {
 } from '@/utils/dateUtils'
 import {getVideoKey} from '@/utils/videoIdentity'
 import {getStatistics} from '@/services/api/statisticsApi'
+import {
+  adjustEntryRewards,
+  revertEntryRewards
+} from '@/services/skilltree/skillTrackingRewards'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
@@ -45,12 +49,19 @@ export function normalizeTrackingPeriod(period) {
 
 // Trainingsart eines Video-Statistik-Eintrags. Fehlende Werte sind
 // Bestandsdaten und werden wie ein normales Video behandelt.
-export const VIDEO_TRAINING_TYPES = ['follow', 'reps', 'tutorial']
+export const VIDEO_TRAINING_TYPES = ['follow', 'reps', 'tutorial', 'knowledge']
 
 export function normalizeVideoTrainingType(type) {
   return VIDEO_TRAINING_TYPES.includes(type)
     ? type
     : 'follow'
+}
+
+// Workout und Wissen messen die Videolänge; Reps messen s/Rep.
+export function usesVideoDuration(type) {
+  const normalized = normalizeVideoTrainingType(type)
+
+  return normalized === 'follow' || normalized === 'knowledge'
 }
 
 // Rep-Länge (Sekunden pro Rep) für Sets/Reps. Semantik wie beim
@@ -344,13 +355,52 @@ export const useStoreWorkoutStatistics = defineStore(
     // region TRACKING
 
 
-    function trackVideo(video, {category = null} = {}) {
+    function trackVideo(
+      video,
+      {
+        category = null,
+        trainingType = null,
+        skillRef = null,
+        duration = null,
+        mastery = 0,
+        xp = 0
+      } = {}
+    ) {
       const date = getLocalDateKey()
-      const entry = ensureVideoEntry(video, date)
+      const effectiveTrainingType = normalizeVideoTrainingType(
+        trainingType ?? video?.trainingType
+      )
+      const target = {
+        ...video,
+        trainingType: effectiveTrainingType
+      }
+      const entry = ensureVideoEntry(target, date)
 
       entry.count = (Number(entry.count) || 0) + 1
 
-      applyVideoMeta(entry, video, category)
+      applyVideoMeta(entry, target, category)
+
+      if (Number.isFinite(Number(duration)) && Number(duration) > 0) {
+        entry.duration = Math.round(Number(duration))
+      }
+
+      if (skillRef?.treeId && skillRef?.nodeId) {
+        entry.skillRef = {
+          treeId: skillRef.treeId,
+          nodeId: skillRef.nodeId
+        }
+      }
+
+      entry.mastery =
+        Math.max(0, Number(entry.mastery) || 0) +
+        Math.max(0, Math.floor(Number(mastery) || 0))
+      entry.xp =
+        Math.max(0, Number(entry.xp) || 0) +
+        Math.max(0, Math.floor(Number(xp) || 0))
+
+      // Einheit für spätere Zähler-Änderungen merken (aktueller Track).
+      entry.masteryUnit = Math.max(0, Math.floor(Number(mastery) || 0))
+      entry.xpUnit = Math.max(0, Math.floor(Number(xp) || 0))
 
       touch(entry)
       saveStore()
@@ -472,6 +522,9 @@ export const useStoreWorkoutStatistics = defineStore(
 
         existingEntry.count = previousCount + normalizedReps
 
+        // Reps buchen XP + Mastery (1:1, abhängig vom Skill-Status).
+        adjustEntryRewards(existingEntry, normalizedReps)
+
         // Name darf der Nutzer beim Nachloggen anpassen; Kategorie und
         // Rep-Länge bleiben bewusst die des bestehenden Eintrags.
         existingEntry.name = name || existingEntry.name
@@ -506,8 +559,13 @@ export const useStoreWorkoutStatistics = defineStore(
         skillRef: {
           treeId: skillRef.treeId,
           nodeId: skillRef.nodeId
-        }
+        },
+        mastery: 0,
+        xp: 0
       }
+
+      // Reps buchen XP + Mastery (1:1, abhängig vom Skill-Status).
+      adjustEntryRewards(newEntry, normalizedReps)
 
       touch(newEntry)
 
@@ -545,6 +603,8 @@ export const useStoreWorkoutStatistics = defineStore(
         return
       }
 
+      adjustEntryRewards(entry, nextCount - entry.count)
+
       entry.count = nextCount
 
       touch(entry)
@@ -563,6 +623,8 @@ export const useStoreWorkoutStatistics = defineStore(
       }
 
       entry.count++
+
+      adjustEntryRewards(entry, 1)
 
       touch(entry)
 
@@ -653,6 +715,8 @@ export const useStoreWorkoutStatistics = defineStore(
 
       entry.count--
 
+      adjustEntryRewards(entry, -1)
+
       if (entry.count <= 0) {
         // Löschungen tracken wir (noch) nicht pro Eintrag:
         // Tombstones sind V0.4/V0.5-Thema.
@@ -727,7 +791,7 @@ export const useStoreWorkoutStatistics = defineStore(
         name: video?.name,
         category: video?.category ?? null,
         trainingType,
-        duration: trainingType === 'follow'
+        duration: usesVideoDuration(trainingType)
           ? (video?.duration ?? null)
           : normalizeRepDuration(video?.repDuration),
         count: 0,
@@ -753,9 +817,9 @@ export const useStoreWorkoutStatistics = defineStore(
         entry.trainingType = normalizeVideoTrainingType(video.trainingType)
       }
 
-      // `duration` = Zeit pro Einheit: Videolänge bei `follow`,
+      // `duration` = Zeit pro Einheit: Videolänge bei Workout/Wissen,
       // Sekunden pro Rep bei Sets/Reps.
-      if (normalizeVideoTrainingType(entry.trainingType) === 'follow') {
+      if (usesVideoDuration(entry.trainingType)) {
         entry.duration = video.duration ?? entry.duration ?? null
       } else {
         // Beim Typwechsel nicht die alte Videolänge als s/Rep übernehmen.
@@ -862,6 +926,7 @@ export const useStoreWorkoutStatistics = defineStore(
         reps = 1,
         sets = null,
         mastery = 0,
+        xp = 0,
         skillRef = null,
         sessionId = null,
         period = 'session'
@@ -875,6 +940,7 @@ export const useStoreWorkoutStatistics = defineStore(
       const entry = ensureVideoEntry(video, date)
       const normalizedReps = Math.max(0, Math.floor(Number(reps) || 0))
       const normalizedMastery = Math.max(0, Math.floor(Number(mastery) || 0))
+      const normalizedXp = Math.max(0, Math.floor(Number(xp) || 0))
       const marker = {
         id: crypto.randomUUID(),
         at: Date.now(),
@@ -887,10 +953,21 @@ export const useStoreWorkoutStatistics = defineStore(
         marker.sets = sets.map(index => Math.max(0, Math.trunc(index) || 0))
       }
 
-      // Skill-Verknüpfung: tatsächlich gebuchte Mastery für exaktes
-      // Uncheck (Snapshot, inkl. Clamping am 1000er-Limit).
-      if (normalizedMastery > 0 && skillRef?.treeId && skillRef?.nodeId) {
-        marker.mastery = normalizedMastery
+      // Skill-Verknüpfung: tatsächlich gebuchte Mastery/XP für exaktes
+      // Uncheck (Snapshot, inkl. Clamping am 1000er/3750er-Limit).
+      if (
+        (normalizedMastery > 0 || normalizedXp > 0) &&
+        skillRef?.treeId &&
+        skillRef?.nodeId
+      ) {
+        if (normalizedMastery > 0) {
+          marker.mastery = normalizedMastery
+        }
+
+        if (normalizedXp > 0) {
+          marker.xp = normalizedXp
+        }
+
         marker.skillRef = {
           treeId: skillRef.treeId,
           nodeId: skillRef.nodeId
@@ -922,9 +999,9 @@ export const useStoreWorkoutStatistics = defineStore(
       let removed = 0
       let repsRemoved = 0
 
-      // Gebuchte Mastery je Skill, damit der Aufrufer sie exakt
+      // Gebuchte Mastery/XP je Skill, damit der Aufrufer sie exakt
       // zurückschreiben kann (auch bei mehreren Tagen/Perioden).
-      const masteryByRef = new Map()
+      const rewardsByRef = new Map()
 
       for (const date of periodDateKeys(normalizedPeriod)) {
         const entry = findVideoEntry(video, date, key)
@@ -954,20 +1031,27 @@ export const useStoreWorkoutStatistics = defineStore(
         }
 
         for (const check of remove) {
-          const amount = Number(check.mastery) || 0
+          const mastery = Number(check.mastery) || 0
+          const xp = Number(check.xp) || 0
 
-          if (amount > 0 && check.skillRef?.treeId && check.skillRef?.nodeId) {
+          if (
+            (mastery > 0 || xp > 0) &&
+            check.skillRef?.treeId &&
+            check.skillRef?.nodeId
+          ) {
             const refKey = `${check.skillRef.treeId}:${check.skillRef.nodeId}`
-            const existing = masteryByRef.get(refKey) ?? {
+            const existing = rewardsByRef.get(refKey) ?? {
               skillRef: {
                 treeId: check.skillRef.treeId,
                 nodeId: check.skillRef.nodeId
               },
-              amount: 0
+              mastery: 0,
+              xp: 0
             }
 
-            existing.amount += amount
-            masteryByRef.set(refKey, existing)
+            existing.mastery += mastery
+            existing.xp += xp
+            rewardsByRef.set(refKey, existing)
           }
         }
 
@@ -999,7 +1083,18 @@ export const useStoreWorkoutStatistics = defineStore(
       return {
         removed,
         reps: repsRemoved,
-        mastery: [...masteryByRef.values()]
+        mastery: [...rewardsByRef.values()]
+          .filter(entry => entry.mastery > 0)
+          .map(entry => ({
+            skillRef: entry.skillRef,
+            amount: entry.mastery
+          })),
+        xp: [...rewardsByRef.values()]
+          .filter(entry => entry.xp > 0)
+          .map(entry => ({
+            skillRef: entry.skillRef,
+            amount: entry.xp
+          }))
       }
     }
 
@@ -1146,8 +1241,19 @@ export const useStoreWorkoutStatistics = defineStore(
     // existiert danach nicht mehr – Tombstones sind V0.4/V0.5-Thema.
     function deleteEntry(date, entryId) {
       if (!statistics.value[date]) {
-        return
+        return null
       }
+
+      const entry = statistics.value[date].find(
+        item => item.id === entryId
+      )
+
+      if (!entry) {
+        return null
+      }
+
+      // Hängende XP/Mastery zuerst zurückbuchen (Skill- und Video-Einträge).
+      revertEntryRewards(entry)
 
       statistics.value[date] =
         statistics.value[date].filter(
@@ -1161,6 +1267,8 @@ export const useStoreWorkoutStatistics = defineStore(
       }
 
       saveStore()
+
+      return entry
     }
 
     // endregion ENTRIES

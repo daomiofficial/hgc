@@ -301,7 +301,7 @@
                   color="primary"
                   icon="mdi-sword-cross"
                   :aria-label="$t('ChallengesPage.friends.challenge')"
-                  @click="$emit('challenge', friend)"
+                  @click="emit('challenge', friend)"
                 >
                   <q-tooltip>{{ $t('ChallengesPage.friends.challenge') }}</q-tooltip>
                 </q-btn>
@@ -313,10 +313,15 @@
                   outline
                   color="primary"
                   icon="mdi-chat"
-                  :aria-label="$t('ChallengesPage.friends.chat')"
-                  @click="$emit('chat', friend)"
+                  :aria-label="chatTooltip(friend)"
+                  @click="openChat(friend)"
                 >
-                  <q-tooltip>{{ $t('ChallengesPage.friends.chat') }}</q-tooltip>
+                  <q-tooltip>{{ chatTooltip(friend) }}</q-tooltip>
+
+                  <UnreadCountBadge
+                    v-if="showChatUnread"
+                    :count="unreadCount(friend)"
+                  />
                 </q-btn>
 
                 <q-btn
@@ -402,8 +407,11 @@ import FriendAddDialog from '@/components/challenges/FriendAddDialog.vue'
 
 import {useFriendsStore} from '@/stores/challenges/storeFriends'
 import {useCharacterProfileStore} from '@/stores/profile/storeCharacterProfile'
+import {useStoreConfig} from '@/stores/storeConfig'
+import UnreadCountBadge from '@/components/general/UnreadCountBadge.vue'
 import {
   ensureChatIdentity,
+  publicKeyMatches,
   publicKeyText
 } from '@/services/challenges/chatCrypto'
 import {getMyChatKeyBackup, publishChatKey} from '@/services/challenges/chatApi'
@@ -417,8 +425,9 @@ import {
 const {t} = useI18n()
 const store = useFriendsStore()
 const profileStore = useCharacterProfileStore()
+const storeConfig = useStoreConfig()
 
-defineEmits(['challenge', 'chat'])
+const emit = defineEmits(['challenge', 'chat'])
 
 const loginOpen = ref(false)
 const profileOpen = ref(false)
@@ -442,6 +451,9 @@ const publicAvatar = computed(
   () => String(profileStore.profile?.avatar || '').trim()
 )
 const initials = computed(() => initialsFor(publicName.value))
+const showChatUnread = computed(
+  () => storeConfig.settings.unreadBadgeChat !== false
+)
 
 // endregion VARIABLES
 
@@ -486,7 +498,10 @@ async function ensureChatKey() {
       console.warn('Chat-Backup konnte nicht geprüft werden:', error)
     }
 
-    if (backup?.backupPublicKey && backup.backupPublicKey !== publicKey) {
+    if (
+      backup?.backupPublicKey &&
+      !publicKeyMatches(backup.backupPublicKey, identity.publicJwk)
+    ) {
       return
     }
 
@@ -532,6 +547,45 @@ function reload() {
     await ensureChatKey()
     await ensurePublicProfile()
   })()
+}
+
+/**
+ * Numerischer Ungelesen-Zähler; 0 bei fehlendem/ungültigem Wert.
+ *
+ * @param {Object} friend Freund
+ * @returns {number} Anzahl
+ */
+function unreadCount(friend) {
+  const value = Number(friend?.unreadCount)
+
+  return Number.isFinite(value) && value > 0
+    ? Math.floor(value)
+    : 0
+}
+
+/**
+ * Tooltip/aria-label für den Chat-Button inkl. Ungelesen-Zahl.
+ *
+ * @param {Object} friend Freund
+ * @returns {string} Text
+ */
+function chatTooltip(friend) {
+  const count = unreadCount(friend)
+
+  return count > 0
+    ? t('ChallengesPage.friends.chatWithUnread', {count})
+    : t('ChallengesPage.friends.chat')
+}
+
+/**
+ * Öffnet den Chat und quittiert den Badge sofort lokal. Der
+ * serverseitige Lesestand wird beim Laden der Nachrichten gesetzt.
+ *
+ * @param {Object} friend Freund
+ */
+function openChat(friend) {
+  store.markFriendRead(friend.userId)
+  emit('chat', friend)
 }
 
 /**

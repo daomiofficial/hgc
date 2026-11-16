@@ -1,34 +1,33 @@
 <template>
   <q-page class="challenges-page">
+    <div class="challenges-stack">
     <WrapperCard>
-      <WrapperHeader :title="$t('ChallengesPage.title')" />
+      <WrapperHeader :title="$t('ChallengesPage.title')">
+        <template #actions>
+          <q-btn
+            class="toolbar-btn"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-account-group-outline"
+            :aria-label="$t('ChallengesPage.friends.title')"
+            @click="friendsOpen = true"
+          >
+            <q-tooltip>{{ $t('ChallengesPage.friends.title') }}</q-tooltip>
+          </q-btn>
+        </template>
 
-      <!-- SECTION: Tabs -->
-      <q-tabs
-        v-model="tab"
-        dense
-        align="left"
-        active-color="primary"
-        indicator-color="primary"
-      >
-        <q-tab
-          name="challenges"
-          icon="mdi-flag-checkered"
-          :label="$t('ChallengesPage.tabs.challenges')"
-        />
-
-        <q-tab
-          name="friends"
-          icon="mdi-account-group"
-          :label="$t('ChallengesPage.tabs.friends')"
-        />
-      </q-tabs>
-
-      <q-separator/>
-
-      <q-tab-panels v-model="tab" animated class="bg-transparent">
-        <!-- TAB: Challenges -->
-        <q-tab-panel name="challenges" class="q-pa-none">
+        <template #info>
+          <div class="text-body2 q-gutter-y-sm">
+            <p>{{ $t('ChallengesPage.subtitle') }}</p>
+            <p>{{ $t('ChallengesPage.intro') }}</p>
+            <p class="text-grey-7 q-mb-none">
+              {{ $t('ChallengesPage.cloud.loginText') }}
+            </p>
+          </div>
+        </template>
+      </WrapperHeader>
           <div v-if="!cloudStore.loaded" class="q-pa-xl text-center">
             <q-spinner color="primary" size="32px"/>
 
@@ -59,7 +58,7 @@
                 color="primary"
                 icon="mdi-login"
                 :label="$t('ChallengesPage.cloud.goFriends')"
-                @click="tab = 'friends'"
+                @click="friendsOpen = true"
               />
             </div>
 
@@ -156,6 +155,7 @@
                   v-for="challenge in activeViews"
                   :key="challenge.id"
                   :challenge="challenge"
+                  :avatars="avatarMap"
                   @respond="respond"
                   @add-entry="openEntry"
                   @remove-entry="removeEntry"
@@ -165,79 +165,68 @@
                   @delete="confirmDelete"
                 />
               </div>
-
-              <!-- Archiv: beendete und abgelehnte Challenges -->
-              <template v-if="archivedViews.length">
-                <q-separator/>
-
-                <q-expansion-item
-                  icon="archive"
-                  :label="archiveLabel"
-                  :caption="$t('ChallengesPage.archive.caption')"
-                >
-                  <div class="q-pa-md q-gutter-y-md">
-                    <ChallengeCard
-                      v-for="challenge in archivedViews"
-                      :key="challenge.id"
-                      :challenge="challenge"
-                      @respond="respond"
-                      @add-entry="openEntry"
-                      @remove-entry="removeEntry"
-                      @check-in="checkIn"
-                      @finish="finish"
-                      @reopen="reopen"
-                      @delete="confirmDelete"
-                    />
-                  </div>
-                </q-expansion-item>
-              </template>
-            </template>
-
-            <!-- Legacy local challenges -->
-            <template v-if="legacyViews.length">
-              <q-separator/>
-
-              <q-expansion-item
-                icon="history"
-                :label="$t('ChallengesPage.legacy.title')"
-                :caption="$t('ChallengesPage.legacy.caption')"
-              >
-                <div class="q-pa-md">
-                  <div class="text-caption text-grey-7 q-mb-md">
-                    {{ $t('ChallengesPage.legacy.text') }}
-                  </div>
-
-                  <div class="q-gutter-y-md">
-                    <ChallengeCard
-                      v-for="challenge in legacyViews"
-                      :key="challenge.id"
-                      :challenge="challenge"
-                      :allow-delete="true"
-                      @delete="confirmLegacyDelete"
-                    />
-                  </div>
-                </div>
-              </q-expansion-item>
             </template>
           </template>
-        </q-tab-panel>
-
-        <!-- TAB: Friends -->
-        <q-tab-panel name="friends" class="q-pa-none">
-          <FriendsPanel
-            @challenge="openCreateForFriend"
-            @chat="openChat"
-          />
-        </q-tab-panel>
-      </q-tab-panels>
     </WrapperCard>
+
+    <!-- ARCHIV: eigene Karte unterhalb der aktiven Challenges -->
+    <WrapperCard v-if="archivedViews.length || legacyViews.length">
+      <q-expansion-item
+        v-if="archivedViews.length"
+        icon="archive"
+        :label="archiveLabel"
+        :caption="$t('ChallengesPage.archive.caption')"
+      >
+        <div class="q-pa-md q-gutter-y-md">
+          <ChallengeCard
+            v-for="challenge in archivedViews"
+            :key="challenge.id"
+            :challenge="challenge"
+            :avatars="avatarMap"
+            @respond="respond"
+            @add-entry="openEntry"
+            @remove-entry="removeEntry"
+            @check-in="checkIn"
+            @finish="finish"
+            @reopen="reopen"
+            @delete="confirmDelete"
+          />
+        </div>
+      </q-expansion-item>
+
+      <q-separator v-if="archivedViews.length && legacyViews.length"/>
+
+      <q-expansion-item
+        v-if="legacyViews.length"
+        icon="history"
+        :label="$t('ChallengesPage.legacy.title')"
+        :caption="$t('ChallengesPage.legacy.caption')"
+      >
+        <div class="q-pa-md">
+          <div class="text-caption text-grey-7 q-mb-md">
+            {{ $t('ChallengesPage.legacy.text') }}
+          </div>
+
+          <div class="q-gutter-y-md">
+            <ChallengeCard
+              v-for="challenge in legacyViews"
+              :key="challenge.id"
+              :challenge="challenge"
+              :avatars="avatarMap"
+              :allow-delete="true"
+              @delete="confirmLegacyDelete"
+            />
+          </div>
+        </div>
+      </q-expansion-item>
+    </WrapperCard>
+    </div>
 
     <!-- DIALOG: Create challenge -->
     <CloudChallengeDialog
       v-model="createOpen"
       :friend="createFriend"
-      @saved="handleChallengeSaved"
-      @go-friends="tab = 'friends'"
+      @go-friends="friendsOpen = true"
     />
 
     <!-- DIALOG: Add value -->
@@ -280,6 +269,13 @@
       </q-card>
     </q-dialog>
 
+    <!-- DIALOG: Freunde -->
+    <FriendsDialog
+      v-model="friendsOpen"
+      @challenge="openCreateForFriend"
+      @chat="openChat"
+    />
+
     <!-- FENSTER: Demo-Chat mit einem Freund -->
     <FriendChatWindow
       v-model="chatOpen"
@@ -292,7 +288,6 @@
 import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {Notify} from 'quasar'
 import {useI18n} from 'vue-i18n'
-import {useRoute, useRouter} from 'vue-router'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -300,10 +295,11 @@ import ChallengeCard from '@/components/challenges/ChallengeCard.vue'
 import ChallengeEntryDialog from '@/components/challenges/ChallengeEntryDialog.vue'
 import CloudChallengeDialog from '@/components/challenges/CloudChallengeDialog.vue'
 import FriendChatWindow from '@/components/challenges/FriendChatWindow.vue'
-import FriendsPanel from '@/components/challenges/FriendsPanel.vue'
+import FriendsDialog from '@/components/challenges/FriendsDialog.vue'
 
 import {useChallengePageStore} from '@/stores/challenges/storeChallengePage'
 import {useCloudChallengesStore} from '@/stores/challenges/storeCloudChallenges'
+import {useFriendsStore} from '@/stores/challenges/storeFriends'
 import {
   CHALLENGE_STATUS_ACTIVE,
   CHALLENGE_STATUS_DECLINED,
@@ -317,42 +313,25 @@ import {
 // region VARIABLES
 
 const {t} = useI18n()
-const route = useRoute()
-const router = useRouter()
 
 const challengeStore = useChallengePageStore()
 const cloudStore = useCloudChallengesStore()
+const friendsStore = useFriendsStore()
 
-function tabFromQuery(value) {
-  return value === 'friends' ? 'friends' : 'challenges'
-}
-
-const tab = ref(tabFromQuery(route.query.tab))
-
-watch(
-  () => route.query.tab,
-  value => {
-    tab.value = tabFromQuery(value)
-  }
-)
-
-// Tab-Wechsel in der URL halten, damit der Settings-Button erneut
-// zuverlässig auf "Freunde" springen kann.
-watch(tab, value => {
-  if (tabFromQuery(route.query.tab) === value) {
-    return
-  }
-
-  void router.replace({
-    query: {...route.query, tab: value}
-  })
-})
+const friendsOpen = ref(false)
 
 const createOpen = ref(false)
 const createFriend = ref(null)
 
 const chatOpen = ref(false)
 const chatFriend = ref(null)
+
+// Nach dem Schließen des Chats die Ungelesen-Zähler aktualisieren.
+watch(chatOpen, isOpen => {
+  if (!isOpen && friendsStore.isLoggedIn) {
+    void friendsStore.loadStore()
+  }
+})
 
 const entryOpen = ref(false)
 const entryChallenge = ref(null)
@@ -364,6 +343,23 @@ const deleteTarget = ref(null)
 const deleting = ref(false)
 
 const cloudViews = computed(() => cloudStore.views)
+
+const avatarMap = computed(() => {
+  const map = {}
+  const ownProfile = friendsStore.profile
+
+  if (ownProfile?.id && ownProfile.avatar) {
+    map[ownProfile.id] = ownProfile.avatar
+  }
+
+  for (const friend of friendsStore.friends) {
+    if (friend.userId && friend.avatar) {
+      map[friend.userId] = friend.avatar
+    }
+  }
+
+  return map
+})
 
 const activeViews = computed(() => {
   return cloudViews.value.filter(view =>
@@ -426,6 +422,7 @@ onMounted(() => {
   cloudStore.startRealtime()
   void cloudStore.loadStore()
   void challengeStore.loadStore()
+  void friendsStore.loadStore()
 
   document.addEventListener('visibilitychange', handleVisibilityChange)
 })
@@ -473,6 +470,7 @@ function openCreate() {
  * @param {Object} friend Freund
  */
 function openCreateForFriend(friend) {
+  friendsOpen.value = false
   createFriend.value = friend
   createOpen.value = true
 }
@@ -485,13 +483,6 @@ function openCreateForFriend(friend) {
 function openChat(friend) {
   chatFriend.value = friend
   chatOpen.value = true
-}
-
-/**
- * Nach dem Anlegen zur Herausforderungsliste wechseln.
- */
-function handleChallengeSaved() {
-  tab.value = 'challenges'
 }
 
 /**
@@ -704,8 +695,19 @@ async function deleteConfirmed() {
 // endregion FUNCTIONS
 </script>
 
-<style scoped lang="scss">
+<style scoped>
 .challenges-page {
   padding-bottom: 16px;
+}
+
+.challenges-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 799px) {
+  .challenges-stack > * + * {
+    margin-top: 16px;
+  }
 }
 </style>

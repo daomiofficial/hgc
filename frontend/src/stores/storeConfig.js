@@ -64,6 +64,14 @@ export const useStoreConfig = defineStore(
       chatBackgroundTransparent: false,
       chatTransparencyDefaultVersion: 1,
 
+      // Ungelesen-Badges: Chatliste, Freunde-Button, Settings-Button.
+      unreadBadgeChat: true,
+      unreadBadgeFriends: true,
+      unreadBadgeSettings: false,
+
+      // OS-Benachrichtigung bei neuen Chat-Nachrichten (Default aus).
+      chatMessageNotifications: false,
+
       // Questline-Narrator: kurzer Weiter-Sound + Lautstärke.
       // Gerätespezifische UI-Präferenz, default aus ('' = kein Sound).
       questlineNextSound: '',
@@ -142,6 +150,22 @@ export const useStoreConfig = defineStore(
       }
 
       settings.chatTransparencyDefaultVersion = 1
+
+      if (typeof settings.unreadBadgeChat !== 'boolean') {
+        settings.unreadBadgeChat = true
+      }
+
+      if (typeof settings.unreadBadgeFriends !== 'boolean') {
+        settings.unreadBadgeFriends = true
+      }
+
+      if (typeof settings.unreadBadgeSettings !== 'boolean') {
+        settings.unreadBadgeSettings = false
+      }
+
+      if (typeof settings.chatMessageNotifications !== 'boolean') {
+        settings.chatMessageNotifications = false
+      }
 
       // Questline-Sounds: unbekannte/entfernte Sound-Pfade fallen auf
       // "aus" zurück; die Lautstärke bleibt im Bereich 0–1.

@@ -100,6 +100,7 @@ notifications (timer module)
 - [x] Bild-Drag: Option „frei“ im Bild-Modus erlaubt Verschieben über den Bildrand hinaus (`imageFit.free`); Drag läuft 1:1 zum Zeiger auch bei Canvas-Zoom (14.11.2026).
 - [x] 3-Punkte- und Bild-Zoom-Button: Default 20 px (wie Einklapp-Chevron), skalieren mit dem Canvas-Zoom, sichtbar begrenzt auf 50–150 % (14.11.2026).
 - [x] Profil-Charakterpunkte live an die Skilltree-Stufen gekoppelt (1 Punkt je Stufe, Tree-Wert nötig); Demo-Werte entfernt (14.11.2026).
+- [x] Rich-Text-Entities (16.11.2026): `escapeHtml` escaped `&` bei jedem Normalisieren erneut (`&amp;amp;`); vorhandene Entities bleiben jetzt erhalten. Plain-Text-Felder (Titel, Header, Inhalt) sind nicht betroffen.
 - [x] XP folgt der XP-Sichtbarkeit: aus = keine XP-Reihe/-Ring; kein zweiter „mit XP“-Schalter.
 - [x] Balken liegen unten mittig (40 px Abstand zu den Eckbadges); Meilensteine nutzen dieselbe Zone.
 - [x] Edit-Slider in Achsenfarbe (14.11.2026): Mastery = Rarity-/Segmentfarbe, XP = Hellblau (#38bdf8).
@@ -117,12 +118,13 @@ notifications (timer module)
 - [x] **Phase 2a:** Binär + Prozent für Mastery (Node + Detail-Panel, per-Skill `progressDisplay.mastery`); Binär nutzt den State, Prozent skaliert 0–100 % auf 0–1000. Level 0 ohne Zahl. **Standard (global)** als Reset; Settings-Default (Default `bar`); Prozent-Buttons `−10 %/−5 %/−1 %/+1 %/+5 %/+10 %`; Level-Namen Dreyfus/Gaming. (14.11.2026)
 - [x] **Phase 2b:** 1–1000 + 5 Stufen für Mastery (14.11.2026): Badge ab Level 1, Level 0 ohne Zahl; Schwellen 200/400/600/800/1000; Detail zeigt 5 Segmente, „Level n · Name“ und Rest bis zur nächsten Stufe, ±Stufe springt auf die Schwelle; Dreyfus (Anfänger → Experte) bzw. Gaming (Rookie → Legend); Level 5 = Gold, „Meister“ = `mastered` danach.
 - [x] **Phase 3:** XP-Achse + XP-Anzeige (14.11.2026): `xp` 0–3750, Schwellen 750/1500/2250/3000/3750; Modi Aus/Binär/%/Balken/Stufen; globaler Default `skillXpDefaultDisplay` (Default `off`), per Skill `hidden` = nur dort aus; XP-Balken unten mit eigener Farbe, XP-Badge rechts unten; Detail-Panel + Edit-Slider; XP-Level setzt kein `mastered`. Legacy `xp:'off'` wird zu `null` (globaler Default).
-- [x] **Phase 4a:** Charakterpunkte v1 (14.11.2026): Tree-Leitwert in Settings → Fortschritt, Skill-Override im Detail-Panel (`pointStat`, `none` = bewusst aus); nur `levels`, `active`/`mastered`, 1 Punkt/Stufe; Summe in `utils/skilltree/skillPoints.js`, eingebettete Kopien zählen nicht; Profil zeigt Live-Werte.
+- [x] **Phase 4a:** Charakterpunkte v1 (14.11.2026): Tree-Leitwert im Bibliotheksmenü, Skill-Override im Detail-Panel (`pointStat`, `none` = bewusst aus); nur `levels`, `active`/`mastered`, 1 Punkt/Stufe; Summe in `utils/skilltree/skillPoints.js`, eingebettete Kopien zählen nicht; Profil zeigt Live-Werte.
 - [x] Tree-Leitwert aus den Design-Settings ins Bibliotheksmenü verschoben (q-select je Tree, 14.11.2026).
 - [ ] **Phase 4b:** 5-Stufen-Plan pro Skill (`pointPlan`: Stufe 1–5 → je ein Charakterwert) inkl. Presets (alle/3-2/50-50); Plan hat Vorrang vor `pointStat`, dann Tree-Leitwert.
 - [ ] **Phase 4c:** Optional: XP-Level als eigene Wissenspunkte, Punkte-Historie/Respec, dynamische Balkenskala im Profil prüfen.
 - [ ] **Phase 5:** XP-/Mastery-Quellen automatisieren, Schwellen/Labels konfigurierbar, alte `masteryDisplayMode`-Logik ablösen.
 - [x] XP-Erfassung ab `available` (14.11.2026); Mastery bleibt ab `active`, `locked` ist für beides gesperrt.
+- [x] Tracking-Rewards (16.11.2026): getrennte Achsen – Workout 1 Mastery/Min, Wissen 1 XP/Min, Reps 1 Mastery/Rep; Video-Nutzung + Kategorie am Skill-Block, Vererbung/Override im Builder, Dauer aus Player-Cache (Fallback 5 min), Rückbuchung bei Zähleränderung/Löschen; Charakterpunkte weiter nur über Stufen.
 - [ ] Offen: Primärachse am Node, Export/Import der Punkte-Zuordnung prüfen, Punkte für Binär/Prozent bewusst 0.
 - [x] XP nutzt vorerst dieselben Dreyfus/Gaming-Namen wie Mastery (14.11.2026); eigene Wissens-Labels später prüfen.
 
@@ -143,8 +145,9 @@ notifications (timer module)
 - [ ] `profiles.profile_color` (Hex, 6-stellig) + RPC `set_profile_color`; Rückgabe in `my_profile`, `friend_overview`, `challenge_overview` (nicht über `hgc-config` – gerätespezifisch, nicht im Sync).
 - [ ] Farbwahl: kuratierte Palette und/oder freie Profilfarbe; Kontrast in Dark/Light prüfen, Kollisionen beider Teilnehmer abfangen.
 - [ ] Coop-Anonymität: prüfen, ob die Einzelwerte unter dem Team-Balken optional/versteckt werden.
-- [ ] Profilbilder: `profiles.avatar_path` + Supabase Storage (Bucket + RLS) oder komprimiertes Thumbnail; Anzeige in Freunden, Challenges, Profil; Fallback Initialen.
-- [ ] Profilfarben/Avatare erst nach den offenen SQL-Migrationen 03/04 und dem Zwei-Geräte-Test angehen.
+- [X] Profilbilder in Challenge-Karten (16.11.2026): `profiles.avatar` aus `friend_overview`/`my_profile`, Fallback-Icon; Anzeige in aktiv/Archiv/Verlauf.
+- [ ] Profilbilder langfristig als Storage-URL + Thumbnail statt Data-URL in `profiles`; auch in Freunden/Dialog/Karten konsistent.
+- [ ] Profilfarben/Avatare erst nach den offenen SQL-Migrationen 03/04/05 und dem Zwei-Geräte-Test finalisieren; `20261113_profiles_avatar.sql` muss angewendet sein.
 
 ## Skilltree-Modularisierung / Teil-Trees (13.11.2026)
 
@@ -786,6 +789,7 @@ Phase 2 (Cloud-Challenges) — UMGESETZT & GETESTET:
 - [X] Multiplayer-Code (15.11.2026): 1–7 Freunde je Challenge (max. 8 inkl. Owner), Status aktiv erst wenn alle geantwortet haben, Owner-only Finish/Reopen bei >2, Multi-Karten/Selects.
 - [ ] Multiplayer-Test: 3 Accounts, ein Decline, alle-antworten-Start, Owner-Finish, Versus-Liste.
 - [ ] Multi-Offen: offene Einladung nachträglich entfernen bzw. Start erzwingen (aktuell blockiert eine nicht beantwortete Einladung den Start; Owner kann nur die pending-Challenge löschen).
+- [X] Challenges ohne Tabs (16.11.2026): Freunde-Dialog über Header-Button und Settings-Menü; Archiv/Legacy in eigener WrapperCard; Info-Button im Header.
 - [ ] Zwei-Geräte-Test: Eintrag auf A erscheint auf B ohne Reload.
 
 Nächste Schritte (Phase 3):

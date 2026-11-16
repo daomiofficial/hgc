@@ -164,6 +164,7 @@
       "cancelRequest": "Cancel request",
       "challenge": "Challenge",
       "chat": "Open chat",
+      "chatWithUnread": "Open chat · {count} unread",
       "codeNotFound": "No user found with this code.",
       "codeRegenerated": "New friend code created.",
       "copied": "Code copied.",
@@ -215,10 +216,11 @@
       "required": "Please fill out this field.",
       "save": "Save",
       "sendRequest": "Send request",
+      "title": "Friends",
       "unknownError": "Unknown error.",
       "wantsToBeFriends": "wants to add you as a friend"
     },
-    "intro": "Create a challenge with a friend – quantity target, best performance, or check-in.",
+    "intro": "Create a challenge with friends – quantity target, best performance, or check-in.",
     "legacy": {
       "caption": "This device only · read-only",
       "text": "These challenges come from the local MVP version. They are not shared between accounts and can only be deleted.",
@@ -238,10 +240,6 @@
       "teamTarget": "Shared target"
     },
     "subtitle": "Challenge your friends and grow together.",
-    "tabs": {
-      "challenges": "Challenges",
-      "friends": "Friends"
-    },
     "title": "Challenges",
     "types": {
       "best": "Best performance",
@@ -624,22 +622,28 @@
       "label": "Training type",
       "statsTitle": "Statistics",
       "follow": {
-        "name": "Video",
-        "summary": "Counted once per video – or once per repetition if you do several.",
-        "stats": "Video length and category."
+        "name": "Workout",
+        "summary": "Train along - grants 1 mastery per started minute.",
+        "stats": "Video length, category and mastery."
       },
       "reps": {
         "name": "Sets",
         "hint": "Sets × reps",
-        "summary": "Tracks sets × reps – useful for shorts, bits, repeat videos and tutorials.",
+        "summary": "Tracks sets × reps - useful for shorts, bits, repeat videos and tutorials.",
         "tip": "Turn on loop and mute in the video player and do the reps along with it.",
-        "stats": "Reps and category – no video length."
+        "stats": "Reps, category and mastery - no video length."
       },
       "tutorial": {
         "name": "Reps",
-        "summary": "Tracks reps only – useful for shorts, bits and tutorials.",
+        "summary": "Tracks reps only - useful for shorts, bits and tutorials.",
         "tip": "Turn on loop and mute in the video player and do the reps along with it.",
-        "stats": "Reps and category – no video length."
+        "stats": "Reps, category and mastery - no video length."
+      },
+      "knowledge": {
+        "name": "Knowledge",
+        "summary": "Watch only - grants 1 XP per started minute, no mastery.",
+        "tip": "Ideal for explainer and theory videos.",
+        "stats": "Video length, category and XP."
       }
     }
   },

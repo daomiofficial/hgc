@@ -33,8 +33,15 @@
       <q-form ref="formRef" class="challenge-form" @submit.prevent="submit">
         <div class="challenge-form__scroll">
           <q-card-section class="challenge-form-fields">
-            <div v-if="friendsStore.loading" class="text-center q-pa-md">
+            <div
+              v-if="friendsStore.loading && !friendsStore.loaded"
+              class="text-center q-pa-sm"
+            >
               <q-spinner color="primary" size="24px"/>
+
+              <div class="text-caption text-grey-7 q-mt-xs">
+                {{ $t('ChallengesPage.friends.loading') }}
+              </div>
             </div>
 
             <q-banner
@@ -66,20 +73,6 @@
               </template>
             </q-banner>
 
-            <!-- Titel -->
-            <div class="challenge-field">
-              <q-input
-                v-model="form.title"
-                outlined
-                dense
-                hide-bottom-space
-                maxlength="80"
-                :label="$t('ChallengesPage.editor.challengeTitle')"
-                :placeholder="$t('ChallengesPage.editor.challengeTitlePlaceholder')"
-                :rules="titleRules"
-              />
-            </div>
-
             <!-- Mitspieler -->
             <div v-if="hasFriends" class="challenge-field">
               <q-select
@@ -89,7 +82,6 @@
                 map-options
                 multiple
                 use-chips
-                hide-selected
                 use-input
                 input-debounce="0"
                 :max-values="7"
@@ -121,7 +113,7 @@
             </div>
 
             <!-- Modus -->
-            <div class="challenge-field">
+            <div class="challenge-field challenge-group-start">
               <div class="challenge-field-label">
                 {{ $t('ChallengesPage.editor.mode') }}
               </div>
@@ -224,7 +216,11 @@
 
             <!-- Bestleistung: Metrik + Richtung -->
             <div v-if="form.type === 'best'" class="row q-col-gutter-sm">
-              <div class="col-12 col-sm-6">
+              <div
+                :class="form.metric === 'duration'
+                  ? 'col-12 col-sm-6'
+                  : 'col-12'"
+              >
                 <q-select
                   v-model="form.metric"
                   :options="bestMetricOptions"
@@ -257,10 +253,25 @@
               min="1"
               outlined
               dense
+              hide-bottom-space
               :suffix="$t('ChallengesPage.units.minutesShort')"
               :label="$t('ChallengesPage.editor.timeWindow')"
               :rules="[positiveNumber]"
             />
+
+            <!-- Titel -->
+            <div class="challenge-field challenge-group-start">
+              <q-input
+                v-model="form.title"
+                outlined
+                dense
+                hide-bottom-space
+                maxlength="80"
+                :label="$t('ChallengesPage.editor.challengeTitle')"
+                :placeholder="$t('ChallengesPage.editor.challengeTitlePlaceholder')"
+                :rules="titleRules"
+              />
+            </div>
 
             <!-- Ziel + Einheit -->
             <div v-if="showTarget" class="challenge-field">
@@ -270,6 +281,7 @@
                     v-if="form.metric === 'duration'"
                     v-model="form.targetValue"
                     :label="targetLabel"
+                    :hint="targetHint"
                     minutes-placeholder="02"
                     seconds-placeholder="00"
                   />
@@ -285,6 +297,7 @@
                     dense
                     :label="targetLabel"
                     :placeholder="targetPlaceholder"
+                    :hint="targetHint"
                     :rules="targetRules"
                   />
                 </div>
@@ -299,10 +312,6 @@
                     :placeholder="$t('ChallengesPage.editor.unitPlaceholder')"
                   />
                 </div>
-              </div>
-
-              <div v-if="targetHint" class="challenge-field-hint">
-                {{ targetHint }}
               </div>
             </div>
 
@@ -345,6 +354,7 @@
                 type="date"
                 outlined
                 dense
+                hide-bottom-space
                 :min="today"
                 :label="$t('ChallengesPage.editor.deadline')"
                 :rules="deadlineRules"
@@ -561,7 +571,7 @@ const modeOptions = computed(() => [
   {
     label: t('ChallengesPage.modes.coopLong'),
     value: CHALLENGE_MODE_COOP,
-    icon: 'mdi-handshake-outline',
+    icon: 'mdi-account-group',
     hint: t('ChallengesPage.editor.modeHintCoop')
   },
   {
@@ -814,7 +824,12 @@ watch(
       return
     }
 
-    await friendsStore.loadStore()
+    if (!friendsStore.loaded) {
+      await friendsStore.loadStore()
+    } else {
+      // Bereits geladene Freunde sofort nutzen; im Hintergrund aktualisieren.
+      void friendsStore.loadStore()
+    }
 
     resetForm()
     busy.value = false
@@ -1278,8 +1293,6 @@ function goToFriends() {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding-top: 12px;
-  padding-bottom: 12px;
 }
 
 .challenge-field {
@@ -1298,6 +1311,15 @@ function goToFriends() {
   font-size: 12px;
   line-height: 1.35;
   opacity: 0.7;
+}
+
+.challenge-group-start {
+  padding-top: 14px;
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.body--dark .challenge-group-start {
+  border-top-color: rgba(255, 255, 255, 0.18);
 }
 
 .challenge-tiles {
@@ -1387,6 +1409,7 @@ function goToFriends() {
   justify-content: flex-end;
   column-gap: 8px;
   row-gap: 4px;
+  padding: 12px 16px;
 }
 
 .challenge-summary {

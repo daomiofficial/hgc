@@ -34,7 +34,12 @@
             label="Freunde"
             class="layout-settings__profile-button toolbar-btn"
             @click="openFriends"
-          />
+          >
+            <UnreadCountBadge
+              v-if="showFriendsUnread"
+              :count="totalUnread"
+            />
+          </q-btn>
 
           <q-btn
             flat
@@ -698,6 +703,11 @@
         </div>
       </div>
     </q-menu>
+
+    <UnreadCountBadge
+      v-if="showSettingsUnread"
+      :count="totalUnread"
+    />
   </q-btn>
 
 
@@ -1394,6 +1404,25 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+
+  <!-- DIALOG: Freunde (Settings-Menü) -->
+  <FriendsDialog
+    v-model="friendsDialogOpen"
+    @challenge="openFriendChallenge"
+    @chat="openFriendChat"
+  />
+
+  <CloudChallengeDialog
+    v-model="friendChallengeOpen"
+    :friend="friendChallengeTarget"
+    @saved="handleFriendChallengeSaved"
+    @go-friends="handleChallengeGoFriends"
+  />
+
+  <FriendChatWindow
+    v-model="friendChatOpen"
+    :friend="friendChatTarget"
+  />
 </template>
 
 <script setup>
@@ -1412,6 +1441,7 @@ import { useStoreQuestStatistics } from '@/stores/RLG/storeQuestStatistics'
 import { useSkillTreeSettingsStore } from '@/stores/skilltree/settings-store'
 import { useSkillTreeStore } from '@/stores/skilltree/skilltree-store'
 import { useStoreSources } from '@/stores/sources/storeSources'
+import {useFriendsStore} from '@/stores/challenges/storeFriends'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
@@ -1447,8 +1477,13 @@ import {withSyncLock} from '@/services/sync/syncLock'
 import {syncActivity} from '@/services/sync/syncActivity'
 
 import ColorInputField from "@/components/general/ColorInputField.vue";
+import UnreadCountBadge from '@/components/general/UnreadCountBadge.vue'
 import ButtonInfoDialog from '@/components/button/ButtonInfoDialog.vue'
+import FriendsDialog from '@/components/challenges/FriendsDialog.vue'
+import CloudChallengeDialog from '@/components/challenges/CloudChallengeDialog.vue'
+import FriendChatWindow from '@/components/challenges/FriendChatWindow.vue'
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
+import {useChatNotifications} from '@/composables/useChatNotifications'
 import {headerGradients, resolveHeaderGradient} from '@/data/headerGradients'
 import {headerModes} from '@/data/headerModes'
 
@@ -1460,6 +1495,8 @@ const $router = useRouter()
 
 // stores
 const storeConfig = useStoreConfig()
+const friendsStore = useFriendsStore()
+useChatNotifications()
 // for backup
 const rlgPagesStore = useRLGPagesStore()
 const rlgSettingsStore = useRLGSettingsStore()
@@ -1471,6 +1508,42 @@ const questStatisticsStore = useStoreQuestStatistics()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
 const sourcesStore = useStoreSources()
+
+// Ungelesen-Summe für Freunde- und Settings-Button im Header.
+const totalUnread = computed(() => {
+  if (!friendsStore.isLoggedIn) {
+    return 0
+  }
+
+  return friendsStore.friends.reduce((sum, friend) => {
+    const value = Number(friend?.unreadCount)
+
+    return sum + (
+      Number.isFinite(value) && value > 0
+        ? Math.floor(value)
+        : 0
+    )
+  }, 0)
+})
+
+const showFriendsUnread = computed(
+  () => storeConfig.settings.unreadBadgeFriends !== false &&
+    totalUnread.value > 0
+)
+
+const showSettingsUnread = computed(
+  () => storeConfig.settings.unreadBadgeSettings === true &&
+    totalUnread.value > 0
+)
+
+const unreadPollingEnabled = computed(
+  () => storeConfig.settings.unreadBadgeChat !== false ||
+    storeConfig.settings.unreadBadgeFriends !== false ||
+    storeConfig.settings.unreadBadgeSettings === true
+)
+
+let unreadTimer = null
+
 // for full backup (V0.2)
 const fullBackupFile = ref(null)
 const fullBackupFileInput = ref(null)
@@ -1527,6 +1600,13 @@ const syncLogRunAt = ref(0)              // Start des letzten Laufs (für "neu"-
 const showSyncStoresTooltip = ref(false) // Tooltip mit der Store-Liste im Info-Dialog
 const showOnlineFeaturesTooltip = ref(false) // Tooltip mit den Online-Funktionen
 const showAccountDialog = ref(false) // Konto/Anmeldung oben in der Toolbar
+
+// Freunde-Dialog (Settings-Menü) inkl. Challenge/Chat aus der Freundesliste
+const friendsDialogOpen = ref(false)
+const friendChallengeOpen = ref(false)
+const friendChallengeTarget = ref(null)
+const friendChatOpen = ref(false)
+const friendChatTarget = ref(null)
 
 // Sync-Ergebnisdialog (manueller Lauf): pro Store Server-/Lokal-Zählstand
 // vorher → nachher + Status. Wird live während des Laufs befüllt.
@@ -2124,11 +2204,59 @@ function openCharacterProfile() {
 }
 
 /**
- * Öffnet die Freunde direkt im Freunde-Tab der Challenges-Seite.
+ * Öffnet den Freunde-Dialog direkt aus dem Settings-Menü.
  */
 function openFriends() {
   settingsMenuOpen.value = false
-  $router.push({path: '/challenges', query: {tab: 'friends'}})
+  friendsDialogOpen.value = true
+}
+
+/**
+ * Holt die Ungelesen-Summe für die Header-Badges regelmäßig neu.
+ */
+function refreshUnreadBadges() {
+  if (!unreadPollingEnabled.value) {
+    return
+  }
+
+  if (document.visibilityState === 'visible' && friendsStore.isLoggedIn) {
+    void friendsStore.loadStore()
+  }
+}
+
+function handleUnreadVisibility() {
+  refreshUnreadBadges()
+}
+
+/**
+ * Challenge direkt aus dem Freunde-Dialog öffnen.
+ *
+ * @param {Object} friend Freund
+ */
+function openFriendChallenge(friend) {
+  friendsDialogOpen.value = false
+  friendChallengeTarget.value = friend
+  friendChallengeOpen.value = true
+}
+
+/**
+ * Chat direkt aus dem Freunde-Dialog öffnen.
+ *
+ * @param {Object} friend Freund
+ */
+function openFriendChat(friend) {
+  friendChatTarget.value = friend
+  friendChatOpen.value = true
+}
+
+function handleFriendChallengeSaved() {
+  friendChallengeTarget.value = null
+  friendsDialogOpen.value = true
+}
+
+function handleChallengeGoFriends() {
+  friendChallengeTarget.value = null
+  friendsDialogOpen.value = true
 }
 
 function handleAdminButton() {
@@ -3716,6 +3844,10 @@ onMounted(async () => {
     onMerged: handleAutoSyncMerged,
   })
 
+  document.addEventListener('visibilitychange', handleUnreadVisibility)
+  unreadTimer = setInterval(refreshUnreadBadges, 20000)
+  void friendsStore.loadStore()
+
   await loadSyncSettings()
   await refreshSyncStatus()
 
@@ -3732,6 +3864,9 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener(PWA_CHECK_RESULT_EVENT, handlePwaCheckResult)
+  document.removeEventListener('visibilitychange', handleUnreadVisibility)
+  clearInterval(unreadTimer)
+  unreadTimer = null
 })
 
 // endregion
@@ -3760,6 +3895,11 @@ onUnmounted(() => {
   flex: 1 1 0;
   min-width: 0;
   padding: 0 8px;
+  white-space: nowrap;
+}
+
+.layout-settings__topbar .layout-settings__profile-button .q-btn__content {
+  flex-wrap: nowrap;
 }
 
 /* Fußzeile im Settings-Menü: Update-Prüfung links, Version rechts */

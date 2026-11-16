@@ -115,3 +115,39 @@ if (import.meta.env.QUASAR_PROD) {
 }
 
 // endregion NAVIGATION
+
+
+// ============================================================
+// region NOTIFICATIONS
+// ============================================================
+
+/**
+ * Klick auf eine OS-Benachrichtigung:
+ * - offenen HGC-Tab fokussieren, sonst die Ziel-URL öffnen.
+ * - Timer- und Chat-Benachrichtigungen teilen sich diesen Handler.
+ */
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+
+  const targetUrl = event.notification.data?.url || '/'
+
+  event.waitUntil((async () => {
+    const clientsList = await self.clients.matchAll({
+      type: 'window',
+      includeUncontrolled: true
+    })
+
+    for (const client of clientsList) {
+      if ('focus' in client) {
+        await client.focus()
+        return
+      }
+    }
+
+    if (self.clients.openWindow) {
+      await self.clients.openWindow(targetUrl)
+    }
+  })())
+})
+
+// endregion NOTIFICATIONS

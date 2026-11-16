@@ -31,6 +31,7 @@ import {
   getChatMessages,
   getFriendChatKey,
   getOrCreateChatConversation,
+  markChatRead,
   publishChatKey,
   sendChatMessage
 } from '@/services/challenges/chatApi'
@@ -64,6 +65,8 @@ export function useFriendChat() {
   let conversationId = null
   let channel = null
   let generation = 0
+  let visibilityHandler = null
+  let lastReadMarkerAt = 0
 
   function resetState() {
     messages.value = []
@@ -77,6 +80,40 @@ export function useFriendChat() {
 
   function isCurrent(token) {
     return token === generation
+  }
+
+  function isDocumentVisible() {
+    return typeof document === 'undefined' ||
+      document.visibilityState === 'visible'
+  }
+
+  /**
+   * Setzt den serverseitigen Lesestand auf die zuletzt gesehene Nachricht.
+   * Mehrere Realtime-Nachrichten in kurzer Folge werden gedrosselt.
+   *
+   * @param {boolean} force Ignoriert die Drosselung
+   */
+  function markConversationRead(force = false) {
+    if (!conversationId) {
+      return
+    }
+
+    const now = Date.now()
+
+    if (!force && now - lastReadMarkerAt < 1000) {
+      return
+    }
+
+    lastReadMarkerAt = now
+
+    const latest = messages.value[messages.value.length - 1]
+
+    void markChatRead(
+      conversationId,
+      latest?.createdAt || null
+    ).catch(error => {
+      console.warn('Chat-Lesestatus konnte nicht gespeichert werden:', error)
+    })
   }
 
   function messageFromRow(row) {
@@ -171,6 +208,9 @@ export function useFriendChat() {
 
     messages.value = sortMessages(decrypted)
     hasMore.value = rows.length === MESSAGE_PAGE_SIZE
+
+    // Beim Öffnen gelten die geladenen Nachrichten als gelesen.
+    markConversationRead(true)
   }
 
   async function loadOlderMessages() {
@@ -245,6 +285,11 @@ export function useFriendChat() {
     const message = await decryptRow(row)
 
     insertMessage(message)
+
+    // Nur als gelesen markieren, wenn der Chat wirklich sichtbar ist.
+    if (isDocumentVisible()) {
+      markConversationRead()
+    }
   }
 
   function subscribeToMessages() {
@@ -286,6 +331,12 @@ export function useFriendChat() {
       channel = null
     }
 
+    if (visibilityHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', visibilityHandler)
+    }
+
+    visibilityHandler = null
+    lastReadMarkerAt = 0
     session = null
     friend = null
     identity = null
@@ -377,6 +428,17 @@ export function useFriendChat() {
       }
 
       subscribeToMessages()
+
+      if (typeof document !== 'undefined') {
+        visibilityHandler = () => {
+          if (isDocumentVisible()) {
+            markConversationRead(true)
+          }
+        }
+
+        document.addEventListener('visibilitychange', visibilityHandler)
+      }
+
       keyStatus.value = 'ready'
     } catch (connectError) {
       if (!isCurrent(token)) {

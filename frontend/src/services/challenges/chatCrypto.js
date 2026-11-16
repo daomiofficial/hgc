@@ -210,6 +210,60 @@ export function publicKeyText(identity) {
   return JSON.stringify(identity.publicJwk)
 }
 
+function normalizePublicJwk(value) {
+  if (!value) {
+    return null
+  }
+
+  let jwk = value
+
+  if (typeof jwk === 'string') {
+    try {
+      jwk = JSON.parse(jwk)
+    } catch {
+      return null
+    }
+  }
+
+  if (
+    jwk?.kty !== 'EC' ||
+    jwk?.crv !== ECDH_CURVE ||
+    !jwk.x ||
+    !jwk.y
+  ) {
+    return null
+  }
+
+  return {
+    kty: jwk.kty,
+    crv: jwk.crv,
+    x: jwk.x,
+    y: jwk.y
+  }
+}
+
+/**
+ * Vergleicht zwei öffentliche EC-Schlüssel semantisch.
+ * JSON-Reihenfolge und Zusatzfelder (ext, key_ops) dürfen abweichen.
+ *
+ * @param {Object|string} a JWK oder JSON-String
+ * @param {Object|string} b JWK oder JSON-String
+ * @returns {boolean} gleiche EC-Koordinaten
+ */
+export function publicKeyMatches(a, b) {
+  const left = normalizePublicJwk(a)
+  const right = normalizePublicJwk(b)
+
+  return Boolean(
+    left &&
+    right &&
+    left.kty === right.kty &&
+    left.crv === right.crv &&
+    left.x === right.x &&
+    left.y === right.y
+  )
+}
+
 /**
  * Öffentliche JWK-Felder aus einem privaten EC-JWK ableiten.
  */

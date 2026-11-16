@@ -1,7 +1,10 @@
 <template>
   <div
     class="wrapper-header q-pa-md"
-    :class="{'wrapper-header--with-reveal': showHeaderReveal}"
+    :class="{
+      'wrapper-header--with-reveal': showHeaderReveal,
+      'wrapper-header--with-actions': $slots.actions
+    }"
   >
     <!-- BACK BUTTON -->
     <div v-if="enableBackButton" class="wrapper-header-action wrapper-header-action-left">
@@ -19,8 +22,12 @@
       {{ title }}
     </div>
 
-    <!-- RIGHT SIDE: INFO + HEADER REVEAL -->
+    <!-- RIGHT SIDE: ACTIONS + INFO + HEADER REVEAL -->
     <div class="wrapper-header-action wrapper-header-action-right">
+      <div v-if="$slots.actions" class="wrapper-header-actions">
+        <slot name="actions"/>
+      </div>
+
       <template v-if="$slots.info">
         <q-btn
           flat
@@ -121,6 +128,23 @@
  */
 .wrapper-header--with-reveal .wrapper-header-title {
   max-width: calc(100% - 176px);
+}
+
+.wrapper-header-actions {
+  display: flex;
+  align-items: center;
+  margin-right: 4px;
+}
+
+.wrapper-header--with-actions .wrapper-header-title {
+  max-width: calc(100% - 200px);
+}
+
+@media (max-width: 599px) {
+  .wrapper-header--with-actions .wrapper-header-title {
+    font-size: 1.5rem;
+    line-height: 1.15;
+  }
 }
 </style>
 

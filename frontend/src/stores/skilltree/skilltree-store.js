@@ -36,6 +36,7 @@ import {
   supplementsVersion
 } from '@/data/skilltree/supplements'
 import {extractYouTubeId} from '@/utils/youtube'
+import {clampSkillXp} from '@/utils/skilltree/trackingRewards'
 import {
   SKILLTREE_SCHEMA_VERSION,
   expandTerritory,
@@ -248,6 +249,34 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     } else if (next < MASTERY_MAX && node.data.state === 'mastered') {
       node.data.state = 'active'
     }
+
+    saveStore()
+
+    return applied
+  }
+
+  /**
+   * Bucht Skill-XP (0–XP_MAX) und liefert die tatsächlich angewendete
+   * Menge (Clamping kann sie verkleinern).
+   * Wird vom Tracking genutzt; Mastery bleibt unberührt.
+   */
+  function addSkillXp(skillRef, delta) {
+    const node = getSkillNode(skillRef)
+    const amount = Math.trunc(Number(delta) || 0)
+
+    if (!node || amount === 0) {
+      return 0
+    }
+
+    const current = clampSkillXp(node.data.xp)
+    const next = clampSkillXp(current + amount)
+    const applied = next - current
+
+    if (applied === 0) {
+      return 0
+    }
+
+    node.data.xp = next
 
     saveStore()
 
@@ -1243,6 +1272,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     resetSkillTree,
     getSkillNode,
     addSkillMastery,
+    addSkillXp,
 
     // Multi-Skilltree-Grundlage (Schritt 1)
     getTreeUsage,
