@@ -21,7 +21,10 @@
     <!-- TOOLBAR -->
     <div
       class="skill-tree-toolbar"
-      :class="{'skill-tree-toolbar--collapsed': isToolbarCollapsed}"
+      :class="{
+        'skill-tree-toolbar--collapsed': isToolbarCollapsed,
+        'skill-tree-toolbar--edit': isEditMode
+      }"
     >
       <!-- TOOLBAR EIN-/AUSKLAPPEN -->
       <q-btn
@@ -639,7 +642,10 @@
       </q-btn>
 
       <!-- NUR IM EDIT-MODUS: STRUKTUR ÄNDERN -->
-      <template v-if="isEditMode">
+      <div
+        v-if="isEditMode"
+        class="skill-tree-toolbar__edit-row"
+      >
         <!-- AUSWAHLMODUS: Links-Drag zieht eine Auswahlbox.
              Bei aktivem Modus klappt darunter eine zweite Schaltfläche
              ("Drawer") für das kollektive Umwandeln der Verbindungen aus. -->
@@ -926,12 +932,11 @@
 
           <q-tooltip>Skilltree automatisch layouten</q-tooltip>
         </q-btn>
-
-      </template>
+      </div>
 
       <!-- TRAININGS-PLAYLIST (Staging für den Workout Builder) -->
       <q-btn
-        class="skill-tree-toolbar__icon-btn"
+        class="skill-tree-toolbar__icon-btn skill-tree-toolbar__desktop-only"
         icon="mdi-playlist-play"
         dense
         flat
@@ -1039,6 +1044,103 @@
         </q-menu>
       </q-btn>
 
+      <!-- MOBIL: Trainings-Playlist als Dialog (Button wandert ins Menü). -->
+      <q-dialog v-model="showPlaylistDialog">
+        <q-card class="skill-playlist-dialog">
+          <q-card-section class="row items-center justify-between">
+            <div class="text-subtitle1 text-weight-medium">
+              {{ t('SkillTree.playlist.title') }}
+            </div>
+
+            <q-btn
+              class="toolbar-btn"
+              flat
+              round
+              dense
+              icon="close"
+              aria-label="Schließen"
+              v-close-popup
+            />
+          </q-card-section>
+
+          <q-separator/>
+
+          <q-card-section class="skill-playlist-dialog__body">
+            <VueDraggable
+              v-if="workoutSkillPlaylist.length"
+              v-model="workoutSkillPlaylist"
+              :animation="150"
+              handle=".skill-playlist-dialog__drag"
+              class="skill-playlist-dialog__list"
+            >
+              <div
+                v-for="item in workoutSkillPlaylist"
+                :key="item.key"
+                class="skill-playlist-dialog__row"
+              >
+                <span class="skill-playlist-dialog__drag">
+                  <q-icon name="mdi-drag-vertical" size="16px" />
+                </span>
+
+                <div class="skill-playlist-dialog__text">
+                  <div class="skill-playlist-dialog__name">
+                    {{ item.name }}
+                  </div>
+
+                  <div
+                    v-if="workoutPlaylistItemMeta(item)"
+                    class="skill-playlist-dialog__meta"
+                  >
+                    {{ workoutPlaylistItemMeta(item) }}
+                  </div>
+                </div>
+
+                <q-btn
+                  class="toolbar-btn"
+                  flat
+                  dense
+                  round
+                  icon="mdi-close"
+                  size="14px"
+                  :aria-label="t('SkillTree.playlist.removeItem')"
+                  @click.stop="removeWorkoutSkillPlaylistItem(item.key)"
+                />
+              </div>
+            </VueDraggable>
+
+            <div
+              v-else
+              class="skill-playlist-dialog__empty"
+            >
+              {{ t('SkillTree.playlist.empty') }}
+            </div>
+          </q-card-section>
+
+          <q-card-actions align="between">
+            <q-btn
+              flat
+              dense
+              no-caps
+              color="negative"
+              class="toolbar-btn"
+              :label="t('SkillTree.playlist.clear')"
+              :disable="!workoutSkillPlaylist.length"
+              @click="requestClearWorkoutSkillPlaylist"
+            />
+
+            <q-btn
+              unelevated
+              no-caps
+              color="primary"
+              icon="mdi-playlist-play"
+              :label="t('SkillTree.playlist.insert')"
+              :disable="!workoutSkillPlaylist.length"
+              @click="insertWorkoutSkillPlaylist"
+            />
+          </q-card-actions>
+        </q-card>
+      </q-dialog>
+
       <!-- MOBIL: Die Toolbar-Aktionen in einem Menü bündeln, damit die
            Leiste auf schmalen Screens nicht überläuft. Vollbild ist auch
            außerhalb des Edit-Modus verfügbar. -->
@@ -1047,112 +1149,52 @@
         icon="mdi-dots-horizontal"
         dense
         flat
-        aria-label="Weitere Optionen"
+        :aria-label="workoutSkillPlaylistCount > 0
+          ? `Weitere Optionen, ${workoutSkillPlaylistCount} Video${workoutSkillPlaylistCount === 1 ? '' : 's'} in der Trainings-Playlist`
+          : 'Weitere Optionen'"
       >
+        <q-badge
+          v-if="workoutSkillPlaylistCount > 0"
+          class="skill-playlist-badge"
+          color="primary"
+          floating
+          rounded
+        >
+          {{ workoutSkillPlaylistCount }}
+        </q-badge>
+
         <q-menu
           anchor="bottom right"
           self="top right"
         >
           <q-list dense style="min-width: 220px">
-            <template v-if="isEditMode">
-              <q-item
-                clickable
-                v-close-popup
-                @click="isSelectionMode = !isSelectionMode"
+            <q-item
+              clickable
+              v-close-popup
+              @click="showPlaylistDialog = true"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-playlist-play"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                {{ t('SkillTree.playlist.title') }}
+              </q-item-section>
+
+              <q-item-section
+                v-if="workoutSkillPlaylistCount > 0"
+                side
               >
-                <q-item-section avatar>
-                  <q-icon
-                    name="mdi-selection"
-                    size="18px"
-                  />
-                </q-item-section>
+                <q-badge color="primary" rounded>
+                  {{ workoutSkillPlaylistCount }}
+                </q-badge>
+              </q-item-section>
+            </q-item>
 
-                <q-item-section>Auswahlmodus</q-item-section>
-
-                <q-item-section
-                  v-if="isSelectionMode"
-                  side
-                >
-                  <q-icon
-                    name="check"
-                    size="16px"
-                  />
-                </q-item-section>
-              </q-item>
-
-              <!-- Kollektives Umwandeln: auf schmalen Screens gibt es
-                   keinen Toolbar-Drawer, daher dieselbe Aktion hier. -->
-              <template v-if="isSelectionMode">
-                <q-item-label header>
-                  Verbindungen der Auswahl
-                </q-item-label>
-
-                <q-item v-if="selectedBulkEdges.length">
-                  <q-item-section class="skill-bulk-edge-menu__hint">
-                    {{ selectedBulkEdges.length }}
-                    {{ selectedBulkEdges.length === 1 ? 'Verbindung' : 'Verbindungen' }}
-                    zwischen {{ selectedBulkNodeCount }} Nodes
-                  </q-item-section>
-                </q-item>
-
-                <q-item v-else>
-                  <q-item-section class="skill-bulk-edge-menu__hint">
-                    {{ selectedBulkNodeCount < 2
-                      ? 'Mindestens zwei Nodes markieren.'
-                      : 'Keine Verbindungen zwischen den markierten Nodes.' }}
-                  </q-item-section>
-                </q-item>
-
-                <q-item
-                  v-for="option in edgeTypeOptions"
-                  :key="`mobile-${option.value}`"
-                  clickable
-                  v-close-popup
-                  :disable="!selectedBulkEdges.length"
-                  @click="convertSelectedEdges(option.value)"
-                >
-                  <q-item-section avatar>
-                    <span
-                      class="skill-edge-type-line"
-                      :class="`skill-edge-type-line--${option.value}`"
-                    />
-                  </q-item-section>
-
-                  <q-item-section>
-                    Alle auf „{{ option.label }}“
-                  </q-item-section>
-
-                  <q-item-section
-                    v-if="selectedBulkCommonType === option.value"
-                    side
-                  >
-                    <q-icon
-                      name="check"
-                      size="16px"
-                    />
-                  </q-item-section>
-                </q-item>
-              </template>
-
-              <q-separator/>
-
-              <q-item
-                clickable
-                v-close-popup
-                @click="openLayoutDialog"
-              >
-                <q-item-section avatar>
-                  <q-icon
-                    name="auto_awesome"
-                    size="18px"
-                  />
-                </q-item-section>
-
-                <q-item-section>Layout</q-item-section>
-              </q-item>
-
-              <q-separator v-if="AppFullscreen.isCapable"/>
-            </template>
+            <q-separator v-if="AppFullscreen.isCapable"/>
 
             <q-item
               v-if="AppFullscreen.isCapable"
@@ -4282,6 +4324,7 @@ const renameTreeError = ref('')
 
 // Trainings-Playlist (Staging für den Workout Builder).
 const showPlaylistMenu = ref(false)
+const showPlaylistDialog = ref(false)
 
 const workoutSkillPlaylist = computed({
   get: () => skillTreeSettingsStore.workoutSkillPlaylist ?? [],
@@ -12915,8 +12958,12 @@ body.body--dark .skill-detail-panel__state-chip {
     gap: 0;
     padding: 4px;
 
+    // Auch der Toolbar-Rahmen schrumpft auf den Chevron.
+    width: max-content;
+    max-width: none;
+
     > *:not(.skill-tree-toolbar__collapse-btn) {
-      display: none;
+      display: none !important;
     }
   }
 
@@ -12937,10 +12984,11 @@ body.body--dark .skill-detail-panel__state-chip {
 
 @media (max-width: 600px) {
   .skill-tree-toolbar {
-    top: 12px;
-    left: 12px;
+    top: 8px;
+    left: 8px;
 
-    max-width: calc(100% - 24px);
+    width: calc(100% - 16px);
+    max-width: none;
 
     gap: 4px;
     padding: 6px;
@@ -12953,24 +13001,62 @@ body.body--dark .skill-detail-panel__state-chip {
       display: inline;
     }
 
-    // Die einzelnen Edit-Aktionen wandern in das Mobile-Menü.
-    .skill-tree-toolbar__desktop-edit {
+    // Ansicht: eine Zeile wie vorher, Select bleibt kompakt.
+    .skill-tree-toolbar__select {
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0 !important;
+      max-width: 200px;
+    }
+
+    .skill-tree-toolbar__icon-btn,
+    .skill-tree-toolbar__action,
+    .skill-tree-toolbar__mode-stack,
+    .skill-tree-toolbar__collapse-btn {
+      width: 32px !important;
+      height: 32px !important;
+      min-height: 32px !important;
+    }
+
+    .skill-tree-toolbar__action {
+      padding: 0 !important;
+    }
+
+    .skill-tree-toolbar__mode-stack .skill-tree-toolbar__icon-btn {
+      width: 32px !important;
+      height: 32px !important;
+      min-height: 32px !important;
+    }
+
+    // Playlist wandert ins 3-Punkte-Menü.
+    .skill-tree-toolbar__desktop-only {
       display: none !important;
     }
 
     .skill-tree-toolbar__mobile-menu {
       display: inline-flex;
     }
+  }
 
-    .skill-tree-toolbar__action {
-      width: 36px;
-      padding: 0 !important;
-    }
+  // Eingeklappt: auch mobil nur die Breite des Chevrons.
+  .skill-tree-toolbar--collapsed {
+    width: max-content;
+    max-width: none;
+    flex-wrap: nowrap;
+  }
 
-    .skill-tree-toolbar__select {
-      flex: 1;
-      min-width: 0;
-      width: auto;
+  // Edit: zweite Zeile nur mit den Edit-Aktionen.
+  .skill-tree-toolbar--edit {
+    flex-wrap: wrap;
+
+    .skill-tree-toolbar__edit-row {
+      display: flex;
+      flex: 1 1 100%;
+      gap: 4px;
+      align-items: center;
+      order: 20;
+
+      width: 100%;
     }
   }
 }
@@ -13021,6 +13107,12 @@ body.body--dark .skill-detail-panel__state-chip {
   position: relative;
 
   display: inline-flex;
+}
+
+// Desktop: Wrapper verhält sich unsichtbar, die Kinder bleiben direkt in
+// der Toolbar. Mobil wird daraus die zweite Zeile.
+.skill-tree-toolbar__edit-row {
+  display: contents;
 }
 
 .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
@@ -13396,6 +13488,84 @@ body.body--dark .skill-edge-bubble__btn {
   gap: 6px;
 
   margin-top: 10px;
+}
+
+// Mobile: Playlist als Dialog (statt Menü am Toolbar-Button).
+.skill-playlist-dialog {
+  width: min(420px, 92vw);
+}
+
+.skill-playlist-dialog__body {
+  max-height: 55vh;
+  overflow-y: auto;
+  padding-top: 8px;
+}
+
+.skill-playlist-dialog__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.skill-playlist-dialog__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 6px 4px;
+
+  border-radius: 8px;
+
+  &:hover {
+    background: rgba(127, 127, 127, 0.12);
+  }
+}
+
+.skill-playlist-dialog__drag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  opacity: 0.45;
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.skill-playlist-dialog__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.skill-playlist-dialog__name {
+  overflow: hidden;
+
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-playlist-dialog__meta {
+  overflow: hidden;
+
+  font-size: 10px;
+
+  opacity: 0.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-playlist-dialog__empty {
+  padding: 14px 4px;
+
+  font-size: 12px;
+  text-align: center;
+
+  opacity: 0.6;
 }
 
 .skill-playlist-menu__clear {

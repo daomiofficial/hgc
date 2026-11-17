@@ -20,7 +20,7 @@
       <q-btn
         flat
         round
-        class="toolbar-btn"
+        class="toolbar-btn template-head-btn"
         :icon="editMode ? 'mdi-eye-outline' : 'mdi-pencil-outline'"
         :aria-label="editMode ? 'Zur Ansicht wechseln' : 'Templates bearbeiten'"
         @click="editMode = !editMode"
@@ -34,7 +34,7 @@
       <q-btn
         flat
         round
-        class="toolbar-btn"
+        class="toolbar-btn template-head-btn"
         icon="settings"
         aria-label="Manage templates"
         @click="settingsDialogVisible = true"
@@ -229,7 +229,8 @@
           />
 
           <q-btn
-            flat
+            outline
+            color="primary"
             label="New"
             @click="emit('new')"
           />
@@ -457,5 +458,16 @@ function setTrackingPeriod(template, period) {
 
 .body--dark .template-drag {
   color: rgba(255, 255, 255, 0.6);
+}
+
+// Kompakt nur auf schmalen Screens (Android/Handy), Desktop normal.
+@media (max-width: 599px) {
+  .template-head-btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+  }
 }
 </style>

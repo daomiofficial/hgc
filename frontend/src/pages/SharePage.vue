@@ -1,4 +1,11 @@
 <script setup>
+/*
+ * Share-Seite.
+ *
+ * Aktuell: Legacy-Import eines statischen Workout-JSONs.
+ * Zielarchitektur (generische Vorschau + Kind-Registry + Import):
+ * siehe `@/services/share/README - Share.md`.
+ */
 import { onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStoreWorkouts } from '@/stores/workout/storeWorkouts'

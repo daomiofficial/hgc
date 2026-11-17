@@ -1,13 +1,17 @@
 <template>
   <div
     class="wrapper-header q-pa-md"
-    :class="{
-      'wrapper-header--with-reveal': showHeaderReveal,
-      'wrapper-header--with-actions': $slots.actions
+    :style="{
+      '--wrapper-header-left': `${leftWidth}px`,
+      '--wrapper-header-right': `${rightWidth}px`
     }"
   >
     <!-- BACK BUTTON -->
-    <div v-if="enableBackButton" class="wrapper-header-action wrapper-header-action-left">
+    <div
+      v-if="enableBackButton"
+      ref="leftActions"
+      class="wrapper-header-action wrapper-header-action-left"
+    >
       <q-btn
         flat
         icon="mdi-arrow-left"
@@ -23,7 +27,10 @@
     </div>
 
     <!-- RIGHT SIDE: ACTIONS + INFO + HEADER REVEAL -->
-    <div class="wrapper-header-action wrapper-header-action-right">
+    <div
+      ref="rightActions"
+      class="wrapper-header-action wrapper-header-action-right"
+    >
       <div v-if="$slots.actions" class="wrapper-header-actions">
         <slot name="actions"/>
       </div>
@@ -95,6 +102,17 @@
   align-items: center;
   justify-content: center;
   min-height: 64px;
+
+  /*
+   * Der Titel bekommt genau den Platz zwischen den beiden Button-Clustern.
+   * Die Breiten werden gemessen (ResizeObserver) statt geschätzt – so passt
+   * es auch, wenn rechts ein Info-Button, das Reveal-Menü oder ein
+   * Actions-Slot mit beliebigem Inhalt sitzt.
+   *
+   * 16px = Grundrand, 8px = kleiner Abstand zur Button-Kante.
+   */
+  padding-left: calc(16px + var(--wrapper-header-left, 0px) + 8px);
+  padding-right: calc(16px + var(--wrapper-header-right, 0px) + 8px);
 }
 
 .wrapper-header-action {
@@ -113,21 +131,19 @@
   right: 16px;
 }
 
+/*
+ * Nur Breiten-/Umbruchlogik – Schriftgröße und Zeilenhöhe kommen weiterhin
+ * aus `.text-h4` (global in `css/app.scss`: 20px mobil, 24px ab 600px).
+ * Hier bewusst NICHT überschreiben.
+ */
 .wrapper-header-title {
   width: 100%;
-  max-width: calc(100% - 128px);
-  white-space: normal;
-  word-break: break-word;
-  padding: 0 8px;
-}
+  max-width: 100%;
+  padding: 0;
 
-/*
- * Rechts sitzen jetzt zwei Buttons (Info + Reveal). Der Titel bleibt
- * zentriert, bekommt aber beidseitig mehr Luft, damit er nicht unter
- * den Buttons verschwindet.
- */
-.wrapper-header--with-reveal .wrapper-header-title {
-  max-width: calc(100% - 176px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 .wrapper-header-actions {
@@ -135,21 +151,10 @@
   align-items: center;
   margin-right: 4px;
 }
-
-.wrapper-header--with-actions .wrapper-header-title {
-  max-width: calc(100% - 200px);
-}
-
-@media (max-width: 599px) {
-  .wrapper-header--with-actions .wrapper-header-title {
-    font-size: 1.5rem;
-    line-height: 1.15;
-  }
-}
 </style>
 
 <script setup>
-import {computed, ref} from "vue";
+import {computed, onBeforeUnmount, onMounted, ref} from "vue";
 import {useRoute} from 'vue-router'
 
 import {useStoreConfig} from '@/stores/storeConfig'
@@ -178,6 +183,42 @@ const storeConfig = useStoreConfig()
 const layoutHeaderStore = useLayoutHeaderStore()
 
 const showInfoDialog = ref(false)
+
+/*
+ * Gemessene Breiten der beiden Button-Cluster. Der Titel bekommt genau den
+ * Rest – so bleibt möglichst viel Platz für eine Zeile, ohne dass Text unter
+ * Buttons läuft.
+ */
+const leftActions = ref(null)
+const rightActions = ref(null)
+const leftWidth = ref(0)
+const rightWidth = ref(0)
+
+let resizeObserver = null
+
+onMounted(() => {
+  if (typeof ResizeObserver === 'undefined') {
+    return
+  }
+
+  resizeObserver = new ResizeObserver(() => {
+    leftWidth.value = leftActions.value?.offsetWidth ?? 0
+    rightWidth.value = rightActions.value?.offsetWidth ?? 0
+  })
+
+  if (leftActions.value) {
+    resizeObserver.observe(leftActions.value)
+  }
+
+  if (rightActions.value) {
+    resizeObserver.observe(rightActions.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+})
 
 // Header ist weg und ein Ausblend-Modus aktiv → Chevron zum Zurückholen zeigen.
 const showHeaderReveal = computed(

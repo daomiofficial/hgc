@@ -93,12 +93,15 @@ notifications (timer module)
 - [x] **Border:** Modern/Fantasy/Arcane; „Arcane Glow“ entfernt und beim Laden zu Arcane + Fortschritts-Stil „Rahmen“ migriert.
 - [x] **Fortschritt:** Checkboxen für 2 Kreise/Balken/5 Striche/Rahmen; Kreis-Platzierung inline/am Rand; Balken liegen unter den Strichen der jeweiligen Achse; XP-Ring außen dünner um den Mastery-Ring.
 - [x] Glow-Ringe designabhängig (14.11.2026): Modern rund (Radius 10), Arcane eckig (2), Fantasy eckig+dicker (5) und weiter außen.
-- [x] Toolbar links per Chevron ein-/ausklappbar; eingeklappt bleibt nur der dünne Button (14.11.2026).
+- [x] Toolbar links per Chevron ein-/ausklappbar; eingeklappt bleibt nur der dünne Button (14.11.2026). Chevron klappt seit 17.11.2026 auch die Toolbar-Fläche selbst auf Pillenbreite ein.
+- [x] Mobile Toolbar (≤600px): Ansicht einzeilig mit kompaktem Select; Edit zeigt eine zweite Zeile nur mit Auswahl/+ /Layout. Playlist im 3-Punkte-Menü (Dialog), Settings bleiben oben; 3-Punkte-Badge zählt Playlist-Videos; getestet 360/320 px ohne Überlauf (17.11.2026).
 - [x] Branch-Isolation: Chevron oben am Node blendet alles außer dem Branch darunter aus; erneutes Klicken hebt auf (14.11.2026).
 - [x] Filter-Button markiert ein aktives Hervorhebungs-System; `focus`/`focusUsage` bleiben jetzt auch nach Reload erhalten (14.11.2026).
 - [x] Inaktive Cover-Nodes: Titel-Pille bleibt deckend (Kanten scheinen nicht mehr durch), nur die Kinder werden gedimmt (14.11.2026).
 - [x] Bild-Drag: Option „frei“ im Bild-Modus erlaubt Verschieben über den Bildrand hinaus (`imageFit.free`); Drag läuft 1:1 zum Zeiger auch bei Canvas-Zoom (14.11.2026).
-- [x] 3-Punkte- und Bild-Zoom-Button: Default 20 px (wie Einklapp-Chevron), skalieren mit dem Canvas-Zoom, sichtbar begrenzt auf 50–150 % (14.11.2026).
+- [x] 3-Punkte- und Bild-Zoom-Button: Default 20 px (wie Einklapp-Chevron), skalieren mit dem Canvas-Zoom, sichtbar begrenzt auf 50-150 % (14.11.2026).
+- [x] Audio-Player als fixes Overlay (17.11.2026): kein `q-footer`, keine Layout-Höhe, liegt über Canvas/allen Seiten; sichtbare Karte klickbar, transparenter Rand click-through.
+- [x] Kein Dokument-Scrollbalken auf der Skilltree-Seite (17.11.2026): `height` wird abgerundet, Route setzt `html/body { overflow: hidden }` nur solange sie aktiv ist; Canvas füllt 904/904 px.
 - [x] Profil-Charakterpunkte live an die Skilltree-Stufen gekoppelt (1 Punkt je Stufe, Tree-Wert nötig); Demo-Werte entfernt (14.11.2026).
 - [x] Rich-Text-Entities (16.11.2026): `escapeHtml` escaped `&` bei jedem Normalisieren erneut (`&amp;amp;`); vorhandene Entities bleiben jetzt erhalten. Plain-Text-Felder (Titel, Header, Inhalt) sind nicht betroffen.
 - [x] XP folgt der XP-Sichtbarkeit: aus = keine XP-Reihe/-Ring; kein zweiter „mit XP“-Schalter.

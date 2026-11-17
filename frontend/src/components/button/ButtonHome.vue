@@ -15,7 +15,9 @@
       :alt="$t('global.error.imageNotFound')"
       class="q-my-auto"
       :class="[$q.screen.gt.xs ? 'q-mr-sm' : '']"
-      :style="$q.screen.lt.sm ? 'width: 32px; height: auto;' : 'width: 8vmin; height: auto;'"
+      :style="$q.screen.lt.sm
+        ? 'width: 32px; height: auto;'
+        : 'width: clamp(40px, min(8vmin, 5vw), 90px); height: auto;'"
     />
 
     <span

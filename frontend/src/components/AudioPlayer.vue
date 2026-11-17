@@ -1,6 +1,6 @@
 <template>
   <!-- Audio Player Container -->
-  <q-footer class="bg-transparent q-px-md q-pb-md audio-player-footer">
+  <div class="audio-player-overlay">
     <transition name="audio-player-fade" appear>
       <q-card
         v-if="showPlayer"
@@ -244,7 +244,7 @@
         </q-card-section>
       </q-card>
     </transition>
-  </q-footer>
+  </div>
 </template>
 
 <script setup>
@@ -374,18 +374,29 @@ onMounted(async () => {
 </script>
 
 <style scoped lang="scss">
-.audio-player-footer {
-  pointer-events: none;
+.audio-player-overlay {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 3500;
+
+  display: flex;
+  justify-content: center;
+
+  padding: 0 16px 16px;
+
+  // Die Leiste selbst ist nicht klickbar, nur die sichtbare Karte.
+  pointer-events: none;
 }
 
 /* Über dem Video-Fullscreen: Platz für dessen Bottom-Controls lassen. */
-body.video-fullscreen .audio-player-footer {
+body.video-fullscreen .audio-player-overlay {
   bottom: 88px;
 }
 
-.audio-player-footer :deep(.q-card) {
-  pointer-events: all;
+.audio-player-overlay .wrapper {
+  pointer-events: auto;
 }
 
 .audio-player-fade-enter-active,

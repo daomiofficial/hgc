@@ -118,7 +118,7 @@
     <q-btn
       flat
       round
-      class="toolbar-btn adjacent-filter-btn"
+      class="toolbar-btn adjacent-filter-btn filter-icon-btn"
       :icon="localVideosOnly ? 'mdi-cloud-off-outline' : 'mdi-cloud-outline'"
       :color="localVideosOnly ? 'primary' : 'grey-7'"
       @click="toggleLocalVideosOnly"
@@ -132,7 +132,7 @@
     <q-btn
       flat
       round
-      class="toolbar-btn adjacent-filter-btn"
+      class="toolbar-btn adjacent-filter-btn filter-icon-btn"
       :icon="sortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
       @click="toggleSortDirection"
     >
@@ -163,7 +163,7 @@
       <q-btn
         flat
         round
-        class="toolbar-btn adjacent-filter-btn"
+        class="toolbar-btn adjacent-filter-btn filter-icon-btn"
         :icon="searchOpen ? 'close' : 'search'"
         :color="searchOpen || searchValue ? 'primary' : 'grey-7'"
         @click="toggleSearch"
@@ -408,6 +408,17 @@ function closeSearch() {
 
 .adjacent-filter-btn + .adjacent-filter-btn {
   margin-left: -8px;
+}
+
+// Kompakt nur auf schmalen Screens (Android/Handy), Desktop normal.
+@media (max-width: 599px) {
+  .filter-icon-btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+  }
 }
 
 // TYPE / DURATION FILTER

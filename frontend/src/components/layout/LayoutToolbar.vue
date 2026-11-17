@@ -107,7 +107,14 @@ const $q = useQuasar()
 @media only screen and (min-width: 1024px) {
   .layout-header-text {
     line-height: 90%;
-    font-size: 2.5vmin;
+    /*
+     * vmin allein skaliert mit der KLEINEREN Seite – im Hochformat eines
+     * Tablets (z. B. iPad 1032×1376) ist das die Breite, dadurch wird die
+     * Schrift so groß wie auf einem 1032px-Monitor und der Header läuft über.
+     * min(2.5vmin, 1.6vw) deckelt zusätzlich über die Breite; der clamp
+     * verhindert Extreme nach oben und unten.
+     */
+    font-size: clamp(14px, min(2.5vmin, 1.6vw), 28px);
     text-align: left;
     font-weight: 300;
   }

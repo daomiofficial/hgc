@@ -21,8 +21,11 @@
         @delete="deleteWorkout"
       />
 
+      <!-- Trenner: Templates ↔ Builder (full width, gleicher Abstand) -->
+      <q-separator class="q-mt-md q-mb-md"/>
+
       <!-- FILTERS -->
-      <q-card-section class="q-pb-none">
+      <q-card-section class="q-pt-none q-pb-none">
         <VideoLibraryFilterToolbar
           searchable
           v-model:search="librarySearch"
@@ -34,8 +37,8 @@
         <!-- VIDEO PLAYLIST -->
         <div class="col">
           <!-- PLAYLIST TOOLBAR -->
-          <div class="row items-center">
-            <span>Playlist:</span>
+          <div class="video-list-head row items-center no-wrap">
+            <span class="video-list-head__label">Playlist:</span>
 
             <q-space/>
 
@@ -43,7 +46,7 @@
             <q-btn
               flat
               round
-              class="toolbar-btn"
+              class="video-list-head__btn toolbar-btn"
               :icon="allVideosChecked
                 ? 'mdi-checkbox-multiple-marked-outline'
                 : 'mdi-checkbox-multiple-blank-outline'"
@@ -59,7 +62,7 @@
             <q-btn
               flat
               round
-              class="toolbar-btn"
+              class="video-list-head__btn toolbar-btn"
               icon="tune"
               aria-label="Playlist display options"
             >
@@ -90,18 +93,31 @@
             <q-btn
               flat
               round
-              class="q-mr-sm toolbar-btn"
+              class="video-list-head__btn toolbar-btn"
               :icon="enableDrag ? 'mdi-sort-variant-lock-open' : 'mdi-sort-variant-lock'"
               @click="enableDrag = !enableDrag"
             >
               <q-tooltip :delay="300">Lock/Unlock Playlist</q-tooltip>
+            </q-btn>
+
+            <!-- Button: Library wieder ausklappen (nur Android) -->
+            <q-btn
+              v-if="$q.screen.lt.sm && libraryCollapsed"
+              flat
+              size="16px"
+              class="video-list-head__btn library-collapse-btn toolbar-btn"
+              icon="mdi-chevron-left"
+              aria-label="Expand library"
+              @click="libraryCollapsed = false"
+            >
+              <q-tooltip :delay="300">Expand library</q-tooltip>
             </q-btn>
           </div>
 
           <VueDraggable
             v-model="videoPlaylist"
             group="draggable"
-            class="video-list scroll-y q-pr-sm q-mt-xs"
+            class="video-list scroll-y q-mt-xs"
             style="min-height: 30vh; max-height: 40vh"
             :disabled="!enableDrag"
             @add="onLibraryVideoAdded"
@@ -316,303 +332,304 @@
 
               <!-- TOOLBAR -->
               <div
-                class="row items-center justify-end"
-                :style="{ paddingLeft: rowToolbarPadding() }"
+                class="playlist-toolbar q-pl-sm"
               >
-                <!-- FOLLOW: Video-Durchläufe -->
-                <div
-                  v-if="isFollowVideo(element)"
-                  class="repetition-control"
-                  :class="{ 'repetition-control--readonly': !enableDrag }"
-                  @click.stop
-                >
-                  <q-btn
-                    v-if="enableDrag"
-                    flat
-                    dense
-                    icon="add"
-                    class="list-toolbar-btn"
-                    style="border-radius: 4px 0 0 3px !important;"
-                    @pointerdown.stop
-                    @click.stop="storeWorkoutBuilder.updateVideo(element.id,
-                        { repetitions: (element.repetitions ?? 1) + 1 })"
-                  />
-                  <q-input
-                    :model-value="`${completedRepetitions[element.id] ?? 0} / ${element.repetitions ?? 1}`"
-                    type="text"
-                    inputmode="numeric"
-                    maxlength="5"
-                    tabindex="-1"
-                    borderless
-                    dense
-                    readonly
-                    class="reps-display"
+                <!-- Scrollbarer Inhalt; die Actions rechts bleiben fix. -->
+                <div class="playlist-toolbar__scroll">
+                  <!-- FOLLOW: Video-Durchläufe -->
+                  <div
+                    v-if="isFollowVideo(element)"
+                    class="repetition-control"
+                    :class="{ 'repetition-control--readonly': !enableDrag }"
                     @click.stop
-                  />
-
-                  <span class="reps-separator">
-                    /
-                  </span>
-
-                  <q-input
-                    :model-value="element.repetitions"
-                    type="text"
-                    inputmode="numeric"
-                    maxlength="5"
-                    dense
-                    :readonly="!enableDrag"
-                    class="reps-input"
-                    :style="{ width: repetitionWidth(element.repetitions) }"
-                    :class="{'reps-input-selected': element.id === activePlaylistItemId && enableDrag}"
-                    @click.stop
-                    @update:model-value="value => storeWorkoutBuilder.updateVideo(element.id,
-                        { repetitions: normalizeRepetitions(value) })"
-                  />
-
-                  <q-btn
-                    v-if="enableDrag"
-                    flat
-                    dense
-                    icon="remove"
-                    class="list-toolbar-btn"
-                    style="border-radius: 0 4px 0 0 !important;"
-                    @pointerdown.stop
-                    @click.stop="storeWorkoutBuilder.updateVideo(element.id,
-                        { repetitions: Math.max(1, (element.repetitions ?? 1) - 1) })"
-                  />
-                </div>
-
-                <!-- REPS: Sätze × Reps (Satz-Chips darunter) -->
-                <div
-                  v-else-if="isRepsVideo(element)"
-                  class="set-reps-control"
-                  @click.stop
-                  @pointerdown.stop
-                >
-                  <q-input
-                    :model-value="element.sets ?? SETS_DEFAULT"
-                    type="text"
-                    inputmode="numeric"
-                    maxlength="2"
-                    dense
-                    :readonly="!enableDrag"
-                    class="reps-input"
-                    :class="{ 'reps-input-selected': element.id === activePlaylistItemId && enableDrag }"
-                    :style="{ width: repetitionWidth(element.sets ?? SETS_DEFAULT) }"
-                    :aria-label="$t('workoutBuilder.sets')"
-                    @click.stop
-                    @update:model-value="value => storeWorkoutBuilder.updateVideo(element.id,
-                        { sets: normalizeSetCount(value) })"
-                  />
-
-                  <span class="reps-separator">
-                    ×
-                  </span>
-
-                  <q-input
-                    :model-value="element.reps ?? REPS_DEFAULT"
-                    type="text"
-                    inputmode="numeric"
-                    maxlength="3"
-                    dense
-                    :readonly="!enableDrag"
-                    class="reps-input"
-                    :class="{ 'reps-input-selected': element.id === activePlaylistItemId && enableDrag }"
-                    :style="{ width: repetitionWidth(element.reps ?? REPS_DEFAULT) }"
-                    :aria-label="$t('workoutBuilder.repsPerSet')"
-                    @click.stop
-                    @update:model-value="value => storeWorkoutBuilder.updateVideo(element.id,
-                        { reps: normalizeRepsPerSet(value) })"
-                  />
-                </div>
-
-                <!-- WISSEN: nur als gesehen markieren -->
-                <div
-                  v-else-if="isKnowledgeVideo(element)"
-                  class="tutorial-reps-control"
-                  @click.stop
-                  @pointerdown.stop
-                >
-                  <span class="tutorial-reps-label">
-                    {{ $t('SkillTree.trainingType.knowledge.name') }}
-                  </span>
-                </div>
-
-                <!-- TUTORIAL: heute geloggte Reps + manuelles Loggen -->
-                <div
-                  v-else
-                  class="tutorial-reps-control"
-                  @click.stop
-                  @pointerdown.stop
-                >
-                  <span class="tutorial-reps-label">
-                    {{ $t('workoutBuilder.reps') }}:
-                    {{ storeWorkoutBuilder.getProgress(element.id).reps }}
-                  </span>
-
-                  <q-btn
-                    flat
-                    round
-                    dense
-                    icon="add"
-                    color="primary"
-                    class="toolbar-btn tutorial-reps-add"
-                    @pointerdown.stop
-                    @click.stop="openLogReps(element)"
                   >
-                    <q-tooltip>Log reps</q-tooltip>
-                  </q-btn>
-                </div>
-
-                <!-- REP-LÄNGE (nur Sets/Reps, nur Edit-Mode) -->
-                <div
-                  v-if="enableDrag && (isRepsVideo(element) || isTutorialVideo(element))"
-                  class="rep-duration-control"
-                  @click.stop
-                  @pointerdown.stop
-                >
-                  <q-icon
-                    name="mdi-timer-outline"
-                    size="12px"
-                  />
-
-                  <q-input
-                    :model-value="repDurationOf(element)"
-                    type="text"
-                    inputmode="numeric"
-                    maxlength="2"
-                    dense
-                    class="rep-duration-input"
-                    :aria-label="$t('workoutBuilder.repDuration')"
-                    @click.stop
-                    @update:model-value="value => updateRepDuration(element, value)"
-                  />
-
-                  <span class="rep-duration-unit">
-                    {{ $t('workoutBuilder.repDurationShort') }}
-                  </span>
-
-                  <q-tooltip :delay="400">
-                    {{ $t('workoutBuilder.repDuration') }}
-                  </q-tooltip>
-                </div>
-
-                <!-- SATZ-CHIPS (nur reps) -->
-                <div
-                  v-if="isRepsVideo(element)"
-                  class="video-sets"
-                  @click.stop
-                  @pointerdown.stop
-                >
-                  <span class="video-sets__label">
-                    {{ $t('workoutBuilder.sets') }}:
-                  </span>
-
-                  <div class="video-set-chips">
                     <q-btn
-                      v-for="index in setCount(element)"
-                      :key="index"
+                      v-if="enableDrag"
+                      flat
+                      dense
+                      icon="add"
+                      class="list-toolbar-btn"
+                      style="border-radius: 4px 0 0 3px !important;"
+                      @pointerdown.stop
+                      @click.stop="storeWorkoutBuilder.updateVideo(element.id,
+                          { repetitions: (element.repetitions ?? 1) + 1 })"
+                    />
+                    <q-input
+                      :model-value="`${completedRepetitions[element.id] ?? 0} / ${element.repetitions ?? 1}`"
+                      type="text"
+                      inputmode="numeric"
+                      maxlength="5"
+                      tabindex="-1"
+                      borderless
+                      dense
+                      readonly
+                      class="reps-display"
+                      @click.stop
+                    />
+
+                    <span class="reps-separator">
+                      /
+                    </span>
+
+                    <q-input
+                      :model-value="element.repetitions"
+                      type="text"
+                      inputmode="numeric"
+                      maxlength="5"
+                      dense
+                      :readonly="!enableDrag"
+                      class="reps-input"
+                      :style="{ width: repetitionWidth(element.repetitions) }"
+                      :class="{'reps-input-selected': element.id === activePlaylistItemId && enableDrag}"
+                      @click.stop
+                      @update:model-value="value => storeWorkoutBuilder.updateVideo(element.id,
+                          { repetitions: normalizeRepetitions(value) })"
+                    />
+
+                    <q-btn
+                      v-if="enableDrag"
+                      flat
+                      dense
+                      icon="remove"
+                      class="list-toolbar-btn"
+                      style="border-radius: 0 4px 0 0 !important;"
+                      @pointerdown.stop
+                      @click.stop="storeWorkoutBuilder.updateVideo(element.id,
+                          { repetitions: Math.max(1, (element.repetitions ?? 1) - 1) })"
+                    />
+                  </div>
+
+                  <!-- REPS: Sätze × Reps (Satz-Chips darunter) -->
+                  <div
+                    v-else-if="isRepsVideo(element)"
+                    class="set-reps-control"
+                    @click.stop
+                    @pointerdown.stop
+                  >
+                    <q-input
+                      :model-value="element.sets ?? SETS_DEFAULT"
+                      type="text"
+                      inputmode="numeric"
+                      maxlength="2"
+                      dense
+                      :readonly="!enableDrag"
+                      class="reps-input"
+                      :class="{ 'reps-input-selected': element.id === activePlaylistItemId && enableDrag }"
+                      :style="{ width: repetitionWidth(element.sets ?? SETS_DEFAULT) }"
+                      :aria-label="$t('workoutBuilder.sets')"
+                      @click.stop
+                      @update:model-value="value => storeWorkoutBuilder.updateVideo(element.id,
+                          { sets: normalizeSetCount(value) })"
+                    />
+
+                    <span class="reps-separator">
+                      ×
+                    </span>
+
+                    <q-input
+                      :model-value="element.reps ?? REPS_DEFAULT"
+                      type="text"
+                      inputmode="numeric"
+                      maxlength="3"
+                      dense
+                      :readonly="!enableDrag"
+                      class="reps-input"
+                      :class="{ 'reps-input-selected': element.id === activePlaylistItemId && enableDrag }"
+                      :style="{ width: repetitionWidth(element.reps ?? REPS_DEFAULT) }"
+                      :aria-label="$t('workoutBuilder.repsPerSet')"
+                      @click.stop
+                      @update:model-value="value => storeWorkoutBuilder.updateVideo(element.id,
+                          { reps: normalizeRepsPerSet(value) })"
+                    />
+                  </div>
+
+                  <!-- WISSEN: nur als gesehen markieren -->
+                  <div
+                    v-else-if="isKnowledgeVideo(element)"
+                    class="tutorial-reps-control"
+                    @click.stop
+                    @pointerdown.stop
+                  >
+                    <span class="tutorial-reps-label">
+                      {{ $t('SkillTree.trainingType.knowledge.name') }}
+                    </span>
+                  </div>
+
+                  <!-- TUTORIAL: heute geloggte Reps + manuelles Loggen -->
+                  <div
+                    v-else
+                    class="tutorial-reps-control"
+                    @click.stop
+                    @pointerdown.stop
+                  >
+                    <span class="tutorial-reps-label">
+                      {{ $t('workoutBuilder.reps') }}:
+                      {{ storeWorkoutBuilder.getProgress(element.id).reps }}
+                    </span>
+
+                    <q-btn
+                      flat
                       round
                       dense
-                      unelevated
-                      size="sm"
-                      class="video-set-chip"
-                      :class="{ 'video-set-chip--done': isSetDone(element, index - 1) }"
-                      :aria-label="$t('workoutBuilder.setToggle', { index })"
-                      @click.stop="toggleVideoSet(element, index - 1)"
+                      icon="add"
+                      color="primary"
+                      class="toolbar-btn tutorial-reps-add"
+                      @pointerdown.stop
+                      @click.stop="openLogReps(element)"
                     >
-                      {{ index }}
+                      <q-tooltip>Log reps</q-tooltip>
                     </q-btn>
+                  </div>
+
+                  <!-- REP-LÄNGE (nur Sets/Reps, nur Edit-Mode) -->
+                  <div
+                    v-if="enableDrag && (isRepsVideo(element) || isTutorialVideo(element))"
+                    class="rep-duration-control"
+                    @click.stop
+                    @pointerdown.stop
+                  >
+                    <q-icon
+                      name="mdi-timer-outline"
+                      size="12px"
+                    />
+
+                    <q-input
+                      :model-value="repDurationOf(element)"
+                      type="text"
+                      inputmode="numeric"
+                      maxlength="2"
+                      dense
+                      class="rep-duration-input"
+                      :aria-label="$t('workoutBuilder.repDuration')"
+                      @click.stop
+                      @update:model-value="value => updateRepDuration(element, value)"
+                    />
+
+                    <span class="rep-duration-unit">
+                      {{ $t('workoutBuilder.repDurationShort') }}
+                    </span>
+
+                    <q-tooltip :delay="400">
+                      {{ $t('workoutBuilder.repDuration') }}
+                    </q-tooltip>
+                  </div>
+
+                  <!-- SATZ-CHIPS (nur reps) -->
+                  <div
+                    v-if="isRepsVideo(element)"
+                    class="video-sets"
+                    @click.stop
+                    @pointerdown.stop
+                  >
+                    <span class="video-sets__label">
+                      {{ $t('workoutBuilder.sets') }}:
+                    </span>
+
+                    <div class="video-set-chips">
+                      <q-btn
+                        v-for="index in setCount(element)"
+                        :key="index"
+                        round
+                        dense
+                        unelevated
+                        size="sm"
+                        class="video-set-chip"
+                        :class="{ 'video-set-chip--done': isSetDone(element, index - 1) }"
+                        :aria-label="$t('workoutBuilder.setToggle', { index })"
+                        @click.stop="toggleVideoSet(element, index - 1)"
+                      >
+                        {{ index }}
+                      </q-btn>
+                    </div>
                   </div>
                 </div>
 
-                <q-space/>
+                <div class="playlist-toolbar__actions">
+                  <q-btn
+                    v-if="enableDrag"
+                    flat
+                    dense
+                    size="sm"
+                    icon="delete"
+                    class="list-toolbar-btn"
+                    style="border-radius: 4px 4px 0 0 !important;"
+                    @pointerdown.stop
+                    @click.stop="deleteEntry(element)"
+                  >
+                    <q-tooltip :delay="500">
+                      {{ $t('global.label.deleteall') }}
+                    </q-tooltip>
+                  </q-btn>
 
-                <q-btn
-                  v-if="enableDrag"
-                  flat
-                  dense
-                  size="sm"
-                  icon="delete"
-                  class="list-toolbar-btn"
-                  style="border-radius: 4px 4px 0 0 !important;"
-                  @pointerdown.stop
-                  @click.stop="deleteEntry(element)"
-                >
-                  <q-tooltip :delay="500">
-                    {{ $t('global.label.deleteall') }}
-                  </q-tooltip>
-                </q-btn>
+                  <!-- BUTTON: VIDEO OPTIONS -->
+                  <q-btn
+                    flat
+                    round
+                    :dense="$q.screen.lt.sm"
+                    icon="more_vert"
+                    class="entry-options-btn toolbar-btn"
+                    :class="{ 'playlist-check-done': !showPlaylistCheckboxes && isPlaylistEntryDone(element) }"
+                    style="border-radius: 4px 0 3px 0 !important;"
+                    @pointerdown.stop
+                    @click.stop
+                  >
+                    <q-menu>
+                      <q-list dense style="min-width: 180px">
+                        <!-- Check, wenn die Spalte ausgeblendet ist -->
+                        <q-item
+                          v-if="!showPlaylistCheckboxes"
+                          clickable
+                          v-close-popup
+                          @click.stop="toggleVideoChecked(element)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon
+                              :name="isVideoChecked(element)
+                                ? 'mdi-checkbox-marked-outline'
+                                : 'mdi-checkbox-blank-outline'"
+                              :color="isVideoChecked(element) ? 'primary' : undefined"
+                            />
+                          </q-item-section>
 
-                <!-- BUTTON: VIDEO OPTIONS -->
-                <q-btn
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  icon="more_vert"
-                  class="list-toolbar-btn"
-                  :class="{ 'playlist-check-done': !showPlaylistCheckboxes && isPlaylistEntryDone(element) }"
-                  style="border-radius: 4px 0 3px 0 !important;"
-                  @pointerdown.stop
-                  @click.stop
-                >
-                  <q-menu>
-                    <q-list dense style="min-width: 180px">
-                      <!-- Check, wenn die Spalte ausgeblendet ist -->
-                      <q-item
-                        v-if="!showPlaylistCheckboxes"
-                        clickable
-                        v-close-popup
-                        @click.stop="toggleVideoChecked(element)"
-                      >
-                        <q-item-section avatar>
-                          <q-icon
-                            :name="isVideoChecked(element)
-                              ? 'mdi-checkbox-marked-outline'
-                              : 'mdi-checkbox-blank-outline'"
-                            :color="isVideoChecked(element) ? 'primary' : undefined"
-                          />
-                        </q-item-section>
+                          <q-item-section>
+                            {{ isVideoChecked(element) ? 'Checked' : 'Not checked' }}
+                          </q-item-section>
+                        </q-item>
 
-                        <q-item-section>
-                          {{ isVideoChecked(element) ? 'Checked' : 'Not checked' }}
-                        </q-item-section>
-                      </q-item>
+                        <!-- Log reps (unabhängig vom Check) -->
+                        <q-item
+                          v-if="!isRepsVideo(element)"
+                          clickable
+                          v-close-popup
+                          @click.stop="openLogReps(element)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="exposure_plus_1"/>
+                          </q-item-section>
 
-                      <!-- Log reps (unabhängig vom Check) -->
-                      <q-item
-                        v-if="!isRepsVideo(element)"
-                        clickable
-                        v-close-popup
-                        @click.stop="openLogReps(element)"
-                      >
-                        <q-item-section avatar>
-                          <q-icon name="exposure_plus_1"/>
-                        </q-item-section>
+                          <q-item-section>
+                            Log reps
+                          </q-item-section>
+                        </q-item>
 
-                        <q-item-section>
-                          Log reps
-                        </q-item-section>
-                      </q-item>
+                        <q-item
+                          v-if="!enableDrag"
+                          clickable
+                          v-close-popup
+                          @click.stop="deleteEntry(element)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="delete"/>
+                          </q-item-section>
 
-                      <q-item
-                        v-if="!enableDrag"
-                        clickable
-                        v-close-popup
-                        @click.stop="deleteEntry(element)"
-                      >
-                        <q-item-section avatar>
-                          <q-icon name="delete"/>
-                        </q-item-section>
-
-                        <q-item-section>
-                          Delete video
-                        </q-item-section>
-                      </q-item>
-                    </q-list>
-                  </q-menu>
-                </q-btn>
+                          <q-item-section>
+                            Delete video
+                          </q-item-section>
+                        </q-item>
+                      </q-list>
+                    </q-menu>
+                  </q-btn>
+                </div>
               </div>
 
               <q-tooltip :delay="500">
@@ -623,26 +640,42 @@
         </div>
 
         <!-- VIDEO LIBRARY -->
-        <div class="col">
-          <div class="row items-center">
-            <span>Library:</span>
+        <div
+          v-show="!($q.screen.lt.sm && libraryCollapsed)"
+          class="col"
+        >
+          <div class="video-list-head row items-center no-wrap">
+            <span class="video-list-head__label">Library:</span>
 
             <q-space/>
 
             <q-btn
               flat
               round
-              class="q-mr-sm toolbar-btn"
+              class="video-list-head__btn toolbar-btn"
               icon="settings"
               @click="showVideoLibraryDialog = true"
             />
+
+            <!-- Button: Library einklappen (nur Android) -->
+            <q-btn
+              v-if="$q.screen.lt.sm"
+              flat
+              size="16px"
+              class="video-list-head__btn library-collapse-btn toolbar-btn"
+              icon="mdi-chevron-right"
+              aria-label="Collapse library"
+              @click="libraryCollapsed = true"
+            >
+              <q-tooltip :delay="300">Collapse library</q-tooltip>
+            </q-btn>
           </div>
 
           <VueDraggable
             v-model="videoLibrary"
             :group="{ name: 'draggable', pull: 'clone', put: false }"
             :clone="cloneVideo"
-            class="video-list scroll-y q-pr-sm q-mt-xs"
+            class="video-list scroll-y q-mt-xs"
             style="min-height: 30vh; max-height: 40vh"
             :disabled="!enableDrag"
           >
@@ -708,11 +741,10 @@
                 <div class="column self-stretch justify-end items-end">
                   <q-btn
                     flat
-                    dense
                     round
-                    size="sm"
+                    :dense="$q.screen.lt.sm"
                     icon="more_vert"
-                    class="list-toolbar-btn"
+                    class="entry-options-btn toolbar-btn"
                     style="border-radius: 4px 0 3px 0 !important;"
                     @pointerdown.stop
                     @click.stop
@@ -1283,6 +1315,8 @@ const videoPlayer = ref(null)
 const enableDrag = ref(false)
 
 const showVideoLibraryDialog = ref(false)
+// Mobile: Library-Spalte einklappen, damit die Playlist die volle Breite nutzt.
+const libraryCollapsed = ref(false)
 const showLogRepsDialog = ref(false)
 const logRepsVideo = ref(null)
 const showNewSessionDialog = ref(false)
@@ -1626,23 +1660,6 @@ const activeVideoRepetitions = computed(() => {
 const showPlaylistCheckboxes = computed(() =>
   storeConfig.settings.showPlaylistCheckboxes !== false
 )
-
-// 28px Checkbox-Spalte + 4px Ausgleich des negativen Margins im Header.
-// Im Edit-Mode wird bewusst NICHT die Drag-Handle-Breite addiert.
-const CHECK_COLUMN_OFFSET = 32
-
-/**
- * Linker Abstand der Toolbar je Zeile. Die Checkbox-Spalte gilt für
- * alle Trainingsarten, daher verschiebt sie den Toolbar-Inhalt immer
- * nach rechts (im Edit-Mode wirkt sie als Platzhalter).
- */
-function rowToolbarPadding() {
-  const base = enableDrag.value ? 0 : 8
-  const checkOffset = showPlaylistCheckboxes.value ? CHECK_COLUMN_OFFSET : 0
-  const total = base + checkOffset
-
-  return total > 0 ? `${total}px` : null
-}
 
 /** Reset-Periode des aktiven Templates (Bestand = session). */
 const activeTrackingPeriod = computed(() => {
@@ -2932,6 +2949,25 @@ function repetitionWidth(value) {
   box-shadow: none !important;
 }
 
+// 3-Dots an Playlist-/Library-Einträgen: mobil kompakt (dense),
+// Desktop normale Button-Größe. Bleibt durch die Action-Container
+// rechtsbündig an der Kartenkante.
+.entry-options-btn {
+  flex: 0 0 auto;
+
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 599px) {
+  .entry-options-btn {
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0;
+  }
+}
+
 .reps-display {
   width: 14px;
   padding-left: 3px;
@@ -3036,12 +3072,10 @@ function repetitionWidth(value) {
 // SATZ-CHIPS
 .video-sets {
   display: flex;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   align-items: center;
   gap: 5px;
 
-  min-width: 0;
-  max-width: 46%;
   margin-left: 6px;
 }
 
@@ -3059,15 +3093,7 @@ function repetitionWidth(value) {
   align-items: center;
   gap: 4px;
 
-  // Bei vielen Sätzen horizontal scrollen statt die Zeile zu sprengen.
-  min-width: 0;
   padding-bottom: 2px;
-
-  overflow-x: auto;
-  overflow-y: hidden;
-
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
 }
 
 .video-set-chip {
@@ -3093,6 +3119,99 @@ function repetitionWidth(value) {
   background: color-mix(in srgb, var(--q-primary) 22%, transparent);
   border-color: color-mix(in srgb, var(--q-primary) 65%, transparent) !important;
   opacity: 1;
+}
+
+// LISTEN-KOPFZEILEN (Playlist + Library)
+// Label darf schrumpfen (Ellipse), die Buttons bleiben in einer Zeile.
+.video-list-head {
+  min-width: 0;
+}
+
+.video-list-head__label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.video-list-head__btn {
+  flex: 0 0 auto;
+}
+
+// Chevron zum Ein-/Ausklappen der Library (mobil).
+// Desktop (falls je aktiviert): extra dünn wie im Skilltree-Toolbar.
+.library-collapse-btn {
+  flex: 0 0 auto;
+}
+
+@media (min-width: 600px) {
+  .library-collapse-btn {
+    width: 18px;
+    min-width: 18px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+
+    border: 1px solid rgba(127, 127, 127, 0.25) !important;
+    border-radius: 6px !important;
+
+    opacity: 0.65;
+  }
+
+  .library-collapse-btn:hover {
+    opacity: 1;
+  }
+}
+
+// Kompakt nur auf schmalen Screens (Android/Handy), Desktop bleibt normal.
+@media (max-width: 599px) {
+  .video-list-head__btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+  }
+}
+
+// PLAYLIST-TOOLBAR (untere Zeile)
+// Bei Platzmangel scrollt die komplette Zeile horizontal (Android),
+// nur die Actions rechts (Delete + 3-Dots) bleiben fix.
+.playlist-toolbar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.playlist-toolbar__scroll {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+
+// Kinder nicht schrumpfen lassen – stattdessen scrollt die Zeile.
+.playlist-toolbar__scroll > * {
+  flex: 0 0 auto;
+}
+
+.playlist-toolbar__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-left: 4px;
 }
 
 .video-item-active .video-set-chip--done {
@@ -3217,6 +3336,11 @@ function repetitionWidth(value) {
 // SCROLLBAR – DESKTOP
 @media (min-width: 768px) {
   .video-list {
+    // Platz für den 10px-Scrollbalken, damit die Karten nicht darunter
+    // liegen. Auf Mobile (< 768px) ist der Balken ausgeblendet → kein
+    // rechtes Padding nötig.
+    padding-right: 8px;
+
     scrollbar-width: auto;
   }
 
@@ -3396,13 +3520,14 @@ function repetitionWidth(value) {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+
+  // Maximal ein Umbruch (2 Zeilen) und kompakt, damit die Zeile bei
+  // langen Titeln nicht unnötig hoch wird.
+  line-height: 1.2;
+  overflow-wrap: break-word;
 }
 
 @media (max-width: 767px) {
-  .video-drag {
-    display: none;
-  }
-
   .video-text {
     margin-left: 0 !important;
   }

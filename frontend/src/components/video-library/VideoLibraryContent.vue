@@ -20,7 +20,8 @@
       <q-btn
         color="primary"
         icon="add"
-        :label="$q.screen.lt.sm ? 'Video' : 'Add Video'"
+        :label="$q.screen.lt.sm ? undefined : 'Add Video'"
+        :aria-label="$q.screen.lt.sm ? 'Add Video' : undefined"
         @click="openAddDialog"
       />
 
@@ -29,7 +30,8 @@
         v-if="needsDirectoryPermission"
         color="accent"
         icon="folder_open"
-        :label="$q.screen.lt.sm ? 'Reconnect' : 'Reconnect Folder'"
+        :label="$q.screen.lt.sm ? undefined : 'Reconnect Folder'"
+        :aria-label="$q.screen.lt.sm ? 'Reconnect Folder' : undefined"
         @click="reconnectLocalFolder"
       >
         <q-tooltip>
@@ -41,7 +43,8 @@
       <q-btn
         color="secondary"
         icon="folder_open"
-        :label="$q.screen.lt.sm ? 'Folder' : 'Connect Folder'"
+        :label="$q.screen.lt.sm ? undefined : 'Connect Folder'"
+        :aria-label="$q.screen.lt.sm ? 'Connect Folder' : undefined"
         @click="connectLocalFolder"
         :disable="!supportsFileSystemAccess"
       >

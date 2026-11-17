@@ -152,8 +152,18 @@
             :key="request.friendshipId"
           >
             <q-item-section avatar>
-              <q-avatar color="primary" text-color="white">
-                {{ initialsFor(request.displayName) }}
+              <q-avatar
+                :color="request.avatar ? undefined : 'primary'"
+                :text-color="request.avatar ? undefined : 'white'"
+              >
+                <img
+                  v-if="request.avatar"
+                  :src="request.avatar"
+                  alt=""
+                  class="friends-panel__avatar-image"
+                />
+
+                <template v-else>{{ initialsFor(request.displayName) }}</template>
               </q-avatar>
             </q-item-section>
 
@@ -210,8 +220,18 @@
             :key="request.friendshipId"
           >
             <q-item-section avatar>
-              <q-avatar color="grey-6" text-color="white">
-                {{ initialsFor(request.displayName) }}
+              <q-avatar
+                :color="request.avatar ? undefined : 'grey-6'"
+                :text-color="request.avatar ? undefined : 'white'"
+              >
+                <img
+                  v-if="request.avatar"
+                  :src="request.avatar"
+                  alt=""
+                  class="friends-panel__avatar-image"
+                />
+
+                <template v-else>{{ initialsFor(request.displayName) }}</template>
               </q-avatar>
             </q-item-section>
 
@@ -279,8 +299,18 @@
             :key="friend.friendshipId"
           >
             <q-item-section avatar>
-              <q-avatar color="primary" text-color="white">
-                {{ initialsFor(friend.displayName) }}
+              <q-avatar
+                :color="friend.avatar ? undefined : 'primary'"
+                :text-color="friend.avatar ? undefined : 'white'"
+              >
+                <img
+                  v-if="friend.avatar"
+                  :src="friend.avatar"
+                  alt=""
+                  class="friends-panel__avatar-image"
+                />
+
+                <template v-else>{{ initialsFor(friend.displayName) }}</template>
               </q-avatar>
             </q-item-section>
 

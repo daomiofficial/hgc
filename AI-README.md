@@ -230,7 +230,7 @@ Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich 
 | `supabase` (`@/services/supabase`) | Supabase-Client | vorhanden, aktiv für Sync & Friends |
 | Sync-Services (`services/sync/`) | syncService (10 Bereiche, focus/only, Pending-Journal, Local-Changed-Guard), mergeService, autoSync (3 Netze + Realtime + Cross-Tab-Lock), realtimeSync (Signal mit store_key) | implementiert (V0.4–V0.6) |
 | `friendService` (`@/services/challenges/friendService`) | Supabase-RPCs für Profil/Freunde; kein direkter Tabellen-Write | implementiert (Phase 1) |
-| `share-service` | Share-Links; V0.1 lädt Workouts aus statischem JSON | später Backend über dieselbe Schnittstelle |
+| `shareService` (`@/services/share`) | Share-Links; aktuell statische Workout-JSONs, Zielkonzept in `README - Share.md` (Snapshots, `share_links`, Kind-Registry, OG, Link-Liste) | Legacy + geplant |
 
 ---
 
@@ -288,7 +288,7 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 - **View/Edit-Toggle & Status-Hinweis:** Das Icon zeigt die Aktion – View = Stift („Bearbeiten aktivieren“), Edit = Auge („Zur Ansicht wechseln“); gilt für Canvas-Toolbar und Detail-Panel. Im Edit liegt der State-Text als kleine Pille `position: absolute` auf dem SkillOrb (`pointer-events: none`, dunkle Füllung, glühender Rand, 8,5 px), im View `visibility: hidden`; mobil trennt `q-separator inset` Header und Scrollbereich.
 - **Bild verschieben & speichern (Edit):** 3-Punkte-Menü → „Bild verschieben“ macht das Bild greifbar (Draggen `imageFit.x/y` in %, 1:1 zum Zeiger auch bei Canvas-Zoom, Mausrad/Pinch `scale` 1–4). Neue Bubble „frei“ erlaubt Verschieben über den Bildrand hinaus (`imageFit.free`), default bleibt begrenzt; „✓“ speichert `imageFit={x,y,scale,free}`, „Bild zurücksetzen“ löscht es. Clipping bleibt `overflow: hidden`.
 - **`+`-Button:** nutzt als Primäraktion dieselbe Purple-Optik wie „Layout“ (`__icon-btn--accent`, `#7c3aed`/`#6d28d9`).
-- **Toolbar bei 360px:** 36px-Zusatzbutton + Select (`min-width: 140px`) im Edit-Modus überlaufgefährdet.
+- **Toolbar mobil (≤600px):** Ansicht einzeilig – kompakter Tree-Select + 32-px-Aktionen; Edit blendet eine zweite Zeile nur mit Auswahlmodus/+ /Layout ein. Trainings-Playlist liegt im 3-Punkte-Menü (Dialog), Einstellungen bleiben in der Toolbar; kein Überlauf bei 360/320 px. Eingeklappt bleibt nur die Chevron-Pille. Das 3-Punkte-Icon zeigt die Playlist-Anzahl als Badge.
 - **Emoji-Picker:** `components/general/EmojiPickerButton.vue` kapselt `vue3-emoji-picker` v2 als `q-menu`-Button (Suche, Kategorien, Skin Tones, deutsche i18n, Dark-Theme; Emoji-Daten lazy beim Öffnen). Props für Theme/Kategorien/Raster/Positionen/i18n, Events `select|open|close`, `defineExpose`. Im Detail-Panel eine Zeile: Icon-Input (1 Graphem), Picker, Bild-Menü (URL/Upload), Trash.
 - **Länderflaggen:** Windows' Segoe UI Emoji enthält keine Flaggen (zeigt „CN“ statt 🇨🇳). Deshalb hängt `assets/fonts/TwemojiFlags.woff2` (77 KB Subset, Twemoji/CC-BY-4.0, nur `U+1F1E6–1F1FF`) global im Body-Font-Stack; dank `unicode-range` lädt sie erst, wenn eine Flagge erscheint, alle anderen Emojis bleiben System-Font.
 - **Rich-Text – Architektur:** `RichTextInput.vue` (Quasar `q-editor`) und `RichTextView.vue` trennen Eingabe/Ausgabe. Gespeichert wird HTML; Altbestand als reiner Text wird in `utils/richText.js` lazy zu `<br>`-HTML normalisiert (kein Storage-Key-Wechsel), bestehende Entities (`&amp;` etc.) werden nicht doppelt escaped. `RichTextView` rendert nur DOMPurify-bereinigt (Allowlist, **kein `style`**); `RichTextInput` bereinigt nur Werte von außen, eigene Emits bleiben unangetastet.
@@ -354,7 +354,7 @@ Inline-Helper nicht ohne Grund in globale Utilities verschieben.
 
 ### 9.9 Layout, Header & App-Modus
 - **Header-Verhalten:** `headerMode` (Config-Store, **gerätespezifisch, nicht im Sync**): `normal` (immer sichtbar), `scroll` (Scrollen blendet nur aus, Reveal per Chevron/Pull), `auto` (von sich aus weg, keine Scroll-Logik, nur Chevron). Reveal-Buttons links vom Musik-Button, Settings bleibt rechts außen. `headerGradient` wählt ein Preset aus `data/headerGradients.js`; Header-Background als Inline-Style aus derselben Quelle wie die Swatches.
-- **SkillTree-Viewport:** Die Seite nutzt `:style-fn` von `q-page` und setzt `height = screen.height - header/footer offset` (kein `90vh` mehr). Dadurch füllt der Canvas exakt den sichtbaren Bereich; bei sichtbarem Header entsteht kein vertikaler Scrollbalken. `overflow: hidden` auf der Seite.
+- **SkillTree-Viewport:** `:style-fn` setzt `height = floor(screen.height - header/footer offset)`; `overflow: hidden` auf der Seite, auf dieser Route zusätzlich `html/body` (Klasse `skill-tree-page-no-scroll`) – kein 1-px-Scrollbalken bei Zoom/Skalierung. Audio-Player ist fixes Overlay (kein `q-footer`), reserviert keine Höhe, liegt über dem Canvas; nur die Karte fängt Klicks.
 - **Desktop-Reveal:** Zieh-Geste am oberen Rand; ausgewertet wird erst nach `scrollend` (kein Raten von Gestengrenzen beim Mausrad). Touch hat **bewusst keine** Geste — konkurriert mit Pull-to-Refresh, Momentum und Adressleiste.
 - **Manuelle Zugänge:** Header-Chevron-Up (ausblenden) · `WrapperHeader` rechts (Info + Chevron, auf Tool-Seiten 3-Dots-Menü) · SkillTree-Toolbar · WorldPeaceMap-Controls · RLG-Settings-Dialog.
 - **Komponenten:** `wrapper/WrapperHeader.vue` (Titel exakt zentriert, Side-Buttons absolut), `layout/HeaderRevealMenu.vue` (Header anzeigen + Vollbild + Werkzeug-Select), `layout/ToolSwitcherSelect.vue` (Quelle `data/lifestyleTools.js`). `LayoutQuickMenu.vue` ist **entfernt**.
@@ -523,7 +523,7 @@ Erledigt (Review 06.11.2026): Storage/Migration/Pakete/Routen/Pages/Services/Uti
 ### Prüfpunkte (offen)
 - [ ] **RLS auf `hgc_sync_docs`:** nur `user_id = auth.uid()` les-/schreibbar. Ohne RLS sind fremde Stände lesbar.
 - [ ] **XSS:** Markdown nur über `markdown-it` + `dompurify` rendern (Weltfriedens-Panel). Jeder neue Render-Pfad für datengetriebenes HTML ebenso.
-- [ ] **Share-Links** (später Backend): Zugriff serverseitig prüfen, nicht nur über eine schwer ratbare ID.
+- [ ] **Share-Links** (später Backend): serverseitige RLS/RPCs, unguessbare Slugs, Größenlimits – siehe `services/share/README - Share.md`.
 - [ ] **Dependencies:** `npm audit` vor Releases; Supabase/Quasar aktuell halten.
 
 ---
