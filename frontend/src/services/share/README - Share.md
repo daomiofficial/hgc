@@ -5,9 +5,11 @@ Challenges, Questlines und App-Einladungen. Links müssen außerhalb der App
 funktionieren (Signal, WhatsApp, E-Mail, Website, Profil) und lange gültig
 bleiben.
 
-**Status:** Konzept. Der bestehende `shareService.js` unterstützt aktuell nur
-statische Workout-JSONs (`public/share/<id>.json`). Dieses Dokument beschreibt
-die Ablösung durch ein generisches Modell.
+**Status:** Phase 1 umgesetzt (17.11.2026). Der Link-Erstellen-Flow,
+`share_payloads`/`share_links`, Gast-Links (30 Tage), die generische
+Vorschau-/Import-Seite und „Meine Links“ stehen. Legacy-Workout-JSONs
+(`public/share/<id>.json`) bleiben als Fallback lesbar. Das Dokument
+beschreibt weiterhin Zielbild und spätere Phasen.
 
 ---
 
@@ -16,15 +18,32 @@ die Ablösung durch ein generisches Modell.
 - **Snapshot statt Referenz.** Beim Teilen wird der Inhalt als normalisierter
   JSON-Snapshot gespeichert. Das Original darf sich ändern oder gelöscht werden,
   der Link bleibt gültig.
-- **Unlisted als Default.** Jeder mit Link kann zugreifen, aber nichts wird
-  indexiert. `public` (optional indexierbar) und `private` (später) sind
-  explizite Optionen.
-- **Kein Ablaufdatum als Default.** `expires_at` ist optional; Links bleiben
-  dauerhaft, bis sie widerrufen oder gelöscht werden.
+- **Phase 1 nur `unlisted`.** `public`, `indexable`, `private` und
+  verschlüsselte Shares sind vorgemerkt, aber nicht Teil der ersten Version.
+- **Eingeloggte Shares: dauerhaft.** `expires_at = null`, Owner, serverseitige
+  Link-Liste und Widerruf.
+- **Gast-Shares ohne Login: 30 Tage.** `expires_at = now() + 30 days`, ein
+  lokal gespeicherter Manage-Token erlaubt dem Ersteller den Widerruf, und ein
+  täglicher Cleanup löscht abgelaufene Links. Im Share-Dialog steht ein klarer
+  Hinweis auf die 30-Tage-Grenze.
+- **Account-Löschung löscht Share-Links.** Vorher Warnung mit Link-Liste; keine
+  verwaisten Dauerlinks.
 - **Widerruf ist Soft-Delete.** `revoked_at` setzen; der Link liefert öffentlich
   404/410, bleibt aber in der eigenen Link-Liste sichtbar.
 - **Unguessbare Slugs.** 12–16 Zeichen Base62, keine fortlaufenden IDs.
-- **Eine generische Share-Seite** (`/share/:slug`) plus Kind-Registry.
+- **Payload-Limit 256 KB, hart.** Überschreitung wird blockiert und im Frontend
+  mit einer klaren Meldung angezeigt; keine stille Kürzung.
+- **Dedupe von Anfang an.** `share_payloads` per Hash; mehrere Links teilen
+  denselben Payload.
+- **Phase 1: Workout + Skilltree.** Skilltree als ganzer Tree **ohne**
+  Sub-Trees, ohne Mastery/Fortschritt und ohne persönliche Notizen; Import als
+  Kopie mit neuen IDs.
+- **Challenge-Invites sind Phase 2.** Erst die grundsätzliche Share-Logik.
+- **OG:** Preset-Text zuerst, dynamische Karten später.
+- **Logging:** separater, serviceübergreifender `appLogger`/`app_logs`;
+  erste Integration im Share-Service.
+- **Eine generische Share-Seite** (`/share/:slug`, Alias `/s/:slug`) plus
+  Kind-Registry.
 - **Einladungen sind ein Sonderfall.** Token + Join-Flow, kein Content-Import.
 - **OG-Vorschauen serverseitig.** Die SPA allein liefert nur eine generische
   Karte; Messenger lesen kein JavaScript.
@@ -46,15 +65,31 @@ die Ablösung durch ein generisches Modell.
 
 ## 3. Datenmodell
 
+### Tabelle `public.share_payloads` (Dedupe)
+
+```sql
+create table public.share_payloads (
+  id uuid primary key default gen_random_uuid(),
+  hash text not null unique,
+  payload jsonb not null,
+  byte_size int not null,
+  created_at timestamptz not null default now(),
+  check (octet_length(payload::text) <= 262144)
+);
+```
+
 ### Tabelle `public.share_links`
 
 ```sql
 create table public.share_links (
   id uuid primary key default gen_random_uuid(),
   slug text not null unique,
-  owner_id uuid references auth.users(id) on delete set null,
+  owner_id uuid references auth.users(id) on delete cascade,
+  guest boolean not null default false,
+  manage_token_hash text,
+  payload_id uuid not null references public.share_payloads(id)
+    on delete restrict,
   kind text not null,
-  payload jsonb not null,
   payload_version int not null default 1,
   title text not null,
   description text,
@@ -73,17 +108,26 @@ create table public.share_links (
 Regeln:
 
 - `slug`: serverseitig erzeugt, zufällig, eindeutig. Bei Kollision neu ziehen.
-- `payload`: normalisierter Snapshot; Größenlimit z. B. 256 KB
-  (`octet_length(payload::text) <= 262144`).
+- `payload_id`: verweist auf den deduplizierten Snapshot; derselbe Inhalt wird
+  nur einmal gespeichert.
+- `payload`: normalisierter Snapshot; Größenlimit **256 KB hart**
+  (`octet_length(payload::text) <= 262144`). Überschreitung wird abgelehnt.
+- `guest`: `true` für Shares ohne Login. Dann ist `owner_id = null`,
+  `expires_at = now() + 30 days` und `manage_token_hash` gesetzt.
+- `manage_token_hash`: SHA-256 des einmalig ausgegebenen Manage-Tokens; der
+  Roh-Token liegt nur lokal beim Ersteller.
 - `title`: max. 120 Zeichen; `description`: max. 500.
 - `payload_version`: pro Kind, für Importer-Kompatibilität.
-- `visibility`: `unlisted` (Default), `public`, `private` (später).
+- `visibility`: Phase 1 immer `unlisted`; `public`/`private` später.
 - `indexable`: nur bei `public` sinnvoll; Default `false`.
-- `expires_at`: `null` = unbegrenzt.
+- `expires_at`: `null` bei eingeloggten Shares (dauerhaft); bei Gästen
+  `now() + 30 days`.
 - `revoked_at`: Soft-Delete; öffentliche Abfrage liefert 410.
-- `owner_id`: `on delete set null`, damit Website-/Profil-Links nicht
-  automatisch mit dem Konto verschwinden. Alternativ bewusst `cascade` –
-  Produktentscheidung.
+- `owner_id`: `on delete cascade` – beim Löschen des Kontos werden die Links
+  mitgelöscht (Entscheidung: Nutzerkontrolle/Privacy). Vorher gibt es eine
+  Warnung mit Link-Liste.
+- `share_payloads`: Cleanup löscht Payloads, wenn kein aktiver Link mehr
+  darauf verweist.
 
 ### Indizes
 
@@ -94,6 +138,9 @@ create index share_links_owner_idx
 create index share_links_active_idx
   on public.share_links (revoked_at, expires_at)
   where revoked_at is null;
+
+create index share_links_payload_idx
+  on public.share_links (payload_id);
 ```
 
 ---
@@ -105,12 +152,14 @@ aus dem Client.
 
 | RPC | Zweck |
 |---|---|
-| `create_share_link(p_kind, p_payload, p_title, p_description, p_visibility, p_expires_at)` | Slug erzeugen, validieren, speichern; gibt `{slug, url, ...}` zurück |
-| `get_shared_link(p_slug)` | Öffentliche, sanitisierte Vorschau; prüft `revoked_at`/`expires_at` |
-| `revoke_share_link(p_slug)` | Nur Owner; setzt `revoked_at` |
+| `create_share_link(p_kind, p_payload, p_title, p_description)` | Eingeloggter Share: Payload hashen/deduplizieren, Slug erzeugen, dauerhaft speichern; gibt `{slug, url, ...}` zurück |
+| `create_guest_share_link(p_kind, p_payload, p_title, p_description)` | Gast-Share ohne Login: 30 Tage, Manage-Token, rate-limited; gibt `{slug, manageToken, expiresAt}` zurück |
+| `get_shared_link(p_slug)` | Öffentliche, sanitisierte Vorschau; prüft `revoked_at`/`expires_at`; liest den Payload über `payload_id` |
+| `revoke_share_link(p_slug, p_manage_token)` | Owner oder gültiger Manage-Token; setzt `revoked_at` |
 | `delete_share_link(p_slug)` | Nur Owner; endgültiges Löschen |
-| `list_my_share_links(p_status, p_limit, p_offset)` | Eigene Links inkl. Archiv |
+| `list_my_share_links(p_status, p_limit, p_offset)` | Eigene (eingeloggte) Links inkl. Archiv |
 | `track_share_import(p_slug)` | Import-Zähler erhöhen; rate-limited |
+| `cleanup_expired_share_links()` | Löscht abgelaufene Gast-Links und ungenutzte Payloads |
 
 Fehlercodes (Client mappt auf deutsche Texte):
 
@@ -125,11 +174,18 @@ Fehlercodes (Client mappt auf deutsche Texte):
 
 ### RLS
 
-- Select: Owner sieht alle eigenen Zeilen; `public`/`unlisted` aktive Zeilen
-  sind für `anon`/`authenticated` lesbar. `private` später über Allowlist.
+- Select: Owner sieht alle eigenen Zeilen; `unlisted` aktive Zeilen sind für
+  `anon`/`authenticated` lesbar. `public`/`private` sind später.
 - Insert/Update/Delete: nur über RPCs; Owner-Prüfung serverseitig.
 - Öffentliche Vorschau über `get_shared_link` (security definer), nicht über
   direkte Tabellenabfragen.
+- `create_guest_share_link` ist für `anon` freigegeben. Deshalb: Rate Limit und
+  optional Captcha/Turnstile; ohne Schutz ist der Endpunkt ein Spam-Ziel.
+- Gast-Links haben keinen Owner. Widerruf nur über den lokal gespeicherten
+  Manage-Token. Nach 30 Tagen entfernt der Cleanup den Link.
+- `cleanup_expired_share_links()` täglich per pg_cron oder Supabase Scheduled
+  Function ausführen. Löscht abgelaufene Gast-Links und danach Payloads ohne
+  aktive Referenz.
 
 ---
 
@@ -138,14 +194,23 @@ Fehlercodes (Client mappt auf deutsche Texte):
 `frontend/src/services/share/shareService.js` (Zielstruktur):
 
 ```js
-createShareLink(input)        // kind, payload, title, description, visibility, expiresAt
+createShareLink(input)        // eingeloggt, dauerhaft
+createGuestShareLink(input)   // ohne Login, 30 Tage, liefert manageToken
 getShareLink(slug)            // Vorschau + payload
-revokeShareLink(slug)
+revokeShareLink(slug, token?) // Owner oder Gast-Manage-Token
 deleteShareLink(slug)
-listMyShareLinks(options)
+listMyShareLinks(options)     // nur eingeloggt, serverseitig
 trackShareImport(slug)
-buildShareUrl(slug)           // stabile Domain + /s/<slug>
+buildShareUrl(slug)           // PUBLIC_SHARE_BASE_URL || window.location.origin
 shareLink({ title, url })     // navigator.share, Fallback Clipboard
+```
+
+Gast-Links werden zusätzlich **lokal** verwaltet:
+
+```js
+saveGuestShare({ slug, manageToken, title, kind, expiresAt })
+listGuestShares()
+removeGuestShare(slug)
 ```
 
 Der bestehende `getSharedWorkout(id)` bleibt als **Legacy-Fallback** für alte
@@ -190,17 +255,37 @@ Jeder Kind-Eintrag bringt mit:
 - `requiresAuth`: nur nötig für Join/soziale Aktionen.
 - `payloadVersion`: Importer unterstützt ältere Versionen.
 
+**Phase 1 implementiert nur `skilltree` und `workout`.**
+Die übrigen Einträge sind Zielbild und kommen später.
+
+### Phase-1-Sanitize
+
+**Skilltree:**
+- kompletten Tree übernehmen
+- `composition` / `subtree`-Referenzen **entfernen**; beim Teilen Hinweis
+  „Sub-Trees werden nicht mitgeteilt“
+- Mastery, Fortschritt, `state`, `personalNote` entfernen bzw. auf neutrale
+  Defaults setzen
+- import als **neuer Tree** mit neuen Tree-/Node-/Edge-IDs
+- Bilder: Data-URLs zählen ins 256-KB-Limit; bei Überschreitung blockieren
+
+**Workout:**
+- Titel, Beschreibung, Playlist-Reihenfolge, Sets/Reps/Trainingstyp,
+  Video-Referenzen
+- **ohne** Historie, Checks, Statistiken
+- Import als neue Vorlage mit neuen IDs
+
 ### Kind-Übersicht
 
 | Kind | Vorschau | Aktionen | Besonderheit |
 |---|---|---|---|
-| `skilltree` | Titel, Node-Zahl | Ansehen, Import als Kopie | Bilder/Data-URLs beachten |
-| `workout` | Playlist, Dauer | Im Builder öffnen (= Import) | Video-Referenzen, keine Dateien |
-| `skill` | Skill-Details | In Tree einfügen | Ziel-Tree wählen |
-| `video` | Metadaten | In Library, Quelle öffnen | lokale Dateien nicht mitliefern |
-| `challenge` | Definition | Beitreten oder Kopie anlegen | Live vs. Snapshot |
-| `questline` | Questline | Import als Kopie | wie Skilltree |
-| `invitation` | Einlader, Ziel | Annehmen | Login/Signup, Token |
+| `skilltree` | Titel, Node-Zahl | Ansehen, Import als Kopie | **Phase 1**; ohne Sub-Trees/Fortschritt/Notizen |
+| `workout` | Playlist, Dauer | Im Builder öffnen (= Import) | **Phase 1**; Video-Referenzen, keine Dateien |
+| `skill` | Skill-Details | In Tree einfügen | später; Ziel-Tree wählen |
+| `video` | Metadaten | In Library, Quelle öffnen | später; lokale Dateien nicht mitliefern |
+| `challenge` | Definition | Beitreten oder Kopie anlegen | Phase 2; Live-Invite separat |
+| `questline` | Questline | Import als Kopie | später |
+| `invitation` | Einlader, Ziel | Annehmen | später; Login/Signup, Token |
 
 ---
 
@@ -208,12 +293,14 @@ Jeder Kind-Eintrag bringt mit:
 
 | Route | Zweck |
 |---|---|
-| `/s/:slug` | Kurzlink; serverseitige OG-Antwort, danach SPA |
-| `/share/:slug` | SPA-Share-Seite: Vorschau + Aktionen |
-| `/embed/:slug` | Kompakte Karte für Website/Profil |
-| `/join/:token` | Einladung annehmen |
+| `/share/:slug` | Kanonische SPA-Share-Seite: Vorschau + Aktionen |
+| `/s/:slug` | Kurz-Alias; später serverseitige OG-Antwort, danach SPA |
+| `/embed/:slug` | Kompakte Karte für Website/Profil (später) |
+| `/join/:token` | Einladung annehmen (später) |
 
-- Stabile Domain verwenden (z. B. `hgc.app`), nicht Deployment-/Preview-URLs.
+- **Default ist `/share/:slug`.** `/s/:slug` ist ein Alias auf dieselbe Seite.
+- Basis-URL: `PUBLIC_SHARE_BASE_URL`, Fallback `window.location.origin`.
+  Keine `*.pages.dev`- oder Preview-URLs für dauerhafte Links verwenden.
 - Alte `/share/:id`-Workout-Links bleiben als Legacy-Fallback funktionsfähig.
 
 ---
@@ -223,24 +310,35 @@ Jeder Kind-Eintrag bringt mit:
 ### Erstellen
 
 1. Modul ruft `shareContent(kind, payload, meta)` auf.
-2. Registry: `sanitize` + `validate` + Größencheck.
-3. `createShareLink` → Slug + URL.
-4. Share-Dialog: Link kopieren, `navigator.share`, QR.
-5. Share erscheint in „Meine Links“.
+2. Registry: `sanitize` + `validate` + Größencheck (256 KB hart).
+3. **Eingeloggt:** `createShareLink` → dauerhafter Link, Owner, Liste.
+4. **Gast:** `createGuestShareLink` → Link mit 30 Tagen Laufzeit und
+   Manage-Token. Im Dialog steht der Hinweis:
+   „Gast-Link: läuft am <Datum> ab. Für dauerhafte Links bitte anmelden.“
+5. Share-Dialog: Link kopieren, `navigator.share`, Preset-Text
+   (z. B. „🏋️ HGC Workout: <Titel> – <URL>“).
+6. Gast-Link lokal speichern (`slug`, `manageToken`, `expiresAt`), damit er in
+   „Meine Links“ auftaucht und widerrufen werden kann.
+7. Eingeloggte Shares serverseitig in „Meine Links“.
 
 ### Öffnen
 
-1. Messenger-Crawler ruft `/s/:slug` → OG-HTML.
+1. Messenger-Crawler ruft `/s/:slug` → OG-HTML (später).
 2. Nutzer klickt → `/share/:slug` (SPA).
 3. `getShareLink(slug)` → Vorschau.
 4. Aktionen aus der Registry.
 5. Import → neue IDs → Store → Erfolg + `trackShareImport`.
+6. Bei Gast-Links: Ablaufdatum in der Vorschau anzeigen.
 
 ### Widerrufen / Ablauf
 
 - `revoked_at` oder `expires_at` gesetzt → öffentliche Abfrage 410.
-- Link-Liste zeigt Status „widerrufen/abgelaufen“ im Archiv.
+- Eingeloggte Links: serverseitige Liste/Archiv.
+- Gast-Links: lokal über Manage-Token widerrufen; nach 30 Tagen entfernt der
+  Cleanup den Link.
 - OG-Endpoint liefert ebenfalls 404/410 (kein altes Vorschau-Chaos).
+- `cleanup_expired_share_links()` täglich ausführen; danach ungenutzte
+  `share_payloads` löschen.
 
 ---
 
@@ -294,13 +392,18 @@ Spalten:
 
 Regeln:
 
-- Nur Owner sieht eigene Links (RLS).
+- Eingeloggte Links: serverseitige Liste, nur Owner sieht sie (RLS).
+- Gast-Links: lokale Liste auf dem Gerät, inkl. Manage-Token und Ablaufdatum.
+  Nach 30 Tagen entfernt der Server sie; lokal werden sie als abgelaufen
+  markiert/entfernt.
 - Standard: **Widerrufen** (soft), **Löschen** nur mit Warnung.
 - Warnung, wenn der Link laut Metadaten in Profil/Website eingebettet ist.
-- Einladungen zeigen „offen / angenommen / abgelaufen“.
+- Einladungen zeigen „offen / angenommen / abgelaufen“ (Phase 2).
 - Keine personenbezogene Auswertung; nur aggregierte Zähler.
-- Bei Account-Löschung: `owner_id → null` (Link bleibt) oder optional
-  „alle meine Links löschen“.
+- Bei Account-Löschung werden die Links **gelöscht** (`owner_id` cascade).
+  Vorher: Warnung + Liste der betroffenen Links.
+- Phase 1 minimal: aktive Links, Öffnen, Kopieren, Widerrufen. Archiv, Filter,
+  QR und Import-Zähler können später kommen.
 
 ---
 
@@ -309,7 +412,8 @@ Regeln:
 - Zufällige, nicht erratbare Slugs.
 - RLS + `security definer`-RPCs; Owner-Prüfung serverseitig.
 - Rate Limits für Erstellen und Import.
-- Größenlimit pro Payload; große Assets in Supabase Storage.
+- **256-KB-Limit, bei Überschreitung blockieren**; im Frontend eine klare
+  Meldung anzeigen. Storage für große Assets ist ein späterer Schritt.
 - **Sanitize pro Kind:** keine E-Mails, Chat-Keys, privaten Notizen,
   Geräte-IDs oder lokalen Pfade.
 - Default `unlisted`, `indexable = false`; nur bewusst öffentlich.
@@ -330,64 +434,135 @@ Regeln:
 
 ---
 
-## 13. Umsetzungsphasen
+## 13. Logging (separater Service)
 
-**Phase 1 — Fundament**
-- `share_links` + RPCs + RLS + Slug-Generator
-- `shareService` (generisch)
+Der Share-Service ist der **erste Nutzer** eines allgemeinen Loggers, nicht
+sein Eigentümer. Ziel: Fehler und wichtige Ereignisse aus allen Services
+zentral nachvollziehbar machen, ohne den Nutzer nach DevTools zu fragen.
+
+Tabelle `public.app_logs` (Skizze):
+
+```sql
+create table public.app_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
+  source text not null,        -- share | sync | chat | skilltree | ...
+  level text not null,         -- error | warn | info
+  event text not null,         -- share_payload_too_large, share_import_failed, ...
+  context jsonb,
+  created_at timestamptz not null default now()
+);
+```
+
+Regeln:
+
+- Client-Service `services/logging/appLogger.js`:
+  `logError(event, context)`, `logWarn(...)`, `logEvent(...)`.
+- RLS: Nutzer schreibt eigene Logs, Admin liest; kein öffentlicher Zugriff.
+- Keine Secrets, keine Nachrichteninhalte, keine E-Mails, keine Tokens.
+- Retention 30–90 Tage; Rate Limit gegen Log-Spam.
+- `info` sparsam; Standardfehler und wichtige Produkt-Events.
+- Phase 1 loggt Share-Fehler:
+  - `share_payload_too_large`
+  - `share_create_failed`
+  - `share_import_failed`
+  - `share_revoke_failed`
+- Später können Sync, Chat, Skilltree usw. denselben Logger nutzen.
+- Serverseitige Fehler (RPC, Edge Function) getrennt loggen.
+
+---
+
+## 14. Umsetzungsphasen
+
+**Phase 1 — Fundament** ✅ 17.11.2026
+- `share_payloads` (Dedupe) + `share_links` + RPCs + RLS + Slug-Generator
+- Eingeloggte Shares (dauerhaft) + Gast-Shares (30 Tage, Manage-Token)
+- `shareService` (generisch) + Gast-Link-Speicher lokal
 - `shareKinds`-Registry
-- `ShareDialog` / `ShareButton` (Copy, Native Share, QR)
-- Generische `/share/:slug`-Seite + Legacy-Fallback
+- `ShareDialog` / `ShareButton` (Copy, Native Share, Preset-Text)
+- Generische `/share/:slug`-Seite + `/s/:slug`-Alias + Legacy-Fallback
 - Workout + Skilltree als erste Kind-Importer
-- „Meine Links“ (Liste, Kopieren, Widerrufen)
+- „Meine Links“: aktive Links, Kopieren, Widerrufen
+- Minimaler `appLogger` für Share-Fehler
 
-**Phase 2 — Vorschauen & Profile**
-- Cloudflare Function `/s/:slug` mit OG-Tags
+**Phase 2 — Vorschauen, Verwaltung, Challenges**
+- Cloudflare Function `/s/:slug` mit dynamischen OG-Tags
 - `/embed/:slug` für Website/Profil
-- Share-Verwaltung erweitern (Archiv, Einladungen, Zähler)
+- Share-Verwaltung erweitern (Archiv, Filter, QR, Zähler)
+- Challenge-Invites (`challenge_invites`, Kapazität, „voll“-Status)
+- Gast-/Anonymous-Auth für Challenge-Beitritt
 
 **Phase 3 — Rest**
-- Skill, Video, Challenge, Questline
-- Einladungen `/join/:token`
+- Skill, Video, Questline, Einladungen
 - Private/verschlüsselte Shares
 - OG-Bildgenerierung
+- Storage für große Skilltree-Bilder
 
 ---
 
-## 14. Offene Entscheidungen
+## 15. Offene Entscheidungen
 
-- [ ] `public`-Profile/Indexierung: standardmäßig aus?
-- [ ] Account-Löschung: Links behalten (`owner_id null`) oder löschen?
-- [ ] Challenge: Live-Beitritt oder Definition-als-Kopie (oder beides)?
-- [ ] Payload-Limit: 256 KB ausreichend? Bilder in Storage?
-- [ ] OG dynamisch ab Phase 1 oder erst Phase 2?
-- [ ] Private/verschlüsselte Shares jetzt oder später?
-- [ ] Kurzdomain / finaler Link-Host.
+**Entschieden:**
+- Phase 1 nur `unlisted`
+- `public`/`indexable`/`private`/verschlüsselt später
+- Gast-Shares: 30 Tage + Manage-Token + Cleanup
+- Eingeloggte Shares: dauerhaft
+- Account-Löschung löscht Links
+- Workout + Skilltree; ganzer Tree ohne Sub-Trees, ohne Fortschritt/Notizen
+- 256-KB-Limit, bei Überschreitung blockieren und im Frontend melden
+- Dedupe von Anfang an
+- Challenge-Invites Phase 2
+- Preset-Text zuerst, dynamische OG-Karten später
+- `/share/` kanonisch, `/s/` Alias
+- Separater Logging-Service, erste Nutzung im Share-Service
+
+**Noch offen:**
+- [ ] Finaler Link-Host / `PUBLIC_SHARE_BASE_URL` für Produktion
+- [ ] Attribution „Geteilt von …“ standardmäßig an/aus
+- [ ] Guest-Rate-Limit/Captcha (Turnstile) konkret
+- [ ] `app_logs`-Retention und Admin-UI
+- [ ] Skilltree-Bilder: bei häufigem 256-KB-Block Storage/höheres Limit nachziehen
+- [ ] QR-Code in Phase 1 oder später
+- [ ] Zeitpunkt für öffentliche Profile/`public`-Shares
 
 ---
 
-## 15. Dateien (Zielbild)
+## 16. Dateien (Umsetzung)
 
 ```text
 frontend/src/services/share/
 ├── README - Share.md        ← dieses Konzept
-├── shareService.js          ← API + Legacy-Workout
-└── shareApi.js              ← Supabase-RPC-Wrapper
+├── shareService.js          ← fachliche API + Gast-Speicher + Legacy-Workout
+└── shareApi.js              ← Supabase-RPC-Wrapper + ShareError
+
+frontend/src/services/logging/
+└── appLogger.js             ← serviceübergreifender Logger (erster Nutzer: Share)
+
+frontend/src/services/skilltree/
+└── skilltreeShare.js        ← Snapshot/Import (neue IDs, ohne Sub-Trees/Fortschritt)
+
+frontend/src/services/workout/
+└── workoutShare.js          ← Snapshot/Import (neue Vorlage, ohne Historie)
 
 frontend/src/data/share/
-└── shareKinds.js            ← Kind-Registry
+└── shareKinds.js            ← Kind-Registry + Sanitize + 256-KB-Konstante
+
+frontend/src/components/share/
+└── ShareDialog.vue          ← Vorschau, Gast-Hinweis, Kopieren/Teilen
 
 frontend/src/pages/
-└── SharePage.vue            ← generische Vorschau/Import-Seite
+├── SharePage.vue            ← generische Vorschau/Import-Seite (+ Legacy)
+└── ShareLinksPage.vue       ← „Meine Links“ (Account + lokal)
 
 supabase/migrations/
-└── YYYYMMDD_share_links.sql ← Tabelle, RPCs, RLS
+└── 20261117_share_links.sql ← Tabellen, RPCs, RLS, app_logs, Cleanup
 ```
 
 ---
 
-## 16. Referenzen im Code
+## 17. Referenzen im Code
 
-- `shareService.js` verweist im Header auf dieses Dokument.
-- `SharePage.vue` verweist im Header auf dieses Dokument.
-- `AI-README.md` verweist in §7 auf dieses Konzept.
+- `shareService.js` und `shareApi.js` verweisen im Header auf dieses Dokument.
+- `SharePage.vue`, `ShareDialog.vue` und `ShareLinksPage.vue` verweisen darauf.
+- `AI-README.md` verweist in §7 und §16 auf dieses Konzept.
+- Route: `/share/:slug` (Alias `/s/:slug`), Verwaltung `/shares`.

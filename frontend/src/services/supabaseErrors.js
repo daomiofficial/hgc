@@ -165,6 +165,47 @@ export function toFriendlyMessage(error) {
     return 'Diese Challenge-Konfiguration ist ungültig.'
   }
 
+  // Share (Phase 1)
+  if (message.includes('share_payload_too_large')) {
+    return 'Dieser Inhalt ist zu groß für einen Share-Link (max. 256 KB).'
+  }
+
+  if (message.includes('share_guest_rate_limited')) {
+    return 'Zu viele Gast-Links in kurzer Zeit. Bitte später erneut versuchen oder anmelden.'
+  }
+
+  if (message.includes('share_expired')) {
+    return 'Dieser Link ist abgelaufen.'
+  }
+
+  if (message.includes('share_revoked')) {
+    return 'Dieser Link wurde widerrufen.'
+  }
+
+  if (message.includes('share_not_found')) {
+    return 'Dieser Link existiert nicht (mehr).'
+  }
+
+  if (message.includes('share_forbidden')) {
+    return 'Du darfst diesen Link nicht ändern.'
+  }
+
+  if (message.includes('share_title_invalid')) {
+    return 'Der Titel muss 1 bis 120 Zeichen lang sein.'
+  }
+
+  if (message.includes('share_kind_invalid')) {
+    return 'Dieser Inhaltstyp kann nicht geteilt werden.'
+  }
+
+  if (message.includes('share_payload_invalid')) {
+    return 'Der Inhalt konnte nicht als Link gespeichert werden.'
+  }
+
+  if (message.includes('share_slug_failed')) {
+    return 'Der Link konnte nicht erzeugt werden. Bitte erneut versuchen.'
+  }
+
   if (/could not find the function|function .* does not exist/i.test(message)) {
     return 'Die Server-Funktionen sind noch nicht eingerichtet.'
   }

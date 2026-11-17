@@ -33,7 +33,7 @@
     <!-- SECTION: note -->
     <q-card-section class="q-pt-none">
       <div class="scroll">
-        <div v-if="noteData.note" v-html="noteData.note"/>
+        <RichTextView v-if="noteData.note" :model-value="noteData.note" />
 
         <div v-else>
           {{ $t('module.note.userhelp') }}
@@ -90,6 +90,7 @@ import {getNewNote} from "@/data/RLG/dataService";
 import {copyObject} from "@/data/RLG/dataUtils";
 
 import InputDialogWithoutKeydown from "@/components/general/InputDialogWithoutKeydown.vue";
+import RichTextView from "@/components/general/RichTextView.vue";
 import {contentMaxWidth} from "@/utils/layoutUtils";
 
 // region PROPS

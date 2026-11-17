@@ -323,6 +323,18 @@
                     <q-tooltip>Aktuellen Skilltree als JSON speichern</q-tooltip>
                   </q-btn>
 
+                  <q-btn
+                    flat
+                    dense
+                    no-caps
+                    icon="mdi-share-variant"
+                    label="Teilen"
+                    class="skill-tree-menu__io-btn toolbar-btn"
+                    @click="openShareDialog"
+                  >
+                    <q-tooltip>Link zum aktuellen Skilltree erstellen</q-tooltip>
+                  </q-btn>
+
                   <input
                     ref="skillTreeFileInput"
                     type="file"
@@ -4022,6 +4034,14 @@
       </div>
     </ConfirmDialog>
 
+    <!-- SHARE DIALOG -->
+    <ShareDialog
+      v-model="shareDialogVisible"
+      kind="skilltree"
+      :payload="sharePayload"
+      :title="shareTitle"
+    />
+
   </div>
 </template>
 
@@ -4044,6 +4064,7 @@ import SkillSubtreeFrame from '@/components/skilltree/SkillSubtreeFrame.vue'
 import SkillEdge from '@/components/skilltree/SkillEdge.vue'
 import SkillContentSettings from '@/components/skilltree/SkillContentSettings.vue'
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
+import ShareDialog from '@/components/share/ShareDialog.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import VideoThumbnail from '@/components/VideoThumbnail.vue'
 import {VueDraggable} from 'vue-draggable-plus'
@@ -4064,6 +4085,7 @@ import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics';
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder';
+import {createSkilltreeSharePayload} from '@/services/skilltree/skilltreeShare';
 import {
   applyKnowledgeRewards,
   applyWorkoutRewards
@@ -4073,6 +4095,7 @@ import {extractYouTubeId} from '@/utils/youtube'
 import {getVideoKey} from '@/utils/videoIdentity'
 import {readImageFileAsDataUrl} from '@/utils/imageUtils'
 import {getLocalDateKey} from '@/utils/dateUtils'
+import {sanitizeRichText} from '@/utils/richText'
 import {
   createDefaultSkillProgress,
   getLevelLabels,
@@ -4299,6 +4322,9 @@ function isCustomSkillTree(id) {
 const showLayoutConfirm = ref(false)
 const pendingLayoutMode = ref('compact')
 const showExportDialog = ref(false)
+const shareDialogVisible = ref(false)
+const sharePayload = ref(null)
+const shareTitle = ref('')
 const exportOptions = ref({
   personalNotes: false,
   mastery: true,
@@ -8555,6 +8581,44 @@ function exportActiveSkillTree(options = {}) {
   return true
 }
 
+/**
+ * Öffnet den Share-Dialog mit dem aktuell sichtbaren Stand.
+ * Sub-Trees (`composition`) und Fortschritt werden bewusst nicht
+ * mitgegeben; die Registry sanitisiert zusätzlich.
+ */
+function openShareDialog() {
+  const id = activeSkillTreeId.value
+  const meta = allSkillTrees.value[id]
+  const stored = skillTreeStore.getSkillTree(id)
+
+  const treeState = loadedTreeId.value === id
+    ? {
+      version: stored?.version ?? meta?.version ?? 1,
+      nodes: nodes.value,
+      edges: edges.value
+    }
+    : stored
+
+  if (!id || !meta || !treeState) {
+    Notify.create({
+      type: 'warning',
+      message: 'Für diesen Skilltree ist noch kein Stand vorhanden.'
+    })
+
+    return
+  }
+
+  sharePayload.value = createSkilltreeSharePayload({
+    title: meta.title,
+    version: treeState.version,
+    nodes: treeState.nodes,
+    edges: treeState.edges
+  })
+  shareTitle.value = meta.title
+  shareDialogVisible.value = true
+  showTreeMenu.value = false
+}
+
 function openExportDialog() {
   exportOptions.value = {
     personalNotes: false,
@@ -11000,7 +11064,7 @@ function hasRichTextContent(value) {
   }
 
   const container = document.createElement('div')
-  container.innerHTML = html
+  container.innerHTML = sanitizeRichText(html)
 
   return (
     container.textContent.trim().length > 0 ||

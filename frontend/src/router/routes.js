@@ -18,9 +18,15 @@ const routes = [
       { path: 'profile', alias: 'character', component: () => import('@/pages/CharacterProfilePage.vue') },
       { path: 'world-peace-map', alias: 'wpm', component: () => import('@/pages/WorldPeaceMapPage.vue') },
       // MISC
-      { path: 'share/:id', component: () => import('@/pages/SharePage.vue') },
+      {
+        path: 'share/:slug',
+        alias: 's/:slug',
+        component: () => import('@/pages/SharePage.vue')
+      },
+      { path: 'shares', component: () => import('@/pages/ShareLinksPage.vue') },
       // INFO PAGES
       { path: 'introduction', alias: 'about', component: () => import('@/pages/AboutUsPage.vue') },
+      { path: 'credits', component: () => import('@/pages/CreditsPage.vue') },
       // TODO: /knowledge/ get's 403 error on page reload
       { path: 'knowledge', component: () => import('@/pages/knowledge/KnowledgeHomePage.vue') },
       { path: 'knowledge/breathwork', component: () => import('@/pages/knowledge/articles/BreathworkIntro.vue') },

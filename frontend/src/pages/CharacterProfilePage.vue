@@ -124,6 +124,18 @@
           >
             <q-tooltip>Freunde</q-tooltip>
           </q-btn>
+
+          <q-btn
+            class="profile-hero__action toolbar-btn"
+            flat
+            round
+            dense
+            icon="mdi-link-variant"
+            aria-label="Meine Links öffnen"
+            to="/shares"
+          >
+            <q-tooltip>Meine Links</q-tooltip>
+          </q-btn>
         </div>
       </div>
 

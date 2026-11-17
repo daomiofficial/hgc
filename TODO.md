@@ -200,6 +200,14 @@ notifications (timer module)
 **Konto-Bereich (Konzept 04.11.2026, nicht umgesetzt)**
 - [ ] Eigene Settings-Sektion „Konto": E-Mail-, Passwort- und Anzeigename ändern + Freundesliste; Cloud-Sync behält nur Sync-Themen.
 
+**Security (17.11.2026)**
+- [X] `SECURITY.md` als zentrale Strategie + Review-Log angelegt; verlinkt in `AI-README.md` §16 und `AGENTS.md`.
+- [ ] SEC-01: `hgc_sync_docs`/`hgc_sync_push` als Migration nachziehen; RLS, Grants und Realtime-Publication im Dashboard prüfen.
+- [ ] SEC-02: `20261117_share_links.sql` anwenden; Anon-/RLS-/Gast-Test; Manage-Token-Hash von MD5 auf SHA-256.
+- [X] SEC-03a: CSP als **Report-Only** in `frontend/public/_headers`; `NoteModule` auf `RichTextView` umgestellt; `SkillTree.hasRichTextContent` sanitisiert.
+- [ ] SEC-03b: Nach CSP-Testmatrix (YouTube, Supabase Realtime, lokale Blobs, PWA, Share, Chat) auf Enforcement umstellen und HSTS, XFO, Referrer-Policy, Permissions-Policy ergänzen.
+- [ ] SEC-04: Chat-/Social-Rate-Limits, Passwort-Reset/E-Mail-Verifikation, Account-Löschung/Datenexport entscheiden.
+
 # Roadmap
 > - [ ] Build "Video Library" Page  
 >> 06.09.2026

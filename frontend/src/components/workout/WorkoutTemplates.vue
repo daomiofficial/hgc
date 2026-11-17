@@ -89,10 +89,26 @@
         </q-item-section>
 
         <q-item-section
-          v-if="editMode"
           side
         >
           <div class="row q-gutter-xs">
+            <!-- Share (auch im Ansichts-Modus) -->
+            <q-btn
+              flat
+              round
+              dense
+              class="template-action-btn"
+              icon="mdi-share-variant"
+              aria-label="Template teilen"
+              @pointerdown.stop
+              @click.stop="openShare(template)"
+            >
+              <q-tooltip>
+                Template teilen
+              </q-tooltip>
+            </q-btn>
+
+            <template v-if="editMode">
             <!-- Tracking -->
             <q-btn
               flat
@@ -176,6 +192,7 @@
                 Delete template
               </q-tooltip>
             </q-btn>
+            </template>
           </div>
         </q-item-section>
       </q-item>
@@ -289,6 +306,14 @@
       </q-card-section>
     </q-card>
   </q-dialog>
+
+  <!-- SHARE DIALOG -->
+  <ShareDialog
+    v-model="shareDialogVisible"
+    kind="workout"
+    :payload="sharePayload"
+    :title="shareTitle"
+  />
 </template>
 
 <script setup>
@@ -296,6 +321,8 @@
 import {computed, ref} from 'vue'
 import {VueDraggable} from 'vue-draggable-plus'
 
+import ShareDialog from '@/components/share/ShareDialog.vue'
+import {buildWorkoutSharePayload} from '@/services/workout/workoutShare'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
 import {normalizeTrackingPeriod} from '@/stores/workout/storeWorkoutStatistics'
@@ -337,6 +364,10 @@ const storeWorkouts = useStoreWorkouts()
 
 const settingsDialogVisible = ref(false)
 const editMode = ref(false)
+
+const shareDialogVisible = ref(false)
+const sharePayload = ref(null)
+const shareTitle = ref('')
 
 /**
  * Templates shown in the list, already in the persisted order.
@@ -381,6 +412,17 @@ function setTrackingPeriod(template, period) {
     id: template.id,
     trackingPeriod: period
   })
+}
+
+/**
+ * Öffnet den Share-Dialog mit einem Snapshot des Templates.
+ *
+ * @param {Object} template
+ */
+function openShare(template) {
+  sharePayload.value = buildWorkoutSharePayload(template)
+  shareTitle.value = template.name
+  shareDialogVisible.value = true
 }
 // endregion
 </script>

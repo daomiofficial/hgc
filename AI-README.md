@@ -3,12 +3,11 @@
 
 > Zweck dieser Datei: Einen neuen Chat schnell und zuverlässig in den aktuellen Stand des HGC-Projekts einführen, damit Architekturentscheidungen, technische Konventionen und offene Arbeiten nicht jedes Mal neu erklärt werden müssen.
 >
-> **Stand: 15.11.2026** — diese Datei ist die gemeinsame Architektur-Basis („Mindmap") aller Chats und wird nach jeder Aufgabe gepflegt (siehe §1, PRIO 0). Einstieg: `AGENTS.md` im Repo-Root wird von OpenCode V2 automatisch beim Session-Start geladen und verweist hierher.
+> **Stand: 17.11.2026** — diese Datei ist die gemeinsame Architektur-Basis („Mindmap") aller Chats und wird nach jeder Aufgabe gepflegt (siehe §1, PRIO 0). Einstieg: `AGENTS.md` im Repo-Root wird von OpenCode V2 automatisch beim Session-Start geladen und verweist hierher.
 >
 > **Wichtig:** Dieses Dokument unterscheidet zwischen bestätigten Informationen, geplanten Entscheidungen und Punkten, die anhand des aktuellen Codes geprüft werden müssen. Bei Widerspruch gilt immer der aktuelle Quellcode.
 
 ---
-
 ## 1. Arbeitsweise für zukünftige AI-Chats
 
 ### Rolle
@@ -60,14 +59,13 @@ Diese Datei ist die gemeinsame Architektur-Basis („Mindmap") aller Chats. **Na
 
 **Regeln**
 
-- **Kompakt & Größenbudget:** Stichpunkte und Tabellen, keine Code-Dumps. Ziel **500 Zeilen**, harte Grenze **550**; pro Bullet ≤ 500 Zeichen. Ein Bullet = ein Thema (Subthemen erlaubt); Details in Code-Kommentare statt hier. **Nichts auslagern** — bei Überschreitung verdichten (§13 zuerst ausdünnen).
+- **Kompakt & Größenbudget:** Stichpunkte und Tabellen, keine Code-Dumps. Ziel **650 Zeilen**, harte Grenze **700**; pro Bullet ≤ 500 Zeichen. Ein Bullet = ein Thema (Subthemen erlaubt); Details in Code-Kommentare statt hier. **Nichts auslagern** — bei Überschreitung verdichten (§13 zuerst ausdünnen). Security-Details stehen in `SECURITY.md` (Ziel 450, harte Grenze 500).
 - **Nur Architektur-Relevantes:** Kleine Bugfixes ohne Strukturbezug gehören nicht hierher. **Grenze zu `TODO.md`: Arbeitsvorrat/Aufgaben → `TODO.md`; Struktur, Wissen, Entscheidungen und Risiken → hier.**
 - **Quellcode gewinnt:** Bei Widerspruch README ↔ Code gilt der Code; anschließend die README korrigieren.
 - **Vor dem Schreiben neu lesen:** Mehrere Chats können parallel arbeiten. Die Datei unmittelbar vor der Änderung erneut lesen und punktuell patchen — keine konkurrierenden Varianten oder doppelten Abschnitte stehen lassen.
 - **Vorschläge ja, Umbau nein:** Architektur-Schwächen, Bugs, Sicherheitslücken und Verbesserungsideen dürfen jederzeit gemeldet und als Vorschlag notiert werden — aber nicht ungefragt umgesetzt.
 
 ---
-
 ## 2. Projektüberblick
 
 **HGC** steht für **Human Growth Club**. Eine Vue-/Quasar-basierte Web-App bzw. PWA für persönliches Wachstum, Wissensorganisation, Training und Selbstmanagement. Langfristig kann daraus auch ein Angebot für weitere Nutzer bzw. eine Community entstehen.
@@ -77,6 +75,7 @@ Die App ist lokal-first und vollständig ohne Server nutzbar. Eine Geräte-über
 ### Funktionsbereiche
 - **Main Page:** Liste von Links: Werkzeuge des Clubs, Spotify Podcasts, Musikchannels usw.
   - **About Page:** Kurze Seite, die das HGC Community Projekt beschreibt.
+  - **Credits Page (`/credits`, 17.11.2026):** Intro + **Danke-Block** (zwei Absätze: Mitspieler, Ausprobierer, Kritiker, Mithelfer, Spender, entstehendes Team – und die AI-Agenten, die die Idee verstanden haben und mitbauen) + **Sektion „Philosophie“** (Einstieg: HGC als Wachstumsclub/Wachstumsgemeinschaft; 4 kompakte Grundsätze: Gemeinwohl statt Ausbeutung, Wachstum durch Wissen/Übung, gegen das Muster „Mensch als Mittel zum Zweck“, offen und nachvollziehbar), dann Sektion „Ideen & Konzepte" für Menschen, die beigesteuert haben (Name + zweisprachiger Beitrag, optionaler Link, `contributors`-Array in der Page). Gefüllt mit Robin/Greeen Coach (Grundidee und Grundpfeiler des HGC, Gemeinschaftskonzept „Growth Gemeinschaft“, Wachstumswissen, Logo-Redesign), Anton (Questlines/Narrator, Decision-Algorithmen, Reflektion/Testen), Sebastian (SkillTree-Inhalte Mindset/Intelligenz/Recht, Rechtsfragen) und Shanti (XP-Popup-Idee). Darunter Herkunft/Lizenzen von Icons, Schriften, Daten und Technik; erreichbar über die Drawer-Fußzeile. Impressum folgt an derselben Stelle.
   - **Knowledge Pages:** Inhaltsverzeichnis-artige Seite und Unterseiten zu Themen wie Breathwork, Meditation, NSDR.
   - **Werkzeug: Video Library:** YouTube- und lokale Videos verwalten, filtern, sortieren, abspielen.
   - **Werkzeug: Workout Builder:** Videoabfolgen und Wiederholungen zusammenstellen, Vorlagen speichern, Workouts ausführen.
@@ -90,7 +89,6 @@ Die App ist lokal-first und vollständig ohne Server nutzbar. Eine Geräte-über
 - **Repo-Struktur:** `frontend/` (Vue/Quasar, das eigentliche Produkt), `backend/` (Java/Spring Boot mit einer BananaTime-Test-API — **seitlich, keine aktive App-Verbindung**).
 
 ---
-
 ## 3. Technologie-Stack und Packages
 
 ### Basis
@@ -112,7 +110,6 @@ Die App ist lokal-first und vollständig ohne Server nutzbar. Eine Geräte-über
 | `music-metadata` | Eingebettete Cover/Tags lokaler Audiodateien (`parseBlob`, lazy in `useMusicCover`) | bestätigt |
 
 ---
-
 ## 4. Architektur und Datenhaltung — Ist-Zustand (V0.1, bestätigt)
 
 ### Der zentrale Satz
@@ -160,7 +157,6 @@ Jeder Storage-Key enthält ein Envelope statt nackter Daten:
 `loadStore()`/`saveStore()` sind **async**. Aufrufer müssen `await`en — sonst liest der Folgecode noch den Leerstand. Beispiel (echter Bug, verhindert): `PageBuilder.vue` prüft direkt nach dem Laden, ob `moduleLayout.length === 0` — ohne `await` hätte die App echte Daten als leer erkannt und mit Dummy-Daten überschrieben. Regel: **in `onMounted` immer `await store.loadStore()`**.
 
 ---
-
 ## 5. Schema-Migration — implementiert (Stand 10.11.2026)
 
 **Status:** `migrationService` ist keine Planung mehr, sondern in Betrieb. Die Kette läuft inzwischen bis `v4` (v0 → v1 Envelope, v1 → v2 Nutrition, v2 → v3 Video-Tags, v3 → v4 Musikbibliothek).
@@ -191,7 +187,6 @@ storageService liest roh → JSON.parse (Kopie!)
 - Versionstypen: A App-Version · B Daten-Schema-Version (dieser Service) · C Seed-Version — Details in `src/migration/README - Migration.md`.
 
 ---
-
 ## 6. Bekannte Stores (storageService + Cloud-Ausnahmen)
 
 | Store | Pfad | Storage-Key | Hinweise |
@@ -210,7 +205,7 @@ storageService liest roh → JSON.parse (Kopie!)
 | `useStoreNutrition` | `stores/nutrition/storeNutrition.js` | `hgc-nutrition` | Ernährungstagebuch Schema 3 (Tage, Ziele, Pins); Katalog read-only; im Sync + Fullbackup |
 | `useFriendsStore` | `stores/challenges/storeFriends.js` | — (Supabase) | Profil, Freunde, Anfragen; kein storageService |
 
-Die Registry ist inzwischen auf **19 Keys** gewachsen: zusätzlich `hgc-challenges`, `hgc-statistics-ui`, `hgc-statistics-goals`, `hgc-sources`, `hgc-music` (Musikbibliothek: Pfade/Metadaten/Tags/Playlists, Dateien bleiben im FSA-Ordner), `hgc-character-profile` (Profil, Werte, Anzeigefelder), `hgc-questlines` (Session-Questlines, Demo) und `hgc-sync-settings` (gerätespezifisch). Die Tabelle listet die ursprünglichen 10; die neuen Stores laufen ebenfalls über storageService.
+Die Registry ist inzwischen auf **20 Keys** gewachsen: zusätzlich `hgc-challenges`, `hgc-statistics-ui`, `hgc-statistics-goals`, `hgc-sources`, `hgc-music`, `hgc-character-profile`, `hgc-questlines`, `hgc-sync-settings` (gerätespezifisch) und `hgc-share-links` (lokale Gast-Links, nicht im Sync). Die Tabelle listet die ursprünglichen 10; alle laufen über storageService.
 
 Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich für Directory Handles (das bleibt so — es sind keine Nutzerdaten-Dokumente).
 
@@ -221,7 +216,7 @@ Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich 
 | Name | Aufgabe | Status |
 |---|---|---|
 | `storageService` (`@/services/storage/storageService`) | Einziger localStorage-Zugang, Envelope, Device-ID | implementiert (V0.1) |
-| `storageKeys` (`@/services/storage/storageKeys`) | Key-Registry (19 Keys) | implementiert (V0.1) |
+| `storageKeys` (`@/services/storage/storageKeys`) | Key-Registry (20 Keys) | implementiert (V0.1) |
 | `migrationService` (`@/migration/migrationService`) | Schema-Migrations-Orchestrierung | implementiert (V0.1) |
 | `dataService` (`@/data/RLG/dataService`) | RLG-Datenhelfer, u. a. `getNewQuest()` | bestätigt |
 | `dataUtils` (`@/data/RLG/dataUtils`) | `copyObject()` u. a. | bestätigt |
@@ -230,7 +225,11 @@ Weiterhin (nicht Stores): `localFileSystem` nutzt **IndexedDB** ausschließlich 
 | `supabase` (`@/services/supabase`) | Supabase-Client | vorhanden, aktiv für Sync & Friends |
 | Sync-Services (`services/sync/`) | syncService (10 Bereiche, focus/only, Pending-Journal, Local-Changed-Guard), mergeService, autoSync (3 Netze + Realtime + Cross-Tab-Lock), realtimeSync (Signal mit store_key) | implementiert (V0.4–V0.6) |
 | `friendService` (`@/services/challenges/friendService`) | Supabase-RPCs für Profil/Freunde; kein direkter Tabellen-Write | implementiert (Phase 1) |
-| `shareService` (`@/services/share`) | Share-Links; aktuell statische Workout-JSONs, Zielkonzept in `README - Share.md` (Snapshots, `share_links`, Kind-Registry, OG, Link-Liste) | Legacy + geplant |
+| `shareService` (`@/services/share/shareService`) | Zentrales Share-System Phase 1: Snapshot/Sanitize, 256-KB-Block, Account- und Gast-Links (30 Tage), lokale Gast-Liste, Vorschau/Import; Legacy-Workout-JSONs funktionieren auch ohne neue RPCs | implementiert (Phase 1, 17.11.2026) |
+| `shareApi` (`@/services/share/shareApi`) | Supabase-RPC-Wrapper (`create_share_link`, `create_guest_share_link`, `get_shared_link`, `revoke_share_link`, `list_my_share_links`), `ShareError`-Codes | implementiert |
+| `shareKinds` (`@/data/share/shareKinds`) | Kind-Registry: `skilltree`, `workout`; Sanitize/Validate/Summary/Preview/Import | implementiert |
+| `appLogger` (`@/services/logging/appLogger`) | Serviceübergreifender Logger (`error`/`warn`/`info`) über `app_logs`; erster Nutzer ist Share | Basis implementiert |
+| `shareLinks` (`hgc-share-links`) | Lokale Gast-Links mit Manage-Token, Ablauf und Widerruf; gerätebezogen, nicht im Sync | implementiert |
 
 ---
 
@@ -480,6 +479,8 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 - **Musik:** ein FSA-Root; `hgc-music` (Schema 2) mit `folderPath`, Metadaten, User-Tags, `metaVersion` und Playlists · `<audio>` als Singleton in `useMusicPlayer` (Queue/Auto-Next), `AudioPlayer` nur UI · Ordnerbaum = Kategorien; Playlists manuell + Ordner (verknüpft/Kopie) · Cover: Tags → Ordner → Symbol, Format wählbar · Sync markiert `missing`, löscht nie automatisch; nicht im Sync, im Fullbackup.
 - **Charakter-Profil:** Demo 0.1 als eigene Seite + `hgc-character-profile` (Sync + Fullbackup) · Live-Zahlen nur lesen, keine Duplikate · Anzeigefelder frei kombinierbar, Ansicht pro Karte umschaltbar.
 - **Questlines:** Seite `/questlines` + `hgc-questlines` (Sync + Fullbackup) · Trigger-Werte stabil (`app-open`, `app-return`, `session-start`, `manual`) · Blöcke nur Text/Rich-Text · Questline + Block mit `id`/`updatedAt` für den Merge · Start = aktiv + sofort abspielen, Stop = inaktiv · Narrator mit Typewriter, Klick-Skip/Weiter, Zurück/Weiter · Narrator optional (`default`/`narrator` mit Charakterbild) · Sounds optional (Default aus), Next global, Intro pro Questline.
+- **Share (17.11.2026):** Snapshot statt Referenz · nur `unlisted` · Account-Links dauerhaft, Gast 30 Tage + Manage-Token + lokale Liste (`hgc-share-links`) · Account-Löschung kaskadiert · `share_payloads`-Dedupe · 256 KB hart, blockiert mit Meldung · Skilltree ohne Sub-Trees/Fortschritt/Notizen, Workout ohne Historie · Import als Kopie mit neuen IDs · `/share/:slug` kanonisch, `/s/:slug` Alias · `appLogger` separat.
+- **Credits & Rechtstexte (17.11.2026):** Eigene Seite `/credits` (`pages/CreditsPage.vue`, bilingual via `getGlobalLanguage`, datengetrieben) · Intro + **Danke-Block** (kollektiv, ohne Namen) + **Philosophie-Sektion** (Haltung als Text, bewusst **kein** Rechtsstatus: „gemeinnützig“ im steuerlichen Sinn wird nicht behauptet, dafür bräuchte es Träger/Satzung/Anerkennung) · Haltung steht auf `/credits`, nicht auf `/about`: About bleibt Projektbeschreibung, Credits bündelt Herkunft **und** Absicht · **Sektion „Ideen & Konzepte"** = Menschen-Credits (`contributors`-Array: `name` + `contribution {de,en}` + optional `href`; leere Liste zeigt einen Empty-State) · Einstieg **unten im Drawer** (`ButtonLayoutMenu.vue`, Drawer = Flex-Spalte: Navigation scrollt, Fußzeile bleibt stehen und schließt den Drawer beim Klick) · **kein** Credits-Button im Header: der linke Cluster ist mit Burger (+ Home mobil) belegt, Credits/Impressum sind selten und in 1 Klick im Drawer erreichbar · Impressum kommt als zweite Zeile derselben Fußzeile, nicht in `navigationPageLinks` (keine Doppel-Einträge).
 
 ### Offene Punkte, Risiken & Ideen (Sammelstelle laut §1, PRIO 0 — erledigte Punkte regelmäßig entfernen)
 - **Sync-/Backup-Abdeckung (15.11.2026):** Vollbackup: 19 Keys (ohne Device-ID), `hgc-sync-settings` gerätespezifisch. Sync: 12 Stores inkl. Skilltrees/Settings, Profil und Questlines. Nicht im Sync: `hgc-config`, `hgc-video-library`, `hgc-workout-builder`, `hgc-statistics-ui`, `hgc-music`; `omitField` deckt nur `fullscreen`, `dense`/`questFontFamily` wandern mit. Offen: Seed-Hygiene (stabile IDs, Tombstones), Single-Store-Backup, Queue/Hot-Reload/Account-Guard (Test offen).
@@ -489,6 +490,8 @@ npx.cmd eslint "src/**"  # Lint — plain `npx`/`npm` schlägt durch PowerShell 
 - **Musik-Tool (10.11.2026):** Player, Ordnerbaum, Metadaten/Tags, Playlists (manuell + Ordner) und `/music` stehen. Offen: mehrere Roots, Smart-Playlists, Volume/letzter Track persistieren, MediaSession, i18n, Android-Fallback ohne `showDirectoryPicker()`, YouTube-Mini-Player (sichtbares Video, kein Audio-Only). `/music` ist seit 12.11. aus allen Tool-Listen entfernt und nur über den Player-Expand erreichbar – Absicht?
 - **Charakter-Profil (12.11.2026):** Demo 0.1. **Bug:** Profil-Statistiken lesen `node.state/mastery`, gespeicherte Skilltree-Nodes liefern sie unter `node.data.*` → geöffnete Trees zählen 0 gemeistert/aktiv (nur ungeöffnete Seeds stimmen). Offen: Karten-Drag, weitere Ansichten, Avatar-Größe im Sync, Erfolge konfigurierbar, Social-Verknüpfung; i18n fehlt; unbekannte Feldtypen werden beim Laden verworfen (Alt-Client kann neuere Karten beim Speichern löschen).
 - **Questlines (15.11.2026):** Pflege, Start/Stop, Trigger (App-Start/Rückkehr/Session), Typewriter-Narrator inkl. optionalem Charakterbild, Bedienung und optionale Sounds (Next/Intro) stehen. Offen: Phase 2 = Auswertung/Orientierungsalgorithmus, Session-Zustand über Neustarts, mehr Blocktypen (Video/Bild-Block/Link), i18n, Musikbibliothek-Mapping (Track statt fester Datei, Ducking/Pause des Musik-Players), Autoplay-Grenzen, Bild-Hotlink-Ausfälle, Verknüpfung mit Quests/Skilltree.
+- **Share Phase 1 (17.11.2026):** SQL `20261117_share_links.sql` noch ausführen; danach Account-/Gast-Link, Widerruf, Importe und 256-KB-Block testen. Offen: täglicher Cleanup, `PUBLIC_SHARE_BASE_URL`, Guest-Captcha, `app_logs`-Retention/Admin-UI, OG-Karten, Attribution, QR, `public`/`private`, Challenge-Invites, Storage für große Skilltree-Bilder.
+- **Credits/Impressum offen:** Contributor-Einträge vorhanden (Robin/Greeen Coach, Anton, Sebastian, Shanti); weitere Namen nur mit Einverständnis. **Risiko:** Das Logo ist ein Redesign eines öffentlichen Bildes, dessen Originalquelle/Lizenz unklar ist – Herkunft klären oder Vorlage ersetzen. Impressum (Anbieterkennzeichnung) fehlt – Inhalt/Anschrift klären, dann zweite Zeile in der Drawer-Fußzeile + Route. **Gemeinnützigkeit als Status** (Verein/Träger, Satzung, Freistellungsbescheid) ist nicht vorhanden und wird nirgends behauptet; falls gewünscht, ist das ein eigener organisatorischer Schritt, kein Website-Text. Noch nicht erfasst: Questline-Sounds (`public/sounds/`, Herkunft unklar), Bilder der Knowledge-Artikel und Brand-Connection-Grafiken (Quellen prüfen) sowie der `@quasar/extras`-Roboto-Nachweis. Alte Restdatei `pages/sorted_out/misc/CreditsPage.vue` (nur Flaticon-Zeile) entfernt – Inhalt ist in der neuen Seite.
 ---
 ## 14. Was ein neuer Chat zuerst tun sollte
 
@@ -509,7 +512,9 @@ Erledigt (Review 06.11.2026): Storage/Migration/Pakete/Routen/Pages/Services/Uti
 
 ## 16. Sicherheit (v0.1)
 
-> Bewusst schlank: gesicherte Fakten und Prüfpunkte. Kein Anspruch auf Vollständigkeit — bei sicherheitsrelevanten Änderungen hier ergänzen.
+> Ausführliche, regelmäßig geprüfte Security-Strategie: [`SECURITY.md`](SECURITY.md). Hier nur Kurzfassung; bei sicherheitsrelevanten Änderungen beide Stellen aktualisieren.
+>
+> **Security & Privacy als Produktfeature:** Jede verifizierte Maßnahme (lokal-first, keine Analytics, E2EE, RLS, Offline-Hub) ist auch ein Vertrauens-/Marketingargument für die dezentrale App; nur belegbare Claims verwenden. Details in `SECURITY.md` §0.
 
 ### Grundmodell
 - **Lokal-first & at rest:** Nutzerdaten liegen im Browser (localStorage) und verlassen das Gerät nur bei explizitem Sync oder Backup-Export. Keine Verschlüsselung at rest: Wer Zugriff auf Gerät/Browserprofil hat, kann die Daten lesen (bekannt und akzeptiert).
@@ -523,12 +528,12 @@ Erledigt (Review 06.11.2026): Storage/Migration/Pakete/Routen/Pages/Services/Uti
 ### Prüfpunkte (offen)
 - [ ] **RLS auf `hgc_sync_docs`:** nur `user_id = auth.uid()` les-/schreibbar. Ohne RLS sind fremde Stände lesbar.
 - [ ] **XSS:** Markdown nur über `markdown-it` + `dompurify` rendern (Weltfriedens-Panel). Jeder neue Render-Pfad für datengetriebenes HTML ebenso.
-- [ ] **Share-Links** (später Backend): serverseitige RLS/RPCs, unguessbare Slugs, Größenlimits – siehe `services/share/README - Share.md`.
+- [ ] **Share-Links:** RLS/RPCs, unguessbare Slugs und 256-KB-Limit sind implementiert (`20261117_share_links.sql`); offen: Guest-Rate-Limit/Captcha härten, `app_logs`-Retention, XSS-Prüfung für geteilte Rich-Text-Beschreibungen. Siehe `services/share/README - Share.md`.
 - [ ] **Dependencies:** `npm audit` vor Releases; Supabase/Quasar aktuell halten.
 
 ---
 
-**Aktueller Schwerpunkt (15.11.2026):** Skilltree: 4 Modi (Binär/%/Balken/Stufen) auf Mastery+XP, globale Defaults, Dreyfus/Gaming, Stufen-Schwellen; Punkte v1 (Tree+Skill) live; offen: 5-Stufen-Plan, Meister. Workout: Checkbox-Commit, Sätze/Reps lokal. Musik (Roots, Smart-Playlists, Volume, MediaSession, i18n), Sync-Safety (Bootstrap, Queue/Hot-Reload, Guard), Quellen-Tool, Social-Phase 2, PWA-Update, Multi-Skilltree, Profil + Freunde, Questlines Phase 1 (Start/Stop + Narrator). Offene: §13.
+**Aktueller Schwerpunkt (17.11.2026):** Share Phase 1: zentrale Links für Skilltree + Workout (Account dauerhaft, Gast 30 Tage), generische Vorschau/Import-Seite, „Meine Links“, `appLogger`-Basis. SQL `20261117_share_links.sql` ausführen und Zwei-Geräte-/Gast-Test. Danach: OG-Karten, Cleanup-Schedule, Challenge-Invites. Weitere offene: §13.
 
 ---
 

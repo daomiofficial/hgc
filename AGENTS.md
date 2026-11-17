@@ -6,15 +6,15 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 ## Vor der Arbeit
 
 1. **`AI-README.md` lesen** — Architektur-Basis und gemeinsame „Mindmap" (~15k Tokens). Einmal pro Chat, nicht vor jedem Prompt. Bei sehr langen Sessions, nach Kontext-Verdichtung oder wenn Details fehlen: betroffene Abschnitte erneut lesen.
-2. Bei Widerspruch zwischen README und Code gilt der **Code**; die README danach korrigieren.
-3. Bestehende Dateien und ihre Einbindung prüfen, bevor etwas ersetzt oder gelöscht wird.
+2. **`SECURITY.md` lesen**, wenn die Aufgabe Auth, Accounts, RLS, Sync, Chat, Share-Links, Backups oder lokale Dateiberechtigungen betrifft. Nach solchen Änderungen dort Stand, Risiken und Review-Log fortschreiben.
+3. Bei Widerspruch zwischen README und Code gilt der **Code**; die README danach korrigieren.
+4. Bestehende Dateien und ihre Einbindung prüfen, bevor etwas ersetzt oder gelöscht wird.
 
 ## Nach jeder Aufgabe (PRIO 0)
 
 - `AI-README.md` aktualisieren, **bevor** die Abschluss-Zusammenfassung ausgegeben wird:
   Architektur-Delta, neue Entscheidungen, offene Punkte/Risiken, Stand/Datum.
-- **Format:** Ziel **500 Zeilen**, harte Grenze **550**. Pro Bullet max. **500 Zeichen**;
-  ein Bullet = ein Thema (mehrere Subthemen im selben Bullet sind okay). Keine Code-Dumps, nichts auslagern.
+- **Format:** `AI-README.md` Ziel **650 Zeilen**, harte Grenze **700**. `SECURITY.md` Ziel **450 Zeilen**, harte Grenze **500**. Pro Bullet max. **500 Zeichen**; ein Bullet = ein Thema (mehrere Subthemen im selben Bullet sind okay). Keine Code-Dumps, nichts auslagern.
 - **§13 regelmäßig ausdünnen:** erledigte Punkte entfernen, nur offene Risiken/Entscheidungen behalten.
 - Grenze: Arbeitsvorrat/Aufgaben → `TODO.md`; Struktur, Wissen, Entscheidungen, Risiken → `AI-README.md`.
 - Bei Teilabbruch oder offenen Resten: diese als offene Punkte in der README festhalten.

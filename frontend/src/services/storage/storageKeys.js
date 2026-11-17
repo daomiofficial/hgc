@@ -43,5 +43,9 @@ export const STORAGE_KEYS = {
   // Session-Questlines (Demo): Questlines mit Trigger und Text-Blöcken.
   questlines: 'hgc-questlines',
   // V0.5: gerätespezifische Sync-Einstellungen (Backup-Wahl)
-  syncSettings: 'hgc-sync-settings'
+  syncSettings: 'hgc-sync-settings',
+  // Share Phase 1: lokal erstellte Gast-Links inkl. Manage-Token.
+  // Eingeloggte Links liegen serverseitig; diese Liste ist bewusst
+  // gerätebezogen und wird nicht synchronisiert.
+  shareLinks: 'hgc-share-links'
 }
