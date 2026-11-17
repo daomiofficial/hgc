@@ -548,6 +548,12 @@
     "aboutus": {
       "subtitle": "Get introduced",
       "title": "About Us"
+    },
+    "libraries": {
+      "music": "Music Library",
+      "musicShort": "Music",
+      "video": "Video Library",
+      "videoShort": "Videos"
     }
   },
   "settings": {
@@ -571,7 +577,7 @@
       "styleDefault": "Default (global)",
       "styleBinary": "Binary (on/off)",
       "stylePercent": "Percent (0–100%)",
-      "styleBar": "Bar (0–1000)",
+      "styleBar": "Bar (0–10000)",
       "styleLevels": "Levels (1–5)",
       "namingDreyfus": "Dreyfus",
       "namingGaming": "Gaming",
@@ -585,7 +591,7 @@
       "styleHidden": "Off (this skill only)",
       "styleBinary": "Binary (XP present)",
       "stylePercent": "Percent (0–100%)",
-      "styleBar": "Bar (0–3750)",
+      "styleBar": "Bar (0–3000)",
       "styleLevels": "Levels (1–5)"
     },
     "rarity": {
@@ -623,7 +629,7 @@
       "statsTitle": "Statistics",
       "follow": {
         "name": "Workout",
-        "summary": "Train along - grants 1 mastery per started minute.",
+        "summary": "Train along - points per started minute (default 4, adjustable in the profile).",
         "stats": "Video length, category and mastery."
       },
       "reps": {
@@ -649,11 +655,13 @@
   },
   "statistics": {
     "info": {
-      "intro": "The Statistics page brings together your workout, ToDo and nutrition data. Use the tabs at the top to switch sections; within a section you can choose between raw data and weekly charts. Only data you have recorded in the app is evaluated.",
+      "intro": "The Statistics page brings together your workout, ToDo, nutrition and character data. Use the tabs at the top to switch sections; within a section you can choose between raw data and weekly charts. Only data you have recorded in the app is evaluated.",
       "navigation": "Use the arrows to navigate by the selected unit (week or month). Clicking the centre opens the period picker, where you can jump directly to months and years. Use the Goals button next to the tabs to set daily goals for workouts and ToDos; they appear as a dashed line in the charts. The Today button jumps to the current period. The last selected view, category, period and week are saved automatically.",
       "navigationTitle": "Navigation & views",
       "nutrition": "Nutrition shows calories and macros per day, either for a week or a whole month. The calorie line is highlighted, and the daily values are colour-coded by macro.",
       "nutritionTitle": "Nutrition",
+      "character": "The Character tab brings your progress together: character XP and level with their sources, mastery and skill XP, plus the six character points. Values are derived live from workout, ToDo, nutrition and skill-tree data and are not stored separately.",
+      "characterTitle": "Character",
       "todo": "The ToDo charts show the number of completed ToDos per day.",
       "todoNote": "This is a pure tracking metric, not a measure of effort, duration or difficulty. A large and a small ToDo both count the same.",
       "todoTitle": "ToDo",

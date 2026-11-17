@@ -37,6 +37,13 @@
     <q-separator class="q-my-md"/>
 
     <div class="text-subtitle1 text-weight-bold">
+      {{ $t('statistics.info.characterTitle') }}
+    </div>
+    <p>{{ $t('statistics.info.character') }}</p>
+
+    <q-separator class="q-my-md"/>
+
+    <div class="text-subtitle1 text-weight-bold">
       {{ $t('statistics.info.navigationTitle') }}
     </div>
     <p class="q-mb-none">{{ $t('statistics.info.navigation') }}</p>

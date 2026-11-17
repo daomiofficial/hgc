@@ -123,7 +123,7 @@
             :class="{ 'video-meta-overline--active': video.youtubeId === activeVideoId }"
           >
             <span class="video-meta-overline__category">{{ video.category }}</span>
-            <span v-if="video.duration">• {{ formatDuration(video.duration) }}</span>
+            <span v-if="video.duration">• {{ formatVideoDuration(video.duration) }}</span>
           </div>
           <q-item-label class="row items-center q-gutter-sm">
             <span>
@@ -450,7 +450,7 @@ import {
   findMatchingVideoFile
 } from '@/utils/localFileSystem'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
-import {formatDuration, formatDurationInput, parseDuration} from '@/utils/timeUtils'
+import {formatVideoDuration, formatDurationInput, parseDuration} from '@/utils/timeUtils'
 
 import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
 import VideoTagChips from "@/components/video-library/VideoTagChips.vue";

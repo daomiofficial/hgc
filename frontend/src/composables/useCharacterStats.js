@@ -16,8 +16,30 @@ import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {
+  getLevelLabels,
+  MASTERY_MAX,
+  masteryLevelFromValue,
+  resolveMasteryDisplayMode,
+  xpLevelFromValue
+} from '@/utils/skilltree/skillProgress'
+import {
+  calculateCharacterPointTotals,
+  resolveSkillPointStat
+} from '@/utils/skilltree/skillPoints'
 
-const XP_PER_LEVEL = 750
+export const XP_PER_LEVEL = 750
+
+// Faktoren der abgeleiteten Charakter-XP. Reine Anzeige-/Summenlogik;
+// gespeichert wird weiterhin nichts.
+const XP_SOURCES = Object.freeze([
+  {key: 'quests', label: 'Quests', factor: 25},
+  {key: 'reps', label: 'Reps', factor: 1},
+  {key: 'sessions', label: 'Sessions', factor: 10},
+  {key: 'activeDays', label: 'Aktive Tage', factor: 20},
+  {key: 'masteredSkills', label: 'Gemeisterte Skills', factor: 150},
+  {key: 'nutritionDays', label: 'Nutrition-Tage', factor: 10}
+])
 
 // Knoten, die keine echten Skills sind (Header, Links, Subtree-Rahmen).
 const NON_SKILL_NODE_TYPES = new Set([
@@ -120,6 +142,96 @@ function countSkillNodes(nodes) {
   )
 }
 
+/**
+ * Seeds liegen flach vor, gespeicherte Vue-Flow-Nodes unter `data`.
+ * Diese Helper macht beide Formen lesbar.
+ */
+function getSkillData(node) {
+  return node?.data && typeof node.data === 'object'
+    ? node.data
+    : node
+}
+
+function resolveTreeTitle(treeId, storedTree, treeCatalog, treeTitles) {
+  return treeTitles?.[treeId]
+    ?? storedTree?.title
+    ?? treeCatalog[treeId]?.title
+    ?? treeId
+}
+
+/**
+ * Sammelt alle echten Skills inkl. abgeleiteter Mastery-/XP-Stufen.
+ */
+function collectSkillEntries({
+  savedTrees,
+  treeCatalog,
+  treeTitles,
+  treePointStats,
+  masteryDefaultDisplay
+}) {
+  const treeIds = new Set([
+    ...Object.keys(treeCatalog),
+    ...Object.keys(savedTrees ?? {})
+  ])
+
+  const entries = []
+
+  treeIds.forEach(treeId => {
+    const storedTree = savedTrees?.[treeId]
+    const nodes = storedTree?.nodes
+      ?? treeCatalog[treeId]?.skills
+      ?? []
+    const treeTitle = resolveTreeTitle(
+      treeId,
+      storedTree,
+      treeCatalog,
+      treeTitles
+    )
+    const treeStat = treePointStats?.[treeId]
+
+    countSkillNodes(nodes).forEach(node => {
+      const data = getSkillData(node)
+
+      // Eingebettete Kopien zählen nicht doppelt; der Haupt-Tree
+      // enthält den echten Skill bereits.
+      if (data?.embeddedTreeId) {
+        return
+      }
+
+      const mastery = Math.max(
+        0,
+        Math.min(MASTERY_MAX, Number(data?.mastery) || 0)
+      )
+      const xp = Math.max(0, Number(data?.xp) || 0)
+      const isMastered =
+        data?.state === 'mastered' || mastery >= MASTERY_MAX
+      const isActive = isMastered || data?.state === 'active'
+
+      entries.push({
+        id: node.id,
+        title: data?.title || node.title || 'Skill',
+        treeId,
+        treeTitle,
+        state: data?.state,
+        mastery,
+        masteryLevel: masteryLevelFromValue(mastery),
+        xp,
+        xpLevel: xpLevelFromValue(xp),
+        isActive,
+        isMastered,
+        saved: Boolean(storedTree),
+        pointStat: resolveSkillPointStat(data, treeStat),
+        masteryDisplay: resolveMasteryDisplayMode(
+          data,
+          masteryDefaultDisplay
+        )
+      })
+    })
+  })
+
+  return entries
+}
+
 export function useCharacterStats() {
   const workoutStatisticsStore = useStoreWorkoutStatistics()
   const questStatisticsStore = useStoreQuestStatistics()
@@ -140,35 +252,71 @@ export function useCharacterStats() {
       skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? []
     })
 
-    const treeIds = new Set([
-      ...Object.keys(treeCatalog),
-      ...Object.keys(skillTreeStore.savedTrees.trees ?? {})
-    ])
-
-    let totalSkills = 0
-    let activeSkills = 0
-    let masteredSkills = 0
-
-    treeIds.forEach(treeId => {
-      const storedTree = skillTreeStore.savedTrees.trees?.[treeId]
-      const nodes = storedTree?.nodes
-        ?? treeCatalog[treeId]?.skills
-        ?? []
-
-      countSkillNodes(nodes).forEach(node => {
-        totalSkills += 1
-
-        if (node.state === 'mastered' || Number(node.mastery) >= 1000) {
-          masteredSkills += 1
-          activeSkills += 1
-          return
-        }
-
-        if (node.state === 'active') {
-          activeSkills += 1
-        }
-      })
+    const skills = collectSkillEntries({
+      savedTrees: skillTreeStore.savedTrees.trees,
+      treeCatalog,
+      treeTitles: skillTreeSettingsStore.skillTreeTitles,
+      treePointStats: skillTreeSettingsStore.skillTreePointStats,
+      masteryDefaultDisplay:
+        skillTreeSettingsStore.skillProgressDefaultDisplay
     })
+
+    const totalSkills = skills.length
+    const activeEntries = skills.filter(skill => skill.isActive)
+    const activeSkills = activeEntries.length
+    const masteredSkills = skills.filter(skill => skill.isMastered).length
+
+    const masteryTotal = activeEntries.reduce(
+      (sum, skill) => sum + skill.mastery,
+      0
+    )
+    const masteryAveragePercent = activeSkills > 0
+      ? Math.round((masteryTotal / activeSkills / MASTERY_MAX) * 100)
+      : 0
+
+    const levelLabels = getLevelLabels(
+      skillTreeSettingsStore.levelNamingStyle
+    )
+    const masteryLevels = Array.from({length: 6}, (_, level) => ({
+      level,
+      label: level === 0 ? 'Ohne Stufe' : levelLabels[level - 1],
+      count: activeEntries.filter(
+        skill => skill.masteryLevel === level
+      ).length
+    }))
+
+    const skillsWithXp = skills.filter(skill => skill.xp > 0)
+    const skillXpTotal = skillsWithXp.reduce(
+      (sum, skill) => sum + skill.xp,
+      0
+    )
+    const skillXpAverageLevel = skillsWithXp.length > 0
+      ? Number((
+          skillsWithXp.reduce(
+            (sum, skill) => sum + skill.xpLevel,
+            0
+          ) / skillsWithXp.length
+        ).toFixed(1))
+      : 0
+
+    const topSkills = activeEntries
+      .filter(skill => skill.mastery > 0)
+      .sort((a, b) =>
+        b.mastery - a.mastery ||
+        b.xp - a.xp
+      )
+      .slice(0, 5)
+
+    const characterPoints = calculateCharacterPointTotals({
+      trees: skillTreeStore.savedTrees?.trees ?? {},
+      treePointStats: skillTreeSettingsStore.skillTreePointStats,
+      masteryDefaultDisplay:
+        skillTreeSettingsStore.skillProgressDefaultDisplay
+    })
+    const characterPointTotal = Object.values(characterPoints).reduce(
+      (sum, value) => sum + value,
+      0
+    )
 
     const activeDays = new Set([
       ...workout.days,
@@ -176,15 +324,25 @@ export function useCharacterStats() {
       ...nutritionDays
     ])
 
-    const trainingMinutes = Math.round(workout.seconds / 60)
-    const xp =
-      quests.quests * 25
-      + workout.reps
-      + workout.sessions * 10
-      + activeDays.size * 20
-      + masteredSkills * 150
-      + nutritionDays.size * 10
+    const xpCounts = {
+      quests: quests.quests,
+      reps: workout.reps,
+      sessions: workout.sessions,
+      activeDays: activeDays.size,
+      masteredSkills,
+      nutritionDays: nutritionDays.size
+    }
+    const xpSources = XP_SOURCES.map(source => ({
+      ...source,
+      count: xpCounts[source.key],
+      xp: xpCounts[source.key] * source.factor
+    }))
+    const xp = xpSources.reduce(
+      (sum, source) => sum + source.xp,
+      0
+    )
 
+    const trainingMinutes = Math.round(workout.seconds / 60)
     const level = Math.floor(xp / XP_PER_LEVEL) + 1
     const levelXp = xp % XP_PER_LEVEL
 
@@ -200,6 +358,17 @@ export function useCharacterStats() {
       totalSkills,
       activeSkills,
       masteredSkills,
+      skillXpTotal,
+      skillXpAverageLevel,
+      skillsWithXp: skillsWithXp.length,
+      masteryTotal,
+      masteryAveragePercent,
+      masteryLevels,
+      topSkills,
+      skills,
+      characterPoints,
+      characterPointTotal,
+      xpSources,
       xp,
       xpPerLevel: XP_PER_LEVEL,
       level,

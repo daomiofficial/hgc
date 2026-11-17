@@ -26,6 +26,12 @@ const shortDateFormatter = new Intl.DateTimeFormat('de-DE', {
   month: '2-digit'
 })
 
+const fullDateFormatter = new Intl.DateTimeFormat('de-DE', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric'
+})
+
 function parseDateKey(dateKey) {
   return new Date(`${dateKey}T12:00:00`)
 }
@@ -37,15 +43,27 @@ export function formatChartDate(dateKey) {
 export function getChartDayLabel(dateKey, period) {
   const date = parseDateKey(dateKey)
 
-  return period === 'month'
-    ? String(date.getDate())
-    : weekdayFormatter.format(date).replace('.', '')
+  if (period === 'month') {
+    return String(date.getDate())
+  }
+
+  if (period === 'range') {
+    return formatChartDate(dateKey)
+  }
+
+  return weekdayFormatter.format(date).replace('.', '')
 }
 
 export function getChartTooltipLabel(dateKey, period) {
-  return period === 'month'
-    ? formatChartDate(dateKey)
-    : getChartDayLabel(dateKey, period)
+  if (period === 'month') {
+    return formatChartDate(dateKey)
+  }
+
+  if (period === 'range') {
+    return fullDateFormatter.format(parseDateKey(dateKey))
+  }
+
+  return getChartDayLabel(dateKey, period)
 }
 
 export function getChartRangeLabel(startDate, endDate, period) {

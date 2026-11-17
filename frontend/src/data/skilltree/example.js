@@ -20,7 +20,7 @@ export const exampleSkills = [
       + '<div>Ein Skill besteht aus einer&nbsp;<b>Skill-Box</b>&nbsp;(fachlich: Skill-Node) mit einem <b>Edelstein</b>&nbsp;(fachlich: Skill-Orb) unten in der Mitte, den man <u>anklicken kann</u> um den Skill zu aktivieren/deaktivieren.</div>'
       + '<div>("Willkommen" kann man aktuell nicht deaktivieren, weil "Verbindung" aktiviert ist = Abhängigkeit)<br><div><span><br></span></div><div><span>Klicke einen Skill an, um seine Details zu öffnen.</span></div></div>',
     rarity: 'rare',
-    mastery: 350,
+    mastery: 3500,
     state: 'active',
     position: {x: 520, y: 74},
     content: []
@@ -91,7 +91,7 @@ export const exampleSkills = [
       + '<div>Nur "Vorraussetzung" blockiert fortlaufende Skills, die anderen 3 Verbindungstypen sind reine Darstellung.</div><div><br></div>'
       + '<div>Die Verbindungen stellen primär "Beziehungen" zwischen Informationen und Skills dar.</div></div>',
     rarity: 'uncommon',
-    mastery: 250,
+    mastery: 2500,
     state: 'active',
     position: {x: 300, y: 322},
     content: []
@@ -158,7 +158,7 @@ export const exampleSkills = [
       + '<div>Design: Goldener Rahmen und Emblem.</div><div>Er zeigt, wie ein abgeschlossener Knoten aussieht.</div><div><br></div>'
       + '<div>Dies kann z.B. für "gemeistertes Wissen", "Meilensteine" oder "Achievements" verwendet werden.</div>',
     rarity: 'legendary',
-    mastery: 1000,
+    mastery: 10000,
     state: 'mastered',
     position: {x: 520, y: 570},
     content: []

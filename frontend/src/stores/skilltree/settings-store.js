@@ -29,6 +29,11 @@ import {
   PROGRESS_MODES,
   XP_DISPLAY_MODES
 } from '@/utils/skilltree/skillProgress'
+import {
+  DEFAULT_POINTS_PER_MINUTE,
+  DEFAULT_POINTS_PER_REP,
+  normalizeTrackingPoints
+} from '@/utils/skilltree/trackingRewards'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 
@@ -66,6 +71,12 @@ export const useSkillTreeSettingsStore = defineStore(
       activeSkillTreeId: 'example',
       // Zuletzt beim Skill-Tracking gewählte Kategorie.
       lastTrainingCategory: DEFAULT_TRAINING_CATEGORY,
+      // Zentrale Tracking-Raten: Punkte pro Minute (Wissen/Workout)
+      // und pro Rep. Profil und Skilltree lesen/schreiben diese Werte.
+      trackingPointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
+      trackingPointsPerRep: DEFAULT_POINTS_PER_REP,
+      // Belohnungs-Zahl einzeln (20 × "+1 XP") oder gesammelt ("+20 XP").
+      trackingAnimateIndividually: false,
       // Vom Nutzer erstellte Skilltrees (nur Metadaten, Inhalte liegen
       // im Skilltree-Store unter hgc-skilltrees).
       customSkillTrees: {},
@@ -129,6 +140,9 @@ export const useSkillTreeSettingsStore = defineStore(
     const layoutSpacing = ref(defaults.layoutSpacing)
     const activeSkillTreeId = ref(defaults.activeSkillTreeId)
     const lastTrainingCategory = ref(defaults.lastTrainingCategory)
+    const trackingPointsPerMinute = ref(defaults.trackingPointsPerMinute)
+    const trackingPointsPerRep = ref(defaults.trackingPointsPerRep)
+    const trackingAnimateIndividually = ref(defaults.trackingAnimateIndividually)
     const customSkillTrees = ref({...defaults.customSkillTrees})
     const workoutSkillPlaylist = ref([...defaults.workoutSkillPlaylist])
     const hiddenSkillTrees = ref([...defaults.hiddenSkillTrees])
@@ -240,6 +254,16 @@ export const useSkillTreeSettingsStore = defineStore(
         saved.activeSkillTreeId ?? defaults.activeSkillTreeId
       lastTrainingCategory.value =
         saved.lastTrainingCategory ?? defaults.lastTrainingCategory
+      trackingPointsPerMinute.value = normalizeTrackingPoints(
+        saved.trackingPointsPerMinute,
+        defaults.trackingPointsPerMinute
+      )
+      trackingPointsPerRep.value = normalizeTrackingPoints(
+        saved.trackingPointsPerRep,
+        defaults.trackingPointsPerRep
+      )
+      trackingAnimateIndividually.value =
+        saved.trackingAnimateIndividually === true
 
       // Defensiv: Nur ein echtes Objekt mit brauchbaren Einträgen übernehmen.
       // Eine kaputte Struktur darf die Tree-Auswahl nicht unbrauchbar machen.
@@ -386,6 +410,9 @@ export const useSkillTreeSettingsStore = defineStore(
           layoutSpacing: layoutSpacing.value,
           activeSkillTreeId: activeSkillTreeId.value,
           lastTrainingCategory: lastTrainingCategory.value,
+          trackingPointsPerMinute: trackingPointsPerMinute.value,
+          trackingPointsPerRep: trackingPointsPerRep.value,
+          trackingAnimateIndividually: trackingAnimateIndividually.value,
           customSkillTrees: customSkillTrees.value,
           workoutSkillPlaylist: workoutSkillPlaylist.value,
           hiddenSkillTrees: hiddenSkillTrees.value,
@@ -425,6 +452,9 @@ export const useSkillTreeSettingsStore = defineStore(
       layoutSpacing.value = defaults.layoutSpacing
       activeSkillTreeId.value = defaults.activeSkillTreeId
       lastTrainingCategory.value = defaults.lastTrainingCategory
+      trackingPointsPerMinute.value = defaults.trackingPointsPerMinute
+      trackingPointsPerRep.value = defaults.trackingPointsPerRep
+      trackingAnimateIndividually.value = defaults.trackingAnimateIndividually
       customSkillTrees.value = {...defaults.customSkillTrees}
       workoutSkillPlaylist.value = [...defaults.workoutSkillPlaylist]
       hiddenSkillTrees.value = [...defaults.hiddenSkillTrees]
@@ -477,6 +507,9 @@ export const useSkillTreeSettingsStore = defineStore(
       layoutSpacing,
       activeSkillTreeId,
       lastTrainingCategory,
+      trackingPointsPerMinute,
+      trackingPointsPerRep,
+      trackingAnimateIndividually,
       customSkillTrees,
       workoutSkillPlaylist,
       hiddenSkillTrees,

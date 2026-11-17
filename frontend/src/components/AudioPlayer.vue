@@ -1,6 +1,9 @@
 <template>
   <!-- Audio Player Container -->
-  <div class="audio-player-overlay">
+  <div
+    class="audio-player-overlay"
+    :class="{ 'audio-player-overlay--compact': $q.platform.is.android || $q.screen.lt.sm }"
+  >
     <transition name="audio-player-fade" appear>
       <q-card
         v-if="showPlayer"
@@ -140,7 +143,7 @@
             </q-tooltip>
           </q-btn>
 
-          <!-- Music library -->
+          <!-- Current playlist + music library -->
           <q-btn
             dense
             round
@@ -149,9 +152,119 @@
             class="q-ml-sm btn--no-hover"
             color="primary"
             icon="mdi-playlist-music"
-            @click="openLibrary"
           >
-            <q-tooltip>Musikbibliothek</q-tooltip>
+            <q-menu anchor="top right" self="bottom right">
+              <q-list
+                dense
+                style="min-width: 280px; max-width: 360px; max-height: 60vh; overflow-y: auto"
+              >
+                <div class="q-pa-sm">
+                  <q-input
+                    v-model="playlistSearch"
+                    dense
+                    outlined
+                    clearable
+                    debounce="100"
+                    placeholder="Playlist suchen"
+                    @keyup.enter="playFirstPlaylistMatch"
+                  >
+                    <template #prepend>
+                      <q-icon name="mdi-magnify"/>
+                    </template>
+                  </q-input>
+                </div>
+
+                <template v-if="playlistSearch.trim()">
+                  <q-item-label header>
+                    Playlists
+                  </q-item-label>
+
+                  <q-item
+                    v-for="playlist in playlistMatches"
+                    :key="playlist.id"
+                    clickable
+                    :disable="playlistTrackCount(playlist) === 0"
+                    v-close-popup
+                    @click="playSelectedPlaylist(playlist)"
+                  >
+                    <q-item-section avatar>
+                      <q-icon
+                        :name="playlist.type === 'folder'
+                          ? 'mdi-folder-music-outline'
+                          : 'mdi-playlist-music'"
+                      />
+                    </q-item-section>
+
+                    <q-item-section>
+                      <q-item-label lines="1">
+                        {{ playlist.name }}
+                      </q-item-label>
+                      <q-item-label caption>
+                        {{ playlistTrackCount(playlist) }} Titel
+                      </q-item-label>
+                    </q-item-section>
+                  </q-item>
+
+                  <q-item v-if="!playlistMatches.length">
+                    <q-item-section class="text-grey-6">
+                      Keine Playlist gefunden.
+                    </q-item-section>
+                  </q-item>
+
+                  <q-separator/>
+                </template>
+
+                <q-item-label header class="ellipsis">
+                  {{ queueLabel || 'Aktuelle Playlist' }}
+                </q-item-label>
+
+                <q-item
+                  v-for="(track, index) in queue"
+                  :key="track.id"
+                  clickable
+                  :active="index === queueIndex"
+                  active-class="text-primary"
+                  v-close-popup
+                  @click="playQueue(queue, index, queueLabel)"
+                >
+                  <q-item-section avatar>
+                    <q-icon
+                      :name="index === queueIndex && isPlaying
+                        ? 'mdi-volume-high'
+                        : 'mdi-music-note'"
+                    />
+                  </q-item-section>
+
+                  <q-item-section>
+                    <q-item-label lines="1">{{ track.title }}</q-item-label>
+                    <q-item-label caption lines="1">
+                      {{ track.artist || track.path }}
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+
+                <q-item v-if="!queue.length">
+                  <q-item-section class="text-grey-6">
+                    Keine Titel in der Playlist.
+                  </q-item-section>
+                </q-item>
+
+                <q-separator/>
+
+                <q-item
+                  clickable
+                  v-close-popup
+                  to="/music-library"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="mdi-bookshelf"/>
+                  </q-item-section>
+                  <q-item-section>Musikbibliothek</q-item-section>
+                </q-item>
+              </q-list>
+            </q-menu>
+
+            <q-tooltip>Aktuelle Playlist</q-tooltip>
           </q-btn>
 
           <!-- Settings / Folder / File Picker -->
@@ -241,6 +354,21 @@
             </q-menu>
             <q-tooltip>Einstellungen</q-tooltip>
           </q-btn>
+
+          <!-- Close player UI -->
+          <q-btn
+            v-if="!onMusicPage"
+            dense
+            round
+            flat
+            :ripple="false"
+            class="q-ml-xs q-mr-xs btn--no-hover"
+            color="primary"
+            icon="mdi-close"
+            @click="closePlayer"
+          >
+            <q-tooltip>Player schließen</q-tooltip>
+          </q-btn>
         </q-card-section>
       </q-card>
     </transition>
@@ -248,7 +376,7 @@
 </template>
 
 <script setup>
-import {computed, onMounted, watch} from 'vue'
+import {computed, onMounted, ref, watch} from 'vue'
 import {useQuasar} from 'quasar'
 import {useRoute, useRouter} from 'vue-router'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
@@ -267,6 +395,9 @@ const {
   isPlayerVisible,
   isPlaying,
   currentTrack,
+  queue,
+  queueIndex,
+  queueLabel,
   volume,
   error,
   hasTrack,
@@ -277,8 +408,9 @@ const {
   previous,
   toggleMute,
   playFile,
+  playQueue,
   openPlayer,
-  openLibrary
+  closePlayer
 } = useMusicPlayer()
 
 const {
@@ -295,6 +427,50 @@ const {
   reconnect,
   sync
 } = useMusicFolderActions()
+
+const playlistSearch = ref('')
+
+const playlistMatches = computed(() => {
+  const query = playlistSearch.value.trim().toLowerCase()
+
+  if (!query) {
+    return []
+  }
+
+  return (musicStore.playlists ?? [])
+    .filter(playlist => playlist.name.toLowerCase().includes(query))
+    .slice(0, 8)
+})
+
+function playlistTracks(playlist) {
+  return musicStore.getPlaylistTracks(playlist)
+    .filter(track => !track.missing)
+}
+
+function playlistTrackCount(playlist) {
+  return playlistTracks(playlist).length
+}
+
+function playSelectedPlaylist(playlist) {
+  const tracks = playlistTracks(playlist)
+
+  if (!tracks.length) {
+    return
+  }
+
+  playlistSearch.value = ''
+  void playQueue(tracks, 0, playlist.name)
+}
+
+function playFirstPlaylistMatch() {
+  const first = playlistMatches.value.find(
+    playlist => playlistTrackCount(playlist) > 0
+  )
+
+  if (first) {
+    playSelectedPlaylist(first)
+  }
+}
 
 const {remember, getReturnPath} = useMusicNavigation()
 
@@ -393,6 +569,41 @@ onMounted(async () => {
 /* Über dem Video-Fullscreen: Platz für dessen Bottom-Controls lassen. */
 body.video-fullscreen .audio-player-overlay {
   bottom: 88px;
+}
+
+/* Android / schmale Displays: alle Controls deutlich kompakter. */
+.audio-player-overlay--compact {
+  padding: 0 8px 8px;
+}
+
+.audio-player-overlay--compact .wrapper {
+  padding: 2px 3px;
+  border-radius: 999px;
+}
+
+.audio-player-overlay--compact .container {
+  padding: 0 1px;
+}
+
+.audio-player-overlay--compact .container :deep(.q-btn) {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 3px;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+.audio-player-overlay--compact .container :deep(.q-btn .q-icon) {
+  font-size: 18px;
+}
+
+.audio-player-overlay--compact .container :deep(.q-slider) {
+  margin-left: 4px !important;
+  margin-right: 2px !important;
+}
+
+.audio-player-overlay--compact .container :deep(.q-slider__track-container) {
+  height: 5px;
 }
 
 .audio-player-overlay .wrapper {

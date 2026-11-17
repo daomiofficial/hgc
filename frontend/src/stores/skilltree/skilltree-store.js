@@ -37,6 +37,7 @@ import {
 } from '@/data/skilltree/supplements'
 import {extractYouTubeId} from '@/utils/youtube'
 import {clampSkillXp} from '@/utils/skilltree/trackingRewards'
+import {MASTERY_MAX} from '@/utils/skilltree/skillProgress'
 import {
   SKILLTREE_SCHEMA_VERSION,
   expandTerritory,
@@ -51,8 +52,7 @@ import {
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 
-// Mastery-Skala (Skilltree-Detailpanel nutzt denselben Maximalwert).
-const MASTERY_MAX = 1000
+// Mastery-Skala kommt zentral aus `skillProgress` (MASTERY_MAX).
 
 export const useSkillTreeStore = defineStore('skilltree', () => {
 

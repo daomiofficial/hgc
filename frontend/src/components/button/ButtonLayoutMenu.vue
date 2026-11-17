@@ -80,26 +80,31 @@
       </q-list>
 
       <!-- Fußzeile: klein, immer erreichbar, klappt den Drawer beim Wechsel zu.
-           Das Impressum kommt später hier dazu (gleiche Zeile, gleiches Muster). -->
+           Credits, Impressum und Datenschutz – gleiche kompakte Zeile, nur
+           unterschiedliche Icons. -->
       <div class="drawer-footer">
         <q-separator color="primary"/>
 
         <q-list dense>
           <q-item
+            v-for="link in footerLinks"
+            :key="link.to"
             clickable
-            to="/credits"
-            aria-label="Credits"
+            dense
+            :to="link.to"
+            class="drawer-footer__item"
+            :aria-label="link.label"
             @click="showDrawer = false"
           >
             <q-item-section avatar>
-              <q-icon name="mdi-license"/>
+              <q-icon
+                :name="link.icon"
+                size="16px"
+              />
             </q-item-section>
 
-            <q-item-section>
-              <q-item-label>Credits</q-item-label>
-              <q-item-label caption>
-                Bilder, Schriften &amp; Daten
-              </q-item-label>
+            <q-item-section class="text-caption">
+              {{ link.label }}
             </q-item-section>
           </q-item>
         </q-list>
@@ -121,12 +126,24 @@ import BananaTime from '@/components/tools/BananaTime.vue'
 const $q = useQuasar()
 
 const showDrawer = ref(false)
+
+/*
+ * Fußzeilen-Links: bewusst klein und ohne Caption. Credits bündelt Herkunft,
+ * Systemkarte erklärt die Zusammenhänge (Punkte/Flüsse), Impressum ist die
+ * Anbieterkennzeichnung, Datenschutz die DSGVO-Information.
+ */
+const footerLinks = [
+  {to: '/credits', label: 'Credits', icon: 'mdi-license'},
+  {to: '/system-map', label: 'Systemkarte', icon: 'mdi-transit-connection-variant'},
+  {to: '/impressum', label: 'Impressum', icon: 'mdi-file-document-outline'},
+  {to: '/datenschutz', label: 'Datenschutz', icon: 'mdi-shield-lock-outline'}
+]
 </script>
 
 <style scoped>
 /*
  * Drawer als Spalte: Navigation scrollt, Fußzeile bleibt unten stehen.
- * So bleibt Credits (später auch Impressum) ohne Scrollen erreichbar.
+ * So bleiben Credits, Impressum und Datenschutz ohne Scrollen erreichbar.
  */
 .drawer-column {
   display: flex;
@@ -143,5 +160,20 @@ const showDrawer = ref(false)
 
 .drawer-footer {
   flex: 0 0 auto;
+}
+
+/*
+ * Fußzeilen-Links bleiben bewusst klein: eine Zeile, Caption-Größe, wenig
+ * Innenabstand. Sie sollen erreichbar sein, nicht mit der Navigation
+ * konkurrieren.
+ */
+.drawer-footer__item {
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.drawer-footer__item :deep(.q-item__section--avatar) {
+  min-width: 28px;
 }
 </style>

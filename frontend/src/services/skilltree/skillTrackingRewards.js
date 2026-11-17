@@ -3,9 +3,9 @@
  * Skill-Tracking-Rewards (Store-gebunden)
  *
  * Verbindet Statistik-Einträge mit Skill-XP und Mastery:
- * - Reps buchen Mastery (1:1, ab `active`)
- * - Workout-Videos buchen Mastery (1 pro Minute)
- * - Wissensvideos buchen XP (1 pro Minute, ab `available`)
+ * - Reps buchen Mastery (Standard 1 pro Rep, im Profil einstellbar)
+ * - Workout-Videos buchen Mastery (Standard 4 pro Minute)
+ * - Wissensvideos buchen XP (Standard 4 pro Minute)
  * - Rückbuchungen laufen über die am Eintrag/Marker gespeicherten Werte
  *
  * Wird bewusst hier gebündelt, damit Statistik-Seite, Skill-Panel und
@@ -14,7 +14,9 @@
  */
 
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
+import {getTrackingRates} from '@/services/skilltree/trackingRewardSettings'
 import {
+  knowledgeMinutesXp,
   knowledgeXpAmount,
   repMasteryAmount,
   workoutMasteryAmount
@@ -39,10 +41,12 @@ export function applyRepRewards(skillRef, reps) {
     return {mastery: 0, xp: 0}
   }
 
+  const {pointsPerRep} = getTrackingRates()
+
   return {
     mastery: store.addSkillMastery(
       skillRef,
-      repMasteryAmount(node.data?.state, reps)
+      repMasteryAmount(node.data?.state, reps, pointsPerRep)
     ),
     xp: 0
   }
@@ -63,9 +67,11 @@ export function applyWorkoutRewards(skillRef, durationSeconds) {
     return 0
   }
 
+  const {pointsPerMinute} = getTrackingRates()
+
   return store.addSkillMastery(
     skillRef,
-    workoutMasteryAmount(node.data?.state, durationSeconds)
+    workoutMasteryAmount(node.data?.state, durationSeconds, pointsPerMinute)
   )
 }
 
@@ -84,10 +90,89 @@ export function applyKnowledgeRewards(skillRef, durationSeconds) {
     return 0
   }
 
+  const {pointsPerMinute} = getTrackingRates()
+
   return store.addSkillXp(
     skillRef,
-    knowledgeXpAmount(node.data?.state, durationSeconds)
+    knowledgeXpAmount(node.data?.state, durationSeconds, pointsPerMinute)
   )
+}
+
+/**
+ * Bucht Minuten-Differenzen eines Skill-Eintrags.
+ *
+ * `axis: 'knowledge'` → XP (1/min, ab `available`)
+ * `axis: 'workout'`   → Mastery (1/min, ab `active`)
+ * Negative Deltas ziehen höchstens das am Eintrag hinterlegte Guthaben ab.
+ *
+ * @param {Object} entry Skill-Statistik-Eintrag
+ * @param {number} deltaMinutes Differenz der Minuten
+ * @param {'knowledge'|'workout'} axis Achse
+ * @returns {{mastery: number, xp: number}} tatsächliche Änderung
+ */
+export function adjustSkillMinutesRewards(entry, deltaMinutes, axis = 'knowledge') {
+  if (!entry?.skillRef?.nodeId) {
+    return {mastery: 0, xp: 0}
+  }
+
+  const minutes = Math.trunc(Number(deltaMinutes) || 0)
+
+  if (minutes === 0) {
+    return {mastery: 0, xp: 0}
+  }
+
+  const store = skillStore()
+  const node = store.getSkillNode(entry.skillRef)
+
+  if (!node) {
+    return {mastery: 0, xp: 0}
+  }
+
+  const state = node.data?.state
+  const isWorkout = axis === 'workout'
+  const {pointsPerMinute} = getTrackingRates()
+  const stored = Math.max(
+    0,
+    Number(isWorkout ? entry.mastery : entry.xp) || 0
+  )
+
+  if (minutes > 0) {
+    const applied = isWorkout
+      ? store.addSkillMastery(
+        entry.skillRef,
+        workoutMasteryAmount(state, minutes * 60, pointsPerMinute)
+      )
+      : store.addSkillXp(
+        entry.skillRef,
+        knowledgeMinutesXp(state, minutes, pointsPerMinute)
+      )
+
+    if (isWorkout) {
+      entry.mastery = stored + applied
+    } else {
+      entry.xp = stored + applied
+    }
+
+    return isWorkout
+      ? {mastery: applied, xp: 0}
+      : {mastery: 0, xp: applied}
+  }
+
+  const remove = Math.min(-minutes, stored)
+
+  if (remove > 0) {
+    if (isWorkout) {
+      store.addSkillMastery(entry.skillRef, -remove)
+      entry.mastery = stored - remove
+    } else {
+      store.addSkillXp(entry.skillRef, -remove)
+      entry.xp = stored - remove
+    }
+  }
+
+  return isWorkout
+    ? {mastery: -remove, xp: 0}
+    : {mastery: 0, xp: -remove}
 }
 
 /**

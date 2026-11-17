@@ -83,7 +83,7 @@
           :width="day.width"
           :height="chartHeight - margin.top"
           class="hover-target"
-          @mouseenter="showTooltip($event, day.tooltipLabel, tooltipItems(day))"
+          @mouseenter="showTooltip($event, day.tooltipLabel, tooltipItemsFor(day))"
           @mousemove="moveTooltip"
           @mouseleave="hideTooltip"
         />
@@ -97,7 +97,7 @@
           :cy="yScale(day.values.__value)"
           r="12"
           class="hover-target"
-          @mouseenter="showTooltip($event, day.tooltipLabel, tooltipItems(day))"
+          @mouseenter="showTooltip($event, day.tooltipLabel, tooltipItemsFor(day))"
           @mousemove="moveTooltip"
           @mouseleave="hideTooltip"
         />
@@ -167,6 +167,11 @@ const props = defineProps({
     type: Function,
     required: true
   },
+  // Optional: eigene Tooltip-Zeilen (z. B. Tages-Aufschlüsselung).
+  tooltipItems: {
+    type: Function,
+    default: null
+  },
   ariaLabel: {
     type: String,
     default: 'Zeitraumverlauf'
@@ -186,7 +191,7 @@ const props = defineProps({
   period: {
     type: String,
     default: 'week',
-    validator: value => ['week', 'month'].includes(value)
+    validator: value => ['week', 'month', 'range'].includes(value)
   }
 })
 
@@ -304,7 +309,13 @@ const rangeLabel = computed(() => (
   )
 ))
 
-function tooltipItems(day) {
+function tooltipItemsFor(day) {
+  return props.tooltipItems
+    ? props.tooltipItems(day)
+    : defaultTooltipItems(day)
+}
+
+function defaultTooltipItems(day) {
   if (!hasSeries.value) {
     return [{ value: props.formatValue(day.values.__value) }]
   }

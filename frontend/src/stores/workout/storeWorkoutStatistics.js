@@ -28,6 +28,7 @@ import {getVideoKey} from '@/utils/videoIdentity'
 import {getStatistics} from '@/services/api/statisticsApi'
 import {
   adjustEntryRewards,
+  adjustSkillMinutesRewards,
   revertEntryRewards
 } from '@/services/skilltree/skillTrackingRewards'
 
@@ -522,6 +523,15 @@ export const useStoreWorkoutStatistics = defineStore(
 
         existingEntry.count = previousCount + normalizedReps
 
+        // Bisher reiner Minuten-Eintrag (`duration: 0`): Rep-Länge aus dem
+        // Formular übernehmen, sonst bliebe die Zeitrechnung bei 0.
+        if (!(Number(existingEntry.duration) >= 1)) {
+          existingEntry.duration = Math.max(
+            1,
+            Math.floor(Number(secondsPerRep) || 0)
+          )
+        }
+
         // Reps buchen XP + Mastery (1:1, abhängig vom Skill-Status).
         adjustEntryRewards(existingEntry, normalizedReps)
 
@@ -577,6 +587,104 @@ export const useStoreWorkoutStatistics = defineStore(
     }
 
     /**
+     * Trackt Minuten auf einen Skill (Selbsteinschätzung).
+     *
+     * `axis: 'knowledge'` → Wissen, Standard 4 XP je Minute (ab `available`)
+     * `axis: 'workout'`   → Workout, Standard 4 Mastery je Minute (ab `active`)
+     *
+     * Minuten liegen im selben Tages-Sammel-Eintrag wie Reps, damit die
+     * Statistik eine Zeile bleibt. Gespeichert werden die tatsächlich
+     * gebuchten Summen (`mastery` / `xp`).
+     *
+     * @param {Object} payload
+     * @param {string} payload.name Anzeigename
+     * @param {string} payload.category Kategorie
+     * @param {number} payload.minutes Minuten (>= 1)
+     * @param {'knowledge'|'workout'} [payload.axis] Achse
+     * @param {{treeId: string, nodeId: string}} payload.skillRef Herkunft
+     * @returns {Object|null} Der betroffene Statistik-Eintrag
+     */
+    function trackSkillMinutes(payload) {
+      const {
+        name,
+        category,
+        minutes,
+        axis = 'knowledge',
+        skillRef
+      } = payload
+
+      if (!skillRef?.nodeId) {
+        return null
+      }
+
+      const normalizedMinutes = Math.max(
+        1,
+        Math.floor(Number(minutes) || 0)
+      )
+      const isWorkout = axis === 'workout'
+      const field = isWorkout ? 'workoutMinutes' : 'minutes'
+      const date = getLocalDateKey()
+
+      if (!statistics.value[date]) {
+        statistics.value[date] = []
+      }
+
+      const existingEntry = statistics.value[date].find(
+        entry =>
+          entry.type === 'skill' &&
+          entry.skillRef?.treeId === skillRef.treeId &&
+          entry.skillRef?.nodeId === skillRef.nodeId
+      )
+
+      if (existingEntry) {
+        existingEntry[field] =
+          Math.max(0, Math.floor(Number(existingEntry[field]) || 0)) +
+          normalizedMinutes
+
+        adjustSkillMinutesRewards(existingEntry, normalizedMinutes, axis)
+
+        existingEntry.name = name || existingEntry.name
+
+        if (!existingEntry.category && category) {
+          existingEntry.category = category
+        }
+
+        touch(existingEntry)
+        saveStore()
+
+        return existingEntry
+      }
+
+      const newEntry = {
+        id: crypto.randomUUID(),
+        type: 'skill',
+        name,
+        category: category ?? null,
+        duration: 0,
+        count: 0,
+        ...(isWorkout
+          ? {workoutMinutes: normalizedMinutes}
+          : {minutes: normalizedMinutes}),
+        skillRef: {
+          treeId: skillRef.treeId,
+          nodeId: skillRef.nodeId
+        },
+        mastery: 0,
+        xp: 0
+      }
+
+      adjustSkillMinutesRewards(newEntry, normalizedMinutes, axis)
+
+      touch(newEntry)
+
+      statistics.value[date].push(newEntry)
+
+      saveStore()
+
+      return newEntry
+    }
+
+    /**
      * Setzt die Anzahl (Reps bzw. Durchläufe) eines Eintrags absolut.
      * Wird vom CounterPopup im Skilltree genutzt.
      *
@@ -606,6 +714,44 @@ export const useStoreWorkoutStatistics = defineStore(
       adjustEntryRewards(entry, nextCount - entry.count)
 
       entry.count = nextCount
+
+      touch(entry)
+
+      saveStore()
+    }
+
+    /**
+     * Setzt geloggte Minuten eines Skill-Eintrags absolut.
+     *
+     * `axis: 'knowledge'` bucht XP, `'workout'` bucht Mastery.
+     * Wird von den Minuten-Chips in der Statistik genutzt.
+     *
+     * @param {string} date Tages-Key
+     * @param {string} entryId Eintrags-ID
+     * @param {number} minutes Neuer Wert (>= 1)
+     * @param {'knowledge'|'workout'} [axis] Achse
+     */
+    function setEntryMinutes(date, entryId, minutes, axis = 'knowledge') {
+      const entry =
+        statistics.value[date]?.find(
+          entry => entry.id === entryId
+        )
+
+      if (!entry) {
+        return
+      }
+
+      const field = axis === 'workout' ? 'workoutMinutes' : 'minutes'
+      const current = Math.max(0, Math.floor(Number(entry[field]) || 0))
+      const nextMinutes = Math.max(1, Math.floor(Number(minutes) || 0))
+
+      if (nextMinutes === current) {
+        return
+      }
+
+      adjustSkillMinutesRewards(entry, nextMinutes - current, axis)
+
+      entry[field] = nextMinutes
 
       touch(entry)
 
@@ -954,7 +1100,7 @@ export const useStoreWorkoutStatistics = defineStore(
       }
 
       // Skill-Verknüpfung: tatsächlich gebuchte Mastery/XP für exaktes
-      // Uncheck (Snapshot, inkl. Clamping am 1000er/3750er-Limit).
+      // Uncheck (Snapshot, inkl. Clamping am jeweiligen Maximum).
       if (
         (normalizedMastery > 0 || normalizedXp > 0) &&
         skillRef?.treeId &&
@@ -1297,7 +1443,9 @@ export const useStoreWorkoutStatistics = defineStore(
 
       trackVideo,
       trackSkill,
+      trackSkillMinutes,
       setEntryCount,
+      setEntryMinutes,
       increaseCount,
       decreaseCount,
       touchEntry,

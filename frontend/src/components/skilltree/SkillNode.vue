@@ -865,6 +865,7 @@ import {
 } from '@/data/skilltree/progressStyles'
 import {
   getLevelLabels,
+  MASTERY_MAX,
   masteryLevelFromValue,
   percentFromMastery,
   PROGRESS_MODES,
@@ -1257,7 +1258,7 @@ const masteryProgress = computed(() => {
     0,
     Math.min(
       100,
-      (props.data.mastery / 1000) * 100
+      (props.data.mastery / MASTERY_MAX) * 100
     )
   )
 })

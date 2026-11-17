@@ -1,6 +1,7 @@
 import {ref} from 'vue'
 
 export const MUSIC_PAGE_PATH = '/music'
+export const MUSIC_LIBRARY_PATH = '/music-library'
 
 /*
  * Merkt sich die letzte Seite außerhalb der Music-Page. Damit kehrt der

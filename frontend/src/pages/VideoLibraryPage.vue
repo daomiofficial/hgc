@@ -2,7 +2,7 @@
   <q-page>
     <!-- VIDEO LIBRARY -->
     <wrapper-card>
-      <wrapper-header :title="'Video Library'"/>
+      <wrapper-header :title="$t('navigation.libraries.video')"/>
 
       <VideoLibraryContent
         :active-video-id="activeVideo?.youtubeId ?? null"

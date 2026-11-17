@@ -44,7 +44,7 @@
       >
         <q-list style="min-width: 240px">
           <q-item
-            v-for="tool in lifestyleTools"
+            v-for="tool in menuTools"
             :key="tool.link"
             clickable
             v-close-popup
@@ -60,6 +60,56 @@
               {{ tool.title }}
             </q-item-section>
           </q-item>
+
+          <q-separator/>
+
+          <q-item
+            v-if="statisticsTool"
+            clickable
+            v-close-popup
+            :to="statisticsTool.link"
+          >
+            <q-item-section side>
+              <q-icon
+                size="sm"
+                :name="statisticsTool.icon"
+              />
+            </q-item-section>
+            <q-item-section>
+              {{ statisticsTool.title }}
+            </q-item-section>
+          </q-item>
+
+          <q-separator/>
+
+          <!-- Bibliotheken: kurze Labels, volle Namen im Tooltip -->
+          <div class="lifestyle-menu-libraries row justify-start q-gutter-sm q-px-md q-py-sm">
+            <q-btn
+              flat
+              dense
+              no-caps
+              class="toolbar-btn"
+              icon="mdi-bookshelf"
+              :label="$t('navigation.libraries.videoShort')"
+              to="/video-library"
+              v-close-popup
+            >
+              <q-tooltip>{{ $t('navigation.libraries.video') }}</q-tooltip>
+            </q-btn>
+
+            <q-btn
+              flat
+              dense
+              no-caps
+              class="toolbar-btn"
+              icon="mdi-playlist-music"
+              :label="$t('navigation.libraries.musicShort')"
+              to="/music-library"
+              v-close-popup
+            >
+              <q-tooltip>{{ $t('navigation.libraries.music') }}</q-tooltip>
+            </q-btn>
+          </div>
         </q-list>
       </q-btn-dropdown>
 
@@ -79,6 +129,17 @@ import ButtonHome from '@/components/button/ButtonHome.vue'
 import {lifestyleTools} from '@/data/lifestyleTools'
 
 const $q = useQuasar()
+
+// Video Library und Statistics leben im Menü-Fußbereich. Die zentrale
+// Liste bleibt unverändert, damit ToolSwitcherSelect dieselben Tools behält.
+const statisticsTool = lifestyleTools.find(
+  tool => tool.link === '/statistics'
+)
+
+const menuTools = lifestyleTools.filter(tool => (
+  tool.link !== '/statistics' &&
+  tool.link !== '/video-library'
+))
 </script>
 
 <style>

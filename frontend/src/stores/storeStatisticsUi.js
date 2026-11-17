@@ -22,6 +22,7 @@ const DEFAULTS = Object.freeze({
   activeTab: 'workout',
   workoutView: 'raw',
   todoView: 'raw',
+  characterView: 'overview',
   // Muss zu WORKOUT_ALL_CATEGORIES in StatisticsPage.vue passen.
   workoutCategory: '__all__',
   // 'week' oder 'month' für die Ernährungsstatistik.
@@ -44,6 +45,7 @@ export const useStoreStatisticsUi = defineStore(
     const activeTab = ref(DEFAULTS.activeTab)
     const workoutView = ref(DEFAULTS.workoutView)
     const todoView = ref(DEFAULTS.todoView)
+    const characterView = ref(DEFAULTS.characterView)
     const workoutCategory = ref(DEFAULTS.workoutCategory)
     const nutritionPeriod = ref(DEFAULTS.nutritionPeriod)
     const workoutPeriod = ref(DEFAULTS.workoutPeriod)
@@ -65,6 +67,9 @@ export const useStoreStatisticsUi = defineStore(
       activeTab.value = saved.activeTab ?? DEFAULTS.activeTab
       workoutView.value = saved.workoutView ?? DEFAULTS.workoutView
       todoView.value = saved.todoView ?? DEFAULTS.todoView
+      if (['overview', 'history'].includes(saved.characterView)) {
+        characterView.value = saved.characterView
+      }
       workoutCategory.value =
         saved.workoutCategory ?? DEFAULTS.workoutCategory
 
@@ -93,6 +98,7 @@ export const useStoreStatisticsUi = defineStore(
         activeTab: activeTab.value,
         workoutView: workoutView.value,
         todoView: todoView.value,
+        characterView: characterView.value,
         workoutCategory: workoutCategory.value,
         nutritionPeriod: nutritionPeriod.value,
         workoutPeriod: workoutPeriod.value,
@@ -105,6 +111,7 @@ export const useStoreStatisticsUi = defineStore(
       activeTab.value = DEFAULTS.activeTab
       workoutView.value = DEFAULTS.workoutView
       todoView.value = DEFAULTS.todoView
+      characterView.value = DEFAULTS.characterView
       workoutCategory.value = DEFAULTS.workoutCategory
       nutritionPeriod.value = DEFAULTS.nutritionPeriod
       workoutPeriod.value = DEFAULTS.workoutPeriod
@@ -130,6 +137,7 @@ export const useStoreStatisticsUi = defineStore(
       activeTab,
       workoutView,
       todoView,
+      characterView,
       workoutCategory,
       nutritionPeriod,
       workoutPeriod,

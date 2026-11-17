@@ -1,5 +1,14 @@
 Migrations-System Aufschriebe
 
+**STATUS (17.11.2026)**
+`CURRENT_SCHEMA_VERSION = 5`.
+`v4 → v5` skaliert die Skill-Werte in `hgc-skilltrees`: Mastery ×10
+(0–10.000), XP ×0,8 (0–3.000). Beide Faktoren erhalten die erreichte
+Stufe exakt; gebuchte Skill-Mengen in `hgc-workout-statistics`
+(Snapshot, Einheit, `checks[]`) werden mit denselben Faktoren skaliert.
+`v3 → v4` ergänzt die Musikbibliothek (Ordnerpfad, Metadaten, Tags,
+Playlists).
+
 **STATUS (27.10.2026)**
 V0.3 umgesetzt: `CURRENT_SCHEMA_VERSION = 3`.
 `v2 → v3` ergänzt in der Video Library bei jedem Video ein `tags`-Array
@@ -62,7 +71,9 @@ src/migration/
 │   └── versions/
 │       ├── v0-to-v1.js          Altdaten (nacktes JSON) → Envelope
 │       ├── v1-to-v2.js          Tagebuch-Eintrag id → id + foodId
-│       └── v2-to-v3.js          Video Library: tags-Array ergänzen
+│       ├── v2-to-v3.js          Video Library: tags-Array ergänzen
+│       ├── v3-to-v4.js          Musikbibliothek: Metadaten/Tags/Playlists
+│       └── v4-to-v5.js          Skilltrees: Mastery 10.000 / XP 3.000
 
 Store-Wissen, das die Migration nutzt (eine Quelle für Store + Migration):
 src/stores/nutrition/nutritionDiaryMigration.js

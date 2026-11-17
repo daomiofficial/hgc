@@ -82,6 +82,33 @@ function formatDuration(seconds) {
 }
 
 /**
+ * Formatiert eine Video-Dauer für Listen/Builder.
+ * Unter einer Minute werden Sekunden angezeigt, damit kurze Clips
+ * nicht als „0 min" erscheinen.
+ *
+ * Beispiele:
+ * - 20   → "20 sec"
+ * - 59   → "59 sec"
+ * - 90   → "2 min"
+ *
+ * @param {number} seconds
+ * @returns {string} Formatierte Dauer
+ */
+function formatVideoDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return '—'
+  }
+
+  const rounded = Math.max(1, Math.round(seconds))
+
+  if (rounded < 60) {
+    return `${rounded} sec`
+  }
+
+  return formatDuration(seconds)
+}
+
+/**
  * Formatiert eine Dauer für ein Eingabefeld.
  *
  * Im Gegensatz zu formatDuration() wird hier das Eingabeformat
@@ -160,6 +187,7 @@ function formatTimestamp(totalSeconds) {
 export {
   parseDuration,
   formatDuration,
+  formatVideoDuration,
   formatDurationInput,
   formatTimestamp
 }

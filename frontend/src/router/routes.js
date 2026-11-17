@@ -9,6 +9,7 @@ const routes = [
       { path: 'builder', component: () => import('@/pages/WorkoutBuilderPage.vue') },
       { path: 'video-library', component: () => import('@/pages/VideoLibraryPage.vue') },
       { path: 'music', component: () => import('@/pages/MusicPage.vue') },
+      { path: 'music-library', alias: 'musiclibrary', component: () => import('@/pages/MusicLibraryPage.vue') },
       { path: 'rlg', component: () => import('@/pages/RLGPage.vue') },
       { path: 'statistics', alias: 'statistic', component: () => import('@/pages/StatisticsPage.vue') },
       { path: 'skill-tree',  alias: ['skill-trees', 'skilltree', 'skilltrees'], component: () => import('@/pages/SkillTreePage.vue') },
@@ -27,6 +28,11 @@ const routes = [
       // INFO PAGES
       { path: 'introduction', alias: 'about', component: () => import('@/pages/AboutUsPage.vue') },
       { path: 'credits', component: () => import('@/pages/CreditsPage.vue') },
+      { path: 'system-map', alias: 'systemmap', component: () => import('@/pages/SystemMapPage.vue') },
+      { path: 'tools-test', component: () => import('@/pages/ToolsTestPage.vue') },
+      // Rechtstexte (Texte in src/data/legal.js)
+      { path: 'impressum', alias: 'imprint', component: () => import('@/pages/ImpressumPage.vue') },
+      { path: 'datenschutz', alias: 'privacy', component: () => import('@/pages/DatenschutzPage.vue') },
       // TODO: /knowledge/ get's 403 error on page reload
       { path: 'knowledge', component: () => import('@/pages/knowledge/KnowledgeHomePage.vue') },
       { path: 'knowledge/breathwork', component: () => import('@/pages/knowledge/articles/BreathworkIntro.vue') },

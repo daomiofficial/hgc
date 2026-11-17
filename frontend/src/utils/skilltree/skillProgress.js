@@ -37,27 +37,27 @@ export const XP_OVERRIDE_MODES = Object.freeze([
 
 // Level 1-5 werden ab diesen kumulierten XP-Ständen erreicht.
 export const XP_LEVEL_THRESHOLDS = Object.freeze([
-  750,
-  1500,
-  2250,
-  3000,
-  3750
+  600,
+  1200,
+  1800,
+  2400,
+  3000
 ])
 
 // Höchster XP-Stand = Level 5. XP bleibt damit analog zu Mastery eine
 // 0-basierte Zahl; Level werden nie gespeichert.
 export const XP_MAX = XP_LEVEL_THRESHOLDS[XP_LEVEL_THRESHOLDS.length - 1]
 
-// Mastery bleibt bei 0-1000; Level 5 entspricht voller Mastery.
+// Mastery bleibt bei 0-10000; Level 5 entspricht voller Mastery.
 export const MASTERY_LEVEL_THRESHOLDS = Object.freeze([
-  200,
-  400,
-  600,
-  800,
-  1000
+  2000,
+  4000,
+  6000,
+  8000,
+  10000
 ])
 
-export const MASTERY_MAX = 1000
+export const MASTERY_MAX = 10000
 
 // Namensstile für die 5 Stufen. Dreyfus ist der Default; Gaming nutzt
 // die übliche, kürzere Progression aus Spielen.
@@ -125,7 +125,7 @@ export function masteryLevelFromValue(value) {
 }
 
 /**
- * Untergrenze einer Stufe. Level 0 beginnt bei 0, Level 1 bei 200 usw.
+ * Untergrenze einer Stufe. Level 0 beginnt bei 0, Level 1 bei 2000 usw.
  * Damit lassen sich Stufen-Sprünge bauen, ohne Schwellen zu duplizieren.
  *
  * @param {number} level 0-5
@@ -191,7 +191,7 @@ export function xpLevelMinValue(level) {
 }
 
 export function percentFromMastery(value) {
-  return Math.round(clampProgressValue(value) / 10)
+  return Math.round((clampProgressValue(value) / MASTERY_MAX) * 100)
 }
 
 export function masteryFromPercent(percent) {
@@ -201,7 +201,7 @@ export function masteryFromPercent(percent) {
     return 0
   }
 
-  return clampProgressValue(Math.round(numeric * 10))
+  return clampProgressValue(Math.round((numeric / 100) * MASTERY_MAX))
 }
 
 export function normalizeProgressDisplay(display) {

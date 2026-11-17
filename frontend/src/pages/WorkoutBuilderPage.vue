@@ -105,6 +105,7 @@
               v-if="$q.screen.lt.sm && libraryCollapsed"
               flat
               size="16px"
+              color="primary"
               class="video-list-head__btn library-collapse-btn toolbar-btn"
               icon="mdi-chevron-left"
               aria-label="Expand library"
@@ -130,6 +131,117 @@
               :class="{ 'video-item-active': element.id === activePlaylistItemId }"
               @click.stop="onWorkoutVideoClick(element)"
             >
+              <!-- TRAININGS-CHIP: eigene Sektion über dem Header -->
+              <div
+                v-if="enableDrag"
+                class="video-training-type-row"
+              >
+                <q-btn
+                  class="video-training-type"
+                  :class="`video-training-type--${trainingTypeOf(element)}`"
+                  dense
+                  flat
+                  no-caps
+                  :aria-label="$t('SkillTree.trainingType.label')"
+                  :title="$t('SkillTree.trainingType.label')"
+                  @click.stop
+                >
+                  <q-icon
+                    class="video-training-type__source"
+                    :name="element.source === 'skill'
+                      ? 'mdi-diamond-stone'
+                      : trainingTypeIcon(element)"
+                    size="11px"
+                  />
+                  <span class="video-training-type__label">
+                    {{ $t('SkillTree.trainingType.' + trainingTypeOf(element) + '.name') }}
+                  </span>
+                  <q-icon
+                    class="video-training-type__chevron"
+                    name="mdi-chevron-down"
+                    size="12px"
+                  />
+
+                  <q-menu
+                    anchor="bottom right"
+                    self="top right"
+                    @click.stop
+                  >
+                    <q-list dense style="min-width: 250px">
+                      <q-item
+                        v-for="option in trainingTypeOptions"
+                        :key="option.value"
+                        clickable
+                        v-close-popup
+                        @click="setTrainingType(element, option.value)"
+                      >
+                        <q-item-section avatar>
+                          <q-icon :name="option.icon" size="18px" />
+                        </q-item-section>
+
+                        <q-item-section>
+                          <div class="training-type-option">
+                            <span>
+                              {{ $t('SkillTree.trainingType.' + option.value + '.name') }}
+                            </span>
+
+                            <span
+                              v-if="option.hint"
+                              class="training-type-option__hint"
+                            >
+                              {{ $t('SkillTree.trainingType.' + option.value + '.hint') }}
+                            </span>
+                          </div>
+                        </q-item-section>
+
+                        <!-- Info: Details zur Trainingsart (mini-Dialog) -->
+                        <q-item-section side>
+                          <div @click.stop>
+                            <ButtonInfoDialog
+                              mini
+                              :title="$t('SkillTree.trainingType.' + option.value + '.name')"
+                              :tooltip="$t('global.label.moreinfo')"
+                            >
+                              <div class="training-type-info">
+                                <p class="q-mb-sm">
+                                  {{ $t('SkillTree.trainingType.' + option.value + '.summary') }}
+                                </p>
+
+                                <p
+                                  v-if="option.tip"
+                                  class="q-mb-sm"
+                                >
+                                  <q-icon
+                                    name="mdi-lightbulb-on-outline"
+                                    size="16px"
+                                    class="q-mr-xs"
+                                  />
+                                  {{ $t('SkillTree.trainingType.' + option.value + '.tip') }}
+                                </p>
+
+                                <p class="q-mb-none">
+                                  <strong>
+                                    {{ $t('SkillTree.trainingType.statsTitle') }}:
+                                  </strong>
+                                  {{ $t('SkillTree.trainingType.' + option.value + '.stats') }}
+                                </p>
+                              </div>
+                            </ButtonInfoDialog>
+                          </div>
+                        </q-item-section>
+
+                        <q-item-section
+                          v-if="trainingTypeOf(element) === option.value"
+                          side
+                        >
+                          <q-icon name="check" size="16px" />
+                        </q-item-section>
+                      </q-item>
+                    </q-list>
+                  </q-menu>
+                </q-btn>
+              </div>
+
               <!-- VIDEO HEADER -->
               <div class="row items-center q-px-sm q-pt-xs">
                 <q-icon
@@ -162,121 +274,17 @@
                   class="video-text"
                   :class="{ 'q-ml-sm': enableDrag || showPlaylistCheckboxes }"
                 >
+                  
+
+                  <!-- META: Kategorie • Dauer + Skill-/Offline-Icons -->
                   <div
                     class="video-meta-overline"
                     :class="{ 'video-meta-overline--active': element.id === activePlaylistItemId }"
                   >
                     <span class="video-meta-overline__category">{{ element.category }}</span>
-                    <span v-if="element.duration">• {{ formatDuration(element.duration) }}</span>
-                  </div>
-                  <div class="video-title">
-                    {{ element.name }}
+                    <span v-if="element.duration">• {{ formatVideoDuration(element.duration) }}</span>
 
-                    <q-btn
-                      v-if="enableDrag"
-                      class="video-training-type"
-                      :class="`video-training-type--${trainingTypeOf(element)}`"
-                      dense
-                      flat
-                      no-caps
-                      :aria-label="$t('SkillTree.trainingType.label')"
-                      :title="$t('SkillTree.trainingType.label')"
-                      @click.stop
-                    >
-                      <q-icon
-                        class="video-training-type__source"
-                        :name="element.source === 'skill'
-                          ? 'mdi-diamond-stone'
-                          : trainingTypeIcon(element)"
-                        size="10px"
-                      />
-                      <span class="video-training-type__label">
-                        {{ $t('SkillTree.trainingType.' + trainingTypeOf(element) + '.name') }}
-                      </span>
-                      <q-icon
-                        class="video-training-type__chevron"
-                        name="mdi-chevron-down"
-                        size="11px"
-                      />
-
-                      <q-menu
-                        anchor="bottom right"
-                        self="top right"
-                        @click.stop
-                      >
-                        <q-list dense style="min-width: 250px">
-                          <q-item
-                            v-for="option in trainingTypeOptions"
-                            :key="option.value"
-                            clickable
-                            v-close-popup
-                            @click="setTrainingType(element, option.value)"
-                          >
-                            <q-item-section avatar>
-                              <q-icon :name="option.icon" size="18px" />
-                            </q-item-section>
-
-                            <q-item-section>
-                              <div class="training-type-option">
-                                <span>
-                                  {{ $t('SkillTree.trainingType.' + option.value + '.name') }}
-                                </span>
-
-                                <span
-                                  v-if="option.hint"
-                                  class="training-type-option__hint"
-                                >
-                                  {{ $t('SkillTree.trainingType.' + option.value + '.hint') }}
-                                </span>
-                              </div>
-                            </q-item-section>
-
-                            <!-- Info: Details zur Trainingsart (mini-Dialog) -->
-                            <q-item-section side>
-                              <div @click.stop>
-                                <ButtonInfoDialog
-                                  mini
-                                  :title="$t('SkillTree.trainingType.' + option.value + '.name')"
-                                  :tooltip="$t('global.label.moreinfo')"
-                                >
-                                  <div class="training-type-info">
-                                    <p class="q-mb-sm">
-                                      {{ $t('SkillTree.trainingType.' + option.value + '.summary') }}
-                                    </p>
-
-                                    <p
-                                      v-if="option.tip"
-                                      class="q-mb-sm"
-                                    >
-                                      <q-icon
-                                        name="mdi-lightbulb-on-outline"
-                                        size="16px"
-                                        class="q-mr-xs"
-                                      />
-                                      {{ $t('SkillTree.trainingType.' + option.value + '.tip') }}
-                                    </p>
-
-                                    <p class="q-mb-none">
-                                      <strong>
-                                        {{ $t('SkillTree.trainingType.statsTitle') }}:
-                                      </strong>
-                                      {{ $t('SkillTree.trainingType.' + option.value + '.stats') }}
-                                    </p>
-                                  </div>
-                                </ButtonInfoDialog>
-                              </div>
-                            </q-item-section>
-
-                            <q-item-section
-                              v-if="trainingTypeOf(element) === option.value"
-                              side
-                            >
-                              <q-icon name="check" size="16px" />
-                            </q-item-section>
-                          </q-item>
-                        </q-list>
-                      </q-menu>
-                    </q-btn>
+                    <q-space/>
 
                     <!-- Skill-Verknüpfung: verbunden / verloren -->
                     <q-icon
@@ -284,7 +292,6 @@
                       :name="skillLinkOf(element).linked
                         ? 'mdi-link-variant'
                         : 'mdi-link-variant-off'"
-                      class="q-ml-xs"
                       :class="skillLinkOf(element).linked
                         ? 'text-primary'
                         : 'text-warning'"
@@ -315,13 +322,13 @@
                     </q-icon>
                   </div>
 
-                  <div
-                    v-if="element.description"
-                    class="video-category"
-                    style="font-size: 11px;"
-                  >
-                    {{ element.description }}
-                  </div>
+                  <ExpandableVideoText
+                    :title="element.name"
+                    :description="element.description"
+                    :expanded="isEntryExpanded('playlist', element.id)"
+                    title-class="video-title"
+                    @toggle="toggleEntryExpanded('playlist', element.id)"
+                  />
 
                   <VideoTagChips
                     :tags="element.tags"
@@ -565,7 +572,7 @@
                   <q-btn
                     flat
                     round
-                    :dense="$q.screen.lt.sm"
+                    dense
                     icon="more_vert"
                     class="entry-options-btn toolbar-btn"
                     :class="{ 'playlist-check-done': !showPlaylistCheckboxes && isPlaylistEntryDone(element) }"
@@ -706,10 +713,9 @@
                     :class="{ 'video-meta-overline--active': (activeVideoSource === 'library' && element.id === activeVideo?.id) }"
                   >
                     <span class="video-meta-overline__category">{{ element.category }}</span>
-                    <span v-if="element.duration">• {{ formatDuration(element.duration) }}</span>
-                  </div>
-                  <div class="library-video-title">
-                    {{ element.name }}
+                    <span v-if="element.duration">• {{ formatVideoDuration(element.duration) }}</span>
+
+                    <q-space/>
 
                     <q-icon
                       v-if="storeVideoLibrary.isLocalVideoAvailable(element)"
@@ -722,14 +728,13 @@
                       <q-tooltip>Offline verfügbar</q-tooltip>
                     </q-icon>
                   </div>
-
-                  <div
-                    v-if="element.description"
-                    class="library-video-category"
-                    style="font-size: 11px;"
-                  >
-                    {{ element.description }}
-                  </div>
+                  <ExpandableVideoText
+                    :title="element.name"
+                    :description="element.description"
+                    :expanded="isEntryExpanded('library', element.id)"
+                    title-class="video-title"
+                    @toggle="toggleEntryExpanded('library', element.id)"
+                  />
 
                   <VideoTagChips
                     :tags="element.tags"
@@ -742,7 +747,7 @@
                   <q-btn
                     flat
                     round
-                    :dense="$q.screen.lt.sm"
+                    dense
                     icon="more_vert"
                     class="entry-options-btn toolbar-btn"
                     style="border-radius: 4px 0 3px 0 !important;"
@@ -1261,7 +1266,7 @@
 <script setup>
 // region IMPORTS
 import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
-import {Notify} from "quasar";
+import {Notify, useQuasar} from "quasar";
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import {VueDraggable} from 'vue-draggable-plus'
@@ -1282,13 +1287,14 @@ import {
 } from '@/stores/workout/storeWorkoutStatistics'
 import {useStoreWorkouts} from "@/stores/workout/storeWorkouts";
 
-import {formatDuration} from "@/utils/timeUtils";
+import {formatVideoDuration} from "@/utils/timeUtils";
 import {extractYouTubeId} from "@/utils/youtube";
 import {getVideoKey} from "@/utils/videoIdentity";
 
 import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
 import WorkoutTemplates from '@/components/workout/WorkoutTemplates.vue'
 import VideoTagChips from '@/components/video-library/VideoTagChips.vue'
+import ExpandableVideoText from '@/components/video-library/ExpandableVideoText.vue'
 import VideoPlayer from "@/components/VideoPlayer.vue";
 import WorkoutBuilderPageInfo from "@/components/page-info/WorkoutBuilderPageInfo.vue";
 import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
@@ -1308,6 +1314,8 @@ const storeWorkouts = useStoreWorkouts() // workouts list saving
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
 const storeSkilltree = useSkillTreeStore()
 
+const $q = useQuasar()
+
 // objects
 const videoPlayer = ref(null)
 
@@ -1315,8 +1323,33 @@ const videoPlayer = ref(null)
 const enableDrag = ref(false)
 
 const showVideoLibraryDialog = ref(false)
-// Mobile: Library-Spalte einklappen, damit die Playlist die volle Breite nutzt.
-const libraryCollapsed = ref(false)
+// Mobile: Library-Spalte standardmäßig einklappen, damit die Playlist die
+// volle Breite nutzt. Desktop startet ausgeklappt.
+const libraryCollapsed = ref($q.screen.lt.sm)
+
+// Aufgeklappte Titel-/Beschreibungsblöcke (lokal, nicht persistiert).
+const expandedEntryKeys = ref(new Set())
+
+function entryKey(scope, id) {
+  return `${scope}:${id}`
+}
+
+function isEntryExpanded(scope, id) {
+  return expandedEntryKeys.value.has(entryKey(scope, id))
+}
+
+function toggleEntryExpanded(scope, id) {
+  const key = entryKey(scope, id)
+  const next = new Set(expandedEntryKeys.value)
+
+  if (next.has(key)) {
+    next.delete(key)
+  } else {
+    next.add(key)
+  }
+
+  expandedEntryKeys.value = next
+}
 const showLogRepsDialog = ref(false)
 const logRepsVideo = ref(null)
 const showNewSessionDialog = ref(false)
@@ -1467,9 +1500,9 @@ function skillLinkOf(video) {
 
 /**
  * Bucht Tracking-Rewards auf den verknüpften Skill:
- * - Sets/Reps: 1 Rep = 1 Mastery (kein XP)
- * - Workout-Video: 1 Mastery pro angefangene Minute (kein XP)
- * - Wissensvideo: 1 XP pro angefangene Minute (keine Mastery)
+ * - Sets/Reps: 1 Rep = 1 Mastery (Standard, im Profil einstellbar)
+ * - Workout-Video: 4 Mastery pro angefangene Minute (Standard)
+ * - Wissensvideo: 4 XP pro angefangene Minute (Standard)
  * Wissens-XP gibt es nur einmal pro Tag und Video.
  * Liefert die tatsächlich gebuchten Werte (0 bei verlorener Verbindung).
  */
@@ -2949,22 +2982,36 @@ function repetitionWidth(value) {
   box-shadow: none !important;
 }
 
-// 3-Dots an Playlist-/Library-Einträgen: mobil kompakt (dense),
-// Desktop normale Button-Größe. Bleibt durch die Action-Container
-// rechtsbündig an der Kartenkante.
+// 3-Dots an Playlist-/Library-Einträgen: kompakt und bündig unten rechts.
+// Explizite min-width/min-height, weil Quasar bei `round dense` sonst
+// 2.4em (~34 px) erzwingt.
 .entry-options-btn {
   flex: 0 0 auto;
 
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+
   border: 0 !important;
   box-shadow: none !important;
+
+  .q-icon {
+    font-size: 20px;
+  }
 }
 
 @media (max-width: 599px) {
   .entry-options-btn {
-    width: 30px;
-    height: 30px;
-    min-height: 30px;
-    padding: 0;
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    min-height: 26px !important;
+
+    .q-icon {
+      font-size: 18px;
+    }
   }
 }
 
@@ -3381,6 +3428,20 @@ function repetitionWidth(value) {
   font-weight: 400;
 }
 
+// Dünne Full-Width-Sektion am oberen Rand des Eintrags (nur Edit-Mode).
+.video-training-type-row {
+  display: flex;
+  align-items: center;
+
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  overflow: hidden;
+}
+
 .video-training-type {
   // Basis-Farbe pro Trainingsart; die aktive Zeile leitet daraus eine
   // aufgehellte Variante ab (dunkler Teal-Hintergrund).
@@ -3388,25 +3449,27 @@ function repetitionWidth(value) {
   --training-type-color: var(--training-type-base);
   --training-type-bg: color-mix(in srgb, var(--q-primary) 12%, transparent);
 
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 3px;
+  justify-content: flex-start;
+  gap: 6px;
 
-  height: 18px !important;
-  min-height: 18px !important;
+  width: 100% !important;
+  height: 24px !important;
+  min-height: 24px !important;
 
-  margin: 0 4px;
-  padding: 0 5px;
+  margin: 0;
+  padding: 0 8px;
 
   // !important: MainLayout setzt im Dark Mode global
   // `body.body--dark .q-page button { border: gray solid 2px }`.
-  border: 1px solid color-mix(in srgb, var(--training-type-color) 55%, transparent) !important;
-  border-radius: 999px;
+  border: 0 !important;
+  border-radius: 0;
 
   background: var(--training-type-bg);
   color: var(--training-type-color);
 
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
   line-height: 1;
@@ -3415,7 +3478,10 @@ function repetitionWidth(value) {
 
   .q-btn__content {
     flex-wrap: nowrap;
-    gap: 2px;
+    justify-content: flex-start;
+    gap: 6px;
+
+    width: 100%;
 
     line-height: 1;
   }
@@ -3428,6 +3494,8 @@ function repetitionWidth(value) {
 }
 
 .video-training-type__chevron {
+  margin-left: auto;
+
   opacity: 0.7;
 }
 
@@ -3525,6 +3593,14 @@ function repetitionWidth(value) {
   // langen Titeln nicht unnötig hoch wird.
   line-height: 1.2;
   overflow-wrap: break-word;
+}
+
+// Android/Handy: Listen-Typografie eine Stufe kompakter.
+@media (max-width: 599px) {
+  .video-title {
+    font-size: 13px;
+    line-height: 1.15;
+  }
 }
 
 @media (max-width: 767px) {

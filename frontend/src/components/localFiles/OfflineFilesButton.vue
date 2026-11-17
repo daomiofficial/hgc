@@ -5,7 +5,7 @@
       round
       dense
       icon="mdi-folder-network"
-      class="relative-position"
+      class="offline-files-button relative-position"
       :size="$q.screen.lt.xs ? 'sm' : 'md'"
       aria-label="Offline-Dateien"
       @click="showDialog = true"
@@ -71,6 +71,10 @@ const tooltip = computed(() => {
 </script>
 
 <style scoped>
+.offline-files-button {
+  margin-right: 4px;
+}
+
 .offline-files-button__dot {
   position: absolute;
   right: 5px;

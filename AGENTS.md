@@ -19,6 +19,10 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 - Grenze: Arbeitsvorrat/Aufgaben → `TODO.md`; Struktur, Wissen, Entscheidungen, Risiken → `AI-README.md`.
 - Bei Teilabbruch oder offenen Resten: diese als offene Punkte in der README festhalten.
 
+## Kommunikation
+
+- **Häppchen statt Langtext:** pro Nachricht 1–3 Themen, dann Reaktion abwarten; gilt besonders für Konzeption und Entscheidungsfragen. Details: `AI-README.md` §1 „Zusammenarbeit".
+
 ## Qualität
 
 - **Quasar-Komponenten statt nativer HTML-Elemente**; Ausnahmen kurz kommentieren.

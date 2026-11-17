@@ -58,19 +58,22 @@
               </q-item-section>
 
               <q-item-section>
-                <q-item-label>{{ kindLabel(kind) }}</q-item-label>
+                <div class="row items-center q-gutter-xs">
+                  <q-item-label>{{ kindLabel(kind) }}</q-item-label>
 
-                <q-item-label
-                  caption
-                  :class="statusClass(kind)"
-                >
-                  {{ statusLabel(kind) }}
-                </q-item-label>
+                  <q-chip
+                    dense
+                    square
+                    :color="statusColor(kind)"
+                    text-color="white"
+                    :label="statusLabel(kind)"
+                    class="offline-files-status"
+                  />
+                </div>
 
                 <q-item-label
                   v-if="handleName(kind)"
-                  caption
-                  class="text-grey-6 ellipsis"
+                  class="offline-files-handle text-primary ellipsis"
                 >
                   {{ handleName(kind) }}
                 </q-item-label>
@@ -223,20 +226,24 @@ function statusLabel(kind) {
   return 'Nicht verbunden'
 }
 
-function statusClass(kind) {
+function statusColor(kind) {
   if (store.connecting[kind]) {
-    return 'text-grey-7'
+    return 'grey'
   }
 
   if (isConnected(kind)) {
-    return 'text-positive'
+    return 'positive'
   }
 
   if (!hasHandle(kind)) {
-    return 'text-grey-7'
+    return 'grey'
   }
 
-  return 'text-warning'
+  if (store.permissionFor(kind) === 'denied') {
+    return 'negative'
+  }
+
+  return 'orange'
 }
 
 async function connect(kind) {
@@ -258,5 +265,19 @@ async function disconnect(kind) {
 
 .offline-files-dialog--sheet {
   border-radius: 16px 16px 0 0;
+}
+
+.offline-files-status {
+  height: 18px;
+  min-height: 18px;
+  padding: 0 6px;
+  font-size: 0.66rem;
+  letter-spacing: 0.02em;
+}
+
+.offline-files-handle {
+  margin-top: 2px;
+  font-size: 0.78rem;
+  font-weight: 500;
 }
 </style>

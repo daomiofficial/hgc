@@ -1,5 +1,7 @@
 # HGC – Skill & Character Progression System
 
+> **Status:** Dieses Dokument ist die Konzept-/Visionsebene (Stand 09.11.2026), **keine** Implementierungsdoku. Der tatsächliche Code-Stand steht in `AI-README.md` (§Skilltree) und `TODO.md`. Der Abschnitt „Umsetzungsstand“ am Ende gleicht Konzept und Code ab.
+
 ## 1. Grundidee und Zielsetzung
 
 Das Skill-System von HGC soll persönliche Entwicklung spielerisch darstellen und gleichzeitig tatsächliche Fähigkeiten und Kompetenzen sichtbar machen.
@@ -499,6 +501,28 @@ Die Skilltrees bilden die Struktur der Entwicklung. Quests und Challenges verbin
 
 **Das übergeordnete Ziel:** HGC soll sowohl ein persönliches Entwicklungswerkzeug als auch ein nachvollziehbares System zur Dokumentation menschlicher Fähigkeiten werden.
 
+---
+
+# 12. Umsetzungsstand (17.11.2026)
+
+Abgleich Konzept ↔ Code. Details und Entscheidungen: `AI-README.md`; offene Arbeiten: `TODO.md`.
+
+| Konzept | Stand im Code |
+|---|---|
+| Skill-XP | Umgesetzt: `xp` 0–3.000 pro Skill, manuell + Tracking (Wissen: 1 XP/Minute). |
+| User-XP | Nur als globales Profil-Level aus Aktivitätsstatistiken; kein eigenes User-XP-Feld pro Skill. |
+| Skill Level 1–5 | Umgesetzt, aber aus **Mastery** abgeleitet (2.000/4.000/6.000/8.000/10.000), nicht aus XP. XP hat eine eigene Level-Skala (600er-Schritte bis 3.000). |
+| Mastery | Selbsteinschätzung 0–10.000 + Tracking (Reps/Workout); alte Werte wurden per Migration ×10 angehoben. Per-Skill-Ziele sind weiterhin offen. |
+| Confidence | Nicht umgesetzt. |
+| Character Attributes | Teilweise: Profil-„Charakterpunkte“ (STR/DEX/INT/WIS/CON/CHA) aus Mastery-Stufen + Tree-/Skill-Wert. Keine Detail Attributes, keine Gewichtung/Evidenz. |
+| Tracking | Umgesetzt: Skill-Reps, Workout-Videos, Kategorien, Tagesstatistik; Rückbuchung bei Korrekturen. |
+| Globale Skills | Nur innerhalb eines Trees/Sub-Trees; kein treeübergreifender globaler Skillgraph. |
+| Default/Individual Trees | Beides vorhanden (Seeds + eigene Trees, Sub-Tree-Referenzen). Keine Rankings/Vergleichbarkeit. |
+| Progression Paths / Meilensteine | Konzept besprochen (kategorisch/sequenziell), nicht umgesetzt. |
+| Quests & Challenges | Eigene Module vorhanden; keine automatische Confidence-Evidenz oder Skill-Verknüpfung. |
+| Rankings | Nicht umgesetzt. |
+
+**Nächste sinnvolle Schritte:** per-Skill-Ziele (Mastery/XP) mit Migration, Meilenstein-/Sequenz-Ansicht, Confidence als separates Feld, danach Attribut-Gewichtung.
 
 ---
 

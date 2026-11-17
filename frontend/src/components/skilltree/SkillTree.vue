@@ -134,14 +134,20 @@
                     Sub
                   </span>
 
-                  <button
-                    type="button"
-                    class="skill-tree-menu__name"
-                    :title="`${tree.title} laden`"
-                    @click="loadSkillTreeFromMenu(tree.id)"
-                  >
-                    {{ tree.title }}
-                  </button>
+                  <div class="skill-tree-menu__name-block">
+                    <button
+                      type="button"
+                      class="skill-tree-menu__name"
+                      :title="`${tree.title} laden`"
+                      @click="loadSkillTreeFromMenu(tree.id)"
+                    >
+                      {{ tree.title }}
+                    </button>
+
+                    <div class="skill-tree-menu__points-hint">
+                      {{ treePointStatLabel(tree.id) }}
+                    </div>
+                  </div>
 
                   <q-btn
                     flat
@@ -149,34 +155,11 @@
                     dense
                     icon="mdi-pencil-outline"
                     class="toolbar-btn skill-tree-menu__rename"
-                    :aria-label="`${tree.title} umbenennen`"
+                    :aria-label="`${tree.title} bearbeiten`"
                     @click.stop="openRenameSkillTree(tree.id)"
                   >
-                    <q-tooltip>Umbenennen</q-tooltip>
+                    <q-tooltip>Bearbeiten</q-tooltip>
                   </q-btn>
-                  </div>
-
-                  <div class="skill-tree-menu__row-points">
-                    <span class="skill-tree-menu__points-label">
-                      Charakterwert
-                    </span>
-
-                    <q-select
-                      :model-value="
-                        skillTreeSettingsStore.skillTreePointStats?.[tree.id]
-                          ?? CHARACTER_POINT_NONE
-                      "
-                      :options="treePointStatOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      options-dense
-                      hide-bottom-space
-                      class="skill-tree-menu__points-select"
-                      :aria-label="`Charakterwert für ${tree.title}`"
-                      @update:model-value="setTreePointStat(tree.id, $event)"
-                    />
                   </div>
                 </div>
               </VueDraggable>
@@ -2350,7 +2333,7 @@
                   :style="{
                     width: `${Math.max(
                       0,
-                      Math.min(100, (selectedNode.data.mastery / 1000) * 100)
+                      Math.min(100, percentFromMastery(selectedNode.data.mastery))
                     )}%`
                   }"
                 />
@@ -2376,7 +2359,7 @@
                     : 'Noch kein Level' }}
                 </template>
                 <template v-else>
-                  {{ selectedNode.data.mastery }} / 1000
+                  {{ selectedNode.data.mastery }} / {{ MASTERY_MAX }}
                 </template>
               </div>
 
@@ -2394,68 +2377,6 @@
             >
               Binär: gelernt / nicht gelernt. Der Status-Chip oben schaltet
               den Skill.
-            </div>
-
-            <!-- SCHNELLE MASTERY-STEUERUNG -->
-            <div
-              v-if="!selectedNodeIsEmbedded && selectedMasteryDisplay !== 'binary'"
-              class="skill-detail-panel__mastery-controls"
-            >
-              <q-btn
-                v-for="step in masteryDecreaseSteps"
-                :key="`minus-${step}`"
-                dense
-                flat
-                round
-                :label="masteryStepLabel(step, '−')"
-                :aria-label="t('SkillTree.mastery.decrease', {
-                  step: isPercentMastery ? `${step} %` : step
-                })"
-                class="toolbar-btn"
-                style="width: 32px; height: 32px; font-size: 10px"
-                :disable="!canEditMastery || selectedNode.data.mastery <= 0"
-                @click="changeMasteryDisplay(-step)"
-              />
-
-              <q-btn
-                dense
-                flat
-                icon="remove"
-                :aria-label="isPercentMastery
-                  ? 'Meisterschaft um 1 % verringern'
-                  : t('SkillTree.mastery.decrease', {step: 1})"
-                class="toolbar-btn"
-                :disable="!canEditMastery || selectedNode.data.mastery <= 0"
-                @click="changeMasteryDisplay(-1)"
-              />
-
-              <q-btn
-                dense
-                flat
-                icon="add"
-                :aria-label="isPercentMastery
-                  ? 'Meisterschaft um 1 % erhöhen'
-                  : t('SkillTree.mastery.increase', {step: 1})"
-                class="toolbar-btn"
-                :disable="!canEditMastery || selectedNode.data.mastery >= 1000"
-                @click="changeMasteryDisplay(1)"
-              />
-
-              <q-btn
-                v-for="step in masteryIncreaseSteps"
-                :key="`plus-${step}`"
-                dense
-                flat
-                round
-                :label="masteryStepLabel(step, '+')"
-                :aria-label="t('SkillTree.mastery.increase', {
-                  step: isPercentMastery ? `${step} %` : step
-                })"
-                class="toolbar-btn"
-                style="width: 32px; height: 32px; font-size: 10px"
-                :disable="!canEditMastery || selectedNode.data.mastery >= 1000"
-                @click="changeMasteryDisplay(step)"
-              />
             </div>
           </div>
 
@@ -2538,61 +2459,6 @@
               </div>
             </template>
 
-            <!-- SCHNELLE XP-STEUERUNG -->
-            <div
-              v-if="!selectedNodeIsEmbedded
-                && selectedXpDisplay !== 'off'
-                && selectedXpDisplay !== 'binary'"
-              class="skill-detail-panel__mastery-controls"
-            >
-              <q-btn
-                v-for="step in xpDecreaseSteps"
-                  :key="`xp-minus-${step}`"
-                  dense
-                  flat
-                  round
-                  :label="xpStepLabel(step, '−')"
-                  :aria-label="`XP um ${isPercentXp ? `${step} %` : step} verringern`"
-                  class="toolbar-btn"
-                  style="width: 32px; height: 32px; font-size: 10px"
-                  :disable="!canEditXp || selectedXpValue <= 0"
-                  @click="changeXpDisplay(-step)"
-                />
-
-                <q-btn
-                  v-for="step in xpIncreaseSteps"
-                  :key="`xp-plus-${step}`"
-                  dense
-                  flat
-                  round
-                  :label="xpStepLabel(step, '+')"
-                  :aria-label="`XP um ${isPercentXp ? `${step} %` : step} erhöhen`"
-                  class="toolbar-btn"
-                  style="width: 32px; height: 32px; font-size: 10px"
-                  :disable="!canEditXp || selectedXpValue >= XP_MAX"
-                  @click="changeXpDisplay(step)"
-                />
-
-              <q-btn
-                dense
-                flat
-                icon="remove"
-                aria-label="XP um 1 verringern"
-                class="toolbar-btn"
-                :disable="!canEditXp || selectedXpValue <= 0"
-                @click="changeXp(-1)"
-              />
-
-              <q-btn
-                dense
-                flat
-                icon="add"
-                aria-label="XP um 1 erhöhen"
-                class="toolbar-btn"
-                :disable="!canEditXp || selectedXpValue >= XP_MAX"
-                @click="changeXp(1)"
-              />
-            </div>
           </div>
 
           <!-- TRAINING -->
@@ -2602,18 +2468,19 @@
           >
             <label>Training</label>
 
-            <!-- Heute bereits getrackt: schneller Reps-Zähler -->
+            <!-- Heute bereits getrackt: Schnellzähler + Minuten -->
             <div
               v-if="todaySkillEntry"
               class="skill-detail-panel__training"
             >
               <q-btn
+                v-if="todaySkillReps > 0"
                 flat
                 dense
                 no-caps
                 class="skill-detail-panel__training-chip"
               >
-                {{ todaySkillEntry.count }} Reps
+                {{ todaySkillReps }} Reps
                 <q-icon
                   name="expand_more"
                   size="16px"
@@ -2623,20 +2490,38 @@
                 <!-- CounterPopup bringt die ±1-Reihe selbst mit;
                      steps ergänzen nur die Sprünge. -->
                 <CounterPopup
-                  :value="todaySkillEntry.count"
+                  :value="todaySkillReps"
                   :steps="[5, 10]"
                   :min="1"
                   @update:value="setTodaySkillReps"
                 />
               </q-btn>
 
+              <span
+                v-if="todaySkillMinutes > 0"
+                class="skill-detail-panel__training-minutes"
+              >
+                {{ todaySkillMinutes }} min Wissen
+              </span>
+
+              <span
+                v-if="todaySkillWorkoutMinutes > 0"
+                class="skill-detail-panel__training-minutes skill-detail-panel__training-minutes--workout"
+              >
+                {{ todaySkillWorkoutMinutes }} min Workout
+              </span>
+
               <div class="skill-detail-panel__training-meta">
-                {{ todaySkillEntry.duration }} s/Rep
-                <span v-if="todaySkillEntry.weight != null">
+                <span v-if="todaySkillReps > 0">
+                  {{ todaySkillEntry.duration }} s/Rep
+                </span>
+                <span
+                  v-if="todaySkillReps > 0 && todaySkillEntry.weight != null"
+                >
                   · {{ formatEntryWeight(todaySkillEntry) }} kg
                 </span>
                 <span v-if="todaySkillEntry.category">
-                  · {{ todaySkillEntry.category }}
+                  {{ todaySkillReps > 0 ? '· ' : '' }}{{ todaySkillEntry.category }}
                 </span>
               </div>
             </div>
@@ -2644,7 +2529,7 @@
             <q-btn
               class="skill-detail-panel__training-log"
               icon="fitness_center"
-              :label="todaySkillEntry ? 'Weitere Reps loggen' : 'Training loggen'"
+              :label="todaySkillEntry ? 'Weiteren Fortschritt loggen' : 'Fortschritt loggen'"
               no-caps
               unelevated
               @click="prepareTrackSkill"
@@ -2655,96 +2540,326 @@
                 class="skill-track-menu"
               >
                 <div class="skill-track-menu__body">
-                  <div class="skill-track-menu__title">
-                    Training loggen
+                  <div class="skill-track-menu__header">
+                    <div class="skill-track-menu__title">
+                      Fortschritt loggen
+                    </div>
+
+                    <div
+                      v-if="selectedNode"
+                      class="skill-track-menu__subtitle"
+                    >
+                      {{ selectedNode.data.title }}
+                    </div>
                   </div>
 
-                  <div
-                    v-if="selectedNode"
-                    class="skill-track-menu__subtitle"
-                  >
-                    {{ selectedNode.data.title }}
-                  </div>
+                  <q-separator class="skill-track-menu__separator" />
 
-                  <q-input
-                    v-model="trackSkillForm.title"
-                    label="Titel"
+                  <!-- Nur dieser Bereich scrollt; Kopf und Aktionsleiste bleiben fest. -->
+                  <div class="skill-track-menu__scroll">
+                  <q-btn-toggle
+                    v-model="trackSkillMode"
+                    :options="trackSkillModeOptions"
                     dense
-                    outlined
-                    autofocus
-                    class="skill-track-menu__field"
+                    no-caps
+                    unelevated
+                    toggle-color="primary"
+                    class="skill-track-menu__modes"
                   />
 
-                  <q-input
-                    v-model="trackSkillForm.reps"
-                    label="Reps *"
-                    type="number"
-                    dense
-                    outlined
-                    :min="1"
-                    :max="999"
-                    class="skill-track-menu__field"
-                  />
+                  <q-separator class="skill-track-menu__separator" />
 
-                  <q-input
-                    v-model="trackSkillForm.weight"
-                    label="Gewicht (optional)"
-                    type="number"
-                    suffix="kg"
-                    dense
-                    outlined
-                    :min="0"
-                    :max="2000"
-                    step="0.5"
-                    class="skill-track-menu__field"
-                  />
+                  <!-- REPS: Chips + Inline-Stepper, alles ohne Tastatur -->
+                  <template v-if="trackSkillMode === 'reps'">
+                    <div class="skill-track-menu__label">
+                      Wiederholungen
+                    </div>
 
-                  <q-input
-                    v-model="trackSkillForm.secondsPerRep"
-                    label="Länge pro Rep (Sekunden)"
-                    type="number"
-                    dense
-                    outlined
-                    :min="1"
-                    :max="60"
-                    :disable="Boolean(todaySkillEntry)"
-                    class="skill-track-menu__field"
-                  />
+                    <div class="skill-track-menu__chips">
+                      <q-btn
+                        v-for="value in TRACK_REP_CHIPS"
+                        :key="`rep-chip-${value}`"
+                        dense
+                        flat
+                        no-caps
+                        class="track-chip"
+                        :label="value"
+                        :aria-label="`${value} Reps eintragen`"
+                        @click="setTrackSkillReps(value)"
+                      />
+                    </div>
 
-                  <q-select
-                    v-model="trackSkillForm.category"
-                    :options="videoCategories"
-                    label="Kategorie"
-                    dense
-                    outlined
-                    :disable="Boolean(todaySkillEntry)"
-                    class="skill-track-menu__field"
-                  />
+                    <div class="skill-track-menu__stepper">
+                      <q-btn
+                        dense
+                        flat
+                        no-caps
+                        label="−5"
+                        class="toolbar-btn track-stepper-btn"
+                        aria-label="Fünf Reps weniger"
+                        :disable="trackSkillReps <= 0"
+                        @click="stepTrackSkillReps(-5)"
+                      />
 
-                  <div
-                    v-if="todaySkillEntry"
-                    class="skill-track-menu__hint"
-                  >
-                    Kategorie und Rep-Länge gelten für den heutigen Eintrag.
-                  </div>
+                      <q-btn
+                        dense
+                        flat
+                        round
+                        icon="remove"
+                        class="toolbar-btn"
+                        aria-label="Ein Rep weniger"
+                        :disable="trackSkillReps <= 0"
+                        @click="stepTrackSkillReps(-1)"
+                      />
 
-                  <div class="skill-track-menu__summary">
-                    <template v-if="trackSkillValid">
-                      {{ trackSkillReps }} ×
-                      {{ trackSkillForm.secondsPerRep }} s =
-                      {{ formatTrainingDuration(trackSkillTotalSeconds) }}
-                      <span v-if="trackSkillWeight != null">
-                        · {{ formatWeight(trackSkillWeight) }} kg
-                      </span>
-                    </template>
+                      <q-input
+                        v-model="trackSkillForm.reps"
+                        type="number"
+                        placeholder="0"
+                        dense
+                        borderless
+                        hide-bottom-space
+                        input-class="text-center"
+                        class="skill-track-menu__stepper-input"
+                        :min="1"
+                        :max="999"
+                      />
 
-                    <span
-                      v-else
+                      <q-btn
+                        dense
+                        flat
+                        round
+                        icon="add"
+                        class="toolbar-btn"
+                        aria-label="Ein Rep mehr"
+                        @click="stepTrackSkillReps(1)"
+                      />
+
+                      <q-btn
+                        dense
+                        flat
+                        no-caps
+                        label="+5"
+                        class="toolbar-btn track-stepper-btn"
+                        aria-label="Fünf Reps mehr"
+                        @click="stepTrackSkillReps(5)"
+                      />
+                    </div>
+
+                    <div class="skill-track-menu__row">
+                      <q-input
+                        v-model="trackSkillForm.weight"
+                        label="Gewicht"
+                        type="number"
+                        suffix="kg"
+                        dense
+                        outlined
+                        :min="0"
+                        :max="2000"
+                        step="0.5"
+                        class="skill-track-menu__field"
+                      />
+
+                      <q-input
+                        v-model="trackSkillForm.secondsPerRep"
+                        label="Sek. / Rep"
+                        type="number"
+                        dense
+                        outlined
+                        :min="1"
+                        :max="60"
+                        :disable="Boolean(todaySkillEntry)"
+                        class="skill-track-menu__field"
+                      />
+                    </div>
+
+                    <q-select
+                      v-model="trackSkillForm.category"
+                      :options="videoCategories"
+                      label="Kategorie"
+                      dense
+                      outlined
+                      :disable="Boolean(todaySkillEntry)"
+                      class="skill-track-menu__field"
+                    />
+
+                    <div
+                      v-if="todaySkillEntry"
                       class="skill-track-menu__hint"
                     >
-                      Reps erforderlich (1–999).
-                    </span>
+                      Kategorie und Rep-Länge gelten für den heutigen Eintrag.
+                    </div>
+
+                    <div
+                      class="skill-track-menu__summary"
+                      :class="{'skill-track-menu__summary--invalid': !trackSkillValid}"
+                    >
+                      <q-icon
+                        :name="trackSkillValid
+                          ? 'mdi-check-circle-outline'
+                          : 'mdi-alert-circle-outline'"
+                        size="15px"
+                        class="skill-track-menu__summary-icon"
+                      />
+
+                      <span
+                        v-if="trackSkillValid"
+                        class="skill-track-menu__summary-detail"
+                      >
+                        {{ trackSkillReps }} ×
+                        {{ trackSkillForm.secondsPerRep }} s =
+                        {{ formatTrainingDuration(trackSkillTotalSeconds) }}
+                        <template v-if="trackSkillWeight != null">
+                          · {{ formatWeight(trackSkillWeight) }} kg
+                        </template>
+                      </span>
+
+                      <span
+                        v-if="trackSkillValid"
+                        class="skill-track-menu__reward skill-track-menu__reward--mastery"
+                      >
+                        +{{ trackSkillReps * trackingRates.pointsPerRep }} Mastery
+                      </span>
+
+                      <span v-else>
+                        Reps erforderlich (1–999).
+                      </span>
+                    </div>
+                  </template>
+
+                  <!-- MINUTEN: Chips als Schnelleingabe, Buchung auf XP -->
+                  <template v-else>
+                    <div class="skill-track-menu__label">
+                      Minuten
+                    </div>
+
+                    <div class="skill-track-menu__chips">
+                      <q-btn
+                        v-for="value in TRACK_MINUTE_CHIPS"
+                        :key="`minute-chip-${value}`"
+                        dense
+                        flat
+                        no-caps
+                        class="track-chip"
+                        :label="`${value} min`"
+                        :aria-label="`${value} Minuten eintragen`"
+                        @click="setTrackSkillMinutes(value)"
+                      />
+                    </div>
+
+                    <div class="skill-track-menu__stepper">
+                      <q-btn
+                        dense
+                        flat
+                        no-caps
+                        label="−5"
+                        class="toolbar-btn track-stepper-btn"
+                        aria-label="Fünf Minuten weniger"
+                        :disable="trackSkillMinutes <= 1"
+                        @click="stepTrackSkillMinutes(-5)"
+                      />
+
+                      <q-btn
+                        dense
+                        flat
+                        round
+                        icon="remove"
+                        class="toolbar-btn"
+                        aria-label="Eine Minute weniger"
+                        :disable="trackSkillMinutes <= 1"
+                        @click="stepTrackSkillMinutes(-1)"
+                      />
+
+                      <q-input
+                        v-model="trackSkillForm.minutes"
+                        type="number"
+                        placeholder="0"
+                        dense
+                        borderless
+                        hide-bottom-space
+                        input-class="text-center"
+                        class="skill-track-menu__stepper-input"
+                        :min="1"
+                        :max="600"
+                      />
+
+                      <q-btn
+                        dense
+                        flat
+                        round
+                        icon="add"
+                        class="toolbar-btn"
+                        aria-label="Eine Minute mehr"
+                        @click="stepTrackSkillMinutes(1)"
+                      />
+
+                      <q-btn
+                        dense
+                        flat
+                        no-caps
+                        label="+5"
+                        class="toolbar-btn track-stepper-btn"
+                        aria-label="Fünf Minuten mehr"
+                        @click="stepTrackSkillMinutes(5)"
+                      />
+                    </div>
+
+                    <q-select
+                      v-model="trackSkillForm.category"
+                      :options="videoCategories"
+                      label="Kategorie"
+                      dense
+                      outlined
+                      :disable="Boolean(todaySkillEntry)"
+                      class="skill-track-menu__field"
+                    />
+
+                    <div
+                      class="skill-track-menu__summary"
+                      :class="{'skill-track-menu__summary--invalid': !trackSkillValid}"
+                    >
+                      <q-icon
+                        :name="trackSkillValid
+                          ? 'mdi-check-circle-outline'
+                          : 'mdi-alert-circle-outline'"
+                        size="15px"
+                        class="skill-track-menu__summary-icon"
+                      />
+
+                      <span
+                        v-if="trackSkillValid"
+                        class="skill-track-menu__summary-detail"
+                      >
+                        {{ trackSkillMinutes }} min
+                      </span>
+
+                      <span
+                        v-if="trackSkillValid"
+                        class="skill-track-menu__reward"
+                        :class="trackSkillMode === 'workout'
+                          ? 'skill-track-menu__reward--mastery'
+                          : 'skill-track-menu__reward--xp'"
+                      >
+                        +{{ trackSkillMinutes * trackingRates.pointsPerMinute }}
+                        {{ trackSkillMode === 'workout' ? 'Mastery' : 'XP' }}
+                      </span>
+
+                      <span v-else>
+                        Minuten erforderlich (1–600).
+                      </span>
+                    </div>
+                  </template>
+
+                  <div
+                    v-if="selectedNode?.data?.state === 'locked'"
+                    class="skill-track-menu__hint"
+                  >
+                    Gesperrter Skill: zählt nur in der Statistik, keine
+                    XP oder Mastery.
                   </div>
+                  </div>
+
+                  <q-separator class="skill-track-menu__separator" />
 
                   <div class="skill-track-menu__actions">
                     <q-btn
@@ -2759,9 +2874,11 @@
                       unelevated
                       no-caps
                       color="primary"
-                      label="Tracken"
+                      label="Loggen"
+                      class="skill-track-menu__submit"
+                      :class="{'skill-track-menu__submit--inactive': !trackSkillValid}"
                       :disable="!trackSkillValid"
-                      @click="submitTrackSkill"
+                      @click="submitTrackSkill($event)"
                     />
                   </div>
                 </div>
@@ -2919,7 +3036,7 @@
                               label="Senden"
                               v-close-popup
                               :disable="!trackVideoCategory"
-                              @click.stop="submitTrackVideo(block)"
+                              @click.stop="submitTrackVideo(block, $event)"
                             />
                           </div>
                         </div>
@@ -3047,7 +3164,7 @@
                                 label="Senden"
                                 v-close-popup
                                 :disable="!trackVideoCategory"
-                                @click.stop="submitTrackVideo(block)"
+                                @click.stop="submitTrackVideo(block, $event)"
                               />
                             </div>
                           </div>
@@ -3231,10 +3348,35 @@
                 dense
                 round
                 icon="mdi-cog-outline"
-                aria-label="Anzeige-Optionen"
-                @click="progressOptionsOpen = true"
+                aria-label="Meisterschaft-Anzeige"
               >
-                <q-tooltip>Anzeige-Optionen</q-tooltip>
+                <q-tooltip>Meisterschaft-Anzeige</q-tooltip>
+
+                <!-- Nur die Mastery-Auswahl, nicht die XP-Auswahl. -->
+                <q-menu
+                  anchor="bottom right"
+                  self="top right"
+                  class="skill-progress-menu"
+                >
+                  <div class="skill-progress-menu__body">
+                    <div class="skill-progress-menu__title">
+                      {{ t('SkillTree.mastery.label') }}
+                    </div>
+
+                    <q-select
+                      :model-value="selectedMasteryDisplayOption"
+                      :options="masteryDisplayOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      :label="t('SkillTree.mastery.style')"
+                      :disable="selectedNodeIsEmbedded"
+                      class="skill-detail-panel__mastery-style"
+                      @update:model-value="setMasteryDisplay"
+                    />
+                  </div>
+                </q-menu>
               </q-btn>
             </div>
 
@@ -3300,7 +3442,7 @@
               <div class="mastery-value">
                 {{ selectedMasteryDisplay === 'percent'
                   ? `${selectedMasteryPercent} %`
-                  : `${selectedNode.data.mastery} / 1000` }}
+                  : `${selectedNode.data.mastery} / ${MASTERY_MAX}` }}
               </div>
 
               <div
@@ -3308,6 +3450,68 @@
                 class="skill-detail-panel__level-caption"
               >
                 {{ selectedMasteryLevelCaption }}
+              </div>
+
+              <!-- SCHNELLE MASTERY-STEUERUNG (nur Edit) -->
+              <div
+                v-if="!selectedNodeIsEmbedded"
+                class="skill-detail-panel__mastery-controls"
+              >
+                <q-btn
+                  v-for="step in masteryDecreaseSteps"
+                  :key="`edit-mastery-minus-${step}`"
+                  dense
+                  flat
+                  round
+                  :label="masteryStepLabel(step, '−')"
+                  :aria-label="t('SkillTree.mastery.decrease', {
+                    step: isPercentMastery ? `${step} %` : step
+                  })"
+                  class="toolbar-btn"
+                  style="width: 32px; height: 32px; font-size: 10px"
+                  :disable="!canEditMastery || selectedNode.data.mastery <= 0"
+                  @click="changeMasteryDisplay(-step)"
+                />
+
+                <q-btn
+                  dense
+                  flat
+                  icon="remove"
+                  :aria-label="isPercentMastery
+                    ? 'Meisterschaft um 1 % verringern'
+                    : t('SkillTree.mastery.decrease', {step: 1})"
+                  class="toolbar-btn"
+                  :disable="!canEditMastery || selectedNode.data.mastery <= 0"
+                  @click="changeMasteryDisplay(-1)"
+                />
+
+                <q-btn
+                  dense
+                  flat
+                  icon="add"
+                  :aria-label="isPercentMastery
+                    ? 'Meisterschaft um 1 % erhöhen'
+                    : t('SkillTree.mastery.increase', {step: 1})"
+                  class="toolbar-btn"
+                  :disable="!canEditMastery || selectedNode.data.mastery >= MASTERY_MAX"
+                  @click="changeMasteryDisplay(1)"
+                />
+
+                <q-btn
+                  v-for="step in masteryIncreaseSteps"
+                  :key="`edit-mastery-plus-${step}`"
+                  dense
+                  flat
+                  round
+                  :label="masteryStepLabel(step, '+')"
+                  :aria-label="t('SkillTree.mastery.increase', {
+                    step: isPercentMastery ? `${step} %` : step
+                  })"
+                  class="toolbar-btn"
+                  style="width: 32px; height: 32px; font-size: 10px"
+                  :disable="!canEditMastery || selectedNode.data.mastery >= MASTERY_MAX"
+                  @click="changeMasteryDisplay(step)"
+                />
               </div>
 
               <div
@@ -3368,10 +3572,35 @@
                 dense
                 round
                 icon="mdi-cog-outline"
-                aria-label="Anzeige-Optionen"
-                @click="progressOptionsOpen = true"
+                aria-label="XP-Anzeige"
               >
-                <q-tooltip>Anzeige-Optionen</q-tooltip>
+                <q-tooltip>XP-Anzeige</q-tooltip>
+
+                <!-- Nur die XP-Auswahl, nicht die Mastery-Auswahl. -->
+                <q-menu
+                  anchor="bottom right"
+                  self="top right"
+                  class="skill-progress-menu"
+                >
+                  <div class="skill-progress-menu__body">
+                    <div class="skill-progress-menu__title">
+                      {{ t('SkillTree.xp.label') }}
+                    </div>
+
+                    <q-select
+                      :model-value="selectedXpDisplayOption"
+                      :options="xpOverrideOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      :label="t('SkillTree.xp.style')"
+                      :disable="selectedNodeIsEmbedded"
+                      class="skill-detail-panel__mastery-style"
+                      @update:model-value="setXpDisplay"
+                    />
+                  </div>
+                </q-menu>
               </q-btn>
             </div>
 
@@ -3455,6 +3684,60 @@
                 class="skill-detail-panel__level-caption"
               >
                 {{ selectedXpLevelCaption }}
+              </div>
+
+              <!-- SCHNELLE XP-STEUERUNG (nur Edit) -->
+              <div
+                v-if="!selectedNodeIsEmbedded"
+                class="skill-detail-panel__mastery-controls"
+              >
+                <q-btn
+                  v-for="step in xpDecreaseSteps"
+                  :key="`edit-xp-minus-${step}`"
+                  dense
+                  flat
+                  round
+                  :label="xpStepLabel(step, '−')"
+                  :aria-label="`XP um ${isPercentXp ? `${step} %` : step} verringern`"
+                  class="toolbar-btn"
+                  style="width: 32px; height: 32px; font-size: 10px"
+                  :disable="!canEditXp || selectedXpValue <= 0"
+                  @click="changeXpDisplay(-step)"
+                />
+
+                <q-btn
+                  dense
+                  flat
+                  icon="remove"
+                  aria-label="XP um 1 verringern"
+                  class="toolbar-btn"
+                  :disable="!canEditXp || selectedXpValue <= 0"
+                  @click="changeXp(-1)"
+                />
+
+                <q-btn
+                  dense
+                  flat
+                  icon="add"
+                  aria-label="XP um 1 erhöhen"
+                  class="toolbar-btn"
+                  :disable="!canEditXp || selectedXpValue >= XP_MAX"
+                  @click="changeXp(1)"
+                />
+
+                <q-btn
+                  v-for="step in xpIncreaseSteps"
+                  :key="`edit-xp-plus-${step}`"
+                  dense
+                  flat
+                  round
+                  :label="xpStepLabel(step, '+')"
+                  :aria-label="`XP um ${isPercentXp ? `${step} %` : step} erhöhen`"
+                  class="toolbar-btn"
+                  style="width: 32px; height: 32px; font-size: 10px"
+                  :disable="!canEditXp || selectedXpValue >= XP_MAX"
+                  @click="changeXpDisplay(step)"
+                />
               </div>
 
               <div
@@ -3579,63 +3862,6 @@
         @update="updateSkill('content', $event)"
         @close="showContentSettings = false"
       />
-    </q-dialog>
-
-    <!-- ANZEIGE-OPTIONEN (MASTERY / XP) -->
-    <q-dialog v-model="progressOptionsOpen">
-      <q-card style="width: min(380px, 92vw)">
-        <q-card-section class="row items-center justify-between">
-          <div class="text-subtitle1 text-weight-bold">
-            Anzeige-Optionen
-          </div>
-
-          <q-btn
-            class="toolbar-btn"
-            flat
-            round
-            dense
-            icon="close"
-            aria-label="Dialog schließen"
-            @click="progressOptionsOpen = false"
-          />
-        </q-card-section>
-
-        <q-card-section class="q-pt-none q-gutter-y-md">
-          <div class="skill-detail-panel__field">
-            <label>{{ t('SkillTree.mastery.label') }}</label>
-
-            <q-select
-              :model-value="selectedMasteryDisplayOption"
-              :options="masteryDisplayOptions"
-              emit-value
-              map-options
-              dense
-              outlined
-              :label="t('SkillTree.mastery.style')"
-              :disable="selectedNodeIsEmbedded"
-              class="skill-detail-panel__mastery-style"
-              @update:model-value="setMasteryDisplay"
-            />
-          </div>
-
-          <div class="skill-detail-panel__field">
-            <label>{{ t('SkillTree.xp.label') }}</label>
-
-            <q-select
-              :model-value="selectedXpDisplayOption"
-              :options="xpOverrideOptions"
-              emit-value
-              map-options
-              dense
-              outlined
-              :label="t('SkillTree.xp.style')"
-              :disable="selectedNodeIsEmbedded"
-              class="skill-detail-panel__mastery-style"
-              @update:model-value="setXpDisplay"
-            />
-          </div>
-        </q-card-section>
-      </q-card>
     </q-dialog>
 
     <!-- SUB-TREE HINZUFÜGEN -->
@@ -3788,12 +4014,12 @@
       </q-card>
     </q-dialog>
 
-    <!-- SKILLTREE UMBENENNEN -->
+    <!-- SKILLTREE BEARBEITEN (Name + Charakterwert) -->
     <q-dialog v-model="showRenameTreeDialog">
       <q-card style="width: min(400px, 92vw)">
         <q-card-section class="row items-center justify-between">
           <div class="text-subtitle1 text-weight-bold">
-            Skilltree umbenennen
+            Skilltree bearbeiten
           </div>
 
           <q-btn
@@ -3817,6 +4043,29 @@
             autofocus
             @keyup.enter="renameSkillTree"
           />
+
+          <div>
+            <q-select
+              :model-value="
+                skillTreeSettingsStore.skillTreePointStats?.[renameTreeId]
+                  ?? CHARACTER_POINT_NONE
+              "
+              :options="treePointStatOptions"
+              emit-value
+              map-options
+              dense
+              outlined
+              options-dense
+              label="Charakterwert"
+              :aria-label="`Charakterwert für ${renameTreeTitle || 'diesen Skilltree'}`"
+              @update:model-value="setTreePointStat(renameTreeId, $event)"
+            />
+
+            <div class="skill-tree-edit__hint">
+              Leitwert für alle Skills dieses Trees. Einzelne Skills können
+              ihn im Detail-Panel übersteuern.
+            </div>
+          </div>
 
           <div
             v-if="renameTreeError"
@@ -3932,7 +4181,7 @@
         />
 
         <div class="skill-export-option__hint">
-          Persönlicher Fortschritt (0–1000).
+          Persönlicher Fortschritt (0–{{ MASTERY_MAX }}).
         </div>
 
         <q-checkbox
@@ -4057,6 +4306,8 @@ import {ControlButton, Controls} from '@vue-flow/controls'
 import dagre from '@dagrejs/dagre'
 
 import SkillNode from '@/components/skilltree/SkillNode.vue'
+import {useSkillTrackingFeedback} from '@/composables/useSkillTrackingFeedback'
+import {trackSkillProgress} from '@/services/tracking/trackSkillProgress'
 import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
 import SkillExternalLinkNode from '@/components/skilltree/SkillExternalLinkNode.vue'
 import SkillSubtreeCard from '@/components/skilltree/SkillSubtreeCard.vue'
@@ -4086,11 +4337,12 @@ import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics';
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder';
 import {createSkilltreeSharePayload} from '@/services/skilltree/skilltreeShare';
-import {
-  applyKnowledgeRewards,
-  applyWorkoutRewards
-} from '@/services/skilltree/skillTrackingRewards';
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
+import {
+  DEFAULT_POINTS_PER_MINUTE,
+  DEFAULT_POINTS_PER_REP,
+  normalizeTrackingPoints
+} from '@/utils/skilltree/trackingRewards'
 import {extractYouTubeId} from '@/utils/youtube'
 import {getVideoKey} from '@/utils/videoIdentity'
 import {readImageFileAsDataUrl} from '@/utils/imageUtils'
@@ -4099,6 +4351,7 @@ import {sanitizeRichText} from '@/utils/richText'
 import {
   createDefaultSkillProgress,
   getLevelLabels,
+  MASTERY_MAX,
   masteryFromPercent,
   masteryLevelFromValue,
   masteryLevelMinValue,
@@ -4143,6 +4396,9 @@ const layoutHeaderStore = useLayoutHeaderStore()
 const videoLibraryStore = useStoreVideoLibrary()
 const workoutBuilderStore = useStoreWorkoutBuilder()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
+
+// Einheitliches Belohnungs-Feedback (Zahlen unten, Stufen am Button).
+const {announce, pointFromEvent} = useSkillTrackingFeedback()
 
 // SKILL TREES
 const activeSkillTreeId = computed({
@@ -4610,7 +4866,6 @@ provide('skillTreeEditMode', isEditMode)
 // DETAIL PANEL
 const selectedNode = ref(null)
 const detailEditMode = ref(false)
-const progressOptionsOpen = ref(false)
 
 // Node, dessen Bildhintergrund gerade verschoben/gezoomt wird (Edit-Modus).
 const imageEditNodeId = ref(null)
@@ -4633,11 +4888,39 @@ const detailImageError = ref(false)
 const skillImageInput = ref(null)
 const isUploadingSkillImage = ref(false)
 
-// SKILL-TRACKING (Reps in die Workout-Statistik)
+// SKILL-TRACKING (Reps/Minuten in die Workout-Statistik)
 const showTrackSkill = ref(false)
+
+// Modus im Log-Menü: Reps geben Mastery, Minuten je nach Achse XP
+// (Wissen) oder Mastery (Workout).
+const trackSkillMode = ref('reps')
+const trackSkillModeOptions = [
+  {label: 'Reps', value: 'reps'},
+  {label: 'Wissen', value: 'knowledge'},
+  {label: 'Workout', value: 'workout'}
+]
+
+// Zentrale Raten aus den Settings: Vorschau im Log-Menü muss dieselben
+// Werte zeigen, die später gebucht werden.
+const trackingRates = computed(() => ({
+  pointsPerMinute: normalizeTrackingPoints(
+    skillTreeSettingsStore.trackingPointsPerMinute,
+    DEFAULT_POINTS_PER_MINUTE
+  ),
+  pointsPerRep: normalizeTrackingPoints(
+    skillTreeSettingsStore.trackingPointsPerRep,
+    DEFAULT_POINTS_PER_REP
+  )
+}))
+
+// Chips sind reine Schnelleingabe: sie setzen nur den Feldwert.
+const TRACK_REP_CHIPS = [5, 10, 15, 20]
+const TRACK_MINUTE_CHIPS = [5, 10, 15, 30]
+
 const trackSkillForm = ref({
   title: '',
   reps: '',
+  minutes: 5,
   weight: '',
   secondsPerRep: 5,
   category: ''
@@ -4681,6 +4964,23 @@ const todaySkillEntry = computed(() => {
       entry.skillRef?.nodeId === selectedNode.value.id
   ) ?? null
 })
+
+// Getrennte Tageswerte: Reps (Mastery) und Minuten (XP) liegen im selben
+// Sammel-Eintrag, damit die Statistik eine Zeile bleibt.
+const todaySkillReps = computed(
+  () => Math.max(0, Math.floor(Number(todaySkillEntry.value?.count) || 0))
+)
+
+const todaySkillMinutes = computed(
+  () => Math.max(0, Math.floor(Number(todaySkillEntry.value?.minutes) || 0))
+)
+
+const todaySkillWorkoutMinutes = computed(
+  () => Math.max(
+    0,
+    Math.floor(Number(todaySkillEntry.value?.workoutMinutes) || 0)
+  )
+)
 
 const highlightModeOptions = [
   {label: 'Aus', value: 'off'},
@@ -4759,7 +5059,7 @@ const highlightHint = computed(() => {
     case 'neglect':
       return 'Heller = länger nicht genutzt – gut zum Auffinden von Lücken.'
     case 'mastery':
-      return 'Heller = höhere Meisterschaft (0–1000).'
+      return `Heller = höhere Meisterschaft (0–${MASTERY_MAX}).`
     case 'state':
       return 'Intensität nach Status: gemeistert > aktiv > verfügbar > gesperrt.'
     default:
@@ -4876,7 +5176,7 @@ function highlightValueFor(treeId, nodeId, data) {
       ? Math.min(record.lastDays / range, 1)
       : 1
   } else if (mode === 'mastery') {
-    value = (Number(data?.mastery) || 0) / 1000
+    value = (Number(data?.mastery) || 0) / MASTERY_MAX
   } else if (mode === 'state') {
     value = {
       mastered: 1,
@@ -4961,6 +5261,10 @@ const trackSkillReps = computed(
   () => Number(trackSkillForm.value.reps)
 )
 
+const trackSkillMinutes = computed(
+  () => Math.floor(Number(trackSkillForm.value.minutes) || 0)
+)
+
 const trackSkillWeight = computed(() => {
   const raw = String(trackSkillForm.value.weight ?? '').trim()
 
@@ -4974,6 +5278,14 @@ const trackSkillTotalSeconds = computed(
 )
 
 const trackSkillValid = computed(() => {
+  const categoryValid = Boolean(trackSkillForm.value.category)
+
+  if (trackSkillMode.value !== 'reps') {
+    const minutes = trackSkillMinutes.value
+
+    return minutes >= 1 && minutes <= 600 && categoryValid
+  }
+
   const reps = trackSkillReps.value
   const secondsPerRep = Number(trackSkillForm.value.secondsPerRep)
   const weight = trackSkillWeight.value
@@ -4986,9 +5298,30 @@ const trackSkillValid = computed(() => {
     Number.isInteger(secondsPerRep) &&
     secondsPerRep >= 1 && secondsPerRep <= 60 &&
     weightValid &&
-    Boolean(trackSkillForm.value.category)
+    categoryValid
   )
 })
+
+// Chips und ±-Buttons schreiben nur in das Feld, sie buchen nichts.
+function setTrackSkillReps(value) {
+  trackSkillForm.value.reps = Math.max(1, Math.min(999, Math.round(Number(value) || 1)))
+}
+
+function stepTrackSkillReps(delta) {
+  const current = Number(trackSkillForm.value.reps) || 0
+
+  setTrackSkillReps(current + delta)
+}
+
+function setTrackSkillMinutes(value) {
+  trackSkillForm.value.minutes = Math.max(1, Math.min(600, Math.round(Number(value) || 1)))
+}
+
+function stepTrackSkillMinutes(delta) {
+  const current = Number(trackSkillForm.value.minutes) || 0
+
+  setTrackSkillMinutes(current + delta)
+}
 
 // VUE FLOW
 const vueFlow = ref(null)
@@ -5087,15 +5420,14 @@ const DEFAULT_NODE_SIZE = {
 }
 
 // Maximale Mastery eines Skills (= 100 %). Ab hier wird ein aktiver Skill
-// automatisch gemeistert.
-const MASTERY_MAX = 1000
+// automatisch gemeistert. Wert kommt zentral aus `skillProgress`.
 
-// Edit-Modus: Der Mastery-Slider rastet in 5er-Schritten ein, damit keine
-// krummen Zwischenwerte entstehen. Die ±1-Steuerung im View-Modus bleibt
-// davon unberührt.
-const MASTERY_SLIDER_STEP = 5
+// Edit-Modus: Der Mastery-Slider rastet in 50er-Schritten ein (0,5 %), damit
+// keine krummen Zwischenwerte entstehen. Die ±1-Steuerung im View-Modus
+// bleibt davon unberührt.
+const MASTERY_SLIDER_STEP = 50
 
-// Anzeige-Modus der Mastery: klassischer 0-1000-Balken oder XP-Stufen.
+// Anzeige-Modus der Mastery: klassischer 0-10000-Balken oder XP-Stufen.
 const masteryModeOptions = computed(() => [
   {label: t('SkillTree.mastery.styleBinary'), value: 'binary'},
   {label: t('SkillTree.mastery.stylePercent'), value: 'percent'},
@@ -5191,11 +5523,11 @@ const isPercentMastery = computed(
 )
 
 const masteryDecreaseSteps = computed(
-  () => (isPercentMastery.value ? [10, 5] : [50, 10, 5])
+  () => (isPercentMastery.value ? [10, 5] : [500, 100, 50])
 )
 
 const masteryIncreaseSteps = computed(
-  () => (isPercentMastery.value ? [5, 10] : [5, 10, 50])
+  () => (isPercentMastery.value ? [5, 10] : [50, 100, 500])
 )
 
 function masteryStepLabel(step, sign) {
@@ -5205,7 +5537,7 @@ function masteryStepLabel(step, sign) {
 }
 
 function changeMasteryDisplay(step) {
-  changeMastery(isPercentMastery.value ? step * 10 : step)
+  changeMastery(isPercentMastery.value ? masteryFromPercent(step) : step)
 }
 
 function setMasteryDisplay(value) {
@@ -5483,6 +5815,21 @@ function setTreePointStat(treeId, value) {
   }
 
   skillTreeSettingsStore.skillTreePointStats = next
+}
+
+/**
+ * Kleine Beschriftung unter dem Tree-Namen in der Bibliothek: welcher
+ * Charakterwert gilt. Gepflegt wird er im Bearbeiten-Dialog.
+ *
+ * @param {string} treeId Tree-ID
+ * @returns {string} Anzeigetext für die Zeile
+ */
+function treePointStatLabel(treeId) {
+  const stat = resolveCharacterPointStat(
+    skillTreeSettingsStore.skillTreePointStats?.[treeId]
+  )
+
+  return stat ? `Charakterwert: ${stat.label}` : 'Kein Charakterwert'
 }
 
 const minZoom = 0.1
@@ -6204,11 +6551,10 @@ watch(
   }
 )
 
-// Anzeige-Optionen schließen, sobald ein anderer Node gewählt wird.
+// Sprung-Marker zurücksetzen, sobald ein anderer Node gewählt wird.
 watch(
   () => selectedNode.value?.id,
   () => {
-    progressOptionsOpen.value = false
     masteryLevelJumpUntil = 0
     xpLevelJumpUntil = 0
   }
@@ -6894,7 +7240,6 @@ watch(isEditMode, async () => {
   // reine Ansicht. Das Auge im Panel erlaubt weiterhin einen kurzen
   // Blick in die Ansicht, ohne den globalen Modus zu verlassen.
   detailEditMode.value = isEditMode.value && detailPanelEditable.value
-  progressOptionsOpen.value = false
   masteryLevelJumpUntil = 0
   xpLevelJumpUntil = 0
 
@@ -9882,8 +10227,8 @@ function resetXpLevelJumpLock() {
 }
 
 /**
- * Slider im Edit-Modus: Prozent- und 1–1000-Modus teilen sich denselben
- * Setter; der Slider liefert je nach Modus 0–100 oder 0–1000.
+ * Slider im Edit-Modus: Prozent- und 1–MASTERY_MAX-Modus teilen sich denselben
+ * Setter; der Slider liefert je nach Modus 0–100 oder 0–MASTERY_MAX.
  */
 function setMasterySlider(value) {
   if (!canEditMastery.value) {
@@ -10940,49 +11285,194 @@ function prepareTrackSkill() {
   trackSkillForm.value = {
     title: entry?.name ?? selectedNode.value.data.title ?? '',
     reps: '',
+    minutes: 5,
     weight: entry?.weight != null
       ? Math.round(Number(entry.weight) * 100) / 100
       : '',
     // Bestehender Tageseintrag gibt Kategorie und Rep-Länge vor, damit
-    // die Zeitrechnung des Eintrags eindeutig bleibt.
-    secondsPerRep: entry?.duration ?? 5,
+    // die Zeitrechnung des Eintrags eindeutig bleibt. Reine Minuten-Einträge
+    // haben `duration: 0` → dann gilt der Standardwert.
+    secondsPerRep: Math.max(1, Number(entry?.duration) || 5),
     category:
       entry?.category ??
       skillTreeSettingsStore.lastTrainingCategory ??
       videoCategories[0]
   }
+
+  // Vorbelegung nach dem letzten Tageswert: nur Workout-Minuten → Workout,
+  // nur Wissens-Minuten → Wissen, sonst Reps.
+  if (todaySkillWorkoutMinutes.value > 0) {
+    trackSkillMode.value = 'workout'
+  } else if (
+    todaySkillMinutes.value > 0 &&
+    todaySkillReps.value === 0
+  ) {
+    trackSkillMode.value = 'knowledge'
+  } else {
+    trackSkillMode.value = 'reps'
+  }
 }
 
-function submitTrackSkill() {
+// Detail-Panel-Balken: kurzer Schub, wenn die getrackte Achse steigt.
+const barBumps = ref({mastery: false, xp: false})
+const barBumpTimers = {mastery: null, xp: null}
+
+/**
+ * Startet die Bounce-Animation eines Balkens neu (Klasse kurz aus/an).
+ *
+ * @param {'mastery'|'xp'} axis
+ */
+function pulseBar(axis) {
+  if (!(axis in barBumps.value)) {
+    return
+  }
+
+  barBumps.value[axis] = false
+
+  requestAnimationFrame(() => {
+    barBumps.value[axis] = true
+
+    clearTimeout(barBumpTimers[axis])
+    barBumpTimers[axis] = setTimeout(() => {
+      barBumps.value[axis] = false
+    }, 560)
+  })
+}
+
+/**
+ * Die Seite arbeitet mit einer lokalen Kopie der Tree-Nodes; das Tracking
+ * bucht im Store. Ohne diesen Abgleich blieben Detail-Panel und Node bis
+ * zum Neuladen auf dem alten Stand.
+ *
+ * @param {{treeId: string, nodeId: string}} skillRef
+ * @param {{mastery: number, xp: number, state: string|null}} skill
+ */
+function applyTrackedSkillValues(skillRef, skill) {
+  if (!skillRef?.nodeId || !skill) {
+    return
+  }
+
+  const local = nodes.value.find(node => node.id === skillRef.nodeId)
+
+  if (local?.data) {
+    const masteryBefore = Number(local.data.mastery) || 0
+    const xpBefore = Number(local.data.xp) || 0
+
+    local.data.mastery = skill.mastery
+    local.data.xp = skill.xp
+
+    if (skill.state) {
+      local.data.state = skill.state
+    }
+
+    if (skill.mastery > masteryBefore) {
+      pulseBar('mastery')
+    }
+
+    if (skill.xp > xpBefore) {
+      pulseBar('xp')
+    }
+  }
+
+  if (selectedNode.value?.id === skillRef.nodeId) {
+    selectedNode.value.data = {
+      ...selectedNode.value.data,
+      mastery: skill.mastery,
+      xp: skill.xp,
+      ...(skill.state ? {state: skill.state} : {})
+    }
+  }
+}
+
+/**
+ * Bucht über den gemeinsamen Kern (Reps / Minuten) und zeigt dasselbe
+ * Feedback wie das Video-Menü: Zahlen unten mittig, Stufe am Button.
+ *
+ * @param {MouseEvent} [event] Klick-Event der Loggen-Schaltfläche
+ */
+function submitTrackSkill(event) {
   if (!trackSkillValid.value || !selectedNode.value) {
+    return
+  }
+
+  const category = trackSkillForm.value.category
+  const title =
+    trackSkillForm.value.title.trim() || selectedNode.value.data.title
+  const skillRef = {
+    treeId: loadedTreeId.value,
+    nodeId: selectedNode.value.id
+  }
+  const point = pointFromEvent(event)
+  const displays = {
+    mastery: selectedMasteryDisplay.value,
+    xp: selectedXpDisplay.value
+  }
+  const state = selectedNode.value.data.state
+
+  if (trackSkillMode.value !== 'reps') {
+    const minutes = trackSkillMinutes.value
+    const axis = trackSkillMode.value === 'workout' ? 'workout' : 'knowledge'
+    const result = trackSkillProgress({
+      kind: 'minutes',
+      name: title,
+      category,
+      minutes,
+      axis,
+      skillRef
+    })
+
+    skillTreeSettingsStore.lastTrainingCategory = category
+    showTrackSkill.value = false
+
+    announce({result, point, displays})
+
+    const gained = axis === 'workout'
+      ? result.rewards.mastery
+      : result.rewards.xp
+    const reward = gained > 0
+      ? ` · +${gained} ${axis === 'workout' ? 'Mastery' : 'XP'}`
+      : ''
+    const label = axis === 'workout' ? 'Workout' : 'Wissen'
+
+    Notify.create({
+      type: 'positive',
+      message: `${title}: ${minutes} min getrackt (${label}${reward}).`
+    })
+
+    if (state === 'locked') {
+      Notify.create({
+        type: 'info',
+        message:
+          'Gesperrter Skill: Der Eintrag zählt nur in der Statistik, ' +
+          'es gibt noch keine XP oder Mastery.',
+        timeout: 2600
+      })
+    }
+
     return
   }
 
   const reps = trackSkillReps.value
   const weight = trackSkillWeight.value
   const secondsPerRep = Number(trackSkillForm.value.secondsPerRep)
-  const category = trackSkillForm.value.category
-  const title =
-    trackSkillForm.value.title.trim() || selectedNode.value.data.title
   const weightLabel = weight != null
     ? ` @ ${formatWeight(weight)} kg`
     : ''
-
-  workoutStatisticsStore.trackSkill({
+  const result = trackSkillProgress({
+    kind: 'reps',
     name: title,
     category,
     reps,
     weight,
     secondsPerRep,
-    skillRef: {
-      treeId: loadedTreeId.value,
-      nodeId: selectedNode.value.id
-    }
+    skillRef
   })
 
   skillTreeSettingsStore.lastTrainingCategory = category
 
   showTrackSkill.value = false
+
+  announce({result, point, displays})
 
   Notify.create({
     type: 'positive',
@@ -10991,7 +11481,7 @@ function submitTrackSkill() {
       `(${formatTrainingDuration(trackSkillTotalSeconds.value)}).`
   })
 
-  if (selectedNode.value.data.state === 'locked') {
+  if (state === 'locked') {
     Notify.create({
       type: 'info',
       message:
@@ -11199,7 +11689,7 @@ function closeTrackVideoPanel() {
   trackVideoPanelBlockId.value = null
 }
 
-function submitTrackVideo(block) {
+function submitTrackVideo(block, event) {
   const video = resolveSkillVideo(block?.videoId || block?.youtubeId)
   const category = trackVideoCategory.value
   const trainingType = trackVideoTrainingType.value === 'knowledge'
@@ -11214,10 +11704,26 @@ function submitTrackVideo(block) {
   block.category = category
   block.trainingType = trainingType
 
-  trackSkillVideo(video, {category, trainingType, block})
+  trackSkillVideo(video, {
+    category,
+    trainingType,
+    block,
+    point: pointFromEvent(event)
+  })
   closeTrackVideoPanel()
 }
 
+/**
+ * Video-Tracking über denselben Kern wie das Log-Menü. Dadurch gelten
+ * identische Raten, Berechtigungen und Rückmeldungen (inkl. Animation).
+ *
+ * @param {Object} video
+ * @param {Object} [options]
+ * @param {string} [options.category]
+ * @param {'follow'|'knowledge'} [options.trainingType]
+ * @param {Object} [options.block] Content-Block (Dauer-Fallback)
+ * @param {{x: number, y: number}|null} [options.point] Button-Mittelpunkt
+ */
 function trackSkillVideo(video, options = {}) {
   if (!video) {
     Notify.create({
@@ -11240,31 +11746,29 @@ function trackSkillVideo(video, options = {}) {
     }
     : null
 
-  let mastery = 0
-  let xp = 0
-
-  if (skillRef) {
-    if (trainingType === 'knowledge') {
-      xp = applyKnowledgeRewards(skillRef, duration)
-    } else {
-      mastery = applyWorkoutRewards(skillRef, duration)
-    }
-  }
-
-  workoutStatisticsStore.trackVideo(video, {
+  const result = trackSkillProgress({
+    kind: 'video',
+    video,
+    usage: trainingType,
     category: options.category,
-    trainingType,
     skillRef,
-    duration,
-    mastery,
-    xp
+    duration
+  })
+
+  announce({
+    result,
+    point: options.point ?? null,
+    displays: {
+      mastery: selectedMasteryDisplay.value,
+      xp: selectedXpDisplay.value
+    }
   })
 
   const videoTitle = video.name && video.name !== '-' ? video.name : (video.originalTitle && video.originalTitle !== '-' ? video.originalTitle : 'Video')
   const category = options.category || video.category
-  const reward = mastery > 0
-    ? ` · +${mastery} Mastery`
-    : (xp > 0 ? ` · +${xp} XP` : '')
+  const reward = result.rewards.mastery > 0
+    ? ` · +${result.rewards.mastery} Mastery`
+    : (result.rewards.xp > 0 ? ` · +${result.rewards.xp} XP` : '')
   const label = trainingType === 'knowledge' ? 'Wissen' : 'Workout'
 
   Notify.create({
@@ -13836,36 +14340,35 @@ body.body--dark .skill-edge-bubble__btn {
   gap: 4px;
 }
 
-// Charakterwert-Zeile pro Tree (Leitwert für alle Skills des Trees).
-.skill-tree-menu__row-points {
+// Titel + Leitwert untereinander; der Leitwert ist nur Beschriftung,
+// gepflegt wird er im Bearbeiten-Dialog.
+.skill-tree-menu__name-block {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex: 1;
+  flex-direction: column;
 
-  padding: 0 0 2px 24px;
+  min-width: 0;
 }
 
-.skill-tree-menu__points-label {
-  flex-shrink: 0;
+.skill-tree-menu__points-hint {
+  padding-bottom: 2px;
 
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 10.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  opacity: 0.5;
+}
+
+.skill-tree-edit__hint {
+  margin-top: 6px;
+
+  font-size: 11px;
+  line-height: 1.35;
 
   opacity: 0.55;
-}
-
-.skill-tree-menu__points-select {
-  flex: 1;
-  min-width: 0;
-
-  font-size: 12px;
-
-  :deep(.q-field__control) {
-    height: 30px;
-    min-height: 30px;
-  }
 }
 
 // Drag-Handle: nur hier greift das Sortieren, der Rest der Zeile bleibt
@@ -14659,6 +15162,25 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   margin-bottom: 8px;
 }
 
+// Kompaktes Menu hinter dem Zahnrad (je ein Select für Mastery bzw. XP).
+.skill-progress-menu {
+  min-width: 220px;
+  max-width: min(280px, 90vw);
+}
+
+.skill-progress-menu__body {
+  padding: 12px 12px 4px;
+}
+
+.skill-progress-menu__title {
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
 .skill-detail-panel__field-head {
   display: flex;
   align-items: center;
@@ -14837,46 +15359,289 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   opacity: 0.7;
 }
 
+// Minuten-Tageswert (XP) neben dem Reps-Chip.
+.skill-detail-panel__training-minutes {
+  padding: 2px 10px;
+
+  border: 1px solid rgba(96, 165, 250, 0.65);
+  border-radius: 999px;
+
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(96, 165, 250, 0.95);
+
+  &--workout {
+    border-color: rgba(245, 158, 11, 0.65);
+    color: rgba(245, 158, 11, 0.95);
+  }
+}
+
 .skill-detail-panel__training-log {
   width: 100%;
 }
 
 // SKILL-TRACKING (Menü)
+// q-menu wird nach <body> teleportiert → Scope greift dort nicht.
+:global(.skill-track-menu) {
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+}
+
 .skill-track-menu__body {
-  width: 300px;
-  padding: 16px;
+  width: 320px;
+  flex: 1 1 auto;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.skill-track-menu__header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+
+  padding: 16px 16px 0;
 }
 
 .skill-track-menu__title {
   font-size: 15px;
   font-weight: 600;
+  line-height: 1.25;
 }
 
 .skill-track-menu__subtitle {
-  margin-bottom: 12px;
   font-size: 12px;
-  opacity: 0.65;
+  line-height: 1.3;
+  opacity: 0.6;
+
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.skill-track-menu__field {
+// Reps | Wissen | Workout
+.skill-track-menu__modes {
+  width: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+
+  :deep(.q-btn) {
+    flex: 1;
+    min-height: 34px;
+    padding: 0 8px;
+
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+
+// Trennlinie über die volle Menübreite (Body hat 16px Innenabstand).
+.skill-track-menu__separator {
+  width: 100%;
+  margin: 12px 0;
+  flex-shrink: 0;
+
+  opacity: 0.55;
+}
+
+// Einziger scrollbarer Bereich: alles zwischen Kopf- und Aktions-Trennlinie.
+.skill-track-menu__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  padding: 0 16px;
+
+  // Trennlinien im Scrollbereich bis an den Rand ziehen.
+  .skill-track-menu__separator {
+    width: calc(100% + 32px);
+    margin-left: -16px;
+  }
+}
+
+.skill-track-menu__label {
+  margin-bottom: 6px;
+
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+// Chips sind reine Schnelleingabe: klein, kompakt, ohne Buchung.
+.skill-track-menu__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-bottom: 10px;
 }
 
-.skill-track-menu__hint {
-  font-size: 11px;
-  opacity: 0.65;
+.track-chip {
+  min-width: 38px;
+  height: 26px;
+  padding: 0 10px;
+
+  border: 1px solid rgba(127, 127, 127, 0.3);
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.07);
+
+  font-size: 11.5px;
+  font-weight: 600;
+
+  &:hover {
+    border-color: currentColor;
+    background: rgba(127, 127, 127, 0.14);
+  }
 }
 
+// Ein zusammenhängendes Stepper-Feld statt einzelner Rahmen.
+.skill-track-menu__stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 3px;
+
+  border: 1px solid rgba(127, 127, 127, 0.28);
+  border-radius: 10px;
+  background: rgba(127, 127, 127, 0.06);
+}
+
+.skill-track-menu__stepper-input {
+  flex: 0 1 96px;
+  min-width: 0;
+
+  :deep(.q-field__control) {
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+  }
+
+  :deep(.q-field__native) {
+    padding: 0;
+
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  :deep(input::placeholder) {
+    opacity: 0.35;
+  }
+}
+
+.track-stepper-btn {
+  min-width: 34px;
+  height: 28px;
+  padding: 0 4px;
+
+  font-size: 11px;
+  font-weight: 600;
+}
+
+// Gewicht + Sekunden nebeneinander.
+.skill-track-menu__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.skill-track-menu__field {
+  margin-bottom: 12px;
+}
+
+.skill-track-menu__row .skill-track-menu__field {
+  margin-bottom: 0;
+}
+
+.skill-track-menu__hint {
+  margin-bottom: 10px;
+
+  font-size: 11px;
+  line-height: 1.35;
+  opacity: 0.6;
+}
+
+// Ergebnis-Panel: zeigt Buchung oder was noch fehlt.
 .skill-track-menu__summary {
-  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  padding: 8px 10px;
+  margin-bottom: 4px;
+
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.1);
+
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.35;
+
+  &--invalid {
+    color: #f59e0b;
+    background: rgba(245, 158, 11, 0.1);
+    font-weight: 500;
+  }
+
+  body.body--light &--invalid {
+    color: #b45309;
+  }
+}
+
+.skill-track-menu__summary-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+// Gebuchte Punkte als farbiger Chip (Mastery = Gold, XP = Blau).
+.skill-track-menu__reward {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 1px 8px;
+
+  border: 1px solid currentColor;
+  border-radius: 999px;
+
+  font-size: 11.5px;
+  font-weight: 700;
+
+  &--mastery {
+    color: rgba(245, 158, 11, 0.95);
+  }
+
+  &--xp {
+    color: rgba(96, 165, 250, 0.95);
+  }
+}
+
+.skill-track-menu__summary-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
 }
 
 .skill-track-menu__actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 8px;
-  margin-top: 12px;
+
+  padding: 0 16px 16px;
+  flex-shrink: 0;
+}
+
+.skill-track-menu__submit {
+  flex: 1;
+
+  &--inactive {
+    opacity: 0.45;
+  }
 }
 </style>

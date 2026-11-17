@@ -53,6 +53,7 @@ notifications (timer module)
 - [x] Reps/Tutorial: Rep-Länge (s/Rep) je Playlist-Item, Default 5; Commit schreibt s/Rep als `duration`, Charts/Profil rechnen `duration × count` (13.11.2026).
 - [x] `skillRef {treeId,nodeId}` am Playlist-Item/Template; Mastery 1:1 aus Workout-Reps (nur Sets/Reps), reversibel per Marker; Broken-Link-Icon/-Tooltip (14.11.2026). Offen: Badge/Icon klickbar → Skill öffnen.
 - [ ] Eigener Store für `workoutSkillPlaylist` statt Skilltree-Settings.
+- [ ] Tracking vereinheitlichen (Analyse: `SYSTEM-MAP.md` §8): Library-Track mit Nutzung/Skill, Wissen-XP-Tagescap durchsetzen, Follow-Repetitions vs. Mastery, `type:'skill'`/`type:'video'` zusammenführen.
 - [ ] Player-Toolbar: überlappt bei sichtbaren nativen YouTube-Controls Settings/Volume; Offset oder separate Position prüfen.
 
 ## Skilltree-Hervorhebung & Layout (12.11.2026)
@@ -102,6 +103,21 @@ notifications (timer module)
 - [x] 3-Punkte- und Bild-Zoom-Button: Default 20 px (wie Einklapp-Chevron), skalieren mit dem Canvas-Zoom, sichtbar begrenzt auf 50-150 % (14.11.2026).
 - [x] Audio-Player als fixes Overlay (17.11.2026): kein `q-footer`, keine Layout-Höhe, liegt über Canvas/allen Seiten; sichtbare Karte klickbar, transparenter Rand click-through.
 - [x] Kein Dokument-Scrollbalken auf der Skilltree-Seite (17.11.2026): `height` wird abgerundet, Route setzt `html/body { overflow: hidden }` nur solange sie aktiv ist; Canvas füllt 904/904 px.
+- [x] SkillTreeREADME als Konzept-/Visionsebene markiert und §12 „Umsetzungsstand“ (17.11.2026) ergänzt; maßgeblich bleiben AI-README/TODO.
+- [x] Schnellsteuerung (+, −, große Schritte) nur im Edit-Modus unter Mastery-/XP-Bar; im View keine manuellen Regler mehr – Verantwortung liegt beim Workout-Tracking (17.11.2026).
+- [x] Anzeige-Optionen (17.11.2026): gemeinsamer Dialog ersetzt durch je ein QMenu am Mastery- und XP-Zahnrad – jedes zeigt nur den eigenen Select (XP inkl. „Aus“).
+- [x] Bibliothek (17.11.2026): Charakterwert-Select aus der Tree-Zeile entfernt, stattdessen graue Zeile „Charakterwert: …“ unter dem Namen; der Select lebt jetzt im Dialog „Skilltree bearbeiten“.
+- [x] „Fortschritt loggen“ (17.11.2026): Modi Reps | Wissen | Workout; Minuten-Buchung je Achse (XP bzw. Mastery), gemeinsamer Tages-Eintrag, Minuten in der Statistik per Chip editierbar (bucht nach/zurück).
+- [x] Balance (17.11.2026): Minuten-Achsen auf 4 Punkte/Minute angehoben (`POINTS_PER_MINUTE`), damit Video und Reps vergleichbar sind (Reps ≈ 4–6/Min inkl. Pausen). Reps bleiben 1:1.
+- [x] Design-Overhaul Log-Menü (17.11.2026): 320 px, vier Blöcke mit randlosen Trennlinien, gleich breite Tabs, einteiliger Stepper mit Placeholder, 2-spaltige Felder, Ergebnis-Panel (gültig/fehlend), Buchung als farbiger Chip (Gold = Mastery, Blau = XP) und breiter Loggen-Button.
+- [x] Log-Menü-Scroll (17.11.2026): Kopf (Titel/Skill) und Aktionsleiste bleiben fix, nur der Mittelteil (Tabs + Formular) scrollt; Trennlinien begrenzen den Bereich und laufen auch im Scrollteil randlos.
+- [x] Skill-Skalen (17.11.2026): Mastery-Max 10.000, XP-Max 3.000, Stufen 2.000er/600er; Prozent-/Cap-/Slider-Stellen auf `MASTERY_MAX`/`XP_MAX` umgestellt, Seeds mitgezogen. Migration v4→v5 skaliert gespeicherte Werte einmalig (Mastery ×10, XP ×0,8, Stufen bleiben erhalten).
+- [x] Skill-Stufen-Animation (17.11.2026): Beim Loggen im Stufenmodus spawnt ein Stufen-Aufstieg `type:'skill-level'` am Mittelpunkt der Loggen-Schaltfläche (nicht Bildschirmmitte).
+- [x] Gemeinsamer Buchungs-Kern (17.11.2026): `trackSkillProgress` (Reps/Minuten/Video) liefert `{entry, rewards, levels}`; `useSkillTrackingFeedback().announce` zeigt Zahlen unten und Stufe am Button. Log-Menü und Skill-Video-Menü laufen jetzt über denselben Weg.
+- [x] Belohnungs-Animation beim Loggen (17.11.2026): `FloatingRewardLayer` liegt jetzt global im MainLayout; „Loggen“ spawnt `+X Mastery` bzw. `+X XP` am Klickpunkt (nur bei verdienter Achse). Testpage nutzt denselben Layer.
+- [x] Testpage-Spiegel (17.11.2026): Checkbox „Skillpunkte einzeln animieren“ auf der Tools-Testpage, gebunden an dieselbe Store-Option; XP/Mastery-Buttons nutzen `spawnSkillReward` (unten mittig, Brunnen optional). Einzelmodus hat eine hochzählende Hauptzahl (`+1…+N`), die ab 10, 20, 50 und 100 in Stufen wächst (2,6–5,6 rem) und beim Wechsel kurz „bubbled“.
+- [x] Profil-Option „Skillpunkte einzeln animieren“ (17.11.2026): Checkbox im 4-Sterne-Menü (`trackingAnimateIndividually`); aktiv → 20 XP als 20 × „+1 XP“ im Brunnen (`motion: 'fountain'`). Alle Zahlen starten fest unten mittig; Lebensdauer 2,2 s (gesammelt) bzw. 1,9 s je Brunnenzahl; gemeinsamer Helper `spawnSkillReward`, auch von der Tools-Testpage genutzt.
+- [x] Globales Profil-Level-Up (17.11.2026): `useProfileLevelUp` im MainLayout beobachtet `stats.level` nach dem Store-Laden; jeder Anstieg spawnt `spawnLevelUp({from,to})` – große Zahl springt gestaffelt von der alten auf die neue Stufe (Ghost der alten Zahl, letzter Schritt mit stärkerem Nachhall), auch auf der Testpage nutzbar.
 - [x] Profil-Charakterpunkte live an die Skilltree-Stufen gekoppelt (1 Punkt je Stufe, Tree-Wert nötig); Demo-Werte entfernt (14.11.2026).
 - [x] Rich-Text-Entities (16.11.2026): `escapeHtml` escaped `&` bei jedem Normalisieren erneut (`&amp;amp;`); vorhandene Entities bleiben jetzt erhalten. Plain-Text-Felder (Titel, Header, Inhalt) sind nicht betroffen.
 - [x] XP folgt der XP-Sichtbarkeit: aus = keine XP-Reihe/-Ring; kein zweiter „mit XP“-Schalter.
@@ -970,6 +986,8 @@ OTHER PROJECT POINTS:
    - [ ] "arcane" design option for skill tree "futuristic" nennen (arcane anlegen = solid corners)
    - [ ] skilltree background design settings: Simple: komplett clean , Fantasy: dezentes Raster/Punkte , Arcane: sehr feines magisches Grid , Arcane Glow: Grid + Glow
    - [ ] skilltree resizable nodes (Konzept): per-Tree-Standardgröße + Presets in den Skilltree-Settings, später per-Node-Override mit Snap; Details im Chat-Konzept (11/2026). Phase 1: Presets/Default pro Tree, Phase 2: Resize-Handles + Snap + Persistenz, Phase 3: Content-Skalierung/Container-Queries.
+   - [ ] Statistiken: Charakter-Tab v1 (Dashboard: XP/Quellen, Mastery/Skill-XP, Charakterpunkte) steht; offen: Verlauf/Filter (XP pro Tag), Mastery-Historie (keine Zeitstempel), i18n.
+   - [ ] Charakter-Verlauf: aus Statistik-Buchungen rekonstruiert (Altwerte/Seeds = undatierte Baseline); exakte Historie vor Einführung der Buchungen und manuelle Mastery-/XP-Änderungen offen.
 
 
 remember: supabase "anon" user grant unrestricted acess to DB zurücknehmen nach implementation auth users

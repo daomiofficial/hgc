@@ -16,6 +16,11 @@
           dense
         >
           <q-tab
+            name="character"
+            label="Charakter"
+          />
+
+          <q-tab
             name="workout"
             label="Workout"
           />
@@ -35,7 +40,7 @@
 
         <!-- GOALS SETTINGS -->
         <q-btn
-          v-if="activeTab !== 'nutrition'"
+          v-if="activeTab === 'workout' || activeTab === 'todo'"
           flat
           dense
           no-caps
@@ -212,7 +217,56 @@
                           {{ entry.name }}
 
                           <span
-                            v-if="isRepsEntry(entry)"
+                            v-if="entry.type === 'skill'"
+                            class="text-grey statistics-skill-parts"
+                          >
+                            <span
+                              v-if="entry.count > 0"
+                              class="statistics-skill-part"
+                            >
+                              {{ entry.count }} Reps
+                            </span>
+
+                            <q-btn
+                              v-if="entry.minutes > 0"
+                              flat
+                              dense
+                              no-caps
+                              class="statistics-skill-part statistics-minutes-btn"
+                              :aria-label="`Wissens-Minuten anpassen (${entry.minutes})`"
+                            >
+                              {{ entry.minutes }} min Wissen
+
+                              <!-- Minuten direkt in der Statistik ändern -->
+                              <CounterPopup
+                                :value="entry.minutes"
+                                :steps="[5, 10]"
+                                :min="1"
+                                @update:value="value => setEntryMinutes(day.date, entry, value, 'knowledge')"
+                              />
+                            </q-btn>
+
+                            <q-btn
+                              v-if="entry.workoutMinutes > 0"
+                              flat
+                              dense
+                              no-caps
+                              class="statistics-skill-part statistics-minutes-btn statistics-minutes-btn--workout"
+                              :aria-label="`Workout-Minuten anpassen (${entry.workoutMinutes})`"
+                            >
+                              {{ entry.workoutMinutes }} min Workout
+
+                              <CounterPopup
+                                :value="entry.workoutMinutes"
+                                :steps="[5, 10]"
+                                :min="1"
+                                @update:value="value => setEntryMinutes(day.date, entry, value, 'workout')"
+                              />
+                            </q-btn>
+                          </span>
+
+                          <span
+                            v-else-if="isRepsEntry(entry)"
                             class="text-grey"
                           >
                             <template v-if="entry.count > 0">
@@ -240,10 +294,13 @@
                           caption
                           class="statistics-secondary"
                         >
-                          <!-- Skill: Gesamtdauer = Reps × Zeit pro Rep. -->
+                          <!-- Skill: Minuten stehen kompakt oben, hier nur die
+                               Rep-Zeit. -->
                           <template v-if="entry.type === 'skill'">
-                            {{ formatSkillTotal(entry) }}
-                            ({{ entry.duration }} s/Rep)
+                            <template v-if="entry.count > 0">
+                              {{ formatSkillTotal(entry) }}
+                              ({{ entry.duration }} s/Rep)
+                            </template>
                           </template>
 
                           <!-- Sets/Reps: Rep-Länge (s/Rep) × Reps. -->
@@ -261,7 +318,9 @@
                           </template>
 
                           <span v-if="getVideoInfo(entry).category">
-                            <span v-if="entry.type === 'skill' || isDurationEntry(entry) || isRepsEntry(entry)">· </span>
+                            <span v-if="entry.type === 'skill'
+                              ? entry.count > 0
+                              : (isDurationEntry(entry) || isRepsEntry(entry))">· </span>
                             {{ getVideoInfo(entry).category }}
                           </span>
                         </q-item-label>
@@ -929,6 +988,11 @@
       </wrapper-card>
     </template>
 
+    <!-- OPTION: CHARACTER STATISTICS -->
+    <template v-else-if="activeTab === 'character'">
+      <CharacterStatisticsPanel/>
+    </template>
+
     <!-- ------- -->
     <!-- DIALOGS -->
     <!-- ------- -->
@@ -1012,7 +1076,9 @@ import WrapperCard from "@/components/wrapper/WrapperCard.vue"
 import WrapperHeader from "@/components/wrapper/WrapperHeader.vue"
 import StatisticsPageInfo from '@/components/page-info/StatisticsPageInfo.vue'
 import DateNavigation from '@/components/general/DateNavigation.vue'
+import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
 import NutritionTrendChart from '@/components/statistics/NutritionTrendChart.vue'
+import CharacterStatisticsPanel from '@/components/statistics/CharacterStatisticsPanel.vue'
 import StatisticsGoalsDialog from '@/components/statistics/StatisticsGoalsDialog.vue'
 import WeeklyBarChart from '@/components/statistics/WeeklyBarChart.vue'
 import WeeklyLineChart from '@/components/statistics/WeeklyLineChart.vue'
@@ -1694,6 +1760,24 @@ function increaseCount(date, entryId) {
 }
 
 /**
+ * Ändert geloggte Minuten eines Skill-Eintrags (Wissen = XP,
+ * Workout = Mastery) direkt aus der Statistik-Seite.
+ *
+ * @param {string} date Tages-Key
+ * @param {Object} entry Statistik-Eintrag
+ * @param {number} minutes Neuer Minutenwert
+ * @param {'knowledge'|'workout'} axis Achse
+ */
+function setEntryMinutes(date, entry, minutes, axis) {
+  storeWorkoutStatistics.setEntryMinutes(
+    date,
+    entry.id,
+    minutes,
+    axis
+  )
+}
+
+/**
  * Stellt sicher, dass jeder Tag der aktuellen Woche ein Array hat.
  * Nur so können leere Tage im Bearbeitungsmodus als Drop-Ziel dienen.
  */
@@ -2156,6 +2240,36 @@ function getWeekdayLabel(date) {
 .statistics-controls {
   display: flex;
   align-items: center;
+}
+
+// Skill-Zeile: Reps + Minuten-Chips (Minuten sind direkt änderbar).
+.statistics-skill-parts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.statistics-skill-part {
+  display: inline-flex;
+  align-items: center;
+}
+
+.statistics-minutes-btn {
+  min-height: 22px;
+  padding: 0 8px;
+
+  border: 1px solid rgba(96, 165, 250, 0.55);
+  border-radius: 999px;
+
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(96, 165, 250, 0.95);
+
+  &--workout {
+    border-color: rgba(245, 158, 11, 0.55);
+    color: rgba(245, 158, 11, 0.95);
+  }
 }
 
 //.body--dark .statistics-item {

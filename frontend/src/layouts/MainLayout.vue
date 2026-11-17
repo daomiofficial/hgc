@@ -18,6 +18,9 @@
     <!-- GLOBAL NARRATOR: führt aktive Questlines aus (App-Trigger) -->
     <QuestlineNarrator/>
 
+    <!-- GLOBALE BELOHNUNGS-ANIMATION (XP/Mastery/Level), rein visuell -->
+    <FloatingRewardLayer/>
+
     <!-- TODO: Cookies Dialog für später aufheben -->
     <!--<ConfirmCookiesDialog/>-->
 
@@ -42,10 +45,12 @@ import {Dark} from 'quasar'
 
 import {useStoreConfig} from '@/stores/storeConfig'
 import {updateFavicon} from '@/utils/dynamicFavicon'
+import {useProfileLevelUp} from '@/composables/useProfileLevelUp'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
 import PwaUpdateBanner from '@/components/layout/PwaUpdateBanner.vue'
 import QuestlineNarrator from '@/components/questlines/QuestlineNarrator.vue'
+import FloatingRewardLayer from '@/components/rewards/FloatingRewardLayer.vue'
 import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 
 // region VARIABLES
@@ -64,6 +69,9 @@ if (storeConfig.settings.darkmodeActive !== null) {
 }
 
 // endregion
+
+// Profil-Level-Up global feiern – egal, auf welcher Seite die XP dazukommen.
+useProfileLevelUp()
 
 // region LIFECYCLE HOOKS
 

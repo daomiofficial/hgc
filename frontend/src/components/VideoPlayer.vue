@@ -1278,10 +1278,48 @@ function holdControls(value) {
 
   z-index: 20;
 
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 2px;
+
+  max-width: calc(100% - 8px);
+
   transform: translateX(-50%);
 
   pointer-events: none;
   opacity: 1;
+}
+
+// Buttons behalten ihre Größe; die Zeile bricht nie um.
+.video-overlay > * {
+  flex: 0 0 auto;
+}
+
+// Ausgeblendet = wirklich nicht klickbar (Kinder haben pointer-events: auto).
+.video-overlay.video-overlay--hidden > * {
+  pointer-events: none;
+}
+
+// Android/Handy: kompaktere Buttons, damit alle 5 in eine Zeile passen.
+@media (max-width: 599px) {
+  .video-overlay {
+    gap: 1px;
+  }
+
+  .video-overlay .fullscreen-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0;
+
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+
+    font-size: 14px;
+  }
 }
 
 .video-container--youtube .video-overlay {

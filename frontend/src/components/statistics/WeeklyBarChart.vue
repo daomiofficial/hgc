@@ -176,7 +176,7 @@ const props = defineProps({
   period: {
     type: String,
     default: 'week',
-    validator: value => ['week', 'month'].includes(value)
+    validator: value => ['week', 'month', 'range'].includes(value)
   }
 })
 

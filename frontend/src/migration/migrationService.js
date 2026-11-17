@@ -21,6 +21,7 @@
  * - v1-to-v2.js  Ernährungstagebuch: id → id + foodId
  * - v2-to-v3.js  Video Library: tags-Array ergänzen
  * - v3-to-v4.js  Musikbibliothek: folderPath, Metadaten, Tags, Playlists
+ * - v4-to-v5.js  Skilltrees: Mastery 10000 / XP 3000 (Skalen-Migration)
  * -------------------------------------------------------------------------
  */
 
@@ -28,10 +29,11 @@ import {migrateV0toV1} from './versions/v0-to-v1'
 import {migrateV1toV2} from './versions/v1-to-v2'
 import {migrateV2toV3} from './versions/v2-to-v3'
 import {migrateV3toV4} from './versions/v3-to-v4'
+import {migrateV4toV5} from './versions/v4-to-v5'
 
 // Zielversion dieser App-Version. Erhöhen, wenn eine neue
 // Migrationsdatei hinzukommt.
-export const CURRENT_SCHEMA_VERSION = 4
+export const CURRENT_SCHEMA_VERSION = 5
 
 // Migrationskette: Jeder Eintrag führt von "from" nach "from + 1".
 // Neue Migrationen hier ANHÄNGEN (niemals alte ändern/entfernen).
@@ -39,7 +41,8 @@ const MIGRATIONS = [
   {from: 0, migrate: migrateV0toV1},
   {from: 1, migrate: migrateV1toV2},
   {from: 2, migrate: migrateV2toV3},
-  {from: 3, migrate: migrateV3toV4}
+  {from: 3, migrate: migrateV3toV4},
+  {from: 4, migrate: migrateV4toV5}
 ]
 
 /**
