@@ -169,9 +169,11 @@ function patchItem (id, patch) {
 const REWARD_BOTTOM_OFFSET = 150
 const REWARD_EDGE_SAFE = 120
 
-// Einzelzahlen werden gedeckelt und leicht gestaffelt (Performance).
-const REWARD_INDIVIDUAL_MAX = 100
+// Einzelzahlen werden NICHT gedeckelt. Nur die Staffelung wird bei
+// großen Mengen gestaucht, damit die Sequenz nicht minutenlang läuft.
 const REWARD_INDIVIDUAL_STAGGER = 80
+const REWARD_INDIVIDUAL_STAGGER_MIN = 12
+const REWARD_INDIVIDUAL_SPAWN_MS = 3200
 
 // Profil-Level-Up: erst steht die alte Stufe, dann springt die Zahl weiter.
 const LEVEL_PRE_ROLL = 900
@@ -217,10 +219,19 @@ function spawnSkillSequence ({
     return
   }
 
-  const count = Math.min(total, REWARD_INDIVIDUAL_MAX)
+  const count = total
+
+  // 120 Zahlen in ~3 s, 20 weiterhin gemütlich in 1,6 s.
+  const stagger = Math.max(
+    REWARD_INDIVIDUAL_STAGGER_MIN,
+    Math.min(
+      REWARD_INDIVIDUAL_STAGGER,
+      Math.floor(REWARD_INDIVIDUAL_SPAWN_MS / count)
+    )
+  )
 
   clearCounterTimers()
-  const counterId = startCounter(type, count)
+  const counterId = startCounter(type, count, stagger)
 
   for (let index = 0; index < count; index += 1) {
     const value = index + 1
@@ -237,7 +248,7 @@ function spawnSkillSequence ({
         fountainIndex: index,
         fountainTotal: count
       })
-    }, index * REWARD_INDIVIDUAL_STAGGER))
+    }, index * stagger))
   }
 }
 
@@ -324,14 +335,15 @@ function counterTier (value) {
  *
  * @param {'xp'|'mastery'} type
  * @param {number} total Anzahl der Einzelzahlen
+ * @param {number} stagger Millisekunden zwischen zwei Zahlen
  * @returns {number} Kennung des aktuellen Zählers
  */
-function startCounter (type, total) {
+function startCounter (type, total, stagger = REWARD_INDIVIDUAL_STAGGER) {
   const style = rewardStyles[type] ?? rewardStyles.xp
   const {x, y} = getRewardOrigin()
   const id = ++counterSequence
   const lifetime =
-    Math.max(0, total - 1) * REWARD_INDIVIDUAL_STAGGER + 1900
+    Math.max(0, total - 1) * stagger + 1900
 
   counter.value = {
     id,

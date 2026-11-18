@@ -22,6 +22,8 @@
  *                                updatedAt?, updatedBy? } ] },
  *      pins = { '<foodId>': Zeitstempel },
  *      recipes = { '<recipeId>': { id, title, ingredients, ... } }
+ * - 4: wie 3, zusätzlich
+ *      customFoods = { 'custom:<uuid>': { id, nameDe, nameEn, n, ... } }
  *
  * Schema 3 trennt die Eintrags-Identität (`id`, UUID) von der
  * Lebensmittel-Referenz (`foodId`). Nötig für den Sync: der Dreier-Merge
@@ -29,19 +31,20 @@
  * Lebensmittel-Kennung – zwei Einträge desselben Lebensmittels am selben
  * Tag hätten dieselbe `id` getragen und wären nicht unterscheidbar.
  *
- * `pins` und `recipes` kamen ohne Schema-Sprung dazu (optional). Die
- * Migration reicht beide Maps in JEDEM Zweig weiter – würden sie das nicht
- * tun, gingen Pins/Rezepte beim Anheben still verloren.
+ * `pins`, `recipes` und `customFoods` kamen ohne eigenen Bruch dazu
+ * (optional). Die Migration reicht alle Maps in JEDEM Zweig weiter –
+ * würden sie das nicht tun, gingen sie beim Anheben still verloren.
  * -------------------------------------------------------------------------
  */
 
 import {
   normalizeRecipeIngredients,
   normalizeRecipeTitle
-} from '@/services/nutrition/nutritionRecipeModel'
+} from '../../services/nutrition/nutritionRecipeModel.js'
+import {normalizeCustomFoods} from '../../services/nutrition/nutritionCustomFoods.js'
 
 // Aktuelle Version des gespeicherten Tagebuch-Schemas.
-export const NUTRITION_SCHEMA_VERSION = 3
+export const NUTRITION_SCHEMA_VERSION = 4
 
 /**
  * Bringt einen rohen, geparsten Tagebuchstand auf das aktuelle Schema.
@@ -60,8 +63,8 @@ export const NUTRITION_SCHEMA_VERSION = 3
  *   migriert werden und übereinstimmende Einträge dieselbe ID bekommen
  *   müssen) eine inhaltsabhängige Fabrik übergeben.
  * @returns {{schema: number, target: Object, days: Object, pins: Object,
- *   recipes: Object, changed: boolean}} `changed` = true, wenn eine
- *   Migration nötig war.
+ *   recipes: Object, customFoods: Object, changed: boolean}} `changed` =
+ *   true, wenn eine Migration nötig war.
  */
 export function migrateDiary(saved, idFactory = createId) {
   // Kein Stand oder kein Objekt: leeres Tagebuch.
@@ -72,6 +75,7 @@ export function migrateDiary(saved, idFactory = createId) {
       days: {},
       pins: {},
       recipes: {},
+      customFoods: {},
       changed: saved !== null && saved !== undefined
     }
   }
@@ -79,16 +83,21 @@ export function migrateDiary(saved, idFactory = createId) {
   const target = saved.target ?? {}
   const pins = normalizePins(saved.pins)
   const recipes = normalizeRecipes(saved.recipes)
+  const customFoods = normalizeCustomFoods(saved.customFoods)
   const schema = Number.isInteger(saved.schema) ? saved.schema : 1
 
-  if (schema === NUTRITION_SCHEMA_VERSION) {
+  // Schema 3 bleibt inhaltlich unverändert; Schema 4 ergänzt nur die
+  // customFoods-Map. Beide Wege müssen Tages-Einträge und Rezepte
+  // unangetastet weiterreichen.
+  if (schema === 3 || schema === NUTRITION_SCHEMA_VERSION) {
     return {
-      schema,
+      schema: NUTRITION_SCHEMA_VERSION,
       target,
       days: saved.days ?? {},
       pins,
       recipes,
-      changed: false
+      customFoods,
+      changed: schema !== NUTRITION_SCHEMA_VERSION
     }
   }
 
@@ -100,6 +109,7 @@ export function migrateDiary(saved, idFactory = createId) {
       days: {},
       pins,
       recipes,
+      customFoods,
       changed: true
     }
   }
@@ -139,6 +149,7 @@ export function migrateDiary(saved, idFactory = createId) {
     days,
     pins,
     recipes,
+    customFoods,
     changed: true
   }
 }

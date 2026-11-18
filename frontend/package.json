@@ -1,16 +1,21 @@
 {
   "name": "hgc",
-  "version": "0.6.0",
+  "version": "0.8.0",
   "description": "The Human Growth Club Official Website! A Space To Grow Humans, By Humans!",
   "productName": "Human Growth Club",
-  "author": "Nicolas Müller (@Daomi) <daomiofficial@gmail.com>",
+  "author": "Nicolas MÃ¼ller (@Daomi) <daomiofficial@gmail.com>",
   "private": true,
   "scripts": {
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{js,vue,scss,html,md,json}\" --ignore-path ../.gitignore",
+    "changelog:sync": "node ../scripts/sync-changelog.mjs",
+    "predev:spa": "node ../scripts/sync-changelog.mjs",
     "dev:spa": "quasar dev",
+    "predev": "node ../scripts/sync-changelog.mjs",
     "dev": "quasar dev -m pwa",
+    "prebuild:spa": "node ../scripts/sync-changelog.mjs",
     "build:spa": "quasar build",
+    "prebuild": "node ../scripts/sync-changelog.mjs",
     "build": "quasar build -m pwa"
   },
   "dependencies": {

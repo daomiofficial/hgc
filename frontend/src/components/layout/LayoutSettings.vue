@@ -691,6 +691,7 @@
           round
           size="sm"
           icon="system_update"
+          class="layout-settings__footer-check"
           aria-label="Nach Update suchen"
           :loading="pwaChecking"
           @click="handlePwaCheck"
@@ -698,9 +699,18 @@
           <q-tooltip>Nach Update suchen</q-tooltip>
         </q-btn>
 
-        <div class="text-caption text-grey-6 q-ml-auto">
-          {{ buildInfoLine }}
-        </div>
+        <q-btn
+          flat
+          dense
+          no-caps
+          class="build-info-btn text-caption text-grey-6 q-ml-auto"
+          :label="buildInfoLine"
+          aria-label="Changelog öffnen"
+          to="/changelog"
+          @click="settingsMenuOpen = false"
+        >
+          <q-tooltip>Changelog öffnen</q-tooltip>
+        </q-btn>
       </div>
     </q-menu>
 
@@ -3909,8 +3919,29 @@ onUnmounted(() => {
   min-height: 30px;
 }
 
-.layout-settings__footer .q-btn {
+/*
+ * Nur der Update-Button wird leicht nach links gezogen, damit sein Icon mit
+ * der Textkante fluchtet. Auf alle Buttons angewandt würde es die
+ * rechtsbündige Build-Nummer (margin-left: auto) wieder nach links ziehen.
+ */
+.layout-settings__footer .layout-settings__footer-check {
   margin-left: -8px;
+}
+
+/*
+ * Build-Nummer bleibt exakt am rechten Rand wie zuvor als Text: ohne
+ * rechtes Innenpadding sitzt die Zahl bündig an der Container-Kante.
+ */
+.build-info-btn {
+  height: 22px;
+  min-height: 0;
+  padding: 0 0 0 4px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.build-info-btn :deep(.q-btn__content) {
+  line-height: 1;
 }
 
 /* V0.7: Sync-Protokoll – eine kompakte Zeile je Bereich */

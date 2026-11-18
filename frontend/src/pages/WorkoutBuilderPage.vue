@@ -21,19 +21,51 @@
         @delete="deleteWorkout"
       />
 
-      <!-- Trenner: Templates ↔ Builder (full width, gleicher Abstand) -->
-      <q-separator class="q-mt-md q-mb-md"/>
+      <!-- Trenner: Templates ↔ Builder (full width) -->
+      <q-separator class="q-mt-md"/>
 
-      <!-- FILTERS -->
-      <q-card-section class="q-pt-none q-pb-none">
-        <VideoLibraryFilterToolbar
-          searchable
-          v-model:search="librarySearch"
-        />
+      <!-- FILTERS (Chevron links in derselben Zeile wie die Inputs) -->
+      <q-card-section>
+        <div class="row items-center no-wrap filter-head-row">
+          <q-btn
+            flat
+            round
+            class="toolbar-btn filter-expand-btn"
+            :icon="filtersExpanded ? 'mdi-chevron-down' : 'mdi-chevron-right'"
+            :aria-expanded="filtersExpanded"
+            :aria-label="filtersExpanded ? 'Filter einklappen' : 'Filter ausklappen'"
+            @click="filtersExpanded = !filtersExpanded"
+          >
+            <q-tooltip :delay="300">
+              {{ filtersExpanded ? 'Filter einklappen' : 'Filter ausklappen' }}
+            </q-tooltip>
+          </q-btn>
+
+          <template v-if="!filtersExpanded">
+            <span>Filter:</span>
+
+            <span class="filter-active-summary q-ml-xs">
+              {{ filterSummaryCompact }}
+            </span>
+          </template>
+
+          <div
+            v-show="filtersExpanded"
+            class="filter-toolbar-inline col"
+          >
+            <VideoLibraryFilterToolbar
+              searchable
+              v-model:search="librarySearch"
+            />
+          </div>
+        </div>
       </q-card-section>
 
+      <!-- Trenner: Filter ↔ Builder -->
+      <q-separator/>
+
       <!-- LISTS WRAPPER -->
-      <div class="q-pa-sm row q-gutter-sm">
+      <div class="builder-lists row q-gutter-sm">
         <!-- VIDEO PLAYLIST -->
         <div class="col">
           <!-- PLAYLIST TOOLBAR -->
@@ -44,9 +76,11 @@
 
             <!-- Button: check all / uncheck all videos -->
             <q-btn
+              v-if="showPlaylistCheckboxes"
               flat
               round
               class="video-list-head__btn toolbar-btn"
+              :color="allVideosChecked ? 'primary' : undefined"
               :icon="allVideosChecked
                 ? 'mdi-checkbox-multiple-marked-outline'
                 : 'mdi-checkbox-multiple-blank-outline'"
@@ -58,15 +92,27 @@
               </q-tooltip>
             </q-btn>
 
-            <!-- Button: playlist display options -->
+            <!-- Button: Enable drag -->
+            <q-btn
+              flat
+              round
+              class="video-list-head__btn toolbar-btn"
+              :color="enableDrag ? 'primary' : undefined"
+              :icon="enableDrag ? 'mdi-sort-variant-lock-open' : 'mdi-sort-variant-lock'"
+              @click="enableDrag = !enableDrag"
+            >
+              <q-tooltip :delay="300">Lock/Unlock Playlist</q-tooltip>
+            </q-btn>
+
+            <!-- Button: Playlist-Einstellungen -->
             <q-btn
               flat
               round
               class="video-list-head__btn toolbar-btn"
               icon="tune"
-              aria-label="Playlist display options"
+              aria-label="Playlist settings"
             >
-              <q-tooltip :delay="300">Playlist display</q-tooltip>
+              <q-tooltip :delay="300">Playlist settings</q-tooltip>
 
               <q-menu anchor="bottom right" self="top right">
                 <q-list dense style="min-width: 260px">
@@ -85,24 +131,47 @@
                       />
                     </q-item-section>
                   </q-item>
+
+                  <q-separator/>
+
+                  <q-item tag="label" v-ripple>
+                    <q-item-section>
+                      <q-item-label>Show tags</q-item-label>
+
+                      <q-item-label caption>
+                        Tag chips in playlist and library rows
+                      </q-item-label>
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-toggle
+                        v-model="storeConfig.settings.showPlaylistTags"
+                      />
+                    </q-item-section>
+                  </q-item>
+
+                  <q-item tag="label" v-ripple>
+                    <q-item-section>
+                      <q-item-label>Show description</q-item-label>
+
+                      <q-item-label caption>
+                        Description in playlist and library rows
+                      </q-item-label>
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-toggle
+                        v-model="storeConfig.settings.showPlaylistDescription"
+                      />
+                    </q-item-section>
+                  </q-item>
                 </q-list>
               </q-menu>
             </q-btn>
 
-            <!-- Button: Enable drag -->
+            <!-- Button: Library wieder ausklappen -->
             <q-btn
-              flat
-              round
-              class="video-list-head__btn toolbar-btn"
-              :icon="enableDrag ? 'mdi-sort-variant-lock-open' : 'mdi-sort-variant-lock'"
-              @click="enableDrag = !enableDrag"
-            >
-              <q-tooltip :delay="300">Lock/Unlock Playlist</q-tooltip>
-            </q-btn>
-
-            <!-- Button: Library wieder ausklappen (nur Android) -->
-            <q-btn
-              v-if="$q.screen.lt.sm && libraryCollapsed"
+              v-if="libraryCollapsed"
               flat
               size="16px"
               color="primary"
@@ -117,8 +186,10 @@
 
           <VueDraggable
             v-model="videoPlaylist"
+            ref="playlistListRef"
             group="draggable"
             class="video-list scroll-y q-mt-xs"
+            :class="{ 'video-list--scrollable': playlistListScrollable }"
             style="min-height: 30vh; max-height: 40vh"
             :disabled="!enableDrag"
             @add="onLibraryVideoAdded"
@@ -324,28 +395,47 @@
 
                   <ExpandableVideoText
                     :title="element.name"
-                    :description="element.description"
+                    :description="showPlaylistDescription ? element.description : ''"
                     :expanded="isEntryExpanded('playlist', element.id)"
                     title-class="video-title"
                     @toggle="toggleEntryExpanded('playlist', element.id)"
                   />
 
                   <VideoTagChips
+                    v-if="showPlaylistTags"
                     :tags="element.tags"
                     class="q-mt-xs"
+                  />
+                </div>
+
+                <!-- Options in der Kopfzeile, wenn die Toolbar-Zeile entfällt -->
+                <div
+                  v-if="!hasPlaylistToolbar(element)"
+                  class="playlist-head-actions"
+                >
+                  <PlaylistEntryOptions
+                    :video="element"
+                    :show-checkboxes="showPlaylistCheckboxes"
+                    :checked="isVideoChecked(element)"
+                    :done="isPlaylistEntryDone(element)"
+                    @toggle-check="toggleVideoChecked(element)"
+                    @log-reps="openLogReps(element)"
+                    @delete="deleteEntry(element)"
                   />
                 </div>
               </div>
 
               <!-- TOOLBAR -->
               <div
+                v-if="hasPlaylistToolbar(element)"
                 class="playlist-toolbar q-pl-sm"
               >
                 <!-- Scrollbarer Inhalt; die Actions rechts bleiben fix. -->
                 <div class="playlist-toolbar__scroll">
-                  <!-- FOLLOW: Video-Durchläufe -->
+                  <!-- FOLLOW: Video-Durchläufe (nur bei >1 Durchläufen
+                       oder im Edit-Mode zum Einstellen) -->
                   <div
-                    v-if="isFollowVideo(element)"
+                    v-if="isFollowVideo(element) && (enableDrag || (element.repetitions ?? 1) > 1)"
                     class="repetition-control"
                     :class="{ 'repetition-control--readonly': !enableDrag }"
                     @click.stop
@@ -406,9 +496,10 @@
                     />
                   </div>
 
-                  <!-- REPS: Sätze × Reps (Satz-Chips darunter) -->
+                  <!-- REPS: Sätze × Reps (nur Edit-Mode; im View Mode
+                       stehen die Werte grau neben den Satz-Chips) -->
                   <div
-                    v-else-if="isRepsVideo(element)"
+                    v-else-if="isRepsVideo(element) && enableDrag"
                     class="set-reps-control"
                     @click.stop
                     @pointerdown.stop
@@ -464,7 +555,7 @@
 
                   <!-- TUTORIAL: heute geloggte Reps + manuelles Loggen -->
                   <div
-                    v-else
+                    v-else-if="isTutorialVideo(element)"
                     class="tutorial-reps-control"
                     @click.stop
                     @pointerdown.stop
@@ -528,7 +619,10 @@
                     @click.stop
                     @pointerdown.stop
                   >
-                    <span class="video-sets__label">
+                    <span
+                      v-if="enableDrag"
+                      class="video-sets__label"
+                    >
                       {{ $t('workoutBuilder.sets') }}:
                     </span>
 
@@ -548,94 +642,32 @@
                         {{ index }}
                       </q-btn>
                     </div>
+
+                    <!-- View Mode: Werte klein/grau neben den Chips -->
+                    <span
+                      v-if="!enableDrag"
+                      class="video-sets__reps"
+                    >
+                      {{ $t('workoutBuilder.repsPerSetShort', {
+                        reps: element.reps ?? REPS_DEFAULT
+                      }) }}
+                      · {{ totalRepsOf(element) }}
+                      {{ $t('workoutBuilder.repsTotalShort') }}
+                    </span>
                   </div>
                 </div>
 
                 <div class="playlist-toolbar__actions">
-                  <q-btn
-                    v-if="enableDrag"
-                    flat
-                    dense
-                    size="sm"
-                    icon="delete"
-                    class="list-toolbar-btn"
-                    style="border-radius: 4px 4px 0 0 !important;"
-                    @pointerdown.stop
-                    @click.stop="deleteEntry(element)"
-                  >
-                    <q-tooltip :delay="500">
-                      {{ $t('global.label.deleteall') }}
-                    </q-tooltip>
-                  </q-btn>
-
-                  <!-- BUTTON: VIDEO OPTIONS -->
-                  <q-btn
-                    flat
-                    round
-                    dense
-                    icon="more_vert"
-                    class="entry-options-btn toolbar-btn"
-                    :class="{ 'playlist-check-done': !showPlaylistCheckboxes && isPlaylistEntryDone(element) }"
-                    style="border-radius: 4px 0 3px 0 !important;"
-                    @pointerdown.stop
-                    @click.stop
-                  >
-                    <q-menu>
-                      <q-list dense style="min-width: 180px">
-                        <!-- Check, wenn die Spalte ausgeblendet ist -->
-                        <q-item
-                          v-if="!showPlaylistCheckboxes"
-                          clickable
-                          v-close-popup
-                          @click.stop="toggleVideoChecked(element)"
-                        >
-                          <q-item-section avatar>
-                            <q-icon
-                              :name="isVideoChecked(element)
-                                ? 'mdi-checkbox-marked-outline'
-                                : 'mdi-checkbox-blank-outline'"
-                              :color="isVideoChecked(element) ? 'primary' : undefined"
-                            />
-                          </q-item-section>
-
-                          <q-item-section>
-                            {{ isVideoChecked(element) ? 'Checked' : 'Not checked' }}
-                          </q-item-section>
-                        </q-item>
-
-                        <!-- Log reps (unabhängig vom Check) -->
-                        <q-item
-                          v-if="!isRepsVideo(element)"
-                          clickable
-                          v-close-popup
-                          @click.stop="openLogReps(element)"
-                        >
-                          <q-item-section avatar>
-                            <q-icon name="exposure_plus_1"/>
-                          </q-item-section>
-
-                          <q-item-section>
-                            Log reps
-                          </q-item-section>
-                        </q-item>
-
-                        <q-item
-                          v-if="!enableDrag"
-                          clickable
-                          v-close-popup
-                          @click.stop="deleteEntry(element)"
-                        >
-                          <q-item-section avatar>
-                            <q-icon name="delete"/>
-                          </q-item-section>
-
-                          <q-item-section>
-                            Delete video
-                          </q-item-section>
-                        </q-item>
-                      </q-list>
-                    </q-menu>
-                  </q-btn>
+                  <PlaylistEntryOptions
+                    :video="element"
+                    :with-delete="enableDrag"
+                    :show-checkboxes="showPlaylistCheckboxes"
+                    :checked="isVideoChecked(element)"
+                    :done="isPlaylistEntryDone(element)"
+                    @toggle-check="toggleVideoChecked(element)"
+                    @log-reps="openLogReps(element)"
+                    @delete="deleteEntry(element)"
+                  />
                 </div>
               </div>
 
@@ -648,7 +680,7 @@
 
         <!-- VIDEO LIBRARY -->
         <div
-          v-show="!($q.screen.lt.sm && libraryCollapsed)"
+          v-show="!libraryCollapsed"
           class="col"
         >
           <div class="video-list-head row items-center no-wrap">
@@ -664,9 +696,8 @@
               @click="showVideoLibraryDialog = true"
             />
 
-            <!-- Button: Library einklappen (nur Android) -->
+            <!-- Button: Library einklappen -->
             <q-btn
-              v-if="$q.screen.lt.sm"
               flat
               size="16px"
               class="video-list-head__btn library-collapse-btn toolbar-btn"
@@ -680,9 +711,11 @@
 
           <VueDraggable
             v-model="videoLibrary"
+            ref="libraryListRef"
             :group="{ name: 'draggable', pull: 'clone', put: false }"
             :clone="cloneVideo"
             class="video-list scroll-y q-mt-xs"
+            :class="{ 'video-list--scrollable': libraryListScrollable }"
             style="min-height: 30vh; max-height: 40vh"
             :disabled="!enableDrag"
           >
@@ -730,13 +763,14 @@
                   </div>
                   <ExpandableVideoText
                     :title="element.name"
-                    :description="element.description"
+                    :description="showPlaylistDescription ? element.description : ''"
                     :expanded="isEntryExpanded('library', element.id)"
                     title-class="video-title"
                     @toggle="toggleEntryExpanded('library', element.id)"
                   />
 
                   <VideoTagChips
+                    v-if="showPlaylistTags"
                     :tags="element.tags"
                     class="q-mt-xs"
                   />
@@ -799,6 +833,7 @@
         @next="playNextVideo"
         @progress="handlePlayerProgress"
         @toggle-track="toggleActiveVideoChecked"
+        @change-playback-rate="handlePlayerPlaybackRate"
       >
         <template #overlay>
           <span
@@ -970,25 +1005,6 @@
         </template>
       </VideoPlayer>
     </wrapper-card>
-
-    <!-- SPEED SLIDER -->
-    <div class="row q-pa-md flex-center">
-      <div class="full-width" style="max-width: 800px">
-        <div class="text-caption">
-          Speed: {{ playbackRate }}x
-        </div>
-
-        <q-slider
-          v-model="playbackRate"
-          :min="0.25"
-          :max="2"
-          :step="0.25"
-          label
-          :label-value="`${playbackRate}x`"
-          @update:model-value="setPlaybackRate"
-        />
-      </div>
-    </div>
 
     <!-- ------- -->
     <!-- DIALOGS -->
@@ -1265,7 +1281,7 @@
 
 <script setup>
 // region IMPORTS
-import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref} from 'vue'
 import {Notify, useQuasar} from "quasar";
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -1293,6 +1309,7 @@ import {getVideoKey} from "@/utils/videoIdentity";
 
 import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
 import WorkoutTemplates from '@/components/workout/WorkoutTemplates.vue'
+import PlaylistEntryOptions from '@/components/workout/PlaylistEntryOptions.vue'
 import VideoTagChips from '@/components/video-library/VideoTagChips.vue'
 import ExpandableVideoText from '@/components/video-library/ExpandableVideoText.vue'
 import VideoPlayer from "@/components/VideoPlayer.vue";
@@ -1319,13 +1336,101 @@ const $q = useQuasar()
 // objects
 const videoPlayer = ref(null)
 
+// Scroll-Container der beiden Listen (für bedingtes rechtes Padding).
+const playlistListRef = ref(null)
+const libraryListRef = ref(null)
+const playlistListScrollable = ref(false)
+const libraryListScrollable = ref(false)
+const listScrollbarObservers = []
+
+function listHasVisibleScrollbar(element) {
+  if (!element) {
+    return false
+  }
+
+  return element.offsetWidth - element.clientWidth > 1
+}
+
+function updateListScrollbars() {
+  playlistListScrollable.value = listHasVisibleScrollbar(
+    playlistListRef.value?.$el
+  )
+  libraryListScrollable.value = listHasVisibleScrollbar(
+    libraryListRef.value?.$el
+  )
+}
+
+function observeListScrollbars() {
+  if (typeof ResizeObserver === 'undefined') {
+    updateListScrollbars()
+    return
+  }
+
+  ;[playlistListRef, libraryListRef].forEach(ref => {
+    const element = ref.value?.$el
+
+    if (!element) {
+      return
+    }
+
+    const observer = new ResizeObserver(updateListScrollbars)
+    observer.observe(element)
+    listScrollbarObservers.push(observer)
+  })
+
+  updateListScrollbars()
+}
+
 // Indikatoren
 const enableDrag = ref(false)
 
 const showVideoLibraryDialog = ref(false)
-// Mobile: Library-Spalte standardmäßig einklappen, damit die Playlist die
-// volle Breite nutzt. Desktop startet ausgeklappt.
-const libraryCollapsed = ref($q.screen.lt.sm)
+// Filter-Section der Builder-Liste. Persistiert als gerätespezifische
+// UI-Präferenz in hgc-config; Default aufgeklappt.
+const filtersExpanded = computed({
+  get: () => storeConfig.settings.workoutFiltersExpanded !== false,
+  set: value => {
+    storeConfig.settings.workoutFiltersExpanded = Boolean(value)
+  }
+})
+
+// Kompakte Filter-Zusammenfassung für die eingeklappte Leiste.
+// Video-Typen bleiben bewusst draußen (zu lang, zu selten gebraucht);
+// angezeigt werden nur veränderte Filter bzw. die Kategorie.
+const filterSummaryCompact = computed(() => {
+  const parts = []
+  const range = storeVideoLibrary.durationRange ?? {min: 0, max: 180}
+
+  if (
+    storeVideoLibrary.selectedCategory &&
+    storeVideoLibrary.selectedCategory !== 'ALL'
+  ) {
+    parts.push(storeVideoLibrary.selectedCategory)
+  }
+
+  if (range.min > 0 || range.max < 180) {
+    parts.push(
+      `${range.min}–${range.max >= 180 ? '180+' : range.max} min`
+    )
+  }
+
+  if (storeVideoLibrary.localVideosOnly) {
+    parts.push('Local')
+  }
+
+  return parts.length > 0 ? parts.join(' · ') : 'Alle'
+})
+
+// Library-Spalte einklappen. Persistiert als gerätespezifische UI-Präferenz
+// in hgc-config; null = Default (Desktop aus, Android ein).
+const libraryCollapsed = computed({
+  get: () => typeof storeConfig.settings.workoutLibraryCollapsed === 'boolean'
+    ? storeConfig.settings.workoutLibraryCollapsed
+    : $q.screen.lt.sm,
+  set: value => {
+    storeConfig.settings.workoutLibraryCollapsed = Boolean(value)
+  }
+})
 
 // Aufgeklappte Titel-/Beschreibungsblöcke (lokal, nicht persistiert).
 const expandedEntryKeys = ref(new Set())
@@ -1420,10 +1525,39 @@ const isTutorialVideo = video => trainingTypeOf(video) === 'tutorial'
 const isFollowVideo = video => trainingTypeOf(video) === 'follow'
 const isKnowledgeVideo = video => trainingTypeOf(video) === 'knowledge'
 
+// Toolbar-Zeile der Playlist nur rendern, wenn sie Inhalt hat: `follow`
+// zeigt den Durchläufe-Stepper erst bei >1 Durchlauf oder im Edit-Mode,
+// alle anderen Typen haben immer Inhalt.
+function hasPlaylistToolbar(video) {
+  if (!isFollowVideo(video)) {
+    return true
+  }
+
+  return Boolean(enableDrag) || (video.repetitions ?? 1) > 1
+}
+
 // Sätze/Reps pro Playlist-Item (nur `reps`). `repetitions` bleibt
 // weiterhin die Anzahl der Video-Durchläufe für `follow`.
 const SETS_DEFAULT = 3
 const REPS_DEFAULT = 10
+
+/**
+ * Gesamt-Wiederholungen eines Sets-Eintrags (Sätze × Reps pro Satz).
+ * Nur für die Anzeige im View-Mode.
+ *
+ * @param {Object} video
+ * @returns {number}
+ */
+function totalRepsOf(video) {
+  const sets = Number(video?.sets ?? SETS_DEFAULT)
+  const reps = Number(video?.reps ?? REPS_DEFAULT)
+
+  if (!Number.isFinite(sets) || !Number.isFinite(reps)) {
+    return 0
+  }
+
+  return Math.max(0, sets * reps)
+}
 const SETS_MAX = 50
 const REPS_MAX = 999
 
@@ -1694,6 +1828,16 @@ const showPlaylistCheckboxes = computed(() =>
   storeConfig.settings.showPlaylistCheckboxes !== false
 )
 
+/** Tag-Chips in Playlist-/Library-Einträgen (globale UI-Präferenz). */
+const showPlaylistTags = computed(() =>
+  storeConfig.settings.showPlaylistTags !== false
+)
+
+/** Description in Playlist-/Library-Einträgen (globale UI-Präferenz). */
+const showPlaylistDescription = computed(() =>
+  storeConfig.settings.showPlaylistDescription !== false
+)
+
 /** Reset-Periode des aktiven Templates (Bestand = session). */
 const activeTrackingPeriod = computed(() => {
   const workout = storeWorkoutBuilder.workoutId
@@ -1947,6 +2091,10 @@ onMounted(async () => {
   // von der SkillTree-Seite geladen.
   await storeSkilltree.ensureLoaded()
 
+  // Scrollbalken-Erkennung für das bedingte rechte Listen-Padding.
+  await nextTick()
+  observeListScrollbars()
+
   // Session für heute sicherstellen (überlebt App-Reloads).
   storeWorkoutBuilder.ensureSession()
   document.addEventListener('visibilitychange', handleSessionVisibility)
@@ -1993,6 +2141,9 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', handleSessionVisibility)
   clearInterval(sessionTimer)
   sessionTimer = null
+
+  listScrollbarObservers.forEach(observer => observer.disconnect())
+  listScrollbarObservers.length = 0
 })
 
 /**
@@ -2775,6 +2926,14 @@ function setPlaybackRate(rate) {
   }
 }
 
+/**
+ * Speed-Slider im Player: lokalen State + Playlist-Item aktualisieren.
+ */
+function handlePlayerPlaybackRate(rate) {
+  playbackRate.value = Number(rate) || 1
+  setPlaybackRate(playbackRate.value)
+}
+
 function cloneVideo(element) {
   return {
     ...element,
@@ -2812,25 +2971,20 @@ function onWorkoutVideoClick(video) {
   playbackRate.value = video.playbackRate ?? 1
   currentRepetition.value = 1
 
-  videoPlayer.value?.play()
+  // Bewusst kein play(): Klick lädt das Video nur in den Player (preload),
+  // gestartet wird erst über den Play-Button.
+  videoPlayer.value?.preloadOnly()
 }
 
 function onLibraryVideoClick(video) {
-
-  console.log('LIBRARY VIDEO CLICK', {
-    name: video.name,
-    localFilePath: video.localFilePath,
-    localFileMatchType: video.localFileMatchType,
-    youtubeId: video.youtubeId
-  })
-
   activePlaylistItemId.value = null
   activeVideo.value = video
   activeVideoSource.value = 'library'
 
   playbackRate.value = video.playbackRate ?? 1
 
-  videoPlayer.value?.play()
+  // Bewusst kein play(): nur laden, nicht automatisch starten.
+  videoPlayer.value?.preloadOnly()
 }
 
 function playPreviousVideo() {
@@ -3134,6 +3288,17 @@ function repetitionWidth(value) {
   white-space: nowrap;
 }
 
+// View Mode: Werte neben den Satz-Chips, klein und grau.
+.video-sets__reps {
+  flex: 0 0 auto;
+
+  font-size: 10px;
+  opacity: 0.7;
+  white-space: nowrap;
+
+  color: inherit;
+}
+
 .video-set-chips {
   display: flex;
   flex-wrap: nowrap;
@@ -3168,6 +3333,57 @@ function repetitionWidth(value) {
   opacity: 1;
 }
 
+// FILTER-KOPFZEILE (Chevron links, wie Templates)
+// !important, weil Quasars `.q-btn` (inline-flex, min-height 2.572em,
+// padding 4px 16px, Icon 1.715em) bei gleicher Spezifität sonst je nach
+// CSS-Reihenfolge gewinnt – dann wären die beiden Chevrons unterschiedlich.
+.filter-expand-btn {
+  flex: 0 0 auto;
+
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+
+  margin-right: 2px;
+}
+
+// Feste Zeilenhöhe (Dense-Input-Höhe): Die Section bleibt beim Ein- und
+// Ausklappen gleich hoch, Chevron und Text werden zentriert. Feste Höhe
+// statt min-height, damit auch ein horizontaler Scrollbalken im Toolbar-
+// Bereich die Section nicht wachsen lässt.
+.filter-head-row {
+  height: 40px;
+  min-height: 40px;
+}
+
+// Der Filter-Toolbar scrollt bei Platzmangel horizontal; der Scrollbalken
+// darf die 40-px-Zeile nicht verändern (bleibt per Mausrad/Wischgeste nutzbar).
+.filter-head-row .filters {
+  scrollbar-width: none;
+}
+
+.filter-head-row .filters::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-active-summary {
+  flex: 0 1 auto;
+  min-width: 0;
+
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  opacity: 0.7;
+}
+
+// Filter-Toolbar sitzt rechts neben dem Chevron in derselben Zeile.
+.filter-toolbar-inline {
+  min-width: 0;
+}
+
 // LISTEN-KOPFZEILEN (Playlist + Library)
 // Label darf schrumpfen (Ellipse), die Buttons bleiben in einer Zeile.
 .video-list-head {
@@ -3187,24 +3403,28 @@ function repetitionWidth(value) {
   flex: 0 0 auto;
 }
 
-// Chevron zum Ein-/Ausklappen der Library (mobil).
-// Desktop (falls je aktiviert): extra dünn wie im Skilltree-Toolbar.
+// Chevron zum Ein-/Ausklappen der Library.
+// Mobil kompakt über .video-list-head__btn; Desktop etwas größer als zuvor.
 .library-collapse-btn {
   flex: 0 0 auto;
 }
 
 @media (min-width: 600px) {
   .library-collapse-btn {
-    width: 18px;
-    min-width: 18px;
-    height: 32px;
-    min-height: 32px;
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
     padding: 0;
 
     border: 1px solid rgba(127, 127, 127, 0.25) !important;
     border-radius: 6px !important;
 
     opacity: 0.65;
+  }
+
+  .library-collapse-btn .q-icon {
+    font-size: 20px;
   }
 
   .library-collapse-btn:hover {
@@ -3258,6 +3478,15 @@ function repetitionWidth(value) {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
+  margin-left: 4px;
+}
+
+// Kopfzeilen-Platz für die Dots, wenn die Toolbar-Zeile entfällt.
+.playlist-head-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+
   margin-left: 4px;
 }
 
@@ -3360,6 +3589,21 @@ function repetitionWidth(value) {
   opacity: 0.7;
 }
 
+// LISTEN-BEREICH (Playlist + Library)
+// Desktop: 16 px rundherum – gleiches Maß wie das Section-Padding von
+// Templates/Filter. Android bleibt kompakt (8 px).
+// `q-gutter-sm` rechnet mit -8 px Container-Margin, daher ergibt Padding
+// 16 px optisch exakt 16 px zum Kartenrand/Trenner.
+.builder-lists {
+  padding: 8px;
+}
+
+@media (min-width: 600px) {
+  .builder-lists {
+    padding: 16px;
+  }
+}
+
 // SCROLLBAR
 .video-list {
   display: flex;
@@ -3367,6 +3611,13 @@ function repetitionWidth(value) {
   gap: 4px;
   padding-bottom: 2px;
   padding-top: 2px;
+}
+
+// Nur wenn tatsächlich ein Scrollbalken sichtbar ist, entsteht rechts ein
+// kleiner Abstand. Ohne Balken (Desktop ohne Overflow, Mobile) bleibt die
+// Liste symmetrisch – gesetzt via Scrollbar-Erkennung in der Page.
+.video-list--scrollable {
+  padding-right: 8px;
 }
 
 // SCROLLBAR – MOBILE AUSBLENDEN
@@ -3383,11 +3634,6 @@ function repetitionWidth(value) {
 // SCROLLBAR – DESKTOP
 @media (min-width: 768px) {
   .video-list {
-    // Platz für den 10px-Scrollbalken, damit die Karten nicht darunter
-    // liegen. Auf Mobile (< 768px) ist der Balken ausgeblendet → kein
-    // rechtes Padding nötig.
-    padding-right: 8px;
-
     scrollbar-width: auto;
   }
 

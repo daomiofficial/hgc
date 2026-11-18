@@ -1,0 +1,6 @@
+#!/bin/sh
+#
+# Pre-commit-Hook: erzwingt einen CHANGELOG-Eintrag bei Code-/Feature-Commits.
+# Aktivieren mit: git config core.hooksPath .githooks
+#
+node scripts/check-changelog.mjs || exit 1

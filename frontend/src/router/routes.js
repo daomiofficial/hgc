@@ -30,6 +30,7 @@ const routes = [
       { path: 'credits', component: () => import('@/pages/CreditsPage.vue') },
       { path: 'system-map', alias: 'systemmap', component: () => import('@/pages/SystemMapPage.vue') },
       { path: 'tools-test', component: () => import('@/pages/ToolsTestPage.vue') },
+      { path: 'changelog', component: () => import('@/pages/ChangelogPage.vue') },
       // Rechtstexte (Texte in src/data/legal.js)
       { path: 'impressum', alias: 'imprint', component: () => import('@/pages/ImpressumPage.vue') },
       { path: 'datenschutz', alias: 'privacy', component: () => import('@/pages/DatenschutzPage.vue') },

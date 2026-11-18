@@ -673,6 +673,8 @@
     "sets": "Sets",
     "reps": "Reps",
     "repsPerSet": "Reps per set",
+    "repsPerSetShort": "{reps} reps/set",
+    "repsTotalShort": "total",
     "repDuration": "Seconds per rep",
     "repDurationShort": "s/rep",
     "skillLink": {

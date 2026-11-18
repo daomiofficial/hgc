@@ -62,7 +62,7 @@
             v-if="$q.screen.gt.sm && currentTrack"
             class="q-ml-sm music-track-title ellipsis"
           >
-            {{ currentTrack.title }}
+            {{ trackTitle(currentTrack) }}
           </div>
 
           <!-- Playback Timeline -->
@@ -158,6 +158,19 @@
                 dense
                 style="min-width: 280px; max-width: 360px; max-height: 60vh; overflow-y: auto"
               >
+                <q-item
+                  clickable
+                  v-close-popup
+                  to="/music-library"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="mdi-bookshelf"/>
+                  </q-item-section>
+                  <q-item-section>Musikbibliothek öffnen</q-item-section>
+                </q-item>
+
+                <q-separator/>
+
                 <div class="q-pa-sm">
                   <q-input
                     v-model="playlistSearch"
@@ -236,9 +249,20 @@
                   </q-item-section>
 
                   <q-item-section>
-                    <q-item-label lines="1">{{ track.title }}</q-item-label>
-                    <q-item-label caption lines="1">
-                      {{ track.artist || track.path }}
+                    <q-item-label lines="1">{{ trackTitle(track) }}</q-item-label>
+                    <q-item-label
+                      v-if="trackMetaLine(track)"
+                      caption
+                      lines="1"
+                    >
+                      {{ trackMetaLine(track) }}
+                    </q-item-label>
+                    <q-item-label
+                      v-if="trackThirdLine(track)"
+                      caption
+                      lines="1"
+                    >
+                      {{ trackThirdLine(track) }}
                     </q-item-label>
                   </q-item-section>
                 </q-item>
@@ -247,19 +271,6 @@
                   <q-item-section class="text-grey-6">
                     Keine Titel in der Playlist.
                   </q-item-section>
-                </q-item>
-
-                <q-separator/>
-
-                <q-item
-                  clickable
-                  v-close-popup
-                  to="/music-library"
-                >
-                  <q-item-section avatar>
-                    <q-icon name="mdi-bookshelf"/>
-                  </q-item-section>
-                  <q-item-section>Musikbibliothek</q-item-section>
                 </q-item>
               </q-list>
             </q-menu>
@@ -380,6 +391,7 @@ import {computed, onMounted, ref, watch} from 'vue'
 import {useQuasar} from 'quasar'
 import {useRoute, useRouter} from 'vue-router'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useMusicFolderActions} from '@/composables/useMusicFolderActions'
 import {useMusicSeek} from '@/composables/useMusicSeek'
 import {
@@ -390,6 +402,7 @@ import {
 const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
+const {trackTitle, trackMetaLine, trackThirdLine} = useMusicDisplay()
 
 const {
   isPlayerVisible,

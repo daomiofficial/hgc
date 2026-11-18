@@ -87,7 +87,7 @@ console.log('1) Schema-Anhebung data')
 const out = migrateV1toV2(envelopeV1, {deviceId: 'dev-b', now: 2000, key: 'hgc-nutrition'})
 
 check('envelope ist jetzt v2', out.schemaVersion === 2)
-check('data.schema ist 3', out.data.schema === 3)
+check('data.schema ist 4', out.data.schema === 4)
 check('target erhalten', out.data.target.calories === 2200)
 check(
   'pins normalisiert (nur positive Zeitstempel)',
@@ -127,7 +127,7 @@ check('unterschiedliche Gramm erhalten', day1[0].grams === 50 && day1[1].grams =
 
 console.log('3) data und lastSyncedData konsistent')
 const base = out.sync.lastSyncedData
-check('Basis ist auch v2', base.schema === 3)
+check('Basis ist auch v2', base.schema === 4)
 check(
   'Basis-Pins identisch zu data',
   JSON.stringify(base.pins) === JSON.stringify(out.data.pins)
@@ -196,7 +196,7 @@ const schema3 = {
   }
 }
 const s3 = migrateDiary(schema3)
-check('Schema 3 meldet keine Änderung', s3.changed === false)
+check('Schema 3 wird auf 4 angehoben', s3.changed === true && s3.schema === 4)
 check(
   'Schema 3 Pins bleiben erhalten',
   JSON.stringify(s3.pins) === JSON.stringify({'bls:C131000': 999}),
@@ -232,6 +232,33 @@ check(
 check(
   'Pins als Array werden verworfen',
   Object.keys(migrateDiary({schema: 3, pins: ['x']}).pins).length === 0
+)
+
+console.log('7b) Eigene Lebensmittel')
+const customMigration = migrateDiary({
+  schema: 3,
+  customFoods: {
+    'custom:a': {
+      id: 'custom:a',
+      nameDe: '  Hanfsamen  ',
+      n: {ENERCC: 550, CHO: 'keine Zahl'},
+      archived: false
+    }
+  }
+})
+check(
+  'customFoods bleiben beim Schema-Anheben erhalten',
+  customMigration.customFoods['custom:a']?.nameDe === 'Hanfsamen' &&
+  customMigration.customFoods['custom:a']?.n.ENERCC === 550,
+  JSON.stringify(customMigration.customFoods)
+)
+check(
+  'ungültige Nährwerte werden aus customFoods entfernt',
+  customMigration.customFoods['custom:a']?.n.CHO === undefined
+)
+check(
+  'fehlende customFoods werden zu einer leeren Map',
+  Object.keys(migrateDiary({schema: 3}).customFoods).length === 0
 )
 const invalidPortion = migrateDiary({
   schema: 2,

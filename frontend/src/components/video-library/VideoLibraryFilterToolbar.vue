@@ -236,7 +236,15 @@ const selectedTypeLabel = computed(() => {
   const selected = typeSelection.value
 
   if (!selected || selected.length === 0) {
-    return 'All'
+    return 'Alle'
+  }
+
+  const allSelected = typeOptions.every(
+    option => selected.includes(option.value)
+  )
+
+  if (allSelected) {
+    return 'Alle'
   }
 
   return typeOptions

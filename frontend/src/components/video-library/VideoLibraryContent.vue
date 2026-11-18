@@ -272,13 +272,29 @@
           hint="z. B. Yin Yoga, Grounding Practice, HIIT, cat cow usw."
         />
 
-        <q-input
-          v-model="videoForm.duration"
-          outlined
-          dense
-          label="Duration"
-          hint="z. B. 10m, 45m oder 1h 15m"
-        />
+        <div class="row q-gutter-md items-start">
+          <q-input
+            v-model="videoForm.duration"
+            outlined
+            dense
+            label="Duration"
+            hint="z. B. 10m, 45m oder 1h 15m"
+            class="col"
+          />
+
+          <q-select
+            v-model="videoForm.type"
+            outlined
+            dense
+            label="Type"
+            :options="typeOptions"
+            option-label="label"
+            option-value="value"
+            emit-value
+            map-options
+            class="col"
+          />
+        </div>
 
         <q-select
           v-model="videoForm.category"
@@ -286,18 +302,6 @@
           dense
           label="Category"
           :options="categoryOptions"
-        />
-
-        <q-select
-          v-model="videoForm.type"
-          outlined
-          dense
-          label="Type"
-          :options="typeOptions"
-          option-label="label"
-          option-value="value"
-          emit-value
-          map-options
         />
 
         <q-select

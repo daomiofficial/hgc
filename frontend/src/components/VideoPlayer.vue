@@ -185,6 +185,43 @@
               flat
               round
               dense
+              icon="mdi-speedometer"
+              :class="{ 'video-controls-btn--active': speed !== 1 }"
+              aria-label="Wiedergabegeschwindigkeit"
+              @click.stop
+            >
+              <q-tooltip>Speed: {{ speed }}x</q-tooltip>
+
+              <q-menu
+                anchor="top middle"
+                self="bottom middle"
+                dark
+                class="video-speed-menu"
+                @click.stop
+              >
+                <div class="video-speed-menu__body">
+                  <div class="video-speed-menu__head">
+                    <span>Speed</span>
+                    <strong>{{ speed }}x</strong>
+                  </div>
+
+                  <q-slider
+                    :model-value="speed"
+                    :min="0.25"
+                    :max="2"
+                    :step="0.25"
+                    label
+                    :label-value="`${speed}x`"
+                    @update:model-value="onSpeedChange"
+                  />
+                </div>
+              </q-menu>
+            </q-btn>
+
+            <q-btn
+              flat
+              round
+              dense
               icon="mdi-music"
               :class="{ 'video-controls-btn--active': isMusicPlayerVisible }"
               aria-label="Musikplayer"
@@ -307,7 +344,8 @@ const emit = defineEmits([
   'error',
   'previous',
   'next',
-  'toggle-track'
+  'toggle-track',
+  'change-playback-rate'
 ])
 // endregion
 
@@ -323,6 +361,9 @@ const isPlaying = ref(false)
 const showControls = ref(true)
 const isFullscreen = ref(false)
 const duration = ref(0)
+
+// Wiedergabegeschwindigkeit im Player (funktioniert auch ohne Parent-Handler).
+const speed = ref(Number(props.playbackRate) || 1)
 
 const {
   isPlayerVisible: isMusicPlayerVisible,
@@ -422,6 +463,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeyboardShortcuts)
   window.removeEventListener('online', handleOnline)
 
+  document.documentElement.classList.remove('video-fullscreen')
   document.body.classList.remove('video-fullscreen')
 
   if (document.fullscreenElement === document.documentElement) {
@@ -466,7 +508,8 @@ watch(
 watch(
   () => props.playbackRate,
   rate => {
-    setPlaybackRate(rate)
+    speed.value = Number(rate) || 1
+    setPlaybackRate(speed.value)
   }
 )
 // endregion
@@ -723,6 +766,12 @@ function pause() {
   youtubePlayer?.pauseVideo?.()
 }
 
+// Nächstes Video nur laden (cue), nicht automatisch starten. Verwirft
+// einen evtl. noch offenen Play-Wunsch vom vorherigen Video.
+function preloadOnly() {
+  playRequested = false
+}
+
 // Restarts the current video from the beginning.
 function restart() {
   playRequested = true
@@ -749,6 +798,16 @@ function setPlaybackRate(rate) {
   }
 
   youtubePlayer?.setPlaybackRate?.(rate)
+}
+
+// Speed-Slider im Player-Menü: lokal anwenden und Parent informieren
+// (Parent speichert die Rate ggf. am Playlist-Item).
+function onSpeedChange(rate) {
+  const value = Number(rate) || 1
+
+  speed.value = value
+  setPlaybackRate(value)
+  emit('change-playback-rate', value)
 }
 
 // Handles the end of a local video.
@@ -802,6 +861,7 @@ defineExpose({
   play,
   pause,
   restart,
+  preloadOnly,
   holdControls
 })
 // endregion
@@ -1143,6 +1203,10 @@ async function toggleFullscreen() {
 // Restores the previous scroll position after leaving fullscreen.
 function handleFullscreenChange() {
   isFullscreen.value = document.fullscreenElement === document.documentElement
+  document.documentElement.classList.toggle(
+    'video-fullscreen',
+    isFullscreen.value
+  )
   document.body.classList.toggle('video-fullscreen', isFullscreen.value)
 
   if (isFullscreen.value) {
@@ -1385,6 +1449,23 @@ function holdControls(value) {
   color: var(--q-primary) !important;
 }
 
+// Speed-Slider im Burger-Menü
+.video-speed-menu__body {
+  width: 220px;
+  padding: 10px 16px 6px;
+}
+
+.video-speed-menu__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 2px;
+
+  font-size: 11px;
+  opacity: 0.85;
+}
+
 // Icon size of the check button only (not the button size).
 // Change the variable to adjust: 18px, 1.25em, clamp(12px, 4vw, 20px) …
 .video-overlay .overlay-check-btn {
@@ -1401,8 +1482,11 @@ function holdControls(value) {
   inset: 0;
   z-index: 3000;
 
-  width: 100vw;
-  height: 100vh;
+  // inset:0 füllt den Viewport ohne 100vw/100vh – 100vw würde die
+  // Scrollbar-Breite mitzählen und einen horizontalen/vertikalen
+  // Überlauf erzeugen.
+  width: auto;
+  height: auto;
   aspect-ratio: auto;
 
   background: #000;
@@ -1426,7 +1510,8 @@ function holdControls(value) {
   bottom: 35px;
 }
 
-:global(body.video-fullscreen) {
+html.video-fullscreen,
+body.video-fullscreen {
   overflow: hidden;
 }
 
@@ -1444,7 +1529,8 @@ function holdControls(value) {
  *
  * Darum hier explizit ausblenden statt auf z-index zu vertrauen.
  */
-:global(body.video-fullscreen .q-header) {
+html.video-fullscreen .q-header,
+body.video-fullscreen .q-header {
   display: none !important;
 }
 

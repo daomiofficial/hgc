@@ -16,8 +16,10 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
   Architektur-Delta, neue Entscheidungen, offene Punkte/Risiken, Stand/Datum.
 - **Format:** `AI-README.md` Ziel **650 Zeilen**, harte Grenze **700**. `SECURITY.md` Ziel **450 Zeilen**, harte Grenze **500**. Pro Bullet max. **500 Zeichen**; ein Bullet = ein Thema (mehrere Subthemen im selben Bullet sind okay). Keine Code-Dumps, nichts auslagern.
 - **§13 regelmäßig ausdünnen:** erledigte Punkte entfernen, nur offene Risiken/Entscheidungen behalten.
-- Grenze: Arbeitsvorrat/Aufgaben → `TODO.md`; Struktur, Wissen, Entscheidungen, Risiken → `AI-README.md`.
+- Grenze: **`TODO.md`** = ausführlicher Arbeitsstand (alle offenen Todos; Erledigtes nach `TODO-ARCHIVE.md` verschieben, nicht löschen); Struktur, Wissen, Entscheidungen, Risiken → `AI-README.md`.
 - Bei Teilabbruch oder offenen Resten: diese als offene Punkte in der README festhalten.
+- **`CHANGELOG.md`** bei nutzer- oder API-sichtbaren Änderungen unter `Unreleased` fortschreiben (eine Zeile pro Änderung, Kategorie Hinzugefügt/Geändert/Behoben/Entfernt). Reine Refactorings und Kommentare gehören nicht hinein.
+  - Erzwungen durch `.githooks/pre-commit` (`node scripts/check-changelog.mjs`). Einmalig aktivieren: `git config core.hooksPath .githooks`.
 
 ## Kommunikation
 

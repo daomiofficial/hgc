@@ -52,6 +52,12 @@
                 :color="stateColor(scope.opt.stateBucket)"
                 :label="scope.opt.state"
               />
+
+              <q-badge
+                v-else-if="scope.opt.type === 'custom'"
+                color="primary"
+                label="Eigenes"
+              />
             </q-item-label>
           </q-item-section>
 

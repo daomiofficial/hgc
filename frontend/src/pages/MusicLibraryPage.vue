@@ -1,7 +1,11 @@
 <template>
   <q-page class="music-library-page">
     <wrapper-card>
-      <wrapper-header :title="$t('navigation.libraries.music')"/>
+      <wrapper-header :title="$t('navigation.libraries.music')">
+        <template #actions>
+          <MusicDisplaySettingsButton/>
+        </template>
+      </wrapper-header>
 
       <MusicLibraryContent :show-title="false"/>
     </wrapper-card>
@@ -11,6 +15,7 @@
 <script setup>
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
+import MusicDisplaySettingsButton from '@/components/music/MusicDisplaySettingsButton.vue'
 import MusicLibraryContent from '@/components/MusicLibraryContent.vue'
 </script>
 

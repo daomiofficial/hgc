@@ -466,6 +466,7 @@ Vor einem Release / bei Review:
 | 17.11.2026 | Agent | Share Phase 1 im Client umgesetzt (RPC-Wrapper, Sanitize, 256-KB-Block, Gast-Speicher, Dialog, Vorschau/Import, "Meine Links", `appLogger`). Manage-Token-Hash auf SHA-256 umgestellt (SEC-03 erledigt). Migration 06 weiterhin offen; fehlende serverseitige Schema-Validierung als SEC-16 dokumentiert. |
 | 17.11.2026 | Agent | CSP Report-Only in `public/_headers`; `NoteModule` auf `RichTextView` umgestellt; `SkillTree.hasRichTextContent` sanitisiert. Nächster Schritt: Testmatrix + Enforcement. |
 | 17.11.2026 | Agent | Charakter-Verlauf wird aus vorhandenen Statistik-Buchungen rekonstruiert; keine neue Speicherung, kein neues Sync-Feld, keine neuen Empfänger. |
+| 18.11.2026 | Agent | Eigene Lebensmittel (`hgc-nutrition.customFoods`, Schema 4) sind Nutzerdaten im bestehenden Sync-/Backup-Store; Archiv statt Hard-Delete, keine neuen Empfänger/Secrets. |
 
 ---
 

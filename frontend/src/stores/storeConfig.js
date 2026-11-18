@@ -21,6 +21,14 @@ import {headerGradientIds} from '@/data/headerGradients'
 import {headerModeIds} from '@/data/headerModes'
 import {DEFAULT_MUSIC_COVER_ASPECT} from '@/data/musicCoverAspects'
 import {
+  DEFAULT_MUSIC_ARTIST_SOURCE,
+  DEFAULT_MUSIC_THIRD_LINE_SOURCE,
+  DEFAULT_MUSIC_TITLE_SOURCE,
+  normalizeMusicArtistSource,
+  normalizeMusicThirdLineSource,
+  normalizeMusicTitleSource
+} from '@/utils/musicUtils'
+import {
   CHAT_BUBBLE_DESIGN_IDS,
   DEFAULT_CHAT_BUBBLE_DESIGN,
   DEFAULT_CHAT_BUBBLE_FRIEND_COLOR
@@ -51,8 +59,33 @@ export const useStoreConfig = defineStore(
       // Globale UI-Präferenz (gerätespezifisch, kein Sync).
       showPlaylistCheckboxes: true,
 
+      // Workout Builder: Tag-Chips in Playlist- und Library-Einträgen.
+      showPlaylistTags: true,
+
+      // Workout Builder: Description in Playlist- und Library-Einträgen.
+      showPlaylistDescription: true,
+
+      // Workout Builder: Library-Spalte eingeklappt?
+      // null = noch keine User-Entscheidung (Default: Desktop aus,
+      // Android/Mobile ein). true/false = bewusste Wahl, bleibt erhalten.
+      workoutLibraryCollapsed: null,
+
+      // Workout Builder: Sections ein-/ausgeklappt (gerätespezifisch,
+      // kein Sync). Default jeweils aufgeklappt.
+      workoutTemplatesExpanded: true,
+      workoutFiltersExpanded: true,
+
       // Music-Page: Cover-Format (1:1 Default, 'auto', 16:9, 4:3, 3:2, 9:16).
       musicCoverAspect: DEFAULT_MUSIC_COVER_ASPECT,
+
+      // Musikbibliothek/Player: Quelle für Titel und Interpret.
+      // 'title'/'artist' = Metadaten, fileName* = Teile des Dateinamens.
+      // Gerätespezifische UI-Präferenzen.
+      musicTitleSource: DEFAULT_MUSIC_TITLE_SOURCE,
+      musicArtistSource: DEFAULT_MUSIC_ARTIST_SOURCE,
+      musicThirdLineSource: DEFAULT_MUSIC_THIRD_LINE_SOURCE,
+      // Nur relevant, wenn eine Dateiname-Quelle gewählt ist.
+      musicFileNameWithExtension: false,
 
       // Freunde-Chat: Bubble-Design (gerätespezifische UI-Präferenz).
       chatBubbleDesign: DEFAULT_CHAT_BUBBLE_DESIGN,
@@ -117,8 +150,46 @@ export const useStoreConfig = defineStore(
           : 'normal'
       }
 
+      // Workout-Builder-UI-Toggles: Altbestand kann null/undefined sein,
+      // Default ist jeweils an (nicht nur optisch im Toggle).
+      ;[
+        'showPlaylistCheckboxes',
+        'showPlaylistTags',
+        'showPlaylistDescription',
+        'workoutTemplatesExpanded',
+        'workoutFiltersExpanded'
+      ].forEach(key => {
+        if (typeof settings[key] !== 'boolean') {
+          settings[key] = true
+        }
+      })
+
       if (!CHAT_BUBBLE_DESIGN_IDS.includes(settings.chatBubbleDesign)) {
         settings.chatBubbleDesign = DEFAULT_CHAT_BUBBLE_DESIGN
+      }
+
+      // Altbestand: `musicTrackLabel` (title|fileName) → `musicTitleSource`.
+      if (
+        saved?.musicTrackLabel &&
+        saved.musicTitleSource == null
+      ) {
+        settings.musicTitleSource = saved.musicTrackLabel === 'fileName'
+          ? 'fileName'
+          : 'title'
+      }
+      delete settings.musicTrackLabel
+      settings.musicTitleSource = normalizeMusicTitleSource(
+        settings.musicTitleSource
+      )
+      settings.musicArtistSource = normalizeMusicArtistSource(
+        settings.musicArtistSource
+      )
+      settings.musicThirdLineSource = normalizeMusicThirdLineSource(
+        settings.musicThirdLineSource
+      )
+
+      if (typeof settings.musicFileNameWithExtension !== 'boolean') {
+        settings.musicFileNameWithExtension = false
       }
 
       if (

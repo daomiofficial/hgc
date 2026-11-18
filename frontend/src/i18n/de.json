@@ -673,6 +673,8 @@
     "sets": "Sätze",
     "reps": "Reps",
     "repsPerSet": "Reps pro Satz",
+    "repsPerSetShort": "{reps} Reps/Satz",
+    "repsTotalShort": "gesamt",
     "repDuration": "Sekunden pro Rep",
     "repDurationShort": "s/Rep",
     "skillLink": {

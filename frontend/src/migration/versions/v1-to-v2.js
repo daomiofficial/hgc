@@ -47,11 +47,11 @@
  * -------------------------------------------------------------------------
  */
 
-import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {STORAGE_KEYS} from '../../services/storage/storageKeys.js'
 import {
   createDeterministicIdFactory,
   migrateDiary
-} from '@/stores/nutrition/nutritionDiaryMigration'
+} from '../../stores/nutrition/nutritionDiaryMigration.js'
 
 /**
  * Wendet die v2-Änderungen auf die Envelope an.
@@ -149,6 +149,7 @@ function migrateStoreData(key, data, idFactory) {
       target: migrated.target,
       pins: migrated.pins,
       recipes: migrated.recipes,
+      customFoods: migrated.customFoods,
       days: migrated.days
     }
   }

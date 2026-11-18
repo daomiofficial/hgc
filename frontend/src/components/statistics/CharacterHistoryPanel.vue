@@ -175,15 +175,31 @@ const historyByDate = computed(() => (
   new Map(allHistoryDays.value.map(day => [day.date, day]))
 ))
 
+const historyIndexByDate = computed(() => (
+  new Map(allHistoryDays.value.map((day, index) => [day.date, index]))
+))
+
+function previousDayValue(date) {
+  const index = historyIndexByDate.value.get(date)
+
+  if (index == null || index <= 0) {
+    return null
+  }
+
+  return dayValue(allHistoryDays.value[index - 1], metricKey.value)
+}
+
 function historyTooltipItems(day) {
   const source = historyByDate.value.get(day.date)
-  const metricValue = formatValue(
-    source
-      ? dayValue(source, metricKey.value)
-      : day.values?.__value ?? 0
-  )
+  const currentValue = source
+    ? dayValue(source, metricKey.value)
+    : day.values?.__value ?? 0
+  const previousValue = previousDayValue(day.date)
+  const valueText = previousValue == null
+    ? formatValue(currentValue)
+    : `${formatValue(previousValue)} → ${formatValue(currentValue)}`
   const items = [
-    {label: selectedMetric.value.label, value: metricValue}
+    {label: selectedMetric.value.label, value: valueText}
   ]
   const sources = source?.sources ?? []
 

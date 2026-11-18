@@ -9,17 +9,19 @@
  * - KATALOG (BLS 4.0): nur lesend, über nutritionCatalogService. Hier
  *   liegt KEINE Nutzerdata.
  * - TAGEBUCH (dieser Store): die Einträge des Nutzers, gespeichert über
- *   storageService (Storage-Key hgc-nutrition). Enthält nur Verweise auf
- *   Katalog-Lebensmittel (id + Gramm) – nie die Katalogwerte selbst. So
- *   bleiben die Nutzerdaten klein und Änderungen am Katalog wirken
- *   automatisch.
+ *   storageService (Storage-Key hgc-nutrition). Enthält Verweise auf
+ *   BLS-Lebensmittel (id + Gramm) sowie eigene Lebensmittel
+ *   (`customFoods`) mit ihren selbst erfassten Nährwerten. BLS-Werte
+ *   werden nie kopiert; eigene Foods bleiben Nutzerdaten und werden
+ *   automatisch mitgesichert/synchronisiert.
  *
  * Datenform (Storage-Key hgc-nutrition):
  *   {
- *     schema: 3,
+ *     schema: 4,
  *     target: { calories, carbs, protein, fat },
  *     pins: { 'bls:C352000': 1730000000000 },
  *     recipes: { '<recipeId>': { id, title, ingredients: [{ foodId, grams }], ... } },
+ *     customFoods: { 'custom:<uuid>': { id, nameDe, nameEn, n, ... } },
  *     days: {
  *       '2026-10-23': [
  *         { id: '<uuid>', type: 'food', foodId: 'bls:C131000', grams: 50,
@@ -83,6 +85,13 @@ import {
   searchRecipes,
   toRecipeSearchResult
 } from '@/services/nutrition/nutritionRecipes'
+import {
+  customFoodId,
+  isCustomFoodId,
+  normalizeCustomFoodInput,
+  normalizeCustomFoodName
+} from '@/services/nutrition/nutritionCustomFoods'
+import {SEED_CUSTOM_FOODS} from '@/data/nutrition/seedCustomFoods'
 import {MICRONUTRIENT_DEFINITIONS} from './nutritionDefinitions'
 import {
   NUTRITION_SCHEMA_VERSION,
@@ -129,6 +138,11 @@ export const useStoreNutrition = defineStore(
     // wie pins; die Reihenfolge wird in der UI über den Titel bestimmt.
     const recipes = ref({})
 
+    // Eigene Lebensmittel: 'custom:<uuid>' -> Lebensmittel. Objekt-Map,
+    // damit der Sync pro Lebensmittel mergen kann. Archivierte bleiben
+    // erhalten, damit alte Tagebuch-Einträge/Rezepte weiter auflösen.
+    const customFoods = ref({})
+
     // Katalog-Zugriff wird lazy von der Seite angestoßen.
     const catalogReady = ref(false)
     const catalogLoading = ref(false)
@@ -164,9 +178,9 @@ export const useStoreNutrition = defineStore(
     }
 
     /**
-     * Sucht im Katalog-Index. Die eigentliche Logik (Normalisierung,
-     * Synonyme, Komposita, Ranking, Zustand) liegt in nutritionSearch –
-     * hier wird nur der Index geladen und der Pin-Stand durchgereicht.
+     * Sucht in eigenen Lebensmitteln und im Katalog-Index. Die eigentliche
+     * Logik (Normalisierung, Synonyme, Komposita, Ranking, Zustand) liegt
+     * in nutritionSearch – hier werden nur Quellen und Pins kombiniert.
      *
      * Eine leere Suche liefert die angepinnten Lebensmittel.
      *
@@ -175,20 +189,23 @@ export const useStoreNutrition = defineStore(
      * @returns {Promise<Array<object>>}
      */
     async function searchFoods(query, options = {}) {
+      const includeBuckets = options.includeBuckets ?? []
+      const customResults = searchCustomFoods(query, includeBuckets)
       const index = await nutritionCatalogService.loadIndex()
-
-      return searchNutritionFoods(index.foods, query, {
+      const foodResults = searchNutritionFoods(index.foods, query, {
         pins: pins.value,
-        includeBuckets: options.includeBuckets ?? [],
+        includeBuckets,
         excludeBuckets: options.excludeBuckets ?? []
       })
+
+      return [...customResults, ...foodResults]
     }
 
     /**
      * Kombinierte Suche für das Haupt-Suchfeld: eigene Rezepte zuerst,
-     * danach BLS-Lebensmittel. Bei aktiven Zustandsfiltern werden Rezepte
-     * ausgeblendet, weil sie keinen BLS-Zustand haben. `onlyRecipes`
-     * liefert ausschließlich Rezepte (Rezepte-Tag).
+     * danach eigene Lebensmittel, danach BLS. Bei aktiven Zustandsfiltern
+     * werden Rezepte und eigene Foods ausgeblendet, weil sie keinen
+     * BLS-Zustand haben. `onlyRecipes` liefert ausschließlich Rezepte.
      *
      * @param {string} query
      * @param {{includeBuckets?: string[], excludeBuckets?: string[],
@@ -206,6 +223,7 @@ export const useStoreNutrition = defineStore(
       }
 
       const includeBuckets = options.includeBuckets ?? []
+      const customResults = searchCustomFoods(query, includeBuckets)
       const index = await nutritionCatalogService.loadIndex()
       const foodResults = searchNutritionFoods(index.foods, query, {
         pins: pins.value,
@@ -214,8 +232,33 @@ export const useStoreNutrition = defineStore(
       })
 
       return includeBuckets.length === 0
-        ? [...recipeResults, ...foodResults]
+        ? [...recipeResults, ...customResults, ...foodResults]
         : foodResults
+    }
+
+    /**
+     * Sucht nur in aktiven eigenen Lebensmitteln. Bei aktiven
+     * Zustandsfiltern bleiben sie ausgeblendet, weil sie keinen
+     * BLS-Zustand haben.
+     *
+     * @param {string} query
+     * @param {string[]} includeBuckets
+     * @returns {Array<object>}
+     */
+    function searchCustomFoods(query, includeBuckets) {
+      if (includeBuckets.length > 0) {
+        return []
+      }
+
+      const activeFoods = Object.values(customFoods.value)
+        .filter(food => !food.archived)
+
+      return searchNutritionFoods(activeFoods, query, {
+        pins: pins.value
+      }).map(food => ({
+        ...food,
+        type: 'custom'
+      }))
     }
 
     /**
@@ -236,6 +279,10 @@ export const useStoreNutrition = defineStore(
      * Ein Lebensmittel inklusive Nährwerten.
      */
     async function getFood(id) {
+      if (isCustomFoodId(id)) {
+        return customFoods.value[id] ?? null
+      }
+
       return await nutritionCatalogService.loadFood(id)
     }
 
@@ -399,6 +446,101 @@ export const useStoreNutrition = defineStore(
     }
 
     // endregion RECIPES
+
+
+    // region CUSTOM FOODS
+
+    /**
+     * Eigene Lebensmittel, alphabetisch. Archivierte sind für alte
+     * Tagebucheinträge weiter auflösbar, werden aber standardmäßig nicht
+     * in der Suche/Liste angeboten.
+     *
+     * @param {{includeArchived?: boolean}} [options]
+     * @returns {Array<object>}
+     */
+    function getCustomFoods(options = {}) {
+      return Object.values(customFoods.value)
+        .filter(food => options.includeArchived || !food.archived)
+        .sort((a, b) => a.nameDe.localeCompare(b.nameDe, 'de'))
+    }
+
+    function getCustomFood(id) {
+      return customFoods.value[id] ?? null
+    }
+
+    /**
+     * Legt ein eigenes Lebensmittel an. Name ist Pflicht; Nährwerte
+     * werden als echte Zahlen übernommen, Leerfelder bleiben "keine
+     * Angabe".
+     */
+    function addCustomFood(payload) {
+      const input = normalizeCustomFoodInput(payload)
+
+      if (!input) {
+        return null
+      }
+
+      const id = customFoodId(createId())
+      const food = {
+        id,
+        ...input,
+        group: 'custom',
+        per: 100,
+        unit: 'g',
+        createdAt: Date.now()
+      }
+
+      touch(food)
+      customFoods.value[id] = food
+      saveStore()
+
+      return food
+    }
+
+    function updateCustomFood(id, payload) {
+      const food = customFoods.value[id]
+
+      if (!food) {
+        return null
+      }
+
+      const input = normalizeCustomFoodInput({
+        ...food,
+        ...payload,
+        archived: payload.archived ?? food.archived
+      })
+
+      if (!input) {
+        return null
+      }
+
+      Object.assign(food, input)
+      touch(food)
+      saveStore()
+
+      return food
+    }
+
+    /**
+     * Archiviert ein eigenes Lebensmittel oder holt es zurück. Bewusst
+     * kein Hard-Delete: alte Tagebuch-Einträge und Rezept-Zutaten bleiben
+     * sonst nicht mehr auflösbar.
+     */
+    function setCustomFoodArchived(id, archived) {
+      const food = customFoods.value[id]
+
+      if (!food) {
+        return null
+      }
+
+      food.archived = Boolean(archived)
+      touch(food)
+      saveStore()
+
+      return food
+    }
+
+    // endregion CUSTOM FOODS
 
 
     // region CHANGE TRACKING (V0.6)
@@ -614,7 +756,7 @@ export const useStoreNutrition = defineStore(
         forEachEntryComponent(entry, (component, entryScale) => {
           componentCount++
 
-          const food = foods.get(component.foodId)
+          const food = resolveFood(component.foodId, foods)
           const factor = entryScale * toPositiveNumber(component.grams) / 100
 
           for (const { code } of MICRONUTRIENT_DEFINITIONS) {
@@ -663,7 +805,7 @@ export const useStoreNutrition = defineStore(
 
       for (const entry of entries) {
         forEachEntryComponent(entry, (component, entryScale) => {
-          const food = foods.get(component.foodId)
+          const food = resolveFood(component.foodId, foods)
 
           if (!food) {
             return
@@ -692,11 +834,52 @@ export const useStoreNutrition = defineStore(
     async function loadStore() {
       const saved = await storageService.load(STORAGE_KEYS.nutrition)
 
-      if (!saved) {
-        return
+      if (saved) {
+        applySaved(saved)
       }
 
-      applySaved(saved)
+      // Seeds bleiben zunächst nur im Speicher. Erst eine echte
+      // Nutzeränderung schreibt sie mit; so löst das Laden keinen
+      // Schreibvorgang aus (wichtig bei neueren Datenständen).
+      ensureSeedCustomFoods()
+    }
+
+    /**
+     * Legt feste Start-Lebensmittel nur an, wenn weder ihre ID noch ein
+     * gleichnamiges eigenes Lebensmittel existiert. So werden weder
+     * Nutzeränderungen noch Archivierungen überschrieben.
+     *
+     * @returns {boolean} true, wenn etwas hinzugefügt wurde
+     */
+    function ensureSeedCustomFoods() {
+      const existingNames = new Set(
+        Object.values(customFoods.value).map(food => (
+          normalizeCustomFoodName(food.nameDe).toLowerCase()
+        ))
+      )
+      let changed = false
+
+      for (const seed of SEED_CUSTOM_FOODS) {
+        const input = normalizeCustomFoodInput(seed)
+        const name = normalizeCustomFoodName(seed.nameDe).toLowerCase()
+
+        if (!input || customFoods.value[seed.id] || existingNames.has(name)) {
+          continue
+        }
+
+        customFoods.value[seed.id] = {
+          ...seed,
+          ...input,
+          id: seed.id,
+          group: 'custom',
+          per: 100,
+          unit: 'g'
+        }
+        existingNames.add(name)
+        changed = true
+      }
+
+      return changed
     }
 
     async function saveStore() {
@@ -723,6 +906,7 @@ export const useStoreNutrition = defineStore(
       days.value = migrated.days
       pins.value = migrated.pins
       recipes.value = migrated.recipes
+      customFoods.value = migrated.customFoods
     }
 
     function buildSnapshot() {
@@ -731,6 +915,7 @@ export const useStoreNutrition = defineStore(
         target: normalizeTarget(target.value),
         pins: {...pins.value},
         recipes: {...recipes.value},
+        customFoods: {...customFoods.value},
         days: days.value
       }
     }
@@ -761,6 +946,10 @@ export const useStoreNutrition = defineStore(
      * @param {Object} entry
      * @param {(component: Object, entryScale: number) => void} callback
      */
+    function resolveFood(foodId, foods) {
+      return customFoods.value[foodId] ?? foods.get(foodId) ?? null
+    }
+
     function forEachEntryComponent(entry, callback) {
       if (entry?.type === 'recipe') {
         const scale = recipeEntryScale(entry)
@@ -790,6 +979,7 @@ export const useStoreNutrition = defineStore(
       days,
       pins,
       recipes,
+      customFoods,
       catalogReady,
       catalogLoading,
       catalogError,
@@ -801,6 +991,13 @@ export const useStoreNutrition = defineStore(
       getFood,
       getRecipes,
       getRecipe,
+
+      // CUSTOM FOODS
+      getCustomFoods,
+      getCustomFood,
+      addCustomFood,
+      updateCustomFood,
+      setCustomFoodArchived,
 
       // PINS
       togglePin,

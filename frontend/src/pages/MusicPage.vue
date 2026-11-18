@@ -14,10 +14,20 @@
         </div>
 
         <div class="music-page__title">
-          {{ currentTrack.title }}
+          {{ trackTitle(currentTrack) }}
         </div>
 
-        <div class="music-page__filename text-caption text-grey-6">
+        <div
+          v-if="trackArtist(currentTrack)"
+          class="music-page__artist"
+        >
+          {{ trackArtist(currentTrack) }}
+        </div>
+
+        <div
+          v-if="!titleUsesFileName"
+          class="music-page__filename text-caption text-grey-6"
+        >
           {{ currentTrack.fileName }}
         </div>
       </div>
@@ -68,9 +78,20 @@
           </q-item-section>
 
           <q-item-section>
-            <q-item-label>{{ track.title }}</q-item-label>
-            <q-item-label caption lines="1">
-              {{ track.path }}
+            <q-item-label>{{ trackTitle(track) }}</q-item-label>
+            <q-item-label
+              v-if="trackMetaLine(track)"
+              caption
+              lines="1"
+            >
+              {{ trackMetaLine(track) }}
+            </q-item-label>
+            <q-item-label
+              v-if="trackThirdLine(track)"
+              caption
+              lines="1"
+            >
+              {{ trackThirdLine(track) }}
             </q-item-label>
           </q-item-section>
 
@@ -92,6 +113,7 @@ import MusicCover from '@/components/MusicCover.vue'
 
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useMusicCover} from '@/composables/useMusicCover'
+import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {
   DEFAULT_MUSIC_COVER_ASPECT,
@@ -109,6 +131,13 @@ const {
 } = useMusicPlayer()
 
 const {coverUrl} = useMusicCover()
+const {
+  trackTitle,
+  trackArtist,
+  trackMetaLine,
+  trackThirdLine,
+  titleUsesFileName
+} = useMusicDisplay()
 
 const storeConfig = useStoreConfig()
 
@@ -151,6 +180,14 @@ const coverAspect = computed({
   font-size: clamp(1.4rem, 3vw, 2.2rem);
   font-weight: 700;
   line-height: 1.2;
+  word-break: break-word;
+}
+
+.music-page__artist {
+  max-width: 90%;
+  margin-top: 4px;
+  font-size: 1rem;
+  opacity: 0.75;
   word-break: break-word;
 }
 

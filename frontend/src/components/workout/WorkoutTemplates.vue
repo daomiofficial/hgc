@@ -11,82 +11,167 @@
 <template>
   <q-card-section class="q-pb-none">
     <!-- HEADER -->
-    <div class="row items-center">
-      <span>Templates:</span>
+    <div class="row items-center no-wrap">
+      <!-- BUTTON: EIN-/AUSKLAPPEN -->
+      <q-btn
+        flat
+        round
+        class="toolbar-btn template-expand-btn"
+        :icon="expanded ? 'mdi-chevron-down' : 'mdi-chevron-right'"
+        :aria-expanded="expanded"
+        :aria-label="expanded ? 'Templates einklappen' : 'Templates ausklappen'"
+        @click="expanded = !expanded"
+      >
+        <q-tooltip :delay="300">
+          {{ expanded ? 'Templates einklappen' : 'Templates ausklappen' }}
+        </q-tooltip>
+      </q-btn>
+
+      <span>
+        {{ !expanded && activeTemplate ? 'Template:' : 'Templates:' }}
+      </span>
+
+      <span
+        v-if="!expanded && activeTemplate"
+        class="template-active-name q-ml-xs"
+      >
+        {{ activeTemplate.name }}
+      </span>
 
       <q-space/>
 
-      <!-- BUTTON: VIEW/EDIT MODE -->
-      <q-btn
-        flat
-        round
-        class="toolbar-btn template-head-btn"
-        :icon="editMode ? 'mdi-eye-outline' : 'mdi-pencil-outline'"
-        :aria-label="editMode ? 'Zur Ansicht wechseln' : 'Templates bearbeiten'"
-        @click="editMode = !editMode"
-      >
-        <q-tooltip :delay="300">
-          {{ editMode ? 'Done' : 'Edit templates' }}
-        </q-tooltip>
-      </q-btn>
+      <template v-if="expanded">
+        <!-- BUTTON: VIEW/EDIT MODE -->
+        <q-btn
+          flat
+          round
+          class="toolbar-btn template-head-btn"
+          :icon="editMode ? 'mdi-eye-outline' : 'mdi-pencil-outline'"
+          :aria-label="editMode ? 'Zur Ansicht wechseln' : 'Templates bearbeiten'"
+          @click="editMode = !editMode"
+        >
+          <q-tooltip :delay="300">
+            {{ editMode ? 'Done' : 'Edit templates' }}
+          </q-tooltip>
+        </q-btn>
 
-      <!-- BUTTON: TEMPLATE SETTINGS -->
-      <q-btn
-        flat
-        round
-        class="toolbar-btn template-head-btn"
-        icon="settings"
-        aria-label="Manage templates"
-        @click="settingsDialogVisible = true"
-      >
-        <q-tooltip :delay="300">
-          Manage templates
-        </q-tooltip>
-      </q-btn>
+        <!-- BUTTON: TEMPLATE SETTINGS -->
+        <q-btn
+          flat
+          round
+          class="toolbar-btn template-head-btn"
+          icon="settings"
+          aria-label="Manage templates"
+          @click="settingsDialogVisible = true"
+        >
+          <q-tooltip :delay="300">
+            Manage templates
+          </q-tooltip>
+        </q-btn>
+      </template>
     </div>
 
-    <!-- TEMPLATE LIST -->
-    <q-list
-      v-if="templates.length"
-      :key="$q.dark.isActive"
-      bordered
-      separator
-      class="template-list scroll q-mt-xs"
-      style="max-height: 28vh"
-    >
-      <q-item
-        v-for="template in templates"
-        :key="template.id"
-        clickable
-        :active="template.id === storeWorkoutBuilder.workoutId"
-        active-class="template-item-active"
-        @click="emit('select', template)"
+    <!-- INHALT (nur ausgeklappt) -->
+    <div v-show="expanded">
+      <!-- TEMPLATE LIST -->
+      <q-list
+        v-if="templates.length"
+        :key="$q.dark.isActive"
+        bordered
+        separator
+        class="template-list scroll q-mt-xs"
+        style="max-height: 28vh"
       >
-        <q-item-section>
-          <q-item-label>
-            {{ template.name }}
-          </q-item-label>
+        <q-item
+          v-for="template in templates"
+          :key="template.id"
+          clickable
+          :active="template.id === storeWorkoutBuilder.workoutId"
+          active-class="template-item-active"
+          @click="emit('select', template)"
+        >
+          <q-item-section>
+            <q-item-label>
+              {{ template.name }}
+            </q-item-label>
 
-          <q-item-label caption>
-            {{ template.playlist?.length ?? 0 }} videos
+            <q-item-label caption>
+              {{ template.playlist?.length ?? 0 }} videos
 
-            <!-- Daily/Weekly als kleines Badge, auch im View-Mode. -->
-            <template v-if="trackingPeriodOf(template) !== 'session'">
+              <!-- Ansicht: statisches Badge -->
               <q-badge
+                v-if="!editMode"
                 rounded
                 outline
                 color="secondary"
                 :label="trackingPeriodLabel(template)"
                 class="template-period-badge q-ml-xs"
               />
-            </template>
 
-            <!-- Session ist Default; nur im Edit-Mode als Text. -->
-            <template v-else-if="editMode">
-              · {{ trackingPeriodLabel(template) }}
-            </template>
-          </q-item-label>
-        </q-item-section>
+              <!-- Edit: Select-Badge, öffnet die Modi direkt am Chip -->
+              <q-btn
+                v-else
+                flat
+                dense
+                no-caps
+                class="template-period-select toolbar-btn q-ml-xs"
+                :aria-label="`Check reset: ${trackingPeriodLabel(template)}`"
+                @pointerdown.stop
+                @click.stop
+              >
+                <span class="template-period-select__label">
+                  {{ trackingPeriodLabel(template) }}
+                </span>
+
+                <q-icon
+                  name="mdi-chevron-down"
+                  class="template-period-select__chevron"
+                  :class="{ 'template-period-select__chevron--open': periodMenuId === template.id }"
+                />
+
+                <q-menu
+                  :model-value="periodMenuId === template.id"
+                  anchor="bottom left"
+                  self="top left"
+                  @update:model-value="value => setPeriodMenu(template.id, value)"
+                  @click.stop
+                >
+                  <q-list dense style="min-width: 240px">
+                    <q-item-label header>
+                      Check reset
+                    </q-item-label>
+
+                    <q-item
+                      v-for="option in trackingOptions"
+                      :key="option.value"
+                      clickable
+                      v-close-popup
+                      @click.stop="setTrackingPeriod(template, option.value)"
+                    >
+                      <q-item-section side>
+                        <q-icon
+                          :name="trackingPeriodOf(template) === option.value
+                            ? 'radio_button_checked'
+                            : 'radio_button_unchecked'"
+                          size="xs"
+                        />
+                      </q-item-section>
+
+                      <q-item-section>
+                        <q-item-label>
+                          {{ option.label }}
+                        </q-item-label>
+
+                        <q-item-label caption>
+                          {{ option.hint }}
+                        </q-item-label>
+                      </q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-menu>
+              </q-btn>
+            </q-item-label>
+          </q-item-section>
 
         <q-item-section
           side
@@ -109,60 +194,6 @@
             </q-btn>
 
             <template v-if="editMode">
-            <!-- Tracking -->
-            <q-btn
-              flat
-              round
-              dense
-              class="template-action-btn"
-              icon="tune"
-              @pointerdown.stop
-              @click.stop
-            >
-              <q-tooltip>
-                Check reset
-              </q-tooltip>
-
-              <q-menu
-                anchor="bottom right"
-                self="top right"
-                @click.stop
-              >
-                <q-list dense style="min-width: 250px">
-                  <q-item-label header>
-                    Check reset
-                  </q-item-label>
-
-                  <q-item
-                    v-for="option in trackingOptions"
-                    :key="option.value"
-                    clickable
-                    v-close-popup
-                    @click.stop="setTrackingPeriod(template, option.value)"
-                  >
-                    <q-item-section side>
-                      <q-icon
-                        :name="trackingPeriodOf(template) === option.value
-                          ? 'radio_button_checked'
-                          : 'radio_button_unchecked'"
-                        size="xs"
-                      />
-                    </q-item-section>
-
-                    <q-item-section>
-                      <q-item-label>
-                        {{ option.label }}
-                      </q-item-label>
-
-                      <q-item-label caption>
-                        {{ option.hint }}
-                      </q-item-label>
-                    </q-item-section>
-                  </q-item>
-                </q-list>
-              </q-menu>
-            </q-btn>
-
             <!-- Duplicate -->
             <q-btn
               flat
@@ -186,7 +217,7 @@
               class="template-action-btn"
               icon="delete"
               @pointerdown.stop
-              @click.stop="emit('delete', template.id)"
+              @click.stop="confirmDelete(template)"
             >
               <q-tooltip>
                 Delete template
@@ -203,6 +234,7 @@
       class="text-caption text-grey q-mt-xs"
     >
       No templates yet.
+    </div>
     </div>
   </q-card-section>
 
@@ -319,12 +351,14 @@
 <script setup>
 // region IMPORTS
 import {computed, ref} from 'vue'
+import {useQuasar} from 'quasar'
 import {VueDraggable} from 'vue-draggable-plus'
 
 import ShareDialog from '@/components/share/ShareDialog.vue'
 import {buildWorkoutSharePayload} from '@/services/workout/workoutShare'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
+import {useStoreConfig} from '@/stores/storeConfig'
 import {normalizeTrackingPeriod} from '@/stores/workout/storeWorkoutStatistics'
 // endregion
 
@@ -361,9 +395,28 @@ const emit = defineEmits([
 // region VARIABLES
 const storeWorkoutBuilder = useStoreWorkoutBuilder()
 const storeWorkouts = useStoreWorkouts()
+const storeConfig = useStoreConfig()
+
+const $q = useQuasar()
 
 const settingsDialogVisible = ref(false)
 const editMode = ref(false)
+
+// Templates-Section: Zustand persistiert (hgc-config, nur pro Gerät),
+// Default aufgeklappt.
+const expanded = computed({
+  get: () => storeConfig.settings.workoutTemplatesExpanded !== false,
+  set: value => {
+    storeConfig.settings.workoutTemplatesExpanded = Boolean(value)
+  }
+})
+
+// Welcher Check-reset-Chip gerade sein Menü offen hat (für den Chevron).
+const periodMenuId = ref(null)
+
+function setPeriodMenu(templateId, open) {
+  periodMenuId.value = open ? templateId : null
+}
 
 const shareDialogVisible = ref(false)
 const sharePayload = ref(null)
@@ -373,6 +426,13 @@ const shareTitle = ref('')
  * Templates shown in the list, already in the persisted order.
  */
 const templates = computed(() => storeWorkouts.workouts)
+
+// Aktives Template (für den eingeklappten Header).
+const activeTemplate = computed(() =>
+  templates.value.find(
+    template => template.id === storeWorkoutBuilder.workoutId
+  ) ?? null
+)
 
 const canSave = computed(() =>
   Boolean(storeWorkoutBuilder.workoutName?.trim())
@@ -424,6 +484,27 @@ function openShare(template) {
   shareTitle.value = template.name
   shareDialogVisible.value = true
 }
+
+/**
+ * Löschen erst nach Rückfrage (Template ist danach weg).
+ *
+ * @param {Object} template
+ */
+function confirmDelete(template) {
+  $q.dialog({
+    title: 'Template löschen',
+    message: `„${template.name}“ wirklich löschen?`,
+    cancel: true,
+    persistent: true,
+    ok: {
+      label: 'Löschen',
+      color: 'negative',
+      flat: true
+    }
+  }).onOk(() => {
+    emit('delete', template.id)
+  })
+}
 // endregion
 </script>
 
@@ -441,6 +522,39 @@ function openShare(template) {
   box-shadow: none !important;
 }
 
+.template-expand-btn {
+  flex: 0 0 auto;
+
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+
+  margin-right: 2px;
+}
+
+// Header-Buttons im ausgeklappten Zustand: gleiche Höhe wie der Chevron,
+// damit die Zeile (und damit der Titel) in beiden Zuständen identisch sitzt.
+.template-head-btn {
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+}
+
+.template-active-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  opacity: 0.7;
+}
+
 .template-period-badge {
   padding: 2px 6px;
   font-size: 8px;
@@ -449,6 +563,57 @@ function openShare(template) {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   vertical-align: 1px;
+}
+
+// Select-Badge im Edit-Mode: sieht aus wie das Badge, öffnet beim Klick
+// direkt die Check-reset-Modi.
+.template-period-select {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: auto;
+
+  padding: 1px 5px !important;
+
+  border: 1px solid color-mix(in srgb, var(--q-secondary) 60%, transparent);
+  border-radius: 10px;
+
+  color: var(--q-secondary);
+
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+// `.toolbar-btn` setzt `border: 0 !important` – für den Badge-Look muss die
+// Outline hier bewusst gewinnen.
+.template-period-select.toolbar-btn {
+  border: 1px solid color-mix(in srgb, var(--q-secondary) 60%, transparent) !important;
+}
+
+.template-period-select.toolbar-btn:hover {
+  border-color: var(--q-secondary) !important;
+}
+
+.template-period-select__label {
+  white-space: nowrap;
+}
+
+.template-period-select__chevron {
+  font-size: 12px;
+  margin-left: 1px;
+  transition: transform 0.2s ease;
+}
+
+.template-period-select__chevron--open {
+  transform: rotate(180deg);
+}
+
+// Quasars Button-Innenleben liegt außerhalb des Scopes.
+.template-period-select :deep(.q-btn__content) {
+  line-height: 1;
 }
 
 .template-item-active {
@@ -500,16 +665,5 @@ function openShare(template) {
 
 .body--dark .template-drag {
   color: rgba(255, 255, 255, 0.6);
-}
-
-// Kompakt nur auf schmalen Screens (Android/Handy), Desktop normal.
-@media (max-width: 599px) {
-  .template-head-btn {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    min-height: 32px;
-    padding: 0;
-  }
 }
 </style>

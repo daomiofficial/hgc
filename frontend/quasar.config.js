@@ -83,6 +83,17 @@ function readCommitCount() {
 
 const appBuild = readBuildInfo()
 
+/*
+ * Die Nummer wird beim Start von `quasar dev` bzw. `quasar build` EINMAL
+ * eingefroren. Ein laufender Dev-Server behält sie, auch wenn danach neue
+ * Commits dazukommen – deshalb hier sichtbar machen, welche Nummer gilt.
+ */
+console.log(
+  `[HGC] Version ${appBuild.version}` +
+  (appBuild.build === null ? '' : `.${appBuild.build}`) +
+  ' (Neustart nötig, um eine neue Commit-Zahl zu übernehmen)'
+)
+
 export default configure(function () {
   return {
     boot: [

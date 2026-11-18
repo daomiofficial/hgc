@@ -2325,7 +2325,8 @@
                 class="skill-detail-panel__mastery-bar"
                 :class="{
                   'skill-detail-panel__mastery-bar--shine':
-                    skillTreeSettingsStore.masteryShine
+                    skillTreeSettingsStore.masteryShine,
+                  'skill-detail-panel__mastery-bar--bump': barBumps.mastery
                 }"
               >
                 <div
@@ -2342,6 +2343,7 @@
               <div
                 v-if="selectedMasteryDisplay === 'levels'"
                 class="skill-detail-panel__mastery-bar skill-detail-panel__level-progress"
+                :class="{'skill-detail-panel__mastery-bar--bump': barBumps.mastery}"
               >
                 <div
                   class="skill-detail-panel__mastery-progress"
@@ -2420,6 +2422,7 @@
               <div
                 v-else
                 class="skill-detail-panel__mastery-bar skill-detail-panel__mastery-bar--xp"
+                :class="{'skill-detail-panel__mastery-bar--bump': barBumps.xp}"
               >
                 <div
                   class="skill-detail-panel__mastery-progress"
@@ -2430,6 +2433,7 @@
               <div
                 v-if="selectedXpDisplay === 'levels'"
                 class="skill-detail-panel__mastery-bar skill-detail-panel__level-progress"
+                :class="{'skill-detail-panel__mastery-bar--bump': barBumps.xp}"
               >
                 <div
                   class="skill-detail-panel__mastery-progress"
@@ -11424,6 +11428,7 @@ function submitTrackSkill(event) {
     skillTreeSettingsStore.lastTrainingCategory = category
     showTrackSkill.value = false
 
+    applyTrackedSkillValues(skillRef, result.skill)
     announce({result, point, displays})
 
     const gained = axis === 'workout'
@@ -11472,6 +11477,7 @@ function submitTrackSkill(event) {
 
   showTrackSkill.value = false
 
+  applyTrackedSkillValues(skillRef, result.skill)
   announce({result, point, displays})
 
   Notify.create({
@@ -11755,6 +11761,7 @@ function trackSkillVideo(video, options = {}) {
     duration
   })
 
+  applyTrackedSkillValues(skillRef, result.skill)
   announce({
     result,
     point: options.point ?? null,
@@ -15238,7 +15245,33 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
 
   border-radius: var(--skill-node-mastery-radius);
 
-  transition: width 0.4s ease-out;
+  transition: width 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+
+/* Kurzer Schub beim Hochgehen (Tracking): Balken wächst nach und federt. */
+.skill-detail-panel__mastery-bar--bump {
+  animation: skill-detail-bar-bump 560ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes skill-detail-bar-bump {
+  0% {
+    transform: scaleY(1);
+    box-shadow: none;
+  }
+
+  28% {
+    transform: scaleY(1.5);
+    box-shadow: 0 0 10px var(--skill-detail-rarity-color);
+  }
+
+  62% {
+    transform: scaleY(0.92);
+  }
+
+  100% {
+    transform: scaleY(1);
+    box-shadow: none;
+  }
 }
 
 .skill-detail-panel__mastery-bar--shine {

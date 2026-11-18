@@ -18,6 +18,7 @@
         'skill-node--image-background': imageCover,
         'skill-node--transparent': transparentMode,
         'skill-node--edit': editMode,
+        'skill-node--progress-bump': progressBump,
         'skill-node--expanded': expanded
       }
     ]"
@@ -854,7 +855,7 @@
 </template>
 
 <script setup>
-import {computed, inject, ref, watch} from 'vue'
+import {computed, inject, onUnmounted, ref, watch} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import SkillOrb from "@/components/skilltree/SkillOrb.vue";
 import {
@@ -1263,6 +1264,39 @@ const masteryProgress = computed(() => {
   )
 })
 
+// Kleiner Schub, wenn Mastery/XP durch Tracking steigen.
+const progressBump = ref(false)
+let progressBumpTimer = null
+
+function triggerProgressBump() {
+  progressBump.value = false
+
+  requestAnimationFrame(() => {
+    progressBump.value = true
+
+    clearTimeout(progressBumpTimer)
+    progressBumpTimer = setTimeout(() => {
+      progressBump.value = false
+    }, 640)
+  })
+}
+
+watch(
+  () => [
+    Number(props.data?.mastery) || 0,
+    Number(props.data?.xp) || 0
+  ],
+  ([mastery, xp], [previousMastery, previousXp]) => {
+    if (mastery > previousMastery || xp > previousXp) {
+      triggerProgressBump()
+    }
+  }
+)
+
+onUnmounted(() => {
+  clearTimeout(progressBumpTimer)
+})
+
 // Stufen-Anzeige: 0-5. Level 0 hat noch keinen Meilenstein erreicht und
 // zeigt bewusst keine Zahl am Node; ab Level 1 erscheint der Badge.
 const masteryDisplay = computed(
@@ -1607,6 +1641,29 @@ const stateLabel = computed(() => {
 </script>
 
 <style scoped lang="scss">
+/* Kurzer Fortschritts-Schub beim Tracking (Mastery/XP steigt). */
+.skill-node--progress-bump {
+  animation: skill-node-progress-bump 640ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes skill-node-progress-bump {
+  0% {
+    transform: scale(1);
+  }
+
+  28% {
+    transform: scale(1.045);
+  }
+
+  60% {
+    transform: scale(0.995);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
 .skill-node {
   position: relative;
   // Rahmen-Akzent (Border, Ring, Ornamente). Bei "mastered" wird das

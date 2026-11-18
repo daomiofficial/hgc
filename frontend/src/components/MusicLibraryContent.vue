@@ -9,6 +9,8 @@
           {{ $t('navigation.libraries.music') }}
         </div>
 
+        <MusicDisplaySettingsButton class="q-ml-xs"/>
+
         <q-btn
           v-if="showExpand"
           dense
@@ -221,11 +223,23 @@
 
                 <q-item-section>
                   <q-item-label :class="{ 'text-grey-5': track.missing }">
-                    {{ track.title }}
+                    {{ trackTitle(track) }}
                   </q-item-label>
 
-                  <q-item-label caption lines="1">
-                    {{ trackCaption(track) }}
+                  <q-item-label
+                    v-if="trackMetaLine(track)"
+                    caption
+                    lines="1"
+                  >
+                    {{ trackMetaLine(track) }}
+                  </q-item-label>
+
+                  <q-item-label
+                    v-if="trackThirdLine(track)"
+                    caption
+                    lines="1"
+                  >
+                    {{ trackThirdLine(track) }}
                   </q-item-label>
 
                   <div
@@ -564,10 +578,21 @@
 
               <q-item-section @click="playPlaylistTrack(track)">
                 <q-item-label :class="{ 'text-grey-5': track.missing }">
-                  {{ track.title }}
+                  {{ trackTitle(track) }}
                 </q-item-label>
-                <q-item-label caption lines="1">
-                  {{ trackCaption(track) }}
+                <q-item-label
+                  v-if="trackMetaLine(track)"
+                  caption
+                  lines="1"
+                >
+                  {{ trackMetaLine(track) }}
+                </q-item-label>
+                <q-item-label
+                  v-if="trackThirdLine(track)"
+                  caption
+                  lines="1"
+                >
+                  {{ trackThirdLine(track) }}
                 </q-item-label>
               </q-item-section>
 
@@ -685,13 +710,16 @@ import {useRouter} from 'vue-router'
 import {VueDraggable} from 'vue-draggable-plus'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useMusicFolderActions} from '@/composables/useMusicFolderActions'
+import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {MUSIC_LIBRARY_PATH} from '@/composables/useMusicNavigation'
+import MusicDisplaySettingsButton from '@/components/music/MusicDisplaySettingsButton.vue'
 
 const ALL_FOLDERS = '__all__'
 const ROOT_FOLDER = '__root__'
 
 const $q = useQuasar()
 const router = useRouter()
+const {trackTitle, trackMetaLine, trackThirdLine} = useMusicDisplay()
 
 const props = defineProps({
   // Dialog: an isLibraryOpen gekoppelt; Seite: dauerhaft aktiv.
@@ -1025,14 +1053,6 @@ async function refreshOnOpen() {
 
 function isCurrent(track) {
   return currentTrack.value?.id === track.id
-}
-
-function trackCaption(track) {
-  const meta = [track.artist, track.album]
-  .filter(Boolean)
-  .join(' · ')
-
-  return meta || track.path
 }
 
 function playTrack(track) {

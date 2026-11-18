@@ -26,7 +26,11 @@
         class="row items-center justify-center"
         style="height: 60px"
       >
-        <DateNavigation v-model="selectedDate" mode="day"/>
+        <DateNavigation
+          v-model="selectedDate"
+          mode="day"
+          show-today
+        />
       </q-card-section>
 
       <q-separator/>
@@ -371,6 +375,14 @@
                       />
 
                       <q-icon
+                        v-else-if="scope.opt.type === 'custom'"
+                        name="mdi-food-apple-outline"
+                        size="15px"
+                        color="primary"
+                        class="q-mr-xs"
+                      />
+
+                      <q-icon
                         v-else-if="scope.opt.pinned"
                         name="mdi-pin"
                         size="14px"
@@ -386,6 +398,13 @@
                         label="Rezept"
                         class="q-ml-sm"
                       />
+
+                      <q-badge
+                        v-else-if="scope.opt.type === 'custom'"
+                        color="primary"
+                        label="Eigenes"
+                        class="q-ml-sm"
+                      />
                     </q-item-label>
 
                     <q-item-label caption class="row items-center no-wrap q-gutter-xs">
@@ -395,6 +414,15 @@
                           {{ scope.opt.ingredientCount === 1 ? 'Zutat' : 'Zutaten' }} ·
                           {{ formatNumber(scope.opt.totalGrams) }} g
                         </span>
+                      </template>
+
+                      <template v-else-if="scope.opt.type === 'custom'">
+                        <span class="ellipsis">{{ scope.opt.nameEn }}</span>
+
+                        <span
+                          v-if="scope.opt.note"
+                          class="ellipsis"
+                        >· {{ scope.opt.note }}</span>
                       </template>
 
                       <template v-else>
@@ -410,23 +438,49 @@
                   </q-item-section>
 
                   <q-item-section v-if="scope.opt.type !== 'recipe'" side>
-                    <q-btn
-                      flat
-                      round
-                      dense
-                      size="sm"
-                      :icon="scope.opt.pinned ? 'mdi-pin' : 'mdi-pin-outline'"
-                      :color="scope.opt.pinned ? 'primary' : 'grey-6'"
-                      @click.stop.prevent="togglePin(scope.opt)"
-                    >
-                      <q-tooltip>
-                        {{ scope.opt.pinned ? 'Pin entfernen' : 'Anpinnen' }}
-                      </q-tooltip>
-                    </q-btn>
+                    <div class="row items-center no-wrap">
+                      <q-btn
+                        v-if="scope.opt.type === 'custom'"
+                        flat
+                        round
+                        dense
+                        size="sm"
+                        icon="mdi-pencil-outline"
+                        color="grey-6"
+                        @click.stop.prevent="openCustomFoodEditor(scope.opt)"
+                      >
+                        <q-tooltip>Eigenes Lebensmittel bearbeiten</q-tooltip>
+                      </q-btn>
+
+                      <q-btn
+                        flat
+                        round
+                        dense
+                        size="sm"
+                        :icon="scope.opt.pinned ? 'mdi-pin' : 'mdi-pin-outline'"
+                        :color="scope.opt.pinned ? 'primary' : 'grey-6'"
+                        @click.stop.prevent="togglePin(scope.opt)"
+                      >
+                        <q-tooltip>
+                          {{ scope.opt.pinned ? 'Pin entfernen' : 'Anpinnen' }}
+                        </q-tooltip>
+                      </q-btn>
+                    </div>
                   </q-item-section>
                 </q-item>
               </template>
             </q-select>
+
+            <q-btn
+              flat
+              round
+              class="toolbar-btn"
+              icon="mdi-food-apple-outline"
+              aria-label="Eigene Lebensmittel"
+              @click="showCustomFoodLibrary = true"
+            >
+              <q-tooltip>Eigene Lebensmittel</q-tooltip>
+            </q-btn>
 
             <q-btn
               flat
@@ -955,6 +1009,17 @@
     <NutritionRecipeLibraryDialog
       v-model="showRecipeLibrary"
     />
+
+    <!-- CUSTOM FOODS -->
+    <NutritionCustomFoodLibraryDialog
+      v-model="showCustomFoodLibrary"
+    />
+
+    <NutritionCustomFoodDialog
+      v-model="showCustomFoodDialog"
+      :food="editingCustomFood"
+      @saved="onCustomFoodSaved"
+    />
   </q-page>
 </template>
 
@@ -991,6 +1056,8 @@ import {
 } from '@/services/nutrition/nutritionReferences'
 
 import NutritionRecipeLibraryDialog from '@/components/nutrition/NutritionRecipeLibraryDialog.vue'
+import NutritionCustomFoodLibraryDialog from '@/components/nutrition/NutritionCustomFoodLibraryDialog.vue'
+import NutritionCustomFoodDialog from '@/components/nutrition/NutritionCustomFoodDialog.vue'
 import DateNavigation from '@/components/general/DateNavigation.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -1054,6 +1121,9 @@ const searchQuery = ref('')
 // Rezept-Filter im Haupt-Suchfeld und Rezept-Bibliothek.
 const recipeOnly = ref(false)
 const showRecipeLibrary = ref(false)
+const showCustomFoodLibrary = ref(false)
+const showCustomFoodDialog = ref(false)
+const editingCustomFood = ref(null)
 const expandedRecipeEntries = reactive({})
 
 // Zustands-Einschlussfilter (leer = alle anzeigen).
@@ -1527,6 +1597,35 @@ function toggleStateFilter(bucket) {
  * Rezepte-Tag: schaltet auf ausschließlich Rezepte um. Beim Einschalten
  * werden Zustandsfilter geleert, weil Rezepte keinen BLS-Zustand haben.
  */
+function openCustomFoodEditor(food) {
+  const customFood = store.getCustomFood(food?.id)
+
+  if (!customFood) {
+    return
+  }
+
+  editingCustomFood.value = customFood
+  showCustomFoodDialog.value = true
+}
+
+function onCustomFoodSaved(food) {
+  if (!food?.id) {
+    return
+  }
+
+  if (food.id === editingCustomFood.value?.id) {
+    editingCustomFood.value = store.getCustomFood(food.id)
+  }
+
+  if (food.archived && selectedFood.value === food.id) {
+    selectedFood.value = null
+  }
+
+  if (searchQuery.value.trim().length > 1) {
+    runSearch(searchQuery.value)
+  }
+}
+
 function toggleRecipeOnly() {
   recipeOnly.value = !recipeOnly.value
 
