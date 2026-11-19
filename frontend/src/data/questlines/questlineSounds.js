@@ -5,6 +5,10 @@
  * Feste Sound-Dateien liegen unter `frontend/public/sounds/` und werden
  * als `/sounds/<datei>` ausgeliefert (dev + production, kein Build-Hash).
  *
+ * Es gibt zwei getrennte Sound-Ebenen pro Questline:
+ * - Next Dialog Sound: kurzer Sound beim Wechsel zum nächsten Text.
+ * - Questline Background Music: Song, der während der Questline looped.
+ *
  * Die `value`-Strings sind stabile Datenwerte. Wenn Dateien umbenannt
  * werden, hier den Pfad anpassen – alte gespeicherte Pfade werden beim
  * Laden verworfen (Config) bzw. ignoriert.
@@ -13,23 +17,35 @@
 
 export const DEFAULT_QUESTLINE_SOUND_VOLUME = 0.6
 
-export const QUESTLINE_SOUND_OPTIONS = [
+export const NEXT_BUTTON_SOUND_URL = '/sounds/RLG%20Next%20Button%20Sound.wav'
+export const BACKGROUND_MUSIC_URL = '/sounds/Moments%20(RLG%20Intro).mp3'
+
+export const QUESTLINE_NEXT_SOUND_OPTIONS = [
   {
     value: '',
     label: 'Aus (Default)',
-    description: 'Kein Sound.',
+    description: 'Kein Sound beim Wechsel zum nächsten Text.',
     icon: 'mdi-volume-off'
   },
   {
-    value: '/sounds/RLG%20Next%20Button%20Sound.wav',
+    value: NEXT_BUTTON_SOUND_URL,
     label: 'RLG Next Button',
     description: 'Kurzer Sound beim Wechsel zum nächsten Text (WAV).',
     icon: 'mdi-gesture-tap-button'
+  }
+]
+
+export const QUESTLINE_BACKGROUND_MUSIC_OPTIONS = [
+  {
+    value: '',
+    label: 'Aus (Default)',
+    description: 'Keine Hintergrundmusik.',
+    icon: 'mdi-volume-off'
   },
   {
-    value: '/sounds/Moments%20(RLG%20Intro).mp3',
-    label: 'Moments (RLG Intro)',
-    description: 'Intro-/Quest-Song beim Start einer Questline (optional als Loop).',
+    value: BACKGROUND_MUSIC_URL,
+    label: 'RLG Moments',
+    description: 'Song, der während der Questline im Hintergrund läuft (Loop).',
     icon: 'mdi-music-note'
   }
 ]
@@ -55,12 +71,4 @@ export function normalizeQuestlineSoundUrl(value) {
   }
 
   return ''
-}
-
-export function resolveQuestlineSound(value) {
-  const normalized = normalizeQuestlineSoundUrl(value)
-
-  return QUESTLINE_SOUND_OPTIONS.find(
-    option => option.value === normalized
-  ) ?? QUESTLINE_SOUND_OPTIONS[0]
 }

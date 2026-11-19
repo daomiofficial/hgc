@@ -25,7 +25,7 @@
       round
       dense
       flat
-      class="music-cover__design-btn"
+      class="music-cover__design-btn toolbar-btn"
       icon="mdi-aspect-ratio"
       aria-label="Cover-Format"
     >

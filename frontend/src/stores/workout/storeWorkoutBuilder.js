@@ -272,6 +272,23 @@ export const useStoreWorkoutBuilder = defineStore(
       return entry.reps
     }
 
+    /**
+     * Setzt die lokal geloggten Reps absolut (Tutorial-Counter).
+     */
+    function setProgressReps(videoId, value) {
+      if (!videoId) {
+        return 0
+      }
+
+      const entry = ensureProgress(videoId)
+
+      entry.reps = Math.max(0, Math.trunc(Number(value) || 0))
+
+      saveStore()
+
+      return entry.reps
+    }
+
     function clearProgress(videoId) {
       if (!videoId || !sessionProgress.value[videoId]) {
         return
@@ -379,6 +396,7 @@ export const useStoreWorkoutBuilder = defineStore(
       toggleSetProgress,
       setSetProgress,
       adjustProgressReps,
+      setProgressReps,
       clearProgress,
 
       addVideo,

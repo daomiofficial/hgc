@@ -22,6 +22,20 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - Systemkarte (`/system-map`) inkl. Live-Charakter-XP; `SYSTEM-MAP.md` als Entwickler-Referenz.
 - Tools-Test (`/tools-test`) und Reward-Animationen (XP/Mastery/Stufe/Level/Gemeistert + Funken).
 - Changelog im Frontend (`/changelog`), Pflicht-Hook, Version 0.8.0.
+- Verwandt-Verbindungen ohne anvisierten Endpunkt kaum sichtbar (6 %), bei Hover/Auswahl weiterhin volle Hervorhebung.
+- Header-Node-Panel: „Mehrzeilig“ und „Als Teil-Tree anbieten“ als getrennter Optionsblock mit Hints und sauberem Abstand.
+- Branch-Isolation-Chevron nur bei Hover/Fokus/Auswahl, auf Touch erst nach Antippen (nicht dauerhaft sichtbar).
+- Neuer Skilltree startet mit Header („Neuer Bereich“) + Skill („Erster Skill“), prerequisite vom Header zum Skill.
+- Skilltree-Verwaltung als `SkillTreeManager` (Karte/45 vh, Anlegen sichtbar, Umbenennen/Sichtbarkeit/Reihenfolge) + Seite `/skill-tree/manage`; Mobil Toolbar → Seite, Desktop bleibt Menü.
+- Neue Trees übernehmen den eingegebenen Titel für Header und ersten Skill.
+- Header: „Ansicht & Layout“-Button (Aspect-Ratio-Icon) bündelt Header ausblenden, Vollbild und Seitenwechsel; Chevron + Vollbild-Direktbuttons entfernt.
+- Skilltree-Bibliotheksmenü: Chevron oben rechts schaltet auf doppelte Breite (320 → 640 px, mobil begrenzt) und zurück; Inhalt wächst mit (Breite über `--skill-tree-menu-width`, nicht per Scoped-Selektor).
+- Skilltree-Liste: Charakterwert + Punkte als Badge rechts in der Zeile (z. B. „Stärke 6“) statt „Kein Charakterwert“-Text; ohne Wert kein Badge.
+- Skilltree-Zoom: Minimum von 0,1 auf 0,2 angehoben; Node-Menü (3 Punkte) bleibt beim Rauszoomen mindestens ~18 px groß (Scale-Floor 0,9).
+- Skilltree ohne Main-Header: zweite Toolbar rechts (gleiche Karten-Optik, 24 px Rand) mit nur dem „Ansicht & Layout“-Button (Header/Vollbild/Seitenwechsel); mit Header nicht vorhanden, mobil unten rechts.
+- Charakterwerte: `endurance` (Ausdauer) zwischen Weisheit und Vitalität ergänzt; „Konstitution“ nur umbenannt in „Vitalität“ (ID bleibt `constitution`). Kürzel sprachabhängig: DE `AUS`/`VIT`, EN `END`/`VIT` (`characterPointShort`).
+- Profil-Anzeigefelder: feste 6er-Grenze entfernt, `MAX_CHARACTER_POINT_SLOTS` = Anzahl der Werte (aktuell 7) und wächst automatisch mit neuen Charakterwerten.
+- Skilltree-Overlay-Buttons: gemeinsame Zoom-Logik (18–36 px, Basis 20 px bei 100 %, Deckel ab 180 %) für 3-Punkte, Node-Zoom, Auf-/Zuklappen und Kanten-Bubble; Stil in Einstellungen → Design → „Button-Stil“ (`primary` Default / `soft`). Die vier Skill-Node-Buttons nutzen eine gemeinsame Klasse mit Node-Hintergrund + Node-Rahmenfarbe; Tooltips „Von oben einklappen (Baum)“ / „Von unten einklappen (Zweig, N Nodes)“.
 
 ---
 
@@ -30,7 +44,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] **Player-Overlay-Check an Settings koppeln:** Ist „Show checkboxes“ (`showPlaylistCheckboxes`) aus, muss der Check im Video-Overlay als „Track video“ (bzw. ohne Checkbox-Optik) dargestellt werden statt als Checkbox.
 - [ ] **Schlanke Design-Version anbieten.** Zwei Varianten: „schlank" und „voll"; pro Variante ein Aufklapp-Bereich mit Detailoptionen. Schaltbar: Video-Typen, Checkbox, Player-Overlay-Checkbox, Video-Beschreibung.
 - [ ] **Ersteller je Video anzeigen** (Channel/Interpret/Urheber) — neben dem Titel, überall wo Videos gelistet werden (Library, Builder, Skilltree-Content).
-- [ ] `weight` (optional) am Playlist-Item + UI/Statistik.
+- [ ] `weight` in Statistik/Belohnungen berücksichtigen (Playlist-Item, View- und Edit-UI sind umgesetzt).
 - [ ] Eigener Store für `workoutSkillPlaylist` statt in den Skilltree-Settings.
 - [ ] Tracking vereinheitlichen (`SYSTEM-MAP.md` §8): Library-Track mit Nutzung/Skill, Wissen-XP-Tagescap durchsetzen, Follow-Reps vs. Mastery, `type:'skill'`/`type:'video'` zusammenführen.
 - [ ] Track-Video-Kategorie auch im Player/Builder (bisher nur im Skill-Detail).
@@ -129,6 +143,11 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] Mehrere Musik-Roots (Quellen-Select, `sourceId`, per-Source-Handles); Smart-Playlists (P4/P5).
 - [ ] YouTube als Mini-Player (sichtbares Video, kein Audio-Only).
 - [ ] Offene Designpunkte: Umbenennen bricht Playlist-Referenzen (Content-Hash), localStorage-Größe bei vielen Metatags, stabile Track-Identität für Sync.
+- [ ] **Slide-Transition Bibliothek ↔ Bühne (Konzept 19.11.2026, noch nicht gebaut):** Klick auf den Cover-Button in der Bibliothek → Bibliothek slidet nach rechts raus, Bühne kommt von links; Zurück-Pfeil auf der Bühne → reverse. Aufwand **mittel**: nur Router-View + die zwei Seiten-Layouts, kein Datenmodell, keine Stores.
+  - **Ansatz:** `<router-view v-slot>` in `MainLayout.vue` bekommt eine `<transition>` mit dynamischem Namen (z. B. `music-slide-left` / `music-slide-right`). Richtung aus alt/neu ableiten: `meta.musicLayer` (`/music` = 0, `/music-library` = 1) plus Vergleich im `beforeEach`-Guard oder einem kleinen Watcher; ohne History-Bezug reicht der Layer-Vergleich.
+  - **Layout:** Wrapper um den Router-View `position: relative`; während der Transition beide Seiten `position: absolute; inset: 0` mit eigener `overflow-y`, sonst springt die Höhe. Dauer 280–320 ms, `cubic-bezier(.4, 0, .2, 1)`.
+  - **Risiken:** Scroll-Position je Seite, Android-Hardware-Back (Richtung aus der History statt nur aus dem Layer), `prefers-reduced-motion` (dann hart schalten statt sliden), Seiten mit fixen Höhen (SkillTree) dürfen nicht mit animiert werden → Transition auf die Musik-Routen begrenzen.
+  - **Test zuerst:** eigene Demo-Route (oder Abschnitt in `/tools-test`) mit zwei Dummy-Panels und derselben Transition; Timings/Easing dort einstellen, dann die echten Seiten anschließen. Echte Unit-Tests erst, wenn Vitest eingerichtet ist (siehe UI-Abschnitt).
 
 ## Quellen
 

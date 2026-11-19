@@ -99,19 +99,15 @@ import {worldPeaceMarkdownNodes} from '@/data/worldpeace'
 import {worldPeacePhases} from '@/data/worldpeace/phases'
 import WorldPeaceDetailPanel from '@/components/worldpeace/WorldPeaceDetailPanel.vue'
 
-import {useStoreConfig} from '@/stores/storeConfig'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 // endregion
 
 const {getViewport, setViewport} = useVueFlow()
 
-const storeConfig = useStoreConfig()
 const layoutHeaderStore = useLayoutHeaderStore()
 
-// Header ist weg und ein Ausblend-Modus aktiv → Chevron zum Zurückholen zeigen.
-const showHeaderReveal = computed(
-  () => storeConfig.settings.headerMode !== 'normal' && !layoutHeaderStore.headerVisible
-)
+// Header ist weg → Chevron zum Zurückholen zeigen (unabhängig vom Modus).
+const showHeaderReveal = computed(() => !layoutHeaderStore.headerVisible)
 
 const nodeTypes = {
   worldPeaceMap: markRaw(WorldPeaceMapNode),

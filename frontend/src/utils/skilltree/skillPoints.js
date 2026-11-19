@@ -5,7 +5,8 @@
  * Punkte werden nie gespeichert, sondern aus dem aktuellen Skill-Zustand
  * abgeleitet:
  * - nur Skills mit aufgelöster Anzeige `levels`
- * - nur `active`/`mastered`
+ * - nur `active`/`mastered` bzw. volle Mastery (bleibt auch ausgeschaltet
+ *   gezählt)
  * - 1 Punkt pro Mastery-Stufe (0-5)
  *
  * Zuordnung:
@@ -21,6 +22,7 @@ import {
   normalizeCharacterPointStat
 } from '@/data/profile/characterPoints'
 import {
+  MASTERY_MAX,
   masteryLevelFromValue,
   resolveMasteryDisplayMode
 } from '@/utils/skilltree/skillProgress'
@@ -71,46 +73,87 @@ export function calculateCharacterPointTotals({
     : {}
 
   for (const [treeId, tree] of Object.entries(trees ?? {})) {
-    const treeStat = stats[treeId]
-
-    for (const node of tree?.nodes ?? []) {
-      const data = node?.data
-
-      if (!data) {
-        continue
-      }
-
-      if (node.type === 'header' || node.type === 'externalLink') {
-        continue
-      }
-
-      if (data.embeddedTreeId) {
-        continue
-      }
-
-      if (data.state !== 'active' && data.state !== 'mastered') {
-        continue
-      }
-
-      if (
-        resolveMasteryDisplayMode(data, masteryDefaultDisplay) !== 'levels'
-      ) {
-        continue
-      }
-
-      const level = masteryLevelFromValue(data.mastery)
-
-      if (level <= 0) {
-        continue
-      }
-
-      const stat = resolveSkillPointStat(data, treeStat)
-
-      if (stat) {
-        totals[stat] += level
-      }
-    }
+    addTreePoints(totals, tree, stats[treeId], masteryDefaultDisplay)
   }
 
   return totals
+}
+
+/**
+ * Punkte eines einzelnen Trees je Charakterwert.
+ *
+ * @param {Object} options
+ * @param {Object} options.tree Tree mit `nodes`
+ * @param {string} [options.treeStat] Leitwert des Trees
+ * @param {string} options.masteryDefaultDisplay globaler Mastery-Default
+ * @returns {Object<string, number>} Punkte je Charakterwert
+ */
+export function calculateTreeCharacterPoints({
+  tree,
+  treeStat,
+  masteryDefaultDisplay
+}) {
+  const totals = Object.fromEntries(
+    CHARACTER_POINT_STAT_IDS.map(id => [id, 0])
+  )
+
+  addTreePoints(totals, tree, treeStat, masteryDefaultDisplay)
+
+  return totals
+}
+
+/**
+ * Summiert die Punkte eines Trees in `totals`.
+ *
+ * @param {Object<string, number>} totals Ziel-Map
+ * @param {Object} tree Tree mit `nodes`
+ * @param {string} treeStat Leitwert des Trees
+ * @param {string} masteryDefaultDisplay globaler Mastery-Default
+ */
+function addTreePoints(totals, tree, treeStat, masteryDefaultDisplay) {
+  for (const node of tree?.nodes ?? []) {
+    const data = node?.data
+
+    if (!data) {
+      continue
+    }
+
+    if (node.type === 'header' || node.type === 'externalLink') {
+      continue
+    }
+
+    if (data.embeddedTreeId) {
+      continue
+    }
+
+    // „Gemeistert“ hängt an der Mastery, nicht am An/Aus: Ein
+    // ausgeschalteter gemeisterter Skill zählt weiter.
+    const isMastered = (Number(data.mastery) || 0) >= MASTERY_MAX
+
+    if (
+      data.state !== 'active' &&
+      data.state !== 'mastered' &&
+      !isMastered
+    ) {
+      continue
+    }
+
+    if (
+      resolveMasteryDisplayMode(data, masteryDefaultDisplay) !== 'levels'
+    ) {
+      continue
+    }
+
+    const level = masteryLevelFromValue(data.mastery)
+
+    if (level <= 0) {
+      continue
+    }
+
+    const stat = resolveSkillPointStat(data, treeStat)
+
+    if (stat) {
+      totals[stat] += level
+    }
+  }
 }

@@ -1,38 +1,54 @@
 <template>
-  <!-- Trash nur im Edit-Mode (hängt an der Toolbar-Zeile) -->
-  <q-btn
-    v-if="withDelete"
-    flat
-    dense
-    size="sm"
-    icon="delete"
-    class="list-toolbar-btn"
-    style="border-radius: 4px 4px 0 0 !important;"
-    @pointerdown.stop
-    @click.stop="emit('delete')"
-  >
-    <q-tooltip :delay="500">
-      {{ $t('global.label.deleteall') }}
-    </q-tooltip>
-  </q-btn>
-
-  <!-- BUTTON: VIDEO OPTIONS -->
+  <!-- BUTTON: VIDEO OPTIONS (standard oder volle Kartenhöhe) -->
   <q-btn
     flat
     round
     dense
     icon="more_vert"
     class="entry-options-btn toolbar-btn"
-    :class="{ 'playlist-check-done': !showCheckboxes && done }"
-    style="border-radius: 4px 0 3px 0 !important;"
+    :class="{
+      'entry-options-btn--full': fullHeight,
+      'playlist-check-done': !showCheck && done
+    }"
+    :aria-label="$t('workoutBuilder.videoOptions')"
     @pointerdown.stop
     @click.stop
   >
+    <!-- Offline-Badge oben rechts auf dem Button -->
+    <span
+      v-if="offline"
+      class="entry-options-btn__badge"
+    >
+      <q-icon
+        name="o_offline_pin"
+        size="11px"
+      />
+    </span>
+
     <q-menu>
-      <q-list dense style="min-width: 180px">
+      <q-list dense style="min-width: 210px">
+        <!-- Status-Sektion: Verfügbarkeit -->
+        <q-item class="entry-options-status">
+          <q-item-section avatar>
+            <q-icon
+              :name="offline ? 'o_offline_pin' : 'mdi-cloud-outline'"
+              :class="offline ? 'text-primary' : undefined"
+              size="18px"
+            />
+          </q-item-section>
+
+          <q-item-section>
+            {{ offline
+              ? $t('workoutBuilder.offlineAvailable')
+              : $t('workoutBuilder.onlineOnly') }}
+          </q-item-section>
+        </q-item>
+
+        <q-separator/>
+
         <!-- Check, wenn die Spalte ausgeblendet ist -->
         <q-item
-          v-if="!showCheckboxes"
+          v-if="showCheck"
           clickable
           v-close-popup
           @click.stop="emit('toggle-check')"
@@ -51,25 +67,25 @@
           </q-item-section>
         </q-item>
 
-        <!-- Log reps (unabhängig vom Check) -->
+        <!-- Track video (Library-Spalte) -->
         <q-item
-          v-if="!isRepsVideo"
+          v-if="showTrack"
           clickable
           v-close-popup
-          @click.stop="emit('log-reps')"
+          @click.stop="emit('track')"
         >
           <q-item-section avatar>
-            <q-icon name="exposure_plus_1"/>
+            <q-icon name="fitness_center"/>
           </q-item-section>
 
           <q-item-section>
-            Log reps
+            Track video
           </q-item-section>
         </q-item>
 
-        <!-- Löschen, wenn die Toolbar-Zeile keinen Trash-Button hat -->
+        <!-- Löschen -->
         <q-item
-          v-if="!withDelete"
+          v-if="showDelete"
           clickable
           v-close-popup
           @click.stop="emit('delete')"
@@ -88,20 +104,26 @@
 </template>
 
 <script setup>
-import {computed} from 'vue'
-
-const props = defineProps({
-  // Playlist-Eintrag (nur trainingType wird gebraucht).
-  video: {
-    type: Object,
-    required: true
-  },
-  // Edit-Mode: Trash-Button neben den Dots.
-  withDelete: {
+defineProps({
+  // Volle Kartenhöhe (rechte Kante des Listeneintrags).
+  fullHeight: {
     type: Boolean,
     default: false
   },
-  showCheckboxes: {
+  // Lokale Datei verfügbar?
+  offline: {
+    type: Boolean,
+    default: false
+  },
+  showCheck: {
+    type: Boolean,
+    default: false
+  },
+  showTrack: {
+    type: Boolean,
+    default: false
+  },
+  showDelete: {
     type: Boolean,
     default: true
   },
@@ -115,8 +137,21 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['toggle-check', 'log-reps', 'delete'])
-
-// Sets/`reps` nutzt die Satz-Chips statt des Rep-Loggers.
-const isRepsVideo = computed(() => props.video?.trainingType === 'reps')
+const emit = defineEmits(['toggle-check', 'track', 'delete'])
 </script>
+
+<style scoped>
+.entry-options-btn__badge {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+
+  z-index: 1;
+
+  display: flex;
+  align-items: center;
+
+  color: var(--q-primary);
+  pointer-events: none;
+}
+</style>

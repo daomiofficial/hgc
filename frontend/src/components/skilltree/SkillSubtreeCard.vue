@@ -313,8 +313,9 @@ const isMenuOpen = ref(false)
     min-height: calc(20px * var(--skilltree-menu-scale, 1));
     padding: 0;
 
-    background: rgba(255, 255, 255, 0.82);
-    color: rgba(0, 0, 0, 0.7);
+    background: var(--sk-overlay-bg, rgba(255, 255, 255, 0.82));
+    color: inherit;
+    border: var(--sk-overlay-border, 1px solid transparent) !important;
 
     font-size: calc(12px * var(--skilltree-menu-scale, 1)) !important;
 
@@ -323,7 +324,7 @@ const isMenuOpen = ref(false)
     transition: background 0.15s ease;
 
     &:hover {
-      background: rgba(255, 255, 255, 0.95);
+      background: var(--sk-overlay-bg-hover, rgba(255, 255, 255, 0.95));
     }
   }
 }
@@ -369,14 +370,5 @@ const isMenuOpen = ref(false)
 
 .skill-subtree-card--editable :deep(.skill-subtree-card__handle-grab.vue-flow__handle-bottom) {
   bottom: -14px;
-}
-
-body.body--dark .skill-subtree-card__menu-button {
-  background: rgba(34, 32, 42, 0.92);
-  color: #f0f0f0;
-
-  &:hover {
-    background: rgba(48, 45, 60, 0.96);
-  }
 }
 </style>

@@ -1,120 +1,315 @@
 <template>
   <q-page class="music-page">
-    <wrapper-card>
+    <!-- Default-Page-Wrapper: randlos, volle Breite, ohne Karten-Chrome. -->
+    <wrapper-card
+      :width="showCard ? 'narrow' : 'full'"
+      :margin="showCard"
+      :appearance="showCard ? 'auto' : 'plain'"
+      :no-header="design !== 'default'"
+    >
       <wrapper-header title="Music" />
 
-      <!-- Now playing: Cover in Originalformat, zentriert -->
-      <div v-if="currentTrack" class="music-page__content">
-        <div class="music-page__cover">
-          <MusicCover
-            v-model:aspect="coverAspect"
-            :track="currentTrack"
-            :cover-url="coverUrl"
-          />
-        </div>
+      <div class="music-page__grid">
+        <!-- LINKS: Now playing -->
+        <section class="music-panel music-panel--now">
+          <!-- Zurück zur Musikbibliothek -->
+          <q-btn
+            flat
+            round
+            dense
+            icon="mdi-arrow-left"
+            to="/music-library"
+            class="music-page__back toolbar-btn"
+            aria-label="Zur Musikbibliothek"
+          >
+            <q-tooltip>Zur Musikbibliothek</q-tooltip>
+          </q-btn>
 
-        <div class="music-page__title">
-          {{ trackTitle(currentTrack) }}
-        </div>
+          <template v-if="currentTrack">
+            <div
+              class="music-page__cover"
+              :class="`music-page__cover--${coverSize}`"
+            >
+              <MusicCover
+                v-model:aspect="coverAspect"
+                :track="currentTrack"
+                :cover-url="coverUrl"
+              />
+            </div>
 
-        <div
-          v-if="trackArtist(currentTrack)"
-          class="music-page__artist"
-        >
-          {{ trackArtist(currentTrack) }}
-        </div>
-
-        <div
-          v-if="!titleUsesFileName"
-          class="music-page__filename text-caption text-grey-6"
-        >
-          {{ currentTrack.fileName }}
-        </div>
-      </div>
-
-      <!-- Empty state -->
-      <div v-else class="music-page__empty">
-        <q-icon
-          name="mdi-music-note-off-outline"
-          size="56px"
-          class="text-grey-6"
-        />
-
-        <div class="text-h6 q-mt-md">
-          Kein Track aktiv
-        </div>
-
-        <div class="text-body2 text-grey-6 q-mt-xs">
-          Verbinde einen Musikordner und starte einen Titel aus der Bibliothek.
-        </div>
-
-        <q-btn
-          class="q-mt-lg"
-          color="primary"
-          icon="mdi-playlist-music"
-          label="Bibliothek öffnen"
-          @click="openLibrary"
-        />
-      </div>
-    </wrapper-card>
-
-    <!-- Queue -->
-    <wrapper-card v-if="queue.length > 1">
-      <wrapper-header :title="queueLabel || 'Queue'" />
-
-      <q-list separator>
-        <q-item
-          v-for="(track, index) in queue"
-          :key="track.id"
-          clickable
-          :active="index === queueIndex"
-          active-class="music-page__queue-item--active"
-          @click="playQueue(queue, index, queueLabel)"
-        >
-          <q-item-section avatar>
-            <q-icon
-              :name="index === queueIndex && isPlaying ? 'mdi-volume-high' : 'mdi-music-note'"
+            <q-option-group
+              v-model="coverSize"
+              :options="coverSizeOptions"
+              type="radio"
+              dense
+              inline
+              color="primary"
+              class="music-page__cover-size"
             />
-          </q-item-section>
 
-          <q-item-section>
-            <q-item-label>{{ trackTitle(track) }}</q-item-label>
-            <q-item-label
-              v-if="trackMetaLine(track)"
-              caption
-              lines="1"
+            <div
+              class="music-page__title"
+              :title="trackTitle(currentTrack)"
             >
-              {{ trackMetaLine(track) }}
-            </q-item-label>
-            <q-item-label
-              v-if="trackThirdLine(track)"
-              caption
-              lines="1"
-            >
-              {{ trackThirdLine(track) }}
-            </q-item-label>
-          </q-item-section>
+              {{ trackTitle(currentTrack) }}
+            </div>
 
-          <q-item-section v-if="index === queueIndex" side>
-            <q-badge color="primary" label="läuft" />
-          </q-item-section>
-        </q-item>
-      </q-list>
+            <div
+              v-if="trackArtist(currentTrack)"
+              class="music-page__artist"
+              :title="trackArtist(currentTrack)"
+            >
+              {{ trackArtist(currentTrack) }}
+            </div>
+
+            <div
+              v-if="!titleUsesFileName"
+              class="music-page__filename text-caption text-grey-6"
+              :title="currentTrack.fileName"
+            >
+              {{ currentTrack.fileName }}
+            </div>
+          </template>
+
+          <!-- Empty state -->
+          <div v-else class="music-page__empty">
+            <q-icon
+              name="mdi-music-note-off-outline"
+              size="56px"
+              class="text-grey-6"
+            />
+
+            <div class="text-h6 q-mt-md">
+              Kein Track aktiv
+            </div>
+
+            <div class="text-body2 text-grey-6 q-mt-xs">
+              Verbinde einen Musikordner und starte einen Titel aus der Bibliothek.
+            </div>
+
+            <q-btn
+              class="q-mt-lg"
+              color="primary"
+              icon="mdi-playlist-music"
+              label="Bibliothek öffnen"
+              @click="openLibrary"
+            />
+          </div>
+        </section>
+
+        <!-- RECHTS: Playlist -->
+        <section class="music-panel music-panel--list">
+          <header class="music-list__head">
+            <div class="music-list__head-main">
+              <div class="music-list__eyebrow">
+                Playlist
+              </div>
+
+              <div class="music-list__title-row">
+                <span class="music-list__title">
+                  {{ queueLabel || 'Aktuelle Playlist' }}
+                </span>
+
+                <span v-if="queue.length" class="music-list__count text-grey-6">
+                  (<span class="music-list__count-number text-primary">{{ queue.length }}</span>)
+                </span>
+              </div>
+            </div>
+
+            <div class="music-list__actions">
+              <q-btn
+                flat
+                round
+                dense
+                icon="settings"
+                class="music-list__settings toolbar-btn"
+                aria-label="Playlist-Design"
+              >
+                <q-tooltip>Design</q-tooltip>
+
+                <q-menu anchor="bottom right" self="top right">
+                  <q-list style="min-width: 280px; max-width: 340px">
+                    <q-item-label header>
+                      Seiten-Design
+                    </q-item-label>
+
+                    <q-item
+                      v-for="option in designOptions"
+                      :key="option.value"
+                      clickable
+                      v-close-popup
+                      :active="design === option.value"
+                      active-class="music-list__design-active"
+                      @click="selectDesign(option.value)"
+                    >
+                      <q-item-section avatar>
+                        <q-icon :name="option.icon"/>
+                      </q-item-section>
+
+                      <q-item-section>
+                        <q-item-label>{{ option.label }}</q-item-label>
+                        <q-item-label caption>{{ option.caption }}</q-item-label>
+                      </q-item-section>
+
+                      <q-item-section v-if="design === option.value" side>
+                        <q-icon name="mdi-check"/>
+                      </q-item-section>
+                    </q-item>
+
+                    <q-separator/>
+
+                    <q-item tag="label" v-ripple>
+                      <q-item-section>
+                        <q-item-label>Karte anzeigen</q-item-label>
+                        <q-item-label caption>
+                          Standard-Margin statt randlos
+                        </q-item-label>
+                      </q-item-section>
+
+                      <q-item-section side>
+                        <q-toggle
+                          v-model="cardEnabled"
+                          :disable="design === 'fullscreen'"
+                        />
+                      </q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-menu>
+              </q-btn>
+
+              <!-- Nur bei verstecktem App-Header: Direktzugänge zurück -->
+              <template v-if="!headerVisible">
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="mdi-chevron-down"
+                  class="toolbar-btn"
+                  aria-label="Header anzeigen"
+                  @click="revealAppHeader"
+                >
+                  <q-tooltip>Header anzeigen</q-tooltip>
+                </q-btn>
+
+                <q-btn
+                  v-if="AppFullscreen.isCapable"
+                  flat
+                  round
+                  dense
+                  :icon="isFullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+                  class="toolbar-btn"
+                  :aria-label="isFullscreen ? 'Vollbild beenden' : 'Vollbild'"
+                  @click="toggleWebsiteFullscreen"
+                >
+                  <q-tooltip>{{ isFullscreen ? 'Vollbild beenden' : 'Vollbild' }}</q-tooltip>
+                </q-btn>
+              </template>
+            </div>
+          </header>
+
+          <div v-if="queue.length" class="music-list__body">
+            <q-list class="music-list">
+              <q-item
+                v-for="(track, index) in queue"
+                :key="track.id"
+                clickable
+                :active="index === queueIndex"
+                active-class="music-list__item--active"
+                class="music-list__item"
+                @click="playQueue(queue, index, queueLabel)"
+              >
+                <q-item-section class="music-list__index">
+                  <q-icon
+                    v-if="index === queueIndex && isPlaying"
+                    name="mdi-volume-high"
+                    size="18px"
+                    class="music-list__index-icon"
+                  />
+                  <span v-else class="music-list__index-number">
+                    {{ index + 1 }}
+                  </span>
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label
+                    class="music-list__row-title"
+                    :class="{ 'music-list__row-title--active': index === queueIndex }"
+                    lines="1"
+                  >
+                    {{ trackTitle(track) }}
+                  </q-item-label>
+
+                  <q-item-label
+                    v-if="trackMetaLine(track)"
+                    caption
+                    lines="1"
+                  >
+                    {{ trackMetaLine(track) }}
+                  </q-item-label>
+
+                  <q-item-label
+                    v-if="trackThirdLine(track)"
+                    caption
+                    lines="1"
+                  >
+                    {{ trackThirdLine(track) }}
+                  </q-item-label>
+                </q-item-section>
+
+                <q-item-section side>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    :icon="index === queueIndex && isPlaying ? 'mdi-pause' : 'mdi-play'"
+                    :aria-label="index === queueIndex && isPlaying ? 'Pause' : 'Abspielen'"
+                    class="music-list__play-btn"
+                    @click.stop="index === queueIndex
+                      ? togglePlay()
+                      : playQueue(queue, index, queueLabel)"
+                  />
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </div>
+
+          <div v-else class="music-list__empty">
+            <q-icon
+              name="mdi-playlist-music"
+              size="40px"
+              class="text-grey-6"
+            />
+
+            <div class="text-body2 text-grey-6 q-mt-sm">
+              Starte einen Titel, um eine Playlist aufzubauen.
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Dritte Card: derselbe Player, inline statt Overlay -->
+      <div class="music-page__player">
+        <AudioPlayer variant="inline" />
+      </div>
     </wrapper-card>
   </q-page>
 </template>
 
 <script setup>
-import {computed} from 'vue'
+import {computed, onMounted, onUnmounted} from 'vue'
+import {AppFullscreen} from 'quasar'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import MusicCover from '@/components/MusicCover.vue'
+import AudioPlayer from '@/components/AudioPlayer.vue'
 
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useMusicCover} from '@/composables/useMusicCover'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
+import {toggleWebsiteFullscreen} from '@/composables/useWebsiteFullscreen'
 import {
   DEFAULT_MUSIC_COVER_ASPECT,
   musicCoverAspectValues
@@ -127,6 +322,7 @@ const {
   queueLabel,
   isPlaying,
   playQueue,
+  togglePlay,
   openLibrary
 } = useMusicPlayer()
 
@@ -140,6 +336,107 @@ const {
 } = useMusicDisplay()
 
 const storeConfig = useStoreConfig()
+const layoutHeaderStore = useLayoutHeaderStore()
+
+// App-Header versteckt? Dann erscheinen die Direktzugänge im Playlist-Kopf.
+const headerVisible = computed(() => layoutHeaderStore.headerVisible)
+const isFullscreen = computed(() => AppFullscreen.isActive)
+
+function revealAppHeader() {
+  layoutHeaderStore.revealHeader()
+}
+
+/*
+ * Seiten-Design (gerätespezifisch in `hgc-config`):
+ *   default    = Karte + Standard-Margin + Seitenkopf
+ *   no-header  = Karte + Standard-Margin, ohne Seitenkopf
+ *   fullscreen = randlos ohne Karte/Kopf + Browser-Vollbild
+ * Der Karten-Toggle überlagert `default`/`no-header`.
+ */
+const designOptions = [
+  {
+    value: 'default',
+    label: 'Default',
+    caption: 'Karte mit Standard-Margin und Seitenkopf',
+    icon: 'mdi-card-outline'
+  },
+  {
+    value: 'no-header',
+    label: 'No header',
+    caption: 'Karte mit Margin, ohne Seitenkopf',
+    icon: 'mdi-card-text-outline'
+  },
+  {
+    value: 'fullscreen',
+    label: 'Fullscreen',
+    caption: 'Randlos ohne Karte/Kopf, Website-Vollbild',
+    icon: 'mdi-fullscreen'
+  }
+]
+
+const design = computed(() => storeConfig.settings.musicPageDesign)
+
+const cardEnabled = computed({
+  get: () => storeConfig.settings.musicPageCard === true,
+  set: value => {
+    storeConfig.settings.musicPageCard = value === true
+  }
+})
+
+const showCard = computed(
+  () => cardEnabled.value && design.value !== 'fullscreen'
+)
+
+/**
+ * Preset wechseln. Vollbild braucht einen Klick (User-Gesture) – der
+ * Menüpunkt selbst liefert ihn. Beim Verlassen des Presets wird das
+ * Browser-Vollbild wieder beendet.
+ */
+async function selectDesign(value) {
+  storeConfig.settings.musicPageDesign = value
+  // Presets sind komplette Layouts: `default`/`no-header` zeigen die Karte,
+  // `fullscreen` ist immer randlos. Der Toggle darunter bleibt Override.
+  storeConfig.settings.musicPageCard = value !== 'fullscreen'
+
+  if (value === 'fullscreen') {
+    try {
+      await AppFullscreen.request()
+    } catch {
+      // Browser hat abgelehnt (kein Gesture-Kontext) – Layout bleibt trotzdem.
+    }
+
+    return
+  }
+
+  if (AppFullscreen.isActive) {
+    AppFullscreen.exit().catch(() => {})
+  }
+}
+
+/**
+ * Verlässt der Nutzer das Vollbild (ESC/F11), fällt das Preset auf
+ * `no-header` zurück – sonst stünde „Fullscreen" im Menü, ohne Vollbild.
+ */
+function handleFullscreenChange() {
+  if (design.value !== 'fullscreen' || document.fullscreenElement) {
+    return
+  }
+
+  storeConfig.settings.musicPageDesign = 'no-header'
+}
+
+onMounted(() => {
+  document.addEventListener('fullscreenchange', handleFullscreenChange)
+
+  // Nach einem Neustart ist kein Vollbild aktiv – dann auch kein Preset.
+  if (design.value === 'fullscreen' && !document.fullscreenElement) {
+    storeConfig.settings.musicPageDesign = 'no-header'
+  }
+})
+
+onUnmounted(() => {
+  document.removeEventListener('fullscreenchange', handleFullscreenChange)
+})
 
 const coverAspect = computed({
   get: () => musicCoverAspectValues.includes(storeConfig.settings.musicCoverAspect)
@@ -151,20 +448,146 @@ const coverAspect = computed({
     }
   }
 })
+
+/*
+ * Cover-Größe (Design A–C), gerätespezifisch in `hgc-config`.
+ * A = fast randfüllend, B = bisherige 380 px, C = dazwischen.
+ */
+const coverSizeOptions = [
+  {label: 'A', value: 'a'},
+  {label: 'B', value: 'b'},
+  {label: 'C', value: 'c'}
+]
+
+const coverSize = computed({
+  get: () => ['a', 'b', 'c'].includes(storeConfig.settings.musicCoverSize)
+    ? storeConfig.settings.musicCoverSize
+    : 'b',
+  set: value => {
+    if (['a', 'b', 'c'].includes(value)) {
+      storeConfig.settings.musicCoverSize = value
+    }
+  }
+})
 </script>
 
 <style scoped lang="scss">
 .music-page {
-  /* Platz für die fixierte Overlay-Leiste am unteren Rand. */
-  padding-bottom: 96px;
+  /* Kein Platz mehr für die Overlay-Leiste: auf /music läuft der Player
+     als dritte Karte im Fluss (AudioPlayer variant="inline"). */
+  padding-bottom: 16px;
 }
 
-.music-page__content {
+/*
+ * Zwei Panels: links Cover (mittig), rechts Playlist.
+ * Ab 900 px nebeneinander (Spotify-Prinzip: feste Bühne + Liste),
+ * darunter gestapelt. Der Wrapper bleibt randlos/transparent.
+ */
+.music-page__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  /* Beide Panels gleich hoch: die Playlist zieht sich auf die Höhe der
+     Bühne (auch leer), die Bühne auf eine lange Liste. */
+  align-items: stretch;
+
+  /* Der Player darunter bleibt sichtbar; die oberen Karten scrollen,
+     wenn der Platz nicht reicht. */
+  max-height: calc(100dvh - 250px);
+  overflow-y: auto;
+}
+
+.music-panel {
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--q-primary) 6%, transparent);
+}
+
+.music-panel--now {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 16px 16px 32px;
-  text-align: center;
+  justify-content: center;
+  min-height: 320px;
+  padding: 20px;
+}
+
+/* Zurück-Pfeil oben links auf der Bühnen-Karte.
+ * Halbtransparent dunkel wie der Cover-Format-Button – so bleibt er sowohl
+ * über dem Cover als auch über der getönten Panel-Fläche lesbar. */
+.music-page__back {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+}
+
+.music-page__back:hover {
+  background: rgba(0, 0, 0, 0.62);
+}
+
+.music-panel--list {
+  display: flex;
+  flex-direction: column;
+  min-height: 320px;
+  padding: 8px 8px 12px;
+}
+
+/* Dritte Karte: Inline-Player, volle Breite unter den beiden Panels */
+.music-page__player {
+  padding: 0 16px 16px;
+}
+
+@media (max-width: 899px) {
+  .music-page__player {
+    padding: 0 8px 8px;
+  }
+}
+@media (max-width: 899px) {
+  .music-page__grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px;
+    max-height: calc(80dvh - 90px);
+  }
+
+  .music-panel--now {
+    min-height: 0;
+  }
+
+  /* Android: Player fest im unteren Fünftel, die oberen Karten scrollen. */
+  .music-page__player {
+    display: flex;
+    height: 20dvh;
+    min-height: 112px;
+  }
+
+  .music-page__player :deep(.audio-player-overlay--inline) {
+    width: 100%;
+    display: flex;
+  }
+
+  .music-page__player :deep(.wrapper),
+  .music-page__player :deep(.container) {
+    height: 100%;
+  }
+
+  /* Cover-Größen relativ zur Panelbreite (Pixel-Cap greift hier selten). */
+  .music-page__cover--a {
+    max-width: 96%;
+  }
+
+  .music-page__cover--c {
+    max-width: 78%;
+  }
+
+  .music-page__cover--b {
+    max-width: 58%;
+  }
 }
 
 .music-page__cover {
@@ -172,29 +595,64 @@ const coverAspect = computed({
   align-items: center;
   justify-content: center;
   width: 100%;
-  margin-bottom: 20px;
+  margin: 0 auto 8px;
+}
+
+/* Cover-Größen A–C (Default B = bisherige 380 px) */
+.music-page__cover--a {
+  max-width: min(100%, 620px);
+}
+
+.music-page__cover--b {
+  max-width: min(100%, 380px);
+}
+
+.music-page__cover--c {
+  max-width: min(100%, 480px);
+}
+
+.music-page__cover-size {
+  margin-bottom: 10px;
 }
 
 .music-page__title {
-  max-width: 90%;
-  font-size: clamp(1.4rem, 3vw, 2.2rem);
+  width: 100%;
+  max-width: 100%;
+  margin-top: 2px;
+
+  /* Eine Zeile: lange Titel werden sauber abgeschnitten (Tooltip = voller Titel). */
+  overflow: hidden;
+  font-size: clamp(1.15rem, 2vw, 1.55rem);
   font-weight: 700;
-  line-height: 1.2;
-  word-break: break-word;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .music-page__artist {
-  max-width: 90%;
-  margin-top: 4px;
-  font-size: 1rem;
-  opacity: 0.75;
-  word-break: break-word;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 2px;
+
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.7;
 }
 
 .music-page__filename {
-  max-width: 90%;
-  margin-top: 4px;
-  word-break: break-word;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 2px;
+
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .music-page__empty {
@@ -202,10 +660,136 @@ const coverAspect = computed({
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 48px 16px 64px;
+  padding: 32px 8px;
 }
 
-.music-page__queue-item--active {
-  background: rgba(124, 58, 237, 0.12);
+/* Playlist-Kopf: Eyebrow + Name + Anzahl, rechts das Design-Menü */
+.music-list__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 12px 12px;
+}
+
+.music-list__head-main {
+  min-width: 0;
+}
+
+.music-list__eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.music-list__title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.music-list__title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+.music-list__count {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.music-list__count-number {
+  font-weight: 600;
+}
+
+.music-list__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  margin-top: -4px;
+}
+
+.music-list__design-active {
+  background: color-mix(in srgb, var(--q-primary) 12%, transparent);
+}
+
+/* Scrollt unabhängig vom Cover, damit die Bühne stehen bleibt. */
+.music-list__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  max-height: min(72vh, 760px);
+}
+
+@media (max-width: 899px) {
+  .music-list__body {
+    max-height: none;
+  }
+}
+
+.music-list__item {
+  border-radius: 10px;
+}
+
+.music-list__item:hover {
+  background: color-mix(in srgb, var(--q-primary) 10%, transparent);
+}
+
+.music-list__item--active {
+  background: color-mix(in srgb, var(--q-primary) 14%, transparent);
+}
+
+.music-list__index {
+  min-width: 36px;
+  max-width: 36px;
+  align-items: center;
+  text-align: center;
+  opacity: 0.7;
+}
+
+.music-list__index-icon {
+  color: var(--q-primary);
+  opacity: 1;
+}
+
+.music-list__index-number {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.music-list__row-title {
+  font-weight: 500;
+}
+
+.music-list__row-title--active {
+  color: var(--q-primary);
+  font-weight: 600;
+}
+
+.music-list__play-btn {
+  opacity: 0.35;
+  transition: opacity 0.15s ease;
+}
+
+.music-list__item:hover .music-list__play-btn,
+.music-list__item--active .music-list__play-btn {
+  opacity: 1;
+}
+
+.music-list__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: 40px 16px;
+  text-align: center;
 }
 </style>

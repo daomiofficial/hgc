@@ -61,6 +61,12 @@ export const ourProjectsData = [
         link: '/questlines',
         demo: true
       },
+      {
+        title: 'Storyline',
+        description: 'A narrative main screen that guides you through the club!',
+        link: '/storyline',
+        demo: true
+      },
     ]
   },
   {
@@ -208,6 +214,12 @@ export const ourProjectsDataDE = [
         title: 'Questlines',
         description: 'Plane Session-Questlines, die auf App-Trigger reagieren!',
         link: '/questlines',
+        demo: true
+      },
+      {
+        title: 'Storyline',
+        description: 'Ein narrativer Hauptbildschirm, der dich durch den Club begleitet!',
+        link: '/storyline',
         demo: true
       },
     ]

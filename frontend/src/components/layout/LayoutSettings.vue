@@ -59,15 +59,49 @@
           </q-btn>
         </div>
 
+        <!-- ---------------------------------- -->
+        <!-- ZWEITE ZEILE: HEADER + WEBSITE-VOLLBILD -->
+        <!-- Zwei gleich breite Flächen, die sich in der Mitte treffen. -->
+        <!-- ---------------------------------- -->
+        <q-separator/>
+
+        <div class="layout-settings__quickbar">
+          <q-btn
+            flat
+            dense
+            :icon="headerVisible ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+            class="layout-settings__quickbar-btn"
+            :aria-label="headerVisible ? 'Header ausblenden' : 'Header anzeigen'"
+            @click="toggleHeaderVisibility"
+          >
+            <q-tooltip>
+              {{ headerVisible ? 'Header ausblenden' : 'Header einblenden' }}
+            </q-tooltip>
+          </q-btn>
+
+          <!-- Website-Vollbild (nicht Player-Vollbild) -->
+          <q-btn
+            v-if="AppFullscreen.isCapable"
+            flat
+            dense
+            :icon="isFullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+            class="layout-settings__quickbar-btn"
+            :aria-label="isFullscreen ? 'Vollbild beenden' : 'Website-Vollbild'"
+            @click="toggleWebsiteFullscreen"
+          >
+            <q-tooltip>{{ isFullscreen ? 'Vollbild beenden' : 'Website-Vollbild' }}</q-tooltip>
+          </q-btn>
+        </div>
+
         <q-separator/>
 
         <!-- ---------------------------------- -->
-        <!-- SECTION: LAYOUT & ERSCHEINUNGSBILD -->
+        <!-- SECTION: DESIGN -->
         <!-- ---------------------------------- -->
         <q-expansion-item
           group="header-settings"
           icon="mdi-tune"
-          label="Layout & Erscheinungsbild"
+          label="Design"
           caption="Darstellung und Farben"
         >
           <q-separator inset/>
@@ -108,6 +142,36 @@
                 dense
                 class="col-12"
                 label="Header-Verhalten"
+              >
+                <template #option="scope">
+                  <q-item v-bind="scope.itemProps">
+                    <q-item-section>
+                      <q-item-label>{{ scope.opt.label }}</q-item-label>
+                      <q-item-label caption>
+                        {{ scope.opt.caption }}
+                      </q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </template>
+              </q-select>
+            </q-item>
+
+            <!-- SETTING: ZAHLEN-PICKER (CounterPopup) -->
+            <q-item
+              dense
+              class="layout-settings__option"
+            >
+              <q-select
+                v-model="storeConfig.settings.counterPopupVersion"
+                :options="counterPopupVersions"
+                option-label="label"
+                option-value="id"
+                emit-value
+                map-options
+                outlined
+                dense
+                class="col-12"
+                label="Zahlen-Picker"
               >
                 <template #option="scope">
                   <q-item v-bind="scope.itemProps">
@@ -284,10 +348,9 @@
             <q-item
               dense
               class="layout-settings__option"
-              style="padding-bottom: 8px;"
             >
               <ColorInputField
-                class="col-12 q-mr-sm q-mt-sm"
+                class="col-12 q-mr-sm"
                 style="max-width: 350px"
                 :label="$t('RLG.settings.color.primary')"
                 :default-color="getCssVar('primary')"
@@ -302,7 +365,6 @@
             <q-item
               dense
               class="layout-settings__option"
-              style="padding-bottom: 8px;"
             >
               <q-select
                 v-model="storeConfig.settings.headerGradient"
@@ -1438,9 +1500,10 @@
 <script setup>
 import {computed, ref, onMounted, onUnmounted, watch} from "vue";
 import {useRouter} from "vue-router";
-import {useQuasar, getCssVar, setCssVar, Dialog, Notify} from "quasar";
+import {useQuasar, getCssVar, setCssVar, Dialog, Notify, AppFullscreen} from "quasar";
 
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import { useRLGPagesStore } from '@/stores/RLG/page-store'
 import { useRLGSettingsStore } from '@/stores/RLG/settings-store'
 import { useStoreWorkoutStatistics } from '@/stores/workout/storeWorkoutStatistics'
@@ -1497,6 +1560,20 @@ import {useChatNotifications} from '@/composables/useChatNotifications'
 import {headerGradients, resolveHeaderGradient} from '@/data/headerGradients'
 import {headerModes} from '@/data/headerModes'
 
+// Zahlen-Picker-Design (CounterPopup) – Version 1 ist Default.
+const counterPopupVersions = [
+  {
+    id: 1,
+    label: 'Version 1',
+    caption: 'Klassisch: +/− und Schritte untereinander'
+  },
+  {
+    id: 2,
+    label: 'Version 2',
+    caption: 'Stepper-Reihe: −5 − + +5'
+  }
+]
+
 // region VARIABLES
 
 // frameworks
@@ -1506,6 +1583,7 @@ const $router = useRouter()
 // stores
 const storeConfig = useStoreConfig()
 const friendsStore = useFriendsStore()
+const layoutHeaderStore = useLayoutHeaderStore()
 useChatNotifications()
 // for backup
 const rlgPagesStore = useRLGPagesStore()
@@ -2189,6 +2267,15 @@ const selectedHeaderGradient = computed(
   () => resolveHeaderGradient(storeConfig.settings.headerGradient)
 )
 
+/*
+ * Direktzugriff im Settings-Menü (statt Select unter „Design"):
+ * Chevron koppelt an `headerMode` (ausklappen = normal, einklappen = auto),
+ * rechts daneben Website-Vollbild. Der Header-Zustand liegt im Store, damit
+ * Scroll-, Pan- und Reveal-Logik dieselbe Quelle nutzen.
+ */
+const headerVisible = computed(() => layoutHeaderStore.headerVisible)
+const isFullscreen = computed(() => AppFullscreen.isActive)
+
 // dialogs
 const adminClickCount = ref(0)
 const showAdminDialog = ref(false)
@@ -2219,6 +2306,71 @@ function openCharacterProfile() {
 function openFriends() {
   settingsMenuOpen.value = false
   friendsDialogOpen.value = true
+}
+
+/**
+ * Chevron in der Schnellzeile: Header aus-/einklappen.
+ *
+ * Das Ausblenden ist eine Handlung und gilt in beiden Modi (`normal`,
+ * `scroll`) – das Select bestimmt nur, ob Scrollen zusätzlich ausblendet.
+ * `hideHeader()`/`revealHeader()` sind dieselben Wege wie der Chevron im
+ * Header und „Header anzeigen" im 3-Dots-Menü.
+ *
+ * Das Settings-Menü bleibt dabei offen: Es hängt per Portal am `<body>`,
+ * wird also vom einklappenden Header weder abgeschnitten noch verschoben.
+ */
+function toggleHeaderVisibility() {
+  if (headerVisible.value) {
+    layoutHeaderStore.hideHeader()
+
+    return
+  }
+
+  layoutHeaderStore.revealHeader()
+}
+
+/**
+ * Website-Vollbild (Quasar AppFullscreen), bewusst nicht das
+ * Player-Vollbild aus `VideoPlayer.vue`.
+ *
+ * Beim Aktivieren geht der App-Header mit aus – sonst bliebe die App-Chrome
+ * im „Vollbild" stehen. Beim Deaktivieren (Button, ESC oder F11) kommt er
+ * über `fullscreenchange` zurück, nicht über den Button allein.
+ *
+ * `fullscreenHidHeader` merkt sich, dass der Header zu *diesem* Vollbild
+ * gehört: Ein Player-Vollbild löst dieselbe `fullscreenchange`-Logik aus
+ * und darf den Header nicht nachträglich einblenden.
+ */
+let fullscreenHidHeader = false
+
+async function toggleWebsiteFullscreen() {
+  if (AppFullscreen.isActive) {
+    await AppFullscreen.exit().catch(() => {})
+    return
+  }
+
+  // Menü schließen und Header sofort mitnehmen – synchron zum Browser-Wechsel.
+  settingsMenuOpen.value = false
+  layoutHeaderStore.hideHeaderInstantly()
+
+  try {
+    await AppFullscreen.request()
+  } catch {
+    // Browser hat die Anfrage abgelehnt (z. B. kein User-Gesture-Kontext).
+    layoutHeaderStore.revealHeader()
+    return
+  }
+
+  fullscreenHidHeader = true
+}
+
+function handleFullscreenChange() {
+  if (document.fullscreenElement || !fullscreenHidHeader) {
+    return
+  }
+
+  fullscreenHidHeader = false
+  layoutHeaderStore.revealHeader()
 }
 
 /**
@@ -3870,10 +4022,12 @@ onMounted(async () => {
 // PWA-Update: Ergebnis der manuellen Prüfung anzeigen.
 onMounted(() => {
   window.addEventListener(PWA_CHECK_RESULT_EVENT, handlePwaCheckResult)
+  document.addEventListener('fullscreenchange', handleFullscreenChange)
 })
 
 onUnmounted(() => {
   window.removeEventListener(PWA_CHECK_RESULT_EVENT, handlePwaCheckResult)
+  document.removeEventListener('fullscreenchange', handleFullscreenChange)
   document.removeEventListener('visibilitychange', handleUnreadVisibility)
   clearInterval(unreadTimer)
   unreadTimer = null
@@ -3885,10 +4039,10 @@ onUnmounted(() => {
 <style scoped>
 .layout-settings__header {
   padding-top: 8px;
-  padding-bottom: 4px;
+  padding-bottom: 8px;
 }
 
-/* Dünne Toolbar-Zeile über "Layout & Erscheinungsbild" */
+/* Dünne Toolbar-Zeile über „Design" */
 .layout-settings__topbar {
   display: flex;
   gap: 4px;
@@ -3910,6 +4064,23 @@ onUnmounted(() => {
 
 .layout-settings__topbar .layout-settings__profile-button .q-btn__content {
   flex-wrap: nowrap;
+}
+
+/*
+ * Zweite Zeile unter Profil/Freunde/Konto: zwei gleich breite Buttons,
+ * die sich in der Mitte treffen. Kein Außenabstand – die Trennlinien
+ * darüber/darunter übernehmen die Abgrenzung, die Zeilenhöhe bleibt
+ * die einer `dense`-Reihe.
+ */
+.layout-settings__quickbar {
+  display: flex;
+  align-items: stretch;
+}
+
+.layout-settings__quickbar-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 0;
 }
 
 /* Fußzeile im Settings-Menü: Update-Prüfung links, Version rechts */
@@ -4007,8 +4178,7 @@ onUnmounted(() => {
 
 .layout-settings__option {
   min-height: 28px;
-  padding-top: 0;
-  padding-bottom: 0;
+  padding: 4px 16px;
 }
 
 /* Farbchip für die Header-Verlauf-Presets (Select + Dropdown) */

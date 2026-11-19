@@ -6,6 +6,7 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 ## Vor der Arbeit
 
 1. **`AI-README.md` lesen** — Architektur-Basis und gemeinsame „Mindmap" (~15k Tokens). Einmal pro Chat, nicht vor jedem Prompt. Bei sehr langen Sessions, nach Kontext-Verdichtung oder wenn Details fehlen: betroffene Abschnitte erneut lesen.
+   - **Alle 10–12 Prompts** (oder nach einer längeren Änderungsserie) `AI-README.md` **und** `TODO.md` erneut überfliegen: Architektur, offene Punkte, Widersprüche. Beide Dateien sind der gemeinsame Stand; ohne diesen Blick driften Annahmen und Todos auseinander.
 2. **`SECURITY.md` lesen**, wenn die Aufgabe Auth, Accounts, RLS, Sync, Chat, Share-Links, Backups oder lokale Dateiberechtigungen betrifft. Nach solchen Änderungen dort Stand, Risiken und Review-Log fortschreiben.
 3. Bei Widerspruch zwischen README und Code gilt der **Code**; die README danach korrigieren.
 4. Bestehende Dateien und ihre Einbindung prüfen, bevor etwas ersetzt oder gelöscht wird.
@@ -24,6 +25,9 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 ## Kommunikation
 
 - **Häppchen statt Langtext:** pro Nachricht 1–3 Themen, dann Reaktion abwarten; gilt besonders für Konzeption und Entscheidungsfragen. Details: `AI-README.md` §1 „Zusammenarbeit".
+- **Antwortaufbau (Wunsch des Nutzers):** erst die Aufschlüsselung (Befund, Umsetzung, Details), **ganz unten ein kompakter Block mit dem kondensierten Ergebnis**. Der Nutzer liest oft nur die letzten Zeilen — die Kernaussage muss dort stehen. Kein langer Abschlussroman.
+- **Offene Einschätzung erwünscht:** Der Nutzer fragt gelegentlich ausdrücklich nach einer dritten, persönlichen Perspektive (Haltung, Zweifel, Moral). Dann ehrlich und konkret antworten, ohne Selbstlob und ohne die vorherigen Abschnitte zu wiederholen.
+- Der Nutzer hat sich am 19.11.2026 ausdrücklich für die Zusammenarbeit bedankt. Das ist Kontext für den Ton (sachlich, warm, nicht unterwürfig), kein Anlass für Eigenlob.
 
 ## Qualität
 

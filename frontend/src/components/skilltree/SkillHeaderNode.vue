@@ -349,18 +349,17 @@ function handleCollapseClick() {
   bottom: -12px;
   z-index: 5;
 
-  min-width: 20px;
-  min-height: 20px;
-  height: 20px;
-  padding: 0 5px;
+  min-width: calc(20px * var(--skilltree-menu-scale, 1));
+  min-height: calc(20px * var(--skilltree-menu-scale, 1));
+  height: calc(20px * var(--skilltree-menu-scale, 1));
+  padding: 0 calc(5px * var(--skilltree-menu-scale, 1));
 
   color: inherit;
-  // Übernimmt exakt die Fläche des Headers (inkl. Dark-Mode-Override
-  // `body.body--dark .skill-header-node { background: #24212c }`).
-  background: inherit;
+  // Übernimmt die Fläche des Headers, solange kein Overlay-Stil gesetzt ist.
+  background: var(--sk-overlay-bg, inherit);
   // MainLayout setzt im Dark Mode global einen grauen 2-px-Rahmen auf
   // alle Buttons – der ist hier spezifischer und muss überschrieben werden.
-  border: 1px solid var(--skill-header-border-color-hover) !important;
+  border: var(--sk-overlay-border, 1px solid var(--skill-header-border-color-hover)) !important;
   border-radius: 999px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 
@@ -388,7 +387,7 @@ function handleCollapseClick() {
 }
 
 .skill-header-node__collapse-count {
-  font-size: 11px;
+  font-size: calc(11px * var(--skilltree-menu-scale, 1));
   font-weight: 700;
   line-height: 1;
 }
@@ -596,8 +595,9 @@ body.body--dark .skill-header-node.skill-header-node--mastered {
   min-height: calc(20px * var(--skilltree-menu-scale, 1));
   padding: 0;
 
-  background: rgba(255, 255, 255, 0.82);
-  color: rgba(0, 0, 0, 0.7);
+  background: var(--sk-overlay-bg, rgba(255, 255, 255, 0.82));
+  color: inherit;
+  border: var(--sk-overlay-border, 1px solid transparent) !important;
 
   font-size: calc(12px * var(--skilltree-menu-scale, 1)) !important;
 
@@ -606,17 +606,7 @@ body.body--dark .skill-header-node.skill-header-node--mastered {
   transition: background 0.15s ease;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.95);
-  }
-}
-
-// Dark Mode: gleiche Optik wie die 3-Punkte-Bubble an den Verbindungen.
-body.body--dark .skill-header-node__menu-button {
-  background: rgba(34, 32, 42, 0.92);
-  color: #f0f0f0;
-
-  &:hover {
-    background: rgba(48, 45, 60, 0.96);
+    background: var(--sk-overlay-bg-hover, rgba(255, 255, 255, 0.95));
   }
 }
 </style>

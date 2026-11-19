@@ -11,6 +11,19 @@
 
         <MusicDisplaySettingsButton class="q-ml-xs"/>
 
+        <!-- Zur Music-Page (Cover-Ansicht) -->
+        <q-btn
+          dense
+          flat
+          round
+          icon="mdi-album"
+          to="/music"
+          class="q-ml-xs toolbar-btn"
+          aria-label="Zur Music-Page"
+        >
+          <q-tooltip>Zur Music-Page</q-tooltip>
+        </q-btn>
+
         <q-btn
           v-if="showExpand"
           dense
@@ -105,17 +118,50 @@
         </q-banner>
       </q-card-section>
 
-      <!-- TABS -->
-      <q-tabs
-        v-model="activeTab"
-        dense
-        no-caps
-        align="left"
-        class="text-primary"
-      >
-        <q-tab name="tracks" icon="mdi-music-note" label="Titel" />
-        <q-tab name="playlists" icon="mdi-playlist-music" label="Playlists" />
-      </q-tabs>
+      <!-- TABS + Playlist-Aktionen (rechts, auf Tab-Höhe) -->
+      <div class="music-library__tabbar">
+        <q-tabs
+          v-model="activeTab"
+          dense
+          no-caps
+          align="left"
+          class="text-primary music-library__tabs"
+        >
+          <q-tab name="tracks" icon="mdi-music-note" label="Titel" />
+          <q-tab name="playlists" icon="mdi-playlist-music" label="Playlists" />
+        </q-tabs>
+
+        <div
+          v-if="activeTab === 'playlists' && selectedPlaylist"
+          class="music-library__tabbar-actions row items-center q-gutter-xs"
+        >
+          <q-btn
+            color="primary"
+            round
+            size="md"
+            icon="mdi-play"
+            class="toolbar-btn"
+            :disable="!playableSelectedPlaylistTracks.length"
+            aria-label="Playlist abspielen"
+            @click="playSelectedPlaylist"
+          >
+            <q-tooltip>Playlist abspielen</q-tooltip>
+          </q-btn>
+
+          <q-btn
+            color="primary"
+            round
+            size="md"
+            icon="mdi-shuffle"
+            class="toolbar-btn"
+            :disable="!playableSelectedPlaylistTracks.length"
+            aria-label="Playlist zufällig abspielen"
+            @click="playSelectedPlaylistShuffled"
+          >
+            <q-tooltip>Zufällig abspielen</q-tooltip>
+          </q-btn>
+        </div>
+      </div>
 
       <q-separator />
 
@@ -509,14 +555,6 @@
                 · {{ selectedPlaylistTracks.length }} Titel
               </div>
             </div>
-
-            <q-btn
-              color="primary"
-              icon="mdi-play"
-              label="Play"
-              :disable="!playableSelectedPlaylistTracks.length"
-              @click="playSelectedPlaylist"
-            />
 
             <q-btn
               v-if="selectedPlaylist.type === 'manual'"
@@ -1270,6 +1308,32 @@ function playSelectedPlaylist() {
   playQueue(playable, 0, selectedPlaylist.value.name)
 }
 
+/**
+ * Wie `playSelectedPlaylist`, aber in zufälliger Reihenfolge (Fisher-Yates
+ * auf einer Kopie – die Playlist selbst bleibt unangetastet).
+ */
+function playSelectedPlaylistShuffled() {
+  if (!selectedPlaylist.value) {
+    return
+  }
+
+  const playable = [...playableSelectedPlaylistTracks.value]
+
+  if (!playable.length) {
+    return
+  }
+
+  for (let i = playable.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const current = playable[i]
+
+    playable[i] = playable[j]
+    playable[j] = current
+  }
+
+  playQueue(playable, 0, selectedPlaylist.value.name)
+}
+
 function playPlaylistTrack(track) {
   if (!selectedPlaylist.value || track.missing) {
     return
@@ -1334,6 +1398,23 @@ function removeSelectedPlaylistTrack(track) {
 .music-library__body {
   flex: 1 1 auto;
   min-height: 0;
+}
+
+/* Tabs links, Play/Shuffle rechts auf derselben Zeile */
+.music-library__tabbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.music-library__tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.music-library__tabbar-actions {
+  flex: none;
+  padding-right: 8px;
 }
 
 .music-library__tracks {

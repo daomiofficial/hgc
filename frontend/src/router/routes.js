@@ -13,9 +13,14 @@ const routes = [
       { path: 'rlg', component: () => import('@/pages/RLGPage.vue') },
       { path: 'statistics', alias: 'statistic', component: () => import('@/pages/StatisticsPage.vue') },
       { path: 'skill-tree',  alias: ['skill-trees', 'skilltree', 'skilltrees'], component: () => import('@/pages/SkillTreePage.vue') },
+      { path: 'skill-tree/manage', component: () => import('@/pages/SkillTreesPage.vue') },
       { path: 'skill-tree/focus', component: () => import('@/pages/SkillTreeFocusPage.vue') },
+      // Demo: Einzelansicht eines Skills (noch ohne Navigations-Eintrag;
+      // Einstieg nur über die Skilltree-Bibliothek).
+      { path: 'skills', component: () => import('@/pages/SkillsPage.vue') },
       { path: 'nutrition', component: () => import('@/pages/NutritionPage.vue') },
       { path: 'questlines', component: () => import('@/pages/QuestlinesPage.vue') },
+      { path: 'storyline', component: () => import('@/pages/StorylinePage.vue') },
       { path: 'profile', alias: 'character', component: () => import('@/pages/CharacterProfilePage.vue') },
       { path: 'world-peace-map', alias: 'wpm', component: () => import('@/pages/WorldPeaceMapPage.vue') },
       // MISC

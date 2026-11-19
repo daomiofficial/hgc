@@ -45,6 +45,12 @@ export const navigationToolLinks = [
     lang: getGlobalLanguage()
   },
   {
+    title: 'Storyline',
+    caption: 'Your narrative entry point!',
+    link: '/storyline',
+    lang: getGlobalLanguage()
+  },
+  {
     title: 'World Peace Map (Demo)',
     caption: 'The Road To World Peace!',
     link: '/world-peace-map',

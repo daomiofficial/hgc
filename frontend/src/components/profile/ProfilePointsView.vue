@@ -30,7 +30,7 @@
             />
 
             <span class="profile-points__short">
-              {{ slot.stat.short }}
+              {{ characterPointShort(slot.stat) }}
             </span>
           </div>
 
@@ -91,7 +91,7 @@
                 <q-item-section>
                   <q-item-label>{{ scope.opt.label }}</q-item-label>
                   <q-item-label caption>
-                    {{ scope.opt.short }}
+                    {{ characterPointShort(scope.opt) }}
                   </q-item-label>
                 </q-item-section>
               </q-item>
@@ -124,6 +124,7 @@ import {
   CHARACTER_POINT_BAR_MAX,
   CHARACTER_POINT_STATS,
   MAX_CHARACTER_POINT_SLOTS,
+  characterPointShort,
   resolveCharacterPointStat
 } from '@/data/profile/characterPoints'
 

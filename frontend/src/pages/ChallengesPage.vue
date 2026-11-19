@@ -19,10 +19,85 @@
         </template>
 
         <template #info>
-          <div class="text-body2 q-gutter-y-sm">
-            <p>{{ $t('ChallengesPage.subtitle') }}</p>
-            <p>{{ $t('ChallengesPage.intro') }}</p>
-            <p class="text-grey-7 q-mb-none">
+          <div class="challenges-info">
+            <p class="challenges-info__lead">
+              {{ $t('ChallengesPage.info.lead') }}
+            </p>
+
+            <section class="challenges-info__section">
+              <q-icon
+                name="mdi-format-list-numbered"
+                size="20px"
+                class="challenges-info__icon"
+              />
+
+              <div>
+                <div class="challenges-info__title">
+                  {{ $t('ChallengesPage.info.howTitle') }}
+                </div>
+
+                <ol class="challenges-info__steps">
+                  <li>{{ $t('ChallengesPage.info.step1') }}</li>
+                  <li>{{ $t('ChallengesPage.info.step2') }}</li>
+                  <li>{{ $t('ChallengesPage.info.step3') }}</li>
+                  <li>{{ $t('ChallengesPage.info.step4') }}</li>
+                </ol>
+              </div>
+            </section>
+
+            <section class="challenges-info__section">
+              <q-icon
+                name="mdi-sword-cross"
+                size="20px"
+                class="challenges-info__icon"
+              />
+
+              <div>
+                <div class="challenges-info__title">
+                  {{ $t('ChallengesPage.info.modesTitle') }}
+                </div>
+
+                <p class="challenges-info__line">
+                  {{ $t('ChallengesPage.info.versus') }}
+                </p>
+
+                <p class="challenges-info__line">
+                  {{ $t('ChallengesPage.info.coop') }}
+                </p>
+              </div>
+            </section>
+
+            <section class="challenges-info__section">
+              <q-icon
+                name="mdi-ruler"
+                size="20px"
+                class="challenges-info__icon"
+              />
+
+              <div>
+                <div class="challenges-info__title">
+                  {{ $t('ChallengesPage.info.typesTitle') }}
+                </div>
+
+                <p class="challenges-info__line">
+                  {{ $t('ChallengesPage.info.typeQuantity') }}
+                </p>
+
+                <p class="challenges-info__line">
+                  {{ $t('ChallengesPage.info.typeBest') }}
+                </p>
+
+                <p class="challenges-info__line">
+                  {{ $t('ChallengesPage.info.typeCheckin') }}
+                </p>
+              </div>
+            </section>
+
+            <p class="challenges-info__note text-caption text-grey-6">
+              {{ $t('ChallengesPage.info.rules') }}
+            </p>
+
+            <p class="challenges-info__note text-caption text-grey-6 q-mb-none">
               {{ $t('ChallengesPage.cloud.loginText') }}
             </p>
           </div>
@@ -63,42 +138,15 @@
             </div>
 
             <template v-else>
-              <!-- SECTION: Intro & Create -->
-              <div class="row items-center q-pa-md q-col-gutter-sm">
-                <div class="col-12 col-sm">
-                  <div class="text-subtitle1">
-                    {{ $t('ChallengesPage.subtitle') }}
-                  </div>
-
-                  <div class="text-caption text-grey-7 q-mt-xs">
-                    {{ $t('ChallengesPage.intro') }}
-                  </div>
-                </div>
-
-                <div class="col-12 col-sm-auto">
-                  <div class="row items-center q-gutter-sm">
-                    <q-btn
-                      class="toolbar-btn"
-                      color="primary"
-                      icon="add"
-                      :label="$t('ChallengesPage.newChallenge')"
-                      @click="openCreate"
-                    />
-
-                    <q-btn
-                      class="toolbar-btn"
-                      flat
-                      round
-                      dense
-                      icon="refresh"
-                      :loading="cloudStore.loading"
-                      :aria-label="$t('ChallengesPage.friends.reload')"
-                      @click="reload"
-                    >
-                      <q-tooltip>{{ $t('ChallengesPage.friends.reload') }}</q-tooltip>
-                    </q-btn>
-                  </div>
-                </div>
+              <!-- SECTION: Create (Info ausschließlich über den Info-Button im Header) -->
+              <div class="challenges-page__create row items-center justify-end q-pa-md">
+                <q-btn
+                  class="toolbar-btn"
+                  color="primary"
+                  icon="add"
+                  :label="$t('ChallengesPage.newChallenge')"
+                  @click="openCreate"
+                />
               </div>
 
               <q-separator/>
@@ -149,21 +197,38 @@
               <!-- Aktive Challenge-Liste -->
               <div
                 v-else-if="activeViews.length > 0"
-                class="q-pa-md q-gutter-y-md"
+                class="q-pa-md"
               >
-                <ChallengeCard
-                  v-for="challenge in activeViews"
-                  :key="challenge.id"
-                  :challenge="challenge"
-                  :avatars="avatarMap"
-                  @respond="respond"
-                  @add-entry="openEntry"
-                  @remove-entry="removeEntry"
-                  @check-in="checkIn"
-                  @finish="finish"
-                  @reopen="reopen"
-                  @delete="confirmDelete"
-                />
+                <div class="challenges-page__list-head row items-center justify-end q-mb-sm">
+                  <q-btn
+                    class="toolbar-btn"
+                    flat
+                    round
+                    dense
+                    icon="refresh"
+                    :loading="cloudStore.loading"
+                    :aria-label="$t('ChallengesPage.friends.reload')"
+                    @click="reload"
+                  >
+                    <q-tooltip>{{ $t('ChallengesPage.friends.reload') }}</q-tooltip>
+                  </q-btn>
+                </div>
+
+                <div class="q-gutter-y-md">
+                  <ChallengeCard
+                    v-for="challenge in activeViews"
+                    :key="challenge.id"
+                    :challenge="challenge"
+                    :avatars="avatarMap"
+                    @respond="respond"
+                    @add-entry="openEntry"
+                    @remove-entry="removeEntry"
+                    @check-in="checkIn"
+                    @finish="finish"
+                    @reopen="reopen"
+                    @delete="confirmDelete"
+                  />
+                </div>
               </div>
             </template>
           </template>
@@ -703,6 +768,51 @@ async function deleteConfirmed() {
 .challenges-stack {
   display: flex;
   flex-direction: column;
+}
+
+/* Info-Dialog (WrapperHeader-#info): kurze Funktionsbeschreibung + Anwendung */
+.challenges-info {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.challenges-info__lead {
+  margin: 0;
+}
+
+.challenges-info__section {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.challenges-info__icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--q-primary);
+}
+
+.challenges-info__title {
+  margin-bottom: 2px;
+  font-weight: 600;
+}
+
+.challenges-info__steps {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.challenges-info__steps li + li {
+  margin-top: 2px;
+}
+
+.challenges-info__line {
+  margin: 2px 0 0;
+}
+
+.challenges-info__note {
+  margin-top: 2px;
 }
 
 @media (max-width: 799px) {

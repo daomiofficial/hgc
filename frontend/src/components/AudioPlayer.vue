@@ -2,14 +2,21 @@
   <!-- Audio Player Container -->
   <div
     class="audio-player-overlay"
-    :class="{ 'audio-player-overlay--compact': $q.platform.is.android || $q.screen.lt.sm }"
+    :class="[
+      {
+        'audio-player-overlay--compact': !isInline && ($q.platform.is.android || $q.screen.lt.sm),
+        'audio-player-overlay--inline': isInline,
+        'audio-player-overlay--docked': docked && !isInline
+      },
+      edgeClass
+    ]"
   >
     <transition name="audio-player-fade" appear>
       <q-card
         v-if="showPlayer"
         flat
         class="wrapper"
-        style="max-width: 900px; margin: auto"
+        :style="isInline || docked ? undefined : 'max-width: 900px; margin: auto'"
       >
         <q-card-section class="row items-center q-pa-none container">
           <!-- Previous -->
@@ -18,7 +25,7 @@
             round
             flat
             :ripple="false"
-            class="q-ml-xs btn--no-hover"
+            class="q-ml-xs btn--no-hover toolbar-btn"
             color="primary"
             icon="mdi-skip-previous"
             :disable="!hasPrevious"
@@ -33,7 +40,7 @@
             round
             flat
             :ripple="false"
-            class="q-ml-xs btn--no-hover"
+            class="q-ml-xs btn--no-hover toolbar-btn"
             color="primary"
             :icon="isPlaying ? 'mdi-pause' : 'mdi-play'"
             :disable="!hasTrack"
@@ -48,7 +55,7 @@
             round
             flat
             :ripple="false"
-            class="q-ml-xs btn--no-hover"
+            class="q-ml-xs btn--no-hover toolbar-btn"
             color="primary"
             icon="mdi-skip-next"
             :disable="!hasNext"
@@ -94,7 +101,7 @@
             round
             flat
             :ripple="false"
-            class="q-ml-sm btn--no-hover"
+            class="q-ml-sm btn--no-hover toolbar-btn"
             color="primary"
             :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
             @click="onVolumeButton"
@@ -127,19 +134,19 @@
             <q-tooltip>{{ error }}</q-tooltip>
           </q-icon>
 
-          <!-- Music page / minimize -->
+          <!-- Music page / minimize (in der Inline-Karte: zurück zur letzten Seite) -->
           <q-btn
             dense
             round
             flat
             :ripple="false"
-            class="q-ml-sm btn--no-hover"
+            class="q-ml-sm btn--no-hover toolbar-btn"
             color="primary"
             :icon="onMusicPage ? 'mdi-chevron-down' : 'mdi-arrow-expand'"
             @click="toggleMusicPage"
           >
             <q-tooltip>
-              {{ onMusicPage ? 'Player minimieren' : 'Music-Page öffnen' }}
+              {{ musicViewTooltip }}
             </q-tooltip>
           </q-btn>
 
@@ -149,7 +156,7 @@
             round
             flat
             :ripple="false"
-            class="q-ml-sm btn--no-hover"
+            class="q-ml-sm btn--no-hover toolbar-btn"
             color="primary"
             icon="mdi-playlist-music"
           >
@@ -284,7 +291,7 @@
             round
             flat
             :ripple="false"
-            class="q-ml-xs q-mr-xs btn--no-hover"
+            class="q-ml-xs q-mr-xs btn--no-hover toolbar-btn"
             color="primary"
             icon="mdi-cog-outline"
           >
@@ -305,6 +312,7 @@
                     round
                     flat
                     icon="mdi-folder-open"
+                    class="toolbar-btn"
                     :disable="!supportsFileSystemAccess"
                     @click="onFolderButton"
                   >
@@ -316,6 +324,7 @@
                     round
                     flat
                     icon="mdi-sync"
+                    class="toolbar-btn"
                     :loading="musicStore.isScanning"
                     :disable="!musicStore.directoryPermissionGranted || musicStore.isScanning"
                     @click="onSyncButton"
@@ -346,10 +355,43 @@
                       dense
                       color="black"
                       label="Verbinden"
+                      class="toolbar-btn"
                       @click="onReconnectButton"
                     />
                   </template>
                 </q-banner>
+
+                <!-- Rand-Design (nur Overlay-Leiste) -->
+                <template v-if="!isInline">
+                  <q-separator class="q-my-sm" />
+
+                  <q-item-label header>
+                    Rand-Design
+                  </q-item-label>
+
+                  <q-item
+                    v-for="option in edgeOptions"
+                    :key="option.value"
+                    clickable
+                    v-close-popup
+                    :active="edge === option.value"
+                    active-class="audio-player__edge-active"
+                    @click="configStore.settings.audioPlayerEdge = option.value"
+                  >
+                    <q-item-section avatar>
+                      <q-icon :name="option.icon"/>
+                    </q-item-section>
+
+                    <q-item-section>
+                      <q-item-label>{{ option.label }}</q-item-label>
+                      <q-item-label caption>{{ option.caption }}</q-item-label>
+                    </q-item-section>
+
+                    <q-item-section v-if="edge === option.value" side>
+                      <q-icon name="mdi-check"/>
+                    </q-item-section>
+                  </q-item>
+                </template>
 
                 <q-separator class="q-my-sm" />
 
@@ -373,12 +415,28 @@
             round
             flat
             :ripple="false"
-            class="q-ml-xs q-mr-xs btn--no-hover"
+            class="q-ml-xs q-mr-xs btn--no-hover toolbar-btn audio-player__close-btn"
             color="primary"
             icon="mdi-close"
             @click="closePlayer"
           >
             <q-tooltip>Player schließen</q-tooltip>
+          </q-btn>
+
+          <!-- Ansicht wechseln: mittig ↔ am rechten Rand (nur Overlay) -->
+          <q-btn
+            v-if="!isInline"
+            dense
+            round
+            flat
+            :ripple="false"
+            class="q-ml-xs q-mr-xs btn--no-hover toolbar-btn audio-player__dock-btn"
+            color="primary"
+            :icon="docked ? 'mdi-chevron-left' : 'mdi-chevron-right'"
+            :aria-label="docked ? 'Player einblenden' : 'Player an den Rand schieben'"
+            @click="docked = !docked"
+          >
+            <q-tooltip>{{ docked ? 'Player einblenden' : 'An den Rand schieben' }}</q-tooltip>
           </q-btn>
         </q-card-section>
       </q-card>
@@ -394,14 +452,33 @@ import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useMusicFolderActions} from '@/composables/useMusicFolderActions'
 import {useMusicSeek} from '@/composables/useMusicSeek'
+import {useStoreConfig} from '@/stores/storeConfig'
 import {
   MUSIC_PAGE_PATH,
+  MUSIC_LIBRARY_PATH,
   useMusicNavigation
 } from '@/composables/useMusicNavigation'
 
 const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
+
+/*
+ * Zwei Darstellungen aus einer Komponente:
+ *   'overlay' (Default) = fixierte Leiste unten, teleportiert von MusicPlayer
+ *   'inline'            = Karte im Seitenfluss (Music-Page, dritte Card)
+ * Beide teilen denselben Player-Zustand (Composables sind Singletons).
+ */
+const props = defineProps({
+  variant: {
+    type: String,
+    default: 'overlay',
+    validator: value => ['overlay', 'inline'].includes(value)
+  }
+})
+
+const isInline = computed(() => props.variant === 'inline')
+
 const {trackTitle, trackMetaLine, trackThirdLine} = useMusicDisplay()
 
 const {
@@ -442,6 +519,60 @@ const {
 } = useMusicFolderActions()
 
 const playlistSearch = ref('')
+
+/*
+ * Zweite Ansicht der Overlay-Leiste: mittig (Default) oder am rechten Rand.
+ * `docked` ist reine UI-Ansicht und wird nicht persistiert.
+ */
+const docked = ref(false)
+
+/*
+ * Rand-Design der Overlay-Leiste (gerätespezifisch in `hgc-config`).
+ * Betrifft nur das Overlay, nicht die Inline-Karte auf `/music`.
+ */
+const configStore = useStoreConfig()
+
+const edge = computed(
+  () => configStore.settings.audioPlayerEdge ?? 'fade'
+)
+
+const edgeClass = computed(
+  () => isInline.value ? null : `audio-player-overlay--edge-${edge.value}`
+)
+
+const edgeOptions = [
+  {
+    value: 'fade',
+    label: 'Verlauf',
+    caption: 'Bloom, Blur, weicher Rand',
+    icon: 'mdi-blur'
+  },
+  {
+    value: 'soft',
+    label: 'Weich',
+    caption: 'Leichter Transparenz-Verlauf',
+    icon: 'mdi-blur-radial'
+  },
+  {
+    value: 'classic',
+    label: 'Klassisch',
+    caption: 'Runde Kante, keine Maske',
+    icon: 'mdi-square-rounded-outline'
+  },
+  {
+    value: 'hard',
+    label: 'Harte Kante',
+    caption: 'Eckig, kein Verlauf',
+    icon: 'mdi-square-outline'
+  }
+]
+
+// Wird der Player geschlossen, ist die nächste Öffnung wieder mittig.
+watch(isPlayerVisible, visible => {
+  if (!visible) {
+    docked.value = false
+  }
+})
 
 const playlistMatches = computed(() => {
   const query = playlistSearch.value.trim().toLowerCase()
@@ -495,10 +626,24 @@ const needsReconnect = computed(
 
 const onMusicPage = computed(() => route.path === MUSIC_PAGE_PATH)
 
-// Auf der Music-Page ist die Overlay-Leiste der Player – dort immer zeigen.
-const showPlayer = computed(
-  () => isPlayerVisible.value || onMusicPage.value
-)
+// Button-Ziel hängt am Zustand: ohne Titel erst in die Bibliothek.
+const musicViewTooltip = computed(() => {
+  if (onMusicPage.value) {
+    return 'Player minimieren'
+  }
+
+  return hasTrack.value ? 'Music-Page öffnen' : 'Musikbibliothek öffnen'
+})
+
+// Auf der Music-Page übernimmt die Inline-Karte den Player; die Overlay-
+// Leiste bleibt dort ausgeblendet (sonst zwei identische Player).
+const showPlayer = computed(() => {
+  if (isInline.value) {
+    return true
+  }
+
+  return isPlayerVisible.value && !onMusicPage.value
+})
 
 /*
  * Letzte Nicht-Music-Seite merken. Beim Verlassen der Music-Page die
@@ -545,6 +690,12 @@ function onReconnectButton() {
   reconnect()
 }
 
+/**
+ * „Music-Ansicht öffnen" vom Overlay aus:
+ * - ohne laufenden Titel → Musikbibliothek (erst auswählen)
+ * - mit Titel → Bühne `/music`
+ * Auf `/music` selbst führt derselbe Button zurück zur letzten Seite.
+ */
 function toggleMusicPage() {
   if (onMusicPage.value) {
     openPlayer()
@@ -552,7 +703,7 @@ function toggleMusicPage() {
     return
   }
 
-  router.push(MUSIC_PAGE_PATH)
+  router.push(hasTrack.value ? MUSIC_PAGE_PATH : MUSIC_LIBRARY_PATH)
 }
 
 onMounted(async () => {
@@ -569,6 +720,13 @@ onMounted(async () => {
   bottom: 0;
   left: 0;
   z-index: 3500;
+
+  /*
+   * `container-type` macht die Leiste zum Größen-Container: `cqw` misst dann
+   * die Inhaltsbreite (ohne Scrollbar). Damit landet die angedockte Karte
+   * exakt am Rand, nicht ein paar Pixel daneben wie mit `50vw`.
+   */
+  container-type: inline-size;
 
   display: flex;
   justify-content: center;
@@ -621,6 +779,121 @@ body.video-fullscreen .audio-player-overlay {
 
 .audio-player-overlay .wrapper {
   pointer-events: auto;
+  min-width: 0;
+  overflow: hidden;
+
+  /* Gleiche Optik wie die Music-Panels: halbtransparente Primär-Tönung
+     statt der schwarzen Standard-Karte. */
+  background: color-mix(in srgb, var(--q-primary) 6%, transparent);
+
+  transition:
+    max-width 0.42s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.42s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/*
+ * Rand-Designs (nur Overlay, `hgc-config.audioPlayerEdge`):
+ *   fade    Bloom + Blur + weicher Verlauf (Default)
+ *   soft    leichter Verlauf, etwas Blur
+ *   classic alte Optik: runde Kante, keine Maske
+ *   hard    keine Rundung, kein Verlauf, harte Kante
+ */
+.audio-player-overlay--edge-fade .wrapper {
+  background: color-mix(in srgb, var(--q-primary) 9%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  filter: drop-shadow(
+    0 0 18px color-mix(in srgb, var(--q-primary) 32%, transparent)
+  );
+  mask-image: radial-gradient(120% 160% at 50% 50%, #000 55%, transparent 100%);
+  -webkit-mask-image: radial-gradient(120% 160% at 50% 50%, #000 55%, transparent 100%);
+}
+
+.audio-player-overlay--edge-soft .wrapper {
+  background: color-mix(in srgb, var(--q-primary) 6%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  mask-image: radial-gradient(140% 200% at 50% 50%, #000 78%, transparent 100%);
+  -webkit-mask-image: radial-gradient(140% 200% at 50% 50%, #000 78%, transparent 100%);
+}
+
+.audio-player-overlay--edge-classic .wrapper {
+  background: color-mix(in srgb, var(--q-primary) 6%, transparent);
+}
+
+.audio-player-overlay--edge-hard .wrapper {
+  background: color-mix(in srgb, var(--q-primary) 6%, transparent);
+  border-radius: 0;
+}
+
+.audio-player__edge-active {
+  background: color-mix(in srgb, var(--q-primary) 12%, transparent);
+}
+
+/*
+ * Zweite Ansicht: Die Leiste fährt an den rechten Rand (gleicher Abstand wie
+ * unten) und schrumpft; alles außer X und Chevron läuft in `overflow: hidden`
+ * hinein. `translateX` richtet die rechte Kante exakt am Rand aus, ohne dass
+ * die Zentrierung des Flex-Containers springt.
+ */
+.audio-player-overlay--docked .wrapper {
+  max-width: 108px;
+  transform: translateX(calc(50cqw - 50%));
+
+  /* Weicher Rand: das Pill läuft links in die Seite aus. */
+  mask-image: linear-gradient(to right, transparent 0, #000 22px);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22px);
+}
+
+.audio-player-overlay--docked .container {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+
+.audio-player-overlay--docked .container > * {
+  flex-shrink: 0;
+  transition: opacity 0.22s ease;
+}
+
+/* Nur X und der Ansichts-Chevron bleiben stehen. */
+.audio-player-overlay--docked
+  .container
+  > *:not(.audio-player__dock-btn):not(.audio-player__close-btn) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Im Mini-Zustand: Chevron links, X rechts. */
+.audio-player-overlay--docked .audio-player__dock-btn {
+  order: 1;
+}
+
+.audio-player-overlay--docked .audio-player__close-btn {
+  order: 2;
+}
+
+/*
+ * Inline-Variante: Karte im Seitenfluss (Music-Page). Gleiche Optik wie die
+ * beiden `.music-panel`-Karten, ~120 px hoch; kein Fixed, kein Z-Index.
+ */
+.audio-player-overlay--inline {
+  position: static;
+  z-index: auto;
+  padding: 0;
+  pointer-events: auto;
+}
+
+.audio-player-overlay--inline .wrapper {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  border-radius: 18px;
+}
+
+.audio-player-overlay--inline .container {
+  /* q-pa-none setzt 0 !important – hier bewusst zurückholen. */
+  min-height: 112px;
+  padding: 14px 12px !important;
 }
 
 .audio-player-fade-enter-active,

@@ -1,7 +1,7 @@
 <template>
   <q-header
     :elevated="!$q.dark.isActive"
-    :class="{ 'layout-header--hidden': !headerVisible }"
+    :class="{ 'layout-header--hidden': !headerVisible, 'layout-header--instant': instant }"
     :style="{ background: headerBackground }"
     @mouseenter="layoutHeaderStore.setHeaderHovered(true)"
     @mouseleave="layoutHeaderStore.setHeaderHovered(false)"
@@ -26,35 +26,84 @@
 
       <q-space />
 
-      <!-- right -->
-      <!-- HEADER AUSBLENDEN (nur wenn ein Ausblend-Modus aktiv ist).
-           Bewusst links vom Musik-Button: ganz rechts liegt der Settings-Button. -->
-      <q-btn
-        v-if="headerMode !== 'normal'"
-        flat
-        round
-        dense
-        icon="mdi-chevron-up"
-        :size="$q.screen.lt.xs ? 'sm' : 'md'"
-        class="layout-header-hide-btn"
-        aria-label="Header ausblenden"
-        @click="layoutHeaderStore.hideHeader()"
-      >
-        <q-tooltip>Header ausblenden</q-tooltip>
-      </q-btn>
+      <!-- right: alle Buttons in einem Cluster mit identischem Abstand -->
+      <div class="layout-header__actions row items-center no-wrap">
+        <OfflineFilesButton />
 
-      <OfflineFilesButton />
+        <MusicPlayerButton v-if="!isMusicPage" />
 
-      <MusicPlayerButton v-if="!isMusicPage" />
+        <MusicPlayer />
 
-      <MusicPlayer />
+        <!-- Dark-Mode-Toggle: auf dem Desktop hier, auf dem Handy in den
+             Einstellungen (der Header ist dort zu schmal für das breite Element). -->
+        <ToggleDarkMode
+          v-if="!$q.screen.lt.sm"
+          class="layout-header__dark-toggle q-px-sm"
+        />
 
-      <!-- Dark-Mode-Toggle: auf dem Desktop hier, auf dem Handy in den
-           Einstellungen (der Header ist dort zu schmal für das breite Element). -->
-      <ToggleDarkMode v-if="!$q.screen.lt.sm" />
+        <!-- SETTINGS (einen Platz links vom Rand) -->
+        <LayoutSettings />
 
-      <!-- SETTINGS (bleibt ganz rechts außen) -->
-      <LayoutSettings />
+        <!-- ANSICHT & LAYOUT: ersetzt Chevron + Vollbild als Direkt-Buttons.
+             Icon wie der Cover-Format-Button auf /music. -->
+        <q-btn
+          flat
+          round
+          dense
+          icon="mdi-aspect-ratio"
+          :size="$q.screen.lt.xs ? 'sm' : 'md'"
+          class="layout-header-view-btn toolbar-btn"
+          aria-label="Ansicht und Layout"
+        >
+          <q-tooltip>Ansicht &amp; Layout</q-tooltip>
+
+          <q-menu
+            anchor="bottom right"
+            self="top right"
+          >
+            <q-list dense style="min-width: 260px">
+              <q-item
+                clickable
+                v-close-popup
+                @click="layoutHeaderStore.hideHeader()"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="mdi-chevron-up"
+                    size="18px"
+                  />
+                </q-item-section>
+
+                <q-item-section>Header ausblenden</q-item-section>
+              </q-item>
+
+              <q-item
+                v-if="AppFullscreen.isCapable"
+                clickable
+                v-close-popup
+                @click="toggleWebsiteFullscreen"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    :name="isFullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+                    size="18px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  {{ isFullscreen ? 'Vollbild beenden' : 'Vollbild' }}
+                </q-item-section>
+              </q-item>
+
+              <q-separator/>
+
+              <div class="q-px-md q-py-sm">
+                <ToolSwitcherSelect class="full-width"/>
+              </div>
+            </q-list>
+          </q-menu>
+        </q-btn>
+      </div>
     </q-toolbar>
   </q-header>
 </template>
@@ -63,18 +112,20 @@
 // region IMPORTS
 import {computed, onMounted, onUnmounted, watch} from 'vue'
 import {storeToRefs} from 'pinia'
-import {useQuasar} from "quasar";
+import {AppFullscreen, useQuasar} from "quasar";
 import {useRoute} from 'vue-router'
 
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {resolveHeaderGradient} from '@/data/headerGradients'
 import {MUSIC_PAGE_PATH} from '@/composables/useMusicNavigation'
+import {toggleWebsiteFullscreen} from '@/composables/useWebsiteFullscreen'
 
 import ButtonLayoutMenu from '@/components/button/ButtonLayoutMenu.vue'
 import ButtonHome from '@/components/button/ButtonHome.vue'
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import LayoutToolbar from '@/components/layout/LayoutToolbar.vue'
+import ToolSwitcherSelect from '@/components/layout/ToolSwitcherSelect.vue'
 import LayoutSettings from "@/components/layout/LayoutSettings.vue";
 import OfflineFilesButton from "@/components/localFiles/OfflineFilesButton.vue";
 import MusicPlayerButton from "@/components/button/MusicPlayerButton.vue";
@@ -92,7 +143,7 @@ const isMusicPage = computed(() => route.path === MUSIC_PAGE_PATH)
 // stores
 const storeConfig = useStoreConfig()
 const layoutHeaderStore = useLayoutHeaderStore()
-const {headerVisible} = storeToRefs(layoutHeaderStore)
+const {headerVisible, instant} = storeToRefs(layoutHeaderStore)
 
 /*
  * Header-Hintergrund aus dem gewählten Preset (data/headerGradients.js).
@@ -103,8 +154,11 @@ const headerBackground = computed(
   () => resolveHeaderGradient(storeConfig.settings.headerGradient).css
 )
 
-// Header-Verhalten: 'normal' | 'scroll' | 'auto' (data/headerModes.js)
+// Header-Verhalten: 'normal' | 'scroll' (data/headerModes.js)
 const headerMode = computed(() => storeConfig.settings.headerMode ?? 'normal')
+
+// Website-Vollbild (nicht das Player-Vollbild)
+const isFullscreen = computed(() => AppFullscreen.isActive)
 
 // Scroll-/Gesten-Logik gibt es nur im Modus 'scroll'.
 const scrollMode = computed(() => headerMode.value === 'scroll')
@@ -276,7 +330,7 @@ function handleScroll() {
   // Nur nach unten. Nach oben scrollen ist die Reveal-Richtung und darf
   // den Header nicht wieder wegräumen.
   if (scrollingDown) {
-    layoutHeaderStore.hideHeader()
+    layoutHeaderStore.hideHeaderOnScroll()
   }
 
   if (headerVisible.value) {
@@ -313,7 +367,7 @@ function handleWheel(event) {
   // Header sichtbar: runterscrollen räumt ihn weg.
   if (headerVisible.value) {
     if (deltaY > 0) {
-      layoutHeaderStore.hideHeader()
+      layoutHeaderStore.hideHeaderOnScroll()
     }
 
     return
@@ -436,21 +490,22 @@ function endEdgePull() {
 }
 
 /*
- * Abstand zum Musik-Button.
- *
- * Die Buttons im rechten Cluster liegen ohne eigenen Margin direkt
- * nebeneinander. Einzige Ausnahme ist der Dark-Mode-Toggle: sein
- * `.q-toggle__inner` hat `padding: .325em .3em` bei `font-size: 40px`
- * (size="md") – also 12px sichtbarer Leerraum links und rechts.
- *
- * Damit der Chevron denselben Rhythmus hat, bekommt er genau diesen Wert.
- * Unter 1024px ist der Toggle ausgeblendet (er wandert in die Settings),
- * dort liegen alle Buttons wieder direkt aneinander – also 0.
+ * Rechter Header-Cluster: gleicher Abstand zwischen allen Buttons.
+ * (Die frühere Einzelregel für den Chevron entfällt – die Position ergibt
+ * sich jetzt aus der Reihenfolge im Cluster.)
  */
-@media only screen and (min-width: 1024px) {
-  .layout-header-hide-btn {
-    margin-right: 12px;
-  }
+.layout-header__actions {
+  gap: 4px;
+}
+
+/*
+ * Der Dark-Mode-Toggle bringt links/rechts je 12 px Innenabstand mit
+ * (`.q-toggle__inner`); negativ ausgeglichen, damit der sichtbare Abstand
+ * dem Gap der Buttons entspricht.
+ */
+.layout-header__dark-toggle {
+  margin-left: -12px;
+  margin-right: -12px;
 }
 
 .layout-header-toolbar > :deep(.layout-toolbar-scroll) {
@@ -468,5 +523,10 @@ function endEdgePull() {
 .layout-header--hidden {
   max-height: 0 !important;
   transform: translateY(-100%);
+}
+
+/* Vollbild: Header ohne Nachlauf-Animation wegschalten. */
+.layout-header--instant {
+  transition: none !important;
 }
 </style>

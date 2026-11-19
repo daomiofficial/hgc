@@ -235,7 +235,7 @@
             />
 
             <span class="character-point__short">
-              {{ stat.short }}
+              {{ characterPointShort(stat) }}
             </span>
           </div>
 
@@ -281,7 +281,8 @@ import CharacterHistoryPanel from '@/components/statistics/CharacterHistoryPanel
 import {useCharacterStats} from '@/composables/useCharacterStats'
 import {
   CHARACTER_POINT_BAR_MAX,
-  CHARACTER_POINT_STATS
+  CHARACTER_POINT_STATS,
+  characterPointShort
 } from '@/data/profile/characterPoints'
 import {resolveHeaderGradient} from '@/data/headerGradients'
 import {useStoreConfig} from '@/stores/storeConfig'

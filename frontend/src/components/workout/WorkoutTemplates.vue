@@ -9,46 +9,49 @@
 -->
 
 <template>
-  <q-card-section class="q-pb-none">
-    <!-- HEADER -->
-    <div class="row items-center no-wrap">
-      <!-- BUTTON: EIN-/AUSKLAPPEN -->
+  <q-card-section :class="{ 'q-py-none': !expanded }">
+    <!-- HEADER: Chevron + Titel als ein Button (volle Breite bis zu den Aktionen) -->
+    <div
+      class="row items-center no-wrap template-head-row"
+      :class="{ 'template-head-row--collapsed': !expanded }"
+    >
       <q-btn
         flat
-        round
-        class="toolbar-btn template-expand-btn"
-        :icon="expanded ? 'mdi-chevron-down' : 'mdi-chevron-right'"
+        no-caps
+        class="toolbar-btn template-head-toggle"
         :aria-expanded="expanded"
         :aria-label="expanded ? 'Templates einklappen' : 'Templates ausklappen'"
         @click="expanded = !expanded"
       >
+        <q-icon
+          :name="expanded ? 'mdi-chevron-down' : 'mdi-chevron-right'"
+          size="24px"
+        />
+
+        <span class="q-ml-xs">
+          {{ !expanded && activeTemplate ? 'Template:' : 'Templates:' }}
+        </span>
+
+        <span
+          v-if="!expanded && activeTemplate"
+          class="template-active-name q-ml-xs"
+        >
+          {{ activeTemplate.name }}
+        </span>
+
         <q-tooltip :delay="300">
           {{ expanded ? 'Templates einklappen' : 'Templates ausklappen' }}
         </q-tooltip>
       </q-btn>
 
-      <span>
-        {{ !expanded && activeTemplate ? 'Template:' : 'Templates:' }}
-      </span>
-
-      <span
-        v-if="!expanded && activeTemplate"
-        class="template-active-name q-ml-xs"
-      >
-        {{ activeTemplate.name }}
-      </span>
-
-      <q-space/>
-
       <template v-if="expanded">
         <!-- BUTTON: VIEW/EDIT MODE -->
         <q-btn
           flat
-          round
           class="toolbar-btn template-head-btn"
           :icon="editMode ? 'mdi-eye-outline' : 'mdi-pencil-outline'"
           :aria-label="editMode ? 'Zur Ansicht wechseln' : 'Templates bearbeiten'"
-          @click="editMode = !editMode"
+          @click.stop="editMode = !editMode"
         >
           <q-tooltip :delay="300">
             {{ editMode ? 'Done' : 'Edit templates' }}
@@ -58,11 +61,10 @@
         <!-- BUTTON: TEMPLATE SETTINGS -->
         <q-btn
           flat
-          round
           class="toolbar-btn template-head-btn"
           icon="settings"
           aria-label="Manage templates"
-          @click="settingsDialogVisible = true"
+          @click.stop="settingsDialogVisible = true"
         >
           <q-tooltip :delay="300">
             Manage templates
@@ -515,23 +517,52 @@ function confirmDelete(template) {
 
 .template-action-btn {
   width: 30px;
+  min-width: 30px;
   height: 30px;
   min-height: 30px;
   padding: 0;
   border: 0 !important;
   box-shadow: none !important;
+  border-radius: 50%;
 }
 
-.template-expand-btn {
-  flex: 0 0 auto;
+// Header-Toggle: Chevron + Titel in einem Button, volle Breite.
+.template-head-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
 
-  width: 36px;
   height: 36px;
-  min-width: 36px;
   min-height: 36px;
-  padding: 0;
+  padding: 0 8px;
 
-  margin-right: 2px;
+  border-radius: 6px;
+}
+
+.template-head-toggle :deep(.q-btn__content) {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 2px;
+
+  min-width: 0;
+}
+
+.template-head-toggle:hover {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+// Zugeklappt: Button füllt die Section randlos, ohne Radius.
+.template-head-row--collapsed {
+  margin-left: -16px;
+  margin-right: -16px;
+}
+
+.template-head-row--collapsed .template-head-toggle {
+  height: 40px;
+  min-height: 40px;
+  padding-left: 16px;
+  padding-right: 16px;
+
+  border-radius: 0;
 }
 
 // Header-Buttons im ausgeklappten Zustand: gleiche Höhe wie der Chevron,
@@ -542,6 +573,9 @@ function confirmDelete(template) {
   height: 36px !important;
   min-height: 36px !important;
   padding: 0 !important;
+
+  border: 0 !important;
+  border-radius: 6px !important;
 }
 
 .template-active-name {

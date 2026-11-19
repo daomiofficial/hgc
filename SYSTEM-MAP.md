@@ -15,14 +15,163 @@
 > Stats-Anzeige oder FSA-Pfaden **im selben Schritt** hier nachziehen.
 > Bei Widerspruch gilt der Code; danach diese Datei korrigieren.
 >
-> **Stand:** 17.11.2026 · Diagramme in Mermaid (rendert auf GitHub; in VS Code
+> **Stand:** 18.11.2026 · Diagramme in Mermaid (rendert auf GitHub; in VS Code
 > ggf. Erweiterung). Keine Code-Dumps, nur Flüsse und Feldnamen.
+> §0 beschreibt die drei Auslieferungsebenen (PWA/APK/Desktop) und welche
+> Handler je Ebene ersetzt werden müssen.
+
+## Raw Architecture (Einstieg)
+
+> Nur Begriffe und Ort — Details in den Folgeabschnitten.
+
+**Shell / Wrapper**
+- `MainLayout` → `frontend/src/layouts/MainLayout.vue` (Header · Page-Container · Hintergrund · Reward-Layer)
+- `WrapperCard` → `frontend/src/components/wrapper/WrapperCard.vue` (`narrow` = 800 px · `full` · `margin` · `appearance` · `no-header`)
+- `WrapperHeader` → `components/wrapper/WrapperHeader.vue`; Blöcke: `WrapperTextBlock`, `WrapperInfoText`, `WrapperInlineHeader`, `WrapperHeaderImage` → `components/wrapper/`
+- Seiten-Rhythmus: `1× MainLayout (header (inkl. toolbar), left drawer)` → `1× pro Ansicht · insgesamt X q-page (quasar default page wrapper)` → `1–3× (technisch unbegrenzt) WrapperCard (card element, with margin and padding)` → `0–1× · meist 1 WrapperHeader (element inside Wrapper Card, the "title" section)` → Inhalt
+
+**Header / Chrome**
+- Header = Layout-Chrome, nicht Page-Inhalt → `components/layout/LayoutHeader.vue`
+- Modi `normal | scroll | auto` → `stores/layoutHeaderStore.js` · `data/headerModes.js`
+- Ausblenden/Reveal → `layoutHeaderStore` (`hideHeader`, `revealHeader`)
+- Fullscreen = Geräte-/Chrome-Funktion, koppelt den Header → `composables/useWebsiteFullscreen.js`; Einstieg im „Ansicht & Layout“-Menü (`LayoutHeader.vue`) zusammen mit Header aus-/einblenden und Seitenwechsel.
+- `no-header` = Wrapper-Prop → `WrapperCard no-header` → provide/inject an `WrapperHeader`
+
+**Dialoge (Overlays)**
+- `ConfirmDialog` → `components/dialog/ConfirmDialog.vue`
+- `ButtonInfoDialog` → `components/button/ButtonInfoDialog.vue`
+- `ShareDialog` → `components/share/ShareDialog.vue`
+- `InputDialog` → `components/general/InputDialog.vue`
+- Skilltree-Verwaltung → `components/skilltree/SkillTreeManager.vue`; Export/Delete → `components/skilltree/SkillTree.vue`
+
+**Main Pages (Einstieg von außen)**
+- `HomePage` → `frontend/src/pages/HomePage.vue` — Einstieg Nr. 1 (Club/Tools)
+- Werkzeuge: `WorkoutBuilderPage`, `VideoLibraryPage`, `StatisticsPage`, `SkillTreePage` (+ `SkillTreesPage` Verwaltung, `SkillTreeFocusPage`) → `pages/`
+- Alltag: `RLGPage`, `NutritionPage`, `QuestlinesPage`, `CharacterProfilePage`, `ChallengesPage` → `pages/`
+- Info: `AboutUsPage`, `CreditsPage`, `SystemMapPage`, `ToolsTestPage`, `ChangelogPage`, `ImpressumPage`, `DatenschutzPage` → `pages/`
+- Route-Einstieg: `router/routes.js` → `MainLayout` → Page
+
+**Daten-Spine**
+- Page → Store → `services/storage/storageService.js` → localStorage; Schema → `migration/`
 
 **Legende**
 
 - 🟦 Tool/UI · 🟨 Store (`localStorage`, Envelope) · 🟩 abgeleitete Anzeige (nicht gespeichert)
 - `→` Datenfluss · `⇒` Reward-/Punkt-Buchung
 - `hgc-*` = Storage-Key (Details: `AI-README.md` §6)
+
+---
+
+## 0. Auslieferungsebenen: PWA / APK / Desktop
+
+> **Drei Hüllen, ein Frontend.** `frontend/src/` ist in allen Ebenen derselbe Code.
+> Unterschiedlich sind nur **Bundle-Auslieferung, Dateizugriff, Benachrichtigungen
+> und Geräte-APIs**.
+>
+> **Stand 18.11.2026:** Aktiv ist **nur die PWA** (`quasar build -m pwa` →
+> Cloudflare Pages). APK und Desktop sind **geplante** Ebenen — die Spalten
+> beschreiben den Zielzustand, nicht vorhandenen Code. Keine `src-capacitor/`,
+> keine `@capacitor/*`-Dependency, kein Electron-Modus.
+
+```mermaid
+flowchart TB
+  SRC["frontend/src — Vue-App<br/>Components · Stores · Services"]
+
+  SRC --> PWA["PWA<br/>quasar build -m pwa<br/>Service Worker · Cloudflare Pages"]
+  SRC --> APK["APK / AAB<br/>Capacitor + WebView<br/>Android-Bundle nötig"]
+  SRC --> DESK["Desktop<br/>Electron + Chromium<br/>Windows / Linux / macOS"]
+
+  PWA --> BR["Browser<br/>Chrome · Safari · Firefox"]
+  APK --> AND["Android<br/>Play Store oder Sideload"]
+  DESK --> OS["Installer<br/>NSIS / AppImage / dmg"]
+
+  BR -.->|"Update: Push → SW"| U1["sofort"]
+  AND -.->|"Update: OTA-Bundle"| U2["nächster Start"]
+  AND -.->|"Update: Store"| U3["Review + Auto-Update"]
+  OS -.->|"Update: electron-updater"| U4["Start oder manuell"]
+```
+
+### 0.1 Vergleich der Ebenen
+
+| Merkmal | PWA (aktiv) | APK (geplant) | Desktop (optional) |
+|---|---|---|---|
+| Build | `quasar build -m pwa` | `quasar build -m capacitor -T android` | `quasar build -m electron` |
+| Laufzeit | Browser-Engine, Service Worker | Android WebView (Chromium) + native Bridge | Chromium + Node im Hauptprozess |
+| Installation | „Zum Home-Bildschirm" | APK/AAB, Play Store | Installer, portable Variante |
+| Web-Update | Push → Cloudflare; SW-Banner | OTA-Bundle (JS/Assets) oder Store | `electron-updater` oder Store |
+| Nativer Rebuild | nie | bei Plugins, Permissions, `targetSdk` | bei Electron-/Node-Updates |
+| Offline-Start | SW-Precache | Assets im APK (immer offline) | Assets im Installer |
+| Dateizugriff | FSA (`showDirectoryPicker`) | **muss ersetzt werden** (SAF/Filesystem) | FSA im Renderer **oder** fs per IPC |
+| OS-Benachrichtigung | SW `showNotification` | **muss ersetzt werden** (`local-notifications`) | Web-Notification funktioniert |
+| Hintergrund-Arbeit | nur bei lebendem Tab/Worker | native Timer/AlarmManager nötig | solange Prozess läuft |
+| Herkunft/Signatur | HTTPS-Zertifikat | Keystore + Play Console | Code-Signing-Zertifikat |
+
+### 0.2 PWA (Website-Ebene) — das ist der heutige Stand
+
+- **Auslieferung:** Commit + Push → Cloudflare baut `frontend` → Website und PWA
+  sind sofort aktuell. Kein separater Release-Schritt.
+- **Cache/Update:** `src-pwa/sw/custom-sw.js` (InjectManifest) mit `skipWaiting()`,
+  aber **ohne** `clientsClaim()` — bestehende Tabs behalten ihren alten Worker,
+  der Reload läuft über den Update-Banner. Precache-Diät in `quasar.config.js`
+  (`maximumFileSizeToCacheInBytes = 1 MB`); Bilder/Audio erst zur Laufzeit.
+- **Grenzen:** kein Zugriff außerhalb des Browsers, kein verlässlicher
+  Hintergrund-Timer, Benachrichtigungen nur solange der Tab/Worker lebt
+  (kein Web Push).
+- **Speicher:** `localStorage` (Envelope `hgc-*`) + IndexedDB (Handles, Nutrition-
+  Katalog-Cache). Quota und Räumung sind Browser-Sache.
+
+### 0.3 APK (Android-Ebene) — geplant, ersetzt vier Stellen
+
+Das Web-Bundle liegt **im APK**; ein Push auf Cloudflare ändert daran nichts.
+Updates kommen über ein OTA-Bundle (`@capgo/capacitor-updater`) oder ein
+Store-Update. Native Änderungen (Plugins, Permissions, `targetSdk`) brauchen
+immer ein neues AAB.
+
+| Heute (PWA) | Datei | APK-Ersatz |
+|---|---|---|
+| Service-Worker-Benachrichtigungen | `services/notifications/browserNotifications.js` | `@capacitor/local-notifications` (Berechtigung, Kanäle, Scheduling) |
+| `notificationclick` im SW | `src-pwa/sw/custom-sw.js` | Plugin-Listener (Tap → Route), kein SW im WebView |
+| FSA-Verzeichnis-Handles | `utils/localFileSystem.js`, `composables/useMusicFolderActions.js`, `components/MusicLibraryContent.vue`, `components/AudioPlayer.vue` | `@capacitor/filesystem` + Storage Access Framework; Handles → persistente URIs |
+| Connect-Folder-UI | `components/localFiles/OfflineFilesButton.vue` / `OfflineFilesDialog.vue`, `components/MusicLibraryContent.vue` | SAF-Picker statt `showDirectoryPicker` (im WebView nicht vorhanden) |
+
+Weitere Unterschiede, die im Code ankommen:
+
+- **Hardware-Back** muss auf `router.back()` gelegt werden, sonst schließt die App.
+- **Deep Links/Share-Links** brauchen App-Links bzw. ein URL-Scheme, kein reines Routing.
+- **OAuth-Login** läuft über In-App-Browser + `appUrlOpen`, nicht per Redirect im gleichen Fenster.
+- **Safe Areas/Statusbar/Splash** kommen aus Capacitor-Config statt aus CSS `env()`.
+- **`localStorage`** kann bei „App-Daten löschen" weg sein → Backup/Sync bleibt Pflicht, kein Regress.
+- **YouTube-iframe** funktioniert, native Controls liegen aber über dem Overlay (§9.3/Builder-Toolbar).
+
+### 0.4 Desktop (Windows/Linux/macOS, Electron) — optional
+
+- **Vorteil:** `showDirectoryPicker()` existiert im Chromium-Renderer, Web-
+  Notifications funktionieren, kein Service Worker nötig (Assets lokal).
+- **Alternative zum FSA-Pfad:** Node-`fs` über IPC im Main-Prozess — stabiler als
+  Handle-Persistenz, aber eigener Adapter (gleiche Schnittstelle wie §0.3).
+- **Zusätzlich zu bauen:** Fenster-/Menü-Leiste, Tray, Auto-Start, Datei-
+  Verknüpfungen, `electron-updater` + Code-Signing (Windows-Zertifikat, macOS
+  Notarisierung). Linux ohne Signaturzwang.
+- `localStorage`/IndexedDB liegen im User-Data-Ordner (pro Installation, wird bei
+  Deinstallation entfernt) → Backup-Datei bleibt der sichere Weg.
+
+### 0.5 Was auf allen Ebenen gleich bleibt
+
+Stores und Keys (`hgc-*`), Envelope/`schema`, Sync + Backup, Reward-Logik
+(`trackingRewards`, `skillTrackingRewards`), Charakter-XP, Nutrition-Katalog,
+Router und sämtliche UI-Komponenten. **Keine Storage-Key-Umbenennung** wegen
+einer neuen Hülle — höchstens eine Migration.
+
+### 0.6 Konsequenz für den Code
+
+- **Capability-Erkennung statt UA-Sniffing:** eine Stelle (z. B. `utils/platform.js`),
+  die `{fsa, notifications, ota, nativeShare}` beantwortet; Komponenten fragen sie,
+  nicht `Capacitor.isNativePlatform()` direkt.
+- **Ein Adapter pro Ebene** für Dateien und Benachrichtigungen; die Services
+  (`localFileSystem.js`, `browserNotifications.js`) bleiben die öffentliche
+  Schnittstelle und bekommen nur eine zweite Implementierung.
+- **FSA-Buttons dürfen nicht hart versteckt werden**, sondern über die Capability
+  laufen — sonst fehlt der Connect-Folder im APK still.
 
 ---
 
@@ -358,5 +507,6 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 - [ ] Änderung an `useCharacterStats` → §2.6/2.7/5 + Formel.
 - [ ] Nutrition-Felder/Referenzen → §3.
 - [ ] FSA-Pfade/Permissions → §6 + `SECURITY.md` §10.
+- [ ] Neue Browser-/Geräte-API (Dateien, Benachrichtigungen, Deep Links, Kamera) → §0 prüfen: funktioniert sie im Android-WebView bzw. Electron? Sonst Adapter + Ersatzweg dort eintragen.
 - [ ] Neuer Store/Key → §7 + `AI-README.md` §6.
 - [ ] Stand-Datum oben aktualisieren.

@@ -1,0 +1,92 @@
+/**
+ * -------------------------------------------------------------------------
+ * App-Routen für Auswahlfelder
+ *
+ * Wird u. a. im Questline-Editor für „Öffne Seite X“ genutzt. Die Liste
+ * wird aus `router/routes.js` abgeleitet, damit neue Seiten nicht manuell
+ * nachgetragen werden müssen. Nur Routen ohne Pfad-Parameter erscheinen.
+ *
+ * Labels für bekannte Seiten stehen in `ROUTE_LABELS`; unbekannte Routen
+ * fallen auf ihren Pfad zurück.
+ * -------------------------------------------------------------------------
+ */
+
+import routes from '@/router/routes'
+
+const ROUTE_LABELS = {
+  '/home': 'Home',
+  '/rlg': 'The Real Life Game',
+  '/builder': 'Workout Builder',
+  '/video-library': 'Video Library',
+  '/music': 'Music',
+  '/music-library': 'Musikbibliothek',
+  '/statistics': 'Statistics',
+  '/skill-tree': 'Skill Tree',
+  '/skill-tree/manage': 'Skill Trees verwalten',
+  '/skill-tree/focus': 'Skill Tree Fokus',
+  '/nutrition': 'Nutrition',
+  '/questlines': 'Questlines',
+  '/storyline': 'Storyline',
+  '/profile': 'Charakter-Profil',
+  '/world-peace-map': 'World Peace Map',
+  '/shares': 'Share-Links',
+  '/introduction': 'About',
+  '/credits': 'Credits',
+  '/system-map': 'System Map',
+  '/tools-test': 'Tools-Test',
+  '/changelog': 'Changelog',
+  '/impressum': 'Impressum',
+  '/datenschutz': 'Datenschutz',
+  '/knowledge': 'Knowledge',
+  '/knowledge/breathwork': 'Breathwork',
+  '/knowledge/nsdr': 'NSDR',
+  '/knowledge/yoga': 'Yoga',
+  '/knowledge/meditation': 'Meditation',
+  '/knowledge/brand-connections': 'Brand Connections',
+  '/knowledge/recommended-sources': 'Recommended Sources',
+  '/knowledge/sources': 'Sources',
+  '/knowledge/anatomy': 'Anatomy',
+  '/challenges': 'Challenges'
+}
+
+function joinPath(parentPath, childPath) {
+  if (childPath.startsWith('/')) {
+    return childPath
+  }
+
+  const base = parentPath === '/' ? '' : parentPath
+
+  return `${base}/${childPath}`.replace(/\/+/g, '/') || '/'
+}
+
+function collectRoutes(routeList, parentPath, result) {
+  for (const route of routeList) {
+    const path = joinPath(parentPath, route.path)
+
+    if (!path.includes(':') && !path.includes('*') && path !== '/') {
+      result.push({
+        path,
+        label: ROUTE_LABELS[path] ?? path
+      })
+    }
+
+    if (Array.isArray(route.children)) {
+      collectRoutes(route.children, path, result)
+    }
+  }
+}
+
+const collectedRoutes = []
+collectRoutes(routes, '', collectedRoutes)
+
+const seenPaths = new Set()
+
+export const APP_ROUTES = collectedRoutes.filter(route => {
+  if (seenPaths.has(route.path)) {
+    return false
+  }
+
+  seenPaths.add(route.path)
+
+  return true
+})

@@ -30,6 +30,10 @@ import {
   XP_DISPLAY_MODES
 } from '@/utils/skilltree/skillProgress'
 import {
+  DEFAULT_OVERLAY_BUTTON_DESIGN,
+  normalizeOverlayButtonDesign
+} from '@/data/skilltree/buttonStyles'
+import {
   DEFAULT_POINTS_PER_MINUTE,
   DEFAULT_POINTS_PER_REP,
   normalizeTrackingPoints
@@ -77,6 +81,9 @@ export const useSkillTreeSettingsStore = defineStore(
       trackingPointsPerRep: DEFAULT_POINTS_PER_REP,
       // Belohnungs-Zahl einzeln (20 × "+1 XP") oder gesammelt ("+20 XP").
       trackingAnimateIndividually: false,
+      // Stil der kleinen Overlay-Buttons am Node-/Kantenrand:
+      // 'primary' (Primär-Rand) oder 'soft' (randlos, translucent).
+      buttonDesign: DEFAULT_OVERLAY_BUTTON_DESIGN,
       // Vom Nutzer erstellte Skilltrees (nur Metadaten, Inhalte liegen
       // im Skilltree-Store unter hgc-skilltrees).
       customSkillTrees: {},
@@ -143,6 +150,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const trackingPointsPerMinute = ref(defaults.trackingPointsPerMinute)
     const trackingPointsPerRep = ref(defaults.trackingPointsPerRep)
     const trackingAnimateIndividually = ref(defaults.trackingAnimateIndividually)
+    const buttonDesign = ref(defaults.buttonDesign)
     const customSkillTrees = ref({...defaults.customSkillTrees})
     const workoutSkillPlaylist = ref([...defaults.workoutSkillPlaylist])
     const hiddenSkillTrees = ref([...defaults.hiddenSkillTrees])
@@ -264,6 +272,7 @@ export const useSkillTreeSettingsStore = defineStore(
       )
       trackingAnimateIndividually.value =
         saved.trackingAnimateIndividually === true
+      buttonDesign.value = normalizeOverlayButtonDesign(saved.buttonDesign)
 
       // Defensiv: Nur ein echtes Objekt mit brauchbaren Einträgen übernehmen.
       // Eine kaputte Struktur darf die Tree-Auswahl nicht unbrauchbar machen.
@@ -413,6 +422,7 @@ export const useSkillTreeSettingsStore = defineStore(
           trackingPointsPerMinute: trackingPointsPerMinute.value,
           trackingPointsPerRep: trackingPointsPerRep.value,
           trackingAnimateIndividually: trackingAnimateIndividually.value,
+          buttonDesign: buttonDesign.value,
           customSkillTrees: customSkillTrees.value,
           workoutSkillPlaylist: workoutSkillPlaylist.value,
           hiddenSkillTrees: hiddenSkillTrees.value,
@@ -455,6 +465,7 @@ export const useSkillTreeSettingsStore = defineStore(
       trackingPointsPerMinute.value = defaults.trackingPointsPerMinute
       trackingPointsPerRep.value = defaults.trackingPointsPerRep
       trackingAnimateIndividually.value = defaults.trackingAnimateIndividually
+      buttonDesign.value = defaults.buttonDesign
       customSkillTrees.value = {...defaults.customSkillTrees}
       workoutSkillPlaylist.value = [...defaults.workoutSkillPlaylist]
       hiddenSkillTrees.value = [...defaults.hiddenSkillTrees]
@@ -510,6 +521,7 @@ export const useSkillTreeSettingsStore = defineStore(
       trackingPointsPerMinute,
       trackingPointsPerRep,
       trackingAnimateIndividually,
+      buttonDesign,
       customSkillTrees,
       workoutSkillPlaylist,
       hiddenSkillTrees,

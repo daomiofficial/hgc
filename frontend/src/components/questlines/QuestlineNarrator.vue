@@ -129,46 +129,87 @@
         </div>
       </div>
 
-      <q-separator/>
-
-      <!-- ACTIONS: kleiner Zurück-Button links, Weiter/Schließen rechts -->
-      <q-card-actions class="questline-narrator__actions">
+      <!-- ANTWORTMÖGLICHKEITEN DES AKTUELLEN INHALTS -->
+      <div
+        v-if="currentResponses.length"
+        class="questline-narrator__responses"
+      >
         <q-btn
-          class="toolbar-btn"
-          round
-          flat
-          dense
-          icon="mdi-arrow-left"
-          aria-label="Vorheriger Text"
-          :disable="runner.isFirstStep"
-          @click.stop="goPrevious"
-        >
-          <q-tooltip>Zurück</q-tooltip>
-        </q-btn>
-
-        <q-space/>
-
-        <q-btn
-          v-if="!runner.isLastStep"
-          round
-          unelevated
-          color="primary"
-          icon="mdi-arrow-right"
-          :aria-label="isTyping ? 'Text vollständig anzeigen' : 'Nächster Text'"
-          @click.stop="advance"
-        >
-          <q-tooltip>{{ isTyping ? 'Text vollständig anzeigen' : 'Weiter' }}</q-tooltip>
-        </q-btn>
-
-        <q-btn
-          v-else
-          unelevated
+          v-for="response in currentResponses"
+          :key="response.id"
+          outline
           no-caps
           color="primary"
-          label="Schließen"
-          icon-right="mdi-check"
-          @click.stop="runner.close"
-        />
+          :icon="responseIcon(response)"
+          :label="response.title"
+          :disable="!isResponseActionable(response)"
+          @click.stop="handleResponse(response)"
+        >
+          <q-tooltip>{{ responseTooltip(response) }}</q-tooltip>
+        </q-btn>
+      </div>
+
+      <q-separator/>
+
+      <!-- ACTIONS: links Zurück, mittig Storyline-Sprung, rechts Weiter/Schließen -->
+      <q-card-actions class="questline-narrator__actions">
+        <div class="questline-narrator__actions-side">
+          <q-btn
+            class="toolbar-btn"
+            round
+            flat
+            dense
+            icon="mdi-arrow-left"
+            aria-label="Vorheriger Text"
+            :disable="runner.isFirstStep"
+            @click.stop="goPrevious"
+          >
+            <q-tooltip>Zurück</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="questline-narrator__actions-center">
+          <q-btn
+            v-if="!isStorylinePage"
+            class="toolbar-btn"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-book-open-page-variant-outline"
+            aria-label="Zur Storyline"
+            @click.stop="goToStoryline"
+          >
+            <q-tooltip>Zur Storyline</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div
+          class="questline-narrator__actions-side
+            questline-narrator__actions-side--end"
+        >
+          <q-btn
+            v-if="!runner.isLastStep"
+            round
+            unelevated
+            color="primary"
+            icon="mdi-arrow-right"
+            :aria-label="isTyping ? 'Text vollständig anzeigen' : 'Nächster Text'"
+            @click.stop="advance"
+          >
+            <q-tooltip>{{ isTyping ? 'Text vollständig anzeigen' : 'Weiter' }}</q-tooltip>
+          </q-btn>
+
+          <q-btn
+            v-else
+            unelevated
+            no-caps
+            color="primary"
+            label="Schließen"
+            icon-right="mdi-check"
+            @click.stop="runner.close"
+          />
+        </div>
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -176,13 +217,18 @@
 
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
 
 import RichTextView from '@/components/general/RichTextView.vue'
+import {APP_ROUTES} from '@/data/appRoutes'
 import {
   normalizeNarratorImageUrl,
   normalizeQuestlineNarratorMode
 } from '@/data/questlines/questlineNarratorModes'
+import {resolveQuestlineResponseTrigger} from '@/data/questlines/questlineResponseTriggers'
 import {normalizeQuestlineSoundUrl} from '@/data/questlines/questlineSounds'
+import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {emitStorylineEvent} from '@/data/storyline/storylineEvents'
 import {
   playIntroSound,
   playNextSound,
@@ -193,6 +239,7 @@ import {
   stopIntroSound
 } from '@/composables/useQuestlineAudio'
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 import {sanitizeRichText} from '@/utils/richText'
 
@@ -202,6 +249,9 @@ const MAX_TYPE_DURATION_MS = 7000
 
 const runner = useStoreQuestlineRunner()
 const storeConfig = useStoreConfig()
+const skillTreeSettings = useSkillTreeSettingsStore()
+const router = useRouter()
+const route = useRoute()
 
 const bodyRef = ref(null)
 const textWrapRef = ref(null)
@@ -260,8 +310,25 @@ const showCharacter = computed(
   () => narratorMode.value === 'narrator' && displayImageUrl.value !== ''
 )
 
+// Auf der Storyline-Seite wäre der Sprung-Button sinnlos.
+const isStorylinePage = computed(() => route.path === '/storyline')
+
+const currentResponses = computed(
+  () => (runner.currentBlock?.responses ?? []).filter(
+    response => String(response?.title || '').trim() !== ''
+  )
+)
+
+// Für Deep-Links in einen bestimmten Skilltree: gleiche Quelle wie der
+// Skilltree-Manager (Seeds + eigene Trees + Umbenennungen/Reihenfolge).
+const skillTreeCatalog = computed(() => buildSkillTreeCatalog({
+  customSkillTrees: skillTreeSettings.customSkillTrees,
+  skillTreeTitles: skillTreeSettings.skillTreeTitles,
+  skillTreeOrder: skillTreeSettings.skillTreeOrder
+}))
+
 const nextSound = computed(
-  () => normalizeQuestlineSoundUrl(storeConfig.settings.questlineNextSound)
+  () => normalizeQuestlineSoundUrl(runner.currentQuestline?.nextSound)
 )
 
 const soundVolume = computed(
@@ -359,18 +426,18 @@ watch(
       return
     }
 
-    const introSound = normalizeQuestlineSoundUrl(
-      runner.currentQuestline?.introSound
+    const backgroundMusic = normalizeQuestlineSoundUrl(
+      runner.currentQuestline?.backgroundMusic
     )
 
-    if (!introSound) {
+    if (!backgroundMusic) {
       stopIntroSound()
 
       return
     }
 
-    playIntroSound(introSound, {
-      loop: runner.currentQuestline?.introSoundLoop === true,
+    playIntroSound(backgroundMusic, {
+      loop: true,
       volume: soundVolume.value
     })
   },
@@ -514,6 +581,129 @@ function startTyping() {
   }, TYPE_INTERVAL_MS)
 }
 
+function responseIcon(response) {
+  return resolveQuestlineResponseTrigger(response?.trigger)?.icon
+    ?? 'mdi-arrow-right'
+}
+
+function responseTargetLabel(response) {
+  const target = String(response?.target || '').trim()
+
+  if (response?.trigger !== 'open-skilltree') {
+    return target
+  }
+
+  return skillTreeCatalog.value[target]?.title ?? target
+}
+
+function responseTooltip(response) {
+  const trigger = resolveQuestlineResponseTrigger(response?.trigger)
+  const target = responseTargetLabel(response)
+
+  return target ? `${trigger.label} · ${target}` : trigger.label
+}
+
+function responseActionLabel(response) {
+  if (response?.trigger === 'open-route') {
+    const route = APP_ROUTES.find(item => item.path === response.target)
+
+    return `Seite „${route?.label ?? response.target}“ geöffnet`
+  }
+
+  if (response?.trigger === 'open-skilltree') {
+    return `Skilltree „${responseTargetLabel(response)}“ geöffnet`
+  }
+
+  if (response?.trigger === 'open-url') {
+    let host = response.target
+
+    try {
+      host = new URL(response.target).host || host
+    } catch {
+      // Ungültige URL fällt auf den Rohwert zurück.
+    }
+
+    return `Externer Link geöffnet: ${host}`
+  }
+
+  return ''
+}
+
+function isResponseActionable(response) {
+  if (response?.trigger === 'open-route') {
+    return Boolean(response.target)
+  }
+
+  if (response?.trigger === 'open-url') {
+    return /^https?:\/\//i.test(response.target || '')
+  }
+
+  if (response?.trigger === 'open-skilltree') {
+    // Auch bei einem gelöschten Tree bleibt der Weg zur Übersicht offen.
+    return Boolean(response.target)
+  }
+
+  return true
+}
+
+function handleResponse(response) {
+  if (!isResponseActionable(response)) {
+    return
+  }
+
+  // Storyline-Verlauf: gewählte Antwort + ausgeführte Aktion melden, bevor
+  // eine Route den Dialog/die Seite verlässt.
+  emitStorylineEvent({
+    type: 'response',
+    questlineTitle: String(runner.currentQuestline?.title || ''),
+    responseTitle: String(response.title || ''),
+    actionLabel: responseActionLabel(response)
+  })
+
+  if (response.trigger === 'open-route') {
+    if (response.closeNarrator !== false) {
+      runner.close()
+    }
+
+    router.push(response.target)
+
+    return
+  }
+
+  if (response.trigger === 'open-skilltree') {
+    if (skillTreeCatalog.value[response.target]) {
+      skillTreeSettings.activeSkillTreeId = response.target
+    }
+
+    if (response.closeNarrator !== false) {
+      runner.close()
+    }
+
+    router.push('/skill-tree')
+
+    return
+  }
+
+  if (response.trigger === 'open-url') {
+    window.open(response.target, '_blank', 'noopener,noreferrer')
+
+    return
+  }
+
+  if (response.trigger === 'close') {
+    runner.close()
+
+    return
+  }
+
+  advance()
+}
+
+function goToStoryline() {
+  runner.close()
+  router.push('/storyline')
+}
+
 /**
  * Klick auf die Textbubble: erst vervollständigen, dann weiterschalten.
  */
@@ -596,6 +786,7 @@ function onKeydown(event) {
 onMounted(() => {
   runner.init()
   document.addEventListener('keydown', onKeydown)
+  skillTreeSettings.loadStore()
 })
 
 onBeforeUnmount(() => {
@@ -688,11 +879,37 @@ onBeforeUnmount(() => {
   min-height: 3em;
 }
 
+.questline-narrator__responses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  padding: 8px 16px;
+}
+
 .questline-narrator__actions {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+
+  padding: 8px 16px 12px;
+}
+
+.questline-narrator__actions-side {
   display: flex;
   align-items: center;
 
-  padding: 8px 16px 12px;
+  min-width: 0;
+}
+
+.questline-narrator__actions-side--end {
+  justify-content: flex-end;
+}
+
+.questline-narrator__actions-center {
+  display: flex;
+  justify-content: center;
 }
 
 /* Rechte Spalte: der Charakter, der mit dem Nutzer spricht. */

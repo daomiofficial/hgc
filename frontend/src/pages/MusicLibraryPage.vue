@@ -4,6 +4,19 @@
       <wrapper-header :title="$t('navigation.libraries.music')">
         <template #actions>
           <MusicDisplaySettingsButton/>
+
+          <!-- Zur Music-Page (Cover-Ansicht) -->
+          <q-btn
+            dense
+            flat
+            round
+            icon="mdi-album"
+            to="/music"
+            class="q-ml-xs toolbar-btn"
+            aria-label="Zur Music-Page"
+          >
+            <q-tooltip>Zur Music-Page</q-tooltip>
+          </q-btn>
         </template>
       </wrapper-header>
 

@@ -1,17 +1,15 @@
 /**
  * Layout-Header-Sichtbarkeit
  *
- * Drei Verhaltensweisen (Setting `headerMode`, siehe data/headerModes.js):
+ * Zwei Verhaltensweisen (Setting `headerMode`, siehe data/headerModes.js):
  *
- *   normal  Header immer sichtbar. `hideHeader()` ist wirkungslos.
- *   scroll  Scrollen/Pannen blendet AUS, nie ein. Zurück ausschließlich auf
- *           explizite Anfrage (Chevron, Pull-Geste am oberen Rand).
- *   auto    Header ist von sich aus weg. Es gibt keine Scroll-Logik –
- *           zurück ebenfalls nur über die Chevron-Zugänge.
- *
- * Nach einer expliziten Anfrage verschwindet der Header in beiden Modi wieder
- * von selbst: nach REVEAL_TIMEOUT_MS ohne Interaktion. Scrollen räumt ihn nur
- * im Modus `scroll` weg (im Modus `auto` gibt es keine Scroll-Logik).
+ *   normal  Header ist sichtbar. Ausblenden ist eine Handlung (Chevron,
+ *           Pull-Geste); zurück ebenfalls per Chevron. Keine Scroll-Logik,
+ *           kein Auto-Hide nach Zeit.
+ *   scroll  Wie `normal`, zusätzlich blendet Scrollen/Pannen aus. Ein per
+ *           Chevron eingeblendeter Header räumt sich nach
+ *           REVEAL_TIMEOUT_MS wieder weg (nur wenn der Mauszeiger nicht
+ *           im Header steht).
  *
  * Der Zustand liegt in einem Store, damit auch Canvas-Seiten (Skilltree,
  * WorldPeaceMap) ihn steuern können – dort gibt es kein `window.scroll`,
@@ -37,8 +35,8 @@ export const useLayoutHeaderStore = defineStore(
       return useStoreConfig().settings.headerMode ?? 'normal'
     }
 
-    function autoHideEnabled() {
-      return headerMode() !== 'normal'
+    function scrollMode() {
+      return headerMode() === 'scroll'
     }
 
     function clearRevealTimer() {
@@ -49,11 +47,11 @@ export const useLayoutHeaderStore = defineStore(
     /**
      * Header ausblenden (idempotent).
      *
-     * Aufrufer: Scroll-Handler (nur Modus `scroll`), Canvas-Pan und der
-     * Chevron-Up im Header (beide Modi).
+     * Aufrufer: Chevron im Header, Settings-Schnellzeile, 3-Dots-Menü,
+     * Scroll-Handler (nur Modus `scroll`), Canvas-Pan.
      */
     function hideHeader() {
-      if (!autoHideEnabled() || !headerVisible.value) {
+      if (!headerVisible.value) {
         return
       }
 
@@ -67,16 +65,47 @@ export const useLayoutHeaderStore = defineStore(
     }
 
     /**
+     * Automatisches Ausblenden durch Scrollen/Pannen – **nur** im Modus
+     * `scroll`. In `normal` blendet der Header ausschließlich auf explizite
+     * Handlung aus (Chevron, „Ansicht & Layout"-Menü, Vollbild).
+     */
+    function hideHeaderOnScroll() {
+      if (!scrollMode()) {
+        return
+      }
+
+      hideHeader()
+    }
+
+    /*
+     * Kein Übergang für den nächsten Hide: Der Browser wechselt ins Vollbild
+     * praktisch sofort, die normale 0.3-s-Animation würde sichtbar
+     * nachlaufen. Das Flag wird nach einem Frame zurückgesetzt – der
+     * Zustand steht dann schon, es wird nichts mehr animiert.
+     */
+    const instant = ref(false)
+
+    function hideHeaderInstantly() {
+      instant.value = true
+      hideHeader()
+
+      requestAnimationFrame(() => {
+        instant.value = false
+      })
+    }
+
+    /**
      * Header explizit anfragen (Chevron, 3-Dots-Menü, Pull-Geste).
      *
-     * Danach räumt er sich nach REVEAL_TIMEOUT_MS selbst weg – außer der
-     * Mauszeiger ist noch im Header.
+     * Im Modus `scroll` räumt er sich nach REVEAL_TIMEOUT_MS selbst weg –
+     * außer der Mauszeiger ist noch im Header. In `normal` bleibt er stehen,
+     * weil dort nur die Chevron-Handlung zählt.
      */
     function revealHeader() {
       clearRevealTimer()
       headerVisible.value = true
 
-      if (!autoHideEnabled()) {
+      if (!scrollMode()) {
         return
       }
 
@@ -109,8 +138,7 @@ export const useLayoutHeaderStore = defineStore(
 
     /**
      * Wird beim Wechsel des Modus aufgerufen:
-     * - `normal`: sofort dauerhaft einblenden
-     * - `auto`:   sofort ausblenden (das ist der Sinn des Modus)
+     * - `normal`: sofort einblenden (Ausgangszustand „sichtbar")
      * - `scroll`: Zustand lassen; das erste Scrollen blendet aus
      *
      * @param {string} mode Eintrag aus data/headerModes.js
@@ -121,18 +149,16 @@ export const useLayoutHeaderStore = defineStore(
 
       if (mode === 'normal') {
         headerVisible.value = true
-        return
-      }
-
-      if (mode === 'auto') {
-        headerVisible.value = false
       }
     }
 
     return {
       headerVisible,
+      instant,
 
       hideHeader,
+      hideHeaderOnScroll,
+      hideHeaderInstantly,
       revealHeader,
       setHeaderHovered,
       syncFromMode

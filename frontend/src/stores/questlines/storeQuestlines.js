@@ -11,7 +11,7 @@
  *   narratorMode: 'default' | 'narrator',
  *   narratorImageUrl,
  *   narratorName,
- *   introSound, introSoundLoop,
+ *   nextSound, backgroundMusic,
  *   blocks: [{id, type: 'text', text, imageUrl, createdAt, updatedAt}],
  *   createdAt, updatedAt
  * }
@@ -39,7 +39,22 @@ import {
   normalizeNarratorImageUrl,
   normalizeQuestlineNarratorMode
 } from '@/data/questlines/questlineNarratorModes'
-import {normalizeQuestlineSoundUrl} from '@/data/questlines/questlineSounds'
+import {
+  QUESTLINE_BACKGROUND_MUSIC_OPTIONS,
+  normalizeQuestlineSoundUrl
+} from '@/data/questlines/questlineSounds'
+import {
+  QUESTLINE_SEED_CONTENT_VERSION,
+  QUESTLINE_SEEDS,
+  QUESTLINE_SEED_VERSION,
+  WORKOUT_QUESTLINE_PLACEHOLDER_BLOCK_ID,
+  WORKOUT_QUESTLINE_SEED_ID
+} from '@/data/questlines/seedQuestlines'
+import {
+  DEFAULT_QUESTLINE_RESPONSE_TRIGGER,
+  LEGACY_RESPONSE_TRIGGER_TARGETS,
+  normalizeQuestlineResponseTrigger
+} from '@/data/questlines/questlineResponseTriggers'
 
 // Interne Datenform des Stores (nicht der Envelope-SchemaVersion).
 const STORE_SCHEMA = 1
@@ -60,6 +75,44 @@ function normalizeTrigger(value) {
     : DEFAULT_QUESTLINE_TRIGGER
 }
 
+function normalizeResponse(response) {
+  const rawTrigger = response?.trigger
+  const rawTargetValue = String(response?.target ?? '').trim()
+
+  // Ganz alte Daten: `open-skilltree` war früher ein fester Verweis auf die
+  // Skilltree-Übersicht (ohne Ziel). Seit 21.11.2026 ist der Wert ein echter
+  // Trigger mit Tree-ID als Ziel; Daten ohne Ziel bleiben die Übersicht.
+  const isLegacySkillTree =
+    rawTrigger === 'open-skilltree' && rawTargetValue === ''
+
+  const trigger = isLegacySkillTree
+    ? 'open-route'
+    : normalizeQuestlineResponseTrigger(rawTrigger)
+  const legacyTarget = LEGACY_RESPONSE_TRIGGER_TARGETS[rawTrigger] ?? ''
+  const rawTarget = isLegacySkillTree
+    ? '/skill-tree'
+    : String(response?.target ?? legacyTarget).trim()
+
+  let target = ''
+
+  if (trigger === 'open-route' && rawTarget.startsWith('/')) {
+    target = rawTarget
+  } else if (trigger === 'open-url' && /^https?:\/\//i.test(rawTarget)) {
+    target = rawTarget
+  } else if (trigger === 'open-skilltree') {
+    target = rawTarget
+  }
+
+  return {
+    id: response?.id || crypto.randomUUID(),
+    title: String(response?.title || '').trim(),
+    trigger,
+    target,
+    // Nur für `open-route`: Narrator nach dem Öffnen schließen (Default).
+    closeNarrator: response?.closeNarrator !== false
+  }
+}
+
 function normalizeBlock(block) {
   const now = Date.now()
 
@@ -70,6 +123,10 @@ function normalizeBlock(block) {
     text: String(block.text || ''),
     // Optionales Bild nur für diesen Schritt; leer = Questline-Bild.
     imageUrl: normalizeNarratorImageUrl(block.imageUrl),
+    // Antwortmöglichkeiten unter dem Text (Titel + Trigger).
+    responses: Array.isArray(block.responses)
+      ? block.responses.map(normalizeResponse)
+      : [],
     createdAt: normalizeTimestamp(block.createdAt, now),
     updatedAt: normalizeTimestamp(block.updatedAt, now)
   }
@@ -77,6 +134,15 @@ function normalizeBlock(block) {
 
 function normalizeQuestline(questline) {
   const now = Date.now()
+
+  // Altbestand: Früher gab es nur `introSound` (+ Loop). Der Song (Moments)
+  // wird zur Background Music, der kurze Button-Sound zum Next Dialog Sound.
+  const legacyIntroSound = normalizeQuestlineSoundUrl(questline.introSound)
+  const legacyBackgroundMusic = QUESTLINE_BACKGROUND_MUSIC_OPTIONS.some(
+    option => option.value !== '' && option.value === legacyIntroSound
+  )
+    ? legacyIntroSound
+    : ''
 
   return {
     id: questline.id || crypto.randomUUID(),
@@ -95,10 +161,14 @@ function normalizeQuestline(questline) {
     narratorImageUrl: normalizeNarratorImageUrl(questline.narratorImageUrl),
     // Optionaler Anzeigename des Sprechers; leer = kein Name in der Blase.
     narratorName: String(questline.narratorName || '').trim(),
-    // Optionaler Intro-/Quest-Sound; `introSoundLoop` wiederholt ihn,
-    // bis der Narrator geschlossen wird.
-    introSound: normalizeQuestlineSoundUrl(questline.introSound),
-    introSoundLoop: questline.introSoundLoop === true,
+    // Kurzer Sound beim Wechsel zum nächsten Text (leer = aus).
+    nextSound: questline.nextSound !== undefined
+      ? normalizeQuestlineSoundUrl(questline.nextSound)
+      : (legacyIntroSound && !legacyBackgroundMusic ? legacyIntroSound : ''),
+    // Song, der während der Questline im Hintergrund looped (leer = aus).
+    backgroundMusic: questline.backgroundMusic !== undefined
+      ? normalizeQuestlineSoundUrl(questline.backgroundMusic)
+      : legacyBackgroundMusic,
     blocks: Array.isArray(questline.blocks)
       ? questline.blocks.map(normalizeBlock)
       : [],
@@ -119,9 +189,60 @@ export function createTextBlock(text = '') {
     type: 'text',
     text: String(text || ''),
     imageUrl: '',
+    responses: [],
     createdAt: now,
     updatedAt: now
   }
+}
+
+/**
+ * Erzeugt eine neue Antwortmöglichkeit mit Default-Trigger.
+ */
+export function createResponse() {
+  return {
+    id: crypto.randomUUID(),
+    title: '',
+    trigger: DEFAULT_QUESTLINE_RESPONSE_TRIGGER,
+    target: '',
+    closeNarrator: true
+  }
+}
+
+/**
+ * Content-Version 2: Der Workout-Seed bestand bisher nur aus einem
+ * Platzhalter-Block. Er wird einmalig durch die echten Einstiegs-Blöcke
+ * ersetzt – aber nur, solange der Nutzer ihn nicht angefasst hat.
+ */
+function upgradeWorkoutSeedContent(questlines) {
+  const workout = questlines.find(
+    questline => questline.id === WORKOUT_QUESTLINE_SEED_ID
+  )
+  const seed = QUESTLINE_SEEDS.find(
+    questlineSeed => questlineSeed.id === WORKOUT_QUESTLINE_SEED_ID
+  )
+
+  if (!workout || !seed) {
+    return false
+  }
+
+  const index = workout.blocks.findIndex(
+    block =>
+      block.id === WORKOUT_QUESTLINE_PLACEHOLDER_BLOCK_ID &&
+      block.responses.length === 0 &&
+      block.text.includes('Platzhalter')
+  )
+
+  if (index === -1) {
+    return false
+  }
+
+  workout.blocks.splice(
+    index,
+    1,
+    ...seed.blocks.map(normalizeBlock)
+  )
+
+  return true
 }
 
 export const useStoreQuestlines = defineStore(
@@ -140,16 +261,69 @@ export const useStoreQuestlines = defineStore(
     async function loadStore() {
       const stored = await storageService.load(STORAGE_KEYS.questlines)
 
-      if (!stored || !Array.isArray(stored.questlines)) {
-        return
+      const storedQuestlines = Array.isArray(stored?.questlines)
+        ? stored.questlines.map(normalizeQuestline)
+        : []
+
+      const storedSeedVersion = Number(stored?.seedVersion) || 0
+      let changed = !stored
+
+      if (storedSeedVersion < QUESTLINE_SEED_VERSION) {
+        for (const seed of QUESTLINE_SEEDS) {
+          const addedIn = Number(seed.seedAddedIn) || 1
+
+          if (
+            addedIn > storedSeedVersion &&
+            !storedQuestlines.some(questline => questline.id === seed.id)
+          ) {
+            storedQuestlines.push(normalizeQuestline(seed))
+          }
+        }
+
+        // Auch wenn kein neuer Seed nötig war: Version einmalig setzen,
+        // damit ein später gelöschter Seed nicht erneut auftaucht.
+        changed = true
       }
 
-      questlines.value = stored.questlines.map(normalizeQuestline)
+      const storedContentVersion = Number(stored?.seedContentVersion) || 0
+
+      if (storedContentVersion < QUESTLINE_SEED_CONTENT_VERSION) {
+        // Bestehende, noch leere Seed-Questlines bekommen einmalig ihren
+        // Platzhalter-Inhalt. Nutzer-Inhalte werden nie überschrieben.
+        for (const seed of QUESTLINE_SEEDS) {
+          const existing = storedQuestlines.find(
+            questline => questline.id === seed.id
+          )
+
+          if (
+            existing &&
+            existing.blocks.length === 0 &&
+            Array.isArray(seed.blocks) &&
+            seed.blocks.length > 0
+          ) {
+            existing.blocks = seed.blocks.map(normalizeBlock)
+          }
+        }
+
+        // v2: unveränderten Workout-Platzhalter durch den echten Einstieg
+        // ersetzen (nur wenn weder Text noch Antworten angepasst wurden).
+        upgradeWorkoutSeedContent(storedQuestlines)
+
+        changed = true
+      }
+
+      questlines.value = storedQuestlines
+
+      if (changed) {
+        await saveStore()
+      }
     }
 
     async function saveStore() {
       await storageService.save(STORAGE_KEYS.questlines, {
         schema: STORE_SCHEMA,
+        seedVersion: QUESTLINE_SEED_VERSION,
+        seedContentVersion: QUESTLINE_SEED_CONTENT_VERSION,
         questlines: questlines.value
       })
     }
@@ -214,6 +388,30 @@ export const useStoreQuestlines = defineStore(
     }
 
     /**
+     * Übernimmt die per Drag-and-drop gewählte Reihenfolge. Die Reihenfolge
+     * ist reiner UI-Zustand (kein Feld) und wird als Array-Ordnung
+     * gespeichert; `updatedAt` bleibt unangetastet, damit ein reines
+     * Umsortieren keinen Edit-Konflikt im Dreier-Merge erzeugt.
+     */
+    function reorderQuestlines(orderedIds) {
+      const byId = new Map(
+        questlines.value.map(questline => [questline.id, questline])
+      )
+      const reordered = orderedIds
+        .map(id => byId.get(id))
+        .filter(Boolean)
+
+      // Sicherheitsnetz: nur übernehmen, wenn keine Questline verloren geht.
+      if (reordered.length !== questlines.value.length) {
+        return
+      }
+
+      questlines.value = reordered
+
+      saveStore()
+    }
+
+    /**
      * Schaltet die Trigger-Bereitschaft einer Questline um. `updatedAt`
      * wandert mit, damit der Dreier-Merge die Änderung korrekt einordnet.
      */
@@ -270,6 +468,7 @@ export const useStoreQuestlines = defineStore(
       addQuestline,
       updateQuestline,
       deleteQuestline,
+      reorderQuestlines,
       setQuestlineActive,
       markQuestlineRun
     }

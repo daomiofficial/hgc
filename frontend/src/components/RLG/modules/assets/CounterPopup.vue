@@ -1,6 +1,8 @@
 <template>
-  <q-popup-proxy :offset="[33,2]">
-    <q-card>
+  <q-popup-proxy
+    :offset="isStepper ? [0, 6] : [33, 2]"
+  >
+    <q-card v-if="!isStepper">
       <div :style="'border: 1px solid ' + borderColor">
         <div class="row">
           <q-btn
@@ -50,12 +52,65 @@
         </div>
       </div>
     </q-card>
+
+    <!-- Version 2: Stepper-Reihe wie im Reps-Dialog (−5 − + +5). -->
+    <q-card
+      v-else
+      class="counter-popup__card"
+    >
+      <div class="counter-popup__stepper">
+        <q-btn
+          v-for="step in leftSteps"
+          :key="`left-${step}`"
+          flat
+          dense
+          round
+          class="counter-popup__btn counter-popup__step"
+          :label="`-${step}`"
+          :aria-label="`Minus ${step}`"
+          @click="localValue -= step"
+        />
+
+        <q-btn
+          flat
+          dense
+          round
+          class="counter-popup__btn"
+          icon="remove"
+          aria-label="Minus eins"
+          @click="localValue--"
+        />
+
+        <q-btn
+          flat
+          dense
+          round
+          class="counter-popup__btn"
+          icon="add"
+          aria-label="Plus eins"
+          @click="localValue++"
+        />
+
+        <q-btn
+          v-for="step in rightSteps"
+          :key="`right-${step}`"
+          flat
+          dense
+          round
+          class="counter-popup__btn counter-popup__step"
+          :label="`+${step}`"
+          :aria-label="`Plus ${step}`"
+          @click="localValue += step"
+        />
+      </div>
+    </q-card>
   </q-popup-proxy>
 </template>
 
 <script setup>
+import { computed, ref, watch } from 'vue'
 import { getCssVar } from 'quasar'
-import { ref, watch } from 'vue'
+import { useStoreConfig } from '@/stores/storeConfig'
 
 // region PROPS
 
@@ -88,6 +143,21 @@ const emit = defineEmits(['update:value'])
 
 // region VARIABLES
 
+const storeConfig = useStoreConfig()
+
+// Version 1 (klassisch, Default) oder Version 2 (Stepper-Reihe).
+const isStepper = computed(
+  () => Number(storeConfig.settings.counterPopupVersion) === 2
+)
+
+// Schritte nach außen: links absteigend, rechts aufsteigend.
+const leftSteps = computed(
+  () => [...props.steps].map(Number).filter(Boolean).sort((a, b) => b - a)
+)
+const rightSteps = computed(
+  () => [...props.steps].map(Number).filter(Boolean).sort((a, b) => a - b)
+)
+
 const borderColor = ref(getCssVar('primary'))
 const localValue = ref(props.value)
 const iconSize = 'md'
@@ -117,3 +187,29 @@ watch(() => localValue.value, () => {
 
 // endregion
 </script>
+
+<style scoped>
+.counter-popup__stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  padding: 4px 6px;
+}
+
+.counter-popup__btn {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+
+  color: inherit;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.counter-popup__step {
+  font-size: 10px;
+  font-weight: 700;
+}
+</style>

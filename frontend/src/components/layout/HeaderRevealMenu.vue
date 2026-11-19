@@ -74,17 +74,13 @@
 import {computed} from 'vue'
 import {AppFullscreen} from 'quasar'
 
-import {useStoreConfig} from '@/stores/storeConfig'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import ToolSwitcherSelect from '@/components/layout/ToolSwitcherSelect.vue'
 
-const storeConfig = useStoreConfig()
 const layoutHeaderStore = useLayoutHeaderStore()
 
-// Nur zeigen, wenn ein Ausblend-Modus aktiv ist und der Header wirklich weg ist.
-const show = computed(
-  () => storeConfig.settings.headerMode !== 'normal' && !layoutHeaderStore.headerVisible
-)
+// Nur zeigen, wenn der Header wirklich weg ist (Ausblenden ist eine Handlung).
+const show = computed(() => !layoutHeaderStore.headerVisible)
 
 // AppFullscreen.isActive ist reaktiv (Quasar-Plugin) – kein eigener Listener nötig.
 const isFullscreen = computed(() => AppFullscreen.isActive)

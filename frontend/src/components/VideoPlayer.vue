@@ -148,6 +148,7 @@
         <q-tooltip>Wiedergabe-Optionen</q-tooltip>
 
         <q-menu
+          v-model="controlsMenuOpen"
           anchor="top middle"
           self="bottom middle"
           dark
@@ -170,6 +171,7 @@
             </q-btn>
 
             <q-btn
+              ref="muteButtonRef"
               flat
               round
               dense
@@ -177,8 +179,48 @@
               :class="{ 'video-controls-btn--active': isMuted }"
               :aria-label="isMuted ? 'Ton an' : 'Stummschalten'"
               @click="toggleMute"
+              @mouseenter="openVolumeMenu"
+              @mouseleave="scheduleVolumeMenuClose"
             >
-              <q-tooltip>{{ isMuted ? 'Ton an' : 'Stummschalten' }}</q-tooltip>
+              <q-tooltip v-if="!volumeMenuOpen">
+                {{ isMuted ? 'Ton an' : 'Stummschalten' }}
+              </q-tooltip>
+
+              <q-menu
+                v-model="volumeMenuOpen"
+                anchor="top middle"
+                self="bottom middle"
+                dark
+                class="video-volume-menu"
+                @mouseenter="cancelVolumeMenuClose"
+                @mouseleave="scheduleVolumeMenuClose"
+                @click.stop
+              >
+                <div class="video-volume-menu__body">
+                  <q-icon
+                    :name="volumeLevel === 0
+                      ? 'volume_off'
+                      : volumeLevel < 50
+                        ? 'volume_down'
+                        : 'volume_up'"
+                    size="18px"
+                  />
+
+                  <q-slider
+                    :model-value="volumeLevel"
+                    :min="0"
+                    :max="100"
+                    :step="5"
+                    class="video-volume-menu__slider"
+                    aria-label="Lautstärke"
+                    @update:model-value="setVolumePercent"
+                  />
+
+                  <span class="video-volume-menu__value">
+                    {{ volumeLevel }}%
+                  </span>
+                </div>
+              </q-menu>
             </q-btn>
 
             <q-btn
@@ -295,6 +337,7 @@ import {
   getFileHandleByPath
 } from '@/utils/localFileSystem'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
+import {useStoreConfig} from '@/stores/storeConfig'
 import {extractYouTubeId} from '@/utils/youtube'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 // endregion
@@ -306,6 +349,8 @@ const props = defineProps({
     default: null
   },
 
+  // Deprecated/ignoriert: Es wird nie automatisch gestartet (immer nur
+  // cue/preload). Nur noch der API-Kompatibilität wegen vorhanden.
   autoplay: {
     type: Boolean,
     default: false
@@ -371,15 +416,25 @@ const {
 } = useMusicPlayer()
 
 const localFiles = useLocalFileAccessStore()
+const storeConfig = useStoreConfig()
+
+// Lautstärke kommt aus der globalen Geräte-Einstellung (Default 50 %).
+const clampVolume = value => Math.min(1, Math.max(0, Number(value) || 0))
 
 // volume overlay
 const volumeOverlayVisible = ref(false)
-const volumeLevel = ref(100)
+const volumeLevel = ref(Math.round(clampVolume(storeConfig.settings.volume) * 100))
 let volumeOverlayTimeout = null
+
+// Hover-Lautstärkekarte am Mute-Button
+const muteButtonRef = ref(null)
+const volumeMenuOpen = ref(false)
+let volumeMenuCloseTimeout = null
 
 // Wiedergabe-Optionen (Mini-Toolbar)
 const loopEnabled = ref(false)
 const isMuted = ref(false)
+const controlsMenuOpen = ref(false)
 
 let controlsHideTimeout = null
 let playerHovered = false
@@ -388,9 +443,16 @@ let controlsHold = false
 let youtubePlayer = null
 let youtubePlayerReady = null
 let playbackRequest = 0
-let lastScrollPosition = 0
 let youtubeProgressInterval = null
 let playRequested = false
+
+/*
+ * Website-Vollbild (Header, Skilltree-Toolbar, RLG-Settings über
+ * AppFullscreen) und Player-Vollbild (dieser Button) benutzen beide den
+ * Dokument-Fullscreen. Ohne dieses Flag würde der Player bei jedem fremden
+ * Fullscreen-Aufruf in sein eigenes Layout springen.
+ */
+let ownsDocumentFullscreen = false
 
 const showOverlay = computed(() => {
   if (!duration.value) {
@@ -446,7 +508,6 @@ const errorDescription = computed(() => {
 // region LIFECYCLE HOOKS
 // Initializes the player when the component is mounted.
 onMounted(async () => {
-  window.addEventListener('scroll', rememberScrollPosition)
   document.addEventListener('fullscreenchange', handleFullscreenChange)
   window.addEventListener('keydown', handleKeyboardShortcuts)
   window.addEventListener('online', handleOnline)
@@ -458,7 +519,6 @@ onMounted(async () => {
 
 // Cleans up the player and local video URL.
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', rememberScrollPosition)
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
   window.removeEventListener('keydown', handleKeyboardShortcuts)
   window.removeEventListener('online', handleOnline)
@@ -466,8 +526,13 @@ onBeforeUnmount(() => {
   document.documentElement.classList.remove('video-fullscreen')
   document.body.classList.remove('video-fullscreen')
 
-  if (document.fullscreenElement === document.documentElement) {
-    document.exitFullscreen().catch(() => {})
+  // Nur den vom Player geöffneten Fullscreen beenden. Ein Website-Vollbild
+  // (Header/Toolbar) gehört nicht dem Player und bleibt beim Navigieren offen.
+  if (ownsDocumentFullscreen) {
+    ownsDocumentFullscreen = false
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {})
+    }
   }
 
   clearTimeout(controlsHideTimeout)
@@ -487,10 +552,31 @@ onBeforeUnmount(() => {
 // region WATCHERS
 // Reloads the player whenever the supplied video changes.
 
+/*
+ * Beobachtet die **Wiedergabe-Identität**, nicht das Objekt: Eltern bauen
+ * die `video`-Prop teilweise bei jedem Render neu (z. B.
+ * `resolveSkillVideo()` direkt im Template). Ein Watcher auf der Objekt-
+ * Referenz würde dann bei jedem Render `playVideo()` auslösen – das Video
+ * springt zurück auf das YouTube-Thumbnail und beginnt von vorn.
+ */
+const playbackKey = computed(() => {
+  const video = props.video
+
+  if (!video) {
+    return ''
+  }
+
+  return [
+    video.id ?? '',
+    extractYouTubeId(video.youtubeId || video.id) ?? '',
+    video.localFilePath ?? ''
+  ].join('|')
+})
+
 watch(
-  () => props.video,
-  async video => {
-    await playVideo(video)
+  playbackKey,
+  async () => {
+    await playVideo(props.video)
     await nextTick()
 
     // fokus player after video change
@@ -521,11 +607,23 @@ function handleLocalVideoReady() {
 
   duration.value = localVideo.value?.duration ?? 0
 
-  localVideo.value.playbackRate = props.playbackRate
+  if (localVideo.value) {
+    localVideo.value.playbackRate = props.playbackRate
+
+    const initialVolume = clampVolume(storeConfig.settings.volume)
+
+    localVideo.value.volume = initialVolume
+    localVideo.value.muted = initialVolume === 0
+
+    volumeLevel.value = Math.round(initialVolume * 100)
+    isMuted.value = localVideo.value.muted
+  }
 
   emit('ready')
 
-  if (!props.autoplay && !playRequested) {
+  // Regel: nie automatisch starten – nur cue/preload. `autoplay` wird
+  // bewusst ignoriert; Play nur über explizite Nutzer-Interaktion.
+  if (!playRequested) {
     return
   }
 
@@ -659,7 +757,7 @@ async function playVideo(video) {
   isPlaying.value = false
   showPlayerControls()
 
-  playRequested = playRequested || props.autoplay
+  // Regel: nie automatisch starten. `autoplay` wird ignoriert.
 
   stopYoutubeProgressPolling()
 
@@ -728,7 +826,7 @@ async function playVideo(video) {
   try {
     youtubePlayer.setPlaybackRate(props.playbackRate)
 
-    if (props.autoplay || playRequested) {
+    if (playRequested) {
       youtubePlayer.loadVideoById(youtubeId)
       playRequested = false
     } else {
@@ -754,8 +852,21 @@ function play() {
     return
   }
 
-  // YouTube wird von playVideo() gestartet,
-  // sobald das aktuell angeforderte Video geladen/gecued wurde.
+  // YouTube: gecued → direkt starten; sonst erledigt das playVideo().
+  if (youtubePlayer) {
+    youtubePlayer.playVideo?.()
+    playRequested = false
+  }
+}
+
+// Play/Pause für die Leertaste.
+function togglePlayback() {
+  if (isPlaying.value) {
+    pause()
+    return
+  }
+
+  play()
 }
 
 // Pauses the currently playing video.
@@ -881,6 +992,24 @@ function handleKeyboardShortcuts(event) {
     return
   }
 
+  // Leertaste: immer Play/Pause – auch bei offenem Menü. Ausnahme ist
+  // der Mute-Button: hat er den Fokus, bleibt Space sein nativer Klick.
+  if (event.code === 'Space' || event.key === ' ') {
+    const muteElement = muteButtonRef.value?.$el ?? muteButtonRef.value
+
+    if (
+      muteElement instanceof HTMLElement &&
+      muteElement.contains(document.activeElement)
+    ) {
+      return
+    }
+
+    event.preventDefault()
+    togglePlayback()
+    handleUserInteraction()
+    return
+  }
+
   // Pfeiltasten nur steuern, wenn der Player aktiv ist
   const playerIsActive =
     playerHovered ||
@@ -948,7 +1077,55 @@ function changeVolume(direction) {
     return
   }
 
+  persistVolume()
   showVolumeOverlay()
+}
+
+// Übernimmt die aktuelle Lautstärke in die globale Geräte-Einstellung.
+function persistVolume() {
+  storeConfig.settings.volume = clampVolume(volumeLevel.value / 100)
+}
+
+// Setzt die Lautstärke direkt (Slider in der Hover-Karte und Keyboard).
+function setVolumePercent(percent) {
+  const value = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)))
+
+  if (localVideo.value) {
+    localVideo.value.volume = value / 100
+    localVideo.value.muted = value === 0
+  }
+
+  if (youtubePlayerReady && youtubePlayer) {
+    youtubePlayer.setVolume(value)
+
+    if (value === 0) {
+      youtubePlayer.mute()
+    } else if (youtubePlayer.isMuted()) {
+      youtubePlayer.unMute()
+    }
+  }
+
+  volumeLevel.value = value
+  isMuted.value = value === 0
+  persistVolume()
+}
+
+// Hover-Karte am Mute-Button (Desktop): kurz offen halten, damit die
+// Maus vom Button in die Karte wandern kann.
+function openVolumeMenu() {
+  clearTimeout(volumeMenuCloseTimeout)
+  volumeMenuOpen.value = true
+}
+
+function cancelVolumeMenuClose() {
+  clearTimeout(volumeMenuCloseTimeout)
+}
+
+function scheduleVolumeMenuClose() {
+  clearTimeout(volumeMenuCloseTimeout)
+  volumeMenuCloseTimeout = window.setTimeout(() => {
+    volumeMenuOpen.value = false
+  }, 250)
 }
 
 function showVolumeOverlay() {
@@ -994,6 +1171,9 @@ function handleLocalVolumeChange() {
   volumeLevel.value = Math.round(
     (localVideo.value.muted ? 0 : localVideo.value.volume) * 100
   )
+
+  // Auch Änderungen über die nativen Controls gelten global.
+  persistVolume()
 }
 
 // handle video navigation
@@ -1090,7 +1270,21 @@ function initializeYouTubePlayer() {
           events: {
             onReady: () => {
               youtubePlayer.setPlaybackRate(props.playbackRate)
-              isMuted.value = Boolean(youtubePlayer.isMuted?.())
+
+              const initialVolume = Math.round(
+                clampVolume(storeConfig.settings.volume) * 100
+              )
+
+              youtubePlayer.setVolume(initialVolume)
+
+              if (initialVolume === 0) {
+                youtubePlayer.mute()
+                isMuted.value = true
+              } else {
+                isMuted.value = Boolean(youtubePlayer.isMuted?.())
+              }
+
+              volumeLevel.value = initialVolume
 
               resolve()
             },
@@ -1166,76 +1360,135 @@ function initializeYouTubePlayer() {
 // endregion
 
 // region FULLSCREEN
-// Toggles fullscreen mode for the entire player.
+/**
+ * Es gibt zwei Vollbild-Begriffe, die sich denselben Dokument-Fullscreen
+ * teilen:
+ *  - **Website-Vollbild** → `AppFullscreen` (Header-Reveal, Skilltree-Toolbar,
+ *    RLG-Settings). Nur die Browser-Chrome verschwindet.
+ *  - **Player-Vollbild** → dieser Button. Zusätzlich wird das Player-Layout
+ *    aktiviert (`video-container--fullscreen`, `body.video-fullscreen`).
+ *
+ * `ownsDocumentFullscreen` unterscheidet beides: Fremde Aufrufe dürfen das
+ * Player-Layout weder aktivieren noch beenden.
+ */
+
+function applyPlayerFullscreenLayout() {
+  isFullscreen.value = true
+  document.documentElement.classList.add('video-fullscreen')
+  document.body.classList.add('video-fullscreen')
+}
+
+function clearPlayerFullscreenLayout() {
+  isFullscreen.value = false
+  document.documentElement.classList.remove('video-fullscreen')
+  document.body.classList.remove('video-fullscreen')
+}
+
+function focusPlayer() {
+  if (localVideo.value) {
+    localVideo.value.focus()
+  } else {
+    videoContainer.value?.querySelector('iframe')?.focus()
+  }
+}
+
+async function unlockOrientation() {
+  try {
+    await screen.orientation.unlock()
+  } catch {
+    // Orientation Lock wird nicht unterstützt
+  }
+}
+
+// Toggles the player fullscreen (not the website fullscreen).
 async function toggleFullscreen() {
   if (!videoContainer.value) {
     return
   }
 
-  if (document.fullscreenElement) {
-    await document.exitFullscreen()
-
-    try {
-      await screen.orientation.unlock()
-    } catch {
-      // Orientation Lock wird nicht unterstützt
-    }
-  } else {
-    // Das komplette Dokument in Fullscreen nehmen, damit Music-Overlay
-    // und Quasar-Dialoge (Portale im <body>) sichtbar bleiben.
-    await document.documentElement.requestFullscreen()
-    handleUserInteraction()
-    if (localVideo.value) {
-      localVideo.value.focus()
-    } else {
-      const iframe = videoContainer.value?.querySelector('iframe')
-      iframe?.focus()
-    }
-
-    try {
-      await screen.orientation.lock('landscape')
-    } catch {
-      // Orientation Lock wird nicht unterstützt
-    }
-  }
-}
-
-// Restores the previous scroll position after leaving fullscreen.
-function handleFullscreenChange() {
-  isFullscreen.value = document.fullscreenElement === document.documentElement
-  document.documentElement.classList.toggle(
-    'video-fullscreen',
-    isFullscreen.value
-  )
-  document.body.classList.toggle('video-fullscreen', isFullscreen.value)
-
+  // Player-Vollbild verlassen
   if (isFullscreen.value) {
+    clearPlayerFullscreenLayout()
+    await unlockOrientation()
+
+    // Nur den Fullscreen beenden, den der Player selbst geöffnet hat.
+    // Ein Website-Vollbild (Header) bleibt bestehen.
+    if (ownsDocumentFullscreen) {
+      ownsDocumentFullscreen = false
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {})
+      }
+    }
+
+    centerPlayerInViewport()
     return
   }
 
-  requestAnimationFrame(() => {
-    window.scrollTo({
-      top: lastScrollPosition,
-      behavior: 'instant'
-    })
-  })
+  if (!document.fullscreenElement) {
+    // Das komplette Dokument in Fullscreen nehmen, damit Music-Overlay
+    // und Quasar-Dialoge (Portale im <body>) sichtbar bleiben.
+    try {
+      await document.documentElement.requestFullscreen()
+    } catch {
+      return
+    }
+    ownsDocumentFullscreen = true
+  }
 
-  // wenn fullscreen verlassen wird → fokus auf player
+  applyPlayerFullscreenLayout()
   handleUserInteraction()
+  focusPlayer()
 
-  if (localVideo.value) {
-    localVideo.value.focus()
-  } else {
-    const iframe = videoContainer.value?.querySelector('iframe')
-    iframe?.focus()
+  try {
+    await screen.orientation.lock('landscape')
+  } catch {
+    // Orientation Lock wird nicht unterstützt
   }
 }
 
-// Remembers the scroll position before entering fullscreen.
-function rememberScrollPosition() {
-  if (!document.fullscreenElement) {
-    lastScrollPosition = window.scrollY
+/**
+ * Reagiert nur auf das **Verlassen** des Fullscreens. Aktiviert wird das
+ * Player-Layout ausschließlich in `toggleFullscreen()` – sonst würde jeder
+ * Website-Fullscreen (Header/Toolbar) den Player mitnehmen.
+ */
+function handleFullscreenChange() {
+  if (document.fullscreenElement) {
+    return
   }
+
+  ownsDocumentFullscreen = false
+
+  if (!isFullscreen.value) {
+    return
+  }
+
+  clearPlayerFullscreenLayout()
+  unlockOrientation()
+  centerPlayerInViewport()
+  handleUserInteraction()
+  focusPlayer()
+}
+
+// Nach dem Fullscreen wird der Viewport auf den Player zentriert
+// (im Builder liegt er am Seitenende ⇒ effektiv ganz nach unten).
+function centerPlayerInViewport() {
+  requestAnimationFrame(() => {
+    const element = videoContainer.value
+
+    if (!element) {
+      return
+    }
+
+    const rect = element.getBoundingClientRect()
+    const viewportHeight = window.innerHeight
+    const offset = Math.max(0, (viewportHeight - rect.height) / 2)
+    const target = window.scrollY + rect.top - offset
+
+    window.scrollTo({
+      top: Math.max(0, target),
+      behavior: 'instant'
+    })
+  })
 }
 
 /**
@@ -1270,9 +1523,16 @@ function handlePlayerEnter() {
 // Only needed for the keyboard shortcuts (volume keys).
 function handlePlayerLeave() {
   playerHovered = false
+
+  // Verlässt die Maus den Player, läuft die Inaktivitätsuhr weiter.
+  if (isPlaying.value && !controlsHold) {
+    scheduleControlsHide()
+  }
 }
 
 // Starts the timer that hides the overlay while playing.
+// Solange die Maus über dem Player steht (auch über dem YouTube-iframe,
+// der keine mousemove-Events liefert), bleibt das Overlay sichtbar.
 function scheduleControlsHide() {
   clearTimeout(controlsHideTimeout)
 
@@ -1281,8 +1541,12 @@ function scheduleControlsHide() {
   }
 
   controlsHideTimeout = window.setTimeout(() => {
-    if (isPlaying.value && !controlsHold) {
+    if (isPlaying.value && !controlsHold && !playerHovered) {
       showControls.value = false
+
+      // Menüs hängen in `body` und würden sonst sichtbar bleiben.
+      controlsMenuOpen.value = false
+      volumeMenuOpen.value = false
     }
   }, 4000)
 }
@@ -1453,6 +1717,28 @@ function holdControls(value) {
 .video-speed-menu__body {
   width: 220px;
   padding: 10px 16px 6px;
+}
+
+// Hover-Lautstärkekarte über dem Mute-Button
+.video-volume-menu__body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  width: 200px;
+  padding: 8px 12px;
+}
+
+.video-volume-menu__slider {
+  flex: 1 1 auto;
+}
+
+.video-volume-menu__value {
+  min-width: 34px;
+
+  font-size: 11px;
+  text-align: right;
+  opacity: 0.85;
 }
 
 .video-speed-menu__head {

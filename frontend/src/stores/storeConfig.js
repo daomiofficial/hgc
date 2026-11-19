@@ -34,9 +34,7 @@ import {
   DEFAULT_CHAT_BUBBLE_FRIEND_COLOR
 } from '@/data/challenges/chatBubbleDesigns'
 import {
-  DEFAULT_QUESTLINE_SOUND_VOLUME,
-  QUESTLINE_SOUND_OPTIONS,
-  normalizeQuestlineSoundUrl
+  DEFAULT_QUESTLINE_SOUND_VOLUME
 } from '@/data/questlines/questlineSounds'
 
 export const useStoreConfig = defineStore(
@@ -47,7 +45,7 @@ export const useStoreConfig = defineStore(
     const defaults = {
       cookiesAccepted: false,
       darkmodeActive: true, // true = dark, false = light, null = system
-      headerMode: 'normal', // 'normal' | 'scroll' | 'auto' (data/headerModes.js)
+      headerMode: 'normal', // 'normal' | 'scroll' (data/headerModes.js)
       backgroundStars: 'overlay',
 
       // colouring
@@ -75,8 +73,33 @@ export const useStoreConfig = defineStore(
       workoutTemplatesExpanded: true,
       workoutFiltersExpanded: true,
 
+      // Globale Standard-Lautstärke (0–1) für alle Medien-Player.
+      // Startwert 50 %, Änderungen werden sofort übernommen.
+      volume: 0.5,
+
+      // Design des CounterPopup (Zahlen-Picker): 1 = klassisch,
+      // 2 = Stepper-Reihe (−5 − + +5). Gerätespezifisch.
+      counterPopupVersion: 1,
+
       // Music-Page: Cover-Format (1:1 Default, 'auto', 16:9, 4:3, 3:2, 9:16).
       musicCoverAspect: DEFAULT_MUSIC_COVER_ASPECT,
+
+      // Music-Page: Cover-Größe (Design A–C, Default B = bisherige 380 px).
+      musicCoverSize: 'b',
+
+      // Music-Page: Seiten-Layout (gerätespezifisch, kein Sync).
+      // 'default'    = Karte + Standard-Margin + Seitenkopf
+      // 'no-header'  = Karte + Standard-Margin, ohne Seitenkopf (Ausgangszustand)
+      // 'fullscreen' = randlos ohne Karte/Kopf + Browser-Vollbild
+      musicPageDesign: 'no-header',
+
+      // Music-Page: Karte mit Standard-Margin statt randlos.
+      musicPageCard: false,
+
+      // Audio-Player (Overlay): Rand-Design.
+      // 'fade' = Bloom + Transparenzverlauf (Default), 'soft' = leichter
+      // Verlauf, 'classic' = runde Kante ohne Maske, 'hard' = eckig, hart.
+      audioPlayerEdge: 'fade',
 
       // Musikbibliothek/Player: Quelle für Titel und Interpret.
       // 'title'/'artist' = Metadaten, fileName* = Teile des Dateinamens.
@@ -105,9 +128,8 @@ export const useStoreConfig = defineStore(
       // OS-Benachrichtigung bei neuen Chat-Nachrichten (Default aus).
       chatMessageNotifications: false,
 
-      // Questline-Narrator: kurzer Weiter-Sound + Lautstärke.
-      // Gerätespezifische UI-Präferenz, default aus ('' = kein Sound).
-      questlineNextSound: '',
+      // Questline-Narrator: globale Lautstärke für Next-Sound und
+      // Background Music; die Sounds selbst liegen pro Questline.
       questlineSoundVolume: DEFAULT_QUESTLINE_SOUND_VOLUME,
     }
 
@@ -148,6 +170,24 @@ export const useStoreConfig = defineStore(
         settings.headerMode = settings.revealLayoutHeader === true
           ? 'scroll'
           : 'normal'
+      }
+
+      // Music-Page: Layout-Preset + Karten-Toggle (neue Felder, alte Configs
+      // landen auf dem bisherigen randlosen Zustand).
+      if (!['default', 'no-header', 'fullscreen'].includes(settings.musicPageDesign)) {
+        settings.musicPageDesign = 'no-header'
+      }
+
+      if (typeof settings.musicPageCard !== 'boolean') {
+        settings.musicPageCard = false
+      }
+
+      if (!['a', 'b', 'c'].includes(settings.musicCoverSize)) {
+        settings.musicCoverSize = 'b'
+      }
+
+      if (!['fade', 'soft', 'classic', 'hard'].includes(settings.audioPlayerEdge)) {
+        settings.audioPlayerEdge = 'fade'
       }
 
       // Workout-Builder-UI-Toggles: Altbestand kann null/undefined sein,
@@ -238,21 +278,23 @@ export const useStoreConfig = defineStore(
         settings.chatMessageNotifications = false
       }
 
-      // Questline-Sounds: unbekannte/entfernte Sound-Pfade fallen auf
-      // "aus" zurück; die Lautstärke bleibt im Bereich 0–1.
-      const nextSound = normalizeQuestlineSoundUrl(settings.questlineNextSound)
-
-      settings.questlineNextSound = QUESTLINE_SOUND_OPTIONS.some(
-        option => option.value === nextSound
-      )
-        ? nextSound
-        : ''
-
+      // Questline-Sounds: Die Lautstärke bleibt im Bereich 0–1.
       const soundVolume = Number(settings.questlineSoundVolume)
 
       settings.questlineSoundVolume = Number.isFinite(soundVolume)
         ? Math.min(1, Math.max(0, soundVolume))
         : DEFAULT_QUESTLINE_SOUND_VOLUME
+
+      // Globale Standard-Lautstärke (0–1) für Video- und Musik-Player.
+      const mediaVolume = Number(settings.volume)
+
+      settings.volume = Number.isFinite(mediaVolume)
+        ? Math.min(1, Math.max(0, mediaVolume))
+        : 0.5
+
+      settings.counterPopupVersion = Number(settings.counterPopupVersion) === 2
+        ? 2
+        : 1
 
       delete settings.revealLayoutHeader
 

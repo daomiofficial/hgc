@@ -340,8 +340,8 @@ const germanTexts = {
       '1 Punkt je Mastery-Stufe (0–5) — nur für aktive oder gemeisterte Skills ' +
       'und nur, wenn die Anzeige auf „Stufen" steht. Die Zuordnung zu Stärke, ' +
       'Geschicklichkeit usw. kommt vom Skill oder vom Standard seines Skilltrees; ' +
-      '„keine Punkte" schließt einen Skill bewusst aus. Pro Anzeigefeld sind ' +
-      'höchstens 6 Werte möglich.'
+      '„keine Punkte" schließt einen Skill bewusst aus. Es gibt keine feste ' +
+      'Slot-Grenze: die Zahl der Felder wächst mit den Charakterwerten mit.'
   },
   none: {
     label: 'Was keine Punkte gibt',

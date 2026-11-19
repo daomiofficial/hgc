@@ -14,7 +14,7 @@
     <wrapper-card>
       <VideoPlayer
         :video="activeVideo"
-        :autoplay="true"
+        :autoplay="false"
       />
     </wrapper-card>
   </q-page>

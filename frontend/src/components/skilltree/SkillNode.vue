@@ -4,6 +4,10 @@
     :class="[
       `skill-node--${data.state}`,
       `skill-node--rarity-${data.rarity}`,
+      masteryComplete ? 'skill-node--mastered' : '',
+      masteryComplete && data.state === 'available'
+        ? 'skill-node--mastered-off'
+        : '',
       designId ? `skill-node--design-${designId}` : '',
       {
         'skill-node--badges-border': badgesAtBorder,
@@ -25,16 +29,17 @@
     @click="handleClick"
   >
 
-    <!-- FOKUS-STUFE (persönliche Trainingsabsicht) -->
+    <!-- FOKUS-STUFE (persönliche Trainingsabsicht)
+         Angezeigt wird die Rangfolge: 1 = Primärer Fokus … 3 = Beobachten. -->
     <div
       v-if="focusTier"
       class="skill-node__focus-badge"
       :class="`skill-node__focus-badge--${focusTier}`"
-      :title="`Fokus-Stufe ${focusTier}`"
-      :aria-label="`Fokus-Stufe ${focusTier}`"
+      :title="`Fokus-Stufe ${focusTierRank}`"
+      :aria-label="`Fokus-Stufe ${focusTierRank}`"
     >
       <q-icon name="mdi-target" size="10px"/>
-      <span>{{ focusTier }}</span>
+      <span>{{ focusTierRank }}</span>
     </div>
 
     <!-- FORTSCHRITTS-STAPEL:
@@ -585,19 +590,20 @@
       {{ stateLabel }}
     </div>
 
-    <!-- GOLD EMBLEM WASH (mastered) -->
+    <!-- GOLD EMBLEM WASH (mastered, auch ausgeschaltet) -->
     <div
-      v-if="data.state === 'mastered'"
+      v-if="masteryComplete"
       class="skill-node__emblem"
     />
 
     <!-- ZWEIG EINKLAPPEN
-         Hängt als kleine Pille an der Unterkante. Eingeklappt bleibt sie
-         sichtbar und nennt die Anzahl der ausgeblendeten Nodes; offen
-         erscheint nur der Chevron (bei Hover/Fokus). -->
+         Runder Randbutton an der Unterkante (gleiches Design wie
+         3-Punkte/Zoom). Eingeklappt bleibt er sichtbar und nennt die
+         Anzahl der ausgeblendeten Nodes; offen erscheint nur der Chevron
+         (Reveal wie der Zoom-Button: Hover, Fokus, Auswahl, 2x). -->
     <q-btn
       v-if="canCollapse"
-      class="skill-node__collapse"
+      class="skill-node__collapse skill-node__corner-btn skill-node__edge-btn skill-node__reveal toolbar-btn"
       :class="{'skill-node__collapse--folded': collapsed}"
       :aria-label="collapseLabel"
       :title="collapseLabel"
@@ -609,7 +615,6 @@
     >
       <q-icon
         :name="collapsed ? 'mdi-chevron-down' : 'mdi-chevron-up'"
-        size="14px"
       />
 
       <span
@@ -619,11 +624,12 @@
     </q-btn>
 
     <!-- ALLES DARÜBER EINKLAPPEN
-         Oben links, Gegenstück zum Einklappen unten. Blendet alles außer
-         diesem Branch aus; aktiv bleibt der Button sichtbar. -->
+         Oben links, Gegenstück zum Einklappen unten – gleiches Design,
+         nur Icon, Position und Tooltip unterscheiden sich. Blendet alles
+         außer diesem Branch aus; aktiv bleibt der Button sichtbar. -->
     <q-btn
       v-if="canIsolate"
-      class="skill-node__isolate"
+      class="skill-node__isolate skill-node__corner-btn skill-node__edge-btn skill-node__reveal toolbar-btn"
       :class="{'skill-node__isolate--active': isolated}"
       :aria-label="isolateLabel"
       :title="isolateLabel"
@@ -637,7 +643,6 @@
         :name="isolated
           ? 'mdi-chevron-double-down'
           : 'mdi-chevron-double-up'"
-        size="14px"
       />
       <q-tooltip>{{ isolateLabel }}</q-tooltip>
     </q-btn>
@@ -679,32 +684,36 @@
       @click.stop="finishImageEdit"
     />
 
-    <!-- ANKER unten: Endpunkt der Kanten, immer am Rahmen. -->
-    <Handle
-      id="anchor-bottom"
-      type="source"
-      :position="Position.Bottom"
-      :connectable="false"
-      class="skill-node__handle-anchor"
-    />
+    <!-- ANKER unten: Endpunkt der Kanten, immer am Rahmen.
+         Außerhalb eines Vue-Flow-Canvas (z. B. Cover-Ansicht) entfallen
+         die Handles: sie brauchen einen Node-Kontext. -->
+    <template v-if="showHandles">
+      <Handle
+        id="anchor-bottom"
+        type="source"
+        :position="Position.Bottom"
+        :connectable="false"
+        class="skill-node__handle-anchor"
+      />
 
-    <!-- GREIFPUNKT unten: immer gerendert, in der Ansicht unsichtbar. -->
-    <Handle
-      id="grab-bottom"
-      type="source"
-      :position="Position.Bottom"
-      class="skill-node__handle-grab"
-    />
+      <!-- GREIFPUNKT unten: immer gerendert, in der Ansicht unsichtbar. -->
+      <Handle
+        id="grab-bottom"
+        type="source"
+        :position="Position.Bottom"
+        class="skill-node__handle-grab"
+      />
+    </template>
 
     <!-- EDIT-MODUS: NODE-MENÜ (oben rechts) -->
     <div
       v-if="editMode && !data.embeddedTreeId"
-      class="skill-node__menu"
+      class="skill-node__menu skill-node__reveal"
       :class="{'skill-node__menu--open': isMenuOpen}"
       @pointerdown.stop
     >
       <q-btn
-        class="skill-node__menu-button toolbar-btn"
+        class="skill-node__corner-btn skill-node__edge-btn toolbar-btn"
         icon="mdi-dots-vertical"
         dense
         flat
@@ -836,12 +845,12 @@
          (verkleinern), wenn der Node bereits 2x ist. -->
     <div
       v-if="!data.embeddedTreeId && !imageEditing"
-      class="skill-node__zoom"
+      class="skill-node__zoom skill-node__reveal"
       :class="{'skill-node__zoom--open': expanded}"
       @pointerdown.stop
     >
       <q-btn
-        class="skill-node__menu-button toolbar-btn"
+        class="skill-node__corner-btn skill-node__edge-btn toolbar-btn"
         :icon="expanded ? 'mdi-arrow-top-left' : 'mdi-arrow-bottom-right'"
         dense
         flat
@@ -988,6 +997,14 @@ const props = defineProps({
   imageEditing: {
     type: Boolean,
     default: false
+  },
+
+  // Nur im Vue-Flow-Canvas nötig: Kanten-Anker und Greifpunkte. Außerhalb
+  // (z. B. großes Cover auf der Skills-Seite) würden sie einen Node-Kontext
+  // erwarten, den es dort nicht gibt.
+  showHandles: {
+    type: Boolean,
+    default: true
   }
 })
 
@@ -1309,6 +1326,12 @@ const masteryPercent = computed(
   () => percentFromMastery(props.data?.mastery ?? 0)
 )
 
+// Volle Mastery = gemeistert – unabhängig davon, ob der Skill gerade
+// eingeschaltet ist. Dadurch bleibt der Gold-Look auch im Zustand „aus“.
+const masteryComplete = computed(
+  () => (Number(props.data?.mastery) || 0) >= MASTERY_MAX
+)
+
 const masteryIsLearned = computed(
   () => props.data?.state === 'active' || props.data?.state === 'mastered'
 )
@@ -1466,6 +1489,12 @@ const focusTier = computed(() => {
   return [1, 2, 3].includes(value) ? value : 0
 })
 
+// Anzeige-Stufe: Primärer Fokus = 1 … Beobachten = 3. Der gespeicherte
+// Wert bleibt unverändert (3 = stärkster Fokus, siehe Highlight-Logik).
+const focusTierRank = computed(
+  () => (focusTier.value ? 4 - focusTier.value : 0)
+)
+
 // ─────────────────────────────────────────
 // GLOW-RINGE
 // ─────────────────────────────────────────
@@ -1545,7 +1574,7 @@ const collapseLabel = computed(() => {
 
   return props.collapsed
     ? `${count} ${unit} ausgeblendet – Zweig ausklappen`
-    : `Zweig einklappen (${count} ${unit})`
+    : `Von unten einklappen (Zweig, ${count} ${unit})`
 })
 
 function handleCollapseClick() {
@@ -1553,8 +1582,8 @@ function handleCollapseClick() {
 }
 
 const isolateLabel = computed(() => props.isolated
-  ? 'Branch-Isolation aufheben'
-  : 'Alles darüber einklappen'
+  ? 'Baum wieder ausklappen'
+  : 'Von oben einklappen (Baum)'
 )
 
 function handleIsolateClick() {
@@ -1624,19 +1653,16 @@ const stateLabel = computed(() => {
     return 'Gesperrt'
   }
 
-  if (props.data.state === 'available') {
-    return 'Verfügbar'
+  // Gleiche Logik wie der Status-Chip im Detail-Panel: AN/AUS ist die
+  // Nutzer-Entscheidung, „gemeistert“ hängt an der vollen Mastery.
+  const isOn = props.data.state === 'active' ||
+    props.data.state === 'mastered'
+
+  if (masteryComplete.value) {
+    return isOn ? 'Gemeistert (AN)' : 'Gemeistert (AUS)'
   }
 
-  if (props.data.state === 'active') {
-    return 'Aktiv'
-  }
-
-  if (props.data.state === 'mastered') {
-    return 'Gemeistert'
-  }
-
-  return ''
+  return isOn ? 'Aktiv (AN)' : 'Verfügbar (AUS)'
 })
 </script>
 
@@ -1707,7 +1733,7 @@ const stateLabel = computed(() => {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 1px;
+    gap: 2px;
 
     min-width: 20px;
     height: 18px;
@@ -1726,16 +1752,48 @@ const stateLabel = computed(() => {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 
     pointer-events: none;
+
+    // Icon und Ziffer auf dieselbe optische Mitte ziehen: Das Icon hat
+    // eine 1-em-Box, die Ziffer eine 9-px-Zeile. Beide als Block-Kinder
+    // im Flex-Container verhindern Baseline-Versätze.
+    :deep(.q-icon) {
+      display: block;
+      line-height: 1;
+
+      // Optischer Ausgleich: Das Ziel-Glyph sitzt in seiner Em-Box etwas
+      // hoch – nur das Icon, nicht das Badge, minimal nach unten.
+      transform: translateY(0.5px);
+    }
+
+    > span {
+      display: flex;
+      align-items: center;
+      height: 1em;
+      line-height: 1;
+    }
   }
 
+  // F3 „Beobachten": leiser Schimmer in der Fokusfarbe.
+  &__focus-badge--1 {
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45),
+    0 0 5px color-mix(in srgb, currentColor 35%, transparent);
+  }
+
+  // F2 „Sekundärer Fokus": mittlerer Glow.
   &__focus-badge--2 {
     color: #fbbf24;
+
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45),
+    0 0 7px color-mix(in srgb, currentColor 50%, transparent);
   }
 
+  // F1 „Primärer Fokus": kräftigster Glow (zwei Lagen).
   &__focus-badge--3 {
     color: #f9a8d4;
 
-    box-shadow: 0 0 8px rgba(249, 168, 212, 0.55);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45),
+    0 0 10px color-mix(in srgb, currentColor 70%, transparent),
+    0 0 20px color-mix(in srgb, currentColor 35%, transparent);
   }
 
   // XP-STUFE (Modus "Stufen")
@@ -2003,6 +2061,11 @@ const stateLabel = computed(() => {
 
     .skill-node__zoom {
       right: 26px;
+    }
+
+    // Spiegelbild links: der Zweig-Chevron weicht dem Mastery-Kreis aus.
+    .skill-node__collapse {
+      left: 26px;
     }
   }
 
@@ -2469,6 +2532,30 @@ const stateLabel = computed(() => {
     }
   }
 
+  // GEMEISTERT, ABER AUSGESCHALTET (Chip = AUS): Der Gold-Look bleibt
+  // (Rahmen/Glow/Emblem kommen aus --mastered), der Node wird aber
+  // gedämpft. Bewusst nicht grau wie „verfügbar“ – Gold bleibt erkennbar.
+  &--transparent#{&}--mastered-off {
+    opacity: 0.55;
+    filter: saturate(0.55) brightness(0.85);
+  }
+
+  // Cover-Layout: Wie bei „verfügbar“ nur die Kinder dämpfen, damit die
+  // Titel-Pille deckend bleibt und keine Kanten durchscheinen.
+  &--transparent#{&}--mastered-off#{&}--cover-layout {
+    opacity: 1;
+    filter: none;
+
+    > :not(.skill-node__title) {
+      opacity: 0.55;
+      filter: saturate(0.55) brightness(0.85);
+    }
+
+    > .skill-node__title {
+      color: color-mix(in srgb, currentColor 82%, transparent);
+    }
+  }
+
   // Eingeklappte Nodes erhalten KEINE Sonderbehandlung: Sie werden wie
   // jeder andere inaktive Node gedämpft. Das Zähl-Badge erbt die
   // State-Dämpfung und wird erst bei Hover/Auswahl voll sichtbar.
@@ -2775,27 +2862,22 @@ const stateLabel = computed(() => {
 // starten die Verbindungen zum nächsten Node.
 // Branch-Isolation: gleiche Pille wie das Einklappen unten, aber oben links.
 // Blendet alles außer dem Branch unter diesem Node aus.
-.skill-node__isolate {
-  position: absolute;
-  left: 10px;
-  top: -12px;
-  z-index: 5;
-
-  min-width: 20px;
-  min-height: 20px;
-  height: 20px;
-  padding: 0 5px;
-
+// Gemeinsame Optik der vier Randbuttons am Skill-Node (Baum/Zweig
+// einklappen, Node-Zoom, 3-Punkte): Hintergrund = Node-Fläche, 1-px-Rahmen
+// in der Node-Rahmenfarbe, Textfarbe = Node-Textfarbe.
+.skill-node__edge-btn {
   color: inherit;
   background: var(--skill-node-background);
-  border: 1px solid var(--skill-node-frame-color) !important;
+  // 0,5 px statt 1 px: Die Buttons skalieren mit dem Canvas-Zoom, dadurch
+  // wirkt 1 px bei hohem Zoom (oder hoher Display-Skalierung) wie 2 px.
+  // Die halbe Breite bleibt als feine Haarlinie sichtbar.
+  border: 0.5px solid var(--skill-node-frame-color) !important;
   border-radius: 999px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 
-  opacity: 0;
-  pointer-events: none;
+  font-size: calc(12px * var(--skilltree-menu-scale, 1)) !important;
 
-  transition: opacity 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
 
   -webkit-tap-highlight-color: transparent;
 
@@ -2810,81 +2892,70 @@ const stateLabel = computed(() => {
   }
 }
 
-.skill-node:hover .skill-node__isolate,
-.skill-node:focus-within .skill-node__isolate,
-.skill-node__isolate--active {
+// Button-Stil „Weich“ (Skilltree-Einstellungen → Design): die vier
+// Randbuttons am Node werden randlos. „Rand“ (Default) behält den Rahmen
+// aus __edge-btn unverändert.
+.skill-tree--buttons-soft .skill-node__edge-btn {
+  border: 0 !important;
+}
+
+// ─────────────────────────────────────────
+// REVEAL DER RAND-BUTTONS (gemeinsam)
+// ─────────────────────────────────────────
+// Vorbild ist der Node-Zoom-Button: alle vier Buttons sind im Ruhezustand
+// unsichtbar, blenden mit derselben Dauer ein und reagieren auf dieselben
+// Auslöser – Hover, Fokus, geöffnetes Detail-Panel, 2x-Ansicht.
+// „Angepinnt“ bleiben nur Zustände, in denen der Button gerade eine Aktion
+// anbietet: offenes Menü, aktive Isolation, zugeklappter Zweig.
+.skill-node__reveal {
+  opacity: 0;
+  pointer-events: none;
+
+  transition: opacity 0.15s ease;
+}
+
+.skill-node:hover .skill-node__reveal,
+.skill-node:focus-within .skill-node__reveal,
+.skill-node--detail-selected .skill-node__reveal,
+.skill-node--expanded .skill-node__reveal,
+.skill-node__menu--open,
+.skill-node__isolate--active,
+.skill-node__collapse--folded {
   opacity: 1;
   pointer-events: auto;
 }
 
-@media (hover: none) {
-  .skill-node__isolate {
-    opacity: 0.55;
-    pointer-events: auto;
-  }
+.skill-node__isolate {
+  position: absolute;
+  // Gespiegelt zum 3-Punkte-Menü (oben rechts): halb über der Ecke.
+  left: -15px;
+  top: -15px;
+  z-index: 5;
 }
 
 .skill-node__collapse {
   position: absolute;
-  left: 10px;
-  bottom: -12px;
+  // Gespiegelt zum Node-Zoom-Button (unten rechts): halb über der Ecke.
+  left: -15px;
+  bottom: -15px;
   z-index: 5;
 
-  min-width: 20px;
-  min-height: 20px;
-  height: 20px;
-  padding: 0 5px;
+  // Größe/Rahmen/Fläche und die Sichtbarkeit kommen von
+  // .skill-node__corner-btn + __edge-btn + __reveal – hier steht nur noch
+  // die Position und die Ausnahme für den zugeklappten Zustand.
 
-  color: inherit;
-  background: var(--skill-node-background);
-  // !important: MainLayout setzt im Dark Mode global
-  // `body.body--dark .q-page button { border: gray solid 2px }`.
-  // Diese Regel ist spezifischer als eine normale Klassenregel.
-  border: 1px solid var(--skill-node-frame-color) !important;
-  border-radius: 999px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
-
-  transition: opacity 0.15s ease, box-shadow 0.15s ease;
-
-  -webkit-tap-highlight-color: transparent;
-
-  & :deep(.q-btn__content) {
-    flex-wrap: nowrap;
-    gap: 2px;
-    line-height: 1;
-  }
-
-  // Offener Zweig: erst bei Hover/Fokus sichtbar, damit die Nodes nicht
-  // mit Chevrons zugepflastert sind. Eingeklappt bleibt die Pille stehen.
-  &:not(.skill-node__collapse--folded) {
-    padding: 0;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  &:hover {
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  // Eingeklappt zeigt er zusätzlich die Anzahl – dann darf er breiter
+  // werden als der runde 20-px-Button.
+  &.skill-node__collapse--folded {
+    width: auto;
+    padding: 0 calc(4px * var(--skilltree-menu-scale, 1));
   }
 }
 
 .skill-node__collapse-count {
-  font-size: 11px;
+  font-size: calc(11px * var(--skilltree-menu-scale, 1));
   font-weight: 700;
   line-height: 1;
-}
-
-.skill-node:hover .skill-node__collapse:not(.skill-node__collapse--folded),
-.skill-node__collapse:not(.skill-node__collapse--folded):focus-visible {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-// Touch: kein Hover – dort bleibt der Chevron erreichbar.
-@media (hover: none) {
-  .skill-node__collapse:not(.skill-node__collapse--folded) {
-    opacity: 0.55;
-    pointer-events: auto;
-  }
 }
 
 // ─────────────────────────────────────────
@@ -2993,65 +3064,32 @@ const stateLabel = computed(() => {
 
 // NODE-MENÜ (nur im Edit-Modus)
 // Bubble hängt halb über der oberen rechten Ecke, damit sie sichtbar
-// zum Node gehört, aber nicht im Inhalt liegt.
+// zum Node gehört, aber nicht im Inhalt liegt. Die Sichtbarkeit kommt aus
+// der gemeinsamen Regel `.skill-node__reveal` (siehe oben).
 .skill-node__menu {
   position: absolute;
   top: -15px;
   right: -15px;
   z-index: 6;
-
-  // Wie die 3-Punkte-Bubble an den Verbindungen: erst bei Hover sichtbar.
-  // Der Button ragt über den Node hinaus; da er ein Kind des Nodes ist,
-  // gilt :hover auch dann weiter, wenn der Zeiger auf dem Überstand liegt.
-  opacity: 0;
-  pointer-events: none;
-
-  transition: opacity 0.15s ease;
 }
 
-.skill-node:hover .skill-node__menu,
-.skill-node:focus-within .skill-node__menu,
-.skill-node__menu--open {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-// Touch-Geräte kennen kein Hover – dort bleibt der Button sichtbar.
-@media (hover: none) {
-  .skill-node__menu {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-
-.skill-node__menu-button {
+// Gemeinsames Design der beiden runden Randbuttons (3-Punkte oben rechts,
+// Node-Zoom unten rechts). Beide tragen dieselben Klassen und sind damit
+// in Größe, Rahmen, Hintergrund, Farbe, Radius, Schatten, Hover und
+// Icon-Größe identisch. Unterschiedlich ist nur der Wrapper drumherum:
+// `.skill-node__menu` (oben rechts) und `.skill-node__zoom` (unten rechts)
+// setzen Position und Sichtbarkeit.
+.skill-node__corner-btn {
   width: calc(20px * var(--skilltree-menu-scale, 1));
   height: calc(20px * var(--skilltree-menu-scale, 1));
   min-width: calc(20px * var(--skilltree-menu-scale, 1)) !important;
   min-height: calc(20px * var(--skilltree-menu-scale, 1));
   padding: 0;
 
-  background: rgba(255, 255, 255, 0.82);
-  color: rgba(0, 0, 0, 0.7);
-
-  font-size: calc(12px * var(--skilltree-menu-scale, 1)) !important;
-
-  backdrop-filter: blur(4px);
-
-  transition: background 0.15s ease;
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.95);
-  }
-}
-
-// Dark Mode: gleiche Optik wie die 3-Punkte-Bubble an den Verbindungen.
-body.body--dark .skill-node__menu-button {
-  background: rgba(34, 32, 42, 0.92);
-  color: #f0f0f0;
-
-  &:hover {
-    background: rgba(48, 45, 60, 0.96);
+  // Icon etwas kleiner als Quasars Standard (1.715em). `em` übernimmt die
+  // Zoom-Skalierung der Schaltfläche automatisch.
+  & :deep(.q-icon) {
+    font-size: 1.25em;
   }
 }
 
@@ -3059,36 +3097,14 @@ body.body--dark .skill-node__menu-button {
 // VERGRÖSSERN (Bubble unten rechts)
 // ─────────────────────────────────────────
 
-// Gleiches Design wie das Menü oben rechts, nur an der unteren Ecke.
-// Sichtbar bei Hover, Detailauswahl (Klick) oder solange 2x aktiv ist.
+// Gleiches Design wie das Menü oben rechts (siehe .skill-node__corner-btn),
+// hier nur an der unteren Ecke. Die Sichtbarkeit kommt aus der gemeinsamen
+// Regel `.skill-node__reveal` (siehe oben).
 .skill-node__zoom {
   position: absolute;
   right: -15px;
   bottom: -15px;
   z-index: 6;
-
-  opacity: 0;
-  pointer-events: none;
-
-  transition: opacity 0.15s ease;
-}
-
-.skill-node:hover .skill-node__zoom,
-.skill-node:focus-within .skill-node__zoom,
-.skill-node--detail-selected .skill-node__zoom,
-.skill-node--expanded .skill-node__zoom {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-// Touch-Geräte: kein Hover. Deshalb erst nach Klick (Detailauswahl) bzw.
-// im aufgeklappten Zustand zeigen – nicht dauerhaft auf allen Nodes.
-@media (hover: none) {
-  .skill-node--detail-selected .skill-node__zoom,
-  .skill-node--expanded .skill-node__zoom {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }
 
 // 2x nach unten rechts: Ursprung oben links, damit die Node an ihrer

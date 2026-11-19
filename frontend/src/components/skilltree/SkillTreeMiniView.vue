@@ -1,7 +1,10 @@
 <template>
   <div
     class="skill-tree skill-tree--fixed-node-size skill-tree-mini"
-    :class="`skill-tree--${designId}`"
+    :class="[
+      `skill-tree--${designId}`,
+      `skill-tree--buttons-${skillTreeSettingsStore.buttonDesign}`
+    ]"
   >
     <VueFlow
       v-if="flowNodes.length"

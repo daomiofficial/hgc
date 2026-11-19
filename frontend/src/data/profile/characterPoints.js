@@ -7,12 +7,13 @@
  * Werte werden live aus den Skilltrees abgeleitet (1 Punkt pro
  * Mastery-Stufe, nur aktive/gemeisterte Skills im Stufen-Modus).
  *
- * Ein Anzeigefeld speichert maximal `MAX_CHARACTER_POINT_SLOTS` IDs in
- * `field.points`, in der Reihenfolge der Auswahl.
+ * Ein Anzeigefeld speichert die IDs in `field.points`, in der Reihenfolge
+ * der Auswahl. Es gibt keine feste Slot-Grenze: die Zahl der möglichen
+ * Felder wächst mit `CHARACTER_POINT_STATS` mit.
  * -------------------------------------------------------------------------
  */
 
-export const MAX_CHARACTER_POINT_SLOTS = 6
+import {getGlobalLanguage} from '@/utils/browserUtils'
 
 // Untergrenze der Balkenskala; höhere Summen skalieren relativ weiter.
 export const CHARACTER_POINT_BAR_MAX = 20
@@ -47,9 +48,20 @@ export const CHARACTER_POINT_STATS = [
     color: 'amber'
   },
   {
+    // ENGL. Titel: Endurance. Kürzel deutsch AUS, englisch END.
+    id: 'endurance',
+    label: 'Ausdauer',
+    short: 'END',
+    shortDe: 'AUS',
+    icon: 'mdi-lightning-bolt',
+    color: 'lime'
+  },
+  {
+    // ID bleibt `constitution` (steht so in `pointStat`/`skillTreePointStats`);
+    // nur der angezeigte Name ist Vitalität.
     id: 'constitution',
-    label: 'Konstitution',
-    short: 'CON',
+    label: 'Vitalität',
+    short: 'VIT',
     icon: 'mdi-heart-pulse',
     color: 'red'
   },
@@ -65,6 +77,26 @@ export const CHARACTER_POINT_STATS = [
 export const CHARACTER_POINT_STAT_IDS = CHARACTER_POINT_STATS.map(
   stat => stat.id
 )
+
+// Keine feste Grenze: die Zahl der Anzeigefelder wächst mit den Werten mit.
+export const MAX_CHARACTER_POINT_SLOTS = CHARACTER_POINT_STAT_IDS.length
+
+/**
+ * Sprachabhängiges Kürzel (DE/EN) für die Anzeige.
+ *
+ * @param {Object} stat Eigenschaft
+ * @param {string} [language] 'de' oder 'en'
+ * @returns {string} Kürzel
+ */
+export function characterPointShort(stat, language = getGlobalLanguage()) {
+  if (!stat) {
+    return ''
+  }
+
+  return language === 'de'
+    ? stat.shortDe ?? stat.short ?? ''
+    : stat.short ?? ''
+}
 
 // Gespeicherter Sonderwert: Skill gibt bewusst keine Charakterpunkte.
 export const CHARACTER_POINT_NONE = 'none'

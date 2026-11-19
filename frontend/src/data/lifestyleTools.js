@@ -50,5 +50,10 @@ export const lifestyleTools = [
     title: 'Questlines',
     link: '/questlines',
     icon: 'mdi-playlist-edit'
+  },
+  {
+    title: 'Storyline',
+    link: '/storyline',
+    icon: 'mdi-book-open-page-variant-outline'
   }
 ]

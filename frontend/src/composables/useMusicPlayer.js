@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { useStoreMusicLibrary } from '@/stores/music/storeMusicLibrary'
+import { useStoreConfig } from '@/stores/storeConfig'
 
 /*
  * Zentraler Musik-Player-State.
@@ -28,6 +29,7 @@ const error = ref('')
 let audio = null
 let currentObjectUrl = ''
 let rememberVolume = 1
+let volumeInitialized = false
 
 const hasTrack = computed(() => Boolean(currentTrack.value))
 
@@ -299,9 +301,31 @@ watch(volume, value => {
   if (audio) {
     audio.volume = value
   }
+
+  const storeConfig = useStoreConfig()
+
+  // Auch 0 (Mute) wird übernommen; der nächste Start nutzt diesen Wert.
+  storeConfig.settings.volume = Math.min(1, Math.max(0, Number(value) || 0))
 })
 
 export function useMusicPlayer() {
+  if (!volumeInitialized) {
+    const storeConfig = useStoreConfig()
+    const initial = Math.min(
+      1,
+      Math.max(0, Number(storeConfig.settings.volume) || 0.5)
+    )
+
+    volume.value = initial
+    rememberVolume = initial > 0 ? initial : 0.5
+
+    if (audio) {
+      audio.volume = initial
+    }
+
+    volumeInitialized = true
+  }
+
   return {
     isPlayerVisible,
     isLibraryOpen,

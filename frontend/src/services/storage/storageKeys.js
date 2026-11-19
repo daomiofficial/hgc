@@ -42,6 +42,8 @@ export const STORAGE_KEYS = {
   characterProfile: 'hgc-character-profile',
   // Session-Questlines (Demo): Questlines mit Trigger und Text-Blöcken.
   questlines: 'hgc-questlines',
+  // Storyline (Demo): narrativer Verlauf; vorerst lokal, nicht im Sync.
+  storyline: 'hgc-storyline',
   // V0.5: gerätespezifische Sync-Einstellungen (Backup-Wahl)
   syncSettings: 'hgc-sync-settings',
   // Share Phase 1: lokal erstellte Gast-Links inkl. Manage-Token.

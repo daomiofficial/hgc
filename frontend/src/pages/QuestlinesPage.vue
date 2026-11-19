@@ -15,6 +15,21 @@
             gespeichert.
           </p>
         </template>
+
+        <template #info-actions>
+          <q-btn
+            class="toolbar-btn q-ml-xs"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-arrow-right"
+            to="/storyline"
+            aria-label="Zur Storyline"
+          >
+            <q-tooltip>Zur Storyline</q-tooltip>
+          </q-btn>
+        </template>
       </wrapper-header>
 
       <q-card-section>
@@ -44,6 +59,11 @@
             <q-tooltip>Questline-Sounds</q-tooltip>
           </q-btn>
 
+          <SortableLockButton
+            v-model="questlineDragEnabled"
+            class="q-mr-xs"
+          />
+
           <q-btn
             round
             color="primary"
@@ -64,17 +84,19 @@
         </div>
 
         <!-- LISTE -->
-        <q-list
+        <SortableList
           v-else
-          separator
-          class="questlines-list"
+          :model-value="orderedQuestlines"
+          :unlocked="questlineDragEnabled"
+          separators
+          edit-tooltip="Bearbeiten"
+          delete-tooltip="Löschen"
+          @update:model-value="orderedQuestlines = $event"
+          @edit="openEditDialog"
+          @delete="openDeleteDialog"
         >
-          <template
-            v-for="questline in questlines"
-            :key="questline.id"
-          >
-            <q-item class="questline-row">
-              <q-item-section avatar>
+          <template #item="{ item: questline }">
+            <q-item-section avatar>
                 <q-btn
                   class="toolbar-btn"
                   flat
@@ -121,63 +143,39 @@
                 </q-item-label>
               </q-item-section>
 
-              <q-item-section side>
-                <div class="row items-center no-wrap">
-                  <q-btn
-                    class="toolbar-btn questline-row__start"
-                    flat
-                    dense
-                    no-caps
-                    :icon="questline.active
-                      ? 'mdi-stop-circle-outline'
-                      : 'mdi-play-circle-outline'"
-                    :color="questline.active ? 'positive' : 'primary'"
-                    :label="questline.active ? 'Stop' : 'Start'"
-                    :aria-label="questline.active
-                      ? 'Questline deaktivieren'
-                      : 'Questline aktivieren und starten'"
-                    @click="toggleQuestlineActive(questline)"
-                  >
-                    <q-tooltip>
-                      {{ questline.active
-                        ? 'Deaktivieren – stoppt auch die laufende Anzeige'
-                        : 'Aktivieren und jetzt starten' }}
-                    </q-tooltip>
-                  </q-btn>
+          </template>
 
-                  <q-btn
-                    class="toolbar-btn"
-                    flat
-                    round
-                    dense
-                    icon="edit"
-                    aria-label="Questline bearbeiten"
-                    @click="openEditDialog(questline)"
-                  >
-                    <q-tooltip>Bearbeiten</q-tooltip>
-                  </q-btn>
+          <template #actions="{ item: questline }">
+            <q-btn
+              class="toolbar-btn questline-row__start"
+              flat
+              dense
+              no-caps
+              :icon="questline.active
+                ? 'mdi-stop-circle-outline'
+                : 'mdi-play-circle-outline'"
+              :color="questline.active ? 'positive' : 'primary'"
+              :label="questline.active ? 'Stop' : 'Start'"
+              :aria-label="questline.active
+                ? 'Questline deaktivieren'
+                : 'Questline aktivieren und starten'"
+              @click="toggleQuestlineActive(questline)"
+            >
+              <q-tooltip>
+                {{ questline.active
+                  ? 'Deaktivieren – stoppt auch die laufende Anzeige'
+                  : 'Aktivieren und jetzt starten' }}
+              </q-tooltip>
+            </q-btn>
+          </template>
 
-                  <q-btn
-                    class="toolbar-btn"
-                    flat
-                    round
-                    dense
-                    icon="delete"
-                    color="negative"
-                    aria-label="Questline löschen"
-                    @click="openDeleteDialog(questline)"
-                  >
-                    <q-tooltip>Löschen</q-tooltip>
-                  </q-btn>
-                </div>
-              </q-item-section>
-            </q-item>
-
+          <template #below="{ item: questline }">
             <!-- INHALTE (read-only Vorschau) -->
             <q-slide-transition>
               <div
                 v-show="isExpanded(questline.id)"
                 class="questline-preview"
+                :class="{'questline-preview--drag': questlineDragEnabled}"
               >
                 <div
                   v-for="block in questline.blocks"
@@ -196,7 +194,7 @@
               </div>
             </q-slide-transition>
           </template>
-        </q-list>
+        </SortableList>
       </q-card-section>
     </wrapper-card>
 
@@ -208,40 +206,15 @@
     />
 
     <!-- QUESTLINE LÖSCHEN -->
-    <q-dialog v-model="showDelete">
-      <q-card class="questline-delete-dialog">
-        <q-card-section class="text-h6">
-          Questline löschen
-        </q-card-section>
-
-        <q-card-section>
-          Soll „{{ questlineToDelete?.title }}“ wirklich gelöscht werden?
-        </q-card-section>
-
-        <q-card-actions align="right">
-          <q-btn
-            class="toolbar-btn"
-            flat
-            no-caps
-            label="Abbrechen"
-            v-close-popup
-          />
-
-          <q-btn
-            color="negative"
-            no-caps
-            label="Löschen"
-            @click="deleteQuestlineConfirmed"
-          />
-        </q-card-actions>
-      </q-card>
-    </q-dialog>
+    <ConfirmDeleteDialog
+      v-model="showDelete"
+      title="Questline löschen"
+      :message="`Soll „${questlineToDelete?.title}“ wirklich gelöscht werden?`"
+      @confirm="deleteQuestlineConfirmed"
+    />
 
     <!-- GLOBALE QUESTLINE-SOUNDS (gerätespezifisch) -->
-    <q-dialog
-      v-model="showSoundSettings"
-      @hide="closeSoundSettings"
-    >
+    <q-dialog v-model="showSoundSettings">
       <q-card class="questline-sound-dialog">
         <q-card-section class="row items-center">
           <div class="text-h6">
@@ -269,52 +242,6 @@
             <code>public/sounds/</code>.
           </div>
 
-          <div class="questline-sound-row">
-            <q-select
-              v-model="storeConfig.settings.questlineNextSound"
-              class="col"
-              :options="QUESTLINE_SOUND_OPTIONS"
-              option-label="label"
-              option-value="value"
-              emit-value
-              map-options
-              outlined
-              dense
-              label="Weiter-Sound"
-              options-dense
-            >
-              <template #prepend>
-                <q-icon name="mdi-gesture-tap-button" size="18px"/>
-              </template>
-
-              <template #option="scope">
-                <q-item v-bind="scope.itemProps">
-                  <q-item-section avatar>
-                    <q-icon :name="scope.opt.icon" size="18px"/>
-                  </q-item-section>
-
-                  <q-item-section>
-                    <q-item-label>{{ scope.opt.label }}</q-item-label>
-                    <q-item-label caption>{{ scope.opt.description }}</q-item-label>
-                  </q-item-section>
-                </q-item>
-              </template>
-            </q-select>
-
-            <q-btn
-              class="toolbar-btn"
-              flat
-              round
-              dense
-              icon="mdi-play"
-              aria-label="Weiter-Sound anspielen"
-              :disable="!storeConfig.settings.questlineNextSound"
-              @click="previewNextSound"
-            >
-              <q-tooltip>Anspielen</q-tooltip>
-            </q-btn>
-          </div>
-
           <div>
             <div class="text-caption q-mb-xs">
               Lautstärke: {{ soundVolume }} %
@@ -329,8 +256,8 @@
           </div>
 
           <div class="text-caption text-grey-6">
-            Der Intro-Sound wird pro Questline im Edit-Dialog gewählt
-            (einmal oder als Loop).
+            Next-Dialog-Sound und Background Music werden pro Questline im
+            Edit-Dialog gewählt.
           </div>
         </q-card-section>
 
@@ -356,20 +283,18 @@ import {useQuasar} from 'quasar'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
+import ConfirmDeleteDialog from '@/components/general/ConfirmDeleteDialog.vue'
 import RichTextView from '@/components/general/RichTextView.vue'
+import SortableList from '@/components/general/SortableList.vue'
+import SortableLockButton from '@/components/general/SortableLockButton.vue'
 import QuestlineEditDialog from '@/components/questlines/QuestlineEditDialog.vue'
 
 import {resolveQuestlineTrigger} from '@/data/questlines/questlineTriggers'
 import {
   DEFAULT_QUESTLINE_SOUND_VOLUME,
-  QUESTLINE_SOUND_OPTIONS,
   normalizeQuestlineSoundUrl
 } from '@/data/questlines/questlineSounds'
-import {
-  playIntroSound,
-  previewSound,
-  stopPreviewSound
-} from '@/composables/useQuestlineAudio'
+import {playIntroSound} from '@/composables/useQuestlineAudio'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
@@ -408,6 +333,21 @@ const editingQuestline = ref(null)
 const showDelete = ref(false)
 const questlineToDelete = ref(null)
 
+// „Nicht mehr fragen“ gilt nur für diese Seite/Liste und wird beim
+// Verlassen der Seite verworfen.
+const skipDeleteConfirm = ref(false)
+
+// Reihenfolge der Liste: gesperrt, bis der Nutzer sie entsperrt.
+const questlineDragEnabled = ref(false)
+
+// v-model für SortableList; die Reihenfolge lebt in der Store-Array-Reihenfolge.
+const orderedQuestlines = computed({
+  get: () => questlines.value,
+  set: value => store.reorderQuestlines(
+    value.map(questline => questline.id)
+  )
+})
+
 // Aufgeklappte Vorschauen (IDs); absichtlich nicht persistiert.
 const expandedQuestlines = reactive({})
 // endregion
@@ -435,17 +375,6 @@ function isExpanded(id) {
 
 function toggleExpanded(id) {
   expandedQuestlines[id] = !expandedQuestlines[id]
-}
-
-function previewNextSound() {
-  previewSound(
-    storeConfig.settings.questlineNextSound,
-    storeConfig.settings.questlineSoundVolume
-  )
-}
-
-function closeSoundSettings() {
-  stopPreviewSound()
 }
 
 function openCreateDialog() {
@@ -490,11 +419,13 @@ function toggleQuestlineActive(questline) {
     // Der Narrator-Watcher erkennt den laufenden Sound und startet ihn
     // nicht erneut.
     if (started && runner.currentId === questline.id) {
-      const introSound = normalizeQuestlineSoundUrl(questline.introSound)
+      const backgroundMusic = normalizeQuestlineSoundUrl(
+        questline.backgroundMusic
+      )
 
-      if (introSound) {
-        playIntroSound(introSound, {
-          loop: questline.introSoundLoop === true,
+      if (backgroundMusic) {
+        playIntroSound(backgroundMusic, {
+          loop: true,
           volume: storeConfig.settings.questlineSoundVolume
         })
       }
@@ -514,19 +445,33 @@ function toggleQuestlineActive(questline) {
 }
 
 function openDeleteDialog(questline) {
+  if (skipDeleteConfirm.value) {
+    deleteQuestlineNow(questline)
+
+    return
+  }
+
   questlineToDelete.value = questline
   showDelete.value = true
 }
 
-function deleteQuestlineConfirmed() {
-  if (questlineToDelete.value) {
-    runner.stopQuestline(questlineToDelete.value.id)
-    store.deleteQuestline(questlineToDelete.value.id)
-    delete expandedQuestlines[questlineToDelete.value.id]
-  }
+function deleteQuestlineConfirmed(dontAsk = false) {
+  skipDeleteConfirm.value = Boolean(dontAsk)
+
+  const questline = questlineToDelete.value
 
   questlineToDelete.value = null
   showDelete.value = false
+
+  if (questline) {
+    deleteQuestlineNow(questline)
+  }
+}
+
+function deleteQuestlineNow(questline) {
+  runner.stopQuestline(questline.id)
+  store.deleteQuestline(questline.id)
+  delete expandedQuestlines[questline.id]
 }
 // endregion
 </script>
@@ -554,15 +499,14 @@ function deleteQuestlineConfirmed() {
   border-left: 2px solid rgba(128, 128, 128, 0.35);
 }
 
+.questline-preview--drag {
+  margin-left: 100px;
+}
+
 .questline-preview__block + .questline-preview__block {
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px dashed rgba(128, 128, 128, 0.25);
-}
-
-.questline-delete-dialog {
-  width: 100%;
-  max-width: 460px;
 }
 
 .questline-sound-dialog {
@@ -570,13 +514,4 @@ function deleteQuestlineConfirmed() {
   max-width: 460px;
 }
 
-.questline-sound-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.questline-sound-row .col {
-  min-width: 0;
-}
 </style>

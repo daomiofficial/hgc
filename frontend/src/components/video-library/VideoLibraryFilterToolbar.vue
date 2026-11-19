@@ -115,31 +115,33 @@
     />
 
     <!-- FILTER: LOCAL VIDEOS ONLY -->
-    <q-btn
-      flat
-      round
-      class="toolbar-btn adjacent-filter-btn filter-icon-btn"
-      :icon="localVideosOnly ? 'mdi-cloud-off-outline' : 'mdi-cloud-outline'"
-      :color="localVideosOnly ? 'primary' : 'grey-7'"
-      @click="toggleLocalVideosOnly"
-    >
-      <q-tooltip>
-        {{ localVideosOnly ? 'Show all videos' : 'Show local videos only' }}
-      </q-tooltip>
-    </q-btn>
+    <template v-if="!hideActions">
+      <q-btn
+        flat
+        round
+        class="toolbar-btn adjacent-filter-btn filter-icon-btn"
+        :icon="localVideosOnly ? 'mdi-cloud-off-outline' : 'mdi-cloud-outline'"
+        :color="localVideosOnly ? 'primary' : 'grey-7'"
+        @click="toggleLocalVideosOnly"
+      >
+        <q-tooltip>
+          {{ localVideosOnly ? 'Show all videos' : 'Show local videos only' }}
+        </q-tooltip>
+      </q-btn>
 
-    <!-- FILTER: SORT DIRECTION -->
-    <q-btn
-      flat
-      round
-      class="toolbar-btn adjacent-filter-btn filter-icon-btn"
-      :icon="sortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
-      @click="toggleSortDirection"
-    >
-      <q-tooltip>
-        {{ sortDirection === 'asc' ? 'Ascending' : 'Descending' }}
-      </q-tooltip>
-    </q-btn>
+      <!-- FILTER: SORT DIRECTION -->
+      <q-btn
+        flat
+        round
+        class="toolbar-btn adjacent-filter-btn filter-icon-btn"
+        :icon="sortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
+        @click="toggleSortDirection"
+      >
+        <q-tooltip>
+          {{ sortDirection === 'asc' ? 'Ascending' : 'Descending' }}
+        </q-tooltip>
+      </q-btn>
+    </template>
 
     <!-- SEARCH -->
     <template v-if="searchable">
@@ -161,6 +163,7 @@
       </q-input>
 
       <q-btn
+        v-if="!hideActions"
         flat
         round
         class="toolbar-btn adjacent-filter-btn filter-icon-btn"
@@ -191,10 +194,20 @@ const props = defineProps({
   search: {
     type: String,
     default: ''
+  },
+  // Aktionen (lokal/Sortierung/Suche) sitzen außerhalb (z. B. Section-Header).
+  hideActions: {
+    type: Boolean,
+    default: false
+  },
+  // Kontrolle des Suchfelds von außen (null = intern).
+  searchOpen: {
+    type: Boolean,
+    default: null
   }
 })
 
-const emit = defineEmits(['update:search'])
+const emit = defineEmits(['update:search', 'update:searchOpen'])
 
 // endregion
 
@@ -204,8 +217,16 @@ const emit = defineEmits(['update:search'])
 const storeVideoLibrary = useStoreVideoLibrary()
 
 // search
-const searchOpen = ref(false)
+const localSearchOpen = ref(false)
 const searchInputRef = ref(null)
+
+const searchOpen = computed({
+  get: () => props.searchOpen ?? localSearchOpen.value,
+  set: value => {
+    localSearchOpen.value = value
+    emit('update:searchOpen', value)
+  }
+})
 
 const searchValue = computed({
   get: () => props.search ?? '',

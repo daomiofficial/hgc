@@ -8,6 +8,7 @@
   -->
   <q-select
     :model-value="currentToolLink"
+    :display-value="currentToolLink ? undefined : 'Seite wechseln'"
     :options="lifestyleTools"
     option-label="title"
     option-value="link"
@@ -48,7 +49,7 @@ const $route = useRoute()
 const currentToolLink = computed(() => {
   const match = lifestyleTools.find(tool => $route.path === tool.link)
 
-  return match ? match.link : ''
+  return match ? match.link : null
 })
 
 function onSelectTool(link) {

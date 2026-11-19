@@ -1,5 +1,6 @@
 <template>
   <div
+    v-if="!isHiddenByWrapper"
     class="wrapper-header q-pa-md"
     :style="{
       '--wrapper-header-left': `${leftWidth}px`,
@@ -12,13 +13,15 @@
       ref="leftActions"
       class="wrapper-header-action wrapper-header-action-left"
     >
-      <q-btn
-        flat
-        icon="mdi-arrow-left"
-        :to="backButtonRouteTo"
-      >
-        <q-tooltip>{{ $t('global.label.back') }}</q-tooltip>
-      </q-btn>
+      <slot name="back">
+        <q-btn
+          flat
+          icon="mdi-arrow-left"
+          :to="backButtonRouteTo"
+        >
+          <q-tooltip>{{ $t('global.label.back') }}</q-tooltip>
+        </q-btn>
+      </slot>
     </div>
 
     <!-- HEADER TITLE -->
@@ -71,6 +74,9 @@
         </q-dialog>
       </template>
 
+      <!-- Zusätzliche Aktion direkt rechts neben dem Info-Button. -->
+      <slot name="info-actions"/>
+
       <!-- Der App-Header ist ausgeblendet – hier zurückholen.
            Auf Tool-Seiten mit Seitenwechsel-Menü, sonst der reine Chevron. -->
       <HeaderRevealMenu
@@ -92,7 +98,7 @@
       </q-btn>
     </div>
   </div>
-  <q-separator/>
+  <q-separator v-if="!isHiddenByWrapper"/>
 </template>
 
 <style scoped>
@@ -154,10 +160,9 @@
 </style>
 
 <script setup>
-import {computed, onBeforeUnmount, onMounted, ref} from "vue";
+import {computed, inject, onBeforeUnmount, onMounted, ref} from "vue";
 import {useRoute} from 'vue-router'
 
-import {useStoreConfig} from '@/stores/storeConfig'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {lifestyleTools} from '@/data/lifestyleTools'
 import HeaderRevealMenu from '@/components/layout/HeaderRevealMenu.vue'
@@ -179,7 +184,14 @@ defineProps({
 
 const $route = useRoute()
 
-const storeConfig = useStoreConfig()
+/*
+ * `WrapperCard no-header`: Der Wrapper kann den Header nicht aus dem Slot
+ * entfernen – deshalb entscheidet der Header selbst. Ohne Wrapper (Dialog,
+ * eigene Seite) ist `null` und er rendert normal.
+ */
+const hiddenByWrapper = inject('wrapperCardNoHeader', null)
+const isHiddenByWrapper = computed(() => Boolean(hiddenByWrapper?.value))
+
 const layoutHeaderStore = useLayoutHeaderStore()
 
 const showInfoDialog = ref(false)
@@ -220,10 +232,8 @@ onBeforeUnmount(() => {
   resizeObserver = null
 })
 
-// Header ist weg und ein Ausblend-Modus aktiv → Chevron zum Zurückholen zeigen.
-const showHeaderReveal = computed(
-  () => storeConfig.settings.headerMode !== 'normal' && !layoutHeaderStore.headerVisible
-)
+// Header ist weg → Chevron zum Zurückholen zeigen (unabhängig vom Modus).
+const showHeaderReveal = computed(() => !layoutHeaderStore.headerVisible)
 
 /*
  * Tool-Seiten bekommen statt des reinen Chevrons das Menü mit Seitenwechsel.
