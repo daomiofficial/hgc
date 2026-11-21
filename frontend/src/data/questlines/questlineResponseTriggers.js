@@ -7,7 +7,8 @@
  * Beschreibungen dürfen sich ändern.
  *
  * Aktionen:
- * - next:            nächster Text
+ * - next:            nächster Text (folgt zuerst einem eigenen Unterdialog)
+ * - stay:            aktuellen Dialog stehen lassen
  * - close:           Questline schließen
  * - open-route:      App-Seite im selben Tab öffnen (`target` = Route)
  * - open-url:        externe URL in neuem Tab öffnen (`target` = URL)
@@ -33,6 +34,12 @@ export const QUESTLINE_RESPONSE_TRIGGERS = [
     label: 'Nächster Schritt',
     icon: 'mdi-arrow-right',
     description: 'Blättert zum nächsten Text der Questline.'
+  },
+  {
+    value: 'stay',
+    label: 'Hier bleiben',
+    icon: 'mdi-pause-circle-outline',
+    description: 'Lässt den aktuellen Dialog stehen, ohne etwas zu öffnen.'
   },
   {
     value: 'close',

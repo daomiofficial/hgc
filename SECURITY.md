@@ -177,7 +177,9 @@ Grundregeln:
 
 ## 6. Sync-Sicherheit
 
-- 12 Stores werden synchronisiert; Payload ist **Klartext-JSON**.
+- 16 Stores werden synchronisiert; Payload ist **Klartext-JSON** (u. a.
+  Charakter-Profil, Questlines, Schlaf-Tracker, user-eigene Sprachtexte,
+  Icon-Bibliothek).
 - Server-Funktion `hgc_sync_push` hat einen Revisions-Guard
   (`p_expected_revision`); Client nutzt ihn als Preflight.
 - Client-Sicherheit:
@@ -467,6 +469,8 @@ Vor einem Release / bei Review:
 | 17.11.2026 | Agent | CSP Report-Only in `public/_headers`; `NoteModule` auf `RichTextView` umgestellt; `SkillTree.hasRichTextContent` sanitisiert. Nächster Schritt: Testmatrix + Enforcement. |
 | 17.11.2026 | Agent | Charakter-Verlauf wird aus vorhandenen Statistik-Buchungen rekonstruiert; keine neue Speicherung, kein neues Sync-Feld, keine neuen Empfänger. |
 | 18.11.2026 | Agent | Eigene Lebensmittel (`hgc-nutrition.customFoods`, Schema 4) sind Nutzerdaten im bestehenden Sync-/Backup-Store; Archiv statt Hard-Delete, keine neuen Empfänger/Secrets. |
+| 21.11.2026 | Agent | UI-Sprache folgt nur noch der Browsersprache (`hgc-locale` entfällt, keine Einstellung mehr übertragen). User-Sprachtexte neu in `hgc-language-texts` (Sync + Fullbackup, Klartext-Payload wie alle Stores, keine neuen Empfänger/Secrets). |
+| 22.11.2026 | Agent | Icon-Bibliothek (`hgc-icons`) für Favoriten/zuletzt genutzte Icons: Sync + Fullbackup, Einträge mit `id`/`updatedAt`, keine neuen Empfänger/Secrets. Sync damit 16 Stores. |
 
 ---
 

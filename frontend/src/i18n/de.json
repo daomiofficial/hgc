@@ -603,6 +603,8 @@
     "language": {
       "current": "Aktuelle Sprache",
       "switch": "Sprache wechseln",
+      "browserHint": "Die Sprache wird vom Browser bestimmt. Bitte ändere sie in den Browser-Einstellungen und lade die Seite neu.",
+      "editTexts": "Sprachtexte bearbeiten",
       "de": {
         "notavailable": "Diese Seite ist nicht auf Deutsch verfügbar. Versuchen Sie die Übersetzungsfunktion Ihres Browsers."
       }

@@ -11,6 +11,10 @@
  * - `app-open`:    einmal pro App-Start (jeder Seiten-Reload zählt).
  * - `app-return`:  wenn der Nutzer zur App zurückkehrt (Tab-/Fensterwechsel).
  * - `session-start`: einmal pro Kalendertag (Gating über `lastRunAt`).
+ * - `interval`:    alle X Minuten (`intervalMinutes`) – Start, Rückkehr und
+ *                  ein minütlicher Tick prüfen die Fälligkeit.
+ * - `time-window`: einmal pro Tag im Fenster ab `timeOfDay`
+ *                  (`timeWindowMinutes`).
  * - `manual`:      startet nur über den Start-Button der Seite.
  *
  * Mehrere fällige Questlines werden nacheinander abgespielt. Eine Questline
@@ -23,12 +27,21 @@ import {defineStore} from 'pinia'
 
 import {getLocalDateKey} from '@/utils/dateUtils'
 import {isRichTextEmpty} from '@/utils/richText'
+import {
+  normalizeQuestlineIntervalMinutes,
+  normalizeQuestlineTimeWindowMinutes,
+  questlineTimeOfDayMinutes
+} from '@/data/questlines/questlineTriggers'
 import {emitStorylineEvent} from '@/data/storyline/storylineEvents'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 
 // Schutz gegen Doppel-Trigger: visibilitychange + focus feuern bei der
 // Rückkehr oft direkt hintereinander.
 const RETURN_COOLDOWN_MS = 2000
+
+// Prüfintervall für `interval`/`time-window`; 1 Minute reicht für
+// „alle 2 Stunden“ und Uhrzeiten.
+const TIMED_TRIGGER_TICK_MS = 60_000
 
 // Kurze Pause zwischen zwei Questlines, damit der Dialog sauber wechselt
 // (muss länger sein als die Slide-Down-Animation des Dialogs).
@@ -57,6 +70,7 @@ export const useStoreQuestlineRunner = defineStore(
     let wasAway = false
     let lastReturnAt = 0
     let queueTimer = null
+    let timedTriggerTimer = null
 
     // endregion STATE
 
@@ -77,19 +91,135 @@ export const useStoreQuestlineRunner = defineStore(
       )
     )
 
+    function blockParentId(block) {
+      return String(block?.parentResponseId || '')
+    }
+
+    function siblingBlocks(block) {
+      const parentId = blockParentId(block)
+
+      return playableBlocks.value.filter(
+        item => blockParentId(item) === parentId
+      )
+    }
+
+    function nextSiblingBlock(block) {
+      if (!block) {
+        return null
+      }
+
+      const siblings = siblingBlocks(block)
+      const index = siblings.findIndex(item => item.id === block.id)
+
+      return index === -1 ? null : siblings[index + 1] ?? null
+    }
+
+    function previousSiblingBlock(block) {
+      if (!block) {
+        return null
+      }
+
+      const siblings = siblingBlocks(block)
+      const index = siblings.findIndex(item => item.id === block.id)
+
+      return index <= 0 ? null : siblings[index - 1] ?? null
+    }
+
+    /**
+     * Dialog, in dem die aktuelle Antwort steht. Dient als Rückweg, wenn
+     * ein Unterdialog keinen vorherigen Geschwister-Dialog hat.
+     */
+    function parentBlockOf(block) {
+      const parentResponseId = blockParentId(block)
+
+      if (!parentResponseId) {
+        return null
+      }
+
+      const parent = (currentQuestline.value?.blocks ?? []).find(
+        item => (item.responses ?? []).some(
+          response => response.id === parentResponseId
+        )
+      )
+
+      if (!parent || isRichTextEmpty(parent.text)) {
+        return null
+      }
+
+      return parent
+    }
+
+    function firstRootIndex() {
+      return playableBlocks.value.findIndex(
+        block => blockParentId(block) === ''
+      )
+    }
+
+    function hasPlayableRoot(questline) {
+      return (questline?.blocks ?? []).some(
+        block => !isRichTextEmpty(block.text) && !blockParentId(block)
+      )
+    }
+
+    /**
+     * Erster spielbarer Unterdialog einer Antwort. Die Besitzerkante liegt
+     * in `parentResponseId`; `nextBlockId` bleibt für Verweise.
+     */
+    function responseChildBlock(response) {
+      const responseId = String(response?.id || '').trim()
+
+      if (!responseId) {
+        return null
+      }
+
+      return playableBlocks.value.find(
+        block => blockParentId(block) === responseId
+      ) ?? null
+    }
+
+    function followResponseBranch(response) {
+      const child = responseChildBlock(response)
+
+      if (child) {
+        return jumpToBlock(child.id)
+      }
+
+      const referenceId = String(response?.nextBlockId || '').trim()
+
+      return referenceId ? jumpToBlock(referenceId) : false
+    }
+
     const currentBlock = computed(
       () => playableBlocks.value[stepIndex.value] ?? null
     )
 
     const stepCount = computed(() => playableBlocks.value.length)
 
-    const isLastStep = computed(
-      () => stepIndex.value >= stepCount.value - 1
-    )
+    const isLastStep = computed(() => {
+      const block = currentBlock.value
 
-    const isFirstStep = computed(
-      () => stepIndex.value <= 0
-    )
+      if (!block) {
+        return true
+      }
+
+      if ((block.nextMode ?? 'auto') === 'end') {
+        return true
+      }
+
+      if (block.nextMode === 'block') {
+        return !playableBlocks.value.some(
+          item => item.id === block.nextBlockId
+        )
+      }
+
+      return !nextSiblingBlock(block)
+    })
+
+    const isFirstStep = computed(() => {
+      const block = currentBlock.value
+
+      return !previousSiblingBlock(block) && !parentBlockOf(block)
+    })
 
     // endregion COMPUTED
 
@@ -109,7 +239,10 @@ export const useStoreQuestlineRunner = defineStore(
 
       // Erst nach dem Laden der Questlines starten, sonst wäre die Liste
       // beim App-Start noch leer.
-      questlineStore.loadStore().finally(runStartupTriggers)
+      questlineStore.loadStore().finally(() => {
+        runStartupTriggers()
+        startTimedTriggers()
+      })
     }
 
     function destroy() {
@@ -124,6 +257,23 @@ export const useStoreQuestlineRunner = defineStore(
       window.removeEventListener('blur', handleWindowBlur)
 
       clearQueueTimer()
+      stopTimedTriggers()
+    }
+
+    function startTimedTriggers() {
+      if (timedTriggerTimer === null) {
+        timedTriggerTimer = setInterval(
+          checkTimedTriggers,
+          TIMED_TRIGGER_TICK_MS
+        )
+      }
+    }
+
+    function stopTimedTriggers() {
+      if (timedTriggerTimer !== null) {
+        clearInterval(timedTriggerTimer)
+        timedTriggerTimer = null
+      }
     }
 
     // endregion LIFECYCLE
@@ -132,28 +282,14 @@ export const useStoreQuestlineRunner = defineStore(
     // region TRIGGER
 
     function runStartupTriggers() {
-      const today = getLocalDateKey(new Date())
-
       for (const questline of questlineStore.questlines) {
-        if (!questline.active) {
-          continue
-        }
-
-        if (questline.trigger === 'app-open') {
+        if (questline.active && questline.trigger === 'app-open') {
           enqueueQuestline(questline)
-          continue
-        }
-
-        if (questline.trigger === 'session-start') {
-          const lastRunKey = questline.lastRunAt
-            ? getLocalDateKey(new Date(questline.lastRunAt))
-            : null
-
-          if (lastRunKey !== today) {
-            enqueueQuestline(questline)
-          }
         }
       }
+
+      // session-start, interval und time-window prüft der gemeinsame Tick.
+      checkTimedTriggers()
     }
 
     function enqueueByTrigger(trigger) {
@@ -206,6 +342,78 @@ export const useStoreQuestlineRunner = defineStore(
       lastReturnAt = now
 
       enqueueByTrigger('app-return')
+      checkTimedTriggers()
+    }
+
+    /**
+     * Prüft `session-start`, `interval` und `time-window`. Wird beim Start,
+     * bei Rückkehr und minütlich aufgerufen; im Hintergrund passiert nichts,
+     * der nächste sichtbare Tick holt es nach.
+     */
+    function checkTimedTriggers() {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return
+      }
+
+      const now = Date.now()
+      const nowDate = new Date(now)
+      const today = getLocalDateKey(nowDate)
+      const minutesNow = (nowDate.getHours() * 60) + nowDate.getMinutes()
+
+      for (const questline of questlineStore.questlines) {
+        if (!questline.active) {
+          continue
+        }
+
+        if (questline.trigger === 'session-start') {
+          const lastRunKey = questline.lastRunAt
+            ? getLocalDateKey(new Date(questline.lastRunAt))
+            : null
+
+          if (lastRunKey !== today) {
+            enqueueQuestline(questline)
+          }
+
+          continue
+        }
+
+        if (questline.trigger === 'interval') {
+          if (isIntervalDue(questline, now)) {
+            enqueueQuestline(questline)
+          }
+
+          continue
+        }
+
+        if (questline.trigger === 'time-window') {
+          const start = questlineTimeOfDayMinutes(questline.timeOfDay)
+          const windowMinutes = normalizeQuestlineTimeWindowMinutes(
+            questline.timeWindowMinutes
+          )
+          const elapsed = minutesNow - start
+
+          if (elapsed < 0 || elapsed > windowMinutes) {
+            continue
+          }
+
+          const lastRunKey = questline.lastRunAt
+            ? getLocalDateKey(new Date(questline.lastRunAt))
+            : null
+
+          if (lastRunKey !== today) {
+            enqueueQuestline(questline)
+          }
+        }
+      }
+    }
+
+    function isIntervalDue(questline, now) {
+      const intervalMs =
+        normalizeQuestlineIntervalMinutes(questline.intervalMinutes) * 60_000
+      // Ohne bisherigen Lauf zählt die Anlage der Questline als Startpunkt.
+      const base = Number(questline.lastRunAt) || Number(questline.createdAt)
+
+      return Number.isFinite(base) && base > 0 && now - base >= intervalMs
     }
 
     // endregion TRIGGER
@@ -222,9 +430,7 @@ export const useStoreQuestlineRunner = defineStore(
         return false
       }
 
-      const hasContent = (questline.blocks ?? []).some(
-        block => !isRichTextEmpty(block.text)
-      )
+      const hasContent = hasPlayableRoot(questline)
 
       if (!hasContent) {
         return false
@@ -260,9 +466,7 @@ export const useStoreQuestlineRunner = defineStore(
         return false
       }
 
-      const hasContent = (questline.blocks ?? []).some(
-        block => !isRichTextEmpty(block.text)
-      )
+      const hasContent = hasPlayableRoot(questline)
 
       if (!hasContent) {
         return false
@@ -292,7 +496,17 @@ export const useStoreQuestlineRunner = defineStore(
       clearQueueTimer()
 
       currentId.value = questline.id
-      stepIndex.value = 0
+      const startIndex = firstRootIndex()
+
+      if (startIndex === -1) {
+        // Kein spielbarer Wurzel-Dialog: Die Questline hat keinen Start.
+        currentId.value = null
+        scheduleNext()
+
+        return
+      }
+
+      stepIndex.value = startIndex
       visible.value = true
       runId.value = crypto.randomUUID()
       runUsed.value = false
@@ -333,21 +547,94 @@ export const useStoreQuestlineRunner = defineStore(
         return
       }
 
-      if (stepIndex.value < stepCount.value - 1) {
-        stepIndex.value++
+      const block = currentBlock.value
+      const mode = block?.nextMode ?? 'auto'
+
+      if (mode === 'end') {
+        close()
 
         return
       }
 
-      close()
+      if (mode === 'block') {
+        const targetIndex = playableBlocks.value.findIndex(
+          item => item.id === block.nextBlockId
+        )
+
+        if (targetIndex === -1) {
+          close()
+
+          return
+        }
+
+        stepIndex.value = targetIndex
+
+        return
+      }
+
+      const sibling = nextSiblingBlock(block)
+
+      if (!sibling) {
+        close()
+
+        return
+      }
+
+      const siblingIndex = playableBlocks.value.findIndex(
+        item => item.id === sibling.id
+      )
+
+      if (siblingIndex === -1) {
+        close()
+
+        return
+      }
+
+      stepIndex.value = siblingIndex
     }
 
     function previous() {
-      if (!visible.value || stepIndex.value <= 0) {
+      if (!visible.value) {
         return
       }
 
-      stepIndex.value--
+      const block = currentBlock.value
+      const target = previousSiblingBlock(block) ?? parentBlockOf(block)
+
+      if (!target) {
+        return
+      }
+
+      const index = playableBlocks.value.findIndex(
+        item => item.id === target.id
+      )
+
+      if (index !== -1) {
+        stepIndex.value = index
+      }
+    }
+
+    /**
+     * Springt innerhalb der laufenden Questline zu einem bestimmten Block.
+     * Wird von Antworten (erster Unterdialog oder `nextBlockId`-Verweis)
+     * genutzt.
+     */
+    function jumpToBlock(blockId) {
+      const id = String(blockId || '').trim()
+
+      if (!id || !currentId.value) {
+        return false
+      }
+
+      const index = playableBlocks.value.findIndex(block => block.id === id)
+
+      if (index === -1 || index === stepIndex.value) {
+        return false
+      }
+
+      stepIndex.value = index
+
+      return true
     }
 
     function close() {
@@ -457,6 +744,8 @@ export const useStoreQuestlineRunner = defineStore(
       resumeQueue,
       next,
       previous,
+      jumpToBlock,
+      followResponseBranch,
       close,
       stopQuestline
     }

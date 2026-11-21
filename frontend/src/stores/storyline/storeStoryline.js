@@ -39,6 +39,7 @@ import {
   HELP_QUESTLINE_SEED_ID,
   SKILLS_QUESTLINE_SEED_ID,
   SLEEP_QUESTLINE_SEED_ID,
+  SOCIAL_QUESTLINE_SEED_ID,
   TASK_QUESTLINE_SEED_ID,
   WAKE_QUESTLINE_SEED_ID,
   WORKOUT_QUESTLINE_SEED_ID
@@ -67,10 +68,11 @@ const QUICK_BUTTON_QUESTLINES = {
   'quick-food': FOOD_QUESTLINE_SEED_ID,
   'quick-skills': SKILLS_QUESTLINE_SEED_ID,
   'quick-sleep': SLEEP_QUESTLINE_SEED_ID,
+  'quick-social': SOCIAL_QUESTLINE_SEED_ID,
   'quick-help': HELP_QUESTLINE_SEED_ID
 }
 
-const QUICK_BUTTON_SEED_VERSION = 5
+const QUICK_BUTTON_SEED_VERSION = 6
 
 function defaultQuestlineForIntent(intent) {
   return QUICK_BUTTON_QUESTLINES[`quick-${intent.value}`] ?? ''
@@ -85,6 +87,7 @@ const QUICK_BUTTON_INTENT_ORDER = [
   'food',
   'skills',
   'sleep',
+  'social',
   'help'
 ]
 

@@ -26,11 +26,11 @@
           }"
           flat
           no-caps
+          disable
           align="left"
           :aria-label="language.value === currentLanguage.value
             ? `${currentLabel}: ${language.label}`
             : `${switchLabel}: ${language.label}`"
-          @click="selectLanguage(language.value)"
         >
           <span class="language-menu__flag">{{ language.flag }}</span>
           <span class="language-menu__label">{{ language.label }}</span>
@@ -44,6 +44,10 @@
             color="primary"
           />
         </q-btn>
+
+        <div class="language-menu__hint">
+          {{ browserHint }}
+        </div>
       </div>
     </q-menu>
   </q-btn>
@@ -55,20 +59,21 @@ import {useI18n} from 'vue-i18n'
 
 import {
   APP_LANGUAGES,
-  normalizeAppLocale,
-  saveAppLocale
+  currentAppLocale,
+  normalizeAppLocale
 } from '@/i18n/locale'
 
-const {locale, t} = useI18n({useScope: 'global'})
+const {t} = useI18n({useScope: 'global'})
 
 const menuOpen = ref(false)
 
 const switchLabel = computed(() => t('label.language.switch'))
 const currentLabel = computed(() => t('label.language.current'))
+const browserHint = computed(() => t('label.language.browserHint'))
 
 const currentLanguage = computed(() => (
   APP_LANGUAGES.find(
-    language => language.value === normalizeAppLocale(locale.value)
+    language => language.value === normalizeAppLocale(currentAppLocale.value)
   ) ?? APP_LANGUAGES[0]
 ))
 
@@ -82,24 +87,6 @@ const orderedLanguages = computed(() => [
   currentLanguage.value,
   otherLanguage.value
 ].filter(Boolean))
-
-async function selectLanguage(value) {
-  if (!value) {
-    return
-  }
-
-  if (value === currentLanguage.value.value) {
-    menuOpen.value = false
-
-    return
-  }
-
-  locale.value = value
-  document.documentElement.lang = value
-  menuOpen.value = false
-
-  await saveAppLocale(value)
-}
 </script>
 
 <style scoped>
@@ -140,5 +127,14 @@ async function selectLanguage(value) {
 
 .language-menu__label {
   font-size: 13px;
+}
+
+.language-menu__hint {
+  margin-top: 4px;
+  padding: 2px 6px 4px;
+
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--q-grey-6, rgba(128, 128, 128, 0.9));
 }
 </style>

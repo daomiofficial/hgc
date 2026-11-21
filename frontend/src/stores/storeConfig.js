@@ -337,6 +337,10 @@ export const useStoreConfig = defineStore(
         : 1
 
       delete settings.revealLayoutHeader
+      // Altbestand aus der kurzen Config-Lösung: Icons liegen jetzt in
+      // `hgc-icons` (eigener, synchronisierter Store).
+      delete settings.quickButtonIconFavorites
+      delete settings.quickButtonIconRecent
 
       applyColors()
     }

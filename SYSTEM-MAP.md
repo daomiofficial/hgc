@@ -45,7 +45,7 @@
 
 **Header / Chrome**
 - Header = Layout-Chrome, nicht Page-Inhalt → `components/layout/LayoutHeader.vue`
-- UI-Sprache → `components/general/LanguageMenuButton.vue` im Design-Expansion-Header von `LayoutSettings.vue`; setzt `vue-i18n`, `document.documentElement.lang` und `hgc-locale`. `getGlobalLanguage()` liest denselben Zustand.
+- UI-Sprache: `currentAppLocale`/`vue-i18n` folgen der Browsersprache; `components/general/LanguageMenuButton.vue` im Design-Expansion-Header zeigt sie nur an (deaktiviert, Browser-Hinweis). User-eigene Überschreibungen liegen in `stores/i18n/storeLanguageTexts.js` (`hgc-language-texts`, Sync + Fullbackup); UI dafür: `LanguageTextEditorButton.vue` + `useLanguageText.js`.
 - Modi `normal | scroll | auto` → `stores/layoutHeaderStore.js` · `data/headerModes.js`
 - Ausblenden/Reveal → `layoutHeaderStore` (`hideHeader`, `revealHeader`)
 - Fullscreen = Geräte-/Chrome-Funktion, koppelt den Header → `composables/useWebsiteFullscreen.js`; Einstieg im „Ansicht & Layout“-Menü (`LayoutHeader.vue`) zusammen mit Header aus-/einblenden und Seitenwechsel.

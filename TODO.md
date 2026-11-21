@@ -16,6 +16,36 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
 
+## Zuletzt erledigt (22.11.2026)
+
+- Zeitliche Questline-Seeds: „Tagesstart“ (`session-start`), „Quest-Reminder“ (`interval`, 2 Std.) und „Tageszeit-Angebot“ (`time-window`, 17:00–20:00); Seed-Version 5.
+- Questline-Trigger `interval`/`time-window` inkl. Editor-Felder und minütlicher Runner-Prüfung (Start/Rückkehr/Tick); `session-start` läuft im selben Tick.
+- Task-Questline: dreiteiliger Fluss (Einstieg, Sortieren, 10-Minuten-Fokus) mit 4–5 Antworten pro Block; Content-Version 10 migriert unveränderte/leere Task-Seeds.
+- Icon-Bibliothek: eigener Store `hgc-icons` (Favoriten/zuletzt, Sync + Fullbackup), freies MDI-Feld mit Auto-Präfix, Pictogrammers-Link, Live-Glyphenprüfung und Favoriten-Stern pro Vorschlag/Feld.
+- Seed-Sprachtexte DE/EN: Questline-Titel und Schnellstart-Labels werden in `hgc-language-texts` ausgeliefert; Questline-Editor nutzt denselben Sprachtext-Button wie die Schnellzugriffe.
+- Narrator bleibt nach Seiten-/Modul-Aktionen offen; am Seitenende entsteht ein zusätzlicher Freiraum in Dialoghöhe (kein Viewport-Padding, außer Skilltree/Music), Seed-Content v11 zieht unveränderte Seed-Antworten nach.
+- Questline-Branching: Antworten haben `nextBlockId` + „Danach“ im Editor (bleiben/Zielblock/beenden); Wake v13 springt nach „Tagesplan öffnen“, „Morning Flow starten“ und „Frühstück planen“ auf passende Info-Blöcke mit Rückweg zur Storyline; Video-Fullscreen hat Vorrang.
+- Social-Schnellzugriff: Intent + Quick-Button „Social“ (Seed v6) startet die Social-Questline mit Profil, Freunden (`/challenges?friends=1`) und Challenges; DE/EN-Label.
+- Wake/Sleep: Seed-Antworten öffnen nur das Sleep-Modul, kein automatischer Eintrag (Content v14); v15 sichert das Offenbleiben der vier Aktionsantworten; `track-sleep` bleibt für bewusste Automatisierung.
+- Questline-Hierarchie (Fundament): `parentResponseId` + Content v17; Inhaltsliste zeigt Dialoge → Antworten → Unterdialoge, Antworten immer sichtbar und inline editierbar (Titel im Header, Trigger/Ziel in der Zeile), `Weiter` als Geschwisterkante; Runner navigiert geschwisterweise (zurück zusätzlich zum Eltern-Dialog), Löschen kaskadiert Unterdialoge; separate Ablauf-Übersicht entfernt.
+- Hierarchie-Drag&Drop: Drag-Handles per Pointer-Events (Maus/Touch/Stift), mitlaufender Ghost, Drop-Linien pro Ebene, Validierung (Typ/Zyklus) vor dem Zustandswechsel, rotes X im Header; ungültige Drops verändern nichts.
+- Hierarchie-Aufräumen: Seeds tragen `parentResponseId` nativ (v17 bleibt für Altbestand), ungenutztes `ignoreNestedLists` entfernt, interner Lock-State klarer benannt (`hierarchyUnlocked`).
+- Seed-Rework (Content v18): Wake/Task/Workout/Food/Sleep/Social/Tagesstart/Quest-Reminder mit Unterdialogen und Titeln; neuer `stay`-Trigger; unveränderte Seeds werden ersetzt, bearbeitete bleiben erhalten.
+- Offen: Reward-Feedback im Workout Builder + zentraler XP/Mastery-Ledger; danach Session-Zusammenfassung und Animationen für Nutrition/Quests; v17-Seed-Snapshot nach vollständigem Rollout entfernen.
+- Block-Titel: optionales Titelfeld über dem Inhalt; Inhaltsliste und Baum zeigen nur den Titel (leer = erste Textzeile).
+- Inline-Inhalt: Chevron klappt nur den Rich-Text auf; Titel-Input, Cover-Icon und „Weiter“-Chip im Zeilen-Header (nur entsperrt); Antworten sind Unterzeilen mit eigenem Inline-Editor, Delete/+Unterdialog nur entsperrt.
+
+---
+
+## Zuletzt erledigt (21.11.2026)
+
+- Language-Rework: UI-Sprache folgt ausschließlich der Browsersprache; `hgc-locale`/App-Override entfernt, Settings-Button zeigt zwei deaktivierte Sprachzeilen + Browser-Hinweis.
+- User-eigene Sprachtexte: `useStoreLanguageTexts` (`hgc-language-texts`, Sync + Fullbackup), `useLanguageText` + `languageTextService`, `LanguageTextEditorButton` (zwei Flaggen-Inputs, leer = Default-Placeholder). Priorität User → i18n → Fallback.
+- Erster Einsatz im Schnellstart-Button-Editor (`context='quick-button'`, `field='label'`); Titel bleibt Fallback für alle Sprachen.
+- Questlines: Bereiche starten eingeklappt, teilen einen gemeinsamen Lock im Expansions-Header (nur aufgeklappt sichtbar) und erlauben Drag zwischen den Listen inklusive leerer Dropzonen; Bereichswechsel setzt Trigger bzw. `manualGroup`.
+
+---
+
 ## Zuletzt erledigt (18.11.2026)
 
 - Header-Verhalten als 3-Zustands-Select (`normal`/`scroll`/`auto`), Reveal-Zugänge und Chevron-Position.
@@ -121,10 +151,20 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 - [ ] Mobile: Wrapper volle Breite für maximalen Platz.
 - [ ] Settings-UX: Sync-Statuskopf + Primäraktion, „Was wird synchronisiert?", Sicherheits-Einstellung bündeln, „Zuletzt gesichert", mobil stapeln.
+- [ ] **Language-Rework verifizieren:** deaktivierter Browser-Switch + Hinweis; Sprach-Editor (leer/Placeholder/Override/Reset); Schnellstart-Titel in DE/EN; Persistenz + Sync-Merge auf zwei Geräten.
+- [ ] **Sprachtext-Editor ausrollen:** weitere Stellen mit user-eigenen Texten (Blocktexte, Antwort-Labels, Referenz/Tooltip) — Questline-Titel und Schnellzugriffe sind versorgt.
+- [ ] **Icon-Bibliothek für weitere Sets öffnen:** `hgc-icons` ist generisch, die Prüfung/UI aktuell MDI-only; später `fa-`, `sym_`/Material und eine Set-Auswahl ergänzen.
+- [ ] **MDI-Font-Ladung global prüfen:** `document.fonts.ready`/`document.fonts.check` im Tools-Test; im Icon-Feld reicht der CSS-Glyphen-Check (Tippfehler), ein Font-Ausfall betrifft die ganze App.
+- [ ] **`hgc-locale` aufräumen:** verwaisten Key nach der Umstellung migrationsartig löschen (Daten bleiben sonst ungenutzt liegen).
 - [ ] Eine Tool-Registry statt drei Listen (`lifestyleTools`, `navigationLinks`, `OurProjectsData`).
 - [ ] **Tool-Host (Phase A):** `components/layout/ToolDialog.vue` + `stores/toolHostStore.js` + `composables/useOpenTool.js`; Registry = erweiterte `lifestyleTools` mit optionalem `host`-Feld; erster Testkandidat Workout Builder. Genau ein Dialog, **kein Stapel** (Desktop später als Dock, nicht als Overlay-Stapel).
 - [ ] **RLGModuleDialog in den Tool-Host übernehmen:** Store-Auflösung (`findModule`) und `ready`-Gate in den Host ziehen, dann `RLGModuleDialog` ersetzen; bis dahin parallel laufen lassen.
 - [ ] **Dialoge vereinheitlichen:** eine gemeinsame Hülle (Kopf/Body/Fuß, Dark-Optik, `toolbar-btn`, i18n statt hartem `close`/`ok`). Kandidaten: `ConfirmDialog`, `ConfirmDeleteDialog`, `InputDialog` (ist nur eine `q-card`), `ButtonInfoDialog`, `ShareDialog`.
+- [x] **Header-Leiste i18n (22.11.2026):** `LayoutHeader`, `HeaderRevealMenu`, `ToolSwitcherSelect`, `OfflineFilesButton`, `MusicPlayerButton`, Drawer-Burger und Settings-Button nutzen `header.*`; Marke und „LIFESTYLE TOOLS" bleiben.
+- [x] **Settings-Menü i18n:** Profil-Zeile, Quickbar, „Design"-Sektion (Header-Verhalten, Zahlen-Picker, Dark Mode, Erscheinungsbild, Background Stars, Colouring, Header-Verlauf) und „Daten & Sync"-Kopf.
+- [x] **Drawer + Datenlisten i18n:** `navigation.title`, Tool-/Seiten-Links, Footer, `headerModes`, `headerGradients`, `counterPopupVersions`, `lifestyleTools`, `navigationLinks` (nur Keys, Übersetzung beim Rendern).
+- [x] **Sync-/Konto-Bereich i18n:** Sync-Info-Dialog, Status, Auto-Sync, Protokoll, Backup-Zeile, Fußzeile/Update, Konto-Dialog und Admin-Dialog laufen über `settings.sync.*`/`settings.account.*`/`settings.admin.*`; Log-Texte und Badges übersetzen beim Rendern.
+- [ ] **Merge-/Queue-/Import-Dialoge i18n:** Bootstrap-, Backup-Wahl-, Konflikt-, Pending-Merge-, Entscheidungs-Queue- und Import-Dialoge in `LayoutSettings.vue` inkl. `$q.dialog`-/Notify-Texte.
 - [x] **`DialogShell.vue` anlegen:** gemeinsamer `q-dialog` + `q-card`-Rahmen (optionaler Titel, Body, Aktionszeile, Dark-Optik) als interne Basis; `ConfirmDialog` und `ConfirmDeleteDialog` zuerst darauf umstellen.
 - [x] **`ConfirmDialog` sanieren:** Labels `close`/`ok` sind hartkodiert → i18n; Buttons ohne `toolbar-btn`; im Dark Mode weißer Glow (`box-shadow: white 0 0 15px 5px`). API (`visible` + `onCloseEvent`/`onOkEvent`) beibehalten, damit die 7 Aufrufer unverändert bleiben.
 - [ ] **`ConfirmDeleteDialog` auf die Hülle ziehen:** Optik/Aktionen wie `ConfirmDialog`, destruktiver Ton bleibt (`color="negative"`); „Nicht mehr fragen“ als optionales Prop statt immer sichtbar; deutsche Default-Labels → i18n.
@@ -162,7 +202,8 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ## Quellen
 
-- [ ] Tags: einheitliches Vokabular (Suche/Autocomplete, Nutzungszahl) + UI.
+- [ ] Tags: freie Nutzer-Tags pflegbar (einheitliches Vokabular, Suche/Autocomplete, Nutzungszahl). Die Skill-Chips (`skill:<nodeId>`) sind die erste Tag-UI und werden gesondert dargestellt.
+- [ ] Quellen-Anker: optionaler Abschnitt/Sprungmarke (`#…`) je Skill-Quellenblock, damit derselbe Artikel auf verschiedene Abschnitte zeigen kann. Dedupe bleibt ohne Fragment; Anzeige-URL bleibt unverändert.
 - [ ] `subLinks` im Editor pflegbar; Drag-Reihenfolge für „Manuell" + Sortier-Persistenz.
 - [ ] „Übernehmen" aus den empfohlenen Quellen (Opt-in); Import/Export als JSON.
 - [ ] Bias-Kennzeichnung (Perspektive/Rationale) — bewusst zurückgestellt.
@@ -172,6 +213,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] Erledigen-Dialog, Fortschritt `2/5`, Collapse für Unterquests.
 - [ ] Progressive Difficulty, Filter/Sortierung (vs. Drag), Dailies-Anbindung.
 - [ ] Questline-Antwort `open-rlg-module`: Timer bewusst nicht als Dialog; weitere Modultypen/Deep-Links prüfen.
+- [ ] Quest-Reminder über Browser-Notification/Service Worker prüfen (aktuell nur in-app, solange die App offen ist).
 
 ## Sleep-Tracker (RLG, V0.1)
 

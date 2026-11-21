@@ -6,8 +6,9 @@
  * sind stabile Datenwerte und dürfen NICHT umbenannt werden – nur Labels
  * und Beschreibungen werden angepasst. Gespeichert wird immer `value`.
  *
- * Die Questline-Ausführung selbst ist noch nicht implementiert (Demo);
- * diese Liste beschreibt nur, WANN eine Questline später feuern soll.
+ * `interval` und `time-window` brauchen Zusatzfelder an der Questline
+ * (`intervalMinutes` bzw. `timeOfDay` + `timeWindowMinutes`). Die Runner-
+ * Logik prüft sie beim Start, bei Rückkehr und minütlich.
  * -------------------------------------------------------------------------
  */
 
@@ -26,9 +27,21 @@ export const QUESTLINE_TRIGGERS = [
   },
   {
     value: 'session-start',
-    label: 'Neue Session starten',
-    description: 'Löst einmal pro Kalendertag aus – z. B. beim ersten App-Start des Tages (Phase 1).',
+    label: 'Erstes Mal am Tag App öffnen',
+    description: 'Löst einmal pro Kalendertag aus – beim ersten App-Start des Tages.',
     icon: 'mdi-play-circle-outline'
+  },
+  {
+    value: 'interval',
+    label: 'In festem Intervall',
+    description: 'Wiederholt sich alle X Minuten, solange die App geöffnet ist.',
+    icon: 'mdi-timer-sync-outline'
+  },
+  {
+    value: 'time-window',
+    label: 'Zu einer Uhrzeit',
+    description: 'Löst einmal pro Tag im Zeitfenster ab der gewählten Uhrzeit aus.',
+    icon: 'mdi-clock-outline'
   },
   {
     value: 'manual',
@@ -39,6 +52,70 @@ export const QUESTLINE_TRIGGERS = [
 ]
 
 export const DEFAULT_QUESTLINE_TRIGGER = 'app-open'
+
+// Intervall: 15 Minuten bis 24 Stunden, Default 2 Stunden.
+export const DEFAULT_QUESTLINE_INTERVAL_MINUTES = 120
+export const MIN_QUESTLINE_INTERVAL_MINUTES = 15
+export const MAX_QUESTLINE_INTERVAL_MINUTES = 24 * 60
+
+// Uhrzeit-Fenster: einmal pro Tag ab `timeOfDay`, Default 2 Stunden.
+export const DEFAULT_QUESTLINE_TIME_OF_DAY = '12:00'
+export const DEFAULT_QUESTLINE_TIME_WINDOW_MINUTES = 120
+export const MIN_QUESTLINE_TIME_WINDOW_MINUTES = 15
+export const MAX_QUESTLINE_TIME_WINDOW_MINUTES = 12 * 60
+
+export function normalizeQuestlineIntervalMinutes(value) {
+  const parsed = Number(value)
+
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return DEFAULT_QUESTLINE_INTERVAL_MINUTES
+  }
+
+  return Math.min(
+    MAX_QUESTLINE_INTERVAL_MINUTES,
+    Math.max(MIN_QUESTLINE_INTERVAL_MINUTES, Math.round(parsed))
+  )
+}
+
+export function normalizeQuestlineTimeOfDay(value) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(value ?? '').trim())
+
+  if (!match) {
+    return DEFAULT_QUESTLINE_TIME_OF_DAY
+  }
+
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+
+  if (hours > 23 || minutes > 59) {
+    return DEFAULT_QUESTLINE_TIME_OF_DAY
+  }
+
+  return [
+    String(hours).padStart(2, '0'),
+    String(minutes).padStart(2, '0')
+  ].join(':')
+}
+
+export function questlineTimeOfDayMinutes(value) {
+  const normalized = normalizeQuestlineTimeOfDay(value)
+  const [hours, minutes] = normalized.split(':').map(Number)
+
+  return (hours * 60) + minutes
+}
+
+export function normalizeQuestlineTimeWindowMinutes(value) {
+  const parsed = Number(value)
+
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return DEFAULT_QUESTLINE_TIME_WINDOW_MINUTES
+  }
+
+  return Math.min(
+    MAX_QUESTLINE_TIME_WINDOW_MINUTES,
+    Math.max(MIN_QUESTLINE_TIME_WINDOW_MINUTES, Math.round(parsed))
+  )
+}
 
 /**
  * Liefert den Trigger-Eintrag zu einem gespeicherten Wert. Unbekannte oder

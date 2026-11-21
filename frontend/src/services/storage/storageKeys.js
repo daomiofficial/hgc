@@ -20,8 +20,10 @@
 
 export const STORAGE_KEYS = {
   config: 'hgc-config',
-  // UI-Sprache (de/en), gerätespezifisch. Leer/fehlend = Browsersprache.
-  locale: 'hgc-locale',
+  // User-eigene Sprachtexte (pro Konto synchronisiert, Fullbackup).
+  languageTexts: 'hgc-language-texts',
+  // Wiederverwendbare Icon-Bibliothek: Favoriten + zuletzt genutzt (Sync).
+  iconLibrary: 'hgc-icons',
   rlgPage: 'rlg.page',
   // Zusatzseiten der RLG-Seite (links/rechts). Absichtlich ein eigener Key:
   // `rlg.page` bleibt das unveränderte Array der Hauptseite (Bestand + Sync).

@@ -7,7 +7,8 @@
  *
  * Ein Questline-Objekt:
  * {
- *   id, title, trigger, active, lastRunAt,
+ *   id, title, trigger, manualGroup: 'seed' | 'user', active, lastRunAt,
+ *   intervalMinutes, timeOfDay, timeWindowMinutes,
  *   narratorMode: 'default' | 'narrator',
  *   narratorImageUrl,
  *   narratorName,
@@ -33,6 +34,9 @@ import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 import {
   DEFAULT_QUESTLINE_TRIGGER,
+  normalizeQuestlineIntervalMinutes,
+  normalizeQuestlineTimeOfDay,
+  normalizeQuestlineTimeWindowMinutes,
   QUESTLINE_TRIGGERS
 } from '@/data/questlines/questlineTriggers'
 import {
@@ -58,6 +62,9 @@ import {
   WORKOUT_QUESTLINE_SEED_ID
 } from '@/data/questlines/seedQuestlines'
 import {
+  QUESTLINE_SEEDS_V17
+} from '@/data/questlines/seedQuestlinesV17'
+import {
   DEFAULT_QUESTLINE_RESPONSE_TRIGGER,
   LEGACY_RESPONSE_TRIGGER_TARGETS,
   normalizeQuestlineResponseTrigger
@@ -69,6 +76,25 @@ import {
 
 // Interne Datenform des Stores (nicht der Envelope-SchemaVersion).
 const STORE_SCHEMA = 1
+
+// Seed-IDs: Nur sie landen standardmäßig im Bereich „Standard-Schnellzugriffe“.
+const SEED_QUESTLINE_IDS = new Set(QUESTLINE_SEEDS.map(seed => seed.id))
+
+const MANUAL_GROUPS = ['seed', 'user']
+
+/**
+ * Bereich für manuelle Questlines: `seed` (ausgeliefert) oder `user` (eigen).
+ * Fehlt der Wert (Altbestand), entscheidet die Seed-ID. Nur relevant, solange
+ * `trigger === 'manual'`; beim Verschieben in „Regelmäßig“ bleibt der Wert
+ * erhalten, damit ein späterer Wechsel zurück an die alte Stelle führt.
+ */
+function normalizeManualGroup(value, id) {
+  if (MANUAL_GROUPS.includes(value)) {
+    return value
+  }
+
+  return SEED_QUESTLINE_IDS.has(id) ? 'seed' : 'user'
+}
 
 function normalizeTimestamp(value, fallback) {
   if (typeof value === 'number' && Number.isFinite(value)) {
@@ -118,13 +144,18 @@ function normalizeResponse(response) {
     title: String(response?.title || '').trim(),
     trigger,
     target,
+    // Optionaler Verweis auf einen anderen Block (Sprung/Loop). Der
+    // reguläre Unterdialog steht in `block.parentResponseId`; leer =
+    // auf dem aktuellen Block bleiben bzw. beim `next`-Trigger weiter.
+    nextBlockId: String(response?.nextBlockId || '').trim(),
     // Optionales konkretes Modul (bevorzugt vor dem Typ-Fallback)
     moduleId: trigger === 'open-rlg-module'
       ? String(response?.moduleId || '').trim()
       : '',
     subsection,
-    // Nur für `open-route`: Narrator nach dem Öffnen schließen (Default).
-    closeNarrator: response?.closeNarrator !== false,
+    // Narrator nach der Aktion offen lassen (Default); explizit `true`
+    // schließt ihn weiterhin.
+    closeNarrator: response?.closeNarrator === true,
     // Nur für `track-sleep`: Sleep-Modul nach dem Erfassen öffnen.
     openModule: trigger === 'track-sleep' && response?.openModule === true
   }
@@ -137,9 +168,19 @@ function normalizeBlock(block) {
     id: block.id || crypto.randomUUID(),
     // Vorerst gibt es nur Text-Blöcke – weitere Typen können folgen.
     type: 'text',
+    // Kurzer Titel für Listen/Baum; leer = erste Textzeile.
+    title: String(block.title || '').trim(),
     text: String(block.text || ''),
     // Optionales Bild nur für diesen Schritt; leer = Questline-Bild.
     imageUrl: normalizeNarratorImageUrl(block.imageUrl),
+    // Eltern-Antwort im Hierarchie-Baum. Leer = Wurzel-Ebene.
+    parentResponseId: String(block.parentResponseId || '').trim(),
+    // „Weiter“-Verhalten: auto = nächster Geschwister-Dialog,
+    // end = beenden, block = Verweis auf nextBlockId.
+    nextMode: ['auto', 'end', 'block'].includes(block.nextMode)
+      ? block.nextMode
+      : 'auto',
+    nextBlockId: String(block.nextBlockId || '').trim(),
     // Antwortmöglichkeiten unter dem Text (Titel + Trigger).
     responses: Array.isArray(block.responses)
       ? block.responses.map(normalizeResponse)
@@ -165,6 +206,8 @@ function normalizeSeedBlocks(seed) {
 
 function normalizeQuestline(questline) {
   const now = Date.now()
+  const id = questline.id || crypto.randomUUID()
+  const trigger = normalizeTrigger(questline.trigger)
 
   // Altbestand: Früher gab es nur `introSound` (+ Loop). Der Song (Moments)
   // wird zur Background Music, der kurze Button-Sound zum Next Dialog Sound.
@@ -176,9 +219,19 @@ function normalizeQuestline(questline) {
     : ''
 
   return {
-    id: questline.id || crypto.randomUUID(),
+    id,
     title: String(questline.title || '').trim(),
-    trigger: normalizeTrigger(questline.trigger),
+    trigger,
+    // UI-Bereich für manuelle Questlines (seed/user); bei getriggerten
+    // Questlines nur ein gemerkter Rückkehrwert.
+    manualGroup: normalizeManualGroup(questline.manualGroup, id),
+    // Konfiguration für `interval` und `time-window`; wird auch bei anderen
+    // Triggern mitgeführt, damit ein Wechsel die Werte nicht verliert.
+    intervalMinutes: normalizeQuestlineIntervalMinutes(questline.intervalMinutes),
+    timeOfDay: normalizeQuestlineTimeOfDay(questline.timeOfDay),
+    timeWindowMinutes: normalizeQuestlineTimeWindowMinutes(
+      questline.timeWindowMinutes
+    ),
     // Aktiv = die Trigger-Logik darf diese Questline starten.
     active: questline.active === true,
     // Laufzeit-Metadatum: wann die Questline zuletzt gestartet wurde.
@@ -212,14 +265,18 @@ function normalizeQuestline(questline) {
  * Erzeugt einen neuen, leeren Text-Block. Exportiert, damit die UI neue
  * Blöcke mit derselben Form anlegen kann wie der Store.
  */
-export function createTextBlock(text = '') {
+export function createTextBlock(text = '', title = '', parentResponseId = '') {
   const now = Date.now()
 
   return {
     id: crypto.randomUUID(),
     type: 'text',
+    title: String(title || '').trim(),
     text: String(text || ''),
     imageUrl: '',
+    parentResponseId: String(parentResponseId || '').trim(),
+    nextMode: 'auto',
+    nextBlockId: '',
     responses: [],
     createdAt: now,
     updatedAt: now
@@ -235,9 +292,10 @@ export function createResponse() {
     title: '',
     trigger: DEFAULT_QUESTLINE_RESPONSE_TRIGGER,
     target: '',
+    nextBlockId: '',
     moduleId: '',
     subsection: '',
-    closeNarrator: true,
+    closeNarrator: false,
     openModule: false
   }
 }
@@ -701,11 +759,547 @@ function removeHelpSeedResponses(questlines) {
   return true
 }
 
+/**
+ * Content-Version 10: Der Task-Seed bekommt einen dreiteiligen Gesprächs-
+ * fluss mit mehr Antworten. Ersetzt nur den unveränderten v9-Seed oder
+ * einen komplett leeren Task; Nutzer-Edits bleiben stehen.
+ */
+function upgradeTaskSeedContent(questlines) {
+  const questline = questlines.find(
+    item => item.id === TASK_QUESTLINE_SEED_ID
+  )
+  const seed = QUESTLINE_SEEDS.find(
+    item => item.id === TASK_QUESTLINE_SEED_ID
+  )
+
+  if (!questline || !seed) {
+    return false
+  }
+
+  const blocks = questline.blocks ?? []
+  const sameResponseIds = (block, ids) => {
+    const actual = (block.responses ?? [])
+      .map(response => response.id)
+      .sort()
+    const expected = [...ids].sort()
+
+    return actual.length === expected.length &&
+      actual.every((id, index) => id === expected[index])
+  }
+  const isEmpty = blocks.length === 0 || blocks.every(
+    block =>
+      !String(block.text ?? '').trim() &&
+      (block.responses?.length ?? 0) === 0
+  )
+  const isOldSeed =
+    blocks.length === 2 &&
+    blocks[0]?.id === 'questline-seed-task-block' &&
+    blocks[1]?.id === 'questline-seed-task-plan' &&
+    String(blocks[0]?.text ?? '').includes('Was steht heute an?') &&
+    String(blocks[1]?.text ?? '').includes('Priorisiere drei Dinge') &&
+    sameResponseIds(blocks[0], [
+      'questline-seed-task-response-rlg',
+      'questline-seed-task-response-challenges',
+      'questline-seed-task-response-plan'
+    ]) &&
+    sameResponseIds(blocks[1], [
+      'questline-seed-task-response-tasks',
+      'questline-seed-task-response-workout',
+      'questline-seed-task-response-food',
+      'questline-seed-task-response-done'
+    ])
+
+  if (!isEmpty && !isOldSeed) {
+    return false
+  }
+
+  questline.blocks = normalizeSeedBlocks(seed)
+
+  return true
+}
+
+/**
+ * Content-Version 11: Seed-Antworten lassen den Narrator nach dem Öffnen
+ * offen. Nur unveränderte Seed-Antworten (Titel/Trigger/Ziel) werden
+ * angepasst; eigene Antworten behalten ihre Wahl.
+ */
+function upgradeSeedNarratorStayOpen(questlines) {
+  const relevantTriggers = new Set([
+    'open-route',
+    'open-skilltree',
+    'track-sleep'
+  ])
+  let changed = false
+
+  for (const seed of QUESTLINE_SEEDS) {
+    const questline = questlines.find(item => item.id === seed.id)
+
+    if (!questline) {
+      continue
+    }
+
+    const responses = questline.blocks.flatMap(block => block.responses ?? [])
+
+    for (const seedBlock of seed.blocks ?? []) {
+      for (const seedResponse of seedBlock.responses ?? []) {
+        if (!relevantTriggers.has(seedResponse.trigger)) {
+          continue
+        }
+
+        const existing = responses.find(
+          response => response.id === seedResponse.id
+        )
+
+        if (
+          existing &&
+          existing.closeNarrator === true &&
+          existing.trigger === seedResponse.trigger &&
+          existing.target === seedResponse.target &&
+          existing.title === seedResponse.title
+        ) {
+          existing.closeNarrator = false
+          changed = true
+        }
+      }
+    }
+  }
+
+  return changed
+}
+
+/**
+ * Content-Version 12: Wake bekommt den RLG-Folgeblock; die unveränderte
+ * "Tagesplan öffnen"-Antwort springt dorthin.
+ */
+function upgradeWakeRlgFollowUp(questlines) {
+  const seed = QUESTLINE_SEEDS.find(
+    item => item.id === WAKE_QUESTLINE_SEED_ID
+  )
+  const introSeed = seed?.blocks?.find(
+    block => block.id === 'questline-seed-wake-intro'
+  )
+  const infoSeed = seed?.blocks?.find(
+    block => block.id === 'questline-seed-wake-rlg-info'
+  )
+  const questline = questlines.find(
+    item => item.id === WAKE_QUESTLINE_SEED_ID
+  )
+
+  if (!introSeed || !infoSeed || !questline) {
+    return false
+  }
+
+  let changed = false
+
+  if (!questline.blocks.some(block => block.id === infoSeed.id)) {
+    questline.blocks.push(normalizeBlock(infoSeed))
+    changed = true
+  }
+
+  const intro = questline.blocks.find(block => block.id === introSeed.id)
+  const response = intro?.responses?.find(
+    item => item.id === 'questline-seed-wake-response-plan'
+  )
+  const seedResponse = introSeed.responses?.find(
+    item => item.id === 'questline-seed-wake-response-plan'
+  )
+
+  if (
+    response &&
+    seedResponse &&
+    !response.nextBlockId &&
+    response.title === seedResponse.title &&
+    response.trigger === seedResponse.trigger &&
+    response.target === seedResponse.target
+  ) {
+    response.nextBlockId = infoSeed.id
+    changed = true
+  }
+
+  return changed
+}
+
+/**
+ * Content-Version 13: Wake bekommt Workout- und Frühstück-Folgeblöcke;
+ * die unveränderten "Morning Flow"/"Frühstück"-Antworten zeigen dorthin.
+ */
+function upgradeWakeActionFollowUps(questlines) {
+  const seed = QUESTLINE_SEEDS.find(
+    item => item.id === WAKE_QUESTLINE_SEED_ID
+  )
+  const questline = questlines.find(
+    item => item.id === WAKE_QUESTLINE_SEED_ID
+  )
+
+  if (!seed || !questline) {
+    return false
+  }
+
+  let changed = false
+
+  const addBlock = blockId => {
+    const seedBlock = seed.blocks.find(block => block.id === blockId)
+
+    if (seedBlock && !questline.blocks.some(block => block.id === blockId)) {
+      questline.blocks.push(normalizeBlock(seedBlock))
+      changed = true
+    }
+  }
+
+  addBlock('questline-seed-wake-workout-info')
+  addBlock('questline-seed-wake-food-info')
+
+  const applyBranch = (responseId, targetBlockId) => {
+    const seedBlock = seed.blocks.find(
+      block => block.id === 'questline-seed-wake-intro'
+    )
+    const intro = questline.blocks.find(
+      block => block.id === 'questline-seed-wake-intro'
+    )
+    const response = intro?.responses?.find(item => item.id === responseId)
+    const seedResponse = seedBlock?.responses?.find(
+      item => item.id === responseId
+    )
+
+    if (
+      response &&
+      seedResponse &&
+      !response.nextBlockId &&
+      response.title === seedResponse.title &&
+      response.trigger === seedResponse.trigger &&
+      response.target === seedResponse.target
+    ) {
+      response.nextBlockId = targetBlockId
+      changed = true
+    }
+  }
+
+  applyBranch(
+    'questline-seed-wake-response-morning-flow',
+    'questline-seed-wake-workout-info'
+  )
+  applyBranch(
+    'questline-seed-wake-response-food',
+    'questline-seed-wake-food-info'
+  )
+
+  return changed
+}
+
+/**
+ * Content-Version 14: Wake/Sleep öffnen nur noch das Sleep-Modul; der
+ * Nutzer pflegt den Eintrag dort selbst. Unveränderte Seed-Antworten
+ * werden vom automatischen `track-sleep` umgestellt.
+ */
+function upgradeWakeSleepManualModule(questlines) {
+  const cases = [
+    {
+      questlineId: WAKE_QUESTLINE_SEED_ID,
+      blockId: 'questline-seed-wake-intro',
+      responseId: 'questline-seed-wake-response-sleep-module',
+      oldTitle: 'Aufwachen erfassen',
+      oldTarget: 'wake'
+    },
+    {
+      questlineId: SLEEP_QUESTLINE_SEED_ID,
+      blockId: 'questline-seed-sleep-intro',
+      responseId: 'questline-seed-sleep-response-sleep-module',
+      oldTitle: 'Schlafen gehen',
+      oldTarget: 'sleep'
+    }
+  ]
+  let changed = false
+
+  for (const entry of cases) {
+    const questline = questlines.find(item => item.id === entry.questlineId)
+    const block = questline?.blocks.find(item => item.id === entry.blockId)
+    const response = block?.responses?.find(
+      item => item.id === entry.responseId
+    )
+
+    if (
+      !response ||
+      response.trigger !== 'track-sleep' ||
+      response.target !== entry.oldTarget ||
+      response.title !== entry.oldTitle
+    ) {
+      continue
+    }
+
+    response.title = 'Sleep-Modul öffnen'
+    response.trigger = 'open-rlg-module'
+    response.target = 'sleep'
+    response.moduleId = ''
+    response.openModule = false
+    response.closeNarrator = false
+    changed = true
+  }
+
+  return changed
+}
+
+/**
+ * Content-Version 15: Die vier Wake/Sleep-Aktionsantworten lassen den
+ * Narrator garantiert offen (auch nach Sync/Altbestand). Die bewussten
+ * "Fertig"-Antworten bleiben unberührt.
+ */
+function upgradeWakeActionNarratorOpen(questlines) {
+  const responseIds = new Set([
+    'questline-seed-wake-response-plan',
+    'questline-seed-wake-response-morning-flow',
+    'questline-seed-wake-response-food',
+    'questline-seed-sleep-response-sleep-module'
+  ])
+  let changed = false
+
+  for (const questline of questlines) {
+    for (const block of questline.blocks ?? []) {
+      for (const response of block.responses ?? []) {
+        if (responseIds.has(response.id) && response.closeNarrator === true) {
+          response.closeNarrator = false
+          changed = true
+        }
+      }
+    }
+  }
+
+  return changed
+}
+
+/**
+ * Content-Version 16: Die drei Wake-Info-Blöcke beenden den Lauf bei
+ * „Weiter“, statt in den nächsten Info-Block zu laufen.
+ */
+function upgradeWakeInfoBlockEnds(questlines) {
+  const blockIds = new Set([
+    'questline-seed-wake-rlg-info',
+    'questline-seed-wake-workout-info',
+    'questline-seed-wake-food-info'
+  ])
+  const questline = questlines.find(
+    item => item.id === WAKE_QUESTLINE_SEED_ID
+  )
+
+  if (!questline) {
+    return false
+  }
+
+  let changed = false
+
+  for (const block of questline.blocks ?? []) {
+    if (blockIds.has(block.id) && block.nextMode !== 'end') {
+      block.nextMode = 'end'
+      block.nextBlockId = ''
+      changed = true
+    }
+  }
+
+  return changed
+}
+
+/**
+ * Content-Version 17: Dialoge und Antworten bilden einen alternierenden
+ * Baum. Die bisherige Antwort-Kante (`nextBlockId`) wird zum Besitzer:
+ * Der Zielblock erhält `parentResponseId`, die Antwort behält
+ * `nextBlockId` nur für echte Verweise und Schleifen.
+ *
+ * Ein Block gehört höchstens einer Antwort. Mehrfachziele und Zyklen
+ * bleiben Verweise; bestehende `parentResponseId`-Werte werden übernommen.
+ */
+function upgradeQuestlineHierarchy(questlines) {
+  let changed = false
+
+  for (const questline of questlines) {
+    const blocks = Array.isArray(questline.blocks) ? questline.blocks : []
+    const blockById = new Map(blocks.map(block => [block.id, block]))
+    const responseToBlock = new Map()
+
+    for (const block of blocks) {
+      for (const response of block.responses ?? []) {
+        responseToBlock.set(response.id, block)
+      }
+    }
+
+    const parentByBlock = new Map()
+
+    // Bereits gesetzte Eltern übernehmen, solange die Antwort existiert.
+    for (const block of blocks) {
+      const parentId = String(block.parentResponseId || '').trim()
+
+      if (parentId && responseToBlock.has(parentId)) {
+        parentByBlock.set(block.id, parentId)
+      }
+    }
+
+    const isAncestor = (candidateId, startBlock) => {
+      let cursor = startBlock
+      const seen = new Set()
+
+      while (cursor) {
+        if (cursor.id === candidateId) {
+          return true
+        }
+
+        if (seen.has(cursor.id)) {
+          return true
+        }
+
+        seen.add(cursor.id)
+
+        const parentResponseId = parentByBlock.get(cursor.id) || ''
+        cursor = parentResponseId
+          ? responseToBlock.get(parentResponseId) ?? null
+          : null
+      }
+
+      return false
+    }
+
+    for (const block of blocks) {
+      for (const response of block.responses ?? []) {
+        const targetId = String(response.nextBlockId || '').trim()
+
+        if (
+          !targetId ||
+          !blockById.has(targetId)
+        ) {
+          continue
+        }
+
+        // Ein Dialog gehört nur einer Antwort. Weitere Kanten bleiben
+        // Verweise; Schleifen dürfen nie Besitzer werden.
+        if (parentByBlock.has(targetId)) {
+          // Dieselbe Antwort hat den Besitz schon – die alte Zielkante
+          // wäre nur ein doppelter Verweis auf das eigene Kind.
+          if (parentByBlock.get(targetId) === response.id) {
+            response.nextBlockId = ''
+            changed = true
+          }
+
+          continue
+        }
+
+        if (isAncestor(targetId, block)) {
+          continue
+        }
+
+        parentByBlock.set(targetId, response.id)
+        response.nextBlockId = ''
+        // Ein eigener Unterdialog ist der Folgeweg; ein gleichzeitig
+        // gesetztes „Dialog schließen“ würde ihn unerreichbar machen.
+        response.closeNarrator = false
+        changed = true
+      }
+    }
+
+    for (const [blockId, parentResponseId] of parentByBlock) {
+      const block = blockById.get(blockId)
+
+      if (block && block.parentResponseId !== parentResponseId) {
+        block.parentResponseId = parentResponseId
+        changed = true
+      }
+    }
+  }
+
+  return changed
+}
+
+function seedBlockProjection(block) {
+  return {
+    id: block.id,
+    type: block.type,
+    title: block.title,
+    text: block.text,
+    imageUrl: block.imageUrl,
+    parentResponseId: block.parentResponseId,
+    nextMode: block.nextMode,
+    nextBlockId: block.nextBlockId,
+    responses: (block.responses ?? []).map(response => ({
+      id: response.id,
+      title: response.title,
+      trigger: response.trigger,
+      target: response.target,
+      subsection: response.subsection,
+      nextBlockId: response.nextBlockId,
+      moduleId: response.moduleId,
+      closeNarrator: response.closeNarrator,
+      openModule: response.openModule
+    }))
+  }
+}
+
+function seedBlocksEqual(existingBlocks, legacySeed) {
+  const legacyBlocks = normalizeSeedBlocks(legacySeed)
+
+  return JSON.stringify(
+    (existingBlocks ?? []).map(seedBlockProjection)
+  ) === JSON.stringify(legacyBlocks.map(seedBlockProjection))
+}
+
+/**
+ * Content-Version 18: Rework der Seed-Questlines. Ein Seed, dessen Blöcke
+ * noch exakt dem v17-Stand entsprechen, wird einmalig durch den neuen
+ * hierarchischen Inhalt ersetzt. Vom Nutzer bearbeitete Seeds bleiben
+ * unangetastet; dort werden nur die eindeutigen Trigger-Fehler korrigiert.
+ */
+function upgradeQuestlineSeedsV18(questlines) {
+  let changed = false
+
+  for (const seed of QUESTLINE_SEEDS) {
+    const existing = questlines.find(questline => questline.id === seed.id)
+    const legacy = QUESTLINE_SEEDS_V17.find(item => item.id === seed.id)
+
+    if (!existing || !legacy) {
+      continue
+    }
+
+    if (seedBlocksEqual(existing.blocks, legacy)) {
+      existing.blocks = normalizeSeedBlocks(seed)
+      existing.updatedAt = Date.now()
+      changed = true
+    }
+  }
+
+  return fixSeedStayResponses(questlines) || changed
+}
+
+const STAY_RESPONSE_IDS = new Set([
+  'questline-seed-wake-response-rlg-stay',
+  'questline-seed-wake-response-workout-stay',
+  'questline-seed-wake-response-food-stay'
+])
+
+/**
+ * Die drei „Im … bleiben“-Antworten nutzten früher `close` und schlossen
+ * dadurch den Narrator. Sie werden auch in bearbeiteten Seeds korrigiert.
+ */
+function fixSeedStayResponses(questlines) {
+  let changed = false
+
+  for (const questline of questlines) {
+    for (const block of questline.blocks ?? []) {
+      for (const response of block.responses ?? []) {
+        if (
+          STAY_RESPONSE_IDS.has(response.id) &&
+          response.trigger === 'close'
+        ) {
+          response.trigger = 'stay'
+          response.target = ''
+          response.closeNarrator = false
+          block.updatedAt = Date.now()
+          changed = true
+        }
+      }
+    }
+  }
+
+  return changed
+}
+
 export const useStoreQuestlines = defineStore(
   'storeQuestlines',
-  () => {
-
-    // region STATE
+  () => {    // region STATE
 
     const questlines = ref([])
 
@@ -803,6 +1397,51 @@ export const useStoreQuestlines = defineStore(
         // v9: Hilfe ist reine Info – Seed-Antworten entfernen.
         if (storedContentVersion < 9) {
           removeHelpSeedResponses(storedQuestlines)
+        }
+
+        // v10: Task bekommt den dreiteiligen Gesprächsfluss.
+        if (storedContentVersion < 10) {
+          upgradeTaskSeedContent(storedQuestlines)
+        }
+
+        // v11: Seed-Antworten lassen den Narrator offen.
+        if (storedContentVersion < 11) {
+          upgradeSeedNarratorStayOpen(storedQuestlines)
+        }
+
+        // v12: Wake bekommt den RLG-Folgeblock samt Branch.
+        if (storedContentVersion < 12) {
+          upgradeWakeRlgFollowUp(storedQuestlines)
+        }
+
+        // v13: Workout- und Frühstück-Folgeblöcke samt Branches.
+        if (storedContentVersion < 13) {
+          upgradeWakeActionFollowUps(storedQuestlines)
+        }
+
+        // v14: Wake/Sleep öffnen nur das Modul, kein Auto-Tracking.
+        if (storedContentVersion < 14) {
+          upgradeWakeSleepManualModule(storedQuestlines)
+        }
+
+        // v15: Wake/Sleep-Aktionsantworten lassen den Narrator offen.
+        if (storedContentVersion < 15) {
+          upgradeWakeActionNarratorOpen(storedQuestlines)
+        }
+
+        // v16: Wake-Info-Blöcke enden bei „Weiter“.
+        if (storedContentVersion < 16) {
+          upgradeWakeInfoBlockEnds(storedQuestlines)
+        }
+
+        // v17: Antworten werden zu Besitzern ihrer Unterdialoge.
+        if (storedContentVersion < 17) {
+          upgradeQuestlineHierarchy(storedQuestlines)
+        }
+
+        // v18: Hierarchischer Seed-Rework (nur unveränderte Seeds).
+        if (storedContentVersion < 18) {
+          upgradeQuestlineSeedsV18(storedQuestlines)
         }
 
         changed = true
@@ -908,6 +1547,47 @@ export const useStoreQuestlines = defineStore(
     }
 
     /**
+     * Verschiebt eine Questline per Drag in einen der drei UI-Bereiche.
+     * „Regelmäßig“ braucht einen zeitlichen Trigger (Default `app-open`);
+     * „Standard“/„Eigen“ setzen `manual` und merken den manuellen Bereich.
+     * Rückgabe meldet einen Trigger-Wechsel für den UI-Hinweis.
+     */
+    function moveQuestlineToSection(id, section) {
+      const questline = getQuestline(id)
+
+      if (!questline) {
+        return null
+      }
+
+      const previousTrigger = questline.trigger
+      const nextGroup = section === 'seed' || section === 'user'
+        ? section
+        : questline.manualGroup
+      const nextTrigger = section === 'regular'
+        ? (previousTrigger === 'manual'
+          ? DEFAULT_QUESTLINE_TRIGGER
+          : previousTrigger)
+        : 'manual'
+
+      if (
+        questline.manualGroup !== nextGroup ||
+        questline.trigger !== nextTrigger
+      ) {
+        questline.manualGroup = nextGroup
+        questline.trigger = nextTrigger
+        questline.updatedAt = Date.now()
+
+        saveStore()
+      }
+
+      return {
+        triggerChanged: previousTrigger !== nextTrigger,
+        previousTrigger,
+        trigger: nextTrigger
+      }
+    }
+
+    /**
      * Schaltet die Trigger-Bereitschaft einer Questline um. `updatedAt`
      * wandert mit, damit der Dreier-Merge die Änderung korrekt einordnet.
      */
@@ -965,6 +1645,7 @@ export const useStoreQuestlines = defineStore(
       updateQuestline,
       deleteQuestline,
       reorderQuestlines,
+      moveQuestlineToSection,
       setQuestlineActive,
       markQuestlineRun
     }

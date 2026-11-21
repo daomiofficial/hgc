@@ -97,6 +97,21 @@ export const STORYLINE_INTENTS = [
     ]
   },
   {
+    value: 'social',
+    label: 'Social',
+    icon: 'mdi-account-group-outline',
+    description: 'Profil, Freunde und Challenges öffnen.',
+    synonyms: [
+      'social',
+      'community',
+      'freunde',
+      'friends',
+      'profil',
+      'profile',
+      'challenges'
+    ]
+  },
+  {
     value: 'help',
     label: 'Hilfe',
     icon: 'mdi-help-circle-outline',

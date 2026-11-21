@@ -351,6 +351,7 @@
 
 <script setup>
 import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
+import {useRoute} from 'vue-router'
 import {Notify} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
@@ -384,6 +385,7 @@ const cloudStore = useCloudChallengesStore()
 const friendsStore = useFriendsStore()
 
 const friendsOpen = ref(false)
+const route = useRoute()
 
 const createOpen = ref(false)
 const createFriend = ref(null)
@@ -489,8 +491,21 @@ onMounted(() => {
   void challengeStore.loadStore()
   void friendsStore.loadStore()
 
+  if (route.query.friends === '1') {
+    friendsOpen.value = true
+  }
+
   document.addEventListener('visibilitychange', handleVisibilityChange)
 })
+
+watch(
+  () => route.query.friends,
+  value => {
+    if (value === '1') {
+      friendsOpen.value = true
+    }
+  }
+)
 
 onUnmounted(() => {
   cloudStore.stopRealtime()

@@ -121,6 +121,10 @@ export function useQuestlineResponseActions() {
       return `Schlaf-Tracking: ${[reference, detail].filter(Boolean).join(' · ')}`
     }
 
+    if (response?.trigger === 'stay') {
+      return 'Im Dialog geblieben'
+    }
+
     if (response?.trigger === 'open-route') {
       return `Seite „${reference}“ geöffnet${
         detail ? ` · ${detail}` : ''
@@ -178,6 +182,10 @@ export function useQuestlineResponseActions() {
    * @param {{questlineTitle?: string}} context
    * @returns {Promise<{action: 'none'|'next'|'close'|'suggestions'|'handled', suggestions?: Array, notice?: string}>}
    */
+  function followBranch(response) {
+    runner.followResponseBranch(response)
+  }
+
   async function runResponse(response, {questlineTitle = ''} = {}) {
     if (!isResponseActionable(response)) {
       return {action: 'none'}
@@ -235,8 +243,10 @@ export function useQuestlineResponseActions() {
         }
       }
 
-      if (response.closeNarrator !== false) {
+      if (response.closeNarrator) {
         runner.close()
+      } else {
+        followBranch(response)
       }
 
       return {
@@ -265,7 +275,17 @@ export function useQuestlineResponseActions() {
       }
     }
 
+    if (response.trigger === 'stay') {
+      return {action: 'none'}
+    }
+
     if (response.trigger === 'next') {
+      // Ein eigener Unterdialog ist der nächste Schritt; sonst blättert
+      // die Storyline wie bisher weiter.
+      if (runner.followResponseBranch(response)) {
+        return {action: 'handled'}
+      }
+
       return {action: 'next'}
     }
 
@@ -295,11 +315,15 @@ export function useQuestlineResponseActions() {
         }
       }
 
-      if (response.closeNarrator !== false) {
+      if (response.closeNarrator) {
         runner.close()
       }
 
       router.push(response.target)
+
+      if (!response.closeNarrator) {
+        followBranch(response)
+      }
 
       return {action: 'handled'}
     }
@@ -309,17 +333,22 @@ export function useQuestlineResponseActions() {
         skillTreeSettings.activeSkillTreeId = response.target
       }
 
-      if (response.closeNarrator !== false) {
+      if (response.closeNarrator) {
         runner.close()
       }
 
       router.push('/skill-tree')
+
+      if (!response.closeNarrator) {
+        followBranch(response)
+      }
 
       return {action: 'handled'}
     }
 
     if (response.trigger === 'open-url') {
       window.open(response.target, '_blank', 'noopener,noreferrer')
+      followBranch(response)
 
       return {action: 'handled'}
     }
@@ -328,12 +357,12 @@ export function useQuestlineResponseActions() {
       const module = resolveRlgModuleType(response.target)
 
       runner.pauseQueue()
-      runner.close()
       moduleDialog.openModule({
         moduleType: module.value,
         moduleId: String(response.moduleId || ''),
         title: module.label
       })
+      followBranch(response)
 
       return {action: 'handled'}
     }

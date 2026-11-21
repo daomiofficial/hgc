@@ -1,10 +1,8 @@
 import { i18n } from '@/boot/i18n'
 
 /*
- * Kein `lang`-Feld mehr: Die Einträge sind sprachneutral, und ein beim
- * Modul-Import eingefrorener Sprachwert hätte nach einem Sprachwechsel im
- * Header alle Links ausgeblendet. Die UI-Sprache kommt aus `hgc-locale`
- * (siehe i18n/locale.js).
+ * Kein `lang`-Feld mehr: Die Einträge sind sprachneutral; die UI-Sprache
+ * folgt der Browsersprache (siehe i18n/locale.js).
  */
 
 export const navigationToolLinks = [

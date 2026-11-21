@@ -528,7 +528,7 @@
               outline
               color="primary"
               :icon="button.icon"
-              :label="button.label"
+              :label="quickButtonLabel(button)"
               @click="sendIntent(button)"
             />
 
@@ -671,7 +671,7 @@
               </q-item-section>
 
               <q-item-section>
-                <q-item-label lines="1">{{ button.label }}</q-item-label>
+                <q-item-label lines="1">{{ quickButtonLabel(button) }}</q-item-label>
               </q-item-section>
 
               <q-item-section side>
@@ -745,30 +745,99 @@
           v-if="editingQuickButton"
           class="storyline-quick-editor__body"
         >
-          <q-input
-            v-model="editingQuickButton.label"
-            outlined
-            dense
-            hide-bottom-space
-            label="Titel"
-            maxlength="40"
-          />
+          <div class="row items-start no-wrap q-gutter-sm">
+            <q-input
+              v-model="editingQuickButton.label"
+              class="col"
+              outlined
+              dense
+              hide-bottom-space
+              label="Titel"
+              maxlength="40"
+            />
+
+            <LanguageTextEditorButton
+              context="quick-button"
+              :entity-id="editingQuickButton.id"
+              field="label"
+              :fallback="editingQuickButton.label"
+            />
+          </div>
 
           <q-select
-            v-model="editingQuickButton.icon"
+            :model-value="editingQuickButton.icon"
             outlined
             dense
-            hide-bottom-space
-            label="Icon"
-            :options="ICON_OPTIONS"
+            label="Icon (MDI)"
+            hint="MDI-Name eintragen (z. B. mdi-fire). Vorschläge sind Favoriten, zuletzt genutzt und Defaults – es gibt deutlich mehr Icons."
+            :error="!iconAvailable"
+            :error-message="!iconAvailable
+              ? 'Dieses MDI-Icon wurde nicht gefunden. Prüfe den Namen.'
+              : ''"
+            :options="filteredIconOptions"
             option-label="label"
             option-value="value"
             emit-value
             map-options
             options-dense
+            use-input
+            fill-input
+            input-debounce="0"
+            new-value-mode="add-unique"
+            @filter="filterIconOptions"
+            @update:model-value="setQuickButtonIcon"
+            @popup-hide="clearIconPreview"
           >
             <template #prepend>
-              <q-icon :name="editingQuickButton.icon" size="18px"/>
+              <q-icon :name="iconPreviewName" size="18px"/>
+            </template>
+
+            <template #append>
+              <q-btn
+                class="toolbar-btn"
+                flat
+                round
+                dense
+                :icon="isFavoriteIcon(iconPreviewName)
+                  ? 'mdi-star'
+                  : 'mdi-star-outline'"
+                :color="isFavoriteIcon(iconPreviewName)
+                  ? 'primary'
+                  : undefined"
+                :disable="!canFavoriteIcon(iconPreviewName)"
+                :aria-label="isFavoriteIcon(iconPreviewName)
+                  ? 'Icon aus Favoriten entfernen'
+                  : canFavoriteIcon(iconPreviewName)
+                    ? 'Icon als Favorit merken'
+                    : 'Favoriten voll'"
+                @mousedown.stop
+                @click.stop="toggleFavoriteIcon(iconPreviewName)"
+              >
+                <q-tooltip>
+                  {{ isFavoriteIcon(iconPreviewName)
+                    ? 'Icon aus Favoriten entfernen'
+                    : canFavoriteIcon(iconPreviewName)
+                      ? 'Icon als Favorit merken'
+                      : 'Favoriten voll – erst einen Stern entfernen' }}
+                </q-tooltip>
+              </q-btn>
+
+              <q-btn
+                class="toolbar-btn"
+                flat
+                round
+                dense
+                type="a"
+                :href="MDI_LIBRARY_URL"
+                target="_blank"
+                rel="noopener noreferrer"
+                icon="mdi-open-in-new"
+                aria-label="MDI-Icon-Bibliothek öffnen"
+                @mousedown.stop
+                @click.stop
+              >
+                <q-tooltip>MDI-Icon-Bibliothek bei Pictogrammers öffnen</q-tooltip>
+              </q-btn>
             </template>
 
             <template #option="scope">
@@ -779,10 +848,61 @@
 
                 <q-item-section>
                   <q-item-label>{{ scope.opt.label }}</q-item-label>
+                  <q-item-label caption>{{ scope.opt.value }}</q-item-label>
+                </q-item-section>
+
+                <q-item-section side>
+                  <q-btn
+                    class="toolbar-btn"
+                    flat
+                    round
+                    dense
+                    :icon="scope.opt.favorite
+                      ? 'mdi-star'
+                      : 'mdi-star-outline'"
+                    :color="scope.opt.favorite ? 'primary' : undefined"
+                    :disable="!canFavoriteIcon(scope.opt.value)"
+                    :aria-label="scope.opt.favorite
+                      ? 'Favorit entfernen'
+                      : canFavoriteIcon(scope.opt.value)
+                        ? 'Als Favorit merken'
+                        : 'Favoriten voll'"
+                    @mousedown.stop
+                    @click.stop.prevent="toggleFavoriteIcon(scope.opt.value)"
+                  >
+                    <q-tooltip>
+                      {{ scope.opt.favorite
+                        ? 'Favorit entfernen'
+                        : canFavoriteIcon(scope.opt.value)
+                          ? 'Als Favorit merken'
+                          : 'Favoriten voll – erst einen Stern entfernen' }}
+                    </q-tooltip>
+                  </q-btn>
+                </q-item-section>
+              </q-item>
+            </template>
+
+            <template #no-option>
+              <q-item>
+                <q-item-section class="text-grey-6">
+                  Kein Vorschlag – mit Enter als eigenes Icon übernehmen.
                 </q-item-section>
               </q-item>
             </template>
           </q-select>
+
+          <div
+            class="text-caption q-mt-xs"
+            :class="iconLibrary.favoriteLimitReached
+              ? 'text-warning'
+              : 'text-grey-6'"
+          >
+            {{ iconLibrary.favoriteIcons.length }}/{{ iconLibrary.maxFavorites }}
+            Favoriten
+            <span v-if="iconLibrary.favoriteLimitReached">
+              – entferne einen Stern für Platz.
+            </span>
+          </div>
 
           <q-select
             v-model="editingQuickButton.questlineId"
@@ -825,7 +945,7 @@
             no-caps
             color="primary"
             label="Übernehmen"
-            :disable="!editingQuickButton?.label?.trim()"
+            :disable="!editingQuickButton?.label?.trim() || !iconAvailable"
             @click="applyQuickButtonEdit"
           />
         </q-card-actions>
@@ -840,6 +960,7 @@ import {storeToRefs} from 'pinia'
 import {VueDraggable} from 'vue-draggable-plus'
 
 import RichTextView from '@/components/general/RichTextView.vue'
+import LanguageTextEditorButton from '@/components/general/LanguageTextEditorButton.vue'
 import QuestlineResponseButton from '@/components/questlines/QuestlineResponseButton.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -849,6 +970,7 @@ import {normalizeQuestlineSoundUrl} from '@/data/questlines/questlineSounds'
 import {playNextSound} from '@/composables/useQuestlineAudio'
 import {useQuestlineResponseActions} from '@/composables/useQuestlineResponseActions'
 import {useQuestlineResponsePresentation} from '@/composables/useQuestlineResponsePresentation'
+import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
 import {
   isValidNarratorImageUrl,
   normalizeNarratorImageUrl
@@ -863,12 +985,18 @@ import {
   resolveStorylineIntentExact
 } from '@/data/storyline/storylineIntents'
 import {onStorylineEvent} from '@/data/storyline/storylineEvents'
+import {useStoreIconLibrary} from '@/stores/icons/storeIconLibrary'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 import {useCharacterProfileStore} from '@/stores/profile/storeCharacterProfile'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreStoryline} from '@/stores/storyline/storeStoryline'
+import {
+  MDI_LIBRARY_URL,
+  isMdiIconAvailable,
+  normalizeMdiIconName
+} from '@/utils/iconUtils'
 
 const INTENT_REPLIES = {
   wake: 'Tagesanfang erkannt. Hier könnte jetzt deine Aufwach-Routine starten: Aufwachzeit erfassen, eine erste Questline öffnen und dich in den Tag begleiten. Die Module dafür folgen.',
@@ -893,6 +1021,154 @@ const ICON_OPTIONS = [
   {label: 'Herz', value: 'mdi-heart-outline'},
   {label: 'Stern', value: 'mdi-star-outline'}
 ]
+
+// Autocomplete für das Icon-Feld: Favoriten, zuletzt genutzte und
+// Default-Vorschläge; freie MDI-Namen bleiben erlaubt.
+const filteredIconOptions = ref(ICON_OPTIONS)
+const iconFilterValue = ref('')
+const iconInputPreview = ref('')
+
+const iconOptions = computed(() => {
+  const favorites = iconLibrary.favoriteIcons
+  const recent = iconLibrary.recentIcons
+  const current = normalizeMdiIconName(editingQuickButton.value?.icon)
+  const defaultsByValue = new Map(
+    ICON_OPTIONS.map(option => [option.value, option])
+  )
+  const result = []
+  const seen = new Set()
+
+  const add = value => {
+    const name = normalizeMdiIconName(value)
+
+    if (!name || seen.has(name)) {
+      return
+    }
+
+    seen.add(name)
+
+    const known = defaultsByValue.get(name)
+
+    result.push({
+      label: known?.label ?? iconLabel(name),
+      value: name,
+      favorite: favorites.includes(name)
+    })
+  }
+
+  favorites.forEach(add)
+  recent.forEach(add)
+
+  if (current) {
+    add(current)
+  }
+
+  ICON_OPTIONS.forEach(option => add(option.value))
+
+  return result
+})
+
+const iconPreviewName = computed(() => (
+  iconInputPreview.value ||
+  normalizeMdiIconName(editingQuickButton.value?.icon)
+))
+
+const iconAvailable = computed(() => (
+  !iconPreviewName.value || isMdiIconAvailable(iconPreviewName.value)
+))
+
+function iconLabel(value) {
+  return String(value ?? '')
+    .replace(/^mdi-/, '')
+    .split('-')
+    .filter(Boolean)
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
+
+function resolveIconInput(value) {
+  const raw = String(value ?? '').trim()
+
+  if (!raw) {
+    return ''
+  }
+
+  const byLabel = ICON_OPTIONS.find(
+    option => option.label.toLowerCase() === raw.toLowerCase()
+  )
+
+  return byLabel?.value ?? normalizeMdiIconName(raw)
+}
+
+function applyIconFilter() {
+  const needle = iconFilterValue.value.trim().toLowerCase()
+
+  filteredIconOptions.value = needle
+    ? iconOptions.value.filter(
+      option =>
+        option.label.toLowerCase().includes(needle) ||
+        option.value.includes(needle)
+    )
+    : iconOptions.value
+}
+
+function filterIconOptions(value, update) {
+  iconFilterValue.value = String(value ?? '')
+  iconInputPreview.value = resolveIconInput(value)
+  update(applyIconFilter)
+}
+
+function clearIconPreview() {
+  iconInputPreview.value = ''
+}
+
+function setQuickButtonIcon(value) {
+  if (!editingQuickButton.value) {
+    return
+  }
+
+  editingQuickButton.value.icon = resolveIconInput(value)
+  iconInputPreview.value = ''
+  applyIconFilter()
+}
+
+function isFavoriteIcon(icon) {
+  return iconLibrary.isFavorite(icon)
+}
+
+function canFavoriteIcon(icon) {
+  const name = normalizeMdiIconName(icon)
+
+  if (!name) {
+    return false
+  }
+
+  return iconLibrary.isFavorite(name) || !iconLibrary.favoriteLimitReached
+}
+
+function toggleFavoriteIcon(icon) {
+  const name = normalizeMdiIconName(icon)
+
+  if (!name) {
+    return
+  }
+
+  const result = iconLibrary.toggleFavorite(name)
+
+  if (result !== 'limit') {
+    applyIconFilter()
+  }
+}
+
+function rememberQuickButtonIcon(icon) {
+  const name = normalizeMdiIconName(icon)
+
+  if (!name) {
+    return
+  }
+
+  iconLibrary.markUsed(name)
+}
 
 const UNKNOWN_REPLY =
   'Das verstehe ich in dieser Demo noch nicht. Probiere „wake“ oder „sleep“ im Eingabefeld.'
@@ -1076,8 +1352,10 @@ const questlineRunner = useStoreQuestlineRunner()
 const skillTreeSettings = useSkillTreeSettingsStore()
 const profileStore = useCharacterProfileStore()
 const storeConfig = useStoreConfig()
+const iconLibrary = useStoreIconLibrary()
 const liveActions = useQuestlineResponseActions()
 const {responseMeta, suggestionMeta} = useQuestlineResponsePresentation()
+const {quickButtonLabel, questlineTitle} = useQuestlineLabels()
 
 // Antwortoptionen liegen als User-Nachricht im Chat (nicht im Narrator).
 const liveOptionsHidden = ref(false)
@@ -1234,7 +1512,7 @@ const editingQuickButton = ref(null)
 
 const questlineOptions = computed(
   () => questlinesStore.questlines.map(questline => ({
-    label: questline.title,
+    label: questlineTitle(questline),
     value: questline.id
   }))
 )
@@ -1350,7 +1628,7 @@ function goLiveNext() {
 }
 
 async function handleLiveResponse(response) {
-  const questlineTitle = String(questlineRunner.currentQuestline?.title || '')
+  const currentTitle = questlineTitle(questlineRunner.currentQuestline)
   const isSuggestion = response.trigger === 'suggest-skills'
     || response.trigger === 'suggest-workouts'
 
@@ -1363,7 +1641,9 @@ async function handleLiveResponse(response) {
 
     liveSuggestionsLoading.value = true
 
-    const result = await liveActions.runResponse(response, {questlineTitle})
+    const result = await liveActions.runResponse(response, {
+      questlineTitle: currentTitle
+    })
 
     if (token !== liveSuggestionToken) {
       return
@@ -1376,7 +1656,9 @@ async function handleLiveResponse(response) {
     return
   }
 
-  const result = await liveActions.runResponse(response, {questlineTitle})
+  const result = await liveActions.runResponse(response, {
+    questlineTitle: currentTitle
+  })
 
   if (result.action === 'none') {
     // Nicht ausführbar (z. B. falscher Schlaf-Zustand): Optionen bleiben
@@ -1398,15 +1680,14 @@ async function handleLiveResponse(response) {
 }
 
 function handleLiveSuggestion(suggestion) {
-  const questlineTitle = String(questlineRunner.currentQuestline?.title || '')
+  const currentTitle = questlineTitle(questlineRunner.currentQuestline)
   const runId = questlineRunner.runId || ''
   const sourceQuestlineId = questlineRunner.currentId || ''
 
   questlineRunner.markRunUsed()
-  questlineRunner.close()
   resetLiveSuggestions()
   liveActions.handleSuggestion(suggestion, {
-    questlineTitle,
+    questlineTitle: currentTitle,
     runId,
     sourceQuestlineId
   })
@@ -1436,12 +1717,13 @@ function logQuestlineStart(questline) {
   }
 
   const trigger = resolveQuestlineTrigger(questline.trigger)
+  const title = questlineTitle(questline)
 
   appendEntry(
     'narrator',
-    `Questline „${questline.title}“ gestartet · Trigger: ${trigger.label}`,
+    `Questline „${title}“ gestartet · Trigger: ${trigger.label}`,
     '',
-    questline.title,
+    title,
     {
       kind: 'start',
       visibility: 'dev',
@@ -1456,6 +1738,7 @@ function logQuestlineBlock(questline, block) {
     return
   }
 
+  const title = questlineTitle(questline)
   const key = `${questline.id}:${block.id}`
 
   if (loggedBlockKeys.has(key)) {
@@ -1464,7 +1747,7 @@ function logQuestlineBlock(questline, block) {
 
   loggedBlockKeys.add(key)
 
-  appendEntry('narrator', block.text, '', questline.title, {
+  appendEntry('narrator', block.text, '', title, {
     sourceQuestlineId: questline.id,
     sourceBlockId: block.id,
     runId: questlineRunner.runId || ''
@@ -1479,7 +1762,7 @@ function logQuestlineBlock(questline, block) {
       'narrator',
       'Antwortmöglichkeiten',
       '',
-      questline.title,
+      title,
       {
         kind: 'options',
         visibility: 'dev',
@@ -1660,12 +1943,12 @@ function quickButtonForIntent(intent) {
   ) ?? null
 }
 
-async function sendIntent(button, displayLabel = button.label) {
+async function sendIntent(button, displayLabel = quickButtonLabel(button)) {
   const intent = intentForQuickButton(button)
 
   if (button.questlineId) {
     const questline = questlinesStore.getQuestline(button.questlineId)
-    const title = questline?.title ?? button.label
+    const title = questlineTitle(questline) || quickButtonLabel(button)
     const wasCurrent = questlineRunner.currentId === button.questlineId
     // Ein anderer Schnellstart bricht die laufende Questline ab und startet
     // die neue sofort – auch wenn nur eine Warteschlange existiert.
@@ -1740,6 +2023,8 @@ function saveQuickSettings() {
 
 function openQuickButtonEditor(button) {
   editingQuickButton.value = {...button}
+  iconFilterValue.value = ''
+  clearIconPreview()
   quickButtonEditorOpen.value = true
 }
 
@@ -1750,6 +2035,11 @@ function applyQuickButtonEdit() {
     return
   }
 
+  const icon = resolveIconInput(edited.icon) || 'mdi-gesture-tap-button'
+
+  edited.icon = icon
+  rememberQuickButtonIcon(icon)
+
   const index = quickButtonDraft.value.findIndex(
     button => button.id === edited.id
   )
@@ -1757,6 +2047,7 @@ function applyQuickButtonEdit() {
   if (index !== -1) {
     quickButtonDraft.value.splice(index, 1, {
       ...edited,
+      icon,
       questlineId: edited.questlineId || ''
     })
   }
@@ -1777,6 +2068,7 @@ onMounted(async () => {
   await store.loadStore()
   await questlinesStore.loadStore()
   await skillTreeSettings.loadStore()
+  await iconLibrary.ready
 
   // 'session' leert bei jedem Öffnen; 'persist' behält den Verlauf.
   // Die Begrüßung ist reine UI und landet in keinem Modus im Store.

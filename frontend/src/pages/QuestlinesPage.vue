@@ -51,8 +51,11 @@
 
           <p class="q-mb-none">
             Schnellzugriffe sind nach Seed-Auslieferung und eigenen Questlines
-            getrennt. Die Reihenfolge lässt sich pro Bereich über das Schloss
-            sortieren; alles wird lokal im Browser gespeichert.
+            getrennt. Das Schloss entsperrt alle drei Bereiche gemeinsam;
+            Einträge lassen sich darin und auch zwischen den Bereichen
+            verschieben. Beim Verschieben nach „Regelmäßig“ wird der Trigger
+            auf App-Start gesetzt, zurück auf manuell. Alles wird lokal im
+            Browser gespeichert.
           </p>
         </template>
 
@@ -130,21 +133,50 @@
             v-model="sectionOpen[section.key]"
             class="questline-section"
             header-class="questline-section__header"
-            :icon="section.icon"
-            :label="sectionLabel(section)"
-            :caption="section.caption"
           >
-            <q-separator color="grey-7"/>
+            <template #header="{expanded}">
+              <q-item-section
+                avatar
+                class="q-expansion-item__icon-section"
+              >
+                <q-icon :name="section.icon"/>
+              </q-item-section>
+
+              <q-item-section>
+                <q-item-label>
+                  {{ sectionLabel(section) }}
+                </q-item-label>
+
+                <q-item-label caption>
+                  {{ section.caption }}
+                </q-item-label>
+              </q-item-section>
+
+              <q-item-section
+                v-if="expanded"
+                side
+              >
+                <div
+                  class="row items-center"
+                  @click.stop
+                >
+                  <SortableLockButton v-model="sectionDrag"/>
+                </div>
+              </q-item-section>
+            </template>
+
+            <q-separator class="questline-section__separator"/>
 
             <div class="questline-section__body">
               <SortableList
-                v-if="section.items.length"
                 :model-value="section.items"
-                v-model:unlocked="sectionDrag[section.key]"
+                :unlocked="sectionDrag"
+                :show-lock="false"
+                drag-group="questlines"
                 separators
                 edit-tooltip="Bearbeiten"
                 delete-tooltip="Löschen"
-                @update:model-value="reorderSection(section.key, $event)"
+                @update:model-value="onSectionUpdate(section.key, $event)"
                 @edit="openEditDialog"
                 @delete="deleteQuestlineNow"
               >
@@ -173,7 +205,7 @@
 
                   <q-item-section>
                     <q-item-label class="row items-center no-wrap">
-                      <span class="questline-row__title">{{ questline.title }}</span>
+                      <span class="questline-row__title">{{ questlineTitle(questline) }}</span>
 
                       <q-badge
                         v-if="questline.active"
@@ -190,6 +222,9 @@
                         class="q-mr-xs"
                       />
                       <span class="ellipsis">{{ triggerOf(questline).label }}</span>
+                      <span v-if="triggerDetail(questline)" class="q-ml-sm">
+                        · {{ triggerDetail(questline) }}
+                      </span>
                       <span class="q-ml-sm">
                         · {{ blockCountLabel(questline) }}
                       </span>
@@ -227,7 +262,7 @@
                     <div
                       v-show="isExpanded(questline.id)"
                       class="questline-preview"
-                      :class="{'questline-preview--drag': sectionDrag[section.key]}"
+                      :class="{'questline-preview--drag': sectionDrag}"
                     >
                       <div
                         v-for="block in questline.blocks"
@@ -246,14 +281,13 @@
                     </div>
                   </q-slide-transition>
                 </template>
-              </SortableList>
 
-              <div
-                v-else
-                class="questline-section__empty text-caption text-grey-6"
-              >
-                {{ section.emptyLabel }}
-              </div>
+                <template #empty>
+                  <div class="questline-section__empty text-caption text-grey-6">
+                    {{ section.emptyLabel }}
+                  </div>
+                </template>
+              </SortableList>
             </div>
           </q-expansion-item>
         </div>
@@ -340,16 +374,17 @@ import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import RichTextView from '@/components/general/RichTextView.vue'
 import SortableList from '@/components/general/SortableList.vue'
+import SortableLockButton from '@/components/general/SortableLockButton.vue'
 import QuestlineEditDialog from '@/components/questlines/QuestlineEditDialog.vue'
 
 import {resolveQuestlineTrigger} from '@/data/questlines/questlineTriggers'
-import {QUESTLINE_SEEDS} from '@/data/questlines/seedQuestlines'
 import {isRichTextEmpty} from '@/utils/richText'
 import {
   DEFAULT_QUESTLINE_SOUND_VOLUME,
   normalizeQuestlineSoundUrl
 } from '@/data/questlines/questlineSounds'
 import {playIntroSound} from '@/composables/useQuestlineAudio'
+import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
@@ -363,6 +398,7 @@ const {questlines} = storeToRefs(store)
 
 const runner = useStoreQuestlineRunner()
 const storeConfig = useStoreConfig()
+const {questlineTitle} = useQuestlineLabels()
 
 // Sound-Einstellungen (gerätespezifisch): Prozentwert für den Slider.
 const showSoundSettings = ref(false)
@@ -382,10 +418,6 @@ const soundVolume = computed({
   }
 })
 
-const seedQuestlineIds = new Set(
-  QUESTLINE_SEEDS.map(seed => seed.id)
-)
-
 const questlineSections = computed(() => {
   const regular = []
   const seed = []
@@ -394,7 +426,7 @@ const questlineSections = computed(() => {
   for (const questline of questlines.value) {
     if (questline.trigger !== 'manual') {
       regular.push(questline)
-    } else if (seedQuestlineIds.has(questline.id)) {
+    } else if (questline.manualGroup === 'seed') {
       seed.push(questline)
     } else {
       user.push(questline)
@@ -413,7 +445,7 @@ const questlineSections = computed(() => {
     {
       key: 'seed',
       title: 'Standard-Schnellzugriffe',
-      caption: 'Von HGC ausgeliefert – bleibt getrennt von eigenen Inhalten.',
+      caption: 'Von HGC ausgeliefert – verschiebbar nach „Eigen“.',
       emptyLabel: 'Keine Standard-Schnellzugriffe vorhanden.',
       icon: 'mdi-package-variant-closed',
       items: seed
@@ -430,9 +462,9 @@ const questlineSections = computed(() => {
 })
 
 const sectionOpen = reactive({
-  regular: true,
-  seed: true,
-  user: true
+  regular: false,
+  seed: false,
+  user: false
 })
 
 function sectionLabel(section) {
@@ -451,6 +483,52 @@ function reorderSection(key, items) {
   store.reorderQuestlines(orderedIds)
 }
 
+function notifySectionTrigger(questline, result) {
+  if (!result?.triggerChanged) {
+    return
+  }
+
+  const trigger = resolveQuestlineTrigger(result.trigger)
+
+  $q.notify({
+    message: `„${questlineTitle(questline)}“: ${trigger.label}`,
+    caption: 'Trigger wurde beim Verschieben angepasst.',
+    color: 'primary',
+    icon: trigger.icon,
+    position: 'top'
+  })
+}
+
+/**
+ * Drag innerhalb einer Liste sortiert nur; ein Eintrag aus einer anderen
+ * Liste wechselt zusätzlich den Bereich (und bei „Regelmäßig“ den Trigger).
+ * Das Entfernen aus der Quellliste wird ignoriert, weil das Ziel den
+ * globalen Stand bereits neu setzt.
+ */
+function onSectionUpdate(key, items) {
+  const section = questlineSections.value.find(item => item.key === key)
+  const currentIds = new Set((section?.items ?? []).map(item => item.id))
+  const added = items.filter(item => !currentIds.has(item.id))
+
+  if (added.length) {
+    for (const questline of added) {
+      const result = store.moveQuestlineToSection(questline.id, key)
+
+      notifySectionTrigger(questline, result)
+    }
+
+    reorderSection(key, items)
+
+    return
+  }
+
+  if (items.length !== currentIds.size) {
+    return
+  }
+
+  reorderSection(key, items)
+}
+
 const showEditor = ref(false)
 const editingQuestline = ref(null)
 
@@ -465,12 +543,8 @@ const questlineDialogModal = computed({
 // „Nicht mehr fragen“ wird jetzt vom eingebauten Dialog der SortableList
 // pro Bereich verwaltet.
 
-// Drag-Zustand pro Bereich; jede Liste hat ihren eigenen Lock-Button.
-const sectionDrag = reactive({
-  regular: false,
-  seed: false,
-  user: false
-})
+// Gemeinsamer Drag-Zustand: Ein Lock-Button entsperrt alle drei Bereiche.
+const sectionDrag = ref(false)
 
 // Aufgeklappte Vorschauen (IDs); absichtlich nicht persistiert.
 const expandedQuestlines = reactive({})
@@ -493,6 +567,30 @@ function blockCountLabel(questline) {
   ).length
 
   return `${count} ${count === 1 ? 'Inhalt' : 'Inhalte'}`
+}
+
+function formatMinutes(minutes) {
+  const value = Number(minutes)
+
+  if (!Number.isFinite(value)) {
+    return ''
+  }
+
+  return value % 60 === 0
+    ? `${value / 60} Std.`
+    : `${value} Min.`
+}
+
+function triggerDetail(questline) {
+  if (questline.trigger === 'interval') {
+    return `alle ${formatMinutes(questline.intervalMinutes)}`
+  }
+
+  if (questline.trigger === 'time-window') {
+    return `${questline.timeOfDay} · ${formatMinutes(questline.timeWindowMinutes)}`
+  }
+
+  return ''
 }
 
 function isExpanded(id) {
@@ -562,8 +660,8 @@ function toggleQuestlineActive(questline) {
 
   $q.notify({
     message: activate
-      ? `„${questline.title}“ ist aktiv`
-      : `„${questline.title}“ ist inaktiv`,
+      ? `„${questlineTitle(questline)}“ ist aktiv`
+      : `„${questlineTitle(questline)}“ ist inaktiv`,
     color: activate ? 'positive' : 'grey-7',
     icon: activate ? 'mdi-play-circle-outline' : 'mdi-stop-circle-outline',
     position: 'top'
@@ -595,12 +693,18 @@ function deleteQuestlineNow(questline) {
 .questline-section {
   overflow: hidden;
 
-  border: 1px solid rgba(128, 128, 128, 0.22);
+  border: 1px solid rgba(128, 128, 128, 0.28);
   border-radius: 8px;
 }
 
+.questline-section__separator {
+  height: 1px;
+
+  background: rgba(128, 128, 128, 0.28);
+}
+
 .questline-section__body {
-  padding: 0 8px 8px;
+  padding: 8px;
 }
 
 .questline-section__empty {

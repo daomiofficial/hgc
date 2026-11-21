@@ -5,6 +5,7 @@
     funktionieren.
   -->
   <q-dialog
+    class="questline-narrator-dialog"
     :model-value="showNarratorDialog"
     position="bottom"
     persistent
@@ -33,7 +34,7 @@
 
         <div class="questline-narrator__heading">
           <div class="questline-narrator__title">
-            {{ runner.currentQuestline.title }}
+            {{ resolveQuestlineTitle(runner.currentQuestline) }}
           </div>
           <div class="text-caption text-grey-6">
             <template v-if="narratorName">{{ narratorName }} · </template>
@@ -71,7 +72,7 @@
         </q-btn>
       </q-card-section>
 
-      <q-separator/>
+      <q-separator class="questline-narrator__separator"/>
 
       <!--
         TEXTBUBBLE: Klick/Touch vervollständigt zuerst den laufenden Text.
@@ -189,7 +190,7 @@
         </div>
       </div>
 
-      <q-separator/>
+      <q-separator class="questline-narrator__separator"/>
 
       <!-- ACTIONS: links Zurück, mittig Storyline-Sprung, rechts Weiter/Schließen -->
       <q-card-actions class="questline-narrator__actions">
@@ -271,6 +272,8 @@ import {
 import {normalizeQuestlineSoundUrl} from '@/data/questlines/questlineSounds'
 import {useQuestlineResponseActions} from '@/composables/useQuestlineResponseActions'
 import {useQuestlineResponsePresentation} from '@/composables/useQuestlineResponsePresentation'
+import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
+import {useQuestlineNarratorOffset} from '@/composables/useQuestlineNarratorOffset'
 import {
   playIntroSound,
   playNextSound,
@@ -293,6 +296,7 @@ const runner = useStoreQuestlineRunner()
 const storeConfig = useStoreConfig()
 const skillTreeSettings = useSkillTreeSettingsStore()
 const responseActions = useQuestlineResponseActions()
+const {questlineTitle: resolveQuestlineTitle} = useQuestlineLabels()
 const {
   isResponseActionable,
   responseTooltip,
@@ -306,6 +310,7 @@ const route = useRoute()
 const bodyRef = ref(null)
 const cardRef = ref(null)
 const textWrapRef = ref(null)
+const {narratorOffset} = useQuestlineNarratorOffset()
 
 // Dynamische Antwort-Buttons aus Vorschlags-Triggern (nicht persistiert).
 const generatedSuggestions = ref([])
@@ -372,6 +377,58 @@ const isStorylinePage = computed(() => route.path === '/storyline')
 // Auf der Storyline läuft die Questline inline im Chat; der Dialog ist dort aus.
 const showNarratorDialog = computed(
   () => runner.visible && !isStorylinePage.value
+)
+
+let narratorResizeObserver = null
+
+function narratorCardElement() {
+  return cardRef.value?.$el ?? cardRef.value ?? null
+}
+
+function updateNarratorOffset() {
+  const element = narratorCardElement()
+
+  if (!showNarratorDialog.value || !element) {
+    narratorOffset.value = 0
+
+    return
+  }
+
+  narratorOffset.value = Math.ceil(
+    element.getBoundingClientRect().height
+  ) + 16
+}
+
+function observeNarratorCard() {
+  if (narratorResizeObserver) {
+    narratorResizeObserver.disconnect()
+    narratorResizeObserver = null
+  }
+
+  const element = narratorCardElement()
+
+  if (element && showNarratorDialog.value) {
+    narratorResizeObserver = new ResizeObserver(updateNarratorOffset)
+    narratorResizeObserver.observe(element)
+  }
+
+  updateNarratorOffset()
+}
+
+watch(
+  cardRef,
+  () => {
+    observeNarratorCard()
+  },
+  {flush: 'post'}
+)
+
+watch(
+  showNarratorDialog,
+  () => {
+    observeNarratorCard()
+  },
+  {flush: 'post'}
 )
 
 // Questlines-Einstellung: modal (Seite blockiert) oder schwebend (Default).
@@ -659,7 +716,7 @@ async function loadSuggestions(response) {
   resetSuggestions()
 
   const token = suggestionToken
-  const questlineTitle = String(runner.currentQuestline?.title || '')
+  const questlineTitle = resolveQuestlineTitle(runner.currentQuestline)
 
   suggestionsLoading.value = true
 
@@ -675,12 +732,11 @@ async function loadSuggestions(response) {
 }
 
 function handleSuggestion(suggestion) {
-  const questlineTitle = String(runner.currentQuestline?.title || '')
+  const questlineTitle = resolveQuestlineTitle(runner.currentQuestline)
   const runId = runner.runId || ''
   const sourceQuestlineId = runner.currentId || ''
 
   runner.markRunUsed()
-  runner.close()
   runSuggestionAction(suggestion, {
     questlineTitle,
     runId,
@@ -693,7 +749,7 @@ async function handleResponse(response) {
     return
   }
 
-  const questlineTitle = String(runner.currentQuestline?.title || '')
+  const questlineTitle = resolveQuestlineTitle(runner.currentQuestline)
   const isSuggestion = response.trigger === 'suggest-skills'
     || response.trigger === 'suggest-workouts'
 
@@ -822,6 +878,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown)
+  narratorResizeObserver?.disconnect()
+  narratorResizeObserver = null
+  narratorOffset.value = 0
   typingKey = null
   stopTyping()
   stopAllQuestlineAudio()
@@ -846,6 +905,12 @@ onBeforeUnmount(() => {
 /* Charakter-Modus braucht Platz für die zweite Spalte. */
 .questline-narrator--with-character {
   width: min(940px, 96vw);
+}
+
+.questline-narrator__separator {
+  height: 1px;
+
+  background: color-mix(in srgb, var(--q-primary) 18%, transparent);
 }
 
 .questline-narrator__header {
@@ -928,7 +993,7 @@ onBeforeUnmount(() => {
 
   border-top: 1px dashed color-mix(
     in srgb,
-    currentColor 18%,
+    var(--q-primary) 20%,
     transparent
   );
 }

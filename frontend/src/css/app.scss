@@ -125,3 +125,22 @@ body {
     Helvetica, Arial, sans-serif;
 }
 
+
+/* Narrator-Dialog offen: am Seitenende wird ein Block in Dialoghöhe
+   angehängt (kein Viewport-Padding). So entsteht der Freiraum erst beim
+   Scrollen bis zum Ende. Skilltree/Music setzen die Variable auf 0. */
+.main-layout--narrator-open .q-page::after {
+  content: '';
+  display: block;
+  flex: 0 0 auto;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: var(--questline-narrator-offset, 0px);
+  pointer-events: none;
+}
+
+/* Video-Fullscreen hat Vorrang: Der Narrator bleibt im Hintergrund offen,
+   tritt aber während des Vollbilds vollständig zurück. */
+body.video-fullscreen .questline-narrator-dialog {
+  display: none !important;
+}

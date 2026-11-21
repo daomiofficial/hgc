@@ -195,6 +195,20 @@ const SYNC_STORES = [
     label: 'Schlaf-Tracker',
     unit: 'Einträge',
     omitField: null
+  },
+  {
+    // User-eigene Sprachtexte: stabile IDs + updatedAt je Eintrag.
+    key: STORAGE_KEYS.languageTexts,
+    label: 'Sprachtexte',
+    unit: 'Einträge',
+    omitField: null
+  },
+  {
+    // Icon-Bibliothek: Favoriten + zuletzt genutzte Icons (ID = Icon-Name).
+    key: STORAGE_KEYS.iconLibrary,
+    label: 'Icon-Bibliothek',
+    unit: 'Icons',
+    omitField: null
   }
 ]
 
@@ -408,6 +422,14 @@ function countStoreEntries(storeKey, data) {
     return Array.isArray(data?.entries) ? data.entries.length : 0
   }
 
+  if (storeKey === STORAGE_KEYS.languageTexts) {
+    return Array.isArray(data?.texts) ? data.texts.length : 0
+  }
+
+  if (storeKey === STORAGE_KEYS.iconLibrary) {
+    return Array.isArray(data?.icons) ? data.icons.length : 0
+  }
+
   if (Array.isArray(data)) {
     return data.length
   }
@@ -454,6 +476,14 @@ function isEmptyStoreData(storeKey, data) {
 
   if (storeKey === STORAGE_KEYS.questlines) {
     return !hasData(data?.questlines)
+  }
+
+  if (storeKey === STORAGE_KEYS.languageTexts) {
+    return !hasData(data?.texts)
+  }
+
+  if (storeKey === STORAGE_KEYS.iconLibrary) {
+    return !hasData(data?.icons)
   }
 
   if (storeKey === STORAGE_KEYS.sleep) {

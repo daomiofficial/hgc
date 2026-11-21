@@ -25,15 +25,22 @@
     </div>
 
     <VueDraggable
-      v-if="modelValue.length"
+      ref="itemsEl"
       :model-value="modelValue"
       class="sortable-list__items"
-      :class="{'sortable-list__items--separated': separators}"
+      :class="{
+        'sortable-list__items--separated': separators,
+        'sortable-list__items--dropzone': dragGroup && !modelValue.length,
+        'sortable-list__items--scroll-fade': scrollFadeActive
+      }"
       handle=".sortable-list__drag"
+      draggable=".sortable-list__row"
       :disabled="!unlocked"
       :animation="150"
+      :group="dragGroup || undefined"
       :item-key="itemKey"
       :style="listStyle"
+      @scroll="updateScrollFade"
       @update:model-value="emit('update:modelValue', $event)"
     >
       <div
@@ -124,16 +131,16 @@
           :index="index"
         />
       </div>
-    </VueDraggable>
 
-    <slot
-      v-else
-      name="empty"
-    >
-      <div class="sortable-list__empty text-caption text-grey-6">
-        {{ emptyText }}
-      </div>
-    </slot>
+      <slot
+        v-if="!modelValue.length"
+        name="empty"
+      >
+        <div class="sortable-list__empty text-caption text-grey-6">
+          {{ emptyText }}
+        </div>
+      </slot>
+    </VueDraggable>
 
     <ConfirmDeleteDialog
       v-model="deleteDialogOpen"
@@ -145,7 +152,7 @@
 </template>
 
 <script setup>
-import {computed, ref} from 'vue'
+import {computed, nextTick, onMounted, ref, watch} from 'vue'
 import {VueDraggable} from 'vue-draggable-plus'
 
 import ConfirmDeleteDialog from '@/components/general/ConfirmDeleteDialog.vue'
@@ -175,6 +182,12 @@ const props = defineProps({
   itemKey: {
     type: String,
     default: 'id'
+  },
+  // Gemeinsame SortableJS-Gruppe: erlaubt Drag-and-drop zwischen mehreren
+  // Listen (z. B. die drei Questline-Bereiche).
+  dragGroup: {
+    type: [String, Object],
+    default: null
   },
   // Nur für die Default-Darstellung ohne `item`-Slot.
   itemLabel: {
@@ -221,7 +234,7 @@ const props = defineProps({
   },
   dense: {
     type: Boolean,
-    default: false
+    default: true
   },
   // Rahmen pro Eintrag (z. B. Karten-Listen im Editor).
   bordered: {
@@ -274,6 +287,42 @@ const emit = defineEmits([
 const deleteDialogOpen = ref(false)
 const itemToDelete = ref(null)
 let skipDeleteConfirm = false
+
+/*
+ * Scroll-Fade: blendet die untere Kante nur aus, solange es weiter unten
+ * noch Inhalt gibt. Gilt für Listen mit `max-height` (intern scrollend).
+ */
+const itemsEl = ref(null)
+const scrollFadeActive = ref(false)
+
+function resolveItemsElement() {
+  const instance = itemsEl.value
+
+  return instance?.$el ?? instance ?? null
+}
+
+function updateScrollFade() {
+  if (!props.maxHeight) {
+    scrollFadeActive.value = false
+
+    return
+  }
+
+  const el = resolveItemsElement()
+
+  if (!el) {
+    return
+  }
+
+  scrollFadeActive.value = el.scrollHeight - el.scrollTop - el.clientHeight > 2
+}
+
+onMounted(() => nextTick(updateScrollFade))
+
+watch(
+  () => [props.maxHeight, props.modelValue.length],
+  () => nextTick(updateScrollFade)
+)
 
 const deleteDialogMessageResolved = computed(() => {
   if (props.deleteDialogMessage) {
@@ -348,10 +397,37 @@ const listStyle = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  border-radius: 8px;
+
+  overflow: hidden;
 }
 
 .sortable-list__items--separated {
   gap: 0;
+}
+
+.sortable-list__items--dropzone {
+  min-height: 56px;
+  padding: 8px;
+
+  border: 1px dashed rgba(128, 128, 128, 0.35);
+  border-radius: 8px;
+}
+
+/* Unterer Weichzeichner, solange die Liste weiter scrollen kann. */
+.sortable-list__items--scroll-fade {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - 28px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - 28px),
+    transparent
+  );
 }
 
 .sortable-list__items--separated .sortable-list__row

@@ -129,6 +129,7 @@ function hasContent(questline) {
 export function validateResponse(response, context = {}, {strict = true} = {}) {
   const trigger = response?.trigger
   const target = String(response?.target || '').trim()
+  const targetPath = target.split('?')[0]
   const subsection = String(response?.subsection || '').trim()
 
   if (trigger === 'open-route') {
@@ -139,14 +140,14 @@ export function validateResponse(response, context = {}, {strict = true} = {}) {
     if (
       strict &&
       context.appRoutes?.length &&
-      !context.appRoutes.some(route => route.path === target)
+      !context.appRoutes.some(route => route.path === targetPath)
     ) {
       return false
     }
 
     if (
       strict &&
-      target === '/skill-tree' &&
+      targetPath === '/skill-tree' &&
       subsection &&
       !findSkillTree(context, subsection)
     ) {
@@ -155,7 +156,7 @@ export function validateResponse(response, context = {}, {strict = true} = {}) {
 
     if (
       strict &&
-      target === '/builder' &&
+      targetPath === '/builder' &&
       subsection &&
       !findWorkout(context, subsection)
     ) {
@@ -210,7 +211,7 @@ export function validateResponse(response, context = {}, {strict = true} = {}) {
     return SLEEP_TRACK_TARGETS.some(option => option.value === target)
   }
 
-  if (trigger === 'next' || trigger === 'close') {
+  if (trigger === 'next' || trigger === 'stay' || trigger === 'close') {
     return true
   }
 
@@ -223,6 +224,8 @@ export function validateResponse(response, context = {}, {strict = true} = {}) {
  */
 export function sanitizeResponse(response, context = {}) {
   const next = {...response}
+
+  next.nextBlockId = String(next.nextBlockId || '').trim()
 
   if (next.trigger !== 'open-rlg-module') {
     next.moduleId = ''
@@ -282,7 +285,7 @@ export function resolveResponseTargetInfo(response, context = {}) {
     } catch {
       reference = target
     }
-  } else if (trigger === 'next' || trigger === 'close') {
+  } else if (trigger === 'next' || trigger === 'stay' || trigger === 'close') {
     reference = ''
   } else {
     reference = target

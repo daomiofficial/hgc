@@ -2,7 +2,14 @@
 <!-- Everything starts here. Holds header, footer, menu, navigation and routes to content. -->
 
 <template>
-  <q-layout view="hHh lpR fFf">
+  <q-layout
+    view="hHh lpR fFf"
+    class="main-layout"
+    :class="{'main-layout--narrator-open': pageNarratorOffset > 0}"
+    :style="pageNarratorOffset > 0
+      ? {'--questline-narrator-offset': `${pageNarratorOffset}px`}
+      : undefined"
+  >
     <!-- header -->
     <LayoutHeader/>
 
@@ -50,14 +57,16 @@
 </template>
 
 <script setup>
-import {watch} from 'vue'
+import {computed, watch} from 'vue'
 import {Dark} from 'quasar'
+import {useRoute} from 'vue-router'
 
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useRLGModuleDialogStore} from '@/stores/RLG/module-dialog-store'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 import {updateFavicon} from '@/utils/dynamicFavicon'
 import {useProfileLevelUp} from '@/composables/useProfileLevelUp'
+import {useQuestlineNarratorOffset} from '@/composables/useQuestlineNarratorOffset'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
 import PwaUpdateBanner from '@/components/layout/PwaUpdateBanner.vue'
@@ -75,6 +84,17 @@ const cachedPages = ['RLGPage']
 const storeConfig = useStoreConfig()
 const moduleDialog = useRLGModuleDialogStore()
 const questlineRunner = useStoreQuestlineRunner()
+const route = useRoute()
+const {narratorOffset} = useQuestlineNarratorOffset()
+
+// Skilltree (Canvas) und Music (eigene Bühne) lassen den Narrator über
+// ihrem Inhalt liegen; alle anderen Seiten bekommen unten Platz.
+const NARRATOR_PADDING_EXCLUDED_ROUTES = new Set(['/skill-tree', '/music'])
+const pageNarratorOffset = computed(() => (
+  NARRATOR_PADDING_EXCLUDED_ROUTES.has(route.path)
+    ? 0
+    : narratorOffset.value
+))
 
 // Apply saved darkmode preference immediately
 if (storeConfig.settings.darkmodeActive !== null) {

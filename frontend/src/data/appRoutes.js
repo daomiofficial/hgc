@@ -56,7 +56,9 @@ const ROUTE_LABELS = {
  * den Pfad zurück.
  */
 export function resolveAppRouteLabel(path) {
-  return ROUTE_LABELS[path] ?? String(path || '')
+  const cleanPath = String(path || '').split('?')[0]
+
+  return ROUTE_LABELS[cleanPath] ?? String(path || '')
 }
 
 function joinPath(parentPath, childPath) {
