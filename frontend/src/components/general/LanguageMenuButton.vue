@@ -15,46 +15,35 @@
       anchor="bottom right"
       self="top right"
     >
-      <div class="language-menu q-pa-sm">
-        <q-input
-          :model-value="currentLanguage.label"
-          class="language-menu__field"
-          :label="currentLabel"
-          outlined
-          dense
-          readonly
+      <div class="language-menu q-pa-xs">
+        <q-btn
+          v-for="language in orderedLanguages"
+          :key="language.value"
+          class="toolbar-btn language-menu__option"
+          :class="{
+            'language-menu__option--current':
+              language.value === currentLanguage.value
+          }"
+          flat
+          no-caps
+          align="left"
+          :aria-label="language.value === currentLanguage.value
+            ? `${currentLabel}: ${language.label}`
+            : `${switchLabel}: ${language.label}`"
+          @click="selectLanguage(language.value)"
         >
-          <template #prepend>
-            <span class="language-menu__flag">{{ currentLanguage.flag }}</span>
-          </template>
+          <span class="language-menu__flag">{{ language.flag }}</span>
+          <span class="language-menu__label">{{ language.label }}</span>
 
-          <template #append>
-            <q-icon name="mdi-check" size="18px" color="primary"/>
-          </template>
-        </q-input>
+          <q-space/>
 
-        <q-input
-          :model-value="otherLanguage.label"
-          class="language-menu__field language-menu__field--switch"
-          :label="switchLabel"
-          outlined
-          dense
-          readonly
-          tabindex="0"
-          role="button"
-          :aria-label="`${switchLabel}: ${otherLanguage.label}`"
-          @click="selectLanguage(otherLanguage.value)"
-          @keyup.enter.prevent="selectLanguage(otherLanguage.value)"
-          @keyup.space.prevent="selectLanguage(otherLanguage.value)"
-        >
-          <template #prepend>
-            <span class="language-menu__flag">{{ otherLanguage.flag }}</span>
-          </template>
-
-          <template #append>
-            <q-icon name="mdi-swap-horizontal" size="18px"/>
-          </template>
-        </q-input>
+          <q-icon
+            v-if="language.value === currentLanguage.value"
+            name="mdi-check"
+            size="18px"
+            color="primary"
+          />
+        </q-btn>
       </div>
     </q-menu>
   </q-btn>
@@ -89,8 +78,19 @@ const otherLanguage = computed(() => (
   ) ?? APP_LANGUAGES[1]
 ))
 
+const orderedLanguages = computed(() => [
+  currentLanguage.value,
+  otherLanguage.value
+].filter(Boolean))
+
 async function selectLanguage(value) {
-  if (!value || value === currentLanguage.value.value) {
+  if (!value) {
+    return
+  }
+
+  if (value === currentLanguage.value.value) {
+    menuOpen.value = false
+
     return
   }
 
@@ -106,18 +106,39 @@ async function selectLanguage(value) {
 .language-menu {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 
-  width: 236px;
+  width: 220px;
   max-width: calc(100vw - 32px);
 }
 
+.language-menu__option {
+  width: 100%;
+  min-height: 36px;
+
+  border-radius: 8px;
+
+  text-transform: none;
+}
+
+.language-menu__option :deep(.q-btn__content) {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.language-menu__option--current {
+  color: var(--q-primary);
+}
+
 .language-menu__flag {
+  margin-right: 8px;
+
   font-size: 18px;
   line-height: 1;
 }
 
-.language-menu__field--switch :deep(.q-field__control) {
-  cursor: pointer;
+.language-menu__label {
+  font-size: 13px;
 }
 </style>

@@ -257,6 +257,35 @@ export const useStoreSleep = defineStore(
     }
 
     /**
+     * Erfasst ein Live-Ereignis nur, wenn es zum aktuellen Zustand passt.
+     * Einzige Quelle für „wake nur beim Schlafen, sleep nur beim Wachsein“.
+     *
+     * @param {'sleep'|'wake'} kind
+     * @param {number} [at]
+     * @returns {{entry: Object|null, reason: 'created'|'already-awake'|'already-sleeping'|'invalid'}}
+     */
+    function trackEntry(kind, at = Date.now()) {
+      if (!VALID_KINDS.includes(kind)) {
+        return {entry: null, reason: 'invalid'}
+      }
+
+      if (kind === 'wake' && !isSleeping.value) {
+        return {entry: null, reason: 'already-awake'}
+      }
+
+      if (kind === 'sleep' && isSleeping.value) {
+        return {entry: null, reason: 'already-sleeping'}
+      }
+
+      const entry = addEntry(kind, at)
+
+      return {
+        entry,
+        reason: entry ? 'created' : 'invalid'
+      }
+    }
+
+    /**
      * Ändert Art und/oder Zeitpunkt eines Eintrags (Nachtragen/Korrektur).
      *
      * @param {string} id Eintrags-ID
@@ -350,6 +379,7 @@ export const useStoreSleep = defineStore(
       saveStore,
       resetStore,
       addEntry,
+      trackEntry,
       updateEntry,
       removeEntry,
       removeEntries

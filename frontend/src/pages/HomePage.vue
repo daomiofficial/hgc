@@ -85,7 +85,10 @@
                       </q-btn>
 
                       <!-- Trennlinie unter einem Eintrag, der eine eigene Gruppe beginnt -->
-                      <q-separator v-if="item.separatorAfter" />
+                      <q-separator
+                        v-if="item.separatorAfter"
+                        :style="{ background: solidColor(member.borderColor) }"
+                      />
                     </template>
 
                   </div>
@@ -103,8 +106,9 @@
   <!-- DIALOG: Member Information -->
   <ConfirmDialog
     :visible="showInfoDialog"
-    @update:visible="showInfoDialog = !showInfoDialog"
-    @onCloseEvent="showInfoDialog = !showInfoDialog"
+    :close-label="$t('global.label.close')"
+    @update:visible="showInfoDialog = false"
+    @onCloseEvent="showInfoDialog = false"
     disable-ok-event
   >
     <q-avatar class="full-width full-height q-py-md" style="border-radius: 100%">
@@ -122,9 +126,10 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { ourProjectsData, ourProjectsDataDE } from '@/data/OurProjectsData'
+import { getGlobalLanguage } from '@/utils/browserUtils'
 
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
@@ -135,22 +140,17 @@ import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 
 const showInfoDialog = ref(false)
 const memberData = ref({})
-const projectsData = ref(ourProjectsData)
+
+/*
+ * Sprache folgt der App-Sprache aus den Header-Einstellungen. Den Startwert
+ * liefert die Browsersprache (i18n/locale.js), danach zählt die gespeicherte
+ * Wahl – sonst bliebe die HomePage nach einem Sprachwechsel stehen.
+ */
+const projectsData = computed(() => (
+  getGlobalLanguage() === 'de' ? ourProjectsDataDE : ourProjectsData
+))
 
 // endregion VARIABLES
-
-// region LIFECYCLE HOOKS
-
-onMounted(() => {
-  // set project data based on language
-  if (navigator.language === 'de-DE' || navigator.language === 'de') {
-    projectsData.value = ourProjectsDataDE
-  } else {
-    projectsData.value = ourProjectsData
-  }
-})
-
-// endregion LIFECYCLE HOOKS
 
 // region FUNCTIONS
 
@@ -179,6 +179,15 @@ function textGradientStyle (color) {
     '-webkit-text-fill-color': 'transparent',
     'background-clip': 'text'
   }
+}
+
+/**
+ * Datenfarben enden ebenfalls auf `;` (z. B. `#0DA;`). Für einen einfarbigen
+ * Wert (Trennlinie) muss das Semikolon weg, sonst ist die CSS-Deklaration
+ * ungültig und der Trenner fällt auf die Standardfarbe zurück.
+ */
+function solidColor (color) {
+  return String(color || '').replace(/;\s*$/, '')
 }
 
 // function test () {

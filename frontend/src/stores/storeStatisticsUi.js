@@ -27,6 +27,13 @@ const DEFAULTS = Object.freeze({
   workoutCategory: '__all__',
   // 'week' oder 'month' für die Ernährungsstatistik.
   nutritionPeriod: 'week',
+  // Nährwert-Ansicht im Ernährung-Verlauf:
+  // 'kcal' | 'macros' | 'macros-kcal' | 'micros' | 'custom'.
+  nutritionView: 'macros-kcal',
+  // Freie Reihen-Auswahl für 'custom' (Keys aus nutritionDefinitions).
+  nutritionSeries: ['calories', 'carbs', 'protein', 'fat'],
+  // 'percent' = % des Referenzwerts, 'absolute' = Rohwerte.
+  nutritionScale: 'percent',
   // 'week' oder 'month' für die Chart-Ansichten von Workout und ToDo.
   workoutPeriod: 'week',
   todoPeriod: 'week'
@@ -48,6 +55,9 @@ export const useStoreStatisticsUi = defineStore(
     const characterView = ref(DEFAULTS.characterView)
     const workoutCategory = ref(DEFAULTS.workoutCategory)
     const nutritionPeriod = ref(DEFAULTS.nutritionPeriod)
+    const nutritionView = ref(DEFAULTS.nutritionView)
+    const nutritionSeries = ref([...DEFAULTS.nutritionSeries])
+    const nutritionScale = ref(DEFAULTS.nutritionScale)
     const workoutPeriod = ref(DEFAULTS.workoutPeriod)
     const todoPeriod = ref(DEFAULTS.todoPeriod)
     const selectedDateKey = ref(getCurrentDateKey())
@@ -77,6 +87,24 @@ export const useStoreStatisticsUi = defineStore(
         nutritionPeriod.value = saved.nutritionPeriod
       }
 
+      if (['kcal', 'macros', 'macros-kcal', 'micros', 'custom'].includes(saved.nutritionView)) {
+        nutritionView.value = saved.nutritionView
+      }
+
+      if (Array.isArray(saved.nutritionSeries)) {
+        nutritionSeries.value = [
+          ...new Set(
+            saved.nutritionSeries.filter(key => (
+              typeof key === 'string' && key.length > 0
+            ))
+          )
+        ].slice(0, 50)
+      }
+
+      if (['percent', 'absolute'].includes(saved.nutritionScale)) {
+        nutritionScale.value = saved.nutritionScale
+      }
+
       if (['week', 'month'].includes(saved.workoutPeriod)) {
         workoutPeriod.value = saved.workoutPeriod
       }
@@ -101,6 +129,9 @@ export const useStoreStatisticsUi = defineStore(
         characterView: characterView.value,
         workoutCategory: workoutCategory.value,
         nutritionPeriod: nutritionPeriod.value,
+        nutritionView: nutritionView.value,
+        nutritionSeries: [...nutritionSeries.value],
+        nutritionScale: nutritionScale.value,
         workoutPeriod: workoutPeriod.value,
         todoPeriod: todoPeriod.value,
         selectedDateKey: selectedDateKey.value
@@ -114,6 +145,9 @@ export const useStoreStatisticsUi = defineStore(
       characterView.value = DEFAULTS.characterView
       workoutCategory.value = DEFAULTS.workoutCategory
       nutritionPeriod.value = DEFAULTS.nutritionPeriod
+      nutritionView.value = DEFAULTS.nutritionView
+      nutritionSeries.value = [...DEFAULTS.nutritionSeries]
+      nutritionScale.value = DEFAULTS.nutritionScale
       workoutPeriod.value = DEFAULTS.workoutPeriod
       todoPeriod.value = DEFAULTS.todoPeriod
       selectedDateKey.value = getCurrentDateKey()
@@ -140,6 +174,9 @@ export const useStoreStatisticsUi = defineStore(
       characterView,
       workoutCategory,
       nutritionPeriod,
+      nutritionView,
+      nutritionSeries,
+      nutritionScale,
       workoutPeriod,
       todoPeriod,
       selectedDateKey,

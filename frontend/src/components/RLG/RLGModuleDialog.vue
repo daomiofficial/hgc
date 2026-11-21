@@ -18,6 +18,7 @@
     :persistent="persistent"
     transition-show="jump-up"
     transition-hide="jump-down"
+    @hide="emit('hide')"
   >
     <div
       class="rlg-module-dialog"
@@ -110,7 +111,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'hide'])
 
 // endregion
 

@@ -1,72 +1,67 @@
 import { i18n } from '@/boot/i18n'
-import { getGlobalLanguage } from '@/utils/browserUtils'
+
+/*
+ * Kein `lang`-Feld mehr: Die Einträge sind sprachneutral, und ein beim
+ * Modul-Import eingefrorener Sprachwert hätte nach einem Sprachwechsel im
+ * Header alle Links ausgeblendet. Die UI-Sprache kommt aus `hgc-locale`
+ * (siehe i18n/locale.js).
+ */
 
 export const navigationToolLinks = [
   {
+    title: 'Storyline',
+    caption: 'Your narrative entry point!',
+    link: '/storyline'
+  },
+  {
     title: 'The Real Life Game (Quest Log)',
     caption: 'Your Gamified Personal Task Manager!',
-    link: '/rlg',
-    lang: getGlobalLanguage()
+    link: '/rlg'
   },
   {
     title: 'Workout Builder',
     caption: 'Build Your Own Workout!',
-    link: '/builder',
-    lang: getGlobalLanguage()
+    link: '/builder'
   },
   {
     title: 'Video Library',
     caption: 'Your YouTube & Local Videos Library :)',
-    link: '/video-library',
-    lang: getGlobalLanguage()
+    link: '/video-library'
   },
   {
     title: 'Statistics',
     caption: 'Track your workouts!',
-    link: '/statistics',
-    lang: getGlobalLanguage()
+    link: '/statistics'
   },
   {
     title: 'Skill-Tree',
     caption: 'Create Skill Trees!',
-    link: '/skill-tree',
-    lang: getGlobalLanguage()
+    link: '/skill-tree'
   },
   {
     title: 'Nutrient-Tracker',
     caption: 'Track your calories, macros and micros!',
-    link: '/nutrition',
-    lang: getGlobalLanguage()
+    link: '/nutrition'
   },
   {
     title: 'Questlines',
     caption: 'Session questlines with app triggers!',
-    link: '/questlines',
-    lang: getGlobalLanguage()
-  },
-  {
-    title: 'Storyline',
-    caption: 'Your narrative entry point!',
-    link: '/storyline',
-    lang: getGlobalLanguage()
+    link: '/questlines'
   },
   {
     title: 'World Peace Map (Demo)',
     caption: 'The Road To World Peace!',
-    link: '/world-peace-map',
-    lang: getGlobalLanguage()
+    link: '/world-peace-map'
   },
   {
     title: 'Anatomy Tool (Demo)',
     caption: 'Check out your muscles!',
-    link: '/knowledge/anatomy',
-    lang: getGlobalLanguage()
+    link: '/knowledge/anatomy'
   },
   {
     title: 'Challenges',
     caption: 'Challenge your friends!',
-    link: '/challenges',
-    lang: getGlobalLanguage()
+    link: '/challenges'
   },
   // {
   //   title: 'Breathing Tool',
@@ -80,20 +75,17 @@ export const navigationPageLinks = [
   {
     title: 'Home',
     caption: i18n.global.t('global.title.home.subtitle'),
-    link: '/home',
-    lang: getGlobalLanguage()
+    link: '/home'
   },
   {
     title: i18n.global.t('navigation.aboutus.title'),
     caption: i18n.global.t('navigation.aboutus.subtitle'),
-    link: '/about',
-    lang: getGlobalLanguage()
+    link: '/about'
   },
   {
     title: i18n.global.t('knowledge.home.title'),
     caption: i18n.global.t('knowledge.home.subtitle'),
-    link: '/knowledge',
-    lang: getGlobalLanguage()
+    link: '/knowledge'
   }
   // {
   //   title: 'Breathing Tool',

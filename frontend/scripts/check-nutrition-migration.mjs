@@ -245,6 +245,19 @@ check(
     recent: {'bls:X': 'kaputt', 'bls:Y': 0}
   }).recent).length === 0
 )
+check(
+  'Rezept-Schnellwahl bleibt beim Schema-Anheben erhalten',
+  migrateDiary({
+    schema: 3,
+    recipeSizes: [{id: 's', grams: 250}]
+  }).recipeSizes[0].grams === 250
+)
+check(
+  'fehlende Rezept-Schnellwahl fällt auf den Standard',
+  migrateDiary({schema: 4}).recipeSizes
+    .map(size => size.grams)
+    .join(',') === '200,300,400,500'
+)
 
 console.log('7b) Eigene Lebensmittel')
 const customMigration = migrateDiary({

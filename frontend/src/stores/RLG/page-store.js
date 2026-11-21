@@ -106,9 +106,9 @@ function normalizeModule(entry) {
       break
 
     case 'sleep':
-      // Anzeige-Zeitraum der Statistik: nur 7/14/30 sind gültig.
-      if (![7, 14, 30].includes(Number(data.rangeDays))) {
-        data.rangeDays = 7
+      // Anzeige-Zeitraum der Statistik: nur 3/7/14/30 sind gültig.
+      if (![3, 7, 14, 30].includes(Number(data.rangeDays))) {
+        data.rangeDays = 3
       }
       break
 

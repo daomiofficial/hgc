@@ -378,7 +378,7 @@ function save() {
         newObj.data[0] = {
           title: moduleData.value.title,
           // Anzeige-Zeitraum der Statistik (Tage)
-          rangeDays: 7
+          rangeDays: 3
         }
         break
       }

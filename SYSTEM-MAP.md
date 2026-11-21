@@ -6,10 +6,12 @@
 > `SECURITY.md` (Rechte/Backups/Sync).
 >
 > **Verhältnis zur App:** Diese Datei ist die **Entwickler-Ansicht** (vollständig,
-> inkl. Feldnamen und Lücken). Die Seite `/system-map` (`SystemMapPage.vue`) ist die
-> **Nutzer-Ansicht**: dasselbe Prinzip, aber auf die Fragen „woher kommen meine
-> Skill- und Charakterpunkte, wohin fließen sie?" reduziert. Bei Logikänderungen
-> beide nachziehen.
+> inkl. Feldnamen und Lücken) **und** die lesbare Architektur-Referenz: „Raw
+> Architecture" sammelt zuerst die Default-Bausteine (Layout, Wrapper, Dialoge,
+> Pages), bevor die Datenflüsse folgen. Die Seite `/system-map`
+> (`SystemMapPage.vue`) ist die **Nutzer-Ansicht**: dasselbe Prinzip, aber auf die
+> Fragen „woher kommen meine Skill- und Charakterpunkte, wohin fließen sie?"
+> reduziert. Bei Logikänderungen beide nachziehen.
 >
 > **Pflege:** Bei Änderungen an Tracking, Rewards, Nutrition, Character-Points,
 > Stats-Anzeige oder FSA-Pfaden **im selben Schritt** hier nachziehen.
@@ -25,9 +27,20 @@
 > Nur Begriffe und Ort — Details in den Folgeabschnitten.
 
 **Shell / Wrapper**
-- `MainLayout` → `frontend/src/layouts/MainLayout.vue` (Header · Page-Container · Hintergrund · Reward-Layer)
+
+> **Schalen-Fluss (außen → innen) · Stand 21.11.2026**
+> ```text
+> MainLayout (Header · Side-Nav/Drawer · Settings · Hintergrund · Reward-Animationen)
+>   └─ q-page-container
+>       ├─ router-view → Page → q-page → WrapperCard → WrapperHeader → Inhalt   [Seiten-Pfad]
+>       └─ ToolDialog (global) → Tool-Surface → Inhalt                          [Overlay-Pfad · geplant]
+> ```
+> Wichtig: `ToolDialog` liegt **neben** dem `router-view`, nicht darüber in der Page-Hierarchie. `WrapperCard` bleibt Inhalt einer Page bzw. einer Tool-Surface und ist **kein** Teil der Dialog-Hülle.
+
+- `MainLayout` → `frontend/src/layouts/MainLayout.vue` (Header · Page-Container · Hintergrund · Reward-Animationen (`FloatingRewardLayer`), dazu Questline-Narrator und RLG-Modul-Dialog)
 - `WrapperCard` → `frontend/src/components/wrapper/WrapperCard.vue` (`narrow` = 800 px · `full` · `margin` · `appearance` · `no-header`)
 - `WrapperHeader` → `components/wrapper/WrapperHeader.vue`; Blöcke: `WrapperTextBlock`, `WrapperInfoText`, `WrapperInlineHeader`, `WrapperHeaderImage` → `components/wrapper/`
+- **Tool-Dialog (geplant, Phase A)** → `components/layout/ToolDialog.vue` (eine Hülle für beliebige Tools: Titel + Close, scrollbarer Body, mobil maximiert) · `stores/toolHostStore.js` (Memory: welches Tool offen ist; Phase A genau eins) · `composables/useOpenTool.js` (Registry-Lookup → Dialog oder `router.push`). Aufrufer rufen nur `openTool('…')`; `MainLayout` mountet den Host einmal. Registry = erweiterte `data/lifestyleTools.js` mit optionalem `host`-Feld. Erster Testkandidat: Workout Builder – die Page hat kein `style-fn` und kein `useRoute`, für den Test reicht sie als Ganzes; sauber wird später eine `WorkoutBuilderContent`-Extraktion.
 - Seiten-Rhythmus: `1× MainLayout (header (inkl. toolbar), left drawer)` → `1× pro Ansicht · insgesamt X q-page (quasar default page wrapper)` → `1–3× (technisch unbegrenzt) WrapperCard (card element, with margin and padding)` → `0–1× · meist 1 WrapperHeader (element inside Wrapper Card, the "title" section)` → Inhalt
 
 **Header / Chrome**
@@ -39,11 +52,24 @@
 - `no-header` = Wrapper-Prop → `WrapperCard no-header` → provide/inject an `WrapperHeader`
 
 **Dialoge (Overlays)**
-- `ConfirmDialog` → `components/dialog/ConfirmDialog.vue`
-- `ButtonInfoDialog` → `components/button/ButtonInfoDialog.vue`
-- `ShareDialog` → `components/share/ShareDialog.vue`
-- `InputDialog` → `components/general/InputDialog.vue`
-- RLG-Module als Dialog → `components/RLG/RLGModuleDialog.vue` (Wrapper, öffnet bestehende Module unverändert; Opener: `stores/RLG/module-dialog-store.js`)
+
+> Alle Overlays mit eigenem Fokus/Backdrop. Abgrenzung: `ToolDialog` ist die generische Hülle, `q-menu` hat keinen Fokus, `InputDialog` ist nur eine Karte ohne eigenen Dialog.
+
+- `DialogShell` → `components/dialog/DialogShell.vue` — gemeinsamer Rahmen für Overlays: Breite 420 px (max. `100vw - 32px`), optionaler Kopf, Body, Aktionszeile, Dark-Glow; keine Fachlogik. Neue Dialoge bauen darauf auf.
+- `ConfirmDialog` → `components/dialog/ConfirmDialog.vue` — Bestätigung mit zwei Aktionen (50/50) über `DialogShell`; Labels über i18n (`global.label.ok`/`cancel`) bzw. Props überschreibbar; `update:visible` liefert jetzt den Wert. Aufrufer setzen kontextuelle Labels (Anwenden/Exportieren/Löschen/Zurücksetzen).
+- `ConfirmDeleteDialog` → `components/general/ConfirmDeleteDialog.vue` — Löschbestätigung mit „Nicht mehr fragen“; von Listen und Detail-Dialogen genutzt.
+- `ButtonInfoDialog` → `components/button/ButtonInfoDialog.vue` — Info hinter einem Button; `mini` zeigt ein kleines Icon und öffnet auf dem Handy ein Bottom-Sheet.
+- `InputDialog` → `components/general/InputDialog.vue` — **kein** eigener Dialog, sondern eine `q-card` (Titel + Slot + Speichern/Abbrechen), die in `q-dialog`/`q-menu` gehängt wird.
+- `ShareDialog` → `components/share/ShareDialog.vue` — Snapshot-Vorschau und Link-Erstellung (Account dauerhaft, Gast 30 Tage).
+- `FriendsDialog` / `CloudChallengeDialog` / `FriendAddDialog` → `components/challenges/` — Freunde, Anfragen und Chat-Übersicht; Challenge anlegen; Freund hinzufügen.
+- `StatisticsGoalsDialog` → `components/statistics/StatisticsGoalsDialog.vue` — Statistik-Ziele (Formular im Dialog).
+- `OfflineFilesDialog` → `components/localFiles/OfflineFilesDialog.vue` — lokale Ordner und Offline-Verfügbarkeit (mobil Bottom-Sheet).
+- `MusicLibraryDialog` / `VideoLibraryDialog` → `components/MusicLibraryDialog.vue` bzw. `components/video-library/VideoLibraryDialog.vue` — Bibliotheks-Inhalt im Overlay; nutzen dieselbe Content-Komponente wie die jeweilige Seite.
+- `QuestlineEditDialog` → `components/questlines/QuestlineEditDialog.vue` — Questline bearbeiten (Kopf + Akkordeon-Sections, arbeitet auf einer Kopie).
+- `NutritionRecipeDialog`, `NutritionRecipeLibraryDialog`, `NutritionCustomFoodDialog`, `NutritionCustomFoodLibraryDialog` → `components/nutrition/` — Rezepte und eigene Lebensmittel anlegen bzw. durchsuchen.
+- `SettingsDialog` (RLG) → `components/RLG/SettingsDialog.vue` — RLG-Einstellungen.
+- RLG-Module als Dialog → `components/RLG/RLGModuleDialog.vue` — einheitlicher Rahmen für **unveränderte** RLG-Module (Typ-Caption + Close, Desktop `min(720px, 96vw)`/90 vh, mobil vollflächig); Opener: `stores/RLG/module-dialog-store.js`.
+- Geplanter generischer Host → `ToolDialog.vue` + `toolHostStore.js` + `useOpenTool.js` — beliebige Tools statt nur RLG-Module; `RLGModuleDialog` bleibt vorerst eigener Opener, `useOpenTool('rlg-module')` delegiert an ihn (später gemeinsamer Host).
 - Skilltree-Verwaltung → `components/skilltree/SkillTreeManager.vue`; Export/Delete → `components/skilltree/SkillTree.vue`
 
 **Main Pages (Einstieg von außen)**
@@ -385,6 +411,8 @@ flowchart LR
   R["DGE / EU-NRV / Bounds<br/>nutritionReferences.js"] --> A
   B --> C["getDailyTotals(range)"]
   C --> D["Statistics → Ernährung<br/>Trend + Tageswerte"]
+  B --> M["getDailyMicronutrientTotals(range)"]
+  M --> D
   B --> E["useCharacterStats:<br/>nutritionDays"]
   E --> F["Profil: aktive Tage<br/>+ Charakter-XP (+10/Tag)"]
 ```
@@ -392,6 +420,7 @@ flowchart LR
 - Keine direkte Verbindung **SkillTree ↔ Nutrition** im Code.
 - Nutrition zählt nur Tage mit Einträgen (`days[date].length > 0`).
 - Mikros/Referenzen sind Anzeige-Ebene; sie fließen nicht in Punkte ein.
+- Ernährung-Statistik: kcal/Makros aus `getDailyTotals`, Mikros (nur bei Bedarf) aus `getDailyMicronutrientTotals`, jede Linie in % ihres DGE-/EU-/Bounds-Referenzwerts.
 
 ---
 
@@ -477,7 +506,7 @@ flowchart LR
 | `hgc-video-library` | Videos, Tags, `localFilePath` | nein | ja |
 | `hgc-workout-statistics` | Einträge, Marker, Rewards | ja | ja |
 | `hgc-skilltrees` | Nodes inkl. `mastery`/`xp` | ja | ja |
-| `hgc-nutrition` | Tagebuch, Ziele, Pins, zuletzt verwendet, Rezepte, eigene Foods | ja | ja |
+| `hgc-nutrition` | Tagebuch, Ziele, Pins, zuletzt verwendet, Rezept-Schnellwahl, Rezepte, eigene Foods | ja | ja |
 | `hgc-quest-statistics` | Quest-Fortschritt | ja | ja |
 | `hgc-character-profile` | Profil + Karten-Konfiguration | ja | ja |
 | `hgc-music` | Tracks/Playlists (Pfade) | nein | ja |
@@ -537,9 +566,10 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 - **Seiten:** `/questlines` (`pages/QuestlinesPage.vue`: drei aufklappbare Bereiche Regelmäßig/Seed/Eigene, je eine `SortableList` mit Lock + Confirm, Editor, Start/Stop) und `/storyline` (`pages/StorylinePage.vue`: Verlauf, Chat-Eingabe, Quick-Buttons, Inline-Questline).
 - **Daten:** `hgc-questlines` (`stores/questlines/storeQuestlines.js`, Sync + Fullbackup; `data/questlines/`: `seedQuestlines.js`, `questlineTriggers.js`, `questlineResponseTriggers.js`, `questlineSounds.js`) und `hgc-storyline` (`stores/storyline/storeStoryline.js`, lokal + Fullbackup, **nicht** im Sync; `data/storyline/`: `storylineIntents.js`, `storylineEvents.js`, `storylineGreeting.js`).
 - **Ausführung:** `stores/questlines/storeQuestlineRunner.js` (Trigger/Fokus/Queue/`runId`/`runUsed`, nicht persistiert) → `components/questlines/QuestlineNarrator.vue` (global in `MainLayout`) bzw. Inline-Chat; Antworten über `useQuestlineResponseActions.js`, zwei-zeilige Buttons über `QuestlineResponseButton.vue`.
-- **Icon/Meta:** `data/appIcons.js` + `useAppIcons.js` (Icon-Priorität Navigation → Quick-Button → Fallback) und `useQuestlineResponsePresentation.js` (Referenz/Detail/Modus: Dialog, Jump, Tab, Auswahl, Inline).
-- **Sleep:** `composables/useSleepTracking.js` prüft den Zustand (`wake` nur beim Schlafen, `sleep` nur beim Wachsein) und schreibt über `useStoreSleep.addEntry`; `track-sleep` meldet den Status und öffnet optional den Sleep-Dialog.
+- **Icon/Meta:** `data/appIcons.js` + `useAppIcons.js` (Icon-Priorität Navigation → Quick-Button → Fallback), `useQuestlineResponsePresentation.js` (Referenz/Detail/Modus) und `data/questlines/questlineResponseSchema.js` (Defaults, Normalisierung, Validierung, Labels, Sanitizing für Store/Editor/Runtime).
+- **Sleep:** `useStoreSleep.trackEntry(kind)` ist die einzige Live-Zustandsregel (`wake` nur beim Schlafen, `sleep` nur beim Wachsein) und schreibt den Eintrag. Sleep-Modul und `useSleepTracking.js` rufen dieselbe Methode auf; das Composable übersetzt nur noch in Meldungen. `track-sleep` meldet den Status und öffnet optional den Sleep-Dialog.
 - **Storyline-Spiegel:** Der Narrator meldet Blöcke/Antworten/Aktionen über `storylineEvents.js`; die Storyline schreibt sie in `hgc-storyline` (User-/Dev-Modus, History-Modus, gestaffelte Einblendung).
+- **Inline-Narrator:** Einträge mit `sourceQuestlineId` nutzen `narratorName`/`narratorImageUrl` der Questline; der globale Storyline-Narrator bleibt Fallback. Getippte Intents starten dieselbe gemappte Questline wie die Quick-Buttons (Demo-Antwort nur ohne Mapping).
 - **Allgemeine Liste:** `components/general/SortableList.vue` – Default-Modus mit Lock-Header (`v-model:unlocked`), Edit rechts, Delete nur entsperrt, optionalem `ConfirmDeleteDialog`; Feature-Slots `item`, `actions`, `header-actions`, `below`, `empty`.
 
 ### 11.2 Fluss
@@ -553,7 +583,7 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 - **Wrapper:** `components/RLG/RLGModuleDialog.vue` – einheitlicher Rahmen (Typ-Caption + Close, scrollbarer Body; Desktop `min(720px, 96vw)` / 90 vh, Mobil vollflächig). Rendert **unveränderte** Module über `ModuleSelector`.
 - **Auflösung:** `useRLGPagesStore.findModule(moduleId)` (bevorzugt, alle drei Seiten) oder erster Eintrag von `moduleType`; fehlt das Modul, zeigt der Dialog einen Hinweis + „Zur RLG-Seite".
 - **Öffnen:** `useRLGModuleDialogStore.openModule({moduleId|moduleType, title?, persistent?})` (`stores/RLG/module-dialog-store.js`); Host global in `MainLayout`. Kein neuer Storage-Key, kein Sync.
-- **Anbindung:** `open-rlg-module` (Editor: Modultyp; Default Sleep) und `track-sleep` (`openModule`) öffnen den Dialog; Timer bewusst nicht als Dialog, weil Schließen das Modul unmountet und den Worker beendet.
+- **Anbindung:** `open-rlg-module` (Editor: Modultyp + optionales konkretes Modul per ID/Titel; Default Sleep) und `track-sleep` (`openModule`) pausieren die Queue und öffnen den Dialog; `RLGModuleDialog` meldet `hide`, dann setzt `resumeQueue()` die Queue fort. ID gewinnt, Typ ist Fallback. Timer bewusst nicht als Dialog, weil Schließen das Modul unmountet und den Worker beendet.
 
 ---
 

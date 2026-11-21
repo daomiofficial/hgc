@@ -23,8 +23,8 @@
     <!-- region dialog bananatime -->
     <ConfirmDialog
       :visible="visible"
-      @update:visible="visible = !visible"
-      @onOkEvent="visible = !visible"
+      @update:visible="visible = false"
+      @onOkEvent="visible = false"
       disable-close-event
     >
       <div class="row q-pa-sm">
@@ -59,6 +59,7 @@ import {useQuasar} from "quasar";
 
 import {randomChoice} from '@//utils/mathUtils'
 import {bananaTimes, bananaTimesDE} from '@/data/bananaTimes'
+import {getGlobalLanguage} from '@/utils/browserUtils'
 
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 
@@ -84,8 +85,8 @@ function generateBananaTime() {
   // show dialog
   visible.value = !visible.value
 
-  // set random text
-  if (navigator.language === 'de-DE') {
+  // set random text – gleiche Sprache wie UI/HomePage, nicht der Browser direkt
+  if (getGlobalLanguage() === 'de') {
     bananaTimeText.value = randomChoice(bananaTimesDE)
   } else {
     bananaTimeText.value = randomChoice(bananaTimes)

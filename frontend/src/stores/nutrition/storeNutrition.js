@@ -21,6 +21,7 @@
  *     target: { calories, carbs, protein, fat },
  *     pins: { 'bls:C352000': 1730000000000 },
  *     recent: { 'bls:C352000': 1730000000000, 'recipe:<uuid>': 1730000000000 },
+ *     recipeSizes: [ { id: 's', label: 'S', grams: 200 }, … ],
  *     recipes: { '<recipeId>': { id, title, ingredients: [{ foodId, grams }], ... } },
  *     customFoods: { 'custom:<uuid>': { id, nameDe, nameEn, n, ... } },
  *     days: {
@@ -54,6 +55,10 @@
  * oder `recipe:…`; so kann die kombinierte Suche direkt nachschlagen.
  * Aufgezeichnet wird nur beim Hinzufügen zu einem Tag. Wie `pins` ist die
  * Map Nutzerdaten und läuft über Sync + Fullbackup (Merge pro Schlüssel).
+ *
+ * `recipeSizes` sind die S/M/L/XL-Schnellwahl-Mengen für Rezepte
+ * (`[{id, label, grams}]`). Nutzerdaten und bewusst im Tagebuch statt in
+ * `hgc-config`, damit sie über Sync + Fullbackup mitgehen.
  *
  * `grams` ist immer die ESSBARE Menge (die Zahl, mit der gerechnet wird).
  * `weighedGrams`/`edibleShare` sind optionale Herkunftsangaben, wenn mit
@@ -101,6 +106,7 @@ import {
   normalizeCustomFoodName
 } from '@/services/nutrition/nutritionCustomFoods'
 import {SEED_CUSTOM_FOODS} from '@/data/nutrition/seedCustomFoods'
+import {createRecipeSizes} from '@/data/nutrition/recipeSizes'
 import {MICRONUTRIENT_DEFINITIONS} from './nutritionDefinitions'
 import {
   NUTRITION_SCHEMA_VERSION,
@@ -147,6 +153,10 @@ export const useStoreNutrition = defineStore(
     // Schlüssel sind `bls:…`, `custom:…` oder `recipe:…` (siehe
     // nutritionRecipeModel), damit die Suche direkt nachschlagen kann.
     const recent = ref({})
+
+    // Schnellwahl-Mengen für Rezept-Portionen (S/M/L/XL). Bewusst hier
+    // statt in hgc-config, damit sie synchronisiert und mitgesichert werden.
+    const recipeSizes = ref(createRecipeSizes())
 
     // Eigene Rezepte: recipeId -> Rezept. Objekt-Map aus demselben Grund
     // wie pins; die Reihenfolge wird in der UI über den Titel bestimmt.
@@ -767,6 +777,18 @@ export const useStoreNutrition = defineStore(
     }
 
     /**
+     * Setzt die S/M/L/XL-Schnellwahl-Mengen für Rezepte. Normalisiert
+     * Reihenfolge/Labels und speichert; ungültige Werte fallen auf den
+     * Standard zurück.
+     *
+     * @param {Array<{id: string, grams: number}>} sizes
+     */
+    function setRecipeSizes(sizes) {
+      recipeSizes.value = createRecipeSizes(sizes)
+      saveStore()
+    }
+
+    /**
      * Leert die Einträge eines Tages.
      */
     function resetDay(dateKey = getLocalDateKey()) {
@@ -808,6 +830,32 @@ export const useStoreNutrition = defineStore(
         date: dateKey,
         ...sumDay(getEntries(dateKey), foods)
       }))
+    }
+
+    /**
+     * Mikronährstoff-Tageswerte für eine Liste von Datums-Schlüsseln.
+     * Liefert pro Tag ein Objekt `{date, <code>: number|null}` – `null`
+     * bleibt erhalten (keine Angabe), damit die Statistik es von einer
+     * echten 0 unterscheiden kann.
+     *
+     * @param {string[]} dateKeys
+     * @returns {Promise<Array<{date: string} & Object<string, number|null>>>}
+     */
+    async function getDailyMicronutrientTotals(dateKeys) {
+      const days = []
+
+      for (const dateKey of dateKeys) {
+        const nutrients = await getMicronutrientTotals(dateKey)
+
+        days.push({
+          date: dateKey,
+          ...Object.fromEntries(
+            nutrients.map(nutrient => [nutrient.code, nutrient.value])
+          )
+        })
+      }
+
+      return days
     }
 
     /**
@@ -991,6 +1039,7 @@ export const useStoreNutrition = defineStore(
       recipes.value = migrated.recipes
       customFoods.value = migrated.customFoods
       recent.value = migrated.recent
+      recipeSizes.value = migrated.recipeSizes
     }
 
     function buildSnapshot() {
@@ -999,6 +1048,7 @@ export const useStoreNutrition = defineStore(
         target: normalizeTarget(target.value),
         pins: {...pins.value},
         recent: {...recent.value},
+        recipeSizes: createRecipeSizes(recipeSizes.value),
         recipes: {...recipes.value},
         customFoods: {...customFoods.value},
         days: days.value
@@ -1126,6 +1176,7 @@ export const useStoreNutrition = defineStore(
       pins,
       recipes,
       customFoods,
+      recipeSizes,
       catalogReady,
       catalogLoading,
       catalogError,
@@ -1162,11 +1213,13 @@ export const useStoreNutrition = defineStore(
       setRecipeEntryIngredients,
       removeEntry,
       setTarget,
+      setRecipeSizes,
       resetDay,
 
       // TOTALS
       getTotals,
       getDailyTotals,
+      getDailyMicronutrientTotals,
       getMicronutrientTotals,
 
       // PERSISTENCE

@@ -155,7 +155,11 @@
 
       <!-- Abdeckung: Lücken sind erlaubt, werden aber transparent gezeigt -->
       <div v-if="dayRows.length" class="sleep-coverage">
-        {{ $t('RLG.sleep.coverage', {recorded: coverage.recorded, total: coverage.total}) }}
+        {{ $t('RLG.sleep.coverage', {
+          recorded: coverage.recorded,
+          total: coverage.total,
+          percent: coverage.percent
+        }) }}
       </div>
 
       <div v-if="implausibleCount" class="sleep-implausible">
@@ -173,7 +177,13 @@
         </div>
 
         <div class="sleep-timeline__body">
-          <div class="sleep-timeline__axis">
+          <div
+            class="sleep-timeline__axis"
+            :style="{
+              paddingTop: `${TIMELINE_TOP_Y - 6}px`,
+              paddingBottom: `${TIMELINE_HEIGHT - TIMELINE_BOTTOM_Y - 6}px`
+            }"
+          >
             <span>{{ $t('RLG.sleep.statusAwake') }}</span>
             <span>{{ $t('RLG.sleep.statusSleeping') }}</span>
           </div>
@@ -186,6 +196,7 @@
           >
             <svg
               class="sleep-timeline__svg"
+              :style="{ height: `${TIMELINE_HEIGHT}px` }"
               :viewBox="`0 0 ${TIMELINE_WIDTH} ${TIMELINE_HEIGHT}`"
               preserveAspectRatio="none"
               role="img"
@@ -194,14 +205,15 @@
               <defs>
                 <linearGradient
                   :id="timelineGradientId"
-                  x1="0" y1="0" x2="0" y2="1"
+                  gradientUnits="userSpaceOnUse"
+                  x1="0" :y1="TIMELINE_TOP_Y" x2="0" :y2="TIMELINE_BOTTOM_Y"
                 >
                   <stop offset="0%" stop-color="var(--q-primary)" stop-opacity="1"/>
                   <stop offset="100%" stop-color="var(--q-primary)" stop-opacity="0.45"/>
                 </linearGradient>
 
-                <!-- Schneidet die farbige Linie in den Lücken aus, damit
-                     darunter die graue Linie sichtbar wird. -->
+                <!-- Schneidet die farbige Linie in Lücken und gestrichelten
+                     Zonen aus, damit darunter die graue Linie sichtbar wird. -->
                 <mask :id="timelineMaskId">
                   <rect
                     x="0" y="0"
@@ -210,10 +222,49 @@
                   />
                   <rect
                     v-for="(gap, index) in timelineGaps"
-                    :key="`mask-${index}`"
+                    :key="`mask-gap-${index}`"
                     :x="gap.x1" y="0"
                     :width="gap.width" :height="TIMELINE_HEIGHT"
                     fill="black"
+                  />
+                  <rect
+                    v-for="(zone, index) in timelineDashedZones"
+                    :key="`mask-dash-${index}`"
+                    :x="zone.x1" y="0"
+                    :width="zone.width" :height="TIMELINE_HEIGHT"
+                    fill="black"
+                  />
+                </mask>
+
+                <!-- Für die farbige gestrichelte Linie: Lücken ausschneiden -->
+                <mask :id="timelineGapMaskId">
+                  <rect
+                    x="0" y="0"
+                    :width="TIMELINE_WIDTH" :height="TIMELINE_HEIGHT"
+                    fill="white"
+                  />
+                  <rect
+                    v-for="(gap, index) in timelineGaps"
+                    :key="`gapmask-${index}`"
+                    :x="gap.x1" y="0"
+                    :width="gap.width" :height="TIMELINE_HEIGHT"
+                    fill="black"
+                  />
+                </mask>
+
+                <!-- Für die graue gestrichelte Linie: NUR Lücken zeigen -->
+                <mask :id="timelineGapOnlyMaskId">
+                  <rect
+                    x="0" y="0"
+                    :width="TIMELINE_WIDTH" :height="TIMELINE_HEIGHT"
+                    fill="black"
+                  />
+                  <rect
+                    v-for="(gap, index) in timelineGaps"
+                    :key="`gaponly-${index}`"
+                    :x="gap.x1" y="0"
+                    :width="gap.width" :height="TIMELINE_HEIGHT"
+                    fill="white"
                   />
                 </mask>
               </defs>
@@ -227,6 +278,15 @@
                 class="sleep-timeline__gap-bg"
               />
 
+              <!-- Tages-Zähne um Mitternacht (nur ein kurzer Zahn unten) -->
+              <line
+                v-for="tick in timelineDayTicks"
+                :key="`tick-${tick}`"
+                :x1="tick" :x2="tick"
+                :y1="TIMELINE_HEIGHT - 10" :y2="TIMELINE_HEIGHT"
+                class="sleep-timeline__day-tick"
+              />
+
               <line
                 x1="0" :x2="TIMELINE_WIDTH"
                 :y1="TIMELINE_TOP_Y" :y2="TIMELINE_TOP_Y"
@@ -238,21 +298,32 @@
                 class="sleep-timeline__guide"
               />
 
-              <!-- Graue Grundlinie (scheint in Lücken durch) -->
-              <path
-                :d="timelinePath"
-                fill="none"
-                class="sleep-timeline__path sleep-timeline__path--muted"
-                vector-effect="non-scaling-stroke"
-              />
-
-              <!-- Farbige Linie, in Lücken maskiert -->
+              <!-- Durchgezogene farbige Linie (Lücken + gestrichelte Zonen ausgeschnitten) -->
               <path
                 :d="timelinePath"
                 :mask="`url(#${timelineMaskId})`"
                 :stroke="`url(#${timelineGradientId})`"
                 fill="none"
                 class="sleep-timeline__path"
+                vector-effect="non-scaling-stroke"
+              />
+
+              <!-- Graue gestrichelte Linie: nur in Lücken -->
+              <path
+                :d="timelineDashedPath"
+                :mask="`url(#${timelineGapOnlyMaskId})`"
+                fill="none"
+                class="sleep-timeline__path sleep-timeline__path--muted-dashed"
+                vector-effect="non-scaling-stroke"
+              />
+
+              <!-- Farbige gestrichelte Linie: außerhalb der Lücken -->
+              <path
+                :d="timelineDashedPath"
+                :mask="`url(#${timelineGapMaskId})`"
+                :stroke="`url(#${timelineGradientId})`"
+                fill="none"
+                class="sleep-timeline__path sleep-timeline__path--dashed"
                 vector-effect="non-scaling-stroke"
               />
             </svg>
@@ -265,6 +336,13 @@
               />
 
               <div
+                class="sleep-timeline__time"
+                :style="{ left: timelineHoverChipLeft }"
+              >
+                {{ timelineHover.time }}
+              </div>
+
+              <div
                 class="sleep-timeline__tooltip"
                 :class="{ 'sleep-timeline__tooltip--gap': timelineHover.gap }"
                 :style="{ left: timelineHoverLeft }"
@@ -272,11 +350,33 @@
                 <div class="sleep-timeline__tooltip-label">
                   {{ timelineHover.label }}
                 </div>
-                <div class="sleep-timeline__tooltip-meta">
-                  {{ timelineHover.range }} · {{ timelineHover.duration }}
+                <div class="sleep-timeline__tooltip-line">
+                  {{ timelineHover.dateRange }}
+                </div>
+                <div class="sleep-timeline__tooltip-line">
+                  {{ timelineHover.timeRange }}
+                </div>
+                <div class="sleep-timeline__tooltip-line sleep-timeline__tooltip-duration">
+                  {{ timelineHover.duration }}
                 </div>
               </div>
             </template>
+          </div>
+        </div>
+
+        <!-- Tagesachse: Wochentag + Tag direkt unter dem Chart -->
+        <div class="sleep-timeline__days-row">
+          <div class="sleep-timeline__days-spacer"/>
+
+          <div class="sleep-timeline__days">
+            <span
+              v-for="day in timelineDayLabels"
+              :key="day.key"
+              class="sleep-timeline__day-label"
+              :style="{ left: `${day.centerPercent}%` }"
+            >
+              {{ day.label }}
+            </span>
           </div>
         </div>
       </div>
@@ -551,8 +651,8 @@ const entryDialog = reactive({
 const timelineHover = ref(null)
 let timelineHoverTimer = null
 
-const RANGES = [7, 14, 30]
-const DEFAULT_RANGE = 7
+const RANGES = [3, 7, 14, 30]
+const DEFAULT_RANGE = 3
 
 // Wachphasen über 2 Tage sind untypisch – Hinweis, keine Wertungsgrenze.
 const LONG_AWAKE_MS = 48 * 60 * 60 * 1000
@@ -664,10 +764,16 @@ const dayRows = computed(() => {
 })
 
 // Erfasste Nächte im Zeitraum (Tage mit mind. einer gültigen Session)
-const coverage = computed(() => ({
-  recorded: dayRows.value.length,
-  total: rangeDays.value
-}))
+const coverage = computed(() => {
+  const recorded = dayRows.value.length
+  const total = rangeDays.value
+
+  return {
+    recorded,
+    total,
+    percent: total > 0 ? Math.round((recorded / total) * 100) : 0
+  }
+})
 
 const maxDuration = computed(() =>
   Math.max(1, ...dayRows.value.map(row => row.duration))
@@ -783,10 +889,20 @@ const currentAwakeTooLong = computed(() =>
 // Schlafrhythmus-Chart: Wach = obere Linie, Schlaf = untere Linie.
 // Übergänge sind kurze S-Kurven statt harter Sprünge.
 const TIMELINE_WIDTH = 600
-const TIMELINE_HEIGHT = 84
-const TIMELINE_TOP_Y = 16
-const TIMELINE_BOTTOM_Y = 68
-const TIMELINE_CURVE_RADIUS = 7
+const TIMELINE_HEIGHT = 112
+const TIMELINE_TOP_Y = 24
+const TIMELINE_BOTTOM_Y = 88
+
+// Übergänge Wach↔Schlaf sollen ca. 60 min abbilden (30 min je Flanke).
+// Mindestbreite in Chart-Einheiten, damit die Flanke bei 30 Tagen nicht
+// sub-pixel verschwindet.
+const TIMELINE_TRANSITION_MS = 60 * 60 * 1000
+const TIMELINE_TRANSITION_MIN_RADIUS = 0.5
+
+// Ab wann eine Phase als untypisch gilt und gestrichelt gezeichnet wird:
+// Schlaf ab 16 h, Wach ab 24 h (jeweils ab dem Start der Phase).
+const TIMELINE_SLEEP_DASH_AFTER_MS = 16 * 60 * 60 * 1000
+const TIMELINE_AWAKE_DASH_AFTER_MS = 24 * 60 * 60 * 1000
 
 const timelineGradientId = computed(() =>
   `sleep-timeline-gradient-${props.id}`
@@ -794,6 +910,14 @@ const timelineGradientId = computed(() =>
 
 const timelineMaskId = computed(() =>
   `sleep-timeline-mask-${props.id}`
+)
+
+const timelineGapMaskId = computed(() =>
+  `sleep-timeline-gap-mask-${props.id}`
+)
+
+const timelineGapOnlyMaskId = computed(() =>
+  `sleep-timeline-gap-only-mask-${props.id}`
 )
 
 const timelineStartDate = computed(() => new Date(rangeStart.value))
@@ -809,6 +933,12 @@ const timelinePath = computed(() => {
     : TIMELINE_TOP_Y
 
   const xOf = at => ((at - start) / span) * TIMELINE_WIDTH
+
+  // 30 min je Flanke in Chart-Einheiten (gesamt ~60 min), mit Mindestbreite
+  const transitionRadius = Math.max(
+    TIMELINE_TRANSITION_MIN_RADIUS,
+    ((TIMELINE_TRANSITION_MS / 2) / span) * TIMELINE_WIDTH
+  )
 
   // Nur tatsächlich vorhandene Ereignisse zeichnen: vor dem ersten
   // Eintrag im Zeitraum gibt es keine belegte Linie (kein Fake-„Wach").
@@ -837,7 +967,7 @@ const timelinePath = computed(() => {
 
     // Radius an den verfügbaren Platz klemmen (dichte Ereignisse)
     const radius = Math.max(0, Math.min(
-      TIMELINE_CURVE_RADIUS,
+      transitionRadius,
       (x - currentX) / 2,
       (TIMELINE_WIDTH - x) / 2
     ))
@@ -911,11 +1041,148 @@ const timelineGaps = computed(() => {
   return gaps
 })
 
+// Tages-Zähne: jeweils um lokale Mitternacht, nur ein kurzer Zahn unten.
+const timelineDayTicks = computed(() => {
+  const start = rangeStart.value
+  const end = Math.max(now.value, start + 60000)
+  const span = end - start
+
+  const ticks = []
+  const cursor = new Date(start)
+  cursor.setHours(24, 0, 0, 0)
+
+  while (cursor.getTime() <= end) {
+    const x = ((cursor.getTime() - start) / span) * TIMELINE_WIDTH
+
+    if (x > 0 && x < TIMELINE_WIDTH) {
+      ticks.push(round(x))
+    }
+
+    cursor.setDate(cursor.getDate() + 1)
+  }
+
+  return ticks
+})
+
+// Tagesachse: pro Tag Wochentag + Tag, abhängig von der Breite ausgedünnt.
+const timelineDayLabels = computed(() => {
+  const start = rangeStart.value
+  const end = Math.max(now.value, start + 60000)
+  const span = end - start
+
+  const days = []
+  const cursor = new Date(start)
+  cursor.setHours(0, 0, 0, 0)
+
+  while (cursor.getTime() < end) {
+    const next = new Date(cursor)
+    next.setDate(next.getDate() + 1)
+
+    const dayStart = Math.max(cursor.getTime(), start)
+    const dayEnd = Math.min(next.getTime(), end)
+
+    if (dayEnd > dayStart) {
+      days.push({
+        key: getLocalDateKey(cursor),
+        label: formatAxisDay(cursor),
+        centerPercent: (((dayStart + dayEnd) / 2 - start) / span) * 100
+      })
+    }
+
+    cursor.setDate(cursor.getDate() + 1)
+  }
+
+  // Max. ~7 Labels; bei 30 Tagen bleibt so jeder 5. Tag lesbar.
+  const step = Math.max(1, Math.ceil(days.length / 7))
+
+  return days
+  .filter((day, index) => index % step === 0)
+  .filter(day => day.centerPercent >= 5 && day.centerPercent <= 95)
+})
+
+// Gestrichelte Zonen: Phasen über 16 h (Schlaf) bzw. 24 h (Wach).
+// Die Intervalle werden über Zustandswechsel gebildet; gleichartige
+// Einträge setzen eine laufende Phase NICHT zurück.
+const timelineDashedZones = computed(() => {
+  const start = rangeStart.value
+  const end = Math.max(now.value, start + 60000)
+  const span = end - start
+  const xOf = at => Math.min(
+    TIMELINE_WIDTH,
+    Math.max(0, ((at - start) / span) * TIMELINE_WIDTH)
+  )
+
+  const events = sleepStore.entries.filter(
+    entry => entry.at >= start && entry.at <= end
+  )
+
+  if (!events.length) {
+    return []
+  }
+
+  const zones = []
+  let state = events[0].kind
+  let stateStart = events[0].at
+
+  for (let index = 1; index <= events.length; index++) {
+    const next = events[index]
+
+    if (next && next.kind === state) {
+      continue
+    }
+
+    const boundary = next ? next.at : end
+
+    if (boundary > stateStart) {
+      const threshold = state === 'sleep'
+        ? TIMELINE_SLEEP_DASH_AFTER_MS
+        : TIMELINE_AWAKE_DASH_AFTER_MS
+
+      const dashStart = stateStart + threshold
+
+      if (boundary > dashStart) {
+        const x1 = xOf(Math.max(start, dashStart))
+        const x2 = xOf(boundary)
+
+        zones.push({
+          x1,
+          x2,
+          width: Math.max(0, x2 - x1),
+          y: state === 'sleep' ? TIMELINE_BOTTOM_Y : TIMELINE_TOP_Y
+        })
+      }
+    }
+
+    if (!next) {
+      break
+    }
+
+    state = next.kind
+    stateStart = next.at
+  }
+
+  return zones.filter(zone => zone.width > 0)
+})
+
+const timelineDashedPath = computed(() =>
+  timelineDashedZones.value
+  .map(zone => `M ${round(zone.x1)} ${zone.y} L ${round(zone.x2)} ${zone.y}`)
+  .join(' ')
+)
+
 // Tooltip-Position an den Rändern klemmen (nicht aus der Karte laufen)
 const timelineHoverLeft = computed(() => {
   const ratio = timelineHover.value?.ratio ?? 0
 
   return `${Math.min(0.86, Math.max(0.14, ratio)) * 100}%`
+})
+
+// Zeit-Chip am Cursor: links/rechts genug Platz lassen, damit er nicht
+// aus dem Plot läuft (der Cursor-Strich selbst bleibt exakt).
+const timelineHoverChipLeft = computed(() => {
+  const ratio = timelineHover.value?.ratio ?? 0
+
+  return `clamp(40px, ${ratio * 100}%, calc(100% - 40px))`
 })
 
 // endregion
@@ -973,7 +1240,7 @@ watch(
  * @param {'sleep'|'wake'} kind
  */
 function track(kind) {
-  sleepStore.addEntry(kind)
+  sleepStore.trackEntry(kind)
 
   // Dauer sofort neu berechnen (nicht bis zum nächsten Tick warten)
   now.value = Date.now()
@@ -1107,15 +1374,12 @@ function handleTimelinePointer(event) {
   const endDate = new Date(segmentEnd)
   const sameDay = getLocalDateKey(fromDate) === getLocalDateKey(endDate)
 
-  const fromLabel = sameDay
-    ? formatTime(current.at)
-    : `${formatDayLabel(fromDate)}, ${formatTime(current.at)}`
+  const dateRange = sameDay
+    ? formatDayLabel(fromDate)
+    : `${formatDayLabel(fromDate)} – ${formatDayLabel(endDate)}`
 
-  const toLabel = next
-    ? (sameDay
-      ? formatTime(next.at)
-      : `${formatDayLabel(endDate)}, ${formatTime(next.at)}`)
-    : t('RLG.sleep.nowShort')
+  const timeRange = `${formatTime(current.at)} – ` +
+    `${next ? formatTime(next.at) : t('RLG.sleep.nowShort')}`
 
   timelineHover.value = {
     ratio,
@@ -1123,8 +1387,11 @@ function handleTimelinePointer(event) {
     label: inGap
       ? t('RLG.sleep.timelineGap')
       : kindLabel(current.kind),
-    range: `${fromLabel} – ${toLabel}`,
-    duration: formatDuration((segmentEnd - current.at) / 1000)
+    dateRange,
+    timeRange,
+    duration: formatDuration((segmentEnd - current.at) / 1000),
+    // Exakter Zeitpunkt unter dem Zeiger (Chip am Cursor)
+    time: `${formatShortDate(new Date(at))} · ${formatTime(at)}`
   }
 
   // Touch: Detailkarte nach kurzer Zeit wieder ausblenden
@@ -1245,14 +1512,16 @@ function isReplacedSleep(entry) {
 }
 
 /**
- * Lokale Uhrzeit HH:MM.
+ * Lokale Uhrzeit immer im 24-h-Format (HH:MM) – unabhängig von der
+ * UI-Sprache, damit Zeiträume auch in EN nicht als AM/PM erscheinen.
  * @param {number} timestamp
  */
 function formatTime(timestamp) {
-  return new Date(timestamp).toLocaleTimeString(locale.value, {
-    hour: '2-digit',
-    minute: '2-digit'
-  })
+  const date = new Date(timestamp)
+  const hours = String(date.getHours()).padStart(2, '0')
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+
+  return `${hours}:${minutes}`
 }
 
 /**
@@ -1286,16 +1555,38 @@ function parseLocalDateTime(dateKey, time) {
   return new Date(year, month - 1, day, hours, minutes, 0, 0).getTime()
 }
 
+// Feste Wochentags-Kürzel: unabhängig von Intl-/Browser-Eigenheiten und
+// robust bei ungültigen Datumswerten (dann „—" statt kaputtem Text).
+const WEEKDAY_LABELS = {
+  de: ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'],
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+}
+
+function isValidDate(date) {
+  return date instanceof Date && !Number.isNaN(date.getTime())
+}
+
+function weekdayLabel(date) {
+  const key = String(locale.value || '').toLowerCase().startsWith('de')
+    ? 'de'
+    : 'en'
+
+  return WEEKDAY_LABELS[key][date.getDay()]
+}
+
 /**
  * Kurzes Datumslabel (z. B. "Mo., 18.11.").
  * @param {Date} date
  */
 function formatDayLabel(date) {
-  return new Intl.DateTimeFormat(locale.value, {
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit'
-  }).format(date)
+  if (!isValidDate(date)) {
+    return '—'
+  }
+
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+
+  return `${weekdayLabel(date)}, ${day}.${month}.`
 }
 
 /**
@@ -1303,10 +1594,26 @@ function formatDayLabel(date) {
  * @param {Date} date
  */
 function formatShortDate(date) {
-  return new Intl.DateTimeFormat(locale.value, {
-    day: '2-digit',
-    month: '2-digit'
-  }).format(date)
+  if (!isValidDate(date)) {
+    return '—'
+  }
+
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+
+  return `${day}.${month}.`
+}
+
+/**
+ * Tagesachse unter dem Chart (z. B. "Mo. 18.").
+ * @param {Date} date
+ */
+function formatAxisDay(date) {
+  if (!isValidDate(date)) {
+    return '—'
+  }
+
+  return `${weekdayLabel(date)} ${String(date.getDate()).padStart(2, '0')}.`
 }
 
 /**
@@ -1406,6 +1713,15 @@ function barWidth(row) {
 .sleep-range {
   min-width: 72px;
   max-width: 96px;
+  padding: 0 4px 0 8px;
+  border-radius: 6px;
+
+  // Leicht grauer Hintergrund, etwas heller als die Karte bzw. der Dialog.
+  background: rgba(255, 255, 255, 0.06);
+}
+
+body.body--light .sleep-range {
+  background: rgba(0, 0, 0, 0.04);
 }
 
 // endregion
@@ -1516,7 +1832,6 @@ body.body--light .sleep-implausible {
 .sleep-timeline__axis {
   flex: none;
   width: 44px;
-  padding: 8px 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1535,13 +1850,49 @@ body.body--light .sleep-implausible {
 .sleep-timeline__svg {
   width: 100%;
   min-width: 0;
-  height: 84px;
+  height: 112px;
   display: block;
+}
+
+// Tagesachse direkt unter dem Chart
+.sleep-timeline__days-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.sleep-timeline__days-spacer {
+  flex: none;
+  width: 44px;
+}
+
+.sleep-timeline__days {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 15px;
+}
+
+.sleep-timeline__day-label {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 0.6rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0.5;
 }
 
 .sleep-timeline__gap-bg {
   fill: currentColor;
   opacity: 0.07;
+}
+
+.sleep-timeline__day-tick {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.12;
+  vector-effect: non-scaling-stroke;
 }
 
 .sleep-timeline__guide {
@@ -1557,9 +1908,17 @@ body.body--light .sleep-implausible {
   stroke-linejoin: round;
 }
 
-.sleep-timeline__path--muted {
+.sleep-timeline__path--dashed {
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  stroke-linecap: butt;
+}
+
+.sleep-timeline__path--muted-dashed {
   stroke: currentColor;
-  stroke-opacity: 0.28;
+  stroke-opacity: 0.3;
+  stroke-dasharray: 5 4;
+  stroke-linecap: butt;
 }
 
 .sleep-timeline__cursor {
@@ -1570,6 +1929,29 @@ body.body--light .sleep-implausible {
   background: currentColor;
   opacity: 0.25;
   pointer-events: none;
+}
+
+// Zeit unter der Maus direkt am Cursor
+.sleep-timeline__time {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--q-dark);
+  color: #fff;
+  font-size: 0.62rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+body.body--light .sleep-timeline__time {
+  background: #fff;
+  color: #222;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
 }
 
 .sleep-timeline__tooltip {
@@ -1603,8 +1985,14 @@ body.body--light .sleep-timeline__tooltip {
   font-weight: 600;
 }
 
-.sleep-timeline__tooltip-meta {
+.sleep-timeline__tooltip-line {
   opacity: 0.75;
+  white-space: nowrap;
+}
+
+.sleep-timeline__tooltip-duration {
+  opacity: 0.9;
+  font-weight: 600;
 }
 
 // endregion

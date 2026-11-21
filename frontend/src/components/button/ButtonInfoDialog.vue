@@ -78,8 +78,10 @@
 
     <confirm-dialog
       :visible="show"
+      :close-label="$t('global.label.close')"
       disable-ok-event
-      @onCloseEvent="show = !show"
+      @onCloseEvent="show = false"
+      @update:visible="show = false"
     >
       <div class="q-px-lg q-py-md">
         <slot/>

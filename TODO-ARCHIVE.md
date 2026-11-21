@@ -1275,3 +1275,8 @@ Danach erscheint der Timer bei Ablauf mit
 - [x] Verlauf mit Einzel-Löschen und „Letzte Session löschen“.
 - [x] Plausibilität: nur Paare ≤ 24 h zählen, Lücken erlaubt + Abdeckung, unplausible/verwaiste Einträge markiert.
 - [x] Hinweis für Wachphasen > 2 Tage (Verlauf + Status), ohne Einfluss auf die Wertung.
+
+# Nutrition-Statistik v2 - erledigt (21.11.2026)
+- [x] Freie Reihen-Auswahl statt vier fester Modi: Dialog mit Checkboxen (Basis, Vitamine, Mengen- & Spurenelemente), Bulk „Alle / Basis / Alle Mikros / Keine“, Warnung ab 9 Linien; v1-Modi bleiben Presets.
+- [x] Auswahl (`nutritionSeries`) und Skala (`nutritionScale` = `percent`/`absolute`) in `hgc-statistics-ui`; Chart unterstützt per-Serie `target`/`factor`/`precision` und absolute Y-Achse.
+- [x] Mikro-Tageswerte nur laden, wenn eine Mikro-Reihe sichtbar ist; Tooltip bei vielen Reihen auf Top 8 + Rest begrenzt.

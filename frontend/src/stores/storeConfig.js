@@ -36,7 +36,6 @@ import {
 import {
   DEFAULT_QUESTLINE_SOUND_VOLUME
 } from '@/data/questlines/questlineSounds'
-import {createRecipeSizes} from '@/data/nutrition/recipeSizes'
 
 export const useStoreConfig = defineStore(
   'storeConfig',
@@ -147,10 +146,6 @@ export const useStoreConfig = defineStore(
       // RLG: zuletzt aktive Seite (0 = links, 1 = Mitte, 2 = rechts).
       // Gerätespezifische UI-Präferenz, bewusst nicht im Sync.
       rlgActivePage: 1,
-
-      // Nutrition: Schnellwahl-Mengen für Rezept-Portionen (S/M/L/XL).
-      // Nur die Grammzahl ist einstellbar, die Stufen bleiben fest.
-      nutritionRecipeSizes: createRecipeSizes(),
     }
 
     const settings = reactive({...defaults})
@@ -163,7 +158,6 @@ export const useStoreConfig = defineStore(
       const saved = await storageService.load(STORAGE_KEYS.config)
 
       if (!saved) {
-        settings.nutritionRecipeSizes = createRecipeSizes()
         applyColors()
         return
       }
@@ -342,10 +336,6 @@ export const useStoreConfig = defineStore(
         ? activePage
         : 1
 
-      settings.nutritionRecipeSizes = createRecipeSizes(
-        settings.nutritionRecipeSizes
-      )
-
       delete settings.revealLayoutHeader
 
       applyColors()
@@ -357,7 +347,6 @@ export const useStoreConfig = defineStore(
 
     function resetStore() {
       Object.assign(settings, defaults)
-      settings.nutritionRecipeSizes = createRecipeSizes()
       applyColors()
       saveStore()
     }

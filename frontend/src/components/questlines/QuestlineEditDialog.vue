@@ -860,6 +860,32 @@
         </q-select>
 
         <q-select
+          v-if="editingResponse.trigger === 'open-rlg-module'"
+          v-model="editingResponse.moduleId"
+          outlined
+          dense
+          hide-bottom-space
+          label="Bestimmtes Modul (optional)"
+          :options="rlgModuleOptions"
+          option-label="label"
+          option-value="value"
+          emit-value
+          map-options
+          options-dense
+        >
+          <template #prepend>
+            <q-icon name="mdi-format-list-bulleted" size="18px"/>
+          </template>
+        </q-select>
+
+        <div
+          v-if="editingResponse.trigger === 'open-rlg-module'"
+          class="text-caption text-grey-6"
+        >
+          Ohne Auswahl wird das erste Modul dieses Typs geöffnet.
+        </div>
+
+        <q-select
           v-if="editingResponse.trigger === 'open-questline'"
           v-model="editingResponse.target"
           outlined
@@ -1008,7 +1034,7 @@ import ConfirmDeleteDialog from '@/components/general/ConfirmDeleteDialog.vue'
 import RichTextInput from '@/components/general/RichTextInput.vue'
 import SortableList from '@/components/general/SortableList.vue'
 import SortableLockButton from '@/components/general/SortableLockButton.vue'
-import {APP_ROUTES, resolveAppRouteLabel} from '@/data/appRoutes'
+import {APP_ROUTES} from '@/data/appRoutes'
 import {
   RLG_MODULE_TYPE_OPTIONS,
   resolveRlgModuleType
@@ -1022,16 +1048,24 @@ import {
   isValidNarratorImageUrl,
   normalizeNarratorImageUrl
 } from '@/data/questlines/questlineNarratorModes'
-import {SLEEP_TRACK_TARGETS} from '@/data/questlines/questlineResponseTriggers'
+import {
+  SLEEP_TRACK_TARGETS,
+  QUESTLINE_RESPONSE_TRIGGERS,
+  resolveQuestlineResponseTrigger
+} from '@/data/questlines/questlineResponseTriggers'
+import {
+  defaultResponseTarget,
+  normalizeResponseTarget,
+  resolveResponseTargetLabel,
+  sanitizeResponse,
+  validateResponse
+} from '@/data/questlines/questlineResponseSchema'
 import {
   QUESTLINE_BACKGROUND_MUSIC_OPTIONS,
   QUESTLINE_NEXT_SOUND_OPTIONS,
   normalizeQuestlineSoundUrl
 } from '@/data/questlines/questlineSounds'
-import {
-  QUESTLINE_RESPONSE_TRIGGERS,
-  resolveQuestlineResponseTrigger
-} from '@/data/questlines/questlineResponseTriggers'
+import {useRLGPagesStore} from '@/stores/RLG/page-store'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import {previewSound, stopPreviewSound} from '@/composables/useQuestlineAudio'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
@@ -1067,6 +1101,7 @@ const storeConfig = useStoreConfig()
 const skillTreeSettings = useSkillTreeSettingsStore()
 const workoutStore = useStoreWorkouts()
 const questlineAdminStore = useStoreQuestlines()
+const rlgPagesStore = useRLGPagesStore()
 
 const draft = ref(createDraft())
 const titleError = ref(false)
@@ -1231,6 +1266,70 @@ const questlineTargetOptions = computed(
     }))
 )
 
+// Gemeinsamer Kontext für Validierung und Labels (dieselbe Quelle wie Runtime).
+const responseContext = computed(() => ({
+  appRoutes: APP_ROUTES,
+  skillTrees: skillTreeOptions.value,
+  workouts: workoutStore.workouts,
+  questlines: questlineAdminStore.questlines,
+  currentQuestlineId: props.questline?.id ?? '',
+  findModule: id => rlgPagesStore.findModule(id)
+}))
+
+// Konkrete RLG-Module des gewählten Typs (optional, ID-basiert).
+const rlgModuleOptions = computed(() => {
+  const response = editingResponse.value
+  const type = response?.target
+  const pageLabels = ['links', 'Mitte', 'rechts']
+  const options = [{
+    label: 'Automatisch (erstes Modul dieses Typs)',
+    value: ''
+  }]
+
+  if (!type) {
+    return options
+  }
+
+  rlgPagesStore.pageLayouts.forEach((layout, pageIndex) => {
+    layout.forEach(entry => {
+      if (entry.type !== type) {
+        return
+      }
+
+      const title = String(entry.data?.[0]?.title || '').trim()
+        || resolveRlgModuleType(entry.type).label
+
+      options.push({
+        label: `${title} · ${pageLabels[pageIndex] ?? ''}`,
+        value: entry.id
+      })
+    })
+  })
+
+  return options
+})
+
+// Typ/Ziel gewechselt → eine evtl. gewählte Modul-ID des alten Typs verwerfen.
+watch(
+  () => [
+    editingResponse.value?.trigger,
+    editingResponse.value?.target
+  ],
+  () => {
+    const response = editingResponse.value
+
+    if (!response) {
+      return
+    }
+
+    response.moduleId = sanitizeResponse(
+      response,
+      responseContext.value
+    ).moduleId
+  },
+  {immediate: true}
+)
+
 const responseRouteTarget = computed({
   get: () => editingResponse.value?.target,
   set: value => {
@@ -1265,164 +1364,29 @@ const responseTrigger = computed({
       response.subsection = ''
     }
 
-    if (value === 'open-route') {
-      if (!String(response.target || '').startsWith('/')) {
-        response.target = ''
-      }
-
-      return
+    if (value !== 'open-rlg-module') {
+      response.moduleId = ''
     }
 
-    if (value === 'open-url') {
-      if (!/^https?:\/\//i.test(response.target || '')) {
-        response.target = ''
-      }
+    response.target = normalizeResponseTarget(value, response.target)
 
-      return
+    if (!validateResponse(response, responseContext.value, {strict: true})) {
+      response.target = defaultResponseTarget(value)
     }
 
-    if (value === 'open-skilltree') {
-      if (!isKnownSkillTree(response.target)) {
-        response.target = ''
-      }
-
-      return
+    if (value !== 'track-sleep') {
+      response.openModule = false
     }
-
-    if (value === 'suggest-skills') {
-      if (!['focus', 'recent'].includes(response.target)) {
-        response.target = 'focus'
-      }
-
-      return
-    }
-
-    if (value === 'suggest-workouts') {
-      if (!['period', 'recent'].includes(response.target)) {
-        response.target = 'period'
-      }
-
-      return
-    }
-
-    if (value === 'open-rlg-module') {
-      if (!RLG_MODULE_TYPE_OPTIONS.some(
-        option => option.value === response.target
-      )) {
-        response.target = 'sleep'
-      }
-
-      return
-    }
-
-    if (value === 'open-questline') {
-      if (!isKnownQuestlineTarget(response.target)) {
-        response.target = ''
-      }
-
-      return
-    }
-
-    if (value === 'track-sleep') {
-      if (!SLEEP_TRACK_TARGETS.some(
-        option => option.value === response.target
-      )) {
-        response.target = 'sleep'
-      }
-
-      return
-    }
-
-    response.openModule = false
-    response.target = ''
   }
 })
-
-function isKnownAppRoute(path) {
-  return APP_ROUTES.some(route => route.path === path)
-}
-
-function isKnownSkillTree(id) {
-  return skillTreeOptions.value.some(option => option.id === id)
-}
-
-function isKnownWorkoutTemplate(id) {
-  const value = String(id || '').trim()
-
-  if (!value) {
-    return false
-  }
-
-  return workoutStore.workouts.some(workout => (
-    workout.id === value ||
-    String(workout.name || '').trim().toLowerCase() === value.toLowerCase()
-  ))
-}
-
-function isKnownQuestlineTarget(id) {
-  return questlineTargetOptions.value.some(option => option.id === id)
-}
 
 const canSaveResponse = computed(() => {
   const response = editingResponse.value
 
-  if (!response?.title?.trim()) {
-    return false
-  }
-
-  if (response.trigger === 'open-route') {
-    if (!isKnownAppRoute(response.target)) {
-      return false
-    }
-
-    if (response.target === '/skill-tree' && response.subsection) {
-      return isKnownSkillTree(response.subsection)
-    }
-
-    if (response.target === '/builder' && response.subsection) {
-      return isKnownWorkoutTemplate(response.subsection)
-    }
-
-    return true
-  }
-
-  if (response.trigger === 'open-url') {
-    return /^https?:\/\//i.test(response.target || '')
-  }
-
-  if (response.trigger === 'open-skilltree') {
-    return isKnownSkillTree(response.target)
-  }
-
-  if (response.trigger === 'suggest-skills') {
-    if (!['focus', 'recent'].includes(response.target)) {
-      return false
-    }
-
-    return !response.subsection || isKnownSkillTree(response.subsection)
-  }
-
-  if (response.trigger === 'suggest-workouts') {
-    return ['period', 'recent'].includes(response.target)
-  }
-
-  if (response.trigger === 'open-rlg-module') {
-    return RLG_MODULE_TYPE_OPTIONS.some(
-      option => option.value === response.target
-    )
-  }
-
-  if (response.trigger === 'open-questline') {
-    return isKnownQuestlineTarget(response.target)
-  }
-
-  if (response.trigger === 'track-sleep') {
-    return SLEEP_TRACK_TARGETS.some(
-      option => option.value === response.target
-    )
-  }
-
-  return true
+  return Boolean(
+    response?.title?.trim() &&
+    validateResponse(response, responseContext.value, {strict: true})
+  )
 })
 
 // endregion COMPUTED
@@ -1535,7 +1499,10 @@ function createDraft() {
     narratorName: props.questline.narratorName ?? '',
     nextSound: props.questline.nextSound ?? '',
     backgroundMusic: props.questline.backgroundMusic ?? '',
-    blocks: props.questline.blocks.map(block => ({...block}))
+    blocks: props.questline.blocks.map(block => ({
+      ...block,
+      responses: (block.responses ?? []).map(response => ({...response}))
+    }))
   }
 }
 
@@ -1668,76 +1635,7 @@ function deleteEditingBlock() {
 }
 
 function responseTargetLabel(response) {
-  const target = String(response?.target || '').trim()
-  const routeLabel = resolveAppRouteLabel(target)
-
-  if (response?.trigger === 'suggest-skills') {
-    const modeLabel = target === 'recent' ? 'Zuletzt genutzt' : 'Fokus'
-    const tree = response.subsection
-      ? skillTreeOptions.value.find(
-        option => option.id === response.subsection
-      )?.label
-      : ''
-
-    return tree ? `${modeLabel} · ${tree}` : modeLabel
-  }
-
-  if (response?.trigger === 'suggest-workouts') {
-    return target === 'recent' ? 'Zuletzt genutzt' : 'Periode'
-  }
-
-  if (response?.trigger === 'open-rlg-module') {
-    return resolveRlgModuleType(target).label
-  }
-
-  if (response?.trigger === 'open-questline') {
-    return questlineTargetOptions.value.find(
-      option => option.id === target
-    )?.label ?? target
-  }
-
-  if (response?.trigger === 'track-sleep') {
-    return SLEEP_TRACK_TARGETS.find(
-      option => option.value === target
-    )?.label ?? target
-  }
-
-  if (response?.trigger === 'open-skilltree') {
-    return skillTreeOptions.value.find(option => option.id === target)?.label
-      ?? target
-  }
-
-  if (
-    response?.trigger === 'open-route' &&
-    target === '/skill-tree' &&
-    response.subsection
-  ) {
-    const tree = skillTreeOptions.value.find(
-      option => option.id === response.subsection
-    )
-
-    return tree ? `${routeLabel} · ${tree.label}` : routeLabel
-  }
-
-  if (
-    response?.trigger === 'open-route' &&
-    target === '/builder' &&
-    response.subsection
-  ) {
-    const workout = workoutStore.workouts.find(item => (
-      item.id === response.subsection ||
-      String(item.name || '').trim().toLowerCase()
-        === String(response.subsection).trim().toLowerCase()
-    ))
-
-    return workout ? `${routeLabel} · ${workout.name}` : routeLabel
-  }
-
-  if (response?.trigger === 'open-route') {
-    return routeLabel
-  }
-
-  return target
+  return resolveResponseTargetLabel(response, responseContext.value)
 }
 
 function responseTriggerLabel(response) {
@@ -1756,7 +1654,7 @@ function addResponse() {
 }
 
 function openResponseEditor(response) {
-  editingResponse.value = {...response}
+  editingResponse.value = {moduleId: '', ...response}
   editingResponseId.value = response.id
   responseEditorOpen.value = true
 }
@@ -1775,89 +1673,12 @@ function applyResponseEdit() {
     return
   }
 
-  if (
-    response.trigger === 'open-route' &&
-    !isKnownAppRoute(response.target)
-  ) {
-    return
-  }
-
-  if (
-    response.trigger === 'open-route' &&
-    response.target === '/skill-tree' &&
-    response.subsection &&
-    !isKnownSkillTree(response.subsection)
-  ) {
-    return
-  }
-
-  if (
-    response.trigger === 'open-route' &&
-    response.target === '/builder' &&
-    response.subsection &&
-    !isKnownWorkoutTemplate(response.subsection)
-  ) {
-    return
-  }
-
-  if (
-    response.trigger === 'open-url' &&
-    !/^https?:\/\//i.test(response.target || '')
-  ) {
-    return
-  }
-
-  if (
-    response.trigger === 'open-skilltree' &&
-    !isKnownSkillTree(response.target)
-  ) {
-    return
-  }
-
-  if (
-    response.trigger === 'suggest-skills' &&
-    (
-      !['focus', 'recent'].includes(response.target) ||
-      (response.subsection && !isKnownSkillTree(response.subsection))
-    )
-  ) {
-    return
-  }
-
-  if (
-    response.trigger === 'suggest-workouts' &&
-    !['period', 'recent'].includes(response.target)
-  ) {
-    return
-  }
-
-  if (
-    response.trigger === 'open-rlg-module' &&
-    !RLG_MODULE_TYPE_OPTIONS.some(
-      option => option.value === response.target
-    )
-  ) {
-    return
-  }
-
-  if (
-    response.trigger === 'open-questline' &&
-    !isKnownQuestlineTarget(response.target)
-  ) {
-    return
-  }
-
-  if (
-    response.trigger === 'track-sleep' &&
-    !SLEEP_TRACK_TARGETS.some(
-      option => option.value === response.target
-    )
-  ) {
+  if (!validateResponse(response, responseContext.value, {strict: true})) {
     return
   }
 
   const nextResponse = {
-    ...response,
+    ...sanitizeResponse(response, responseContext.value),
     title
   }
 

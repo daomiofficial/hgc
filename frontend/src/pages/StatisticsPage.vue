@@ -912,6 +912,57 @@
 
         <q-separator/>
 
+        <!-- NÄHRWERT-ANSICHT (wie Kategorie-Ansicht im Workout-Tab) -->
+        <q-card-section class="nutrition-controls row items-center justify-center q-py-md q-gutter-sm">
+          <q-select
+            v-model="nutritionView"
+            :options="NUTRITION_VIEW_OPTIONS"
+            emit-value
+            map-options
+            outlined
+            dense
+            options-dense
+            label="Ansicht"
+            class="nutrition-control nutrition-control--view"
+            @update:model-value="onNutritionViewChange"
+          />
+
+          <q-select
+            v-model="nutritionScale"
+            :options="NUTRITION_SCALE_OPTIONS"
+            emit-value
+            map-options
+            outlined
+            dense
+            options-dense
+            label="Skala"
+            class="nutrition-control nutrition-control--scale"
+          />
+
+          <q-btn
+            flat
+            dense
+            no-caps
+            icon="mdi-tune-variant"
+            label="Reihen"
+            class="toolbar-btn nutrition-control--series"
+            @click="openSeriesDialog()"
+          />
+
+          <q-chip
+            v-if="viewSeriesKeys.length > 8"
+            dense
+            icon="mdi-alert-outline"
+            color="orange-9"
+            text-color="white"
+            class="nutrition-series-warning"
+          >
+            {{ viewSeriesKeys.length }} Reihen
+          </q-chip>
+        </q-card-section>
+
+        <q-separator/>
+
         <q-card-section>
           <div class="row items-center q-mb-md">
             <div>
@@ -926,7 +977,10 @@
 
             <q-space/>
 
-            <div class="text-right">
+            <div
+              v-if="viewShowsCalories"
+              class="text-right"
+            >
               <div class="text-caption text-grey">
                 Ø Kalorien
               </div>
@@ -939,9 +993,10 @@
 
           <NutritionTrendChart
             v-if="!nutritionLoading"
-            :days="nutritionChartDays"
+            :days="nutritionViewDays"
             :target="storeNutrition.target"
-            :series="NUTRITION_SERIES"
+            :series="nutritionViewSeries"
+            :scale="nutritionScale"
           />
 
           <div
@@ -949,6 +1004,39 @@
             class="text-grey"
           >
             Lade Daten …
+          </div>
+
+          <div
+            v-if="!nutritionLoading && viewSeriesKeys.length === 0"
+            class="text-grey q-mt-sm"
+          >
+            Keine Reihen ausgewählt – über „Reihen“ auswählen.
+          </div>
+
+          <div
+            v-if="hasMicroSeries && !nutritionLoading"
+            class="text-caption text-grey q-mt-sm"
+          >
+            Mikronährstoffe
+            {{ nutritionScale === 'percent'
+              ? 'in % des jeweiligen Referenzwerts'
+              : 'in Referenz-Einheit' }}
+            (Bereich/DGE bzw. EU-NRV); fehlende Angaben zählen als 0.
+          </div>
+
+          <div
+            v-if="nutritionScale === 'absolute' && hasMixedUnits && !nutritionLoading"
+            class="text-caption text-grey q-mt-xs"
+          >
+            Absolute Werte mit verschiedenen Einheiten (kcal, g, mg, µg)
+            teilen sich eine Achse.
+          </div>
+
+          <div
+            v-if="needsMicroData && nutritionReferencesError"
+            class="text-caption text-negative q-mt-xs"
+          >
+            Referenzwerte konnten nicht geladen werden.
           </div>
 
           <div
@@ -999,6 +1087,175 @@
 
     <!-- STATISTICS GOALS DIALOG -->
     <StatisticsGoalsDialog v-model="goalsDialogVisible"/>
+
+    <!-- NUTRITION SERIES DIALOG (freie Reihen-Auswahl) -->
+    <q-dialog v-model="showSeriesDialog">
+      <q-card class="series-dialog">
+        <q-card-section class="row items-start q-pb-sm">
+          <div>
+            <div class="text-h6">
+              Nährwert-Reihen
+            </div>
+
+            <div class="text-caption text-grey">
+              Kalorien-, Makro- und Mikro-Werte frei kombinieren.
+            </div>
+          </div>
+
+          <q-space/>
+
+          <q-btn
+            flat
+            round
+            dense
+            icon="close"
+            class="toolbar-btn"
+            v-close-popup
+          />
+        </q-card-section>
+
+        <q-separator/>
+
+        <q-card-section class="series-dialog__actions row items-center q-gutter-xs q-py-sm">
+          <q-btn
+            flat
+            dense
+            no-caps
+            label="Alle"
+            class="toolbar-btn"
+            @click="selectAllSeries"
+          />
+
+          <q-btn
+            flat
+            dense
+            no-caps
+            label="Basis"
+            class="toolbar-btn"
+            @click="selectBaseSeries"
+          />
+
+          <q-btn
+            flat
+            dense
+            no-caps
+            label="Alle Mikros"
+            class="toolbar-btn"
+            @click="selectAllMicros"
+          />
+
+          <q-btn
+            flat
+            dense
+            no-caps
+            label="Keine Mikros"
+            class="toolbar-btn"
+            @click="clearMicros"
+          />
+
+          <q-btn
+            flat
+            dense
+            no-caps
+            label="Keine"
+            class="toolbar-btn"
+            @click="clearSeries"
+          />
+        </q-card-section>
+
+        <q-separator/>
+
+        <q-card-section class="series-dialog__body">
+          <div class="series-group">
+            <div class="series-group__title">
+              Kalorien & Makros
+            </div>
+
+            <div class="series-group__items">
+              <q-checkbox
+                v-for="series in NUTRIENT_SERIES"
+                :key="series.key"
+                v-model="seriesDraft"
+                :val="series.key"
+                dense
+                :label="series.label"
+                class="series-checkbox"
+              />
+            </div>
+          </div>
+
+          <div class="series-group">
+            <div class="series-group__title">
+              Vitamine
+            </div>
+
+            <div class="series-group__items">
+              <q-checkbox
+                v-for="definition in VITAMIN_DEFINITIONS"
+                :key="definition.code"
+                v-model="seriesDraft"
+                :val="definition.code"
+                dense
+                :label="definition.label"
+                class="series-checkbox"
+              />
+            </div>
+          </div>
+
+          <div class="series-group">
+            <div class="series-group__title">
+              Mengen- & Spurenelemente
+            </div>
+
+            <div class="series-group__items">
+              <q-checkbox
+                v-for="definition in MINERAL_DEFINITIONS"
+                :key="definition.code"
+                v-model="seriesDraft"
+                :val="definition.code"
+                dense
+                :label="definition.label"
+                class="series-checkbox"
+              />
+            </div>
+          </div>
+        </q-card-section>
+
+        <q-separator/>
+
+        <q-card-actions class="series-dialog__footer">
+          <span class="text-caption text-grey">
+            {{ seriesDraft.length }} Reihen
+          </span>
+
+          <span
+            v-if="seriesDraft.length > 8"
+            class="text-caption text-orange-9 row items-center q-gutter-xs q-ml-sm"
+          >
+            <q-icon name="mdi-alert-outline" size="14px"/>
+            Viele Linien
+          </span>
+
+          <q-space/>
+
+          <q-btn
+            flat
+            no-caps
+            label="Abbrechen"
+            class="toolbar-btn"
+            v-close-popup
+          />
+
+          <q-btn
+            unelevated
+            no-caps
+            color="primary"
+            label="Fertig"
+            @click="applySeriesDraft"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
 
     <!-- ADD ENTRY DIALOG -->
     <q-dialog v-model="addEntryDialogVisible">
@@ -1066,7 +1323,16 @@ import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useStoreStatisticsUi} from '@/stores/storeStatisticsUi'
 import {useStoreStatisticsGoals} from '@/stores/storeStatisticsGoals'
-import {NUTRIENT_SERIES} from '@/stores/nutrition/nutritionDefinitions'
+import {
+  MACRO_SERIES,
+  MICRONUTRIENT_DEFINITIONS,
+  NUTRIENT_SERIES
+} from '@/stores/nutrition/nutritionDefinitions'
+import {
+  DEFAULT_DGE_GROUP_ID,
+  getReferencePair,
+  loadMicronutrientReferences
+} from '@/services/nutrition/nutritionReferences'
 import {getDateKeyRange, getLocalDateKey, getMonthEnd, getMonthStart} from "@/utils/dateUtils"
 import {formatChartDate, getChartDayLabel, getChartRangeLabel} from "@/utils/chartUtils"
 import {formatDuration} from "@/utils/timeUtils"
@@ -1109,14 +1375,53 @@ const {
   todoView,
   workoutCategory,
   nutritionPeriod,
+  nutritionView,
+  nutritionSeries,
+  nutritionScale,
   workoutPeriod,
   todoPeriod,
   selectedDateKey
 } = storeToRefs(storeStatisticsUi)
 
-// Reihen im Ernährung-Verlauf. Kalorien laufen in der Primärfarbe (im
-// Diagramm gibt es nur diese eine Linie), Makros in den Tracker-Farben.
-const NUTRITION_SERIES = NUTRIENT_SERIES
+// Ansichten für den Ernährung-Verlauf. Die ersten vier sind Presets;
+// 'custom' nutzt die frei gewählten Reihen (nutritionSeries).
+const NUTRITION_VIEW_OPTIONS = Object.freeze([
+  {label: 'Nur kcal', value: 'kcal'},
+  {label: 'Makros', value: 'macros'},
+  {label: 'Makros & kcal', value: 'macros-kcal'},
+  {label: 'Nur Mikros', value: 'micros'},
+  {label: 'Benutzerdefiniert', value: 'custom'}
+])
+
+const NUTRITION_SCALE_OPTIONS = Object.freeze([
+  {label: '% Referenz', value: 'percent'},
+  {label: 'Absolut', value: 'absolute'}
+])
+
+// Katalog der einzeln wählbaren Reihen (v2) – Basis + Mikros.
+const MICRO_CODES = new Set(
+  MICRONUTRIENT_DEFINITIONS.map(definition => definition.code)
+)
+const SERIES_ORDER = new Map([
+  ...NUTRIENT_SERIES.map((series, index) => [series.key, index]),
+  ...MICRONUTRIENT_DEFINITIONS.map((definition, index) => [
+    definition.code,
+    NUTRIENT_SERIES.length + index
+  ])
+])
+const MINERAL_START = MICRONUTRIENT_DEFINITIONS.findIndex(
+  definition => definition.code === 'NA'
+)
+const VITAMIN_DEFINITIONS =
+  MICRONUTRIENT_DEFINITIONS.slice(0, MINERAL_START)
+const MINERAL_DEFINITIONS =
+  MICRONUTRIENT_DEFINITIONS.slice(MINERAL_START)
+
+// 27 Mikros brauchen unterscheidbare Farben; der goldene Winkel verteilt
+// die Farbtöne gleichmäßig, ohne eine lange Palette zu pflegen.
+function microSeriesColor(index) {
+  return `hsl(${Math.round((index * 137.508) % 360)}, 62%, 52%)`
+}
 
 // Zeiträume der Ernährungsstatistik. "year" bleibt vorerst reine
 // Picker-Navigation, damit die Wochenansicht unverändert bleibt.
@@ -1189,6 +1494,13 @@ const nutritionLoading = ref(false)
 // Tageswerte des gewählten Zeitraums (für Chart + Liste).
 const nutritionDays = ref([])
 
+// Mikro-Tageswerte; nur geladen, wenn die Mikro-Ansicht aktiv ist.
+const nutritionMicroDays = ref([])
+
+// Referenzen (DGE/EU/Bounds) für die Mikro-Normalisierung.
+const nutritionReferences = ref(null)
+const nutritionReferencesError = ref(false)
+
 // Kategorie-Filter für die Wochen-Charts.
 const WORKOUT_ALL_CATEGORIES = '__all__'
 const WORKOUT_SPLIT_CATEGORIES = '__all_split__'
@@ -1215,6 +1527,9 @@ watch(
     todoView,
     workoutCategory,
     nutritionPeriod,
+    nutritionView,
+    nutritionSeries,
+    nutritionScale,
     workoutPeriod,
     todoPeriod,
     selectedDateKey
@@ -1663,6 +1978,193 @@ const nutritionChartDays = computed(() => (
 ))
 
 /**
+ * Mikro-Reihen: nur Nährstoffe mit nutzbarem Referenzziel. Die Rohwerte
+ * werden in die Referenz-Einheit umgerechnet (unitFactor), damit das
+ * Chart sie gegen den jeweiligen Referenzwert normieren kann.
+ */
+const nutritionMicroSeries = computed(() => {
+  const references = nutritionReferences.value
+
+  if (!references) {
+    return []
+  }
+
+  return MICRONUTRIENT_DEFINITIONS.flatMap((definition, index) => {
+    const pair = getReferencePair(references, definition.code)
+    const reference = pair.dge ?? pair.eu
+    const target = Number(reference?.target)
+
+    if (!Number.isFinite(target) || target <= 0) {
+      return []
+    }
+
+    return [{
+      key: definition.code,
+      label: definition.label,
+      suffix: reference.unit ?? '',
+      color: microSeriesColor(index),
+      target,
+      factor: Number.isFinite(reference.unitFactor)
+        ? reference.unitFactor
+        : 1,
+      precision: true
+    }]
+  })
+})
+
+/**
+ * Mikro-Tageswerte in Referenz-Einheit (Referenzwert × unitFactor),
+ * nach Datum indiziert. Wird nur geladen, wenn Mikros sichtbar sind.
+ */
+const nutritionMicroValuesByDate = computed(() => {
+  const byDate = new Map()
+
+  for (const day of nutritionMicroDays.value) {
+    const values = {}
+
+    for (const series of nutritionMicroSeries.value) {
+      const value = day[series.key]
+
+      values[series.key] = typeof value === 'number'
+        ? value * series.factor
+        : 0
+    }
+
+    byDate.set(day.date, values)
+  }
+
+  return byDate
+})
+
+/**
+ * Gewählte Reihen-Keys je Ansicht – unabhängig davon, ob Referenzen und
+ * Mikro-Daten schon geladen sind (wichtig für das Vorbelegen im Dialog).
+ */
+const viewSeriesKeys = computed(() => {
+  if (nutritionView.value === 'kcal') {
+    return ['calories']
+  }
+
+  if (nutritionView.value === 'macros') {
+    return MACRO_SERIES.map(series => series.key)
+  }
+
+  if (nutritionView.value === 'macros-kcal') {
+    return NUTRIENT_SERIES.map(series => series.key)
+  }
+
+  if (nutritionView.value === 'micros') {
+    return MICRONUTRIENT_DEFINITIONS.map(definition => definition.code)
+  }
+
+  return nutritionSeries.value.filter(key => SERIES_ORDER.has(key))
+})
+
+// Sichtbare Reihen in Katalog-Reihenfolge (stabile Farben und Legende).
+const nutritionViewSeries = computed(() => {
+  const baseByKey = new Map(
+    NUTRIENT_SERIES.map(series => [series.key, series])
+  )
+  const microByKey = new Map(
+    nutritionMicroSeries.value.map(series => [series.key, series])
+  )
+
+  return [...new Set(viewSeriesKeys.value)]
+    .sort((a, b) => (
+      (SERIES_ORDER.get(a) ?? 999) - (SERIES_ORDER.get(b) ?? 999)
+    ))
+    .map(key => baseByKey.get(key) ?? microByKey.get(key))
+    .filter(Boolean)
+})
+
+/**
+ * Tagesdaten für das Chart: Makro-Tage plus die Mikro-Werte (sofern
+ * geladen). Mikro-Keys liegen bereits in der Referenz-Einheit vor.
+ */
+const nutritionViewDays = computed(() => {
+  const microsByDate = nutritionMicroValuesByDate.value
+
+  if (microsByDate.size === 0) {
+    return nutritionChartDays.value
+  }
+
+  return nutritionChartDays.value.map(day => ({
+    ...day,
+    ...(microsByDate.get(day.date) ?? {})
+  }))
+})
+
+// Mikro-Daten nur laden, wenn mindestens eine Mikro-Reihe sichtbar ist.
+const needsMicroData = computed(() => (
+  viewSeriesKeys.value.some(key => MICRO_CODES.has(key))
+))
+
+const viewShowsCalories = computed(() => (
+  viewSeriesKeys.value.includes('calories')
+))
+
+const hasMixedUnits = computed(() => {
+  const units = new Set(
+    nutritionViewSeries.value.map(series => series.suffix).filter(Boolean)
+  )
+
+  return units.size > 1
+})
+
+// Dialog für die freie Reihen-Auswahl.
+const showSeriesDialog = ref(false)
+const seriesDraft = ref([])
+
+function openSeriesDialog(seedKeys = null) {
+  seriesDraft.value = [...(seedKeys ?? viewSeriesKeys.value)]
+  showSeriesDialog.value = true
+}
+
+/**
+ * Beim Auswählen von "Benutzerdefiniert" den letzten eigenen Stand
+ * vorbelegen. Der Aufruf erfolgt nur bei Nutzer-Auswahl, nicht beim
+ * programmatischen Setzen nach "Fertig".
+ */
+function onNutritionViewChange(value) {
+  if (value === 'custom') {
+    openSeriesDialog(nutritionSeries.value)
+  }
+}
+
+function applySeriesDraft() {
+  nutritionSeries.value = [...seriesDraft.value]
+  nutritionView.value = 'custom'
+  showSeriesDialog.value = false
+}
+
+function selectAllSeries() {
+  seriesDraft.value = [
+    ...NUTRIENT_SERIES.map(series => series.key),
+    ...MICRONUTRIENT_DEFINITIONS.map(definition => definition.code)
+  ]
+}
+
+function selectBaseSeries() {
+  seriesDraft.value = NUTRIENT_SERIES.map(series => series.key)
+}
+
+function selectAllMicros() {
+  seriesDraft.value = MICRONUTRIENT_DEFINITIONS.map(
+    definition => definition.code
+  )
+}
+
+function clearMicros() {
+  seriesDraft.value = seriesDraft.value.filter(
+    key => !MICRO_CODES.has(key)
+  )
+}
+
+function clearSeries() {
+  seriesDraft.value = []
+}
+
+/**
  * Nur Tage mit Einträgen – die Liste soll keine leeren Zeilen zeigen.
  */
 const nutritionFilledDays = computed(() => (
@@ -1702,6 +2204,27 @@ const nutritionRangeLabel = computed(() => (
 ))
 
 /**
+ * Lädt die Referenzwerte einmalig (DGE/EU/Bounds) für die Mikro-Ansicht.
+ * Fehler blockieren die Ansicht nicht; dann bleibt die Linienliste leer.
+ */
+async function ensureNutritionReferences() {
+  if (nutritionReferences.value) {
+    return
+  }
+
+  nutritionReferencesError.value = false
+
+  try {
+    nutritionReferences.value = await loadMicronutrientReferences(
+      DEFAULT_DGE_GROUP_ID
+    )
+  } catch (error) {
+    nutritionReferencesError.value = true
+    console.warn('Referenzwerte konnten nicht geladen werden:', error)
+  }
+}
+
+/**
  * Lädt die Tageswerte des gewählten Zeitraums aus dem Store.
  */
 async function refreshNutrition() {
@@ -1717,14 +2240,26 @@ async function refreshNutrition() {
     )
 
     nutritionDays.value = await storeNutrition.getDailyTotals(range)
+
+    if (needsMicroData.value) {
+      await ensureNutritionReferences()
+      nutritionMicroDays.value =
+        await storeNutrition.getDailyMicronutrientTotals(range)
+    }
   } finally {
     nutritionLoading.value = false
   }
 }
 
-// Laden, sobald der Tab geöffnet oder der Zeitraum gewechselt wird.
+// Laden, sobald der Tab geöffnet oder die Ansicht/der Zeitraum gewechselt wird.
 watch(
-  [activeTab, nutritionRangeStart, nutritionRangeEnd],
+  [
+    activeTab,
+    nutritionView,
+    nutritionSeries,
+    nutritionRangeStart,
+    nutritionRangeEnd
+  ],
   async () => {
     if (activeTab.value === 'nutrition') {
       await refreshNutrition()
@@ -2296,6 +2831,76 @@ function getWeekdayLabel(date) {
 
   .body--dark & {
     color: rgba(255, 255, 255, 0.7);
+  }
+}
+
+/* Nährwert-Steuerzeile: eine Zeile, auf schmalen Displays umbrechend. */
+.nutrition-controls {
+  flex-wrap: wrap;
+}
+
+.nutrition-control {
+  max-width: 100%;
+}
+
+.nutrition-control--view {
+  width: 190px;
+}
+
+.nutrition-control--scale {
+  width: 140px;
+}
+
+.nutrition-control--series {
+  min-height: 40px;
+}
+
+/* Reihen-Dialog (v2): kompakt, zweispaltig, scrollbar. */
+.series-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 640px;
+  max-width: 95vw;
+  max-height: 90vh;
+}
+
+.series-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.series-group + .series-group {
+  margin-top: 10px;
+}
+
+.series-group__title {
+  margin-bottom: 2px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+
+.series-group__items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+}
+
+.series-checkbox :deep(.q-checkbox__label) {
+  font-size: 0.8rem;
+}
+
+.series-dialog__footer {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+@media (max-width: 520px) {
+  .series-group__items {
+    grid-template-columns: 1fr;
   }
 }
 </style>

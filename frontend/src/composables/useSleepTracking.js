@@ -2,9 +2,9 @@
  * -------------------------------------------------------------------------
  * Sleep-Tracking für Questline-Antworten
  *
- * Kapselt das direkte Erfassen von „Aufwachen" und „Schlafen gehen", damit
- * Narrator, Storyline und Sleep-Modul dieselbe Zustandsprüfung verwenden.
- * Ein Eintrag wird nur angelegt, wenn er zum aktuellen Zustand passt.
+ * Die Zustandsregel lebt im Sleep-Store (`trackEntry`). Dieses Composable
+ * übersetzt das Ergebnis nur noch in die deutschen Rückmeldungen für
+ * Narrator/Storyline.
  * -------------------------------------------------------------------------
  */
 
@@ -13,11 +13,13 @@ import {useStoreSleep} from '@/stores/RLG/storeSleep'
 const TRACK_MESSAGES = {
   wake: {
     empty: 'Du bist bereits wach.',
-    created: 'Aufwachen erfasst.'
+    created: 'Aufwachen erfasst.',
+    invalid: 'Aufwachen konnte nicht erfasst werden.'
   },
   sleep: {
     empty: 'Du schläfst bereits.',
-    created: 'Schlafen erfasst.'
+    created: 'Schlafen erfasst.',
+    invalid: 'Schlafen konnte nicht erfasst werden.'
   }
 }
 
@@ -33,26 +35,18 @@ export function useSleepTracking() {
   function trackSleep(kind) {
     const normalizedKind = kind === 'wake' ? 'wake' : 'sleep'
     const messages = TRACK_MESSAGES[normalizedKind]
-    const isAllowed = normalizedKind === 'wake'
-      ? sleepStore.isSleeping
-      : !sleepStore.isSleeping
-
-    if (!isAllowed) {
-      return {
-        tracked: false,
-        kind: normalizedKind,
-        entry: null,
-        message: messages.empty
-      }
-    }
-
-    const entry = sleepStore.addEntry(normalizedKind)
+    const result = sleepStore.trackEntry(normalizedKind)
 
     return {
-      tracked: Boolean(entry),
+      tracked: Boolean(result.entry),
       kind: normalizedKind,
-      entry,
-      message: entry ? messages.created : messages.empty
+      entry: result.entry,
+      reason: result.reason,
+      message: result.entry
+        ? messages.created
+        : result.reason === 'invalid'
+          ? messages.invalid
+          : messages.empty
     }
   }
 

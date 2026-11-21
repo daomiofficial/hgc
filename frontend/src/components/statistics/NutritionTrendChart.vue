@@ -2,6 +2,7 @@
   <div
     ref="chartRef"
     class="nutrition-chart"
+    :class="{ 'nutrition-chart--dense': series.length > 10 }"
   >
     <!-- LEGEND -->
     <div class="legend">
@@ -43,12 +44,13 @@
           text-anchor="end"
           class="axis-label"
         >
-          {{ tick }}%
+          {{ formatAxisTick(tick) }}
         </text>
       </g>
 
-      <!-- Target line at 100 % -->
+      <!-- Target line at 100 % (nur in der Prozent-Ansicht) -->
       <line
+        v-if="scale === 'percent'"
         :x1="margin.left"
         :x2="width - margin.right"
         :y1="yScale(100)"
@@ -122,10 +124,16 @@ const props = defineProps({
     type: Object,
     required: true
   },
-  // Sichtbare Reihen (siehe SERIES in der Seite).
+  // Sichtbare Reihen (siehe SERIES in der Seite). Optional trägt jede
+  // Reihe ein eigenes `target` (Mikronährstoffe: Referenzwert je Nährstoff).
   series: {
     type: Array,
     required: true
+  },
+  // 'percent' = % des Referenzwerts, 'absolute' = Rohwerte.
+  scale: {
+    type: String,
+    default: 'percent'
   }
 })
 
@@ -152,6 +160,14 @@ const {
 
 const numberFormatter = new Intl.NumberFormat('de-DE', {
   maximumFractionDigits: 0
+})
+
+const preciseFormatter = new Intl.NumberFormat('de-DE', {
+  maximumFractionDigits: 2
+})
+
+const significantFormatter = new Intl.NumberFormat('de-DE', {
+  maximumSignificantDigits: 3
 })
 
 // Kurzlabels wie in der Tagesliste unter dem Chart.
@@ -194,23 +210,48 @@ const chartPoints = computed(() => (
     values: Object.fromEntries(
       props.series.map(series => [
         series.key,
-        percentOfTarget(day[series.key], props.target[series.key])
+        props.scale === 'absolute'
+          ? toNumber(day[series.key])
+          : percentOfTarget(
+              day[series.key],
+              series.target ?? props.target[series.key]
+            )
       ])
     )
   }))
 ))
 
-const maxPercent = computed(() => (
+const maxValue = computed(() => (
   max(chartPoints.value, point => (
     max(props.series.map(series => point.values[series.key])) ?? 0
   )) ?? 0
 ))
 
 const yMax = computed(() => {
+  if (props.scale === 'absolute') {
+    return niceCeil(Math.max(1, maxValue.value))
+  }
+
   // Immer mindestens bis 120 % zeichnen, damit ein normaler Tag nicht
   // am oberen Rand klebt; danach auf 20er-Schritte aufrunden.
-  const ceiling = Math.max(120, maxPercent.value)
+  const ceiling = Math.max(120, maxValue.value)
   return Math.ceil(ceiling / 20) * 20
+})
+
+/**
+ * Einheit der Y-Achse in der absoluten Ansicht – nur wenn alle Reihen
+ * dieselbe Einheit teilen. Bei gemischten Einheiten bleibt sie leer.
+ */
+const axisUnit = computed(() => {
+  if (props.scale !== 'absolute') {
+    return ''
+  }
+
+  const units = new Set(
+    props.series.map(series => series.suffix).filter(Boolean)
+  )
+
+  return units.size === 1 ? [...units][0] : ''
 })
 
 const xScale = computed(() => (
@@ -246,13 +287,35 @@ function linePath(series) {
 }
 
 function tooltipItems(point) {
-  return props.series.map(series => ({
-    label: SERIES_SHORT_LABELS[series.key] ?? series.label,
-    value: `${numberFormatter.format(
-      Number(point.raw[series.key]) || 0
-    )} ${series.suffix}`,
-    color: series.color
-  }))
+  const items = props.series.map(series => {
+    const value = Number(point.raw[series.key]) || 0
+
+    return {
+      label: SERIES_SHORT_LABELS[series.key] ?? series.label,
+      value: `${formatSeriesValue(series, value)} ${series.suffix}`,
+      color: series.color,
+      // Prozent statt Rohwert: bei Mikros haben die Reihen verschiedene
+      // Einheiten und sind nur so sinnvoll sortierbar.
+      sortValue: point.values[series.key] ?? 0
+    }
+  })
+
+  // Bei vielen Reihen (Mikros) sprengt eine vollständige Tooltip-Liste
+  // den Chart. Dann die stärksten acht plus Rest-Hinweis zeigen.
+  if (items.length <= 10) {
+    return items
+  }
+
+  const sorted = items.slice().sort((a, b) => b.sortValue - a.sortValue)
+  const visible = sorted.slice(0, 8)
+
+  return [
+    ...visible,
+    {
+      label: '…',
+      value: `+${items.length - visible.length} weitere`
+    }
+  ]
 }
 
 function percentOfTarget(value, target) {
@@ -263,6 +326,59 @@ function percentOfTarget(value, target) {
   }
 
   return (Number(value) || 0) / targetValue * 100
+}
+
+function toNumber(value) {
+  const parsed = Number(value)
+
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+/**
+ * Y-Achsen-Beschriftung: Prozent oder absolute Zahl (mit Einheit, wenn
+ * alle Reihen dieselbe tragen).
+ */
+function formatAxisTick(value) {
+  if (props.scale === 'percent') {
+    return `${value} %`
+  }
+
+  const label = Math.abs(value) < 1 && value !== 0
+    ? significantFormatter.format(value)
+    : preciseFormatter.format(value)
+
+  return axisUnit.value ? `${label} ${axisUnit.value}` : label
+}
+
+/**
+ * Rundet die absolute Y-Achse auf einen lesbaren Wert (1/2/2,5/5 × 10^n).
+ */
+function niceCeil(value) {
+  const exponent = Math.floor(Math.log10(value))
+  const base = 10 ** exponent
+
+  for (const factor of [1, 2, 2.5, 5, 10]) {
+    if (value <= factor * base) {
+      return factor * base
+    }
+  }
+
+  return 10 * base
+}
+
+/**
+ * Tooltip-Zahl: Makros/Energie ganzzahlig, Mikros mit Nachkommastellen.
+ * Unter 1 gilt die signifikante Schreibweise, damit aus 0,004 µg nicht
+ * fälschlich "0" wird (gleiche Logik wie im Tracker).
+ */
+function formatSeriesValue(series, value) {
+  if (!series.precision) {
+    return numberFormatter.format(value)
+  }
+
+  return Math.abs(value) < 1
+    ? significantFormatter.format(value)
+    : preciseFormatter.format(value)
 }
 </script>
 
@@ -327,6 +443,27 @@ function percentOfTarget(value, target) {
 
 .trend-line--main {
   stroke-width: 4;
+}
+
+/* Mikros: viele dünne Linien statt weniger kräftiger. */
+.nutrition-chart--dense .legend {
+  gap: 4px 10px;
+  font-size: 0.68rem;
+}
+
+.nutrition-chart--dense .legend-swatch {
+  width: 8px;
+  height: 8px;
+}
+
+.nutrition-chart--dense .trend-line {
+  stroke-width: 1.5;
+  opacity: 0.75;
+}
+
+.nutrition-chart--dense .trend-line--main {
+  stroke-width: 2;
+  opacity: 1;
 }
 
 .hover-target {

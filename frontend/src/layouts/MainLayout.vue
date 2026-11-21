@@ -25,6 +25,7 @@
       :module-type="moduleDialog.moduleType"
       :title="moduleDialog.title"
       :persistent="moduleDialog.persistent"
+      @hide="questlineRunner.resumeQueue()"
     />
 
     <!-- GLOBALE BELOHNUNGS-ANIMATION (XP/Mastery/Level), rein visuell -->
@@ -54,6 +55,7 @@ import {Dark} from 'quasar'
 
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useRLGModuleDialogStore} from '@/stores/RLG/module-dialog-store'
+import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 import {updateFavicon} from '@/utils/dynamicFavicon'
 import {useProfileLevelUp} from '@/composables/useProfileLevelUp'
 
@@ -72,6 +74,7 @@ const cachedPages = ['RLGPage']
 
 const storeConfig = useStoreConfig()
 const moduleDialog = useRLGModuleDialogStore()
+const questlineRunner = useStoreQuestlineRunner()
 
 // Apply saved darkmode preference immediately
 if (storeConfig.settings.darkmodeActive !== null) {

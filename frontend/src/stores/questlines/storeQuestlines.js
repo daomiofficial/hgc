@@ -60,10 +60,12 @@ import {
 import {
   DEFAULT_QUESTLINE_RESPONSE_TRIGGER,
   LEGACY_RESPONSE_TRIGGER_TARGETS,
-  normalizeQuestlineResponseTrigger,
-  normalizeSleepTrackTarget
+  normalizeQuestlineResponseTrigger
 } from '@/data/questlines/questlineResponseTriggers'
-import {resolveRlgModuleType} from '@/data/rlg/rlgModuleTypes'
+import {
+  normalizeResponseSubsection,
+  normalizeResponseTarget
+} from '@/data/questlines/questlineResponseSchema'
 
 // Interne Datenform des Stores (nicht der Envelope-SchemaVersion).
 const STORE_SCHEMA = 1
@@ -102,44 +104,24 @@ function normalizeResponse(response) {
     ? '/skill-tree'
     : String(response?.target ?? legacyTarget).trim()
 
-  let target = ''
-
-  if (trigger === 'open-route' && rawTarget.startsWith('/')) {
-    target = rawTarget
-  } else if (trigger === 'open-url' && /^https?:\/\//i.test(rawTarget)) {
-    target = rawTarget
-  } else if (trigger === 'open-skilltree') {
-    target = rawTarget
-  } else if (trigger === 'suggest-skills') {
-    target = ['focus', 'recent'].includes(rawTarget) ? rawTarget : 'focus'
-  } else if (trigger === 'suggest-workouts') {
-    target = ['period', 'recent'].includes(rawTarget) ? rawTarget : 'period'
-  } else if (trigger === 'open-rlg-module') {
-    target = resolveRlgModuleType(rawTarget).value
-  } else if (trigger === 'open-questline') {
-    target = rawTarget
-  } else if (trigger === 'track-sleep') {
-    target = normalizeSleepTrackTarget(rawTarget)
-  }
+  const target = normalizeResponseTarget(trigger, rawTarget)
 
   // Subsection: Tree-Scope bei Vorschlägen oder Route-Subsection.
-  const rawSubsection = String(response?.subsection || '').trim()
-  let subsection = ''
-
-  if (trigger === 'suggest-skills') {
-    subsection = rawSubsection
-  } else if (
-    trigger === 'open-route' &&
-    (target === '/skill-tree' || target === '/builder')
-  ) {
-    subsection = rawSubsection
-  }
+  const subsection = normalizeResponseSubsection(
+    trigger,
+    target,
+    response?.subsection
+  )
 
   return {
     id: response?.id || crypto.randomUUID(),
     title: String(response?.title || '').trim(),
     trigger,
     target,
+    // Optionales konkretes Modul (bevorzugt vor dem Typ-Fallback)
+    moduleId: trigger === 'open-rlg-module'
+      ? String(response?.moduleId || '').trim()
+      : '',
     subsection,
     // Nur für `open-route`: Narrator nach dem Öffnen schließen (Default).
     closeNarrator: response?.closeNarrator !== false,
@@ -253,6 +235,7 @@ export function createResponse() {
     title: '',
     trigger: DEFAULT_QUESTLINE_RESPONSE_TRIGGER,
     target: '',
+    moduleId: '',
     subsection: '',
     closeNarrator: true,
     openModule: false

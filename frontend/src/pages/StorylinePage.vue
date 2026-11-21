@@ -259,8 +259,8 @@
                 class="storyline__narrator-avatar"
               >
                 <q-img
-                  v-if="showNarratorAvatar"
-                  :src="narratorPreviewUrl"
+                  v-if="entryNarratorImage(entry)"
+                  :src="entryNarratorImage(entry)"
                   fit="cover"
                   class="storyline__avatar"
                 >
@@ -286,7 +286,7 @@
 
                   <template v-else>
                     <span class="storyline__narrator-name">
-                      {{ narratorDisplayName }}
+                      {{ entryNarratorName(entry) }}
                     </span>
 
                     <span
@@ -959,9 +959,33 @@ const narratorImageError = computed(() => (
   !isValidNarratorImageUrl(narratorImageUrl.value)
 ))
 
-const showNarratorAvatar = computed(
-  () => showNarratorImage.value && Boolean(narratorPreviewUrl.value)
-)
+function entryQuestline(entry) {
+  const id = String(entry?.sourceQuestlineId || '').trim()
+
+  return id ? questlinesStore.getQuestline(id) : null
+}
+
+function entryNarratorName(entry) {
+  const questline = entryQuestline(entry)
+
+  return String(questline?.narratorName || '').trim()
+    || narratorDisplayName.value
+}
+
+function entryNarratorImage(entry) {
+  if (!showNarratorImage.value) {
+    return ''
+  }
+
+  const questline = entryQuestline(entry)
+  const fallback = narratorPreviewUrl.value
+
+  if (questline?.narratorMode === 'narrator') {
+    return normalizeNarratorImageUrl(questline.narratorImageUrl) || fallback
+  }
+
+  return fallback
+}
 
 const visibleEntries = computed(
   () => history.value.filter(entry => (
@@ -1376,11 +1400,16 @@ async function handleLiveResponse(response) {
 function handleLiveSuggestion(suggestion) {
   const questlineTitle = String(questlineRunner.currentQuestline?.title || '')
   const runId = questlineRunner.runId || ''
+  const sourceQuestlineId = questlineRunner.currentId || ''
 
   questlineRunner.markRunUsed()
   questlineRunner.close()
   resetLiveSuggestions()
-  liveActions.handleSuggestion(suggestion, {questlineTitle, runId})
+  liveActions.handleSuggestion(suggestion, {
+    questlineTitle,
+    runId,
+    sourceQuestlineId
+  })
 }
 
 function responseTargetLabel(response) {
@@ -1489,9 +1518,13 @@ function handleStorylineEvent(event) {
 
   const questlineTitle = String(event.questlineTitle || '')
   const runId = String(event.runId || questlineRunner.runId || '')
+  const sourceQuestlineId = String(
+    event.sourceQuestlineId || questlineRunner.currentId || ''
+  )
 
   appendEntry('user', String(event.responseTitle || ''), '', questlineTitle, {
-    runId
+    runId,
+    sourceQuestlineId
   })
 
   if (event.actionLabel) {
@@ -1500,7 +1533,7 @@ function handleStorylineEvent(event) {
       String(event.actionLabel),
       '',
       questlineTitle,
-      {kind: 'action', runId}
+      {kind: 'action', runId, sourceQuestlineId}
     )
   }
 
@@ -1615,7 +1648,19 @@ function intentForQuickButton(button) {
     ?? null
 }
 
-async function sendIntent(button) {
+function quickButtonForIntent(intent) {
+  if (!intent) {
+    return null
+  }
+
+  return quickButtons.value.find(
+    button => button.id === `quick-${intent.value}`
+  ) ?? quickButtons.value.find(
+    button => intentForQuickButton(button)?.value === intent.value
+  ) ?? null
+}
+
+async function sendIntent(button, displayLabel = button.label) {
   const intent = intentForQuickButton(button)
 
   if (button.questlineId) {
@@ -1633,12 +1678,12 @@ async function sendIntent(button) {
       // Block eine Nachricht; Antworten/Dev-Optionen kommen beim Anzeigen.
       // Die User-Nachricht gehört zum Lauf und verschwindet mit ihm, wenn
       // der Nutzer keine Modul-/Seiten-Interaktion auslöst.
-      appendEntry('user', button.label, intent?.value, '', {
+      appendEntry('user', displayLabel, intent?.value, '', {
         runId: questlineRunner.runId || '',
         sourceQuestlineId: button.questlineId
       })
     } else {
-      appendEntry('user', button.label, intent?.value)
+      appendEntry('user', displayLabel, intent?.value)
       appendEntry(
         'narrator',
         wasCurrent
@@ -1647,7 +1692,7 @@ async function sendIntent(button) {
       )
     }
   } else {
-    appendEntry('user', button.label, intent?.value)
+    appendEntry('user', displayLabel, intent?.value)
     appendIntentReply(intent)
   }
 
@@ -1673,14 +1718,14 @@ async function sendMessage() {
     return
   }
 
-  appendEntry('user', intent.label, intent.value)
-  appendIntentReply(intent)
+  const button = quickButtonForIntent(intent) ?? {
+    id: `intent-${intent.value}`,
+    label: intent.label,
+    icon: intent.icon,
+    questlineId: ''
+  }
 
-  message.value = ''
-  suggestionsOpen.value = false
-  inputError.value = false
-
-  await scrollToBottom()
+  await sendIntent(button, intent.label)
 }
 
 function openQuickSettings() {

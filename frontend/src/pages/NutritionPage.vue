@@ -1152,7 +1152,6 @@ import {computed, nextTick, onMounted, reactive, ref, watch} from 'vue'
 import {useQuasar} from 'quasar'
 
 import {getLocalDateKey} from '@/utils/dateUtils'
-import {useStoreConfig} from '@/stores/storeConfig'
 import {
   NUTRIENT_CODES,
   useStoreNutrition
@@ -1171,7 +1170,6 @@ import {
 } from '@/services/nutrition/nutritionRecipeModel'
 import {isNumericNutrient} from '@/services/nutrition/nutritionCatalogService'
 import {parseNutritionSearchInput} from '@/services/nutrition/nutritionSearchInput'
-import {createRecipeSizes} from '@/data/nutrition/recipeSizes'
 import {
   DEFAULT_DGE_GROUP_ID,
   DEFAULT_DGE_GROUP_LABEL,
@@ -1213,7 +1211,6 @@ const CALORIE_CIRCUMFERENCE = 2 * Math.PI * CALORIE_RING.radius
 const $q = useQuasar()
 
 const store = useStoreNutrition()
-const configStore = useStoreConfig()
 
 // Aktuell angezeigter Tag (über die Datumsnavigation umschaltbar).
 const selectedDate = ref(new Date())
@@ -1402,10 +1399,8 @@ const hasPartialMicronutrients = computed(() => (
   ))
 ))
 
-// S/M/L/XL-Schnellwahl (Gramm) aus den gerätespezifischen Settings.
-const recipeSizes = computed(() => (
-  configStore.settings.nutritionRecipeSizes ?? createRecipeSizes()
-))
+// S/M/L/XL-Schnellwahl (Gramm) aus dem Tagebuch (Sync + Fullbackup).
+const recipeSizes = computed(() => store.recipeSizes)
 
 /**
  * Mikro-Zeilen plus DGE-/EU-Referenz. Die Referenzen werden erst beim
@@ -1532,9 +1527,6 @@ const lapLabel = computed(() => {
 
 // region LIFECYCLE HOOKS
 onMounted(async () => {
-  // Schnellwahl-Mengen liegen in den gerätespezifischen Settings.
-  await configStore.ready
-
   // Nutzerdaten zuerst: sie sind sofort verfügbar (lokal).
   await store.loadStore()
   syncGramsDraft()
@@ -1956,11 +1948,7 @@ function isRecipeSizeActive(size) {
  * Standard zurück (siehe createRecipeSizes).
  */
 function saveRecipeSizes() {
-  configStore.settings.nutritionRecipeSizes = createRecipeSizes(
-    configStore.settings.nutritionRecipeSizes
-  )
-
-  configStore.saveStore()
+  store.setRecipeSizes(store.recipeSizes)
 }
 
 /**

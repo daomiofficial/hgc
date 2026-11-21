@@ -3840,11 +3840,12 @@
     <!-- LAYOUT CONFIRMATION -->
     <ConfirmDialog
       :visible="showLayoutConfirm"
+      :ok-label="t('global.label.apply')"
       @update:visible="showLayoutConfirm = false"
       @onCloseEvent="showLayoutConfirm = false"
       @onOkEvent="confirmLayout"
     >
-      <div class="q-pa-md" style="max-width: 380px">
+      <div class="q-pa-md">
         <div class="text-subtitle1 text-weight-bold q-mb-sm">
           Skilltree automatisch layouten?
         </div>
@@ -3900,11 +3901,12 @@
     <!-- EXPORT OPTIONS -->
     <ConfirmDialog
       :visible="showExportDialog"
+      :ok-label="t('global.label.export')"
       @update:visible="showExportDialog = false"
       @onCloseEvent="showExportDialog = false"
       @onOkEvent="confirmExport"
     >
-      <div class="q-pa-md" style="max-width: 400px">
+      <div class="q-pa-md">
         <div class="text-subtitle1 text-weight-bold q-mb-sm">
           Skilltree exportieren
         </div>
@@ -3968,11 +3970,12 @@
     <!-- SKILL LÖSCHEN -->
     <ConfirmDialog
       :visible="showDeleteSkillConfirm"
+      :ok-label="t('global.label.delete')"
       @update:visible="showDeleteSkillConfirm = false"
       @onCloseEvent="showDeleteSkillConfirm = false"
       @onOkEvent="confirmDeleteSkill"
     >
-      <div class="q-pa-md" style="max-width: 360px">
+      <div class="q-pa-md">
         <div class="text-subtitle1 text-weight-bold q-mb-sm">
           Node löschen?
         </div>
@@ -3988,11 +3991,12 @@
     <!-- SKILLTREE LÖSCHEN / ZURÜCKSETZEN -->
     <ConfirmDialog
       :visible="showDeleteTreeConfirm"
+      :ok-label="treeToDelete?.isCustom ? t('global.label.delete') : t('global.label.reset')"
       @update:visible="showDeleteTreeConfirm = false"
       @onCloseEvent="showDeleteTreeConfirm = false"
       @onOkEvent="confirmDeleteSkillTree"
     >
-      <div class="q-pa-md" style="max-width: 380px">
+      <div class="q-pa-md">
         <div class="text-subtitle1 text-weight-bold q-mb-sm">
           {{ treeToDelete?.isCustom
             ? 'Skilltree löschen?'

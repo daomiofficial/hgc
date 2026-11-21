@@ -12,6 +12,11 @@
 
 export const lifestyleTools = [
   {
+    title: 'Storyline',
+    link: '/storyline',
+    icon: 'mdi-book-open-page-variant-outline'
+  },
+  {
     title: 'The Real Life Game (Task Manager)',
     link: '/rlg',
     icon: 'mdi-checkbox-marked-circle-auto-outline'
@@ -50,10 +55,5 @@ export const lifestyleTools = [
     title: 'Questlines',
     link: '/questlines',
     icon: 'mdi-playlist-edit'
-  },
-  {
-    title: 'Storyline',
-    link: '/storyline',
-    icon: 'mdi-book-open-page-variant-outline'
   }
 ]

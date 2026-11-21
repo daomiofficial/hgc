@@ -186,7 +186,7 @@ const dummyData = {
     id: crypto.randomUUID(),
     data: [{
       title: 'Schlaf',
-      rangeDays: 7
+      rangeDays: 3
     }]
   },
 

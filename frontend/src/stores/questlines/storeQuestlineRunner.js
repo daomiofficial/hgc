@@ -49,6 +49,9 @@ export const useStoreQuestlineRunner = defineStore(
     // der Nutzer eine echte Modul-/Seiten-Interaktion ausgelöst hat.
     const runId = ref(null)
     const runUsed = ref(false)
+    // Solange ein RLG-Modul-Dialog offen ist, darf die Queue nicht weiter-
+    // laufen (sonst startet die nächste Questline hinter dem Modul).
+    const queuePaused = ref(false)
 
     let initialized = false
     let wasAway = false
@@ -293,6 +296,7 @@ export const useStoreQuestlineRunner = defineStore(
       visible.value = true
       runId.value = crypto.randomUUID()
       runUsed.value = false
+      queuePaused.value = false
 
       questlineStore.markQuestlineRun(questline.id)
     }
@@ -373,17 +377,34 @@ export const useStoreQuestlineRunner = defineStore(
     function scheduleNext() {
       clearQueueTimer()
 
-      if (queue.value.length === 0) {
+      if (queuePaused.value || queue.value.length === 0) {
         return
       }
 
       queueTimer = setTimeout(showNextQueued, QUEUE_GAP_MS)
     }
 
+    function pauseQueue() {
+      queuePaused.value = true
+      clearQueueTimer()
+    }
+
+    function resumeQueue() {
+      if (!queuePaused.value) {
+        return
+      }
+
+      queuePaused.value = false
+
+      if (currentId.value === null) {
+        scheduleNext()
+      }
+    }
+
     function showNextQueued() {
       queueTimer = null
 
-      if (currentId.value !== null) {
+      if (queuePaused.value || currentId.value !== null) {
         return
       }
 
@@ -418,6 +439,7 @@ export const useStoreQuestlineRunner = defineStore(
       visible,
       runId,
       runUsed,
+      queuePaused,
 
       currentQuestline,
       currentBlock,
@@ -431,6 +453,8 @@ export const useStoreQuestlineRunner = defineStore(
       startQuestline,
       openQuestlineNow,
       markRunUsed,
+      pauseQueue,
+      resumeQueue,
       next,
       previous,
       close,

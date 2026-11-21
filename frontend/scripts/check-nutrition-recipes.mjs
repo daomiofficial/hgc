@@ -174,6 +174,24 @@ check('Gesamtmenge nach Bearbeitung = Summe', recipeTotalGrams({
   ingredients: editedIngredients
 }) === 66.7)
 
+console.log('9) Sync-Merge (Rezept-Schnellwahl)')
+const sizesBase = {recipeSizes: createRecipeSizes()}
+const sizesLocal = {
+  recipeSizes: createRecipeSizes().map(size => (
+    size.id === 's' ? {...size, grams: 250} : size
+  ))
+}
+const sizesServer = {
+  recipeSizes: createRecipeSizes().map(size => (
+    size.id === 'm' ? {...size, grams: 350} : size
+  ))
+}
+const mergedSizes = mergeStoreData(sizesBase, sizesLocal, sizesServer)
+  .data.recipeSizes
+check('lokale Änderung bleibt', mergedSizes.find(s => s.id === 's').grams === 250)
+check('Server-Änderung wird übernommen', mergedSizes.find(s => s.id === 'm').grams === 350)
+check('unveränderte Stufe bleibt Standard', mergedSizes.find(s => s.id === 'l').grams === 400)
+
 console.log('')
 console.log(failures === 0 ? 'ALLE PRÜFUNGEN BESTANDEN' : `${failures} FEHLGESCHLAGEN`)
 process.exit(failures === 0 ? 0 : 1)

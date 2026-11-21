@@ -344,6 +344,7 @@ import QuestlineEditDialog from '@/components/questlines/QuestlineEditDialog.vue
 
 import {resolveQuestlineTrigger} from '@/data/questlines/questlineTriggers'
 import {QUESTLINE_SEEDS} from '@/data/questlines/seedQuestlines'
+import {isRichTextEmpty} from '@/utils/richText'
 import {
   DEFAULT_QUESTLINE_SOUND_VOLUME,
   normalizeQuestlineSoundUrl
@@ -487,7 +488,9 @@ function triggerOf(questline) {
 }
 
 function blockCountLabel(questline) {
-  const count = questline.blocks.length
+  const count = (questline.blocks ?? []).filter(
+    block => !isRichTextEmpty(block.text)
+  ).length
 
   return `${count} ${count === 1 ? 'Inhalt' : 'Inhalte'}`
 }

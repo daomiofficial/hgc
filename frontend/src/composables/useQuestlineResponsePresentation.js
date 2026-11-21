@@ -14,23 +14,30 @@
 
 import {computed} from 'vue'
 
-import {resolveAppRouteLabel} from '@/data/appRoutes'
+import {APP_ROUTES, resolveAppRouteLabel} from '@/data/appRoutes'
 import {resolvePageIcon} from '@/data/appIcons'
-import {resolveRlgModuleType} from '@/data/rlg/rlgModuleTypes'
 import {
   resolveQuestlineResponseTrigger
 } from '@/data/questlines/questlineResponseTriggers'
+import {
+  resolveResponseTargetInfo
+} from '@/data/questlines/questlineResponseSchema'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import {useAppIcons} from '@/composables/useAppIcons'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
+import {useRLGPagesStore} from '@/stores/RLG/page-store'
 
 export function useQuestlineResponsePresentation() {
   const {responseIcon} = useAppIcons()
   const skillTreeSettings = useSkillTreeSettingsStore()
   const workoutStore = useStoreWorkouts()
   const questlineStore = useStoreQuestlines()
+  const rlgPagesStore = useRLGPagesStore()
+
+  // Templates für Deep-Links/Anzeige sicherstellen (frisches Gerät).
+  workoutStore.initializeSeedWorkouts()
 
   const skillTreeCatalog = computed(() => buildSkillTreeCatalog({
     customSkillTrees: skillTreeSettings.customSkillTrees,
@@ -38,20 +45,16 @@ export function useQuestlineResponsePresentation() {
     skillTreeOrder: skillTreeSettings.skillTreeOrder
   }))
 
-  function findWorkoutTemplate(reference) {
-    const value = String(reference || '').trim()
-
-    if (!value) {
-      return null
-    }
-
-    return workoutStore.getWorkout(value)
-      ?? workoutStore.workouts.find(
-        workout => String(workout.name || '').trim().toLowerCase()
-          === value.toLowerCase()
-      )
-      ?? null
-  }
+  const responseContext = computed(() => ({
+    appRoutes: APP_ROUTES,
+    skillTrees: Object.entries(skillTreeCatalog.value).map(([id, tree]) => ({
+      id,
+      label: tree.title
+    })),
+    workouts: workoutStore.workouts,
+    questlines: questlineStore.questlines,
+    findModule: id => rlgPagesStore.findModule(id)
+  }))
 
   function pageReference(path) {
     return resolveAppRouteLabel(path) || String(path || '')
@@ -59,57 +62,35 @@ export function useQuestlineResponsePresentation() {
 
   function responseMeta(response, {surface = 'dialog'} = {}) {
     const trigger = response?.trigger
-    const target = String(response?.target || '').trim()
     const icon = responseIcon(response)
+    const info = resolveResponseTargetInfo(response, responseContext.value)
 
-    let reference
-    let detail = ''
+    let reference = info.reference
+    let detail = info.detail
     let mode = ''
 
-    if (trigger === 'open-route') {
-      reference = pageReference(target)
+    if (trigger === 'open-route' || trigger === 'open-skilltree') {
       mode = 'Jump'
-
-      if (target === '/skill-tree' && response.subsection) {
-        detail = skillTreeCatalog.value[response.subsection]?.title ?? ''
-      } else if (target === '/builder' && response.subsection) {
-        detail = findWorkoutTemplate(response.subsection)?.name ?? ''
-      }
-    } else if (trigger === 'open-skilltree') {
-      reference = pageReference('/skill-tree')
-      detail = skillTreeCatalog.value[target]?.title ?? ''
-      mode = 'Jump'
-    } else if (trigger === 'suggest-skills') {
-      reference = pageReference('/skill-tree')
-      detail = response.subsection
-        ? skillTreeCatalog.value[response.subsection]?.title ?? ''
-        : ''
-      mode = 'Auswahl'
-    } else if (trigger === 'suggest-workouts') {
-      reference = pageReference('/builder')
+    } else if (
+      trigger === 'suggest-skills' ||
+      trigger === 'suggest-workouts'
+    ) {
       mode = 'Auswahl'
     } else if (trigger === 'open-rlg-module') {
-      reference = resolveRlgModuleType(target).label
       mode = 'Dialog'
     } else if (trigger === 'track-sleep') {
-      reference = resolveRlgModuleType('sleep').label
       mode = response.openModule === true ? 'Dialog' : 'Tracking'
     } else if (trigger === 'open-questline') {
-      reference = questlineStore.getQuestline(target)?.title ?? 'Questline'
       mode = surface === 'inline' ? 'Inline' : 'Dialog'
     } else if (trigger === 'open-url') {
-      try {
-        reference = new URL(target).host || target
-      } catch {
-        reference = target
-      }
-
       mode = 'Tab'
     } else if (trigger === 'next') {
       reference = 'Questline'
+      detail = ''
       mode = 'Weiter'
     } else if (trigger === 'close') {
       reference = 'Questline'
+      detail = ''
       mode = 'Schließen'
     } else {
       reference = resolveQuestlineResponseTrigger(trigger)?.label ?? ''

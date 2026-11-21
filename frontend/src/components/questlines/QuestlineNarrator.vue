@@ -18,6 +18,7 @@
   >
     <q-card
       v-if="runner.currentQuestline"
+      ref="cardRef"
       class="questline-narrator"
       :class="{'questline-narrator--with-character': showCharacter}"
     >
@@ -263,22 +264,13 @@ import {useRoute, useRouter} from 'vue-router'
 
 import RichTextView from '@/components/general/RichTextView.vue'
 import QuestlineResponseButton from '@/components/questlines/QuestlineResponseButton.vue'
-import {APP_ROUTES, resolveAppRouteLabel} from '@/data/appRoutes'
 import {
   normalizeNarratorImageUrl,
   normalizeQuestlineNarratorMode
 } from '@/data/questlines/questlineNarratorModes'
-import {
-  SLEEP_TRACK_TARGETS,
-  resolveQuestlineResponseTrigger
-} from '@/data/questlines/questlineResponseTriggers'
 import {normalizeQuestlineSoundUrl} from '@/data/questlines/questlineSounds'
-import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
-import {resolveRlgModuleType} from '@/data/rlg/rlgModuleTypes'
-import {emitStorylineEvent} from '@/data/storyline/storylineEvents'
+import {useQuestlineResponseActions} from '@/composables/useQuestlineResponseActions'
 import {useQuestlineResponsePresentation} from '@/composables/useQuestlineResponsePresentation'
-import {useSleepTracking} from '@/composables/useSleepTracking'
-import {useSuggestionEngine} from '@/composables/useSuggestionEngine'
 import {
   playIntroSound,
   playNextSound,
@@ -291,10 +283,6 @@ import {
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
-import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
-import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
-import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
-import {useRLGModuleDialogStore} from '@/stores/RLG/module-dialog-store'
 import {sanitizeRichText} from '@/utils/richText'
 
 // Typing-Geschwindigkeit (ms pro Tick) und Obergrenze für sehr lange Texte.
@@ -302,19 +290,21 @@ const TYPE_INTERVAL_MS = 26
 const MAX_TYPE_DURATION_MS = 7000
 
 const runner = useStoreQuestlineRunner()
-const questlineStore = useStoreQuestlines()
 const storeConfig = useStoreConfig()
 const skillTreeSettings = useSkillTreeSettingsStore()
-const workoutBuilder = useStoreWorkoutBuilder()
-const workoutStore = useStoreWorkouts()
-const suggestionEngine = useSuggestionEngine()
-const moduleDialog = useRLGModuleDialogStore()
-const {trackSleep} = useSleepTracking()
+const responseActions = useQuestlineResponseActions()
+const {
+  isResponseActionable,
+  responseTooltip,
+  runResponse,
+  handleSuggestion: runSuggestionAction
+} = responseActions
 const {responseMeta, suggestionMeta} = useQuestlineResponsePresentation()
 const router = useRouter()
 const route = useRoute()
 
 const bodyRef = ref(null)
+const cardRef = ref(null)
 const textWrapRef = ref(null)
 
 // Dynamische Antwort-Buttons aus Vorschlags-Triggern (nicht persistiert).
@@ -389,45 +379,11 @@ const dialogModal = computed(
   () => storeConfig.settings.questlineDialogModal === true
 )
 
-const suggestionCount = computed(() => {
-  const count = Number(storeConfig.settings.questlineSuggestionCount)
-
-  return Number.isFinite(count)
-    ? Math.min(5, Math.max(1, Math.trunc(count)))
-    : 3
-})
-
 const currentResponses = computed(
   () => (runner.currentBlock?.responses ?? []).filter(
     response => String(response?.title || '').trim() !== ''
   )
 )
-
-// Für Deep-Links in einen bestimmten Skilltree: gleiche Quelle wie der
-// Skilltree-Manager (Seeds + eigene Trees + Umbenennungen/Reihenfolge).
-const skillTreeCatalog = computed(() => buildSkillTreeCatalog({
-  customSkillTrees: skillTreeSettings.customSkillTrees,
-  skillTreeTitles: skillTreeSettings.skillTreeTitles,
-  skillTreeOrder: skillTreeSettings.skillTreeOrder
-}))
-
-// Templates können per ID oder – für Seeds/Altbestand – per Name verlinkt
-// sein. Die Namensauflösung hält Seed-Links stabil, auch wenn IDs zufällig
-// vergeben wurden.
-function findWorkoutTemplate(reference) {
-  const value = String(reference || '').trim()
-
-  if (!value) {
-    return null
-  }
-
-  return workoutStore.getWorkout(value)
-    ?? workoutStore.workouts.find(
-      workout => String(workout.name || '').trim().toLowerCase()
-        === value.toLowerCase()
-    )
-    ?? null
-}
 
 const nextSound = computed(
   () => normalizeQuestlineSoundUrl(runner.currentQuestline?.nextSound)
@@ -690,141 +646,6 @@ function startTyping() {
   }, TYPE_INTERVAL_MS)
 }
 
-function responseTargetLabel(response) {
-  const target = String(response?.target || '').trim()
-  const routeLabel = resolveAppRouteLabel(target)
-
-  if (response?.trigger === 'open-skilltree') {
-    return skillTreeCatalog.value[target]?.title ?? target
-  }
-
-  if (
-    response?.trigger === 'open-route' &&
-    target === '/skill-tree' &&
-    response.subsection
-  ) {
-    const tree = skillTreeCatalog.value[response.subsection]?.title
-
-    return tree ? `${routeLabel} · ${tree}` : routeLabel
-  }
-
-  if (
-    response?.trigger === 'open-route' &&
-    target === '/builder' &&
-    response.subsection
-  ) {
-    const template = findWorkoutTemplate(response.subsection)?.name
-
-    return template ? `${routeLabel} · ${template}` : routeLabel
-  }
-
-  if (response?.trigger === 'open-route') {
-    return routeLabel
-  }
-
-  if (response?.trigger === 'open-rlg-module') {
-    return resolveRlgModuleType(target).label
-  }
-
-  if (response?.trigger === 'open-questline') {
-    return questlineStore.getQuestline(target)?.title ?? target
-  }
-
-  if (response?.trigger === 'track-sleep') {
-    return SLEEP_TRACK_TARGETS.find(
-      option => option.value === target
-    )?.label ?? target
-  }
-
-  return target
-}
-
-function responseTooltip(response) {
-  const trigger = resolveQuestlineResponseTrigger(response?.trigger)
-  const target = responseTargetLabel(response)
-
-  return target ? `${trigger.label} · ${target}` : trigger.label
-}
-
-function responseActionLabel(response) {
-  if (response?.trigger === 'open-rlg-module') {
-    return `RLG-Modul „${resolveRlgModuleType(response.target).label}“ geöffnet`
-  }
-
-  if (response?.trigger === 'open-questline') {
-    return `Questline „${responseTargetLabel(response)}“ gestartet`
-  }
-
-  if (response?.trigger === 'track-sleep') {
-    return `Schlaf-Tracking: ${responseTargetLabel(response)}`
-  }
-
-  if (response?.trigger === 'open-route') {
-    const route = APP_ROUTES.find(item => item.path === response.target)
-    const tree = response.target === '/skill-tree' && response.subsection
-      ? skillTreeCatalog.value[response.subsection]?.title
-      : ''
-    const template = response.target === '/builder' && response.subsection
-      ? findWorkoutTemplate(response.subsection)?.name
-      : ''
-    const detail = tree || template
-
-    return `Seite „${route?.label ?? response.target}“ geöffnet${
-      detail ? ` · ${detail}` : ''
-    }`
-  }
-
-  if (response?.trigger === 'open-skilltree') {
-    return `Skilltree „${responseTargetLabel(response)}“ geöffnet`
-  }
-
-  if (response?.trigger === 'open-url') {
-    let host = response.target
-
-    try {
-      host = new URL(response.target).host || host
-    } catch {
-      // Ungültige URL fällt auf den Rohwert zurück.
-    }
-
-    return `Externer Link geöffnet: ${host}`
-  }
-
-  return ''
-}
-
-function isResponseActionable(response) {
-  if (response?.trigger === 'open-route') {
-    return Boolean(response.target)
-  }
-
-  if (response?.trigger === 'open-url') {
-    return /^https?:\/\//i.test(response.target || '')
-  }
-
-  if (response?.trigger === 'open-skilltree') {
-    // Auch bei einem gelöschten Tree bleibt der Weg zur Übersicht offen.
-    return Boolean(response.target)
-  }
-
-  if (response?.trigger === 'open-questline') {
-    const questline = questlineStore.getQuestline(response.target)
-
-    return Boolean(
-      questline?.active &&
-      questline.id !== runner.currentId
-    )
-  }
-
-  if (response?.trigger === 'track-sleep') {
-    return SLEEP_TRACK_TARGETS.some(
-      option => option.value === response.target
-    )
-  }
-
-  return true
-}
-
 let suggestionToken = 0
 
 function resetSuggestions() {
@@ -838,90 +659,33 @@ async function loadSuggestions(response) {
   resetSuggestions()
 
   const token = suggestionToken
-  const count = suggestionCount.value
+  const questlineTitle = String(runner.currentQuestline?.title || '')
 
   suggestionsLoading.value = true
 
-  try {
-    const items = response.trigger === 'suggest-skills'
-      ? await suggestionEngine.getSkillSuggestions({
-        mode: response.target,
-        treeId: response.subsection,
-        count
-      })
-      : await suggestionEngine.getWorkoutSuggestions({
-        mode: response.target,
-        count
-      })
+  const result = await runResponse(response, {questlineTitle})
 
-    if (token !== suggestionToken) {
-      return
-    }
-
-    generatedSuggestions.value = items
-
-    if (items.length === 0) {
-      suggestionNotice.value = 'Keine passenden Vorschläge gefunden.'
-    }
-  } catch (error) {
-    console.error('Questline-Vorschläge konnten nicht geladen werden', error)
-
-    if (token === suggestionToken) {
-      suggestionNotice.value = 'Vorschläge konnten nicht geladen werden.'
-    }
-  } finally {
-    if (token === suggestionToken) {
-      suggestionsLoading.value = false
-    }
+  if (token !== suggestionToken) {
+    return
   }
+
+  suggestionsLoading.value = false
+  generatedSuggestions.value = result.suggestions ?? []
+  suggestionNotice.value = result.notice || ''
 }
 
 function handleSuggestion(suggestion) {
   const questlineTitle = String(runner.currentQuestline?.title || '')
   const runId = runner.runId || ''
+  const sourceQuestlineId = runner.currentId || ''
 
   runner.markRunUsed()
-
-  if (suggestion.type === 'skill') {
-    emitStorylineEvent({
-      type: 'response',
-      questlineTitle,
-      runId,
-      responseTitle: suggestion.title,
-      actionLabel: `Skill „${suggestion.title}“ geöffnet`
-    })
-
-    skillTreeSettings.activeSkillTreeId = suggestion.treeId
-    runner.close()
-    router.push({
-      path: '/skills',
-      query: {
-        tree: suggestion.treeId,
-        skill: suggestion.skillId
-      }
-    })
-
-    return
-  }
-
-  if (suggestion.type === 'workout') {
-    emitStorylineEvent({
-      type: 'response',
-      questlineTitle,
-      runId,
-      responseTitle: suggestion.title,
-      actionLabel: `Workout „${suggestion.title}“ geöffnet`
-    })
-
-    const template = findWorkoutTemplate(suggestion.templateId)
-
-    if (template) {
-      workoutBuilder.requestTemplate(template.id)
-    }
-
-    runner.close()
-    router.push('/builder')
-  }
+  runner.close()
+  runSuggestionAction(suggestion, {
+    questlineTitle,
+    runId,
+    sourceQuestlineId
+  })
 }
 
 async function handleResponse(response) {
@@ -929,165 +693,38 @@ async function handleResponse(response) {
     return
   }
 
-  if (
-    ![
-      'next',
-      'close',
-      'track-sleep',
-      'suggest-skills',
-      'suggest-workouts'
-    ].includes(response.trigger)
-  ) {
-    runner.markRunUsed()
-  }
+  const questlineTitle = String(runner.currentQuestline?.title || '')
+  const isSuggestion = response.trigger === 'suggest-skills'
+    || response.trigger === 'suggest-workouts'
 
-  // Direktes Sleep-Tracking: Rückmeldung als Toast, weil der Narrator
-  // außerhalb der Storyline keinen Chat-Verlauf besitzt.
-  if (response.trigger === 'track-sleep') {
-    const result = trackSleep(response.target)
-
-    if (result.tracked || response.openModule) {
-      runner.markRunUsed()
-    }
-
-    emitStorylineEvent({
-      type: 'response',
-      questlineTitle: String(runner.currentQuestline?.title || ''),
-      runId: runner.runId || '',
-      responseTitle: String(response.title || ''),
-      actionLabel: result.message
-    })
-
-    Notify.create({
-      type: result.tracked ? 'positive' : 'warning',
-      message: result.message,
-      timeout: 2600
-    })
-
-    if (response.openModule) {
-      const module = resolveRlgModuleType('sleep')
-
-      moduleDialog.openModule({
-        moduleType: module.value,
-        title: module.label
-      })
-    }
-
-    // Ohne gültigen Eintrag bleibt der Narrator offen, außer das Modul
-    // wurde ohnehin geöffnet – dann ist der Dialog das Ziel.
-    if (!result.tracked && !response.openModule) {
-      return
-    }
-
-    if (response.closeNarrator !== false) {
-      runner.close()
-    }
-
-    return
-  }
-
-  // Storyline-Verlauf: gewählte Antwort + ausgeführte Aktion melden, bevor
-  // eine Route den Dialog/die Seite verlässt.
-  emitStorylineEvent({
-    type: 'response',
-    questlineTitle: String(runner.currentQuestline?.title || ''),
-    runId: runner.runId || '',
-    responseTitle: String(response.title || ''),
-    actionLabel: responseActionLabel(response)
-  })
-
-  if (
-    response.trigger === 'suggest-skills' ||
-    response.trigger === 'suggest-workouts'
-  ) {
+  if (isSuggestion) {
     await loadSuggestions(response)
 
     return
   }
 
-  if (response.trigger === 'open-rlg-module') {
-    const module = resolveRlgModuleType(response.target)
+  const result = await runResponse(response, {questlineTitle})
 
-    runner.close()
-    moduleDialog.openModule({
-      moduleType: module.value,
-      title: module.label
+  if (result.notice) {
+    Notify.create({
+      type: result.tracked === false ? 'warning' : 'positive',
+      message: result.notice,
+      timeout: 2600
     })
+  }
+
+  if (result.action === 'next') {
+    advance()
 
     return
   }
 
-  if (response.trigger === 'open-questline') {
-    const questline = questlineStore.getQuestline(response.target)
-
-    if (questline?.active) {
-      runner.close()
-      runner.startQuestline(questline.id)
-    }
-
-    return
-  }
-
-  if (response.trigger === 'open-route') {
-    if (
-      response.target === '/skill-tree' &&
-      response.subsection &&
-      skillTreeCatalog.value[response.subsection]
-    ) {
-      skillTreeSettings.activeSkillTreeId = response.subsection
-    }
-
-    if (
-      response.target === '/builder' &&
-      response.subsection
-    ) {
-      const template = findWorkoutTemplate(response.subsection)
-
-      if (template) {
-        workoutBuilder.requestTemplate(template.id)
-      }
-    }
-
-    if (response.closeNarrator !== false) {
-      runner.close()
-    }
-
-    router.push(response.target)
-
-    return
-  }
-
-  if (response.trigger === 'open-skilltree') {
-    if (skillTreeCatalog.value[response.target]) {
-      skillTreeSettings.activeSkillTreeId = response.target
-    }
-
-    if (response.closeNarrator !== false) {
-      runner.close()
-    }
-
-    router.push('/skill-tree')
-
-    return
-  }
-
-  if (response.trigger === 'open-url') {
-    window.open(response.target, '_blank', 'noopener,noreferrer')
-
-    return
-  }
-
-  if (response.trigger === 'close') {
+  if (result.action === 'close') {
     runner.close()
-
-    return
   }
-
-  advance()
 }
 
 function goToStoryline() {
-  runner.close()
   router.push('/storyline')
 }
 
@@ -1134,7 +771,14 @@ function handleTextClick(event) {
 }
 
 function onKeydown(event) {
-  if (!runner.visible || event.repeat) {
+  if (!showNarratorDialog.value || event.repeat) {
+    return
+  }
+
+  const targetDialog = event.target?.closest?.('.q-dialog')
+  const cardElement = cardRef.value?.$el ?? cardRef.value
+
+  if (targetDialog && cardElement && !targetDialog.contains(cardElement)) {
     return
   }
 

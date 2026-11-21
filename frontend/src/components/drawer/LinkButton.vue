@@ -1,5 +1,5 @@
 <template>
-  <div v-if="lang === getGlobalLanguage()">
+  <div>
     <q-item
       v-if="!subLinks || subLinks.length === 0"
       clickable
@@ -42,7 +42,6 @@
       <q-item
         v-for="subLink in subLinks"
         :key="subLink.link || subLink.title"
-        v-show="!subLink.lang || subLink.lang === getGlobalLanguage()"
         clickable
         :to="subLink.link"
         dense
@@ -65,14 +64,11 @@
 </template>
 
 <script setup>
-import { getGlobalLanguage } from '@/utils/browserUtils'
-
 defineProps({
   title: { type: String, required: true },
   caption: { type: String, default: '' },
   link: { type: String, default: '#' },
   icon: { type: String, default: '' },
-  lang: { type: String, default: '' },
   subLinks: { type: Array, default: () => [] }
 })
 </script>
