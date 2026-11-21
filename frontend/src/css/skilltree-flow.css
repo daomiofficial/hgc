@@ -328,13 +328,3 @@ body.body--dark .skill-header-node {
 .skill-tree-filter-menu__toggle {
   margin-top: 2px;
 }
-
-.skill-tree-filter-menu__hint--warn {
-  color: var(--q-warning);
-  opacity: 1;
-}
-
-.skill-tree-filter-menu__apply {
-  margin-top: 2px;
-  border-radius: 8px;
-}

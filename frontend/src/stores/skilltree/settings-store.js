@@ -34,12 +34,36 @@ import {
   normalizeOverlayButtonDesign
 } from '@/data/skilltree/buttonStyles'
 import {
+  DEFAULT_LAYOUT_STRATEGY,
+  normalizeLayoutStrategy
+} from '@/data/skilltree/layoutStrategies'
+import {
   DEFAULT_POINTS_PER_MINUTE,
   DEFAULT_POINTS_PER_REP,
   normalizeTrackingPoints
 } from '@/utils/skilltree/trackingRewards'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
+
+/**
+ * Alte Stände hatten `layoutMode` ('compact'|'strict') und ein Preset
+ * ('standard'|'focus'|'spine'). Beides läuft jetzt in der Layout-Strategie
+ * zusammen: „Strikt“ wird zur reparierten Hierarchie, ein bewusst gewähltes
+ * Fokus-/Spine-Preset bleibt erhalten, alles andere startet im Baum-Layout.
+ */
+function resolveLayoutStrategy(saved) {
+  const preset = saved?.skillLayoutPreset
+
+  if (preset === 'focus' || preset === 'spine') {
+    return preset
+  }
+
+  if (saved?.layoutMode === 'strict') {
+    return 'hierarchy'
+  }
+
+  return normalizeLayoutStrategy(preset)
+}
 
 export const useSkillTreeSettingsStore = defineStore(
   'SkillTreeSettings',
@@ -67,8 +91,6 @@ export const useSkillTreeSettingsStore = defineStore(
       connectionStyle: 'default',
       // Hover-Hervorhebung: überfahrene und geöffnete Skills voll sichtbar.
       hoverHighlight: true,
-      // Layout-Modus: 'compact' (bisher) oder 'strict' (nur Prerequisite).
-      layoutMode: 'compact',
       // Typ, mit dem neue Verbindungen angelegt werden.
       defaultEdgeType: 'related',
       layoutSpacing: 'narrow',
@@ -122,8 +144,8 @@ export const useSkillTreeSettingsStore = defineStore(
       // Leitwert je Tree für Charakterpunkte: {treeId: statId}.
       // Leerer Eintrag = Tree trägt keine Punkte bei.
       skillTreePointStats: {},
-      // Zuletzt gewähltes Layout-Preset im Filtermenü (Aktion, kein Auto-Layout).
-      skillLayoutPreset: 'standard',
+      // Zuletzt gewählte Layout-Strategie (Dialog „✨ Layout“ und Filtermenü).
+      skillLayoutPreset: DEFAULT_LAYOUT_STRATEGY,
       // Nutzerdefinierte Anzeigenamen pro Tree (Seed- und eigene Trees).
       // Getrennt von `customSkillTrees`, damit auch Seeds umbenannt werden
       // können, ohne die Seed-Daten zu verändern.
@@ -142,7 +164,6 @@ export const useSkillTreeSettingsStore = defineStore(
     const connectionArrows = ref(defaults.connectionArrows)
     const connectionStyle = ref(defaults.connectionStyle)
     const hoverHighlight = ref(defaults.hoverHighlight)
-    const layoutMode = ref(defaults.layoutMode)
     const defaultEdgeType = ref(defaults.defaultEdgeType)
     const layoutSpacing = ref(defaults.layoutSpacing)
     const activeSkillTreeId = ref(defaults.activeSkillTreeId)
@@ -249,10 +270,6 @@ export const useSkillTreeSettingsStore = defineStore(
           : defaults.connectionStyle
       hoverHighlight.value =
         saved.hoverHighlight ?? defaults.hoverHighlight
-      layoutMode.value =
-        saved.layoutMode === 'strict' || saved.layoutMode === 'compact'
-          ? saved.layoutMode
-          : defaults.layoutMode
       defaultEdgeType.value =
         ['prerequisite', 'recommended', 'possibility', 'related'].includes(saved.defaultEdgeType)
           ? saved.defaultEdgeType
@@ -344,10 +361,7 @@ export const useSkillTreeSettingsStore = defineStore(
         typeof saved.skillUnlockAnimation === 'boolean'
           ? saved.skillUnlockAnimation
           : defaults.skillUnlockAnimation
-      skillLayoutPreset.value =
-        ['standard', 'focus', 'spine'].includes(saved.skillLayoutPreset)
-          ? saved.skillLayoutPreset
-          : defaults.skillLayoutPreset
+      skillLayoutPreset.value = resolveLayoutStrategy(saved)
       skillSelectionMode.value =
         typeof saved.skillSelectionMode === 'boolean'
           ? saved.skillSelectionMode
@@ -414,7 +428,6 @@ export const useSkillTreeSettingsStore = defineStore(
           connectionArrows: connectionArrows.value,
           connectionStyle: connectionStyle.value,
           hoverHighlight: hoverHighlight.value,
-          layoutMode: layoutMode.value,
           defaultEdgeType: defaultEdgeType.value,
           layoutSpacing: layoutSpacing.value,
           activeSkillTreeId: activeSkillTreeId.value,
@@ -457,7 +470,6 @@ export const useSkillTreeSettingsStore = defineStore(
       connectionArrows.value = defaults.connectionArrows
       connectionStyle.value = defaults.connectionStyle
       hoverHighlight.value = defaults.hoverHighlight
-      layoutMode.value = defaults.layoutMode
       defaultEdgeType.value = defaults.defaultEdgeType
       layoutSpacing.value = defaults.layoutSpacing
       activeSkillTreeId.value = defaults.activeSkillTreeId
@@ -513,7 +525,6 @@ export const useSkillTreeSettingsStore = defineStore(
       connectionArrows,
       connectionStyle,
       hoverHighlight,
-      layoutMode,
       defaultEdgeType,
       layoutSpacing,
       activeSkillTreeId,

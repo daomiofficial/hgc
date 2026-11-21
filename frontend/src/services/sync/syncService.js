@@ -115,6 +115,14 @@ const SYNC_STORES = [
     omitField: null
   },
   {
+    // Zusatzseiten links/rechts: eigener Key, damit `rlg.page` (Array der
+    // Hauptseite) unverändert bleibt. Module tragen ids → Eintrags-Merge.
+    key: STORAGE_KEYS.rlgPages,
+    label: 'RLG-Zusatzseiten',
+    unit: 'Module',
+    omitField: null
+  },
+  {
     key: STORAGE_KEYS.rlgSettings,
     label: 'RLG-Einstellungen',
     unit: 'Einstellungen',
@@ -176,6 +184,16 @@ const SYNC_STORES = [
     key: STORAGE_KEYS.questlines,
     label: 'Questlines',
     unit: 'Questlines',
+    omitField: null
+  },
+  {
+    // Sleep-Tracker (RLG): flache Ereignisliste (Schlafen/Aufwachen).
+    // Jeder Eintrag trägt id + updatedAt → Eintrags-LWW im
+    // Dreier-Merge; Löschen gewinnt. Die Sessions werden beim Lesen
+    // aus den Ereignissen gebildet (nichts zusätzlich gespeichert).
+    key: STORAGE_KEYS.sleep,
+    label: 'Schlaf-Tracker',
+    unit: 'Einträge',
     omitField: null
   }
 ]
@@ -379,6 +397,17 @@ function countStoreEntries(storeKey, data) {
     return Array.isArray(data?.questlines) ? data.questlines.length : 0
   }
 
+  if (storeKey === STORAGE_KEYS.rlgPages) {
+    const left = Array.isArray(data?.left) ? data.left.length : 0
+    const right = Array.isArray(data?.right) ? data.right.length : 0
+
+    return left + right
+  }
+
+  if (storeKey === STORAGE_KEYS.sleep) {
+    return Array.isArray(data?.entries) ? data.entries.length : 0
+  }
+
   if (Array.isArray(data)) {
     return data.length
   }
@@ -425,6 +454,14 @@ function isEmptyStoreData(storeKey, data) {
 
   if (storeKey === STORAGE_KEYS.questlines) {
     return !hasData(data?.questlines)
+  }
+
+  if (storeKey === STORAGE_KEYS.sleep) {
+    return !hasData(data?.entries)
+  }
+
+  if (storeKey === STORAGE_KEYS.rlgPages) {
+    return !hasData(data?.left) && !hasData(data?.right)
   }
 
   return false

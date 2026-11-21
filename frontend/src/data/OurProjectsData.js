@@ -12,6 +12,13 @@ export const ourProjectsData = [
       'can delete local data; a full backup is available in settings.',
     content: [
       {
+        title: 'Storyline',
+        description: 'A narrative main screen that guides you through the club!',
+        link: '/storyline',
+        demo: true,
+        separatorAfter: true
+      },
+      {
         title: 'The Real Life Game (Task Manager)',
         description: 'Track your quests & To-Dos',
         link: '/rlg'
@@ -59,12 +66,6 @@ export const ourProjectsData = [
         title: 'Questlines',
         description: 'Plan session questlines that react to app triggers!',
         link: '/questlines',
-        demo: true
-      },
-      {
-        title: 'Storyline',
-        description: 'A narrative main screen that guides you through the club!',
-        link: '/storyline',
         demo: true
       },
     ]
@@ -167,6 +168,13 @@ export const ourProjectsDataDE = [
       'gibt es in den Einstellungen.',
     content: [
       {
+        title: 'Storyline',
+        description: 'Ein narrativer Hauptbildschirm, der dich durch den Club begleitet!',
+        link: '/storyline',
+        demo: true,
+        separatorAfter: true
+      },
+      {
         title: 'The Real Life Game (Task Manager)',
         description: 'Schreibe deine Aufgaben auf und tracke deine To-Dos',
         link: '/rlg'
@@ -214,12 +222,6 @@ export const ourProjectsDataDE = [
         title: 'Questlines',
         description: 'Plane Session-Questlines, die auf App-Trigger reagieren!',
         link: '/questlines',
-        demo: true
-      },
-      {
-        title: 'Storyline',
-        description: 'Ein narrativer Hauptbildschirm, der dich durch den Club begleitet!',
-        link: '/storyline',
         demo: true
       },
     ]

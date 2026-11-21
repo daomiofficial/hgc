@@ -23,6 +23,7 @@ import {defineStore} from 'pinia'
 
 import {getLocalDateKey} from '@/utils/dateUtils'
 import {isRichTextEmpty} from '@/utils/richText'
+import {emitStorylineEvent} from '@/data/storyline/storylineEvents'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 
 // Schutz gegen Doppel-Trigger: visibilitychange + focus feuern bei der
@@ -44,6 +45,10 @@ export const useStoreQuestlineRunner = defineStore(
     const currentId = ref(null)
     const stepIndex = ref(0)
     const visible = ref(false)
+    // Pro Questline-Lauf: stabile ID für den Storyline-Verlauf und Flag, ob
+    // der Nutzer eine echte Modul-/Seiten-Interaktion ausgelöst hat.
+    const runId = ref(null)
+    const runUsed = ref(false)
 
     let initialized = false
     let wasAway = false
@@ -241,6 +246,34 @@ export const useStoreQuestlineRunner = defineStore(
     }
 
     /**
+     * Bricht die laufende Questline (und die Warteschlange) ab und öffnet
+     * die angegebene Questline sofort. Für den Schnellstart-Wechsel in der
+     * Storyline gedacht.
+     */
+    function openQuestlineNow(id) {
+      const questline = questlineStore.getQuestline(id)
+
+      if (!questline || !questline.active) {
+        return false
+      }
+
+      const hasContent = (questline.blocks ?? []).some(
+        block => !isRichTextEmpty(block.text)
+      )
+
+      if (!hasContent) {
+        return false
+      }
+
+      abandonUnusedRun()
+      clearQueueTimer()
+      queue.value = []
+      openQuestline(questline)
+
+      return true
+    }
+
+    /**
      * Öffentlicher Einstieg für den Start-Button der Questlines-Seite.
      * Erwartet, dass die Questline vorher aktiviert wurde.
      */
@@ -249,13 +282,46 @@ export const useStoreQuestlineRunner = defineStore(
     }
 
     function openQuestline(questline) {
+      if (currentId.value && currentId.value !== questline.id) {
+        abandonUnusedRun()
+      }
+
       clearQueueTimer()
 
       currentId.value = questline.id
       stepIndex.value = 0
       visible.value = true
+      runId.value = crypto.randomUUID()
+      runUsed.value = false
 
       questlineStore.markQuestlineRun(questline.id)
+    }
+
+    /**
+     * Markiert den aktuellen Lauf als genutzt, sobald eine Antwort eine
+     * Seite/ein Modul öffnet (nicht bei next/close oder bloßer Vorschlags-
+     * Auswahl).
+     */
+    function markRunUsed() {
+      if (currentId.value) {
+        runUsed.value = true
+      }
+    }
+
+    /**
+     * Entfernt den Verlauf eines Laufs, wenn der Nutzer ihn nur durch-
+     * geblättert und wieder geschlossen hat.
+     */
+    function abandonUnusedRun() {
+      if (!runId.value || runUsed.value) {
+        return
+      }
+
+      emitStorylineEvent({
+        type: 'questline-abandoned',
+        runId: runId.value
+      })
+      runUsed.value = true
     }
 
     function next() {
@@ -281,9 +347,13 @@ export const useStoreQuestlineRunner = defineStore(
     }
 
     function close() {
+      abandonUnusedRun()
+
       visible.value = false
       currentId.value = null
       stepIndex.value = 0
+      runId.value = null
+      runUsed.value = false
 
       scheduleNext()
     }
@@ -346,6 +416,8 @@ export const useStoreQuestlineRunner = defineStore(
       currentId,
       stepIndex,
       visible,
+      runId,
+      runUsed,
 
       currentQuestline,
       currentBlock,
@@ -357,6 +429,8 @@ export const useStoreQuestlineRunner = defineStore(
       destroy,
 
       startQuestline,
+      openQuestlineNow,
+      markRunUsed,
       next,
       previous,
       close,

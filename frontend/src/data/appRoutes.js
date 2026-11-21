@@ -22,6 +22,7 @@ const ROUTE_LABELS = {
   '/music-library': 'Musikbibliothek',
   '/statistics': 'Statistics',
   '/skill-tree': 'Skill Tree',
+  '/skills': 'Skills',
   '/skill-tree/manage': 'Skill Trees verwalten',
   '/skill-tree/focus': 'Skill Tree Fokus',
   '/nutrition': 'Nutrition',
@@ -33,6 +34,7 @@ const ROUTE_LABELS = {
   '/introduction': 'About',
   '/credits': 'Credits',
   '/system-map': 'System Map',
+  '/algorithms': 'Algorithmen',
   '/tools-test': 'Tools-Test',
   '/changelog': 'Changelog',
   '/impressum': 'Impressum',
@@ -47,6 +49,14 @@ const ROUTE_LABELS = {
   '/knowledge/sources': 'Sources',
   '/knowledge/anatomy': 'Anatomy',
   '/challenges': 'Challenges'
+}
+
+/**
+ * Liefert das Anzeige-Label einer App-Route; unbekannte Pfade fallen auf
+ * den Pfad zurück.
+ */
+export function resolveAppRouteLabel(path) {
+  return ROUTE_LABELS[path] ?? String(path || '')
 }
 
 function joinPath(parentPath, childPath) {

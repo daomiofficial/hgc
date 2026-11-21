@@ -36,11 +36,21 @@ import {ref} from 'vue'
 
 import {
   FOOD_QUESTLINE_SEED_ID,
+  HELP_QUESTLINE_SEED_ID,
   SKILLS_QUESTLINE_SEED_ID,
+  SLEEP_QUESTLINE_SEED_ID,
   TASK_QUESTLINE_SEED_ID,
+  WAKE_QUESTLINE_SEED_ID,
   WORKOUT_QUESTLINE_SEED_ID
 } from '@/data/questlines/seedQuestlines'
+import {normalizeNarratorImageUrl} from '@/data/questlines/questlineNarratorModes'
+import {
+  DEFAULT_STORYLINE_NARRATOR_IMAGE,
+  DEFAULT_STORYLINE_NARRATOR_NAME
+} from '@/data/storyline/storylineNarrator'
 import {STORYLINE_INTENTS} from '@/data/storyline/storylineIntents'
+import {isStorylineWelcomeEntry} from '@/data/storyline/storylineGreeting'
+import {onStorylineEvent} from '@/data/storyline/storylineEvents'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 
@@ -51,25 +61,42 @@ const MAX_HISTORY = 200
 
 // Zuordnung der Demo-Schnellstart-Buttons auf ihre Seed-Questlines.
 const QUICK_BUTTON_QUESTLINES = {
+  'quick-wake': WAKE_QUESTLINE_SEED_ID,
   'quick-task': TASK_QUESTLINE_SEED_ID,
   'quick-workout': WORKOUT_QUESTLINE_SEED_ID,
   'quick-food': FOOD_QUESTLINE_SEED_ID,
-  'quick-skills': SKILLS_QUESTLINE_SEED_ID
+  'quick-skills': SKILLS_QUESTLINE_SEED_ID,
+  'quick-sleep': SLEEP_QUESTLINE_SEED_ID,
+  'quick-help': HELP_QUESTLINE_SEED_ID
 }
 
-const QUICK_BUTTON_SEED_VERSION = 3
+const QUICK_BUTTON_SEED_VERSION = 5
 
 function defaultQuestlineForIntent(intent) {
   return QUICK_BUTTON_QUESTLINES[`quick-${intent.value}`] ?? ''
 }
 
-// Demo-Seed: die bestehenden Intents werden zu Schnellstart-Buttons.
-const DEFAULT_QUICK_BUTTONS = STORYLINE_INTENTS.map(intent => ({
-  id: `quick-${intent.value}`,
-  label: intent.label,
-  icon: intent.icon,
-  questlineId: defaultQuestlineForIntent(intent)
-}))
+// Tagesfluss statt Intent-Reihenfolge: Start → Aufgaben → Bewegung →
+// Ernährung → Skills → Abschluss → Hilfe.
+const QUICK_BUTTON_INTENT_ORDER = [
+  'wake',
+  'task',
+  'workout',
+  'food',
+  'skills',
+  'sleep',
+  'help'
+]
+
+const DEFAULT_QUICK_BUTTONS = QUICK_BUTTON_INTENT_ORDER
+  .map(value => STORYLINE_INTENTS.find(intent => intent.value === value))
+  .filter(Boolean)
+  .map(intent => ({
+    id: `quick-${intent.value}`,
+    label: intent.label,
+    icon: intent.icon,
+    questlineId: defaultQuestlineForIntent(intent)
+  }))
 
 function normalizeEntry(entry) {
   const now = Date.now()
@@ -87,6 +114,8 @@ function normalizeEntry(entry) {
     // Pro Öffnung der Storyline eine neue Session; alte Einträge haben
     // eine ältere (oder gar keine) ID.
     sessionId: String(entry?.sessionId || ''),
+    // HTML-Inhalt (z. B. formatierte Hilfe) über RichTextView rendern.
+    rich: entry?.rich === true,
     kind,
     // Dev-Einträge werden im User-Modus ausgeblendet.
     visibility: entry?.visibility === 'dev' ? 'dev' : 'user',
@@ -94,6 +123,8 @@ function normalizeEntry(entry) {
     // Wiederöffnen der Storyline im Persistenz-Modus).
     sourceQuestlineId: String(entry?.sourceQuestlineId || ''),
     sourceBlockId: String(entry?.sourceBlockId || ''),
+    // Pro Questline-Lauf; erlaubt das Entfernen eines unbenutzten Laufs.
+    runId: String(entry?.runId || ''),
     options: Array.isArray(entry?.options)
       ? entry.options
         .map(option => ({
@@ -144,8 +175,13 @@ export const useStoreStoryline = defineStore(
     const viewMode = ref('user')
     // 'session' = pro Öffnen leeren, 'persist' = Verlauf behalten.
     const historyMode = ref('session')
-    // Hinweis-Box „Dein Weg durch den Club“ ein-/ausblenden.
+    // Hinweis-Box "Dein Weg durch den Club" ein-/ausblenden.
     const showHint = ref(true)
+
+    // Storyline-Narrator (Chat-Absender, Cover im Verlauf).
+    const narratorName = ref(DEFAULT_STORYLINE_NARRATOR_NAME)
+    const narratorImageUrl = ref(DEFAULT_STORYLINE_NARRATOR_IMAGE)
+    const showNarratorImage = ref(true)
 
     // endregion STATE
 
@@ -159,10 +195,21 @@ export const useStoreStoryline = defineStore(
         return
       }
 
+      let changed = false
+
       if (Array.isArray(stored.history)) {
-        history.value = stored.history
-          .map(normalizeEntry)
-          .slice(-MAX_HISTORY)
+        const entries = stored.history.map(normalizeEntry)
+        // Begrüßungen sind UI-only und gehören nie in den gespeicherten
+        // Verlauf – Altbestände werden hier einmalig entfernt.
+        const historyWithoutGreetings = entries.filter(
+          entry => !isStorylineWelcomeEntry(entry)
+        )
+
+        history.value = historyWithoutGreetings.slice(-MAX_HISTORY)
+
+        if (historyWithoutGreetings.length !== entries.length) {
+          changed = true
+        }
       }
 
       viewMode.value = stored.viewMode === 'dev' ? 'dev' : 'user'
@@ -171,7 +218,6 @@ export const useStoreStoryline = defineStore(
         : 'session'
 
       const storedSeedVersion = Number(stored.quickButtonSeedVersion) || 0
-      let changed = false
 
       // Altbestand/fehlender Wert → Hinweis standardmäßig an.
       if (typeof stored.showHint === 'boolean') {
@@ -180,6 +226,14 @@ export const useStoreStoryline = defineStore(
         showHint.value = true
         changed = true
       }
+
+      narratorName.value = typeof stored.narratorName === 'string'
+        ? stored.narratorName.trim()
+        : DEFAULT_STORYLINE_NARRATOR_NAME
+      narratorImageUrl.value = typeof stored.narratorImageUrl === 'string'
+        ? normalizeNarratorImageUrl(stored.narratorImageUrl)
+        : DEFAULT_STORYLINE_NARRATOR_IMAGE
+      showNarratorImage.value = stored.showNarratorImage !== false
 
       if (Array.isArray(stored.quickButtons)) {
         quickButtons.value = stored.quickButtons.map(normalizeQuickButton)
@@ -205,7 +259,10 @@ export const useStoreStoryline = defineStore(
         quickButtons: quickButtons.value,
         viewMode: viewMode.value,
         historyMode: historyMode.value,
-        showHint: showHint.value
+        showHint: showHint.value,
+        narratorName: narratorName.value.trim(),
+        narratorImageUrl: normalizeNarratorImageUrl(narratorImageUrl.value),
+        showNarratorImage: showNarratorImage.value
       })
     }
 
@@ -215,6 +272,9 @@ export const useStoreStoryline = defineStore(
       viewMode.value = 'user'
       historyMode.value = 'session'
       showHint.value = true
+      narratorName.value = DEFAULT_STORYLINE_NARRATOR_NAME
+      narratorImageUrl.value = DEFAULT_STORYLINE_NARRATOR_IMAGE
+      showNarratorImage.value = true
       saveStore()
     }
 
@@ -236,7 +296,9 @@ export const useStoreStoryline = defineStore(
       options = [],
       sourceQuestlineId = '',
       sourceBlockId = '',
-      sessionId = ''
+      runId = '',
+      sessionId = '',
+      rich = false
     }) {
       const entry = normalizeEntry({
         role,
@@ -248,7 +310,9 @@ export const useStoreStoryline = defineStore(
         options,
         sourceQuestlineId,
         sourceBlockId,
+        runId,
         sessionId,
+        rich,
         at: Date.now()
       })
 
@@ -278,6 +342,21 @@ export const useStoreStoryline = defineStore(
       saveStore()
     }
 
+    function setNarratorName(value) {
+      narratorName.value = String(value || '')
+      saveStore()
+    }
+
+    function setNarratorImageUrl(value) {
+      narratorImageUrl.value = String(value || '')
+      saveStore()
+    }
+
+    function setShowNarratorImage(value) {
+      showNarratorImage.value = value !== false
+      saveStore()
+    }
+
     function saveQuickButtons(buttons) {
       quickButtons.value = (Array.isArray(buttons) ? buttons : [])
         .map(normalizeQuickButton)
@@ -292,6 +371,26 @@ export const useStoreStoryline = defineStore(
 
     loadStore()
 
+    // Ein unbenutzter Questline-Lauf verschwindet aus dem Verlauf, sobald
+    // der Runner ihn schließt. Der Listener lebt am Store, damit das auch
+    // außerhalb der Storyline-Seite funktioniert.
+    onStorylineEvent(event => {
+      if (event?.type !== 'questline-abandoned' || !event.runId) {
+        return
+      }
+
+      const nextHistory = history.value.filter(
+        entry => entry.runId !== event.runId
+      )
+
+      if (nextHistory.length === history.value.length) {
+        return
+      }
+
+      history.value = nextHistory
+      saveStore()
+    })
+
     // endregion INITIALIZATION
 
 
@@ -303,6 +402,9 @@ export const useStoreStoryline = defineStore(
       viewMode,
       historyMode,
       showHint,
+      narratorName,
+      narratorImageUrl,
+      showNarratorImage,
 
       loadStore,
       saveStore,
@@ -312,7 +414,10 @@ export const useStoreStoryline = defineStore(
       saveQuickButtons,
       setViewMode,
       setHistoryMode,
-      setShowHint
+      setShowHint,
+      setNarratorName,
+      setNarratorImageUrl,
+      setShowNarratorImage
     }
 
     // endregion PUBLIC API

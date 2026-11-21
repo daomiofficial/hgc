@@ -59,9 +59,7 @@ const rlgSettingsStore = useRLGSettingsStore()
 const windowWidth = ref(window.innerWidth)
 
 const modelData = computed(() => {
-  return rlgPagesStore.moduleLayout
-  .find(entry => entry.id === props.id)
-    ?.data?.[0] ?? {}
+  return rlgPagesStore.findModule(props.id)?.data?.[0] ?? {}
 })
 
 // endregion

@@ -105,10 +105,10 @@ const uploadedImage = ref()
  * Load the data for the module once initially
  */
 onMounted(() => {
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      modelData.value = entry.data[0]
-    }
+  const entry = rlgPagesStore.findModule(props.id)
+
+  if (entry?.data?.[0]) {
+    modelData.value = entry.data[0]
   }
   console.log(modelData.value)
 

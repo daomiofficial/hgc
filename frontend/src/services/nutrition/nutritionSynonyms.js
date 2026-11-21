@@ -21,6 +21,13 @@
  * Die Originaleingabe wird immer zusätzlich gesucht. Synonyme sind
  * Ergänzungen, kein Ersatz – so funktioniert die Suche auch dann noch,
  * wenn ein Begriff direkt in BLS vorkommt.
+ *
+ * Mehrwort-Eingaben:
+ * `NUTRITION_PHRASE_SYNONYMS` bildet zusammenhängende Wortfolgen ab
+ * ("oat milk", "hafer milch"). Der Schlüssel ist die normalisierte
+ * Eingabe, der Wert die Katalogschreibweise. Nötig, weil pflanzliche
+ * "Milch" im BLS als "Drink" geführt wird und die Einzelwörter sonst
+ * getrennt gesucht würden.
  * -------------------------------------------------------------------------
  */
 
@@ -190,6 +197,27 @@ export const NUTRITION_SYNONYMS = Object.freeze({
   obers: ['sahne'],
   germ: ['backhefe'],
 
+  // --- Milchalternativen / Drinks --------------------------------------
+  // Das BLS führt pflanzliche "Milch" als Drink (Haferdrink, Sojadrink,
+  // Mandeldrink, Reisdrink). Umgangssprachlich heißt es aber Milch.
+  hafermilch: ['haferdrink', 'hafer drink'],
+  sojamilch: ['sojadrink', 'soja drink'],
+  soyamilch: ['sojadrink', 'soja drink'],
+  mandelmilch: ['mandeldrink', 'mandel drink'],
+  nussmilch: ['mandeldrink', 'mandel drink'],
+  reismilch: ['reisdrink', 'reis drink'],
+  pflanzenmilch: ['drink'],
+  pflanzendrink: ['drink'],
+  milchalternative: ['drink'],
+  milchalternativen: ['drink'],
+  milchersatz: ['drink'],
+  milchersatzprodukt: ['drink'],
+  haferdrinks: ['haferdrink'],
+  sojadrinks: ['sojadrink'],
+  soyadrinks: ['sojadrink'],
+  mandeldrinks: ['mandeldrink'],
+  reisdrinks: ['reisdrink'],
+
   // --- Fisch / Meeresfrüchte -------------------------------------------
   garnelen: ['garnele'],
   shrimps: ['garnele'],
@@ -255,6 +283,14 @@ export const NUTRITION_SYNONYMS = Object.freeze({
   // zusätzlich den deutschen BLS-Begriff, damit Grundlebensmittel vor
   // englischen Rezeptnamen landen.
   milk: ['milch'],
+  oatmilk: ['haferdrink', 'hafer drink'],
+  soymilk: ['sojadrink', 'soja drink'],
+  sojamilk: ['sojadrink', 'soja drink'],
+  almondmilk: ['mandeldrink', 'mandel drink'],
+  ricemilk: ['reisdrink', 'reis drink'],
+  plantmilk: ['drink'],
+  plantdrink: ['drink'],
+  milkalternative: ['drink'],
   egg: ['ei', 'huehnerei'],
   eggs: ['ei', 'huehnerei'],
   turkey: ['pute'],
@@ -401,4 +437,48 @@ export const NUTRITION_SYNONYMS = Object.freeze({
   zitrusfruechten: ['zitrusfruechte'],
   meeresfruechten: ['meeresfruechte'],
   schwarten: ['schwarte']
+})
+
+/**
+ * Mehrwort-Synonyme: normalisierte Wortfolge → Katalogschreibweise.
+ *
+ * Beispiel: "oat milk" und "hafer milch" → "haferdrink" (BLS führt die
+ * pflanzliche Milch als Drink). Die Einzelwort-Synonyme in
+ * NUTRITION_SYNONYMS greifen hier nicht, weil die Suche sonst "hafer"
+ * und "milch" getrennt UND-verknüpft.
+ *
+ * Schlüssel und Werte sind wie in der Einzelwortliste bereits
+ * normalisiert (klein, Umlaute aufgelöst).
+ */
+export const NUTRITION_PHRASE_SYNONYMS = Object.freeze({
+  'hafer milch': ['haferdrink', 'hafer drink'],
+  'soja milch': ['sojadrink', 'soja drink'],
+  'soya milch': ['sojadrink', 'soja drink'],
+  'mandel milch': ['mandeldrink', 'mandel drink'],
+  'nuss milch': ['mandeldrink', 'mandel drink'],
+  'reis milch': ['reisdrink', 'reis drink'],
+  'hafer drinks': ['haferdrink'],
+  'soja drinks': ['sojadrink'],
+  'mandel drinks': ['mandeldrink'],
+  'reis drinks': ['reisdrink'],
+
+  'oat milk': ['haferdrink', 'hafer drink'],
+  'soy milk': ['sojadrink', 'soja drink'],
+  'soya milk': ['sojadrink', 'soja drink'],
+  'almond milk': ['mandeldrink', 'mandel drink'],
+  'rice milk': ['reisdrink', 'reis drink'],
+  'oat drinks': ['haferdrink'],
+  'soy drinks': ['sojadrink'],
+  'almond drinks': ['mandeldrink'],
+  'rice drinks': ['reisdrink'],
+
+  'plant milk': ['drink'],
+  'plant drink': ['drink'],
+  'plant based milk': ['drink'],
+  'plant based drink': ['drink'],
+  'milk alternative': ['drink'],
+  'pflanzen milch': ['drink'],
+  'pflanzen drink': ['drink'],
+  'milch alternative': ['drink'],
+  'milch ersatz': ['drink']
 })

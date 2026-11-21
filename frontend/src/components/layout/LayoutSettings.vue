@@ -100,10 +100,25 @@
         <!-- ---------------------------------- -->
         <q-expansion-item
           group="header-settings"
-          icon="mdi-tune"
-          label="Design"
-          caption="Darstellung und Farben"
         >
+          <template #header>
+            <q-item-section avatar>
+              <q-icon name="mdi-tune"/>
+            </q-item-section>
+
+            <q-item-section>
+              <q-item-label>Design</q-item-label>
+              <q-item-label caption>Darstellung und Farben</q-item-label>
+            </q-item-section>
+
+            <q-item-section side>
+              <LanguageMenuButton
+                class="q-mr-xs"
+                @click.stop
+              />
+            </q-item-section>
+          </template>
+
           <q-separator inset/>
 
           <q-list dense>
@@ -1511,6 +1526,7 @@ import { useStoreWorkouts } from '@/stores/workout/storeWorkouts'
 import { useStoreNutrition } from '@/stores/nutrition/storeNutrition'
 import { useStoreStatisticsGoals } from '@/stores/storeStatisticsGoals'
 import { useStoreQuestStatistics } from '@/stores/RLG/storeQuestStatistics'
+import { useStoreSleep } from '@/stores/RLG/storeSleep'
 import { useSkillTreeSettingsStore } from '@/stores/skilltree/settings-store'
 import { useSkillTreeStore } from '@/stores/skilltree/skilltree-store'
 import { useStoreSources } from '@/stores/sources/storeSources'
@@ -1550,6 +1566,7 @@ import {withSyncLock} from '@/services/sync/syncLock'
 import {syncActivity} from '@/services/sync/syncActivity'
 
 import ColorInputField from "@/components/general/ColorInputField.vue";
+import LanguageMenuButton from '@/components/general/LanguageMenuButton.vue'
 import UnreadCountBadge from '@/components/general/UnreadCountBadge.vue'
 import ButtonInfoDialog from '@/components/button/ButtonInfoDialog.vue'
 import FriendsDialog from '@/components/challenges/FriendsDialog.vue'
@@ -1593,6 +1610,7 @@ const workoutStatisticsStore = useStoreWorkoutStatistics()
 const nutritionStore = useStoreNutrition()
 const statisticsGoalsStore = useStoreStatisticsGoals()
 const questStatisticsStore = useStoreQuestStatistics()
+const sleepStore = useStoreSleep()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
 const sourcesStore = useStoreSources()
@@ -3091,7 +3109,9 @@ async function reloadRevisedStores(keys) {
     [STORAGE_KEYS.workouts]: () => workoutsStore.loadStore(),
     [STORAGE_KEYS.workoutStatistics]: () => workoutStatisticsStore.loadStore(),
     [STORAGE_KEYS.questStatistics]: () => questStatisticsStore.loadStore(),
+    [STORAGE_KEYS.sleep]: () => sleepStore.loadStore(),
     [STORAGE_KEYS.rlgPage]: () => rlgPagesStore.loadStore(),
+    [STORAGE_KEYS.rlgPages]: () => rlgPagesStore.loadStore(),
     [STORAGE_KEYS.rlgSettings]: () => rlgSettingsStore.loadStore(),
     [STORAGE_KEYS.nutrition]: () => nutritionStore.loadStore(),
     [STORAGE_KEYS.statisticsGoals]: () => statisticsGoalsStore.loadStore(),

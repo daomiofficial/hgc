@@ -1388,7 +1388,7 @@
 
 <script setup>
 // region IMPORTS
-import {computed, nextTick, onBeforeUnmount, onMounted, ref} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {Notify, useQuasar} from "quasar";
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -2359,6 +2359,17 @@ onMounted(async () => {
     storeWorkoutBuilder.ensureSession()
   }, 60_000)
 
+  // Von einer Questline angeforderte Template-Auswahl (Subsection).
+  const pendingTemplateId = storeWorkoutBuilder.consumePendingTemplate()
+
+  if (pendingTemplateId) {
+    const requestedWorkout = storeWorkouts.getWorkout(pendingTemplateId)
+
+    if (requestedWorkout) {
+      selectWorkout(requestedWorkout)
+    }
+  }
+
   // Bestehenden Builder wiederherstellen – auch ohne Template (z. B.
   // eine per Skilltree eingefügte Playlist). Sonst würde der Auto-Load
   // des ersten Templates die ungespeicherte Playlist überschreiben.
@@ -2400,6 +2411,25 @@ onBeforeUnmount(() => {
   listScrollbarObservers.forEach(observer => observer.disconnect())
   listScrollbarObservers.length = 0
 })
+
+// Während die Seite bereits offen ist: Questline-Antwort fordert ein
+// Template an, ohne dass ein Remount stattfindet.
+watch(
+  () => storeWorkoutBuilder.pendingTemplateId,
+  id => {
+    if (!id) {
+      return
+    }
+
+    const workout = storeWorkouts.getWorkout(id)
+
+    storeWorkoutBuilder.consumePendingTemplate()
+
+    if (workout) {
+      selectWorkout(workout)
+    }
+  }
+)
 
 /**
  * Nach Mitternacht (App wieder sichtbar) eine neue Session starten.

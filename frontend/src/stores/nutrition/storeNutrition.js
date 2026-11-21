@@ -20,6 +20,7 @@
  *     schema: 4,
  *     target: { calories, carbs, protein, fat },
  *     pins: { 'bls:C352000': 1730000000000 },
+ *     recent: { 'bls:C352000': 1730000000000, 'recipe:<uuid>': 1730000000000 },
  *     recipes: { '<recipeId>': { id, title, ingredients: [{ foodId, grams }], ... } },
  *     customFoods: { 'custom:<uuid>': { id, nameDe, nameEn, n, ... } },
  *     days: {
@@ -47,6 +48,12 @@
  * `ingredients` + `recipeGrams` bleiben die Originalmenge, `grams` ist die
  * gewählte Gesamtmenge. Änderungen am Rezept verändern vergangene Tage
  * dadurch nicht; ein gelöschtes Rezept bleibt im Tagebuch lesbar.
+ *
+ * `recent` ist eine Objekt-Map (Such-ID -> Zeitstempel) der zuletzt
+ * eingetragenen Lebensmittel/Rezepte. Such-IDs sind `bls:…`, `custom:…`
+ * oder `recipe:…`; so kann die kombinierte Suche direkt nachschlagen.
+ * Aufgezeichnet wird nur beim Hinzufügen zu einem Tag. Wie `pins` ist die
+ * Map Nutzerdaten und läuft über Sync + Fullbackup (Merge pro Schlüssel).
  *
  * `grams` ist immer die ESSBARE Menge (die Zahl, mit der gerechnet wird).
  * `weighedGrams`/`edibleShare` sind optionale Herkunftsangaben, wenn mit
@@ -76,9 +83,11 @@ import {
 } from '@/services/nutrition/nutritionCatalogService'
 import {searchFoods as searchNutritionFoods} from '@/services/nutrition/nutritionSearch'
 import {
+  normalizeRecipeEntryIngredients,
   normalizeRecipeIngredients,
   normalizeRecipeTitle,
   recipeEntryScale,
+  recipeSearchId,
   recipeTotalGrams
 } from '@/services/nutrition/nutritionRecipeModel'
 import {
@@ -134,6 +143,11 @@ export const useStoreNutrition = defineStore(
     // über die Merge-Basis).
     const pins = ref({})
 
+    // Zuletzt eingetragene Lebensmittel/Rezepte: Such-ID -> Zeitstempel.
+    // Schlüssel sind `bls:…`, `custom:…` oder `recipe:…` (siehe
+    // nutritionRecipeModel), damit die Suche direkt nachschlagen kann.
+    const recent = ref({})
+
     // Eigene Rezepte: recipeId -> Rezept. Objekt-Map aus demselben Grund
     // wie pins; die Reihenfolge wird in der UI über den Titel bestimmt.
     const recipes = ref({})
@@ -182,7 +196,8 @@ export const useStoreNutrition = defineStore(
      * Logik (Normalisierung, Synonyme, Komposita, Ranking, Zustand) liegt
      * in nutritionSearch – hier werden nur Quellen und Pins kombiniert.
      *
-     * Eine leere Suche liefert die angepinnten Lebensmittel.
+     * Eine leere Suche liefert die angepinnten Lebensmittel. Bei aktiver
+     * Suche stehen Pins und zuletzt verwendete Treffer oben.
      *
      * @param {string} query
      * @param {{includeBuckets?: string[], excludeBuckets?: string[]}} [options]
@@ -194,18 +209,20 @@ export const useStoreNutrition = defineStore(
       const index = await nutritionCatalogService.loadIndex()
       const foodResults = searchNutritionFoods(index.foods, query, {
         pins: pins.value,
+        recent: recent.value,
         includeBuckets,
         excludeBuckets: options.excludeBuckets ?? []
       })
 
-      return [...customResults, ...foodResults]
+      return orderSearchResults([...customResults, ...foodResults], query)
     }
 
     /**
-     * Kombinierte Suche für das Haupt-Suchfeld: eigene Rezepte zuerst,
-     * danach eigene Lebensmittel, danach BLS. Bei aktiven Zustandsfiltern
-     * werden Rezepte und eigene Foods ausgeblendet, weil sie keinen
-     * BLS-Zustand haben. `onlyRecipes` liefert ausschließlich Rezepte.
+     * Kombinierte Suche für das Haupt-Suchfeld: bei aktiver Suche Pins
+     * zuerst, dann zuletzt eingetragene Treffer, dann eigene Rezepte,
+     * eigene Lebensmittel und BLS. Bei aktiven Zustandsfiltern werden
+     * Rezepte und eigene Foods ausgeblendet, weil sie keinen BLS-Zustand
+     * haben. `onlyRecipes` liefert ausschließlich Rezepte.
      *
      * @param {string} query
      * @param {{includeBuckets?: string[], excludeBuckets?: string[],
@@ -216,10 +233,10 @@ export const useStoreNutrition = defineStore(
       const recipeResults = searchRecipes(
         Object.values(recipes.value),
         query
-      ).map(toRecipeSearchResult)
+      ).map(recipe => markRecent(toRecipeSearchResult(recipe)))
 
       if (options.onlyRecipes) {
-        return recipeResults
+        return orderSearchResults(recipeResults, query)
       }
 
       const includeBuckets = options.includeBuckets ?? []
@@ -227,13 +244,17 @@ export const useStoreNutrition = defineStore(
       const index = await nutritionCatalogService.loadIndex()
       const foodResults = searchNutritionFoods(index.foods, query, {
         pins: pins.value,
+        recent: recent.value,
         includeBuckets,
         excludeBuckets: options.excludeBuckets ?? []
       })
 
       return includeBuckets.length === 0
-        ? [...recipeResults, ...customResults, ...foodResults]
-        : foodResults
+        ? orderSearchResults(
+            [...recipeResults, ...customResults, ...foodResults],
+            query
+          )
+        : orderSearchResults(foodResults, query)
     }
 
     /**
@@ -254,7 +275,8 @@ export const useStoreNutrition = defineStore(
         .filter(food => !food.archived)
 
       return searchNutritionFoods(activeFoods, query, {
-        pins: pins.value
+        pins: pins.value,
+        recent: recent.value
       }).map(food => ({
         ...food,
         type: 'custom'
@@ -440,6 +462,7 @@ export const useStoreNutrition = defineStore(
 
       touch(entry)
       days.value[dateKey].push(entry)
+      recordRecent(recipeSearchId(recipe.id))
       saveStore()
 
       return entry
@@ -566,6 +589,21 @@ export const useStoreNutrition = defineStore(
       entry.updatedBy = storageService.getDeviceId()
     }
 
+    /**
+     * Merkt sich ein zuletzt eingetragenes Lebensmittel/Rezept. Die
+     * Such-ID ist der Schlüssel, den auch die Trefferliste verwendet
+     * (`bls:…`, `custom:…`, `recipe:…`).
+     *
+     * @param {string} id
+     */
+    function recordRecent(id) {
+      if (typeof id !== 'string' || id.length === 0) {
+        return
+      }
+
+      recent.value[id] = Date.now()
+    }
+
     // endregion CHANGE TRACKING
 
 
@@ -620,6 +658,7 @@ export const useStoreNutrition = defineStore(
       touch(entry)
 
       days.value[dateKey].push(entry)
+      recordRecent(id)
 
       saveStore()
 
@@ -656,10 +695,54 @@ export const useStoreNutrition = defineStore(
     }
 
     /**
+     * Ersetzt die Zutaten eines Rezept-Eintrags (Snapshot) und rechnet
+     * die Gesamtmenge neu.
+     *
+     * Die übergebenen Gramm sind die ANGEZEIGTEN Mengen. Der Eintrag wird
+     * dabei auf 1:1 gesetzt (`recipeGrams` = `grams` = Summe), damit die
+     * bearbeiteten Werte stabil bleiben und die Nährwerte zur neuen
+     * Summe passen. `recipeId`/Titel bleiben unangetastet.
+     *
+     * Eine leere Liste entfernt den Eintrag (ein Rezept ohne Zutaten hat
+     * keine Nährwerte).
+     *
+     * @param {string} dateKey
+     * @param {number} index
+     * @param {Array<{foodId: string, grams: number}>} ingredients
+     * @returns {Object|null} der geänderte Eintrag oder null
+     */
+    function setRecipeEntryIngredients(dateKey, index, ingredients) {
+      const entry = days.value[dateKey]?.[index]
+
+      if (!entry || entry.type !== 'recipe') {
+        return null
+      }
+
+      const normalized = normalizeRecipeEntryIngredients(ingredients)
+
+      if (normalized.length === 0) {
+        days.value[dateKey].splice(index, 1)
+        saveStore()
+
+        return null
+      }
+
+      const total = recipeTotalGrams({ingredients: normalized})
+
+      entry.ingredients = normalized
+      entry.recipeGrams = total
+      entry.grams = total
+
+      touch(entry)
+      saveStore()
+
+      return entry
+    }
+
+    /**
      * Entfernt einen Eintrag aus dem Tag.
      */
-    function removeEntry(dateKey, index) {
-      const entries = days.value[dateKey]
+    function removeEntry(dateKey, index) {      const entries = days.value[dateKey]
 
       if (!entries?.[index]) {
         return
@@ -907,6 +990,7 @@ export const useStoreNutrition = defineStore(
       pins.value = migrated.pins
       recipes.value = migrated.recipes
       customFoods.value = migrated.customFoods
+      recent.value = migrated.recent
     }
 
     function buildSnapshot() {
@@ -914,6 +998,7 @@ export const useStoreNutrition = defineStore(
         schema: SCHEMA_VERSION,
         target: normalizeTarget(target.value),
         pins: {...pins.value},
+        recent: {...recent.value},
         recipes: {...recipes.value},
         customFoods: {...customFoods.value},
         days: days.value
@@ -936,6 +1021,67 @@ export const useStoreNutrition = defineStore(
           toPositiveNumber(source[key], DEFAULT_TARGET[key])
         ])
       )
+    }
+
+    /**
+     * Ergänzt ein Suchergebnis um die "zuletzt verwendet"-Markierung.
+     * Wird für Rezepte gebraucht; BLS/eigene Foods liefern die Felder
+     * bereits aus nutritionSearch.
+     *
+     * @param {Object} result
+     * @returns {Object}
+     */
+    function markRecent(result) {
+      const recentAt = Number(recent.value[result?.id]) || 0
+
+      return {
+        ...result,
+        pinned: false,
+        pinnedAt: 0,
+        recent: recentAt > 0,
+        recentAt
+      }
+    }
+
+    /**
+     * Sortiert die kombinierte Trefferliste bei aktiver Suche:
+     * Pins zuerst, dann zuletzt verwendete (neueste zuerst), dann die
+     * bisherige Reihenfolge (Rezepte → eigene Foods → BLS).
+     *
+     * Eine leere Suche bleibt bewusst unverändert (Pins/Rezepte), damit
+     * der gewohnte Startzustand erhalten bleibt.
+     *
+     * @param {Array<Object>} results
+     * @param {string} query
+     * @returns {Array<Object>}
+     */
+    function orderSearchResults(results, query) {
+      if (String(query ?? '').trim() === '') {
+        return results
+      }
+
+      const pinned = []
+      const recentHits = []
+      const rest = []
+
+      for (const result of results) {
+        if (result?.pinned) {
+          pinned.push(result)
+        } else if (result?.recent) {
+          recentHits.push(result)
+        } else {
+          rest.push(result)
+        }
+      }
+
+      pinned.sort((a, b) => (
+        (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0) ||
+        (a.nameDe ?? '').localeCompare(b.nameDe ?? '', 'de')
+      ))
+
+      recentHits.sort((a, b) => (b.recentAt ?? 0) - (a.recentAt ?? 0))
+
+      return [...pinned, ...recentHits, ...rest]
     }
 
     /**
@@ -1013,6 +1159,7 @@ export const useStoreNutrition = defineStore(
       getEntries,
       addEntry,
       updateEntry,
+      setRecipeEntryIngredients,
       removeEntry,
       setTarget,
       resetDay,

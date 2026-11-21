@@ -411,7 +411,7 @@
         </q-btn>
       </div>
 
-      <!-- HERVORHEBUNG & LAYOUT -->
+      <!-- HERVORHEBUNG -->
       <q-btn
         class="skill-tree-toolbar__icon-btn"
         :class="{'skill-tree-toolbar__icon-btn--active': isHighlightActive}"
@@ -419,14 +419,14 @@
         dense
         flat
         :aria-label="isHighlightActive
-          ? 'Hervorhebung aktiv – Filter und Layout öffnen'
-          : 'Hervorhebung und Layout'"
+          ? 'Hervorhebung aktiv – Filter öffnen'
+          : 'Hervorhebung'"
         :aria-pressed="isHighlightActive"
       >
         <q-tooltip>
           {{ isHighlightActive
-            ? 'Hervorhebung aktiv – Filter & Layout'
-            : 'Hervorhebung & Layout' }}
+            ? 'Hervorhebung aktiv – Filter'
+            : 'Hervorhebung' }}
         </q-tooltip>
 
         <q-menu
@@ -488,53 +488,6 @@
               Neu verfügbare Skills nach dem Aktivieren nacheinander
               zeigen (max. 10).
             </div>
-
-            <q-separator class="q-my-sm"/>
-
-            <div class="skill-tree-filter-menu__section-title">
-              Layout
-            </div>
-
-            <q-select
-              v-model="skillTreeSettingsStore.skillLayoutPreset"
-              :options="layoutPresetOptions"
-              emit-value
-              map-options
-              dense
-              outlined
-              label="Preset"
-              class="skill-tree-filter-menu__select"
-            />
-
-            <div
-              v-if="layoutPresetNeedsFocus && !layoutPresetTargetLabel"
-              class="skill-tree-filter-menu__hint skill-tree-filter-menu__hint--warn"
-            >
-              Zuerst einen Skill im Canvas auswählen.
-            </div>
-            <div
-              v-else-if="layoutPresetNeedsFocus"
-              class="skill-tree-filter-menu__hint"
-            >
-              Fokus: {{ layoutPresetTargetLabel }}
-            </div>
-            <div
-              v-else-if="skillTreeSettingsStore.skillLayoutPreset === 'spine'"
-              class="skill-tree-filter-menu__hint"
-            >
-              Zentriert die längste Prerequisite-Kette; Zweige bleiben links/rechts.
-            </div>
-
-            <q-btn
-              class="skill-tree-filter-menu__apply"
-              color="primary"
-              unelevated
-              no-caps
-              label="Layout anwenden"
-              :disable="!canApplyLayoutPreset"
-              @click="applyLayoutPreset"
-              v-close-popup
-            />
           </div>
         </q-menu>
       </q-btn>
@@ -2152,46 +2105,12 @@
           <!-- VIEW MODE -->
           <template v-if="!detailEditMode">
 
-          <!-- DESCRIPTION -->
-          <div
-            v-if="hasRichTextContent(selectedNode.data.description)"
-            class="skill-detail-panel__description-block"
-          >
-            <div class="skill-detail-panel__note-head">
-              <span class="skill-detail-panel__note-label">
-                Beschreibung
-              </span>
-            </div>
-
-            <RichTextView
-              class="skill-detail-panel__description"
-              :model-value="selectedNode.data.description || ''"
-              collapsible
-            />
-          </div>
-
-          <!-- PERSÖNLICHE NOTIZ -->
-          <div
-            v-if="hasRichTextContent(selectedNode.data.personalNote)"
-            class="skill-detail-panel__personal-note"
-          >
-            <div class="skill-detail-panel__note-head">
-              <span class="skill-detail-panel__note-label">
-                Persönliche Notiz
-              </span>
-
-              <span class="skill-detail-panel__note-badge">
-                {{ selectedNode.data.personalNoteOrigin === 'imported'
-                  ? 'Kommentar des Erstellers'
-                  : 'Privat' }}
-              </span>
-            </div>
-
-            <RichTextView
-              :model-value="selectedNode.data.personalNote"
-              collapsible
-            />
-          </div>
+          <!-- BESCHREIBUNG + PERSÖNLICHE NOTIZ (geteilte Komponente) -->
+          <SkillDetailText
+            v-if="selectedSkillHasText"
+            class="skill-detail-panel__description-area"
+            :skill="selectedNode.data"
+          />
 
           <!-- MASTERY -->
           <div class="skill-detail-panel__field">
@@ -3936,15 +3855,15 @@
         </div>
 
         <q-select
-          v-model="pendingLayoutMode"
-          :options="layoutModeOptions"
+          v-model="pendingLayoutStrategy"
+          :options="layoutStrategyOptions"
           option-label="label"
           option-value="value"
           emit-value
           map-options
           dense
           outlined
-          label="Layout-Modus"
+          label="Strategie"
           class="q-mt-md"
         >
           <template #option="scope">
@@ -3960,10 +3879,21 @@
         </q-select>
 
         <div class="text-caption q-mt-sm" style="opacity: 0.65">
-          {{ pendingLayoutMode === 'strict'
-            ? 'Nur Voraussetzungen bilden die Hierarchie. Empfohlen, Möglichkeit und Verwandt werden nur gezeichnet.'
-            : 'Kompakt: alle Verbindungstypen beeinflussen die Anordnung.' }}
+          {{ layoutStrategyCaption(pendingLayoutStrategy) }}
         </div>
+
+        <template v-if="pendingLayoutNeedsFocus">
+          <div
+            v-if="layoutFocusTargetLabel"
+            class="text-caption q-mt-sm"
+            style="opacity: 0.65"
+          >
+            Fokus: {{ layoutFocusTargetLabel }}
+          </div>
+          <div v-else class="text-caption text-warning q-mt-sm">
+            Zuerst einen Skill im Canvas auswählen.
+          </div>
+        </template>
       </div>
     </ConfirmDialog>
 
@@ -4120,7 +4050,7 @@
 // region IMPORTS
 import {computed, h, markRaw, nextTick, onMounted, onUnmounted, provide, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {useRouter} from 'vue-router'
+import {useRoute, useRouter} from 'vue-router'
 import {VueFlow, MarkerType, useVueFlow} from '@vue-flow/core'
 // ControlButton wird für die eigenen ±-Buttons gebraucht: Sie übernehmen
 // Optik/Position des Pakets, zoomen aber in ×2-Schritten statt ×1,2.
@@ -4129,6 +4059,7 @@ import dagre from '@dagrejs/dagre'
 
 import SkillNode from '@/components/skilltree/SkillNode.vue'
 import SkillList from '@/components/skilltree/SkillList.vue'
+import SkillDetailText from '@/components/skilltree/SkillDetailText.vue'
 import {useSkillTrackingFeedback} from '@/composables/useSkillTrackingFeedback'
 import {trackSkillProgress} from '@/services/tracking/trackSkillProgress'
 import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
@@ -4153,6 +4084,12 @@ import '@/css/skilltree-node-designs.css'
 import {buildSkillTreeCatalog, seedSkillTrees, skillTreeDesigns} from '@/data/skilltree/catalog'
 import {NODE_BADGE_PLACEMENTS, NODE_PROGRESS_MODES} from '@/data/skilltree/progressStyles'
 import {OVERLAY_BUTTON_DESIGNS} from '@/data/skilltree/buttonStyles'
+import {
+  LAYOUT_STRATEGIES,
+  layoutStrategyCaption,
+  layoutStrategyNeedsFocus,
+  normalizeLayoutStrategy
+} from '@/data/skilltree/layoutStrategies'
 
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
@@ -4176,7 +4113,7 @@ import {extractYouTubeId} from '@/utils/youtube'
 import {getVideoKey} from '@/utils/videoIdentity'
 import {readImageFileAsDataUrl} from '@/utils/imageUtils'
 import {getLocalDateKey} from '@/utils/dateUtils'
-import {sanitizeRichText} from '@/utils/richText'
+import {isRichTextEmpty} from '@/utils/richText'
 import {
   createDefaultSkillProgress,
   getLevelLabels,
@@ -4209,7 +4146,6 @@ import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
 import ToolSwitcherSelect from '@/components/layout/ToolSwitcherSelect.vue'
 import EmojiPickerButton from '@/components/general/EmojiPickerButton.vue'
 import RichTextInput from '@/components/general/RichTextInput.vue'
-import RichTextView from '@/components/general/RichTextView.vue'
 import {AppFullscreen, Notify, useQuasar} from 'quasar'
 // endregion
 
@@ -4219,6 +4155,7 @@ import {AppFullscreen, Notify, useQuasar} from 'quasar'
 const $q = useQuasar()
 const {t} = useI18n()
 const router = useRouter()
+const route = useRoute()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
 const layoutHeaderStore = useLayoutHeaderStore()
@@ -4399,7 +4336,7 @@ function isCustomSkillTree(id) {
 }
 
 const showLayoutConfirm = ref(false)
-const pendingLayoutMode = ref('compact')
+const pendingLayoutStrategy = ref(skillTreeSettingsStore.skillLayoutPreset)
 const showExportDialog = ref(false)
 const shareDialogVisible = ref(false)
 const sharePayload = ref(null)
@@ -4826,12 +4763,6 @@ const highlightRangeOptions = [
   {label: '90 Tage', value: 90}
 ]
 
-const layoutPresetOptions = [
-  {label: 'Standard (Dagre)', value: 'standard'},
-  {label: 'Fokus unter Skill', value: 'focus'},
-  {label: 'Prerequisite-Mitte', value: 'spine'}
-]
-
 // Fokus-Stufen: manuelle Trainingsabsicht.
 // Gespeichert bleiben die Werte 1–3 (3 = stärkster Fokus); die Anzeige
 // läuft absteigend über die gemeinsame Registry.
@@ -5049,11 +4980,15 @@ function heatStyleVars(heat) {
   }
 }
 
-const layoutPresetNeedsFocus = computed(
-  () => skillTreeSettingsStore.skillLayoutPreset === 'focus'
+// Strategien für den Layout-Dialog: eine gemeinsame Registry.
+const layoutStrategyOptions = LAYOUT_STRATEGIES
+
+const pendingLayoutNeedsFocus = computed(
+  () => layoutStrategyNeedsFocus(pendingLayoutStrategy.value)
 )
 
-const layoutPresetTargetLabel = computed(() => {
+// Fokus-Strategie braucht einen ausgewählten Skill als Anker.
+const layoutFocusTargetLabel = computed(() => {
   const node = selectedNode.value
 
   if (!node || node.type !== 'skill') {
@@ -5061,14 +4996,6 @@ const layoutPresetTargetLabel = computed(() => {
   }
 
   return node.data?.title || ''
-})
-
-const canApplyLayoutPreset = computed(() => {
-  if (!layoutPresetNeedsFocus.value) {
-    return true
-  }
-
-  return Boolean(layoutPresetTargetLabel.value)
 })
 
 
@@ -6357,6 +6284,14 @@ const selectedNodeImage = computed(() => {
   return selectedNode.value?.data.image || ''
 })
 
+// Beschreibung/Notiz nur rendern, wenn sichtbarer Rich-Text übrig bleibt.
+const selectedSkillHasText = computed(() => {
+  const data = selectedNode.value?.data
+
+  return !isRichTextEmpty(data?.description) ||
+    !isRichTextEmpty(data?.personalNote)
+})
+
 const isUploadedSkillImage = computed(() => {
   const image = selectedNode.value?.data.image
 
@@ -7642,6 +7577,9 @@ onMounted(async () => {
     activeSkillTreeId.value = initialTreeId
 
     loadSkillTree(initialTreeId)
+
+    // Deep-Link aus der Skills-Seite: `?tree=&node=` fokussieren.
+    await focusNodeFromQuery()
   } finally {
     isHydrating.value = false
   }
@@ -7964,6 +7902,49 @@ function switchSkillTree(skillTreeId, options = {}) {
   mobileSheetHeight.value = 55
 
   isHydrating.value = false
+}
+
+/**
+ * Deep-Link (z. B. aus der Skills-Seite): `?tree=&node=` öffnet den Tree,
+ * selektiert den Node und zentriert den Canvas darüber. Danach wird die
+ * Query entfernt, damit ein Reload nicht erneut springt.
+ */
+async function focusNodeFromQuery() {
+  const treeId = String(route.query.tree ?? '')
+  const nodeId = String(route.query.node ?? '')
+
+  if (!treeId || !nodeId || !allSkillTrees.value[treeId]) {
+    return
+  }
+
+  if (hiddenSkillTreeIds.value.includes(treeId)) {
+    skillTreeSettingsStore.hiddenSkillTrees =
+      hiddenSkillTreeIds.value.filter(id => id !== treeId)
+  }
+
+  if (activeSkillTreeId.value !== treeId) {
+    switchSkillTree(treeId)
+  }
+
+  await nextTick()
+
+  const node = nodes.value.find(item => String(item.id) === nodeId)
+
+  if (node) {
+    handleNodeClick({node})
+
+    const width = node.dimensions?.width || 160
+    const height = node.dimensions?.height || 148
+    const zoom = Math.max(getViewport().zoom || 1, 0.8)
+
+    setCenter(
+      node.position.x + width / 2,
+      node.position.y + height / 2,
+      {zoom, duration: 300}
+    )
+  }
+
+  router.replace({query: {}})
 }
 
 // region SUB-TREE VERWALTUNG
@@ -10007,23 +9988,10 @@ function snapXpToStep(value) {
 // region LAYOUT
 
 function confirmLayout() {
-  showLayoutConfirm.value = false
-  skillTreeSettingsStore.layoutMode =
-    pendingLayoutMode.value === 'strict' ? 'strict' : 'compact'
-  layoutNodes()
-}
+  const strategy = normalizeLayoutStrategy(pendingLayoutStrategy.value)
 
-function openLayoutDialog() {
-  pendingLayoutMode.value = skillTreeSettingsStore.layoutMode === 'strict'
-    ? 'strict'
-    : 'compact'
-  showLayoutConfirm.value = true
-}
-
-function applyLayoutPreset() {
-  const preset = skillTreeSettingsStore.skillLayoutPreset
-
-  if (preset === 'focus' && !layoutPresetTargetLabel.value) {
+  // Fokus braucht einen Anker; der Dialog bleibt dann offen.
+  if (layoutStrategyNeedsFocus(strategy) && !layoutFocusTargetLabel.value) {
     Notify.create({
       type: 'warning',
       message: 'Für den Fokus-Layout zuerst einen Skill auswählen.',
@@ -10032,7 +10000,16 @@ function applyLayoutPreset() {
     return
   }
 
-  layoutNodes(preset)
+  showLayoutConfirm.value = false
+  skillTreeSettingsStore.skillLayoutPreset = strategy
+  layoutNodes(strategy)
+}
+
+function openLayoutDialog() {
+  pendingLayoutStrategy.value = normalizeLayoutStrategy(
+    skillTreeSettingsStore.skillLayoutPreset
+  )
+  showLayoutConfirm.value = true
 }
 
 /**
@@ -10251,12 +10228,23 @@ function centerPrerequisiteSpine(targets) {
   return true
 }
 
-function layoutNodes(preset = 'standard') {
-  const graph = new dagre.graphlib.Graph()
+const LAYOUT_EDGE_PRIORITY = {
+  prerequisite: 4,
+  recommended: 3,
+  possibility: 2,
+  related: 1
+}
 
-  graph.setDefaultEdgeLabel(() => ({}))
+function layoutEdgePriority(edge) {
+  return LAYOUT_EDGE_PRIORITY[edge.data?.type] ?? 0
+}
 
-  const spacing = skillTreeSettingsStore.layoutSpacing === 'wide'
+function nodeSizeOf(nodeId) {
+  return nodeDimensions.value[nodeId] || DEFAULT_NODE_SIZE
+}
+
+function layoutSpacingSettings() {
+  return skillTreeSettingsStore.layoutSpacing === 'wide'
     ? {
       nodesep: 140,
       ranksep: 180
@@ -10265,6 +10253,345 @@ function layoutNodes(preset = 'standard') {
       nodesep: 60,
       ranksep: 100
     }
+}
+
+/**
+ * Prüft, ob `ancestorId` oberhalb von `nodeId` im Primär-Wald liegt. Wird
+ * beim Aufbau als Zyklus-Schutz genutzt (z. B. zwei „verwandte" Skills, die
+ * sich gegenseitig als Eltern wählen würden).
+ */
+function isForestAncestor(ancestorId, nodeId, parentOf) {
+  let cursor = nodeId
+  let guard = 0
+
+  while (cursor && guard <= nodes.value.length) {
+    if (cursor === ancestorId) {
+      return true
+    }
+
+    cursor = parentOf.get(cursor)
+    guard++
+  }
+
+  return false
+}
+
+/**
+ * Primär-Eltern-Regel des Baum-Layouts:
+ * - stärkste Kante gewinnt (Prerequisite > Empfohlen > Möglichkeit > Verwandt),
+ * - bei Gleichstand die zuerst angelegte Kante,
+ * - Kanten, die einen Zyklus schließen würden, werden übersprungen.
+ * Die übrigen Kanten bleiben sichtbar, hängen den Node aber nicht um.
+ */
+function buildPrimaryForest() {
+  const nodeById = new Map(nodes.value.map(node => [node.id, node]))
+  const parentOf = new Map()
+  const parentPriority = new Map()
+
+  for (const edge of edges.value) {
+    if (!nodeById.has(edge.source) || !nodeById.has(edge.target)) {
+      continue
+    }
+
+    if (isSubtreeEndpoint(edge.source) || isSubtreeEndpoint(edge.target)) {
+      continue
+    }
+
+    const priority = layoutEdgePriority(edge)
+
+    if (!priority || priority <= (parentPriority.get(edge.target) ?? 0)) {
+      continue
+    }
+
+    // Der neue Eltern-Node darf nicht selbst Nachfahre des Kindes sein.
+    if (isForestAncestor(edge.target, edge.source, parentOf)) {
+      continue
+    }
+
+    parentOf.set(edge.target, edge.source)
+    parentPriority.set(edge.target, priority)
+  }
+
+  const xOf = id => nodeById.get(id)?.position?.x ?? 0
+  const sortIds = ids => ids.slice().sort(
+    (a, b) => xOf(a) - xOf(b) || a.localeCompare(b)
+  )
+
+  const childrenOf = new Map(nodes.value.map(node => [node.id, []]))
+  const roots = []
+
+  for (const node of nodes.value) {
+    const parentId = parentOf.get(node.id)
+
+    if (parentId) {
+      childrenOf.get(parentId).push(node.id)
+    } else {
+      roots.push(node.id)
+    }
+  }
+
+  for (const ids of childrenOf.values()) {
+    ids.sort((a, b) => xOf(a) - xOf(b) || a.localeCompare(b))
+  }
+
+  return {
+    childrenOf,
+    roots: sortIds(roots)
+  }
+}
+
+/**
+ * Abstand zwischen zwei Geschwistern: Blätter rücken mit `nodesep`
+ * zusammen, sobald ein Zweig Nachfahren hat, wächst die Lücke, damit
+ * Familien als Block erkennbar bleiben.
+ */
+function treeSiblingGap(previousId, nextId, childrenOf, spacing) {
+  const previousHasKids = (childrenOf.get(previousId) ?? []).length > 0
+  const nextHasKids = (childrenOf.get(nextId) ?? []).length > 0
+
+  return previousHasKids || nextHasKids
+    ? spacing.nodesep * 1.8
+    : spacing.nodesep
+}
+
+/**
+ * Zentriert die fertige Baum-Bounding-Box um x = 0. Die Anker-Positionen
+ * werden dadurch unabhängig von der Startposition reproduzierbar.
+ */
+function centerTreePositions(positions) {
+  if (positions.size === 0) {
+    return positions
+  }
+
+  let minX = Infinity
+  let maxX = -Infinity
+
+  for (const position of positions.values()) {
+    minX = Math.min(minX, position.x)
+    maxX = Math.max(maxX, position.x)
+  }
+
+  const offset = (minX + maxX) / 2
+  const centered = new Map()
+
+  for (const [id, position] of positions) {
+    centered.set(id, {x: position.x - offset, y: position.y})
+  }
+
+  return centered
+}
+
+/**
+ * Baum / Zweige: echte Tidy-Tree-Anordnung. Jeder Node hängt an genau
+ * einem primären Eltern-Node, die Kinder eines Nodes bilden einen
+ * zusammenhängenden Block, Eltern sitzen mittig über ihren Kindern.
+ * Geschwister behalten die Reihenfolge ihrer aktuellen X-Position – wer
+ * einen Zweig nach links zieht, sortiert ihn beim nächsten Layout nach links.
+ */
+function buildTreeTargets(spacing) {
+  const {childrenOf, roots} = buildPrimaryForest()
+  const sizes = new Map(
+    nodes.value.map(node => [node.id, nodeSizeOf(node.id)])
+  )
+
+  if (nodes.value.length === 0) {
+    return new Map()
+  }
+
+  const blockWidth = new Map()
+  const depthOf = new Map()
+
+  const measure = (nodeId, depth) => {
+    depthOf.set(nodeId, depth)
+
+    const children = childrenOf.get(nodeId) ?? []
+    const ownWidth = sizes.get(nodeId)?.width ?? DEFAULT_NODE_SIZE.width
+
+    if (children.length === 0) {
+      blockWidth.set(nodeId, ownWidth)
+      return blockWidth.get(nodeId)
+    }
+
+    let width = 0
+
+    children.forEach((childId, index) => {
+      const childWidth = measure(childId, depth + 1)
+
+      width += childWidth
+
+      if (index > 0) {
+        width += treeSiblingGap(
+          children[index - 1],
+          childId,
+          childrenOf,
+          spacing
+        )
+      }
+    })
+
+    // Ein Eltern-Node ist mindestens so breit wie er selbst, auch wenn
+    // seine Kind-Blöcke schmaler sind.
+    blockWidth.set(nodeId, Math.max(width, ownWidth))
+
+    return blockWidth.get(nodeId)
+  }
+
+  roots.forEach(rootId => measure(rootId, 0))
+
+  // Reihenhöhe je Tiefe: Header und Skills können unterschiedlich hoch sein.
+  const rowHeight = []
+
+  nodes.value.forEach(node => {
+    const depth = depthOf.get(node.id)
+
+    if (depth == null) {
+      return
+    }
+
+    const height = sizes.get(node.id)?.height ?? DEFAULT_NODE_SIZE.height
+
+    rowHeight[depth] = Math.max(rowHeight[depth] ?? 0, height)
+  })
+
+  const rowY = []
+
+  rowHeight.forEach((height, depth) => {
+    if (depth === 0) {
+      rowY[0] = 0
+      return
+    }
+
+    const previousHeight = rowHeight[depth - 1] ?? height
+
+    rowY[depth] = rowY[depth - 1] +
+      previousHeight / 2 + spacing.ranksep + height / 2
+  })
+
+  const positions = new Map()
+
+  const place = (nodeId, left, depth) => {
+    const total = blockWidth.get(nodeId)
+
+    positions.set(nodeId, {
+      x: left + total / 2,
+      y: rowY[depth] ?? 0
+    })
+
+    const children = childrenOf.get(nodeId) ?? []
+
+    if (children.length === 0) {
+      return
+    }
+
+    let childrenWidth = 0
+
+    children.forEach((childId, index) => {
+      childrenWidth += blockWidth.get(childId)
+
+      if (index > 0) {
+        childrenWidth += treeSiblingGap(
+          children[index - 1],
+          childId,
+          childrenOf,
+          spacing
+        )
+      }
+    })
+
+    let x = left + (total - childrenWidth) / 2
+
+    children.forEach((childId, index) => {
+      if (index > 0) {
+        x += treeSiblingGap(
+          children[index - 1],
+          childId,
+          childrenOf,
+          spacing
+        )
+      }
+
+      place(childId, x, depth + 1)
+      x += blockWidth.get(childId)
+    })
+  }
+
+  let rootX = 0
+
+  roots.forEach((rootId, index) => {
+    if (index > 0) {
+      // Eigene Wurzeln bekommen deutlich mehr Luft als Geschwister.
+      rootX += spacing.nodesep * 2
+    }
+
+    place(rootId, rootX, 0)
+    rootX += blockWidth.get(rootId)
+  })
+
+  return centerTreePositions(positions)
+}
+
+/**
+ * Hierarchie: alle Verbindungen als Rang-Kante, aber ohne Zyklen. Starke
+ * Typen werden zuerst aufgenommen; eine Kante, die einen Kreis schließen
+ * würde (z. B. „verwandt“ zurück zu einem Vorfahren), wird übersprungen
+ * statt umgedreht. Dadurch liegt kein Node über seinem Voraussetzungs-
+ * Elternteil – anders als beim Dagre-`acyclicer`, der Kanten umdreht.
+ */
+function buildHierarchyEdges(isLayoutEdge) {
+  const candidates = edges.value
+    .filter(edge => isLayoutEdge(edge) && layoutEdgePriority(edge) > 0)
+    .sort((a, b) => layoutEdgePriority(b) - layoutEdgePriority(a))
+
+  const adjacency = new Map(nodes.value.map(node => [node.id, []]))
+
+  const reaches = (fromId, toId) => {
+    const seen = new Set([fromId])
+    const queue = [fromId]
+
+    while (queue.length > 0) {
+      const id = queue.shift()
+
+      if (id === toId) {
+        return true
+      }
+
+      for (const next of adjacency.get(id) ?? []) {
+        if (!seen.has(next)) {
+          seen.add(next)
+          queue.push(next)
+        }
+      }
+    }
+
+    return false
+  }
+
+  const kept = []
+
+  for (const edge of candidates) {
+    // Schließt die Kante einen Kreis? Dann nur zeichnen, nicht ranken.
+    if (reaches(edge.target, edge.source)) {
+      continue
+    }
+
+    kept.push(edge)
+    adjacency.get(edge.source).push(edge.target)
+  }
+
+  return kept
+}
+
+/**
+ * Dagre-Anordnungen:
+ * - hierarchy: jede Verbindung schiebt das Ziel nach unten (Mehrfach-Eltern
+ *   erlaubt). Das ist der reparierte „Hierarchie“-Modus; Nodes ohne Kante
+ *   bleiben nicht mehr alle auf Rang 0.
+ * - compact: nur die stärkste Kante je Ziel bestimmt den Rang.
+ */
+function buildDagreTargets(mode, spacing) {
+  const graph = new dagre.graphlib.Graph()
+
+  graph.setDefaultEdgeLabel(() => ({}))
 
   graph.setGraph({
     rankdir: 'TB',
@@ -10272,7 +10599,7 @@ function layoutNodes(preset = 'standard') {
   })
 
   nodes.value.forEach(node => {
-    const size = nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
+    const size = nodeSizeOf(node.id)
 
     graph.setNode(node.id, {
       width: size.width,
@@ -10280,87 +10607,51 @@ function layoutNodes(preset = 'standard') {
     })
   })
 
-  /*
-   * Layout-Modus:
-   * - compact (Default): Priorität Prerequisite > Empfohlen > Möglichkeit > Verwandt.
-   * - strict: nur Prerequisite-Kanten bestimmen das Ranking. Ohne jede
-   *   Prerequisite fällt der Modus auf compact zurück, sonst läge alles
-   *   in einer Reihe.
-   */
-  const requestedMode = skillTreeSettingsStore.layoutMode === 'strict'
-    ? 'strict'
-    : 'compact'
-
   const isLayoutEdge = edge =>
     graph.hasNode(edge.source) &&
     graph.hasNode(edge.target) &&
     !isSubtreeEndpoint(edge.source) &&
     !isSubtreeEndpoint(edge.target)
 
-  const hasPrerequisiteEdge = edges.value.some(
-    edge => isLayoutEdge(edge) && edge.data?.type === 'prerequisite'
-  )
+  if (mode === 'hierarchy') {
+    buildHierarchyEdges(isLayoutEdge).forEach(edge => {
+      graph.setEdge(edge.source, edge.target)
+    })
+  } else {
+    const bestIncomingPriority = new Map()
 
-  const effectiveMode = requestedMode === 'strict' && !hasPrerequisiteEdge
-    ? 'compact'
-    : requestedMode
+    edges.value.forEach(edge => {
+      if (!isLayoutEdge(edge)) {
+        return
+      }
 
-  if (requestedMode === 'strict' && effectiveMode !== 'strict') {
-    Notify.create({
-      message: 'Keine Voraussetzungen gefunden – kompaktes Layout verwendet.',
-      color: 'info'
+      const priority = layoutEdgePriority(edge)
+
+      if (priority > (bestIncomingPriority.get(edge.target) ?? 0)) {
+        bestIncomingPriority.set(edge.target, priority)
+      }
+    })
+
+    edges.value.forEach(edge => {
+      if (!isLayoutEdge(edge)) {
+        return
+      }
+
+      const priority = layoutEdgePriority(edge)
+
+      // Nur die stärkste Kante je Ziel geht ins Ranking. Gleich starke
+      // Kanten bleiben beide drin (Mehrfach-Eltern bleiben sichtbar).
+      if (!priority || priority !== bestIncomingPriority.get(edge.target)) {
+        return
+      }
+
+      graph.setEdge(edge.source, edge.target)
     })
   }
 
-  const LAYOUT_EDGE_PRIORITY = effectiveMode === 'strict'
-    ? {prerequisite: 1}
-    : {
-      prerequisite: 4,
-      recommended: 3,
-      possibility: 2,
-      related: 1
-    }
-
-  const bestIncomingPriority = new Map()
-
-  edges.value.forEach(edge => {
-    if (!isLayoutEdge(edge)) {
-      return
-    }
-
-    const priority = LAYOUT_EDGE_PRIORITY[edge.data?.type] ?? 0
-
-    if (priority > (bestIncomingPriority.get(edge.target) ?? 0)) {
-      bestIncomingPriority.set(edge.target, priority)
-    }
-  })
-
-  edges.value.forEach(edge => {
-    if (!isLayoutEdge(edge)) {
-      return
-    }
-
-    const priority = LAYOUT_EDGE_PRIORITY[edge.data?.type] ?? 0
-
-    // Nur die stärkste Kante je Ziel geht ins Ranking. Gleich starke
-    // Kanten bleiben beide drin (Mehrfach-Eltern bleiben sichtbar).
-    if (!priority || priority !== bestIncomingPriority.get(edge.target)) {
-      return
-    }
-
-    graph.setEdge(edge.source, edge.target)
-  })
-
   dagre.layout(graph)
 
-  const startPositions = new Map(
-    nodes.value.map(node => [
-      node.id,
-      {...node.position}
-    ])
-  )
-
-  let targetPositions = new Map(
+  return new Map(
     nodes.value.map(node => {
       const position = graph.node(node.id)
 
@@ -10374,25 +10665,48 @@ function layoutNodes(preset = 'standard') {
       ]
     })
   )
+}
 
-  if (preset === 'focus') {
-    const focusTargets = buildFocusTargets(
-      selectedNode.value?.id,
+function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
+  const selected = normalizeLayoutStrategy(strategy)
+  const spacing = layoutSpacingSettings()
+
+  const startPositions = new Map(
+    nodes.value.map(node => [
+      node.id,
+      {...node.position}
+    ])
+  )
+
+  let targetPositions
+
+  if (selected === 'tree') {
+    targetPositions = buildTreeTargets(spacing)
+  } else {
+    targetPositions = buildDagreTargets(
+      selected === 'hierarchy' ? 'hierarchy' : 'compact',
       spacing
     )
 
-    if (focusTargets) {
-      targetPositions = focusTargets
-    }
-  } else if (preset === 'spine') {
-    const centered = centerPrerequisiteSpine(targetPositions)
+    if (selected === 'focus') {
+      const focusTargets = buildFocusTargets(
+        selectedNode.value?.id,
+        spacing
+      )
 
-    if (!centered) {
-      Notify.create({
-        type: 'info',
-        message: 'Keine Prerequisite-Kette gefunden – Standard-Layout bleibt.',
-        timeout: 2200
-      })
+      if (focusTargets) {
+        targetPositions = focusTargets
+      }
+    } else if (selected === 'spine') {
+      const centered = centerPrerequisiteSpine(targetPositions)
+
+      if (!centered) {
+        Notify.create({
+          type: 'info',
+          message: 'Keine Prerequisite-Kette gefunden – Standard-Layout bleibt.',
+          timeout: 2200
+        })
+      }
     }
   }
 
@@ -11226,26 +11540,6 @@ function formatEntryWeight(entry) {
   return `${varied ? 'Ø ' : ''}${value}`
 }
 
-/**
- * Rich-Text gilt nur als vorhanden, wenn sichtbarer Inhalt übrig bleibt.
- * Leere Absätze, <br> oder einzelne Leerzeichen sollen keinen Block zeigen.
- */
-function hasRichTextContent(value) {
-  const html = String(value ?? '')
-
-  if (!html.trim()) {
-    return false
-  }
-
-  const container = document.createElement('div')
-  container.innerHTML = sanitizeRichText(html)
-
-  return (
-    container.textContent.trim().length > 0 ||
-    Boolean(container.querySelector('img, video, audio, iframe, table'))
-  )
-}
-
 // endregion SKILL TRACKING
 
 /**
@@ -11774,19 +12068,6 @@ const defaultEdgeTypeLabel = computed(
     option => option.value === skillTreeSettingsStore.defaultEdgeType
   )?.label ?? t('SkillTree.edgeTypes.related')
 )
-
-const layoutModeOptions = [
-  {
-    value: 'compact',
-    label: 'Kompakt',
-    caption: 'Aktuell: Platz sparen, Kreuzungen minimieren.'
-  },
-  {
-    value: 'strict',
-    label: 'Strikt hierarchisch',
-    caption: 'Nur Voraussetzungen bestimmen die Anordnung.'
-  }
-]
 
 // region KOLLEKTIVES KANTEN-UMWANDELN (Auswahlmodus)
 
@@ -12807,11 +13088,6 @@ body.body--dark .skill-detail-panel {
 
   box-shadow: var(--skill-detail-glow),
   0 8px 30px rgba(0, 0, 0, 0.5);
-
-  .skill-detail-panel__description-block {
-    border-color: rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.04);
-  }
 
   .skill-detail-panel__drag-bar {
     background: #666;
@@ -14623,62 +14899,9 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   opacity: 0.8;
 }
 
-// Beschreibung: neutraler Rahmen, damit sie sich von den Anzeigen abhebt.
-// Die persönliche Notiz bleibt bewusst violett/dashed (eigene Stimme).
-.skill-detail-panel__description-block {
+// Gemeinsame Textblöcke (Beschreibung + Notiz) – eigene Komponente.
+.skill-detail-panel__description-area {
   margin-top: 20px;
-  padding: 12px 14px;
-
-  border: 1px solid rgba(127, 127, 127, 0.22);
-  border-radius: 10px;
-
-  background: rgba(127, 127, 127, 0.045);
-}
-
-.skill-detail-panel__description-block .skill-detail-panel__description {
-  margin-top: 0;
-}
-
-// Persönliche Notiz: bewusst als eigener, abgesetzter Block.
-.skill-detail-panel__personal-note {
-  margin-top: 16px;
-  padding: 12px 14px;
-
-  border: 1px dashed rgba(127, 127, 127, 0.35);
-  border-radius: 10px;
-
-  background: rgba(124, 58, 237, 0.07);
-}
-
-.skill-detail-panel__note-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  margin-bottom: 6px;
-}
-
-.skill-detail-panel__note-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-
-  opacity: 0.7;
-}
-
-.skill-detail-panel__note-badge {
-  padding: 2px 7px;
-
-  border-radius: 999px;
-
-  background: rgba(124, 58, 237, 0.2);
-
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.4;
-
-  opacity: 0.9;
 }
 
 .skill-detail-panel__note-edit {

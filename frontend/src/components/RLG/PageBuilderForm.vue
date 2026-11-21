@@ -7,7 +7,7 @@
       <q-btn
         round
         color="primary"
-        icon="mdi-hexagon-slice-2"
+        :icon="moduleIcons.bar"
         @click="add('bar')"
       >
         <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.bar') }}</q-tooltip>
@@ -17,7 +17,7 @@
       <q-btn
         round
         color="primary"
-        icon="mdi-numeric-positive-1"
+        :icon="moduleIcons.ticker"
         @click="add('ticker')"
       >
         <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.ticker') }}</q-tooltip>
@@ -27,7 +27,7 @@
       <q-btn
         round
         color="primary"
-        icon="mdi-timer-alert-outline"
+        :icon="moduleIcons.timer"
         @click="add('timer')"
       >
         <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.timer') }}</q-tooltip>
@@ -37,7 +37,7 @@
       <q-btn
         round
         color="primary"
-        icon="mdi-format-list-checkbox"
+        :icon="moduleIcons.quests"
         @click="add('quests')"
       >
         <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.quests') }}</q-tooltip>
@@ -47,17 +47,27 @@
       <q-btn
         round
         color="primary"
-        icon="mdi-table-row"
+        :icon="moduleIcons.dailies"
         @click="add('dailies')"
       >
         <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.dailies') }}</q-tooltip>
+      </q-btn>
+
+      <!-- Button: Add Sleep Tracker Module -->
+      <q-btn
+        round
+        color="primary"
+        :icon="moduleIcons.sleep"
+        @click="add('sleep')"
+      >
+        <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.sleep') }}</q-tooltip>
       </q-btn>
 
       <!-- Button: Add Note Module -->
       <q-btn
         round
         color="primary"
-        icon="mdi-note-plus-outline"
+        :icon="moduleIcons.note"
         @click="add('note')"
       >
         <q-tooltip>{{ $t('module.note.create') }}</q-tooltip>
@@ -162,17 +172,24 @@
 </template>
 
 <script setup>
-import {capitalize, onMounted, reactive, ref, watch} from 'vue'
+import {capitalize, computed, onMounted, reactive, ref, watch} from 'vue'
 import {VueDraggable} from 'vue-draggable-plus'
+import {useI18n} from 'vue-i18n'
 
 import {useRLGPagesStore} from "@/stores/RLG/page-store";
+import {RLG_MODULE_TYPE_OPTIONS} from '@/data/rlg/rlgModuleTypes'
 import InputDialog from "@/components/general/InputDialog.vue";
 import {getCssVar} from "quasar";
 
 // region VARIABLES
 
+const moduleIcons = Object.fromEntries(
+  RLG_MODULE_TYPE_OPTIONS.map(module => [module.value, module.icon])
+)
+
 // framework
 const rlgPagesStore = useRLGPagesStore()
+const {t} = useI18n()
 
 // local
 const refToolbarArea = ref(null)
@@ -189,17 +206,27 @@ const moduleData = ref({})
 
 const moduleToRemove = ref(null)
 
+// Der Page Builder bearbeitet immer die aktuell sichtbare RLG-Seite
+// (links/Mitte/rechts). Die Seite wechselt nur außerhalb dieses Dialogs.
+const pageIndex = computed(() => rlgPagesStore.activePage)
+
 // endregion
 
 // region LIFECYCLE HOOKS
 
 /**
- * Load the page data from localStorage once initially
+ * Load the page data from the store once initially
  */
 onMounted(() => {
-  if (rlgPagesStore.moduleLayout) {
-    list.value = rlgPagesStore.moduleLayout
-  }
+  list.value = rlgPagesStore.getPageLayout(pageIndex.value)
+  reloadPageBuilderHeight()
+})
+
+/**
+ * Seite gewechselt (z. B. Dialog bleibt offen) → Liste neu binden.
+ */
+watch(pageIndex, () => {
+  list.value = rlgPagesStore.getPageLayout(pageIndex.value)
   reloadPageBuilderHeight()
 })
 
@@ -208,7 +235,7 @@ onMounted(() => {
  */
 watch(() => [list.value.length, drag.value], (newValue, oldValue) => {
   if (newValue[1] === false || newValue[0] > oldValue[0]) {
-    rlgPagesStore.moduleLayout = list.value
+    rlgPagesStore.setPageLayout(pageIndex.value, list.value)
     rlgPagesStore.saveStore()
   }
 })
@@ -225,7 +252,9 @@ function add(type) {
   moduleData.value = {
     type,
     id: crypto.randomUUID(),
-    title: ''
+    // Sleep bekommt direkt einen passenden i18n-Titel; alle anderen
+    // Typen fallen beim Speichern auf capitalize(type) zurück.
+    title: type === 'sleep' ? t('RLG.sleep.title') : ''
   }
   openDialog.editModule = true
 }
@@ -279,6 +308,9 @@ function save() {
 
   if (existingEntry.length > 0) {
     existingEntry[0].data[0].title = moduleData.value.title
+    // Titel-Änderungen ändern die Listenlänge nicht → explizit speichern
+    // (der Längen-/Drag-Watcher greift hier nicht).
+    rlgPagesStore.saveStore()
   } else {
     const newObj = {
       type: moduleData.value.type,
@@ -339,6 +371,14 @@ function save() {
           dailyQuests: [
             // dummyData.dailies
           ]
+        }
+        break
+      }
+      case 'sleep': {
+        newObj.data[0] = {
+          title: moduleData.value.title,
+          // Anzeige-Zeitraum der Statistik (Tage)
+          rangeDays: 7
         }
         break
       }

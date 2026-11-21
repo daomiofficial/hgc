@@ -102,3 +102,24 @@ export const navigationPageLinks = [
   //   link: '/breath'
   // }
 ]
+
+// Fußzeilen-Links der Navigation. Auch eine Icon-Quelle für den globalen
+// Icon-Service (Antwort-Buttons orientieren sich an der Navigation).
+export const navigationFooterLinks = [
+  {to: '/credits', label: 'Credits', icon: 'mdi-license'},
+  {
+    to: '/system-map',
+    label: 'Systemkarte',
+    icon: 'mdi-transit-connection-variant'
+  },
+  {
+    to: '/impressum',
+    label: 'Impressum',
+    icon: 'mdi-file-document-outline'
+  },
+  {
+    to: '/datenschutz',
+    label: 'Datenschutz',
+    icon: 'mdi-shield-lock-outline'
+  }
+]

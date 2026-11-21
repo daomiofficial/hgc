@@ -288,9 +288,7 @@ const seconds = Array.from(
 )
 
 const modelData = computed(() => {
-  return rlgPagesStore.moduleLayout
-  .find(entry => entry.id === props.id)
-    ?.data?.[0] ?? {}
+  return rlgPagesStore.findModule(props.id)?.data?.[0] ?? {}
 })
 
 const pickerIndices = {
@@ -375,9 +373,7 @@ const handleResize = debounce(() => {
  * Load the module data and initialize notification handling
  */
 onMounted(async () => {
-  const entry = rlgPagesStore.moduleLayout.find(
-    entry => entry.id === props.id
-  )
+  const entry = rlgPagesStore.findModule(props.id)
 
   if (entry) {
     entry.data ??= []

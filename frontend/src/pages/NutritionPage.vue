@@ -327,7 +327,11 @@
       <q-card-section class="add-section">
         <div class="add-panel">
           <div class="add-panel__content">
-            <div class="add-panel__search row items-center no-wrap q-gutter-sm">
+            <div
+            class="add-panel__search row items-center no-wrap q-gutter-sm"
+            @keydown.enter.capture="onSearchEnterKeydown"
+            @keyup.enter="onSearchEnter"
+          >
             <q-select
               ref="searchSelectRef"
               v-model="selectedFood"
@@ -437,8 +441,24 @@
                     </q-item-label>
                   </q-item-section>
 
-                  <q-item-section v-if="scope.opt.type !== 'recipe'" side>
+                  <q-item-section
+                    v-if="scope.opt.type !== 'recipe' || scope.opt.recent"
+                    side
+                  >
                     <div class="row items-center no-wrap">
+                      <q-chip
+                        v-if="scope.opt.recent"
+                        dense
+                        square
+                        icon="mdi-history"
+                        label="zuletzt"
+                        color="grey-7"
+                        text-color="white"
+                        class="option-recent-chip"
+                      >
+                        <q-tooltip>Zuletzt eingetragen</q-tooltip>
+                      </q-chip>
+
                       <q-btn
                         v-if="scope.opt.type === 'custom'"
                         flat
@@ -453,6 +473,7 @@
                       </q-btn>
 
                       <q-btn
+                        v-if="scope.opt.type !== 'recipe'"
                         flat
                         round
                         dense
@@ -598,18 +619,24 @@
                 class="toolbar-btn add-food-settings-btn"
                 :color="weighedMode ? 'primary' : 'grey-7'"
                 icon="mdi-cog-outline"
-                aria-label="Portionsoptionen"
-                :disable="selectedIsRecipe"
+                aria-label="Portions- und Rezeptmengen"
               >
                 <q-tooltip>
                   {{ selectedIsRecipe
-                    ? 'Portionsoptionen gelten nur für einzelne Lebensmittel'
-                    : 'Portionsoptionen: mit Knochen/Schale gewogen' }}
+                    ? 'Rezept-Schnellwahl (S/M/L/XL) anpassen'
+                    : 'Portionsoptionen und Rezept-Schnellwahl' }}
                 </q-tooltip>
 
                 <q-menu anchor="bottom right" self="top right">
-                  <q-card flat bordered style="min-width: 300px; max-width: 360px;">
-                    <q-card-section class="q-gutter-y-sm">
+                  <q-card
+                    flat
+                    bordered
+                    style="min-width: 300px; max-width: 360px; max-height: 80vh; overflow-y: auto;"
+                  >
+                    <q-card-section
+                      v-if="!selectedIsRecipe"
+                      class="q-gutter-y-sm"
+                    >
                       <div class="text-subtitle2">
                         Portion
                       </div>
@@ -658,10 +685,75 @@
                         </div>
                       </template>
                     </q-card-section>
+
+                    <q-separator v-if="!selectedIsRecipe"/>
+
+                    <q-card-section class="q-gutter-y-sm">
+                      <div class="text-subtitle2">
+                        Rezept-Schnellwahl
+                      </div>
+
+                      <div class="text-caption text-grey-7">
+                        Mengen für S/M/L/XL in Gramm. Gilt nur für Rezepte;
+                        die Stufen bleiben fest.
+                      </div>
+
+                      <div
+                        v-for="size in recipeSizes"
+                        :key="size.id"
+                        class="recipe-size-setting row items-center no-wrap q-gutter-sm"
+                      >
+                        <span class="recipe-size-setting__label">{{ size.label }}</span>
+
+                        <q-input
+                          v-model.number="size.grams"
+                          type="number"
+                          min="1"
+                          step="10"
+                          outlined
+                          dense
+                          hide-bottom-space
+                          suffix="g"
+                          class="col"
+                          @blur="saveRecipeSizes"
+                          @keyup.enter="saveRecipeSizes"
+                        />
+                      </div>
+
+                      <div class="text-caption search-filter-label">
+                        Änderungen werden automatisch lokal gespeichert.
+                      </div>
+                    </q-card-section>
                   </q-card>
                 </q-menu>
               </q-btn>
             </div>
+          </div>
+
+          <div
+            v-if="selectedIsRecipe"
+            class="recipe-size-presets"
+          >
+            <span class="recipe-size-presets__label">Schnellwahl</span>
+
+            <q-chip
+              v-for="size in recipeSizes"
+              :key="size.id"
+              dense
+              clickable
+              :outline="!isRecipeSizeActive(size)"
+              :color="isRecipeSizeActive(size) ? 'primary' : 'grey-7'"
+              :text-color="isRecipeSizeActive(size) ? 'white' : undefined"
+              :icon="isRecipeSizeActive(size) ? 'mdi-check' : undefined"
+              @click="applyRecipeSize(size.grams)"
+            >
+              {{ size.label }} · {{ formatNumber(size.grams) }} g
+
+              <q-tooltip>
+                {{ size.label }}: Rezept mit
+                {{ formatNumber(size.grams) }} g eintragen
+              </q-tooltip>
+            </q-chip>
           </div>
 
           <div
@@ -845,25 +937,56 @@
                     :key="`${entry.id}-${ingredient.foodId}-${ingredientIndex}`"
                     class="recipe-ingredient-row"
                   >
-                    <span class="recipe-ingredient-row__name">
-                      {{ foodCache[ingredient.foodId]?.nameDe ?? ingredient.foodId }}
-                    </span>
-
-                    <span class="recipe-ingredient-row__values">
-                      {{ formatNumber(ingredient.grams) }} g ·
-                      <span :style="{ color: NUTRIENT_COLORS.calories }">
-                        {{ formatIngredientNutrient(ingredient, 'calories') }} kcal
-                      </span> ·
-                      <span :style="{ color: NUTRIENT_COLORS.carbs }">
-                        KH {{ formatIngredientNutrient(ingredient, 'carbs') }} g
-                      </span> ·
-                      <span :style="{ color: NUTRIENT_COLORS.protein }">
-                        P {{ formatIngredientNutrient(ingredient, 'protein') }} g
-                      </span> ·
-                      <span :style="{ color: NUTRIENT_COLORS.fat }">
-                        F {{ formatIngredientNutrient(ingredient, 'fat') }} g
+                    <div class="recipe-ingredient-row__main">
+                      <span class="recipe-ingredient-row__name">
+                        {{ foodCache[ingredient.foodId]?.nameDe ?? ingredient.foodId }}
                       </span>
-                    </span>
+
+                      <span class="recipe-ingredient-row__values">
+                        <span :style="{ color: NUTRIENT_COLORS.calories }">
+                          {{ formatIngredientNutrient(ingredient, 'calories') }} kcal
+                        </span> ·
+                        <span :style="{ color: NUTRIENT_COLORS.carbs }">
+                          KH {{ formatIngredientNutrient(ingredient, 'carbs') }} g
+                        </span> ·
+                        <span :style="{ color: NUTRIENT_COLORS.protein }">
+                          P {{ formatIngredientNutrient(ingredient, 'protein') }} g
+                        </span> ·
+                        <span :style="{ color: NUTRIENT_COLORS.fat }">
+                          F {{ formatIngredientNutrient(ingredient, 'fat') }} g
+                        </span>
+                      </span>
+                    </div>
+
+                    <div class="recipe-ingredient-row__actions">
+                      <q-input
+                        v-model.number="ingredientDrafts[ingredientDraftKey(entry, ingredientIndex)]"
+                        type="number"
+                        min="0"
+                        step="10"
+                        outlined
+                        dense
+                        hide-bottom-space
+                        suffix="g"
+                        class="recipe-ingredient-grams"
+                        @blur="commitIngredient(index, ingredientIndex)"
+                        @keyup.enter="commitIngredient(index, ingredientIndex)"
+                      />
+
+                      <q-btn
+                        flat
+                        round
+                        dense
+                        size="sm"
+                        icon="mdi-delete-outline"
+                        class="toolbar-btn"
+                        color="grey-7"
+                        aria-label="Zutat entfernen"
+                        @click="removeRecipeIngredient(index, ingredientIndex)"
+                      >
+                        <q-tooltip>Zutat entfernen</q-tooltip>
+                      </q-btn>
+                    </div>
                   </div>
                 </div>
               </q-slide-transition>
@@ -1025,10 +1148,11 @@
 
 <script setup>
 // region IMPORTS
-import {computed, onMounted, reactive, ref, watch} from 'vue'
+import {computed, nextTick, onMounted, reactive, ref, watch} from 'vue'
 import {useQuasar} from 'quasar'
 
 import {getLocalDateKey} from '@/utils/dateUtils'
+import {useStoreConfig} from '@/stores/storeConfig'
 import {
   NUTRIENT_CODES,
   useStoreNutrition
@@ -1046,6 +1170,8 @@ import {
   recipeTotalGrams
 } from '@/services/nutrition/nutritionRecipeModel'
 import {isNumericNutrient} from '@/services/nutrition/nutritionCatalogService'
+import {parseNutritionSearchInput} from '@/services/nutrition/nutritionSearchInput'
+import {createRecipeSizes} from '@/data/nutrition/recipeSizes'
 import {
   DEFAULT_DGE_GROUP_ID,
   DEFAULT_DGE_GROUP_LABEL,
@@ -1087,6 +1213,7 @@ const CALORIE_CIRCUMFERENCE = 2 * Math.PI * CALORIE_RING.radius
 const $q = useQuasar()
 
 const store = useStoreNutrition()
+const configStore = useStoreConfig()
 
 // Aktuell angezeigter Tag (über die Datumsnavigation umschaltbar).
 const selectedDate = ref(new Date())
@@ -1126,11 +1253,24 @@ const showCustomFoodDialog = ref(false)
 const editingCustomFood = ref(null)
 const expandedRecipeEntries = reactive({})
 
+// Zutaten-Eingaben der aufgeklappten Rezept-Einträge:
+// `${entryId}:${ingredientIndex}` -> Gramm (angezeigte Menge).
+const ingredientDrafts = reactive({})
+
 // Zustands-Einschlussfilter (leer = alle anzeigen).
 const includedStates = ref([])
 
 // Laufende Suchanfrage: ältere Antworten dürfen neuere nicht überschreiben.
 let searchRequestId = 0
+
+// Suchbegriff, zu dem die aktuell angezeigten Treffer gehören.
+let searchResultsQuery = null
+
+// Auswahl vor dem Enter-Druck (QSelect wählt ggf. selbst beim Keydown).
+let selectionBeforeEnter = null
+
+// Menge aus dem Suchtext vor dem Enter-Druck (QSelect ersetzt den Text).
+let amountBeforeEnter = null
 
 // Optionale Eingabe "gewogen mit Knochen/Schale". Gerechnet wird immer
 // mit der essbaren Menge; die Rohmenge ist nur eine Herkunftsangabe.
@@ -1262,6 +1402,11 @@ const hasPartialMicronutrients = computed(() => (
   ))
 ))
 
+// S/M/L/XL-Schnellwahl (Gramm) aus den gerätespezifischen Settings.
+const recipeSizes = computed(() => (
+  configStore.settings.nutritionRecipeSizes ?? createRecipeSizes()
+))
+
 /**
  * Mikro-Zeilen plus DGE-/EU-Referenz. Die Referenzen werden erst beim
  * Öffnen des Panels geladen; bis dahin bleiben die Zellen leer (–).
@@ -1387,6 +1532,9 @@ const lapLabel = computed(() => {
 
 // region LIFECYCLE HOOKS
 onMounted(async () => {
+  // Schnellwahl-Mengen liegen in den gerätespezifischen Settings.
+  await configStore.ready
+
   // Nutzerdaten zuerst: sie sind sofort verfügbar (lokal).
   await store.loadStore()
   syncGramsDraft()
@@ -1460,22 +1608,52 @@ watch(showRecipeLibrary, open => {
 /**
  * Sucht im Katalog-Index und befüllt die Auswahlliste. Eine leere
  * Eingabe zeigt die Pins; ein einzelnes Zeichen wird ignoriert.
+ *
+ * Eine Zahl am Ende ("Haferdrink 250", "Haferdrink 250 g") landet
+ * direkt in der Mengen-Eingabe; gesucht wird nur der Text davor.
  */
 function onFilter(query, update) {
   searchQuery.value = query
+
+  const {amount} = parseNutritionSearchInput(query)
+
+  applySearchAmount(amount)
 
   runSearch(query).finally(update)
 }
 
 /**
+ * Übernimmt eine im Suchtext genannte Menge in das Mengenfeld.
+ *
+ * Die getippte Zahl meint die essbare Menge; die optionale "gewogen"-
+ * Eingabe (Knochen/Schale) wird dafür verlassen, sonst bliebe die Zahl
+ * unsichtbar und der Eintrag würde mit einer anderen Menge gespeichert.
+ */
+function applySearchAmount(amount) {
+  if (amount === null) {
+    return
+  }
+
+  if (weighedMode.value) {
+    weighedMode.value = false
+    weighedGrams.value = 0
+    edibleShare.value = 100
+  }
+
+  newGrams.value = amount
+}
+
+/**
  * Führt eine Suche aus. Ältere Antworten werden verworfen, damit
- * schnelles Tippen keine veralteten Treffer anzeigt.
+ * schnelles Tippen keine veralteten Treffer anzeigt. Eine mitgegebene
+ * Menge wird vorher abgetrennt.
  */
 async function runSearch(query) {
-  const trimmed = query.trim()
+  const trimmed = parseNutritionSearchInput(query).query.trim()
 
   if (trimmed.length === 1) {
     searchResults.value = []
+    searchResultsQuery = trimmed
 
     return
   }
@@ -1492,16 +1670,95 @@ async function runSearch(query) {
 
     if (requestId === searchRequestId) {
       searchResults.value = results.slice(0, 40)
+      searchResultsQuery = trimmed
     }
   } catch {
     if (requestId === searchRequestId) {
       searchResults.value = []
+      searchResultsQuery = null
     }
   } finally {
     if (requestId === searchRequestId) {
       searchLoading.value = false
     }
   }
+}
+
+/**
+ * Enter im Suchfeld: den ersten Treffer direkt in den Tag übernehmen.
+ *
+ * Der Listener sitzt auf der Suchzeile, weil QSelect native Keyup-
+ * Listener bei `use-input` nicht an das Eingabefeld weiterreicht.
+ * Treffer aus dem Mengenfeld oder den Buttons werden ignoriert.
+ *
+ * QSelect wählt bei Enter nur dann selbst, wenn ein Eintrag markiert
+ * ist. Der Keydown-Capture merkt sich die Auswahl davor; nur wenn
+ * Enter sie geändert hat (Pfeiltasten), gilt sie – sonst der erste
+ * Eintrag der Liste. Eine im Suchtext mitgegebene Menge hat Vorrang,
+ * auch vor der Rezept-Vorbelegung.
+ */
+function onSearchEnterKeydown(event) {
+  if (!event.target?.closest?.('.search-field')) {
+    return
+  }
+
+  selectionBeforeEnter = selectedFood.value
+  amountBeforeEnter = parseNutritionSearchInput(getSearchInputValue()).amount
+}
+
+function onSearchEnter(event) {
+  if (!event.target?.closest?.('.search-field')) {
+    return
+  }
+
+  const useSelection = selectedFood.value !== selectionBeforeEnter
+  const amount = amountBeforeEnter
+
+  selectionBeforeEnter = null
+  amountBeforeEnter = null
+
+  addFirstSearchResult(useSelection, amount)
+}
+
+async function addFirstSearchResult(useSelection, amount) {
+  const rawInput = getSearchInputValue()
+  const parsedInput = parseNutritionSearchInput(rawInput)
+  const parsedAmount = amount === undefined ? parsedInput.amount : amount
+  const term = parsedInput.query.trim()
+
+  applySearchAmount(parsedAmount)
+
+  if (!useSelection) {
+    // Ohne Suchtext gibt es keinen "ersten Treffer" – Pins nicht
+    // versehentlich über Enter übernehmen.
+    if (term.length === 0) {
+      return
+    }
+
+    // Enter kann schneller sein als der 200-ms-Filter: dann erst die
+    // Treffer für den aktuellen Text holen und den ersten nehmen.
+    if (term !== searchResultsQuery) {
+      await runSearch(rawInput)
+    }
+
+    const first = searchResults.value[0]
+
+    if (!first) {
+      return
+    }
+
+    selectedFood.value = first.id
+  } else if (!selectedFood.value) {
+    return
+  }
+
+  // Der Rezept-Watcher belegt die Menge mit der Rezept-Gesamtmenge vor.
+  // Nach dem Flush gewinnt die getippte Zahl wieder.
+  await nextTick()
+
+  applySearchAmount(parsedAmount)
+
+  await addSelectedFood()
 }
 
 /**
@@ -1681,6 +1938,32 @@ function setWeighedMode(value) {
 }
 
 /**
+ * Übernimmt eine S/M/L/XL-Schnellwahl in die Mengen-Eingabe.
+ * Gilt für Rezept-Einträge; der Gewogen-Modus ist dort nicht aktiv.
+ */
+function applyRecipeSize(grams) {
+  applySearchAmount(toNumber(grams))
+}
+
+/** Ist die aktuelle Menge genau diese Schnellwahl? */
+function isRecipeSizeActive(size) {
+  return Math.round(toNumber(newGrams.value)) === size.grams
+}
+
+/**
+ * Normalisiert die bearbeiteten Schnellwahl-Mengen und speichert sie
+ * gerätespezifisch in `hgc-config`. Ungültige Werte fallen auf den
+ * Standard zurück (siehe createRecipeSizes).
+ */
+function saveRecipeSizes() {
+  configStore.settings.nutritionRecipeSizes = createRecipeSizes(
+    configStore.settings.nutritionRecipeSizes
+  )
+
+  configStore.saveStore()
+}
+
+/**
  * Legt das gewählte Lebensmittel mit der eingegebenen Menge an.
  */
 async function addSelectedFood() {
@@ -1846,6 +2129,8 @@ function syncGramsDraft() {
   entries.value.forEach((entry, index) => {
     gramsDraft[index] = entry.grams
   })
+
+  syncIngredientDrafts()
 }
 
 function entryName(entry) {
@@ -1963,10 +2248,124 @@ function formatIngredientNutrient(ingredient, key) {
 
 function toggleRecipeEntry(entryId) {
   expandedRecipeEntries[entryId] = !expandedRecipeEntries[entryId]
+  syncIngredientDrafts()
 }
 
 function isRecipeEntryExpanded(entryId) {
   return Boolean(expandedRecipeEntries[entryId])
+}
+
+/** Stabile Eingabe-Kennung: Eintrag + Position der Zutat. */
+function ingredientDraftKey(entry, ingredientIndex) {
+  return `${entry.id}:${ingredientIndex}`
+}
+
+/**
+ * Baut die Eingabewerte der aufgeklappten Rezept-Zutaten neu auf.
+ * Wird nach jeder Änderung, beim Tageswechsel und beim Aufklappen
+ * aufgerufen; zugeklappte Einträge halten keine Drafts.
+ */
+function syncIngredientDrafts() {
+  Object.keys(ingredientDrafts).forEach(key => delete ingredientDrafts[key])
+
+  for (const entry of entries.value) {
+    if (entry.type !== 'recipe' || !isRecipeEntryExpanded(entry.id)) {
+      continue
+    }
+
+    recipeEntryIngredients(entry).forEach((ingredient, ingredientIndex) => {
+      ingredientDrafts[ingredientDraftKey(entry, ingredientIndex)] =
+        roundOneDecimal(ingredient.grams)
+    })
+  }
+}
+
+/**
+ * Übernimmt eine geänderte Zutaten-Menge in den Snapshot des Eintrags.
+ * Der Eintrag wird dabei auf 1:1 gesetzt (Summe = Gesamtmenge), damit
+ * die bearbeiteten Werte stabil bleiben.
+ */
+async function commitIngredient(index, ingredientIndex) {
+  const entry = entries.value[index]
+
+  if (entry?.type !== 'recipe') {
+    return
+  }
+
+  const displayed = recipeEntryIngredients(entry)
+  const current = displayed[ingredientIndex]
+
+  if (!current) {
+    return
+  }
+
+  const key = ingredientDraftKey(entry, ingredientIndex)
+  const next = roundOneDecimal(ingredientDrafts[key])
+
+  // 0/leer ist kein gültiger Zutatenwert – der Eintrag wird nur über
+  // den Löschen-Button verändert.
+  if (next <= 0) {
+    ingredientDrafts[key] = roundOneDecimal(current.grams)
+
+    return
+  }
+
+  if (next === roundOneDecimal(current.grams)) {
+    return
+  }
+
+  const ingredients = displayed.map((ingredient, position) => ({
+    foodId: ingredient.foodId,
+    grams: position === ingredientIndex ? next : ingredient.grams
+  }))
+
+  store.setRecipeEntryIngredients(selectedDateKey.value, index, ingredients)
+
+  await refreshTotals()
+  syncGramsDraft()
+}
+
+/**
+ * Entfernt eine Zutat aus dem Rezept-Eintrag. Die letzte Zutat entfernt
+ * den ganzen Eintrag, weil ein Rezept ohne Zutaten keine Nährwerte hat.
+ */
+async function removeRecipeIngredient(index, ingredientIndex) {
+  const entry = entries.value[index]
+
+  if (entry?.type !== 'recipe') {
+    return
+  }
+
+  const remaining = recipeEntryIngredients(entry)
+    .filter((ingredient, position) => position !== ingredientIndex)
+    .map(ingredient => ({
+      foodId: ingredient.foodId,
+      grams: ingredient.grams
+    }))
+
+  const removesEntry = remaining.length === 0
+
+  store.setRecipeEntryIngredients(selectedDateKey.value, index, remaining)
+
+  if (removesEntry) {
+    delete expandedRecipeEntries[entry.id]
+  }
+
+  await refreshTotals()
+  syncGramsDraft()
+
+  if (removesEntry) {
+    $q.notify({
+      message: 'Rezept-Eintrag entfernt',
+      color: 'primary',
+      icon: 'mdi-delete-outline',
+      position: 'top'
+    })
+  }
+}
+
+function roundOneDecimal(value) {
+  return Math.round(toNumber(value) * 10) / 10
 }
 
 function toNumber(value, fallback = 0) {
@@ -2634,6 +3033,33 @@ function referenceTitle(reference, percent, statusLabel) {
   opacity: 0.55;
 }
 
+.recipe-size-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.recipe-size-presets .q-chip {
+  margin: 0;
+}
+
+.recipe-size-presets__label {
+  margin-right: 2px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+
+.recipe-size-setting__label {
+  min-width: 24px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
 .add-panel__hint .q-icon {
   flex: 0 0 auto;
   margin-top: 1px;
@@ -2676,6 +3102,20 @@ function referenceTitle(reference, percent, statusLabel) {
 .search-field {
   max-width: 480px;
   min-width: 0;
+}
+
+/*
+ * Kompakter Hinweis in der Trefferliste: "zuletzt" eingetragen.
+ * Bewusst kleiner und leiser als die Rezept-/Eigenes-Badges, damit der
+ * Name die Zeile führt und die Pin-/Edit-Buttons erreichbar bleiben.
+ */
+.option-recent-chip {
+  height: 18px;
+  min-height: 18px;
+  margin: 0 4px 0 0;
+  padding: 0 6px;
+  font-size: 0.62rem;
+  letter-spacing: 0.02em;
 }
 
 /*
@@ -2733,9 +3173,9 @@ function referenceTitle(reference, percent, statusLabel) {
 
 .recipe-ingredient-row {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
   padding: 6px 0;
   font-size: 0.78rem;
   line-height: 1.3;
@@ -2749,14 +3189,38 @@ function referenceTitle(reference, percent, statusLabel) {
   }
 }
 
+.recipe-ingredient-row__main {
+  display: flex;
+  flex: 1 1 170px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .recipe-ingredient-row__name {
+  overflow: hidden;
   opacity: 0.72;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .recipe-ingredient-row__values {
-  flex-shrink: 0;
+  overflow: hidden;
   font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.recipe-ingredient-row__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.recipe-ingredient-grams {
+  width: 96px;
 }
 
 .values-field + .values-field {

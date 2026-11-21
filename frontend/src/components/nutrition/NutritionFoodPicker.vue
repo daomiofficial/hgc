@@ -62,19 +62,34 @@
           </q-item-section>
 
           <q-item-section side>
-            <q-btn
-              flat
-              round
-              dense
-              size="sm"
-              :icon="scope.opt.pinned ? 'mdi-pin' : 'mdi-pin-outline'"
-              :color="scope.opt.pinned ? 'primary' : 'grey-6'"
-              @click.stop.prevent="togglePin(scope.opt)"
-            >
-              <q-tooltip>
-                {{ scope.opt.pinned ? 'Pin entfernen' : 'Anpinnen' }}
-              </q-tooltip>
-            </q-btn>
+            <div class="row items-center no-wrap">
+              <q-chip
+                v-if="scope.opt.recent"
+                dense
+                square
+                icon="mdi-history"
+                label="zuletzt"
+                color="grey-7"
+                text-color="white"
+                class="option-recent-chip"
+              >
+                <q-tooltip>Zuletzt eingetragen</q-tooltip>
+              </q-chip>
+
+              <q-btn
+                flat
+                round
+                dense
+                size="sm"
+                :icon="scope.opt.pinned ? 'mdi-pin' : 'mdi-pin-outline'"
+                :color="scope.opt.pinned ? 'primary' : 'grey-6'"
+                @click.stop.prevent="togglePin(scope.opt)"
+              >
+                <q-tooltip>
+                  {{ scope.opt.pinned ? 'Pin entfernen' : 'Anpinnen' }}
+                </q-tooltip>
+              </q-btn>
+            </div>
           </q-item-section>
         </q-item>
       </template>
@@ -150,6 +165,7 @@ import {computed, ref} from 'vue'
 import {STATE_BUCKET_COLORS} from '@/stores/nutrition/nutritionDefinitions'
 import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {STATE_FILTERS} from '@/services/nutrition/nutritionSearch'
+import {parseNutritionSearchInput} from '@/services/nutrition/nutritionSearchInput'
 
 defineProps({
   label: {
@@ -188,11 +204,18 @@ const emptyText = computed(() => (
 
 function onFilter(query, update) {
   searchQuery.value = query
+
+  const {amount} = parseNutritionSearchInput(query)
+
+  if (amount !== null) {
+    grams.value = amount
+  }
+
   runSearch(query).finally(update)
 }
 
 async function runSearch(query) {
-  const trimmed = query.trim()
+  const trimmed = parseNutritionSearchInput(query).query.trim()
 
   if (trimmed.length === 1) {
     results.value = []
@@ -300,5 +323,14 @@ function toNumber(value, fallback = 0) {
 
 .food-picker__add-btn {
   min-height: 40px;
+}
+
+.option-recent-chip {
+  height: 18px;
+  min-height: 18px;
+  margin: 0 4px 0 0;
+  padding: 0 6px;
+  font-size: 0.62rem;
+  letter-spacing: 0.02em;
 }
 </style>

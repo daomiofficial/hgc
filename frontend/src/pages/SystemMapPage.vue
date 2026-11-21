@@ -170,6 +170,15 @@
           :label="texts.toolsTest"
           :to="'/tools-test'"
         />
+
+        <q-btn
+          unelevated
+          no-caps
+          color="primary"
+          icon="mdi-family-tree"
+          :label="texts.algorithms"
+          :to="'/algorithms'"
+        />
       </div>
     </wrapper-card>
   </q-page>
@@ -355,7 +364,8 @@ const germanTexts = {
   where: {
     label: 'Wo du es siehst'
   },
-  toolsTest: 'Tools testen'
+  toolsTest: 'Tools testen',
+  algorithms: 'Algorithmen'
 }
 
 const englishTexts = {
@@ -443,7 +453,8 @@ const englishTexts = {
   where: {
     label: 'Where to see it'
   },
-  toolsTest: 'Test tools'
+  toolsTest: 'Test tools',
+  algorithms: 'Algorithms'
 }
 
 // endregion
@@ -713,7 +724,9 @@ body.body--dark .system-map__level-bar {
 
 .system-map__tools-test {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 8px;
   padding: 0 16px 20px;
 }
 </style>

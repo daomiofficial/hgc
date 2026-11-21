@@ -23,7 +23,8 @@
  *      pins = { '<foodId>': Zeitstempel },
  *      recipes = { '<recipeId>': { id, title, ingredients, ... } }
  * - 4: wie 3, zusätzlich
- *      customFoods = { 'custom:<uuid>': { id, nameDe, nameEn, n, ... } }
+ *      customFoods = { 'custom:<uuid>': { id, nameDe, nameEn, n, ... } },
+ *      recent = { '<Such-ID>': Zeitstempel } (zuletzt eingetragen)
  *
  * Schema 3 trennt die Eintrags-Identität (`id`, UUID) von der
  * Lebensmittel-Referenz (`foodId`). Nötig für den Sync: der Dreier-Merge
@@ -31,8 +32,8 @@
  * Lebensmittel-Kennung – zwei Einträge desselben Lebensmittels am selben
  * Tag hätten dieselbe `id` getragen und wären nicht unterscheidbar.
  *
- * `pins`, `recipes` und `customFoods` kamen ohne eigenen Bruch dazu
- * (optional). Die Migration reicht alle Maps in JEDEM Zweig weiter –
+ * `pins`, `recipes`, `customFoods` und `recent` kamen ohne eigenen Bruch
+ * dazu (optional). Die Migration reicht alle Maps in JEDEM Zweig weiter –
  * würden sie das nicht tun, gingen sie beim Anheben still verloren.
  * -------------------------------------------------------------------------
  */
@@ -63,8 +64,8 @@ export const NUTRITION_SCHEMA_VERSION = 4
  *   migriert werden und übereinstimmende Einträge dieselbe ID bekommen
  *   müssen) eine inhaltsabhängige Fabrik übergeben.
  * @returns {{schema: number, target: Object, days: Object, pins: Object,
- *   recipes: Object, customFoods: Object, changed: boolean}} `changed` =
- *   true, wenn eine Migration nötig war.
+ *   recipes: Object, customFoods: Object, recent: Object, changed: boolean}}
+ *   `changed` = true, wenn eine Migration nötig war.
  */
 export function migrateDiary(saved, idFactory = createId) {
   // Kein Stand oder kein Objekt: leeres Tagebuch.
@@ -76,6 +77,7 @@ export function migrateDiary(saved, idFactory = createId) {
       pins: {},
       recipes: {},
       customFoods: {},
+      recent: {},
       changed: saved !== null && saved !== undefined
     }
   }
@@ -84,6 +86,7 @@ export function migrateDiary(saved, idFactory = createId) {
   const pins = normalizePins(saved.pins)
   const recipes = normalizeRecipes(saved.recipes)
   const customFoods = normalizeCustomFoods(saved.customFoods)
+  const recent = normalizePins(saved.recent)
   const schema = Number.isInteger(saved.schema) ? saved.schema : 1
 
   // Schema 3 bleibt inhaltlich unverändert; Schema 4 ergänzt nur die
@@ -97,6 +100,7 @@ export function migrateDiary(saved, idFactory = createId) {
       pins,
       recipes,
       customFoods,
+      recent,
       changed: schema !== NUTRITION_SCHEMA_VERSION
     }
   }
@@ -110,6 +114,7 @@ export function migrateDiary(saved, idFactory = createId) {
       pins,
       recipes,
       customFoods,
+      recent,
       changed: true
     }
   }
@@ -150,6 +155,7 @@ export function migrateDiary(saved, idFactory = createId) {
     pins,
     recipes,
     customFoods,
+    recent,
     changed: true
   }
 }
@@ -185,8 +191,9 @@ function copyOptionalString(target, source, key) {
 }
 
 /**
- * Macht aus einem beliebigen Wert eine saubere Pin-Map.
- * Nur foodId -> positiver Zeitstempel; alles andere wird verworfen.
+ * Macht aus einem beliebigen Wert eine saubere Zeitstempel-Map.
+ * Nur ID -> positiver Zeitstempel; alles andere wird verworfen.
+ * Wird für `pins` und `recent` genutzt.
  *
  * @param {unknown} source
  * @returns {Object<string, number>}

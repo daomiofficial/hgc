@@ -5,9 +5,13 @@
     funktionieren.
   -->
   <q-dialog
-    :model-value="runner.visible"
+    :model-value="showNarratorDialog"
     position="bottom"
     persistent
+    :seamless="!dialogModal"
+    :allow-focus-outside="!dialogModal"
+    :no-focus="!dialogModal"
+    :no-refocus="!dialogModal"
     transition-show="slide-up"
     transition-hide="slide-down"
     @update:model-value="ignoreDialogUpdate"
@@ -134,19 +138,54 @@
         v-if="currentResponses.length"
         class="questline-narrator__responses"
       >
-        <q-btn
+        <QuestlineResponseButton
           v-for="response in currentResponses"
           :key="response.id"
-          outline
-          no-caps
-          color="primary"
-          :icon="responseIcon(response)"
-          :label="response.title"
+          :title="response.title"
+          :meta="responseMeta(response, {surface: 'dialog'})"
           :disable="!isResponseActionable(response)"
-          @click.stop="handleResponse(response)"
+          :tooltip="responseTooltip(response)"
+          @select="handleResponse(response)"
+        />
+      </div>
+
+      <!-- VORSCHLÄGE AUS suggest-skills / suggest-workouts -->
+      <div
+        v-if="suggestionsLoading || generatedSuggestions.length || suggestionNotice"
+        class="questline-narrator__suggestions"
+      >
+        <div class="questline-narrator__suggestions-label">
+          <q-icon name="mdi-lightbulb-on-outline" size="14px"/>
+          <span>Vorschläge</span>
+        </div>
+
+        <div
+          v-if="suggestionsLoading"
+          class="row items-center q-gutter-xs"
         >
-          <q-tooltip>{{ responseTooltip(response) }}</q-tooltip>
-        </q-btn>
+          <q-spinner-dots size="18px"/>
+          <span class="text-caption">Wird berechnet …</span>
+        </div>
+
+        <div
+          v-else-if="generatedSuggestions.length"
+          class="questline-narrator__suggestions-list"
+        >
+          <QuestlineResponseButton
+            v-for="suggestion in generatedSuggestions"
+            :key="suggestion.id"
+            :title="suggestion.title"
+            :meta="suggestionMeta(suggestion)"
+            @select="handleSuggestion(suggestion)"
+          />
+        </div>
+
+        <div
+          v-else
+          class="text-caption text-grey-6"
+        >
+          {{ suggestionNotice }}
+        </div>
       </div>
 
       <q-separator/>
@@ -190,6 +229,7 @@
         >
           <q-btn
             v-if="!runner.isLastStep"
+            class="toolbar-btn"
             round
             unelevated
             color="primary"
@@ -202,6 +242,7 @@
 
           <q-btn
             v-else
+            class="toolbar-btn"
             unelevated
             no-caps
             color="primary"
@@ -217,18 +258,27 @@
 
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {Notify} from 'quasar'
 import {useRoute, useRouter} from 'vue-router'
 
 import RichTextView from '@/components/general/RichTextView.vue'
-import {APP_ROUTES} from '@/data/appRoutes'
+import QuestlineResponseButton from '@/components/questlines/QuestlineResponseButton.vue'
+import {APP_ROUTES, resolveAppRouteLabel} from '@/data/appRoutes'
 import {
   normalizeNarratorImageUrl,
   normalizeQuestlineNarratorMode
 } from '@/data/questlines/questlineNarratorModes'
-import {resolveQuestlineResponseTrigger} from '@/data/questlines/questlineResponseTriggers'
+import {
+  SLEEP_TRACK_TARGETS,
+  resolveQuestlineResponseTrigger
+} from '@/data/questlines/questlineResponseTriggers'
 import {normalizeQuestlineSoundUrl} from '@/data/questlines/questlineSounds'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {resolveRlgModuleType} from '@/data/rlg/rlgModuleTypes'
 import {emitStorylineEvent} from '@/data/storyline/storylineEvents'
+import {useQuestlineResponsePresentation} from '@/composables/useQuestlineResponsePresentation'
+import {useSleepTracking} from '@/composables/useSleepTracking'
+import {useSuggestionEngine} from '@/composables/useSuggestionEngine'
 import {
   playIntroSound,
   playNextSound,
@@ -241,6 +291,10 @@ import {
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
+import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
+import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
+import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
+import {useRLGModuleDialogStore} from '@/stores/RLG/module-dialog-store'
 import {sanitizeRichText} from '@/utils/richText'
 
 // Typing-Geschwindigkeit (ms pro Tick) und Obergrenze für sehr lange Texte.
@@ -248,13 +302,25 @@ const TYPE_INTERVAL_MS = 26
 const MAX_TYPE_DURATION_MS = 7000
 
 const runner = useStoreQuestlineRunner()
+const questlineStore = useStoreQuestlines()
 const storeConfig = useStoreConfig()
 const skillTreeSettings = useSkillTreeSettingsStore()
+const workoutBuilder = useStoreWorkoutBuilder()
+const workoutStore = useStoreWorkouts()
+const suggestionEngine = useSuggestionEngine()
+const moduleDialog = useRLGModuleDialogStore()
+const {trackSleep} = useSleepTracking()
+const {responseMeta, suggestionMeta} = useQuestlineResponsePresentation()
 const router = useRouter()
 const route = useRoute()
 
 const bodyRef = ref(null)
 const textWrapRef = ref(null)
+
+// Dynamische Antwort-Buttons aus Vorschlags-Triggern (nicht persistiert).
+const generatedSuggestions = ref([])
+const suggestionsLoading = ref(false)
+const suggestionNotice = ref('')
 
 // `isTyping` steuert nur Beschriftung/Tooltips, nicht das DOM. Die Zeichen
 // werden direkt in den Textknoten des RichTextViews aufgedeckt.
@@ -313,6 +379,24 @@ const showCharacter = computed(
 // Auf der Storyline-Seite wäre der Sprung-Button sinnlos.
 const isStorylinePage = computed(() => route.path === '/storyline')
 
+// Auf der Storyline läuft die Questline inline im Chat; der Dialog ist dort aus.
+const showNarratorDialog = computed(
+  () => runner.visible && !isStorylinePage.value
+)
+
+// Questlines-Einstellung: modal (Seite blockiert) oder schwebend (Default).
+const dialogModal = computed(
+  () => storeConfig.settings.questlineDialogModal === true
+)
+
+const suggestionCount = computed(() => {
+  const count = Number(storeConfig.settings.questlineSuggestionCount)
+
+  return Number.isFinite(count)
+    ? Math.min(5, Math.max(1, Math.trunc(count)))
+    : 3
+})
+
 const currentResponses = computed(
   () => (runner.currentBlock?.responses ?? []).filter(
     response => String(response?.title || '').trim() !== ''
@@ -327,6 +411,24 @@ const skillTreeCatalog = computed(() => buildSkillTreeCatalog({
   skillTreeOrder: skillTreeSettings.skillTreeOrder
 }))
 
+// Templates können per ID oder – für Seeds/Altbestand – per Name verlinkt
+// sein. Die Namensauflösung hält Seed-Links stabil, auch wenn IDs zufällig
+// vergeben wurden.
+function findWorkoutTemplate(reference) {
+  const value = String(reference || '').trim()
+
+  if (!value) {
+    return null
+  }
+
+  return workoutStore.getWorkout(value)
+    ?? workoutStore.workouts.find(
+      workout => String(workout.name || '').trim().toLowerCase()
+        === value.toLowerCase()
+    )
+    ?? null
+}
+
 const nextSound = computed(
   () => normalizeQuestlineSoundUrl(runner.currentQuestline?.nextSound)
 )
@@ -337,6 +439,13 @@ const soundVolume = computed(
 
 // Bei jedem Schritt zurück nach oben scrollen und die Schreibmaschine
 // neu starten. Der Key am RichTextView sorgt für frisches DOM.
+watch(
+  () => [runner.currentId, runner.currentBlock?.id],
+  () => {
+    resetSuggestions()
+  }
+)
+
 watch(
   () => [runner.currentId, runner.stepIndex],
   async () => {
@@ -581,19 +690,53 @@ function startTyping() {
   }, TYPE_INTERVAL_MS)
 }
 
-function responseIcon(response) {
-  return resolveQuestlineResponseTrigger(response?.trigger)?.icon
-    ?? 'mdi-arrow-right'
-}
-
 function responseTargetLabel(response) {
   const target = String(response?.target || '').trim()
+  const routeLabel = resolveAppRouteLabel(target)
 
-  if (response?.trigger !== 'open-skilltree') {
-    return target
+  if (response?.trigger === 'open-skilltree') {
+    return skillTreeCatalog.value[target]?.title ?? target
   }
 
-  return skillTreeCatalog.value[target]?.title ?? target
+  if (
+    response?.trigger === 'open-route' &&
+    target === '/skill-tree' &&
+    response.subsection
+  ) {
+    const tree = skillTreeCatalog.value[response.subsection]?.title
+
+    return tree ? `${routeLabel} · ${tree}` : routeLabel
+  }
+
+  if (
+    response?.trigger === 'open-route' &&
+    target === '/builder' &&
+    response.subsection
+  ) {
+    const template = findWorkoutTemplate(response.subsection)?.name
+
+    return template ? `${routeLabel} · ${template}` : routeLabel
+  }
+
+  if (response?.trigger === 'open-route') {
+    return routeLabel
+  }
+
+  if (response?.trigger === 'open-rlg-module') {
+    return resolveRlgModuleType(target).label
+  }
+
+  if (response?.trigger === 'open-questline') {
+    return questlineStore.getQuestline(target)?.title ?? target
+  }
+
+  if (response?.trigger === 'track-sleep') {
+    return SLEEP_TRACK_TARGETS.find(
+      option => option.value === target
+    )?.label ?? target
+  }
+
+  return target
 }
 
 function responseTooltip(response) {
@@ -604,10 +747,31 @@ function responseTooltip(response) {
 }
 
 function responseActionLabel(response) {
+  if (response?.trigger === 'open-rlg-module') {
+    return `RLG-Modul „${resolveRlgModuleType(response.target).label}“ geöffnet`
+  }
+
+  if (response?.trigger === 'open-questline') {
+    return `Questline „${responseTargetLabel(response)}“ gestartet`
+  }
+
+  if (response?.trigger === 'track-sleep') {
+    return `Schlaf-Tracking: ${responseTargetLabel(response)}`
+  }
+
   if (response?.trigger === 'open-route') {
     const route = APP_ROUTES.find(item => item.path === response.target)
+    const tree = response.target === '/skill-tree' && response.subsection
+      ? skillTreeCatalog.value[response.subsection]?.title
+      : ''
+    const template = response.target === '/builder' && response.subsection
+      ? findWorkoutTemplate(response.subsection)?.name
+      : ''
+    const detail = tree || template
 
-    return `Seite „${route?.label ?? response.target}“ geöffnet`
+    return `Seite „${route?.label ?? response.target}“ geöffnet${
+      detail ? ` · ${detail}` : ''
+    }`
   }
 
   if (response?.trigger === 'open-skilltree') {
@@ -643,11 +807,182 @@ function isResponseActionable(response) {
     return Boolean(response.target)
   }
 
+  if (response?.trigger === 'open-questline') {
+    const questline = questlineStore.getQuestline(response.target)
+
+    return Boolean(
+      questline?.active &&
+      questline.id !== runner.currentId
+    )
+  }
+
+  if (response?.trigger === 'track-sleep') {
+    return SLEEP_TRACK_TARGETS.some(
+      option => option.value === response.target
+    )
+  }
+
   return true
 }
 
-function handleResponse(response) {
+let suggestionToken = 0
+
+function resetSuggestions() {
+  suggestionToken += 1
+  generatedSuggestions.value = []
+  suggestionNotice.value = ''
+  suggestionsLoading.value = false
+}
+
+async function loadSuggestions(response) {
+  resetSuggestions()
+
+  const token = suggestionToken
+  const count = suggestionCount.value
+
+  suggestionsLoading.value = true
+
+  try {
+    const items = response.trigger === 'suggest-skills'
+      ? await suggestionEngine.getSkillSuggestions({
+        mode: response.target,
+        treeId: response.subsection,
+        count
+      })
+      : await suggestionEngine.getWorkoutSuggestions({
+        mode: response.target,
+        count
+      })
+
+    if (token !== suggestionToken) {
+      return
+    }
+
+    generatedSuggestions.value = items
+
+    if (items.length === 0) {
+      suggestionNotice.value = 'Keine passenden Vorschläge gefunden.'
+    }
+  } catch (error) {
+    console.error('Questline-Vorschläge konnten nicht geladen werden', error)
+
+    if (token === suggestionToken) {
+      suggestionNotice.value = 'Vorschläge konnten nicht geladen werden.'
+    }
+  } finally {
+    if (token === suggestionToken) {
+      suggestionsLoading.value = false
+    }
+  }
+}
+
+function handleSuggestion(suggestion) {
+  const questlineTitle = String(runner.currentQuestline?.title || '')
+  const runId = runner.runId || ''
+
+  runner.markRunUsed()
+
+  if (suggestion.type === 'skill') {
+    emitStorylineEvent({
+      type: 'response',
+      questlineTitle,
+      runId,
+      responseTitle: suggestion.title,
+      actionLabel: `Skill „${suggestion.title}“ geöffnet`
+    })
+
+    skillTreeSettings.activeSkillTreeId = suggestion.treeId
+    runner.close()
+    router.push({
+      path: '/skills',
+      query: {
+        tree: suggestion.treeId,
+        skill: suggestion.skillId
+      }
+    })
+
+    return
+  }
+
+  if (suggestion.type === 'workout') {
+    emitStorylineEvent({
+      type: 'response',
+      questlineTitle,
+      runId,
+      responseTitle: suggestion.title,
+      actionLabel: `Workout „${suggestion.title}“ geöffnet`
+    })
+
+    const template = findWorkoutTemplate(suggestion.templateId)
+
+    if (template) {
+      workoutBuilder.requestTemplate(template.id)
+    }
+
+    runner.close()
+    router.push('/builder')
+  }
+}
+
+async function handleResponse(response) {
   if (!isResponseActionable(response)) {
+    return
+  }
+
+  if (
+    ![
+      'next',
+      'close',
+      'track-sleep',
+      'suggest-skills',
+      'suggest-workouts'
+    ].includes(response.trigger)
+  ) {
+    runner.markRunUsed()
+  }
+
+  // Direktes Sleep-Tracking: Rückmeldung als Toast, weil der Narrator
+  // außerhalb der Storyline keinen Chat-Verlauf besitzt.
+  if (response.trigger === 'track-sleep') {
+    const result = trackSleep(response.target)
+
+    if (result.tracked || response.openModule) {
+      runner.markRunUsed()
+    }
+
+    emitStorylineEvent({
+      type: 'response',
+      questlineTitle: String(runner.currentQuestline?.title || ''),
+      runId: runner.runId || '',
+      responseTitle: String(response.title || ''),
+      actionLabel: result.message
+    })
+
+    Notify.create({
+      type: result.tracked ? 'positive' : 'warning',
+      message: result.message,
+      timeout: 2600
+    })
+
+    if (response.openModule) {
+      const module = resolveRlgModuleType('sleep')
+
+      moduleDialog.openModule({
+        moduleType: module.value,
+        title: module.label
+      })
+    }
+
+    // Ohne gültigen Eintrag bleibt der Narrator offen, außer das Modul
+    // wurde ohnehin geöffnet – dann ist der Dialog das Ziel.
+    if (!result.tracked && !response.openModule) {
+      return
+    }
+
+    if (response.closeNarrator !== false) {
+      runner.close()
+    }
+
     return
   }
 
@@ -656,11 +991,63 @@ function handleResponse(response) {
   emitStorylineEvent({
     type: 'response',
     questlineTitle: String(runner.currentQuestline?.title || ''),
+    runId: runner.runId || '',
     responseTitle: String(response.title || ''),
     actionLabel: responseActionLabel(response)
   })
 
+  if (
+    response.trigger === 'suggest-skills' ||
+    response.trigger === 'suggest-workouts'
+  ) {
+    await loadSuggestions(response)
+
+    return
+  }
+
+  if (response.trigger === 'open-rlg-module') {
+    const module = resolveRlgModuleType(response.target)
+
+    runner.close()
+    moduleDialog.openModule({
+      moduleType: module.value,
+      title: module.label
+    })
+
+    return
+  }
+
+  if (response.trigger === 'open-questline') {
+    const questline = questlineStore.getQuestline(response.target)
+
+    if (questline?.active) {
+      runner.close()
+      runner.startQuestline(questline.id)
+    }
+
+    return
+  }
+
   if (response.trigger === 'open-route') {
+    if (
+      response.target === '/skill-tree' &&
+      response.subsection &&
+      skillTreeCatalog.value[response.subsection]
+    ) {
+      skillTreeSettings.activeSkillTreeId = response.subsection
+    }
+
+    if (
+      response.target === '/builder' &&
+      response.subsection
+    ) {
+      const template = findWorkoutTemplate(response.subsection)
+
+      if (template) {
+        workoutBuilder.requestTemplate(template.id)
+      }
+    }
+
     if (response.closeNarrator !== false) {
       runner.close()
     }
@@ -881,10 +1268,44 @@ onBeforeUnmount(() => {
 
 .questline-narrator__responses {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
   gap: 6px;
 
   padding: 8px 16px;
+}
+
+.questline-narrator__suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  padding: 8px 16px;
+
+  border-top: 1px dashed color-mix(
+    in srgb,
+    currentColor 18%,
+    transparent
+  );
+}
+
+.questline-narrator__suggestions-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.questline-narrator__suggestions-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
 }
 
 .questline-narrator__actions {

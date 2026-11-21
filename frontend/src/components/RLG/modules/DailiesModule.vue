@@ -497,8 +497,7 @@ const pagination = ref({
 })
 
 const modelData = computed(() => {
-  const entry = rlgPagesStore.moduleLayout
-    .find(entry => entry.id === props.id)
+  const entry = rlgPagesStore.findModule(props.id)
 
   if (!entry) {
     return {}

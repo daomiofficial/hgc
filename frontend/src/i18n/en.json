@@ -282,8 +282,29 @@
         "bar": "Add status bar",
         "dailies": "Add dailies",
         "quests": "Add quests",
+        "sleep": "Add sleep tracker",
         "ticker": "Add ticker",
         "timer": "Add timer"
+      }
+    },
+    "pages": {
+      "previous": "Left page",
+      "next": "Right page"
+    },
+    "moduleDialog": {
+      "close": "Close",
+      "fallbackTitle": "RLG module",
+      "missing": "This module no longer exists on your RLG pages.",
+      "openRlgPage": "Open RLG page",
+      "types": {
+        "quests": "Quests",
+        "dailies": "Dailies",
+        "sleep": "Sleep",
+        "note": "Note",
+        "bar": "Status bar",
+        "ticker": "Ticker",
+        "timer": "Timer",
+        "inventory": "Inventory"
       }
     },
     "settings": {
@@ -338,6 +359,52 @@
     "ticker": {
       "create": "Create ticker",
       "title": "Ticker"
+    },
+    "sleep": {
+      "title": "Sleep",
+      "goToSleep": "Go to sleep",
+      "wakeUp": "Wake up",
+      "statusAwake": "Awake",
+      "statusSleeping": "Sleeping",
+      "since": "since {time} · {duration}",
+      "noEntry": "No entry yet – start with “Go to sleep”.",
+      "lastEntry": "Last: {kind} at {time}",
+      "kindSleep": "sleep",
+      "kindWake": "wake",
+      "undo": "Delete last entry",
+      "undoMessage": "{kind} at {time} will be removed.",
+      "addEntry": "Add entry",
+      "editEntry": "Edit entry",
+      "date": "Date",
+      "time": "Time",
+      "invalidDateTime": "Please enter date and time.",
+      "futureEntry": "The time is in the future.",
+      "coverage": "Recorded: {recorded} of {total} nights",
+      "implausibleHint": "Periods over 24 h are not counted ({count}).",
+      "implausibleEntry": "Implausible (over 24 h) – not counted in the statistics.",
+      "deleteLastSession": "Delete last session",
+      "deleteSessionTitle": "Delete last session?",
+      "deleteSessionMessage": "{date}: sleep {sleep} → wake {wake} will be removed.",
+      "historyCount": "History ({count})",
+      "deleteEntry": "Delete entry",
+      "deleteEntryTitle": "Delete entry?",
+      "deleteEntryMessage": "{kind} on {date} at {time} will be removed.",
+      "orphanWake": "No “Go to sleep” before it – does not count as sleep duration.",
+      "replacedSleep": "Replaced by a newer “Go to sleep” entry.",
+      "rangeLabel": "Statistics range",
+      "rangeShort": "{count} d",
+      "lastSleep": "Last sleep",
+      "currentAwake": "Current awake time",
+      "timelineTitle": "Sleep rhythm",
+      "timelineGap": "No entries (over 24 h)",
+      "nowShort": "now",
+      "sinceTime": "since {time}",
+      "currentlySleeping": "currently sleeping",
+      "longAwakeHint": "Awake for over 2 days – is the last entry correct?",
+      "longAwakeEntry": "Awake period over 2 days – unusual, please check the entries.",
+      "averageSleep": "Avg. sleep",
+      "averageTimes": "Avg. bedtime / wake",
+      "empty": "No completed sleep phases in this range yet."
     }
   },
   "RLGPage": {
@@ -529,6 +596,8 @@
     "edit": "edit",
     "itsbananatime": "It's banana time!",
     "language": {
+      "current": "Current language",
+      "switch": "Switch language",
       "de": {
         "notavailable": "Diese Seite ist nicht auf Deutsch verfügbar. Versuchen Sie die Übersetzungsfunktion Ihres Browsers."
       }

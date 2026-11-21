@@ -32,6 +32,10 @@ export const useStoreWorkoutBuilder = defineStore(
     const playlist = ref([])
     const savedSnapshot = ref(null)
 
+    // Flüchtiger Navigationswunsch: Ein Questline-Button öffnet den Builder
+    // und soll dort direkt ein Template auswählen. Nicht persistiert.
+    const pendingTemplateId = ref(null)
+
     // Aktuelle Workout-Session (Checkbox-Tracking). Device-lokal,
     // überlebt App-Reloads, endet spätestens um Mitternacht.
     const sessionId = ref(null)
@@ -138,6 +142,22 @@ export const useStoreWorkoutBuilder = defineStore(
 
       startSession()
       createSnapshot()
+    }
+
+    /**
+     * Merkt ein Template, das beim nächsten Öffnen/Aufruf des Builders
+     * direkt geladen werden soll (Questline-Antwort „Seite X + Subsection“).
+     */
+    function requestTemplate(id) {
+      pendingTemplateId.value = String(id || '').trim() || null
+    }
+
+    function consumePendingTemplate() {
+      const id = pendingTemplateId.value
+
+      pendingTemplateId.value = null
+
+      return id
     }
 
     // endregion WORKOUT
@@ -376,6 +396,7 @@ export const useStoreWorkoutBuilder = defineStore(
       sessionId,
       sessionStartedAt,
       sessionProgress,
+      pendingTemplateId,
       ready,
 
       loadStore,
@@ -388,6 +409,8 @@ export const useStoreWorkoutBuilder = defineStore(
       setWorkoutName,
       setPlaylist,
       newWorkout,
+      requestTemplate,
+      consumePendingTemplate,
 
       startSession,
       ensureSession,

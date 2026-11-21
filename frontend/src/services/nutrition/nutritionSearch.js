@@ -19,13 +19,18 @@
  *   einer neuen BLS-Tabelle veralten.
  * - Pins: angepinnte Lebensmittel stehen immer oben; leere Suche liefert
  *   die Pins.
+ * - Zuletzt verwendet: Treffer, die der Nutzer zuletzt eingetragen hat,
+ *   stehen nach den Pins und vor der normalen Relevanz (neueste zuerst).
  *
  * Bewusst KEINE Nährwerte: die Suche arbeitet nur auf dem schlanken
  * Index (id, nameDe, nameEn, group).
  * -------------------------------------------------------------------------
  */
 
-import {NUTRITION_SYNONYMS} from './nutritionSynonyms.js'
+import {
+  NUTRITION_PHRASE_SYNONYMS,
+  NUTRITION_SYNONYMS
+} from './nutritionSynonyms.js'
 
 // region STATE DEFINITIONS
 
@@ -626,6 +631,10 @@ function splitCompound(token, vocabulary) {
  *   ["haehnchen", "brust"]      (aus den Synonymen)
  * ]
  *
+ * Mehrwort-Synonyme werden vor der Einzelwort-Zuordnung geprüft:
+ * "oat milk" ergibt EINE Gruppe, die auch auf "haferdrink" passt. Sonst
+ * würden "oat" und "milk" getrennt gesucht und nie zusammenpassen.
+ *
  * @param {string} query
  * @param {Set<string>} vocabulary
  * @returns {string[][][]}
@@ -635,27 +644,90 @@ function buildQueryGroups(query, vocabulary) {
     token.length >= 2 && !QUERY_STOPWORDS.has(token)
   ))
 
-  return rawTokens.map(token => {
-    const alternatives = new Map()
+  const groups = []
+  let index = 0
 
-    addAlternative(alternatives, [token])
+  while (index < rawTokens.length) {
+    const phrase = findPhrase(rawTokens, index)
 
-    for (const synonym of NUTRITION_SYNONYMS[token] ?? []) {
-      const parts = synonym.split(' ').filter(Boolean)
+    if (phrase) {
+      const alternatives = new Map()
 
-      if (parts.length > 0) {
-        addAlternative(alternatives, parts)
+      addAlternative(alternatives, phrase.parts)
+
+      for (const synonym of NUTRITION_PHRASE_SYNONYMS[phrase.key] ?? []) {
+        const parts = synonym.split(' ').filter(Boolean)
+
+        if (parts.length > 0) {
+          addAlternative(alternatives, parts)
+        }
       }
+
+      groups.push([...alternatives.values()])
+      index += phrase.parts.length
+      continue
     }
 
-    const split = splitCompound(token, vocabulary)
+    groups.push(buildTokenGroup(rawTokens[index], vocabulary))
+    index++
+  }
 
-    if (split.length > 1) {
-      addAlternative(alternatives, split)
+  return groups
+}
+
+/** Längste Wortfolge, für die ein Mehrwort-Synonym existiert. */
+const MAX_PHRASE_TOKENS = 3
+
+/**
+ * Sucht am aktuellen Wortindex das längste bekannte Mehrwort-Synonym.
+ *
+ * @param {string[]} tokens
+ * @param {number} start
+ * @returns {{key: string, parts: string[]}|null}
+ */
+function findPhrase(tokens, start) {
+  const maxLength = Math.min(MAX_PHRASE_TOKENS, tokens.length - start)
+
+  for (let length = maxLength; length >= 2; length--) {
+    const parts = tokens.slice(start, start + length)
+    const key = parts.join(' ')
+
+    if (Object.prototype.hasOwnProperty.call(NUTRITION_PHRASE_SYNONYMS, key)) {
+      return {key, parts}
     }
+  }
 
-    return [...alternatives.values()]
-  })
+  return null
+}
+
+/**
+ * ODER-Alternativen für ein einzelnes Suchwort (Original, Synonyme,
+ * zerlegtes Kompositum).
+ *
+ * @param {string} token
+ * @param {Set<string>} vocabulary
+ * @returns {string[][]}
+ */
+function buildTokenGroup(token, vocabulary) {
+  const alternatives = new Map()
+
+  addAlternative(alternatives, [token])
+
+  for (const synonym of NUTRITION_SYNONYMS[token] ?? []) {
+    const parts = synonym.split(' ').filter(Boolean)
+
+    if (parts.length > 0) {
+      addAlternative(alternatives, parts)
+    }
+  }
+
+  const split = splitCompound(token, vocabulary)
+
+  if (split.length > 1) {
+    addAlternative(alternatives, split)
+  }
+
+  return [...alternatives.values()]
 }
 
 /**
@@ -972,23 +1044,26 @@ function shapePenalty(meta) {
  * @param {string} query
  * @param {{
  *   pins?: Object<string, number>,
+ *   recent?: Object<string, number>,
  *   includeBuckets?: string[],
  *   excludeBuckets?: string[]
  * }} [options] `includeBuckets` ist der Normalfall (leer = alle).
  *   `excludeBuckets` bleibt für Aufrufer/Tests erhalten.
  * @returns {Array<object>} Treffer mit `state`, `stateBucket`, `buckets`,
- *   `pinned` und `pinnedAt`; sortiert (Pins zuerst).
+ *   `pinned`, `pinnedAt`, `recent` und `recentAt`; sortiert (Pins zuerst,
+ *   dann zuletzt verwendete).
  */
 export function searchFoods(foods, query, options = {}) {
   const corpus = getCorpus(foods)
   const pins = normalizePins(options.pins)
+  const recent = normalizePins(options.recent)
   const included = normalizeBuckets(options.includeBuckets)
   const excluded = normalizeBuckets(options.excludeBuckets)
   const trimmed = String(query ?? '').trim()
 
   // Leere Suche: die Pins sind die Liste.
   if (trimmed === '') {
-    return getPinnedResults(corpus, pins, included, excluded)
+    return getPinnedResults(corpus, pins, included, excluded, recent)
   }
 
   const groups = buildQueryGroups(trimmed, corpus.vocabulary)
@@ -1049,18 +1124,22 @@ export function searchFoods(foods, query, options = {}) {
     }
 
     const pinnedAt = pins[meta.food.id] ?? 0
+    const recentAt = recent[meta.food.id] ?? 0
 
     results.push({
       meta,
       score,
       pinned: pinnedAt > 0,
-      pinnedAt
+      pinnedAt,
+      recentAt
     })
   }
 
   results.sort(compareResults)
 
-  return results.map(result => toResult(result.meta, result.pinnedAt))
+  return results.map(result => (
+    toResult(result.meta, result.pinnedAt, result.recentAt)
+  ))
 }
 
 /**
@@ -1068,9 +1147,10 @@ export function searchFoods(foods, query, options = {}) {
  * @param {Object<string, number>} pins
  * @param {Set<string>} included
  * @param {Set<string>} excluded
+ * @param {Object<string, number>} recent
  * @returns {Array<object>}
  */
-function getPinnedResults(corpus, pins, included, excluded) {
+function getPinnedResults(corpus, pins, included, excluded, recent) {
   const results = []
 
   for (const [id, pinnedAt] of Object.entries(pins)) {
@@ -1080,7 +1160,11 @@ function getPinnedResults(corpus, pins, included, excluded) {
       continue
     }
 
-    results.push({meta, pinnedAt})
+    results.push({
+      meta,
+      pinnedAt,
+      recentAt: recent[id] ?? 0
+    })
   }
 
   results.sort((a, b) => (
@@ -1088,13 +1172,20 @@ function getPinnedResults(corpus, pins, included, excluded) {
     a.meta.nameDe.localeCompare(b.meta.nameDe, 'de')
   ))
 
-  return results.map(result => toResult(result.meta, result.pinnedAt))
+  return results.map(result => (
+    toResult(result.meta, result.pinnedAt, result.recentAt)
+  ))
 }
 
 /**
+ * Sortierung: Pins zuerst, danach zuletzt verwendete Treffer (neueste
+ * zuerst), dann die normale Relevanz. Innerhalb der letzten Gruppe
+ * entscheidet der Such-Score.
+ *
  * @param {Object} result
  * @param {Object} result.meta
  * @param {number} result.pinnedAt
+ * @param {number} result.recentAt
  * @param {number} result.score
  * @returns {number}
  */
@@ -1108,6 +1199,20 @@ function compareResults(a, b) {
       a.meta.nameDe.localeCompare(b.meta.nameDe, 'de')
   }
 
+  const aRecent = a.recentAt > 0
+  const bRecent = b.recentAt > 0
+
+  if (aRecent !== bRecent) {
+    return aRecent ? -1 : 1
+  }
+
+  if (aRecent && bRecent) {
+    return b.recentAt - a.recentAt ||
+      b.score - a.score ||
+      a.meta.nameDe.length - b.meta.nameDe.length ||
+      a.meta.nameDe.localeCompare(b.meta.nameDe, 'de')
+  }
+
   return b.score - a.score ||
     a.meta.nameDe.length - b.meta.nameDe.length ||
     a.meta.nameDe.localeCompare(b.meta.nameDe, 'de')
@@ -1116,16 +1221,19 @@ function compareResults(a, b) {
 /**
  * @param {object} meta
  * @param {number} pinnedAt
+ * @param {number} [recentAt]
  * @returns {object}
  */
-function toResult(meta, pinnedAt) {
+function toResult(meta, pinnedAt, recentAt = 0) {
   return {
     ...meta.food,
     state: meta.state,
     stateBucket: meta.stateBucket,
     buckets: meta.buckets,
     pinned: pinnedAt > 0,
-    pinnedAt
+    pinnedAt,
+    recent: recentAt > 0,
+    recentAt
   }
 }
 
@@ -1154,6 +1262,9 @@ function matchesBuckets(meta, included, excluded) {
 }
 
 /**
+ * Macht aus einer beliebigen Map foodId → Zeitstempel eine saubere
+ * Kopie. Wird für Pins und "zuletzt verwendet" gleichermaßen genutzt.
+ *
  * @param {unknown} pins
  * @returns {Object<string, number>}
  */

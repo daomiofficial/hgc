@@ -15,7 +15,7 @@
 > Stats-Anzeige oder FSA-Pfaden **im selben Schritt** hier nachziehen.
 > Bei Widerspruch gilt der Code; danach diese Datei korrigieren.
 >
-> **Stand:** 18.11.2026 · Diagramme in Mermaid (rendert auf GitHub; in VS Code
+> **Stand:** 21.11.2026 · Diagramme in Mermaid (rendert auf GitHub; in VS Code
 > ggf. Erweiterung). Keine Code-Dumps, nur Flüsse und Feldnamen.
 > §0 beschreibt die drei Auslieferungsebenen (PWA/APK/Desktop) und welche
 > Handler je Ebene ersetzt werden müssen.
@@ -32,6 +32,7 @@
 
 **Header / Chrome**
 - Header = Layout-Chrome, nicht Page-Inhalt → `components/layout/LayoutHeader.vue`
+- UI-Sprache → `components/general/LanguageMenuButton.vue` im Design-Expansion-Header von `LayoutSettings.vue`; setzt `vue-i18n`, `document.documentElement.lang` und `hgc-locale`. `getGlobalLanguage()` liest denselben Zustand.
 - Modi `normal | scroll | auto` → `stores/layoutHeaderStore.js` · `data/headerModes.js`
 - Ausblenden/Reveal → `layoutHeaderStore` (`hideHeader`, `revealHeader`)
 - Fullscreen = Geräte-/Chrome-Funktion, koppelt den Header → `composables/useWebsiteFullscreen.js`; Einstieg im „Ansicht & Layout“-Menü (`LayoutHeader.vue`) zusammen mit Header aus-/einblenden und Seitenwechsel.
@@ -42,11 +43,12 @@
 - `ButtonInfoDialog` → `components/button/ButtonInfoDialog.vue`
 - `ShareDialog` → `components/share/ShareDialog.vue`
 - `InputDialog` → `components/general/InputDialog.vue`
+- RLG-Module als Dialog → `components/RLG/RLGModuleDialog.vue` (Wrapper, öffnet bestehende Module unverändert; Opener: `stores/RLG/module-dialog-store.js`)
 - Skilltree-Verwaltung → `components/skilltree/SkillTreeManager.vue`; Export/Delete → `components/skilltree/SkillTree.vue`
 
 **Main Pages (Einstieg von außen)**
 - `HomePage` → `frontend/src/pages/HomePage.vue` — Einstieg Nr. 1 (Club/Tools)
-- Werkzeuge: `WorkoutBuilderPage`, `VideoLibraryPage`, `StatisticsPage`, `SkillTreePage` (+ `SkillTreesPage` Verwaltung, `SkillTreeFocusPage`) → `pages/`
+- Werkzeuge: `WorkoutBuilderPage`, `VideoLibraryPage`, `StatisticsPage`, `SkillTreePage` (+ `SkillTreesPage` Verwaltung, `SkillTreeFocusPage`, `SkillsPage`) → `pages/`
 - Alltag: `RLGPage`, `NutritionPage`, `QuestlinesPage`, `CharacterProfilePage`, `ChallengesPage` → `pages/`
 - Info: `AboutUsPage`, `CreditsPage`, `SystemMapPage`, `ToolsTestPage`, `ChangelogPage`, `ImpressumPage`, `DatenschutzPage` → `pages/`
 - Route-Einstieg: `router/routes.js` → `MainLayout` → Page
@@ -378,7 +380,7 @@ Stufen-Aufstieg beim Loggen: `submitTrackSkill` vergleicht vor/nach der Buchung 
 
 ```mermaid
 flowchart LR
-  A["NutritionPage<br/>Einträge / Rezepte / Pins"] --> B["hgc-nutrition<br/>days / target / pins / recipes"]
+  A["NutritionPage<br/>Einträge / Rezepte / Pins"] --> B["hgc-nutrition<br/>days / target / pins / recent / recipes / customFoods"]
   K["BLS-Katalog<br/>public/data (read-only)"] --> A
   R["DGE / EU-NRV / Bounds<br/>nutritionReferences.js"] --> A
   B --> C["getDailyTotals(range)"]
@@ -475,7 +477,7 @@ flowchart LR
 | `hgc-video-library` | Videos, Tags, `localFilePath` | nein | ja |
 | `hgc-workout-statistics` | Einträge, Marker, Rewards | ja | ja |
 | `hgc-skilltrees` | Nodes inkl. `mastery`/`xp` | ja | ja |
-| `hgc-nutrition` | Tagebuch, Ziele, Pins, Rezepte | ja | ja |
+| `hgc-nutrition` | Tagebuch, Ziele, Pins, zuletzt verwendet, Rezepte, eigene Foods | ja | ja |
 | `hgc-quest-statistics` | Quest-Fortschritt | ja | ja |
 | `hgc-character-profile` | Profil + Karten-Konfiguration | ja | ja |
 | `hgc-music` | Tracks/Playlists (Pfade) | nein | ja |
@@ -510,3 +512,79 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 - [ ] Neue Browser-/Geräte-API (Dateien, Benachrichtigungen, Deep Links, Kamera) → §0 prüfen: funktioniert sie im Android-WebView bzw. Electron? Sonst Adapter + Ersatzweg dort eintragen.
 - [ ] Neuer Store/Key → §7 + `AI-README.md` §6.
 - [ ] Stand-Datum oben aktualisieren.
+
+---
+
+## 10. Algorithmen & Vorschläge
+
+- **Zugriffspunkt:** `frontend/src/algorithms/` – `index.js`, `random.js`, `suggestions/skills.js`, `suggestions/workouts.js`, `registry.js`, `README.md`. Reine Funktionen: kein Pinia, kein Storage, kein Router, keine Vue-Abhängigkeit; Zufall über injizierbares `rng` (Default `Math.random`).
+- **Katalog:** Jeder Algorithmus exportiert eine Definition mit Titel, Eingaben, Filtern, Gewichten und Ergebnis; `registry.js` sammelt sie. Die Seite `/algorithms` (Button auf der Systemkarte) liest den Katalog, zeigt einen Decision Tree mit Prozent-Gewichten und aktualisiert den Select automatisch bei neuen Einträgen.
+- **Vertrag:** Stores/Pages sammeln Kandidaten und Faktoren als einfache Objekte, der Algorithmus liefert nur eine geordnete Auswahl zurück. Keine Persistenz der Vorschläge; erst die gewählte Aktion wird gespeichert.
+- **Skills:** bestehende Node-Daten `data.focusTier` nutzen (3 = Primär, 2 = Sekundär, 1 = Beobachten, 0/fehlt = kein Fokus). Gewicht = Stufe (3/2/1), 0 ausschließen. Optional „zuletzt genutzt“ (letzte Skill-Buchung) als Zusatzfaktor.
+- **Workouts:** Template-`trackingPeriod` (`session`/`daily`/`weekly`) nutzen. Erledigte Templates (`isVideoChecked` für alle Playlist-Videos in der jeweiligen Periode) ausschließen; Priorität `weekly` > `daily` > `session`, plus mindestens ein Session-Vorschlag. Optional „zuletzt genutzt“ als Tie-Breaker.
+- **Default:** 3 Vorschläge, Maximum 5 (`hgc-config.questlineSuggestionCount`); gewichtete Zufallsauswahl ohne Wiederholung. Anzahl ist UI-Präferenz, nicht Algorithmus-Konstante.
+- **Questline-Anbindung:** Trigger `suggest-skills` (`target` = `focus|recent`, `subsection` optional Tree-ID) und `suggest-workouts` (`target` = `period|recent`). Der Narrator erzeugt temporäre Antwort-Buttons; Skills öffnen `/skills?tree=&skill=`, Workouts den Builder mit Template-Subsection.
+
+---
+
+## 11. Questlines & Storyline (gekoppelt)
+
+> Zwei Oberflächen derselben Mechanik: Questlines liefern Blöcke/Antworten, der
+> Narrator spielt sie, die Storyline zeigt den Verlauf und startet sie per
+> Eingabe/Quick-Button. Getrennte Stores, gemeinsame Trigger-/Antwort-Logik.
+
+### 11.1 Bausteine
+- **Seiten:** `/questlines` (`pages/QuestlinesPage.vue`: drei aufklappbare Bereiche Regelmäßig/Seed/Eigene, je eine `SortableList` mit Lock + Confirm, Editor, Start/Stop) und `/storyline` (`pages/StorylinePage.vue`: Verlauf, Chat-Eingabe, Quick-Buttons, Inline-Questline).
+- **Daten:** `hgc-questlines` (`stores/questlines/storeQuestlines.js`, Sync + Fullbackup; `data/questlines/`: `seedQuestlines.js`, `questlineTriggers.js`, `questlineResponseTriggers.js`, `questlineSounds.js`) und `hgc-storyline` (`stores/storyline/storeStoryline.js`, lokal + Fullbackup, **nicht** im Sync; `data/storyline/`: `storylineIntents.js`, `storylineEvents.js`, `storylineGreeting.js`).
+- **Ausführung:** `stores/questlines/storeQuestlineRunner.js` (Trigger/Fokus/Queue/`runId`/`runUsed`, nicht persistiert) → `components/questlines/QuestlineNarrator.vue` (global in `MainLayout`) bzw. Inline-Chat; Antworten über `useQuestlineResponseActions.js`, zwei-zeilige Buttons über `QuestlineResponseButton.vue`.
+- **Icon/Meta:** `data/appIcons.js` + `useAppIcons.js` (Icon-Priorität Navigation → Quick-Button → Fallback) und `useQuestlineResponsePresentation.js` (Referenz/Detail/Modus: Dialog, Jump, Tab, Auswahl, Inline).
+- **Sleep:** `composables/useSleepTracking.js` prüft den Zustand (`wake` nur beim Schlafen, `sleep` nur beim Wachsein) und schreibt über `useStoreSleep.addEntry`; `track-sleep` meldet den Status und öffnet optional den Sleep-Dialog.
+- **Storyline-Spiegel:** Der Narrator meldet Blöcke/Antworten/Aktionen über `storylineEvents.js`; die Storyline schreibt sie in `hgc-storyline` (User-/Dev-Modus, History-Modus, gestaffelte Einblendung).
+- **Allgemeine Liste:** `components/general/SortableList.vue` – Default-Modus mit Lock-Header (`v-model:unlocked`), Edit rechts, Delete nur entsperrt, optionalem `ConfirmDeleteDialog`; Feature-Slots `item`, `actions`, `header-actions`, `below`, `empty`.
+
+### 11.2 Fluss
+1. Trigger (`app-open`, `app-return`, `session-start`, `manual`) → Runner prüft `active` + `lastRunAt` → Narrator.
+2. Narrator zeigt Block → Antwort → Aktion: `next`, `close`, `open-route` (optional `subsection`), `open-url`, `open-skilltree`, `suggest-skills`, `suggest-workouts`, `open-rlg-module`, `open-questline`, `track-sleep`.
+3. Route/Skilltree: `router.push` im selben Tab, Narrator optional schließen; URL: neuer Tab; RLG-Module: `RLGModuleDialog`; Questline: Wechsel; Sleep: Eintrag + optional Modul.
+4. Storyline: Eingabe/Quick-Button startet eine Questline manuell; Antworten laufen durch denselben Handler; Aktionen erscheinen als Verlaufseinträge.
+5. Nutzung: Erst `open-*`/`track-sleep`/gewählte Suggestion markieren den Lauf als genutzt; reines Weiter/Schließen entfernt den kompletten `runId`-Verlauf.
+
+### 11.3 RLG-Module als Dialog (Questline-Anbindung)
+- **Wrapper:** `components/RLG/RLGModuleDialog.vue` – einheitlicher Rahmen (Typ-Caption + Close, scrollbarer Body; Desktop `min(720px, 96vw)` / 90 vh, Mobil vollflächig). Rendert **unveränderte** Module über `ModuleSelector`.
+- **Auflösung:** `useRLGPagesStore.findModule(moduleId)` (bevorzugt, alle drei Seiten) oder erster Eintrag von `moduleType`; fehlt das Modul, zeigt der Dialog einen Hinweis + „Zur RLG-Seite".
+- **Öffnen:** `useRLGModuleDialogStore.openModule({moduleId|moduleType, title?, persistent?})` (`stores/RLG/module-dialog-store.js`); Host global in `MainLayout`. Kein neuer Storage-Key, kein Sync.
+- **Anbindung:** `open-rlg-module` (Editor: Modultyp; Default Sleep) und `track-sleep` (`openModule`) öffnen den Dialog; Timer bewusst nicht als Dialog, weil Schließen das Modul unmountet und den Worker beendet.
+
+---
+
+## 12. Skilltree & Skills (gekoppelt)
+
+> Der Skilltree ist die Bearbeitungs- und Trainingsfläche; „Skills" ist die
+> **read-only Aggregat-Ansicht** derselben Knoten über alle Trees. Es gibt
+> keinen zweiten Skill-Speicher: Die Skills-Seite liest nur `hgc-skilltrees`
+> (+ Seeds) und schreibt nichts.
+
+### 12.1 Bausteine
+- **Seiten:** `/skill-tree` (+ Aliase `skill-trees`, `skilltree`, `skilltrees`; `pages/SkillTreePage.vue`), `/skill-tree/manage` (`SkillTreesPage.vue`), `/skill-tree/focus` (`SkillTreeFocusPage.vue`), `/skills` (`SkillsPage.vue`, ohne Navigations-Eintrag; Einstieg über die Bibliothek).
+- **Canvas:** `components/skilltree/SkillTree.vue` (Vue Flow) mit `SkillNode`/`SkillOrb`/`SkillEdge`, Detail-Panel und Werkzeugen; Bibliothek/Verwaltung `SkillTreeManager.vue`, Fokus-Karten `SkillTreeMiniView.vue`.
+- **Skills-Ansicht:** `SkillList.vue` (Suche, Tastatur, „heute trainiert"), `SkillDetailBadges.vue`, `SkillDetailText.vue`, `SkillProgressBars.vue`, Cover über `SkillNode`.
+- **Daten:** `hgc-skilltrees` (`stores/skilltree/skilltree-store.js`, Schema 2: `trees` mit Nodes/Edges/Composition, `collapsedNodes`; Seed-Merge in `migrateState()`) und `hgc-skilltree-settings` (`stores/skilltree/settings-store.js`: aktiver Tree, `customSkillTrees`, Titel/Reihenfolge/Sichtbarkeit, Anzeige-Optionen, Fokus-Slots, Tracking-Raten, Playlist-Staging). Beide im Sync + Fullbackup.
+- **Katalog:** `data/skilltree/catalog.js` – `buildSkillTreeCatalog()` merged `seedSkillTrees` + `customSkillTrees` und wendet `skillTreeTitles`/`skillTreeOrder` an; `skillTreeDesigns` = Modern/Fantasy/Arcane.
+
+### 12.2 Datenfluss
+1. **Quelle:** Gespeicherter Tree (`skillTreeStore.getSkillTree(treeId)`) → sonst Seed (`seedSkillTrees[treeId]`). Gespeicherte Nodes tragen ihre Felder unter `data`, Seeds flach (`node.data ?? node`).
+2. **Skills-Seite:** Pro Tree nur `type === 'skill'` → nach `title` (case-insensitiv) gruppiert = **ein** Listeneintrag mit `occurrences[{treeId,nodeId}]` und `treeTitles`; Sortierung A–Z. Tree-Filter reduziert auf einen Tree, „Alle Skills" zeigt das Aggregat.
+3. **Auswahl:** `?tree=&skill=` wählt die Occurrence; Duplikat-Chips wechseln den Tree; „Im Skilltree öffnen" → `/skill-tree?tree=&node=`. Kein Schreibpfad auf der Seite.
+4. **Training (read-only):** „heute trainiert" liest `hgc-workout-statistics` (Einträge `type:'skill'` mit `skillRef {treeId,nodeId}` → `count`/`minutes`/`workoutMinutes`).
+
+### 12.3 Buchung & Punkte (Details §2)
+- Tracking (Log-Menü, Skill-Video, Builder) → `services/tracking/trackSkillProgress.js` → Mastery/XP/State am Node in `hgc-skilltrees` + Statistik-Eintrag in `hgc-workout-statistics`.
+- Charakterpunkte werden **abgeleitet** (Stufen × Tree-Leitwert/Override, `utils/skilltree/skillPoints.js`); Profil und Statistik lesen live, keine zweite Speicherung.
+- Skill-XP = Wissen (0–3.000), Skill-Mastery = Umsetzung (0–10.000); Level abgeleitet.
+
+### 12.4 Abgrenzung / bekannte Punkte
+- Kein eigener Skill-Store für die Skills-Seite; gleiche Titel in mehreren Trees werden **nicht** zusammengeführt, sondern als Occurrences gezeigt.
+- Seeds werden von der Skills-Seite nie geschrieben; Änderungen bleiben im Tree (Editor) bzw. im Tracking.
+- Video-Identität/Dedupe von Skill-Inhalten liegt in §9.7 (Video-Identity), nicht hier.
+
+

@@ -9,7 +9,9 @@
  * 4. Ranking (Grundlebensmittel vor Gerichten/Zutaten)
  * 5. Einschlussfilter (inkl. "ohne Angabe", "sonstige" und frittiert)
  * 6. Pins (Sortierung, Filterung, ungültige Werte)
- * 7. Ergebnisform und Synonymdatei
+ * 7. Zuletzt verwendet (Ranking nach Pins)
+ * 8. Ergebnisform und Synonymdatei
+ * 9. Mengenangabe am Ende des Suchtexts
  *
  * Die Prüfungen arbeiten gegen den echten BLS-Index. Ändert sich die
  * BLS-Tabelle, können IDs wandern; dann müssen die Erwartungen hier
@@ -24,7 +26,11 @@ import {
   searchFoods,
   STATE_FILTERS
 } from '../src/services/nutrition/nutritionSearch.js'
-import {NUTRITION_SYNONYMS} from '../src/services/nutrition/nutritionSynonyms.js'
+import {
+  NUTRITION_PHRASE_SYNONYMS,
+  NUTRITION_SYNONYMS
+} from '../src/services/nutrition/nutritionSynonyms.js'
+import {parseNutritionSearchInput} from '../src/services/nutrition/nutritionSearchInput.js'
 
 const index = JSON.parse(readFileSync(
   new URL('../public/data/nutrition-index.json', import.meta.url),
@@ -241,6 +247,33 @@ check('Englisch → Deutsch', () => {
   assert.equal(topId('potato'), 'bls:K110100')
   assert.equal(topId('bread'), 'bls:B231000')
   assert.equal(topId('pasta'), 'bls:E401000')
+})
+
+check('Milchalternativen: Milch → Drink im BLS', () => {
+  assert.equal(topId('Hafermilch'), 'bls:C660000')
+  assert.equal(topId('hafermilch'), 'bls:C660000')
+  assert.equal(topId('Sojamilch'), 'bls:H841100')
+  assert.equal(topId('Mandelmilch'), 'bls:H800000')
+  assert.equal(topId('Reismilch'), 'bls:C650000')
+})
+
+check('Milchalternativen: getrennte Schreibweise', () => {
+  assert.equal(topId('Hafer Milch'), 'bls:C660000')
+  assert.equal(topId('Soja Milch'), 'bls:H841100')
+  assert.equal(topId('Mandel Milch'), 'bls:H800000')
+})
+
+check('Milchalternativen englisch: oat/soy/almond/rice milk', () => {
+  assert.equal(topId('oat milk'), 'bls:C660000')
+  assert.equal(topId('oatmilk'), 'bls:C660000')
+  assert.equal(topId('soy milk'), 'bls:H841100')
+  assert.equal(topId('almond milk'), 'bls:H800000')
+  assert.equal(topId('rice milk'), 'bls:C650000')
+})
+
+check('Kokosmilch bleibt Kokosmilch (kein Drink-Umbau)', () => {
+  assert.equal(topId('Kokosmilch'), 'bls:H154000')
+  assert.equal(topId('coconut milk'), 'bls:H154000')
 })
 // endregion
 
@@ -519,8 +552,66 @@ check('ungültige Pin-Werte werden ignoriert', () => {
 // endregion
 
 
-// region 7) ERGEBNISFORM UND SYNONYME
-console.log('7) Ergebnisform und Synonymdatei')
+// region 7) ZULETZT VERWENDET
+console.log('7) Zuletzt verwendet')
+
+check('zuletzt verwendeter Treffer steht vor der normalen Relevanz', () => {
+  const hits = search('Apfel', {recent: {'bls:F110400': 100}})
+
+  assert.equal(hits[0].id, 'bls:F110400')
+  assert.equal(hits[0].recent, true)
+  assert.equal(hits[0].recentAt, 100)
+  assert.equal(hits[1].recent, false)
+})
+
+check('Pins bleiben vor zuletzt verwendeten Treffern', () => {
+  const hits = search('Apfel', {
+    pins: {'bls:F110400': 50},
+    recent: {'bls:F110152': 100}
+  })
+
+  assert.equal(hits[0].id, 'bls:F110400')
+  assert.equal(hits[1].id, 'bls:F110152')
+})
+
+check('mehrere zuletzt verwendete: neueste zuerst', () => {
+  const hits = search('Apfel', {
+    recent: {
+      'bls:F110400': 100,
+      'bls:F110152': 200
+    }
+  })
+
+  assert.deepEqual(ids(hits, 2), ['bls:F110152', 'bls:F110400'])
+})
+
+check('Nicht-Treffer werden nicht nach oben gezogen', () => {
+  const hits = search('Apfel', {recent: {'bls:C352000': 999}})
+
+  assert.ok(!ids(hits, 50).includes('bls:C352000'))
+  assert.equal(hits[0].recent, false)
+})
+
+check('leere Suche bleibt die Pin-Liste', () => {
+  const hits = search('', {
+    pins: {'bls:C352000': 5},
+    recent: {'bls:F110100': 9}
+  })
+
+  assert.deepEqual(hits.map(food => food.id), ['bls:C352000'])
+})
+
+check('recent/recentAt stehen in jedem Treffer', () => {
+  const hit = top('Apfel')
+
+  assert.equal(hit.recent, false)
+  assert.equal(hit.recentAt, 0)
+})
+// endregion
+
+
+// region 8) ERGEBNISFORM UND SYNONYME
+console.log('8) Ergebnisform und Synonymdatei')
 
 check('Treffer enthält Originalfelder plus Suchmetadaten', () => {
   const hit = top('Apfel')
@@ -564,6 +655,88 @@ check('mehrwortige Synonyme bleiben erhalten', () => {
 check('Ei-Synonyme zeigen auf Hühnerei', () => {
   assert.deepEqual(NUTRITION_SYNONYMS.ei, ['huehnerei'])
   assert.ok(NUTRITION_SYNONYMS.eier.includes('huehnerei'))
+})
+
+check('Mehrwort-Synonyme sind normalisiert und mehrteilig', () => {
+  for (const [key, values] of Object.entries(NUTRITION_PHRASE_SYNONYMS)) {
+    assert.equal(normalizeText(key), key, `Schlüssel "${key}"`)
+    assert.ok(key.includes(' '), `Schlüssel "${key}" ist mehrteilig`)
+    assert.ok(Array.isArray(values) && values.length > 0, `Werte für "${key}"`)
+
+    for (const value of values) {
+      assert.equal(typeof value, 'string')
+      assert.ok(value.length > 0)
+      assert.equal(normalizeText(value), value, `Wert "${value}"`)
+      assert.ok(!value.includes('bls:'), `BLS-ID in "${value}"`)
+    }
+  }
+})
+
+check('Milch-Synonyme zeigen auf die Drink-Schreibweise', () => {
+  assert.ok(NUTRITION_SYNONYMS.hafermilch.includes('haferdrink'))
+  assert.ok(NUTRITION_SYNONYMS.sojamilch.includes('sojadrink'))
+  assert.ok(NUTRITION_SYNONYMS.mandelmilch.includes('mandeldrink'))
+  assert.ok(NUTRITION_SYNONYMS.reismilch.includes('reisdrink'))
+  assert.deepEqual(NUTRITION_PHRASE_SYNONYMS['oat milk'], ['haferdrink', 'hafer drink'])
+})
+// endregion
+
+
+// region 9) SUCHFELD-EINGABE
+console.log('9) Menge im Suchfeld')
+
+check('Zahl am Ende wird abgetrennt', () => {
+  assert.deepEqual(parseNutritionSearchInput('Haferdrink 250'), {
+    query: 'Haferdrink',
+    amount: 250
+  })
+  assert.deepEqual(parseNutritionSearchInput('Haferdrink 250 g'), {
+    query: 'Haferdrink',
+    amount: 250
+  })
+  assert.deepEqual(parseNutritionSearchInput('Haferdrink 250g'), {
+    query: 'Haferdrink',
+    amount: 250
+  })
+})
+
+check('Dezimalzahl mit Komma', () => {
+  assert.deepEqual(parseNutritionSearchInput('Mandeldrink 12,5 g'), {
+    query: 'Mandeldrink',
+    amount: 12.5
+  })
+})
+
+check('Ohne Zahl bleibt alles Suchtext', () => {
+  assert.deepEqual(parseNutritionSearchInput('Haferdrink'), {
+    query: 'Haferdrink',
+    amount: null
+  })
+  assert.deepEqual(parseNutritionSearchInput(''), {
+    query: '',
+    amount: null
+  })
+})
+
+check('Zahl im Wort (B12) ist keine Menge', () => {
+  assert.deepEqual(parseNutritionSearchInput('Vitamin B12'), {
+    query: 'Vitamin B12',
+    amount: null
+  })
+})
+
+check('Reine Zahl ohne Wörter ist keine Menge', () => {
+  assert.deepEqual(parseNutritionSearchInput('250'), {
+    query: '250',
+    amount: null
+  })
+})
+
+check('Mehrwort-Suche mit Menge bleibt erhalten', () => {
+  assert.deepEqual(parseNutritionSearchInput('Hafer Milch 200 g'), {
+    query: 'Hafer Milch',
+    amount: 200
+  })
 })
 // endregion
 

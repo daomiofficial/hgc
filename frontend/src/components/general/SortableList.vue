@@ -1,5 +1,29 @@
 <template>
   <div class="sortable-list">
+    <div
+      v-if="showLock || headerLabel || $slots['header-actions']"
+      class="sortable-list__header"
+    >
+      <div
+        v-if="headerLabel"
+        class="sortable-list__header-label"
+      >
+        {{ headerLabel }}
+      </div>
+
+      <q-space/>
+
+      <slot name="header-actions" :unlocked="unlocked"/>
+
+      <SortableLockButton
+        v-if="showLock"
+        :model-value="unlocked"
+        :lock-label="lockLabel"
+        :unlock-label="unlockLabel"
+        @update:model-value="emit('update:unlocked', $event)"
+      />
+    </div>
+
     <VueDraggable
       v-if="modelValue.length"
       :model-value="modelValue"
@@ -86,7 +110,7 @@
                 icon="delete"
                 color="negative"
                 :aria-label="deleteTooltip"
-                @click.stop="emit('delete', item)"
+                @click.stop="requestDelete(item)"
               >
                 <q-tooltip>{{ deleteTooltip }}</q-tooltip>
               </q-btn>
@@ -110,23 +134,36 @@
         {{ emptyText }}
       </div>
     </slot>
+
+    <ConfirmDeleteDialog
+      v-model="deleteDialogOpen"
+      :title="deleteDialogTitle"
+      :message="deleteDialogMessageResolved"
+      @confirm="handleConfirmDelete"
+    />
   </div>
 </template>
 
 <script setup>
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
 import {VueDraggable} from 'vue-draggable-plus'
+
+import ConfirmDeleteDialog from '@/components/general/ConfirmDeleteDialog.vue'
+import SortableLockButton from '@/components/general/SortableLockButton.vue'
 
 /**
  * Wiederverwendbare, sperrbare Drag-and-drop-Liste.
  *
- * Der Lock-Zustand kommt von außen (`unlocked`, z. B. per
- * `SortableLockButton`); bei gesperrter Liste sind Drag-Handle und
- * Delete-Button unsichtbar. Bearbeiten bleibt immer sichtbar.
+ * Default-Modus (Todo/Standardliste): Lock-Button oberhalb der Liste
+ * (`showLock`, `v-model:unlocked`), Titel links, Edit rechts; Delete
+ * erscheint nur entsperrt und öffnet standardmäßig den Bestätigungsdialog
+ * (`confirmDelete`). Bestehende Sonderfälle können `show-lock` bzw.
+ * `confirm-delete` auf `false` setzen und den Dialog selbst übernehmen.
  *
  * Slots:
  * - `item`    Inhalt der Zeile (scoped: item, index)
  * - `actions` zusätzliche Buttons vor Stift/Delete (scoped: item, index)
+ * - `header-actions` Buttons links neben dem Lock-Button
  * - `below`   Inhalt unter der Zeile, z. B. eine Vorschau (scoped)
  * - `empty`   Leerzustand
  */
@@ -151,6 +188,36 @@ const props = defineProps({
   unlocked: {
     type: Boolean,
     default: false
+  },
+  // Lock-Button oberhalb der Liste anzeigen (v-model:unlocked).
+  showLock: {
+    type: Boolean,
+    default: true
+  },
+  headerLabel: {
+    type: String,
+    default: ''
+  },
+  lockLabel: {
+    type: String,
+    default: 'Reihenfolge sperren'
+  },
+  unlockLabel: {
+    type: String,
+    default: 'Reihenfolge entsperren'
+  },
+  // Bestätigungsdialog vor dem Delete-Event.
+  confirmDelete: {
+    type: Boolean,
+    default: true
+  },
+  deleteDialogTitle: {
+    type: String,
+    default: 'Eintrag löschen'
+  },
+  deleteDialogMessage: {
+    type: String,
+    default: ''
   },
   dense: {
     type: Boolean,
@@ -199,9 +266,56 @@ const props = defineProps({
 
 const emit = defineEmits([
   'update:modelValue',
+  'update:unlocked',
   'edit',
   'delete'
 ])
+
+const deleteDialogOpen = ref(false)
+const itemToDelete = ref(null)
+let skipDeleteConfirm = false
+
+const deleteDialogMessageResolved = computed(() => {
+  if (props.deleteDialogMessage) {
+    return props.deleteDialogMessage
+  }
+
+  const item = itemToDelete.value
+
+  if (!item) {
+    return ''
+  }
+
+  const label = String(item[props.itemLabel] || '').trim()
+
+  return label
+    ? `Soll „${label}“ wirklich gelöscht werden?`
+    : 'Soll dieser Eintrag wirklich gelöscht werden?'
+})
+
+function requestDelete(item) {
+  if (!props.confirmDelete || skipDeleteConfirm) {
+    emit('delete', item)
+
+    return
+  }
+
+  itemToDelete.value = item
+  deleteDialogOpen.value = true
+}
+
+function handleConfirmDelete(dontAsk = false) {
+  skipDeleteConfirm = Boolean(dontAsk)
+
+  const item = itemToDelete.value
+
+  itemToDelete.value = null
+  deleteDialogOpen.value = false
+
+  if (item) {
+    emit('delete', item)
+  }
+}
 
 const listStyle = computed(() => {
   if (!props.maxHeight) {
@@ -216,6 +330,20 @@ const listStyle = computed(() => {
 </script>
 
 <style scoped>
+.sortable-list__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  min-height: 32px;
+  padding: 0 4px 2px;
+}
+
+.sortable-list__header-label {
+  font-size: 12px;
+  opacity: 0.65;
+}
+
 .sortable-list__items {
   display: flex;
   flex-direction: column;

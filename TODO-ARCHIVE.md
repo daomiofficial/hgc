@@ -1269,3 +1269,9 @@ Danach erscheint der Timer bei Ablauf mit
 
 # Nutrition - offen
 - [ ] UI zum Selbstpflegen eigener Synonyme; einige Kräuter/Gewürze fehlen im BLS (u. a. Oregano, Kurkuma, Muskat, Kümmel, Minze)
+
+# Sleep-Tracker - erledigt (21.11.2026)
+- [x] Nachtragen/Bearbeiten von Schlaf-/Wach-Zeiten mit Datum und Uhrzeit (Dialog +/Stift, Zukunfts-Guard).
+- [x] Verlauf mit Einzel-Löschen und „Letzte Session löschen“.
+- [x] Plausibilität: nur Paare ≤ 24 h zählen, Lücken erlaubt + Abdeckung, unplausible/verwaiste Einträge markiert.
+- [x] Hinweis für Wachphasen > 2 Tage (Verlauf + Status), ohne Einfluss auf die Wertung.

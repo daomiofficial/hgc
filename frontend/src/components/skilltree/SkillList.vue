@@ -39,14 +39,24 @@
       </button>
     </div>
 
-    <q-list dense class="skill-list__items">
+    <q-list
+      dense
+      class="skill-list__items"
+      tabindex="0"
+      @keydown.down.prevent="moveActive(1)"
+      @keydown.up.prevent="moveActive(-1)"
+      @keydown.enter.prevent="selectActive"
+    >
       <q-item
         v-for="skill in items"
         :key="skill.key"
         clickable
         dense
         class="skill-list__item"
-        :class="{'skill-list__item--selected': skill.key === selectedKey}"
+        :class="{
+          'skill-list__item--selected': skill.key === selectedKey,
+          'skill-list__item--active': skill.key === activeKey
+        }"
         @click="emit('select', skill)"
       >
         <q-item-section avatar class="skill-list__avatar">
@@ -63,6 +73,10 @@
               class="skill-list__count"
             >{{ skill.treeTitles.length }}× </span>
             {{ skill.treeTitles.join(' · ') }} · {{ rarityText(skill.rarity) }}
+            <span
+              v-if="skill.trainingLabel"
+              class="skill-list__training"
+            > · {{ skill.trainingLabel }}</span>
           </q-item-label>
         </q-item-section>
 
@@ -96,9 +110,10 @@
 </template>
 
 <script setup>
+import {ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 
-defineProps({
+const props = defineProps({
   // Einträge: {key, title, icon, rarity, treeTitles[], occurrences[]}
   items: {
     type: Array,
@@ -148,6 +163,53 @@ function rarityText(rarity) {
   return RARITY_VALUES.includes(rarity)
     ? t(`SkillTree.rarity.${rarity}`)
     : ''
+}
+
+// ── Tastatur-Navigation (↑/↓ + Enter) ──
+const activeKey = ref('')
+
+watch(
+  [() => props.items, () => props.selectedKey],
+  ([items, selected]) => {
+    if (!items.length) {
+      activeKey.value = ''
+      return
+    }
+
+    if (selected && items.some(item => item.key === selected)) {
+      activeKey.value = selected
+      return
+    }
+
+    if (!items.some(item => item.key === activeKey.value)) {
+      activeKey.value = items[0].key
+    }
+  },
+  {immediate: true}
+)
+
+function moveActive(delta) {
+  const items = props.items
+
+  if (!items.length) {
+    return
+  }
+
+  const index = Math.max(
+    0,
+    items.findIndex(item => item.key === activeKey.value)
+  )
+  const next = Math.min(items.length - 1, Math.max(0, index + delta))
+
+  activeKey.value = items[next].key
+}
+
+function selectActive() {
+  const item = props.items.find(entry => entry.key === activeKey.value)
+
+  if (item) {
+    emit('select', item)
+  }
 }
 </script>
 
@@ -258,6 +320,14 @@ function rarityText(rarity) {
   &--selected {
     background: rgba(127, 127, 127, 0.16);
   }
+
+  &--active {
+    box-shadow: inset 0 0 0 1px color-mix(
+      in srgb,
+      currentColor 30%,
+      transparent
+    );
+  }
 }
 
 .skill-list__avatar {
@@ -292,6 +362,10 @@ function rarityText(rarity) {
 
 .skill-list__count {
   font-weight: 700;
+}
+
+.skill-list__training {
+  color: var(--q-primary);
 }
 
 .skill-list__empty {

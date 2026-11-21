@@ -127,13 +127,11 @@ const windowWidth = ref(window.innerWidth)
  * Load the data for the module once initially
  */
 onMounted(() => {
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      modelData.value = entry.data[0]
-      if (modelData.value) {
-        noteData.value = copyObject(modelData.value)
-      }
-    }
+  const entry = rlgPagesStore.findModule(props.id)
+
+  if (entry?.data?.[0]) {
+    modelData.value = entry.data[0]
+    noteData.value = copyObject(modelData.value)
   }
 })
 
@@ -141,11 +139,11 @@ onMounted(() => {
  * Every time the module is changed, write it into the local storage
  */
 watch(() => modelData.value, () => {
-  for (const entry of rlgPagesStore.moduleLayout) {
-    if (entry.id === props.id) {
-      entry.data[0].note = modelData.value.note
-      rlgPagesStore.saveStore()
-    }
+  const entry = rlgPagesStore.findModule(props.id)
+
+  if (entry?.data?.[0]) {
+    entry.data[0].note = modelData.value.note
+    rlgPagesStore.saveStore()
   }
 }, { deep: true })
 

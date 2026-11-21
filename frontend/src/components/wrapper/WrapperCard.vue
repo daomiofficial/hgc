@@ -31,7 +31,10 @@
       :bordered="cardFlags.bordered"
       :square="square"
       class="full-width wrapper-card__card"
-      :class="{ 'wrapper-card__card--plain': appearance === 'plain' }"
+      :class="{
+        'wrapper-card__card--plain': appearance === 'plain',
+        'wrapper-card__card--soft': soft
+      }"
     >
       <slot/>
     </q-card>
@@ -64,6 +67,16 @@ const props = defineProps({
     default: 'auto',
     validator: value =>
       ['auto', 'plain', 'outline', 'elevated'].includes(value)
+  },
+
+  /*
+   * Weiches Panel (wie die Music-Panels): abgerundete Ecken + dezenter
+   * Primär-Tint. EINE Quelle für Radius/Hintergrund, damit alle Seiten
+   * identisch aussehen. Unabhängig von `appearance` nutzbar.
+   */
+  soft: {
+    type: Boolean,
+    default: false
   },
 
   /*
@@ -146,6 +159,14 @@ onBeforeUnmount(() => {
 /* `plain` = kein Karten-Look: zusätzlich transparenter Hintergrund. */
 .wrapper-card__card--plain {
   background: transparent;
+}
+
+/* `soft` = weiches Panel wie auf der Music-Page: eine Quelle für Radius
+   und Tint. Steht nach `--plain`, damit der Tint gewinnt. */
+.wrapper-card__card--soft {
+  border-radius: 18px;
+
+  background: color-mix(in srgb, var(--q-primary) 6%, transparent);
 }
 
 @media (max-width: 799px) {

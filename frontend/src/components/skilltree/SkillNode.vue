@@ -483,24 +483,27 @@
     <!--
       ANKER für Kanten: immer exakt am Rahmen, unabhängig vom Modus.
       Sie sind unsichtbar und nicht interaktiv – nur die Kantengeometrie
-      hängt an ihnen.
+      hängt an ihnen. Außerhalb des Canvas (Cover-Ansicht) entfallen sie:
+      Handle braucht einen Vue-Flow-Node-Kontext.
     -->
-    <Handle
-      id="anchor-top"
-      type="target"
-      :position="Position.Top"
-      :connectable="false"
-      class="skill-node__handle-anchor"
-    />
+    <template v-if="showHandles">
+      <Handle
+        id="anchor-top"
+        type="target"
+        :position="Position.Top"
+        :connectable="false"
+        class="skill-node__handle-anchor"
+      />
 
-    <!-- GREIFPUNKT: visuell außerhalb des Nodes. Immer gerendert, damit
-         Vue Flow seine Position messen kann; in der Ansicht unsichtbar. -->
-    <Handle
-      id="grab-top"
-      type="target"
-      :position="Position.Top"
-      class="skill-node__handle-grab"
-    />
+      <!-- GREIFPUNKT: visuell außerhalb des Nodes. Immer gerendert, damit
+           Vue Flow seine Position messen kann; in der Ansicht unsichtbar. -->
+      <Handle
+        id="grab-top"
+        type="target"
+        :position="Position.Top"
+        class="skill-node__handle-grab"
+      />
+    </template>
 
     <div class="skill-node__corner skill-node__corner--tl"></div>
     <div class="skill-node__corner skill-node__corner--tr"></div>

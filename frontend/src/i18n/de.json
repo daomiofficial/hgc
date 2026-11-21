@@ -282,8 +282,29 @@
         "bar": "Statusleiste hinzufügen",
         "dailies": "Dailies hinzufügen",
         "quests": "Quests hinzufügen",
+        "sleep": "Schlaf-Tracker hinzufügen",
         "ticker": "Ticker hinzufügen",
         "timer": "Timer hinzufügen"
+      }
+    },
+    "pages": {
+      "previous": "Seite links",
+      "next": "Seite rechts"
+    },
+    "moduleDialog": {
+      "close": "Schließen",
+      "fallbackTitle": "RLG-Modul",
+      "missing": "Dieses Modul ist auf deinen RLG-Seiten nicht (mehr) vorhanden.",
+      "openRlgPage": "Zur RLG-Seite",
+      "types": {
+        "quests": "Quests",
+        "dailies": "Dailies",
+        "sleep": "Schlaf",
+        "note": "Notiz",
+        "bar": "Statusleiste",
+        "ticker": "Zähler",
+        "timer": "Timer",
+        "inventory": "Inventar"
       }
     },
     "settings": {
@@ -338,6 +359,52 @@
     "ticker": {
       "create": "Zähler erstellen",
       "title": "Zähler"
+    },
+    "sleep": {
+      "title": "Schlaf",
+      "goToSleep": "Schlafen gehen",
+      "wakeUp": "Aufwachen",
+      "statusAwake": "Wach",
+      "statusSleeping": "Am Schlafen",
+      "since": "seit {time} · {duration}",
+      "noEntry": "Noch kein Eintrag – starte mit „Schlafen gehen“.",
+      "lastEntry": "Zuletzt: {kind} um {time}",
+      "kindSleep": "Schlafen",
+      "kindWake": "Aufwachen",
+      "undo": "Letzten Eintrag löschen",
+      "undoMessage": "{kind} um {time} wird entfernt.",
+      "addEntry": "Eintrag nachtragen",
+      "editEntry": "Eintrag bearbeiten",
+      "date": "Datum",
+      "time": "Uhrzeit",
+      "invalidDateTime": "Bitte Datum und Uhrzeit angeben.",
+      "futureEntry": "Der Zeitpunkt liegt in der Zukunft.",
+      "coverage": "Erfasst: {recorded} von {total} Nächten",
+      "implausibleHint": "Zeiträume über 24 h werden nicht gewertet ({count}).",
+      "implausibleEntry": "Unplausibel (über 24 h) – zählt nicht in die Statistik.",
+      "deleteLastSession": "Letzte Session löschen",
+      "deleteSessionTitle": "Letzte Session löschen?",
+      "deleteSessionMessage": "{date}: Schlafen {sleep} → Aufwachen {wake} wird entfernt.",
+      "historyCount": "Verlauf ({count})",
+      "deleteEntry": "Eintrag löschen",
+      "deleteEntryTitle": "Eintrag löschen?",
+      "deleteEntryMessage": "{kind} am {date} um {time} wird entfernt.",
+      "orphanWake": "Ohne „Schlafen gehen“ davor – zählt nicht als Schlafdauer.",
+      "replacedSleep": "Durch einen neueren „Schlafen gehen“-Eintrag ersetzt.",
+      "rangeLabel": "Zeitraum der Statistik",
+      "rangeShort": "{count} T",
+      "lastSleep": "Letzter Schlaf",
+      "currentAwake": "Aktuelle Wachzeit",
+      "timelineTitle": "Schlafrhythmus",
+      "timelineGap": "Keine Einträge (über 24 h)",
+      "nowShort": "jetzt",
+      "sinceTime": "seit {time}",
+      "currentlySleeping": "schläft gerade",
+      "longAwakeHint": "Seit über 2 Tagen wach – stimmt der letzte Eintrag?",
+      "longAwakeEntry": "Wachphase über 2 Tage – untypisch, bitte Einträge prüfen.",
+      "averageSleep": "Ø Schlaf",
+      "averageTimes": "Ø zu Bett / auf",
+      "empty": "Noch keine abgeschlossenen Schlafphasen in diesem Zeitraum."
     }
   },
   "RLGPage": {
@@ -529,6 +596,8 @@
     "edit": "Editieren",
     "itsbananatime": "Es ist Bananenzeit!",
     "language": {
+      "current": "Aktuelle Sprache",
+      "switch": "Sprache wechseln",
       "de": {
         "notavailable": "Diese Seite ist nicht auf Deutsch verfügbar. Versuchen Sie die Übersetzungsfunktion Ihres Browsers."
       }

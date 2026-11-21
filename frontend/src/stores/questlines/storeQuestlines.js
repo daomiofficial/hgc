@@ -44,17 +44,26 @@ import {
   normalizeQuestlineSoundUrl
 } from '@/data/questlines/questlineSounds'
 import {
+  FOOD_QUESTLINE_SEED_ID,
+  HELP_QUESTLINE_SEED_ID,
+  MAX_SEED_RESPONSES_PER_BLOCK,
   QUESTLINE_SEED_CONTENT_VERSION,
   QUESTLINE_SEEDS,
   QUESTLINE_SEED_VERSION,
+  SKILLS_QUESTLINE_SEED_ID,
+  SLEEP_QUESTLINE_SEED_ID,
+  TASK_QUESTLINE_SEED_ID,
+  WAKE_QUESTLINE_SEED_ID,
   WORKOUT_QUESTLINE_PLACEHOLDER_BLOCK_ID,
   WORKOUT_QUESTLINE_SEED_ID
 } from '@/data/questlines/seedQuestlines'
 import {
   DEFAULT_QUESTLINE_RESPONSE_TRIGGER,
   LEGACY_RESPONSE_TRIGGER_TARGETS,
-  normalizeQuestlineResponseTrigger
+  normalizeQuestlineResponseTrigger,
+  normalizeSleepTrackTarget
 } from '@/data/questlines/questlineResponseTriggers'
+import {resolveRlgModuleType} from '@/data/rlg/rlgModuleTypes'
 
 // Interne Datenform des Stores (nicht der Envelope-SchemaVersion).
 const STORE_SCHEMA = 1
@@ -101,6 +110,29 @@ function normalizeResponse(response) {
     target = rawTarget
   } else if (trigger === 'open-skilltree') {
     target = rawTarget
+  } else if (trigger === 'suggest-skills') {
+    target = ['focus', 'recent'].includes(rawTarget) ? rawTarget : 'focus'
+  } else if (trigger === 'suggest-workouts') {
+    target = ['period', 'recent'].includes(rawTarget) ? rawTarget : 'period'
+  } else if (trigger === 'open-rlg-module') {
+    target = resolveRlgModuleType(rawTarget).value
+  } else if (trigger === 'open-questline') {
+    target = rawTarget
+  } else if (trigger === 'track-sleep') {
+    target = normalizeSleepTrackTarget(rawTarget)
+  }
+
+  // Subsection: Tree-Scope bei Vorschlägen oder Route-Subsection.
+  const rawSubsection = String(response?.subsection || '').trim()
+  let subsection = ''
+
+  if (trigger === 'suggest-skills') {
+    subsection = rawSubsection
+  } else if (
+    trigger === 'open-route' &&
+    (target === '/skill-tree' || target === '/builder')
+  ) {
+    subsection = rawSubsection
   }
 
   return {
@@ -108,8 +140,11 @@ function normalizeResponse(response) {
     title: String(response?.title || '').trim(),
     trigger,
     target,
+    subsection,
     // Nur für `open-route`: Narrator nach dem Öffnen schließen (Default).
-    closeNarrator: response?.closeNarrator !== false
+    closeNarrator: response?.closeNarrator !== false,
+    // Nur für `track-sleep`: Sleep-Modul nach dem Erfassen öffnen.
+    openModule: trigger === 'track-sleep' && response?.openModule === true
   }
 }
 
@@ -130,6 +165,20 @@ function normalizeBlock(block) {
     createdAt: normalizeTimestamp(block.createdAt, now),
     updatedAt: normalizeTimestamp(block.updatedAt, now)
   }
+}
+
+/**
+ * Seeds liefern pro Block höchstens fünf Antworten. Nutzer-Inhalte bleiben
+ * unberührt; die Grenze gilt nur beim Einspielen der Seed-Blöcke.
+ */
+function normalizeSeedBlocks(seed) {
+  return (seed.blocks ?? []).map(block => normalizeBlock({
+    ...block,
+    responses: (block.responses ?? []).slice(
+      0,
+      MAX_SEED_RESPONSES_PER_BLOCK
+    )
+  }))
 }
 
 function normalizeQuestline(questline) {
@@ -204,7 +253,9 @@ export function createResponse() {
     title: '',
     trigger: DEFAULT_QUESTLINE_RESPONSE_TRIGGER,
     target: '',
-    closeNarrator: true
+    subsection: '',
+    closeNarrator: true,
+    openModule: false
   }
 }
 
@@ -239,8 +290,430 @@ function upgradeWorkoutSeedContent(questlines) {
   workout.blocks.splice(
     index,
     1,
-    ...seed.blocks.map(normalizeBlock)
+    ...normalizeSeedBlocks(seed)
   )
+
+  return true
+}
+
+/**
+ * Content-Version 3: Skilltree-Antworten des Workout-Seeds zeigen direkt
+ * auf den Strength-Tree – nur solange der Nutzer Titel und Ziel nicht
+ * verändert hat.
+ */
+function upgradeWorkoutSkilltreeLinks(questlines) {
+  const workout = questlines.find(
+    questline => questline.id === WORKOUT_QUESTLINE_SEED_ID
+  )
+  const seed = QUESTLINE_SEEDS.find(
+    questlineSeed => questlineSeed.id === WORKOUT_QUESTLINE_SEED_ID
+  )
+
+  if (!workout || !seed) {
+    return false
+  }
+
+  let changed = false
+
+  for (const seedBlock of seed.blocks ?? []) {
+    for (const seedResponse of seedBlock.responses ?? []) {
+      if (!seedResponse.subsection) {
+        continue
+      }
+
+      for (const block of workout.blocks) {
+        const existing = (block.responses ?? []).find(
+          response => response.id === seedResponse.id
+        )
+
+        if (
+          existing &&
+          !existing.subsection &&
+          existing.trigger === 'open-route' &&
+          existing.target === seedResponse.target &&
+          existing.title === seedResponse.title
+        ) {
+          existing.subsection = seedResponse.subsection
+          changed = true
+        }
+      }
+    }
+  }
+
+  return changed
+}
+
+const PLACEHOLDER_SEED_IDS = [
+  TASK_QUESTLINE_SEED_ID,
+  FOOD_QUESTLINE_SEED_ID,
+  SKILLS_QUESTLINE_SEED_ID
+]
+
+/**
+ * Content-Version 4: Task, Food und Skills waren bisher nur Platzhalter.
+ * Unveränderte Platzhalter-Blöcke werden durch den jeweiligen Seed-Inhalt
+ * ersetzt; Nutzer-Edits bleiben unangetastet.
+ */
+function upgradePlaceholderSeedContent(questlines) {
+  let changed = false
+
+  for (const seedId of PLACEHOLDER_SEED_IDS) {
+    const questline = questlines.find(item => item.id === seedId)
+    const seed = QUESTLINE_SEEDS.find(item => item.id === seedId)
+
+    if (!questline || !seed) {
+      continue
+    }
+
+    const index = questline.blocks.findIndex(
+      block =>
+        block.responses.length === 0 &&
+        block.text.includes('Platzhalter')
+    )
+
+    if (index === -1) {
+      continue
+    }
+
+    questline.blocks.splice(
+      index,
+      1,
+      ...normalizeSeedBlocks(seed)
+    )
+
+    changed = true
+  }
+
+  return changed
+}
+
+/**
+ * Content-Version 4: Workout bekommt zusätzlich den Morning-Flow-Einstieg.
+ * Wird nur ergänzt, solange der Seed-Aufbau (Builder-Antwort) intakt ist.
+ */
+function upgradeWorkoutMorningFlowResponse(questlines) {
+  const workout = questlines.find(
+    questline => questline.id === WORKOUT_QUESTLINE_SEED_ID
+  )
+  const seed = QUESTLINE_SEEDS.find(
+    questlineSeed => questlineSeed.id === WORKOUT_QUESTLINE_SEED_ID
+  )
+
+  if (!workout || !seed) {
+    return false
+  }
+
+  const seedResponse = seed.blocks
+    .flatMap(block => block.responses ?? [])
+    .find(
+      response => response.id === 'questline-seed-workout-response-morning-flow'
+    )
+
+  const block = workout.blocks.find(
+    item => item.id === 'questline-seed-workout-intro'
+  )
+
+  if (!seedResponse || !block) {
+    return false
+  }
+
+  const builderIndex = block.responses.findIndex(
+    response => response.id === 'questline-seed-workout-response-builder'
+  )
+
+  if (
+    builderIndex === -1 ||
+    block.responses.some(response => response.id === seedResponse.id)
+  ) {
+    return false
+  }
+
+  block.responses.splice(
+    builderIndex + 1,
+    0,
+    normalizeResponse(seedResponse)
+  )
+
+  return true
+}
+
+/**
+ * Content-Version 5: Tagesanfang und Sleep bekommen den Sprung ins
+ * Sleep-Modul. Wird nur bei intaktem Seed-Aufbau ergänzt.
+ */
+function upgradeWakeSleepModuleResponses(questlines) {
+  const cases = [
+    {
+      questlineId: WAKE_QUESTLINE_SEED_ID,
+      blockId: 'questline-seed-wake-intro',
+      anchorId: 'questline-seed-wake-response-food',
+      responseId: 'questline-seed-wake-response-sleep-module'
+    },
+    {
+      questlineId: SLEEP_QUESTLINE_SEED_ID,
+      blockId: 'questline-seed-sleep-intro',
+      anchorId: 'questline-seed-sleep-response-food',
+      responseId: 'questline-seed-sleep-response-sleep-module'
+    }
+  ]
+
+  let changed = false
+
+  for (const entry of cases) {
+    const questline = questlines.find(item => item.id === entry.questlineId)
+    const seed = QUESTLINE_SEEDS.find(item => item.id === entry.questlineId)
+    const block = questline?.blocks.find(item => item.id === entry.blockId)
+    const seedResponse = seed?.blocks
+      .flatMap(item => item.responses ?? [])
+      .find(item => item.id === entry.responseId)
+
+    if (
+      !block ||
+      !seedResponse ||
+      block.responses.some(item => item.id === entry.responseId)
+    ) {
+      continue
+    }
+
+    const anchorIndex = block.responses.findIndex(
+      item => item.id === entry.anchorId
+    )
+
+    if (anchorIndex === -1) {
+      continue
+    }
+
+    block.responses.splice(
+      anchorIndex + 1,
+      0,
+      normalizeResponse(seedResponse)
+    )
+
+    changed = true
+  }
+
+  return changed
+}
+
+/**
+ * Content-Version 6: Tagesanfang und Sleep erfassen „Aufwachen" bzw.
+ * „Schlafen" direkt im Sleep-Store statt nur das Modul zu öffnen. Nur
+ * unveränderte v5-Modul-Antworten werden umgestellt.
+ */
+function upgradeWakeSleepTrackingResponses(questlines) {
+  let changed = false
+
+  for (const questlineId of [WAKE_QUESTLINE_SEED_ID, SLEEP_QUESTLINE_SEED_ID]) {
+    const questline = questlines.find(item => item.id === questlineId)
+    const seed = QUESTLINE_SEEDS.find(item => item.id === questlineId)
+
+    if (!questline || !seed) {
+      continue
+    }
+
+    for (const seedBlock of seed.blocks ?? []) {
+      const block = questline.blocks.find(item => item.id === seedBlock.id)
+
+      if (!block) {
+        continue
+      }
+
+      for (const seedResponse of seedBlock.responses ?? []) {
+        if (seedResponse.trigger !== 'track-sleep') {
+          continue
+        }
+
+        const existing = block.responses.find(
+          item => item.id === seedResponse.id
+        )
+
+        if (
+          !existing ||
+          existing.trigger !== 'open-rlg-module' ||
+          existing.target !== 'sleep' ||
+          existing.title !== seedResponse.title
+        ) {
+          continue
+        }
+
+        existing.trigger = seedResponse.trigger
+        existing.target = seedResponse.target
+        existing.openModule = seedResponse.openModule === true
+        changed = true
+      }
+    }
+  }
+
+  return changed
+}
+
+/**
+ * Content-Version 7: „Aufwachen erfassen"/„Schlafen gehen" stehen oben und
+ * öffnen nach dem Erfassen immer das Sleep-Modul. Nur unveränderte
+ * Tracking-Antworten werden verschoben/angepasst.
+ */
+function upgradeSleepTrackingResponseOrder(questlines) {
+  const responseIds = [
+    {
+      questlineId: WAKE_QUESTLINE_SEED_ID,
+      responseId: 'questline-seed-wake-response-sleep-module'
+    },
+    {
+      questlineId: SLEEP_QUESTLINE_SEED_ID,
+      responseId: 'questline-seed-sleep-response-sleep-module'
+    }
+  ]
+
+  let changed = false
+
+  for (const entry of responseIds) {
+    const questline = questlines.find(item => item.id === entry.questlineId)
+    const seed = QUESTLINE_SEEDS.find(item => item.id === entry.questlineId)
+    const seedResponse = seed?.blocks
+      .flatMap(block => block.responses ?? [])
+      .find(response => response.id === entry.responseId)
+
+    if (!questline || !seedResponse) {
+      continue
+    }
+
+    const block = questline.blocks.find(
+      item => (item.responses ?? []).some(
+        response => response.id === entry.responseId
+      )
+    )
+
+    if (!block) {
+      continue
+    }
+
+    const index = block.responses.findIndex(
+      response => response.id === entry.responseId
+    )
+    const existing = block.responses[index]
+
+    if (
+      existing.trigger !== 'track-sleep' ||
+      existing.target !== seedResponse.target ||
+      existing.title !== seedResponse.title
+    ) {
+      continue
+    }
+
+    if (existing.openModule !== true) {
+      existing.openModule = true
+      changed = true
+    }
+
+    if (index > 0) {
+      block.responses.splice(index, 1)
+      block.responses.unshift(existing)
+      changed = true
+    }
+  }
+
+  return changed
+}
+
+/**
+ * Content-Version 8: Die „Später“-Buttons entfallen – der Narrator bietet
+ * bereits standardmäßig „Schließen“. Nur unveränderte Seed-Antworten werden
+ * entfernt.
+ */
+function removeSeedLaterResponses(questlines) {
+  const cases = [
+    {
+      questlineId: WAKE_QUESTLINE_SEED_ID,
+      responseId: 'questline-seed-wake-response-later'
+    },
+    {
+      questlineId: TASK_QUESTLINE_SEED_ID,
+      responseId: 'questline-seed-task-response-later'
+    },
+    {
+      questlineId: WORKOUT_QUESTLINE_SEED_ID,
+      responseId: 'questline-seed-workout-response-later'
+    },
+    {
+      questlineId: FOOD_QUESTLINE_SEED_ID,
+      responseId: 'questline-seed-food-response-later'
+    }
+  ]
+
+  let changed = false
+
+  for (const entry of cases) {
+    const questline = questlines.find(item => item.id === entry.questlineId)
+
+    if (!questline) {
+      continue
+    }
+
+    const block = questline.blocks.find(
+      item => (item.responses ?? []).some(
+        response => response.id === entry.responseId
+      )
+    )
+
+    if (!block) {
+      continue
+    }
+
+    const existing = block.responses.find(
+      response => response.id === entry.responseId
+    )
+
+    if (
+      existing?.title !== 'Später' ||
+      existing.trigger !== 'close' ||
+      existing.target !== ''
+    ) {
+      continue
+    }
+
+    block.responses = block.responses.filter(
+      response => response.id !== entry.responseId
+    )
+    changed = true
+  }
+
+  return changed
+}
+
+/**
+ * Content-Version 9: Die Hilfe-Questline ist eine reine Info-Nachricht und
+ * braucht keine Antwort-Buttons. Nur die bekannten Seed-Antworten werden
+ * entfernt; eigene Antworten bleiben erhalten.
+ */
+function removeHelpSeedResponses(questlines) {
+  const questline = questlines.find(
+    item => item.id === HELP_QUESTLINE_SEED_ID
+  )
+
+  const block = questline?.blocks.find(
+    item => item.id === 'questline-seed-help-block'
+  )
+
+  if (!block) {
+    return false
+  }
+
+  const seedResponseIds = new Set([
+    'questline-seed-help-response-questlines',
+    'questline-seed-help-response-system-map',
+    'questline-seed-help-response-tools-test',
+    'questline-seed-help-response-close'
+  ])
+
+  const nextResponses = block.responses.filter(
+    response => !seedResponseIds.has(response.id)
+  )
+
+  if (nextResponses.length === block.responses.length) {
+    return false
+  }
+
+  block.responses = nextResponses
 
   return true
 }
@@ -276,7 +749,10 @@ export const useStoreQuestlines = defineStore(
             addedIn > storedSeedVersion &&
             !storedQuestlines.some(questline => questline.id === seed.id)
           ) {
-            storedQuestlines.push(normalizeQuestline(seed))
+            storedQuestlines.push(normalizeQuestline({
+              ...seed,
+              blocks: normalizeSeedBlocks(seed)
+            }))
           }
         }
 
@@ -301,13 +777,50 @@ export const useStoreQuestlines = defineStore(
             Array.isArray(seed.blocks) &&
             seed.blocks.length > 0
           ) {
-            existing.blocks = seed.blocks.map(normalizeBlock)
+            existing.blocks = normalizeSeedBlocks(seed)
           }
         }
 
         // v2: unveränderten Workout-Platzhalter durch den echten Einstieg
         // ersetzen (nur wenn weder Text noch Antworten angepasst wurden).
         upgradeWorkoutSeedContent(storedQuestlines)
+
+        // v3: unveränderte Skilltree-Antworten auf den Strength-Tree zeigen.
+        if (storedContentVersion < 3) {
+          upgradeWorkoutSkilltreeLinks(storedQuestlines)
+        }
+
+        // v4: Platzhalter von Task/Food/Skills ersetzen und Morning Flow
+        // in den Workout-Einstieg ergänzen.
+        if (storedContentVersion < 4) {
+          upgradePlaceholderSeedContent(storedQuestlines)
+          upgradeWorkoutMorningFlowResponse(storedQuestlines)
+        }
+
+        // v5: Tagesanfang/Sleep verbinden sich mit dem Sleep-Modul.
+        if (storedContentVersion < 5) {
+          upgradeWakeSleepModuleResponses(storedQuestlines)
+        }
+
+        // v6: Die Modul-Antworten erfassen Aufwachen/Schlafen direkt.
+        if (storedContentVersion < 6) {
+          upgradeWakeSleepTrackingResponses(storedQuestlines)
+        }
+
+        // v7: Tracking-Antworten nach oben und Sleep-Modul immer öffnen.
+        if (storedContentVersion < 7) {
+          upgradeSleepTrackingResponseOrder(storedQuestlines)
+        }
+
+        // v8: „Später“-Buttons entfernen (Narrator hat „Schließen“).
+        if (storedContentVersion < 8) {
+          removeSeedLaterResponses(storedQuestlines)
+        }
+
+        // v9: Hilfe ist reine Info – Seed-Antworten entfernen.
+        if (storedContentVersion < 9) {
+          removeHelpSeedResponses(storedQuestlines)
+        }
 
         changed = true
       }

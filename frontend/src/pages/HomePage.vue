@@ -57,30 +57,36 @@
                   <div class="q-pa-md q-gutter-sm full-width">
 
                     <!-- <List of Member Content Items> -->
-                    <q-btn
-                      no-caps
-                      class="full-width"
-                      style="border: 1px solid black;"
-                      :style="'border-color:' + member.borderColor"
+                    <template
                       v-for="item in member.content"
-                      :key="item"
-                      :to="isExternalLink(item.link) ? undefined : item.link"
-                      :href="isExternalLink(item.link) ? item.link : undefined"
-                      :target="isExternalLink(item.link) ? '_blank' : undefined"
+                      :key="item.title"
                     >
-                      <div class="text-h6 row items-center no-wrap">
-                        <span :style="textGradientStyle(member.textColor)">{{ item.title }}</span>
-                        <q-badge
-                          v-if="item.demo"
-                          floating
-                          color="orange"
-                          text-color="black"
-                          label="Demo"
-                          class="q-ml-sm"
-                        />
-                      </div>
-                      <q-tooltip v-if="item.description">{{ item.description }}</q-tooltip>
-                    </q-btn>
+                      <q-btn
+                        no-caps
+                        class="full-width"
+                        style="border: 1px solid black;"
+                        :style="'border-color:' + member.borderColor"
+                        :to="isExternalLink(item.link) ? undefined : item.link"
+                        :href="isExternalLink(item.link) ? item.link : undefined"
+                        :target="isExternalLink(item.link) ? '_blank' : undefined"
+                      >
+                        <div class="text-h6 row items-center no-wrap">
+                          <span :style="textGradientStyle(member.textColor)">{{ item.title }}</span>
+                          <q-badge
+                            v-if="item.demo"
+                            floating
+                            color="orange"
+                            text-color="black"
+                            label="Demo"
+                            class="q-ml-sm"
+                          />
+                        </div>
+                        <q-tooltip v-if="item.description">{{ item.description }}</q-tooltip>
+                      </q-btn>
+
+                      <!-- Trennlinie unter einem Eintrag, der eine eigene Gruppe beginnt -->
+                      <q-separator v-if="item.separatorAfter" />
+                    </template>
 
                   </div>
                 </div>

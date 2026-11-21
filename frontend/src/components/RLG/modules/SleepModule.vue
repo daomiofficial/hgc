@@ -1,0 +1,1778 @@
+<!--
+  - Copyright © 2023 - Nicolas Manuel Albrecht Müller (artist name: Daomi) - All rights reserved.
+  -
+  - Module: SleepModule.vue
+  - Description: Component - Module: Sleep tracker (sleep/wake events + statistics)
+  - Related docs: AI-README.md §9.4 (RLG), storeSleep.js
+  -->
+
+<template>
+  <q-card
+    class="rlg-module"
+    :square="windowWidth < contentMaxWidth"
+  >
+    <!-- SECTION: Header -->
+    <q-card-section class="row items-center text-left q-pb-none">
+      <div class="h-2 q-pl-sm" :style="'font-size:' + rlgSettingsStore.settings.moduleTitleSize + 'px'">
+        {{ modelData.title }}
+      </div>
+
+      <q-space/>
+
+      <!-- Eintrag nachtragen (Datum/Uhrzeit) -->
+      <q-btn
+        class="toolbar-btn q-mr-xs"
+        flat round
+        :dense="rlgSettingsStore.settings.modulesDense"
+        icon="mdi-plus"
+        @click="openNewEntry()"
+      >
+        <q-tooltip :delay="300">{{ $t('RLG.sleep.addEntry') }}</q-tooltip>
+      </q-btn>
+
+      <!-- Range of the statistics (7/14/30 days) -->
+      <q-select
+        v-model="rangeDays"
+        class="sleep-range"
+        :options="rangeOptions"
+        :dense="rlgSettingsStore.settings.modulesDense"
+        borderless
+        options-dense
+        emit-value
+        map-options
+      >
+        <q-tooltip :delay="500">{{ $t('RLG.sleep.rangeLabel') }}</q-tooltip>
+      </q-select>
+    </q-card-section>
+
+    <!-- SECTION: Tracker + Statistics -->
+    <q-card-section :class="rlgSettingsStore.settings.dense ? 'q-pt-sm' : ''">
+      <!-- Status and actions -->
+      <div class="sleep-status row items-center">
+        <q-icon
+          :name="sleepStore.isSleeping ? 'mdi-weather-night' : 'mdi-weather-sunny'"
+          size="26px"
+          class="sleep-status__icon"
+        />
+
+        <div class="col sleep-status__text">
+          <div class="sleep-status__state">
+            {{ sleepStore.isSleeping ? $t('RLG.sleep.statusSleeping') : $t('RLG.sleep.statusAwake') }}
+          </div>
+
+          <div class="sleep-status__meta">
+            <template v-if="sleepStore.lastEntry">
+              {{ $t('RLG.sleep.since', {time: statusTime, duration: statusDuration}) }}
+            </template>
+            <template v-else>{{ $t('RLG.sleep.noEntry') }}</template>
+          </div>
+        </div>
+
+        <div class="sleep-actions row q-gutter-xs">
+          <!-- Aufwachen steht links; hervorgehoben ist immer der nächste
+               sinnvolle Schritt und der aktuell „aktive" Button ist
+               gesperrt (man kann nicht aufwachen, wenn man wach ist). -->
+          <q-btn
+            class="toolbar-btn"
+            :flat="!sleepStore.isSleeping"
+            :unelevated="sleepStore.isSleeping"
+            :disable="!sleepStore.isSleeping"
+            color="primary"
+            icon="mdi-weather-sunny"
+            :label="$t('RLG.sleep.wakeUp')"
+            :dense="rlgSettingsStore.settings.modulesDense"
+            no-caps
+            @click="track('wake')"
+          />
+
+          <q-btn
+            class="toolbar-btn"
+            :flat="sleepStore.isSleeping"
+            :unelevated="!sleepStore.isSleeping"
+            :disable="sleepStore.isSleeping"
+            color="primary"
+            icon="mdi-weather-night"
+            :label="$t('RLG.sleep.goToSleep')"
+            :dense="rlgSettingsStore.settings.modulesDense"
+            no-caps
+            @click="track('sleep')"
+          />
+        </div>
+      </div>
+
+      <!-- Last entry + undo -->
+      <div v-if="sleepStore.lastEntry" class="sleep-last row items-center">
+        <q-icon name="mdi-history" size="14px"/>
+
+        <span class="q-ml-xs">
+          {{ $t('RLG.sleep.lastEntry', {kind: lastEntryKindLabel, time: statusTime}) }}
+        </span>
+
+        <q-btn
+          class="toolbar-btn q-ml-xs"
+          flat round dense size="sm"
+          icon="mdi-undo"
+          @click="undoLastEntry"
+        >
+          <q-tooltip :delay="300">{{ $t('RLG.sleep.undo') }}</q-tooltip>
+        </q-btn>
+      </div>
+
+      <q-separator class="sleep-separator"/>
+
+      <!-- Live-Werte: letzte Schlaflänge + aktuelle Wachzeit -->
+      <div class="sleep-summary row q-gutter-sm">
+        <div class="col sleep-tile">
+          <div class="sleep-tile__label">{{ $t('RLG.sleep.lastSleep') }}</div>
+          <div class="sleep-tile__value">{{ live.sleepDuration }}</div>
+          <div class="sleep-tile__caption">{{ live.sleepRange }}</div>
+        </div>
+
+        <div class="col sleep-tile">
+          <div class="sleep-tile__label">{{ $t('RLG.sleep.currentAwake') }}</div>
+          <div class="sleep-tile__value">{{ live.awakeDuration }}</div>
+          <div class="sleep-tile__caption">{{ live.awakeCaption }}</div>
+        </div>
+      </div>
+
+      <div v-if="currentAwakeTooLong" class="sleep-implausible">
+        <q-icon name="mdi-alert-circle-outline" size="14px"/>
+        <span>{{ $t('RLG.sleep.longAwakeHint') }}</span>
+      </div>
+
+      <!-- Averages of the selected range -->
+      <div class="sleep-summary row q-gutter-sm q-mt-sm">
+        <div class="col sleep-tile">
+          <div class="sleep-tile__label">{{ $t('RLG.sleep.averageSleep') }}</div>
+          <div class="sleep-tile__value">{{ averages.duration }}</div>
+        </div>
+
+        <div class="col sleep-tile">
+          <div class="sleep-tile__label">{{ $t('RLG.sleep.averageTimes') }}</div>
+          <div class="sleep-tile__value sleep-tile__value--small">{{ averages.times }}</div>
+        </div>
+      </div>
+
+      <!-- Abdeckung: Lücken sind erlaubt, werden aber transparent gezeigt -->
+      <div v-if="dayRows.length" class="sleep-coverage">
+        {{ $t('RLG.sleep.coverage', {recorded: coverage.recorded, total: coverage.total}) }}
+      </div>
+
+      <div v-if="implausibleCount" class="sleep-implausible">
+        <q-icon name="mdi-alert-circle-outline" size="14px"/>
+        <span>{{ $t('RLG.sleep.implausibleHint', {count: implausibleCount}) }}</span>
+      </div>
+
+      <!-- SECTION: Schlafrhythmus (Wach oben, Schlaf unten, weiche Übergänge) -->
+      <div v-if="timelinePath" class="sleep-timeline q-mt-sm">
+        <div class="sleep-timeline__head">
+          <span class="sleep-timeline__title">{{ $t('RLG.sleep.timelineTitle') }}</span>
+          <span class="sleep-timeline__range">
+            {{ formatShortDate(timelineStartDate) }} – {{ formatShortDate(timelineEndDate) }}
+          </span>
+        </div>
+
+        <div class="sleep-timeline__body">
+          <div class="sleep-timeline__axis">
+            <span>{{ $t('RLG.sleep.statusAwake') }}</span>
+            <span>{{ $t('RLG.sleep.statusSleeping') }}</span>
+          </div>
+
+          <div
+            class="sleep-timeline__plot"
+            @pointermove="handleTimelinePointer"
+            @pointerdown="handleTimelinePointer"
+            @pointerleave="clearTimelineHover"
+          >
+            <svg
+              class="sleep-timeline__svg"
+              :viewBox="`0 0 ${TIMELINE_WIDTH} ${TIMELINE_HEIGHT}`"
+              preserveAspectRatio="none"
+              role="img"
+              :aria-label="$t('RLG.sleep.timelineTitle')"
+            >
+              <defs>
+                <linearGradient
+                  :id="timelineGradientId"
+                  x1="0" y1="0" x2="0" y2="1"
+                >
+                  <stop offset="0%" stop-color="var(--q-primary)" stop-opacity="1"/>
+                  <stop offset="100%" stop-color="var(--q-primary)" stop-opacity="0.45"/>
+                </linearGradient>
+
+                <!-- Schneidet die farbige Linie in den Lücken aus, damit
+                     darunter die graue Linie sichtbar wird. -->
+                <mask :id="timelineMaskId">
+                  <rect
+                    x="0" y="0"
+                    :width="TIMELINE_WIDTH" :height="TIMELINE_HEIGHT"
+                    fill="white"
+                  />
+                  <rect
+                    v-for="(gap, index) in timelineGaps"
+                    :key="`mask-${index}`"
+                    :x="gap.x1" y="0"
+                    :width="gap.width" :height="TIMELINE_HEIGHT"
+                    fill="black"
+                  />
+                </mask>
+              </defs>
+
+              <!-- Hintergrund nur in den Lücken ausgrauen -->
+              <rect
+                v-for="(gap, index) in timelineGaps"
+                :key="`gap-${index}`"
+                :x="gap.x1" y="0"
+                :width="gap.width" :height="TIMELINE_HEIGHT"
+                class="sleep-timeline__gap-bg"
+              />
+
+              <line
+                x1="0" :x2="TIMELINE_WIDTH"
+                :y1="TIMELINE_TOP_Y" :y2="TIMELINE_TOP_Y"
+                class="sleep-timeline__guide"
+              />
+              <line
+                x1="0" :x2="TIMELINE_WIDTH"
+                :y1="TIMELINE_BOTTOM_Y" :y2="TIMELINE_BOTTOM_Y"
+                class="sleep-timeline__guide"
+              />
+
+              <!-- Graue Grundlinie (scheint in Lücken durch) -->
+              <path
+                :d="timelinePath"
+                fill="none"
+                class="sleep-timeline__path sleep-timeline__path--muted"
+                vector-effect="non-scaling-stroke"
+              />
+
+              <!-- Farbige Linie, in Lücken maskiert -->
+              <path
+                :d="timelinePath"
+                :mask="`url(#${timelineMaskId})`"
+                :stroke="`url(#${timelineGradientId})`"
+                fill="none"
+                class="sleep-timeline__path"
+                vector-effect="non-scaling-stroke"
+              />
+            </svg>
+
+            <!-- Hover/Tap-Details -->
+            <template v-if="timelineHover">
+              <div
+                class="sleep-timeline__cursor"
+                :style="{ left: `${timelineHover.ratio * 100}%` }"
+              />
+
+              <div
+                class="sleep-timeline__tooltip"
+                :class="{ 'sleep-timeline__tooltip--gap': timelineHover.gap }"
+                :style="{ left: timelineHoverLeft }"
+              >
+                <div class="sleep-timeline__tooltip-label">
+                  {{ timelineHover.label }}
+                </div>
+                <div class="sleep-timeline__tooltip-meta">
+                  {{ timelineHover.range }} · {{ timelineHover.duration }}
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <!-- Per-day statistics (newest first) -->
+      <div v-if="dayRows.length" class="sleep-days q-mt-sm">
+        <div
+          v-for="row in dayRows"
+          :key="row.dateKey"
+          class="sleep-day row items-center no-wrap"
+        >
+          <div class="sleep-day__label">
+            <div class="sleep-day__date">{{ formatDayLabel(row.date) }}</div>
+            <div class="sleep-day__times">
+              {{ formatTime(row.start) }} → {{ formatTime(row.end) }}
+            </div>
+          </div>
+
+          <div class="sleep-day__bar">
+            <div class="sleep-day__fill" :style="{width: barWidth(row)}"/>
+          </div>
+
+          <div class="sleep-day__duration">
+            {{ formatDuration(row.duration / 1000) }}
+            <span v-if="row.count > 1" class="sleep-day__count">· {{ row.count }}×</span>
+          </div>
+        </div>
+      </div>
+
+      <div v-else class="sleep-empty">
+        {{ $t('RLG.sleep.empty') }}
+      </div>
+
+      <!-- SECTION: Verlauf (alle Einzel-Einträge, löschbar) -->
+      <q-expansion-item
+        v-if="historyEntries.length"
+        class="sleep-history"
+        dense
+        icon="mdi-history"
+        :label="$t('RLG.sleep.historyCount', {count: historyEntries.length})"
+      >
+        <div class="sleep-history__actions row items-center q-gutter-xs">
+          <!-- Nachtragen ist auch für vergangene Tage gedacht: der Dialog
+               hat ein freies Datumsfeld ohne Untergrenze. -->
+          <q-btn
+            class="toolbar-btn"
+            flat dense no-caps size="sm"
+            color="primary"
+            icon="mdi-plus"
+            :label="$t('RLG.sleep.addEntry')"
+            @click="openNewEntry()"
+          />
+
+          <q-space/>
+
+          <q-btn
+            v-if="sleepStore.lastSession"
+            class="toolbar-btn"
+            flat dense no-caps size="sm"
+            icon="mdi-delete-sweep-outline"
+            :label="$t('RLG.sleep.deleteLastSession')"
+            @click="deleteLastSession"
+          />
+        </div>
+
+        <div class="sleep-history__list">
+          <div
+            v-for="entry in historyEntries"
+            :key="entry.id"
+            class="sleep-history__row"
+          >
+            <q-icon
+              :name="entry.kind === 'sleep' ? 'mdi-weather-night' : 'mdi-weather-sunny'"
+              size="18px"
+              class="sleep-history__icon"
+            />
+
+            <div class="sleep-history__text">
+              <div class="sleep-history__kind">{{ kindLabel(entry.kind) }}</div>
+              <div class="sleep-history__when">
+                {{ formatDayLabel(new Date(entry.at)) }} · {{ formatTime(entry.at) }}
+              </div>
+            </div>
+
+            <!-- Status-Marke: feste Breite, damit die Buttons rechts bündig
+                 bleiben (vorher verschoben sich Zeilen mit/ohne Warn-Icon). -->
+            <div class="sleep-history__mark">
+              <q-icon
+                v-if="isImplausible(entry)"
+                name="mdi-alert-circle-outline"
+                size="16px"
+                class="sleep-history__warning"
+              >
+                <q-tooltip :delay="300">{{ $t('RLG.sleep.implausibleEntry') }}</q-tooltip>
+              </q-icon>
+
+              <q-icon
+                v-else-if="isOrphanWake(entry)"
+                name="mdi-alert-circle-outline"
+                size="16px"
+                class="sleep-history__warning"
+              >
+                <q-tooltip :delay="300">{{ $t('RLG.sleep.orphanWake') }}</q-tooltip>
+              </q-icon>
+
+              <q-icon
+                v-else-if="isReplacedSleep(entry)"
+                name="mdi-information-outline"
+                size="16px"
+                class="sleep-history__info"
+              >
+                <q-tooltip :delay="300">{{ $t('RLG.sleep.replacedSleep') }}</q-tooltip>
+              </q-icon>
+
+              <q-icon
+                v-else-if="isLongAwake(entry)"
+                name="mdi-timer-alert-outline"
+                size="16px"
+                class="sleep-history__warning"
+              >
+                <q-tooltip :delay="300">{{ $t('RLG.sleep.longAwakeEntry') }}</q-tooltip>
+              </q-icon>
+            </div>
+
+            <q-btn
+              class="toolbar-btn sleep-history__btn"
+              flat round dense size="sm"
+              icon="mdi-pencil"
+              @click="openEditEntry(entry)"
+            >
+              <q-tooltip :delay="300">{{ $t('RLG.sleep.editEntry') }}</q-tooltip>
+            </q-btn>
+
+            <q-btn
+              class="toolbar-btn sleep-history__btn"
+              flat round dense size="sm"
+              icon="mdi-delete-outline"
+              @click="deleteHistoryEntry(entry)"
+            >
+              <q-tooltip :delay="300">{{ $t('RLG.sleep.deleteEntry') }}</q-tooltip>
+            </q-btn>
+          </div>
+        </div>
+      </q-expansion-item>
+    </q-card-section>
+  </q-card>
+
+  <!-- DIALOG: Eintrag nachtragen/bearbeiten -->
+  <q-dialog v-model="entryDialog.open">
+    <q-card style="min-width: 320px">
+      <q-card-section class="row items-center q-pb-none">
+        <div class="text-h6">
+          {{ entryDialog.id ? $t('RLG.sleep.editEntry') : $t('RLG.sleep.addEntry') }}
+        </div>
+
+        <q-space/>
+
+        <q-btn
+          class="toolbar-btn"
+          flat round dense
+          icon="mdi-close"
+          v-close-popup
+        />
+      </q-card-section>
+
+      <q-card-section class="q-gutter-sm">
+        <!-- Art -->
+        <q-btn-toggle
+          v-model="entryDialog.kind"
+          :options="kindOptions"
+          spread no-caps unelevated
+          toggle-color="primary"
+        />
+
+        <!-- Datum + Uhrzeit -->
+        <div class="row q-gutter-sm">
+          <q-input
+            v-model="entryDialog.date"
+            class="col"
+            outlined dense
+            type="date"
+            :label="$t('RLG.sleep.date')"
+            hide-bottom-space
+          />
+
+          <q-input
+            v-model="entryDialog.time"
+            class="col"
+            outlined dense
+            type="time"
+            :label="$t('RLG.sleep.time')"
+            hide-bottom-space
+          />
+        </div>
+
+        <div v-if="entryError" class="text-negative text-caption">
+          {{ entryError }}
+        </div>
+      </q-card-section>
+
+      <q-card-actions align="right">
+        <q-btn
+          class="toolbar-btn"
+          flat
+          :label="$t('global.label.cancel')"
+          v-close-popup
+        />
+
+        <q-btn
+          class="toolbar-btn"
+          unelevated
+          color="primary"
+          :label="$t('global.label.save')"
+          :disable="!!entryError"
+          @click="saveEntryDialog"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+</template>
+
+<script setup>
+import {computed, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
+import {debounce, useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
+
+import {useRLGSettingsStore} from '@/stores/RLG/settings-store'
+import {useRLGPagesStore} from '@/stores/RLG/page-store'
+import {useStoreSleep} from '@/stores/RLG/storeSleep'
+
+import {contentMaxWidth} from '@/utils/layoutUtils'
+import {getLocalDateKey} from '@/utils/dateUtils'
+import {formatDuration} from '@/utils/timeUtils'
+
+// region PROPS
+
+const props = defineProps({
+  id: {
+    type: String,
+    required: true
+  }
+})
+
+// endregion
+
+// region VARIABLES
+
+// framework
+const $q = useQuasar()
+const {t, locale} = useI18n()
+const rlgSettingsStore = useRLGSettingsStore()
+const rlgPagesStore = useRLGPagesStore()
+const sleepStore = useStoreSleep()
+
+// local
+const windowWidth = ref(window.innerWidth)
+
+// "Jetzt" für die laufende Dauer (Sleep/Wach). Wird im Minutentakt
+// aktualisiert, damit die Anzeige ohne eigenen Eingriff mitläuft.
+const now = ref(Date.now())
+
+// Dialog „Eintrag nachtragen/bearbeiten" (id null = neu)
+const entryDialog = reactive({
+  open: false,
+  id: null,
+  kind: 'sleep',
+  date: getLocalDateKey(),
+  time: ''
+})
+
+// Hover/Tap-Zustand des Rhythmus-Charts
+const timelineHover = ref(null)
+let timelineHoverTimer = null
+
+const RANGES = [7, 14, 30]
+const DEFAULT_RANGE = 7
+
+// Wachphasen über 2 Tage sind untypisch – Hinweis, keine Wertungsgrenze.
+const LONG_AWAKE_MS = 48 * 60 * 60 * 1000
+
+// Ohne Eintrag über 24 h gilt die Zeit im Chart als unbestätigt (Lücke):
+// Linie + Hintergrund werden dort ausgegraut.
+const TIMELINE_GAP_MS = 24 * 60 * 60 * 1000
+
+const modelData = computed(() => {
+  return rlgPagesStore.findModule(props.id)?.data?.[0] ?? {}
+})
+
+// Zeitraum der Statistik (im Modul gespeichert, nicht in den RLG-Settings)
+const rangeDays = computed({
+  get: () => {
+    const value = Number(modelData.value.rangeDays)
+    return RANGES.includes(value) ? value : DEFAULT_RANGE
+  },
+  set: (value) => {
+    modelData.value.rangeDays = RANGES.includes(Number(value))
+      ? Number(value)
+      : DEFAULT_RANGE
+  }
+})
+
+const rangeOptions = computed(() =>
+  RANGES.map(value => ({
+    value,
+    label: t('RLG.sleep.rangeShort', {count: value})
+  }))
+)
+
+// Start der Anzeige (lokale Mitternacht vor rangeDays - 1 Tagen)
+const rangeStart = computed(() => {
+  const start = new Date()
+  start.setHours(0, 0, 0, 0)
+  start.setDate(start.getDate() - (rangeDays.value - 1))
+
+  return start.getTime()
+})
+
+// Nur plausible Paare (≤ 24 h) zählen für Dauer, Ø-Werte und Balken.
+// Lücken bleiben Lücken: es wird nichts interpoliert oder aufgefüllt.
+const statsSessions = computed(() =>
+  sleepStore.sessions.filter(session => session.valid)
+)
+
+const rangeSessions = computed(() =>
+  statsSessions.value.filter(session => session.end >= rangeStart.value)
+)
+
+// Ausgeschlossene Paare im Zeitraum (z. B. vergessenes „Aufwachen")
+const implausibleCount = computed(() =>
+  sleepStore.sessions.filter(
+    session => !session.valid && session.end >= rangeStart.value
+  ).length
+)
+
+const kindOptions = computed(() => [
+  {label: t('RLG.sleep.kindWake'), value: 'wake'},
+  {label: t('RLG.sleep.kindSleep'), value: 'sleep'}
+])
+
+const entryTimestamp = computed(() =>
+  parseLocalDateTime(entryDialog.date, entryDialog.time)
+)
+
+const entryError = computed(() => {
+  const at = entryTimestamp.value
+
+  if (!Number.isFinite(at)) {
+    return t('RLG.sleep.invalidDateTime')
+  }
+
+  if (at > Date.now() + 5 * 60 * 1000) {
+    return t('RLG.sleep.futureEntry')
+  }
+
+  return ''
+})
+
+// Eine Zeile pro Tag (mehrere Sessions an einem Tag werden summiert)
+const dayRows = computed(() => {
+  const rows = new Map()
+
+  for (const session of rangeSessions.value) {
+    const row = rows.get(session.dateKey)
+
+    if (!row) {
+      rows.set(session.dateKey, {
+        dateKey: session.dateKey,
+        date: new Date(session.end),
+        start: session.start,
+        end: session.end,
+        duration: session.duration,
+        count: 1
+      })
+
+      continue
+    }
+
+    row.start = Math.min(row.start, session.start)
+    row.end = Math.max(row.end, session.end)
+    row.duration += session.duration
+    row.count += 1
+  }
+
+  return [...rows.values()].sort((a, b) => b.end - a.end)
+})
+
+// Erfasste Nächte im Zeitraum (Tage mit mind. einer gültigen Session)
+const coverage = computed(() => ({
+  recorded: dayRows.value.length,
+  total: rangeDays.value
+}))
+
+const maxDuration = computed(() =>
+  Math.max(1, ...dayRows.value.map(row => row.duration))
+)
+
+const averages = computed(() => {
+  const list = rangeSessions.value
+
+  if (!list.length) {
+    return {duration: '—', times: '—'}
+  }
+
+  const averageMs = list.reduce(
+    (sum, session) => sum + session.duration,
+    0
+  ) / list.length
+
+  return {
+    duration: formatDuration(averageMs / 1000),
+    times: `${averageTimeOfDay(list.map(session => session.start))} / ` +
+      `${averageTimeOfDay(list.map(session => session.end))}`
+  }
+})
+
+const statusTime = computed(() =>
+  sleepStore.lastEntry ? formatTime(sleepStore.lastEntry.at) : ''
+)
+
+const statusDuration = computed(() => {
+  if (!sleepStore.lastEntry) {
+    return ''
+  }
+
+  return formatDuration((now.value - sleepStore.lastEntry.at) / 1000)
+})
+
+const lastEntryKindLabel = computed(() =>
+  sleepStore.lastEntry ? kindLabel(sleepStore.lastEntry.kind) : ''
+)
+
+// Alle Einzel-Einträge für den Verlauf, neueste zuerst
+const historyEntries = computed(() =>
+  [...sleepStore.entries].reverse()
+)
+
+// Letzte gültige (plausible) Session für die Live-Kacheln
+const lastValidSession = computed(() => {
+  const list = sleepStore.sessions
+
+  for (let index = list.length - 1; index >= 0; index--) {
+    if (list[index].valid) {
+      return list[index]
+    }
+  }
+
+  return null
+})
+
+// Live-Werte: letzte Schlaflänge + aktuelle Wachzeit
+const live = computed(() => {
+  const session = lastValidSession.value
+  const last = sleepStore.lastEntry
+  const isAwake = last?.kind === 'wake'
+  const awakeMs = isAwake ? Math.max(0, now.value - last.at) : null
+
+  return {
+    sleepDuration: session
+      ? formatDuration(session.duration / 1000)
+      : '—',
+    sleepRange: session
+      ? `${formatTime(session.start)} → ${formatTime(session.end)}`
+      : '',
+    awakeDuration: awakeMs !== null
+      ? formatDuration(awakeMs / 1000)
+      : '—',
+    awakeCaption: isAwake
+      ? t('RLG.sleep.sinceTime', {time: formatTime(last.at)})
+      : (sleepStore.isSleeping ? t('RLG.sleep.currentlySleeping') : '')
+  }
+})
+
+// Aufwachen-Einträge, nach denen länger als 2 Tage keine Schlafphase folgt
+const longAwakeIds = computed(() => {
+  const ids = new Set()
+  let openWake = null
+
+  for (const entry of sleepStore.entries) {
+    if (entry.kind === 'wake') {
+      openWake = entry
+      continue
+    }
+
+    if (openWake && entry.at - openWake.at > LONG_AWAKE_MS) {
+      ids.add(openWake.id)
+    }
+
+    openWake = null
+  }
+
+  // Noch offene Wachphase (letzter Eintrag = Aufwachen)
+  if (openWake && now.value - openWake.at > LONG_AWAKE_MS) {
+    ids.add(openWake.id)
+  }
+
+  return ids
+})
+
+const currentAwakeTooLong = computed(() =>
+  sleepStore.lastEntry?.kind === 'wake'
+  && now.value - sleepStore.lastEntry.at > LONG_AWAKE_MS
+)
+
+// Schlafrhythmus-Chart: Wach = obere Linie, Schlaf = untere Linie.
+// Übergänge sind kurze S-Kurven statt harter Sprünge.
+const TIMELINE_WIDTH = 600
+const TIMELINE_HEIGHT = 84
+const TIMELINE_TOP_Y = 16
+const TIMELINE_BOTTOM_Y = 68
+const TIMELINE_CURVE_RADIUS = 7
+
+const timelineGradientId = computed(() =>
+  `sleep-timeline-gradient-${props.id}`
+)
+
+const timelineMaskId = computed(() =>
+  `sleep-timeline-mask-${props.id}`
+)
+
+const timelineStartDate = computed(() => new Date(rangeStart.value))
+const timelineEndDate = computed(() => new Date(now.value))
+
+const timelinePath = computed(() => {
+  const start = rangeStart.value
+  const end = Math.max(now.value, start + 60000)
+  const span = end - start
+
+  const yOf = kind => kind === 'sleep'
+    ? TIMELINE_BOTTOM_Y
+    : TIMELINE_TOP_Y
+
+  const xOf = at => ((at - start) / span) * TIMELINE_WIDTH
+
+  // Nur tatsächlich vorhandene Ereignisse zeichnen: vor dem ersten
+  // Eintrag im Zeitraum gibt es keine belegte Linie (kein Fake-„Wach").
+  const events = sleepStore.entries.filter(
+    entry => entry.at >= start && entry.at <= end
+  )
+
+  if (!events.length) {
+    return ''
+  }
+
+  let state = events[0].kind
+  let currentX = Math.max(0, Math.min(TIMELINE_WIDTH, xOf(events[0].at)))
+
+  const parts = [`M ${round(currentX)} ${yOf(state)}`]
+
+  for (const entry of events.slice(1)) {
+    if (entry.kind === state) {
+      continue
+    }
+
+    const x = Math.min(
+      TIMELINE_WIDTH,
+      Math.max(currentX, xOf(entry.at))
+    )
+
+    // Radius an den verfügbaren Platz klemmen (dichte Ereignisse)
+    const radius = Math.max(0, Math.min(
+      TIMELINE_CURVE_RADIUS,
+      (x - currentX) / 2,
+      (TIMELINE_WIDTH - x) / 2
+    ))
+
+    if (x - radius > currentX) {
+      parts.push(`L ${round(x - radius)} ${yOf(state)}`)
+    }
+
+    const fromY = yOf(state)
+    const toY = yOf(entry.kind)
+
+    parts.push(
+      `C ${round(x - radius / 2)} ${fromY}, ` +
+      `${round(x + radius / 2)} ${toY}, ` +
+      `${round(x + radius)} ${toY}`
+    )
+
+    state = entry.kind
+    currentX = x + radius
+  }
+
+  parts.push(`L ${TIMELINE_WIDTH} ${yOf(state)}`)
+
+  return parts.join(' ')
+})
+
+// Lücken: Zeiträume ohne Eintrag über 24 h (Linie + Hintergrund grau)
+const timelineGaps = computed(() => {
+  const start = rangeStart.value
+  const end = Math.max(now.value, start + 60000)
+  const span = end - start
+  const xOf = at => Math.min(
+    TIMELINE_WIDTH,
+    Math.max(0, ((at - start) / span) * TIMELINE_WIDTH)
+  )
+
+  const events = sleepStore.entries.filter(
+    entry => entry.at >= start && entry.at <= end
+  )
+
+  if (!events.length) {
+    return []
+  }
+
+  const gaps = []
+
+  for (let index = 1; index < events.length; index++) {
+    const previous = events[index - 1]
+    const next = events[index]
+
+    if (next.at - previous.at > TIMELINE_GAP_MS) {
+      const x1 = xOf(previous.at + TIMELINE_GAP_MS)
+      const x2 = xOf(next.at)
+
+      gaps.push({x1, width: Math.max(0, x2 - x1)})
+    }
+  }
+
+  // Offene Lücke bis „jetzt": letzter Eintrag älter als 24 h
+  const last = events[events.length - 1]
+
+  if (end - last.at > TIMELINE_GAP_MS) {
+    const x1 = xOf(last.at + TIMELINE_GAP_MS)
+
+    gaps.push({
+      x1,
+      width: Math.max(0, TIMELINE_WIDTH - x1)
+    })
+  }
+
+  return gaps
+})
+
+// Tooltip-Position an den Rändern klemmen (nicht aus der Karte laufen)
+const timelineHoverLeft = computed(() => {
+  const ratio = timelineHover.value?.ratio ?? 0
+
+  return `${Math.min(0.86, Math.max(0.14, ratio)) * 100}%`
+})
+
+// endregion
+
+// region LIFECYCLE HOOKS
+
+const handleResize = debounce(() => {
+  windowWidth.value = window.innerWidth
+}, 100)
+
+let clockTimer = null
+
+/**
+ * Load the stored sleep entries once initially.
+ */
+onMounted(async () => {
+  await sleepStore.loadStore()
+
+  window.addEventListener('resize', handleResize)
+  clockTimer = setInterval(() => {
+    now.value = Date.now()
+  }, 30000)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+
+  if (clockTimer) {
+    clearInterval(clockTimer)
+    clockTimer = null
+  }
+
+  if (timelineHoverTimer) {
+    clearTimeout(timelineHoverTimer)
+    timelineHoverTimer = null
+  }
+})
+
+/**
+ * Der Zeitraum liegt in data[0] des Moduls – wie bei den Dailies wird
+ * jede Änderung dort direkt gespeichert.
+ */
+watch(
+  () => modelData.value,
+  () => rlgPagesStore.saveStore(),
+  {deep: true}
+)
+
+// endregion
+
+// region FUNCTIONS
+
+/**
+ * Trackt ein Ereignis (mehrfach pro Tag erlaubt).
+ * @param {'sleep'|'wake'} kind
+ */
+function track(kind) {
+  sleepStore.addEntry(kind)
+
+  // Dauer sofort neu berechnen (nicht bis zum nächsten Tick warten)
+  now.value = Date.now()
+}
+
+/**
+ * Öffnet den Dialog zum Nachtragen. Vorbelegung: heute, aktuelle Uhrzeit
+ * und der nächste sinnvolle Schritt.
+ * @param {'sleep'|'wake'} [kind]
+ */
+function openNewEntry(kind) {
+  const current = new Date()
+
+  entryDialog.open = true
+  entryDialog.id = null
+  entryDialog.kind = kind ?? (sleepStore.isSleeping ? 'wake' : 'sleep')
+  entryDialog.date = getLocalDateKey(current)
+  entryDialog.time = formatTimeInput(current)
+}
+
+/**
+ * Öffnet den Dialog zum Bearbeiten eines bestehenden Eintrags.
+ * @param {{id: string, kind: string, at: number}} entry
+ */
+function openEditEntry(entry) {
+  const date = new Date(entry.at)
+
+  entryDialog.open = true
+  entryDialog.id = entry.id
+  entryDialog.kind = entry.kind
+  entryDialog.date = getLocalDateKey(date)
+  entryDialog.time = formatTimeInput(date)
+}
+
+/**
+ * Speichert den Dialog: bestehenden Eintrag aktualisieren oder neu anlegen.
+ */
+function saveEntryDialog() {
+  if (entryError.value) {
+    return
+  }
+
+  const at = entryTimestamp.value
+
+  if (entryDialog.id) {
+    sleepStore.updateEntry(entryDialog.id, {
+      kind: entryDialog.kind,
+      at
+    })
+  } else {
+    sleepStore.addEntry(entryDialog.kind, at)
+  }
+
+  now.value = Date.now()
+  entryDialog.open = false
+}
+
+/**
+ * Entfernt die letzte abgeschlossene Session (beide Einträge) nach
+ * Bestätigung – z. B. wenn eine ganze Nacht falsch erfasst wurde.
+ */
+function deleteLastSession() {
+  const session = sleepStore.lastSession
+
+  if (!session) {
+    return
+  }
+
+  $q.dialog({
+    title: t('RLG.sleep.deleteSessionTitle'),
+    message: t('RLG.sleep.deleteSessionMessage', {
+      date: formatDayLabel(new Date(session.end)),
+      sleep: formatTime(session.start),
+      wake: formatTime(session.end)
+    }),
+    persistent: true,
+    cancel: {label: t('global.label.cancel'), flat: true},
+    ok: {label: t('global.label.delete'), color: 'negative', flat: true}
+  }).onOk(() => {
+    sleepStore.removeEntries([session.sleepId, session.wakeId])
+    now.value = Date.now()
+  })
+}
+
+/**
+ * Ermittelt beim Hover/Tap den Zustand an der Zeigerposition und zeigt
+ * Zeitraum + Dauer (auch für Lücken).
+ */
+function handleTimelinePointer(event) {
+  const rect = event.currentTarget.getBoundingClientRect()
+
+  if (!rect.width) {
+    return
+  }
+
+  const ratio = Math.min(
+    1,
+    Math.max(0, (event.clientX - rect.left) / rect.width)
+  )
+
+  const start = rangeStart.value
+  const end = Math.max(now.value, start + 60000)
+  const at = start + ratio * (end - start)
+
+  let current = null
+  let next = null
+
+  for (const entry of sleepStore.entries) {
+    if (entry.at <= at) {
+      current = entry
+      continue
+    }
+
+    if (entry.at <= end) {
+      next = entry
+      break
+    }
+  }
+
+  // Vor dem ersten Eintrag im Zeitraum gibt es keine Linie
+  if (!current || current.at < start) {
+    timelineHover.value = null
+    return
+  }
+
+  const segmentEnd = next ? next.at : end
+  const inGap = segmentEnd - current.at > TIMELINE_GAP_MS
+    && at > current.at + TIMELINE_GAP_MS
+
+  const fromDate = new Date(current.at)
+  const endDate = new Date(segmentEnd)
+  const sameDay = getLocalDateKey(fromDate) === getLocalDateKey(endDate)
+
+  const fromLabel = sameDay
+    ? formatTime(current.at)
+    : `${formatDayLabel(fromDate)}, ${formatTime(current.at)}`
+
+  const toLabel = next
+    ? (sameDay
+      ? formatTime(next.at)
+      : `${formatDayLabel(endDate)}, ${formatTime(next.at)}`)
+    : t('RLG.sleep.nowShort')
+
+  timelineHover.value = {
+    ratio,
+    gap: inGap,
+    label: inGap
+      ? t('RLG.sleep.timelineGap')
+      : kindLabel(current.kind),
+    range: `${fromLabel} – ${toLabel}`,
+    duration: formatDuration((segmentEnd - current.at) / 1000)
+  }
+
+  // Touch: Detailkarte nach kurzer Zeit wieder ausblenden
+  if (event.pointerType !== 'mouse') {
+    clearTimeout(timelineHoverTimer)
+    timelineHoverTimer = setTimeout(() => {
+      timelineHover.value = null
+    }, 2500)
+  }
+}
+
+/**
+ * Blendet die Chart-Details beim Verlassen aus (Touch behält sie kurz).
+ */
+function clearTimelineHover(event) {
+  if (event?.pointerType && event.pointerType !== 'mouse') {
+    return
+  }
+
+  timelineHover.value = null
+}
+
+/**
+ * Entfernt den letzten Eintrag nach Bestätigung.
+ */
+function undoLastEntry() {
+  const entry = sleepStore.lastEntry
+
+  if (!entry) {
+    return
+  }
+
+  confirmDeleteEntry(entry, t('RLG.sleep.undoMessage', {
+    kind: kindLabel(entry.kind),
+    time: formatTime(entry.at)
+  }))
+}
+
+/**
+ * Löscht einen beliebigen Eintrag aus dem Verlauf (fehlerhafte
+ * Erfassung korrigieren).
+ * @param {{id: string, kind: string, at: number}} entry
+ */
+function deleteHistoryEntry(entry) {
+  confirmDeleteEntry(entry, t('RLG.sleep.deleteEntryMessage', {
+    kind: kindLabel(entry.kind),
+    date: formatDayLabel(new Date(entry.at)),
+    time: formatTime(entry.at)
+  }))
+}
+
+/**
+ * Gemeinsame Lösch-Bestätigung: erst nach „Löschen" wird der Eintrag
+ * entfernt und die Statistik neu berechnet (computed).
+ */
+function confirmDeleteEntry(entry, message) {
+  $q.dialog({
+    title: t('RLG.sleep.deleteEntryTitle'),
+    message,
+    persistent: true,
+    cancel: {label: t('global.label.cancel'), flat: true},
+    ok: {label: t('global.label.delete'), color: 'negative', flat: true}
+  }).onOk(() => {
+    sleepStore.removeEntry(entry.id)
+    now.value = Date.now()
+  })
+}
+
+// endregion
+
+// region HELPER FUNCTIONS
+
+/**
+ * Anzeige-Label einer Ereignisart.
+ * @param {'sleep'|'wake'} kind
+ */
+function kindLabel(kind) {
+  return kind === 'sleep'
+    ? t('RLG.sleep.kindSleep')
+    : t('RLG.sleep.kindWake')
+}
+
+/**
+ * Eintrag eines unplausiblen Paars (> 24 h): zählt nicht in die Statistik.
+ * @param {{id: string}} entry
+ */
+function isImplausible(entry) {
+  return sleepStore.implausibleEntryIds.has(entry.id)
+}
+
+/**
+ * „Aufwachen" ohne vorheriges „Schlafen gehen": zählt nicht als Session.
+ * Kann nur aus Altbeständen stammen – die Buttons verhindern neue Fälle.
+ * @param {{id: string, kind: string}} entry
+ */
+function isOrphanWake(entry) {
+  return entry.kind === 'wake' && !sleepStore.pairedEntryIds.has(entry.id)
+}
+
+/**
+ * Aufwachen-Eintrag, nach dem eine untypisch lange Wachphase (> 2 Tage)
+ * liegt. Nur ein Hinweis – die Schlaf-Statistik bleibt unberührt.
+ * @param {{id: string}} entry
+ */
+function isLongAwake(entry) {
+  return longAwakeIds.value.has(entry.id)
+}
+
+/**
+ * Ein Schlafen-Eintrag, den ein späterer Schlafen-Eintrag ersetzt hat
+ * (nicht der zuletzt offene Eintrag).
+ * @param {{id: string, kind: string}} entry
+ */
+function isReplacedSleep(entry) {
+  return entry.kind === 'sleep'
+    && !sleepStore.pairedEntryIds.has(entry.id)
+    && entry.id !== sleepStore.lastEntry?.id
+}
+
+/**
+ * Lokale Uhrzeit HH:MM.
+ * @param {number} timestamp
+ */
+function formatTime(timestamp) {
+  return new Date(timestamp).toLocaleTimeString(locale.value, {
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
+
+/**
+ * Uhrzeit als Wert für ein <input type="time"> (HH:MM, immer 24 h).
+ * @param {Date} date
+ */
+function formatTimeInput(date) {
+  const hours = String(date.getHours()).padStart(2, '0')
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+
+  return `${hours}:${minutes}`
+}
+
+/**
+ * Baut aus Datums- und Zeitfeld einen lokalen Zeitstempel (ms).
+ * @param {string} dateKey "YYYY-MM-DD"
+ * @param {string} time "HH:MM"
+ * @returns {number} Zeitstempel oder NaN
+ */
+function parseLocalDateTime(dateKey, time) {
+  const [year, month, day] = String(dateKey ?? '').split('-').map(Number)
+  const [hours, minutes] = String(time ?? '').split(':').map(Number)
+
+  if (
+    [year, month, day, hours, minutes]
+    .some(value => !Number.isFinite(value))
+  ) {
+    return NaN
+  }
+
+  return new Date(year, month - 1, day, hours, minutes, 0, 0).getTime()
+}
+
+/**
+ * Kurzes Datumslabel (z. B. "Mo., 18.11.").
+ * @param {Date} date
+ */
+function formatDayLabel(date) {
+  return new Intl.DateTimeFormat(locale.value, {
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit'
+  }).format(date)
+}
+
+/**
+ * Noch kürzeres Datum für die Chart-Achse (z. B. "18.11.").
+ * @param {Date} date
+ */
+function formatShortDate(date) {
+  return new Intl.DateTimeFormat(locale.value, {
+    day: '2-digit',
+    month: '2-digit'
+  }).format(date)
+}
+
+/**
+ * Rundet auf eine Nachkommastelle (kürzere SVG-Pfade).
+ * @param {number} value
+ */
+function round(value) {
+  return Math.round(value * 10) / 10
+}
+
+/**
+ * Minuten seit Mitternacht eines Zeitpunkts.
+ * @param {number} timestamp
+ */
+function minutesOfDay(timestamp) {
+  const date = new Date(timestamp)
+  return date.getHours() * 60 + date.getMinutes()
+}
+
+/**
+ * Durchschnittliche Uhrzeit über mehrere Zeitpunkte. Zeiten vor 12 Uhr
+ * werden als "nach Mitternacht" gerechnet (+24 h), damit 23:40 und 00:20
+ * nicht zu 12:00 mitteln.
+ *
+ * @param {number[]} timestamps
+ * @returns {string} "HH:MM"
+ */
+function averageTimeOfDay(timestamps) {
+  if (!timestamps.length) {
+    return '—'
+  }
+
+  const shifted = timestamps.map(timestamp => {
+    const minutes = minutesOfDay(timestamp)
+    return minutes < 12 * 60 ? minutes + 24 * 60 : minutes
+  })
+
+  const average = Math.round(
+    shifted.reduce((sum, value) => sum + value, 0) / shifted.length
+  ) % (24 * 60)
+
+  const hours = String(Math.floor(average / 60)).padStart(2, '0')
+  const minutes = String(average % 60).padStart(2, '0')
+
+  return `${hours}:${minutes}`
+}
+
+/**
+ * Balkenbreite relativ zur längsten Dauer im Zeitraum (min. 4 %,
+ * damit kurze Nächte sichtbar bleiben).
+ * @param {{duration: number}} row
+ */
+function barWidth(row) {
+  return `${Math.max(4, Math.round((row.duration / maxDuration.value) * 100))}%`
+}
+
+// endregion
+</script>
+
+<style lang="scss">
+// region STATUS
+
+.sleep-status {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--q-primary) 7%, transparent);
+}
+
+.sleep-status__icon {
+  color: var(--q-primary);
+  margin-right: 10px;
+}
+
+.sleep-status__text {
+  min-width: 120px;
+}
+
+.sleep-status__state {
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.sleep-status__meta {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  opacity: 0.7;
+}
+
+.sleep-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.sleep-range {
+  min-width: 72px;
+  max-width: 96px;
+}
+
+// endregion
+
+// region LAST ENTRY
+
+.sleep-last {
+  margin-top: 6px;
+  font-size: 0.72rem;
+  opacity: 0.65;
+}
+
+.sleep-separator {
+  margin: 12px 0 10px;
+}
+
+// endregion
+
+// region SUMMARY
+
+.sleep-tile {
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--q-primary) 5%, transparent);
+}
+
+.sleep-tile__label {
+  font-size: 0.7rem;
+  line-height: 1.2;
+  opacity: 0.6;
+}
+
+.sleep-tile__value {
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.sleep-tile__value--small {
+  font-size: 0.95rem;
+}
+
+.sleep-tile__caption {
+  margin-top: 1px;
+  font-size: 0.65rem;
+  line-height: 1.2;
+  opacity: 0.55;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sleep-coverage {
+  margin-top: 4px;
+  font-size: 0.7rem;
+  opacity: 0.6;
+}
+
+.sleep-implausible {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 0.7rem;
+  color: #f59e0b;
+}
+
+body.body--light .sleep-implausible {
+  color: #b45309;
+}
+
+// endregion
+
+// region TIMELINE
+
+.sleep-timeline {
+  padding: 8px 10px 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--q-primary) 4%, transparent);
+}
+
+.sleep-timeline__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.7rem;
+}
+
+.sleep-timeline__title {
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.sleep-timeline__range {
+  opacity: 0.55;
+  white-space: nowrap;
+}
+
+.sleep-timeline__body {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.sleep-timeline__axis {
+  flex: none;
+  width: 44px;
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 0.62rem;
+  line-height: 1.2;
+  opacity: 0.55;
+  text-align: right;
+}
+
+.sleep-timeline__plot {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sleep-timeline__svg {
+  width: 100%;
+  min-width: 0;
+  height: 84px;
+  display: block;
+}
+
+.sleep-timeline__gap-bg {
+  fill: currentColor;
+  opacity: 0.07;
+}
+
+.sleep-timeline__guide {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.14;
+  vector-effect: non-scaling-stroke;
+}
+
+.sleep-timeline__path {
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sleep-timeline__path--muted {
+  stroke: currentColor;
+  stroke-opacity: 0.28;
+}
+
+.sleep-timeline__cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: currentColor;
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+.sleep-timeline__tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  min-width: 110px;
+  max-width: 60vw;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--q-dark);
+  color: #fff;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  z-index: 2;
+}
+
+body.body--light .sleep-timeline__tooltip {
+  background: #fff;
+  color: #222;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.sleep-timeline__tooltip--gap {
+  opacity: 0.92;
+}
+
+.sleep-timeline__tooltip-label {
+  font-weight: 600;
+}
+
+.sleep-timeline__tooltip-meta {
+  opacity: 0.75;
+}
+
+// endregion
+
+// region DAY LIST
+
+.sleep-days {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sleep-day {
+  gap: 10px;
+}
+
+.sleep-day__label {
+  flex: none;
+  width: 96px;
+}
+
+.sleep-day__date {
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.sleep-day__times {
+  font-size: 0.65rem;
+  line-height: 1.2;
+  opacity: 0.6;
+  white-space: nowrap;
+}
+
+.sleep-day__bar {
+  flex: 1 1 auto;
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--q-primary) 12%, transparent);
+  overflow: hidden;
+}
+
+.sleep-day__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--q-primary) 70%, transparent);
+}
+
+.sleep-day__duration {
+  flex: none;
+  width: 86px;
+  text-align: right;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sleep-day__count {
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.sleep-empty {
+  padding: 14px 4px;
+  font-size: 0.8rem;
+  opacity: 0.6;
+  text-align: center;
+}
+
+// endregion
+
+// region HISTORY
+
+.sleep-history {
+  margin-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+body.body--light .sleep-history {
+  border-top-color: rgba(0, 0, 0, 0.08);
+}
+
+.sleep-history__list {
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 2px 6px 4px 4px;
+}
+
+.sleep-history__actions {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  padding: 2px 4px 2px;
+}
+
+.sleep-history__row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 20px 28px 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.sleep-history__row + .sleep-history__row {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+body.body--light .sleep-history__row + .sleep-history__row {
+  border-top-color: rgba(0, 0, 0, 0.06);
+}
+
+.sleep-history__icon {
+  color: var(--q-primary);
+  opacity: 0.85;
+}
+
+.sleep-history__text {
+  min-width: 0;
+}
+
+.sleep-history__kind {
+  font-size: 0.78rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sleep-history__when {
+  font-size: 0.65rem;
+  line-height: 1.2;
+  opacity: 0.6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// Feste Marken-Spalte: hält Bearbeiten/Löschen in jeder Zeile bündig,
+// auch wenn nur manche Zeilen ein Warn-/Info-Icon tragen.
+.sleep-history__mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sleep-history__btn {
+  justify-self: center;
+}
+
+// Feste Button-Größe: verhindert, dass Quasar-Rundbuttons die Grid-Spalte
+// sprengen (sonst wirken Icon und Klickfläche verschoben).
+.sleep-history__row .sleep-history__btn {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+}
+
+.sleep-history__warning {
+  color: #f59e0b;
+}
+
+body.body--light .sleep-history__warning {
+  color: #b45309;
+}
+
+.sleep-history__info {
+  color: var(--q-primary);
+  opacity: 0.7;
+}
+
+// endregion
+</style>

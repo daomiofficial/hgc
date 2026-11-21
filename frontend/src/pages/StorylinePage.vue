@@ -1,6 +1,9 @@
 <template>
-  <q-page>
-    <wrapper-card>
+  <q-page
+    :style-fn="pageStyle"
+    class="storyline-page"
+  >
+    <wrapper-card class="storyline-page__wrapper">
       <wrapper-header
         title="Storyline"
         enable-back-button
@@ -38,6 +41,7 @@
             flat
             round
             dense
+            color="primary"
             icon="settings"
             aria-label="Storyline-Ansicht"
           >
@@ -48,12 +52,15 @@
               self="top right"
             >
               <q-list class="storyline-view-menu">
-                <q-item-label header>
-                  Ansicht
-                </q-item-label>
-
-                <q-item>
-                  <q-item-section>
+                <q-expansion-item
+                  v-model="designSettingsOpen"
+                  group="storyline-settings"
+                  icon="mdi-palette-outline"
+                  label="Design"
+                  dense
+                  expand-icon-class="text-primary"
+                >
+                  <div class="storyline-view-menu__section">
                     <q-select
                       v-model="viewMode"
                       :options="VIEW_MODE_OPTIONS"
@@ -63,17 +70,9 @@
                       map-options
                       dense
                       outlined
-                      label="Modus"
+                      label="Ansicht"
                     />
-                  </q-item-section>
-                </q-item>
 
-                <q-item-label header>
-                  Verlauf
-                </q-item-label>
-
-                <q-item>
-                  <q-item-section>
                     <q-select
                       v-model="historyMode"
                       :options="HISTORY_MODE_OPTIONS"
@@ -85,24 +84,72 @@
                       outlined
                       label="Verlauf"
                     />
-                  </q-item-section>
-                </q-item>
 
-                <q-item>
-                  <q-item-section>
                     <q-checkbox
                       v-model="showHint"
                       dense
                       label="Hinweis anzeigen"
                     />
-                  </q-item-section>
-                </q-item>
 
-                <q-item-label caption class="q-px-md q-pb-sm">
-                  User: Dialoge und Aktionen. Dev: Trigger, Starts und alle
-                  Antwortmöglichkeiten. „Pro Öffnung“ startet jedes Mal leer,
-                  „Behalten“ zeigt die vergangene Storyline.
-                </q-item-label>
+                    <q-checkbox
+                      v-model="showNarratorImage"
+                      dense
+                      label="Narrator-Cover im Chat anzeigen"
+                    />
+                  </div>
+                </q-expansion-item>
+
+                <q-expansion-item
+                  v-model="narratorSettingsOpen"
+                  group="storyline-settings"
+                  icon="mdi-account-voice"
+                  label="Narrator"
+                  dense
+                  expand-icon-class="text-primary"
+                >
+                  <div class="storyline-view-menu__section">
+                    <div class="storyline-narrator-settings">
+                      <div class="storyline-narrator-settings__fields">
+                        <q-input
+                          v-model="narratorName"
+                          outlined
+                          dense
+                          hide-bottom-space
+                          label="Name"
+                          placeholder="RLG Trainer"
+                        />
+
+                        <q-input
+                          v-model="narratorImageUrl"
+                          outlined
+                          dense
+                          label="Bild-URL"
+                          placeholder="/custom/… oder https://…"
+                          :error="narratorImageError"
+                          error-message="Ungültige Bild-URL"
+                        />
+                      </div>
+
+                      <q-img
+                        v-if="narratorPreviewUrl"
+                        :src="narratorPreviewUrl"
+                        fit="cover"
+                        class="storyline-narrator-settings__preview"
+                      >
+                        <template #error>
+                          <div class="storyline-narrator-settings__preview-error text-caption">
+                            Kein Bild
+                          </div>
+                        </template>
+                      </q-img>
+                    </div>
+
+                    <div class="text-caption text-grey-6 q-mt-xs">
+                      Standard: RLG Trainer · Trainer A aus public/custom.
+                      Alternativ eine eigene URL oder ein Pfad wie /custom/… .
+                    </div>
+                  </div>
+                </q-expansion-item>
               </q-list>
             </q-menu>
           </q-btn>
@@ -120,11 +167,19 @@
             dense
             no-caps
             color="primary"
-            icon="mdi-archive-arrow-up-outline"
-            label="Ältere Nachrichten laden"
-            @click="showOlder = true"
+            :icon="showOlder
+              ? 'mdi-archive-arrow-down-outline'
+              : 'mdi-archive-arrow-up-outline'"
+            :label="showOlder
+              ? 'Nur Session anzeigen'
+              : 'Ältere Nachrichten laden'"
+            @click="showOlder = !showOlder"
           >
-            <q-tooltip>Vergangene Sessions aus der Historie anzeigen</q-tooltip>
+            <q-tooltip>
+              {{ showOlder
+                ? 'Vergangene Sessions ausblenden'
+                : 'Vergangene Sessions aus der Historie anzeigen' }}
+            </q-tooltip>
           </q-btn>
         </div>
 
@@ -152,12 +207,14 @@
           aria-live="polite"
         >
           <template
-            v-for="entry in visibleHistory"
+            v-for="entry in displayedHistory"
             :key="entry.id"
           >
             <div
               v-if="entry.kind === 'session'"
               class="storyline__session-divider"
+              :class="revealClass(entry.id)"
+              :style="revealStyle(entry.id)"
             >
               <div class="storyline__session-label">
                 Ende der Session · {{ formatDateTime(entry.sessionEndAt) }}
@@ -173,6 +230,8 @@
             <div
               v-else-if="entry.kind === 'action' || entry.kind === 'start'"
               class="storyline__event"
+              :class="revealClass(entry.id)"
+              :style="revealStyle(entry.id)"
             >
               <q-icon
                 :name="entry.kind === 'start'
@@ -187,30 +246,55 @@
             <div
               v-else
               class="storyline__entry"
-              :class="entry.role === 'user'
-                ? 'storyline__entry--user'
-                : 'storyline__entry--narrator'"
+              :class="[
+                entry.role === 'user'
+                  ? 'storyline__entry--user'
+                  : 'storyline__entry--narrator',
+                revealClass(entry.id)
+              ]"
+              :style="revealStyle(entry.id)"
             >
+              <div
+                v-if="entry.role !== 'user'"
+                class="storyline__narrator-avatar"
+              >
+                <q-img
+                  v-if="showNarratorAvatar"
+                  :src="narratorPreviewUrl"
+                  fit="cover"
+                  class="storyline__avatar"
+                >
+                  <template #error>
+                    <q-icon name="mdi-account-voice" size="18px"/>
+                  </template>
+                </q-img>
+
+                <q-icon
+                  v-else
+                  name="mdi-account-voice"
+                  size="20px"
+                />
+              </div>
+
               <div class="storyline__bubble">
                 <div class="storyline__meta">
-                  <template v-if="entry.questlineTitle">
-                    <q-icon
-                      name="mdi-book-open-page-variant-outline"
-                      size="12px"
-                    />
-                    <span class="storyline__questline-title">
-                      {{ entry.questlineTitle }}
+                  <template v-if="entry.role === 'user'">
+                    <span class="storyline__narrator-name">
+                      {{ userDisplayName }}
                     </span>
                   </template>
 
                   <template v-else>
-                    <q-icon
-                      :name="entry.role === 'user'
-                        ? 'mdi-account'
-                        : 'mdi-account-voice'"
-                      size="14px"
-                    />
-                    <span>{{ entry.role === 'user' ? 'Du' : 'Narrator' }}</span>
+                    <span class="storyline__narrator-name">
+                      {{ narratorDisplayName }}
+                    </span>
+
+                    <span
+                      v-if="entry.questlineTitle"
+                      class="storyline__questline-title"
+                    >
+                      · {{ entry.questlineTitle }}
+                    </span>
                   </template>
 
                   <span
@@ -218,7 +302,10 @@
                     class="storyline__dev-chip"
                   >DEV</span>
 
-                  <span class="storyline__time">{{ formatTime(entry.at) }}</span>
+                  <span
+                    v-if="entry.at"
+                    class="storyline__time"
+                  >{{ formatTime(entry.at) }}</span>
                 </div>
 
                 <div
@@ -229,8 +316,9 @@
                 </div>
 
                 <div
-                  v-else-if="entry.questlineTitle"
+                  v-else-if="entry.questlineTitle || entry.rich"
                   class="storyline__text storyline__text--rich"
+                  :class="{'storyline__text--help': entry.rich}"
                 >
                   <RichTextView :model-value="entry.text"/>
                 </div>
@@ -266,8 +354,165 @@
                   </div>
                 </div>
               </div>
+
+              <div
+                v-if="entry.role === 'user'"
+                class="storyline__user-avatar"
+              >
+                <q-img
+                  v-if="userAvatar"
+                  :src="userAvatar"
+                  fit="cover"
+                  class="storyline__avatar"
+                >
+                  <template #error>
+                    <q-icon name="mdi-account" size="20px"/>
+                  </template>
+                </q-img>
+
+                <q-icon
+                  v-else
+                  name="mdi-account"
+                  size="20px"
+                />
+              </div>
             </div>
           </template>
+
+          <div
+            v-if="showLiveChat"
+            :key="liveOptionsRevealId"
+            class="storyline__entry storyline__entry--user"
+            :class="revealClass(liveOptionsRevealId)"
+            :style="revealStyle(liveOptionsRevealId)"
+          >
+            <div class="storyline__bubble storyline__bubble--options">
+              <div class="storyline__meta">
+                <span class="storyline__narrator-name">
+                  {{ userDisplayName }}
+                </span>
+
+                <span class="storyline__response-label">
+                  {{ liveOptionsLabel }}
+                </span>
+              </div>
+
+              <div
+                v-if="liveSuggestionsLoading"
+                class="row items-center q-gutter-xs"
+              >
+                <q-spinner-dots size="16px"/>
+                <span class="text-caption">Wird berechnet …</span>
+              </div>
+
+              <div
+                v-else-if="liveSuggestions.length"
+                class="storyline__response-options"
+              >
+                <QuestlineResponseButton
+                  v-for="suggestion in liveSuggestions"
+                  :key="suggestion.id"
+                  :title="suggestion.title"
+                  :meta="suggestionMeta(suggestion)"
+                  dense
+                  @select="handleLiveSuggestion(suggestion)"
+                />
+              </div>
+
+              <div
+                v-else-if="liveResponses.length"
+                class="storyline__response-options"
+              >
+                <QuestlineResponseButton
+                  v-for="response in liveResponses"
+                  :key="response.id"
+                  :title="response.title"
+                  :meta="responseMeta(response, {surface: 'inline'})"
+                  :disable="!liveActions.isResponseActionable(response)"
+                  :tooltip="liveActions.responseTooltip(response)"
+                  dense
+                  @select="handleLiveResponse(response)"
+                />
+              </div>
+
+              <div
+                v-else-if="liveSuggestionNotice"
+                class="text-caption text-grey-6"
+              >
+                {{ liveSuggestionNotice }}
+              </div>
+
+              <div
+                class="storyline__response-controls"
+                :class="`storyline__response-controls--${liveControlLayout}`"
+              >
+                <q-btn
+                  v-if="!questlineRunner.isFirstStep"
+                  class="toolbar-btn storyline__control-btn"
+                  flat
+                  dense
+                  no-caps
+                  color="primary"
+                  icon="mdi-arrow-left"
+                  label="Zurück"
+                  @click.stop="questlineRunner.previous()"
+                />
+
+                <q-btn
+                  class="toolbar-btn storyline__control-btn"
+                  :class="{
+                    'storyline__control-btn--icon':
+                      liveControlLayout === 'both'
+                  }"
+                  flat
+                  dense
+                  no-caps
+                  color="primary"
+                  :round="liveControlLayout === 'both'"
+                  icon="mdi-close"
+                  :label="liveControlLayout === 'both' ? '' : 'Schließen'"
+                  aria-label="Schließen"
+                  @click.stop="questlineRunner.close()"
+                >
+                  <q-tooltip v-if="liveControlLayout === 'both'">
+                    Schließen
+                  </q-tooltip>
+                </q-btn>
+
+                <q-btn
+                  v-if="!questlineRunner.isLastStep"
+                  class="toolbar-btn storyline__control-btn"
+                  flat
+                  dense
+                  no-caps
+                  color="primary"
+                  icon-right="mdi-arrow-right"
+                  label="Weiter"
+                  @click.stop="goLiveNext"
+                />
+              </div>
+            </div>
+
+            <div class="storyline__user-avatar">
+              <q-img
+                v-if="userAvatar"
+                :src="userAvatar"
+                fit="cover"
+                class="storyline__avatar"
+              >
+                <template #error>
+                  <q-icon name="mdi-account" size="20px"/>
+                </template>
+              </q-img>
+
+              <q-icon
+                v-else
+                name="mdi-account"
+                size="20px"
+              />
+            </div>
+          </div>
+
         </div>
 
         <div class="storyline__composer">
@@ -323,7 +568,7 @@
             </q-input>
 
             <q-btn
-              class="storyline__send"
+              class="toolbar-btn storyline__send"
               round
               unelevated
               color="primary"
@@ -458,6 +703,7 @@
           />
 
           <q-btn
+            class="toolbar-btn"
             unelevated
             no-caps
             color="primary"
@@ -574,6 +820,7 @@
           />
 
           <q-btn
+            class="toolbar-btn"
             unelevated
             no-caps
             color="primary"
@@ -593,12 +840,23 @@ import {storeToRefs} from 'pinia'
 import {VueDraggable} from 'vue-draggable-plus'
 
 import RichTextView from '@/components/general/RichTextView.vue'
+import QuestlineResponseButton from '@/components/questlines/QuestlineResponseButton.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
-import {APP_ROUTES} from '@/data/appRoutes'
 import {resolveQuestlineTrigger} from '@/data/questlines/questlineTriggers'
 import {resolveQuestlineResponseTrigger} from '@/data/questlines/questlineResponseTriggers'
-import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {normalizeQuestlineSoundUrl} from '@/data/questlines/questlineSounds'
+import {playNextSound} from '@/composables/useQuestlineAudio'
+import {useQuestlineResponseActions} from '@/composables/useQuestlineResponseActions'
+import {useQuestlineResponsePresentation} from '@/composables/useQuestlineResponsePresentation'
+import {
+  isValidNarratorImageUrl,
+  normalizeNarratorImageUrl
+} from '@/data/questlines/questlineNarratorModes'
+import {
+  STORYLINE_WELCOME_MESSAGES
+} from '@/data/storyline/storylineGreeting'
+import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 import {
   STORYLINE_INTENTS,
   filterStorylineIntents,
@@ -607,7 +865,9 @@ import {
 import {onStorylineEvent} from '@/data/storyline/storylineEvents'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
+import {useCharacterProfileStore} from '@/stores/profile/storeCharacterProfile'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreStoryline} from '@/stores/storyline/storeStoryline'
 
 const INTENT_REPLIES = {
@@ -617,7 +877,7 @@ const INTENT_REPLIES = {
   workout: 'Workout erkannt. Hier könnte die Storyline jetzt den Workout Builder oder den Skilltree öffnen. Die Anbindung folgt.',
   food: 'Food erkannt. Hier könnte die Storyline jetzt den Ernährungstracker öffnen. Die Anbindung folgt.',
   skills: 'Skills erkannt. Hier könnte die Storyline jetzt den Skilltree öffnen. Die Anbindung folgt.',
-  help: 'Ich kann dir aktuell mit wake (Tagesanfang), sleep (Sleep), task (Task), workout (Workout), food (Food) und skills (Skills) helfen. Schreib einen Begriff oder nutze die Schnellstart-Buttons.'
+  help: STORYLINE_HELP_HTML
 }
 
 const ICON_OPTIONS = [
@@ -636,11 +896,6 @@ const ICON_OPTIONS = [
 
 const UNKNOWN_REPLY =
   'Das verstehe ich in dieser Demo noch nicht. Probiere „wake“ oder „sleep“ im Eingabefeld.'
-
-const WELCOME_MESSAGES = [
-  'Hei! Willkommen bei den Wachstums-Werkzeugen des Human Growth Club!',
-  'Womit kann ich dir helfen? (Schreibe "Hilfe")'
-]
 
 const VIEW_MODE_OPTIONS = [
   {label: 'User (schlank)', value: 'user'},
@@ -672,6 +927,42 @@ const showHint = computed({
   set: value => store.setShowHint(value !== false)
 })
 
+// Settings-Akkordeon: Design offen, Narrator zugeklappt.
+const designSettingsOpen = ref(true)
+const narratorSettingsOpen = ref(false)
+
+const narratorName = computed({
+  get: () => store.narratorName,
+  set: value => store.setNarratorName(value)
+})
+
+const narratorImageUrl = computed({
+  get: () => store.narratorImageUrl,
+  set: value => store.setNarratorImageUrl(value)
+})
+
+const showNarratorImage = computed({
+  get: () => store.showNarratorImage !== false,
+  set: value => store.setShowNarratorImage(value !== false)
+})
+
+const narratorDisplayName = computed(
+  () => String(narratorName.value || '').trim() || 'Narrator'
+)
+
+const narratorPreviewUrl = computed(
+  () => normalizeNarratorImageUrl(narratorImageUrl.value)
+)
+
+const narratorImageError = computed(() => (
+  Boolean(String(narratorImageUrl.value || '').trim()) &&
+  !isValidNarratorImageUrl(narratorImageUrl.value)
+))
+
+const showNarratorAvatar = computed(
+  () => showNarratorImage.value && Boolean(narratorPreviewUrl.value)
+)
+
 const visibleEntries = computed(
   () => history.value.filter(entry => (
     viewMode.value === 'dev' || entry.visibility !== 'dev'
@@ -685,7 +976,7 @@ const olderEntries = computed(
 )
 
 const hasOlderEntries = computed(
-  () => !showOlder.value && olderEntries.value.length > 0
+  () => olderEntries.value.length > 0
 )
 
 const visibleHistory = computed(() => {
@@ -700,15 +991,84 @@ const visibleHistory = computed(() => {
     : scoped
 })
 
+const displayedHistory = computed(() => [
+  ...STORYLINE_WELCOME_MESSAGES.map((text, index) => ({
+    id: `greeting-${index}`,
+    role: 'narrator',
+    text,
+    intent: '',
+    questlineTitle: '',
+    kind: 'message',
+    visibility: 'user',
+    options: [],
+    at: null
+  })),
+  ...visibleHistory.value
+])
+
+const liveResponses = computed(() => {
+  if (!questlineRunner.visible || liveOptionsHidden.value) {
+    return []
+  }
+
+  return (questlineRunner.currentBlock?.responses ?? []).filter(
+    response => String(response?.title || '').trim() !== ''
+  )
+})
+
+const showLiveChat = computed(
+  () => questlineRunner.visible && Boolean(questlineRunner.currentBlock)
+)
+
+const liveOptionsLabel = computed(() => (
+  liveResponses.value.length > 0 ||
+  liveSuggestions.value.length > 0 ||
+  liveSuggestionsLoading.value
+)
+  ? 'Antwort wählen'
+  : 'Fortfahren')
+
+const liveControlLayout = computed(() => {
+  const hasBack = !questlineRunner.isFirstStep
+  const hasForward = !questlineRunner.isLastStep
+
+  if (hasBack && hasForward) {
+    return 'both'
+  }
+
+  if (hasForward) {
+    return 'forward'
+  }
+
+  if (hasBack) {
+    return 'back'
+  }
+
+  return 'close'
+})
+
 const questlinesStore = useStoreQuestlines()
 const questlineRunner = useStoreQuestlineRunner()
 const skillTreeSettings = useSkillTreeSettingsStore()
+const profileStore = useCharacterProfileStore()
+const storeConfig = useStoreConfig()
+const liveActions = useQuestlineResponseActions()
+const {responseMeta, suggestionMeta} = useQuestlineResponsePresentation()
 
-const skillTreeCatalog = computed(() => buildSkillTreeCatalog({
-  customSkillTrees: skillTreeSettings.customSkillTrees,
-  skillTreeTitles: skillTreeSettings.skillTreeTitles,
-  skillTreeOrder: skillTreeSettings.skillTreeOrder
-}))
+// Antwortoptionen liegen als User-Nachricht im Chat (nicht im Narrator).
+const liveOptionsHidden = ref(false)
+const liveSuggestions = ref([])
+const liveSuggestionsLoading = ref(false)
+const liveSuggestionNotice = ref('')
+let liveSuggestionToken = 0
+
+const userDisplayName = computed(() => (
+  String(profileStore.profile.name || '').trim() || 'Du'
+))
+
+const userAvatar = computed(
+  () => String(profileStore.profile.avatar || '')
+)
 
 const historyRef = ref(null)
 const messageInputRef = ref(null)
@@ -720,6 +1080,128 @@ const inputError = ref(false)
 // bleiben im Store, werden aber erst über den Archiv-Button eingeblendet.
 const currentSessionId = crypto.randomUUID()
 const showOlder = ref(false)
+
+// region REVEAL ANIMATION
+// Nachrichten erscheinen nacheinander (von oben nach unten). Neue Einträge
+// werden zunächst unsichtbar gerendert und bekommen dann gestaffelt ihre
+// Fade-in-Animation; alte/Bestands-Einträge bleiben sofort sichtbar.
+const REVEAL_STEP_MS = 90
+const REVEAL_BATCH_MAX = 8
+
+const revealStates = ref({})
+let revealCursorAt = 0
+let historyRevealReady = false
+
+function markRevealedImmediately(ids) {
+  if (!ids.length) {
+    return
+  }
+
+  const next = {...revealStates.value}
+
+  for (const id of ids) {
+    next[id] = {mode: 'immediate'}
+  }
+
+  revealStates.value = next
+}
+
+function scheduleReveal(id) {
+  if (!id || revealStates.value[id]) {
+    return
+  }
+
+  const now = Date.now()
+  const start = Math.max(now + 10, revealCursorAt)
+  const delay = Math.max(0, start - now)
+
+  revealCursorAt = start + REVEAL_STEP_MS
+  revealStates.value = {
+    ...revealStates.value,
+    [id]: {mode: 'reveal', delay}
+  }
+}
+
+function revealClass(id) {
+  const state = revealStates.value[id]
+
+  if (!state) {
+    return 'storyline__reveal-pending'
+  }
+
+  return state.mode === 'reveal' ? 'storyline__reveal' : ''
+}
+
+function revealStyle(id) {
+  const state = revealStates.value[id]
+
+  return state?.mode === 'reveal'
+    ? {'--storyline-reveal-delay': `${state.delay}ms`}
+    : {}
+}
+
+const displayedIds = computed(
+  () => displayedHistory.value.map(entry => entry.id)
+)
+
+const liveOptionsRevealId = computed(() => {
+  if (!showLiveChat.value) {
+    return ''
+  }
+
+  return `live-options:${questlineRunner.runId || ''}:` +
+    `${questlineRunner.currentBlock?.id || ''}`
+})
+
+async function revealAllImmediately() {
+  await nextTick()
+  markRevealedImmediately(displayedIds.value)
+}
+
+async function scheduleLiveOptionsReveal() {
+  await nextTick()
+
+  if (!historyRevealReady || !showLiveChat.value) {
+    return
+  }
+
+  scheduleReveal(liveOptionsRevealId.value)
+}
+
+// Begrüßung sofort zeigen; geladene Bestands-Nachrichten ebenfalls.
+markRevealedImmediately(displayedIds.value)
+
+watch(
+  displayedIds,
+  ids => {
+    const unknown = ids.filter(id => !revealStates.value[id])
+
+    if (!unknown.length) {
+      return
+    }
+
+    if (!historyRevealReady || unknown.length > REVEAL_BATCH_MAX) {
+      markRevealedImmediately(unknown)
+
+      return
+    }
+
+    for (const id of unknown) {
+      scheduleReveal(id)
+    }
+  },
+  {flush: 'post'}
+)
+
+watch(
+  liveOptionsRevealId,
+  () => scheduleLiveOptionsReveal(),
+  {flush: 'post'}
+)
+
+watch(showOlder, revealAllImmediately)
+watch(viewMode, revealAllImmediately)
+// endregion REVEAL ANIMATION
 
 const quickSettingsOpen = ref(false)
 const quickButtonEditorOpen = ref(false)
@@ -746,6 +1228,19 @@ function formatTime(timestamp) {
     hour: '2-digit',
     minute: '2-digit'
   })
+}
+
+/**
+ * Storyline füllt exakt den sichtbaren Bereich unter dem App-Header.
+ * Kein Seiten-Scrollbalken; gescrollt wird nur im Verlauf.
+ */
+function pageStyle(offset, height) {
+  const available = Math.max(0, height - offset)
+
+  return {
+    height: `${available}px`,
+    minHeight: `${available}px`
+  }
 }
 
 function formatDateTime(timestamp) {
@@ -806,18 +1301,90 @@ function appendEntry(
   })
 }
 
+function resetLiveSuggestions() {
+  liveSuggestionToken += 1
+  liveSuggestions.value = []
+  liveSuggestionsLoading.value = false
+  liveSuggestionNotice.value = ''
+}
+
+function resetLiveOptions() {
+  resetLiveSuggestions()
+  liveOptionsHidden.value = false
+}
+
+function playCurrentNextSound() {
+  playNextSound(
+    normalizeQuestlineSoundUrl(questlineRunner.currentQuestline?.nextSound),
+    storeConfig.settings.questlineSoundVolume
+  )
+}
+
+function goLiveNext() {
+  playCurrentNextSound()
+  questlineRunner.next()
+}
+
+async function handleLiveResponse(response) {
+  const questlineTitle = String(questlineRunner.currentQuestline?.title || '')
+  const isSuggestion = response.trigger === 'suggest-skills'
+    || response.trigger === 'suggest-workouts'
+
+  liveOptionsHidden.value = true
+
+  if (isSuggestion) {
+    resetLiveSuggestions()
+
+    const token = liveSuggestionToken
+
+    liveSuggestionsLoading.value = true
+
+    const result = await liveActions.runResponse(response, {questlineTitle})
+
+    if (token !== liveSuggestionToken) {
+      return
+    }
+
+    liveSuggestionsLoading.value = false
+    liveSuggestions.value = result.suggestions ?? []
+    liveSuggestionNotice.value = result.notice || ''
+
+    return
+  }
+
+  const result = await liveActions.runResponse(response, {questlineTitle})
+
+  if (result.action === 'none') {
+    // Nicht ausführbar (z. B. falscher Schlaf-Zustand): Optionen bleiben
+    // sichtbar, damit der User eine andere Antwort wählen kann.
+    liveOptionsHidden.value = false
+
+    return
+  }
+
+  if (result.action === 'next') {
+    goLiveNext()
+
+    return
+  }
+
+  if (result.action === 'close') {
+    questlineRunner.close()
+  }
+}
+
+function handleLiveSuggestion(suggestion) {
+  const questlineTitle = String(questlineRunner.currentQuestline?.title || '')
+  const runId = questlineRunner.runId || ''
+
+  questlineRunner.markRunUsed()
+  questlineRunner.close()
+  resetLiveSuggestions()
+  liveActions.handleSuggestion(suggestion, {questlineTitle, runId})
+}
+
 function responseTargetLabel(response) {
-  const target = String(response?.target || '').trim()
-
-  if (response?.trigger === 'open-route') {
-    return APP_ROUTES.find(route => route.path === target)?.label ?? target
-  }
-
-  if (response?.trigger === 'open-skilltree') {
-    return skillTreeCatalog.value[target]?.title ?? target
-  }
-
-  return target
+  return liveActions.responseTargetLabel(response)
 }
 
 function responseOptionDetail(response) {
@@ -849,7 +1416,8 @@ function logQuestlineStart(questline) {
     {
       kind: 'start',
       visibility: 'dev',
-      sourceQuestlineId: questline.id
+      sourceQuestlineId: questline.id,
+      runId: questlineRunner.runId || ''
     }
   )
 }
@@ -869,7 +1437,8 @@ function logQuestlineBlock(questline, block) {
 
   appendEntry('narrator', block.text, '', questline.title, {
     sourceQuestlineId: questline.id,
-    sourceBlockId: block.id
+    sourceBlockId: block.id,
+    runId: questlineRunner.runId || ''
   })
 
   const responses = (block.responses ?? []).filter(
@@ -887,6 +1456,7 @@ function logQuestlineBlock(questline, block) {
         visibility: 'dev',
         sourceQuestlineId: questline.id,
         sourceBlockId: block.id,
+        runId: questlineRunner.runId || '',
         options: responses.map(response => ({
           title: String(response.title || '').trim(),
           detail: responseOptionDetail(response)
@@ -918,8 +1488,11 @@ function handleStorylineEvent(event) {
   }
 
   const questlineTitle = String(event.questlineTitle || '')
+  const runId = String(event.runId || questlineRunner.runId || '')
 
-  appendEntry('user', String(event.responseTitle || ''), '', questlineTitle)
+  appendEntry('user', String(event.responseTitle || ''), '', questlineTitle, {
+    runId
+  })
 
   if (event.actionLabel) {
     appendEntry(
@@ -927,7 +1500,7 @@ function handleStorylineEvent(event) {
       String(event.actionLabel),
       '',
       questlineTitle,
-      {kind: 'action'}
+      {kind: 'action', runId}
     )
   }
 
@@ -936,11 +1509,22 @@ function handleStorylineEvent(event) {
 
 watch(
   () => questlineRunner.currentId,
-  id => {
-    if (!id) {
-      loggedQuestlineId = ''
-      loggedBlockKeys.clear()
+  (id, previousId) => {
+    if (id === previousId) {
+      return
     }
+
+    // Neuer Lauf (auch beim direkten Wechsel über openQuestlineNow):
+    // Block-Dedupe pro Lauf, nicht pro Seitensitzung.
+    loggedQuestlineId = ''
+    loggedBlockKeys.clear()
+  }
+)
+
+watch(
+  () => [questlineRunner.currentId, questlineRunner.currentBlock?.id, questlineRunner.visible],
+  () => {
+    resetLiveOptions()
   }
 )
 
@@ -948,6 +1532,14 @@ watch(
   () => questlineRunner.currentBlock?.id,
   () => {
     syncQuestlineHistory()
+    scrollToBottom()
+  },
+  {flush: 'post'}
+)
+
+watch(
+  () => questlineRunner.visible,
+  () => {
     scrollToBottom()
   },
   {flush: 'post'}
@@ -1003,6 +1595,18 @@ function replyForIntent(intent) {
   return INTENT_REPLIES[intent.value] ?? UNKNOWN_REPLY
 }
 
+function appendIntentReply(intent) {
+  if (!intent) {
+    appendEntry('narrator', UNKNOWN_REPLY)
+
+    return
+  }
+
+  appendEntry('narrator', replyForIntent(intent), '', '', {
+    rich: intent.value === 'help'
+  })
+}
+
 function intentForQuickButton(button) {
   const fromId = String(button?.id || '').replace(/^quick-/, '')
 
@@ -1014,28 +1618,37 @@ function intentForQuickButton(button) {
 async function sendIntent(button) {
   const intent = intentForQuickButton(button)
 
-  appendEntry('user', button.label, intent?.value)
-
   if (button.questlineId) {
     const questline = questlinesStore.getQuestline(button.questlineId)
     const title = questline?.title ?? button.label
-    const alreadyQueued = questlineRunner.currentId === button.questlineId ||
-      questlineRunner.queue.some(item => item.id === button.questlineId)
-    const started = questlineRunner.startQuestline(button.questlineId)
+    const wasCurrent = questlineRunner.currentId === button.questlineId
+    // Ein anderer Schnellstart bricht die laufende Questline ab und startet
+    // die neue sofort – auch wenn nur eine Warteschlange existiert.
+    const started = wasCurrent
+      ? questlineRunner.startQuestline(button.questlineId)
+      : questlineRunner.openQuestlineNow(button.questlineId)
 
     if (started) {
       // Der Verlauf entsteht über die Runner-Watcher: Start (Dev) und pro
       // Block eine Nachricht; Antworten/Dev-Optionen kommen beim Anzeigen.
+      // Die User-Nachricht gehört zum Lauf und verschwindet mit ihm, wenn
+      // der Nutzer keine Modul-/Seiten-Interaktion auslöst.
+      appendEntry('user', button.label, intent?.value, '', {
+        runId: questlineRunner.runId || '',
+        sourceQuestlineId: button.questlineId
+      })
     } else {
+      appendEntry('user', button.label, intent?.value)
       appendEntry(
         'narrator',
-        alreadyQueued
+        wasCurrent
           ? `Questline „${title}“ läuft bereits.`
           : `Die verknüpfte Questline „${title}“ ist noch leer oder inaktiv.`
       )
     }
   } else {
-    appendEntry('narrator', intent ? replyForIntent(intent) : UNKNOWN_REPLY)
+    appendEntry('user', button.label, intent?.value)
+    appendIntentReply(intent)
   }
 
   message.value = ''
@@ -1061,7 +1674,7 @@ async function sendMessage() {
   }
 
   appendEntry('user', intent.label, intent.value)
-  appendEntry('narrator', replyForIntent(intent))
+  appendIntentReply(intent)
 
   message.value = ''
   suggestionsOpen.value = false
@@ -1120,27 +1733,27 @@ onMounted(async () => {
   await questlinesStore.loadStore()
   await skillTreeSettings.loadStore()
 
-  // 'session' leert bei jedem Öffnen; 'persist' behält den Verlauf und
-  // zeigt ältere Sessions erst über den Archiv-Button. Jede Öffnung ist
-  // eine eigene Session und beginnt mit der Begrüßung.
+  // 'session' leert bei jedem Öffnen; 'persist' behält den Verlauf.
+  // Die Begrüßung ist reine UI und landet in keinem Modus im Store.
   if (store.historyMode === 'session') {
-    await store.replaceHistory(
-      WELCOME_MESSAGES.map(text => ({
-        role: 'narrator',
-        text,
-        sessionId: currentSessionId
-      }))
-    )
-  } else {
-    WELCOME_MESSAGES.forEach(text => appendEntry('narrator', text))
+    await store.replaceHistory([])
   }
 
   loggedQuestlineId = ''
   loggedBlockKeys.clear()
 
-  // Persistierter Verlauf: bereits geloggte Blöcke und Starts nicht doppeln.
+  // Bestandsverlauf sofort sichtbar; erst neue Nachrichten animieren.
+  markRevealedImmediately(displayedIds.value)
+  historyRevealReady = true
+
+  // Persistierter Verlauf: bereits geloggte Blöcke und Starts des aktuellen
+  // Laufs nicht doppeln. Frühere Läufe dürfen den neuen Lauf nicht blockieren.
   for (const entry of history.value) {
-    if (entry.sourceQuestlineId && entry.sourceBlockId) {
+    if (
+      entry.sourceQuestlineId &&
+      entry.sourceBlockId &&
+      entry.runId === questlineRunner.runId
+    ) {
       loggedBlockKeys.add(`${entry.sourceQuestlineId}:${entry.sourceBlockId}`)
     }
   }
@@ -1149,7 +1762,8 @@ onMounted(async () => {
     questlineRunner.currentId &&
     history.value.some(entry => (
       entry.kind === 'start' &&
-      entry.sourceQuestlineId === questlineRunner.currentId
+      entry.sourceQuestlineId === questlineRunner.currentId &&
+      entry.runId === questlineRunner.runId
     ))
   ) {
     loggedQuestlineId = questlineRunner.currentId
@@ -1157,20 +1771,43 @@ onMounted(async () => {
 
   syncQuestlineHistory()
 
+  await scheduleLiveOptionsReveal()
   await scrollToBottom()
 })
 </script>
 
 <style scoped>
-.storyline {
+.storyline-page {
+  overflow: hidden;
+}
+
+.storyline-page__wrapper {
+  height: 100%;
+  align-items: stretch;
+}
+
+.storyline-page__wrapper :deep(.wrapper-card__card) {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  height: 100%;
+}
+
+.storyline {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0;
+
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
 .storyline__archive {
   display: flex;
   justify-content: center;
+
+  padding: 8px 16px 0;
 }
 
 .storyline__session-divider {
@@ -1202,6 +1839,8 @@ onMounted(async () => {
   gap: 10px;
   padding: 10px 12px;
 
+  margin: 12px 16px 8px;
+
   border: 1px solid color-mix(
     in srgb,
     var(--q-primary) 24%,
@@ -1216,16 +1855,96 @@ onMounted(async () => {
   );
 }
 
+.storyline__reveal-pending {
+  opacity: 0;
+}
+
+.storyline__reveal {
+  animation: storyline-reveal 220ms ease both;
+  animation-delay: var(--storyline-reveal-delay, 0ms);
+}
+
+@keyframes storyline-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storyline__reveal-pending {
+    opacity: 1;
+  }
+
+  .storyline__reveal {
+    animation: none;
+  }
+}
+
 .storyline__history {
+  --storyline-history-fade: 32px;
+
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 10px;
 
-  min-height: 220px;
-  max-height: 48vh;
+  min-height: 0;
   overflow-y: auto;
 
-  padding: 4px 2px;
+  padding: 0 8px;
+
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 128, 128, 0.22) transparent;
+
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--storyline-history-fade),
+    #000 calc(100% - var(--storyline-history-fade)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--storyline-history-fade),
+    #000 calc(100% - var(--storyline-history-fade)),
+    transparent 100%
+  );
+}
+
+/*
+ * Scrollbarer Puffer oben und unten: 22px + 10px Gap = 32px, damit
+ * Nachrichten nicht im 32-px-Fade hängen.
+ */
+.storyline__history::before,
+.storyline__history::after {
+  content: '';
+
+  flex: 0 0 calc(var(--storyline-history-fade) - 10px);
+}
+
+.storyline__history::-webkit-scrollbar {
+  width: 6px;
+}
+
+.storyline__history::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.storyline__history::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+
+  background: rgba(128, 128, 128, 0.22);
+}
+
+.storyline__history::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.36);
 }
 
 .storyline__entry {
@@ -1234,10 +1953,48 @@ onMounted(async () => {
 
 .storyline__entry--user {
   justify-content: flex-end;
+  align-items: flex-start;
+  gap: 10px;
+
+  width: 100%;
 }
 
 .storyline__entry--narrator {
   justify-content: flex-start;
+  align-items: flex-start;
+  gap: 10px;
+
+  width: 100%;
+}
+
+.storyline__narrator-avatar,
+.storyline__user-avatar {
+  display: flex;
+  flex: 0 0 58px;
+  align-items: center;
+  justify-content: center;
+
+  width: 58px;
+  height: 58px;
+  overflow: hidden;
+
+  border-radius: 50%;
+
+  background: color-mix(
+    in srgb,
+    var(--q-primary) 14%,
+    transparent
+  );
+  color: var(--q-primary);
+}
+
+.storyline__user-avatar {
+  background: color-mix(
+    in srgb,
+    var(--q-secondary) 16%,
+    transparent
+  );
+  color: var(--q-secondary);
 }
 
 .storyline__bubble {
@@ -1257,6 +2014,95 @@ onMounted(async () => {
     var(--q-primary) 8%,
     transparent
   );
+}
+
+.storyline__entry--narrator .storyline__bubble {
+  flex: 0 1 auto;
+  max-width: min(84%, calc(100% - 68px));
+}
+
+.storyline__entry--user .storyline__bubble {
+  flex: 0 1 auto;
+  max-width: min(84%, calc(100% - 68px));
+}
+
+.storyline__entry--narrator .storyline__meta,
+.storyline__entry--user .storyline__meta {
+  font-size: 13px;
+}
+
+.storyline__entry--user .storyline__meta {
+  justify-content: flex-end;
+}
+
+.storyline__response-label {
+  margin-left: 6px;
+
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.storyline__response-options {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+
+  margin-top: 4px;
+}
+
+.storyline__response-controls {
+  display: grid;
+  align-items: center;
+  gap: 6px;
+
+  margin-top: 6px;
+  padding-top: 6px;
+
+  border-top: 1px dashed color-mix(
+    in srgb,
+    currentColor 16%,
+    transparent
+  );
+}
+
+.storyline__response-controls--both {
+  grid-template-columns:
+    minmax(0, 4fr)
+    minmax(0, 2fr)
+    minmax(0, 4fr);
+}
+
+.storyline__response-controls--forward,
+.storyline__response-controls--back {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.storyline__response-controls--close {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.storyline__control-btn {
+  width: 100%;
+  min-width: 0;
+}
+
+.storyline__control-btn--icon {
+  justify-self: center;
+
+  width: auto;
+}
+
+/* Eigener Profilname bleibt vollständig sichtbar (kein Ellipsis). */
+.storyline__entry--user .storyline__narrator-name {
+  max-width: none;
+  overflow: visible;
+
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .storyline__entry--user .storyline__bubble {
@@ -1283,12 +2129,28 @@ onMounted(async () => {
 }
 
 .storyline__questline-title {
-  max-width: 60%;
+  max-width: 38%;
   overflow: hidden;
 
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.storyline__avatar {
+  width: 100%;
+  height: 100%;
+
+  border-radius: 50%;
+}
+
+.storyline__narrator-name {
+  max-width: 40%;
+  overflow: hidden;
+
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1303,6 +2165,27 @@ onMounted(async () => {
 
 .storyline__text--rich {
   white-space: normal;
+}
+
+.storyline__text--help :deep(p) {
+  margin: 0 0 6px;
+}
+
+.storyline__text--help :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.storyline__text--help :deep(ul) {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+
+.storyline__text--help :deep(li) {
+  margin-bottom: 6px;
+}
+
+.storyline__text--help :deep(li:last-child) {
+  margin-bottom: 0;
 }
 
 .storyline__event {
@@ -1370,8 +2253,51 @@ onMounted(async () => {
 }
 
 .storyline-view-menu {
-  min-width: 260px;
-  max-width: 320px;
+  width: min(400px, 92vw);
+}
+
+.storyline-view-menu__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  padding: 4px 16px 14px;
+}
+
+.storyline-narrator-settings {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.storyline-narrator-settings__fields {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+
+  min-width: 0;
+}
+
+.storyline-narrator-settings__preview {
+  flex: 0 0 auto;
+
+  width: 88px;
+  min-height: 88px;
+
+  border-radius: 10px;
+}
+
+.storyline-narrator-settings__preview-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  height: 100%;
+  padding: 4px;
+
+  text-align: center;
+  opacity: 0.65;
 }
 
 .storyline__composer {
@@ -1379,7 +2305,7 @@ onMounted(async () => {
   flex-direction: column;
   gap: 8px;
 
-  padding-top: 10px;
+  padding: 10px 16px 16px;
 
   border-top: 1px solid color-mix(
     in srgb,

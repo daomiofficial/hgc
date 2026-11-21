@@ -4,6 +4,7 @@
  */
 
 import {
+  normalizeRecipeEntryIngredients,
   normalizeRecipeIngredients,
   normalizeRecipeTitle,
   recipeEntryIngredients,
@@ -14,6 +15,7 @@ import {
   searchRecipes,
   toRecipeSearchResult
 } from '../src/services/nutrition/nutritionRecipes.js'
+import {createRecipeSizes} from '../src/data/nutrition/recipeSizes.js'
 import {mergeStoreData} from '../src/services/sync/mergeService.js'
 
 let failures = 0
@@ -132,6 +134,45 @@ const deleted = mergeStoreData(base, {recipes: {}}, {
   }
 }).data
 check('Löschen gewinnt gegen Server-Änderung', deleted.recipes.r1 === undefined)
+
+console.log('7) Rezept-Schnellwahl (S/M/L/XL)')
+const defaultSizes = createRecipeSizes()
+check('vier Stufen in fester Reihenfolge', defaultSizes.map(s => s.id).join(',') === 's,m,l,xl')
+check('Standardmengen 200/300/400/500', defaultSizes.map(s => s.grams).join(',') === '200,300,400,500')
+check('Labels S/M/L/XL', defaultSizes.map(s => s.label).join(',') === 'S,M,L,XL')
+const customSizes = createRecipeSizes([
+  {id: 'l', grams: 420},
+  {id: 's', grams: '150'},
+  {id: 'm', grams: 0},
+  {id: 'xl', grams: -10},
+  {id: 'l', grams: 999}
+])
+check('gespeicherte Mengen werden übernommen', customSizes[0].grams === 150 && customSizes[2].grams === 420)
+check('ungültige Werte fallen auf den Standard', customSizes[1].grams === 300 && customSizes[3].grams === 500)
+check('doppelte IDs: erster Wert gewinnt', customSizes[2].grams === 420)
+check('Mengen werden gerundet', createRecipeSizes([{id: 's', grams: 250.6}])[0].grams === 251)
+
+console.log('8) Zutaten im Tagebuch-Eintrag')
+const scaled = recipeEntryIngredients({
+  type: 'recipe',
+  ingredients: [
+    {foodId: 'bls:A', grams: 100},
+    {foodId: 'bls:B', grams: 33.333}
+  ],
+  recipeGrams: 200,
+  grams: 100
+})
+check('angezeigte Zutaten sind skaliert', scaled.map(i => i.grams).join(',') === '50,16.6665')
+const editedIngredients = normalizeRecipeEntryIngredients(scaled)
+check('Eintrags-Zutaten werden auf 1 Dezimale gerundet', editedIngredients[1].grams === 16.7)
+check('ungültige Zutaten werden verworfen', normalizeRecipeEntryIngredients([
+  {foodId: '', grams: 10},
+  {foodId: 'bls:A', grams: 0},
+  {foodId: 'bls:B', grams: 5}
+]).length === 1)
+check('Gesamtmenge nach Bearbeitung = Summe', recipeTotalGrams({
+  ingredients: editedIngredients
+}) === 66.7)
 
 console.log('')
 console.log(failures === 0 ? 'ALLE PRÜFUNGEN BESTANDEN' : `${failures} FEHLGESCHLAGEN`)

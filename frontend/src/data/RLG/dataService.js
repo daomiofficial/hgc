@@ -179,6 +179,17 @@ const dummyData = {
     }]
   },
 
+  // Sleep-Tracker: eigener Store (hgc-sleep); hier nur die Modul-Hülle
+  // mit Titel und Anzeige-Zeitraum für das Beispiel-Layout.
+  sleep: {
+    type: 'sleep',
+    id: crypto.randomUUID(),
+    data: [{
+      title: 'Schlaf',
+      rangeDays: 7
+    }]
+  },
+
   inventory: {
     type: 'inventory',
     id: crypto.randomUUID(),

@@ -18,6 +18,15 @@
     <!-- GLOBAL NARRATOR: führt aktive Questlines aus (App-Trigger) -->
     <QuestlineNarrator/>
 
+    <!-- GLOBALER RLG-MODUL-DIALOG: Basis für Questline-/Storyline-Aufrufe -->
+    <RLGModuleDialog
+      v-model="moduleDialog.open"
+      :module-id="moduleDialog.moduleId"
+      :module-type="moduleDialog.moduleType"
+      :title="moduleDialog.title"
+      :persistent="moduleDialog.persistent"
+    />
+
     <!-- GLOBALE BELOHNUNGS-ANIMATION (XP/Mastery/Level), rein visuell -->
     <FloatingRewardLayer/>
 
@@ -44,12 +53,14 @@ import {watch} from 'vue'
 import {Dark} from 'quasar'
 
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useRLGModuleDialogStore} from '@/stores/RLG/module-dialog-store'
 import {updateFavicon} from '@/utils/dynamicFavicon'
 import {useProfileLevelUp} from '@/composables/useProfileLevelUp'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
 import PwaUpdateBanner from '@/components/layout/PwaUpdateBanner.vue'
 import QuestlineNarrator from '@/components/questlines/QuestlineNarrator.vue'
+import RLGModuleDialog from '@/components/RLG/RLGModuleDialog.vue'
 import FloatingRewardLayer from '@/components/rewards/FloatingRewardLayer.vue'
 import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 
@@ -60,6 +71,7 @@ import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 const cachedPages = ['RLGPage']
 
 const storeConfig = useStoreConfig()
+const moduleDialog = useRLGModuleDialogStore()
 
 // Apply saved darkmode preference immediately
 if (storeConfig.settings.darkmodeActive !== null) {

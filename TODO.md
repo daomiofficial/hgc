@@ -87,7 +87,8 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] Primärachse am Node; Export/Import der Punkte-Zuordnung.
 - [ ] Stufen-Farben/Skins pro Design; Feinschliff 160×148 (lange Titel, Cover, Mobile, zwei Achsen).
 - [ ] Per-Skill-Override für Fortschritts-Bausteine (bisher global).
-- [ ] Hervorhebung: Heat-Kalibrierung mit echten Daten, Fokus-Layout (Karten in Reihen), Prerequisite-Mitte v2, Layout-Preset markieren, Fokus-Queue v2 (Drag, „Heute trainieren"), Fokus-Stufen mit Statistik koppeln, Fallback-Spalte für unverbundene Karten.
+- [ ] Layout v2: Undo/Snapshot vor dem Layout-Lauf, alternative Geschwister-Sortierung (A–Z / Erstellreihenfolge), branch-isoliertes Layout, Header-Bänder (Header als Eltern-Band), Zweit-/Querkanten optional als Bündel zeichnen.
+- [ ] Hervorhebung: Heat-Kalibrierung mit echten Daten, Fokus-Layout (Karten in Reihen), Prerequisite-Mitte v2, Fokus-Queue v2 (Drag, „Heute trainieren"), Fokus-Stufen mit Statistik koppeln, Fallback-Spalte für unverbundene Karten.
 - [ ] 3-Panel-View: eingebettete Sub-Trees, Node-Klick als Sprung, Mobile-Layout, Auto-Fit, optionale Zoom-Synchronisation.
 - [ ] Freischalt-Animation: mehrere Skills gleichzeitig testen, Abbruch definieren, Dauer/Intensität als Setting, Mobile-Performance.
 - [ ] Modularisierung: v2 gespeicherte Scopes (`skillTreeScopes`), v3 Sub-Tree auslagern, v4 Gruppen/Tags, v5 echte Cross-Tree-Kanten; dazu Grenzkanten, opt-in, Scope-Titel, Verwaltung im normalen Skilltree.
@@ -160,6 +161,27 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 - [ ] Erledigen-Dialog, Fortschritt `2/5`, Collapse für Unterquests.
 - [ ] Progressive Difficulty, Filter/Sortierung (vs. Drag), Dailies-Anbindung.
+- [ ] Questline-Antwort `open-rlg-module`: Timer bewusst nicht als Dialog; weitere Modultypen/Deep-Links prüfen.
+
+## Questlines & Storyline (Review 21.11.2026)
+
+- [ ] Editor-Draft klont `responses` nicht → Abbrechen verwirft Add/Edit von Antworten nicht.
+- [ ] Narrator-Sprung „Zur Storyline" darf die laufende Questline nicht beenden, sondern inline weiterführen.
+- [ ] Globalen `←/→/Escape`-Handler nur bei sichtbarem Narrator-Dialog aktivieren (nicht auf `/storyline`/in fremden Dialogen).
+- [ ] Workout-Deep-Links: Seed-Templates vor der Antwort-Ausführung initialisieren (frisches Gerät/Sync-Konto).
+- [ ] Getippte Intents starten keine Questline; `INTENT_REPLIES`/`UNKNOWN_REPLY` sind Demo-Reste.
+- [ ] Queue-Verhalten bei `open-rlg-module`/`open-questline` klären (nächste Questline öffnet ggf. darunter).
+- [ ] Inline-Chat: Questline-Narrator (Name/Bild) statt globalem Storyline-Narrator verwenden.
+- [ ] Redundanz: `QuestlineNarrator` auf `useQuestlineResponseActions` umstellen; Labels/Actionability zentralisieren.
+- [ ] Kleinere Unstimmigkeiten: Trigger-Labels inline vs. Dialog, Block-Zähler, Default-Trigger `app-open`.
+
+## Sleep-Tracker (RLG, V0.1)
+
+- [ ] Ziel-Schlafdauer + Qualität (z. B. 1–5) und Wertung im Modul.
+- [ ] Verlauf/Zusammenfassung auf der Statistik-Seite (eigener Schlaf-Tab).
+- [ ] Charakter-XP für Schlaf-Einträge (Entscheidung offen; aktuell bewusst keine XP).
+- [ ] Zeitzonen-/Reise-Verhalten prüfen (`at` ist ein fester Zeitstempel, Sessions werden lokal gepaart).
+- [ ] `track-sleep` als Muster für weitere Direkt-Tracks (z. B. Nutrition) prüfen; optionales Nachtragen mit Zeitpunkt (`at`) im Trigger.
 
 ## Ideen (unbewertet)
 

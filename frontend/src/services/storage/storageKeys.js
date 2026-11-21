@@ -20,7 +20,12 @@
 
 export const STORAGE_KEYS = {
   config: 'hgc-config',
+  // UI-Sprache (de/en), gerätespezifisch. Leer/fehlend = Browsersprache.
+  locale: 'hgc-locale',
   rlgPage: 'rlg.page',
+  // Zusatzseiten der RLG-Seite (links/rechts). Absichtlich ein eigener Key:
+  // `rlg.page` bleibt das unveränderte Array der Hauptseite (Bestand + Sync).
+  rlgPages: 'rlg.pages',
   rlgSettings: 'rlg.settings',
   questStatistics: 'hgc-quest-statistics',
   skilltrees: 'hgc-skilltrees',
@@ -49,5 +54,9 @@ export const STORAGE_KEYS = {
   // Share Phase 1: lokal erstellte Gast-Links inkl. Manage-Token.
   // Eingeloggte Links liegen serverseitig; diese Liste ist bewusst
   // gerätebezogen und wird nicht synchronisiert.
-  shareLinks: 'hgc-share-links'
+  shareLinks: 'hgc-share-links',
+  // Sleep-Tracker (RLG-Modul): Schlaf-/Wach-Ereignisse. Eigener Store,
+  // damit die Historie das Löschen des Moduls überlebt und einzeln
+  // synchronisiert werden kann.
+  sleep: 'hgc-sleep'
 }

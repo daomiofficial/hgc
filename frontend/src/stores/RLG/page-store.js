@@ -12,10 +12,13 @@
  */
 
 import {defineStore} from 'pinia'
-import {ref} from 'vue'
+import {computed, ref} from 'vue'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
+import {useStoreConfig} from '@/stores/storeConfig'
+import {dummyData} from '@/data/RLG/dataService'
+import {copyObject} from '@/data/RLG/dataUtils'
 
 /**
  * Repariert einen gespeicherten/gesyncten Modulstand so, dass JEDES
@@ -102,6 +105,13 @@ function normalizeModule(entry) {
       }
       break
 
+    case 'sleep':
+      // Anzeige-Zeitraum der Statistik: nur 7/14/30 sind gültig.
+      if (![7, 14, 30].includes(Number(data.rangeDays))) {
+        data.rangeDays = 7
+      }
+      break
+
     case 'note':
       if (data.note === undefined) {
         data.note = null
@@ -139,36 +149,193 @@ function normalizeLayout(saved) {
   return saved.map(normalizeModule).filter(entry => entry !== null)
 }
 
+// Seiten-Reihenfolge: 0 = links, 1 = Mitte (Bestandsseite), 2 = rechts
+const PAGE_MAIN = 1
+const PAGE_COUNT = 3
+
 export const useRLGPagesStore = defineStore(
   'RLGPages',
   () => {
 
     // region STATE
 
+    // Hauptseite: Form bleibt das bestehende Array aus `rlg.page`.
     const moduleLayout = ref([])
+    // Zusatzseiten: `rlg.pages` = {left: [], right: []}
+    const moduleLayoutLeft = ref([])
+    const moduleLayoutRight = ref([])
+    // Aktive Seite (0/1/2). Gerätespezifisch in `hgc-config.rlgActivePage`
+    // gespeichert; beim Laden von dort übernommen.
+    const activePage = ref(PAGE_MAIN)
 
     // endregion STATE
 
 
+    // region DERIVED
+
+    const pageLayouts = computed(() => [
+      moduleLayoutLeft.value,
+      moduleLayout.value,
+      moduleLayoutRight.value
+    ])
+
+    const activeLayout = computed(() =>
+      pageLayouts.value[activePage.value] ?? moduleLayout.value
+    )
+
+    // Suche über alle Seiten – Module wissen nicht, auf welcher Seite sie liegen.
+    const allModules = computed(() => [
+      ...moduleLayoutLeft.value,
+      ...moduleLayout.value,
+      ...moduleLayoutRight.value
+    ])
+
+    // endregion DERIVED
+
+
     // region FUNCTIONS
 
-    async function loadStore() {
-      const saved = await storageService.load(STORAGE_KEYS.rlgPage)
+    // Speicherstände für den Dirty-Check: verhindert, dass jede Änderung
+    // BEIDE Keys neu schreibt (sonst Phantom-Syncs auf der anderen Seite).
+    let mainSnapshot = null
+    let auxSnapshot = null
 
-      if (!saved) {
-        return
+    function auxPayload() {
+      return {
+        left: moduleLayoutLeft.value,
+        right: moduleLayoutRight.value
+      }
+    }
+
+    async function loadStore() {
+      const [savedMain, savedAux] = await Promise.all([
+        storageService.load(STORAGE_KEYS.rlgPage),
+        storageService.load(STORAGE_KEYS.rlgPages)
+      ])
+
+      const aux = savedAux && typeof savedAux === 'object' && !Array.isArray(savedAux)
+        ? savedAux
+        : {}
+
+      moduleLayout.value = normalizeLayout(savedMain)
+      moduleLayoutLeft.value = normalizeLayout(aux.left)
+      moduleLayoutRight.value = normalizeLayout(aux.right)
+
+      // Zuletzt aktive Seite aus der Geräte-Config übernehmen
+      const storeConfig = useStoreConfig()
+      await storeConfig.ready
+
+      const savedPage = Number(storeConfig.settings.rlgActivePage)
+
+      activePage.value = [0, 1, 2].includes(savedPage)
+        ? savedPage
+        : PAGE_MAIN
+
+      // Anzeige-Seed der Hauptseite – NUR im Speicher, nie automatisch
+      // gespeichert (die Snapshots unten gelten danach als „aktuell").
+      // So findet auch `RLGModuleDialog` die Beispiel-Module, ohne dass
+      // die RLG-Seite vorher geöffnet wurde; der erste Sync-Pull bleibt
+      // unberührt, weil auf der Platte weiterhin „leer" steht.
+      if (moduleLayout.value.length === 0) {
+        moduleLayout.value = [
+          copyObject(dummyData.quests),
+          copyObject(dummyData.dailies),
+          copyObject(dummyData.bar),
+          copyObject(dummyData.sleep)
+          // copyObject(dummyData.inventory)
+        ]
       }
 
-      moduleLayout.value = normalizeLayout(saved)
+      mainSnapshot = JSON.stringify(moduleLayout.value)
+      auxSnapshot = JSON.stringify(auxPayload())
     }
 
     async function saveStore() {
-      await storageService.save(STORAGE_KEYS.rlgPage, moduleLayout.value)
+      const mainJson = JSON.stringify(moduleLayout.value)
+
+      if (mainJson !== mainSnapshot) {
+        await storageService.save(STORAGE_KEYS.rlgPage, moduleLayout.value)
+        mainSnapshot = mainJson
+      }
+
+      const aux = auxPayload()
+      const auxJson = JSON.stringify(aux)
+
+      if (auxJson !== auxSnapshot) {
+        await storageService.save(STORAGE_KEYS.rlgPages, aux)
+        auxSnapshot = auxJson
+      }
     }
 
     function resetStore() {
       moduleLayout.value = []
+      moduleLayoutLeft.value = []
+      moduleLayoutRight.value = []
+      activePage.value = PAGE_MAIN
+
+      mainSnapshot = null
+      auxSnapshot = null
+
       saveStore()
+    }
+
+    /**
+     * Layout einer Seite (0 = links, 1 = Mitte, 2 = rechts)
+     * @param {number} index
+     * @returns {Array}
+     */
+    function getPageLayout(index) {
+      return pageLayouts.value[index] ?? []
+    }
+
+    /**
+     * Ersetzt das Layout einer Seite (ohne Speichern – der Aufrufer
+     * entscheidet, wann `saveStore()` läuft).
+     * @param {number} index
+     * @param {Array} layout
+     */
+    function setPageLayout(index, layout) {
+      if (index === 0) {
+        moduleLayoutLeft.value = layout
+        return
+      }
+
+      if (index === 2) {
+        moduleLayoutRight.value = layout
+        return
+      }
+
+      moduleLayout.value = layout
+    }
+
+    /**
+     * Findet ein Modul auf irgendeiner der drei Seiten.
+     * @param {string} id Modul-ID
+     * @returns {Object|null}
+     */
+    function findModule(id) {
+      return allModules.value.find(entry => entry.id === id) ?? null
+    }
+
+    /**
+     * Wechselt die sichtbare Seite (geklemmt auf 0..2).
+     * @param {number} index
+     */
+    function goToPage(index) {
+      const safeIndex = Number(index)
+
+      activePage.value = Math.min(
+        PAGE_COUNT - 1,
+        Math.max(0, Number.isFinite(safeIndex) ? safeIndex : PAGE_MAIN)
+      )
+    }
+
+    function previousPage() {
+      goToPage(activePage.value - 1)
+    }
+
+    function nextPage() {
+      goToPage(activePage.value + 1)
     }
 
     // endregion FUNCTIONS
@@ -176,7 +343,9 @@ export const useRLGPagesStore = defineStore(
 
     // region INITIALIZATION
 
-    loadStore()
+    // Einmaliges Laden; PageBuilder wartet auf dieses Promise, statt
+    // parallel ein zweites loadStore() zu starten (Race beim Seed).
+    const ready = loadStore()
 
     // endregion INITIALIZATION
 
@@ -185,9 +354,23 @@ export const useRLGPagesStore = defineStore(
 
     return {
       moduleLayout,
+      moduleLayoutLeft,
+      moduleLayoutRight,
+      activePage,
+      activeLayout,
+      pageLayouts,
+      allModules,
+      ready,
+
       loadStore,
       saveStore,
-      resetStore
+      resetStore,
+      getPageLayout,
+      setPageLayout,
+      findModule,
+      goToPage,
+      previousPage,
+      nextPage
     }
 
     // endregion PUBLIC API

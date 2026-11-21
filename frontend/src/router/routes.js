@@ -34,6 +34,7 @@ const routes = [
       { path: 'introduction', alias: 'about', component: () => import('@/pages/AboutUsPage.vue') },
       { path: 'credits', component: () => import('@/pages/CreditsPage.vue') },
       { path: 'system-map', alias: 'systemmap', component: () => import('@/pages/SystemMapPage.vue') },
+      { path: 'algorithms', component: () => import('@/pages/AlgorithmsPage.vue') },
       { path: 'tools-test', component: () => import('@/pages/ToolsTestPage.vue') },
       { path: 'changelog', component: () => import('@/pages/ChangelogPage.vue') },
       // Rechtstexte (Texte in src/data/legal.js)

@@ -31,6 +31,7 @@
         />
 
         <q-btn
+          class="toolbar-btn"
           color="negative"
           no-caps
           :label="confirmLabel"

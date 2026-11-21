@@ -36,6 +36,7 @@ import {
 import {
   DEFAULT_QUESTLINE_SOUND_VOLUME
 } from '@/data/questlines/questlineSounds'
+import {createRecipeSizes} from '@/data/nutrition/recipeSizes'
 
 export const useStoreConfig = defineStore(
   'storeConfig',
@@ -131,6 +132,25 @@ export const useStoreConfig = defineStore(
       // Questline-Narrator: globale Lautstärke für Next-Sound und
       // Background Music; die Sounds selbst liegen pro Questline.
       questlineSoundVolume: DEFAULT_QUESTLINE_SOUND_VOLUME,
+
+      // Questline-Narrator: true = modaler Vordergrund-Dialog (Seite
+      // blockiert), false = schwebender Dialog (Default, Seite bleibt
+      // bedienbar).
+      questlineDialogModal: false,
+      // Einmalige Migration: Der erste Default war modal und wurde bereits
+      // gespeichert; 0 = noch nicht auf den neuen Default korrigiert.
+      questlineDialogModalMigrated: 0,
+
+      // Anzahl der dynamischen Vorschläge im Narrator (1–5, Default 3).
+      questlineSuggestionCount: 3,
+
+      // RLG: zuletzt aktive Seite (0 = links, 1 = Mitte, 2 = rechts).
+      // Gerätespezifische UI-Präferenz, bewusst nicht im Sync.
+      rlgActivePage: 1,
+
+      // Nutrition: Schnellwahl-Mengen für Rezept-Portionen (S/M/L/XL).
+      // Nur die Grammzahl ist einstellbar, die Stufen bleiben fest.
+      nutritionRecipeSizes: createRecipeSizes(),
     }
 
     const settings = reactive({...defaults})
@@ -143,6 +163,7 @@ export const useStoreConfig = defineStore(
       const saved = await storageService.load(STORAGE_KEYS.config)
 
       if (!saved) {
+        settings.nutritionRecipeSizes = createRecipeSizes()
         applyColors()
         return
       }
@@ -278,12 +299,30 @@ export const useStoreConfig = defineStore(
         settings.chatMessageNotifications = false
       }
 
-      // Questline-Sounds: Die Lautstärke bleibt im Bereich 0–1.
+      // Questline-Sounds: Die Lautstärke bleibt im Bereich 0-1.
       const soundVolume = Number(settings.questlineSoundVolume)
 
       settings.questlineSoundVolume = Number.isFinite(soundVolume)
         ? Math.min(1, Math.max(0, soundVolume))
         : DEFAULT_QUESTLINE_SOUND_VOLUME
+
+      // Altbestand/fehlend: Narrator standardmäßig schwebend.
+      if (typeof settings.questlineDialogModal !== 'boolean') {
+        settings.questlineDialogModal = false
+      }
+
+      // Einmalig: früherer modal-Default wird auf „Seite bedienbar“
+      // zurückgesetzt. Danach zählt die bewusste Nutzerwahl.
+      if (settings.questlineDialogModalMigrated !== 1) {
+        settings.questlineDialogModal = false
+        settings.questlineDialogModalMigrated = 1
+      }
+
+      const suggestionCount = Number(settings.questlineSuggestionCount)
+
+      settings.questlineSuggestionCount = Number.isFinite(suggestionCount)
+        ? Math.min(5, Math.max(1, Math.trunc(suggestionCount)))
+        : 3
 
       // Globale Standard-Lautstärke (0–1) für Video- und Musik-Player.
       const mediaVolume = Number(settings.volume)
@@ -296,6 +335,17 @@ export const useStoreConfig = defineStore(
         ? 2
         : 1
 
+      // RLG-Seite: 0/1/2; unbekannte/fehlende Werte fallen auf die Mitte.
+      const activePage = Number(settings.rlgActivePage)
+
+      settings.rlgActivePage = [0, 1, 2].includes(activePage)
+        ? activePage
+        : 1
+
+      settings.nutritionRecipeSizes = createRecipeSizes(
+        settings.nutritionRecipeSizes
+      )
+
       delete settings.revealLayoutHeader
 
       applyColors()
@@ -307,6 +357,7 @@ export const useStoreConfig = defineStore(
 
     function resetStore() {
       Object.assign(settings, defaults)
+      settings.nutritionRecipeSizes = createRecipeSizes()
       applyColors()
       saveStore()
     }
@@ -323,7 +374,9 @@ export const useStoreConfig = defineStore(
 
     // region INITIALIZATION
 
-    loadStore()
+    // Einmaliges Laden; andere Stores (z. B. die RLG-Seiten) können darauf
+    // warten, statt parallel ein zweites loadStore() zu starten.
+    const ready = loadStore()
 
     // endregion INITIALIZATION
 
@@ -331,6 +384,7 @@ export const useStoreConfig = defineStore(
     // region PUBLIC API
     return {
       settings,
+      ready,
       loadStore,
       saveStore,
       resetStore

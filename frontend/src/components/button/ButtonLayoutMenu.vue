@@ -87,7 +87,7 @@
 
         <q-list dense>
           <q-item
-            v-for="link in footerLinks"
+            v-for="link in navigationFooterLinks"
             :key="link.to"
             clickable
             dense
@@ -117,7 +117,11 @@
 import {ref} from 'vue'
 import {useQuasar} from "quasar";
 
-import {navigationToolLinks, navigationPageLinks} from '@/data/navigationLinks'
+import {
+  navigationFooterLinks,
+  navigationPageLinks,
+  navigationToolLinks
+} from '@/data/navigationLinks'
 
 import LinkButton from '@/components/drawer/LinkButton.vue'
 import BananaTime from '@/components/tools/BananaTime.vue'
@@ -130,14 +134,10 @@ const showDrawer = ref(false)
 /*
  * Fußzeilen-Links: bewusst klein und ohne Caption. Credits bündelt Herkunft,
  * Systemkarte erklärt die Zusammenhänge (Punkte/Flüsse), Impressum ist die
- * Anbieterkennzeichnung, Datenschutz die DSGVO-Information.
+ * Anbieterkennzeichnung, Datenschutz die DSGVO-Information. Inhalte/Icons
+ * liegen zentral in `data/navigationLinks.js` (auch Icon-Quelle für den
+ * globalen Icon-Service).
  */
-const footerLinks = [
-  {to: '/credits', label: 'Credits', icon: 'mdi-license'},
-  {to: '/system-map', label: 'Systemkarte', icon: 'mdi-transit-connection-variant'},
-  {to: '/impressum', label: 'Impressum', icon: 'mdi-file-document-outline'},
-  {to: '/datenschutz', label: 'Datenschutz', icon: 'mdi-shield-lock-outline'}
-]
 </script>
 
 <style scoped>

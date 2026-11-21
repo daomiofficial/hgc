@@ -233,6 +233,18 @@ check(
   'Pins als Array werden verworfen',
   Object.keys(migrateDiary({schema: 3, pins: ['x']}).pins).length === 0
 )
+check(
+  'recent (zuletzt verwendet) bleibt beim Schema-Anheben erhalten',
+  migrateDiary({schema: 3, recent: {'bls:X': 7, 'recipe:r1': 9}})
+    .recent['recipe:r1'] === 9
+)
+check(
+  'recent ohne gültige Werte wird zu einer leeren Map',
+  Object.keys(migrateDiary({
+    schema: 4,
+    recent: {'bls:X': 'kaputt', 'bls:Y': 0}
+  }).recent).length === 0
+)
 
 console.log('7b) Eigene Lebensmittel')
 const customMigration = migrateDiary({

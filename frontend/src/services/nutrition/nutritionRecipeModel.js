@@ -38,6 +38,29 @@ export function normalizeRecipeIngredients (ingredients) {
     .filter(ingredient => ingredient.foodId.length > 0 && ingredient.grams > 0)
 }
 
+/**
+ * Normalisiert die Zutaten eines bereits angelegten Tagebuch-Eintrags.
+ *
+ * Anders als `normalizeRecipeIngredients` wird auf eine Nachkommastelle
+ * gerundet: beim Bearbeiten eines Eintrags werden die angezeigten
+ * (skalierten) Mengen übernommen, und die können krumm sein.
+ *
+ * @param {unknown} ingredients
+ * @returns {Array<{foodId: string, grams: number}>}
+ */
+export function normalizeRecipeEntryIngredients (ingredients) {
+  if (!Array.isArray(ingredients)) {
+    return []
+  }
+
+  return ingredients
+    .map(ingredient => ({
+      foodId: typeof ingredient?.foodId === 'string' ? ingredient.foodId : '',
+      grams: Math.round(Math.max(0, Number(ingredient?.grams) || 0) * 10) / 10
+    }))
+    .filter(ingredient => ingredient.foodId.length > 0 && ingredient.grams > 0)
+}
+
 export function recipeTotalGrams (recipe) {
   return (recipe?.ingredients ?? []).reduce(
     (sum, ingredient) => sum + Math.max(0, Number(ingredient?.grams) || 0),
