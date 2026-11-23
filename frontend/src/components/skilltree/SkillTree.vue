@@ -5525,6 +5525,7 @@ function SkillHeaderNodeWithActions(props) {
     ...props,
     collapsed: Boolean(props.data?.collapsed),
     descendantCount: props.data?.descendantCount ?? 0,
+    detailSelected: Boolean(props.data?.detailSelected),
     onToggleCollapse: nodeId => {
       if (!embedded) {
         toggleNodeCollapse(nodeId)

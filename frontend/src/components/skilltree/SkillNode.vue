@@ -603,12 +603,12 @@
 
     <!-- ZWEIG EINKLAPPEN
          Runder Randbutton an der Unterkante (gleiches Design wie
-         3-Punkte/Zoom). Eingeklappt bleibt er sichtbar und nennt die
-         Anzahl der ausgeblendeten Nodes; offen erscheint nur der Chevron
-         (Reveal wie der Zoom-Button: Hover, Fokus, Auswahl, 2x). -->
+         3-Punkte/Zoom). Zugeklappt bleibt er dauerhaft sichtbar und nennt
+         die Anzahl der ausgeblendeten Nodes; offen erscheint er nur bei
+         Auswahl oder Hover (Touch: Antippen = Auswahl). -->
     <q-btn
       v-if="canCollapse"
-      class="skill-node__collapse skill-node__corner-btn skill-node__edge-btn skill-node__reveal toolbar-btn"
+      class="skill-node__collapse skill-node__corner-btn skill-node__edge-btn skill-node__chevron toolbar-btn"
       :class="{'skill-node__collapse--folded': collapsed}"
       :aria-label="collapseLabel"
       :title="collapseLabel"
@@ -634,7 +634,7 @@
          außer diesem Branch aus; aktiv bleibt der Button sichtbar. -->
     <q-btn
       v-if="canIsolate"
-      class="skill-node__isolate skill-node__corner-btn skill-node__edge-btn skill-node__reveal toolbar-btn"
+      class="skill-node__isolate skill-node__corner-btn skill-node__edge-btn skill-node__chevron toolbar-btn"
       :class="{'skill-node__isolate--active': isolated}"
       :aria-label="isolateLabel"
       :title="isolateLabel"
@@ -2911,11 +2911,10 @@ const stateLabel = computed(() => {
 // ─────────────────────────────────────────
 // REVEAL DER RAND-BUTTONS (gemeinsam)
 // ─────────────────────────────────────────
-// Vorbild ist der Node-Zoom-Button: alle vier Buttons sind im Ruhezustand
+// Vorbild ist der Node-Zoom-Button: Menü und Zoom sind im Ruhezustand
 // unsichtbar, blenden mit derselben Dauer ein und reagieren auf dieselben
 // Auslöser – Hover, Fokus, geöffnetes Detail-Panel, 2x-Ansicht.
-// „Angepinnt“ bleiben nur Zustände, in denen der Button gerade eine Aktion
-// anbietet: offenes Menü, aktive Isolation, zugeklappter Zweig.
+// „Angepinnt“ bleibt nur ein offenes Menü.
 .skill-node__reveal {
   opacity: 0;
   pointer-events: none;
@@ -2927,11 +2926,42 @@ const stateLabel = computed(() => {
 .skill-node:focus-within .skill-node__reveal,
 .skill-node--detail-selected .skill-node__reveal,
 .skill-node--expanded .skill-node__reveal,
-.skill-node__menu--open,
-.skill-node__isolate--active,
-.skill-node__collapse--folded {
+.skill-node__menu--open {
   opacity: 1;
   pointer-events: auto;
+}
+
+// ─────────────────────────────────────────
+// CHEVRONS AM NODE (einklappen oben/unten)
+// ─────────────────────────────────────────
+// Bewusst getrennt vom übrigen Reveal:
+// - oben (Isolation) und unten (Zweig) erscheinen nur bei Auswahl oder
+//   Hover; die 2x-Ansicht blendet sie NICHT ein.
+// - unten bleibt dauerhaft sichtbar, solange der Zweig zugeklappt ist
+//   (dann trägt er die Anzahl); die aktive Isolation hält ihren Button
+//   ebenfalls sichtbar.
+// - Touch kennt kein Hover: Dort zählt nur Auswahl/Tippen, damit die
+//   Buttons nicht durch „klebendes“ Hover dauerhaft stehen.
+.skill-node__chevron {
+  opacity: 0;
+  pointer-events: none;
+
+  transition: opacity 0.15s ease;
+}
+
+.skill-node--detail-selected .skill-node__chevron,
+.skill-node__isolate--active,
+.skill-node__collapse--folded,
+.skill-node__chevron:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .skill-node:hover .skill-node__chevron {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .skill-node__isolate {

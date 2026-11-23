@@ -28,15 +28,21 @@
     <div class="skill-text-node__body">
       <template v-if="editMode">
         <input
-          class="skill-text-node__title-input"
+          class="skill-text-node__title-input nodrag"
           :value="data.title"
           type="text"
           placeholder="Titel"
           @input="emit('update-title', $event.target.value)"
+          @pointerdown.stop
         />
 
-        <div class="skill-text-node__editor" @pointerdown.stop>
+        <div
+          class="skill-text-node__editor nodrag nowheel"
+          @pointerdown.stop
+          @click="focusDescription"
+        >
           <RichTextInput
+            ref="descriptionRef"
             :model-value="data.description || ''"
             placeholder="Text …"
             @update:model-value="emit('update-description', $event)"
@@ -174,6 +180,21 @@ const MIN_WIDTH = 160
 const MIN_HEIGHT = 100
 
 const liveSize = ref(null)
+
+// Klick in die Beschreibungsfläche (auch neben dem Editor) setzt den Fokus
+// in den Rich-Text-Editor. Die Node selbst fängt Pointerdown ab, damit
+// Vue Flow beim Tippen nicht den Canvas zieht (zusätzlich `nodrag`).
+const descriptionRef = ref(null)
+
+function focusDescription(event) {
+  const target = event?.target
+
+  if (target?.closest?.('button, .q-btn, input, textarea, a')) {
+    return
+  }
+
+  descriptionRef.value?.focus?.()
+}
 
 const size = computed(() => {
   const stored = props.data?.size ?? {}

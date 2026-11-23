@@ -72,6 +72,14 @@
                 </div>
 
                 <q-item-label
+                  v-if="permissionFor(kind) === 'denied'"
+                  caption
+                  class="text-negative q-mt-xs"
+                >
+                  Zugriff verweigert – bitte Ordner neu wählen.
+                </q-item-label>
+
+                <q-item-label
                   v-if="handleName(kind)"
                   class="offline-files-handle text-primary ellipsis"
                 >
@@ -90,7 +98,7 @@
                     icon="mdi-folder-open"
                     label="Ordner wählen"
                     :loading="store.connecting[kind]"
-                    @click="connect(kind)"
+                    @click="pick(kind)"
                   />
 
                   <q-btn
@@ -99,10 +107,16 @@
                     no-caps
                     dense
                     color="primary"
-                    icon="mdi-link"
-                    label="Verbinden"
+                    :icon="permissionFor(kind) === 'denied'
+                      ? 'mdi-folder-open'
+                      : 'mdi-link'"
+                    :label="permissionFor(kind) === 'denied'
+                      ? 'Ordner neu wählen'
+                      : 'Verbinden'"
                     :loading="store.connecting[kind]"
-                    @click="connect(kind)"
+                    @click="permissionFor(kind) === 'denied'
+                      ? pick(kind)
+                      : connect(kind)"
                   />
 
                   <q-btn
@@ -110,10 +124,10 @@
                     flat
                     no-caps
                     dense
-                    icon="mdi-refresh"
-                    label="Neu verbinden"
+                    icon="mdi-folder-swap-outline"
+                    label="Ordner wechseln"
                     :loading="store.connecting[kind]"
-                    @click="connect(kind)"
+                    @click="pick(kind)"
                   />
 
                   <q-btn
@@ -159,12 +173,12 @@
 </template>
 
 <script setup>
-import {onMounted} from 'vue'
+import {watch} from 'vue'
 import {useQuasar} from 'quasar'
 
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 
-defineProps({
+const props = defineProps({
   modelValue: {
     type: Boolean,
     default: false
@@ -176,9 +190,23 @@ defineEmits(['update:modelValue'])
 const $q = useQuasar()
 const store = useLocalFileAccessStore()
 
-onMounted(() => {
-  void store.init()
-})
+/*
+ * Bei jedem Öffnen neu prüfen: Der Store lebt länger als der Dialog und
+ * `init()` fragt nach dem ersten Lauf keine Berechtigung mehr ab. Ohne das
+ * bleibt der Status nach Browser-Neustart/Rechte-Änderung veraltet.
+ */
+watch(() => props.modelValue, async (open) => {
+  if (!open) {
+    return
+  }
+
+  await store.init()
+
+  await Promise.all([
+    store.refreshPermission('video'),
+    store.refreshPermission('music')
+  ])
+}, {immediate: true})
 
 const kinds = ['video', 'music']
 
@@ -196,6 +224,10 @@ function handleName(kind) {
 
 function isConnected(kind) {
   return kind === 'video' ? store.videoConnected : store.musicConnected
+}
+
+function permissionFor(kind) {
+  return store.permissionFor(kind)
 }
 
 function statusLabel(kind) {
@@ -248,6 +280,11 @@ function statusColor(kind) {
 
 async function connect(kind) {
   await store.connect(kind)
+}
+
+// Öffnet den Ordner-Picker (Wechsel oder nötig nach verweigertem Zugriff).
+async function pick(kind) {
+  await store.connect(kind, {forcePick: true})
 }
 
 async function disconnect(kind) {

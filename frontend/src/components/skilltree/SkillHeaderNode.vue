@@ -6,6 +6,7 @@
       'skill-header-node--mastered': isMastered,
       'skill-header-node--collapsed': collapsed,
       'skill-header-node--has-collapse': canCollapse,
+      'skill-header-node--detail-selected': detailSelected,
       'skill-header-node--multiline': Boolean(data.multiline),
       'skill-header-node--edit': editMode
     }"
@@ -192,6 +193,12 @@ const props = defineProps({
   descendantCount: {
     type: Number,
     default: 0
+  },
+
+  // true, solange dieser Header im Detail-Panel geöffnet ist.
+  detailSelected: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -373,8 +380,9 @@ function handleCollapseClick() {
     line-height: 1;
   }
 
-  // Offener Zweig: erst bei Hover/Fokus sichtbar, eingeklappt bleibt die
-  // Pille mit der Anzahl dauerhaft stehen (auch im Ansichtsmodus).
+  // Offener Zweig: erst bei Auswahl oder Hover sichtbar, eingeklappt bleibt
+  // die Pille mit der Anzahl dauerhaft stehen (auch im Ansichtsmodus).
+  // Touch kennt kein Hover – dort zählt nur die Auswahl (Antippen).
   &:not(.skill-header-node__collapse--folded) {
     padding: 0;
     opacity: 0;
@@ -392,15 +400,15 @@ function handleCollapseClick() {
   line-height: 1;
 }
 
-.skill-header-node:hover .skill-header-node__collapse:not(.skill-header-node__collapse--folded),
+.skill-header-node--detail-selected .skill-header-node__collapse:not(.skill-header-node__collapse--folded),
 .skill-header-node__collapse:not(.skill-header-node__collapse--folded):focus-visible {
   opacity: 1;
   pointer-events: auto;
 }
 
-@media (hover: none) {
-  .skill-header-node__collapse:not(.skill-header-node__collapse--folded) {
-    opacity: 0.8;
+@media (hover: hover) {
+  .skill-header-node:hover .skill-header-node__collapse:not(.skill-header-node__collapse--folded) {
+    opacity: 1;
     pointer-events: auto;
   }
 }
