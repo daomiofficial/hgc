@@ -434,6 +434,12 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+
+  <!-- Gemeinsames Fortschritts-Menü (nur Dialog, Trigger sind die Zeilen) -->
+  <SkillProgressDialog
+    ref="skillProgressDialog"
+    hide-trigger
+  />
 </template>
 
 <script setup>
@@ -445,6 +451,7 @@ import {Notify, useQuasar} from 'quasar'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 
 import {extractYouTubeId} from '@/utils/youtube'
 import {videoCategories} from '@/data/workout/videoCategories'
@@ -458,6 +465,8 @@ import {formatVideoDuration, formatDurationInput, parseDuration} from '@/utils/t
 
 import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
 import VideoTagChips from "@/components/video-library/VideoTagChips.vue";
+import SkillProgressDialog from '@/components/skilltree/SkillProgressDialog.vue'
+import {videoMinutes} from '@/utils/skilltree/trackingRewards'
 
 // endregion
 
@@ -478,6 +487,12 @@ const $q = useQuasar()
 const storeVideoLibrary = useStoreVideoLibrary()
 const storeWorkouts = useStoreWorkouts()
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
+const skillTreeSettingsStore = useSkillTreeSettingsStore()
+
+const skillProgressDialog = ref(null)
+const trackCharacterPoints = computed(
+  () => skillTreeSettingsStore.trackCharacterPoints !== false
+)
 const localFiles = useLocalFileAccessStore()
 
 // ref
@@ -774,6 +789,21 @@ function selectVideo(video) {
 }
 
 function trackVideo(video) {
+  // Charakterpunkte an: gemeinsames Fortschritts-Menü (Duration vorbelegt).
+  if (trackCharacterPoints.value && skillProgressDialog.value) {
+    skillProgressDialog.value.openWithPreset({
+      kind: 'duration',
+      domain: video?.trainingType === 'knowledge' ? 'knowledge' : 'workout',
+      minutes: videoMinutes(video?.duration),
+      estimatedMinutes: !(Number(video?.duration) > 0),
+      category: videoCategories.includes(video?.category)
+        ? video.category
+        : undefined
+    })
+
+    return
+  }
+
   storeWorkoutStatistics.trackVideo(video)
 
   Notify.create({

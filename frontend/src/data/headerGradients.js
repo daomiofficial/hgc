@@ -17,27 +17,27 @@
 export const headerGradients = [
   {
     id: 'solid',
-    label: 'Einfarbig',
+    labelKey: 'settings.menu.headerGradients.solid',
     css: 'var(--q-primary)'
   },
   {
     id: 'depth',
-    label: 'Tiefe',
+    labelKey: 'settings.menu.headerGradients.depth',
     css: 'linear-gradient(to bottom, var(--q-primary), color-mix(in srgb, var(--q-primary) 60%, black))'
   },
   {
     id: 'glow',
-    label: 'Glow',
+    labelKey: 'settings.menu.headerGradients.glow',
     css: 'linear-gradient(to bottom, color-mix(in srgb, var(--q-primary) 30%, black), color-mix(in srgb, var(--q-primary) 60%, black))'
   },
   {
     id: 'edge',
-    label: 'Kante',
+    labelKey: 'settings.menu.headerGradients.edge',
     css: 'linear-gradient(to bottom, var(--q-primary) 0%, var(--q-primary) 65%, color-mix(in srgb, var(--q-primary) 60%, black) 100%)'
   },
   {
     id: 'diagonal',
-    label: 'Diagonal',
+    labelKey: 'settings.menu.headerGradients.diagonal',
     css: 'linear-gradient(to bottom right, var(--q-primary), color-mix(in srgb, var(--q-primary) 60%, black))'
   }
 ]

@@ -35,6 +35,34 @@ export function normalizeSourceUrl(url) {
     : `https://${trimmed}`
 }
 
+/**
+ * Vergleichs-Schlüssel einer URL für Dedupe: ohne Protokoll, `www.`,
+ * Default-Port, Tracking-Parameter und Fragment. Die gespeicherte und
+ * angezeigte URL bleibt unverändert – nur der Abgleich nutzt den Schlüssel.
+ */
+export function sourceUrlKey(url) {
+  const normalized = normalizeSourceUrl(url)
+
+  if (!normalized) {
+    return ''
+  }
+
+  try {
+    const parsed = new URL(normalized)
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '')
+    const path = parsed.pathname.replace(/\/+$/, '')
+    const query = [...parsed.searchParams.entries()]
+      .filter(([key]) => !/^(utm_|fbclid$|gclid$)/i.test(key))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, value]) => `${key}=${value}`)
+      .join('&')
+
+    return `${host}${path}${query ? `?${query}` : ''}`
+  } catch {
+    return normalized.toLowerCase()
+  }
+}
+
 function normalizeTimestamp(value, fallback) {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return value
@@ -70,6 +98,10 @@ function normalizeSource(source) {
     tags: Array.isArray(source.tags)
       ? source.tags.map(tag => String(tag).trim()).filter(Boolean)
       : [],
+    // 'skill' = aus einem Skill-Inhalt entstanden und darf mit ihm gehen.
+    // 'manual' = im Quellen-Tool angelegt und bleibt immer bestehen.
+    // Bestehende Einträge ohne Feld gelten bewusst als manuell.
+    origin: source.origin === 'skill' ? 'skill' : 'manual',
     subLinks: Array.isArray(source.subLinks)
       ? source.subLinks
         .map(normalizeSubLink)
@@ -158,6 +190,22 @@ export const useStoreSources = defineStore(
       )
     }
 
+    /**
+     * Findet eine Quelle über den kanonisierten URL-Schlüssel
+     * (ohne Protokoll, www., Tracking und Fragment).
+     */
+    function findSourceByUrl(url) {
+      const key = sourceUrlKey(url)
+
+      if (!key) {
+        return null
+      }
+
+      return sources.value.find(
+        source => sourceUrlKey(source.url) === key
+      ) ?? null
+    }
+
     function deleteSource(id) {
       sources.value = sources.value.filter(
         source => source.id !== id
@@ -211,6 +259,7 @@ export const useStoreSources = defineStore(
       addSource,
       updateSource,
       getSource,
+      findSourceByUrl,
       deleteSource,
       markSourceUsed
     }

@@ -114,6 +114,20 @@
       behavior="menu"
     />
 
+    <!-- SORT DIRECTION direkt am Sort-select (statt in der Aktionsgruppe) -->
+    <q-btn
+      v-if="inlineSortDirection"
+      flat
+      round
+      class="toolbar-btn filter-icon-btn"
+      :icon="sortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
+      @click="toggleSortDirection"
+    >
+      <q-tooltip>
+        {{ sortDirection === 'asc' ? 'Ascending' : 'Descending' }}
+      </q-tooltip>
+    </q-btn>
+
     <!-- FILTER: LOCAL VIDEOS ONLY -->
     <template v-if="!hideActions">
       <q-btn
@@ -129,8 +143,9 @@
         </q-tooltip>
       </q-btn>
 
-      <!-- FILTER: SORT DIRECTION -->
+      <!-- FILTER: SORT DIRECTION (nicht doppelt, wenn inline gerendert) -->
       <q-btn
+        v-if="!inlineSortDirection"
         flat
         round
         class="toolbar-btn adjacent-filter-btn filter-icon-btn"
@@ -197,6 +212,12 @@ const props = defineProps({
   },
   // Aktionen (lokal/Sortierung/Suche) sitzen außerhalb (z. B. Section-Header).
   hideActions: {
+    type: Boolean,
+    default: false
+  },
+  // Sortierrichtung direkt rechts am „Sort by“-Select statt in der
+  // Aktionsgruppe (Workout Builder).
+  inlineSortDirection: {
     type: Boolean,
     default: false
   },

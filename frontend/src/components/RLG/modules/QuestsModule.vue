@@ -297,8 +297,8 @@ onMounted(async () => {
 /**
  * If primary color changes, change borderColor accordingly
  */
-watch(() => storeConfig.settings.colorPrimary, () => {
-  borderColor.value = getCssVar('primary')
+watch(() => storeConfig.activeColorPrimary, color => {
+  borderColor.value = color
 })
 
 // endregion

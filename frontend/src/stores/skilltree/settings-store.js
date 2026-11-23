@@ -103,6 +103,9 @@ export const useSkillTreeSettingsStore = defineStore(
       trackingPointsPerRep: DEFAULT_POINTS_PER_REP,
       // Belohnungs-Zahl einzeln (20 × "+1 XP") oder gesammelt ("+20 XP").
       trackingAnimateIndividually: false,
+      // Charakterpunkte tracken: Videos öffnen das volle Log-Menü
+      // (Duration, Video-Dauer vorbelegt). Aus = einfacher Video-Track.
+      trackCharacterPoints: true,
       // Stil der kleinen Overlay-Buttons am Node-/Kantenrand:
       // 'primary' (Primär-Rand) oder 'soft' (randlos, translucent).
       buttonDesign: DEFAULT_OVERLAY_BUTTON_DESIGN,
@@ -171,6 +174,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const trackingPointsPerMinute = ref(defaults.trackingPointsPerMinute)
     const trackingPointsPerRep = ref(defaults.trackingPointsPerRep)
     const trackingAnimateIndividually = ref(defaults.trackingAnimateIndividually)
+    const trackCharacterPoints = ref(defaults.trackCharacterPoints)
     const buttonDesign = ref(defaults.buttonDesign)
     const customSkillTrees = ref({...defaults.customSkillTrees})
     const workoutSkillPlaylist = ref([...defaults.workoutSkillPlaylist])
@@ -289,6 +293,8 @@ export const useSkillTreeSettingsStore = defineStore(
       )
       trackingAnimateIndividually.value =
         saved.trackingAnimateIndividually === true
+      // Default an: nur ein ausdrückliches `false` schaltet ab.
+      trackCharacterPoints.value = saved.trackCharacterPoints !== false
       buttonDesign.value = normalizeOverlayButtonDesign(saved.buttonDesign)
 
       // Defensiv: Nur ein echtes Objekt mit brauchbaren Einträgen übernehmen.
@@ -435,6 +441,7 @@ export const useSkillTreeSettingsStore = defineStore(
           trackingPointsPerMinute: trackingPointsPerMinute.value,
           trackingPointsPerRep: trackingPointsPerRep.value,
           trackingAnimateIndividually: trackingAnimateIndividually.value,
+          trackCharacterPoints: trackCharacterPoints.value,
           buttonDesign: buttonDesign.value,
           customSkillTrees: customSkillTrees.value,
           workoutSkillPlaylist: workoutSkillPlaylist.value,
@@ -477,6 +484,7 @@ export const useSkillTreeSettingsStore = defineStore(
       trackingPointsPerMinute.value = defaults.trackingPointsPerMinute
       trackingPointsPerRep.value = defaults.trackingPointsPerRep
       trackingAnimateIndividually.value = defaults.trackingAnimateIndividually
+      trackCharacterPoints.value = defaults.trackCharacterPoints
       buttonDesign.value = defaults.buttonDesign
       customSkillTrees.value = {...defaults.customSkillTrees}
       workoutSkillPlaylist.value = [...defaults.workoutSkillPlaylist]
@@ -532,6 +540,7 @@ export const useSkillTreeSettingsStore = defineStore(
       trackingPointsPerMinute,
       trackingPointsPerRep,
       trackingAnimateIndividually,
+      trackCharacterPoints,
       buttonDesign,
       customSkillTrees,
       workoutSkillPlaylist,

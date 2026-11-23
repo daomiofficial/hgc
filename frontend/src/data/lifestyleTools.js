@@ -6,53 +6,55 @@
  * und im Werkzeug-Select (ToolSwitcherSelect) angeboten werden. Eine Quelle,
  * damit beide Menüs niemals auseinanderlaufen.
  *
+ * Nur `titleKey` (kein eingefrorener Text), damit der Sprachwechsel live wirkt.
  * icon ist optional – nur Einträge mit icon zeigen eins an.
  * -------------------------------------------------------------------------
  */
 
 export const lifestyleTools = [
   {
-    title: 'Storyline',
+    titleKey: 'navigation.tools.storyline.title',
     link: '/storyline',
-    icon: 'mdi-book-open-page-variant-outline'
+    icon: 'mdi-book-open-page-variant-outline',
+    separatorAfter: true
   },
   {
-    title: 'The Real Life Game (Task Manager)',
+    titleKey: 'navigation.tools.rlg.title',
     link: '/rlg',
     icon: 'mdi-checkbox-marked-circle-auto-outline'
   },
   {
-    title: 'Workout Builder',
+    titleKey: 'navigation.tools.builder.title',
     link: '/builder',
     icon: 'mdi-dumbbell'
   },
   {
-    title: 'Video Library',
+    titleKey: 'navigation.tools.videoLibrary.title',
     link: '/video-library',
     icon: 'mdi-bookshelf'
   },
   {
-    title: 'Statistics',
+    titleKey: 'navigation.tools.statistics.title',
     link: '/statistics',
     icon: 'mdi-chart-areaspline'
   },
   {
-    title: 'Skill-Tree',
+    titleKey: 'navigation.tools.skillTree.title',
     link: '/skill-tree',
     icon: 'mdi-sitemap-outline'
   },
   {
-    title: 'Challenges',
+    titleKey: 'navigation.tools.challenges.title',
     link: '/challenges',
     icon: 'mdi-sword-cross'
   },
   {
-    title: 'Nutrient-Tracker',
+    titleKey: 'navigation.tools.nutrition.title',
     link: '/nutrition',
     icon: 'mdi-food-apple'
   },
   {
-    title: 'Questlines',
+    titleKey: 'navigation.tools.questlines.title',
     link: '/questlines',
     icon: 'mdi-playlist-edit'
   }

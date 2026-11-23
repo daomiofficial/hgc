@@ -220,6 +220,19 @@
                   gesammelte Zahl „+20 XP“.
                 </div>
 
+                <q-toggle
+                  v-model="trackingDraft.trackCharacterPoints"
+                  dense
+                  class="q-mt-md"
+                  label="Charakterpunkte tracken"
+                />
+
+                <div class="text-caption text-grey-7">
+                  An: Videos öffnen „Fortschritt loggen“ (Duration, Video-
+                  Dauer vorbelegt). Aus: einfacher Video-Track mit
+                  Nutzung/Kategorie.
+                </div>
+
                 <div class="row items-center q-mt-md">
                   <q-btn
                     flat
@@ -607,9 +620,11 @@ import {
 import {
   DEFAULT_POINTS_PER_MINUTE,
   DEFAULT_POINTS_PER_REP,
+  getTrackCharacterPoints,
   getTrackingDisplay,
   getTrackingRates,
   normalizeTrackingPoints,
+  setTrackCharacterPoints,
   setTrackingDisplay,
   setTrackingRates
 } from '@/services/skilltree/trackingRewardSettings'
@@ -650,7 +665,8 @@ const savingTrackingSettings = ref(false)
 const trackingDraft = ref({
   pointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
   pointsPerRep: DEFAULT_POINTS_PER_REP,
-  animateIndividually: false
+  animateIndividually: false,
+  trackCharacterPoints: true
 })
 
 // Bildausschnitt im Dialog: Pointer-Drag + Mausrad/Slider.
@@ -866,7 +882,8 @@ function handleChallengeGoFriends() {
 function loadTrackingDraft() {
   trackingDraft.value = {
     ...getTrackingRates(),
-    ...getTrackingDisplay()
+    ...getTrackingDisplay(),
+    trackCharacterPoints: getTrackCharacterPoints()
   }
 }
 
@@ -877,7 +894,8 @@ function resetTrackingDraft() {
   trackingDraft.value = {
     pointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
     pointsPerRep: DEFAULT_POINTS_PER_REP,
-    animateIndividually: false
+    animateIndividually: false,
+    trackCharacterPoints: true
   }
 }
 
@@ -914,9 +932,12 @@ async function saveTrackingSettings() {
       animateIndividually: trackingDraft.value.animateIndividually
     })
 
+    await setTrackCharacterPoints(trackingDraft.value.trackCharacterPoints)
+
     trackingDraft.value = {
       ...saved,
-      animateIndividually: trackingDraft.value.animateIndividually
+      animateIndividually: trackingDraft.value.animateIndividually,
+      trackCharacterPoints: trackingDraft.value.trackCharacterPoints
     }
     trackingMenuOpen.value = false
 

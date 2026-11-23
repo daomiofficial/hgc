@@ -532,6 +532,21 @@
       "tools": "Tools"
     }
   },
+  "header": {
+    "mainMenu": "Main menu",
+    "viewLayout": "View & layout",
+    "hide": "Hide header",
+    "show": "Show header",
+    "revealAndSwitch": "Show header / switch page",
+    "fullscreen": "Fullscreen",
+    "fullscreenExit": "Exit fullscreen",
+    "switchPage": "Switch page",
+    "offline": "Offline files",
+    "offlineConnected": "Offline: connected",
+    "offlinePartial": "Offline: partial",
+    "musicPlayer": "Music player",
+    "settings": "Settings"
+  },
   "knowledge": {
     "anatomy": {
       "title": "Anatomy Tool"
@@ -578,6 +593,8 @@
       "required": "Required",
       "save": "Save",
       "search": "Search sources…",
+      "skillTags": "Linked skills",
+      "skillTagsHint": "Comes from skill content. Removing the chip turns it into a general source – it stays.",
       "sortAscending": "Ascending",
       "sortBy": "Sort by",
       "sortCategory": "Category",
@@ -603,7 +620,6 @@
     "language": {
       "current": "Current language",
       "switch": "Switch language",
-      "browserHint": "The language is determined by your browser. Change it in the browser settings and reload the page.",
       "editTexts": "Edit translations",
       "de": {
         "notavailable": "Diese Seite ist nicht auf Deutsch verfügbar. Versuchen Sie die Übersetzungsfunktion Ihres Browsers."
@@ -637,6 +653,64 @@
     }
   },
   "navigation": {
+    "title": "Menu",
+    "tools": {
+      "storyline": {
+        "title": "Storyline",
+        "caption": "Your narrative entry point!"
+      },
+      "rlg": {
+        "title": "The Real Life Game (Quest Log)",
+        "caption": "Your gamified task manager!"
+      },
+      "builder": {
+        "title": "Workout Builder",
+        "caption": "Build your own workout!"
+      },
+      "videoLibrary": {
+        "title": "Video Library",
+        "caption": "YouTube & local videos"
+      },
+      "statistics": {
+        "title": "Statistics",
+        "caption": "Track your workouts!"
+      },
+      "skillTree": {
+        "title": "Skill-Tree",
+        "caption": "Create skill trees!"
+      },
+      "nutrition": {
+        "title": "Nutrition Tracker",
+        "caption": "Calories, macros, micros"
+      },
+      "questlines": {
+        "title": "Questlines",
+        "caption": "Session questlines with app triggers"
+      },
+      "worldPeaceMap": {
+        "title": "World Peace Map (Demo)",
+        "caption": "The road to world peace!"
+      },
+      "anatomy": {
+        "title": "Anatomy Tool (Demo)",
+        "caption": "Check out your muscles!"
+      },
+      "challenges": {
+        "title": "Challenges",
+        "caption": "Challenge your friends!"
+      }
+    },
+    "pages": {
+      "home": {
+        "title": "Home"
+      }
+    },
+    "footer": {
+      "credits": "Credits",
+      "systemMap": "System map",
+      "imprint": "Imprint",
+      "privacy": "Privacy"
+    },
     "aboutus": {
       "subtitle": "Get introduced",
       "title": "About Us"
@@ -653,6 +727,160 @@
       "off": "Fullscreen off",
       "on": "Fullscreen",
       "userinfo": "To reenter automatic fullscreen, click or touch. If fullscreen is not wanted, disable it in settings."
+    },
+    "menu": {
+      "profile": "Profile",
+      "friends": "Friends",
+      "account": "Account",
+      "signIn": "Sign in",
+      "design": "Design",
+      "designCaption": "Look and colors",
+      "layout": "Layout settings",
+      "headerMode": "Header behavior",
+      "counterPopup": "Number picker",
+      "darkMode": "Dark mode",
+      "appearance": "Appearance",
+      "dark": "Dark",
+      "light": "Light",
+      "system": "System",
+      "backgroundStars": "Background stars",
+      "starsOff": "Off",
+      "starsBackground": "In background",
+      "starsOverlay": "Over content",
+      "coloring": "Colors",
+      "primaryDark": "Primary color (dark)",
+      "primaryLight": "Primary color (light)",
+      "headerGradient": "Header gradient",
+      "dataSync": "Data & sync",
+      "dataSyncCaption": "Device sync & backup",
+      "sync": "Sync",
+      "syncInfo": "What gets synced?",
+      "websiteFullscreen": "Website fullscreen",
+      "headerModes": {
+        "normal": {
+          "label": "Normal",
+          "caption": "Visible, chevron hides it"
+        },
+        "scroll": {
+          "label": "Hide on scroll",
+          "caption": "Scrolling hides, chevron restores"
+        }
+      },
+      "headerGradients": {
+        "solid": "Solid",
+        "depth": "Depth",
+        "glow": "Glow",
+        "edge": "Edge",
+        "diagonal": "Diagonal"
+      },
+      "counterPopupVersions": {
+        "v1": {
+          "label": "Version 1",
+          "caption": "Classic: +/− and steps stacked"
+        },
+        "v2": {
+          "label": "Version 2",
+          "caption": "Stepper row: −5 − + +5"
+        }
+      }
+    },
+    "sync": {
+      "signedOut": "Not signed in – sync is optional.",
+      "auto": "Auto-sync",
+      "autoHint": "Syncs automatically on changes (briefly debounced), when leaving and on start. Sign-in required – otherwise everything stays local.",
+      "run": "Sync now",
+      "runBlocked": "Auto-sync is active – it runs automatically. Turn it off to sync manually (with dialogs).",
+      "log": "Log",
+      "logNew": "new",
+      "logEmpty": "No run in this session yet.",
+      "logChecking": "checking …",
+      "logPending": "Merge interrupted – check manually",
+      "logNever": "Never synced",
+      "logUploaded": "uploaded · revision {count}",
+      "logDownloaded": "downloaded · revision {count}",
+      "logMerged": "merged · revision {count}",
+      "logIdentical": "Content identical · revision {count}",
+      "logRevision": "Revision {count}",
+      "logCaptionEmpty": "empty yet",
+      "logCaption": "{count} areas",
+      "logCaptionFresh": "{count} areas · {changed} new",
+      "resultRunning": "Running …",
+      "last": "Last: {time}",
+      "autoRunning": "Auto-sync: running …",
+      "autoPaused": "Auto-sync: paused (not signed in)",
+      "autoFailedAreas": "Auto-sync: {time} – failed: {count}",
+      "autoApplied": "Auto-sync: {time} – change applied",
+      "autoChecked": "Auto-sync: {time} – checked",
+      "autoFailed": "Auto-sync: last run failed (offline?)",
+      "manualRunning": "Manual: running …",
+      "manualFailedAreas": "Manual: {time} – failed: {count}",
+      "manualWaiting": "Manual: {time} – waiting for decision",
+      "manualApplied": "Manual: {time} – change applied",
+      "manualChecked": "Manual: {time} – checked",
+      "serverApplied": "Server: {time} – applied",
+      "localUploaded": "Local: {time} – uploaded",
+      "entryNotChecked": "not checked – please sync again",
+      "backup": "Backup:",
+      "backupSave": "Save backup",
+      "backupSaveHint": "Save backup – all areas as a file",
+      "backupRestore": "Restore backup",
+      "backupRestoreHint": "Restore backup – replaces all local data. A safety copy is downloaded first.",
+      "updateCheck": "Check for update",
+      "changelog": "Open changelog",
+      "counterSame": "Revision unchanged",
+      "counterDelta": "Revision {delta}",
+      "entriesDelta": "Count {delta} {unit}",
+      "serverRevision": "Server revision:",
+      "entriesUnit": "entries",
+      "infoPrivacy": "Local & private",
+      "infoLocal": "Your data lives locally in the browser.",
+      "infoOffline": "The app works fully offline – except",
+      "infoOnline": "online features",
+      "infoOnlineTitle": "Online features:",
+      "infoYoutube": "• YouTube integration",
+      "infoCloud": "• Cloud sync",
+      "infoFriends": "• Friends",
+      "infoChallenges": "• Challenges",
+      "infoPrivate": "Your data is fully private. Nothing is uploaded without signing in. No hidden analytics, no ad cookies, no profiling.",
+      "infoRespect": "We respect privacy.",
+      "infoSyncTitle": "Sync – optional",
+      "infoSyncBody": "To sync PC and phone automatically, sign in. These areas are transferred:",
+      "infoSyncLink": "sync",
+      "infoSyncedTitle": "Synced:",
+      "infoSyncRest": ". Without signing in, everything stays local.",
+      "infoBackupTitle": "Alternative: backup",
+      "infoBackupBody": "You can also move data between devices manually:",
+      "infoBackupSave": "Save",
+      "infoBackupRestore": "Restore",
+      "infoDeviceA": "on device A,",
+      "infoDeviceB": "on device B.",
+      "infoBackupRest": "No sign-in and no cloud needed.",
+      "infoFooter": "Sync is not a backup. Both make sense."
+    },
+    "account": {
+      "signInHint": "Sign in to sync PC and phone. Without signing in, everything stays local.",
+      "email": "Email address",
+      "password": "Password",
+      "firstClick": "The account is created automatically on first click. No mailbox needed – the address is only the account name.",
+      "signedInAs": "Signed in as {email}",
+      "optional": "Sync is optional. Your data stays local until you sync.",
+      "submit": "Sign in / create account",
+      "signOut": "Sign out",
+      "loginTitle": "Sign in",
+      "missing": "Please enter email and password.",
+      "signedIn": "Signed in",
+      "failed": "Sign-in failed",
+      "unknownError": "Unknown error during sign-in.",
+      "signedOut": "Signed out – your local data is kept"
+    },
+    "admin": {
+      "title": "Admin tools"
+    },
+    "dialogs": {
+      "result": {
+        "open": "Decisions open – revision before → after",
+        "done": "Done – revision before → after"
+      }
     }
   },
   "SkillTree": {

@@ -82,10 +82,10 @@
               dense
               round
               icon="mdi-open-in-new"
-              aria-label="Skilltree-Verwaltungsseite öffnen"
+              aria-label="Skilltree-Verwaltungsseite Ã¶ffnen"
               @click="openSkillTreesPage"
             >
-              <q-tooltip>Große Verwaltungsansicht</q-tooltip>
+              <q-tooltip>GroÃŸe Verwaltungsansicht</q-tooltip>
             </q-btn>
 
             <q-space />
@@ -98,12 +98,12 @@
               round
               :icon="isTreeMenuWide ? 'mdi-chevron-left' : 'mdi-chevron-right'"
               :aria-label="isTreeMenuWide
-                ? 'Menü schmaler'
-                : 'Menü breiter'"
+                ? 'MenÃ¼ schmaler'
+                : 'MenÃ¼ breiter'"
               @click="isTreeMenuWide = !isTreeMenuWide"
             >
               <q-tooltip>
-                {{ isTreeMenuWide ? 'Menü schmaler' : 'Menü breiter' }}
+                {{ isTreeMenuWide ? 'MenÃ¼ schmaler' : 'MenÃ¼ breiter' }}
               </q-tooltip>
             </q-btn>
           </div>
@@ -155,7 +155,7 @@
                     <button
                       type="button"
                       class="skill-tree-menu__name"
-                      :title="`${subTree.title} einzeln öffnen`"
+                      :title="`${subTree.title} einzeln Ã¶ffnen`"
                       @click="openSubtreeStandalone(subTree.id)"
                     >
                       {{ subTree.title }}
@@ -198,7 +198,7 @@
                   class="skill-tree-menu__hint"
                 >
                   Dieser Tree ist selbst ein Sub-Tree. Eigene Sub-Trees sind
-                  in v1 nicht möglich.
+                  in v1 nicht mÃ¶glich.
                 </div>
 
                 <q-btn
@@ -206,7 +206,7 @@
                   dense
                   no-caps
                   icon="mdi-plus"
-                  label="Referenzkarte hinzufügen"
+                  label="Referenzkarte hinzufÃ¼gen"
                   class="skill-tree-menu__subtree-add full-width toolbar-btn"
                   :disable="activeTreeUsage.isSubtree"
                   @click="openSubtreePicker('reference')"
@@ -274,7 +274,7 @@
                   color="negative"
                   icon="mdi-trash-can-outline"
                   class="full-width toolbar-btn"
-                  :label="`Aktuellen Skilltree löschen (${activeSkillTreeTitle})`"
+                  :label="`Aktuellen Skilltree lÃ¶schen (${activeSkillTreeTitle})`"
                   @click="requestDeleteActiveSkillTree"
                 />
               </div>
@@ -301,18 +301,18 @@
               </q-item-section>
 
               <q-item-section side class="skill-tree-menu__skills-head">
-                <!-- Öffnet die Skills-Seite; stoppt den Klick, damit die
-                     Expansion nicht zusätzlich auf-/zuklappt. -->
+                <!-- Ã–ffnet die Skills-Seite; stoppt den Klick, damit die
+                     Expansion nicht zusÃ¤tzlich auf-/zuklappt. -->
                 <q-btn
                   class="toolbar-btn"
                   flat
                   round
                   dense
                   icon="mdi-arrow-top-right"
-                  aria-label="Skills-Seite öffnen"
+                  aria-label="Skills-Seite Ã¶ffnen"
                   @click.stop="openSkillsPage"
                 >
-                  <q-tooltip>Skills-Seite öffnen</q-tooltip>
+                  <q-tooltip>Skills-Seite Ã¶ffnen</q-tooltip>
                 </q-btn>
               </q-item-section>
             </template>
@@ -356,21 +356,21 @@
         emit-value
         map-options
         options-dense
-        aria-label="Skilltree auswählen"
+        aria-label="Skilltree auswÃ¤hlen"
         @update:model-value="switchSkillTree"
       />
 
-      <!-- ZURÜCK ZUM MAIN-TREE, wenn ein Sub-Tree einzeln geöffnet wurde -->
+      <!-- ZURÃœCK ZUM MAIN-TREE, wenn ein Sub-Tree einzeln geÃ¶ffnet wurde -->
       <q-btn
         v-if="subtreeReturnTreeId && subtreeReturnTitle"
         class="skill-tree-toolbar__icon-btn skill-tree-toolbar__back"
         icon="mdi-arrow-left"
         dense
         flat
-        :aria-label="`Zurück zu ${subtreeReturnTitle}`"
+        :aria-label="`ZurÃ¼ck zu ${subtreeReturnTitle}`"
         @click="returnToParentTree"
       >
-        <q-tooltip>Zurück zu {{ subtreeReturnTitle }}</q-tooltip>
+        <q-tooltip>ZurÃ¼ck zu {{ subtreeReturnTitle }}</q-tooltip>
       </q-btn>
 
       <!-- VIEW / EDIT UMSCHALTER -->
@@ -419,13 +419,13 @@
         dense
         flat
         :aria-label="isHighlightActive
-          ? 'Hervorhebung aktiv – Filter öffnen'
+          ? 'Hervorhebung aktiv â€“ Filter Ã¶ffnen'
           : 'Hervorhebung'"
         :aria-pressed="isHighlightActive"
       >
         <q-tooltip>
           {{ isHighlightActive
-            ? 'Hervorhebung aktiv – Filter'
+            ? 'Hervorhebung aktiv â€“ Filter'
             : 'Hervorhebung' }}
         </q-tooltip>
 
@@ -485,21 +485,21 @@
             />
 
             <div class="skill-tree-filter-menu__hint">
-              Neu verfügbare Skills nach dem Aktivieren nacheinander
+              Neu verfÃ¼gbare Skills nach dem Aktivieren nacheinander
               zeigen (max. 10).
             </div>
           </div>
         </q-menu>
       </q-btn>
 
-      <!-- NUR IM EDIT-MODUS: STRUKTUR ÄNDERN -->
+      <!-- NUR IM EDIT-MODUS: STRUKTUR Ã„NDERN -->
       <div
         v-if="isEditMode"
         class="skill-tree-toolbar__edit-row"
       >
         <!-- AUSWAHLMODUS: Links-Drag zieht eine Auswahlbox.
-             Bei aktivem Modus klappt darunter eine zweite Schaltfläche
-             ("Drawer") für das kollektive Umwandeln der Verbindungen aus. -->
+             Bei aktivem Modus klappt darunter eine zweite SchaltflÃ¤che
+             ("Drawer") fÃ¼r das kollektive Umwandeln der Verbindungen aus. -->
         <div class="skill-tree-toolbar__selection-stack skill-tree-toolbar__desktop-edit">
           <q-btn
             class="skill-tree-toolbar__icon-btn"
@@ -513,7 +513,7 @@
           >
             <q-tooltip>
               {{ isSelectionMode
-                ? 'Auswahlmodus aktiv: Links ziehen = Auswahlbox. Strg+Klick ergänzt. Pannen mit Leertaste. Modus endet beim Verschieben.'
+                ? 'Auswahlmodus aktiv: Links ziehen = Auswahlbox. Strg+Klick ergÃ¤nzt. Pannen mit Leertaste. Modus endet beim Verschieben.'
                 : 'Auswahlmodus: Box aufziehen oder Strg+Klick; endet automatisch beim Verschieben.' }}
             </q-tooltip>
           </q-btn>
@@ -595,7 +595,7 @@
                     </q-item-section>
 
                     <q-item-section>
-                      Alle auf „{{ option.label }}“
+                      Alle auf â€ž{{ option.label }}â€œ
                     </q-item-section>
 
                     <q-item-section
@@ -614,16 +614,16 @@
           </q-btn>
         </div>
 
-        <!-- + HINZUFÜGEN: SKILLS UND SUB-TREES -->
+        <!-- + HINZUFÃœGEN: SKILLS UND SUB-TREES -->
         <q-btn
           class="skill-tree-toolbar__icon-btn skill-tree-toolbar__icon-btn--accent"
           icon="add"
           dense
           flat
-          aria-label="Skill oder Sub-Tree hinzufügen"
+          aria-label="Skill oder Sub-Tree hinzufÃ¼gen"
         >
           <q-tooltip>
-            Skill oder Sub-Tree hinzufügen
+            Skill oder Sub-Tree hinzufÃ¼gen
           </q-tooltip>
 
           <q-menu
@@ -641,7 +641,7 @@
               <q-item class="skill-add-menu__header">
                 <q-item-section>
                   <q-item-label class="text-weight-bold">
-                    Hinzufügen
+                    HinzufÃ¼gen
                   </q-item-label>
                 </q-item-section>
 
@@ -652,7 +652,7 @@
                     round
                     dense
                     icon="close"
-                    aria-label="Menü schließen"
+                    aria-label="MenÃ¼ schlieÃŸen"
                     @click.stop="showAddMenu = false"
                   />
                 </q-item-section>
@@ -705,7 +705,7 @@
                 </q-item-section>
 
                 <q-item-section>
-                  <q-item-label>Skill einfügen</q-item-label>
+                  <q-item-label>Skill einfÃ¼gen</q-item-label>
                 </q-item-section>
               </q-item>
 
@@ -774,18 +774,18 @@
           @click="openLayoutDialog"
         >
           <span class="skill-tree-toolbar__label">
-            ✨ Layout
+            âœ¨ Layout
           </span>
 
           <span class="skill-tree-toolbar__icon">
-            ✨
+            âœ¨
           </span>
 
           <q-tooltip>Skilltree automatisch layouten</q-tooltip>
         </q-btn>
       </div>
 
-      <!-- TRAININGS-PLAYLIST (Staging für den Workout Builder) -->
+      <!-- TRAININGS-PLAYLIST (Staging fÃ¼r den Workout Builder) -->
       <q-btn
         class="skill-tree-toolbar__icon-btn skill-tree-toolbar__desktop-only"
         icon="mdi-playlist-play"
@@ -895,7 +895,7 @@
         </q-menu>
       </q-btn>
 
-      <!-- MOBIL: Trainings-Playlist als Dialog (Button wandert ins Menü). -->
+      <!-- MOBIL: Trainings-Playlist als Dialog (Button wandert ins MenÃ¼). -->
       <q-dialog v-model="showPlaylistDialog">
         <q-card class="skill-playlist-dialog">
           <q-card-section class="row items-center justify-between">
@@ -909,7 +909,7 @@
               round
               dense
               icon="close"
-              aria-label="Schließen"
+              aria-label="SchlieÃŸen"
               v-close-popup
             />
           </q-card-section>
@@ -992,9 +992,9 @@
         </q-card>
       </q-dialog>
 
-      <!-- MOBIL: Die Toolbar-Aktionen in einem Menü bündeln, damit die
-           Leiste auf schmalen Screens nicht überläuft. Vollbild ist auch
-           außerhalb des Edit-Modus verfügbar. -->
+      <!-- MOBIL: Die Toolbar-Aktionen in einem MenÃ¼ bÃ¼ndeln, damit die
+           Leiste auf schmalen Screens nicht Ã¼berlÃ¤uft. Vollbild ist auch
+           auÃŸerhalb des Edit-Modus verfÃ¼gbar. -->
       <q-btn
         class="skill-tree-toolbar__icon-btn skill-tree-toolbar__mobile-menu"
         icon="mdi-dots-horizontal"
@@ -1180,7 +1180,7 @@
                       />
 
                       <div class="skill-tree-settings__hint">
-                        Inline = im Node. Am Rand = halb außen an den
+                        Inline = im Node. Am Rand = halb auÃŸen an den
                         unteren Ecken.
                       </div>
                     </div>
@@ -1254,7 +1254,7 @@
                     <q-item-section>
                       <q-item-label>Bild-Cover</q-item-label>
                       <q-item-label caption>
-                        Bild füllt den ganzen Node, Titel sitzt oben.
+                        Bild fÃ¼llt den ganzen Node, Titel sitzt oben.
                       </q-item-label>
                     </q-item-section>
 
@@ -1270,7 +1270,7 @@
                     <q-item-section>
                       <q-item-label>Transparentes Design</q-item-label>
                       <q-item-label caption>
-                        Verfügbare und gesperrte Skills treten zurück.
+                        VerfÃ¼gbare und gesperrte Skills treten zurÃ¼ck.
                       </q-item-label>
                     </q-item-section>
 
@@ -1286,7 +1286,7 @@
                     <q-item-section>
                       <q-item-label>Hover-Hervorhebung</q-item-label>
                       <q-item-label caption>
-                        Überfahrene Skills und der geöffnete Skill in voller Farbe.
+                        Ãœberfahrene Skills und der geÃ¶ffnete Skill in voller Farbe.
                       </q-item-label>
                     </q-item-section>
 
@@ -1323,7 +1323,7 @@
                 group="skilltree-settings"
                 icon="mdi-view-dashboard-outline"
                 label="Layout"
-                caption="Abstände und neue Verbindungen"
+                caption="AbstÃ¤nde und neue Verbindungen"
               >
                 <q-separator inset/>
 
@@ -1336,7 +1336,7 @@
                     <q-item-section>
                       <q-item-label>Narrow</q-item-label>
                       <q-item-label caption>
-                        Kompakte Abstände im Auto-Layout.
+                        Kompakte AbstÃ¤nde im Auto-Layout.
                       </q-item-label>
                     </q-item-section>
 
@@ -1446,7 +1446,7 @@
                     />
 
                     <div class="skill-tree-settings__hint">
-                      Meisterschaft (Umsetzung), gilt für Skills ohne eigene
+                      Meisterschaft (Umsetzung), gilt fÃ¼r Skills ohne eigene
                       Anzeige.
                     </div>
                   </div>
@@ -1464,7 +1464,7 @@
                     />
 
                     <div class="skill-tree-settings__hint">
-                      XP (Wissen), Standard für Skills ohne eigene XP-Anzeige.
+                      XP (Wissen), Standard fÃ¼r Skills ohne eigene XP-Anzeige.
                     </div>
                   </div>
 
@@ -1598,7 +1598,7 @@
     </div>
 
     <!-- VERBINDUNGS-BUBBLE -->
-    <!-- Nur im Edit-Modus und nur, solange der Zeiger über der Linie ist. -->
+    <!-- Nur im Edit-Modus und nur, solange der Zeiger Ã¼ber der Linie ist. -->
     <div
       v-if="isEditMode && hoveredEdge"
       class="skill-edge-bubble"
@@ -1676,7 +1676,7 @@
               </q-item-section>
 
               <q-item-section>
-                Verbindung löschen
+                Verbindung lÃ¶schen
               </q-item-section>
             </q-item>
           </q-list>
@@ -1726,21 +1726,21 @@
       selection-mode="partial"
     >
       <!--      <Background/>-->
-      <!-- Zoom + Fit View. Der Interaktions-Lock ist überflüssig: Im
+      <!-- Zoom + Fit View. Der Interaktions-Lock ist Ã¼berflÃ¼ssig: Im
            View-Modus sind Nodes nicht selektierbar/draggbar, im Edit-Modus
            steuert der Modus-Umschalter die Interaktion.
-           Die ±-Buttons sind per Slot ersetzt: identische Optik, aber
-           ×2/÷2 statt der 1,2-Schritte von Vue Flow. -->
+           Die Â±-Buttons sind per Slot ersetzt: identische Optik, aber
+           Ã—2/Ã·2 statt der 1,2-Schritte von Vue Flow. -->
       <Controls :show-interactive="false">
         <template #control-zoom-in>
           <ControlButton
             class="vue-flow__controls-zoomin"
             :disabled="zoomInDisabled"
             aria-label="Hineinzoomen (verdoppeln)"
-            title="Hineinzoomen (½ der Ansicht)"
+            title="Hineinzoomen (Â½ der Ansicht)"
             @click="stepZoom(1)"
           >
-            <span class="skill-tree__zoom-label">½</span>
+            <span class="skill-tree__zoom-label">Â½</span>
           </ControlButton>
         </template>
 
@@ -1749,10 +1749,10 @@
             class="vue-flow__controls-zoomout"
             :disabled="zoomOutDisabled"
             aria-label="Herauszoomen (halbieren)"
-            title="Herauszoomen (×2 der Ansicht)"
+            title="Herauszoomen (Ã—2 der Ansicht)"
             @click="stepZoom(-1)"
           >
-            <span class="skill-tree__zoom-label">×2</span>
+            <span class="skill-tree__zoom-label">Ã—2</span>
           </ControlButton>
         </template>
       </Controls>
@@ -1811,7 +1811,7 @@
             v-if="selectedNode.type === 'skill'"
             class="skill-detail-panel__meta"
           >
-            <!-- VIEW: fest. EDIT: Menü mit den 5 Stufen. -->
+            <!-- VIEW: fest. EDIT: MenÃ¼ mit den 5 Stufen. -->
             <span
               v-if="!detailEditMode || selectedNodeIsEmbedded"
               class="skill-detail-panel__rarity-chip"
@@ -1828,7 +1828,7 @@
               class="skill-detail-panel__rarity-chip skill-detail-panel__rarity-chip--editable"
               role="button"
               tabindex="0"
-              :aria-label="`Seltenheit ändern: ${rarityLabel}`"
+              :aria-label="`Seltenheit Ã¤ndern: ${rarityLabel}`"
               @keydown.enter.prevent="openRarityMenu"
               @keydown.space.prevent="openRarityMenu"
             >
@@ -1884,8 +1884,8 @@
             </span>
 
             <!-- STATUS-CHIP = AN/AUS-Schalter. Klick wechselt zwischen
-                 „Aktiv“ und „Verfügbar“; „Gesperrt“ ist nicht klickbar,
-                 „Gemeistert“ ergibt sich aus der Mastery und bleibt als
+                 â€žAktivâ€œ und â€žVerfÃ¼gbarâ€œ; â€žGesperrtâ€œ ist nicht klickbar,
+                 â€žGemeistertâ€œ ergibt sich aus der Mastery und bleibt als
                  Look erhalten, auch wenn der Skill ausgeschaltet ist. -->
             <span
               class="skill-detail-panel__state-chip"
@@ -2024,7 +2024,7 @@
             v-if="!detailEditMode"
             class="skill-detail-panel__description"
           >
-            Abschnitts-Header. Keine Werte, keine Inhalte – nur ein Titel.
+            Abschnitts-Header. Keine Werte, keine Inhalte â€“ nur ein Titel.
             <template v-if="selectedNode.data.scopeRoot">
               <br>
               Wird im 3-Panel-View als eigener Teil-Tree angeboten.
@@ -2060,7 +2060,7 @@
                     Mehrzeilig
                   </span>
                   <span class="skill-detail-panel__header-option-hint">
-                    Titel darf über mehrere Zeilen laufen.
+                    Titel darf Ã¼ber mehrere Zeilen laufen.
                   </span>
                 </div>
 
@@ -2105,7 +2105,7 @@
           <!-- VIEW MODE -->
           <template v-if="!detailEditMode">
 
-          <!-- BESCHREIBUNG + PERSÖNLICHE NOTIZ (geteilte Komponente) -->
+          <!-- BESCHREIBUNG + PERSÃ–NLICHE NOTIZ (geteilte Komponente) -->
           <SkillDetailText
             v-if="selectedSkillHasText"
             class="skill-detail-panel__description-area"
@@ -2176,7 +2176,7 @@
                 </template>
                 <template v-else-if="selectedMasteryDisplay === 'levels'">
                   {{ selectedMasteryLevel > 0
-                    ? `Level ${selectedMasteryLevel} · ${selectedMasteryLevelLabel}`
+                    ? `Level ${selectedMasteryLevel} Â· ${selectedMasteryLevelLabel}`
                     : 'Noch kein Level' }}
                 </template>
                 <template v-else>
@@ -2196,7 +2196,7 @@
               v-else
               class="skill-detail-panel__hint"
             >
-              Binär: gelernt / nicht gelernt. Der Status-Chip oben schaltet
+              BinÃ¤r: gelernt / nicht gelernt. Der Status-Chip oben schaltet
               den Skill.
             </div>
           </div>
@@ -2209,14 +2209,14 @@
               v-if="selectedXpDisplay === 'off'"
               class="skill-detail-panel__hint"
             >
-              XP (Wissen) wird für diesen Skill nicht angezeigt.
+              XP (Wissen) wird fÃ¼r diesen Skill nicht angezeigt.
             </div>
 
             <div
               v-else-if="selectedXpDisplay === 'binary'"
               class="skill-detail-panel__hint"
             >
-              Binär: XP vorhanden / kein XP (ab 1 XP).
+              BinÃ¤r: XP vorhanden / kein XP (ab 1 XP).
             </div>
 
             <template v-else>
@@ -2251,7 +2251,7 @@
 
               <div
                 v-if="selectedXpDisplay === 'levels'"
-                class="skill-detail-panel__mastery-bar skill-detail-panel__level-progress"
+                class="skill-detail-panel__mastery-bar skill-detail-panel__mastery-bar--xp skill-detail-panel__level-progress"
                 :class="{'skill-detail-panel__mastery-bar--bump': barBumps.xp}"
               >
                 <div
@@ -2266,7 +2266,7 @@
                 </template>
                 <template v-else-if="selectedXpDisplay === 'levels'">
                   {{ selectedXpLevel > 0
-                    ? `Level ${selectedXpLevel} · ${selectedXpLevelLabel}`
+                    ? `Level ${selectedXpLevel} Â· ${selectedXpLevelLabel}`
                     : 'Noch kein Level' }}
                 </template>
                 <template v-else>
@@ -2291,7 +2291,7 @@
           >
             <label>Training</label>
 
-            <!-- Heute bereits getrackt: Schnellzähler + Minuten -->
+            <!-- Heute bereits getrackt: SchnellzÃ¤hler + Minuten -->
             <div
               v-if="todaySkillEntry"
               class="skill-detail-panel__training"
@@ -2310,8 +2310,8 @@
                   class="q-ml-xs"
                 />
 
-                <!-- CounterPopup bringt die ±1-Reihe selbst mit;
-                     steps ergänzen nur die Sprünge. -->
+                <!-- CounterPopup bringt die Â±1-Reihe selbst mit;
+                     steps ergÃ¤nzen nur die SprÃ¼nge. -->
                 <CounterPopup
                   :value="todaySkillReps"
                   :steps="[5, 10]"
@@ -2341,372 +2341,25 @@
                 <span
                   v-if="todaySkillReps > 0 && todaySkillEntry.weight != null"
                 >
-                  · {{ formatEntryWeight(todaySkillEntry) }} kg
+                  Â· {{ formatEntryWeight(todaySkillEntry) }} kg
                 </span>
                 <span v-if="todaySkillEntry.category">
-                  {{ todaySkillReps > 0 ? '· ' : '' }}{{ todaySkillEntry.category }}
+                  {{ todaySkillReps > 0 ? 'Â· ' : '' }}{{ todaySkillEntry.category }}
                 </span>
               </div>
             </div>
 
-            <q-btn
-              class="skill-detail-panel__training-log"
-              icon="fitness_center"
-              :label="todaySkillEntry ? 'Weiteren Fortschritt loggen' : 'Fortschritt loggen'"
-              no-caps
-              unelevated
-              @click="prepareTrackSkill"
-            >
-              <!-- Menü hängt bewusst am Button: Quasar öffnet es beim Klick. -->
-              <q-menu
-                v-model="showTrackSkill"
-                class="skill-track-menu"
-              >
-                <div class="skill-track-menu__body">
-                  <div class="skill-track-menu__header">
-                    <div class="skill-track-menu__title">
-                      Fortschritt loggen
-                    </div>
-
-                    <div
-                      v-if="selectedNode"
-                      class="skill-track-menu__subtitle"
-                    >
-                      {{ selectedNode.data.title }}
-                    </div>
-                  </div>
-
-                  <q-separator class="skill-track-menu__separator" />
-
-                  <!-- Nur dieser Bereich scrollt; Kopf und Aktionsleiste bleiben fest. -->
-                  <div class="skill-track-menu__scroll">
-                  <q-btn-toggle
-                    v-model="trackSkillMode"
-                    :options="trackSkillModeOptions"
-                    dense
-                    no-caps
-                    unelevated
-                    toggle-color="primary"
-                    class="skill-track-menu__modes"
-                  />
-
-                  <q-separator class="skill-track-menu__separator" />
-
-                  <!-- REPS: Chips + Inline-Stepper, alles ohne Tastatur -->
-                  <template v-if="trackSkillMode === 'reps'">
-                    <div class="skill-track-menu__label">
-                      Wiederholungen
-                    </div>
-
-                    <div class="skill-track-menu__chips">
-                      <q-btn
-                        v-for="value in TRACK_REP_CHIPS"
-                        :key="`rep-chip-${value}`"
-                        dense
-                        flat
-                        no-caps
-                        class="track-chip"
-                        :label="value"
-                        :aria-label="`${value} Reps eintragen`"
-                        @click="setTrackSkillReps(value)"
-                      />
-                    </div>
-
-                    <div class="skill-track-menu__stepper">
-                      <q-btn
-                        dense
-                        flat
-                        no-caps
-                        label="−5"
-                        class="toolbar-btn track-stepper-btn"
-                        aria-label="Fünf Reps weniger"
-                        :disable="trackSkillReps <= 0"
-                        @click="stepTrackSkillReps(-5)"
-                      />
-
-                      <q-btn
-                        dense
-                        flat
-                        round
-                        icon="remove"
-                        class="toolbar-btn"
-                        aria-label="Ein Rep weniger"
-                        :disable="trackSkillReps <= 0"
-                        @click="stepTrackSkillReps(-1)"
-                      />
-
-                      <q-input
-                        v-model="trackSkillForm.reps"
-                        type="number"
-                        placeholder="0"
-                        dense
-                        borderless
-                        hide-bottom-space
-                        input-class="text-center"
-                        class="skill-track-menu__stepper-input"
-                        :min="1"
-                        :max="999"
-                      />
-
-                      <q-btn
-                        dense
-                        flat
-                        round
-                        icon="add"
-                        class="toolbar-btn"
-                        aria-label="Ein Rep mehr"
-                        @click="stepTrackSkillReps(1)"
-                      />
-
-                      <q-btn
-                        dense
-                        flat
-                        no-caps
-                        label="+5"
-                        class="toolbar-btn track-stepper-btn"
-                        aria-label="Fünf Reps mehr"
-                        @click="stepTrackSkillReps(5)"
-                      />
-                    </div>
-
-                    <div class="skill-track-menu__row">
-                      <q-input
-                        v-model="trackSkillForm.weight"
-                        label="Gewicht"
-                        type="number"
-                        suffix="kg"
-                        dense
-                        outlined
-                        :min="0"
-                        :max="2000"
-                        step="0.5"
-                        class="skill-track-menu__field"
-                      />
-
-                      <q-input
-                        v-model="trackSkillForm.secondsPerRep"
-                        label="Sek. / Rep"
-                        type="number"
-                        dense
-                        outlined
-                        :min="1"
-                        :max="60"
-                        :disable="Boolean(todaySkillEntry)"
-                        class="skill-track-menu__field"
-                      />
-                    </div>
-
-                    <q-select
-                      v-model="trackSkillForm.category"
-                      :options="videoCategories"
-                      label="Kategorie"
-                      dense
-                      outlined
-                      :disable="Boolean(todaySkillEntry)"
-                      class="skill-track-menu__field"
-                    />
-
-                    <div
-                      v-if="todaySkillEntry"
-                      class="skill-track-menu__hint"
-                    >
-                      Kategorie und Rep-Länge gelten für den heutigen Eintrag.
-                    </div>
-
-                    <div
-                      class="skill-track-menu__summary"
-                      :class="{'skill-track-menu__summary--invalid': !trackSkillValid}"
-                    >
-                      <q-icon
-                        :name="trackSkillValid
-                          ? 'mdi-check-circle-outline'
-                          : 'mdi-alert-circle-outline'"
-                        size="15px"
-                        class="skill-track-menu__summary-icon"
-                      />
-
-                      <span
-                        v-if="trackSkillValid"
-                        class="skill-track-menu__summary-detail"
-                      >
-                        {{ trackSkillReps }} ×
-                        {{ trackSkillForm.secondsPerRep }} s =
-                        {{ formatTrainingDuration(trackSkillTotalSeconds) }}
-                        <template v-if="trackSkillWeight != null">
-                          · {{ formatWeight(trackSkillWeight) }} kg
-                        </template>
-                      </span>
-
-                      <span
-                        v-if="trackSkillValid"
-                        class="skill-track-menu__reward skill-track-menu__reward--mastery"
-                      >
-                        +{{ trackSkillReps * trackingRates.pointsPerRep }} Mastery
-                      </span>
-
-                      <span v-else>
-                        Reps erforderlich (1–999).
-                      </span>
-                    </div>
-                  </template>
-
-                  <!-- MINUTEN: Chips als Schnelleingabe, Buchung auf XP -->
-                  <template v-else>
-                    <div class="skill-track-menu__label">
-                      Minuten
-                    </div>
-
-                    <div class="skill-track-menu__chips">
-                      <q-btn
-                        v-for="value in TRACK_MINUTE_CHIPS"
-                        :key="`minute-chip-${value}`"
-                        dense
-                        flat
-                        no-caps
-                        class="track-chip"
-                        :label="`${value} min`"
-                        :aria-label="`${value} Minuten eintragen`"
-                        @click="setTrackSkillMinutes(value)"
-                      />
-                    </div>
-
-                    <div class="skill-track-menu__stepper">
-                      <q-btn
-                        dense
-                        flat
-                        no-caps
-                        label="−5"
-                        class="toolbar-btn track-stepper-btn"
-                        aria-label="Fünf Minuten weniger"
-                        :disable="trackSkillMinutes <= 1"
-                        @click="stepTrackSkillMinutes(-5)"
-                      />
-
-                      <q-btn
-                        dense
-                        flat
-                        round
-                        icon="remove"
-                        class="toolbar-btn"
-                        aria-label="Eine Minute weniger"
-                        :disable="trackSkillMinutes <= 1"
-                        @click="stepTrackSkillMinutes(-1)"
-                      />
-
-                      <q-input
-                        v-model="trackSkillForm.minutes"
-                        type="number"
-                        placeholder="0"
-                        dense
-                        borderless
-                        hide-bottom-space
-                        input-class="text-center"
-                        class="skill-track-menu__stepper-input"
-                        :min="1"
-                        :max="600"
-                      />
-
-                      <q-btn
-                        dense
-                        flat
-                        round
-                        icon="add"
-                        class="toolbar-btn"
-                        aria-label="Eine Minute mehr"
-                        @click="stepTrackSkillMinutes(1)"
-                      />
-
-                      <q-btn
-                        dense
-                        flat
-                        no-caps
-                        label="+5"
-                        class="toolbar-btn track-stepper-btn"
-                        aria-label="Fünf Minuten mehr"
-                        @click="stepTrackSkillMinutes(5)"
-                      />
-                    </div>
-
-                    <q-select
-                      v-model="trackSkillForm.category"
-                      :options="videoCategories"
-                      label="Kategorie"
-                      dense
-                      outlined
-                      :disable="Boolean(todaySkillEntry)"
-                      class="skill-track-menu__field"
-                    />
-
-                    <div
-                      class="skill-track-menu__summary"
-                      :class="{'skill-track-menu__summary--invalid': !trackSkillValid}"
-                    >
-                      <q-icon
-                        :name="trackSkillValid
-                          ? 'mdi-check-circle-outline'
-                          : 'mdi-alert-circle-outline'"
-                        size="15px"
-                        class="skill-track-menu__summary-icon"
-                      />
-
-                      <span
-                        v-if="trackSkillValid"
-                        class="skill-track-menu__summary-detail"
-                      >
-                        {{ trackSkillMinutes }} min
-                      </span>
-
-                      <span
-                        v-if="trackSkillValid"
-                        class="skill-track-menu__reward"
-                        :class="trackSkillMode === 'workout'
-                          ? 'skill-track-menu__reward--mastery'
-                          : 'skill-track-menu__reward--xp'"
-                      >
-                        +{{ trackSkillMinutes * trackingRates.pointsPerMinute }}
-                        {{ trackSkillMode === 'workout' ? 'Mastery' : 'XP' }}
-                      </span>
-
-                      <span v-else>
-                        Minuten erforderlich (1–600).
-                      </span>
-                    </div>
-                  </template>
-
-                  <div
-                    v-if="selectedNode?.data?.state === 'locked'"
-                    class="skill-track-menu__hint"
-                  >
-                    Gesperrter Skill: zählt nur in der Statistik, keine
-                    XP oder Mastery.
-                  </div>
-                  </div>
-
-                  <q-separator class="skill-track-menu__separator" />
-
-                  <div class="skill-track-menu__actions">
-                    <q-btn
-                      class="toolbar-btn"
-                      flat
-                      no-caps
-                      label="Abbrechen"
-                      v-close-popup
-                    />
-
-                    <q-btn
-                      unelevated
-                      no-caps
-                      color="primary"
-                      label="Loggen"
-                      class="skill-track-menu__submit"
-                      :class="{'skill-track-menu__submit--inactive': !trackSkillValid}"
-                      :disable="!trackSkillValid"
-                      @click="submitTrackSkill($event)"
-                    />
-                  </div>
-                </div>
-              </q-menu>
-            </q-btn>
+            <SkillProgressDialog
+              ref="skillProgressDialog"
+              :skill-ref="trackSkillRef"
+              :skill-title="selectedNode.data.title"
+              :skill-state="selectedNode.data.state"
+              :displays="{
+                mastery: selectedMasteryDisplay,
+                xp: selectedXpDisplay
+              }"
+              @logged="handleTrackProgressLogged"
+            />
           </div>
 
           <!-- CONTENT -->
@@ -2755,7 +2408,7 @@
                       name="o_offline_pin"
                       size="18px"
                     >
-                      <q-tooltip>Offline verfügbar</q-tooltip>
+                      <q-tooltip>Offline verfÃ¼gbar</q-tooltip>
                     </q-icon>
 
                     <q-btn
@@ -2778,6 +2431,21 @@
                           style="min-width: 160px"
                         >
                           <q-item
+                            v-if="trackCharacterPoints"
+                            clickable
+                            v-close-popup
+                            @click.stop="openTrackProgressForVideo(block)"
+                          >
+                            <q-item-section avatar>
+                              <q-icon name="mdi-chart-timeline-variant" />
+                            </q-item-section>
+                            <q-item-section>
+                              Fortschritt loggen
+                            </q-item-section>
+                          </q-item>
+
+                          <q-item
+                            v-else
                             clickable
                             @click.stop="openTrackVideoPanel(block)"
                           >
@@ -2832,6 +2500,7 @@
                           />
 
                           <q-select
+                            v-if="trackVideoTrainingType !== 'knowledge'"
                             v-model="trackVideoCategory"
                             :options="videoCategories"
                             dense
@@ -2858,7 +2527,7 @@
                               icon="send"
                               label="Senden"
                               v-close-popup
-                              :disable="!trackVideoCategory"
+                              :disable="trackVideoTrainingType !== 'knowledge' && !trackVideoCategory"
                               @click.stop="submitTrackVideo(block, $event)"
                             />
                           </div>
@@ -2883,7 +2552,7 @@
                         name="o_offline_pin"
                         size="18px"
                       >
-                        <q-tooltip>Offline verfügbar</q-tooltip>
+                        <q-tooltip>Offline verfÃ¼gbar</q-tooltip>
                       </q-icon>
 
                       <q-btn
@@ -2906,6 +2575,21 @@
                             style="min-width: 160px"
                           >
                             <q-item
+                              v-if="trackCharacterPoints"
+                              clickable
+                              v-close-popup
+                              @click.stop="openTrackProgressForVideo(block)"
+                            >
+                              <q-item-section avatar>
+                                <q-icon name="mdi-chart-timeline-variant" />
+                              </q-item-section>
+                              <q-item-section>
+                                Fortschritt loggen
+                              </q-item-section>
+                            </q-item>
+
+                            <q-item
+                              v-else
                               clickable
                               @click.stop="openTrackVideoPanel(block)"
                             >
@@ -2960,6 +2644,7 @@
                             />
 
                             <q-select
+                              v-if="trackVideoTrainingType !== 'knowledge'"
                               v-model="trackVideoCategory"
                               :options="videoCategories"
                               dense
@@ -2986,7 +2671,7 @@
                                 icon="send"
                                 label="Senden"
                                 v-close-popup
-                                :disable="!trackVideoCategory"
+                                :disable="trackVideoTrainingType !== 'knowledge' && !trackVideoCategory"
                                 @click.stop="submitTrackVideo(block, $event)"
                               />
                             </div>
@@ -2996,6 +2681,45 @@
                     </div>
                   </template>
                 </VideoPlayer>
+              </div>
+
+              <!-- QUELLE -->
+              <div
+                v-if="block.type === 'source'"
+                class="skill-detail-panel__source"
+              >
+                <q-icon
+                  name="mdi-link-variant"
+                  size="16px"
+                  class="skill-detail-panel__source-icon"
+                />
+
+                <div class="skill-detail-panel__source-body">
+                  <a
+                    v-if="resolveSkillSource(block)"
+                    :href="resolveSkillSource(block).url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="skill-detail-panel__source-link"
+                    @click="markSkillSourceUsed(block)"
+                  >
+                    {{ resolveSkillSource(block).name }}
+                  </a>
+
+                  <span
+                    v-else
+                    class="skill-detail-panel__source-missing"
+                  >
+                    Quelle gelÃ¶scht
+                  </span>
+
+                  <div
+                    v-if="block.note"
+                    class="skill-detail-panel__source-note"
+                  >
+                    {{ block.note }}
+                  </div>
+                </div>
               </div>
 
             </div>
@@ -3023,24 +2747,24 @@
 
             <RichTextInput
               :model-value="selectedNode.data.description || ''"
-              placeholder="Kurze Beschreibung …"
+              placeholder="Kurze Beschreibung â€¦"
               @update:model-value="updateSkill('description', $event)"
             />
           </div>
 
-          <!-- PERSÖNLICHE NOTIZ -->
+          <!-- PERSÃ–NLICHE NOTIZ -->
           <div class="skill-detail-panel__field skill-detail-panel__note-edit">
-            <label>Persönliche Notiz</label>
+            <label>PersÃ¶nliche Notiz</label>
 
             <div class="skill-detail-panel__hint">
-              Nur für dich – wird standardmäßig nicht exportiert.
-              Für Meinung und Erfahrung; die Beschreibung bleibt neutral
+              Nur fÃ¼r dich â€“ wird standardmÃ¤ÃŸig nicht exportiert.
+              FÃ¼r Meinung und Erfahrung; die Beschreibung bleibt neutral
               und faktisch.
             </div>
 
             <RichTextInput
               :model-value="selectedNode.data.personalNote || ''"
-              placeholder="Eigene Meinung, Erfahrung, Vorbehalte …"
+              placeholder="Eigene Meinung, Erfahrung, Vorbehalte â€¦"
               @update:model-value="updateSkill('personalNote', $event)"
             />
           </div>
@@ -3074,8 +2798,8 @@
                 dense
                 round
                 :aria-label="selectedNode.data.image
-                  ? 'Bild ändern'
-                  : 'Bild hinzufügen'"
+                  ? 'Bild Ã¤ndern'
+                  : 'Bild hinzufÃ¼gen'"
               >
                 <img
                   v-if="selectedNode.data.image && !detailImageError"
@@ -3095,8 +2819,8 @@
 
                 <q-tooltip>
                   {{ selectedNode.data.image
-                    ? 'Bild ändern (URL oder Upload)'
-                    : 'Bild statt Icon hinzufügen' }}
+                    ? 'Bild Ã¤ndern (URL oder Upload)'
+                    : 'Bild statt Icon hinzufÃ¼gen' }}
                 </q-tooltip>
 
                 <!-- URL/Upload bleiben erreichbar, ohne die Icon-Zeile zu sprengen. -->
@@ -3111,7 +2835,7 @@
                       <input
                         :value="isUploadedSkillImage ? '' : selectedNode.data.image"
                         type="text"
-                        placeholder="Bild-URL einfügen"
+                        placeholder="Bild-URL einfÃ¼gen"
                         @input="updateSkill('image', $event.target.value.trim())"
                       >
 
@@ -3286,7 +3010,7 @@
                   dense
                   flat
                   round
-                  :label="masteryStepLabel(step, '−')"
+                  :label="masteryStepLabel(step, 'âˆ’')"
                   :aria-label="t('SkillTree.mastery.decrease', {
                     step: isPercentMastery ? `${step} %` : step
                   })"
@@ -3313,7 +3037,7 @@
                   flat
                   icon="add"
                   :aria-label="isPercentMastery
-                    ? 'Meisterschaft um 1 % erhöhen'
+                    ? 'Meisterschaft um 1 % erhÃ¶hen'
                     : t('SkillTree.mastery.increase', {step: 1})"
                   class="toolbar-btn"
                   :disable="!canEditMastery || selectedNode.data.mastery >= MASTERY_MAX"
@@ -3346,7 +3070,7 @@
                   outline
                   no-caps
                   icon="mdi-chevron-double-down"
-                  label="Stufe zurück"
+                  label="Stufe zurÃ¼ck"
                   class="skill-detail-panel__level-jump"
                   :disable="!canEditMastery || selectedMasteryLevel <= 0"
                   @click="changeMasteryLevel(-1)"
@@ -3361,7 +3085,7 @@
                   outline
                   no-caps
                   icon-right="mdi-chevron-double-up"
-                  label="Nächste Stufe"
+                  label="NÃ¤chste Stufe"
                   class="skill-detail-panel__level-jump"
                   :disable="!canEditMastery || selectedMasteryLevel >= 5"
                   @click="changeMasteryLevel(1)"
@@ -3369,7 +3093,7 @@
                   <q-tooltip>
                     {{ nextMasteryLevelThreshold === null
                       ? 'Maximalstufe erreicht'
-                      : `Nächste Stufe ab ${nextMasteryLevelThreshold} Mastery` }}
+                      : `NÃ¤chste Stufe ab ${nextMasteryLevelThreshold} Mastery` }}
                   </q-tooltip>
                 </q-btn>
               </div>
@@ -3379,7 +3103,7 @@
               v-else
               class="skill-detail-panel__hint"
             >
-              Binär: gelernt / nicht gelernt. Der Status oben schaltet den
+              BinÃ¤r: gelernt / nicht gelernt. Der Status oben schaltet den
               Skill.
             </div>
           </div>
@@ -3494,7 +3218,7 @@
                 </template>
                 <template v-else-if="selectedXpDisplay === 'levels'">
                   {{ selectedXpLevel > 0
-                    ? `Level ${selectedXpLevel} · ${selectedXpLevelLabel}`
+                    ? `Level ${selectedXpLevel} Â· ${selectedXpLevelLabel}`
                     : 'Noch kein Level' }}
                 </template>
                 <template v-else>
@@ -3520,7 +3244,7 @@
                   dense
                   flat
                   round
-                  :label="xpStepLabel(step, '−')"
+                  :label="xpStepLabel(step, 'âˆ’')"
                   :aria-label="`XP um ${isPercentXp ? `${step} %` : step} verringern`"
                   class="toolbar-btn"
                   style="width: 32px; height: 32px; font-size: 10px"
@@ -3542,7 +3266,7 @@
                   dense
                   flat
                   icon="add"
-                  aria-label="XP um 1 erhöhen"
+                  aria-label="XP um 1 erhÃ¶hen"
                   class="toolbar-btn"
                   :disable="!canEditXp || selectedXpValue >= XP_MAX"
                   @click="changeXp(1)"
@@ -3555,7 +3279,7 @@
                   flat
                   round
                   :label="xpStepLabel(step, '+')"
-                  :aria-label="`XP um ${isPercentXp ? `${step} %` : step} erhöhen`"
+                  :aria-label="`XP um ${isPercentXp ? `${step} %` : step} erhÃ¶hen`"
                   class="toolbar-btn"
                   style="width: 32px; height: 32px; font-size: 10px"
                   :disable="!canEditXp || selectedXpValue >= XP_MAX"
@@ -3572,7 +3296,7 @@
                   outline
                   no-caps
                   icon="mdi-chevron-double-down"
-                  label="Stufe zurück"
+                  label="Stufe zurÃ¼ck"
                   class="skill-detail-panel__level-jump"
                   :disable="!canEditXp || selectedXpLevel <= 0"
                   @click="changeXpLevel(-1)"
@@ -3587,7 +3311,7 @@
                   outline
                   no-caps
                   icon-right="mdi-chevron-double-up"
-                  label="Nächste Stufe"
+                  label="NÃ¤chste Stufe"
                   class="skill-detail-panel__level-jump"
                   :disable="!canEditXp || selectedXpLevel >= 5"
                   @click="changeXpLevel(1)"
@@ -3595,7 +3319,7 @@
                   <q-tooltip>
                     {{ nextXpLevelThreshold === null
                       ? 'Maximalstufe erreicht'
-                      : `Nächste Stufe ab ${nextXpLevelThreshold} XP` }}
+                      : `NÃ¤chste Stufe ab ${nextXpLevelThreshold} XP` }}
                   </q-tooltip>
                 </q-btn>
               </div>
@@ -3605,7 +3329,7 @@
               v-else-if="selectedXpDisplay === 'off'"
               class="skill-detail-panel__hint"
             >
-              XP wird nicht angezeigt. Anzeige-Optionen oben öffnen, um Wissen
+              XP wird nicht angezeigt. Anzeige-Optionen oben Ã¶ffnen, um Wissen
               zu erfassen.
             </div>
 
@@ -3613,7 +3337,7 @@
               v-else
               class="skill-detail-panel__hint"
             >
-              Binär: XP vorhanden / kein XP (ab 1 XP).
+              BinÃ¤r: XP vorhanden / kein XP (ab 1 XP).
             </div>
           </div>
 
@@ -3628,7 +3352,7 @@
               map-options
               dense
               outlined
-              label="Zählt zu"
+              label="ZÃ¤hlt zu"
               :disable="selectedNodeIsEmbedded"
               class="skill-detail-panel__mastery-style"
               @update:model-value="setSkillPointStat"
@@ -3652,7 +3376,7 @@
             />
           </div>
 
-          <!-- SKILL LÖSCHEN (nur im Bearbeiten-Modus) -->
+          <!-- SKILL LÃ–SCHEN (nur im Bearbeiten-Modus) -->
           <div
             v-if="isEditMode"
             class="skill-detail-panel__field"
@@ -3660,7 +3384,7 @@
             <q-btn
               class="toolbar-btn"
               icon="delete"
-              label="Skill löschen"
+              label="Skill lÃ¶schen"
               color="negative"
               @click="requestDeleteSkill(selectedNode.id)"
               no-caps
@@ -3682,28 +3406,28 @@
       <SkillContentSettings
         v-if="selectedNode"
         :content="selectedNode.data.content"
-        @update="updateSkill('content', $event)"
+        @update="applySkillContent"
         @close="showContentSettings = false"
       />
     </q-dialog>
 
-    <!-- SUB-TREE HINZUFÜGEN -->
+    <!-- SUB-TREE HINZUFÃœGEN -->
     <q-dialog v-model="showSubtreePicker">
       <q-card class="skill-subtree-picker">
         <q-card-section class="skill-subtree-picker__header">
           <div>
             <div class="text-subtitle1 text-weight-bold">
               {{ subtreeInsertMode === 'embedded'
-                ? 'Subtree einfügen'
-                : 'Referenzkarte einfügen' }}
+                ? 'Subtree einfÃ¼gen'
+                : 'Referenzkarte einfÃ¼gen' }}
             </div>
             <div class="text-caption">
               <template v-if="subtreeInsertMode === 'embedded'">
                 Der Tree wird als aufklappbarer Bereich eingebettet. Die
-                Nodes sind sichtbar und können angeklickt werden.
+                Nodes sind sichtbar und kÃ¶nnen angeklickt werden.
               </template>
               <template v-else>
-                Der Tree wird nur als verlinkte Karte angezeigt – ohne
+                Der Tree wird nur als verlinkte Karte angezeigt â€“ ohne
                 Nodes im Main-Canvas.
               </template>
             </div>
@@ -3715,7 +3439,7 @@
             round
             dense
             icon="close"
-            aria-label="Dialog schließen"
+            aria-label="Dialog schlieÃŸen"
             @click="showSubtreePicker = false"
           />
         </q-card-section>
@@ -3730,8 +3454,8 @@
             map-options
             outlined
             dense
-            label="Skilltree auswählen"
-            placeholder="Tree suchen…"
+            label="Skilltree auswÃ¤hlen"
+            placeholder="Tree suchenâ€¦"
             :disable="subtreeOptions.length === 0"
           />
 
@@ -3746,7 +3470,7 @@
             v-else
             class="skill-subtree-picker__hint"
           >
-            Nur Trees ohne eigene Sub-Trees können in v1 hinzugefügt werden.
+            Nur Trees ohne eigene Sub-Trees kÃ¶nnen in v1 hinzugefÃ¼gt werden.
           </div>
         </q-card-section>
 
@@ -3763,7 +3487,7 @@
             unelevated
             color="primary"
             no-caps
-            label="Hinzufügen"
+            label="HinzufÃ¼gen"
             :disable="!subtreeToAdd"
             @click="confirmAddSubtree"
           />
@@ -3785,7 +3509,7 @@
             round
             dense
             icon="close"
-            aria-label="Dialog schließen"
+            aria-label="Dialog schlieÃŸen"
             @click="showExternalLinkDialog = false"
           />
         </q-card-section>
@@ -3805,7 +3529,7 @@
             dense
             outlined
             label="Link (URL)"
-            placeholder="https://…"
+            placeholder="https://â€¦"
             @keyup.enter="saveExternalLink"
           />
 
@@ -3830,7 +3554,7 @@
             unelevated
             color="primary"
             no-caps
-            :label="externalLinkNodeId ? 'Speichern' : 'Hinzufügen'"
+            :label="externalLinkNodeId ? 'Speichern' : 'HinzufÃ¼gen'"
             @click="saveExternalLink"
           />
         </q-card-actions>
@@ -3892,7 +3616,7 @@
             Fokus: {{ layoutFocusTargetLabel }}
           </div>
           <div v-else class="text-caption text-warning q-mt-sm">
-            Zuerst einen Skill im Canvas auswählen.
+            Zuerst einen Skill im Canvas auswÃ¤hlen.
           </div>
         </template>
       </div>
@@ -3912,19 +3636,19 @@
         </div>
 
         <div class="q-mb-md">
-          Wähle, welche persönlichen Daten in der JSON-Datei landen.
+          WÃ¤hle, welche persÃ¶nlichen Daten in der JSON-Datei landen.
           Die Beschreibung bleibt immer enthalten.
         </div>
 
         <q-checkbox
           v-model="exportOptions.personalNotes"
           dense
-          label="Persönliche Notizen"
+          label="PersÃ¶nliche Notizen"
           class="skill-export-option"
         />
 
         <div class="skill-export-option__hint">
-          Enthält subjektive Meinungen und Erfahrungen.
+          EnthÃ¤lt subjektive Meinungen und Erfahrungen.
         </div>
 
         <q-checkbox
@@ -3935,7 +3659,7 @@
         />
 
         <div class="skill-export-option__hint">
-          Persönlicher Fortschritt (0–{{ MASTERY_MAX }}).
+          PersÃ¶nlicher Fortschritt (0â€“{{ MASTERY_MAX }}).
         </div>
 
         <q-checkbox
@@ -3946,7 +3670,7 @@
         />
 
         <div class="skill-export-option__hint">
-          Ob ein Skill aktiv, verfügbar, gesperrt oder gemeistert ist.
+          Ob ein Skill aktiv, verfÃ¼gbar, gesperrt oder gemeistert ist.
         </div>
 
         <q-checkbox
@@ -3957,17 +3681,17 @@
         />
 
         <div class="skill-export-option__hint">
-          Persönliche Trainingsabsicht (Stufen 1–3).
+          PersÃ¶nliche Trainingsabsicht (Stufen 1â€“3).
         </div>
 
         <div class="text-caption q-mt-md" style="opacity: 0.65">
-          Für geteilte Trees: Beschreibung neutral und faktisch halten,
-          persönliche Einordnungen in die Notiz schreiben.
+          FÃ¼r geteilte Trees: Beschreibung neutral und faktisch halten,
+          persÃ¶nliche Einordnungen in die Notiz schreiben.
         </div>
       </div>
     </ConfirmDialog>
 
-    <!-- SKILL LÖSCHEN -->
+    <!-- SKILL LÃ–SCHEN -->
     <ConfirmDialog
       :visible="showDeleteSkillConfirm"
       :ok-label="t('global.label.delete')"
@@ -3977,18 +3701,18 @@
     >
       <div class="q-pa-md">
         <div class="text-subtitle1 text-weight-bold q-mb-sm">
-          Node löschen?
+          Node lÃ¶schen?
         </div>
 
         <div>
-          „{{ nodeToDelete?.data.title }}“ wird aus dem Skilltree entfernt.
-          Verbindungen zu diesem Node werden ebenfalls gelöscht.
-          Das lässt sich nicht rückgängig machen.
+          â€ž{{ nodeToDelete?.data.title }}â€œ wird aus dem Skilltree entfernt.
+          Verbindungen zu diesem Node werden ebenfalls gelÃ¶scht.
+          Das lÃ¤sst sich nicht rÃ¼ckgÃ¤ngig machen.
         </div>
       </div>
     </ConfirmDialog>
 
-    <!-- SKILLTREE LÖSCHEN / ZURÜCKSETZEN -->
+    <!-- SKILLTREE LÃ–SCHEN / ZURÃœCKSETZEN -->
     <ConfirmDialog
       :visible="showDeleteTreeConfirm"
       :ok-label="treeToDelete?.isCustom ? t('global.label.delete') : t('global.label.reset')"
@@ -3999,20 +3723,20 @@
       <div class="q-pa-md">
         <div class="text-subtitle1 text-weight-bold q-mb-sm">
           {{ treeToDelete?.isCustom
-            ? 'Skilltree löschen?'
-            : 'Skilltree zurücksetzen?' }}
+            ? 'Skilltree lÃ¶schen?'
+            : 'Skilltree zurÃ¼cksetzen?' }}
         </div>
 
         <div v-if="treeToDelete?.isCustom">
-          „{{ treeToDelete?.title }}“ wird mit allen Skills endgültig
-          gelöscht. Das lässt sich nicht rückgängig machen.
+          â€ž{{ treeToDelete?.title }}â€œ wird mit allen Skills endgÃ¼ltig
+          gelÃ¶scht. Das lÃ¤sst sich nicht rÃ¼ckgÃ¤ngig machen.
         </div>
 
         <div v-else>
-          „{{ treeToDelete?.title }}“ ist ein Standard-Skilltree und kann
+          â€ž{{ treeToDelete?.title }}â€œ ist ein Standard-Skilltree und kann
           nicht dauerhaft entfernt werden. Der gespeicherte Stand wird auf
-          den Seed zurückgesetzt und der Tree ausgeblendet. Über das Auge
-          im Skilltree-Menü lässt er sich wieder einblenden.
+          den Seed zurÃ¼ckgesetzt und der Tree ausgeblendet. Ãœber das Auge
+          im Skilltree-MenÃ¼ lÃ¤sst er sich wieder einblenden.
         </div>
 
         <div
@@ -4025,7 +3749,7 @@
               .map(id => allSkillTrees[id]?.title ?? id)
               .join(', ') }}
           </strong>
-          verwendet. Die Verknüpfungen werden dabei entfernt; die
+          verwendet. Die VerknÃ¼pfungen werden dabei entfernt; die
           Main-Trees bleiben erhalten.
         </div>
 
@@ -4034,7 +3758,17 @@
           class="q-mt-sm"
         >
           Die {{ treeToDelete.subtreeCount }} enthaltenen Sub-Trees bleiben
-          eigenständig erhalten.
+          eigenstÃ¤ndig erhalten.
+        </div>
+
+        <div
+          v-if="treeToDelete?.sourcesToDelete > 0"
+          class="q-mt-sm"
+        >
+          {{ treeToDelete.sourcesToDelete }}
+          {{ treeToDelete.sourcesToDelete === 1 ? 'Quelle wird' : 'Quellen werden' }}
+          mit entfernt (nur solche, die ausschlieÃŸlich aus diesen Skills
+          stammen).
         </div>
       </div>
     </ConfirmDialog>
@@ -4056,8 +3790,8 @@ import {computed, h, markRaw, nextTick, onMounted, onUnmounted, provide, ref, wa
 import {useI18n} from 'vue-i18n'
 import {useRoute, useRouter} from 'vue-router'
 import {VueFlow, MarkerType, useVueFlow} from '@vue-flow/core'
-// ControlButton wird für die eigenen ±-Buttons gebraucht: Sie übernehmen
-// Optik/Position des Pakets, zoomen aber in ×2-Schritten statt ×1,2.
+// ControlButton wird fÃ¼r die eigenen Â±-Buttons gebraucht: Sie Ã¼bernehmen
+// Optik/Position des Pakets, zoomen aber in Ã—2-Schritten statt Ã—1,2.
 import {ControlButton, Controls} from '@vue-flow/controls'
 import dagre from '@dagrejs/dagre'
 
@@ -4073,13 +3807,14 @@ import SkillSubtreeFrame from '@/components/skilltree/SkillSubtreeFrame.vue'
 import SkillEdge from '@/components/skilltree/SkillEdge.vue'
 import SkillTreeManager from '@/components/skilltree/SkillTreeManager.vue'
 import SkillContentSettings from '@/components/skilltree/SkillContentSettings.vue'
+import SkillProgressDialog from '@/components/skilltree/SkillProgressDialog.vue'
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 import ShareDialog from '@/components/share/ShareDialog.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import VideoThumbnail from '@/components/VideoThumbnail.vue'
 import {VueDraggable} from 'vue-draggable-plus'
 
-// Gemeinsame Styles für Haupt- und Fokus-Ansicht. Sie liegen außerhalb
+// Gemeinsame Styles fÃ¼r Haupt- und Fokus-Ansicht. Sie liegen auÃŸerhalb
 // dieser Komponente, weil die Fokus-Ansicht sie ohne SkillTree-Instanz
 // laden muss.
 import '@/css/skilltree-flow.css'
@@ -4094,6 +3829,13 @@ import {
   layoutStrategyNeedsFocus,
   normalizeLayoutStrategy
 } from '@/data/skilltree/layoutStrategies'
+import {
+  adoptImportedSkillSources,
+  countTreeSourceDeletions,
+  releaseSkillSources,
+  syncSkillSources
+} from '@/services/skilltree/skillSources'
+import {useStoreSources} from '@/stores/sources/storeSources'
 
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
@@ -4108,11 +3850,7 @@ import {
   createUniqueSkillTreeTitle as buildUniqueSkillTreeTitle
 } from '@/services/skilltree/skillTreeIdentity';
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
-import {
-  DEFAULT_POINTS_PER_MINUTE,
-  DEFAULT_POINTS_PER_REP,
-  normalizeTrackingPoints
-} from '@/utils/skilltree/trackingRewards'
+import {videoMinutes} from '@/utils/skilltree/trackingRewards'
 import {extractYouTubeId} from '@/utils/youtube'
 import {getVideoKey} from '@/utils/videoIdentity'
 import {readImageFileAsDataUrl} from '@/utils/imageUtils'
@@ -4166,6 +3904,7 @@ const layoutHeaderStore = useLayoutHeaderStore()
 const videoLibraryStore = useStoreVideoLibrary()
 const workoutBuilderStore = useStoreWorkoutBuilder()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
+const sourcesStore = useStoreSources()
 
 // Einheitliches Belohnungs-Feedback (Zahlen unten, Stufen am Button).
 const {announce, pointFromEvent} = useSkillTrackingFeedback()
@@ -4179,7 +3918,7 @@ const activeSkillTreeId = computed({
 })
 
 // Seeds und Design-Presets liegen zentral in @/data/skilltree/catalog.
-// Auswahl-Optionen für das Design-Select in den Einstellungen.
+// Auswahl-Optionen fÃ¼r das Design-Select in den Einstellungen.
 const designOptions = computed(() =>
   Object.values(skillTreeDesigns).map(design => ({
     label: design.name,
@@ -4219,17 +3958,17 @@ const connectionStyleOptions = [
   {
     value: 'default',
     label: 'Default',
-    caption: 'Geschwungene Bézier-Kurven wie bisher.'
+    caption: 'Geschwungene BÃ©zier-Kurven wie bisher.'
   },
   {
     value: 'game',
     label: 'Game-Lookalike',
-    caption: 'Rechtwinklig mit harten 90°-Ecken wie im Spiel.'
+    caption: 'Rechtwinklig mit harten 90Â°-Ecken wie im Spiel.'
   },
   {
     value: 'futuristic',
     label: 'Futuristic',
-    caption: '45°-Schrägen – jede Ecke besteht aus zwei Gelenken.'
+    caption: '45Â°-SchrÃ¤gen â€“ jede Ecke besteht aus zwei Gelenken.'
   },
   {
     value: 'direct',
@@ -4257,7 +3996,7 @@ const connectionPresets = [
   {
     id: 'game',
     label: 'Game-Look',
-    caption: '90°-Ecken mit Pfeilspitzen',
+    caption: '90Â°-Ecken mit Pfeilspitzen',
     icon: 'mdi-vector-polyline',
     connectionStyle: 'game',
     connectionArrows: true
@@ -4265,7 +4004,7 @@ const connectionPresets = [
   {
     id: 'futuristic',
     label: 'Futuristisch',
-    caption: '45°-Schrägen mit Pfeilspitzen',
+    caption: '45Â°-SchrÃ¤gen mit Pfeilspitzen',
     icon: 'mdi-vector-polyline-edit',
     connectionStyle: 'futuristic',
     connectionArrows: true
@@ -4304,7 +4043,7 @@ const hiddenSkillTreeIds = computed(
 )
 
 // Alle Trees in der vom Nutzer festgelegten Reihenfolge. Unbekannte IDs
-// (neue Seeds, frisch importierte Trees) hängen hinten an.
+// (neue Seeds, frisch importierte Trees) hÃ¤ngen hinten an.
 const allSkillTrees = computed(() => buildSkillTreeCatalog({
   customSkillTrees: customSkillTrees.value,
   skillTreeTitles: skillTreeSettingsStore.skillTreeTitles ?? {},
@@ -4319,7 +4058,7 @@ const visibleSkillTrees = computed(() =>
   )
 )
 
-// Optionen für das QSelect in der Toolbar (Wert = Tree-ID).
+// Optionen fÃ¼r das QSelect in der Toolbar (Wert = Tree-ID).
 const skillTreeOptions = computed(() =>
   Object.entries(visibleSkillTrees.value).map(([id, tree]) => ({
     label: tree.title,
@@ -4356,12 +4095,12 @@ const nodeToDelete = ref(null)
 
 // SKILLTREE-VERWALTUNG
 const showTreeMenu = ref(false)
-// Breite des Bibliotheks-Menüs: halb (Standard) oder doppelt.
+// Breite des Bibliotheks-MenÃ¼s: halb (Standard) oder doppelt.
 const isTreeMenuWide = ref(false)
-// Toolbar links oben ein-/ausklappen; nur der dünne Chevron bleibt stehen.
+// Toolbar links oben ein-/ausklappen; nur der dÃ¼nne Chevron bleibt stehen.
 const isToolbarCollapsed = ref(false)
 
-// Trainings-Playlist (Staging für den Workout Builder).
+// Trainings-Playlist (Staging fÃ¼r den Workout Builder).
 const showPlaylistMenu = ref(false)
 const showPlaylistDialog = ref(false)
 
@@ -4378,7 +4117,7 @@ const workoutSkillPlaylistCount = computed(
   () => workoutSkillPlaylist.value.length
 )
 
-// DEMO: globale Skill-Liste im Bibliotheks-Menü.
+// DEMO: globale Skill-Liste im Bibliotheks-MenÃ¼.
 const isGlobalSkillsOpen = ref(false)
 const isSkillTreesOpen = ref(false)
 const globalSkillQuery = ref('')
@@ -4391,13 +4130,13 @@ const treeToDelete = ref(null)
 const showDeleteTreeConfirm = ref(false)
 const skillTreeFileInput = ref(null)
 
-// MULTI-SKILLTREE (Schritt 2): Sub-Trees verwalten und einzeln öffnen.
+// MULTI-SKILLTREE (Schritt 2): Sub-Trees verwalten und einzeln Ã¶ffnen.
 const showSubtreePicker = ref(false)
 const subtreeToAdd = ref(null)
 const subtreeInsertMode = ref('reference')
 const subtreeReturnTreeId = ref(null)
 
-// External-Link-Node: Anlegen/Bearbeiten über einen kleinen Dialog.
+// External-Link-Node: Anlegen/Bearbeiten Ã¼ber einen kleinen Dialog.
 const showExternalLinkDialog = ref(false)
 const externalLinkNodeId = ref(null)
 const externalLinkForm = ref({title: '', url: ''})
@@ -4405,23 +4144,23 @@ const externalLinkError = ref('')
 const draggingSubtreeCardId = ref(null)
 const showAddMenu = ref(false)
 
-// Während des Auto-Layouts werden Karten/Subtree-Frames animiert. Die
-// Ziel-Offsets liegen hier (treeId → frameOrigin), bis sie am Ende in den
+// WÃ¤hrend des Auto-Layouts werden Karten/Subtree-Frames animiert. Die
+// Ziel-Offsets liegen hier (treeId â†’ frameOrigin), bis sie am Ende in den
 // Store geschrieben werden.
 const layoutSubtreeOrigins = ref({})
 
-// Zwischenablage für einzelne Skills. Bewusst NICHT in der Storage-Registry:
-// flüchtiger UI-Zustand, kein Nutzerdokument (kein Backup, kein Sync).
+// Zwischenablage fÃ¼r einzelne Skills. Bewusst NICHT in der Storage-Registry:
+// flÃ¼chtiger UI-Zustand, kein Nutzerdokument (kein Backup, kein Sync).
 const SKILL_CLIPBOARD_KEY = 'hgc-skilltree-clipboard'
 const hasSkillClipboard = ref(false)
 const skillClipboardLabel = ref('')
 
 // Ansicht vs. Bearbeiten: In der Ansicht ist der Graph nur lesbar
-// (kein Verschieben, Anlegen, Verbinden oder Löschen). Details, Mastery
+// (kein Verschieben, Anlegen, Verbinden oder LÃ¶schen). Details, Mastery
 // und Videos bleiben nutzbar.
 const isEditMode = ref(false)
 
-// ── Multi-Skilltree (Schritt 2) ───────────────────────────────────────────
+// â”€â”€ Multi-Skilltree (Schritt 2) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const treeUsageMap = computed(() => {
   const map = {}
@@ -4577,7 +4316,7 @@ const subtreeReturnTitle = computed(
 )
 
 // Auswahlmodus (nur im Edit-Modus): Links-Drag zieht eine Auswahlbox.
-// Pannen läuft dann über Leertaste + Ziehen. Ohne den Modus bleibt
+// Pannen lÃ¤uft dann Ã¼ber Leertaste + Ziehen. Ohne den Modus bleibt
 // Links-Drag Pan; Strg+Drag zieht eine Auswahlbox (Shift nicht mehr).
 const isSelectionMode = computed({
   get: () => skillTreeSettingsStore.skillSelectionMode === true,
@@ -4587,7 +4326,7 @@ const isSelectionMode = computed({
 })
 
 // Subtree-Drag: beim Ziehen eines Skills wandern alle folgenden,
-// stärker verbundenen Skills mit (related nur, wenn es nichts Stärkeres gibt).
+// stÃ¤rker verbundenen Skills mit (related nur, wenn es nichts StÃ¤rkeres gibt).
 const isSubtreeDragMode = ref(false)
 let subtreePointerRootId = null
 
@@ -4602,7 +4341,7 @@ const selectionKeyCode = computed(() => {
     : 'Control'
 })
 
-// Vollbild im mobilen Toolbar-Menü (gleiche Funktion wie im Header-Menü).
+// Vollbild im mobilen Toolbar-MenÃ¼ (gleiche Funktion wie im Header-MenÃ¼).
 const isFullscreen = computed(() => AppFullscreen.isActive)
 
 function toggleFullscreen() {
@@ -4611,13 +4350,13 @@ function toggleFullscreen() {
   })
 }
 
-// Leertaste schaltet im Auswahlmodus temporär auf Pannen um. Nötig, weil
+// Leertaste schaltet im Auswahlmodus temporÃ¤r auf Pannen um. NÃ¶tig, weil
 // Vue Flow bei aktivierter Auswahl (`panOnDrag=false`) kein Links-Pan mehr
-// erlaubt; während Space wird deshalb auf `panOnDrag=true` umgeschaltet.
+// erlaubt; wÃ¤hrend Space wird deshalb auf `panOnDrag=true` umgeschaltet.
 const isSpacePanning = ref(false)
 
 // Die Nodes lesen den Modus per inject, damit der Toolbar-Umschalter
-// sofort alle Node-Menüs ein-/ausblendet.
+// sofort alle Node-MenÃ¼s ein-/ausblendet.
 provide('skillTreeEditMode', isEditMode)
 
 // DETAIL PANEL
@@ -4640,71 +4379,39 @@ const trackVideoUsageOptions = [
   {label: 'Wissen', value: 'knowledge'}
 ]
 
+// Profil-Schalter (Tracking-Punkte): Videos Ã¶ffnen das volle
+// Fortschritts-MenÃ¼ mit vorbelegter Dauer. Aus = einfacher Video-Track.
+const trackCharacterPoints = computed(
+  () => skillTreeSettingsStore.trackCharacterPoints !== false
+)
+
 // BILD IM DETAIL-PANEL
 const detailImageError = ref(false)
 const skillImageInput = ref(null)
 const isUploadingSkillImage = ref(false)
 
-// SKILL-TRACKING (Reps/Minuten in die Workout-Statistik)
-const showTrackSkill = ref(false)
-
-// Modus im Log-Menü: Reps geben Mastery, Minuten je nach Achse XP
-// (Wissen) oder Mastery (Workout).
-const trackSkillMode = ref('reps')
-const trackSkillModeOptions = [
-  {label: 'Reps', value: 'reps'},
-  {label: 'Wissen', value: 'knowledge'},
-  {label: 'Workout', value: 'workout'}
-]
-
-// Zentrale Raten aus den Settings: Vorschau im Log-Menü muss dieselben
-// Werte zeigen, die später gebucht werden.
-const trackingRates = computed(() => ({
-  pointsPerMinute: normalizeTrackingPoints(
-    skillTreeSettingsStore.trackingPointsPerMinute,
-    DEFAULT_POINTS_PER_MINUTE
-  ),
-  pointsPerRep: normalizeTrackingPoints(
-    skillTreeSettingsStore.trackingPointsPerRep,
-    DEFAULT_POINTS_PER_REP
-  )
-}))
-
-// Chips sind reine Schnelleingabe: sie setzen nur den Feldwert.
-const TRACK_REP_CHIPS = [5, 10, 15, 20]
-const TRACK_MINUTE_CHIPS = [5, 10, 15, 30]
-
-const trackSkillForm = ref({
-  title: '',
-  reps: '',
-  minutes: 5,
-  weight: '',
-  secondsPerRep: 5,
-  category: ''
-})
-
 // SKILL TREE DATA
 const nodes = ref([])
 const edges = ref([])
 
-// Kanten-Overrides (gelöscht / Typ geändert), damit Seed-Migrationen
-// Nutzeränderungen nicht zurücksetzen.
+// Kanten-Overrides (gelÃ¶scht / Typ geÃ¤ndert), damit Seed-Migrationen
+// NutzerÃ¤nderungen nicht zurÃ¼cksetzen.
 const edgeOverrides = ref({})
 
 // Eingeklappte Nodes (nur UI-Zustand, pro Tree im Store gespeichert).
 // Ein eingeklappter Node blendet seinen gesamten Zweig unter sich aus.
 const collapsedNodeIds = ref([])
 
-// Branch-Isolation: Alles außer diesem Node + Nachfahren wird ausgeblendet.
+// Branch-Isolation: Alles auÃŸer diesem Node + Nachfahren wird ausgeblendet.
 // Bewusst session-lokal; das Einklappen bleibt wie bisher pro Tree gespeichert.
 const isolatedNodeId = ref(null)
 
-// Tree, zu dem `nodes`/`edges` aktuell gehören. Speichern richtet sich
-// bewusst nach DIESEM Wert, nicht nach der Auswahl im Dropdown – so kann
+// Tree, zu dem `nodes`/`edges` aktuell gehÃ¶ren. Speichern richtet sich
+// bewusst nach DIESEM Wert, nicht nach der Auswahl im Dropdown â€“ so kann
 // ein Wechsel niemals den einen Tree unter dem anderen Key ablegen.
 const loadedTreeId = ref(null)
 
-// Heutiger Statistik-Eintrag des ausgewählten Skills. Es gibt bewusst
+// Heutiger Statistik-Eintrag des ausgewÃ¤hlten Skills. Es gibt bewusst
 // genau einen pro Skill und Tag; weitere Logs addieren die Reps.
 const todaySkillEntry = computed(() => {
   if (!selectedNode.value || selectedNode.value.type === 'header') {
@@ -4742,15 +4449,15 @@ const todaySkillWorkoutMinutes = computed(
 const highlightModeOptions = [
   {label: 'Aus', value: 'off'},
   {label: 'Fokus-Stufen', value: 'focus'},
-  {label: 'Fokus × Nutzung', value: 'focusUsage'},
+  {label: 'Fokus Ã— Nutzung', value: 'focusUsage'},
   {label: 'Nutzung (gewichtet)', value: 'usage'},
   {label: 'Zuletzt genutzt', value: 'recency'},
-  {label: 'Vernachlässigt', value: 'neglect'},
+  {label: 'VernachlÃ¤ssigt', value: 'neglect'},
   {label: 'Meisterschaft', value: 'mastery'},
   {label: 'Status', value: 'state'}
 ]
 
-// Filter-Button markieren, sobald ein Hervorhebungs-System läuft.
+// Filter-Button markieren, sobald ein Hervorhebungs-System lÃ¤uft.
 const isHighlightActive = computed(
   () => skillTreeSettingsStore.skillHighlightMode !== 'off'
 )
@@ -4768,8 +4475,8 @@ const highlightRangeOptions = [
 ]
 
 // Fokus-Stufen: manuelle Trainingsabsicht.
-// Gespeichert bleiben die Werte 1–3 (3 = stärkster Fokus); die Anzeige
-// läuft absteigend über die gemeinsame Registry.
+// Gespeichert bleiben die Werte 1â€“3 (3 = stÃ¤rkster Fokus); die Anzeige
+// lÃ¤uft absteigend Ã¼ber die gemeinsame Registry.
 import {
   FOCUS_TIER_OPTIONS as focusTierOptions,
   focusTierRank
@@ -4800,19 +4507,19 @@ function setFocusTier(node, tier) {
 const highlightHint = computed(() => {
   switch (skillTreeSettingsStore.skillHighlightMode) {
     case 'focus':
-      return 'Stufe 3 leuchtet am stärksten, Stufe 2 mittel, Stufe 1 dezent; ohne Fokus bleibt der Node gedimmt.'
+      return 'Stufe 3 leuchtet am stÃ¤rksten, Stufe 2 mittel, Stufe 1 dezent; ohne Fokus bleibt der Node gedimmt.'
     case 'focusUsage':
-      return 'Fokus-Stufe setzt die Grundhelligkeit, die tatsächliche Nutzung moduliert sie.'
+      return 'Fokus-Stufe setzt die Grundhelligkeit, die tatsÃ¤chliche Nutzung moduliert sie.'
     case 'usage':
-      return 'Heller = häufiger genutzt. Ältere Einheiten zählen weniger (Abklingen).'
+      return 'Heller = hÃ¤ufiger genutzt. Ã„ltere Einheiten zÃ¤hlen weniger (Abklingen).'
     case 'recency':
-      return 'Heller = zuletzt genutzt; ältere Nutzung blendet über den Zeitraum ab.'
+      return 'Heller = zuletzt genutzt; Ã¤ltere Nutzung blendet Ã¼ber den Zeitraum ab.'
     case 'neglect':
-      return 'Heller = länger nicht genutzt – gut zum Auffinden von Lücken.'
+      return 'Heller = lÃ¤nger nicht genutzt â€“ gut zum Auffinden von LÃ¼cken.'
     case 'mastery':
-      return `Heller = höhere Meisterschaft (0–${MASTERY_MAX}).`
+      return `Heller = hÃ¶here Meisterschaft (0â€“${MASTERY_MAX}).`
     case 'state':
-      return 'Intensität nach Status: gemeistert > aktiv > verfügbar > gesperrt.'
+      return 'IntensitÃ¤t nach Status: gemeistert > aktiv > verfÃ¼gbar > gesperrt.'
     default:
       return 'Keine Hervorhebung aktiv.'
   }
@@ -4825,9 +4532,9 @@ const highlightUsesRange = computed(() =>
 )
 
 /**
- * Nutzungs-Rohdaten für alle Trees (Key `treeId:nodeId`). Wird sowohl
- * für den aktiven Tree als auch für eingebettete Sub-Tree-Nodes genutzt.
- * Score = Reps mit exponentiellem Abklingen; Halbwertszeit ≈ Zeitraum/4.
+ * Nutzungs-Rohdaten fÃ¼r alle Trees (Key `treeId:nodeId`). Wird sowohl
+ * fÃ¼r den aktiven Tree als auch fÃ¼r eingebettete Sub-Tree-Nodes genutzt.
+ * Score = Reps mit exponentiellem Abklingen; Halbwertszeit â‰ˆ Zeitraum/4.
  */
 const skillHighlightUsage = computed(() => {
   const mode = skillTreeSettingsStore.skillHighlightMode
@@ -4890,7 +4597,7 @@ const skillHighlightUsage = computed(() => {
   return {map, treeMax}
 })
 
-/** Heat 0..1 eines Nodes; `null` = keine Hervorhebung für diesen Node. */
+/** Heat 0..1 eines Nodes; `null` = keine Hervorhebung fÃ¼r diesen Node. */
 function highlightValueFor(treeId, nodeId, data) {
   const mode = skillTreeSettingsStore.skillHighlightMode
 
@@ -4984,14 +4691,14 @@ function heatStyleVars(heat) {
   }
 }
 
-// Strategien für den Layout-Dialog: eine gemeinsame Registry.
+// Strategien fÃ¼r den Layout-Dialog: eine gemeinsame Registry.
 const layoutStrategyOptions = LAYOUT_STRATEGIES
 
 const pendingLayoutNeedsFocus = computed(
   () => layoutStrategyNeedsFocus(pendingLayoutStrategy.value)
 )
 
-// Fokus-Strategie braucht einen ausgewählten Skill als Anker.
+// Fokus-Strategie braucht einen ausgewÃ¤hlten Skill als Anker.
 const layoutFocusTargetLabel = computed(() => {
   const node = selectedNode.value
 
@@ -5004,70 +4711,35 @@ const layoutFocusTargetLabel = computed(() => {
 
 
 
-const trackSkillReps = computed(
-  () => Number(trackSkillForm.value.reps)
-)
+// Wiederverwendbares Log-MenÃ¼ (Skill-Detail + Skill-Inhalte).
+const skillProgressDialog = ref(null)
 
-const trackSkillMinutes = computed(
-  () => Math.floor(Number(trackSkillForm.value.minutes) || 0)
-)
-
-const trackSkillWeight = computed(() => {
-  const raw = String(trackSkillForm.value.weight ?? '').trim()
-
-  return raw === '' ? null : Number(raw)
-})
-
-const trackSkillTotalSeconds = computed(
-  () =>
-    (trackSkillReps.value || 0) *
-    (Number(trackSkillForm.value.secondsPerRep) || 0)
-)
-
-const trackSkillValid = computed(() => {
-  const categoryValid = Boolean(trackSkillForm.value.category)
-
-  if (trackSkillMode.value !== 'reps') {
-    const minutes = trackSkillMinutes.value
-
-    return minutes >= 1 && minutes <= 600 && categoryValid
+const trackSkillRef = computed(() => {
+  if (
+    !selectedNode.value ||
+    selectedNode.value.type === 'header' ||
+    selectedNodeIsEmbedded.value
+  ) {
+    return null
   }
 
-  const reps = trackSkillReps.value
-  const secondsPerRep = Number(trackSkillForm.value.secondsPerRep)
-  const weight = trackSkillWeight.value
-  const weightValid =
-    weight === null ||
-    (Number.isFinite(weight) && weight >= 0 && weight <= 2000)
-
-  return (
-    Number.isInteger(reps) && reps >= 1 && reps <= 999 &&
-    Number.isInteger(secondsPerRep) &&
-    secondsPerRep >= 1 && secondsPerRep <= 60 &&
-    weightValid &&
-    categoryValid
-  )
+  return {
+    treeId: loadedTreeId.value,
+    nodeId: selectedNode.value.id
+  }
 })
 
-// Chips und ±-Buttons schreiben nur in das Feld, sie buchen nichts.
-function setTrackSkillReps(value) {
-  trackSkillForm.value.reps = Math.max(1, Math.min(999, Math.round(Number(value) || 1)))
-}
+/**
+ * Ergebnis aus dem Log-MenÃ¼: lokale Node-Kopie + Belohnungs-Feedback.
+ */
+function handleTrackProgressLogged({result, skillRef} = {}) {
+  if (!result) {
+    return
+  }
 
-function stepTrackSkillReps(delta) {
-  const current = Number(trackSkillForm.value.reps) || 0
-
-  setTrackSkillReps(current + delta)
-}
-
-function setTrackSkillMinutes(value) {
-  trackSkillForm.value.minutes = Math.max(1, Math.min(600, Math.round(Number(value) || 1)))
-}
-
-function stepTrackSkillMinutes(delta) {
-  const current = Number(trackSkillForm.value.minutes) || 0
-
-  setTrackSkillMinutes(current + delta)
+  // Belohnungen/Stufen meldet der Dialog selbst; hier nur die lokale
+  // Node-Kopie und das offene Panel nachziehen.
+  applyTrackedSkillValues(skillRef, result.skill)
 }
 
 // VUE FLOW
@@ -5077,14 +4749,14 @@ const {getViewport, setViewport, setCenter, zoomTo, onNodesInitialized, updateNo
 // Overlay-Buttons (3-Punkte, Node-Zoom, Auf-/Zuklappen, Kanten-Bubble)
 // wachsen gemeinsam mit dem Canvas-Zoom: Bei 100 % sind sie 20 px (das
 // sind ~12,5 % der Nodebreite) und werden beim Reinzoomen proportional
-// größer. Beide Grenzen hängen am Viewport – die Buttons sind also immer
+// grÃ¶ÃŸer. Beide Grenzen hÃ¤ngen am Viewport â€“ die Buttons sind also immer
 // ein bestimmter Anteil der Bildschirmbreite und verschwinden nie:
-// - Untergrenze 1,15 % der Viewportbreite (1440 px ≈ 16,6 px),
-// - Obergrenze 5 % der Viewportbreite (1440 px ≈ 72 px).
-// Dazwischen gilt die node-relative Größe (20 px × Zoom). Beim
-// Rauszoomen hört der Button dadurch früh auf zu schrumpfen und wächst
-// relativ zum Node wieder (1440 px: ab ~0,83×).
-// Die Skalierung passiert im Canvas – dort multipliziert der Zoom den
+// - Untergrenze 1,15 % der Viewportbreite (1440 px â‰ˆ 16,6 px),
+// - Obergrenze 5 % der Viewportbreite (1440 px â‰ˆ 72 px).
+// Dazwischen gilt die node-relative GrÃ¶ÃŸe (20 px Ã— Zoom). Beim
+// Rauszoomen hÃ¶rt der Button dadurch frÃ¼h auf zu schrumpfen und wÃ¤chst
+// relativ zum Node wieder (1440 px: ab ~0,83Ã—).
+// Die Skalierung passiert im Canvas â€“ dort multipliziert der Zoom den
 // Faktor, deshalb rechnet der Faktor gegen (`size / (base * zoom)`).
 const MENU_BUTTON_BASE_SIZE = 20
 const MENU_BUTTON_ICON_SIZE = 12
@@ -5093,7 +4765,7 @@ const OVERLAY_MAX_VIEWPORT_PERCENT = 5
 
 const viewportZoom = ref(1)
 
-// Viewportbreite für die relative Größe. Wird beim Resize aktualisiert.
+// Viewportbreite fÃ¼r die relative GrÃ¶ÃŸe. Wird beim Resize aktualisiert.
 const viewportWidth = ref(
   typeof window === 'undefined' ? 1440 : window.innerWidth
 )
@@ -5111,7 +4783,7 @@ function overlayMaxSize() {
 }
 
 /**
- * Zielgröße in Bildschirm-Pixeln.
+ * ZielgrÃ¶ÃŸe in Bildschirm-Pixeln.
  *
  * @param {number} zoom Canvas-Zoom
  * @returns {number} px
@@ -5128,10 +4800,10 @@ function overlaySizeForZoom(zoom) {
 }
 
 /**
- * Gegenrechnung für Elemente, die im Canvas liegen und mitgezoomt werden.
+ * Gegenrechnung fÃ¼r Elemente, die im Canvas liegen und mitgezoomt werden.
  *
  * @param {number} zoom Canvas-Zoom
- * @returns {number} Faktor für `calc(20px * var(--skilltree-menu-scale))`
+ * @returns {number} Faktor fÃ¼r `calc(20px * var(--skilltree-menu-scale))`
  */
 function menuScaleForZoom(zoom) {
   if (!Number.isFinite(zoom) || zoom <= 0) {
@@ -5145,7 +4817,7 @@ const menuScale = computed(() => menuScaleForZoom(viewportZoom.value))
 
 const menuScaleStyle = computed(() => ({
   '--skilltree-menu-scale': menuScale.value.toFixed(3),
-  // Bildschirmgröße für Elemente außerhalb des Canvas (Kanten-Bubble).
+  // BildschirmgrÃ¶ÃŸe fÃ¼r Elemente auÃŸerhalb des Canvas (Kanten-Bubble).
   '--skilltree-overlay-size': `${overlaySizeForZoom(viewportZoom.value)}px`
 }))
 
@@ -5157,14 +4829,14 @@ function handleViewportChange(viewport) {
 
 const isVueFlowPanning = ref(false)
 
-// Zoom (Wheel/Trackpad-Pinch) läuft nicht immer über zuverlässige
+// Zoom (Wheel/Trackpad-Pinch) lÃ¤uft nicht immer Ã¼ber zuverlÃ¤ssige
 // move-start/move-end-Events. Deshalb ein kurzer Debounce: solange
 // Wheel-Events eintreffen, gilt die Ansicht als "in Bewegung".
 const isVueFlowZooming = ref(false)
 let zoomInteractionTimer = null
 
-// Ein während einer Drag-/Zoom-Geste eingetroffener Sync-Stand wird
-// nach dem Loslassen übernommen (siehe adoptExternalTreeState).
+// Ein wÃ¤hrend einer Drag-/Zoom-Geste eingetroffener Sync-Stand wird
+// nach dem Loslassen Ã¼bernommen (siehe adoptExternalTreeState).
 let pendingExternalTreeReload = false
 
 const isVueFlowInteracting = computed(
@@ -5176,8 +4848,8 @@ const isVueFlowInteracting = computed(
 // Die Skilltree-Seite ist nicht scrollbar, deshalb gibt es kein
 // window-scroll. Stattdessen melden wir die Pan-Richtung der Canvas als
 // "virtuelles Scrollen" an den Header-Store:
-//   Inhalt wandert nach oben  → wie "runter scrollen"  → Header aus
-//   Inhalt wandert nach unten → wie "hoch scrollen"    → Header ein
+//   Inhalt wandert nach oben  â†’ wie "runter scrollen"  â†’ Header aus
+//   Inhalt wandert nach unten â†’ wie "hoch scrollen"    â†’ Header ein
 //
 // Erst nach einer Mindeststrecke wird reagiert, damit Zoom-Zittern und
 // Mini-Bewegungen nicht flackern.
@@ -5194,16 +4866,16 @@ let virtualScrollDirection = 0
 // Unsere Node-Position ist der MITTELPUNKT des Nodes.
 // Vue Flow erwartet jedoch die obere linke Ecke.
 //
-// Deshalb rechnen wir beim Rendern Mittelpunkt → Ecke (flowNodes)
-// und beim Draggen Ecke → Mittelpunkt zurück (handleNodesChange).
+// Deshalb rechnen wir beim Rendern Mittelpunkt â†’ Ecke (flowNodes)
+// und beim Draggen Ecke â†’ Mittelpunkt zurÃ¼ck (handleNodesChange).
 //
-// nodeDimensions hält die tatsächlich von Vue Flow gemessenen
-// Node-Größen. Vor der ersten Messung nutzen wir DEFAULT_NODE_SIZE.
+// nodeDimensions hÃ¤lt die tatsÃ¤chlich von Vue Flow gemessenen
+// Node-GrÃ¶ÃŸen. Vor der ersten Messung nutzen wir DEFAULT_NODE_SIZE.
 const nodeDimensions = ref({})
 
-// Einheitliche Node-Größe für ALLE Trees: Breite/Höhe sind fest und
-// unabhängig vom Titel. Lange Titel werden umgebrochen (max. 2 Zeilen),
-// statt den Node zu verbreitern. Das gilt auch für eingebettete Sub-Trees.
+// Einheitliche Node-GrÃ¶ÃŸe fÃ¼r ALLE Trees: Breite/HÃ¶he sind fest und
+// unabhÃ¤ngig vom Titel. Lange Titel werden umgebrochen (max. 2 Zeilen),
+// statt den Node zu verbreitern. Das gilt auch fÃ¼r eingebettete Sub-Trees.
 const DEFAULT_NODE_SIZE = {
   width: 200,
   height: 150
@@ -5213,8 +4885,8 @@ const DEFAULT_NODE_SIZE = {
 // automatisch gemeistert. Wert kommt zentral aus `skillProgress`.
 
 // Edit-Modus: Der Mastery-Slider rastet in 50er-Schritten ein (0,5 %), damit
-// keine krummen Zwischenwerte entstehen. Die ±1-Steuerung im View-Modus
-// bleibt davon unberührt.
+// keine krummen Zwischenwerte entstehen. Die Â±1-Steuerung im View-Modus
+// bleibt davon unberÃ¼hrt.
 const MASTERY_SLIDER_STEP = 50
 
 // Anzeige-Modus der Mastery: klassischer 0-10000-Balken oder XP-Stufen.
@@ -5236,7 +4908,7 @@ const levelNamingOptions = computed(() => [
 ])
 
 const levelNamingPreview = computed(() =>
-  getLevelLabels(skillTreeSettingsStore.levelNamingStyle).join(' → ')
+  getLevelLabels(skillTreeSettingsStore.levelNamingStyle).join(' â†’ ')
 )
 
 function resolveMasteryDisplay(data) {
@@ -5345,9 +5017,9 @@ function setMasteryDisplay(value) {
   })
 }
 
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // XP-ACHSE (Wissen)
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const XP_SLIDER_STEP = 5
 
@@ -5494,9 +5166,9 @@ function setXpDisplay(value) {
   })
 }
 
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // CHARAKTERPUNKTE (Zuordnung)
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const characterPointStatOptions = computed(() =>
   CHARACTER_POINT_STATS.map(stat => ({
@@ -5548,17 +5220,17 @@ const selectedSkillPointHint = computed(() => {
   const statId = selectedEffectivePointStat.value
 
   if (!statId) {
-    return 'Kein Charakterwert gesetzt – dieser Skill zählt nicht zu den Charakterpunkten.'
+    return 'Kein Charakterwert gesetzt â€“ dieser Skill zÃ¤hlt nicht zu den Charakterpunkten.'
   }
 
   const label = resolveCharacterPointStat(statId)?.label ?? statId
 
   if (selectedMasteryDisplay.value !== 'levels') {
-    return `${label}: zählt nur im Stufen-Modus.`
+    return `${label}: zÃ¤hlt nur im Stufen-Modus.`
   }
 
   if (!['active', 'mastered'].includes(selectedNode.value?.data?.state)) {
-    return `${label}: zählt ab Aktivierung.`
+    return `${label}: zÃ¤hlt ab Aktivierung.`
   }
 
   const level = masteryLevelFromValue(
@@ -5602,7 +5274,7 @@ const mobileSheetSnapPoints = [25, 55, 90]
 
 // NODE / EDGE TYPES
 // Fallback: Ein veralteter/unbekannter design-Wert im Store darf das
-// Node-Rendering nicht crashen (design.orbStyle → undefined).
+// Node-Rendering nicht crashen (design.orbStyle â†’ undefined).
 function resolveDesign() {
   return (
     skillTreeDesigns[skillTreeSettingsStore.design] ||
@@ -5752,7 +5424,7 @@ function SkillSubtreeCardWithActions(props) {
   return h(SkillSubtreeCard, {
     ...props,
     onOpen: treeId => {
-      // Nach einem Drag darf der abschließende Klick die Karte nicht öffnen.
+      // Nach einem Drag darf der abschlieÃŸende Klick die Karte nicht Ã¶ffnen.
       if (draggingSubtreeCardId.value) {
         return
       }
@@ -5815,13 +5487,13 @@ function openRarityMenu() {
   rarityMenuRef.value?.show()
 }
 
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // GLOBALE SKILL-LISTE (DEMO)
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /**
  * Skill-Daten eines Trees:
- * - aktiver Tree: In-Memory-Nodes (auch ungespeicherte Änderungen)
+ * - aktiver Tree: In-Memory-Nodes (auch ungespeicherte Ã„nderungen)
  * - sonst: gespeicherter Stand, sonst Seed-Definition
  */
 function getTreeSkillData(treeId, tree) {
@@ -5862,7 +5534,7 @@ const globalSkills = computed(() => {
         entry = {
           key,
           title,
-          icon: skill.icon || '•',
+          icon: skill.icon || 'â€¢',
           rarity: skill.rarity ?? 'common',
           treeIds: [],
           treeTitles: [],
@@ -5933,9 +5605,9 @@ function applyGlobalSkillSuggestion(skill) {
 
 /**
  * Springt zum ersten Vorkommen eines globalen Skills:
- * Tree laden (falls nötig), Node auswählen und zentrieren.
- * Desktop: Bibliotheks-Menü bleibt offen. Mobil: schließen,
- * weil Menü + Detail-Sheet sonst zu viel Fläche belegen.
+ * Tree laden (falls nÃ¶tig), Node auswÃ¤hlen und zentrieren.
+ * Desktop: Bibliotheks-MenÃ¼ bleibt offen. Mobil: schlieÃŸen,
+ * weil MenÃ¼ + Detail-Sheet sonst zu viel FlÃ¤che belegen.
  */
 async function jumpToGlobalSkill(skill) {
   const occurrence = skill?.occurrences?.[0]
@@ -5979,9 +5651,9 @@ async function jumpToGlobalSkill(skill) {
   }
 }
 
-// ─────────────────────────────────────────
-// TRAININGS-PLAYLIST (STAGING FÜR WORKOUT BUILDER)
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// TRAININGS-PLAYLIST (STAGING FÃœR WORKOUT BUILDER)
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function isSkillVideoInPlaylist(video) {
   const key = getVideoKey(video)
@@ -6028,7 +5700,7 @@ function buildWorkoutPlaylistEntry(video, block = null) {
 
 /**
  * Toggle ein Skill-Video in der Trainings-Playlist.
- * Identität = videoKey (YouTube-ID bzw. lokale UUID), damit dasselbe
+ * IdentitÃ¤t = videoKey (YouTube-ID bzw. lokale UUID), damit dasselbe
  * Video aus mehreren Skills nur einmal enthalten ist.
  */
 function toggleSkillVideoInPlaylist(video, block = null) {
@@ -6099,7 +5771,7 @@ function workoutPlaylistItemMeta(item) {
     parts.push(item.sourceTreeTitle)
   }
 
-  return parts.join(' · ')
+  return parts.join(' Â· ')
 }
 
 function resolveStagedVideo(item) {
@@ -6160,11 +5832,11 @@ function toWorkoutBuilderItem(item) {
     trainingType: video.trainingType ?? 'follow',
     sets: 3,
     reps: 10,
-    // Marker für die Builder-Playlist (Badge). Kein Schema-Bruch.
+    // Marker fÃ¼r die Builder-Playlist (Badge). Kein Schema-Bruch.
     source: 'skill',
     skillTitle: item.name || '',
     skillVideoKey: item.key || '',
-    // Echte Referenz auf den Skill-Node (für Mastery + Backlink).
+    // Echte Referenz auf den Skill-Node (fÃ¼r Mastery + Backlink).
     skillRef: item.skillRef ?? null,
     localFilePath: video.localFilePath ?? null,
     localFileMatchType: video.localFileMatchType ?? null
@@ -6222,7 +5894,7 @@ async function insertWorkoutSkillPlaylist() {
 
     workoutBuilderStore.setPlaylist(items)
     workoutBuilderStore.startSession()
-    // Staging nach erfolgreichem Einfügen leeren – die Videos liegen jetzt
+    // Staging nach erfolgreichem EinfÃ¼gen leeren â€“ die Videos liegen jetzt
     // in der Builder-Playlist und sollen nicht erneut angeboten werden.
     workoutSkillPlaylist.value = []
     showPlaylistMenu.value = false
@@ -6262,14 +5934,14 @@ const isHeaderNode = computed(() => {
   return selectedNode.value?.type === 'header'
 })
 
-// Eingebettete Sub-Tree-Nodes sind in Step 3 read-only. Änderungen bleiben
-// dem eigenständig geöffneten Sub-Tree vorbehalten.
+// Eingebettete Sub-Tree-Nodes sind in Step 3 read-only. Ã„nderungen bleiben
+// dem eigenstÃ¤ndig geÃ¶ffneten Sub-Tree vorbehalten.
 const selectedNodeIsEmbedded = computed(
   () => Boolean(selectedNode.value?.data?.embeddedTreeId)
 )
 
 // Detail-Panel kann nur echte Skill-/Header-Nodes bearbeiten. Frames und
-// Karten sind reine Verknüpfungen (Titel gehören dem verlinkten Tree).
+// Karten sind reine VerknÃ¼pfungen (Titel gehÃ¶ren dem verlinkten Tree).
 const detailPanelEditable = computed(
   () => Boolean(selectedNode.value) &&
     !selectedNodeIsEmbedded.value &&
@@ -6278,8 +5950,8 @@ const detailPanelEditable = computed(
     )
 )
 
-// Bild hat Vorrang vor dem Icon. Schlägt das Laden fehl, greift wieder
-// das Icon (z. B. bei einer ungültigen Bild-URL).
+// Bild hat Vorrang vor dem Icon. SchlÃ¤gt das Laden fehl, greift wieder
+// das Icon (z. B. bei einer ungÃ¼ltigen Bild-URL).
 const selectedNodeImage = computed(() => {
   if (detailImageError.value) {
     return ''
@@ -6288,7 +5960,7 @@ const selectedNodeImage = computed(() => {
   return selectedNode.value?.data.image || ''
 })
 
-// Beschreibung/Notiz nur rendern, wenn sichtbarer Rich-Text übrig bleibt.
+// Beschreibung/Notiz nur rendern, wenn sichtbarer Rich-Text Ã¼brig bleibt.
 const selectedSkillHasText = computed(() => {
   const data = selectedNode.value?.data
 
@@ -6302,7 +5974,7 @@ const isUploadedSkillImage = computed(() => {
   return typeof image === 'string' && image.startsWith('data:')
 })
 
-// Fehlerzustand zurücksetzen, sobald ein anderer Node oder ein neues Bild
+// Fehlerzustand zurÃ¼cksetzen, sobald ein anderer Node oder ein neues Bild
 // angezeigt wird.
 watch(
   () => `${selectedNode.value?.id ?? ''}|${selectedNode.value?.data.image ?? ''}`,
@@ -6311,7 +5983,7 @@ watch(
   }
 )
 
-// Sprung-Marker zurücksetzen, sobald ein anderer Node gewählt wird.
+// Sprung-Marker zurÃ¼cksetzen, sobald ein anderer Node gewÃ¤hlt wird.
 watch(
   () => selectedNode.value?.id,
   () => {
@@ -6320,7 +5992,7 @@ watch(
   }
 )
 
-// Mastery darf nur bei aktiven oder gemeisterten Skills geändert werden.
+// Mastery darf nur bei aktiven oder gemeisterten Skills geÃ¤ndert werden.
 // Einmal gesetzte Werte bleiben erhalten, auch wenn ein Skill nicht aktiv ist.
 const canEditMastery = computed(() => {
   return !selectedNodeIsEmbedded.value &&
@@ -6329,7 +6001,7 @@ const canEditMastery = computed(() => {
     )
 })
 
-// XP ist Wissen und darf früher erfasst werden als die Umsetzung:
+// XP ist Wissen und darf frÃ¼her erfasst werden als die Umsetzung:
 // auch bei `available`. `locked` bleibt gesperrt.
 const canEditXp = computed(() => {
   return !selectedNodeIsEmbedded.value &&
@@ -6338,13 +6010,13 @@ const canEditXp = computed(() => {
     )
 })
 
-// „Gemeistert“ hängt nur an der Mastery, nicht am An/Aus-Zustand: Ein
-// ausgeschalteter Skill behält den Gold-Look (Node und Chip).
+// â€žGemeistertâ€œ hÃ¤ngt nur an der Mastery, nicht am An/Aus-Zustand: Ein
+// ausgeschalteter Skill behÃ¤lt den Gold-Look (Node und Chip).
 const stateChipMastered = computed(
   () => (Number(selectedNode.value?.data?.mastery) || 0) >= MASTERY_MAX
 )
 
-// Der Chip ist der einzige Status-Schalter: „gesperrt“ bleibt gesperrt,
+// Der Chip ist der einzige Status-Schalter: â€žgesperrtâ€œ bleibt gesperrt,
 // eingebettete Sub-Tree-Nodes bleiben read-only.
 const stateChipClickable = computed(
   () => Boolean(selectedNode.value) &&
@@ -6369,7 +6041,7 @@ const stateLabel = computed(() => {
     return stateChipActive.value ? 'Gemeistert (AN)' : 'Gemeistert (AUS)'
   }
 
-  return stateChipActive.value ? 'Aktiv (AN)' : 'Verfügbar (AUS)'
+  return stateChipActive.value ? 'Aktiv (AN)' : 'VerfÃ¼gbar (AUS)'
 })
 
 function handleStateChipClick() {
@@ -6388,7 +6060,7 @@ const stateActionTooltip = computed(() => {
   }
 
   if (node.data.state === 'locked') {
-    return 'Gesperrt – Voraussetzungen fehlen'
+    return 'Gesperrt â€“ Voraussetzungen fehlen'
   }
 
   if (!stateChipClickable.value) {
@@ -6396,20 +6068,20 @@ const stateActionTooltip = computed(() => {
   }
 
   if (!stateChipActive.value) {
-    return `${stateLabel.value} – einschalten`
+    return `${stateLabel.value} â€“ einschalten`
   }
 
   return canDeactivateSkill(node.id)
-    ? `${stateLabel.value} – ausschalten`
-    : 'Kann nicht ausgeschaltet werden, solange andere Skills davon abhängen.'
+    ? `${stateLabel.value} â€“ ausschalten`
+    : 'Kann nicht ausgeschaltet werden, solange andere Skills davon abhÃ¤ngen.'
 })
 
 // Bei einem Design-Wechsel kurzzeitig ALLE Nodes rendern, damit auch die
-// außerhalb des Viewports neu vermessen werden (nodeDimensions) und danach
+// auÃŸerhalb des Viewports neu vermessen werden (nodeDimensions) und danach
 // korrekt positioniert sind. Danach wieder Viewport-Culling aktivieren.
 const renderAllNodes = ref(false)
 
-// ── Eingebettete Sub-Trees (Step 3, read-only) ───────────────────────────
+// â”€â”€ Eingebettete Sub-Trees (Step 3, read-only) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const embeddedSubtreeEntries = computed(() =>
   activeSubtreeEntries.value.filter(
@@ -6527,17 +6199,17 @@ const embeddedSubtreeEdges = computed(() => {
   return result
 })
 
-// Vue-Flow-Nodes: Mittelpunkt (unsere Position) → obere linke Ecke.
+// Vue-Flow-Nodes: Mittelpunkt (unsere Position) â†’ obere linke Ecke.
 // Sub-Tree-Karten liegen bereits in Weltkoordinaten (frameOrigin) und
-// werden nur angehängt – ihre Nodes werden in Schritt 3 folgen.
+// werden nur angehÃ¤ngt â€“ ihre Nodes werden in Schritt 3 folgen.
 /*
  * EINKLAPPEN VON ZWEIGEN
  *
- * "Unter" einem Node hängt alles, was über gerichtete Kanten (source →
- * target) erreichbar ist – unabhängig vom Kantentyp. Gerade selbst
- * angelegte Trees nutzen oft "Verwandt" als Verbindung; würde man das
- * ignorieren, gäbe es dort gar keinen Einklapp-Button. Karten/Frames
- * gehören zur Composition und zählen nicht mit.
+ * "Unter" einem Node hÃ¤ngt alles, was Ã¼ber gerichtete Kanten (source â†’
+ * target) erreichbar ist â€“ unabhÃ¤ngig vom Kantentyp. Gerade selbst
+ * angelegte Trees nutzen oft "Verwandt" als Verbindung; wÃ¼rde man das
+ * ignorieren, gÃ¤be es dort gar keinen Einklapp-Button. Karten/Frames
+ * gehÃ¶ren zur Composition und zÃ¤hlen nicht mit.
  *
  * Ein eingeklappter Node blendet seinen kompletten Zweig aus. Der Node
  * selbst bleibt sichtbar und zeigt die Anzahl der ausgeblendeten Nodes.
@@ -6564,10 +6236,10 @@ const collapseChildMap = computed(() => {
 })
 
 // Alle erreichbaren Nachfahren je Node. Iterativ und zyklensicher, weil
-// Altdaten theoretisch Zyklen enthalten können.
-// Bewusst nur über die Kind-Map (also über die Kanten): Beim Node-Drag
-// ändern sich die Positionen, nicht die Hierarchie – so bleibt das
-// Ergebnis zwischen zwei Drag-Frames unverändert.
+// Altdaten theoretisch Zyklen enthalten kÃ¶nnen.
+// Bewusst nur Ã¼ber die Kind-Map (also Ã¼ber die Kanten): Beim Node-Drag
+// Ã¤ndern sich die Positionen, nicht die Hierarchie â€“ so bleibt das
+// Ergebnis zwischen zwei Drag-Frames unverÃ¤ndert.
 const collapseDescendantsByNode = computed(() => {
   const result = new Map()
 
@@ -6603,7 +6275,7 @@ const collapsedNodeIdSet = computed(
   () => new Set(collapsedNodeIds.value)
 )
 
-// Branch-Isolation: sichtbar bleiben der gewählte Node und alle Nachfahren.
+// Branch-Isolation: sichtbar bleiben der gewÃ¤hlte Node und alle Nachfahren.
 const isolatedNodeIdSet = computed(() => {
   const id = isolatedNodeId.value
 
@@ -6671,7 +6343,7 @@ function toggleNodeCollapse(nodeId) {
 }
 
 /**
- * Alles außer dem Branch unter `nodeId` ausblenden. Erneutes Auslösen
+ * Alles auÃŸer dem Branch unter `nodeId` ausblenden. Erneutes AuslÃ¶sen
  * auf demselben Node hebt die Isolation wieder auf.
  */
 function toggleNodeIsolation(nodeId) {
@@ -6702,8 +6374,8 @@ const flowNodes = computed(() => {
 
     return {
       ...node,
-      // Ansichtsmodus: Der geöffnete Skill bekommt denselben Auswahl-Ring
-      // wie im Edit-Modus – rein visuell, ohne Vue-Flow-Selektion.
+      // Ansichtsmodus: Der geÃ¶ffnete Skill bekommt denselben Auswahl-Ring
+      // wie im Edit-Modus â€“ rein visuell, ohne Vue-Flow-Selektion.
       class: [
         node.class,
         selectedNode.value?.id === node.id ? 'detail-selected' : '',
@@ -6714,7 +6386,7 @@ const flowNodes = computed(() => {
         : node.style,
       // Eingeklappte Zweige bleiben im Store/State, werden aber nicht
       // gerendert. `hidden` statt Entfernen aus dem Array: Positionen und
-      // Messungen bleiben erhalten, und Vue Flow meldet keine Löschung.
+      // Messungen bleiben erhalten, und Vue Flow meldet keine LÃ¶schung.
       hidden: hiddenNodeIds.value.has(node.id),
       position: {
         x: node.position.x - size.width / 2,
@@ -6723,9 +6395,9 @@ const flowNodes = computed(() => {
       data: {
         ...node.data,
         collapsed,
-        // Anzahl aller Nodes unterhalb (nur für den Badge relevant).
+        // Anzahl aller Nodes unterhalb (nur fÃ¼r den Badge relevant).
         descendantCount: collapseDescendantsByNode.value.get(node.id)?.size ?? 0,
-        // Für die Hover-Hervorhebung im Node selbst.
+        // FÃ¼r die Hover-Hervorhebung im Node selbst.
         detailSelected: selectedNode.value?.id === node.id,
         hoverPreviewSuppressed: hoverPreviewSuppressedNodeId.value === node.id
       }
@@ -6744,17 +6416,17 @@ const flowNodes = computed(() => {
 /*
  * Kanten-Design nach Ziel-Node
  *
- * Die Linie richtet sich immer nach dem "nächsten" Node, also dem
- * abhängigen Ziel-Skill – nicht nach dem Ausgangs-Node:
+ * Die Linie richtet sich immer nach dem "nÃ¤chsten" Node, also dem
+ * abhÃ¤ngigen Ziel-Skill â€“ nicht nach dem Ausgangs-Node:
  *
- *   Ziel mastered   → Gold, wie der Mastered-Rahmen des Nodes
- *   Ziel active     → Rarity-Farbe des Ziel-Nodes
- *   Ziel available  → neutrales Grau, leicht transparent (wie der
- *                     Verfügbar-Filter der Nodes)
- *   Ziel locked     → neutrales Grau, stärker transparent
+ *   Ziel mastered   â†’ Gold, wie der Mastered-Rahmen des Nodes
+ *   Ziel active     â†’ Rarity-Farbe des Ziel-Nodes
+ *   Ziel available  â†’ neutrales Grau, leicht transparent (wie der
+ *                     VerfÃ¼gbar-Filter der Nodes)
+ *   Ziel locked     â†’ neutrales Grau, stÃ¤rker transparent
  *
  * Der Linientyp bestimmt nur noch die Strichart (durchgezogen,
- * gestrichelt, gepunktet) – nicht mehr die Farbe.
+ * gestrichelt, gepunktet) â€“ nicht mehr die Farbe.
  */
 const EDGE_RARITY_COLORS = {
   common: '#d1d5db',
@@ -6766,7 +6438,7 @@ const EDGE_RARITY_COLORS = {
 
 const EDGE_MASTERED_COLOR = '#f6c453'
 const EDGE_INACTIVE_COLOR = '#d1d5db'
-// Im Light Mode ist #d1d5db auf weißem Canvas kaum sichtbar.
+// Im Light Mode ist #d1d5db auf weiÃŸem Canvas kaum sichtbar.
 const EDGE_INACTIVE_COLOR_LIGHT = '#94a3b8'
 const EDGE_AVAILABLE_OPACITY = 0.5
 const EDGE_LOCKED_OPACITY = 0.2
@@ -6784,12 +6456,12 @@ const edgeCommonColor = computed(() =>
   $q.dark.isActive ? EDGE_RARITY_COLORS.common : EDGE_INACTIVE_COLOR_LIGHT
 )
 
-// Fokus für "Verwandt": Hover über einem Node oder der im Detail-Panel
-// geöffnete Node.
+// Fokus fÃ¼r "Verwandt": Hover Ã¼ber einem Node oder der im Detail-Panel
+// geÃ¶ffnete Node.
 const hoveredNodeId = ref(null)
 
-// Unterdrückt nach einem Klick die Hover-Vorschau, bis die Maus den Node
-// verlässt und wieder betritt.
+// UnterdrÃ¼ckt nach einem Klick die Hover-Vorschau, bis die Maus den Node
+// verlÃ¤sst und wieder betritt.
 const hoverPreviewSuppressedNodeId = ref(null)
 
 const focusedNodeIds = computed(() => {
@@ -6807,8 +6479,8 @@ const focusedNodeIds = computed(() => {
 })
 
 // Kanten, die einen "Branch" definieren. "Verwandt" ist nur eine
-// Querverbindung und zählt weder für die Farb-Durchreichung noch für
-// den Mastered-Status eines Headers. "Möglichkeit" ist dagegen ein
+// Querverbindung und zÃ¤hlt weder fÃ¼r die Farb-Durchreichung noch fÃ¼r
+// den Mastered-Status eines Headers. "MÃ¶glichkeit" ist dagegen ein
 // echter Weg und wird durchgereicht.
 const BRANCH_EDGE_TYPES = ['prerequisite', 'recommended', 'possibility']
 
@@ -6820,8 +6492,8 @@ const flowEdges = computed(() => {
     targetNodes[node.id] = node
   }
 
-  // Karten/Frames können gelöscht/umgeschaltet werden; Kanten zu nicht
-  // (mehr) existierenden Nodes würden sonst als Geisterkanten hängen.
+  // Karten/Frames kÃ¶nnen gelÃ¶scht/umgeschaltet werden; Kanten zu nicht
+  // (mehr) existierenden Nodes wÃ¼rden sonst als Geisterkanten hÃ¤ngen.
   const validNodeIds = new Set(flowNodes.value.map(node => node.id))
 
   const allEdges = [...edges.value, ...embeddedSubtreeEdges.value].filter(
@@ -6829,12 +6501,12 @@ const flowEdges = computed(() => {
   )
 
   /*
-   * Header sind nur strukturell. Für die Linienfarbe zählt der nächste
-   * echte Skill hinter dem Header – die Farbe wird also durch einen
+   * Header sind nur strukturell. FÃ¼r die Linienfarbe zÃ¤hlt der nÃ¤chste
+   * echte Skill hinter dem Header â€“ die Farbe wird also durch einen
    * oder mehrere Header hindurch "durchgereicht".
    *
    * Bei mehreren Zweigen wird der erste Branch-Zweig verwendet
-   * (prerequisite vor recommended, "verwandt" zählt nicht).
+   * (prerequisite vor recommended, "verwandt" zÃ¤hlt nicht).
    */
   const resolvedHeaderTargets = new Map()
 
@@ -6889,8 +6561,8 @@ const flowEdges = computed(() => {
   const transparent = skillTreeSettingsStore.transparentMode
 
   // Ansicht: Kanten enden am Node-Rahmen (Anker).
-  // Edit: Kanten laufen von Greifpunkt zu Greifpunkt, weil diese außerhalb
-  // des Nodes sitzen und sonst neben der Linie stünden.
+  // Edit: Kanten laufen von Greifpunkt zu Greifpunkt, weil diese auÃŸerhalb
+  // des Nodes sitzen und sonst neben der Linie stÃ¼nden.
   const editing = isEditMode.value
 
   return allEdges.map(edge => {
@@ -6900,7 +6572,7 @@ const flowEdges = computed(() => {
     const targetHandle =
       editing && !isEmbeddedEdge ? 'grab-top' : 'anchor-top'
 
-    // Header-Ziele liefern den nächsten echten Skill (rekursiv).
+    // Header-Ziele liefern den nÃ¤chsten echten Skill (rekursiv).
     const targetNode =
       resolveColorTarget(edge.target) ?? targetNodes[edge.target]
 
@@ -6915,12 +6587,12 @@ const flowEdges = computed(() => {
       isSubtreeEndpoint(edge.target)
 
     if (touchesSubtree) {
-      // Reine Verknüpfung: neutral, voll sichtbar – kein State-Fluss.
+      // Reine VerknÃ¼pfung: neutral, voll sichtbar â€“ kein State-Fluss.
       edgeColor = edgeInactiveColor.value
       edgeOpacity = 1
     } else if (isSkillMastered(targetNode)) {
-      // Gemeistert bleibt golden, auch wenn der Skill ausgeschaltet ist –
-      // dann wie „verfügbar“ gedämpft.
+      // Gemeistert bleibt golden, auch wenn der Skill ausgeschaltet ist â€“
+      // dann wie â€žverfÃ¼gbarâ€œ gedÃ¤mpft.
       edgeColor = EDGE_MASTERED_COLOR
       edgeOpacity = targetState === 'available'
         ? EDGE_AVAILABLE_OPACITY
@@ -6965,13 +6637,13 @@ const flowEdges = computed(() => {
         edgeColor,
         edgeOpacity,
         relatedFocused,
-        // Path-Stil: SkillEdge wählt danach Bézier, 90°-, 45°- oder
-        // direkte Linienführung.
+        // Path-Stil: SkillEdge wÃ¤hlt danach BÃ©zier, 90Â°-, 45Â°- oder
+        // direkte LinienfÃ¼hrung.
         connectionStyle: skillTreeSettingsStore.connectionStyle
       }
     }
 
-    // Pfeilspitzen an sehr dezenten Verwandtschaften würden nur stören;
+    // Pfeilspitzen an sehr dezenten Verwandtschaften wÃ¼rden nur stÃ¶ren;
     // sie erscheinen erst mit dem Fokus.
     if (
       skillTreeSettingsStore.connectionArrows &&
@@ -6999,20 +6671,20 @@ watch(isVueFlowInteracting, async (interacting) => {
     return
   }
 
-  // Nach dem Loslassen die Orb-Animationen von vorne starten. Sonst würden
+  // Nach dem Loslassen die Orb-Animationen von vorne starten. Sonst wÃ¼rden
   // sie an der pausierten Stelle weiterlaufen und der wieder eingeblendete
-  // Glow würde "groß" einsetzen (Pop-Effekt).
+  // Glow wÃ¼rde "groÃŸ" einsetzen (Pop-Effekt).
   await nextTick()
   restartOrbAnimations()
 
-  // Ein während der Geste eingetroffener Sync-Stand wird jetzt übernommen.
+  // Ein wÃ¤hrend der Geste eingetroffener Sync-Stand wird jetzt Ã¼bernommen.
   if (pendingExternalTreeReload) {
     await adoptExternalTreeState()
   }
 }, { immediate: true })
 
-// Ansicht ↔ Edit: Die Greifpunkte sitzen im Edit-Modus außerhalb des Nodes.
-// Vue Flow muss die Handle-Bounds danach neu messen, sonst hängen die
+// Ansicht â†” Edit: Die Greifpunkte sitzen im Edit-Modus auÃŸerhalb des Nodes.
+// Vue Flow muss die Handle-Bounds danach neu messen, sonst hÃ¤ngen die
 // Kanten noch an der alten (Anker-)Position.
 watch(isEditMode, async () => {
   hoveredEdge.value = null
@@ -7028,10 +6700,10 @@ watch(isEditMode, async () => {
   masteryLevelJumpUntil = 0
   xpLevelJumpUntil = 0
 
-  // Außerhalb des Edit-Modus macht eine Mehrfachauswahl keinen Sinn
-  // (Nodes sind nicht draggable) – Markierungen deshalb aufheben.
+  // AuÃŸerhalb des Edit-Modus macht eine Mehrfachauswahl keinen Sinn
+  // (Nodes sind nicht draggable) â€“ Markierungen deshalb aufheben.
   // Der persistierte Auswahlmodus bleibt beim Wechsel in den Edit-Modus
-  // erhalten und wird nur beim Verlassen zurückgesetzt.
+  // erhalten und wird nur beim Verlassen zurÃ¼ckgesetzt.
   if (!isEditMode.value) {
     isSelectionMode.value = false
     isSubtreeDragMode.value = false
@@ -7039,7 +6711,7 @@ watch(isEditMode, async () => {
     clearNodeSelection()
   }
 
-  // Bild-Verschieben gehört zum Edit-Modus.
+  // Bild-Verschieben gehÃ¶rt zum Edit-Modus.
   imageEditNodeId.value = null
 
   await nextTick()
@@ -7049,8 +6721,8 @@ watch(isEditMode, async () => {
 /**
  * IDs aller Nodes, die beim Subtree-Drag mitwandern.
  * Folgekanten: prerequisite/recommended/possibility; `related` nur dann,
- * wenn ein Node ausschließlich related-Ausgänge hat. External Links und
- * Subtree-Karten bleiben außen vor.
+ * wenn ein Node ausschlieÃŸlich related-AusgÃ¤nge hat. External Links und
+ * Subtree-Karten bleiben auÃŸen vor.
  */
 function collectSubtreeDragNodeIds(rootId) {
   const nodeById = new Map(nodes.value.map(node => [node.id, node]))
@@ -7101,7 +6773,7 @@ function collectSubtreeDragNodeIds(rootId) {
 
 // Strg+Drag: Vor dem Box-Start die bestehende Auswahl sichern, weil
 // Vue Flow sie beim Aufziehen der Box leert. Nach dem Loslassen wird die
-// alte Gruppe wieder ergänzt (Datei-Manager-Verhalten).
+// alte Gruppe wieder ergÃ¤nzt (Datei-Manager-Verhalten).
 let selectionPointerSnapshot = null
 
 function handleSelectionPointerDown(event) {
@@ -7154,7 +6826,7 @@ function handleSelectionEnd(event) {
     return
   }
 
-  // Reiner Strg+Klick auf die Fläche (ohne Ziehen) soll wie ein
+  // Reiner Strg+Klick auf die FlÃ¤che (ohne Ziehen) soll wie ein
   // Hintergrundklick die Auswahl leeren, nicht wiederherstellen.
   const moved = Math.hypot(
     (event?.clientX ?? snapshot.x) - snapshot.x,
@@ -7185,13 +6857,13 @@ function handleSelectionEnd(event) {
 /*
  * Additive Box-Auswahl: Vue Flow ersetzt beim Aufziehen die Auswahl in
  * jedem Pointermove durch die Nodes im Rechteck. Dadurch verschwinden
- * bereits per Strg+Klick gewählte Nodes kurzzeitig (und sind beim
- * Loslassen nur über den Snapshot wieder da).
+ * bereits per Strg+Klick gewÃ¤hlte Nodes kurzzeitig (und sind beim
+ * Loslassen nur Ã¼ber den Snapshot wieder da).
  *
  * Solange die Box aktiv ist, die gesicherte Auswahl nach jedem
- * Auswahl-Update wieder ergänzen. `flush: 'post'` sorgt dafür, dass die
- * Node-Flags von Vue Flow bereits aktualisiert sind; der zusätzliche
- * Paint-Schritt dazwischen entfällt.
+ * Auswahl-Update wieder ergÃ¤nzen. `flush: 'post'` sorgt dafÃ¼r, dass die
+ * Node-Flags von Vue Flow bereits aktualisiert sind; der zusÃ¤tzliche
+ * Paint-Schritt dazwischen entfÃ¤llt.
  */
 watch(
   [() => getSelectedNodes.value.map(node => node.id), userSelectionActive],
@@ -7228,9 +6900,9 @@ watch(
   {flush: 'post'}
 )
 
-// Toolbar-Auswahlmodus ist einmalig: Sobald die ausgewählten Skills
-// tatsächlich verschoben werden, fällt der Modus automatisch aus.
-// Bis dahin dürfen beliebig viele Auswahlversuche stattfinden.
+// Toolbar-Auswahlmodus ist einmalig: Sobald die ausgewÃ¤hlten Skills
+// tatsÃ¤chlich verschoben werden, fÃ¤llt der Modus automatisch aus.
+// Bis dahin dÃ¼rfen beliebig viele Auswahlversuche stattfinden.
 function handleNodeDragStart() {
   if (!isSelectionMode.value) {
     return
@@ -7239,15 +6911,15 @@ function handleNodeDragStart() {
   isSelectionMode.value = false
 }
 
-// Auswahlmodus aus → Space-Pan zurücksetzen (sonst bliebe der Zustand
-// hängen, wenn man Space beim Umschalten noch hält).
+// Auswahlmodus aus â†’ Space-Pan zurÃ¼cksetzen (sonst bliebe der Zustand
+// hÃ¤ngen, wenn man Space beim Umschalten noch hÃ¤lt).
 watch(isSelectionMode, enabled => {
   if (!enabled) {
     isSpacePanning.value = false
   }
 })
 
-// Library-Menü: Skilltree-Verwaltung direkt offen, globale Skill-Liste zu.
+// Library-MenÃ¼: Skilltree-Verwaltung direkt offen, globale Skill-Liste zu.
 watch(showTreeMenu, open => {
   if (!open) {
     return
@@ -7282,7 +6954,7 @@ onUnmounted(() => {
  * Vue Flow zoomt selbst; wenn der Browser ein Ctrl/Cmd-Wheel (bzw.
  * Trackpad-Pinch) als Seiten-Zoom interpretiert, "springt" die komplette
  * Seite (Header/Toolbar weg). Der Guard greift seitenweit, solange die
- * Komponente gemountet ist – inkl. Menüs, die in ein Portal gerendert
+ * Komponente gemountet ist â€“ inkl. MenÃ¼s, die in ein Portal gerendert
  * werden.
  */
 function preventBrowserZoom (event) {
@@ -7302,11 +6974,11 @@ function preventBrowserZoomKeys (event) {
 }
 
 /*
- * Leertaste = temporär pannen.
+ * Leertaste = temporÃ¤r pannen.
  *
  * Im Auswahlmodus ist `panOnDrag` deaktiviert, damit Links-Drag die Box
- * aufzieht. Vue Flow erlaubt dann auch kein Links-Pan mehr – deshalb
- * schalten wir während Space auf `panOnDrag=true`
+ * aufzieht. Vue Flow erlaubt dann auch kein Links-Pan mehr â€“ deshalb
+ * schalten wir wÃ¤hrend Space auf `panOnDrag=true`
  * um und deaktivieren gleichzeitig die Auswahlbox.
  */
 function isTypingTarget (target) {
@@ -7329,7 +7001,7 @@ function handleSelectionPanKeyDown (event) {
   }
 
   // Verhindert, dass die Seite scrollt oder ein fokussierter Button
-  // ausgelöst wird, während wir pannen.
+  // ausgelÃ¶st wird, wÃ¤hrend wir pannen.
   event.preventDefault()
 
   isSpacePanning.value = true
@@ -7364,10 +7036,10 @@ function setNodeAnimationsPaused(paused) {
 /**
  * Startet die CSS-Animationen der Skill-Orbs neu (currentTime = 0).
  *
- * Während Pan/Zoom sind sie pausiert und der Glow ist ausgeblendet. Ohne
- * Neustart würden sie an der alten Stelle weiterlaufen und der Glow würde
- * schlagartig in voller Größe erscheinen. Ab 0 läuft der Puls wieder sanft
- * von klein nach groß.
+ * WÃ¤hrend Pan/Zoom sind sie pausiert und der Glow ist ausgeblendet. Ohne
+ * Neustart wÃ¼rden sie an der alten Stelle weiterlaufen und der Glow wÃ¼rde
+ * schlagartig in voller GrÃ¶ÃŸe erscheinen. Ab 0 lÃ¤uft der Puls wieder sanft
+ * von klein nach groÃŸ.
  */
 function restartOrbAnimations () {
   const orbs = document.querySelectorAll(
@@ -7405,7 +7077,7 @@ function startZoomInteraction() {
  * (`.y`) und den Zoom. Zwischen zwei move-Events vergleichen wir `.y`:
  * kleiner = Inhalt wandert nach oben = "runter scrollen".
  *
- * Zoom-Änderungen verändern `.y` ebenfalls, ohne dass gepannt wurde –
+ * Zoom-Ã„nderungen verÃ¤ndern `.y` ebenfalls, ohne dass gepannt wurde â€“
  * die werden anhand von `.zoom` erkannt und verworfen.
  */
 function isPanSourceEvent(event) {
@@ -7434,7 +7106,7 @@ function resetVirtualScroll(flowTransform) {
 function handleVueFlowMoveStart(payload) {
   isVueFlowPanning.value = true
 
-  // Nur echte Drag-Gesten (Maus/Finger) zählen. fitView/Programm-Zoom
+  // Nur echte Drag-Gesten (Maus/Finger) zÃ¤hlen. fitView/Programm-Zoom
   // darf den Header nicht versehentlich ausblenden.
   virtualScrollTracking = isPanSourceEvent(payload?.event)
   resetVirtualScroll(payload?.flowTransform)
@@ -7456,7 +7128,7 @@ function handleVueFlowMove(payload) {
     return
   }
 
-  // Zoom geändert → kein Pan, nur Skalierung um den Cursor.
+  // Zoom geÃ¤ndert â†’ kein Pan, nur Skalierung um den Cursor.
   if (
     virtualScrollLastZoom !== null &&
     flowTransform.zoom !== virtualScrollLastZoom
@@ -7489,7 +7161,7 @@ function handleVueFlowMove(payload) {
   virtualScrollAccumulator = 0
 
   // App-Modus: Pannen blendet den Header nur im Scroll-Modus aus, nie ein.
-  // Einblenden läuft ausschließlich über den Edge-Handle.
+  // Einblenden lÃ¤uft ausschlieÃŸlich Ã¼ber den Edge-Handle.
   layoutHeaderStore.hideHeaderOnScroll()
 }
 
@@ -7500,8 +7172,8 @@ function handleVueFlowMoveEnd() {
 }
 
 function handleVueFlowPointerUp(event) {
-  // move-end ist bei einem Klick ohne Bewegung nicht verlässlich. Ohne
-  // dieses Reset würde die Pan-Pause dauerhaft aktiv bleiben.
+  // move-end ist bei einem Klick ohne Bewegung nicht verlÃ¤sslich. Ohne
+  // dieses Reset wÃ¼rde die Pan-Pause dauerhaft aktiv bleiben.
   isVueFlowPanning.value = false
   virtualScrollTracking = false
   resetVirtualScroll()
@@ -7524,8 +7196,8 @@ function handleVueFlowPointerCancel() {
   resetVirtualScroll()
 }
 
-// Gemessene Node-Größen übernehmen, sobald Vue Flow die Nodes initialisiert
-// hat. Das korrigiert die anfängliche Positionierung (DEFAULT_NODE_SIZE).
+// Gemessene Node-GrÃ¶ÃŸen Ã¼bernehmen, sobald Vue Flow die Nodes initialisiert
+// hat. Das korrigiert die anfÃ¤ngliche Positionierung (DEFAULT_NODE_SIZE).
 onNodesInitialized(initializedNodes => {
   const sizes = {
     ...nodeDimensions.value
@@ -7557,23 +7229,23 @@ onMounted(async () => {
 
   try {
     // Beide Stores kommen asynchron aus dem Storage. Erst warten, dann
-    // den zuletzt aktiven Tree laden – sonst steht beim Start noch der
-    // Default ('energysources') und die Seeds überschreiben den
+    // den zuletzt aktiven Tree laden â€“ sonst steht beim Start noch der
+    // Default ('energysources') und die Seeds Ã¼berschreiben den
     // gespeicherten Stand.
     await Promise.all([
       skillTreeSettingsStore.loadStore(),
       skillTreeStore.loadStore()
     ])
 
-    // Alte Cross-Tree-Kopien (siehe isForeignTreeState) einmal aufräumen,
+    // Alte Cross-Tree-Kopien (siehe isForeignTreeState) einmal aufrÃ¤umen,
     // bevor irgendein Tree angezeigt wird.
     repairForeignSkillTrees()
 
-    // Zwischenablage-Status (überlebt Reloads) einsammeln.
+    // Zwischenablage-Status (Ã¼berlebt Reloads) einsammeln.
     refreshSkillClipboard()
 
     // Falls der gespeicherte Tree nicht mehr existiert (z. B. entfernt),
-    // auf den ersten verfügbaren Tree zurückfallen.
+    // auf den ersten verfÃ¼gbaren Tree zurÃ¼ckfallen.
     const initialTreeId = visibleSkillTrees.value[activeSkillTreeId.value]
       ? activeSkillTreeId.value
       : Object.keys(visibleSkillTrees.value)[0]
@@ -7615,10 +7287,10 @@ watch(
   }
 )
 
-// Der Skilltree-Store kann durch den Auto-Sync von außen neu geladen
-// werden. Dann den aktiven Tree übernehmen, statt mit dem alten
-// In-Memory-Stand weiterzuarbeiten – sonst würde der Save-Watcher den
-// frisch zusammengeführten Serverstand überschreiben.
+// Der Skilltree-Store kann durch den Auto-Sync von auÃŸen neu geladen
+// werden. Dann den aktiven Tree Ã¼bernehmen, statt mit dem alten
+// In-Memory-Stand weiterzuarbeiten â€“ sonst wÃ¼rde der Save-Watcher den
+// frisch zusammengefÃ¼hrten Serverstand Ã¼berschreiben.
 watch(
   () => skillTreeStore.loadGeneration,
   (generation, previous) => {
@@ -7627,7 +7299,7 @@ watch(
     }
 
     // Mitten in einer Drag-/Zoom-Geste nicht unter dem Nutzer
-    // wegspringen – nach dem Loslassen nachziehen.
+    // wegspringen â€“ nach dem Loslassen nachziehen.
     if (isVueFlowInteracting.value) {
       pendingExternalTreeReload = true
       return
@@ -7637,10 +7309,10 @@ watch(
   }
 )
 
-// Design-Wechsel: Ein anderes Design bzw. das Cover-Layout verändert die
-// Node-Größen (Border, Ornamente, Bildfläche). Mit Viewport-Culling
-// (onlyRenderVisibleElements) wären die Nodes außerhalb des Sichtbereichs
-// nicht gemountet und würden mit veralteten Maßen positioniert. Deshalb
+// Design-Wechsel: Ein anderes Design bzw. das Cover-Layout verÃ¤ndert die
+// Node-GrÃ¶ÃŸen (Border, Ornamente, BildflÃ¤che). Mit Viewport-Culling
+// (onlyRenderVisibleElements) wÃ¤ren die Nodes auÃŸerhalb des Sichtbereichs
+// nicht gemountet und wÃ¼rden mit veralteten MaÃŸen positioniert. Deshalb
 // beim Wechsel kurzzeitig alle Nodes rendern, neu vermessen lassen und
 // danach wieder culling aktivieren.
 let designRenderTimer = null
@@ -7659,7 +7331,7 @@ watch(
 )
 
 // Design-Option "Pfeile an Verbindungen": Marker werden aus dem
-// Kantentyp abgeleitet und müssen beim Umschalten sofort neu gesetzt
+// Kantentyp abgeleitet und mÃ¼ssen beim Umschalten sofort neu gesetzt
 // bzw. entfernt werden.
 watch(
   () => skillTreeSettingsStore.connectionArrows,
@@ -7683,14 +7355,14 @@ function loadSkillTree(skillTreeId) {
 
   const savedState = skillTreeStore.getSkillTree(skillTreeId)
 
-  // Reparatur nach dem früheren Mount-Race: dort konnte der Inhalt des
+  // Reparatur nach dem frÃ¼heren Mount-Race: dort konnte der Inhalt des
   // Energy-Trees unter einem anderen Tree (z. B. Strength oder Dance)
   // gespeichert werden. Siehe isForeignTreeState.
   const stateIsForeign = dropForeignState(skillTreeId, savedState)
 
   applyStoredTreeState(skillTreeId, stateIsForeign ? null : savedState)
 
-  // Erst NACH dem Setzen der Daten umschalten: Der Save-Watcher läuft
+  // Erst NACH dem Setzen der Daten umschalten: Der Save-Watcher lÃ¤uft
   // asynchron und speichert damit garantiert unter dem geladenen Tree.
   loadedTreeId.value = skillTreeId
 }
@@ -7698,7 +7370,7 @@ function loadSkillTree(skillTreeId) {
 /**
  * Setzt Nodes/Kanten/Overrides aus einem gespeicherten Stand (oder aus
  * den Seeds, wenn keiner existiert). Gemeinsam genutzt von
- * loadSkillTree() und der Übernahme eines per Sync aktualisierten
+ * loadSkillTree() und der Ãœbernahme eines per Sync aktualisierten
  * Stands.
  */
 function applyStoredTreeState(skillTreeId, savedState) {
@@ -7722,12 +7394,12 @@ function applyStoredTreeState(skillTreeId, savedState) {
     edgeOverrides.value = {}
   }
 
-  // Phase 1 Fortschritt: numerische Basis für XP/Anzeige-Modi ergänzen.
-  // Idempotent und ohne sichtbare Änderung am bestehenden Mastery-Verhalten.
+  // Phase 1 Fortschritt: numerische Basis fÃ¼r XP/Anzeige-Modi ergÃ¤nzen.
+  // Idempotent und ohne sichtbare Ã„nderung am bestehenden Mastery-Verhalten.
   nodes.value = normalizeSkillProgressNodes(nodes.value)
 
-  // Eingeklappte Zweige gehören zum gespeicherten UI-Zustand des Trees.
-  // Unbekannte IDs (Node gelöscht) werden verworfen.
+  // Eingeklappte Zweige gehÃ¶ren zum gespeicherten UI-Zustand des Trees.
+  // Unbekannte IDs (Node gelÃ¶scht) werden verworfen.
   const knownNodeIds = new Set(nodes.value.map(node => node.id))
 
   collapsedNodeIds.value = (savedState?.collapsedNodes ?? []).filter(
@@ -7740,15 +7412,15 @@ function applyStoredTreeState(skillTreeId, savedState) {
   hoveredEdge.value = null
 
   // States mit den Prerequisites abgleichen, damit migrierte oder
-  // unter älteren Regeln entstandene Stände sofort konsistent sind.
+  // unter Ã¤lteren Regeln entstandene StÃ¤nde sofort konsistent sind.
   updateSkillAvailability()
 }
 
 /**
- * Übernimmt einen von außen (Auto-Sync) neu geladenen Store-Stand für
- * den gerade geöffneten Tree. Währenddessen ist der Save-Watcher
+ * Ãœbernimmt einen von auÃŸen (Auto-Sync) neu geladenen Store-Stand fÃ¼r
+ * den gerade geÃ¶ffneten Tree. WÃ¤hrenddessen ist der Save-Watcher
  * stummgeschaltet, damit der frische Stand nicht sofort wieder von
- * den alten In-Memory-Daten überschrieben wird.
+ * den alten In-Memory-Daten Ã¼berschrieben wird.
  */
 async function adoptExternalTreeState() {
   pendingExternalTreeReload = false
@@ -7760,7 +7432,7 @@ async function adoptExternalTreeState() {
   }
 
   // Der aktive Tree kann durch die Metadaten-Synchronisierung
-  // verschwunden sein → auf den ersten verfügbaren Tree ausweichen.
+  // verschwunden sein â†’ auf den ersten verfÃ¼gbaren Tree ausweichen.
   if (!allSkillTrees.value[id]) {
     const fallback = Object.keys(visibleSkillTrees.value)[0]
 
@@ -7787,7 +7459,7 @@ async function adoptExternalTreeState() {
 }
 
 /**
- * Enthält ein gespeicherter Stand Nodes aus einem ANDEREN Skilltree?
+ * EnthÃ¤lt ein gespeicherter Stand Nodes aus einem ANDEREN Skilltree?
  *
  * Sicher, weil die Seed-IDs aller Trees app-weit eindeutig sind: Ein
  * echter Stand kann niemals einen Seed-Node eines fremden Trees
@@ -7815,7 +7487,7 @@ function isForeignTreeState(savedState, skillTreeId) {
 
 /**
  * Entfernt einen gespeicherten Stand, wenn er zu einem anderen Tree
- * gehört. Danach greifen beim nächsten Laden die Seeds.
+ * gehÃ¶rt. Danach greifen beim nÃ¤chsten Laden die Seeds.
  *
  * @param {string} skillTreeId ID des erwarteten Trees
  * @param {{nodes?: Array}|null} savedState Gespeicherter Stand
@@ -7827,7 +7499,7 @@ function dropForeignState(skillTreeId, savedState) {
   }
 
   console.warn(
-    `[Skilltree] Gespeicherter Stand von "${skillTreeId}" gehört zu ` +
+    `[Skilltree] Gespeicherter Stand von "${skillTreeId}" gehÃ¶rt zu ` +
     'einem anderen Tree und wird durch die Seeds ersetzt.'
   )
 
@@ -7837,8 +7509,8 @@ function dropForeignState(skillTreeId, savedState) {
 }
 
 /**
- * Prüft ALLE gespeicherten Trees auf Cross-Tree-Kopien und räumt sie
- * auf. Wird beim Öffnen der Seite aufgerufen.
+ * PrÃ¼ft ALLE gespeicherten Trees auf Cross-Tree-Kopien und rÃ¤umt sie
+ * auf. Wird beim Ã–ffnen der Seite aufgerufen.
  */
 function repairForeignSkillTrees() {
   Object.keys(seedSkillTrees).forEach(skillTreeId => {
@@ -7865,11 +7537,11 @@ function saveSkillTree() {
 
   // Letzte Sicherung: Niemals Nodes eines fremden Trees unter diesem
   // Key speichern. Selbst wenn an anderer Stelle ein Fehler passiert,
-  // kann so kein anderer Skilltree überschrieben werden.
+  // kann so kein anderer Skilltree Ã¼berschrieben werden.
   if (isForeignTreeState({nodes: nodesToSave}, skillTreeId)) {
     console.error(
-      `[Skilltree] Speichern für "${skillTreeId}" abgebrochen: ` +
-      'Die Nodes gehören zu einem anderen Tree.'
+      `[Skilltree] Speichern fÃ¼r "${skillTreeId}" abgebrochen: ` +
+      'Die Nodes gehÃ¶ren zu einem anderen Tree.'
     )
 
     return
@@ -7909,8 +7581,8 @@ function switchSkillTree(skillTreeId, options = {}) {
 }
 
 /**
- * Deep-Link (z. B. aus der Skills-Seite): `?tree=&node=` öffnet den Tree,
- * selektiert den Node und zentriert den Canvas darüber. Danach wird die
+ * Deep-Link (z. B. aus der Skills-Seite): `?tree=&node=` Ã¶ffnet den Tree,
+ * selektiert den Node und zentriert den Canvas darÃ¼ber. Danach wird die
  * Query entfernt, damit ein Reload nicht erneut springt.
  */
 async function focusNodeFromQuery() {
@@ -7954,9 +7626,9 @@ async function focusNodeFromQuery() {
 // region SUB-TREE VERWALTUNG
 
 /**
- * Sorgt dafür, dass ein Tree einen gespeicherten State besitzt.
- * Composition-Referenzen arbeiten bewusst nur mit gespeicherten IDs –
- * ein noch nie geöffneter Seed-Tree wird hier materialisiert.
+ * Sorgt dafÃ¼r, dass ein Tree einen gespeicherten State besitzt.
+ * Composition-Referenzen arbeiten bewusst nur mit gespeicherten IDs â€“
+ * ein noch nie geÃ¶ffneter Seed-Tree wird hier materialisiert.
  */
 function ensureTreeState(treeId) {
   if (loadedTreeId.value === treeId) {
@@ -7989,8 +7661,8 @@ function getNextSubtreeFrameOrigin() {
   const baseX = territory ? territory.x + territory.width + 240 : 1200
   let baseY = territory ? territory.y : 0
 
-  // Untereinander platzieren: eingebettete Sub-Trees können sehr groß
-  // werden, ein festes Raster würde sie überlappen lassen.
+  // Untereinander platzieren: eingebettete Sub-Trees kÃ¶nnen sehr groÃŸ
+  // werden, ein festes Raster wÃ¼rde sie Ã¼berlappen lassen.
   for (const entry of activeSubtreeEntries.value) {
     const height = entry.mode === 'embedded'
       ? (entry.expanded ? entry.territory.height : 64)
@@ -8009,8 +7681,8 @@ function getNextSubtreeFrameOrigin() {
 }
 
 /**
- * Normalisiert eine eingegebene URL: ergänzt fehlendes https:// und
- * akzeptiert nur http(s). Leerer/ungültiger Wert → ''.
+ * Normalisiert eine eingegebene URL: ergÃ¤nzt fehlendes https:// und
+ * akzeptiert nur http(s). Leerer/ungÃ¼ltiger Wert â†’ ''.
  */
 function normalizeExternalUrl(raw) {
   const value = String(raw ?? '').trim()
@@ -8063,7 +7735,7 @@ function saveExternalLink() {
   }
 
   if (!safeUrl) {
-    externalLinkError.value = 'Bitte eine gültige http(s)-URL angeben.'
+    externalLinkError.value = 'Bitte eine gÃ¼ltige http(s)-URL angeben.'
     return
   }
 
@@ -8156,17 +7828,17 @@ async function confirmAddSubtree() {
 
   if (!result.ok) {
     const messages = {
-      missing: 'Der gewählte Tree wurde nicht gefunden.',
+      missing: 'Der gewÃ¤hlte Tree wurde nicht gefunden.',
       self: 'Ein Tree kann nicht sein eigener Sub-Tree sein.',
-      container: 'Dieser Tree enthält bereits Sub-Trees und kann noch nicht als Sub-Tree verwendet werden.',
+      container: 'Dieser Tree enthÃ¤lt bereits Sub-Trees und kann noch nicht als Sub-Tree verwendet werden.',
       nested: 'Ein Sub-Tree kann in v1 keine eigenen Sub-Trees enthalten.',
       duplicate: 'Dieser Tree ist bereits enthalten.',
-      cycle: 'Diese Zuordnung würde einen Zyklus erzeugen.'
+      cycle: 'Diese Zuordnung wÃ¼rde einen Zyklus erzeugen.'
     }
 
     Notify.create({
       type: 'warning',
-      message: messages[result.reason] ?? 'Der Sub-Tree konnte nicht hinzugefügt werden.'
+      message: messages[result.reason] ?? 'Der Sub-Tree konnte nicht hinzugefÃ¼gt werden.'
     })
 
     return
@@ -8179,7 +7851,7 @@ async function confirmAddSubtree() {
 
     // Doppelt absichern: Auch wenn der Eintrag durch Alt-Daten oder einen
     // parallelen Tab noch als Referenz vorliegt, muss die Auswahl
-    // „Subtree einfügen“ den Modus sicher setzen.
+    // â€žSubtree einfÃ¼genâ€œ den Modus sicher setzen.
     skillTreeStore.setSubtreeMode(mainTreeId, subTreeId, 'embedded')
 
     skillTreeSettingsStore.subtreeViewState = {
@@ -8194,14 +7866,14 @@ async function confirmAddSubtree() {
   Notify.create({
     type: 'positive',
     message: subtreeInsertMode.value === 'embedded'
-      ? `„${title}“ als Sub-Tree eingebettet.`
-      : `„${title}“ als Referenzkarte hinzugefügt.`
+      ? `â€ž${title}â€œ als Sub-Tree eingebettet.`
+      : `â€ž${title}â€œ als Referenzkarte hinzugefÃ¼gt.`
   })
 
   await nextTick()
 
   // Nicht auf fitView() verlassen: Der neue Frame ist beim ersten Messen
-  // oft noch nicht erfasst und landet dadurch außerhalb des Viewports.
+  // oft noch nicht erfasst und landet dadurch auÃŸerhalb des Viewports.
   // Stattdessen deterministisch auf den neuen Eintrag zentrieren.
   setTimeout(() => {
     focusSubtreeEntry(subTreeId)
@@ -8209,9 +7881,9 @@ async function confirmAddSubtree() {
 }
 
 /**
- * Zentriert den Viewport auf einen Sub-Tree-Eintrag. Für eingebettete
- * Sub-Trees wird das Territorium verwendet (bekannt aus dem Store), für
- * Referenzkarten eine feste Kartengröße – unabhängig von der Messung
+ * Zentriert den Viewport auf einen Sub-Tree-Eintrag. FÃ¼r eingebettete
+ * Sub-Trees wird das Territorium verwendet (bekannt aus dem Store), fÃ¼r
+ * Referenzkarten eine feste KartengrÃ¶ÃŸe â€“ unabhÃ¤ngig von der Messung
  * durch Vue Flow.
  */
 function focusSubtreeEntry(subTreeId) {
@@ -8270,7 +7942,7 @@ function removeSubtreeFromActive(subTreeId) {
     return
   }
 
-  // Verknüpfungen zur Karte/zum Frame mit entfernen.
+  // VerknÃ¼pfungen zur Karte/zum Frame mit entfernen.
   const removedNodeIds = new Set([
     `subtree-card-${subTreeId}`,
     `subtree-frame-${subTreeId}`
@@ -8282,7 +7954,7 @@ function removeSubtreeFromActive(subTreeId) {
 
   Notify.create({
     type: 'positive',
-    message: `„${title}“ aus diesem Tree entfernt. Der Sub-Tree bleibt erhalten.`
+    message: `â€ž${title}â€œ aus diesem Tree entfernt. Der Sub-Tree bleibt erhalten.`
   })
 }
 
@@ -8310,8 +7982,8 @@ function setSubtreeModeForActive(treeId, mode) {
     return
   }
 
-  // Karte und Frame haben unterschiedliche Node-IDs – bestehende
-  // Verknüpfungen auf die neue ID umziehen.
+  // Karte und Frame haben unterschiedliche Node-IDs â€“ bestehende
+  // VerknÃ¼pfungen auf die neue ID umziehen.
   if (previousMode && previousMode !== mode) {
     const fromId = `subtree-${previousMode === 'embedded' ? 'frame' : 'card'}-${treeId}`
     const toId = `subtree-${mode === 'embedded' ? 'frame' : 'card'}-${treeId}`
@@ -8335,8 +8007,8 @@ function setSubtreeModeForActive(treeId, mode) {
   Notify.create({
     type: 'positive',
     message: mode === 'embedded'
-      ? `„${title}“ wird jetzt eingebettet angezeigt.`
-      : `„${title}“ wird jetzt als Referenzkarte angezeigt.`
+      ? `â€ž${title}â€œ wird jetzt eingebettet angezeigt.`
+      : `â€ž${title}â€œ wird jetzt als Referenzkarte angezeigt.`
   })
 }
 
@@ -8374,7 +8046,7 @@ function handleSubtreeCardDrag({node}) {
   }
 
   // Erst bei echter Bewegung markieren. Ein reiner Klick auf die Karte
-  // soll weiterhin den Sub-Tree öffnen.
+  // soll weiterhin den Sub-Tree Ã¶ffnen.
   draggingSubtreeCardId.value = node.id
 }
 
@@ -8383,7 +8055,7 @@ function handleSubtreeCardDragStop({node}) {
   // kann Karten/Frames enthalten, die mitgewandert sind.
   persistSelectedSubtreeOrigins(node)
 
-  // Klick nach dem Drag unterdrücken; im nächsten Tick ist der Guard weg.
+  // Klick nach dem Drag unterdrÃ¼cken; im nÃ¤chsten Tick ist der Guard weg.
   setTimeout(() => {
     draggingSubtreeCardId.value = null
   }, 0)
@@ -8391,7 +8063,7 @@ function handleSubtreeCardDragStop({node}) {
 
 /**
  * Schreibt die neue Position einer Karte/eines Frames in die Composition
- * und räumt den lokalen Drag-Override auf.
+ * und rÃ¤umt den lokalen Drag-Override auf.
  */
 function persistSubtreeOrigin (treeId, origin) {
   if (!treeId || !origin) {
@@ -8420,8 +8092,8 @@ function persistSubtreeOrigin (treeId, origin) {
 }
 
 /**
- * Persistiert alle ausgewählten Karten/Frames (plus optional den gerade
- * gezogenen Node). Skill-/Header-Nodes werden bereits über
+ * Persistiert alle ausgewÃ¤hlten Karten/Frames (plus optional den gerade
+ * gezogenen Node). Skill-/Header-Nodes werden bereits Ã¼ber
  * handleNodesChange gespeichert.
  */
 function persistSelectedSubtreeOrigins (extraNode = null) {
@@ -8466,8 +8138,8 @@ function createSkillTreeId(title) {
 }
 
 /**
- * Eindeutiger Anzeigename: Zwei Trees mit gleichem Titel wären im Select
- * und im Menü nicht unterscheidbar.
+ * Eindeutiger Anzeigename: Zwei Trees mit gleichem Titel wÃ¤ren im Select
+ * und im MenÃ¼ nicht unterscheidbar.
  */
 function createUniqueSkillTreeTitle(baseTitle, suffix = '') {
   return buildUniqueSkillTreeTitle(
@@ -8479,7 +8151,7 @@ function createUniqueSkillTreeTitle(baseTitle, suffix = '') {
 
 /**
  * Der Manager legt den Tree an; der Tree-View wechselt direkt dorthin und
- * öffnet den Edit-Modus fürs Basis-Layout.
+ * Ã¶ffnet den Edit-Modus fÃ¼rs Basis-Layout.
  *
  * @param {{id: string, title: string}} created
  */
@@ -8494,11 +8166,11 @@ function handleManagerCreated(created) {
 }
 
 /**
- * Exportiert den aktuell geöffneten Skilltree als JSON-Datei.
+ * Exportiert den aktuell geÃ¶ffneten Skilltree als JSON-Datei.
  * Quelle ist bewusst der In-Memory-Stand (nodes/edges), damit auch die
- * letzte Änderung enthalten ist, die noch nicht gespeichert wurde.
+ * letzte Ã„nderung enthalten ist, die noch nicht gespeichert wurde.
  *
- * Persönliche Daten (Notizen, Mastery, Aktivierungsstatus) werden nur
+ * PersÃ¶nliche Daten (Notizen, Mastery, Aktivierungsstatus) werden nur
  * aufgenommen, wenn die jeweilige Export-Option aktiv ist.
  */
 function exportActiveSkillTree(options = {}) {
@@ -8514,7 +8186,7 @@ function exportActiveSkillTree(options = {}) {
   if (!id || !meta) {
     Notify.create({
       type: 'warning',
-      message: 'Kein Skilltree geöffnet.'
+      message: 'Kein Skilltree geÃ¶ffnet.'
     })
 
     return false
@@ -8533,7 +8205,7 @@ function exportActiveSkillTree(options = {}) {
   if (!treeState) {
     Notify.create({
       type: 'warning',
-      message: 'Für diesen Skilltree ist kein Stand vorhanden.'
+      message: 'FÃ¼r diesen Skilltree ist kein Stand vorhanden.'
     })
 
     return false
@@ -8592,7 +8264,7 @@ function exportActiveSkillTree(options = {}) {
   link.click()
   link.remove()
 
-  // Verzögert freigeben: Manche Browser (v. a. Safari) brechen den Download
+  // VerzÃ¶gert freigeben: Manche Browser (v. a. Safari) brechen den Download
   // ab, wenn die Blob-URL im selben Tick widerrufen wird.
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 
@@ -8602,9 +8274,9 @@ function exportActiveSkillTree(options = {}) {
 }
 
 /**
- * Öffnet den Share-Dialog mit dem aktuell sichtbaren Stand.
+ * Ã–ffnet den Share-Dialog mit dem aktuell sichtbaren Stand.
  * Sub-Trees (`composition`) und Fortschritt werden bewusst nicht
- * mitgegeben; die Registry sanitisiert zusätzlich.
+ * mitgegeben; die Registry sanitisiert zusÃ¤tzlich.
  */
 function openShareDialog() {
   const id = activeSkillTreeId.value
@@ -8622,7 +8294,7 @@ function openShareDialog() {
   if (!id || !meta || !treeState) {
     Notify.create({
       type: 'warning',
-      message: 'Für diesen Skilltree ist noch kein Stand vorhanden.'
+      message: 'FÃ¼r diesen Skilltree ist noch kein Stand vorhanden.'
     })
 
     return
@@ -8663,7 +8335,7 @@ function triggerSkillTreeImport() {
 async function handleSkillTreeFile(event) {
   const file = event.target.files?.[0]
 
-  // Zurücksetzen, damit dieselbe Datei erneut gewählt werden kann.
+  // ZurÃ¼cksetzen, damit dieselbe Datei erneut gewÃ¤hlt werden kann.
   event.target.value = ''
 
   if (!file) {
@@ -8687,7 +8359,7 @@ async function handleSkillTreeFile(event) {
 /**
  * Importiert einen Skilltree als NEUEN eigenen Tree.
  *
- * Bewusst kein Überschreiben: Der Import bekommt immer eine eigene ID.
+ * Bewusst kein Ãœberschreiben: Der Import bekommt immer eine eigene ID.
  * Alle Node- und Edge-IDs werden neu vergeben, damit ein exportierter
  * Seed-Tree nicht als "fremder Tree" erkannt und beim Laden verworfen wird.
  */
@@ -8695,7 +8367,7 @@ function importSkillTree(payload, fileName = '') {
   if (!Array.isArray(payload?.nodes)) {
     Notify.create({
       type: 'negative',
-      message: 'Ungültige Skilltree-Datei: "nodes" fehlt.'
+      message: 'UngÃ¼ltige Skilltree-Datei: "nodes" fehlt.'
     })
 
     return
@@ -8743,10 +8415,10 @@ function importSkillTree(payload, fileName = '') {
         y: Number(node.position?.y) || 0
       },
       data: {
-        // Defaults zuerst: Eine unvollständige Fremd-Datei darf keinen
+        // Defaults zuerst: Eine unvollstÃ¤ndige Fremd-Datei darf keinen
         // Node ohne Titel/Rarity/State erzeugen.
         title: 'Importierter Skill',
-        icon: '✨',
+        icon: 'âœ¨',
         description: '',
         rarity: 'common',
         mastery: 0,
@@ -8787,10 +8459,27 @@ function importSkillTree(payload, fileName = '') {
       id,
       title,
       // Muss zur gespeicherten Version passen: saveSkillTree() stempelt
-      // später mit dieser Metadaten-Version.
+      // spÃ¤ter mit dieser Metadaten-Version.
       version: Number(payload.version) || 1,
       skills: [],
       connections: []
+    }
+  }
+
+  // Quellen-BlÃ¶cke aus der Datei Ã¼ber ihre URL auflÃ¶sen. Fremde `sourceId`s
+  // existieren hier nicht und werden ersetzt; die neuen IDs bekommen ihren
+  // eigenen Skill-Tag.
+  for (const node of nodes) {
+    if (!Array.isArray(node.data?.content) || node.data.content.length === 0) {
+      continue
+    }
+
+    node.data = {
+      ...node.data,
+      content: adoptImportedSkillSources({
+        skillId: node.id,
+        content: node.data.content
+      })
     }
   }
 
@@ -8807,13 +8496,13 @@ function importSkillTree(payload, fileName = '') {
 
   Notify.create({
     type: 'positive',
-    message: `„${title}“ importiert (${nodes.length} Skills).`
+    message: `â€ž${title}â€œ importiert (${nodes.length} Skills).`
   })
 }
 
 /**
- * Lädt einen Tree direkt aus der Verwaltungsliste.
- * Ausgeblendete Trees sind im Select nicht wählbar und werden dabei
+ * LÃ¤dt einen Tree direkt aus der Verwaltungsliste.
+ * Ausgeblendete Trees sind im Select nicht wÃ¤hlbar und werden dabei
  * wieder eingeblendet.
  */
 function loadSkillTreeFromMenu(id) {
@@ -8832,8 +8521,8 @@ function loadSkillTreeFromMenu(id) {
 }
 
 /**
- * Öffnet die Fokus-Ansicht als eigene Full-Page-Route. Die drei Slots
- * werden dort aus `focusViewTreeIds` geladen und sind unabhängig vom
+ * Ã–ffnet die Fokus-Ansicht als eigene Full-Page-Route. Die drei Slots
+ * werden dort aus `focusViewTreeIds` geladen und sind unabhÃ¤ngig vom
  * aktiven Tree der normalen Ansicht.
  */
 function openFocusView() {
@@ -8864,13 +8553,17 @@ function openSkillsPage() {
 function requestDeleteActiveSkillTree() {
   const id = activeSkillTreeId.value
   const usage = skillTreeStore.getTreeUsage(id)
+  const treeNodes = id === activeSkillTreeId.value
+    ? nodes.value
+    : (skillTreeStore.getSkillTree(id)?.nodes ?? [])
 
   treeToDelete.value = {
     id,
     title: allSkillTrees.value[id]?.title ?? id,
     isCustom: isCustomSkillTree(id),
     parents: usage.parents,
-    subtreeCount: usage.subtreeCount
+    subtreeCount: usage.subtreeCount,
+    sourcesToDelete: countTreeSourceDeletions(treeNodes)
   }
 
   showTreeMenu.value = false
@@ -8888,13 +8581,13 @@ function confirmDeleteSkillTree() {
 
   const visibleCount = Object.keys(visibleSkillTrees.value).length
 
-  // Ein eigener Tree ist danach weg – der letzte sichtbare darf nicht
-  // gelöscht werden, sonst bliebe die Auswahl leer.
+  // Ein eigener Tree ist danach weg â€“ der letzte sichtbare darf nicht
+  // gelÃ¶scht werden, sonst bliebe die Auswahl leer.
   if (target.isCustom && visibleCount <= 1) {
     Notify.create({
       type: 'warning',
       message:
-        'Der letzte sichtbare Skilltree kann nicht gelöscht werden. ' +
+        'Der letzte sichtbare Skilltree kann nicht gelÃ¶scht werden. ' +
         'Lege zuerst einen weiteren an oder blende einen Seed-Tree ein.'
     })
 
@@ -8903,14 +8596,14 @@ function confirmDeleteSkillTree() {
     return
   }
 
-  // Referenzen aus Main-Trees lösen. Die Sub-Trees selbst bleiben dabei
-  // unangetastet – hier wird nur der zu löschende Tree entfernt.
+  // Referenzen aus Main-Trees lÃ¶sen. Die Sub-Trees selbst bleiben dabei
+  // unangetastet â€“ hier wird nur der zu lÃ¶schende Tree entfernt.
   for (const parentId of target.parents ?? []) {
     skillTreeStore.removeSubtree(parentId, target.id)
   }
 
-  // Falls der aktive Tree betroffen ist: auch die In-Memory-Kanten säubern,
-  // sonst schreibt der nächste Save die verwaisten Verknüpfungen zurück.
+  // Falls der aktive Tree betroffen ist: auch die In-Memory-Kanten sÃ¤ubern,
+  // sonst schreibt der nÃ¤chste Save die verwaisten VerknÃ¼pfungen zurÃ¼ck.
   if ((target.parents ?? []).includes(activeSkillTreeId.value)) {
     const removedNodeIds = new Set([
       `subtree-card-${target.id}`,
@@ -8922,9 +8615,21 @@ function confirmDeleteSkillTree() {
     )
   }
 
-  // Gespeicherten Stand in beiden Fällen entfernen.
-  skillTreeStore.resetSkillTree(target.id)
+  // Quellen-Verlinkungen der Skills dieses Trees lÃ¶sen. Dabei gilt die
+  // normale Regel: nur Quellen, die ausschlieÃŸlich hier hÃ¤ngen, verschwinden.
+  const deletedTreeNodes = target.id === activeSkillTreeId.value
+    ? nodes.value
+    : (skillTreeStore.getSkillTree(target.id)?.nodes ?? [])
 
+  for (const node of deletedTreeNodes) {
+    releaseSkillSources({
+      skillId: node.id,
+      content: node.data?.content
+    })
+  }
+
+  // Gespeicherten Stand in beiden FÃ¤llen entfernen.
+  skillTreeStore.resetSkillTree(target.id)
   // Einen gesetzten Anzeigenamen ebenfalls verwerfen, damit ein neu
   // eingeblendeter Seed wieder seinen Originaltitel bekommt.
   const nextTitles = {...(skillTreeSettingsStore.skillTreeTitles ?? {})}
@@ -8949,8 +8654,8 @@ function confirmDeleteSkillTree() {
     !isSkillTreeHidden(target.id) &&
     visibleCount > 1
   ) {
-    // Seed-Trees liegen im Code: "Löschen" heißt zurücksetzen + ausblenden.
-    // Über das Auge im Menü lassen sie sich wieder einblenden (frischer Seed).
+    // Seed-Trees liegen im Code: "LÃ¶schen" heiÃŸt zurÃ¼cksetzen + ausblenden.
+    // Ãœber das Auge im MenÃ¼ lassen sie sich wieder einblenden (frischer Seed).
     skillTreeSettingsStore.hiddenSkillTrees = [
       ...hiddenSkillTreeIds.value,
       target.id
@@ -8991,12 +8696,12 @@ function toggleSkill(nodeId) {
     return
   }
 
-  // AN/AUS: „mastered“ zählt als AN. Ein gemeisterter Skill lässt sich
-  // also deaktivieren und behält dabei über die Mastery seinen Gold-Look.
+  // AN/AUS: â€žmasteredâ€œ zÃ¤hlt als AN. Ein gemeisterter Skill lÃ¤sst sich
+  // also deaktivieren und behÃ¤lt dabei Ã¼ber die Mastery seinen Gold-Look.
   const isOn = node.data.state === 'active' || node.data.state === 'mastered'
 
-  // AVAILABLE → ACTIVE (bei voller Mastery macht updateSkillAvailability
-  // daraus sofort wieder „mastered“).
+  // AVAILABLE â†’ ACTIVE (bei voller Mastery macht updateSkillAvailability
+  // daraus sofort wieder â€žmasteredâ€œ).
   if (!isOn && node.data.state === 'available') {
     nodes.value = nodes.value.map(node =>
       node.id === nodeId
@@ -9014,7 +8719,7 @@ function toggleSkill(nodeId) {
     refreshSelectedNode()
   }
 
-  // ACTIVE/MASTERED → AVAILABLE
+  // ACTIVE/MASTERED â†’ AVAILABLE
   else if (isOn && canDeactivateSkill(nodeId)) {
     nodes.value = nodes.value.map(node =>
       node.id === nodeId
@@ -9036,8 +8741,8 @@ function toggleSkill(nodeId) {
 /**
  * Mittelpunkt des aktuell sichtbaren Canvas-Bereichs in Flow-Koordinaten.
  *
- * Unsere Node-Position ist der Mittelpunkt des Nodes – der Wert kann daher
- * direkt als position übernommen werden. Berücksichtigt Pan und Zoom.
+ * Unsere Node-Position ist der Mittelpunkt des Nodes â€“ der Wert kann daher
+ * direkt als position Ã¼bernommen werden. BerÃ¼cksichtigt Pan und Zoom.
  */
 function getViewportCenterPosition() {
   const container =
@@ -9089,7 +8794,7 @@ function addHeaderNode() {
 }
 
 function addSkill() {
-  // Defensive Absicherung: Strukturänderungen nur im Edit-Modus.
+  // Defensive Absicherung: StrukturÃ¤nderungen nur im Edit-Modus.
   if (!isEditMode.value) {
     return
   }
@@ -9099,7 +8804,7 @@ function addSkill() {
   const newSkill = {
     id,
     title: 'Neuer Skill',
-    icon: '✨',
+    icon: 'âœ¨',
     description: '',
     rarity: 'common',
     mastery: 0,
@@ -9125,7 +8830,7 @@ function addSkill() {
 }
 
 /**
- * Öffnet den Bestätigungsdialog für einen Node (aus dem Node-Menü oder
+ * Ã–ffnet den BestÃ¤tigungsdialog fÃ¼r einen Node (aus dem Node-MenÃ¼ oder
  * dem Detail-Panel).
  */
 function requestDeleteSkill(nodeId) {
@@ -9141,7 +8846,7 @@ function requestDeleteSkill(nodeId) {
 
 /**
  * Entfernt den Node samt seiner Verbindungen.
- * Nur im Edit-Modus, Auslöser ist der Bestätigungsdialog.
+ * Nur im Edit-Modus, AuslÃ¶ser ist der BestÃ¤tigungsdialog.
  */
 function confirmDeleteSkill() {
   const node = nodeToDelete.value
@@ -9152,6 +8857,12 @@ function confirmDeleteSkill() {
   if (!node || !isEditMode.value) {
     return
   }
+
+  // Quellen, die nur Ã¼ber diesen Skill hÃ¤ngen, mit aufrÃ¤umen.
+  releaseSkillSources({
+    skillId: node.id,
+    content: node.data?.content
+  })
 
   nodes.value = nodes.value.filter(item => item.id !== node.id)
 
@@ -9170,7 +8881,7 @@ function confirmDeleteSkill() {
     activeSkillVideoId.value = null
   }
 
-  // Ein gelöschter Skill kann einen Header-Branch unvollständig machen
+  // Ein gelÃ¶schter Skill kann einen Header-Branch unvollstÃ¤ndig machen
   // (Gold muss ggf. wieder verschwinden).
   updateSkillAvailability()
 }
@@ -9209,6 +8920,16 @@ function duplicateSkill(nodeId) {
     y: source.position.y + 40
   }
 
+  // Der Klon referenziert dieselben Quellen: eigener Skill-Tag muss dazu,
+  // sonst fehlt die Referenz beim AufrÃ¤umen und in der Quellen-Seite.
+  if (Array.isArray(clone.data?.content)) {
+    syncSkillSources({
+      skillId: newId,
+      content: clone.data.content,
+      previousContent: []
+    })
+  }
+
   nodes.value = [
     ...nodes.value,
     clone
@@ -9221,9 +8942,9 @@ function duplicateSkill(nodeId) {
  * Ersetzt einen Skill durch einen Header (oder umgekehrt) an derselben
  * Position. ID, Titel und alle Verbindungen bleiben erhalten.
  *
- * Skill → Header: Alle Skill-Daten (Beschreibung, Icon, Bild, Rarity,
+ * Skill â†’ Header: Alle Skill-Daten (Beschreibung, Icon, Bild, Rarity,
  * Mastery, Status, Inhalte) entfallen.
- * Header → Skill: Frischer Skill mit Default-Werten, nur der Titel bleibt.
+ * Header â†’ Skill: Frischer Skill mit Default-Werten, nur der Titel bleibt.
  */
 function replaceNodeType(nodeId) {
   if (!isEditMode.value) {
@@ -9239,6 +8960,14 @@ function replaceNodeType(nodeId) {
   const isHeader = source.type === 'header'
   const title = source.data?.title ?? ''
   const nextType = isHeader ? 'skill' : 'header'
+
+  // Skill â†’ Header verwirft die Inhalte: Quellen-Verlinkung vorher lÃ¶sen.
+  if (!isHeader) {
+    releaseSkillSources({
+      skillId: source.id,
+      content: source.data?.content
+    })
+  }
   const nextData = isHeader
     ? {
       id: source.id,
@@ -9270,19 +8999,19 @@ function replaceNodeType(nodeId) {
     node.id === nodeId ? replacement : node
   )
 
-  // Header-Status und Freischaltungen aus den (unveränderten) Kanten neu
-  // berechnen. Kanten referenzieren nur die ID und bleiben dadurch gültig.
+  // Header-Status und Freischaltungen aus den (unverÃ¤nderten) Kanten neu
+  // berechnen. Kanten referenzieren nur die ID und bleiben dadurch gÃ¼ltig.
   updateSkillAvailability()
   refreshSelectedNode()
 
-  // Andere Node-Komponente (Header ↔ Skill) hat andere Handles → neu messen.
+  // Andere Node-Komponente (Header â†” Skill) hat andere Handles â†’ neu messen.
   nextTick(() => updateNodeInternals())
 
   Notify.create({
     type: 'positive',
     message: isHeader
-      ? `„${title}“ ist jetzt ein Skill.`
-      : `„${title}“ ist jetzt ein Header.`
+      ? `â€ž${title}â€œ ist jetzt ein Skill.`
+      : `â€ž${title}â€œ ist jetzt ein Header.`
   })
 }
 
@@ -9319,7 +9048,7 @@ function refreshSkillClipboard() {
 
 /**
  * Legt eine Kopie des Nodes in der Zwischenablage ab (ein fester Key).
- * Enthält bewusst den kompletten Node inkl. Inhalt/Mastery/State.
+ * EnthÃ¤lt bewusst den kompletten Node inkl. Inhalt/Mastery/State.
  */
 function copySkill(nodeId) {
   if (!isEditMode.value) {
@@ -9358,7 +9087,7 @@ function copySkill(nodeId) {
 
   Notify.create({
     type: 'positive',
-    message: `„${node.data.title}“ kopiert. Über „+ Skill einfügen“ einsetzen.`
+    message: `â€ž${node.data.title}â€œ kopiert. Ãœber â€ž+ Skill einfÃ¼genâ€œ einsetzen.`
   })
 }
 
@@ -9405,7 +9134,7 @@ function pasteSkill() {
 
   Notify.create({
     type: 'positive',
-    message: `„${clone.data.title}“ eingefügt.`
+    message: `â€ž${clone.data.title}â€œ eingefÃ¼gt.`
   })
 }
 
@@ -9437,8 +9166,8 @@ function updateSkill(property, value) {
     }
   })
 
-  // Mastery/State können die Verfügbarkeit bzw. die Meisterung verändern
-  // (z. B. aktiver Skill erreicht 100% Mastery → gemeistert).
+  // Mastery/State kÃ¶nnen die VerfÃ¼gbarkeit bzw. die Meisterung verÃ¤ndern
+  // (z. B. aktiver Skill erreicht 100% Mastery â†’ gemeistert).
   if (['mastery', 'state'].includes(property)) {
     updateSkillAvailability({
       animateUnlocks: property === 'state' && value === 'active'
@@ -9448,9 +9177,8 @@ function updateSkill(property, value) {
   selectedNode.value = nodes.value.find(
     node => node.id === selectedId
   )
-
-  // Header-Größe hängt am Titel (ein-/mehrzeilig): Handles und Kanten
-  // nach dem nächsten Render neu messen.
+  // Header-GrÃ¶ÃŸe hÃ¤ngt am Titel (ein-/mehrzeilig): Handles und Kanten
+  // nach dem nÃ¤chsten Render neu messen.
   if (
     selectedNode.value?.type === 'header' &&
     ['title', 'multiline'].includes(property)
@@ -9460,10 +9188,51 @@ function updateSkill(property, value) {
 }
 
 /**
- * Speichert die Bildposition (Pan/Zoom) eines Nodes im Node-Datensatz.
- * `imageFit = {x, y, scale}` (Prozent/Scale) – dadurch reproduzierbar.
+ * Speichert die Inhalte eines Skills und gleicht die Quellen-BlÃ¶cke mit dem
+ * Quellen-Store ab (neue anlegen, entfernte VerknÃ¼pfungen lÃ¶sen).
+ * LÃ¤uft bewusst vor dem eigentlichen Speichern, damit die BlÃ¶cke ihre
+ * `sourceId` schon tragen.
  */
-function setNodeImageFit(nodeId, fit) {
+function applySkillContent(blocks) {
+  const node = selectedNode.value
+
+  if (!node || selectedNodeIsEmbedded.value) {
+    return
+  }
+
+  const previousContent = Array.isArray(node.data?.content)
+    ? node.data.content
+    : []
+  const nextContent = (Array.isArray(blocks) ? blocks : [])
+    .map(block => ({...block}))
+
+  syncSkillSources({
+    skillId: node.id,
+    content: nextContent,
+    previousContent
+  })
+
+  updateSkill('content', nextContent)
+
+  showContentSettings.value = false
+}
+
+function resolveSkillSource(block) {
+  return block?.sourceId ? sourcesStore.getSource(block.sourceId) : null
+}
+
+function markSkillSourceUsed(block) {
+  const source = resolveSkillSource(block)
+
+  if (source) {
+    sourcesStore.markSourceUsed(source.id)
+  }
+}
+
+/**
+ * Speichert die Bildposition (Pan/Zoom) eines Nodes im Node-Datensatz.
+ * `imageFit = {x, y, scale}` (Prozent/Scale) â€“ dadurch reproduzierbar.
+ */function setNodeImageFit(nodeId, fit) {
   nodes.value = nodes.value.map(node => {
     if (node.id !== nodeId) {
       return node
@@ -9497,7 +9266,7 @@ function resetNodeImageFit(nodeId) {
   }
 }
 
-// Ein Icon-Feld = genau ein Graphem. Intl.Segmenter hält auch
+// Ein Icon-Feld = genau ein Graphem. Intl.Segmenter hÃ¤lt auch
 // zusammengesetzte Emojis (Flags, ZWJ-Familien) zusammen.
 const iconGraphemeSegmenter =
   typeof Intl !== 'undefined' && Intl.Segmenter
@@ -9549,8 +9318,8 @@ async function handleSkillImageUpload(event) {
   try {
     const dataUrl = await readImageFileAsDataUrl(file)
 
-    // Während des Verkleinerns kann ein anderer Node ausgewählt worden
-    // sein – dann das Bild nicht am falschen Node landen lassen.
+    // WÃ¤hrend des Verkleinerns kann ein anderer Node ausgewÃ¤hlt worden
+    // sein â€“ dann das Bild nicht am falschen Node landen lassen.
     if (selectedNode.value?.id !== targetNodeId) {
       return
     }
@@ -9560,17 +9329,17 @@ async function handleSkillImageUpload(event) {
 
     Notify.create({
       type: 'positive',
-      message: 'Bild übernommen.'
+      message: 'Bild Ã¼bernommen.'
     })
   } catch (error) {
     Notify.create({
       type: 'negative',
-      message: error?.message || 'Das Bild konnte nicht übernommen werden.'
+      message: error?.message || 'Das Bild konnte nicht Ã¼bernommen werden.'
     })
   } finally {
     isUploadingSkillImage.value = false
 
-    // Auswahl zurücksetzen, damit dieselbe Datei erneut gewählt werden kann.
+    // Auswahl zurÃ¼cksetzen, damit dieselbe Datei erneut gewÃ¤hlt werden kann.
     event.target.value = ''
   }
 }
@@ -9581,11 +9350,11 @@ async function handleSkillImageUpload(event) {
 
 function handleNodesChange(changes) {
   changes.forEach(change => {
-    // Karten/Frames sind keine Skill-Nodes: Position/Größe werden separat
+    // Karten/Frames sind keine Skill-Nodes: Position/GrÃ¶ÃŸe werden separat
     // gepflegt. Beim (Multi-)Drag aktualisieren wir nur den lokalen
     // Override; in den Store schreibt erst der Drag-Stop.
-    // Eingebettete Sub-Tree-Nodes dürfen ihre Größe melden, aber keine
-    // Position ändern (read-only).
+    // Eingebettete Sub-Tree-Nodes dÃ¼rfen ihre GrÃ¶ÃŸe melden, aber keine
+    // Position Ã¤ndern (read-only).
     if (
       change.id?.startsWith('subtree-card-') ||
       change.id?.startsWith('subtree-frame-')
@@ -9614,8 +9383,8 @@ function handleNodesChange(changes) {
       return
     }
 
-    // Geänderte Node-Größe übernehmen (z. B. nach Titel-/Content-Änderung).
-    // Der Mittelpunkt bleibt dabei unverändert; flowNodes positioniert neu.
+    // GeÃ¤nderte Node-GrÃ¶ÃŸe Ã¼bernehmen (z. B. nach Titel-/Content-Ã„nderung).
+    // Der Mittelpunkt bleibt dabei unverÃ¤ndert; flowNodes positioniert neu.
     if (change.type === 'dimensions' && change.dimensions) {
       const current = nodeDimensions.value[change.id]
 
@@ -9635,8 +9404,8 @@ function handleNodesChange(changes) {
         }
       }
 
-      // Während eines Design-Wechsels (alle Nodes gerendert) den Culling-
-      // Timer zurücksetzen, damit erst nach der letzten Messung wieder
+      // WÃ¤hrend eines Design-Wechsels (alle Nodes gerendert) den Culling-
+      // Timer zurÃ¼cksetzen, damit erst nach der letzten Messung wieder
       // gecullt wird.
       if (renderAllNodes.value) {
         clearTimeout(designRenderTimer)
@@ -9653,7 +9422,7 @@ function handleNodesChange(changes) {
       return
     }
 
-    // Vue Flow liefert die obere linke Ecke – wir speichern den Mittelpunkt.
+    // Vue Flow liefert die obere linke Ecke â€“ wir speichern den Mittelpunkt.
     const size = nodeDimensions.value[change.id] || DEFAULT_NODE_SIZE
 
     nodes.value = nodes.value.map(node => {
@@ -9683,7 +9452,7 @@ function isExternalLinkEndpoint(nodeId) {
   )
 }
 
-// Diese Endpunkte sind reine Info-/Verknüpfungs-Nodes: keine
+// Diese Endpunkte sind reine Info-/VerknÃ¼pfungs-Nodes: keine
 // Prerequisite-Kanten, kein State-Pass-Through.
 function isVisualOnlyEndpoint(nodeId) {
   return isSubtreeEndpoint(nodeId) || isExternalLinkEndpoint(nodeId)
@@ -9697,7 +9466,7 @@ function handleConnect(connection) {
   const source = connection.source
   const target = connection.target
 
-  // Zwischen zwei Nodes darf nur EINE Verbindung existieren – egal in
+  // Zwischen zwei Nodes darf nur EINE Verbindung existieren â€“ egal in
   // welche Richtung. Ein zweiter Versuch auf dasselbe Paar wird
   // abgelehnt, statt eine doppelte Kante anzulegen.
   const alreadyConnected = edges.value.some(edge =>
@@ -9707,7 +9476,7 @@ function handleConnect(connection) {
 
   if (alreadyConnected) {
     Notify.create({
-      message: 'Nicht möglich: Zwischen diesen beiden Nodes existiert bereits eine Verbindung.',
+      message: 'Nicht mÃ¶glich: Zwischen diesen beiden Nodes existiert bereits eine Verbindung.',
       color: 'negative'
     })
 
@@ -9721,8 +9490,8 @@ function handleConnect(connection) {
     : 'related'
 
   // Referenzkarten, Sub-Trees und External-Link-Nodes sind nur visuell
-  // verknüpft. Prerequisite würde den State-Fluss beeinflussen und wird
-  // deshalb zu „Verwandt“.
+  // verknÃ¼pft. Prerequisite wÃ¼rde den State-Fluss beeinflussen und wird
+  // deshalb zu â€žVerwandtâ€œ.
   const blocksPrerequisite =
     isVisualOnlyEndpoint(source) || isVisualOnlyEndpoint(target)
 
@@ -9746,7 +9515,7 @@ function handleConnect(connection) {
     wouldCreatePrerequisiteCycle(newEdge.id, newEdge)
   ) {
     Notify.create({
-      message: 'Nicht möglich: Diese Verbindung würde einen Zyklus erzeugen.',
+      message: 'Nicht mÃ¶glich: Diese Verbindung wÃ¼rde einen Zyklus erzeugen.',
       color: 'negative'
     })
 
@@ -9763,7 +9532,7 @@ function handleConnect(connection) {
   }
 }
 
-// Mastery im View-Modus um feste Beträge ändern (±1/±5/±10/±50).
+// Mastery im View-Modus um feste BetrÃ¤ge Ã¤ndern (Â±1/Â±5/Â±10/Â±50).
 function changeMastery(amount) {
   if (!selectedNode.value || !canEditMastery.value) {
     return
@@ -9780,7 +9549,7 @@ function changeMastery(amount) {
 }
 
 /**
- * Fortschritt innerhalb der aktuellen Stufe (0–100).
+ * Fortschritt innerhalb der aktuellen Stufe (0â€“100).
  * Am oberen Rand einer Stufe bewusst 100 %, damit der Slider beim
  * Herunterziehen wieder auf der vorherigen Stufe oben landet.
  */
@@ -9798,8 +9567,8 @@ function levelProgressPercent(value, level, minValue, maxValue) {
 }
 
 /**
- * Setzt den stufenrelativen Fortschritt (0–100) mit Stufenwechsel:
- * 100 % → nächste Stufe (Slider bei 0), 0 % → vorherige Stufe (Slider 100).
+ * Setzt den stufenrelativen Fortschritt (0â€“100) mit Stufenwechsel:
+ * 100 % â†’ nÃ¤chste Stufe (Slider bei 0), 0 % â†’ vorherige Stufe (Slider 100).
  */
 function applyLevelProgress(progress, field, level, minValue, maxValue, canEdit) {
   if (!canEdit) {
@@ -9842,8 +9611,8 @@ function applyLevelProgress(progress, field, level, minValue, maxValue, canEdit)
   return false
 }
 
-// Während eines Drags nur EIN Stufenwechsel: Ein kurzer Zeit-Lock
-// verhindert Ketten-Sprünge, falls der Zeiger am Rand bleibt.
+// WÃ¤hrend eines Drags nur EIN Stufenwechsel: Ein kurzer Zeit-Lock
+// verhindert Ketten-SprÃ¼nge, falls der Zeiger am Rand bleibt.
 let masteryLevelJumpUntil = 0
 let xpLevelJumpUntil = 0
 
@@ -9894,8 +9663,8 @@ function resetXpLevelJumpLock() {
 }
 
 /**
- * Slider im Edit-Modus: Prozent- und 1–MASTERY_MAX-Modus teilen sich denselben
- * Setter; der Slider liefert je nach Modus 0–100 oder 0–MASTERY_MAX.
+ * Slider im Edit-Modus: Prozent- und 1â€“MASTERY_MAX-Modus teilen sich denselben
+ * Setter; der Slider liefert je nach Modus 0â€“100 oder 0â€“MASTERY_MAX.
  */
 function setMasterySlider(value) {
   if (!canEditMastery.value) {
@@ -9912,7 +9681,7 @@ function setMasterySlider(value) {
 
 /**
  * Stufen-Sprung: setzt die Mastery exakt auf die Untergrenze der Zielstufe.
- * `−1` von Level 2 führt damit auf 200 (Level 1), nicht auf 399.
+ * `âˆ’1` von Level 2 fÃ¼hrt damit auf 200 (Level 1), nicht auf 399.
  */
 function changeMasteryLevel(direction) {
   if (!selectedNode.value || !canEditMastery.value) {
@@ -9929,9 +9698,9 @@ function changeMasteryLevel(direction) {
 }
 
 /**
- * Rundet einen Slider-Wert auf den nächsten 5er-Schritt und klemmt ihn
- * in den gültigen Bereich. Der Slider selbst hat `step=5`; das Runden
- * hier ist die Absicherung für programmatische/ältere Werte.
+ * Rundet einen Slider-Wert auf den nÃ¤chsten 5er-Schritt und klemmt ihn
+ * in den gÃ¼ltigen Bereich. Der Slider selbst hat `step=5`; das Runden
+ * hier ist die Absicherung fÃ¼r programmatische/Ã¤ltere Werte.
  */
 function snapMasteryToStep(value) {
   const rounded =
@@ -9940,7 +9709,7 @@ function snapMasteryToStep(value) {
   return Math.max(0, Math.min(MASTERY_MAX, rounded))
 }
 
-// XP im View-Modus um feste Beträge ändern (Wissen, 0-XP_MAX).
+// XP im View-Modus um feste BetrÃ¤ge Ã¤ndern (Wissen, 0-XP_MAX).
 function changeXp(amount) {
   if (!selectedNode.value || !canEditXp.value) {
     return
@@ -9952,7 +9721,7 @@ function changeXp(amount) {
 }
 
 /**
- * XP-Slider im Edit-Modus: Prozent oder 1–XP_MAX.
+ * XP-Slider im Edit-Modus: Prozent oder 1â€“XP_MAX.
  */
 function setXpSlider(value) {
   if (!canEditXp.value) {
@@ -9998,7 +9767,7 @@ function confirmLayout() {
   if (layoutStrategyNeedsFocus(strategy) && !layoutFocusTargetLabel.value) {
     Notify.create({
       type: 'warning',
-      message: 'Für den Fokus-Layout zuerst einen Skill auswählen.',
+      message: 'FÃ¼r den Fokus-Layout zuerst einen Skill auswÃ¤hlen.',
       timeout: 2200
     })
     return
@@ -10018,7 +9787,7 @@ function openLayoutDialog() {
 
 /**
  * Adjazenz aller sichtbaren Skill-/Header-Nodes (ungerichtet, ohne
- * Sub-Tree-Endpunkte). Basis für das Fokus-Layout.
+ * Sub-Tree-Endpunkte). Basis fÃ¼r das Fokus-Layout.
  */
 function buildLayoutAdjacency() {
   const adjacency = new Map(nodes.value.map(node => [node.id, []]))
@@ -10041,7 +9810,7 @@ function buildLayoutAdjacency() {
 }
 
 /**
- * Fokus-Layout: der gewählte Skill bleibt an seiner Position, alle
+ * Fokus-Layout: der gewÃ¤hlte Skill bleibt an seiner Position, alle
  * anderen Nodes werden nach Graph-Abstand in geraden Reihen darunter
  * verteilt (Breite zentriert unter dem Fokus).
  */
@@ -10125,8 +9894,8 @@ function buildFocusTargets(focusId, spacing) {
 }
 
 /**
- * Prerequisite-Mitte: behält das Dagre-Layout, verschiebt aber jede
- * Rang-Zeile so, dass der Knoten der längsten Prerequisite-Kette exakt
+ * Prerequisite-Mitte: behÃ¤lt das Dagre-Layout, verschiebt aber jede
+ * Rang-Zeile so, dass der Knoten der lÃ¤ngsten Prerequisite-Kette exakt
  * in der Mitte (x = 0) liegt. Zweige bleiben dadurch links/rechts.
  */
 function centerPrerequisiteSpine(targets) {
@@ -10260,9 +10029,9 @@ function layoutSpacingSettings() {
 }
 
 /**
- * Prüft, ob `ancestorId` oberhalb von `nodeId` im Primär-Wald liegt. Wird
- * beim Aufbau als Zyklus-Schutz genutzt (z. B. zwei „verwandte" Skills, die
- * sich gegenseitig als Eltern wählen würden).
+ * PrÃ¼ft, ob `ancestorId` oberhalb von `nodeId` im PrimÃ¤r-Wald liegt. Wird
+ * beim Aufbau als Zyklus-Schutz genutzt (z. B. zwei â€žverwandte" Skills, die
+ * sich gegenseitig als Eltern wÃ¤hlen wÃ¼rden).
  */
 function isForestAncestor(ancestorId, nodeId, parentOf) {
   let cursor = nodeId
@@ -10281,11 +10050,11 @@ function isForestAncestor(ancestorId, nodeId, parentOf) {
 }
 
 /**
- * Primär-Eltern-Regel des Baum-Layouts:
- * - stärkste Kante gewinnt (Prerequisite > Empfohlen > Möglichkeit > Verwandt),
+ * PrimÃ¤r-Eltern-Regel des Baum-Layouts:
+ * - stÃ¤rkste Kante gewinnt (Prerequisite > Empfohlen > MÃ¶glichkeit > Verwandt),
  * - bei Gleichstand die zuerst angelegte Kante,
- * - Kanten, die einen Zyklus schließen würden, werden übersprungen.
- * Die übrigen Kanten bleiben sichtbar, hängen den Node aber nicht um.
+ * - Kanten, die einen Zyklus schlieÃŸen wÃ¼rden, werden Ã¼bersprungen.
+ * Die Ã¼brigen Kanten bleiben sichtbar, hÃ¤ngen den Node aber nicht um.
  */
 function buildPrimaryForest() {
   const nodeById = new Map(nodes.value.map(node => [node.id, node]))
@@ -10345,8 +10114,8 @@ function buildPrimaryForest() {
 }
 
 /**
- * Abstand zwischen zwei Geschwistern: Blätter rücken mit `nodesep`
- * zusammen, sobald ein Zweig Nachfahren hat, wächst die Lücke, damit
+ * Abstand zwischen zwei Geschwistern: BlÃ¤tter rÃ¼cken mit `nodesep`
+ * zusammen, sobald ein Zweig Nachfahren hat, wÃ¤chst die LÃ¼cke, damit
  * Familien als Block erkennbar bleiben.
  */
 function treeSiblingGap(previousId, nextId, childrenOf, spacing) {
@@ -10360,7 +10129,7 @@ function treeSiblingGap(previousId, nextId, childrenOf, spacing) {
 
 /**
  * Zentriert die fertige Baum-Bounding-Box um x = 0. Die Anker-Positionen
- * werden dadurch unabhängig von der Startposition reproduzierbar.
+ * werden dadurch unabhÃ¤ngig von der Startposition reproduzierbar.
  */
 function centerTreePositions(positions) {
   if (positions.size === 0) {
@@ -10386,11 +10155,11 @@ function centerTreePositions(positions) {
 }
 
 /**
- * Baum / Zweige: echte Tidy-Tree-Anordnung. Jeder Node hängt an genau
- * einem primären Eltern-Node, die Kinder eines Nodes bilden einen
- * zusammenhängenden Block, Eltern sitzen mittig über ihren Kindern.
- * Geschwister behalten die Reihenfolge ihrer aktuellen X-Position – wer
- * einen Zweig nach links zieht, sortiert ihn beim nächsten Layout nach links.
+ * Baum / Zweige: echte Tidy-Tree-Anordnung. Jeder Node hÃ¤ngt an genau
+ * einem primÃ¤ren Eltern-Node, die Kinder eines Nodes bilden einen
+ * zusammenhÃ¤ngenden Block, Eltern sitzen mittig Ã¼ber ihren Kindern.
+ * Geschwister behalten die Reihenfolge ihrer aktuellen X-Position â€“ wer
+ * einen Zweig nach links zieht, sortiert ihn beim nÃ¤chsten Layout nach links.
  */
 function buildTreeTargets(spacing) {
   const {childrenOf, roots} = buildPrimaryForest()
@@ -10434,7 +10203,7 @@ function buildTreeTargets(spacing) {
     })
 
     // Ein Eltern-Node ist mindestens so breit wie er selbst, auch wenn
-    // seine Kind-Blöcke schmaler sind.
+    // seine Kind-BlÃ¶cke schmaler sind.
     blockWidth.set(nodeId, Math.max(width, ownWidth))
 
     return blockWidth.get(nodeId)
@@ -10442,7 +10211,7 @@ function buildTreeTargets(spacing) {
 
   roots.forEach(rootId => measure(rootId, 0))
 
-  // Reihenhöhe je Tiefe: Header und Skills können unterschiedlich hoch sein.
+  // ReihenhÃ¶he je Tiefe: Header und Skills kÃ¶nnen unterschiedlich hoch sein.
   const rowHeight = []
 
   nodes.value.forEach(node => {
@@ -10536,10 +10305,10 @@ function buildTreeTargets(spacing) {
 
 /**
  * Hierarchie: alle Verbindungen als Rang-Kante, aber ohne Zyklen. Starke
- * Typen werden zuerst aufgenommen; eine Kante, die einen Kreis schließen
- * würde (z. B. „verwandt“ zurück zu einem Vorfahren), wird übersprungen
- * statt umgedreht. Dadurch liegt kein Node über seinem Voraussetzungs-
- * Elternteil – anders als beim Dagre-`acyclicer`, der Kanten umdreht.
+ * Typen werden zuerst aufgenommen; eine Kante, die einen Kreis schlieÃŸen
+ * wÃ¼rde (z. B. â€žverwandtâ€œ zurÃ¼ck zu einem Vorfahren), wird Ã¼bersprungen
+ * statt umgedreht. Dadurch liegt kein Node Ã¼ber seinem Voraussetzungs-
+ * Elternteil â€“ anders als beim Dagre-`acyclicer`, der Kanten umdreht.
  */
 function buildHierarchyEdges(isLayoutEdge) {
   const candidates = edges.value
@@ -10573,7 +10342,7 @@ function buildHierarchyEdges(isLayoutEdge) {
   const kept = []
 
   for (const edge of candidates) {
-    // Schließt die Kante einen Kreis? Dann nur zeichnen, nicht ranken.
+    // SchlieÃŸt die Kante einen Kreis? Dann nur zeichnen, nicht ranken.
     if (reaches(edge.target, edge.source)) {
       continue
     }
@@ -10588,9 +10357,9 @@ function buildHierarchyEdges(isLayoutEdge) {
 /**
  * Dagre-Anordnungen:
  * - hierarchy: jede Verbindung schiebt das Ziel nach unten (Mehrfach-Eltern
- *   erlaubt). Das ist der reparierte „Hierarchie“-Modus; Nodes ohne Kante
+ *   erlaubt). Das ist der reparierte â€žHierarchieâ€œ-Modus; Nodes ohne Kante
  *   bleiben nicht mehr alle auf Rang 0.
- * - compact: nur die stärkste Kante je Ziel bestimmt den Rang.
+ * - compact: nur die stÃ¤rkste Kante je Ziel bestimmt den Rang.
  */
 function buildDagreTargets(mode, spacing) {
   const graph = new dagre.graphlib.Graph()
@@ -10643,7 +10412,7 @@ function buildDagreTargets(mode, spacing) {
 
       const priority = layoutEdgePriority(edge)
 
-      // Nur die stärkste Kante je Ziel geht ins Ranking. Gleich starke
+      // Nur die stÃ¤rkste Kante je Ziel geht ins Ranking. Gleich starke
       // Kanten bleiben beide drin (Mehrfach-Eltern bleiben sichtbar).
       if (!priority || priority !== bestIncomingPriority.get(edge.target)) {
         return
@@ -10659,7 +10428,7 @@ function buildDagreTargets(mode, spacing) {
     nodes.value.map(node => {
       const position = graph.node(node.id)
 
-      // Dagre liefert bereits den Mittelpunkt – genau unsere Semantik.
+      // Dagre liefert bereits den Mittelpunkt â€“ genau unsere Semantik.
       return [
         node.id,
         {
@@ -10707,7 +10476,7 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
       if (!centered) {
         Notify.create({
           type: 'info',
-          message: 'Keine Prerequisite-Kette gefunden – Standard-Layout bleibt.',
+          message: 'Keine Prerequisite-Kette gefunden â€“ Standard-Layout bleibt.',
           timeout: 2200
         })
       }
@@ -10715,10 +10484,10 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
   }
 
   /*
-   * Karten und Subtree-Frames hängen nicht am Dagre-Graph. Sie werden
+   * Karten und Subtree-Frames hÃ¤ngen nicht am Dagre-Graph. Sie werden
    * bevorzugt direkt neben ihre verbundenen Nodes gelegt (die Kante ist
-   * eine visuelle Verknüpfung). Nur ohne Verbindung – oder wenn rund um
-   * die Anker kein freier Platz ist – landen sie in der Fallback-Spalte
+   * eine visuelle VerknÃ¼pfung). Nur ohne Verbindung â€“ oder wenn rund um
+   * die Anker kein freier Platz ist â€“ landen sie in der Fallback-Spalte
    * rechts neben dem Hauptbaum. frameOrigin ist die linke obere Ecke.
    */
   const subtreeTargets = new Map()
@@ -10749,7 +10518,7 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
       mainRectById.set(node.id, rect)
 
       // Eingeklappte Zweige nicht in die Fit-Bounds aufnehmen: sonst
-      // zoomt "Layout" auf unsichtbare Nodes heraus und lässt Leerraum.
+      // zoomt "Layout" auf unsichtbare Nodes heraus und lÃ¤sst Leerraum.
       if (hiddenNodeIds.value.has(node.id)) {
         return
       }
@@ -10774,7 +10543,7 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
   }
 
   // Verbundene Haupt-Nodes je Karte/Frame (nur direkte Kanten) inkl.
-  // Kanten-Priorität, damit die Karte am stärksten Anker landet.
+  // Kanten-PrioritÃ¤t, damit die Karte am stÃ¤rksten Anker landet.
   const connectedMainNodes = new Map()
   const connectedMainPriority = new Map()
 
@@ -10859,8 +10628,8 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
       continue
     }
 
-    // Stärkste Verbindung zuerst; bei Gleichstand der Anker, der näher
-    // an der Baummitte liegt (verhindert Ausreißer an den Rand).
+    // StÃ¤rkste Verbindung zuerst; bei Gleichstand der Anker, der nÃ¤her
+    // an der Baummitte liegt (verhindert AusreiÃŸer an den Rand).
     anchors.sort((a, b) => {
       if (b.priority !== a.priority) {
         return b.priority - a.priority
@@ -10884,7 +10653,7 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
 
     // Bewusst NUR lokale Kandidaten: unter dem Anker zuerst, dann direkt
     // daneben, dann in einer lokalen Spalte darunter. Keine globale
-    // "rechts neben den ganzen Baum"-Position für verbundene Karten.
+    // "rechts neben den ganzen Baum"-Position fÃ¼r verbundene Karten.
     const candidates = [
       {x: centerX, y: belowY},
       {x: rightX, y: belowY},
@@ -10916,7 +10685,7 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
       .find(candidate => !placedRects.some(rect => overlaps(rect, candidate)))
 
     // Letzter lokaler Ausweg: unterhalb des Baums, aber horizontal am
-    // Anker ausgerichtet (nicht am anderen Ende der Zeichenfläche).
+    // Anker ausgerichtet (nicht am anderen Ende der ZeichenflÃ¤che).
     if (!placement && Number.isFinite(mainMaxY)) {
       let y = mainMaxY + placementGap
       let guard = 0
@@ -10989,7 +10758,7 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
     }
   }
 
-  // Gesamte Ziel-Bounding-Box (Hauptbaum + Karten/Frames) für den Fit.
+  // Gesamte Ziel-Bounding-Box (Hauptbaum + Karten/Frames) fÃ¼r den Fit.
   const contentBounds = Number.isFinite(mainMinX)
     ? entries.reduce(
       (bounds, entry) => {
@@ -11097,7 +10866,7 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
       layoutSubtreeOrigins.value = {}
     }
 
-    // Ergebnis in den Blick holen – inkl. der Karten/Subtree-Frames, die
+    // Ergebnis in den Blick holen â€“ inkl. der Karten/Subtree-Frames, die
     // jetzt rechts neben dem Hauptbaum liegen.
     if (contentBounds) {
       fitLayoutContent(contentBounds)
@@ -11109,8 +10878,8 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
 
 /**
  * Setzt den Viewport so, dass die gesamte Layout-Bounding-Box (Hauptbaum
- * plus Karten/Subtree-Frames) mit Rand sichtbar ist. Deterministisch über
- * Weltkoordinaten – unabhängig davon, wann Vue Flow die Nodes neu misst.
+ * plus Karten/Subtree-Frames) mit Rand sichtbar ist. Deterministisch Ã¼ber
+ * Weltkoordinaten â€“ unabhÃ¤ngig davon, wann Vue Flow die Nodes neu misst.
  */
 function fitLayoutContent(bounds) {
   const container = vueFlow.value?.$el ?? document.querySelector('.vue-flow')
@@ -11154,25 +10923,25 @@ function handleNodeClick({node, event}) {
 
   subtreePointerRootId = null
 
-  // Sub-Tree-Karten sind reine Navigation und öffnen den Tree selbst.
+  // Sub-Tree-Karten sind reine Navigation und Ã¶ffnen den Tree selbst.
   if (node?.type === 'subtreeCard') {
     return
   }
 
-  // External-Link-Nodes öffnen beim Klick die URL (im Node selbst) und
+  // External-Link-Nodes Ã¶ffnen beim Klick die URL (im Node selbst) und
   // haben kein Detail-Panel mit State/Mastery.
   if (node?.type === 'externalLink') {
     return
   }
 
-  // Strg+Klick ändert nur die Auswahl (Datei-Manager-Verhalten) und
-  // lässt das Detail-Panel unangetastet.
+  // Strg+Klick Ã¤ndert nur die Auswahl (Datei-Manager-Verhalten) und
+  // lÃ¤sst das Detail-Panel unangetastet.
   if (event?.ctrlKey || event?.metaKey) {
     return
   }
 
-  // Subtree-Frames sind reine Verknüpfungen: Panel zeigt nur Info,
-  // keine Bearbeitung (Titel gehört zum verlinkten Tree).
+  // Subtree-Frames sind reine VerknÃ¼pfungen: Panel zeigt nur Info,
+  // keine Bearbeitung (Titel gehÃ¶rt zum verlinkten Tree).
   if (node?.type === 'subtreeFrame') {
     selectedNode.value = node
     detailEditMode.value = false
@@ -11181,7 +10950,7 @@ function handleNodeClick({node, event}) {
     return
   }
 
-  // Eingebettete Sub-Tree-Nodes: auswählen, aber read-only.
+  // Eingebettete Sub-Tree-Nodes: auswÃ¤hlen, aber read-only.
   if (node?.data?.embeddedTreeId) {
     hoverPreviewSuppressedNodeId.value = node.id
     selectedNode.value = node
@@ -11203,9 +10972,9 @@ function handleNodeClick({node, event}) {
   }
 
   // Globaler Bearbeiten-Modus hat Vorrang. Im View-Modus bleibt der
-  // zuletzt explizit gewählte Panel-Modus erhalten (sticky), damit man
+  // zuletzt explizit gewÃ¤hlte Panel-Modus erhalten (sticky), damit man
   // mehrere Skills nacheinander bearbeiten kann, ohne jedes Mal neu
-  // umzuschalten. Ein Klick auf die Canvas-Fläche setzt ihn zurück.
+  // umzuschalten. Ein Klick auf die Canvas-FlÃ¤che setzt ihn zurÃ¼ck.
   detailEditMode.value = isEditMode.value
     ? true
     : detailEditMode.value
@@ -11224,7 +10993,7 @@ function onPaneClick() {
   hoverPreviewSuppressedNodeId.value = null
 }
 
-// Hover-Fokus für sehr dezente "Verwandt"-Kanten.
+// Hover-Fokus fÃ¼r sehr dezente "Verwandt"-Kanten.
 function handleNodeMouseEnter({node}) {
   const id = node?.id ?? null
 
@@ -11243,7 +11012,7 @@ function handleNodeMouseLeave({node}) {
     hoveredNodeId.value = null
   }
 
-  // Der geöffnete Node behält nach dem Verlassen seinen echten
+  // Der geÃ¶ffnete Node behÃ¤lt nach dem Verlassen seinen echten
   // (deaktivierten) Look, bis er erneut betreten wird.
   if (id && selectedNode.value?.id === id) {
     hoverPreviewSuppressedNodeId.value = id
@@ -11267,51 +11036,6 @@ function openSkillVideo(videoId) {
 }
 
 // region SKILL TRACKING
-
-/**
- * Füllt das Tracking-Menü vor. Öffnen übernimmt Quasar (q-menu im Button).
- */
-function prepareTrackSkill() {
-  if (
-    !selectedNode.value ||
-    selectedNode.value.type === 'header' ||
-    selectedNodeIsEmbedded.value
-  ) {
-    return
-  }
-
-  const entry = todaySkillEntry.value
-
-  trackSkillForm.value = {
-    title: entry?.name ?? selectedNode.value.data.title ?? '',
-    reps: '',
-    minutes: 5,
-    weight: entry?.weight != null
-      ? Math.round(Number(entry.weight) * 100) / 100
-      : '',
-    // Bestehender Tageseintrag gibt Kategorie und Rep-Länge vor, damit
-    // die Zeitrechnung des Eintrags eindeutig bleibt. Reine Minuten-Einträge
-    // haben `duration: 0` → dann gilt der Standardwert.
-    secondsPerRep: Math.max(1, Number(entry?.duration) || 5),
-    category:
-      entry?.category ??
-      skillTreeSettingsStore.lastTrainingCategory ??
-      videoCategories[0]
-  }
-
-  // Vorbelegung nach dem letzten Tageswert: nur Workout-Minuten → Workout,
-  // nur Wissens-Minuten → Wissen, sonst Reps.
-  if (todaySkillWorkoutMinutes.value > 0) {
-    trackSkillMode.value = 'workout'
-  } else if (
-    todaySkillMinutes.value > 0 &&
-    todaySkillReps.value === 0
-  ) {
-    trackSkillMode.value = 'knowledge'
-  } else {
-    trackSkillMode.value = 'reps'
-  }
-}
 
 // Detail-Panel-Balken: kurzer Schub, wenn die getrackte Achse steigt.
 const barBumps = ref({mastery: false, xp: false})
@@ -11384,116 +11108,6 @@ function applyTrackedSkillValues(skillRef, skill) {
   }
 }
 
-/**
- * Bucht über den gemeinsamen Kern (Reps / Minuten) und zeigt dasselbe
- * Feedback wie das Video-Menü: Zahlen unten mittig, Stufe am Button.
- *
- * @param {MouseEvent} [event] Klick-Event der Loggen-Schaltfläche
- */
-function submitTrackSkill(event) {
-  if (!trackSkillValid.value || !selectedNode.value) {
-    return
-  }
-
-  const category = trackSkillForm.value.category
-  const title =
-    trackSkillForm.value.title.trim() || selectedNode.value.data.title
-  const skillRef = {
-    treeId: loadedTreeId.value,
-    nodeId: selectedNode.value.id
-  }
-  const point = pointFromEvent(event)
-  const displays = {
-    mastery: selectedMasteryDisplay.value,
-    xp: selectedXpDisplay.value
-  }
-  const state = selectedNode.value.data.state
-
-  if (trackSkillMode.value !== 'reps') {
-    const minutes = trackSkillMinutes.value
-    const axis = trackSkillMode.value === 'workout' ? 'workout' : 'knowledge'
-    const result = trackSkillProgress({
-      kind: 'minutes',
-      name: title,
-      category,
-      minutes,
-      axis,
-      skillRef
-    })
-
-    skillTreeSettingsStore.lastTrainingCategory = category
-    showTrackSkill.value = false
-
-    applyTrackedSkillValues(skillRef, result.skill)
-    announce({result, point, displays})
-
-    const gained = axis === 'workout'
-      ? result.rewards.mastery
-      : result.rewards.xp
-    const reward = gained > 0
-      ? ` · +${gained} ${axis === 'workout' ? 'Mastery' : 'XP'}`
-      : ''
-    const label = axis === 'workout' ? 'Workout' : 'Wissen'
-
-    Notify.create({
-      type: 'positive',
-      message: `${title}: ${minutes} min getrackt (${label}${reward}).`
-    })
-
-    if (state === 'locked') {
-      Notify.create({
-        type: 'info',
-        message:
-          'Gesperrter Skill: Der Eintrag zählt nur in der Statistik, ' +
-          'es gibt noch keine XP oder Mastery.',
-        timeout: 2600
-      })
-    }
-
-    return
-  }
-
-  const reps = trackSkillReps.value
-  const weight = trackSkillWeight.value
-  const secondsPerRep = Number(trackSkillForm.value.secondsPerRep)
-  const weightLabel = weight != null
-    ? ` @ ${formatWeight(weight)} kg`
-    : ''
-  const result = trackSkillProgress({
-    kind: 'reps',
-    name: title,
-    category,
-    reps,
-    weight,
-    secondsPerRep,
-    skillRef
-  })
-
-  skillTreeSettingsStore.lastTrainingCategory = category
-
-  showTrackSkill.value = false
-
-  applyTrackedSkillValues(skillRef, result.skill)
-  announce({result, point, displays})
-
-  Notify.create({
-    type: 'positive',
-    message:
-      `${title}: ${reps} Reps${weightLabel} getrackt ` +
-      `(${formatTrainingDuration(trackSkillTotalSeconds.value)}).`
-  })
-
-  if (state === 'locked') {
-    Notify.create({
-      type: 'info',
-      message:
-        'Gesperrter Skill: Der Eintrag zählt nur in der Statistik, ' +
-        'es gibt noch keine XP oder Mastery.',
-      timeout: 2600
-    })
-  }
-}
-
 function setTodaySkillReps(value) {
   const entry = todaySkillEntry.value
 
@@ -11506,14 +11120,6 @@ function setTodaySkillReps(value) {
     entry.id,
     value
   )
-}
-
-function formatTrainingDuration(seconds) {
-  const total = Math.max(0, Math.round(Number(seconds) || 0))
-  const minutes = Math.floor(total / 60)
-  const rest = total % 60
-
-  return `${minutes}:${String(rest).padStart(2, '0')}`
 }
 
 function formatWeight(value) {
@@ -11541,17 +11147,17 @@ function formatEntryWeight(entry) {
     Number.isFinite(max) &&
     min !== max
 
-  return `${varied ? 'Ø ' : ''}${value}`
+  return `${varied ? 'Ã˜ ' : ''}${value}`
 }
 
 // endregion SKILL TRACKING
 
 /**
- * Cache für `resolveSkillVideo()`.
+ * Cache fÃ¼r `resolveSkillVideo()`.
  *
  * Die Funktion wird direkt im Template aufgerufen (Player + Offline-Icon).
  * Ohne Cache entsteht bei jedem Render ein neues Objekt, was den Player
- * (Identitäts-Vergleich) zum Neuladen bringt. Der Eintrag wird ungültig,
+ * (IdentitÃ¤ts-Vergleich) zum Neuladen bringt. Der Eintrag wird ungÃ¼ltig,
  * sobald der gefundene Store-/Seed-Eintrag selbst ersetzt wird.
  */
 const resolvedVideoCache = new Map()
@@ -11574,7 +11180,7 @@ function resolveSkillVideo(idOrBlock) {
     video => video.id === videoKey
   )
 
-  // 1b. Alte IDs zusammengeführter Duplikate (Dedupe im Library-Store)
+  // 1b. Alte IDs zusammengefÃ¼hrter Duplikate (Dedupe im Library-Store)
   if (!libraryVideo) {
     libraryVideo = videoLibraryStore.videos.find(
       video =>
@@ -11647,8 +11253,8 @@ function isTrackVideoPanelOpen(block) {
 }
 
 /**
- * Cacht die echte Videolänge am Block. Reine YouTube-IDs haben keine
- * Metadaten; nach dem ersten Abspielen steht die Länge für XP/Mastery
+ * Cacht die echte VideolÃ¤nge am Block. Reine YouTube-IDs haben keine
+ * Metadaten; nach dem ersten Abspielen steht die LÃ¤nge fÃ¼r XP/Mastery
  * und die Statistik bereit.
  */
 function handleSkillVideoProgress(block, {duration} = {}) {
@@ -11695,23 +11301,56 @@ function openTrackVideoPanel(block) {
     : 'follow'
 }
 
+function openTrackProgressForVideo(block) {
+  const video = resolveSkillVideo(block?.videoId || block?.youtubeId)
+
+  if (!video || !skillProgressDialog.value) {
+    Notify.create({
+      type: 'warning',
+      message: 'Kein Video zum Tracken gefunden.'
+    })
+
+    return
+  }
+
+  const duration = Number(video.duration) ||
+    Number(block?.duration) ||
+    null
+
+  // Gleiches MenÃ¼ wie im Training-Bereich: Duration vorbelegt mit der
+  // VideolÃ¤nge, Bereich aus dem Block (Wissen/Workout). â€žLoggenâ€œ drÃ¼ckt
+  // der Nutzer weiterhin selbst.
+  skillProgressDialog.value.openWithPreset({
+    kind: 'duration',
+    domain: block?.trainingType === 'knowledge' ? 'knowledge' : 'workout',
+    minutes: videoMinutes(duration),
+    estimatedMinutes: !duration,
+    category: block?.category ?? defaultTrackVideoCategory(video)
+  })
+}
+
 function closeTrackVideoPanel() {
   trackVideoPanelBlockId.value = null
 }
 
 function submitTrackVideo(block, event) {
   const video = resolveSkillVideo(block?.videoId || block?.youtubeId)
-  const category = trackVideoCategory.value
   const trainingType = trackVideoTrainingType.value === 'knowledge'
     ? 'knowledge'
     : 'follow'
+  // Wissen hat keine Workout-Kategorie.
+  const category = trainingType === 'knowledge'
+    ? null
+    : trackVideoCategory.value
 
-  if (!video || !category) {
+  if (!video || (trainingType !== 'knowledge' && !category)) {
     return
   }
 
-  // Auswahl am Block merken: nächstes Mal ist sie vorbelegt.
-  block.category = category
+  // Auswahl am Block merken: nÃ¤chstes Mal ist sie vorbelegt.
+  if (category) {
+    block.category = category
+  }
   block.trainingType = trainingType
 
   trackSkillVideo(video, {
@@ -11724,8 +11363,8 @@ function submitTrackVideo(block, event) {
 }
 
 /**
- * Video-Tracking über denselben Kern wie das Log-Menü. Dadurch gelten
- * identische Raten, Berechtigungen und Rückmeldungen (inkl. Animation).
+ * Video-Tracking Ã¼ber denselben Kern wie das Log-MenÃ¼. Dadurch gelten
+ * identische Raten, Berechtigungen und RÃ¼ckmeldungen (inkl. Animation).
  *
  * @param {Object} video
  * @param {Object} [options]
@@ -11778,8 +11417,8 @@ function trackSkillVideo(video, options = {}) {
   const videoTitle = video.name && video.name !== '-' ? video.name : (video.originalTitle && video.originalTitle !== '-' ? video.originalTitle : 'Video')
   const category = options.category || video.category
   const reward = result.rewards.mastery > 0
-    ? ` · +${result.rewards.mastery} Mastery`
-    : (result.rewards.xp > 0 ? ` · +${result.rewards.xp} XP` : '')
+    ? ` Â· +${result.rewards.mastery} Mastery`
+    : (result.rewards.xp > 0 ? ` Â· +${result.rewards.xp} XP` : '')
   const label = trainingType === 'knowledge' ? 'Wissen' : 'Workout'
 
   Notify.create({
@@ -11848,9 +11487,9 @@ function endMobileSheetDrag() {
 
 // region ZOOM
 
-// ±-Buttons: bewusst grobe Stufen. Vue Flow zoomt pro Klick nur um 1,2 -
-// bei großen Trees braucht man damit viele Klicks, um die Ansicht zu
-// wechseln. ×2 / ÷2 ist ein Sprung in eine klar andere Ansicht.
+// Â±-Buttons: bewusst grobe Stufen. Vue Flow zoomt pro Klick nur um 1,2 -
+// bei groÃŸen Trees braucht man damit viele Klicks, um die Ansicht zu
+// wechseln. Ã—2 / Ã·2 ist ein Sprung in eine klar andere Ansicht.
 const ZOOM_STEP_FACTOR = 2
 
 const zoomInDisabled = computed(
@@ -11882,8 +11521,8 @@ function stepZoom(direction) {
 }
 
 function handlePinchZoom(event) {
-  // Im Bild-Verschieben-Modus gehört das Mausrad/Pinch dem Bild, nicht
-  // dem Canvas. (Capture-Listener läuft vor dem Handler am Node.)
+  // Im Bild-Verschieben-Modus gehÃ¶rt das Mausrad/Pinch dem Bild, nicht
+  // dem Canvas. (Capture-Listener lÃ¤uft vor dem Handler am Node.)
   if (event.target?.closest?.('.skill-node__image-drag-layer')) {
     return
   }
@@ -11944,7 +11583,7 @@ function refreshSelectedNode() {
 function createNodes(skills) {
   return skills.map(skill => ({
     id: skill.id,
-    // Seed-Einträge mit type: 'header' werden als Header-Node angelegt.
+    // Seed-EintrÃ¤ge mit type: 'header' werden als Header-Node angelegt.
     type: skill.type === 'header'
       ? 'header'
       : (skill.type === 'externalLink' ? 'externalLink' : 'skill'),
@@ -11974,14 +11613,14 @@ function createEdges(connections) {
 /*
  * Pfeilspitzen an Verbindungen
  *
- * Standardmäßig aus – die Option im Settings-Menü schaltet sie ein.
+ * StandardmÃ¤ÃŸig aus â€“ die Option im Settings-MenÃ¼ schaltet sie ein.
  * Die Marker werden hier nur an-/abgeschaltet; die Farbe setzt flowEdges
- * pro Kante aus dem Ziel-Status (Rarity/Mastered/Grau) – dieselbe Farbe
+ * pro Kante aus dem Ziel-Status (Rarity/Mastered/Grau) â€“ dieselbe Farbe
  * wie die Linie.
  *
- * Sie werden beim Laden normalisiert: Ältere oder migrierte Stände
- * (z. B. Strength) enthalten kein `markerEnd`, weil sie nicht über
- * createEdges, sondern über die Store-Migrationen entstanden sind.
+ * Sie werden beim Laden normalisiert: Ã„ltere oder migrierte StÃ¤nde
+ * (z. B. Strength) enthalten kein `markerEnd`, weil sie nicht Ã¼ber
+ * createEdges, sondern Ã¼ber die Store-Migrationen entstanden sind.
  */
 function withEdgeMarker(edge) {
   if (!skillTreeSettingsStore.connectionArrows) {
@@ -11989,9 +11628,9 @@ function withEdgeMarker(edge) {
       return edge
     }
 
-    // Bewusst `undefined` statt Löschen: Vue Flow merged Edge-Props per
-    // Object.assign in bestehende Objekte. Ein fehlender Key würde den
-    // alten Marker stehen lassen, `undefined` überschreibt ihn.
+    // Bewusst `undefined` statt LÃ¶schen: Vue Flow merged Edge-Props per
+    // Object.assign in bestehende Objekte. Ein fehlender Key wÃ¼rde den
+    // alten Marker stehen lassen, `undefined` Ã¼berschreibt ihn.
     return {
       ...edge,
       markerEnd: undefined
@@ -12004,8 +11643,8 @@ function withEdgeMarker(edge) {
 /*
  * Kanten-Anker
  *
- * Alle Kanten hängen an den unsichtbaren 0×0-Ankern der Nodes. Nur so
- * enden sie in jedem Modus exakt auf der Node-Kante – unabhängig davon,
+ * Alle Kanten hÃ¤ngen an den unsichtbaren 0Ã—0-Ankern der Nodes. Nur so
+ * enden sie in jedem Modus exakt auf der Node-Kante â€“ unabhÃ¤ngig davon,
  * wo die sichtbaren Greifpunkte im Edit-Modus sitzen.
  */
 const EDGE_SOURCE_HANDLE = 'anchor-bottom'
@@ -12030,7 +11669,7 @@ function normalizeEdges(edgeList) {
   return (edgeList ?? []).map(edge => {
     const normalized = withEdgeMarker(withEdgeAnchors(edge))
 
-    // Sicherheitsnetz: Altdaten/Importe dürfen keine Prerequisite-Kante
+    // Sicherheitsnetz: Altdaten/Importe dÃ¼rfen keine Prerequisite-Kante
     // an Referenzkarten, Sub-Trees oder External Links enthalten.
     if (
       (isVisualOnlyEndpoint(edge.source) ||
@@ -12058,12 +11697,12 @@ const edgeTypeOptions = computed(() => [
   {
     value: 'possibility',
     label: t('SkillTree.edgeTypes.possibility'),
-    hint: 'Neutraler Weg – kein Muss, keine Empfehlung.'
+    hint: 'Neutraler Weg â€“ kein Muss, keine Empfehlung.'
   },
   {
     value: 'related',
     label: t('SkillTree.edgeTypes.related'),
-    hint: 'Nur assoziativ – sehr dezent.'
+    hint: 'Nur assoziativ â€“ sehr dezent.'
   }
 ])
 
@@ -12095,7 +11734,7 @@ const selectedBulkEdges = computed(() => {
 })
 
 // Alle Verbindungen der Auswahl haben denselben Typ? Dann markiert das
-// Menü die passende Zeile mit einem Haken.
+// MenÃ¼ die passende Zeile mit einem Haken.
 const selectedBulkCommonType = computed(() => {
   const types = new Set(
     selectedBulkEdges.value.map(edge => edge.data?.type ?? 'related')
@@ -12107,10 +11746,10 @@ const selectedBulkCommonType = computed(() => {
 /**
  * Wandelt alle Verbindungen innerhalb der aktuellen Auswahl auf `type` um.
  *
- * - Prerequisite wird pro Kante geprüft (Zyklen, Karten/Frames/External
- *   Links) und ggf. übersprungen; die Prüfung sieht bereits umgestellte
+ * - Prerequisite wird pro Kante geprÃ¼ft (Zyklen, Karten/Frames/External
+ *   Links) und ggf. Ã¼bersprungen; die PrÃ¼fung sieht bereits umgestellte
  *   Kanten, weil `edges.value` schrittweise aktualisiert wird.
- * - Alles andere (Empfohlen/Verwandt) wird ohne Prüfung gesetzt.
+ * - Alles andere (Empfohlen/Verwandt) wird ohne PrÃ¼fung gesetzt.
  */
 function convertSelectedEdges (type) {
   if (!isEditMode.value || !isSelectionMode.value) {
@@ -12182,7 +11821,7 @@ function convertSelectedEdges (type) {
   if (converted > 0) {
     parts.push(
       `${converted} Verbindung${converted === 1 ? '' : 'en'} ` +
-      `auf „${label}“ umgestellt.`
+      `auf â€ž${label}â€œ umgestellt.`
     )
   }
 
@@ -12192,18 +11831,18 @@ function convertSelectedEdges (type) {
     )?.label ?? t('SkillTree.edgeTypes.prerequisite')
 
     parts.push(
-      `${skippedVisual} ohne ${prerequisiteLabel} (Karten/Links) übersprungen.`
+      `${skippedVisual} ohne ${prerequisiteLabel} (Karten/Links) Ã¼bersprungen.`
     )
   }
 
   if (skippedCycle > 0) {
     parts.push(
-      `${skippedCycle} würde${skippedCycle === 1 ? '' : 'n'} einen Zyklus erzeugen.`
+      `${skippedCycle} wÃ¼rde${skippedCycle === 1 ? '' : 'n'} einen Zyklus erzeugen.`
     )
   }
 
   Notify.create({
-    message: parts.join(' ') || 'Keine Änderung möglich.',
+    message: parts.join(' ') || 'Keine Ã„nderung mÃ¶glich.',
     color: converted > 0 ? 'positive' : 'warning'
   })
 }
@@ -12217,7 +11856,7 @@ let edgeBubbleHideTimer = null
 let isEdgeMenuOpen = false
 
 // Beim Zoomen die sichtbare Bubble mit derselben Regel nachziehen, damit
-// sie nicht nur beim ersten Hover korrekt groß ist.
+// sie nicht nur beim ersten Hover korrekt groÃŸ ist.
 watch(viewportZoom, zoom => {
   if (!hoveredEdge.value) {
     return
@@ -12242,8 +11881,8 @@ const hoveredEdgeType = computed(() => {
   return edges.value.find(edge => edge.id === id)?.data?.type ?? ''
 })
 
-// Referenzkarten/Sub-Trees sind reine Verknüpfungen: nur „Empfohlen“ und
-// „Verwandt“ sind erlaubt, kein Prerequisite/State-Pass-Through.
+// Referenzkarten/Sub-Trees sind reine VerknÃ¼pfungen: nur â€žEmpfohlenâ€œ und
+// â€žVerwandtâ€œ sind erlaubt, kein Prerequisite/State-Pass-Through.
 const hoveredEdgeBlocksPrerequisite = computed(() => {
   const id = hoveredEdge.value?.id
 
@@ -12268,16 +11907,16 @@ function showEdgeBubble (id, x, y) {
     return
   }
 
-  // Die Node-Menü-Buttons liegen im gezoomten Canvas und skalieren mit.
+  // Die Node-MenÃ¼-Buttons liegen im gezoomten Canvas und skalieren mit.
   // Die Bubble liegt im Screen-Space - deshalb hier dieselbe Skalierung
-  // anwenden, damit beide Buttons gleich groß wirken.
+  // anwenden, damit beide Buttons gleich groÃŸ wirken.
   const zoom = getViewport().zoom || 1
   const scale = menuScaleForZoom(zoom)
 
   clearTimeout(edgeBubbleHideTimer)
   hoveredEdge.value = {
     id,
-    // Exakt der Punkt auf der Linie (von nearestPointOnEdge) – der Button
+    // Exakt der Punkt auf der Linie (von nearestPointOnEdge) â€“ der Button
     // sitzt mittig darauf, ohne Versatz.
     x,
     y,
@@ -12314,8 +11953,8 @@ function onEdgeMenuHide () {
   scheduleEdgeBubbleHide()
 }
 
-// Höherrangige Verbindungen gewinnen, wenn mehrere Kanten unter dem Zeiger
-// liegen (überlappende Linien). Reihenfolge siehe AI-README §9.3.
+// HÃ¶herrangige Verbindungen gewinnen, wenn mehrere Kanten unter dem Zeiger
+// liegen (Ã¼berlappende Linien). Reihenfolge siehe AI-README Â§9.3.
 const EDGE_TYPE_PRIORITY = {
   prerequisite: 4,
   recommended: 3,
@@ -12334,8 +11973,8 @@ let pendingEdgePoint = null
 let pendingEdgeOverBubble = false
 
 /**
- * Nächstgelegener Punkt einer Kante zum Zeiger, in Bildschirm-Koordinaten.
- * Damit sitzt die Bubble exakt auf der Linie (nicht daneben/darüber).
+ * NÃ¤chstgelegener Punkt einer Kante zum Zeiger, in Bildschirm-Koordinaten.
+ * Damit sitzt die Bubble exakt auf der Linie (nicht daneben/darÃ¼ber).
  *
  * @param {Element} edgeEl `.vue-flow__edge`-Element
  * @param {number} clientX
@@ -12395,13 +12034,13 @@ function nearestPointOnEdge(edgeEl, clientX, clientY) {
 
 /**
  * Sammelt alle Kanten unter dem Zeiger (auch gestapelte) und zeigt genau
- * eine Bubble – bevorzugt die Verbindung mit der höchsten Priorität.
- * Position = nächstgelegener Punkt auf deren Linie.
+ * eine Bubble â€“ bevorzugt die Verbindung mit der hÃ¶chsten PrioritÃ¤t.
+ * Position = nÃ¤chstgelegener Punkt auf deren Linie.
  */
 function updateEdgeBubbleAt(x, y, overBubble = false) {
   const elementsById = new Map()
 
-  // Stack unter dem Zeiger (topmost zuerst) – deckt überlappende Linien ab.
+  // Stack unter dem Zeiger (topmost zuerst) â€“ deckt Ã¼berlappende Linien ab.
   const stack = typeof document.elementsFromPoint === 'function'
     ? document.elementsFromPoint(x, y)
     : []
@@ -12416,7 +12055,7 @@ function updateEdgeBubbleAt(x, y, overBubble = false) {
   }
 
   if (!elementsById.size) {
-    // Über der Bubble (deren Mitte auf der Linie liegt) bleibt sie stehen.
+    // Ãœber der Bubble (deren Mitte auf der Linie liegt) bleibt sie stehen.
     if (overBubble) {
       cancelEdgeBubbleHide()
       return
@@ -12438,7 +12077,7 @@ function updateEdgeBubbleAt(x, y, overBubble = false) {
 }
 
 /**
- * Zeigt die Bubble exakt auf der Linie unter dem Zeiger. Läuft über
+ * Zeigt die Bubble exakt auf der Linie unter dem Zeiger. LÃ¤uft Ã¼ber
  * requestAnimationFrame, weil elementsFromPoint + Pfad-Sampling Layout
  * kosten.
  */
@@ -12475,9 +12114,9 @@ function handleEdgeHover (event) {
 }
 
 /**
- * Prüft, ob eine Kante als "prerequisite" einen Zyklus erzeugen würde.
- * (A prerequisite B, B prerequisite A → Endlosschleife in der
- * Freischaltungs-Prüfung.)
+ * PrÃ¼ft, ob eine Kante als "prerequisite" einen Zyklus erzeugen wÃ¼rde.
+ * (A prerequisite B, B prerequisite A â†’ Endlosschleife in der
+ * Freischaltungs-PrÃ¼fung.)
  */
 function wouldCreatePrerequisiteCycle (edgeId, edge) {
   const adjacency = new Map()
@@ -12529,16 +12168,16 @@ function setEdgeType (edgeId, type) {
     return
   }
 
-  // Referenzkarten, Sub-Trees und External Links: nur „Empfohlen“ und
-  // „Verwandt“.
+  // Referenzkarten, Sub-Trees und External Links: nur â€žEmpfohlenâ€œ und
+  // â€žVerwandtâ€œ.
   if (
     type === 'prerequisite' &&
     (isVisualOnlyEndpoint(edge.source) || isVisualOnlyEndpoint(edge.target))
   ) {
     Notify.create({
       message:
-        'External Links, Referenzkarten und Sub-Trees unterstützen nur ' +
-        '„Empfohlen“ und „Verwandt“.',
+        'External Links, Referenzkarten und Sub-Trees unterstÃ¼tzen nur ' +
+        'â€žEmpfohlenâ€œ und â€žVerwandtâ€œ.',
       color: 'negative'
     })
 
@@ -12547,7 +12186,7 @@ function setEdgeType (edgeId, type) {
 
   if (type === 'prerequisite' && wouldCreatePrerequisiteCycle(edgeId, edge)) {
     Notify.create({
-      message: 'Nicht möglich: Diese Verbindung würde einen Zyklus erzeugen.',
+      message: 'Nicht mÃ¶glich: Diese Verbindung wÃ¼rde einen Zyklus erzeugen.',
       color: 'negative'
     })
 
@@ -12598,11 +12237,11 @@ function deleteEdge (edgeId) {
   updateSkillAvailability()
 
   Notify.create({
-    message: 'Verbindung gelöscht',
+    message: 'Verbindung gelÃ¶scht',
     color: 'dark',
     timeout: 5000,
     actions: [{
-      label: 'Rückgängig',
+      label: 'RÃ¼ckgÃ¤ngig',
       color: 'white',
       handler: () => {
         if (!edges.value.some(item => item.id === edgeId)) {
@@ -12647,7 +12286,7 @@ function areSkillPrerequisitesActive(nodeId) {
       node => node.id === edge.source
     )
 
-    // HEADER/INFO-NODE: transparent - zählen ihre eigenen Prerequisites.
+    // HEADER/INFO-NODE: transparent - zÃ¤hlen ihre eigenen Prerequisites.
     if (['header', 'externalLink'].includes(prerequisiteNode?.type)) {
       return areSkillPrerequisitesActive(prerequisiteNode.id)
     }
@@ -12660,9 +12299,9 @@ function areSkillPrerequisitesActive(nodeId) {
 
 /**
  * Sammelt alle Skill-Nodes unterhalb eines Headers (durch verschachtelte
- * Header hindurch). Für den Mastered-Status zählen nur
+ * Header hindurch). FÃ¼r den Mastered-Status zÃ¤hlen nur
  * prerequisite-Kanten: "empfohlen" und "verwandt" sind optional und
- * dürfen Gold nicht blockieren.
+ * dÃ¼rfen Gold nicht blockieren.
  */
 function collectPrerequisiteBranch (nodeId, nodeLookup, visited = new Set()) {
   const result = []
@@ -12692,8 +12331,8 @@ function collectPrerequisiteBranch (nodeId, nodeLookup, visited = new Set()) {
       continue
     }
 
-    // Skill selbst gehört zum Branch – und seine eigenen prerequisite-
-    // Nachfolger ebenfalls (komplette Kette bis zu den Blättern).
+    // Skill selbst gehÃ¶rt zum Branch â€“ und seine eigenen prerequisite-
+    // Nachfolger ebenfalls (komplette Kette bis zu den BlÃ¤ttern).
     result.push(child)
     result.push(...collectPrerequisiteBranch(child.id, nodeLookup, visited))
   }
@@ -12701,9 +12340,9 @@ function collectPrerequisiteBranch (nodeId, nodeLookup, visited = new Set()) {
   return result
 }
 
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // FREISCHALT-ANIMATION
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 let unlockSequenceActive = false
 let unlockSequenceToken = 0
@@ -12764,8 +12403,8 @@ function animateUnlockedNode(nodeId) {
 
 /**
  * Zeigt frisch freigeschaltete Skills nacheinander: zentrieren, kurz
- * aufleuchten, weiter zum nächsten. Maximal 10 Stationen, danach wird
- * der ursprüngliche Viewport wiederhergestellt.
+ * aufleuchten, weiter zum nÃ¤chsten. Maximal 10 Stationen, danach wird
+ * der ursprÃ¼ngliche Viewport wiederhergestellt.
  */
 async function playUnlockSequence(candidates) {
   if (
@@ -12841,8 +12480,8 @@ async function playUnlockSequence(candidates) {
 }
 
 /**
- * „Gemeistert“ ist eine Eigenschaft der Mastery, nicht des An/Aus-Zustands:
- * Ein ausgeschalteter Skill bleibt für Branch-Gold gemeistert.
+ * â€žGemeistertâ€œ ist eine Eigenschaft der Mastery, nicht des An/Aus-Zustands:
+ * Ein ausgeschalteter Skill bleibt fÃ¼r Branch-Gold gemeistert.
  */
 function isSkillMastered(node) {
   return node?.data?.state === 'mastered' ||
@@ -12861,8 +12500,8 @@ function updateSkillAvailability(options = {}) {
       return node
     }
 
-    // Gemeistert ist kein endgültiger Meilenstein: Nur volle Mastery
-    // (100 %) hält den Status. Sinkt die Mastery wieder darunter, wird
+    // Gemeistert ist kein endgÃ¼ltiger Meilenstein: Nur volle Mastery
+    // (100 %) hÃ¤lt den Status. Sinkt die Mastery wieder darunter, wird
     // der Skill erneut "aktiv" und kann normal weiterbearbeitet werden.
     if (node.data.state === 'mastered') {
       if (Number(node.data.mastery) >= MASTERY_MAX) {
@@ -12892,7 +12531,7 @@ function updateSkillAvailability(options = {}) {
       }
     }
 
-    // Active Skills werden nie automatisch zurückgesetzt.
+    // Active Skills werden nie automatisch zurÃ¼ckgesetzt.
     if (node.data.state === 'active') {
       return node
     }
@@ -13006,8 +12645,8 @@ function canDeactivateSkill(nodeId) {
 // Gemeinsame Optik der Overlay-Buttons (3-Punkte, Zoom, Auf-/Zuklappen,
 // Kanten-Bubble). Die Komponenten lesen nur diese Variablen, damit der
 // Button-Stil an einer Stelle umgeschaltet wird.
-// `--sk-overlay-border` ist auch im „weichen“ Stil gesetzt (transparent),
-// damit beide Varianten exakt dieselbe Box-Größe haben.
+// `--sk-overlay-border` ist auch im â€žweichenâ€œ Stil gesetzt (transparent),
+// damit beide Varianten exakt dieselbe Box-GrÃ¶ÃŸe haben.
 .skill-tree--buttons-soft {
   --sk-overlay-bg: rgba(255, 255, 255, 0.82);
   --sk-overlay-bg-hover: rgba(255, 255, 255, 0.95);
@@ -13030,7 +12669,7 @@ body.body--dark .skill-tree--buttons-primary {
   --sk-overlay-bg-hover: color-mix(in srgb, var(--q-primary) 22%, #24212c);
 }
 
-// Zoom-Buttons: Statt +/− steht der Faktor im Button (×2 bzw. ½).
+// Zoom-Buttons: Statt +/âˆ’ steht der Faktor im Button (Ã—2 bzw. Â½).
 // Der Innenraum der Vue-Flow-Buttons ist nur 16 px breit, deshalb die
 // Textvariante statt eines SVG-Icons.
 .skill-tree__zoom-label {
@@ -13070,7 +12709,7 @@ body.body--dark .skill-tree--buttons-primary {
 
   color: #222;
 
-  // Optionsblock im Header-Panel: theme-aware, sehr zurückhaltend.
+  // Optionsblock im Header-Panel: theme-aware, sehr zurÃ¼ckhaltend.
   --skill-detail-option-border: rgba(0, 0, 0, 0.12);
   --skill-detail-option-background: rgba(0, 0, 0, 0.035);
 
@@ -13111,7 +12750,7 @@ body.body--dark .skill-detail-panel {
       }
     }
 
-    // Rich-Text-Editor an die übrigen Feld-Inputs angleichen (#2a2a2a
+    // Rich-Text-Editor an die Ã¼brigen Feld-Inputs angleichen (#2a2a2a
     // statt Quasars q-dark-Schwarz, gleicher Radius wie Titel/Icon).
     :deep(.rich-text-input .q-editor) {
       border-color: #444;
@@ -13199,7 +12838,7 @@ body.body--dark .skill-detail-panel {
 }
 
 .skill-detail-panel__rarity-chip {
-  // Rarity-Text behält immer seine Rarity-Farbe – auch bei "mastered",
+  // Rarity-Text behÃ¤lt immer seine Rarity-Farbe â€“ auch bei "mastered",
   // wo Rahmen/Glow des Panels auf Gold wechseln.
   color: var(--skill-detail-rarity-label-color, var(--skill-detail-rarity-color));
 
@@ -13209,7 +12848,7 @@ body.body--dark .skill-detail-panel {
   text-shadow: var(--skill-detail-rarity-label-glow, var(--skill-detail-glow));
 }
 
-// Edit-Modus: Chips sind Menü-Anker (Seltenheit / Status).
+// Edit-Modus: Chips sind MenÃ¼-Anker (Seltenheit / Status).
 .skill-detail-panel__rarity-chip--editable,
 .skill-detail-panel__state-chip--editable {
   cursor: pointer;
@@ -13228,7 +12867,7 @@ body.body--dark .skill-detail-panel {
   opacity: 0.65;
 }
 
-// Farbpunkte im Seltenheits-Menü (gleiche Palette wie die Nodes).
+// Farbpunkte im Seltenheits-MenÃ¼ (gleiche Palette wie die Nodes).
 .skill-detail-panel__rarity-swatch--common {
   color: #9ca3af;
 }
@@ -13276,9 +12915,9 @@ body.body--dark .skill-detail-panel {
   }
 }
 
-// FOKUS-BADGE IM MENÜ: gleiche Optik wie am Skill-Node (Pille mit
+// FOKUS-BADGE IM MENÃœ: gleiche Optik wie am Skill-Node (Pille mit
 // Ziel-Icon + Anzeige-Stufe). Farbe folgt dem gespeicherten Wert:
-// 3 = Primärer Fokus, 2 = Sekundär, 1 = Beobachten, 0 = aus.
+// 3 = PrimÃ¤rer Fokus, 2 = SekundÃ¤r, 1 = Beobachten, 0 = aus.
 .skill-detail-panel__focus-badge {
   display: inline-flex;
   align-items: center;
@@ -13569,7 +13208,7 @@ body.body--dark .skill-detail-panel__state-chip {
     }
   }
 
-  // Rich-Text-Editor wie die übrigen Feld-Inputs aussehen lassen.
+  // Rich-Text-Editor wie die Ã¼brigen Feld-Inputs aussehen lassen.
   :deep(.rich-text-input .q-editor) {
     border: 1px solid #ddd;
     border-radius: 8px;
@@ -13670,7 +13309,7 @@ body.body--dark .skill-detail-panel__state-chip {
 
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 
-  // Dünner Ein-/Ausklapp-Chevron ganz links.
+  // DÃ¼nner Ein-/Ausklapp-Chevron ganz links.
   &__collapse-btn {
     flex: 0 0 auto;
 
@@ -13723,7 +13362,7 @@ body.body--dark .skill-detail-panel__state-chip {
   right: 24px;
 }
 
-// Mobil liegt die linke Toolbar über die volle Breite → rechte Karte unten rechts.
+// Mobil liegt die linke Toolbar Ã¼ber die volle Breite â†’ rechte Karte unten rechts.
 @media (max-width: 600px) {
   .skill-tree-toolbar--right {
     top: auto;
@@ -13736,7 +13375,7 @@ body.body--dark .skill-detail-panel__state-chip {
   }
 }
 
-// Mobile Bearbeitungsmenü: nur auf schmalen Screens sichtbar.
+// Mobile BearbeitungsmenÃ¼: nur auf schmalen Screens sichtbar.
 .skill-tree-toolbar__mobile-menu {
   display: none;
 }
@@ -13787,7 +13426,7 @@ body.body--dark .skill-detail-panel__state-chip {
       min-height: 32px !important;
     }
 
-    // Playlist wandert ins 3-Punkte-Menü.
+    // Playlist wandert ins 3-Punkte-MenÃ¼.
     .skill-tree-toolbar__desktop-only {
       display: none !important;
     }
@@ -13822,7 +13461,7 @@ body.body--dark .skill-detail-panel__state-chip {
 
 // TOOLBAR -> ICON-BUTTONS
 // Library, Ansicht/Bearbeiten und Settings teilen sich dieselbe Optik:
-// quadratisch, sanfter Rand, gleiche Icon-Größe.
+// quadratisch, sanfter Rand, gleiche Icon-GrÃ¶ÃŸe.
 .skill-tree-toolbar .skill-tree-toolbar__icon-btn {
   width: 36px;
   height: 36px;
@@ -13848,7 +13487,7 @@ body.body--dark .skill-detail-panel__state-chip {
     box-shadow: inset 0 0 0 1px #7c3aed;
   }
 
-  // Primäraktion (z. B. „+“): gleiche Optik wie der Layout-Button.
+  // PrimÃ¤raktion (z. B. â€ž+â€œ): gleiche Optik wie der Layout-Button.
   &.skill-tree-toolbar__icon-btn--accent {
     background: #7c3aed !important;
     color: #ffffff !important;
@@ -13861,14 +13500,14 @@ body.body--dark .skill-detail-panel__state-chip {
   }
 }
 
-// EDIT-MODUS: Drawer-Schaltfläche (Subtree-Drag) unter Auge/Stift
+// EDIT-MODUS: Drawer-SchaltflÃ¤che (Subtree-Drag) unter Auge/Stift
 .skill-tree-toolbar__mode-stack {
   position: relative;
 
   display: inline-flex;
 }
 
-// Desktop: Wrapper verhält sich unsichtbar, die Kinder bleiben direkt in
+// Desktop: Wrapper verhÃ¤lt sich unsichtbar, die Kinder bleiben direkt in
 // der Toolbar. Mobil wird daraus die zweite Zeile.
 .skill-tree-toolbar__edit-row {
   display: contents;
@@ -13925,7 +13564,7 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
   }
 }
 
-// AUSWAHLMODUS: Drawer-Schaltfläche unter dem Auswahl-Button
+// AUSWAHLMODUS: Drawer-SchaltflÃ¤che unter dem Auswahl-Button
 .skill-tree-toolbar__selection-stack {
   position: relative;
 
@@ -13998,7 +13637,7 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
   }
 }
 
-// Aktionen im Edit-Modus: eingefärbt wie zuvor, aber als QBtn mit
+// Aktionen im Edit-Modus: eingefÃ¤rbt wie zuvor, aber als QBtn mit
 // derselben Rahmen-Geometrie wie die Icon-Buttons.
 .skill-tree-toolbar .skill-tree-toolbar__action {
   height: 36px;
@@ -14030,7 +13669,7 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
 }
 
 .skill-edge-bubble__btn {
-  // Bildschirmgröße: außerhalb des Canvas, daher direkt die Zielgröße.
+  // BildschirmgrÃ¶ÃŸe: auÃŸerhalb des Canvas, daher direkt die ZielgrÃ¶ÃŸe.
   width: var(--skilltree-overlay-size, 20px);
   height: var(--skilltree-overlay-size, 20px);
   min-width: var(--skilltree-overlay-size, 20px);
@@ -14054,12 +13693,12 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
   }
 }
 
-// Die Bubble liegt außerhalb des Canvas und erbt keine Textfarbe.
+// Die Bubble liegt auÃŸerhalb des Canvas und erbt keine Textfarbe.
 body.body--dark .skill-edge-bubble__btn {
   color: #f0f0f0 !important;
 }
 
-// Linien-Vorschau im Kanten-Menü: zeigt die Strichart, nicht die Farbe.
+// Linien-Vorschau im Kanten-MenÃ¼: zeigt die Strichart, nicht die Farbe.
 .skill-edge-type-line {
   display: block;
 
@@ -14115,7 +13754,7 @@ body.body--dark .skill-edge-bubble__btn {
   }
 }
 
-// HINZUFÜGEN-MENÜ
+// HINZUFÃœGEN-MENÃœ
 .skill-add-menu {
   padding: 4px 0;
 }
@@ -14124,7 +13763,7 @@ body.body--dark .skill-edge-bubble__btn {
   min-height: 40px;
 }
 
-// SKILLTREE-MENÜ
+// SKILLTREE-MENÃœ
 .skill-tree-menu__toolbar {
   display: flex;
   gap: 4px;
@@ -14138,8 +13777,8 @@ body.body--dark .skill-edge-bubble__btn {
 
   font-size: 13px;
 
-  // Reine Icon-Buttons (z. B. „Große Verwaltungsansicht") nicht
-  // mitwachsen lassen und das Icon zentrieren – sonst wirkt der runde
+  // Reine Icon-Buttons (z. B. â€žGroÃŸe Verwaltungsansicht") nicht
+  // mitwachsen lassen und das Icon zentrieren â€“ sonst wirkt der runde
   // Button breitgezogen.
   &--icon {
     flex: 0 0 auto;
@@ -14154,16 +13793,16 @@ body.body--dark .skill-edge-bubble__btn {
 
   padding: 12px;
 
-  // Der Menü-Inhalt scrollt in der Section, nicht das ganze QMenu.
+  // Der MenÃ¼-Inhalt scrollt in der Section, nicht das ganze QMenu.
   // Dadurch bleibt der "Skills"-Header bei offener Skilltrees-Section
   // sichtbar.
   overflow-y: auto;
 }
 
 // Chevron oben rechts: doppelte Breite, auf kleinen Screens begrenzt.
-// Breite läuft über eine Variable, weil das QMenu im Portal kein Scope-Attribut
-// trägt – ein verschachtelter Scoped-Selektor (`--wide .__body`) greift dort
-// nicht und ließ den Inhalt bisher auf 320 px stehen.
+// Breite lÃ¤uft Ã¼ber eine Variable, weil das QMenu im Portal kein Scope-Attribut
+// trÃ¤gt â€“ ein verschachtelter Scoped-Selektor (`--wide .__body`) greift dort
+// nicht und lieÃŸ den Inhalt bisher auf 320 px stehen.
 :global(.skill-tree-menu) {
   --skill-tree-menu-width: 320px;
 }
@@ -14267,7 +13906,7 @@ body.body--dark .skill-edge-bubble__btn {
   margin-top: 10px;
 }
 
-// Mobile: Playlist als Dialog (statt Menü am Toolbar-Button).
+// Mobile: Playlist als Dialog (statt MenÃ¼ am Toolbar-Button).
 .skill-playlist-dialog {
   width: min(420px, 92vw);
 }
@@ -14383,8 +14022,8 @@ body.body--dark .skill-edge-bubble__btn {
   flex-direction: row;
   align-items: center;
 
-  // Quasar-Side-Sections stapeln ihre Kinder (column) – hier nur eine
-  // Zeile und kein zusätzliches rechtes Padding (der Chevron folgt).
+  // Quasar-Side-Sections stapeln ihre Kinder (column) â€“ hier nur eine
+  // Zeile und kein zusÃ¤tzliches rechtes Padding (der Chevron folgt).
   padding: 0;
 }
 
@@ -14456,7 +14095,7 @@ body.body--dark .skill-edge-bubble__btn {
 }
 
 // Drag-Handle: nur hier greift das Sortieren, der Rest der Zeile bleibt
-// für Checkbox und Tree-Auswahl klickbar.
+// fÃ¼r Checkbox und Tree-Auswahl klickbar.
 .skill-tree-menu__drag {
   display: inline-flex;
   align-items: center;
@@ -14536,7 +14175,7 @@ body.body--dark .skill-edge-bubble__btn {
   text-decoration: line-through;
 }
 
-// Badges für Main-/Sub-Tree-Rollen
+// Badges fÃ¼r Main-/Sub-Tree-Rollen
 .skill-tree-menu__badge {
   flex-shrink: 0;
 
@@ -14560,7 +14199,7 @@ body.body--dark .skill-edge-bubble__btn {
   }
 }
 
-// Sub-Tree-Verwaltung im Menü
+// Sub-Tree-Verwaltung im MenÃ¼
 .skill-tree-menu__subtree-list {
   display: flex;
   flex-direction: column;
@@ -14683,7 +14322,7 @@ body.body--dark .skill-edge-bubble__btn {
   position: relative;
 }
 
-// QMenu wird in ein Portal gerendert: Der Menü-Root trägt kein
+// QMenu wird in ein Portal gerendert: Der MenÃ¼-Root trÃ¤gt kein
 // Scope-Attribut, deshalb :global.
 :global(.skill-tree-settings__menu) {
   width: 340px;
@@ -14757,7 +14396,7 @@ body.body--dark .skill-edge-bubble__btn {
   }
 }
 
-// Verbindungs-Vorschau im Select (gleiche Linien wie im Kantenmenü).
+// Verbindungs-Vorschau im Select (gleiche Linien wie im KantenmenÃ¼).
 .skill-tree-settings__edge-value {
   display: flex;
   align-items: center;
@@ -14808,7 +14447,7 @@ body.body--dark .skill-edge-bubble__btn {
   margin-top: 6px;
 }
 
-// DARK MODE: Toolbar + Settings-Menü
+// DARK MODE: Toolbar + Settings-MenÃ¼
 body.body--dark .skill-tree-toolbar {
   background: #1f1f1f;
   border-color: #3a3a3a;
@@ -14875,16 +14514,16 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
 }
 
-// Zwei Sections (Skilltrees/Skills) können höher werden als der Viewport.
+// Zwei Sections (Skilltrees/Skills) kÃ¶nnen hÃ¶her werden als der Viewport.
 :global(.skill-tree-menu) {
   max-height: min(82vh, 760px);
   overflow-y: auto;
 }
 
-// Das Q-Menü der Skilltree-Verwaltung nutzt Quasars Dark-Theme (Schwarz).
-// Für eine einheitliche Optik an Toolbar/Settings angleichen.
+// Das Q-MenÃ¼ der Skilltree-Verwaltung nutzt Quasars Dark-Theme (Schwarz).
+// FÃ¼r eine einheitliche Optik an Toolbar/Settings angleichen.
 // Als :global, weil QMenu in ein Portal gerendert wird und dort kein
-// Scope-Attribut trägt.
+// Scope-Attribut trÃ¤gt.
 :global(body.body--dark .skill-tree-menu) {
   background: #1f1f1f;
   color: #f0f0f0;
@@ -14903,7 +14542,7 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   opacity: 0.8;
 }
 
-// Gemeinsame Textblöcke (Beschreibung + Notiz) – eigene Komponente.
+// Gemeinsame TextblÃ¶cke (Beschreibung + Notiz) â€“ eigene Komponente.
 .skill-detail-panel__description-area {
   margin-top: 20px;
 }
@@ -14939,7 +14578,7 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   margin-top: 6px;
 }
 
-// Stufen-Modus: fünf diskrete Meilensteine statt eines Dauerbalkens.
+// Stufen-Modus: fÃ¼nf diskrete Meilensteine statt eines Dauerbalkens.
 .skill-detail-panel__level-track {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -15036,6 +14675,51 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
 
   font-size: 14px;
   line-height: 1.5;
+}
+
+// QUELLEN-INHALT
+.skill-detail-panel__source {
+  display: flex;
+  gap: 8px;
+}
+
+.skill-detail-panel__source-icon {
+  flex: none;
+  margin-top: 2px;
+
+  color: var(--q-primary);
+}
+
+.skill-detail-panel__source-body {
+  min-width: 0;
+}
+
+.skill-detail-panel__source-link {
+  display: block;
+
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+
+  color: var(--q-primary);
+  text-decoration: none;
+}
+
+.skill-detail-panel__source-link:hover {
+  text-decoration: underline;
+}
+
+.skill-detail-panel__source-missing {
+  font-size: 14px;
+  opacity: 0.6;
+}
+
+.skill-detail-panel__source-note {
+  margin-top: 2px;
+
+  font-size: 12px;
+  white-space: pre-wrap;
+  opacity: 0.75;
 }
 
 // MOBILE DETAIL SHEET
@@ -15208,7 +14892,7 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   margin-bottom: 8px;
 }
 
-// Kompaktes Menu hinter dem Zahnrad (je ein Select für Mastery bzw. XP).
+// Kompaktes Menu hinter dem Zahnrad (je ein Select fÃ¼r Mastery bzw. XP).
 .skill-progress-menu {
   min-width: 220px;
   max-width: min(280px, 90vw);
@@ -15242,7 +14926,7 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
 .skill-detail-panel__mastery-slider {
   margin: 4px 0 8px;
 
-  // Quasar färbt Track, Selection und Thumb über --q-primary.
+  // Quasar fÃ¤rbt Track, Selection und Thumb Ã¼ber --q-primary.
   // Mastery nutzt die Rarity-/Segmentfarbe, XP das Hellblau der XP-Striche.
   &--mastery {
     --q-primary: var(--skill-detail-rarity-color, #7c3aed);
@@ -15287,7 +14971,7 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   transition: width 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25);
 }
 
-/* Kurzer Schub beim Hochgehen (Tracking): Balken wächst nach und federt. */
+/* Kurzer Schub beim Hochgehen (Tracking): Balken wÃ¤chst nach und federt. */
 .skill-detail-panel__mastery-bar--bump {
   animation: skill-detail-bar-bump 560ms cubic-bezier(0.2, 0.8, 0.3, 1);
 }
@@ -15452,268 +15136,4 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   width: 100%;
 }
 
-// SKILL-TRACKING (Menü)
-// q-menu wird nach <body> teleportiert → Scope greift dort nicht.
-:global(.skill-track-menu) {
-  display: flex;
-  flex-direction: column;
-
-  overflow: hidden;
-}
-
-.skill-track-menu__body {
-  width: 320px;
-  flex: 1 1 auto;
-  min-height: 0;
-
-  display: flex;
-  flex-direction: column;
-}
-
-.skill-track-menu__header {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex-shrink: 0;
-
-  padding: 16px 16px 0;
-}
-
-.skill-track-menu__title {
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.skill-track-menu__subtitle {
-  font-size: 12px;
-  line-height: 1.3;
-  opacity: 0.6;
-
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-// Reps | Wissen | Workout
-.skill-track-menu__modes {
-  width: 100%;
-  border-radius: 9px;
-  overflow: hidden;
-
-  :deep(.q-btn) {
-    flex: 1;
-    min-height: 34px;
-    padding: 0 8px;
-
-    font-size: 12px;
-    font-weight: 600;
-  }
-}
-
-// Trennlinie über die volle Menübreite (Body hat 16px Innenabstand).
-.skill-track-menu__separator {
-  width: 100%;
-  margin: 12px 0;
-  flex-shrink: 0;
-
-  opacity: 0.55;
-}
-
-// Einziger scrollbarer Bereich: alles zwischen Kopf- und Aktions-Trennlinie.
-.skill-track-menu__scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-
-  padding: 0 16px;
-
-  // Trennlinien im Scrollbereich bis an den Rand ziehen.
-  .skill-track-menu__separator {
-    width: calc(100% + 32px);
-    margin-left: -16px;
-  }
-}
-
-.skill-track-menu__label {
-  margin-bottom: 6px;
-
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.55;
-}
-
-// Chips sind reine Schnelleingabe: klein, kompakt, ohne Buchung.
-.skill-track-menu__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-
-.track-chip {
-  min-width: 38px;
-  height: 26px;
-  padding: 0 10px;
-
-  border: 1px solid rgba(127, 127, 127, 0.3);
-  border-radius: 999px;
-  background: rgba(127, 127, 127, 0.07);
-
-  font-size: 11.5px;
-  font-weight: 600;
-
-  &:hover {
-    border-color: currentColor;
-    background: rgba(127, 127, 127, 0.14);
-  }
-}
-
-// Ein zusammenhängendes Stepper-Feld statt einzelner Rahmen.
-.skill-track-menu__stepper {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 12px;
-  padding: 3px;
-
-  border: 1px solid rgba(127, 127, 127, 0.28);
-  border-radius: 10px;
-  background: rgba(127, 127, 127, 0.06);
-}
-
-.skill-track-menu__stepper-input {
-  flex: 0 1 96px;
-  min-width: 0;
-
-  :deep(.q-field__control) {
-    height: 28px;
-    min-height: 28px;
-    padding: 0;
-  }
-
-  :deep(.q-field__native) {
-    padding: 0;
-
-    font-size: 15px;
-    font-weight: 600;
-  }
-
-  :deep(input::placeholder) {
-    opacity: 0.35;
-  }
-}
-
-.track-stepper-btn {
-  min-width: 34px;
-  height: 28px;
-  padding: 0 4px;
-
-  font-size: 11px;
-  font-weight: 600;
-}
-
-// Gewicht + Sekunden nebeneinander.
-.skill-track-menu__row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.skill-track-menu__field {
-  margin-bottom: 12px;
-}
-
-.skill-track-menu__row .skill-track-menu__field {
-  margin-bottom: 0;
-}
-
-.skill-track-menu__hint {
-  margin-bottom: 10px;
-
-  font-size: 11px;
-  line-height: 1.35;
-  opacity: 0.6;
-}
-
-// Ergebnis-Panel: zeigt Buchung oder was noch fehlt.
-.skill-track-menu__summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-
-  padding: 8px 10px;
-  margin-bottom: 4px;
-
-  border-radius: 8px;
-  background: rgba(127, 127, 127, 0.1);
-
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.35;
-
-  &--invalid {
-    color: #f59e0b;
-    background: rgba(245, 158, 11, 0.1);
-    font-weight: 500;
-  }
-
-  body.body--light &--invalid {
-    color: #b45309;
-  }
-}
-
-.skill-track-menu__summary-detail {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-// Gebuchte Punkte als farbiger Chip (Mastery = Gold, XP = Blau).
-.skill-track-menu__reward {
-  flex-shrink: 0;
-  margin-left: auto;
-  padding: 1px 8px;
-
-  border: 1px solid currentColor;
-  border-radius: 999px;
-
-  font-size: 11.5px;
-  font-weight: 700;
-
-  &--mastery {
-    color: rgba(245, 158, 11, 0.95);
-  }
-
-  &--xp {
-    color: rgba(96, 165, 250, 0.95);
-  }
-}
-
-.skill-track-menu__summary-icon {
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-.skill-track-menu__actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  padding: 0 16px 16px;
-  flex-shrink: 0;
-}
-
-.skill-track-menu__submit {
-  flex: 1;
-
-  &--inactive {
-    opacity: 0.45;
-  }
-}
 </style>

@@ -53,9 +53,9 @@
           icon="mdi-aspect-ratio"
           :size="$q.screen.lt.xs ? 'sm' : 'md'"
           class="layout-header-view-btn toolbar-btn"
-          aria-label="Ansicht und Layout"
+          :aria-label="$t('header.viewLayout')"
         >
-          <q-tooltip>Ansicht &amp; Layout</q-tooltip>
+          <q-tooltip>{{ $t('header.viewLayout') }}</q-tooltip>
 
           <q-menu
             anchor="bottom right"
@@ -74,7 +74,7 @@
                   />
                 </q-item-section>
 
-                <q-item-section>Header ausblenden</q-item-section>
+                <q-item-section>{{ $t('header.hide') }}</q-item-section>
               </q-item>
 
               <q-item
@@ -91,7 +91,7 @@
                 </q-item-section>
 
                 <q-item-section>
-                  {{ isFullscreen ? 'Vollbild beenden' : 'Vollbild' }}
+                  {{ isFullscreen ? $t('header.fullscreenExit') : $t('header.fullscreen') }}
                 </q-item-section>
               </q-item>
 

@@ -76,7 +76,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] **Ersteller je Video anzeigen** (Channel/Interpret/Urheber) — neben dem Titel, überall wo Videos gelistet werden (Library, Builder, Skilltree-Content).
 - [ ] `weight` in Statistik/Belohnungen berücksichtigen (Playlist-Item, View- und Edit-UI sind umgesetzt).
 - [ ] Eigener Store für `workoutSkillPlaylist` statt in den Skilltree-Settings.
-- [ ] Tracking vereinheitlichen (`SYSTEM-MAP.md` §8): Library-Track mit Nutzung/Skill, Wissen-XP-Tagescap durchsetzen, Follow-Reps vs. Mastery, `type:'skill'`/`type:'video'` zusammenführen.
+- [ ] Tracking vereinheitlichen (`SYSTEM-MAP.md` §8): **eine Pipeline** `amount (seconds/reps) + domain (workout|knowledge)` → daraus `xp`/`mastery` ableiten (pure, mit Raten + Skill-Status, Snapshot beim Buchen); Events als Wahrheit, Statistik/Skill-Summen als Projektion. Offene Pfade: Library-Track mit Nutzung/Skill, Wissen-XP-Tagescap, `type:'skill'`/`type:'video'` zusammenführen, `apply*Rewards`-Direktaufrufe im Builder ersetzen.
 - [ ] Track-Video-Kategorie auch im Player/Builder (bisher nur im Skill-Detail).
 - [ ] Skill-Badge im Builder klickbar → Skill öffnen.
 - [ ] Player-Toolbar überlappt native YouTube-Controls (Settings/Volume) — Offset oder andere Position.
@@ -114,6 +114,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] **Punktwerte diskutieren:** +5 / +10 / +20 für Fortschritt; −5 als bewusste Selbsteinschätzung („habe mich überschätzt") — als Fortschritt behandeln, nicht als Malus.
 - [ ] Phase 4b: 5-Stufen-Plan pro Skill (`pointPlan`, Stufe 1–5 → je ein Charakterwert) inkl. Presets; Vorrang vor `pointStat`, dann Tree-Leitwert.
 - [ ] Phase 4c: XP-Level als Wissenspunkte, Punkte-Historie/Respec, dynamische Balkenskala im Profil.
+- [ ] **Wissens-Kategorien (später, nicht jetzt):** `category` ist heute nur für Workout gefüllt (Yoga, Breathwork …). Für `domain: knowledge` eigene Inhalts-Kategorien vorsehen (z. B. Breathwork, Meditation, NSDR), damit das Feld nicht dauerhaft workout-only ist. `domain` (workout|knowledge) bleibt davon getrennt.
 - [ ] Phase 5: XP-/Mastery-Quellen automatisieren, Schwellen/Labels konfigurierbar, alte `masteryDisplayMode`-Logik ablösen.
 - [ ] Primärachse am Node; Export/Import der Punkte-Zuordnung.
 - [ ] Stufen-Farben/Skins pro Design; Feinschliff 160×148 (lange Titel, Cover, Mobile, zwei Achsen).

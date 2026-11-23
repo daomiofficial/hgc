@@ -3,7 +3,7 @@
   <q-btn
     flat round
     class="float-left"
-    aria-label="Menu Home"
+    :aria-label="$t('header.mainMenu')"
     icon="menu"
     size="md"
     @click="showDrawer = !showDrawer"
@@ -22,7 +22,7 @@
         class="bg-primary text-h5"
         :style="$q.screen.lt.sm ? 'height: 50px' : 'height: 70px'"
       >
-        LINKS
+        {{ $t('navigation.title') }}
       </q-toolbar>
 
       <!-- Navigation (scrollt bei Bedarf) -->
@@ -47,9 +47,11 @@
           <!-- list of links -->
           <LinkButton
             v-for="link in navigationToolLinks"
-            :key="link.title"
-            :title="link.title"
-            v-bind="link"
+            :key="link.link"
+            :title="$t(link.titleKey)"
+            :caption="$t(link.captionKey)"
+            :link="link.link"
+            :icon="link.icon"
           />
         </q-expansion-item>
 
@@ -70,9 +72,11 @@
           <!-- list of links -->
           <LinkButton
             v-for="link in navigationPageLinks"
-            :key="link.title"
-            :title="link.title"
-            v-bind="link"
+            :key="link.link"
+            :title="$t(link.titleKey)"
+            :caption="$t(link.captionKey)"
+            :link="link.link"
+            :icon="link.icon"
           />
         </q-expansion-item>
 
@@ -93,7 +97,7 @@
             dense
             :to="link.to"
             class="drawer-footer__item"
-            :aria-label="link.label"
+            :aria-label="$t(link.labelKey)"
             @click="showDrawer = false"
           >
             <q-item-section avatar>
@@ -104,7 +108,7 @@
             </q-item-section>
 
             <q-item-section class="text-caption">
-              {{ link.label }}
+              {{ $t(link.labelKey) }}
             </q-item-section>
           </q-item>
         </q-list>

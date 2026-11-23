@@ -532,6 +532,21 @@
       "tools": "Werkzeuge"
     }
   },
+  "header": {
+    "mainMenu": "Hauptmenü",
+    "viewLayout": "Ansicht & Layout",
+    "hide": "Header ausblenden",
+    "show": "Header anzeigen",
+    "revealAndSwitch": "Header anzeigen / Seite wechseln",
+    "fullscreen": "Vollbild",
+    "fullscreenExit": "Vollbild beenden",
+    "switchPage": "Seite wechseln",
+    "offline": "Offline-Dateien",
+    "offlineConnected": "Offline: verbunden",
+    "offlinePartial": "Offline: teilweise",
+    "musicPlayer": "Musikplayer",
+    "settings": "Einstellungen"
+  },
   "knowledge": {
     "anatomy": {
       "title": "Anatomie Werkzeug"
@@ -578,6 +593,8 @@
       "required": "Pflichtfeld",
       "save": "Speichern",
       "search": "Quellen durchsuchen…",
+      "skillTags": "Verknüpfte Skills",
+      "skillTagsHint": "Stammt aus einem Skill-Inhalt. Chip entfernen macht die Quelle allgemein – sie bleibt dann bestehen.",
       "sortAscending": "Aufsteigend",
       "sortBy": "Sortieren",
       "sortCategory": "Kategorie",
@@ -603,7 +620,6 @@
     "language": {
       "current": "Aktuelle Sprache",
       "switch": "Sprache wechseln",
-      "browserHint": "Die Sprache wird vom Browser bestimmt. Bitte ändere sie in den Browser-Einstellungen und lade die Seite neu.",
       "editTexts": "Sprachtexte bearbeiten",
       "de": {
         "notavailable": "Diese Seite ist nicht auf Deutsch verfügbar. Versuchen Sie die Übersetzungsfunktion Ihres Browsers."
@@ -637,6 +653,64 @@
     }
   },
   "navigation": {
+    "title": "Menü",
+    "tools": {
+      "storyline": {
+        "title": "Storyline",
+        "caption": "Dein narrativer Einstieg!"
+      },
+      "rlg": {
+        "title": "The Real Life Game (Quest Log)",
+        "caption": "Dein gamifizierter Aufgaben-Manager!"
+      },
+      "builder": {
+        "title": "Workout Builder",
+        "caption": "Baue dein eigenes Workout!"
+      },
+      "videoLibrary": {
+        "title": "Video Bibliothek",
+        "caption": "YouTube- & lokale Videos"
+      },
+      "statistics": {
+        "title": "Statistiken",
+        "caption": "Verfolge deine Workouts!"
+      },
+      "skillTree": {
+        "title": "Skill-Tree",
+        "caption": "Erstelle Skilltrees!"
+      },
+      "nutrition": {
+        "title": "Ernährungs-Tracker",
+        "caption": "Kalorien, Makros, Mikros"
+      },
+      "questlines": {
+        "title": "Questlines",
+        "caption": "Session-Questlines mit App-Triggern"
+      },
+      "worldPeaceMap": {
+        "title": "Weltfriedens-Karte (Demo)",
+        "caption": "Der Weg zum Weltfrieden!"
+      },
+      "anatomy": {
+        "title": "Anatomie-Tool (Demo)",
+        "caption": "Schau dir deine Muskeln an!"
+      },
+      "challenges": {
+        "title": "Herausforderungen",
+        "caption": "Fordere deine Freunde heraus!"
+      }
+    },
+    "pages": {
+      "home": {
+        "title": "Start"
+      }
+    },
+    "footer": {
+      "credits": "Credits",
+      "systemMap": "Systemkarte",
+      "imprint": "Impressum",
+      "privacy": "Datenschutz"
+    },
     "aboutus": {
       "subtitle": "Lerne uns kennen",
       "title": "Über Uns"
@@ -653,6 +727,160 @@
       "off": "Vollbild aus",
       "on": "Vollbild",
       "userinfo": "Um den automatischen Vollbildmodus zu betreten, klicken oder berühren. Wenn der Vollbildmodus unerwünscht ist, in den Einstellungen ausschalten."
+    },
+    "menu": {
+      "profile": "Profil",
+      "friends": "Freunde",
+      "account": "Konto",
+      "signIn": "Anmelden",
+      "design": "Design",
+      "designCaption": "Darstellung und Farben",
+      "layout": "Layout-Einstellungen",
+      "headerMode": "Header-Verhalten",
+      "counterPopup": "Zahlen-Picker",
+      "darkMode": "Dark Mode",
+      "appearance": "Erscheinungsbild",
+      "dark": "Dunkel",
+      "light": "Hell",
+      "system": "System",
+      "backgroundStars": "Hintergrund-Sterne",
+      "starsOff": "Aus",
+      "starsBackground": "Im Hintergrund",
+      "starsOverlay": "Über dem Inhalt",
+      "coloring": "Farben",
+      "primaryDark": "Primärfarbe (Dunkel)",
+      "primaryLight": "Primärfarbe (Hell)",
+      "headerGradient": "Header-Verlauf",
+      "dataSync": "Daten & Sync",
+      "dataSyncCaption": "Geräteabgleich & Backup",
+      "sync": "Synchronisation",
+      "syncInfo": "Was wird synchronisiert?",
+      "websiteFullscreen": "Website-Vollbild",
+      "headerModes": {
+        "normal": {
+          "label": "Normal",
+          "caption": "Sichtbar, Chevron blendet aus"
+        },
+        "scroll": {
+          "label": "Beim Scrollen ausblenden",
+          "caption": "Scrollen blendet aus, Chevron holt zurück"
+        }
+      },
+      "headerGradients": {
+        "solid": "Einfarbig",
+        "depth": "Tiefe",
+        "glow": "Glow",
+        "edge": "Kante",
+        "diagonal": "Diagonal"
+      },
+      "counterPopupVersions": {
+        "v1": {
+          "label": "Version 1",
+          "caption": "Klassisch: +/− und Schritte untereinander"
+        },
+        "v2": {
+          "label": "Version 2",
+          "caption": "Stepper-Reihe: −5 − + +5"
+        }
+      }
+    },
+    "sync": {
+      "signedOut": "Nicht angemeldet – Sync ist optional.",
+      "auto": "Auto-Sync",
+      "autoHint": "Synchronisiert automatisch bei Änderungen (kurz entprellt), beim Weggehen und beim Start. Nur mit Anmeldung – sonst bleibt alles lokal.",
+      "run": "Jetzt synchronisieren",
+      "runBlocked": "Auto-Sync ist aktiv – läuft automatisch. Ausschalten, um manuell (mit Dialogen) zu synchronisieren.",
+      "log": "Protokoll",
+      "logNew": "neu",
+      "logEmpty": "Noch kein Lauf in dieser Sitzung.",
+      "logChecking": "wird geprüft …",
+      "logPending": "Merge unterbrochen – bitte manuell prüfen",
+      "logNever": "Noch nie synchronisiert",
+      "logUploaded": "hochgeladen · Zählstand {count}",
+      "logDownloaded": "runtergeladen · Zählstand {count}",
+      "logMerged": "zusammengeführt · Zählstand {count}",
+      "logIdentical": "Inhalte identisch · Zählstand {count}",
+      "logRevision": "Zählstand {count}",
+      "logCaptionEmpty": "noch leer",
+      "logCaption": "{count} Bereiche",
+      "logCaptionFresh": "{count} Bereiche · {changed} neu",
+      "resultRunning": "Läuft …",
+      "last": "Zuletzt: {time}",
+      "autoRunning": "Auto-Sync: läuft …",
+      "autoPaused": "Auto-Sync: pausiert (nicht angemeldet)",
+      "autoFailedAreas": "Auto-Sync: {time} – fehlgeschlagen: {count}",
+      "autoApplied": "Auto-Sync: {time} – Änderung übernommen",
+      "autoChecked": "Auto-Sync: {time} – geprüft",
+      "autoFailed": "Auto-Sync: letzter Lauf fehlgeschlagen (offline?)",
+      "manualRunning": "Manuell: läuft …",
+      "manualFailedAreas": "Manuell: {time} – fehlgeschlagen: {count}",
+      "manualWaiting": "Manuell: {time} – wartet auf Entscheidung",
+      "manualApplied": "Manuell: {time} – Änderung übernommen",
+      "manualChecked": "Manuell: {time} – geprüft",
+      "serverApplied": "Serverstand: {time} – übernommen",
+      "localUploaded": "Lokal: {time} – hochgeladen",
+      "entryNotChecked": "nicht geprüft – bitte erneut synchronisieren",
+      "backup": "Backup:",
+      "backupSave": "Backup sichern",
+      "backupSaveHint": "Backup sichern – alle Bereiche als Datei",
+      "backupRestore": "Backup einspielen",
+      "backupRestoreHint": "Backup einspielen – ersetzt alle lokalen Daten. Vorher wird automatisch eine Sicherung heruntergeladen.",
+      "updateCheck": "Nach Update suchen",
+      "changelog": "Changelog öffnen",
+      "counterSame": "Zählstand unverändert",
+      "counterDelta": "Zählstand {delta}",
+      "entriesDelta": "Bestand {delta} {unit}",
+      "serverRevision": "Server-Zählstand:",
+      "entriesUnit": "Einträge",
+      "infoPrivacy": "Lokal & privat",
+      "infoLocal": "Deine Daten liegen lokal im Browser.",
+      "infoOffline": "Die App funktioniert vollständig offline – außer",
+      "infoOnline": "Online-Funktionen",
+      "infoOnlineTitle": "Online-Funktionen:",
+      "infoYoutube": "• YouTube-Integration",
+      "infoCloud": "• Cloud-Sync",
+      "infoFriends": "• Freunde",
+      "infoChallenges": "• Herausforderungen",
+      "infoPrivate": "Deine Daten sind vollständig privat. Ohne Anmeldung wird nichts hochgeladen. Es gibt keine versteckten Analytics, keine Werbe-Cookies und kein Profiling.",
+      "infoRespect": "Wir respektieren Privatsphäre.",
+      "infoSyncTitle": "Synchronisation – optional",
+      "infoSyncBody": "Wenn du PC und Handy automatisch abgleichen willst, melde dich an. Übertragen werden diese Bereiche:",
+      "infoSyncLink": "Synchronisation",
+      "infoSyncedTitle": "Synchronisiert:",
+      "infoSyncRest": ". Ohne Anmeldung bleibt alles lokal.",
+      "infoBackupTitle": "Alternative: Backup",
+      "infoBackupBody": "Du kannst Daten auch manuell zwischen Geräten übertragen:",
+      "infoBackupSave": "Sichern",
+      "infoBackupRestore": "Einspielen",
+      "infoDeviceA": "auf Gerät A,",
+      "infoDeviceB": "auf Gerät B.",
+      "infoBackupRest": "Das braucht keine Anmeldung und keine Cloud.",
+      "infoFooter": "Sync ersetzt kein Backup. Beides ist sinnvoll."
+    },
+    "account": {
+      "signInHint": "Melde dich an, um PC und Handy zu synchronisieren. Ohne Anmeldung bleibt alles lokal.",
+      "email": "E-Mail-Adresse",
+      "password": "Passwort",
+      "firstClick": "Beim ersten Klick wird das Konto automatisch angelegt. Ein Postfach ist nicht nötig – die Adresse dient nur als Konto-Name.",
+      "signedInAs": "Angemeldet als {email}",
+      "optional": "Sync ist optional. Deine Daten bleiben lokal, bis du synchronisierst.",
+      "submit": "Anmelden / Konto anlegen",
+      "signOut": "Abmelden",
+      "loginTitle": "Anmeldung",
+      "missing": "Bitte E-Mail-Adresse und Passwort eintragen.",
+      "signedIn": "Angemeldet",
+      "failed": "Anmeldung fehlgeschlagen",
+      "unknownError": "Unbekannter Fehler bei der Anmeldung.",
+      "signedOut": "Abgemeldet – deine lokalen Daten bleiben erhalten"
+    },
+    "admin": {
+      "title": "Admin-Tools"
+    },
+    "dialogs": {
+      "result": {
+        "open": "Entscheidungen offen – Zählstand vorher → nachher",
+        "done": "Fertig – Zählstand vorher → nachher"
+      }
     }
   },
   "SkillTree": {

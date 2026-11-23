@@ -36,6 +36,8 @@ const routes = [
       { path: 'system-map', alias: 'systemmap', component: () => import('@/pages/SystemMapPage.vue') },
       { path: 'algorithms', component: () => import('@/pages/AlgorithmsPage.vue') },
       { path: 'tools-test', component: () => import('@/pages/ToolsTestPage.vue') },
+      // Demo: Spielwiese für die Default-Bausteine (Wrapper, Liste, Dialoge).
+      { path: 'design-test', component: () => import('@/pages/DesignTestPage.vue') },
       { path: 'changelog', component: () => import('@/pages/ChangelogPage.vue') },
       // Rechtstexte (Texte in src/data/legal.js)
       { path: 'impressum', alias: 'imprint', component: () => import('@/pages/ImpressumPage.vue') },

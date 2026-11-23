@@ -80,24 +80,6 @@
             <q-btn
               flat
               class="toolbar-btn filter-head-action"
-              :icon="storeVideoLibrary.sortDirection === 'asc'
-                ? 'mdi-sort-ascending'
-                : 'mdi-sort-descending'"
-              aria-label="Sortierrichtung"
-              @click.stop="toggleLibrarySortDirection"
-            >
-              <q-tooltip>
-                {{
-                  storeVideoLibrary.sortDirection === 'asc'
-                    ? 'Aufsteigend'
-                    : 'Absteigend'
-                }}
-              </q-tooltip>
-            </q-btn>
-
-            <q-btn
-              flat
-              class="toolbar-btn filter-head-action"
               :icon="librarySearchOpen ? 'close' : 'search'"
               :color="librarySearchOpen || librarySearch ? 'primary' : 'grey-7'"
               aria-label="Suche"
@@ -117,6 +99,7 @@
           <VideoLibraryFilterToolbar
             searchable
             hide-actions
+            inline-sort-direction
             v-model:search="librarySearch"
             v-model:search-open="librarySearchOpen"
           />
@@ -1383,6 +1366,12 @@
 
     <!-- VIDEO LIBRARY DIALOG -->
     <VideoLibraryDialog v-model="showVideoLibraryDialog"/>
+
+    <!-- Gemeinsames Fortschritts-Menü (nur Dialog, Trigger ist die Library-Zeile) -->
+    <SkillProgressDialog
+      ref="skillProgressDialog"
+      hide-trigger
+    />
   </q-page>
 </template>
 
@@ -1398,6 +1387,7 @@ import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {
   applyKnowledgeRewards,
   applyRepRewards,
@@ -1417,6 +1407,9 @@ import {getVideoKey} from "@/utils/videoIdentity";
 import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
 import WorkoutTemplates from '@/components/workout/WorkoutTemplates.vue'
 import PlaylistEntryOptions from '@/components/workout/PlaylistEntryOptions.vue'
+import SkillProgressDialog from '@/components/skilltree/SkillProgressDialog.vue'
+import {videoMinutes} from '@/utils/skilltree/trackingRewards'
+import {videoCategories} from '@/data/workout/videoCategories'
 import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
 import VideoTagChips from '@/components/video-library/VideoTagChips.vue'
 import ExpandableVideoText from '@/components/video-library/ExpandableVideoText.vue'
@@ -1438,11 +1431,17 @@ const storeWorkoutBuilder = useStoreWorkoutBuilder() // current builder state sa
 const storeWorkouts = useStoreWorkouts() // workouts list saving
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
 const storeSkilltree = useSkillTreeStore()
+const skillTreeSettingsStore = useSkillTreeSettingsStore()
 
 const $q = useQuasar()
 
 // objects
 const videoPlayer = ref(null)
+const skillProgressDialog = ref(null)
+
+const trackCharacterPoints = computed(
+  () => skillTreeSettingsStore.trackCharacterPoints !== false
+)
 
 // Scroll-Container der beiden Listen (für bedingtes rechtes Padding).
 const playlistListRef = ref(null)
@@ -1589,12 +1588,6 @@ const librarySearchOpen = ref(false)
 // Aktionen aus der Filter-Toolbar (jetzt in der Kopfzeile).
 function toggleLibraryLocalOnly() {
   storeVideoLibrary.setLocalVideosOnly(!storeVideoLibrary.localVideosOnly)
-}
-
-function toggleLibrarySortDirection() {
-  storeVideoLibrary.setSortDirection(
-    storeVideoLibrary.sortDirection === 'asc' ? 'desc' : 'asc'
-  )
 }
 
 function toggleLibrarySearch() {
@@ -2838,6 +2831,21 @@ function cancelSaveWorkout() {
  * repetition, unabhängig vom Checkbox-Tracking.
  */
 function trackVideo(video, repetitions = 1) {
+  // Charakterpunkte an: gemeinsames Fortschritts-Menü (Duration vorbelegt).
+  if (trackCharacterPoints.value && skillProgressDialog.value) {
+    skillProgressDialog.value.openWithPreset({
+      kind: 'duration',
+      domain: video?.trainingType === 'knowledge' ? 'knowledge' : 'workout',
+      minutes: videoMinutes(video?.duration),
+      estimatedMinutes: !(Number(video?.duration) > 0),
+      category: videoCategories.includes(video?.category)
+        ? video.category
+        : undefined
+    })
+
+    return
+  }
+
   const count = Math.max(1, Number(repetitions) || 1)
 
   for (let i = 0; i < count; i++) {

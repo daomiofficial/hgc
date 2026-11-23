@@ -103,6 +103,9 @@ if (storeConfig.settings.darkmodeActive !== null) {
   Dark.set('auto')
 }
 
+// Primärfarbe des aktiven Modus (hell/dunkel) setzen.
+storeConfig.applyColors()
+
 // endregion
 
 // Profil-Level-Up global feiern – egal, auf welcher Seite die XP dazukommen.
@@ -132,11 +135,18 @@ watch(
   (value) => {
     if (value === null) {
       Dark.set('auto')
-      return
+    } else {
+      Dark.set(value)
     }
 
-    Dark.set(value)
+    storeConfig.applyColors()
   }
+)
+
+// Systemwechsel im 'auto'-Modus: Primärfarbe mitziehen.
+watch(
+  () => Dark.isActive,
+  () => storeConfig.applyColors()
 )
 
 /**
@@ -145,7 +155,7 @@ watch(
  * und als Data-URL in den <link rel="icon"> geschrieben.
  */
 watch(
-  () => storeConfig.settings.colorPrimary,
+  () => storeConfig.activeColorPrimary,
   color => updateFavicon(color),
   {immediate: true}
 )

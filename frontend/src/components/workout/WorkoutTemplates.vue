@@ -45,16 +45,47 @@
       </q-btn>
 
       <template v-if="expanded">
-        <!-- BUTTON: VIEW/EDIT MODE -->
+        <!-- BUTTON: NEUES TEMPLATE (gleicher Weg wie „New" im Settings-Dialog) -->
+        <q-btn
+          flat
+          color="primary"
+          class="toolbar-btn template-head-btn"
+          icon="mdi-plus"
+          aria-label="Neues Template"
+          @click.stop="emit('new')"
+        >
+          <q-tooltip :delay="300">
+            Neues Template
+          </q-tooltip>
+        </q-btn>
+
+        <!-- BUTTON: TEMPLATE SPEICHERN (gleicher Weg wie „Save" im Settings-Dialog) -->
+        <q-btn
+          flat
+          color="primary"
+          class="toolbar-btn template-head-btn"
+          icon="mdi-content-save-outline"
+          :disable="!canSave"
+          aria-label="Template speichern"
+          @click.stop="emit('save')"
+        >
+          <q-tooltip :delay="300">
+            Template speichern
+          </q-tooltip>
+        </q-btn>
+
+        <!-- BUTTON: LOCK/UNLOCK (wie die Playlist unten): entsperrt
+             Drag-Handle, Duplicate/Delete und den Check-reset-Select -->
         <q-btn
           flat
           class="toolbar-btn template-head-btn"
-          :icon="editMode ? 'mdi-eye-outline' : 'mdi-pencil-outline'"
-          :aria-label="editMode ? 'Zur Ansicht wechseln' : 'Templates bearbeiten'"
-          @click.stop="editMode = !editMode"
+          :color="unlocked ? 'primary' : undefined"
+          :icon="unlocked ? 'mdi-sort-variant-lock-open' : 'mdi-sort-variant-lock'"
+          :aria-label="unlocked ? 'Templates sperren' : 'Templates entsperren'"
+          @click.stop="toggleUnlocked"
         >
           <q-tooltip :delay="300">
-            {{ editMode ? 'Done' : 'Edit templates' }}
+            {{ unlocked ? 'Templates sperren' : 'Templates entsperren' }}
           </q-tooltip>
         </q-btn>
 
@@ -75,10 +106,11 @@
 
     <!-- INHALT (nur ausgeklappt) -->
     <div v-show="expanded">
-      <!-- TEMPLATE LIST -->
+      <!-- TEMPLATE LIST (inkl. ungespeichertem Entwurf beim Anlegen) -->
       <q-list
-        v-if="templates.length"
-        :key="$q.dark.isActive"
+        v-if="templates.length || draftTemplate"
+        :key="`${$q.dark.isActive}-${unlocked}`"
+        v-draggable="[storeWorkouts.workouts, templateDragOptions]"
         bordered
         separator
         class="template-list scroll q-mt-xs"
@@ -88,21 +120,74 @@
           v-for="template in templates"
           :key="template.id"
           clickable
+          class="template-row"
           :active="template.id === storeWorkoutBuilder.workoutId"
           active-class="template-item-active"
           @click="emit('select', template)"
         >
+          <!-- Drag-Handle: wie unten in der Playlist nur entsperrt -->
+          <span
+            v-if="unlocked"
+            class="template-drag q-mr-sm"
+            @click.stop.prevent
+          >
+            <q-icon
+              name="mdi-drag-horizontal-variant"
+              size="xs"
+            />
+          </span>
+
           <q-item-section>
             <q-item-label>
-              {{ template.name }}
+              <div class="template-title-row">
+                <q-input
+                  v-if="renamingId === template.id"
+                  v-model="renameValue"
+                  dense
+                  borderless
+                  autofocus
+                  class="template-rename-input"
+                  aria-label="Template-Name"
+                  @click.stop
+                  @pointerdown.stop
+                  @keydown="stopRenameKeys"
+                  @keyup="stopRenameKeys"
+                  @keyup.enter="commitRename(template)"
+                  @keyup.esc="cancelRename"
+                  @blur="commitRename(template)"
+                />
+
+                <template v-else>
+                  <span class="template-title-text">
+                    {{ template.name }}
+                  </span>
+
+                  <!-- Umbenennen: nur entsperrt, bewusst kleiner als die Titelzeile -->
+                  <q-btn
+                    v-if="unlocked"
+                    flat
+                    round
+                    dense
+                    icon="mdi-pencil"
+                    class="template-rename-btn toolbar-btn"
+                    aria-label="Template umbenennen"
+                    @pointerdown.stop
+                    @click.stop="startRename(template)"
+                  >
+                    <q-tooltip :delay="300">
+                      Umbenennen
+                    </q-tooltip>
+                  </q-btn>
+                </template>
+              </div>
             </q-item-label>
 
             <q-item-label caption>
               {{ template.playlist?.length ?? 0 }} videos
 
-              <!-- Ansicht: statisches Badge -->
+              <!-- Gesperrt: statisches Badge -->
               <q-badge
-                v-if="!editMode"
+                v-if="!unlocked"
                 rounded
                 outline
                 color="secondary"
@@ -110,7 +195,7 @@
                 class="template-period-badge q-ml-xs"
               />
 
-              <!-- Edit: Select-Badge, öffnet die Modi direkt am Chip -->
+              <!-- Entsperrt: Select-Badge, öffnet die Modi direkt am Chip -->
               <q-btn
                 v-else
                 flat
@@ -179,7 +264,7 @@
           side
         >
           <div class="row q-gutter-xs">
-            <!-- Share (auch im Ansichts-Modus) -->
+            <!-- Share (auch gesperrt) -->
             <q-btn
               flat
               round
@@ -195,7 +280,7 @@
               </q-tooltip>
             </q-btn>
 
-            <template v-if="editMode">
+            <template v-if="unlocked">
             <!-- Duplicate -->
             <q-btn
               flat
@@ -227,6 +312,25 @@
             </q-btn>
             </template>
           </div>
+        </q-item-section>
+      </q-item>
+
+      <!-- UNGESPEICHERTER ENTWURF: sichtbar, sobald der Builder ein
+           neues Template anlegt (workoutId === null). Nicht klickbar,
+           weil noch kein Store-Eintrag existiert; „Save" macht ihn echt. -->
+      <q-item
+        v-if="draftTemplate"
+        class="template-item-active template-item-draft"
+      >
+        <q-item-section>
+          <q-item-label>
+            {{ draftTemplate.name }}
+          </q-item-label>
+
+          <q-item-label caption>
+            {{ draftTemplate.playlist.length }} videos ·
+            noch nicht gespeichert
+          </q-item-label>
         </q-item-section>
       </q-item>
     </q-list>
@@ -354,7 +458,7 @@
 // region IMPORTS
 import {computed, ref} from 'vue'
 import {useQuasar} from 'quasar'
-import {VueDraggable} from 'vue-draggable-plus'
+import {VueDraggable, vDraggable} from 'vue-draggable-plus'
 
 import ShareDialog from '@/components/share/ShareDialog.vue'
 import {buildWorkoutSharePayload} from '@/services/workout/workoutShare'
@@ -402,7 +506,9 @@ const storeConfig = useStoreConfig()
 const $q = useQuasar()
 
 const settingsDialogVisible = ref(false)
-const editMode = ref(false)
+// Entsperrt = Playlist-Funktionen der Template-Liste: Drag-Handle,
+// Duplicate/Delete und der Check-reset-Select am Eintrag.
+const unlocked = ref(false)
 
 // Templates-Section: Zustand persistiert (hgc-config, nur pro Gerät),
 // Default aufgeklappt.
@@ -415,6 +521,87 @@ const expanded = computed({
 
 // Welcher Check-reset-Chip gerade sein Menü offen hat (für den Chevron).
 const periodMenuId = ref(null)
+
+/**
+ * Sortable-Optionen der Template-Liste. Gesperrt = deaktiviert; das
+ * Handle sitzt am Drag-Icon der Zeile. `draggable` schließt die
+ * Entwurfszeile aus, damit deren Index nicht in die Sortierung zählt.
+ */
+const templateDragOptions = computed(() => ({
+  handle: '.template-drag',
+  draggable: '.template-row',
+  animation: 150,
+  disabled: !unlocked.value,
+  onEnd: () => {
+    storeWorkouts.saveStore()
+  }
+}))
+
+// Inline-Umbenennen in der Liste (nur entsperrt).
+const renamingId = ref(null)
+const renameValue = ref('')
+
+function startRename(template) {
+  if (!template?.id) {
+    return
+  }
+
+  renamingId.value = template.id
+  renameValue.value = template.name ?? ''
+}
+
+/** Lock toggeln; beim Sperren wird ein offenes Umbenennen verworfen. */
+function toggleUnlocked() {
+  unlocked.value = !unlocked.value
+
+  if (!unlocked.value) {
+    cancelRename()
+  }
+}
+
+function cancelRename() {
+  renamingId.value = null
+  renameValue.value = ''
+}
+
+/**
+ * Das klickbare `q-item` ruft auf Space (keydown) `stopAndPrevent()` auf
+ * und löst auf Enter/Space (keyup) einen Zeilen-Klick aus. Im
+ * Umbenennen-Feld muss beides am Input enden, sonst verschluckt das
+ * QItem das Leerzeichen und startet stattdessen das Template.
+ */
+function stopRenameKeys(event) {
+  event.stopPropagation()
+}
+
+/**
+ * Übernimmt den neuen Namen direkt ins Template. Ist es das aktive
+ * Template, zieht der Builder mit — der Snapshot bekommt den neuen
+ * Namen als Basis, damit die Umbenennung nicht als ungespeicherte
+ * Änderung gilt (die Playlist-Basis bleibt unangetastet).
+ */
+function commitRename(template) {
+  if (!template?.id || renamingId.value !== template.id) {
+    return
+  }
+
+  const name = String(renameValue.value ?? '').trim()
+
+  cancelRename()
+
+  if (!name || name === template.name) {
+    return
+  }
+
+  storeWorkouts.updateWorkout({id: template.id, name})
+
+  if (template.id === storeWorkoutBuilder.workoutId) {
+    // Snapshot zuerst: `setWorkoutName()` stößt das Speichern an und
+    // muss den neuen Namen bereits als Dirty-Basis mitnehmen.
+    storeWorkoutBuilder.syncSnapshotName(name)
+    storeWorkoutBuilder.setWorkoutName(name)
+  }
+}
 
 function setPeriodMenu(templateId, open) {
   periodMenuId.value = open ? templateId : null
@@ -435,6 +622,24 @@ const activeTemplate = computed(() =>
     template => template.id === storeWorkoutBuilder.workoutId
   ) ?? null
 )
+
+/**
+ * Ungespeicherter Entwurf: Solange der Builder keinem Template
+ * zugeordnet ist (`workoutId === null`), existiert noch kein Eintrag in
+ * `storeWorkouts`. Die Liste zeigt ihn trotzdem als letzte Zeile, damit
+ * „+" sichtbar ein neues, leeres Template anlegt. Erst „Save" legt den
+ * echten Store-Eintrag an; der Entwurf verschwindet dann von selbst.
+ */
+const draftTemplate = computed(() => {
+  if (storeWorkoutBuilder.workoutId) {
+    return null
+  }
+
+  return {
+    name: storeWorkoutBuilder.workoutName?.trim() || 'Neues Template',
+    playlist: storeWorkoutBuilder.playlist ?? []
+  }
+})
 
 const canSave = computed(() =>
   Boolean(storeWorkoutBuilder.workoutName?.trim())
@@ -652,6 +857,52 @@ function confirmDelete(template) {
 
 .template-item-active {
   border-left: 3px solid var(--q-primary);
+}
+
+// Titelzeile: Name + kleines Umbenennen-Icon direkt daneben.
+.template-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.template-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Bewusst etwas kleiner als die Titelzeile (~21 px).
+.template-rename-btn {
+  flex: 0 0 auto;
+  width: 20px !important;
+  min-width: 20px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 !important;
+  border-radius: 50%;
+
+  :deep(.q-icon) {
+    font-size: 14px;
+  }
+}
+
+// Beim Umbenennen ersetzt ein kompaktes Input den Titel.
+.template-rename-input {
+  flex: 1 1 auto;
+  min-width: 0;
+
+  :deep(.q-field__control) {
+    height: 22px;
+    min-height: 22px;
+  }
+
+  :deep(.q-field__native) {
+    padding: 0;
+    font-size: 14px;
+  }
 }
 
 .template-order-list {

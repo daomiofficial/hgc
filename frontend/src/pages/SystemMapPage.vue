@@ -179,6 +179,15 @@
           :label="texts.algorithms"
           :to="'/algorithms'"
         />
+
+        <q-btn
+          unelevated
+          no-caps
+          color="primary"
+          icon="mdi-palette-swatch-outline"
+          :label="texts.designTest"
+          :to="'/design-test'"
+        />
       </div>
     </wrapper-card>
   </q-page>
@@ -365,7 +374,8 @@ const germanTexts = {
     label: 'Wo du es siehst'
   },
   toolsTest: 'Tools testen',
-  algorithms: 'Algorithmen'
+  algorithms: 'Algorithmen',
+  designTest: 'Design Test'
 }
 
 const englishTexts = {
@@ -454,7 +464,8 @@ const englishTexts = {
     label: 'Where to see it'
   },
   toolsTest: 'Test tools',
-  algorithms: 'Algorithms'
+  algorithms: 'Algorithms',
+  designTest: 'Design Test'
 }
 
 // endregion

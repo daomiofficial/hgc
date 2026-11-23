@@ -4,7 +4,7 @@ import messages from '@/i18n'
 import {currentAppLocale} from '@/i18n/locale'
 
 const i18n = createI18n({
-  locale: currentAppLocale.value, // immer Browsersprache
+  locale: currentAppLocale.value, // Startwert: Browsersprache (Session-Switch möglich)
   fallbackLocale: 'en',
   silentFallbackWarn: true,
   messages, // set source of messages

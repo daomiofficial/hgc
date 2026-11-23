@@ -570,7 +570,7 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
 })
 
-watch(() => storeConfig.settings.colorPrimary, () => {
+watch(() => storeConfig.activeColorPrimary, () => {
   reloadListContainer()
 })
 

@@ -364,7 +364,9 @@ export const useStoreWorkoutStatistics = defineStore(
         skillRef = null,
         duration = null,
         mastery = 0,
-        xp = 0
+        xp = 0,
+        // Wissen hat keine Workout-Kategorie: Video-Fallback nicht übernehmen.
+        clearCategory = false
       } = {}
     ) {
       const date = getLocalDateKey()
@@ -380,6 +382,10 @@ export const useStoreWorkoutStatistics = defineStore(
       entry.count = (Number(entry.count) || 0) + 1
 
       applyVideoMeta(entry, target, category)
+
+      if (clearCategory) {
+        entry.category = null
+      }
 
       if (Number.isFinite(Number(duration)) && Number(duration) > 0) {
         entry.duration = Math.round(Number(duration))

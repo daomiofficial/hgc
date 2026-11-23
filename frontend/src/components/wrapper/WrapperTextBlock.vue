@@ -1,5 +1,5 @@
 <template>
-  <div class="q-mx-md q-pa-md">
+  <div class="wrapper-text-block q-mx-md q-pa-md">
     <slot />
   </div>
 </template>

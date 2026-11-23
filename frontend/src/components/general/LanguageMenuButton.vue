@@ -5,9 +5,11 @@
     round
     dense
     :size="$q.screen.lt.xs ? 'sm' : 'md'"
-    icon="mdi-translate"
     :aria-label="switchLabel"
   >
+    <!-- Aktive Sprache als Flagge (initial aus navigator.language) -->
+    <span class="language-menu-button__flag">{{ currentLanguage.flag }}</span>
+
     <q-tooltip>{{ switchLabel }}</q-tooltip>
 
     <q-menu
@@ -26,11 +28,11 @@
           }"
           flat
           no-caps
-          disable
           align="left"
           :aria-label="language.value === currentLanguage.value
             ? `${currentLabel}: ${language.label}`
             : `${switchLabel}: ${language.label}`"
+          @click="selectLanguage(language.value)"
         >
           <span class="language-menu__flag">{{ language.flag }}</span>
           <span class="language-menu__label">{{ language.label }}</span>
@@ -44,10 +46,6 @@
             color="primary"
           />
         </q-btn>
-
-        <div class="language-menu__hint">
-          {{ browserHint }}
-        </div>
       </div>
     </q-menu>
   </q-btn>
@@ -63,13 +61,12 @@ import {
   normalizeAppLocale
 } from '@/i18n/locale'
 
-const {t} = useI18n({useScope: 'global'})
+const {locale, t} = useI18n({useScope: 'global'})
 
 const menuOpen = ref(false)
 
 const switchLabel = computed(() => t('label.language.switch'))
 const currentLabel = computed(() => t('label.language.current'))
-const browserHint = computed(() => t('label.language.browserHint'))
 
 const currentLanguage = computed(() => (
   APP_LANGUAGES.find(
@@ -87,9 +84,32 @@ const orderedLanguages = computed(() => [
   currentLanguage.value,
   otherLanguage.value
 ].filter(Boolean))
+
+/*
+ * Nur für die laufende Sitzung: `currentAppLocale` ist bewusst nicht
+ * persistiert, beim nächsten Reload gilt wieder `navigator.language`.
+ */
+function selectLanguage(value) {
+  const next = normalizeAppLocale(value)
+
+  if (next === normalizeAppLocale(currentAppLocale.value)) {
+    menuOpen.value = false
+    return
+  }
+
+  currentAppLocale.value = next
+  locale.value = next
+  document.documentElement.lang = next
+  menuOpen.value = false
+}
 </script>
 
 <style scoped>
+.language-menu-button__flag {
+  font-size: 18px;
+  line-height: 1;
+}
+
 .language-menu {
   display: flex;
   flex-direction: column;
@@ -127,14 +147,5 @@ const orderedLanguages = computed(() => [
 
 .language-menu__label {
   font-size: 13px;
-}
-
-.language-menu__hint {
-  margin-top: 4px;
-  padding: 2px 6px 4px;
-
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--q-grey-6, rgba(128, 128, 128, 0.9));
 }
 </style>

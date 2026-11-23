@@ -224,6 +224,250 @@
               </div>
             </div>
 
+            <!-- SOURCE / QUELLE -->
+            <div
+              v-if="block.type === 'source'"
+              class="full-width skill-content-settings__source"
+            >
+              <div
+                v-if="linkedSource(block)"
+                class="skill-content-settings__source-card"
+              >
+                <q-icon
+                  name="mdi-link-variant"
+                  size="18px"
+                  class="skill-content-settings__source-icon"
+                />
+
+                <div class="skill-content-settings__source-text">
+                  <div class="skill-content-settings__source-name">
+                    {{ linkedSource(block).name }}
+                  </div>
+                  <div class="skill-content-settings__source-url">
+                    {{ linkedSource(block).url }}
+                  </div>
+                </div>
+
+                <q-btn
+                  class="toolbar-btn"
+                  flat
+                  round
+                  dense
+                  icon="close"
+                  aria-label="Quelle entfernen"
+                  @click="unlinkSource(block)"
+                >
+                  <q-tooltip>Verknüpfung lösen</q-tooltip>
+                </q-btn>
+              </div>
+
+              <template v-else>
+                <div
+                  v-if="block.draftUrl"
+                  class="skill-content-settings__source-card skill-content-settings__source-card--draft"
+                >
+                  <q-icon
+                    name="mdi-link-variant"
+                    size="18px"
+                    class="skill-content-settings__source-icon"
+                  />
+
+                  <div class="skill-content-settings__source-text">
+                    <div class="skill-content-settings__source-name">
+                      {{ block.draftName || sourceDraftHost(block) }}
+                    </div>
+                    <div class="skill-content-settings__source-url">
+                      {{ block.draftUrl }}
+                      <template v-if="(block.draftSubLinks ?? []).length">
+                        · {{ block.draftSubLinks.length }}
+                        {{ block.draftSubLinks.length === 1 ? 'Unterlink' : 'Unterlinks' }}
+                      </template>
+                    </div>
+                  </div>
+
+                  <q-badge
+                    v-if="block.draftOrigin === 'recommended'"
+                    class="skill-content-settings__source-origin"
+                    outline
+                    color="primary"
+                  >
+                    empfohlen
+                  </q-badge>
+
+                  <q-btn
+                    class="toolbar-btn"
+                    flat
+                    round
+                    dense
+                    icon="close"
+                    aria-label="Auswahl verwerfen"
+                    @click="unlinkSource(block)"
+                  />
+                </div>
+
+                <q-input
+                  v-if="!block.draftUrl"
+                  :ref="el => setBlockInputRef(block.id, el)"
+                  :model-value="block.draftQuery || ''"
+                  outlined
+                  dense
+                  clearable
+                  label="Quelle suchen oder URL einfügen"
+                  placeholder="Titel suchen oder Link einfügen…"
+                  hint="Eigene Quellen zuerst, darunter die empfohlenen."
+                  @update:model-value="value => handleSourceInput(block, value)"
+                >
+                  <template #append>
+                    <q-btn
+                      class="toolbar-btn"
+                      flat
+                      round
+                      dense
+                      icon="mdi-magnify"
+                      aria-label="Quellen durchsuchen"
+                      @click.stop="openSourceMenu(block)"
+                    />
+                  </template>
+                </q-input>
+
+                <q-menu
+                  v-if="!block.draftUrl"
+                  :model-value="isSourceMenuOpen(block)"
+                  no-parent-event
+                  no-focus
+                  anchor="bottom left"
+                  self="top left"
+                  :offset="[0, 4]"
+                  class="skill-content-settings__source-menu"
+                  @update:model-value="value => setSourceMenuOpen(block, value)"
+                >
+                  <q-list dense class="scroll" style="min-width: 320px; max-width: 480px; max-height: 280px">
+                    <template v-if="getOwnedSourceSuggestions(block).length">
+                      <q-item-label header class="skill-content-settings__source-group">
+                        Eigene Quellen
+                      </q-item-label>
+
+                      <q-item
+                        v-for="source in getOwnedSourceSuggestions(block)"
+                        :key="source.id"
+                        clickable
+                        v-close-popup
+                        @mousedown.prevent
+                        @click="selectSource(block, source)"
+                      >
+                        <q-item-section>
+                          <q-item-label>{{ source.name }}</q-item-label>
+                          <q-item-label caption>
+                            {{ source.url }}
+                            <template v-if="source.category">
+                              · {{ source.category }}
+                            </template>
+                            · eigene
+                          </q-item-label>
+                        </q-item-section>
+
+                        <q-item-section side>
+                          <q-icon name="mdi-account-circle-outline" size="18px" />
+                        </q-item-section>
+                      </q-item>
+                    </template>
+
+                    <q-separator v-if="getOwnedSourceSuggestions(block).length && getRecommendedSourceSuggestions(block).length" />
+
+                    <template v-if="getRecommendedSourceSuggestions(block).length">
+                      <q-item-label header class="skill-content-settings__source-group">
+                        Empfohlene Quellen
+                      </q-item-label>
+
+                      <q-item
+                        v-for="source in getRecommendedSourceSuggestions(block)"
+                        :key="source.id"
+                        clickable
+                        v-close-popup
+                        @mousedown.prevent
+                        @click="pickRecommendedSource(block, source)"
+                      >
+                        <q-item-section>
+                          <q-item-label>{{ source.name }}</q-item-label>
+                          <q-item-label caption>
+                            {{ source.url }}
+                            <template v-if="source.category">
+                              · {{ source.category }}
+                            </template>
+                            <template v-if="ownedSourceForCurated(source)">
+                              ·
+                              <span class="text-primary">bereits in deinen Quellen</span>
+                            </template>
+                            <template v-else>
+                              · empfohlen
+                            </template>
+                          </q-item-label>
+                        </q-item-section>
+
+                        <q-item-section side>
+                          <q-icon
+                            :name="ownedSourceForCurated(source)
+                              ? 'mdi-check-circle-outline'
+                              : 'mdi-seal-variant'"
+                            size="18px"
+                          />
+                        </q-item-section>
+                      </q-item>
+                    </template>
+
+                    <q-item
+                      v-if="canCreateSource(block)"
+                      clickable
+                      v-close-popup
+                      @mousedown.prevent
+                      @click="createSourceDraft(block)"
+                    >
+                      <q-item-section avatar>
+                        <q-icon name="mdi-plus"/>
+                      </q-item-section>
+
+                      <q-item-section>
+                        <q-item-label>
+                          Neu anlegen: {{ sourceDraftHost(block) }}
+                        </q-item-label>
+                        <q-item-label caption>
+                          Wird beim Speichern als eigene Quelle gespeichert.
+                        </q-item-label>
+                      </q-item-section>
+                    </q-item>
+
+                    <q-item
+                      v-if="!getOwnedSourceSuggestions(block).length && !getRecommendedSourceSuggestions(block).length && !canCreateSource(block)"
+                      disable
+                    >
+                      <q-item-section>
+                        <q-item-label caption>
+                          Keine Quelle gefunden – Link einfügen.
+                        </q-item-label>
+                      </q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-menu>
+
+                <q-input
+                  v-if="block.draftUrl"
+                  v-model="block.draftName"
+                  outlined
+                  dense
+                  label="Name der Quelle (optional)"
+                  class="skill-content-settings__source-name-input"
+                />
+              </template>
+
+              <q-input
+                v-model="block.note"
+                outlined
+                dense
+                label="Notiz zur Quelle (optional)"
+                class="skill-content-settings__source-note"
+              />
+            </div>
+
           </div>
 
           <!-- REMOVE -->
@@ -268,6 +512,13 @@
           label="Video"
           @click="addVideoBlock"
         />
+
+        <q-btn
+          outline
+          icon="mdi-book-open-variant"
+          label="Quelle"
+          @click="addSourceBlock"
+        />
       </div>
     </q-card-section>
 
@@ -288,6 +539,7 @@
 import {computed, nextTick, ref, watch} from 'vue'
 import {VueDraggable} from 'vue-draggable-plus'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
+import {sourceUrlKey, useStoreSources} from '@/stores/sources/storeSources'
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
 import {
   DEFAULT_TRAINING_CATEGORY,
@@ -295,6 +547,7 @@ import {
 } from '@/data/workout/videoCategories'
 import {formatDuration, parseDuration} from '@/utils/timeUtils'
 import {extractYouTubeId} from '@/utils/youtube'
+import {recommendedSourcesData} from '@/data/knowledge/recommendedSources'
 
 // PROPS
 const props = defineProps({
@@ -311,6 +564,7 @@ const emit = defineEmits([
 ])
 
 const storeVideoLibrary = useStoreVideoLibrary()
+const storeSources = useStoreSources()
 
 // LOCAL CONTENT
 // Wir bearbeiten zunächst eine lokale Kopie.
@@ -531,6 +785,10 @@ const getBlockLabel = type => {
     return 'Video'
   }
 
+  if (type === 'source') {
+    return 'Quelle'
+  }
+
   return 'Unbekannter Inhalt'
 }
 
@@ -586,6 +844,191 @@ const addVideoBlock = async () => {
   await focusBlockInput(block.id)
 }
 
+// ADD SOURCE BLOCK (Quelle: bestehende verknüpfen oder neu anlegen)
+const addSourceBlock = async () => {
+  const block = {
+    id: crypto.randomUUID(),
+    type: 'source',
+    sourceId: '',
+    url: '',
+    name: '',
+    draftUrl: '',
+    draftName: '',
+    draftDescription: '',
+    draftSubLinks: [],
+    draftOrigin: '',
+    draftQuery: '',
+    note: ''
+  }
+
+  localContent.value.push(block)
+  await focusBlockInput(block.id)
+}
+
+// region QUELLEN
+const linkedSource = block =>
+  block.sourceId ? storeSources.getSource(block.sourceId) : null
+
+const openSourceMenus = ref({})
+
+const isSourceMenuOpen = block => Boolean(openSourceMenus.value[block.id])
+
+const setSourceMenuOpen = (block, open) => {
+  openSourceMenus.value[block.id] = open
+}
+
+const openSourceMenu = block => {
+  setSourceMenuOpen(block, true)
+}
+
+const handleSourceInput = (block, value) => {
+  block.draftQuery = String(value || '').trim()
+
+  if (block.draftQuery) {
+    openSourceMenu(block)
+  } else {
+    setSourceMenuOpen(block, false)
+  }
+}
+
+const getOwnedSourceSuggestions = block => {
+  const query = String(block.draftQuery || '').trim().toLowerCase()
+  const sources = storeSources.sources ?? []
+
+  const matches = query
+    ? sources.filter(source =>
+      String(source.name || '').toLowerCase().includes(query) ||
+      String(source.url || '').toLowerCase().includes(query) ||
+      String(source.category || '').toLowerCase().includes(query)
+    )
+    : sources
+
+  return matches.slice(0, 8)
+}
+
+// Kuratierter Katalog (`data/knowledge/recommendedSources.js`): statisch,
+// read-only, keine Store-Einträge. Auswahl wird beim Speichern zu einer
+// eigenen Quelle (über die URL erkannt/angelegt).
+const curatedSourceOptions = computed(() =>
+  recommendedSourcesData.flatMap(group =>
+    (group.items ?? []).map(item => ({
+      id: `curated:${item.url}`,
+      name: item.name,
+      url: item.url,
+      description: item.description ?? '',
+      category: group.name,
+      subLinks: Array.isArray(item.subLinks) ? item.subLinks : [],
+      recommended: true
+    }))
+  )
+)
+
+const getRecommendedSourceSuggestions = block => {
+  const query = String(block.draftQuery || '').trim().toLowerCase()
+
+  return curatedSourceOptions.value
+    .filter(source => !query ||
+      String(source.name || '').toLowerCase().includes(query) ||
+      String(source.url || '').toLowerCase().includes(query) ||
+      String(source.category || '').toLowerCase().includes(query)
+    )
+    .slice(0, 8)
+}
+
+// Bereits vorhandene eigene Quelle zu einem Katalog-Eintrag (gleiche URL).
+const ownedSourceForCurated = source => storeSources.findSourceByUrl(source.url)
+
+const canCreateSource = block => {
+  const url = String(block.draftQuery || '').trim()
+
+  if (!url || !sourceUrlKey(url)) {
+    return false
+  }
+
+  return !storeSources.findSourceByUrl(url)
+}
+
+const sourceDraftHost = block => {
+  const raw = String(block.draftQuery || '').trim()
+
+  if (!raw) {
+    return 'Quelle'
+  }
+
+  try {
+    const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
+
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return 'Quelle'
+  }
+}
+
+const selectSource = (block, source) => {
+  block.sourceId = source.id
+  block.url = source.url
+  block.name = source.name
+  block.draftUrl = ''
+  block.draftName = ''
+  block.draftOrigin = ''
+
+  setSourceMenuOpen(block, false)
+}
+
+/**
+ * Empfohlene (kuratierte) Quelle: wird beim Speichern als eigene Quelle
+ * angelegt. Beschreibung und Unter-Links des Katalogs wandern mit.
+ * Existiert die URL bereits in den eigenen Quellen, wird diese verknüpft
+ * statt eine zweite Kopie anzulegen.
+ */
+const pickRecommendedSource = (block, source) => {
+  const owned = ownedSourceForCurated(source)
+
+  if (owned) {
+    selectSource(block, owned)
+    return
+  }
+
+  block.draftUrl = source.url
+  block.draftName = source.name
+  block.draftDescription = source.description || ''
+  block.draftSubLinks = (source.subLinks ?? []).map(subLink => ({...subLink}))
+  block.draftOrigin = 'recommended'
+  block.draftQuery = ''
+  block.sourceId = ''
+
+  setSourceMenuOpen(block, false)
+}
+
+const createSourceDraft = block => {
+  const url = String(block.draftQuery || '').trim()
+
+  if (!url) {
+    return
+  }
+
+  block.draftUrl = url
+  block.draftName = sourceDraftHost(block)
+  block.draftOrigin = 'own'
+  block.draftQuery = ''
+
+  setSourceMenuOpen(block, false)
+}
+
+const unlinkSource = block => {
+  block.sourceId = ''
+  block.url = ''
+  block.name = ''
+  block.draftUrl = ''
+  block.draftName = ''
+  block.draftDescription = ''
+  block.draftSubLinks = []
+  block.draftOrigin = ''
+  block.draftQuery = ''
+}
+
+// endregion
+
 // REMOVE BLOCK
 const removeBlock = id => {
   localContent.value = localContent.value.filter(
@@ -595,9 +1038,14 @@ const removeBlock = id => {
 
 // SAVE CONTENT
 const save = () => {
-  emit(
-    'update',
-    localContent.value.map(block => {
+  const blocks = localContent.value
+    // Leere Quellen-Blöcke (keine Verknüpfung, keine URL) fallen weg.
+    .filter(block =>
+      block.type !== 'source' ||
+      block.sourceId ||
+      String(block.draftUrl || block.url || '').trim()
+    )
+    .map(block => {
       const result = { ...block }
 
       if (result.type === 'youtube' || result.type === 'video') {
@@ -608,9 +1056,27 @@ const save = () => {
         ).trim()
       }
 
+      if (result.type === 'source') {
+        result.note = String(result.note || '').trim()
+        result.draftUrl = String(result.draftUrl || '').trim()
+        result.draftName = String(result.draftName || '').trim()
+        result.draftDescription = String(result.draftDescription || '').trim()
+        result.draftSubLinks = Array.isArray(result.draftSubLinks)
+          ? result.draftSubLinks
+            .map(subLink => ({
+              name: String(subLink?.name || '').trim(),
+              url: String(subLink?.url || '').trim(),
+              description: String(subLink?.description || '').trim()
+            }))
+            .filter(subLink => subLink.name && subLink.url)
+          : []
+        delete result.draftQuery
+      }
+
       return result
     })
-  )
+
+  emit('update', blocks)
 
   emit('close')
 }
@@ -684,6 +1150,82 @@ const save = () => {
   margin-bottom: 6px;
 
   font-weight: 600;
+}
+
+// QUELLE
+.skill-content-settings__source {
+  width: 100%;
+}
+
+.skill-content-settings__source-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 6px 8px;
+
+  border: 1px solid color-mix(in srgb, var(--q-primary) 45%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--q-primary) 8%, transparent);
+}
+
+/* Noch nicht gespeicherte Auswahl: gestrichelt statt durchgezogen. */
+.skill-content-settings__source-card--draft {
+  border-style: dashed;
+}
+
+.skill-content-settings__source-origin {
+  flex: none;
+
+  font-size: 10px;
+}
+
+.skill-content-settings__source-group {
+  padding-top: 6px;
+  padding-bottom: 2px;
+
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.skill-content-settings__source-icon {
+  flex: none;
+
+  color: var(--q-primary);
+}
+
+.skill-content-settings__source-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.skill-content-settings__source-name {
+  font-weight: 600;
+
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.skill-content-settings__source-url {
+  font-size: 11px;
+  opacity: 0.65;
+
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.skill-content-settings__source-menu {
+  max-width: 90vw;
+}
+
+.skill-content-settings__source-name-input,
+.skill-content-settings__source-note {
+  margin-top: 6px;
 }
 
 // EMPTY STATE

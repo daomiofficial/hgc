@@ -18,9 +18,9 @@
     dense
     class="toolbar-btn"
     icon="mdi-dots-vertical"
-    aria-label="Header anzeigen und Seite wechseln"
+    :aria-label="$t('header.revealAndSwitch')"
   >
-    <q-tooltip>Header anzeigen / Seite wechseln</q-tooltip>
+    <q-tooltip>{{ $t('header.revealAndSwitch') }}</q-tooltip>
 
     <q-menu
       anchor="bottom right"
@@ -39,7 +39,7 @@
             />
           </q-item-section>
 
-          <q-item-section>Header anzeigen</q-item-section>
+          <q-item-section>{{ $t('header.show') }}</q-item-section>
         </q-item>
 
         <q-item
@@ -56,7 +56,7 @@
           </q-item-section>
 
           <q-item-section>
-            {{ isFullscreen ? $t('settings.fullscreen.off') : $t('settings.fullscreen.on') }}
+            {{ isFullscreen ? $t('header.fullscreenExit') : $t('header.fullscreen') }}
           </q-item-section>
         </q-item>
 

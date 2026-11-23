@@ -5,6 +5,7 @@
     dense
     icon="settings"
     :size="$q.screen.lt.xs ? 'sm' : 'md'"
+    :aria-label="$t('header.settings')"
   >
     <q-menu v-model="settingsMenuOpen">
       <q-list style="min-width: 340px">
@@ -20,7 +21,7 @@
             dense
             align="left"
             icon="mdi-account-circle-outline"
-            label="Profil"
+            :label="$t('settings.menu.profile')"
             class="layout-settings__profile-button toolbar-btn"
             @click="openCharacterProfile"
           />
@@ -31,7 +32,7 @@
             dense
             align="left"
             icon="mdi-account-group-outline"
-            label="Freunde"
+            :label="$t('settings.menu.friends')"
             class="layout-settings__profile-button toolbar-btn"
             @click="openFriends"
           >
@@ -49,7 +50,7 @@
             :icon="syncUserEmail
               ? 'mdi-account-check-outline'
               : 'mdi-login'"
-            :label="syncUserEmail ? 'Konto' : 'Anmelden'"
+            :label="syncUserEmail ? $t('settings.menu.account') : $t('settings.menu.signIn')"
             class="layout-settings__profile-button toolbar-btn"
             @click="showAccountDialog = true"
           >
@@ -71,11 +72,11 @@
             dense
             :icon="headerVisible ? 'mdi-chevron-up' : 'mdi-chevron-down'"
             class="layout-settings__quickbar-btn"
-            :aria-label="headerVisible ? 'Header ausblenden' : 'Header anzeigen'"
+            :aria-label="headerVisible ? $t('header.hide') : $t('header.show')"
             @click="toggleHeaderVisibility"
           >
             <q-tooltip>
-              {{ headerVisible ? 'Header ausblenden' : 'Header einblenden' }}
+              {{ headerVisible ? $t('header.hide') : $t('header.show') }}
             </q-tooltip>
           </q-btn>
 
@@ -86,10 +87,10 @@
             dense
             :icon="isFullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
             class="layout-settings__quickbar-btn"
-            :aria-label="isFullscreen ? 'Vollbild beenden' : 'Website-Vollbild'"
+            :aria-label="isFullscreen ? $t('header.fullscreenExit') : $t('settings.menu.websiteFullscreen')"
             @click="toggleWebsiteFullscreen"
           >
-            <q-tooltip>{{ isFullscreen ? 'Vollbild beenden' : 'Website-Vollbild' }}</q-tooltip>
+            <q-tooltip>{{ isFullscreen ? $t('header.fullscreenExit') : $t('settings.menu.websiteFullscreen') }}</q-tooltip>
           </q-btn>
         </div>
 
@@ -107,8 +108,8 @@
             </q-item-section>
 
             <q-item-section>
-              <q-item-label>Design</q-item-label>
-              <q-item-label caption>Darstellung und Farben</q-item-label>
+              <q-item-label>{{ $t('settings.menu.design') }}</q-item-label>
+              <q-item-label caption>{{ $t('settings.menu.designCaption') }}</q-item-label>
             </q-item-section>
 
             <q-item-section side>
@@ -127,7 +128,7 @@
               header
               class="layout-settings__header row"
             >
-              Layout-Einstellungen
+              {{ $t('settings.menu.layout') }}
 
               <q-space />
 
@@ -148,7 +149,7 @@
             >
               <q-select
                 v-model="storeConfig.settings.headerMode"
-                :options="headerModes"
+                :options="headerModeOptions"
                 option-label="label"
                 option-value="id"
                 emit-value
@@ -156,14 +157,14 @@
                 outlined
                 dense
                 class="col-12"
-                label="Header-Verhalten"
+                :label="$t('settings.menu.headerMode')"
               >
                 <template #option="scope">
                   <q-item v-bind="scope.itemProps">
                     <q-item-section>
-                      <q-item-label>{{ scope.opt.label }}</q-item-label>
+                      <q-item-label>{{ $t(scope.opt.labelKey) }}</q-item-label>
                       <q-item-label caption>
-                        {{ scope.opt.caption }}
+                        {{ $t(scope.opt.captionKey) }}
                       </q-item-label>
                     </q-item-section>
                   </q-item>
@@ -178,7 +179,7 @@
             >
               <q-select
                 v-model="storeConfig.settings.counterPopupVersion"
-                :options="counterPopupVersions"
+                :options="counterPopupOptions"
                 option-label="label"
                 option-value="id"
                 emit-value
@@ -186,14 +187,14 @@
                 outlined
                 dense
                 class="col-12"
-                label="Zahlen-Picker"
+                :label="$t('settings.menu.counterPopup')"
               >
                 <template #option="scope">
                   <q-item v-bind="scope.itemProps">
                     <q-item-section>
-                      <q-item-label>{{ scope.opt.label }}</q-item-label>
+                      <q-item-label>{{ $t(scope.opt.labelKey) }}</q-item-label>
                       <q-item-label caption>
-                        {{ scope.opt.caption }}
+                        {{ $t(scope.opt.captionKey) }}
                       </q-item-label>
                     </q-item-section>
                   </q-item>
@@ -208,7 +209,7 @@
               class="layout-settings__option"
             >
               <q-item-section>
-                Dark Mode
+                {{ $t('settings.menu.darkMode') }}
               </q-item-section>
 
               <q-item-section side>
@@ -221,7 +222,7 @@
               header
               class="layout-settings__header"
             >
-              Erscheinungsbild
+              {{ $t('settings.menu.appearance') }}
             </q-item-label>
 
             <q-item
@@ -231,7 +232,7 @@
               @click="storeConfig.settings.darkmodeActive = true"
             >
               <q-item-section>
-                Dunkel
+                {{ $t('settings.menu.dark') }}
               </q-item-section>
 
               <q-item-section side>
@@ -251,7 +252,7 @@
               @click="storeConfig.settings.darkmodeActive = false"
             >
               <q-item-section>
-                Hell
+                {{ $t('settings.menu.light') }}
               </q-item-section>
 
               <q-item-section side>
@@ -271,7 +272,7 @@
               @click="storeConfig.settings.darkmodeActive = null"
             >
               <q-item-section>
-                System
+                {{ $t('settings.menu.system') }}
               </q-item-section>
 
               <q-item-section side>
@@ -289,7 +290,7 @@
               header
               class="layout-settings__header"
             >
-              Background Stars
+              {{ $t('settings.menu.backgroundStars') }}
             </q-item-label>
 
             <q-item
@@ -299,7 +300,7 @@
               @click="storeConfig.settings.backgroundStars = 'off'"
             >
               <q-item-section>
-                Aus
+                {{ $t('settings.menu.starsOff') }}
               </q-item-section>
 
               <q-item-section side>
@@ -319,7 +320,7 @@
               @click="storeConfig.settings.backgroundStars = 'background'"
             >
               <q-item-section>
-                Im Hintergrund
+                {{ $t('settings.menu.starsBackground') }}
               </q-item-section>
 
               <q-item-section side>
@@ -339,7 +340,7 @@
               @click="storeConfig.settings.backgroundStars = 'overlay'"
             >
               <q-item-section>
-                Über dem Inhalt
+                {{ $t('settings.menu.starsOverlay') }}
               </q-item-section>
 
               <q-item-section side>
@@ -357,7 +358,7 @@
               header
               class="layout-settings__header"
             >
-              Colouring
+              {{ $t('settings.menu.coloring') }}
             </q-item-label>
 
             <q-item
@@ -367,12 +368,12 @@
               <ColorInputField
                 class="col-12 q-mr-sm"
                 style="max-width: 350px"
-                :label="$t('RLG.settings.color.primary')"
-                :default-color="getCssVar('primary')"
+                :label="activePrimaryLabel"
+                :default-color="activePrimaryDefault"
                 dense
-                :modelValue="storeConfig.settings.colorPrimary"
-                @update:model-value="(color) => updateColor(color, 'colorPrimary')"
-                @resetColor="() => storeConfig.settings.colorPrimary = initialData.colorPrimary"
+                :modelValue="activeColorPrimary"
+                @update:model-value="updateActivePrimary"
+                @resetColor="resetActivePrimary"
               />
             </q-item>
 
@@ -383,7 +384,7 @@
             >
               <q-select
                 v-model="storeConfig.settings.headerGradient"
-                :options="headerGradients"
+                :options="headerGradientOptions"
                 option-label="label"
                 option-value="id"
                 emit-value
@@ -391,7 +392,7 @@
                 outlined
                 dense
                 class="col-12"
-                label="Header-Verlauf"
+                :label="$t('settings.menu.headerGradient')"
               >
                 <template #option="scope">
                   <q-item v-bind="scope.itemProps">
@@ -403,7 +404,7 @@
                     </q-item-section>
 
                     <q-item-section>
-                      {{ scope.opt.label }}
+                      {{ $t(scope.opt.labelKey) }}
                     </q-item-section>
                   </q-item>
                 </template>
@@ -413,7 +414,7 @@
                     class="gradient-swatch"
                     :style="{ background: selectedHeaderGradient.css }"
                   />
-                  <span class="q-ml-sm">{{ selectedHeaderGradient.label }}</span>
+                  <span class="q-ml-sm">{{ $t(selectedHeaderGradient.labelKey) }}</span>
                 </template>
               </q-select>
             </q-item>
@@ -428,8 +429,8 @@
         <q-expansion-item
           group="header-settings"
           icon="mdi-database-sync"
-          label="Daten & Sync"
-          caption="Geräteabgleich & Backup"
+          :label="$t('settings.menu.dataSync')"
+          :caption="$t('settings.menu.dataSyncCaption')"
           @show="refreshSyncStatus"
         >
           <q-separator inset/>
@@ -437,14 +438,14 @@
           <q-card-section class="q-gutter-xs">
             <div class="row items-center q-mb-xs">
               <div class="text-overline text-grey-7 col">
-                Synchronisation
+                {{ $t('settings.menu.sync') }}
               </div>
 
               <ButtonInfoDialog
                 mini
-                title="Synchronisation"
-                tooltip="Was wird synchronisiert?"
-                aria-label="Was wird synchronisiert?"
+                :title="$t('settings.menu.sync')"
+                :tooltip="$t('settings.menu.syncInfo')"
+                :aria-label="$t('settings.menu.syncInfo')"
               >
                 <div class="q-gutter-md">
                   <div>
@@ -454,15 +455,15 @@
                         size="20px"
                         class="text-primary"
                       />
-                      <div class="text-subtitle2">Lokal &amp; privat</div>
+                      <div class="text-subtitle2">{{ $t('settings.sync.infoPrivacy') }}</div>
                     </div>
 
                     <div class="text-body2 q-mt-xs">
-                      Deine Daten liegen lokal im Browser.
+                      {{ $t('settings.sync.infoLocal') }}
                     </div>
 
                     <div class="text-body2">
-                      Die App funktioniert vollständig offline – außer
+                      {{ $t('settings.sync.infoOffline') }}
                       <span
                         class="sync-data-term"
                         role="button"
@@ -471,30 +472,28 @@
                         @keydown.enter.prevent="showOnlineFeaturesTooltip = !showOnlineFeaturesTooltip"
                         @keydown.space.prevent="showOnlineFeaturesTooltip = !showOnlineFeaturesTooltip"
                       >
-                        Online-Funktionen
+                        {{ $t('settings.sync.infoOnline') }}
                         <q-tooltip
                           v-model="showOnlineFeaturesTooltip"
                           max-width="280px"
                         >
                           <div class="text-caption text-weight-medium q-mb-xs">
-                            Online-Funktionen:
+                            {{ $t('settings.sync.infoOnlineTitle') }}
                           </div>
-                          <div class="text-caption">• YouTube-Integration</div>
-                          <div class="text-caption">• Cloud-Sync</div>
-                          <div class="text-caption">• Freunde</div>
-                          <div class="text-caption">• Herausforderungen</div>
+                          <div class="text-caption">{{ $t('settings.sync.infoYoutube') }}</div>
+                          <div class="text-caption">{{ $t('settings.sync.infoCloud') }}</div>
+                          <div class="text-caption">{{ $t('settings.sync.infoFriends') }}</div>
+                          <div class="text-caption">{{ $t('settings.sync.infoChallenges') }}</div>
                         </q-tooltip>
                       </span>.
                     </div>
 
                     <div class="text-body2 q-mt-sm">
-                      Deine Daten sind vollständig privat. Ohne Anmeldung
-                      wird nichts hochgeladen. Es gibt keine versteckten
-                      Analytics, keine Werbe-Cookies und kein Profiling.
+                      {{ $t('settings.sync.infoPrivate') }}
                     </div>
 
                     <div class="text-body2 text-weight-medium q-mt-xs">
-                      Wir respektieren Privatsphäre.
+                      {{ $t('settings.sync.infoRespect') }}
                     </div>
                   </div>
 
@@ -508,13 +507,12 @@
                         class="text-primary"
                       />
                       <div class="text-subtitle2">
-                        Synchronisation – optional
+                        {{ $t('settings.sync.infoSyncTitle') }}
                       </div>
                     </div>
 
                     <div class="text-body2 q-mt-xs">
-                      Wenn du PC und Handy automatisch abgleichen willst,
-                      melde dich an. Übertragen werden diese Bereiche:
+                      {{ $t('settings.sync.infoSyncBody') }}
                       <span
                         class="sync-data-term"
                         role="button"
@@ -523,13 +521,13 @@
                         @keydown.enter.prevent="showSyncStoresTooltip = !showSyncStoresTooltip"
                         @keydown.space.prevent="showSyncStoresTooltip = !showSyncStoresTooltip"
                       >
-                        Synchronisation
+                        {{ $t('settings.sync.infoSyncLink') }}
                         <q-tooltip
                           v-model="showSyncStoresTooltip"
                           max-width="280px"
                         >
                           <div class="text-caption text-weight-medium q-mb-xs">
-                            Synchronisiert:
+                            {{ $t('settings.sync.infoSyncedTitle') }}
                           </div>
                           <div
                             v-for="store in SYNC_STORES"
@@ -539,7 +537,7 @@
                             • {{ store.label }}
                           </div>
                         </q-tooltip>
-                      </span>. Ohne Anmeldung bleibt alles lokal.
+                      </span>{{ $t('settings.sync.infoSyncRest') }}
                     </div>
                   </div>
 
@@ -552,12 +550,11 @@
                         size="20px"
                         class="text-primary"
                       />
-                      <div class="text-subtitle2">Alternative: Backup</div>
+                      <div class="text-subtitle2">{{ $t('settings.sync.infoBackupTitle') }}</div>
                     </div>
 
                     <div class="text-body2 q-mt-xs">
-                      Du kannst Daten auch manuell zwischen Geräten
-                      übertragen:
+                      {{ $t('settings.sync.infoBackupBody') }}
                       <b>
                         Backup →
                         <q-icon
@@ -565,9 +562,9 @@
                           size="14px"
                           class="vertical-middle q-mr-xs"
                         />
-                        Sichern
+                        {{ $t('settings.sync.infoBackupSave') }}
                       </b>
-                      auf Gerät A,
+                      {{ $t('settings.sync.infoDeviceA') }}
                       <b>
                         Backup →
                         <q-icon
@@ -575,14 +572,15 @@
                           size="14px"
                           class="vertical-middle q-mr-xs text-primary"
                         />
-                        Einspielen
+                        {{ $t('settings.sync.infoBackupRestore') }}
                       </b>
-                      auf Gerät B. Das braucht keine Anmeldung und keine Cloud.
+                      {{ $t('settings.sync.infoDeviceB') }}
+                      {{ $t('settings.sync.infoBackupRest') }}
                     </div>
                   </div>
 
                   <div class="text-caption text-grey-7">
-                    Sync ersetzt kein Backup. Beides ist sinnvoll.
+                    {{ $t('settings.sync.infoFooter') }}
                   </div>
                 </div>
               </ButtonInfoDialog>
@@ -592,7 +590,7 @@
             <template v-if="!syncUserEmail">
               <div class="row items-center q-gutter-sm">
                 <div class="col text-caption text-grey-7">
-                  Nicht angemeldet – Sync ist optional.
+                  {{ $t('settings.sync.signedOut') }}
                 </div>
 
                 <q-btn
@@ -600,7 +598,7 @@
                   no-caps
                   dense
                   icon="mdi-login"
-                  label="Anmelden"
+                  :label="$t('settings.menu.signIn')"
                   @click="showAccountDialog = true"
                 />
               </div>
@@ -616,11 +614,9 @@
                   class="q-mb-none"
                   icon="mdi-autorenew"
                 >
-                  Auto-Sync
+                  {{ $t('settings.sync.auto') }}
                   <q-tooltip>
-                    Synchronisiert automatisch bei Änderungen (kurz
-                    entprellt), beim Weggehen und beim Start. Nur mit
-                    Anmeldung – sonst bleibt alles lokal.
+                    {{ $t('settings.sync.autoHint') }}
                   </q-tooltip>
                 </q-toggle>
 
@@ -630,7 +626,7 @@
                   dense
                   align="left"
                   icon="mdi-cloud-sync"
-                  label="Jetzt synchronisieren"
+                  :label="$t('settings.sync.run')"
                   class="col"
                   :loading="syncBusy || syncAutoRunning"
                   :disable="syncAuto"
@@ -639,8 +635,7 @@
                   <!-- Auto-Sync ist an: Knopf bleibt sichtbar, erklärt
                        sich aber, statt klickbar zu sein. -->
                   <q-tooltip v-if="syncAuto">
-                    Auto-Sync ist aktiv – läuft automatisch. Ausschalten,
-                    um manuell (mit Dialogen) zu synchronisieren.
+                    {{ $t('settings.sync.runBlocked') }}
                   </q-tooltip>
                 </q-btn>
               </div>
@@ -656,7 +651,7 @@
                 dense
                 dense-toggle
                 icon="mdi-history"
-                label="Protokoll"
+                :label="$t('settings.sync.log')"
                 :caption="syncLogCaption"
                 class="sync-log"
               >
@@ -685,7 +680,7 @@
                       v-if="isFreshSyncEntry(entry)"
                       class="sync-log-new"
                     >
-                      neu
+                      {{ $t('settings.sync.logNew') }}
                     </span>
                     <span
                       class="sync-log-time"
@@ -700,7 +695,7 @@
                     v-if="!syncLogEntries.length"
                     class="text-caption text-grey-7"
                   >
-                    Noch kein Lauf in dieser Sitzung.
+                    {{ $t('settings.sync.logEmpty') }}
                   </div>
                 </div>
               </q-expansion-item>
@@ -709,7 +704,7 @@
             <q-separator class="q-my-sm"/>
 
             <div class="row items-center q-gutter-sm">
-              <span class="text-overline text-grey-7">Backup:</span>
+              <span class="text-overline text-grey-7">{{ $t('settings.sync.backup') }}</span>
 
               <q-btn
                 flat
@@ -717,11 +712,11 @@
                 dense
                 size="sm"
                 icon="download"
-                aria-label="Backup sichern"
+                :aria-label="$t('settings.sync.backupSave')"
                 @click="handleFullBackupExport"
               >
                 <q-tooltip>
-                  Backup sichern – alle Bereiche als Datei
+                  {{ $t('settings.sync.backupSaveHint') }}
                 </q-tooltip>
               </q-btn>
 
@@ -732,13 +727,12 @@
                 size="sm"
                 color="primary"
                 icon="upload"
-                aria-label="Backup einspielen"
+                :aria-label="$t('settings.sync.backupRestore')"
                 :loading="fullBackupImporting"
                 @click="openBackupFilePicker"
               >
                 <q-tooltip max-width="260px">
-                  Backup einspielen – ersetzt alle lokalen Daten.
-                  Vorher wird automatisch eine Sicherung heruntergeladen.
+                  {{ $t('settings.sync.backupRestoreHint') }}
                 </q-tooltip>
               </q-btn>
             </div>
@@ -769,11 +763,11 @@
           size="sm"
           icon="system_update"
           class="layout-settings__footer-check"
-          aria-label="Nach Update suchen"
+          :aria-label="$t('settings.sync.updateCheck')"
           :loading="pwaChecking"
           @click="handlePwaCheck"
         >
-          <q-tooltip>Nach Update suchen</q-tooltip>
+          <q-tooltip>{{ $t('settings.sync.updateCheck') }}</q-tooltip>
         </q-btn>
 
         <q-btn
@@ -782,11 +776,11 @@
           no-caps
           class="build-info-btn text-caption text-grey-6 q-ml-auto"
           :label="buildInfoLine"
-          aria-label="Changelog öffnen"
+          :aria-label="$t('settings.sync.changelog')"
           to="/changelog"
           @click="settingsMenuOpen = false"
         >
-          <q-tooltip>Changelog öffnen</q-tooltip>
+          <q-tooltip>{{ $t('settings.sync.changelog') }}</q-tooltip>
         </q-btn>
       </div>
     </q-menu>
@@ -812,7 +806,7 @@
         />
 
         <div class="text-h6">
-          {{ syncUserEmail ? 'Konto' : 'Anmelden' }}
+          {{ syncUserEmail ? $t('settings.menu.account') : $t('settings.menu.signIn') }}
         </div>
 
         <q-space/>
@@ -822,7 +816,7 @@
           round
           dense
           icon="close"
-          aria-label="Schließen"
+          :aria-label="$t('global.label.close')"
           v-close-popup
         />
       </q-card-section>
@@ -834,8 +828,7 @@
         class="q-gutter-sm"
       >
         <div class="text-caption text-grey-7">
-          Melde dich an, um PC und Handy zu synchronisieren.
-          Ohne Anmeldung bleibt alles lokal.
+          {{ $t('settings.account.signInHint') }}
         </div>
 
         <q-input
@@ -843,7 +836,7 @@
           dense
           outlined
           type="email"
-          label="E-Mail-Adresse"
+          :label="$t('settings.account.email')"
           @keyup.enter="handleSyncLogin"
         />
 
@@ -852,14 +845,12 @@
           dense
           outlined
           type="password"
-          label="Passwort"
+          :label="$t('settings.account.password')"
           @keyup.enter="handleSyncLogin"
         />
 
         <div class="text-caption text-grey-7">
-          Beim ersten Klick wird das Konto automatisch angelegt.
-          Ein Postfach ist nicht nötig – die Adresse dient nur als
-          Konto-Name.
+          {{ $t('settings.account.firstClick') }}
         </div>
       </q-card-section>
 
@@ -868,12 +859,11 @@
         class="q-gutter-sm"
       >
         <div class="text-body2">
-          Angemeldet als <b>{{ syncUserEmail }}</b>
+          {{ $t('settings.account.signedInAs', {email: syncUserEmail}) }}
         </div>
 
         <div class="text-caption text-grey-7">
-          Sync ist optional. Deine Daten bleiben lokal, bis du
-          synchronisierst.
+          {{ $t('settings.account.optional') }}
         </div>
       </q-card-section>
 
@@ -882,7 +872,7 @@
           <q-btn
             flat
             no-caps
-            label="Abbrechen"
+            :label="$t('global.label.cancel')"
             v-close-popup
           />
 
@@ -890,7 +880,7 @@
             unelevated
             no-caps
             color="primary"
-            label="Anmelden / Konto anlegen"
+            :label="$t('settings.account.submit')"
             :loading="syncBusy"
             @click="handleSyncLogin"
           />
@@ -900,7 +890,7 @@
           <q-btn
             flat
             no-caps
-            label="Schließen"
+            :label="$t('global.label.close')"
             v-close-popup
           />
 
@@ -908,7 +898,7 @@
             outline
             no-caps
             color="negative"
-            label="Abmelden"
+            :label="$t('settings.account.signOut')"
             :disable="syncBusy"
             @click="handleSyncLogout"
           />
@@ -927,7 +917,7 @@
   >
     <q-card style="min-width: 350px;">
       <q-card-section>
-        <div class="text-h6">Admin-Tools</div>
+        <div class="text-h6">{{ $t('settings.admin.title') }}</div>
       </q-card-section>
 
       <q-separator/>
@@ -973,7 +963,7 @@
       <q-card-actions align="right">
         <q-btn
           flat
-          label="Schließen"
+          :label="$t('global.label.close')"
           v-close-popup
         />
       </q-card-actions>
@@ -1515,7 +1505,7 @@
 <script setup>
 import {computed, ref, onMounted, onUnmounted, watch} from "vue";
 import {useRouter} from "vue-router";
-import {useQuasar, getCssVar, setCssVar, Dialog, Notify, AppFullscreen} from "quasar";
+import {useQuasar, Dialog, Notify, AppFullscreen} from "quasar";
 
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
@@ -1576,20 +1566,46 @@ import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import {useChatNotifications} from '@/composables/useChatNotifications'
 import {headerGradients, resolveHeaderGradient} from '@/data/headerGradients'
 import {headerModes} from '@/data/headerModes'
+import {
+  DEFAULT_PRIMARY_DARK,
+  defaultPrimaryLight
+} from '@/data/themeColors'
+import {useI18n} from 'vue-i18n'
+
+const {t} = useI18n()
+
+// Uhrzeit/Datum in der aktiven UI-Sprache (Session-Switch berücksichtigt).
+const uiLocale = () => document.documentElement.lang || undefined
 
 // Zahlen-Picker-Design (CounterPopup) – Version 1 ist Default.
 const counterPopupVersions = [
   {
     id: 1,
-    label: 'Version 1',
-    caption: 'Klassisch: +/− und Schritte untereinander'
+    labelKey: 'settings.menu.counterPopupVersions.v1.label',
+    captionKey: 'settings.menu.counterPopupVersions.v1.caption'
   },
   {
     id: 2,
-    label: 'Version 2',
-    caption: 'Stepper-Reihe: −5 − + +5'
+    labelKey: 'settings.menu.counterPopupVersions.v2.label',
+    captionKey: 'settings.menu.counterPopupVersions.v2.caption'
   }
 ]
+
+/*
+ * Selects brauchen einen sichtbaren `label`-Wert für die Auswahlanzeige.
+ * Die Daten selbst halten nur Keys; hier wird pro Render übersetzt.
+ */
+function translateOptions(options) {
+  return options.map(option => ({
+    ...option,
+    label: t(option.labelKey),
+    caption: option.captionKey ? t(option.captionKey) : option.caption
+  }))
+}
+
+const headerModeOptions = computed(() => translateOptions(headerModes))
+const counterPopupOptions = computed(() => translateOptions(counterPopupVersions))
+const headerGradientOptions = computed(() => translateOptions(headerGradients))
 
 // region VARIABLES
 
@@ -1855,14 +1871,14 @@ function createSyncResultEntries() {
   return SYNC_STORES.map(store => ({
     key: store.key,
     label: store.label,
-    unit: store.unit ?? 'Einträge',
+    unit: store.unit ?? t('settings.sync.entriesUnit'),
     status: 'pending',
     serverBefore: null,
     serverEntriesBefore: null,
     localBefore: null,
     revisionAfter: null,
     at: null,
-    text: 'wird geprüft …'
+    text: t('settings.sync.logChecking')
   }))
 }
 
@@ -1910,12 +1926,14 @@ function syncCounterBadge(entry) {
   }
 
   if (delta === 0) {
-    return {color: 'grey', label: 'Zählstand unverändert'}
+    return {color: 'grey', label: t('settings.sync.counterSame')}
   }
 
   return {
     color: delta > 0 ? 'positive' : 'negative',
-    label: `Zählstand ${delta > 0 ? '+' : ''}${delta}`
+    label: t('settings.sync.counterDelta', {
+      delta: `${delta > 0 ? '+' : ''}${delta}`
+    })
   }
 }
 
@@ -1947,7 +1965,10 @@ function syncEntriesBadge(entry) {
 
   return {
     color: delta > 0 ? 'positive' : 'warning',
-    label: `Bestand ${delta > 0 ? '+' : ''}${delta} ${entry.unit}`
+    label: t('settings.sync.entriesDelta', {
+      delta: `${delta > 0 ? '+' : ''}${delta}`,
+      unit: entry.unit
+    })
   }
 }
 
@@ -1971,17 +1992,17 @@ const decisionQueueHasChoice = computed(
 
 const syncResultSubtitle = computed(() => {
   if (syncBusy.value) {
-    return 'Läuft …'
+    return t('settings.sync.resultRunning')
   }
 
   if (
     showDecisionQueueDialog.value ||
     decisionQueue.value.some(item => item.status !== 'done')
   ) {
-    return 'Entscheidungen offen – Zählstand vorher → nachher'
+    return t('settings.dialogs.result.open')
   }
 
-  return 'Fertig – Zählstand vorher → nachher'
+  return t('settings.dialogs.result.done')
 })
 
 /**
@@ -2050,7 +2071,7 @@ function openDecisionQueue(items) {
   decisionQueue.value = items.map(item => ({
     ...item,
     unit: SYNC_STORES.find(store => store.key === item.storeKey)?.unit ??
-      'Einträge',
+      t('settings.sync.entriesUnit'),
     serverEntries: countStoreEntries(
       item.storeKey,
       item.serverDoc?.payload?.data
@@ -2254,14 +2275,14 @@ const syncLogCaption = computed(() => {
   const count = syncLogEntries.value.length
 
   if (!count) {
-    return 'noch leer'
+    return t('settings.sync.logCaptionEmpty')
   }
 
   const changed = syncLogEntries.value.filter(isFreshSyncEntry).length
 
   return changed
-    ? `${count} Bereiche · ${changed} neu`
-    : `${count} Bereiche`
+    ? t('settings.sync.logCaptionFresh', {count, changed})
+    : t('settings.sync.logCaption', {count})
 })
 
 // Icons/Farben je Sync-Richtung im Protokoll.
@@ -2275,10 +2296,23 @@ const SYNC_LOG_ICONS = {
 }
 
 // objects
-const initialData = ref({
-  colorPrimary: getCssVar('primary'),
-  // colorBackground: getCssVar('accent')
-})
+
+// Primärfarbe: pro Modus ein eigener Wert; sichtbar ist nur der aktive.
+const activeColorPrimary = computed(() => (
+  $q.dark.isActive
+    ? storeConfig.settings.colorPrimaryDark
+    : storeConfig.settings.colorPrimaryLight
+))
+
+const activePrimaryDefault = computed(() => (
+  $q.dark.isActive ? DEFAULT_PRIMARY_DARK : defaultPrimaryLight()
+))
+
+const activePrimaryLabel = computed(() => t(
+  $q.dark.isActive
+    ? 'settings.menu.primaryDark'
+    : 'settings.menu.primaryLight'
+))
 
 // Header-Verlauf: aktuelles Preset für den Swatch im Select
 const selectedHeaderGradient = computed(
@@ -2541,23 +2575,21 @@ function handlePwaCheckResult(event) {
 }
 
 /**
- * Update color on every change in input field
+ * Primärfarbe des aktiven Modus setzen/anwenden.
  * @param color
- * @param field
  */
-function updateColor(color, field) {
-  switch (field) {
-    case 'colorPrimary':
-      setCssVar('primary', color)
-      setCssVar('secondary', 'color-mix(in srgb, var(--q-primary) 60%, black)')
-      setCssVar('accent', 'color-mix(in srgb, var(--q-primary) 80%, white)')
-      storeConfig.settings.colorPrimary = color
-      break
-    // case 'colorBackground':
-    //   setCssVar('accent', color)
-    //   storeConfig.settings.colorBackground = color
-    //   break
-  }
+function updateActivePrimary(color) {
+  const field = $q.dark.isActive ? 'colorPrimaryDark' : 'colorPrimaryLight'
+
+  storeConfig.settings[field] = color
+  storeConfig.applyColors()
+}
+
+function resetActivePrimary() {
+  const field = $q.dark.isActive ? 'colorPrimaryDark' : 'colorPrimaryLight'
+
+  storeConfig.settings[field] = activePrimaryDefault.value
+  storeConfig.applyColors()
 }
 
 /**
@@ -2813,24 +2845,24 @@ function formatPersistedSyncText(summary, revision) {
   const count = revision ?? '–'
 
   if (text.startsWith('Hochgeladen')) {
-    return `hochgeladen · Zählstand ${count}`
+    return t('settings.sync.logUploaded', {count})
   }
 
   if (text.startsWith('Runtergeladen')) {
-    return `runtergeladen · Zählstand ${count}`
+    return t('settings.sync.logDownloaded', {count})
   }
 
   if (text.startsWith('Zusammengeführt')) {
-    return `zusammengeführt · Zählstand ${count}`
+    return t('settings.sync.logMerged', {count})
   }
 
   if (text.startsWith('Inhalte identisch')) {
-    return `Inhalte identisch · Zählstand ${count}`
+    return t('settings.sync.logIdentical', {count})
   }
 
   return revision !== null
-    ? `Zählstand ${count}`
-    : 'Noch nie synchronisiert'
+    ? t('settings.sync.logRevision', {count})
+    : t('settings.sync.logNever')
 }
 
 /**
@@ -2880,7 +2912,7 @@ async function refreshSyncStatus() {
           store,
           'attention',
           revision,
-          'Merge unterbrochen – bitte manuell prüfen',
+          t('settings.sync.logPending'),
           pending.startedAt ?? info?.lastSyncedAt ?? null
         ))
       } else {
@@ -2903,10 +2935,12 @@ async function refreshSyncStatus() {
     // Live-Zeile eines Laufs nicht überschreiben; nur beim ersten
     // Öffnen (oder nach Reload) den letzten Stand zeigen.
     if (!syncLogLine.value && latest) {
-      syncLogLine.value = `Zuletzt: ${new Date(latest).toLocaleString(
-        'de-DE',
-        {dateStyle: 'short', timeStyle: 'short'}
-      )}`
+      syncLogLine.value = t('settings.sync.last', {
+        time: new Date(latest).toLocaleString(uiLocale(), {
+          dateStyle: 'short',
+          timeStyle: 'short'
+        })
+      })
     }
   } catch {
     // Statuszeile ist reine Anzeige – Fehler bleiben ohne Folgen.
@@ -2933,7 +2967,7 @@ function showSyncError(title, error, fallback) {
     message: technical
       ? `${message} (Technischer Grund: ${technical})`
       : message,
-    ok: {label: 'Schließen', flat: true},
+    ok: {label: t('global.label.close'), flat: true},
   })
 }
 
@@ -2943,9 +2977,9 @@ async function handleSyncLogin() {
 
   if (!email || !password) {
     Dialog.create({
-      title: 'Anmeldung',
-      message: 'Bitte E-Mail-Adresse und Passwort eintragen.',
-      ok: {label: 'Schließen', flat: true},
+      title: t('settings.account.loginTitle'),
+      message: t('settings.account.missing'),
+      ok: {label: t('global.label.close'), flat: true},
     })
     return
   }
@@ -2966,16 +3000,16 @@ async function handleSyncLogin() {
 
     Notify.create({
       type: 'positive',
-      message: 'Angemeldet',
+      message: t('settings.account.signedIn'),
       icon: 'check_circle',
       position: 'top',
       timeout: 2500,
     })
   } catch (error) {
     showSyncError(
-      'Anmeldung fehlgeschlagen',
+      t('settings.account.failed'),
       error,
-      'Unbekannter Fehler bei der Anmeldung.'
+      t('settings.account.unknownError')
     )
   } finally {
     syncBusy.value = false
@@ -2994,7 +3028,7 @@ async function handleSyncLogout() {
 
   Notify.create({
     type: 'info',
-    message: 'Abgemeldet – deine lokalen Daten bleiben erhalten',
+    message: t('settings.account.signedOut'),
     icon: 'info',
     position: 'top',
     timeout: 2500,
@@ -3021,11 +3055,11 @@ function handleAutoSyncState(info) {
 
   if (info?.started) {
     syncLogRunAt.value = Date.now()
-    syncLogLine.value = 'Auto-Sync: läuft …'
+    syncLogLine.value = t('settings.sync.autoRunning')
   }
 
   if (info?.skipped === 'no-session') {
-    syncLogLine.value = 'Auto-Sync: pausiert (nicht angemeldet)'
+    syncLogLine.value = t('settings.sync.autoPaused')
   }
 
   if (info?.finished) {
@@ -3034,15 +3068,15 @@ function handleAutoSyncState(info) {
     const result = info.result ?? {}
     const failures = result.failures ?? []
     const needsAttention = result.needsAttention ?? []
-    const time = new Date().toLocaleTimeString('de-DE')
+    const time = new Date().toLocaleTimeString(uiLocale())
 
     // Kurzzeile: zeigt, DASS der Auto-Sync lebt und wann er zuletzt
     // lief – die eigentliche Prüfhilfe beim Test.
     syncLogLine.value = failures.length
-      ? `Auto-Sync: ${time} – ${failures.length} Bereich(e) fehlgeschlagen`
+      ? t('settings.sync.autoFailedAreas', {time, count: failures.length})
       : result.revised
-        ? `Auto-Sync: ${time} – Änderung übernommen`
-        : `Auto-Sync: ${time} – geprüft`
+        ? t('settings.sync.autoApplied', {time})
+        : t('settings.sync.autoChecked', {time})
 
     // Live-Protokoll: ein Eintrag je Bereich (hoch/runter + Zählstand).
     if (Array.isArray(result.entries)) {
@@ -3093,7 +3127,7 @@ function handleAutoSyncState(info) {
 
   if (info?.failed) {
     syncAutoRunning.value = false
-    syncLogLine.value = 'Auto-Sync: letzter Lauf fehlgeschlagen (offline?)'
+    syncLogLine.value = t('settings.sync.autoFailed')
   }
 }
 
@@ -3172,7 +3206,7 @@ async function handleSyncRun() {
   syncBusy.value = true
   syncActivity.value = true
   syncLogRunAt.value = Date.now()
-  syncLogLine.value = 'Manuell: läuft …'
+  syncLogLine.value = t('settings.sync.manualRunning')
 
   // Ergebnisdialog: live pro Bereich Server-/Lokal-Zählstand + Aktion.
   syncResultEntries.value = createSyncResultEntries()
@@ -3518,20 +3552,22 @@ function finishSyncRun(run) {
 
     return {
       ...entry,
-      text: 'nicht geprüft – bitte erneut synchronisieren'
+      text: t('settings.sync.entryNotChecked')
     }
   })
 
   // Live-Zeile: was ist in diesem manuellen Lauf passiert?
   if (run.errors.length > 0) {
-    syncLogLine.value =
-      `Manuell: ${time} – ${run.errors.length} Bereich(e) fehlgeschlagen`
+    syncLogLine.value = t('settings.sync.manualFailedAreas', {
+      time,
+      count: run.errors.length
+    })
   } else if (run.manual > 0) {
-    syncLogLine.value = `Manuell: ${time} – wartet auf Entscheidung`
+    syncLogLine.value = t('settings.sync.manualWaiting', {time})
   } else if (run.restartNeeded) {
-    syncLogLine.value = `Manuell: ${time} – Änderung übernommen`
+    syncLogLine.value = t('settings.sync.manualApplied', {time})
   } else {
-    syncLogLine.value = `Manuell: ${time} – geprüft`
+    syncLogLine.value = t('settings.sync.manualChecked', {time})
   }
 
   // Fehler einzelner Bereiche melden – auch wenn zusätzlich Dialoge
@@ -3673,12 +3709,13 @@ async function performServerReplace(storeKey, serverDoc, withBackup) {
       setSyncResultEntry(storeKey, {
         status: 'downloaded',
         revisionAfter: serverDoc.revision,
-        text: `runtergeladen · Zählstand ${serverDoc.revision}`
+        text: t('settings.sync.logDownloaded', {count: serverDoc.revision})
       })
     }
 
-    syncLogLine.value =
-      `Serverstand: ${new Date().toLocaleTimeString('de-DE')} – übernommen`
+    syncLogLine.value = t('settings.sync.serverApplied', {
+      time: new Date().toLocaleTimeString(uiLocale())
+    })
 
     showBootstrapDialog.value = false
     showConflictDialog.value = false
@@ -3742,17 +3779,18 @@ async function applyBootstrapLocal() {
         store,
         'up',
         revision,
-        `hochgeladen · Zählstand ${revision}`
+        t('settings.sync.logUploaded', {count: revision})
       ))
       setSyncResultEntry(storeKey, {
         status: 'uploaded',
         revisionAfter: revision,
-        text: `hochgeladen · Zählstand ${revision}`
+        text: t('settings.sync.logUploaded', {count: revision})
       })
     }
 
-    syncLogLine.value =
-      `Lokal: ${new Date().toLocaleTimeString('de-DE')} – hochgeladen`
+    syncLogLine.value = t('settings.sync.localUploaded', {
+      time: new Date().toLocaleTimeString(uiLocale())
+    })
 
     showBootstrapDialog.value = false
 
@@ -3818,7 +3856,7 @@ async function pendingMergeKeepLocal() {
       setSyncResultEntry(ctx.storeKey, {
         status: 'uploaded',
         revisionAfter: revision,
-        text: `hochgeladen · Zählstand ${revision}`
+        text: t('settings.sync.logUploaded', {count: revision})
       })
     })
 

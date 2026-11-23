@@ -45,7 +45,7 @@
 
 **Header / Chrome**
 - Header = Layout-Chrome, nicht Page-Inhalt → `components/layout/LayoutHeader.vue`
-- UI-Sprache: `currentAppLocale`/`vue-i18n` folgen der Browsersprache; `components/general/LanguageMenuButton.vue` im Design-Expansion-Header zeigt sie nur an (deaktiviert, Browser-Hinweis). User-eigene Überschreibungen liegen in `stores/i18n/storeLanguageTexts.js` (`hgc-language-texts`, Sync + Fullbackup); UI dafür: `LanguageTextEditorButton.vue` + `useLanguageText.js`.
+- UI-Sprache: `currentAppLocale`/`vue-i18n` starten mit der Browsersprache; `components/general/LanguageMenuButton.vue` im Design-Expansion-Header zeigt die aktive Flagge und schaltet für die laufende Sitzung um (kein Persistieren, Reload = Browser). User-eigene Überschreibungen liegen in `stores/i18n/storeLanguageTexts.js` (`hgc-language-texts`, Sync + Fullbackup); UI dafür: `LanguageTextEditorButton.vue` + `useLanguageText.js`.
 - Modi `normal | scroll | auto` → `stores/layoutHeaderStore.js` · `data/headerModes.js`
 - Ausblenden/Reveal → `layoutHeaderStore` (`hideHeader`, `revealHeader`)
 - Fullscreen = Geräte-/Chrome-Funktion, koppelt den Header → `composables/useWebsiteFullscreen.js`; Einstieg im „Ansicht & Layout“-Menü (`LayoutHeader.vue`) zusammen mit Header aus-/einblenden und Seitenwechsel.
@@ -55,9 +55,9 @@
 
 > Alle Overlays mit eigenem Fokus/Backdrop. Abgrenzung: `ToolDialog` ist die generische Hülle, `q-menu` hat keinen Fokus, `InputDialog` ist nur eine Karte ohne eigenen Dialog.
 
-- `DialogShell` → `components/dialog/DialogShell.vue` — gemeinsamer Rahmen für Overlays: Breite 420 px (max. `100vw - 32px`), optionaler Kopf, Body, Aktionszeile, Dark-Glow; keine Fachlogik. Neue Dialoge bauen darauf auf.
-- `ConfirmDialog` → `components/dialog/ConfirmDialog.vue` — Bestätigung mit zwei Aktionen (50/50) über `DialogShell`; Labels über i18n (`global.label.ok`/`cancel`) bzw. Props überschreibbar; `update:visible` liefert jetzt den Wert. Aufrufer setzen kontextuelle Labels (Anwenden/Exportieren/Löschen/Zurücksetzen).
-- `ConfirmDeleteDialog` → `components/general/ConfirmDeleteDialog.vue` — Löschbestätigung mit „Nicht mehr fragen“; von Listen und Detail-Dialogen genutzt.
+- `DialogShell` → `components/dialog/DialogShell.vue` — gemeinsamer Rahmen für Overlays: Breite 420 px (max. `100vw - 32px`), optionaler Kopf, Body, Aktionszeile, Dark-Glow; keine Fachlogik. Neue Dialoge bauen darauf auf. `parchment` (Boolean, Default false) schaltet die Papier-Optik (opt-in).
+- `ConfirmDialog` → `components/dialog/ConfirmDialog.vue` — Bestätigung mit zwei Aktionen (50/50) über `DialogShell`; Labels über i18n (`global.label.ok`/`cancel`) bzw. Props überschreibbar; `update:visible` liefert jetzt den Wert. Aufrufer setzen kontextuelle Labels (Anwenden/Exportieren/Löschen/Zurücksetzen); `parchment` reicht die Papier-Optik durch.
+- `ConfirmDeleteDialog` → `components/general/ConfirmDeleteDialog.vue` — Löschbestätigung mit „Nicht mehr fragen“; von Listen und Detail-Dialogen genutzt; `parchment` (Boolean) = Papier-Optik.
 - `ButtonInfoDialog` → `components/button/ButtonInfoDialog.vue` — Info hinter einem Button; `mini` zeigt ein kleines Icon und öffnet auf dem Handy ein Bottom-Sheet.
 - `InputDialog` → `components/general/InputDialog.vue` — **kein** eigener Dialog, sondern eine `q-card` (Titel + Slot + Speichern/Abbrechen), die in `q-dialog`/`q-menu` gehängt wird.
 - `ShareDialog` → `components/share/ShareDialog.vue` — Snapshot-Vorschau und Link-Erstellung (Account dauerhaft, Gast 30 Tage).
@@ -76,7 +76,7 @@
 - `HomePage` → `frontend/src/pages/HomePage.vue` — Einstieg Nr. 1 (Club/Tools)
 - Werkzeuge: `WorkoutBuilderPage`, `VideoLibraryPage`, `StatisticsPage`, `SkillTreePage` (+ `SkillTreesPage` Verwaltung, `SkillTreeFocusPage`, `SkillsPage`) → `pages/`
 - Alltag: `RLGPage`, `NutritionPage`, `QuestlinesPage`, `CharacterProfilePage`, `ChallengesPage` → `pages/`
-- Info: `AboutUsPage`, `CreditsPage`, `SystemMapPage`, `ToolsTestPage`, `ChangelogPage`, `ImpressumPage`, `DatenschutzPage` → `pages/`
+- Info: `AboutUsPage`, `CreditsPage`, `SystemMapPage`, `ToolsTestPage`, `DesignTestPage`, `ChangelogPage`, `ImpressumPage`, `DatenschutzPage` → `pages/`
 - Route-Einstieg: `router/routes.js` → `MainLayout` → Page
 
 **Daten-Spine**

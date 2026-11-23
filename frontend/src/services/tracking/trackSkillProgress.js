@@ -155,7 +155,9 @@ export function trackSkillProgress({
       skillRef,
       duration: seconds,
       mastery,
-      xp
+      xp,
+      // Wissen: keine Workout-Kategorie am Eintrag.
+      clearCategory: usageType === 'knowledge'
     })
 
     return buildResult({skillRef, before, entry})

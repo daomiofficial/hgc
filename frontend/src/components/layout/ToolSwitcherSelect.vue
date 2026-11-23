@@ -8,8 +8,8 @@
   -->
   <q-select
     :model-value="currentToolLink"
-    :display-value="currentToolLink ? undefined : 'Seite wechseln'"
-    :options="lifestyleTools"
+    :display-value="currentToolLink ? undefined : $t('header.switchPage')"
+    :options="toolOptions"
     option-label="title"
     option-value="link"
     emit-value
@@ -18,8 +18,8 @@
     dense
     borderless
     class="tool-switcher-select"
-    placeholder="Seite wechseln"
-    aria-label="Seite wechseln"
+    :placeholder="$t('header.switchPage')"
+    :aria-label="$t('header.switchPage')"
     @update:model-value="onSelectTool"
   >
     <template #option="scope">
@@ -39,11 +39,21 @@
 <script setup>
 import {computed} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
+import {useI18n} from 'vue-i18n'
 
 import {lifestyleTools} from '@/data/lifestyleTools'
 
 const $router = useRouter()
 const $route = useRoute()
+const {t} = useI18n({useScope: 'global'})
+
+// Labels erst beim Rendern übersetzen (Sprachwechsel wirkt sofort).
+const toolOptions = computed(() => (
+  lifestyleTools.map(tool => ({
+    ...tool,
+    title: t(tool.titleKey)
+  }))
+))
 
 // Aktuelle Seite vorbelegen (leer, wenn es keine Tool-Seite ist).
 const currentToolLink = computed(() => {

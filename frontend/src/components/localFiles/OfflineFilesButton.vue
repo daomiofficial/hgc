@@ -7,7 +7,7 @@
       icon="mdi-folder-network"
       class="offline-files-button relative-position"
       :size="$q.screen.lt.xs ? 'sm' : 'md'"
-      aria-label="Offline-Dateien"
+      :aria-label="$t('header.offline')"
       @click="showDialog = true"
     >
       <span
@@ -25,11 +25,13 @@
 <script setup>
 import {computed, onMounted, ref} from 'vue'
 import {useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import OfflineFilesDialog from '@/components/localFiles/OfflineFilesDialog.vue'
 
 const $q = useQuasar()
+const {t} = useI18n()
 const store = useLocalFileAccessStore()
 
 const showDialog = ref(false)
@@ -59,14 +61,14 @@ const dotClass = computed(() => {
 
 const tooltip = computed(() => {
   if (store.videoConnected && store.musicConnected) {
-    return 'Offline-Dateien · verbunden'
+    return t('header.offlineConnected')
   }
 
   if (store.videoConnected || store.musicConnected) {
-    return 'Offline-Dateien · teilweise verbunden'
+    return t('header.offlinePartial')
   }
 
-  return 'Offline-Dateien'
+  return t('header.offline')
 })
 </script>
 

@@ -2,10 +2,9 @@
  * -------------------------------------------------------------------------
  * UI-Sprache (de/en)
  *
- * Die App spiegelt immer die Browsersprache. JavaScript kann
- * `navigator.language` nicht ändern; deshalb gibt es keinen eigenen
- * App-Override mehr. Die Sprache wird erst nach einem Browser-Reload
- * aktualisiert.
+ * Startwert ist immer die Browsersprache. Über das Sprachmenü im Header kann
+ * sie für die laufende Sitzung umgestellt werden – bewusst OHNE Persistenz:
+ * Beim nächsten Reload gilt wieder `navigator.language`.
  * -------------------------------------------------------------------------
  */
 

@@ -643,7 +643,7 @@ const design = computed({
 })
 
 const defaultOwnColor = computed(
-  () => String(storeConfig.settings.colorPrimary || '#7c3aed').trim()
+  () => String(storeConfig.activeColorPrimary || '#7c3aed').trim()
     || '#7c3aed'
 )
 

@@ -12,8 +12,8 @@
  */
 
 import {defineStore} from 'pinia'
-import {reactive} from 'vue'
-import {getCssVar, setCssVar} from "quasar";
+import {computed, reactive} from 'vue'
+import {Dark, getCssVar, setCssVar} from "quasar";
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
@@ -36,6 +36,10 @@ import {
 import {
   DEFAULT_QUESTLINE_SOUND_VOLUME
 } from '@/data/questlines/questlineSounds'
+import {
+  DEFAULT_PRIMARY_DARK,
+  defaultPrimaryLight
+} from '@/data/themeColors'
 
 export const useStoreConfig = defineStore(
   'storeConfig',
@@ -48,8 +52,10 @@ export const useStoreConfig = defineStore(
       headerMode: 'normal', // 'normal' | 'scroll' (data/headerModes.js)
       backgroundStars: 'overlay',
 
-      // colouring
-      colorPrimary: getCssVar('primary'),
+      // colouring: Primärfarbe pro Modus. Secondary/Accent werden daraus
+      // abgeleitet (color-mix), deshalb gibt es dort keine eigenen Werte.
+      colorPrimaryDark: DEFAULT_PRIMARY_DARK,
+      colorPrimaryLight: defaultPrimaryLight(),
       headerGradient: 'solid', // 'solid' | 'depth' | 'glow' | 'edge' | 'diagonal'
       // colorBackground: getCssVar('accent'),
 
@@ -95,6 +101,22 @@ export const useStoreConfig = defineStore(
 
       // Music-Page: Karte mit Standard-Margin statt randlos.
       musicPageCard: false,
+
+      // Design-Test (Demo-Seite): gewähltes Demo-Design.
+      // 'default' | 'modern' | 'card' – gerätespezifisch, kein Sync.
+      designTestMode: 'default',
+
+      // Design-Test (Demo-Seite): Schrift-Stack der Testseite.
+      // 'auto' = Design-Default (Karte: Georgia, sonst Roboto),
+      // dazu 'serif' | 'sans' | 'humanist' | 'mono'.
+      // Gerätespezifisch, kein Sync.
+      designTestFont: 'auto',
+
+      // Design-Test (Demo-Seite), nur im Modern-Modus: Listen-Design.
+      // 'a' = bisherige Liste (graue Ränder/Trenner), 'b' = rahmenlos
+      // mit Licht von oben, 'c' = Licht von rechts, 'd' = von unten,
+      // 'e' = von links. Gerätespezifisch, kein Sync.
+      designTestList: 'b',
 
       // Audio-Player (Overlay): Rand-Design.
       // 'fade' = Bloom + Transparenzverlauf (Default), 'soft' = leichter
@@ -149,6 +171,17 @@ export const useStoreConfig = defineStore(
     }
 
     const settings = reactive({...defaults})
+
+    // Aktive Primärfarbe folgt dem Dark-Mode (inkl. 'auto').
+    // Aktive Primärfarbe folgt dem Dark-Mode (inkl. 'auto'). Bei explizitem
+    // Hell/Dunkel direkt aus den Settings, damit schon der erste Paint stimmt.
+    const activeColorPrimary = computed(() => {
+      const isDark = settings.darkmodeActive === null
+        ? Dark.isActive
+        : settings.darkmodeActive
+
+      return isDark ? settings.colorPrimaryDark : settings.colorPrimaryLight
+    })
     // endregion STATE
 
 
@@ -167,6 +200,24 @@ export const useStoreConfig = defineStore(
         defaults,
         saved
       )
+
+      // Altbestand: eine gemeinsame `colorPrimary` → beide Modi übernehmen,
+      // solange dort noch kein eigener Wert liegt. Danach entfällt das Feld.
+      const legacyPrimary = typeof saved.colorPrimary === 'string'
+        ? saved.colorPrimary.trim()
+        : ''
+
+      if (legacyPrimary) {
+        if (!saved.colorPrimaryDark) {
+          settings.colorPrimaryDark = legacyPrimary
+        }
+
+        if (!saved.colorPrimaryLight) {
+          settings.colorPrimaryLight = legacyPrimary
+        }
+      }
+
+      delete settings.colorPrimary
 
       // Altbestand: `headerGradient` war ein Boolean (true = Verlauf).
       // Jetzt eine Preset-ID – unbekannte Werte fallen auf 'solid'.
@@ -199,6 +250,22 @@ export const useStoreConfig = defineStore(
 
       if (!['a', 'b', 'c'].includes(settings.musicCoverSize)) {
         settings.musicCoverSize = 'b'
+      }
+
+      // Design-Test: unbekannte/fehlende Werte fallen auf 'default'.
+      if (!['default', 'modern', 'card'].includes(settings.designTestMode)) {
+        settings.designTestMode = 'default'
+      }
+
+      // Design-Test: 'auto' ist der Design-Default (Karte: Georgia, sonst
+      // Roboto). Der alte Startwert 'roboto' wird darauf abgebildet.
+      if (!['auto', 'serif', 'sans', 'humanist', 'mono'].includes(settings.designTestFont)) {
+        settings.designTestFont = 'auto'
+      }
+
+      // Listen-Design (nur Modern): unbekannte/fehlende Werte → 'b'.
+      if (!['a', 'b', 'c', 'd', 'e'].includes(settings.designTestList)) {
+        settings.designTestList = 'b'
       }
 
       if (!['fade', 'soft', 'classic', 'hard'].includes(settings.audioPlayerEdge)) {
@@ -356,7 +423,9 @@ export const useStoreConfig = defineStore(
     }
 
     function applyColors() {
-      setCssVar('primary', settings.colorPrimary)
+      const primary = activeColorPrimary.value
+
+      setCssVar('primary', primary)
       setCssVar('secondary', 'color-mix(in srgb, var(--q-primary) 60%, black)')
       setCssVar('accent', 'color-mix(in srgb, var(--q-primary) 80%, white)')
       // setCssVar('accent', settings.colorBackground)
@@ -377,6 +446,8 @@ export const useStoreConfig = defineStore(
     // region PUBLIC API
     return {
       settings,
+      activeColorPrimary,
+      applyColors,
       ready,
       loadStore,
       saveStore,

@@ -373,6 +373,29 @@ export const useStoreWorkoutBuilder = defineStore(
       saveStore()
     }
 
+    /**
+     * Schreibt nur den Workout-Namen in den geladenen Snapshot
+     * (Dirty-Basis), z. B. nach dem Umbenennen des aktiven Templates
+     * in der Builder-Liste. Die Umbenennung ist sofort gespeichert und
+     * soll nicht als ungespeicherte Änderung gelten; Playlist/ID
+     * bleiben unangetastet.
+     */
+    function syncSnapshotName(name) {
+      if (!savedSnapshot.value) {
+        return
+      }
+
+      try {
+        const parsed = JSON.parse(savedSnapshot.value)
+
+        parsed.workoutName = name
+        savedSnapshot.value = JSON.stringify(parsed)
+      } catch {
+        // Beschädigter Snapshot: unangetastet lassen (Dirty-Check
+        // bleibt dann konservativ).
+      }
+    }
+
     // endregion SNAPSHOT
 
 
@@ -426,7 +449,8 @@ export const useStoreWorkoutBuilder = defineStore(
       updateVideo,
       removeVideo,
 
-      createSnapshot
+      createSnapshot,
+      syncSnapshotName
     }
 
     // endregion PUBLIC API

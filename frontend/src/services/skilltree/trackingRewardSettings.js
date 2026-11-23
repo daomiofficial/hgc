@@ -107,6 +107,31 @@ export async function setTrackingDisplay(display) {
 }
 
 /**
+ * Liest, ob Videos das volle Fortschritts-Menü (Charakterpunkte) öffnen.
+ *
+ * @returns {boolean}
+ */
+export function getTrackCharacterPoints() {
+  return useSkillTreeSettingsStore().trackCharacterPoints !== false
+}
+
+/**
+ * Schaltet das Charakterpunkte-Tracking für Videos (Default an).
+ *
+ * @param {boolean} value
+ * @returns {Promise<boolean>}
+ */
+export async function setTrackCharacterPoints(value) {
+  const store = useSkillTreeSettingsStore()
+
+  store.trackCharacterPoints = value !== false
+
+  await store.saveStore()
+
+  return store.trackCharacterPoints
+}
+
+/**
  * Stellt die Standardwerte wieder her (4/min, 1/Rep).
  *
  * @returns {Promise<{pointsPerMinute: number, pointsPerRep: number}>}

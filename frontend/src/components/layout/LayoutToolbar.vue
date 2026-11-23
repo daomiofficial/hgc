@@ -43,23 +43,28 @@
         label="LIFESTYLE TOOLS"
       >
         <q-list style="min-width: 240px">
-          <q-item
+          <template
             v-for="tool in menuTools"
             :key="tool.link"
-            clickable
-            v-close-popup
-            :to="tool.link"
           >
-            <q-item-section v-if="tool.icon" side>
-              <q-icon
-                size="sm"
-                :name="tool.icon"
-              />
-            </q-item-section>
-            <q-item-section>
-              {{ tool.title }}
-            </q-item-section>
-          </q-item>
+            <q-item
+              clickable
+              v-close-popup
+              :to="tool.link"
+            >
+              <q-item-section v-if="tool.icon" side>
+                <q-icon
+                  size="sm"
+                  :name="tool.icon"
+                />
+              </q-item-section>
+              <q-item-section>
+                {{ $t(tool.titleKey) }}
+              </q-item-section>
+            </q-item>
+
+            <q-separator v-if="tool.separatorAfter"/>
+          </template>
 
           <q-separator/>
 
@@ -76,7 +81,7 @@
               />
             </q-item-section>
             <q-item-section>
-              {{ statisticsTool.title }}
+              {{ $t(statisticsTool.titleKey) }}
             </q-item-section>
           </q-item>
 

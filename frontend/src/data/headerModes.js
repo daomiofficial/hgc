@@ -22,13 +22,13 @@
 export const headerModes = [
   {
     id: 'normal',
-    label: 'Normal',
-    caption: 'Sichtbar, Chevron blendet aus'
+    labelKey: 'settings.menu.headerModes.normal.label',
+    captionKey: 'settings.menu.headerModes.normal.caption'
   },
   {
     id: 'scroll',
-    label: 'Beim Scrollen ausblenden',
-    caption: 'Scrollen blendet aus, Chevron holt zurück'
+    labelKey: 'settings.menu.headerModes.scroll.label',
+    captionKey: 'settings.menu.headerModes.scroll.caption'
   }
 ]
 

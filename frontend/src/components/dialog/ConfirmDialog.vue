@@ -3,6 +3,7 @@
     :model-value="visible"
     :title="title"
     :persistent="isPersistent"
+    :parchment="parchment"
     @update:model-value="value => emit('update:visible', value)"
   >
     <slot/>
@@ -66,6 +67,11 @@ const props = defineProps({
   okLabel: {
     type: String,
     default: ''
+  },
+  // Papier-/Karten-Optik (wie WrapperCard `parchment`).
+  parchment: {
+    type: Boolean,
+    default: false
   }
 })
 

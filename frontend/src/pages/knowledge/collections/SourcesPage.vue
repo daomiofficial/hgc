@@ -179,6 +179,19 @@
                 >
                   {{ source.category }}
                 </q-badge>
+
+                <q-badge
+                  v-if="skillTagsOf(source).length"
+                  class="source-skill-badge"
+                  outline
+                  color="primary"
+                >
+                  <q-icon name="mdi-sitemap" size="11px" class="q-mr-xs" />
+                  {{ skillTagsOf(source).length }}
+                  <q-tooltip>
+                    {{ $t('knowledge.sources.skillTagsHint') }}
+                  </q-tooltip>
+                </q-badge>
               </q-item-label>
 
               <q-item-label
@@ -322,6 +335,36 @@
           options-dense
           @input-value="formCategoryInput = $event"
         />
+
+        <div
+          v-if="editingSource && skillTagsOf(editingSource).length"
+          class="source-tags"
+        >
+          <div class="source-tags__title">
+            {{ $t('knowledge.sources.skillTags') }}
+          </div>
+
+          <div class="source-tags__row">
+            <q-chip
+              v-for="tag in skillTagsOf(editingSource)"
+              :key="tag"
+              class="source-skill-chip"
+              dense
+              removable
+              outline
+              color="primary"
+              text-color="primary"
+              icon="mdi-sitemap"
+              @remove="removeSkillTag(editingSource, tag)"
+            >
+              {{ skillTagLabel(tag) }}
+
+              <q-tooltip>
+                {{ $t('knowledge.sources.skillTagsHint') }}
+              </q-tooltip>
+            </q-chip>
+          </div>
+        </div>
       </q-card-section>
 
       <q-card-actions align="right">
@@ -382,11 +425,20 @@ import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 
 import {normalizeSourceUrl, useStoreSources} from '@/stores/sources/storeSources'
+import {isSkillTag, skillIdFromTag} from '@/services/skilltree/skillSources'
+import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 
 // VARIABLES
 // store
 const store = useStoreSources()
 const {sources} = storeToRefs(store)
+
+// Skill-Namen für die `skill:<nodeId>`-Chips (lazy über den Skilltree-Store).
+const skillTreeStore = useSkillTreeStore()
+const skillTreeSettings = useSkillTreeSettingsStore()
+const skillLabels = ref(new Map())
 
 // i18n
 const {t} = useI18n()
@@ -621,6 +673,63 @@ function createSource() {
   showAddMenu.value = false
 }
 
+const skillTagsOf = source =>
+  (Array.isArray(source?.tags) ? source.tags : []).filter(isSkillTag)
+
+const skillTagLabel = tag =>
+  skillLabels.value.get(skillIdFromTag(tag)) ?? 'Skill'
+
+function buildSkillLabelMap() {
+  const map = new Map()
+  const catalog = buildSkillTreeCatalog({
+    customSkillTrees: skillTreeSettings.customSkillTrees ?? {},
+    skillTreeTitles: skillTreeSettings.skillTreeTitles ?? {},
+    skillTreeOrder: skillTreeSettings.skillTreeOrder ?? []
+  })
+
+  for (const [treeId, tree] of Object.entries(catalog)) {
+    const treeTitle = tree?.title || treeId
+
+    for (const skill of tree?.skills ?? []) {
+      if (skill?.id) {
+        map.set(skill.id, `${treeTitle} · ${skill.title || 'Skill'}`)
+      }
+    }
+
+    const savedNodes = skillTreeStore.savedTrees?.[treeId]?.nodes ?? []
+
+    for (const node of savedNodes) {
+      const data = node?.data ?? node
+
+      if (node?.id) {
+        map.set(node.id, `${treeTitle} · ${data?.title || 'Skill'}`)
+      }
+    }
+  }
+
+  return map
+}
+
+/**
+ * Entfernt einen Skill-Chip. Die Quelle bleibt bestehen und gilt danach als
+ * allgemeine Quelle: Der Skill löscht sie beim Entfernen des Blocks nicht
+ * mehr, sondern löst nur seine Verknüpfung.
+ */
+function removeSkillTag(source, tag) {
+  const nextTags = (Array.isArray(source?.tags) ? source.tags : [])
+    .filter(item => item !== tag)
+
+  store.updateSource({
+    ...source,
+    tags: nextTags,
+    origin: 'manual'
+  })
+
+  if (editingSource.value?.id === source.id) {
+    editingSource.value = store.getSource(source.id)
+  }
+}
+
 function openEditDialog(source) {
   editingSource.value = source
   form.name = source.name
@@ -642,7 +751,7 @@ function saveSource() {
   }
 
   store.updateSource({
-    ...editingSource.value,
+    ...(store.getSource(editingSource.value?.id) ?? editingSource.value),
     name: form.name,
     description: form.description,
     url: form.url,
@@ -682,6 +791,15 @@ function deleteSourceConfirmed() {
 // LIFECYCLE HOOKS
 onMounted(async () => {
   await store.loadStore()
+
+  try {
+    await skillTreeStore.loadStore()
+  } catch {
+    // Quellen funktionieren auch ohne Skilltree-Daten; dann bleibt der Chip
+    // bei „Skill“ statt „Tree · Skill“.
+  }
+
+  skillLabels.value = buildSkillLabelMap()
 })
 </script>
 
@@ -727,6 +845,47 @@ onMounted(async () => {
 .source-category {
   margin-left: 8px;
   vertical-align: middle;
+}
+
+/* Skill-Verknüpfung: bewusst anders als die Kategorie (Icon + Primärfarbe). */
+.source-skill-badge {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.source-tags {
+  margin-top: 12px;
+}
+
+.source-tags__title {
+  margin-bottom: 4px;
+
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.source-tags__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.source-skill-chip {
+  max-width: 100%;
+  height: 22px;
+
+  font-size: 11px;
+}
+
+/* Lange „Tree · Skill“-Labels kürzen; voller Text bleibt im Tooltip. */
+.source-skill-chip :deep(.q-chip__content) {
+  display: block;
+
+  max-width: min(240px, 60vw);
+  overflow: hidden;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .source-sublinks {
