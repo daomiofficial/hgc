@@ -370,6 +370,7 @@ Charakter-XP-Formel (`useCharacterStats.js`):
 
 ```
 XP = QuestDauer×PunkteProMinute + DailyXP + Reps + DauerMinuten×1
+     + FoodEinträge×PunkteProRep + Rezepte×PunkteProMinute
      + aktiveTage×20 + gemeisterteSkills×150 + NutritionTage×10
 Level = floor(XP / 750) + 1
 
@@ -378,6 +379,7 @@ QuestDauer (Demo): trivial 1,25 · easy 2,5 · normal 5 · hard 10 · veryHard 2
 DailyXP: xpMode 'difficulty' → Stufen-Dauer × Rate
          xpMode 'duration'   → xpMinutes × Rate
          gebucht nur bei voller Erfüllung, Snapshot in hgc-quest-statistics
+Nutrition: 1 Food-Eintrag = 1 Rep, 1 Rezept-Eintrag = 1 Minute (read-time)
 ```
 
 Workouts zählen nur über **Dauer und Reps** (keine Sessions): `duration` stammt aus der Video-Länge (Video Library / Player) bzw. s/Rep bei Sets/Reps; Rep-Einträge zählen ausschließlich über Reps.

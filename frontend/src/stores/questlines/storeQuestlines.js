@@ -48,6 +48,8 @@ import {
   normalizeQuestlineSoundUrl
 } from '@/data/questlines/questlineSounds'
 import {
+  DAILY_START_QUESTLINE_SEED_ID,
+  DAYTIME_OFFER_QUESTLINE_SEED_ID,
   FOOD_QUESTLINE_SEED_ID,
   HELP_QUESTLINE_SEED_ID,
   MAX_SEED_RESPONSES_PER_BLOCK,
@@ -242,6 +244,9 @@ function normalizeQuestline(questline) {
     // Standard = reine Textblase; `narrator` blendet zusätzlich ein
     // Charakterbild rechts ein (URL wird nur dann verwendet).
     narratorMode: normalizeQuestlineNarratorMode(questline.narratorMode),
+    // Darstellung des Narrators: klassischer Bottom-Dialog oder frei
+    // schwebende Bubble („Freiflug").
+    presentation: questline.presentation === 'bubble' ? 'bubble' : 'dialog',
     narratorImageUrl: normalizeNarratorImageUrl(questline.narratorImageUrl),
     // Optionaler Anzeigename des Sprechers; leer = kein Name in der Blase.
     narratorName: String(questline.narratorName || '').trim(),
@@ -1628,6 +1633,162 @@ function forceResetTaskSeedV30(questlines) {
   return true
 }
 
+/**
+ * Content-Version 31: „Tagesstart“ bekommt „Storyline öffnen“ als erste
+ * Antwort. Bestehende Antworten bleiben erhalten, die neue wird vorangestellt.
+ */
+function addDailyStartStorylineV31(questlines) {
+  const questline = questlines.find(
+    item => item.id === DAILY_START_QUESTLINE_SEED_ID
+  )
+  const seed = QUESTLINE_SEEDS.find(
+    item => item.id === DAILY_START_QUESTLINE_SEED_ID
+  )
+  const seedResponse = seed?.blocks
+    ?.flatMap(block => block.responses ?? [])
+    .find(
+      response => response.id ===
+        'questline-seed-daily-start-response-storyline'
+    )
+  const block = questline?.blocks.find(
+    item => item.id === 'questline-seed-daily-start-intro'
+  )
+
+  if (!seedResponse || !block) {
+    return false
+  }
+
+  const responses = block.responses ?? []
+
+  if (
+    responses.some(response => response.id === seedResponse.id) ||
+    responses.length >= MAX_SEED_RESPONSES_PER_BLOCK
+  ) {
+    return false
+  }
+
+  const [normalized] = normalizeBlock({
+    id: block.id,
+    type: 'text',
+    responses: [seedResponse]
+  }).responses
+
+  block.responses = [normalized, ...responses]
+  questline.updatedAt = Date.now()
+
+  return true
+}
+
+/**
+ * Content-Version 32: Die Workout-Antwort „Zum Skilltree“ heißt jetzt
+ * „Workout Skilltrees ansehen“. Nur der exakte Alt-Titel wird ersetzt,
+ * Ziel/Trigger bleiben.
+ */
+function renameWorkoutSkilltreeResponseV32(questlines) {
+  let changed = false
+
+  for (const questline of questlines) {
+    for (const block of questline.blocks ?? []) {
+      for (const response of block.responses ?? []) {
+        if (
+          response.id === 'questline-seed-workout-response-skilltree' &&
+          response.title === 'Zum Skilltree'
+        ) {
+          response.title = 'Workout Skilltrees ansehen'
+          changed = true
+        }
+      }
+    }
+  }
+
+  return changed
+}
+
+/**
+ * Content-Version 33: „Tagesstart“ wird als frei schwebende Bubble
+ * dargestellt; die Antwort „Tagesanfang öffnen“ heißt „Tagesanfang loggen“.
+ */
+function upgradeDailyStartBubbleV33(questlines) {
+  const questline = questlines.find(
+    item => item.id === DAILY_START_QUESTLINE_SEED_ID
+  )
+
+  if (!questline) {
+    return false
+  }
+
+  let changed = false
+
+  if (questline.presentation !== 'bubble') {
+    questline.presentation = 'bubble'
+    changed = true
+  }
+
+  for (const block of questline.blocks ?? []) {
+    for (const response of block.responses ?? []) {
+      if (
+        response.id === 'questline-seed-daily-start-response-wake' &&
+        response.title === 'Tagesanfang öffnen'
+      ) {
+        response.title = 'Tagesanfang loggen'
+        changed = true
+      }
+    }
+  }
+
+  if (changed) {
+    questline.updatedAt = Date.now()
+  }
+
+  return changed
+}
+
+/**
+ * Content-Version 34: „Tageszeit-Angebot“ heißt „Nachmittag Reminder (Demo)“;
+ * der Einstiegsblock bekommt den kurzen Nachmittagstext. Antworten bleiben.
+ */
+function upgradeDaytimeOfferV34(questlines) {
+  const questline = questlines.find(
+    item => item.id === DAYTIME_OFFER_QUESTLINE_SEED_ID
+  )
+
+  if (!questline) {
+    return false
+  }
+
+  let changed = false
+
+  if (questline.title === 'Tageszeit-Angebot') {
+    questline.title = 'Nachmittag Reminder (Demo)'
+    changed = true
+  }
+
+  const block = questline.blocks.find(
+    item => item.id === 'questline-seed-daytime-offer-intro'
+  )
+
+  if (block) {
+    if (block.title === 'Tageszeit-Angebot') {
+      block.title = 'Nachmittag'
+      changed = true
+    }
+
+    if (
+      String(block.text || '').includes('Der Nachmittag neigt sich')
+    ) {
+      block.text = '<p>17 Uhr ist rum – willst du eine neue Phase beginnen?</p>'
+      block.updatedAt = Date.now()
+      changed = true
+    }
+  }
+
+  if (changed) {
+    questline.updatedAt = Date.now()
+  }
+
+  return changed
+}
+
 const STAY_RESPONSE_IDS = new Set([
   'questline-seed-wake-response-rlg-stay',
   'questline-seed-wake-response-workout-stay',
@@ -1867,6 +2028,26 @@ export const useStoreQuestlines = defineStore(
         // Platzhalter-Antworten ohne eigene Block-IDs).
         if (storedContentVersion < 30) {
           forceResetTaskSeedV30(storedQuestlines)
+        }
+
+        // v31: „Tagesstart“ bietet zusätzlich zuerst „Storyline öffnen“.
+        if (storedContentVersion < 31) {
+          addDailyStartStorylineV31(storedQuestlines)
+        }
+
+        // v32: Workout-Antwort heißt „Workout Skilltrees ansehen“.
+        if (storedContentVersion < 32) {
+          renameWorkoutSkilltreeResponseV32(storedQuestlines)
+        }
+
+        // v33: Tagesstart als Freiflug-Bubble + „Tagesanfang loggen“.
+        if (storedContentVersion < 33) {
+          upgradeDailyStartBubbleV33(storedQuestlines)
+        }
+
+        // v34: „Tageszeit-Angebot“ → „Nachmittag Reminder (Demo)“.
+        if (storedContentVersion < 34) {
+          upgradeDaytimeOfferV34(storedQuestlines)
         }
 
         changed = true

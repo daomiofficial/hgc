@@ -1388,6 +1388,7 @@ import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+import {useSkillTrackingFeedback} from '@/composables/useSkillTrackingFeedback'
 import {
   applyKnowledgeRewards,
   applyRepRewards,
@@ -1432,6 +1433,9 @@ const storeWorkouts = useStoreWorkouts() // workouts list saving
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
 const storeSkilltree = useSkillTreeStore()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
+
+// XP-/Mastery-Feedback (gleiche Animation wie im Skilltree).
+const {announce: announceSkillRewards} = useSkillTrackingFeedback()
 
 const $q = useQuasar()
 
@@ -2928,6 +2932,10 @@ function toggleVideoChecked(video) {
   })
 
   if (marker) {
+    // Gleiches Feedback wie im Skilltree: +X Mastery / +X XP unten mittig.
+    // Ohne verknüpften Skill (oder ohne buchbare Rewards) bleibt es still.
+    announceSkillRewards({result: {rewards}})
+
     Notify.create({
       type: 'positive',
       message: `Tracked in statistics: ${video.name}`,

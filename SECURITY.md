@@ -219,6 +219,18 @@ select pg_get_functiondef('public.hgc_sync_push'::regproc);
   Einträge nur selbst, beide dürfen beenden/reopen.
 - RLS: Nur Teilnehmer lesen Challenge, Teilnehmer und Einträge; Schreiben
   ausschließlich über `security definer`-RPCs.
+- **Start ab zwei Zusagen (23.11.2026):** Gruppen-Challenges werden `active`,
+  sobald zwei zugesagt haben. Offene Einladungen bleiben auch bei laufender
+  Challenge beantwortbar. Ablehnen setzt `hidden_at` statt zu löschen;
+  `is_challenge_member` ignoriert versteckte Zeilen, damit abgelehnte Nutzer
+  weder lesen (RLS) noch schreiben – die Zeile bleibt nur für die anderen
+  sichtbar (ausgegraut, kein Label). Migration
+  `20261123_challenges_open_start.sql` noch ausführen.
+- **Chat-Challenge (23.11.2026):** Beim Senden legt der Client die Challenge
+  über `challenge_create_multi` an; der E2EE-Anhang trägt nur die UUID
+  (keine Challenge-Daten). Empfänger sehen die pending-Karte per RLS und
+  öffnen sie über `/challenges?challenge=<id>`; fremde oder gelöschte IDs
+  liefern nur „nicht gefunden“ (kein Datenleck).
 - Freundescode: 10 Hex; `send_friend_request` sucht darüber. **Kein
   erkennbares Rate-Limit** im SQL → Brute-Force/Spam-Risiko.
 - Kein Guest-/Invite-Flow im aktuellen Stand; Challenge-Invites sind Konzept.
@@ -229,7 +241,6 @@ select pg_get_functiondef('public.hgc_sync_push'::regproc);
 - Rate-Limit für Freundescode/Anfragen.
 - Blockieren/Melden/Moderation.
 - Invite-Tokens für Nicht-Freunde (Gäste).
-- Challenge als Chat-Objekt (Konzept).
 - Lösch-/Archivierungsregeln für alte Challenges.
 
 ---

@@ -102,19 +102,50 @@
                 Liniendiagramm
               </q-tooltip>
             </q-tab>
+
+            <q-tab
+              name="heatmap"
+              icon="mdi-calendar-month"
+              :label="compactTabs ? undefined : $t('statistics.heatmap.label')"
+            >
+              <q-tooltip v-if="compactTabs">
+                {{ $t('statistics.heatmap.label') }}
+              </q-tooltip>
+            </q-tab>
           </q-tabs>
         </q-card-section>
 
         <q-separator/>
 
-        <!-- DATE NAVIGATION -->
-        <q-card-section class="row items-center justify-center" style="height: 60px">
+        <!-- DATE NAVIGATION (Heatmap nutzt einen festen Zeitraum bis heute) -->
+        <q-card-section
+          v-if="workoutView !== 'heatmap'"
+          class="row items-center justify-center"
+          style="height: 60px"
+        >
           <DateNavigation
             v-model="selectedDate"
             :period="workoutNavigationPeriod"
             :available-periods="workoutChartPeriods"
             show-today
             @update:period="workoutPeriod = $event"
+          />
+        </q-card-section>
+
+        <q-card-section
+          v-else
+          class="row items-center justify-center q-py-md"
+        >
+          <q-select
+            v-model="heatmapDays"
+            :options="HEATMAP_DAYS_OPTIONS"
+            emit-value
+            map-options
+            outlined
+            dense
+            options-dense
+            :label="$t('statistics.heatmap.rangeLabel')"
+            class="heatmap-range-select"
           />
         </q-card-section>
 
@@ -652,6 +683,25 @@
         </template>
         <!-- end WEEKLY CHART VIEWS -->
 
+        <!-- HEATMAP -->
+        <template v-else-if="workoutView === 'heatmap'">
+          <q-card-section>
+            <StatisticsHeatmap
+              v-if="workoutHeatmapHasData"
+              :days="workoutHeatmapDays"
+              :format-value="formatHeatmapDuration"
+            />
+
+            <div
+              v-else
+              class="text-grey"
+            >
+              {{ $t('statistics.heatmap.empty') }}
+            </div>
+          </q-card-section>
+        </template>
+        <!-- end HEATMAP -->
+
       </wrapper-card>
     </template>
 
@@ -690,19 +740,50 @@
                 Liniendiagramm
               </q-tooltip>
             </q-tab>
+
+            <q-tab
+              name="heatmap"
+              icon="mdi-calendar-month"
+              :label="compactTabs ? undefined : $t('statistics.heatmap.label')"
+            >
+              <q-tooltip v-if="compactTabs">
+                {{ $t('statistics.heatmap.label') }}
+              </q-tooltip>
+            </q-tab>
           </q-tabs>
         </q-card-section>
 
         <q-separator/>
 
-        <!-- DATE NAVIGATION -->
-        <q-card-section class="row items-center justify-center" style="height: 60px">
+        <!-- DATE NAVIGATION (Heatmap nutzt einen festen Zeitraum bis heute) -->
+        <q-card-section
+          v-if="todoView !== 'heatmap'"
+          class="row items-center justify-center"
+          style="height: 60px"
+        >
           <DateNavigation
             v-model="selectedDate"
             :period="todoNavigationPeriod"
             :available-periods="todoChartPeriods"
             show-today
             @update:period="todoPeriod = $event"
+          />
+        </q-card-section>
+
+        <q-card-section
+          v-else
+          class="row items-center justify-center q-py-md"
+        >
+          <q-select
+            v-model="heatmapDays"
+            :options="HEATMAP_DAYS_OPTIONS"
+            emit-value
+            map-options
+            outlined
+            dense
+            options-dense
+            :label="$t('statistics.heatmap.rangeLabel')"
+            class="heatmap-range-select"
           />
         </q-card-section>
 
@@ -895,6 +976,25 @@
         </template>
         <!-- end WEEKLY LINE CHARTS -->
 
+        <!-- HEATMAP -->
+        <template v-else-if="todoView === 'heatmap'">
+          <q-card-section>
+            <StatisticsHeatmap
+              v-if="todoHeatmapHasData"
+              :days="todoHeatmapDays"
+              :format-value="formatTodoCount"
+            />
+
+            <div
+              v-else
+              class="text-grey"
+            >
+              {{ $t('statistics.heatmap.empty') }}
+            </div>
+          </q-card-section>
+        </template>
+        <!-- end HEATMAP -->
+
       </wrapper-card>
     </template>
 
@@ -914,6 +1014,13 @@
 
         <!-- NÄHRWERT-ANSICHT (wie Kategorie-Ansicht im Workout-Tab) -->
         <q-card-section class="nutrition-controls row items-center justify-center q-py-md q-gutter-sm">
+          <q-checkbox
+            v-model="nutritionHeatmap"
+            dense
+            :label="$t('statistics.heatmap.toggle')"
+            class="nutrition-control--heatmap"
+          />
+
           <q-select
             v-model="nutritionView"
             :options="NUTRITION_VIEW_OPTIONS"
@@ -1037,6 +1144,27 @@
             class="text-caption text-negative q-mt-xs"
           >
             Referenzwerte konnten nicht geladen werden.
+          </div>
+
+          <!-- HEATMAP (optional, folgt den sichtbaren Reihen) -->
+          <div
+            v-if="nutritionHeatmap && !nutritionLoading"
+            class="q-mt-lg"
+          >
+            <StatisticsHeatmap
+              v-if="nutritionHeatmapHasData"
+              :days="nutritionHeatmapDays"
+              :format-value="nutritionHeatmapFormat"
+              :color="nutritionHeatmapColor"
+              :show-relative="!nutritionHeatmapIsMixed"
+            />
+
+            <div
+              v-else
+              class="text-grey"
+            >
+              {{ $t('statistics.heatmap.empty') }}
+            </div>
           </div>
 
           <div
@@ -1311,9 +1439,10 @@
 
 <script setup>
 // region IMPORTS
-import {computed, onMounted, ref, watch} from 'vue'
+import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {storeToRefs} from 'pinia'
 import {useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 import {useRoute} from 'vue-router'
 import {VueDraggable} from "vue-draggable-plus"
 
@@ -1337,8 +1466,9 @@ import {
 import {isStatisticsTab} from '@/data/statisticsTabs'
 import {getDateKeyRange, getLocalDateKey, getMonthEnd, getMonthStart} from "@/utils/dateUtils"
 import {formatChartDate, getChartDayLabel, getChartRangeLabel} from "@/utils/chartUtils"
-import {formatDuration} from "@/utils/timeUtils"
+import {formatDuration, formatVideoDuration} from "@/utils/timeUtils"
 import {getVideoKey} from "@/utils/videoIdentity"
+import {debounce} from "@/utils/debounce"
 
 import WrapperCard from "@/components/wrapper/WrapperCard.vue"
 import WrapperHeader from "@/components/wrapper/WrapperHeader.vue"
@@ -1348,6 +1478,7 @@ import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
 import NutritionTrendChart from '@/components/statistics/NutritionTrendChart.vue'
 import CharacterStatisticsPanel from '@/components/statistics/CharacterStatisticsPanel.vue'
 import StatisticsGoalsDialog from '@/components/statistics/StatisticsGoalsDialog.vue'
+import StatisticsHeatmap from '@/components/statistics/StatisticsHeatmap.vue'
 import WeeklyBarChart from '@/components/statistics/WeeklyBarChart.vue'
 import WeeklyLineChart from '@/components/statistics/WeeklyLineChart.vue'
 import WeeklyDurationBarChart from '@/components/statistics/WeeklyDurationBarChart.vue'
@@ -1356,6 +1487,7 @@ import WeeklyDurationLineChart from '@/components/statistics/WeeklyDurationLineC
 
 // region VARIABLES
 const $q = useQuasar()
+const {t} = useI18n()
 
 // Auf Android (und schmalen Displays) reicht für die Chart-Tabs das Icon.
 const compactTabs = computed(() =>
@@ -1371,6 +1503,23 @@ const storeSkillTree = useSkillTreeStore()
 const storeStatisticsUi = useStoreStatisticsUi()
 const storeStatisticsGoals = useStoreStatisticsGoals()
 
+// Auto-Save der Statistik-Bestände: Mutationen (v. a. Drag) werden
+// gebündelt, damit nicht jede Umsortierung einen kompletten Write auslöst.
+const scheduleWorkoutStatisticsSave = debounce(
+  () => storeWorkoutStatistics.saveStore(),
+  400
+)
+
+const scheduleQuestStatisticsSave = debounce(
+  () => storeQuestStatistics.saveStore(),
+  400
+)
+
+function flushStatisticsSaves() {
+  scheduleWorkoutStatisticsSave.flush()
+  scheduleQuestStatisticsSave.flush()
+}
+
 const {
   activeTab,
   workoutView,
@@ -1381,8 +1530,10 @@ const {
   nutritionView,
   nutritionSeries,
   nutritionScale,
+  nutritionHeatmap,
   workoutPeriod,
   todoPeriod,
+  heatmapDays,
   selectedDateKey
 } = storeToRefs(storeStatisticsUi)
 
@@ -1550,8 +1701,10 @@ watch(
     nutritionView,
     nutritionSeries,
     nutritionScale,
+    nutritionHeatmap,
     workoutPeriod,
     todoPeriod,
+    heatmapDays,
     selectedDateKey
   ],
   () => storeStatisticsUi.saveStore()
@@ -1902,6 +2055,58 @@ const questChartEmptyMessage = computed(() => (
     : 'No ToDos tracked yet.'
 ))
 
+// region HEATMAP STATISTICS
+
+const HEATMAP_DAYS_OPTIONS = computed(() => (
+  [7, 30, 90, 180, 365].map(days => ({
+    label: t(`statistics.heatmap.range${days}`),
+    value: days
+  }))
+))
+
+/**
+ * Die Heatmap ist ein rollierendes Fenster bis heute und hängt bewusst
+ * nicht an der DateNavigation: ein Kalendergitter ergibt nur als
+ * zusammenhängender Zeitraum Sinn.
+ */
+const heatmapEndDate = computed(() => getLocalDateKey())
+
+const heatmapStartDate = computed(() => {
+  const date = new Date()
+  date.setDate(date.getDate() - (heatmapDays.value - 1))
+
+  return getLocalDateKey(date)
+})
+
+// Sekunden bleiben die Einheit, damit kurze Einheiten nicht zu 0 min runden.
+const workoutHeatmapDays = computed(() => (
+  storeWorkoutStatistics
+  .getRangeSummary(heatmapStartDate.value, heatmapEndDate.value)
+  .days
+  .map(day => ({
+    date: day.date,
+    value: day.totalDuration
+  }))
+))
+
+const todoHeatmapDays = computed(() => (
+  buildQuestRange(heatmapStartDate.value, heatmapEndDate.value).days
+))
+
+const workoutHeatmapHasData = computed(() => (
+  workoutHeatmapDays.value.some(day => day.value > 0)
+))
+
+const todoHeatmapHasData = computed(() => (
+  todoHeatmapDays.value.some(day => day.value > 0)
+))
+
+function formatHeatmapDuration(seconds) {
+  return seconds > 0 ? formatVideoDuration(seconds) : '0 min'
+}
+
+// endregion
+
 watch(
   () => storeWorkoutStatistics.statistics,
   () => {
@@ -1909,7 +2114,7 @@ watch(
       ensureWorkoutDragDays()
     }
 
-    storeWorkoutStatistics.saveStore()
+    scheduleWorkoutStatisticsSave()
   },
   {
     deep: true
@@ -1973,7 +2178,7 @@ watch(
       ensureTodoDragDays()
     }
 
-    storeQuestStatistics.saveStore()
+    scheduleQuestStatisticsSave()
   },
   {
     deep: true
@@ -2112,6 +2317,112 @@ const nutritionViewDays = computed(() => {
     ...day,
     ...(microsByDate.get(day.date) ?? {})
   }))
+})
+
+/**
+ * Mischt Reihenfarben zu einer Mischfarbe. Verschachteltes `color-mix`
+ * hält die Gewichte gleich (jede Stufe nimmt 1/n der bisherigen Mischung
+ * dazu) und funktioniert mit hex, hsl und CSS-Variablen.
+ */
+function mixSeriesColors(colors) {
+  if (colors.length === 0) {
+    return ''
+  }
+
+  // Mehr als sechs Farben ergeben eine lange Kette und optisch Matsch.
+  const limited = colors.slice(0, 6)
+  let mixed = limited[0]
+
+  limited.slice(1).forEach((color, index) => {
+    const weight = Math.round(((index + 1) / (index + 2)) * 1000) / 10
+
+    mixed = `color-mix(in srgb, ${mixed} ${weight}%, ${color})`
+  })
+
+  return mixed
+}
+
+/**
+ * Heatmap der sichtbaren Nährwert-Reihen (folgt Ansicht/Reihen-Auswahl).
+ * Eine Reihe: Rohwert in ihrer Einheit. Mehrere Reihen haben verschiedene
+ * Einheiten und werden deshalb je Reihe auf den eigenen Schnitt der aktiven
+ * Tage normiert und danach gemittelt (100 = typischer Tag).
+ */
+const nutritionHeatmapDays = computed(() => {
+  const series = nutritionViewSeries.value
+  const days = nutritionViewDays.value
+
+  if (series.length === 0) {
+    return []
+  }
+
+  if (series.length === 1) {
+    const key = series[0].key
+
+    return days.map(day => ({
+      date: day.date,
+      value: Number(day[key]) || 0
+    }))
+  }
+
+  const activeDays = days.filter(day => (
+    series.some(entry => (Number(day[entry.key]) || 0) > 0)
+  ))
+
+  const averages = new Map(series.map(entry => {
+    const total = activeDays.reduce(
+      (sum, day) => sum + (Number(day[entry.key]) || 0),
+      0
+    )
+
+    return [entry.key, activeDays.length > 0 ? total / activeDays.length : 0]
+  }))
+
+  return days.map(day => {
+    const totalRatio = series.reduce((sum, entry) => {
+      const averageValue = averages.get(entry.key)
+
+      return sum + (
+        averageValue > 0
+          ? (Number(day[entry.key]) || 0) / averageValue
+          : 0
+      )
+    }, 0)
+
+    return {
+      date: day.date,
+      value: Math.round((totalRatio / series.length) * 100)
+    }
+  })
+})
+
+const nutritionHeatmapHasData = computed(() => (
+  nutritionHeatmapDays.value.some(day => day.value > 0)
+))
+
+const nutritionHeatmapIsMixed = computed(() => (
+  nutritionViewSeries.value.length > 1
+))
+
+const nutritionHeatmapColor = computed(() => (
+  mixSeriesColors(
+    nutritionViewSeries.value.map(entry => entry.color).filter(Boolean)
+  )
+))
+
+// Eine Reihe: Wert mit ihrer Einheit. Mehrere: Anteil am eigenen Schnitt.
+const nutritionHeatmapFormat = computed(() => {
+  const series = nutritionViewSeries.value
+
+  if (series.length === 1) {
+    const entry = series[0]
+
+    return value => (
+      `${formatNumber(value)}${entry.suffix ? ` ${entry.suffix}` : ''}`
+    )
+  }
+
+  return value => `${formatNumber(value)} %`
 })
 
 // Mikro-Daten nur laden, wenn mindestens eine Mikro-Reihe sichtbar ist.
@@ -2291,6 +2602,30 @@ watch(
 // endregion
 // endregion
 
+/**
+ * Wartende Auto-Saves sofort schreiben, wenn der Tab versteckt wird
+ * (Tab-Wechsel, Schließen) – die 400 ms Wartezeit darf nichts kosten.
+ */
+function handleStatisticsVisibilityChange() {
+  if (document.visibilityState === 'hidden') {
+    flushStatisticsSaves()
+  }
+}
+
+document.addEventListener(
+  'visibilitychange',
+  handleStatisticsVisibilityChange
+)
+
+onBeforeUnmount(() => {
+  document.removeEventListener(
+    'visibilitychange',
+    handleStatisticsVisibilityChange
+  )
+
+  flushStatisticsSaves()
+})
+
 onMounted(async () => {
   await storeWorkoutStatistics.loadStore()
   await storeQuestStatistics.loadStore()
@@ -2434,16 +2769,28 @@ function createDragEndHandler(sourceRef, statisticsStore) {
 }
 
 const onWorkoutDragStart = createDragStartHandler(workoutDragSource)
-const onWorkoutDragEnd = createDragEndHandler(
+const workoutDragEnd = createDragEndHandler(
   workoutDragSource,
   storeWorkoutStatistics
 )
 
+// Am Drag-Ende sofort schreiben: das gebündelte Auto-Save würde sonst
+// erst nach der Wartezeit greifen.
+function onWorkoutDragEnd(event) {
+  workoutDragEnd(event)
+  flushStatisticsSaves()
+}
+
 const onTodoDragStart = createDragStartHandler(todoDragSource)
-const onTodoDragEnd = createDragEndHandler(
+const todoDragEnd = createDragEndHandler(
   todoDragSource,
   storeQuestStatistics
 )
+
+function onTodoDragEnd(event) {
+  todoDragEnd(event)
+  flushStatisticsSaves()
+}
 
 function resolveSameDayDragTarget(event, source) {
   const pointerY = getPointerClientY(event.originalEvent)
@@ -2772,6 +3119,12 @@ function getWeekdayLabel(date) {
     font-size: 0.75rem;
     opacity: 0.45;
   }
+}
+
+/* Heatmap: Zeitraum-Auswahl statt Datumsnavigation. */
+.heatmap-range-select {
+  width: 220px;
+  max-width: 100%;
 }
 
 .nutrition-day-list {

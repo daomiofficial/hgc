@@ -34,7 +34,7 @@
 import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 
 export const QUESTLINE_SEED_VERSION = 6
-export const QUESTLINE_SEED_CONTENT_VERSION = 30
+export const QUESTLINE_SEED_CONTENT_VERSION = 34
 
 // Harte Obergrenze für Seed-Antworten: pro Block höchstens fünf Buttons.
 // Nutzer-Inhalte bleiben davon unberührt.
@@ -307,7 +307,7 @@ export const QUESTLINE_SEEDS = [
           },
           {
             id: 'questline-seed-workout-response-skilltree',
-            title: 'Zum Skilltree',
+            title: 'Workout Skilltrees ansehen',
             trigger: 'open-route',
             target: '/skill-tree',
             subsection: 'strength',
@@ -859,6 +859,8 @@ export const QUESTLINE_SEEDS = [
     title: 'Tagesstart',
     trigger: 'session-start',
     active: true,
+    // Erste Begegnung: als frei schwebende Narrator-Bubble zeigen.
+    presentation: 'bubble',
     blocks: [
       {
         id: 'questline-seed-daily-start-intro',
@@ -870,8 +872,15 @@ export const QUESTLINE_SEEDS = [
         ].join(''),
         responses: [
           {
+            id: 'questline-seed-daily-start-response-storyline',
+            title: 'Storyline öffnen',
+            trigger: 'open-route',
+            target: '/storyline',
+            closeNarrator: false
+          },
+          {
             id: 'questline-seed-daily-start-response-wake',
-            title: 'Tagesanfang öffnen',
+            title: 'Tagesanfang loggen',
             trigger: 'open-questline',
             target: WAKE_QUESTLINE_SEED_ID,
             closeNarrator: false
@@ -1054,7 +1063,7 @@ export const QUESTLINE_SEEDS = [
   },
   {
     id: DAYTIME_OFFER_QUESTLINE_SEED_ID,
-    title: 'Tageszeit-Angebot',
+    title: 'Nachmittag Reminder (Demo)',
     trigger: 'time-window',
     timeOfDay: '17:00',
     timeWindowMinutes: 180,
@@ -1063,10 +1072,9 @@ export const QUESTLINE_SEEDS = [
       {
         id: 'questline-seed-daytime-offer-intro',
         type: 'text',
-        title: 'Tageszeit-Angebot',
+        title: 'Nachmittag',
         text: [
-          '<p><strong>Der Nachmittag neigt sich.</strong></p>',
-          '<p>Was passt jetzt noch in deinen Tag?</p>'
+          '<p>17 Uhr ist rum – willst du eine neue Phase beginnen?</p>'
         ].join(''),
         responses: [
           {

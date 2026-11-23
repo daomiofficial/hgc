@@ -170,6 +170,34 @@
           <q-separator color="grey-7"/>
 
           <div class="questline-editor__section q-pa-md">
+            <q-select
+              v-model="draft.presentation"
+              outlined
+              dense
+              hide-bottom-space
+              label="Darstellung"
+              :options="PRESENTATION_OPTIONS"
+              option-label="label"
+              option-value="value"
+              emit-value
+              map-options
+              options-dense
+            >
+              <template #prepend>
+                <q-icon
+                  :name="draft.presentation === 'bubble'
+                    ? 'mdi-message-text-outline'
+                    : 'mdi-card-outline'"
+                  size="18px"
+                />
+              </template>
+            </q-select>
+
+            <div class="text-caption text-grey-7">
+              Dialog: klassische Leiste unten. Freiflug: verschiebbare
+              Narrator-Bubble mit „Verstanden“-Button.
+            </div>
+
             <q-checkbox
               v-model="narratorEnabled"
               dense
@@ -457,6 +485,32 @@
                         dragState && dragState.id === row.block.id
                     }"
                   >
+                    <q-btn
+                      v-if="row.hasChildren"
+                      class="toolbar-btn questline-editor__collapse-btn"
+                      flat
+                      round
+                      dense
+                      :icon="row.collapsed
+                        ? 'mdi-chevron-right'
+                        : 'mdi-chevron-down'"
+                      :aria-label="row.collapsed
+                        ? 'Unterpunkte ausklappen'
+                        : 'Unterpunkte einklappen'"
+                      @click.stop="toggleBlockCollapsed(row.block.id)"
+                    >
+                      <q-tooltip>
+                        {{ row.collapsed
+                          ? 'Unterpunkte ausklappen'
+                          : 'Unterpunkte einklappen' }}
+                      </q-tooltip>
+                    </q-btn>
+
+                    <span
+                      v-else
+                      class="questline-editor__collapse-btn questline-editor__collapse-btn--empty"
+                    />
+
                     <span
                       v-if="hierarchyUnlocked"
                       class="questline-editor__drag-handle"
@@ -1445,7 +1499,7 @@
 </template>
 
 <script setup>
-import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
 
 import ButtonInfoDialog from '@/components/button/ButtonInfoDialog.vue'
 import ConfirmDeleteDialog from '@/components/general/ConfirmDeleteDialog.vue'
@@ -1553,6 +1607,7 @@ function resetToSeedContent() {
   }))
   editingBlockId.value = null
   resetBlockSubdialogs()
+  collapseAllBlocks()
 }
 
 // Sections: standardmäßig alle zugeklappt; `group` macht daraus ein Akkordeon.
@@ -1571,6 +1626,8 @@ let narratorPreviewTimer = null
 // Hierarchie: Struktur/Drag ist standardmäßig gesperrt; Titel-Inputs,
 // Aktionen und Drag werden über den Lock entsperrt.
 const hierarchyUnlocked = ref(false)
+// Eingeklappte Hierarchie-Knoten (Standard: beim Öffnen alle Überknoten zu).
+const collapsedBlockIds = reactive(new Set())
 const coverDialogOpen = ref(false)
 const editingBlockId = ref(null)
 const blockEditorRef = ref(null)
@@ -1612,6 +1669,11 @@ const editingResponse = computed(() => {
 
   return null
 })
+
+const PRESENTATION_OPTIONS = [
+  {label: 'Dialog (unten)', value: 'dialog'},
+  {label: 'Freiflug-Bubble', value: 'bubble'}
+]
 
 const RESPONSE_FLOW_OPTIONS = [
   {label: 'Hier bleiben', value: 'stay'},
@@ -1721,7 +1783,11 @@ const hierarchyRows = computed(() => {
   let rowIndex = 0
 
   const push = row => {
-    rows.push({...row, key: `tree-${rowIndex++}`})
+    rows.push({
+      ...row,
+      ancestors: row.ancestors ?? [],
+      key: `tree-${rowIndex++}`
+    })
   }
 
   for (const block of blocks) {
@@ -1744,13 +1810,14 @@ const hierarchyRows = computed(() => {
     })
   }
 
-  const pushSlot = ({parentType, parentId, index, depth}) => {
+  const pushSlot = ({parentType, parentId, index, depth, ancestors = []}) => {
     push({
       type: 'slot',
       parentType,
       parentId,
       index,
-      depth
+      depth,
+      ancestors
     })
   }
 
@@ -1763,15 +1830,21 @@ const hierarchyRows = computed(() => {
         parentType: 'dialog',
         parentId: block.id,
         index,
-        depth: depth + 1
+        depth: depth + 1,
+        ancestors: nextPath
       })
 
-      push({type: 'answer', depth: depth + 1, block, response})
+      push({type: 'answer', depth: depth + 1, block, response, ancestors: nextPath})
 
       walkBlockGroup(response.id, depth + 2, nextPath)
 
       if (response.closeNarrator) {
-        push({type: 'terminal', depth: depth + 2, label: 'Dialog schließen'})
+        push({
+          type: 'terminal',
+          depth: depth + 2,
+          label: 'Dialog schließen',
+          ancestors: nextPath
+        })
       } else if (response.nextBlockId) {
         const target = byId.get(response.nextBlockId) ?? null
         const loop = target ? nextPath.includes(target.id) : false
@@ -1780,7 +1853,7 @@ const hierarchyRows = computed(() => {
           target,
           depth + 2,
           loop ? 'Schleife' : 'Verweis',
-          {response}
+          {response, ancestors: nextPath}
         )
       }
     })
@@ -1789,16 +1862,22 @@ const hierarchyRows = computed(() => {
       parentType: 'dialog',
       parentId: block.id,
       index: responses.length,
-      depth: depth + 1
+      depth: depth + 1,
+      ancestors: nextPath
     })
 
-    push({type: 'add-answer', depth: depth + 1, block})
+    push({type: 'add-answer', depth: depth + 1, block, ancestors: nextPath})
 
     if (block.nextMode === 'block') {
       const target = byId.get(block.nextBlockId) ?? null
       const loop = target ? nextPath.includes(target.id) : false
 
-      pushReference(target, depth + 1, loop ? 'Schleife' : 'Weiter-Verweis')
+      pushReference(
+        target,
+        depth + 1,
+        loop ? 'Schleife' : 'Weiter-Verweis',
+        {ancestors: nextPath}
+      )
     }
   }
 
@@ -1810,7 +1889,8 @@ const hierarchyRows = computed(() => {
         parentType: parentId ? 'response' : 'root',
         parentId,
         index,
-        depth
+        depth,
+        ancestors: path
       })
 
       walkBlock(block, depth, path)
@@ -1820,19 +1900,28 @@ const hierarchyRows = computed(() => {
       parentType: parentId ? 'response' : 'root',
       parentId,
       index: siblings.length,
-      depth
+      depth,
+      ancestors: path
     })
   }
 
   const walkBlock = (block, depth, path) => {
     if (visited.has(block.id)) {
-      pushReference(block, depth, 'Verweis')
+      pushReference(block, depth, 'Verweis', {ancestors: path})
 
       return
     }
 
     visited.add(block.id)
-    push({type: 'block', depth, block, orphan: false})
+    push({
+      type: 'block',
+      depth,
+      block,
+      orphan: false,
+      ancestors: path,
+      hasChildren: (block.responses?.length ?? 0) > 0,
+      collapsed: collapsedBlockIds.has(block.id)
+    })
     walkAnswers(block, depth, path)
   }
 
@@ -1845,12 +1934,42 @@ const hierarchyRows = computed(() => {
     }
 
     visited.add(block.id)
-    push({type: 'block', depth: 0, block, orphan: true})
+    push({
+      type: 'block',
+      depth: 0,
+      block,
+      orphan: true,
+      ancestors: [],
+      hasChildren: (block.responses?.length ?? 0) > 0,
+      collapsed: collapsedBlockIds.has(block.id)
+    })
     walkAnswers(block, 0, [])
   }
 
-  return rows
+  // Eingeklappte Überknoten verbergen alle Unterpunkte.
+  return rows.filter(
+    row => !row.ancestors.some(id => collapsedBlockIds.has(id))
+  )
 })
+
+function toggleBlockCollapsed(blockId) {
+  if (collapsedBlockIds.has(blockId)) {
+    collapsedBlockIds.delete(blockId)
+  } else {
+    collapsedBlockIds.add(blockId)
+  }
+}
+
+/** Standard beim Öffnen: alle Überknoten zugeklappt. */
+function collapseAllBlocks() {
+  collapsedBlockIds.clear()
+
+  for (const block of draft.value.blocks ?? []) {
+    if ((block.responses?.length ?? 0) > 0) {
+      collapsedBlockIds.add(block.id)
+    }
+  }
+}
 // Lösch-Bestätigungen: „Nicht mehr fragen“ gilt nur für die jeweilige
 // Liste und nur, solange der umgebende Dialog offen bleibt.
 const showBlockDelete = ref(false)
@@ -2198,6 +2317,8 @@ watch(
       skipBlockDeleteConfirm.value = false
       skipResponseDeleteConfirm.value = false
       resetBlockSubdialogs()
+      // Pflegeansicht: Überknoten starten zugeklappt.
+      collapseAllBlocks()
 
       if (narratorPreviewTimer !== null) {
         clearTimeout(narratorPreviewTimer)
@@ -2262,6 +2383,7 @@ function createDraft() {
       timeOfDay: DEFAULT_QUESTLINE_TIME_OF_DAY,
       timeWindowMinutes: DEFAULT_QUESTLINE_TIME_WINDOW_MINUTES,
       narratorMode: DEFAULT_QUESTLINE_NARRATOR_MODE,
+      presentation: 'dialog',
       narratorImageUrl: '',
       narratorName: '',
       nextSound: '',
@@ -2280,6 +2402,9 @@ function createDraft() {
       ?? DEFAULT_QUESTLINE_TIME_WINDOW_MINUTES,
     narratorMode: props.questline.narratorMode
       ?? DEFAULT_QUESTLINE_NARRATOR_MODE,
+    presentation: props.questline.presentation === 'bubble'
+      ? 'bubble'
+      : 'dialog',
     narratorImageUrl: props.questline.narratorImageUrl ?? '',
     narratorName: props.questline.narratorName ?? '',
     nextSound: props.questline.nextSound ?? '',
@@ -3325,6 +3450,7 @@ function save() {
     timeOfDay: draft.value.timeOfDay,
     timeWindowMinutes: draft.value.timeWindowMinutes,
     narratorMode: draft.value.narratorMode,
+    presentation: draft.value.presentation === 'bubble' ? 'bubble' : 'dialog',
     narratorImageUrl: normalizeNarratorImageUrl(draft.value.narratorImageUrl),
     narratorName: draft.value.narratorName.trim(),
     nextSound: normalizeQuestlineSoundUrl(draft.value.nextSound),
@@ -3568,6 +3694,16 @@ function save() {
   user-select: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
+}
+
+/* Ein-/Ausklappen der Unterpunkte (eigener Chevron links vom Titel). */
+.questline-editor__collapse-btn {
+  flex: 0 0 auto;
+}
+
+.questline-editor__collapse-btn--empty {
+  display: inline-block;
+  width: 32px;
 }
 
 .questline-editor__drag-handle:hover {

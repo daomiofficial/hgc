@@ -647,7 +647,9 @@ export const useStoreNutrition = defineStore(
         id: createId(),
         type: 'food',
         foodId: id,
-        grams: toPositiveNumber(grams)
+        grams: toPositiveNumber(grams),
+        // BLS-Gruppe mitschreiben (N = Getränke); fehlt bei Altbestand.
+        group: nutritionCatalogService.getCachedFood(id)?.group ?? ''
       }
 
       const weighedGrams = toPositiveNumber(meta.weighedGrams)

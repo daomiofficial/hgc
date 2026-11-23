@@ -46,11 +46,22 @@
       "tied": "Gleichstand",
       "timeWindow": "Zeitfenster",
       "until": "bis",
+      "viewComparison": "Vergleich",
+      "viewProgress": "Fortschritt",
+      "viewToggle": "Ansicht",
       "vs": "gegen",
       "waitingForOpponent": "Warte auf Annahme",
       "waitingForPlayers": "Warte auf die Antworten der anderen Mitspieler.",
       "winner": "{name} gewinnt!",
       "withdraw": "Einladung zurückziehen"
+    },
+    "chatAttachment": {
+      "defaultTitle": "Herausforderung",
+      "missing": "Herausforderung nicht gefunden – vielleicht wurde sie abgelehnt oder gelöscht.",
+      "open": "Herausforderung öffnen",
+      "request": "Anfrage",
+      "sendFailed": "Herausforderung konnte nicht gesendet werden.",
+      "sent": "Abgesendet"
     },
     "cloud": {
       "accepted": "Herausforderung angenommen.",
@@ -992,6 +1003,21 @@
       "todoTitle": "ToDo",
       "workout": "Die Rohdaten zeigen die erfassten Workouts pro Tag. Wochenbalken und Wochenverlauf stellen die Gesamtdauer dar. Über die Kategorie-Ansicht kannst du einzelne Kategorien oder alle Kategorien aufgeteilt anzeigen.",
       "workoutTitle": "Workout"
+    },
+    "heatmap": {
+      "label": "Heatmap",
+      "toggle": "Heatmap",
+      "rangeLabel": "Zeitraum",
+      "range7": "Woche (7 Tage)",
+      "range30": "Monat (30 Tage)",
+      "range90": "90 Tage",
+      "range180": "180 Tage",
+      "range365": "365 Tage",
+      "less": "wenig",
+      "more": "viel",
+      "average": "Ø {value} · {days} von {total} Tagen aktiv",
+      "relativeToAverage": "{percent} % des Ø",
+      "empty": "Noch keine Einträge in diesem Zeitraum."
     }
   },
   "workoutBuilder": {

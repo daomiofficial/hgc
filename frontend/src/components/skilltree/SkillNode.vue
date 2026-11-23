@@ -16,7 +16,6 @@
         'skill-node--collapsed': collapsed,
         'skill-node--has-collapse': canCollapse,
         'skill-node--hover-highlight': hoverHighlight,
-        'skill-node--hover-preview-suppressed': hoverPreviewSuppressed,
         'skill-node--detail-selected': detailSelected,
         'skill-node--cover-layout': coverLayout,
         'skill-node--image-background': imageCover,
@@ -992,13 +991,6 @@ const props = defineProps({
 
   // true, solange dieser Node im Detail-Panel geöffnet ist.
   detailSelected: {
-    type: Boolean,
-    default: false
-  },
-
-  // Nach einem Klick: Hover-Vorschau kurz unterdrücken, bis die Maus den
-  // Node verlässt und frisch wieder betritt.
-  hoverPreviewSuppressed: {
     type: Boolean,
     default: false
   },
@@ -2580,18 +2572,18 @@ const stateLabel = computed(() => {
   // Offener Zweig: Die State-Dämpfung bleibt im Ruhezustand unverändert
   // (keine zusätzliche Fläche über dem Node). Beim Hover wird der Node
   // kurz voll sichtbar, damit der Einklapp-Chevron lesbar ist.
-  &--has-collapse#{&}--locked:not(.skill-node--hover-preview-suppressed):hover,
-  &--has-collapse#{&}--available:not(.skill-node--hover-preview-suppressed):hover {
+  &--has-collapse#{&}--locked:hover,
+  &--has-collapse#{&}--available:hover {
     opacity: 1;
     filter: none;
   }
 
   // Hover-Hervorhebung (Option, Default an): Jeder überfahrene Skill und
   // der im Detail-Panel geöffnete Skill werden voll sichtbar.
-  &--hover-highlight#{&}--locked:not(.skill-node--hover-preview-suppressed):hover,
-  &--hover-highlight#{&}--available:not(.skill-node--hover-preview-suppressed):hover,
-  &--hover-highlight#{&}--locked#{&}--detail-selected:not(.skill-node--hover-preview-suppressed),
-  &--hover-highlight#{&}--available#{&}--detail-selected:not(.skill-node--hover-preview-suppressed) {
+  &--hover-highlight#{&}--locked:hover,
+  &--hover-highlight#{&}--available:hover,
+  &--hover-highlight#{&}--locked#{&}--detail-selected,
+  &--hover-highlight#{&}--available#{&}--detail-selected {
     opacity: 1;
     filter: none;
   }

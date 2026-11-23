@@ -34,9 +34,13 @@ const DEFAULTS = Object.freeze({
   nutritionSeries: ['calories', 'carbs', 'protein', 'fat'],
   // 'percent' = % des Referenzwerts, 'absolute' = Rohwerte.
   nutritionScale: 'percent',
+  // Heatmap unter dem Nährwert-Verlauf an/aus.
+  nutritionHeatmap: false,
   // 'week' oder 'month' für die Chart-Ansichten von Workout und ToDo.
   workoutPeriod: 'week',
-  todoPeriod: 'week'
+  todoPeriod: 'week',
+  // Zeitraum der Heatmap in Tagen (7 | 30 | 90 | 180 | 365), endet immer heute.
+  heatmapDays: 90
 })
 
 function getCurrentDateKey() {
@@ -58,8 +62,10 @@ export const useStoreStatisticsUi = defineStore(
     const nutritionView = ref(DEFAULTS.nutritionView)
     const nutritionSeries = ref([...DEFAULTS.nutritionSeries])
     const nutritionScale = ref(DEFAULTS.nutritionScale)
+    const nutritionHeatmap = ref(DEFAULTS.nutritionHeatmap)
     const workoutPeriod = ref(DEFAULTS.workoutPeriod)
     const todoPeriod = ref(DEFAULTS.todoPeriod)
+    const heatmapDays = ref(DEFAULTS.heatmapDays)
     const selectedDateKey = ref(getCurrentDateKey())
 
     // endregion STATE
@@ -105,12 +111,20 @@ export const useStoreStatisticsUi = defineStore(
         nutritionScale.value = saved.nutritionScale
       }
 
+      if (typeof saved.nutritionHeatmap === 'boolean') {
+        nutritionHeatmap.value = saved.nutritionHeatmap
+      }
+
       if (['week', 'month'].includes(saved.workoutPeriod)) {
         workoutPeriod.value = saved.workoutPeriod
       }
 
       if (['week', 'month'].includes(saved.todoPeriod)) {
         todoPeriod.value = saved.todoPeriod
+      }
+
+      if ([7, 30, 90, 180, 365].includes(saved.heatmapDays)) {
+        heatmapDays.value = saved.heatmapDays
       }
 
       if (
@@ -132,8 +146,10 @@ export const useStoreStatisticsUi = defineStore(
         nutritionView: nutritionView.value,
         nutritionSeries: [...nutritionSeries.value],
         nutritionScale: nutritionScale.value,
+        nutritionHeatmap: nutritionHeatmap.value,
         workoutPeriod: workoutPeriod.value,
         todoPeriod: todoPeriod.value,
+        heatmapDays: heatmapDays.value,
         selectedDateKey: selectedDateKey.value
       })
     }
@@ -148,8 +164,10 @@ export const useStoreStatisticsUi = defineStore(
       nutritionView.value = DEFAULTS.nutritionView
       nutritionSeries.value = [...DEFAULTS.nutritionSeries]
       nutritionScale.value = DEFAULTS.nutritionScale
+      nutritionHeatmap.value = DEFAULTS.nutritionHeatmap
       workoutPeriod.value = DEFAULTS.workoutPeriod
       todoPeriod.value = DEFAULTS.todoPeriod
+      heatmapDays.value = DEFAULTS.heatmapDays
       selectedDateKey.value = getCurrentDateKey()
 
       saveStore()
@@ -177,8 +195,10 @@ export const useStoreStatisticsUi = defineStore(
       nutritionView,
       nutritionSeries,
       nutritionScale,
+      nutritionHeatmap,
       workoutPeriod,
       todoPeriod,
+      heatmapDays,
       selectedDateKey,
 
       loadStore,

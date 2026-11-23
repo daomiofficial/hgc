@@ -200,7 +200,6 @@
                   :descendant-count="0"
                   :can-isolate="false"
                   :detail-selected="false"
-                  :hover-preview-suppressed="true"
                   :show-handles="false"
                 />
               </div>

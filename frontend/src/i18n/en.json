@@ -46,11 +46,22 @@
       "tied": "Tied",
       "timeWindow": "Time window",
       "until": "until",
+      "viewComparison": "Compare",
+      "viewProgress": "Progress",
+      "viewToggle": "View",
       "vs": "vs",
       "waitingForOpponent": "Waiting for acceptance",
       "waitingForPlayers": "Waiting for the other players to respond.",
       "winner": "{name} wins!",
       "withdraw": "Withdraw invitation"
+    },
+    "chatAttachment": {
+      "defaultTitle": "Challenge",
+      "missing": "Challenge not found – it may have been declined or deleted.",
+      "open": "Open challenge",
+      "request": "Request",
+      "sendFailed": "The challenge could not be sent.",
+      "sent": "Sent"
     },
     "cloud": {
       "accepted": "Challenge accepted.",
@@ -992,6 +1003,21 @@
       "todoTitle": "ToDo",
       "workout": "Raw data lists the workouts recorded per day. Weekly bars and the weekly trend show the total duration. The category view lets you display a single category or all categories split up.",
       "workoutTitle": "Workout"
+    },
+    "heatmap": {
+      "label": "Heatmap",
+      "toggle": "Heatmap",
+      "rangeLabel": "Time range",
+      "range7": "Week (7 days)",
+      "range30": "Month (30 days)",
+      "range90": "90 days",
+      "range180": "180 days",
+      "range365": "365 days",
+      "less": "less",
+      "more": "more",
+      "average": "avg {value} · active on {days} of {total} days",
+      "relativeToAverage": "{percent}% of avg",
+      "empty": "No entries in this period yet."
     }
   },
   "workoutBuilder": {

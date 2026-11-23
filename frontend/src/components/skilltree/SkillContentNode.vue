@@ -696,6 +696,10 @@ onBeforeUnmount(() => {
 
 // DARK MODE
 body.body--dark .skill-content-node {
+  // Wie beim Header-Node: dunkle Fläche statt des weißen Designs.
+  // Die Variable färbt auch die Greifpunkte und alle Kinder mit.
+  --skill-node-background: #24212c;
+
   border-color: rgba(255, 255, 255, 0.18);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
   color: #e5e7eb;

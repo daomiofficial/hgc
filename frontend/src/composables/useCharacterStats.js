@@ -44,6 +44,8 @@ const XP_SOURCES = Object.freeze([
   {key: 'dailyXp', label: 'Dailies', factor: 1},
   {key: 'reps', label: 'Reps', factor: 1},
   {key: 'durationMinutes', label: 'Dauer (Minuten)', factor: 1},
+  {key: 'foodReps', label: 'Lebensmittel (Portionen)', factor: 1},
+  {key: 'recipes', label: 'Rezepte (Minuten)', factor: 4},
   {key: 'activeDays', label: 'Aktive Tage', factor: 20},
   {key: 'masteredSkills', label: 'Gemeisterte Skills', factor: 150},
   {key: 'nutritionDays', label: 'Nutrition-Tage', factor: 10}
@@ -149,16 +151,51 @@ function collectQuestStats(statistics) {
   return {days, quests, minutes, dailyXp}
 }
 
-function collectNutritionDays(days) {
+/**
+ * Portionen als Rep-Äquivalent: Lebensmittel staffeln nach Gramm
+ * (≤150 g = 1, danach je 100 g +1, Cap 6), Getränke (BLS-Gruppe N)
+ * nach 100 ml (Cap 20 – 2 l = 20).
+ */
+function foodPortionReps(entry) {
+  const grams = Math.max(0, Number(entry?.grams) || 0)
+
+  if (entry?.group === 'N') {
+    return Math.min(20, Math.max(1, Math.ceil(grams / 100)))
+  }
+
+  if (grams <= 150) {
+    return 1
+  }
+
+  return Math.min(6, 1 + Math.ceil((grams - 150) / 100))
+}
+
+/**
+ * Nutrition: Tage + Rep-Äquivalente. Jeder Lebensmittel-Eintrag zählt nach
+ * Portionsstaffel als Reps, jeder Rezept-Eintrag wie 1 Minute (Duration).
+ */
+function collectNutritionStats(days) {
   const result = new Set()
+  let foodReps = 0
+  let recipes = 0
 
   Object.entries(days ?? {}).forEach(([date, entries]) => {
-    if (Array.isArray(entries) && entries.length > 0) {
-      result.add(date)
+    if (!Array.isArray(entries) || entries.length === 0) {
+      return
+    }
+
+    result.add(date)
+
+    for (const entry of entries) {
+      if (entry?.type === 'recipe') {
+        recipes += 1
+      } else if (entry?.type === 'food') {
+        foodReps += foodPortionReps(entry)
+      }
     }
   })
 
-  return result
+  return {days: result, foodReps, recipes}
 }
 
 function countSkillNodes(nodes) {
@@ -267,7 +304,7 @@ export function useCharacterStats() {
   const stats = computed(() => {
     const workout = collectWorkoutStats(workoutStatisticsStore.statistics)
     const quests = collectQuestStats(questStatisticsStore.statistics)
-    const nutritionDays = collectNutritionDays(nutritionStore.days)
+    const nutrition = collectNutritionStats(nutritionStore.days)
 
     // Seeds mitzählen, auch wenn ein Tree noch nie geöffnet wurde. Sobald
     // ein gespeicherter Stand existiert, gewinnt dieser.
@@ -346,7 +383,7 @@ export function useCharacterStats() {
     const activeDays = new Set([
       ...workout.days,
       ...quests.days,
-      ...nutritionDays
+      ...nutrition.days
     ])
 
     const xpCounts = {
@@ -356,12 +393,20 @@ export function useCharacterStats() {
       durationMinutes: Math.round(workout.durationSeconds / 60),
       activeDays: activeDays.size,
       masteredSkills,
-      nutritionDays: nutritionDays.size
+      nutritionDays: nutrition.days.size,
+      foodReps: nutrition.foodReps,
+      recipes: nutrition.recipes
     }
     const xpSources = XP_SOURCES.map(source => {
-      // Quests: Dauer stammt aus der Schwierigkeit, Rate aus dem Profil.
-      const factor = source.key === 'questMinutes'
-        ? (Number(skillTreeSettingsStore.trackingPointsPerMinute) || source.factor)
+      // Dauer-basierte Quellen nutzen die Profil-Raten (Verhalten wie beim
+      // Buchen: Lebensmittel = 1 Rep, Rezept = 1 Minute, Quest = Stufen-Dauer).
+      const rates = {
+        questMinutes: Number(skillTreeSettingsStore.trackingPointsPerMinute),
+        foodReps: Number(skillTreeSettingsStore.trackingPointsPerRep),
+        recipes: Number(skillTreeSettingsStore.trackingPointsPerMinute)
+      }
+      const factor = Object.prototype.hasOwnProperty.call(rates, source.key)
+        ? (Number.isFinite(rates[source.key]) ? rates[source.key] : source.factor)
         : source.factor
       const count = xpCounts[source.key]
 
@@ -392,7 +437,7 @@ export function useCharacterStats() {
       trainingMinutes,
       trainingDurationMinutes,
       activeDays: activeDays.size,
-      nutritionDays: nutritionDays.size,
+      nutritionDays: nutrition.days.size,
       totalSkills,
       activeSkills,
       masteredSkills,

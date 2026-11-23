@@ -1770,7 +1770,12 @@
             title="Alles einpassen"
             @click="fitContentSmart"
           >
-            <q-icon name="mdi-fit-to-page-outline" size="16px" />
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 32 30"
+            >
+              <path d="M3.692 4.63c0-.53.4-.938.939-.938h5.215V0H4.708C2.13 0 0 2.054 0 4.63v5.216h3.692V4.631zM27.354 0h-5.2v3.692h5.17c.53 0 .984.4.984.939v5.215H32V4.631A4.624 4.624 0 0 0 27.354 0zm.954 24.83c0 .532-.4.94-.939.94h-5.215v3.768h5.215c2.577 0 4.631-2.13 4.631-4.707v-5.139h-3.692v5.139zm-23.677.94a.919.919 0 0 1-.939-.94v-5.138H0v5.139c0 2.577 2.13 4.707 4.708 4.707h5.138V25.77H4.631z" />
+            </svg>
           </ControlButton>
         </template>
 
@@ -1778,11 +1783,16 @@
           <ControlButton
             class="vue-flow__controls-zoomin"
             :disabled="zoomInDisabled"
-            aria-label="Hineinzoomen (verdoppeln)"
-            title="Hineinzoomen (Â½ der Ansicht)"
+            aria-label="Hineinzoomen (×2)"
+            title="Hineinzoomen (×2)"
             @click="stepZoom(1)"
           >
-            <span class="skill-tree__zoom-label">Â½</span>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 32 32"
+            >
+              <path d="M32 18.133H18.133V32h-4.266V18.133H0v-4.266h13.867V0h4.266v13.867H32z" />
+            </svg>
           </ControlButton>
         </template>
 
@@ -1790,11 +1800,16 @@
           <ControlButton
             class="vue-flow__controls-zoomout"
             :disabled="zoomOutDisabled"
-            aria-label="Herauszoomen (halbieren)"
-            title="Herauszoomen (Ã—2 der Ansicht)"
+            aria-label="Herauszoomen (÷2)"
+            title="Herauszoomen (÷2)"
             @click="stepZoom(-1)"
           >
-            <span class="skill-tree__zoom-label">Ã—2</span>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 32 5"
+            >
+              <path d="M0 0h32v4.2H0z" />
+            </svg>
           </ControlButton>
         </template>
       </Controls>
@@ -4354,7 +4369,7 @@ const activeSubtreeEntries = computed(() => {
     const mode = ref.mode === 'embedded' ? 'embedded' : 'reference'
     const viewKey = `${mainId}:${ref.treeId}`
     const expanded = mode === 'embedded' &&
-      skillTreeSettingsStore.subtreeViewState?.[viewKey]?.expanded !== false
+      skillTreeSettingsStore.subtreeViewState?.[viewKey]?.expanded === true
 
     return {
       id: ref.treeId,
@@ -5450,7 +5465,6 @@ function SkillNodeWithDesign(props) {
     transparentMode: skillTreeSettingsStore.transparentMode,
     hoverHighlight: skillTreeSettingsStore.hoverHighlight,
     detailSelected: Boolean(props.data?.detailSelected),
-    hoverPreviewSuppressed: Boolean(props.data?.hoverPreviewSuppressed),
     onSkillOrbClick: () => {
       if (!embedded) {
         toggleSkill(props.data.id)
@@ -6350,7 +6364,9 @@ const subtreeFrameNodes = computed(() =>
       selectable: isEditMode.value,
       connectable: isEditMode.value,
       deletable: false,
-      zIndex: 0
+      // Geöffnet legt sich der Sub-Canvas über den Hauptbaum; zugeklappt
+      // bleibt der Header hinter den Nodes.
+      zIndex: entry.expanded ? 2 : 0
     }
   })
 )
@@ -6401,7 +6417,7 @@ const embeddedSubtreeNodes = computed(() => {
         selectable: false,
         connectable: false,
         deletable: false,
-        zIndex: 1
+        zIndex: 3
       })
     }
   }
@@ -6634,8 +6650,7 @@ const flowNodes = computed(() => {
         // Anzahl aller Nodes unterhalb (nur fÃ¼r den Badge relevant).
         descendantCount: collapseDescendantsByNode.value.get(node.id)?.size ?? 0,
         // FÃ¼r die Hover-Hervorhebung im Node selbst.
-        detailSelected: selectedNode.value?.id === node.id,
-        hoverPreviewSuppressed: hoverPreviewSuppressedNodeId.value === node.id
+        detailSelected: selectedNode.value?.id === node.id
       }
     }
   })
@@ -6695,10 +6710,6 @@ const edgeCommonColor = computed(() =>
 // Fokus fÃ¼r "Verwandt": Hover Ã¼ber einem Node oder der im Detail-Panel
 // geÃ¶ffnete Node.
 const hoveredNodeId = ref(null)
-
-// UnterdrÃ¼ckt nach einem Klick die Hover-Vorschau, bis die Maus den Node
-// verlÃ¤sst und wieder betritt.
-const hoverPreviewSuppressedNodeId = ref(null)
 
 const focusedNodeIds = computed(() => {
   const ids = new Set()
@@ -7694,6 +7705,31 @@ watch(
 
 // region SKILL TREE
 
+/**
+ * Eingebettete Sub-Trees starten immer eingeklappt. Beim Laden eines Trees
+ * werden gespeicherte Aufklapp-Zustaende seiner Sub-Trees deshalb
+ * zurueckgesetzt; innerhalb der Sitzung bleibt Auf-/Zuklappen moeglich.
+ */
+function collapseSubtreesOfTree(skillTreeId) {
+  const state = skillTreeSettingsStore.subtreeViewState ?? {}
+  const prefix = `${skillTreeId}:`
+  let changed = false
+  const next = {...state}
+
+  for (const [key, value] of Object.entries(state)) {
+    if (!key.startsWith(prefix) || value?.expanded === false) {
+      continue
+    }
+
+    next[key] = {...(value ?? {}), expanded: false}
+    changed = true
+  }
+
+  if (changed) {
+    skillTreeSettingsStore.subtreeViewState = next
+  }
+}
+
 function loadSkillTree(skillTreeId) {
   const skillTree = allSkillTrees.value[skillTreeId]
 
@@ -7710,13 +7746,15 @@ function loadSkillTree(skillTreeId) {
 
   applyStoredTreeState(
     skillTreeId,
-    stateIsForeign ? null : savedState,
-    {resetCollapse: true}
+    stateIsForeign ? null : savedState
   )
 
   // Erst NACH dem Setzen der Daten umschalten: Der Save-Watcher läuft
   // asynchron und speichert damit garantiert unter dem geladenen Tree.
   loadedTreeId.value = skillTreeId
+
+  // Sub-Trees eines frisch geladenen Trees beginnen eingeklappt.
+  collapseSubtreesOfTree(skillTreeId)
 
   // Jeder Tree-Ladevorgang (Start, Wechsel) holt die Ansicht heran.
   // Deep-Links brechen den Fit direkt danach bewusst ab.
@@ -7729,11 +7767,7 @@ function loadSkillTree(skillTreeId) {
  * loadSkillTree() und der Ãœbernahme eines per Sync aktualisierten
  * Stands.
  */
-function applyStoredTreeState(
-  skillTreeId,
-  savedState,
-  {resetCollapse = false} = {}
-) {
+function applyStoredTreeState(skillTreeId, savedState) {
   const skillTree = allSkillTrees.value[skillTreeId]
 
   if (savedState) {
@@ -7758,22 +7792,17 @@ function applyStoredTreeState(
   // Idempotent und ohne sichtbare Ã„nderung am bestehenden Mastery-Verhalten.
   nodes.value = normalizeSkillProgressNodes(nodes.value)
 
-  // Eingeklappte Zweige gehÃ¶ren zum gespeicherten UI-Zustand des Trees.
-  // Unbekannte IDs (Node gelÃ¶scht) werden verworfen.
+  // Eingeklappte Zweige gehören zum gespeicherten UI-Zustand des Trees.
+  // Unbekannte IDs (Node gelöscht) werden verworfen. Fehlt das Feld ganz,
+  // ist der Tree neu/importiert und startet beim ersten Öffnen eingeklappt;
+  // ein leeres Array bedeutet dagegen „vom Nutzer alles aufgeklappt“.
   const knownNodeIds = new Set(nodes.value.map(node => node.id))
+  const savedCollapsed = savedState?.collapsedNodes
 
-  if (resetCollapse) {
-    // Beim Öffnen startet jeder Tree eingeklappt: sichtbar sind nur die
-    // Wurzeln, jeder Zweig wird bei Bedarf aufgeklappt. Der gespeicherte
-    // Einklapp-Zustand wird dabei bewusst überschrieben – ein Sync-Reload
-    // (adoptExternalTreeState) lässt ihn dagegen unangetastet.
-    collapsedNodeIds.value = [...collapseDescendantsByNode.value.keys()]
+  collapsedNodeIds.value = Array.isArray(savedCollapsed)
+    ? savedCollapsed.filter(id => knownNodeIds.has(id))
+    : [...collapseDescendantsByNode.value.keys()]
       .filter(id => knownNodeIds.has(id))
-  } else {
-    collapsedNodeIds.value = (savedState?.collapsedNodes ?? []).filter(
-      id => knownNodeIds.has(id)
-    )
-  }
 
   // Branch-Isolation ist session-lokal und startet bei jedem Tree-Wechsel neu.
   isolatedNodeId.value = null
@@ -8138,9 +8167,9 @@ function getNextSubtreeFrameOrigin() {
   // Untereinander platzieren: eingebettete Sub-Trees kÃ¶nnen sehr groÃŸ
   // werden, ein festes Raster wÃ¼rde sie Ã¼berlappen lassen.
   for (const entry of activeSubtreeEntries.value) {
-    const height = entry.mode === 'embedded'
-      ? (entry.expanded ? entry.territory.height : 64)
-      : 120
+    // Immer nur der Header zählt: Der geöffnete Sub-Canvas ist ein
+    // temporäres Overlay und soll keine Layout-Höhe reservieren.
+    const height = entry.mode === 'embedded' ? 64 : 120
 
     baseY = Math.max(
       baseY,
@@ -8330,7 +8359,7 @@ async function confirmAddSubtree() {
 
     skillTreeSettingsStore.subtreeViewState = {
       ...(skillTreeSettingsStore.subtreeViewState ?? {}),
-      [viewKey]: {expanded: true}
+      [viewKey]: {expanded: false}
     }
   }
 
@@ -8355,10 +8384,9 @@ async function confirmAddSubtree() {
 }
 
 /**
- * Zentriert den Viewport auf einen Sub-Tree-Eintrag. FÃ¼r eingebettete
- * Sub-Trees wird das Territorium verwendet (bekannt aus dem Store), fÃ¼r
- * Referenzkarten eine feste KartengrÃ¶ÃŸe â€“ unabhÃ¤ngig von der Messung
- * durch Vue Flow.
+ * Zentriert den Viewport auf einen Sub-Tree-Eintrag. Maßgeblich ist der
+ * Header (300 × 64); ein geöffneter Sub-Canvas ist nur ein Overlay und
+ * wird nicht eingepasst.
  */
 function focusSubtreeEntry(subTreeId) {
   const entry = activeSubtreeEntries.value.find(item => item.id === subTreeId)
@@ -8379,8 +8407,8 @@ function focusSubtreeEntry(subTreeId) {
     ? {
       x: entry.frameOrigin.x,
       y: entry.frameOrigin.y,
-      width: Math.max(entry.territory.width, 300),
-      height: Math.max(entry.territory.height, entry.expanded ? 120 : 64)
+      width: 300,
+      height: 64
     }
     : {
       x: entry.frameOrigin.x,
@@ -8434,7 +8462,7 @@ function removeSubtreeFromActive(subTreeId) {
 
 function toggleSubtreeExpanded(treeId) {
   const key = `${activeSkillTreeId.value}:${treeId}`
-  const current = skillTreeSettingsStore.subtreeViewState?.[key]?.expanded !== false
+  const current = skillTreeSettingsStore.subtreeViewState?.[key]?.expanded === true
 
   skillTreeSettingsStore.subtreeViewState = {
     ...(skillTreeSettingsStore.subtreeViewState ?? {}),
@@ -11404,11 +11432,12 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
     a.y + a.height + collisionPadding > b.y
 
   for (const entry of entries) {
+    // Eingebettete Sub-Trees werden ausschließlich über ihren Header
+    // (300 × 64) einsortiert. Der aufgeklappte Sub-Canvas legt sich als
+    // temporäres Overlay über den Hauptbaum und darf Kollisionen/Fit
+    // nicht aufblähen.
     const size = entry.mode === 'embedded'
-      ? {
-        width: entry.expanded ? entry.territory.width : 300,
-        height: entry.expanded ? entry.territory.height : 64
-      }
+      ? {width: 300, height: 64}
       : (nodeDimensions.value[`subtree-card-${entry.id}`] || {
         width: 300,
         height: 90
@@ -11767,7 +11796,6 @@ function handleNodeClick({node, event}) {
 
   // Eingebettete Sub-Tree-Nodes: auswÃ¤hlen, aber read-only.
   if (node?.data?.embeddedTreeId) {
-    hoverPreviewSuppressedNodeId.value = node.id
     selectedNode.value = node
     detailEditMode.value = false
     mobileSheetHeight.value = 55
@@ -11775,7 +11803,6 @@ function handleNodeClick({node, event}) {
     return
   }
 
-  hoverPreviewSuppressedNodeId.value = node?.id ?? null
   selectedNode.value = node
 
   // Ohne Strg: Ein Klick auf einen bereits mitselektierten Skill
@@ -11805,32 +11832,16 @@ function onPaneClick() {
   showContentSettings.value = false
   mobileSheetHeight.value = 55
   hoveredNodeId.value = null
-  hoverPreviewSuppressedNodeId.value = null
 }
 
 // Hover-Fokus fÃ¼r sehr dezente "Verwandt"-Kanten.
 function handleNodeMouseEnter({node}) {
-  const id = node?.id ?? null
-
-  hoveredNodeId.value = id
-
-  // Frischer Hover nach dem Verlassen: Vorschau wieder erlauben.
-  if (id && hoverPreviewSuppressedNodeId.value === id) {
-    hoverPreviewSuppressedNodeId.value = null
-  }
+  hoveredNodeId.value = node?.id ?? null
 }
 
 function handleNodeMouseLeave({node}) {
-  const id = node?.id ?? null
-
-  if (hoveredNodeId.value === id) {
+  if (hoveredNodeId.value === (node?.id ?? null)) {
     hoveredNodeId.value = null
-  }
-
-  // Der geÃ¶ffnete Node behÃ¤lt nach dem Verlassen seinen echten
-  // (deaktivierten) Look, bis er erneut betreten wird.
-  if (id && selectedNode.value?.id === id) {
-    hoverPreviewSuppressedNodeId.value = id
   }
 }
 
@@ -13489,21 +13500,9 @@ body.body--dark .skill-tree--buttons-primary {
   --sk-overlay-bg-hover: color-mix(in srgb, var(--q-primary) 22%, #24212c);
 }
 
-// Zoom-Buttons: Statt +/âˆ’ steht der Faktor im Button (Ã—2 bzw. Â½).
-// Der Innenraum der Vue-Flow-Buttons ist nur 16 px breit, deshalb die
-// Textvariante statt eines SVG-Icons.
-.skill-tree__zoom-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0.2px;
-  color: inherit;
-  user-select: none;
-}
+// Zoom-Buttons nutzen die SVG-Icons von Vue Flow (+, −, Fit) – die
+// Bibliothek skaliert `.vue-flow__controls-button svg` auf max. 12 px.
+// Textlabels (×2/½) wurden wieder durch die Icons ersetzt.
 
 // SKILL DETAIL PANEL
 .skill-detail-panel {

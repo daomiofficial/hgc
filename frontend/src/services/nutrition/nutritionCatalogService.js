@@ -128,6 +128,14 @@ export async function loadFood (id) {
 }
 
 /**
+ * Synchroner Zugriff auf ein bereits geladenes Lebensmittel (z. B. für
+ * Snapshots beim Tagebuch-Eintrag). `null`, solange der Katalog fehlt.
+ */
+export function getCachedFood (id) {
+  return foodsById?.get(String(id)) ?? null
+}
+
+/**
  * Prüft, ob ein Nährwert ein echter Zahlenwert ist (0 eingeschlossen).
  * Marker wie "-" oder "<LOD" gelten bewusst NICHT als Zahl.
  *
@@ -227,6 +235,7 @@ export const nutritionCatalogService = {
   loadFoods,
   loadNutrients,
   loadFood,
+  getCachedFood,
   isNumericNutrient,
   NUTRIENT_MARKERS
 }

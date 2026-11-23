@@ -5,6 +5,7 @@
     funktionieren.
   -->
   <q-dialog
+    v-if="!isBubblePresentation"
     class="questline-narrator-dialog"
     :model-value="showNarratorDialog"
     position="bottom"
@@ -211,6 +212,30 @@
           <q-icon :name="chip.icon" size="13px"/>
           {{ chip.text }}
         </span>
+
+        <div
+          v-if="rewardBreakdown
+            && (rewardBreakdown.xp.length || rewardBreakdown.mastery.length)"
+          class="questline-narrator__reward-dev"
+        >
+          <div v-if="rewardBreakdown.xp.length">
+            <span class="questline-narrator__reward-dev-title">XP</span>
+            <span
+              v-for="line in rewardBreakdown.xp"
+              :key="line"
+              class="questline-narrator__reward-dev-line"
+            >{{ line }}</span>
+          </div>
+
+          <div v-if="rewardBreakdown.mastery.length">
+            <span class="questline-narrator__reward-dev-title">Mastery</span>
+            <span
+              v-for="line in rewardBreakdown.mastery"
+              :key="line"
+              class="questline-narrator__reward-dev-line"
+            >{{ line }}</span>
+          </div>
+        </div>
       </div>
 
       <q-separator class="questline-narrator__separator"/>
@@ -366,6 +391,17 @@
         </q-card-section>
     </q-card>
   </q-dialog>
+
+  <!-- Dritte Ansicht: frei schwebende Narrator-Bubble („Freiflug"). -->
+  <QuestlineFreeBubble
+    v-if="isBubblePresentation && showNarratorDialog && runner.currentBlock"
+    :title="resolveQuestlineTitle(runner.currentQuestline)"
+    :step="runner.stepIndex + 1"
+    :step-count="runner.stepCount"
+    :text="runner.currentBlock.text"
+    :image-url="displayImageUrl"
+    @advance="advance"
+  />
 </template>
 
 <script setup>
@@ -375,6 +411,7 @@ import {Notify} from 'quasar'
 import {useRoute, useRouter} from 'vue-router'
 
 import RichTextView from '@/components/general/RichTextView.vue'
+import QuestlineFreeBubble from '@/components/questlines/QuestlineFreeBubble.vue'
 import QuestlineResponseButton from '@/components/questlines/QuestlineResponseButton.vue'
 import {
   normalizeNarratorImageUrl,
@@ -385,8 +422,12 @@ import {useQuestlineResponseActions} from '@/composables/useQuestlineResponseAct
 import {useQuestlineResponsePresentation} from '@/composables/useQuestlineResponsePresentation'
 import {useToolSurfaceHistory} from '@/composables/useToolSurfaceHistory'
 import {useQuestlineRewards} from '@/composables/useQuestlineRewards'
-import {buildQuestlineRewardChips} from '@/data/questlineRewardChips'
+import {
+  buildQuestlineRewardBreakdown,
+  buildQuestlineRewardChips
+} from '@/data/questlineRewardChips'
 import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
+import {useStoreStoryline} from '@/stores/storyline/storeStoryline'
 import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
 import {useQuestlineNarratorOffset} from '@/composables/useQuestlineNarratorOffset'
 import {
@@ -431,6 +472,12 @@ const {delta: rewardDelta} = useQuestlineRewards()
 const rewardChips = computed(
   () => buildQuestlineRewardChips(rewardDelta.value)
 )
+// Dev-Modus: Rechnung/Basis zusätzlich zu den Chips.
+const storylineStore = useStoreStoryline()
+const isDevView = computed(() => storylineStore.viewMode === 'dev')
+const rewardBreakdown = computed(() => (
+  isDevView.value ? buildQuestlineRewardBreakdown(rewardDelta.value) : null
+))
 const router = useRouter()
 const route = useRoute()
 
@@ -476,6 +523,11 @@ const textBubbleLabel = computed(() => {
 
 const narratorMode = computed(
   () => normalizeQuestlineNarratorMode(runner.currentQuestline?.narratorMode)
+)
+
+// Darstellung: klassischer Bottom-Dialog oder frei schwebende Bubble.
+const isBubblePresentation = computed(
+  () => runner.currentQuestline?.presentation === 'bubble'
 )
 
 const narratorImageUrl = computed(
@@ -1316,6 +1368,32 @@ onBeforeUnmount(() => {
 
 .questline-narrator__reward-chip--food {
   color: #e88f6b;
+}
+
+/* Dev-Modus: Rechnung/Basis unter den Chips. */
+.questline-narrator__reward-dev {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  gap: 4px;
+
+  margin-top: 2px;
+
+  font-size: 10px;
+  line-height: 1.35;
+  opacity: 0.72;
+}
+
+.questline-narrator__reward-dev-title {
+  display: block;
+
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.questline-narrator__reward-dev-line {
+  display: block;
 }
 
 .questline-narrator__suggestions-label {

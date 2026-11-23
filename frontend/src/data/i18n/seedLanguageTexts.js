@@ -16,7 +16,7 @@
 import {QUESTLINE_SEEDS} from '@/data/questlines/seedQuestlines'
 import {STORYLINE_INTENTS} from '@/data/storyline/storylineIntents'
 
-export const LANGUAGE_TEXT_SEED_VERSION = 10
+export const LANGUAGE_TEXT_SEED_VERSION = 14
 
 const QUESTLINE_TITLES_EN = {
   'questline-seed-wake': 'Wake',
@@ -29,7 +29,7 @@ const QUESTLINE_TITLES_EN = {
   'questline-seed-social': 'Social',
   'questline-seed-daily-start': 'Daily start',
   'questline-seed-quest-reminder': 'Quest reminder',
-  'questline-seed-daytime-offer': 'Time-of-day pick'
+  'questline-seed-daytime-offer': 'Afternoon reminder (demo)'
 }
 
 const QUICK_BUTTON_LABELS_EN = {
@@ -71,6 +71,7 @@ const BLOCK_TITLES_EN = {
   'Im Workout Builder': 'In the Workout Builder',
   'Kopf leeren': 'Clear your head',
   'Mahlzeit planen': 'Plan a meal',
+  'Nachmittag': 'Afternoon',
   'Morning Flow': 'Morning Flow',
   'Morning Flow im Builder': 'Morning Flow in the Builder',
   'Nutrition-Statistik': 'Nutrition stats',
@@ -149,11 +150,13 @@ const RESPONSE_TITLES_EN = {
   '3 Main Trees': '3 main trees',
   'Sleep-Modul öffnen': 'Open Sleep module',
   'Statistik ansehen': 'View statistics',
+  'Storyline öffnen': 'Open storyline',
   'System-Map öffnen': 'Open system map',
   'Statistik öffnen': 'Open statistics',
   'Strength': 'Strength',
   'Tagesabschluss im RLG': 'Daily wrap-up in the RLG',
   'Tagesanfang öffnen': 'Open day start',
+  'Tagesanfang loggen': 'Log day start',
   'Tagesplan öffnen': 'Open day plan',
   'Task-Questline': 'Task questline',
   'Task-Questline starten': 'Start Task questline',
@@ -163,6 +166,7 @@ const RESPONSE_TITLES_EN = {
   'Workout Builder': 'Workout Builder',
   'Workout Builder öffnen': 'Open Workout Builder',
   'Workout als Pause': 'Workout as a break',
+  'Workout Skilltrees ansehen': 'View workout skill trees',
   'Animationen testen': 'Test animations',
   'Workout-Questline': 'Workout questline',
   'Weitere Einstellungen': 'More settings',
@@ -356,5 +360,45 @@ export const LANGUAGE_TEXT_REWRITES = [
     locale: 'en',
     from: 'Open a tree',
     to: 'Abilities'
+  },
+  {
+    context: 'questline-response',
+    entityId: 'questline-seed-workout-response-skilltree',
+    field: 'title',
+    locale: 'en',
+    from: 'To the skill tree',
+    to: 'View workout skill trees'
+  },
+  {
+    context: 'questline-response',
+    entityId: 'questline-seed-daily-start-response-wake',
+    field: 'title',
+    locale: 'en',
+    from: 'Open day start',
+    to: 'Log day start'
+  },
+  {
+    context: 'questline',
+    entityId: 'questline-seed-daytime-offer',
+    field: 'title',
+    locale: 'de',
+    from: 'Tageszeit-Angebot',
+    to: 'Nachmittag Reminder (Demo)'
+  },
+  {
+    context: 'questline',
+    entityId: 'questline-seed-daytime-offer',
+    field: 'title',
+    locale: 'en',
+    from: 'Time-of-day pick',
+    to: 'Afternoon reminder (demo)'
+  },
+  {
+    context: 'questline-block',
+    entityId: 'questline-seed-daytime-offer-intro',
+    field: 'title',
+    locale: 'en',
+    from: 'Time-of-day pick',
+    to: 'Afternoon'
   }
 ]

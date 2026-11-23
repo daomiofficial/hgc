@@ -290,6 +290,8 @@
               <ChatAttachmentChip
                 v-if="message.parsed.attachment"
                 :attachment="message.parsed.attachment"
+                :own="message.own"
+                @open="openChallenge(message.parsed.attachment)"
               />
             </div>
 
@@ -535,12 +537,16 @@
 
 <script setup>
 import {computed, nextTick, ref, watch} from 'vue'
+import {useRouter} from 'vue-router'
+import {Notify} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import ColorInputField from '@/components/general/ColorInputField.vue'
 import ChatAttachmentChip from '@/components/challenges/ChatAttachmentChip.vue'
 import CloudChallengeDialog from '@/components/challenges/CloudChallengeDialog.vue'
 import {useFriendChat} from '@/composables/useFriendChat'
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useCloudChallengesStore} from '@/stores/challenges/storeCloudChallenges'
 import {
   CHAT_BUBBLE_DESIGNS,
   CHAT_BUBBLE_DESIGN_IDS,
@@ -580,6 +586,9 @@ const MAX_MESSAGE_LENGTH = 2000
 // region VARIABLES
 
 const storeConfig = useStoreConfig()
+const cloudChallengesStore = useCloudChallengesStore()
+const router = useRouter()
+const {t} = useI18n()
 
 const {
   messages,
@@ -599,6 +608,12 @@ const draftMessage = ref('')
 const messageListRef = ref(null)
 
 const pendingAttachment = ref(null)
+// Vollständige Challenge-Konfiguration aus dem Dialog. Sie wird erst beim
+// Senden angelegt – Verwerfen bleibt damit folgenlos.
+const pendingChallengePayload = ref(null)
+// Bereits angelegte Challenge: ein Sendefehler darf keine zweite erzeugen.
+const createdChallengeId = ref('')
+const sendingChallenge = ref(false)
 const challengeOpen = ref(false)
 
 const displayMessages = computed(
@@ -899,6 +914,8 @@ watch(
     if (!isOpen) {
       cancelPassphrase()
       pendingAttachment.value = null
+      pendingChallengePayload.value = null
+      createdChallengeId.value = ''
       challengeOpen.value = false
       disconnectChat()
       return
@@ -906,6 +923,8 @@ watch(
 
     draftMessage.value = ''
     pendingAttachment.value = null
+    pendingChallengePayload.value = null
+    createdChallengeId.value = ''
     challengeOpen.value = false
 
     await connectChat(props.friend, {requestPassphrase})
@@ -1065,6 +1084,8 @@ function addDemoAttachment(type) {
 
 function clearAttachment() {
   pendingAttachment.value = null
+  pendingChallengePayload.value = null
+  createdChallengeId.value = ''
 }
 
 /**
@@ -1091,7 +1112,7 @@ function challengeSubtitle(payload) {
 
 /**
  * Übernimmt eine im Dialog definierte Challenge als Anhang. Sie wird
- * noch nicht gesendet – erst der Senden-Button schickt sie raus.
+ * noch nicht gesendet – erst der Senden-Button legt sie an und schickt sie raus.
  *
  * @param {Object} payload Challenge-Payload
  */
@@ -1100,21 +1121,115 @@ function attachChallenge(payload) {
     return
   }
 
+  // Volle Konfiguration für den Sendevorgang merken; die Blase zeigt nur
+  // Titel und Kurzbeschreibung.
+  pendingChallengePayload.value = {...payload}
+
   pendingAttachment.value = {
     type: 'challenge',
-    title: payload.title || 'Herausforderung',
+    title: payload.title || t('ChallengesPage.chatAttachment.defaultTitle'),
     subtitle: challengeSubtitle(payload)
   }
 }
 
-async function sendMessage() {
-  if (!canSend.value || sending.value) {
+/**
+ * Legt die Challenge beim Senden an alle Beteiligten an.
+ *
+ * @param {Object} attachment Anzeige-Anhang ohne Server-ID
+ * @returns {Promise<Object|null>} Anhang mit `challengeId` oder null
+ */
+async function createChallengeAttachment(attachment) {
+  const config = pendingChallengePayload.value
+
+  if (!config) {
+    return attachment
+  }
+
+  // Im Chat ist der Gesprächspartner der Mitspieler.
+  const friendIds = props.friend?.userId
+    ? [props.friend.userId]
+    : [...(config.friendIds ?? [])]
+
+  if (!friendIds.length) {
+    Notify.create({
+      type: 'negative',
+      message: t('ChallengesPage.chatAttachment.sendFailed')
+    })
+
+    return null
+  }
+
+  sendingChallenge.value = true
+
+  try {
+    const result = await cloudChallengesStore.create({
+      ...config,
+      friendIds
+    })
+
+    if (!result?.id) {
+      throw new Error(t('ChallengesPage.chatAttachment.sendFailed'))
+    }
+
+    return {
+      ...attachment,
+      challengeId: result.id
+    }
+  } catch (error) {
+    Notify.create({
+      type: 'negative',
+      message: error?.message || t('ChallengesPage.chatAttachment.sendFailed')
+    })
+
+    return null
+  } finally {
+    sendingChallenge.value = false
+  }
+}
+
+/**
+ * Öffnet die Challenge auf der Herausforderungen-Seite.
+ *
+ * @param {Object} attachment Challenge-Anhang mit ID
+ */
+function openChallenge(attachment) {
+  if (!attachment?.challengeId) {
     return
+  }
+
+  emit('update:modelValue', false)
+
+  void router.push({
+    path: '/challenges',
+    query: {challenge: attachment.challengeId}
+  })
+}
+
+async function sendMessage() {
+  if (!canSend.value || sending.value || sendingChallenge.value) {
+    return
+  }
+
+  // Absenden ist die Wahrheitsschwelle: erst hier entsteht die Challenge.
+  let attachment = pendingAttachment.value
+
+  if (attachment?.type === 'challenge') {
+    if (createdChallengeId.value) {
+      attachment = {...attachment, challengeId: createdChallengeId.value}
+    } else {
+      attachment = await createChallengeAttachment(attachment)
+
+      if (!attachment) {
+        return
+      }
+
+      createdChallengeId.value = attachment.challengeId ?? ''
+    }
   }
 
   const payload = fitChatPayload(
     draftMessage.value.trim(),
-    pendingAttachment.value,
+    attachment,
     MAX_MESSAGE_LENGTH
   )
 
@@ -1127,6 +1242,8 @@ async function sendMessage() {
   if (sent) {
     draftMessage.value = ''
     pendingAttachment.value = null
+    pendingChallengePayload.value = null
+    createdChallengeId.value = ''
     await scrollToBottom()
   }
 }

@@ -162,10 +162,12 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
       // UI-Zustand: eingeklappte Zweige. Ohne Argument bleibt der
       // bisherige Stand erhalten (zahlreiche Aufrufer kennen das Feld
-      // nicht).
-      collapsedNodes: collapsedNodes
-        ? [...new Set(collapsedNodes)]
-        : (existing.collapsedNodes ?? []),
+      // nicht). Wichtig: `undefined` bleibt `undefined`, damit „noch nie
+      // initialisiert“ von „vom Nutzer alles aufgeklappt“ (leeres Array)
+      // unterscheidbar ist.
+      collapsedNodes: collapsedNodes === undefined
+        ? existing.collapsedNodes
+        : [...new Set(collapsedNodes)],
 
       // Multi-Skilltree-Grundlage: Territory wächst nur, wird nie
       // verkleinert. Die Composition bleibt beim normalen Speichern

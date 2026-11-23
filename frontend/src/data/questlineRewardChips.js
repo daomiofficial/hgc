@@ -13,6 +13,41 @@ function pointChip(key, icon, text, tone) {
   return {key, icon, text, tone}
 }
 
+const numberFormat = new Intl.NumberFormat('de-DE', {
+  maximumFractionDigits: 2
+})
+
+/**
+ * Dev-Aufschlüsselung: „Quelle: count × factor = xp" und Mastery je
+ * Trainingsart/Kategorie. Leere Basis fällt auf den Gesamtwert zurück.
+ */
+export function buildQuestlineRewardBreakdown(delta) {
+  if (!delta) {
+    return {xp: [], mastery: []}
+  }
+
+  const xp = (delta.xpBreakdown ?? []).map(row => (
+    `${row.label}: ${numberFormat.format(row.count)} × ` +
+    `${numberFormat.format(row.factor)} = ${numberFormat.format(row.xp)} XP`
+  ))
+
+  const mastery = (delta.masteryBreakdown ?? []).map(row => (
+    `${row.axis} · ${row.category}: +${numberFormat.format(row.mastery)} Mastery`
+  ))
+
+  if (xp.length === 0 && delta.xp > 0) {
+    xp.push(`XP gesamt: +${numberFormat.format(delta.xp)}`)
+  }
+
+  if (mastery.length === 0 && delta.mastery > 0) {
+    mastery.push(
+      `Skill-Buchungen: +${numberFormat.format(delta.mastery)} Mastery`
+    )
+  }
+
+  return {xp, mastery}
+}
+
 export function buildQuestlineRewardChips(delta) {
   if (!delta) {
     return []

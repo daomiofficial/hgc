@@ -57,6 +57,75 @@ const CHALLENGE_MULTI_PARTICIPANT_COLORS = [
 ]
 
 /**
+ * Feste Farbpalette für die Gruppen-Ansichten (Vergleich/Fortschritt).
+ * Bewusst Hex statt Quasar-Farbnamen: unabhängig vom Theme und pro Person
+ * unterscheidbar. Die Primary-Farbe des Users liegt nur lokal in
+ * `hgc-config` und ist für Freunde nicht abrufbar.
+ */
+export const CHALLENGE_USER_COLORS = [
+  '#4f8cff',
+  '#e8543f',
+  '#22a06b',
+  '#b06bff',
+  '#e0a100',
+  '#00a6a6',
+  '#e05fa8',
+  '#7a8a99'
+]
+
+/**
+ * Stabile Farbe je Teilnehmer für die Gruppen-Ansichten. Der Startpunkt
+ * kommt aus einem Hash der User-ID (derselbe User bekommt meist dieselbe
+ * Farbe); Kollisionen innerhalb einer Challenge rutschen auf den nächsten
+ * freien Platz, damit sich niemand eine Farbe teilt.
+ *
+ * @param {Array<Object>} participants Teilnehmer mit `id`
+ * @returns {Object<string, string>} User-ID → Hex-Farbe
+ */
+export function getChallengeColorMap(participants) {
+  const list = Array.isArray(participants) ? participants : []
+  const map = {}
+  const used = new Set()
+
+  for (const participant of list) {
+    const id = String(participant?.id ?? '')
+    const start = hashString(id) % CHALLENGE_USER_COLORS.length
+
+    let index = start
+
+    for (let step = 0; step < CHALLENGE_USER_COLORS.length; step += 1) {
+      const candidate = (start + step) % CHALLENGE_USER_COLORS.length
+
+      if (!used.has(candidate)) {
+        index = candidate
+        break
+      }
+    }
+
+    used.add(index)
+    map[id] = CHALLENGE_USER_COLORS[index]
+  }
+
+  return map
+}
+
+/**
+ * Kleiner, deterministischer String-Hash (djb2-Variante).
+ *
+ * @param {string} value Text
+ * @returns {number} Nicht-negative Ganzzahl
+ */
+function hashString(value) {
+  let hash = 0
+
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 31 + value.charCodeAt(index)) | 0
+  }
+
+  return Math.abs(hash)
+}
+
+/**
  * Erzeugt eine leere lokale Legacy-Herausforderung mit zwei Teilnehmern.
  *
  * @returns {Object} Neue Herausforderung
@@ -753,7 +822,8 @@ export function toCloudChallengeView(cloudChallenge, currentUserId) {
       id: participant.userId,
       name: participant.displayName,
       role: participant.role,
-      acceptedAt: participant.acceptedAt
+      acceptedAt: participant.acceptedAt,
+      hiddenAt: participant.hiddenAt ?? null
     })
   )
 

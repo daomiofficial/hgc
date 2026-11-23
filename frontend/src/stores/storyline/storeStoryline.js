@@ -133,6 +133,16 @@ function normalizeRewards(value) {
     foodEntries: count('foodEntries'),
     recipeEntries: count('recipeEntries'),
     triggers,
+    breakdown: {
+      xp: Array.isArray(value.breakdown?.xp)
+        ? value.breakdown.xp.filter(line => typeof line === 'string').slice(0, 12)
+        : [],
+      mastery: Array.isArray(value.breakdown?.mastery)
+        ? value.breakdown.mastery
+          .filter(line => typeof line === 'string')
+          .slice(0, 12)
+        : []
+    },
     levelFrom: count('levelFrom'),
     levelTo: count('levelTo')
   }

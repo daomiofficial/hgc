@@ -36,6 +36,24 @@
         </template>
 
         <template #actions>
+          <q-select
+            v-model="viewMode"
+            class="storyline__view-select"
+            :options="VIEW_MODE_OPTIONS"
+            option-label="label"
+            option-value="value"
+            emit-value
+            map-options
+            dense
+            outlined
+            hide-bottom-space
+            options-dense
+            label="Ansicht"
+            aria-label="Ansicht"
+          >
+            <q-tooltip>Ansicht wechseln (User/Dev)</q-tooltip>
+          </q-select>
+
           <q-btn
             class="toolbar-btn"
             flat
@@ -61,18 +79,6 @@
                   expand-icon-class="text-primary"
                 >
                   <div class="storyline-view-menu__section">
-                    <q-select
-                      v-model="viewMode"
-                      :options="VIEW_MODE_OPTIONS"
-                      option-label="label"
-                      option-value="value"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      label="Ansicht"
-                    />
-
                     <q-select
                       v-model="historyMode"
                       :options="HISTORY_MODE_OPTIONS"
@@ -189,7 +195,7 @@
         >
           <q-icon name="mdi-account-voice" size="22px" color="primary"/>
 
-          <div>
+          <div class="storyline__intro-text">
             <div class="text-subtitle1">
               Dein Weg durch den Club
             </div>
@@ -199,6 +205,18 @@
               als Narrator.
             </div>
           </div>
+
+          <q-btn
+            class="toolbar-btn storyline__intro-close"
+            flat
+            round
+            dense
+            icon="close"
+            aria-label="Hinweis ausblenden"
+            @click="showHint = false"
+          >
+            <q-tooltip>Hinweis ausblenden</q-tooltip>
+          </q-btn>
         </div>
 
         <div
@@ -265,6 +283,31 @@
                     <q-icon :name="chip.icon" size="14px"/>
                     {{ chip.text }}
                   </span>
+                </div>
+
+                <div
+                  v-if="viewMode === 'dev' && entry.rewards?.breakdown
+                    && (entry.rewards.breakdown.xp?.length
+                      || entry.rewards.breakdown.mastery?.length)"
+                  class="storyline__reward-dev"
+                >
+                  <div v-if="entry.rewards.breakdown.xp?.length">
+                    <span class="storyline__reward-dev-title">XP</span>
+                    <span
+                      v-for="line in entry.rewards.breakdown.xp"
+                      :key="line"
+                      class="storyline__reward-dev-line"
+                    >{{ line }}</span>
+                  </div>
+
+                  <div v-if="entry.rewards.breakdown.mastery?.length">
+                    <span class="storyline__reward-dev-title">Mastery</span>
+                    <span
+                      v-for="line in entry.rewards.breakdown.mastery"
+                      :key="line"
+                      class="storyline__reward-dev-line"
+                    >{{ line }}</span>
+                  </div>
                 </div>
 
                 <div
@@ -1044,7 +1087,10 @@ import {playNextSound} from '@/composables/useQuestlineAudio'
 import {useQuestlineResponseActions} from '@/composables/useQuestlineResponseActions'
 import {useToolSurfaceHistory} from '@/composables/useToolSurfaceHistory'
 import {useQuestlineRewards} from '@/composables/useQuestlineRewards'
-import {buildQuestlineRewardChips} from '@/data/questlineRewardChips'
+import {
+  buildQuestlineRewardBreakdown,
+  buildQuestlineRewardChips
+} from '@/data/questlineRewardChips'
 import {useQuestlineResponsePresentation} from '@/composables/useQuestlineResponsePresentation'
 import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
 import {
@@ -1749,7 +1795,14 @@ function maybeAppendQuestlineSummary() {
     '',
     '',
     questlineTitle(questlineRunner.currentQuestline),
-    {kind: 'rewards', runId, rewards: {...value}}
+    {
+      kind: 'rewards',
+      runId,
+      rewards: {
+        ...value,
+        breakdown: buildQuestlineRewardBreakdown(value)
+      }
+    }
   )
 }
 
@@ -2306,6 +2359,18 @@ onMounted(async () => {
   );
 }
 
+.storyline__intro-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.storyline__intro-close {
+  flex: 0 0 auto;
+  margin-top: -6px;
+  margin-right: -6px;
+  margin-left: auto;
+}
+
 .storyline__reveal-pending {
   opacity: 0;
 }
@@ -2416,6 +2481,23 @@ onMounted(async () => {
   gap: 10px;
 
   width: 100%;
+}
+
+/* Kompakte Ansicht-Auswahl (User/Dev) im Kopf, links vom Zahnrad. */
+.storyline__view-select {
+  flex: 0 0 auto;
+  width: clamp(84px, 10vw, 140px);
+}
+
+.storyline__view-select :deep(.q-field__native),
+.storyline__view-select :deep(.q-field__input) {
+  font-size: 12px;
+}
+
+@media (max-width: 599px) {
+  .storyline__view-select {
+    width: clamp(96px, 26vw, 120px);
+  }
 }
 
 /* Questline-Zusammenfassung: mittig, wie eine eigene Chat-Blase. */
@@ -2535,6 +2617,40 @@ onMounted(async () => {
 .storyline__reward-level {
   font-size: 10px;
   opacity: 0.6;
+}
+
+/* Dev-Modus: Rechnung/Basis unter den Chips. */
+.storyline__reward-dev {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  width: 100%;
+  margin-top: 4px;
+  padding-top: 6px;
+
+  border-top: 1px dashed color-mix(
+    in srgb,
+    currentColor 18%,
+    transparent
+  );
+
+  font-size: 10px;
+  line-height: 1.4;
+  text-align: left;
+  opacity: 0.72;
+}
+
+.storyline__reward-dev-title {
+  display: block;
+
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.storyline__reward-dev-line {
+  display: block;
 }
 
 .storyline__narrator-avatar,

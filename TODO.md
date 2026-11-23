@@ -54,7 +54,20 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - Storyline-Verlauf: Narrator-Name bis ~20 Zeichen sichtbar (dann Ellipsis); im Antwortfenster des Users Hinweis „Antwort wählen“ links, Profilname rechts am Profilbild.
 - Task-Questline flach: ein Block mit vier Direktaktionen (RLG, 10-Minuten-Fokus/Timer, Main Skilltrees, Kopf leeren/Notiz), keine Unterdialoge und kein eigener Schließen-Button; Content v20, Sprachtext-Seed v6.
 - Questline-Rewards: Snapshot beim Laufstart, Chips im Narrator-Footer/Kompaktleiste, zentrierte „Diese Questline“-Summary im Verlauf (XP/Mastery/Skill-XP/Level/Punkte/Quests/Minuten); Eintragstyp `rewards`.
+- Nutrition-XP v1: Food-Eintrag = 1 Rep, Rezept-Eintrag = 1 Minute, read-time in `useCharacterStats` (rückwirkend, ratenabhängig).
+- Questline-Editor: Chevron links am Einzug klappt Unterpunkte eines Dialogs zu/auf; Inhalte starten beim Öffnen komplett eingeklappt.
+- Workout-Questline: Antwort „Zum Skilltree“ → „Workout Skilltrees ansehen“ (v32, Sprachtext v12).
+- Tageszeit-Angebot → „Nachmittag Reminder (Demo)“ + Block „Nachmittag“ mit neuem Kurztext; Content v34, Sprachtext v14.
+- Freiflug-Bubble v1 (`presentation: 'bubble'`): verschiebbare Narrator-Bubble mit „Verstanden", Editor-Select, Tagesstart nutzt sie; Antwort „Tagesanfang loggen". Phase 2 offen (Safe-Area, Anker-Dialoge).
+- Dev-Modus: Reward-Chips zeigen zusätzlich die Rechnung (XP je Quelle count×factor, Mastery je Trainingsart/Kategorie) — im Narrator und in der Storyline-Bubble.
+- Storyline-Kopf: User/Dev-Select aus dem Zahnrad-Menü in den Header links vom Zahnrad (max. 10 vw), Menü behält Verlauf/Design/Narrator.
+- Fix: Questline-Reward-Nullpunkt wartet auf geladene Stats-Stores (verhinderte +8000-Mastery-Sprünge bei App-Start-Triggern).
+- Storyline-Hinweis: X-Button blendet die Box aus und setzt „Hinweis anzeigen" auf false (persistiert).
+- Tagesstart: erste Antwort „Storyline öffnen" (`/storyline`), Rest bleibt; Content v31, Sprachtext-Seed v11.
+- Nutrition-XP: Portionsstaffel Food (150/250 … Cap 6), Getränke 100 ml (Cap 20, Gruppe N), Rezepte 1 min; read-time.
+- Werte-Quests: Schwierigkeit beim Check Pflicht; Demo-Dailies Presets (Morning Routine 20, Jog 80).
 - Dailies-XP: `xpMode` (none/difficulty/duration), Buchung nur bei voller Erfüllung pro Tag in `hgc-quest-statistics` (`source:'daily'`, XP-Snapshot), Animation am Klickpunkt, XP-Sektion im Daily-Edit-Dialog; Wochenziel nur Anzeige.
+- RLG-Todos ohne Schwierigkeit: Check öffnet Menü mit 5 Stufen + XP-Chips, Auswahl setzt Stufe und hakt danach ab.
 - RLG-Quests: XP nach Schwierigkeit (1,25/2,5/5/10/20 Min × Profil-Rate = 5/10/20/40/80 XP, keine = normal), Difficulty-Snapshot in der Statistik, XP-Animation am Klickpunkt (auch erneut).
 - XP-Modell: Workouts zählen über Dauer (Minuten×1) und Reps, nicht mehr über Sessions (10 XP); Sessions bleiben nur als Statistik. SYSTEM-MAP/README-Formeln nachgezogen.
 - Questline-Rewards: Auslöser-Chips je Trainingsart/Kategorie, Reps/Sessions/Minuten, Food-/Rezept-Zähler; Profil-Hinweise Food=1 Rep, Rezept=1 Minute. Nutrition-XP-Buchung bleibt beim Reward-Umbau des Nutzers.

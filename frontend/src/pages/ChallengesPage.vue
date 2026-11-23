@@ -220,6 +220,8 @@
                     :key="challenge.id"
                     :challenge="challenge"
                     :avatars="avatarMap"
+                    :data-challenge-id="challenge.id"
+                    :class="{ 'challenge-card--highlight': highlightChallengeId === challenge.id }"
                     @respond="respond"
                     @add-entry="openEntry"
                     @remove-entry="removeEntry"
@@ -238,6 +240,7 @@
     <WrapperCard v-if="archivedViews.length || legacyViews.length">
       <q-expansion-item
         v-if="archivedViews.length"
+        v-model="archiveOpen"
         icon="archive"
         :label="archiveLabel"
         :caption="$t('ChallengesPage.archive.caption')"
@@ -248,6 +251,8 @@
             :key="challenge.id"
             :challenge="challenge"
             :avatars="avatarMap"
+            :data-challenge-id="challenge.id"
+            :class="{ 'challenge-card--highlight': highlightChallengeId === challenge.id }"
             @respond="respond"
             @add-entry="openEntry"
             @remove-entry="removeEntry"
@@ -350,8 +355,8 @@
 </template>
 
 <script setup>
-import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
-import {useRoute} from 'vue-router'
+import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
 import {Notify} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
@@ -386,6 +391,14 @@ const friendsStore = useFriendsStore()
 
 const friendsOpen = ref(false)
 const route = useRoute()
+const router = useRouter()
+
+// Archiv-Bereich (per Deep-Link gezielt aufklappen).
+const archiveOpen = ref(false)
+
+// Karte nach einem Chat-Sprung kurz hervorheben.
+const highlightChallengeId = ref('')
+let highlightTimer = null
 
 const createOpen = ref(false)
 const createFriend = ref(null)
@@ -495,6 +508,10 @@ onMounted(() => {
     friendsOpen.value = true
   }
 
+  if (route.query.challenge) {
+    void focusChallengeFromQuery()
+  }
+
   document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 
@@ -507,9 +524,24 @@ watch(
   }
 )
 
+// Chat-Blase kann auch bei bereits geöffneter Seite zuspringen.
+watch(
+  () => route.query.challenge,
+  value => {
+    if (value) {
+      void focusChallengeFromQuery()
+    }
+  }
+)
+
 onUnmounted(() => {
   cloudStore.stopRealtime()
   document.removeEventListener('visibilitychange', handleVisibilityChange)
+
+  if (highlightTimer) {
+    clearTimeout(highlightTimer)
+    highlightTimer = null
+  }
 })
 
 // endregion LIFECYCLE HOOKS
@@ -534,6 +566,84 @@ function handleVisibilityChange() {
  */
 function reload() {
   void cloudStore.loadStore()
+}
+
+/**
+ * Hebt eine Challenge-Karte hervor und scrollt sie in den Blick.
+ *
+ * @param {string} id Challenge-ID
+ * @returns {boolean} true, wenn die Karte im DOM gefunden wurde
+ */
+function highlightCard(id) {
+  const element = document.querySelector(
+    `[data-challenge-id="${String(id).replace(/"/g, '')}"]`
+  )
+
+  if (!element) {
+    return false
+  }
+
+  element.scrollIntoView({behavior: 'smooth', block: 'center'})
+
+  highlightChallengeId.value = id
+
+  if (highlightTimer) {
+    clearTimeout(highlightTimer)
+  }
+
+  highlightTimer = setTimeout(() => {
+    highlightChallengeId.value = ''
+    highlightTimer = null
+  }, 2600)
+
+  return true
+}
+
+/**
+ * Öffnet eine per Chat-Blase angesprungene Challenge (`?challenge=<id>`).
+ * Die Karte liegt entweder in den aktiven oder im (aufgeklappten) Archiv.
+ */
+async function focusChallengeFromQuery() {
+  const id = String(route.query.challenge ?? '').trim()
+
+  if (!id) {
+    return
+  }
+
+  await cloudStore.loadStore()
+
+  const view = cloudViews.value.find(challenge => challenge.id === id)
+
+  // Query aufräumen, damit derselbe Sprung erneut auslösen kann.
+  const query = {...route.query}
+
+  delete query.challenge
+
+  void router.replace({query})
+
+  if (!view) {
+    Notify.create({
+      type: 'info',
+      message: t('ChallengesPage.chatAttachment.missing')
+    })
+
+    return
+  }
+
+  if (archivedViews.value.some(challenge => challenge.id === id)) {
+    archiveOpen.value = true
+  }
+
+  await nextTick()
+
+  if (highlightCard(id)) {
+    return
+  }
+
+  // Aufklapp-Animation: nach dem Öffnen erneut versuchen.
+  setTimeout(() => {
+    highlightCard(id)
+  }, 400)
 }
 
 /**
@@ -834,5 +944,18 @@ async function deleteConfirmed() {
   .challenges-stack > * + * {
     margin-top: 16px;
   }
+}
+
+/*
+ * Chat-Sprung (`?challenge=<id>`): Karte kurz hervorheben, damit der
+ * Zielort nach dem Scrollen sofort erkennbar ist.
+ */
+.challenge-card--highlight {
+  outline: 2px solid var(--q-primary);
+  outline-offset: 3px;
+
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--q-primary) 18%, transparent);
+
+  transition: outline-color 0.6s ease, box-shadow 0.6s ease;
 }
 </style>

@@ -7,9 +7,9 @@
  * versendet. Der Block liegt im bereits E2EE-verschlüsselten Text, damit
  * die Gegenseite ihn ohne neue Datenbank-Spalte sieht.
  *
- * Bewusst nur Frontend/Demo:
- * - Skilltree und Workout sind feste Demo-Karten.
- * - Die echte Verknüpfung zu Skilltree-/Workout-Daten folgt später.
+ * - Skilltree und Workout sind feste Demo-Karten (echte Verknüpfung folgt).
+ * - Challenge-Anhänge tragen eine echte Server-ID (`challengeId`); die
+ *   Challenge selbst wird beim Senden der Nachricht angelegt.
  * -------------------------------------------------------------------------
  */
 
@@ -48,9 +48,23 @@ export const CHAT_ATTACHMENT_DEMOS = {
 
 const MAX_TITLE_LENGTH = 80
 const MAX_SUBTITLE_LENGTH = 120
+const CHALLENGE_ID_PATTERN = /^[0-9a-fA-F-]{16,64}$/
 
 export function chatAttachmentMeta(type) {
   return CHAT_ATTACHMENT_TYPES[type] ?? null
+}
+
+/**
+ * Nur echte Challenge-IDs (UUID) übernehmen – alles andere wird verworfen,
+ * damit manipulierte Nachrichten keinen beliebigen String ins Routing geben.
+ *
+ * @param {*} value Rohwert
+ * @returns {string} gültige ID oder ''
+ */
+function normalizeChallengeId(value) {
+  const id = String(value ?? '').trim()
+
+  return CHALLENGE_ID_PATTERN.test(id) ? id : ''
 }
 
 /**
@@ -80,7 +94,10 @@ export function normalizeChatAttachment(value) {
   return {
     type: value.type,
     title: title || meta.defaultTitle,
-    subtitle
+    subtitle,
+    ...(value.type === 'challenge'
+      ? {challengeId: normalizeChallengeId(value.challengeId)}
+      : {})
   }
 }
 

@@ -12,7 +12,7 @@
       clickable
       dense
       :style="quest.checked ? 'opacity: 50%' : ''"
-      @click="onClick(false, $event)"
+      @click="onClick($event)"
       @contextmenu="onContextMenu"
     >
       <div class="row full-width">
@@ -30,14 +30,14 @@
               type="number"
               v-model="quest.value"
               @click.stop
-              @change="onClick()"
+              @change="rlgPagesStore.saveStore()"
             />
           </div>
 
           <div v-else>
             <q-checkbox
-              v-model="quest.checked"
-              @click.stop="onClick(true, $event)"
+              :model-value="quest.checked"
+              @click.stop="onClick($event)"
             />
           </div>
         </div>
@@ -47,7 +47,7 @@
           v-if="quest.valueInputActive"
           :value="quest.value"
           :steps="[10, 100]"
-          @update:value="(value) => { quest.value = value; onClick() }"
+          @update:value="(value) => { quest.value = value; rlgPagesStore.saveStore() }"
         />
 
         <!-- Title, Description & Classification -->
@@ -153,6 +153,43 @@
       </div>
     </q-item>
 
+    <!-- Schwierigkeits-Abfrage beim Abhaken (Checkbox- und Werte-Quests) -->
+    <q-menu
+      v-model="difficultyMenuOpen"
+      anchor="bottom left"
+      self="top left"
+    >
+      <q-list dense style="min-width: 240px">
+        <q-item-label header>
+          Wie schwer war es?
+        </q-item-label>
+
+        <q-item
+          v-for="level in difficultyChoices"
+          :key="level.value"
+          clickable
+          @click="chooseDifficulty(level.value)"
+        >
+          <q-item-section side>
+            <q-checkbox
+              :model-value="false"
+              dense
+              tabindex="-1"
+              @click.stop="chooseDifficulty(level.value)"
+            />
+          </q-item-section>
+
+          <q-item-section>{{ level.label }}</q-item-section>
+
+          <q-item-section side>
+            <span class="quest-difficulty-xp">
+              +{{ level.xp }} XP
+            </span>
+          </q-item-section>
+        </q-item>
+      </q-list>
+    </q-menu>
+
     <!-- Sub-quests: own draggable list per quest, so quests can be nested
          or moved back to a higher level (same group). -->
     <VueDraggable
@@ -233,6 +270,21 @@ const isMobile = Platform.is.mobile
 // Menü offen halten, auch wenn die Maus die Zeile verlässt
 const menuOpen = ref(false)
 
+// Schwierigkeits-Abfrage beim Abhaken ohne gepflegte Stufe.
+const difficultyMenuOpen = ref(false)
+let pendingCheckEvent = null
+
+const difficultyChoices = computed(() => (
+  ['trivial', 'easy', 'normal', 'hard', 'veryHard'].map(value => ({
+    value,
+    label: t(`RLGPage.quests.classification.difficulty.${value}`),
+    xp: questRewardXp(
+      value,
+      Number(skillTreeSettings.trackingPointsPerMinute) || 0
+    )
+  }))
+))
+
 // Das Quest-Objekt gehört dem Page-Store. Haken, Werte und Drag werden
 // bewusst direkt am Objekt geändert (wie bisher im Modul).
 // Wichtig: computed statt fester Referenz — sonst zeigt die Zeile nach einem
@@ -252,19 +304,81 @@ if (!Array.isArray(quest.value.children)) {
  * Toggle the quest and track it in the statistics
  * @param isCheckbox if the checkbox was clicked, don't toggle (v-model does)
  */
-function onClick(isCheckbox = false, event = null) {
-  if (!quest.value.valueInputActive && !isCheckbox) {
-    quest.value.checked = !quest.value.checked
+/**
+ * Klick auf Zeile/Checkbox:
+ * - Werte-Quests: Wert zählt, Checkbox entfällt (wie bisher).
+ * - Checkbox-Quests: abhaken; ohne Schwierigkeit zuerst das Menü öffnen.
+ * @param {MouseEvent|null} event Klickpunkt für die XP-Animation
+ */
+function onClick(event = null) {
+  if (quest.value.valueInputActive) {
+    if (quest.value.checked) {
+      setQuestChecked(false)
+
+      return
+    }
+
+    if (!String(quest.value.difficulty || '').trim()) {
+      pendingCheckEvent = event
+      difficultyMenuOpen.value = true
+
+      return
+    }
+
+    setQuestChecked(true, event)
+
+    return
   }
 
   if (quest.value.checked) {
-    questStatisticsStore.trackQuest(quest.value)
-    spawnQuestReward(event)
+    setQuestChecked(false)
+
+    return
+  }
+
+  if (!String(quest.value.difficulty || '').trim()) {
+    pendingCheckEvent = event
+    difficultyMenuOpen.value = true
+
+    return
+  }
+
+  setQuestChecked(true, event)
+}
+
+/**
+ * Setzt den Haken und bucht die Statistik (inkl. XP-Animation).
+ */
+function setQuestChecked(value, event = null) {
+  quest.value.checked = value
+
+  if (value) {
+    trackChecked(event)
   } else {
-    questStatisticsStore.untrackQuest(quest.value.id)
+    untrackChecked()
   }
 
   rlgPagesStore.saveStore()
+}
+
+function trackChecked(event = null) {
+  questStatisticsStore.trackQuest(quest.value)
+  spawnQuestReward(event)
+}
+
+function untrackChecked() {
+  questStatisticsStore.untrackQuest(quest.value.id)
+}
+
+/**
+ * Menü-Auswahl: erst die Schwierigkeit setzen, dann abhaken — die XP-
+ * Animation nutzt dadurch bereits die neue Stufe.
+ */
+function chooseDifficulty(level) {
+  quest.value.difficulty = level
+  difficultyMenuOpen.value = false
+  setQuestChecked(true, pendingCheckEvent)
+  pendingCheckEvent = null
 }
 
 /**
@@ -477,6 +591,14 @@ body.body--dark .quest-difficulty--very-hard {
 .quest-priority-flag {
   margin-top: 2px;
   margin-right: 3px;
+}
+
+// XP-Chip in der Schwierigkeits-Abfrage beim Abhaken
+.quest-difficulty-xp {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0.75;
 }
 
 // Flag colours mirror the difficulty title colours:

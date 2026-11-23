@@ -130,12 +130,38 @@
     <q-card-section>
       <!-- Co-op: gemeinsames Ziel -->
       <template v-if="isCoop && challenge.rule === 'team_target'">
-        <div class="row items-end justify-between">
-          <div class="text-subtitle2">
-            {{ $t('ChallengesPage.challenge.teamProgress') }}
+        <div class="row items-end justify-between challenge-team-head">
+          <div class="row items-center q-gutter-sm">
+            <div class="text-subtitle2">
+              {{ $t('ChallengesPage.challenge.teamProgress') }}
+            </div>
+
+            <!-- Gruppen bis 8: Vergleich (gefüllt) / Fortschritt (Marker) -->
+            <div
+              v-if="showTeamViews"
+              class="challenge-view-toggle"
+              role="group"
+              :aria-label="$t('ChallengesPage.challenge.viewToggle')"
+            >
+              <q-btn
+                v-for="option in viewOptions"
+                :key="option.value"
+                class="toolbar-btn challenge-view-toggle__btn"
+                :class="{
+                  'challenge-view-toggle__btn--active': teamView === option.value
+                }"
+                flat
+                dense
+                no-caps
+                :icon="option.icon"
+                :label="option.label"
+                :aria-pressed="teamView === option.value"
+                @click="teamView = option.value"
+              />
+            </div>
           </div>
 
-          <div class="text-h5">
+          <div class="text-h5 challenge-team-head__score">
             {{ formatScore(teamScore) }}
             <span class="text-caption text-grey-7">
               / {{ targetText }}
@@ -143,7 +169,26 @@
           </div>
         </div>
 
+        <!-- Fortschritt-Ansicht: Main-Bar als farbige Eintrags-Segmente -->
+        <div
+          v-if="showsSegmentedBar"
+          class="challenge-segment-bar q-mt-sm"
+          role="img"
+          :aria-label="segmentBarLabel"
+        >
+          <div
+            v-for="entry in segmentEntries"
+            :key="`segment-${entry.id}`"
+            class="challenge-segment-bar__part"
+            :style="{
+              width: segmentWidth(entry.amount),
+              backgroundColor: userColor(entry.participantId)
+            }"
+          />
+        </div>
+
         <q-linear-progress
+          v-else
           :value="teamProgress / 100"
           color="primary"
           track-color="grey-3"
@@ -152,7 +197,53 @@
           class="q-mt-sm"
         />
 
+        <!-- Gruppen bis 8: eine dünne Bar je Person -->
+        <div v-if="showTeamViews" class="challenge-user-list q-mt-sm">
+          <div
+            v-for="entry in scores"
+            :key="`team-row-${entry.participant.id}`"
+            class="challenge-user-row"
+            :class="{
+              'challenge-participant--muted': isInactiveParticipant(entry.participant)
+            }"
+          >
+            <PlayerName
+              class="challenge-user-row__name"
+              :name="entry.participant.name"
+              :avatar="participantAvatar(entry.participant)"
+              :size="14"
+            />
+
+            <div
+              class="challenge-user-row__bar"
+              :class="{
+                'challenge-user-row__bar--marker': isProgressView
+              }"
+              :style="{
+                '--challenge-user-color': userColor(entry.participant.id)
+              }"
+            >
+              <div
+                v-if="!isProgressView"
+                class="challenge-user-row__fill"
+                :style="{width: `${targetProgress(entry.score)}%`}"
+              />
+
+              <div
+                v-else
+                class="challenge-user-row__marker"
+                :style="{left: markerPosition(entry.score)}"
+              />
+            </div>
+
+            <span class="challenge-user-row__amount">
+              {{ formatScore(entry.score) }}
+            </span>
+          </div>
+        </div>
+
         <div
+          v-else
           class="text-caption text-grey-7 q-mt-xs"
           :class="isMulti ? 'column q-gutter-y-xs' : 'row justify-between'"
         >
@@ -160,6 +251,9 @@
             v-for="entry in scores"
             :key="`team-score-${entry.participant.id}`"
             class="row items-center no-wrap"
+            :class="{
+              'challenge-participant--muted': isInactiveParticipant(entry.participant)
+            }"
           >
             <PlayerName
               :name="entry.participant.name"
@@ -180,6 +274,9 @@
           v-for="entry in scores"
           :key="entry.participant.id"
           class="q-mb-md"
+          :class="{
+            'challenge-participant--muted': isInactiveParticipant(entry.participant)
+          }"
         >
           <div class="row items-center justify-between">
             <div class="text-subtitle2">
@@ -222,6 +319,9 @@
             <div
               v-for="entry in scores"
               :key="entry.participant.id"
+              :class="{
+                'challenge-participant--muted': isInactiveParticipant(entry.participant)
+              }"
             >
               <div class="row items-center justify-between">
                 <div class="row items-center q-gutter-xs">
@@ -263,7 +363,12 @@
 
         <template v-else>
           <div class="row items-end q-col-gutter-sm">
-            <div class="col-5 text-right">
+            <div
+              class="col-5 text-right"
+              :class="{
+                'challenge-participant--muted': isInactiveParticipant(participantOne)
+              }"
+            >
               <div class="text-subtitle2 text-weight-medium">
                 <PlayerName
                   :name="participantOne.name"
@@ -281,7 +386,12 @@
               {{ $t('ChallengesPage.challenge.vs') }}
             </div>
 
-            <div class="col-5 text-left">
+            <div
+              class="col-5 text-left"
+              :class="{
+                'challenge-participant--muted': isInactiveParticipant(participantTwo)
+              }"
+            >
               <div class="text-subtitle2 text-weight-medium">
                 <PlayerName
                   :name="participantTwo.name"
@@ -300,6 +410,9 @@
             <div
               v-for="entry in scores"
               :key="entry.participant.id"
+              :class="{
+                'challenge-participant--muted': isInactiveParticipant(entry.participant)
+              }"
             >
               <div class="row justify-between text-caption text-grey-7">
                 <span>{{ entry.participant.name }}</span>
@@ -467,7 +580,7 @@
 </template>
 
 <script setup>
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 
 import {
@@ -481,11 +594,14 @@ import {
   CHALLENGE_STATUS_DECLINED,
   CHALLENGE_STATUS_FINISHED,
   CHALLENGE_STATUS_PENDING,
+  CHALLENGE_TYPE_QUANTITY,
+  CHALLENGE_USER_COLORS,
   formatChallengeDate,
   formatChallengeDay,
   formatChallengeDuration,
   formatChallengeScore,
   formatChallengeTarget,
+  getChallengeColorMap,
   getChallengeLeader,
   getChallengePercentages,
   getChallengeScores,
@@ -528,6 +644,10 @@ defineEmits([
 // region VARIABLES
 
 const {t} = useI18n()
+
+// Gruppen-Ansicht: Vergleich (gefüllte Bars) oder Fortschritt (Marker).
+// Bewusst nur lokal, nicht persistiert — die Karte startet im Vergleich.
+const teamView = ref('comparison')
 
 const participantOne = computed(() => props.challenge.participants[0])
 const participantTwo = computed(() => props.challenge.participants[1])
@@ -579,6 +699,51 @@ const teamProgress = computed(() => {
     : 0
 })
 
+/*
+ * Gruppen-Ansichten (nur Co-op + Mengen-Ziel + Gemeinsames Ziel + mehr als
+ * zwei Personen). Der 1:1-Fall und Versus behalten ihre bisherige Darstellung.
+ */
+const showTeamViews = computed(() => {
+  return isCoop.value &&
+    props.challenge.type === CHALLENGE_TYPE_QUANTITY &&
+    props.challenge.rule === CHALLENGE_RULE_TEAM_TARGET &&
+    isMulti.value
+})
+
+const isProgressView = computed(() => teamView.value === 'progress')
+
+const showsSegmentedBar = computed(() => {
+  return showTeamViews.value && isProgressView.value && hasTarget.value
+})
+
+const colorMap = computed(() => {
+  return getChallengeColorMap(props.challenge.participants)
+})
+
+const viewOptions = computed(() => [
+  {
+    value: 'comparison',
+    icon: 'mdi-chart-bar',
+    label: t('ChallengesPage.challenge.viewComparison')
+  },
+  {
+    value: 'progress',
+    icon: 'mdi-chart-timeline-variant',
+    label: t('ChallengesPage.challenge.viewProgress')
+  }
+])
+
+const segmentEntries = computed(() => {
+  return [...props.challenge.entries]
+    .filter(entry => Number(entry.amount) > 0)
+    .sort((a, b) => a.createdAt - b.createdAt)
+})
+
+const segmentBarLabel = computed(() => {
+  return `${t('ChallengesPage.challenge.teamProgress')}: ` +
+    `${formatScore(teamScore.value)} / ${targetText.value}`
+})
+
 const myParticipant = computed(() => {
   return props.challenge.participants.find(participant => {
     return participant.id === props.challenge.currentUserId
@@ -594,7 +759,7 @@ const todayChecked = computed(() => {
 
 const canRespond = computed(() => {
   return !isReadonly.value &&
-    isPending.value &&
+    (isPending.value || isActive.value) &&
     props.challenge.myRole === 'opponent' &&
     !myParticipant.value?.acceptedAt
 })
@@ -604,7 +769,7 @@ const canAddEntry = computed(() => {
     isActive.value &&
     !isCheckin.value &&
     !isExpired.value &&
-    Boolean(myParticipant.value)
+    Boolean(myParticipant.value?.acceptedAt)
 })
 
 const canFinish = computed(() => {
@@ -912,6 +1077,20 @@ function participantById(participantId) {
 }
 
 /**
+ * Teilnehmer ohne Zusage (offene Einladung oder abgelehnt) erscheinen in
+ * den Fortschritts-Listen ausgegraut, ohne eigenes Label. Lokale
+ * Altbestände kennen kein `acceptedAt` und bleiben normal dargestellt.
+ *
+ * @param {Object|null} participant Teilnehmer
+ * @returns {boolean} true = ausgegraut
+ */
+function isInactiveParticipant(participant) {
+  return Boolean(participant) &&
+    participant.acceptedAt !== undefined &&
+    !participant.acceptedAt
+}
+
+/**
  * Ist dieser Teilnehmer aktuell vorne (für die Krone in Multi-Versus)?
  *
  * @param {Object} entry Score-Eintrag
@@ -948,6 +1127,47 @@ function canDeleteEntry(entry) {
     entry.participantId === props.challenge.currentUserId
 }
 
+/**
+ * Farbe einer Person in den Gruppen-Ansichten (siehe colorMap).
+ *
+ * @param {string} participantId User-ID
+ * @returns {string} Hex-Farbe
+ */
+function userColor(participantId) {
+  return colorMap.value[participantId] ?? CHALLENGE_USER_COLORS[0]
+}
+
+/**
+ * Breite eines Eintrags-Segments in Prozent des Ziels. Summen über dem Ziel
+ * werden nicht gekappt: Die Leiste selbst schneidet den Überlauf ab.
+ *
+ * @param {number} amount Eintragswert
+ * @returns {string} CSS-Breite
+ */
+function segmentWidth(amount) {
+  const target = Number(props.challenge.targetValue)
+  const numeric = Number(amount)
+
+  if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(numeric)) {
+    return '0%'
+  }
+
+  return `${(Math.max(0, numeric) / target * 100).toFixed(3)}%`
+}
+
+/**
+ * X-Position des Fortschritt-Markers. Der Clamp hält den Strich auch bei
+ * 0 % und 100 % vollständig sichtbar.
+ *
+ * @param {number|null} score Score
+ * @returns {string} CSS-left-Wert
+ */
+function markerPosition(score) {
+  const percent = Math.min(100, Math.max(0, targetProgress(score)))
+
+  return `clamp(1.5px, ${percent}%, calc(100% - 1.5px))`
+}
+
 // endregion FUNCTIONS
 </script>
 
@@ -961,6 +1181,12 @@ function canDeleteEntry(entry) {
 .challenge-title-row {
   column-gap: 8px;
   row-gap: 4px;
+}
+
+/* Offene Einladung oder abgelehnt: sichtbar, aber ausgegraut. */
+.challenge-participant--muted {
+  opacity: 0.4;
+  filter: grayscale(1);
 }
 
 .challenge-title {
@@ -997,4 +1223,127 @@ function canDeleteEntry(entry) {
 .challenge-progress__part--two {
   background-color: var(--q-negative);
 }
+
+/* Gruppen-Ansichten: Toggle, Segment-Leiste und Bars je Person */
+.challenge-team-head {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.challenge-team-head__score {
+  margin-left: auto;
+}
+
+.challenge-view-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background-color: rgba(128, 128, 128, 0.16);
+}
+
+.challenge-view-toggle__btn {
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.challenge-view-toggle__btn :deep(.q-icon) {
+  font-size: 15px;
+}
+
+.challenge-view-toggle__btn :deep(.q-btn__content) {
+  gap: 4px;
+}
+
+.challenge-view-toggle__btn--active {
+  background-color: color-mix(in srgb, var(--q-primary) 18%, transparent);
+  color: var(--q-primary);
+  opacity: 1;
+}
+
+.challenge-segment-bar {
+  display: flex;
+  width: 100%;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: rgba(128, 128, 128, 0.18);
+}
+
+.challenge-segment-bar__part {
+  flex: 0 0 auto;
+  height: 100%;
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.22);
+  transition: width 0.3s ease;
+}
+
+.challenge-segment-bar__part:last-child {
+  box-shadow: none;
+}
+
+.challenge-user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.challenge-user-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.challenge-user-row__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+}
+
+.challenge-user-row__bar {
+  position: relative;
+  flex: 0 1 50%;
+  min-width: 96px;
+  max-width: 360px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: rgba(128, 128, 128, 0.18);
+}
+
+.challenge-user-row__bar--marker {
+  overflow: visible;
+}
+
+.challenge-user-row__fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--challenge-user-color);
+  transition: width 0.3s ease;
+}
+
+.challenge-user-row__marker {
+  position: absolute;
+  top: -3px;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background-color: var(--challenge-user-color);
+  box-shadow: 0 0 4px var(--challenge-user-color);
+  transform: translateX(-50%);
+  transition: left 0.3s ease;
+}
+
+.challenge-user-row__amount {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(128, 128, 128, 0.95);
+}
+
 </style>

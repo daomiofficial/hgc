@@ -19,18 +19,7 @@
 
       <q-space/>
 
-      <!-- Eintrag nachtragen (Datum/Uhrzeit) -->
-      <q-btn
-        class="toolbar-btn q-mr-xs"
-        flat round
-        :dense="rlgSettingsStore.settings.modulesDense"
-        icon="mdi-plus"
-        @click="openNewEntry()"
-      >
-        <q-tooltip :delay="300">{{ $t('RLG.sleep.addEntry') }}</q-tooltip>
-      </q-btn>
-
-      <!-- Range of the statistics (7/14/30 days) -->
+      <!-- Range of the statistics (3/7/14/30 days) -->
       <q-select
         v-model="rangeDays"
         class="sleep-range"
@@ -69,6 +58,21 @@
         </div>
 
         <div class="sleep-actions row q-gutter-xs">
+          <!-- Eintrag nachtragen: links neben den beiden Aktions-Buttons,
+               soft hervorgehoben, damit er nicht wie eine Hauptaktion wirkt. -->
+          <q-btn
+            class="sleep-add-btn"
+            round
+            unelevated
+            color="primary"
+            :dense="rlgSettingsStore.settings.modulesDense"
+            icon="mdi-plus"
+            :aria-label="$t('RLG.sleep.addEntry')"
+            @click="openNewEntry()"
+          >
+            <q-tooltip :delay="300">{{ $t('RLG.sleep.addEntry') }}</q-tooltip>
+          </q-btn>
+
           <!-- Aufwachen steht links; hervorgehoben ist immer der nächste
                sinnvolle Schritt und der aktuell „aktive" Button ist
                gesperrt (man kann nicht aufwachen, wenn man wach ist). -->
@@ -383,26 +387,51 @@
 
       <!-- Per-day statistics (newest first) -->
       <div v-if="dayRows.length" class="sleep-days q-mt-sm">
+        <!-- Links: Datum + Zeiten -->
         <div
-          v-for="row in dayRows"
-          :key="row.dateKey"
-          class="sleep-day row items-center no-wrap"
+          v-for="(row, index) in dayRows"
+          :key="`label-${row.dateKey}`"
+          class="sleep-day__label"
+          :style="{gridRow: `${index + 1}`}"
         >
-          <div class="sleep-day__label">
-            <div class="sleep-day__date">{{ formatDayLabel(row.date) }}</div>
-            <div class="sleep-day__times">
-              {{ formatTime(row.start) }} → {{ formatTime(row.end) }}
+          <div class="sleep-day__date">{{ formatDayLabel(row.date) }}</div>
+          <div class="sleep-day__times">
+            {{ formatTime(row.start) }} → {{ formatTime(row.end) }}
+          </div>
+        </div>
+
+        <!-- Mitte: NUR die Balken in einem gemeinsamen Glow-Wrapper -->
+        <GlowWrapper
+          variant="none"
+          hover="glow"
+          touch="glow"
+          touch-mode="sticky"
+          border-radius="8px"
+          class="sleep-days__bars"
+          :style="{gridRow: `1 / span ${dayRows.length}`}"
+        >
+          <div class="sleep-days__bars-list">
+            <div
+              v-for="row in dayRows"
+              :key="`bar-${row.dateKey}`"
+              class="sleep-day__bar-slot"
+            >
+              <div class="sleep-day__bar">
+                <div class="sleep-day__fill" :style="{width: barWidth(row)}"/>
+              </div>
             </div>
           </div>
+        </GlowWrapper>
 
-          <div class="sleep-day__bar">
-            <div class="sleep-day__fill" :style="{width: barWidth(row)}"/>
-          </div>
-
-          <div class="sleep-day__duration">
-            {{ formatDuration(row.duration / 1000) }}
-            <span v-if="row.count > 1" class="sleep-day__count">· {{ row.count }}×</span>
-          </div>
+        <!-- Rechts: Dauer -->
+        <div
+          v-for="(row, index) in dayRows"
+          :key="`duration-${row.dateKey}`"
+          class="sleep-day__duration"
+          :style="{gridRow: `${index + 1}`}"
+        >
+          {{ formatDuration(row.duration / 1000) }}
+          <span v-if="row.count > 1" class="sleep-day__count">· {{ row.count }}×</span>
         </div>
       </div>
 
@@ -606,6 +635,8 @@ import {useI18n} from 'vue-i18n'
 import {useRLGSettingsStore} from '@/stores/RLG/settings-store'
 import {useRLGPagesStore} from '@/stores/RLG/page-store'
 import {useStoreSleep} from '@/stores/RLG/storeSleep'
+
+import GlowWrapper from '@/components/general/GlowWrapper.vue'
 
 import {contentMaxWidth} from '@/utils/layoutUtils'
 import {getLocalDateKey} from '@/utils/dateUtils'
@@ -1710,6 +1741,30 @@ function barWidth(row) {
   margin-left: auto;
 }
 
+// Eintrag nachtragen: soft hervorgehoben (Tint + feiner Primär-Rand),
+// bewusst kein `toolbar-btn`, damit der Rahmen sichtbar bleibt.
+.sleep-add-btn {
+  background: color-mix(in srgb, var(--q-primary) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--q-primary) 32%, transparent);
+  color: var(--q-primary) !important;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sleep-add-btn:hover,
+.sleep-add-btn:focus-visible {
+  background: color-mix(in srgb, var(--q-primary) 26%, transparent);
+  border-color: color-mix(in srgb, var(--q-primary) 48%, transparent);
+}
+
+body.body--light .sleep-add-btn {
+  background: color-mix(in srgb, var(--q-primary) 10%, transparent);
+}
+
+body.body--light .sleep-add-btn:hover,
+body.body--light .sleep-add-btn:focus-visible {
+  background: color-mix(in srgb, var(--q-primary) 18%, transparent);
+}
+
 .sleep-range {
   min-width: 72px;
   max-width: 96px;
@@ -2000,18 +2055,19 @@ body.body--light .sleep-timeline__tooltip {
 // region DAY LIST
 
 .sleep-days {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.sleep-day {
-  gap: 10px;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 86px;
+  grid-auto-rows: 32px;
+  gap: 4px 10px;
+  align-items: stretch;
 }
 
 .sleep-day__label {
-  flex: none;
-  width: 96px;
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
 }
 
 .sleep-day__date {
@@ -2026,8 +2082,31 @@ body.body--light .sleep-timeline__tooltip {
   white-space: nowrap;
 }
 
+// Der Wrapper umfasst NUR die Balken-Spalte (nicht Datum/Dauer) und
+// bekommt seine Höhe aus dem Grid-Span.
+.sleep-days__bars {
+  grid-column: 2;
+  align-self: stretch;
+}
+
+.sleep-days .sleep-days__bars {
+  padding: 0;
+}
+
+.sleep-days__bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sleep-day__bar-slot {
+  height: 32px;
+  display: flex;
+  align-items: center;
+}
+
 .sleep-day__bar {
-  flex: 1 1 auto;
+  width: 100%;
   height: 8px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--q-primary) 12%, transparent);
@@ -2041,9 +2120,10 @@ body.body--light .sleep-timeline__tooltip {
 }
 
 .sleep-day__duration {
-  flex: none;
-  width: 86px;
-  text-align: right;
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
