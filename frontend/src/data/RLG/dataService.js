@@ -47,6 +47,9 @@ const dummyDailyQuests = [
     weeklyTarget: 7,
     valueInputActive: false,
     valueType: '',
+    xpMode: 'none',
+    xpDifficulty: '',
+    xpMinutes: 0,
     completedDates: [
       wednesday,
       thursday,
@@ -63,6 +66,9 @@ const dummyDailyQuests = [
     weeklyTarget: 20,
     valueInputActive: true,
     valueType: 'KM',
+    xpMode: 'none',
+    xpDifficulty: '',
+    xpMinutes: 0,
     completedDates: [
       wednesday,
       thursday,
@@ -99,6 +105,10 @@ const newDaily = {
   weeklyTarget: 7,
   valueInputActive: false,
   valueType: '',
+  // XP: 'none' | 'difficulty' (Checkbox) | 'duration' (Minuten pro Ziel)
+  xpMode: 'none',
+  xpDifficulty: '',
+  xpMinutes: 0,
   completedDates: [],
   values: {}
 }

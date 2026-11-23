@@ -18,6 +18,7 @@ import {ref} from 'vue'
 
 import {normalizeAppLocale} from '@/i18n/locale'
 import {
+  LANGUAGE_TEXT_REWRITES,
   LANGUAGE_TEXT_SEEDS,
   LANGUAGE_TEXT_SEED_VERSION
 } from '@/data/i18n/seedLanguageTexts'
@@ -92,6 +93,23 @@ export const useStoreLanguageTexts = defineStore(
           if (entry && !existing.has(entry.id)) {
             normalized.push(entry)
             existing.add(entry.id)
+          }
+        }
+
+        // Benannte Seed-Texte, die sich nachträglich geändert haben, nur
+        // dann aktualisieren, wenn der Nutzer sie nicht angepasst hat.
+        for (const rewrite of LANGUAGE_TEXT_REWRITES) {
+          const id = languageTextId(
+            rewrite.context,
+            rewrite.entityId,
+            rewrite.field,
+            rewrite.locale
+          )
+          const entry = normalized.find(item => item.id === id)
+
+          if (entry && entry.value === rewrite.from) {
+            entry.value = rewrite.to
+            entry.updatedAt = Date.now()
           }
         }
 

@@ -1,6 +1,9 @@
 #!/bin/sh
 #
-# Pre-commit-Hook: erzwingt einen CHANGELOG-Eintrag bei Code-/Feature-Commits.
+# Pre-commit-Hook:
+#   1. erzwingt einen CHANGELOG-Eintrag bei Code-/Feature-Commits
+#   2. prüft Import-Schreibweisen gegen den Git-Baum (Linux/Cloudflare)
 # Aktivieren mit: git config core.hooksPath .githooks
 #
 node scripts/check-changelog.mjs || exit 1
+node scripts/check-import-case.mjs || exit 1

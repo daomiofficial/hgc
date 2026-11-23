@@ -1264,6 +1264,370 @@ function upgradeQuestlineSeedsV18(questlines) {
   return fixSeedStayResponses(questlines) || changed
 }
 
+/**
+ * Content-Version 19: Einheitliche Namen für die beiden Ritual-Seeds.
+ * Nur unveränderte Seed-Titel werden umbenannt.
+ */
+function upgradeSeedQuestlineTitlesV19(questlines) {
+  const renames = new Map([
+    [WAKE_QUESTLINE_SEED_ID, {from: 'Tagesanfang', to: 'Erwachen'}],
+    [SLEEP_QUESTLINE_SEED_ID, {from: 'Sleep', to: 'Schlafen'}]
+  ])
+  let changed = false
+
+  for (const questline of questlines) {
+    const rename = renames.get(questline.id)
+
+    if (rename && questline.title === rename.from) {
+      questline.title = rename.to
+      questline.updatedAt = Date.now()
+      changed = true
+    }
+  }
+
+  return changed
+}
+
+const TASK_SEED_BLOCK_IDS = new Set([
+  'questline-seed-task-block',
+  'questline-seed-task-plan',
+  'questline-seed-task-focus',
+  'questline-seed-task-clear'
+])
+
+// Alle Antworten, die der Task-Seed je mitgebracht hat (v4–v19).
+const TASK_SEED_RESPONSE_IDS = new Set([
+  'questline-seed-task-response-later',
+  'questline-seed-task-response-rlg',
+  'questline-seed-task-response-challenges',
+  'questline-seed-task-response-breakdown',
+  'questline-seed-task-response-overwhelm',
+  'questline-seed-task-response-plan',
+  'questline-seed-task-response-tasks',
+  'questline-seed-task-response-mark-one',
+  'questline-seed-task-response-workout',
+  'questline-seed-task-response-pause',
+  'questline-seed-task-response-ten-minutes',
+  'questline-seed-task-response-workout-break',
+  'questline-seed-task-response-food',
+  'questline-seed-task-response-done',
+  'questline-seed-task-response-breathe',
+  'questline-seed-task-response-write',
+  'questline-seed-task-response-clear-done'
+])
+
+/**
+ * Content-Version 20: Task wird ein einzelner Block mit vier direkten
+ * Aktionen (RLG, Fokus-Timer, Skilltrees, Notiz) statt eines Gesprächs mit
+ * Unterdialogen. Ersetzt wird nur, solange ausschließlich Seed-eigene Blöcke
+ * und Antworten vorhanden sind – eigene Blöcke/Antworten schützen den
+ * Bestand, Text-Anpassungen werden mitgezogen.
+ */
+function upgradeTaskSeedFlatV20(questlines) {
+  const questline = questlines.find(
+    item => item.id === TASK_QUESTLINE_SEED_ID
+  )
+  const seed = QUESTLINE_SEEDS.find(
+    item => item.id === TASK_QUESTLINE_SEED_ID
+  )
+
+  if (!questline || !seed) {
+    return false
+  }
+
+  const blocks = questline.blocks ?? []
+  const isSeedOnly = blocks.length > 0 && blocks.every(block => (
+    TASK_SEED_BLOCK_IDS.has(block.id) &&
+    (block.responses ?? []).every(
+      response => TASK_SEED_RESPONSE_IDS.has(response.id)
+    )
+  ))
+
+  if (!isSeedOnly) {
+    return false
+  }
+
+  questline.blocks = normalizeSeedBlocks(seed)
+  questline.updatedAt = Date.now()
+
+  return true
+}
+
+const FOOD_SEED_BLOCK_IDS = new Set([
+  'questline-seed-food-block',
+  'questline-seed-food-plan',
+  'questline-seed-food-tracker-info',
+  'questline-seed-food-stats-info'
+])
+
+// Alle Antworten, die der Food-Seed je mitgebracht hat.
+const FOOD_SEED_RESPONSE_IDS = new Set([
+  'questline-seed-food-response-later',
+  'questline-seed-food-response-recipes',
+  'questline-seed-food-response-tracker',
+  'questline-seed-food-response-stats',
+  'questline-seed-food-response-plan',
+  'questline-seed-food-response-plan-tracker',
+  'questline-seed-food-response-plan-stats',
+  'questline-seed-food-response-done',
+  'questline-seed-food-response-tracker-open',
+  'questline-seed-food-response-tracker-stay',
+  'questline-seed-food-response-stats-open',
+  'questline-seed-food-response-stats-stay'
+])
+
+/**
+ * Content-Version 21/28: Food antwortet direkt – Rezepte (Skilltree),
+ * Ernährung loggen (Tracker) und Statistik auf dem Ernährung-Tab. Seit v28
+ * gibt es nur noch einen Block ohne Unterdialoge. Ersetzt nur Seed-eigene
+ * Blöcke/Antworten; eigene Inhalte schützen den Bestand.
+ */
+function upgradeFoodSeedV21(questlines) {
+  const questline = questlines.find(
+    item => item.id === FOOD_QUESTLINE_SEED_ID
+  )
+  const seed = QUESTLINE_SEEDS.find(
+    item => item.id === FOOD_QUESTLINE_SEED_ID
+  )
+
+  if (!questline || !seed) {
+    return false
+  }
+
+  const blocks = questline.blocks ?? []
+  const isSeedOnly = blocks.length > 0 && blocks.every(block => (
+    FOOD_SEED_BLOCK_IDS.has(block.id) &&
+    (block.responses ?? []).every(
+      response => FOOD_SEED_RESPONSE_IDS.has(response.id)
+    )
+  ))
+
+  if (!isSeedOnly) {
+    return false
+  }
+
+  questline.blocks = normalizeSeedBlocks(seed)
+  questline.updatedAt = Date.now()
+
+  return true
+}
+
+/**
+ * Content-Version 22: Wake bietet zusätzlich Musik an. Die Antwort wird nur
+ * ergänzt, wenn sie fehlt und der Einstiegsblock noch Platz hat – eigene
+ * Antworten und bearbeitete Texte bleiben unangetastet.
+ */
+function upgradeWakeMusicResponseV22(questlines) {
+  const questline = questlines.find(
+    item => item.id === WAKE_QUESTLINE_SEED_ID
+  )
+  const seed = QUESTLINE_SEEDS.find(
+    item => item.id === WAKE_QUESTLINE_SEED_ID
+  )
+  const seedResponse = seed?.blocks
+    ?.flatMap(block => block.responses ?? [])
+    .find(response => response.id === 'questline-seed-wake-response-music')
+  const block = questline?.blocks.find(
+    item => item.id === 'questline-seed-wake-intro'
+  )
+
+  if (!seedResponse || !block) {
+    return false
+  }
+
+  const responses = block.responses ?? []
+
+  if (
+    responses.some(response => response.id === seedResponse.id) ||
+    responses.length >= MAX_SEED_RESPONSES_PER_BLOCK
+  ) {
+    return false
+  }
+
+  const [normalized] = normalizeBlock({
+    id: block.id,
+    type: 'text',
+    responses: [seedResponse]
+  }).responses
+
+  block.responses = [...responses, normalized]
+  questline.updatedAt = Date.now()
+
+  return true
+}
+
+const SKILLS_SEED_BLOCK_IDS = new Set(['questline-seed-skills-block'])
+
+const SKILLS_SEED_RESPONSE_IDS = new Set([
+  'questline-seed-skills-response-focus',
+  'questline-seed-skills-response-strength',
+  'questline-seed-skills-response-calisthenics',
+  'questline-seed-skills-response-breathwork',
+  'questline-seed-skills-response-overview',
+  'questline-seed-skills-response-manage'
+])
+
+/**
+ * Content-Version 23: Der Skills-Einstieg bietet zuerst die Fokus-Ansicht
+ * mit den drei Haupt-Trees (`/skill-tree/focus`). Ersetzt nur Seed-eigene
+ * Blöcke/Antworten; eigene Inhalte schützen den Bestand.
+ */
+function upgradeSkillsSeedV23(questlines) {
+  const questline = questlines.find(
+    item => item.id === SKILLS_QUESTLINE_SEED_ID
+  )
+  const seed = QUESTLINE_SEEDS.find(
+    item => item.id === SKILLS_QUESTLINE_SEED_ID
+  )
+
+  if (!questline || !seed) {
+    return false
+  }
+
+  const blocks = questline.blocks ?? []
+  const isSeedOnly = blocks.length > 0 && blocks.every(block => (
+    SKILLS_SEED_BLOCK_IDS.has(block.id) &&
+    (block.responses ?? []).every(
+      response => SKILLS_SEED_RESPONSE_IDS.has(response.id)
+    )
+  ))
+
+  if (!isSeedOnly) {
+    return false
+  }
+
+  questline.blocks = normalizeSeedBlocks(seed)
+  questline.updatedAt = Date.now()
+
+  return true
+}
+
+const HELP_SEED_BLOCK_IDS = new Set([
+  'questline-seed-help-block',
+  'questline-seed-help-settings',
+  'questline-seed-help-tests'
+])
+
+const HELP_SEED_RESPONSE_IDS = new Set([
+  // v9 entfernte diese Antworten; sie zählen weiter als Seed-Bestand.
+  'questline-seed-help-response-questlines',
+  'questline-seed-help-response-system-map',
+  'questline-seed-help-response-tools-test',
+  'questline-seed-help-response-close',
+  // Content 24
+  'questline-seed-help-response-settings',
+  'questline-seed-help-response-layout',
+  'questline-seed-help-response-offline',
+  'questline-seed-help-response-more',
+  'questline-seed-help-response-tracking',
+  'questline-seed-help-response-algorithms',
+  'questline-seed-help-response-more-2',
+  'questline-seed-help-response-design-test',
+  'questline-seed-help-response-credits'
+])
+
+/**
+ * Content-Version 24/25: Hilfe bekommt drei Blöcke mit Zugängen zu
+ * Einstellungen (Header-Menüs, Offline-Dialog, Profil-Tracking), System-Map,
+ * Algorithmen, Design-Test und Credits. Seit v25 navigieren die Blöcke nur
+ * noch über den Weiter-Pfeil (kein eigener „Weitere Einstellungen“-Button);
+ * v26 ergänzt den Tools-Test im letzten Block (Label „Animationen testen“).
+ * Ersetzt nur Seed-Inhalte.
+ */
+function upgradeHelpSeedContent(questlines) {
+  const questline = questlines.find(
+    item => item.id === HELP_QUESTLINE_SEED_ID
+  )
+  const seed = QUESTLINE_SEEDS.find(
+    item => item.id === HELP_QUESTLINE_SEED_ID
+  )
+
+  if (!questline || !seed) {
+    return false
+  }
+
+  const blocks = questline.blocks ?? []
+  const isSeedOnly = blocks.length > 0 && blocks.every(block => (
+    HELP_SEED_BLOCK_IDS.has(block.id) &&
+    (block.responses ?? []).every(
+      response => HELP_SEED_RESPONSE_IDS.has(response.id)
+    )
+  ))
+
+  if (!isSeedOnly) {
+    return false
+  }
+
+  questline.blocks = normalizeSeedBlocks(seed)
+  questline.updatedAt = Date.now()
+
+  return true
+}
+
+const TASK_SEED_V29_BLOCK_IDS = new Set([
+  'questline-seed-task-block',
+  'questline-seed-task-plan',
+  'questline-seed-task-focus',
+  'questline-seed-task-clear'
+])
+
+/**
+ * Content-Version 29: Das Task-Rework wird erneut angewendet. Anders als v20
+ * zählen hier nur die Blöcke: Wer nur Antworten ergänzt/umbenannt hat (z. B.
+ * „Questline beenden“), bekommt den flachen Seed trotzdem. Eigene *Blöcke*
+ * schützen den Bestand weiterhin.
+ */
+function upgradeTaskSeedFlatV29(questlines) {
+  const questline = questlines.find(
+    item => item.id === TASK_QUESTLINE_SEED_ID
+  )
+  const seed = QUESTLINE_SEEDS.find(
+    item => item.id === TASK_QUESTLINE_SEED_ID
+  )
+
+  if (!questline || !seed) {
+    return false
+  }
+
+  const blocks = questline.blocks ?? []
+
+  if (
+    blocks.length === 0 ||
+    !blocks.every(block => TASK_SEED_V29_BLOCK_IDS.has(block.id))
+  ) {
+    return false
+  }
+
+  questline.blocks = normalizeSeedBlocks(seed)
+  questline.updatedAt = Date.now()
+
+  return true
+}
+
+/**
+ * Content-Version 30: Task wird ohne Schutz neu gesetzt. Altbestände trugen
+ * noch Platzhalter-Antworten („Nächster Schritt“/„Öffne Seite X“) mit
+ * fremden Block-IDs, die jede Migration übersprungen hat. Der Seed ist hier
+ * ausdrücklich maßgeblich; Titel/Trigger der Questline bleiben erhalten.
+ */
+function forceResetTaskSeedV30(questlines) {
+  const questline = questlines.find(
+    item => item.id === TASK_QUESTLINE_SEED_ID
+  )
+  const seed = QUESTLINE_SEEDS.find(
+    item => item.id === TASK_QUESTLINE_SEED_ID
+  )
+
+  if (!questline || !seed) {
+    return false
+  }
+
+  questline.blocks = normalizeSeedBlocks(seed)
+  questline.updatedAt = Date.now()
+
+  return true
+}
+
 const STAY_RESPONSE_IDS = new Set([
   'questline-seed-wake-response-rlg-stay',
   'questline-seed-wake-response-workout-stay',
@@ -1444,6 +1808,67 @@ export const useStoreQuestlines = defineStore(
           upgradeQuestlineSeedsV18(storedQuestlines)
         }
 
+        // v19: Einheitliche Ritual-Namen (Erwachen/Schlafen).
+        if (storedContentVersion < 19) {
+          upgradeSeedQuestlineTitlesV19(storedQuestlines)
+        }
+
+        // v20: Task wird ein einzelner Block mit vier Direktaktionen.
+        if (storedContentVersion < 20) {
+          upgradeTaskSeedFlatV20(storedQuestlines)
+        }
+
+        // v21: Food bekommt Rezepte, Tracker und den Statistik-Tab direkt.
+        if (storedContentVersion < 21) {
+          upgradeFoodSeedV21(storedQuestlines)
+        }
+
+        // v22: Wake bietet zusätzlich Musik (Player + letzte Warteschlange).
+        if (storedContentVersion < 22) {
+          upgradeWakeMusicResponseV22(storedQuestlines)
+        }
+
+        // v23: Skills bietet zuerst die Fokus-Ansicht (drei Haupt-Trees).
+        if (storedContentVersion < 23) {
+          upgradeSkillsSeedV23(storedQuestlines)
+        }
+
+        // v24: Hilfe bietet Zugänge zu Einstellungen, Tests und Infos.
+        if (storedContentVersion < 24) {
+          upgradeHelpSeedContent(storedQuestlines)
+        }
+
+        // v25: Hilfe-Blöcke folgen nur noch dem Weiter-Pfeil.
+        if (storedContentVersion < 25) {
+          upgradeHelpSeedContent(storedQuestlines)
+        }
+
+        // v26: Hilfe verlinkt im letzten Block zusätzlich den Tools-Test.
+        if (storedContentVersion < 26) {
+          upgradeHelpSeedContent(storedQuestlines)
+        }
+
+        // v27: Der Help-Link heißt „Animationen testen“ (Tools-Test).
+        if (storedContentVersion < 27) {
+          upgradeHelpSeedContent(storedQuestlines)
+        }
+
+        // v28: Food schrumpft auf einen Block mit drei Direktaktionen.
+        if (storedContentVersion < 28) {
+          upgradeFoodSeedV21(storedQuestlines)
+        }
+
+        // v29: Task-Rework erneut (eigene Antworten blockieren nicht mehr).
+        if (storedContentVersion < 29) {
+          upgradeTaskSeedFlatV29(storedQuestlines)
+        }
+
+        // v30: Task zwangsweise auf den Seed setzen (Altbestand mit
+        // Platzhalter-Antworten ohne eigene Block-IDs).
+        if (storedContentVersion < 30) {
+          forceResetTaskSeedV30(storedQuestlines)
+        }
+
         changed = true
       }
 
@@ -1520,6 +1945,26 @@ export const useStoreQuestlines = defineStore(
       )
 
       saveStore()
+    }
+
+    /**
+     * Setzt den Inhalt einer Seed-Questline auf die ausgelieferte Version
+     * zurück (Titel, Trigger und Sounds bleiben). Für Fälle, in denen eine
+     * Migration den bearbeiteten Seed bewusst ausgelassen hat.
+     */
+    function resetSeedContent(id) {
+      const questline = getQuestline(id)
+      const seed = QUESTLINE_SEEDS.find(item => item.id === id)
+
+      if (!questline || !seed) {
+        return false
+      }
+
+      questline.blocks = normalizeSeedBlocks(seed)
+      questline.updatedAt = Date.now()
+      saveStore()
+
+      return true
     }
 
     /**
@@ -1644,6 +2089,7 @@ export const useStoreQuestlines = defineStore(
       addQuestline,
       updateQuestline,
       deleteQuestline,
+      resetSeedContent,
       reorderQuestlines,
       moveQuestlineToSection,
       setQuestlineActive,

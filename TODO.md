@@ -16,6 +16,21 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
 
+## Zuletzt erledigt (23.11.2026)
+
+- `AI-SELF.md` neu geschrieben: 500 Zeilen Standortbestimmung (Architektur-Lesart, 25 Keys, Migrationen, Tools, Doku-Drift, Fehlermuster, Risiken, Debug-Vorgehen, Grenzen). Regel in `AI-README.md` §1 von „max. 500 Wörter/100 Zeilen“ auf „max. 500 Zeilen“ angepasst.
+- Doku-Drift Doku/Code: `SYSTEM-MAP.md` §2.3 und §2.2 auf die realen Raten (4/Minute Default, profiländerbar) korrigiert; Header-Modi in `SYSTEM-MAP.md` und im 18.11.-Eintrag hier auf zwei Zustände (`normal`/`scroll`) richtiggestellt.
+- Code-Gegenproben: Registry 25 Keys, `CURRENT_SCHEMA_VERSION = 5`, `DEFAULT_POINTS_PER_MINUTE = 4`, `DEFAULT_POINTS_PER_REP = 1`, `videoMinutes()` = `ceil` (Fallback 5, min 1, max 120).
+- Import-Case-Check: `scripts/check-import-case.mjs` (+ `npm run check:imports`) prüft `@/`-Importe case-sensitiv gegen Git-Baum/Dateisystem, warnt bei untracked Zielen; eingebunden im Pre-commit-Hook und in `prebuild`/`prebuild:spa` (Cloudflare erbt ihn damit).
+- Cloudflare-Build-Blocker behoben: 5 Imports `@/data/rlg/…` → `@/data/RLG/rlgModuleTypes` (Windows-Case-Falle); Sweep danach 0 Mismatches, ESLint grün, PWA-Build lokal erfolgreich.
+- Offen: `useEmojiPicker.js` ist untracked — muss ins Paket, sonst bricht der nächste CI-Build (der Check warnt bereits).
+- Import-Kosmetik: drei `@//utils/…` (AboutUsPage, KnowledgeHomePage, BananaTime) auf `@/utils/…` korrigiert; Case-Check und ESLint grün.
+- Emoji-Picker A (Zwischenschritt): eigene Kategorie-Leiste (8 Kategorien; „Zuletzt verwendet“ nur wenn `vue3-emoji-picker.recent` belegt), Bibliothek rendert nur die aktive Kategorie, Suche schaltet auf alle, Spinner beim Laden, Suchzustand wird beim Öffnen aus dem DOM neu gelesen. Lint + PWA-Build grün.
+- Emoji-Picker offen: Browser-Gegenprobe (erster vs. zweiter Öffnen), B/Fensterung erst nach Messung; Suche lädt weiterhin alle Kategorien (bewusst).
+- Emoji-Picker-Messung eingebaut: `window.__hgcEmojiPerf` mit `chunk-load`, `first-open`, `category-switch`, `search-all` (+ `console.info` je Messung). Richtung des Nutzers: **nicht Daten kürzen, sondern nur laden/rendern, was man sieht** — B erst, wenn `first-open`/`search-all` das rechtfertigen.
+
+---
+
 ## Zuletzt erledigt (22.11.2026)
 
 - Zeitliche Questline-Seeds: „Tagesstart“ (`session-start`), „Quest-Reminder“ (`interval`, 2 Std.) und „Tageszeit-Angebot“ (`time-window`, 17:00–20:00); Seed-Version 5.
@@ -31,6 +46,32 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - Hierarchie-Drag&Drop: Drag-Handles per Pointer-Events (Maus/Touch/Stift), mitlaufender Ghost, Drop-Linien pro Ebene, Validierung (Typ/Zyklus) vor dem Zustandswechsel, rotes X im Header; ungültige Drops verändern nichts.
 - Hierarchie-Aufräumen: Seeds tragen `parentResponseId` nativ (v17 bleibt für Altbestand), ungenutztes `ignoreNestedLists` entfernt, interner Lock-State klarer benannt (`hierarchyUnlocked`).
 - Seed-Rework (Content v18): Wake/Task/Workout/Food/Sleep/Social/Tagesstart/Quest-Reminder mit Unterdialogen und Titeln; neuer `stay`-Trigger; unveränderte Seeds werden ersetzt, bearbeitete bleiben erhalten.
+- Seed-Titel i18n: Questline-Titel DE/EN; Block-/Antworttitel mit EN-Seeds und Sprachtext-Button im Editor; Schnellstart-Untertitel DE/EN im Button-Editor (Seed-Version 7).
+- Rituale: Schnellstart + Questline „Erwachen/Wake“ (Untertitel „Tagesstart/Day start“) und „Schlafen/Sleep“ („Tagessende/Day end“); Sprachtext-Seed v4, Quick-Button-Seed v8, Content v19.
+- Schnellstart-Untertitel: Task „Heutiger Fokus“, Food „Mahlzeit eintragen“, Skills „Fähigkeiten“ (EN: Today's focus / Log a meal / Abilities); Sprachtext-Seed v5, Quick-Button-Seed v9.
+- Erwachen-Icon: `mdi-weather-sunset` (im Set `mdi-v7` 7.4.47 gibt es kein `weather-sunrise`); Quick-Button-Seed v11 stellt Altwerte um.
+- Schnellstart im 2×4-Raster: feste Reihenfolge Erwachen/Task/Workout/Food oben, Schlafen/Skills/Social/Hilfe unten; eigene Buttons dahinter, frei sortierbar; Seed v14; Zahnrad in der Kopfzeile; Inhalt linksbündig.
+- Storyline-Verlauf: Narrator-Name bis ~20 Zeichen sichtbar (dann Ellipsis); im Antwortfenster des Users Hinweis „Antwort wählen“ links, Profilname rechts am Profilbild.
+- Task-Questline flach: ein Block mit vier Direktaktionen (RLG, 10-Minuten-Fokus/Timer, Main Skilltrees, Kopf leeren/Notiz), keine Unterdialoge und kein eigener Schließen-Button; Content v20, Sprachtext-Seed v6.
+- Questline-Rewards: Snapshot beim Laufstart, Chips im Narrator-Footer/Kompaktleiste, zentrierte „Diese Questline“-Summary im Verlauf (XP/Mastery/Skill-XP/Level/Punkte/Quests/Minuten); Eintragstyp `rewards`.
+- Dailies-XP: `xpMode` (none/difficulty/duration), Buchung nur bei voller Erfüllung pro Tag in `hgc-quest-statistics` (`source:'daily'`, XP-Snapshot), Animation am Klickpunkt, XP-Sektion im Daily-Edit-Dialog; Wochenziel nur Anzeige.
+- RLG-Quests: XP nach Schwierigkeit (1,25/2,5/5/10/20 Min × Profil-Rate = 5/10/20/40/80 XP, keine = normal), Difficulty-Snapshot in der Statistik, XP-Animation am Klickpunkt (auch erneut).
+- XP-Modell: Workouts zählen über Dauer (Minuten×1) und Reps, nicht mehr über Sessions (10 XP); Sessions bleiben nur als Statistik. SYSTEM-MAP/README-Formeln nachgezogen.
+- Questline-Rewards: Auslöser-Chips je Trainingsart/Kategorie, Reps/Sessions/Minuten, Food-/Rezept-Zähler; Profil-Hinweise Food=1 Rep, Rezept=1 Minute. Nutrition-XP-Buchung bleibt beim Reward-Umbau des Nutzers.
+- Narrator klappt beim Tool-Öffnen automatisch zur Kompaktleiste zu (Seite/Skilltree/RLG-Modul/UI-Menü/Musik/Vorschläge); Zurück-Pfeil auch in der Kompaktleiste.
+- Task v30: Altbestand mit Platzhalter-Antworten wird ohne Schutz durch den Seed ersetzt (vier Direktaktionen); Titel/Trigger bleiben.
+- Task-Rework v29: Migration prüft nur Blöcke (eigene Antworten blockieren nicht mehr); Restore-Icon pro Seed auf der Questlines-Seite (`resetSeedContent`).
+- Zurück-Pfeil verkauft sich verlauf-artig: geöffnete Tool-Flächen (Settings/Layout/Offline/Profil-Tracking/RLG-Modul/Musikbibliothek) werden zuerst wieder geschlossen; Stack in `storeToolSurfaceHistory`.
+- Editor: „Seed neu laden“ für Seed-Questlines (Entwurf wird ersetzt, Speichern übernimmt) — nötig, weil v20/v21/v23/v24 bearbeitete Seeds bewusst nicht anfassen.
+- Hilfe-Questline: 3 Blöcke (Einstellungen/Design/Offline → Profil-Tracking/System-Map/Algorithmen → Design-Test/Animationen testen (Tools-Test)/Credits), Navigation nur über den Weiter-Pfeil; neuer Trigger `open-ui` + Store `useStoreUiSurfaces`; Content v24–v27, Sprachtext-Seed v9/v10.
+- Offen: Animation-Test-Seite, Settings-/Layout-Menüs als Dialoge, Profil-Tracking per Deep-Link, Offline-Hinweis ohne FSA.
+- Storyline: kein Auto-Scroll mehr beim Einblenden von Schnellstart-/Block-Inhalten; nur das Öffnen der Seite springt ans Ende.
+- Skills-Questline: erste Antwort „3 Main Trees“ → `/skill-tree/focus`; „Verwalten“ entfällt (max. 5), Content v23, Sprachtext-Seed v8.
+- Wake: Antwort „Musik starten“ über neuen Trigger `open-music` (Player + Bibliothek oder letzte Warteschlange); Content v22.
+- Schnellstart-Buttons: Icon und Titel linksbündig mit kleinem Abstand, auch mobil (kein Stapeln mehr).
+- Task-Icon im Schnellstart: `mdi-checkbox-marked-circle-auto-outline` (wie RLG); Quick-Button-Seed v12.
+- Food-Questline: ein Block mit drei Direktaktionen (Rezepte/Skilltree „Rezepte“, Ernährung loggen `/nutrition`, Statistik `/statistics?tab=nutrition`); „Erst planen“ und die drei Unterdialoge entfernt; Content v28.
+- Narrator einklappbar: Chevron-down ersetzt das X, kompakte ~84px-Leiste mit Bild/Titel/Schritt, Chevron-up zum Öffnen; neue Questlines starten offen. Seiten-Freiraum wird per ResizeObserver neu berechnet und animiert (0,2 s, reduced motion aus).
 - Offen: Reward-Feedback im Workout Builder + zentraler XP/Mastery-Ledger; danach Session-Zusammenfassung und Animationen für Nutrition/Quests; v17-Seed-Snapshot nach vollständigem Rollout entfernen.
 - Block-Titel: optionales Titelfeld über dem Inhalt; Inhaltsliste und Baum zeigen nur den Titel (leer = erste Textzeile).
 - Inline-Inhalt: Chevron klappt nur den Rich-Text auf; Titel-Input, Cover-Icon und „Weiter“-Chip im Zeilen-Header (nur entsperrt); Antworten sind Unterzeilen mit eigenem Inline-Editor, Delete/+Unterdialog nur entsperrt.
@@ -48,7 +89,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ## Zuletzt erledigt (18.11.2026)
 
-- Header-Verhalten als 3-Zustands-Select (`normal`/`scroll`/`auto`), Reveal-Zugänge und Chevron-Position.
+- Header-Verhalten als 3-Zustands-Select (`normal`/`scroll`/`auto`), Reveal-Zugänge und Chevron-Position. (Später auf zwei Zustände reduziert — `auto` ist entfallen und fällt auf `normal` zurück.)
 - Systemkarte (`/system-map`) inkl. Live-Charakter-XP; `SYSTEM-MAP.md` als Entwickler-Referenz.
 - Tools-Test (`/tools-test`) und Reward-Animationen (XP/Mastery/Stufe/Level/Gemeistert + Funken).
 - Changelog im Frontend (`/changelog`), Pflicht-Hook, Version 0.8.0.

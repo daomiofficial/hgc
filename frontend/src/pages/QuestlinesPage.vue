@@ -234,6 +234,19 @@
 
                 <template #actions="{ item: questline }">
                   <q-btn
+                    v-if="isSeedQuestline(questline)"
+                    class="toolbar-btn"
+                    flat
+                    round
+                    dense
+                    icon="mdi-restore"
+                    aria-label="Seed neu laden"
+                    @click.stop="resetQuestlineToSeed(questline)"
+                  >
+                    <q-tooltip>Inhalt auf die Seed-Version zurücksetzen</q-tooltip>
+                  </q-btn>
+
+                  <q-btn
                     class="toolbar-btn questline-row__start"
                     flat
                     dense
@@ -378,6 +391,7 @@ import SortableLockButton from '@/components/general/SortableLockButton.vue'
 import QuestlineEditDialog from '@/components/questlines/QuestlineEditDialog.vue'
 
 import {resolveQuestlineTrigger} from '@/data/questlines/questlineTriggers'
+import {QUESTLINE_SEEDS} from '@/data/questlines/seedQuestlines'
 import {isRichTextEmpty} from '@/utils/richText'
 import {
   DEFAULT_QUESTLINE_SOUND_VOLUME,
@@ -672,6 +686,23 @@ function deleteQuestlineNow(questline) {
   runner.stopQuestline(questline.id)
   store.deleteQuestline(questline.id)
   delete expandedQuestlines[questline.id]
+}
+
+const seedQuestlineIds = new Set(QUESTLINE_SEEDS.map(seed => seed.id))
+
+function isSeedQuestline(questline) {
+  return seedQuestlineIds.has(questline?.id)
+}
+
+function resetQuestlineToSeed(questline) {
+  $q.dialog({
+    title: 'Seed neu laden',
+    message: `„${questlineTitle(questline)}“ wird durch den ausgelieferten Inhalt ersetzt. Eigene Änderungen an den Inhalten gehen verloren.`,
+    cancel: true,
+    persistent: true
+  }).onOk(() => {
+    store.resetSeedContent(questline.id)
+  })
 }
 // endregion
 </script>

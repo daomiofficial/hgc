@@ -127,9 +127,9 @@ export async function importSkilltreeShare(payload) {
     nodeIndex++
 
     const newId = `${id}-node-${nodeIndex}`
-    const type = node.type === 'header'
-      ? 'header'
-      : (node.type === 'externalLink' ? 'externalLink' : 'skill')
+    const type = ['header', 'externalLink', 'text', 'content'].includes(node.type)
+      ? node.type
+      : 'skill'
 
     if (node.id != null) {
       idMap.set(String(node.id), newId)

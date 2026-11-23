@@ -12,7 +12,8 @@ import {computed} from 'vue'
 import {useRouter} from 'vue-router'
 
 import {APP_ROUTES} from '@/data/appRoutes'
-import {resolveRlgModuleType} from '@/data/rlg/rlgModuleTypes'
+import {isStatisticsTab} from '@/data/statisticsTabs'
+import {resolveRlgModuleType} from '@/data/RLG/rlgModuleTypes'
 import {
   resolveQuestlineResponseTrigger
 } from '@/data/questlines/questlineResponseTriggers'
@@ -24,15 +25,21 @@ import {
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import {emitStorylineEvent} from '@/data/storyline/storylineEvents'
 import {useSleepTracking} from '@/composables/useSleepTracking'
+import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useSuggestionEngine} from '@/composables/useSuggestionEngine'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
+import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
+import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
 import {useRLGPagesStore} from '@/stores/RLG/page-store'
 import {useRLGModuleDialogStore} from '@/stores/RLG/module-dialog-store'
+import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
+import {useToolSurfaceHistory} from '@/composables/useToolSurfaceHistory'
+import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
 
 export function useQuestlineResponseActions() {
   const router = useRouter()
@@ -45,6 +52,9 @@ export function useQuestlineResponseActions() {
   const suggestionEngine = useSuggestionEngine()
   const runner = useStoreQuestlineRunner()
   const questlineStore = useStoreQuestlines()
+  const toolSurfaces = useToolSurfaceHistory()
+  const narratorUi = useStoreNarratorUi()
+  const {responseTitle: resolveResponseTitle} = useQuestlineLabels()
   const {trackSleep} = useSleepTracking()
 
   const skillTreeCatalog = computed(() => buildSkillTreeCatalog({
@@ -52,6 +62,27 @@ export function useQuestlineResponseActions() {
     skillTreeTitles: skillTreeSettings.skillTreeTitles,
     skillTreeOrder: skillTreeSettings.skillTreeOrder
   }))
+
+  // Seeds/Altbestand dürfen den Tree-Namen statt der ID speichern;
+  // `activeSkillTreeId` erwartet aber die ID.
+  function resolveSkillTreeId(reference) {
+    const value = String(reference || '').trim()
+
+    if (!value) {
+      return ''
+    }
+
+    if (skillTreeCatalog.value[value]) {
+      return value
+    }
+
+    const match = Object.entries(skillTreeCatalog.value).find(
+      ([, tree]) => String(tree?.title || '').trim().toLowerCase()
+        === value.toLowerCase()
+    )
+
+    return match?.[0] ?? ''
+  }
 
   const responseContext = computed(() => ({
     appRoutes: APP_ROUTES,
@@ -219,7 +250,7 @@ export function useQuestlineResponseActions() {
         questlineTitle,
         runId: runner.runId || '',
         sourceQuestlineId: runner.currentId || '',
-        responseTitle: String(response.title || ''),
+        responseTitle: resolveResponseTitle(response),
         actionLabel: result.message
       })
 
@@ -231,6 +262,8 @@ export function useQuestlineResponseActions() {
           moduleType: module.value,
           title: module.label
         })
+        toolSurfaces.push('rlg-module')
+        narratorUi.collapse()
       }
 
       // Ohne gültigen Eintrag bleibt die Questline offen, außer das Modul
@@ -261,7 +294,7 @@ export function useQuestlineResponseActions() {
       questlineTitle,
       runId: runner.runId || '',
       sourceQuestlineId: runner.currentId || '',
-      responseTitle: String(response.title || ''),
+      responseTitle: resolveResponseTitle(response),
       actionLabel: responseActionLabel(response)
     })
 
@@ -294,12 +327,12 @@ export function useQuestlineResponseActions() {
     }
 
     if (response.trigger === 'open-route') {
-      if (
-        response.target === '/skill-tree' &&
-        response.subsection &&
-        skillTreeCatalog.value[response.subsection]
-      ) {
-        skillTreeSettings.activeSkillTreeId = response.subsection
+      if (response.target === '/skill-tree' && response.subsection) {
+        const treeId = resolveSkillTreeId(response.subsection)
+
+        if (treeId) {
+          skillTreeSettings.activeSkillTreeId = treeId
+        }
       }
 
       if (
@@ -319,18 +352,92 @@ export function useQuestlineResponseActions() {
         runner.close()
       }
 
-      router.push(response.target)
+      // `/statistics` springt mit `?tab=` direkt auf den gewählten Tab.
+      if (
+        response.target === '/statistics' &&
+        isStatisticsTab(response.subsection)
+      ) {
+        router.push({
+          path: '/statistics',
+          query: {tab: response.subsection}
+        })
+      } else {
+        router.push(response.target)
+      }
 
+      // Werkzeug geöffnet: Narrator zur Kompaktleiste einklappen.
       if (!response.closeNarrator) {
+        narratorUi.collapse()
         followBranch(response)
       }
 
       return {action: 'handled'}
     }
 
+    if (response.trigger === 'open-ui') {
+      const ui = useStoreUiSurfaces()
+
+      // Header-Menüs hängen an den Header-Buttons; ein ausgeblendeter
+      // Header würde sie ohne Bezugspunkt öffnen.
+      if (response.target === 'settings' || response.target === 'layout') {
+        const layoutHeader = useLayoutHeaderStore()
+
+        if (!layoutHeader.headerVisible) {
+          layoutHeader.revealHeader()
+        }
+      }
+
+      if (response.target === 'settings') {
+        ui.openSettingsMenu()
+      } else if (response.target === 'layout') {
+        ui.openLayoutMenu()
+      } else if (response.target === 'offline') {
+        ui.openOfflineDialog()
+      } else if (response.target === 'profile-tracking') {
+        ui.openProfileTracking()
+
+        if (router.currentRoute.value.path !== '/profile') {
+          router.push('/profile')
+        }
+      }
+
+      // Zurück-Pfeil: Verlauf der geöffneten Flächen.
+      toolSurfaces.push(response.target)
+      narratorUi.collapse()
+
+      followBranch(response)
+
+      return {action: 'handled'}
+    }
+
+    if (response.trigger === 'open-music') {
+      const music = useMusicPlayer()
+
+      music.openPlayer()
+
+      // `resume` startet die Warteschlange der Sitzung (zuletzt gespielte
+      // Playlist); ohne Queue öffnet die Bibliothek. `player` zeigt nur die
+      // Leiste.
+      if (response.target === 'resume' && music.queue.value.length) {
+        if (!music.isPlaying.value) {
+          await music.togglePlay()
+        }
+      } else if (response.target !== 'player') {
+        music.openLibrary()
+        toolSurfaces.push('music-library')
+      }
+
+      narratorUi.collapse()
+      followBranch(response)
+
+      return {action: 'handled'}
+    }
+
     if (response.trigger === 'open-skilltree') {
-      if (skillTreeCatalog.value[response.target]) {
-        skillTreeSettings.activeSkillTreeId = response.target
+      const treeId = resolveSkillTreeId(response.target)
+
+      if (treeId) {
+        skillTreeSettings.activeSkillTreeId = treeId
       }
 
       if (response.closeNarrator) {
@@ -340,6 +447,7 @@ export function useQuestlineResponseActions() {
       router.push('/skill-tree')
 
       if (!response.closeNarrator) {
+        narratorUi.collapse()
         followBranch(response)
       }
 
@@ -362,6 +470,8 @@ export function useQuestlineResponseActions() {
         moduleId: String(response.moduleId || ''),
         title: module.label
       })
+      toolSurfaces.push('rlg-module')
+      narratorUi.collapse()
       followBranch(response)
 
       return {action: 'handled'}
@@ -371,6 +481,7 @@ export function useQuestlineResponseActions() {
       const questline = questlineStore.getQuestline(response.target)
 
       if (questline?.active) {
+        toolSurfaces.clear()
         runner.close()
         runner.openQuestlineNow(questline.id)
       }
@@ -404,6 +515,7 @@ export function useQuestlineResponseActions() {
           skill: suggestion.skillId
         }
       })
+      narratorUi.collapse()
 
       return
     }
@@ -425,6 +537,7 @@ export function useQuestlineResponseActions() {
       }
 
       router.push('/builder')
+      narratorUi.collapse()
     }
   }
 

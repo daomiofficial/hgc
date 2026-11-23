@@ -95,7 +95,7 @@ export function suggestSkills({
 
   const candidates = skills
     .map(skill => {
-      const focusTier = Math.max(0, Math.min(3, Number(skill.focusTier) || 0))
+      const focusTier = Math.max(0, Math.min(4, Number(skill.focusTier) || 0))
       const weight = normalizedMode === 'recent'
         ? recencyWeight(skill.lastUsedAt, now)
         : focusTier

@@ -693,6 +693,38 @@
               </q-item>
 
               <q-item
+                clickable
+                @click="addTextNode"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="mdi-card-text-outline"
+                    size="20px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label>Neuer Text</q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <q-item
+                clickable
+                @click="addContentNode"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="mdi-image-multiple-outline"
+                    size="20px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label>Neuer Inhalt</q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <q-item
                 v-if="hasSkillClipboard"
                 clickable
                 @click="pasteSkill"
@@ -1695,7 +1727,6 @@
       :edges="flowEdges"
       :node-types="nodeTypes"
       :edge-types="edgeTypes"
-      fit-view-on-init
       :min-zoom="minZoom"
       :max-zoom="8"
       :only-render-visible-elements="!renderAllNodes"
@@ -1732,6 +1763,17 @@
            Die Â±-Buttons sind per Slot ersetzt: identische Optik, aber
            Ã—2/Ã·2 statt der 1,2-Schritte von Vue Flow. -->
       <Controls :show-interactive="false">
+        <template #control-fit-view>
+          <ControlButton
+            class="vue-flow__controls-fitview"
+            aria-label="Alles einpassen"
+            title="Alles einpassen"
+            @click="fitContentSmart"
+          >
+            <q-icon name="mdi-fit-to-page-outline" size="16px" />
+          </ControlButton>
+        </template>
+
         <template #control-zoom-in>
           <ControlButton
             class="vue-flow__controls-zoomin"
@@ -1932,11 +1974,16 @@
               :aria-label="`Fokus: ${focusTierLabel(selectedNode)}`"
               @click.stop
             >
-              <q-icon name="mdi-target" size="15px"/>
+              <q-icon
+                :name="focusTierOf(selectedNode) === 4
+                  ? 'mdi-map-marker-path'
+                  : 'mdi-target'"
+                size="15px"
+              />
 
               <span class="skill-detail-panel__focus-btn__label">
                 {{ focusTierOf(selectedNode)
-                  ? `F${focusTierRank(focusTierOf(selectedNode))}`
+                  ? focusTierBadge(focusTierOf(selectedNode))
                   : 'Fokus' }}
               </span>
 
@@ -1948,41 +1995,52 @@
                     Fokus-Stufe
                   </q-item-label>
 
-                  <q-item
+                  <template
                     v-for="option in focusTierOptions"
                     :key="option.value"
-                    clickable
-                    v-close-popup
-                    @click="setFocusTier(selectedNode, option.value)"
                   >
-                    <q-item-section avatar>
-                      <!-- Gleiche Optik wie das Fokus-Badge am Skill-Node. -->
-                      <span
-                        class="skill-detail-panel__focus-badge"
-                        :class="`skill-detail-panel__focus-badge--${option.value}`"
-                      >
-                        <q-icon
-                          :name="option.value ? 'mdi-target' : 'mdi-target-off'"
-                          size="12px"
-                        />
-
-                        <span v-if="option.value">
-                          {{ focusTierRank(option.value) }}
-                        </span>
-                      </span>
-                    </q-item-section>
-
-                    <q-item-section>
-                      {{ option.label }}
-                    </q-item-section>
-
-                    <q-item-section
-                      v-if="focusTierOf(selectedNode) === option.value"
-                      side
+                    <q-item
+                      clickable
+                      v-close-popup
+                      @click="setFocusTier(selectedNode, option.value)"
                     >
-                      <q-icon name="check" size="16px"/>
-                    </q-item-section>
-                  </q-item>
+                      <q-item-section avatar>
+                        <!-- Gleiche Optik wie das Fokus-Badge am Skill-Node. -->
+                        <span
+                          class="skill-detail-panel__focus-badge"
+                          :class="`skill-detail-panel__focus-badge--${option.value}`"
+                        >
+                          <q-icon
+                            :name="option.value === 4
+                              ? 'mdi-map-marker-path'
+                              : (option.value ? 'mdi-target' : 'mdi-target-off')"
+                            size="12px"
+                          />
+
+                          <span v-if="option.value">
+                            {{ option.badge }}
+                          </span>
+                        </span>
+                      </q-item-section>
+
+                      <q-item-section>
+                        {{ option.label }}
+                      </q-item-section>
+
+                      <q-item-section
+                        v-if="focusTierOf(selectedNode) === option.value"
+                        side
+                      >
+                        <q-icon name="check" size="16px"/>
+                      </q-item-section>
+                    </q-item>
+
+                    <!-- Trenner: Hauptpfad steht über den Fokus-Stufen. -->
+                    <q-separator
+                      v-if="option.value === 4"
+                      spaced
+                    />
+                  </template>
                 </q-list>
               </q-menu>
             </q-btn>
@@ -3411,7 +3469,24 @@
       />
     </q-dialog>
 
-    <!-- SUB-TREE HINZUFÃœGEN -->
+    <!-- CONTENT-NODE: INHALT BEARBEITEN -->
+    <ContentNodeDialog
+      v-model="showContentNodeDialog"
+      :data="contentNodeData"
+      @save="saveContentNode"
+    />
+
+    <!-- CONTENT-NODE: VIDEO-PLAYER -->
+    <q-dialog v-model="showContentVideo">
+      <q-card style="width: min(960px, 94vw); max-width: 94vw">
+        <VideoPlayer
+          v-if="contentVideo"
+          :video="contentVideo"
+        />
+      </q-card>
+    </q-dialog>
+
+    <!-- SUB-TREE HINZUFÜGEN -->
     <q-dialog v-model="showSubtreePicker">
       <q-card class="skill-subtree-picker">
         <q-card-section class="skill-subtree-picker__header">
@@ -3605,6 +3680,43 @@
 
         <div class="text-caption q-mt-sm" style="opacity: 0.65">
           {{ layoutStrategyCaption(pendingLayoutStrategy) }}
+        </div>
+
+        <q-select
+          v-model="skillTreeSettingsStore.hauptpfadLayout"
+          :options="hauptpfadLayoutOptions"
+          option-label="label"
+          option-value="value"
+          emit-value
+          map-options
+          dense
+          outlined
+          label="Hauptpfad (Q)"
+          class="q-mt-md"
+        >
+          <template #option="scope">
+            <q-item v-bind="scope.itemProps">
+              <q-item-section>
+                <q-item-label>{{ scope.opt.label }}</q-item-label>
+                <q-item-label caption>
+                  {{ scope.opt.caption }}
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+          </template>
+        </q-select>
+
+        <div class="text-caption q-mt-sm" style="opacity: 0.65">
+          {{ hauptpfadLayoutCaption }}
+        </div>
+
+        <div
+          v-if="hauptpfadComponents.count > 0 && hauptpfadComponents.components > 1"
+          class="text-caption text-warning q-mt-sm"
+        >
+          Hauptpfad unterbrochen: {{ hauptpfadComponents.count }} Q-Nodes in
+          {{ hauptpfadComponents.components }} getrennten Gruppen. Für die
+          Spine-Mitte zählt nur die längste Gruppe.
         </div>
 
         <template v-if="pendingLayoutNeedsFocus">
@@ -3802,6 +3914,9 @@ import {useSkillTrackingFeedback} from '@/composables/useSkillTrackingFeedback'
 import {trackSkillProgress} from '@/services/tracking/trackSkillProgress'
 import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
 import SkillExternalLinkNode from '@/components/skilltree/SkillExternalLinkNode.vue'
+import SkillTextNode from '@/components/skilltree/SkillTextNode.vue'
+import SkillContentNode from '@/components/skilltree/SkillContentNode.vue'
+import ContentNodeDialog from '@/components/skilltree/ContentNodeDialog.vue'
 import SkillSubtreeCard from '@/components/skilltree/SkillSubtreeCard.vue'
 import SkillSubtreeFrame from '@/components/skilltree/SkillSubtreeFrame.vue'
 import SkillEdge from '@/components/skilltree/SkillEdge.vue'
@@ -3842,6 +3957,7 @@ import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 
 import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
+import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics';
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder';
 import {createSkilltreeSharePayload} from '@/services/skilltree/skilltreeShare';
@@ -3905,6 +4021,7 @@ const videoLibraryStore = useStoreVideoLibrary()
 const workoutBuilderStore = useStoreWorkoutBuilder()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
 const sourcesStore = useStoreSources()
+const musicLibraryStore = useStoreMusicLibrary()
 
 // Einheitliches Belohnungs-Feedback (Zahlen unten, Stufen am Button).
 const {announce, pointFromEvent} = useSkillTrackingFeedback()
@@ -4080,6 +4197,30 @@ function isCustomSkillTree(id) {
 
 const showLayoutConfirm = ref(false)
 const pendingLayoutStrategy = ref(skillTreeSettingsStore.skillLayoutPreset)
+
+const hauptpfadLayoutOptions = [
+  {
+    value: 'center',
+    label: 'Mitte',
+    caption: 'Hauptpfad zentral, der Rest baut sich drumherum.'
+  },
+  {
+    value: 'first',
+    label: 'Zuerst',
+    caption: 'Hauptpfad steht in der Reihe vorn (links).'
+  },
+  {
+    value: 'off',
+    label: 'Aus',
+    caption: 'Kein Einfluss auf das Layout.'
+  }
+]
+
+const hauptpfadLayoutCaption = computed(
+  () => hauptpfadLayoutOptions.find(
+    option => option.value === skillTreeSettingsStore.hauptpfadLayout
+  )?.caption ?? ''
+)
 const showExportDialog = ref(false)
 const shareDialogVisible = ref(false)
 const sharePayload = ref(null)
@@ -4366,6 +4507,11 @@ const detailEditMode = ref(false)
 // Node, dessen Bildhintergrund gerade verschoben/gezoomt wird (Edit-Modus).
 const imageEditNodeId = ref(null)
 const showContentSettings = ref(false)
+const showContentNodeDialog = ref(false)
+const contentNodeId = ref('')
+const contentNodeData = ref(null)
+const showContentVideo = ref(false)
+const contentVideo = ref(null)
 const activeSkillVideoId = ref(null)
 
 // Kategorie-Auswahl vor dem Tracken eines Skill-Videos.
@@ -4479,12 +4625,12 @@ const highlightRangeOptions = [
 // lÃ¤uft absteigend Ã¼ber die gemeinsame Registry.
 import {
   FOCUS_TIER_OPTIONS as focusTierOptions,
-  focusTierRank
+  focusTierBadge,
+  normalizeFocusTier
 } from '@/data/skilltree/focusTiers'
 
 function focusTierOf(node) {
-  const value = Number(node?.data?.focusTier)
-  return [1, 2, 3].includes(value) ? value : 0
+  return normalizeFocusTier(node?.data?.focusTier)
 }
 
 function focusTierLabel(node) {
@@ -4498,7 +4644,7 @@ function setFocusTier(node, tier) {
     return
   }
 
-  const value = [1, 2, 3].includes(Number(tier)) ? Number(tier) : 0
+  const value = normalizeFocusTier(tier)
 
   updateSkill('focusTier', value)
   updateSkill('focusUpdatedAt', value ? Date.now() : null)
@@ -4507,7 +4653,7 @@ function setFocusTier(node, tier) {
 const highlightHint = computed(() => {
   switch (skillTreeSettingsStore.skillHighlightMode) {
     case 'focus':
-      return 'Stufe 3 leuchtet am stÃ¤rksten, Stufe 2 mittel, Stufe 1 dezent; ohne Fokus bleibt der Node gedimmt.'
+      return 'Hauptpfad (Q) leuchtet am stärksten, danach F1, F2 und F3; ohne Fokus bleibt der Node gedimmt.'
     case 'focusUsage':
       return 'Fokus-Stufe setzt die Grundhelligkeit, die tatsÃ¤chliche Nutzung moduliert sie.'
     case 'usage':
@@ -4609,18 +4755,16 @@ function highlightValueFor(treeId, nodeId, data) {
   const record = map.get(`${treeId}:${nodeId}`)
   const maxScore = treeMax.get(treeId) ?? 0
   const range = Number(skillTreeSettingsStore.skillHighlightRange) || 30
-  const tier = [1, 2, 3].includes(Number(data?.focusTier))
-    ? Number(data.focusTier)
-    : 0
+  const tier = normalizeFocusTier(data?.focusTier)
   let value = 0
 
   if (mode === 'focus') {
-    value = tier / 3
+    value = tier / 4
   } else if (mode === 'focusUsage') {
     const usageHeat = maxScore > 0 && record
       ? Math.sqrt(record.score / maxScore)
       : 0
-    value = (tier / 3) * (0.35 + usageHeat * 0.65)
+    value = (tier / 4) * (0.35 + usageHeat * 0.65)
   } else if (mode === 'usage') {
     value = maxScore > 0 && record
       ? Math.sqrt(record.score / maxScore)
@@ -4744,7 +4888,7 @@ function handleTrackProgressLogged({result, skillRef} = {}) {
 
 // VUE FLOW
 const vueFlow = ref(null)
-const {getViewport, setViewport, setCenter, zoomTo, onNodesInitialized, updateNodeInternals, getSelectedNodes, addSelectedNodes, removeSelectedNodes, multiSelectionActive, userSelectionActive, userSelectionRect} = useVueFlow()
+const {getViewport, setViewport, setCenter, zoomTo, fitView, onNodesInitialized, updateNodeInternals, getSelectedNodes, addSelectedNodes, removeSelectedNodes, multiSelectionActive, userSelectionActive, userSelectionRect} = useVueFlow()
 
 // Overlay-Buttons (3-Punkte, Node-Zoom, Auf-/Zuklappen, Kanten-Bubble)
 // wachsen gemeinsam mit dem Canvas-Zoom: Bei 100 % sind sie 20 px (das
@@ -5420,6 +5564,90 @@ function SkillExternalLinkNodeWithActions(props) {
   })
 }
 
+function SkillTextNodeWithActions(props) {
+  const embedded = Boolean(props.data?.embeddedTreeId)
+
+  return h(SkillTextNode, {
+    ...props,
+    editMode: isEditMode.value,
+    zoom: viewportZoom.value,
+    onUpdateTitle: value => {
+      if (!embedded) {
+        updateTextNode(props.data.id, {title: value})
+      }
+    },
+    onUpdateDescription: value => {
+      if (!embedded) {
+        updateTextNode(props.data.id, {description: value})
+      }
+    },
+    onResize: size => {
+      if (!embedded) {
+        updateNodeSize(props.data.id, size)
+      }
+    },
+    onDuplicateNode: nodeId => {
+      if (!embedded) {
+        duplicateSkill(nodeId)
+      }
+    },
+    onDeleteNode: nodeId => {
+      if (!embedded) {
+        requestDeleteSkill(nodeId)
+      }
+    }
+  })
+}
+
+function SkillContentNodeWithActions(props) {
+  const embedded = Boolean(props.data?.embeddedTreeId)
+  const videoKey = props.data?.videoSource === 'local'
+    ? (props.data.videoId || props.data.videoUrl)
+    : (props.data.videoUrl || props.data.videoId)
+
+  return h(SkillContentNode, {
+    ...props,
+    editMode: isEditMode.value,
+    zoom: viewportZoom.value,
+    video: videoKey ? resolveSkillVideo(videoKey) : null,
+    track: props.data?.musicTrackId
+      ? (musicLibraryStore.tracks.find(
+        track => track.id === props.data.musicTrackId
+      ) ?? null)
+      : null,
+    onSelectType: type => {
+      if (!embedded) {
+        updateTextNode(props.data.id, {contentType: type})
+      }
+    },
+    onEditContent: nodeId => {
+      if (!embedded) {
+        openContentNodeDialog(nodeId)
+      }
+    },
+    onOpenVideo: video => {
+      if (!embedded) {
+        openContentVideo(video)
+      }
+    },
+    onResize: size => {
+      if (!embedded) {
+        updateNodeSize(props.data.id, size)
+      }
+    },
+    onDuplicateNode: nodeId => {
+      if (!embedded) {
+        duplicateSkill(nodeId)
+      }
+    },
+    onDeleteNode: nodeId => {
+      if (!embedded) {
+        requestDeleteSkill(nodeId)
+      }
+    }
+  })
+}
+
 function SkillSubtreeCardWithActions(props) {
   return h(SkillSubtreeCard, {
     ...props,
@@ -5450,6 +5678,8 @@ const nodeTypes = {
   skill: SkillNodeWithDesign,
   header: markRaw(SkillHeaderNodeWithActions),
   externalLink: markRaw(SkillExternalLinkNodeWithActions),
+  text: markRaw(SkillTextNodeWithActions),
+  content: markRaw(SkillContentNodeWithActions),
   subtreeCard: markRaw(SkillSubtreeCardWithActions),
   subtreeFrame: markRaw(SkillSubtreeFrameWithActions)
 }
@@ -5634,6 +5864,12 @@ async function jumpToGlobalSkill(skill) {
     return
   }
 
+  expandAncestorsOf(node.id)
+  await nextTick()
+
+  // Der Tree-Ladevorgang hat einen Fit vorgemerkt; der Deep-Link zentriert
+  // selbst, also den Fit verwerfen.
+  cancelPendingTreeFit()
   handleNodeClick({node})
 
   const width = node.dimensions?.width || 160
@@ -6484,6 +6720,101 @@ const focusedNodeIds = computed(() => {
 // echter Weg und wird durchgereicht.
 const BRANCH_EDGE_TYPES = ['prerequisite', 'recommended', 'possibility']
 
+/**
+ * Hauptpfad-Kette (Q) für die Darstellung. Dieselbe Logik wie im Layout:
+ * längste zusammenhängende Q-Kette über gerichtete Kanten, Prerequisite
+ * zuerst. Ohne Q bleibt die Liste leer.
+ */
+const hauptpfadChainIds = computed(() => {
+  const tierMap = buildFocusTierMap()
+
+  if (![...tierMap.values()].includes(4)) {
+    return []
+  }
+
+  return findHauptpfadChain(
+    new Map(nodes.value.map(node => [node.id, true]))
+  )
+})
+
+/** Kanten zwischen zwei aufeinanderfolgenden Q-Nodes der Kette. */
+const hauptpfadEdgeIds = computed(() => {
+  const chain = hauptpfadChainIds.value
+
+  if (chain.length < 2) {
+    return new Set()
+  }
+
+  const pairs = new Set()
+
+  for (let index = 1; index < chain.length; index++) {
+    pairs.add(`${chain[index - 1]}=>${chain[index]}`)
+  }
+
+  return new Set(
+    edges.value
+      .filter(edge => pairs.has(`${edge.source}=>${edge.target}`))
+      .map(edge => edge.id)
+  )
+})
+
+/**
+ * Zusammenhängende Q-Gruppen (ungerichtet): 1 = eine Kette, >1 = unterbrochen.
+ * Nur ein Hinweis im Layout-Dialog, keine Sperre.
+ */
+const hauptpfadComponents = computed(() => {
+  const qIds = new Set(
+    nodes.value
+      .filter(node => normalizeFocusTier(node?.data?.focusTier) === 4)
+      .map(node => node.id)
+  )
+
+  if (qIds.size === 0) {
+    return {count: 0, components: 0}
+  }
+
+  const adjacency = new Map([...qIds].map(id => [id, []]))
+
+  for (const edge of edges.value) {
+    if (
+      !qIds.has(edge.source) ||
+      !qIds.has(edge.target) ||
+      isSubtreeEndpoint(edge.source) ||
+      isSubtreeEndpoint(edge.target)
+    ) {
+      continue
+    }
+
+    adjacency.get(edge.source).push(edge.target)
+    adjacency.get(edge.target).push(edge.source)
+  }
+
+  const seen = new Set()
+  let components = 0
+
+  for (const id of qIds) {
+    if (seen.has(id)) {
+      continue
+    }
+
+    components++
+    const stack = [id]
+
+    while (stack.length > 0) {
+      const current = stack.pop()
+
+      if (seen.has(current)) {
+        continue
+      }
+
+      seen.add(current)
+      stack.push(...(adjacency.get(current) ?? []))
+    }
+  }
+
+  return {count: qIds.size, components}
+})
+
 const flowEdges = computed(() => {
   const allNodes = [...nodes.value, ...embeddedSubtreeNodes.value]
   const targetNodes = {}
@@ -6603,8 +6934,12 @@ const flowEdges = computed(() => {
         : (EDGE_RARITY_COLORS[targetRarity] ?? edgeCommonColor.value)
     } else if (targetState === 'available') {
       edgeOpacity = EDGE_AVAILABLE_OPACITY
-    } else if (targetNode?.type === 'externalLink') {
-      // Info-Node ohne eigenen Status: neutrale Linie, voll sichtbar.
+    } else if (
+      targetNode?.type === 'externalLink' ||
+      targetNode?.type === 'text' ||
+      targetNode?.type === 'content'
+    ) {
+      // Info-Nodes ohne eigenen Status: neutrale Linie, voll sichtbar.
       edgeColor = edgeInactiveColor.value
       edgeOpacity = 1
     } else {
@@ -6622,6 +6957,13 @@ const flowEdges = computed(() => {
       edgeOpacity = relatedFocused ? 1 : EDGE_RELATED_OPACITY
     }
 
+    const isHauptpfadEdge = hauptpfadEdgeIds.value.has(edge.id)
+
+    // Hauptpfad bleibt immer voll sichtbar, auch bei "Verwandt".
+    if (isHauptpfadEdge) {
+      edgeOpacity = 1
+    }
+
     const flowEdge = {
       ...edge,
       sourceHandle,
@@ -6637,6 +6979,7 @@ const flowEdges = computed(() => {
         edgeColor,
         edgeOpacity,
         relatedFocused,
+        hauptpfad: isHauptpfadEdge,
         // Path-Stil: SkillEdge wÃ¤hlt danach BÃ©zier, 90Â°-, 45Â°- oder
         // direkte LinienfÃ¼hrung.
         connectionStyle: skillTreeSettingsStore.connectionStyle
@@ -7213,6 +7556,11 @@ onNodesInitialized(initializedNodes => {
   })
 
   nodeDimensions.value = sizes
+
+  // Nach einem Tree-Wechsel hier einpassen: Die Nodes sind jetzt gemessen.
+  if (pendingTreeFit) {
+    nextTick(runPendingTreeFit)
+  }
 })
 
 onMounted(async () => {
@@ -7360,11 +7708,19 @@ function loadSkillTree(skillTreeId) {
   // gespeichert werden. Siehe isForeignTreeState.
   const stateIsForeign = dropForeignState(skillTreeId, savedState)
 
-  applyStoredTreeState(skillTreeId, stateIsForeign ? null : savedState)
+  applyStoredTreeState(
+    skillTreeId,
+    stateIsForeign ? null : savedState,
+    {resetCollapse: true}
+  )
 
-  // Erst NACH dem Setzen der Daten umschalten: Der Save-Watcher lÃ¤uft
+  // Erst NACH dem Setzen der Daten umschalten: Der Save-Watcher läuft
   // asynchron und speichert damit garantiert unter dem geladenen Tree.
   loadedTreeId.value = skillTreeId
+
+  // Jeder Tree-Ladevorgang (Start, Wechsel) holt die Ansicht heran.
+  // Deep-Links brechen den Fit direkt danach bewusst ab.
+  scheduleTreeFit()
 }
 
 /**
@@ -7373,7 +7729,11 @@ function loadSkillTree(skillTreeId) {
  * loadSkillTree() und der Ãœbernahme eines per Sync aktualisierten
  * Stands.
  */
-function applyStoredTreeState(skillTreeId, savedState) {
+function applyStoredTreeState(
+  skillTreeId,
+  savedState,
+  {resetCollapse = false} = {}
+) {
   const skillTree = allSkillTrees.value[skillTreeId]
 
   if (savedState) {
@@ -7402,9 +7762,18 @@ function applyStoredTreeState(skillTreeId, savedState) {
   // Unbekannte IDs (Node gelÃ¶scht) werden verworfen.
   const knownNodeIds = new Set(nodes.value.map(node => node.id))
 
-  collapsedNodeIds.value = (savedState?.collapsedNodes ?? []).filter(
-    id => knownNodeIds.has(id)
-  )
+  if (resetCollapse) {
+    // Beim Öffnen startet jeder Tree eingeklappt: sichtbar sind nur die
+    // Wurzeln, jeder Zweig wird bei Bedarf aufgeklappt. Der gespeicherte
+    // Einklapp-Zustand wird dabei bewusst überschrieben – ein Sync-Reload
+    // (adoptExternalTreeState) lässt ihn dagegen unangetastet.
+    collapsedNodeIds.value = [...collapseDescendantsByNode.value.keys()]
+      .filter(id => knownNodeIds.has(id))
+  } else {
+    collapsedNodeIds.value = (savedState?.collapsedNodes ?? []).filter(
+      id => knownNodeIds.has(id)
+    )
+  }
 
   // Branch-Isolation ist session-lokal und startet bei jedem Tree-Wechsel neu.
   isolatedNodeId.value = null
@@ -7557,6 +7926,62 @@ function saveSkillTree() {
   )
 }
 
+let pendingTreeFit = false
+let pendingTreeFitTimer = null
+
+/**
+ * Maximaler Fit-Zoom abhängig von den sichtbaren Nodes:
+ * - 1 Node (alles eingeklappt): 80 %, damit er nicht bildschirmfüllend
+ *   aufgeblasen wird, aber auch nicht winzig wirkt,
+ * - mehrere Nodes: so viel wie möglich (bis 250 %).
+ */
+function treeFitMaxZoom() {
+  const visibleCount = flowNodes.value.reduce(
+    (count, node) => node.hidden ? count : count + 1,
+    0
+  )
+
+  return visibleCount <= 1 ? 0.8 : 2.5
+}
+
+function fitContentSmart() {
+  fitView({
+    padding: 0.1,
+    duration: 200,
+    maxZoom: treeFitMaxZoom()
+  })
+}
+
+/** Passt den Viewport nach einem Tree-Wechsel auf die sichtbaren Nodes an. */
+function runPendingTreeFit() {
+  if (!pendingTreeFit) {
+    return
+  }
+
+  pendingTreeFit = false
+  clearTimeout(pendingTreeFitTimer)
+  pendingTreeFitTimer = null
+
+  fitView({padding: 0.1, duration: 0, maxZoom: treeFitMaxZoom()})
+}
+
+/**
+ * Wartet auf die Node-Messung nach einem Tree-Wechsel. `onNodesInitialized`
+ * löst den Fit aus; der Timer greift, falls das Event nicht erneut feuert.
+ */
+function scheduleTreeFit() {
+  pendingTreeFit = true
+  clearTimeout(pendingTreeFitTimer)
+  pendingTreeFitTimer = setTimeout(runPendingTreeFit, 320)
+}
+
+/** Bricht einen noch ausstehenden Fit ab (z. B. Deep-Link zentriert selbst). */
+function cancelPendingTreeFit() {
+  pendingTreeFit = false
+  clearTimeout(pendingTreeFitTimer)
+  pendingTreeFitTimer = null
+}
+
 function switchSkillTree(skillTreeId, options = {}) {
   if (!allSkillTrees.value[skillTreeId]) {
     return
@@ -7581,8 +8006,53 @@ function switchSkillTree(skillTreeId, options = {}) {
 }
 
 /**
- * Deep-Link (z. B. aus der Skills-Seite): `?tree=&node=` Ã¶ffnet den Tree,
- * selektiert den Node und zentriert den Canvas darÃ¼ber. Danach wird die
+ * Klappt alle Vorfahren eines Nodes auf. Nötig für Deep-Links (Skills-Seite,
+ * Storyline), weil ein Tree beim Öffnen eingeklappt startet und der Ziel-
+ * Node sonst unsichtbar bliebe.
+ */
+function expandAncestorsOf(nodeId) {
+  if (!nodeId || collapsedNodeIds.value.length === 0) {
+    return
+  }
+
+  const parents = new Map()
+
+  for (const edge of edges.value) {
+    if (isSubtreeEndpoint(edge.source) || isSubtreeEndpoint(edge.target)) {
+      continue
+    }
+
+    if (!parents.has(edge.target)) {
+      parents.set(edge.target, [])
+    }
+
+    parents.get(edge.target).push(edge.source)
+  }
+
+  const collapsed = new Set(collapsedNodeIds.value)
+  const queue = [...(parents.get(nodeId) ?? [])]
+  const seen = new Set()
+
+  while (queue.length > 0) {
+    const parentId = queue.pop()
+
+    if (seen.has(parentId)) {
+      continue
+    }
+
+    seen.add(parentId)
+    collapsed.delete(parentId)
+    queue.push(...(parents.get(parentId) ?? []))
+  }
+
+  if (collapsed.size !== collapsedNodeIds.value.length) {
+    collapsedNodeIds.value = [...collapsed]
+  }
+}
+
+/**
+ * Deep-Link (z. B. aus der Skills-Seite): `?tree=&node=` öffnet den Tree,
+ * selektiert den Node und zentriert den Canvas darüber. Danach wird die
  * Query entfernt, damit ein Reload nicht erneut springt.
  */
 async function focusNodeFromQuery() {
@@ -7607,6 +8077,10 @@ async function focusNodeFromQuery() {
   const node = nodes.value.find(item => String(item.id) === nodeId)
 
   if (node) {
+    expandAncestorsOf(node.id)
+    await nextTick()
+
+    cancelPendingTreeFit()
     handleNodeClick({node})
 
     const width = node.dimensions?.width || 160
@@ -8833,6 +9307,131 @@ function addSkill() {
  * Ã–ffnet den BestÃ¤tigungsdialog fÃ¼r einen Node (aus dem Node-MenÃ¼ oder
  * dem Detail-Panel).
  */
+function addTextNode() {
+  if (!isEditMode.value) {
+    return
+  }
+
+  const id = crypto.randomUUID()
+
+  const textNode = {
+    id,
+    type: 'text',
+    position: getViewportCenterPosition(),
+    data: {
+      id,
+      title: 'Neuer Text',
+      description: '',
+      size: {
+        width: 300,
+        height: 160
+      }
+    }
+  }
+
+  nodes.value = [
+    ...nodes.value,
+    textNode
+  ]
+
+  selectedNode.value = textNode
+}
+
+/**
+ * Aktualisiert Daten eines Text-/Inhalts-Nodes. `size` wird mitgespeichert
+ * und beim nächsten Layout als gemessene Node-Größe verwendet.
+ */
+function updateTextNode(nodeId, patch) {
+  nodes.value = nodes.value.map(node => {
+    if (node.id !== nodeId) {
+      return node
+    }
+
+    return {
+      ...node,
+      data: {
+        ...node.data,
+        ...patch
+      }
+    }
+  })
+
+  if (selectedNode.value?.id === nodeId) {
+    selectedNode.value = nodes.value.find(node => node.id === nodeId)
+  }
+}
+
+function updateNodeSize(nodeId, size) {
+  updateTextNode(nodeId, {size})
+}
+
+function addContentNode() {
+  if (!isEditMode.value) {
+    return
+  }
+
+  const id = crypto.randomUUID()
+
+  const contentNode = {
+    id,
+    type: 'content',
+    position: getViewportCenterPosition(),
+    data: {
+      id,
+      contentType: 'image',
+      imageUrl: '',
+      musicTrackId: '',
+      videoSource: 'youtube',
+      videoUrl: '',
+      videoId: '',
+      linkUrl: '',
+      linkTitle: '',
+      size: {
+        width: 300,
+        height: 200
+      }
+    }
+  }
+
+  nodes.value = [
+    ...nodes.value,
+    contentNode
+  ]
+
+  selectedNode.value = contentNode
+}
+
+function openContentNodeDialog(nodeId) {
+  const node = nodes.value.find(item => item.id === nodeId)
+
+  if (!node || !isEditMode.value) {
+    return
+  }
+
+  contentNodeId.value = nodeId
+  contentNodeData.value = {...node.data}
+  showContentNodeDialog.value = true
+}
+
+function saveContentNode(payload) {
+  if (contentNodeId.value) {
+    updateTextNode(contentNodeId.value, payload)
+  }
+
+  showContentNodeDialog.value = false
+  contentNodeId.value = ''
+  contentNodeData.value = null
+}
+
+function openContentVideo(video) {
+  if (!video) {
+    return
+  }
+
+  contentVideo.value = video
+  showContentVideo.value = true
+}
+
 function requestDeleteSkill(nodeId) {
   const node = nodes.value.find(item => item.id === nodeId)
 
@@ -8911,7 +9510,12 @@ function duplicateSkill(nodeId) {
     id: newId
   }
 
-  if (clone.type !== 'header' && clone.type !== 'externalLink') {
+  if (
+    clone.type !== 'header' &&
+    clone.type !== 'externalLink' &&
+    clone.type !== 'text' &&
+    clone.type !== 'content'
+  ) {
     clone.data = normalizeSkillProgressData(clone.data)
   }
 
@@ -9119,7 +9723,12 @@ function pasteSkill() {
     id: newId
   }
 
-  if (clone.type !== 'header' && clone.type !== 'externalLink') {
+  if (
+    clone.type !== 'header' &&
+    clone.type !== 'externalLink' &&
+    clone.type !== 'text' &&
+    clone.type !== 'content'
+  ) {
     clone.data = normalizeSkillProgressData(clone.data)
   }
 
@@ -9821,6 +10430,10 @@ function buildFocusTargets(focusId, spacing) {
     return null
   }
 
+  const tierMap = buildFocusTierMap()
+  const mode = layoutHauptpfadMode(tierMap)
+  const nodeById = new Map(nodes.value.map(node => [node.id, node]))
+
   const adjacency = buildLayoutAdjacency()
   const distance = new Map([[focusId, 0]])
   const queue = [focusId]
@@ -9860,11 +10473,12 @@ function buildFocusTargets(focusId, spacing) {
   let previousHeight = 0
 
   distances.forEach((d, index) => {
-    const row = groups.get(d)
-      .slice()
-      .sort((a, b) =>
-        a.position.x - b.position.x || a.id.localeCompare(b.id)
-      )
+    const row = orderIdsByFocusPriority(
+      groups.get(d).map(node => node.id),
+      tierMap,
+      id => nodeById.get(id)?.position?.x ?? 0,
+      mode
+    ).map(id => nodeById.get(id))
     const sizes = row.map(node =>
       nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
     )
@@ -9898,76 +10512,8 @@ function buildFocusTargets(focusId, spacing) {
  * Rang-Zeile so, dass der Knoten der lÃ¤ngsten Prerequisite-Kette exakt
  * in der Mitte (x = 0) liegt. Zweige bleiben dadurch links/rechts.
  */
-function centerPrerequisiteSpine(targets) {
-  const prerequisiteEdges = edges.value.filter(edge =>
-    edge.data?.type === 'prerequisite' &&
-    targets.has(edge.source) &&
-    targets.has(edge.target) &&
-    !isSubtreeEndpoint(edge.source) &&
-    !isSubtreeEndpoint(edge.target)
-  )
-
-  if (prerequisiteEdges.length === 0) {
-    return false
-  }
-
-  const ids = [...targets.keys()]
-  const adjacency = new Map(ids.map(id => [id, []]))
-  const indegree = new Map(ids.map(id => [id, 0]))
-
-  for (const edge of prerequisiteEdges) {
-    adjacency.get(edge.source).push(edge.target)
-    indegree.set(edge.target, indegree.get(edge.target) + 1)
-  }
-
-  const queue = ids.filter(id => indegree.get(id) === 0)
-  const order = []
-
-  while (queue.length > 0) {
-    const id = queue.shift()
-    order.push(id)
-
-    for (const next of adjacency.get(id)) {
-      indegree.set(next, indegree.get(next) - 1)
-
-      if (indegree.get(next) === 0) {
-        queue.push(next)
-      }
-    }
-  }
-
-  const distance = new Map(ids.map(id => [id, 0]))
-  const previous = new Map()
-
-  for (const id of order) {
-    for (const next of adjacency.get(id)) {
-      if (distance.get(id) + 1 > distance.get(next)) {
-        distance.set(next, distance.get(id) + 1)
-        previous.set(next, id)
-      }
-    }
-  }
-
-  if (order.length === 0) {
-    return false
-  }
-
-  let endId = order[0]
-
-  for (const id of order) {
-    if (distance.get(id) > distance.get(endId)) {
-      endId = id
-    }
-  }
-
-  const chain = []
-
-  while (endId) {
-    chain.unshift(endId)
-    endId = previous.get(endId)
-  }
-
-  if (chain.length < 2) {
+function centerSpineRows(targets, chain) {
+  if (!Array.isArray(chain) || chain.length < 2) {
     return false
   }
 
@@ -10001,6 +10547,127 @@ function centerPrerequisiteSpine(targets) {
   return true
 }
 
+/**
+ * Längste Kette in einem gerichteten Kantensatz (Topo-Sort + Longest-Path,
+ * zyklensicher). Die Reihenfolge der Kanten entscheidet bei Gleichstand:
+ * zuerst übergebene Kanten gewinnen.
+ */
+function findLongestChain(targets, chainEdges) {
+  const ids = [...targets.keys()]
+  const adjacency = new Map(ids.map(id => [id, []]))
+  const indegree = new Map(ids.map(id => [id, 0]))
+
+  for (const edge of chainEdges) {
+    if (!adjacency.has(edge.source) || !adjacency.has(edge.target)) {
+      continue
+    }
+
+    adjacency.get(edge.source).push(edge.target)
+    indegree.set(edge.target, indegree.get(edge.target) + 1)
+  }
+
+  const queue = ids.filter(id => indegree.get(id) === 0)
+  const order = []
+
+  while (queue.length > 0) {
+    const id = queue.shift()
+    order.push(id)
+
+    for (const next of adjacency.get(id)) {
+      indegree.set(next, indegree.get(next) - 1)
+
+      if (indegree.get(next) === 0) {
+        queue.push(next)
+      }
+    }
+  }
+
+  if (order.length === 0) {
+    return []
+  }
+
+  const distance = new Map(ids.map(id => [id, 0]))
+  const previous = new Map()
+
+  for (const id of order) {
+    for (const next of adjacency.get(id)) {
+      if (distance.get(id) + 1 > distance.get(next)) {
+        distance.set(next, distance.get(id) + 1)
+        previous.set(next, id)
+      }
+    }
+  }
+
+  let endId = order[0]
+
+  for (const id of order) {
+    if (distance.get(id) > distance.get(endId)) {
+      endId = id
+    }
+  }
+
+  const chain = []
+
+  while (endId) {
+    chain.unshift(endId)
+    endId = previous.get(endId)
+  }
+
+  return chain
+}
+
+function findPrerequisiteChain(targets) {
+  const chainEdges = edges.value
+    .filter(edge =>
+      edge.data?.type === 'prerequisite' &&
+      targets.has(edge.source) &&
+      targets.has(edge.target) &&
+      !isSubtreeEndpoint(edge.source) &&
+      !isSubtreeEndpoint(edge.target)
+    )
+    .map(edge => ({source: edge.source, target: edge.target}))
+
+  return findLongestChain(targets, chainEdges)
+}
+
+/**
+ * Hauptpfad-Kette: zusammenhängende Q-Nodes über gerichtete Kanten.
+ * Prerequisite-Kanten werden zuerst eingereiht, damit der Hauptpfad
+ * hierarchisch bleibt und nicht über eine "Verwandt"-Kante abbiegt.
+ */
+function findHauptpfadChain(targets) {
+  const tierMap = buildFocusTierMap()
+  const chainEdges = edges.value
+    .filter(edge =>
+      targets.has(edge.source) &&
+      targets.has(edge.target) &&
+      tierMap.get(edge.source) === 4 &&
+      tierMap.get(edge.target) === 4 &&
+      !isSubtreeEndpoint(edge.source) &&
+      !isSubtreeEndpoint(edge.target)
+    )
+    .map(edge => ({
+      source: edge.source,
+      target: edge.target,
+      priority: layoutEdgePriority(edge)
+    }))
+    .sort((a, b) => b.priority - a.priority)
+
+  return findLongestChain(targets, chainEdges)
+}
+
+/**
+ * Prerequisite-Mitte: bevorzugt die Hauptpfad-Kette (Q), sonst die längste
+ * Prerequisite-Kette; die jeweilige Zeile wird mittig (x = 0) ausgerichtet.
+ */
+function centerPrerequisiteSpine(targets) {
+  if (centerSpineRows(targets, findHauptpfadChain(targets))) {
+    return true
+  }
+
+  return centerSpineRows(targets, findPrerequisiteChain(targets))
+}
+
 const LAYOUT_EDGE_PRIORITY = {
   prerequisite: 4,
   recommended: 3,
@@ -10026,6 +10693,135 @@ function layoutSpacingSettings() {
       nodesep: 60,
       ranksep: 100
     }
+}
+
+/**
+ * Fokus-Stufe je Node im Layout (4 = Hauptpfad). Wird einmal pro Layout-Lauf
+ * gebaut, damit die Sortier-Helfer nicht pro Vergleich im Node-Array suchen.
+ */
+function buildFocusTierMap() {
+  const map = new Map()
+
+  for (const node of nodes.value) {
+    map.set(node.id, normalizeFocusTier(node?.data?.focusTier))
+  }
+
+  return map
+}
+
+/**
+ * 'off' = Layout unverändert · 'first' = Hauptpfad zuerst ·
+ * 'center' = Hauptpfad in die Mitte, Rest drumherum.
+ */
+function layoutHauptpfadMode(tierMap) {
+  for (const tier of tierMap.values()) {
+    if (tier !== 4) {
+      continue
+    }
+
+    const mode = skillTreeSettingsStore.hauptpfadLayout
+
+    return mode === 'off'
+      ? 'off'
+      : (mode === 'first' ? 'first' : 'center')
+  }
+
+  return 'off'
+}
+
+/**
+ * Sortiert eine Reihe nach Fokus-Priorität. `center` stellt die höchste
+ * Stufe in die Mitte und verteilt den Rest links/rechts (X-Reihenfolge).
+ */
+function orderIdsByFocusPriority(ids, tierMap, xOf, mode) {
+  const base = ids.slice().sort(
+    (a, b) => xOf(a) - xOf(b) || a.localeCompare(b)
+  )
+
+  if (mode === 'off' || base.length < 2) {
+    return base
+  }
+
+  const tierOf = id => tierMap.get(id) ?? 0
+
+  // Nur Reihen mit Hauptpfad umsortieren – alles andere bleibt wie bisher.
+  if (!base.some(id => tierOf(id) === 4)) {
+    return base
+  }
+
+  const maxTier = Math.max(...base.map(tierOf))
+
+  if (maxTier <= 0) {
+    return base
+  }
+
+  if (mode === 'first') {
+    return base.slice().sort(
+      (a, b) => tierOf(b) - tierOf(a) || xOf(a) - xOf(b) || a.localeCompare(b)
+    )
+  }
+
+  const head = base.filter(id => tierOf(id) === maxTier)
+  const rest = base.filter(id => tierOf(id) !== maxTier)
+  const leftCount = Math.floor(rest.length / 2)
+
+  return [
+    ...rest.slice(0, leftCount),
+    ...head,
+    ...rest.slice(leftCount)
+  ]
+}
+
+/**
+ * Dagre kennt keine Gewichte. Nach dem Lauf werden die Zeilen mit
+ * Hauptpfad-Nodes neu geordnet und um ihre bisherige Mitte gepackt; alle
+ * anderen Zeilen bleiben unangetastet.
+ */
+function orderRanksByFocusPriority(targets, spacing, tierMap, mode) {
+  const ranks = new Map()
+
+  for (const [id, position] of targets) {
+    const key = Math.round(position.y)
+
+    if (!ranks.has(key)) {
+      ranks.set(key, [])
+    }
+
+    ranks.get(key).push(id)
+  }
+
+  for (const ids of ranks.values()) {
+    if (!ids.some(id => (tierMap.get(id) ?? 0) === 4)) {
+      continue
+    }
+
+    const ordered = orderIdsByFocusPriority(
+      ids,
+      tierMap,
+      id => targets.get(id).x,
+      mode
+    )
+    const widths = ordered.map(id => nodeSizeOf(id).width)
+    const totalWidth = widths.reduce((sum, width) => sum + width, 0) +
+      spacing.nodesep * Math.max(0, ordered.length - 1)
+    const centerX = ids.reduce(
+      (sum, id) => sum + targets.get(id).x,
+      0
+    ) / ids.length
+
+    let x = centerX - totalWidth / 2
+
+    ordered.forEach((id, index) => {
+      const width = widths[index]
+
+      targets.set(id, {
+        x: x + width / 2,
+        y: targets.get(id).y
+      })
+
+      x += width + spacing.nodesep
+    })
+  }
 }
 
 /**
@@ -10056,7 +10852,7 @@ function isForestAncestor(ancestorId, nodeId, parentOf) {
  * - Kanten, die einen Zyklus schlieÃŸen wÃ¼rden, werden Ã¼bersprungen.
  * Die Ã¼brigen Kanten bleiben sichtbar, hÃ¤ngen den Node aber nicht um.
  */
-function buildPrimaryForest() {
+function buildPrimaryForest(tierMap = new Map(), mode = 'off') {
   const nodeById = new Map(nodes.value.map(node => [node.id, node]))
   const parentOf = new Map()
   const parentPriority = new Map()
@@ -10086,9 +10882,7 @@ function buildPrimaryForest() {
   }
 
   const xOf = id => nodeById.get(id)?.position?.x ?? 0
-  const sortIds = ids => ids.slice().sort(
-    (a, b) => xOf(a) - xOf(b) || a.localeCompare(b)
-  )
+  const sortIds = ids => orderIdsByFocusPriority(ids, tierMap, xOf, mode)
 
   const childrenOf = new Map(nodes.value.map(node => [node.id, []]))
   const roots = []
@@ -10103,8 +10897,8 @@ function buildPrimaryForest() {
     }
   }
 
-  for (const ids of childrenOf.values()) {
-    ids.sort((a, b) => xOf(a) - xOf(b) || a.localeCompare(b))
+  for (const [parentId, ids] of childrenOf) {
+    childrenOf.set(parentId, sortIds(ids))
   }
 
   return {
@@ -10162,7 +10956,9 @@ function centerTreePositions(positions) {
  * einen Zweig nach links zieht, sortiert ihn beim nÃ¤chsten Layout nach links.
  */
 function buildTreeTargets(spacing) {
-  const {childrenOf, roots} = buildPrimaryForest()
+  const tierMap = buildFocusTierMap()
+  const mode = layoutHauptpfadMode(tierMap)
+  const {childrenOf, roots} = buildPrimaryForest(tierMap, mode)
   const sizes = new Map(
     nodes.value.map(node => [node.id, nodeSizeOf(node.id)])
   )
@@ -10424,11 +11220,11 @@ function buildDagreTargets(mode, spacing) {
 
   dagre.layout(graph)
 
-  return new Map(
+  const targets = new Map(
     nodes.value.map(node => {
       const position = graph.node(node.id)
 
-      // Dagre liefert bereits den Mittelpunkt â€“ genau unsere Semantik.
+      // Dagre liefert bereits den Mittelpunkt – genau unsere Semantik.
       return [
         node.id,
         {
@@ -10438,6 +11234,15 @@ function buildDagreTargets(mode, spacing) {
       ]
     })
   )
+
+  const tierMap = buildFocusTierMap()
+  const hauptpfadMode = layoutHauptpfadMode(tierMap)
+
+  if (hauptpfadMode !== 'off') {
+    orderRanksByFocusPriority(targets, spacing, tierMap, hauptpfadMode)
+  }
+
+  return targets
 }
 
 function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
@@ -10901,7 +11706,7 @@ function fitLayoutContent(bounds) {
       Math.min(
         (rect.width - paddingX * 2) / width,
         (rect.height - paddingTop - paddingBottom) / height,
-        1.2
+        treeFitMaxZoom()
       )
     )
   )
@@ -10931,6 +11736,16 @@ function handleNodeClick({node, event}) {
   // External-Link-Nodes Ã¶ffnen beim Klick die URL (im Node selbst) und
   // haben kein Detail-Panel mit State/Mastery.
   if (node?.type === 'externalLink') {
+    return
+  }
+
+  // Text-Nodes werden direkt in der Bubble bearbeitet, kein Skill-Panel.
+  if (node?.type === 'text') {
+    return
+  }
+
+  // Content-Nodes werden über ihren Dialog bearbeitet, kein Skill-Panel.
+  if (node?.type === 'content') {
     return
   }
 
@@ -12496,7 +13311,12 @@ function updateSkillAvailability(options = {}) {
   // Pass 1: Skills. Header werden hier ausgelassen und erst danach
   // anhand der aktualisierten Skill-States berechnet.
   nodes.value = nodes.value.map(node => {
-    if (node.type === 'header' || node.type === 'externalLink') {
+    if (
+      node.type === 'header' ||
+      node.type === 'externalLink' ||
+      node.type === 'text' ||
+      node.type === 'content'
+    ) {
       return node
     }
 
@@ -12951,6 +13771,10 @@ body.body--dark .skill-detail-panel {
   color: #f9a8d4;
 }
 
+.skill-detail-panel__focus-badge--4 {
+  color: #a78bfa;
+}
+
 // FOKUS-STUFE (Detail-Panel-Header)
 .skill-detail-panel__focus-btn {
   --focus-color: #64748b;
@@ -12988,6 +13812,13 @@ body.body--dark .skill-detail-panel {
 
     box-shadow: 0 0 8px rgba(190, 24, 93, 0.35);
   }
+
+  &--4 {
+    --focus-color: #6d28d9;
+    --focus-bg: rgba(124, 58, 237, 0.14);
+
+    box-shadow: 0 0 8px rgba(124, 58, 237, 0.35);
+  }
 }
 
 .skill-detail-panel__focus-btn__label {
@@ -13013,6 +13844,13 @@ body.body--dark .skill-detail-panel__focus-btn {
     --focus-bg: rgba(249, 168, 212, 0.16);
 
     box-shadow: 0 0 10px rgba(249, 168, 212, 0.4);
+  }
+
+  &--4 {
+    --focus-color: #a78bfa;
+    --focus-bg: rgba(167, 139, 250, 0.16);
+
+    box-shadow: 0 0 10px rgba(167, 139, 250, 0.4);
   }
 }
 

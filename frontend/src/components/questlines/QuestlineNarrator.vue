@@ -21,8 +21,15 @@
       v-if="runner.currentQuestline"
       ref="cardRef"
       class="questline-narrator"
-      :class="{'questline-narrator--with-character': showCharacter}"
+      :class="{
+        'questline-narrator--with-character': showCharacter,
+        'questline-narrator--collapsed': isCollapsed
+      }"
     >
+      <div
+        v-show="!isCollapsed"
+        class="questline-narrator__expanded"
+      >
       <!-- HEADER -->
       <q-card-section class="questline-narrator__header">
         <q-icon
@@ -64,11 +71,11 @@
           flat
           round
           dense
-          icon="close"
-          aria-label="Questline schließen"
-          @click="runner.close"
+          icon="mdi-chevron-down"
+          aria-label="Narrator einklappen"
+          @click.stop="isCollapsed = true"
         >
-          <q-tooltip>Questline schließen</q-tooltip>
+          <q-tooltip>Einklappen</q-tooltip>
         </q-btn>
       </q-card-section>
 
@@ -143,7 +150,7 @@
         <QuestlineResponseButton
           v-for="response in currentResponses"
           :key="response.id"
-          :title="response.title"
+          :title="resolveResponseTitle(response)"
           :meta="responseMeta(response, {surface: 'dialog'})"
           :disable="!isResponseActionable(response)"
           :tooltip="responseTooltip(response)"
@@ -190,6 +197,22 @@
         </div>
       </div>
 
+      <!-- REWARDS DIESES LAUFS -->
+      <div
+        v-if="rewardChips.length"
+        class="questline-narrator__rewards"
+      >
+        <span
+          v-for="chip in rewardChips"
+          :key="chip.key"
+          class="questline-narrator__reward-chip"
+          :class="`questline-narrator__reward-chip--${chip.tone}`"
+        >
+          <q-icon :name="chip.icon" size="13px"/>
+          {{ chip.text }}
+        </span>
+      </div>
+
       <q-separator class="questline-narrator__separator"/>
 
       <!-- ACTIONS: links Zurück, mittig Storyline-Sprung, rechts Weiter/Schließen -->
@@ -201,11 +224,13 @@
             flat
             dense
             icon="mdi-arrow-left"
-            aria-label="Vorheriger Text"
-            :disable="runner.isFirstStep"
+            aria-label="Zurück"
+            :disable="runner.isFirstStep && !hasSurfaceBack"
             @click.stop="goPrevious"
           >
-            <q-tooltip>Zurück</q-tooltip>
+            <q-tooltip>
+              {{ hasSurfaceBack ? `${surfaceBackLabel} schließen` : 'Zurück' }}
+            </q-tooltip>
           </q-btn>
         </div>
 
@@ -254,12 +279,98 @@
           />
         </div>
       </q-card-actions>
+      </div>
+
+      <q-card-section
+        v-show="isCollapsed"
+        class="questline-narrator__collapsed"
+        role="button"
+        tabindex="0"
+        aria-label="Narrator ausklappen"
+        @click="isCollapsed = false"
+        @keydown.enter.prevent="isCollapsed = false"
+        @keydown.space.prevent="isCollapsed = false"
+      >
+          <div class="questline-narrator__collapsed-avatar">
+            <q-img
+              v-if="displayImageUrl"
+              :src="displayImageUrl"
+              fit="cover"
+              class="questline-narrator__collapsed-img"
+            >
+              <template #error>
+                <q-icon name="mdi-account-voice" size="24px" color="primary"/>
+              </template>
+            </q-img>
+
+            <q-icon
+              v-else
+              name="mdi-account-voice"
+              size="24px"
+              color="primary"
+            />
+          </div>
+
+          <div class="questline-narrator__collapsed-heading">
+            <div class="questline-narrator__title">
+              {{ resolveQuestlineTitle(runner.currentQuestline) }}
+            </div>
+            <div class="questline-narrator__collapsed-step">
+              Schritt {{ runner.stepIndex + 1 }} von {{ runner.stepCount }}
+            </div>
+          </div>
+
+          <div
+            v-if="rewardChips.length"
+            class="questline-narrator__collapsed-rewards"
+          >
+            <span
+              v-for="chip in rewardChips.slice(0, 2)"
+              :key="chip.key"
+              class="questline-narrator__reward-chip"
+              :class="`questline-narrator__reward-chip--${chip.tone}`"
+            >
+              <q-icon :name="chip.icon" size="12px"/>
+              {{ chip.text }}
+            </span>
+          </div>
+
+          <q-space/>
+
+          <q-btn
+            v-if="hasSurfaceBack"
+            class="toolbar-btn"
+            flat
+            round
+            dense
+            icon="mdi-arrow-left"
+            aria-label="Zurück"
+            @click.stop="goPrevious"
+          >
+            <q-tooltip>
+              {{ surfaceBackLabel }} schließen
+            </q-tooltip>
+          </q-btn>
+
+          <q-btn
+            class="toolbar-btn"
+            flat
+            round
+            dense
+            icon="mdi-chevron-up"
+            aria-label="Narrator ausklappen"
+            @click.stop="isCollapsed = false"
+          >
+            <q-tooltip>Ausklappen</q-tooltip>
+          </q-btn>
+        </q-card-section>
     </q-card>
   </q-dialog>
 </template>
 
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {storeToRefs} from 'pinia'
 import {Notify} from 'quasar'
 import {useRoute, useRouter} from 'vue-router'
 
@@ -272,6 +383,10 @@ import {
 import {normalizeQuestlineSoundUrl} from '@/data/questlines/questlineSounds'
 import {useQuestlineResponseActions} from '@/composables/useQuestlineResponseActions'
 import {useQuestlineResponsePresentation} from '@/composables/useQuestlineResponsePresentation'
+import {useToolSurfaceHistory} from '@/composables/useToolSurfaceHistory'
+import {useQuestlineRewards} from '@/composables/useQuestlineRewards'
+import {buildQuestlineRewardChips} from '@/data/questlineRewardChips'
+import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
 import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
 import {useQuestlineNarratorOffset} from '@/composables/useQuestlineNarratorOffset'
 import {
@@ -296,7 +411,7 @@ const runner = useStoreQuestlineRunner()
 const storeConfig = useStoreConfig()
 const skillTreeSettings = useSkillTreeSettingsStore()
 const responseActions = useQuestlineResponseActions()
-const {questlineTitle: resolveQuestlineTitle} = useQuestlineLabels()
+const {questlineTitle: resolveQuestlineTitle, responseTitle: resolveResponseTitle} = useQuestlineLabels()
 const {
   isResponseActionable,
   responseTooltip,
@@ -304,6 +419,18 @@ const {
   handleSuggestion: runSuggestionAction
 } = responseActions
 const {responseMeta, suggestionMeta} = useQuestlineResponsePresentation()
+// Verlauf der über Antworten geöffneten Tool-Flächen (Zurück-Pfeil).
+const {
+  hasBack: hasSurfaceBack,
+  backLabel: surfaceBackLabel,
+  closeLast: closeSurface,
+  clear: clearSurfaceHistory
+} = useToolSurfaceHistory()
+// Punkte, die seit dem Start dieses Laufs dazugekommen sind.
+const {delta: rewardDelta} = useQuestlineRewards()
+const rewardChips = computed(
+  () => buildQuestlineRewardChips(rewardDelta.value)
+)
 const router = useRouter()
 const route = useRoute()
 
@@ -320,6 +447,9 @@ const suggestionNotice = ref('')
 // `isTyping` steuert nur Beschriftung/Tooltips, nicht das DOM. Die Zeichen
 // werden direkt in den Textknoten des RichTextViews aufgedeckt.
 const isTyping = ref(false)
+// Einklapp-Zustand liegt im gemeinsamen Store, damit Antworten, die ein
+// Tool öffnen, den Narrator automatisch minimieren können.
+const {collapsed: isCollapsed} = storeToRefs(useStoreNarratorUi())
 
 let typeTimer = null
 let textNodes = []
@@ -431,6 +561,17 @@ watch(
   {flush: 'post'}
 )
 
+// Beim Ein-/Ausklappen ändert sich die Kartenhöhe; den Seiten-Freiraum
+// sofort nachziehen, damit der Footer nicht auf dem alten Wert stehen bleibt.
+watch(
+  isCollapsed,
+  async () => {
+    await nextTick()
+    updateNarratorOffset()
+  },
+  {flush: 'post'}
+)
+
 // Questlines-Einstellung: modal (Seite blockiert) oder schwebend (Default).
 const dialogModal = computed(
   () => storeConfig.settings.questlineDialogModal === true
@@ -456,6 +597,28 @@ watch(
   () => [runner.currentId, runner.currentBlock?.id],
   () => {
     resetSuggestions()
+  }
+)
+
+// Neue Questline startet immer aufgeklappt; innerhalb eines Laufs bleibt
+// der Einklapp-Zustand erhalten.
+watch(
+  () => runner.currentId,
+  (id, previous) => {
+    if (id && id !== previous) {
+      isCollapsed.value = false
+      clearSurfaceHistory()
+    }
+  }
+)
+
+// Beim Schließen des Laufs gibt es nichts mehr zurückzuschließen.
+watch(
+  () => runner.visible,
+  visible => {
+    if (!visible) {
+      clearSurfaceHistory()
+    }
   }
 )
 
@@ -807,6 +970,11 @@ function advance() {
 // region NAVIGATION
 
 function goPrevious() {
+  // Verlauf-artig: zuerst die zuletzt geöffnete Tool-Fläche schließen.
+  if (closeSurface()) {
+    return
+  }
+
   runner.previous()
 }
 
@@ -907,6 +1075,70 @@ onBeforeUnmount(() => {
   width: min(940px, 96vw);
 }
 
+/* Eingeklappt: schmale Audio-Player-Leiste, unabhängig vom Charakter-Modus. */
+.questline-narrator--collapsed {
+  width: min(760px, 94vw);
+}
+
+.questline-narrator__collapsed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  min-height: 84px;
+  padding: 12px 14px;
+
+  cursor: pointer;
+}
+
+.questline-narrator__collapsed-avatar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--q-primary) 35%,
+    transparent
+  );
+  border-radius: 8px;
+  background: color-mix(
+    in srgb,
+    var(--q-primary) 8%,
+    transparent
+  );
+}
+
+.questline-narrator__collapsed-img {
+  width: 100%;
+  height: 100%;
+}
+
+.questline-narrator__collapsed-heading {
+  min-width: 0;
+
+  overflow: hidden;
+}
+
+.questline-narrator--collapsed .questline-narrator__title {
+  font-size: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.questline-narrator__collapsed-step {
+  margin-top: 2px;
+
+  font-size: 11px;
+  line-height: 1.2;
+  opacity: 0.65;
+}
+
 .questline-narrator__separator {
   height: 1px;
 
@@ -996,6 +1228,94 @@ onBeforeUnmount(() => {
     var(--q-primary) 20%,
     transparent
   );
+}
+
+/* Punkte, die seit dem Start dieses Laufs dazugekommen sind. */
+.questline-narrator__rewards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  padding: 0 16px 10px;
+}
+
+.questline-narrator__collapsed-rewards {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.questline-narrator__reward-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 3px;
+
+  padding: 2px 8px;
+
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 999px;
+
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.questline-narrator__collapsed-rewards .questline-narrator__reward-chip {
+  padding: 1px 6px;
+
+  font-size: 10px;
+}
+
+.questline-narrator__reward-chip--xp {
+  color: var(--q-primary);
+}
+
+.questline-narrator__reward-chip--mastery {
+  color: #f0a33c;
+}
+
+.questline-narrator__reward-chip--skill {
+  color: #4cc7e8;
+}
+
+.questline-narrator__reward-chip--level {
+  color: var(--q-positive);
+}
+
+.questline-narrator__reward-chip--mastered {
+  color: #e6c14b;
+}
+
+.questline-narrator__reward-chip--points {
+  color: #ab8df0;
+}
+
+.questline-narrator__reward-chip--quests {
+  color: color-mix(in srgb, currentColor 78%, transparent);
+}
+
+.questline-narrator__reward-chip--minutes {
+  color: #6fb1ff;
+}
+
+.questline-narrator__reward-chip--trigger {
+  color: color-mix(in srgb, currentColor 82%, transparent);
+}
+
+.questline-narrator__reward-chip--reps {
+  color: #8fd6a0;
+}
+
+.questline-narrator__reward-chip--sessions {
+  color: #7fd4c6;
+}
+
+.questline-narrator__reward-chip--food {
+  color: #e88f6b;
 }
 
 .questline-narrator__suggestions-label {

@@ -36,8 +36,50 @@ export function useQuestlineLabels() {
     })
   }
 
+  function quickButtonSubtitle(button) {
+    if (!button) {
+      return ''
+    }
+
+    return resolveText({
+      context: 'quick-button',
+      entityId: button.id,
+      field: 'subtitle',
+      fallback: button.subtitle
+    })
+  }
+
+  function blockTitle(block) {
+    if (!block) {
+      return ''
+    }
+
+    return resolveText({
+      context: 'questline-block',
+      entityId: block.id,
+      field: 'title',
+      fallback: block.title
+    })
+  }
+
+  function responseTitle(response) {
+    if (!response) {
+      return ''
+    }
+
+    return resolveText({
+      context: 'questline-response',
+      entityId: response.id,
+      field: 'title',
+      fallback: response.title
+    })
+  }
+
   return {
     questlineTitle,
-    quickButtonLabel
+    quickButtonLabel,
+    quickButtonSubtitle,
+    blockTitle,
+    responseTitle
   }
 }

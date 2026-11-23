@@ -16,7 +16,7 @@
 import {navigationFooterLinks, navigationPageLinks, navigationToolLinks} from '@/data/navigationLinks'
 import {lifestyleTools} from '@/data/lifestyleTools'
 import {resolveQuestlineResponseTrigger} from '@/data/questlines/questlineResponseTriggers'
-import {resolveRlgModuleType} from '@/data/rlg/rlgModuleTypes'
+import {resolveRlgModuleType} from '@/data/RLG/rlgModuleTypes'
 
 // Zusätzliche, nicht in der Navigation gepflegte Seiten.
 const ROUTE_ICON_FALLBACKS = {

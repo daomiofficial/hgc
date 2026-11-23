@@ -1,4 +1,11 @@
 <template>
+  <!-- Hauptpfad: weicher Schein unter der eigentlichen Linie. -->
+  <BaseEdge
+    v-if="isHauptpfad"
+    :path="path"
+    :style="glowStyle"
+  />
+
   <BaseEdge
     :path="path"
     :marker-end="markerEnd"
@@ -26,6 +33,15 @@ const props = defineProps([
   'data',
   'markerEnd'
 ])
+
+const isHauptpfad = computed(() => Boolean(props.data?.hauptpfad))
+
+const glowStyle = computed(() => ({
+  stroke: props.data?.edgeColor ?? '#d1d5db',
+  strokeWidth: 8,
+  strokeLinecap: 'round',
+  opacity: '0.18'
+}))
 
 const edgeStyle = computed(() => {
   const type = props.data?.type
@@ -63,6 +79,13 @@ const edgeStyle = computed(() => {
 
   base.stroke = props.data?.edgeColor ?? '#d1d5db'
   base.opacity = String(props.data?.edgeOpacity ?? 1)
+
+  // Hauptpfad: durchgezogen und kräftiger, damit die Kette lesbar bleibt.
+  if (isHauptpfad.value) {
+    base.strokeWidth = 4
+    base.strokeLinecap = 'round'
+    delete base.strokeDasharray
+  }
 
   base.transition = 'opacity 0.2s ease, stroke 0.2s ease'
 

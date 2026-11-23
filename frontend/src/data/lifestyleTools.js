@@ -14,12 +14,14 @@
 export const lifestyleTools = [
   {
     titleKey: 'navigation.tools.storyline.title',
+    summaryKey: 'navigation.tools.storyline.summary',
     link: '/storyline',
     icon: 'mdi-book-open-page-variant-outline',
     separatorAfter: true
   },
   {
     titleKey: 'navigation.tools.rlg.title',
+    summaryKey: 'navigation.tools.rlg.summary',
     link: '/rlg',
     icon: 'mdi-checkbox-marked-circle-auto-outline'
   },
@@ -35,11 +37,13 @@ export const lifestyleTools = [
   },
   {
     titleKey: 'navigation.tools.statistics.title',
+    summaryKey: 'navigation.tools.statistics.summary',
     link: '/statistics',
     icon: 'mdi-chart-areaspline'
   },
   {
     titleKey: 'navigation.tools.skillTree.title',
+    summaryKey: 'navigation.tools.skillTree.summary',
     link: '/skill-tree',
     icon: 'mdi-sitemap-outline'
   },
@@ -55,6 +59,7 @@ export const lifestyleTools = [
   },
   {
     titleKey: 'navigation.tools.questlines.title',
+    summaryKey: 'navigation.tools.questlines.summary',
     link: '/questlines',
     icon: 'mdi-playlist-edit'
   }

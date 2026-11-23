@@ -244,6 +244,39 @@
             </div>
 
             <div
+              v-else-if="entry.kind === 'rewards'"
+              class="storyline__entry storyline__entry--rewards"
+              :class="revealClass(entry.id)"
+              :style="revealStyle(entry.id)"
+            >
+              <div class="storyline__reward-card">
+                <div class="storyline__reward-heading">
+                  <q-icon name="mdi-trophy-outline" size="16px"/>
+                  <span>Diese Questline</span>
+                </div>
+
+                <div class="storyline__reward-chips">
+                  <span
+                    v-for="chip in buildQuestlineRewardChips(entry.rewards)"
+                    :key="chip.key"
+                    class="storyline__reward-chip"
+                    :class="`storyline__reward-chip--${chip.tone}`"
+                  >
+                    <q-icon :name="chip.icon" size="14px"/>
+                    {{ chip.text }}
+                  </span>
+                </div>
+
+                <div
+                  v-if="entry.rewards?.levelTo > entry.rewards?.levelFrom"
+                  class="storyline__reward-level"
+                >
+                  Level {{ entry.rewards.levelFrom }} → {{ entry.rewards.levelTo }}
+                </div>
+              </div>
+            </div>
+
+            <div
               v-else
               class="storyline__entry"
               :class="[
@@ -426,7 +459,7 @@
                 <QuestlineResponseButton
                   v-for="response in liveResponses"
                   :key="response.id"
-                  :title="response.title"
+                  :title="responseTitle(response)"
                   :meta="responseMeta(response, {surface: 'inline'})"
                   :disable="!liveActions.isResponseActionable(response)"
                   :tooltip="liveActions.responseTooltip(response)"
@@ -447,7 +480,7 @@
                 :class="`storyline__response-controls--${liveControlLayout}`"
               >
                 <q-btn
-                  v-if="!questlineRunner.isFirstStep"
+                  v-if="!questlineRunner.isFirstStep || hasSurfaceBack"
                   class="toolbar-btn storyline__control-btn"
                   flat
                   dense
@@ -455,7 +488,7 @@
                   color="primary"
                   icon="mdi-arrow-left"
                   label="Zurück"
-                  @click.stop="questlineRunner.previous()"
+                  @click.stop="goLiveBack"
                 />
 
                 <q-btn
@@ -517,32 +550,49 @@
 
         <div class="storyline__composer">
           <div class="storyline__quick">
-            <span class="text-caption text-grey-6">Schnellstart</span>
+            <div class="storyline__quick-head">
+              <span class="text-caption text-grey-6">Schnellstart</span>
 
-            <q-btn
-              v-for="button in quickButtons"
-              :key="button.id"
-              class="toolbar-btn"
-              dense
-              no-caps
-              outline
-              color="primary"
-              :icon="button.icon"
-              :label="quickButtonLabel(button)"
-              @click="sendIntent(button)"
-            />
+              <q-btn
+                class="toolbar-btn storyline__quick-settings"
+                flat
+                round
+                dense
+                icon="tune"
+                aria-label="Schnellstart bearbeiten"
+                @click="openQuickSettings"
+              >
+                <q-tooltip>Schnellstart bearbeiten</q-tooltip>
+              </q-btn>
+            </div>
 
-            <q-btn
-              class="toolbar-btn storyline__quick-settings"
-              flat
-              round
-              dense
-              icon="tune"
-              aria-label="Schnellstart bearbeiten"
-              @click="openQuickSettings"
-            >
-              <q-tooltip>Schnellstart bearbeiten</q-tooltip>
-            </q-btn>
+            <div class="storyline__quick-grid">
+              <q-btn
+                v-for="button in quickButtons"
+                :key="button.id"
+                class="toolbar-btn storyline__quick-button-btn"
+                dense
+                no-caps
+                align="left"
+                outline
+                color="primary"
+                :icon="button.icon"
+                :ripple="true"
+                @click="sendIntent(button)"
+              >
+                <span class="storyline__quick-button">
+                  <span class="storyline__quick-button-title">
+                    {{ quickButtonLabel(button) }}
+                  </span>
+                  <span
+                    v-if="quickButtonSubtitle(button)"
+                    class="storyline__quick-button-subtitle"
+                  >
+                    {{ quickButtonSubtitle(button) }}
+                  </span>
+                </span>
+              </q-btn>
+            </div>
           </div>
 
           <div class="storyline__input-wrap">
@@ -672,6 +722,9 @@
 
               <q-item-section>
                 <q-item-label lines="1">{{ quickButtonLabel(button) }}</q-item-label>
+                <q-item-label v-if="quickButtonSubtitle(button)" caption lines="1">
+                  {{ quickButtonSubtitle(button) }}
+                </q-item-label>
               </q-item-section>
 
               <q-item-section side>
@@ -761,6 +814,26 @@
               :entity-id="editingQuickButton.id"
               field="label"
               :fallback="editingQuickButton.label"
+            />
+          </div>
+
+          <div class="row items-start no-wrap q-gutter-sm q-mt-sm">
+            <q-input
+              v-model="editingQuickButton.subtitle"
+              class="col"
+              outlined
+              dense
+              hide-bottom-space
+              label="Untertitel"
+              placeholder="Kurzer Hinweis (optional)"
+              maxlength="60"
+            />
+
+            <LanguageTextEditorButton
+              context="quick-button"
+              :entity-id="editingQuickButton.id"
+              field="subtitle"
+              :fallback="editingQuickButton.subtitle"
             />
           </div>
 
@@ -969,6 +1042,9 @@ import {resolveQuestlineResponseTrigger} from '@/data/questlines/questlineRespon
 import {normalizeQuestlineSoundUrl} from '@/data/questlines/questlineSounds'
 import {playNextSound} from '@/composables/useQuestlineAudio'
 import {useQuestlineResponseActions} from '@/composables/useQuestlineResponseActions'
+import {useToolSurfaceHistory} from '@/composables/useToolSurfaceHistory'
+import {useQuestlineRewards} from '@/composables/useQuestlineRewards'
+import {buildQuestlineRewardChips} from '@/data/questlineRewardChips'
 import {useQuestlineResponsePresentation} from '@/composables/useQuestlineResponsePresentation'
 import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
 import {
@@ -1009,9 +1085,9 @@ const INTENT_REPLIES = {
 }
 
 const ICON_OPTIONS = [
-  {label: 'Tagesanfang', value: 'mdi-weather-sunset-up'},
+  {label: 'Erwachen', value: 'mdi-weather-sunset'},
   {label: 'Nacht / Schlaf', value: 'mdi-weather-night'},
-  {label: 'Aufgabe', value: 'mdi-format-list-checks'},
+  {label: 'Aufgabe', value: 'mdi-checkbox-marked-circle-auto-outline'},
   {label: 'Ziel', value: 'mdi-target'},
   {label: 'Training', value: 'mdi-dumbbell'},
   {label: 'Ernährung', value: 'mdi-food-apple'},
@@ -1329,7 +1405,7 @@ const liveOptionsLabel = computed(() => (
   : 'Fortfahren')
 
 const liveControlLayout = computed(() => {
-  const hasBack = !questlineRunner.isFirstStep
+  const hasBack = !questlineRunner.isFirstStep || hasSurfaceBack.value
   const hasForward = !questlineRunner.isLastStep
 
   if (hasBack && hasForward) {
@@ -1354,8 +1430,18 @@ const profileStore = useCharacterProfileStore()
 const storeConfig = useStoreConfig()
 const iconLibrary = useStoreIconLibrary()
 const liveActions = useQuestlineResponseActions()
+const {delta: liveRewardDelta} = useQuestlineRewards()
+const {
+  hasBack: hasSurfaceBack,
+  closeLast: closeSurface
+} = useToolSurfaceHistory()
 const {responseMeta, suggestionMeta} = useQuestlineResponsePresentation()
-const {quickButtonLabel, questlineTitle} = useQuestlineLabels()
+const {
+  quickButtonLabel,
+  quickButtonSubtitle,
+  questlineTitle,
+  responseTitle
+} = useQuestlineLabels()
 
 // Antwortoptionen liegen als User-Nachricht im Chat (nicht im Narrator).
 const liveOptionsHidden = ref(false)
@@ -1627,6 +1713,46 @@ function goLiveNext() {
   questlineRunner.next()
 }
 
+function goLiveBack() {
+  // Verlauf-artig: zuerst die zuletzt geöffnete Tool-Fläche schließen.
+  if (closeSurface()) {
+    return
+  }
+
+  questlineRunner.previous()
+}
+
+/**
+ * Hängt die Mini-Zusammenfassung des laufenden Laufs einmalig an den
+ * Verlauf (zentrierte Chat-Blase) – typischerweise beim Zurückkommen aus
+ * einem Tool. Bereits vorhandene Einträge pro `runId` verhindern Duplikate.
+ */
+function maybeAppendQuestlineSummary() {
+  const runId = questlineRunner.runId
+  const value = liveRewardDelta.value
+
+  if (!runId || !value?.hasAny) {
+    return
+  }
+
+  const exists = history.value.some(entry => (
+    entry.kind === 'rewards' &&
+    entry.runId === runId
+  ))
+
+  if (exists) {
+    return
+  }
+
+  appendEntry(
+    'narrator',
+    '',
+    '',
+    questlineTitle(questlineRunner.currentQuestline),
+    {kind: 'rewards', runId, rewards: {...value}}
+  )
+}
+
 async function handleLiveResponse(response) {
   const currentTitle = questlineTitle(questlineRunner.currentQuestline)
   const isSuggestion = response.trigger === 'suggest-skills'
@@ -1770,7 +1896,7 @@ function logQuestlineBlock(questline, block) {
         sourceBlockId: block.id,
         runId: questlineRunner.runId || '',
         options: responses.map(response => ({
-          title: String(response.title || '').trim(),
+          title: responseTitle(response),
           detail: responseOptionDetail(response)
         }))
       }
@@ -1819,8 +1945,6 @@ function handleStorylineEvent(event) {
       {kind: 'action', runId, sourceQuestlineId}
     )
   }
-
-  scrollToBottom()
 }
 
 watch(
@@ -1848,15 +1972,6 @@ watch(
   () => questlineRunner.currentBlock?.id,
   () => {
     syncQuestlineHistory()
-    scrollToBottom()
-  },
-  {flush: 'post'}
-)
-
-watch(
-  () => questlineRunner.visible,
-  () => {
-    scrollToBottom()
   },
   {flush: 'post'}
 )
@@ -1943,7 +2058,7 @@ function quickButtonForIntent(intent) {
   ) ?? null
 }
 
-async function sendIntent(button, displayLabel = quickButtonLabel(button)) {
+function sendIntent(button, displayLabel = quickButtonLabel(button)) {
   const intent = intentForQuickButton(button)
 
   if (button.questlineId) {
@@ -1982,8 +2097,6 @@ async function sendIntent(button, displayLabel = quickButtonLabel(button)) {
   message.value = ''
   suggestionsOpen.value = false
   inputError.value = false
-
-  await scrollToBottom()
 }
 
 async function sendMessage() {
@@ -2008,7 +2121,7 @@ async function sendMessage() {
     questlineId: ''
   }
 
-  await sendIntent(button, intent.label)
+  sendIntent(button, intent.label)
 }
 
 function openQuickSettings() {
@@ -2107,6 +2220,7 @@ onMounted(async () => {
   }
 
   syncQuestlineHistory()
+  maybeAppendQuestlineSummary()
 
   await scheduleLiveOptionsReveal()
   await scrollToBottom()
@@ -2304,6 +2418,125 @@ onMounted(async () => {
   width: 100%;
 }
 
+/* Questline-Zusammenfassung: mittig, wie eine eigene Chat-Blase. */
+.storyline__entry--rewards {
+  justify-content: center;
+  align-items: center;
+
+  width: 100%;
+}
+
+.storyline__reward-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+
+  max-width: min(84%, calc(100% - 68px));
+  padding: 10px 14px;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--q-primary) 28%,
+    transparent
+  );
+  border-radius: 12px;
+  background: color-mix(
+    in srgb,
+    var(--q-primary) 9%,
+    transparent
+  );
+
+  text-align: center;
+}
+
+.storyline__reward-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.storyline__reward-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.storyline__reward-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+
+  padding: 2px 8px;
+
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 999px;
+
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.storyline__reward-chip--xp {
+  color: var(--q-primary);
+}
+
+.storyline__reward-chip--mastery {
+  color: #f0a33c;
+}
+
+.storyline__reward-chip--skill {
+  color: #4cc7e8;
+}
+
+.storyline__reward-chip--level {
+  color: var(--q-positive);
+}
+
+.storyline__reward-chip--mastered {
+  color: #e6c14b;
+}
+
+.storyline__reward-chip--points {
+  color: #ab8df0;
+}
+
+.storyline__reward-chip--quests {
+  color: color-mix(in srgb, currentColor 78%, transparent);
+}
+
+.storyline__reward-chip--minutes {
+  color: #6fb1ff;
+}
+
+.storyline__reward-chip--trigger {
+  color: color-mix(in srgb, currentColor 82%, transparent);
+}
+
+.storyline__reward-chip--reps {
+  color: #8fd6a0;
+}
+
+.storyline__reward-chip--sessions {
+  color: #7fd4c6;
+}
+
+.storyline__reward-chip--food {
+  color: #e88f6b;
+}
+
+.storyline__reward-level {
+  font-size: 10px;
+  opacity: 0.6;
+}
+
 .storyline__narrator-avatar,
 .storyline__user-avatar {
   display: flex;
@@ -2372,6 +2605,17 @@ onMounted(async () => {
   justify-content: flex-end;
 }
 
+/* Antwortfenster: Hinweis links, Profilname rechts am Profilbild. */
+.storyline__bubble--options .storyline__meta {
+  justify-content: space-between;
+}
+
+.storyline__bubble--options .storyline__response-label {
+  order: -1;
+  margin-right: 6px;
+  margin-left: 0;
+}
+
 .storyline__response-label {
   margin-left: 6px;
 
@@ -2434,6 +2678,8 @@ onMounted(async () => {
 
 /* Eigener Profilname bleibt vollständig sichtbar (kein Ellipsis). */
 .storyline__entry--user .storyline__narrator-name {
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: none;
   overflow: visible;
 
@@ -2484,7 +2730,9 @@ onMounted(async () => {
 }
 
 .storyline__narrator-name {
-  max-width: 40%;
+  /* Bis ~20 Zeichen voll sichtbar, danach Ellipsis (Narrator-Name). */
+  flex: 0 0 auto;
+  max-width: 20ch;
   overflow: hidden;
 
   font-weight: 600;
@@ -2653,13 +2901,76 @@ onMounted(async () => {
 
 .storyline__quick {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.storyline__quick-head {
+  display: flex;
   align-items: center;
   gap: 6px;
 }
 
 .storyline__quick-settings {
   margin-left: auto;
+}
+
+.storyline__quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.storyline__quick-button-btn {
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 8px;
+}
+
+/* Inhalt linksbündig: Icon immer links, Titel direkt daneben. */
+.storyline__quick-button-btn :deep(.q-btn__content) {
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.storyline__quick-button-btn :deep(.q-btn__content > .q-icon) {
+  margin: 0;
+}
+
+.storyline__quick-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+
+  line-height: 1.05;
+  text-align: left;
+}
+
+.storyline__quick-button-title {
+  max-width: 100%;
+  overflow: hidden;
+
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.storyline__quick-button-subtitle {
+  max-width: 100%;
+  overflow: hidden;
+
+  margin-top: 1px;
+
+  font-size: 0.6rem;
+  font-weight: 400;
+  opacity: 0.55;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .storyline__input-wrap {
@@ -2744,6 +3055,38 @@ onMounted(async () => {
 
   .storyline__suggestions {
     min-width: min(300px, 88vw);
+  }
+
+  /* Mobil: 2×4 ohne Untertitel; Icon bleibt links vom Titel. */
+  .storyline__quick-grid {
+    gap: 4px;
+  }
+
+  .storyline__quick-button-btn {
+    padding: 4px 3px;
+  }
+
+  .storyline__quick-button-btn :deep(.q-btn__content) {
+    align-items: center;
+    gap: 3px;
+  }
+
+  .storyline__quick-button-btn :deep(.q-btn__content > .q-icon) {
+    font-size: 16px;
+  }
+
+  .storyline__quick-button {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .storyline__quick-button-title {
+    font-size: 0.68rem;
+    white-space: normal;
+  }
+
+  .storyline__quick-button-subtitle {
+    display: none;
   }
 }
 </style>

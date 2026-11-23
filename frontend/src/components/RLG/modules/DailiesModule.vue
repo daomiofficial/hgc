@@ -132,7 +132,7 @@
               <q-checkbox
                 v-else
                 :model-value="isQuestCompleted(props.row, day.dateString)"
-                @update:model-value="toggleQuestCompletion(props.row, day.dateString)"
+                @click.stop="event => toggleQuestCompletion(props.row, day.dateString, event)"
               />
             </q-td>
 
@@ -243,6 +243,53 @@
             label="Weekly target"
             v-model.number="questData.weeklyTarget"
           />
+
+          <q-separator class="q-my-sm"/>
+
+          <div class="text-caption text-grey-7">XP</div>
+
+          <q-select
+            v-model="questData.xpMode"
+            outlined
+            :dense="rlgSettingsStore.settings.dense"
+            :options="XP_MODE_OPTIONS"
+            option-label="label"
+            option-value="value"
+            emit-value
+            map-options
+            label="XP-Modus"
+          />
+
+          <q-select
+            v-if="questData.xpMode === 'difficulty'"
+            v-model="questData.xpDifficulty"
+            outlined
+            :dense="rlgSettingsStore.settings.dense"
+            :options="DIFFICULTY_OPTIONS"
+            option-label="label"
+            option-value="value"
+            emit-value
+            map-options
+            label="Schwierigkeit"
+          />
+
+          <q-input
+            v-if="questData.xpMode === 'duration'"
+            v-model.number="questData.xpMinutes"
+            outlined
+            type="number"
+            min="0"
+            :dense="rlgSettingsStore.settings.dense"
+            label="Minuten pro Ziel"
+          />
+
+          <div
+            v-if="questData.xpMode !== 'none'"
+            class="text-caption text-grey-7"
+          >
+            Ergibt {{ xpPreview }} XP ({{ trackingRate }} Punkte/Minute im
+            Profil). Wochenziel zählt nur zur Anzeige.
+          </div>
         </div>
       </q-card-section>
     </input-dialog>
@@ -353,7 +400,11 @@ import {getLocalDateKey} from "@/utils/dateUtils";
 
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
 import {useRLGPagesStore} from "@/stores/RLG/page-store";
+import {useStoreQuestStatistics} from "@/stores/RLG/storeQuestStatistics";
+import {useSkillTreeSettingsStore} from "@/stores/skilltree/settings-store";
 import {useStoreConfig} from "@/stores/storeConfig";
+import {useFloatingRewards} from "@/composables/useFloatingRewards";
+import {questRewardXp} from "@/data/RLG/questDifficultyRewards";
 
 import CounterPopup from "@/components/RLG/modules/assets/CounterPopup.vue";
 import InputDialog from "@/components/general/InputDialog.vue";
@@ -376,6 +427,27 @@ const props = defineProps({
 const storeConfig = useStoreConfig()
 const rlgSettingsStore = useRLGSettingsStore()
 const rlgPagesStore = useRLGPagesStore()
+const questStatisticsStore = useStoreQuestStatistics()
+const skillTreeSettings = useSkillTreeSettingsStore()
+const {spawn} = useFloatingRewards()
+
+const XP_MODE_OPTIONS = [
+  {label: 'Keine', value: 'none'},
+  {label: 'Schwierigkeit (Checkbox)', value: 'difficulty'},
+  {label: 'Dauer (Minuten pro Ziel)', value: 'duration'}
+]
+
+const DIFFICULTY_OPTIONS = Object.freeze([
+  {value: 'trivial', label: 'Trivial'},
+  {value: 'easy', label: 'Einfach'},
+  {value: 'normal', label: 'Normal'},
+  {value: 'hard', label: 'Schwer'},
+  {value: 'veryHard', label: 'Sehr schwer'}
+])
+
+const trackingRate = computed(
+  () => Number(skillTreeSettings.trackingPointsPerMinute) || 0
+)
 
 // local
 const openDialog = reactive({
@@ -474,6 +546,8 @@ function setQuestValue(quest, date, value) {
     quest.values = {}
   }
 
+  const wasCompleted = isQuestCompleted(quest, date)
+
   quest.values[date] = Math.max(0, Number(value) || 0)
 
   if (!quest.completedDates) {
@@ -488,6 +562,14 @@ function setQuestValue(quest, date, value) {
     }
   } else if (index !== -1) {
     quest.completedDates.splice(index, 1)
+  }
+
+  const isCompleted = isQuestCompleted(quest, date)
+
+  if (!wasCompleted && isCompleted) {
+    bookDailyXp(quest, date)
+  } else if (wasCompleted && !isCompleted) {
+    questStatisticsStore.untrackDaily(quest.id, date)
   }
 }
 
@@ -601,7 +683,10 @@ function editQuest(id, event) {
   const quest = modelData.value.dailyQuests.find(obj => obj.id === id)
   if (!quest) return
 
-  questData.value = copyObject(quest)
+  questData.value = {
+    ...getNewDaily(),
+    ...copyObject(quest)
+  }
   openDialog.editQuest = true
 }
 
@@ -670,7 +755,7 @@ function isQuestCompleted(quest, date) {
 /**
  * Toggles completion of a quest for a specific date.
  */
-function toggleQuestCompletion(quest, date) {
+function toggleQuestCompletion(quest, date, event = null) {
   if (!quest.completedDates) {
     quest.completedDates = []
   }
@@ -682,6 +767,52 @@ function toggleQuestCompletion(quest, date) {
   } else {
     quest.completedDates.splice(index, 1)
   }
+
+  if (index === -1) {
+    bookDailyXp(quest, date, event)
+  } else {
+    questStatisticsStore.untrackDaily(quest.id, date)
+  }
+}
+
+/** XP eines Ziels: Dauer/Schwierigkeit × Profil-Rate (0 = keine Buchung). */
+function dailyXpAmount(quest) {
+  if (quest?.xpMode === 'duration') {
+    return Math.round(
+      Math.max(0, Number(quest.xpMinutes) || 0) * trackingRate.value
+    )
+  }
+
+  if (quest?.xpMode === 'difficulty') {
+    return questRewardXp(quest.xpDifficulty, trackingRate.value)
+  }
+
+  return 0
+}
+
+const xpPreview = computed(() => dailyXpAmount(questData.value))
+
+/** Bucht das Ziel in die ToDo-Statistik; ohne XP wird eine Altbuchung entfernt. */
+function bookDailyXp(quest, date, event = null) {
+  const xp = dailyXpAmount(quest)
+
+  if (xp <= 0) {
+    questStatisticsStore.untrackDaily(quest.id, date)
+
+    return
+  }
+
+  questStatisticsStore.trackDaily(quest, date, {
+    xp,
+    difficulty: String(quest.xpDifficulty || '')
+  })
+
+  spawn({
+    type: 'xp',
+    amount: xp,
+    x: event?.clientX,
+    y: event?.clientY
+  })
 }
 
 /**

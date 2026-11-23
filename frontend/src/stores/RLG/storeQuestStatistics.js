@@ -101,7 +101,10 @@ export const useStoreQuestStatistics = defineStore(
       const newEntry = {
         id: crypto.randomUUID(),
         questId: quest.id,
-        name: quest.name
+        name: quest.name,
+        // Snapshot der Schwierigkeit: spätere Änderungen an der Quest
+        // verändern die bereits verdienten XP nicht.
+        difficulty: String(quest.difficulty || '')
       }
 
       touch(newEntry)
@@ -128,6 +131,74 @@ export const useStoreQuestStatistics = defineStore(
       }
 
       deleteEntry(date, existingEntry.id)
+    }
+
+    /**
+     * Bucht eine erledigte Daily in die ToDo-Statistik (Quelle `daily`).
+     * XP werden als Snapshot gespeichert; Dedupe pro Daily + Datum.
+     */
+    function trackDaily(daily, date, {xp = 0, difficulty = ''} = {}) {
+      const key = String(date || getLocalDateKey())
+
+      if (!statistics.value[key]) {
+        statistics.value[key] = []
+      }
+
+      const amount = Math.max(0, Math.round(Number(xp) || 0))
+      const level = String(difficulty || '')
+      const existing = statistics.value[key].find(
+        entry => entry.source === 'daily' && entry.dailyId === daily.id
+      )
+
+      if (existing) {
+        if (
+          existing.xp !== amount ||
+          existing.difficulty !== level ||
+          existing.name !== daily.name
+        ) {
+          existing.xp = amount
+          existing.difficulty = level
+          existing.name = daily.name
+          touch(existing)
+          saveStore()
+        }
+
+        return
+      }
+
+      const entry = {
+        id: crypto.randomUUID(),
+        dailyId: daily.id,
+        name: daily.name,
+        source: 'daily',
+        difficulty: level,
+        xp: amount
+      }
+
+      touch(entry)
+      statistics.value[key].push(entry)
+      saveStore()
+    }
+
+    // Entfernt die Daily-Buchung eines Tages (Uncheck/Ziel verfehlt).
+    function untrackDaily(dailyId, date) {
+      const key = String(date || getLocalDateKey())
+      const entries = statistics.value[key]
+
+      if (!Array.isArray(entries)) {
+        return
+      }
+
+      const next = entries.filter(
+        entry => !(entry.source === 'daily' && entry.dailyId === dailyId)
+      )
+
+      if (next.length === entries.length) {
+        return
+      }
+
+      statistics.value[key] = next
+      saveStore()
     }
 
     // endregion QUESTS
@@ -243,6 +314,8 @@ export const useStoreQuestStatistics = defineStore(
       resetStore,
       trackQuest,
       untrackQuest,
+      trackDaily,
+      untrackDaily,
       touchEntry,
       moveEntry,
       deleteEntry

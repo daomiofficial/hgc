@@ -59,7 +59,13 @@
                 />
               </q-item-section>
               <q-item-section>
-                {{ $t(tool.titleKey) }}
+                <q-item-label>{{ $t(tool.titleKey) }}</q-item-label>
+                <q-item-label
+                  v-if="tool.summaryKey"
+                  caption
+                >
+                  {{ $t(tool.summaryKey) }}
+                </q-item-label>
               </q-item-section>
             </q-item>
 
@@ -81,7 +87,13 @@
               />
             </q-item-section>
             <q-item-section>
-              {{ $t(statisticsTool.titleKey) }}
+              <q-item-label>{{ $t(statisticsTool.titleKey) }}</q-item-label>
+              <q-item-label
+                v-if="statisticsTool.summaryKey"
+                caption
+              >
+                {{ $t(statisticsTool.summaryKey) }}
+              </q-item-label>
             </q-item-section>
           </q-item>
 

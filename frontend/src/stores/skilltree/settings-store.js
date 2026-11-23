@@ -94,6 +94,9 @@ export const useSkillTreeSettingsStore = defineStore(
       // Typ, mit dem neue Verbindungen angelegt werden.
       defaultEdgeType: 'related',
       layoutSpacing: 'narrow',
+      // Wie der Hauptpfad (Fokus-Stufe Q) das Auto-Layout ordnet:
+      // 'center' = Hauptpfad mittig, Rest drumherum · 'first' = zuerst/links · 'off'.
+      hauptpfadLayout: 'center',
       activeSkillTreeId: 'example',
       // Zuletzt beim Skill-Tracking gewählte Kategorie.
       lastTrainingCategory: DEFAULT_TRAINING_CATEGORY,
@@ -169,6 +172,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const hoverHighlight = ref(defaults.hoverHighlight)
     const defaultEdgeType = ref(defaults.defaultEdgeType)
     const layoutSpacing = ref(defaults.layoutSpacing)
+    const hauptpfadLayout = ref(defaults.hauptpfadLayout)
     const activeSkillTreeId = ref(defaults.activeSkillTreeId)
     const lastTrainingCategory = ref(defaults.lastTrainingCategory)
     const trackingPointsPerMinute = ref(defaults.trackingPointsPerMinute)
@@ -279,6 +283,9 @@ export const useSkillTreeSettingsStore = defineStore(
           ? saved.defaultEdgeType
           : defaults.defaultEdgeType
       layoutSpacing.value = saved.layoutSpacing ?? defaults.layoutSpacing
+      hauptpfadLayout.value = ['center', 'first', 'off'].includes(saved.hauptpfadLayout)
+        ? saved.hauptpfadLayout
+        : defaults.hauptpfadLayout
       activeSkillTreeId.value =
         saved.activeSkillTreeId ?? defaults.activeSkillTreeId
       lastTrainingCategory.value =
@@ -436,6 +443,7 @@ export const useSkillTreeSettingsStore = defineStore(
           hoverHighlight: hoverHighlight.value,
           defaultEdgeType: defaultEdgeType.value,
           layoutSpacing: layoutSpacing.value,
+          hauptpfadLayout: hauptpfadLayout.value,
           activeSkillTreeId: activeSkillTreeId.value,
           lastTrainingCategory: lastTrainingCategory.value,
           trackingPointsPerMinute: trackingPointsPerMinute.value,
@@ -479,6 +487,7 @@ export const useSkillTreeSettingsStore = defineStore(
       hoverHighlight.value = defaults.hoverHighlight
       defaultEdgeType.value = defaults.defaultEdgeType
       layoutSpacing.value = defaults.layoutSpacing
+      hauptpfadLayout.value = defaults.hauptpfadLayout
       activeSkillTreeId.value = defaults.activeSkillTreeId
       lastTrainingCategory.value = defaults.lastTrainingCategory
       trackingPointsPerMinute.value = defaults.trackingPointsPerMinute
@@ -535,6 +544,7 @@ export const useSkillTreeSettingsStore = defineStore(
       hoverHighlight,
       defaultEdgeType,
       layoutSpacing,
+      hauptpfadLayout,
       activeSkillTreeId,
       lastTrainingCategory,
       trackingPointsPerMinute,

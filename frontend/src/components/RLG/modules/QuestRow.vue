@@ -12,7 +12,7 @@
       clickable
       dense
       :style="quest.checked ? 'opacity: 50%' : ''"
-      @click="onClick()"
+      @click="onClick(false, $event)"
       @contextmenu="onContextMenu"
     >
       <div class="row full-width">
@@ -37,7 +37,7 @@
           <div v-else>
             <q-checkbox
               v-model="quest.checked"
-              @click.stop="onClick(true)"
+              @click.stop="onClick(true, $event)"
             />
           </div>
         </div>
@@ -190,9 +190,12 @@ import {useI18n} from 'vue-i18n'
 
 import {useRLGPagesStore} from '@/stores/RLG/page-store'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 
 import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
 import {difficultyClass, priorityClass, questTypes} from '@/data/RLG/questClassification'
+import {questRewardXp} from '@/data/RLG/questDifficultyRewards'
+import {useFloatingRewards} from '@/composables/useFloatingRewards'
 
 // region PROPS
 
@@ -219,6 +222,8 @@ const emit = defineEmits(['edit', 'remove'])
 
 const rlgPagesStore = useRLGPagesStore()
 const questStatisticsStore = useStoreQuestStatistics()
+const skillTreeSettings = useSkillTreeSettingsStore()
+const {spawn} = useFloatingRewards()
 const $q = useQuasar()
 const {t} = useI18n()
 
@@ -247,18 +252,41 @@ if (!Array.isArray(quest.value.children)) {
  * Toggle the quest and track it in the statistics
  * @param isCheckbox if the checkbox was clicked, don't toggle (v-model does)
  */
-function onClick(isCheckbox = false) {
+function onClick(isCheckbox = false, event = null) {
   if (!quest.value.valueInputActive && !isCheckbox) {
     quest.value.checked = !quest.value.checked
   }
 
   if (quest.value.checked) {
     questStatisticsStore.trackQuest(quest.value)
+    spawnQuestReward(event)
   } else {
     questStatisticsStore.untrackQuest(quest.value.id)
   }
 
   rlgPagesStore.saveStore()
+}
+
+/**
+ * XP-Animation direkt am Klickpunkt: Dauer aus der Schwierigkeit ×
+ * Profil-Rate. Erscheint bei jedem erneuten Abhaken wieder.
+ */
+function spawnQuestReward(event) {
+  const xp = questRewardXp(
+    quest.value.difficulty,
+    Number(skillTreeSettings.trackingPointsPerMinute) || 0
+  )
+
+  if (xp <= 0) {
+    return
+  }
+
+  spawn({
+    type: 'xp',
+    amount: xp,
+    x: event?.clientX,
+    y: event?.clientY
+  })
 }
 
 /**

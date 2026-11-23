@@ -15,6 +15,22 @@
         <q-space/>
 
         <q-btn
+          v-if="seedForQuestline"
+          class="toolbar-btn"
+          flat
+          no-caps
+          dense
+          icon="mdi-restore"
+          label="Seed neu laden"
+          @click="resetToSeedContent"
+        >
+          <q-tooltip>
+            Ersetzt die Inhalte durch die ausgelieferte Seed-Version
+            (Speichern übernimmt).
+          </q-tooltip>
+        </q-btn>
+
+        <q-btn
           class="toolbar-btn"
           flat
           round
@@ -475,6 +491,16 @@
                       {{ blockListItemTitle(row.block) }}
                     </q-item-label>
 
+                    <LanguageTextEditorButton
+                      v-if="hierarchyUnlocked"
+                      context="questline-block"
+                      :entity-id="row.block.id"
+                      field="title"
+                      :fallback="row.block.title
+                        || blockContentTitle(row.block)"
+                      @click.stop
+                    />
+
                     <q-icon
                       v-if="invalidDrop && invalidDrop.id === row.block.id"
                       class="questline-editor__invalid-mark"
@@ -737,8 +763,17 @@
                       v-else
                       class="questline-editor__node-title"
                     >
-                      {{ row.response.title || 'Unbenannte Antwort' }}
+                      {{ responseTitle(row.response) || 'Unbenannte Antwort' }}
                     </span>
+
+                    <LanguageTextEditorButton
+                      v-if="hierarchyUnlocked"
+                      context="questline-response"
+                      :entity-id="row.response.id"
+                      field="title"
+                      :fallback="row.response.title || 'Unbenannte Antwort'"
+                      @click.stop
+                    />
 
                     <q-icon
                       v-if="invalidDrop && invalidDrop.id === row.response.id"
@@ -922,12 +957,15 @@
                       <q-select
                         v-if="editingResponse.trigger === 'open-route'
                           && (editingResponse.target === '/skill-tree'
-                            || editingResponse.target === '/builder')"
+                            || editingResponse.target === '/builder'
+                            || editingResponse.target === '/statistics')"
                         v-model="editingResponse.subsection"
                         outlined
                         dense
                         hide-bottom-space
-                        label="Subsection"
+                        :label="editingResponse.target === '/statistics'
+                          ? 'Tab'
+                          : 'Subsection'"
                         :options="responseSubsectionOptions"
                         option-label="label"
                         option-value="id"
@@ -939,7 +977,9 @@
                           <q-icon
                             :name="editingResponse.target === '/builder'
                               ? 'mdi-dumbbell'
-                              : 'mdi-file-tree'"
+                              : editingResponse.target === '/statistics'
+                                ? 'mdi-chart-box-outline'
+                                : 'mdi-file-tree'"
                             size="18px"
                           />
                         </template>
@@ -1037,6 +1077,44 @@
                       >
                         <template #prepend>
                           <q-icon name="mdi-format-list-bulleted" size="18px"/>
+                        </template>
+                      </q-select>
+
+                      <q-select
+                        v-if="editingResponse.trigger === 'open-ui'"
+                        v-model="editingResponse.target"
+                        outlined
+                        dense
+                        hide-bottom-space
+                        label="UI-Fläche"
+                        :options="UI_SURFACE_TARGETS"
+                        option-label="label"
+                        option-value="value"
+                        emit-value
+                        map-options
+                        options-dense
+                      >
+                        <template #prepend>
+                          <q-icon name="mdi-application-cog-outline" size="18px"/>
+                        </template>
+                      </q-select>
+
+                      <q-select
+                        v-if="editingResponse.trigger === 'open-music'"
+                        v-model="editingResponse.target"
+                        outlined
+                        dense
+                        hide-bottom-space
+                        label="Musik"
+                        :options="MUSIC_OPEN_TARGETS"
+                        option-label="label"
+                        option-value="value"
+                        emit-value
+                        map-options
+                        options-dense
+                      >
+                        <template #prepend>
+                          <q-icon name="mdi-music-box-multiple-outline" size="18px"/>
                         </template>
                       </q-select>
 
@@ -1378,7 +1456,7 @@ import {APP_ROUTES} from '@/data/appRoutes'
 import {
   RLG_MODULE_TYPE_OPTIONS,
   resolveRlgModuleType
-} from '@/data/rlg/rlgModuleTypes'
+} from '@/data/RLG/rlgModuleTypes'
 import {
   DEFAULT_QUESTLINE_INTERVAL_MINUTES,
   DEFAULT_QUESTLINE_TIME_OF_DAY,
@@ -1393,6 +1471,8 @@ import {
 } from '@/data/questlines/questlineNarratorModes'
 import {
   SLEEP_TRACK_TARGETS,
+  MUSIC_OPEN_TARGETS,
+  UI_SURFACE_TARGETS,
   QUESTLINE_RESPONSE_TRIGGERS,
   resolveQuestlineResponseTrigger
 } from '@/data/questlines/questlineResponseTriggers'
@@ -1408,6 +1488,8 @@ import {
   QUESTLINE_NEXT_SOUND_OPTIONS,
   normalizeQuestlineSoundUrl
 } from '@/data/questlines/questlineSounds'
+import {STATISTICS_TABS} from '@/data/statisticsTabs'
+import {QUESTLINE_SEEDS} from '@/data/questlines/seedQuestlines'
 import {useRLGPagesStore} from '@/stores/RLG/page-store'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import {previewSound, stopPreviewSound} from '@/composables/useQuestlineAudio'
@@ -1448,9 +1530,30 @@ const questlineAdminStore = useStoreQuestlines()
 const rlgPagesStore = useRLGPagesStore()
 
 const draft = ref(createDraft())
-const {questlineTitle} = useQuestlineLabels()
+const {questlineTitle, blockTitle, responseTitle} = useQuestlineLabels()
 const titleError = ref(false)
 const narratorImageError = ref(false)
+
+// Ausgelieferte Seed-Version dieser Questline (nur dann lässt sich der
+// Inhalt zurücksetzen).
+const seedForQuestline = computed(
+  () => QUESTLINE_SEEDS.find(seed => seed.id === props.questline?.id) ?? null
+)
+
+function resetToSeedContent() {
+  const seed = seedForQuestline.value
+
+  if (!seed) {
+    return
+  }
+
+  draft.value.blocks = seed.blocks.map(block => ({
+    ...block,
+    responses: (block.responses ?? []).map(response => ({...response}))
+  }))
+  editingBlockId.value = null
+  resetBlockSubdialogs()
+}
 
 // Sections: standardmäßig alle zugeklappt; `group` macht daraus ein Akkordeon.
 const narratorOpen = ref(false)
@@ -1521,6 +1624,8 @@ const RESPONSE_FLOW_TRIGGERS = new Set([
   'open-url',
   'open-skilltree',
   'open-rlg-module',
+  'open-music',
+  'open-ui',
   'track-sleep'
 ])
 
@@ -1587,7 +1692,7 @@ const blockDeleteMessage = computed(() => {
 const responseDeleteMessage = computed(() => {
   const response = responseToDelete.value
   const count = response ? ownedChildBlockIds(response).size : 0
-  const title = response?.title || 'Unbenannte Antwort'
+  const title = responseTitle(response) || 'Unbenannte Antwort'
 
   return count
     ? `Soll die Antwort „${title}“ mit ${count} untergeordneten ${
@@ -1806,10 +1911,28 @@ const skillTreeOptions = computed(() => {
   }))
 })
 
-const skillTreeSubsectionOptions = computed(() => [
-  {id: '', label: 'Kein spezifischer Skilltree'},
-  ...skillTreeOptions.value
-])
+const skillTreeSubsectionOptions = computed(() => {
+  const options = [
+    {id: '', label: 'Kein spezifischer Skilltree'},
+    ...skillTreeOptions.value
+  ]
+
+  // Seeds/Altbestand dürfen den Tree-Namen statt der ID speichern.
+  const current = String(editingResponse.value?.subsection || '').trim()
+
+  if (current && !options.some(option => option.id === current)) {
+    const match = skillTreeOptions.value.find(
+      option => String(option.label || '').trim().toLowerCase()
+        === current.toLowerCase()
+    )
+
+    if (match) {
+      options.push({id: current, label: match.label})
+    }
+  }
+
+  return options
+})
 
 const workoutSubsectionOptions = computed(() => {
   const options = [
@@ -1846,6 +1969,13 @@ const responseSubsectionOptions = computed(() => {
 
   if (target === '/builder') {
     return workoutSubsectionOptions.value
+  }
+
+  if (target === '/statistics') {
+    return STATISTICS_TABS.map(tab => ({
+      id: tab.value,
+      label: tab.label
+    }))
   }
 
   return []
@@ -2234,7 +2364,7 @@ function blockContentTitle(block) {
 }
 
 function blockListItemTitle(block) {
-  const title = String(block?.title || '').trim()
+  const title = String(blockTitle(block) || '').trim()
 
   return title || blockContentTitle(block) || 'Leerer Inhalt'
 }
@@ -2514,7 +2644,8 @@ function startActiveDrag(session, event) {
 
   const title = session.type === 'block'
     ? blockListItemTitle(findBlockById(session.id))
-    : findResponseSource(session.id)?.response.title || 'Unbenannte Antwort'
+    : responseTitle(findResponseSource(session.id)?.response)
+      || 'Unbenannte Antwort'
 
   dragPointer.value = {
     visible: true,

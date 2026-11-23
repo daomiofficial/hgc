@@ -57,7 +57,7 @@ import {ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useQuasar} from "quasar";
 
-import {randomChoice} from '@//utils/mathUtils'
+import {randomChoice} from '@/utils/mathUtils'
 import {bananaTimes, bananaTimesDE} from '@/data/bananaTimes'
 import {getGlobalLanguage} from '@/utils/browserUtils'
 

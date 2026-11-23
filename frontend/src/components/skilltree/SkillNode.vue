@@ -35,11 +35,14 @@
       v-if="focusTier"
       class="skill-node__focus-badge"
       :class="`skill-node__focus-badge--${focusTier}`"
-      :title="`Fokus-Stufe ${focusTierRank}`"
-      :aria-label="`Fokus-Stufe ${focusTierRank}`"
+      :title="focusTierLabelText"
+      :aria-label="focusTierLabelText"
     >
-      <q-icon name="mdi-target" size="10px"/>
-      <span>{{ focusTierRank }}</span>
+      <q-icon
+        :name="focusTier === 4 ? 'mdi-map-marker-path' : 'mdi-target'"
+        size="10px"
+      />
+      <span>{{ focusTierBadgeText }}</span>
     </div>
 
     <!-- FORTSCHRITTS-STAPEL:
@@ -877,6 +880,11 @@ import {
   NODE_PROGRESS_MODE_IDS
 } from '@/data/skilltree/progressStyles'
 import {
+  focusTierBadge,
+  focusTierLabelFor,
+  normalizeFocusTier
+} from '@/data/skilltree/focusTiers'
+import {
   getLevelLabels,
   MASTERY_MAX,
   masteryLevelFromValue,
@@ -1486,16 +1494,13 @@ const hasStackProgress = computed(
   () => showMasteryStack.value || showXpStack.value
 )
 
-const focusTier = computed(() => {
-  const value = Number(props.data?.focusTier)
+const focusTier = computed(() => normalizeFocusTier(props.data?.focusTier))
 
-  return [1, 2, 3].includes(value) ? value : 0
-})
-
-// Anzeige-Stufe: Primärer Fokus = 1 … Beobachten = 3. Der gespeicherte
-// Wert bleibt unverändert (3 = stärkster Fokus, siehe Highlight-Logik).
-const focusTierRank = computed(
-  () => (focusTier.value ? 4 - focusTier.value : 0)
+// Anzeige: Q (Hauptpfad), F1, F2, F3. Der gespeicherte Wert bleibt
+// unverändert (4 = Hauptpfad, 3 = stärkster Fokus, siehe Highlight-Logik).
+const focusTierBadgeText = computed(() => focusTierBadge(focusTier.value))
+const focusTierLabelText = computed(
+  () => focusTierLabelFor(focusTier.value)
 )
 
 // ─────────────────────────────────────────
@@ -1797,6 +1802,15 @@ const stateLabel = computed(() => {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45),
     0 0 10px color-mix(in srgb, currentColor 70%, transparent),
     0 0 20px color-mix(in srgb, currentColor 35%, transparent);
+  }
+
+  // Q „Hauptpfad": eigene Farbe, stärkster Glow.
+  &__focus-badge--4 {
+    color: #a78bfa;
+
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45),
+    0 0 12px color-mix(in srgb, currentColor 75%, transparent),
+    0 0 24px color-mix(in srgb, currentColor 40%, transparent);
   }
 
   // XP-STUFE (Modus "Stufen")

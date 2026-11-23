@@ -46,12 +46,12 @@
       :title="focusLabel"
     >
       <q-icon
-        name="mdi-target"
+        :name="focusTier === 4 ? 'mdi-map-marker-path' : 'mdi-target'"
         size="15px"
       />
 
       <span class="skill-badges__focus-label">
-        {{ focusTier ? `F${focusRank}` : 'Fokus' }}
+        {{ Number(focusTier) ? focusBadge : 'Fokus' }}
       </span>
     </span>
   </div>
@@ -61,7 +61,7 @@
 import {computed} from 'vue'
 import {useI18n} from 'vue-i18n'
 
-import {FOCUS_TIER_OPTIONS, focusTierRank} from '@/data/skilltree/focusTiers'
+import {FOCUS_TIER_OPTIONS, focusTierBadge} from '@/data/skilltree/focusTiers'
 import {MASTERY_MAX} from '@/utils/skilltree/skillProgress'
 
 const props = defineProps({
@@ -125,7 +125,7 @@ const stateLabel = computed(() => {
   return stateActive.value ? 'Aktiv (AN)' : 'Verfügbar (AUS)'
 })
 
-const focusRank = computed(() => focusTierRank(props.focusTier))
+const focusBadge = computed(() => focusTierBadge(props.focusTier))
 
 const focusLabel = computed(() => FOCUS_TIER_OPTIONS.find(
   option => option.value === Number(props.focusTier)
@@ -241,6 +241,13 @@ const focusLabel = computed(() => FOCUS_TIER_OPTIONS.find(
 
     box-shadow: 0 0 8px rgba(190, 24, 93, 0.35);
   }
+
+  &--4 {
+    --focus-color: #6d28d9;
+    --focus-bg: rgba(124, 58, 237, 0.14);
+
+    box-shadow: 0 0 8px rgba(124, 58, 237, 0.35);
+  }
 }
 
 .skill-badges__focus-label {
@@ -288,6 +295,13 @@ body.body--dark .skill-badges__focus {
     --focus-bg: rgba(249, 168, 212, 0.16);
 
     box-shadow: 0 0 10px rgba(249, 168, 212, 0.4);
+  }
+
+  &--4 {
+    --focus-color: #a78bfa;
+    --focus-bg: rgba(167, 139, 250, 0.16);
+
+    box-shadow: 0 0 10px rgba(167, 139, 250, 0.4);
   }
 }
 </style>

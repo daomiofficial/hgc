@@ -30,7 +30,7 @@ import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 import WrapperInfoText from '@/components/wrapper/WrapperInfoText.vue'
-import { getGlobalLanguage } from '@//utils/browserUtils'
+import { getGlobalLanguage } from '@/utils/browserUtils'
 
 // VARIABLES
 // framework

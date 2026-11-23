@@ -18,7 +18,15 @@
  * Workout- und Frühstück-Folgeblöcke samt Branches; v14 stellt Wake/Sleep
  * auf „Sleep-Modul öffnen“ um (kein automatisches Tracking); v15 sichert
  * das Offenbleiben der Wake/Sleep-Aktionsantworten ab; v16 lässt die
- * Wake-Info-Blöcke bei „Weiter“ enden.
+ * Wake-Info-Blöcke bei „Weiter“ enden. v17–v19 bauen die Hierarchie
+ * (`parentResponseId`), ersetzen unveränderte Seeds durch den Rework und
+ * vereinheitlichen die Ritual-Namen; v20 macht Task zu einem einzelnen
+ * Block mit vier Direktaktionen; v21 gibt Food direkte Ziele (Rezepte,
+ * Tracker, Statistik-Tab); v22 ergänzt Wake um Musik; v23 stellt die
+ * Skilltree-Fokus-Ansicht nach vorn; v24 baut Hilfe zu drei Blöcken aus,
+ * v25 lässt Hilfe nur noch über den Weiter-Pfeil blättern, v26 verlinkt den
+ * Animations-Test (Tools-Test), v27 benennt ihn so, v28 reduziert Food auf
+ * einen Block mit drei Direktaktionen.
  * Nutzer-Inhalte werden nie überschrieben.
  * -------------------------------------------------------------------------
  */
@@ -26,7 +34,7 @@
 import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 
 export const QUESTLINE_SEED_VERSION = 6
-export const QUESTLINE_SEED_CONTENT_VERSION = 18
+export const QUESTLINE_SEED_CONTENT_VERSION = 30
 
 // Harte Obergrenze für Seed-Antworten: pro Block höchstens fünf Buttons.
 // Nutzer-Inhalte bleiben davon unberührt.
@@ -56,7 +64,7 @@ export const WORKOUT_QUESTLINE_PLACEHOLDER_BLOCK_ID =
 export const QUESTLINE_SEEDS = [
   {
     id: WAKE_QUESTLINE_SEED_ID,
-    title: 'Tagesanfang',
+    title: 'Erwachen',
     trigger: 'manual',
     active: true,
     blocks: [
@@ -96,6 +104,13 @@ export const QUESTLINE_SEEDS = [
             title: 'Frühstück planen',
             trigger: 'open-route',
             target: '/nutrition',
+            closeNarrator: false
+          },
+          {
+            id: 'questline-seed-wake-response-music',
+            title: 'Musik starten',
+            trigger: 'open-music',
+            target: 'resume',
             closeNarrator: false
           }
         ]
@@ -219,8 +234,11 @@ export const QUESTLINE_SEEDS = [
         title: 'Was steht heute an?',
         text: [
           '<p><strong>Was steht heute an?</strong></p>',
-          '<p>Wir müssen nicht alles auf einmal. Such dir den Einstieg, ',
-          'der gerade passt.</p>'
+          '<p>Wir müssen nicht alles auf einmal. Schau kurz, was offen ist, ',
+          'und wähle eine Sache – zehn Minuten reichen für den Anfang. ',
+          'Danach darfst du neu entscheiden.</p>',
+          '<p>Wenn dir alles zu viel wird: alles aufschreiben, eine Sache ',
+          'markieren, den Rest warten lassen.</p>'
         ].join(''),
         responses: [
           {
@@ -231,153 +249,24 @@ export const QUESTLINE_SEEDS = [
             closeNarrator: false
           },
           {
-            id: 'questline-seed-task-response-challenges',
-            title: 'Challenges ansehen',
-            trigger: 'open-route',
-            target: '/challenges',
+            id: 'questline-seed-task-response-focus',
+            title: '10-Minuten-Fokus',
+            trigger: 'open-rlg-module',
+            target: 'timer',
             closeNarrator: false
           },
           {
-            id: 'questline-seed-task-response-breakdown',
-            title: 'Große Aufgabe zerlegen',
-            trigger: 'next',
-            target: '',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-task-response-overwhelm',
-            title: 'Zu viel im Kopf',
-            trigger: 'next',
-            target: '',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-task-response-plan',
-            title: 'Drei Dinge priorisieren',
-            trigger: 'next',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-task-plan',
-        type: 'text',
-        title: 'Aufgabe zerlegen',
-        parentResponseId: 'questline-seed-task-response-breakdown',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Erst sortieren, dann entscheiden.</strong></p>',
-          '<p>Schreib alles auf, was dir durch den Kopf geht. Danach ',
-          'markierst du nur eine Sache, die heute wirklich zählt – der Rest ',
-          'darf warten.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-task-response-tasks',
-            title: 'Aufgabenliste öffnen',
-            trigger: 'open-route',
-            target: '/rlg',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-task-response-mark-one',
-            title: 'Eine Sache markieren',
-            trigger: 'open-route',
-            target: '/rlg',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-task-response-workout',
-            title: 'Erst bewegen',
-            trigger: 'open-route',
-            target: '/builder',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-task-response-pause',
-            title: 'Fertig für jetzt',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-task-focus',
-        type: 'text',
-        title: 'Drei Dinge priorisieren',
-        parentResponseId: 'questline-seed-task-response-plan',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Zehn Minuten reichen für den Anfang.</strong></p>',
-          '<p>Nimm dir den kleinsten nächsten Schritt. Danach darfst du ',
-          'neu entscheiden: weitermachen oder bewusst aufhören.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-task-response-ten-minutes',
-            title: '10 Minuten starten',
-            trigger: 'open-route',
-            target: '/rlg',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-task-response-workout-break',
-            title: 'Workout als Pause',
-            trigger: 'open-route',
-            target: '/builder',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-task-response-food',
-            title: 'Ernährung planen',
-            trigger: 'open-route',
-            target: '/nutrition',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-task-response-done',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-task-clear',
-        type: 'text',
-        title: 'Kopf leeren',
-        parentResponseId: 'questline-seed-task-response-overwhelm',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Drei Minuten reichen.</strong></p>',
-          '<p>Atme einmal tief durch und schreib die Gedanken auf, die dich ',
-          'gerade blockieren. Danach suchst du dir die kleinste nächste ',
-          'Handlung – nicht die perfekte.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-task-response-breathe',
-            title: 'Kurz atmen',
+            id: 'questline-seed-task-response-skilltrees',
+            title: 'Main Skilltrees',
             trigger: 'open-route',
             target: '/skill-tree',
-            subsection: 'breathwork',
             closeNarrator: false
           },
           {
-            id: 'questline-seed-task-response-write',
-            title: 'Gedanken notieren',
-            trigger: 'open-route',
-            target: '/rlg',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-task-response-clear-done',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
+            id: 'questline-seed-task-response-note',
+            title: 'Kopf leeren',
+            trigger: 'open-rlg-module',
+            target: 'note',
             closeNarrator: false
           }
         ]
@@ -608,13 +497,21 @@ export const QUESTLINE_SEEDS = [
         title: 'Food: Einstieg',
         text: [
           '<p><strong>Wie möchtest du heute essen?</strong></p>',
-          '<p>Ich kann dir den Ernährungstracker öffnen oder mit dir den ',
-          'Tag grob planen.</p>'
+          '<p>Ich kann dir Rezepte zeigen, den Tracker öffnen oder die ',
+          'Statistik ansehen.</p>'
         ].join(''),
         responses: [
           {
+            id: 'questline-seed-food-response-recipes',
+            title: 'Rezepte öffnen',
+            trigger: 'open-route',
+            target: '/skill-tree',
+            subsection: 'Rezepte',
+            closeNarrator: false
+          },
+          {
             id: 'questline-seed-food-response-tracker',
-            title: 'Ernährung öffnen',
+            title: 'Ernährung loggen',
             trigger: 'open-route',
             target: '/nutrition',
             closeNarrator: false
@@ -624,103 +521,7 @@ export const QUESTLINE_SEEDS = [
             title: 'Statistik ansehen',
             trigger: 'open-route',
             target: '/statistics',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-food-response-plan',
-            title: 'Erst planen',
-            trigger: 'next',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-food-plan',
-        type: 'text',
-        title: 'Mahlzeit planen',
-        parentResponseId: 'questline-seed-food-response-plan',
-        nextMode: 'end',
-        text: [
-          '<p>Plane eine einfache Mahlzeit mit Protein, Gemüse und einer ',
-          'Kohlenhydratquelle. Du kannst sie direkt im Tracker ',
-          'nachtragen.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-food-response-plan-tracker',
-            title: 'Zum Tracker',
-            trigger: 'open-route',
-            target: '/nutrition',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-food-response-plan-stats',
-            title: 'Statistik öffnen',
-            trigger: 'open-route',
-            target: '/statistics',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-food-response-done',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-food-tracker-info',
-        type: 'text',
-        title: 'Im Ernährungstracker',
-        parentResponseId: 'questline-seed-food-response-tracker',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Dein Tag im Tracker.</strong></p>',
-          '<p>Suche Lebensmittel oder Rezepte, wähle die Menge und ordne ',
-          'sie einer Mahlzeit zu.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-food-response-tracker-open',
-            title: 'Tracker öffnen',
-            trigger: 'open-route',
-            target: '/nutrition',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-food-response-tracker-stay',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-food-stats-info',
-        type: 'text',
-        title: 'Nutrition-Statistik',
-        parentResponseId: 'questline-seed-food-response-stats',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Deine Muster über die Zeit.</strong></p>',
-          '<p>Die Statistik zeigt dir deine Einträge und Entwicklungen.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-food-response-stats-open',
-            title: 'Statistik öffnen',
-            trigger: 'open-route',
-            target: '/statistics',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-food-response-stats-stay',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
+            subsection: 'nutrition',
             closeNarrator: false
           }
         ]
@@ -740,9 +541,17 @@ export const QUESTLINE_SEEDS = [
         title: 'Skills: Tree wählen',
         text: [
           '<p><strong>Woran möchtest du arbeiten?</strong></p>',
-          '<p>Wähle einen Tree – ich springe direkt hinein.</p>'
+          '<p>Starte mit deinen drei Haupt-Trees oder spring direkt in einen ',
+          'Tree.</p>'
         ].join(''),
         responses: [
+          {
+            id: 'questline-seed-skills-response-focus',
+            title: '3 Main Trees',
+            trigger: 'open-route',
+            target: '/skill-tree/focus',
+            closeNarrator: false
+          },
           {
             id: 'questline-seed-skills-response-strength',
             title: 'Strength',
@@ -773,13 +582,6 @@ export const QUESTLINE_SEEDS = [
             trigger: 'open-route',
             target: '/skill-tree',
             closeNarrator: false
-          },
-          {
-            id: 'questline-seed-skills-response-manage',
-            title: 'Verwalten',
-            trigger: 'open-route',
-            target: '/skill-tree/manage',
-            closeNarrator: false
           }
         ]
       }
@@ -788,7 +590,7 @@ export const QUESTLINE_SEEDS = [
   },
   {
     id: SLEEP_QUESTLINE_SEED_ID,
-    title: 'Sleep',
+    title: 'Schlafen',
     trigger: 'manual',
     active: true,
     blocks: [
@@ -961,7 +763,93 @@ export const QUESTLINE_SEEDS = [
         type: 'text',
         title: 'Hilfe',
         text: STORYLINE_HELP_HTML,
-        responses: []
+        responses: [
+          {
+            id: 'questline-seed-help-response-settings',
+            title: 'Einstellungen öffnen',
+            trigger: 'open-ui',
+            target: 'settings',
+            closeNarrator: false
+          },
+          {
+            id: 'questline-seed-help-response-layout',
+            title: 'Design anpassen',
+            trigger: 'open-ui',
+            target: 'layout',
+            closeNarrator: false
+          },
+          {
+            id: 'questline-seed-help-response-offline',
+            title: 'Offline-Dateien',
+            trigger: 'open-ui',
+            target: 'offline',
+            closeNarrator: false
+          }
+        ]
+      },
+      {
+        id: 'questline-seed-help-settings',
+        type: 'text',
+        title: 'Weitere Einstellungen',
+        text: [
+          '<p><strong>Welche Einstellungen?</strong></p>',
+          '<p>Details zu Fortschritt, Zahlen und Algorithmen.</p>'
+        ].join(''),
+        responses: [
+          {
+            id: 'questline-seed-help-response-tracking',
+            title: 'Profil: XP & Mastery',
+            trigger: 'open-ui',
+            target: 'profile-tracking',
+            closeNarrator: false
+          },
+          {
+            id: 'questline-seed-help-response-system-map',
+            title: 'System-Map öffnen',
+            trigger: 'open-route',
+            target: '/system-map',
+            closeNarrator: false
+          },
+          {
+            id: 'questline-seed-help-response-algorithms',
+            title: 'Algorithmen öffnen',
+            trigger: 'open-route',
+            target: '/algorithms',
+            closeNarrator: false
+          }
+        ]
+      },
+      {
+        id: 'questline-seed-help-tests',
+        type: 'text',
+        title: 'Tests & Infos',
+        text: [
+          '<p><strong>Tests & Infos.</strong></p>',
+          '<p>Schau dir Designs an oder lies nach, wer hinter HGC steht.</p>'
+        ].join(''),
+        responses: [
+          {
+            id: 'questline-seed-help-response-design-test',
+            title: 'Design-Test öffnen',
+            trigger: 'open-route',
+            target: '/design-test',
+            closeNarrator: false
+          },
+          {
+            id: 'questline-seed-help-response-tools-test',
+            title: 'Animationen testen',
+            trigger: 'open-route',
+            target: '/tools-test',
+            closeNarrator: false
+          },
+          {
+            id: 'questline-seed-help-response-credits',
+            title: 'Credits öffnen',
+            trigger: 'open-route',
+            target: '/credits',
+            closeNarrator: false
+          }
+        ]
       }
     ],
     seedAddedIn: 4

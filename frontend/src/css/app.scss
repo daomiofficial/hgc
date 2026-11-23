@@ -137,6 +137,13 @@ body {
   width: 100%;
   height: var(--questline-narrator-offset, 0px);
   pointer-events: none;
+  transition: height 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-layout--narrator-open .q-page::after {
+    transition: none;
+  }
 }
 
 /* Video-Fullscreen hat Vorrang: Der Narrator bleibt im Hintergrund offen,

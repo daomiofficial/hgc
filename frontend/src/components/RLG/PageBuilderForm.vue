@@ -177,7 +177,7 @@ import {VueDraggable} from 'vue-draggable-plus'
 import {useI18n} from 'vue-i18n'
 
 import {useRLGPagesStore} from "@/stores/RLG/page-store";
-import {RLG_MODULE_TYPE_OPTIONS} from '@/data/rlg/rlgModuleTypes'
+import {RLG_MODULE_TYPE_OPTIONS} from '@/data/RLG/rlgModuleTypes'
 import InputDialog from "@/components/general/InputDialog.vue";
 import {getCssVar} from "quasar";
 

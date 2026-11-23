@@ -16,6 +16,7 @@ import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {questDurationMinutes} from '@/data/RLG/questDifficultyRewards'
 import {
   getLevelLabels,
   MASTERY_MAX,
@@ -32,19 +33,28 @@ export const XP_PER_LEVEL = 750
 
 // Faktoren der abgeleiteten Charakter-XP. Reine Anzeige-/Summenlogik;
 // gespeichert wird weiterhin nichts.
+/**
+ * Fundament aller Punkte: Aufwand (Dauer oder Reps) × Kategorie.
+ * - Dauer-Workouts (Video/Wissen): duration = Videolänge (Library/Player).
+ * - Rep-Workouts: duration = s/Rep; XP/Charakter-Punkte laufen über Reps.
+ * - Keine Session-Punkte, keine Pauschale pro Video.
+ */
 const XP_SOURCES = Object.freeze([
-  {key: 'quests', label: 'Quests', factor: 25},
+  {key: 'questMinutes', label: 'Quests (Dauer)', factor: 4},
+  {key: 'dailyXp', label: 'Dailies', factor: 1},
   {key: 'reps', label: 'Reps', factor: 1},
-  {key: 'sessions', label: 'Sessions', factor: 10},
+  {key: 'durationMinutes', label: 'Dauer (Minuten)', factor: 1},
   {key: 'activeDays', label: 'Aktive Tage', factor: 20},
   {key: 'masteredSkills', label: 'Gemeisterte Skills', factor: 150},
   {key: 'nutritionDays', label: 'Nutrition-Tage', factor: 10}
 ])
 
-// Knoten, die keine echten Skills sind (Header, Links, Subtree-Rahmen).
+// Knoten, die keine echten Skills sind (Header, Links, Text, Content, Subtree-Rahmen).
 const NON_SKILL_NODE_TYPES = new Set([
   'header',
   'externalLink',
+  'text',
+  'content',
   'subtreeCard',
   'subtreeFrame'
 ])
@@ -72,6 +82,7 @@ function collectWorkoutStats(statistics) {
   let reps = 0
   let sessions = 0
   let seconds = 0
+  let durationSeconds = 0
 
   Object.entries(statistics ?? {}).forEach(([date, entries]) => {
     if (!Array.isArray(entries) || entries.length === 0) {
@@ -101,16 +112,20 @@ function collectWorkoutStats(statistics) {
 
         sessions += count
         seconds += duration * count
+        // Nur Dauer-Workouts zählen als Zeit-XP (Reps sind die andere Achse).
+        durationSeconds += duration * count
       }
     })
   })
 
-  return {days, reps, sessions, seconds}
+  return {days, reps, sessions, seconds, durationSeconds}
 }
 
 function collectQuestStats(statistics) {
   const days = new Set()
   let quests = 0
+  let minutes = 0
+  let dailyXp = 0
 
   Object.entries(statistics ?? {}).forEach(([date, entries]) => {
     if (!Array.isArray(entries) || entries.length === 0) {
@@ -118,10 +133,20 @@ function collectQuestStats(statistics) {
     }
 
     days.add(date)
-    quests += entries.length
+
+    for (const entry of entries) {
+      // Dailies bringen ihr XP als Snapshot mit (Dauer aus Modus/Rate).
+      if (entry?.source === 'daily') {
+        dailyXp += Math.max(0, Number(entry.xp) || 0)
+        continue
+      }
+
+      quests += 1
+      minutes += questDurationMinutes(entry?.difficulty)
+    }
   })
 
-  return {days, quests}
+  return {days, quests, minutes, dailyXp}
 }
 
 function collectNutritionDays(days) {
@@ -325,24 +350,36 @@ export function useCharacterStats() {
     ])
 
     const xpCounts = {
-      quests: quests.quests,
+      questMinutes: quests.minutes,
+      dailyXp: quests.dailyXp,
       reps: workout.reps,
-      sessions: workout.sessions,
+      durationMinutes: Math.round(workout.durationSeconds / 60),
       activeDays: activeDays.size,
       masteredSkills,
       nutritionDays: nutritionDays.size
     }
-    const xpSources = XP_SOURCES.map(source => ({
-      ...source,
-      count: xpCounts[source.key],
-      xp: xpCounts[source.key] * source.factor
-    }))
+    const xpSources = XP_SOURCES.map(source => {
+      // Quests: Dauer stammt aus der Schwierigkeit, Rate aus dem Profil.
+      const factor = source.key === 'questMinutes'
+        ? (Number(skillTreeSettingsStore.trackingPointsPerMinute) || source.factor)
+        : source.factor
+      const count = xpCounts[source.key]
+
+      return {
+        ...source,
+        count,
+        factor,
+        xp: Math.round(count * factor)
+      }
+    })
     const xp = xpSources.reduce(
       (sum, source) => sum + source.xp,
       0
     )
 
     const trainingMinutes = Math.round(workout.seconds / 60)
+    // Dauer-XP nur aus Dauer-Workouts (ohne Rep-Anteile).
+    const trainingDurationMinutes = Math.round(workout.durationSeconds / 60)
     const level = Math.floor(xp / XP_PER_LEVEL) + 1
     const levelXp = xp % XP_PER_LEVEL
 
@@ -353,6 +390,7 @@ export function useCharacterStats() {
       trainingSeconds: workout.seconds,
       trainingSecondsLabel: formatTrainingDuration(workout.seconds),
       trainingMinutes,
+      trainingDurationMinutes,
       activeDays: activeDays.size,
       nutritionDays: nutritionDays.size,
       totalSkills,

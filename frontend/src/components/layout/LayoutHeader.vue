@@ -58,6 +58,7 @@
           <q-tooltip>{{ $t('header.viewLayout') }}</q-tooltip>
 
           <q-menu
+            v-model="layoutMenuOpen"
             anchor="bottom right"
             self="top right"
           >
@@ -126,6 +127,7 @@ import ButtonHome from '@/components/button/ButtonHome.vue'
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import LayoutToolbar from '@/components/layout/LayoutToolbar.vue'
 import ToolSwitcherSelect from '@/components/layout/ToolSwitcherSelect.vue'
+import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
 import LayoutSettings from "@/components/layout/LayoutSettings.vue";
 import OfflineFilesButton from "@/components/localFiles/OfflineFilesButton.vue";
 import MusicPlayerButton from "@/components/button/MusicPlayerButton.vue";
@@ -144,6 +146,10 @@ const isMusicPage = computed(() => route.path === MUSIC_PAGE_PATH)
 const storeConfig = useStoreConfig()
 const layoutHeaderStore = useLayoutHeaderStore()
 const {headerVisible, instant} = storeToRefs(layoutHeaderStore)
+
+// Ansicht-/Layout-Menü: Zustand im gemeinsamen Store, damit Questline-
+// Antworten es öffnen können.
+const {layoutMenuOpen} = storeToRefs(useStoreUiSurfaces())
 
 /*
  * Header-Hintergrund aus dem gewählten Preset (data/headerGradients.js).

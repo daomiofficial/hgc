@@ -69,5 +69,5 @@ import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 import WrapperHeaderImage from '@/components/wrapper/WrapperHeaderImage.vue'
 import ButtonLayoutLinkHome from '@/components/button/ButtonLayoutLinkHome.vue'
-import { getGlobalLanguage } from '@//utils/browserUtils'
+import { getGlobalLanguage } from '@/utils/browserUtils'
 </script>

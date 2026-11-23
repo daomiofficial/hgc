@@ -17,7 +17,7 @@
 > Stats-Anzeige oder FSA-Pfaden **im selben Schritt** hier nachziehen.
 > Bei Widerspruch gilt der Code; danach diese Datei korrigieren.
 >
-> **Stand:** 21.11.2026 · Diagramme in Mermaid (rendert auf GitHub; in VS Code
+> **Stand:** 23.11.2026 · Diagramme in Mermaid (rendert auf GitHub; in VS Code
 > ggf. Erweiterung). Keine Code-Dumps, nur Flüsse und Feldnamen.
 > §0 beschreibt die drei Auslieferungsebenen (PWA/APK/Desktop) und welche
 > Handler je Ebene ersetzt werden müssen.
@@ -46,7 +46,7 @@
 **Header / Chrome**
 - Header = Layout-Chrome, nicht Page-Inhalt → `components/layout/LayoutHeader.vue`
 - UI-Sprache: `currentAppLocale`/`vue-i18n` starten mit der Browsersprache; `components/general/LanguageMenuButton.vue` im Design-Expansion-Header zeigt die aktive Flagge und schaltet für die laufende Sitzung um (kein Persistieren, Reload = Browser). User-eigene Überschreibungen liegen in `stores/i18n/storeLanguageTexts.js` (`hgc-language-texts`, Sync + Fullbackup); UI dafür: `LanguageTextEditorButton.vue` + `useLanguageText.js`.
-- Modi `normal | scroll | auto` → `stores/layoutHeaderStore.js` · `data/headerModes.js`
+- Modi `normal | scroll` (das frühere `auto` ist entfernt und fällt über `headerModeIds` auf `normal` zurück) → `stores/layoutHeaderStore.js` · `data/headerModes.js`
 - Ausblenden/Reveal → `layoutHeaderStore` (`hideHeader`, `revealHeader`)
 - Fullscreen = Geräte-/Chrome-Funktion, koppelt den Header → `composables/useWebsiteFullscreen.js`; Einstieg im „Ansicht & Layout“-Menü (`LayoutHeader.vue`) zusammen mit Header aus-/einblenden und Seitenwechsel.
 - `no-header` = Wrapper-Prop → `WrapperCard no-header` → provide/inject an `WrapperHeader`
@@ -278,7 +278,7 @@ flowchart TD
   B -- "ja" --> D{"Nutzung / trainingType?"}
 
   D -- "Workout (follow)" --> E{"Status active/mastered?"}
-  E -- "ja" --> F["⇒ +1 Mastery<br/>je angefangene Minute"]
+  E -- "ja" --> F["⇒ + Rate × Minuten<br/>(Default 4/min)"]
   E -- "nein" --> Z["0 Reward"]
 
   D -- "Sets (reps)<br/>Reps (tutorial)" --> G{"Status active/mastered?"}
@@ -286,7 +286,7 @@ flowchart TD
   G -- "nein" --> Z
 
   D -- "Wissen (knowledge)" --> I{"Status available/active/mastered?"}
-  I -- "ja" --> J["⇒ +1 XP<br/>je angefangene Minute"]
+  I -- "ja" --> J["⇒ + Rate × Minuten<br/>(Default 4/min)"]
   I -- "nein" --> Z
 ```
 
@@ -297,10 +297,10 @@ Buchung/Rückbuchung: `frontend/src/services/skilltree/skillTrackingRewards.js`
 
 | Nutzung | interner Wert | Achse | Menge | Bedingung |
 |---|---|---|---|---|
-| Workout | `follow` | Mastery | 1 je angefangene Videominute (Fallback 5, max 120) | `active`/`mastered` |
+| Workout | `follow` | Mastery | 4 je angefangene Videominute (Default-Rate, im Profil änderbar; Fallback 5, max 120) | `active`/`mastered` |
 | Sets | `reps` | Mastery | 1 je Rep (Sätze × Reps) | `active`/`mastered` |
 | Reps | `tutorial` | Mastery | 1 je geloggtem Rep | `active`/`mastered` |
-| Wissen | `knowledge` | XP | 1 je angefangene Videominute | `available`/`active`/`mastered` |
+| Wissen | `knowledge` | XP | 4 je angefangene Videominute (Default-Rate) | `available`/`active`/`mastered` |
 | Skill-Rep-Dialog | `type:'skill'` | Mastery | 1 je Rep | `active`/`mastered` |
 
 Caps: Mastery 0–10.000, XP 0–3.000. `locked` bekommt nichts.
@@ -343,6 +343,10 @@ flowchart LR
 Änderungen nach dem Check (Chips, Reps, Rep-Länge) buchen den Marker neu
 (`untrack + track`), damit keine Doppelzählung entsteht.
 
+### Fundament: Aufwand × Kategorie
+
+**Alle Skill-Punkte entstehen aus Aufwand × Kategorie.** Aufwand ist **Dauer** (Videolänge aus Video Library bzw. Player) **oder Reps** (Reps × s/Rep) — beides ist nur eine andere Messform derselben Größe. Die **Kategorie** bestimmt Skill/Tree und damit in zweiter Instanz die Charakterwerte (Stärke, Agilität, …). Die Achse entscheidet **XP** (Wissen) oder **Mastery** (Workout); das **Level** folgt aus XP. Es gibt **keine Session-Punkte** und **keine Pauschale pro Video/Eintrag**.
+
 ### 2.6 XP — zwei getrennte Systeme
 
 | System | Quelle | gespeichert in | Anzeige |
@@ -356,7 +360,7 @@ flowchart LR
   B --> C["node.xp<br/>hgc-skilltrees"]
   C --> D["Skill-Detail: XP-Balken"]
 
-  E["Quests, Reps, Sessions,<br/>aktive Tage, gemeisterte Skills,<br/>Nutrition-Tage"] --> F["useCharacterStats"]
+  E["Dauer/Reps, Kategorie,<br/>aktive Tage, gemeisterte Skills,<br/>Nutrition-Tage, Quests"] --> F["useCharacterStats"]
   F --> G["Charakter-XP (abgeleitet)"]
   G --> H["Profil: Level + XP-Bar"]
   G --> I["Level-Anstieg<br/>⇒ spawnLevelUp (Overlay)"]
@@ -365,10 +369,18 @@ flowchart LR
 Charakter-XP-Formel (`useCharacterStats.js`):
 
 ```
-XP = Quests×25 + Reps + Sessions×10 + aktiveTage×20
-     + gemeisterteSkills×150 + NutritionTage×10
+XP = QuestDauer×PunkteProMinute + DailyXP + Reps + DauerMinuten×1
+     + aktiveTage×20 + gemeisterteSkills×150 + NutritionTage×10
 Level = floor(XP / 750) + 1
+
+QuestDauer (Demo): trivial 1,25 · easy 2,5 · normal 5 · hard 10 · veryHard 20 Min
+                    (keine Angabe = normal)
+DailyXP: xpMode 'difficulty' → Stufen-Dauer × Rate
+         xpMode 'duration'   → xpMinutes × Rate
+         gebucht nur bei voller Erfüllung, Snapshot in hgc-quest-statistics
 ```
+
+Workouts zählen nur über **Dauer und Reps** (keine Sessions): `duration` stammt aus der Video-Länge (Video Library / Player) bzw. s/Rep bei Sets/Reps; Rep-Einträge zählen ausschließlich über Reps.
 
 Ein Level-Anstieg wird global gefeiert: `useProfileLevelUp` (im `MainLayout`) beobachtet das abgeleitete Level nach dem Store-Laden und ruft `spawnLevelUp({from, to})`; die Zahl springt sichtbar von der alten auf die neue Stufe.
 

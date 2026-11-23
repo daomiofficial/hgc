@@ -15,16 +15,28 @@
 
 import {resolveAppRouteLabel} from '@/data/appRoutes'
 import {
+  MUSIC_OPEN_TARGETS,
   SLEEP_TRACK_TARGETS,
-  normalizeSleepTrackTarget
+  UI_SURFACE_TARGETS,
+  normalizeMusicOpenTarget,
+  normalizeSleepTrackTarget,
+  normalizeUiSurfaceTarget
 } from '@/data/questlines/questlineResponseTriggers'
 import {
   RLG_MODULE_TYPE_OPTIONS,
   resolveRlgModuleType
-} from '@/data/rlg/rlgModuleTypes'
+} from '@/data/RLG/rlgModuleTypes'
+import {
+  isStatisticsTab,
+  resolveStatisticsTabLabel
+} from '@/data/statisticsTabs'
 import {isRichTextEmpty} from '@/utils/richText'
 
-const ROUTE_SUBSECTION_TARGETS = new Set(['/skill-tree', '/builder'])
+const ROUTE_SUBSECTION_TARGETS = new Set([
+  '/skill-tree',
+  '/builder',
+  '/statistics'
+])
 
 export function defaultResponseTarget(trigger) {
   if (trigger === 'suggest-skills') {
@@ -37,6 +49,14 @@ export function defaultResponseTarget(trigger) {
 
   if (trigger === 'open-rlg-module' || trigger === 'track-sleep') {
     return 'sleep'
+  }
+
+  if (trigger === 'open-music') {
+    return 'library'
+  }
+
+  if (trigger === 'open-ui') {
+    return 'settings'
   }
 
   return ''
@@ -73,6 +93,14 @@ export function normalizeResponseTarget(trigger, rawTarget) {
     return normalizeSleepTrackTarget(target)
   }
 
+  if (trigger === 'open-music') {
+    return normalizeMusicOpenTarget(target)
+  }
+
+  if (trigger === 'open-ui') {
+    return normalizeUiSurfaceTarget(target)
+  }
+
   return ''
 }
 
@@ -90,8 +118,22 @@ export function normalizeResponseSubsection(trigger, target, rawSubsection) {
   return ''
 }
 
-function findSkillTree(context, id) {
-  return (context.skillTrees ?? []).find(tree => tree.id === id) ?? null
+function findSkillTree(context, reference) {
+  const value = String(reference || '').trim()
+
+  if (!value) {
+    return null
+  }
+
+  const trees = context.skillTrees ?? []
+
+  // Erst die stabile ID, dann der Anzeigename: Seeds/Altbestand dürfen den
+  // Tree-Namen speichern (wie beim Workout-Template).
+  return trees.find(tree => tree.id === value)
+    ?? trees.find(tree => (
+      String(tree.label || '').trim().toLowerCase() === value.toLowerCase()
+    ))
+    ?? null
 }
 
 function findWorkout(context, reference) {
@@ -163,6 +205,15 @@ export function validateResponse(response, context = {}, {strict = true} = {}) {
       return false
     }
 
+    if (
+      strict &&
+      targetPath === '/statistics' &&
+      subsection &&
+      !isStatisticsTab(subsection)
+    ) {
+      return false
+    }
+
     return true
   }
 
@@ -209,6 +260,14 @@ export function validateResponse(response, context = {}, {strict = true} = {}) {
 
   if (trigger === 'track-sleep') {
     return SLEEP_TRACK_TARGETS.some(option => option.value === target)
+  }
+
+  if (trigger === 'open-music') {
+    return MUSIC_OPEN_TARGETS.some(option => option.value === target)
+  }
+
+  if (trigger === 'open-ui') {
+    return UI_SURFACE_TARGETS.some(option => option.value === target)
   }
 
   if (trigger === 'next' || trigger === 'stay' || trigger === 'close') {
@@ -258,6 +317,8 @@ export function resolveResponseTargetInfo(response, context = {}) {
       detail = findSkillTree(context, subsection)?.label ?? ''
     } else if (target === '/builder' && subsection) {
       detail = findWorkout(context, subsection)?.name ?? ''
+    } else if (target === '/statistics' && subsection) {
+      detail = resolveStatisticsTabLabel(subsection)
     }
   } else if (trigger === 'open-skilltree') {
     reference = resolveAppRouteLabel('/skill-tree')
@@ -275,6 +336,16 @@ export function resolveResponseTargetInfo(response, context = {}) {
   } else if (trigger === 'track-sleep') {
     reference = resolveRlgModuleType('sleep').label
     detail = SLEEP_TRACK_TARGETS.find(
+      option => option.value === target
+    )?.label ?? ''
+  } else if (trigger === 'open-music') {
+    reference = 'Musik'
+    detail = MUSIC_OPEN_TARGETS.find(
+      option => option.value === target
+    )?.label ?? ''
+  } else if (trigger === 'open-ui') {
+    reference = 'Einstellungen'
+    detail = UI_SURFACE_TARGETS.find(
       option => option.value === target
     )?.label ?? ''
   } else if (trigger === 'open-questline') {

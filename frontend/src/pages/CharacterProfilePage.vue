@@ -186,7 +186,7 @@
                   max="999"
                   step="1"
                   label="Punkte pro Minute"
-                  hint="Wissen = XP · Workout = Mastery"
+                  hint="Wissen = XP · Workout = Mastery · Rezept = 1 Minute"
                   class="q-mb-sm"
                   @blur="normalizeTrackingField('pointsPerMinute')"
                 />
@@ -200,11 +200,16 @@
                   max="999"
                   step="1"
                   label="Punkte pro Rep"
-                  hint="Reps = Mastery"
+                  hint="Reps = Mastery · Food-Eintrag = 1 Rep"
                   @blur="normalizeTrackingField('pointsPerRep')"
                 />
 
                 <div class="text-caption text-grey-7 q-mt-xs">
+                  Nutrition: ein Lebensmittel-Eintrag zählt wie 1 Rep, ein
+                  Rezept wie 1 Minute.
+                </div>
+
+                <div class="text-caption text-grey-7">
                   Nur ganze Zahlen (0–999).
                 </div>
 
@@ -589,6 +594,7 @@
 
 <script setup>
 import {computed, onMounted, ref, watch} from 'vue'
+import {storeToRefs} from 'pinia'
 import {Notify} from 'quasar'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
@@ -608,6 +614,7 @@ import {
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
+import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useCharacterStats} from '@/composables/useCharacterStats'
@@ -660,7 +667,9 @@ const friendChallengeTarget = ref(null)
 const friendChatOpen = ref(false)
 const friendChatTarget = ref(null)
 
-const trackingMenuOpen = ref(false)
+// Tracking-Punkte: Menü-Zustand liegt im gemeinsamen Store, damit eine
+// Questline-Antwort das Profil direkt aufklappen kann.
+const {profileTrackingOpen: trackingMenuOpen} = storeToRefs(useStoreUiSurfaces())
 const savingTrackingSettings = ref(false)
 const trackingDraft = ref({
   pointsPerMinute: DEFAULT_POINTS_PER_MINUTE,

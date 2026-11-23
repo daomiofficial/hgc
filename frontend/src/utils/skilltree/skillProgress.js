@@ -259,7 +259,12 @@ export function normalizeSkillProgressNodes(nodes) {
       return node
     }
 
-    if (node.type === 'header' || node.type === 'externalLink') {
+    if (
+      node.type === 'header' ||
+      node.type === 'externalLink' ||
+      node.type === 'text' ||
+      node.type === 'content'
+    ) {
       return node
     }
 

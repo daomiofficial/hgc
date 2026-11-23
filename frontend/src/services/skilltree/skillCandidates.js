@@ -10,6 +10,8 @@
 const NON_SKILL_NODE_TYPES = new Set([
   'header',
   'externalLink',
+  'text',
+  'content',
   'subtreeCard',
   'subtreeFrame'
 ])
@@ -64,7 +66,7 @@ export function collectSkillCandidates({
         continue
       }
 
-      const focusTier = Math.max(0, Math.min(3, Number(data?.focusTier) || 0))
+      const focusTier = Math.max(0, Math.min(4, Number(data?.focusTier) || 0))
 
       result.push({
         treeId: currentTreeId,

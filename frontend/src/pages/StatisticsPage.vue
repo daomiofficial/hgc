@@ -1014,7 +1014,7 @@
           </div>
 
           <div
-            v-if="hasMicroSeries && !nutritionLoading"
+            v-if="needsMicroData && !nutritionLoading"
             class="text-caption text-grey q-mt-sm"
           >
             Mikronährstoffe
@@ -1314,6 +1314,7 @@
 import {computed, onMounted, ref, watch} from 'vue'
 import {storeToRefs} from 'pinia'
 import {useQuasar} from 'quasar'
+import {useRoute} from 'vue-router'
 import {VueDraggable} from "vue-draggable-plus"
 
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
@@ -1333,6 +1334,7 @@ import {
   getReferencePair,
   loadMicronutrientReferences
 } from '@/services/nutrition/nutritionReferences'
+import {isStatisticsTab} from '@/data/statisticsTabs'
 import {getDateKeyRange, getLocalDateKey, getMonthEnd, getMonthStart} from "@/utils/dateUtils"
 import {formatChartDate, getChartDayLabel, getChartRangeLabel} from "@/utils/chartUtils"
 import {formatDuration} from "@/utils/timeUtils"
@@ -1373,6 +1375,7 @@ const {
   activeTab,
   workoutView,
   todoView,
+  characterView,
   workoutCategory,
   nutritionPeriod,
   nutritionView,
@@ -1382,6 +1385,22 @@ const {
   todoPeriod,
   selectedDateKey
 } = storeToRefs(storeStatisticsUi)
+
+// Direkter Tab-Sprung aus Questline-Antworten (`/statistics?tab=nutrition`).
+// Der Wert landet im selben Store wie ein Klick auf den Tab.
+const route = useRoute()
+
+function applyTabFromQuery(value) {
+  if (isStatisticsTab(value)) {
+    activeTab.value = value
+  }
+}
+
+watch(
+  () => route.query.tab,
+  value => applyTabFromQuery(value),
+  {immediate: true}
+)
 
 // Ansichten für den Ernährung-Verlauf. Die ersten vier sind Presets;
 // 'custom' nutzt die frei gewählten Reihen (nutritionSeries).
@@ -1525,6 +1544,7 @@ watch(
     activeTab,
     workoutView,
     todoView,
+    characterView,
     workoutCategory,
     nutritionPeriod,
     nutritionView,

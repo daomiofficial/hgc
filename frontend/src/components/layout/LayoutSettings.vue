@@ -1504,6 +1504,7 @@
 
 <script setup>
 import {computed, ref, onMounted, onUnmounted, watch} from "vue";
+import {storeToRefs} from "pinia";
 import {useRouter} from "vue-router";
 import {useQuasar, Dialog, Notify, AppFullscreen} from "quasar";
 
@@ -1520,6 +1521,7 @@ import { useStoreSleep } from '@/stores/RLG/storeSleep'
 import { useSkillTreeSettingsStore } from '@/stores/skilltree/settings-store'
 import { useSkillTreeStore } from '@/stores/skilltree/skilltree-store'
 import { useStoreSources } from '@/stores/sources/storeSources'
+import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
 import {useFriendsStore} from '@/stores/challenges/storeFriends'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
@@ -2331,7 +2333,9 @@ const isFullscreen = computed(() => AppFullscreen.isActive)
 // dialogs
 const adminClickCount = ref(0)
 const showAdminDialog = ref(false)
-const settingsMenuOpen = ref(false)
+// Menü-Zustand liegt im gemeinsamen Store, damit Questline-Antworten das
+// Einstellungen-Menü öffnen können.
+const {settingsMenuOpen} = storeToRefs(useStoreUiSurfaces())
 
 // Versionszeile im Fuß des Settings-Menüs (x.x.x.x, Konzept 21.10.2026)
 const buildInfoLine = getBuildInfoLine()

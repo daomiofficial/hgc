@@ -657,11 +657,13 @@
     "tools": {
       "storyline": {
         "title": "Storyline",
-        "caption": "Your narrative entry point!"
+        "caption": "Your narrative entry point!",
+        "summary": "Questline timeline"
       },
       "rlg": {
         "title": "The Real Life Game (Quest Log)",
-        "caption": "Your gamified task manager!"
+        "caption": "Your gamified task manager!",
+        "summary": "To-dos, dailies, sleep, timer, notes"
       },
       "builder": {
         "title": "Workout Builder",
@@ -673,11 +675,13 @@
       },
       "statistics": {
         "title": "Statistics",
-        "caption": "Track your workouts!"
+        "caption": "Track your workouts!",
+        "summary": "Character & points, workout, to-dos, nutrition"
       },
       "skillTree": {
         "title": "Skill-Tree",
-        "caption": "Create skill trees!"
+        "caption": "Create skill trees!",
+        "summary": "Skilltrees & skills"
       },
       "nutrition": {
         "title": "Nutrition Tracker",
@@ -685,7 +689,8 @@
       },
       "questlines": {
         "title": "Questlines",
-        "caption": "Session questlines with app triggers"
+        "caption": "Session questlines with app triggers",
+        "summary": "Triggers & narrator dialogs"
       },
       "worldPeaceMap": {
         "title": "World Peace Map (Demo)",

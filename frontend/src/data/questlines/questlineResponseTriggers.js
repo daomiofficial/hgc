@@ -16,6 +16,8 @@
  * - suggest-skills:  Skill-Vorschläge (`target` = focus|recent)
  * - suggest-workouts: Workout-Vorschläge (`target` = period|recent)
  * - open-rlg-module: RLG-Modul als Dialog öffnen (`target` = Modultyp)
+ * - open-ui:         UI-Fläche öffnen (`target` = settings|layout|offline|profile-tracking)
+ * - open-music:      Musik-Player/Bibliothek öffnen (`target` = library|resume|player)
  * - track-sleep:     Sleep-Eintrag direkt erfassen (`target` = wake|sleep)
  *
  * Vorschlags-Trigger erzeugen temporäre Antwort-Buttons; sie navigieren
@@ -84,6 +86,18 @@ export const QUESTLINE_RESPONSE_TRIGGERS = [
     description: 'Öffnet ein RLG-Modul (z. B. Sleep) in einem Dialog.'
   },
   {
+    value: 'open-ui',
+    label: 'UI-Menü öffnen',
+    icon: 'mdi-application-cog-outline',
+    description: 'Öffnet Einstellungen, Ansicht, Offline-Dialog oder die Tracking-Punkte.'
+  },
+  {
+    value: 'open-music',
+    label: 'Musik öffnen',
+    icon: 'mdi-music-box-multiple-outline',
+    description: 'Blendet den Player ein und öffnet Bibliothek oder Warteschlange.'
+  },
+  {
     value: 'open-questline',
     label: 'Questline starten',
     icon: 'mdi-book-play-outline',
@@ -117,6 +131,67 @@ export function normalizeSleepTrackTarget(value) {
   return SLEEP_TRACK_TARGETS.some(target => target.value === value)
     ? value
     : 'sleep'
+}
+
+/**
+ * Ziele für `open-music`. `resume` startet die vorhandene Warteschlange
+ * (letzte Playlist der Sitzung) und fällt ohne Queue auf die Bibliothek zurück.
+ */
+export const MUSIC_OPEN_TARGETS = [
+  {
+    value: 'library',
+    label: 'Musikbibliothek',
+    description: 'Öffnet die Bibliothek und blendet den Player ein.'
+  },
+  {
+    value: 'resume',
+    label: 'Weiterhören',
+    description: 'Startet die letzte Warteschlange; ohne Queue öffnet die Bibliothek.'
+  },
+  {
+    value: 'player',
+    label: 'Nur Player',
+    description: 'Blendet nur die Player-Leiste ein.'
+  }
+]
+
+export function normalizeMusicOpenTarget(value) {
+  return MUSIC_OPEN_TARGETS.some(target => target.value === value)
+    ? value
+    : 'library'
+}
+
+/**
+ * Ziele für `open-ui`: bestehende Oberflächen, die sonst nur per Klick im
+ * Header/Profil erreichbar sind.
+ */
+export const UI_SURFACE_TARGETS = [
+  {
+    value: 'settings',
+    label: 'Einstellungen',
+    description: 'Öffnet das Einstellungen-Menü im Header.'
+  },
+  {
+    value: 'layout',
+    label: 'Ansicht & Layout',
+    description: 'Öffnet das Menü für Header, Vollbild und Layout.'
+  },
+  {
+    value: 'offline',
+    label: 'Offline-Dateien',
+    description: 'Öffnet den Dialog für lokale Video-/Musikordner.'
+  },
+  {
+    value: 'profile-tracking',
+    label: 'Profil: Tracking-Punkte',
+    description: 'Öffnet das Profil und klappt die XP-/Mastery-Raten auf.'
+  }
+]
+
+export function normalizeUiSurfaceTarget(value) {
+  return UI_SURFACE_TARGETS.some(target => target.value === value)
+    ? value
+    : 'settings'
 }
 
 // Frühere, fest verdrahtete Ziele → generische Route.

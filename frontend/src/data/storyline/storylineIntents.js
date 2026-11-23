@@ -17,8 +17,9 @@
 export const STORYLINE_INTENTS = [
   {
     value: 'wake',
-    label: 'Tagesanfang',
-    icon: 'mdi-weather-sunset-up',
+    label: 'Erwachen',
+    subtitle: 'Tagesstart',
+    icon: 'mdi-weather-sunset',
     description: 'Starte deinen Tag bewusst.',
     synonyms: [
       'aufgewacht',
@@ -30,7 +31,8 @@ export const STORYLINE_INTENTS = [
   },
   {
     value: 'sleep',
-    label: 'Sleep',
+    label: 'Schlafen',
+    subtitle: 'Tagessende',
     icon: 'mdi-weather-night',
     description: 'Schließe den Tag ab.',
     synonyms: [
@@ -44,7 +46,8 @@ export const STORYLINE_INTENTS = [
   {
     value: 'task',
     label: 'Task',
-    icon: 'mdi-format-list-checks',
+    subtitle: 'Heutiger Fokus',
+    icon: 'mdi-checkbox-marked-circle-auto-outline',
     description: 'Aufgaben und nächste Schritte vorschlagen.',
     synonyms: [
       'Aufgabe',
@@ -58,6 +61,7 @@ export const STORYLINE_INTENTS = [
   {
     value: 'workout',
     label: 'Workout',
+    subtitle: 'Training starten',
     icon: 'mdi-dumbbell',
     description: 'Workout Builder oder Skilltree öffnen.',
     synonyms: [
@@ -72,6 +76,7 @@ export const STORYLINE_INTENTS = [
   {
     value: 'food',
     label: 'Food',
+    subtitle: 'Mahlzeit eintragen',
     icon: 'mdi-food-apple',
     description: 'Ernährungstracker öffnen.',
     synonyms: [
@@ -86,6 +91,7 @@ export const STORYLINE_INTENTS = [
   {
     value: 'skills',
     label: 'Skills',
+    subtitle: 'Fähigkeiten',
     icon: 'mdi-sitemap-outline',
     description: 'Skilltree öffnen.',
     synonyms: [
@@ -99,6 +105,7 @@ export const STORYLINE_INTENTS = [
   {
     value: 'social',
     label: 'Social',
+    subtitle: 'Profil & Freunde',
     icon: 'mdi-account-group-outline',
     description: 'Profil, Freunde und Challenges öffnen.',
     synonyms: [
@@ -114,6 +121,7 @@ export const STORYLINE_INTENTS = [
   {
     value: 'help',
     label: 'Hilfe',
+    subtitle: 'Befehle & Tipps',
     icon: 'mdi-help-circle-outline',
     description: 'Zeigt, was die Storyline schon kann.',
     synonyms: [

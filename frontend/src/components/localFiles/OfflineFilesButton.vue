@@ -23,18 +23,21 @@
 </template>
 
 <script setup>
-import {computed, onMounted, ref} from 'vue'
+import {computed, onMounted} from 'vue'
+import {storeToRefs} from 'pinia'
 import {useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
+import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
 import OfflineFilesDialog from '@/components/localFiles/OfflineFilesDialog.vue'
 
 const $q = useQuasar()
 const {t} = useI18n()
 const store = useLocalFileAccessStore()
 
-const showDialog = ref(false)
+// Dialog-Zustand im gemeinsamen Store (Questline-Antworten dürfen ihn öffnen).
+const {offlineDialogOpen: showDialog} = storeToRefs(useStoreUiSurfaces())
 
 onMounted(() => {
   void store.init()
