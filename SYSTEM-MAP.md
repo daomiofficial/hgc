@@ -1,5 +1,87 @@
 # HGC — System Map (Entwickler-Referenz)
 
+> **Aufbau:** oben meine **User-Sektion** — die pflege **nur ich**. Darunter, nach der
+> Trennlinie, die **Agent-System-Map** (der Agent pflegt sie, ich lese sie).
+> Kurz: ich sehe vorne, der Agent sieht hinten.
+
+## 0. User-Sektion (nur ich pflege sie)
+
+> **Regel für Agenten:** Diesen Block **nicht** ändern, nicht umschreiben, nicht
+> „aufräumen“, nicht formatieren — nur lesen. Er ist die Referenz für Ton, Logik und
+> Reihenfolge; die Erklärungen **unter** der Trennlinie richten sich daran aus
+> (gleiche Sprache, gleiche Reihenfolge: sichtbare Schicht zuerst, dann tiefer).
+> Ableiten und zitieren ja — hier schreiben nur ich.
+>
+> Ich schreibe hier in meinen Worten, gern unfertig. Kein Format-Zwang.
+
+---
+
+### <<< User Written Section (Specifically Curated) >>>
+
+Alle Tools & Services im HGC-Code können als Module betrachtet werden.
+
+#### Schichten
+
+**UI-Schicht**    = Frontend & Design (Ansichten)  
+  - Framework       = **HTML** & **JavaScript** -> **Vue** (Reactivity) -> **Quasar** (Design-Templates)  
+  - Layout          = **mainLayout** -> **pages** -> **content-wrapper** -> **content**  
+    - `mainLayout.vue` (`LayoutHeader.vue`, left navigation, settings, toolbar)
+    - pages (each route ("/music" or "/workout-builder") leads to a page (Vue))
+    - content-wrapper (per page, we use a content wrapper (card, padding, margin, design))  
+    - layer 1: default-content (header, content-wrappers)  
+    - layer 2: individual-content (text, buttons, entries, lists, dialogs, etc.)  
+    - (layer 3: services (not really UI, this is where the buttons connect to functions and these connect to services (services are libraries providing functions))  
+    - (layer 4: local & cloud-backend (this is where the services connect to data-saving (persistence), siehe vvv "Daten-Schichten" vvv)  
+
+**Daten-Schicht** = Persistenz (Daten im Frontend & Backend)  
+  Frontend        = Stores (Pinia-Framework, nutzen Browser-Cache: indexedDB und localStorage)  
+  Backend         = aktuell Supabase (Externalized DB-Tool)  
+
+#### Module
+
+Modul:  **Offline-Files** (FSA - File System Access)  
+
+UI:     MainLayout -> Header -> Button (icon: "_mdi-folder-network_", label: "_header.offline_")  
+Indikator-Farben (Punkt am Button):  
+Grün (Video & Musik), Gelb (Einer verbunden), Orange (Berechtigung erneuern), Rot (Kein Zugriff), Grau (Nichts eingerichtet, unkown)  
+
+System:  
+queryPermission() (timeout: 3s) -> (auto) Fragt Browser: "Habe ich noch Lesezugriff?" -> Antwort: granted (Y) / prompt (waiting) / denied (N)  
+requestPermission() (timeout: 30s) -> (UI) Fragt Nutzer nach Lesezugriff (führt zu Dialog) -> click = granted (Y)  
+Daten-Schicht:  
+indexedDB -> 2 keys (videoDirectory, musicDirectory) (enthalten Ordnername, file type) (direkter FSA-Key hidden by browser)  
+
+
+---
+
+Info für AI-Agenten:
+<<< XXX >>> in dieser section sind nur ein gimmick, bitte nicht in deine code / readme struktur übernehmen.
+Also <<< XXX >>> soll keine default code / readme struktur sein, das ist hier einmalig.
+
+<<< User Written Section END >>>
+
+---
+
+**So denke ich** (Stand 24.11.2026)
+- Ich sehe vorne: Button, Dialog, Setting. Der Agent sieht hinten: Service, Store, Browser.
+- Erklär mir top down: „Im X ist Y, das löst Z aus, das hängt an Z2.“
+- Erst das Sichtbare, dann eine Ebene tiefer — nie mit der Datenbank anfangen.
+- Kompakt halten. Wenn ich nicht verstanden habe, frage ich nach: dann tiefer, nicht breiter.
+
+**Meine Beobachtungen / offenen Fragen**
+- Der Ordnername („# HGC Content“) bleibt stehen, auch wenn keine Verbindung angezeigt wird → es ist also noch ein Handle gespeichert.
+- „Verbinden“ lädt endlos. Was hängt da genau?
+- Am PC verbindet er automatisch, am Handy fragt er jedes Mal. Warum der Unterschied?
+
+**Meine Wörter** (so übernehmen, nicht „verbessern“)
+- „key / path“, „Ordner verbunden“, „Offline-Dateien“, „pull of data“, „Funktionszusammenhang“.
+
+**Platz für mich** — hier schreibe ich weiter, ohne Regel.
+
+---
+
+> ### Agent-System-Map (ab hier pflegt der Agent)
+>
 > **Zweck:** End-to-End-Karte der unsichtbaren Zusammenhänge: Wo entstehen Daten,
 > welcher Store hält sie, welche Logik rechnet daraus Punkte, und wo wird das
 > Ergebnis angezeigt. Ergänzt `AI-README.md` (Architektur/Entscheidungen) und
@@ -17,7 +99,7 @@
 > Stats-Anzeige oder FSA-Pfaden **im selben Schritt** hier nachziehen.
 > Bei Widerspruch gilt der Code; danach diese Datei korrigieren.
 >
-> **Stand:** 23.11.2026 · Diagramme in Mermaid (rendert auf GitHub; in VS Code
+> **Stand:** 24.11.2026 · Diagramme in Mermaid (rendert auf GitHub; in VS Code
 > ggf. Erweiterung). Keine Code-Dumps, nur Flüsse und Feldnamen.
 > §0 beschreibt die drei Auslieferungsebenen (PWA/APK/Desktop) und welche
 > Handler je Ebene ersetzt werden müssen.
@@ -137,7 +219,8 @@ flowchart TB
 ### 0.2 PWA (Website-Ebene) — das ist der heutige Stand
 
 - **Auslieferung:** Commit + Push → Cloudflare baut `frontend` → Website und PWA
-  sind sofort aktuell. Kein separater Release-Schritt.
+  sind sofort aktuell. Kein separater Release-Schritt. Build-Guards vorher:
+  `check:imports` (Datei-Case für Linux) und `check:encoding` (Mojibake).
 - **Cache/Update:** `src-pwa/sw/custom-sw.js` (InjectManifest) mit `skipWaiting()`,
   aber **ohne** `clientsClaim()` — bestehende Tabs behalten ihren alten Worker,
   der Reload läuft über den Update-Banner. Precache-Diät in `quasar.config.js`

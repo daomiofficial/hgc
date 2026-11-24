@@ -553,10 +553,62 @@
     "fullscreenExit": "Vollbild beenden",
     "switchPage": "Seite wechseln",
     "offline": "Offline-Dateien",
-    "offlineConnected": "Offline: verbunden",
-    "offlinePartial": "Offline: teilweise",
     "musicPlayer": "Musikplayer",
     "settings": "Einstellungen"
+  },
+  "offlineFiles": {
+    "title": "Offline-Dateien",
+    "subtitle": "Einmal verbinden – alle Bereiche nutzen denselben Ordner.",
+    "close": "Schließen",
+    "unsupported": "Dieses Gerät unterstützt keine Ordner-Freigabe über den Browser. Offline-Dateien können hier nicht verbunden werden.",
+    "kinds": {
+      "video": "Video-Ordner",
+      "music": "Musik-Ordner"
+    },
+    "tooltip": {
+      "video": "Videos",
+      "music": "Musik"
+    },
+    "shortStatus": {
+      "connecting": "verbinde …",
+      "notSetUp": "nicht eingerichtet",
+      "connected": "verbunden",
+      "renewPermission": "Berechtigung erneuern",
+      "denied": "kein Zugriff",
+      "noAnswer": "antwortet nicht",
+      "disconnected": "nicht verbunden"
+    },
+    "status": {
+      "connecting": "Verbinde …",
+      "notSetUp": "Nicht eingerichtet",
+      "connected": "Verbunden",
+      "renewPermission": "Berechtigung erneuern",
+      "denied": "Zugriff verweigert",
+      "noAnswer": "Antwortet nicht",
+      "disconnected": "Nicht verbunden"
+    },
+    "actions": {
+      "chooseFolder": "Ordner wählen",
+      "connect": "Verbinden",
+      "chooseAgain": "Ordner neu wählen",
+      "changeFolder": "Ordner wechseln",
+      "disconnect": "Trennen",
+      "refresh": "Aktualisieren"
+    },
+    "aria": {
+      "chooseFolder": "{kind}: Ordner wählen",
+      "connect": "{kind} verbinden",
+      "chooseAgain": "{kind}: Ordner neu wählen",
+      "changeFolder": "{kind}: Ordner wechseln",
+      "disconnect": "{kind}: Verbindung trennen",
+      "refresh": "{kind} aktualisieren"
+    },
+    "deniedHint": "Zugriff verweigert – bitte Ordner neu wählen.",
+    "staleHint": "Die gespeicherte Verbindung antwortet nicht. „Ordner neu wählen“ stellt sie wieder her.",
+    "disconnectHint": "Verbindung entfernen – Dateien bleiben erhalten",
+    "refreshDone": "{kind} aktualisiert.",
+    "refreshFailed": "{kind} konnte nicht aktualisiert werden.",
+    "privacy": "Die Ordner bleiben auf deinem Gerät. Es wird nichts hochgeladen. Der Browser fragt nur, wenn du hier bewusst „Verbinden“ oder „Ordner wählen“ klickst."
   },
   "knowledge": {
     "anatomy": {

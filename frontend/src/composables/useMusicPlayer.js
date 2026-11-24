@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useStoreMusicLibrary } from '@/stores/music/storeMusicLibrary'
 import { useStoreConfig } from '@/stores/storeConfig'
+import { withTimeout } from '@/utils/localFileSystem'
 
 /*
  * Zentraler Musik-Player-State.
@@ -131,7 +132,8 @@ async function resolveTrackFile(track) {
   }
 
   try {
-    return await fileHandle.getFile()
+    // Handle kann hängen (Chromium 587468319) – nie unbegrenzt warten.
+    return await withTimeout(fileHandle.getFile(), 10000, null)
   } catch (loadError) {
     console.error('Musikdatei konnte nicht gelesen werden:', loadError)
     return null

@@ -1,0 +1,13 @@
+root = true
+
+# Windows-/IntelliJ-Falle: Dateien müssen als UTF-8 gespeichert werden,
+# sonst entstehen doppelt kodierte Umlaute und Emoji (Mojibake).
+# Zeilenenden bleiben bewusst unspezifiziert (Repo arbeitet mit LF/CRLF
+# über Git; ein erzwungenes EOL würde die Historie fluten).
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false

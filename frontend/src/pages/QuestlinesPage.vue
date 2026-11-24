@@ -208,9 +208,8 @@
                       <span class="questline-row__title">{{ questlineTitle(questline) }}</span>
 
                       <q-badge
-                        v-if="questline.active"
-                        color="positive"
-                        label="Aktiv"
+                        :color="questline.active ? 'positive' : 'grey-6'"
+                        :label="questline.active ? 'Aktiv' : 'Inaktiv'"
                         class="q-ml-sm"
                       />
                     </q-item-label>

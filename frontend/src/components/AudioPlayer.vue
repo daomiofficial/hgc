@@ -307,30 +307,7 @@
                     </div>
                   </div>
 
-                  <q-btn
-                    dense
-                    round
-                    flat
-                    icon="mdi-folder-open"
-                    class="toolbar-btn"
-                    :disable="!supportsFileSystemAccess"
-                    @click="onFolderButton"
-                  >
-                    <q-tooltip>Musikordner verbinden</q-tooltip>
-                  </q-btn>
-
-                  <q-btn
-                    dense
-                    round
-                    flat
-                    icon="mdi-sync"
-                    class="toolbar-btn"
-                    :loading="musicStore.isScanning"
-                    :disable="!musicStore.directoryPermissionGranted || musicStore.isScanning"
-                    @click="onSyncButton"
-                  >
-                    <q-tooltip>Mit Ordner synchronisieren</q-tooltip>
-                  </q-btn>
+                  <OfflineFilesButton />
                 </div>
 
                 <div
@@ -342,24 +319,6 @@
                     · {{ musicStore.missingCount }} fehlen
                   </span>
                 </div>
-
-                <q-banner
-                  v-if="needsReconnect"
-                  dense
-                  class="bg-warning text-black q-mt-sm rounded-borders"
-                >
-                  Ordnerverbindung getrennt.
-                  <template #action>
-                    <q-btn
-                      flat
-                      dense
-                      color="black"
-                      label="Verbinden"
-                      class="toolbar-btn"
-                      @click="onReconnectButton"
-                    />
-                  </template>
-                </q-banner>
 
                 <!-- Rand-Design (nur Overlay-Leiste) -->
                 <template v-if="!isInline">
@@ -450,9 +409,10 @@ import {useQuasar} from 'quasar'
 import {useRoute, useRouter} from 'vue-router'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
-import {useMusicFolderActions} from '@/composables/useMusicFolderActions'
 import {useMusicSeek} from '@/composables/useMusicSeek'
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
+import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
 import {
   MUSIC_PAGE_PATH,
   MUSIC_LIBRARY_PATH,
@@ -511,12 +471,7 @@ const {
   elapsed
 } = useMusicSeek()
 
-const {
-  store: musicStore,
-  connect,
-  reconnect,
-  sync
-} = useMusicFolderActions()
+const musicStore = useStoreMusicLibrary()
 
 const playlistSearch = ref('')
 
@@ -618,12 +573,6 @@ function playFirstPlaylistMatch() {
 
 const {remember, getReturnPath} = useMusicNavigation()
 
-const supportsFileSystemAccess = 'showDirectoryPicker' in window
-
-const needsReconnect = computed(
-  () => Boolean(musicStore.directoryName) && !musicStore.directoryPermissionGranted
-)
-
 const onMusicPage = computed(() => route.path === MUSIC_PAGE_PATH)
 
 // Button-Ziel hängt am Zustand: ohne Titel erst in die Bibliothek.
@@ -676,18 +625,6 @@ function onFilePicked(file) {
   if (file) {
     playFile(file)
   }
-}
-
-function onFolderButton() {
-  connect()
-}
-
-function onSyncButton() {
-  sync()
-}
-
-function onReconnectButton() {
-  reconnect()
 }
 
 /**

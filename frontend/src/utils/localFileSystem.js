@@ -15,6 +15,38 @@ const AUDIO_EXTENSIONS = [
   'mp3', 'm4a', 'm4b', 'aac', 'flac', 'ogg', 'oga', 'opus', 'wav', 'webm'
 ]
 
+/*
+ * Zeitgrenzen für native File-System-Aufrufe. Chrome/Brave kann gespeicherte
+ * Handles so zurückgeben, dass jeder Aufruf nie beantwortet wird (Chromium
+ * 587468319) – ohne Grenze hängen UI und Stores für immer.
+ * Abfragen müssen sofort antworten, der Berechtigungs-Prompt darf auf den
+ * Nutzer warten, Datei-Zugriffe liegen dazwischen. Ordner-Scans bekommen
+ * eine großzügige Grenze (11-GB-Mediathek), aber keine unbegrenzte.
+ */
+const PERMISSION_QUERY_TIMEOUT = 3000
+const PERMISSION_REQUEST_TIMEOUT = 30000
+const FILE_HANDLE_TIMEOUT = 10000
+const SCAN_TIMEOUT = 60000
+
+// Markiert „keine Antwort innerhalb der Grenze" (nicht verwechseln mit Fehler).
+export const FS_TIMEOUT = Symbol('fs-timeout')
+
+// Löst mit dem Ergebnis oder nach `ms` mit `fallback` auf. Fehler laufen weiter.
+export function withTimeout(promise, ms, fallback = null) {
+  let timer = null
+
+  const guard = new Promise(resolve => {
+    timer = setTimeout(() => resolve(fallback), ms)
+  })
+
+  return Promise.race([promise, guard])
+  .finally(() => {
+    if (timer) {
+      clearTimeout(timer)
+    }
+  })
+}
+
 // Opens the IndexedDB database used for local file system handles.
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -144,29 +176,51 @@ export async function verifyDirectoryPermission(directoryHandle) {
   return permission === 'granted'
 }
 
-// Returns the raw permission state ('granted' | 'prompt' | 'denied').
+// Returns the raw permission state ('granted' | 'prompt' | 'denied' | 'timeout').
 export async function getDirectoryPermissionState(directoryHandle) {
   if (!directoryHandle) {
     return 'unavailable'
   }
 
   try {
-    return await directoryHandle.queryPermission({mode: 'read'})
+    const state = await withTimeout(
+      directoryHandle.queryPermission({mode: 'read'}),
+      PERMISSION_QUERY_TIMEOUT,
+      FS_TIMEOUT
+    )
+
+    return state === FS_TIMEOUT ? 'timeout' : state
   } catch {
     return 'unknown'
   }
 }
 
-export async function requestDirectoryPermission(directoryHandle) {
+// Fragt die Berechtigung an und liefert den Zustand ('timeout' = keine Antwort).
+export async function requestDirectoryPermissionState(directoryHandle) {
   if (!directoryHandle) {
-    return false
+    return 'unavailable'
   }
 
-  const permission = await directoryHandle.requestPermission({
-    mode: 'read'
-  })
+  try {
+    const state = await withTimeout(
+      directoryHandle.requestPermission({mode: 'read'}),
+      PERMISSION_REQUEST_TIMEOUT,
+      FS_TIMEOUT
+    )
 
-  return permission === 'granted'
+    return state === FS_TIMEOUT ? 'timeout' : state
+  } catch (error) {
+    // Kein User-Gesture / nicht erlaubter Kontext: retry-fähig bleiben.
+    console.warn('[LocalFiles] Berechtigung nicht anfragbar:', error)
+
+    return 'prompt'
+  }
+}
+
+export async function requestDirectoryPermission(directoryHandle) {
+  const state = await requestDirectoryPermissionState(directoryHandle)
+
+  return state === 'granted'
 }
 
 // Returns all files with one of the given extensions, recursively.
@@ -204,18 +258,24 @@ async function getFilesByExtension(directoryHandle, extensions) {
 
 // Returns all video files contained in the directory and its subdirectories.
 export async function getVideoFiles(directoryHandle) {
-  return getFilesByExtension(directoryHandle, VIDEO_EXTENSIONS)
+  return withTimeout(
+    getFilesByExtension(directoryHandle, VIDEO_EXTENSIONS),
+    SCAN_TIMEOUT,
+    []
+  )
 }
 
 // Returns all audio files contained in the directory and its subdirectories.
 export async function getAudioFiles(directoryHandle) {
-  return getFilesByExtension(directoryHandle, AUDIO_EXTENSIONS)
+  return withTimeout(
+    getFilesByExtension(directoryHandle, AUDIO_EXTENSIONS),
+    SCAN_TIMEOUT,
+    []
+  )
 }
 
 // Resolves a relative directory path to its handle (empty path = root).
-export async function getDirectoryHandleByPath(directoryHandle, path) {
-  const parts = String(path || '').split('/').filter(Boolean)
-
+async function walkToDirectoryHandle(directoryHandle, parts) {
   let currentHandle = directoryHandle
 
   for (const part of parts) {
@@ -229,14 +289,18 @@ export async function getDirectoryHandleByPath(directoryHandle, path) {
   return currentHandle
 }
 
+export async function getDirectoryHandleByPath(directoryHandle, path) {
+  const parts = String(path || '').split('/').filter(Boolean)
+
+  return withTimeout(
+    walkToDirectoryHandle(directoryHandle, parts),
+    FILE_HANDLE_TIMEOUT,
+    null
+  )
+}
+
 // Resolves a relative video path to its local file handle.
-export async function getFileHandleByPath(directoryHandle, path) {
-  const parts = path.split('/').filter(Boolean)
-
-  if (parts.length === 0) {
-    return null
-  }
-
+async function walkToFileHandle(directoryHandle, parts) {
   let currentHandle = directoryHandle
 
   for (let index = 0; index < parts.length; index++) {
@@ -255,6 +319,20 @@ export async function getFileHandleByPath(directoryHandle, path) {
   }
 
   return null
+}
+
+export async function getFileHandleByPath(directoryHandle, path) {
+  const parts = String(path || '').split('/').filter(Boolean)
+
+  if (parts.length === 0) {
+    return null
+  }
+
+  return withTimeout(
+    walkToFileHandle(directoryHandle, parts),
+    FILE_HANDLE_TIMEOUT,
+    null
+  )
 }
 
 // Creates an index for quickly finding local videos by filename.
@@ -299,19 +377,17 @@ export function findMatchingVideoFile(video, videoFileIndex) {
 
 // Creates a temporary browser URL for a local video file.
 export async function createVideoUrl(fileHandle) {
-  const file = await fileHandle.getFile()
+  const file = await withTimeout(
+    fileHandle.getFile(),
+    FILE_HANDLE_TIMEOUT,
+    null
+  )
 
-  console.log('LOCAL: FILE OBJECT', {
-    name: file.name,
-    size: file.size,
-    type: file.type
-  })
+  if (!file) {
+    throw new Error('Lokale Datei antwortet nicht (Timeout).')
+  }
 
   const url = URL.createObjectURL(file)
-
-  console.log('LOCAL: BLOB URL CREATED', {
-    url
-  })
 
   return url
 }

@@ -16,6 +16,14 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
 
+## Zuletzt erledigt (24.11.2026)
+
+- Offline-Files-Button ist jetzt ein reines Button-Component (`OfflineFilesButton.vue` ohne eigenen Dialog); der Dialog hängt einmal in `LayoutHeader.vue` an `storeUiSurfaces.offlineDialogOpen`. Im Player-Zahnrad („Musikordner“) ersetzt er den alten Ordner-Button; der alte Sync-Button und der Reconnect-Banner sind entfernt, `AudioPlayer` nutzt `useStoreMusicLibrary` direkt.
+- Offline-Files-Dialog: je verbundenem Ordner ein „Aktualisieren“-Button (Video → `autoMatchLocalFiles`, Musik → `syncWithFolder`) mit Ladezustand, Vorab-Permission-Check und Notify-Rückmeldung (DE/EN).
+- Lint grün, Produktions-Build erfolgreich.
+
+---
+
 ## Zuletzt erledigt (23.11.2026)
 
 - `AI-SELF.md` neu geschrieben: 500 Zeilen Standortbestimmung (Architektur-Lesart, 25 Keys, Migrationen, Tools, Doku-Drift, Fehlermuster, Risiken, Debug-Vorgehen, Grenzen). Regel in `AI-README.md` §1 von „max. 500 Wörter/100 Zeilen“ auf „max. 500 Zeilen“ angepasst.

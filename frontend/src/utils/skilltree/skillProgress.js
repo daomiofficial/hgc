@@ -250,6 +250,19 @@ export function normalizeSkillProgressData(data) {
 }
 
 /**
+ * Repariert den einzigen aus dem Quelltext stammenden Icon-Default, der
+ * während der Mojibake-Phase doppelt kodiert gespeichert wurde ("✨").
+ * Nutzer-eigene Emoji bleiben unangetastet.
+ */
+function repairMojibakeIcon(data) {
+  if (data?.icon === '\u00E2\u0153\u00A8') {
+    return {...data, icon: '✨'}
+  }
+
+  return data
+}
+
+/**
  * Normalisiert alle Skill-Nodes eines Trees. Header und External Links
  * haben keinen Fortschritt und bleiben unangetastet.
  */
@@ -259,18 +272,20 @@ export function normalizeSkillProgressNodes(nodes) {
       return node
     }
 
+    const data = repairMojibakeIcon(node.data)
+
     if (
       node.type === 'header' ||
       node.type === 'externalLink' ||
       node.type === 'text' ||
       node.type === 'content'
     ) {
-      return node
+      return data === node.data ? node : {...node, data}
     }
 
     return {
       ...node,
-      data: normalizeSkillProgressData(node.data)
+      data: normalizeSkillProgressData(data)
     }
   })
 }

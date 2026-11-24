@@ -12,9 +12,9 @@
         <q-icon name="mdi-folder-network" size="24px" />
 
         <div>
-          <div class="text-h6">Offline-Dateien</div>
+          <div class="text-h6">{{ $t('offlineFiles.title') }}</div>
           <div class="text-caption text-grey-7">
-            Einmal verbinden – alle Bereiche nutzen denselben Ordner.
+            {{ $t('offlineFiles.subtitle') }}
           </div>
         </div>
 
@@ -25,7 +25,7 @@
           round
           dense
           icon="close"
-          aria-label="Schließen"
+          :aria-label="$t('offlineFiles.close')"
           v-close-popup
         />
       </q-card-section>
@@ -38,8 +38,7 @@
           dense
           class="bg-orange-1 text-orange-9 q-ma-sm"
         >
-          Dieses Gerät unterstützt keine Ordner-Freigabe über den Browser.
-          Offline-Dateien können hier nicht verbunden werden.
+          {{ $t('offlineFiles.unsupported') }}
         </q-banner>
 
         <template v-else>
@@ -76,7 +75,7 @@
                   caption
                   class="text-negative q-mt-xs"
                 >
-                  Zugriff verweigert – bitte Ordner neu wählen.
+                  {{ $t('offlineFiles.deniedHint') }}
                 </q-item-label>
 
                 <q-item-label
@@ -84,6 +83,14 @@
                   class="offline-files-handle text-primary ellipsis"
                 >
                   {{ handleName(kind) }}
+                </q-item-label>
+
+                <q-item-label
+                  v-if="store.staleFor(kind)"
+                  caption
+                  class="text-negative q-mt-xs"
+                >
+                  {{ $t('offlineFiles.staleHint') }}
                 </q-item-label>
               </q-item-section>
 
@@ -96,7 +103,8 @@
                     dense
                     color="primary"
                     icon="mdi-folder-open"
-                    label="Ordner wählen"
+                    :label="$t('offlineFiles.actions.chooseFolder')"
+                    :aria-label="ariaAction(kind, 'chooseFolder')"
                     :loading="store.connecting[kind]"
                     @click="pick(kind)"
                   />
@@ -107,16 +115,15 @@
                     no-caps
                     dense
                     color="primary"
-                    :icon="permissionFor(kind) === 'denied'
-                      ? 'mdi-folder-open'
-                      : 'mdi-link'"
-                    :label="permissionFor(kind) === 'denied'
-                      ? 'Ordner neu wählen'
-                      : 'Verbinden'"
+                    :icon="needsPick(kind) ? 'mdi-folder-open' : 'mdi-link'"
+                    :label="needsPick(kind)
+                      ? $t('offlineFiles.actions.chooseAgain')
+                      : $t('offlineFiles.actions.connect')"
+                    :aria-label="ariaAction(kind, needsPick(kind)
+                      ? 'chooseAgain'
+                      : 'connect')"
                     :loading="store.connecting[kind]"
-                    @click="permissionFor(kind) === 'denied'
-                      ? pick(kind)
-                      : connect(kind)"
+                    @click="needsPick(kind) ? pick(kind) : connect(kind)"
                   />
 
                   <q-btn
@@ -125,9 +132,37 @@
                     no-caps
                     dense
                     icon="mdi-folder-swap-outline"
-                    label="Ordner wechseln"
+                    :label="$t('offlineFiles.actions.changeFolder')"
+                    :aria-label="ariaAction(kind, 'changeFolder')"
                     :loading="store.connecting[kind]"
                     @click="pick(kind)"
+                  />
+
+                  <!-- Ausweg ohne Umweg über „Trennen" -->
+                  <q-btn
+                    v-if="hasHandle(kind) && !isConnected(kind) && !needsPick(kind)"
+                    flat
+                    no-caps
+                    dense
+                    icon="mdi-folder-swap-outline"
+                    :label="$t('offlineFiles.actions.changeFolder')"
+                    :aria-label="ariaAction(kind, 'changeFolder')"
+                    :loading="store.connecting[kind]"
+                    @click="pick(kind)"
+                  />
+
+                  <!-- Ordner neu einlesen (Video: Abgleich, Musik: Library-Sync) -->
+                  <q-btn
+                    v-if="hasHandle(kind)"
+                    flat
+                    no-caps
+                    dense
+                    icon="mdi-refresh"
+                    :label="$t('offlineFiles.actions.refresh')"
+                    :aria-label="ariaAction(kind, 'refresh')"
+                    :loading="refreshing[kind]"
+                    :disable="!isConnected(kind) || refreshing[kind]"
+                    @click="refresh(kind)"
                   />
 
                   <q-btn
@@ -137,12 +172,13 @@
                     dense
                     color="negative"
                     icon="mdi-link-off"
-                    label="Trennen"
+                    :label="$t('offlineFiles.actions.disconnect')"
+                    :aria-label="ariaAction(kind, 'disconnect')"
                     :disable="store.connecting[kind]"
                     @click="disconnect(kind)"
                   >
                     <q-tooltip>
-                      Verbindung entfernen – Dateien bleiben erhalten
+                      {{ $t('offlineFiles.disconnectHint') }}
                     </q-tooltip>
                   </q-btn>
                 </div>
@@ -151,9 +187,7 @@
           </q-list>
 
           <div class="text-caption text-grey-7 q-pa-md">
-            Die Ordner bleiben auf deinem Gerät. Es wird nichts hochgeladen.
-            Der Browser fragt nur, wenn du hier bewusst „Verbinden" oder
-            „Ordner wählen" klickst.
+            {{ $t('offlineFiles.privacy') }}
           </div>
         </template>
       </q-card-section>
@@ -164,7 +198,7 @@
         <q-btn
           flat
           no-caps
-          label="Schließen"
+          :label="$t('offlineFiles.close')"
           v-close-popup
         />
       </q-card-actions>
@@ -173,10 +207,13 @@
 </template>
 
 <script setup>
-import {watch} from 'vue'
-import {useQuasar} from 'quasar'
+import {ref, watch} from 'vue'
+import {Notify, useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
+import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
+import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 
 const props = defineProps({
   modelValue: {
@@ -188,7 +225,13 @@ const props = defineProps({
 defineEmits(['update:modelValue'])
 
 const $q = useQuasar()
+const {t} = useI18n()
 const store = useLocalFileAccessStore()
+const musicLibrary = useStoreMusicLibrary()
+const videoLibrary = useStoreVideoLibrary()
+
+// Ordner neu einlesen – pro Ordner ein eigener Ladezustand.
+const refreshing = ref({video: false, music: false})
 
 /*
  * Bei jedem Öffnen neu prüfen: Der Store lebt länger als der Dialog und
@@ -211,7 +254,14 @@ watch(() => props.modelValue, async (open) => {
 const kinds = ['video', 'music']
 
 function kindLabel(kind) {
-  return kind === 'video' ? 'Video-Ordner' : 'Musik-Ordner'
+  return t(kind === 'video'
+    ? 'offlineFiles.kinds.video'
+    : 'offlineFiles.kinds.music')
+}
+
+// Screenreader: „Video-Ordner verbinden" statt nur „Verbinden".
+function ariaAction(kind, action) {
+  return t(`offlineFiles.aria.${action}`, {kind: kindLabel(kind)})
 }
 
 function hasHandle(kind) {
@@ -226,36 +276,17 @@ function isConnected(kind) {
   return kind === 'video' ? store.videoConnected : store.musicConnected
 }
 
+// Ein vorhandener Griff, der nicht mehr nutzbar ist → nur Neuwählen hilft.
+function needsPick(kind) {
+  return store.staleFor(kind) || store.permissionFor(kind) === 'denied'
+}
+
 function permissionFor(kind) {
   return store.permissionFor(kind)
 }
 
 function statusLabel(kind) {
-  if (store.connecting[kind]) {
-    return 'Verbinde …'
-  }
-
-  const handle = store.handleFor(kind)
-
-  if (!handle) {
-    return 'Nicht eingerichtet'
-  }
-
-  if (isConnected(kind)) {
-    return 'Verbunden'
-  }
-
-  const permission = store.permissionFor(kind)
-
-  if (permission === 'prompt') {
-    return 'Berechtigung erneuern'
-  }
-
-  if (permission === 'denied') {
-    return 'Zugriff verweigert'
-  }
-
-  return 'Nicht verbunden'
+  return t(`offlineFiles.status.${store.statusFor(kind)}`)
 }
 
 function statusColor(kind) {
@@ -269,6 +300,10 @@ function statusColor(kind) {
 
   if (!hasHandle(kind)) {
     return 'grey'
+  }
+
+  if (store.staleFor(kind) || store.permissionFor(kind) === 'timeout') {
+    return 'negative'
   }
 
   if (store.permissionFor(kind) === 'denied') {
@@ -289,6 +324,59 @@ async function pick(kind) {
 
 async function disconnect(kind) {
   await store.disconnect(kind)
+}
+
+/*
+ * Ein Klick, ein Ordner: Video gleicht die Library ab, Musik synchronisiert
+ * die Titel. Beide Stores prüfen die Berechtigung selbst; wir prüfen vorab,
+ * damit der Nutzer bei fehlender Freigabe sofort eine klare Meldung bekommt
+ * statt eines stillen Fehlschlags.
+ */
+async function refresh(kind) {
+  if (refreshing.value[kind]) {
+    return
+  }
+
+  const handle = store.handleFor(kind)
+
+  if (!handle) {
+    return
+  }
+
+  refreshing.value = {...refreshing.value, [kind]: true}
+
+  try {
+    const granted = await store.refreshPermission(kind)
+
+    if (!granted) {
+      Notify.create({
+        type: 'warning',
+        message: t('offlineFiles.refreshFailed', {kind: kindLabel(kind)})
+      })
+
+      return
+    }
+
+    const ok = kind === 'video'
+      ? await videoLibrary.autoMatchLocalFiles(handle)
+      : await musicLibrary.syncWithFolder(handle)
+
+    Notify.create({
+      type: ok ? 'positive' : 'warning',
+      message: t(ok ? 'offlineFiles.refreshDone' : 'offlineFiles.refreshFailed', {
+        kind: kindLabel(kind)
+      })
+    })
+  } catch (error) {
+    console.error(`[OfflineFiles] ${kind} konnte nicht aktualisiert werden:`, error)
+
+    Notify.create({
+      type: 'negative',
+      message: t('offlineFiles.refreshFailed', {kind: kindLabel(kind)})
+    })
+  } finally {
+    refreshing.value = {...refreshing.value, [kind]: false}
+  }
 }
 </script>
 

@@ -8,6 +8,7 @@
       class="offline-files-button relative-position"
       :size="$q.screen.lt.xs ? 'sm' : 'md'"
       :aria-label="$t('header.offline')"
+      v-close-popup
       @click="showDialog = true"
     >
       <span
@@ -15,10 +16,12 @@
         :class="dotClass"
       />
 
-      <q-tooltip>{{ tooltip }}</q-tooltip>
+      <q-tooltip class="offline-files-tooltip">
+        <div class="offline-files-tooltip__title">{{ $t('header.offline') }}</div>
+        <div>{{ $t('offlineFiles.tooltip.video') }}: {{ shortStatus('video') }}</div>
+        <div>{{ $t('offlineFiles.tooltip.music') }}: {{ shortStatus('music') }}</div>
+      </q-tooltip>
     </q-btn>
-
-    <OfflineFilesDialog v-model="showDialog" />
   </template>
 </template>
 
@@ -30,7 +33,6 @@ import {useI18n} from 'vue-i18n'
 
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
-import OfflineFilesDialog from '@/components/localFiles/OfflineFilesDialog.vue'
 
 const $q = useQuasar()
 const {t} = useI18n()
@@ -52,6 +54,16 @@ const dotClass = computed(() => {
     return 'is-partial'
   }
 
+  // Verbindung wird erwartet, kommt aber nicht: verweigert oder ohne Antwort.
+  if (
+    store.staleFor('video') ||
+    store.staleFor('music') ||
+    store.videoPermission === 'denied' ||
+    store.musicPermission === 'denied'
+  ) {
+    return 'is-error'
+  }
+
   if (
     store.videoPermission === 'prompt' ||
     store.musicPermission === 'prompt'
@@ -62,22 +74,24 @@ const dotClass = computed(() => {
   return 'is-off'
 })
 
-const tooltip = computed(() => {
-  if (store.videoConnected && store.musicConnected) {
-    return t('header.offlineConnected')
-  }
-
-  if (store.videoConnected || store.musicConnected) {
-    return t('header.offlinePartial')
-  }
-
-  return t('header.offline')
-})
+// Kurzstatus je Ordner für den mehrzeiligen Tooltip.
+function shortStatus(kind) {
+  return t(`offlineFiles.shortStatus.${store.statusFor(kind)}`)
+}
 </script>
 
 <style scoped>
 .offline-files-button {
   margin-right: 4px;
+}
+
+.offline-files-tooltip {
+  text-align: left;
+}
+
+.offline-files-tooltip__title {
+  font-weight: 600;
+  margin-bottom: 2px;
 }
 
 .offline-files-button__dot {
@@ -101,6 +115,10 @@ const tooltip = computed(() => {
 
 .offline-files-button__dot.is-attention {
   background: #ff9800;
+}
+
+.offline-files-button__dot.is-error {
+  background: #c10015;
 }
 
 .offline-files-button__dot.is-off {

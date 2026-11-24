@@ -323,9 +323,7 @@ pgcrypto-Schema). Der Roh-Token liegt ausschließlich lokal beim Ersteller.
 
 ## 10. Lokale Dateien & Offline
 
-- File System Access: Handles in IndexedDB (`videoDirectory`, `musicDirectory`).
-- Berechtigungen werden nur nach explizitem Klick angefordert
-  (`localFileAccessStore`); Seiten prüfen nur `queryPermission()`.
+- File System Access: Handles in IndexedDB (`videoDirectory`, `musicDirectory`); Berechtigungen nur nach explizitem Klick (`localFileAccessStore`), Seiten prüfen nur `queryPermission()`.
 - Keine Dateiinhalte werden hochgeladen; nur Pfade/Metadaten in lokalen Stores.
 - `hgc-video-library` und `hgc-music` sind **nicht im Cloud-Sync**, aber im
   Vollbackup. Lokale Pfade sind gerätespezifisch und können beim Teilen
@@ -482,6 +480,7 @@ Vor einem Release / bei Review:
 | 18.11.2026 | Agent | Eigene Lebensmittel (`hgc-nutrition.customFoods`, Schema 4) sind Nutzerdaten im bestehenden Sync-/Backup-Store; Archiv statt Hard-Delete, keine neuen Empfänger/Secrets. |
 | 21.11.2026 | Agent | UI-Sprache folgt nur noch der Browsersprache (`hgc-locale` entfällt, keine Einstellung mehr übertragen). User-Sprachtexte neu in `hgc-language-texts` (Sync + Fullbackup, Klartext-Payload wie alle Stores, keine neuen Empfänger/Secrets). |
 | 22.11.2026 | Agent | Icon-Bibliothek (`hgc-icons`) für Favoriten/zuletzt genutzte Icons: Sync + Fullbackup, Einträge mit `id`/`updatedAt`, keine neuen Empfänger/Secrets. Sync damit 16 Stores. |
+| 24.11.2026 | Agent | Offline-Files-Dialog bündelt die Ordner-Aktionen (Header + Player-Zahnrad); „Aktualisieren“ prüft zuerst `queryPermission` und scannt nur bei erteilter Freigabe – kein neuer Prompt, keine neuen Empfänger/Secrets. |
 
 ---
 

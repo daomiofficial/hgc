@@ -34,7 +34,7 @@
 import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 
 export const QUESTLINE_SEED_VERSION = 6
-export const QUESTLINE_SEED_CONTENT_VERSION = 34
+export const QUESTLINE_SEED_CONTENT_VERSION = 35
 
 // Harte Obergrenze für Seed-Antworten: pro Block höchstens fünf Buttons.
 // Nutzer-Inhalte bleiben davon unberührt.
@@ -858,7 +858,7 @@ export const QUESTLINE_SEEDS = [
     id: DAILY_START_QUESTLINE_SEED_ID,
     title: 'Tagesstart',
     trigger: 'session-start',
-    active: true,
+    active: false,
     // Erste Begegnung: als frei schwebende Narrator-Bubble zeigen.
     presentation: 'bubble',
     blocks: [
@@ -963,7 +963,7 @@ export const QUESTLINE_SEEDS = [
     title: 'Quest-Reminder',
     trigger: 'interval',
     intervalMinutes: 120,
-    active: true,
+    active: false,
     blocks: [
       {
         id: 'questline-seed-quest-reminder-intro',
@@ -1067,7 +1067,7 @@ export const QUESTLINE_SEEDS = [
     trigger: 'time-window',
     timeOfDay: '17:00',
     timeWindowMinutes: 180,
-    active: true,
+    active: false,
     blocks: [
       {
         id: 'questline-seed-daytime-offer-intro',

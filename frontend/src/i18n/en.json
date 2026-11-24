@@ -553,10 +553,62 @@
     "fullscreenExit": "Exit fullscreen",
     "switchPage": "Switch page",
     "offline": "Offline files",
-    "offlineConnected": "Offline: connected",
-    "offlinePartial": "Offline: partial",
     "musicPlayer": "Music player",
     "settings": "Settings"
+  },
+  "offlineFiles": {
+    "title": "Offline files",
+    "subtitle": "Connect once – every area uses the same folder.",
+    "close": "Close",
+    "unsupported": "This device does not support folder access through the browser. Offline files cannot be connected here.",
+    "kinds": {
+      "video": "Video folder",
+      "music": "Music folder"
+    },
+    "tooltip": {
+      "video": "Videos",
+      "music": "Music"
+    },
+    "shortStatus": {
+      "connecting": "connecting …",
+      "notSetUp": "not set up",
+      "connected": "connected",
+      "renewPermission": "renew permission",
+      "denied": "no access",
+      "noAnswer": "not responding",
+      "disconnected": "not connected"
+    },
+    "status": {
+      "connecting": "Connecting …",
+      "notSetUp": "Not set up",
+      "connected": "Connected",
+      "renewPermission": "Renew permission",
+      "denied": "Access denied",
+      "noAnswer": "Not responding",
+      "disconnected": "Not connected"
+    },
+    "actions": {
+      "chooseFolder": "Choose folder",
+      "connect": "Connect",
+      "chooseAgain": "Choose folder again",
+      "changeFolder": "Change folder",
+      "disconnect": "Disconnect",
+      "refresh": "Refresh"
+    },
+    "aria": {
+      "chooseFolder": "{kind}: choose folder",
+      "connect": "Connect {kind}",
+      "chooseAgain": "{kind}: choose folder again",
+      "changeFolder": "{kind}: change folder",
+      "disconnect": "{kind}: disconnect",
+      "refresh": "Refresh {kind}"
+    },
+    "deniedHint": "Access denied – please choose the folder again.",
+    "staleHint": "The saved connection is not responding. “Choose folder again” restores it.",
+    "disconnectHint": "Remove the connection – files stay on your device",
+    "refreshDone": "{kind} refreshed.",
+    "refreshFailed": "{kind} could not be refreshed.",
+    "privacy": "The folders stay on your device. Nothing is uploaded. The browser only asks when you click “Connect” or “Choose folder” here."
   },
   "knowledge": {
     "anatomy": {

@@ -7,3 +7,4 @@
 #
 node scripts/check-changelog.mjs || exit 1
 node scripts/check-import-case.mjs || exit 1
+node scripts/check-encoding.mjs || exit 1

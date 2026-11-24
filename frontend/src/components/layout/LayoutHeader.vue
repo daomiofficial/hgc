@@ -107,6 +107,10 @@
       </div>
     </q-toolbar>
   </q-header>
+
+  <!-- Einmal global: der Offline-Button existiert auch im Audio-Player,
+       dort aber ohne eigenen Dialog. -->
+  <OfflineFilesDialog v-model="offlineDialogOpen" />
 </template>
 
 <script setup>
@@ -130,6 +134,7 @@ import ToolSwitcherSelect from '@/components/layout/ToolSwitcherSelect.vue'
 import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
 import LayoutSettings from "@/components/layout/LayoutSettings.vue";
 import OfflineFilesButton from "@/components/localFiles/OfflineFilesButton.vue";
+import OfflineFilesDialog from "@/components/localFiles/OfflineFilesDialog.vue";
 import MusicPlayerButton from "@/components/button/MusicPlayerButton.vue";
 import MusicPlayer from "@/components/MusicPlayer.vue";
 // endregion
@@ -147,9 +152,10 @@ const storeConfig = useStoreConfig()
 const layoutHeaderStore = useLayoutHeaderStore()
 const {headerVisible, instant} = storeToRefs(layoutHeaderStore)
 
-// Ansicht-/Layout-Menü: Zustand im gemeinsamen Store, damit Questline-
-// Antworten es öffnen können.
-const {layoutMenuOpen} = storeToRefs(useStoreUiSurfaces())
+// Ansicht-/Layout-Menü und Offline-Dialog: Zustand im gemeinsamen Store,
+// damit Questline-Antworten sie öffnen können. Der Dialog hängt genau
+// einmal hier – der Offline-Button selbst rendert nur den Button.
+const {layoutMenuOpen, offlineDialogOpen} = storeToRefs(useStoreUiSurfaces())
 
 /*
  * Header-Hintergrund aus dem gewählten Preset (data/headerGradients.js).

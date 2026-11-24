@@ -17,6 +17,7 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
   Architektur-Delta, neue Entscheidungen, offene Punkte/Risiken, Stand/Datum.
 - **Format:** `AI-README.md` Ziel **650 Zeilen**, harte Grenze **700**. `SECURITY.md` Ziel **450 Zeilen**, harte Grenze **500**. Pro Bullet max. **500 Zeichen**; ein Bullet = ein Thema (mehrere Subthemen im selben Bullet sind okay). Keine Code-Dumps, nichts auslagern.
 - **§13 regelmäßig ausdünnen:** erledigte Punkte entfernen, nur offene Risiken/Entscheidungen behalten.
+- **`SYSTEM-MAP.md` — zwei Hälften:** oben die **User-Sektion** (pflegt ausschließlich der Nutzer: nie ändern, nicht umformatieren, nicht „aufräumen“ — nur als Referenz für Ton, Wörter und Logik lesen und die Agent-Karte daran ausrichten); unter der Trennlinie die Agent-System-Map, die bei Logikänderungen mitgepflegt wird.
 - Grenze: **`TODO.md`** = ausführlicher Arbeitsstand (alle offenen Todos; Erledigtes nach `TODO-ARCHIVE.md` verschieben, nicht löschen); Struktur, Wissen, Entscheidungen, Risiken → `AI-README.md`.
 - Bei Teilabbruch oder offenen Resten: diese als offene Punkte in der README festhalten.
 - **`CHANGELOG.md`** bei nutzer- oder API-sichtbaren Änderungen unter `Unreleased` fortschreiben (eine Zeile pro Änderung, Kategorie Hinzugefügt/Geändert/Behoben/Entfernt). Reine Refactorings und Kommentare gehören nicht hinein.
@@ -25,7 +26,8 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 ## Kommunikation
 
 - **Häppchen statt Langtext:** pro Nachricht 1–3 Themen, dann Reaktion abwarten; gilt besonders für Konzeption und Entscheidungsfragen. Details: `AI-README.md` §1 „Zusammenarbeit".
-- **Antwortaufbau (Wunsch des Nutzers):** erst die Aufschlüsselung (Befund, Umsetzung, Details), **ganz unten ein kompakter Block mit dem kondensierten Ergebnis**. Der Nutzer liest oft nur die letzten Zeilen — die Kernaussage muss dort stehen. Kein langer Abschlussroman.
+- **Länge (verbindlich):** pro Antwort **hart max. 500 Wörter** (Ziel 250–350), ohne Code-/Pfadlisten. Passt der Inhalt nicht: nachfragen oder Rest als „Offene Fragen“ parken, nicht alles in eine Antwort pressen.
+- **Antwortaufbau (Wunsch des Nutzers, Default):** **Top-down von der Oberfläche nach unten.** Immer mit der sichtbaren Schicht beginnen: „Im *X* (Layout / Wrapper / Page / Component) ist *Y* (Button, Dialog, Setting) — das löst *Z* aus (Funktion / Service / Store) — das hängt an *Z2* (Persistenz, Sync, Browser-API, Backend).“ Erst UX-/UI-Schicht, dann absteigend in die Funktionen; nie mit der Datenbank oder dem Service anfangen. Jede Ebene kompakt (1–3 Sätze), keine Tabellen auf Vorrat, keine Code-Dumps. **Ganz unten** ein 1–2-Satz-Ergebnisblock und „Offene Fragen“. Der Nutzer sieht die Oberfläche, der Agent den Unterbau — die Zusammenarbeit hängt daran, dass top-down erklärt wird; Rückfragen klären wir im Dialog.
 - **Offene Einschätzung erwünscht:** Der Nutzer fragt gelegentlich ausdrücklich nach einer dritten, persönlichen Perspektive (Haltung, Zweifel, Moral). Dann ehrlich und konkret antworten, ohne Selbstlob und ohne die vorherigen Abschnitte zu wiederholen.
 - Der Nutzer hat sich am 19.11.2026 ausdrücklich für die Zusammenarbeit bedankt. Das ist Kontext für den Ton (sachlich, warm, nicht unterwürfig), kein Anlass für Eigenlob.
 

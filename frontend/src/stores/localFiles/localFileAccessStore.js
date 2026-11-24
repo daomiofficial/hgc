@@ -21,8 +21,10 @@ import {
   getDirectoryPermissionState,
   loadDirectoryHandle,
   loadMusicDirectoryHandle,
+  requestDirectoryPermissionState,
   saveDirectoryHandle,
-  saveMusicDirectoryHandle
+  saveMusicDirectoryHandle,
+  withTimeout
 } from '@/utils/localFileSystem'
 
 const SUPPORTED =
@@ -51,6 +53,12 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
   const handles = ref({video: null, music: null})
   const permissions = ref({video: 'unknown', music: 'unknown'})
   const connecting = ref({video: false, music: false})
+  /*
+   * `stale` = der gespeicherte Griff ist da, antwortet aber nicht (Browser
+   * liefert nie ein Ergebnis, z. B. Chromium 587468319). Kein Dauerzustand im
+   * Speicher: sobald eine Abfrage wieder antwortet, fällt das Flag.
+   */
+  const stale = ref({video: false, music: false})
   const initialized = ref(false)
   const revision = ref(0)
 
@@ -79,6 +87,54 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
     return permissions.value[kind] ?? 'unknown'
   }
 
+  function staleFor(kind) {
+    return Boolean(stale.value[kind])
+  }
+
+  function setStale(kind, value) {
+    stale.value = {...stale.value, [kind]: value}
+  }
+
+  /*
+   * Ein Zustands-Schlüssel je Ordnerart für die UI (Dialog-Chip und
+   * Header-Tooltip teilen sich diese Reihenfolge, nur die Texte unterscheiden
+   * sich). Rückgabe: connecting | notSetUp | connected | noAnswer |
+   * renewPermission | denied | disconnected.
+   */
+  function statusFor(kind) {
+    if (connecting.value[kind]) {
+      return 'connecting'
+    }
+
+    if (!handleFor(kind)) {
+      return 'notSetUp'
+    }
+
+    const connected = kind === 'video'
+      ? videoConnected.value
+      : musicConnected.value
+
+    if (connected) {
+      return 'connected'
+    }
+
+    const permission = permissionFor(kind)
+
+    if (stale.value[kind] || permission === 'timeout') {
+      return 'noAnswer'
+    }
+
+    if (permission === 'prompt') {
+      return 'renewPermission'
+    }
+
+    if (permission === 'denied') {
+      return 'denied'
+    }
+
+    return 'disconnected'
+  }
+
   async function queryPermission(kind) {
     if (!supported) {
       permissions.value = {...permissions.value, [kind]: 'unavailable'}
@@ -89,11 +145,13 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
 
     if (!handle) {
       permissions.value = {...permissions.value, [kind]: 'unavailable'}
+      setStale(kind, false)
       return 'unavailable'
     }
 
     const state = await getDirectoryPermissionState(handle)
 
+    setStale(kind, state === 'timeout')
     permissions.value = {...permissions.value, [kind]: state}
 
     return state
@@ -119,9 +177,10 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
         return
       }
 
+      // Auch das Lesen aus IndexedDB kann hängen (blockierte DB) – begrenzt.
       const [video, music] = await Promise.all([
-        KINDS.video.load().catch(() => null),
-        KINDS.music.load().catch(() => null)
+        withTimeout(KINDS.video.load().catch(() => null), 5000, null),
+        withTimeout(KINDS.music.load().catch(() => null), 5000, null)
       ])
 
       handles.value = {video, music}
@@ -178,13 +237,32 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
 
           handles.value = {...handles.value, [kind]: handle}
           permissions.value = {...permissions.value, [kind]: 'granted'}
+          setStale(kind, false)
           revision.value += 1
 
           return true
         }
 
-        const state = await handle.requestPermission({mode: 'read'})
+        const state = await requestDirectoryPermissionState(handle)
 
+        // Keine Antwort: Griff ist unbrauchbar, aber vorhanden → Ordner neu wählen.
+        if (state === 'timeout') {
+          setStale(kind, true)
+          permissions.value = {...permissions.value, [kind]: 'timeout'}
+
+          // Antwortet der Browser doch noch (Klick nach der Grenze), einsammeln.
+          setTimeout(async () => {
+            const recovered = await refreshPermission(kind).catch(() => false)
+
+            if (recovered) {
+              revision.value += 1
+            }
+          }, 2000)
+
+          return false
+        }
+
+        setStale(kind, false)
         permissions.value = {...permissions.value, [kind]: state}
 
         if (state === 'granted') {
@@ -230,6 +308,7 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
 
     handles.value = {...handles.value, [kind]: null}
     permissions.value = {...permissions.value, [kind]: 'unavailable'}
+    setStale(kind, false)
     revision.value += 1
   }
 
@@ -268,6 +347,8 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
     refreshPermission,
     queryPermission,
     handleFor,
-    permissionFor
+    permissionFor,
+    staleFor,
+    statusFor
   }
 })

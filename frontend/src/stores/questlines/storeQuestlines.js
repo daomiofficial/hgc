@@ -56,6 +56,7 @@ import {
   QUESTLINE_SEED_CONTENT_VERSION,
   QUESTLINE_SEEDS,
   QUESTLINE_SEED_VERSION,
+  QUEST_REMINDER_QUESTLINE_SEED_ID,
   SKILLS_QUESTLINE_SEED_ID,
   SLEEP_QUESTLINE_SEED_ID,
   TASK_QUESTLINE_SEED_ID,
@@ -1789,6 +1790,34 @@ function upgradeDaytimeOfferV34(questlines) {
   return changed
 }
 
+/**
+ * Content-Version 35: Die drei zeitgebundenen Seeds (Tagesstart,
+ * Quest-Reminder, Nachmittag Reminder) starten standardmäßig aus. Einmalig
+ * auch für bestehende Stände, damit die Timer nicht ungefragt weiterlaufen;
+ * danach gilt wieder die Nutzerwahl über Start/Stop.
+ */
+function disableTimeBoundSeedsV35(questlines) {
+  const ids = new Set([
+    DAILY_START_QUESTLINE_SEED_ID,
+    QUEST_REMINDER_QUESTLINE_SEED_ID,
+    DAYTIME_OFFER_QUESTLINE_SEED_ID
+  ])
+
+  let changed = false
+
+  for (const questline of questlines) {
+    if (!ids.has(questline.id) || !questline.active) {
+      continue
+    }
+
+    questline.active = false
+    questline.updatedAt = Date.now()
+    changed = true
+  }
+
+  return changed
+}
+
 const STAY_RESPONSE_IDS = new Set([
   'questline-seed-wake-response-rlg-stay',
   'questline-seed-wake-response-workout-stay',
@@ -2048,6 +2077,11 @@ export const useStoreQuestlines = defineStore(
         // v34: „Tageszeit-Angebot“ → „Nachmittag Reminder (Demo)“.
         if (storedContentVersion < 34) {
           upgradeDaytimeOfferV34(storedQuestlines)
+        }
+
+        // v35: Zeitgebundene Seeds einmalig deaktivieren.
+        if (storedContentVersion < 35) {
+          disableTimeBoundSeedsV35(storedQuestlines)
         }
 
         changed = true
