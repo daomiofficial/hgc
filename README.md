@@ -5,6 +5,11 @@
 
 The official website and digital tools of the **Human Growth Club (HGC)**.
 
+> **Ethos:** Built for the common good, not for profit. Covering costs (servers, domains) is explicitly okay.  
+> *Gemeinwohl statt Gewinn — Kostendeckung ist erlaubt.*
+
+Name, logo and branding are **not** part of the code license.
+
 
 ## Project
 

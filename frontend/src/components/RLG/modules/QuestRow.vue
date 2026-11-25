@@ -7,8 +7,12 @@
   -->
 
 <template>
-  <div class="quest-node">
+  <div
+    class="quest-node"
+    :style="{ '--quest-header-half': `${headerHalf}px` }"
+  >
     <q-item
+      ref="headerEl"
       clickable
       dense
       :style="quest.checked ? 'opacity: 50%' : ''"
@@ -16,8 +20,29 @@
       @contextmenu="onContextMenu"
     >
       <div class="row full-width">
-        <!-- Checkbox or Value Input -->
-        <div class="no-drag text-left row">
+        <!-- Chevron (links der Checkbox) + Checkbox/Wert-Eingabe -->
+        <div class="no-drag text-left row items-center">
+          <div class="quest-expand-slot">
+            <q-btn
+              v-if="canExpand"
+              flat round dense size="sm"
+              class="toolbar-btn quest-expand-btn no-drag"
+              :icon="expanded ? 'mdi-chevron-down' : 'mdi-chevron-right'"
+              :aria-expanded="expanded"
+              :aria-label="expanded
+                ? $t('RLGPage.quests.collapseSubquests')
+                : $t('RLGPage.quests.expandSubquests')"
+              @pointerdown.stop
+              @click.stop="toggleExpanded"
+            >
+              <q-tooltip :delay="500">
+                {{ expanded
+                  ? $t('RLGPage.quests.collapseSubquests')
+                  : $t('RLGPage.quests.expandSubquests') }}
+              </q-tooltip>
+            </q-btn>
+          </div>
+
           <div
             v-if="quest.valueInputActive"
             class="inputFieldContainer"
@@ -66,7 +91,7 @@
               </q-tooltip>
             </q-icon>
 
-            <div class="quest-title col" :class="difficultyClass(quest.difficulty)">
+            <div class="quest-title col" :class="questDifficultyClass(quest)">
               {{ quest.name }}
             </div>
           </div>
@@ -110,11 +135,13 @@
           </q-btn>
         </div>
 
-        <!-- ACTIONS: 3-dot menu, only on devices with a mouse (hover) -->
+        <!-- ACTIONS: 3-dot menu — mobile/tablet always visible, desktop on hover -->
         <div
-          v-if="!isMobile"
           class="quest-row-actions no-drag q-my-auto"
-          :class="{ 'quest-row-actions--open': menuOpen }"
+          :class="{
+            'quest-row-actions--mobile': isMobile,
+            'quest-row-actions--open': menuOpen
+          }"
         >
           <q-btn
             flat round dense
@@ -179,7 +206,9 @@
             />
           </q-item-section>
 
-          <q-item-section>{{ level.label }}</q-item-section>
+          <q-item-section :class="difficultyClass(level.value)">
+            {{ level.label }}
+          </q-item-section>
 
           <q-item-section side>
             <span class="quest-difficulty-xp">
@@ -187,45 +216,73 @@
             </span>
           </q-item-section>
         </q-item>
+
+        <q-separator/>
+
+        <q-item clickable @click="chooseDifficulty('')">
+          <q-item-section>
+            {{ $t('RLGPage.quests.classification.difficultyNone') }}
+          </q-item-section>
+
+          <q-item-section side>
+            <span class="quest-difficulty-xp">0 XP</span>
+          </q-item-section>
+        </q-item>
       </q-list>
     </q-menu>
 
-    <!-- Sub-quests: own draggable list per quest, so quests can be nested
-         or moved back to a higher level (same group). -->
-    <VueDraggable
-      v-if="quest.children.length || enableDrag"
-      v-model="quest.children"
-      group="quests"
-      :disabled="!enableDrag"
-      filter=".no-drag"
-      :prevent-on-filter="false"
-      :empty-insert-threshold="4"
-      :animation="150"
-      class="quest-children"
-      :class="{ 'quest-children--drag': enableDrag }"
-      :style="{ marginLeft: depth < 3 ? '16px' : '0' }"
-      @end="onDragEnd"
+    <!-- Untergeordnete Quests: eigener Drop-Bereich, NUR wenn ausgeklappt.
+         Eingeklappt gibt es keinen Drop-Target → Drag bleibt auf der Ebene. -->
+    <div
+      v-if="expanded && canExpand"
+      class="quest-expansion"
+      @pointerdown.stop
+      @mousedown.stop
+      @touchstart.stop
     >
-      <QuestRow
-        v-for="child in quest.children"
-        :key="child.id"
-        :item="child"
-        :depth="depth + 1"
-        :enable-drag="enableDrag"
-        @edit="id => $emit('edit', id)"
-        @remove="id => $emit('remove', id)"
-      />
-    </VueDraggable>
+      <VueDraggable
+        v-model="quest.children"
+        group="quests"
+        :disabled="!enableDrag"
+        filter=".no-drag"
+        :prevent-on-filter="false"
+        :empty-insert-threshold="childDropThreshold"
+        :animation="150"
+        force-fallback
+        fallback-on-body
+        ghost-class="quest-drag-ghost"
+        class="quest-children"
+        :class="{
+          'quest-children--drag': enableDrag,
+          'quest-children--foot-hover': footerHovered
+        }"
+        @click="onChildrenClick"
+        @pointermove="updateFooterHover"
+        @pointerleave="clearFooterHover"
+        @end="onDragEnd"
+      >
+        <QuestRow
+          v-for="child in quest.children"
+          :key="child.id"
+          :item="child"
+          :enable-drag="enableDrag"
+          @edit="id => $emit('edit', id)"
+          @remove="id => $emit('remove', id)"
+          @add="payload => $emit('add', payload)"
+        />
+      </VueDraggable>
+    </div>
   </div>
 </template>
 
 <script setup>
-import {computed, ref} from 'vue'
+import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {VueDraggable} from 'vue-draggable-plus'
 import {Platform, useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
 import {useRLGPagesStore} from '@/stores/RLG/page-store'
+import {useRLGSettingsStore} from '@/stores/RLG/settings-store'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 
@@ -241,23 +298,20 @@ const props = defineProps({
     type: Object,
     required: true
   },
-  depth: {
-    type: Number,
-    default: 0
-  },
   enableDrag: {
     type: Boolean,
     default: false
   }
 })
 
-const emit = defineEmits(['edit', 'remove'])
+const emit = defineEmits(['edit', 'remove', 'add'])
 
 // endregion
 
 // region VARIABLES
 
 const rlgPagesStore = useRLGPagesStore()
+const rlgSettingsStore = useRLGSettingsStore()
 const questStatisticsStore = useStoreQuestStatistics()
 const skillTreeSettings = useSkillTreeSettingsStore()
 const {spawn} = useFloatingRewards()
@@ -296,6 +350,127 @@ if (!Array.isArray(quest.value.children)) {
   quest.value.children = []
 }
 
+// Standardmäßig eingeklappt. Im Drag-Modus bekommt jede Quest einen
+// Chevron (leerer Drop-Bereich zum Unterordnen); sonst nur, wenn sie
+// bereits Kinder hat.
+const expanded = ref(false)
+// Nur der Fußstreifen (das klickbare "+") soll seinen Hover-Zustand bekommen,
+// nicht die ganze Kindliste.
+const footerHovered = ref(false)
+
+// Höhe der Kopfzeile, damit die untere Hälfte als Drop-Zone für die
+// Kindliste dienen kann (obere Hälfte bleibt "davor").
+const headerEl = ref(null)
+const headerHalf = ref(20)
+let headerObserver = null
+
+// Leere Kindlisten sollen auch über die Kopfzeilen-Unterhälfte erreichbar
+// sein; Sortable begrenzt sonst die Trefferfläche auf wenige Pixel.
+const childDropThreshold = computed(() => Math.max(8, headerHalf.value + 4))
+
+const canExpand = computed(() =>
+  props.enableDrag || (quest.value.children?.length ?? 0) > 0
+)
+
+watch(canExpand, (value) => {
+  if (!value) {
+    expanded.value = false
+  }
+})
+
+function toggleExpanded() {
+  if (!canExpand.value) {
+    return
+  }
+
+  expanded.value = !expanded.value
+
+  if (!expanded.value) {
+    footerHovered.value = false
+  }
+}
+
+onMounted(() => {
+  const el = headerEl.value?.$el
+
+  if (!el || typeof ResizeObserver === 'undefined') {
+    return
+  }
+
+  headerObserver = new ResizeObserver(entries => {
+    const height = entries[0]?.target?.getBoundingClientRect().height ?? 0
+
+    if (height > 0) {
+      headerHalf.value = Math.round(height / 2)
+    }
+  })
+
+  headerObserver.observe(el)
+})
+
+onBeforeUnmount(() => {
+  headerObserver?.disconnect()
+})
+
+// Neue Quest in dieser Kindliste anlegen: dieselbe Dialoglogik wie oben/unten
+// an der Hauptliste, nur mit diesem Parent als Ziel.
+function requestAdd(position) {
+  emit('add', {
+    parentId: quest.value.id,
+    position
+  })
+}
+
+// Der gestrichelte Fußstreifen ist Teil der Liste. Ein Klick auf die Fläche
+// (nicht auf ein Kind) legt dort am Ende eine neue Quest an; der Streifen
+// rutscht danach automatisch wieder unter das neue Kind.
+function onChildrenClick(event) {
+  if (!props.enableDrag) {
+    return
+  }
+
+  const list = event.currentTarget
+
+  if (!list || event.target !== list) {
+    return
+  }
+
+  if (list.querySelector('.quest-drag-ghost')) {
+    return
+  }
+
+  const rect = list.getBoundingClientRect()
+
+  // Nur der 40-px-Streifen am Fuß ist die klickbare "+"-Fläche.
+  if (event.clientY < rect.bottom - 40) {
+    return
+  }
+
+  requestAdd('bottom')
+}
+
+// Hover nur auf dem Fußstreifen (das Pseudoelement gehört zur Liste, daher
+// über die Position statt über ein eigenes Element).
+function updateFooterHover(event) {
+  const list = event.currentTarget
+
+  if (!props.enableDrag || !list || event.target !== list) {
+    footerHovered.value = false
+    return
+  }
+
+  const rect = list.getBoundingClientRect()
+  const next = event.clientY >= rect.bottom - 40
+
+  if (footerHovered.value !== next) {
+    footerHovered.value = next
+  }
+}
+
+function clearFooterHover() {
+  footerHovered.value = false
+}
+
 // endregion
 
 // region FUNCTIONS
@@ -318,7 +493,7 @@ function onClick(event = null) {
       return
     }
 
-    if (!String(quest.value.difficulty || '').trim()) {
+    if (needsDifficultyPrompt()) {
       pendingCheckEvent = event
       difficultyMenuOpen.value = true
 
@@ -336,7 +511,7 @@ function onClick(event = null) {
     return
   }
 
-  if (!String(quest.value.difficulty || '').trim()) {
+  if (needsDifficultyPrompt()) {
     pendingCheckEvent = event
     difficultyMenuOpen.value = true
 
@@ -376,9 +551,36 @@ function untrackChecked() {
  */
 function chooseDifficulty(level) {
   quest.value.difficulty = level
+  quest.value.difficultyConfirmed = true
   difficultyMenuOpen.value = false
   setQuestChecked(true, pendingCheckEvent)
   pendingCheckEvent = null
+}
+
+// Titel-Farbe nur, wenn die Stufe bewusst gewählt wurde. Der Default bleibt
+// neutral, bis der Nutzer ihn aktiv bestätigt.
+function questDifficultyClass(entry) {
+  if (entry?.difficultyConfirmed === false) {
+    return ''
+  }
+
+  return difficultyClass(entry?.difficulty)
+}
+
+// „Keine“ fragt nie; „Unklar“ immer; der Default nur mit der Einstellung.
+function needsDifficultyPrompt() {
+  const level = String(quest.value.difficulty || '')
+
+  if (!level) {
+    return false
+  }
+
+  if (level === 'unclear') {
+    return true
+  }
+
+  return Boolean(rlgSettingsStore.settings.askDifficultyOnCheck)
+    && quest.value.difficultyConfirmed === false
 }
 
 /**
@@ -416,6 +618,13 @@ function onContextMenu(event) {
  * Ask the module to remove this quest incl. its sub-quests (with confirmation)
  */
 function removeQuest() {
+  // Alles erledigt? Dann ist die Absicht eindeutig: ohne Rückfrage löschen.
+  if (isQuestTreeChecked(quest.value)) {
+    emit('remove', quest.value.id)
+
+    return
+  }
+
   const children = quest.value.children?.length ?? 0
 
   $q.dialog({
@@ -429,6 +638,18 @@ function removeQuest() {
   }).onOk(() => {
     emit('remove', quest.value.id)
   })
+}
+
+/**
+ * Quest und alle Unterquests erledigt?
+ * @param entry Quest-Datensatz
+ */
+function isQuestTreeChecked(entry) {
+  if (!entry?.checked) {
+    return false
+  }
+
+  return (entry.children ?? []).every(child => isQuestTreeChecked(child))
 }
 
 /**
@@ -456,11 +677,17 @@ function onDragEnd() {
   flex-direction: column;
 }
 
-// 3-dot menu: only visible while its row is hovered (desktop/mouse only)
+// 3-dot menu: desktop only while its row is hovered; on touch (mobile/
+// tablet) it stays visible, because there is no hover.
 .quest-row-actions {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.12s ease;
+}
+
+.quest-row-actions--mobile {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .q-item:hover .quest-row-actions,
@@ -470,40 +697,139 @@ function onDragEnd() {
   pointer-events: auto;
 }
 
-// Trailing drop areas only exist while dragging is enabled: without it a
-// dragged quest could only be nested into the last row, never placed below it.
-.quest-list--drag {
-  padding-bottom: 20px;
+// Chevron links der Checkbox: feste Spalte, damit alle Checkboxen fluchten.
+.quest-expand-slot {
+  flex: none;
+  width: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-// Sub-quests are indented and get a guide line. From level 3 on the indent
-// stops growing, otherwise there is no room left for the title on mobile.
-.quest-children {
-  padding-left: 6px;
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.quest-children--drag {
-  padding-bottom: 14px;
-}
-
-body.body--light .quest-children {
-  border-left-color: rgba(0, 0, 0, 0.08);
-}
-
-// Empty child lists are the "nest" target while dragging. They are laid over
-// the lower edge of the row instead of sitting below it, so the gap between
-// two quests stays free for "insert between" (before/after).
-// Left/right insets keep checkbox and delete button clickable.
-.quest-children:empty {
-  position: absolute;
-  left: 52px;
-  right: 44px;
-  bottom: 0;
-  height: 16px;
-  min-height: 0;
+// Ausklapp-Bereich: entsteht nur bei ausgeklappter Quest. Die innere
+// VueDraggable-Liste ist das Drop-Ziel (die ganze Liste, nicht nur der Fuß).
+.quest-expansion {
+  position: relative;
+  z-index: 1;
   padding: 0;
-  border: 0;
+}
+
+// Der Streifen markiert das Fußende der Liste und ist im Drag-Modus die
+// sichtbare Fläche für „hier kann noch etwas hin“. Er ist Teil der Liste
+// (damit selbst Drop-Ziel) und weicht hereinziehenden Quests.
+.quest-children {
+  position: relative;
+  min-height: 0;
+  padding: 6px;
+}
+
+// Im Drag-Modus gehört die untere Hälfte der Kopfzeile zur Kindliste:
+// obere Hälfte = davor einsortieren, untere Hälfte = als Kind aufnehmen.
+// Das Pseudoelement verlängert die Trefferfläche der Liste nach oben.
+body:has(.quest-drag-ghost) .quest-children--drag::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--quest-header-half, 20px));
+  height: var(--quest-header-half, 20px);
+  z-index: 1;
+}
+
+.quest-children--drag::after {
+  content: '+';
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  margin-top: 6px;
+  border: 1px dashed color-mix(in srgb, var(--q-primary) 50%, transparent);
+  border-radius: 4px;
+  color: color-mix(in srgb, var(--q-primary) 60%, transparent);
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.quest-children--drag.quest-children--foot-hover {
+  cursor: pointer;
+}
+
+.quest-children--drag.quest-children--foot-hover::after {
+  background-color: color-mix(in srgb, var(--q-primary) 7%, transparent);
+  border-color: color-mix(in srgb, var(--q-primary) 70%, transparent);
+  color: color-mix(in srgb, var(--q-primary) 85%, transparent);
+}
+
+.quest-children--drag:empty::after {
+  margin-top: 0;
+}
+
+// Während des Ziehens nimmt die hereinziehende Quest den Platz des Streifens
+// ein: kein zusätzlicher 40-px-Block unter dem Kind. Nach dem Drop (Ghost-
+// Klasse verschwindet) erscheint der Streifen wieder unter dem neuen Kind.
+.quest-children--drag:has(> .quest-drag-ghost)::after {
+  display: none;
+}
+
+// Die hereinziehende Quest übernimmt den gestrichelten Rahmen der Fläche;
+// als Outline, damit dabei keine zusätzliche Höhe entsteht.
+.quest-children--drag > .quest-drag-ghost {
+  outline: 1px dashed color-mix(in srgb, var(--q-primary) 50%, transparent);
+  outline-offset: -1px;
+  border-radius: 4px;
+}
+
+// Abzweigung in Ansichts- und Drag-Modus: 3-px-Primärschiene am
+// Expansion-Rand, pro Kind ein kurzer Ast. Die 8-px-Position schafft
+// zugleich Luft zur Modul-Kante.
+.quest-expansion::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 2px;
+  bottom: 2px;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--q-primary) 55%, transparent),
+    color-mix(in srgb, var(--q-primary) 15%, transparent)
+  );
+  pointer-events: none;
+}
+
+// Einzug der Kindzeilen: 6 px Listen-Padding + 16 px Knoten-Padding;
+// der Ast beginnt an der Schiene (8 px) und reicht bis zur Zeile.
+.quest-children > .quest-node {
+  padding-left: 16px;
+}
+
+.quest-children > .quest-node > .q-item {
+  position: relative;
+}
+
+.quest-children > .quest-node > .q-item::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--q-primary) 45%, transparent);
+  pointer-events: none;
+}
+
+// Kompakter Drag-Ghost: Sortable setzt die Klasse schon vor dem Messen/Klonen,
+// dadurch wandert nur die Kopfzeile mit dem Cursor – keine ganze Unterliste.
+.quest-drag-ghost {
+  height: auto !important;
+  opacity: 0.9;
+}
+
+.quest-drag-ghost .quest-expansion {
+  display: none;
 }
 
 // endregion
@@ -645,7 +971,10 @@ body.body--dark .quest-priority--p4 {
   margin-top: 3px;
 }
 
-.quest-badges .quest-badge {
+.quest-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 3px 8px;
   border-radius: 999px;
   font-size: 10px;
@@ -656,63 +985,63 @@ body.body--dark .quest-priority--p4 {
 }
 
 // Light mode
-.quest-badges .quest-badge--solo {
+.quest-badge.quest-badge--solo {
   background-color: #e3f2fd;
   color: #1565c0;
 }
 
-.quest-badges .quest-badge--group {
+.quest-badge.quest-badge--group {
   background-color: #fef9c3;
   color: #854d0e;
 }
 
-.quest-badges .quest-badge--elite {
+.quest-badge.quest-badge--elite {
   background-color: #fee2e2;
   color: #b91c1c;
 }
 
-.quest-badges .quest-badge--chain {
+.quest-badge.quest-badge--chain {
   background-color: #f5f5f5;
   color: #424242;
 }
 
-.quest-badges .quest-badge--daily {
+.quest-badge.quest-badge--daily {
   background-color: #e8f5e9;
   color: #2e7d32;
 }
 
-.quest-badges .quest-badge--repeatable {
+.quest-badge.quest-badge--repeatable {
   background-color: #e0f7fa;
   color: #00838f;
 }
 
 // Dark mode: dark tinted backgrounds + medium-light text of the same hue
-body.body--dark .quest-badges .quest-badge--solo {
+body.body--dark .quest-badge.quest-badge--solo {
   background-color: #0f2138;
   color: #3b82f6;
 }
 
-body.body--dark .quest-badges .quest-badge--group {
+body.body--dark .quest-badge.quest-badge--group {
   background-color: #241f06;
   color: #ca8a04;
 }
 
-body.body--dark .quest-badges .quest-badge--elite {
+body.body--dark .quest-badge.quest-badge--elite {
   background-color: #341114;
   color: #ef4444;
 }
 
-body.body--dark .quest-badges .quest-badge--chain {
+body.body--dark .quest-badge.quest-badge--chain {
   background-color: rgba(255, 255, 255, 0.08);
   color: #e4e4e4;
 }
 
-body.body--dark .quest-badges .quest-badge--daily {
+body.body--dark .quest-badge.quest-badge--daily {
   background-color: #17251a;
   color: #66bb6a;
 }
 
-body.body--dark .quest-badges .quest-badge--repeatable {
+body.body--dark .quest-badge.quest-badge--repeatable {
   background-color: #0e2429;
   color: #26c6da;
 }

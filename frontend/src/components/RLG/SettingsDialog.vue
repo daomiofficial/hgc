@@ -53,11 +53,21 @@
       <q-separator inset/>
 
       <q-card-section class="flex" style="flex-direction: column">
-        <!-- checkbox: new quests start with neutral difficulty -->
+        <!-- SELECT: default difficulty for new quests -->
+        <q-select
+          outlined dense
+          emit-value map-options
+          :options="difficultyOptions"
+          :label="$t('RLG.settings.quest.defaultDifficulty')"
+          :hint="$t('RLG.settings.quest.defaultDifficultyHint')"
+          v-model="rlgSettingsStore.settings.defaultQuestDifficulty"
+        />
+
         <q-checkbox
           dense
-          v-model="rlgSettingsStore.settings.questsStartWithNeutralDifficulty"
-          :label="$t('RLG.settings.quest.neutralDifficulty')"
+          class="q-mt-sm"
+          v-model="rlgSettingsStore.settings.askDifficultyOnCheck"
+          :label="$t('RLG.settings.quest.askDifficultyOnCheck')"
         />
 
         <!-- SELECT: font of the quest title/description -->
@@ -163,6 +173,7 @@ import {useI18n} from 'vue-i18n'
 import PageBuilderForm from "@/components/RLG/PageBuilderForm.vue"
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store"
 import HeaderRevealMenu from "@/components/layout/HeaderRevealMenu.vue"
+import {DIFFICULTIES} from "@/data/RLG/questClassification"
 
 // region VARIABLES
 
@@ -185,6 +196,13 @@ const fontOptions = computed(() => [
   {value: "'Courier New', Courier, monospace", label: 'Courier New'},
   {value: 'serif', label: t('RLG.settings.quest.fontSerif')}
 ])
+
+const difficultyOptions = computed(() =>
+  DIFFICULTIES.map(id => ({
+    value: id,
+    label: t(`RLGPage.quests.classification.difficulty.${id}`)
+  }))
+)
 
 // endregion
 

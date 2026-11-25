@@ -18,6 +18,7 @@ import {AppFullscreen} from 'quasar'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
+import {DIFFICULTIES} from '@/data/RLG/questClassification'
 
 export const useRLGSettingsStore = defineStore(
   'RLGSettings',
@@ -38,7 +39,8 @@ export const useRLGSettingsStore = defineStore(
       fullscreen: false,
 
       // quests
-      questsStartWithNeutralDifficulty: false,
+      defaultQuestDifficulty: 'trivial',
+      askDifficultyOnCheck: false,
       questFontFamily: '',
     }
 
@@ -56,11 +58,25 @@ export const useRLGSettingsStore = defineStore(
         return
       }
 
+      const hasDefaultDifficulty = DIFFICULTIES.includes(saved.defaultQuestDifficulty)
+      const legacyNeutral = saved.questsStartWithNeutralDifficulty === true
+
       Object.assign(
         settings,
         defaults,
         saved
       )
+
+      // Alte Checkbox "neue Quests normal" auf das neue Default-Feld migrieren.
+      if (!hasDefaultDifficulty) {
+        settings.defaultQuestDifficulty = legacyNeutral ? 'normal' : defaults.defaultQuestDifficulty
+      }
+
+      if (typeof settings.askDifficultyOnCheck !== 'boolean') {
+        settings.askDifficultyOnCheck = defaults.askDifficultyOnCheck
+      }
+
+      delete settings.questsStartWithNeutralDifficulty
     }
 
     // SAVES ALL RLG SETTINGS

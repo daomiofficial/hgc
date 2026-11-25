@@ -48,6 +48,11 @@ function normalizeQuest(quest) {
   }
 
   if (typeof quest.difficulty !== 'string') quest.difficulty = ''
+  if (typeof quest.difficultyConfirmed !== 'boolean') {
+    // Bestand: gesetzte Stufe galt bisher als bewusst gewählt; leer/unclear
+    // bleibt unbestätigt.
+    quest.difficultyConfirmed = Boolean(quest.difficulty && quest.difficulty !== 'unclear')
+  }
   if (!Array.isArray(quest.types)) quest.types = []
   if (typeof quest.priority !== 'number') quest.priority = 0
   if (!Array.isArray(quest.children)) quest.children = []

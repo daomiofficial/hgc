@@ -54,6 +54,33 @@ import {storageService} from '@/services/storage/storageService'
 
 // Mastery-Skala kommt zentral aus `skillProgress` (MASTERY_MAX).
 
+/**
+ * Snapshots der eingeklappten Zweige: `{ parentId: [childId, ...] }`.
+ * Gespeichert wird der Stand beim Einklappen, damit später neu verbundene
+ * Nodes nicht nachträglich im Zweig verschwinden. Defekte Werte (kein
+ * Objekt, Nicht-Arrays, leere Einträge) werden verworfen.
+ */
+function normalizeCollapsedSnapshots(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return {}
+  }
+
+  const result = {}
+
+  for (const [parentId, ids] of Object.entries(value)) {
+    if (typeof parentId !== 'string' || !Array.isArray(ids)) {
+      continue
+    }
+
+    // Leere Arrays bleiben erhalten: „eingeklappt, aber nichts
+    // eingefroren“ ist ein gültiger Zustand (z. B. nach Löschen der
+    // alten Kinder) und darf beim Laden nicht neu befüllt werden.
+    result[parentId] = [...new Set(ids.filter(id => typeof id === 'string'))]
+  }
+
+  return result
+}
+
 export const useSkillTreeStore = defineStore('skilltree', () => {
 
   // region VARIABLES
@@ -147,7 +174,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     return savedTrees.value.trees[skillTreeId] || null
   }
 
-  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}, collapsedNodes) {
+  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}, collapsedNodes, collapsedSnapshots) {
     const existing = savedTrees.value.trees[skillTreeId] ?? {}
 
     savedTrees.value.trees[skillTreeId] = {
@@ -168,6 +195,13 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       collapsedNodes: collapsedNodes === undefined
         ? existing.collapsedNodes
         : [...new Set(collapsedNodes)],
+
+      // Stand der beim Einklappen bereits verbundenen Nachfahren. Ohne
+      // Argument bleibt der bisherige Stand erhalten (Import/Seed-Aufrufer,
+      // die das Feld nicht kennen).
+      collapsedSnapshots: collapsedSnapshots === undefined
+        ? (existing.collapsedSnapshots ?? {})
+        : normalizeCollapsedSnapshots(collapsedSnapshots),
 
       // Multi-Skilltree-Grundlage: Territory wächst nur, wird nie
       // verkleinert. Die Composition bleibt beim normalen Speichern

@@ -344,7 +344,9 @@
         "title": "Enable RLG title"
       },
       "quest": {
-        "neutralDifficulty": "Start new quests with difficulty “Normal”",
+        "defaultDifficulty": "Default difficulty",
+        "defaultDifficultyHint": "Applies to new quests",
+        "askDifficultyOnCheck": "Ask for difficulty when completing",
         "fontFamily": "Font of ToDo texts",
         "fontDefault": "Default (Roboto)",
         "fontSerif": "System serif"
@@ -444,9 +446,12 @@
       "valueInputActive": "Enable multi-check",
       "deleteConfirm": "“{name}” will be deleted.",
       "deleteWithChildren": "“{name}” and all sub-quests ({count}) will be deleted.",
+      "expandSubquests": "Show sub-quests",
+      "collapseSubquests": "Hide sub-quests",
       "classification": {
         "difficultyLabel": "Difficulty",
         "difficultyNone": "None",
+        "difficultyUnclear": "Unclear",
         "typesLabel": "Types",
         "priorityLabel": "Priority",
         "priorityNone": "No priority",
@@ -541,6 +546,92 @@
       "theHgcProjects": "The Human Growth Club Projects",
       "time": "Time",
       "tools": "Tools"
+    }
+  },
+  "home": {
+    "projects": {
+      "tools": {
+        "info": "Tools written by Daomi for externalizing your self coaching to different tools",
+        "headerInfo": "Most tools store their data locally in your browser. Challenges & Friends use your HGC cloud account. Clearing browser data can delete local data; a full backup is available in settings."
+      },
+      "greeen": {
+        "info": "Greeen Coach stems from Bavaria Germany and provides coaching on personal growth and healing practices. He is the creator and maintainer of the HGC Podcast, YouTube and Instagram channels. He is a founding member of the HGC and is responsible for starting the human growth movement (in our community)."
+      },
+      "daomi": {
+        "info": "Daomi is a musician, software developer and personal growth enthusiast, based in Germany. He manages the HGC Discord Server and Website. He also works on projects for the development of the HGC and he would be really happy if you checked out his music! Thank you!"
+      },
+      "devTools": "Dev-Tools",
+      "demo": "Demo"
+    },
+    "tools": {
+      "storyline": {
+        "title": "Storyline",
+        "description": "A narrative main screen that guides you through the club!"
+      },
+      "rlg": {
+        "title": "The Real Life Game (Task Manager)",
+        "description": "Track your quests & to-dos"
+      },
+      "builder": {
+        "title": "Workout Builder",
+        "description": "Your mobile workout coach – build your own workout from YouTube & local videos!"
+      },
+      "videoLibrary": {
+        "title": "Video Library",
+        "description": "Your mobile video library – everything in one place!"
+      },
+      "statistics": {
+        "title": "Statistics",
+        "description": "Track your progress!"
+      },
+      "skillTree": {
+        "title": "Skill-Tree",
+        "description": "Check your skills – in real life!"
+      },
+      "challenges": {
+        "title": "Challenges",
+        "description": "Challenge your friends and grow together!"
+      },
+      "nutrition": {
+        "title": "Nutrient-Tracker",
+        "description": "Track your nutrition!"
+      },
+      "sources": {
+        "title": "Sources",
+        "description": "Collect and manage your own sources!"
+      },
+      "questlines": {
+        "title": "Questlines",
+        "description": "Plan session questlines that react to app triggers!"
+      }
+    },
+    "greeen": {
+      "podcast": {
+        "title": "The Human Growth Cast (Podcast) on Spotify",
+        "description": "The Human Growth Club Podcast!"
+      },
+      "youtube": {
+        "title": "Videos About Self Development on YouTube",
+        "description": "Videos about Human Growth!"
+      },
+      "instagram": {
+        "title": "Poetry and Wisdom on Instagram",
+        "description": "Check out my Instagram Page!"
+      }
+    },
+    "daomi": {
+      "spotify": {
+        "title": "Music on Spotify",
+        "description": "Check out my music on Spotify!"
+      },
+      "youtube": {
+        "title": "Music on Youtube",
+        "description": "Check out my music on Youtube Music!"
+      },
+      "instagram": {
+        "title": "Instagram",
+        "description": "Check out my Instagram channel for music promotions and moments!"
+      }
     }
   },
   "header": {
@@ -778,6 +869,11 @@
       "systemMap": "System map",
       "imprint": "Imprint",
       "privacy": "Privacy"
+    },
+    "devTools": {
+      "title": "Developer tools",
+      "caption": "User view = off",
+      "aria": "Menu settings"
     },
     "aboutus": {
       "subtitle": "Get introduced",

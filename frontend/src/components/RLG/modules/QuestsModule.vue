@@ -74,6 +74,9 @@
           :prevent-on-filter="false"
           :empty-insert-threshold="4"
           :animation="150"
+          force-fallback
+          fallback-on-body
+          ghost-class="quest-drag-ghost"
           @end="rlgPagesStore.saveStore"
         >
           <!-- single row (one quest, incl. its sub-quests) -->
@@ -84,6 +87,7 @@
             :enable-drag="enableDrag"
             @edit="editQuest"
             @remove="removeQuest"
+            @add="addChildQuest"
           />
         </VueDraggable>
 
@@ -104,6 +108,7 @@
   <q-dialog v-model="openDialog.editQuest">
     <input-dialog
       :title="$t('RLGPage.quest.create')"
+      :submit-on-enter="false"
       @onSave="saveQuest"
       @onCancel="resetQuestMask"
     >
@@ -115,14 +120,12 @@
             :dense="rlgSettingsStore.settings.dense"
             :label="$t('global.label.title')"
             v-model="questData.name"
+            @keydown.enter.prevent.stop="focusQuestDescription"
           />
-          <!--
-            no-error-icon hide-bottom-space lazy-rules
-            :rules="[ val => val && val.length > 0 || $t('global.label.pleasetypesomething')]"
-            -->
 
           <!-- Field: Description -->
           <q-input
+            ref="questDescriptionInput"
             outlined autogrow
             :dense="rlgSettingsStore.settings.dense"
             :label="$t('global.label.description')"
@@ -137,18 +140,114 @@
             :options="difficultyOptions"
             :label="$t('RLGPage.quests.classification.difficultyLabel')"
             v-model="questData.difficulty"
-          />
+            @update:model-value="markDifficultyConfirmed"
+          >
+            <template #selected>
+              <span :class="questData.difficultyConfirmed === false ? '' : selectedDifficulty.class">
+                {{ selectedDifficulty.label }}
+              </span>
+            </template>
+
+            <template #option="scope">
+              <q-item v-bind="scope.itemProps">
+                <q-item-section>
+                  <q-item-label :class="scope.opt.class">
+                    {{ scope.opt.label }}
+                  </q-item-label>
+                </q-item-section>
+
+                <q-item-section v-if="scope.opt.xp > 0" side>
+                  <q-badge class="quest-difficulty-xp-badge">
+                    +{{ scope.opt.xp }} XP
+                  </q-badge>
+                </q-item-section>
+
+                <q-item-section v-else-if="scope.opt.unknownXp" side>
+                  <q-badge class="quest-difficulty-xp-badge">
+                    ? XP
+                  </q-badge>
+                </q-item-section>
+              </q-item>
+            </template>
+
+            <template #after-options>
+              <q-separator/>
+              <div
+                class="quest-default-difficulty q-px-sm q-py-xs"
+                @click.stop
+                @keydown.stop
+              >
+                <q-select
+                  v-model="rlgSettingsStore.settings.defaultQuestDifficulty"
+                  :options="defaultDifficultyOptions"
+                  emit-value map-options
+                  options-dense dense borderless
+                  :label="$t('RLG.settings.quest.defaultDifficulty')"
+                  @update:model-value="onDefaultDifficultyChange"
+                >
+                  <template #option="scope">
+                    <q-item v-bind="scope.itemProps">
+                      <q-item-section>
+                        <q-item-label :class="scope.opt.class">
+                          {{ scope.opt.label }}
+                        </q-item-label>
+                      </q-item-section>
+                    </q-item>
+                  </template>
+                </q-select>
+
+                <div class="quest-default-difficulty__hint">
+                  {{ $t('RLG.settings.quest.defaultDifficultyHint') }}
+                </div>
+              </div>
+            </template>
+          </q-select>
 
           <!-- Field: Quest types (multiple badges) -->
           <q-select
+            class="quest-types-select"
+            :class="{ 'quest-types-select--filled': (questData.types?.length ?? 0) > 0 }"
             outlined
             :dense="rlgSettingsStore.settings.dense"
             multiple use-chips
+            options-dense
             emit-value map-options
             :options="typeOptions"
             :label="$t('RLGPage.quests.classification.typesLabel')"
             v-model="questData.types"
-          />
+          >
+            <template #selected-item="scope">
+              <q-badge
+                class="quest-badge quest-select-badge"
+                :class="scope.opt?.class"
+              >
+                {{ scope.opt?.label ?? scope.opt }}
+                <q-icon
+                  name="close"
+                  size="12px"
+                  class="quest-select-badge__remove"
+                  @click.stop="scope.removeAtIndex(scope.index)"
+                />
+              </q-badge>
+            </template>
+
+            <template #option="scope">
+              <q-item v-bind="scope.itemProps" class="quest-type-option">
+                <q-item-section>
+                  <q-badge
+                    class="quest-badge"
+                    :class="scope.opt.class"
+                  >
+                    {{ scope.opt.label }}
+                  </q-badge>
+                </q-item-section>
+
+                <q-item-section v-if="scope.selected" side>
+                  <q-icon name="check" size="16px" />
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-select>
 
           <!-- Field: Priority (flag) -->
           <q-select
@@ -197,8 +296,10 @@ import QuestRow from "@/components/RLG/modules/QuestRow.vue";
 import InputDialog from "@/components/general/InputDialog.vue";
 import {contentMaxWidth} from "@/utils/layoutUtils";
 import {copyObject} from "@/data/RLG/dataUtils";
-import {DIFFICULTIES, PRIORITIES, QUEST_TYPES} from "@/data/RLG/questClassification";
+import {DIFFICULTIES, PRIORITIES, QUEST_TYPES, difficultyClass} from "@/data/RLG/questClassification";
+import {questRewardXp} from "@/data/RLG/questDifficultyRewards";
 import {useStoreConfig} from "@/stores/storeConfig";
+import {useSkillTreeSettingsStore} from "@/stores/skilltree/settings-store";
 
 const props = defineProps({
   id: {
@@ -214,6 +315,7 @@ const storeConfig = useStoreConfig()
 const rlgSettingsStore = useRLGSettingsStore()
 const rlgPagesStore = useRLGPagesStore()
 const questStatisticsStore = useStoreQuestStatistics()
+const skillTreeSettings = useSkillTreeSettingsStore()
 const {t} = useI18n()
 
 // local
@@ -228,6 +330,8 @@ const windowWidth = ref(window.innerWidth)
 
 // Wohin eine neue Quest beim Speichern gesetzt wird ('top' | 'bottom')
 const addPosition = ref('bottom')
+// Parent-ID für neue Unterquests (null = Hauptliste)
+const addParentId = ref(null)
 
 const modelData = computed(() => {
   return rlgPagesStore.findModule(props.id)?.data?.[0] ?? {}
@@ -242,6 +346,7 @@ const quests = computed({
 })
 
 const questData = ref(getNewQuest())
+const questDescriptionInput = ref(null)
 
 // Schriftart der ToDo-Texte (RLG-Setting). Leer = App-Schrift (Roboto).
 // Als CSS-Variable auf der Karte, damit QuestRow sie ohne Props nutzen kann.
@@ -250,18 +355,52 @@ const questFontStyle = computed(() => ({
 }))
 
 // Klassifikation: Konstanten kommen aus questClassification.js
-const difficultyOptions = computed(() => [
-  {value: '', label: t('RLGPage.quests.classification.difficultyNone')},
-  ...DIFFICULTIES.map(id => ({
+const difficultyOptions = computed(() => {
+  const rate = Number(skillTreeSettings.trackingPointsPerMinute) || 0
+
+  return [
+    {
+      value: '',
+      label: t('RLGPage.quests.classification.difficultyNone'),
+      class: '',
+      xp: 0
+    },
+    {
+      value: 'unclear',
+      label: t('RLGPage.quests.classification.difficultyUnclear'),
+      class: '',
+      xp: 0,
+      unknownXp: true
+    },
+    ...DIFFICULTIES.map(id => ({
+      value: id,
+      label: t(`RLGPage.quests.classification.difficulty.${id}`),
+      class: difficultyClass(id),
+      xp: questRewardXp(id, rate)
+    }))
+  ]
+})
+
+// Standard-Schwierigkeit im Fuß des Optionsmenüs: nur echte Stufen.
+const defaultDifficultyOptions = computed(() =>
+  DIFFICULTIES.map(id => ({
     value: id,
-    label: t(`RLGPage.quests.classification.difficulty.${id}`)
+    label: t(`RLGPage.quests.classification.difficulty.${id}`),
+    class: difficultyClass(id)
   }))
-])
+)
+
+const selectedDifficulty = computed(() =>
+  difficultyOptions.value.find(
+    option => option.value === (questData.value.difficulty ?? '')
+  ) ?? difficultyOptions.value[0]
+)
 
 const typeOptions = computed(() =>
   QUEST_TYPES.map(id => ({
     value: id,
-    label: t(`RLGPage.quests.classification.types.${id}`)
+    label: t(`RLGPage.quests.classification.types.${id}`),
+    class: `quest-badge--${id}`
   }))
 )
 
@@ -305,12 +444,28 @@ watch(() => storeConfig.activeColorPrimary, color => {
 
 // region FUNCTIONS
 
+// Enter im Titel wandert ins Beschreibungsfeld, statt die Quest zu speichern.
+function focusQuestDescription() {
+  questDescriptionInput.value?.focus()
+}
+
 /**
  * Add quest to quest log
  * @param position 'top' = insert at the beginning of the list, otherwise append
  */
 function addQuest(position = 'bottom') {
   resetQuestMask()
+  addPosition.value = position
+  openDialog.editQuest = true
+}
+
+/**
+ * Neue Unterquest anlegen (Klick auf "+" oder gestrichelte Fläche im Parent)
+ * @param payload { parentId, position: 'top' | 'bottom' }
+ */
+function addChildQuest({parentId, position = 'bottom'}) {
+  resetQuestMask()
+  addParentId.value = parentId
   addPosition.value = position
   openDialog.editQuest = true
 }
@@ -326,6 +481,7 @@ function editQuest(id) {
   }
 
   questData.value = copyObject(quest)
+  addParentId.value = null
   openDialog.editQuest = true
 }
 
@@ -335,8 +491,28 @@ function editQuest(id) {
 function saveQuest() {
   const quest = copyObject(questData.value)
   const position = addPosition.value
+  const parentId = addParentId.value
 
   if (replaceQuest(quests.value, quest)) {
+    rlgPagesStore.saveStore()
+  } else if (parentId) {
+    const parent = findQuest(quests.value, parentId)
+
+    if (parent) {
+      if (!Array.isArray(parent.children)) {
+        parent.children = []
+      }
+
+      if (position === 'top') {
+        parent.children.unshift(quest)
+      } else {
+        parent.children.push(quest)
+      }
+    } else {
+      // Parent inzwischen weg: Quest nicht verlieren, oben einsortieren.
+      quests.value = [quest, ...quests.value]
+    }
+
     rlgPagesStore.saveStore()
   } else if (position === 'top') {
     quests.value = [quest, ...quests.value]
@@ -371,11 +547,23 @@ function deleteAllQuests() {
 function resetQuestMask() {
   questData.value = getNewQuest()
   addPosition.value = 'bottom'
+  addParentId.value = null
 
-  // Setting: neue Quests mit neutraler Schwierigkeit starten ("Normal")
-  if (rlgSettingsStore.settings.questsStartWithNeutralDifficulty) {
-    questData.value.difficulty = 'normal'
-  }
+  // Neuer Default: Wert vorbelegen, aber noch nicht als bewusst gewählt
+  // markieren → Titel bleibt neutral, bis der Nutzer aktiv wählt.
+  questData.value.difficulty = rlgSettingsStore.settings.defaultQuestDifficulty || 'trivial'
+  questData.value.difficultyConfirmed = false
+}
+
+// Aktive Auswahl im Dialog gilt als bewusst gesetzt; erst dann färbt sich
+// der Titel (auch bei explizit gewähltem Trivial).
+function markDifficultyConfirmed() {
+  questData.value.difficultyConfirmed = true
+}
+
+function onDefaultDifficultyChange(value) {
+  rlgSettingsStore.settings.defaultQuestDifficulty = value
+  rlgSettingsStore.saveStore()
 }
 
 /**
@@ -441,5 +629,52 @@ function removeQuestFromTree(list, id) {
 .quest-add-btn.q-btn--dense {
   min-height: 24px;
   line-height: 1.4;
+}
+
+.quest-select-badge {
+  margin: 2px 4px 2px 0;
+}
+
+.quest-types-select--filled .q-field__native {
+  padding-top: 8px;
+  padding-bottom: 4px;
+}
+
+.quest-types-select--filled .q-field__control {
+  height: auto;
+}
+
+.quest-type-option .quest-badge {
+  width: fit-content;
+  max-width: 100%;
+  align-self: flex-start;
+}
+
+.q-badge.quest-difficulty-xp-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--q-primary);
+  background: color-mix(in srgb, var(--q-primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--q-primary) 28%, transparent);
+}
+
+.quest-default-difficulty__hint {
+  margin-top: 2px;
+  padding-left: 2px;
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+.quest-select-badge__remove {
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.quest-select-badge__remove:hover {
+  opacity: 1;
 }
 </style>

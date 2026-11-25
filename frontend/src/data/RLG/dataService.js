@@ -91,6 +91,7 @@ const newQuest = {
   valueInputActive: false,
   value: 0,
   difficulty: '',
+  difficultyConfirmed: false,
   types: [],
   priority: 0,
   children: []

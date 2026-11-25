@@ -6,7 +6,7 @@
  * der Schwierigkeit abgeleitet (Demo-Stufen); die Rate kommt aus den
  * Profil-Tracking-Punkten (`pointsPerMinute`, Default 4).
  *
- * keine Angabe → wie „normal" (Altbestand bleibt sinnvoll bewertet).
+ * keine Angabe / „unklar" → 0 Minuten (0 XP).
  * -------------------------------------------------------------------------
  */
 
@@ -21,6 +21,10 @@ export const QUEST_DIFFICULTY_MINUTES = Object.freeze({
 export const DEFAULT_QUEST_DURATION_MINUTES = QUEST_DIFFICULTY_MINUTES.normal
 
 export function questDurationMinutes(difficulty) {
+  if (!difficulty || difficulty === 'unclear') {
+    return 0
+  }
+
   return QUEST_DIFFICULTY_MINUTES[difficulty]
     ?? DEFAULT_QUEST_DURATION_MINUTES
 }

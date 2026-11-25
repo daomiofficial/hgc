@@ -16,8 +16,7 @@ export const lifestyleTools = [
     titleKey: 'navigation.tools.storyline.title',
     summaryKey: 'navigation.tools.storyline.summary',
     link: '/storyline',
-    icon: 'mdi-book-open-page-variant-outline',
-    separatorAfter: true
+    icon: 'mdi-book-open-page-variant-outline'
   },
   {
     titleKey: 'navigation.tools.rlg.title',
@@ -48,14 +47,14 @@ export const lifestyleTools = [
     icon: 'mdi-sitemap-outline'
   },
   {
-    titleKey: 'navigation.tools.challenges.title',
-    link: '/challenges',
-    icon: 'mdi-sword-cross'
-  },
-  {
     titleKey: 'navigation.tools.nutrition.title',
     link: '/nutrition',
     icon: 'mdi-food-apple'
+  },
+  {
+    titleKey: 'navigation.tools.challenges.title',
+    link: '/challenges',
+    icon: 'mdi-sword-cross'
   },
   {
     titleKey: 'navigation.tools.questlines.title',

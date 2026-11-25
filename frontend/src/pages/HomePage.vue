@@ -20,81 +20,150 @@
           <!-- member info -->
           <div class="col q-ml-md">
             <q-card flat bordered>
-              <q-expansion-item dense hide-expand-icon default-opened>
-                <!-- Expansion Item: Header -->
-                <template v-slot:header>
-                  <div class="full-width row items-center no-wrap q-py-sm">
-                    <!-- left spacer keeps the title centered -->
-                    <div style="width: 40px; flex: 0 0 40px;"/>
+              <template
+                v-for="(section, sectionIndex) in memberSections(member)"
+                :key="section.title"
+              >
+                <!-- Trenner zwischen Haupt-Section und Dev-Tools -->
+                <q-separator v-if="sectionIndex > 0"/>
 
-                    <div class="col text-h5 text-center" :style="textGradientStyle(member.textColor)">
-                      {{ member.name }}
+                <q-expansion-item
+                  dense
+                  hide-expand-icon
+                  :default-opened="section.opened"
+                >
+                  <!-- Expansion Item: Header -->
+                  <template v-slot:header>
+                    <div class="full-width row items-center no-wrap q-py-sm">
+                      <!-- left spacer keeps the title centered -->
+                      <div style="width: 40px; flex: 0 0 40px;"/>
+
+                      <div class="col text-h5 text-center" :style="textGradientStyle(member.textColor)">
+                        {{ section.titleKey ? $t(section.titleKey) : section.title }}
+                      </div>
+
+                      <!-- optional info button, right aligned -->
+                      <div class="row justify-end items-center" style="width: 40px; flex: 0 0 40px;">
+                        <q-btn
+                          v-if="section.infoKey"
+                          flat
+                          round
+                          dense
+                          class="toolbar-btn"
+                          color="primary"
+                          icon="mdi-help-circle-outline"
+                          @click.stop
+                        >
+                          <q-tooltip anchor="top middle" self="bottom middle" :delay="200">
+                            <div style="max-width: 280px;">{{ $t(section.infoKey) }}</div>
+                          </q-tooltip>
+                        </q-btn>
+                      </div>
                     </div>
+                  </template>
 
-                    <!-- optional info button, right aligned -->
-                    <div class="row justify-end items-center" style="width: 40px; flex: 0 0 40px;">
-                      <q-btn
-                        v-if="member.headerInfo"
-                        flat
-                        round
-                        dense
-                        class="toolbar-btn"
-                        color="primary"
-                        icon="mdi-help-circle-outline"
-                        @click.stop
+                  <!-- Expansion Item: Content -->
+                  <div v-if="section.content">
+                    <q-separator/>
+                    <div class="q-pa-md q-gutter-sm full-width">
+
+                      <!-- <List of Member Content Items> -->
+                      <template
+                        v-for="item in section.content"
+                        :key="item.titleKey"
                       >
-                        <q-tooltip anchor="top middle" self="bottom middle" :delay="200">
-                          <div style="max-width: 280px;">{{ member.headerInfo }}</div>
-                        </q-tooltip>
-                      </q-btn>
-                    </div>
-                  </div>
-                </template>
+                        <!-- Video- und Musikbibliothek als zwei 50:50-Buttons -->
+                        <div
+                          v-if="item.librarySplit"
+                          class="home-library-split row items-stretch no-wrap full-width"
+                        >
+                          <q-btn
+                            flat
+                            no-caps
+                            class="col"
+                            style="border: 1px solid black;"
+                            :style="'border-color:' + member.borderColor"
+                            to="/video-library"
+                          >
+                            <q-icon
+                              left
+                              name="mdi-bookshelf"
+                              :style="textGradientStyle(member.textColor)"
+                            />
+                            <span
+                              :class="$q.screen.lt.sm ? 'text-subtitle1' : 'text-h6'"
+                              :style="textGradientStyle(member.textColor)"
+                            >
+                              {{ $q.screen.lt.sm
+                                ? $t('navigation.libraries.videoShort')
+                                : $t('navigation.libraries.video') }}
+                            </span>
+                          </q-btn>
 
-                <!-- Expansion Item: Content -->
-                <div v-if="member.content">
-                  <q-separator/>
-                  <div class="q-pa-md q-gutter-sm full-width">
-
-                    <!-- <List of Member Content Items> -->
-                    <template
-                      v-for="item in member.content"
-                      :key="item.title"
-                    >
-                      <q-btn
-                        no-caps
-                        class="full-width"
-                        style="border: 1px solid black;"
-                        :style="'border-color:' + member.borderColor"
-                        :to="isExternalLink(item.link) ? undefined : item.link"
-                        :href="isExternalLink(item.link) ? item.link : undefined"
-                        :target="isExternalLink(item.link) ? '_blank' : undefined"
-                      >
-                        <div class="text-h6 row items-center no-wrap">
-                          <span :style="textGradientStyle(member.textColor)">{{ item.title }}</span>
-                          <q-badge
-                            v-if="item.demo"
-                            floating
-                            color="orange"
-                            text-color="black"
-                            label="Demo"
-                            class="q-ml-sm"
-                          />
+                          <q-btn
+                            flat
+                            no-caps
+                            class="col"
+                            style="border: 1px solid black;"
+                            :style="'border-color:' + member.borderColor"
+                            to="/music-library"
+                          >
+                            <q-icon
+                              left
+                              name="mdi-playlist-music"
+                              :style="textGradientStyle(member.textColor)"
+                            />
+                            <span
+                              :class="$q.screen.lt.sm ? 'text-subtitle1' : 'text-h6'"
+                              :style="textGradientStyle(member.textColor)"
+                            >
+                              {{ $q.screen.lt.sm
+                                ? $t('navigation.libraries.musicShort')
+                                : $t('navigation.libraries.music') }}
+                            </span>
+                          </q-btn>
                         </div>
-                        <q-tooltip v-if="item.description">{{ item.description }}</q-tooltip>
-                      </q-btn>
 
-                      <!-- Trennlinie unter einem Eintrag, der eine eigene Gruppe beginnt -->
-                      <q-separator
-                        v-if="item.separatorAfter"
-                        :style="{ background: solidColor(member.borderColor) }"
-                      />
-                    </template>
+                        <q-btn
+                          v-else
+                          no-caps
+                          class="full-width"
+                          style="border: 1px solid black;"
+                          :style="'border-color:' + member.borderColor"
+                          :to="isExternalLink(item.link) ? undefined : item.link"
+                          :href="isExternalLink(item.link) ? item.link : undefined"
+                          :target="isExternalLink(item.link) ? '_blank' : undefined"
+                        >
+                          <div class="text-h6 row items-center no-wrap">
+                            <span :style="textGradientStyle(member.textColor)">{{ $t(item.titleKey) }}</span>
+                            <q-badge
+                              v-if="item.demo"
+                              floating
+                              color="orange"
+                              text-color="black"
+                              :label="$t('home.projects.demo')"
+                              class="q-ml-sm"
+                            />
+                          </div>
+                          <q-tooltip v-if="item.descriptionKey">{{ $t(item.descriptionKey) }}</q-tooltip>
+                        </q-btn>
 
+                        <!-- Trennlinie unter einem Eintrag, der eine eigene Gruppe beginnt -->
+                        <q-separator
+                          v-if="item.separatorAfter"
+                          class="q-mr-sm"
+                          :style="{
+                            background: solidColor(member.borderColor),
+                            opacity: 0.5
+                          }"
+                        />
+                      </template>
+
+                    </div>
                   </div>
-                </div>
 
-              </q-expansion-item>
+                </q-expansion-item>
+              </template>
             </q-card>
           </div>
 
@@ -119,17 +188,20 @@
       >
     </q-avatar>
 
-    <wrapper-text-block class="q-pb-md">
-      {{ memberData.info }}
+    <wrapper-text-block
+      v-if="memberData.infoKey"
+      class="q-pb-md"
+    >
+      {{ $t(memberData.infoKey) }}
     </wrapper-text-block>
   </ConfirmDialog>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
+import { useQuasar } from 'quasar'
 
-import { ourProjectsData, ourProjectsDataDE } from '@/data/OurProjectsData'
-import { getGlobalLanguage } from '@/utils/browserUtils'
+import { hgcProjectsData } from '@/data/OurProjectsData'
 
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
@@ -141,14 +213,10 @@ import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 const showInfoDialog = ref(false)
 const memberData = ref({})
 
-/*
- * Sprache folgt der App-Sprache aus den Header-Einstellungen. Den Startwert
- * liefert die Browsersprache (i18n/locale.js), danach zählt die gespeicherte
- * Wahl – sonst bliebe die HomePage nach einem Sprachwechsel stehen.
- */
-const projectsData = computed(() => (
-  getGlobalLanguage() === 'de' ? ourProjectsDataDE : ourProjectsData
-))
+const $q = useQuasar()
+
+// Keys statt Texte: `$t` übersetzt beim Rendern (Sprachwechsel wirkt sofort).
+const projectsData = hgcProjectsData
 
 // endregion VARIABLES
 
@@ -165,6 +233,31 @@ function showPersonInfoDialog (member) {
 
 function isExternalLink(link) {
   return link.startsWith('http://') || link.startsWith('https://')
+}
+
+/**
+ * Eine Karte kann zwei Expansion-Sections haben: Hauptinhalt (offen) und
+ * Dev-Tools (eingeklappt). Beide sitzen direkt untereinander im selben
+ * q-card – ohne eigenen Wrapper/Padding dazwischen.
+ */
+function memberSections(member) {
+  const sections = [{
+    title: member.name,
+    infoKey: member.headerInfoKey,
+    content: member.content,
+    opened: true
+  }]
+
+  if (member.devContent?.length) {
+    sections.push({
+      titleKey: 'home.projects.devTools',
+      infoKey: '',
+      content: member.devContent,
+      opened: false
+    })
+  }
+
+  return sections
 }
 
 /**
@@ -204,3 +297,15 @@ function solidColor (color) {
 
 // endregion
 </script>
+
+<style scoped>
+/* Zwei 50:50-Buttons (Video/Musik) mit Abstand statt Trenner. */
+.home-library-split {
+  gap: 8px;
+}
+
+.home-library-split :deep(.q-btn) {
+  min-height: 40px;
+  border-radius: 4px;
+}
+</style>

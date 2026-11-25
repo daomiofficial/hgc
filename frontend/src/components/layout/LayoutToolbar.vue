@@ -40,9 +40,68 @@
         no-caps
         class="row layout-header-text"
         :class="$q.screen.lt.sm ? 'q-px-sm' : 'q-px-md'"
+        :content-style="{maxHeight: '90vh'}"
         label="LIFESTYLE TOOLS"
       >
         <q-list style="min-width: 240px">
+          <!-- Storyline; mit Dev-Tools zusätzlich Questlines links daneben -->
+          <div
+            v-if="storylineTool"
+            class="lifestyle-menu-top row items-stretch no-wrap"
+          >
+            <template v-if="storeConfig.settings.showDevTools && questlinesTool">
+              <q-item
+                clickable
+                v-close-popup
+                :to="questlinesTool.link"
+                class="col"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    size="sm"
+                    :name="questlinesTool.icon"
+                  />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ $t(questlinesTool.titleKey) }}</q-item-label>
+                  <q-item-label
+                    v-if="questlinesTool.summaryKey"
+                    caption
+                  >
+                    {{ $t(questlinesTool.summaryKey) }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <q-separator vertical/>
+            </template>
+
+            <q-item
+              clickable
+              v-close-popup
+              :to="storylineTool.link"
+              class="col"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  size="sm"
+                  :name="storylineTool.icon"
+                />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ $t(storylineTool.titleKey) }}</q-item-label>
+                <q-item-label
+                  v-if="storylineTool.summaryKey"
+                  caption
+                >
+                  {{ $t(storylineTool.summaryKey) }}
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+          </div>
+
+          <q-separator/>
+
           <template
             v-for="tool in menuTools"
             :key="tool.link"
@@ -100,7 +159,7 @@
           <q-separator/>
 
           <!-- Bibliotheken: kurze Labels, volle Namen im Tooltip -->
-          <div class="lifestyle-menu-libraries row justify-start q-gutter-sm q-px-md q-py-sm">
+          <div class="lifestyle-menu-libraries row items-center justify-start q-gutter-sm q-px-md q-py-sm">
             <q-btn
               flat
               dense
@@ -126,6 +185,40 @@
             >
               <q-tooltip>{{ $t('navigation.libraries.music') }}</q-tooltip>
             </q-btn>
+
+            <q-space/>
+
+            <!-- Menü-Einstellungen: User-View / Dev-Tools -->
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              icon="mdi-cog-outline"
+              class="toolbar-btn"
+              :aria-label="$t('navigation.devTools.aria')"
+            >
+              <q-tooltip>{{ $t('navigation.devTools.aria') }}</q-tooltip>
+
+              <q-menu
+                anchor="bottom right"
+                self="top right"
+              >
+                <q-item>
+                  <q-item-section>
+                    <q-item-label>{{ $t('navigation.devTools.title') }}</q-item-label>
+                    <q-item-label caption>{{ $t('navigation.devTools.caption') }}</q-item-label>
+                  </q-item-section>
+
+                  <q-item-section side>
+                    <q-toggle
+                      v-model="storeConfig.settings.showDevTools"
+                      dense
+                    />
+                  </q-item-section>
+                </q-item>
+              </q-menu>
+            </q-btn>
           </div>
         </q-list>
       </q-btn-dropdown>
@@ -144,18 +237,31 @@ import ButtonLayoutLink from '@/components/button/ButtonLayoutLink.vue'
 import BananaTime from '@/components/tools/BananaTime.vue'
 import ButtonHome from '@/components/button/ButtonHome.vue'
 import {lifestyleTools} from '@/data/lifestyleTools'
+import {useStoreConfig} from '@/stores/storeConfig'
 
 const $q = useQuasar()
+const storeConfig = useStoreConfig()
 
-// Video Library und Statistics leben im Menü-Fußbereich. Die zentrale
-// Liste bleibt unverändert, damit ToolSwitcherSelect dieselben Tools behält.
+// Video Library und Statistics leben im Menü-Fußbereich; Storyline und
+// Questlines haben ihre eigene obere Zeile (Dev-Tools). Die zentrale Liste
+// bleibt unverändert, damit ToolSwitcherSelect dieselben Tools behält.
 const statisticsTool = lifestyleTools.find(
   tool => tool.link === '/statistics'
 )
 
+const storylineTool = lifestyleTools.find(
+  tool => tool.link === '/storyline'
+)
+
+const questlinesTool = lifestyleTools.find(
+  tool => tool.link === '/questlines'
+)
+
 const menuTools = lifestyleTools.filter(tool => (
   tool.link !== '/statistics' &&
-  tool.link !== '/video-library'
+  tool.link !== '/video-library' &&
+  tool.link !== '/storyline' &&
+  tool.link !== '/questlines'
 ))
 </script>
 

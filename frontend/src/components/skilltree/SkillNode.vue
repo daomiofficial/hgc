@@ -2,8 +2,7 @@
   <div
     class="skill-node"
     :class="[
-      `skill-node--${data.state}`,
-      `skill-node--rarity-${data.rarity}`,
+      `skill-node--${data.state}`,      `skill-node--rarity-${data.rarity}`,
       masteryComplete ? 'skill-node--mastered' : '',
       masteryComplete && data.state === 'available'
         ? 'skill-node--mastered-off'
@@ -16,6 +15,9 @@
         'skill-node--collapsed': collapsed,
         'skill-node--has-collapse': canCollapse,
         'skill-node--hover-highlight': hoverHighlight,
+        'skill-node--isolate-reveal': isolateReveal,
+        'skill-node--collapse-reveal': collapseReveal,
+        'skill-node--pointer-hover': pointerHover,
         'skill-node--detail-selected': detailSelected,
         'skill-node--cover-layout': coverLayout,
         'skill-node--image-background': imageCover,
@@ -26,7 +28,16 @@
       }
     ]"
     @click="handleClick"
+    @pointerenter="handlePointerEnter"
+    @pointerleave="handlePointerLeave"
+    @pointerdown="handlePointerDown"
   >
+    <!-- Hover-Glow: eigener Layer, damit Opacity/Scale sauber blenden
+         können, ohne die Box-Shadow-Kette des Nodes zu überschreiben. -->
+    <div
+      class="skill-node__hover-glow"
+      aria-hidden="true"
+    />
 
     <!-- FOKUS-STUFE (persönliche Trainingsabsicht)
          Angezeigt wird die Rangfolge: 1 = Primärer Fokus … 3 = Beobachten. -->
@@ -1568,6 +1579,36 @@ const canCollapse = computed(
   () => props.descendantCount > 0 && !props.data.embeddedTreeId
 )
 
+// Einzige Hover-Wahrheit für die Chevrons: Pointer-Events statt CSS-:hover.
+// Nur echte Maus zählt (Touch/Stift nicht), damit Android nichts „kleben“
+// lässt. Der untere Chevron bleibt zusätzlich sichtbar, solange der Zweig
+// zugeklappt ist (dann mit Anzahl); der obere nur bei Auswahl/Hover bzw.
+// aktiver Isolation.
+const pointerHover = ref(false)
+
+const collapseReveal = computed(
+  () => pointerHover.value || props.detailSelected || props.collapsed
+)
+
+const isolateReveal = computed(
+  () => pointerHover.value || props.detailSelected || props.isolated
+)
+
+function handlePointerEnter(event) {
+  pointerHover.value = event?.pointerType === 'mouse'
+}
+
+function handlePointerLeave() {
+  pointerHover.value = false
+}
+
+function handlePointerDown(event) {
+  // Touch/Pen: Hover sofort aus, damit nichts bis zum nächsten Event bleibt.
+  if (event?.pointerType !== 'mouse') {
+    pointerHover.value = false
+  }
+}
+
 const collapseLabel = computed(() => {
   const count = props.descendantCount
   const unit = count === 1 ? 'Node' : 'Nodes'
@@ -1669,6 +1710,10 @@ const stateLabel = computed(() => {
 <style scoped lang="scss">
 /* Kurzer Fortschritts-Schub beim Tracking (Mastery/XP steigt). */
 .skill-node--progress-bump {
+  // Der kurze Schub bleibt zentriert; die Basis-Origin des Nodes ist
+  // top-left (2x-Ansicht).
+  transform-origin: center;
+
   animation: skill-node-progress-bump 640ms cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
@@ -1715,10 +1760,54 @@ const stateLabel = computed(() => {
 
   overflow: visible !important;
 
+  // Feste Transform-Origin für die 2x-Ansicht: Sie darf beim Verkleinern
+  // nicht auf „center“ zurückspringen, sonst animiert der Node aus der
+  // Mitte statt von der rechten/unteren Kante zurück.
+  transform-origin: top left;
+
   transition: transform 0.2s ease,
   box-shadow 0.2s ease,
   border-color 0.2s ease,
-  opacity 0.2s ease;
+  opacity 0.2s ease,
+  filter 0.2s ease;
+
+  // Hover-Glow: eigener Layer in der Node-/Rarity-Farbe. Der Box-Shadow
+  // bleibt in beiden Zuständen identisch; nur Opacity + Scale blenden –
+  // dadurch fadet der Glow gleichmäßig, ohne Farb-/Blur-Interpolation.
+  //
+  // Bewusst NUR der weiche Halo, kein harter 1-px-Ring: Der Ring lag direkt
+  // auf der Außenkante und ließ den gedämpften Rahmen (38 %/20 % im
+  // Cover-Layout) wieder vollfarbig wirken – der Glow darf den Rahmen nicht
+  // überschreiben.
+  &__hover-glow {
+    position: absolute;
+    inset: calc(-1 * var(--skill-node-border-width));
+    z-index: 0;
+
+    border-radius: inherit;
+
+    opacity: 0;
+    transform: scale(0.96);
+    transform-origin: center;
+
+    box-shadow:
+      0 0 20px 5px color-mix(in srgb, var(--skill-node-frame-color) 45%, transparent);
+
+    pointer-events: none;
+
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  &--pointer-hover &__hover-glow {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__hover-glow {
+      transition: none;
+    }
+  }
 
   // ─────────────────────────────────────────
   // FOKUS-STUFE
@@ -2484,7 +2573,10 @@ const stateLabel = computed(() => {
   }
 
   // Transparentes Design (Standard): nur die noch nicht erreichten
-  // Zustände treten in den Hintergrund.
+  // Zustände treten in den Hintergrund. Das gilt für den GESAMTEN Node –
+  // Rahmen (border), Titel-Pille und Inhalt werden gemeinsam über
+  // `opacity` + `grayscale` gedämpft. Eine Cover-Layout-Sonderregel, die
+  // nur die Kinder dimmt und Rahmen/Titel hell lässt, gibt es nicht mehr.
   &--transparent#{&}--available {
     opacity: 0.5;
     filter: grayscale(1);
@@ -2495,74 +2587,13 @@ const stateLabel = computed(() => {
     filter: grayscale(1);
   }
 
-  // Cover-Layout: Der Titel überragt den Node. Bei Gruppen-Opacity scheinen
-  // die Kanten durch die Titel-Pille. Deshalb hier nicht das ganze Node
-  // dimmen, sondern nur die Kinder außer dem Titel – die Pille bleibt
-  // deckend und verdeckt die Linien.
-  &--transparent#{&}--available#{&}--cover-layout {
-    opacity: 1;
-    filter: none;
-
-    border-color: color-mix(
-      in srgb,
-      var(--skill-node-frame-color) 38%,
-      transparent
-    );
-    box-shadow: none;
-
-    > :not(.skill-node__title) {
-      opacity: 0.5;
-      filter: grayscale(1);
-    }
-
-    > .skill-node__title {
-      color: color-mix(in srgb, currentColor 82%, transparent);
-    }
-  }
-
-  &--transparent#{&}--locked#{&}--cover-layout {
-    opacity: 1;
-    filter: none;
-
-    border-color: color-mix(
-      in srgb,
-      var(--skill-node-frame-color) 20%,
-      transparent
-    );
-    box-shadow: none;
-
-    > :not(.skill-node__title) {
-      opacity: 0.2;
-      filter: grayscale(1);
-    }
-
-    > .skill-node__title {
-      color: color-mix(in srgb, currentColor 62%, transparent);
-    }
-  }
-
   // GEMEISTERT, ABER AUSGESCHALTET (Chip = AUS): Der Gold-Look bleibt
   // (Rahmen/Glow/Emblem kommen aus --mastered), der Node wird aber
   // gedämpft. Bewusst nicht grau wie „verfügbar“ – Gold bleibt erkennbar.
+  // Gilt wie oben für den ganzen Node, auch im Cover-Layout.
   &--transparent#{&}--mastered-off {
     opacity: 0.55;
     filter: saturate(0.55) brightness(0.85);
-  }
-
-  // Cover-Layout: Wie bei „verfügbar“ nur die Kinder dämpfen, damit die
-  // Titel-Pille deckend bleibt und keine Kanten durchscheinen.
-  &--transparent#{&}--mastered-off#{&}--cover-layout {
-    opacity: 1;
-    filter: none;
-
-    > :not(.skill-node__title) {
-      opacity: 0.55;
-      filter: saturate(0.55) brightness(0.85);
-    }
-
-    > .skill-node__title {
-      color: color-mix(in srgb, currentColor 82%, transparent);
-    }
   }
 
   // Eingeklappte Nodes erhalten KEINE Sonderbehandlung: Sie werden wie
@@ -2572,20 +2603,29 @@ const stateLabel = computed(() => {
   // Offener Zweig: Die State-Dämpfung bleibt im Ruhezustand unverändert
   // (keine zusätzliche Fläche über dem Node). Beim Hover wird der Node
   // kurz voll sichtbar, damit der Einklapp-Chevron lesbar ist.
-  &--has-collapse#{&}--locked:hover,
-  &--has-collapse#{&}--available:hover {
+  &--has-collapse#{&}--locked.skill-node--pointer-hover,
+  &--has-collapse#{&}--available.skill-node--pointer-hover {
     opacity: 1;
     filter: none;
   }
 
-  // Hover-Hervorhebung (Option, Default an): Jeder überfahrene Skill und
-  // der im Detail-Panel geöffnete Skill werden voll sichtbar.
-  &--hover-highlight#{&}--locked:hover,
-  &--hover-highlight#{&}--available:hover,
-  &--hover-highlight#{&}--locked#{&}--detail-selected,
-  &--hover-highlight#{&}--available#{&}--detail-selected {
+  // Hover-Hervorhebung (Option, Default an): Am PC nur Maus-Hover.
+  &--hover-highlight#{&}--locked.skill-node--pointer-hover,
+  &--hover-highlight#{&}--available.skill-node--pointer-hover {
     opacity: 1;
     filter: none;
+  }
+
+  // Touch-Geräte kennen kein Hover: Dort ersetzt die Auswahl (Tap) den
+  // Hover. Am PC bleibt eine ausgewählte inaktive Node bewusst gedimmt.
+  @media (hover: none) {
+    &--has-collapse#{&}--locked#{&}--detail-selected,
+    &--has-collapse#{&}--available#{&}--detail-selected,
+    &--hover-highlight#{&}--locked#{&}--detail-selected,
+    &--hover-highlight#{&}--available#{&}--detail-selected {
+      opacity: 1;
+      filter: none;
+    }
   }
 
   // ─────────────────────────────────────────
@@ -2934,14 +2974,11 @@ const stateLabel = computed(() => {
 // ─────────────────────────────────────────
 // CHEVRONS AM NODE (einklappen oben/unten)
 // ─────────────────────────────────────────
-// Bewusst getrennt vom übrigen Reveal:
-// - oben (Isolation) und unten (Zweig) erscheinen nur bei Auswahl oder
-//   Hover; die 2x-Ansicht blendet sie NICHT ein.
-// - unten bleibt dauerhaft sichtbar, solange der Zweig zugeklappt ist
-//   (dann trägt er die Anzahl); die aktive Isolation hält ihren Button
-//   ebenfalls sichtbar.
-// - Touch kennt kein Hover: Dort zählt nur Auswahl/Tippen, damit die
-//   Buttons nicht durch „klebendes“ Hover dauerhaft stehen.
+// Getrennte Wahrheiten: `skill-node--isolate-reveal` (oben) und
+// `skill-node--collapse-reveal` (unten) werden in der Komponente aus
+// `pointerHover` (nur echte Maus), Auswahl und dem jeweiligen Zustand
+// berechnet. Der untere bleibt bei zugeklapptem Zweig dauerhaft sichtbar,
+// der obere nicht – CSS-:hover gibt es hier bewusst nicht.
 .skill-node__chevron {
   opacity: 0;
   pointer-events: none;
@@ -2949,19 +2986,11 @@ const stateLabel = computed(() => {
   transition: opacity 0.15s ease;
 }
 
-.skill-node--detail-selected .skill-node__chevron,
-.skill-node__isolate--active,
-.skill-node__collapse--folded,
+.skill-node--isolate-reveal .skill-node__isolate,
+.skill-node--collapse-reveal .skill-node__collapse,
 .skill-node__chevron:focus-visible {
   opacity: 1;
   pointer-events: auto;
-}
-
-@media (hover: hover) {
-  .skill-node:hover .skill-node__chevron {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }
 
 .skill-node__isolate {
@@ -2980,7 +3009,7 @@ const stateLabel = computed(() => {
   z-index: 5;
 
   // Größe/Rahmen/Fläche und die Sichtbarkeit kommen von
-  // .skill-node__corner-btn + __edge-btn + __reveal – hier steht nur noch
+  // .skill-node__corner-btn + __edge-btn + __chevron – hier steht nur noch
   // die Position und die Ausnahme für den zugeklappten Zustand.
 
   // Eingeklappt zeigt er zusätzlich die Anzahl – dann darf er breiter

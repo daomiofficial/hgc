@@ -64,7 +64,6 @@
             class="sleep-add-btn"
             round
             unelevated
-            color="primary"
             :dense="rlgSettingsStore.settings.modulesDense"
             icon="mdi-plus"
             :aria-label="$t('RLG.sleep.addEntry')"

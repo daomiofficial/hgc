@@ -92,7 +92,7 @@ const SWIPE_BLOCK_SELECTOR = [
   '.q-toggle',
   '.q-select',
   '.quest-list--drag',
-  '.quest-children--drag',
+  '.quest-children',
   '.sleep-timeline'
 ].join(', ')
 

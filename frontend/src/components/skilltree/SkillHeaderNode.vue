@@ -7,9 +7,13 @@
       'skill-header-node--collapsed': collapsed,
       'skill-header-node--has-collapse': canCollapse,
       'skill-header-node--detail-selected': detailSelected,
+      'skill-header-node--collapse-reveal': collapseReveal,
       'skill-header-node--multiline': Boolean(data.multiline),
       'skill-header-node--edit': editMode
     }"
+    @pointerenter="handlePointerEnter"
+    @pointerleave="handlePointerLeave"
+    @pointerdown="handlePointerDown"
   >
     <!-- ANKER: immer exakt am Rahmen, nur für die Kantengeometrie. -->
     <Handle
@@ -215,6 +219,29 @@ const editMode = inject('skillTreeEditMode', ref(false))
 // Menü liegt im Portal: Button sichtbar halten, solange es offen ist.
 const isMenuOpen = ref(false)
 
+// Gleiche Hover-Wahrheit wie am Skill-Node: nur echte Maus. Touch/Tablet
+// zeigen den Einklapp-Chevron ausschließlich bei Auswahl; zugeklappt
+// bleibt er ohnehin dauerhaft sichtbar.
+const pointerHover = ref(false)
+
+const collapseReveal = computed(
+  () => pointerHover.value || props.detailSelected
+)
+
+function handlePointerEnter(event) {
+  pointerHover.value = event?.pointerType === 'mouse'
+}
+
+function handlePointerLeave() {
+  pointerHover.value = false
+}
+
+function handlePointerDown(event) {
+  if (event?.pointerType !== 'mouse') {
+    pointerHover.value = false
+  }
+}
+
 /*
  * Header sind nie "aktiv". Solange ihre Voraussetzungen nicht erfüllt sind,
  * erscheinen sie ausgegraut – analog zu gesperrten Skill-Nodes.
@@ -339,9 +366,18 @@ function handleCollapseClick() {
 
   // Hover hebt die Dämpfung bei Headern mit Einklapp-Chevron auf,
   // sonst wäre der Button (Kind des Headers) kaum sichtbar.
-  &--disabled#{&}--has-collapse:hover {
+  &--disabled#{&}--has-collapse.skill-header-node--pointer-hover {
     opacity: 1;
     filter: none;
+  }
+
+  // Touch: Auswahl ersetzt den Hover; am PC bleibt ein ausgewählter
+  // deaktivierter Header gedimmt, bis die Maus darüber liegt.
+  @media (hover: none) {
+    &--disabled#{&}--has-collapse#{&}--detail-selected {
+      opacity: 1;
+      filter: none;
+    }
   }
 }
 
@@ -400,17 +436,10 @@ function handleCollapseClick() {
   line-height: 1;
 }
 
-.skill-header-node--detail-selected .skill-header-node__collapse:not(.skill-header-node__collapse--folded),
+.skill-header-node--collapse-reveal .skill-header-node__collapse:not(.skill-header-node__collapse--folded),
 .skill-header-node__collapse:not(.skill-header-node__collapse--folded):focus-visible {
   opacity: 1;
   pointer-events: auto;
-}
-
-@media (hover: hover) {
-  .skill-header-node:hover .skill-header-node__collapse:not(.skill-header-node__collapse--folded) {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }
 
 body.body--dark .skill-header-node {

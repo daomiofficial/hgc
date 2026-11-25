@@ -629,7 +629,7 @@
           <q-menu
             v-model="showAddMenu"
             :auto-close="false"
-            persistent
+            :persistent="persistAddMenu"
             anchor="bottom left"
             self="top left"
           >
@@ -660,9 +660,28 @@
 
               <q-separator/>
 
+              <q-item dense class="skill-add-menu__persist">
+                <q-item-section>
+                  <q-item-label>Dialog persistieren</q-item-label>
+                  <q-item-label caption>
+                    Menü bleibt nach dem Anlegen offen, bis du es schließt.
+                  </q-item-label>
+                </q-item-section>
+
+                <q-item-section side>
+                  <q-toggle
+                    v-model="persistAddMenu"
+                    dense
+                    @click.stop
+                  />
+                </q-item-section>
+              </q-item>
+
+              <q-separator/>
+
               <q-item
                 clickable
-                @click="addHeaderNode"
+                @click="runAddMenuAction(addHeaderNode)"
               >
                 <q-item-section avatar>
                   <q-icon
@@ -678,7 +697,7 @@
 
               <q-item
                 clickable
-                @click="addSkill"
+                @click="runAddMenuAction(addSkill)"
               >
                 <q-item-section avatar>
                   <q-icon
@@ -694,7 +713,7 @@
 
               <q-item
                 clickable
-                @click="addTextNode"
+                @click="runAddMenuAction(addTextNode)"
               >
                 <q-item-section avatar>
                   <q-icon
@@ -710,7 +729,7 @@
 
               <q-item
                 clickable
-                @click="addContentNode"
+                @click="runAddMenuAction(addContentNode)"
               >
                 <q-item-section avatar>
                   <q-icon
@@ -727,7 +746,7 @@
               <q-item
                 v-if="hasSkillClipboard"
                 clickable
-                @click="pasteSkill"
+                @click="runAddMenuAction(pasteSkill)"
               >
                 <q-item-section avatar>
                   <q-icon
@@ -745,7 +764,7 @@
 
               <q-item
                 clickable
-                @click="openSubtreePicker('reference')"
+                @click="runAddMenuAction(() => openSubtreePicker('reference'))"
               >
                 <q-item-section avatar>
                   <q-icon
@@ -761,7 +780,7 @@
 
               <q-item
                 clickable
-                @click="openSubtreePicker('embedded')"
+                @click="runAddMenuAction(() => openSubtreePicker('embedded'))"
               >
                 <q-item-section avatar>
                   <q-icon
@@ -779,7 +798,7 @@
 
               <q-item
                 clickable
-                @click="openExternalLinkDialog()"
+                @click="runAddMenuAction(() => openExternalLinkDialog())"
               >
                 <q-item-section avatar>
                   <q-icon
@@ -4300,6 +4319,26 @@ const externalLinkError = ref('')
 const draggingSubtreeCardId = ref(null)
 const showAddMenu = ref(false)
 
+// „Dialog persistieren“ gilt nur für die aktuelle Menü-Sitzung: nach
+// Aktionen schließt das Menü standardmäßig, mit Toggle bleibt es offen.
+// Schließen (X, außen, Esc) setzt den Toggle wieder auf false; er wird
+// bewusst nicht gespeichert.
+const persistAddMenu = ref(false)
+
+function runAddMenuAction(action) {
+  action()
+
+  if (!persistAddMenu.value) {
+    showAddMenu.value = false
+  }
+}
+
+watch(showAddMenu, open => {
+  if (!open) {
+    persistAddMenu.value = false
+  }
+})
+
 // Während des Auto-Layouts werden Karten/Subtree-Frames animiert. Die
 // Ziel-Offsets liegen hier (treeId → frameOrigin), bis sie am Ende in den
 // Store geschrieben werden.
@@ -4563,9 +4602,18 @@ const edgeOverrides = ref({})
 // Ein eingeklappter Node blendet seinen gesamten Zweig unter sich aus.
 const collapsedNodeIds = ref([])
 
+// Eingefrorener Stand je eingeklapptem Node: die Nachfahren, die beim
+// Einklappen schon verbunden waren. Später neu verbundene Nodes stehen
+// nicht darin und bleiben sichtbar (kein Nachrutschen in den Zweig).
+const collapsedSnapshots = ref({})
+
 // Branch-Isolation: Alles außer diesem Node + Nachfahren wird ausgeblendet.
 // Bewusst session-lokal; das Einklappen bleibt wie bisher pro Tree gespeichert.
 const isolatedNodeId = ref(null)
+
+// Beim Isolieren eingefrorener Hidden-Stand. Neu verbundene Nodes (auch
+// oberhalb) sind nicht darin und bleiben sichtbar.
+const isolatedSnapshot = ref(new Set())
 
 // Tree, zu dem `nodes`/`edges` aktuell gehören. Speichern richtet sich
 // bewusst nach DIESEM Wert, nicht nach der Auswahl im Dropdown – so kann
@@ -6528,6 +6576,38 @@ const collapsedNodeIdSet = computed(
   () => new Set(collapsedNodeIds.value)
 )
 
+/**
+ * Wirksame Nachfahren je eingeklapptem Node. Maßgeblich ist der Snapshot
+ * vom Einklapp-Zeitpunkt – aber nur für Nodes, die heute noch existieren
+ * und noch Nachfahren sind. Dadurch:
+ * - neu verbundene Nodes (nicht im Snapshot) bleiben sichtbar,
+ * - getrennte Alt-Nachfahren tauchen wieder auf,
+ * - Altbestand ohne Snapshot nutzt weiterhin die Live-Nachfahren.
+ */
+const collapsedHiddenDescendantsByNode = computed(() => {
+  const result = new Map()
+
+  for (const id of collapsedNodeIdSet.value) {
+    const live = collapseDescendantsByNode.value.get(id)
+    const stored = collapsedSnapshots.value?.[id]
+
+    if (Array.isArray(stored)) {
+      const frozen = live
+        ? [...stored].filter(childId => live.has(childId))
+        : []
+
+      result.set(id, new Set(frozen))
+      continue
+    }
+
+    if (live) {
+      result.set(id, live)
+    }
+  }
+
+  return result
+})
+
 // Branch-Isolation: sichtbar bleiben der gewählte Node und alle Nachfahren.
 const isolatedNodeIdSet = computed(() => {
   const id = isolatedNodeId.value
@@ -6548,7 +6628,7 @@ const hiddenNodeIds = computed(() => {
   const hidden = new Set()
 
   for (const id of collapsedNodeIdSet.value) {
-    const descendants = collapseDescendantsByNode.value.get(id)
+    const descendants = collapsedHiddenDescendantsByNode.value.get(id)
 
     if (!descendants) {
       continue
@@ -6562,10 +6642,19 @@ const hiddenNodeIds = computed(() => {
   const isolated = isolatedNodeIdSet.value
 
   if (isolated) {
+    const snapshot = isolatedSnapshot.value
+
     for (const node of nodes.value) {
-      if (!isolated.has(node.id)) {
-        hidden.add(node.id)
+      if (isolated.has(node.id)) {
+        continue
       }
+
+      // Ohne Snapshot (Altfall) wie bisher alles außerhalb des Branches.
+      if (snapshot.size > 0 && !snapshot.has(node.id)) {
+        continue
+      }
+
+      hidden.add(node.id)
     }
   }
 
@@ -6574,14 +6663,23 @@ const hiddenNodeIds = computed(() => {
 
 function toggleNodeCollapse(nodeId) {
   const next = new Set(collapsedNodeIds.value)
+  const nextSnapshots = {...collapsedSnapshots.value}
 
   if (next.has(nodeId)) {
     next.delete(nodeId)
+    delete nextSnapshots[nodeId]
   } else {
     next.add(nodeId)
+
+    // Nur die JETZT verbundenen Nachfahren einfrieren. Nodes, die später
+    // an diesen Parent gehängt werden, bleiben sichtbar und zählen nicht
+    // in das Badge.
+    const live = collapseDescendantsByNode.value.get(nodeId)
+    nextSnapshots[nodeId] = live ? [...live] : []
   }
 
   collapsedNodeIds.value = [...next]
+  collapsedSnapshots.value = nextSnapshots
 
   // Das Detail-Panel darf keinen gerade ausgeblendeten Node anzeigen.
   if (
@@ -6600,7 +6698,29 @@ function toggleNodeCollapse(nodeId) {
  * auf demselben Node hebt die Isolation wieder auf.
  */
 function toggleNodeIsolation(nodeId) {
-  isolatedNodeId.value = isolatedNodeId.value === nodeId ? null : nodeId
+  const nextId = isolatedNodeId.value === nodeId ? null : nodeId
+
+  if (!nextId) {
+    isolatedSnapshot.value = new Set()
+  } else {
+    // Hidden-Stand beim Isolieren einfrieren: neu verbundene Nodes (auch
+    // oberhalb des Branches) werden dadurch nicht mit ausgeblendet.
+    const branch = new Set([
+      nextId,
+      ...(collapseDescendantsByNode.value.get(nextId) ?? [])
+    ])
+    const snapshot = new Set()
+
+    for (const node of nodes.value) {
+      if (!branch.has(node.id)) {
+        snapshot.add(node.id)
+      }
+    }
+
+    isolatedSnapshot.value = snapshot
+  }
+
+  isolatedNodeId.value = nextId
 
   if (
     selectedNode.value &&
@@ -6648,8 +6768,12 @@ const flowNodes = computed(() => {
       data: {
         ...node.data,
         collapsed,
-        // Anzahl aller Nodes unterhalb (nur für den Badge relevant).
-        descendantCount: collapseDescendantsByNode.value.get(node.id)?.size ?? 0,
+        // Anzahl der Nodes unterhalb (Badge): bei eingeklappten Nodes der
+        // eingefrorene Stand, sonst die aktuellen Nachfahren (nötig, damit
+        // der Einklapp-Chevron erscheint).
+        descendantCount: collapsed
+          ? (collapsedHiddenDescendantsByNode.value.get(node.id)?.size ?? 0)
+          : (collapseDescendantsByNode.value.get(node.id)?.size ?? 0),
         // Für die Hover-Hervorhebung im Node selbst.
         detailSelected: selectedNode.value?.id === node.id
       }
@@ -7627,7 +7751,7 @@ onMounted(async () => {
 
 // Persist skill tree state automatically.
 watch(
-  [nodes, edges, edgeOverrides, collapsedNodeIds],
+  [nodes, edges, edgeOverrides, collapsedNodeIds, collapsedSnapshots],
   () => {
     saveSkillTree()
   },
@@ -7805,8 +7929,42 @@ function applyStoredTreeState(skillTreeId, savedState) {
     : [...collapseDescendantsByNode.value.keys()]
       .filter(id => knownNodeIds.has(id))
 
+  // Snapshots vom Einklapp-Zeitpunkt: gespeicherte übernehmen (nur bekannte
+  // IDs), für fehlende den aktuellen Zweig einfrieren. So bleibt Altbestand
+  // ohne Snapshot exakt so sichtbar wie bisher; erst neue Verbindungen
+  // fallen nicht mehr hinein.
+  const storedSnapshots = savedState?.collapsedSnapshots
+  const nextSnapshots = {}
+  const collapsedIds = new Set(collapsedNodeIds.value)
+
+  if (storedSnapshots && typeof storedSnapshots === 'object') {
+    for (const [parentId, ids] of Object.entries(storedSnapshots)) {
+      if (
+        !collapsedIds.has(parentId) ||
+        !knownNodeIds.has(parentId) ||
+        !Array.isArray(ids)
+      ) {
+        continue
+      }
+
+      nextSnapshots[parentId] = [
+        ...new Set(ids.filter(id => knownNodeIds.has(id)))
+      ]
+    }
+  }
+
+  for (const id of collapsedNodeIds.value) {
+    if (!Array.isArray(nextSnapshots[id])) {
+      const live = collapseDescendantsByNode.value.get(id)
+      nextSnapshots[id] = live ? [...live] : []
+    }
+  }
+
+  collapsedSnapshots.value = nextSnapshots
+
   // Branch-Isolation ist session-lokal und startet bei jedem Tree-Wechsel neu.
   isolatedNodeId.value = null
+  isolatedSnapshot.value = new Set()
 
   hoveredEdge.value = null
 
@@ -7952,7 +8110,8 @@ function saveSkillTree() {
     edges.value,
     skillTree.version || 1,
     edgeOverrides.value,
-    collapsedNodeIds.value
+    collapsedNodeIds.value,
+    collapsedSnapshots.value
   )
 }
 
@@ -8076,7 +8235,16 @@ function expandAncestorsOf(nodeId) {
   }
 
   if (collapsed.size !== collapsedNodeIds.value.length) {
+    const nextSnapshots = {...collapsedSnapshots.value}
+
+    for (const id of collapsedNodeIds.value) {
+      if (!collapsed.has(id)) {
+        delete nextSnapshots[id]
+      }
+    }
+
     collapsedNodeIds.value = [...collapsed]
+    collapsedSnapshots.value = nextSnapshots
   }
 }
 
@@ -10424,19 +10592,16 @@ function openLayoutDialog() {
 }
 
 /**
- * Adjazenz aller sichtbaren Skill-/Header-Nodes (ungerichtet, ohne
- * Sub-Tree-Endpunkte). Basis für das Fokus-Layout.
+ * Adjazenz aller am Layout beteiligten Nodes (ungerichtet). Referenzkarten
+ * und Sub-Tree-Header sind echte Teilnehmer, damit ihre Kante sie in der
+ * normalen Reihenfolge hält (früher wurden sie nachträglich heuristicch
+ * neben den Anker gelegt und sprangen bei Platzmangel weit weg).
  */
-function buildLayoutAdjacency() {
-  const adjacency = new Map(nodes.value.map(node => [node.id, []]))
+function buildLayoutAdjacency(layoutNodes = nodes.value) {
+  const adjacency = new Map(layoutNodes.map(node => [node.id, []]))
 
   for (const edge of edges.value) {
-    if (
-      !adjacency.has(edge.source) ||
-      !adjacency.has(edge.target) ||
-      isSubtreeEndpoint(edge.source) ||
-      isSubtreeEndpoint(edge.target)
-    ) {
+    if (!adjacency.has(edge.source) || !adjacency.has(edge.target)) {
       continue
     }
 
@@ -10452,8 +10617,8 @@ function buildLayoutAdjacency() {
  * anderen Nodes werden nach Graph-Abstand in geraden Reihen darunter
  * verteilt (Breite zentriert unter dem Fokus).
  */
-function buildFocusTargets(focusId, spacing) {
-  const focusNode = nodes.value.find(node => node.id === focusId)
+function buildFocusTargets(focusId, spacing, layoutNodes = nodes.value) {
+  const focusNode = layoutNodes.find(node => node.id === focusId)
 
   if (!focusNode) {
     return null
@@ -10461,9 +10626,9 @@ function buildFocusTargets(focusId, spacing) {
 
   const tierMap = buildFocusTierMap()
   const mode = layoutHauptpfadMode(tierMap)
-  const nodeById = new Map(nodes.value.map(node => [node.id, node]))
+  const nodeById = new Map(layoutNodes.map(node => [node.id, node]))
 
-  const adjacency = buildLayoutAdjacency()
+  const adjacency = buildLayoutAdjacency(layoutNodes)
   const distance = new Map([[focusId, 0]])
   const queue = [focusId]
 
@@ -10482,7 +10647,7 @@ function buildFocusTargets(focusId, spacing) {
 
   const groups = new Map()
 
-  for (const node of nodes.value) {
+  for (const node of layoutNodes) {
     const d = distance.has(node.id)
       ? distance.get(node.id)
       : Number.MAX_SAFE_INTEGER
@@ -10508,9 +10673,7 @@ function buildFocusTargets(focusId, spacing) {
       id => nodeById.get(id)?.position?.x ?? 0,
       mode
     ).map(id => nodeById.get(id))
-    const sizes = row.map(node =>
-      nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
-    )
+    const sizes = row.map(node => nodeSizeOf(node.id))
     const rowHeight = Math.max(...sizes.map(size => size.height))
     const totalWidth = sizes.reduce((sum, size) => sum + size.width, 0) +
       spacing.nodesep * Math.max(0, row.length - 1)
@@ -10708,8 +10871,45 @@ function layoutEdgePriority(edge) {
   return LAYOUT_EDGE_PRIORITY[edge.data?.type] ?? 0
 }
 
+/**
+ * Referenzkarten und Sub-Tree-Header hängen im Layout immer UNTER ihrem
+ * Anker – unabhängig davon, in welche Richtung die Kante gezeichnet wurde.
+ * Sonst würden sie als Wurzel über dem Baum landen.
+ */
+function orientLayoutEdge(edge) {
+  if (
+    isSubtreeEndpoint(edge.source) &&
+    !isSubtreeEndpoint(edge.target)
+  ) {
+    return {
+      source: edge.target,
+      target: edge.source,
+      data: edge.data
+    }
+  }
+
+  return {
+    source: edge.source,
+    target: edge.target,
+    data: edge.data
+  }
+}
+
+// Zusatz-Nodes des Layouts (Referenzkarten + Sub-Tree-Header). Ihre
+// gemessene Größe ist für eingebettete Frames (Territorium) unbrauchbar,
+// deshalb setzt die Layout-Runde hier die echte Kasten-Größe.
+const layoutExtraSizes = new Map()
+
+// Gespeicherte Größen von Text-/Content-Nodes (`data.size`). Vor der ersten
+// Messung ist das die einzige verlässliche Größe – sonst rechnet das Layout
+// mit DEFAULT_NODE_SIZE und die Nodes überlappen.
+const layoutStoredSizes = new Map()
+
 function nodeSizeOf(nodeId) {
-  return nodeDimensions.value[nodeId] || DEFAULT_NODE_SIZE
+  return layoutExtraSizes.get(nodeId) ||
+    nodeDimensions.value[nodeId] ||
+    layoutStoredSizes.get(nodeId) ||
+    DEFAULT_NODE_SIZE
 }
 
 function layoutSpacingSettings() {
@@ -10862,7 +11062,7 @@ function isForestAncestor(ancestorId, nodeId, parentOf) {
   let cursor = nodeId
   let guard = 0
 
-  while (cursor && guard <= nodes.value.length) {
+  while (cursor && guard <= nodes.value.length + layoutExtraSizes.size + 1) {
     if (cursor === ancestorId) {
       return true
     }
@@ -10881,8 +11081,8 @@ function isForestAncestor(ancestorId, nodeId, parentOf) {
  * - Kanten, die einen Zyklus schließen würden, werden übersprungen.
  * Die übrigen Kanten bleiben sichtbar, hängen den Node aber nicht um.
  */
-function buildPrimaryForest(tierMap = new Map(), mode = 'off') {
-  const nodeById = new Map(nodes.value.map(node => [node.id, node]))
+function buildPrimaryForest(tierMap = new Map(), mode = 'off', layoutNodes = nodes.value) {
+  const nodeById = new Map(layoutNodes.map(node => [node.id, node]))
   const parentOf = new Map()
   const parentPriority = new Map()
 
@@ -10891,32 +11091,29 @@ function buildPrimaryForest(tierMap = new Map(), mode = 'off') {
       continue
     }
 
-    if (isSubtreeEndpoint(edge.source) || isSubtreeEndpoint(edge.target)) {
-      continue
-    }
+    const layoutEdge = orientLayoutEdge(edge)
+    const priority = layoutEdgePriority(layoutEdge)
 
-    const priority = layoutEdgePriority(edge)
-
-    if (!priority || priority <= (parentPriority.get(edge.target) ?? 0)) {
+    if (!priority || priority <= (parentPriority.get(layoutEdge.target) ?? 0)) {
       continue
     }
 
     // Der neue Eltern-Node darf nicht selbst Nachfahre des Kindes sein.
-    if (isForestAncestor(edge.target, edge.source, parentOf)) {
+    if (isForestAncestor(layoutEdge.target, layoutEdge.source, parentOf)) {
       continue
     }
 
-    parentOf.set(edge.target, edge.source)
-    parentPriority.set(edge.target, priority)
+    parentOf.set(layoutEdge.target, layoutEdge.source)
+    parentPriority.set(layoutEdge.target, priority)
   }
 
   const xOf = id => nodeById.get(id)?.position?.x ?? 0
   const sortIds = ids => orderIdsByFocusPriority(ids, tierMap, xOf, mode)
 
-  const childrenOf = new Map(nodes.value.map(node => [node.id, []]))
+  const childrenOf = new Map(layoutNodes.map(node => [node.id, []]))
   const roots = []
 
-  for (const node of nodes.value) {
+  for (const node of layoutNodes) {
     const parentId = parentOf.get(node.id)
 
     if (parentId) {
@@ -10984,15 +11181,15 @@ function centerTreePositions(positions) {
  * Geschwister behalten die Reihenfolge ihrer aktuellen X-Position – wer
  * einen Zweig nach links zieht, sortiert ihn beim nächsten Layout nach links.
  */
-function buildTreeTargets(spacing) {
+function buildTreeTargets(spacing, layoutNodes = nodes.value) {
   const tierMap = buildFocusTierMap()
   const mode = layoutHauptpfadMode(tierMap)
-  const {childrenOf, roots} = buildPrimaryForest(tierMap, mode)
+  const {childrenOf, roots} = buildPrimaryForest(tierMap, mode, layoutNodes)
   const sizes = new Map(
-    nodes.value.map(node => [node.id, nodeSizeOf(node.id)])
+    layoutNodes.map(node => [node.id, nodeSizeOf(node.id)])
   )
 
-  if (nodes.value.length === 0) {
+  if (layoutNodes.length === 0) {
     return new Map()
   }
 
@@ -11039,7 +11236,7 @@ function buildTreeTargets(spacing) {
   // Reihenhöhe je Tiefe: Header und Skills können unterschiedlich hoch sein.
   const rowHeight = []
 
-  nodes.value.forEach(node => {
+  layoutNodes.forEach(node => {
     const depth = depthOf.get(node.id)
 
     if (depth == null) {
@@ -11135,12 +11332,13 @@ function buildTreeTargets(spacing) {
  * statt umgedreht. Dadurch liegt kein Node über seinem Voraussetzungs-
  * Elternteil – anders als beim Dagre-`acyclicer`, der Kanten umdreht.
  */
-function buildHierarchyEdges(isLayoutEdge) {
+function buildHierarchyEdges(isLayoutEdge, layoutNodes = nodes.value) {
   const candidates = edges.value
+    .map(orientLayoutEdge)
     .filter(edge => isLayoutEdge(edge) && layoutEdgePriority(edge) > 0)
     .sort((a, b) => layoutEdgePriority(b) - layoutEdgePriority(a))
 
-  const adjacency = new Map(nodes.value.map(node => [node.id, []]))
+  const adjacency = new Map(layoutNodes.map(node => [node.id, []]))
 
   const reaches = (fromId, toId) => {
     const seen = new Set([fromId])
@@ -11186,7 +11384,7 @@ function buildHierarchyEdges(isLayoutEdge) {
  *   bleiben nicht mehr alle auf Rang 0.
  * - compact: nur die stärkste Kante je Ziel bestimmt den Rang.
  */
-function buildDagreTargets(mode, spacing) {
+function buildDagreTargets(mode, spacing, layoutNodes = nodes.value) {
   const graph = new dagre.graphlib.Graph()
 
   graph.setDefaultEdgeLabel(() => ({}))
@@ -11196,7 +11394,7 @@ function buildDagreTargets(mode, spacing) {
     ...spacing
   })
 
-  nodes.value.forEach(node => {
+  layoutNodes.forEach(node => {
     const size = nodeSizeOf(node.id)
 
     graph.setNode(node.id, {
@@ -11205,20 +11403,20 @@ function buildDagreTargets(mode, spacing) {
     })
   })
 
+  const layoutEdges = edges.value.map(orientLayoutEdge)
+
   const isLayoutEdge = edge =>
     graph.hasNode(edge.source) &&
-    graph.hasNode(edge.target) &&
-    !isSubtreeEndpoint(edge.source) &&
-    !isSubtreeEndpoint(edge.target)
+    graph.hasNode(edge.target)
 
   if (mode === 'hierarchy') {
-    buildHierarchyEdges(isLayoutEdge).forEach(edge => {
+    buildHierarchyEdges(isLayoutEdge, layoutNodes).forEach(edge => {
       graph.setEdge(edge.source, edge.target)
     })
   } else {
     const bestIncomingPriority = new Map()
 
-    edges.value.forEach(edge => {
+    layoutEdges.forEach(edge => {
       if (!isLayoutEdge(edge)) {
         return
       }
@@ -11230,7 +11428,7 @@ function buildDagreTargets(mode, spacing) {
       }
     })
 
-    edges.value.forEach(edge => {
+    layoutEdges.forEach(edge => {
       if (!isLayoutEdge(edge)) {
         return
       }
@@ -11250,7 +11448,7 @@ function buildDagreTargets(mode, spacing) {
   dagre.layout(graph)
 
   const targets = new Map(
-    nodes.value.map(node => {
+    layoutNodes.map(node => {
       const position = graph.node(node.id)
 
       // Dagre liefert bereits den Mittelpunkt – genau unsere Semantik.
@@ -11278,6 +11476,76 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
   const selected = normalizeLayoutStrategy(strategy)
   const spacing = layoutSpacingSettings()
 
+  // Referenzkarten und Sub-Tree-Header nehmen als echte Nodes am Layout
+  // teil. Damit bleiben sie bei ihrem Anker, statt nachträglich in eine
+  // Lücke gedrängt (und bei Platzmangel weit weg) zu springen.
+  const subtreeIdFromNodeId = nodeId => {
+    if (nodeId?.startsWith('subtree-card-')) {
+      return nodeId.slice('subtree-card-'.length)
+    }
+
+    if (nodeId?.startsWith('subtree-frame-')) {
+      return nodeId.slice('subtree-frame-'.length)
+    }
+
+    return null
+  }
+
+  // Nur verbundene Einträge gehen ins Layout. Unverbundene würden dort
+  // Platz reservieren, den niemand sieht – sie bleiben in der Fallback-Spalte.
+  const mainNodeIds = new Set(nodes.value.map(node => node.id))
+  const connectedTreeIds = new Set()
+
+  for (const edge of edges.value) {
+    const sourceTreeId = subtreeIdFromNodeId(edge.source)
+    const targetTreeId = subtreeIdFromNodeId(edge.target)
+
+    if (sourceTreeId && mainNodeIds.has(edge.target)) {
+      connectedTreeIds.add(sourceTreeId)
+    }
+
+    if (targetTreeId && mainNodeIds.has(edge.source)) {
+      connectedTreeIds.add(targetTreeId)
+    }
+  }
+
+  layoutExtraSizes.clear()
+  layoutStoredSizes.clear()
+
+  nodes.value.forEach(node => {
+    const size = node?.data?.size
+
+    if (size?.width > 0 && size?.height > 0) {
+      layoutStoredSizes.set(node.id, size)
+    }
+  })
+
+  const extraNodes = activeSubtreeEntries.value
+    .filter(entry => connectedTreeIds.has(entry.id))
+    .map(entry => {
+      const id = entry.mode === 'embedded'
+        ? `subtree-frame-${entry.id}`
+        : `subtree-card-${entry.id}`
+      const size = entry.mode === 'embedded'
+        ? {width: 300, height: 64}
+        : (nodeDimensions.value[id] || {width: 300, height: 90})
+      const origin = subtreeOrigin(entry) ?? {x: 0, y: 0}
+
+      layoutExtraSizes.set(id, size)
+
+      return {
+        id,
+        type: entry.mode === 'embedded' ? 'subtreeFrame' : 'subtreeCard',
+        position: {
+          x: origin.x + size.width / 2,
+          y: origin.y + size.height / 2
+        },
+        data: {}
+      }
+    })
+
+  const layoutNodes = [...nodes.value, ...extraNodes]
+
   const startPositions = new Map(
     nodes.value.map(node => [
       node.id,
@@ -11288,17 +11556,19 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
   let targetPositions
 
   if (selected === 'tree') {
-    targetPositions = buildTreeTargets(spacing)
+    targetPositions = buildTreeTargets(spacing, layoutNodes)
   } else {
     targetPositions = buildDagreTargets(
       selected === 'hierarchy' ? 'hierarchy' : 'compact',
-      spacing
+      spacing,
+      layoutNodes
     )
 
     if (selected === 'focus') {
       const focusTargets = buildFocusTargets(
         selectedNode.value?.id,
-        spacing
+        spacing,
+        layoutNodes
       )
 
       if (focusTargets) {
@@ -11318,11 +11588,12 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
   }
 
   /*
-   * Karten und Subtree-Frames hängen nicht am Dagre-Graph. Sie werden
-   * bevorzugt direkt neben ihre verbundenen Nodes gelegt (die Kante ist
-   * eine visuelle Verknüpfung). Nur ohne Verbindung – oder wenn rund um
-   * die Anker kein freier Platz ist – landen sie in der Fallback-Spalte
-   * rechts neben dem Hauptbaum. frameOrigin ist die linke obere Ecke.
+   * Karten und Subtree-Frames sind echte Layout-Nodes (siehe oben) und
+   * übernehmen ihre Position direkt aus `targetPositions` – damit bleiben
+   * sie bei ihrem Anker, statt nachträglich in eine Lücke gedrängt zu
+   * werden. Nur komplett unverbundene Einträge landen in der
+   * Fallback-Spalte rechts. frameOrigin ist die linke obere Ecke,
+   * Layout-Targets sind Mitten.
    */
   const subtreeTargets = new Map()
   const subtreeSizes = new Map()
@@ -11334,12 +11605,11 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
   let mainMaxY = -Infinity
 
   const mainRects = []
-  const mainRectById = new Map()
 
   if (nodes.value.length > 0) {
     nodes.value.forEach(node => {
       const target = targetPositions.get(node.id)
-      const size = nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
+      const size = nodeSizeOf(node.id)
 
       const rect = {
         x: target.x - size.width / 2,
@@ -11349,7 +11619,6 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
       }
 
       mainRects.push(rect)
-      mainRectById.set(node.id, rect)
 
       // Eingeklappte Zweige nicht in die Fit-Bounds aufnehmen: sonst
       // zoomt "Layout" auf unsichtbare Nodes heraus und lässt Leerraum.
@@ -11364,73 +11633,27 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
     })
   }
 
-  const subtreeIdFromNodeId = nodeId => {
-    if (nodeId?.startsWith('subtree-card-')) {
-      return nodeId.slice('subtree-card-'.length)
-    }
-
-    if (nodeId?.startsWith('subtree-frame-')) {
-      return nodeId.slice('subtree-frame-'.length)
-    }
-
-    return null
-  }
-
-  // Verbundene Haupt-Nodes je Karte/Frame (nur direkte Kanten) inkl.
-  // Kanten-Priorität, damit die Karte am stärksten Anker landet.
-  const connectedMainNodes = new Map()
-  const connectedMainPriority = new Map()
-
-  const connectionPriority = edge => ({
-    prerequisite: 4,
-    recommended: 3,
-    possibility: 2,
-    related: 1
-  }[edge.data?.type] ?? 0)
-
-  const addConnection = (treeId, nodeId, priority) => {
-    if (!connectedMainNodes.has(treeId)) {
-      connectedMainNodes.set(treeId, new Set())
-      connectedMainPriority.set(treeId, new Map())
-    }
-
-    connectedMainNodes.get(treeId).add(nodeId)
-
-    const priorities = connectedMainPriority.get(treeId)
-    priorities.set(
-      nodeId,
-      Math.max(priorities.get(nodeId) ?? 0, priority)
-    )
-  }
-
-  for (const edge of edges.value) {
-    const sourceTreeId = subtreeIdFromNodeId(edge.source)
-    const targetTreeId = subtreeIdFromNodeId(edge.target)
-    const priority = connectionPriority(edge)
-
-    if (sourceTreeId && mainRectById.has(edge.target)) {
-      addConnection(sourceTreeId, edge.target, priority)
-    }
-
-    if (targetTreeId && mainRectById.has(edge.source)) {
-      addConnection(targetTreeId, edge.source, priority)
-    }
-  }
-
-  const mainCenterX = Number.isFinite(mainMinX)
-    ? mainMinX + (mainMaxX - mainMinX) / 2
-    : 0
-
-  const placementGap = 80
-  const collisionPadding = 40
   const placedRects = [...mainRects]
   const fallbackEntries = []
 
-  const overlaps = (a, b) =>
-    a.x < b.x + b.width + collisionPadding &&
-    a.x + a.width + collisionPadding > b.x &&
-    a.y < b.y + b.height + collisionPadding &&
-    a.y + a.height + collisionPadding > b.y
+  const entryLayoutRect = entry => {
+    const id = entry.mode === 'embedded'
+      ? `subtree-frame-${entry.id}`
+      : `subtree-card-${entry.id}`
+    const target = targetPositions.get(id)
+    const size = layoutExtraSizes.get(id)
+
+    if (!target || !size) {
+      return null
+    }
+
+    return {
+      x: target.x - size.width / 2,
+      y: target.y - size.height / 2,
+      width: size.width,
+      height: size.height
+    }
+  }
 
   for (const entry of entries) {
     // Eingebettete Sub-Trees werden ausschließlich über ihren Header
@@ -11446,102 +11669,8 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
 
     subtreeSizes.set(entry.id, size)
 
-    const connectedIds = connectedMainNodes.get(entry.id)
-    const priorities = connectedMainPriority.get(entry.id) ?? new Map()
-    const anchors = connectedIds
-      ? [...connectedIds]
-        .map(nodeId => ({
-          nodeId,
-          rect: mainRectById.get(nodeId),
-          priority: priorities.get(nodeId) ?? 0
-        }))
-        .filter(anchor => Boolean(anchor.rect))
-      : []
-
-    if (anchors.length === 0) {
-      fallbackEntries.push(entry)
-      continue
-    }
-
-    // Stärkste Verbindung zuerst; bei Gleichstand der Anker, der näher
-    // an der Baummitte liegt (verhindert Ausreißer an den Rand).
-    anchors.sort((a, b) => {
-      if (b.priority !== a.priority) {
-        return b.priority - a.priority
-      }
-
-      const centerA = a.rect.x + a.rect.width / 2
-      const centerB = b.rect.x + b.rect.width / 2
-
-      return Math.abs(centerA - mainCenterX) -
-        Math.abs(centerB - mainCenterX)
-    })
-
-    const anchor = anchors[0].rect
-    const anchorCenterX = anchor.x + anchor.width / 2
-    const anchorCenterY = anchor.y + anchor.height / 2
-    const belowY = anchor.y + anchor.height + placementGap
-    const sideCenterY = anchorCenterY - size.height / 2
-    const centerX = anchorCenterX - size.width / 2
-    const rightX = anchor.x + anchor.width + placementGap
-    const leftX = anchor.x - placementGap - size.width
-
-    // Bewusst NUR lokale Kandidaten: unter dem Anker zuerst, dann direkt
-    // daneben, dann in einer lokalen Spalte darunter. Keine globale
-    // "rechts neben den ganzen Baum"-Position für verbundene Karten.
-    const candidates = [
-      {x: centerX, y: belowY},
-      {x: rightX, y: belowY},
-      {x: leftX, y: belowY},
-      {x: rightX, y: sideCenterY},
-      {x: leftX, y: sideCenterY}
-    ]
-
-    for (let step = 1; step <= 8; step++) {
-      const stepY = belowY + step * (size.height + placementGap / 2)
-
-      candidates.push({x: centerX, y: stepY})
-      candidates.push({
-        x: centerX - step * (size.width / 2 + placementGap / 2),
-        y: stepY
-      })
-      candidates.push({
-        x: centerX + step * (size.width / 2 + placementGap / 2),
-        y: stepY
-      })
-    }
-
-    let placement = candidates
-      .map(candidate => ({
-        ...candidate,
-        width: size.width,
-        height: size.height
-      }))
-      .find(candidate => !placedRects.some(rect => overlaps(rect, candidate)))
-
-    // Letzter lokaler Ausweg: unterhalb des Baums, aber horizontal am
-    // Anker ausgerichtet (nicht am anderen Ende der Zeichenfläche).
-    if (!placement && Number.isFinite(mainMaxY)) {
-      let y = mainMaxY + placementGap
-      let guard = 0
-
-      while (guard < 40) {
-        const candidate = {
-          x: centerX,
-          y,
-          width: size.width,
-          height: size.height
-        }
-
-        if (!placedRects.some(rect => overlaps(rect, candidate))) {
-          placement = candidate
-          break
-        }
-
-        y += size.height + placementGap / 2
-        guard++
-      }
-    }
+    const hasConnection = connectedTreeIds.has(entry.id)
+    const placement = hasConnection ? entryLayoutRect(entry) : null
 
     if (!placement) {
       fallbackEntries.push(entry)
@@ -12864,6 +12993,22 @@ function nearestPointOnEdge(edgeEl, clientX, clientY) {
  * eine Bubble – bevorzugt die Verbindung mit der höchsten Priorität.
  * Position = nächstgelegener Punkt auf deren Linie.
  */
+// Elemente, die oberhalb einer Verbindungslinie liegen können und die
+// Bubble verdecken: Nodes, Detail-Panel, Toolbar, Dialoge/Menüs, Header.
+// Die Bubble selbst und die Canvas-Ebenen sind ausdrücklich erlaubt.
+const EDGE_BUBBLE_OCCLUDER_SELECTOR = [
+  '.vue-flow__node',
+  '.skill-detail-panel',
+  '.skill-tree-toolbar',
+  '.skill-tree-filter-menu',
+  '.q-dialog',
+  '.q-menu',
+  '.q-drawer',
+  '.q-popup-proxy',
+  '.q-header',
+  '[role="dialog"]'
+].join(', ')
+
 function updateEdgeBubbleAt(x, y, overBubble = false) {
   const elementsById = new Map()
 
@@ -12872,13 +13017,42 @@ function updateEdgeBubbleAt(x, y, overBubble = false) {
     ? document.elementsFromPoint(x, y)
     : []
 
-  for (const element of stack) {
-    const edgeEl = element?.closest?.('.vue-flow__edge')
-    const id = edgeEl?.getAttribute('data-id')
+  let blocked = false
 
-    if (id && !elementsById.has(id)) {
-      elementsById.set(id, edgeEl)
+  for (const element of stack) {
+    // Die Bubble selbst liegt immer über ihrem Linienpunkt.
+    if (element?.closest?.('.skill-edge-bubble')) {
+      continue
     }
+
+    const edgeEl = element?.closest?.('.vue-flow__edge')
+
+    if (edgeEl) {
+      const id = edgeEl.getAttribute('data-id')
+
+      if (id && !elementsById.has(id)) {
+        elementsById.set(id, edgeEl)
+      }
+
+      continue
+    }
+
+    // Nach der obersten Kante zählt nur noch, was darüber liegt; alles
+    // darunter (z. B. Nodes mit niedrigerem z-index) verdeckt nichts.
+    if (elementsById.size) {
+      break
+    }
+
+    if (element?.closest?.(EDGE_BUBBLE_OCCLUDER_SELECTOR)) {
+      blocked = true
+      break
+    }
+  }
+
+  // Liegt ein Node/Panel/Toolbar über der Linie, keine Bubble anzeigen.
+  if (blocked) {
+    scheduleEdgeBubbleHide()
+    return
   }
 
   if (!elementsById.size) {

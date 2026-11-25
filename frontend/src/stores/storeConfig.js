@@ -168,6 +168,10 @@ export const useStoreConfig = defineStore(
       // RLG: zuletzt aktive Seite (0 = links, 1 = Mitte, 2 = rechts).
       // Gerätespezifische UI-Präferenz, bewusst nicht im Sync.
       rlgActivePage: 1,
+
+      // Lifestyle-Menü: Dev-Tools (u. a. Questlines) einblenden.
+      // Gerätespezifisch, Default = User-View.
+      showDevTools: false,
     }
 
     const settings = reactive({...defaults})

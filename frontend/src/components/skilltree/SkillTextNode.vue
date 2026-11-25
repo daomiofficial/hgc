@@ -177,7 +177,8 @@ const emit = defineEmits([
 ])
 
 const MIN_WIDTH = 160
-const MIN_HEIGHT = 100
+// Mindesthöhe = Titel + Toolbar + zwei Zeilen Editor (siehe Styles).
+const MIN_HEIGHT = 130
 
 const liveSize = ref(null)
 
@@ -357,12 +358,34 @@ onBeforeUnmount(() => {
   }
 
   &__editor {
+    display: flex;
     flex: 1;
+    flex-direction: column;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden;
 
-    // RichTextInput bringt eine eigene dunkle Optik mit; im hellen Node
-    // bleibt sie unverändert (konsistenter Editor in der ganzen App).
+    // Der Rich-Text-Editor füllt die restliche Node-Höhe (Node ist frei
+    // skalierbar). QEditor setzt seine Min-Höhe inline – hier aufheben und
+    // stattdessen per Flex verteilen; der Inhalt scrollt intern.
+    :deep(.rich-text-input),
+    :deep(.q-editor) {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    :deep(.q-editor__toolbar) {
+      flex: 0 0 auto;
+    }
+
+    :deep(.q-editor__content) {
+      flex: 1;
+      // Mindestens zwei Zeilen (14 px × 1,5 Zeilenhöhe), damit der Editor
+      // auch bei sehr kleiner Node nicht auf die Toolbar zusammenschrumpft.
+      min-height: 42px !important;
+      overflow-y: auto;
+    }
   }
 
   &__menu {

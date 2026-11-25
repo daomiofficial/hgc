@@ -274,11 +274,18 @@ body.body--dark .skill-header-node {
   brightness(calc(0.72 + (var(--skill-heat, 0) * 0.45))) !important;
 }
 
-/* Hover/Auswahl bleibt lesbar, ohne die Heat-Wertung zu ändern. */
-.skill-tree .vue-flow__node.skill-heat--fade .skill-node:hover,
-.skill-tree .vue-flow__node.skill-heat--fade .skill-node.skill-node--detail-selected {
+/* Hover/Auswahl bleibt lesbar, ohne die Heat-Wertung zu ändern.
+ * PC: nur Maus-Hover. Touch: Auswahl ersetzt den Hover. */
+.skill-tree .vue-flow__node.skill-heat--fade .skill-node.skill-node--pointer-hover {
   opacity: 1 !important;
   filter: grayscale(0.15) brightness(1.05) !important;
+}
+
+@media (hover: none) {
+  .skill-tree .vue-flow__node.skill-heat--fade .skill-node.skill-node--detail-selected {
+    opacity: 1 !important;
+    filter: grayscale(0.15) brightness(1.05) !important;
+  }
 }
 
 /* Rahmen: farbiger Ring + dezenter Glow. */

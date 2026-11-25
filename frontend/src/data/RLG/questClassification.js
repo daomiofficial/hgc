@@ -20,7 +20,7 @@ const PRIORITIES = [1, 2, 3, 4]
  * @param difficulty Schwierigkeits-ID
  */
 function difficultyClass(difficulty) {
-  if (!difficulty) {
+  if (!difficulty || difficulty === 'unclear') {
     return ''
   }
 

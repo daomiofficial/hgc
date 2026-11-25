@@ -344,7 +344,9 @@
         "title": "Titel zum RLG aktivieren"
       },
       "quest": {
-        "neutralDifficulty": "Neue Quests mit Schwierigkeit „Normal“ starten",
+        "defaultDifficulty": "Standard-Schwierigkeit",
+        "defaultDifficultyHint": "Gilt für neue Quests",
+        "askDifficultyOnCheck": "Beim Abhaken nach Schwierigkeit fragen",
         "fontFamily": "Schriftart der ToDo-Texte",
         "fontDefault": "Standard (Roboto)",
         "fontSerif": "System-Serife"
@@ -444,9 +446,12 @@
       "valueInputActive": "Mehrfach-Check aktivieren",
       "deleteConfirm": "„{name}“ wird gelöscht.",
       "deleteWithChildren": "„{name}“ und alle Unterquests ({count}) werden gelöscht.",
+      "expandSubquests": "Unterquests anzeigen",
+      "collapseSubquests": "Unterquests ausblenden",
       "classification": {
         "difficultyLabel": "Schwierigkeit",
         "difficultyNone": "Keine",
+        "difficultyUnclear": "Unklar",
         "typesLabel": "Typen",
         "priorityLabel": "Priorität",
         "priorityNone": "Keine Priorität",
@@ -541,6 +546,92 @@
       "theHgcProjects": "Die Projekte des Human Growth Club",
       "time": "Zeit",
       "tools": "Werkzeuge"
+    }
+  },
+  "home": {
+    "projects": {
+      "tools": {
+        "info": "Von Daomi entwickelte Tools, um dein Selbstcoaching auf verschiedene Werkzeuge auszulagern.",
+        "headerInfo": "Die meisten Tools speichern ihre Daten lokal im Browser. Herausforderungen & Freunde nutzen dein HGC-Cloud-Konto. Beim Löschen der Browserdaten können lokale Daten verloren gehen; ein Vollbackup gibt es in den Einstellungen."
+      },
+      "greeen": {
+        "info": "Greeen Coach stammt aus Bayern, Deutschland und bietet Coaching für persönliches Wachstum und Heilungspraktiken an. Er ist verantwortlich für den HGC Podcast, YouTube und Instagram Channel. Er ist ein Gründungsmitglied des Human Growth Clubs und hat die Wachstumsbewegung (in unserer Gemeinschaft) gestartet."
+      },
+      "daomi": {
+        "info": "Daomi ist ein Musiker, Softwareentwickler und Wachstumsenthusiast aus Deutschland. Er kümmert sich um den HGC Discord Server und die HGC Website. Er arbeitet außerdem an verschiedenen Projekten zur Weiterentwicklung des HGCs und er würde sich riesig freuen, wenn du seine Musik anhören würdest! Vielen Dank!"
+      },
+      "devTools": "Dev-Tools",
+      "demo": "Demo"
+    },
+    "tools": {
+      "storyline": {
+        "title": "Storyline",
+        "description": "Ein narrativer Hauptbildschirm, der dich durch den Club begleitet!"
+      },
+      "rlg": {
+        "title": "The Real Life Game (Task Manager)",
+        "description": "Schreibe deine Aufgaben auf und tracke deine To-dos"
+      },
+      "builder": {
+        "title": "Workout Builder",
+        "description": "Dein mobiler Workout Coach – baue deine eigenen Workouts aus YouTube & lokalen Videos!"
+      },
+      "videoLibrary": {
+        "title": "Video Bibliothek",
+        "description": "Deine mobile Videobibliothek – alles an einem Ort!"
+      },
+      "statistics": {
+        "title": "Statistiken",
+        "description": "Verfolge deinen Fortschritt!"
+      },
+      "skillTree": {
+        "title": "Skill-Tree",
+        "description": "Schau dir deine Fähigkeiten an – im echten Leben!"
+      },
+      "challenges": {
+        "title": "Herausforderungen",
+        "description": "Fordere deine Freunde heraus und wachse gemeinsam!"
+      },
+      "nutrition": {
+        "title": "Ernährungs-Tracker",
+        "description": "Verfolge deine Ernährung!"
+      },
+      "sources": {
+        "title": "Quellen",
+        "description": "Sammle und verwalte deine eigenen Quellen!"
+      },
+      "questlines": {
+        "title": "Questlines",
+        "description": "Plane Session-Questlines, die auf App-Trigger reagieren!"
+      }
+    },
+    "greeen": {
+      "podcast": {
+        "title": "Der Human Growth Cast (Podcast) auf Spotify",
+        "description": "Der Human Growth Club Podcast!"
+      },
+      "youtube": {
+        "title": "Videos über persönliche Entwicklung auf YouTube",
+        "description": "Videos über menschliches Wachstum!"
+      },
+      "instagram": {
+        "title": "Poesie und Weisheiten auf Instagram",
+        "description": "Schau dir meinen Instagram Channel an!"
+      }
+    },
+    "daomi": {
+      "spotify": {
+        "title": "Musik auf Spotify",
+        "description": "Es würde mich freuen, wenn du meine Musik hörst! Es gibt viele verschiedene Alben! Ich danke dir!"
+      },
+      "youtube": {
+        "title": "Musik auf YouTube",
+        "description": "Es würde mich freuen, wenn du meine Musik hörst! Es gibt viele verschiedene Alben! Ich danke dir!"
+      },
+      "instagram": {
+        "title": "Instagram",
+        "description": "Schau dir meinen Instagram Channel an!"
+      }
     }
   },
   "header": {
@@ -778,6 +869,11 @@
       "systemMap": "Systemkarte",
       "imprint": "Impressum",
       "privacy": "Datenschutz"
+    },
+    "devTools": {
+      "title": "Entwickler-Tools",
+      "caption": "User-View = aus",
+      "aria": "Menü-Einstellungen"
     },
     "aboutus": {
       "subtitle": "Lerne uns kennen",
