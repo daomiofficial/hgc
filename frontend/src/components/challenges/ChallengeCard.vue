@@ -136,7 +136,7 @@
               {{ $t('ChallengesPage.challenge.teamProgress') }}
             </div>
 
-            <!-- Gruppen bis 8: Vergleich (gefüllt) / Fortschritt (Marker) -->
+            <!-- Gruppen bis 8: Vergleich (gefüllt) / Fortschritt (Segmente) -->
             <div
               v-if="showTeamViews"
               class="challenge-view-toggle"
@@ -216,23 +216,23 @@
 
             <div
               class="challenge-user-row__bar"
-              :class="{
-                'challenge-user-row__bar--marker': isProgressView
-              }"
               :style="{
                 '--challenge-user-color': userColor(entry.participant.id)
               }"
             >
-              <div
-                v-if="!isProgressView"
-                class="challenge-user-row__fill"
-                :style="{width: `${targetProgress(entry.score)}%`}"
-              />
+              <template v-if="isProgressView">
+                <span
+                  v-for="segment in userSegments(entry.participant.id)"
+                  :key="segment.id"
+                  class="challenge-user-row__segment"
+                  :style="{left: segment.left, width: segment.width}"
+                />
+              </template>
 
               <div
                 v-else
-                class="challenge-user-row__marker"
-                :style="{left: markerPosition(entry.score)}"
+                class="challenge-user-row__fill"
+                :style="{width: `${targetProgress(entry.score)}%`}"
               />
             </div>
 
@@ -645,7 +645,7 @@ defineEmits([
 
 const {t} = useI18n()
 
-// Gruppen-Ansicht: Vergleich (gefüllte Bars) oder Fortschritt (Marker).
+// Gruppen-Ansicht: Vergleich (gefüllte Bars) oder Fortschritt (Segmente).
 // Bewusst nur lokal, nicht persistiert — die Karte startet im Vergleich.
 const teamView = ref('comparison')
 
@@ -1156,16 +1156,42 @@ function segmentWidth(amount) {
 }
 
 /**
- * X-Position des Fortschritt-Markers. Der Clamp hält den Strich auch bei
- * 0 % und 100 % vollständig sichtbar.
+ * Segmente eines Users für die Fortschritt-Ansicht: ein Segment pro eigenem
+ * Eintrag, an der kumulierten X-Position (Start = Summe aller früheren
+ * Einträge). Andere User hinterlassen sichtbare Lücken — so entsteht pro
+ * Leiste dasselbe Bild wie in der segmentierten Main-Bar, nur gefiltert.
  *
- * @param {number|null} score Score
- * @returns {string} CSS-left-Wert
+ * @param {string} participantId User-ID
+ * @returns {Array<{id: string, left: string, width: string}>} Segmente
  */
-function markerPosition(score) {
-  const percent = Math.min(100, Math.max(0, targetProgress(score)))
+function userSegments(participantId) {
+  const target = Number(props.challenge.targetValue)
 
-  return `clamp(1.5px, ${percent}%, calc(100% - 1.5px))`
+  if (!Number.isFinite(target) || target <= 0) {
+    return []
+  }
+
+  const entries = props.challenge.entries
+    .filter(entry => {
+      return entry.participantId === participantId &&
+        Number(entry.amount) > 0
+    })
+    .sort((a, b) => a.createdAt - b.createdAt)
+
+  let cursor = 0
+
+  return entries.map(entry => {
+    const amount = Number(entry.amount)
+    const segment = {
+      id: entry.id,
+      left: `${(cursor / target * 100).toFixed(3)}%`,
+      width: `${(amount / target * 100).toFixed(3)}%`
+    }
+
+    cursor += amount
+
+    return segment
+  })
 }
 
 // endregion FUNCTIONS
@@ -1292,31 +1318,26 @@ function markerPosition(score) {
 }
 
 .challenge-user-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(96px, 50%) minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
 .challenge-user-row__name {
-  flex: 0 1 auto;
   min-width: 0;
-  max-width: 45%;
+  max-width: 100%;
+  justify-self: start;
 }
 
 .challenge-user-row__bar {
   position: relative;
-  flex: 0 1 50%;
-  min-width: 96px;
-  max-width: 360px;
+  width: 100%;
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
   background-color: rgba(128, 128, 128, 0.18);
-}
-
-.challenge-user-row__bar--marker {
-  overflow: visible;
 }
 
 .challenge-user-row__fill {
@@ -1326,21 +1347,21 @@ function markerPosition(score) {
   transition: width 0.3s ease;
 }
 
-.challenge-user-row__marker {
+.challenge-user-row__segment {
   position: absolute;
-  top: -3px;
-  width: 3px;
-  height: 12px;
-  border-radius: 2px;
+  top: 0;
+  bottom: 0;
   background-color: var(--challenge-user-color);
-  box-shadow: 0 0 4px var(--challenge-user-color);
-  transform: translateX(-50%);
-  transition: left 0.3s ease;
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.22);
+  transition: left 0.3s ease, width 0.3s ease;
+}
+
+.challenge-user-row__segment:last-child {
+  box-shadow: none;
 }
 
 .challenge-user-row__amount {
-  flex: 0 0 auto;
-  margin-left: auto;
+  justify-self: end;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: rgba(128, 128, 128, 0.95);

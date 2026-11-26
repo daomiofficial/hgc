@@ -16,6 +16,29 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
 
+## Zuletzt erledigt (25.11.2026)
+
+- **Skilltree-Store Phase 1 (per-Tree):** Datenmodell v3 (`hgc-skilltrees` bleibt der Key): Hülle `{schemaVersion:3, trees}`, jeder Tree trägt `updatedAt` + `contentHash` (FNV-1a). Migration v2/legacy ist idempotent; vorhandene Seeds, `composition`, `territory`, `collapsedNodes`/`collapsedSnapshots` und `edgeOverrides` bleiben erhalten. Testlauf mit Vite/ssrLoadModule: Erstmigration, zweiter Load ohne erneuten Write, `saveTree` nur für einen Tree, `mergeTree` mit Server-Stempel – alles grün.
+- **Store-API:** `loadTree`, `saveTree`, `removeTree`, `listTreeIds`, `getTreeMeta`, `touchTree`, `mergeTree`; `saveSkillTree`/`addSkillMastery`/`addSkillXp`/Subtree-Helfer schreiben nur den betroffenen Tree-Stempel. `loadStore` speichert nur bei echter Migration und nutzt `silent` (kein Auto-Sync-Impuls).
+- **Storage/Tooltip:** `storageService.getStoreMeta(key)` liefert Hülle + Datenversion; `save(..., {silent})` unterdrückt die Auto-Sync-Benachrichtigung. Im PC-Settings-Q-Menü → „Daten & Sync“ → „Protokoll“ zeigt jeder Store beim Hover „Migrationsversion“ (und bei Skilltrees „Datenmodell: 3“).
+- **Offen (Step 2):** DB-Chunking `hgc_sync_chunks` + Manifest, atomarer Push, Tombstones, Alt-Client-Whole-Store-Pushes blocken, Realtime auf schlankes Signal, Metadata-first in `evaluateSync`.
+- ESLint grün, Produktions-Build erfolgreich.
+
+---
+
+## Offen – Skilltree-Sync Step 2 (DB-Chunks, Entwurf 25.11.2026)
+
+- **Tabelle:** `hgc_sync_chunks` mit `(user_id, store_key, chunk_key)` als PK, `payload jsonb`, `revision bigint`, `content_hash text`, `device_id`, `updated_at`; RLS `user_id = auth.uid()`.
+- **Manifest:** `chunk_key = '__manifest'` mit `{schemaVersion, treeIds, deleted:{treeId:at}}`; pro Tree `chunk_key = treeId`.
+- **RPCs:** `hgc_sync_manifest(store_key)` (nur Metadaten), `hgc_sync_pull_chunk(store_key, chunk_key, expected_revision)`, `hgc_sync_push_chunks(store_key, chunks, expected_manifest_revision, device_id)` atomar; Konflikt → Fehler, nichts schreiben.
+- **Client:** Manifest holen → Hashes vergleichen → nur geänderte Trees pullen → `mergeTree` → nur geänderte Trees pushen; `lastSyncedChunks` als Merge-Basis. Löschen als Tombstone im Manifest.
+- **Metadata-first:** `evaluateSync` lädt nur `revision`/`updated_at`/`content_hash`; Payload erst bei `merge`/`pull`. Braucht `content_hash` serverseitig (Push berechnet ihn).
+- **Realtime:** schlanke `hgc_sync_signals(store_key, chunk_key, revision, device_id)` oder Broadcast; nicht die volle Chunk-Zeile abonnieren.
+- **Migration/Alt-Clients:** bestehende `hgc_sync_docs`-Zeile einmalig in Manifest+Chunks splitten; `sync_model=2` setzen; `hgc_sync_push` für `hgc-skilltrees` ablehnen, solange kein Chunk-Modell (klare Update-Meldung).
+- **Tests:** Zwei Geräte: ein Tree ändern → nur ein Chunk; Löschen → Tombstone; offline Merge; Egress-Vergleich; Alt-Client-Push blockiert.
+
+---
+
 ## Zuletzt erledigt (24.11.2026)
 
 - Offline-Files-Button ist jetzt ein reines Button-Component (`OfflineFilesButton.vue` ohne eigenen Dialog); der Dialog hängt einmal in `LayoutHeader.vue` an `storeUiSurfaces.offlineDialogOpen`. Im Player-Zahnrad („Musikordner“) ersetzt er den alten Ordner-Button; der alte Sync-Button und der Reconnect-Banner sind entfernt, `AudioPlayer` nutzt `useStoreMusicLibrary` direkt.
@@ -212,6 +235,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ## UI, Layout & Technik
 
+- [ ] **Primary-Farbmodi (Dark/Light getrennt):** momentan global nur `colorPrimaryLight`; `colorPrimaryDark` und der Dark-Zweig in `activeColorPrimary` sind deaktiviert. Wieder aktivieren in `storeConfig` (`activeColorPrimary`) und `LayoutSettings` (`activeColorPrimary`/`activePrimaryDefault`/`activePrimaryLabel`, `updateActivePrimary`, `resetActivePrimary`); danach Settings-/Backup-Test. Optional: 2-Modus-Toggle im „Farben“-Header.
 - [ ] Mobile: Wrapper volle Breite für maximalen Platz.
 - [ ] Settings-UX: Sync-Statuskopf + Primäraktion, „Was wird synchronisiert?", Sicherheits-Einstellung bündeln, „Zuletzt gesichert", mobil stapeln.
 - [ ] **Language-Rework verifizieren:** deaktivierter Browser-Switch + Hinweis; Sprach-Editor (leer/Placeholder/Override/Reset); Schnellstart-Titel in DE/EN; Persistenz + Sync-Merge auf zwei Geräten.

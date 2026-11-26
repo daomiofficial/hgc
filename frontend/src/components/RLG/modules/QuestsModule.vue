@@ -114,9 +114,31 @@
     >
       <q-card-section>
         <div class="q-gutter-sm">
+          <!-- Modus: einmalig (Checkbox) oder wiederholbar (Mehrfach-Check) -->
+          <q-btn-toggle
+            v-model="questMode"
+            :options="questModeOptions"
+            dense
+            no-caps
+            unelevated
+            toggle-color="primary"
+            class="quest-mode-toggle"
+          />
+
+          <q-btn-toggle
+            v-if="questMode === 'repeatable'"
+            v-model="questData.valueXpMode"
+            :options="repeatXpModeOptions"
+            dense
+            no-caps
+            unelevated
+            toggle-color="primary"
+            class="quest-mode-toggle"
+          />
+
           <!-- Field: Title -->
           <q-input
-            outlined autofocus
+            outlined autofocus autogrow
             :dense="rlgSettingsStore.settings.dense"
             :label="$t('global.label.title')"
             v-model="questData.name"
@@ -132,28 +154,109 @@
             v-model="questData.description"
           />
 
-          <!-- Field: Difficulty (colours the title) -->
+          <!-- Field: Priority (flag) -->
           <q-select
-            outlined
+            outlined stack-label
             :dense="rlgSettingsStore.settings.dense"
             emit-value map-options
+            options-dense
+            :options="priorityOptions"
+            :label="$t('RLGPage.quests.classification.priorityLabel')"
+            v-model="questData.priority"
+          >
+            <template #selected>
+              <div class="row items-center no-wrap">
+                <q-icon
+                  v-if="questData.priority"
+                  name="flag"
+                  size="18px"
+                  :class="selectedPriority.class"
+                  class="q-mr-xs"
+                />
+
+                <span :class="selectedPriority.class">
+                  {{ selectedPriority.label }}
+                </span>
+              </div>
+            </template>
+
+            <template #option="scope">
+              <q-item v-bind="scope.itemProps">
+                <q-item-section>
+                  <div class="row items-center no-wrap">
+                    <q-icon
+                      v-if="scope.opt.value"
+                      name="flag"
+                      size="18px"
+                      :class="scope.opt.class"
+                      class="q-mr-sm"
+                    />
+
+                    <q-item-label :class="scope.opt.class">
+                      {{ scope.opt.label }}
+                    </q-item-label>
+                  </div>
+                </q-item-section>
+              </q-item>
+            </template>
+
+            <template #after-options>
+              <q-separator/>
+
+              <div class="quest-icon-toggle" @click.stop>
+                <q-toggle
+                  v-model="rlgSettingsStore.settings.showQuestPriorityIcons"
+                  dense
+                  :label="$t('RLGPage.quests.classification.showQuestPriorityIcons')"
+                  @update:model-value="rlgSettingsStore.saveStore()"
+                />
+              </div>
+            </template>
+          </q-select>
+
+          <!-- Field: Difficulty (colours the title) -->
+          <q-select
+            outlined stack-label
+            :dense="rlgSettingsStore.settings.dense"
+            emit-value map-options
+            options-dense
             :options="difficultyOptions"
             :label="$t('RLGPage.quests.classification.difficultyLabel')"
             v-model="questData.difficulty"
             @update:model-value="markDifficultyConfirmed"
           >
             <template #selected>
-              <span :class="questData.difficultyConfirmed === false ? '' : selectedDifficulty.class">
-                {{ selectedDifficulty.label }}
-              </span>
+              <div class="row items-center no-wrap">
+                <q-icon
+                  v-if="difficultyIcon(selectedDifficulty.value)"
+                  :name="difficultyIcon(selectedDifficulty.value)"
+                  :class="questData.difficultyConfirmed === false ? '' : selectedDifficulty.class"
+                  size="18px"
+                  class="q-mr-xs"
+                />
+
+                <span :class="questData.difficultyConfirmed === false ? '' : selectedDifficulty.class">
+                  {{ selectedDifficulty.label }}
+                </span>
+              </div>
             </template>
 
             <template #option="scope">
               <q-item v-bind="scope.itemProps">
                 <q-item-section>
-                  <q-item-label :class="scope.opt.class">
-                    {{ scope.opt.label }}
-                  </q-item-label>
+                  <div class="row items-center no-wrap">
+                    <q-icon
+                      v-if="difficultyIcon(scope.opt.value)"
+                      :name="difficultyIcon(scope.opt.value)"
+                      :class="scope.opt.class"
+                      size="18px"
+                      class="q-mr-sm"
+                    />
+
+                    <q-item-label :class="scope.opt.class">
+                      {{ scope.opt.label }}
+                    </q-item-label>
+                  </div>
                 </q-item-section>
 
                 <q-item-section v-if="scope.opt.xp > 0" side>
@@ -172,32 +275,68 @@
 
             <template #after-options>
               <q-separator/>
+
+              <div class="quest-icon-toggle" @click.stop>
+                <q-toggle
+                  v-model="rlgSettingsStore.settings.showQuestDifficultyIcons"
+                  dense
+                  :label="$t('RLGPage.quests.classification.showQuestDifficultyIcons')"
+                  @update:model-value="rlgSettingsStore.saveStore()"
+                />
+              </div>
+
+              <div class="quest-icon-toggle" @click.stop>
+                <q-toggle
+                  v-model="rlgSettingsStore.settings.showQuestDifficultyColors"
+                  dense
+                  :label="$t('RLGPage.quests.classification.showQuestDifficultyColors')"
+                  @update:model-value="rlgSettingsStore.saveStore()"
+                />
+              </div>
+
+              <q-separator/>
+
               <div
-                class="quest-default-difficulty q-px-sm q-py-xs"
+                class="quest-difficulty-config"
                 @click.stop
                 @keydown.stop
               >
-                <q-select
-                  v-model="rlgSettingsStore.settings.defaultQuestDifficulty"
-                  :options="defaultDifficultyOptions"
-                  emit-value map-options
-                  options-dense dense borderless
-                  :label="$t('RLG.settings.quest.defaultDifficulty')"
-                  @update:model-value="onDefaultDifficultyChange"
-                >
-                  <template #option="scope">
-                    <q-item v-bind="scope.itemProps">
-                      <q-item-section>
-                        <q-item-label :class="scope.opt.class">
-                          {{ scope.opt.label }}
-                        </q-item-label>
-                      </q-item-section>
-                    </q-item>
-                  </template>
-                </q-select>
+                <div class="quest-difficulty-config__field">
+                  <q-select
+                    v-model="defaultQuestDifficulty"
+                    :options="defaultDifficultyOptions"
+                    emit-value map-options
+                    options-dense dense outlined stack-label
+                    :label="$t('RLG.settings.quest.defaultDifficultyShort')"
+                  >
+                    <template #option="scope">
+                      <q-item v-bind="scope.itemProps">
+                        <q-item-section>
+                          <q-item-label :class="scope.opt.class">
+                            {{ scope.opt.label }}
+                          </q-item-label>
+                        </q-item-section>
+                      </q-item>
+                    </template>
+                  </q-select>
 
-                <div class="quest-default-difficulty__hint">
-                  {{ $t('RLG.settings.quest.defaultDifficultyHint') }}
+                  <q-tooltip :delay="300">
+                    {{ $t('RLG.settings.quest.defaultDifficultyHint') }}
+                  </q-tooltip>
+                </div>
+
+                <div class="quest-difficulty-config__field">
+                  <q-select
+                    v-model="difficultyIconSetValue"
+                    :options="difficultyIconSetOptions"
+                    emit-value map-options
+                    options-dense dense outlined stack-label
+                    :label="$t('RLGPage.quests.classification.iconSetLabel')"
+                  />
+
+                  <q-tooltip :delay="300">
+                    {{ $t('RLGPage.quests.classification.iconSetHint') }}
+                  </q-tooltip>
                 </div>
               </div>
             </template>
@@ -248,24 +387,6 @@
               </q-item>
             </template>
           </q-select>
-
-          <!-- Field: Priority (flag) -->
-          <q-select
-            outlined
-            :dense="rlgSettingsStore.settings.dense"
-            emit-value map-options
-            :options="priorityOptions"
-            :label="$t('RLGPage.quests.classification.priorityLabel')"
-            v-model="questData.priority"
-          />
-
-          <!-- Checkbox: Enable Value Input? -->
-          <q-checkbox
-            class="col q-ml-xs q-mr-sm q-mt-md"
-            v-model="questData.valueInputActive"
-          >
-            <span class="q-ml-xs">{{ $t('RLGPage.quests.valueInputActive') }}</span>
-          </q-checkbox>
         </div>
       </q-card-section>
     </input-dialog>
@@ -296,8 +417,9 @@ import QuestRow from "@/components/RLG/modules/QuestRow.vue";
 import InputDialog from "@/components/general/InputDialog.vue";
 import {contentMaxWidth} from "@/utils/layoutUtils";
 import {copyObject} from "@/data/RLG/dataUtils";
-import {DIFFICULTIES, PRIORITIES, QUEST_TYPES, difficultyClass} from "@/data/RLG/questClassification";
+import {DIFFICULTIES, PRIORITIES, QUEST_TYPES, difficultyClass, priorityClass} from "@/data/RLG/questClassification";
 import {questRewardXp} from "@/data/RLG/questDifficultyRewards";
+import {difficultyIcon as resolveDifficultyIcon} from "@/data/RLG/questDifficultyIcons";
 import {useStoreConfig} from "@/stores/storeConfig";
 import {useSkillTreeSettingsStore} from "@/stores/skilltree/settings-store";
 
@@ -348,6 +470,26 @@ const quests = computed({
 const questData = ref(getNewQuest())
 const questDescriptionInput = ref(null)
 
+// "Einmalig" = normale Checkbox; "Wiederholbar" = bestehender Mehrfach-Check
+// (`valueInputActive`), der die Wert-Eingabe in der Zeile aktiviert.
+const questModeOptions = computed(() => [
+  {label: t('RLGPage.quests.modeOnce'), value: 'once'},
+  {label: t('RLGPage.quests.modeRepeatable'), value: 'repeatable'}
+])
+
+const questMode = computed({
+  get: () => (questData.value.valueInputActive ? 'repeatable' : 'once'),
+  set: value => {
+    questData.value.valueInputActive = value === 'repeatable'
+  }
+})
+
+// 'single' = XP einmal per Checkbox, 'perCheck' = XP pro Zählerstand.
+const repeatXpModeOptions = computed(() => [
+  {label: t('RLGPage.quests.xpModeSingle'), value: 'single'},
+  {label: t('RLGPage.quests.xpModeRepeat'), value: 'perCheck'}
+])
+
 // Schriftart der ToDo-Texte (RLG-Setting). Leer = App-Schrift (Roboto).
 // Als CSS-Variable auf der Karte, damit QuestRow sie ohne Props nutzen kann.
 const questFontStyle = computed(() => ({
@@ -390,6 +532,33 @@ const defaultDifficultyOptions = computed(() =>
   }))
 )
 
+const difficultyIconSetOptions = computed(() => [
+  {value: 'default', label: t('RLGPage.quests.classification.iconSetDefault')},
+  {value: 'fire', label: t('RLGPage.quests.classification.iconSetFire')},
+  {value: 'fireSkull', label: t('RLGPage.quests.classification.iconSetFireSkull')},
+  {value: 'defaultSkull', label: t('RLGPage.quests.classification.iconSetDefaultSkull')},
+  {value: 'off', label: t('RLGPage.quests.classification.iconSetOff')}
+])
+
+// Fallbacks sichern die Anzeige auch dann, wenn ein Store-Feld (z. B. nach
+// Hot-Reload) noch nicht gesetzt ist.
+const defaultQuestDifficulty = computed({
+  get: () => rlgSettingsStore.settings.defaultQuestDifficulty || 'trivial',
+  set: value => onDefaultDifficultyChange(value)
+})
+
+const difficultyIconSetValue = computed({
+  get: () => rlgSettingsStore.settings.questDifficultyIconSet || 'default',
+  set: value => onDifficultyIconSetChange(value)
+})
+
+function difficultyIcon(level) {
+  return resolveDifficultyIcon(
+    rlgSettingsStore.settings.questDifficultyIconSet,
+    level
+  )
+}
+
 const selectedDifficulty = computed(() =>
   difficultyOptions.value.find(
     option => option.value === (questData.value.difficulty ?? '')
@@ -405,12 +574,18 @@ const typeOptions = computed(() =>
 )
 
 const priorityOptions = computed(() => [
-  {value: 0, label: t('RLGPage.quests.classification.priorityNone')},
+  {value: 0, label: t('RLGPage.quests.classification.priorityNone'), class: ''},
   ...PRIORITIES.map(priority => ({
     value: priority,
-    label: t(`RLGPage.quests.classification.priority.${priority}`)
+    label: t(`RLGPage.quests.classification.priority.${priority}`),
+    class: priorityClass(priority)
   }))
 ])
+
+const selectedPriority = computed(() => (
+  priorityOptions.value.find(option => option.value === questData.value.priority)
+  ?? priorityOptions.value[0]
+))
 
 // endregion
 
@@ -493,6 +668,11 @@ function saveQuest() {
   const position = addPosition.value
   const parentId = addParentId.value
 
+  // „X × XP“ hat keine Checkbox; ein alter Haken darf nicht weiterleben.
+  if (quest.valueXpMode === 'perCheck') {
+    quest.checked = false
+  }
+
   if (replaceQuest(quests.value, quest)) {
     rlgPagesStore.saveStore()
   } else if (parentId) {
@@ -566,6 +746,11 @@ function onDefaultDifficultyChange(value) {
   rlgSettingsStore.saveStore()
 }
 
+function onDifficultyIconSetChange(value) {
+  rlgSettingsStore.settings.questDifficultyIconSet = value
+  rlgSettingsStore.saveStore()
+}
+
 /**
  * Find a quest in the tree (top level or any sub-level)
  * @param list quests to search
@@ -635,6 +820,29 @@ function removeQuestFromTree(list, id) {
   margin: 2px 4px 2px 0;
 }
 
+.quest-mode-toggle {
+  display: flex;
+  width: auto;
+  max-width: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+// QBtnToggle setzt selbst `row inline` (inline-flex); als Block-Flex füllt
+// der Toggle die Zeile und bleibt exakt auf Eingabefeld-Breite.
+.quest-mode-toggle.row.inline {
+  display: flex;
+}
+
+.quest-mode-toggle .q-btn {
+  flex: 1;
+  min-height: 34px;
+  padding: 0 8px;
+
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .quest-types-select--filled .q-field__native {
   padding-top: 8px;
   padding-bottom: 4px;
@@ -662,11 +870,31 @@ function removeQuestFromTree(list, id) {
   border: 1px solid color-mix(in srgb, var(--q-primary) 28%, transparent);
 }
 
-.quest-default-difficulty__hint {
-  margin-top: 2px;
-  padding-left: 2px;
-  font-size: 11px;
-  opacity: 0.65;
+.quest-difficulty-config {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+
+  padding: 6px 8px 8px;
+}
+
+.quest-difficulty-config__field {
+  flex: 1 1 50%;
+  min-width: 0;
+
+  padding: 2px;
+}
+
+.quest-icon-toggle {
+  padding: 4px 12px;
+}
+
+.quest-icon-toggle .q-toggle {
+  min-height: 24px;
+}
+
+.quest-icon-toggle .q-toggle__label {
+  font-size: 0.75rem;
 }
 
 .quest-select-badge__remove {

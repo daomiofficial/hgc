@@ -3,6 +3,13 @@
 Repo-weite Anweisungen für alle Agenten und Chats. Bewusst dünn gehalten: die
 Architektur- und Wissensbasis steht in `AI-README.md`.
 
+## Erklären (verbindlich)
+
+- **Einfache Sprache first:** Jeder Systemblock beginnt mit 1–2 Alltagssätzen: Was passiert für den Nutzer? Erst danach kommen Component-/Service-Namen.
+- **Immer vom Frontend-Element nach unten:** sichtbarer Auslöser (Button, Dialog, Watcher) → Store → Service → Storage/Sync → Backend/DB. Nie mit DB oder Service beginnen.
+- **Blockformat:** Überschrift + **5–10 Schritte** als `UI: SkillTree.vue → Store: saveSkillTree → Service: storageService.save → Storage: localStorage → Sync/DB: …`. Darunter **max. 50 Wörter** Erklärung. Keine Code-Dumps, keine Tabellen auf Vorrat.
+- **Layer-Labels:** `UI`, `Store`, `Service`, `Storage`, `Sync`, `Backend/DB`.
+
 ## Vor der Arbeit
 
 1. **`AI-README.md` lesen** — Architektur-Basis und gemeinsame „Mindmap" (~15k Tokens). Einmal pro Chat, nicht vor jedem Prompt. Bei sehr langen Sessions, nach Kontext-Verdichtung oder wenn Details fehlen: betroffene Abschnitte erneut lesen.
@@ -17,7 +24,7 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
   Architektur-Delta, neue Entscheidungen, offene Punkte/Risiken, Stand/Datum.
 - **Format:** `AI-README.md` Ziel **650 Zeilen**, harte Grenze **700**. `SECURITY.md` Ziel **450 Zeilen**, harte Grenze **500**. Pro Bullet max. **500 Zeichen**; ein Bullet = ein Thema (mehrere Subthemen im selben Bullet sind okay). Keine Code-Dumps, nichts auslagern.
 - **§13 regelmäßig ausdünnen:** erledigte Punkte entfernen, nur offene Risiken/Entscheidungen behalten.
-- **`SYSTEM-MAP.md` — zwei Hälften:** oben die **User-Sektion** (pflegt ausschließlich der Nutzer: nie ändern, nicht umformatieren, nicht „aufräumen“ — nur als Referenz für Ton, Wörter und Logik lesen und die Agent-Karte daran ausrichten); unter der Trennlinie die Agent-System-Map, die bei Logikänderungen mitgepflegt wird.
+- **`SYSTEM-MAP.md` — zwei Hälften:** oben die **User-Sektion** (**read-only für Agenten:** niemals schreiben, ändern, umformatieren oder „aufräumen“; nur als Referenz für Ton, Wörter und Logik lesen und die Agent-Karte daran ausrichten; Vorschläge ausschließlich in der Antwort und nur, wenn der Nutzer danach fragt); unter der Trennlinie die Agent-System-Map, die bei Logikänderungen mitgepflegt wird.
 - Grenze: **`TODO.md`** = ausführlicher Arbeitsstand (alle offenen Todos; Erledigtes nach `TODO-ARCHIVE.md` verschieben, nicht löschen); Struktur, Wissen, Entscheidungen, Risiken → `AI-README.md`.
 - Bei Teilabbruch oder offenen Resten: diese als offene Punkte in der README festhalten.
 - **`CHANGELOG.md`** bei nutzer- oder API-sichtbaren Änderungen unter `Unreleased` fortschreiben (eine Zeile pro Änderung, Kategorie Hinzugefügt/Geändert/Behoben/Entfernt). Reine Refactorings und Kommentare gehören nicht hinein.

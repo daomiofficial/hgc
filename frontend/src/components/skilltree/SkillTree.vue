@@ -4607,6 +4607,12 @@ const collapsedNodeIds = ref([])
 // nicht darin und bleiben sichtbar (kein Nachrutschen in den Zweig).
 const collapsedSnapshots = ref({})
 
+// „Willentlich zugeklappt“: Nodes, die der Nutzer mit dem zweiten
+// Chevron selbst in ihren Parent eingeklappt hat. Getrennt von
+// `collapsedNodeIds` (dort klappt der Node seine Kinder zu). Pro Tree
+// gespeichert, damit die Absicht Reloads überlebt.
+const selfCollapsedNodeIds = ref([])
+
 // Branch-Isolation: Alles außer diesem Node + Nachfahren wird ausgeblendet.
 // Bewusst session-lokal; das Einklappen bleibt wie bisher pro Tree gespeichert.
 const isolatedNodeId = ref(null)
@@ -5501,6 +5507,9 @@ function SkillNodeWithDesign(props) {
     collapsed: Boolean(props.data?.collapsed),
     descendantCount: props.data?.descendantCount ?? 0,
     canIsolate: !embedded,
+    canSelfFold: !embedded && primaryParentMap.value.has(props.data.id),
+    branchCollapsed: Boolean(props.data?.branchCollapsed),
+    foldedDescendants: props.data?.foldedDescendants ?? [],
     isolated: isolatedNodeId.value === props.data.id,
     imageEditing: imageEditNodeId.value === props.data.id,
     masteryShine: skillTreeSettingsStore.masteryShine,
@@ -5526,6 +5535,26 @@ function SkillNodeWithDesign(props) {
     onToggleIsolate: nodeId => {
       if (!embedded) {
         toggleNodeIsolation(nodeId)
+      }
+    },
+    onToggleSelfCollapse: nodeId => {
+      if (!embedded) {
+        toggleNodeSelfCollapse(nodeId)
+      }
+    },
+    onExpandAll: nodeId => {
+      if (!embedded) {
+        expandAllBelow(nodeId)
+      }
+    },
+    onExpandKeepFolded: nodeId => {
+      if (!embedded) {
+        expandKeepFoldedBelow(nodeId)
+      }
+    },
+    onExpandFolded: payload => {
+      if (!embedded) {
+        expandFoldedNode(payload)
       }
     },
     onEditImage: nodeId => {
@@ -5573,10 +5602,27 @@ function SkillHeaderNodeWithActions(props) {
     ...props,
     collapsed: Boolean(props.data?.collapsed),
     descendantCount: props.data?.descendantCount ?? 0,
+    branchCollapsed: Boolean(props.data?.branchCollapsed),
+    foldedDescendants: props.data?.foldedDescendants ?? [],
     detailSelected: Boolean(props.data?.detailSelected),
     onToggleCollapse: nodeId => {
       if (!embedded) {
         toggleNodeCollapse(nodeId)
+      }
+    },
+    onExpandAll: nodeId => {
+      if (!embedded) {
+        expandAllBelow(nodeId)
+      }
+    },
+    onExpandKeepFolded: nodeId => {
+      if (!embedded) {
+        expandKeepFoldedBelow(nodeId)
+      }
+    },
+    onExpandFolded: payload => {
+      if (!embedded) {
+        expandFoldedNode(payload)
       }
     },
     onDuplicateNode: nodeId => {
@@ -6572,6 +6618,92 @@ const collapseDescendantsByNode = computed(() => {
   return result
 })
 
+/**
+ * Primärer Eltern-Node je Node – dieselbe Gewichtung wie das Baum-Layout
+ * (Prerequisite > Empfohlen > Möglichkeit > Verwandt, Gleichstand = erste
+ * Kante). Grundlage für „diesen Skill am Parent einklappen“: der Parent
+ * zeigt den eingeklappten Node an und klappt ihn wieder auf.
+ */
+const primaryParentMap = computed(() => {
+  const parentOf = new Map()
+  const priorityOf = new Map()
+
+  for (const edge of edges.value) {
+    if (
+      isSubtreeEndpoint(edge.source) ||
+      isSubtreeEndpoint(edge.target)
+    ) {
+      continue
+    }
+
+    const priority = layoutEdgePriority(edge)
+
+    if (!priority) {
+      continue
+    }
+
+    if (priority > (priorityOf.get(edge.target) ?? 0)) {
+      priorityOf.set(edge.target, priority)
+      parentOf.set(edge.target, edge.source)
+    }
+  }
+
+  return parentOf
+})
+
+const selfCollapsedNodeIdSet = computed(
+  () => new Set(selfCollapsedNodeIds.value)
+)
+
+// Sichtbar verborgener Block je willentlich zugeklapptem Node: der Node
+// selbst plus sein aktueller Zweig. Roots ohne Parent werden ignoriert –
+// dort gäbe es keinen Parent-Chevron zum Wiederaufklappen.
+const selfCollapsedHiddenByNode = computed(() => {
+  const result = new Map()
+
+  for (const id of selfCollapsedNodeIdSet.value) {
+    if (
+      !primaryParentMap.value.has(id) ||
+      !nodes.value.some(node => node.id === id)
+    ) {
+      continue
+    }
+
+    const descendants = collapseDescendantsByNode.value.get(id) ?? new Set()
+
+    result.set(id, new Set([id, ...descendants]))
+  }
+
+  return result
+})
+
+// Auf den Parent aggregiert, damit dessen Chevron die Zahl der
+// eingeklappten (willentlich zugeklappten) Nodes zeigt.
+const selfCollapsedHiddenByParent = computed(() => {
+  const result = new Map()
+
+  for (const id of selfCollapsedNodeIdSet.value) {
+    const parentId = primaryParentMap.value.get(id)
+    const hidden = selfCollapsedHiddenByNode.value.get(id)
+
+    if (!parentId || !hidden) {
+      continue
+    }
+
+    if (!result.has(parentId)) {
+      result.set(parentId, new Set())
+    }
+
+    const target = result.get(parentId)
+
+    for (const hiddenId of hidden) {
+      target.add(hiddenId)
+    }
+  }
+
+  return result
+})
+
 const collapsedNodeIdSet = computed(
   () => new Set(collapsedNodeIds.value)
 )
@@ -6639,6 +6771,14 @@ const hiddenNodeIds = computed(() => {
     }
   }
 
+  // Willentlich zugeklappte Nodes: Node + Zweig ausblenden. Der Parent
+  // zeigt sie über seinen Chevron als eingeklappt an.
+  for (const ids of selfCollapsedHiddenByNode.value.values()) {
+    for (const id of ids) {
+      hidden.add(id)
+    }
+  }
+
   const isolated = isolatedNodeIdSet.value
 
   if (isolated) {
@@ -6664,10 +6804,32 @@ const hiddenNodeIds = computed(() => {
 function toggleNodeCollapse(nodeId) {
   const next = new Set(collapsedNodeIds.value)
   const nextSnapshots = {...collapsedSnapshots.value}
+  const foldedDirectIds = selfCollapsedNodeIds.value.filter(
+    id => primaryParentMap.value.get(id) === nodeId
+  )
+  const clearFolded = () => {
+    if (foldedDirectIds.length === 0) {
+      return
+    }
+
+    const foldedSet = new Set(foldedDirectIds)
+
+    selfCollapsedNodeIds.value = selfCollapsedNodeIds.value.filter(
+      id => !foldedSet.has(id)
+    )
+  }
 
   if (next.has(nodeId)) {
     next.delete(nodeId)
     delete nextSnapshots[nodeId]
+    // Aufklappen zeigt auch die willentlich zugeklappten Kinder wieder.
+    clearFolded()
+  } else if (
+    (selfCollapsedHiddenByParent.value.get(nodeId)?.size ?? 0) > 0
+  ) {
+    // Nur willentlich zugeklappte Kinder: Der Chevron klappt sie auf,
+    // statt den ganzen Zweig zuzumachen.
+    clearFolded()
   } else {
     next.add(nodeId)
 
@@ -6691,6 +6853,94 @@ function toggleNodeCollapse(nodeId) {
   }
 
   hoveredEdge.value = null
+}
+
+/**
+ * „Willentlich zugeklappt“: Genau diesen Skill in seinen übergeordneten
+ * Node einklappen. Setzt ausschließlich diesen Tag – die normale
+ * Zweig-Einklappung (`collapsedNodeIds`) bleibt unberührt.
+ */
+function toggleNodeSelfCollapse(nodeId) {
+  if (!primaryParentMap.value.has(nodeId)) {
+    return
+  }
+
+  if (!selfCollapsedNodeIdSet.value.has(nodeId)) {
+    selfCollapsedNodeIds.value = [...selfCollapsedNodeIds.value, nodeId]
+  }
+
+  if (selectedNode.value?.id === nodeId) {
+    selectedNode.value = null
+    detailEditMode.value = false
+  }
+
+  hoveredEdge.value = null
+}
+
+/**
+ * Entfernt das Zweig-Einklappen eines Parents (ohne willentliche Tags
+ * anzufassen). Wird von allen drei Ausklapp-Optionen genutzt.
+ */
+function expandNodeBranch(nodeId) {
+  if (!collapsedNodeIdSet.value.has(nodeId)) {
+    return
+  }
+
+  const next = new Set(collapsedNodeIds.value)
+  const nextSnapshots = {...collapsedSnapshots.value}
+
+  next.delete(nodeId)
+  delete nextSnapshots[nodeId]
+
+  collapsedNodeIds.value = [...next]
+  collapsedSnapshots.value = nextSnapshots
+}
+
+/** „Alles ausklappen“: Zweig öffnen und alle willentlichen Tags darunter lösen. */
+function expandAllBelow(nodeId) {
+  expandNodeBranch(nodeId)
+
+  const descendants = collapseDescendantsByNode.value.get(nodeId)
+
+  if (!descendants?.size) {
+    return
+  }
+
+  const next = selfCollapsedNodeIds.value.filter(
+    id => !descendants.has(id)
+  )
+
+  if (next.length !== selfCollapsedNodeIds.value.length) {
+    selfCollapsedNodeIds.value = next
+  }
+}
+
+/** „Nur die nicht willentlichen ausklappen“: Tags bleiben bestehen. */
+function expandKeepFoldedBelow(nodeId) {
+  expandNodeBranch(nodeId)
+}
+
+/**
+ * Einen einzelnen willentlich zugeklappten Node zeigen: Parent-Zweig
+ * öffnen, den eigenen Tag und die Tags gefalteter Vorfahren bis zum
+ * Parent lösen (sonst bliebe er unter einem anderen Fold verborgen).
+ */
+function expandFoldedNode({parentId, nodeId}) {
+  expandNodeBranch(parentId)
+
+  const next = new Set(selfCollapsedNodeIds.value)
+  next.delete(nodeId)
+
+  let cursor = primaryParentMap.value.get(nodeId)
+  let guard = 0
+
+  while (cursor && cursor !== parentId && guard < 64) {
+    next.delete(cursor)
+    cursor = primaryParentMap.value.get(cursor)
+    guard++
+  }
+
+  selfCollapsedNodeIds.value = [...next]
 }
 
 /**
@@ -6736,10 +6986,56 @@ function toggleNodeIsolation(nodeId) {
 const flowNodes = computed(() => {
   const heatMap = skillHighlightHeat.value
   const heatStyle = skillTreeSettingsStore.skillHighlightStyle
+  const nodeById = new Map(nodes.value.map(node => [node.id, node]))
+  const nodeOrder = new Map(
+    nodes.value.map((node, index) => [node.id, index])
+  )
 
   const skillNodes = nodes.value.map(node => {
     const size = nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
     const collapsed = collapsedNodeIdSet.value.has(node.id)
+    const foldedHidden = selfCollapsedHiddenByParent.value.get(node.id)
+    const folded = !collapsed && (foldedHidden?.size ?? 0) > 0
+    const collapsedForUi = collapsed || folded
+    const hiddenForNode = new Set()
+    const descendants = collapseDescendantsByNode.value.get(node.id)
+
+    if (collapsed) {
+      for (const id of collapsedHiddenDescendantsByNode.value.get(node.id) ?? []) {
+        hiddenForNode.add(id)
+      }
+    }
+
+    if (folded) {
+      for (const id of foldedHidden) {
+        hiddenForNode.add(id)
+      }
+    }
+
+    // Alle willentlich zugeklappten Nodes unterhalb dieses Nodes, in
+    // Baum-/Speicherreihenfolge. Nur sie erscheinen im Ausklapp-Menü.
+    const foldedDescendants = []
+
+    if (descendants?.size) {
+      for (const id of descendants) {
+        if (!selfCollapsedNodeIdSet.value.has(id)) {
+          continue
+        }
+
+        const target = nodeById.get(id)
+
+        if (target) {
+          foldedDescendants.push({
+            id,
+            title: target.data?.title || 'Unbenannter Skill',
+            order: nodeOrder.get(id) ?? 0
+          })
+        }
+      }
+
+      foldedDescendants.sort((a, b) => a.order - b.order)
+    }
+
     const heat = heatMap.get(node.id)
     const hasHeat = heat != null &&
       node.type !== 'header' &&
@@ -6767,13 +7063,18 @@ const flowNodes = computed(() => {
       },
       data: {
         ...node.data,
-        collapsed,
+        collapsed: collapsedForUi,
         // Anzahl der Nodes unterhalb (Badge): bei eingeklappten Nodes der
-        // eingefrorene Stand, sonst die aktuellen Nachfahren (nötig, damit
+        // eingefrorene Stand, bei willentlich zugeklappten Kindern deren
+        // verborgener Block, sonst die aktuellen Nachfahren (nötig, damit
         // der Einklapp-Chevron erscheint).
-        descendantCount: collapsed
-          ? (collapsedHiddenDescendantsByNode.value.get(node.id)?.size ?? 0)
-          : (collapseDescendantsByNode.value.get(node.id)?.size ?? 0),
+        descendantCount: collapsedForUi
+          ? hiddenForNode.size
+          : (descendants?.size ?? 0),
+        // Ausklapp-Menü: Roh-Zustand (nicht `collapsedForUi`) steuert, ob
+        // „nur die nicht willentlichen“ eine echte Option ist.
+        branchCollapsed: collapsed,
+        foldedDescendants: foldedDescendants.map(({id, title}) => ({id, title})),
         // Für die Hover-Hervorhebung im Node selbst.
         detailSelected: selectedNode.value?.id === node.id
       }
@@ -7751,7 +8052,7 @@ onMounted(async () => {
 
 // Persist skill tree state automatically.
 watch(
-  [nodes, edges, edgeOverrides, collapsedNodeIds, collapsedSnapshots],
+  [nodes, edges, edgeOverrides, collapsedNodeIds, collapsedSnapshots, selfCollapsedNodeIds],
   () => {
     saveSkillTree()
   },
@@ -7892,6 +8193,65 @@ function loadSkillTree(skillTreeId) {
  * loadSkillTree() und der Übernahme eines per Sync aktualisierten
  * Stands.
  */
+/**
+ * Beim ersten Öffnen eines neuen/importierten Trees (noch kein
+ * `collapsedNodes`): Einstieg offen lassen. Der erste Root-Header und der
+ * erste Skill darunter werden nicht eingeklappt – sonst sieht man nur den
+ * Header. Alles darunter startet wie gewohnt zugeklappt.
+ */
+function initialOpenEntryNodeIds() {
+  const incoming = new Set()
+
+  for (const edge of edges.value) {
+    if (
+      isSubtreeEndpoint(edge.source) ||
+      isSubtreeEndpoint(edge.target)
+    ) {
+      continue
+    }
+
+    incoming.add(edge.target)
+  }
+
+  const nodeById = new Map(nodes.value.map(node => [node.id, node]))
+  const entry = nodes.value.find(
+    node => node.type === 'header' && !incoming.has(node.id)
+  ) ?? nodes.value.find(
+    node => node.type === 'skill' && !incoming.has(node.id)
+  )
+
+  if (!entry) {
+    return new Set()
+  }
+
+  const open = new Set([entry.id])
+  let cursor = entry.id
+
+  // Dem ersten Zweig folgen, bis der erste Skill erreicht ist. Zwischen-
+  // Header (z. B. Gruppen) werden dabei ebenfalls offen gelassen.
+  for (let guard = 0; guard < 32; guard++) {
+    const children = collapseChildMap.value.get(cursor)
+
+    if (!children?.size) {
+      break
+    }
+
+    const childIds = [...children]
+    const next = childIds.find(id => nodeById.get(id)?.type === 'skill') ??
+      childIds[0]
+
+    open.add(next)
+
+    if (nodeById.get(next)?.type === 'skill') {
+      break
+    }
+
+    cursor = next
+  }
+
+  return open
+}
+
 function applyStoredTreeState(skillTreeId, savedState) {
   const skillTree = allSkillTrees.value[skillTreeId]
 
@@ -7919,15 +8279,22 @@ function applyStoredTreeState(skillTreeId, savedState) {
 
   // Eingeklappte Zweige gehören zum gespeicherten UI-Zustand des Trees.
   // Unbekannte IDs (Node gelöscht) werden verworfen. Fehlt das Feld ganz,
-  // ist der Tree neu/importiert und startet beim ersten Öffnen eingeklappt;
-  // ein leeres Array bedeutet dagegen „vom Nutzer alles aufgeklappt“.
+  // ist der Tree neu/importiert und startet bis auf den Einstieg
+  // (erster Header + erster Skill) eingeklappt; ein leeres Array bedeutet
+  // dagegen „vom Nutzer alles aufgeklappt“.
   const knownNodeIds = new Set(nodes.value.map(node => node.id))
   const savedCollapsed = savedState?.collapsedNodes
+  const initialOpen = Array.isArray(savedCollapsed)
+    ? null
+    : initialOpenEntryNodeIds()
 
   collapsedNodeIds.value = Array.isArray(savedCollapsed)
     ? savedCollapsed.filter(id => knownNodeIds.has(id))
     : [...collapseDescendantsByNode.value.keys()]
-      .filter(id => knownNodeIds.has(id))
+      .filter(id =>
+        knownNodeIds.has(id) &&
+        !initialOpen.has(id)
+      )
 
   // Snapshots vom Einklapp-Zeitpunkt: gespeicherte übernehmen (nur bekannte
   // IDs), für fehlende den aktuellen Zweig einfrieren. So bleibt Altbestand
@@ -7961,6 +8328,19 @@ function applyStoredTreeState(skillTreeId, savedState) {
   }
 
   collapsedSnapshots.value = nextSnapshots
+
+  // „Willentlich zugeklappt“: nur Nodes mit Parent wiederherstellen –
+  // ein Root ohne Parent hätte keinen Chevron zum Wiederaufklappen.
+  const savedSelfCollapsed = savedState?.selfCollapsedNodes
+  const parentMap = primaryParentMap.value
+
+  selfCollapsedNodeIds.value = Array.isArray(savedSelfCollapsed)
+    ? [...new Set(
+      savedSelfCollapsed.filter(
+        id => knownNodeIds.has(id) && parentMap.has(id)
+      )
+    )]
+    : []
 
   // Branch-Isolation ist session-lokal und startet bei jedem Tree-Wechsel neu.
   isolatedNodeId.value = null
@@ -8111,7 +8491,8 @@ function saveSkillTree() {
     skillTree.version || 1,
     edgeOverrides.value,
     collapsedNodeIds.value,
-    collapsedSnapshots.value
+    collapsedSnapshots.value,
+    selfCollapsedNodeIds.value
   )
 }
 
@@ -8327,28 +8708,21 @@ function ensureTreeState(treeId) {
   return true
 }
 
-function getNextSubtreeFrameOrigin() {
-  const state = skillTreeStore.getSkillTree(activeSkillTreeId.value)
-  const territory = state?.territory
-  const baseX = territory ? territory.x + territory.width + 240 : 1200
-  let baseY = territory ? territory.y : 0
-
-  // Untereinander platzieren: eingebettete Sub-Trees können sehr groß
-  // werden, ein festes Raster würde sie überlappen lassen.
-  for (const entry of activeSubtreeEntries.value) {
-    // Immer nur der Header zählt: Der geöffnete Sub-Canvas ist ein
-    // temporäres Overlay und soll keine Layout-Höhe reservieren.
-    const height = entry.mode === 'embedded' ? 64 : 120
-
-    baseY = Math.max(
-      baseY,
-      entry.frameOrigin.y + height + 160
-    )
-  }
+/**
+ * Einfüge-Position für Referenzkarten und Sub-Tree-Header: exakt der
+ * Mittelpunkt des sichtbaren Canvas-Bereichs – dieselbe Regel wie bei
+ * Skill-, Text- und Content-Nodes. `frameOrigin` ist die linke obere Ecke,
+ * deshalb wird hier die halbe Karten-Größe abgezogen.
+ */
+function getSubtreeInsertOrigin(mode = 'reference') {
+  const center = getViewportCenterPosition()
+  const size = mode === 'embedded'
+    ? {width: 300, height: 64}
+    : {width: 300, height: 90}
 
   return {
-    x: baseX,
-    y: baseY
+    x: center.x - size.width / 2,
+    y: center.y - size.height / 2
   }
 }
 
@@ -8494,7 +8868,7 @@ async function confirmAddSubtree() {
   const result = skillTreeStore.addSubtree(
     mainTreeId,
     subTreeId,
-    getNextSubtreeFrameOrigin(),
+    getSubtreeInsertOrigin(subtreeInsertMode.value),
     subtreeInsertMode.value
   )
 
@@ -8669,9 +9043,11 @@ function setSubtreeModeForActive(treeId, mode) {
   if (mode === 'embedded') {
     const key = `${mainId}:${treeId}`
 
+    // Regel: Sub-Trees starten IMMER eingeklappt – auch beim Umschalten
+    // einer bestehenden Referenzkarte auf „eingebettet“.
     skillTreeSettingsStore.subtreeViewState = {
       ...(skillTreeSettingsStore.subtreeViewState ?? {}),
-      [key]: {expanded: true}
+      [key]: {expanded: false}
     }
   }
 

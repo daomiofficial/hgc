@@ -16,7 +16,9 @@
   >
     <!-- YOUTUBE -->
     <div
-      id="youtube-player"
+      :id="youtubeHostId"
+      ref="youtubeHost"
+      class="video-youtube-host"
       :class="{ 'video-hidden': localVideoUrl || hasError }"
     />
 
@@ -340,6 +342,12 @@ import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {extractYouTubeId} from '@/utils/youtube'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {
+  isActiveVideoPlayer,
+  registerVideoPlayer,
+  setActiveVideoPlayer,
+  setVideoPlayerPlaying
+} from '@/composables/useVideoPlaybackManager'
 // endregion
 
 // region PROPS / EMITS
@@ -398,6 +406,14 @@ const emit = defineEmits([
 const videoContainer = ref(null)
 const localVideo = ref(null)
 const localVideoUrl = ref(null)
+
+// Eindeutige Instanz: mehrere Player (z. B. inline in Inhalts-Nodes)
+// dürfen nicht denselben YouTube-Host bzw. dieselbe Tastatur-Zuordnung
+// verwenden.
+const playerInstanceId = `video-player-${crypto.randomUUID()}`
+const youtubeHostId = `youtube-host-${crypto.randomUUID()}`
+const youtubeHost = ref(null)
+let unregisterVideoPlayer = null
 
 const isLoading = ref(false)
 const hasError = ref(false)
@@ -512,6 +528,9 @@ onMounted(async () => {
   window.addEventListener('keydown', handleKeyboardShortcuts)
   window.addEventListener('online', handleOnline)
 
+  unregisterVideoPlayer = registerVideoPlayer(playerInstanceId, {pause})
+  setActiveVideoPlayer(playerInstanceId)
+
   if (props.video) {
     await playVideo(props.video)
   }
@@ -522,6 +541,9 @@ onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
   window.removeEventListener('keydown', handleKeyboardShortcuts)
   window.removeEventListener('online', handleOnline)
+
+  unregisterVideoPlayer?.()
+  unregisterVideoPlayer = null
 
   document.documentElement.classList.remove('video-fullscreen')
   document.body.classList.remove('video-fullscreen')
@@ -694,6 +716,7 @@ async function loadLocalVideo(video) {
 // Handles local video playback.
 function handleLocalVideoPlay() {
   isPlaying.value = true
+  setVideoPlayerPlaying(playerInstanceId, true)
 
   // Playback counts as interaction: show the overlay and start the
   // inactivity timer.
@@ -703,6 +726,7 @@ function handleLocalVideoPlay() {
 // Handles local video pause.
 function handleLocalVideoPause() {
   isPlaying.value = false
+  setVideoPlayerPlaying(playerInstanceId, false)
   showPlayerControls()
 }
 
@@ -981,6 +1005,12 @@ defineExpose({
 
 
 function handleKeyboardShortcuts(event) {
+  // Nur der zuletzt aktive Player reagiert – sonst würden mehrere inline
+  // Player mit derselben Leertaste gleichzeitig schalten.
+  if (!isActiveVideoPlayer(playerInstanceId)) {
+    return
+  }
+
   // Nicht auslösen, wenn gerade in ein Eingabefeld getippt wird
   const target = event.target
 
@@ -1258,7 +1288,12 @@ function initializeYouTubePlayer() {
   youtubePlayerReady = loadYouTubeAPI().then(() => {
     return new Promise((resolve, reject) => {
       try {
-        youtubePlayer = new window.YT.Player('youtube-player', {
+        if (!youtubeHost.value) {
+          reject(new Error('YouTube host element missing'))
+          return
+        }
+
+        youtubePlayer = new window.YT.Player(youtubeHost.value, {
           playerVars: {
             controls: 1,
             fs: 0,
@@ -1295,6 +1330,7 @@ function initializeYouTubePlayer() {
                 hasError.value = false
                 isPlaying.value = true
                 playRequested = false
+                setVideoPlayerPlaying(playerInstanceId, true)
 
                 startYoutubeProgressPolling()
 
@@ -1309,6 +1345,7 @@ function initializeYouTubePlayer() {
 
               if (event.data === window.YT.PlayerState.PAUSED) {
                 isPlaying.value = false
+                setVideoPlayerPlaying(playerInstanceId, false)
 
                 stopYoutubeProgressPolling()
                 showPlayerControls()
@@ -1324,6 +1361,7 @@ function initializeYouTubePlayer() {
 
                 isPlaying.value = false
                 playRequested = false
+                setVideoPlayerPlaying(playerInstanceId, false)
 
                 stopYoutubeProgressPolling()
                 showPlayerControls()
@@ -1501,6 +1539,7 @@ function centerPlayerInViewport() {
  */
 // Shows the overlay and restarts the hide timer.
 function handleUserInteraction() {
+  setActiveVideoPlayer(playerInstanceId)
   showPlayerControls()
 }
 
@@ -1590,7 +1629,7 @@ function holdControls(value) {
   container-type: inline-size;
 }
 
-.video-container #youtube-player,
+.video-container .video-youtube-host,
 .video-player {
   position: absolute;
   inset: 0;
@@ -1782,7 +1821,7 @@ function holdControls(value) {
   justify-content: center;
 }
 
-.video-container--fullscreen #youtube-player {
+.video-container--fullscreen .video-youtube-host {
   width: 100%;
   height: 100%;
 }

@@ -81,23 +81,38 @@
       </template>
 
       <template v-else-if="data.contentType === 'video'">
-        <template v-if="video?.youtubeId">
+        <!-- Inline-Player: ersetzt das Thumbnail, sobald gestartet. -->
+        <div
+          v-if="inlineVideoActive && video"
+          class="skill-content-node__video nodrag nowheel"
+          @pointerdown.stop
+          @click.stop
+        >
+          <VideoPlayer
+            ref="inlinePlayerRef"
+            :video="video"
+            @ended="inlineVideoActive = false"
+          />
+        </div>
+
+        <template v-else-if="video">
           <VideoThumbnail
+            v-if="video.youtubeId"
             :video="video"
             :video-title="video.name || ''"
-            @play="emit('open-video', video)"
+            @play="activateInlineVideo"
           />
-        </template>
 
-        <button
-          v-else-if="video"
-          type="button"
-          class="skill-content-node__local-video"
-          @click.stop="emit('open-video', video)"
-        >
-          <q-icon name="mdi-play-circle-outline" size="42px" />
-          <span>{{ video.name || 'Video abspielen' }}</span>
-        </button>
+          <button
+            v-else
+            type="button"
+            class="skill-content-node__local-video"
+            @click.stop="activateInlineVideo"
+          >
+            <q-icon name="mdi-play-circle-outline" size="42px" />
+            <span>{{ video.name || 'Video abspielen' }}</span>
+          </button>
+        </template>
 
         <div v-else class="skill-content-node__placeholder">
           <q-icon name="mdi-video-outline" size="28px" />
@@ -134,9 +149,9 @@
       </template>
     </div>
 
-    <!-- MENÜ (Edit) -->
+    <!-- MENÜ (Edit; bei Video auch Ansicht für den Dialog) -->
     <div
-      v-if="editMode && !data.embeddedTreeId"
+      v-if="!data.embeddedTreeId && (editMode || canOpenVideoInDialog)"
       class="skill-content-node__menu"
       @pointerdown.stop
     >
@@ -152,37 +167,53 @@
         <q-menu anchor="bottom right" self="top right">
           <q-list dense style="min-width: 180px">
             <q-item
+              v-if="canOpenVideoInDialog"
               clickable
               v-close-popup
-              @click="emit('edit-content', data.id)"
+              @click="openVideoInDialog"
             >
               <q-item-section avatar>
-                <q-icon name="mdi-pencil-outline" size="18px" />
+                <q-icon name="mdi-open-in-new" size="18px" />
               </q-item-section>
-              <q-item-section>Inhalt bearbeiten</q-item-section>
+              <q-item-section>Im Dialog öffnen</q-item-section>
             </q-item>
 
-            <q-item
-              clickable
-              v-close-popup
-              @click="emit('duplicate-node', data.id)"
-            >
-              <q-item-section avatar>
-                <q-icon name="mdi-content-duplicate" size="18px" />
-              </q-item-section>
-              <q-item-section>Duplizieren</q-item-section>
-            </q-item>
+            <q-separator v-if="canOpenVideoInDialog && editMode" />
 
-            <q-item
-              clickable
-              v-close-popup
-              @click="emit('delete-node', data.id)"
-            >
-              <q-item-section avatar>
-                <q-icon name="mdi-delete-outline" size="18px" />
-              </q-item-section>
-              <q-item-section>Löschen</q-item-section>
-            </q-item>
+            <template v-if="editMode">
+              <q-item
+                clickable
+                v-close-popup
+                @click="emit('edit-content', data.id)"
+              >
+                <q-item-section avatar>
+                  <q-icon name="mdi-pencil-outline" size="18px" />
+                </q-item-section>
+                <q-item-section>Inhalt bearbeiten</q-item-section>
+              </q-item>
+
+              <q-item
+                clickable
+                v-close-popup
+                @click="emit('duplicate-node', data.id)"
+              >
+                <q-item-section avatar>
+                  <q-icon name="mdi-content-duplicate" size="18px" />
+                </q-item-section>
+                <q-item-section>Duplizieren</q-item-section>
+              </q-item>
+
+              <q-item
+                clickable
+                v-close-popup
+                @click="emit('delete-node', data.id)"
+              >
+                <q-item-section avatar>
+                  <q-icon name="mdi-delete-outline" size="18px" />
+                </q-item-section>
+                <q-item-section>Löschen</q-item-section>
+              </q-item>
+            </template>
           </q-list>
         </q-menu>
       </q-btn>
@@ -214,9 +245,10 @@
 </template>
 
 <script setup>
-import {computed, onBeforeUnmount, ref} from 'vue'
+import {computed, nextTick, onBeforeUnmount, ref, watch} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import VideoThumbnail from '@/components/VideoThumbnail.vue'
+import VideoPlayer from '@/components/VideoPlayer.vue'
 import {useMusicTrackCover} from '@/composables/useMusicTrackCover'
 
 const props = defineProps({
@@ -269,6 +301,43 @@ const typeEntries = [
 const {coverUrl} = useMusicTrackCover(computed(() => props.track))
 
 const liveSize = ref(null)
+
+// Inline-Player: ersetzt das Thumbnail nach dem Play-Klick. Bleibt auch
+// beim Pausieren stehen; erst „ended“ bringt das Thumbnail zurück.
+const inlineVideoActive = ref(false)
+const inlinePlayerRef = ref(null)
+
+const canOpenVideoInDialog = computed(
+  () => props.data?.contentType === 'video' && Boolean(props.video)
+)
+
+function activateInlineVideo() {
+  if (!props.video) {
+    return
+  }
+
+  inlineVideoActive.value = true
+
+  nextTick(() => {
+    inlinePlayerRef.value?.play()
+  })
+}
+
+// Zweite Ansicht: der bestehende Dialog-Player (3-Punkte-Menü).
+function openVideoInDialog() {
+  inlineVideoActive.value = false
+
+  if (props.video) {
+    emit('open-video', props.video)
+  }
+}
+
+watch(
+  () => props.data?.contentType,
+  () => {
+    inlineVideoActive.value = false
+  }
+)
 
 const size = computed(() => {
   const stored = props.data?.size ?? {}
@@ -519,6 +588,21 @@ onBeforeUnmount(() => {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  &__video {
+    position: relative;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    height: 100%;
+
+    overflow: hidden;
+
+    background: #000;
   }
 
   &__local-video {

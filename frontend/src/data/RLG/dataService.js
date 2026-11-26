@@ -89,6 +89,7 @@ const newQuest = {
   description: '',
   checked: false,
   valueInputActive: false,
+  valueXpMode: 'single', // 'single' = XP einmal per Checkbox | 'perCheck' = XP pro Zähler
   value: 0,
   difficulty: '',
   difficultyConfirmed: false,
@@ -133,7 +134,9 @@ const dummyData = {
           name: 'Quest - Take 30 seconds to understand the RLG tool -> click to complete',
           description: 'A quest is a one-time task you want to complete.',
           valueInputActive: false,
-          value: 0
+          value: 0,
+          difficulty: 'easy',
+          difficultyConfirmed: true
         },
         {
           id: crypto.randomUUID(),
@@ -141,7 +144,9 @@ const dummyData = {
           name: 'Quest - Create your first quest',
           description: 'Use the "+" button to create your own quest.',
           valueInputActive: false,
-          value: 0
+          value: 0,
+          difficulty: 'normal',
+          difficultyConfirmed: true
         },
         {
           id: crypto.randomUUID(),
@@ -149,7 +154,9 @@ const dummyData = {
           name: 'Quest - Edit a quest',
           description: 'Right-click or touch and hold to edit.',
           valueInputActive: false,
-          value: 0
+          value: 0,
+          difficulty: 'normal',
+          difficultyConfirmed: true
         },
         {
           id: crypto.randomUUID(),
@@ -157,7 +164,9 @@ const dummyData = {
           name: 'Reorder your quests',
           description: 'Unlock sorting with the lock button, then drag to reorder.',
           valueInputActive: false,
-          value: 0
+          value: 0,
+          difficulty: 'hard',
+          difficultyConfirmed: true
         },
         {
           id: crypto.randomUUID(),
@@ -165,7 +174,9 @@ const dummyData = {
           name: 'Clean up your Quest Log',
           description: 'Unlock sorting and delete all example quests -> YAHOO YOU GOT IT!',
           valueInputActive: false,
-          value: 0
+          value: 0,
+          difficulty: 'normal',
+          difficultyConfirmed: true
         }
       ]
     }]

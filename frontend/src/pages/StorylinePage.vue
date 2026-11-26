@@ -39,6 +39,9 @@
           <q-select
             v-model="viewMode"
             class="storyline__view-select"
+            :class="{
+              'storyline__view-select--active': viewSelectActive
+            }"
             :options="VIEW_MODE_OPTIONS"
             option-label="label"
             option-value="value"
@@ -50,6 +53,10 @@
             options-dense
             label="Ansicht"
             aria-label="Ansicht"
+            @focus="viewSelectActive = true"
+            @blur="viewSelectActive = false"
+            @popup-show="viewSelectActive = true"
+            @popup-hide="viewSelectActive = false"
           >
             <q-tooltip>Ansicht wechseln (User/Dev)</q-tooltip>
           </q-select>
@@ -621,7 +628,7 @@
                 color="primary"
                 :icon="button.icon"
                 :ripple="true"
-                @click="sendIntent(button)"
+                @click="onQuickButtonClick(button)"
               >
                 <span class="storyline__quick-button">
                   <span class="storyline__quick-button-title">
@@ -634,6 +641,44 @@
                     {{ quickButtonSubtitle(button) }}
                   </span>
                 </span>
+
+                <!-- Mehrere Aktionen ohne Dialog: Auswahl klappt über dem Button auf. -->
+                <q-menu
+                  v-if="quickMenuActionsFor(button).length"
+                  :model-value="quickMenuOpenId === button.id"
+                  anchor="top middle"
+                  self="bottom middle"
+                  :offset="[0, -8]"
+                  class="storyline__quick-menu"
+                  @update:model-value="value => !value && closeQuickMenu()"
+                >
+                  <q-list dense padding>
+                    <q-item
+                      v-for="action in quickMenuActionsFor(button)"
+                      :key="action.id"
+                      clickable
+                      @click="runQuickMenuAction(action, button)"
+                    >
+                      <q-item-section avatar>
+                        <q-icon
+                          :name="resolveQuestlineResponseTrigger(
+                            action.trigger
+                          ).icon"
+                          size="18px"
+                        />
+                      </q-item-section>
+
+                      <q-item-section>
+                        <q-item-label>
+                          {{ responseTitle(action) }}
+                        </q-item-label>
+                        <q-item-label caption>
+                          {{ responseOptionDetail(action) }}
+                        </q-item-label>
+                      </q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-menu>
               </q-btn>
             </div>
           </div>
@@ -1119,6 +1164,8 @@ import {
   isMdiIconAvailable,
   normalizeMdiIconName
 } from '@/utils/iconUtils'
+import {showNotification} from '@/utils/notificationHelper'
+import {isRichTextEmpty} from '@/utils/richText'
 
 const INTENT_REPLIES = {
   wake: 'Tagesanfang erkannt. Hier könnte jetzt deine Aufwach-Routine starten: Aufwachzeit erfassen, eine erste Questline öffnen und dich in den Tag begleiten. Die Module dafür folgen.',
@@ -1319,6 +1366,10 @@ const historyMode = computed({
   set: value => store.setHistoryMode(value)
 })
 
+// Ansicht-Select: gedimmt, solange es nicht fokussiert ist und die
+// Optionsliste geschlossen ist.
+const viewSelectActive = ref(false)
+
 const showHint = computed({
   // Null/fehlend gilt bewusst als „an“.
   get: () => store.showHint !== false,
@@ -1428,18 +1479,35 @@ const displayedHistory = computed(() => [
   ...visibleHistory.value
 ])
 
+/**
+ * Aktionen ohne Dialog liegen an der Questline (Weg A). Sie werden in der
+ * Storyline wie Block-Antworten angezeigt.
+ */
+const liveQuestlineActions = computed(
+  () => (questlineRunner.currentQuestline?.actions ?? []).filter(
+    action => String(action?.title || '').trim() !== ''
+  )
+)
+
 const liveResponses = computed(() => {
   if (!questlineRunner.visible || liveOptionsHidden.value) {
     return []
   }
 
-  return (questlineRunner.currentBlock?.responses ?? []).filter(
+  return [
+    ...(questlineRunner.currentBlock?.responses ?? []),
+    ...liveQuestlineActions.value
+  ].filter(
     response => String(response?.title || '').trim() !== ''
   )
 })
 
 const showLiveChat = computed(
-  () => questlineRunner.visible && Boolean(questlineRunner.currentBlock)
+  () => questlineRunner.visible
+    && (
+      Boolean(questlineRunner.currentBlock) ||
+      liveResponses.value.length > 0
+    )
 )
 
 const liveOptionsLabel = computed(() => (
@@ -1855,6 +1923,14 @@ async function handleLiveResponse(response) {
 
   if (result.action === 'close') {
     questlineRunner.close()
+
+    return
+  }
+
+  // Reine Aktions-Questline: Nach einer ausgeführten Aktion bleiben die
+  // Buttons stehen, damit man direkt die nächste Aktion wählen kann.
+  if (!questlineRunner.currentBlock) {
+    liveOptionsHidden.value = false
   }
 }
 
@@ -1985,6 +2061,7 @@ function handleStorylineEvent(event) {
   )
 
   appendEntry('user', String(event.responseTitle || ''), '', questlineTitle, {
+    visibility: 'dev',
     runId,
     sourceQuestlineId
   })
@@ -2111,12 +2188,149 @@ function quickButtonForIntent(intent) {
   ) ?? null
 }
 
-function sendIntent(button, displayLabel = quickButtonLabel(button)) {
+// Diese Trigger brauchen eine Oberfläche (Auswahl, Weiterblättern) und
+// werden deshalb nie direkt aus dem Schnellzugriff ausgeführt.
+const DIRECT_ACTION_BLOCKED_TRIGGERS = new Set([
+  'next',
+  'stay',
+  'close',
+  'suggest-skills',
+  'suggest-workouts'
+])
+
+// Mehrere Aktionen ohne Dialog: Auswahl-Menü am Schnellzugriff.
+const quickMenuOpenId = ref('')
+
+function quickMenuActionsFor(button) {
+  const questline = questlinesStore.getQuestline(button?.questlineId)
+
+  if (!questline || !questline.active) {
+    return []
+  }
+
+  const hasDialog = (questline.blocks ?? []).some(
+    block => !isRichTextEmpty(block.text)
+  )
+
+  if (hasDialog) {
+    return []
+  }
+
+  const actions = (questline.actions ?? []).filter(
+    action => String(action?.title || '').trim() !== '' &&
+      !DIRECT_ACTION_BLOCKED_TRIGGERS.has(action.trigger)
+  )
+
+  return actions.length > 1 ? actions : []
+}
+
+function onQuickButtonClick(button) {
+  if (quickMenuActionsFor(button).length) {
+    quickMenuOpenId.value = quickMenuOpenId.value === button.id
+      ? ''
+      : button.id
+
+    return
+  }
+
+  sendIntent(button)
+}
+
+function closeQuickMenu() {
+  quickMenuOpenId.value = ''
+}
+
+async function runQuickMenuAction(action, button) {
+  const questline = questlinesStore.getQuestline(button?.questlineId)
+
+  closeQuickMenu()
+
+  if (!questline) {
+    return
+  }
+
+  appendEntry('user', String(action?.title || ''), '', questlineTitle(questline), {
+    visibility: 'dev',
+    sourceQuestlineId: questline.id
+  })
+
+  await runDirectQuestlineAction(action, questline)
+}
+
+/**
+ * Schnellzugriff mit genau einer Aktion und ohne Dialoge: Der Button führt
+ * die Aktion direkt aus, statt eine Auswahlblase zu öffnen. Bei mehreren
+ * Aktionen (oder vorhandenen Dialogen) bleibt die Auswahl.
+ */
+function directQuestlineAction(questline) {
+  if (!questline || !questline.active) {
+    return null
+  }
+
+  const hasDialog = (questline.blocks ?? []).some(
+    block => !isRichTextEmpty(block.text)
+  )
+
+  if (hasDialog) {
+    return null
+  }
+
+  const actions = (questline.actions ?? []).filter(
+    action => String(action?.title || '').trim() !== ''
+  )
+
+  if (actions.length !== 1) {
+    return null
+  }
+
+  const [action] = actions
+
+  if (DIRECT_ACTION_BLOCKED_TRIGGERS.has(action.trigger)) {
+    return null
+  }
+
+  return action
+}
+
+async function runDirectQuestlineAction(action, questline) {
+  questlinesStore.markQuestlineRun(questline.id)
+
+  const result = await liveActions.runResponse(action, {
+    questlineTitle: questlineTitle(questline)
+  })
+
+  if (result.notice) {
+    showNotification(
+      result.tracked === false ? 'warning' : 'positive',
+      result.notice,
+      2600
+    )
+  }
+}
+
+async function sendIntent(button, displayLabel = quickButtonLabel(button)) {
   const intent = intentForQuickButton(button)
 
   if (button.questlineId) {
     const questline = questlinesStore.getQuestline(button.questlineId)
     const title = questlineTitle(questline) || quickButtonLabel(button)
+    const directAction = directQuestlineAction(questline)
+
+    // Nur eine Aktion, kein Dialog: direkt ausführen.
+    if (directAction) {
+      appendEntry('user', displayLabel, intent?.value, '', {
+        visibility: 'dev',
+        sourceQuestlineId: button.questlineId
+      })
+      await runDirectQuestlineAction(directAction, questline)
+
+      message.value = ''
+      suggestionsOpen.value = false
+      inputError.value = false
+
+      return
+    }
+
     const wasCurrent = questlineRunner.currentId === button.questlineId
     // Ein anderer Schnellstart bricht die laufende Questline ab und startet
     // die neue sofort – auch wenn nur eine Warteschlange existiert.
@@ -2130,11 +2344,14 @@ function sendIntent(button, displayLabel = quickButtonLabel(button)) {
       // Die User-Nachricht gehört zum Lauf und verschwindet mit ihm, wenn
       // der Nutzer keine Modul-/Seiten-Interaktion auslöst.
       appendEntry('user', displayLabel, intent?.value, '', {
+        visibility: 'dev',
         runId: questlineRunner.runId || '',
         sourceQuestlineId: button.questlineId
       })
     } else {
-      appendEntry('user', displayLabel, intent?.value)
+      appendEntry('user', displayLabel, intent?.value, '', {
+        visibility: 'dev'
+      })
       appendEntry(
         'narrator',
         wasCurrent
@@ -2143,7 +2360,7 @@ function sendIntent(button, displayLabel = quickButtonLabel(button)) {
       )
     }
   } else {
-    appendEntry('user', displayLabel, intent?.value)
+    appendEntry('user', displayLabel, intent?.value, '', {visibility: 'dev'})
     appendIntentReply(intent)
   }
 
@@ -2483,15 +2700,46 @@ onMounted(async () => {
   width: 100%;
 }
 
-/* Kompakte Ansicht-Auswahl (User/Dev) im Kopf, links vom Zahnrad. */
+/* Kompakte Ansicht-Auswahl (User/Dev) im Kopf, links vom Zahnrad.
+   Der Abstand nach rechts entspricht dem 4-px-Abstand des Wrappers
+   zwischen Aktions-Cluster und Hilfe-Button. */
 .storyline__view-select {
   flex: 0 0 auto;
+
+  margin-right: 4px;
+
   width: clamp(84px, 10vw, 140px);
+
+  opacity: 0.5;
+  transition: opacity 0.15s ease;
+}
+
+.storyline__view-select--active {
+  opacity: 1;
+}
+
+.storyline__view-select :deep(.q-field__control) {
+  background: color-mix(
+    in srgb,
+    var(--q-primary) 6%,
+    rgba(255, 255, 255, 0.06)
+  );
+}
+
+/* Kein Rahmen; Hover bleibt wie der Ruhezustand. Der Fokusring liegt auf
+   `:after` und bleibt primary. */
+.storyline__view-select :deep(.q-field__control:before) {
+  border-color: transparent;
 }
 
 .storyline__view-select :deep(.q-field__native),
 .storyline__view-select :deep(.q-field__input) {
   font-size: 12px;
+}
+
+/* Ausgewählter Wert in Primary. */
+.storyline__view-select :deep(.q-field__native) {
+  color: var(--q-primary);
 }
 
 @media (max-width: 599px) {
@@ -3041,6 +3289,12 @@ onMounted(async () => {
   min-width: 0;
   min-height: 0;
   padding: 4px 8px;
+}
+
+/* Auswahl-Menü bei mehreren Aktionen: klappt über dem Schnellzugriff auf. */
+.storyline__quick-menu {
+  min-width: 240px;
+  max-width: 320px;
 }
 
 /* Inhalt linksbündig: Icon immer links, Titel direkt daneben. */

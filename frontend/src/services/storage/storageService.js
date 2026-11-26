@@ -330,9 +330,12 @@ async function load(key) {
  *   lastSyncedData (V0.5) ist die Basis für den Dreier-Merge: der
  *   Inhalt, wie er beim letzten Sync auf beiden Seiten identisch war.
  *   Fehlt ein Patch-Feld, bleibt der Bestandswert stehen.
+ * @param {{silent?: boolean}} [options] `silent` unterdrückt die
+ *   Auto-Sync-Benachrichtigung. Nur für interne Reparatur-/Migrations-
+ *   Speichervorgänge, die keinen Nutzer-Änderungsimpuls auslösen sollen.
  * @returns {Promise<void>}
  */
-async function save(key, data, syncPatch = null) {
+async function save(key, data, syncPatch = null, {silent = false} = {}) {
   assertKnownKey(key)
 
   if (data === undefined) {
@@ -386,7 +389,9 @@ async function save(key, data, syncPatch = null) {
   // synchronisiert. Sync-interne Speichervorgänge (mit Patch) sind
   // hier absichtlich stumm, sonst würde sich der Sync selbst wecken.
   if (!syncPatch) {
-    notifyStoreChanged(key)
+    if (!silent) {
+      notifyStoreChanged(key)
+    }
   }
 }
 
@@ -406,6 +411,42 @@ async function getSyncInfo(key) {
   const sync = readExistingSyncInfo(key)
 
   return sync === null ? null : {...sync}
+}
+
+/**
+ * Liest die Schema-/Datenversion eines Stores für die Protokoll-
+ * Anzeige – ohne Store-Daten in den Arbeitsspeicher zu holen.
+ *
+ * - `schemaVersion`: Version der Storage-Hülle (globale Migrationskette)
+ * - `dataVersion`: optionales `schemaVersion` INNERHALB der Store-Daten
+ *   (z. B. Skilltrees: eigenes Datenmodell unabhängig von der Hülle)
+ *
+ * @param {string} key Eintrag aus STORAGE_KEYS
+ * @returns {Promise<{schemaVersion: number, dataVersion: number|null}|null>}
+ *   null, wenn nichts gespeichert ist oder das JSON kaputt ist.
+ */
+async function getStoreMeta(key) {
+  assertKnownKey(key)
+
+  const raw = readRaw(key)
+
+  if (raw === null) {
+    return null
+  }
+
+  try {
+    const parsed = JSON.parse(raw)
+    const data = getDataBestEffort(parsed)
+
+    return {
+      schemaVersion: detectSchemaVersion(parsed),
+      dataVersion: Number.isInteger(data?.schemaVersion)
+        ? data.schemaVersion
+        : null
+    }
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -437,6 +478,7 @@ export const storageService = {
   save,
   remove,
   getSyncInfo,
+  getStoreMeta,
   getDeviceId,
   onStoreChanged
 }

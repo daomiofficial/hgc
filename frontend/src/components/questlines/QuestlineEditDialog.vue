@@ -429,8 +429,8 @@
               />
 
               <q-btn
-                class="toolbar-btn"
-                flat
+                class="questline-editor__add-block"
+                outline
                 dense
                 no-caps
                 color="primary"
@@ -438,6 +438,18 @@
                 label="Text"
                 aria-label="Text-Block hinzufügen"
                 @click="addBlock"
+              />
+
+              <q-btn
+                class="questline-editor__add-block"
+                outline
+                dense
+                no-caps
+                color="primary"
+                icon="add"
+                label="Aktion"
+                aria-label="Aktion ohne Dialog hinzufügen"
+                @click="addAction"
               />
             </div>
 
@@ -452,7 +464,8 @@
               v-if="!hierarchyRows.length"
               class="questline-editor__empty text-caption"
             >
-              Noch keine Inhalte – mit „+ Text“ den ersten Block anlegen.
+              Noch keine Inhalte – mit „+ Text“ einen Dialog oder mit
+              „+ Aktion“ einen Button ohne Dialog anlegen.
             </div>
 
             <div
@@ -467,9 +480,19 @@
                 v-for="row in hierarchyRows"
                 :key="row.key"
               >
+                <!-- AKTIONEN-GRUPPE (ohne Dialog) -->
+                <div
+                  v-if="row.type === 'actions-header'"
+                  class="questline-editor__node questline-editor__actions-header"
+                >
+                  <q-icon name="mdi-flash-outline" size="16px"/>
+                  <span>Aktionen</span>
+                  <span class="text-caption text-grey-6">ohne Dialog</span>
+                </div>
+
                 <!-- DIALOG -->
                 <div
-                  v-if="row.type === 'block'"
+                  v-else-if="row.type === 'block'"
                   class="questline-editor__node questline-editor__node--block"
                   :class="{
                     'questline-editor__node--orphan': row.orphan
@@ -772,7 +795,7 @@
                     @keydown.enter.prevent="toggleResponseEditor(row.response)"
                   >
                     <span
-                      v-if="hierarchyUnlocked"
+                      v-if="hierarchyUnlocked && row.block"
                       class="questline-editor__drag-handle"
                       aria-label="Antwort verschieben"
                       title="Ziehen zum Verschieben"
@@ -785,17 +808,19 @@
                     </span>
 
                     <q-icon
-                      name="mdi-subdirectory-arrow-right"
+                      :name="row.block
+                        ? 'mdi-subdirectory-arrow-right'
+                        : 'mdi-flash-outline'"
                       size="16px"
                       class="questline-editor__node-icon"
                     />
 
                     <q-badge
                       outline
-                      color="secondary"
+                      :color="row.block ? 'secondary' : 'primary'"
                       class="questline-editor__node-badge"
                     >
-                      Antwort
+                      {{ row.block ? 'Antwort' : 'Aktion' }}
                     </q-badge>
 
                     <q-input
@@ -853,7 +878,7 @@
                     <q-space/>
 
                     <q-btn
-                      v-if="hierarchyUnlocked"
+                      v-if="hierarchyUnlocked && row.block"
                       class="toolbar-btn"
                       flat
                       round
@@ -1667,7 +1692,8 @@ const editingResponse = computed(() => {
     }
   }
 
-  return null
+  // Aktionen ohne Dialog liegen direkt an der Questline.
+  return (draft.value.actions ?? []).find(item => item.id === id) ?? null
 })
 
 const PRESENTATION_OPTIONS = [
@@ -1771,8 +1797,9 @@ const responseDeleteMessage = computed(() => {
  */
 const hierarchyRows = computed(() => {
   const blocks = draft.value.blocks ?? []
+  const actions = draft.value.actions ?? []
 
-  if (blocks.length === 0) {
+  if (blocks.length === 0 && actions.length === 0) {
     return []
   }
 
@@ -1787,6 +1814,21 @@ const hierarchyRows = computed(() => {
       ...row,
       ancestors: row.ancestors ?? [],
       key: `tree-${rowIndex++}`
+    })
+  }
+
+  // Aktionen ohne Dialog stehen als eigene Gruppe über der Dialog-Hierarchie.
+  if (actions.length) {
+    push({type: 'actions-header'})
+
+    actions.forEach(action => {
+      push({
+        type: 'answer',
+        depth: 0,
+        block: null,
+        response: action,
+        ancestors: []
+      })
     })
   }
 
@@ -1923,6 +1965,10 @@ const hierarchyRows = computed(() => {
       collapsed: collapsedBlockIds.has(block.id)
     })
     walkAnswers(block, depth, path)
+  }
+
+  if (blocks.length === 0) {
+    return rows
   }
 
   walkBlockGroup('', 0, [])
@@ -2388,6 +2434,7 @@ function createDraft() {
       narratorName: '',
       nextSound: '',
       backgroundMusic: '',
+      actions: [],
       blocks: []
     }
   }
@@ -2409,6 +2456,7 @@ function createDraft() {
     narratorName: props.questline.narratorName ?? '',
     nextSound: props.questline.nextSound ?? '',
     backgroundMusic: props.questline.backgroundMusic ?? '',
+    actions: (props.questline.actions ?? []).map(action => ({...action})),
     blocks: props.questline.blocks.map(block => ({
       ...block,
       responses: (block.responses ?? []).map(response => ({...response}))
@@ -2597,6 +2645,19 @@ async function addBlock() {
   draft.value.blocks.push(block)
 
   await openBlockEditor(block)
+}
+
+/**
+ * Aktion ohne Dialog (Weg A): Antwort-Button auf Questline-Ebene. Öffnet
+ * direkt den Inline-Editor, damit die Aktion sofort pflegbar ist.
+ */
+function addAction() {
+  const action = createResponse()
+
+  draft.value.actions = [...(draft.value.actions ?? []), action]
+
+  editingBlockId.value = null
+  editingResponseId.value = action.id
 }
 
 function deleteBlock(block) {
@@ -3368,7 +3429,21 @@ function ownedDescendantBlockIds(block) {
 }
 
 function deleteResponse(response, block) {
-  if (!block || !response) {
+  if (!response) {
+    return
+  }
+
+  // Aktion ohne Dialog: liegt nicht in einem Block, sondern direkt an der
+  // Questline (`draft.actions`).
+  if (!block) {
+    draft.value.actions = (draft.value.actions ?? []).filter(
+      item => item.id !== response.id
+    )
+
+    if (editingResponseId.value === response.id) {
+      editingResponseId.value = null
+    }
+
     return
   }
 
@@ -3387,7 +3462,7 @@ function deleteResponse(response, block) {
 }
 
 function requestDeleteResponse(response, block) {
-  if (!response || !block) {
+  if (!response) {
     return
   }
 
@@ -3412,16 +3487,21 @@ function confirmDeleteResponse(dontAsk = false) {
   responseDeleteBlock.value = null
   showResponseDelete.value = false
 
-  if (response && block) {
+  if (response) {
     deleteResponse(response, block)
   }
 }
 
 /**
  * Jede Textänderung stempelt den Block neu – so entscheidet der
- * Dreier-Merge Feldkonflikte pro Block richtig.
+ * Dreier-Merge Feldkonflikte pro Block richtig. Aktionen haben keinen
+ * Block (null); dort setzt `updateQuestline` den Stempel beim Speichern.
  */
 function touchBlock(block) {
+  if (!block) {
+    return
+  }
+
   block.updatedAt = Date.now()
 }
 
@@ -3455,6 +3535,7 @@ function save() {
     narratorName: draft.value.narratorName.trim(),
     nextSound: normalizeQuestlineSoundUrl(draft.value.nextSound),
     backgroundMusic: normalizeQuestlineSoundUrl(draft.value.backgroundMusic),
+    actions: (draft.value.actions ?? []).map(action => ({...action})),
     blocks: draft.value.blocks.map(block => ({...block}))
   })
 
@@ -3586,6 +3667,30 @@ function save() {
   text-align: center;
   border: 1px dashed rgba(128, 128, 128, 0.45);
   border-radius: 8px;
+}
+
+.questline-editor__actions-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 10px 8px 4px;
+
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+/* Outline-Button „+ Text“: dense lässt nur ~4 px Innenabstand – zu eng für Label. */
+.questline-editor__add-block {
+  min-height: 30px;
+  padding: 0.3em 0.9em;
+}
+
+.questline-editor__add-block :deep(.on-left) {
+  margin-right: 8px;
 }
 
 .questline-editor__block-inline {

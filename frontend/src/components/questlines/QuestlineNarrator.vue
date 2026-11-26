@@ -46,7 +46,10 @@
           </div>
           <div class="text-caption text-grey-6">
             <template v-if="narratorName">{{ narratorName }} · </template>
-            Schritt {{ runner.stepIndex + 1 }} von {{ runner.stepCount }}
+            <template v-if="runner.currentBlock">
+              Schritt {{ runner.stepIndex + 1 }} von {{ runner.stepCount }}
+            </template>
+            <template v-else>Aktionen</template>
             <span v-if="isTyping"> · schreibt …</span>
           </div>
         </div>
@@ -86,7 +89,10 @@
         TEXTBUBBLE: Klick/Touch vervollständigt zuerst den laufenden Text.
         Ist der Text schon vollständig, geht es zur nächsten Nachricht.
       -->
-      <div class="questline-narrator__content">
+      <div
+        v-if="runner.currentBlock"
+        class="questline-narrator__content"
+      >
         <q-card-section
           ref="bodyRef"
           class="questline-narrator__body"
@@ -156,6 +162,27 @@
           :disable="!isResponseActionable(response)"
           :tooltip="responseTooltip(response)"
           @select="handleResponse(response)"
+        />
+      </div>
+
+      <!-- AKTIONEN DER QUESTLINE (ohne Dialog, Weg A) -->
+      <div
+        v-if="questlineActions.length"
+        class="questline-narrator__responses questline-narrator__responses--actions"
+      >
+        <div class="questline-narrator__actions-label">
+          <q-icon name="mdi-flash-outline" size="14px"/>
+          <span>Aktionen</span>
+        </div>
+
+        <QuestlineResponseButton
+          v-for="action in questlineActions"
+          :key="action.id"
+          :title="resolveResponseTitle(action)"
+          :meta="responseMeta(action, {surface: 'dialog'})"
+          :disable="!isResponseActionable(action)"
+          :tooltip="responseTooltip(action)"
+          @select="handleResponse(action)"
         />
       </div>
 
@@ -394,13 +421,16 @@
 
   <!-- Dritte Ansicht: frei schwebende Narrator-Bubble („Freiflug"). -->
   <QuestlineFreeBubble
-    v-if="isBubblePresentation && showNarratorDialog && runner.currentBlock"
+    v-if="isBubblePresentation && showNarratorDialog
+      && (runner.currentBlock || questlineActions.length)"
     :title="resolveQuestlineTitle(runner.currentQuestline)"
     :step="runner.stepIndex + 1"
-    :step-count="runner.stepCount"
-    :text="runner.currentBlock.text"
+    :step-count="runner.stepCount || 1"
+    :text="runner.currentBlock?.text || ''"
     :image-url="displayImageUrl"
+    :actions="questlineActions"
     @advance="advance"
+    @select="handleResponse"
   />
 </template>
 
@@ -632,6 +662,14 @@ const dialogModal = computed(
 const currentResponses = computed(
   () => (runner.currentBlock?.responses ?? []).filter(
     response => String(response?.title || '').trim() !== ''
+  )
+)
+
+// Aktionen ohne Dialog: Buttons auf Questline-Ebene. Sie erscheinen in
+// jedem Schritt (und allein, wenn die Questline keine Text-Blöcke hat).
+const questlineActions = computed(
+  () => (runner.currentQuestline?.actions ?? []).filter(
+    action => String(action?.title || '').trim() !== ''
   )
 )
 
@@ -1266,6 +1304,26 @@ onBeforeUnmount(() => {
   gap: 6px;
 
   padding: 8px 16px;
+}
+
+/* Aktionen ohne Dialog: abgesetzt von den Antworten des Blocks. */
+.questline-narrator__responses--actions {
+  border-top: 1px dashed color-mix(
+    in srgb,
+    var(--q-primary) 20%,
+    transparent
+  );
+}
+
+.questline-narrator__actions-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.6;
 }
 
 .questline-narrator__suggestions {

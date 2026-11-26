@@ -875,6 +875,17 @@
                       </q-item-label>
                     </q-item-section>
 
+                    <!-- XP-GAIN -->
+                    <q-item-section side>
+                      <q-badge
+                        outline
+                        color="primary"
+                        class="statistics-xp-badge"
+                      >
+                        +{{ questEntryXp(entry) }} XP
+                      </q-badge>
+                    </q-item-section>
+
                     <!-- CONTROLS -->
                     <q-item-section
                       v-if="enableTodoDrag"
@@ -1451,6 +1462,8 @@ import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+import {questRewardXp} from '@/data/RLG/questDifficultyRewards'
 import {useStoreStatisticsUi} from '@/stores/storeStatisticsUi'
 import {useStoreStatisticsGoals} from '@/stores/storeStatisticsGoals'
 import {
@@ -1500,6 +1513,7 @@ const storeQuestStatistics = useStoreQuestStatistics()
 const storeNutrition = useStoreNutrition()
 // Für Rückbuchungen von Skill-XP/Mastery beim Bearbeiten von Einträgen.
 const storeSkillTree = useSkillTreeStore()
+const skillTreeSettings = useSkillTreeSettingsStore()
 const storeStatisticsUi = useStoreStatisticsUi()
 const storeStatisticsGoals = useStoreStatisticsGoals()
 
@@ -2007,6 +2021,17 @@ const workoutChartEmptyMessage = computed(() => {
 const questStatisticsByDay = computed(() => (
   getDaysWithEntries(storeQuestStatistics.statistics)
 ))
+
+// XP eines Statistik-Eintrags: Difficulty-Preset × aktueller Profil-Rate.
+// perCheck nutzt den Tages-Zähler; single gibt die Difficulty einmal.
+function questEntryXp(entry) {
+  const units = entry?.valueXpMode === 'perCheck'
+    ? Math.max(0, Number(entry?.count) || 0)
+    : 1
+  const rate = Number(skillTreeSettings.trackingPointsPerMinute) || 0
+
+  return questRewardXp(entry?.difficulty, rate) * units
+}
 
 /**
  * Im Bearbeitungsmodus werden – wie bei den Workout-Rohdaten – alle
@@ -3148,6 +3173,15 @@ function getWeekdayLabel(date) {
 .statistics-controls {
   display: flex;
   align-items: center;
+}
+
+.statistics-xp-badge {
+  padding: 2px 6px;
+  border-radius: 999px;
+
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 // Skill-Zeile: Reps + Minuten-Chips (Minuten sind direkt änderbar).

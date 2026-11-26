@@ -16,7 +16,7 @@
 
 ---
 
-### <<< User Written Section (Specifically Curated) >>>
+### <<< User Written Section (Specifically Curated) (DON'T CHANGE, DON'T OVERWRITE. THANK YOU!) >>>
 
 Alle Tools & Services im HGC-Code können als Module betrachtet werden.
 
@@ -36,6 +36,51 @@ Alle Tools & Services im HGC-Code können als Module betrachtet werden.
 **Daten-Schicht** = Persistenz (Daten im Frontend & Backend)  
   Frontend        = Stores (Pinia-Framework, nutzen Browser-Cache: indexedDB und localStorage)  
   Backend         = aktuell Supabase (Externalized DB-Tool)  
+
+##### BACKEND
+**Backend Layer 1: Local-Browser-Cache-Backend** (IndexedDB & localStorage) (gone when Cache deleted))
+
+**Backend Layer 1.5: Local Backup (Download & Upload)** (using a local json file download ~0.5-5MB)
+
+###### **Backend Layer 2: Backend-Auto-Sync-Schicht**
+
+Download:
+
+**Automatic Sync (No Opt-In)**  
+- User Account (store: ``auth-users``, functions: ``getUser``) (MANAGED BY SUPABASE)
+- Character Profile (store: ``profiles``) (social-profile was freunde sehen, name, icon usw.)
+  - **INFO**: "hgc-character-profile" which is the "local profile settings" one can change are OPT-IN Layer (see further down)
+  - bei trigger von auth.users (new user) -> legt in profiles an display_name (E-Mail/Username)
+  - enthält zusätzlich "friend_code" und später "Avatar"
+  - beim speichern von name + avatar in "hgc-character-profile" werden beide daten an "profiles" tabelle weitergegeben
+- Friends (store: ``friendships``, functions: ``friend_overview``)
+- store: ``challenges`` (Titel, Typ, Modus, Status, Deadline)
+  - (functions: ``challenge_overview``)
+  - store: ``challenge_participants`` (Teilnehmer, Rolle, Annahme/Ablehnung)
+  - store: ``challenge_entries`` (Gebuchte Mengen/Notizen)
+- Chats (& Chat-Key)
+  - store: ``chat_keys`` (public key + secured private key backup)
+  - store: ``chat_conversations`` (1:1 Convo, last message, unread marker)
+  - store: ``chat_messages`` (E2EE-Ciphertext, 30 days retention)
+- store: ``app_logs`` (error logs)
+
+BACKEND-LOGIK (System-Ablauf)
+evaluateSync - lädt vollen Serverstand
+hgcSyncDocs - protokolle
+
+**Manual Sync (Opt-In)** - (Settings: "sync now" button (once) & "auto-sync" toggle (on every change)))
+- hgc-character-profile
+- HGC-SYNC-DOCS
+  - RLG (Todos, Dailies, etc.), Sleep
+  - Skilltrees, Skilltree Settings (**biggest data chunk**) (umgestellt auf DL per tree, not full store)
+  - Storyline, Questlines
+  - Workout Templates
+  - Nutrition-Tracker Data
+  - Sources
+  - Statistics (Workout, ToDo, Nutrients, Charakter Points)
+  - Video Library & Music Library (structure data (like playlists & folders), no files)
+
+Upload:
 
 #### Module
 
@@ -602,7 +647,7 @@ flowchart LR
 | `hgc-workouts` | Templates (Playlist + `skillRef`) | ja | ja |
 | `hgc-video-library` | Videos, Tags, `localFilePath` | nein | ja |
 | `hgc-workout-statistics` | Einträge, Marker, Rewards | ja | ja |
-| `hgc-skilltrees` | Nodes inkl. `mastery`/`xp` | ja | ja |
+| `hgc-skilltrees` | Nodes inkl. `mastery`/`xp`; pro Tree `updatedAt`/`contentHash` (Transport noch Whole-Store) | ja | ja |
 | `hgc-nutrition` | Tagebuch, Ziele, Pins, zuletzt verwendet, Rezept-Schnellwahl, Rezepte, eigene Foods | ja | ja |
 | `hgc-quest-statistics` | Quest-Fortschritt | ja | ja |
 | `hgc-character-profile` | Profil + Karten-Konfiguration | ja | ja |
@@ -661,7 +706,7 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 
 ### 11.1 Bausteine
 - **Seiten:** `/questlines` (`pages/QuestlinesPage.vue`: drei aufklappbare Bereiche Regelmäßig/Seed/Eigene, je eine `SortableList` mit Lock + Confirm, Editor, Start/Stop) und `/storyline` (`pages/StorylinePage.vue`: Verlauf, Chat-Eingabe, Quick-Buttons, Inline-Questline).
-- **Daten:** `hgc-questlines` (`stores/questlines/storeQuestlines.js`, Sync + Fullbackup; `data/questlines/`: `seedQuestlines.js`, `questlineTriggers.js`, `questlineResponseTriggers.js`, `questlineSounds.js`) und `hgc-storyline` (`stores/storyline/storeStoryline.js`, lokal + Fullbackup, **nicht** im Sync; `data/storyline/`: `storylineIntents.js`, `storylineEvents.js`, `storylineGreeting.js`).
+- **Daten:** `hgc-questlines` (`stores/questlines/storeQuestlines.js`, Sync + Fullbackup; `data/questlines/`: `seedQuestlines.js`, `questlineTriggers.js`, `questlineResponseTriggers.js`, `questlineSounds.js`) und `hgc-storyline` (`stores/storyline/storeStoryline.js`, lokal + Fullbackup, **nicht** im Sync; `data/storyline/`: `storylineIntents.js`, `storylineEvents.js`, `storylineGreeting.js`). **Aktionen ohne Dialog (Weg A, 26.11.2026):** `questline.actions[]` mit demselben Response-Schema, ohne `parentResponseId`-Hierarchie; der Editor legt sie mit „+ Aktion“ in einer eigenen Gruppe an.
 - **Ausführung:** `stores/questlines/storeQuestlineRunner.js` (Trigger/Fokus/Queue/`runId`/`runUsed`, nicht persistiert) → `components/questlines/QuestlineNarrator.vue` (global in `MainLayout`) bzw. Inline-Chat; Antworten über `useQuestlineResponseActions.js`, zwei-zeilige Buttons über `QuestlineResponseButton.vue`.
 - **Icon/Meta:** `data/appIcons.js` + `useAppIcons.js` (Icon-Priorität Navigation → Quick-Button → Fallback), `useQuestlineResponsePresentation.js` (Referenz/Detail/Modus) und `data/questlines/questlineResponseSchema.js` (Defaults, Normalisierung, Validierung, Labels, Sanitizing für Store/Editor/Runtime).
 - **Sleep:** `useStoreSleep.trackEntry(kind)` ist die einzige Live-Zustandsregel (`wake` nur beim Schlafen, `sleep` nur beim Wachsein) und schreibt den Eintrag. Sleep-Modul und `useSleepTracking.js` rufen dieselbe Methode auf; das Composable übersetzt nur noch in Meldungen. `track-sleep` meldet den Status und öffnet optional den Sleep-Dialog.
@@ -671,10 +716,12 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 
 ### 11.2 Fluss
 1. Trigger (`app-open`, `app-return`, `session-start`, `manual`) → Runner prüft `active` + `lastRunAt` → Narrator.
-2. Narrator zeigt Block → Antwort → Aktion: `next`, `close`, `open-route` (optional `subsection`), `open-url`, `open-skilltree`, `suggest-skills`, `suggest-workouts`, `open-rlg-module`, `open-questline`, `track-sleep`.
-3. Route/Skilltree: `router.push` im selben Tab, Narrator optional schließen; URL: neuer Tab; RLG-Module: `RLGModuleDialog`; Questline: Wechsel; Sleep: Eintrag + optional Modul.
-4. Storyline: Eingabe/Quick-Button startet eine Questline manuell; Antworten laufen durch denselben Handler; Aktionen erscheinen als Verlaufseinträge.
-5. Nutzung: Erst `open-*`/`track-sleep`/gewählte Suggestion markieren den Lauf als genutzt; reines Weiter/Schließen entfernt den kompletten `runId`-Verlauf.
+2. Startbar ist eine Questline mit Text-Wurzel **oder** Aktionen (`hasPlayableContent`); ohne beides → „noch leer oder inaktiv“.
+3. Narrator zeigt Block (Text + Antworten) und darunter die Questline-Aktionen; ohne Blöcke ist die Aktionsliste die ganze Fläche.
+4. Narrator zeigt Block → Antwort → Aktion: `next`, `close`, `open-route` (optional `subsection`), `open-url`, `open-skilltree`, `suggest-skills`, `suggest-workouts`, `open-rlg-module`, `open-questline`, `track-sleep`.
+5. Route/Skilltree: `router.push` im selben Tab, Narrator optional schließen; URL: neuer Tab; RLG-Module: `RLGModuleDialog`; Questline: Wechsel; Sleep: Eintrag + optional Modul.
+6. Storyline: Eingabe/Quick-Button startet eine Questline manuell; Antworten laufen durch denselben Handler; Aktionen erscheinen als Verlaufseinträge (nur Dev-Modus). Genau eine Aktion ohne Dialog → Quick-Button führt sie direkt aus; mehrere → `q-menu` über dem Button.
+7. Nutzung: Erst `open-*`/`track-sleep`/gewählte Suggestion markieren den Lauf als genutzt; reines Weiter/Schließen entfernt den kompletten `runId`-Verlauf.
 
 ### 11.3 RLG-Module als Dialog (Questline-Anbindung)
 - **Wrapper:** `components/RLG/RLGModuleDialog.vue` – einheitlicher Rahmen (Typ-Caption + Close, scrollbarer Body; Desktop `min(720px, 96vw)` / 90 vh, Mobil vollflächig). Rendert **unveränderte** Module über `ModuleSelector`.
@@ -695,7 +742,7 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 - **Seiten:** `/skill-tree` (+ Aliase `skill-trees`, `skilltree`, `skilltrees`; `pages/SkillTreePage.vue`), `/skill-tree/manage` (`SkillTreesPage.vue`), `/skill-tree/focus` (`SkillTreeFocusPage.vue`), `/skills` (`SkillsPage.vue`, ohne Navigations-Eintrag; Einstieg über die Bibliothek).
 - **Canvas:** `components/skilltree/SkillTree.vue` (Vue Flow) mit `SkillNode`/`SkillOrb`/`SkillEdge`, Detail-Panel und Werkzeugen; Bibliothek/Verwaltung `SkillTreeManager.vue`, Fokus-Karten `SkillTreeMiniView.vue`.
 - **Skills-Ansicht:** `SkillList.vue` (Suche, Tastatur, „heute trainiert"), `SkillDetailBadges.vue`, `SkillDetailText.vue`, `SkillProgressBars.vue`, Cover über `SkillNode`.
-- **Daten:** `hgc-skilltrees` (`stores/skilltree/skilltree-store.js`, Schema 2: `trees` mit Nodes/Edges/Composition, `collapsedNodes`; Seed-Merge in `migrateState()`) und `hgc-skilltree-settings` (`stores/skilltree/settings-store.js`: aktiver Tree, `customSkillTrees`, Titel/Reihenfolge/Sichtbarkeit, Anzeige-Optionen, Fokus-Slots, Tracking-Raten, Playlist-Staging). Beide im Sync + Fullbackup.
+- **Daten:** `hgc-skilltrees` (`stores/skilltree/skilltree-store.js`, Schema 3: `trees` mit Nodes/Edges/Composition, `collapsedNodes`, pro Tree `updatedAt`/`contentHash`; Seed-Merge + idempotente v2/legacy-Migration in `migrateState()`, Per-Tree-API `loadTree`/`saveTree`/`mergeTree`) und `hgc-skilltree-settings` (`stores/skilltree/settings-store.js`: aktiver Tree, `customSkillTrees`, Titel/Reihenfolge/Sichtbarkeit, Anzeige-Optionen, Fokus-Slots, Tracking-Raten, Playlist-Staging). Beide im Sync + Fullbackup.
 - **Katalog:** `data/skilltree/catalog.js` – `buildSkillTreeCatalog()` merged `seedSkillTrees` + `customSkillTrees` und wendet `skillTreeTitles`/`skillTreeOrder` an; `skillTreeDesigns` = Modern/Fantasy/Arcane.
 
 ### 12.2 Datenfluss
@@ -712,6 +759,7 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 ### 12.4 Abgrenzung / bekannte Punkte
 - Kein eigener Skill-Store für die Skills-Seite; gleiche Titel in mehreren Trees werden **nicht** zusammengeführt, sondern als Occurrences gezeigt.
 - Seeds werden von der Skills-Seite nie geschrieben; Änderungen bleiben im Tree (Editor) bzw. im Tracking.
+- **Per-Tree-Granularität (Phase 1):** Der lokale Speicher bleibt ein Objekt unter `hgc-skilltrees`; `loadTree`/`saveTree`/`removeTree`/`getTreeMeta` arbeiten auf einem Tree, `mergeTree` nutzt den Dreier-Merge mit den Tree-Stempeln. Der Sync-Transport ist weiter Whole-Store; Step 2 bringt DB-Chunks/Manifest.
 - Video-Identität/Dedupe von Skill-Inhalten liegt in §9.7 (Video-Identity), nicht hier.
 
 

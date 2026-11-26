@@ -19,6 +19,7 @@ import {AppFullscreen} from 'quasar'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 import {DIFFICULTIES} from '@/data/RLG/questClassification'
+import {DIFFICULTY_ICON_SET_VALUES} from '@/data/RLG/questDifficultyIcons'
 
 export const useRLGSettingsStore = defineStore(
   'RLGSettings',
@@ -40,6 +41,10 @@ export const useRLGSettingsStore = defineStore(
 
       // quests
       defaultQuestDifficulty: 'trivial',
+      questDifficultyIconSet: 'default',
+      showQuestDifficultyIcons: false,
+      showQuestPriorityIcons: false,
+      showQuestDifficultyColors: false,
       askDifficultyOnCheck: false,
       questFontFamily: '',
     }
@@ -74,6 +79,22 @@ export const useRLGSettingsStore = defineStore(
 
       if (typeof settings.askDifficultyOnCheck !== 'boolean') {
         settings.askDifficultyOnCheck = defaults.askDifficultyOnCheck
+      }
+
+      if (!DIFFICULTY_ICON_SET_VALUES.includes(settings.questDifficultyIconSet)) {
+        settings.questDifficultyIconSet = defaults.questDifficultyIconSet
+      }
+
+      if (typeof settings.showQuestDifficultyIcons !== 'boolean') {
+        settings.showQuestDifficultyIcons = defaults.showQuestDifficultyIcons
+      }
+
+      if (typeof settings.showQuestPriorityIcons !== 'boolean') {
+        settings.showQuestPriorityIcons = defaults.showQuestPriorityIcons
+      }
+
+      if (typeof settings.showQuestDifficultyColors !== 'boolean') {
+        settings.showQuestDifficultyColors = defaults.showQuestDifficultyColors
       }
 
       delete settings.questsStartWithNeutralDifficulty

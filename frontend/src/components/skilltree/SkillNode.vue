@@ -619,6 +619,7 @@
          Auswahl oder Hover (Touch: Antippen = Auswahl). -->
     <q-btn
       v-if="canCollapse"
+      ref="collapseButtonRef"
       class="skill-node__collapse skill-node__corner-btn skill-node__edge-btn skill-node__chevron toolbar-btn"
       :class="{'skill-node__collapse--folded': collapsed}"
       :aria-label="collapseLabel"
@@ -661,6 +662,26 @@
           : 'mdi-chevron-double-up'"
       />
       <q-tooltip>{{ isolateLabel }}</q-tooltip>
+    </q-btn>
+
+    <!-- SKILL SELBST EINKLAPPEN
+         Direkt unter dem Isolations-Chevron, gleiche Optik, aber nur ein
+         Pfeil. Klappt diesen Node in seinen übergeordneten Node ein; der
+         Parent zeigt ihn dann als ausgeblendet an und kann ihn wieder
+         aufklappen. Setzt ausschließlich den „willentlich zugeklappt“-Tag. -->
+    <q-btn
+      v-if="canSelfFold"
+      class="skill-node__self-fold skill-node__corner-btn skill-node__edge-btn skill-node__chevron toolbar-btn"
+      :aria-label="selfFoldLabel"
+      :title="selfFoldLabel"
+      dense
+      flat
+      round
+      @click.stop="handleSelfFoldClick"
+      @pointerdown.stop
+    >
+      <q-icon name="mdi-chevron-up" />
+      <q-tooltip>{{ selfFoldLabel }}</q-tooltip>
     </q-btn>
 
     <!-- BILD-MODUS: Freies Verschieben (links neben „übernehmen“) -->
@@ -876,6 +897,17 @@
         @click.stop="toggleExpanded"
       />
     </div>
+
+    <!-- AUSKLAPP-MENÜ (nur wenn willentlich zugeklappte Nodes darunter sind) -->
+    <SkillExpandMenu
+      ref="expandMenuRef"
+      :target="collapseButtonEl"
+      :items="foldedDescendants"
+      :branch-collapsed="branchCollapsed"
+      @expand-all="emit('expand-all', data.id)"
+      @expand-keep-folded="emit('expand-keep-folded', data.id)"
+      @expand-folded="nodeId => emit('expand-folded', {parentId: data.id, nodeId})"
+    />
   </div>
 </template>
 
@@ -883,6 +915,7 @@
 import {computed, inject, onUnmounted, ref, watch} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import SkillOrb from "@/components/skilltree/SkillOrb.vue";
+import SkillExpandMenu from '@/components/skilltree/SkillExpandMenu.vue'
 import {
   DEFAULT_NODE_BADGE_PLACEMENT,
   DEFAULT_NODE_PROGRESS_MODES,
@@ -988,6 +1021,27 @@ const props = defineProps({
     default: false
   },
 
+  // true, wenn der Node einen übergeordneten Node hat und sich daher
+  // „willentlich“ in ihn einklappen kann (nicht in Mini-/Sub-Trees).
+  canSelfFold: {
+    type: Boolean,
+    default: false
+  },
+
+  // true, wenn dieser Node als Zweig eingeklappt ist. Zusammen mit
+  // `foldedDescendants` entscheidet das, ob der Chevron direkt ausklappt
+  // oder das Ausklapp-Menü zeigt.
+  branchCollapsed: {
+    type: Boolean,
+    default: false
+  },
+
+  // Willentlich zugeklappte Nodes unterhalb dieses Nodes ({id, title}).
+  foldedDescendants: {
+    type: Array,
+    default: () => []
+  },
+
   // true, wenn aktuell nur der Branch unter diesem Node sichtbar ist.
   isolated: {
     type: Boolean,
@@ -1031,6 +1085,10 @@ const emit = defineEmits([
   'delete-node',
   'toggle-collapse',
   'toggle-isolate',
+  'toggle-self-collapse',
+  'expand-all',
+  'expand-keep-folded',
+  'expand-folded',
   'edit-image',
   'reset-image-fit',
   'finish-image-edit'
@@ -1609,6 +1667,12 @@ function handlePointerDown(event) {
   }
 }
 
+const collapseButtonRef = ref(null)
+const expandMenuRef = ref(null)
+const collapseButtonEl = computed(
+  () => collapseButtonRef.value?.$el ?? undefined
+)
+
 const collapseLabel = computed(() => {
   const count = props.descendantCount
   const unit = count === 1 ? 'Node' : 'Nodes'
@@ -1619,6 +1683,13 @@ const collapseLabel = computed(() => {
 })
 
 function handleCollapseClick() {
+  // Beim Ausklappen mit willentlich zugeklappten Nodes: Auswahl-Menü
+  // statt alles auf einmal zu öffnen.
+  if (props.collapsed && props.foldedDescendants.length > 0) {
+    expandMenuRef.value?.openMenu()
+    return
+  }
+
   emit('toggle-collapse', props.data.id)
 }
 
@@ -1629,6 +1700,14 @@ const isolateLabel = computed(() => props.isolated
 
 function handleIsolateClick() {
   emit('toggle-isolate', props.data.id)
+}
+
+const selfFoldLabel = computed(
+  () => 'Diesen Skill am übergeordneten Node einklappen'
+)
+
+function handleSelfFoldClick() {
+  emit('toggle-self-collapse', props.data.id)
 }
 
 /*
@@ -2987,6 +3066,7 @@ const stateLabel = computed(() => {
 }
 
 .skill-node--isolate-reveal .skill-node__isolate,
+.skill-node--isolate-reveal .skill-node__self-fold,
 .skill-node--collapse-reveal .skill-node__collapse,
 .skill-node__chevron:focus-visible {
   opacity: 1;
@@ -2998,6 +3078,15 @@ const stateLabel = computed(() => {
   // Gespiegelt zum 3-Punkte-Menü (oben rechts): halb über der Ecke.
   left: -15px;
   top: -15px;
+  z-index: 5;
+}
+
+// Zweiter Chevron direkt unter dem Isolations-Button: klappt genau diesen
+// Skill in seinen Parent ein. 24px-Schritt = 20px Button + 4px Lücke.
+.skill-node__self-fold {
+  position: absolute;
+  left: -15px;
+  top: calc(-15px + 24px * var(--skilltree-menu-scale, 1));
   z-index: 5;
 }
 

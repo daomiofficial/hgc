@@ -9,7 +9,10 @@
 <template>
   <div
     class="quest-node"
-    :style="{ '--quest-header-half': `${headerHalf}px` }"
+    :style="{
+      '--quest-header-half': `${headerHalf}px`,
+      '--quest-branch-alpha': `${branchAlpha}%`
+    }"
   >
     <q-item
       ref="headerEl"
@@ -22,9 +25,8 @@
       <div class="row full-width">
         <!-- Chevron (links der Checkbox) + Checkbox/Wert-Eingabe -->
         <div class="no-drag text-left row items-center">
-          <div class="quest-expand-slot">
+          <div v-if="canExpand" class="quest-expand-slot">
             <q-btn
-              v-if="canExpand"
               flat round dense size="sm"
               class="toolbar-btn quest-expand-btn no-drag"
               :icon="expanded ? 'mdi-chevron-down' : 'mdi-chevron-right'"
@@ -45,25 +47,66 @@
 
           <div
             v-if="quest.valueInputActive"
-            class="inputFieldContainer"
+            class="row items-center no-wrap"
           >
-            <q-input
-              dense readonly borderless
-              input-class="text-primary text-center"
-              class="inputField"
-              style="max-width: 30px"
-              type="number"
-              v-model="quest.value"
-              @click.stop
-              @change="rlgPagesStore.saveStore()"
+            <q-checkbox
+              v-if="quest.valueXpMode !== 'perCheck'"
+              :model-value="quest.checked"
+              @click.stop="onCheckboxClick($event)"
             />
+
+            <div class="inputFieldContainer">
+              <q-input
+                dense readonly borderless
+                input-class="text-primary text-center"
+                class="inputField"
+                style="max-width: 30px"
+                type="number"
+                v-model="quest.value"
+                @click.stop
+                @change="rlgPagesStore.saveStore()"
+              />
+            </div>
           </div>
 
           <div v-else>
             <q-checkbox
               :model-value="quest.checked"
-              @click.stop="onClick($event)"
+              @click.stop="onCheckboxClick($event)"
             />
+          </div>
+        </div>
+
+        <!-- Dynamische Icon-Spalte: links Priority, rechts Difficulty.
+             Ohne beide Icons wird kein Platz reserviert. -->
+        <div
+          v-if="showPriorityIcon || showDifficultyIcon"
+          class="quest-meta-icons"
+        >
+          <div v-if="showPriorityIcon" class="quest-meta-icons__cell">
+            <q-icon
+              name="flag"
+              size="24px"
+              :class="showQuestColors ? priorityClass(quest.priority) : ''"
+            >
+              <q-tooltip :delay="500">
+                <div>{{ $t('RLGPage.quests.classification.priorityLabel') }}:</div>
+                <div>{{ $t('RLGPage.quests.classification.priority.' + quest.priority) }}</div>
+              </q-tooltip>
+            </q-icon>
+          </div>
+
+          <div v-if="showDifficultyIcon" class="quest-meta-icons__cell">
+            <q-icon
+              :name="difficultyIconName"
+              :class="showQuestColors ? questDifficultyClass(quest) : ''"
+              size="24px"
+            >
+              <q-tooltip :delay="500">
+                <div>{{ $t('RLGPage.quests.classification.difficultyLabel') }}:</div>
+                <div>{{ $t(`RLGPage.quests.classification.difficulty.${quest.difficulty}`) }}</div>
+              </q-tooltip>
+            </q-icon>
           </div>
         </div>
 
@@ -72,28 +115,13 @@
           v-if="quest.valueInputActive"
           :value="quest.value"
           :steps="[10, 100]"
-          @update:value="(value) => { quest.value = value; rlgPagesStore.saveStore() }"
+          @update:value="onQuestValueChange"
         />
 
         <!-- Title, Description & Classification -->
         <q-item-section class="col quest-text">
-          <div class="row items-start no-wrap">
-            <!-- Priority flag -->
-            <q-icon
-              v-if="quest.priority"
-              name="flag"
-              size="14px"
-              class="quest-priority-flag"
-              :class="priorityClass(quest.priority)"
-            >
-              <q-tooltip :delay="500">
-                {{ $t('RLGPage.quests.classification.priority.' + quest.priority) }}
-              </q-tooltip>
-            </q-icon>
-
-            <div class="quest-title col" :class="questDifficultyClass(quest)">
-              {{ quest.name }}
-            </div>
+          <div class="quest-title" :class="questTitleDifficultyClass(quest)">
+            {{ quest.name }}
           </div>
 
           <div
@@ -140,6 +168,7 @@
           class="quest-row-actions no-drag q-my-auto"
           :class="{
             'quest-row-actions--mobile': isMobile,
+            'quest-row-actions--unlocked': enableDrag,
             'quest-row-actions--open': menuOpen
           }"
         >
@@ -183,6 +212,7 @@
     <!-- Schwierigkeits-Abfrage beim Abhaken (Checkbox- und Werte-Quests) -->
     <q-menu
       v-model="difficultyMenuOpen"
+      no-parent-event
       anchor="bottom left"
       self="top left"
     >
@@ -262,9 +292,11 @@
         @end="onDragEnd"
       >
         <QuestRow
-          v-for="child in quest.children"
+          v-for="(child, index) in quest.children"
           :key="child.id"
           :item="child"
+          :branch-index="index"
+          :branch-count="quest.children.length"
           :enable-drag="enableDrag"
           @edit="id => $emit('edit', id)"
           @remove="id => $emit('remove', id)"
@@ -288,6 +320,7 @@ import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 
 import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
 import {difficultyClass, priorityClass, questTypes} from '@/data/RLG/questClassification'
+import {difficultyIcon} from '@/data/RLG/questDifficultyIcons'
 import {questRewardXp} from '@/data/RLG/questDifficultyRewards'
 import {useFloatingRewards} from '@/composables/useFloatingRewards'
 
@@ -301,6 +334,14 @@ const props = defineProps({
   enableDrag: {
     type: Boolean,
     default: false
+  },
+  branchIndex: {
+    type: Number,
+    default: 0
+  },
+  branchCount: {
+    type: Number,
+    default: 1
   }
 })
 
@@ -345,6 +386,27 @@ const difficultyChoices = computed(() => (
 // Ersetzen des Objekts (Edit-Dialog, Sync-Pull) weiter den alten Stand.
 const quest = computed(() => props.item)
 
+// Schwierigkeits-Icon passend zum globalen Icon-Set; leer bei „Keine“,
+// „Unklar“ oder „Aus“.
+const difficultyIconName = computed(() => difficultyIcon(
+  rlgSettingsStore.settings.questDifficultyIconSet,
+  quest.value.difficulty
+))
+
+const showPriorityIcon = computed(() => (
+  Boolean(rlgSettingsStore.settings.showQuestPriorityIcons)
+  && Boolean(quest.value.priority)
+))
+
+const showDifficultyIcon = computed(() => (
+  Boolean(rlgSettingsStore.settings.showQuestDifficultyIcons)
+  && Boolean(difficultyIconName.value)
+))
+
+const showQuestColors = computed(() => (
+  Boolean(rlgSettingsStore.settings.showQuestDifficultyColors)
+))
+
 // Quests aus älteren Ständen haben noch kein children-Array
 if (!Array.isArray(quest.value.children)) {
   quest.value.children = []
@@ -363,6 +425,16 @@ const footerHovered = ref(false)
 const headerEl = ref(null)
 const headerHalf = ref(20)
 let headerObserver = null
+
+// Ast-Farbe folgt demselben 55→15-Verlauf wie die vertikale Schiene:
+// Position des Kindes in der Liste bestimmt den Prozentwert.
+const branchAlpha = computed(() => {
+  const count = Math.max(1, Number(props.branchCount) || 1)
+  const index = Math.max(0, Math.min(count - 1, Number(props.branchIndex) || 0))
+  const ratio = (index + 0.5) / count
+
+  return Math.round(55 - ratio * 40)
+})
 
 // Leere Kindlisten sollen auch über die Kopfzeilen-Unterhälfte erreichbar
 // sein; Sortable begrenzt sonst die Trefferfläche auf wenige Pixel.
@@ -481,27 +553,14 @@ function clearFooterHover() {
  */
 /**
  * Klick auf Zeile/Checkbox:
- * - Werte-Quests: Wert zählt, Checkbox entfällt (wie bisher).
+ * - Werte-Quests: Zeilenklick öffnet nur den Counter-Popup.
  * - Checkbox-Quests: abhaken; ohne Schwierigkeit zuerst das Menü öffnen.
  * @param {MouseEvent|null} event Klickpunkt für die XP-Animation
  */
 function onClick(event = null) {
+  // Mehrfach-Check: Der Zeilenklick öffnet nur den Counter-Popup; kein
+  // checked-Toggle und keine XP-Buchung.
   if (quest.value.valueInputActive) {
-    if (quest.value.checked) {
-      setQuestChecked(false)
-
-      return
-    }
-
-    if (needsDifficultyPrompt()) {
-      pendingCheckEvent = event
-      difficultyMenuOpen.value = true
-
-      return
-    }
-
-    setQuestChecked(true, event)
-
     return
   }
 
@@ -519,6 +578,61 @@ function onClick(event = null) {
   }
 
   setQuestChecked(true, event)
+}
+
+// Checkbox: bei „Einmalig“ normal abhaken; bei „1 × XP“ schließt nur die
+// Checkbox ab, während der Zähler reine Statistik bleibt.
+function onCheckboxClick(event) {
+  if (!quest.value.valueInputActive) {
+    onClick(event)
+
+    return
+  }
+
+  if (quest.value.valueXpMode === 'perCheck') {
+    return
+  }
+
+  if (quest.value.checked) {
+    setQuestChecked(false)
+
+    return
+  }
+
+  if (needsDifficultyPrompt()) {
+    pendingCheckEvent = event
+    difficultyMenuOpen.value = true
+
+    return
+  }
+
+  setQuestChecked(true, event)
+}
+
+// Zählerstand speichern und Statistik synchronisieren. Bei „X × XP“ wird
+// die XP aus dem aktuellen Count abgeleitet, nicht pro Klick gebucht.
+function onQuestValueChange(value) {
+  const previous = Math.max(0, Math.floor(Number(quest.value.value) || 0))
+  const next = Math.max(0, Math.floor(Number(value) || 0))
+
+  quest.value.value = next
+  rlgPagesStore.saveStore()
+  questStatisticsStore.syncQuestValue(quest.value, previous)
+
+  if (quest.value.valueXpMode === 'perCheck' && next > previous) {
+    const rate = Number(skillTreeSettings.trackingPointsPerMinute) || 0
+    const xp = questRewardXp(quest.value.difficulty, rate) * (next - previous)
+
+    if (xp > 0) {
+      const rect = headerEl.value?.$el?.getBoundingClientRect()
+      spawn({
+        type: 'xp',
+        amount: xp,
+        x: rect ? rect.left + rect.width / 2 : undefined,
+        y: rect ? rect.top + rect.height / 2 : undefined
+      })
+    }
+  }
 }
 
 /**
@@ -565,6 +679,16 @@ function questDifficultyClass(entry) {
   }
 
   return difficultyClass(entry?.difficulty)
+}
+
+// Titel-Färbung nur, wenn der globale Farb-Toggle aktiv ist. Das Difficulty-
+// Icon bleibt unabhängig davon in seiner Stufenfarbe.
+function questTitleDifficultyClass(entry) {
+  if (!rlgSettingsStore.settings.showQuestDifficultyColors) {
+    return ''
+  }
+
+  return questDifficultyClass(entry)
 }
 
 // „Keine“ fragt nie; „Unklar“ immer; der Default nur mit der Einstellung.
@@ -677,6 +801,12 @@ function onDragEnd() {
   flex-direction: column;
 }
 
+// Quests: schmale Außenabstände statt Quasars 16-px-Item-Padding.
+.quest-node > .q-item {
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
 // 3-dot menu: desktop only while its row is hovered; on touch (mobile/
 // tablet) it stays visible, because there is no hover.
 .quest-row-actions {
@@ -686,8 +816,23 @@ function onDragEnd() {
 }
 
 .quest-row-actions--mobile {
+  opacity: 0.5;
+  pointer-events: auto;
+}
+
+// Entsperrter Questlog: Menü auch am PC dauerhaft sichtbar.
+.quest-row-actions--unlocked {
   opacity: 1;
   pointer-events: auto;
+}
+
+// Auf Touch bleibt die 50-%-Transparenz auch im entsperrten Log.
+.quest-row-actions--mobile.quest-row-actions--unlocked {
+  opacity: 0.5;
+}
+
+.quest-row-actions--mobile .q-btn .q-icon {
+  font-size: 1.3em;
 }
 
 .q-item:hover .quest-row-actions,
@@ -812,12 +957,12 @@ body:has(.quest-drag-ghost) .quest-children--drag::before {
 .quest-children > .quest-node > .q-item::before {
   content: '';
   position: absolute;
-  left: -14px;
+  left: -11px;
   top: 50%;
   width: 14px;
   height: 2px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--q-primary) 45%, transparent);
+  border-radius: 0 2px 2px 0;
+  background: color-mix(in srgb, var(--q-primary) var(--quest-branch-alpha, 45%), transparent);
   pointer-events: none;
 }
 
@@ -914,9 +1059,22 @@ body.body--dark .quest-difficulty--very-hard {
 }
 
 // Priority flag in front of the title
-.quest-priority-flag {
-  margin-top: 2px;
-  margin-right: 3px;
+.quest-meta-icons {
+  flex: none;
+  display: flex;
+  align-self: stretch;
+
+  width: auto;
+  padding-right: 4px;
+}
+
+.quest-meta-icons__cell {
+  flex: 0 0 24px;
+  width: 24px;
+  min-width: 24px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
 // XP-Chip in der Schwierigkeits-Abfrage beim Abhaken

@@ -320,6 +320,34 @@
           @click="deleteOpen = true"
         />
       </div>
+
+      <!-- QUEST-DIFFICULTY ICONS -->
+      <wrapper-inline-header :label="texts.difficultyIconsLabel"/>
+
+      <wrapper-text-block class="text-body2">
+        {{ texts.difficultyIconsIntro }}
+      </wrapper-text-block>
+
+      <div
+        v-for="group in difficultyIconGroups"
+        :key="group.title"
+        class="design-test__icon-group"
+      >
+        <div class="design-test__icon-group-title">
+          {{ group.title }}
+        </div>
+
+        <div class="design-test__icon-grid">
+          <div
+            v-for="item in group.items"
+            :key="`${group.title}-${item.icon}-${item.label}`"
+            class="design-test__icon-item"
+          >
+            <q-icon :name="item.icon" size="22px"/>
+            <span>{{ item.label }}</span>
+          </div>
+        </div>
+      </div>
     </wrapper-card>
 
     <confirm-dialog
@@ -602,7 +630,17 @@ const germanTexts = {
   confirmOk: 'Bestätigen',
   deleteButton: 'Löschen öffnen',
   deleteTitle: 'Demo-Objekt löschen',
-  deleteMessage: 'Soll dieses Demo-Objekt wirklich gelöscht werden?'
+  deleteMessage: 'Soll dieses Demo-Objekt wirklich gelöscht werden?',
+  difficultyIconsLabel: 'Quest-Difficulty Icons',
+  difficultyIconsIntro:
+    'Testweise MDI-Icons für Schwierigkeitsstufen – einmal als Empfehlung, ' +
+    'einmal als RPG-Schild-System.',
+  difficultyIconsCurated1: 'Kuratiert 1 – Kreis & Krone',
+  difficultyIconsCurated2: 'Kuratiert 2 – Feuer & Krone',
+  difficultyIconsCurated3: 'Kuratiert 3 – Feuer & Schädel-Scan',
+  difficultyIconsStandard: 'Empfehlung',
+  difficultyIconsAlternative: 'Alternative: RPG-Schild-System',
+  difficultyIconsMore: 'Weitere Varianten'
 }
 
 const englishTexts = {
@@ -663,10 +701,107 @@ const englishTexts = {
   confirmOk: 'Confirm',
   deleteButton: 'Open delete',
   deleteTitle: 'Delete demo object',
-  deleteMessage: 'Do you really want to delete this demo object?'
+  deleteMessage: 'Do you really want to delete this demo object?',
+  difficultyIconsLabel: 'Quest difficulty icons',
+  difficultyIconsIntro:
+    'MDI icon candidates for difficulty levels – one recommendation and one ' +
+    'RPG shield system.',
+  difficultyIconsCurated1: 'Curated 1 – circle & crown',
+  difficultyIconsCurated2: 'Curated 2 – fire & crown',
+  difficultyIconsCurated3: 'Curated 3 – fire & skull scan',
+  difficultyIconsStandard: 'Recommendation',
+  difficultyIconsAlternative: 'Alternative: RPG shield system',
+  difficultyIconsMore: 'More variants'
 }
 
 const texts = computed(() => (isGerman.value ? germanTexts : englishTexts))
+
+function curatedDifficultyItems(trivialIcon, legendaryIcon) {
+  return [
+    {icon: trivialIcon, label: isGerman.value ? 'Trivial' : 'Trivial'},
+    {icon: 'mdi-shield-outline', label: isGerman.value ? 'Leicht' : 'Easy'},
+    {icon: 'mdi-shield-half-full', label: isGerman.value ? 'Mittel' : 'Normal'},
+    {icon: 'mdi-shield', label: isGerman.value ? 'Schwer' : 'Hard'},
+    {icon: 'mdi-sword', label: isGerman.value ? 'Experte' : 'Expert'},
+    {icon: 'mdi-sword-cross', label: isGerman.value ? 'Meister' : 'Master'},
+    {icon: legendaryIcon, label: isGerman.value ? 'Legendär' : 'Legendary'}
+  ]
+}
+
+const difficultyIconGroups = computed(() => [
+  {
+    title: texts.value.difficultyIconsCurated1,
+    items: curatedDifficultyItems('mdi-circle-outline', 'mdi-crown')
+  },
+  {
+    title: texts.value.difficultyIconsCurated2,
+    items: curatedDifficultyItems('mdi-fire', 'mdi-crown')
+  },
+  {
+    title: texts.value.difficultyIconsCurated3,
+    items: curatedDifficultyItems('mdi-fire', 'mdi-skull-scan-outline')
+  },
+  {
+    title: texts.value.difficultyIconsStandard,
+    items: [
+      {icon: 'mdi-circle-outline', label: isGerman.value ? 'Trivial' : 'Trivial'},
+      {icon: 'mdi-star-outline', label: isGerman.value ? 'Leicht' : 'Easy'},
+      {icon: 'mdi-signal-cellular-2', label: isGerman.value ? 'Mittel' : 'Normal'},
+      {icon: 'mdi-fire', label: isGerman.value ? 'Schwer' : 'Hard'},
+      {icon: 'mdi-sword-cross', label: isGerman.value ? 'Experte' : 'Expert'},
+      {icon: 'mdi-crown', label: isGerman.value ? 'Meister' : 'Master'},
+      {icon: 'mdi-skull', label: isGerman.value ? 'Legendär' : 'Legendary'}
+    ]
+  },
+  {
+    title: texts.value.difficultyIconsAlternative,
+    items: [
+      {icon: 'mdi-shield-outline', label: isGerman.value ? 'Leicht' : 'Easy'},
+      {icon: 'mdi-shield-half-full', label: isGerman.value ? 'Mittel' : 'Normal'},
+      {icon: 'mdi-shield', label: isGerman.value ? 'Schwer' : 'Hard'},
+      {icon: 'mdi-sword', label: isGerman.value ? 'Experte' : 'Expert'},
+      {icon: 'mdi-sword-cross', label: isGerman.value ? 'Meister' : 'Master'},
+      {icon: 'mdi-shield-crown', label: isGerman.value ? 'Legendär' : 'Legendary'}
+    ]
+  },
+  {
+    title: texts.value.difficultyIconsMore,
+    items: [
+      {
+        icon: 'mdi-skull-crossbones',
+        label: isGerman.value ? 'Legendär – Totenkopf' : 'Legendary – skull'
+      },
+      {
+        icon: 'mdi-shield-crown-outline',
+        label: isGerman.value ? 'Legendär – Krone Outline' : 'Legendary – crown outline'
+      },
+      {
+        icon: 'mdi-shield-sword',
+        label: isGerman.value ? 'Meister – Schwert-Schild' : 'Master – sword shield'
+      },
+      {
+        icon: 'mdi-shield-sword-outline',
+        label: isGerman.value ? 'Meister – Schwert-Schild Outline' : 'Master – sword shield outline'
+      },
+      {
+        icon: 'mdi-skull',
+        label: isGerman.value ? 'Legendär – Schädel' : 'Legendary – skull'
+      },
+      {
+        icon: 'mdi-skull-outline',
+        label: isGerman.value ? 'Legendär – Schädel Outline' : 'Legendary – skull outline'
+      },
+      {
+        icon: 'mdi-skull-scan',
+        label: isGerman.value ? 'Legendär – Schädel Scan' : 'Legendary – skull scan'
+      },
+      {
+        icon: 'mdi-skull-scan-outline',
+        label: isGerman.value ? 'Legendär – Schädel Scan Outline' : 'Legendary – skull scan outline'
+      }
+    ]
+  }
+])
 
 const designModeOptions = computed(() => [
   {label: 'Default', value: 'default'},
@@ -1104,5 +1239,43 @@ function handleDelete(dontAsk = false) {
   flex-wrap: wrap;
   gap: 8px;
   padding: 0 16px 20px;
+}
+
+.design-test__icon-group {
+  padding: 0 16px 16px;
+}
+
+.design-test__icon-group-title {
+  margin-bottom: 6px;
+
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+
+  opacity: 0.65;
+}
+
+.design-test__icon-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.design-test__icon-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  padding: 5px 9px;
+
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 6px;
+
+  line-height: 1.2;
+}
+
+.design-test__icon-item :deep(.q-icon) {
+  color: var(--q-primary);
 }
 </style>

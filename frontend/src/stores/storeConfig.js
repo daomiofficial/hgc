@@ -12,12 +12,13 @@
  */
 
 import {defineStore} from 'pinia'
-import {computed, reactive} from 'vue'
-import {Dark, getCssVar, setCssVar} from "quasar";
+import {computed, reactive, watch} from 'vue'
+import {getCssVar, setCssVar} from "quasar";
+// TODO Dark/Light getrennt: Dark wieder importieren, wenn der zweite Modus aktiv wird.
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
-import {headerGradientIds} from '@/data/headerGradients'
+import {headerGradientIds, resolveHeaderGradient} from '@/data/headerGradients'
 import {headerModeIds} from '@/data/headerModes'
 import {DEFAULT_MUSIC_COVER_ASPECT} from '@/data/musicCoverAspects'
 import {
@@ -56,7 +57,7 @@ export const useStoreConfig = defineStore(
       // abgeleitet (color-mix), deshalb gibt es dort keine eigenen Werte.
       colorPrimaryDark: DEFAULT_PRIMARY_DARK,
       colorPrimaryLight: defaultPrimaryLight(),
-      headerGradient: 'solid', // 'solid' | 'depth' | 'glow' | 'edge' | 'diagonal'
+      headerGradient: 'glow', // 'solid' | 'depth' | 'glow' | 'edge' | 'diagonal'
       // colorBackground: getCssVar('accent'),
 
       // Workout-Builder-Playlist: Checkbox-/Status-Spalte anzeigen.
@@ -176,16 +177,16 @@ export const useStoreConfig = defineStore(
 
     const settings = reactive({...defaults})
 
-    // Aktive Primärfarbe folgt dem Dark-Mode (inkl. 'auto').
-    // Aktive Primärfarbe folgt dem Dark-Mode (inkl. 'auto'). Bei explizitem
-    // Hell/Dunkel direkt aus den Settings, damit schon der erste Paint stimmt.
-    const activeColorPrimary = computed(() => {
-      const isDark = settings.darkmodeActive === null
-        ? Dark.isActive
-        : settings.darkmodeActive
-
-      return isDark ? settings.colorPrimaryDark : settings.colorPrimaryLight
-    })
+    // Vorerst immer die Light-Primärfarbe als globale Basis.
+    // TODO Dark/Light getrennt: wieder nach aktivem Modus unterscheiden.
+    const activeColorPrimary = computed(() => (
+      settings.colorPrimaryLight
+      // settings.darkmodeActive === null
+      //   ? Dark.isActive
+      //   : settings.darkmodeActive
+      //   ? settings.colorPrimaryDark
+      //   : settings.colorPrimaryLight
+    ))
     // endregion STATE
 
 
@@ -231,8 +232,13 @@ export const useStoreConfig = defineStore(
       ) {
         settings.headerGradient = settings.headerGradient === true
           ? 'depth'
-          : 'solid'
+          : settings.headerGradient === false
+            ? 'solid'
+            : defaults.headerGradient
       }
+
+      // Vorerst eine gemeinsame Primärfarbe; Dark/Light getrennt ist deaktiviert.
+      // TODO Dark/Light: hier nicht auf 'single' zwingen, sondern Modus laden.
 
       // Altbestand: `revealLayoutHeader` (Boolean) → `headerMode`.
       // true = "blendet beim Scrollen aus", false = "immer sichtbar".
@@ -435,10 +441,32 @@ export const useStoreConfig = defineStore(
       // setCssVar('accent', settings.colorBackground)
     }
 
+    /*
+     * Derselbe Verlauf wie im Header, global als CSS-Variable. Dadurch können
+     * q-btn-toggle & Co. mit einer Regel folgen, ohne den Gradient-String
+     * doppelt zu pflegen. Primärfarben werden in den CSS-Tokens dynamisch
+     * aufgelöst; bei einem Header-Verlauf-Wechsel wird die Variable neu gesetzt.
+     */
+    function applyHeaderGradient() {
+      if (typeof document === 'undefined') {
+        return
+      }
+
+      const gradient = resolveHeaderGradient(settings.headerGradient).css
+      document.documentElement.style.setProperty('--hgc-header-gradient', gradient)
+    }
+
     // endregion FUNCTIONS
 
 
     // region INITIALIZATION
+
+    // Header-Verlauf live auf die globale CSS-Variable spiegeln.
+    watch(
+      () => settings.headerGradient,
+      applyHeaderGradient,
+      {immediate: true}
+    )
 
     // Einmaliges Laden; andere Stores (z. B. die RLG-Seiten) können darauf
     // warten, statt parallel ein zweites loadStore() zu starten.

@@ -9,6 +9,7 @@ frontend/**/*.mp4
 # local HGC assets
 # =========================
 local_assets
+temp.md
 
 # =========================
 # OS files

@@ -253,7 +253,7 @@
                     :icon="questline.active
                       ? 'mdi-stop-circle-outline'
                       : 'mdi-play-circle-outline'"
-                    :color="questline.active ? 'positive' : 'primary'"
+                    :color="questline.active ? 'positive' : 'negative'"
                     :label="questline.active ? 'Stop' : 'Start'"
                     :aria-label="questline.active
                       ? 'Questline deaktivieren'

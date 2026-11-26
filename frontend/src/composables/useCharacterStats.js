@@ -144,7 +144,12 @@ function collectQuestStats(statistics) {
       }
 
       quests += 1
-      minutes += questDurationMinutes(entry?.difficulty)
+
+      const count = entry?.valueXpMode === 'perCheck'
+        ? Math.max(0, Number(entry?.count) || 0)
+        : 1
+
+      minutes += questDurationMinutes(entry?.difficulty) * count
     }
   })
 

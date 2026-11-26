@@ -14,6 +14,7 @@
  *   narratorName,
  *   nextSound, backgroundMusic,
  *   blocks: [{id, type: 'text', text, imageUrl, createdAt, updatedAt}],
+ *   actions: [{id, title, trigger, target, …}],
  *   createdAt, updatedAt
  * }
  *
@@ -259,6 +260,12 @@ function normalizeQuestline(questline) {
     backgroundMusic: questline.backgroundMusic !== undefined
       ? normalizeQuestlineSoundUrl(questline.backgroundMusic)
       : legacyBackgroundMusic,
+    // Aktionen ohne Dialog: Antwort-Buttons auf Questline-Ebene. Sie werden
+    // im Narrator zusätzlich zu den Block-Antworten angezeigt und brauchen
+    // keinen Block als Überpunkt (Weg A, 26.11.2026).
+    actions: Array.isArray(questline.actions)
+      ? questline.actions.map(normalizeResponse)
+      : [],
     blocks: Array.isArray(questline.blocks)
       ? questline.blocks.map(normalizeBlock)
       : [],
@@ -1791,6 +1798,37 @@ function upgradeDaytimeOfferV34(questlines) {
 }
 
 /**
+ * Content-Version 36: „Erwachen“ und „Schlafen“ sind reine Aktions-Questlines.
+ * Alle Dialoge und weiteren Aktionen entfallen; übrig bleibt die eine Aktion
+ * „Sleep-Modul öffnen“. Gilt auch für bearbeitete Seeds (bewusster Reset).
+ */
+function resetWakeSleepActionSeedsV36(questlines) {
+  let changed = false
+
+  for (const seed of QUESTLINE_SEEDS) {
+    if (
+      seed.id !== WAKE_QUESTLINE_SEED_ID &&
+      seed.id !== SLEEP_QUESTLINE_SEED_ID
+    ) {
+      continue
+    }
+
+    const questline = questlines.find(item => item.id === seed.id)
+
+    if (!questline) {
+      continue
+    }
+
+    questline.blocks = []
+    questline.actions = (seed.actions ?? []).map(normalizeResponse)
+    questline.updatedAt = Date.now()
+    changed = true
+  }
+
+  return changed
+}
+
+/**
  * Content-Version 35: Die drei zeitgebundenen Seeds (Tagesstart,
  * Quest-Reminder, Nachmittag Reminder) starten standardmäßig aus. Einmalig
  * auch für bestehende Stände, damit die Timer nicht ungefragt weiterlaufen;
@@ -2084,6 +2122,11 @@ export const useStoreQuestlines = defineStore(
           disableTimeBoundSeedsV35(storedQuestlines)
         }
 
+        // v36: „Erwachen“/„Schlafen“ werden reine Aktions-Questlines.
+        if (storedContentVersion < 36) {
+          resetWakeSleepActionSeedsV36(storedQuestlines)
+        }
+
         changed = true
       }
 
@@ -2176,6 +2219,7 @@ export const useStoreQuestlines = defineStore(
       }
 
       questline.blocks = normalizeSeedBlocks(seed)
+      questline.actions = (seed.actions ?? []).map(normalizeResponse)
       questline.updatedAt = Date.now()
       saveStore()
 

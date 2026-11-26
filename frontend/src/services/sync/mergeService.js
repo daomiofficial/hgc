@@ -71,6 +71,7 @@ const KEEP_EMPTY_ARRAY_FIELDS = new Set([
   'skillTreeOrder',
   'questlines',
   'blocks',
+  'actions',
   'texts'
 ])
 

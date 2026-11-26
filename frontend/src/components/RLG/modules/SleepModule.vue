@@ -57,11 +57,14 @@
           </div>
         </div>
 
-        <div class="sleep-actions row q-gutter-xs">
+        <div
+          class="sleep-actions row q-gutter-xs"
+          :class="{ 'sleep-actions--narrow': isNarrow }"
+        >
           <!-- Eintrag nachtragen: links neben den beiden Aktions-Buttons,
                soft hervorgehoben, damit er nicht wie eine Hauptaktion wirkt. -->
           <q-btn
-            class="sleep-add-btn"
+            class="sleep-add-btn toolbar-btn"
             round
             unelevated
             :dense="rlgSettingsStore.settings.modulesDense"
@@ -72,34 +75,36 @@
             <q-tooltip :delay="300">{{ $t('RLG.sleep.addEntry') }}</q-tooltip>
           </q-btn>
 
-          <!-- Aufwachen steht links; hervorgehoben ist immer der nächste
-               sinnvolle Schritt und der aktuell „aktive" Button ist
-               gesperrt (man kann nicht aufwachen, wenn man wach ist). -->
-          <q-btn
-            class="toolbar-btn"
-            :flat="!sleepStore.isSleeping"
-            :unelevated="sleepStore.isSleeping"
-            :disable="!sleepStore.isSleeping"
-            color="primary"
-            icon="mdi-weather-sunny"
-            :label="$t('RLG.sleep.wakeUp')"
-            :dense="rlgSettingsStore.settings.modulesDense"
-            no-caps
-            @click="track('wake')"
-          />
+          <div class="sleep-main-actions row q-gutter-xs">
+            <!-- Aufwachen steht links; hervorgehoben ist immer der nächste
+                 sinnvolle Schritt und der aktuell „aktive" Button ist
+                 gesperrt (man kann nicht aufwachen, wenn man wach ist). -->
+            <q-btn
+              class="toolbar-btn"
+              :flat="!sleepStore.isSleeping"
+              :unelevated="sleepStore.isSleeping"
+              :disable="!sleepStore.isSleeping"
+              color="primary"
+              icon="mdi-weather-sunny"
+              :label="$t('RLG.sleep.wakeUp')"
+              :dense="rlgSettingsStore.settings.modulesDense"
+              no-caps
+              @click="track('wake')"
+            />
 
-          <q-btn
-            class="toolbar-btn"
-            :flat="sleepStore.isSleeping"
-            :unelevated="!sleepStore.isSleeping"
-            :disable="sleepStore.isSleeping"
-            color="primary"
-            icon="mdi-weather-night"
-            :label="$t('RLG.sleep.goToSleep')"
-            :dense="rlgSettingsStore.settings.modulesDense"
-            no-caps
-            @click="track('sleep')"
-          />
+            <q-btn
+              class="toolbar-btn"
+              :flat="sleepStore.isSleeping"
+              :unelevated="!sleepStore.isSleeping"
+              :disable="sleepStore.isSleeping"
+              color="primary"
+              icon="mdi-weather-night"
+              :label="$t('RLG.sleep.goToSleep')"
+              :dense="rlgSettingsStore.settings.modulesDense"
+              no-caps
+              @click="track('sleep')"
+            />
+          </div>
         </div>
       </div>
 
@@ -663,6 +668,7 @@ const sleepStore = useStoreSleep()
 
 // local
 const windowWidth = ref(window.innerWidth)
+const isNarrow = computed(() => windowWidth.value < 600)
 
 // "Jetzt" für die laufende Dauer (Sleep/Wach). Wird im Minutentakt
 // aktualisiert, damit die Anzeige ohne eigenen Eingriff mitläuft.
@@ -1738,6 +1744,26 @@ function barWidth(row) {
   flex-wrap: wrap;
   justify-content: flex-end;
   margin-left: auto;
+}
+
+// Unter 600 px: Aufwachen oben, Schlafen darunter; der "+"-Button bleibt
+// links daneben.
+.sleep-actions--narrow {
+  width: 100%;
+  align-items: flex-start;
+}
+
+.sleep-actions--narrow .sleep-main-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.sleep-actions--narrow .sleep-main-actions .q-btn {
+  width: 100%;
 }
 
 // Eintrag nachtragen: soft hervorgehoben (Tint + feiner Primär-Rand),

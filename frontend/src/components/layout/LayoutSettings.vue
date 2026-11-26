@@ -217,7 +217,7 @@
               </q-item-section>
             </q-item>
 
-            <!-- SETTING: DARK MODE -->
+            <!-- SETTING: DARK MODE (kompakt in einer Zeile) -->
             <q-item-label
               header
               class="layout-settings__header"
@@ -225,65 +225,31 @@
               {{ $t('settings.menu.appearance') }}
             </q-item-label>
 
-            <q-item
-              clickable
-              dense
-              class="layout-settings__option"
-              @click="storeConfig.settings.darkmodeActive = true"
-            >
-              <q-item-section>
-                {{ $t('settings.menu.dark') }}
-              </q-item-section>
+            <div class="layout-settings__appearance row items-center no-wrap">
+              <q-radio
+                v-model="storeConfig.settings.darkmodeActive"
+                :val="true"
+                :label="$t('settings.menu.dark')"
+                dense
+                class="col layout-settings__appearance-radio"
+              />
 
-              <q-item-section side>
-                <q-radio
-                  dense
-                  v-model="storeConfig.settings.darkmodeActive"
-                  :val="true"
-                  @click.stop
-                />
-              </q-item-section>
-            </q-item>
+              <q-radio
+                v-model="storeConfig.settings.darkmodeActive"
+                :val="false"
+                :label="$t('settings.menu.light')"
+                dense
+                class="col layout-settings__appearance-radio"
+              />
 
-            <q-item
-              clickable
-              dense
-              class="layout-settings__option"
-              @click="storeConfig.settings.darkmodeActive = false"
-            >
-              <q-item-section>
-                {{ $t('settings.menu.light') }}
-              </q-item-section>
-
-              <q-item-section side>
-                <q-radio
-                  dense
-                  v-model="storeConfig.settings.darkmodeActive"
-                  :val="false"
-                  @click.stop
-                />
-              </q-item-section>
-            </q-item>
-
-            <q-item
-              clickable
-              dense
-              class="layout-settings__option"
-              @click="storeConfig.settings.darkmodeActive = null"
-            >
-              <q-item-section>
-                {{ $t('settings.menu.system') }}
-              </q-item-section>
-
-              <q-item-section side>
-                <q-radio
-                  dense
-                  v-model="storeConfig.settings.darkmodeActive"
-                  :val="null"
-                  @click.stop
-                />
-              </q-item-section>
-            </q-item>
+              <q-radio
+                v-model="storeConfig.settings.darkmodeActive"
+                :val="null"
+                :label="$t('settings.menu.system')"
+                dense
+                class="col layout-settings__appearance-radio"
+              />
+            </div>
 
             <!-- SETTING: BACKGROUND STARS -->
             <q-item-label
@@ -667,21 +633,21 @@
                     <q-icon
                       :name="entry.icon"
                       size="14px"
-                      class="q-mr-xs"
                       :class="entry.iconClass"
                     />
                     <span class="text-weight-medium">
                       {{ entry.label }}
                     </span>
-                    <span class="text-grey-7 sync-log-text">
-                      – {{ entry.text }}
+                    <span class="sync-log-count">
+                      · {{ formatSyncRevision(entry.revision) }}
                     </span>
-                    <span
-                      v-if="isFreshSyncEntry(entry)"
-                      class="sync-log-new"
+                    <q-badge
+                      outline
+                      color="grey-6"
+                      class="sync-log-badge"
                     >
-                      {{ $t('settings.sync.logNew') }}
-                    </span>
+                      {{ syncStoreBadgeText(entry) }}
+                    </q-badge>
                     <span
                       class="sync-log-time"
                       :class="{'sync-log-time--latest': isLatestSyncEntry(entry)}"
@@ -689,6 +655,17 @@
                     >
                       {{ formatSyncTimestamp(entry.at) }}
                     </span>
+                    <q-tooltip max-width="320px">
+                      <div class="text-caption text-weight-medium">
+                        {{ entry.label }}
+                      </div>
+                      <div class="text-caption">
+                        {{ syncStoreMigrationText(entry) }}
+                      </div>
+                      <div class="text-caption q-mt-xs">
+                        {{ $t('settings.sync.logAction', {text: entry.text}) }}
+                      </div>
+                    </q-tooltip>
                   </div>
 
                   <div
@@ -1569,9 +1546,9 @@ import {useChatNotifications} from '@/composables/useChatNotifications'
 import {headerGradients, resolveHeaderGradient} from '@/data/headerGradients'
 import {headerModes} from '@/data/headerModes'
 import {
-  DEFAULT_PRIMARY_DARK,
   defaultPrimaryLight
 } from '@/data/themeColors'
+// TODO Dark/Light getrennt: DEFAULT_PRIMARY_DARK wieder importieren.
 import {useI18n} from 'vue-i18n'
 
 const {t} = useI18n()
@@ -1678,6 +1655,8 @@ const syncEmail = ref('')
 const syncPassword = ref('')
 const syncUserEmail = ref(null)
 const syncLogEntries = ref([])
+// Schema-/Datenversion je Store für den Hover-Tooltip im Protokoll.
+const syncStoreMeta = ref({})
 const syncBusy = ref(false)
 const showBootstrapDialog = ref(false)
 const bootstrapContext = ref(null)
@@ -2299,22 +2278,21 @@ const SYNC_LOG_ICONS = {
 
 // objects
 
-// Primärfarbe: pro Modus ein eigener Wert; sichtbar ist nur der aktive.
+// Primärfarbe: vorerst EINE globale Basis (Light). Dark/Light getrennt ist
+// als zweiter Modus im Toggle sichtbar, aber deaktiviert (TODO).
 const activeColorPrimary = computed(() => (
-  $q.dark.isActive
-    ? storeConfig.settings.colorPrimaryDark
-    : storeConfig.settings.colorPrimaryLight
+  storeConfig.settings.colorPrimaryLight
+  // TODO Dark/Light: $q.dark.isActive
+  //   ? storeConfig.settings.colorPrimaryDark
+  //   : storeConfig.settings.colorPrimaryLight
 ))
 
 const activePrimaryDefault = computed(() => (
-  $q.dark.isActive ? DEFAULT_PRIMARY_DARK : defaultPrimaryLight()
+  defaultPrimaryLight()
+  // TODO Dark/Light: $q.dark.isActive ? DEFAULT_PRIMARY_DARK : defaultPrimaryLight()
 ))
 
-const activePrimaryLabel = computed(() => t(
-  $q.dark.isActive
-    ? 'settings.menu.primaryDark'
-    : 'settings.menu.primaryLight'
-))
+const activePrimaryLabel = computed(() => t('settings.menu.primarySingle'))
 
 // Header-Verlauf: aktuelles Preset für den Swatch im Select
 const selectedHeaderGradient = computed(
@@ -2583,16 +2561,15 @@ function handlePwaCheckResult(event) {
  * @param color
  */
 function updateActivePrimary(color) {
-  const field = $q.dark.isActive ? 'colorPrimaryDark' : 'colorPrimaryLight'
-
-  storeConfig.settings[field] = color
+  // Vorerst immer die Light-Primärfarbe als globale Basis.
+  storeConfig.settings.colorPrimaryLight = color
+  // TODO Dark/Light: const field = $q.dark.isActive ? 'colorPrimaryDark' : 'colorPrimaryLight'
   storeConfig.applyColors()
 }
 
 function resetActivePrimary() {
-  const field = $q.dark.isActive ? 'colorPrimaryDark' : 'colorPrimaryLight'
-
-  storeConfig.settings[field] = activePrimaryDefault.value
+  storeConfig.settings.colorPrimaryLight = activePrimaryDefault.value
+  // TODO Dark/Light: Feld je aktivem Modus wählen.
   storeConfig.applyColors()
 }
 
@@ -2870,6 +2847,54 @@ function formatPersistedSyncText(summary, revision) {
 }
 
 /**
+ * Hover-Tooltip je Protokoll-Zeile: Migrationsversion der Hülle und –
+ * falls der Store ein eigenes Datenmodell trägt (Skilltrees) – dessen
+ * Version. So ist nach der Migration direkt sichtbar, ob der neue
+ * Stand (z. B. Skilltree-Datenmodell 3) bereits gespeichert ist.
+ *
+ * @param {Object} entry Protokoll-Eintrag
+ * @returns {string}
+ */
+function syncStoreMigrationText(entry) {
+  const meta = syncStoreMeta.value[entry.key]
+
+  if (!meta) {
+    return t('settings.sync.logMigrationUnknown')
+  }
+
+  const parts = [
+    t('settings.sync.logMigration', {version: meta.schemaVersion})
+  ]
+
+  if (meta.dataVersion !== null) {
+    parts.push(t('settings.sync.logDataVersion', {
+      version: meta.dataVersion
+    }))
+  }
+
+  return parts.join(' · ')
+}
+
+/**
+ * Kompakte Marke in der Protokoll-Zeile: Hülle, bei eigenem
+ * Datenmodell zusätzlich dessen Version (Skilltrees: `5·3`).
+ *
+ * @param {Object} entry Protokoll-Eintrag
+ * @returns {string}
+ */
+function syncStoreBadgeText(entry) {
+  const meta = syncStoreMeta.value[entry.key]
+
+  if (!meta) {
+    return '–'
+  }
+
+  return meta.dataVersion !== null
+    ? `${meta.schemaVersion}·${meta.dataVersion}`
+    : String(meta.schemaVersion)
+}
+
+/**
  * Leitet aus der gespeicherten Sync-Zusammenfassung die Richtung
  * für das Icon ab.
  *
@@ -2898,18 +2923,25 @@ async function refreshSyncStatus() {
 
     if (!syncUserEmail.value) {
       syncLogEntries.value = []
+      syncStoreMeta.value = {}
       syncLogLine.value = ''
       return
     }
 
     const entries = []
+    const storeMeta = {}
     let latest = 0
 
     for (const store of SYNC_STORES) {
       const info = await storageService.getSyncInfo(store.key)
+      const meta = await storageService.getStoreMeta(store.key)
       const revision = info?.lastSyncedRevision ?? null
       const summary = info?.lastSyncSummary ?? null
       const pending = pendingMergeStore.get(store.key)
+
+      if (meta) {
+        storeMeta[store.key] = meta
+      }
 
       if (pending) {
         entries.push(makeSyncLogEntry(
@@ -2935,6 +2967,7 @@ async function refreshSyncStatus() {
     }
 
     syncLogEntries.value = entries
+    syncStoreMeta.value = storeMeta
 
     // Live-Zeile eines Laufs nicht überschreiben; nur beim ersten
     // Öffnen (oder nach Reload) den letzten Stand zeigen.
@@ -4180,8 +4213,8 @@ onUnmounted(() => {
 /* V0.7: Sync-Protokoll – eine kompakte Zeile je Bereich */
 .sync-log-line {
   display: flex;
-  align-items: baseline;
-  gap: 4px;
+  align-items: center;
+  gap: 5px;
   font-size: 12px;
   line-height: 1.5;
   padding: 1px 2px;
@@ -4197,21 +4230,18 @@ onUnmounted(() => {
   border-left-color: var(--q-primary);
 }
 
-.sync-log-text {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.sync-log-count {
+  flex: 0 0 auto;
+  color: #9e9e9e;
+  font-variant-numeric: tabular-nums;
 }
 
-.sync-log-new {
+.sync-log-badge {
   flex: 0 0 auto;
-  padding: 0 3px;
-  border: 1px solid currentColor;
-  border-radius: 3px;
-  color: var(--q-primary);
   font-size: 9px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-transform: uppercase;
+  line-height: 1.3;
+  padding: 0 4px;
+  letter-spacing: 0.02em;
 }
 
 .sync-log-time {
@@ -4241,6 +4271,22 @@ onUnmounted(() => {
 .layout-settings__option {
   min-height: 28px;
   padding: 4px 16px;
+}
+
+.layout-settings__appearance {
+  padding: 2px 12px 6px;
+}
+
+.layout-settings__appearance-radio {
+  min-width: 0;
+  min-height: 24px;
+}
+
+.layout-settings__appearance-radio :deep(.q-radio__label) {
+  padding-left: 4px;
+
+  font-size: 0.8rem;
+  white-space: nowrap;
 }
 
 /* Farbchip für die Header-Verlauf-Presets (Select + Dropdown) */

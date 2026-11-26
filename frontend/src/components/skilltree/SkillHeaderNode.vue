@@ -40,6 +40,7 @@
     <!-- ZWEIG EINKLAPPEN (analog zum Skill-Node) -->
     <q-btn
       v-if="canCollapse"
+      ref="collapseButtonRef"
       class="skill-header-node__collapse"
       :class="{'skill-header-node__collapse--folded': collapsed}"
       :aria-label="collapseLabel"
@@ -175,12 +176,24 @@
         </q-menu>
       </q-btn>
     </div>
+
+    <!-- AUSKLAPP-MENÜ (nur wenn willentlich zugeklappte Nodes darunter sind) -->
+    <SkillExpandMenu
+      ref="expandMenuRef"
+      :target="collapseButtonEl"
+      :items="foldedDescendants"
+      :branch-collapsed="branchCollapsed"
+      @expand-all="emit('expand-all', data.id)"
+      @expand-keep-folded="emit('expand-keep-folded', data.id)"
+      @expand-folded="nodeId => emit('expand-folded', {parentId: data.id, nodeId})"
+    />
   </div>
 </template>
 
 <script setup>
 import {computed, inject, ref} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
+import SkillExpandMenu from '@/components/skilltree/SkillExpandMenu.vue'
 
 const props = defineProps({
   data: {
@@ -199,6 +212,18 @@ const props = defineProps({
     default: 0
   },
 
+  // true, wenn dieser Header als Zweig eingeklappt ist.
+  branchCollapsed: {
+    type: Boolean,
+    default: false
+  },
+
+  // Willentlich zugeklappte Nodes unterhalb dieses Headers ({id, title}).
+  foldedDescendants: {
+    type: Array,
+    default: () => []
+  },
+
   // true, solange dieser Header im Detail-Panel geöffnet ist.
   detailSelected: {
     type: Boolean,
@@ -211,7 +236,10 @@ const emit = defineEmits([
   'copy-node',
   'replace-node',
   'delete-node',
-  'toggle-collapse'
+  'toggle-collapse',
+  'expand-all',
+  'expand-keep-folded',
+  'expand-folded'
 ])
 
 const editMode = inject('skillTreeEditMode', ref(false))
@@ -256,6 +284,12 @@ const canCollapse = computed(
   () => props.descendantCount > 0 && !props.data.embeddedTreeId
 )
 
+const collapseButtonRef = ref(null)
+const expandMenuRef = ref(null)
+const collapseButtonEl = computed(
+  () => collapseButtonRef.value?.$el ?? undefined
+)
+
 const collapseLabel = computed(() => {
   const count = props.descendantCount
   const unit = count === 1 ? 'Node' : 'Nodes'
@@ -266,6 +300,13 @@ const collapseLabel = computed(() => {
 })
 
 function handleCollapseClick() {
+  // Beim Ausklappen mit willentlich zugeklappten Nodes: Auswahl-Menü
+  // statt alles auf einmal zu öffnen.
+  if (props.collapsed && props.foldedDescendants.length > 0) {
+    expandMenuRef.value?.openMenu()
+    return
+  }
+
   emit('toggle-collapse', props.data.id)
 }
 </script>

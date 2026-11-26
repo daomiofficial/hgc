@@ -51,6 +51,7 @@ import {
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
+import {mergeStoreData} from '@/services/sync/mergeService'
 
 // Mastery-Skala kommt zentral aus `skillProgress` (MASTERY_MAX).
 
@@ -79,6 +80,88 @@ function normalizeCollapsedSnapshots(value) {
   }
 
   return result
+}
+
+/**
+ * Liste eindeutiger Node-IDs (z. B. willentlich zugeklappte Skills).
+ * Defekte Werte ergeben eine leere Liste.
+ */
+function normalizeNodeIdList(value) {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return [...new Set(value.filter(id => typeof id === 'string'))]
+}
+
+/**
+ * Felder, die nur der Transport-/Merge-Schicht dienen und nicht zum
+ * fachlichen Tree-Inhalt gehören. Sie werden beim Hashen ausgeklammert,
+ * damit ein reiner Metadaten-Stempel keinen neuen Inhalt vortäuscht.
+ */
+const TREE_META_FIELDS = ['updatedAt', 'contentHash']
+
+function cloneJson(value) {
+  return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
+}
+
+/**
+ * Kleiner, deterministischer FNV-1a-Hash. Reicht für den Vergleich
+ * „hat sich dieser Tree geändert?“ und ist synchron verfügbar (kein
+ * `crypto.subtle`, das in älteren WebViews/HTTP fehlen kann).
+ *
+ * @param {string} value
+ * @returns {string} 8-stelliger Hex-Hash
+ */
+function hashString(value) {
+  let hash = 0x811c9dc5
+
+  for (let index = 0; index < value.length; index++) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193)
+  }
+
+  return (hash >>> 0).toString(16).padStart(8, '0')
+}
+
+/**
+ * Fachlicher Inhalt eines Trees ohne Sync-Metadaten.
+ *
+ * @param {Object|null|undefined} tree
+ * @returns {Object}
+ */
+function getTreeContent(tree) {
+  if (!tree || typeof tree !== 'object' || Array.isArray(tree)) {
+    return {}
+  }
+
+  const content = {...tree}
+
+  for (const field of TREE_META_FIELDS) {
+    delete content[field]
+  }
+
+  return content
+}
+
+/**
+ * Ergänzt einen Tree um `updatedAt` und `contentHash`.
+ *
+ * @param {Object} tree
+ * @param {number} [updatedAt] Vorhandener Stempel; 0 = unbekannt
+ *   (migrierter Altbestand) und wird nicht auf „jetzt“ gesetzt, damit
+ *   die Migration nicht alle Trees als frisch geändert markiert.
+ * @returns {Object}
+ */
+function withTreeMeta(tree, updatedAt) {
+  const content = getTreeContent(tree)
+  const stamp = Number(updatedAt)
+
+  return {
+    ...content,
+    updatedAt: Number.isFinite(stamp) ? stamp : 0,
+    contentHash: hashString(JSON.stringify(content))
+  }
 }
 
 export const useSkillTreeStore = defineStore('skilltree', () => {
@@ -113,17 +196,24 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
         return
       }
 
+      const migrated = migrateState(stored)
+
       console.log(
         'LOCALSTORAGE VOR MIGRATION:',
         stored?.trees?.martialarts?.version
       )
 
-      savedTrees.value = migrateState(stored)
+      savedTrees.value = migrated
       loadedOnce = true
 
       loadGeneration.value += 1
 
-      await saveStore()
+      // Nur schreiben, wenn die Migration wirklich etwas verändert hat.
+      // Früher wurde bei JEDEM Laden gespeichert – das löste unnötige
+      // Auto-Sync-Läufe aus, obwohl der Stand identisch war.
+      if (JSON.stringify(stored) !== JSON.stringify(migrated)) {
+        await saveStore({silent: true})
+      }
     } catch (error) {
       console.error(
         'Skilltree state konnte nicht geladen werden:',
@@ -145,14 +235,25 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     await loadStore()
   }
 
-  async function saveStore() {
+  /**
+   * Schreibt den gesamten Store (localStorage kennt keine Teil-Writes).
+   *
+   * @param {{silent?: boolean}} [options] `silent` unterdrückt die
+   *   Auto-Sync-Benachrichtigung (nur Migration/Reparatur).
+   */
+  async function saveStore({silent = false} = {}) {
     console.log(
       'LOCALSTORAGE WIRD GESPEICHERT:',
       savedTrees.value.trees?.martialarts?.version
     )
 
     try {
-      await storageService.save(STORAGE_KEYS.skilltrees, savedTrees.value)
+      await storageService.save(
+        STORAGE_KEYS.skilltrees,
+        savedTrees.value,
+        null,
+        {silent}
+      )
     } catch (error) {
       console.error(
         'Skilltree state konnte nicht gespeichert werden:',
@@ -174,18 +275,165 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     return savedTrees.value.trees[skillTreeId] || null
   }
 
-  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}, collapsedNodes, collapsedSnapshots) {
+  /**
+   * Lädt genau einen Tree (nach `ensureLoaded()`). Der lokale
+   * Speicher bleibt ein Objekt; die Granularität liegt in der API und
+   * in den Metadaten, damit Sync/Chunking später nur diesen Tree
+   * anfassen muss.
+   *
+   * @param {string} skillTreeId
+   * @returns {Promise<Object|null>}
+   */
+  async function loadTree(skillTreeId) {
+    await ensureLoaded()
+    return getSkillTree(skillTreeId)
+  }
+
+  function listTreeIds() {
+    return Object.keys(savedTrees.value.trees ?? {})
+  }
+
+  /**
+   * Metadaten eines Trees für Sync/Merge/Anzeige – ohne Nodes/Edges
+   * zu kopieren.
+   *
+   * @param {string} skillTreeId
+   * @returns {{treeId: string, version: number, updatedAt: number,
+   *   contentHash: string|null, nodeCount: number, edgeCount: number}|null}
+   */
+  function getTreeMeta(skillTreeId) {
+    const tree = savedTrees.value.trees[skillTreeId]
+
+    if (!tree) {
+      return null
+    }
+
+    return {
+      treeId: skillTreeId,
+      version: Number(tree.version) || 1,
+      updatedAt: Number(tree.updatedAt) || 0,
+      contentHash: tree.contentHash ?? null,
+      nodeCount: Array.isArray(tree.nodes) ? tree.nodes.length : 0,
+      edgeCount: Array.isArray(tree.edges) ? tree.edges.length : 0
+    }
+  }
+
+  /**
+   * Manifest-fähige Liste aller Tree-Metadaten (ohne Nodes/Edges).
+   * Grundlage für den späteren Per-Tree-Vergleich im Sync.
+   *
+   * @returns {Array<Object>}
+   */
+  function listTreeMeta() {
+    return listTreeIds()
+      .map(treeId => getTreeMeta(treeId))
+      .filter(Boolean)
+  }
+
+  /**
+   * Schreibt EINEN Tree in den Store und aktualisiert nur dann
+   * `updatedAt`, wenn sich der fachliche Inhalt geändert hat.
+   *
+   * @param {string} skillTreeId
+   * @param {Object} tree
+   * @param {{touch?: boolean}} [options] `touch: false` behält den
+   *   bisherigen Stempel (z. B. beim Übernehmen eines Serverstands).
+   * @returns {{changed: boolean, record: Object|null}}
+   */
+  function writeTreeRecord(skillTreeId, tree, {touch = true} = {}) {
+    if (!skillTreeId || !tree || typeof tree !== 'object') {
+      return {changed: false, record: null}
+    }
+
+    const existing = savedTrees.value.trees[skillTreeId] ?? null
+    const content = getTreeContent(tree)
+    const contentHash = hashString(JSON.stringify(content))
+    const changed = !existing || existing.contentHash !== contentHash
+    const previousUpdatedAt = Number(existing?.updatedAt) || 0
+    const providedUpdatedAt = Number(tree.updatedAt)
+    let updatedAt = previousUpdatedAt
+
+    if (changed && touch) {
+      updatedAt = Date.now()
+    } else if (Number.isFinite(providedUpdatedAt)) {
+      // `touch: false`: einen bewusst mitgegebenen Stempel (z. B. aus
+      // einem per-Tree-Merge) übernehmen, statt ihn zu verwerfen.
+      updatedAt = providedUpdatedAt
+    }
+
+    const record = {...content, updatedAt, contentHash}
+
+    savedTrees.value.trees[skillTreeId] = record
+
+    if (changed) {
+      saveStore()
+    }
+
+    return {changed, record}
+  }
+
+  /**
+   * Speichert genau einen Tree. Für Import, Sync und spätere
+   * Chunk-Operationen; die übrigen Trees bleiben unberührt.
+   *
+   * @param {string} skillTreeId
+   * @param {Object} tree
+   * @param {{touch?: boolean}} [options]
+   * @returns {boolean} true, wenn sich der Inhalt geändert hat
+   */
+  function saveTree(skillTreeId, tree, options = {}) {
+    return writeTreeRecord(skillTreeId, tree, options).changed
+  }
+
+  /**
+   * Entfernt genau einen Tree.
+   *
+   * @param {string} skillTreeId
+   * @returns {boolean}
+   */
+  function removeTree(skillTreeId) {
+    if (!Object.prototype.hasOwnProperty.call(
+      savedTrees.value.trees,
+      skillTreeId
+    )) {
+      return false
+    }
+
+    delete savedTrees.value.trees[skillTreeId]
+    saveStore()
+
+    return true
+  }
+
+  /**
+   * Aktualisiert den Änderungsstempel eines bereits im Speicher
+   * veränderten Trees (z. B. nach Mastery/XP-Buchungen).
+   *
+   * @param {string} skillTreeId
+   * @returns {boolean}
+   */
+  function touchTree(skillTreeId) {
+    const tree = savedTrees.value.trees[skillTreeId]
+
+    if (!tree) {
+      return false
+    }
+
+    return writeTreeRecord(skillTreeId, tree).changed
+  }
+
+  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}, collapsedNodes, collapsedSnapshots, selfCollapsedNodes) {
     const existing = savedTrees.value.trees[skillTreeId] ?? {}
 
-    savedTrees.value.trees[skillTreeId] = {
+    const next = {
       ...existing,
       version,
-      nodes: JSON.parse(JSON.stringify(nodes)),
-      edges: JSON.parse(JSON.stringify(edges)),
+      nodes: cloneJson(nodes),
+      edges: cloneJson(edges),
       // Nutzer-Overrides für Kanten (gelöscht / Typ geändert). Werden bei
       // Seed-Migrationen erneut angewendet, damit gelöschte Seed-Kanten
       // nicht zurückkehren.
-      edgeOverrides: JSON.parse(JSON.stringify(edgeOverrides)),
+      edgeOverrides: cloneJson(edgeOverrides),
 
       // UI-Zustand: eingeklappte Zweige. Ohne Argument bleibt der
       // bisherige Stand erhalten (zahlreiche Aufrufer kennen das Feld
@@ -203,6 +451,12 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
         ? (existing.collapsedSnapshots ?? {})
         : normalizeCollapsedSnapshots(collapsedSnapshots),
 
+      // „Willentlich zugeklappt“: Skills, die der Nutzer per Chevron selbst
+      // in ihren Parent eingeklappt hat. Nur der Button setzt diese IDs.
+      selfCollapsedNodes: selfCollapsedNodes === undefined
+        ? (existing.selfCollapsedNodes ?? [])
+        : normalizeNodeIdList(selfCollapsedNodes),
+
       // Multi-Skilltree-Grundlage: Territory wächst nur, wird nie
       // verkleinert. Die Composition bleibt beim normalen Speichern
       // unangetastet und wird separat über die Subtree-Helfer gepflegt.
@@ -210,13 +464,11 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       composition: existing.composition ?? {subtrees: []}
     }
 
-    saveStore()
+    writeTreeRecord(skillTreeId, next)
   }
 
   function resetSkillTree(skillTreeId) {
-    delete savedTrees.value.trees[skillTreeId]
-
-    saveStore()
+    removeTree(skillTreeId)
   }
 
   // region SKILL REFERENCE / MASTERY
@@ -286,7 +538,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       node.data.state = 'active'
     }
 
-    saveStore()
+    touchTree(skillRef.treeId)
 
     return applied
   }
@@ -314,7 +566,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
     node.data.xp = next
 
-    saveStore()
+    touchTree(skillRef.treeId)
 
     return applied
   }
@@ -390,7 +642,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       }
     }
 
-    saveStore()
+    writeTreeRecord(mainTreeId, trees[mainTreeId])
 
     return {ok: true}
   }
@@ -436,7 +688,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       }
     }
 
-    saveStore()
+    writeTreeRecord(mainTreeId, savedTrees.value.trees[mainTreeId])
 
     return true
   }
@@ -472,7 +724,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       }
     }
 
-    saveStore()
+    writeTreeRecord(mainTreeId, savedTrees.value.trees[mainTreeId])
 
     return true
   }
@@ -516,7 +768,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       }
     }
 
-    saveStore()
+    writeTreeRecord(mainTreeId, savedTrees.value.trees[mainTreeId])
 
     return true
   }
@@ -553,7 +805,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       }
     }
 
-    saveStore()
+    writeTreeRecord(mainTreeId, savedTrees.value.trees[mainTreeId])
 
     return true
   }
@@ -573,7 +825,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       )
     }
 
-    saveStore()
+    writeTreeRecord(skillTreeId, savedTrees.value.trees[skillTreeId])
 
     return true
   }
@@ -598,10 +850,15 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
         territoryChanged = true
       }
 
-      normalizedTrees[id] = {
-        ...tree,
-        territory
-      }
+      // Metadaten erhalten: eine Composition-Bereinigung ist kein
+      // inhaltlicher Neu-Schreibvorgang für jeden Tree.
+      normalizedTrees[id] = withTreeMeta(
+        {
+          ...tree,
+          territory
+        },
+        tree.updatedAt ?? 0
+      )
     }
 
     if (changed || territoryChanged) {
@@ -666,6 +923,24 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     })
   }
 
+  /**
+   * UI-/Kompositionszustand, der bei einer strukturellen Seed-Migration
+   * erhalten bleiben soll. Territory wird bewusst NICHT übernommen –
+   * es wird aus den neuen Nodes neu berechnet, damit ein alter, zu
+   * großer Rahmen nicht stehen bleibt.
+   *
+   * @param {Object|null|undefined} source Alter Tree-Stand
+   * @returns {Object}
+   */
+  function preserveTreeUiState(source) {
+    return {
+      edgeOverrides: source?.edgeOverrides ?? {},
+      collapsedNodes: source?.collapsedNodes,
+      collapsedSnapshots: source?.collapsedSnapshots,
+      composition: source?.composition
+    }
+  }
+
   function migrateTrees(state) {
     const trees = {
       ...state.trees
@@ -695,7 +970,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
       trees.martialarts = {
         ...createMartialArtsState(),
-        edgeOverrides: martialArts.edgeOverrides ?? {}
+        ...preserveTreeUiState(martialArts)
       }
     }
 
@@ -734,7 +1009,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
         trees.strength = currentStrengthVersion < 2
           ? {
             ...createStrengthState(),
-            edgeOverrides: strength.edgeOverrides ?? {}
+            ...preserveTreeUiState(strength)
           }
           : {
             ...migrateStrengthState(trees.strength, currentStrengthVersion),
@@ -808,16 +1083,21 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
    * Ergänzt die Multi-Skilltree-Grundlage für alle gespeicherten Trees:
    * - Composition bereinigen (fehlende Referenzen, Duplikate, Zyklen)
    * - Territory berechnen bzw. so erweitern, dass alle Nodes hineinpassen
+   * - Per-Tree-Metadaten (`updatedAt`, `contentHash`) setzen; vorhandene
+   *   Stempel bleiben erhalten, migrierte Altbestände starten bei 0.
    */
   function prepareStoredTrees(trees) {
     const {trees: sanitizedTrees} = sanitizeTreeCompositions(trees)
     const preparedTrees = {}
 
     for (const [id, tree] of Object.entries(sanitizedTrees)) {
-      preparedTrees[id] = {
-        ...tree,
-        territory: expandTerritory(tree.territory, tree.nodes)
-      }
+      preparedTrees[id] = withTreeMeta(
+        {
+          ...tree,
+          territory: expandTerritory(tree.territory, tree.nodes)
+        },
+        tree.updatedAt ?? 0
+      )
     }
 
     return preparedTrees
@@ -1286,6 +1566,45 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
   // endregion MIGRATION
 
+  // region PER-TREE MERGE
+
+  /**
+   * Dreier-Merge für EINEN Tree. Nutzt denselben Merge-Kern wie der
+   * Whole-Store-Sync, aber mit den per-Tree-Stempeln als Konflikt-
+   * entscheidung. Persistiert bewusst nicht – der Aufrufer entscheidet,
+   * ob das Ergebnis übernommen wird.
+   *
+   * @param {string} skillTreeId
+   * @param {Object|null} base Basisstand des Trees (letzter Sync)
+   * @param {Object|null} local lokaler Tree
+   * @param {Object|null} server Server-Tree
+   * @returns {{tree: Object, report: Object}}
+   */
+  function mergeTree(skillTreeId, base, local, server) {
+    const localUpdatedAt = Number(local?.updatedAt) || 0
+    const serverUpdatedAt = Number(server?.updatedAt) || 0
+
+    const {data, report} = mergeStoreData(
+      base ?? null,
+      local ?? null,
+      server ?? null,
+      {
+        local: localUpdatedAt,
+        server: serverUpdatedAt
+      }
+    )
+
+    return {
+      tree: withTreeMeta(
+        data,
+        Math.max(localUpdatedAt, serverUpdatedAt)
+      ),
+      report
+    }
+  }
+
+  // endregion PER-TREE MERGE
+
   // region INITIALIZATION
 
   // Kein automatisches Laden hier: Der SkillTree ruft loadStore()
@@ -1309,6 +1628,16 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     getSkillNode,
     addSkillMastery,
     addSkillXp,
+
+    // Per-Tree-API (Phase 1: lokale Granularität + Merge-Basis)
+    loadTree,
+    saveTree,
+    removeTree,
+    listTreeIds,
+    listTreeMeta,
+    getTreeMeta,
+    touchTree,
+    mergeTree,
 
     // Multi-Skilltree-Grundlage (Schritt 1)
     getTreeUsage,

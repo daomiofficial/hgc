@@ -83,8 +83,12 @@ export const useStoreQuestStatistics = defineStore(
     // region QUESTS
 
     // Fügt einen erledigten Quest für den heutigen Tag zur Statistik hinzu.
+    // Bei bestehendem Eintrag werden Zähler/Modus nachgezogen; die
+    // Schwierigkeit bleibt als XP-Snapshot unverändert.
     function trackQuest(quest) {
       const date = getLocalDateKey()
+      const count = Math.max(0, Math.floor(Number(quest.value) || 0))
+      const valueXpMode = quest.valueXpMode === 'perCheck' ? 'perCheck' : 'single'
 
       if (!statistics.value[date]) {
         statistics.value[date] = []
@@ -95,6 +99,18 @@ export const useStoreQuestStatistics = defineStore(
       )
 
       if (existingEntry) {
+        if (
+          existingEntry.name !== quest.name ||
+          existingEntry.count !== count ||
+          existingEntry.valueXpMode !== valueXpMode
+        ) {
+          existingEntry.name = quest.name
+          existingEntry.count = count
+          existingEntry.valueXpMode = valueXpMode
+          touch(existingEntry)
+          saveStore()
+        }
+
         return
       }
 
@@ -104,13 +120,93 @@ export const useStoreQuestStatistics = defineStore(
         name: quest.name,
         // Snapshot der Schwierigkeit: spätere Änderungen an der Quest
         // verändern die bereits verdienten XP nicht.
-        difficulty: String(quest.difficulty || '')
+        difficulty: String(quest.difficulty || ''),
+        count,
+        valueXpMode
       }
 
       touch(newEntry)
 
       statistics.value[date].push(newEntry)
 
+      saveStore()
+    }
+
+    /**
+     * Synchronisiert den Zählerstand einer Quest mit der Statistik.
+     * „single“ zählt nur, solange die Checkbox gesetzt ist; „perCheck“
+     * bucht nur das Tages-Delta, damit ein fortlaufender Zähler nicht an
+     * jedem Folgetag komplett neu als XP zählt.
+     */
+    function syncQuestValue(quest, previousValue = null) {
+      const count = Math.max(0, Math.floor(Number(quest.value) || 0))
+      const mode = quest.valueXpMode === 'perCheck' ? 'perCheck' : 'single'
+
+      if (mode === 'single') {
+        if (quest.checked !== true) {
+          untrackQuest(quest.id)
+
+          return
+        }
+
+        trackQuest(quest)
+
+        return
+      }
+
+      const previous = Math.max(0, Math.floor(Number(previousValue) || 0))
+      const delta = count - previous
+
+      if (delta === 0) {
+        return
+      }
+
+      const date = getLocalDateKey()
+
+      if (!statistics.value[date]) {
+        statistics.value[date] = []
+      }
+
+      const existingEntry = statistics.value[date].find(
+        entry => entry.questId === quest.id
+      )
+
+      if (!existingEntry) {
+        if (delta <= 0) {
+          return
+        }
+
+        const newEntry = {
+          id: crypto.randomUUID(),
+          questId: quest.id,
+          name: quest.name,
+          difficulty: String(quest.difficulty || ''),
+          count: delta,
+          valueXpMode: 'perCheck'
+        }
+
+        touch(newEntry)
+        statistics.value[date].push(newEntry)
+        saveStore()
+
+        return
+      }
+
+      const nextCount = Math.max(0, (Math.floor(Number(existingEntry.count) || 0)) + delta)
+
+      if (nextCount === 0) {
+        statistics.value[date] = statistics.value[date].filter(
+          entry => entry !== existingEntry
+        )
+        saveStore()
+
+        return
+      }
+
+      existingEntry.count = nextCount
+      existingEntry.name = quest.name
+      existingEntry.valueXpMode = 'perCheck'
+      touch(existingEntry)
       saveStore()
     }
 
@@ -314,6 +410,7 @@ export const useStoreQuestStatistics = defineStore(
       resetStore,
       trackQuest,
       untrackQuest,
+      syncQuestValue,
       trackDaily,
       untrackDaily,
       touchEntry,

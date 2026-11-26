@@ -55,6 +55,10 @@ function normalizeQuest(quest) {
   }
   if (!Array.isArray(quest.types)) quest.types = []
   if (typeof quest.priority !== 'number') quest.priority = 0
+  if (typeof quest.valueXpMode !== 'string' || !['single', 'perCheck'].includes(quest.valueXpMode)) {
+    quest.valueXpMode = 'single'
+  }
+  if (quest.valueXpMode === 'perCheck') quest.checked = false
   if (!Array.isArray(quest.children)) quest.children = []
 
   for (const child of quest.children) {

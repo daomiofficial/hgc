@@ -13,7 +13,7 @@
       >
         <div class="questline-bubble__heading">
           <div class="questline-bubble__title">{{ title }}</div>
-          <div class="questline-bubble__step">
+          <div class="questline-bubble__step" v-if="step > 0">
             Schritt {{ step }} von {{ stepCount }}
           </div>
         </div>
@@ -45,6 +45,18 @@
         <RichTextView :model-value="text"/>
       </div>
 
+      <div
+        v-if="actions.length"
+        class="questline-bubble__actions questline-bubble__actions--list"
+      >
+        <QuestlineResponseButton
+          v-for="action in actions"
+          :key="action.id"
+          :title="action.title"
+          @select="$emit('select', action)"
+        />
+      </div>
+
       <div class="questline-bubble__actions">
         <q-btn
           class="toolbar-btn"
@@ -63,16 +75,18 @@
 import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
 
 import RichTextView from '@/components/general/RichTextView.vue'
+import QuestlineResponseButton from '@/components/questlines/QuestlineResponseButton.vue'
 
 defineProps({
   title: {type: String, default: ''},
   step: {type: Number, default: 1},
   stepCount: {type: Number, default: 1},
   text: {type: String, default: ''},
-  imageUrl: {type: String, default: ''}
+  imageUrl: {type: String, default: ''},
+  actions: {type: Array, default: () => []}
 })
 
-defineEmits(['advance'])
+defineEmits(['advance', 'select'])
 
 // Freiflug: Die Bubble schwebt fix über der Seite und lässt sich am Kopf
 // frei verschieben. Phase 2 ergänzt das harte Viewport-Safe-Area-Handling;
@@ -267,5 +281,11 @@ onBeforeUnmount(stopDrag)
   justify-content: center;
 
   padding: 4px 12px 10px;
+}
+
+.questline-bubble__actions--list {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
 }
 </style>

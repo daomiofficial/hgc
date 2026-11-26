@@ -34,7 +34,7 @@
 import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 
 export const QUESTLINE_SEED_VERSION = 6
-export const QUESTLINE_SEED_CONTENT_VERSION = 35
+export const QUESTLINE_SEED_CONTENT_VERSION = 36
 
 // Harte Obergrenze für Seed-Antworten: pro Block höchstens fünf Buttons.
 // Nutzer-Inhalte bleiben davon unberührt.
@@ -67,157 +67,15 @@ export const QUESTLINE_SEEDS = [
     title: 'Erwachen',
     trigger: 'manual',
     active: true,
-    blocks: [
+    // Content 36: reine Aktions-Questline ohne Dialoge.
+    blocks: [],
+    actions: [
       {
-        id: 'questline-seed-wake-intro',
-        type: 'text',
-        title: 'Guten Morgen',
-        text: [
-          '<p><strong>Guten Morgen!</strong></p>',
-          '<p>Womit möchtest du in den Tag starten?</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-wake-response-sleep-module',
-            title: 'Sleep-Modul öffnen',
-            trigger: 'open-rlg-module',
-            target: 'sleep',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-wake-response-plan',
-            title: 'Tagesplan öffnen',
-            trigger: 'open-route',
-            target: '/rlg',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-wake-response-morning-flow',
-            title: 'Morning Flow starten',
-            trigger: 'open-route',
-            target: '/builder',
-            subsection: 'Morning Flow',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-wake-response-food',
-            title: 'Frühstück planen',
-            trigger: 'open-route',
-            target: '/nutrition',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-wake-response-music',
-            title: 'Musik starten',
-            trigger: 'open-music',
-            target: 'resume',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-wake-rlg-info',
-        type: 'text',
-        title: 'Tagesplan im RLG',
-        parentResponseId: 'questline-seed-wake-response-plan',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Dein Tagesplan im RLG.</strong></p>',
-          '<p>Hier pflegst du deinen Tag: Quests und Dailies abhaken, ',
-          'Timer starten, Notizen festhalten und Werte in Bar oder Ticker ',
-          'beobachten.</p>',
-          '<p>Wenn du fertig bist, kehrst du zur Storyline zurück.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-wake-response-back-storyline',
-            title: 'Fertig – zur Storyline',
-            trigger: 'open-route',
-            target: '/storyline',
-            closeNarrator: true
-          },
-          {
-            id: 'questline-seed-wake-response-rlg-quests',
-            title: 'Quests öffnen',
-            trigger: 'open-rlg-module',
-            target: 'quests',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-wake-response-rlg-timer',
-            title: 'Timer öffnen',
-            trigger: 'open-rlg-module',
-            target: 'timer',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-wake-response-rlg-stay',
-            title: 'Im RLG bleiben',
-            trigger: 'stay',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-wake-workout-info',
-        type: 'text',
-        title: 'Morning Flow im Builder',
-        parentResponseId: 'questline-seed-wake-response-morning-flow',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Dein Morning Flow im Workout Builder.</strong></p>',
-          '<p>Wähle die Playlist, starte das Video und tracke Sätze und ',
-          'Wiederholungen direkt daneben. Im Vollbild hat der Video-Player ',
-          'Vorrang – der Narrator tritt so lange zurück.</p>',
-          '<p>Wenn du fertig bist, geht es zurück zur Storyline.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-wake-response-workout-back',
-            title: 'Fertig – zur Storyline',
-            trigger: 'open-route',
-            target: '/storyline',
-            closeNarrator: true
-          },
-          {
-            id: 'questline-seed-wake-response-workout-stay',
-            title: 'Im Builder bleiben',
-            trigger: 'stay',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-wake-food-info',
-        type: 'text',
-        title: 'Frühstück im Tracker',
-        parentResponseId: 'questline-seed-wake-response-food',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Dein Frühstück im Ernährungstracker.</strong></p>',
-          '<p>Suche Lebensmittel oder Rezepte, wähle die Menge und ordne ',
-          'sie dem Frühstück zu. Eigene Lebensmittel kannst du dort ebenfalls ',
-          'anlegen.</p>',
-          '<p>Wenn du fertig bist, geht es zurück zur Storyline.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-wake-response-food-back',
-            title: 'Fertig – zur Storyline',
-            trigger: 'open-route',
-            target: '/storyline',
-            closeNarrator: true
-          },
-          {
-            id: 'questline-seed-wake-response-food-stay',
-            title: 'Im Tracker bleiben',
-            trigger: 'stay',
-            target: '',
-            closeNarrator: false
-          }
-        ]
+        id: 'questline-seed-wake-action-sleep',
+        title: 'Sleep-Modul öffnen',
+        trigger: 'open-rlg-module',
+        target: 'sleep',
+        closeNarrator: false
       }
     ],
     seedAddedIn: 3
@@ -593,164 +451,18 @@ export const QUESTLINE_SEEDS = [
     title: 'Schlafen',
     trigger: 'manual',
     active: true,
-    blocks: [
+    // Content 36: reine Aktions-Questline ohne Dialoge.
+    blocks: [],
+    actions: [
       {
-        id: 'questline-seed-sleep-intro',
-        type: 'text',
-        title: 'Feierabend',
-        text: [
-          '<p><strong>Der Tag ist vorbei.</strong></p>',
-          '<p>Möchtest du noch etwas abschließen oder direkt ',
-          'Feierabend machen?</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-sleep-response-sleep-module',
-            title: 'Sleep-Modul öffnen',
-            trigger: 'open-rlg-module',
-            target: 'sleep',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-sleep-response-rlg',
-            title: 'Tagesabschluss im RLG',
-            trigger: 'open-route',
-            target: '/rlg',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-sleep-response-stats',
-            title: 'Statistik ansehen',
-            trigger: 'open-route',
-            target: '/statistics',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-sleep-response-food',
-            title: 'Ernährung nachtragen',
-            trigger: 'open-route',
-            target: '/nutrition',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-sleep-response-later',
-            title: 'Gute Nacht',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-sleep-module-info',
-        type: 'text',
-        title: 'Sleep-Modul',
-        parentResponseId: 'questline-seed-sleep-response-sleep-module',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Schlaf erfassen.</strong></p>',
-          '<p>Im Sleep-Modul trägst du Aufwachen oder Schlafen direkt ein.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-sleep-response-module-open',
-            title: 'Sleep-Modul öffnen',
-            trigger: 'open-rlg-module',
-            target: 'sleep',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-sleep-response-module-stay',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-sleep-rlg-info',
-        type: 'text',
-        title: 'Tagesabschluss',
-        parentResponseId: 'questline-seed-sleep-response-rlg',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Den Tag abschließen.</strong></p>',
-          '<p>Im RLG hakst du Quests ab und ordnest den Tag.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-sleep-response-rlg-open',
-            title: 'RLG öffnen',
-            trigger: 'open-route',
-            target: '/rlg',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-sleep-response-rlg-stay',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-sleep-stats-info',
-        type: 'text',
-        title: 'Statistik',
-        parentResponseId: 'questline-seed-sleep-response-stats',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Deine Entwicklung.</strong></p>',
-          '<p>Die Statistik zeigt dir deine Einträge und Muster.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-sleep-response-stats-open',
-            title: 'Statistik öffnen',
-            trigger: 'open-route',
-            target: '/statistics',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-sleep-response-stats-stay',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-sleep-food-info',
-        type: 'text',
-        title: 'Ernährung nachtragen',
-        parentResponseId: 'questline-seed-sleep-response-food',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Noch etwas offen?</strong></p>',
-          '<p>Im Tracker kannst du Mahlzeiten nachtragen.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-sleep-response-food-open',
-            title: 'Tracker öffnen',
-            trigger: 'open-route',
-            target: '/nutrition',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-sleep-response-food-stay',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
+        id: 'questline-seed-sleep-action-sleep',
+        title: 'Sleep-Modul öffnen',
+        trigger: 'open-rlg-module',
+        target: 'sleep',
+        closeNarrator: false
       }
     ],
-    seedAddedIn: 3
+    seedAddedIn: 2
   },
   {
     id: HELP_QUESTLINE_SEED_ID,

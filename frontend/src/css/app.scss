@@ -101,6 +101,15 @@ body.body--dark *::-webkit-scrollbar-thumb {
   box-shadow: none !important;
 }
 
+/*
+ * QBtnToggle: Der aktive Button nutzt denselben Verlauf wie der Header.
+ * Die Variable wird in storeConfig.js aus dem Header-Verlauf-Preset gesetzt
+ * und folgt Primärfarbe/Header-Verlauf automatisch.
+ */
+.q-btn-toggle .q-btn[aria-pressed="true"] {
+  background: var(--hgc-header-gradient, var(--q-primary)) !important;
+}
+
 .body--dark .rlg-module {
   background: #151515;
   border: 1px solid rgba(255, 255, 255, 0.08);

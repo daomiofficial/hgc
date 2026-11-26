@@ -13,7 +13,10 @@
  * -------------------------------------------------------------------------
  */
 
-export const SKILLTREE_SCHEMA_VERSION = 2
+// v3: Jeder Tree trägt eigene Sync-Metadaten (`updatedAt`, `contentHash`),
+// damit einzelne Trees unabhängig verglichen, geladen und gespeichert
+// werden können. Die Hülle bleibt `{schemaVersion, trees}`.
+export const SKILLTREE_SCHEMA_VERSION = 3
 
 // Großzügiger Rand um den tatsächlichen Inhalt. Node-Maße sind im Store
 // nicht bekannt (werden erst im Canvas gemessen); 200 × 150 ist die

@@ -162,6 +162,25 @@ export const useStoreQuestlineRunner = defineStore(
     }
 
     /**
+     * Aktionen ohne Dialog (Weg A): Buttons auf Questline-Ebene. Nur ein
+     * Titel macht sie sichtbar – der Narrator blendet unbenannte aus.
+     */
+    function hasQuestlineActions(questline) {
+      return (questline?.actions ?? []).some(
+        action => String(action?.title || '').trim() !== ''
+      )
+    }
+
+    /**
+     * Spielfähig = Text-Blöcke ODER Aktionen. Vorher verlangte der Runner
+     * zwingend einen Wurzel-Block mit Text; eine reine Aktions-Questline
+     * galt dadurch als leer und ließ sich nicht starten.
+     */
+    function hasPlayableContent(questline) {
+      return hasPlayableRoot(questline) || hasQuestlineActions(questline)
+    }
+
+    /**
      * Erster spielbarer Unterdialog einer Antwort. Die Besitzerkante liegt
      * in `parentResponseId`; `nextBlockId` bleibt für Verweise.
      */
@@ -430,7 +449,7 @@ export const useStoreQuestlineRunner = defineStore(
         return false
       }
 
-      const hasContent = hasPlayableRoot(questline)
+      const hasContent = hasPlayableContent(questline)
 
       if (!hasContent) {
         return false
@@ -466,7 +485,7 @@ export const useStoreQuestlineRunner = defineStore(
         return false
       }
 
-      const hasContent = hasPlayableRoot(questline)
+      const hasContent = hasPlayableContent(questline)
 
       if (!hasContent) {
         return false
@@ -498,8 +517,10 @@ export const useStoreQuestlineRunner = defineStore(
       currentId.value = questline.id
       const startIndex = firstRootIndex()
 
-      if (startIndex === -1) {
-        // Kein spielbarer Wurzel-Dialog: Die Questline hat keinen Start.
+      // Kein Wurzel-Dialog, aber Aktionen: Der Narrator öffnet als
+      // Aktions-Fläche (stepIndex = -1, kein Text, nur Buttons).
+      if (startIndex === -1 && !hasQuestlineActions(questline)) {
+        // Weder Dialog noch Aktion: Die Questline hat keinen Start.
         currentId.value = null
         scheduleNext()
 
