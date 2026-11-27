@@ -177,9 +177,9 @@ Grundregeln:
 
 ## 6. Sync-Sicherheit
 
-- 16 Stores werden synchronisiert; Payload ist **Klartext-JSON** (u. a.
-  Charakter-Profil, Questlines, Schlaf-Tracker, user-eigene Sprachtexte,
-  Icon-Bibliothek).
+- 18 Stores werden synchronisiert; Payload ist **Klartext-JSON** (u. a.
+  Charakter-Profil, Questlines, Schlaf-Tracker, Journal/Tagebuchtexte,
+  user-eigene Sprachtexte, Icon-Bibliothek).
 - Server-Funktion `hgc_sync_push` hat einen Revisions-Guard
   (`p_expected_revision`); Client nutzt ihn als Preflight.
 - Client-Sicherheit:

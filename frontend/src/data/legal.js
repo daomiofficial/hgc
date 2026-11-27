@@ -198,7 +198,7 @@ export const privacyContent = {
         heading: 'Konto, Anmeldung und Sync (optional)',
         paragraphs: [
           'Die Anmeldung ist freiwillig und erfolgt mit E-Mail-Adresse und Passwort über Supabase Auth. Das Passwort wird von Supabase gehasht gespeichert und ist für uns nicht lesbar. Das Sitzungs-Token liegt im Browser; ein kurzer Auth-Cache (30 Sekunden) nur im Arbeitsspeicher.',
-          'Nach der Anmeldung kannst du ausgewählte Bereiche zwischen Geräten abgleichen. Übertragen werden die Daten dieser Bereiche als JSON: Workout-Statistiken, Workout-Vorlagen, ToDo-Statistiken, Schlaf-Tracker (Schlaf-/Wach-Zeiten), RLG-Seite, RLG-Zusatzseiten (links/rechts), RLG-Einstellungen, Ernährung, Statistik-Ziele, Quellen, Skilltree-Inhalte, Skilltree-Einstellungen, Charakter-Profil, Questlines, user-eigene Sprachtexte und die Icon-Bibliothek (Favoriten/zuletzt genutzte Icons). Gespeichert wird das je Konto und Bereich getrennt in der Tabelle hgc_sync_docs.',
+          'Nach der Anmeldung kannst du ausgewählte Bereiche zwischen Geräten abgleichen. Übertragen werden die Daten dieser Bereiche als JSON: Workout-Statistiken, Workout-Vorlagen, ToDo-Statistiken, Schlaf-Tracker (Schlaf-/Wach-Zeiten), Aktivitäten (Walk: Dauer/Distanz), RLG-Seite, RLG-Zusatzseiten (links/rechts), RLG-Einstellungen, Ernährung, Statistik-Ziele, Quellen, Skilltree-Inhalte, Skilltree-Einstellungen, Charakter-Profil, Questlines, Journal (Tagebuchtexte pro Tag inkl. Vorlage), user-eigene Sprachtexte und die Icon-Bibliothek (Favoriten/zuletzt genutzte Icons). Gespeichert wird das je Konto und Bereich getrennt in der Tabelle hgc_sync_docs.',
           'Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der von dir gewünschten Funktion). Ohne Anmeldung findet kein Upload statt.'
         ]
       },
@@ -260,7 +260,7 @@ export const privacyContent = {
       {
         heading: 'Gesundheitsbezogene Angaben',
         paragraphs: [
-          'Ernährungseinträge, Trainingsdaten und Schlafzeiten können Rückschlüsse auf Gesundheit zulassen. Sie bleiben lokal und werden nur dann in die Cloud übertragen, wenn du den jeweiligen Bereich synchronisierst. [TODO: rechtliche Einordnung prüfen (Art. 9 DSGVO).]'
+          'Ernährungseinträge, Trainingsdaten, Schlafzeiten und Tagebuchtexte (Journal) können Rückschlüsse auf Gesundheit und persönliche Lebensumstände zulassen. Sie bleiben lokal und werden nur dann in die Cloud übertragen, wenn du den jeweiligen Bereich synchronisierst. [TODO: rechtliche Einordnung prüfen (Art. 9 DSGVO).]'
         ]
       },
       {
@@ -321,7 +321,7 @@ export const privacyContent = {
         heading: 'Account, sign-in and sync (optional)',
         paragraphs: [
           'Signing in is voluntary and uses email address and password via Supabase Auth. The password is stored hashed by Supabase and is not readable for us. The session token is kept in the browser; a short auth cache (30 seconds) lives in memory only.',
-          'After signing in you can sync selected areas between devices. The data of these areas is transferred as JSON: workout statistics, workout templates, to-do statistics, sleep tracker (sleep/wake times), RLG page, RLG additional pages (left/right), RLG settings, nutrition, statistics goals, sources, skill tree contents, skill tree settings, character profile, questlines, user-defined language texts and the icon library (favorites/recent icons). It is stored per account and area in the hgc_sync_docs table.',
+          'After signing in you can sync selected areas between devices. The data of these areas is transferred as JSON: workout statistics, workout templates, to-do statistics, sleep tracker (sleep/wake times), activities (walk: duration/distance), RLG page, RLG additional pages (left/right), RLG settings, nutrition, statistics goals, sources, skill tree contents, skill tree settings, character profile, questlines, journal (daily diary texts including template), user-defined language texts and the icon library (favorites/recent icons). It is stored per account and area in the hgc_sync_docs table.',
           'Legal basis: Art. 6 (1) (b) GDPR (providing the feature you requested). Without signing in, no upload takes place.'
         ]
       },
@@ -383,7 +383,7 @@ export const privacyContent = {
       {
         heading: 'Health-related information',
         paragraphs: [
-          'Nutrition entries, training data and sleep times can allow conclusions about health. They stay local and are only transferred to the cloud if you synchronise the respective area. [TODO: review legal classification (Art. 9 GDPR).]'
+          'Nutrition entries, training data, sleep times and diary texts (journal) can allow conclusions about health and personal circumstances. They stay local and are only transferred to the cloud if you synchronise the respective area. [TODO: review legal classification (Art. 9 GDPR).]'
         ]
       },
       {

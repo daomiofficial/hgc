@@ -206,6 +206,14 @@ const SYNC_STORES = [
     omitField: null
   },
   {
+    // Journal: ein Markdown-Text pro Tag plus Vorlage. Schlüssel = Tag,
+    // jeder Eintrag trägt updatedAt → Tages-LWW; Löschen gewinnt.
+    key: STORAGE_KEYS.journal,
+    label: 'Journal',
+    unit: 'Tage',
+    omitField: null
+  },
+  {
     // User-eigene Sprachtexte: stabile IDs + updatedAt je Eintrag.
     key: STORAGE_KEYS.languageTexts,
     label: 'Sprachtexte',
@@ -435,6 +443,10 @@ function countStoreEntries(storeKey, data) {
     return Array.isArray(data?.entries) ? data.entries.length : 0
   }
 
+  if (storeKey === STORAGE_KEYS.journal) {
+    return Object.keys(data?.entries ?? {}).length
+  }
+
   if (storeKey === STORAGE_KEYS.languageTexts) {
     return Array.isArray(data?.texts) ? data.texts.length : 0
   }
@@ -505,6 +517,10 @@ function isEmptyStoreData(storeKey, data) {
 
   if (storeKey === STORAGE_KEYS.activities) {
     return !hasData(data?.entries)
+  }
+
+  if (storeKey === STORAGE_KEYS.journal) {
+    return !hasData(data?.entries) && !hasData(data?.template)
   }
 
   if (storeKey === STORAGE_KEYS.rlgPages) {
