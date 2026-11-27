@@ -59,6 +59,24 @@ export const STORYLINE_INTENTS = [
     ]
   },
   {
+    value: 'walk',
+    label: 'Walk',
+    subtitle: 'Gehen tracken',
+    icon: 'mdi-walk',
+    description: 'Gehen tracken – mit Dauer oder Distanz, z. B. „walk 30 min“.',
+    synonyms: [
+      'gelaufen',
+      'war laufen',
+      'spazieren',
+      'spaziert',
+      'spaziergang',
+      'draußen',
+      'draussen',
+      'walked',
+      'walking'
+    ]
+  },
+  {
     value: 'workout',
     label: 'Workout',
     subtitle: 'Training starten',
@@ -116,6 +134,68 @@ export const STORYLINE_INTENTS = [
       'profil',
       'profile',
       'challenges'
+    ]
+  },
+  {
+    value: 'music',
+    label: 'Musik',
+    subtitle: 'Player & Bibliothek',
+    icon: 'mdi-playlist-music',
+    description: 'Musik-Player und Bibliothek öffnen.',
+    synonyms: [
+      'music',
+      'musik',
+      'mucke',
+      'mukke',
+      'player',
+      'musikplayer',
+      'playlist',
+      'playlists',
+      'songs',
+      'song',
+      'lieder',
+      'lied',
+      'tracks',
+      'track',
+      'tunes',
+      'sound',
+      'sounds',
+      'soundtrack',
+      'audio',
+      'radio',
+      'album',
+      'alben',
+      'mp3'
+    ]
+  },
+  {
+    value: 'video',
+    label: 'Videos',
+    subtitle: 'Video Library',
+    icon: 'mdi-bookshelf',
+    description: 'Video Library öffnen.',
+    synonyms: [
+      'video',
+      'videos',
+      'vid',
+      'vids',
+      'clip',
+      'clips',
+      'film',
+      'filme',
+      'movie',
+      'movies',
+      'youtube',
+      'tutorial',
+      'tutorials',
+      'videothek',
+      'videobibliothek',
+      'video bibliothek',
+      'video library',
+      'videos ansehen',
+      'trainingsvideos',
+      'workoutvideos',
+      'workout videos'
     ]
   },
   {

@@ -1798,6 +1798,73 @@ function upgradeDaytimeOfferV34(questlines) {
 }
 
 /**
+ * Content-Version 37: Die Task-Direktaktionen werden klarer –
+ * „Dailies & Quests öffnen" heißt „Quests", „Main Skilltrees" zeigt die
+ * 3-Spalten-Fokusansicht (`/skill-tree/focus`) und „Kopf leeren" wird zu
+ * „Journal" (öffnet `/journal` statt der RLG-Notiz). Nur unveränderte
+ * Seed-Antworten werden umgestellt.
+ */
+function upgradeTaskQuickLinksV37(questlines) {
+  const questline = questlines.find(
+    item => item.id === TASK_QUESTLINE_SEED_ID
+  )
+
+  if (!questline) {
+    return false
+  }
+
+  const responses = (questline.blocks ?? [])
+    .flatMap(block => block.responses ?? [])
+  const byId = new Map(responses.map(response => [response.id, response]))
+  let changed = false
+
+  const rlg = byId.get('questline-seed-task-response-rlg')
+
+  if (
+    rlg &&
+    rlg.title === 'Dailies & Quests öffnen' &&
+    rlg.trigger === 'open-route' &&
+    rlg.target === '/rlg'
+  ) {
+    rlg.title = 'Quests'
+    changed = true
+  }
+
+  const skilltrees = byId.get('questline-seed-task-response-skilltrees')
+
+  if (
+    skilltrees &&
+    skilltrees.title === 'Main Skilltrees' &&
+    skilltrees.trigger === 'open-route' &&
+    skilltrees.target === '/skill-tree'
+  ) {
+    skilltrees.target = '/skill-tree/focus'
+    changed = true
+  }
+
+  const note = byId.get('questline-seed-task-response-note')
+
+  if (
+    note &&
+    note.title === 'Kopf leeren' &&
+    note.trigger === 'open-rlg-module' &&
+    note.target === 'note'
+  ) {
+    note.title = 'Journal'
+    note.trigger = 'open-route'
+    note.target = '/journal'
+    note.moduleId = ''
+    changed = true
+  }
+
+  if (changed) {
+    questline.updatedAt = Date.now()
+  }
+
+  return changed
+}
+
+/**
  * Content-Version 36: „Erwachen“ und „Schlafen“ sind reine Aktions-Questlines.
  * Alle Dialoge und weiteren Aktionen entfallen; übrig bleibt die eine Aktion
  * „Sleep-Modul öffnen“. Gilt auch für bearbeitete Seeds (bewusster Reset).
@@ -2125,6 +2192,11 @@ export const useStoreQuestlines = defineStore(
         // v36: „Erwachen“/„Schlafen“ werden reine Aktions-Questlines.
         if (storedContentVersion < 36) {
           resetWakeSleepActionSeedsV36(storedQuestlines)
+        }
+
+        // v37: Task-Direktaktionen (Quests / Fokus-Trees / Journal).
+        if (storedContentVersion < 37) {
+          upgradeTaskQuickLinksV37(storedQuestlines)
         }
 
         changed = true

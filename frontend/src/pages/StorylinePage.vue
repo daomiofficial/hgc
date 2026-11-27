@@ -61,6 +61,11 @@
             <q-tooltip>Ansicht wechseln (User/Dev)</q-tooltip>
           </q-select>
 
+          <TrackingPointsButton
+            class="storyline__tracking-btn"
+            color="primary"
+          />
+
           <q-btn
             class="toolbar-btn"
             flat
@@ -141,6 +146,16 @@
                           :error="narratorImageError"
                           error-message="Ungültige Bild-URL"
                         />
+
+                        <q-file
+                          v-model="narratorImageFile"
+                          outlined
+                          dense
+                          clearable
+                          accept="image/*"
+                          label="Oder Bild hochladen"
+                          @update:model-value="handleNarratorImageUpload"
+                        />
                       </div>
 
                       <q-img
@@ -159,7 +174,8 @@
 
                     <div class="text-caption text-grey-6 q-mt-xs">
                       Standard: RLG Trainer · Trainer A aus public/custom.
-                      Alternativ eine eigene URL oder ein Pfad wie /custom/… .
+                      Alternativ eine eigene URL, ein Pfad wie /custom/… oder
+                      ein Upload (wird verkleinert gespeichert).
                     </div>
                   </div>
                 </q-expansion-item>
@@ -175,7 +191,7 @@
           class="storyline__archive"
         >
           <q-btn
-            class="toolbar-btn"
+            class="toolbar-btn storyline__archive-btn"
             flat
             dense
             no-caps
@@ -255,17 +271,36 @@
             <div
               v-else-if="entry.kind === 'action' || entry.kind === 'start'"
               class="storyline__event"
-              :class="revealClass(entry.id)"
+              :class="[
+                revealClass(entry.id),
+                {
+                  'storyline__event--user': entry.side === 'user',
+                  'storyline__event--clickable': Boolean(entry.target)
+                }
+              ]"
               :style="revealStyle(entry.id)"
+              @click="entry.target && openActionTarget(entry)"
             >
-              <q-icon
-                :name="entry.kind === 'start'
-                  ? 'mdi-play-circle-outline'
-                  : 'mdi-arrow-right'"
-                size="14px"
-              />
-              <span class="storyline__event-text">{{ entry.text }}</span>
-              <span class="storyline__time">{{ formatTime(entry.at) }}</span>
+              <template v-if="entry.side === 'user'">
+                <span class="storyline__event-time">
+                  {{ formatTime(entry.at) }}
+                </span>
+                <span class="storyline__event-text">{{ entry.text }}</span>
+                <q-icon name="mdi-arrow-left" size="14px"/>
+              </template>
+
+              <template v-else>
+                <q-icon
+                  :name="entry.kind === 'start'
+                    ? 'mdi-play-circle-outline'
+                    : 'mdi-arrow-right'"
+                  size="14px"
+                />
+                <span class="storyline__event-text">{{ entry.text }}</span>
+                <span class="storyline__event-time">
+                  {{ formatTime(entry.at) }}
+                </span>
+              </template>
             </div>
 
             <div
@@ -601,6 +636,19 @@
         <div class="storyline__composer">
           <div class="storyline__quick">
             <div class="storyline__quick-head">
+              <q-btn
+                class="toolbar-btn storyline__journal-btn"
+                flat
+                round
+                dense
+                color="primary"
+                icon="mdi-notebook-outline"
+                aria-label="Journal öffnen"
+                to="/journal"
+              >
+                <q-tooltip>Journal</q-tooltip>
+              </q-btn>
+
               <span class="text-caption text-grey-6">Schnellstart</span>
 
               <q-btn
@@ -1118,9 +1166,11 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {storeToRefs} from 'pinia'
+import {useRouter} from 'vue-router'
 import {VueDraggable} from 'vue-draggable-plus'
 
 import RichTextView from '@/components/general/RichTextView.vue'
+import TrackingPointsButton from '@/components/general/TrackingPointsButton.vue'
 import LanguageTextEditorButton from '@/components/general/LanguageTextEditorButton.vue'
 import QuestlineResponseButton from '@/components/questlines/QuestlineResponseButton.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
@@ -1130,6 +1180,15 @@ import {resolveQuestlineResponseTrigger} from '@/data/questlines/questlineRespon
 import {normalizeQuestlineSoundUrl} from '@/data/questlines/questlineSounds'
 import {playNextSound} from '@/composables/useQuestlineAudio'
 import {useQuestlineResponseActions} from '@/composables/useQuestlineResponseActions'
+import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {
+  getRewardOrigin,
+  useFloatingRewards
+} from '@/composables/useFloatingRewards'
+import {
+  parseWalkInput,
+  trackWalkActivity
+} from '@/services/activities/walkTracking'
 import {useToolSurfaceHistory} from '@/composables/useToolSurfaceHistory'
 import {useQuestlineRewards} from '@/composables/useQuestlineRewards'
 import {
@@ -1155,6 +1214,7 @@ import {onStorylineEvent} from '@/data/storyline/storylineEvents'
 import {useStoreIconLibrary} from '@/stores/icons/storeIconLibrary'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
+import {useRLGModuleDialogStore} from '@/stores/RLG/module-dialog-store'
 import {useCharacterProfileStore} from '@/stores/profile/storeCharacterProfile'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useStoreConfig} from '@/stores/storeConfig'
@@ -1166,6 +1226,7 @@ import {
 } from '@/utils/iconUtils'
 import {showNotification} from '@/utils/notificationHelper'
 import {isRichTextEmpty} from '@/utils/richText'
+import {readImageFileAsDataUrl} from '@/utils/imageUtils'
 
 const INTENT_REPLIES = {
   wake: 'Tagesanfang erkannt. Hier könnte jetzt deine Aufwach-Routine starten: Aufwachzeit erfassen, eine erste Questline öffnen und dich in den Tag begleiten. Die Module dafür folgen.',
@@ -1379,6 +1440,35 @@ const showHint = computed({
 // Settings-Akkordeon: Design offen, Narrator zugeklappt.
 const designSettingsOpen = ref(true)
 const narratorSettingsOpen = ref(false)
+const narratorImageFile = ref(null)
+
+/**
+ * Lädt ein Narrator-Bild hoch: verkleinert als Data-URL (WebP) direkt in
+ * `narratorImageUrl`, damit derselbe Wert wie bei einer URL gespeichert
+ * wird. Fehler landen als Toast, das Feld bleibt unverändert.
+ *
+ * @param {File|null} file Auswahl aus dem q-file
+ */
+async function handleNarratorImageUpload(file) {
+  if (!file) {
+    return
+  }
+
+  try {
+    narratorImageUrl.value = await readImageFileAsDataUrl(file, {
+      maxDimension: 512,
+      quality: 0.84
+    })
+  } catch (error) {
+    showNotification(
+      'negative',
+      error?.message || 'Bild konnte nicht geladen werden.',
+      3200
+    )
+  } finally {
+    narratorImageFile.value = null
+  }
+}
 
 const narratorName = computed({
   get: () => store.narratorName,
@@ -1544,6 +1634,9 @@ const profileStore = useCharacterProfileStore()
 const storeConfig = useStoreConfig()
 const iconLibrary = useStoreIconLibrary()
 const liveActions = useQuestlineResponseActions()
+const {spawn: spawnReward} = useFloatingRewards()
+const router = useRouter()
+const moduleDialog = useRLGModuleDialogStore()
 const {delta: liveRewardDelta} = useQuestlineRewards()
 const {
   hasBack: hasSurfaceBack,
@@ -2049,6 +2142,39 @@ function syncQuestlineHistory() {
   logQuestlineBlock(questline, block)
 }
 
+/**
+ * Klick auf eine Ereigniszeile: Sprung zum damals geöffneten Ziel
+ * (Seite, RLG-Modul oder Questline).
+ *
+ * @param {Object} entry Storyline-Eintrag mit `target`
+ */
+function openActionTarget(entry) {
+  const target = entry?.target
+
+  if (!target) {
+    return
+  }
+
+  if (target.route) {
+    router.push(target.route)
+
+    return
+  }
+
+  if (target.moduleType) {
+    moduleDialog.openModule({
+      moduleType: target.moduleType,
+      moduleId: target.moduleId || ''
+    })
+
+    return
+  }
+
+  if (target.questlineId) {
+    questlineRunner.openQuestlineNow(target.questlineId)
+  }
+}
+
 function handleStorylineEvent(event) {
   if (event?.type !== 'response') {
     return
@@ -2072,7 +2198,12 @@ function handleStorylineEvent(event) {
       String(event.actionLabel),
       '',
       questlineTitle,
-      {kind: 'action', runId, sourceQuestlineId}
+      {
+        kind: 'action',
+        runId,
+        sourceQuestlineId,
+        target: event.actionTarget ?? null
+      }
     )
   }
 }
@@ -2146,7 +2277,10 @@ function openSuggestions() {
 }
 
 function pickIntent(intent) {
-  message.value = intent.label
+  // Walk braucht eine Menge hinter dem Wort – Leerzeichen vorbereiten.
+  message.value = intent.value === 'walk'
+    ? `${intent.label} `
+    : intent.label
   suggestionsOpen.value = false
   inputError.value = false
   messageInputRef.value?.focus?.()
@@ -2349,15 +2483,23 @@ async function sendIntent(button, displayLabel = quickButtonLabel(button)) {
         sourceQuestlineId: button.questlineId
       })
     } else {
-      appendEntry('user', displayLabel, intent?.value, '', {
-        visibility: 'dev'
-      })
-      appendEntry(
-        'narrator',
-        wasCurrent
-          ? `Questline „${title}“ läuft bereits.`
-          : `Die verknüpfte Questline „${title}“ ist noch leer oder inaktiv.`
-      )
+      const reminder = wasCurrent
+        ? `Questline „${title}“ läuft bereits.`
+        : `Die verknüpfte Questline „${title}“ ist noch leer oder inaktiv.`
+      const lastEntry = history.value[history.value.length - 1]
+
+      // Wiederholtes Drücken desselben Buttons soll nicht mehrere identische
+      // Reminder-Zeilen hintereinander erzeugen – erst nach anderem Verlauf
+      // erscheint der Hinweis wieder.
+      const isRepeatedReminder =
+        lastEntry?.role === 'narrator' && lastEntry?.text === reminder
+
+      if (!isRepeatedReminder) {
+        appendEntry('user', displayLabel, intent?.value, '', {
+          visibility: 'dev'
+        })
+        appendEntry('narrator', reminder)
+      }
     }
   } else {
     appendEntry('user', displayLabel, intent?.value, '', {visibility: 'dev'})
@@ -2376,10 +2518,32 @@ async function sendMessage() {
     return
   }
 
+  // „walk 30 min" / „gelaufen 5km": Walking wird direkt als Aktivität
+  // gebucht, unabhängig vom Intent-Katalog.
+  const walk = parseWalkInput(raw)
+
+  if (walk) {
+    await handleWalkInput(raw, walk)
+
+    return
+  }
+
   const intent = resolveStorylineIntentExact(raw)
 
   if (!intent) {
     inputError.value = true
+
+    return
+  }
+
+  if (intent.value === 'music') {
+    openMusicFromChat(intent)
+
+    return
+  }
+
+  if (intent.value === 'video') {
+    openVideoFromChat(intent)
 
     return
   }
@@ -2392,6 +2556,132 @@ async function sendMessage() {
   }
 
   sendIntent(button, intent.label)
+}
+
+/**
+ * „Musik" aus dem Chat: öffnet Music Library und Player-Leiste in einem Zug.
+ *
+ * @param {Object} intent Eintrag aus `STORYLINE_INTENTS`
+ */
+function openMusicFromChat(intent) {
+  const music = useMusicPlayer()
+
+  music.openLibrary()
+  music.openPlayer()
+
+  appendEntry('user', intent.label, intent.value, '', {visibility: 'dev'})
+  appendEntry(
+    'narrator',
+    'Musik: Bibliothek und Player geöffnet.',
+    '',
+    '',
+    {kind: 'action', side: 'user', target: {route: '/music-library'}}
+  )
+
+  message.value = ''
+  suggestionsOpen.value = false
+  inputError.value = false
+}
+
+/**
+ * „Videos" aus dem Chat: öffnet die Video-Library-Seite und protokolliert
+ * den Sprung als User-seitige Ereigniszeile.
+ *
+ * @param {Object} intent Eintrag aus `STORYLINE_INTENTS`
+ */
+function openVideoFromChat(intent) {
+  appendEntry('user', intent.label, intent.value, '', {visibility: 'dev'})
+  appendEntry(
+    'narrator',
+    'Video Library geöffnet.',
+    '',
+    '',
+    {kind: 'action', side: 'user', target: {route: '/video-library'}}
+  )
+
+  message.value = ''
+  suggestionsOpen.value = false
+  inputError.value = false
+
+  router.push('/video-library')
+}
+
+/**
+ * Bucht eine Walk-Eingabe aus dem Chat. Ohne Dauer UND ohne Distanz wird
+ * nichts gebucht (nur Hinweis); der fehlende Wert wird geschätzt.
+ *
+ * @param {string} raw Roheingabe (für den Dev-Verlauf)
+ * @param {{durationSeconds: number, distanceKm: number}} walk
+ */
+async function handleWalkInput(raw, walk) {
+  if (!walk.durationSeconds && !walk.distanceKm) {
+    inputError.value = true
+    showNotification(
+      'warning',
+      'Bitte Dauer oder Distanz angeben – z. B. „walk 30 min“ oder „gelaufen 5 km“.',
+      3200
+    )
+
+    return
+  }
+
+  const result = await trackWalkActivity(walk)
+
+  if (!result) {
+    inputError.value = true
+    showNotification(
+      'negative',
+      'Walk konnte nicht gespeichert werden. Bitte Eingabe prüfen (z. B. „walk 30 min“ oder „walk 5 km“).',
+      3400
+    )
+
+    return
+  }
+
+  appendEntry('user', raw, '', '', {visibility: 'dev'})
+
+  if (result.xp > 0) {
+    const {x, y} = getRewardOrigin()
+
+    spawnReward({type: 'xp', amount: result.xp, x, y})
+  }
+
+  appendEntry('narrator', formatWalkResult(result), '', '', {
+    kind: 'action',
+    side: 'user'
+  })
+
+  message.value = ''
+  suggestionsOpen.value = false
+  inputError.value = false
+}
+
+/**
+ * Bestätigungszeile im Verlauf (sichtbar, nicht dev-only).
+ *
+ * @param {{entry: Object, xp: number}} result
+ * @returns {string}
+ */
+function formatWalkResult({entry, xp}) {
+  const minutes = Math.round(entry.durationSeconds / 60)
+  const durationLabel = entry.durationSource === 'estimated'
+    ? `≈ ${minutes} min`
+    : `${minutes} min`
+  const parts = [`Walk · ${durationLabel}`]
+
+  if (entry.distanceKm > 0) {
+    parts.push(`${entry.distanceKm.toLocaleString('de-DE')} km`)
+  }
+
+  if (entry.durationSource === 'estimated') {
+    parts.push('Dauer geschätzt (12 min/km)')
+  } else if (entry.distanceSource === 'estimated') {
+    parts.push('Distanz geschätzt (12 min/km)')
+  }
+
+  parts.push(`+${xp} XP`)
+
+  return parts.join(' · ')
 }
 
 function openQuickSettings() {
@@ -2514,6 +2804,8 @@ onMounted(async () => {
 }
 
 .storyline {
+  position: relative;
+
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -2524,11 +2816,44 @@ onMounted(async () => {
   overflow: hidden;
 }
 
+/* Der Archiv-Schalter schwebt über dem Chat, statt ihn nach unten zu
+   schieben: Die History beginnt an der Oberkante und endet an der
+   Unterkante der Section. */
 .storyline__archive {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 5;
+
   display: flex;
   justify-content: center;
 
-  padding: 8px 16px 0;
+  padding: 0;
+
+  /* Klicks daneben gehen an den Chat durch. */
+  pointer-events: none;
+}
+
+/* Dichter, gedämpfter Archiv-Schalter (30 px, 20 % Deckkraft, primary).
+   Hover hebt ihn auf 70 %, damit er auffindbar bleibt. */
+.storyline__archive-btn {
+  height: 30px;
+  min-height: 30px;
+  max-height: 30px;
+
+  padding: 0 8px;
+
+  font-size: 11px;
+  opacity: 0.2;
+  transition: opacity 0.15s ease;
+
+  /* Nur der Button selbst nimmt Klicks an (Wrapper ist durchlässig). */
+  pointer-events: auto;
+}
+
+.storyline__archive-btn:hover {
+  opacity: 0.7;
 }
 
 .storyline__session-divider {
@@ -2706,12 +3031,15 @@ onMounted(async () => {
 .storyline__view-select {
   flex: 0 0 auto;
 
-  margin-right: 4px;
-
   width: clamp(84px, 10vw, 140px);
 
   opacity: 0.5;
   transition: opacity 0.15s ease;
+}
+
+/* Gleicher 4-px-Abstand wie zwischen den übrigen Header-Buttons. */
+.storyline__tracking-btn {
+  margin: 0 4px;
 }
 
 .storyline__view-select--active {
@@ -3148,9 +3476,36 @@ onMounted(async () => {
   opacity: 0.72;
 }
 
+/* User-Seite: gespiegelt, rechts verankert, Pfeil zeigt nach links. */
+.storyline__event--user {
+  justify-content: flex-end;
+}
+
+.storyline__event--clickable {
+  cursor: pointer;
+}
+
+.storyline__event--clickable:hover {
+  opacity: 1;
+}
+
 .storyline__event-text {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* Uhrzeit direkt am Label, klein, grau, auf der Zeile zentriert. */
+.storyline__event-time {
+  flex: 0 0 auto;
+
+  padding-left: 6px;
+
+  font-size: 10px;
+  color: color-mix(in srgb, currentColor 80%, transparent);
+}
+
+.storyline__event--user .storyline__event-time {
+  padding: 0 6px 0 0;
 }
 
 .storyline__dev-chip {
@@ -3273,6 +3628,16 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Kleiner runder Journal-Zugang links vom „Schnellstart“-Label. */
+.storyline__journal-btn {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+
+  padding: 0;
 }
 
 .storyline__quick-settings {

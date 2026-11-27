@@ -91,7 +91,9 @@
           <VideoPlayer
             ref="inlinePlayerRef"
             :video="video"
+            inline
             @ended="inlineVideoActive = false"
+            @mini-player="inlineVideoActive = false"
           />
         </div>
 

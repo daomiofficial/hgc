@@ -148,6 +148,29 @@ function normalizeRewards(value) {
   }
 }
 
+function normalizeEntryTarget(target) {
+  if (!target || typeof target !== 'object') {
+    return null
+  }
+
+  const normalized = {
+    route: String(target.route || ''),
+    moduleType: String(target.moduleType || ''),
+    moduleId: String(target.moduleId || ''),
+    questlineId: String(target.questlineId || '')
+  }
+
+  if (
+    !normalized.route &&
+    !normalized.moduleType &&
+    !normalized.questlineId
+  ) {
+    return null
+  }
+
+  return normalized
+}
+
 function normalizeEntry(entry) {
   const now = Date.now()
   const kind = ['message', 'action', 'options', 'start', 'rewards'].includes(
@@ -169,6 +192,11 @@ function normalizeEntry(entry) {
     // HTML-Inhalt (z. B. formatierte Hilfe) über RichTextView rendern.
     rich: entry?.rich === true,
     kind,
+    // Seite der Interaktion: `narrator` (Tools/Dialoge, links) oder
+    // `user` (eigene Aktionen/Rewards, rechts). Nur für Ereigniszeilen.
+    side: entry?.side === 'user' ? 'user' : 'narrator',
+    // Optionales Sprungziel der Ereigniszeile (klickbar).
+    target: normalizeEntryTarget(entry?.target),
     // Dev-Einträge werden im User-Modus ausgeblendet.
     visibility: entry?.visibility === 'dev' ? 'dev' : 'user',
     // Herkunft aus dem Questline-Runner (für Duplikat-Schutz beim
@@ -437,6 +465,8 @@ export const useStoreStoryline = defineStore(
       questlineTitle = '',
       kind = 'message',
       visibility = 'user',
+      side = 'narrator',
+      target = null,
       options = [],
       sourceQuestlineId = '',
       sourceBlockId = '',
@@ -452,6 +482,8 @@ export const useStoreStoryline = defineStore(
         questlineTitle,
         kind,
         visibility,
+        side,
+        target,
         options,
         sourceQuestlineId,
         sourceBlockId,

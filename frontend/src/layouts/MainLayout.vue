@@ -38,6 +38,9 @@
     <!-- GLOBALE BELOHNUNGS-ANIMATION (XP/Mastery/Level), rein visuell -->
     <FloatingRewardLayer/>
 
+    <!-- GLOBALER VIDEO-MINI-PLAYER (schwebend, verschiebbar) -->
+    <VideoMiniPlayer v-if="isVideoMiniPlayerOpen"/>
+
     <!-- TODO: Cookies Dialog für später aufheben -->
     <!--<ConfirmCookiesDialog/>-->
 
@@ -57,7 +60,7 @@
 </template>
 
 <script setup>
-import {computed, watch} from 'vue'
+import {computed, defineAsyncComponent, watch} from 'vue'
 import {Dark} from 'quasar'
 import {useRoute} from 'vue-router'
 
@@ -74,6 +77,12 @@ import QuestlineNarrator from '@/components/questlines/QuestlineNarrator.vue'
 import RLGModuleDialog from '@/components/RLG/RLGModuleDialog.vue'
 import FloatingRewardLayer from '@/components/rewards/FloatingRewardLayer.vue'
 import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
+import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
+
+const VideoMiniPlayer = defineAsyncComponent(
+  () => import('@/components/VideoMiniPlayer.vue')
+)
+const {isOpen: isVideoMiniPlayerOpen} = useVideoMiniPlayer()
 
 // region VARIABLES
 

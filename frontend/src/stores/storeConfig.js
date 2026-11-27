@@ -103,6 +103,13 @@ export const useStoreConfig = defineStore(
       // Music-Page: Karte mit Standard-Margin statt randlos.
       musicPageCard: false,
 
+      // Musikbibliothek: Breite des Ordnerbaums links (px), per Trenner ziehbar.
+      musicFolderWidth: 210,
+
+      // Musikbibliothek: optionaler YouTube-Data-API-Key für den
+      // Playlist-Import (gerätespezifisch, kein Sync, nie im Backup nötig).
+      youtubeApiKey: '',
+
       // Design-Test (Demo-Seite): gewähltes Demo-Design.
       // 'default' | 'modern' | 'card' – gerätespezifisch, kein Sync.
       designTestMode: 'default',
@@ -261,6 +268,17 @@ export const useStoreConfig = defineStore(
       if (!['a', 'b', 'c'].includes(settings.musicCoverSize)) {
         settings.musicCoverSize = 'b'
       }
+
+      // Musikbibliothek: Ordnerbaum-Breite (140–420 px), alte Configs → 210.
+      const folderWidth = Number(settings.musicFolderWidth)
+      settings.musicFolderWidth = Number.isFinite(folderWidth)
+        ? Math.min(420, Math.max(140, Math.round(folderWidth)))
+        : 210
+
+      // YouTube-API-Key: nur getrimmter String, leer = kein Import möglich.
+      settings.youtubeApiKey = typeof settings.youtubeApiKey === 'string'
+        ? settings.youtubeApiKey.trim()
+        : ''
 
       // Design-Test: unbekannte/fehlende Werte fallen auf 'default'.
       if (!['default', 'modern', 'card'].includes(settings.designTestMode)) {

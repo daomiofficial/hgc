@@ -23,8 +23,8 @@
  * - Kopien einer Ordner-Playlist sind `manual` mit `origin: 'folder'`
  *
  * Metadaten: Beim Sync werden für neue bzw. noch nicht gelesene Tracks
- * (metaVersion < 1) Titel/Artist/Album/Genre/Jahr gelesen. Cover bleiben
- * lazy in useMusicCover.
+ * (metaVersion < 2) Titel/Artist/Album/Genre/Jahr sowie das POPM-Rating
+ * gelesen. Cover bleiben lazy in useMusicCover.
  *
  * Bewusst NICHT im Sync (wie die Video Library): Pfade sind
  * gerätespezifisch. Im Fullbackup ist der Store über die Key-Registry
@@ -44,7 +44,7 @@ import {
 } from '@/utils/localFileSystem'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 
-const MUSIC_SCHEMA = 2
+const MUSIC_SCHEMA = 4
 
 // Übliche Cover-Namen im Track-Ordner. Der erste Treffer gewinnt.
 const COVER_FILE_NAMES = [
@@ -83,6 +83,12 @@ function normalizeTags(tags) {
   )]
 }
 
+// Bewertung 0–5 (0 = keine). Gilt für HGC-Rating und gelesenes Datei-Rating.
+function clampRating(value) {
+  const rating = Math.round(Number(value))
+  return Number.isFinite(rating) ? Math.min(5, Math.max(0, rating)) : 0
+}
+
 /**
  * Ergänzt fehlende Felder, damit auch ältere/importierte Einträge nutzbar
  * bleiben. Der Pfad ist die Identität und darf nicht leer sein.
@@ -106,6 +112,8 @@ function normalizeTrack(track) {
     year: Number.isFinite(track.year) ? track.year : null,
     duration: Number.isFinite(track.duration) ? track.duration : null,
     tags: normalizeTags(track.tags),
+    rating: clampRating(track.rating),
+    fileRating: clampRating(track.fileRating),
     metaVersion: Number.isFinite(track.metaVersion) ? track.metaVersion : 0,
     addedAt: Number.isFinite(track.addedAt) ? track.addedAt : now,
     missing: Boolean(track.missing)
@@ -131,6 +139,37 @@ function normalizePlaylist(playlist) {
   }
 }
 
+/**
+ * Online-Eintrag (YouTube). Bewusst getrennt von `tracks`: kein Dateipfad,
+ * kein FSA-Zugriff, nur die Video-ID als Identität.
+ */
+function normalizeOnlineTrack(entry) {
+  const youtubeId = normalizeString(entry.youtubeId)
+
+  return {
+    id: entry.id || crypto.randomUUID(),
+    youtubeId,
+    url: normalizeString(entry.url) ||
+      `https://www.youtube.com/watch?v=${youtubeId}`,
+    title: normalizeString(entry.title) || `YouTube ${youtubeId}`,
+    playlistId: normalizeString(entry.playlistId),
+    addedAt: Number.isFinite(entry.addedAt) ? entry.addedAt : Date.now()
+  }
+}
+
+/**
+ * Importierte YouTube-Playlist. `playlistId` ist die YouTube-ID, `id` die
+ * interne ID, an der die importierten Videos hängen.
+ */
+function normalizeOnlinePlaylist(playlist) {
+  return {
+    id: playlist.id || crypto.randomUUID(),
+    playlistId: normalizeString(playlist.playlistId),
+    title: normalizeString(playlist.title) || 'YouTube Playlist',
+    addedAt: Number.isFinite(playlist.addedAt) ? playlist.addedAt : Date.now()
+  }
+}
+
 // Natürliche Sortierung: "Track 2" vor "Track 10".
 function compareTracks(a, b) {
   return a.path.localeCompare(b.path, 'de', {
@@ -144,6 +183,24 @@ function compareStrings(a, b) {
     numeric: true,
     sensitivity: 'base'
   })
+}
+
+/*
+ * `music-metadata` liefert POPM als `common.rating`-Liste mit 0..1
+ * (0/undefined = unbewertet). Wir nehmen den höchsten Wert und runden
+ * auf 1–5 Sterne – dieselbe Skala wie das HGC-Rating.
+ */
+function readFileRating(ratings) {
+  if (!Array.isArray(ratings)) {
+    return 0
+  }
+
+  const normalized = ratings.reduce((max, entry) => {
+    const value = Number(entry?.rating)
+    return Number.isFinite(value) ? Math.max(max, value) : max
+  }, 0)
+
+  return normalized > 0 ? Math.min(5, 1 + Math.round(normalized * 4)) : 0
 }
 
 /**
@@ -168,7 +225,8 @@ async function readTrackMetadata(fileHandle) {
       genre: Array.isArray(common.genre)
         ? common.genre.map(normalizeString).filter(Boolean).join(', ')
         : normalizeString(common.genre),
-      year: Number.isFinite(common.year) ? common.year : null
+      year: Number.isFinite(common.year) ? common.year : null,
+      rating: readFileRating(common.rating)
     }
   } catch (error) {
     console.warn('Musik-Metadaten konnten nicht gelesen werden:', error)
@@ -184,6 +242,8 @@ export const useStoreMusicLibrary = defineStore(
     // region STATE
 
     const tracks = ref([])
+    const onlineTracks = ref([])
+    const onlinePlaylists = ref([])
     const playlists = ref([])
     const directoryName = ref('')
     const directoryPermissionGranted = ref(false)
@@ -235,6 +295,18 @@ export const useStoreMusicLibrary = defineStore(
                 ? saved.playlists.map(normalizePlaylist)
                 : []
 
+              onlineTracks.value = Array.isArray(saved.onlineTracks)
+                ? saved.onlineTracks
+                  .map(normalizeOnlineTrack)
+                  .filter(entry => entry.youtubeId)
+                : []
+
+              onlinePlaylists.value = Array.isArray(saved.onlinePlaylists)
+                ? saved.onlinePlaylists
+                  .map(normalizeOnlinePlaylist)
+                  .filter(playlist => playlist.playlistId)
+                : []
+
               directoryName.value = normalizeString(saved.directoryName)
               lastSyncAt.value = Number.isFinite(saved.lastSyncAt)
                 ? saved.lastSyncAt
@@ -256,6 +328,8 @@ export const useStoreMusicLibrary = defineStore(
       await storageService.save(STORAGE_KEYS.music, {
         schema: MUSIC_SCHEMA,
         tracks: tracks.value,
+        onlineTracks: onlineTracks.value,
+        onlinePlaylists: onlinePlaylists.value,
         playlists: playlists.value,
         directoryName: directoryName.value,
         lastSyncAt: lastSyncAt.value
@@ -450,7 +524,8 @@ export const useStoreMusicLibrary = defineStore(
             entry.track.album = metadata.album
             entry.track.genre = metadata.genre
             entry.track.year = metadata.year
-            entry.track.metaVersion = 1
+            entry.track.fileRating = metadata.rating
+            entry.track.metaVersion = 2
           }
 
           scanProgress.value = {
@@ -520,7 +595,7 @@ export const useStoreMusicLibrary = defineStore(
             existing.missing = false
             nextTracks.push(existing)
 
-            if ((existing.metaVersion || 0) < 1) {
+            if ((existing.metaVersion || 0) < 2) {
               pendingMetadata.push({
                 track: existing,
                 fileHandle: file.handle
@@ -688,6 +763,170 @@ export const useStoreMusicLibrary = defineStore(
       track.tags = normalizeTags(tags)
       saveStore()
     }
+
+    /**
+     * Setzt die HGC-Bewertung (0–5, 0 = keine). Die Audiodatei bleibt
+     * unberührt – das POPM-Rating wird erst in Phase 2 zurückgeschrieben.
+     */
+    function setTrackRating(trackId, rating) {
+      const track = tracks.value.find(item => item.id === trackId)
+
+      if (!track) {
+        return
+      }
+
+      track.rating = clampRating(rating)
+      saveStore()
+    }
+
+    /**
+     * Aktualisiert das zuletzt gelesene Datei-Rating, nachdem es erfolgreich
+     * in die MP3 geschrieben wurde.
+     */
+    function setTrackFileRating(trackId, rating) {
+      const track = tracks.value.find(item => item.id === trackId)
+
+      if (!track) {
+        return
+      }
+
+      track.fileRating = clampRating(rating)
+      saveStore()
+    }
+
+    // region ONLINE
+
+    /**
+     * Legt einen YouTube-Eintrag an. Identität ist die Video-ID; dieselbe
+     * URL wird nicht zweimal angelegt.
+     *
+     * @param {{youtubeId: string, url?: string, title?: string}} entry
+     * @returns {object|null}
+     */
+    function addOnlineTrack(entry) {
+      const youtubeId = normalizeString(entry.youtubeId)
+
+      if (!youtubeId) {
+        return null
+      }
+
+      const existing = onlineTracks.value.find(
+        item => item.youtubeId === youtubeId && !item.playlistId
+      )
+
+      if (existing) {
+        return existing
+      }
+
+      const track = normalizeOnlineTrack({
+        youtubeId,
+        url: entry.url,
+        title: entry.title,
+        playlistId: '',
+        addedAt: Date.now()
+      })
+
+      onlineTracks.value = [track, ...onlineTracks.value]
+      saveStore()
+
+      return track
+    }
+
+    function removeOnlineTrack(trackId) {
+      onlineTracks.value = onlineTracks.value.filter(
+        item => item.id !== trackId
+      )
+      saveStore()
+    }
+
+    /**
+     * Legt eine importierte Playlist an (oder liefert die bestehende).
+     *
+     * @param {{playlistId: string, title?: string}} playlist
+     * @returns {object|null}
+     */
+    function addOnlinePlaylist(playlist) {
+      const playlistId = normalizeString(playlist.playlistId)
+
+      if (!playlistId) {
+        return null
+      }
+
+      const existing = onlinePlaylists.value.find(
+        item => item.playlistId === playlistId
+      )
+
+      if (existing) {
+        return existing
+      }
+
+      const record = normalizeOnlinePlaylist({
+        playlistId,
+        title: playlist.title,
+        addedAt: Date.now()
+      })
+
+      onlinePlaylists.value = [...onlinePlaylists.value, record]
+      saveStore()
+
+      return record
+    }
+
+    /**
+     * Hängt die Videos einer importierten Playlist an. Dedupe gilt pro
+     * Playlist, nicht global – dasselbe Video darf in zwei Listen stehen.
+     *
+     * @param {string} playlistRecordId interne Playlist-ID
+     * @param {Array<{youtubeId: string, title?: string}>} entries
+     * @returns {number} Anzahl neu angelegter Einträge
+     */
+    function addOnlinePlaylistTracks(playlistRecordId, entries) {
+      if (!playlistRecordId || !Array.isArray(entries)) {
+        return 0
+      }
+
+      const seen = new Set(
+        onlineTracks.value
+        .filter(item => item.playlistId === playlistRecordId)
+        .map(item => item.youtubeId)
+      )
+      const added = []
+
+      for (const entry of entries) {
+        const youtubeId = normalizeString(entry.youtubeId)
+
+        if (!youtubeId || seen.has(youtubeId)) {
+          continue
+        }
+
+        seen.add(youtubeId)
+        added.push(normalizeOnlineTrack({
+          youtubeId,
+          title: entry.title,
+          playlistId: playlistRecordId,
+          addedAt: Date.now()
+        }))
+      }
+
+      if (added.length) {
+        onlineTracks.value = [...added, ...onlineTracks.value]
+        saveStore()
+      }
+
+      return added.length
+    }
+
+    function removeOnlinePlaylist(playlistRecordId) {
+      onlineTracks.value = onlineTracks.value.filter(
+        item => item.playlistId !== playlistRecordId
+      )
+      onlinePlaylists.value = onlinePlaylists.value.filter(
+        item => item.id !== playlistRecordId
+      )
+      saveStore()
+    }
+
+    // endregion ONLINE
 
     /**
      * Entfernt alle als fehlend markierten Einträge und räumt deren
@@ -995,6 +1234,8 @@ export const useStoreMusicLibrary = defineStore(
 
     return {
       tracks,
+      onlineTracks,
+      onlinePlaylists,
       playlists,
       directoryName,
       directoryPermissionGranted,
@@ -1025,6 +1266,13 @@ export const useStoreMusicLibrary = defineStore(
       getCoverFile,
       isTrackAvailable,
       setTrackTags,
+      setTrackRating,
+      setTrackFileRating,
+      addOnlineTrack,
+      removeOnlineTrack,
+      addOnlinePlaylist,
+      addOnlinePlaylistTracks,
+      removeOnlinePlaylist,
       removeMissingTracks,
 
       createPlaylist,

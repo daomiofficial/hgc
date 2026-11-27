@@ -34,7 +34,7 @@
 import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 
 export const QUESTLINE_SEED_VERSION = 6
-export const QUESTLINE_SEED_CONTENT_VERSION = 36
+export const QUESTLINE_SEED_CONTENT_VERSION = 37
 
 // Harte Obergrenze für Seed-Antworten: pro Block höchstens fünf Buttons.
 // Nutzer-Inhalte bleiben davon unberührt.
@@ -101,7 +101,7 @@ export const QUESTLINE_SEEDS = [
         responses: [
           {
             id: 'questline-seed-task-response-rlg',
-            title: 'Dailies & Quests öffnen',
+            title: 'Quests',
             trigger: 'open-route',
             target: '/rlg',
             closeNarrator: false
@@ -117,14 +117,14 @@ export const QUESTLINE_SEEDS = [
             id: 'questline-seed-task-response-skilltrees',
             title: 'Main Skilltrees',
             trigger: 'open-route',
-            target: '/skill-tree',
+            target: '/skill-tree/focus',
             closeNarrator: false
           },
           {
             id: 'questline-seed-task-response-note',
-            title: 'Kopf leeren',
-            trigger: 'open-rlg-module',
-            target: 'note',
+            title: 'Journal',
+            trigger: 'open-route',
+            target: '/journal',
             closeNarrator: false
           }
         ]

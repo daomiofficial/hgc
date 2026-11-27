@@ -84,7 +84,7 @@ Upload:
 
 #### Module
 
-Modul:  **Offline-Files** (FSA - File System Access)  
+###### Modul: **Offline-Files** (FSA - File System Access)  
 
 UI:     MainLayout -> Header -> Button (icon: "_mdi-folder-network_", label: "_header.offline_")  
 Indikator-Farben (Punkt am Button):  
@@ -96,6 +96,31 @@ requestPermission() (timeout: 30s) -> (UI) Fragt Nutzer nach Lesezugriff (führt
 Daten-Schicht:  
 indexedDB -> 2 keys (videoDirectory, musicDirectory) (enthalten Ordnername, file type) (direkter FSA-Key hidden by browser)  
 
+###### Modul: **Storyline**
+**Chat-Input**: hat ein q-menu wo autocomplete (suggestions) angeboten werden
+gespeist aus "filterStorylineIntents(message)", tippen öffnet die Liste, "pickIntent" übernimmt den Eintrag,
+Enter & Absende Button ruft "sendMessage".
+_Verarbeitung_: sendMessage nutzt "resolveStorylineIntentExact(raw)" und normalisiert den Inhalt der Nachricht über "normalizeStorylineText"
+Es wird also auf EINE Funktion pro Input beschränkt. (erstmal so lassen, ist simpler so)
+Verglichen wird mit 3 Quellen: value, label, synonyms.
+**DATEN**: "storylineIntents.js" hält die kuratierte Liste der Daten (wake, sleep, task, workout, usw.)
+Buttons - quickButtonForIntent(intent) + id = quick-<value> (sleep, wake, etc.)
+Am Ende läuft alles über: SendIntent(button, label)
+
+Laufende Questline: questlineRunner (store) -> questlineRunner.openQuestlineNow() / .startQuestline()
+
+Neu: storeActivities for "walk" mit km / duration eingabe
+
+#### Gedanken
+
+Security / Login from other apps:
+default: email + pw -> 2 factor authentication over phone sms code
+discord does it like: email + pw -> "verify" via e-mail button
+- discord prüft auch bei jeder wichtigen eingabe von daten nach bots (bist du ein mensch? prompt)
+
+Mailing/Marketing:
+distrokid has a mailbot@distrokid.com, which sends you examples of how your music cover would look on a CD/Casette/Poster/etc. which is quite a cool bot
+it will also do "anniversary" poster mails (anniversary of album for example) -> all to push engagement with engagement abos
 
 ---
 
@@ -202,7 +227,7 @@ Also <<< XXX >>> soll keine default code / readme struktur sein, das ist hier ei
 **Main Pages (Einstieg von außen)**
 - `HomePage` → `frontend/src/pages/HomePage.vue` — Einstieg Nr. 1 (Club/Tools)
 - Werkzeuge: `WorkoutBuilderPage`, `VideoLibraryPage`, `StatisticsPage`, `SkillTreePage` (+ `SkillTreesPage` Verwaltung, `SkillTreeFocusPage`, `SkillsPage`) → `pages/`
-- Alltag: `RLGPage`, `NutritionPage`, `QuestlinesPage`, `CharacterProfilePage`, `ChallengesPage` → `pages/`
+- Alltag: `RLGPage`, `NutritionPage`, `QuestlinesPage`, `CharacterProfilePage`, `ChallengesPage`, Fokus-Tripel `FocusPage`/`OpenAwarenessPage`/`ReleasePage` → `pages/` (Header-Menü-Zeile unter Storyline in `LayoutToolbar`)
 - Info: `AboutUsPage`, `CreditsPage`, `SystemMapPage`, `ToolsTestPage`, `DesignTestPage`, `ChangelogPage`, `ImpressumPage`, `DatenschutzPage` → `pages/`
 - Route-Einstieg: `router/routes.js` → `MainLayout` → Page
 
@@ -651,6 +676,7 @@ flowchart LR
 | `hgc-nutrition` | Tagebuch, Ziele, Pins, zuletzt verwendet, Rezept-Schnellwahl, Rezepte, eigene Foods | ja | ja |
 | `hgc-quest-statistics` | Quest-Fortschritt | ja | ja |
 | `hgc-character-profile` | Profil + Karten-Konfiguration | ja | ja |
+| `hgc-activities` | Aktivitäten (walk/hike/run): Dauer + Distanz je Eintrag, Herkunft `measured`/`estimated` | ja | ja |
 | `hgc-music` | Tracks/Playlists (Pfade) | nein | ja |
 
 Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
@@ -720,7 +746,7 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 3. Narrator zeigt Block (Text + Antworten) und darunter die Questline-Aktionen; ohne Blöcke ist die Aktionsliste die ganze Fläche.
 4. Narrator zeigt Block → Antwort → Aktion: `next`, `close`, `open-route` (optional `subsection`), `open-url`, `open-skilltree`, `suggest-skills`, `suggest-workouts`, `open-rlg-module`, `open-questline`, `track-sleep`.
 5. Route/Skilltree: `router.push` im selben Tab, Narrator optional schließen; URL: neuer Tab; RLG-Module: `RLGModuleDialog`; Questline: Wechsel; Sleep: Eintrag + optional Modul.
-6. Storyline: Eingabe/Quick-Button startet eine Questline manuell; Antworten laufen durch denselben Handler; Aktionen erscheinen als Verlaufseinträge (nur Dev-Modus). Genau eine Aktion ohne Dialog → Quick-Button führt sie direkt aus; mehrere → `q-menu` über dem Button.
+6. Storyline: Eingabe/Quick-Button startet eine Questline manuell; Antworten laufen durch denselben Handler; Aktionen erscheinen als Verlaufseinträge (nur Dev-Modus). Genau eine Aktion ohne Dialog → Quick-Button führt sie direkt aus; mehrere → `q-menu` über dem Button. `walk` + Dauer/Distanz bucht direkt in `hgc-activities` (eigener Pfad vor dem Intent-Match).
 7. Nutzung: Erst `open-*`/`track-sleep`/gewählte Suggestion markieren den Lauf als genutzt; reines Weiter/Schließen entfernt den kompletten `runId`-Verlauf.
 
 ### 11.3 RLG-Module als Dialog (Questline-Anbindung)

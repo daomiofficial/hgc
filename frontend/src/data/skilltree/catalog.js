@@ -15,6 +15,12 @@
 
 import {energySourcesConnections, energySourcesSkills} from './energysources'
 import {exampleConnections, exampleSkills} from './example'
+import {focusConnections, focusSkills, focusVersion} from './focus'
+import {
+  awarenessConnections,
+  awarenessSkills,
+  awarenessVersion
+} from './awareness'
 import {danceSkills, danceConnections} from './dance'
 // import {acrobaticsSkills, acrobaticsConnections} from './acrobatics'
 import {
@@ -58,6 +64,20 @@ export const seedSkillTrees = {
     title: 'Energy Sources',
     skills: energySourcesSkills,
     connections: energySourcesConnections
+  },
+
+  focus: {
+    title: 'Focus',
+    version: focusVersion,
+    skills: focusSkills,
+    connections: focusConnections
+  },
+
+  awareness: {
+    title: 'Awareness',
+    version: awarenessVersion,
+    skills: awarenessSkills,
+    connections: awarenessConnections
   },
 
   dance: {

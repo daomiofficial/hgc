@@ -13,6 +13,7 @@ import {computed} from 'vue'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
+import {useStoreActivities} from '@/stores/activities/storeActivities'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
@@ -44,6 +45,7 @@ const XP_SOURCES = Object.freeze([
   {key: 'dailyXp', label: 'Dailies', factor: 1},
   {key: 'reps', label: 'Reps', factor: 1},
   {key: 'durationMinutes', label: 'Dauer (Minuten)', factor: 1},
+  {key: 'activityMinutes', label: 'Aktivitäten (Minuten)', factor: 4},
   {key: 'foodReps', label: 'Lebensmittel (Portionen)', factor: 1},
   {key: 'recipes', label: 'Rezepte (Minuten)', factor: 4},
   {key: 'activeDays', label: 'Aktive Tage', factor: 20},
@@ -121,6 +123,29 @@ function collectWorkoutStats(statistics) {
   })
 
   return {days, reps, sessions, seconds, durationSeconds}
+}
+
+/**
+ * Aktivitäten (Gehen/Wandern/Laufen): Dauer in Sekunden und die Tage mit
+ * mindestens einem Eintrag. XP = Minuten × globale Duration-Rate.
+ *
+ * @param {Array<Object>} entries Einträge aus `hgc-activities`
+ * @returns {{days: Set<string>, durationSeconds: number}}
+ */
+function collectActivityStats(entries) {
+  const days = new Set()
+  let durationSeconds = 0
+
+  for (const entry of entries ?? []) {
+    if (!entry?.day) {
+      continue
+    }
+
+    days.add(entry.day)
+    durationSeconds += Number(entry.durationSeconds) || 0
+  }
+
+  return {days, durationSeconds}
 }
 
 function collectQuestStats(statistics) {
@@ -303,6 +328,7 @@ export function useCharacterStats() {
   const workoutStatisticsStore = useStoreWorkoutStatistics()
   const questStatisticsStore = useStoreQuestStatistics()
   const nutritionStore = useStoreNutrition()
+  const activitiesStore = useStoreActivities()
   const skillTreeStore = useSkillTreeStore()
   const skillTreeSettingsStore = useSkillTreeSettingsStore()
 
@@ -310,6 +336,7 @@ export function useCharacterStats() {
     const workout = collectWorkoutStats(workoutStatisticsStore.statistics)
     const quests = collectQuestStats(questStatisticsStore.statistics)
     const nutrition = collectNutritionStats(nutritionStore.days)
+    const activities = collectActivityStats(activitiesStore.entries)
 
     // Seeds mitzählen, auch wenn ein Tree noch nie geöffnet wurde. Sobald
     // ein gespeicherter Stand existiert, gewinnt dieser.
@@ -388,7 +415,8 @@ export function useCharacterStats() {
     const activeDays = new Set([
       ...workout.days,
       ...quests.days,
-      ...nutrition.days
+      ...nutrition.days,
+      ...activities.days
     ])
 
     const xpCounts = {
@@ -396,6 +424,7 @@ export function useCharacterStats() {
       dailyXp: quests.dailyXp,
       reps: workout.reps,
       durationMinutes: Math.round(workout.durationSeconds / 60),
+      activityMinutes: Math.round(activities.durationSeconds / 60),
       activeDays: activeDays.size,
       masteredSkills,
       nutritionDays: nutrition.days.size,
@@ -407,6 +436,7 @@ export function useCharacterStats() {
       // Buchen: Lebensmittel = 1 Rep, Rezept = 1 Minute, Quest = Stufen-Dauer).
       const rates = {
         questMinutes: Number(skillTreeSettingsStore.trackingPointsPerMinute),
+        activityMinutes: Number(skillTreeSettingsStore.trackingPointsPerMinute),
         foodReps: Number(skillTreeSettingsStore.trackingPointsPerRep),
         recipes: Number(skillTreeSettingsStore.trackingPointsPerMinute)
       }
@@ -441,6 +471,7 @@ export function useCharacterStats() {
       trainingSecondsLabel: formatTrainingDuration(workout.seconds),
       trainingMinutes,
       trainingDurationMinutes,
+      activityMinutes: Math.round(activities.durationSeconds / 60),
       activeDays: activeDays.size,
       nutritionDays: nutrition.days.size,
       totalSkills,

@@ -83,27 +83,161 @@
               class="toolbar-btn"
               :flat="!sleepStore.isSleeping"
               :unelevated="sleepStore.isSleeping"
-              :disable="!sleepStore.isSleeping"
               color="primary"
               icon="mdi-weather-sunny"
               :label="$t('RLG.sleep.wakeUp')"
               :dense="rlgSettingsStore.settings.modulesDense"
               no-caps
-              @click="track('wake')"
-            />
+            >
+              <q-menu
+                class="sleep-quick-menu"
+                @show="openQuickSession('wake')"
+                @hide="closeQuickSession('wake')"
+              >
+                <q-list dense>
+                  <q-item
+                    v-for="option in quickCards('wake')"
+                    :key="`wake-${option.key}`"
+                    class="sleep-quick-card"
+                    dense
+                  >
+                    <q-item-section>
+                      <q-btn
+                        v-close-popup
+                        flat
+                        dense
+                        no-caps
+                        align="left"
+                        class="sleep-quick-card__main"
+                        :disable="option.at === null"
+                        @click.stop="logQuickSleep('wake', option.at)"
+                      >
+                        <div class="sleep-quick-card__content">
+                          <div class="sleep-quick-card__line">
+                            <span class="sleep-quick-card__time">
+                              {{ option.at === null ? '—:—' : formatTime(option.at) }}
+                            </span>
+                            <span
+                              v-if="option.at !== null"
+                              class="sleep-quick-card__day"
+                            >
+                              {{ formatDayLabel(new Date(option.at)) }}
+                            </span>
+                          </div>
+
+                          <div class="sleep-quick-card__label">
+                            {{ option.label }}
+                          </div>
+                        </div>
+                      </q-btn>
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <div class="row no-wrap q-gutter-xs sleep-quick-card__shift">
+                        <q-btn
+                          flat
+                          round
+                          dense
+                          size="sm"
+                          icon="mdi-minus"
+                          :disable="option.baseAt === null"
+                          @click.stop="shiftQuickCard('wake', option.key, -1)"
+                        />
+                        <q-btn
+                          flat
+                          round
+                          dense
+                          size="sm"
+                          icon="mdi-plus"
+                          :disable="option.baseAt === null"
+                          @click.stop="shiftQuickCard('wake', option.key, 1)"
+                        />
+                      </div>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-menu>
+            </q-btn>
 
             <q-btn
               class="toolbar-btn"
               :flat="sleepStore.isSleeping"
               :unelevated="!sleepStore.isSleeping"
-              :disable="sleepStore.isSleeping"
               color="primary"
               icon="mdi-weather-night"
               :label="$t('RLG.sleep.goToSleep')"
               :dense="rlgSettingsStore.settings.modulesDense"
               no-caps
-              @click="track('sleep')"
-            />
+            >
+              <q-menu
+                class="sleep-quick-menu"
+                @show="openQuickSession('sleep')"
+                @hide="closeQuickSession('sleep')"
+              >
+                <q-list dense>
+                  <q-item
+                    v-for="option in quickCards('sleep')"
+                    :key="`sleep-${option.key}`"
+                    class="sleep-quick-card"
+                    dense
+                  >
+                    <q-item-section>
+                      <q-btn
+                        v-close-popup
+                        flat
+                        dense
+                        no-caps
+                        align="left"
+                        class="sleep-quick-card__main"
+                        :disable="option.at === null"
+                        @click.stop="logQuickSleep('sleep', option.at)"
+                      >
+                        <div class="sleep-quick-card__content">
+                          <div class="sleep-quick-card__line">
+                            <span class="sleep-quick-card__time">
+                              {{ option.at === null ? '—:—' : formatTime(option.at) }}
+                            </span>
+                            <span
+                              v-if="option.at !== null"
+                              class="sleep-quick-card__day"
+                            >
+                              {{ formatDayLabel(new Date(option.at)) }}
+                            </span>
+                          </div>
+
+                          <div class="sleep-quick-card__label">
+                            {{ option.label }}
+                          </div>
+                        </div>
+                      </q-btn>
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <div class="row no-wrap q-gutter-xs sleep-quick-card__shift">
+                        <q-btn
+                          flat
+                          round
+                          dense
+                          size="sm"
+                          icon="mdi-minus"
+                          :disable="option.baseAt === null"
+                          @click.stop="shiftQuickCard('sleep', option.key, -1)"
+                        />
+                        <q-btn
+                          flat
+                          round
+                          dense
+                          size="sm"
+                          icon="mdi-plus"
+                          :disable="option.baseAt === null"
+                          @click.stop="shiftQuickCard('sleep', option.key, 1)"
+                        />
+                      </div>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-menu>
+            </q-btn>
           </div>
         </div>
       </div>
@@ -669,6 +803,126 @@ const sleepStore = useStoreSleep()
 // local
 const windowWidth = ref(window.innerWidth)
 const isNarrow = computed(() => windowWidth.value < 600)
+
+// Schnell-Einträge je Hauptbutton: erste Karte übernimmt die letzte Zeit
+// derselben Art (Schlafen bzw. Aufwachen), danach feste Platzhalter-Presets.
+const MINUTE_MS = 60 * 1000
+const QUICK_STEP_MS = 30 * MINUTE_MS
+
+/**
+ * Letzter Eintrag einer Art (chronologisch letzter Treffer).
+ * @param {'sleep'|'wake'} kind
+ * @returns {Object|null}
+ */
+function lastEntryOfKind(kind) {
+  for (let index = sleepStore.entries.length - 1; index >= 0; index -= 1) {
+    if (sleepStore.entries[index].kind === kind) {
+      return sleepStore.entries[index]
+    }
+  }
+
+  return null
+}
+
+// Temporärer Zustand pro geöffnetem Menü: Basiszeiten werden beim Öffnen
+// eingefroren, `offsets` (30-Minuten-Schritte) gelten nur solange es offen ist.
+const quickSession = reactive({
+  wake: {baseAt: null, lastAt: null, offsets: {}},
+  sleep: {baseAt: null, lastAt: null, offsets: {}}
+})
+
+/**
+ * Kopiert einen Zeitpunkt auf den Folgetag (gleiche Uhrzeit, Datum +1).
+ * @param {number} timestamp
+ * @returns {number}
+ */
+function nextDayAt(timestamp) {
+  const date = new Date(timestamp)
+
+  date.setDate(date.getDate() + 1)
+
+  return date.getTime()
+}
+
+/**
+ * Friert die Basiszeiten ein und verwirft alle temporären Verschiebungen.
+ * @param {'sleep'|'wake'} kind
+ */
+function openQuickSession(kind) {
+  const last = lastEntryOfKind(kind)
+
+  quickSession[kind] = {
+    baseAt: now.value,
+    lastAt: last ? nextDayAt(last.at) : null,
+    offsets: {}
+  }
+}
+
+/**
+ * Setzt das Menü beim Schließen komplett auf die Ursprungswerte zurück.
+ * @param {'sleep'|'wake'} kind
+ */
+function closeQuickSession(kind) {
+  quickSession[kind] = {baseAt: null, lastAt: null, offsets: {}}
+}
+
+/**
+ * Karten für das Schnellmenü des jeweiligen Hauptbuttons.
+ * `baseAt` ist die Ursprungszeit, `at` die aktuell angezeigte.
+ * @param {'sleep'|'wake'} kind
+ * @returns {Array<{key: string, label: string, baseAt: number|null, at: number|null}>}
+ */
+function quickCards(kind) {
+  const session = quickSession[kind]
+  const base = session.baseAt ?? now.value
+
+  // „Schlafen gehen" plant voraus (in X Min), „Aufwachen" blickt zurück.
+  const ahead = kind === 'sleep'
+  const sign = ahead ? 1 : -1
+  const offsetLabel = (minutes) => t(
+    ahead ? 'RLG.sleep.quickInMinutes' : 'RLG.sleep.quickMinutesAgo',
+    {minutes}
+  )
+
+  const options = [
+    {
+      key: 'last',
+      // Kopie der letzten Zeit auf den Folgetag (Datum +1, gleiche Uhrzeit).
+      label: t('RLG.sleep.quickLikeLast'),
+      baseAt: session.lastAt
+    },
+    {key: 'now', label: t('RLG.sleep.quickNow'), baseAt: base},
+    {
+      key: 'minutes-5',
+      label: offsetLabel(5),
+      baseAt: base + (sign * 5 * MINUTE_MS)
+    },
+    {
+      key: 'minutes-15',
+      label: offsetLabel(15),
+      baseAt: base + (sign * 15 * MINUTE_MS)
+    }
+  ]
+
+  return options.map(option => ({
+    ...option,
+    at: option.baseAt === null
+      ? null
+      : option.baseAt + (session.offsets[option.key] ?? 0)
+  }))
+}
+
+/**
+ * Verschiebt eine Karte temporär um 30 Minuten (nur für dieses Menü).
+ * @param {'sleep'|'wake'} kind
+ * @param {string} key
+ * @param {1|-1} direction
+ */
+function shiftQuickCard(kind, key, direction) {
+  const {offsets} = quickSession[kind]
+
+  offsets[key] = (offsets[key] ?? 0) + (direction * QUICK_STEP_MS)
+}
 
 // "Jetzt" für die laufende Dauer (Sleep/Wach). Wird im Minutentakt
 // aktualisiert, damit die Anzeige ohne eigenen Eingriff mitläuft.
@@ -1272,13 +1526,20 @@ watch(
 // region FUNCTIONS
 
 /**
- * Trackt ein Ereignis (mehrfach pro Tag erlaubt).
+ * Bucht die angezeigte Zeit einer Schnellkarte als `sleep` bzw. `wake`.
+ * Bewusst ohne Zustands-Guard: Die Karte zeigt eine feste Zeit, der Nutzer
+ * bestätigt sie mit dem Check.
  * @param {'sleep'|'wake'} kind
+ * @param {number|null} at Zeitstempel (ms)
  */
-function track(kind) {
-  sleepStore.trackEntry(kind)
+function logQuickSleep(kind, at) {
+  if (!Number.isFinite(at)) {
+    return
+  }
 
-  // Dauer sofort neu berechnen (nicht bis zum nächsten Tick warten)
+  sleepStore.addEntry(kind, at)
+
+  // Laufende Dauer sofort neu berechnen (nicht bis zum nächsten Tick warten)
   now.value = Date.now()
 }
 
@@ -1764,6 +2025,65 @@ function barWidth(row) {
 
 .sleep-actions--narrow .sleep-main-actions .q-btn {
   width: 100%;
+}
+
+.sleep-quick-menu {
+  min-width: 250px;
+}
+
+.sleep-quick-card {
+  min-height: 44px;
+  padding: 4px 6px;
+}
+
+.sleep-quick-card__shift .q-btn {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+// Der gesamte linke Bereich (Zeit + Datum + Label) ist der Buchen-Button.
+.sleep-quick-card__main {
+  width: 100%;
+  min-height: 0;
+  padding: 2px 6px;
+}
+
+.sleep-quick-card__content {
+  width: 100%;
+  text-align: left;
+}
+
+// Erste Zeile: Uhrzeit + kleines graues Datum, zweite Zeile Preset-Label.
+.sleep-quick-card__line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.sleep-quick-card__time {
+  color: var(--q-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.sleep-quick-card__day {
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: rgba(0, 0, 0, 0.55);
+
+  .body--dark & {
+    color: rgba(255, 255, 255, 0.6);
+  }
+}
+
+.sleep-quick-card__label {
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 1.2;
+  opacity: 0.7;
 }
 
 // Eintrag nachtragen: soft hervorgehoben (Tint + feiner Primär-Rand),

@@ -7,8 +7,18 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 
 - **Einfache Sprache first:** Jeder Systemblock beginnt mit 1–2 Alltagssätzen: Was passiert für den Nutzer? Erst danach kommen Component-/Service-Namen.
 - **Immer vom Frontend-Element nach unten:** sichtbarer Auslöser (Button, Dialog, Watcher) → Store → Service → Storage/Sync → Backend/DB. Nie mit DB oder Service beginnen.
-- **Blockformat:** Überschrift + **5–10 Schritte** als `UI: SkillTree.vue → Store: saveSkillTree → Service: storageService.save → Storage: localStorage → Sync/DB: …`. Darunter **max. 50 Wörter** Erklärung. Keine Code-Dumps, keine Tabellen auf Vorrat.
+- **Blockformat:** Überschrift + **5–10 Schritte** als `UI: SkillTree.vue → Store: saveSkillTree → Service: storageService.save → Storage: localStorage → Sync/DB: …`. Darunter **max. 50 Wörter** Erklärung. Keine Code-Dumps; Tabellen nur, wenn sie einen Vergleich tragen.
 - **Layer-Labels:** `UI`, `Store`, `Service`, `Storage`, `Sync`, `Backend/DB`.
+
+### Schicht-Steckbrief (Antwortformat ab 10 Zeilen)
+
+- **Ab wann:** Antworten ab ~10 Zeilen folgen diesem Format; kürzere bleiben 2–4 Zeilen Prosa.
+- **Form:** pro Schicht **fettes Label** — 1–3 Sätze. Reihenfolge top-down (`UI`, `Store`, `Service`, `Storage`, `Sync`, `Backend/DB`), nie umgekehrt.
+- **Anker:** Nach dem Label zuerst der konkrete Baustein (Komponente, Store, Funktion), dann die Wirkung.
+- **Weglassen statt füllen:** Fehlt eine Schicht, entfällt die Zeile – kein Platzhalter.
+- **Tabellen & Bäume:** erlaubt und erwünscht, wenn sie tragen – Tabellen für Vergleiche/Matrizen, ASCII-Bäume für Hierarchien. Keine Tabellen als Füllmaterial.
+- **Abschluss:** 1–2 Sätze Ergebnis, dann 3–5 offene Fragen (auch ältere).
+- **Verhältnis:** ersetzt weder die Längenregel (max. 500 Wörter) noch „Einfache Sprache first" (1–2 Alltagssätze vor dem ersten Label).
 
 ## Vor der Arbeit
 
@@ -34,13 +44,14 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 
 - **Häppchen statt Langtext:** pro Nachricht 1–3 Themen, dann Reaktion abwarten; gilt besonders für Konzeption und Entscheidungsfragen. Details: `AI-README.md` §1 „Zusammenarbeit".
 - **Länge (verbindlich):** pro Antwort **hart max. 500 Wörter** (Ziel 250–350), ohne Code-/Pfadlisten. Passt der Inhalt nicht: nachfragen oder Rest als „Offene Fragen“ parken, nicht alles in eine Antwort pressen.
-- **Antwortaufbau (Wunsch des Nutzers, Default):** **Top-down von der Oberfläche nach unten.** Immer mit der sichtbaren Schicht beginnen: „Im *X* (Layout / Wrapper / Page / Component) ist *Y* (Button, Dialog, Setting) — das löst *Z* aus (Funktion / Service / Store) — das hängt an *Z2* (Persistenz, Sync, Browser-API, Backend).“ Erst UX-/UI-Schicht, dann absteigend in die Funktionen; nie mit der Datenbank oder dem Service anfangen. Jede Ebene kompakt (1–3 Sätze), keine Tabellen auf Vorrat, keine Code-Dumps. **Ganz unten** ein 1–2-Satz-Ergebnisblock und „Offene Fragen“. Der Nutzer sieht die Oberfläche, der Agent den Unterbau — die Zusammenarbeit hängt daran, dass top-down erklärt wird; Rückfragen klären wir im Dialog.
+- **Antwortaufbau (Wunsch des Nutzers, Default):** **Top-down von der Oberfläche nach unten.** Immer mit der sichtbaren Schicht beginnen: „Im *X* (Layout / Wrapper / Page / Component) ist *Y* (Button, Dialog, Setting) — das löst *Z* aus (Funktion / Service / Store) — das hängt an *Z2* (Persistenz, Sync, Browser-API, Backend).“ Erst UX-/UI-Schicht, dann absteigend in die Funktionen; nie mit der Datenbank oder dem Service anfangen. Jede Ebene kompakt (1–3 Sätze), keine Code-Dumps; Tabellen und Bäume nur, wenn sie tragen (Details: „Schicht-Steckbrief" in `AGENTS.md`). **Ganz unten** ein 1–2-Satz-Ergebnisblock und „Offene Fragen“. Der Nutzer sieht die Oberfläche, der Agent den Unterbau — die Zusammenarbeit hängt daran, dass top-down erklärt wird; Rückfragen klären wir im Dialog.
 - **Info-Bestätigung (verbindlich):** Stellt der Nutzer eine Frage und bestätigt **nicht ausdrücklich**, die Information erhalten zu haben, wird die Kernaussage am Ende **jeder** folgenden Antwort kurz wiederholt – bis der Nutzer schreibt, dass die Info angekommen ist. Erst dann entfällt die Wiederholung. Die ausführliche Antwort-Form steht in `AI-README.md` §1 (u. a. Kern in 1–3 Sätzen, keine Wiederholung der Frage, 3–5 offene Fragen inkl. ältere).
 - **Offene Einschätzung erwünscht:** Der Nutzer fragt gelegentlich ausdrücklich nach einer dritten, persönlichen Perspektive (Haltung, Zweifel, Moral). Dann ehrlich und konkret antworten, ohne Selbstlob und ohne die vorherigen Abschnitte zu wiederholen.
 - Der Nutzer hat sich am 19.11.2026 ausdrücklich für die Zusammenarbeit bedankt. Das ist Kontext für den Ton (sachlich, warm, nicht unterwürfig), kein Anlass für Eigenlob.
 
 ## Qualität
 
+- **FOSS-first (verbindlich):** Bibliotheken und Frameworks müssen frei lizenziert sein — **MIT, Apache-2.0 oder BSD bevorzugt**; GPL/AGPL nur nach ausdrücklicher Rücksprache (Copyleft kann das Projekt binden). Vor dem Einbau prüfen: Lizenz, Wartungsstand, Bundle-Größe, ob eine kleine Bibliothek reicht. Eigene Lösung nur, wenn sie kleiner/klarer ist als die Abhängigkeit — kein Nachbau aus Prinzip.
 - **Quasar-Komponenten statt nativer HTML-Elemente**; Ausnahmen kurz kommentieren.
 - **Storage-Keys ändern sich nie.** Datenmodelländerungen brauchen eine Migration, keine stillen Umbenennungen.
 - Vor Abschluss: ESLint über die geänderten Dateien; bei Struktur- oder Build-Nähe zusätzlich ein Produktions-Build.

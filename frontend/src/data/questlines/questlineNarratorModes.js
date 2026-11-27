@@ -34,8 +34,9 @@ export function normalizeQuestlineNarratorMode(value) {
 
 /**
  * Ergänzt fehlendes "https://" und trimmt. Leer bleibt leer.
- * Erlaubt sind http(s)-URLs und root-relative Pfade aus `public/`
- * (z. B. `/images/charakter.png`).
+ * Erlaubt sind http(s)-URLs, root-relative Pfade aus `public/`
+ * (z. B. `/images/charakter.png`) und hochgeladene Data-URLs
+ * (`data:image/…`, siehe Bild-Upload in den Storyline-Settings).
  */
 export function normalizeNarratorImageUrl(value) {
   const trimmed = String(value || '').trim()
@@ -45,6 +46,10 @@ export function normalizeNarratorImageUrl(value) {
   }
 
   if (trimmed.startsWith('/')) {
+    return trimmed
+  }
+
+  if (/^data:image\//i.test(trimmed)) {
     return trimmed
   }
 
@@ -61,6 +66,10 @@ export function isValidNarratorImageUrl(value) {
   }
 
   if (normalized.startsWith('/')) {
+    return true
+  }
+
+  if (/^data:image\//i.test(normalized)) {
     return true
   }
 

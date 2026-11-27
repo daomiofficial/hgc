@@ -275,6 +275,18 @@
                 {{ isMusicPlayerVisible ? 'Musikplayer ausblenden' : 'Musikplayer öffnen' }}
               </q-tooltip>
             </q-btn>
+
+            <q-btn
+              v-if="!miniPlayer"
+              flat
+              round
+              dense
+              icon="mdi-picture-in-picture-bottom-right"
+              aria-label="Im Mini-Player öffnen"
+              @click.stop="openInMiniPlayer"
+            >
+              <q-tooltip>Im Mini-Player öffnen</q-tooltip>
+            </q-btn>
           </div>
         </q-menu>
       </q-btn>
@@ -348,6 +360,7 @@ import {
   setActiveVideoPlayer,
   setVideoPlayerPlaying
 } from '@/composables/useVideoPlaybackManager'
+import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 // endregion
 
 // region PROPS / EMITS
@@ -360,6 +373,21 @@ const props = defineProps({
   // Deprecated/ignoriert: Es wird nie automatisch gestartet (immer nur
   // cue/preload). Nur noch der API-Kompatibilität wegen vorhanden.
   autoplay: {
+    type: Boolean,
+    default: false
+  },
+
+  // Inline im Vue-Flow-Canvas (Content-Node): Der Canvas ist transformiert,
+  // deshalb funktioniert `position: fixed` dort nicht. Vollbild wird dann
+  // über die Element-Fullscreen-API genommen (Top-Layer, füllt den Screen).
+  inline: {
+    type: Boolean,
+    default: false
+  },
+
+  // Im Mini-Player selbst: Das Menü bietet dann nicht noch einmal
+  // „Im Mini-Player öffnen“ an.
+  miniPlayer: {
     type: Boolean,
     default: false
   },
@@ -398,7 +426,8 @@ const emit = defineEmits([
   'previous',
   'next',
   'toggle-track',
-  'change-playback-rate'
+  'change-playback-rate',
+  'mini-player'
 ])
 // endregion
 
@@ -430,6 +459,8 @@ const {
   isPlayerVisible: isMusicPlayerVisible,
   togglePlayer: toggleMusicPlayer
 } = useMusicPlayer()
+
+const {openMiniPlayer: showVideoMiniPlayer} = useVideoMiniPlayer()
 
 const localFiles = useLocalFileAccessStore()
 const storeConfig = useStoreConfig()
@@ -1410,10 +1441,13 @@ function initializeYouTubePlayer() {
  * Player-Layout weder aktivieren noch beenden.
  */
 
-function applyPlayerFullscreenLayout() {
+function applyPlayerFullscreenLayout(withDocumentClasses = true) {
   isFullscreen.value = true
-  document.documentElement.classList.add('video-fullscreen')
-  document.body.classList.add('video-fullscreen')
+
+  if (withDocumentClasses) {
+    document.documentElement.classList.add('video-fullscreen')
+    document.body.classList.add('video-fullscreen')
+  }
 }
 
 function clearPlayerFullscreenLayout() {
@@ -1463,17 +1497,39 @@ async function toggleFullscreen() {
   }
 
   if (!document.fullscreenElement) {
-    // Das komplette Dokument in Fullscreen nehmen, damit Music-Overlay
-    // und Quasar-Dialoge (Portale im <body>) sichtbar bleiben.
-    try {
-      await document.documentElement.requestFullscreen()
-    } catch {
-      return
+    let entered = false
+
+    // Inline im Canvas: Der Canvas ist transformiert, `position: fixed`
+    // würde nur die Node füllen. Das Player-Element selbst in den
+    // Fullscreen-Top-Layer nehmen – es füllt dann den echten Screen.
+    if (props.inline) {
+      try {
+        await videoContainer.value.requestFullscreen()
+        entered = true
+      } catch {
+        // Fallback unten: Dokument-Fullscreen (ältere/eingeschränkte Browser).
+      }
     }
+
+    if (!entered) {
+      // Das komplette Dokument in Fullscreen nehmen, damit Music-Overlay
+      // und Quasar-Dialoge (Portale im <body>) sichtbar bleiben.
+      try {
+        await document.documentElement.requestFullscreen()
+      } catch {
+        return
+      }
+    }
+
     ownsDocumentFullscreen = true
+
+    // Beim Element-Fullscreen keine Body-/HTML-Klassen: Die App-Chrome
+    // liegt ohnehin unter dem Top-Layer und soll nach dem Exit unverändert sein.
+    applyPlayerFullscreenLayout(!entered)
+  } else {
+    applyPlayerFullscreenLayout()
   }
 
-  applyPlayerFullscreenLayout()
   handleUserInteraction()
   focusPlayer()
 
@@ -1481,6 +1537,24 @@ async function toggleFullscreen() {
     await screen.orientation.lock('landscape')
   } catch {
     // Orientation Lock wird nicht unterstützt
+  }
+}
+
+// Öffnet den aktuellen Film in der globalen schwebenden Mini-Ansicht.
+// Die Quelle wird pausiert; der Mini-Player übernimmt (Autoplay, wenn die
+// Quelle lief). Das Event erlaubt dem Aufrufer, seine Ansicht zu schließen.
+function openInMiniPlayer() {
+  if (!props.video) {
+    return
+  }
+
+  const wasPlaying = isPlaying.value
+
+  pause()
+  controlsMenuOpen.value = false
+
+  if (showVideoMiniPlayer(props.video, {autoplay: wasPlaying})) {
+    emit('mini-player', props.video)
   }
 }
 
@@ -1819,6 +1893,21 @@ function holdControls(value) {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+// Element-Fullscreen (inline im Canvas): Der Browser stellt das Element in
+// den Top-Layer. Explizit auf die volle Fläche ziehen, damit die
+// Canvas-Transform-Kette keine Rolle spielt.
+.video-container:fullscreen {
+  position: fixed;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  aspect-ratio: auto;
+
+  background: #000;
 }
 
 .video-container--fullscreen .video-youtube-host {

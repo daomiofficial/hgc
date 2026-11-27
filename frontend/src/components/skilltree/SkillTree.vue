@@ -3516,6 +3516,7 @@
         <VideoPlayer
           v-if="contentVideo"
           :video="contentVideo"
+          @mini-player="showContentVideo = false"
         />
       </q-card>
     </q-dialog>

@@ -100,6 +100,58 @@
             </q-item>
           </div>
 
+          <!-- Fokus-Tripel: Awareness · Focus · Release als kompakter Zyklus -->
+          <q-separator/>
+
+          <div class="lifestyle-menu-cycle row items-center no-wrap">
+            <q-btn
+              flat
+              dense
+              no-caps
+              class="toolbar-btn col lifestyle-menu-cycle__btn"
+              color="primary"
+              :label="$t('focusTriplet.tabs.awareness')"
+              to="/open-awareness"
+              v-close-popup
+            />
+
+            <q-icon
+              name="mdi-sync"
+              size="14px"
+              class="lifestyle-menu-cycle__icon"
+              aria-hidden="true"
+            />
+
+            <q-btn
+              flat
+              dense
+              no-caps
+              class="toolbar-btn col lifestyle-menu-cycle__btn"
+              color="primary"
+              :label="$t('focusTriplet.tabs.focus')"
+              to="/focus"
+              v-close-popup
+            />
+
+            <q-icon
+              name="mdi-sync"
+              size="14px"
+              class="lifestyle-menu-cycle__icon"
+              aria-hidden="true"
+            />
+
+            <q-btn
+              flat
+              dense
+              no-caps
+              class="toolbar-btn col lifestyle-menu-cycle__btn"
+              color="primary"
+              :label="$t('focusTriplet.tabs.release')"
+              to="/release"
+              v-close-popup
+            />
+          </div>
+
           <q-separator/>
 
           <template
@@ -165,6 +217,7 @@
               dense
               no-caps
               class="toolbar-btn"
+              color="primary"
               icon="mdi-bookshelf"
               :label="$t('navigation.libraries.videoShort')"
               to="/video-library"
@@ -178,6 +231,7 @@
               dense
               no-caps
               class="toolbar-btn"
+              color="primary"
               icon="mdi-playlist-music"
               :label="$t('navigation.libraries.musicShort')"
               to="/music-library"
@@ -195,7 +249,7 @@
               round
               size="sm"
               icon="mdi-cog-outline"
-              class="toolbar-btn"
+              class="toolbar-btn lifestyle-menu-settings-btn"
               :aria-label="$t('navigation.devTools.aria')"
             >
               <q-tooltip>{{ $t('navigation.devTools.aria') }}</q-tooltip>
@@ -286,6 +340,42 @@ const menuTools = lifestyleTools.filter(tool => (
   flex-wrap: nowrap;
   width: max-content;
 }
+
+/*
+ * Fokus-Tripel im Lifestyle-Menü: drei kompakte Drittel-Buttons, dazwischen
+ * ein kleines Zyklus-Icon. Bewusst ~2/3 der Höhe eines normalen Menü-Eintrags.
+ */
+.lifestyle-menu-cycle {
+  gap: 2px;
+
+  padding: 4px 8px;
+}
+
+.lifestyle-menu-cycle__btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 4px;
+
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.lifestyle-menu-cycle__icon {
+  flex: none;
+
+  color: var(--q-primary);
+  opacity: 0.55;
+}
+
+/* Dev-Tools-Zahnrad neben Videos/Musik: zurückhaltend, unten rechts. */
+.lifestyle-menu-settings-btn {
+  opacity: 0.5;
+}
+
 
 /* DESKTOP */
 @media only screen and (min-width: 1024px) {

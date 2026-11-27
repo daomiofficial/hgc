@@ -197,6 +197,15 @@ const SYNC_STORES = [
     omitField: null
   },
   {
+    // Aktivitäts-Log (Gehen/Wandern/Laufen): flache Eintragsliste mit
+    // Dauer + Distanz und Herkunft je Wert (`measured`/`estimated`).
+    // Eintrag = id + updatedAt → Eintrags-LWW; Löschen gewinnt.
+    key: STORAGE_KEYS.activities,
+    label: 'Aktivitäten',
+    unit: 'Einträge',
+    omitField: null
+  },
+  {
     // User-eigene Sprachtexte: stabile IDs + updatedAt je Eintrag.
     key: STORAGE_KEYS.languageTexts,
     label: 'Sprachtexte',
@@ -422,6 +431,10 @@ function countStoreEntries(storeKey, data) {
     return Array.isArray(data?.entries) ? data.entries.length : 0
   }
 
+  if (storeKey === STORAGE_KEYS.activities) {
+    return Array.isArray(data?.entries) ? data.entries.length : 0
+  }
+
   if (storeKey === STORAGE_KEYS.languageTexts) {
     return Array.isArray(data?.texts) ? data.texts.length : 0
   }
@@ -487,6 +500,10 @@ function isEmptyStoreData(storeKey, data) {
   }
 
   if (storeKey === STORAGE_KEYS.sleep) {
+    return !hasData(data?.entries)
+  }
+
+  if (storeKey === STORAGE_KEYS.activities) {
     return !hasData(data?.entries)
   }
 

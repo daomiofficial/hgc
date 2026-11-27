@@ -39,6 +39,15 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
 
+## Zuletzt erledigt (27.11.2026)
+
+- Musikbibliothek: Bewertung Phase 1+2 – 5 Sterne im 3-Punkte-Menü (`rating` in `hgc-music`), Badge; POPM wird beim Abgleich als `fileRating` gelesen (`metaVersion` 2) und per Datei-Picker als 1-Byte-Patch zurückgeschrieben.
+- Musikbibliothek: Linke Spalte mit drei Bäumen (Alle Titel / Online Library / Local Library), scope-präfixierte Ordner-IDs, Online-Platzhalter mit Hinweis.
+- Musikbibliothek: Der Trenner zwischen Ordnerbaum und Songliste ist ziehbar (140–420 px, Doppelklick = 210, Pfeiltasten ±16). Breite liegt in `hgc-config.musicFolderWidth` und wird erst beim Loslassen gespeichert.
+- Lint grün, Produktions-Build erfolgreich.
+
+---
+
 ## Zuletzt erledigt (24.11.2026)
 
 - Offline-Files-Button ist jetzt ein reines Button-Component (`OfflineFilesButton.vue` ohne eigenen Dialog); der Dialog hängt einmal in `LayoutHeader.vue` an `storeUiSurfaces.offlineDialogOpen`. Im Player-Zahnrad („Musikordner“) ersetzt er den alten Ordner-Button; der alte Sync-Button und der Reconnect-Banner sind entfernt, `AudioPlayer` nutzt `useStoreMusicLibrary` direkt.
@@ -266,6 +275,17 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] Security: `hgc_sync_docs`/`hgc_sync_push` als Migration nachziehen (RLS, Grants, Realtime); Share-Token von MD5 auf SHA-256; CSP-Testmatrix → Enforcement + HSTS/XFO/Referrer/Permissions-Policy; Rate-Limits, Passwort-Reset, Account-Löschung/Datenexport entscheiden.
 - [ ] Totholz entfernen: `pages/sorted_out`, `templates/VueTemplate.vue`, `InventoryModule`, `ChallengesModule`, `skilltree/nutritioning.js`, `acrobatics.js`, ungenutzte WAVs/Bilder, `statisticsApi.js`, `boot/axios.js`.
 
+## Focus-Tripel (`/focus`, `/open-awareness`, `/release`)
+
+- [ ] **Phase 2 – Inhalte:** je Seite die Blöcke Was / Wie / Heute; Focus zusätzlich „Regelmäßig“ (täglich, wöchentlich, monatlich).
+- [ ] **Awareness:** Übergang zwischen Bündeln und Loslassen ausformulieren (wahrnehmen ohne Ziel, 3-Minuten-Praxis).
+- [ ] **Release:** Loslassen als Handlung (Input stoppen, ausatmen, bewegen, offene Schleifen notieren, Leere zulassen) plus Chill-Werkzeuge.
+- [ ] **„Heute“-Logik entscheiden:** statisch lassen oder Intention speichern (neuer Store vs. `hgc-config`).
+- [x] **Navigationseinstieg (Header):** Lifestyle-Tools-Menü, kompakte Zeile unter Storyline (Awareness · Focus · Release, `mdi-sync` dazwischen).
+- [ ] **Drawer-Einstieg entscheiden:** zusätzlich in die Side-Nav oder nur Header-Menü + URL.
+- [ ] **Verknüpfungen:** RLG (Fokusblock), Timer, Music, NSDR – erst nach Inhaltsentscheidung.
+- [ ] **i18n-Inhalte:** Texte in DE/EN, sobald die Inhalte stehen.
+
 ## WorldPeaceMap
 
 - [ ] Restliche ~23 Nodes aus `worldPeaceMap.js` nach Markdown migrieren (inkl. Kategorien aus den 7 Kommentar-Gruppen).
@@ -275,6 +295,12 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ## Musik
 
+- [x] **Online Library Phase 1 (27.11.2026):** `+` am Online-Baum, Dialog mit Video-/Playlist-Feld, YouTube-Erkennung über `utils/youtube.js`, Einträge in `hgc-music.onlineTracks` (Schema 4), Einzelvideos im ersten Ordner „Einzelvideos“, Playlist-Ordner darunter, `youtube-nocookie`-Player.
+- [x] **Online Library Phase 2 (27.11.2026):** Playlist-Import mit Bestätigung: `youtubePlaylist.js` holt Titel + alle Videos (Data API v3, paginiert), `onlinePlaylists` + `playlistId` an den Einträgen (Schema 4), Anzeige als aufklappbarer Ordner; API-Key lokal in `hgc-config.youtubeApiKey`, aus Fullbackups entfernt.
+- [ ] **Online Library – Rest:** Key-Beschaffung/Umgang dokumentieren (Google-Cloud-Key, Quota), Videos ohne API-Key (CORS/Atom-Feed nicht nutzbar), private/gelöschte Playlist-Videos, Online-Einträge in Suche/Queue/Playlists.
+- [x] **Bewertung Phase 1+2 (27.11.2026):** `rating` (HGC, 0–5) und `fileRating` (aus POPM, `metaVersion` 2); 5 Sterne im 3-Punkte-Menü, Ein-Klick-Favorit pro Zeile (0 ↔ 5), Badge in der Zeile. Nur `hgc-music`, Datei bleibt unberührt bis „In Datei schreiben“.
+- [x] **Bewertung Phase 2 (27.11.2026):** Schreib-Button im 3-Punkte-Menü (nur MP3, Desktop-Chromium): `showOpenFilePicker` für die Einzeldatei, `resolve()`-Pfadprüfung, `musicRatingWriter` patcht das POPM-Byte per `createWritable({keepExistingData})`; Handle wird verworfen, fehlendes POPM → Hinweis.
+- [ ] **Bewertung – Rest:** FLAC/OGG/M4A (kein POPM), ID3v2.2 und mehrere POPM-Frames (aktuell wird der erste gepatcht), Schreib-Test auf Windows mit gesperrter/OneDrive-Datei.
 - [ ] Volume/Mute/letzter Track persistieren (Ort offen: `hgc-config` oder `hgc-music`).
 - [ ] i18n der Player-Labels; MediaSession-Metadaten + Action-Handler.
 - [ ] Android-/Browser-Fallback ohne `showDirectoryPicker()`.
@@ -308,7 +334,15 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] Verlauf/Zusammenfassung auf der Statistik-Seite (eigener Schlaf-Tab).
 - [ ] Charakter-XP für Schlaf-Einträge (Entscheidung offen; aktuell bewusst keine XP).
 - [ ] Zeitzonen-/Reise-Verhalten prüfen (`at` ist ein fester Zeitstempel, Sessions werden lokal gepaart).
+- [ ] **Sleep-Buttons – Quick-Menü (Rest):** weitere Presets festlegen, Feedback nach dem Check (Toast), Wiederholungs-Einträge auf doppelte Zeiten prüfen.
 - [ ] `track-sleep` als Muster für weitere Direkt-Tracks (z. B. Nutrition) prüfen; optionales Nachtragen mit Zeitpunkt (`at`) im Trigger.
+
+## Storyline (Chat-Intents)
+
+- [ ] **Verben als Intents:** „schauen", „gucken", „ansehen", „öffnen" brauchen eine Ziel-Logik (welche Seite/Bibliothek?), sonst bleiben sie mehrdeutig.
+- [ ] **Fuzzy-Matching (Phase 2/3):** Tippfehler und Wortdreher bei Synonymen abfangen, ohne Freitext freizugeben; exakte Treffer müssen Vorrang behalten.
+- [ ] **Bare-Zahl-Regeln vereinheitlichen:** `walk 30` = Minuten ist umgesetzt; bei weiteren Aktivitäten dieselbe Konvention prüfen.
+- [ ] **Aktionszeilen:** weitere User-Seiten-Aktionen (Rewards, Level) auf die gespiegelte Zeile umstellen und Klickziele ergänzen (z. B. `open-ui`).
 
 ## Ideen (unbewertet)
 

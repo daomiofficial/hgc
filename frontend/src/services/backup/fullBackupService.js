@@ -56,6 +56,24 @@ const CURRENT_HGC_BACKUP_FORMAT_VERSION = 1
  *
  * @returns {Promise<Object<string, *>>} Key → Store-Daten
  */
+/**
+ * Gerätespezifische Geheimnisse gehören nicht in die Klartext-Backup-Datei.
+ * Der YouTube-API-Key bleibt lokal und wird beim Import bewahrt.
+ *
+ * @param {*} data
+ * @returns {*}
+ */
+function stripDeviceSecrets(data) {
+  if (!data || typeof data !== 'object' || !('youtubeApiKey' in data)) {
+    return data
+  }
+
+  const copy = {...data}
+  delete copy.youtubeApiKey
+
+  return copy
+}
+
 async function collectAllStores() {
   const stores = {}
 
@@ -63,7 +81,9 @@ async function collectAllStores() {
     const data = await storageService.load(key)
 
     if (data !== null) {
-      stores[key] = data
+      stores[key] = key === STORAGE_KEYS.config
+        ? stripDeviceSecrets(data)
+        : data
     }
   }
 
@@ -331,6 +351,19 @@ async function importFullBackup(file) {
   // Jetzt schreiben. Schlägt hier etwas fehl (z.B. Speicher voll),
   // können Teile bereits überschrieben sein – das von der UI vorher
   // heruntergeladene "-preimport.json" ist der Rettungsanker.
+  // Gerätespezifischer YouTube-Key bleibt lokal: Backups enthalten ihn nicht,
+  // ein Import darf ihn deshalb auch nicht löschen.
+  if (migratedStores[STORAGE_KEYS.config]) {
+    const currentConfig = await storageService.load(STORAGE_KEYS.config)
+    const currentKey = typeof currentConfig?.youtubeApiKey === 'string'
+      ? currentConfig.youtubeApiKey
+      : ''
+
+    if (currentKey) {
+      migratedStores[STORAGE_KEYS.config].youtubeApiKey = currentKey
+    }
+  }
+
   for (const [key, data] of Object.entries(migratedStores)) {
     try {
       // Import ist ein bewusster Daten-Neustart: Die alte Sync-Basis,

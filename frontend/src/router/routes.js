@@ -21,8 +21,18 @@ const routes = [
       { path: 'nutrition', component: () => import('@/pages/NutritionPage.vue') },
       { path: 'questlines', component: () => import('@/pages/QuestlinesPage.vue') },
       { path: 'storyline', component: () => import('@/pages/StorylinePage.vue') },
+      { path: 'journal', alias: 'diary', component: () => import('@/pages/JournalPage.vue') },
+      {
+        path: 'journal/template',
+        component: () => import('@/pages/JournalPage.vue'),
+        meta: {journalTemplate: true}
+      },
       { path: 'profile', alias: 'character', component: () => import('@/pages/CharacterProfilePage.vue') },
       { path: 'world-peace-map', alias: 'wpm', component: () => import('@/pages/WorldPeaceMapPage.vue') },
+      // FOCUS / ATTENTION (eigene Route je Seite, gemeinsame Hülle)
+      { path: 'focus', component: () => import('@/pages/FocusPage.vue') },
+      { path: 'open-awareness', component: () => import('@/pages/OpenAwarenessPage.vue') },
+      { path: 'release', component: () => import('@/pages/ReleasePage.vue') },
       // MISC
       {
         path: 'share/:slug',

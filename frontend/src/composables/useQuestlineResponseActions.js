@@ -134,6 +134,47 @@ export function useQuestlineResponseActions() {
     return resolveQuestlineResponseTrigger(value)?.label ?? ''
   }
 
+  /**
+   * Ziel einer ausgeführten Aktion für die klickbare Ereigniszeile.
+   *
+   * @param {Object} response
+   * @returns {{route?: string, moduleType?: string, moduleId?: string,
+   *   questlineId?: string}|null}
+   */
+  function resolveActionTarget(response) {
+    const trigger = response?.trigger
+    const target = String(response?.target || '')
+
+    if (trigger === 'open-route' && target) {
+      return {route: target}
+    }
+
+    if (trigger === 'open-skilltree') {
+      return {route: '/skill-tree'}
+    }
+
+    if (trigger === 'open-rlg-module') {
+      return {
+        moduleType: target,
+        moduleId: String(response?.moduleId || '')
+      }
+    }
+
+    if (trigger === 'track-sleep') {
+      return {moduleType: 'sleep'}
+    }
+
+    if (trigger === 'open-music') {
+      return {route: '/music-library'}
+    }
+
+    if (trigger === 'open-questline' && target) {
+      return {questlineId: target}
+    }
+
+    return null
+  }
+
   function responseActionLabel(response) {
     const {reference, detail} = resolveResponseTargetInfo(
       response,
@@ -251,7 +292,8 @@ export function useQuestlineResponseActions() {
         runId: runner.runId || '',
         sourceQuestlineId: runner.currentId || '',
         responseTitle: resolveResponseTitle(response),
-        actionLabel: result.message
+        actionLabel: result.message,
+        actionTarget: resolveActionTarget(response)
       })
 
       if (response.openModule) {
@@ -295,7 +337,8 @@ export function useQuestlineResponseActions() {
       runId: runner.runId || '',
       sourceQuestlineId: runner.currentId || '',
       responseTitle: resolveResponseTitle(response),
-      actionLabel: responseActionLabel(response)
+      actionLabel: responseActionLabel(response),
+      actionTarget: resolveActionTarget(response)
     })
 
     if (

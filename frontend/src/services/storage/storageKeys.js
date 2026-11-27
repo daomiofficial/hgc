@@ -60,5 +60,11 @@ export const STORAGE_KEYS = {
   // Sleep-Tracker (RLG-Modul): Schlaf-/Wach-Ereignisse. Eigener Store,
   // damit die Historie das Löschen des Moduls überlebt und einzeln
   // synchronisiert werden kann.
-  sleep: 'hgc-sleep'
+  sleep: 'hgc-sleep',
+  // Aktivitäts-Log (Phase 1): freie Aktivitäten wie Gehen/Wandern ohne
+  // Video-/Skill-Bindung. Dauer + Distanz mit Herkunfts-Flags
+  // (`measured`/`estimated`). Chat-Mapping folgt in Phase 2.
+  activities: 'hgc-activities',
+  // Journal (Phase 1): ein Markdown-Text pro Kalendertag.
+  journal: 'hgc-journal'
 }

@@ -323,7 +323,7 @@ pgcrypto-Schema). Der Roh-Token liegt ausschließlich lokal beim Ersteller.
 
 ## 10. Lokale Dateien & Offline
 
-- File System Access: Handles in IndexedDB (`videoDirectory`, `musicDirectory`); Berechtigungen nur nach explizitem Klick (`localFileAccessStore`), Seiten prüfen nur `queryPermission()`.
+- File System Access: Handles in IndexedDB (`videoDirectory`, `musicDirectory`); Berechtigungen nur nach explizitem Klick (`localFileAccessStore`), Seiten prüfen nur `queryPermission()`. **Schreiben** nur auf eine einzelne MP3 per `showOpenFilePicker` (Einzeldatei-Recht) + `createWritable({keepExistingData})`; Handle wird nicht gespeichert, nur das POPM-Rating-Byte gepatcht.
 - Keine Dateiinhalte werden hochgeladen; nur Pfade/Metadaten in lokalen Stores.
 - `hgc-video-library` und `hgc-music` sind **nicht im Cloud-Sync**, aber im
   Vollbackup. Lokale Pfade sind gerätespezifisch und können beim Teilen
@@ -439,7 +439,7 @@ vereinfachtem Guest-Chat-Modell.
 | SEC-10 | Backup | Klartext-Backups ohne Passwortschutz | mittel | akzeptiert | optional verschlüsseln |
 | SEC-11 | Migrations | Chat-Migrationen fehlen in `migrations/README.md`; 03–05 offen | mittel | offen | Status im Dashboard abgleichen |
 | SEC-12 | RLS | Keine automatisierten Policy-Tests | mittel | offen | SQL-Testfälle |
-| SEC-13 | Drittanbieter | YouTube/Thumbnails laden remote; Privacy/CSP | niedrig | offen | CSP/Allowlist, Offline-Poster |
+| SEC-13 | Drittanbieter | YouTube/Thumbnails laden remote; Privacy/CSP – auch Musik-Online-Library (Thumbnails, `youtube-nocookie`-Embeds) | niedrig | offen | CSP/Allowlist, Offline-Poster |
 | SEC-14 | XSS | `v-html`/Rich-Text-Pfade prüfen | hoch | teilweise | NoteModule + SkillTree gefixt; restliche Pfade + `rel=noopener` auditieren |
 | SEC-15 | Service Role | Nur serverseitig; Client darf ihn nie erhalten | hoch | implementiert | bei neuen Functions prüfen |
 | SEC-16 | Share | Payload-Sanitize nur clientseitig; geteilte Rich-Text-Beschreibungen können HTML enthalten | mittel | offen | Server-Schema + XSS-Audit beim Import |
@@ -481,6 +481,8 @@ Vor einem Release / bei Review:
 | 21.11.2026 | Agent | UI-Sprache folgt nur noch der Browsersprache (`hgc-locale` entfällt, keine Einstellung mehr übertragen). User-Sprachtexte neu in `hgc-language-texts` (Sync + Fullbackup, Klartext-Payload wie alle Stores, keine neuen Empfänger/Secrets). |
 | 22.11.2026 | Agent | Icon-Bibliothek (`hgc-icons`) für Favoriten/zuletzt genutzte Icons: Sync + Fullbackup, Einträge mit `id`/`updatedAt`, keine neuen Empfänger/Secrets. Sync damit 16 Stores. |
 | 24.11.2026 | Agent | Offline-Files-Dialog bündelt die Ordner-Aktionen (Header + Player-Zahnrad); „Aktualisieren“ prüft zuerst `queryPermission` und scannt nur bei erteilter Freigabe – kein neuer Prompt, keine neuen Empfänger/Secrets. |
+| 27.11.2026 | Agent | Musik-Bewertung schreibt POPM in eine einzelne MP3: `showOpenFilePicker` (Einzeldatei-Recht), Pfadprüfung via `resolve()`, 1-Byte-Patch, Handle nicht persistiert; kein Ordner-Schreibrecht, keine neuen Empfänger. |
+| 27.11.2026 | Agent | Musik-Online-Library: YouTube-Thumbnails (`i.ytimg.com`) laden beim Anzeigen, Videos öffnen als `youtube-nocookie`-Embed erst per Klick; Playlist-Import über Data API v3, API-Key nur lokal in `hgc-config` und aus Fullbackups entfernt. |
 
 ---
 

@@ -138,139 +138,7 @@
           </q-btn>
 
           <!-- Tracking-Punkte: zentrale Raten für XP/Mastery -->
-          <q-btn
-            class="profile-hero__action toolbar-btn"
-            flat
-            round
-            dense
-            icon="mdi-star-four-points"
-            aria-label="Tracking-Punkte einstellen"
-          >
-            <q-tooltip>Tracking-Punkte</q-tooltip>
-
-            <q-menu
-              v-model="trackingMenuOpen"
-              anchor="bottom right"
-              self="top right"
-              class="profile-tracking-menu"
-              @before-show="loadTrackingDraft"
-            >
-              <div
-                class="q-pa-md"
-                style="width: 340px; max-width: 88vw"
-              >
-                <div class="row items-center q-mb-xs">
-                  <q-icon
-                    name="mdi-star-four-points"
-                    color="primary"
-                    size="20px"
-                    class="q-mr-sm"
-                  />
-
-                  <div class="text-subtitle1">
-                    Tracking-Punkte
-                  </div>
-                </div>
-
-                <div class="text-caption text-grey-7 q-mb-md">
-                  Gilt für neue Buchungen. Bereits geloggte Einträge
-                  behalten ihren Wert.
-                </div>
-
-                <q-input
-                  v-model="trackingDraft.pointsPerMinute"
-                  type="number"
-                  dense
-                  outlined
-                  min="0"
-                  max="999"
-                  step="1"
-                  label="Punkte pro Minute"
-                  hint="Wissen = XP · Workout = Mastery · Rezept = 1 Minute"
-                  class="q-mb-sm"
-                  @blur="normalizeTrackingField('pointsPerMinute')"
-                />
-
-                <q-input
-                  v-model="trackingDraft.pointsPerRep"
-                  type="number"
-                  dense
-                  outlined
-                  min="0"
-                  max="999"
-                  step="1"
-                  label="Punkte pro Rep"
-                  hint="Reps = Mastery · Food-Eintrag = 1 Rep"
-                  @blur="normalizeTrackingField('pointsPerRep')"
-                />
-
-                <div class="text-caption text-grey-7 q-mt-xs">
-                  Nutrition: ein Lebensmittel-Eintrag zählt wie 1 Rep, ein
-                  Rezept wie 1 Minute.
-                </div>
-
-                <div class="text-caption text-grey-7">
-                  Nur ganze Zahlen (0–999).
-                </div>
-
-                <q-checkbox
-                  v-model="trackingDraft.animateIndividually"
-                  dense
-                  class="q-mt-md"
-                  label="Skillpunkte einzeln animieren"
-                />
-
-                <div class="text-caption text-grey-7">
-                  Aktiv: 20 XP erscheinen als 20 × „+1 XP“. Aus: eine
-                  gesammelte Zahl „+20 XP“.
-                </div>
-
-                <q-toggle
-                  v-model="trackingDraft.trackCharacterPoints"
-                  dense
-                  class="q-mt-md"
-                  label="Charakterpunkte tracken"
-                />
-
-                <div class="text-caption text-grey-7">
-                  An: Videos öffnen „Fortschritt loggen“ (Duration, Video-
-                  Dauer vorbelegt). Aus: einfacher Video-Track mit
-                  Nutzung/Kategorie.
-                </div>
-
-                <div class="row items-center q-mt-md">
-                  <q-btn
-                    flat
-                    dense
-                    no-caps
-                    color="primary"
-                    :label="`Standard (${DEFAULT_POINTS_PER_MINUTE} / ${DEFAULT_POINTS_PER_REP})`"
-                    @click="resetTrackingDraft"
-                  />
-
-                  <q-space/>
-
-                  <q-btn
-                    flat
-                    dense
-                    no-caps
-                    label="Abbrechen"
-                    @click="trackingMenuOpen = false"
-                  />
-
-                  <q-btn
-                    unelevated
-                    dense
-                    no-caps
-                    color="primary"
-                    label="Speichern"
-                    :loading="savingTrackingSettings"
-                    @click="saveTrackingSettings"
-                  />
-                </div>
-              </div>
-            </q-menu>
-          </q-btn>
+          <TrackingPointsButton class="profile-hero__action"/>
         </div>
       </div>
 
@@ -594,11 +462,11 @@
 
 <script setup>
 import {computed, onMounted, ref, watch} from 'vue'
-import {storeToRefs} from 'pinia'
 import {Notify} from 'quasar'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
+import TrackingPointsButton from '@/components/general/TrackingPointsButton.vue'
 import ProfileFieldCard from '@/components/profile/ProfileFieldCard.vue'
 import FriendsDialog from '@/components/challenges/FriendsDialog.vue'
 import CloudChallengeDialog from '@/components/challenges/CloudChallengeDialog.vue'
@@ -614,7 +482,6 @@ import {
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
-import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useCharacterStats} from '@/composables/useCharacterStats'
@@ -624,17 +491,6 @@ import {
   pushPublicProfile,
   syncPublicProfile
 } from '@/services/profile/publicProfile'
-import {
-  DEFAULT_POINTS_PER_MINUTE,
-  DEFAULT_POINTS_PER_REP,
-  getTrackCharacterPoints,
-  getTrackingDisplay,
-  getTrackingRates,
-  normalizeTrackingPoints,
-  setTrackCharacterPoints,
-  setTrackingDisplay,
-  setTrackingRates
-} from '@/services/skilltree/trackingRewardSettings'
 import {useFriendsStore} from '@/stores/challenges/storeFriends'
 
 const store = useCharacterProfileStore()
@@ -666,17 +522,6 @@ const friendChallengeOpen = ref(false)
 const friendChallengeTarget = ref(null)
 const friendChatOpen = ref(false)
 const friendChatTarget = ref(null)
-
-// Tracking-Punkte: Menü-Zustand liegt im gemeinsamen Store, damit eine
-// Questline-Antwort das Profil direkt aufklappen kann.
-const {profileTrackingOpen: trackingMenuOpen} = storeToRefs(useStoreUiSurfaces())
-const savingTrackingSettings = ref(false)
-const trackingDraft = ref({
-  pointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
-  pointsPerRep: DEFAULT_POINTS_PER_REP,
-  animateIndividually: false,
-  trackCharacterPoints: true
-})
 
 // Bildausschnitt im Dialog: Pointer-Drag + Mausrad/Slider.
 const avatarEditorRef = ref(null)
@@ -882,91 +727,6 @@ function handleFriendChallengeSaved() {
 function handleChallengeGoFriends() {
   friendChallengeTarget.value = null
   friendsOpen.value = true
-}
-
-/**
- * Lädt die zentralen Tracking-Raten in den Menü-Entwurf.
- * Wird bei jedem Öffnen des Menüs aufgerufen, damit der Stand frisch ist.
- */
-function loadTrackingDraft() {
-  trackingDraft.value = {
-    ...getTrackingRates(),
-    ...getTrackingDisplay(),
-    trackCharacterPoints: getTrackCharacterPoints()
-  }
-}
-
-/**
- * Setzt den Entwurf auf die Standardwerte zurück (noch nicht gespeichert).
- */
-function resetTrackingDraft() {
-  trackingDraft.value = {
-    pointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
-    pointsPerRep: DEFAULT_POINTS_PER_REP,
-    animateIndividually: false,
-    trackCharacterPoints: true
-  }
-}
-
-/**
- * Erzwingt eine ganze Zahl im Entwurf (0–999).
- *
- * @param {'pointsPerMinute'|'pointsPerRep'} field
- */
-function normalizeTrackingField(field) {
-  const fallback = field === 'pointsPerMinute'
-    ? DEFAULT_POINTS_PER_MINUTE
-    : DEFAULT_POINTS_PER_REP
-
-  trackingDraft.value[field] = normalizeTrackingPoints(
-    trackingDraft.value[field],
-    fallback
-  )
-}
-
-/**
- * Speichert beide Raten zentral im Skilltree-Settings-Store.
- */
-async function saveTrackingSettings() {
-  if (savingTrackingSettings.value) {
-    return
-  }
-
-  savingTrackingSettings.value = true
-
-  try {
-    const saved = await setTrackingRates(trackingDraft.value)
-
-    await setTrackingDisplay({
-      animateIndividually: trackingDraft.value.animateIndividually
-    })
-
-    await setTrackCharacterPoints(trackingDraft.value.trackCharacterPoints)
-
-    trackingDraft.value = {
-      ...saved,
-      animateIndividually: trackingDraft.value.animateIndividually,
-      trackCharacterPoints: trackingDraft.value.trackCharacterPoints
-    }
-    trackingMenuOpen.value = false
-
-    Notify.create({
-      type: 'positive',
-      message: `Tracking: ${saved.pointsPerMinute} Punkte/Minute, ` +
-        `${saved.pointsPerRep} pro Rep.`,
-      timeout: 2600
-    })
-  } catch (error) {
-    console.error('[Profile] Tracking-Raten speichern fehlgeschlagen:', error)
-
-    Notify.create({
-      type: 'negative',
-      message: 'Die Tracking-Werte konnten nicht gespeichert werden.',
-      timeout: 3200
-    })
-  } finally {
-    savingTrackingSettings.value = false
-  }
 }
 
 function openEditor() {

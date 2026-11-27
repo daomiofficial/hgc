@@ -388,6 +388,10 @@
       "undo": "Delete last entry",
       "undoMessage": "{kind} at {time} will be removed.",
       "addEntry": "Add entry",
+      "quickNow": "Now",
+      "quickLikeLast": "Same as last time",
+      "quickMinutesAgo": "{minutes} min ago",
+      "quickInMinutes": "In {minutes} min",
       "editEntry": "Edit entry",
       "date": "Date",
       "time": "Time",
@@ -514,6 +518,20 @@
     "pickYear": "Select year",
     "previous": "Previous",
     "today": "Today"
+  },
+  "focusTriplet": {
+    "pages": {
+      "focus": "Focus",
+      "awareness": "Open! Awareness",
+      "release": "Release"
+    },
+    "tabs": {
+      "focus": "Focus",
+      "awareness": "Awareness",
+      "release": "Release"
+    },
+    "placeholder": "Content coming soon.",
+    "treeJump": "Jump into the skilltree"
   },
   "global": {
     "error": {
