@@ -349,7 +349,14 @@ export const useStoreStoryline = defineStore(
     const history = ref([])
     const quickButtons = ref(DEFAULT_QUICK_BUTTONS.map(button => ({...button})))
     const viewMode = ref('user')
-    // 'session' = pro Öffnen leeren, 'persist' = Verlauf behalten.
+    /*
+     * Laufzeit-Session der Website: bleibt beim Seitenwechsel erhalten und
+     * endet erst mit einem Reload / einer neuen Browser-Instanz. `session`-
+     * Modus zeigt damit alles seit dem letzten Laden – nicht seit dem
+     * letzten Öffnen der Storyline.
+     */
+    const sessionId = crypto.randomUUID()
+    // 'session' = seit Seiten-Reload, 'persist' = gesamten Verlauf zeigen.
     const historyMode = ref('session')
     // Anzeigerichtung der Historie: 'bottom' (neueste unten, Default) oder
     // 'top' (neueste zuerst oben, Verlauf schiebt sich nach unten).
@@ -636,6 +643,7 @@ export const useStoreStoryline = defineStore(
       history,
       quickButtons,
       viewMode,
+      sessionId,
       historyMode,
       historyOrder,
       showHint,

@@ -72,12 +72,8 @@ import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
 import {STORYLINE_KEEPER_QUESTLINE_SEED_ID} from '@/data/questlines/seedQuestlines'
 import {updateFavicon} from '@/utils/dynamicFavicon'
 import {useProfileLevelUp} from '@/composables/useProfileLevelUp'
-import {useQuestlineNarratorOffset} from '@/composables/useQuestlineNarratorOffset'
-import {useMusicPlayer} from '@/composables/useMusicPlayer'
-import {
-  NARRATOR_PADDING_EXCLUDED_ROUTES,
-  PLAYER_BOTTOM_SPACE
-} from '@/composables/usePageBottomSpace'
+import {overlayBottomSpace} from '@/composables/useOverlayLayer'
+import {NARRATOR_PADDING_EXCLUDED_ROUTES} from '@/composables/usePageBottomSpace'
 import {initWebsiteFullscreenWatcher} from '@/composables/useWebsiteFullscreen'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
@@ -106,21 +102,13 @@ const keeperStore = useStoreStorylineKeeper()
 const narratorUi = useStoreNarratorUi()
 let keeperTimer = null
 const route = useRoute()
-const {narratorOffset} = useQuestlineNarratorOffset()
-const musicPlayer = useMusicPlayer()
 
-// Skilltree (Canvas) und Music (eigene Bühne) lassen den Narrator über
-// ihrem Inhalt liegen; alle anderen Seiten bekommen unten Platz.
-const pageNarratorOffset = computed(() => (
+// Skilltree (Canvas) und Music (eigene Bühne) lassen Overlays über ihrem
+// Inhalt liegen; alle anderen Seiten bekommen den gemessenen Freiraum.
+const pageBottomOffset = computed(() => (
   NARRATOR_PADDING_EXCLUDED_ROUTES.has(route.path)
     ? 0
-    : narratorOffset.value
-))
-
-// Zusätzlich die Audio-Player-Leiste unten freihalten.
-const pageBottomOffset = computed(() => (
-  pageNarratorOffset.value +
-  (musicPlayer.isPlayerVisible.value ? PLAYER_BOTTOM_SPACE : 0)
+    : overlayBottomSpace.value
 ))
 
 // Apply saved darkmode preference immediately

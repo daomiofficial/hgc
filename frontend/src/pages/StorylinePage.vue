@@ -1740,7 +1740,7 @@ const VIEW_MODE_OPTIONS = [
 ]
 
 const HISTORY_MODE_OPTIONS = [
-  {label: 'Sitzung (nur diese anzeigen)', value: 'session'},
+  {label: 'Seit Laden (bis Reload)', value: 'session'},
   {label: 'Behalten (auch ältere anzeigen)', value: 'persist'}
 ]
 
@@ -2275,7 +2275,7 @@ const inputError = ref(false)
 
 // Jede Öffnung der Storyline ist eine eigene Session. Ältere Einträge
 // bleiben im Store, werden aber erst über den Archiv-Button eingeblendet.
-const currentSessionId = crypto.randomUUID()
+const currentSessionId = store.sessionId
 const showOlder = ref(false)
 
 // region REVEAL ANIMATION

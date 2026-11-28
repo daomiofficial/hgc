@@ -385,11 +385,11 @@ async function refresh(kind) {
   min-width: 320px;
   max-width: 520px;
   width: 100%;
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .offline-files-dialog--sheet {
-  border-radius: 16px 16px 0 0;
+  border-radius: 8px 8px 0 0;
 }
 
 .offline-files-status {

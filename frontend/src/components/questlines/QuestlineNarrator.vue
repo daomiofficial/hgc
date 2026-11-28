@@ -18,6 +18,11 @@
     transition-hide="slide-down"
     @update:model-value="ignoreDialogUpdate"
   >
+    <OverlayWrapper
+      :active="showNarratorDialog"
+      :gap="16"
+      class="questline-narrator-shell"
+    >
     <q-card
       v-if="runner.currentQuestline"
       ref="cardRef"
@@ -534,6 +539,7 @@
           </q-btn>
         </div>
     </q-card>
+    </OverlayWrapper>
   </q-dialog>
 
   <!-- Dritte Ansicht: frei schwebende Narrator-Bubble („Freiflug"). -->
@@ -577,6 +583,7 @@ import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
 import {useStoreStoryline} from '@/stores/storyline/storeStoryline'
 import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
 import {useQuestlineNarratorOffset} from '@/composables/useQuestlineNarratorOffset'
+import OverlayWrapper from '@/components/overlay/OverlayWrapper.vue'
 import {
   playIntroSound,
   playNextSound,
@@ -1529,6 +1536,19 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/*
+ * Shell um die Narrator-Karte: zentriert, erlaubt Schatten/Glow nach außen
+ * (Quasar setzt auf `.q-dialog__inner > div` sonst `overflow: auto`).
+ */
+.questline-narrator-shell {
+  display: flex;
+  justify-content: center;
+
+  width: 100%;
+
+  overflow: visible;
+}
+
 .questline-narrator {
   width: min(760px, 94vw);
   border: 1px solid color-mix(

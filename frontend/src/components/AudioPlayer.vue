@@ -1,6 +1,6 @@
 <template>
   <!-- Audio Player Container -->
-  <div
+  <OverlayWrapper
     class="audio-player-overlay"
     :class="[
       {
@@ -10,6 +10,7 @@
       },
       edgeClass
     ]"
+    :active="showPlayer && !isInline"
   >
     <transition name="audio-player-fade" appear>
       <q-card
@@ -18,7 +19,8 @@
         class="wrapper"
         :style="isInline || docked ? undefined : 'max-width: 900px; margin: auto'"
       >
-        <q-card-section class="row items-center q-pa-none container">
+        <q-card-section class="q-pa-none container">
+          <div class="audio-player__row audio-player__row--main">
           <!-- Previous -->
           <q-btn
             dense
@@ -64,21 +66,6 @@
             <q-tooltip>Nächster Titel</q-tooltip>
           </q-btn>
 
-          <!-- Loop (Queue) -->
-          <q-btn
-            dense
-            round
-            flat
-            :ripple="false"
-            class="q-ml-xs btn--no-hover toolbar-btn"
-            :color="isLooping ? 'primary' : 'grey-6'"
-            :icon="isLooping ? 'mdi-repeat' : 'mdi-repeat-off'"
-            :aria-label="isLooping ? 'Loop aus' : 'Loop an'"
-            @click="toggleLoop"
-          >
-            <q-tooltip>{{ isLooping ? 'Loop aus' : 'Loop an' }}</q-tooltip>
-          </q-btn>
-
           <!-- Current track title (desktop) -->
           <div
             v-if="$q.screen.gt.sm && currentTrack"
@@ -109,85 +96,6 @@
           >
             {{ elapsed }}
           </div>
-
-          <!-- Volume On / Off -->
-          <template v-if="isCompactVolume">
-            <q-btn
-              dense
-              round
-              flat
-              :ripple="false"
-              class="q-ml-sm btn--no-hover toolbar-btn"
-              color="primary"
-              :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
-            >
-              <q-tooltip>{{ volume > 0 ? 'Audio aus' : 'Audio an' }}</q-tooltip>
-
-              <q-menu
-                anchor="top middle"
-                self="bottom middle"
-                class="audio-volume-menu"
-              >
-                <div class="audio-volume-menu__body">
-                  <q-btn
-                    dense
-                    round
-                    flat
-                    :ripple="false"
-                    class="toolbar-btn audio-volume-menu__mute"
-                    :color="volume > 0 ? 'grey-6' : 'primary'"
-                    icon="mdi-volume-off"
-                    @click="toggleMute"
-                  >
-                    <q-tooltip>{{ volume > 0 ? 'Audio aus' : 'Audio an' }}</q-tooltip>
-                  </q-btn>
-
-                  <q-slider
-                    v-model="volume"
-                    vertical
-                    class="audio-volume-menu__slider"
-                    track-size="6px"
-                    thumb-size="15px"
-                    color="primary"
-                    selection-color="secondary"
-                    inner-track-color="black"
-                    :min="0"
-                    :max="1"
-                    :step="0.01"
-                  />
-                </div>
-              </q-menu>
-            </q-btn>
-          </template>
-
-          <q-btn
-            v-else
-            dense
-            round
-            flat
-            :ripple="false"
-            class="q-ml-sm btn--no-hover toolbar-btn"
-            color="primary"
-            :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
-            @click="onVolumeButton"
-          >
-            <q-tooltip>Volume On/Off</q-tooltip>
-          </q-btn>
-
-          <!-- Volume Slider (desktop) -->
-          <q-slider
-            v-if="$q.screen.gt.sm"
-            v-model="volume"
-            class="col-3 q-ml-sm"
-            track-size="7px"
-            thumb-size="17px"
-            color="primary"
-            selection-color="secondary"
-            inner-track-color="black"
-            :min="0"
-            :max="1"
-            :step="0.01"
-          />
 
           <!-- Video Library -->
           <q-btn
@@ -351,6 +259,104 @@
           >
             <q-tooltip>{{ musicViewTooltip }}</q-tooltip>
           </q-btn>
+          </div>
+
+          <div class="audio-player__row audio-player__row--secondary">
+            <!-- Loop (Queue) -->
+            <q-btn
+              dense
+              round
+              flat
+              :ripple="false"
+              class="q-ml-xs btn--no-hover toolbar-btn"
+              :color="isLooping ? 'primary' : 'grey-6'"
+              :icon="isLooping ? 'mdi-repeat' : 'mdi-repeat-off'"
+              :aria-label="isLooping ? 'Loop aus' : 'Loop an'"
+              @click="toggleLoop"
+            >
+              <q-tooltip>{{ isLooping ? 'Loop aus' : 'Loop an' }}</q-tooltip>
+            </q-btn>
+
+            <!-- Volume On / Off -->
+            <template v-if="isCompactVolume">
+              <q-btn
+                dense
+                round
+                flat
+                :ripple="false"
+                class="q-ml-sm btn--no-hover toolbar-btn"
+                color="primary"
+                :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
+              >
+                <q-tooltip>{{ volume > 0 ? 'Audio aus' : 'Audio an' }}</q-tooltip>
+
+                <q-menu
+                  anchor="top middle"
+                  self="bottom middle"
+                  class="audio-volume-menu"
+                >
+                  <div class="audio-volume-menu__body">
+                    <q-btn
+                      dense
+                      round
+                      flat
+                      :ripple="false"
+                      class="toolbar-btn audio-volume-menu__mute"
+                      :color="volume > 0 ? 'grey-6' : 'primary'"
+                      icon="mdi-volume-off"
+                      @click="toggleMute"
+                    >
+                      <q-tooltip>{{ volume > 0 ? 'Audio aus' : 'Audio an' }}</q-tooltip>
+                    </q-btn>
+
+                    <q-slider
+                      v-model="volume"
+                      vertical
+                      class="audio-volume-menu__slider"
+                      track-size="6px"
+                      thumb-size="15px"
+                      color="primary"
+                      selection-color="secondary"
+                      inner-track-color="black"
+                      :min="0"
+                      :max="1"
+                      :step="0.01"
+                    />
+                  </div>
+                </q-menu>
+              </q-btn>
+            </template>
+
+            <q-btn
+              v-else
+              dense
+              round
+              flat
+              :ripple="false"
+              class="q-ml-sm btn--no-hover toolbar-btn"
+              color="primary"
+              :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
+              @click="onVolumeButton"
+            >
+              <q-tooltip>Volume On/Off</q-tooltip>
+            </q-btn>
+
+            <!-- Volume Slider (desktop) -->
+            <q-slider
+              v-if="$q.screen.gt.sm"
+              v-model="volume"
+              class="audio-player__volume-slider q-ml-sm"
+              track-size="7px"
+              thumb-size="17px"
+              color="primary"
+              selection-color="secondary"
+              inner-track-color="black"
+              :min="0"
+              :max="1"
+              :step="0.01"
+            />
+
+            <q-space />
 
           <!-- Playback error -->
           <q-icon
@@ -474,10 +480,11 @@
           >
             <q-tooltip>{{ docked ? 'Player einblenden' : 'An den Rand schieben' }}</q-tooltip>
           </q-btn>
+          </div>
         </q-card-section>
       </q-card>
     </transition>
-  </div>
+  </OverlayWrapper>
 </template>
 
 <script setup>
@@ -490,6 +497,7 @@ import {useMusicSeek} from '@/composables/useMusicSeek'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
+import OverlayWrapper from '@/components/overlay/OverlayWrapper.vue'
 import {
   MUSIC_PAGE_PATH,
   useMusicNavigation
@@ -879,24 +887,61 @@ body.body--dark .audio-player-overlay .wrapper {
 }
 
 /*
- * Overlay: eine feste Zeile. Die Controls behalten ihre Größe, werden nie
+ * Overlay: feste Zeilen. Die Controls behalten ihre Größe, werden nie
  * umgebrochen und bleiben an der rechten Kante verankert. Die Karte ist nur
  * das Fenster: Beim Aufziehen gibt sie die bereits positionierten Controls
  * von links nach und nach frei (Overflow klippt der Wrapper).
  */
-.audio-player-overlay:not(.audio-player-overlay--inline) .container {
+.audio-player__row {
+  display: flex;
+  align-items: center;
   flex-wrap: nowrap;
+  justify-content: flex-end;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Mehr Luft zum Rand: innen links/rechts, nicht der farbige Rahmen. */
+.audio-player-overlay:not(.audio-player-overlay--inline) .audio-player__row {
+  padding-inline: 10px;
+}
+
+.audio-player-overlay--compact .audio-player__row {
+  padding-inline: 6px;
+}
+
+/* Zwei Zeilen: Zeile 2 links (Loop/Volume) und rechts (Settings/X/Chevron). */
+.audio-player__row--secondary {
+  justify-content: space-between;
+}
+
+.audio-player-overlay--docked .audio-player__row--secondary {
   justify-content: flex-end;
 }
 
-.audio-player-overlay:not(.audio-player-overlay--inline) .container > * {
+/* Volume-Slider: feste, kompakte Breite statt 25 % der Leiste. */
+.audio-player__volume-slider {
+  flex: 0 0 110px;
+  width: 110px;
+  min-width: 80px;
+}
+
+.audio-player-overlay--compact .audio-player__volume-slider {
+  flex-basis: 72px;
+  width: 72px;
+  min-width: 56px;
+}
+
+.audio-player__row > * {
   flex-shrink: 0;
 }
 
 /* Im Mini-Fenster bleiben nur X und Chevron bedienbar; der Rest ist ohnehin
-   vom Kartenrand überdeckt. Kein Opacity-Hide – die Zeile bleibt sichtbar. */
+   vom Kartenrand überdeckt. Kein Opacity-Hide – die Zeilen bleiben sichtbar. */
 .audio-player-overlay--docked
   .container
+  .audio-player__row
   > *:not(.audio-player__dock-btn):not(.audio-player__close-btn) {
   pointer-events: none;
 }
@@ -955,8 +1000,9 @@ body.body--dark .audio-player-overlay .wrapper {
 }
 
 .container {
-  /* background: rgba(0, 0, 0, 0.2); */
-  /* background: rgba(255, 255, 255, 0.2); */
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   background: rgba(255, 255, 255, 0.7);
 }
 

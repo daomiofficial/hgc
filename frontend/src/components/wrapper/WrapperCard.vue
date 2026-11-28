@@ -50,12 +50,8 @@ import {debounce, useQuasar} from 'quasar'
 import {useRoute} from 'vue-router'
 
 import {contentMaxWidth} from '@/utils/layoutUtils'
-import {useMusicPlayer} from '@/composables/useMusicPlayer'
-import {useQuestlineNarratorOffset} from '@/composables/useQuestlineNarratorOffset'
-import {
-  NARRATOR_PADDING_EXCLUDED_ROUTES,
-  PLAYER_BOTTOM_SPACE
-} from '@/composables/usePageBottomSpace'
+import {overlayBottomSpace} from '@/composables/useOverlayLayer'
+import {NARRATOR_PADDING_EXCLUDED_ROUTES} from '@/composables/usePageBottomSpace'
 
 const props = defineProps({
   // 'narrow' = 800 px (bisheriges Verhalten), 'full' = volle Breite
@@ -90,15 +86,11 @@ const props = defineProps({
   },
 
   /*
-   * Freiraum am Seitenende: Höhe des Narrator-Dialogs (Peek/groß) und der
-   * Audio-Player-Leiste. Beides zentral über Props abschaltbar.
+   * Freiraum am Seitenende: Höhe des aktuell offenen Overlays (Narrator
+   * Peek/groß, Audio-Player, künftige Overlay-Dialoge) aus `useOverlayLayer`.
+   * Abschaltbar für Seiten, bei denen Overlays über dem Inhalt liegen.
    */
-  narratorSpace: {
-    type: Boolean,
-    default: true
-  },
-
-  playerSpace: {
+  overlaySpace: {
     type: Boolean,
     default: true
   },
@@ -136,27 +128,19 @@ const hasMargin = computed(
 // Ohne Abstand liegt die Karte am Rand → keine abgerundeten Ecken.
 const square = computed(() => !hasMargin.value)
 
-// Freiraum unten: Narrator (Peek oder groß) + Audio-Player, über Props
-// abschaltbar. Der Wert wird animiert, wenn Dialog/Player ihre Größe ändern.
+// Freiraum unten: exakt die Höhe des größten offenen Overlays (Narrator
+// Peek/groß, Audio-Player, …) plus optionaler Seiten-Extra-Raum. Der Wert
+// wird animiert, wenn der Overlay seine Größe ändert.
 const route = useRoute()
-const music = useMusicPlayer()
-const {narratorOffset} = useQuestlineNarratorOffset()
 
 const bottomSpace = computed(() => {
-  let space = Number(props.bottomSpace) || 0
+  const extra = Number(props.bottomSpace) || 0
 
-  if (
-    props.narratorSpace &&
-    !NARRATOR_PADDING_EXCLUDED_ROUTES.has(route.path)
-  ) {
-    space += narratorOffset.value
+  if (!props.overlaySpace || NARRATOR_PADDING_EXCLUDED_ROUTES.has(route.path)) {
+    return extra
   }
 
-  if (props.playerSpace && music.isPlayerVisible.value) {
-    space += PLAYER_BOTTOM_SPACE
-  }
-
-  return space
+  return extra + overlayBottomSpace.value
 })
 
 const wrapperStyle = computed(() => ({
