@@ -39,10 +39,40 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
 
+## Offen – Skilltree-Vorlagen (Templates, 28.11.2026)
+
+- **Ziel:** Beim Anlegen eines Trees eine Vorlage wählen: **5-Stufen-Tree** (Standard, fünf Stufen) und **Single-Level-Tree** (eine Stufe/0–100 %).
+- **Mastery-Skalen als Presets:** **1000** (fünf 200er) und **10000** (fünf 2000er), frei mit der Stufen-Vorlage kombinierbar. Der Cap bleibt pro Tree im Detail-Panel (Edit-Modus) änderbar; die Stufen wachsen mit.
+- **Umsetzung:** `masteryMax` ist bereits Tree-Metadatum (`getMasteryMax`, `normalizeMasteryMax`, `masteryThresholdsFor`, `withTreeMasteryCaps`). Offen: `masteryLevels` (1 oder 5) als Tree-Feld inkl. Node-/Detail-Panel-Anzeige für Single-Level.
+- **UI:** Vorlagen-Auswahl im „Neuer Skilltree“-Dialog (`SkillTreeManager`), optional Vorschau der fünf Stufen/Schwellen; bestehende Trees bleiben unverändert.
+- **Offen:** Default für Alt-Trees, Sync-/Merge-Feld, Doku und Test.
+
+---
+
+## Zuletzt erledigt (28.11.2026)
+
+- Musikbibliothek: „Dateiname umbenennen“ im 3-Punkte-Menü (Dialog, POPM optional, `move()`/Kopie+`removeEntry`); Pfad und Name werden live nachgezogen, danach liest `refreshTrackFromFile` die Datei neu (Tags/POPM), Fallback für veraltete Store-Chunks.
+- Musikbibliothek: Jeder POPM-Write liest die Datei danach neu (Tags/POPM) und zeigt währenddessen einen Spinner am Eintrag.
+- Musikbibliothek: „Tags umbenennen“ als Chip-Dialog; Tags in `hgc-music` plus optional ID3v2-TXXX `HGC-TAGS`, POPM optional mit; Schreiben nur in vorhandenen Tag mit genug Padding.
+- Musikbibliothek: Letzte Playlist pro Gerät in `hgc-config.musicLastPlaylistId`; Bibliothek öffnet den Playlists-Tab, `/music` lädt die Queue ohne Autoplay.
+- Audio-Player: Loop-Toggle (Default aus, session-only); am Queue-Ende springt `next()` auf 0.
+- Musik-Datenmodell: Records mit `audio`/`video` (Schema 5), `/music` audio-first mit YouTube-Fallback, Play-Button an Online-Einträgen.
+- Online Library: Baum mit Unsortiert + Playlist-Ordnern, rechte Liste wie Local (Thumbnail/Play/Entfernen), Playlists per X im Baum löschbar.
+- Musikbibliothek: Jeder Pfeil-Toggle setzt den Split auf 1/3 : 2/3 zurück (schmal und breit); ein Drag bleibt bis zum nächsten Toggle, `musicFolderWidth`/`musicLibraryWideWidth` (0 = auto).
+
+---
+
 ## Zuletzt erledigt (27.11.2026)
+
+- Storyline Keeper: Trigger `storyline-route` + Seed-Questline („Fertig?" → „Weiter" nach /storyline); Storyline merkt den Zielpfad, MainLayout startet ihn 900 ms nach internem Seitenwechsel nur ohne offene Questline. Sektion „Regelmäßige" → „Semi-automatische Questlines".
+
+- Storyline Auto-Scroll (Nutzerwunsch, ersetzt 21.11.): neuer Inhalt scrollt sofort animiert ans Ende (600 ms, rAF, Ziel wächst mit Reveal); Mount bleibt instant.
+
+- Fokus-Tripel-Vorlagen: Inhaltstexte Awareness/Focus/Release als editierbare Defaults (`data/focus/focusTripletTemplates.js`), Zahnrad rechts in der Tab-Zeile, Dialog mit Speichern/Reset; Store `hgc-focus-triplet` im E2EE-Sync + Fullbackup.
 
 - Musikbibliothek: Bewertung Phase 1+2 – 5 Sterne im 3-Punkte-Menü (`rating` in `hgc-music`), Badge; POPM wird beim Abgleich als `fileRating` gelesen (`metaVersion` 2) und per Datei-Picker als 1-Byte-Patch zurückgeschrieben.
 - Musikbibliothek: Linke Spalte mit drei Bäumen (Alle Titel / Online Library / Local Library), scope-präfixierte Ordner-IDs, Online-Platzhalter mit Hinweis.
+- Musikbibliothek: Breiten-Toggle im Kopf (`mdi-arrow-left-right`), `wrapper-card` zwischen 800 px und `full`, in `hgc-config.musicLibraryWide`.
 - Musikbibliothek: Der Trenner zwischen Ordnerbaum und Songliste ist ziehbar (140–420 px, Doppelklick = 210, Pfeiltasten ±16). Breite liegt in `hgc-config.musicFolderWidth` und wird erst beim Loslassen gespeichert.
 - Lint grün, Produktions-Build erfolgreich.
 
@@ -231,6 +261,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] Edit-Lock für ungespeicherte In-Memory-Änderungen (Skilltree/RLG).
 - [ ] Protokoll-Ausbau (optional): Run-Historie, „nur geänderte", Per-Feld-Diff, „neu seit letztem Öffnen"; Server-History (letzte 10 Versionen) + 3-Punkte-UI.
 - [ ] Single-Store-Backup/-Restore zusätzlich zum Vollbackup.
+- [ ] **E2EE Stufe 2 (Tresor):** Chat-`deriveChatKey` auf HKDF + Kontext (Dual-Derive-Fenster, Alt-Messages bleiben lesbar); Store-Erweiterung (Schlaf/Aktivitäten) erst nach Nutzer-Freigabe; **Schlüssel-Rotation bei Passwortwechsel** (alter Cloud-Bestand sonst unlesbar); expliziter Unlock-Dialog statt „neu anmelden"; optional Backup-Versiegelung; X3DH/Ratchet nur für Chat erwägen, nie für Stores (bewusst statisch — Geräte müssen Altstände lesen).
 
 ## Social, Challenges & Konto
 
@@ -246,6 +277,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 - [ ] **Primary-Farbmodi (Dark/Light getrennt):** momentan global nur `colorPrimaryLight`; `colorPrimaryDark` und der Dark-Zweig in `activeColorPrimary` sind deaktiviert. Wieder aktivieren in `storeConfig` (`activeColorPrimary`) und `LayoutSettings` (`activeColorPrimary`/`activePrimaryDefault`/`activePrimaryLabel`, `updateActivePrimary`, `resetActivePrimary`); danach Settings-/Backup-Test. Optional: 2-Modus-Toggle im „Farben“-Header.
 - [ ] Mobile: Wrapper volle Breite für maximalen Platz.
+- [ ] **WrapperCard-Animation (allgemein, 28.11.2026):** Eine gemeinsame Animationszeit für Karten-Übergänge prüfen — z. B. CSS-Variable `--hgc-card-transition` oder ein Prop in `WrapperCard.vue` (Default aus oder 0.38 s wie die Music-Library). Aktuell animiert nur die Musikbibliothek ihren `max-width` lokal; Ziel: `narrow` ↔ `full` (und ggf. Margin/Appearance) auf allen Seiten gleich, ohne die ~38 bestehenden Einbindungen zu ändern. Risiken: Layout-Sprünge, `prefers-reduced-motion`, Seiten mit eigenem `style-fn`/fester Höhe (SkillTree), mobile Volle Breite.
 - [ ] Settings-UX: Sync-Statuskopf + Primäraktion, „Was wird synchronisiert?", Sicherheits-Einstellung bündeln, „Zuletzt gesichert", mobil stapeln.
 - [ ] **Language-Rework verifizieren:** deaktivierter Browser-Switch + Hinweis; Sprach-Editor (leer/Placeholder/Override/Reset); Schnellstart-Titel in DE/EN; Persistenz + Sync-Merge auf zwei Geräten.
 - [ ] **Sprachtext-Editor ausrollen:** weitere Stellen mit user-eigenen Texten (Blocktexte, Antwort-Labels, Referenz/Tooltip) — Questline-Titel und Schnellzugriffe sind versorgt.
@@ -298,7 +330,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [x] **Online Library Phase 1 (27.11.2026):** `+` am Online-Baum, Dialog mit Video-/Playlist-Feld, YouTube-Erkennung über `utils/youtube.js`, Einträge in `hgc-music.onlineTracks` (Schema 4), Einzelvideos im ersten Ordner „Einzelvideos“, Playlist-Ordner darunter, `youtube-nocookie`-Player.
 - [x] **Online Library Phase 2 (27.11.2026):** Playlist-Import mit Bestätigung: `youtubePlaylist.js` holt Titel + alle Videos (Data API v3, paginiert), `onlinePlaylists` + `playlistId` an den Einträgen (Schema 4), Anzeige als aufklappbarer Ordner; API-Key lokal in `hgc-config.youtubeApiKey`, aus Fullbackups entfernt.
 - [ ] **Online Library – Rest:** Key-Beschaffung/Umgang dokumentieren (Google-Cloud-Key, Quota), Videos ohne API-Key (CORS/Atom-Feed nicht nutzbar), private/gelöschte Playlist-Videos, Online-Einträge in Suche/Queue/Playlists.
-- [x] **Bewertung Phase 1+2 (27.11.2026):** `rating` (HGC, 0–5) und `fileRating` (aus POPM, `metaVersion` 2); 5 Sterne im 3-Punkte-Menü, Ein-Klick-Favorit pro Zeile (0 ↔ 5), Badge in der Zeile. Nur `hgc-music`, Datei bleibt unberührt bis „In Datei schreiben“.
+- [x] **Bewertung Phase 1+2 (27.11.2026):** `rating` (HGC, 0–5) und `fileRating` (aus POPM, `metaVersion` 2); 5 Sterne im 3-Punkte-Menü, Ein-Klick-Favorit pro Zeile (0 ↔ 5), Badge in der Zeile. Suche mappt `favorite`/`★`/`n/5` auf die Bewertung. Nur `hgc-music`, Datei bleibt unberührt bis „In Datei schreiben“.
 - [x] **Bewertung Phase 2 (27.11.2026):** Schreib-Button im 3-Punkte-Menü (nur MP3, Desktop-Chromium): `showOpenFilePicker` für die Einzeldatei, `resolve()`-Pfadprüfung, `musicRatingWriter` patcht das POPM-Byte per `createWritable({keepExistingData})`; Handle wird verworfen, fehlendes POPM → Hinweis.
 - [ ] **Bewertung – Rest:** FLAC/OGG/M4A (kein POPM), ID3v2.2 und mehrere POPM-Frames (aktuell wird der erste gepatcht), Schreib-Test auf Windows mit gesperrter/OneDrive-Datei.
 - [ ] Volume/Mute/letzter Track persistieren (Ort offen: `hgc-config` oder `hgc-music`).
@@ -337,12 +369,66 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] **Sleep-Buttons – Quick-Menü (Rest):** weitere Presets festlegen, Feedback nach dem Check (Toast), Wiederholungs-Einträge auf doppelte Zeiten prüfen.
 - [ ] `track-sleep` als Muster für weitere Direkt-Tracks (z. B. Nutrition) prüfen; optionales Nachtragen mit Zeitpunkt (`at`) im Trigger.
 
+## Storyline-Verlauf (offen, 28.11.2026)
+
+Ziel: Der Verlauf soll ein vollwertiges, dauerhaftes Chat-Archiv werden – nicht nur ein Demo-Feed mit 200er-Kappung.
+
+- [ ] **Session-Modell festziehen:** `session` (nur aktuelle Sitzung) vs. `persist` (alles) endgültig definieren; Session-ID beim Öffnen, saubere Trenner auch nach Reload/Seitenwechsel; Alt-Einträge ohne Session-ID zuordnen.
+- [ ] **Top-Modus fertigstellen:** Begrüßung (oben anpinnen oder unten lassen?), Session-Trenner in gedrehter Reihenfolge, Reveal-Staffelung, Auto-Scroll bei kurzen Listen (kein Platz zum Scrollen) und Scroll-Anchoring prüfen.
+- [ ] **Persistenz/Sync:** 200er-Kappung überdenken (Archiv statt Feed?), Merge-Semantik (Last-Write-Wins vs. Eintrag-Merge), Delete-wins-Risiko beim Mount, Konflikt bei gleichzeitigen Geräten.
+- [ ] **Löschen/Undo:** „Rückgängig"-Snackbar nach dem Löschen; Buchung (XP/Aktivität) optional mitlöschen; Papierkorb/Soft-Delete?
+- [ ] **Suche & Filter:** Volltextsuche im Verlauf, Filter nach Rolle (User/Narrator), Questline, Zeitraum; „ältere laden" statt nur ein/ausblenden.
+- [ ] **Gruppierung:** zusammengehörige Questline-Blöcke als Einheit (einklappbar), Tages-Trenner, Duplikate/Alt-Greetings beim Laden bereinigen.
+- [ ] **Performance:** bei vielen Einträgen virtualisieren oder seitenweise rendern; Reveal-Animationen nur für neue Einträge, nicht beim Öffnen.
+- [ ] **Export/Teilen:** Verlauf als Markdown/JSON exportieren (gerätespezifisch, nicht im Sync) – oder bewusst weglassen?
+- [ ] **Fehlerfälle:** fehlgeschlagenes Speichern sichtbar machen (Hinweis + Retry), Sync-Status pro Eintrag.
+- [ ] **i18n:** alle Verlaufstexte (Trenner, Tooltips, Löschdialog) über Übersetzungen.
+- [ ] **Tests:** Store-Merge, Kappung, Session-Filter und Top-/Bottom-Sortierung als Unit-Tests absichern.
+
 ## Storyline (Chat-Intents)
 
 - [ ] **Verben als Intents:** „schauen", „gucken", „ansehen", „öffnen" brauchen eine Ziel-Logik (welche Seite/Bibliothek?), sonst bleiben sie mehrdeutig.
-- [ ] **Fuzzy-Matching (Phase 2/3):** Tippfehler und Wortdreher bei Synonymen abfangen, ohne Freitext freizugeben; exakte Treffer müssen Vorrang behalten.
+- [ ] **Tags pflegen (28.11.):** `STORYLINE_TAGS` (`movement`, `tasks`, `release`, `food`, `day`, `social`) erweitern; offen: Tag + Freitext ist bewusst nicht absendbar, weitere Synonyme, Tags zusätzlich im Befehlsmenü listen, Tag „food" um echte Eat-/Nutrient-Befehle (Phase 2) ergänzen.
+- [x] **Fuzzy-Matching (28.11.):** Estimate-Ranking für Vorschläge (exakt → Präfix → Wortanfang → Teilstring → Gegenrichtung → Distanz ≤ 2) in `utils/storyline/storylineEstimate.js`; exakte Treffer behalten Vorrang. Offen: Toleranz für Präfix-Tippfehler und Freitext bleibt bewusst aus.
 - [ ] **Bare-Zahl-Regeln vereinheitlichen:** `walk 30` = Minuten ist umgesetzt; bei weiteren Aktivitäten dieselbe Konvention prüfen.
-- [ ] **Aktionszeilen:** weitere User-Seiten-Aktionen (Rewards, Level) auf die gespiegelte Zeile umstellen und Klickziele ergänzen (z. B. `open-ui`).
+- [ ] **Aktionszeilen:** weitere User-Seiten-Aktionen (Rewards, Level) auf die gespiegelte Zeile umstellen (`open-ui`-Klickziele sind seit 27.11. umgesetzt).
+- [ ] **Befehls-Erweiterung abgeschlossen (27.11.):** journal, stats, settings, focus, release, awareness, questline, profile, offline, friends sind echte Intents und öffnen ihr Ziel; Social-Synonyme umgezogen. Neue Ideen wieder hier sammeln.
+
+## Offene Fragen — Bundle (28.11.2026)
+
+Aus dem Storyline-Ausbau gesammelt; bewusst als Fragen geparkt, nicht umgesetzt.
+
+**Befehle & Subbefehle**
+- [ ] **Mehrfachtreffer:** Bei `skill:`/`workout:`/`skilltree:` erst der beste Treffer (aktuell) oder eine Auswahl-Liste im q-menu, wenn mehrere ähnlich gut passen?
+- [ ] **Aliase:** Weitere Präfixe (`baum:`, `übung:`, `vorlage:`) oder reicht `skilltree:`/`skill:`/`workout:`?
+- [ ] **Unbekannter Name:** Nur Narrator-Text (aktuell) oder klickbare Vorschläge („Meintest du …?")?
+- [ ] **Ohne Argument:** `skilltree:` allein → Tree-Liste als Menü anzeigen?
+- [ ] **Slash-Form:** `/skilltree strength` zusätzlich zum Doppelpunkt unterstützen?
+- [ ] **Befehlshistorie:** Pfeil hoch/runter im Eingabefeld (letzte Befehle)?
+- [x] **Tippfehler (Ziele):** Fuzzy-Matching (Distanz ≤ 2) für Tree-/Skill-/Template-Namen umgesetzt (28.11.), exakte Treffer bleiben zuerst. Offen: Toleranz auch für das Präfix selbst (`skiltree:`)?
+- [ ] **Phase 2 Food:** `food: eat <Item>` — Portion, Makros, Rezept vs. Einzelitem, Buchung inkl. Tagesziel?
+
+**Seiten & Navigation**
+- [ ] **`home` vs. `storyline`:** Welche Seite ist nach Login/Start wirklich Default?
+- [ ] **`social` vs. `challenges`:** Social bleibt Questline, Challenges eigene Seite — in Hilfe/Menü klarer benennen?
+- [ ] **Dev/Recht:** `system-map`, `algorithms`, `tools-test`, `design-test`, `changelog`, `credits`, `impressum`, `datenschutz` dauerhaft ohne Chat-Befehl?
+
+**UI & Settings**
+- [ ] **Top-Modus:** Begrüßung im „neueste oben"-Modus unten lassen oder oben anpinnen?
+- [ ] **X-Glow:** 4 px/30 % Primary fix, theme- oder hover-abhängig?
+- [ ] **Greeting-Wiederherstellung:** Gibt es dieselbe „wieder anzeigen"-Option auch für die Chat-Seite?
+- [ ] **Reveal-Animation:** Gestaffeltes Einblenden im Top-Modus prüfen (Reihenfolge/Wartezeit).
+
+**Daten, XP & Sync**
+- [ ] **XP-Quelle teilen:** Charakter-Statistik um „Aktivitäten low impact" trennen (Summen korrekt)?
+- [ ] **Woche:** Kalenderwoche (aktuell) oder rollende letzte 7 Tage?
+- [ ] **Löschen/Undo:** „Rückgängig" nach dem Löschen, Buchungen mitlöschen?
+- [ ] **Krypto Stufe 2:** Weitere Stores versiegeln (welche zuerst?), Chat-HKDF-Fix, Schlüsselrotation bei Passwortwechsel?
+- [ ] **Konflikte:** `historyOrder`/`welcomeHidden` — Last-Write-Wins im Sync ausreichend?
+
+**Technik**
+- [ ] **Resolver-Tests:** Subbefehl-Parsing + Trefferlogik als Unit-Tests absichern?
+- [ ] **Performance:** Skilltree-Katalog pro Send neu bauen oder im Store cachen?
 
 ## Ideen (unbewertet)
 

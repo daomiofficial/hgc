@@ -20,7 +20,9 @@
         no-caps
         class="toolbar-btn template-head-toggle"
         :aria-expanded="expanded"
-        :aria-label="expanded ? 'Templates einklappen' : 'Templates ausklappen'"
+        :aria-label="expanded
+          ? $t('workoutBuilder.templates.collapse')
+          : $t('workoutBuilder.templates.expand')"
         @click="expanded = !expanded"
       >
         <q-icon
@@ -29,7 +31,9 @@
         />
 
         <span class="q-ml-xs">
-          {{ !expanded && activeTemplate ? 'Template:' : 'Templates:' }}
+          {{ !expanded && activeTemplate
+            ? $t('workoutBuilder.templates.activeHeader')
+            : $t('workoutBuilder.templates.header') }}
         </span>
 
         <span
@@ -40,7 +44,9 @@
         </span>
 
         <q-tooltip :delay="300">
-          {{ expanded ? 'Templates einklappen' : 'Templates ausklappen' }}
+          {{ expanded
+            ? $t('workoutBuilder.templates.collapse')
+            : $t('workoutBuilder.templates.expand') }}
         </q-tooltip>
       </q-btn>
 
@@ -51,11 +57,11 @@
           color="primary"
           class="toolbar-btn template-head-btn"
           icon="mdi-plus"
-          aria-label="Neues Template"
+          :aria-label="$t('workoutBuilder.templates.newTemplate')"
           @click.stop="emit('new')"
         >
           <q-tooltip :delay="300">
-            Neues Template
+            {{ $t('workoutBuilder.templates.newTemplate') }}
           </q-tooltip>
         </q-btn>
 
@@ -66,11 +72,11 @@
           class="toolbar-btn template-head-btn"
           icon="mdi-content-save-outline"
           :disable="!canSave"
-          aria-label="Template speichern"
+          :aria-label="$t('workoutBuilder.templates.saveTemplate')"
           @click.stop="emit('save')"
         >
           <q-tooltip :delay="300">
-            Template speichern
+            {{ $t('workoutBuilder.templates.saveTemplate') }}
           </q-tooltip>
         </q-btn>
 
@@ -81,11 +87,15 @@
           class="toolbar-btn template-head-btn"
           :color="unlocked ? 'primary' : undefined"
           :icon="unlocked ? 'mdi-sort-variant-lock-open' : 'mdi-sort-variant-lock'"
-          :aria-label="unlocked ? 'Templates sperren' : 'Templates entsperren'"
+          :aria-label="unlocked
+            ? $t('workoutBuilder.templates.lock')
+            : $t('workoutBuilder.templates.unlock')"
           @click.stop="toggleUnlocked"
         >
           <q-tooltip :delay="300">
-            {{ unlocked ? 'Templates sperren' : 'Templates entsperren' }}
+            {{ unlocked
+              ? $t('workoutBuilder.templates.lock')
+              : $t('workoutBuilder.templates.unlock') }}
           </q-tooltip>
         </q-btn>
 
@@ -94,11 +104,11 @@
           flat
           class="toolbar-btn template-head-btn"
           icon="settings"
-          aria-label="Manage templates"
+          :aria-label="$t('workoutBuilder.templates.manage')"
           @click.stop="settingsDialogVisible = true"
         >
           <q-tooltip :delay="300">
-            Manage templates
+            {{ $t('workoutBuilder.templates.manage') }}
           </q-tooltip>
         </q-btn>
       </template>
@@ -147,7 +157,7 @@
                   borderless
                   autofocus
                   class="template-rename-input"
-                  aria-label="Template-Name"
+                  :aria-label="$t('workoutBuilder.templates.nameLabel')"
                   @click.stop
                   @pointerdown.stop
                   @keydown="stopRenameKeys"
@@ -170,7 +180,7 @@
                     dense
                     icon="mdi-pencil"
                     class="template-rename-btn toolbar-btn"
-                    aria-label="Template umbenennen"
+                    :aria-label="$t('workoutBuilder.templates.rename')"
                     @pointerdown.stop
                     @click.stop="startRename(template)"
                   >
@@ -183,7 +193,9 @@
             </q-item-label>
 
             <q-item-label caption>
-              {{ template.playlist?.length ?? 0 }} videos
+              {{ $t('workoutBuilder.templates.videoCount', {
+                count: template.playlist?.length ?? 0
+              }) }}
 
               <!-- Gesperrt: statisches Badge -->
               <q-badge
@@ -191,7 +203,7 @@
                 rounded
                 outline
                 color="secondary"
-                :label="trackingPeriodLabel(template)"
+                :label="$t('workoutBuilder.templates.periods.' + trackingPeriodOf(template) + '.label')"
                 class="template-period-badge q-ml-xs"
               />
 
@@ -202,12 +214,12 @@
                 dense
                 no-caps
                 class="template-period-select toolbar-btn q-ml-xs"
-                :aria-label="`Check reset: ${trackingPeriodLabel(template)}`"
+                :aria-label="$t('workoutBuilder.templates.periods.' + trackingPeriodOf(template) + '.label')"
                 @pointerdown.stop
                 @click.stop
               >
                 <span class="template-period-select__label">
-                  {{ trackingPeriodLabel(template) }}
+                  {{ $t('workoutBuilder.templates.periods.' + trackingPeriodOf(template) + '.label') }}
                 </span>
 
                 <q-icon
@@ -225,7 +237,7 @@
                 >
                   <q-list dense style="min-width: 240px">
                     <q-item-label header>
-                      Check reset
+                      {{ $t('workoutBuilder.templates.checkReset') }}
                     </q-item-label>
 
                     <q-item
@@ -246,11 +258,11 @@
 
                       <q-item-section>
                         <q-item-label>
-                          {{ option.label }}
+                          {{ $t('workoutBuilder.templates.periods.' + option.value + '.label') }}
                         </q-item-label>
 
                         <q-item-label caption>
-                          {{ option.hint }}
+                          {{ $t('workoutBuilder.templates.periods.' + option.value + '.hint') }}
                         </q-item-label>
                       </q-item-section>
                     </q-item>
@@ -271,12 +283,12 @@
               dense
               class="template-action-btn"
               icon="mdi-share-variant"
-              aria-label="Template teilen"
+              :aria-label="$t('workoutBuilder.templates.share')"
               @pointerdown.stop
               @click.stop="openShare(template)"
             >
               <q-tooltip>
-                Template teilen
+                {{ $t('workoutBuilder.templates.share') }}
               </q-tooltip>
             </q-btn>
 
@@ -292,7 +304,7 @@
               @click.stop="emit('duplicate', template)"
             >
               <q-tooltip>
-                Duplicate template
+                {{ $t('workoutBuilder.templates.duplicate') }}
               </q-tooltip>
             </q-btn>
 
@@ -307,7 +319,7 @@
               @click.stop="confirmDelete(template)"
             >
               <q-tooltip>
-                Delete template
+                {{ $t('workoutBuilder.templates.delete') }}
               </q-tooltip>
             </q-btn>
             </template>
@@ -328,8 +340,10 @@
           </q-item-label>
 
           <q-item-label caption>
-            {{ draftTemplate.playlist.length }} videos ·
-            noch nicht gespeichert
+            {{ $t('workoutBuilder.templates.videoCount', {
+              count: draftTemplate.playlist.length
+            }) }}
+            · {{ $t('workoutBuilder.templates.unsaved') }}
           </q-item-label>
         </q-item-section>
       </q-item>
@@ -339,7 +353,7 @@
       v-else
       class="text-caption text-grey q-mt-xs"
     >
-      No templates yet.
+      {{ $t('workoutBuilder.templates.empty') }}
     </div>
     </div>
   </q-card-section>
@@ -349,7 +363,7 @@
     <q-card style="width: 560px; max-width: 92vw;">
       <q-card-section class="row items-center q-pb-sm">
         <div class="text-h6">
-          Template settings
+          {{ $t('workoutBuilder.templates.settingsTitle') }}
         </div>
 
         <q-space/>
@@ -372,13 +386,13 @@
             v-model="storeWorkoutBuilder.workoutName"
             outlined
             dense
-            label="Template name"
+            :label="$t('workoutBuilder.templates.name')"
             class="col"
           />
 
           <q-btn
             color="primary"
-            label="Save"
+            :label="$t('workoutBuilder.templates.save')"
             :disable="!canSave"
             @click="emit('save')"
           />
@@ -386,7 +400,7 @@
           <q-btn
             outline
             color="primary"
-            label="New"
+            :label="$t('workoutBuilder.templates.new')"
             @click="emit('new')"
           />
         </div>
@@ -396,7 +410,7 @@
 
       <q-card-section class="q-pt-sm">
         <div class="text-caption text-grey-7 q-mb-xs">
-          Drag to reorder
+          {{ $t('workoutBuilder.templates.dragToReorder') }}
         </div>
 
         <VueDraggable
@@ -429,7 +443,9 @@
               </div>
 
               <div class="template-order-meta">
-                {{ template.playlist?.length ?? 0 }} videos
+                {{ $t('workoutBuilder.templates.videoCount', {
+                  count: template.playlist?.length ?? 0
+                }) }}
               </div>
             </div>
           </div>
@@ -439,7 +455,7 @@
           v-if="!storeWorkouts.workouts.length"
           class="text-center text-grey q-py-md"
         >
-          No templates yet.
+          {{ $t('workoutBuilder.templates.empty') }}
         </div>
       </q-card-section>
     </q-card>
@@ -458,6 +474,7 @@
 // region IMPORTS
 import {computed, ref} from 'vue'
 import {useQuasar} from 'quasar'
+import {i18n} from '@/boot/i18n'
 import {VueDraggable, vDraggable} from 'vue-draggable-plus'
 
 import ShareDialog from '@/components/share/ShareDialog.vue'
@@ -469,22 +486,11 @@ import {normalizeTrackingPeriod} from '@/stores/workout/storeWorkoutStatistics'
 // endregion
 
 // region CONSTANTS
+// Nur Werte; Labels/Hinweise kommen aus `workoutBuilder.templates.periods.*`.
 const trackingOptions = [
-  {
-    value: 'session',
-    label: 'Session',
-    hint: 'Reset bei Template-Reload, New und Mitternacht'
-  },
-  {
-    value: 'daily',
-    label: 'Daily',
-    hint: 'Reset um Mitternacht'
-  },
-  {
-    value: 'weekly',
-    label: 'Weekly',
-    hint: 'Reset am Montag'
-  }
+  {value: 'session'},
+  {value: 'daily'},
+  {value: 'weekly'}
 ]
 // endregion
 
@@ -504,6 +510,7 @@ const storeWorkouts = useStoreWorkouts()
 const storeConfig = useStoreConfig()
 
 const $q = useQuasar()
+const t = i18n.global.t
 
 const settingsDialogVisible = ref(false)
 // Entsperrt = Playlist-Funktionen der Template-Liste: Drag-Handle,
@@ -636,7 +643,8 @@ const draftTemplate = computed(() => {
   }
 
   return {
-    name: storeWorkoutBuilder.workoutName?.trim() || 'Neues Template',
+    name: storeWorkoutBuilder.workoutName?.trim()
+      || t('workoutBuilder.templates.draft'),
     playlist: storeWorkoutBuilder.playlist ?? []
   }
 })
@@ -660,14 +668,6 @@ function saveTemplateOrder() {
  */
 function trackingPeriodOf(template) {
   return normalizeTrackingPeriod(template?.trackingPeriod)
-}
-
-function trackingPeriodLabel(template) {
-  const option = trackingOptions.find(
-    entry => entry.value === trackingPeriodOf(template)
-  )
-
-  return option?.label ?? 'Session'
 }
 
 function setTrackingPeriod(template, period) {
@@ -699,12 +699,14 @@ function openShare(template) {
  */
 function confirmDelete(template) {
   $q.dialog({
-    title: 'Template löschen',
-    message: `„${template.name}“ wirklich löschen?`,
+    title: t('workoutBuilder.templates.deleteTitle'),
+    message: t('workoutBuilder.templates.deleteMessage', {
+      name: template.name
+    }),
     cancel: true,
     persistent: true,
     ok: {
-      label: 'Löschen',
+      label: t('workoutBuilder.templates.deleteConfirm'),
       color: 'negative',
       flat: true
     }

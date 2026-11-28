@@ -171,7 +171,8 @@
               </div>
 
               <div class="text-caption text-grey-7">
-                {{ skill.treeTitle }} · {{ skill.mastery }} / {{ MASTERY_MAX }}
+                {{ skill.treeTitle }} · {{ skill.mastery }} /
+                {{ skill.masteryMax ?? MASTERY_MAX }}
               </div>
             </div>
 
@@ -182,7 +183,7 @@
             />
 
             <q-linear-progress
-              :value="skill.mastery / MASTERY_MAX"
+              :value="skill.mastery / (skill.masteryMax ?? MASTERY_MAX)"
               color="primary"
               size="5px"
               rounded

@@ -82,6 +82,8 @@ export const seedSkillTrees = {
 
   dance: {
     title: 'Dance',
+    // Eigene, kompakte Skala: 0–1000 in fünf 200er-Stufen.
+    masteryMax: 1000,
     skills: danceSkills,
     connections: danceConnections
   },

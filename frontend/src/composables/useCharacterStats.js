@@ -22,7 +22,10 @@ import {
   getLevelLabels,
   MASTERY_MAX,
   masteryLevelFromValue,
+  masteryThresholdsFor,
+  normalizeMasteryMax,
   resolveMasteryDisplayMode,
+  withTreeMasteryCaps,
   xpLevelFromValue
 } from '@/utils/skilltree/skillProgress'
 import {
@@ -280,6 +283,11 @@ function collectSkillEntries({
       treeTitles
     )
     const treeStat = treePointStats?.[treeId]
+    // Per-Tree-Cap (Dance 1000); Seeds/Trees ohne Angabe bleiben 10000.
+    const treeMasteryMax = normalizeMasteryMax(
+      storedTree?.masteryMax ?? treeCatalog[treeId]?.masteryMax ?? MASTERY_MAX
+    )
+    const treeMasteryThresholds = masteryThresholdsFor(treeMasteryMax)
 
     countSkillNodes(nodes).forEach(node => {
       const data = getSkillData(node)
@@ -292,11 +300,11 @@ function collectSkillEntries({
 
       const mastery = Math.max(
         0,
-        Math.min(MASTERY_MAX, Number(data?.mastery) || 0)
+        Math.min(treeMasteryMax, Number(data?.mastery) || 0)
       )
       const xp = Math.max(0, Number(data?.xp) || 0)
       const isMastered =
-        data?.state === 'mastered' || mastery >= MASTERY_MAX
+        data?.state === 'mastered' || mastery >= treeMasteryMax
       const isActive = isMastered || data?.state === 'active'
 
       entries.push({
@@ -306,7 +314,11 @@ function collectSkillEntries({
         treeTitle,
         state: data?.state,
         mastery,
-        masteryLevel: masteryLevelFromValue(mastery),
+        masteryMax: treeMasteryMax,
+        masteryLevel: masteryLevelFromValue(
+          mastery,
+          treeMasteryThresholds
+        ),
         xp,
         xpLevel: xpLevelFromValue(xp),
         isActive,
@@ -364,8 +376,14 @@ export function useCharacterStats() {
       (sum, skill) => sum + skill.mastery,
       0
     )
-    const masteryAveragePercent = activeSkills > 0
-      ? Math.round((masteryTotal / activeSkills / MASTERY_MAX) * 100)
+    // Durchschnitt relativ zu den Caps der aktiven Skills (gemischte
+    // Skalen, z. B. Dance 1000 + Strength 10000, bleiben vergleichbar).
+    const masteryMaxTotal = activeEntries.reduce(
+      (sum, skill) => sum + (Number(skill.masteryMax) || MASTERY_MAX),
+      0
+    )
+    const masteryAveragePercent = masteryMaxTotal > 0
+      ? Math.round((masteryTotal / masteryMaxTotal) * 100)
       : 0
 
     const levelLabels = getLevelLabels(
@@ -402,7 +420,10 @@ export function useCharacterStats() {
       .slice(0, 5)
 
     const characterPoints = calculateCharacterPointTotals({
-      trees: skillTreeStore.savedTrees?.trees ?? {},
+      trees: withTreeMasteryCaps(
+        skillTreeStore.savedTrees?.trees ?? {},
+        treeCatalog
+      ),
       treePointStats: skillTreeSettingsStore.skillTreePointStats,
       masteryDefaultDisplay:
         skillTreeSettingsStore.skillProgressDefaultDisplay

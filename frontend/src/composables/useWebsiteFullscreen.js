@@ -20,12 +20,29 @@ let hidHeader = false
 let listening = false
 
 function handleFullscreenChange() {
-  if (document.fullscreenElement || !hidHeader) {
+  const headerStore = useLayoutHeaderStore()
+
+  /*
+   * Jede Vollbild-Art zählt – unser Button, F11 oder das
+   * Navigations-Vollbild des Browsers. Der Header geht mit aus, sonst
+   * bliebe die App-Chrome im Vollbild stehen. Beim Verlassen kommt er nur
+   * zurück, wenn wir ihn selbst ausgeblendet haben (Player-Vollbild nicht).
+   */
+  if (document.fullscreenElement) {
+    // Nur eingreifen, wenn der Header gerade sichtbar war (z. B. nicht beim
+    // Player-Vollbild, das der Player selbst verwaltet).
+    if (!hidHeader && headerStore.headerVisible) {
+      hidHeader = true
+      headerStore.hideHeaderInstantly()
+    }
+
     return
   }
 
-  hidHeader = false
-  useLayoutHeaderStore().revealHeader()
+  if (hidHeader) {
+    hidHeader = false
+    headerStore.revealHeader()
+  }
 }
 
 function ensureListener() {
@@ -35,6 +52,15 @@ function ensureListener() {
 
   listening = true
   document.addEventListener('fullscreenchange', handleFullscreenChange)
+}
+
+/**
+ * Startet den globalen Vollbild-Beobachter (einmal pro App). Reagiert auf
+ * `fullscreenchange` – also auch auf F11/Navigations-Vollbild, ohne selbst
+ * Tastendrücke abzufangen.
+ */
+export function initWebsiteFullscreenWatcher() {
+  ensureListener()
 }
 
 /**

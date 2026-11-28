@@ -1,5 +1,5 @@
 <template>
-  <div class="music-library-content">
+  <div ref="rootEl" class="music-library-content">
       <!-- HEADER (nur im Dialog; die Seite liefert den Titel) -->
       <q-card-section
         v-if="showTitle"
@@ -182,19 +182,6 @@
             :key="tree.id"
             class="music-library__tree-section"
           >
-            <q-btn
-              v-if="tree.id === ONLINE_FOLDERS"
-              class="music-library__tree-add toolbar-btn"
-              dense
-              round
-              size="sm"
-              icon="mdi-plus"
-              aria-label="Online-Video hinzufügen"
-              @click.stop="openOnlineDialog"
-            >
-              <q-tooltip>Online-Video hinzufügen</q-tooltip>
-            </q-btn>
-
             <q-tree
               v-model:selected="folderSelection"
               v-model:expanded="expandedFolders"
@@ -212,6 +199,34 @@
                 <span class="music-library__tree-count">
                   (<span class="music-library__tree-count-value">{{ node.count }}</span>)
                 </span>
+
+                <q-btn
+                  v-if="node.id === ONLINE_FOLDERS"
+                  dense
+                  round
+                  flat
+                  size="xs"
+                  icon="mdi-plus"
+                  class="toolbar-btn music-library__tree-add"
+                  aria-label="Online-Video hinzufügen"
+                  @click.stop="openOnlineDialog"
+                >
+                  <q-tooltip>Online-Video hinzufügen</q-tooltip>
+                </q-btn>
+
+                <q-btn
+                  v-if="node.id.startsWith(`${ONLINE_FOLDERS}::pl::`)"
+                  dense
+                  round
+                  flat
+                  size="xs"
+                  icon="mdi-close"
+                  class="toolbar-btn music-library__tree-add"
+                  aria-label="Playlist entfernen"
+                  @click.stop="removePlaylistNode(node.id)"
+                >
+                  <q-tooltip>Playlist entfernen</q-tooltip>
+                </q-btn>
               </template>
             </q-tree>
 
@@ -222,128 +237,6 @@
               {{ tree.hint }}
             </div>
 
-            <q-list
-              v-if="tree.id === ONLINE_FOLDERS &&
-                (onlineTracks.length || onlineGroups.playlists.length)"
-              dense
-              class="music-library__online-list"
-            >
-              <q-expansion-item
-                v-if="onlineGroups.loose.length"
-                dense
-                expand-separator
-                icon="mdi-inbox-outline"
-                label="Einzelvideos"
-                :caption="`${onlineGroups.loose.length} Videos`"
-                class="music-library__online-folder"
-              >
-                <q-item
-                  v-for="entry in onlineGroups.loose"
-                  :key="entry.id"
-                  clickable
-                  @click="openOnlineEntry(entry)"
-                >
-                  <q-item-section avatar>
-                    <q-img
-                      :src="youtubeThumb(entry.youtubeId)"
-                      class="music-library__online-thumb"
-                      fit="cover"
-                    />
-                  </q-item-section>
-
-                  <q-item-section>
-                    <q-item-label class="ellipsis">
-                      {{ entry.title }}
-                    </q-item-label>
-                    <q-item-label caption>YouTube</q-item-label>
-                  </q-item-section>
-
-                  <q-item-section side>
-                    <q-btn
-                      dense
-                      flat
-                      round
-                      size="xs"
-                      icon="mdi-close"
-                      class="toolbar-btn"
-                      aria-label="Online-Eintrag entfernen"
-                      @click.stop="removeOnlineEntry(entry)"
-                    />
-                  </q-item-section>
-                </q-item>
-              </q-expansion-item>
-
-              <q-expansion-item
-                v-for="group in onlineGroups.playlists"
-                :key="group.playlist.id"
-                dense
-                expand-separator
-                class="music-library__online-folder"
-              >
-                <template #header>
-                  <q-item-section avatar>
-                    <q-icon name="mdi-folder-music-outline" />
-                  </q-item-section>
-
-                  <q-item-section>
-                    <q-item-label class="ellipsis">
-                      {{ group.playlist.title }}
-                    </q-item-label>
-                    <q-item-label caption>
-                      {{ group.items.length }} Videos
-                    </q-item-label>
-                  </q-item-section>
-
-                  <q-item-section side>
-                    <q-btn
-                      dense
-                      flat
-                      round
-                      size="xs"
-                      icon="mdi-close"
-                      class="toolbar-btn"
-                      aria-label="Playlist entfernen"
-                      @click.stop="removePlaylistGroup(group.playlist)"
-                    />
-                  </q-item-section>
-                </template>
-
-                <q-item
-                  v-for="entry in group.items"
-                  :key="entry.id"
-                  clickable
-                  @click="openOnlineEntry(entry)"
-                >
-                  <q-item-section avatar>
-                    <q-img
-                      :src="youtubeThumb(entry.youtubeId)"
-                      class="music-library__online-thumb"
-                      fit="cover"
-                    />
-                  </q-item-section>
-
-                  <q-item-section>
-                    <q-item-label class="ellipsis">
-                      {{ entry.title }}
-                    </q-item-label>
-                    <q-item-label caption>YouTube</q-item-label>
-                  </q-item-section>
-
-                  <q-item-section side>
-                    <q-btn
-                      dense
-                      flat
-                      round
-                      size="xs"
-                      icon="mdi-close"
-                      class="toolbar-btn"
-                      aria-label="Online-Eintrag entfernen"
-                      @click.stop="removeOnlineEntry(entry)"
-                    />
-                  </q-item-section>
-                </q-item>
-              </q-expansion-item>
-            </q-list>
           </div>
         </aside>
 
@@ -355,7 +248,7 @@
           aria-orientation="vertical"
           aria-label="Breite des Ordnerbaums ändern"
           :aria-valuemin="FOLDER_WIDTH_MIN"
-          :aria-valuemax="FOLDER_WIDTH_MAX"
+          :aria-valuemax="folderWidthMax"
           :aria-valuenow="folderPaneWidth"
           tabindex="0"
           @pointerdown="startResize"
@@ -393,7 +286,7 @@
               outlined
               clearable
               debounce="150"
-              placeholder="Titel, Pfad, Artist, Album …"
+              placeholder="Titel, Pfad, Artist, Album, Favorit …"
             >
               <template #prepend>
                 <q-icon name="mdi-magnify" />
@@ -432,10 +325,17 @@
                 clickable
                 :active="isCurrent(track)"
                 active-class="music-library__item--active"
-                @click="playTrack(track)"
+                @click="isOnlineTrack(track) ? playOnlineEntry(track) : playTrack(track)"
               >
                 <q-item-section avatar>
+                  <q-img
+                    v-if="isOnlineTrack(track)"
+                    :src="youtubeThumb(track.youtubeId)"
+                    class="music-library__online-thumb"
+                    fit="cover"
+                  />
                   <q-icon
+                    v-else
                     :name="isCurrent(track) && isPlaying ? 'mdi-volume-high' : 'mdi-music-note'"
                   />
                 </q-item-section>
@@ -462,7 +362,7 @@
                   </q-item-label>
 
                   <div
-                    v-if="track.tags.length"
+                    v-if="track.tags && track.tags.length"
                     class="row q-gutter-xs q-mt-xs"
                   >
                     <q-badge
@@ -481,11 +381,11 @@
                   </div>
                 </q-item-section>
 
-                <q-item-section v-if="track.missing" side>
+                <q-item-section v-if="!isOnlineTrack(track) && track.missing" side>
                   <q-badge color="orange" label="fehlt" />
                 </q-item-section>
 
-                <q-item-section side>
+                <q-item-section v-if="!isOnlineTrack(track)" side>
                   <div class="row items-center no-wrap q-gutter-xs">
                     <span
                       v-if="track.rating && track.rating < 5"
@@ -515,10 +415,42 @@
                           : 'Als Lieblingssong markieren' }}
                       </q-tooltip>
                     </q-btn>
+
+                    <q-spinner
+                      v-if="refreshingTrackId === track.id"
+                      size="14px"
+                      color="primary"
+                    />
                   </div>
                 </q-item-section>
 
-                <q-item-section side>
+                <q-item-section v-if="isOnlineTrack(track)" side>
+                  <div class="row items-center no-wrap q-gutter-xs">
+                    <q-btn
+                      dense
+                      flat
+                      round
+                      size="xs"
+                      icon="mdi-play"
+                      class="toolbar-btn"
+                      aria-label="Auf der Music-Page abspielen"
+                      @click.stop="playOnlineEntry(track)"
+                    />
+
+                    <q-btn
+                      dense
+                      flat
+                      round
+                      size="xs"
+                      icon="mdi-close"
+                      class="toolbar-btn"
+                      aria-label="Online-Eintrag entfernen"
+                      @click.stop="removeOnlineEntry(track)"
+                    />
+                  </div>
+                </q-item-section>
+
+                <q-item-section v-if="!isOnlineTrack(track)" side>
                   <q-btn
                     dense
                     flat
@@ -593,17 +525,43 @@
                           </q-item-section>
                         </q-item>
 
+                        <q-item
+                          clickable
+                          v-close-popup
+                          :disable="track.missing"
+                          @click="openRenameDialog(track)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="mdi-rename-box-outline" />
+                          </q-item-section>
+
+                          <q-item-section>
+                            Dateiname umbenennen
+                            <q-item-label caption>
+                              {{ track.missing ? 'Datei fehlt' : track.fileName }}
+                            </q-item-label>
+                          </q-item-section>
+                        </q-item>
+
                         <q-separator />
 
                         <q-item
                           clickable
                           v-close-popup
-                          @click="editTags(track)"
+                          @click="openTagDialog(track)"
                         >
                           <q-item-section avatar>
                             <q-icon name="mdi-tag-outline" />
                           </q-item-section>
-                          <q-item-section>Tags bearbeiten</q-item-section>
+                          <q-item-section>
+                            Tags umbenennen
+                            <q-item-label
+                              v-if="track.tags.length"
+                              caption
+                            >
+                              {{ track.tags.join(', ') }}
+                            </q-item-label>
+                          </q-item-section>
                         </q-item>
 
                         <q-separator />
@@ -1170,49 +1128,116 @@
     </q-card>
   </q-dialog>
 
-  <!-- Online Library: Video-Player -->
-  <q-dialog v-model="onlinePlayerOpen">
-    <q-card class="music-library__online-player">
-      <q-card-section class="row items-center q-pb-none">
-        <div class="text-subtitle1 ellipsis">
-          {{ activeOnlineTrack?.title }}
-        </div>
-        <q-space />
-        <q-btn
-          flat
-          round
+  <!-- Dateiname umbenennen -->
+  <q-dialog v-model="renameDialogOpen">
+    <q-card style="width: 440px; max-width: 94vw">
+      <q-card-section class="text-h6">
+        Dateiname umbenennen
+      </q-card-section>
+
+      <q-card-section class="q-gutter-sm">
+        <q-input
+          v-model="renameValue"
           dense
-          icon="close"
-          aria-label="Schließen"
-          v-close-popup
+          outlined
+          autofocus
+          label="Dateiname"
+          :error="Boolean(renameError)"
+          :error-message="renameError"
+          @keyup.enter="saveRename"
+        />
+
+        <div class="text-caption text-grey-6">
+          Ordner bleibt: {{ renameTrack?.folderPath || 'Musikordner' }}
+        </div>
+
+        <q-checkbox
+          v-if="renameTrack && renameTrack.rating > 0 && isMp3Track(renameTrack)"
+          v-model="renameSyncRating"
+          dense
+          :label="`Bewertung (${renameTrack.rating}/5) als POPM zurückschreiben`"
         />
       </q-card-section>
 
-      <q-card-section>
-        <div class="music-library__online-frame">
-          <!-- YouTube braucht einen iframe; ein natives <video> kann es nicht. -->
-          <iframe
-            v-if="activeOnlineTrack"
-            :src="`https://www.youtube-nocookie.com/embed/${activeOnlineTrack.youtubeId}?autoplay=1&rel=0`"
-            title="YouTube"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowfullscreen
-          />
-        </div>
-      </q-card-section>
+      <q-card-actions align="right">
+        <q-btn flat label="Abbrechen" v-close-popup />
+        <q-btn
+          color="primary"
+          label="Speichern"
+          :loading="renameSaving"
+          :disable="!canSaveRename"
+          @click="saveRename"
+        />
+      </q-card-actions>
     </q-card>
   </q-dialog>
+
+  <!-- Tags umbenennen -->
+  <q-dialog v-model="tagDialogOpen">
+    <q-card style="width: 460px; max-width: 94vw">
+      <q-card-section class="text-h6">
+        Tags umbenennen
+      </q-card-section>
+
+      <q-card-section class="q-gutter-sm">
+        <q-select
+          v-model="tagSelection"
+          :options="tagOptions"
+          multiple
+          use-chips
+          use-input
+          new-value-mode="add-unique"
+          input-debounce="0"
+          label="Tags"
+          hint="Enter fügt einen neuen Tag hinzu."
+          dense
+          outlined
+          options-dense
+        />
+
+        <q-checkbox
+          v-if="tagTrack && isMp3Track(tagTrack) && supportsFileWrite"
+          v-model="tagWriteFile"
+          dense
+          label="Tags in die MP3 schreiben (ID3-TXXX)"
+        />
+
+        <q-checkbox
+          v-if="tagWriteFile && tagTrack && tagTrack.rating > 0"
+          v-model="tagWriteRating"
+          dense
+          :label="`Bewertung (${tagTrack.rating}/5) als POPM mitschreiben`"
+        />
+
+        <div class="text-caption text-grey-6">
+          Datei-Tags werden nur geschrieben, wenn der ID3-Tag genug Platz hat;
+          sonst bleiben sie in HGC.
+        </div>
+      </q-card-section>
+
+      <q-card-actions align="right">
+        <q-btn flat label="Abbrechen" v-close-popup />
+        <q-btn
+          color="primary"
+          label="Speichern"
+          :loading="tagSaving"
+          @click="saveTags"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
 </template>
 
 <script setup>
-import {computed, onBeforeUnmount, reactive, ref, watch} from 'vue'
+import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
 import {Notify, useQuasar} from 'quasar'
 import {useRouter} from 'vue-router'
 import {VueDraggable} from 'vue-draggable-plus'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useMusicFolderActions} from '@/composables/useMusicFolderActions'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
-import {MUSIC_LIBRARY_PATH} from '@/composables/useMusicNavigation'
+import {MUSIC_LIBRARY_PATH, MUSIC_PAGE_PATH} from '@/composables/useMusicNavigation'
 import MusicDisplaySettingsButton from '@/components/music/MusicDisplaySettingsButton.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
@@ -1220,6 +1245,8 @@ import {
   inspectTrackRating,
   writePopmRating
 } from '@/services/music/musicRatingWriter'
+import {writeTrackTags} from '@/services/music/musicTagWriter'
+import {readTrackMetadata} from '@/services/music/musicMetadata'
 import {
   fetchPlaylistItems,
   fetchPlaylistMeta
@@ -1266,7 +1293,8 @@ const emit = defineEmits(['close'])
 const {
   isPlaying,
   currentTrack,
-  playQueue
+  playQueue,
+  loadQueue
 } = useMusicPlayer()
 
 const {
@@ -1283,12 +1311,25 @@ const supportsFileWrite = typeof window !== 'undefined' &&
 
 const localFiles = useLocalFileAccessStore()
 const writingRatingTrackId = ref(null)
+const refreshingTrackId = ref(null)
 
 // Online Library (YouTube): Dialog + aktuell geöffnetes Video.
 const onlineDialogOpen = ref(false)
 const onlineVideoUrl = ref('')
 const onlinePlaylistUrl = ref('')
-const activeOnlineTrack = ref(null)
+
+// Dateiname umbenennen (FSA rename + optionaler POPM-Write).
+const renameTrack = ref(null)
+const renameValue = ref('')
+const renameSyncRating = ref(true)
+const renameSaving = ref(false)
+
+// Tags bearbeiten (HGC + optionaler TXXX-/POPM-Write).
+const tagTrack = ref(null)
+const tagSelection = ref([])
+const tagWriteFile = ref(true)
+const tagWriteRating = ref(true)
+const tagSaving = ref(false)
 
 // Playlist-Import (Phase 2): Bestätigung + API-Key.
 const playlistConfirmOpen = ref(false)
@@ -1304,6 +1345,13 @@ const tagFilter = ref(null)
 const folderSelection = ref(ALL_FOLDERS)
 const expandedFolders = ref([ALL_FOLDERS, ONLINE_FOLDERS, LOCAL_FOLDERS])
 const selectedPlaylistId = ref(null)
+
+// Letzte Playlist pro Gerät merken (nur setzen, nie löschen).
+watch(selectedPlaylistId, value => {
+  if (value) {
+    configStore.settings.musicLastPlaylistId = value
+  }
+})
 const folderPlaylistDialogVisible = ref(false)
 const playlistDragEnabled = ref(false)
 const playlistDragItems = ref([])
@@ -1313,24 +1361,58 @@ const playlistSearch = ref('')
  * Ordnerbaum-Breite: Während des Ziehens lebt der Wert nur lokal, damit der
  * Config-Watcher in `MainLayout` nicht bei jedem Pointermove speichert.
  * Erst beim Loslassen (oder per Tastatur/Doppelklick) wird committet.
+ *
+ * Im Breit-Modus (Music-Library-Seite, `musicLibraryWide`) startet der Baum
+ * bei einem Drittel der Kartenbreite; die Liste bekommt die restlichen 2/3.
  */
 const FOLDER_WIDTH_MIN = 140
 const FOLDER_WIDTH_MAX = 420
 const FOLDER_WIDTH_DEFAULT = 210
 
+const rootEl = ref(null)
+const containerWidth = ref(0)
+
+const isWidePage = computed(
+  () => !props.showTitle && configStore.settings.musicLibraryWide === true
+)
+
+const folderWidthMax = computed(() => {
+  if (!isWidePage.value || containerWidth.value <= 0) {
+    return FOLDER_WIDTH_MAX
+  }
+
+  return Math.max(FOLDER_WIDTH_MIN, Math.round(containerWidth.value * 0.5))
+})
+
 function clampFolderWidth(value) {
   const width = Math.round(Number(value))
   const safe = Number.isFinite(width) ? width : FOLDER_WIDTH_DEFAULT
-  return Math.min(FOLDER_WIDTH_MAX, Math.max(FOLDER_WIDTH_MIN, safe))
+  return Math.min(folderWidthMax.value, Math.max(FOLDER_WIDTH_MIN, safe))
+}
+
+/*
+ * Auto-Breite: ein Drittel der aktuellen Kartenbreite. Solange der
+ * ResizeObserver noch nichts gemessen hat, rechnen wir mit 800 px.
+ */
+function autoFolderWidth() {
+  const basis = containerWidth.value > 0 ? containerWidth.value : 800
+  return clampFolderWidth(basis / 3)
 }
 
 const folderPaneWidth = ref(
-  clampFolderWidth(configStore.settings.musicFolderWidth)
+  isWidePage.value
+    ? (Number(configStore.settings.musicLibraryWideWidth) > 0
+      ? clampFolderWidth(configStore.settings.musicLibraryWideWidth)
+      : autoFolderWidth())
+    : (Number(configStore.settings.musicFolderWidth) > 0
+      ? clampFolderWidth(configStore.settings.musicFolderWidth)
+      : autoFolderWidth())
 )
 const resizing = ref(false)
 
 let resizeStartX = 0
 let resizeStartWidth = 0
+let containerObserver = null
 
 function startResize(event) {
   if (event.pointerType === 'mouse' && event.button !== 0) {
@@ -1370,6 +1452,11 @@ function stopResize() {
 }
 
 function commitFolderWidth() {
+  if (isWidePage.value) {
+    configStore.settings.musicLibraryWideWidth = folderPaneWidth.value
+    return
+  }
+
   configStore.settings.musicFolderWidth = folderPaneWidth.value
 }
 
@@ -1379,21 +1466,76 @@ function nudgeResize(step) {
 }
 
 function resetResize() {
-  folderPaneWidth.value = FOLDER_WIDTH_DEFAULT
-  commitFolderWidth()
+  if (isWidePage.value) {
+    configStore.settings.musicLibraryWideWidth = 0
+    folderPaneWidth.value = autoFolderWidth()
+    return
+  }
+
+  configStore.settings.musicFolderWidth = 0
+  folderPaneWidth.value = autoFolderWidth()
 }
 
 onBeforeUnmount(stopResize)
+
+onMounted(() => {
+  if (!rootEl.value || typeof ResizeObserver === 'undefined') {
+    return
+  }
+
+  containerObserver = new ResizeObserver(entries => {
+    const width = Math.round(entries[0]?.contentRect?.width || 0)
+
+    if (width > 0) {
+      containerWidth.value = width
+    }
+  })
+
+  containerObserver.observe(rootEl.value)
+})
+
+onBeforeUnmount(() => {
+  containerObserver?.disconnect()
+  containerObserver = null
+})
+
+// Modus- oder Breitenwechsel: Drittel als Auto-Wert, sonst der Drag-Wert.
+watch(
+  [isWidePage, containerWidth],
+  () => {
+    if (resizing.value) {
+      return
+    }
+
+    if (!isWidePage.value) {
+      const stored = Number(configStore.settings.musicFolderWidth) || 0
+
+      folderPaneWidth.value = stored > 0
+        ? clampFolderWidth(stored)
+        : autoFolderWidth()
+      return
+    }
+
+    const stored = Number(configStore.settings.musicLibraryWideWidth) || 0
+
+    folderPaneWidth.value = stored > 0
+      ? clampFolderWidth(stored)
+      : autoFolderWidth()
+  },
+  {immediate: true}
+)
 
 // Config lädt asynchron: gespeicherte Breite nachziehen, solange nicht gezogen wird.
 watch(
   () => configStore.settings.musicFolderWidth,
   value => {
-    if (resizing.value) {
+    if (resizing.value || isWidePage.value) {
       return
     }
 
-    const next = clampFolderWidth(value)
+    const next = Number(value) > 0
+      ? clampFolderWidth(value)
+      : autoFolderWidth()
 
     if (next !== folderPaneWidth.value) {
       folderPaneWidth.value = next
@@ -1451,7 +1593,7 @@ const selectedFolderPath = computed(() => {
   const value = folderSelection.value
   const roots = [ALL_FOLDERS, ONLINE_FOLDERS, LOCAL_FOLDERS]
 
-  if (!value || roots.includes(value)) {
+  if (!value || roots.includes(value) || selectedScope.value === 'online') {
     return ''
   }
 
@@ -1460,10 +1602,38 @@ const selectedFolderPath = computed(() => {
   return separator >= 0 ? value.slice(separator + 2) : value
 })
 
+const selectedOnlineNode = computed(() => {
+  const value = folderSelection.value
+  const prefix = `${ONLINE_FOLDERS}::`
+
+  return value?.startsWith(prefix) ? value.slice(prefix.length) : ''
+})
+
+const onlineScopedTracks = computed(() => {
+  const node = selectedOnlineNode.value
+
+  if (!node) {
+    return onlineTracks.value
+  }
+
+  if (node === 'unsorted') {
+    return onlineTracks.value.filter(track => !track.playlistId)
+  }
+
+  if (node.startsWith('pl::')) {
+    const playlistId = node.slice(4)
+
+    return onlineTracks.value.filter(
+      track => track.playlistId === playlistId
+    )
+  }
+
+  return onlineTracks.value
+})
+
 const scopedTracks = computed(() => {
   if (selectedScope.value === 'online') {
-    // Online-Einträge sind keine Datei-Tracks; sie stehen links in der Liste.
-    return []
+    return onlineScopedTracks.value
   }
 
   if (selectedScope.value === 'local') {
@@ -1531,14 +1701,43 @@ const folderTree = computed(
   () => buildFolderTree(store.tracks, ALL_FOLDERS, ALL_FOLDERS, 'Alle Titel')
 )
 
-const onlineFolderTree = computed(
-  () => buildFolderTree(
-    onlineTracks.value,
-    ONLINE_FOLDERS,
-    ONLINE_FOLDERS,
-    'Online Library'
+const onlineFolderTree = computed(() => {
+  const tracks = onlineTracks.value
+  const loose = tracks.filter(track => !track.playlistId)
+  const root = {
+    id: ONLINE_FOLDERS,
+    label: 'Online Library',
+    count: tracks.length,
+    children: []
+  }
+
+  root.children.push({
+    id: `${ONLINE_FOLDERS}::unsorted`,
+    label: 'Unsortiert',
+    count: loose.length,
+    children: []
+  })
+
+  const playlists = store.onlinePlaylists
+  .map(playlist => ({
+    id: `${ONLINE_FOLDERS}::pl::${playlist.id}`,
+    label: playlist.title,
+    count: tracks.filter(
+      track => track.playlistId === playlist.id
+    ).length,
+    children: []
+  }))
+  .sort((a, b) =>
+    a.label.localeCompare(b.label, 'de', {
+      numeric: true,
+      sensitivity: 'base'
+    })
   )
-)
+
+  root.children.push(...playlists)
+
+  return [root]
+})
 
 const localFolderTree = computed(
   () => buildFolderTree(
@@ -1574,23 +1773,68 @@ const onlinePlaylistId = computed(
   () => extractYouTubePlaylistId(onlinePlaylistUrl.value)
 )
 
-const onlineGroups = computed(() => ({
-  playlists: store.onlinePlaylists.map(playlist => ({
-    playlist,
-    items: store.onlineTracks.filter(
-      track => track.playlistId === playlist.id
-    )
-  })),
-  loose: store.onlineTracks.filter(track => !track.playlistId)
-}))
-const onlinePlayerOpen = computed({
-  get: () => Boolean(activeOnlineTrack.value),
+const renameDialogOpen = computed({
+  get: () => Boolean(renameTrack.value),
   set: value => {
     if (!value) {
-      activeOnlineTrack.value = null
+      renameTrack.value = null
     }
   }
 })
+
+const renameError = computed(() => {
+  const track = renameTrack.value
+
+  if (!track) {
+    return ''
+  }
+
+  const name = renameValue.value.trim()
+
+  if (!name) {
+    return 'Dateiname darf nicht leer sein.'
+  }
+
+  if (/[\\/:*?"<>|]/.test(name)) {
+    return 'Ungültige Zeichen: \\ / : * ? " < > |'
+  }
+
+  if (name.startsWith('.')) {
+    return 'Dateiname darf nicht mit einem Punkt beginnen.'
+  }
+
+  const oldExtension = (track.fileName.match(/\.[^.]+$/) || [''])[0].toLowerCase()
+  const nextExtension = (name.match(/\.[^.]+$/) || [''])[0].toLowerCase()
+
+  if (oldExtension && nextExtension !== oldExtension) {
+    return `Die Endung muss ${oldExtension} bleiben.`
+  }
+
+  return ''
+})
+
+const canSaveRename = computed(() => {
+  const track = renameTrack.value
+
+  return Boolean(
+    track &&
+    !renameSaving.value &&
+    renameValue.value.trim() &&
+    renameValue.value.trim() !== track.fileName &&
+    !renameError.value
+  )
+})
+
+const tagDialogOpen = computed({
+  get: () => Boolean(tagTrack.value),
+  set: value => {
+    if (!value) {
+      tagTrack.value = null
+    }
+  }
+})
+
+const tagOptions = computed(() => store.allTags)
 
 const folderOptions = computed(() => [
   {
@@ -1605,6 +1849,14 @@ const folderOptions = computed(() => [
     label: `Local Library (${localTracks.value.length})`,
     value: LOCAL_FOLDERS
   },
+  {
+    label: 'Online: Unsortiert',
+    value: `${ONLINE_FOLDERS}::unsorted`
+  },
+  ...store.onlinePlaylists.map(playlist => ({
+    label: `Online: ${playlist.title}`,
+    value: `${ONLINE_FOLDERS}::pl::${playlist.id}`
+  })),
   ...store.folderPaths.map(path => ({
     label: path,
     value: `${ALL_FOLDERS}::${path}`
@@ -1640,13 +1892,61 @@ const hasActiveFilter = computed(
 
 const emptyMessage = computed(() => {
   if (selectedScope.value === 'online') {
-    return onlineTracks.value.length
-      ? 'Online-Einträge stehen links in der Online Library.'
-      : 'Noch keine Online-Quelle verbunden.'
+    if (!onlineTracks.value.length) {
+      return 'Noch keine Online-Quelle verbunden.'
+    }
+
+    return hasActiveFilter.value ? 'Keine Treffer.' : 'Keine Titel gefunden.'
   }
 
   return hasActiveFilter.value ? 'Keine Treffer.' : 'Keine Titel gefunden.'
 })
+
+/*
+ * Suche nach Bewertung: „favorite“/„Favorit“/„Lieblingssong“ meint 5/5,
+ * Stern-Glyphen und „n/5“ treffen die tatsächliche Sternezahl.
+ */
+const FAVORITE_SEARCH_TERMS = [
+  'favorite',
+  'favourite',
+  'favorit',
+  'favoriten',
+  'lieblingssong',
+  'lieblingslied',
+  'lieblingstitel',
+  'stars',
+  'sterne',
+  'bewertung',
+  'rating'
+]
+
+function ratingSearchTerms(track) {
+  const rating = Number(track.rating) || 0
+
+  if (rating <= 0) {
+    return []
+  }
+
+  const terms = [
+    `${rating}/5`,
+    'stern',
+    '★'.repeat(rating),
+    '⭐',
+    '🌟'
+  ]
+
+  if (rating >= 5) {
+    terms.push(
+      ...FAVORITE_SEARCH_TERMS,
+      '★'.repeat(5),
+      '☆'.repeat(5),
+      '⭐⭐⭐⭐⭐',
+      '*****'
+    )
+  }
+
+  return terms
+}
 
 const filteredTracks = computed(() => {
   const query = search.value.trim().toLowerCase()
@@ -1684,7 +1984,8 @@ const filteredTracks = computed(() => {
         track.artist,
         track.album,
         track.genre,
-        ...track.tags
+        ...track.tags,
+        ...ratingSearchTerms(track)
       ].join(' ').toLowerCase()
 
       if (!haystack.includes(query)) {
@@ -1776,6 +2077,37 @@ watch(
     folderPlaylistDialogVisible.value = false
     folderSelection.value = ALL_FOLDERS
     refreshOnOpen()
+  },
+  {immediate: true}
+)
+
+/*
+ * Letzte Playlist nach dem Store-Load wieder öffnen. Der Watcher steht
+ * bewusst hinter dem `active`-Reset, damit er auf der Seite gewinnt.
+ */
+let lastPlaylistRestored = false
+
+watch(
+  () => [store.isLoaded, store.playlists.length],
+  () => {
+    if (lastPlaylistRestored || !store.isLoaded) {
+      return
+    }
+
+    lastPlaylistRestored = true
+
+    const id = configStore.settings.musicLastPlaylistId
+
+    if (!id || selectedPlaylistId.value) {
+      return
+    }
+
+    const playlist = store.playlists.find(item => item.id === id)
+
+    if (playlist) {
+      selectedPlaylistId.value = id
+      activeTab.value = 'playlists'
+    }
   },
   {immediate: true}
 )
@@ -1872,19 +2204,6 @@ function promptText(title, model = '') {
   })
 }
 
-async function editTags(track) {
-  const value = await promptText(
-    'Tags bearbeiten',
-    track.tags.join(', ')
-  )
-
-  if (value === null) {
-    return
-  }
-
-  store.setTrackTags(track.id, value.split(','))
-}
-
 // Klick auf den aktiven Stern löscht die Bewertung (Toggle).
 function setTrackRating(track, stars) {
   store.setTrackRating(track.id, track.rating === stars ? 0 : stars)
@@ -1929,8 +2248,29 @@ function removeOnlineEntry(entry) {
   store.removeOnlineTrack(entry.id)
 }
 
-function openOnlineEntry(entry) {
-  activeOnlineTrack.value = entry
+function playOnlineEntry(entry) {
+  loadQueue([entry], 'Online Library')
+
+  if (props.showClose) {
+    emit('close')
+  }
+
+  router.push(MUSIC_PAGE_PATH)
+}
+
+function isOnlineTrack(track) {
+  return Boolean(track?.youtubeId) ||
+    (!track?.path && Boolean(track?.video))
+}
+
+function removePlaylistNode(nodeId) {
+  const prefix = `${ONLINE_FOLDERS}::pl::`
+  const recordId = nodeId.startsWith(prefix) ? nodeId.slice(prefix.length) : ''
+  const playlist = store.onlinePlaylists.find(item => item.id === recordId)
+
+  if (playlist) {
+    removePlaylistGroup(playlist)
+  }
 }
 
 function youtubeThumb(youtubeId) {
@@ -2003,6 +2343,359 @@ function removePlaylistGroup(playlist) {
   })
 }
 
+// region RENAME
+
+function fileBaseName(name) {
+  return String(name || '').replace(/\.[^/.]+$/, '').trim()
+}
+
+/*
+ * Fallback für einen veralteten Store-Chunk (HMR/PWA-Cache): Der Datenträger
+ * ist bereits umbenannt, also muss wenigstens die Liste sofort folgen.
+ */
+function applyTrackRenameFallback(track, newFileName) {
+  const oldPath = track.path
+  const oldTitle = fileBaseName(track.fileName)
+  const parts = oldPath.split('/')
+  parts[parts.length - 1] = newFileName
+
+  track.path = parts.join('/')
+  track.fileName = newFileName
+
+  if (track.title === oldTitle) {
+    track.title = fileBaseName(newFileName)
+  }
+
+  if (store.availablePaths instanceof Set) {
+    const next = new Set(store.availablePaths)
+    next.delete(oldPath)
+    next.add(track.path)
+    store.availablePaths = next
+  }
+
+  store.saveStore?.()
+}
+
+function openRenameDialog(track) {
+  if (track.missing) {
+    return
+  }
+
+  renameTrack.value = track
+  renameValue.value = track.fileName
+  renameSyncRating.value = Boolean(track.rating)
+}
+
+/*
+ * Nach dem Rename oder einem POPM-Write die Datei frisch aus dem FSA lesen:
+ * neue Tags (Titel, Interpret, …) und POPM sofort in der Liste zeigen.
+ * Währenddessen dreht ein kleiner Spinner am Track.
+ */
+async function refreshTrackFromDisk(track) {
+  if (!track) {
+    return null
+  }
+
+  refreshingTrackId.value = track.id
+
+  try {
+    if (typeof store.refreshTrackFromFile === 'function') {
+      return await store.refreshTrackFromFile(track.id)
+    }
+
+    const handle = await store.getFileHandleForTrack(track)
+
+    if (!handle) {
+      return null
+    }
+
+    const metadata = await readTrackMetadata(handle)
+
+    if (!metadata) {
+      return null
+    }
+
+    if (metadata.title) {
+      track.title = metadata.title
+    }
+
+    track.artist = metadata.artist
+    track.album = metadata.album
+    track.genre = metadata.genre
+    track.year = metadata.year
+    track.fileRating = metadata.rating
+    track.metaVersion = 2
+    store.saveStore?.()
+
+    return track
+  } finally {
+    if (refreshingTrackId.value === track.id) {
+      refreshingTrackId.value = null
+    }
+  }
+}
+
+async function resolveMusicDirectory(path) {
+  const root = localFiles.musicHandle
+
+  if (!root) {
+    throw new Error('Kein Musikordner verbunden.')
+  }
+
+  let directory = root
+
+  for (const part of path.split('/').slice(0, -1)) {
+    directory = await directory.getDirectoryHandle(part)
+  }
+
+  return directory
+}
+
+async function saveRename() {
+  const track = renameTrack.value
+
+  if (!track || !canSaveRename.value) {
+    return
+  }
+
+  const newName = renameValue.value.trim()
+  renameSaving.value = true
+
+  try {
+    const handle = await store.getFileHandleForTrack(track)
+
+    if (!handle) {
+      throw new Error('Die Datei wurde nicht gefunden.')
+    }
+
+    const permission = await handle.requestPermission({mode: 'readwrite'})
+
+    if (permission !== 'granted') {
+      throw new Error('Schreibzugriff auf die Datei verweigert.')
+    }
+
+    // POPM: vorhandenes Rating lesen und die HGC-Bewertung zurückschreiben.
+    if (renameSyncRating.value && track.rating > 0 && isMp3Track(track)) {
+      const file = await handle.getFile()
+      const popm = await inspectTrackRating(file)
+
+      if (popm.ok) {
+        await writePopmRating(handle, popm.ratingOffset, track.rating)
+        store.setTrackFileRating(track.id, track.rating)
+      } else {
+        Notify.create({
+          type: 'warning',
+          message: 'Kein POPM-Feld gefunden – Bewertung bleibt nur in HGC.'
+        })
+      }
+    }
+
+    let renamed = false
+
+    // Bevorzugt: direkter Rename des Handles (Einzeldatei).
+    if (typeof handle.move === 'function') {
+      try {
+        await handle.move(newName)
+        renamed = true
+      } catch (error) {
+        // Ältere Chrome-Versionen: move() ist für lokale Dateien gesperrt.
+        const unsupported = [
+          'NotSupportedError',
+          'SecurityError',
+          'InvalidStateError'
+        ]
+
+        if (!unsupported.includes(error?.name)) {
+          throw error
+        }
+      }
+    }
+
+    // Fallback: Kopie im selben Ordner + Original entfernen (Ordner-Schreibrecht).
+    if (!renamed) {
+      const directory = await resolveMusicDirectory(track.path)
+      const dirPermission = await directory.requestPermission({
+        mode: 'readwrite'
+      })
+
+      if (dirPermission !== 'granted') {
+        throw new Error('Schreibzugriff auf den Musikordner verweigert.')
+      }
+
+      try {
+        await directory.getFileHandle(newName)
+        throw new Error('Eine Datei mit diesem Namen existiert bereits.')
+      } catch (error) {
+        if (error?.name !== 'NotFoundError') {
+          throw error
+        }
+      }
+
+      const sourceFile = await handle.getFile()
+      const target = await directory.getFileHandle(newName, {create: true})
+      const writable = await target.createWritable()
+
+      try {
+        await writable.write(sourceFile)
+        await writable.close()
+      } catch (error) {
+        try {
+          await writable.abort()
+        } catch {
+          // Aufräumen; der ursprüngliche Fehler zählt.
+        }
+
+        throw error
+      }
+
+      await directory.removeEntry(track.fileName)
+    }
+
+    if (typeof store.renameTrackFile === 'function') {
+      store.renameTrackFile(track.id, newName)
+    } else {
+      // Veralteter Store-Chunk (HMR/PWA): Track direkt aktualisieren,
+      // damit die Liste sofort den neuen Namen zeigt.
+      console.warn('[Music] renameTrackFile fehlt im Store – Fallback aktiv.')
+      applyTrackRenameFallback(track, newName)
+    }
+
+    // Datei frisch einlesen: neue Metadaten sofort sichtbar.
+    await refreshTrackFromDisk(track).catch(error => {
+      console.warn('Metadaten nach dem Umbenennen nicht lesbar:', error)
+    })
+
+    renameTrack.value = null
+
+    Notify.create({
+      type: 'positive',
+      message: `Datei umbenannt: ${newName}`
+    })
+  } catch (error) {
+    if (error?.name !== 'AbortError') {
+      console.error('Datei konnte nicht umbenannt werden:', error)
+
+      Notify.create({
+        type: 'negative',
+        message: error?.message || 'Die Datei konnte nicht umbenannt werden.'
+      })
+    }
+  } finally {
+    renameSaving.value = false
+  }
+}
+
+// endregion RENAME
+
+
+// region TAGS
+
+function tagWriteReason(reason) {
+  const messages = {
+    'no-id3': 'Kein ID3-Tag gefunden – Tags bleiben nur in HGC.',
+    'no-space': 'Kein Platz im ID3-Tag – Tags bleiben nur in HGC.',
+    'no-tags': 'Keine HGC-Tags in der Datei.',
+    unsupported: 'Dieses ID3-Format wird nicht unterstützt – Tags bleiben nur in HGC.'
+  }
+
+  return messages[reason] ||
+    'Datei-Tags konnten nicht geschrieben werden – nur in HGC gespeichert.'
+}
+
+function openTagDialog(track) {
+  tagTrack.value = track
+  tagSelection.value = [...track.tags]
+  tagWriteFile.value = isMp3Track(track) && supportsFileWrite
+  tagWriteRating.value = Boolean(track.rating)
+}
+
+async function saveTags() {
+  const track = tagTrack.value
+
+  if (!track || tagSaving.value) {
+    return
+  }
+
+  const tags = [...new Set(
+    tagSelection.value
+    .map(tag => String(tag).trim())
+    .filter(Boolean)
+  )]
+
+  tagSaving.value = true
+  let fileMessage = ''
+  let wroteFile = false
+
+  try {
+    store.setTrackTags(track.id, tags)
+
+    if (tagWriteFile.value && isMp3Track(track) && supportsFileWrite) {
+      try {
+        const handle = await store.getFileHandleForTrack(track)
+
+        if (!handle) {
+          throw new Error('Die Datei wurde nicht gefunden.')
+        }
+
+        const permission = await handle.requestPermission({mode: 'readwrite'})
+
+        if (permission !== 'granted') {
+          throw new Error('Schreibzugriff auf die Datei verweigert.')
+        }
+
+        if (tagWriteRating.value && track.rating > 0) {
+          const file = await handle.getFile()
+          const popm = await inspectTrackRating(file)
+
+          if (popm.ok) {
+            await writePopmRating(handle, popm.ratingOffset, track.rating)
+            store.setTrackFileRating(track.id, track.rating)
+          }
+        }
+
+        const result = await writeTrackTags(handle, tags)
+
+        if (result.ok) {
+          wroteFile = true
+        } else {
+          fileMessage = tagWriteReason(result.reason)
+        }
+      } catch (error) {
+        if (error?.name === 'AbortError') {
+          return
+        }
+
+        console.error('Tags konnten nicht in die Datei geschrieben werden:', error)
+        fileMessage = error?.message || tagWriteReason()
+      }
+    }
+
+    if (wroteFile) {
+      await refreshTrackFromDisk(track).catch(error => {
+        console.warn('Metadaten nach dem Tag-Write nicht lesbar:', error)
+      })
+    }
+
+    if (fileMessage) {
+      Notify.create({
+        type: 'warning',
+        message: fileMessage
+      })
+    } else {
+      Notify.create({
+        type: 'positive',
+        message: 'Tags gespeichert.'
+      })
+    }
+
+    tagTrack.value = null
+  } finally {
+    tagSaving.value = false
+  }
+}
+
+// endregion TAGS
+
 // endregion ONLINE LIBRARY
 
 // Schreiben in die MP3: nur mit Datei-Picker (Einzeldatei-Recht) und nur MP3.
@@ -2063,6 +2756,7 @@ async function writeRatingToFile(track) {
   }
 
   writingRatingTrackId.value = track.id
+  refreshingTrackId.value = track.id
 
   try {
     const [handle] = await window.showOpenFilePicker({
@@ -2105,6 +2799,11 @@ async function writeRatingToFile(track) {
     await writePopmRating(handle, popm.ratingOffset, track.rating)
     store.setTrackFileRating(track.id, track.rating)
 
+    // Dieselbe Datei frisch aus dem FSA lesen (Tags/POPM) – Spinner am Track.
+    await refreshTrackFromDisk(track).catch(error => {
+      console.warn('Metadaten nach dem POPM-Write nicht lesbar:', error)
+    })
+
     Notify.create({
       type: 'positive',
       message: `Bewertung (${track.rating}/5) in die MP3 geschrieben.`
@@ -2120,6 +2819,11 @@ async function writeRatingToFile(track) {
     }
   } finally {
     writingRatingTrackId.value = null
+
+    if (refreshingTrackId.value === track.id) {
+      refreshingTrackId.value = null
+    }
+
     // Handle bewusst nicht speichern: das Recht gilt nur für diesen Vorgang.
   }
 }
@@ -2463,6 +3167,7 @@ function removeSelectedPlaylistTrack(track) {
 }
 
 .music-library__tree :deep(.q-tree__node-header-content) {
+  align-items: center;
   flex-wrap: nowrap;
   white-space: nowrap;
 }
@@ -2485,20 +3190,15 @@ function removeSelectedPlaylistTrack(track) {
 }
 
 /* Drei Bäume untereinander: etwas Luft, kein harter Trenner. */
-.music-library__tree-section {
-  position: relative;
-}
-
 .music-library__tree-section + .music-library__tree-section {
   margin-top: 10px;
   padding-top: 10px;
 }
 
+/* Sitzt im Header-Slot des Online-Roots: gleiche Zeile, vertikal zentriert. */
 .music-library__tree-add {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 1;
+  flex: none;
+  margin-left: 4px;
 }
 
 .music-library__tree-hint {
@@ -2507,36 +3207,10 @@ function removeSelectedPlaylistTrack(track) {
   color: #9e9e9e;
 }
 
-.music-library__online-list {
-  margin-top: 2px;
-}
-
 .music-library__online-thumb {
   width: 40px;
   height: 24px;
   border-radius: 4px;
-}
-
-.music-library__online-player {
-  width: 720px;
-  max-width: 94vw;
-}
-
-.music-library__online-frame {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #000;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.music-library__online-frame iframe {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
 }
 
 body.body--dark .music-library__resizer .q-separator {

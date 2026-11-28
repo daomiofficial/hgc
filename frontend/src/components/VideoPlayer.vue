@@ -70,7 +70,7 @@
         dense
         color="primary"
         icon="refresh"
-        label="Erneut versuchen"
+        :label="$t('videoPlayer.retry')"
         class="video-unavailable-screen__btn"
         @click="retryPlayback"
       />
@@ -133,7 +133,7 @@
         class="fullscreen-btn q-mr-xs"
         @click="navigateVideo('previous')"
       >
-        <q-tooltip>Vorheriges Video</q-tooltip>
+        <q-tooltip>{{ $t('videoPlayer.previous') }}</q-tooltip>
       </q-btn>
 
       <!-- Button: Optionen (ausfahrbare Mini-Toolbar) -->
@@ -144,10 +144,10 @@
         size="md"
         icon="menu"
         class="fullscreen-btn q-mr-xs"
-        aria-label="Wiedergabe-Optionen"
+        :aria-label="$t('videoPlayer.options')"
         @click.stop
       >
-        <q-tooltip>Wiedergabe-Optionen</q-tooltip>
+        <q-tooltip>{{ $t('videoPlayer.options') }}</q-tooltip>
 
         <q-menu
           v-model="controlsMenuOpen"
@@ -165,11 +165,15 @@
               round
               dense
               :icon="loopEnabled ? 'repeat_on' : 'repeat'"
+              :aria-label="$t('videoPlayer.toggleLoop')"
               :class="{ 'video-controls-btn--active': loopEnabled }"
-              aria-label="Loop umschalten"
               @click="toggleLoop"
             >
-              <q-tooltip>{{ loopEnabled ? 'Loop aus' : 'Loop an' }}</q-tooltip>
+              <q-tooltip>
+                {{ loopEnabled
+                  ? $t('videoPlayer.loopOff')
+                  : $t('videoPlayer.loopOn') }}
+              </q-tooltip>
             </q-btn>
 
             <q-btn
@@ -179,13 +183,17 @@
               dense
               :icon="isMuted ? 'volume_off' : 'volume_up'"
               :class="{ 'video-controls-btn--active': isMuted }"
-              :aria-label="isMuted ? 'Ton an' : 'Stummschalten'"
+              :aria-label="isMuted
+                ? $t('videoPlayer.unmute')
+                : $t('videoPlayer.mute')"
               @click="toggleMute"
               @mouseenter="openVolumeMenu"
               @mouseleave="scheduleVolumeMenuClose"
             >
               <q-tooltip v-if="!volumeMenuOpen">
-                {{ isMuted ? 'Ton an' : 'Stummschalten' }}
+                {{ isMuted
+                  ? $t('videoPlayer.unmute')
+                  : $t('videoPlayer.mute') }}
               </q-tooltip>
 
               <q-menu
@@ -214,7 +222,7 @@
                     :max="100"
                     :step="5"
                     class="video-volume-menu__slider"
-                    aria-label="Lautstärke"
+                    :aria-label="$t('videoPlayer.volume')"
                     @update:model-value="setVolumePercent"
                   />
 
@@ -231,10 +239,12 @@
               dense
               icon="mdi-speedometer"
               :class="{ 'video-controls-btn--active': speed !== 1 }"
-              aria-label="Wiedergabegeschwindigkeit"
+              :aria-label="$t('videoPlayer.speed')"
               @click.stop
             >
-              <q-tooltip>Speed: {{ speed }}x</q-tooltip>
+              <q-tooltip>
+                {{ $t('videoPlayer.speed') }}: {{ speed }}x
+              </q-tooltip>
 
               <q-menu
                 anchor="top middle"
@@ -245,7 +255,7 @@
               >
                 <div class="video-speed-menu__body">
                   <div class="video-speed-menu__head">
-                    <span>Speed</span>
+                    <span>{{ $t('videoPlayer.speed') }}</span>
                     <strong>{{ speed }}x</strong>
                   </div>
 
@@ -268,7 +278,7 @@
               dense
               icon="mdi-music"
               :class="{ 'video-controls-btn--active': isMusicPlayerVisible }"
-              aria-label="Musikplayer"
+              :aria-label="$t('videoPlayer.musicPlayer')"
               @click="toggleMusicPlayer"
             >
               <q-tooltip>
@@ -282,10 +292,10 @@
               round
               dense
               icon="mdi-picture-in-picture-bottom-right"
-              aria-label="Im Mini-Player öffnen"
+              :aria-label="$t('videoPlayer.miniPlayer')"
               @click.stop="openInMiniPlayer"
             >
-              <q-tooltip>Im Mini-Player öffnen</q-tooltip>
+              <q-tooltip>{{ $t('videoPlayer.miniPlayer') }}</q-tooltip>
             </q-btn>
           </div>
         </q-menu>
@@ -301,7 +311,7 @@
         class="fullscreen-btn"
         @click="toggleFullscreen"
       >
-        <q-tooltip>Fullscreen</q-tooltip>
+        <q-tooltip>{{ $t('videoPlayer.fullscreen') }}</q-tooltip>
       </q-btn>
 
       <!-- Button: Check (nur im Workout Builder) -->
@@ -314,11 +324,17 @@
         :color="tracked ? 'primary' : ''"
         :icon="tracked ? 'mdi-checkbox-marked-outline' : 'mdi-checkbox-blank-outline'"
         class="fullscreen-btn overlay-check-btn q-ml-xs"
-        :aria-label="tracked ? 'Erledigung entfernen' : 'Als erledigt markieren'"
-        @click="handleTrackClick"
+        :aria-label="tracked
+          ? $t('videoPlayer.unmarkDone')
+          : $t('videoPlayer.markDone')"
+        @click="handleTrackClick($event)"
       >
         <q-tooltip v-if="!trackAsMenu">
-          {{ tracked ? 'Erledigung entfernen' : 'Als erledigt markieren' }}
+          {{
+            tracked
+              ? $t('videoPlayer.unmarkDone')
+              : $t('videoPlayer.markDone')
+          }}
         </q-tooltip>
 
         <!-- Optionales Tracking-Menü (Reps/Sets) aus der Parent-Komponente.
@@ -336,7 +352,7 @@
         class="fullscreen-btn q-ml-xs"
         @click="navigateVideo('next')"
       >
-        <q-tooltip>Nächstes Video</q-tooltip>
+        <q-tooltip>{{ $t('videoPlayer.next') }}</q-tooltip>
       </q-btn>
     </div>
   </div>
@@ -351,6 +367,7 @@ import {
   getFileHandleByPath
 } from '@/utils/localFileSystem'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
+import {i18n} from '@/boot/i18n'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {extractYouTubeId} from '@/utils/youtube'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
@@ -465,6 +482,9 @@ const {openMiniPlayer: showVideoMiniPlayer} = useVideoMiniPlayer()
 const localFiles = useLocalFileAccessStore()
 const storeConfig = useStoreConfig()
 
+// Script-Übersetzungen (Fehlertexte, Button-Labels).
+const t = i18n.global.t
+
 // Lautstärke kommt aus der globalen Geräte-Einstellung (Default 50 %).
 const clampVolume = value => Math.min(1, Math.max(0, Number(value) || 0))
 
@@ -524,31 +544,34 @@ const errorIcon = computed(() => {
 
 const errorTitle = computed(() => {
   if (errorType.value === 'offline') {
-    return 'Video offline nicht verfügbar'
+    return t('videoPlayer.errors.offlineTitle')
   }
   if (errorType.value === 'no_source' || errorType.value === 'no_video') {
-    return 'Kein Video verfügbar'
+    return t('videoPlayer.errors.noSourceTitle')
   }
   if (errorType.value === 'local_file_missing_and_no_youtube') {
-    return 'Lokale Datei nicht gefunden'
+    return t('videoPlayer.errors.localMissingTitle')
   }
-  return 'Video nicht verfügbar'
+  if (errorType.value === 'youtube_error') {
+    return t('videoPlayer.errors.youtubeTitle')
+  }
+  return t('videoPlayer.errors.genericTitle')
 })
 
 const errorDescription = computed(() => {
   if (errorType.value === 'offline') {
-    return 'Keine lokale Videodatei zugeordnet und keine Internetverbindung für YouTube vorhanden.'
+    return t('videoPlayer.errors.offlineDescription')
   }
   if (errorType.value === 'local_file_missing_and_no_youtube') {
-    return 'Die verknüpfte lokale Videodatei konnte nicht geladen werden und es ist keine YouTube-ID vorhanden.'
+    return t('videoPlayer.errors.localMissingDescription')
   }
   if (errorType.value === 'no_source' || errorType.value === 'no_video') {
-    return 'Für dieses Element wurde weder eine lokale Datei noch eine gültige Video-ID hinterlegt.'
+    return t('videoPlayer.errors.noSourceDescription')
   }
   if (errorType.value === 'youtube_error') {
-    return 'Das Video konnte auf YouTube nicht abgespielt werden.'
+    return t('videoPlayer.errors.youtubeDescription')
   }
-  return 'Das Video konnte weder lokal noch über YouTube geladen werden.'
+  return t('videoPlayer.errors.genericDescription')
 })
 // endregion
 
@@ -1244,19 +1267,19 @@ function navigateVideo(direction) {
 }
 
 // handle checkbox tracking (Parent schreibt in die Statistik)
-function toggleTracked() {
+function toggleTracked(event) {
   handleUserInteraction()
-  emit('toggle-track')
+  emit('toggle-track', event)
 }
 
 // Klick auf den Track-Button: im Menü-Modus übernimmt das eingebettete
 // q-menu das Öffnen, sonst direkt togglen.
-function handleTrackClick() {
+function handleTrackClick(event) {
   if (props.trackAsMenu) {
     return
   }
 
-  toggleTracked()
+  toggleTracked(event)
 }
 
 // endregion

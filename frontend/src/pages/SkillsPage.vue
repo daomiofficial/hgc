@@ -86,6 +86,7 @@
                   :rarity="selectedSkill.rarity ?? 'common'"
                   :state="selectedSkill.state ?? 'available'"
                   :mastery="Number(selectedSkill.mastery) || 0"
+                  :mastery-max="selectedMasteryMax"
                   :focus-tier="Number(selectedSkill.focusTier) || 0"
                 />
 
@@ -217,6 +218,7 @@
               v-if="selectedSkill"
               class="skills-page__progress"
               :mastery="Number(selectedSkill.mastery) || 0"
+              :mastery-max="selectedMasteryMax"
               :xp="Number(selectedSkill.xp) || 0"
               :mastery-display-mode="masteryDisplayMode"
               :xp-display-mode="xpDisplayMode"
@@ -230,7 +232,7 @@
 </template>
 
 <script setup>
-import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
+import {computed, onMounted, onUnmounted, provide, ref, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 
 import SkillNode from '@/components/skilltree/SkillNode.vue'
@@ -566,6 +568,12 @@ const selectedSkill = computed(() => {
 const selectedTreeTitle = computed(
   () => selectedOccurrence.value?.treeTitle ?? ''
 )
+
+// Mastery-Cap des angezeigten Trees (Dance: 1000).
+const selectedMasteryMax = computed(
+  () => skillTreeStore.getMasteryMax(selectedOccurrence.value?.treeId)
+)
+provide('skillTreeMasteryMax', selectedMasteryMax)
 
 // Erzwingt einen frischen Node beim Skill-Wechsel (kein Rest-State).
 const coverKey = computed(() => selectedOccurrence.value

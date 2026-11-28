@@ -5,7 +5,8 @@
   >
     <wrapper-card class="storyline-page__wrapper">
       <wrapper-header
-        title="Storyline"
+        :title="$t('navigation.tools.storyline.title')"
+        :title-short="$t('navigation.tools.storyline.shortTitle')"
         enable-back-button
       >
         <template #back>
@@ -103,6 +104,18 @@
                       label="Verlauf"
                     />
 
+                    <q-select
+                      v-model="historyOrder"
+                      :options="HISTORY_ORDER_OPTIONS"
+                      option-label="label"
+                      option-value="value"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      label="Anzeigerichtung"
+                    />
+
                     <q-checkbox
                       v-model="showHint"
                       dense
@@ -113,6 +126,18 @@
                       v-model="showNarratorImage"
                       dense
                       label="Narrator-Cover im Chat anzeigen"
+                    />
+
+                    <q-btn
+                      v-if="store.welcomeHidden"
+                      class="storyline-view-menu__restore-greeting full-width"
+                      flat
+                      dense
+                      no-caps
+                      align="left"
+                      icon="mdi-restore"
+                      label="Begrüßung wieder anzeigen"
+                      @click="store.setWelcomeHidden(false)"
                     />
                   </div>
                 </q-expansion-item>
@@ -245,10 +270,11 @@
         <div
           ref="historyRef"
           class="storyline__history"
+          :class="{'storyline__history--top': historyOrder === 'top'}"
           aria-live="polite"
         >
           <template
-            v-for="entry in displayedHistory"
+            v-for="entry in displayedHistoryOrdered"
             :key="entry.id"
           >
             <div
@@ -362,6 +388,43 @@
             </div>
 
             <div
+              v-else-if="entry.kind === 'reward'"
+              class="storyline__entry storyline__entry--rewards"
+              :class="revealClass(entry.id)"
+              :style="revealStyle(entry.id)"
+            >
+              <div class="storyline__reward-card storyline__reward-card--activity">
+                <div class="storyline__reward-heading">
+                  <q-icon name="mdi-foot-print" size="16px"/>
+                  <span>Aktivität</span>
+
+                  <span class="storyline__reward-time">
+                    {{ formatTime(entry.at) }}
+                  </span>
+
+                  <!--
+                    Nativer Button statt q-btn: Quasars runde/dense Buttons
+                    bringen eigene min-width/Innenabstände mit, die das
+                    11-px-X sichtbar aus der 18-px-Scheibe schieben.
+                  -->
+                  <button
+                    v-if="canDeleteEntry(entry)"
+                    class="storyline__entry-delete"
+                    type="button"
+                    title="Chat-Eintrag löschen"
+                    aria-label="Chat-Eintrag löschen"
+                    @click.stop="requestDeleteEntry(entry)"
+                  >
+                    <q-icon name="mdi-close" size="11px"/>
+                  </button>
+                </div>
+
+                <div class="storyline__reward-xp">+{{ entry.xp }} XP</div>
+                <div class="storyline__reward-details">{{ entry.details }}</div>
+              </div>
+            </div>
+
+            <div
               v-else
               class="storyline__entry"
               :class="[
@@ -424,6 +487,33 @@
                     v-if="entry.at"
                     class="storyline__time"
                   >{{ formatTime(entry.at) }}</span>
+
+                  <!--
+                    Nativer Button statt q-btn: Quasars runde/dense Buttons
+                    bringen eigene min-width/Innenabstände mit, die das
+                    11-px-X sichtbar aus der 18-px-Scheibe schieben.
+                  -->
+                  <button
+                    v-if="canDeleteEntry(entry)"
+                    class="storyline__entry-delete"
+                    type="button"
+                    title="Chat-Eintrag löschen"
+                    aria-label="Chat-Eintrag löschen"
+                    @click.stop="requestDeleteEntry(entry)"
+                  >
+                    <q-icon name="mdi-close" size="11px"/>
+                  </button>
+
+                  <button
+                    v-if="String(entry.id).startsWith('greeting-')"
+                    class="storyline__welcome-close"
+                    type="button"
+                    title="Nicht mehr anzeigen"
+                    aria-label="Hinweis schließen"
+                    @click.stop="store.setWelcomeHidden(true)"
+                  >
+                    <q-icon name="mdi-close" size="11px"/>
+                  </button>
                 </div>
 
                 <div
@@ -498,117 +588,28 @@
           </template>
 
           <div
-            v-if="showLiveChat"
+            v-if="showLiveChat && liveOrigin === 'input'"
             :key="liveOptionsRevealId"
             class="storyline__entry storyline__entry--user"
             :class="revealClass(liveOptionsRevealId)"
             :style="revealStyle(liveOptionsRevealId)"
           >
             <div class="storyline__bubble storyline__bubble--options">
-              <div class="storyline__meta">
-                <span class="storyline__narrator-name">
-                  {{ userDisplayName }}
-                </span>
-
-                <span class="storyline__response-label">
-                  {{ liveOptionsLabel }}
-                </span>
-              </div>
-
-              <div
-                v-if="liveSuggestionsLoading"
-                class="row items-center q-gutter-xs"
-              >
-                <q-spinner-dots size="16px"/>
-                <span class="text-caption">Wird berechnet …</span>
-              </div>
-
-              <div
-                v-else-if="liveSuggestions.length"
-                class="storyline__response-options"
-              >
-                <QuestlineResponseButton
-                  v-for="suggestion in liveSuggestions"
-                  :key="suggestion.id"
-                  :title="suggestion.title"
-                  :meta="suggestionMeta(suggestion)"
-                  dense
-                  @select="handleLiveSuggestion(suggestion)"
-                />
-              </div>
-
-              <div
-                v-else-if="liveResponses.length"
-                class="storyline__response-options"
-              >
-                <QuestlineResponseButton
-                  v-for="response in liveResponses"
-                  :key="response.id"
-                  :title="responseTitle(response)"
-                  :meta="responseMeta(response, {surface: 'inline'})"
-                  :disable="!liveActions.isResponseActionable(response)"
-                  :tooltip="liveActions.responseTooltip(response)"
-                  dense
-                  @select="handleLiveResponse(response)"
-                />
-              </div>
-
-              <div
-                v-else-if="liveSuggestionNotice"
-                class="text-caption text-grey-6"
-              >
-                {{ liveSuggestionNotice }}
-              </div>
-
-              <div
-                class="storyline__response-controls"
-                :class="`storyline__response-controls--${liveControlLayout}`"
-              >
-                <q-btn
-                  v-if="!questlineRunner.isFirstStep || hasSurfaceBack"
-                  class="toolbar-btn storyline__control-btn"
-                  flat
-                  dense
-                  no-caps
-                  color="primary"
-                  icon="mdi-arrow-left"
-                  label="Zurück"
-                  @click.stop="goLiveBack"
-                />
-
-                <q-btn
-                  class="toolbar-btn storyline__control-btn"
-                  :class="{
-                    'storyline__control-btn--icon':
-                      liveControlLayout === 'both'
-                  }"
-                  flat
-                  dense
-                  no-caps
-                  color="primary"
-                  :round="liveControlLayout === 'both'"
-                  icon="mdi-close"
-                  :label="liveControlLayout === 'both' ? '' : 'Schließen'"
-                  aria-label="Schließen"
-                  @click.stop="questlineRunner.close()"
-                >
-                  <q-tooltip v-if="liveControlLayout === 'both'">
-                    Schließen
-                  </q-tooltip>
-                </q-btn>
-
-                <q-btn
-                  v-if="!questlineRunner.isLastStep"
-                  class="toolbar-btn storyline__control-btn"
-                  flat
-                  dense
-                  no-caps
-                  color="primary"
-                  icon-right="mdi-arrow-right"
-                  label="Weiter"
-                  @click.stop="goLiveNext"
-                />
-              </div>
+              <StorylineLiveOptions
+                :name="userDisplayName"
+                :label="liveOptionsLabel"
+                :loading="liveSuggestionsLoading"
+                :notice="liveSuggestionNotice"
+                :suggestions="liveSuggestions"
+                :responses="liveResponses"
+                :show-back="!questlineRunner.isFirstStep || hasSurfaceBack"
+                :show-next="!questlineRunner.isLastStep"
+                @select-suggestion="handleLiveSuggestion"
+                @select-response="handleLiveResponse"
+                @back="goLiveBack"
+                @close="questlineRunner.close()"
+                @next="goLiveNext"
+              />
             </div>
 
             <div class="storyline__user-avatar">
@@ -633,23 +634,84 @@
 
         </div>
 
-        <div class="storyline__composer">
-          <div class="storyline__quick">
+        <!-- Zieh-Griff: verteilt die Höhe zwischen Verlauf und Eingabe. -->
+        <div
+          class="storyline__resize"
+          :class="{'storyline__resize--dragging': resizing}"
+          role="separator"
+          aria-label="Chat-Höhe anpassen"
+          @pointerdown.prevent="startComposerResize"
+          @dblclick="resetComposerSize"
+        >
+          <span class="storyline__resize-line"/>
+
+          <!--
+            MDI benennt die Chevron-Paare nach ihrer Anordnung, nicht ihrer
+            Blickrichtung: "unfold-more-horizontal" = ⌃ über ⌄ (zeigt nach
+            oben/unten) – genau das gesuchte Griff-Icon; "vertical" = ‹ ›.
+          -->
+          <q-btn
+            class="storyline__resize-btn"
+            flat
+            round
+            dense
+            icon="mdi-unfold-more-horizontal"
+            aria-label="Chat-Höhe anpassen"
+            @pointerdown.stop.prevent="startComposerResize"
+          >
+            <q-tooltip>Höhe ziehen, Doppelklick = zurücksetzen</q-tooltip>
+          </q-btn>
+
+          <span class="storyline__resize-line"/>
+        </div>
+
+        <div
+          ref="composerRef"
+          class="storyline__composer"
+          :style="composerStyle"
+        >
+          <div ref="quickSectionRef" class="storyline__quick">
             <div class="storyline__quick-head">
-              <q-btn
-                class="toolbar-btn storyline__journal-btn"
-                flat
-                round
-                dense
-                color="primary"
+              <glow-icon-button
                 icon="mdi-notebook-outline"
-                aria-label="Journal öffnen"
-                to="/journal"
+                label="Journal öffnen"
+                @click="openJournalFromToolbar"
               >
                 <q-tooltip>Journal</q-tooltip>
-              </q-btn>
+              </glow-icon-button>
 
-              <span class="text-caption text-grey-6">Schnellstart</span>
+              <!-- Mittig: Audio-Player (links) und Video Library (rechts). -->
+              <div class="storyline__quick-center">
+                <q-btn
+                  class="toolbar-btn storyline__glow-d"
+                  flat
+                  round
+                  dense
+                  color="primary"
+                  icon="mdi-music-note"
+                  aria-label="Audio-Player öffnen"
+                  @click="openAudioPlayerFromToolbar"
+                >
+                  <q-tooltip>Musik</q-tooltip>
+                </q-btn>
+
+                <q-btn
+                  class="toolbar-btn storyline__glow-d"
+                  flat
+                  round
+                  dense
+                  color="primary"
+                  icon="mdi-video-outline"
+                  aria-label="Video Library öffnen"
+                  @click="openVideoLibraryFromToolbar"
+                >
+                  <q-tooltip>Videos</q-tooltip>
+                </q-btn>
+              </div>
+
+              <span class="storyline__quick-label">
+                Schnellstart
+              </span>
 
               <q-btn
                 class="toolbar-btn storyline__quick-settings"
@@ -661,6 +723,20 @@
                 @click="openQuickSettings"
               >
                 <q-tooltip>Schnellstart bearbeiten</q-tooltip>
+              </q-btn>
+
+              <!-- Aktivitäten-Statistik (Tab rechts in /statistics). -->
+              <q-btn
+                class="toolbar-btn storyline__glow-d"
+                flat
+                round
+                dense
+                color="primary"
+                icon="mdi-run-fast"
+                aria-label="Aktivitäten-Statistik öffnen"
+                @click="openActivityStatsFromToolbar"
+              >
+                <q-tooltip>Aktivitäten</q-tooltip>
               </q-btn>
             </div>
 
@@ -690,17 +766,43 @@
                   </span>
                 </span>
 
-                <!-- Mehrere Aktionen ohne Dialog: Auswahl klappt über dem Button auf. -->
+                <!--
+                  Mehrere Aktionen ohne Dialog: Auswahl klappt über dem Button
+                  auf. Startete der Button eine Questline, zeigt dasselbe Menü
+                  deren Antworten (persistiert, bis reagiert wurde).
+                -->
                 <q-menu
-                  v-if="quickMenuActionsFor(button).length"
-                  :model-value="quickMenuOpenId === button.id"
+                  v-if="quickMenuActionsFor(button).length || liveMenuButtonId === button.id"
+                  :model-value="quickMenuOpenId === button.id || liveMenuButtonId === button.id"
                   anchor="top middle"
                   self="bottom middle"
                   :offset="[0, -8]"
+                  :persistent="liveMenuButtonId === button.id"
                   class="storyline__quick-menu"
-                  @update:model-value="value => !value && closeQuickMenu()"
+                  @update:model-value="value => !value && liveMenuButtonId !== button.id && closeQuickMenu()"
                 >
-                  <q-list dense padding>
+                  <div
+                    v-if="liveMenuButtonId === button.id"
+                    class="storyline__live-menu"
+                  >
+                    <StorylineLiveOptions
+                      :name="userDisplayName"
+                      :label="liveOptionsLabel"
+                      :loading="liveSuggestionsLoading"
+                      :notice="liveSuggestionNotice"
+                      :suggestions="liveSuggestions"
+                      :responses="liveResponses"
+                      :show-back="!questlineRunner.isFirstStep || hasSurfaceBack"
+                      :show-next="!questlineRunner.isLastStep"
+                      @select-suggestion="handleLiveSuggestion"
+                      @select-response="handleLiveResponse"
+                      @back="goLiveBack"
+                      @close="questlineRunner.close()"
+                      @next="goLiveNext"
+                    />
+                  </div>
+
+                  <q-list v-else dense padding>
                     <q-item
                       v-for="action in quickMenuActionsFor(button)"
                       :key="action.id"
@@ -729,6 +831,40 @@
                 </q-menu>
               </q-btn>
             </div>
+
+            <!--
+              Auto-Menü: Questlines ohne Chat-/Schnellzugriff-Start zeigen
+              ihre Antworten hier, über der Schnellzugriff-Zeile aufwachsend.
+              persistent – schließen nur über die Steuer-Buttons.
+            -->
+            <q-menu
+              v-if="liveMenuAutoVisible"
+              :model-value="true"
+              :target="quickSectionRef"
+              anchor="top middle"
+              self="bottom middle"
+              :offset="[0, -8]"
+              persistent
+              class="storyline__quick-menu"
+            >
+              <div class="storyline__live-menu">
+                <StorylineLiveOptions
+                  :name="userDisplayName"
+                  :label="liveOptionsLabel"
+                  :loading="liveSuggestionsLoading"
+                  :notice="liveSuggestionNotice"
+                  :suggestions="liveSuggestions"
+                  :responses="liveResponses"
+                  :show-back="!questlineRunner.isFirstStep || hasSurfaceBack"
+                  :show-next="!questlineRunner.isLastStep"
+                  @select-suggestion="handleLiveSuggestion"
+                  @select-response="handleLiveResponse"
+                  @back="goLiveBack"
+                  @close="questlineRunner.close()"
+                  @next="goLiveNext"
+                />
+              </div>
+            </q-menu>
           </div>
 
           <div class="storyline__input-wrap">
@@ -740,20 +876,102 @@
               dense
               hide-bottom-space
               :error="inputError"
-              error-message="Bitte einen Vorschlag auswählen."
-              placeholder="Schreibe z. B. wake, sleep oder task …"
+              error-message="Bitte Dauer oder Distanz angeben."
+              placeholder="z. B. wake, walk 30 min – oder freier Text"
               aria-label="Storyline-Eingabe"
               @update:model-value="handleInput"
               @focus="openSuggestions"
               @blur="handleBlur"
               @keydown.enter.exact.prevent="sendMessage"
+              @keydown.tab.exact="handleTabSuggestions"
             >
               <template #prepend>
-                <q-icon name="mdi-chat-processing-outline" size="18px"/>
+                <q-btn
+                  class="toolbar-btn storyline__glow-d"
+                  flat
+                  round
+                  dense
+                  color="primary"
+                  icon="mdi-chat-processing-outline"
+                  aria-label="Befehle anzeigen"
+                  @click="commandsOpen = true"
+                >
+                  <!--
+                    Befehls-Menü: alle Eingabe-Befehle als dichte Liste. Ein
+                    Klick setzt den Befehl ins Eingabefeld – gesendet wird
+                    erst mit Enter oder dem Send-Knopf.
+                  -->
+                  <q-menu
+                    v-model="commandsOpen"
+                    anchor="bottom left"
+                    self="top left"
+                    :offset="[10, 8]"
+                    no-focus
+                    no-refocus
+                    class="storyline__commands"
+                  >
+                    <q-list dense class="storyline__commands-list">
+                      <template
+                        v-for="(tier, tierIndex) in COMMAND_TIERS"
+                        :key="tier.label"
+                      >
+                        <q-separator
+                          v-if="tierIndex > 0"
+                          thin
+                          class="storyline__commands-sep"
+                        />
+
+                        <q-item-label
+                          header
+                          class="storyline__commands-tier"
+                        >
+                          {{ tier.label }}
+                        </q-item-label>
+
+                        <q-item
+                          v-for="entry in tier.entries"
+                          :key="entry.command"
+                          class="storyline__command"
+                          clickable
+                          v-ripple
+                          @click="applyCommand(entry)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon
+                              :name="entry.icon"
+                              size="18px"
+                              class="storyline__command-icon"
+                            />
+                          </q-item-section>
+
+                          <q-item-section>
+                            <q-item-label>
+                              {{ entry.label }}
+                              <code class="storyline__command-cmd">{{ entry.command }}</code>
+                              <q-badge
+                                v-for="tag in (entry.tags || [])"
+                                :key="tag.value"
+                                class="storyline__command-tag"
+                                outline
+                                color="primary"
+                                :label="tag.label"
+                              />
+                            </q-item-label>
+
+                            <q-item-label caption>
+                              {{ entry.description }}
+                            </q-item-label>
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-list>
+                  </q-menu>
+                </q-btn>
               </template>
             </q-input>
 
             <q-btn
+              ref="sendButtonRef"
               class="toolbar-btn storyline__send"
               round
               unelevated
@@ -766,32 +984,56 @@
 
             <q-menu
               v-model="suggestionsOpen"
+              aria-label="Vorschläge"
               anchor="top left"
               self="bottom left"
               :offset="[0, 6]"
               no-focus
               no-refocus
               class="storyline__suggestions"
+              :style="suggestionsWidth
+                ? {width: `${suggestionsWidth}px`}
+                : undefined"
             >
               <q-list dense>
+                <q-item-label
+                  v-if="tagDraft"
+                  header
+                  class="storyline__suggestions-tag"
+                >
+                  <q-icon :name="tagDraft.tag.icon" size="14px"/>
+                  {{ tagDraft.tag.label }} · {{ tagDraft.tag.description }}
+                </q-item-label>
+
                 <q-item
-                  v-for="intent in suggestions"
-                  :key="intent.value"
+                  v-for="(row, index) in suggestions"
+                  :key="row.key"
                   clickable
                   v-close-popup
-                  @click="pickIntent(intent)"
+                  :class="{'storyline__suggestion--main': index === 0}"
+                  @click="applySuggestion(row)"
                 >
                   <q-item-section avatar>
-                    <q-icon :name="intent.icon" size="18px"/>
+                    <q-icon :name="row.icon" size="18px"/>
                   </q-item-section>
 
                   <q-item-section>
-                    <q-item-label>{{ intent.label }}</q-item-label>
-                    <q-item-label caption>
-                      {{ intent.description }}
+                    <q-item-label>
+                      {{ row.label }}
+                      <span
+                        v-if="index === 0"
+                        class="storyline__suggestion-tab"
+                      >TAB</span>
                     </q-item-label>
-                    <q-item-label caption class="storyline__synonyms">
-                      {{ intent.synonyms.join(' · ') }}
+                    <q-item-label caption>
+                      {{ row.description }}
+                    </q-item-label>
+                    <q-item-label
+                      v-if="row.kind === 'intent'"
+                      caption
+                      class="storyline__synonyms"
+                    >
+                      {{ row.intent.synonyms.join(' · ') }}
                     </q-item-label>
                   </q-item-section>
                 </q-item>
@@ -1160,6 +1402,54 @@
         </q-card-actions>
       </q-card>
     </q-dialog>
+
+    <!-- Chat-Eintrag löschen: nur bei Einträgen mit Buchung (Statistik/XP) -->
+    <q-dialog v-model="deleteEntryDialogOpen">
+      <q-card class="storyline-delete-dialog">
+        <q-card-section>
+          <div class="text-subtitle1">Chat-Eintrag löschen?</div>
+
+          <div class="text-caption text-grey-7">
+            Dieser Eintrag gehört zu einer Buchung. Du kannst ihn nur im Chat
+            entfernen – Statistik und XP bleiben dann erhalten.
+          </div>
+        </q-card-section>
+
+        <q-card-actions
+          align="right"
+          class="storyline-delete-dialog__actions"
+        >
+          <q-btn
+            class="toolbar-btn"
+            flat
+            dense
+            no-caps
+            label="Abbrechen"
+            @click="closeDeleteDialog"
+          />
+
+          <q-btn
+            class="toolbar-btn"
+            flat
+            dense
+            no-caps
+            color="negative"
+            label="Weiter – inkl. Statistik & XP"
+            @click="deleteEntryWithData"
+          />
+
+          <q-btn
+            class="toolbar-btn"
+            flat
+            dense
+            no-caps
+            color="primary"
+            label="Nur Chat-Eintrag löschen"
+            @click="deleteEntryChatOnly"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -1172,7 +1462,7 @@ import {VueDraggable} from 'vue-draggable-plus'
 import RichTextView from '@/components/general/RichTextView.vue'
 import TrackingPointsButton from '@/components/general/TrackingPointsButton.vue'
 import LanguageTextEditorButton from '@/components/general/LanguageTextEditorButton.vue'
-import QuestlineResponseButton from '@/components/questlines/QuestlineResponseButton.vue'
+import StorylineLiveOptions from '@/components/storyline/StorylineLiveOptions.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import {resolveQuestlineTrigger} from '@/data/questlines/questlineTriggers'
@@ -1186,16 +1476,19 @@ import {
   useFloatingRewards
 } from '@/composables/useFloatingRewards'
 import {
-  parseWalkInput,
-  trackWalkActivity
-} from '@/services/activities/walkTracking'
+  ACTIVITY_MODELS,
+  activityPaceMinPerKm,
+  trackActivity
+} from '@/services/activities/activityTracking'
+import {resolveStorylineInput} from '@/services/input/storylineInput'
+import {parseStorylineSubcommandDraft} from '@/services/input/storylineSubcommands'
+import {rankStorylineCandidates} from '@/utils/storyline/storylineEstimate'
 import {useToolSurfaceHistory} from '@/composables/useToolSurfaceHistory'
 import {useQuestlineRewards} from '@/composables/useQuestlineRewards'
 import {
   buildQuestlineRewardBreakdown,
   buildQuestlineRewardChips
 } from '@/data/questlineRewardChips'
-import {useQuestlineResponsePresentation} from '@/composables/useQuestlineResponsePresentation'
 import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
 import {
   isValidNarratorImageUrl,
@@ -1207,18 +1500,32 @@ import {
 import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 import {
   STORYLINE_INTENTS,
-  filterStorylineIntents,
-  resolveStorylineIntentExact
+  normalizeStorylineText,
+  resolveStorylineIntentExact,
+  storylineIntentTerms
 } from '@/data/storyline/storylineIntents'
 import {onStorylineEvent} from '@/data/storyline/storylineEvents'
+import {
+  parseStorylineTagPrefix,
+  storylineTagsForCommand
+} from '@/data/storyline/storylineTags'
 import {useStoreIconLibrary} from '@/stores/icons/storeIconLibrary'
+import {useStoreActivities} from '@/stores/activities/storeActivities'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 import {useRLGModuleDialogStore} from '@/stores/RLG/module-dialog-store'
 import {useCharacterProfileStore} from '@/stores/profile/storeCharacterProfile'
+import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
+import {STORYLINE_KEEPER_QUESTLINE_SEED_ID} from '@/data/questlines/seedQuestlines'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
+import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
+import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
+import {buildSkillTreeCatalog, seedSkillTrees} from '@/data/skilltree/catalog'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreStoryline} from '@/stores/storyline/storeStoryline'
+import {useStoreStorylineKeeper} from '@/stores/storyline/storeStorylineKeeper'
+import GlowIconButton from '@/components/general/GlowIconButton.vue'
 import {
   MDI_LIBRARY_URL,
   isMdiIconAvailable,
@@ -1227,6 +1534,30 @@ import {
 import {showNotification} from '@/utils/notificationHelper'
 import {isRichTextEmpty} from '@/utils/richText'
 import {readImageFileAsDataUrl} from '@/utils/imageUtils'
+
+// Getippte Intents, die direkt eine Seite öffnen (die Schnellstart-Buttons
+// starten weiterhin ihre Questline mit Antworten).
+const INSTANT_INTENT_TARGETS = {
+  task: {route: '/rlg', label: 'RLG'},
+  workout: {route: '/builder', label: 'Workout Builder'},
+  food: {route: '/nutrition', label: 'Ernährung'},
+  journal: {route: '/journal', label: 'Journal'},
+  stats: {route: '/statistics', label: 'Statistik'},
+  focus: {route: '/focus', label: 'Focus'},
+  release: {route: '/release', label: 'Release'},
+  awareness: {route: '/open-awareness', label: 'Awareness'},
+  questline: {route: '/questlines', label: 'Questlines'},
+  profile: {route: '/profile', label: 'Profil'},
+  skills: {route: '/skills', label: 'Skills'},
+  skilltree: {route: '/skill-tree', label: 'Skilltree'},
+  friends: {route: '/challenges?friends=1', label: 'Freunde'},
+  challenges: {route: '/challenges', label: 'Challenges'},
+  knowledge: {route: '/knowledge', label: 'Wissen'},
+  shares: {route: '/shares', label: 'Share-Links'},
+  wpm: {route: '/world-peace-map', label: 'World Peace Map'},
+  home: {route: '/home', label: 'Home'},
+  introduction: {route: '/introduction', label: 'Über uns'}
+}
 
 const INTENT_REPLIES = {
   wake: 'Tagesanfang erkannt. Hier könnte jetzt deine Aufwach-Routine starten: Aufwachzeit erfassen, eine erste Questline öffnen und dich in den Tag begleiten. Die Module dafür folgen.',
@@ -1409,12 +1740,22 @@ const VIEW_MODE_OPTIONS = [
 ]
 
 const HISTORY_MODE_OPTIONS = [
-  {label: 'Pro Öffnung leeren', value: 'session'},
-  {label: 'Verlauf behalten', value: 'persist'}
+  {label: 'Sitzung (nur diese anzeigen)', value: 'session'},
+  {label: 'Behalten (auch ältere anzeigen)', value: 'persist'}
+]
+
+/*
+ * Anzeigerichtung: Default 'bottom' = wie bisher, neue Nachrichten unten.
+ * 'top' = neueste zuerst oben, der Verlauf schiebt sich nach unten.
+ */
+const HISTORY_ORDER_OPTIONS = [
+  {label: 'Unten (neueste unten)', value: 'bottom'},
+  {label: 'Oben (neueste zuerst)', value: 'top'}
 ]
 
 const store = useStoreStoryline()
 const {history, quickButtons} = storeToRefs(store)
+const activitiesStore = useStoreActivities()
 
 // Persistierter Ansichtsmodus: User = nur Dialoge/Aktionen, Dev = Details.
 const viewMode = computed({
@@ -1425,6 +1766,11 @@ const viewMode = computed({
 const historyMode = computed({
   get: () => store.historyMode,
   set: value => store.setHistoryMode(value)
+})
+
+const historyOrder = computed({
+  get: () => store.historyOrder,
+  set: value => store.setHistoryOrder(value)
 })
 
 // Ansicht-Select: gedimmt, solange es nicht fokussiert ist und die
@@ -1555,19 +1901,31 @@ const visibleHistory = computed(() => {
 })
 
 const displayedHistory = computed(() => [
-  ...STORYLINE_WELCOME_MESSAGES.map((text, index) => ({
-    id: `greeting-${index}`,
-    role: 'narrator',
-    text,
-    intent: '',
-    questlineTitle: '',
-    kind: 'message',
-    visibility: 'user',
-    options: [],
-    at: null
-  })),
+  ...(store.welcomeHidden
+    ? []
+    : STORYLINE_WELCOME_MESSAGES.map((text, index) => ({
+      id: `greeting-${index}`,
+      role: 'narrator',
+      text,
+      intent: '',
+      questlineTitle: '',
+      kind: 'message',
+      visibility: 'user',
+      options: [],
+      at: null
+    }))),
   ...visibleHistory.value
 ])
+
+/*
+ * Neueste oben: Die Anzeige-Reihenfolge wird gedreht, damit neue Einträge
+ * oben andocken (die Begrüßung rutscht dabei korrekt ans Ende).
+ */
+const displayedHistoryOrdered = computed(() => (
+  historyOrder.value === 'top'
+    ? [...displayedHistory.value].reverse()
+    : displayedHistory.value
+))
 
 /**
  * Aktionen ohne Dialog liegen an der Questline (Weg A). Sie werden in der
@@ -1608,41 +1966,52 @@ const liveOptionsLabel = computed(() => (
   ? 'Antwort wählen'
   : 'Fortfahren')
 
-const liveControlLayout = computed(() => {
-  const hasBack = !questlineRunner.isFirstStep || hasSurfaceBack.value
-  const hasForward = !questlineRunner.isLastStep
-
-  if (hasBack && hasForward) {
-    return 'both'
-  }
-
-  if (hasForward) {
-    return 'forward'
-  }
-
-  if (hasBack) {
-    return 'back'
-  }
-
-  return 'close'
-})
-
 const questlinesStore = useStoreQuestlines()
 const questlineRunner = useStoreQuestlineRunner()
 const skillTreeSettings = useSkillTreeSettingsStore()
+const skillTreeStore = useSkillTreeStore()
+const workoutStore = useStoreWorkouts()
+const workoutBuilder = useStoreWorkoutBuilder()
 const profileStore = useCharacterProfileStore()
+const narratorUi = useStoreNarratorUi()
 const storeConfig = useStoreConfig()
 const iconLibrary = useStoreIconLibrary()
 const liveActions = useQuestlineResponseActions()
+const keeperStore = useStoreStorylineKeeper()
 const {spawn: spawnReward} = useFloatingRewards()
 const router = useRouter()
 const moduleDialog = useRLGModuleDialogStore()
+
+// Verzögerung wie beim Keeper nach Seitenwechsel.
+let moduleKeeperTimer = null
+
+/*
+ * Ein Keeper, der nur für einen offenen Modul-Dialog gestartet wurde,
+ * verschwindet mit dessen Schließen wieder – danach gilt die Storyline
+ * wieder als Default.
+ */
+watch(
+  () => moduleDialog.open,
+  open => {
+    if (open) {
+      return
+    }
+
+    if (moduleKeeperTimer) {
+      clearTimeout(moduleKeeperTimer)
+      moduleKeeperTimer = null
+    }
+
+    if (questlineRunner.currentQuestline?.trigger === 'storyline-route') {
+      questlineRunner.close()
+    }
+  }
+)
 const {delta: liveRewardDelta} = useQuestlineRewards()
 const {
   hasBack: hasSurfaceBack,
   closeLast: closeSurface
 } = useToolSurfaceHistory()
-const {responseMeta, suggestionMeta} = useQuestlineResponsePresentation()
 const {
   quickButtonLabel,
   quickButtonSubtitle,
@@ -1652,6 +2021,29 @@ const {
 
 // Antwortoptionen liegen als User-Nachricht im Chat (nicht im Narrator).
 const liveOptionsHidden = ref(false)
+
+/*
+ * Ursprung des laufenden Questline-Satzes: 'input' = per Chat-Feld
+ * gestartet (Antworten bleiben die User-Blase im Verlauf), 'quick' =
+ * Schnellzugriff-Button (Antworten erscheinen im q-menu genau dieses
+ * Buttons), 'auto' = alle anderen Starts (Antworten wachsen als q-menu
+ * über der Schnellzugriff-Zeile hoch). pendingLiveOrigin wird vom
+ * Startpfad gesetzt und im currentId-Watcher verbraucht.
+ */
+const liveOrigin = ref('auto')
+const liveOriginButtonId = ref('')
+const quickSectionRef = ref(null)
+let pendingLiveOrigin = null
+
+const liveMenuButtonId = computed(() => (
+  showLiveChat.value && liveOrigin.value === 'quick'
+    ? liveOriginButtonId.value
+    : ''
+))
+
+const liveMenuAutoVisible = computed(() => (
+  showLiveChat.value && liveOrigin.value === 'auto'
+))
 const liveSuggestions = ref([])
 const liveSuggestionsLoading = ref(false)
 const liveSuggestionNotice = ref('')
@@ -1666,9 +2058,219 @@ const userAvatar = computed(
 )
 
 const historyRef = ref(null)
+const composerRef = ref(null)
+
+/*
+ * Gezogene Höhe des Eingabe-Bereichs (null = natürliche Höhe). Der Composer
+ * enthält die Toolzeile top-bündig (`justify-content: flex-start`): Sie
+ * hängt am Griff und wandert mit ihm – runter bis auf die Naturhöhe
+ * (Toolzeile berührt den Bildschirmrand), hoch bis der Verlauf 50 % der
+ * Kartenhöhe erreicht. Der Verlauf selbst ist `flex: 1 1 auto`.
+ */
+const composerSize = ref(null)
+
+const composerStyle = computed(() => (
+  composerSize.value
+    ? {height: `${composerSize.value}px`, flex: '0 0 auto'}
+    : undefined
+))
+
+// Absolute Untergrenze, damit der Verlauf nie ganz verschwindet; die
+// eigentliche Obergrenze beim Ziehen ist 50 % der Kartenhöhe.
+const MIN_HISTORY_HEIGHT = 96
+
+let composerResize = null
+const resizing = ref(false)
+
+/**
+ * Natürliche (Inhalts-)Höhe des Eingabebereichs. `scrollHeight` ist dafür
+ * unbrauchbar, sobald die Box per Style vergrößert wurde (sie ist nie
+ * kleiner als die Box) – also Höhe kurz auf `auto` stellen, messen,
+ * zurücksetzen. Läuft nur beim Start eines Zugs, nicht pro Pointermove.
+ *
+ * @returns {number}
+ */
+function naturalComposerHeight() {
+  const element = composerRef.value
+
+  if (!element) {
+    return 170
+  }
+
+  const previous = element.style.height
+
+  element.style.height = 'auto'
+
+  const height = Math.round(element.getBoundingClientRect().height)
+
+  element.style.height = previous
+
+  return height || 170
+}
+
+/**
+ * Natürliche Höhe des Eingabebereichs und obere Grenze, gemessen am DOM.
+ * `parentElement` ist die Section – ein echtes Element, kein Komponenten-
+ * Ref (dadurch funktioniert `clientHeight` hier zuverlässig).
+ *
+ * Unten = Inhaltshöhe: Der Griff stoppt erst, wenn die Toolzeile am
+ * Bildschirmrand anstößt. Oben = 70 % Kartenhöhe: Der Eingabebereich darf
+ * so weit hochgezogen werden, der Verlauf behält mindestens 30 %.
+ *
+ * @param {number|null} [minOverride] beim Ziehen die gemerkte Naturhöhe
+ * @returns {{min: number, max: number}}
+ */
+function composerBounds(minOverride = null) {
+  const element = composerRef.value
+  const body = element?.parentElement
+  const handle = body?.querySelector('.storyline__resize')
+  const bodyHeight = body?.clientHeight ?? 0
+  const min = minOverride ?? Math.round(element?.scrollHeight ?? 170)
+  const minHistory = Math.max(MIN_HISTORY_HEIGHT, Math.round(bodyHeight * 0.3))
+
+  return {
+    min,
+    max: Math.max(min, bodyHeight - minHistory - (handle?.offsetHeight ?? 24))
+  }
+}
+
+/**
+ * Begrenzt die gezogene Höhe: nie unter die eigenen Inhalte, nie so hoch,
+ * dass der Verlauf unter 50 % der Kartenhöhe fällt.
+ *
+ * @param {number} value gewünschte Höhe in px
+ * @param {number|null} [minOverride] beim Ziehen die gemerkte Naturhöhe
+ * @returns {number}
+ */
+function clampComposerSize(value, minOverride = null) {
+  const {min, max} = composerBounds(minOverride)
+
+  return Math.min(Math.max(value, min), max)
+}
+
+function startComposerResize(event) {
+  const element = composerRef.value
+
+  if (!element) {
+    return
+  }
+
+  composerResize = {
+    startY: event.clientY,
+    startHeight: element.getBoundingClientRect().height,
+    // Naturhöhe JETZT messen – solange die Box noch nicht überhöht ist,
+    // gibt sie die untere Grenze (Toolzeile am Bildschirmrand) her.
+    min: naturalComposerHeight()
+  }
+  resizing.value = true
+
+  // Während des Ziehens darf kein Text markiert werden.
+  document.body.style.userSelect = 'none'
+
+  window.addEventListener('pointermove', onComposerResize)
+  window.addEventListener('pointerup', stopComposerResize)
+  window.addEventListener('pointercancel', stopComposerResize)
+}
+
+function onComposerResize(event) {
+  if (!composerResize) {
+    return
+  }
+
+  // Griff nach unten => Eingabe wird kleiner (min = Naturhöhe, Toolzeile
+  // berührt dann den Bildschirmrand). Griff nach oben => Eingabe wächst,
+  // bis der Verlauf 50 % der Kartenhöhe erreicht.
+  composerSize.value = clampComposerSize(
+    composerResize.startHeight - (event.clientY - composerResize.startY),
+    composerResize.min
+  )
+}
+
+function stopComposerResize() {
+  const didDrag = composerResize !== null && composerSize.value !== null
+
+  composerResize = null
+  resizing.value = false
+  document.body.style.userSelect = ''
+
+  window.removeEventListener('pointermove', onComposerResize)
+  window.removeEventListener('pointerup', stopComposerResize)
+  window.removeEventListener('pointercancel', stopComposerResize)
+
+  if (didDrag) {
+    commitComposerSize()
+  }
+}
+
+/**
+ * Speichert die gezogene Höhe in `hgc-config`. Der Config-Store ist bewusst
+ * nicht im Sync – der Wert gilt dadurch pro Gerät. Geschrieben wird nur beim
+ * Loslassen (wie der Musik-Trenner), nicht bei jedem Pointermove.
+ */
+function commitComposerSize() {
+  const value = composerSize.value ?? 0
+
+  if (storeConfig.settings.storylineComposerHeight !== value) {
+    storeConfig.settings.storylineComposerHeight = value
+    storeConfig.saveStore()
+  }
+}
+
+/** Doppelklick: natürliche Höhe wiederherstellen. */
+function resetComposerSize() {
+  composerSize.value = null
+  commitComposerSize()
+}
+
+/** Nach Fenster-/Rotationswechsel die gezogene Höhe neu begrenzen. */
+function handleResizeClamp() {
+  if (composerSize.value) {
+    composerSize.value = clampComposerSize(composerSize.value)
+  }
+}
+
+// Externe Änderungen (z. B. Reset über die Settings) live übernehmen.
+watch(
+  () => storeConfig.settings.storylineComposerHeight,
+  (next) => {
+    if (!composerRef.value) {
+      return
+    }
+
+    const value = Number(next)
+    const applied = value > 0 ? clampComposerSize(value) : null
+
+    if (applied !== composerSize.value) {
+      composerSize.value = applied
+    }
+  }
+)
 const messageInputRef = ref(null)
+const sendButtonRef = ref(null)
 const message = ref('')
 const suggestionsOpen = ref(false)
+// Löschen eines Chat-Eintrags mit Buchung (Drei-Wege-Dialog).
+const deleteEntryDialogOpen = ref(false)
+const entryToDelete = ref(null)
+// Breite des Vorschlagsmenüs = Breite des Eingabefelds (nie breiter).
+const suggestionsWidth = ref(0)
+
+/**
+ * Misst die aktuelle Breite des Chat-Eingabefelds für das Menü.
+ */
+function measureSuggestionsWidth() {
+  const rect = messageInputRef.value?.$el?.getBoundingClientRect?.()
+
+  if (rect?.width) {
+    suggestionsWidth.value = Math.round(rect.width)
+  }
+}
+
+watch(suggestionsOpen, open => {
+  if (open) {
+    measureSuggestionsWidth()
+  }
+})
 const inputError = ref(false)
 
 // Jede Öffnung der Storyline ist eine eigene Session. Ältere Einträge
@@ -1810,12 +2412,284 @@ const questlineOptions = computed(
   }))
 )
 
-const suggestions = computed(
-  () => filterStorylineIntents(message.value)
+/*
+ * Vorschläge fürs Eingabefeld = dieselbe Befehlsliste wie das Menü:
+ * Intents plus die Aktivitäts-Verben ohne eigenen Intent. Leeres Feld
+ * zeigt alles; Tippen filtert über Wert, Label und Synonyme.
+ */
+const ACTIVITY_SUGGESTION_INTENTS = [
+  {
+    value: 'cycle',
+    label: 'Rad',
+    icon: 'mdi-bike',
+    description: 'Rad tracken – z. B. „cycle 30 min“ oder „bike 10 km“.',
+    synonyms: ['rad', 'fahrrad', 'bike']
+  },
+  {
+    value: 'jog',
+    label: 'Jog',
+    icon: 'mdi-run-fast',
+    description: 'Joggen tracken – z. B. „jog 40 min“.',
+    synonyms: ['joggen', 'laufen', 'run']
+  },
+  {
+    value: 'sprint',
+    label: 'Sprint',
+    icon: 'mdi-flash',
+    description: 'Sprint tracken – z. B. „sprint 8 km“.',
+    synonyms: ['sprinte', 'spurt']
+  },
+  {
+    value: 'driving',
+    label: 'Autofahren',
+    icon: 'mdi-car',
+    description: 'Autofahren tracken – z. B. „driving 45 min“ (low impact).',
+    synonyms: ['auto', 'car', 'pkw', 'autofahrt']
+  },
+  {
+    value: 'train',
+    label: 'Zug',
+    icon: 'mdi-train',
+    description: 'Zugfahrt tracken – z. B. „train 90 min“ (low impact).',
+    synonyms: ['zug', 'bahn', 'ice']
+  }
+]
+
+const SUGGESTION_POOL = [...STORYLINE_INTENTS, ...ACTIVITY_SUGGESTION_INTENTS]
+
+const ACTIVITY_COMMAND_VALUES = new Set([
+  'walk', 'cycle', 'jog', 'sprint', 'driving', 'train'
+])
+
+// ---------------------------------------------------------------------------
+// Vorschlagsdaten (Subbefehle)
+// ---------------------------------------------------------------------------
+
+const skillTreeCatalog = computed(() => buildSkillTreeCatalog({
+  customSkillTrees: skillTreeSettings.customSkillTrees,
+  skillTreeTitles: skillTreeSettings.skillTreeTitles,
+  skillTreeOrder: skillTreeSettings.skillTreeOrder
+}))
+
+const skillTreeChoices = computed(() => Object.entries(skillTreeCatalog.value).map(
+  ([id, tree]) => ({id, label: String(tree?.title || id)})
+))
+
+/**
+ * Skill-Knoten eines Trees: gespeicherte Fassung, sonst der Seed.
+ *
+ * @param {string} treeId
+ * @returns {Array<Object>}
+ */
+function skillNodesForTree(treeId) {
+  const saved = skillTreeStore.getSkillTree(treeId)
+  const nodes = Array.isArray(saved?.nodes) && saved.nodes.length
+    ? saved.nodes
+    : (seedSkillTrees[treeId]?.skills ?? [])
+
+  return Array.isArray(nodes) ? nodes : []
+}
+
+const storylineSkillChoices = computed(() => {
+  const items = []
+
+  for (const [treeId, tree] of Object.entries(skillTreeCatalog.value)) {
+    for (const node of skillNodesForTree(treeId)) {
+      const label = String(node?.title || '').trim()
+
+      if (!label) {
+        continue
+      }
+
+      items.push({
+        id: node.id,
+        treeId,
+        label,
+        treeLabel: String(tree?.title || treeId)
+      })
+    }
+  }
+
+  return items
+})
+
+const storylineWorkoutChoices = computed(() => workoutStore.workouts
+  .map(workout => ({id: workout.id, label: String(workout.name || '').trim()}))
+  .filter(item => item.label))
+
+/** Subbefehl-Entwurf im Feld – auch bei noch leerem Argument. */
+const subcommandDraft = computed(
+  () => parseStorylineSubcommandDraft(message.value)
 )
 
+/** Tag-Entwurf im Feld (erster Wort = Tag-Filter). */
+const tagDraft = computed(() => parseStorylineTagPrefix(message.value))
+
+const SUBCOMMAND_SUGGESTION_META = {
+  skilltree: {icon: 'mdi-file-tree', description: 'Skilltree'},
+  skill: {icon: 'mdi-sitemap-outline', description: 'Skill'},
+  workout: {icon: 'mdi-dumbbell', description: 'Workout-Template'}
+}
+
+const INTENT_SUGGESTION_ROWS = SUGGESTION_POOL.map(intent => ({
+  key: `intent:${intent.value}`,
+  kind: 'intent',
+  intent,
+  icon: intent.icon,
+  label: intent.label,
+  description: intent.description,
+  searchTerms: storylineIntentTerms(intent),
+  // Exakte Befehle gewinnen Ties gegen Präfix-Zeilen (skill → skills, nicht
+  // „skill: ").
+  rankBoost: 1,
+  insert: ACTIVITY_COMMAND_VALUES.has(intent.value)
+    ? `${intent.value} `
+    : intent.value
+}))
+
+/*
+ * Subbefehle als eigene Befehle in der Eingabeliste. Auswahl setzt nur das
+ * Präfix (z. B. `skilltree: `) ins Feld; danach erscheinen die passenden
+ * Tree-/Skill-/Workout-Treffer als Vorschläge.
+ */
+const SUBCOMMAND_SUGGESTION_ROWS = [
+  {
+    key: 'prefix:skilltree',
+    kind: 'prefix',
+    icon: 'mdi-file-tree',
+    label: 'Skilltree: <Name>',
+    description: 'Tree direkt öffnen – z. B. „skilltree: strength" (auch skilltrees:).',
+    searchTerms: ['skilltree', 'skill tree', 'skillbaum', 'tree', 'skilltree:'],
+    insert: 'skilltree: '
+  },
+  {
+    key: 'prefix:skill',
+    kind: 'prefix',
+    icon: 'mdi-sitemap-outline',
+    label: 'Skill: <Name>',
+    description: 'Skill im Fokus öffnen – z. B. „skill: push-ups" (auch skills:).',
+    searchTerms: ['skill', 'skills', 'übung', 'uebung', 'skill:'],
+    insert: 'skill: '
+  }
+]
+
+// Tag-Filter: Befehlsschlüssel → vorhandene Vorschlagszeile.
+const TAG_SUGGESTION_ROWS = new Map(
+  [...INTENT_SUGGESTION_ROWS, ...SUBCOMMAND_SUGGESTION_ROWS]
+    .map(row => [String(row.insert).trim(), row])
+)
+
+/**
+ * Baut die Vorschlagszeilen eines Tags (inkl. fester Zusatzbefehle).
+ *
+ * @param {Object} tag Eintrag aus `STORYLINE_TAGS`
+ * @returns {Array<Object>}
+ */
+function tagSuggestionRows(tag) {
+  const rows = []
+
+  for (const key of tag.commands ?? []) {
+    const row = TAG_SUGGESTION_ROWS.get(key)
+
+    if (row) {
+      rows.push(row)
+    }
+  }
+
+  for (const extra of tag.extras ?? []) {
+    rows.push({
+      key: `tag-extra:${extra.insert}`,
+      kind: 'subcommand',
+      icon: extra.icon ?? 'mdi-console-line',
+      label: extra.label,
+      description: extra.description,
+      searchTerms: [extra.label, extra.insert, ...(extra.searchTerms ?? [])],
+      insert: extra.insert
+    })
+  }
+
+  return rows
+}
+
+function subcommandRowsFor(draft) {
+  const meta = SUBCOMMAND_SUGGESTION_META[draft.type]
+  const pool = draft.type === 'skilltree'
+    ? skillTreeChoices.value
+    : (draft.type === 'skill' ? storylineSkillChoices.value : storylineWorkoutChoices.value)
+
+  const ranked = draft.query
+    ? rankStorylineCandidates(
+      pool,
+      draft.query,
+      item => [item.label, item.id, item.treeLabel],
+      8
+    )
+    : pool.slice(0, 8)
+
+  return ranked.map(item => ({
+    key: `${draft.type}:${item.id ?? item.label}`,
+    kind: 'subcommand',
+    type: draft.type,
+    icon: meta.icon,
+    label: item.label,
+    description: item.treeLabel
+      ? `${meta.description} · ${item.treeLabel}`
+      : meta.description,
+    searchTerms: [item.label, item.id, item.treeLabel].filter(Boolean),
+    insert: item.label
+  }))
+}
+
+/*
+ * Vorschläge: bei aktivem Subbefehl aus Tree-/Skill-/Workout-Daten, sonst
+ * aus den Intents. Der erste Eintrag ist immer der beste Estimate und wird
+ * per Tab übernommen.
+ */
+const suggestions = computed(() => {
+  const tag = tagDraft.value
+
+  if (tag) {
+    // Subbefehl hinter dem Tag (`movement skilltree: str`) hat Vorrang.
+    const taggedSubcommand = parseStorylineSubcommandDraft(tag.rest)
+
+    if (taggedSubcommand) {
+      return subcommandRowsFor(taggedSubcommand)
+    }
+
+    const rows = tagSuggestionRows(tag.tag)
+
+    return tag.rest
+      ? rankStorylineCandidates(
+        rows,
+        tag.rest,
+        row => row.searchTerms,
+        12
+      )
+      : rows
+  }
+
+  const draft = subcommandDraft.value
+
+  if (draft) {
+    return subcommandRowsFor(draft)
+  }
+
+  const query = message.value.trim()
+
+  if (!query) {
+    return [...INTENT_SUGGESTION_ROWS, ...SUBCOMMAND_SUGGESTION_ROWS]
+  }
+
+  return rankStorylineCandidates(
+    [...SUBCOMMAND_SUGGESTION_ROWS, ...INTENT_SUGGESTION_ROWS],
+    query,
+    row => row.searchTerms,
+    12
+  )
+})
+
 const canSend = computed(
-  () => Boolean(resolveStorylineIntentExact(message.value))
+  () => resolveStorylineInput(message.value)?.sendable === true
 )
 
 function formatTime(timestamp) {
@@ -1829,12 +2703,15 @@ function formatTime(timestamp) {
  * Storyline füllt exakt den sichtbaren Bereich unter dem App-Header.
  * Kein Seiten-Scrollbalken; gescrollt wird nur im Verlauf.
  */
-function pageStyle(offset, height) {
-  const available = Math.max(0, height - offset)
-
+function pageStyle(offset) {
+  /*
+   * Mobile (Android/iOS): `innerHeight` enthält je nach Zustand die
+   * Browser-Leiste, dadurch wurde die Seite unten abgeschnitten. `dvh`
+   * folgt dem sichtbaren Viewport.
+   */
   return {
-    height: `${available}px`,
-    minHeight: `${available}px`
+    height: `calc(100dvh - ${offset}px)`,
+    minHeight: `calc(100dvh - ${offset}px)`
   }
 }
 
@@ -2156,6 +3033,10 @@ function openActionTarget(entry) {
   }
 
   if (target.route) {
+    if (router.currentRoute.value.path !== target.route) {
+      keeperStore.arm(target.route)
+    }
+
     router.push(target.route)
 
     return
@@ -2167,11 +3048,20 @@ function openActionTarget(entry) {
       moduleId: target.moduleId || ''
     })
 
+    // Modul-Dialog: Keeper erscheint nach 900 ms, solange er offen ist.
+    scheduleModuleKeeper()
+
     return
   }
 
   if (target.questlineId) {
     questlineRunner.openQuestlineNow(target.questlineId)
+
+    return
+  }
+
+  if (target.ui) {
+    liveActions.openUiTarget(target.ui)
   }
 }
 
@@ -2215,6 +3105,11 @@ watch(
       return
     }
 
+    // Ursprung des Laufs verbrauchen (Menü vs. Chat-Blase für Antworten).
+    liveOrigin.value = pendingLiveOrigin?.origin ?? 'auto'
+    liveOriginButtonId.value = pendingLiveOrigin?.buttonId ?? ''
+    pendingLiveOrigin = null
+
     // Neuer Lauf (auch beim direkten Wechsel über openQuestlineNow):
     // Block-Dedupe pro Lauf, nicht pro Seitensitzung.
     loggedQuestlineId = ''
@@ -2240,50 +3135,501 @@ watch(
 onBeforeUnmount(() => {
   unsubscribeStorylineEvents?.()
   unsubscribeStorylineEvents = null
+
+  if (moduleKeeperTimer) {
+    clearTimeout(moduleKeeperTimer)
+    moduleKeeperTimer = null
+  }
+
+  stopComposerResize()
+  stopScrollAnim()
+  window.removeEventListener('resize', handleResizeClamp)
+  window.removeEventListener('orientationchange', handleResizeClamp)
 })
 
-async function scrollToBottom() {
-  await nextTick()
+/*
+ * History-Scroll: neue Inhalte scrollen sofort mit – kurz animiert
+ * (600 ms, easeInOutCubic). Das Ziel wird pro Frame neu gemessen, damit
+ * staffeltes Einblenden (Reveal) während der Animation mitwächst.
+ */
+const SCROLL_ANIM_MS = 600
 
-  if (historyRef.value) {
-    historyRef.value.scrollTop = historyRef.value.scrollHeight
+let scrollAnim = null
+
+function stopScrollAnim() {
+  if (scrollAnim) {
+    cancelAnimationFrame(scrollAnim)
+    scrollAnim = null
   }
 }
 
+/**
+ * Scrollt den Verlauf an die „neueste“ Kante: Default ans Ende,
+ * bei Anzeigerichtung „Oben“ an den Anfang (scrollTop 0), damit die
+ * Historie sichtbar nach unten rutscht.
+ *
+ * @param {{instant?: boolean}} options instant = ohne Animation (Mount)
+ * @returns {Promise<void>}
+ */
+async function scrollToBottom({ instant = false } = {}) {
+  await nextTick()
+
+  const element = historyRef.value
+
+  if (!element) {
+    return
+  }
+
+  stopScrollAnim()
+
+  const target = () => (
+    historyOrder.value === 'top'
+      ? 0
+      : element.scrollHeight - element.clientHeight
+  )
+
+  if (instant) {
+    element.scrollTop = target()
+    return
+  }
+
+  const from = element.scrollTop
+
+  if (Math.abs(target() - from) < 1) {
+    return
+  }
+
+  const start = performance.now()
+
+  const step = (now) => {
+    const progress = Math.min(1, (now - start) / SCROLL_ANIM_MS)
+    const eased = progress < 0.5
+      ? 4 * progress * progress * progress
+      : 1 - Math.pow(-2 * progress + 2, 3) / 2
+
+    element.scrollTop = from + (target() - from) * eased
+
+    if (progress < 1) {
+      scrollAnim = requestAnimationFrame(step)
+    } else {
+      scrollAnim = null
+    }
+  }
+
+  scrollAnim = requestAnimationFrame(step)
+}
+
+/*
+ * Neue Nachricht oder neuer Inhalt (Eintrag, Options-Block, Session-Teiler):
+ * die letzte angezeigte ID ändert sich -> sofort animiert ans Ende scrollen.
+ * Beim Mount scrollt erst der initiale Aufruf (historyRevealReady-Fenster).
+ */
+watch(
+  () => displayedIds.value[displayedIds.value.length - 1],
+  (id, previousId) => {
+    if (!id || id === previousId || !historyRevealReady) {
+      return
+    }
+
+    scrollToBottom()
+  }
+)
+
+// Richtungswechsel: die neueste Nachricht sofort an die neue Kante holen.
+watch(historyOrder, () => {
+  if (!historyRevealReady) {
+    return
+  }
+
+  scrollToBottom()
+})
+
+/*
+ * Befehle in drei Tiers – nur für das Menü, die Autocomplete-Liste bleibt
+ * flach. Tier 1: Grundbefehle (Schlaf, Essen, Bewegung). Tier 2: Tools &
+ * Bibliotheken (Music/Video voran). Tier 3: abstrakte Ebene. Icons nur für
+ * die Aktivitäts-Verben nötig, die (noch) kein eigener Intent sind.
+ * Neue Befehls-Ideen (journal, stats, settings, questline …) stehen in
+ * `TODO.md` (Storyline, Chat-Intents).
+ */
+const ACTIVITY_MENU_ICONS = {
+  cycle: 'mdi-bike',
+  jog: 'mdi-run-fast',
+  sprint: 'mdi-flash',
+  driving: 'mdi-car',
+  train: 'mdi-train'
+}
+
+/*
+ * Subbefehle als eigene Einträge in der Befehlsliste. Ein Klick setzt nur
+ * das Präfix ins Eingabefeld; danach erscheinen die passenden Treffer.
+ */
+const SUBCOMMAND_COMMAND_ENTRIES = [
+  {
+    command: 'skilltree: ',
+    label: 'Skilltree: <Name>',
+    icon: 'mdi-file-tree',
+    description: 'Tree direkt öffnen – z. B. „skilltree: strength" (auch skilltrees:).',
+    tags: storylineTagsForCommand('skilltree')
+  },
+  {
+    command: 'skill: ',
+    label: 'Skill: <Name>',
+    icon: 'mdi-sitemap-outline',
+    description: 'Skill im Fokus öffnen – z. B. „skill: push-ups" (auch skills:).',
+    tags: storylineTagsForCommand('skill')
+  }
+]
+
+/**
+ * Ein Menü-Eintrag aus Intent- oder Aktivitäts-Quelle.
+ *
+ * @param {string} value Befehlswort
+ * @returns {{command: string, label: string, icon: string, description: string}|null}
+ */
+function buildCommandEntry(value) {
+  const intent = STORYLINE_INTENTS.find(entry => entry.value === value)
+
+  if (intent) {
+    return {
+      command: intent.value,
+      label: intent.label,
+      icon: intent.icon,
+      description: intent.description,
+      tags: storylineTagsForCommand(intent.value)
+    }
+  }
+
+  const model = ACTIVITY_MODELS[value]
+
+  if (!model) {
+    return null
+  }
+
+  return {
+    command: value,
+    label: model.label,
+    icon: ACTIVITY_MENU_ICONS[value] ?? 'mdi-run',
+    description: `${model.label} tracken – z. B. „${value} 30 min“ oder „${value} 10 km“.`,
+    tags: storylineTagsForCommand(value)
+  }
+}
+
+/*
+ * Reihenfolge je Tier. Neue Intents müssen NICHT hier eingetragen werden:
+ * Was in keiner `order` steht, landet automatisch im letzten Tier – die
+ * Befehlsliste bleibt so immer vollständig, ohne Pflege.
+ */
+const COMMAND_TIER_DEFS = [
+  {
+    label: 'Grundbefehle',
+    order: ['wake', 'sleep', 'food', 'walk', 'cycle', 'jog', 'sprint', 'driving', 'train']
+  },
+  {
+    label: 'Tools & Bibliotheken',
+    order: [
+      'music', 'video', 'journal',
+      'focus', 'release', 'awareness',
+      'workout', 'task', 'skills', 'skilltree',
+      'social', 'profile', 'friends',
+      'challenges', 'knowledge', 'shares', 'wpm', 'introduction', 'home'
+    ]
+  },
+  {
+    label: 'Abstrakt & Tipps',
+    order: ['stats', 'settings', 'questline', 'offline', 'help']
+  }
+]
+
+const COMMAND_TIERS = (() => {
+  const available = new Map(
+    STORYLINE_INTENTS.map(intent => [intent.value, buildCommandEntry(intent.value)])
+  )
+
+  // Aktivitäts-Verben ohne eigenen Intent (walk steckt schon in den Intents).
+  for (const kind of ['cycle', 'jog', 'sprint', 'driving', 'train']) {
+    if (!available.has(kind)) {
+      available.set(kind, buildCommandEntry(kind))
+    }
+  }
+
+  const tiers = COMMAND_TIER_DEFS.map(def => {
+    const entries = def.order
+      .map(value => available.get(value))
+      .filter(entry => Boolean(entry))
+
+    for (const entry of entries) {
+      available.delete(entry.command)
+    }
+
+    return {label: def.label, entries}
+  })
+
+  const leftovers = [...available.values()].filter(Boolean)
+
+  if (leftovers.length) {
+    tiers[tiers.length - 1].entries.push(...leftovers)
+  }
+
+  // Subbefehle direkt hinter „Skills"/„Skilltree" einsortieren.
+  const toolsTier = tiers.find(tier => tier.label === 'Tools & Bibliotheken')
+
+  if (toolsTier) {
+    const skillsIndex = toolsTier.entries.findIndex(
+      entry => entry.command === 'skills'
+    )
+    const treeIndex = toolsTier.entries.findIndex(
+      entry => entry.command === 'skilltree'
+    )
+    const anchorIndex = Math.max(skillsIndex, treeIndex)
+
+    toolsTier.entries.splice(
+      anchorIndex >= 0 ? anchorIndex + 1 : 0,
+      0,
+      ...SUBCOMMAND_COMMAND_ENTRIES
+    )
+  }
+
+  return tiers.filter(tier => tier.entries.length > 0)
+})()
+
+const commandsOpen = ref(false)
+
+/*
+ * Nach der Menü-Auswahl soll nur der Fokus das Feld öffnen, nicht das
+ * Autocomplete – der Fokus-Handler consume dieses eine Mal.
+ */
+let suppressNextFocus = false
+
+/**
+ * Setzt einen Befehl ins Eingabefeld, ohne zu senden. Der Nutzer
+ * ergänzt optional eine Menge und schickt mit Enter oder Send.
+ *
+ * @param {{command: string}} entry
+ */
+function applyCommand(entry) {
+  commandsOpen.value = false
+  suppressNextFocus = true
+  message.value = entry.command
+  messageInputRef.value?.focus?.()
+
+  // Subbefehl-Präfix (`skilltree: `): direkt die passenden Ziele zeigen.
+  if (String(entry.command).includes(':')) {
+    void nextTick(() => {
+      suggestionsOpen.value = true
+    })
+  }
+}
+
+/**
+ * Nach einer Tab-Vervollständigung soll das Menü nicht sofort wieder
+ * aufgehen (das model-value-Update würde die Vorschläge neu öffnen).
+ */
+let suppressSuggestionsOnce = false
+
 function handleInput(value) {
   const hasText = Boolean(String(value || '').trim())
+  const parsed = resolveStorylineInput(value)
 
-  suggestionsOpen.value = hasText && suggestions.value.length > 0
+  if (suppressSuggestionsOnce) {
+    suppressSuggestionsOnce = false
+    suggestionsOpen.value = false
+  } else {
+    // Subbefehle und Walk-Eingaben sind bewusst kein Intent-Vorschlag;
+    // das Menü zeigt bei Subbefehlen eigene Treffer, bei Aktivitäten nichts.
+    suggestionsOpen.value = hasText &&
+      parsed?.kind !== 'activity' &&
+      suggestions.value.length > 0
+  }
 
-  if (inputError.value && resolveStorylineIntentExact(value)) {
+  if (inputError.value && parsed) {
     inputError.value = false
   }
 }
 
 function handleBlur() {
-  // Freitext wird nicht übernommen: nur exakte Intents bleiben stehen.
-  if (
-    message.value.trim() &&
-    !resolveStorylineIntentExact(message.value)
-  ) {
-    message.value = ''
-    inputError.value = false
-    suggestionsOpen.value = false
-  }
+  // Freitext bleibt stehen und wird als normale Nachricht gesendet; beim
+  // Blur schließen wir nur das Vorschlagsmenü.
+  suggestionsOpen.value = false
+}
+
+/**
+ * Nach dem Ausführen eines Befehls: Feld leeren und Fokus abgeben. Sonst
+ * öffnet der Fokus-Handler direkt wieder das Vorschlagsmenü.
+ */
+function resetComposer() {
+  message.value = ''
+  suggestionsOpen.value = false
+  inputError.value = false
+  messageInputRef.value?.blur?.()
 }
 
 function openSuggestions() {
-  suggestionsOpen.value = suggestions.value.length > 0
+  // Frisch aus dem Befehls-Menü gesetzt: nur fokussieren, keine Liste.
+  if (suppressNextFocus) {
+    suppressNextFocus = false
+    return
+  }
+
+  suggestionsOpen.value =
+    resolveStorylineInput(message.value)?.kind !== 'activity' &&
+    suggestions.value.length > 0
 }
 
+/**
+ * Vorschlag anklicken: setzt das KOMMANDO ins Eingabefeld (nicht das
+ * Label) und sendet nichts. Aktivitäten bekommen ein Leerzeichen für die
+ * Menge, der Fokus bleibt im Feld – das Vorschlagsmenü bleibt geschlossen.
+ *
+ * @param {{value: string}} intent
+ */
 function pickIntent(intent) {
-  // Walk braucht eine Menge hinter dem Wort – Leerzeichen vorbereiten.
-  message.value = intent.value === 'walk'
-    ? `${intent.label} `
-    : intent.label
+  const command = String(intent?.value || '')
+
+  message.value = ACTIVITY_COMMAND_VALUES.has(command)
+    ? `${command} `
+    : command
   suggestionsOpen.value = false
   inputError.value = false
+  suppressNextFocus = true
   messageInputRef.value?.focus?.()
+}
+
+/**
+ * Natives Eingabefeld des QInput (für Cursor-Position/Selektion).
+ *
+ * @returns {HTMLInputElement|HTMLTextAreaElement|null}
+ */
+function composerNativeInput() {
+  const input = messageInputRef.value
+
+  return input?.nativeEl
+    ?? input?.$el?.querySelector?.('input, textarea')
+    ?? null
+}
+
+/**
+ * Bereich, den eine Vervollständigung ersetzt: bei `präfix: …` das
+ * Argument, sonst das Wort unter dem Cursor.
+ *
+ * @param {string} raw
+ * @param {number} caret
+ * @returns {{start: number, end: number}}
+ */
+function completionRange(raw, caret) {
+  const before = raw.slice(0, caret)
+  const draft = parseStorylineSubcommandDraft(before)
+
+  if (draft) {
+    const colon = before.indexOf(':')
+    const afterColon = before.slice(colon + 1)
+    const leading = afterColon.match(/^\s*/)?.[0].length ?? 0
+
+    return {start: colon + 1 + leading, end: caret}
+  }
+
+  const match = before.match(/\S*$/)
+
+  return {start: match?.index ?? caret, end: caret}
+}
+
+/**
+ * Schreibt eine Vervollständigung an die Stelle des halb getippten Wortes
+ * und setzt den Cursor hinter den Einsatz.
+ *
+ * @param {string} text
+ */
+function insertCompletion(text) {
+  const completion = String(text || '')
+  const raw = message.value
+
+  if (!completion) {
+    return
+  }
+
+  const element = composerNativeInput()
+  const caret = typeof element?.selectionStart === 'number'
+    ? element.selectionStart
+    : raw.length
+  const {start, end} = completionRange(raw, caret)
+
+  message.value = raw.slice(0, start) + completion + raw.slice(end)
+  suppressSuggestionsOnce = true
+
+  void nextTick(() => {
+    suppressSuggestionsOnce = false
+    suggestionsOpen.value = false
+
+    const position = start + completion.length
+    const target = composerNativeInput()
+
+    target?.setSelectionRange?.(position, position)
+    messageInputRef.value?.focus?.()
+  })
+}
+
+/**
+ * Übernimmt einen Vorschlag ins Feld. Präfixe (`skilltree: `) öffnen
+ * anschließend direkt die passende Ziel-Liste.
+ *
+ * @param {Object} row
+ */
+function acceptSuggestion(row) {
+  insertCompletion(row.insert)
+  suggestionsOpen.value = false
+
+  if (row.kind === 'prefix') {
+    void nextTick(() => {
+      suggestionsOpen.value = true
+    })
+  }
+}
+
+/**
+ * Tab im Eingabefeld:
+ * - Vorschläge vorhanden → besten Treffer ins Feld übernehmen.
+ * - Kein Funktionsvorschlag → Fokus auf den Senden-Button, damit
+ *   „Tab + Enter" direkt absendet.
+ *
+ * @param {KeyboardEvent} event
+ */
+function handleTabSuggestions(event) {
+  const raw = message.value.trim()
+  const parsed = resolveStorylineInput(raw)
+  const [top] = raw && parsed?.kind !== 'activity'
+    ? suggestions.value
+    : []
+
+  if (top) {
+    event.preventDefault()
+    acceptSuggestion(top)
+
+    return
+  }
+
+  if (!canSend.value) {
+    return
+  }
+
+  event.preventDefault()
+  sendButtonRef.value?.focus?.()
+}
+
+/**
+ * Klick auf einen Vorschlag: Intents setzen ihren Befehl, Subbefehle
+ * vervollständigen das Argument.
+ *
+ * @param {Object} row
+ */
+function applySuggestion(row) {
+  if (row?.kind === 'intent') {
+    pickIntent(row.intent)
+    return
+  }
+
+  if (row?.kind === 'subcommand' || row?.kind === 'prefix') {
+    acceptSuggestion(row)
+  }
 }
 
 function replyForIntent(intent) {
@@ -2367,7 +3713,7 @@ function onQuickButtonClick(button) {
     return
   }
 
-  sendIntent(button)
+  sendIntent(button, undefined, 'quick')
 }
 
 function closeQuickMenu() {
@@ -2426,12 +3772,69 @@ function directQuestlineAction(questline) {
   return action
 }
 
+/**
+ * Startet den Storyline Keeper direkt, ohne Seitenwechsel (z. B. wenn eine
+ * Aktion nur einen RLG-Modul-Dialog öffnet). Startmodus wie in `MainLayout`.
+ *
+ * @returns {Promise<void>}
+ */
+async function startModuleKeeper() {
+  if (questlineRunner.visible) {
+    return
+  }
+
+  questlineRunner.openQuestlineNow(STORYLINE_KEEPER_QUESTLINE_SEED_ID)
+  await nextTick()
+
+  // Keeper immer als Peek-Leiste (Default).
+  narratorUi.minimize()
+}
+
+/**
+ * Plant den Keeper für einen Modul-Dialog ein (900 ms wie nach Seitenwechsel)
+ * und startet ihn nur, wenn der Dialog dann noch offen ist.
+ */
+function scheduleModuleKeeper() {
+  if (moduleKeeperTimer) {
+    clearTimeout(moduleKeeperTimer)
+  }
+
+  moduleKeeperTimer = setTimeout(() => {
+    moduleKeeperTimer = null
+
+    if (!moduleDialog.open) {
+      return
+    }
+
+    void startModuleKeeper()
+  }, 900)
+}
+
 async function runDirectQuestlineAction(action, questline) {
   questlinesStore.markQuestlineRun(questline.id)
+
+  /*
+   * Direkte Aktionen starten keine Questline, sondern navigieren nur. Der
+   * Storyline Keeper muss deshalb hier auf das Ziel geschärft werden –
+   * sonst erscheint der Mini-Dialog auf der Zielseite nicht.
+   */
+  if (action?.trigger === 'open-route') {
+    const targetPath = String(action.target || '').split('?')[0].trim()
+
+    if (targetPath && router.currentRoute.value.path !== targetPath) {
+      keeperStore.arm(targetPath)
+    }
+  }
 
   const result = await liveActions.runResponse(action, {
     questlineTitle: questlineTitle(questline)
   })
+
+  // Modul-Dialog (Sleep/Aufwachen): Keeper erscheint direkt und bleibt nur,
+  // solange der Dialog offen ist.
+  if (action?.trigger === 'open-rlg-module' && moduleDialog.open) {
+    scheduleModuleKeeper()
+  }
 
   if (result.notice) {
     showNotification(
@@ -2442,7 +3845,11 @@ async function runDirectQuestlineAction(action, questline) {
   }
 }
 
-async function sendIntent(button, displayLabel = quickButtonLabel(button)) {
+async function sendIntent(
+  button,
+  displayLabel = quickButtonLabel(button),
+  origin = 'auto'
+) {
   const intent = intentForQuickButton(button)
 
   if (button.questlineId) {
@@ -2458,14 +3865,17 @@ async function sendIntent(button, displayLabel = quickButtonLabel(button)) {
       })
       await runDirectQuestlineAction(directAction, questline)
 
-      message.value = ''
-      suggestionsOpen.value = false
-      inputError.value = false
+      resetComposer()
 
       return
     }
 
     const wasCurrent = questlineRunner.currentId === button.questlineId
+    // Ursprung für die Antwort-Hosts vor dem Start vormerken.
+    pendingLiveOrigin = {
+      origin,
+      buttonId: origin === 'quick' ? button.id : ''
+    }
     // Ein anderer Schnellstart bricht die laufende Questline ab und startet
     // die neue sofort – auch wenn nur eine Warteschlange existiert.
     const started = wasCurrent
@@ -2506,9 +3916,7 @@ async function sendIntent(button, displayLabel = quickButtonLabel(button)) {
     appendIntentReply(intent)
   }
 
-  message.value = ''
-  suggestionsOpen.value = false
-  inputError.value = false
+  resetComposer()
 }
 
 async function sendMessage() {
@@ -2518,23 +3926,60 @@ async function sendMessage() {
     return
   }
 
-  // „walk 30 min" / „gelaufen 5km": Walking wird direkt als Aktivität
-  // gebucht, unabhängig vom Intent-Katalog.
-  const walk = parseWalkInput(raw)
+  /*
+   * Beim Absenden (Enter oder Send-Button) sofort den Fokus vom Eingabefeld
+   * nehmen und alle Eingabe-Menüs schließen: Sonst hält das Feld den Fokus,
+   * der Fokus-Handler öffnet die Autocomplete erneut und das q-menu klappt
+   * direkt nach dem Senden wieder auf.
+   */
+  suggestionsOpen.value = false
+  commandsOpen.value = false
 
-  if (walk) {
-    await handleWalkInput(raw, walk)
-
-    return
+  if (messageInputRef.value?.blur) {
+    messageInputRef.value.blur()
+  } else {
+    document.activeElement?.blur?.()
   }
 
-  const intent = resolveStorylineIntentExact(raw)
+  // „walk 30 min" / „gelaufen 5km": Walking wird direkt als Aktivität
+  // gebucht, unabhängig vom Intent-Katalog.
+  const input = resolveStorylineInput(raw)
 
-  if (!intent) {
+  if (!input) {
     inputError.value = true
 
     return
   }
+
+  if (input.kind === 'subcommand') {
+    await handleSubcommand(input.subcommand)
+
+    return
+  }
+
+  // Nur ein Tag (Filter) – nicht absendbar.
+  if (input.kind === 'tag') {
+    return
+  }
+
+  if (input.kind === 'activity') {
+    await handleActivityInput(
+      parseStorylineTagPrefix(raw)?.rest || raw,
+      input.activity
+    )
+
+    return
+  }
+
+  // Freitext: einfach als User-Nachricht in den Verlauf.
+  if (input.kind === 'text') {
+    appendEntry('user', input.text)
+    resetComposer()
+
+    return
+  }
+
+  const intent = input.intent
 
   if (intent.value === 'music') {
     openMusicFromChat(intent)
@@ -2548,6 +3993,26 @@ async function sendMessage() {
     return
   }
 
+  if (intent.value === 'settings') {
+    openSettingsFromChat(intent)
+
+    return
+  }
+
+  if (intent.value === 'offline') {
+    openOfflineFromChat(intent)
+
+    return
+  }
+
+  const instantTarget = INSTANT_INTENT_TARGETS[intent.value]
+
+  if (instantTarget) {
+    openPageFromChat(intent, instantTarget)
+
+    return
+  }
+
   const button = quickButtonForIntent(intent) ?? {
     id: `intent-${intent.value}`,
     label: intent.label,
@@ -2555,7 +4020,7 @@ async function sendMessage() {
     questlineId: ''
   }
 
-  sendIntent(button, intent.label)
+  sendIntent(button, intent.label, 'input')
 }
 
 /**
@@ -2578,9 +4043,319 @@ function openMusicFromChat(intent) {
     {kind: 'action', side: 'user', target: {route: '/music-library'}}
   )
 
-  message.value = ''
-  suggestionsOpen.value = false
-  inputError.value = false
+  resetComposer()
+}
+
+/**
+ * Toolbar-Mitte: Audio-Player öffnen (ohne Chat-Eintrag).
+ */
+function openAudioPlayerFromToolbar() {
+  useMusicPlayer().openPlayer()
+}
+
+/**
+ * Toolbar: Journal öffnen (mit Keeper-Armung).
+ */
+function openJournalFromToolbar() {
+  navigateFromStoryline('/journal')
+}
+
+/**
+ * Toolbar: Aktivitäten-Statistik (5. Tab) öffnen (mit Keeper-Armung).
+ */
+function openActivityStatsFromToolbar() {
+  navigateFromStoryline('/statistics?tab=activities')
+}
+
+/**
+ * Toolbar-Mitte: Video Library öffnen.
+ */
+function openVideoLibraryFromToolbar() {
+  navigateFromStoryline('/video-library')
+}
+
+/**
+ * „Einstellungen" aus dem Chat: Einstellungen sind keine eigene Route,
+ * sondern das Header-Menü. Header ggf. einblenden, Menü öffnen und die
+ * Aktion als klickbare Zeile (target `ui`) in den Verlauf legen.
+ *
+ * @param {Object} intent Eintrag aus `STORYLINE_INTENTS`
+ */
+function openSettingsFromChat(intent) {
+  appendEntry('user', intent.label, intent.value, '', {visibility: 'dev'})
+  appendEntry('narrator', 'Einstellungen geöffnet.', '', '', {
+    kind: 'action',
+    side: 'user',
+    target: {ui: 'settings'}
+  })
+
+  resetComposer()
+  liveActions.openUiTarget('settings')
+}
+
+/**
+ * „Offline-Dateien" aus dem Chat: eigener Dialog (keine Route), Header
+ * wird bei Bedarf eingeblendet. Kein Keeper – es erfolgt kein Seitenwechsel.
+ *
+ * @param {Object} intent Eintrag aus `STORYLINE_INTENTS`
+ */
+function openOfflineFromChat(intent) {
+  appendEntry('user', intent.label, intent.value, '', {visibility: 'dev'})
+  appendEntry('narrator', 'Offline-Dateien geöffnet.', '', '', {
+    kind: 'action',
+    side: 'user',
+    target: {ui: 'offline'}
+  })
+
+  resetComposer()
+  liveActions.openUiTarget('offline')
+}
+
+/**
+ * Getippter Intent, der direkt eine Seite öffnet (z. B. „todo" → RLG,
+ * „workout" → Builder, „food" → Ernährung). Die Schnellstart-Buttons
+ * bleiben bei ihrer Questline mit Antworten.
+ *
+ * @param {Object} intent Eintrag aus `STORYLINE_INTENTS`
+ * @param {{route: string, label: string}} target
+ */
+function openPageFromChat(intent, target) {
+  appendEntry('user', intent.label, intent.value, '', {visibility: 'dev'})
+  appendEntry('narrator', `${target.label} geöffnet.`, '', '', {
+    kind: 'action',
+    side: 'user',
+    target: {route: target.route}
+  })
+
+  resetComposer()
+  navigateFromStoryline(target.route)
+}
+
+/**
+ * Öffnet eine Seite aus der Storyline und schärft den Keeper auf genau
+ * diesen Pfad (Fallback „Storyline Keeper" in `MainLayout`).
+ *
+ * @param {string} route
+ */
+function navigateFromStoryline(route) {
+  const targetPath = String(route).split('?')[0]
+
+  if (router.currentRoute.value.path !== targetPath) {
+    keeperStore.arm(targetPath)
+  }
+
+  router.push(route)
+}
+
+// ---------------------------------------------------------------------------
+// Subbefehle (`skilltree: strength`, `skill: push-ups`, `workout: push day`)
+// ---------------------------------------------------------------------------
+
+/**
+ * Sucht den besten Treffer: exakt → Präfix → Teilstring → Gegenrichtung.
+ * Groß-/Kleinschreibung und Umlaute sind egal.
+ *
+ * @param {Array<{label: string}>} items
+ * @param {string} query
+ * @returns {Object|null}
+ */
+function bestStorylineMatch(items, query) {
+  const needle = normalizeStorylineText(query)
+
+  if (!needle) {
+    return null
+  }
+
+  const scored = items
+    .map(item => ({item, term: normalizeStorylineText(item.label)}))
+    .filter(entry => entry.term)
+
+  const match = scored.find(entry => entry.term === needle)
+    ?? scored.find(entry => entry.term.startsWith(needle))
+    ?? scored.find(entry => entry.term.includes(needle))
+    ?? scored.find(entry => needle.includes(entry.term))
+
+  return match?.item ?? null
+}
+
+/**
+ * Kurze Namensliste für Fehlermeldungen.
+ *
+ * @param {Array<{label: string}>} items
+ * @returns {string}
+ */
+function storylineChoiceList(items) {
+  const names = items.map(item => item.label).filter(Boolean)
+
+  return names.length > 6
+    ? `${names.slice(0, 6).join(', ')} …`
+    : names.join(', ')
+}
+
+/**
+ * Führt `skilltree: …`, `skill: …` und `workout: …` aus. Alle drei öffnen
+ * eine Seite und setzen dort das Ziel (aktiver Tree, Skill-Fokus, Template).
+ *
+ * @param {{type: 'skilltree'|'skill'|'workout', query: string}} subcommand
+ * @returns {Promise<void>}
+ */
+async function handleSubcommand(subcommand) {
+  appendEntry(
+    'user',
+    `${subcommand.type}: ${subcommand.query}`,
+    '',
+    '',
+    {visibility: 'dev'}
+  )
+
+  if (subcommand.type === 'skilltree' || subcommand.type === 'skill') {
+    // Katalog/Skill-Knoten brauchen die geladenen Stores (auch eigene Trees).
+    await skillTreeSettings.loadStore?.()
+    await skillTreeStore.loadStore?.()
+  }
+
+  if (subcommand.type === 'skilltree') {
+    const normalized = normalizeStorylineText(subcommand.query)
+    const threeTabAliases = [
+      '3 tab view', '3 tab', '3 tabs', 'drei tab', 'drittes tab'
+    ]
+
+    if (threeTabAliases.includes(normalized)) {
+      appendEntry('narrator', '3-Tab-Ansicht geöffnet.', '', '', {
+        kind: 'action',
+        side: 'user',
+        target: {route: '/skill-tree/focus'}
+      })
+
+      resetComposer()
+      navigateFromStoryline('/skill-tree/focus')
+      return
+    }
+
+    const tree = bestStorylineMatch(skillTreeChoices.value, subcommand.query)
+
+    if (!tree) {
+      appendEntry(
+        'narrator',
+        `Kein Skilltree „${subcommand.query}" gefunden. ` +
+          `Verfügbar: ${storylineChoiceList(skillTreeChoices.value)}.`
+      )
+
+      resetComposer()
+      return
+    }
+
+    skillTreeSettings.activeSkillTreeId = tree.id
+    appendEntry('narrator', `Skilltree „${tree.label}" geöffnet.`, '', '', {
+      kind: 'action',
+      side: 'user',
+      target: {route: '/skill-tree'}
+    })
+
+    resetComposer()
+    navigateFromStoryline('/skill-tree')
+    return
+  }
+
+  if (subcommand.type === 'skill') {
+    const skills = []
+
+    for (const [treeId, tree] of Object.entries(skillTreeCatalog.value)) {
+      for (const node of skillNodesForTree(treeId)) {
+        const label = String(node?.title || '').trim()
+
+        if (!label) {
+          continue
+        }
+
+        skills.push({
+          id: node.id,
+          treeId,
+          label,
+          treeLabel: String(tree?.title || treeId)
+        })
+      }
+    }
+
+    const skill = bestStorylineMatch(skills, subcommand.query)
+
+    if (!skill?.id) {
+      appendEntry(
+        'narrator',
+        `Kein Skill „${subcommand.query}" gefunden. ` +
+          'Schreibweise prüfen oder „skills" für die Skill-Liste öffnen.'
+      )
+
+      resetComposer()
+      return
+    }
+
+    const route = `/skills?tree=${encodeURIComponent(skill.treeId)}` +
+      `&skill=${encodeURIComponent(skill.id)}`
+
+    appendEntry(
+      'narrator',
+      `Skill „${skill.label}" (${skill.treeLabel}) geöffnet.`,
+      '',
+      '',
+      {kind: 'action', side: 'user', target: {route}}
+    )
+
+    resetComposer()
+    navigateFromStoryline(route)
+    return
+  }
+
+  await workoutStore.initializeSeedWorkouts()
+
+  const templates = workoutStore.workouts.map(workout => ({
+    id: workout.id,
+    label: String(workout.name || '')
+  }))
+
+  const template = bestStorylineMatch(templates, subcommand.query)
+
+  if (!template) {
+    appendEntry(
+      'narrator',
+      `Kein Workout-Template „${subcommand.query}" gefunden. ` +
+        `Verfügbar: ${storylineChoiceList(templates)}.`
+    )
+
+    resetComposer()
+    return
+  }
+
+  workoutBuilder.requestTemplate(template.id)
+  appendEntry(
+    'narrator',
+    `Workout „${template.label}" im Builder geöffnet.`,
+    '',
+    '',
+    {kind: 'action', side: 'user', target: {route: '/builder'}}
+  )
+
+  resetComposer()
+  navigateFromStoryline('/builder')
+}
+
+/**
+ * Startpunkt für Belohnungen aus dem Chat: unten links, knapp über dem
+ * Eingabefeld. Fallback ist der Standardpunkt unten mittig.
+ *
+ * @returns {{x: number, y: number}}
+ */
+function getComposerRewardOrigin() {
+  const rect = messageInputRef.value?.$el?.getBoundingClientRect?.()
+
+  if (!rect) {
+    return getRewardOrigin()
+  }
+
+  return {
+    x: Math.round(rect.left + 28),
+    y: Math.round(rect.top - 10)
+  }
 }
 
 /**
@@ -2599,9 +4374,11 @@ function openVideoFromChat(intent) {
     {kind: 'action', side: 'user', target: {route: '/video-library'}}
   )
 
-  message.value = ''
-  suggestionsOpen.value = false
-  inputError.value = false
+  resetComposer()
+
+  if (router.currentRoute.value.path !== '/video-library') {
+    keeperStore.arm('/video-library')
+  }
 
   router.push('/video-library')
 }
@@ -2613,25 +4390,25 @@ function openVideoFromChat(intent) {
  * @param {string} raw Roheingabe (für den Dev-Verlauf)
  * @param {{durationSeconds: number, distanceKm: number}} walk
  */
-async function handleWalkInput(raw, walk) {
-  if (!walk.durationSeconds && !walk.distanceKm) {
+async function handleActivityInput(raw, activity) {
+  if (!activity.durationSeconds && !activity.distanceKm) {
     inputError.value = true
     showNotification(
       'warning',
-      'Bitte Dauer oder Distanz angeben – z. B. „walk 30 min“ oder „gelaufen 5 km“.',
+      'Bitte Dauer oder Distanz angeben – z. B. „walk 30 min“, „bike 20 km“ oder „jog 40 min“.',
       3200
     )
 
     return
   }
 
-  const result = await trackWalkActivity(walk)
+  const result = await trackActivity(activity)
 
   if (!result) {
     inputError.value = true
     showNotification(
       'negative',
-      'Walk konnte nicht gespeichert werden. Bitte Eingabe prüfen (z. B. „walk 30 min“ oder „walk 5 km“).',
+      'Aktivität konnte nicht gespeichert werden. Bitte Eingabe prüfen (z. B. „walk 30 min“ oder „bike 20 km“).',
       3400
     )
 
@@ -2641,47 +4418,129 @@ async function handleWalkInput(raw, walk) {
   appendEntry('user', raw, '', '', {visibility: 'dev'})
 
   if (result.xp > 0) {
-    const {x, y} = getRewardOrigin()
+    const {x, y} = getComposerRewardOrigin()
+    const minutes = Math.round(result.entry.durationSeconds / 60)
+    const durationPrefix = result.entry.durationSource === 'estimated'
+      ? '≈ '
+      : ''
 
-    spawnReward({type: 'xp', amount: result.xp, x, y})
+    spawnReward({
+      type: 'xp',
+      amount: result.xp,
+      x,
+      y,
+      subtitle: `${durationPrefix}${minutes} min`
+    })
   }
 
-  appendEntry('narrator', formatWalkResult(result), '', '', {
-    kind: 'action',
-    side: 'user'
+  appendEntry('user', '', '', '', {
+    kind: 'reward',
+    xp: result.xp,
+    details: formatActivityDetails(result.entry),
+    refId: result.entry.id
   })
 
-  message.value = ''
-  suggestionsOpen.value = false
-  inputError.value = false
+  resetComposer()
 }
 
 /**
- * Bestätigungszeile im Verlauf (sichtbar, nicht dev-only).
+ * Erkannte Aktivitäts-Daten als kleine Detailzeile (Art, Dauer, Distanz,
+ * Schätzhinweis mit dem Tempo der jeweiligen Aktivität).
  *
- * @param {{entry: Object, xp: number}} result
+ * @param {Object} entry Aktivitäts-Eintrag
  * @returns {string}
  */
-function formatWalkResult({entry, xp}) {
+function formatActivityDetails(entry) {
+  const model = ACTIVITY_MODELS[entry.kind] ?? ACTIVITY_MODELS.walk
+  const pace = activityPaceMinPerKm(model)
+  const paceLabel = Number(pace.toFixed(1)).toLocaleString('de-DE')
+  const paceHint = model.speedKmh
+    ? `${model.speedKmh} km/h`
+    : `${paceLabel} min/km`
   const minutes = Math.round(entry.durationSeconds / 60)
-  const durationLabel = entry.durationSource === 'estimated'
-    ? `≈ ${minutes} min`
-    : `${minutes} min`
-  const parts = [`Walk · ${durationLabel}`]
+  const durationPrefix = entry.durationSource === 'estimated' ? '≈ ' : ''
+  const parts = [`${model.label} · ${durationPrefix}${minutes} min`]
 
   if (entry.distanceKm > 0) {
     parts.push(`${entry.distanceKm.toLocaleString('de-DE')} km`)
   }
 
   if (entry.durationSource === 'estimated') {
-    parts.push('Dauer geschätzt (12 min/km)')
+    parts.push(`Dauer geschätzt (${paceHint})`)
   } else if (entry.distanceSource === 'estimated') {
-    parts.push('Distanz geschätzt (12 min/km)')
+    parts.push(`Distanz geschätzt (${paceHint})`)
   }
 
-  parts.push(`+${xp} XP`)
-
   return parts.join(' · ')
+}
+
+/**
+ * Chat-Einträge, die der Nutzer löschen darf: eigene Text-/Antwort-Bubbles
+ * und Belohnungs-Bubbles (mit Buchungs-Verweis `refId`).
+ *
+ * @param {Object} entry
+ * @returns {boolean}
+ */
+function canDeleteEntry(entry) {
+  return entry?.role === 'user' &&
+    (entry.kind === 'message' || entry.kind === 'reward')
+}
+
+/**
+ * Klick auf das X: Text ohne Funktion wird sofort entfernt, Einträge mit
+ * Buchung öffnen den Drei-Wege-Dialog.
+ *
+ * @param {Object} entry
+ */
+function requestDeleteEntry(entry) {
+  if (!canDeleteEntry(entry)) {
+    return
+  }
+
+  if (!entry.refId) {
+    store.removeEntry(entry.id)
+
+    return
+  }
+
+  entryToDelete.value = entry
+  deleteEntryDialogOpen.value = true
+}
+
+function closeDeleteDialog() {
+  deleteEntryDialogOpen.value = false
+  entryToDelete.value = null
+}
+
+/** Nur den Chat-Eintrag entfernen – Statistik/XP bleiben. */
+function deleteEntryChatOnly() {
+  const entry = entryToDelete.value
+
+  closeDeleteDialog()
+
+  if (entry) {
+    store.removeEntry(entry.id)
+  }
+}
+
+/**
+ * Chat-Eintrag **und** die zugehörige Buchung entfernen (bei Aktivitäten
+ * verschwindet damit auch das XP, weil es aus der Statistik abgeleitet ist).
+ */
+function deleteEntryWithData() {
+  const entry = entryToDelete.value
+
+  closeDeleteDialog()
+
+  if (!entry) {
+    return
+  }
+
+  if (entry.refId) {
+    activitiesStore.removeEntry(entry.refId)
+  }
+
+  store.removeEntry(entry.id)
 }
 
 function openQuickSettings() {
@@ -2743,11 +4602,17 @@ onMounted(async () => {
   await skillTreeSettings.loadStore()
   await iconLibrary.ready
 
-  // 'session' leert bei jedem Öffnen; 'persist' behält den Verlauf.
-  // Die Begrüßung ist reine UI und landet in keinem Modus im Store.
-  if (store.historyMode === 'session') {
-    await store.replaceHistory([])
-  }
+  // Subbefehl-Vorschläge (`skill:`, `workout:`) brauchen die Daten; das
+  // Laden läuft im Hintergrund, die Seeds decken die erste Eingabe ab.
+  void skillTreeStore.loadStore?.()
+  void workoutStore.initializeSeedWorkouts?.()
+
+  // 'session' zeigt nur die aktuelle Sitzung, 'persist' blendet den
+  // Gesamtverlauf sofort ein. Der Store bleibt in beiden Modi gefüllt:
+  // Mit Sync würde ein Mount-Löschen über Delete-wins die Cloud-Historie
+  // der anderen Geräte mit killen. Die Begrüßung ist reine UI und landet
+  // in keinem Modus im Store.
+  showOlder.value = store.historyMode === 'persist'
 
   loggedQuestlineId = ''
   loggedBlockKeys.clear()
@@ -2783,7 +4648,22 @@ onMounted(async () => {
   maybeAppendQuestlineSummary()
 
   await scheduleLiveOptionsReveal()
-  await scrollToBottom()
+  await scrollToBottom({ instant: true })
+
+  /*
+   * Default = Toolbar-Größe (klein, unten). Sobald der Nutzer einmal zieht,
+   * gilt die pro Gerät gespeicherte Höhe (`hgc-config`, nicht sync) auch
+   * beim nächsten Öffnen. Doppelklick setzt auf Default zurück.
+   */
+  await storeConfig.ready
+  const storedHeight = Number(storeConfig.settings.storylineComposerHeight)
+
+  if (storedHeight > 0) {
+    composerSize.value = clampComposerSize(storedHeight)
+  }
+
+  window.addEventListener('resize', handleResizeClamp)
+  window.addEventListener('orientationchange', handleResizeClamp)
 })
 </script>
 
@@ -2801,6 +4681,54 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   height: 100%;
+
+  /* Chat hinter dem Header endet an der Card-Innenkante – nichts läuft
+   * über die Außenkante/Border der Karte hinaus. */
+  overflow: hidden;
+}
+
+/*
+ * Header als Frostebene: Die Section ragt unter ihn; sein Hintergrund
+ * filtert den durchlaufenden Chat: 50 % abdunkeln + 10 px Blur (kein
+ * deckender Schwarz-Layer, der Filter wirkt auf den Backdrop).
+ */
+.storyline-page__wrapper :deep(.wrapper-header) {
+  position: relative;
+  z-index: 6;
+
+  background: transparent;
+
+  backdrop-filter: brightness(50%) blur(10px);
+  -webkit-backdrop-filter: brightness(50%) blur(10px);
+}
+
+.storyline-page__wrapper :deep(.hgc-fade-separator) {
+  z-index: 5;
+}
+
+/*
+ * Reflektierte Einstellung: Die Schattenbox am oberen Rand der Chat-Section
+ * spiegelt den 32-px-Auslauf der History (unten) – gleiche Tiefe, nur von
+ * oben. Das Fenster (Separator) bleibt frei, die Box startet an seiner
+ * Unterkante.
+ */
+.storyline-page__wrapper :deep(.hgc-fade-separator)::after {
+  height: 32px;
+
+  /* Verdoppelt: zwei identische Rampen übereinander – die obere
+   * Schattenkante der Chat-Section wird dadurch knapp doppelt so dunkel
+   * (Start ~0,7 statt 0,45), gleiche Tiefe und Laufrichtung. */
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.45),
+      rgba(0, 0, 0, 0)
+    ),
+    linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.45),
+      rgba(0, 0, 0, 0)
+    );
 }
 
 .storyline {
@@ -2811,8 +4739,13 @@ onMounted(async () => {
   flex-direction: column;
   gap: 0;
 
+  /*
+   * Chat hinter dem Header: Die Section reicht 66 px (Header 64 + Separator
+   * 2) nach oben unter den Header; Inhalte starten dank padding darunter.
+   */
+  margin-top: calc(-1 * var(--storyline-under-header, 66px));
+  padding: var(--storyline-under-header, 66px) 0 0;
   min-height: 0;
-  padding: 0;
   overflow: hidden;
 }
 
@@ -2821,7 +4754,9 @@ onMounted(async () => {
    Unterkante der Section. */
 .storyline__archive {
   position: absolute;
-  top: 0;
+
+  /* Section startet unter dem gezoomten Header – Knopf darunter halten. */
+  top: var(--storyline-under-header, 66px);
   right: 0;
   left: 0;
   z-index: 5;
@@ -2854,6 +4789,68 @@ onMounted(async () => {
 
 .storyline__archive-btn:hover {
   opacity: 0.7;
+}
+
+/* Zieh-Griff zwischen Verlauf und Eingabe: volle Breite, kein Inset. */
+.storyline__resize {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+
+  width: 100%;
+  height: 24px;
+
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.storyline__resize-line {
+  flex: 1 1 auto;
+
+  border-top: 1px solid color-mix(
+    in srgb,
+    currentColor 22%,
+    transparent
+  );
+}
+
+/* Griff-Knopf: bei allen Größen sichtbar, dezent (20 % Deckkraft). */
+.storyline__resize-btn {
+  display: inline-flex;
+
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+
+  border: 1px solid color-mix(
+    in srgb,
+    currentColor 70%,
+    transparent
+  );
+  border-radius: 50%;
+
+  background: transparent;
+
+  /* Deckkraft gilt für Rand UND Icon (vorher nur fürs Icon). */
+  opacity: 0.2;
+
+  transition:
+    border-color 0.3s ease,
+    opacity 0.3s ease;
+}
+
+.storyline__resize-btn :deep(.q-icon) {
+  color: var(--q-primary);
+  font-size: 16px;
+}
+
+.storyline__resize-btn:hover,
+.storyline__resize--dragging .storyline__resize-btn {
+  border-color: var(--q-primary);
+  opacity: 1;
 }
 
 .storyline__session-divider {
@@ -2960,20 +4957,51 @@ onMounted(async () => {
   scrollbar-width: thin;
   scrollbar-color: rgba(128, 128, 128, 0.22) transparent;
 
+  /*
+   * Kein Top-Fade: Der Chat läuft unter dem Header (10 px Blur) durch
+   * und wird erst an der Karten-Oberkante beschnitten. Nur zur
+   * Eingabe-Seite hin faded der Verlauf über 32 px aus.
+   */
   -webkit-mask-image: linear-gradient(
     to bottom,
-    transparent 0,
-    #000 var(--storyline-history-fade),
+    #000 0,
     #000 calc(100% - var(--storyline-history-fade)),
     transparent 100%
   );
   mask-image: linear-gradient(
     to bottom,
-    transparent 0,
-    #000 var(--storyline-history-fade),
+    #000 0,
     #000 calc(100% - var(--storyline-history-fade)),
     transparent 100%
   );
+}
+
+/*
+ * Ohne Hinweis-Box: Die History reicht bis an die Karten-Oberkante unter
+ * den Header; der Puffer hält die erste Nachricht darunter. Mit Hinweis
+ * bleibt sie in normaler Flow-Position (überdeckt die Box nicht).
+ */
+/*
+ * Neueste oben: etwas Luft zum Separator, kein Scroll-Anchoring (sonst
+ * springt der Verlauf beim Einfügen oben, statt sichtbar nach unten zu
+ * rutschen).
+ */
+.storyline__history--top {
+  overflow-anchor: none;
+
+  padding-top: 8px;
+}
+
+.storyline:not(:has(.storyline__intro)) .storyline__history {
+  position: relative;
+  z-index: 1;
+
+  margin-top: calc(-1 * var(--storyline-under-header, 66px));
+  padding-top: calc(var(--storyline-under-header, 66px) + 10px);
+}
+
+.storyline:not(:has(.storyline__intro)) .storyline__history.storyline__history--top {
+  padding-top: calc(var(--storyline-under-header, 66px) + 16px);
 }
 
 /*
@@ -3388,6 +5416,49 @@ onMounted(async () => {
   );
 }
 
+/*
+ * Aktivitäts-Belohnung als zentrierte Karte: XP groß in der Reward-Farbe,
+ * darunter klein und grau die erkannten Daten, rechts oben Zeit + Löschen.
+ */
+.storyline__reward-card--activity {
+  position: relative;
+
+  max-width: min(60%, 320px);
+  padding: 8px 12px;
+
+  border-color: color-mix(in srgb, #c9a0ff 35%, transparent);
+  background: color-mix(in srgb, #c9a0ff 10%, transparent);
+}
+
+.storyline__reward-time {
+  margin-left: auto;
+
+  font-size: 10px;
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.storyline__reward-xp {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+
+  color: #7c3aed;
+}
+
+.body--dark .storyline__reward-xp {
+  color: #c9a0ff;
+}
+
+.storyline__reward-details {
+  margin-top: 2px;
+
+  font-size: 11px;
+  line-height: 1.35;
+
+  color: color-mix(in srgb, currentColor 60%, transparent);
+}
+
 .storyline__meta {
   display: flex;
   align-items: center;
@@ -3401,6 +5472,117 @@ onMounted(async () => {
 
 .storyline__time {
   margin-left: auto;
+
+  font-size: 10px;
+  opacity: 0.6;
+}
+
+/*
+ * Kleine runde X-Buttons in der History (native <button>: Quasars runde
+ * Buttons bringen min-width/Innenabstände mit, die das Icon verschieben).
+ * Größe exakt 18 px (Touch 26 px), keine Border (überschreibt auch den
+ * globalen Dark-Mode-Button-Rahmen), Icon per inset + auto-Margin mittig.
+ */
+.storyline__entry-delete,
+.storyline__welcome-close {
+  position: relative;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  max-width: 18px;
+  max-height: 18px;
+
+  margin: 0;
+  padding: 0;
+
+  border: 0 !important;
+  border-radius: 50%;
+
+  background: transparent;
+
+  line-height: 1;
+  vertical-align: middle;
+
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  transition: opacity 0.15s ease;
+}
+
+.storyline__entry-delete {
+  color: var(--q-negative);
+  opacity: 0;
+
+  /* Kein Rahmen, keine Kapsel: nur das nackte X. */
+  border: 0 !important;
+  background: transparent;
+  box-shadow: none;
+}
+
+.storyline__welcome-close {
+  color: var(--q-primary);
+  opacity: 0.6;
+}
+
+/* Icon exakt mittig: feste Kanten + automatische Ränder zentrieren exakt. */
+.storyline__entry-delete :deep(.q-icon),
+.storyline__welcome-close :deep(.q-icon) {
+  position: absolute;
+  inset: 0;
+
+  margin: auto;
+}
+
+.storyline__entry:hover .storyline__entry-delete,
+.storyline__entry-delete:focus-visible,
+.storyline__welcome-close:hover,
+.storyline__welcome-close:focus-visible {
+  opacity: 1;
+
+  /* Ganz leichter Primary-Schein, nur bei Hover/Fokus. */
+  box-shadow: 0 0 4px color-mix(
+    in srgb,
+    var(--q-primary) 30%,
+    transparent
+  );
+}
+
+/*
+ * Touch-Geräte haben keinen Hover – der X-Button wäre unsichtbar und
+ * zu klein. Dort dauerhaft sichtbar (leicht gedämpft) und antipp-freundlich.
+ */
+@media (hover: none) {
+  .storyline__entry-delete {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    min-height: 26px;
+    max-width: 26px;
+    max-height: 26px;
+
+    opacity: 0.65;
+  }
+
+  .storyline__entry-delete:active {
+    opacity: 1;
+  }
+}
+
+.storyline-delete-dialog {
+  width: 440px;
+  max-width: 92vw;
+}
+
+.storyline-delete-dialog__actions {
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .storyline__questline-title {
@@ -3568,6 +5750,18 @@ onMounted(async () => {
   padding: 4px 16px 14px;
 }
 
+/* Zurückgeholte Begrüßung: unaufdringlicher Text-Button im Design-Menü. */
+.storyline-view-menu__restore-greeting {
+  justify-content: flex-start;
+
+  margin-top: 2px;
+  padding-right: 0;
+  padding-left: 0;
+
+  font-size: 12px;
+  color: var(--q-primary);
+}
+
 .storyline-narrator-settings {
   display: flex;
   align-items: stretch;
@@ -3606,16 +5800,23 @@ onMounted(async () => {
 
 .storyline__composer {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
+
+  /*
+   * Oben ausgerichtet: Die Toolzeile hängt direkt unter dem Zieh-Griff und
+   * wandert mit ihm – nach unten bis der Inhalt den Kartenrand berührt,
+   * nach oben bis der Verlauf 50 % der Höhe erreicht.
+   */
+  justify-content: flex-start;
   gap: 8px;
 
-  padding: 10px 16px 16px;
-
-  border-top: 1px solid color-mix(
-    in srgb,
-    currentColor 16%,
-    transparent
-  );
+  /*
+   * Kein Extra-Padding oben: Die Toolbar-Section startet exakt in der Höhe,
+   * die die Toolbar braucht, und sitzt unten. Nur die Android-Gestenleiste
+   * bekommt ihren Mindestabstand.
+   */
+  padding: 0 16px max(16px, env(safe-area-inset-bottom));
 }
 
 .storyline__quick {
@@ -3625,19 +5826,68 @@ onMounted(async () => {
 }
 
 .storyline__quick-head {
+  position: relative;
+
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-/* Kleiner runder Journal-Zugang links vom „Schnellstart“-Label. */
-.storyline__journal-btn {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  min-height: 24px;
+/*
+ * Mitte der ersten Toolbar-Zeile: zwei Icon-Buttons, um die 50-%-Linie
+ * zentriert (Musik links, Videos rechts).
+ */
+.storyline__quick-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
 
+  z-index: 1;
+
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  transform: translate(-50%, -50%);
+}
+
+/*
+ * Design D (aus der Design-Test-Seite, Kopie D): breiter, heller Glow nur
+ * im Hover – Musik, Videos, Aktivitäten und der Befehls-Button im Input.
+ * Der Journal-Button bleibt bei Design J (GlowIconButton).
+ */
+.storyline__glow-d {
   padding: 0;
+
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.3s ease,
+    filter 0.3s ease;
+}
+
+.storyline__glow-d:hover {
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--q-primary) 50%, white),
+    0 0 26px color-mix(in srgb, var(--q-primary) 70%, transparent),
+    0 0 52px color-mix(in srgb, var(--q-primary) 45%, transparent) !important;
+  transform: scale(1.15);
+  filter: brightness(1.15) saturate(1.1);
+}
+
+/*
+ * „Schnellstart"-Label vertikal mittig auf der Kopfleiste – gleiche
+ * Zeilenhöhe wie die Buttons, ohne Text-Caption-Versatz.
+ */
+.storyline__quick-label {
+  display: inline-flex;
+  align-items: center;
+
+  font-size: 12px;
+  line-height: 1;
+
+  color: rgba(128, 128, 128, 0.9);
 }
 
 .storyline__quick-settings {
@@ -3660,6 +5910,14 @@ onMounted(async () => {
 .storyline__quick-menu {
   min-width: 240px;
   max-width: 320px;
+}
+
+/* Antwort-Fläche innerhalb eines q-menus (Menü-Optik, kein Bubble-Rand). */
+.storyline__live-menu {
+  min-width: 240px;
+  max-width: min(340px, 88vw);
+
+  padding: 10px 12px;
 }
 
 /* Inhalt linksbündig: Icon immer links, Titel direkt daneben. */
@@ -3721,18 +5979,132 @@ onMounted(async () => {
   min-width: 0;
 }
 
+/*
+ * Befehls-Menü: dichte flache Liste, etwas Abstand zum Bildschirmrand
+ * (offset am Anker + max-width).
+ */
+.storyline__commands {
+  max-width: calc(100vw - 32px);
+  border-radius: 14px;
+}
+
+.storyline__commands-list {
+  max-height: 58vh;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.storyline__command {
+  padding: 5px 8px;
+  border-radius: 10px;
+}
+
+/* Tier-Überschriften im Befehls-Menü (nur dort, nicht in der Autocomplete). */
+.storyline__commands-tier {
+  padding: 8px 12px 2px;
+
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+
+  color: color-mix(in srgb, var(--q-primary) 70%, currentColor);
+}
+
+.storyline__commands-sep {
+  margin: 4px 10px;
+  opacity: 0.5;
+}
+
+.storyline__command-icon {
+  color: var(--q-primary);
+}
+
+.storyline__command-cmd {
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--q-primary) 12%, transparent);
+  color: var(--q-primary);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+
+/* Tag-Badges in der Befehlsliste. */
+.storyline__command-tag {
+  margin-left: 4px;
+  padding: 1px 5px;
+
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+
+  vertical-align: middle;
+  opacity: 0.85;
+}
+
 .storyline__send {
   flex: 0 0 auto;
 }
 
 .storyline__suggestions {
-  min-width: 300px;
-  max-width: min(420px, 90vw);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .storyline__synonyms {
   font-size: 10px;
   opacity: 0.65;
+}
+
+/* Bester Estimate: leicht hervorgehoben, mit TAB-Hinweis. */
+.storyline__suggestion--main {
+  background: color-mix(
+    in srgb,
+    var(--q-primary) 10%,
+    transparent
+  );
+
+  box-shadow: inset 2px 0 0 var(--q-primary);
+}
+
+.storyline__suggestion-tab {
+  display: inline-block;
+
+  margin-left: 6px;
+  padding: 0 4px;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--q-primary) 55%,
+    transparent
+  );
+  border-radius: 3px;
+
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+
+  color: var(--q-primary);
+  vertical-align: middle;
+}
+
+/* Aktiver Tag-Filter über der Vorschlagsliste. */
+.storyline__suggestions-tag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 6px 12px;
+
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+
+  color: var(--q-primary);
+  opacity: 0.85;
 }
 
 .storyline-quick-dialog {
@@ -3789,7 +6161,7 @@ onMounted(async () => {
   }
 
   .storyline__suggestions {
-    min-width: min(300px, 88vw);
+    min-width: 0;
   }
 
   /* Mobil: 2×4 ohne Untertitel; Icon bleibt links vom Titel. */

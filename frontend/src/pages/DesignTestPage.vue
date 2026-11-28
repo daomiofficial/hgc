@@ -348,6 +348,318 @@
           </div>
         </div>
       </div>
+
+      <!-- SYMBOL-BUTTON: A = echte Komponente, B = freie Kopie (umdesignbar) -->
+      <wrapper-inline-header label="Icon-Button"/>
+
+      <wrapper-text-block class="text-body2">
+        A ist die echte Komponente (`GlowIconButton.vue`, in der Storyline
+        im Einsatz). B ist eine eigenständige Kopie ohne Referenz – hier
+        können Effekte (Zoom, Glow, Blur, Zeiten) frei weiterentwickelt
+        werden, ohne die Storyline zu verändern.
+      </wrapper-text-block>
+
+      <div class="design-test__actions">
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            A · Original (aktuell)
+          </span>
+          <glow-icon-button
+            icon="mdi-notebook-outline"
+            label="Journal öffnen"
+            to="/journal"
+          >
+            <q-tooltip>Journal</q-tooltip>
+          </glow-icon-button>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            B · Kopie (frei umdesignbar)
+          </span>
+          <q-btn
+            class="toolbar-btn design-test__journal-copy"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie)"
+            to="/journal"
+          >
+            <q-tooltip>Journal (Design-Kopie)</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            C · Kopie (frei umdesignbar)
+          </span>
+          <q-btn
+            class="toolbar-btn design-test__journal-copy-c"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie C)"
+            to="/journal"
+          >
+            <q-tooltip>Journal (Design-Kopie C)</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            D · Kopie (breiter, heller Glow)
+          </span>
+          <q-btn
+            class="toolbar-btn design-test__journal-copy-d"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie D)"
+            to="/journal"
+          >
+            <q-tooltip>Journal (Design-Kopie D)</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            E · Kopie (Inset-Glow innen)
+          </span>
+          <q-btn
+            class="toolbar-btn design-test__journal-copy-e"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie E)"
+            to="/journal"
+          >
+            <q-tooltip>Journal (Design-Kopie E)</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            F · Kopie (Glow innen + außen)
+          </span>
+          <q-btn
+            class="toolbar-btn design-test__journal-copy-f"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie F)"
+            to="/journal"
+          >
+            <q-tooltip>Journal (Design-Kopie F)</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            G · Kopie (Glow-Loop 2 s + 2 s)
+          </span>
+          <q-btn
+            class="design-test__journal-copy-g"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie G)"
+            to="/journal"
+          >
+            <q-tooltip>Journal (Design-Kopie G)</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            H · Kopie (Glow innen + außen im Loop)
+          </span>
+          <q-btn
+            class="design-test__journal-copy-h"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie H)"
+            to="/journal"
+          >
+            <q-tooltip>Journal (Design-Kopie H)</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            I · Kopie (atmender Button 1,15 ⇄ 2,3)
+          </span>
+          <q-btn
+            class="design-test__journal-copy-i"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie I)"
+            to="/journal"
+          >
+            <q-tooltip>Journal (Design-Kopie I)</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            J · Kopie (atmender Button 1,15 ⇄ 1,65)
+          </span>
+          <q-btn
+            class="design-test__journal-copy-j"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie J)"
+            to="/journal"
+          >
+            <span
+              class="design-test__journal-star"
+              aria-hidden="true"
+            >✦</span>
+            <q-tooltip>Journal (Design-Kopie J)</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            K · Kopie (Inset-Glow kreist auf 10-px-Kreis, 7 s)
+          </span>
+          <q-btn
+            class="design-test__journal-copy-k"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie K)"
+            to="/journal"
+          >
+            <q-tooltip>Journal (Design-Kopie K)</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            L · Kopie (Kreis 5 px, 7 s)
+          </span>
+          <q-btn
+            class="design-test__journal-copy-l"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie L)"
+            to="/journal"
+          >
+            <q-tooltip>Journal (Design-Kopie L)</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            M · Kopie (Radius 3 px, 7 s)
+          </span>
+          <q-btn
+            class="design-test__journal-copy-m"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie M)"
+            to="/journal"
+          >
+            <q-tooltip>Journal (Design-Kopie M)</q-tooltip>
+          </q-btn>
+        </div>
+
+        <div class="design-test__button-sample">
+          <span class="design-test__button-sample-label">
+            N · Kopie (innen + außen drehen, 7 s)
+          </span>
+          <q-btn
+            class="design-test__journal-copy-n"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-notebook-outline"
+            aria-label="Journal öffnen (Design-Kopie N)"
+            to="/journal"
+          >
+            <q-tooltip>Journal (Design-Kopie N)</q-tooltip>
+          </q-btn>
+        </div>
+      </div>
+
+      <!-- BELOHNUNGEN (zentrale Layer, deklarativ über RewardAnimation) -->
+      <wrapper-inline-header label="Belohnungen"/>
+
+      <wrapper-text-block class="text-body2">
+        XP-, Mastery- und Level-Animation aus derselben Layer wie überall im
+        Code – hier über die Komponente mit Default-Position Bildschirmmitte.
+      </wrapper-text-block>
+
+      <div class="design-test__actions">
+        <q-btn
+          class="toolbar-btn"
+          flat
+          no-caps
+          color="primary"
+          icon="mdi-star-four-points"
+          label="+25 XP"
+          @click="playRewardDemo('xp')"
+        />
+
+        <q-btn
+          class="toolbar-btn"
+          flat
+          no-caps
+          color="primary"
+          icon="mdi-dumbbell"
+          label="+8 Mastery"
+          @click="playRewardDemo('mastery')"
+        />
+
+        <q-btn
+          class="toolbar-btn"
+          flat
+          no-caps
+          color="primary"
+          icon="mdi-arrow-up-bold-circle-outline"
+          label="Level 4 → 6"
+          @click="playRewardDemo('level')"
+        />
+      </div>
+
+      <reward-animation
+        v-if="rewardKey"
+        :key="rewardKey"
+        :type="rewardType"
+        :amount="rewardAmount"
+        :level-from="rewardLevelFrom"
+        :level-to="rewardLevelTo"
+      />
     </wrapper-card>
 
     <confirm-dialog
@@ -390,11 +702,40 @@ import WrapperInlineHeader from '@/components/wrapper/WrapperInlineHeader.vue'
 import SortableList from '@/components/general/SortableList.vue'
 import DateNavigation from '@/components/general/DateNavigation.vue'
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
+import GlowIconButton from '@/components/general/GlowIconButton.vue'
 import ConfirmDeleteDialog from '@/components/general/ConfirmDeleteDialog.vue'
+import RewardAnimation from '@/components/rewards/RewardAnimation.vue'
 
 // region VARIABLES
 
 const isGerman = computed(() => getGlobalLanguage() === 'de')
+
+// Belohnungs-Demo: dieselbe Layer wie überall, hier deklarativ über die
+// `RewardAnimation`-Komponente (Standard-Position = Bildschirmmitte).
+const rewardKey = ref(0)
+const rewardType = ref('xp')
+const rewardAmount = ref(1)
+const rewardLevelFrom = ref(null)
+const rewardLevelTo = ref(null)
+
+function playRewardDemo(kind) {
+  rewardLevelFrom.value = null
+  rewardLevelTo.value = null
+
+  if (kind === 'xp') {
+    rewardType.value = 'xp'
+    rewardAmount.value = 25
+  } else if (kind === 'mastery') {
+    rewardType.value = 'mastery'
+    rewardAmount.value = 8
+  } else {
+    rewardType.value = 'profile-level'
+    rewardLevelFrom.value = 4
+    rewardLevelTo.value = 6
+  }
+
+  rewardKey.value += 1
+}
 
 const storeConfig = useStoreConfig()
 
@@ -1243,6 +1584,779 @@ function handleDelete(dontAsk = false) {
 
 .design-test__icon-group {
   padding: 0 16px 16px;
+}
+
+/* Design-Test: A = echte Komponente, B = freie Kopie des Journal-Buttons. */
+.design-test__button-sample {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.design-test__button-sample-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+/*
+ * Kopie ohne Referenz auf `GlowIconButton` – bewusst eigenständig, damit
+ * Zoom/Glow/Blur/Zeiten hier frei weiterentwickelt werden können.
+ */
+.design-test__journal-copy {
+  padding: 0;
+
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.3s ease;
+}
+
+.design-test__journal-copy:hover {
+  background: color-mix(in srgb, var(--q-primary) 16%, transparent);
+  box-shadow: 0 0 10px color-mix(
+    in srgb,
+    var(--q-primary) 45%,
+    transparent
+  ) !important;
+  transform: scale(1.08);
+}
+
+/* Dritte Kopie: gleiches Design ohne Glow (kein box-shadow), eigener
+ * Klassenname für freies Umdesign. */
+.design-test__journal-copy-c {
+  padding: 0;
+
+  transition:
+    background-color 0.3s ease,
+    transform 0.3s ease;
+}
+
+.design-test__journal-copy-c:hover {
+  background: color-mix(in srgb, var(--q-primary) 16%, transparent);
+  transform: scale(1.08);
+}
+
+/*
+ * Vierte Kopie: B als Basis, aber der Glow ist bewusst „glowy" – ein enger,
+ * mit Weiß aufgehellter Kern plus zwei breite Halos in Primary.
+ */
+.design-test__journal-copy-d {
+  padding: 0;
+
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.3s ease,
+    filter 0.3s ease;
+}
+
+.design-test__journal-copy-d:hover {
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--q-primary) 50%, white),
+    0 0 26px color-mix(in srgb, var(--q-primary) 70%, transparent),
+    0 0 52px color-mix(in srgb, var(--q-primary) 45%, transparent) !important;
+  /* Bewusst stärker als A–C (1,08) – D wächst sichtbarer. */
+  transform: scale(1.15);
+  filter: brightness(1.15) saturate(1.1);
+}
+
+/*
+ * Fünfte Kopie: D als Basis, aber der Glow liegt INNEN (inset) – die Fläche
+ * des Buttons leuchtet von den Rändern nach innen, ohne äußeren Halo.
+ */
+.design-test__journal-copy-e {
+  padding: 0;
+
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.3s ease,
+    filter 0.3s ease;
+}
+
+.design-test__journal-copy-e:hover {
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  box-shadow:
+    inset 0 0 8px color-mix(in srgb, var(--q-primary) 50%, white),
+    inset 0 0 18px color-mix(in srgb, var(--q-primary) 40%, transparent),
+    inset 0 0 30px color-mix(in srgb, var(--q-primary) 25%, transparent) !important;
+  transform: scale(1.15);
+  filter: brightness(1.15) saturate(1.1);
+}
+
+/*
+ * Sechste Kopie: verbindet D (Außen-Glow) und E (Inset-Glow) – der Button
+ * leuchtet von innen UND wirft einen breiten hellen Halo nach außen.
+ */
+.design-test__journal-copy-f {
+  padding: 0;
+
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.3s ease,
+    filter 0.3s ease;
+}
+
+.design-test__journal-copy-f:hover {
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  box-shadow:
+    inset 0 0 8px color-mix(in srgb, var(--q-primary) 50%, white),
+    inset 0 0 18px color-mix(in srgb, var(--q-primary) 40%, transparent),
+    inset 0 0 30px color-mix(in srgb, var(--q-primary) 25%, transparent),
+    0 0 10px color-mix(in srgb, var(--q-primary) 50%, white),
+    0 0 26px color-mix(in srgb, var(--q-primary) 70%, transparent),
+    0 0 52px color-mix(in srgb, var(--q-primary) 45%, transparent) !important;
+  transform: scale(1.15);
+  filter: brightness(1.15) saturate(1.1);
+}
+
+/*
+ * Siebte Kopie: F als Basis, aber der Außen-Glow pulsiert als Endlos-Loop
+ * (2 s ausdehnen, 2 s zurückziehen) – nur solange der Mauszeiger hoovert.
+ * Bewusst OHNE `toolbar-btn`: dessen `box-shadow: none !important` würde
+ * jede Shadow-Animation schlucken; das Rand-Verbot kommt hier direkt.
+ */
+.design-test__journal-copy-g {
+  padding: 0;
+  border: 0 !important;
+
+  transition:
+    background-color 0.3s ease,
+    transform 0.3s ease;
+}
+
+.design-test__journal-copy-g:hover {
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  transform: scale(1.15);
+  animation: design-test-journal-glow-loop 4s ease-in-out infinite;
+}
+
+@keyframes design-test-journal-glow-loop {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 8px color-mix(in srgb, var(--q-primary) 50%, white),
+      inset 0 0 18px color-mix(in srgb, var(--q-primary) 40%, transparent),
+      inset 0 0 30px color-mix(in srgb, var(--q-primary) 25%, transparent),
+      0 0 4px color-mix(in srgb, var(--q-primary) 40%, white),
+      0 0 10px color-mix(in srgb, var(--q-primary) 35%, transparent),
+      0 0 16px color-mix(in srgb, var(--q-primary) 20%, transparent);
+    filter: brightness(1.15) saturate(1.1);
+  }
+
+  50% {
+    box-shadow:
+      inset 0 0 8px color-mix(in srgb, var(--q-primary) 50%, white),
+      inset 0 0 18px color-mix(in srgb, var(--q-primary) 40%, transparent),
+      inset 0 0 30px color-mix(in srgb, var(--q-primary) 25%, transparent),
+      0 0 12px color-mix(in srgb, var(--q-primary) 65%, white),
+      0 0 34px color-mix(in srgb, var(--q-primary) 75%, transparent),
+      0 0 64px color-mix(in srgb, var(--q-primary) 45%, transparent);
+    filter: brightness(1.2) saturate(1.1);
+  }
+}
+
+/*
+ * Achte Kopie: wie G, aber der INNERE Glow (inset) pulsiert synchron mit
+ * dem äußeren – beide starten klein, wachsen 2 s, ziehen sich 2 s zurück.
+ */
+.design-test__journal-copy-h {
+  padding: 0;
+  border: 0 !important;
+
+  transition:
+    background-color 0.3s ease,
+    transform 0.3s ease;
+}
+
+.design-test__journal-copy-h:hover {
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  transform: scale(1.15);
+  animation: design-test-journal-glow-loop-both 4s ease-in-out infinite;
+}
+
+@keyframes design-test-journal-glow-loop-both {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 3px color-mix(in srgb, var(--q-primary) 40%, white),
+      inset 0 0 6px color-mix(in srgb, var(--q-primary) 30%, transparent),
+      inset 0 0 10px color-mix(in srgb, var(--q-primary) 18%, transparent),
+      0 0 4px color-mix(in srgb, var(--q-primary) 40%, white),
+      0 0 10px color-mix(in srgb, var(--q-primary) 35%, transparent),
+      0 0 16px color-mix(in srgb, var(--q-primary) 20%, transparent);
+    filter: brightness(1.15) saturate(1.1);
+  }
+
+  50% {
+    box-shadow:
+      inset 0 0 8px color-mix(in srgb, var(--q-primary) 55%, white),
+      inset 0 0 18px color-mix(in srgb, var(--q-primary) 45%, transparent),
+      inset 0 0 30px color-mix(in srgb, var(--q-primary) 30%, transparent),
+      0 0 12px color-mix(in srgb, var(--q-primary) 65%, white),
+      0 0 34px color-mix(in srgb, var(--q-primary) 75%, transparent),
+      0 0 64px color-mix(in srgb, var(--q-primary) 45%, transparent);
+    filter: brightness(1.2) saturate(1.1);
+  }
+}
+
+/*
+ * Neunte Kopie: wie H, zusätzlich atmet der Button selbst – Start bei der
+ * aktuellen Hover-Größe (1,15), Expansion auf das Doppelte (2,30) in 2 s,
+ * Rückweg in 2 s, Endlos-Loop nur bei Hover.
+ */
+.design-test__journal-copy-i {
+  padding: 0;
+  border: 0 !important;
+
+  transition: background-color 0.3s ease;
+}
+
+.design-test__journal-copy-i:hover {
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  animation: design-test-journal-breath 4s ease-in-out infinite;
+}
+
+@keyframes design-test-journal-breath {
+  0%,
+  100% {
+    transform: scale(1.15);
+    box-shadow:
+      inset 0 0 3px color-mix(in srgb, var(--q-primary) 40%, white),
+      inset 0 0 6px color-mix(in srgb, var(--q-primary) 30%, transparent),
+      inset 0 0 10px color-mix(in srgb, var(--q-primary) 18%, transparent),
+      0 0 4px color-mix(in srgb, var(--q-primary) 40%, white),
+      0 0 10px color-mix(in srgb, var(--q-primary) 35%, transparent),
+      0 0 16px color-mix(in srgb, var(--q-primary) 20%, transparent);
+    filter: brightness(1.15) saturate(1.1);
+  }
+
+  50% {
+    transform: scale(2.3);
+    box-shadow:
+      inset 0 0 8px color-mix(in srgb, var(--q-primary) 55%, white),
+      inset 0 0 18px color-mix(in srgb, var(--q-primary) 45%, transparent),
+      inset 0 0 30px color-mix(in srgb, var(--q-primary) 30%, transparent),
+      0 0 12px color-mix(in srgb, var(--q-primary) 65%, white),
+      0 0 34px color-mix(in srgb, var(--q-primary) 75%, transparent),
+      0 0 64px color-mix(in srgb, var(--q-primary) 45%, transparent);
+    filter: brightness(1.2) saturate(1.1);
+  }
+}
+
+/*
+ * Zehnte Kopie: wie I, aber der Atem ist moderat – Start 1,15, Max 1,65
+ * (nur +0,5 statt Dopplung), gleicher 4-s-Loop, nur bei Hover.
+ */
+.design-test__journal-copy-j {
+  padding: 0;
+  border: 0 !important;
+
+  transition: background-color 0.3s ease;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.design-test__journal-copy-j:hover {
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  /* Startgröße sofort – auch falls die Animation (noch) nicht greift. */
+  transform: scale(1.15);
+  animation: design-test-journal-breath-j 4s ease-in-out infinite;
+}
+
+@keyframes design-test-journal-breath-j {
+  0%,
+  100% {
+    transform: scale(1.15);
+    box-shadow:
+      inset 0 0 3px color-mix(in srgb, var(--q-primary) 40%, white),
+      inset 0 0 6px color-mix(in srgb, var(--q-primary) 30%, transparent),
+      inset 0 0 10px color-mix(in srgb, var(--q-primary) 18%, transparent),
+      0 0 4px color-mix(in srgb, var(--q-primary) 40%, white),
+      0 0 10px color-mix(in srgb, var(--q-primary) 35%, transparent),
+      0 0 16px color-mix(in srgb, var(--q-primary) 20%, transparent);
+    filter: brightness(1.15) saturate(1.1);
+  }
+
+  50% {
+    transform: scale(1.65);
+    box-shadow:
+      inset 0 0 8px color-mix(in srgb, var(--q-primary) 55%, white),
+      inset 0 0 18px color-mix(in srgb, var(--q-primary) 45%, transparent),
+      inset 0 0 30px color-mix(in srgb, var(--q-primary) 30%, transparent),
+      0 0 12px color-mix(in srgb, var(--q-primary) 65%, white),
+      0 0 34px color-mix(in srgb, var(--q-primary) 75%, transparent),
+      0 0 64px color-mix(in srgb, var(--q-primary) 45%, transparent);
+    filter: brightness(1.2) saturate(1.1);
+  }
+}
+
+/* Kleines Sternchen im J-Button (skaliert beim Atmen mit). */
+.design-test__journal-star {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+
+  font-size: 9px;
+  line-height: 1;
+
+  color: var(--q-primary);
+
+  pointer-events: none;
+}
+
+/*
+ * Elfte Kopie: H als Basis, aber der INNERE Glow kreist auf einem echten
+ * 10-px-Kreis (Radius 5 px) um die Button-Mitte – Draufsicht: der
+ * Shadow-Punkt dreht um die Mittelpunktachse, eine Umdrehung pro 7 s.
+ * 12 Stützpunkte halten die Bahn rund; bewusst borderless (kein Rand,
+ * kein 1-px-Ring), nur enge Blur-Radien und der atmende Außen-Glow.
+ */
+.design-test__journal-copy-k {
+  padding: 0;
+  border: 0 !important;
+
+  transition: background-color 0.3s ease;
+}
+
+.design-test__journal-copy-k:hover {
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  animation: design-test-journal-orbit 7s linear infinite;
+}
+
+@keyframes design-test-journal-orbit {
+  0% {
+    box-shadow:
+      inset 5px 0 2px color-mix(in srgb, var(--q-primary) 60%, white),
+      0 0 4px color-mix(in srgb, var(--q-primary) 55%, white),
+      0 0 8px color-mix(in srgb, var(--q-primary) 32%, transparent);
+  }
+
+  8.333% {
+    box-shadow:
+      inset 4.33px 2.5px 2.3px color-mix(in srgb, var(--q-primary) 61%, white),
+      0 0 5px color-mix(in srgb, var(--q-primary) 57%, white),
+      0 0 9px color-mix(in srgb, var(--q-primary) 34%, transparent);
+  }
+
+  16.667% {
+    box-shadow:
+      inset 2.5px 4.33px 2.6px color-mix(in srgb, var(--q-primary) 62%, white),
+      0 0 6px color-mix(in srgb, var(--q-primary) 59%, white),
+      0 0 11px color-mix(in srgb, var(--q-primary) 36%, transparent);
+  }
+
+  25% {
+    box-shadow:
+      inset 0 5px 3px color-mix(in srgb, var(--q-primary) 64%, white),
+      0 0 7px color-mix(in srgb, var(--q-primary) 62%, white),
+      0 0 13px color-mix(in srgb, var(--q-primary) 39%, transparent);
+  }
+
+  33.333% {
+    box-shadow:
+      inset -2.5px 4.33px 3.4px color-mix(in srgb, var(--q-primary) 66%, white),
+      0 0 8px color-mix(in srgb, var(--q-primary) 65%, white),
+      0 0 15px color-mix(in srgb, var(--q-primary) 42%, transparent);
+  }
+
+  41.667% {
+    box-shadow:
+      inset -4.33px 2.5px 3.7px color-mix(in srgb, var(--q-primary) 68%, white),
+      0 0 9px color-mix(in srgb, var(--q-primary) 67%, white),
+      0 0 17px color-mix(in srgb, var(--q-primary) 45%, transparent);
+  }
+
+  50% {
+    box-shadow:
+      inset -5px 0 4px color-mix(in srgb, var(--q-primary) 70%, white),
+      0 0 10px color-mix(in srgb, var(--q-primary) 70%, white),
+      0 0 20px color-mix(in srgb, var(--q-primary) 48%, transparent);
+  }
+
+  58.333% {
+    box-shadow:
+      inset -4.33px -2.5px 3.7px color-mix(in srgb, var(--q-primary) 68%, white),
+      0 0 9px color-mix(in srgb, var(--q-primary) 67%, white),
+      0 0 17px color-mix(in srgb, var(--q-primary) 45%, transparent);
+  }
+
+  66.667% {
+    box-shadow:
+      inset -2.5px -4.33px 3.4px color-mix(in srgb, var(--q-primary) 66%, white),
+      0 0 8px color-mix(in srgb, var(--q-primary) 65%, white),
+      0 0 15px color-mix(in srgb, var(--q-primary) 42%, transparent);
+  }
+
+  75% {
+    box-shadow:
+      inset 0 -5px 3px color-mix(in srgb, var(--q-primary) 64%, white),
+      0 0 7px color-mix(in srgb, var(--q-primary) 62%, white),
+      0 0 13px color-mix(in srgb, var(--q-primary) 39%, transparent);
+  }
+
+  83.333% {
+    box-shadow:
+      inset 2.5px -4.33px 2.6px color-mix(in srgb, var(--q-primary) 62%, white),
+      0 0 6px color-mix(in srgb, var(--q-primary) 59%, white),
+      0 0 11px color-mix(in srgb, var(--q-primary) 36%, transparent);
+  }
+
+  91.667% {
+    box-shadow:
+      inset 4.33px -2.5px 2.3px color-mix(in srgb, var(--q-primary) 61%, white),
+      0 0 5px color-mix(in srgb, var(--q-primary) 57%, white),
+      0 0 9px color-mix(in srgb, var(--q-primary) 34%, transparent);
+  }
+
+  100% {
+    box-shadow:
+      inset 5px 0 2px color-mix(in srgb, var(--q-primary) 60%, white),
+      0 0 4px color-mix(in srgb, var(--q-primary) 55%, white),
+      0 0 8px color-mix(in srgb, var(--q-primary) 32%, transparent);
+  }
+}
+
+/*
+ * Zwölfte Kopie: K mit kleinerem Drehkreis – Durchmesser 5 px (Radius 2,5),
+ * sonst identisch (borderless, 7 s pro Umdrehung, 12 Stützpunkte).
+ */
+.design-test__journal-copy-l {
+  padding: 0;
+  border: 0 !important;
+
+  transition: background-color 0.3s ease;
+}
+
+.design-test__journal-copy-l:hover {
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  animation: design-test-journal-orbit-l 7s linear infinite;
+}
+
+@keyframes design-test-journal-orbit-l {
+  0% {
+    box-shadow:
+      inset 2.5px 0 2px color-mix(in srgb, var(--q-primary) 60%, white),
+      0 0 4px color-mix(in srgb, var(--q-primary) 55%, white),
+      0 0 8px color-mix(in srgb, var(--q-primary) 32%, transparent);
+  }
+
+  8.333% {
+    box-shadow:
+      inset 2.17px 1.25px 2.3px color-mix(in srgb, var(--q-primary) 61%, white),
+      0 0 5px color-mix(in srgb, var(--q-primary) 57%, white),
+      0 0 9px color-mix(in srgb, var(--q-primary) 34%, transparent);
+  }
+
+  16.667% {
+    box-shadow:
+      inset 1.25px 2.17px 2.6px color-mix(in srgb, var(--q-primary) 62%, white),
+      0 0 6px color-mix(in srgb, var(--q-primary) 59%, white),
+      0 0 11px color-mix(in srgb, var(--q-primary) 36%, transparent);
+  }
+
+  25% {
+    box-shadow:
+      inset 0 2.5px 3px color-mix(in srgb, var(--q-primary) 64%, white),
+      0 0 7px color-mix(in srgb, var(--q-primary) 62%, white),
+      0 0 13px color-mix(in srgb, var(--q-primary) 39%, transparent);
+  }
+
+  33.333% {
+    box-shadow:
+      inset -1.25px 2.17px 3.4px color-mix(in srgb, var(--q-primary) 66%, white),
+      0 0 8px color-mix(in srgb, var(--q-primary) 65%, white),
+      0 0 15px color-mix(in srgb, var(--q-primary) 42%, transparent);
+  }
+
+  41.667% {
+    box-shadow:
+      inset -2.17px 1.25px 3.7px color-mix(in srgb, var(--q-primary) 68%, white),
+      0 0 9px color-mix(in srgb, var(--q-primary) 67%, white),
+      0 0 17px color-mix(in srgb, var(--q-primary) 45%, transparent);
+  }
+
+  50% {
+    box-shadow:
+      inset -2.5px 0 4px color-mix(in srgb, var(--q-primary) 70%, white),
+      0 0 10px color-mix(in srgb, var(--q-primary) 70%, white),
+      0 0 20px color-mix(in srgb, var(--q-primary) 48%, transparent);
+  }
+
+  58.333% {
+    box-shadow:
+      inset -2.17px -1.25px 3.7px color-mix(in srgb, var(--q-primary) 68%, white),
+      0 0 9px color-mix(in srgb, var(--q-primary) 67%, white),
+      0 0 17px color-mix(in srgb, var(--q-primary) 45%, transparent);
+  }
+
+  66.667% {
+    box-shadow:
+      inset -1.25px -2.17px 3.4px color-mix(in srgb, var(--q-primary) 66%, white),
+      0 0 8px color-mix(in srgb, var(--q-primary) 65%, white),
+      0 0 15px color-mix(in srgb, var(--q-primary) 42%, transparent);
+  }
+
+  75% {
+    box-shadow:
+      inset 0 -2.5px 3px color-mix(in srgb, var(--q-primary) 64%, white),
+      0 0 7px color-mix(in srgb, var(--q-primary) 62%, white),
+      0 0 13px color-mix(in srgb, var(--q-primary) 39%, transparent);
+  }
+
+  83.333% {
+    box-shadow:
+      inset 1.25px -2.17px 2.6px color-mix(in srgb, var(--q-primary) 62%, white),
+      0 0 6px color-mix(in srgb, var(--q-primary) 59%, white),
+      0 0 11px color-mix(in srgb, var(--q-primary) 36%, transparent);
+  }
+
+  91.667% {
+    box-shadow:
+      inset 2.17px -1.25px 2.3px color-mix(in srgb, var(--q-primary) 61%, white),
+      0 0 5px color-mix(in srgb, var(--q-primary) 57%, white),
+      0 0 9px color-mix(in srgb, var(--q-primary) 34%, transparent);
+  }
+
+  100% {
+    box-shadow:
+      inset 2.5px 0 2px color-mix(in srgb, var(--q-primary) 60%, white),
+      0 0 4px color-mix(in srgb, var(--q-primary) 55%, white),
+      0 0 8px color-mix(in srgb, var(--q-primary) 32%, transparent);
+  }
+}
+
+/*
+ * Dreizehnte Kopie: L mit Innenradius 3 px (Kreis 6 px Durchmesser), sonst
+ * identisch (borderless, 7 s pro Umdrehung, 12 Stützpunkte).
+ */
+.design-test__journal-copy-m {
+  padding: 0;
+  border: 0 !important;
+
+  transition: background-color 0.3s ease;
+}
+
+.design-test__journal-copy-m:hover {
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+  animation: design-test-journal-orbit-m 7s linear infinite;
+}
+
+@keyframes design-test-journal-orbit-m {
+  0% {
+    box-shadow:
+      inset 3px 0 2px color-mix(in srgb, var(--q-primary) 60%, white),
+      0 0 4px color-mix(in srgb, var(--q-primary) 55%, white),
+      0 0 8px color-mix(in srgb, var(--q-primary) 32%, transparent);
+  }
+
+  8.333% {
+    box-shadow:
+      inset 2.6px 1.5px 2.3px color-mix(in srgb, var(--q-primary) 61%, white),
+      0 0 5px color-mix(in srgb, var(--q-primary) 57%, white),
+      0 0 9px color-mix(in srgb, var(--q-primary) 34%, transparent);
+  }
+
+  16.667% {
+    box-shadow:
+      inset 1.5px 2.6px 2.6px color-mix(in srgb, var(--q-primary) 62%, white),
+      0 0 6px color-mix(in srgb, var(--q-primary) 59%, white),
+      0 0 11px color-mix(in srgb, var(--q-primary) 36%, transparent);
+  }
+
+  25% {
+    box-shadow:
+      inset 0 3px 3px color-mix(in srgb, var(--q-primary) 64%, white),
+      0 0 7px color-mix(in srgb, var(--q-primary) 62%, white),
+      0 0 13px color-mix(in srgb, var(--q-primary) 39%, transparent);
+  }
+
+  33.333% {
+    box-shadow:
+      inset -1.5px 2.6px 3.4px color-mix(in srgb, var(--q-primary) 66%, white),
+      0 0 8px color-mix(in srgb, var(--q-primary) 65%, white),
+      0 0 15px color-mix(in srgb, var(--q-primary) 42%, transparent);
+  }
+
+  41.667% {
+    box-shadow:
+      inset -2.6px 1.5px 3.7px color-mix(in srgb, var(--q-primary) 68%, white),
+      0 0 9px color-mix(in srgb, var(--q-primary) 67%, white),
+      0 0 17px color-mix(in srgb, var(--q-primary) 45%, transparent);
+  }
+
+  50% {
+    box-shadow:
+      inset -3px 0 4px color-mix(in srgb, var(--q-primary) 70%, white),
+      0 0 10px color-mix(in srgb, var(--q-primary) 70%, white),
+      0 0 20px color-mix(in srgb, var(--q-primary) 48%, transparent);
+  }
+
+  58.333% {
+    box-shadow:
+      inset -2.6px -1.5px 3.7px color-mix(in srgb, var(--q-primary) 68%, white),
+      0 0 9px color-mix(in srgb, var(--q-primary) 67%, white),
+      0 0 17px color-mix(in srgb, var(--q-primary) 45%, transparent);
+  }
+
+  66.667% {
+    box-shadow:
+      inset -1.5px -2.6px 3.4px color-mix(in srgb, var(--q-primary) 66%, white),
+      0 0 8px color-mix(in srgb, var(--q-primary) 65%, white),
+      0 0 15px color-mix(in srgb, var(--q-primary) 42%, transparent);
+  }
+
+  75% {
+    box-shadow:
+      inset 0 -3px 3px color-mix(in srgb, var(--q-primary) 64%, white),
+      0 0 7px color-mix(in srgb, var(--q-primary) 62%, white),
+      0 0 13px color-mix(in srgb, var(--q-primary) 39%, transparent);
+  }
+
+  83.333% {
+    box-shadow:
+      inset 1.5px -2.6px 2.6px color-mix(in srgb, var(--q-primary) 62%, white),
+      0 0 6px color-mix(in srgb, var(--q-primary) 59%, white),
+      0 0 11px color-mix(in srgb, var(--q-primary) 36%, transparent);
+  }
+
+  91.667% {
+    box-shadow:
+      inset 2.6px -1.5px 2.3px color-mix(in srgb, var(--q-primary) 61%, white),
+      0 0 5px color-mix(in srgb, var(--q-primary) 57%, white),
+      0 0 9px color-mix(in srgb, var(--q-primary) 34%, transparent);
+  }
+
+  100% {
+    box-shadow:
+      inset 3px 0 2px color-mix(in srgb, var(--q-primary) 60%, white),
+      0 0 4px color-mix(in srgb, var(--q-primary) 55%, white),
+      0 0 8px color-mix(in srgb, var(--q-primary) 32%, transparent);
+  }
+}
+
+/*
+ * Vierzehnte Kopie: M als Basis. Beide Glows kreisen auf einer 2-px-Achse
+ * (Radius 1), der Außen-Glow läuft 30° (einen Keyframe-Schritt) hinter dem
+ * Innen-Glow her. Der Außen-Glow wächst im Peak großflächig (Kern 18,
+ * Halo 72 px) und blendet dabei stark aus – weich und diffus statt hell.
+ * Gleiche 7 s pro Umdrehung, borderless.
+ */
+.design-test__journal-copy-n {
+  padding: 0;
+  border: 0 !important;
+
+  transition: background-color 0.3s ease;
+}
+
+.design-test__journal-copy-n:hover {
+  background: color-mix(in srgb, var(--q-primary) 22%, transparent);
+
+  /*
+   * Nur der BREATHING/GROW-Teil ist temporär aus: Die Keyframes halten
+   * Blur und Alpha konstant, die Offsets kreisen weiter – Innen und Außen
+   * drehen also mit gleichbleibender Größe. Zum Wiedereinschalten des
+   * Atems die Blur-/Alpha-Werte pro Keyframe variieren lassen.
+   */
+  animation: design-test-journal-orbit-n 7s linear infinite;
+}
+
+@keyframes design-test-journal-orbit-n {
+  0% {
+    box-shadow:
+      inset 1px 0 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      0.87px -0.5px 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      0.87px -0.5px 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
+
+  8.333% {
+    box-shadow:
+      inset 0.87px 0.5px 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      1px 0 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      1px 0 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
+
+  16.667% {
+    box-shadow:
+      inset 0.5px 0.87px 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      0.87px 0.5px 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      0.87px 0.5px 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
+
+  25% {
+    box-shadow:
+      inset 0 1px 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      0.5px 0.87px 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      0.5px 0.87px 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
+
+  33.333% {
+    box-shadow:
+      inset -0.5px 0.87px 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      0 1px 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      0 1px 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
+
+  41.667% {
+    box-shadow:
+      inset -0.87px 0.5px 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      -0.5px 0.87px 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      -0.5px 0.87px 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
+
+  50% {
+    box-shadow:
+      inset -1px 0 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      -0.87px 0.5px 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      -0.87px 0.5px 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
+
+  58.333% {
+    box-shadow:
+      inset -0.87px -0.5px 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      -1px 0 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      -1px 0 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
+
+  66.667% {
+    box-shadow:
+      inset -0.5px -0.87px 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      -0.87px -0.5px 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      -0.87px -0.5px 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
+
+  75% {
+    box-shadow:
+      inset 0 -1px 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      -0.5px -0.87px 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      -0.5px -0.87px 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
+
+  83.333% {
+    box-shadow:
+      inset 0.5px -0.87px 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      0 -1px 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      0 -1px 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
+
+  91.667% {
+    box-shadow:
+      inset 0.87px -0.5px 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      0.5px -0.87px 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      0.5px -0.87px 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
+
+  100% {
+    box-shadow:
+      inset 1px 0 3px color-mix(in srgb, var(--q-primary) 50%, white),
+      0.87px -0.5px 12px color-mix(in srgb, var(--q-primary) 40%, white),
+      0.87px -0.5px 48px color-mix(in srgb, var(--q-primary) 21%, transparent);
+  }
 }
 
 .design-test__icon-group-title {

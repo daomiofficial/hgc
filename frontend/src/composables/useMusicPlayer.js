@@ -26,6 +26,7 @@ const currentTime = ref(0)
 const duration = ref(0)
 const volume = ref(1)
 const error = ref('')
+const isLooping = ref(false)
 
 let audio = null
 let currentObjectUrl = ''
@@ -112,20 +113,78 @@ function resetPlaybackState() {
 }
 
 /**
- * Löst einen Queue-Eintrag zur echten Datei auf. Library-Tracks laufen
- * über den FSA-Ordner, Einzeldateien aus dem Picker bringen ihr File mit.
+ * Audio-Quelle eines Datensatzes: `audio` (bevorzugt) oder der alte
+ * Top-Level-Pfad/die Datei aus dem Picker.
  */
-async function resolveTrackFile(track) {
+export function getAudioSource(track) {
   if (!track) {
     return null
   }
 
+  if (track.audio?.kind === 'local' && track.audio.path) {
+    return track.audio
+  }
+
+  if (track.path) {
+    return {
+      kind: 'local',
+      path: track.path,
+      fileName: track.fileName
+    }
+  }
+
   if (track.file) {
-    return track.file
+    return {kind: 'file', file: track.file}
+  }
+
+  return null
+}
+
+/**
+ * Video-Quelle eines Datensatzes: `video` (bevorzugt) oder die alten
+ * YouTube-Felder der Online-Einträge.
+ */
+export function getVideoSource(track) {
+  if (!track) {
+    return null
+  }
+
+  if (track.video?.youtubeId) {
+    return track.video
+  }
+
+  if (track.youtubeId) {
+    return {
+      kind: 'youtube',
+      youtubeId: track.youtubeId,
+      url: track.url
+    }
+  }
+
+  return null
+}
+
+/**
+ * Löst einen Queue-Eintrag zur echten Datei auf. Library-Tracks laufen
+ * über den FSA-Ordner, Einzeldateien aus dem Picker bringen ihr File mit.
+ */
+async function resolveTrackFile(track) {
+  const audio = getAudioSource(track)
+
+  if (!audio) {
+    return null
+  }
+
+  if (audio.kind === 'file') {
+    return audio.file
   }
 
   const store = useStoreMusicLibrary()
-  const fileHandle = await store.getFileHandleForTrack(track)
+  const fileHandle = await store.getFileHandleForTrack({
+    ...track,
+    path: audio.path,
+    fileName: audio.fileName
+  })
 
   if (!fileHandle) {
     return null
@@ -146,6 +205,28 @@ async function loadQueueIndex(index) {
 
   if (!item || !player) {
     return false
+  }
+
+  // Video-Fallback: kein Audio vorhanden → nur als aktueller Datensatz
+  // setzen; die Music-Page rendert den YouTube-Player.
+  if (!getAudioSource(item)) {
+    if (!getVideoSource(item)) {
+      isPlaying.value = false
+      error.value = 'Keine abspielbare Quelle gefunden.'
+      return false
+    }
+
+    player.pause()
+    player.removeAttribute('src')
+    player.load()
+    revokeObjectUrl()
+    resetPlaybackState()
+
+    queueIndex.value = index
+    currentTrack.value = item
+    isPlayerVisible.value = true
+
+    return true
   }
 
   const file = await resolveTrackFile(item)
@@ -201,6 +282,26 @@ async function playQueue(tracks, startIndex = 0, label = '') {
   return loadQueueIndex(index)
 }
 
+/**
+ * Stellt eine Queue ohne Wiedergabe wieder her (z. B. letzte Playlist nach
+ * einem Reload). Play lädt die Datei beim ersten Klick nach.
+ */
+function loadQueue(tracks, label = '') {
+  if (!Array.isArray(tracks) || tracks.length === 0) {
+    return false
+  }
+
+  queue.value = [...tracks]
+  queueLabel.value = label
+  queueIndex.value = 0
+  currentTrack.value = tracks[0]
+  currentTime.value = 0
+  duration.value = 0
+  error.value = ''
+
+  return true
+}
+
 async function playFile(file) {
   if (!file) {
     return false
@@ -223,6 +324,19 @@ async function togglePlay() {
   const player = getAudio()
 
   if (!player || !currentTrack.value) {
+    return
+  }
+
+  // Video-only: Wiedergabe läuft im eingebetteten YouTube-Player.
+  if (!getAudioSource(currentTrack.value) && getVideoSource(currentTrack.value)) {
+    return
+  }
+
+  if (!player.src) {
+    if (queueIndex.value >= 0 && queue.value.length) {
+      await loadQueueIndex(queueIndex.value)
+    }
+
     return
   }
 
@@ -256,8 +370,16 @@ function seek(seconds) {
 }
 
 async function next() {
-  if (!hasNext.value) {
+  if (!queue.value.length) {
     return false
+  }
+
+  if (!hasNext.value) {
+    if (!isLooping.value) {
+      return false
+    }
+
+    return loadQueueIndex(0)
   }
 
   return loadQueueIndex(queueIndex.value + 1)
@@ -281,6 +403,10 @@ function toggleMute() {
   }
 
   volume.value = rememberVolume > 0 ? rememberVolume : 1
+}
+
+function toggleLoop() {
+  isLooping.value = !isLooping.value
 }
 
 function togglePlayer() {
@@ -342,6 +468,7 @@ export function useMusicPlayer() {
     duration,
     volume,
     error,
+    isLooping,
 
     hasTrack,
     hasNext,
@@ -354,10 +481,12 @@ export function useMusicPlayer() {
 
     playFile,
     playQueue,
+    loadQueue,
     togglePlay,
     seek,
     next,
     previous,
-    toggleMute
+    toggleMute,
+    toggleLoop
   }
 }

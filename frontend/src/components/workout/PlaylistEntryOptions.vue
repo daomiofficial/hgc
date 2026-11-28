@@ -51,7 +51,7 @@
           v-if="showCheck"
           clickable
           v-close-popup
-          @click.stop="emit('toggle-check')"
+          @click.stop="emit('toggle-check', $event)"
         >
           <q-item-section avatar>
             <q-icon
@@ -63,7 +63,9 @@
           </q-item-section>
 
           <q-item-section>
-            {{ checked ? 'Checked' : 'Not checked' }}
+            {{ checked
+              ? $t('workoutBuilder.entryOptions.checked')
+              : $t('workoutBuilder.entryOptions.notChecked') }}
           </q-item-section>
         </q-item>
 
@@ -72,14 +74,14 @@
           v-if="showTrack"
           clickable
           v-close-popup
-          @click.stop="emit('track')"
+          @click.stop="emit('track', $event)"
         >
           <q-item-section avatar>
             <q-icon name="fitness_center"/>
           </q-item-section>
 
           <q-item-section>
-            Track video
+            {{ $t('workoutBuilder.entryOptions.trackVideo') }}
           </q-item-section>
         </q-item>
 
@@ -95,7 +97,7 @@
           </q-item-section>
 
           <q-item-section>
-            Delete video
+            {{ $t('workoutBuilder.entryOptions.deleteVideo') }}
           </q-item-section>
         </q-item>
       </q-list>

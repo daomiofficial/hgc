@@ -173,7 +173,7 @@ function normalizeEntryTarget(target) {
 
 function normalizeEntry(entry) {
   const now = Date.now()
-  const kind = ['message', 'action', 'options', 'start', 'rewards'].includes(
+  const kind = ['message', 'action', 'options', 'start', 'rewards', 'reward'].includes(
     entry?.kind
   )
     ? entry.kind
@@ -215,6 +215,12 @@ function normalizeEntry(entry) {
       : [],
     // Mini-Zusammenfassung dieses Laufs (nur bei kind === 'rewards').
     rewards: normalizeRewards(entry?.rewards),
+    // Kompakte Belohnungs-Bubble (kind 'reward'): XP + erkannte Daten.
+    xp: Math.max(0, Math.round(Number(entry?.xp) || 0)),
+    details: String(entry?.details || ''),
+    // Optionaler Verweis auf den Datensatz, der zu diesem Eintrag gehört
+    // (z. B. Aktivitäts-ID einer Walk-Belohnung) – für gezieltes Löschen.
+    refId: String(entry?.refId || ''),
     at: Number.isFinite(entry?.at) ? entry.at : now
   }
 }
@@ -345,8 +351,13 @@ export const useStoreStoryline = defineStore(
     const viewMode = ref('user')
     // 'session' = pro Öffnen leeren, 'persist' = Verlauf behalten.
     const historyMode = ref('session')
+    // Anzeigerichtung der Historie: 'bottom' (neueste unten, Default) oder
+    // 'top' (neueste zuerst oben, Verlauf schiebt sich nach unten).
+    const historyOrder = ref('bottom')
     // Hinweis-Box "Dein Weg durch den Club" ein-/ausblenden.
     const showHint = ref(true)
+    // Begrüßungs-Nachricht dauerhaft ausblenden (User-First-Hinweis).
+    const welcomeHidden = ref(false)
 
     // Storyline-Narrator (Chat-Absender, Cover im Verlauf).
     const narratorName = ref(DEFAULT_STORYLINE_NARRATOR_NAME)
@@ -386,6 +397,7 @@ export const useStoreStoryline = defineStore(
       historyMode.value = stored.historyMode === 'persist'
         ? 'persist'
         : 'session'
+      historyOrder.value = stored.historyOrder === 'top' ? 'top' : 'bottom'
 
       const storedSeedVersion = Number(stored.quickButtonSeedVersion) || 0
 
@@ -396,6 +408,8 @@ export const useStoreStoryline = defineStore(
         showHint.value = true
         changed = true
       }
+
+      welcomeHidden.value = stored.welcomeHidden === true
 
       narratorName.value = typeof stored.narratorName === 'string'
         ? stored.narratorName.trim()
@@ -431,7 +445,9 @@ export const useStoreStoryline = defineStore(
         quickButtons: quickButtons.value,
         viewMode: viewMode.value,
         historyMode: historyMode.value,
+        historyOrder: historyOrder.value,
         showHint: showHint.value,
+        welcomeHidden: welcomeHidden.value,
         narratorName: narratorName.value.trim(),
         narratorImageUrl: normalizeNarratorImageUrl(narratorImageUrl.value),
         showNarratorImage: showNarratorImage.value
@@ -443,7 +459,9 @@ export const useStoreStoryline = defineStore(
       quickButtons.value = DEFAULT_QUICK_BUTTONS.map(button => ({...button}))
       viewMode.value = 'user'
       historyMode.value = 'session'
+      historyOrder.value = 'bottom'
       showHint.value = true
+      welcomeHidden.value = false
       narratorName.value = DEFAULT_STORYLINE_NARRATOR_NAME
       narratorImageUrl.value = DEFAULT_STORYLINE_NARRATOR_IMAGE
       showNarratorImage.value = true
@@ -473,7 +491,10 @@ export const useStoreStoryline = defineStore(
       runId = '',
       sessionId = '',
       rich = false,
-      rewards = null
+      rewards = null,
+      xp = 0,
+      details = '',
+      refId = ''
     }) {
       const entry = normalizeEntry({
         role,
@@ -491,6 +512,9 @@ export const useStoreStoryline = defineStore(
         sessionId,
         rich,
         rewards,
+        xp,
+        details,
+        refId,
         at: Date.now()
       })
 
@@ -515,8 +539,29 @@ export const useStoreStoryline = defineStore(
       saveStore()
     }
 
+    /**
+     * Anzeigerichtung der Historie (Default 'bottom').
+     *
+     * @param {'bottom'|'top'} value
+     */
+    function setHistoryOrder(value) {
+      historyOrder.value = value === 'top' ? 'top' : 'bottom'
+      saveStore()
+    }
+
     function setShowHint(value) {
       showHint.value = value !== false
+      saveStore()
+    }
+
+    /**
+     * Blendet die Begrüßung dauerhaft aus (User-First-Hinweis); bleibt
+     * über Neustarts/Reloads weg, bis der Store zurückgesetzt wird.
+     *
+     * @param {boolean} value
+     */
+    function setWelcomeHidden(value) {
+      welcomeHidden.value = value === true
       saveStore()
     }
 
@@ -540,6 +585,19 @@ export const useStoreStoryline = defineStore(
         .map(normalizeQuickButton)
 
       saveStore()
+    }
+
+    function removeEntry(id) {
+      const next = history.value.filter(entry => entry.id !== id)
+
+      if (next.length === history.value.length) {
+        return false
+      }
+
+      history.value = next
+      saveStore()
+
+      return true
     }
 
     // endregion FUNCTIONS
@@ -579,7 +637,9 @@ export const useStoreStoryline = defineStore(
       quickButtons,
       viewMode,
       historyMode,
+      historyOrder,
       showHint,
+      welcomeHidden,
       narratorName,
       narratorImageUrl,
       showNarratorImage,
@@ -589,10 +649,13 @@ export const useStoreStoryline = defineStore(
       resetStore,
       replaceHistory,
       addEntry,
+      removeEntry,
       saveQuickButtons,
       setViewMode,
       setHistoryMode,
+      setHistoryOrder,
       setShowHint,
+      setWelcomeHidden,
       setNarratorName,
       setNarratorImageUrl,
       setShowNarratorImage

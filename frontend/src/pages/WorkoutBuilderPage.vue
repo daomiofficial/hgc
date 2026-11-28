@@ -35,7 +35,9 @@
             no-caps
             class="toolbar-btn filter-head-toggle"
             :aria-expanded="filtersExpanded"
-            :aria-label="filtersExpanded ? 'Filter einklappen' : 'Filter ausklappen'"
+            :aria-label="filtersExpanded
+              ? $t('workoutBuilder.filter.collapse')
+              : $t('workoutBuilder.filter.expand')"
             @click="filtersExpanded = !filtersExpanded"
           >
             <q-icon
@@ -43,7 +45,7 @@
               size="24px"
             />
 
-            <span class="q-ml-xs">Filter:</span>
+            <span class="q-ml-xs">{{ $t('workoutBuilder.filter.label') }}</span>
 
             <template v-if="!filtersExpanded">
               <span class="filter-active-summary q-ml-xs">
@@ -52,7 +54,9 @@
             </template>
 
             <q-tooltip :delay="300">
-              {{ filtersExpanded ? 'Filter einklappen' : 'Filter ausklappen' }}
+              {{ filtersExpanded
+                ? $t('workoutBuilder.filter.collapse')
+                : $t('workoutBuilder.filter.expand') }}
             </q-tooltip>
           </q-btn>
 
@@ -65,14 +69,14 @@
                 ? 'mdi-cloud-off-outline'
                 : 'mdi-cloud-outline'"
               :color="storeVideoLibrary.localVideosOnly ? 'primary' : 'grey-7'"
-              aria-label="Nur lokale Videos"
+              :aria-label="$t('workoutBuilder.filter.onlyLocal')"
               @click.stop="toggleLibraryLocalOnly"
             >
               <q-tooltip>
                 {{
                   storeVideoLibrary.localVideosOnly
-                    ? 'Alle Videos anzeigen'
-                    : 'Nur lokale Videos'
+                    ? $t('workoutBuilder.filter.showAllVideos')
+                    : $t('workoutBuilder.filter.onlyLocal')
                 }}
               </q-tooltip>
             </q-btn>
@@ -82,11 +86,13 @@
               class="toolbar-btn filter-head-action"
               :icon="librarySearchOpen ? 'close' : 'search'"
               :color="librarySearchOpen || librarySearch ? 'primary' : 'grey-7'"
-              aria-label="Suche"
+              :aria-label="$t('workoutBuilder.filter.search')"
               @click.stop="toggleLibrarySearch"
             >
               <q-tooltip>
-                {{ librarySearchOpen ? 'Suche schließen' : 'Suche öffnen' }}
+                {{ librarySearchOpen
+                  ? $t('workoutBuilder.filter.closeSearch')
+                  : $t('workoutBuilder.filter.openSearch') }}
               </q-tooltip>
             </q-btn>
           </template>
@@ -128,11 +134,15 @@
               :icon="allVideosChecked
                 ? 'mdi-checkbox-multiple-marked-outline'
                 : 'mdi-checkbox-multiple-blank-outline'"
-              :aria-label="allVideosChecked ? 'Uncheck all videos' : 'Check all videos'"
+              :aria-label="allVideosChecked
+                ? $t('workoutBuilder.playlist.uncheckAll')
+                : $t('workoutBuilder.playlist.checkAll')"
               @click="toggleAllVideosChecked"
             >
               <q-tooltip :delay="300">
-                {{ allVideosChecked ? 'Uncheck all videos' : 'Check all videos' }}
+                {{ allVideosChecked
+                  ? $t('workoutBuilder.playlist.uncheckAll')
+                  : $t('workoutBuilder.playlist.checkAll') }}
               </q-tooltip>
             </q-btn>
 
@@ -144,7 +154,7 @@
               :icon="enableDrag ? 'mdi-sort-variant-lock-open' : 'mdi-sort-variant-lock'"
               @click="enableDrag = !enableDrag"
             >
-              <q-tooltip :delay="300">Lock/Unlock Playlist</q-tooltip>
+              <q-tooltip :delay="300">{{ $t('workoutBuilder.playlist.lock') }}</q-tooltip>
             </q-btn>
 
             <!-- Button: Playlist-Einstellungen -->
@@ -152,18 +162,22 @@
               flat
               class="video-list-head__btn toolbar-btn"
               icon="tune"
-              aria-label="Playlist settings"
+              :aria-label="$t('workoutBuilder.playlist.settings')"
             >
-              <q-tooltip :delay="300">Playlist settings</q-tooltip>
+              <q-tooltip :delay="300">
+                {{ $t('workoutBuilder.playlist.settings') }}
+              </q-tooltip>
 
               <q-menu anchor="bottom right" self="top right">
                 <q-list dense style="min-width: 260px">
                   <q-item tag="label" v-ripple>
                     <q-item-section>
-                      <q-item-label>Show checkboxes</q-item-label>
+                      <q-item-label>
+                        {{ $t('workoutBuilder.playlist.showCheckboxes') }}
+                      </q-item-label>
 
                       <q-item-label caption>
-                        Checkbox column in playlist rows
+                        {{ $t('workoutBuilder.playlist.showCheckboxesHint') }}
                       </q-item-label>
                     </q-item-section>
 
@@ -178,10 +192,12 @@
 
                   <q-item tag="label" v-ripple>
                     <q-item-section>
-                      <q-item-label>Show tags</q-item-label>
+                      <q-item-label>
+                        {{ $t('workoutBuilder.playlist.showTags') }}
+                      </q-item-label>
 
                       <q-item-label caption>
-                        Tag chips in playlist and library rows
+                        {{ $t('workoutBuilder.playlist.showTagsHint') }}
                       </q-item-label>
                     </q-item-section>
 
@@ -194,10 +210,12 @@
 
                   <q-item tag="label" v-ripple>
                     <q-item-section>
-                      <q-item-label>Show description</q-item-label>
+                      <q-item-label>
+                        {{ $t('workoutBuilder.playlist.showDescription') }}
+                      </q-item-label>
 
                       <q-item-label caption>
-                        Description in playlist and library rows
+                        {{ $t('workoutBuilder.playlist.showDescriptionHint') }}
                       </q-item-label>
                     </q-item-section>
 
@@ -220,10 +238,12 @@
               color="primary"
               class="video-list-head__btn library-collapse-btn toolbar-btn"
               icon="mdi-chevron-left"
-              aria-label="Expand library"
+              :aria-label="$t('workoutBuilder.playlist.expandLibrary')"
               @click="libraryCollapsed = false"
             >
-              <q-tooltip :delay="300">Expand library</q-tooltip>
+              <q-tooltip :delay="300">
+                {{ $t('workoutBuilder.playlist.expandLibrary') }}
+              </q-tooltip>
             </q-btn>
           </div>
 
@@ -244,6 +264,7 @@
               flat
               bordered
               class="video-item-card"
+              :data-video-row="element.id"
               :class="{ 'video-item-active': element.id === activePlaylistItemId }"
               @click.stop="onWorkoutVideoClick(element)"
             >
@@ -376,12 +397,14 @@
                 >
                   <q-checkbox
                     dense
+                    :data-video-check="element.id"
                     :checked-icon="'mdi-checkbox-marked-outline'"
                     :unchecked-icon="'mdi-checkbox-blank-outline'"
                     :model-value="isVideoChecked(element)"
                     :aria-label="isVideoChecked(element)
-                      ? 'Erledigung entfernen'
-                      : 'Als erledigt markieren'"
+                      ? $t('workoutBuilder.playlist.unmarkDone')
+                      : $t('workoutBuilder.playlist.markDone')"
+                    @pointerdown="rememberClickPoint"
                     @update:model-value="toggleVideoChecked(element)"
                   />
                 </div>
@@ -705,7 +728,7 @@
                           icon="remove"
                           class="video-set-chip video-set-chip--count"
                           :disable="setCount(element) <= 1"
-                          aria-label="Satz entfernen"
+                          :aria-label="$t('workoutBuilder.playlist.removeSet')"
                           @click.stop="removeVideoSet(element)"
                         />
 
@@ -719,6 +742,7 @@
                           class="video-set-chip"
                           :class="{ 'video-set-chip--done': isSetDone(element, index - 1) }"
                           :aria-label="$t('workoutBuilder.setToggle', { index })"
+                          @pointerdown="rememberClickPoint"
                           @click.stop="toggleVideoSet(element, index - 1)"
                         >
                           {{ index }}
@@ -731,7 +755,7 @@
                           size="sm"
                           icon="add"
                           class="video-set-chip video-set-chip--count"
-                          aria-label="Satz hinzufügen"
+                          :aria-label="$t('workoutBuilder.playlist.addSet')"
                           @click.stop="addVideoSet(element)"
                         />
                       </div>
@@ -822,7 +846,7 @@
                   :show-check="!showPlaylistCheckboxes"
                   :checked="isVideoChecked(element)"
                   :done="isPlaylistEntryDone(element)"
-                  @toggle-check="toggleVideoChecked(element)"
+                  @toggle-check="event => toggleVideoChecked(element, event)"
                   @delete="deleteEntry(element)"
                 />
               </div>
@@ -846,6 +870,7 @@
               flat
               class="video-list-head__btn toolbar-btn"
               icon="settings"
+              :aria-label="$t('workoutBuilder.playlist.librarySettings')"
               @click="showVideoLibraryDialog = true"
             />
 
@@ -856,10 +881,12 @@
               size="16px"
               class="video-list-head__btn library-collapse-btn toolbar-btn"
               icon="mdi-chevron-right"
-              aria-label="Collapse library"
+              :aria-label="$t('workoutBuilder.playlist.collapseLibrary')"
               @click="libraryCollapsed = true"
             >
-              <q-tooltip :delay="300">Collapse library</q-tooltip>
+              <q-tooltip :delay="300">
+                {{ $t('workoutBuilder.playlist.collapseLibrary') }}
+              </q-tooltip>
             </q-btn>
           </div>
 
@@ -931,7 +958,11 @@
                   :offline="storeVideoLibrary.isLocalVideoAvailable(element)"
                   show-track
                   :show-delete="false"
-                  @track="trackVideo(element, element.repetitions ?? 1)"
+                  @track="event => trackVideo(
+                    element,
+                    element.repetitions ?? 1,
+                    event
+                  )"
                 />
               </div>
 
@@ -1073,7 +1104,7 @@
                       icon="remove"
                       class="video-set-chip video-set-chip--count"
                       :disable="setCount(activeTrackMenuVideo) <= 1"
-                      aria-label="Satz entfernen"
+                      :aria-label="$t('workoutBuilder.playlist.removeSet')"
                       @click.stop="removeVideoSet(activeTrackMenuVideo)"
                     />
 
@@ -1086,6 +1117,7 @@
                       class="video-set-chip"
                       :class="{ 'video-set-chip--done': isSetDone(activeTrackMenuVideo, index - 1) }"
                       :aria-label="$t('workoutBuilder.setToggle', { index })"
+                      @pointerdown="rememberClickPoint"
                       @click="toggleVideoSet(activeTrackMenuVideo, index - 1)"
                     >
                       {{ index }}
@@ -1097,7 +1129,7 @@
                       unelevated
                       icon="add"
                       class="video-set-chip video-set-chip--count"
-                      aria-label="Satz hinzufügen"
+                      :aria-label="$t('workoutBuilder.playlist.addSet')"
                       @click.stop="addVideoSet(activeTrackMenuVideo)"
                     />
                   </div>
@@ -1119,7 +1151,7 @@
                       flat
                       label="−5"
                       class="toolbar-btn reps-stepper__step"
-                      aria-label="Remove five reps"
+                      :aria-label="$t('workoutBuilder.trackMenu.removeFiveReps')"
                       :disable="localRepsOf(activeTrackMenuVideo) <= 0"
                       @click="adjustVideoReps(activeTrackMenuVideo, -5)"
                     />
@@ -1130,7 +1162,7 @@
                       flat
                       icon="remove"
                       class="toolbar-btn"
-                      aria-label="Remove one rep"
+                      :aria-label="$t('workoutBuilder.trackMenu.removeOneRep')"
                       :disable="localRepsOf(activeTrackMenuVideo) <= 0"
                       @click="adjustVideoReps(activeTrackMenuVideo, -1)"
                     />
@@ -1145,7 +1177,7 @@
                       flat
                       icon="add"
                       class="toolbar-btn"
-                      aria-label="Add one rep"
+                      :aria-label="$t('workoutBuilder.trackMenu.addOneRep')"
                       @click="adjustVideoReps(activeTrackMenuVideo, 1)"
                     />
 
@@ -1155,7 +1187,7 @@
                       flat
                       label="+5"
                       class="toolbar-btn reps-stepper__step"
-                      aria-label="Add five reps"
+                      :aria-label="$t('workoutBuilder.trackMenu.addFiveReps')"
                       @click="adjustVideoReps(activeTrackMenuVideo, 5)"
                     />
                   </div>
@@ -1181,16 +1213,16 @@
                   ? 'mdi-checkbox-marked-outline'
                   : 'mdi-checkbox-blank-outline'"
                 :label="activeVideoChecked
-                  ? 'Erledigung entfernen'
-                  : 'Als erledigt markieren'"
+                  ? $t('workoutBuilder.playlist.unmarkDone')
+                  : $t('workoutBuilder.playlist.markDone')"
                 v-close-popup
-                @click="toggleVideoChecked(activeTrackMenuVideo)"
+                @click="toggleVideoChecked(activeTrackMenuVideo, $event)"
               >
                 <q-tooltip>
                   {{
                     activeVideoChecked
-                      ? 'Erledigung entfernen'
-                      : 'Als erledigt markieren'
+                      ? $t('workoutBuilder.playlist.unmarkDone')
+                      : $t('workoutBuilder.playlist.markDone')
                   }}
                 </q-tooltip>
               </q-btn>
@@ -1209,31 +1241,30 @@
       <q-card style="width: 450px; max-width: 90vw;">
         <q-card-section>
           <div class="text-h6">
-            Unsaved Changes
+            {{ $t('workoutBuilder.dialogs.unsavedTitle') }}
           </div>
         </q-card-section>
 
         <q-card-section>
-          You have unsaved changes in this workout.
-          What would you like to do?
+          {{ $t('workoutBuilder.dialogs.unsavedMessage') }}
         </q-card-section>
 
         <q-card-actions align="right">
           <q-btn
             flat
-            label="Cancel"
+            :label="$t('workoutBuilder.dialogs.cancel')"
             @click="cancelSelectWorkout"
           />
 
           <q-btn
             flat
-            label="Discard"
+            :label="$t('workoutBuilder.dialogs.discard')"
             @click="discardAndSelectWorkout"
           />
 
           <q-btn
             color="primary"
-            label="Save Changes"
+            :label="$t('workoutBuilder.dialogs.saveChanges')"
             @click="saveAndSelectWorkout"
           />
         </q-card-actions>
@@ -1245,31 +1276,30 @@
       <q-card style="width: 450px; max-width: 90vw;">
         <q-card-section>
           <div class="text-h6">
-            Save Workout
+            {{ $t('workoutBuilder.dialogs.saveTitle') }}
           </div>
         </q-card-section>
 
         <q-card-section>
-          This workout is based on an existing workout.
-          How would you like to save it?
+          {{ $t('workoutBuilder.dialogs.saveMessage') }}
         </q-card-section>
 
         <q-card-actions align="right">
           <q-btn
             flat
-            label="Cancel"
+            :label="$t('workoutBuilder.dialogs.cancel')"
             @click="cancelSaveWorkout"
           />
 
           <q-btn
             flat
-            label="Save as New"
+            :label="$t('workoutBuilder.dialogs.saveAsNew')"
             @click="saveWorkoutAsNew"
           />
 
           <q-btn
             color="primary"
-            label="Save"
+            :label="$t('workoutBuilder.dialogs.save')"
             @click="overwriteWorkout"
           />
         </q-card-actions>
@@ -1280,24 +1310,25 @@
     <q-dialog v-model="showDeleteWorkoutDialog">
       <q-card style="width: 450px; max-width: 90vw;">
         <q-card-section>
-          <div class="text-h6">Workout löschen?</div>
+          <div class="text-h6">
+            {{ $t('workoutBuilder.dialogs.deleteTitle') }}
+          </div>
         </q-card-section>
 
         <q-card-section>
-          Dieses Workout ist aktuell geöffnet.
-          Beim Löschen werden auch deine aktuellen Änderungen verworfen.
+          {{ $t('workoutBuilder.dialogs.deleteMessage') }}
         </q-card-section>
 
         <q-card-actions align="right">
           <q-btn
             flat
-            label="Abbrechen"
+            :label="$t('workoutBuilder.dialogs.cancel')"
             @click="cancelDeleteWorkout"
           />
 
           <q-btn
             color="negative"
-            label="Löschen"
+            :label="$t('workoutBuilder.dialogs.deleteConfirm')"
             @click="confirmDeleteWorkout"
           />
         </q-card-actions>
@@ -1309,25 +1340,24 @@
       <q-card style="width: 450px; max-width: 90vw;">
         <q-card-section>
           <div class="text-h6">
-            New Workout
+            {{ $t('workoutBuilder.dialogs.newTitle') }}
           </div>
         </q-card-section>
 
         <q-card-section>
-          You have unsaved changes in this workout.
-          Start a new workout and discard them?
+          {{ $t('workoutBuilder.dialogs.newMessage') }}
         </q-card-section>
 
         <q-card-actions align="right">
           <q-btn
             flat
-            label="Cancel"
+            :label="$t('workoutBuilder.dialogs.cancel')"
             @click="showNewWorkoutDialog = false"
           />
 
           <q-btn
             color="primary"
-            label="Discard & New"
+            :label="$t('workoutBuilder.dialogs.discardAndNew')"
             @click="confirmNewWorkout"
           />
         </q-card-actions>
@@ -1339,25 +1369,24 @@
       <q-card style="width: 420px; max-width: 92vw;">
         <q-card-section>
           <div class="text-h6">
-            Start new session?
+            {{ $t('workoutBuilder.dialogs.sessionTitle') }}
           </div>
         </q-card-section>
 
         <q-card-section>
-          Checked videos stay in your statistics. The new session starts
-          with empty checkboxes, so you can track each video again.
+          {{ $t('workoutBuilder.dialogs.sessionMessage') }}
         </q-card-section>
 
         <q-card-actions align="right">
           <q-btn
             flat
-            label="Cancel"
+            :label="$t('workoutBuilder.dialogs.cancel')"
             @click="showNewSessionDialog = false"
           />
 
           <q-btn
             color="primary"
-            label="Start new session"
+            :label="$t('workoutBuilder.dialogs.startSession')"
             @click="startNewSession"
           />
         </q-card-actions>
@@ -1379,6 +1408,7 @@
 // region IMPORTS
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {Notify, useQuasar} from "quasar";
+import {i18n} from '@/boot/i18n'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import {VueDraggable} from 'vue-draggable-plus'
@@ -1438,6 +1468,17 @@ const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const {announce: announceSkillRewards} = useSkillTrackingFeedback()
 
 const $q = useQuasar()
+
+// Übersetzungen in Script-Funktionen (Toasts, Dialoge, Captions).
+const t = i18n.global.t
+
+// Builder-Notifications immer von oben (Quasar-Default ist unten).
+function notify(options) {
+  Notify.create({
+    position: 'top',
+    ...options
+  })
+}
 
 // objects
 const videoPlayer = ref(null)
@@ -1529,7 +1570,7 @@ const filterSummaryCompact = computed(() => {
     parts.push('Local')
   }
 
-  return parts.length > 0 ? parts.join(' · ') : 'Alle'
+  return parts.length > 0 ? parts.join(' · ') : t('videoLibraryFilter.all')
 })
 
 // Library-Spalte einklappen. Persistiert als gerätespezifische UI-Präferenz
@@ -1588,6 +1629,57 @@ const completedRepetitions = ref({})
 // UI
 const librarySearch = ref('')
 const librarySearchOpen = ref(false)
+
+// Zuletzt geklickter Punkt (für XP-Animation am Auslöser).
+const lastClickPoint = ref(null)
+
+function clickPointFrom(event) {
+  if (!event) {
+    return null
+  }
+
+  if (
+    Number.isFinite(event.clientX) &&
+    Number.isFinite(event.clientY)
+  ) {
+    return {
+      x: Math.round(event.clientX),
+      y: Math.round(event.clientY)
+    }
+  }
+
+  return null
+}
+
+function rememberClickPoint(event) {
+  lastClickPoint.value = clickPointFrom(event)
+}
+
+/** Bildschirmpunkt der Checkbox eines Playlist-Eintrags. */
+function checkboxPoint(video) {
+  if (!video?.id) {
+    return null
+  }
+
+  const element =
+    document.querySelector(`[data-video-check="${video.id}"]`) ??
+    document.querySelector(`[data-video-row="${video.id}"]`)
+
+  if (!element?.getBoundingClientRect) {
+    return null
+  }
+
+  const rect = element.getBoundingClientRect()
+
+  if (!rect.width && !rect.height) {
+    return null
+  }
+
+  return {
+    x: Math.round(rect.left + rect.width / 2),
+    y: Math.round(rect.top + rect.height / 2)
+  }
+}
 
 // Aktionen aus der Filter-Toolbar (jetzt in der Kopfzeile).
 function toggleLibraryLocalOnly() {
@@ -1979,11 +2071,11 @@ function removeVideoSet(video) {
   }
 
   $q.dialog({
-    title: 'Satz löschen',
-    message: 'Alle Sätze sind erledigt. Trotzdem einen erledigten Satz löschen?',
+    title: t('workoutBuilder.playlist.deleteSetTitle'),
+    message: t('workoutBuilder.playlist.deleteSetMessage'),
     cancel: true,
     ok: {
-      label: 'Löschen',
+      label: t('workoutBuilder.playlist.deleteSetConfirm'),
       color: 'negative',
       flat: true
     }
@@ -2569,9 +2661,9 @@ function startNewSession() {
   storeWorkoutBuilder.startSession()
   showNewSessionDialog.value = false
 
-  Notify.create({
+  notify({
     type: 'info',
-    message: 'New session started.',
+    message: t('workoutBuilder.toast.sessionStarted'),
     timeout: 1800
   })
 }
@@ -2834,7 +2926,7 @@ function cancelSaveWorkout() {
  * Track a library video manually (Library-Spalte). Zählt einmal pro
  * repetition, unabhängig vom Checkbox-Tracking.
  */
-function trackVideo(video, repetitions = 1) {
+function trackVideo(video, repetitions = 1, pointSource = null) {
   // Charakterpunkte an: gemeinsames Fortschritts-Menü (Duration vorbelegt).
   if (trackCharacterPoints.value && skillProgressDialog.value) {
     skillProgressDialog.value.openWithPreset({
@@ -2856,10 +2948,28 @@ function trackVideo(video, repetitions = 1) {
     storeWorkoutStatistics.trackVideo(video)
   }
 
-  Notify.create({
+  notify({
     type: 'positive',
-    message: `${video.name} tracked ${count} time${count === 1 ? '' : 's'} in statistics.`
+    message: count === 1
+      ? t('workoutBuilder.toast.libraryTracked', {name: video.name})
+      : t('workoutBuilder.toast.libraryTrackedTimes', {
+        name: video.name,
+        count
+      })
   })
+
+  // Dauer-basierte XP-Animation am „Track video“-Button (Library-Menü).
+  const duration = Math.max(0, Number(video?.duration) || 0)
+  const xp = duration > 0
+    ? Math.round((duration * count) / 60)
+    : 0
+
+  if (xp > 0) {
+    announceSkillRewards({
+      result: {rewards: {mastery: 0, xp}},
+      point: clickPointFrom(pointSource)
+    })
+  }
 }
 
 /**
@@ -2877,10 +2987,15 @@ function isVideoChecked(video) {
  *   unterschiedlich, siehe `videoCommitValues()`).
  * - Uncheck nimmt genau diesen Commit wieder zurück.
  */
-function toggleVideoChecked(video) {
+function toggleVideoChecked(video, pointSource = null) {
   if (!video) {
     return
   }
+
+  // XP-Feedback am Klickpunkt (Checkbox/Button) statt unten mittig.
+  const point = clickPointFrom(pointSource) ?? lastClickPoint.value
+
+  lastClickPoint.value = null
 
   // Nach Mitternacht automatisch eine neue Session beginnen.
   storeWorkoutBuilder.ensureSession()
@@ -2893,11 +3008,11 @@ function toggleVideoChecked(video) {
     // vorher nachfragen.
     if (allSetsChecked(video)) {
       $q.dialog({
-        title: 'Aus der Statistik entfernen?',
-        message: 'Alle Sätze bleiben erledigt, aber dieser Eintrag wird für diesen Tag nicht in der Statistik getrackt.',
+        title: t('workoutBuilder.playlist.removeFromStatsTitle'),
+        message: t('workoutBuilder.playlist.removeFromStatsMessage'),
         cancel: true,
         ok: {
-          label: 'Nicht tracken',
+          label: t('workoutBuilder.playlist.doNotTrack'),
           color: 'negative',
           flat: true
         }
@@ -2934,15 +3049,48 @@ function toggleVideoChecked(video) {
   if (marker) {
     // Gleiches Feedback wie im Skilltree: +X Mastery / +X XP unten mittig.
     // Ohne verknüpften Skill (oder ohne buchbare Rewards) bleibt es still.
-    announceSkillRewards({result: {rewards}})
+    announceSkillRewards({result: {rewards}, point})
 
-    Notify.create({
+    // Zusätzlich das Charakter-XP dieses Commits zeigen (Dauer bzw. Reps).
+    // Kein zweites „XP“, wenn der Skill selbst schon XP gebucht hat.
+    if (rewards.xp === 0) {
+      const characterXp = characterXpForCommit(video, marker)
+
+      if (characterXp > 0) {
+        announceSkillRewards({
+          result: {rewards: {mastery: 0, xp: characterXp}},
+          point
+        })
+      }
+    }
+
+    notify({
       type: 'positive',
-      message: `Tracked in statistics: ${video.name}`,
+      message: t('workoutBuilder.toast.tracked', {name: video.name}),
       caption: commitCaption(video, marker),
       timeout: 1800
     })
   }
+}
+
+/**
+ * Charakter-XP, die dieser Commit in der Statistik auslöst
+ * (Profil-Rate: 1 XP pro Rep bzw. pro Dauer-Minute).
+ */
+function characterXpForCommit(video, marker) {
+  const count = Math.max(0, Number(marker?.reps) || 0)
+
+  if (isRepsVideo(video) || isTutorialVideo(video)) {
+    return count
+  }
+
+  const duration = Math.max(0, Number(video?.duration) || 0)
+
+  if (duration === 0) {
+    return 0
+  }
+
+  return Math.round((duration * count) / 60)
 }
 
 /** Nimmt genau den Commit dieser Zeile aus der Tagesstatistik zurück. */
@@ -2955,10 +3103,10 @@ function untrackVideoChecked(video) {
   revertSkillRewards(result)
 
   if (result.removed > 0) {
-    Notify.create({
+    notify({
       type: 'info',
-      message: `Removed from statistics: ${video.name}`,
-      caption: `${result.reps} rep${result.reps === 1 ? '' : 's'} un-tracked`,
+      message: t('workoutBuilder.toast.removed', {name: video.name}),
+      caption: t('workoutBuilder.toast.untracked', {reps: result.reps}),
       timeout: 1800
     })
   }
@@ -3005,32 +3153,33 @@ function commitCaption(video, marker) {
   let caption
 
   if (isKnowledgeVideo(video)) {
-    caption = 'als Wissen erfasst'
+    caption = t('workoutBuilder.commit.knowledge')
   } else if (isRepsVideo(video)) {
-    const sets = marker.sets?.length ?? 0
-
-    caption = `${sets} set${sets === 1 ? '' : 's'} · ${marker.reps} reps`
+    caption = t('workoutBuilder.commit.setsReps', {
+      sets: marker.sets?.length ?? 0,
+      reps: marker.reps
+    })
   } else if (isTutorialVideo(video) && marker.reps === 0) {
-    caption = 'marked as done'
+    caption = t('workoutBuilder.commit.markedDone')
   } else {
-    caption = `${marker.reps} rep${marker.reps === 1 ? '' : 's'}`
+    caption = t('workoutBuilder.commit.reps', {reps: marker.reps})
   }
 
   const mastery = Number(marker.mastery) || 0
   const xp = Number(marker.xp) || 0
 
   if (mastery > 0) {
-    return `${caption} · +${mastery} mastery`
+    return `${caption} · ${t('workoutBuilder.commit.mastery', {amount: mastery})}`
   }
 
   if (xp > 0) {
-    return `${caption} · +${xp} XP`
+    return `${caption} · ${t('workoutBuilder.commit.xp', {amount: xp})}`
   }
 
   return caption
 }
 
-function toggleActiveVideoChecked() {
+function toggleActiveVideoChecked(event) {
   // Immer die aktuelle Playlist-Zeile nutzen (Reps können sich
   // geändert haben, seit das Video aktiv wurde).
   const video = videoPlaylist.value.find(
@@ -3041,7 +3190,7 @@ function toggleActiveVideoChecked() {
     return
   }
 
-  toggleVideoChecked(video)
+  toggleVideoChecked(video, event)
 }
 
 /**
@@ -3085,18 +3234,18 @@ function uncheckAllVideos() {
   })
 
   if (unchecked === 0) {
-    Notify.create({
+    notify({
       type: 'info',
-      message: 'No videos are checked.'
+      message: t('workoutBuilder.toast.noneChecked')
     })
 
     return
   }
 
-  Notify.create({
+  notify({
     type: 'info',
-    message: `${unchecked} video${unchecked === 1 ? '' : 's'} removed from statistics.`,
-    caption: `${repsRemoved} rep${repsRemoved === 1 ? '' : 's'} un-tracked`,
+    message: t('workoutBuilder.toast.removedCount', {count: unchecked}),
+    caption: t('workoutBuilder.toast.untracked', {reps: repsRemoved}),
     timeout: 1800
   })
 }
@@ -3108,9 +3257,9 @@ function checkAllVideos() {
   storeWorkoutBuilder.ensureSession()
 
   if (videoPlaylist.value.length === 0) {
-    Notify.create({
+    notify({
       type: 'warning',
-      message: 'The playlist is empty.'
+      message: t('workoutBuilder.toast.emptyPlaylist')
     })
     return
   }
@@ -3144,22 +3293,37 @@ function checkAllVideos() {
     if (marker) {
       checked++
       repsTracked += marker.reps
+
+      // Genau eine Animation pro Checkbox, am Punkt der Checkbox:
+      // Skill-Reward (Mastery/XP) oder – ohne Skill – das Charakter-XP.
+      const point = checkboxPoint(video)
+      let shown = rewards
+
+      if (rewards.mastery === 0 && rewards.xp === 0) {
+        const characterXp = characterXpForCommit(video, marker)
+
+        shown = {mastery: 0, xp: characterXp}
+      }
+
+      if (shown.mastery > 0 || shown.xp > 0) {
+        announceSkillRewards({result: {rewards: shown}, point})
+      }
     }
   })
 
   if (checked === 0) {
-    Notify.create({
+    notify({
       type: 'info',
-      message: 'All videos are already checked.'
+      message: t('workoutBuilder.toast.allChecked')
     })
 
     return
   }
 
-  Notify.create({
+  notify({
     type: 'positive',
-    message: `${checked} video${checked === 1 ? '' : 's'} tracked in statistics.`,
-    caption: `${repsTracked} rep${repsTracked === 1 ? '' : 's'}`,
+    message: t('workoutBuilder.toast.trackedCount', {count: checked}),
+    caption: t('workoutBuilder.commit.reps', {reps: repsTracked}),
     timeout: 1800
   })
 }

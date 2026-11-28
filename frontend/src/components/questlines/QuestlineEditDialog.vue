@@ -148,6 +148,34 @@
             />
           </template>
         </div>
+
+        <!-- Start nach Seitenwechsel: Mini (Default) oder großer Dialog. -->
+        <div class="questline-editor__row q-mt-sm">
+          <q-select
+            v-model="draft.pageStartMode"
+            class="questline-editor__half"
+            :options="PAGE_START_MODE_OPTIONS"
+            option-label="label"
+            option-value="value"
+            emit-value
+            map-options
+            outlined
+            dense
+            label="Start bei Seitenwechsel"
+            options-dense
+          >
+            <template #option="scope">
+              <q-item v-bind="scope.itemProps">
+                <q-item-section>
+                  <q-item-label>{{ scope.opt.label }}</q-item-label>
+                  <q-item-label caption>
+                    {{ scope.opt.description }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-select>
+        </div>
       </q-card-section>
 
       <q-separator color="grey-7"/>
@@ -2418,6 +2446,19 @@ onBeforeUnmount(() => {
 
 // region FUNCTIONS
 
+const PAGE_START_MODE_OPTIONS = [
+  {
+    label: 'Mini (Kompaktleiste)',
+    value: 'mini',
+    description: 'Nach einem Seitenwechsel startet die Questline eingeklappt.'
+  },
+  {
+    label: 'Groß (Dialog)',
+    value: 'full',
+    description: 'Nach einem Seitenwechsel startet die Questline aufgeklappt.'
+  }
+]
+
 function createDraft() {
   if (!props.questline) {
     return {
@@ -2429,6 +2470,7 @@ function createDraft() {
       timeOfDay: DEFAULT_QUESTLINE_TIME_OF_DAY,
       timeWindowMinutes: DEFAULT_QUESTLINE_TIME_WINDOW_MINUTES,
       narratorMode: DEFAULT_QUESTLINE_NARRATOR_MODE,
+      pageStartMode: 'mini',
       presentation: 'dialog',
       narratorImageUrl: '',
       narratorName: '',
@@ -2449,7 +2491,7 @@ function createDraft() {
       ?? DEFAULT_QUESTLINE_TIME_WINDOW_MINUTES,
     narratorMode: props.questline.narratorMode
       ?? DEFAULT_QUESTLINE_NARRATOR_MODE,
-    presentation: props.questline.presentation === 'bubble'
+    pageStartMode: props.questline.pageStartMode === 'full' ? 'full' : 'mini',    presentation: props.questline.presentation === 'bubble'
       ? 'bubble'
       : 'dialog',
     narratorImageUrl: props.questline.narratorImageUrl ?? '',
@@ -3530,6 +3572,7 @@ function save() {
     timeOfDay: draft.value.timeOfDay,
     timeWindowMinutes: draft.value.timeWindowMinutes,
     narratorMode: draft.value.narratorMode,
+    pageStartMode: draft.value.pageStartMode === 'full' ? 'full' : 'mini',
     presentation: draft.value.presentation === 'bubble' ? 'bubble' : 'dialog',
     narratorImageUrl: normalizeNarratorImageUrl(draft.value.narratorImageUrl),
     narratorName: draft.value.narratorName.trim(),

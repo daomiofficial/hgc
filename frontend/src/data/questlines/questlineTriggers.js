@@ -44,6 +44,12 @@ export const QUESTLINE_TRIGGERS = [
     icon: 'mdi-clock-outline'
   },
   {
+    value: 'storyline-route',
+    label: 'Nach Storyline-Seitenwechsel',
+    description: 'Startet, wenn ein Storyline-Befehl eine interne Seite öffnet und keine andere Questline läuft (Fallback, z. B. der Storyline Keeper).',
+    icon: 'mdi-map-marker-path'
+  },
+  {
     value: 'manual',
     label: 'Nur manuell',
     description: 'Die Questline startet nicht automatisch, sondern nur auf Knopfdruck.',

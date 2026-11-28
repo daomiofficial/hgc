@@ -24,15 +24,26 @@
       class="questline-narrator"
       :class="{
         'questline-narrator--with-character': showCharacter,
-        'questline-narrator--collapsed': isCollapsed
+        'questline-narrator--collapsed': isCollapsed && !isPeek,
+        'questline-narrator--peek': isPeek,
+        'questline-narrator--growing': isGrowing
       }"
     >
       <div
-        v-show="!isCollapsed"
+        v-show="!isCollapsed && !isPeek"
         class="questline-narrator__expanded"
       >
-      <!-- HEADER -->
-      <q-card-section class="questline-narrator__header">
+      <!-- HEADER: Der komplette Kopf komprimiert (Expansion-Header). -->
+      <q-card-section
+        class="questline-narrator__header"
+        role="button"
+        tabindex="0"
+        aria-label="Narrator komprimieren"
+        @pointerdown="beginNarratorSwipe($event, false, true)"
+        @click="handleHeaderClick"
+        @keydown.enter.prevent="handleHeaderClick"
+        @keydown.space.prevent="handleHeaderClick"
+      >
         <q-icon
           name="mdi-account-voice"
           size="26px"
@@ -65,7 +76,7 @@
           color="primary"
           icon="mdi-volume-high"
           aria-label="Ton starten"
-          @click="resumeIntroSound"
+          @click.stop="resumeIntroSound"
         >
           <q-tooltip>Ton starten</q-tooltip>
         </q-btn>
@@ -77,7 +88,7 @@
           dense
           icon="mdi-chevron-down"
           aria-label="Narrator einklappen"
-          @click.stop="isCollapsed = true"
+          @click.stop="narratorUi.minimize()"
         >
           <q-tooltip>Einklappen</q-tooltip>
         </q-btn>
@@ -334,15 +345,33 @@
       </div>
 
       <q-card-section
-        v-show="isCollapsed"
+        v-show="isCollapsed && !isPeek"
         class="questline-narrator__collapsed"
         role="button"
         tabindex="0"
         aria-label="Narrator ausklappen"
-        @click="isCollapsed = false"
-        @keydown.enter.prevent="isCollapsed = false"
-        @keydown.space.prevent="isCollapsed = false"
+        @pointerdown="beginNarratorSwipe($event, false, true)"
+        @click="handleMiniClick"
+        @keydown.enter.prevent="narratorUi.expand()"
+        @keydown.space.prevent="narratorUi.expand()"
       >
+          <!-- Zurück: nur bei echter Historie (Fläche oder Schritt zurück). -->
+          <q-btn
+            v-if="hasSurfaceBack || !runner.isFirstStep"
+            class="toolbar-btn questline-narrator__mini-nav"
+            flat
+            round
+            dense
+            color="primary"
+            icon="mdi-chevron-left"
+            aria-label="Zurück"
+            @click.stop="goPrevious"
+          >
+            <q-tooltip>
+              {{ hasSurfaceBack ? `${surfaceBackLabel} schließen` : 'Zurück' }}
+            </q-tooltip>
+          </q-btn>
+
           <div class="questline-narrator__collapsed-avatar">
             <q-img
               v-if="displayImageUrl"
@@ -389,18 +418,19 @@
 
           <q-space/>
 
+          <!-- Weiter: nächster Schritt/Dialog; am Ende zurück zur Storyline. -->
           <q-btn
-            v-if="hasSurfaceBack"
-            class="toolbar-btn"
+            class="toolbar-btn questline-narrator__mini-nav"
             flat
             round
             dense
-            icon="mdi-arrow-left"
-            aria-label="Zurück"
-            @click.stop="goPrevious"
+            color="primary"
+            icon="mdi-chevron-right"
+            aria-label="Weiter"
+            @click.stop="goForward"
           >
             <q-tooltip>
-              {{ surfaceBackLabel }} schließen
+              {{ runner.isLastStep ? 'Zur Storyline' : 'Weiter' }}
             </q-tooltip>
           </q-btn>
 
@@ -411,11 +441,98 @@
             dense
             icon="mdi-chevron-up"
             aria-label="Narrator ausklappen"
-            @click.stop="isCollapsed = false"
+            @click.stop="narratorUi.expand()"
           >
             <q-tooltip>Ausklappen</q-tooltip>
           </q-btn>
+
+          <!-- Dritte Stufe: flache Leiste am unteren Bildschirmrand. -->
+          <q-btn
+            class="toolbar-btn questline-narrator__mini-peek"
+            flat
+            round
+            dense
+            icon="mdi-chevron-down"
+            aria-label="Narrator minimieren"
+            @click.stop="narratorUi.minimize()"
+          >
+            <q-tooltip>Minimieren</q-tooltip>
+          </q-btn>
         </q-card-section>
+
+        <!--
+          Minimiert: fünf gleich breite Flächen (je 1/5), 36 px hoch,
+          gleiche Breite wie Expanded/Mini.
+        -->
+        <div
+          v-if="isPeek"
+          class="questline-narrator__peek"
+          @pointerdown="beginNarratorSwipe($event, true, true)"
+        >
+          <q-btn
+            class="questline-narrator__peek-nav"
+            flat
+            dense
+            icon="mdi-chevron-left"
+            aria-label="Zurück"
+            @click.stop="handlePeekBack"
+          >
+            <q-tooltip>
+              {{ hasSurfaceBack
+                ? `${surfaceBackLabel} schließen`
+                : (runner.isFirstStep ? 'Zur Storyline' : 'Zurück') }}
+            </q-tooltip>
+          </q-btn>
+
+          <!-- Direkter Sprung zurück zur Storyline (wie im großen Fenster). -->
+          <q-btn
+            v-if="!isStorylinePage"
+            class="questline-narrator__peek-nav"
+            flat
+            dense
+            icon="mdi-book-open-page-variant-outline"
+            aria-label="Zur Storyline"
+            @click.stop="handlePeekStoryline"
+          >
+            <q-tooltip>Zur Storyline</q-tooltip>
+          </q-btn>
+
+          <q-btn
+            class="questline-narrator__peek-btn"
+            flat
+            dense
+            icon="mdi-chevron-up"
+            aria-label="Narrator vergrößern"
+            @click.stop="handlePeekClick"
+          >
+            <q-tooltip>Vergrößern</q-tooltip>
+          </q-btn>
+
+          <!-- Sofort schließen (Peek, Dialog und Questline). -->
+          <q-btn
+            class="questline-narrator__peek-nav"
+            flat
+            dense
+            icon="mdi-close"
+            aria-label="Narrator schließen"
+            @click.stop="handlePeekClose"
+          >
+            <q-tooltip>Schließen</q-tooltip>
+          </q-btn>
+
+          <q-btn
+            class="questline-narrator__peek-nav"
+            flat
+            dense
+            icon="mdi-chevron-right"
+            aria-label="Weiter"
+            @click.stop="handlePeekForward"
+          >
+            <q-tooltip>
+              {{ runner.isLastStep ? 'Zur Storyline' : 'Weiter' }}
+            </q-tooltip>
+          </q-btn>
+        </div>
     </q-card>
   </q-dialog>
 
@@ -526,7 +643,8 @@ const suggestionNotice = ref('')
 const isTyping = ref(false)
 // Einklapp-Zustand liegt im gemeinsamen Store, damit Antworten, die ein
 // Tool öffnen, den Narrator automatisch minimieren können.
-const {collapsed: isCollapsed} = storeToRefs(useStoreNarratorUi())
+const narratorUi = useStoreNarratorUi()
+const {collapsed: isCollapsed, peek: isPeek} = storeToRefs(narratorUi)
 
 let typeTimer = null
 let textNodes = []
@@ -606,8 +724,10 @@ function updateNarratorOffset() {
     return
   }
 
+  // Layout-Höhe messen (nicht die transformierte): Während des
+  // Wachstums-Übergangs darf `scaleY` den Freiraum nicht verfälschen.
   narratorOffset.value = Math.ceil(
-    element.getBoundingClientRect().height
+    element.offsetHeight || element.getBoundingClientRect().height
   ) + 16
 }
 
@@ -643,10 +763,11 @@ watch(
   {flush: 'post'}
 )
 
-// Beim Ein-/Ausklappen ändert sich die Kartenhöhe; den Seiten-Freiraum
-// sofort nachziehen, damit der Footer nicht auf dem alten Wert stehen bleibt.
+// Beim Ein-/Ausklappen (Peek ↔ groß) ändert sich die Kartenhöhe; den
+// Seiten-Freiraum sofort nachziehen, damit der Footer nicht auf dem alten
+// Wert stehen bleibt.
 watch(
-  isCollapsed,
+  [isCollapsed, isPeek],
   async () => {
     await nextTick()
     updateNarratorOffset()
@@ -690,17 +811,33 @@ watch(
   }
 )
 
-// Neue Questline startet immer aufgeklappt; innerhalb eines Laufs bleibt
-// der Einklapp-Zustand erhalten.
+// Neue Questline startet aufgeklappt oder – wenn das Gerät zuletzt die
+// Peek-Leiste nutzte – direkt minimiert; innerhalb eines Laufs bleibt der
+// Einklapp-Zustand erhalten.
 watch(
   () => runner.currentId,
   (id, previous) => {
     if (id && id !== previous) {
-      isCollapsed.value = false
+      if (storeConfig.settings.questlineNarratorPeek === true) {
+        narratorUi.minimize()
+      } else {
+        narratorUi.expand()
+      }
+
       clearSurfaceHistory()
     }
   }
 )
+
+// Peek-Stufe pro Gerät merken (`hgc-config`, kein Sync). Der Deep-Watcher
+// im MainLayout speichert die Settings automatisch.
+watch(isPeek, value => {
+  if (storeConfig.settings.questlineNarratorPeek === value) {
+    return
+  }
+
+  storeConfig.settings.questlineNarratorPeek = value
+})
 
 // Beim Schließen des Laufs gibt es nichts mehr zurückzuschließen.
 watch(
@@ -1059,13 +1196,251 @@ function advance() {
 
 // region NAVIGATION
 
+// ---------------------------------------------------------------------------
+// Wischgesten für die drei Narrator-Stufen:
+// expanded ↓ mini ↓ peek, peek ↑ mini ↑ expanded.
+// ---------------------------------------------------------------------------
+
+const SWIPE_MIN_DISTANCE = 36
+
+let narratorSwipeStart = null
+let narratorSwipeHandledClick = false
+let narratorSwipeFlagTimer = null
+
+// Peek → groß: kurzer Wachstums-Übergang (temporär ohne Mini-Stufe).
+const isGrowing = ref(false)
+let growTimer = null
+
+/**
+ * Öffnet aus der Peek-Leiste direkt die große Ansicht und spielt den
+ * Wachstums-Übergang (Padding/Inhalt blenden weich ein).
+ */
+function growToExpanded() {
+  narratorUi.expand()
+
+  isGrowing.value = true
+  clearTimeout(growTimer)
+  growTimer = window.setTimeout(() => {
+    isGrowing.value = false
+  }, 320)
+}
+
+/**
+ * Startet die Gestenerkennung. `allowInteractive` erlaubt den Start auf dem
+ * Peek-Button, `consumeClick` unterdrückt den Folge-Klick nach einem Wisch.
+ *
+ * @param {PointerEvent} event
+ * @param {boolean} [allowInteractive]
+ * @param {boolean} [consumeClick]
+ */
+function beginNarratorSwipe(event, allowInteractive = false, consumeClick = false) {
+  if (event.button !== undefined && event.button !== 0) {
+    return
+  }
+
+  const target = event.target
+
+  if (!(target instanceof Element)) {
+    return
+  }
+
+  if (
+    !allowInteractive &&
+    target.closest('button, a, input, textarea, select')
+  ) {
+    return
+  }
+
+  narratorSwipeStart = {
+    pointerId: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    consumeClick
+  }
+}
+
+/**
+ * Wertet die Geste beim Loslassen aus (global, damit ein Ende außerhalb der
+ * Leiste nicht verloren geht).
+ *
+ * @param {PointerEvent} event
+ */
+function finishNarratorSwipe(event) {
+  if (!narratorSwipeStart) {
+    return
+  }
+
+  const start = narratorSwipeStart
+
+  narratorSwipeStart = null
+
+  if (event.type === 'pointercancel') {
+    return
+  }
+
+  if (
+    event.pointerId !== undefined &&
+    event.pointerId !== start.pointerId
+  ) {
+    return
+  }
+
+  const dx = event.clientX - start.x
+  const dy = event.clientY - start.y
+
+  if (Math.abs(dy) < SWIPE_MIN_DISTANCE || Math.abs(dy) < Math.abs(dx)) {
+    return
+  }
+
+  if (start.consumeClick) {
+    narratorSwipeHandledClick = true
+    clearTimeout(narratorSwipeFlagTimer)
+    narratorSwipeFlagTimer = window.setTimeout(() => {
+      narratorSwipeHandledClick = false
+    }, 350)
+  }
+
+  if (dy > 0) {
+    stepNarratorDown()
+  } else {
+    stepNarratorUp()
+  }
+}
+
+/** Eine Stufe kleiner: expanded → Peek → schließen (Mini deaktiviert). */
+function stepNarratorDown() {
+  // Peek-Leiste: Down-Swipe schließt Keeper/Dialog/Questline sofort.
+  if (isPeek.value) {
+    runner.close()
+
+    return
+  }
+
+  if (!isCollapsed.value) {
+    narratorUi.minimize()
+  }
+}
+
+/** Eine Stufe größer: Peek → groß (Mini temporär deaktiviert). */
+function stepNarratorUp() {
+  if (isPeek.value) {
+    growToExpanded()
+    return
+  }
+
+  narratorUi.expand()
+}
+
+/** Klick nach einem Wisch schlucken (einmalig). */
+function consumeNarratorSwipeClick() {
+  if (!narratorSwipeHandledClick) {
+    return false
+  }
+
+  narratorSwipeHandledClick = false
+
+  return true
+}
+
+/** Kompletter Kopf komprimiert den Narrator (Expansion-Header). */
+function handleHeaderClick() {
+  if (consumeNarratorSwipeClick()) {
+    return
+  }
+
+  narratorUi.minimize()
+}
+
+/** Klick nach einem Wisch schlucken, sonst normal aufklappen. */
+function handleMiniClick() {
+  if (consumeNarratorSwipeClick()) {
+    return
+  }
+
+  narratorUi.expand()
+}
+
+/** Klick nach einem Wisch schlucken, sonst von Peek direkt groß öffnen. */
+function handlePeekClick() {
+  if (consumeNarratorSwipeClick()) {
+    return
+  }
+
+  growToExpanded()
+}
+
+/** Peek-Leiste links: zurück (Fläche schließen oder Schritt zurück). */
+function handlePeekBack() {
+  if (consumeNarratorSwipeClick()) {
+    return
+  }
+
+  goPrevious()
+}
+
+/** Peek-Leiste: Sprung zur Storyline. */
+function handlePeekStoryline() {
+  if (consumeNarratorSwipeClick()) {
+    return
+  }
+
+  goToStoryline()
+}
+
+/** Peek-Leiste: sofort schließen (Peek/Dialog/Questline). */
+function handlePeekClose() {
+  if (consumeNarratorSwipeClick()) {
+    return
+  }
+
+  runner.close()
+}
+
+/** Peek-Leiste rechts: weiter bzw. am Ende zurück zur Storyline. */
+function handlePeekForward() {
+  if (consumeNarratorSwipeClick()) {
+    return
+  }
+
+  goForward()
+}
+
 function goPrevious() {
   // Verlauf-artig: zuerst die zuletzt geöffnete Tool-Fläche schließen.
   if (closeSurface()) {
     return
   }
 
+  // Kein Verlauf mehr: zurück zur Storyline (Fallback).
+  if (runner.isFirstStep) {
+    goToStoryline()
+
+    return
+  }
+
   runner.previous()
+}
+
+/**
+ * Mini-Modus vorwärts: nächster Schritt/Dialog; am letzten Schritt zurück
+ * zur Storyline und die Questline schließen.
+ */
+function goForward() {
+  if (isTyping.value) {
+    finishTyping()
+
+    return
+  }
+
+  if (!runner.isLastStep) {
+    playNextSound(nextSound.value, soundVolume.value)
+    runner.next()
+
+    return
+  }
+
+  runner.close()
+  goToStoryline()
 }
 
 /**
@@ -1131,11 +1506,18 @@ function onKeydown(event) {
 onMounted(() => {
   runner.init()
   document.addEventListener('keydown', onKeydown)
+  window.addEventListener('pointerup', finishNarratorSwipe, true)
+  window.addEventListener('pointercancel', finishNarratorSwipe, true)
   skillTreeSettings.loadStore()
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('pointerup', finishNarratorSwipe, true)
+  window.removeEventListener('pointercancel', finishNarratorSwipe, true)
+  clearTimeout(narratorSwipeFlagTimer)
+  clearTimeout(growTimer)
+  narratorSwipeStart = null
   narratorResizeObserver?.disconnect()
   narratorResizeObserver = null
   narratorOffset.value = 0
@@ -1168,6 +1550,103 @@ onBeforeUnmount(() => {
 /* Eingeklappt: schmale Audio-Player-Leiste, unabhängig vom Charakter-Modus. */
 .questline-narrator--collapsed {
   width: min(760px, 94vw);
+
+  /* Gleichmäßiger Radius rundum – unten wie oben. */
+  border-radius: 4px;
+
+  overflow: hidden;
+}
+
+/*
+ * Dritte Stufe („peek"): flache Leiste am unteren Bildschirmrand.
+ * Gleiche Breite wie Expanded/Mini (Basis-Breite, im Charakter-Modus
+ * entsprechend breiter), Höhe 36 px, fünf gleich breite Flächen (je 1/5).
+ */
+.questline-narrator--peek {
+  height: 36px;
+  min-height: 0;
+
+  padding: 0;
+
+  /* Radius wie Mini, aber nur oben – unten sitzt die Leiste am Rand. */
+  border-radius: 4px 4px 0 0;
+
+  overflow: hidden;
+}
+
+.questline-narrator__peek {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+
+  height: 100%;
+
+  /* 1 px Innenabstand: Die Buttons enden an der Innenkante, der Rahmen
+   * der Leiste bleibt rundum sichtbar (kein Überlauf über die Border). */
+  padding: 0 1px;
+}
+
+.questline-narrator__peek-btn {
+  flex: 1 1 0;
+
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+
+  padding: 0;
+
+  border-radius: 0;
+
+  color: var(--q-primary);
+}
+
+.questline-narrator__peek-nav {
+  flex: 1 1 0;
+
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+
+  padding: 0;
+
+  border-radius: 0;
+
+  color: var(--q-primary);
+}
+
+.questline-narrator__peek-btn :deep(.q-icon),
+.questline-narrator__peek-nav :deep(.q-icon) {
+  font-size: 18px;
+}
+
+/*
+ * Peek → groß: kurzer Wachstums-Übergang. Die Karte wächst aus der unteren
+ * Kante heraus, Inhalt/Padding blenden weich ein.
+ */
+.questline-narrator--growing {
+  transform-origin: bottom center;
+
+  animation: narrator-grow 300ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes narrator-grow {
+  0% {
+    opacity: 0.55;
+    transform: scaleY(0.86) scaleX(0.985);
+  }
+
+  60% {
+    opacity: 1;
+    transform: scaleY(1.015) scaleX(1);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scaleY(1) scaleX(1);
+  }
 }
 
 .questline-narrator__collapsed {
@@ -1179,6 +1658,16 @@ onBeforeUnmount(() => {
   padding: 12px 14px;
 
   cursor: pointer;
+}
+
+/*
+ * Wischgesten (3 Stufen): vertikale Gesten gehören dem Narrator, damit die
+ * Seite beim Swipen auf Kopf-/Mini-/Peek-Leiste nicht mitscrollt.
+ */
+.questline-narrator__header,
+.questline-narrator__collapsed,
+.questline-narrator__peek {
+  touch-action: pan-x;
 }
 
 .questline-narrator__collapsed-avatar {
@@ -1239,6 +1728,8 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 12px;
+
+  cursor: pointer;
 }
 
 .questline-narrator__heading {

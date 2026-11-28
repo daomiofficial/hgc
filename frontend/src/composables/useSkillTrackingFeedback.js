@@ -38,7 +38,9 @@ export function useSkillTrackingFeedback() {
       spawnSkillReward({
         type: 'mastery',
         amount: rewards.mastery,
-        individually
+        individually,
+        x: point?.x,
+        y: point?.y
       })
     }
 
@@ -46,7 +48,9 @@ export function useSkillTrackingFeedback() {
       spawnSkillReward({
         type: 'xp',
         amount: rewards.xp,
-        individually
+        individually,
+        x: point?.x,
+        y: point?.y
       })
     }
 

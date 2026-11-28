@@ -97,15 +97,16 @@ Security und Privatsphäre sind bei HGC nicht nur Pflicht, sondern ein
 | Nutzerdaten | `localStorage` (Envelope) | Klartext, Gerätezugriff = Datenzugriff | implementiert, akzeptiert |
 | Offline-Handles | IndexedDB `hgc` / `fileSystem` | Browser-Permission pro Ordner | implementiert |
 | Vollbackup | Datei (Download) | Klartext-JSON, Nutzer muss sie schützen | implementiert |
-| Sync-Payload | `public.hgc_sync_docs.payload` | RLS pro User, **keine E2EE** | erwartet, nicht versioniert |
+| Sync-Payload | `public.hgc_sync_docs.payload` | RLS pro User; Journal, Storyline & Fokus-Tripel E2EE via `dataVault` (Rest Klartext) | umgesetzt (3 Stores), übrige erwartet |
 | Chat-Nachricht | `public.chat_messages.ciphertext` | E2EE, Server sieht Ciphertext | implementiert |
 | Chat-Key | `public.chat_keys` + lokale IndexedDB | Public Key + wrapped private Key | implementiert |
 | Share-Snapshot | `public.share_payloads` | Klartext, Sanitize, unlisted | Client implementiert, Migration offen |
 | Auth-Session | Browser (Supabase) | JWT, RLS | implementiert |
 | Logs | `public.app_logs` | keine Secrets, Retention | Client implementiert, Migration offen |
 
-**Wichtig:** Cloud-Sync und Backups sind **nicht Ende-zu-Ende-verschlüsselt**.
-Der Server bzw. wer Zugriff auf die Backup-Datei hat, kann die Inhalte lesen.
+**Wichtig:** Backups sind **nicht Ende-zu-Ende-verschlüsselt**; beim Sync ist
+aktuell nur das Journal E2EE (Daten-Tresor), alle anderen Stores bleibt der
+Server im Klartext lesbar.
 
 ---
 
@@ -177,9 +178,11 @@ Grundregeln:
 
 ## 6. Sync-Sicherheit
 
-- 18 Stores werden synchronisiert; Payload ist **Klartext-JSON** (u. a.
-  Charakter-Profil, Questlines, Schlaf-Tracker, Journal/Tagebuchtexte,
-  user-eigene Sprachtexte, Icon-Bibliothek).
+- 20 Stores werden synchronisiert; **Journal, Storyline-Verlauf & Fokus-Tripel-Vorlagen** verschlüsselt
+  (`services/crypto/dataVault.js`: PBKDF2-Master aus dem Login-Passwort,
+  HKDF pro Store, AES-GCM; Server sieht Ciphertext, kein Schlüssel auf dem
+  Server). Übrige Payloads sind **Klartext-JSON** (u. a. Charakter-Profil,
+  Questlines, Schlaf-Tracker, Sprachtexte, Icon-Bibliothek).
 - Server-Funktion `hgc_sync_push` hat einen Revisions-Guard
   (`p_expected_revision`); Client nutzt ihn als Preflight.
 - Client-Sicherheit:
@@ -190,7 +193,7 @@ Grundregeln:
   - Account-Guard (`lastSyncedAccountId`).
 - Realtime: `hgc_sync_docs` muss in `supabase_realtime` sein; RLS gilt auch
   für Realtime. Signal enthält `store_key`.
-- **Keine E2EE:** Supabase kann die Payloads lesen.
+- **E2EE nur für `ENCRYPTED_SYNC_KEYS` (Journal, Storyline, Fokus-Tripel):** Master = PBKDF2(Login-Passwort, 250k), pro Store HKDF + AES-GCM; Supabase kann andere Payloads weiter lesen.
 - Kein anonymer Sync vorgesehen.
 
 ### Zu prüfen
@@ -323,7 +326,7 @@ pgcrypto-Schema). Der Roh-Token liegt ausschließlich lokal beim Ersteller.
 
 ## 10. Lokale Dateien & Offline
 
-- File System Access: Handles in IndexedDB (`videoDirectory`, `musicDirectory`); Berechtigungen nur nach explizitem Klick (`localFileAccessStore`), Seiten prüfen nur `queryPermission()`. **Schreiben** nur auf eine einzelne MP3 per `showOpenFilePicker` (Einzeldatei-Recht) + `createWritable({keepExistingData})`; Handle wird nicht gespeichert, nur das POPM-Rating-Byte gepatcht.
+- File System Access: Handles in IndexedDB (`videoDirectory`, `musicDirectory`); Berechtigungen nur nach explizitem Klick (`localFileAccessStore`), Seiten prüfen nur `queryPermission()`. **Schreiben** auf eine MP3 per `showOpenFilePicker` + `createWritable({keepExistingData})` (nur POPM-Byte). **Rename** bevorzugt `FileSystemHandle.move()` (Einzeldatei); Fallback ist Kopie + `removeEntry` im Musikordner und braucht `readwrite` auf den Ordner. **Tags** schreiben TXXX `HGC-TAGS` in den vorhandenen ID3-Tag (nur mit Padding, Audio bleibt unverändert). Handles werden nicht gespeichert.
 - Keine Dateiinhalte werden hochgeladen; nur Pfade/Metadaten in lokalen Stores.
 - `hgc-video-library` und `hgc-music` sind **nicht im Cloud-Sync**, aber im
   Vollbackup. Lokale Pfade sind gerätespezifisch und können beim Teilen
@@ -473,16 +476,13 @@ Vor einem Release / bei Review:
 
 | Datum | Prüfer | Änderung / Ergebnis |
 |---|---|---|
-| 17.11.2026 | Agent + Nico | Initiale Security-Strategie angelegt; RLS-/Migrations-Drift und Share-MD5 dokumentiert |
-| 17.11.2026 | Agent | Share Phase 1 im Client umgesetzt (RPC-Wrapper, Sanitize, 256-KB-Block, Gast-Speicher, Dialog, Vorschau/Import, "Meine Links", `appLogger`). Manage-Token-Hash auf SHA-256 umgestellt (SEC-03 erledigt). Migration 06 weiterhin offen; fehlende serverseitige Schema-Validierung als SEC-16 dokumentiert. |
-| 17.11.2026 | Agent | CSP Report-Only in `public/_headers`; `NoteModule` auf `RichTextView` umgestellt; `SkillTree.hasRichTextContent` sanitisiert. Nächster Schritt: Testmatrix + Enforcement. |
+| 17.11.2026 | Agent + Nico | Initiale Security-Strategie; RLS-/Migrations-Drift + Share-MD5 dokumentiert. Share Phase 1 im Client (RPC-Wrapper, Sanitize, 256-KB-Block, Gast-Speicher, Dialog, `appLogger`), Token-Hash auf SHA-256 (SEC-03 erledigt), Migration 06 offen, fehlende Server-Validierung als SEC-16. CSP Report-Only in `public/_headers`; `NoteModule` → `RichTextView`, `hasRichTextContent` sanitisiert; nächster Schritt: Testmatrix + Enforcement. |
 | 17.11.2026 | Agent | Charakter-Verlauf wird aus vorhandenen Statistik-Buchungen rekonstruiert; keine neue Speicherung, kein neues Sync-Feld, keine neuen Empfänger. |
 | 18.11.2026 | Agent | Eigene Lebensmittel (`hgc-nutrition.customFoods`, Schema 4) sind Nutzerdaten im bestehenden Sync-/Backup-Store; Archiv statt Hard-Delete, keine neuen Empfänger/Secrets. |
-| 21.11.2026 | Agent | UI-Sprache folgt nur noch der Browsersprache (`hgc-locale` entfällt, keine Einstellung mehr übertragen). User-Sprachtexte neu in `hgc-language-texts` (Sync + Fullbackup, Klartext-Payload wie alle Stores, keine neuen Empfänger/Secrets). |
-| 22.11.2026 | Agent | Icon-Bibliothek (`hgc-icons`) für Favoriten/zuletzt genutzte Icons: Sync + Fullbackup, Einträge mit `id`/`updatedAt`, keine neuen Empfänger/Secrets. Sync damit 16 Stores. |
+| 21.–22.11.2026 | Agent | UI-Sprache folgt nur noch der Browsersprache (`hgc-locale` entfällt). User-Sprachtexte neu in `hgc-language-texts` (Sync + Fullbackup, Klartext-Payload wie alle Stores). Icon-Bibliothek (`hgc-icons`, Favoriten/zuletzt) mit `id`/`updatedAt` im Sync; damit 16 Stores. Keine neuen Empfänger/Secrets. |
 | 24.11.2026 | Agent | Offline-Files-Dialog bündelt die Ordner-Aktionen (Header + Player-Zahnrad); „Aktualisieren“ prüft zuerst `queryPermission` und scannt nur bei erteilter Freigabe – kein neuer Prompt, keine neuen Empfänger/Secrets. |
-| 27.11.2026 | Agent | Musik-Bewertung schreibt POPM in eine einzelne MP3: `showOpenFilePicker` (Einzeldatei-Recht), Pfadprüfung via `resolve()`, 1-Byte-Patch, Handle nicht persistiert; kein Ordner-Schreibrecht, keine neuen Empfänger. |
-| 27.11.2026 | Agent | Musik-Online-Library: YouTube-Thumbnails (`i.ytimg.com`) laden beim Anzeigen, Videos öffnen als `youtube-nocookie`-Embed erst per Klick; Playlist-Import über Data API v3, API-Key nur lokal in `hgc-config` und aus Fullbackups entfernt. |
+| 27.11.2026 | Agent | Musik-Bewertung schreibt POPM in eine einzelne MP3: `showOpenFilePicker` (Einzeldatei-Recht), Pfadprüfung via `resolve()`, 1-Byte-Patch, Handle nicht persistiert; **Rename** nutzt `move()` oder im Fallback Ordner-`readwrite` (Kopie + löschen); **Tags:** TXXX im vorhandenen ID3-Tag, kein Audio-Rewrite, keine neuen Empfänger. |
+| 27.11.2026 | Agent | Musik-Online-Library: Thumbnails (`i.ytimg.com`) laden erst beim Anzeigen, Videos als `youtube-nocookie`-Embed per Klick; Import über Data API v3, API-Key nur lokal in `hgc-config` (aus Fullbackups entfernt). **Journal-Sync E2EE (Stufe 1):** `services/crypto/` (kdf/aes/dataVault); Master = PBKDF2(Login-Passwort), pro Store HKDF + AES-GCM, versiegelt nur `ENCRYPTED_SYNC_KEYS` (Journal, Storyline, Fokus-Tripel-Vorlagen); kein Schlüssel auf dem Server, Logout sperrt; Passwortwechsel braucht Rotation (TODO); Backups bleiben Klartext; Chat-Crypto nutzt dieselben Bausteine (bytetreu). |
 
 ---
 

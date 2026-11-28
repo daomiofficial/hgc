@@ -12,7 +12,9 @@ export const STATISTICS_TABS = [
   {value: 'character', label: 'Charakter'},
   {value: 'workout', label: 'Workout'},
   {value: 'todo', label: 'ToDo'},
-  {value: 'nutrition', label: 'Ernährung'}
+  {value: 'nutrition', label: 'Ernährung'},
+  // Fünfter Tab rechts von Ernährung: Aktivitäts-Bars (Design-Gerüst).
+  {value: 'activities', label: 'Aktivitäten'}
 ]
 
 export function isStatisticsTab(value) {

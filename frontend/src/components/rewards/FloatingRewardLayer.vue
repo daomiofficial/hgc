@@ -39,7 +39,11 @@
         class="floating-reward"
         :class="[
           `floating-reward--${item.motion}`,
-          { 'floating-reward--uppercase': item.uppercase }
+          {
+            'floating-reward--uppercase': item.uppercase,
+            'floating-reward--blur': item.motion === 'float' ||
+              item.motion === 'fountain'
+          }
         ]"
         :style="rewardStyle(item)"
       >
@@ -213,10 +217,38 @@ function sparkleStyle (item, index) {
   letter-spacing: 0.02em;
   white-space: nowrap;
 
-  /* Weiche Kontur für alle Typen – funktioniert auch mit Verlaufs-Text. */
-  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.6));
-
   will-change: transform, opacity;
+}
+
+/* XP/Mastery: Blur hinter der Zahl, weich nach außen auslaufend.
+   Der Blur sitzt auf einem Pseudo-Element (kein Filter auf dem Parent),
+   damit der Backdrop die Seite sieht; die Maske blendet die Kante aus. */
+.floating-reward--blur::before {
+  content: '';
+
+  position: absolute;
+  inset: -22px -30px;
+
+  z-index: 0;
+
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--reward-color) 8%, transparent);
+
+  backdrop-filter: blur(8px) saturate(1.1);
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+
+  -webkit-mask-image: radial-gradient(
+    ellipse at center,
+    #000 30%,
+    transparent 72%
+  );
+  mask-image: radial-gradient(
+    ellipse at center,
+    #000 30%,
+    transparent 72%
+  );
+
+  pointer-events: none;
 }
 
 .floating-reward--uppercase {
@@ -314,6 +346,9 @@ function sparkleStyle (item, index) {
   display: flex;
   align-items: center;
   gap: 0.35em;
+
+  /* Weiche Kontur - funktioniert auch mit Verlaufs-Text. */
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.6));
 }
 
 /* Verlauf von fast weiß über die Akzentfarbe in den dunklen Ton. */
@@ -328,6 +363,11 @@ function sparkleStyle (item, index) {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+
+  /* Glow in der Reward-Farbe (XP/Mastery/Stufe). */
+  filter:
+    drop-shadow(0 0 4px var(--reward-color))
+    drop-shadow(0 0 10px color-mix(in srgb, var(--reward-color) 70%, transparent));
 }
 
 /* --- Level-Up: springende Zahl --- */
@@ -513,15 +553,17 @@ function sparkleStyle (item, index) {
     transform: translate(-50%, -50%) scale(0.55);
   }
 
-  15% {
+  /* Section 1: Zoom-/Bubble-Pop, ~1 s. */
+  10% {
     opacity: 1;
     transform: translate(-50%, -60%) scale(1.22);
   }
 
-  30% {
+  16.7% {
     transform: translate(-50%, -70%) scale(1);
   }
 
+  /* Section 2: Zurückbouncen, nach oben floaten und ~5 s ausfaden. */
   100% {
     opacity: 0;
     transform: translate(calc(-50% + var(--drift)), -240%) scale(0.9);
@@ -534,7 +576,8 @@ function sparkleStyle (item, index) {
     transform: translate(-50%, -50%) translate(0, 0) scale(0.35) rotate(0deg);
   }
 
-  12% {
+  /* Section 1: Bubble-Pop, ~1 s. */
+  10% {
     opacity: 1;
     transform:
       translate(-50%, -50%)
@@ -543,7 +586,7 @@ function sparkleStyle (item, index) {
       rotate(calc(var(--tilt) * 0.5));
   }
 
-  45% {
+  16.7% {
     opacity: 1;
     transform:
       translate(-50%, -50%)
@@ -552,6 +595,7 @@ function sparkleStyle (item, index) {
       rotate(var(--tilt));
   }
 
+  /* Section 2: Nach oben wegziehen und ~5 s ausfaden. */
   100% {
     opacity: 0;
     transform:
@@ -609,20 +653,23 @@ function sparkleStyle (item, index) {
     transform: translate(-50%, -50%) scale(0.4);
   }
 
-  12% {
+  /* Section 1: Pop – gleiche absolute Dauer wie vorher (~0,3 s / 0,6 s). */
+  6.98% {
     opacity: 1;
     transform: translate(-50%, -55%) scale(1.3);
   }
 
-  24% {
+  13.95% {
     transform: translate(-50%, -58%) scale(1);
   }
 
-  76% {
+  /* Halten – unverändert (~1,35 s). */
+  44.19% {
     opacity: 1;
     transform: translate(-50%, -62%) scale(1);
   }
 
+  /* Ausfaden + Aufsteigen: 4× so lang wie vorher (langsames Rausfaden). */
   100% {
     opacity: 0;
     transform: translate(calc(-50% + var(--drift)), -100%) scale(0.95);
@@ -635,20 +682,23 @@ function sparkleStyle (item, index) {
     transform: translate(-50%, -50%) scale(0.3);
   }
 
-  8% {
+  /* Pop – gleiche absolute Dauer wie vorher (~0,3 s / 0,35 s). */
+  5.19% {
     opacity: 1;
     transform: translate(-50%, -52%) scale(1.16);
   }
 
-  18% {
+  11.69% {
     transform: translate(-50%, -54%) scale(1);
   }
 
-  82% {
+  /* Halten – unverändert. */
+  53.24% {
     opacity: 1;
     transform: translate(-50%, -56%) scale(1);
   }
 
+  /* Ausfaden + Aufsteigen: 4× so lang wie vorher (langsames Rausfaden). */
   100% {
     opacity: 0;
     transform: translate(-50%, -72%) scale(1.04);

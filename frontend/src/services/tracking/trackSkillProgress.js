@@ -24,6 +24,7 @@ import {
 } from '@/services/skilltree/skillTrackingRewards'
 import {
   masteryLevelFromValue,
+  masteryThresholdsFor,
   xpLevelFromValue
 } from '@/utils/skilltree/skillProgress'
 
@@ -70,6 +71,10 @@ function readSkillSnapshot(skillRef) {
  */
 function buildResult({skillRef, before, entry}) {
   const after = readSkillSnapshot(skillRef)
+  // Stufen-Sprünge folgen dem Cap des Trees (Dance 1000 → 200er-Schritte).
+  const masteryThresholds = masteryThresholdsFor(
+    stores().skills.getMasteryMax(skillRef?.treeId)
+  )
 
   return {
     entry,
@@ -81,8 +86,8 @@ function buildResult({skillRef, before, entry}) {
     },
     levels: {
       mastery: {
-        from: masteryLevelFromValue(before.mastery),
-        to: masteryLevelFromValue(after.mastery)
+        from: masteryLevelFromValue(before.mastery, masteryThresholds),
+        to: masteryLevelFromValue(after.mastery, masteryThresholds)
       },
       xp: {
         from: xpLevelFromValue(before.xp),

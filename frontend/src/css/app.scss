@@ -135,10 +135,10 @@ body {
 }
 
 
-/* Narrator-Dialog offen: am Seitenende wird ein Block in Dialoghöhe
-   angehängt (kein Viewport-Padding). So entsteht der Freiraum erst beim
-   Scrollen bis zum Ende. Skilltree/Music setzen die Variable auf 0. */
-.main-layout--narrator-open .q-page::after {
+/* Narrator/Player offen: Seiten OHNE WrapperCard bekommen am Ende einen
+   Block in Overlay-Höhe (WrapperCard-Seiten regeln das über ihr
+   `padding-bottom`). So entsteht der Freiraum erst beim Scrollen. */
+.main-layout--narrator-open .q-page:not(:has(.wrapper-card))::after {
   content: '';
   display: block;
   flex: 0 0 auto;
@@ -159,4 +159,77 @@ body {
    tritt aber während des Vollbilds vollständig zurück. */
 body.video-fullscreen .questline-narrator-dialog {
   display: none !important;
+}
+
+/*
+ * Fade-Trenner unter Seiten-Headern (global, alle Größen):
+ * 2 px Streifen, 100 % TRANSPARENT – reines Fenster, der Content darunter
+ * läuft per margin -2 px hindurch und ist dort in voller Farbe sichtbar
+ * (kein Schleier, kein Eigenschatten). Die Schattenbox dockt erst hart an
+ * der Unterkante an (top: 100 %) und dunkelt nur abwärts aus – kein
+ * Overflow auf den Streifen.
+ * Verwendung: `class="hgc-fade-separator"` an einem `q-separator`.
+ */
+.hgc-fade-separator {
+  position: relative;
+  z-index: 1;
+
+  height: 2px;
+  min-height: 2px;
+
+  /* Quasar dämpft Separatoren über opacity – hier volle Kontrolle. */
+  opacity: 1 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+
+  /* Content rückt 2 px hoch hinter den Streifen. */
+  margin-bottom: -2px;
+
+  overflow: visible;
+}
+
+body.body--dark .hgc-fade-separator {
+  background: transparent !important;
+}
+
+.hgc-fade-separator::after {
+  content: '';
+
+  position: absolute;
+
+  /* Startet exakt an der Unterkante – Überlauf auf den Streifen: keiner. */
+  top: 100%;
+  right: 0;
+  left: 0;
+
+  height: 12px;
+
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.28),
+    rgba(0, 0, 0, 0)
+  );
+
+  pointer-events: none;
+}
+
+body.body--dark .hgc-fade-separator::after {
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.6),
+    rgba(0, 0, 0, 0)
+  );
+}
+
+/* Notifications: horizontal wegwischbar (Boot `notify-swipe`). Vertikal
+   bleibt Scrollen erlaubt, der Wisch läuft über Pointer Events. */
+.q-notification {
+  touch-action: pan-y;
+  will-change: transform;
+
+  user-select: none;
+}
+
+.q-notification.hgc-notification--dragging {
+  cursor: grabbing;
 }

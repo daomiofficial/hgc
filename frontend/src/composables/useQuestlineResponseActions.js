@@ -172,6 +172,10 @@ export function useQuestlineResponseActions() {
       return {questlineId: target}
     }
 
+    if (trigger === 'open-ui' && target) {
+      return {ui: target}
+    }
+
     return null
   }
 
@@ -256,6 +260,41 @@ export function useQuestlineResponseActions() {
    */
   function followBranch(response) {
     runner.followResponseBranch(response)
+  }
+
+  /**
+   * Öffnet eine bestehende Oberfläche (`settings`, `layout`, `offline`,
+   * `profile-tracking`). Genutzt von `runResponse` (open-ui) und den
+   * klickbaren Aktions-Zeilen der Storyline.
+   *
+   * @param {string} target Ziel-Fläche
+   */
+  function openUiTarget(target) {
+    const ui = useStoreUiSurfaces()
+
+    // Header-Menüs hängen an den Header-Buttons; ein ausgeblendeter
+    // Header würde sie ohne Bezugspunkt öffnen.
+    if (target === 'settings' || target === 'layout') {
+      const layoutHeader = useLayoutHeaderStore()
+
+      if (!layoutHeader.headerVisible) {
+        layoutHeader.revealHeader()
+      }
+    }
+
+    if (target === 'settings') {
+      ui.openSettingsMenu()
+    } else if (target === 'layout') {
+      ui.openLayoutMenu()
+    } else if (target === 'offline') {
+      ui.openOfflineDialog()
+    } else if (target === 'profile-tracking') {
+      ui.openProfileTracking()
+
+      if (router.currentRoute.value.path !== '/profile') {
+        router.push('/profile')
+      }
+    }
   }
 
   async function runResponse(response, {questlineTitle = ''} = {}) {
@@ -418,31 +457,7 @@ export function useQuestlineResponseActions() {
     }
 
     if (response.trigger === 'open-ui') {
-      const ui = useStoreUiSurfaces()
-
-      // Header-Menüs hängen an den Header-Buttons; ein ausgeblendeter
-      // Header würde sie ohne Bezugspunkt öffnen.
-      if (response.target === 'settings' || response.target === 'layout') {
-        const layoutHeader = useLayoutHeaderStore()
-
-        if (!layoutHeader.headerVisible) {
-          layoutHeader.revealHeader()
-        }
-      }
-
-      if (response.target === 'settings') {
-        ui.openSettingsMenu()
-      } else if (response.target === 'layout') {
-        ui.openLayoutMenu()
-      } else if (response.target === 'offline') {
-        ui.openOfflineDialog()
-      } else if (response.target === 'profile-tracking') {
-        ui.openProfileTracking()
-
-        if (router.currentRoute.value.path !== '/profile') {
-          router.push('/profile')
-        }
-      }
+      openUiTarget(response.target)
 
       // Zurück-Pfeil: Verlauf der geöffneten Flächen.
       toolSurfaces.push(response.target)
@@ -589,6 +604,7 @@ export function useQuestlineResponseActions() {
     responseTooltip,
     responseActionLabel,
     isResponseActionable,
+    openUiTarget,
     runResponse,
     handleSuggestion
   }

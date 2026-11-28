@@ -24,7 +24,11 @@ import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 import {getDateKeyRange, getLocalDateKey} from '@/utils/dateUtils'
-import {MASTERY_MAX, masteryLevelFromValue} from '@/utils/skilltree/skillProgress'
+import {
+  MASTERY_MAX,
+  masteryLevelFromValue,
+  masteryThresholdsFor
+} from '@/utils/skilltree/skillProgress'
 
 function activityFromEntry(entry) {
   if (entry?.type === 'skill') {
@@ -212,6 +216,7 @@ export function useCharacterHistory() {
       }
 
       let masteryTotal = 0
+      let masteryMaxTotal = 0
       let activeSkills = 0
       let masteredSkills = 0
       let skillXpTotal = 0
@@ -238,10 +243,13 @@ export function useCharacterHistory() {
         skillXpTotal += xp
 
         if (skill.isActive) {
+          const skillMasteryMax = Number(skill.masteryMax) || MASTERY_MAX
+
           masteryTotal += mastery
+          masteryMaxTotal += skillMasteryMax
           activeSkills += 1
 
-          if (mastery >= MASTERY_MAX) {
+          if (mastery >= skillMasteryMax) {
             masteredSkills += 1
           }
 
@@ -250,7 +258,10 @@ export function useCharacterHistory() {
             skill.masteryDisplay === 'levels' &&
             skill.pointStat
           ) {
-            const level = masteryLevelFromValue(mastery)
+            const level = masteryLevelFromValue(
+              mastery,
+              masteryThresholdsFor(skillMasteryMax)
+            )
             characterPoints[skill.pointStat] += level
             characterPointTotal += level
           }
@@ -260,8 +271,8 @@ export function useCharacterHistory() {
       return {
         date,
         masteryTotal,
-        masteryAveragePercent: activeSkills > 0
-          ? Math.round((masteryTotal / activeSkills / MASTERY_MAX) * 100)
+        masteryAveragePercent: masteryMaxTotal > 0
+          ? Math.round((masteryTotal / masteryMaxTotal) * 100)
           : 0,
         skillXpTotal,
         activeSkills,

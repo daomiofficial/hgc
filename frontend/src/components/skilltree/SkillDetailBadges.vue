@@ -80,6 +80,12 @@ const props = defineProps({
     default: 0
   },
 
+  // Mastery-Cap des Trees (Dance: 1000, Default 10000).
+  masteryMax: {
+    type: Number,
+    default: MASTERY_MAX
+  },
+
   focusTier: {
     type: Number,
     default: 0
@@ -106,7 +112,7 @@ const rarityColor = computed(
 
 // „Gemeistert“ hängt an der vollen Mastery, nicht am An/Aus-Zustand.
 const mastered = computed(
-  () => (Number(props.mastery) || 0) >= MASTERY_MAX
+  () => (Number(props.mastery) || 0) >= Number(props.masteryMax)
 )
 
 const stateActive = computed(

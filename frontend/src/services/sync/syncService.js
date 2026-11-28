@@ -48,6 +48,14 @@
 
 import {supabase, setKeepaliveNext} from '@/services/supabase'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {
+  ensureVaultRestored,
+  isSealedPayload,
+  lockVault,
+  openSyncPayload,
+  sealSyncPayload,
+  unlockWithPassword
+} from '@/services/crypto/dataVault'
 import {storageService} from '@/services/storage/storageService'
 import {
   CURRENT_SCHEMA_VERSION,
@@ -89,6 +97,17 @@ import {pendingMergeStore} from '@/services/sync/pendingMerge'
 // referenzieren lokale Ordner über die File System Access API; die
 // relativen Pfade sind nur auf dem jeweiligen Gerät gültig. Ein Sync
 // würde auf dem zweiten Gerät lediglich "fehlende Dateien" erzeugen.
+// E2EE-Stores (Daten-Tresor, `services/crypto/dataVault.js`): deren
+// Sync-Payload wird vor dem Push versiegelt und nach dem Pull geöffnet.
+// Bewusst klein halten – Versiegelung kostet PBKDF2/HKDF-Zeit und macht
+// den Cloud-Bestand ohne Login-Passwort unlesbar (Passwortwechsel =
+// Rotation nötig, siehe TODO).
+const ENCRYPTED_SYNC_KEYS = new Set([
+  STORAGE_KEYS.journal,
+  STORAGE_KEYS.storyline,
+  STORAGE_KEYS.focusTriplet
+])
+
 const SYNC_STORES = [
   {
     key: STORAGE_KEYS.workoutStatistics,
@@ -211,6 +230,23 @@ const SYNC_STORES = [
     key: STORAGE_KEYS.journal,
     label: 'Journal',
     unit: 'Tage',
+    omitField: null
+  },
+  {
+    // Storyline-Chat-Verlauf + Schnellstart-Buttons. Nachrichten sind
+    // append-only mit stabilem `id` (+ `at`-Stempel) → Eintrags-Merge,
+    // Löschen (Eintrag-Löschen im Chat) gewinnt. Versiegelt wie Journal.
+    key: STORAGE_KEYS.storyline,
+    label: 'Storyline-Verlauf',
+    unit: 'Einträge',
+    omitField: null
+  },
+  {
+    // Fokus-Tripel-Vorlagen (Awareness/Focus/Release): fester
+    // Tab-Schlüssel + updatedAt je Text → LWW pro Reiter.
+    key: STORAGE_KEYS.focusTriplet,
+    label: 'Fokus-Tripel-Vorlagen',
+    unit: 'Vorlagen',
     omitField: null
   },
   {
@@ -613,9 +649,17 @@ function migrateServerPayload(payload, storeKey) {
  * @returns {Promise<number>} Der neue Zählstand
  */
 async function rpcPush(storeKey, data, {expectedRevision, keepalive = false}) {
-  const payload = {
+  let payload = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     data
+  }
+
+  // E2EE-Stores verlassen das Gerät nur als Ciphertext (Daten-Tresor).
+  if (ENCRYPTED_SYNC_KEYS.has(storeKey)) {
+    const user = await assertAuthenticated().catch(() => null)
+
+    await ensureVaultRestored(user?.id)
+    payload = await sealSyncPayload(storeKey, payload)
   }
 
   if (keepalive) {
@@ -726,6 +770,14 @@ async function signInOrSignUp(emailKontoName, password) {
     cachedAuthUser = user
     cachedAuthAt = Date.now()
 
+    // Tresor entsperren: Master = PBKDF2(Login-Passwort). Darf den
+    // Login nie blockieren, daher best-effort.
+    try {
+      await unlockWithPassword(user.id, password)
+    } catch (error) {
+      console.warn('[Vault] Entsperren beim Login fehlgeschlagen:', error)
+    }
+
     return user
   }
 
@@ -758,6 +810,12 @@ async function signInOrSignUp(emailKontoName, password) {
     cachedAuthUser = signUpData.user
     cachedAuthAt = Date.now()
 
+    try {
+      await unlockWithPassword(signUpData.user.id, password)
+    } catch (error) {
+      console.warn('[Vault] Entsperren beim Anlegen fehlgeschlagen:', error)
+    }
+
     return signUpData.user
   }
 
@@ -782,6 +840,9 @@ async function signInOrSignUp(emailKontoName, password) {
 async function signOut() {
   cachedAuthUser = null
   cachedAuthAt = 0
+
+  // Tresor vollständig sperren (Memory + lokaler Cache).
+  await lockVault()
 
   try {
     await supabase.auth.signOut()
@@ -853,6 +914,15 @@ async function fetchServerDoc(storeKey) {
   }
 
   if (data) {
+    // Versiegelte Serverstände transparent entsiegeln, bevor sie wie
+    // bisher geprüft und migriert werden.
+    if (isSealedPayload(data.payload)) {
+      const user = await assertAuthenticated().catch(() => null)
+
+      await ensureVaultRestored(user?.id)
+      data.payload = await openSyncPayload(storeKey, data.payload)
+    }
+
     assertServerPayload(data.payload)
   }
 

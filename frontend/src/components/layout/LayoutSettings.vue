@@ -90,6 +90,11 @@
             :aria-label="isFullscreen ? $t('header.fullscreenExit') : $t('settings.menu.websiteFullscreen')"
             @click="toggleWebsiteFullscreen"
           >
+            <span
+              v-if="showF11Hint && !isFullscreen"
+              class="layout-settings__f11"
+            >F11</span>
+
             <q-tooltip>{{ isFullscreen ? $t('header.fullscreenExit') : $t('settings.menu.websiteFullscreen') }}</q-tooltip>
           </q-btn>
         </div>
@@ -1504,6 +1509,7 @@ import {useFriendsStore} from '@/stores/challenges/storeFriends'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 import {getBuildInfoLine} from '@/services/buildInfo'
+import {isF11FullscreenPlatform} from '@/utils/browserUtils'
 import {
   PWA_CHECK_RESULT_EVENT,
   requestPwaUpdateCheck
@@ -2308,6 +2314,9 @@ const selectedHeaderGradient = computed(
 const headerVisible = computed(() => layoutHeaderStore.headerVisible)
 const isFullscreen = computed(() => AppFullscreen.isActive)
 
+// F11-Hinweis nur auf Plattformen, wo F11 wirklich Vollbild ist.
+const showF11Hint = isF11FullscreenPlatform()
+
 // dialogs
 const adminClickCount = ref(0)
 const showAdminDialog = ref(false)
@@ -2367,16 +2376,11 @@ function toggleHeaderVisibility() {
  * Website-Vollbild (Quasar AppFullscreen), bewusst nicht das
  * Player-Vollbild aus `VideoPlayer.vue`.
  *
- * Beim Aktivieren geht der App-Header mit aus – sonst bliebe die App-Chrome
- * im „Vollbild" stehen. Beim Deaktivieren (Button, ESC oder F11) kommt er
- * über `fullscreenchange` zurück, nicht über den Button allein.
- *
- * `fullscreenHidHeader` merkt sich, dass der Header zu *diesem* Vollbild
- * gehört: Ein Player-Vollbild löst dieselbe `fullscreenchange`-Logik aus
- * und darf den Header nicht nachträglich einblenden.
+ * Beim Aktivieren geht der App-Header mit aus – der globale
+ * `fullscreenchange`-Beobachter in `useWebsiteFullscreen.js` kümmert sich
+ * um jedes Vollbild (Button, F11, Navigations-Vollbild) und blendet ihn
+ * beim Verlassen wieder ein.
  */
-let fullscreenHidHeader = false
-
 async function toggleWebsiteFullscreen() {
   if (AppFullscreen.isActive) {
     await AppFullscreen.exit().catch(() => {})
@@ -2392,19 +2396,7 @@ async function toggleWebsiteFullscreen() {
   } catch {
     // Browser hat die Anfrage abgelehnt (z. B. kein User-Gesture-Kontext).
     layoutHeaderStore.revealHeader()
-    return
   }
-
-  fullscreenHidHeader = true
-}
-
-function handleFullscreenChange() {
-  if (document.fullscreenElement || !fullscreenHidHeader) {
-    return
-  }
-
-  fullscreenHidHeader = false
-  layoutHeaderStore.revealHeader()
 }
 
 /**
@@ -4117,12 +4109,10 @@ onMounted(async () => {
 // PWA-Update: Ergebnis der manuellen Prüfung anzeigen.
 onMounted(() => {
   window.addEventListener(PWA_CHECK_RESULT_EVENT, handlePwaCheckResult)
-  document.addEventListener('fullscreenchange', handleFullscreenChange)
 })
 
 onUnmounted(() => {
   window.removeEventListener(PWA_CHECK_RESULT_EVENT, handlePwaCheckResult)
-  document.removeEventListener('fullscreenchange', handleFullscreenChange)
   document.removeEventListener('visibilitychange', handleUnreadVisibility)
   clearInterval(unreadTimer)
   unreadTimer = null
@@ -4173,9 +4163,25 @@ onUnmounted(() => {
 }
 
 .layout-settings__quickbar-btn {
+  position: relative;
+
   flex: 1 1 0;
   min-width: 0;
   border-radius: 0;
+}
+
+/* Kleiner grauer F11-Hinweis in der Ecke des Vollbild-Buttons. */
+.layout-settings__f11 {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+
+  font-size: 8px;
+  line-height: 1;
+
+  opacity: 0.45;
+
+  pointer-events: none;
 }
 
 /* Fußzeile im Settings-Menü: Update-Prüfung links, Version rechts */

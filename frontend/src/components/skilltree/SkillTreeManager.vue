@@ -219,6 +219,7 @@ import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {createSkillTree} from '@/services/skilltree/createSkillTree'
 import {calculateTreeCharacterPoints} from '@/utils/skilltree/skillPoints'
+import {normalizeMasteryMax} from '@/utils/skilltree/skillProgress'
 
 defineProps({
   // menu = kompakt im q-menu, page = große Verwaltungsansicht
@@ -328,11 +329,16 @@ function treePointValue(treeId) {
   }
 
   const saved = savedTrees.value[treeId]
-  const tree = saved ?? {
-    nodes: (catalog.value[treeId]?.skills ?? []).map(skill => ({
-      type: skill.type === 'header' ? 'header' : 'skill',
-      data: skill.data ?? skill
-    }))
+  const tree = {
+    ...(saved ?? {
+      nodes: (catalog.value[treeId]?.skills ?? []).map(skill => ({
+        type: skill.type === 'header' ? 'header' : 'skill',
+        data: skill.data ?? skill
+      }))
+    }),
+    masteryMax: normalizeMasteryMax(
+      saved?.masteryMax ?? catalog.value[treeId]?.masteryMax
+    )
   }
   const totals = calculateTreeCharacterPoints({
     tree,

@@ -17,6 +17,11 @@
  * -------------------------------------------------------------------------
  */
 
+// Globale Krypto-Bausteine (Parameter identisch zum bisherigen
+// Lokalcode – gespeicherte Backups bleiben kompatibel).
+import {deriveWrapKey} from '@/services/crypto/kdf'
+import {bytesToBase64, base64ToBytes} from '@/services/crypto/aes'
+
 const DB_NAME = 'hgc-chat-crypto'
 const DB_VERSION = 1
 const STORE_NAME = 'identities'
@@ -276,34 +281,6 @@ export function publicJwkFromPrivateJwk(privateJwk) {
   }
 }
 
-async function deriveWrapKey(
-  passphrase,
-  salt,
-  usages,
-  iterations = WRAP_ITERATIONS
-) {
-  const baseKey = await crypto.subtle.importKey(
-    'raw',
-    encoder.encode(passphrase),
-    'PBKDF2',
-    false,
-    ['deriveKey']
-  )
-
-  return crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      hash: 'SHA-256',
-      salt,
-      iterations
-    },
-    baseKey,
-    {name: 'AES-GCM', length: 256},
-    false,
-    usages
-  )
-}
-
 /**
  * Verschlüsselt den privaten JWK mit der Nutzer-Passphrase.
  * Ergebnis ist der Server-Backup-Datensatz (Base64-Felder).
@@ -453,27 +430,6 @@ export async function deriveChatKey(identity, friendPublicKeyText) {
     false,
     ['encrypt', 'decrypt']
   )
-}
-
-function bytesToBase64(bytes) {
-  let binary = ''
-
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte)
-  }
-
-  return btoa(binary)
-}
-
-function base64ToBytes(value) {
-  const binary = atob(value)
-  const bytes = new Uint8Array(binary.length)
-
-  for (let index = 0; index < binary.length; index++) {
-    bytes[index] = binary.charCodeAt(index)
-  }
-
-  return bytes
 }
 
 /**

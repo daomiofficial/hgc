@@ -531,7 +531,11 @@
       "release": "Release"
     },
     "placeholder": "Content coming soon.",
-    "treeJump": "Jump into the skilltree"
+    "treeJump": "Jump into the skilltree",
+    "settings": "Edit template",
+    "templatePlaceholder": "Empty = default text",
+    "templateReset": "Reset to default",
+    "templateSave": "Save"
   },
   "global": {
     "error": {
@@ -843,6 +847,7 @@
     "tools": {
       "storyline": {
         "title": "Storyline",
+        "shortTitle": "Story",
         "caption": "Your narrative entry point!",
         "summary": "Questline timeline"
       },
@@ -1226,6 +1231,140 @@
       "broken": "No longer linked to a skill – reps do not count toward mastery."
     },
     "setToggle": "Toggle set {index}",
+    "filter": {
+      "label": "Filter:",
+      "expand": "Expand filters",
+      "collapse": "Collapse filters",
+      "onlyLocal": "Local videos only",
+      "showAllVideos": "Show all videos",
+      "search": "Search",
+      "openSearch": "Open search",
+      "closeSearch": "Close search"
+    },
+    "playlist": {
+      "checkAll": "Check all videos",
+      "uncheckAll": "Uncheck all videos",
+      "lock": "Lock/unlock playlist",
+      "settings": "Playlist settings",
+      "showCheckboxes": "Show checkboxes",
+      "showCheckboxesHint": "Checkbox column in playlist rows",
+      "showTags": "Show tags",
+      "showTagsHint": "Tag chips in playlist and library rows",
+      "showDescription": "Show description",
+      "showDescriptionHint": "Description in playlist and library rows",
+      "expandLibrary": "Expand library",
+      "collapseLibrary": "Collapse library",
+      "librarySettings": "Manage video library",
+      "addSet": "Add set",
+      "removeSet": "Remove set",
+      "markDone": "Mark as done",
+      "unmarkDone": "Remove done",
+      "deleteSetTitle": "Delete set",
+      "deleteSetMessage": "All sets are done. Delete a completed set anyway?",
+      "deleteSetConfirm": "Delete",
+      "removeFromStatsTitle": "Remove from statistics?",
+      "removeFromStatsMessage": "All sets stay done, but this entry will not be tracked in today's statistics.",
+      "doNotTrack": "Do not track"
+    },
+    "entryOptions": {
+      "checked": "Checked",
+      "notChecked": "Not checked",
+      "deleteVideo": "Delete video",
+      "trackVideo": "Track video"
+    },
+    "trackMenu": {
+      "removeFiveReps": "Remove five reps",
+      "removeOneRep": "Remove one rep",
+      "addOneRep": "Add one rep",
+      "addFiveReps": "Add five reps"
+    },
+    "dialogs": {
+      "unsavedTitle": "Unsaved changes",
+      "unsavedMessage": "You have unsaved changes in this workout. What would you like to do?",
+      "cancel": "Cancel",
+      "discard": "Discard",
+      "saveChanges": "Save changes",
+      "saveTitle": "Save workout",
+      "saveMessage": "This workout is based on an existing workout. How would you like to save it?",
+      "saveAsNew": "Save as new",
+      "save": "Save",
+      "deleteTitle": "Delete workout?",
+      "deleteMessage": "This workout is currently open. Deleting it also discards your current changes.",
+      "deleteConfirm": "Delete",
+      "newTitle": "New workout",
+      "newMessage": "You have unsaved changes. Start a new workout and discard them?",
+      "discardAndNew": "Discard & new",
+      "sessionTitle": "Start new session?",
+      "sessionMessage": "Checked videos stay in your statistics. The new session starts with empty checkboxes so you can track each video again.",
+      "startSession": "Start new session"
+    },
+    "toast": {
+      "sessionStarted": "New session started.",
+      "tracked": "Tracked in statistics: {name}",
+      "removed": "Removed from statistics: {name}",
+      "untracked": "{reps} reps un-tracked",
+      "noneChecked": "No videos are checked.",
+      "removedCount": "{count} removed from statistics.",
+      "emptyPlaylist": "The playlist is empty.",
+      "allChecked": "All videos are already checked.",
+      "trackedCount": "{count} tracked in statistics.",
+      "libraryTracked": "{name} tracked in statistics.",
+      "libraryTrackedTimes": "{name} tracked {count}× in statistics."
+    },
+    "commit": {
+      "knowledge": "recorded as knowledge",
+      "markedDone": "marked as done",
+      "setsReps": "{sets} sets · {reps} reps",
+      "reps": "{reps} reps",
+      "mastery": "+{amount} mastery",
+      "xp": "+{amount} XP"
+    },
+    "templates": {
+      "header": "Templates:",
+      "activeHeader": "Template:",
+      "empty": "No templates yet.",
+      "draft": "New template",
+      "unsaved": "not saved yet",
+      "videoCount": "{count} videos",
+      "settingsTitle": "Template settings",
+      "name": "Template name",
+      "nameLabel": "Template name",
+      "rename": "Rename template",
+      "save": "Save",
+      "new": "New",
+      "dragToReorder": "Drag to reorder",
+      "share": "Share template",
+      "duplicate": "Duplicate template",
+      "delete": "Delete template",
+      "newTemplate": "New template",
+      "saveTemplate": "Save template",
+      "lock": "Lock templates",
+      "unlock": "Unlock templates",
+      "deleteTitle": "Delete template",
+      "deleteMessage": "Really delete “{name}”?",
+      "deleteConfirm": "Delete",
+      "checkReset": "Check reset",
+      "edit": "Edit templates",
+      "view": "Switch to view",
+      "done": "Done",
+      "manage": "Manage templates",
+      "expand": "Expand templates",
+      "collapse": "Collapse templates",
+      "periods": {
+        "session": {
+          "label": "Session",
+          "hint": "Reset on template reload, New and midnight"
+        },
+        "daily": {
+          "label": "Daily",
+          "hint": "Reset at midnight"
+        },
+        "weekly": {
+          "label": "Weekly",
+          "hint": "Reset on Monday"
+        }
+      }
+    },
     "info": {
       "addVideos": "Drag and drop videos into your workout playlist.",
       "breathingExercise": "Breathing exercise",
@@ -1250,6 +1389,56 @@
       "usagetitle": "How to use",
       "workoutVideo": "Workout/Yoga video",
       "youtube": "You can add your own YouTube videos using their YouTube ID."
+    }
+  },
+  "videoLibraryFilter": {
+    "durationType": "Duration / Type",
+    "category": "Category",
+    "sortBy": "Sort by",
+    "typesTitle": "Video types",
+    "duration": "Duration",
+    "reset": "Reset",
+    "done": "Done",
+    "typeBit": "Bits",
+    "typeShort": "Shorts",
+    "typeVideo": "Videos",
+    "all": "All",
+    "onlyLocal": "Show local videos only",
+    "showAll": "Show all videos",
+    "ascending": "Ascending",
+    "descending": "Descending",
+    "searchPlaceholder": "Search videos...",
+    "search": "Search videos",
+    "closeSearch": "Close search"
+  },
+  "videoPlayer": {
+    "previous": "Previous video",
+    "next": "Next video",
+    "options": "Playback options",
+    "loopOn": "Loop on",
+    "loopOff": "Loop off",
+    "toggleLoop": "Toggle loop",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "volume": "Volume",
+    "speed": "Playback speed",
+    "musicPlayer": "Music player",
+    "miniPlayer": "Open in mini player",
+    "fullscreen": "Fullscreen",
+    "markDone": "Mark as done",
+    "unmarkDone": "Remove done",
+    "retry": "Try again",
+    "errors": {
+      "offlineTitle": "Video unavailable offline",
+      "offlineDescription": "No local video file is linked and there is no internet connection for YouTube.",
+      "noSourceTitle": "No video available",
+      "noSourceDescription": "This item has neither a local file nor a valid video ID.",
+      "localMissingTitle": "Local file not found",
+      "localMissingDescription": "The linked local video file could not be loaded and there is no YouTube ID.",
+      "youtubeTitle": "Video unavailable",
+      "youtubeDescription": "The video could not be played on YouTube.",
+      "genericTitle": "Video unavailable",
+      "genericDescription": "The video could not be loaded locally or via YouTube."
     }
   }
 }

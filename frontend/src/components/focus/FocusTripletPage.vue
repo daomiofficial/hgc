@@ -12,24 +12,49 @@
     class="focus-page"
   >
     <wrapper-card class="focus-page__wrapper">
-      <q-tabs
-        dense
-        align="justify"
-        color="primary"
-        class="focus-page__tabs"
-      >
-        <q-route-tab
-          v-for="tab in tabs"
-          :key="tab.to"
-          :to="tab.to"
-          :label="$t(tab.labelKey)"
-          no-caps
-          class="focus-page__tab"
-          :style="{flexGrow: isActiveTab(tab) ? 3 : 1}"
-        />
-      </q-tabs>
+      <div class="focus-page__header">
+        <q-tabs
+          dense
+          align="justify"
+          color="primary"
+          class="focus-page__tabs"
+        >
+          <q-route-tab
+            v-for="tab in tabs"
+            :key="tab.to"
+            :to="tab.to"
+            :label="$t(tab.labelKey)"
+            no-caps
+            class="focus-page__tab"
+            :style="{flexGrow: isActiveTab(tab) ? 3 : 1}"
+          />
+        </q-tabs>
+
+        <q-btn
+          class="toolbar-btn focus-page__settings-btn"
+          flat
+          round
+          dense
+          icon="mdi-cog"
+          :aria-label="$t('focusTriplet.settings')"
+          @click="openTemplateDialog"
+        >
+          <q-tooltip>{{ $t('focusTriplet.settings') }}</q-tooltip>
+        </q-btn>
+      </div>
 
       <q-separator/>
+
+      <!--
+        Inhalt: die editierbare Vorlage des aktiven Reiters
+        (Standardtexte in data/focus/focusTripletTemplates.js).
+      -->
+      <div
+        class="focus-page__content"
+        :class="{'focus-page__content--under-tree': treeId}"
+      >
+        {{ templateText }}
+      </div>
 
       <div
         v-if="treeId"
@@ -62,17 +87,53 @@
         </div>
       </div>
 
-      <slot v-else>
-        <q-card-section class="focus-page__placeholder">
-          {{ $t('focusTriplet.placeholder') }}
-        </q-card-section>
-      </slot>
+      <slot v-else/>
     </wrapper-card>
+
+    <!-- Vorlagen-Dialog: Text des aktiven Reiters bearbeiten. -->
+    <q-dialog v-model="templateDialogOpen">
+      <q-card class="focus-template-dialog">
+        <q-card-section>
+          <div class="text-subtitle1">
+            {{ $t('focusTriplet.settings') }} · {{ $t(activeTab.labelKey) }}
+          </div>
+        </q-card-section>
+
+        <q-card-section>
+          <q-input
+            v-model="templateDraft"
+            type="textarea"
+            outlined
+            dense
+            autogrow
+            :placeholder="$t('focusTriplet.templatePlaceholder')"
+          />
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn
+            flat
+            no-caps
+            color="grey"
+            :label="$t('focusTriplet.templateReset')"
+            @click="resetTemplateDraft"
+          />
+
+          <q-btn
+            flat
+            no-caps
+            color="primary"
+            :label="$t('focusTriplet.templateSave')"
+            @click="saveTemplateDraft"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
 <script setup>
-import {computed, onMounted} from 'vue'
+import {computed, onMounted, ref} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
@@ -80,6 +141,7 @@ import SkillTreeMiniView from '@/components/skilltree/SkillTreeMiniView.vue'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
+import {useStoreFocusTriplet} from '@/stores/focus/storeFocusTriplet'
 
 const props = defineProps({
   /*
@@ -108,6 +170,48 @@ const route = useRoute()
 const router = useRouter()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
+const focusTripletStore = useStoreFocusTriplet()
+
+/*
+ * Route -> Reiter-Key der Vorlage ('/open-awareness' = awareness). Der
+ * aktive Tab liefert zudem das Label für den Dialog.
+ */
+const TEMPLATE_KEYS_BY_PATH = {
+  '/open-awareness': 'awareness',
+  '/focus': 'focus',
+  '/release': 'release'
+}
+
+const activeTabKey = computed(
+  () => TEMPLATE_KEYS_BY_PATH[route.path] ?? 'awareness'
+)
+
+const activeTab = computed(
+  () => tabs.find(tab => tab.to === route.path) ?? tabs[0]
+)
+
+const templateText = computed(
+  () => focusTripletStore.getTemplateText(activeTabKey.value)
+)
+
+const templateDialogOpen = ref(false)
+const templateDraft = ref('')
+
+function openTemplateDialog() {
+  templateDraft.value = templateText.value
+  templateDialogOpen.value = true
+}
+
+async function saveTemplateDraft() {
+  await focusTripletStore.setTemplate(activeTabKey.value, templateDraft.value)
+
+  templateDialogOpen.value = false
+}
+
+async function resetTemplateDraft() {
+  await focusTripletStore.resetTemplate(activeTabKey.value)
+  templateDraft.value = focusTripletStore.getTemplateText(activeTabKey.value)
+}
 
 const catalog = computed(() => buildSkillTreeCatalog({
   customSkillTrees: skillTreeSettingsStore.customSkillTrees ?? {},
@@ -139,6 +243,8 @@ async function jumpToTree() {
 }
 
 onMounted(async () => {
+  await focusTripletStore.loadStore()
+
   if (!props.treeId) {
     return
   }
@@ -185,10 +291,38 @@ function pageStyle(offset, height) {
 /*
  * Quasar setzt auf `.q-tabs` ein horizontales Padding von 16 px. Für die
  * randlose Fünftel-Zeile heben wir das auf; die Tabs selbst teilen sich
- * über `align="justify"` auf.
+ * über `align="justify"` auf. Rechts sitzt der Vorlagen-Zahnrad-Button.
  */
+.focus-page__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
 .focus-page__tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+
   padding: 0;
+}
+
+.focus-page__settings-btn {
+  flex: 0 0 auto;
+
+  margin-right: 6px;
+}
+
+/* Vorlagen-Dialog: textarea + Aktionen. */
+.focus-template-dialog {
+  width: 560px;
+  max-width: 92vw;
+}
+
+.focus-template-dialog :deep(textarea) {
+  min-height: 120px;
+
+  font-family: inherit;
+  line-height: 1.5;
 }
 
 /* Alle drei Tabs primary, nicht nur der aktive. */
@@ -206,10 +340,26 @@ function pageStyle(offset, height) {
   min-width: 0;
 }
 
-.focus-page__placeholder {
+/* Inhalt: editierbare Vorlage des aktiven Reiters. */
+.focus-page__content {
   flex: 1 1 auto;
-  min-height: 180px;
-  color: color-mix(in srgb, currentColor 55%, transparent);
+  min-height: 0;
+  overflow-y: auto;
+
+  padding: 12px 16px;
+
+  font-size: 13px;
+  line-height: 1.6;
+
+  white-space: pre-line;
+  color: color-mix(in srgb, currentColor 78%, transparent);
+}
+
+/* Mit Tree (Fokus-Seite): Text nur bei Bedarf, der Tree füllt den Rest. */
+.focus-page__content--under-tree {
+  flex: 0 1 auto;
+
+  max-height: 38%;
 }
 
 /* Skilltree-Ansicht (Fokus-Seite): füllt den Kartenrest unter den Tabs. */

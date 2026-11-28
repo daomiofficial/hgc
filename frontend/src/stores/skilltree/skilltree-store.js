@@ -37,7 +37,11 @@ import {
 } from '@/data/skilltree/supplements'
 import {extractYouTubeId} from '@/utils/youtube'
 import {clampSkillXp} from '@/utils/skilltree/trackingRewards'
-import {MASTERY_MAX} from '@/utils/skilltree/skillProgress'
+import {
+  MASTERY_MAX,
+  normalizeMasteryMax
+} from '@/utils/skilltree/skillProgress'
+import {seedSkillTrees} from '@/data/skilltree/catalog'
 import {
   SKILLTREE_SCHEMA_VERSION,
   expandTerritory,
@@ -422,12 +426,20 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     return writeTreeRecord(skillTreeId, tree).changed
   }
 
-  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}, collapsedNodes, collapsedSnapshots, selfCollapsedNodes) {
+  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}, collapsedNodes, collapsedSnapshots, selfCollapsedNodes, masteryMax) {
     const existing = savedTrees.value.trees[skillTreeId] ?? {}
 
     const next = {
       ...existing,
       version,
+      // Per-Tree-Mastery-Cap mitführen: explizit übergeben (Edit-Panel) →
+      // gespeicherter Wert → Seed → Default.
+      masteryMax: normalizeMasteryMax(
+        masteryMax
+          ?? existing.masteryMax
+          ?? seedSkillTrees[skillTreeId]?.masteryMax
+          ?? MASTERY_MAX
+      ),
       nodes: cloneJson(nodes),
       edges: cloneJson(edges),
       // Nutzer-Overrides für Kanten (gelöscht / Typ geändert). Werden bei
@@ -469,6 +481,25 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
   function resetSkillTree(skillTreeId) {
     removeTree(skillTreeId)
+  }
+
+  /**
+   * Mastery-Cap eines Trees. Quelle: gespeicherter Tree → Seed-Metadaten →
+   * globaler Default (0–10000). Seeds dürfen `masteryMax` setzen (Dance:
+   * 1000, fünf 200er-Stufen).
+   *
+   * @param {string} skillTreeId
+   * @returns {number}
+   */
+  function getMasteryMax(skillTreeId) {
+    if (!skillTreeId) {
+      return MASTERY_MAX
+    }
+
+    const saved = savedTrees.value.trees?.[skillTreeId]?.masteryMax
+    const seed = seedSkillTrees[skillTreeId]?.masteryMax
+
+    return normalizeMasteryMax(saved ?? seed ?? MASTERY_MAX)
   }
 
   // region SKILL REFERENCE / MASTERY
@@ -517,11 +548,12 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       return 0
     }
 
+    const masteryMax = getMasteryMax(skillRef.treeId)
     const current = Math.max(
       0,
-      Math.min(MASTERY_MAX, Number(node.data.mastery) || 0)
+      Math.min(masteryMax, Number(node.data.mastery) || 0)
     )
-    const next = Math.max(0, Math.min(MASTERY_MAX, current + amount))
+    const next = Math.max(0, Math.min(masteryMax, current + amount))
     const applied = next - current
 
     if (applied === 0) {
@@ -532,9 +564,9 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
     // Meistert-Status an der Mastery spiegeln (die Tree-Seite
     // berechnet beim Öffnen zusätzlich die Verfügbarkeit).
-    if (next >= MASTERY_MAX && node.data.state === 'active') {
+    if (next >= masteryMax && node.data.state === 'active') {
       node.data.state = 'mastered'
-    } else if (next < MASTERY_MAX && node.data.state === 'mastered') {
+    } else if (next < masteryMax && node.data.state === 'mastered') {
       node.data.state = 'active'
     }
 
@@ -1625,6 +1657,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     getSkillTree,
     saveSkillTree,
     resetSkillTree,
+    getMasteryMax,
     getSkillNode,
     addSkillMastery,
     addSkillXp,

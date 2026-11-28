@@ -246,6 +246,9 @@ function normalizeQuestline(questline) {
     // Standard = reine Textblase; `narrator` blendet zusätzlich ein
     // Charakterbild rechts ein (URL wird nur dann verwendet).
     narratorMode: normalizeQuestlineNarratorMode(questline.narratorMode),
+    // Start nach einem Seitenwechsel: 'mini' (Kompaktleiste, Default) oder
+    // 'full' (aufgeklappter Dialog).
+    pageStartMode: questline.pageStartMode === 'full' ? 'full' : 'mini',
     // Darstellung des Narrators: klassischer Bottom-Dialog oder frei
     // schwebende Bubble („Freiflug").
     presentation: questline.presentation === 'bubble' ? 'bubble' : 'dialog',
@@ -1896,6 +1899,41 @@ function resetWakeSleepActionSeedsV36(questlines) {
 }
 
 /**
+ * Content-Version 38: Task, Workout, Skills und Food werden – wie Erwachen/
+ * Schlafen – reine Aktions-Questlines: ein Ziel, kein Dialog. Bestehende
+ * Stände werden einmalig auf die Seed-Aktionen zurückgesetzt.
+ */
+function simplifyQuickActionSeedsV38(questlines) {
+  const ids = new Set([
+    TASK_QUESTLINE_SEED_ID,
+    WORKOUT_QUESTLINE_SEED_ID,
+    SKILLS_QUESTLINE_SEED_ID,
+    FOOD_QUESTLINE_SEED_ID
+  ])
+
+  let changed = false
+
+  for (const seed of QUESTLINE_SEEDS) {
+    if (!ids.has(seed.id)) {
+      continue
+    }
+
+    const questline = questlines.find(item => item.id === seed.id)
+
+    if (!questline) {
+      continue
+    }
+
+    questline.blocks = []
+    questline.actions = (seed.actions ?? []).map(normalizeResponse)
+    questline.updatedAt = Date.now()
+    changed = true
+  }
+
+  return changed
+}
+
+/**
  * Content-Version 35: Die drei zeitgebundenen Seeds (Tagesstart,
  * Quest-Reminder, Nachmittag Reminder) starten standardmäßig aus. Einmalig
  * auch für bestehende Stände, damit die Timer nicht ungefragt weiterlaufen;
@@ -2197,6 +2235,11 @@ export const useStoreQuestlines = defineStore(
         // v37: Task-Direktaktionen (Quests / Fokus-Trees / Journal).
         if (storedContentVersion < 37) {
           upgradeTaskQuickLinksV37(storedQuestlines)
+        }
+
+        // v38: Task, Workout, Skills und Food werden reine Aktions-Questlines.
+        if (storedContentVersion < 38) {
+          simplifyQuickActionSeedsV38(storedQuestlines)
         }
 
         changed = true

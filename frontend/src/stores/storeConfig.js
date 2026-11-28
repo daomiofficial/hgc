@@ -106,6 +106,23 @@ export const useStoreConfig = defineStore(
       // Musikbibliothek: Breite des Ordnerbaums links (px), per Trenner ziehbar.
       musicFolderWidth: 210,
 
+      // Musikbibliothek: Seite breit (WrapperCard width="full") statt 800 px.
+      musicLibraryWide: false,
+
+      // Musikbibliothek: Ordnerbaum-Breite im Breit-Modus (px, 0 = auto 1/3).
+      musicLibraryWideWidth: 0,
+
+      // Musikbibliothek/Player: zuletzt geöffnete Playlist (pro Gerät).
+      musicLastPlaylistId: '',
+
+      // Storyline: gezogene Höhe des Eingabebereichs (px); 0 = natürliche
+      // Höhe. hgc-config ist bewusst nicht im Sync → gilt pro Gerät.
+      storylineComposerHeight: 0,
+
+      // Narrator: Peek-Stufe (flache Leiste unten) zuletzt genutzt?
+      // Gerätespezifisch, kein Sync – gilt für neue Questlines/Reloads.
+      questlineNarratorPeek: false,
+
       // Musikbibliothek: optionaler YouTube-Data-API-Key für den
       // Playlist-Import (gerätespezifisch, kein Sync, nie im Backup nötig).
       youtubeApiKey: '',
@@ -269,11 +286,31 @@ export const useStoreConfig = defineStore(
         settings.musicCoverSize = 'b'
       }
 
-      // Musikbibliothek: Ordnerbaum-Breite (140–420 px), alte Configs → 210.
+      // Musikbibliothek: Ordnerbaum-Breite (140–420 px), 0 = automatisch 1/3.
       const folderWidth = Number(settings.musicFolderWidth)
-      settings.musicFolderWidth = Number.isFinite(folderWidth)
+      settings.musicFolderWidth = Number.isFinite(folderWidth) && folderWidth > 0
         ? Math.min(420, Math.max(140, Math.round(folderWidth)))
-        : 210
+        : 0
+
+      // Musikbibliothek: breite Seite (Default schmal).
+      settings.musicLibraryWide = settings.musicLibraryWide === true
+
+      // Breit-Modus: gespeicherte Baum-Breite (0 = automatisch ein Drittel).
+      const wideWidth = Number(settings.musicLibraryWideWidth)
+      settings.musicLibraryWideWidth = Number.isFinite(wideWidth) && wideWidth > 0
+        ? Math.min(2000, Math.max(200, Math.round(wideWidth)))
+        : 0
+
+      settings.musicLastPlaylistId = typeof settings.musicLastPlaylistId === 'string'
+        ? settings.musicLastPlaylistId.trim()
+        : ''
+
+      // Storyline: Composer-Höhe; 0 = natürlich, sonst 120–900 px.
+      const composerHeight = Number(settings.storylineComposerHeight)
+      settings.storylineComposerHeight =
+        Number.isFinite(composerHeight) && composerHeight > 0
+          ? Math.min(900, Math.max(120, Math.round(composerHeight)))
+          : 0
 
       // YouTube-API-Key: nur getrimmter String, leer = kein Import möglich.
       settings.youtubeApiKey = typeof settings.youtubeApiKey === 'string'

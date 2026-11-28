@@ -218,12 +218,12 @@
               no-caps
               class="toolbar-btn"
               color="primary"
-              icon="mdi-bookshelf"
-              :label="$t('navigation.libraries.videoShort')"
-              to="/video-library"
+              icon="mdi-playlist-music"
+              :label="$t('navigation.libraries.musicShort')"
+              to="/music-library"
               v-close-popup
             >
-              <q-tooltip>{{ $t('navigation.libraries.video') }}</q-tooltip>
+              <q-tooltip>{{ $t('navigation.libraries.music') }}</q-tooltip>
             </q-btn>
 
             <q-btn
@@ -232,12 +232,12 @@
               no-caps
               class="toolbar-btn"
               color="primary"
-              icon="mdi-playlist-music"
-              :label="$t('navigation.libraries.musicShort')"
-              to="/music-library"
+              icon="mdi-bookshelf"
+              :label="$t('navigation.libraries.videoShort')"
+              to="/video-library"
               v-close-popup
             >
-              <q-tooltip>{{ $t('navigation.libraries.music') }}</q-tooltip>
+              <q-tooltip>{{ $t('navigation.libraries.video') }}</q-tooltip>
             </q-btn>
 
             <q-space/>

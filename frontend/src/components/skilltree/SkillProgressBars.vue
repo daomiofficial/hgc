@@ -46,7 +46,9 @@ import {computed} from 'vue'
 
 import {
   getLevelLabels,
+  MASTERY_MAX,
   masteryLevelFromValue,
+  masteryThresholdsFor,
   percentFromMastery,
   XP_MAX,
   xpLevelFromValue,
@@ -62,6 +64,12 @@ const props = defineProps({
   xp: {
     type: Number,
     default: 0
+  },
+
+  // Mastery-Cap des Trees (Dance 1000, Default 10000).
+  masteryMax: {
+    type: Number,
+    default: MASTERY_MAX
   },
 
   // Gleiche Anzeige-Modi wie am Node/Detail-Panel.
@@ -82,7 +90,7 @@ const props = defineProps({
 })
 
 const masteryPercent = computed(
-  () => percentFromMastery(props.mastery)
+  () => percentFromMastery(props.mastery, props.masteryMax)
 )
 
 const xpPercent = computed(
@@ -90,7 +98,10 @@ const xpPercent = computed(
 )
 
 const masteryLevel = computed(
-  () => masteryLevelFromValue(props.mastery)
+  () => masteryLevelFromValue(
+    props.mastery,
+    masteryThresholdsFor(props.masteryMax)
+  )
 )
 
 const xpLevel = computed(

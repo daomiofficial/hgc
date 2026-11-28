@@ -111,13 +111,26 @@ export const STORYLINE_INTENTS = [
     label: 'Skills',
     subtitle: 'Fähigkeiten',
     icon: 'mdi-sitemap-outline',
-    description: 'Skilltree öffnen.',
+    description: 'Skill-Liste öffnen (auch skill).',
     synonyms: [
-      'Skilltree',
-      'Skill Tree',
+      'Skill',
       'Fähigkeiten',
-      'skills',
-      'skill tree 3 page'
+      'skills page',
+      'skill liste'
+    ]
+  },
+  {
+    value: 'skilltree',
+    label: 'Skilltree',
+    subtitle: 'Baum-Ansicht',
+    icon: 'mdi-file-tree',
+    description: 'Skilltree öffnen (auch skilltrees).',
+    synonyms: [
+      'skilltrees',
+      'skill tree',
+      'skill trees',
+      'skillbaum',
+      'skillbäume'
     ]
   },
   {
@@ -129,10 +142,6 @@ export const STORYLINE_INTENTS = [
     synonyms: [
       'social',
       'community',
-      'freunde',
-      'friends',
-      'profil',
-      'profile',
       'challenges'
     ]
   },
@@ -196,6 +205,221 @@ export const STORYLINE_INTENTS = [
       'trainingsvideos',
       'workoutvideos',
       'workout videos'
+    ]
+  },
+  {
+    value: 'journal',
+    label: 'Journal',
+    subtitle: 'Tagebuch',
+    icon: 'mdi-notebook-outline',
+    description: 'Journal (Tagebuch) öffnen.',
+    synonyms: [
+      'tagebuch',
+      'diary',
+      'journaling',
+      'eintrag',
+      'notizen'
+    ]
+  },
+  {
+    value: 'stats',
+    label: 'Statistik',
+    subtitle: 'Auswertung',
+    icon: 'mdi-chart-box-outline',
+    description: 'Statistik-Seite öffnen.',
+    synonyms: [
+      'stats',
+      'statistics',
+      'statistik',
+      'auswertung',
+      'fortschritt'
+    ]
+  },
+  {
+    value: 'settings',
+    label: 'Einstellungen',
+    subtitle: 'Setup',
+    icon: 'mdi-cog-outline',
+    description: 'Einstellungen (Header-Menü) öffnen.',
+    synonyms: [
+      'settings',
+      'einstellungen',
+      'optionen',
+      'preferences',
+      'setup'
+    ]
+  },
+  {
+    value: 'focus',
+    label: 'Focus',
+    subtitle: 'Fokus-Modus',
+    icon: 'mdi-focus-field',
+    description: 'Focus-Seite (Fokus-Skilltree) öffnen.',
+    synonyms: [
+      'fokus',
+      'focus mode',
+      'konzentration'
+    ]
+  },
+  {
+    value: 'release',
+    label: 'Release',
+    subtitle: 'Loslassen',
+    icon: 'mdi-leaf',
+    description: 'Release-Seite öffnen.',
+    synonyms: [
+      'loslassen',
+      'entspannen',
+      'release mode',
+      'let go'
+    ]
+  },
+  {
+    value: 'awareness',
+    label: 'Awareness',
+    subtitle: 'Achtsamkeit',
+    icon: 'mdi-meditation',
+    description: 'Awareness-Seite öffnen.',
+    synonyms: [
+      'achtsamkeit',
+      'open awareness',
+      'bewusstsein',
+      'meditation'
+    ]
+  },
+  {
+    value: 'questline',
+    label: 'Questlines',
+    subtitle: 'Story-Editor',
+    icon: 'mdi-script-text-outline',
+    description: 'Questlines-Seite öffnen.',
+    synonyms: [
+      'questlines',
+      'storyline editor',
+      'ablauf'
+    ]
+  },
+  {
+    value: 'profile',
+    label: 'Profil',
+    subtitle: 'Charakter',
+    icon: 'mdi-account-circle-outline',
+    description: 'Charakter-Profil öffnen.',
+    synonyms: [
+      'profil',
+      'profile',
+      'charakter',
+      'account'
+    ]
+  },
+  {
+    value: 'offline',
+    label: 'Offline-Dateien',
+    subtitle: 'Dateien',
+    icon: 'mdi-folder-download-outline',
+    description: 'Offline-Dateien-Dialog öffnen.',
+    synonyms: [
+      'offline-files',
+      'offline files',
+      'dateien',
+      'files'
+    ]
+  },
+  {
+    value: 'friends',
+    label: 'Freunde',
+    subtitle: 'Social',
+    icon: 'mdi-account-multiple-outline',
+    description: 'Freunde öffnen (Social-Seite).',
+    synonyms: [
+      'freunde',
+      'friends',
+      'friend',
+      'kontakte'
+    ]
+  },
+  {
+    value: 'challenges',
+    label: 'Challenges',
+    subtitle: 'Herausforderungen',
+    icon: 'mdi-sword-cross',
+    description: 'Challenges-Seite öffnen.',
+    synonyms: [
+      'challenge',
+      'herausforderung',
+      'herausforderungen',
+      'duelle',
+      'duel'
+    ]
+  },
+  {
+    value: 'knowledge',
+    label: 'Wissen',
+    subtitle: 'Knowledge',
+    icon: 'mdi-book-open-variant',
+    description: 'Wissensbibliothek öffnen.',
+    synonyms: [
+      'knowledge',
+      'wissen',
+      'wissensbibliothek',
+      'guides',
+      'artikel'
+    ]
+  },
+  {
+    value: 'shares',
+    label: 'Share-Links',
+    subtitle: 'Freigaben',
+    icon: 'mdi-share-variant-outline',
+    description: 'Share-Links-Seite öffnen.',
+    synonyms: [
+      'shares',
+      'share links',
+      'share-links',
+      'freigaben',
+      'freigabe'
+    ]
+  },
+  {
+    value: 'wpm',
+    label: 'World Peace Map',
+    subtitle: 'Weltkarte',
+    icon: 'mdi-earth',
+    description: 'World Peace Map öffnen.',
+    synonyms: [
+      'world peace map',
+      'world peace',
+      'weltfrieden',
+      'weltkarte',
+      'wpm'
+    ]
+  },
+  {
+    value: 'home',
+    label: 'Home',
+    subtitle: 'Startseite',
+    icon: 'mdi-home-outline',
+    description: 'Startseite öffnen.',
+    synonyms: [
+      'home',
+      'start',
+      'startseite',
+      'dashboard',
+      'zuhause'
+    ]
+  },
+  {
+    value: 'introduction',
+    label: 'Über uns',
+    subtitle: 'About',
+    icon: 'mdi-information-outline',
+    description: 'About-/Introduktion-Seite öffnen.',
+    synonyms: [
+      'introduction',
+      'about',
+      'über uns',
+      'ueber uns',
+      'info'
     ]
   },
   {

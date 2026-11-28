@@ -55,7 +55,6 @@ function spawn ({
   subtitle,
   fountain = false,
   fountainIndex = 0,
-  fountainTotal = 1,
   lifetime: lifetimeOverride
 } = {}) {
   const style = rewardStyles[type] ?? rewardStyles.xp
@@ -69,42 +68,26 @@ function spawn ({
     ? window.innerHeight * 0.42
     : (y ?? window.innerHeight / 2)
 
-  // Brunnen: Fächer über ±70° ab der Senkrechten, damit sich die Zahlen
-  // verteilen statt übereinanderzukleben; Distanz leicht variiert.
-  let angle = 0
+  // Brunnen: immer senkrecht nach oben. Die Zahlen unterscheiden sich nur
+  // in der Höhe (und im Staffel-Timing), nicht seitlich.
   let distance = 0
 
   if (isFountain) {
-    const total = Math.max(1, Math.floor(Number(fountainTotal) || 1))
     const index = Math.max(0, Math.floor(Number(fountainIndex) || 0))
-    const half = Math.max(1, (total - 1) / 2)
 
-    // Symmetrisch um die Mitte: 0°, dann abwechselnd links/rechts.
-    const offset = index % 2 === 0 ? index / 2 : -(index + 1) / 2
-
-    angle = (offset / half) * 70 + (Math.random() * 10 - 5)
-    distance = 85 + (index % 3) * 30 + Math.random() * 35
+    distance = 120 + (index % 4) * 26 + Math.random() * 18
   }
 
-  const radians = (angle * Math.PI) / 180
-  const rawX = Math.round(Math.sin(radians) * distance)
-
-  // Nicht aus dem Viewport schießen (Buttons sitzen oft am Rand).
-  const edge = 110
-  const fountainX = Math.max(
-    -originX + edge,
-    Math.min(window.innerWidth - originX - edge, rawX)
-  )
-  const fountainY =
-    -Math.round(Math.cos(radians) * distance) - (isFountain ? 30 : 0)
-  const tilt = isFountain ? Math.round(angle * 0.45) : 0
+  const fountainX = 0
+  const fountainY = -Math.round(distance) - (isFountain ? 30 : 0)
+  const tilt = 0
   const lifetime = isFountain
-    ? 1900
+    ? 6000
     : (Number(lifetimeOverride) || style.lifetime)
 
   // Minimaler Startversatz, damit die Zahlen nicht exakt aus einem Punkt kommen.
-  const jitterX = isFountain ? (Math.random() - 0.5) * 36 : 0
-  const jitterY = isFountain ? (Math.random() - 0.5) * 20 : 0
+  const jitterX = 0
+  const jitterY = isFountain ? (Math.random() - 0.5) * 10 : 0
 
   items.value.push({
     id,
@@ -135,10 +118,8 @@ function spawn ({
     x: originX + jitterX,
     y: originY + jitterY,
 
-    // Etwas Streuung, damit mehrere Zahlen nicht exakt übereinander liegen.
-    drift: (style.centered || isFountain)
-      ? 0
-      : Math.round((Math.random() - 0.5) * 80)
+    // Kein seitlicher Drift: XP/Mastery floaten gerade nach oben.
+    drift: 0
   })
 
   setTimeout(() => {
@@ -208,13 +189,19 @@ export function getRewardOrigin () {
 function spawnSkillSequence ({
   type = 'xp',
   amount = 1,
-  individually = false
+  individually = false,
+  x,
+  y
 } = {}) {
   const total = Math.max(1, Math.floor(Number(amount) || 1))
-  const {x, y} = getRewardOrigin()
+  const origin = Number.isFinite(x) && Number.isFinite(y)
+    ? {x, y}
+    : getRewardOrigin()
+  const originX = origin.x
+  const originY = origin.y
 
   if (!individually || total <= 1) {
-    spawn({type, amount: total, x, y})
+    spawn({type, amount: total, x: originX, y: originY})
 
     return
   }
@@ -242,8 +229,8 @@ function spawnSkillSequence ({
       spawn({
         type,
         amount: 1,
-        x,
-        y: y - 34 - counterTier(value) * 12,
+        x: originX,
+        y: originY - 34 - counterTier(value) * 12,
         fountain: true,
         fountainIndex: index,
         fountainTotal: count

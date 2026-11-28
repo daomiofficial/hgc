@@ -66,5 +66,8 @@ export const STORAGE_KEYS = {
   // (`measured`/`estimated`). Chat-Mapping folgt in Phase 2.
   activities: 'hgc-activities',
   // Journal (Phase 1): ein Markdown-Text pro Kalendertag.
-  journal: 'hgc-journal'
+  journal: 'hgc-journal',
+  // Fokus-Tripel: editierbare Inhaltstexte (Awareness/Focus/Release).
+  // Standardtexte liegen in `data/focus/focusTripletTemplates.js`.
+  focusTriplet: 'hgc-focus-triplet'
 }

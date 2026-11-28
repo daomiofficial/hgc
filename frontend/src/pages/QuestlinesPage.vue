@@ -45,17 +45,18 @@
 
         <template #info>
           <p class="q-mb-sm">
-            Regelmäßige Questlines starten zeitlich – z. B. beim App-Start,
-            bei der Rückkehr oder einmal pro Session.
+            Semi-automatische Questlines starten durch Trigger – zeitlich
+            (App-Start, Rückkehr, Session) oder situationsbedingt, z. B. beim
+            Seitenwechsel aus der Storyline (Fallback „Storyline Keeper").
           </p>
 
           <p class="q-mb-none">
             Schnellzugriffe sind nach Seed-Auslieferung und eigenen Questlines
             getrennt. Das Schloss entsperrt alle drei Bereiche gemeinsam;
             Einträge lassen sich darin und auch zwischen den Bereichen
-            verschieben. Beim Verschieben nach „Regelmäßig“ wird der Trigger
-            auf App-Start gesetzt, zurück auf manuell. Alles wird lokal im
-            Browser gespeichert.
+            verschieben. Beim Verschieben nach „Semi-automatisch" wird der
+            Trigger auf App-Start gesetzt, zurück auf manuell. Alles wird lokal
+            im Browser gespeichert.
           </p>
         </template>
 
@@ -449,9 +450,9 @@ const questlineSections = computed(() => {
   return [
     {
       key: 'regular',
-      title: 'Regelmäßige Questlines',
-      caption: 'Zeitlich getriggert – App-Start, Rückkehr, Session …',
-      emptyLabel: 'Keine zeitlich getriggerten Questlines.',
+      title: 'Semi-automatische Questlines',
+      caption: 'Triggerbasiert – Zeit, App-Start, Seitenwechsel aus der Storyline …',
+      emptyLabel: 'Keine semi-automatischen Questlines.',
       icon: 'mdi-calendar-clock',
       items: regular
     },
@@ -514,7 +515,7 @@ function notifySectionTrigger(questline, result) {
 
 /**
  * Drag innerhalb einer Liste sortiert nur; ein Eintrag aus einer anderen
- * Liste wechselt zusätzlich den Bereich (und bei „Regelmäßig“ den Trigger).
+ * Liste wechselt zusätzlich den Bereich (und bei „Semi-automatisch" den Trigger).
  * Das Entfernen aus der Quellliste wird ignoriert, weil das Ziel den
  * globalen Stand bereits neu setzt.
  */

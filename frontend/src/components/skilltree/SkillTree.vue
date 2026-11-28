@@ -62,33 +62,39 @@
           anchor="bottom left"
           self="top left"
         >
-          <!-- FOKUS-ANSICHT: eigene Toolbar ganz oben, ohne Expansion. -->
-          <div class="skill-tree-menu__toolbar">
+          <!-- DREI TABS: Skilltree (Default) · Skills · 3 tab view -->
+          <div class="skill-tree-menu__toolbar skill-tree-menu__tabs">
             <q-btn
-              class="toolbar-btn skill-tree-menu__toolbar-btn"
+              v-for="tab in menuTabs"
+              :key="tab.id"
+              class="toolbar-btn skill-tree-menu__tab"
+              :class="{ 'skill-tree-menu__tab--active': menuTab === tab.id }"
               flat
               dense
               no-caps
-              icon="mdi-view-column-outline"
-              label="3 page view"
-              @click="openFocusView"
+              :icon="tab.icon"
+              :label="tab.label"
+              @click="selectMenuTab(tab.id)"
             >
-              <q-tooltip>Drei Skilltrees nebeneinander anzeigen</q-tooltip>
+              <q-tooltip>{{ tab.tooltip }}</q-tooltip>
             </q-btn>
+          </div>
 
+          <!-- Sekundär-Aktionen (kontextabhängig) + Menübreite -->
+          <div class="skill-tree-menu__icons">
+            <!-- Pfeil zur Full-Page des aktiven Tabs: Skilltree-Bibliothek
+                 (`/skill-tree/manage`) bzw. Skills-Seite. -->
             <q-btn
-              class="toolbar-btn skill-tree-menu__toolbar-btn skill-tree-menu__toolbar-btn--icon"
+              class="toolbar-btn"
               flat
               dense
               round
-              icon="mdi-open-in-new"
-              aria-label="Skilltree-Verwaltungsseite öffnen"
-              @click="openSkillTreesPage"
+              icon="mdi-arrow-top-right"
+              :aria-label="secondaryPageLabel"
+              @click="openSecondaryPage"
             >
-              <q-tooltip>Große Verwaltungsansicht</q-tooltip>
+              <q-tooltip>{{ secondaryPageLabel }}</q-tooltip>
             </q-btn>
-
-            <q-space />
 
             <!-- Breite umschalten (doppelt / normal), bleibt oben rechts. -->
             <q-btn
@@ -110,15 +116,10 @@
 
           <q-separator />
 
-          <q-expansion-item
-            v-model="isSkillTreesOpen"
-            class="skill-tree-menu__expansion"
-            dense
-            group="skill-tree-menu"
-            icon="mdi-file-tree"
-            label="Skilltrees"
+          <div
+            v-if="menuTab === 'trees'"
+            class="skill-tree-menu__body"
           >
-            <div class="skill-tree-menu__body">
               <SkillTreeManager
                 @select="loadSkillTreeFromMenu"
                 @created="handleManagerCreated"
@@ -280,43 +281,12 @@
               </div>
                 </template>
               </SkillTreeManager>
-            </div>
-          </q-expansion-item>
+          </div>
 
-          <q-separator />
-
-          <q-expansion-item
-            v-model="isGlobalSkillsOpen"
-            class="skill-tree-menu__expansion"
-            dense
-            group="skill-tree-menu"
+          <div
+            v-else-if="menuTab === 'skills'"
+            class="skill-tree-menu__body skill-tree-menu__body--skills"
           >
-            <template #header>
-              <q-item-section avatar class="q-expansion-item__icon-section">
-                <q-icon name="mdi-lightning-bolt" />
-              </q-item-section>
-
-              <q-item-section>
-                <q-item-label>Skills</q-item-label>
-              </q-item-section>
-
-              <q-item-section side class="skill-tree-menu__skills-head">
-                <!-- Öffnet die Skills-Seite; stoppt den Klick, damit die
-                     Expansion nicht zusätzlich auf-/zuklappt. -->
-                <q-btn
-                  class="toolbar-btn"
-                  flat
-                  round
-                  dense
-                  icon="mdi-arrow-top-right"
-                  aria-label="Skills-Seite öffnen"
-                  @click.stop="openSkillsPage"
-                >
-                  <q-tooltip>Skills-Seite öffnen</q-tooltip>
-                </q-btn>
-              </q-item-section>
-            </template>
-            <div class="skill-tree-menu__body skill-tree-menu__body--skills">
               <SkillList
                 :items="globalSkillList"
                 :suggestions="globalSkillSuggestions"
@@ -329,8 +299,7 @@
                 @suggest="applyGlobalSkillSuggestion"
                 @jump="jumpToGlobalSkill"
               />
-            </div>
-          </q-expansion-item>
+          </div>
         </q-menu>
       </q-btn>
 
@@ -2245,7 +2214,10 @@
                   :style="{
                     width: `${Math.max(
                       0,
-                      Math.min(100, percentFromMastery(selectedNode.data.mastery))
+                      Math.min(100, percentFromMastery(
+                        selectedNode.data.mastery,
+                        activeMasteryMax
+                      ))
                     )}%`
                   }"
                 />
@@ -2272,7 +2244,7 @@
                     : 'Noch kein Level' }}
                 </template>
                 <template v-else>
-                  {{ selectedNode.data.mastery }} / {{ MASTERY_MAX }}
+                  {{ selectedNode.data.mastery }} / {{ activeMasteryMax }}
                 </template>
               </div>
 
@@ -3069,10 +3041,10 @@
                 v-else
                 :model-value="Number(selectedNode.data.mastery) || 0"
                 :min="0"
-                :max="MASTERY_MAX"
-                :step="MASTERY_SLIDER_STEP"
+                :max="activeMasteryMax"
+                :step="masterySliderStep"
                 label
-                :label-value="`${Number(selectedNode.data.mastery) || 0} / ${MASTERY_MAX}`"
+                :label-value="`${Number(selectedNode.data.mastery) || 0} / ${activeMasteryMax}`"
                 :disable="!canEditMastery"
                 class="skill-detail-panel__mastery-slider skill-detail-panel__mastery-slider--mastery"
                 @update:model-value="setMasterySlider"
@@ -3081,7 +3053,7 @@
               <div class="mastery-value">
                 {{ selectedMasteryDisplay === 'percent'
                   ? `${selectedMasteryPercent} %`
-                  : `${selectedNode.data.mastery} / ${MASTERY_MAX}` }}
+                  : `${selectedNode.data.mastery} / ${activeMasteryMax}` }}
               </div>
 
               <div
@@ -3132,7 +3104,7 @@
                     ? 'Meisterschaft um 1 % erhöhen'
                     : t('SkillTree.mastery.increase', {step: 1})"
                   class="toolbar-btn"
-                  :disable="!canEditMastery || selectedNode.data.mastery >= MASTERY_MAX"
+                  :disable="!canEditMastery || selectedNode.data.mastery >= activeMasteryMax"
                   @click="changeMasteryDisplay(1)"
                 />
 
@@ -3148,7 +3120,7 @@
                   })"
                   class="toolbar-btn"
                   style="width: 32px; height: 32px; font-size: 10px"
-                  :disable="!canEditMastery || selectedNode.data.mastery >= MASTERY_MAX"
+                  :disable="!canEditMastery || selectedNode.data.mastery >= activeMasteryMax"
                   @click="changeMasteryDisplay(step)"
                 />
               </div>
@@ -3197,6 +3169,34 @@
             >
               Binär: gelernt / nicht gelernt. Der Status oben schaltet den
               Skill.
+            </div>
+
+            <!-- MASTERY-CAP (nur Edit): gilt für den ganzen Tree; die fünf
+                 Stufen wachsen mit. -->
+            <div
+              v-if="isEditMode && !selectedNodeIsEmbedded"
+              class="skill-detail-panel__mastery-cap"
+            >
+              <label class="skill-detail-panel__mastery-cap-label">
+                Mastery-Cap
+              </label>
+
+              <q-input
+                v-model="masteryCapDraft"
+                class="skill-detail-panel__mastery-cap-input"
+                type="number"
+                dense
+                outlined
+                :min="100"
+                :max="10000"
+                :step="100"
+                @blur="commitMasteryCap"
+                @keyup.enter="commitMasteryCap"
+              />
+
+              <span class="skill-detail-panel__mastery-cap-steps">
+                {{ activeMasteryThresholds.join(' · ') }}
+              </span>
             </div>
           </div>
 
@@ -3806,7 +3806,7 @@
         />
 
         <div class="skill-export-option__hint">
-          Persönlicher Fortschritt (0–{{ MASTERY_MAX }}).
+          Persönlicher Fortschritt (0–{{ activeMasteryMax }}).
         </div>
 
         <q-checkbox
@@ -4014,6 +4014,8 @@ import {
   masteryFromPercent,
   masteryLevelFromValue,
   masteryLevelMinValue,
+  masteryThresholdsFor,
+  normalizeMasteryMax,
   normalizeSkillProgressData,
   normalizeSkillProgressNodes,
   percentFromMastery,
@@ -4293,9 +4295,61 @@ const workoutSkillPlaylistCount = computed(
   () => workoutSkillPlaylist.value.length
 )
 
-// DEMO: globale Skill-Liste im Bibliotheks-Menü.
-const isGlobalSkillsOpen = ref(false)
-const isSkillTreesOpen = ref(false)
+// Bibliotheks-Menü: drei Tabs statt zwei Expansions. „3 tab view“ ist kein
+// Tab-Zustand, sondern der Sprung auf die Fokus-Seite.
+const menuTabs = [
+  {
+    id: 'trees',
+    icon: 'mdi-file-tree',
+    label: 'Skilltree',
+    tooltip: 'Skilltrees verwalten'
+  },
+  {
+    id: 'skills',
+    icon: 'mdi-lightning-bolt',
+    label: 'Skills',
+    tooltip: 'Skills aus allen Trees'
+  },
+  {
+    id: 'focus',
+    icon: 'mdi-view-column-outline',
+    label: '3 tab view',
+    tooltip: 'Drei Skilltrees nebeneinander anzeigen'
+  }
+]
+
+const menuTab = ref('trees')
+
+// DEMO: globale Skill-Liste im Bibliotheks-Menü. Die Liste rechnet nur,
+// solange der Skills-Tab sichtbar ist.
+const isGlobalSkillsOpen = computed(() => menuTab.value === 'skills')
+
+// „3 tab view“ wechselt keinen Tab-Zustand, sondern öffnet die Fokus-Seite.
+function selectMenuTab(tabId) {
+  if (tabId === 'focus') {
+    openFocusView()
+    return
+  }
+
+  menuTab.value = tabId
+}
+
+// Pfeil-Ziel hängt am aktiven Tab: Bibliothek oder Skills-Seite.
+const secondaryPageLabel = computed(() =>
+  menuTab.value === 'trees'
+    ? 'Skilltree-Bibliothek öffnen'
+    : 'Skills-Seite öffnen'
+)
+
+function openSecondaryPage() {
+  if (menuTab.value === 'trees') {
+    openSkillTreesPage()
+    return
+  }
+
+  openSkillsPage()
+}
+
 const globalSkillQuery = ref('')
 const globalSkillSelectedKey = ref('')
 
@@ -4627,6 +4681,68 @@ const isolatedSnapshot = ref(new Set())
 // ein Wechsel niemals den einen Tree unter dem anderen Key ablegen.
 const loadedTreeId = ref(null)
 
+// Editierbarer Mastery-Cap (nur Edit-Modus, gilt für den ganzen Tree).
+// `null` = gespeicherter Tree bzw. Seed-Definition verwenden.
+const masteryCapOverride = ref(null)
+
+// Mastery-Skala des aktiven Trees: Seeds dürfen eine eigene, kleinere
+// Skala definieren (Dance: 0–1000 in fünf 200er-Stufen). Die Nodes lesen
+// den Cap per `provide`; Default bleibt `MASTERY_MAX`.
+const activeMasteryMax = computed(
+  () => normalizeMasteryMax(
+    masteryCapOverride.value
+      ?? skillTreeStore.getMasteryMax(
+        loadedTreeId.value ?? activeSkillTreeId.value
+      )
+  )
+)
+const activeMasteryThresholds = computed(
+  () => masteryThresholdsFor(activeMasteryMax.value)
+)
+provide('skillTreeMasteryMax', activeMasteryMax)
+
+// Cap-Eingabe im Detail-Panel: Der Entwurf verhindert, dass schon beim
+// Tippen normalisiert wird; übernommen wird bei Enter/Blur.
+const masteryCapDraft = ref(String(activeMasteryMax.value))
+
+watch(activeMasteryMax, value => {
+  masteryCapDraft.value = String(value)
+})
+
+function commitMasteryCap() {
+  const parsed = Number(String(masteryCapDraft.value).replace(',', '.'))
+
+  if (!Number.isFinite(parsed)) {
+    masteryCapDraft.value = String(activeMasteryMax.value)
+    return
+  }
+
+  const next = normalizeMasteryMax(parsed)
+
+  masteryCapDraft.value = String(next)
+
+  if (next === activeMasteryMax.value) {
+    return
+  }
+
+  masteryCapOverride.value = next
+
+  // Werte über dem neuen Cap kappen, damit nichts über 100 % steht.
+  nodes.value = nodes.value.map(node => {
+    const mastery = Number(node?.data?.mastery) || 0
+
+    if (!node?.data || mastery <= next) {
+      return node
+    }
+
+    return {...node, data: {...node.data, mastery: next}}
+  })
+
+  // „Gemeistert“ an den neuen Cap anpassen und sofort speichern.
+  updateSkillAvailability()
+  saveSkillTree()
+}
+
 // Heutiger Statistik-Eintrag des ausgewählten Skills. Es gibt bewusst
 // genau einen pro Skill und Tag; weitere Logs addieren die Reps.
 const todaySkillEntry = computed(() => {
@@ -4733,7 +4849,7 @@ const highlightHint = computed(() => {
     case 'neglect':
       return 'Heller = länger nicht genutzt – gut zum Auffinden von Lücken.'
     case 'mastery':
-      return `Heller = höhere Meisterschaft (0–${MASTERY_MAX}).`
+      return `Heller = höhere Meisterschaft (0–${activeMasteryMax.value}).`
     case 'state':
       return 'Intensität nach Status: gemeistert > aktiv > verfügbar > gesperrt.'
     default:
@@ -4848,7 +4964,10 @@ function highlightValueFor(treeId, nodeId, data) {
       ? Math.min(record.lastDays / range, 1)
       : 1
   } else if (mode === 'mastery') {
-    value = (Number(data?.mastery) || 0) / MASTERY_MAX
+    value = percentFromMastery(
+    Number(data?.mastery) || 0,
+    activeMasteryMax.value
+  ) / 100
   } else if (mode === 'state') {
     value = {
       mastered: 1,
@@ -5099,9 +5218,26 @@ const DEFAULT_NODE_SIZE = {
 // automatisch gemeistert. Wert kommt zentral aus `skillProgress`.
 
 // Edit-Modus: Der Mastery-Slider rastet in 50er-Schritten ein (0,5 %), damit
-// keine krummen Zwischenwerte entstehen. Die ±1-Steuerung im View-Modus
-// bleibt davon unberührt.
+// keine krummen Zwischenwerte entstehen. Bei kleineren Tree-Caps skaliert
+// der Schritt mit (1000er-Cap → 5). Die ±1-Steuerung bleibt unberührt.
 const MASTERY_SLIDER_STEP = 50
+
+/**
+ * Skaliert einen Schritt der 10.000er-Skala auf den aktiven Tree-Cap.
+ *
+ * @param {number} base
+ * @returns {number}
+ */
+function scaleMasteryStep(base) {
+  return Math.max(
+    1,
+    Math.round((base * activeMasteryMax.value) / MASTERY_MAX)
+  )
+}
+
+const masterySliderStep = computed(
+  () => scaleMasteryStep(MASTERY_SLIDER_STEP)
+)
 
 // Anzeige-Modus der Mastery: klassischer 0-10000-Balken oder XP-Stufen.
 const masteryModeOptions = computed(() => [
@@ -5145,11 +5281,17 @@ const selectedMasteryDisplayOption = computed(() => {
 })
 
 const selectedMasteryPercent = computed(
-  () => percentFromMastery(selectedNode.value?.data?.mastery ?? 0)
+  () => percentFromMastery(
+    selectedNode.value?.data?.mastery ?? 0,
+    activeMasteryMax.value
+  )
 )
 
 const selectedMasteryLevel = computed(
-  () => masteryLevelFromValue(selectedNode.value?.data?.mastery ?? 0)
+  () => masteryLevelFromValue(
+    selectedNode.value?.data?.mastery ?? 0,
+    activeMasteryThresholds.value
+  )
 )
 
 const selectedMasteryLevelLabel = computed(() =>
@@ -5165,11 +5307,17 @@ const nextMasteryLevel = computed(
 const nextMasteryLevelThreshold = computed(() =>
   nextMasteryLevel.value === null
     ? null
-    : masteryLevelMinValue(nextMasteryLevel.value)
+    : masteryLevelMinValue(
+      nextMasteryLevel.value,
+      activeMasteryThresholds.value
+    )
 )
 
 const previousMasteryLevelThreshold = computed(() =>
-  masteryLevelMinValue(Math.max(0, selectedMasteryLevel.value - 1))
+  masteryLevelMinValue(
+    Math.max(0, selectedMasteryLevel.value - 1),
+    activeMasteryThresholds.value
+  )
 )
 
 const selectedMasteryLevelCaption = computed(() => {
@@ -5180,7 +5328,10 @@ const selectedMasteryLevelCaption = computed(() => {
   const mastery = Number(selectedNode.value?.data?.mastery) || 0
   const nextLevel = nextMasteryLevel.value
 
-  return `${mastery} / ${masteryLevelMinValue(nextLevel)} bis ${
+  return `${mastery} / ${masteryLevelMinValue(
+    nextLevel,
+    activeMasteryThresholds.value
+  )} bis ${
     getLevelLabels(skillTreeSettingsStore.levelNamingStyle)[nextLevel - 1]
   }`
 })
@@ -5189,8 +5340,8 @@ const selectedMasteryLevelProgress = computed(() =>
   levelProgressPercent(
     selectedNode.value?.data?.mastery,
     selectedMasteryLevel.value,
-    masteryLevelMinValue,
-    MASTERY_MAX
+    level => masteryLevelMinValue(level, activeMasteryThresholds.value),
+    activeMasteryMax.value
   )
 )
 
@@ -5198,12 +5349,16 @@ const isPercentMastery = computed(
   () => selectedMasteryDisplay.value === 'percent'
 )
 
-const masteryDecreaseSteps = computed(
-  () => (isPercentMastery.value ? [10, 5] : [500, 100, 50])
+const masteryDecreaseSteps = computed(() =>
+  isPercentMastery.value
+    ? [10, 5]
+    : [...new Set([500, 100, 50].map(scaleMasteryStep))]
 )
 
-const masteryIncreaseSteps = computed(
-  () => (isPercentMastery.value ? [5, 10] : [50, 100, 500])
+const masteryIncreaseSteps = computed(() =>
+  isPercentMastery.value
+    ? [5, 10]
+    : [...new Set([50, 100, 500].map(scaleMasteryStep))]
 )
 
 function masteryStepLabel(step, sign) {
@@ -5213,7 +5368,11 @@ function masteryStepLabel(step, sign) {
 }
 
 function changeMasteryDisplay(step) {
-  changeMastery(isPercentMastery.value ? masteryFromPercent(step) : step)
+  changeMastery(
+    isPercentMastery.value
+      ? masteryFromPercent(step, activeMasteryMax.value)
+      : step
+  )
 }
 
 function setMasteryDisplay(value) {
@@ -5448,7 +5607,8 @@ const selectedSkillPointHint = computed(() => {
   }
 
   const level = masteryLevelFromValue(
-    selectedNode.value?.data?.mastery ?? 0
+    selectedNode.value?.data?.mastery ?? 0,
+    activeMasteryThresholds.value
   )
 
   return `${label}: ${level} ${level === 1 ? 'Punkt' : 'Punkte'}.`
@@ -6359,7 +6519,8 @@ const canEditXp = computed(() => {
 // „Gemeistert“ hängt nur an der Mastery, nicht am An/Aus-Zustand: Ein
 // ausgeschalteter Skill behält den Gold-Look (Node und Chip).
 const stateChipMastered = computed(
-  () => (Number(selectedNode.value?.data?.mastery) || 0) >= MASTERY_MAX
+  () => (Number(selectedNode.value?.data?.mastery) || 0) >=
+    activeMasteryMax.value
 )
 
 // Der Chip ist der einzige Status-Schalter: „gesperrt“ bleibt gesperrt,
@@ -7700,14 +7861,13 @@ watch(isSelectionMode, enabled => {
   }
 })
 
-// Library-Menü: Skilltree-Verwaltung direkt offen, globale Skill-Liste zu.
+// Library-Menü: immer auf dem Skilltree-Tab starten, schmal.
 watch(showTreeMenu, open => {
   if (!open) {
     return
   }
 
-  isSkillTreesOpen.value = true
-  isGlobalSkillsOpen.value = false
+  menuTab.value = 'trees'
   isTreeMenuWide.value = false
 })
 
@@ -8390,6 +8550,8 @@ async function adoptExternalTreeState() {
 
     applyStoredTreeState(id, stateIsForeign ? null : savedState)
     loadedTreeId.value = id
+    // Cap-Override gilt nur für den zuvor bearbeiteten Tree.
+    masteryCapOverride.value = null
   } finally {
     await nextTick()
     isHydrating.value = false
@@ -8493,7 +8655,8 @@ function saveSkillTree() {
     edgeOverrides.value,
     collapsedNodeIds.value,
     collapsedSnapshots.value,
-    selfCollapsedNodeIds.value
+    selfCollapsedNodeIds.value,
+    masteryCapOverride.value ?? undefined
   )
 }
 
@@ -10725,7 +10888,7 @@ function changeMastery(amount) {
 
   const next = Math.max(
     0,
-    Math.min(MASTERY_MAX, current + amount)
+    Math.min(activeMasteryMax.value, current + amount)
   )
 
   updateSkill('mastery', next)
@@ -10810,8 +10973,8 @@ function setMasteryLevelProgress(value) {
     value,
     'mastery',
     selectedMasteryLevel.value,
-    masteryLevelMinValue,
-    MASTERY_MAX,
+    level => masteryLevelMinValue(level, activeMasteryThresholds.value),
+    activeMasteryMax.value,
     canEditMastery.value
   )) {
     masteryLevelJumpUntil = now + 500
@@ -10846,8 +11009,8 @@ function resetXpLevelJumpLock() {
 }
 
 /**
- * Slider im Edit-Modus: Prozent- und 1–MASTERY_MAX-Modus teilen sich denselben
- * Setter; der Slider liefert je nach Modus 0–100 oder 0–MASTERY_MAX.
+ * Slider im Edit-Modus: Prozent- und 1–MAX-Modus teilen sich denselben
+ * Setter; der Slider liefert je nach Modus 0–100 oder 0–max.
  */
 function setMasterySlider(value) {
   if (!canEditMastery.value) {
@@ -10857,7 +11020,7 @@ function setMasterySlider(value) {
   updateSkill(
     'mastery',
     isPercentMastery.value
-      ? masteryFromPercent(Number(value))
+      ? masteryFromPercent(Number(value), activeMasteryMax.value)
       : snapMasteryToStep(Number(value))
   )
 }
@@ -10877,7 +11040,10 @@ function changeMasteryLevel(direction) {
     return
   }
 
-  updateSkill('mastery', masteryLevelMinValue(targetLevel))
+  updateSkill(
+    'mastery',
+    masteryLevelMinValue(targetLevel, activeMasteryThresholds.value)
+  )
 }
 
 /**
@@ -10887,9 +11053,9 @@ function changeMasteryLevel(direction) {
  */
 function snapMasteryToStep(value) {
   const rounded =
-    Math.round(value / MASTERY_SLIDER_STEP) * MASTERY_SLIDER_STEP
+    Math.round(value / masterySliderStep.value) * masterySliderStep.value
 
-  return Math.max(0, Math.min(MASTERY_MAX, rounded))
+  return Math.max(0, Math.min(activeMasteryMax.value, rounded))
 }
 
 // XP im View-Modus um feste Beträge ändern (Wissen, 0-XP_MAX).
@@ -13863,7 +14029,7 @@ async function playUnlockSequence(candidates) {
  */
 function isSkillMastered(node) {
   return node?.data?.state === 'mastered' ||
-    (Number(node?.data?.mastery) || 0) >= MASTERY_MAX
+    (Number(node?.data?.mastery) || 0) >= activeMasteryMax.value
 }
 
 function updateSkillAvailability(options = {}) {
@@ -13887,7 +14053,7 @@ function updateSkillAvailability(options = {}) {
     // (100 %) hält den Status. Sinkt die Mastery wieder darunter, wird
     // der Skill erneut "aktiv" und kann normal weiterbearbeitet werden.
     if (node.data.state === 'mastered') {
-      if (Number(node.data.mastery) >= MASTERY_MAX) {
+      if (Number(node.data.mastery) >= activeMasteryMax.value) {
         return node
       }
 
@@ -13903,7 +14069,7 @@ function updateSkillAvailability(options = {}) {
     // Aus aktiven Skills mit voller Mastery werden gemeisterte Skills.
     if (
       node.data.state === 'active' &&
-      Number(node.data.mastery) >= MASTERY_MAX
+      Number(node.data.mastery) >= activeMasteryMax.value
     ) {
       return {
         ...node,
@@ -15157,23 +15323,50 @@ body.body--dark .skill-edge-bubble__btn {
   display: flex;
   gap: 4px;
 
-  padding: 8px;
+  padding: 8px 8px 4px;
 }
 
-.skill-tree-menu__toolbar-btn {
-  flex: 1;
-  justify-content: flex-start;
+/*
+ * Drei gleich breite Tabs. Der aktive Tab bekommt nur eine dezente
+ * Primary-Tönung (kein Vollflächen-Verlauf), damit die Labels lesbar
+ * bleiben und „3 tab view“ in 320 px nicht bricht.
+ */
+.skill-tree-menu__tab {
+  flex: 1 1 0;
+  min-width: 0;
 
-  font-size: 13px;
+  padding: 0 4px;
 
-  // Reine Icon-Buttons (z. B. „Große Verwaltungsansicht") nicht
-  // mitwachsen lassen und das Icon zentrieren – sonst wirkt der runde
-  // Button breitgezogen.
-  &--icon {
-    flex: 0 0 auto;
+  border-radius: 8px;
 
-    justify-content: center;
+  font-size: 12px;
+  color: color-mix(in srgb, currentColor 72%, transparent);
+
+  &--active {
+    color: var(--q-primary);
+
+    background: color-mix(in srgb, var(--q-primary) 14%, transparent);
   }
+
+  :deep(.q-btn__content) {
+    flex-wrap: nowrap;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  :deep(.q-icon) {
+    font-size: 18px;
+  }
+}
+
+/* Sekundär-Icons rechts unter den Tabs (kontextabhängig + Menübreite). */
+.skill-tree-menu__icons {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+
+  padding: 0 8px 4px;
 }
 
 .skill-tree-menu__body {
@@ -15379,41 +15572,6 @@ body.body--dark .skill-edge-bubble__btn {
 
 .skill-playlist-menu__insert {
   width: 100%;
-}
-
-.skill-tree-menu__expansion {
-  :deep(.q-item) {
-    min-height: 38px;
-    padding: 0 4px;
-  }
-
-  :deep(.q-item__label) {
-    font-size: 13px;
-  }
-
-  :deep(.q-item__label--caption) {
-    font-size: 11px;
-    opacity: 0.6;
-  }
-
-  :deep(.q-expansion-item__content) {
-    padding-top: 2px;
-  }
-}
-
-// Kopf der Skills-Section: nur der Sprung-Button; der Toggle-Chevron
-// kommt von Quasar selbst und sitzt dadurch rechts wie bei den anderen
-// Sections.
-.skill-tree-menu__skills-head {
-  flex: 0 0 auto;
-
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-
-  // Quasar-Side-Sections stapeln ihre Kinder (column) – hier nur eine
-  // Zeile und kein zusätzliches rechtes Padding (der Chevron folgt).
-  padding: 0;
 }
 
 // SKILLS-DEMO (globale Liste)
@@ -15965,6 +16123,41 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   align-items: center;
   gap: 4px;
   margin-top: 6px;
+}
+
+/* Edit-Modus: Tree-Cap ändern (die fünf Stufen wachsen mit). */
+.skill-detail-panel__mastery-cap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  margin-top: 8px;
+  padding-top: 8px;
+
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.skill-detail-panel__mastery-cap-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+
+  opacity: 0.65;
+}
+
+.skill-detail-panel__mastery-cap-input {
+  width: 110px;
+}
+
+.skill-detail-panel__mastery-cap-steps {
+  flex: 1 1 100%;
+
+  font-size: 10px;
+  letter-spacing: 0.02em;
+
+  opacity: 0.55;
 }
 
 // Stufen-Modus: fünf diskrete Meilensteine statt eines Dauerbalkens.

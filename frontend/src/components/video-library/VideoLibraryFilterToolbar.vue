@@ -8,7 +8,7 @@
         dense
         outlined
         readonly
-        label="Duration / Type"
+        :label="$t('videoLibraryFilter.durationType')"
         class="combined-filter-input cursor-pointer"
       >
         <template #append>
@@ -29,14 +29,14 @@
             <!-- TYPE CHECKBOXES -->
             <q-card-section class="q-pb-sm">
               <div class="text-subtitle2 q-mb-sm">
-                Video types
+                {{ $t('videoLibraryFilter.typesTitle') }}
               </div>
 
               <q-checkbox
                 v-for="option in typeOptions"
                 :key="option.value"
                 :model-value="typeSelection.includes(option.value)"
-                :label="option.label"
+                :label="$t(option.labelKey)"
                 dense
                 class="full-width"
                 @update:model-value="
@@ -50,7 +50,9 @@
             <!-- DURATION RANGE -->
             <q-card-section>
               <div class="row items-center justify-between q-mb-md">
-                <div class="text-subtitle2">Duration</div>
+                <div class="text-subtitle2">
+                  {{ $t('videoLibraryFilter.duration') }}
+                </div>
 
                 <div class="text-body2">
                   {{ durationRange.min }}–{{
@@ -77,13 +79,13 @@
             <q-card-actions align="right">
               <q-btn
                 flat
-                label="Reset"
+                :label="$t('videoLibraryFilter.reset')"
                 @click="resetCombinedFilter"
               />
               <q-btn
                 flat
                 color="primary"
-                label="Done"
+                :label="$t('videoLibraryFilter.done')"
                 v-close-popup
               />
             </q-card-actions>
@@ -99,7 +101,7 @@
       outlined
       v-model="selection"
       :options="filterCategoryOptions"
-      label="Category"
+      :label="$t('videoLibraryFilter.category')"
       behavior="menu"
     />
 
@@ -110,7 +112,7 @@
       outlined
       v-model="sortSelection"
       :options="sortOptions"
-      label="Sort by"
+      :label="$t('videoLibraryFilter.sortBy')"
       behavior="menu"
     />
 
@@ -123,9 +125,11 @@
       :icon="sortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
       @click="toggleSortDirection"
     >
-      <q-tooltip>
-        {{ sortDirection === 'asc' ? 'Ascending' : 'Descending' }}
-      </q-tooltip>
+        <q-tooltip>
+          {{ sortDirection === 'asc'
+            ? $t('videoLibraryFilter.ascending')
+            : $t('videoLibraryFilter.descending') }}
+        </q-tooltip>
     </q-btn>
 
     <!-- FILTER: LOCAL VIDEOS ONLY -->
@@ -139,7 +143,11 @@
         @click="toggleLocalVideosOnly"
       >
         <q-tooltip>
-          {{ localVideosOnly ? 'Show all videos' : 'Show local videos only' }}
+          {{
+            localVideosOnly
+              ? $t('videoLibraryFilter.showAll')
+              : $t('videoLibraryFilter.onlyLocal')
+          }}
         </q-tooltip>
       </q-btn>
 
@@ -169,7 +177,7 @@
         outlined
         clearable
         debounce="0"
-        placeholder="Search videos..."
+        :placeholder="$t('videoLibraryFilter.searchPlaceholder')"
         @keyup.esc="closeSearch"
       >
         <template #prepend>
@@ -187,7 +195,9 @@
         @click="toggleSearch"
       >
         <q-tooltip>
-          {{ searchOpen ? 'Close search' : 'Search videos' }}
+          {{ searchOpen
+            ? $t('videoLibraryFilter.closeSearch')
+            : $t('videoLibraryFilter.search') }}
         </q-tooltip>
       </q-btn>
     </template>
@@ -197,6 +207,7 @@
 
 <script setup>
 import {computed, nextTick, ref} from "vue";
+import {i18n} from '@/boot/i18n'
 import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
 import {videoCategories} from '@/data/workout/videoCategories';
 
@@ -237,6 +248,9 @@ const emit = defineEmits(['update:search', 'update:searchOpen'])
 // stores
 const storeVideoLibrary = useStoreVideoLibrary()
 
+// script translations
+const t = i18n.global.t
+
 // search
 const localSearchOpen = ref(false)
 const searchInputRef = ref(null)
@@ -268,9 +282,9 @@ const typeSelection = computed({
 })
 
 const typeOptions = [
-  {label: 'Bits', value: 'bit'},
-  {label: 'Shorts', value: 'short'},
-  {label: 'Videos', value: 'video'}
+  {labelKey: 'videoLibraryFilter.typeBit', value: 'bit'},
+  {labelKey: 'videoLibraryFilter.typeShort', value: 'short'},
+  {labelKey: 'videoLibraryFilter.typeVideo', value: 'video'}
 ]
 
 // type label mapping
@@ -278,7 +292,7 @@ const selectedTypeLabel = computed(() => {
   const selected = typeSelection.value
 
   if (!selected || selected.length === 0) {
-    return 'Alle'
+    return t('videoLibraryFilter.all')
   }
 
   const allSelected = typeOptions.every(
@@ -286,12 +300,12 @@ const selectedTypeLabel = computed(() => {
   )
 
   if (allSelected) {
-    return 'Alle'
+    return t('videoLibraryFilter.all')
   }
 
   return typeOptions
   .filter(option => selected.includes(option.value))
-  .map(option => option.label)
+  .map(option => t(option.labelKey))
   .join(', ')
 })
 

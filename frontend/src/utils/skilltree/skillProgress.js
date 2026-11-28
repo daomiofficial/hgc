@@ -48,7 +48,10 @@ export const XP_LEVEL_THRESHOLDS = Object.freeze([
 // 0-basierte Zahl; Level werden nie gespeichert.
 export const XP_MAX = XP_LEVEL_THRESHOLDS[XP_LEVEL_THRESHOLDS.length - 1]
 
-// Mastery bleibt bei 0-10000; Level 5 entspricht voller Mastery.
+// Mastery-Default bleibt 0-10000; Level 5 entspricht voller Mastery.
+// Einzelne Trees dürfen über `masteryMax` (Seed-/Tree-Metadaten) eine
+// eigene Skala definieren (z. B. Dance 0-1000) – die Level bleiben immer
+// 5 gleich große Stufen.
 export const MASTERY_LEVEL_THRESHOLDS = Object.freeze([
   2000,
   4000,
@@ -58,6 +61,59 @@ export const MASTERY_LEVEL_THRESHOLDS = Object.freeze([
 ])
 
 export const MASTERY_MAX = 10000
+
+/**
+ * Begrenzt einen tree-eigenen Mastery-Cap auf einen sinnvollen Bereich.
+ * Alles unter 100 oder ungültig fällt auf den globalen Default zurück.
+ *
+ * @param {unknown} value
+ * @returns {number}
+ */
+export function normalizeMasteryMax(value) {
+  const numeric = Math.round(Number(value) || 0)
+
+  if (numeric < 100) {
+    return MASTERY_MAX
+  }
+
+  return Math.min(MASTERY_MAX, numeric)
+}
+
+/**
+ * Fünf gleich große Stufen für einen Cap (z. B. 1000 → 200/400/…/1000).
+ *
+ * @param {number} max
+ * @returns {number[]}
+ */
+export function masteryThresholdsFor(max = MASTERY_MAX) {
+  const step = normalizeMasteryMax(max) / 5
+
+  return [1, 2, 3, 4, 5].map(index => Math.round(step * index))
+}
+
+/**
+ * Ergänzt gespeicherte Trees um ihren Mastery-Cap (gespeicherter Wert vor
+ * Katalog/Seed). Praktisch für Punkte-/Statistik-Aufrufer, die sonst nur
+ * die nackten Tree-Records sehen.
+ *
+ * @param {Object} trees Tree-ID → gespeicherter Tree
+ * @param {Object} catalog Tree-ID → Katalog-Metadaten
+ * @returns {Object}
+ */
+export function withTreeMasteryCaps(trees, catalog = {}) {
+  const result = {}
+
+  for (const [id, tree] of Object.entries(trees ?? {})) {
+    result[id] = {
+      ...tree,
+      masteryMax: normalizeMasteryMax(
+        tree?.masteryMax ?? catalog?.[id]?.masteryMax
+      )
+    }
+  }
+
+  return result
+}
 
 // Namensstile für die 5 Stufen. Dreyfus ist der Default; Gaming nutzt
 // die übliche, kürzere Progression aus Spielen.
@@ -120,25 +176,32 @@ export function xpLevelFromValue(value) {
   return levelFromValue(value, XP_LEVEL_THRESHOLDS)
 }
 
-export function masteryLevelFromValue(value) {
-  return levelFromValue(value, MASTERY_LEVEL_THRESHOLDS)
+export function masteryLevelFromValue(
+  value,
+  thresholds = MASTERY_LEVEL_THRESHOLDS
+) {
+  return levelFromValue(value, thresholds)
 }
 
 /**
- * Untergrenze einer Stufe. Level 0 beginnt bei 0, Level 1 bei 2000 usw.
- * Damit lassen sich Stufen-Sprünge bauen, ohne Schwellen zu duplizieren.
+ * Untergrenze einer Stufe. Level 0 beginnt bei 0, Level 1 bei der ersten
+ * Schwelle (Default 2000) usw.
  *
  * @param {number} level 0-5
+ * @param {number[]} thresholds
  * @returns {number}
  */
-export function masteryLevelMinValue(level) {
+export function masteryLevelMinValue(
+  level,
+  thresholds = MASTERY_LEVEL_THRESHOLDS
+) {
   const numeric = Math.max(0, Math.min(5, Number(level) || 0))
 
   if (numeric <= 0) {
     return 0
   }
 
-  return MASTERY_LEVEL_THRESHOLDS[numeric - 1]
+  return thresholds[numeric - 1] ?? MASTERY_MAX
 }
 
 /**
@@ -190,18 +253,21 @@ export function xpLevelMinValue(level) {
   return XP_LEVEL_THRESHOLDS[numeric - 1]
 }
 
-export function percentFromMastery(value) {
-  return Math.round((clampProgressValue(value) / MASTERY_MAX) * 100)
+export function percentFromMastery(value, max = MASTERY_MAX) {
+  return Math.round((clampProgressValue(value, max) / normalizeMasteryMax(max)) * 100)
 }
 
-export function masteryFromPercent(percent) {
+export function masteryFromPercent(percent, max = MASTERY_MAX) {
   const numeric = Number(percent)
 
   if (!Number.isFinite(numeric)) {
     return 0
   }
 
-  return clampProgressValue(Math.round((numeric / 100) * MASTERY_MAX))
+  return clampProgressValue(
+    Math.round((numeric / 100) * normalizeMasteryMax(max)),
+    normalizeMasteryMax(max)
+  )
 }
 
 export function normalizeProgressDisplay(display) {

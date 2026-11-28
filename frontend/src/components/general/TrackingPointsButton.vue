@@ -54,6 +54,20 @@
         />
 
         <q-input
+          v-model="draft.pointsPerMinuteLow"
+          type="number"
+          dense
+          outlined
+          min="0"
+          max="999"
+          step="1"
+          label="Punkte pro Minute (Low Impact)"
+          hint="Autofahren, Zug/Training – Standard halbiert (2)"
+          class="q-mb-sm"
+          @blur="normalizeField('pointsPerMinuteLow')"
+        />
+
+        <q-input
           v-model="draft.pointsPerRep"
           type="number"
           dense
@@ -143,6 +157,7 @@ import {Notify} from 'quasar'
 import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
 import {
   DEFAULT_POINTS_PER_MINUTE,
+  DEFAULT_POINTS_PER_MINUTE_LOW,
   DEFAULT_POINTS_PER_REP,
   getTrackCharacterPoints,
   getTrackingDisplay,
@@ -170,6 +185,7 @@ const saving = ref(false)
 
 const draft = ref({
   pointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
+  pointsPerMinuteLow: DEFAULT_POINTS_PER_MINUTE_LOW,
   pointsPerRep: DEFAULT_POINTS_PER_REP,
   animateIndividually: false,
   trackCharacterPoints: true
@@ -191,6 +207,7 @@ function loadDraft() {
 function resetDraft() {
   draft.value = {
     pointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
+    pointsPerMinuteLow: DEFAULT_POINTS_PER_MINUTE_LOW,
     pointsPerRep: DEFAULT_POINTS_PER_REP,
     animateIndividually: false,
     trackCharacterPoints: true
@@ -200,12 +217,14 @@ function resetDraft() {
 /**
  * Erzwingt eine ganze Zahl im Entwurf (0–999).
  *
- * @param {'pointsPerMinute'|'pointsPerRep'} field
+ * @param {'pointsPerMinute'|'pointsPerMinuteLow'|'pointsPerRep'} field
  */
 function normalizeField(field) {
   const fallback = field === 'pointsPerMinute'
     ? DEFAULT_POINTS_PER_MINUTE
-    : DEFAULT_POINTS_PER_REP
+    : field === 'pointsPerMinuteLow'
+      ? DEFAULT_POINTS_PER_MINUTE_LOW
+      : DEFAULT_POINTS_PER_REP
 
   draft.value[field] = normalizeTrackingPoints(
     draft.value[field],
@@ -240,6 +259,7 @@ async function save() {
     Notify.create({
       type: 'positive',
       message: `Tracking: ${saved.pointsPerMinute} Punkte/Minute, ` +
+        `${saved.pointsPerMinuteLow} low impact, ` +
         `${saved.pointsPerRep} pro Rep.`,
       timeout: 2600
     })

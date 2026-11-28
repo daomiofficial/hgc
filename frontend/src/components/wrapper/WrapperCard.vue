@@ -26,6 +26,7 @@
       `wrapper-card--${width}`,
       { 'wrapper-card--no-margin': !margin }
     ]"
+    :style="wrapperStyle"
   >
     <q-card
       :flat="cardFlags.flat"
@@ -46,8 +47,15 @@
 <script setup>
 import {computed, onBeforeUnmount, onMounted, provide, ref} from 'vue'
 import {debounce, useQuasar} from 'quasar'
+import {useRoute} from 'vue-router'
 
 import {contentMaxWidth} from '@/utils/layoutUtils'
+import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {useQuestlineNarratorOffset} from '@/composables/useQuestlineNarratorOffset'
+import {
+  NARRATOR_PADDING_EXCLUDED_ROUTES,
+  PLAYER_BOTTOM_SPACE
+} from '@/composables/usePageBottomSpace'
 
 const props = defineProps({
   // 'narrow' = 800 px (bisheriges Verhalten), 'full' = volle Breite
@@ -82,6 +90,26 @@ const props = defineProps({
   },
 
   /*
+   * Freiraum am Seitenende: Höhe des Narrator-Dialogs (Peek/groß) und der
+   * Audio-Player-Leiste. Beides zentral über Props abschaltbar.
+   */
+  narratorSpace: {
+    type: Boolean,
+    default: true
+  },
+
+  playerSpace: {
+    type: Boolean,
+    default: true
+  },
+
+  // Zusätzlicher fester Freiraum in px (z. B. für Seiten-Footer).
+  bottomSpace: {
+    type: Number,
+    default: 0
+  },
+
+  /*
    * Unterdrückt einen direkt eingehängten `WrapperHeader` (Titel, Actions,
    * Reveal-Menü). Der Header ist eine eigene Komponente und kein Teil des
    * Wrappers – er liest das Flag per provide/inject und rendert sich dann
@@ -107,6 +135,33 @@ const hasMargin = computed(
 
 // Ohne Abstand liegt die Karte am Rand → keine abgerundeten Ecken.
 const square = computed(() => !hasMargin.value)
+
+// Freiraum unten: Narrator (Peek oder groß) + Audio-Player, über Props
+// abschaltbar. Der Wert wird animiert, wenn Dialog/Player ihre Größe ändern.
+const route = useRoute()
+const music = useMusicPlayer()
+const {narratorOffset} = useQuestlineNarratorOffset()
+
+const bottomSpace = computed(() => {
+  let space = Number(props.bottomSpace) || 0
+
+  if (
+    props.narratorSpace &&
+    !NARRATOR_PADDING_EXCLUDED_ROUTES.has(route.path)
+  ) {
+    space += narratorOffset.value
+  }
+
+  if (props.playerSpace && music.isPlayerVisible.value) {
+    space += PLAYER_BOTTOM_SPACE
+  }
+
+  return space
+})
+
+const wrapperStyle = computed(() => ({
+  paddingBottom: `${(hasMargin.value ? 16 : 0) + bottomSpace.value}px`
+}))
 
 const cardFlags = computed(() => {
   switch (props.appearance) {
@@ -145,6 +200,9 @@ onBeforeUnmount(() => {
 <style scoped>
 .wrapper-card {
   padding: 16px;
+
+  /* Narrator-/Player-Freiraum unten weich nachziehen. */
+  transition: padding-bottom 0.25s ease;
 }
 
 .wrapper-card--no-margin {

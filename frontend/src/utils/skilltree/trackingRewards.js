@@ -23,6 +23,8 @@ import {XP_MAX} from '@/utils/skilltree/skillProgress'
 
 // Standardwerte. Der Nutzer kann sie im Profil ändern.
 export const DEFAULT_POINTS_PER_MINUTE = 4
+// Low-Impact-Rate (Autofahren, Training): halbiert, separat einstellbar.
+export const DEFAULT_POINTS_PER_MINUTE_LOW = 2
 export const DEFAULT_POINTS_PER_REP = 1
 
 // Obergrenze gegen Zahlendreher; 0 ist erlaubt (Achse deaktivieren).

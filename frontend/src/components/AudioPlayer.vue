@@ -64,6 +64,21 @@
             <q-tooltip>Nächster Titel</q-tooltip>
           </q-btn>
 
+          <!-- Loop (Queue) -->
+          <q-btn
+            dense
+            round
+            flat
+            :ripple="false"
+            class="q-ml-xs btn--no-hover toolbar-btn"
+            :color="isLooping ? 'primary' : 'grey-6'"
+            :icon="isLooping ? 'mdi-repeat' : 'mdi-repeat-off'"
+            :aria-label="isLooping ? 'Loop aus' : 'Loop an'"
+            @click="toggleLoop"
+          >
+            <q-tooltip>{{ isLooping ? 'Loop aus' : 'Loop an' }}</q-tooltip>
+          </q-btn>
+
           <!-- Current track title (desktop) -->
           <div
             v-if="$q.screen.gt.sm && currentTrack"
@@ -96,7 +111,57 @@
           </div>
 
           <!-- Volume On / Off -->
+          <template v-if="isCompactVolume">
+            <q-btn
+              dense
+              round
+              flat
+              :ripple="false"
+              class="q-ml-sm btn--no-hover toolbar-btn"
+              color="primary"
+              :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
+            >
+              <q-tooltip>{{ volume > 0 ? 'Audio aus' : 'Audio an' }}</q-tooltip>
+
+              <q-menu
+                anchor="top middle"
+                self="bottom middle"
+                class="audio-volume-menu"
+              >
+                <div class="audio-volume-menu__body">
+                  <q-btn
+                    dense
+                    round
+                    flat
+                    :ripple="false"
+                    class="toolbar-btn audio-volume-menu__mute"
+                    :color="volume > 0 ? 'grey-6' : 'primary'"
+                    icon="mdi-volume-off"
+                    @click="toggleMute"
+                  >
+                    <q-tooltip>{{ volume > 0 ? 'Audio aus' : 'Audio an' }}</q-tooltip>
+                  </q-btn>
+
+                  <q-slider
+                    v-model="volume"
+                    vertical
+                    class="audio-volume-menu__slider"
+                    track-size="6px"
+                    thumb-size="15px"
+                    color="primary"
+                    selection-color="secondary"
+                    inner-track-color="black"
+                    :min="0"
+                    :max="1"
+                    :step="0.01"
+                  />
+                </div>
+              </q-menu>
+            </q-btn>
+          </template>
+
           <q-btn
+            v-else
             dense
             round
             flat
@@ -124,17 +189,7 @@
             :step="0.01"
           />
 
-          <!-- Playback error -->
-          <q-icon
-            v-if="error"
-            name="mdi-alert-circle"
-            color="negative"
-            class="q-ml-sm"
-          >
-            <q-tooltip>{{ error }}</q-tooltip>
-          </q-icon>
-
-          <!-- Music page / minimize (in der Inline-Karte: zurück zur letzten Seite) -->
+          <!-- Video Library -->
           <q-btn
             dense
             round
@@ -142,12 +197,10 @@
             :ripple="false"
             class="q-ml-sm btn--no-hover toolbar-btn"
             color="primary"
-            :icon="onMusicPage ? 'mdi-chevron-down' : 'mdi-arrow-expand'"
-            @click="toggleMusicPage"
+            icon="mdi-bookshelf"
+            to="/video-library"
           >
-            <q-tooltip>
-              {{ musicViewTooltip }}
-            </q-tooltip>
+            <q-tooltip>Videobibliothek</q-tooltip>
           </q-btn>
 
           <!-- Current playlist + music library -->
@@ -285,6 +338,30 @@
             <q-tooltip>Aktuelle Playlist</q-tooltip>
           </q-btn>
 
+          <!-- Music page (CD) -->
+          <q-btn
+            dense
+            round
+            flat
+            :ripple="false"
+            class="q-ml-sm btn--no-hover toolbar-btn"
+            color="primary"
+            icon="mdi-album"
+            @click="openMusicPage"
+          >
+            <q-tooltip>{{ musicViewTooltip }}</q-tooltip>
+          </q-btn>
+
+          <!-- Playback error -->
+          <q-icon
+            v-if="error"
+            name="mdi-alert-circle"
+            color="negative"
+            class="q-ml-sm"
+          >
+            <q-tooltip>{{ error }}</q-tooltip>
+          </q-icon>
+
           <!-- Settings / Folder / File Picker -->
           <q-btn
             dense
@@ -415,7 +492,6 @@ import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
 import {
   MUSIC_PAGE_PATH,
-  MUSIC_LIBRARY_PATH,
   useMusicNavigation
 } from '@/composables/useMusicNavigation'
 
@@ -439,6 +515,14 @@ const props = defineProps({
 
 const isInline = computed(() => props.variant === 'inline')
 
+/*
+ * Kleine Screens/Android: Der Toolbar-Button öffnet statt Mute ein q-menu
+ * mit vertikalem Slider + Mute-Toggle. Desktop behält den Direkt-Mute.
+ */
+const isCompactVolume = computed(
+  () => $q.platform.is.android || $q.screen.width <= 600
+)
+
 const {trackTitle, trackMetaLine, trackThirdLine} = useMusicDisplay()
 
 const {
@@ -450,6 +534,7 @@ const {
   queueLabel,
   volume,
   error,
+  isLooping,
   hasTrack,
   hasNext,
   hasPrevious,
@@ -457,6 +542,7 @@ const {
   next,
   previous,
   toggleMute,
+  toggleLoop,
   playFile,
   playQueue,
   openPlayer,
@@ -575,13 +661,13 @@ const {remember, getReturnPath} = useMusicNavigation()
 
 const onMusicPage = computed(() => route.path === MUSIC_PAGE_PATH)
 
-// Button-Ziel hängt am Zustand: ohne Titel erst in die Bibliothek.
+// Button-Ziel hängt am Zustand: auf /music minimiert er zurück.
 const musicViewTooltip = computed(() => {
   if (onMusicPage.value) {
     return 'Player minimieren'
   }
 
-  return hasTrack.value ? 'Music-Page öffnen' : 'Musikbibliothek öffnen'
+  return 'Zur Music-Page'
 })
 
 // Auf der Music-Page übernimmt die Inline-Karte den Player; die Overlay-
@@ -628,19 +714,17 @@ function onFilePicked(file) {
 }
 
 /**
- * „Music-Ansicht öffnen" vom Overlay aus:
- * - ohne laufenden Titel → Musikbibliothek (erst auswählen)
- * - mit Titel → Bühne `/music`
- * Auf `/music` selbst führt derselbe Button zurück zur letzten Seite.
+ * Music-Page öffnen. Auf `/music` selbst minimiert derselbe Button zurück
+ * zur zuletzt besuchten Seite.
  */
-function toggleMusicPage() {
+function openMusicPage() {
   if (onMusicPage.value) {
     openPlayer()
     router.push(getReturnPath())
     return
   }
 
-  router.push(hasTrack.value ? MUSIC_PAGE_PATH : MUSIC_LIBRARY_PATH)
+  router.push(MUSIC_PAGE_PATH)
 }
 
 onMounted(async () => {
@@ -657,7 +741,6 @@ onMounted(async () => {
   bottom: 0;
   left: 0;
   z-index: 3500;
-
   /*
    * `container-type` macht die Leiste zum Größen-Container: `cqw` misst dann
    * die Inhaltsbreite (ohne Scrollbar). Damit landet die angedockte Karte
@@ -723,9 +806,22 @@ body.video-fullscreen .audio-player-overlay {
      statt der schwarzen Standard-Karte. */
   background: color-mix(in srgb, var(--q-primary) 6%, transparent);
 
+  /* Wash um die Leiste: dunkler Falloff + weicher Primär-Glow. */
+  box-shadow:
+    0 14px 38px rgba(0, 0, 0, 0.32),
+    0 4px 12px rgba(0, 0, 0, 0.22),
+    0 0 26px color-mix(in srgb, var(--q-primary) 24%, transparent);
+
   transition:
     max-width 0.42s cubic-bezier(0.4, 0, 0.2, 1),
     transform 0.42s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+body.body--dark .audio-player-overlay .wrapper {
+  box-shadow:
+    0 16px 42px rgba(0, 0, 0, 0.55),
+    0 4px 14px rgba(0, 0, 0, 0.4),
+    0 0 30px color-mix(in srgb, var(--q-primary) 32%, transparent);
 }
 
 /*
@@ -782,31 +878,27 @@ body.video-fullscreen .audio-player-overlay {
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22px);
 }
 
-.audio-player-overlay--docked .container {
-  justify-content: flex-end;
+/*
+ * Overlay: eine feste Zeile. Die Controls behalten ihre Größe, werden nie
+ * umgebrochen und bleiben an der rechten Kante verankert. Die Karte ist nur
+ * das Fenster: Beim Aufziehen gibt sie die bereits positionierten Controls
+ * von links nach und nach frei (Overflow klippt der Wrapper).
+ */
+.audio-player-overlay:not(.audio-player-overlay--inline) .container {
   flex-wrap: nowrap;
+  justify-content: flex-end;
 }
 
-.audio-player-overlay--docked .container > * {
+.audio-player-overlay:not(.audio-player-overlay--inline) .container > * {
   flex-shrink: 0;
-  transition: opacity 0.22s ease;
 }
 
-/* Nur X und der Ansichts-Chevron bleiben stehen. */
+/* Im Mini-Fenster bleiben nur X und Chevron bedienbar; der Rest ist ohnehin
+   vom Kartenrand überdeckt. Kein Opacity-Hide – die Zeile bleibt sichtbar. */
 .audio-player-overlay--docked
   .container
   > *:not(.audio-player__dock-btn):not(.audio-player__close-btn) {
-  opacity: 0;
   pointer-events: none;
-}
-
-/* Im Mini-Zustand: Chevron links, X rechts. */
-.audio-player-overlay--docked .audio-player__dock-btn {
-  order: 1;
-}
-
-.audio-player-overlay--docked .audio-player__close-btn {
-  order: 2;
 }
 
 /*
@@ -878,5 +970,25 @@ body.body--dark .container {
 
 :deep(.q-btn.btn--no-hover .q-focus-helper) {
   display: none;
+}
+
+/* Kleine Screens: dünnes Menü über dem Mute-Button (Toggle + vertikaler Slider). */
+.audio-volume-menu__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+
+  padding: 8px 6px;
+}
+
+.audio-volume-menu__mute {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.audio-volume-menu__slider {
+  height: 168px;
+  margin: 2px 0 4px;
 }
 </style>

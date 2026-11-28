@@ -5,9 +5,9 @@
   <q-layout
     view="hHh lpR fFf"
     class="main-layout"
-    :class="{'main-layout--narrator-open': pageNarratorOffset > 0}"
-    :style="pageNarratorOffset > 0
-      ? {'--questline-narrator-offset': `${pageNarratorOffset}px`}
+    :class="{'main-layout--narrator-open': pageBottomOffset > 0}"
+    :style="pageBottomOffset > 0
+      ? {'--questline-narrator-offset': `${pageBottomOffset}px`}
       : undefined"
   >
     <!-- header -->
@@ -60,16 +60,25 @@
 </template>
 
 <script setup>
-import {computed, defineAsyncComponent, watch} from 'vue'
+import {computed, defineAsyncComponent, nextTick, watch} from 'vue'
 import {Dark} from 'quasar'
 import {useRoute} from 'vue-router'
 
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useRLGModuleDialogStore} from '@/stores/RLG/module-dialog-store'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
+import {useStoreStorylineKeeper} from '@/stores/storyline/storeStorylineKeeper'
+import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
+import {STORYLINE_KEEPER_QUESTLINE_SEED_ID} from '@/data/questlines/seedQuestlines'
 import {updateFavicon} from '@/utils/dynamicFavicon'
 import {useProfileLevelUp} from '@/composables/useProfileLevelUp'
 import {useQuestlineNarratorOffset} from '@/composables/useQuestlineNarratorOffset'
+import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {
+  NARRATOR_PADDING_EXCLUDED_ROUTES,
+  PLAYER_BOTTOM_SPACE
+} from '@/composables/usePageBottomSpace'
+import {initWebsiteFullscreenWatcher} from '@/composables/useWebsiteFullscreen'
 
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
 import PwaUpdateBanner from '@/components/layout/PwaUpdateBanner.vue'
@@ -93,16 +102,25 @@ const cachedPages = ['RLGPage']
 const storeConfig = useStoreConfig()
 const moduleDialog = useRLGModuleDialogStore()
 const questlineRunner = useStoreQuestlineRunner()
+const keeperStore = useStoreStorylineKeeper()
+const narratorUi = useStoreNarratorUi()
+let keeperTimer = null
 const route = useRoute()
 const {narratorOffset} = useQuestlineNarratorOffset()
+const musicPlayer = useMusicPlayer()
 
 // Skilltree (Canvas) und Music (eigene Bühne) lassen den Narrator über
 // ihrem Inhalt liegen; alle anderen Seiten bekommen unten Platz.
-const NARRATOR_PADDING_EXCLUDED_ROUTES = new Set(['/skill-tree', '/music'])
 const pageNarratorOffset = computed(() => (
   NARRATOR_PADDING_EXCLUDED_ROUTES.has(route.path)
     ? 0
     : narratorOffset.value
+))
+
+// Zusätzlich die Audio-Player-Leiste unten freihalten.
+const pageBottomOffset = computed(() => (
+  pageNarratorOffset.value +
+  (musicPlayer.isPlayerVisible.value ? PLAYER_BOTTOM_SPACE : 0)
 ))
 
 // Apply saved darkmode preference immediately
@@ -114,6 +132,9 @@ if (storeConfig.settings.darkmodeActive !== null) {
 
 // Primärfarbe des aktiven Modus (hell/dunkel) setzen.
 storeConfig.applyColors()
+
+// Jedes Vollbild (Button, F11, Browser-Menü) blendet den Header mit aus.
+initWebsiteFullscreenWatcher()
 
 // endregion
 
@@ -169,6 +190,79 @@ watch(
   {immediate: true}
 )
 
+/*
+ * Storyline Keeper (Semi-Automatik): Hat die Storyline eine interne Seite
+ * geöffnet (Befehl oder klickbare Aktions-Zeile), startet nach dem Wechsel
+ * der Fallback „Storyline Keeper" – aber nur, wenn bis dahin keine
+ * programmierte Questline offen ist (Vorrang). Kurze Verzögerung, damit
+ * Seiten-Trigger zuerst greifen können.
+ */
+watch(
+  () => route.path,
+  (path) => {
+    /*
+     * Mini-Modus ist Standard bei jedem Seitenwechsel: Läuft der Narrator,
+     * klappt er automatisch zur Kompaktleiste ein (Mini = dieselbe Questline
+     * in der zweiten Ansicht). Questlines mit `pageStartMode: 'full'` starten
+     * stattdessen aufgeklappt.
+     */
+    /*
+     * Der Storyline Keeper gehört genau zu der Seite, auf die aus der
+     * Storyline weitergeleitet wurde. Jeder weitere Wechsel (zurück zur
+     * Storyline, Reload-Navigation, andere Seite) schließt ihn sofort –
+     * er darf nur dort erscheinen, nie „hängen bleiben".
+     */
+    if (questlineRunner.currentQuestline?.trigger === 'storyline-route') {
+      questlineRunner.close()
+    }
+
+    if (questlineRunner.visible) {
+      if (storeConfig.settings.questlineNarratorPeek === true) {
+        narratorUi.minimize()
+      } else if (questlineRunner.currentQuestline?.pageStartMode === 'full') {
+        narratorUi.expand()
+      } else {
+        narratorUi.collapse()
+      }
+    }
+
+    if (keeperTimer) {
+      clearTimeout(keeperTimer)
+      keeperTimer = null
+    }
+
+    const armed = keeperStore.armedPath
+
+    if (!armed) {
+      return
+    }
+
+    keeperStore.disarm()
+
+    if (path !== armed) {
+      return
+    }
+
+    keeperTimer = setTimeout(async () => {
+      keeperTimer = null
+
+      if (questlineRunner.visible) {
+        return
+      }
+
+      questlineRunner.openQuestlineNow(STORYLINE_KEEPER_QUESTLINE_SEED_ID)
+
+      /*
+       * Der Keeper startet immer als flache Peek-Leiste – unabhängig von
+       * pageStartMode und gemerkter Peek-Präferenz.
+       */
+      await nextTick()
+
+      narratorUi.minimize()
+    }, 900)
+  }
+)
+
 // endregion
 </script>
 
@@ -187,6 +281,29 @@ body.body--dark .q-page {
 
 .q-dialog__backdrop {
   backdrop-filter: blur(1px);
+}
+
+/*
+ * Questlog-Overlay (Narrator, Dialog-Ansicht) global: Abstand zum unteren
+ * Viewport-Rand inkl. Android-Gestenleiste, statt bündig anzuliegen.
+ * Hintergrund: 50 % dunkler Filter plus 5 px Backdrop-Blur – die Seite
+ * scheint weichgezeichnet durch, Text bleibt lesbar.
+ */
+.questline-narrator-dialog .questline-narrator {
+  margin-bottom: max(16px, env(safe-area-inset-bottom));
+
+  background: rgba(0, 0, 0, 0.5);
+
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+/*
+ * Dritte Stufe („peek", nur ein Chevron-Up): bündig am unteren Rand,
+ * keine Karte mit Abstand – die Leiste ist selbst der Griff.
+ */
+.questline-narrator-dialog .questline-narrator.questline-narrator--peek {
+  margin-bottom: 0;
 }
 
 // endregion

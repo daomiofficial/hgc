@@ -26,7 +26,7 @@
 
     <!-- HEADER TITLE -->
     <div class="wrapper-header-title text-h4 text-weight-bolder text-uppercase text-center">
-      {{ title }}
+      {{ resolvedTitle }}
     </div>
 
     <!-- RIGHT SIDE: ACTIONS + INFO + HEADER REVEAL -->
@@ -98,7 +98,10 @@
       </q-btn>
     </div>
   </div>
-  <q-separator v-if="!isHiddenByWrapper"/>
+  <q-separator
+    v-if="!isHiddenByWrapper"
+    class="hgc-fade-separator"
+  />
 </template>
 
 <style scoped>
@@ -161,16 +164,25 @@
 
 <script setup>
 import {computed, inject, onBeforeUnmount, onMounted, ref} from "vue";
+import {useQuasar} from 'quasar'
 import {useRoute} from 'vue-router'
 
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {lifestyleTools} from '@/data/lifestyleTools'
 import HeaderRevealMenu from '@/components/layout/HeaderRevealMenu.vue'
 
-defineProps({
+const props = defineProps({
   title: {
     type: String,
     required: true
+  },
+  /*
+   * Optionaler Kurztitel für schmale Screens (< 600 px). Bleibt leer,
+   * wenn der Titel nicht gekürzt werden soll.
+   */
+  titleShort: {
+    type: String,
+    default: ''
   },
   enableBackButton: {
     type: Boolean,
@@ -181,6 +193,12 @@ defineProps({
     default: ''
   }
 })
+
+const $q = useQuasar()
+
+const resolvedTitle = computed(
+  () => ($q.screen.lt.sm && props.titleShort) ? props.titleShort : props.title
+)
 
 const $route = useRoute()
 

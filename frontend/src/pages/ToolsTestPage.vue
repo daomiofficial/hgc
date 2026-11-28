@@ -160,7 +160,11 @@ import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 import WrapperInlineHeader from '@/components/wrapper/WrapperInlineHeader.vue'
 
 import {useFloatingRewards} from '@/composables/useFloatingRewards'
-import {MASTERY_MAX} from '@/utils/skilltree/skillProgress'
+import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {
+  MASTERY_MAX,
+  normalizeMasteryMax
+} from '@/utils/skilltree/skillProgress'
 
 // region VARIABLES
 
@@ -335,10 +339,19 @@ const tests = computed(() => [
     ),
     run: async () => {
       const trees = skillTreeStore.savedTrees?.trees ?? {}
+      const catalog = buildSkillTreeCatalog({
+        customSkillTrees: skillTreeSettingsStore.customSkillTrees ?? {},
+        skillTreeTitles: skillTreeSettingsStore.skillTreeTitles ?? {},
+        skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? []
+      })
       const problems = []
       let checked = 0
 
       for (const [treeId, tree] of Object.entries(trees)) {
+        const masteryMax = normalizeMasteryMax(
+          tree?.masteryMax ?? catalog[treeId]?.masteryMax ?? MASTERY_MAX
+        )
+
         for (const node of tree?.nodes ?? []) {
           const data = node?.data
 
@@ -352,7 +365,7 @@ const tests = computed(() => [
           const xp = Number(data.xp)
 
           if (
-            (Number.isFinite(mastery) && (mastery < 0 || mastery > MASTERY_MAX)) ||
+            (Number.isFinite(mastery) && (mastery < 0 || mastery > masteryMax)) ||
             (Number.isFinite(xp) && xp < 0)
           ) {
             problems.push(`${treeId}: ${data.title ?? node.id}`)

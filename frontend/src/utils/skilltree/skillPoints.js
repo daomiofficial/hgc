@@ -22,8 +22,9 @@ import {
   normalizeCharacterPointStat
 } from '@/data/profile/characterPoints'
 import {
-  MASTERY_MAX,
   masteryLevelFromValue,
+  masteryThresholdsFor,
+  normalizeMasteryMax,
   resolveMasteryDisplayMode
 } from '@/utils/skilltree/skillProgress'
 
@@ -111,6 +112,9 @@ export function calculateTreeCharacterPoints({
  * @param {string} masteryDefaultDisplay globaler Mastery-Default
  */
 function addTreePoints(totals, tree, treeStat, masteryDefaultDisplay) {
+  const masteryMax = normalizeMasteryMax(tree?.masteryMax)
+  const masteryThresholds = masteryThresholdsFor(masteryMax)
+
   for (const node of tree?.nodes ?? []) {
     const data = node?.data
 
@@ -128,7 +132,7 @@ function addTreePoints(totals, tree, treeStat, masteryDefaultDisplay) {
 
     // „Gemeistert“ hängt an der Mastery, nicht am An/Aus: Ein
     // ausgeschalteter gemeisterter Skill zählt weiter.
-    const isMastered = (Number(data.mastery) || 0) >= MASTERY_MAX
+    const isMastered = (Number(data.mastery) || 0) >= masteryMax
 
     if (
       data.state !== 'active' &&
@@ -144,7 +148,7 @@ function addTreePoints(totals, tree, treeStat, masteryDefaultDisplay) {
       continue
     }
 
-    const level = masteryLevelFromValue(data.mastery)
+    const level = masteryLevelFromValue(data.mastery, masteryThresholds)
 
     if (level <= 0) {
       continue

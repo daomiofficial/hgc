@@ -27,6 +27,20 @@
 
           <template v-if="currentTrack">
             <div
+              v-if="showVideo"
+              class="music-page__video"
+            >
+              <!-- YouTube braucht einen iframe; ein natives <video> kann es nicht. -->
+              <iframe
+                :src="`https://www.youtube-nocookie.com/embed/${currentVideo.youtubeId}?rel=0`"
+                title="YouTube"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen
+              />
+            </div>
+
+            <div
+              v-else
               class="music-page__cover"
               :class="`music-page__cover--${coverSize}`"
             >
@@ -38,6 +52,7 @@
             </div>
 
             <q-option-group
+              v-if="!showVideo"
               v-model="coverSize"
               :options="coverSizeOptions"
               type="radio"
@@ -63,7 +78,7 @@
             </div>
 
             <div
-              v-if="!titleUsesFileName"
+              v-if="!titleUsesFileName && currentTrack.fileName"
               class="music-page__filename text-caption text-grey-6"
               :title="currentTrack.fileName"
             >
@@ -288,7 +303,7 @@
       </div>
 
       <!-- Dritte Card: derselbe Player, inline statt Overlay -->
-      <div class="music-page__player">
+      <div v-if="!showVideo" class="music-page__player">
         <AudioPlayer variant="inline" />
       </div>
     </wrapper-card>
@@ -304,10 +319,11 @@ import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import MusicCover from '@/components/MusicCover.vue'
 import AudioPlayer from '@/components/AudioPlayer.vue'
 
-import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {getAudioSource, getVideoSource, useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useMusicCover} from '@/composables/useMusicCover'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {toggleWebsiteFullscreen} from '@/composables/useWebsiteFullscreen'
 import {
@@ -322,11 +338,18 @@ const {
   queueLabel,
   isPlaying,
   playQueue,
+  loadQueue,
   togglePlay,
   openLibrary
 } = useMusicPlayer()
 
 const {coverUrl} = useMusicCover()
+
+const currentAudio = computed(() => getAudioSource(currentTrack.value))
+const currentVideo = computed(() => getVideoSource(currentTrack.value))
+const showVideo = computed(
+  () => Boolean(currentVideo.value) && !currentAudio.value
+)
 const {
   trackTitle,
   trackArtist,
@@ -336,6 +359,7 @@ const {
 } = useMusicDisplay()
 
 const storeConfig = useStoreConfig()
+const musicStore = useStoreMusicLibrary()
 const layoutHeaderStore = useLayoutHeaderStore()
 
 // App-Header versteckt? Dann erscheinen die Direktzugänge im Playlist-Kopf.
@@ -425,14 +449,47 @@ function handleFullscreenChange() {
   storeConfig.settings.musicPageDesign = 'no-header'
 }
 
-onMounted(() => {
+onMounted(async () => {
   document.addEventListener('fullscreenchange', handleFullscreenChange)
 
   // Nach einem Neustart ist kein Vollbild aktiv – dann auch kein Preset.
   if (design.value === 'fullscreen' && !document.fullscreenElement) {
     storeConfig.settings.musicPageDesign = 'no-header'
   }
+
+  await restoreLastPlaylist()
 })
+
+/*
+ * Letzte Playlist pro Gerät: beim Öffnen von /music ohne laufenden Track
+ * die Queue füllen, ohne Autoplay. Play lädt die Datei beim ersten Klick.
+ */
+async function restoreLastPlaylist() {
+  await musicStore.loadStore()
+
+  if (currentTrack.value || queue.value.length) {
+    return
+  }
+
+  const playlistId = storeConfig.settings.musicLastPlaylistId
+
+  if (!playlistId) {
+    return
+  }
+
+  const playlist = musicStore.playlists.find(item => item.id === playlistId)
+
+  if (!playlist) {
+    return
+  }
+
+  const tracks = musicStore.getPlaylistTracks(playlist)
+  .filter(track => !track.missing)
+
+  if (tracks.length) {
+    loadQueue(tracks, playlist.name)
+  }
+}
 
 onUnmounted(() => {
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
@@ -596,6 +653,23 @@ const coverSize = computed({
   justify-content: center;
   width: 100%;
   margin: 0 auto 8px;
+}
+
+/* Video-Fallback: YouTube-iframe statt Cover. */
+.music-page__video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 0 auto 8px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+
+.music-page__video iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
 }
 
 /* Cover-Größen A–C (Default B = bisherige 380 px) */

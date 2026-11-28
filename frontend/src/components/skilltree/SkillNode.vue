@@ -931,6 +931,7 @@ import {
   getLevelLabels,
   MASTERY_MAX,
   masteryLevelFromValue,
+  masteryThresholdsFor,
   percentFromMastery,
   PROGRESS_MODES,
   XP_DISPLAY_MODES,
@@ -1097,6 +1098,12 @@ const emit = defineEmits([
 // Edit-Modus kommt als Ref vom SkillTree. Dadurch reagieren die Nodes
 // sofort auf den Toolbar-Umschalter, ohne dass Vue Flow neu rendern muss.
 const editMode = inject('skillTreeEditMode', ref(false))
+
+// Mastery-Cap des umgebenden Trees (Dance: 1000, Default 10000).
+const masteryMax = inject('skillTreeMasteryMax', ref(MASTERY_MAX))
+const masteryThresholds = computed(
+  () => masteryThresholdsFor(masteryMax.value)
+)
 
 // Eine defekte Bild-URL darf den Node nicht kaputt machen: In dem Fall
 // fällt die Darstellung wieder auf das Icon zurück.
@@ -1348,7 +1355,7 @@ const masteryProgress = computed(() => {
     0,
     Math.min(
       100,
-      (props.data.mastery / MASTERY_MAX) * 100
+      percentFromMastery(props.data.mastery, masteryMax.value)
     )
   )
 })
@@ -1395,13 +1402,13 @@ const masteryDisplay = computed(
 )
 
 const masteryPercent = computed(
-  () => percentFromMastery(props.data?.mastery ?? 0)
+  () => percentFromMastery(props.data?.mastery ?? 0, masteryMax.value)
 )
 
 // Volle Mastery = gemeistert – unabhängig davon, ob der Skill gerade
 // eingeschaltet ist. Dadurch bleibt der Gold-Look auch im Zustand „aus“.
 const masteryComplete = computed(
-  () => (Number(props.data?.mastery) || 0) >= MASTERY_MAX
+  () => (Number(props.data?.mastery) || 0) >= masteryMax.value
 )
 
 const masteryIsLearned = computed(
@@ -1409,7 +1416,10 @@ const masteryIsLearned = computed(
 )
 
 const masteryLevel = computed(
-  () => masteryLevelFromValue(props.data?.mastery ?? 0)
+  () => masteryLevelFromValue(
+    props.data?.mastery ?? 0,
+    masteryThresholds.value
+  )
 )
 
 const masteryLevelLabel = computed(

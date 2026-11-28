@@ -531,7 +531,11 @@
       "release": "Release"
     },
     "placeholder": "Inhalt folgt.",
-    "treeJump": "In den Skilltree springen"
+    "treeJump": "In den Skilltree springen",
+    "settings": "Vorlage bearbeiten",
+    "templatePlaceholder": "Leer = Standardtext",
+    "templateReset": "Auf Standard zurücksetzen",
+    "templateSave": "Speichern"
   },
   "global": {
     "error": {
@@ -843,6 +847,7 @@
     "tools": {
       "storyline": {
         "title": "Storyline",
+        "shortTitle": "Story",
         "caption": "Dein narrativer Einstieg!",
         "summary": "Questlines im Verlauf"
       },
@@ -1226,6 +1231,140 @@
       "broken": "Nicht mehr mit Skill verbunden – Reps zählen nicht für Mastery."
     },
     "setToggle": "Satz {index} umschalten",
+    "filter": {
+      "label": "Filter:",
+      "expand": "Filter ausklappen",
+      "collapse": "Filter einklappen",
+      "onlyLocal": "Nur lokale Videos",
+      "showAllVideos": "Alle Videos anzeigen",
+      "search": "Suche",
+      "openSearch": "Suche öffnen",
+      "closeSearch": "Suche schließen"
+    },
+    "playlist": {
+      "checkAll": "Alle Videos abhaken",
+      "uncheckAll": "Alle Videos abwählen",
+      "lock": "Playlist sperren/entsperren",
+      "settings": "Playlist-Einstellungen",
+      "showCheckboxes": "Checkboxen anzeigen",
+      "showCheckboxesHint": "Checkbox-Spalte in den Playlist-Zeilen",
+      "showTags": "Tags anzeigen",
+      "showTagsHint": "Tag-Chips in Playlist und Library",
+      "showDescription": "Beschreibung anzeigen",
+      "showDescriptionHint": "Beschreibung in Playlist und Library",
+      "expandLibrary": "Library ausklappen",
+      "collapseLibrary": "Library einklappen",
+      "librarySettings": "Video Library verwalten",
+      "addSet": "Satz hinzufügen",
+      "removeSet": "Satz entfernen",
+      "markDone": "Als erledigt markieren",
+      "unmarkDone": "Erledigung entfernen",
+      "deleteSetTitle": "Satz löschen",
+      "deleteSetMessage": "Alle Sätze sind erledigt. Trotzdem einen erledigten Satz löschen?",
+      "deleteSetConfirm": "Löschen",
+      "removeFromStatsTitle": "Aus der Statistik entfernen?",
+      "removeFromStatsMessage": "Alle Sätze bleiben erledigt, aber dieser Eintrag wird für diesen Tag nicht in der Statistik getrackt.",
+      "doNotTrack": "Nicht tracken"
+    },
+    "entryOptions": {
+      "checked": "Abgehakt",
+      "notChecked": "Nicht abgehakt",
+      "deleteVideo": "Video löschen",
+      "trackVideo": "Video tracken"
+    },
+    "trackMenu": {
+      "removeFiveReps": "Fünf Reps abziehen",
+      "removeOneRep": "Einen Rep abziehen",
+      "addOneRep": "Einen Rep hinzufügen",
+      "addFiveReps": "Fünf Reps hinzufügen"
+    },
+    "dialogs": {
+      "unsavedTitle": "Ungespeicherte Änderungen",
+      "unsavedMessage": "Du hast ungespeicherte Änderungen in diesem Workout. Was möchtest du tun?",
+      "cancel": "Abbrechen",
+      "discard": "Verwerfen",
+      "saveChanges": "Änderungen speichern",
+      "saveTitle": "Workout speichern",
+      "saveMessage": "Dieses Workout basiert auf einem bestehenden Workout. Wie möchtest du speichern?",
+      "saveAsNew": "Als neues speichern",
+      "save": "Speichern",
+      "deleteTitle": "Workout löschen?",
+      "deleteMessage": "Dieses Workout ist aktuell geöffnet. Beim Löschen werden auch deine aktuellen Änderungen verworfen.",
+      "deleteConfirm": "Löschen",
+      "newTitle": "Neues Workout",
+      "newMessage": "Du hast ungespeicherte Änderungen. Neues Workout starten und Änderungen verwerfen?",
+      "discardAndNew": "Verwerfen & neu",
+      "sessionTitle": "Neue Session starten?",
+      "sessionMessage": "Abgehakte Videos bleiben in der Statistik. Die neue Session startet mit leeren Checkboxen, damit du jedes Video erneut tracken kannst.",
+      "startSession": "Neue Session starten"
+    },
+    "toast": {
+      "sessionStarted": "Neue Session gestartet.",
+      "tracked": "In der Statistik getrackt: {name}",
+      "removed": "Aus der Statistik entfernt: {name}",
+      "untracked": "{reps} Reps zurückgenommen",
+      "noneChecked": "Keine Videos sind abgehakt.",
+      "removedCount": "{count} aus der Statistik entfernt.",
+      "emptyPlaylist": "Die Playlist ist leer.",
+      "allChecked": "Alle Videos sind bereits abgehakt.",
+      "trackedCount": "{count} in der Statistik getrackt.",
+      "libraryTracked": "{name} in der Statistik getrackt.",
+      "libraryTrackedTimes": "{name} {count}× in der Statistik getrackt."
+    },
+    "commit": {
+      "knowledge": "als Wissen erfasst",
+      "markedDone": "als erledigt markiert",
+      "setsReps": "{sets} Sätze · {reps} Reps",
+      "reps": "{reps} Reps",
+      "mastery": "+{amount} Mastery",
+      "xp": "+{amount} XP"
+    },
+    "templates": {
+      "header": "Templates:",
+      "activeHeader": "Template:",
+      "empty": "Noch keine Templates.",
+      "draft": "Neues Template",
+      "unsaved": "noch nicht gespeichert",
+      "videoCount": "{count} Videos",
+      "settingsTitle": "Template-Einstellungen",
+      "name": "Template-Name",
+      "nameLabel": "Template-Name",
+      "rename": "Template umbenennen",
+      "save": "Speichern",
+      "new": "Neu",
+      "dragToReorder": "Ziehen zum Sortieren",
+      "share": "Template teilen",
+      "duplicate": "Template duplizieren",
+      "delete": "Template löschen",
+      "newTemplate": "Neues Template",
+      "saveTemplate": "Template speichern",
+      "lock": "Templates sperren",
+      "unlock": "Templates entsperren",
+      "deleteTitle": "Template löschen",
+      "deleteMessage": "„{name}“ wirklich löschen?",
+      "deleteConfirm": "Löschen",
+      "checkReset": "Check-Reset",
+      "edit": "Templates bearbeiten",
+      "view": "Zur Ansicht wechseln",
+      "done": "Fertig",
+      "manage": "Templates verwalten",
+      "expand": "Templates ausklappen",
+      "collapse": "Templates einklappen",
+      "periods": {
+        "session": {
+          "label": "Session",
+          "hint": "Reset bei Template-Reload, New und Mitternacht"
+        },
+        "daily": {
+          "label": "Daily",
+          "hint": "Reset um Mitternacht"
+        },
+        "weekly": {
+          "label": "Weekly",
+          "hint": "Reset am Montag"
+        }
+      }
+    },
     "info": {
       "addVideos": "Ziehe Videos per Drag & Drop in dein Workout.",
       "breathingExercise": "Atemübung",
@@ -1250,6 +1389,56 @@
       "usagetitle": "Bedienung",
       "workoutVideo": "Workout/Yoga Video",
       "youtube": "Du kannst eigene YouTube-Videos über ihre YouTube-ID hinzufügen."
+    }
+  },
+  "videoLibraryFilter": {
+    "durationType": "Dauer / Typ",
+    "category": "Kategorie",
+    "sortBy": "Sortieren nach",
+    "typesTitle": "Video-Typen",
+    "duration": "Dauer",
+    "reset": "Zurücksetzen",
+    "done": "Fertig",
+    "typeBit": "Bits",
+    "typeShort": "Shorts",
+    "typeVideo": "Videos",
+    "all": "Alle",
+    "onlyLocal": "Nur lokale Videos anzeigen",
+    "showAll": "Alle Videos anzeigen",
+    "ascending": "Aufsteigend",
+    "descending": "Absteigend",
+    "searchPlaceholder": "Videos durchsuchen …",
+    "search": "Videos durchsuchen",
+    "closeSearch": "Suche schließen"
+  },
+  "videoPlayer": {
+    "previous": "Vorheriges Video",
+    "next": "Nächstes Video",
+    "options": "Wiedergabe-Optionen",
+    "loopOn": "Loop an",
+    "loopOff": "Loop aus",
+    "toggleLoop": "Loop umschalten",
+    "mute": "Stummschalten",
+    "unmute": "Ton an",
+    "volume": "Lautstärke",
+    "speed": "Wiedergabegeschwindigkeit",
+    "musicPlayer": "Musikplayer",
+    "miniPlayer": "Im Mini-Player öffnen",
+    "fullscreen": "Vollbild",
+    "markDone": "Als erledigt markieren",
+    "unmarkDone": "Erledigung entfernen",
+    "retry": "Erneut versuchen",
+    "errors": {
+      "offlineTitle": "Video offline nicht verfügbar",
+      "offlineDescription": "Keine lokale Videodatei zugeordnet und keine Internetverbindung für YouTube vorhanden.",
+      "noSourceTitle": "Kein Video verfügbar",
+      "noSourceDescription": "Für dieses Element wurde weder eine lokale Datei noch eine gültige Video-ID hinterlegt.",
+      "localMissingTitle": "Lokale Datei nicht gefunden",
+      "localMissingDescription": "Die verknüpfte lokale Videodatei konnte nicht geladen werden und es ist keine YouTube-ID vorhanden.",
+      "youtubeTitle": "Video nicht verfügbar",
+      "youtubeDescription": "Das Video konnte auf YouTube nicht abgespielt werden.",
+      "genericTitle": "Video nicht verfügbar",
+      "genericDescription": "Das Video konnte weder lokal noch über YouTube geladen werden."
     }
   }
 }

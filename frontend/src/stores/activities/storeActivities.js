@@ -38,7 +38,16 @@ import {storageService} from '@/services/storage/storageService'
 const STORE_SCHEMA = 1
 
 // Werte sind stabil – Labels dürfen sich ändern, die Werte nicht.
-export const ACTIVITY_KINDS = ['walk', 'hike', 'run']
+export const ACTIVITY_KINDS = [
+  'walk',
+  'hike',
+  'run',
+  'cycle',
+  'jog',
+  'sprint',
+  'driving',
+  'train'
+]
 
 // Herkunft eines Werts: real erfasst oder geschätzt (Phase 2).
 export const ACTIVITY_SOURCES = ['measured', 'estimated']

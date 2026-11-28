@@ -14,6 +14,7 @@
         <q-tabs
           v-model="activeTab"
           dense
+          mobile-arrows
         >
           <q-tab
             name="character"
@@ -33,6 +34,12 @@
           <q-tab
             name="nutrition"
             label="Ernährung"
+          />
+
+          <!-- Fünfter Tab: Bewegungs-Aktivitäten. -->
+          <q-tab
+            name="activities"
+            label="Aktivitäten"
           />
         </q-tabs>
 
@@ -1215,6 +1222,50 @@
       </wrapper-card>
     </template>
 
+    <!-- OPTION: AKTIVITÄTEN -->
+    <template v-else-if="activeTab === 'activities'">
+      <wrapper-card>
+        <q-card-section>
+          <div class="activities-title">
+            movement activity
+          </div>
+
+          <div class="activities-bars">
+            <div
+              v-for="row in activityWeekBars"
+              :key="row.label"
+              class="activities-bar"
+            >
+              <div class="activities-bar__head">
+                <span class="activities-bar__label">
+                  {{ row.label }}
+                </span>
+
+                <span class="activities-bar__value">
+                  {{ row.minutes }} out of: {{ row.goal }} min/W
+                </span>
+              </div>
+
+              <div class="activities-bar__track">
+                <div
+                  class="activities-bar__fill"
+                  :style="{width: `${row.percent}%`}"
+                />
+              </div>
+
+              <q-badge
+                v-if="row.badge"
+                class="activities-bar__badge"
+                color="primary"
+                size="sm"
+                :label="row.badge"
+              />
+            </div>
+          </div>
+        </q-card-section>
+      </wrapper-card>
+    </template>
+
     <!-- OPTION: CHARACTER STATISTICS -->
     <template v-else-if="activeTab === 'character'">
       <CharacterStatisticsPanel/>
@@ -1466,6 +1517,7 @@ import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {questRewardXp} from '@/data/RLG/questDifficultyRewards'
 import {useStoreStatisticsUi} from '@/stores/storeStatisticsUi'
 import {useStoreStatisticsGoals} from '@/stores/storeStatisticsGoals'
+import {useStoreActivities} from '@/stores/activities/storeActivities'
 import {
   MACRO_SERIES,
   MICRONUTRIENT_DEFINITIONS,
@@ -1516,6 +1568,7 @@ const storeSkillTree = useSkillTreeStore()
 const skillTreeSettings = useSkillTreeSettingsStore()
 const storeStatisticsUi = useStoreStatisticsUi()
 const storeStatisticsGoals = useStoreStatisticsGoals()
+const storeActivities = useStoreActivities()
 
 // Auto-Save der Statistik-Bestände: Mutationen (v. a. Drag) werden
 // gebündelt, damit nicht jede Umsortierung einen kompletten Write auslöst.
@@ -2655,8 +2708,62 @@ onMounted(async () => {
   await storeWorkoutStatistics.loadStore()
   await storeQuestStatistics.loadStore()
   await storeSkillTree.loadStore()
+  await storeActivities.loadStore()
 
   // await storeWorkoutStatistics.loadFromApi()
+})
+
+/*
+ * Aktivitäts-Tab: vier Wochen-Bars, gefüllt aus `hgc-activities`
+ * (Kalenderwoche Mo–So). Ziele pro Woche: Walking 120, Cycling/Skating 60,
+ * Driving nur Obergrenze 300 (kein Gesundheitsziel), Train max. 600.
+ * Rechts steht die kleine graue Zahl „x out of: Y min/W“.
+ */
+const ACTIVITY_BAR_DEFS = [
+  {label: 'Walking', kinds: ['walk', 'hike'], goal: 120, badge: '4px'},
+  {label: 'Cycling/Skating', kinds: ['cycle'], goal: 60},
+  {label: 'Driving', kinds: ['driving'], goal: 300},
+  {label: 'Train', kinds: ['train', 'jog', 'sprint'], goal: 600}
+]
+
+const activityWeekBars = computed(() => {
+  const now = new Date()
+  const weekday = (now.getDay() + 6) % 7 // 0 = Montag
+  const start = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - weekday
+  )
+  const startMs = start.getTime()
+  const endMs = startMs + (7 * 24 * 60 * 60 * 1000)
+  const totals = new Map()
+
+  for (const entry of storeActivities.entries) {
+    const at = Number(entry.at)
+
+    if (!Number.isFinite(at) || at < startMs || at >= endMs) {
+      continue
+    }
+
+    totals.set(
+      entry.kind,
+      (totals.get(entry.kind) || 0) + (Number(entry.durationSeconds) || 0)
+    )
+  }
+
+  return ACTIVITY_BAR_DEFS.map(def => {
+    const seconds = def.kinds.reduce(
+      (sum, kind) => sum + (totals.get(kind) || 0),
+      0
+    )
+    const minutes = Math.round(seconds / 60)
+
+    return {
+      ...def,
+      minutes,
+      percent: Math.min(100, Math.round((minutes / def.goal) * 100))
+    }
+  })
 })
 
 // region FUNCTIONS
@@ -3263,6 +3370,86 @@ function getWeekdayLabel(date) {
 }
 
 /* Reihen-Dialog (v2): kompakt, zweispaltig, scrollbar. */
+/* Aktivitäts-Tab: vier Bars (Design-Gerüst) mit kleinem Badge unter Walking. */
+/* Primary-Label über den vier Bewegungs-Bars. */
+.activities-title {
+  margin: 0 0 10px;
+
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+
+  color: var(--q-primary);
+}
+
+.activities-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  padding: 4px 2px 8px;
+}
+
+.activities-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.activities-bar__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.activities-bar__value {
+  font-size: 0.65rem;
+  font-variant-numeric: tabular-nums;
+
+  opacity: 0.5;
+  white-space: nowrap;
+}
+
+.activities-bar__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+
+  opacity: 0.7;
+}
+
+.activities-bar__track {
+  height: 10px;
+
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  overflow: hidden;
+}
+
+.activities-bar__fill {
+  height: 100%;
+
+  border-radius: inherit;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--q-primary) 75%, transparent),
+    var(--q-primary)
+  );
+}
+
+/* Kleines, dichtes Badge (4 px Padding) unter dem Walking-Bar. */
+.activities-bar__badge {
+  align-self: flex-start;
+
+  padding: 4px;
+
+  font-size: 0.6rem;
+  line-height: 1;
+}
+
 .series-dialog {
   display: flex;
   flex-direction: column;

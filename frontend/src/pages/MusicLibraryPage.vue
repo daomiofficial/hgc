@@ -1,8 +1,25 @@
 <template>
   <q-page class="music-library-page">
-    <wrapper-card>
+    <wrapper-card
+      :width="isWide ? 'full' : 'narrow'"
+      class="music-library-page__card"
+      :style="{ '--music-library-card-max': isWide ? `${$q.screen.width}px` : '800px' }"
+    >
       <wrapper-header :title="$t('navigation.libraries.music')">
         <template #actions>
+          <!-- Seite schmal (800 px) ↔ volle Breite -->
+          <q-btn
+            dense
+            flat
+            round
+            icon="mdi-arrow-left-right"
+            class="q-mr-xs toolbar-btn"
+            :aria-label="isWide ? 'Schmale Ansicht' : 'Volle Breite'"
+            @click="toggleWidth"
+          >
+            <q-tooltip>{{ isWide ? 'Schmale Ansicht' : 'Volle Breite' }}</q-tooltip>
+          </q-btn>
+
           <MusicDisplaySettingsButton/>
 
           <!-- Zur Music-Page (Cover-Ansicht) -->
@@ -26,10 +43,34 @@
 </template>
 
 <script setup>
+import {computed} from 'vue'
+import {useQuasar} from 'quasar'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import MusicDisplaySettingsButton from '@/components/music/MusicDisplaySettingsButton.vue'
 import MusicLibraryContent from '@/components/MusicLibraryContent.vue'
+import {useStoreConfig} from '@/stores/storeConfig'
+
+const $q = useQuasar()
+const configStore = useStoreConfig()
+
+const isWide = computed({
+  get: () => configStore.settings.musicLibraryWide === true,
+  set: value => {
+    configStore.settings.musicLibraryWide = value === true
+  }
+})
+
+/*
+ * Jeder Klick auf den Pfeil setzt den Split zurück: beide Drag-Werte werden
+ * auf 0 (automatisch ein Drittel) gestellt. Ein Drag bleibt sonst bestehen,
+ * bis der Nutzer wieder expandiert/komprimiert.
+ */
+function toggleWidth() {
+  configStore.settings.musicFolderWidth = 0
+  configStore.settings.musicLibraryWideWidth = 0
+  isWide.value = !isWide.value
+}
 </script>
 
 <style scoped lang="scss">
@@ -40,5 +81,16 @@ import MusicLibraryContent from '@/components/MusicLibraryContent.vue'
 .music-library-page :deep(.music-library-content) {
   height: calc(100vh - 220px);
   min-height: 420px;
+}
+
+/*
+ * Breiten-Toggle animieren: WrapperCard setzt im Full-Modus `max-width: none`
+ * (nicht animierbar). Die Seite gibt deshalb eine px-Grenze als CSS-Variable
+ * vor und blendet zwischen 800 px und Viewport-Breite über.
+ */
+.music-library-page :deep(.wrapper-card .wrapper-card__card) {
+  width: 100%;
+  max-width: var(--music-library-card-max, 800px);
+  transition: max-width 0.38s cubic-bezier(0.4, 0, 0.2, 1);
 }
 </style>

@@ -12,6 +12,13 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 
 ### Schicht-Steckbrief (Antwortformat ab 10 Zeilen)
 
+- **Titel zuerst (immer):** Jede Antwort beginnt mit einem kurzen Titel — 1–4 Wörter, **fett/groß**, gern mit Kernzahl („XP-ANIMATION: 2 MODI"). Kein Vorwort, keine Wiederholung der Frage.
+- **Vorschlag-Kopf (Schema):** Bei Vorschlägen steht direkt unter dem Titel („Vorschlag: …") zuerst die **Empfehlungszeile** – „Mein Vorschlag (in Reihenfolge):" in 2–3 Sätzen mit Pfeilen (→), was du vorschlägst und was der Nutzer abnicken soll. Danach die **Kurzfassung als Punkte** (pro Vorschlag 1–2 Sätze), darunter die Einzelabschnitte.
+- **Modul-Zeilen (Vorschläge):** Jeder Vorschlag trägt zusätzlich drei kurze Zeilen – **Offen**, **Nächster Schritt**, **Frage** – direkt unter der Kurzfassung *und* unter der Beschreibung im Detailblock. Der Footer bündelt diese Fragen pro Modul (max. 7).
+- **UI-Schicht zuerst (pro Titel):** Der erste Punkt unter jedem Titel beschreibt, **was der Nutzer sieht** („Was sieht der User", Einstieg, aktueller Stand) — erst danach Technik.
+- **Datei-Zeile:** Direkt danach eine Zeile mit den relevanten Komponenten/Services/Dateien in Backticks (`MainLayout.vue`, `storeConfig.js`).
+- **Offene Fragen (Sammelstelle):** Max. **7**, Ziel **3–5** (Prio 3–4). Unbeantwortete Fragen thematisch bündeln (Sicherheit, Redundanzen, Komponenten zusammenlegen, Vorschläge, Projektphasen) und über den Verlauf mittragen, bis sie beantwortet und umgesetzt sind — erst dann ersetzen. **Marker:** Vor jedem Titel zwei farbige Zeichen – Prioritäts-Flag (Wichtigkeit: grün → gelb → orange → rot) und Difficulty-Orb (Aufwand/Risiko: grün → gelb → orange → rot). Kein farbiger Titeltext. **Verzögerte Antworten sind normal:** Punkte und offene Infos bleiben gebündelt stehen, auch über mehrere Prompts ohne Reaktion; erst wenn sich viel sammelt, bündeln/komprimieren (nicht streichen). Antworten entlassen den Punkt erst nach Umsetzung.
+- **Gestaffelt darunter:** Ebene für Ebene (Titel → 1–3 Sätze → nächste Ebene). Weniger Worte, mehr Struktur.
 - **Ab wann:** Antworten ab ~10 Zeilen folgen diesem Format; kürzere bleiben 2–4 Zeilen Prosa.
 - **Form:** pro Schicht **fettes Label** — 1–3 Sätze. Reihenfolge top-down (`UI`, `Store`, `Service`, `Storage`, `Sync`, `Backend/DB`), nie umgekehrt.
 - **Anker:** Nach dem Label zuerst der konkrete Baustein (Komponente, Store, Funktion), dann die Wirkung.

@@ -97,6 +97,7 @@ console.log(
 export default configure(function () {
   return {
     boot: [
+      'notify-swipe',
       'i18n',
       'axios'
     ],

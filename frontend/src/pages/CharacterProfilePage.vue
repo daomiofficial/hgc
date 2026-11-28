@@ -486,6 +486,8 @@ import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useCharacterStats} from '@/composables/useCharacterStats'
 import {calculateCharacterPointTotals} from '@/utils/skilltree/skillPoints'
+import {withTreeMasteryCaps} from '@/utils/skilltree/skillProgress'
+import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import {PROFILE_FIELD_TYPES} from '@/data/profile/profileFieldTypes'
 import {
   pushPublicProfile,
@@ -503,14 +505,23 @@ const friendsStore = useFriendsStore()
 
 const {stats} = useCharacterStats()
 
-const characterPointValues = computed(() =>
-  calculateCharacterPointTotals({
-    trees: skillTreeStore.savedTrees?.trees ?? {},
+const characterPointValues = computed(() => {
+  const catalog = buildSkillTreeCatalog({
+    customSkillTrees: skillTreeSettingsStore.customSkillTrees ?? {},
+    skillTreeTitles: skillTreeSettingsStore.skillTreeTitles ?? {},
+    skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? []
+  })
+
+  return calculateCharacterPointTotals({
+    trees: withTreeMasteryCaps(
+      skillTreeStore.savedTrees?.trees ?? {},
+      catalog
+    ),
     treePointStats: skillTreeSettingsStore.skillTreePointStats,
     masteryDefaultDisplay:
       skillTreeSettingsStore.skillProgressDefaultDisplay
   })
-)
+})
 
 const showEditor = ref(false)
 const draft = ref({})

@@ -72,7 +72,7 @@ import {useRouter} from 'vue-router'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
-import {MASTERY_MAX} from '@/utils/skilltree/skillProgress'
+import {normalizeMasteryMax} from '@/utils/skilltree/skillProgress'
 
 const NON_SKILL_NODE_TYPES = new Set([
   'header',
@@ -99,13 +99,16 @@ function treeSnapshot(treeId) {
   const storedTree = skillTreeStore.savedTrees.trees?.[treeId]
   const nodes = (storedTree?.nodes ?? catalog.value[treeId]?.skills ?? [])
     .filter(node => node && !NON_SKILL_NODE_TYPES.has(node.type))
+  const masteryMax = normalizeMasteryMax(
+    storedTree?.masteryMax ?? catalog.value[treeId]?.masteryMax
+  )
 
   const mastered = nodes.filter(node =>
-    node.state === 'mastered' || Number(node.mastery) >= MASTERY_MAX
+    node.state === 'mastered' || Number(node.mastery) >= masteryMax
   ).length
 
   const active = nodes.filter(node =>
-    node.state === 'active' || Number(node.mastery) >= MASTERY_MAX
+    node.state === 'active' || Number(node.mastery) >= masteryMax
   ).length
 
   return {

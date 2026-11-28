@@ -43,8 +43,9 @@ import {
   getFileHandleByPath
 } from '@/utils/localFileSystem'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
+import {readTrackMetadata} from '@/services/music/musicMetadata'
 
-const MUSIC_SCHEMA = 4
+const MUSIC_SCHEMA = 5
 
 // Übliche Cover-Namen im Track-Ordner. Der erste Treffer gewinnt.
 const COVER_FILE_NAMES = [
@@ -83,6 +84,42 @@ function normalizeTags(tags) {
   )]
 }
 
+/**
+ * Ein Datensatz hat genau eine `audio`-Quelle (local) und/oder eine
+ * `video`-Quelle (YouTube). Beide Felder existieren immer, mindestens
+ * eines ist gesetzt.
+ */
+function normalizeAudio(audio, path, fileName) {
+  if (audio?.kind === 'local' && audio.path) {
+    return {
+      kind: 'local',
+      path: audio.path,
+      fileName: audio.fileName || fileName
+    }
+  }
+
+  if (path) {
+    return {kind: 'local', path, fileName}
+  }
+
+  return null
+}
+
+function normalizeVideo(video) {
+  const youtubeId = normalizeString(video?.youtubeId)
+
+  if (!youtubeId) {
+    return null
+  }
+
+  return {
+    kind: 'youtube',
+    youtubeId,
+    url: normalizeString(video.url) ||
+      `https://www.youtube.com/watch?v=${youtubeId}`
+  }
+}
+
 // Bewertung 0–5 (0 = keine). Gilt für HGC-Rating und gelesenes Datei-Rating.
 function clampRating(value) {
   const rating = Math.round(Number(value))
@@ -99,12 +136,16 @@ function normalizeTrack(track) {
   const fileName = normalizeString(
     track.fileName || track.name || path.split('/').pop()
   )
+  const audio = normalizeAudio(track.audio, path, fileName)
+  const video = normalizeVideo(track.video)
 
   return {
     id: track.id || crypto.randomUUID(),
     path,
     folderPath: normalizeString(track.folderPath ?? deriveFolderPath(path)),
     fileName,
+    audio,
+    video,
     title: normalizeString(track.title) || deriveTitle(fileName),
     artist: normalizeString(track.artist),
     album: normalizeString(track.album),
@@ -152,7 +193,21 @@ function normalizeOnlineTrack(entry) {
     url: normalizeString(entry.url) ||
       `https://www.youtube.com/watch?v=${youtubeId}`,
     title: normalizeString(entry.title) || `YouTube ${youtubeId}`,
+    artist: normalizeString(entry.artist),
+    album: normalizeString(entry.album),
+    genre: normalizeString(entry.genre),
+    year: Number.isFinite(entry.year) ? entry.year : null,
+    tags: normalizeTags(entry.tags),
+    rating: clampRating(entry.rating),
+    fileRating: clampRating(entry.fileRating),
+    folderPath: '',
+    missing: false,
     playlistId: normalizeString(entry.playlistId),
+    audio: normalizeAudio(entry.audio),
+    video: normalizeVideo({
+      youtubeId,
+      url: entry.url
+    }),
     addedAt: Number.isFinite(entry.addedAt) ? entry.addedAt : Date.now()
   }
 }
@@ -183,55 +238,6 @@ function compareStrings(a, b) {
     numeric: true,
     sensitivity: 'base'
   })
-}
-
-/*
- * `music-metadata` liefert POPM als `common.rating`-Liste mit 0..1
- * (0/undefined = unbewertet). Wir nehmen den höchsten Wert und runden
- * auf 1–5 Sterne – dieselbe Skala wie das HGC-Rating.
- */
-function readFileRating(ratings) {
-  if (!Array.isArray(ratings)) {
-    return 0
-  }
-
-  const normalized = ratings.reduce((max, entry) => {
-    const value = Number(entry?.rating)
-    return Number.isFinite(value) ? Math.max(max, value) : max
-  }, 0)
-
-  return normalized > 0 ? Math.min(5, 1 + Math.round(normalized * 4)) : 0
-}
-
-/**
- * Liest die wichtigsten Tags einer Audiodatei. Cover werden bewusst
- * übersprungen (die kommen lazy aus useMusicCover).
- */
-async function readTrackMetadata(fileHandle) {
-  try {
-    const file = await fileHandle.getFile()
-    const {parseBlob} = await import('music-metadata')
-    const metadata = await parseBlob(file, {
-      duration: false,
-      skipCovers: true
-    })
-
-    const common = metadata.common || {}
-
-    return {
-      title: normalizeString(common.title),
-      artist: normalizeString(common.artist),
-      album: normalizeString(common.album),
-      genre: Array.isArray(common.genre)
-        ? common.genre.map(normalizeString).filter(Boolean).join(', ')
-        : normalizeString(common.genre),
-      year: Number.isFinite(common.year) ? common.year : null,
-      rating: readFileRating(common.rating)
-    }
-  } catch (error) {
-    console.warn('Musik-Metadaten konnten nicht gelesen werden:', error)
-    return null
-  }
 }
 
 export const useStoreMusicLibrary = defineStore(
@@ -526,6 +532,11 @@ export const useStoreMusicLibrary = defineStore(
             entry.track.year = metadata.year
             entry.track.fileRating = metadata.rating
             entry.track.metaVersion = 2
+
+            // Datei-Tags übernehmen, aber nie App-Tags überschreiben.
+            if (metadata.tags?.length && !entry.track.tags.length) {
+              entry.track.tags = metadata.tags
+            }
           }
 
           scanProgress.value = {
@@ -792,6 +803,92 @@ export const useStoreMusicLibrary = defineStore(
 
       track.fileRating = clampRating(rating)
       saveStore()
+    }
+
+    /**
+     * Aktualisiert Pfad und Dateiname nach einem Rename auf dem Datenträger.
+     * Die Track-ID bleibt stabil, Playlists bleiben unberührt.
+     *
+     * @param {string} trackId
+     * @param {string} newFileName
+     */
+    function renameTrackFile(trackId, newFileName) {
+      const track = tracks.value.find(item => item.id === trackId)
+
+      if (!track) {
+        return
+      }
+
+      const oldPath = track.path
+      const oldTitle = deriveTitle(track.fileName)
+      const parts = oldPath.split('/')
+      parts[parts.length - 1] = newFileName
+
+      track.path = parts.join('/')
+      track.fileName = newFileName
+
+      if (track.audio) {
+        track.audio.path = track.path
+        track.audio.fileName = newFileName
+      }
+
+      // Automatisch abgeleiteten Titel mitziehen (Metadaten-Titel bleibt).
+      if (track.title === oldTitle) {
+        track.title = deriveTitle(newFileName)
+      }
+
+      if (availablePaths.value.has(oldPath)) {
+        const next = new Set(availablePaths.value)
+        next.delete(oldPath)
+        next.add(track.path)
+        availablePaths.value = next
+      }
+
+      saveStore()
+    }
+
+    /**
+     * Liest die Datei nach einem Rename neu ein (Titel/Interpret/…/POPM)
+     * und aktualisiert den Track sofort – die Liste zeigt die neuen Werte.
+     *
+     * @param {string} trackId
+     * @returns {Promise<object|null>}
+     */
+    async function refreshTrackFromFile(trackId) {
+      const track = tracks.value.find(item => item.id === trackId)
+
+      if (!track) {
+        return null
+      }
+
+      const handle = await getFileHandleForTrack(track)
+
+      if (!handle) {
+        return null
+      }
+
+      const metadata = await readTrackMetadata(handle)
+
+      if (metadata) {
+        if (metadata.title) {
+          track.title = metadata.title
+        }
+
+        track.artist = metadata.artist
+        track.album = metadata.album
+        track.genre = metadata.genre
+        track.year = metadata.year
+        track.fileRating = metadata.rating
+        track.metaVersion = 2
+
+        if (metadata.tags?.length) {
+          track.tags = metadata.tags
+        }
+
+        saveStore()
+      }
+
+      return track
     }
 
     // region ONLINE
@@ -1268,6 +1365,8 @@ export const useStoreMusicLibrary = defineStore(
       setTrackTags,
       setTrackRating,
       setTrackFileRating,
+      renameTrackFile,
+      refreshTrackFromFile,
       addOnlineTrack,
       removeOnlineTrack,
       addOnlinePlaylist,

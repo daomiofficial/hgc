@@ -39,6 +39,7 @@ import {
 } from '@/data/skilltree/layoutStrategies'
 import {
   DEFAULT_POINTS_PER_MINUTE,
+  DEFAULT_POINTS_PER_MINUTE_LOW,
   DEFAULT_POINTS_PER_REP,
   normalizeTrackingPoints
 } from '@/utils/skilltree/trackingRewards'
@@ -103,6 +104,7 @@ export const useSkillTreeSettingsStore = defineStore(
       // Zentrale Tracking-Raten: Punkte pro Minute (Wissen/Workout)
       // und pro Rep. Profil und Skilltree lesen/schreiben diese Werte.
       trackingPointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
+      trackingPointsPerMinuteLow: DEFAULT_POINTS_PER_MINUTE_LOW,
       trackingPointsPerRep: DEFAULT_POINTS_PER_REP,
       // Belohnungs-Zahl einzeln (20 × "+1 XP") oder gesammelt ("+20 XP").
       trackingAnimateIndividually: false,
@@ -176,6 +178,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const activeSkillTreeId = ref(defaults.activeSkillTreeId)
     const lastTrainingCategory = ref(defaults.lastTrainingCategory)
     const trackingPointsPerMinute = ref(defaults.trackingPointsPerMinute)
+    const trackingPointsPerMinuteLow = ref(defaults.trackingPointsPerMinuteLow)
     const trackingPointsPerRep = ref(defaults.trackingPointsPerRep)
     const trackingAnimateIndividually = ref(defaults.trackingAnimateIndividually)
     const trackCharacterPoints = ref(defaults.trackCharacterPoints)
@@ -293,6 +296,10 @@ export const useSkillTreeSettingsStore = defineStore(
       trackingPointsPerMinute.value = normalizeTrackingPoints(
         saved.trackingPointsPerMinute,
         defaults.trackingPointsPerMinute
+      )
+      trackingPointsPerMinuteLow.value = normalizeTrackingPoints(
+        saved.trackingPointsPerMinuteLow,
+        defaults.trackingPointsPerMinuteLow
       )
       trackingPointsPerRep.value = normalizeTrackingPoints(
         saved.trackingPointsPerRep,
@@ -447,6 +454,7 @@ export const useSkillTreeSettingsStore = defineStore(
           activeSkillTreeId: activeSkillTreeId.value,
           lastTrainingCategory: lastTrainingCategory.value,
           trackingPointsPerMinute: trackingPointsPerMinute.value,
+          trackingPointsPerMinuteLow: trackingPointsPerMinuteLow.value,
           trackingPointsPerRep: trackingPointsPerRep.value,
           trackingAnimateIndividually: trackingAnimateIndividually.value,
           trackCharacterPoints: trackCharacterPoints.value,
@@ -491,6 +499,7 @@ export const useSkillTreeSettingsStore = defineStore(
       activeSkillTreeId.value = defaults.activeSkillTreeId
       lastTrainingCategory.value = defaults.lastTrainingCategory
       trackingPointsPerMinute.value = defaults.trackingPointsPerMinute
+      trackingPointsPerMinuteLow.value = defaults.trackingPointsPerMinuteLow
       trackingPointsPerRep.value = defaults.trackingPointsPerRep
       trackingAnimateIndividually.value = defaults.trackingAnimateIndividually
       trackCharacterPoints.value = defaults.trackCharacterPoints
@@ -548,6 +557,7 @@ export const useSkillTreeSettingsStore = defineStore(
       activeSkillTreeId,
       lastTrainingCategory,
       trackingPointsPerMinute,
+      trackingPointsPerMinuteLow,
       trackingPointsPerRep,
       trackingAnimateIndividually,
       trackCharacterPoints,

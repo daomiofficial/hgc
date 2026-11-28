@@ -18,7 +18,7 @@
 
 export const rewardStyles = {
   xp: {
-    lifetime: 2200,
+    lifetime: 6000,
     motion: 'float',
     color: '#c9a0ff',
     colorDark: '#7c3aed',
@@ -31,7 +31,7 @@ export const rewardStyles = {
   },
 
   mastery: {
-    lifetime: 2200,
+    lifetime: 6000,
     motion: 'float',
     color: '#ffca4a',
     colorDark: '#c79a12',
@@ -44,7 +44,7 @@ export const rewardStyles = {
   },
 
   'skill-level': {
-    lifetime: 2600,
+    lifetime: 4472,
     motion: 'rise',
     color: '#4dd0e1',
     colorDark: '#1a9aab',
@@ -58,7 +58,7 @@ export const rewardStyles = {
   },
 
   'skill-mastered': {
-    lifetime: 3800,
+    lifetime: 5852,
     motion: 'celebrate',
     color: '#ffd54f',
     colorDark: '#c79a12',
@@ -75,7 +75,7 @@ export const rewardStyles = {
   },
 
   'profile-level': {
-    lifetime: 4200,
+    lifetime: 6468,
     motion: 'celebrate',
     color: '#ff7ad9',
     colorDark: '#c53f9e',

@@ -37,7 +37,7 @@
 </template>
 
 <script setup>
-import {computed, h, markRaw, nextTick, onBeforeUnmount, watch} from 'vue'
+import {computed, h, markRaw, nextTick, onBeforeUnmount, provide, watch} from 'vue'
 import {useQuasar} from 'quasar'
 import {VueFlow, useVueFlow} from '@vue-flow/core'
 
@@ -73,6 +73,11 @@ const props = defineProps({
 const $q = useQuasar()
 const skillTreeStore = useSkillTreeStore()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
+
+// Mastery-Cap des angezeigten Trees (Dance: 1000). Die Mini-Nodes lesen
+// ihn per `provide`, damit Ring/Prozent/Level stimmen.
+const masteryMax = computed(() => skillTreeStore.getMasteryMax(props.treeId))
+provide('skillTreeMasteryMax', masteryMax)
 
 // Gleiche Zoom-Logik wie im großen Skilltree: Trackpad-Pinch zoomt
 // deutlich schneller als Vue Flow standardmäßig.

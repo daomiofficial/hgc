@@ -33,8 +33,8 @@
 
 import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 
-export const QUESTLINE_SEED_VERSION = 6
-export const QUESTLINE_SEED_CONTENT_VERSION = 37
+export const QUESTLINE_SEED_VERSION = 7
+export const QUESTLINE_SEED_CONTENT_VERSION = 38
 
 // Harte Obergrenze für Seed-Antworten: pro Block höchstens fünf Buttons.
 // Nutzer-Inhalte bleiben davon unberührt.
@@ -50,6 +50,7 @@ export const HELP_QUESTLINE_SEED_ID = 'questline-seed-help'
 export const SOCIAL_QUESTLINE_SEED_ID = 'questline-seed-social'
 export const DAILY_START_QUESTLINE_SEED_ID = 'questline-seed-daily-start'
 export const QUEST_REMINDER_QUESTLINE_SEED_ID = 'questline-seed-quest-reminder'
+export const STORYLINE_KEEPER_QUESTLINE_SEED_ID = 'questline-seed-storyline-keeper'
 export const DAYTIME_OFFER_QUESTLINE_SEED_ID = 'questline-seed-daytime-offer'
 
 // Alter Platzhalter-Block des Workout-Seeds; wird ab Content-Version 2
@@ -85,49 +86,14 @@ export const QUESTLINE_SEEDS = [
     title: 'Task',
     trigger: 'manual',
     active: true,
-    blocks: [
+    blocks: [],
+    actions: [
       {
-        id: 'questline-seed-task-block',
-        type: 'text',
-        title: 'Was steht heute an?',
-        text: [
-          '<p><strong>Was steht heute an?</strong></p>',
-          '<p>Wir müssen nicht alles auf einmal. Schau kurz, was offen ist, ',
-          'und wähle eine Sache – zehn Minuten reichen für den Anfang. ',
-          'Danach darfst du neu entscheiden.</p>',
-          '<p>Wenn dir alles zu viel wird: alles aufschreiben, eine Sache ',
-          'markieren, den Rest warten lassen.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-task-response-rlg',
-            title: 'Quests',
-            trigger: 'open-route',
-            target: '/rlg',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-task-response-focus',
-            title: '10-Minuten-Fokus',
-            trigger: 'open-rlg-module',
-            target: 'timer',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-task-response-skilltrees',
-            title: 'Main Skilltrees',
-            trigger: 'open-route',
-            target: '/skill-tree/focus',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-task-response-note',
-            title: 'Journal',
-            trigger: 'open-route',
-            target: '/journal',
-            closeNarrator: false
-          }
-        ]
+        id: 'questline-seed-task-action-rlg',
+        title: 'Quests öffnen',
+        trigger: 'open-route',
+        target: '/rlg',
+        closeNarrator: false
       }
     ],
     seedAddedIn: 1
@@ -137,208 +103,14 @@ export const QUESTLINE_SEEDS = [
     title: 'Workout',
     trigger: 'manual',
     active: true,
-    blocks: [
+    blocks: [],
+    actions: [
       {
-        id: 'questline-seed-workout-intro',
-        type: 'text',
-        title: 'Workout: Einstieg',
-        text: [
-          '<p><strong>Bereit für dein Workout?</strong></p>',
-          '<p>Ich kann dir den Workout Builder öffnen, deinen Skilltree ',
-          'zeigen oder erst gemeinsam sortieren, was heute dran ist.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-workout-response-builder',
-            title: 'Workout Builder öffnen',
-            trigger: 'open-route',
-            target: '/builder',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-morning-flow',
-            title: 'Morning Flow starten',
-            trigger: 'open-route',
-            target: '/builder',
-            subsection: 'Morning Flow',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-skilltree',
-            title: 'Workout Skilltrees ansehen',
-            trigger: 'open-route',
-            target: '/skill-tree',
-            subsection: 'strength',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-orient',
-            title: 'Erst orientieren',
-            trigger: 'next',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-workout-orient',
-        type: 'text',
-        title: 'Orientierung',
-        parentResponseId: 'questline-seed-workout-response-orient',
-        nextMode: 'end',
-        text: [
-          '<p>Im Skilltree siehst du, welche Fähigkeiten du gerade ',
-          'ausbaust. Such dir dort einen Fokus und starte danach ein ',
-          'passendes Workout – oder verwalte deine Trees, wenn du ',
-          'mehrere hast.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-workout-response-focus-tree',
-            title: 'Skilltree öffnen',
-            trigger: 'open-route',
-            target: '/skill-tree',
-            subsection: 'strength',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-manage-trees',
-            title: 'Skilltrees verwalten',
-            trigger: 'open-route',
-            target: '/skill-tree/manage',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-builder-late',
-            title: 'Workout Builder',
-            trigger: 'open-route',
-            target: '/builder',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-done',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-workout-builder-info',
-        type: 'text',
-        title: 'Im Workout Builder',
-        parentResponseId: 'questline-seed-workout-response-builder',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Dein Workout im Builder.</strong></p>',
-          '<p>Wähle eine Playlist, starte ein Video und tracke Sätze und ',
-          'Wiederholungen direkt daneben. Im Vollbild hat das Video Vorrang.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-workout-response-builder-open',
-            title: 'Builder öffnen',
-            trigger: 'open-route',
-            target: '/builder',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-builder-flow',
-            title: 'Morning Flow',
-            trigger: 'open-route',
-            target: '/builder',
-            subsection: 'Morning Flow',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-builder-stay',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-workout-morning-info',
-        type: 'text',
-        title: 'Morning Flow',
-        parentResponseId: 'questline-seed-workout-response-morning-flow',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Kurz und fokussiert in den Tag.</strong></p>',
-          '<p>Der Morning Flow ist eine kurze Playlist für den Start. ',
-          'Du kannst sie direkt im Builder starten.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-workout-response-morning-open',
-            title: 'Morning Flow starten',
-            trigger: 'open-route',
-            target: '/builder',
-            subsection: 'Morning Flow',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-morning-stay',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-workout-skilltree-info',
-        type: 'text',
-        title: 'Skilltree wählen',
-        parentResponseId: 'questline-seed-workout-response-skilltree',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Woran möchtest du arbeiten?</strong></p>',
-          '<p>Wähle einen Tree und schau, welche Fähigkeiten du ausbaust.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-workout-response-tree-strength',
-            title: 'Strength',
-            trigger: 'open-route',
-            target: '/skill-tree',
-            subsection: 'strength',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-tree-calisthenics',
-            title: 'Calisthenics',
-            trigger: 'open-route',
-            target: '/skill-tree',
-            subsection: 'calisthenics',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-tree-breathwork',
-            title: 'Breathwork',
-            trigger: 'open-route',
-            target: '/skill-tree',
-            subsection: 'breathwork',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-tree-all',
-            title: 'Alle Trees',
-            trigger: 'open-route',
-            target: '/skill-tree',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-workout-response-tree-stay',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
+        id: 'questline-seed-workout-action-builder',
+        title: 'Workout Builder öffnen',
+        trigger: 'open-route',
+        target: '/builder',
+        closeNarrator: false
       }
     ],
     seedAddedIn: 2
@@ -348,41 +120,14 @@ export const QUESTLINE_SEEDS = [
     title: 'Food',
     trigger: 'manual',
     active: true,
-    blocks: [
+    blocks: [],
+    actions: [
       {
-        id: 'questline-seed-food-block',
-        type: 'text',
-        title: 'Food: Einstieg',
-        text: [
-          '<p><strong>Wie möchtest du heute essen?</strong></p>',
-          '<p>Ich kann dir Rezepte zeigen, den Tracker öffnen oder die ',
-          'Statistik ansehen.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-food-response-recipes',
-            title: 'Rezepte öffnen',
-            trigger: 'open-route',
-            target: '/skill-tree',
-            subsection: 'Rezepte',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-food-response-tracker',
-            title: 'Ernährung loggen',
-            trigger: 'open-route',
-            target: '/nutrition',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-food-response-stats',
-            title: 'Statistik ansehen',
-            trigger: 'open-route',
-            target: '/statistics',
-            subsection: 'nutrition',
-            closeNarrator: false
-          }
-        ]
+        id: 'questline-seed-food-action-nutrition',
+        title: 'Ernährung öffnen',
+        trigger: 'open-route',
+        target: '/nutrition',
+        closeNarrator: false
       }
     ],
     seedAddedIn: 2
@@ -392,56 +137,14 @@ export const QUESTLINE_SEEDS = [
     title: 'Skills',
     trigger: 'manual',
     active: true,
-    blocks: [
+    blocks: [],
+    actions: [
       {
-        id: 'questline-seed-skills-block',
-        type: 'text',
-        title: 'Skills: Tree wählen',
-        text: [
-          '<p><strong>Woran möchtest du arbeiten?</strong></p>',
-          '<p>Starte mit deinen drei Haupt-Trees oder spring direkt in einen ',
-          'Tree.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-skills-response-focus',
-            title: '3 Main Trees',
-            trigger: 'open-route',
-            target: '/skill-tree/focus',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-skills-response-strength',
-            title: 'Strength',
-            trigger: 'open-route',
-            target: '/skill-tree',
-            subsection: 'strength',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-skills-response-calisthenics',
-            title: 'Calisthenics',
-            trigger: 'open-route',
-            target: '/skill-tree',
-            subsection: 'calisthenics',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-skills-response-breathwork',
-            title: 'Breathwork',
-            trigger: 'open-route',
-            target: '/skill-tree',
-            subsection: 'breathwork',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-skills-response-overview',
-            title: 'Alle Trees',
-            trigger: 'open-route',
-            target: '/skill-tree',
-            closeNarrator: false
-          }
-        ]
+        id: 'questline-seed-skills-action-focus',
+        title: 'Skilltrees öffnen',
+        trigger: 'open-route',
+        target: '/skill-tree/focus',
+        closeNarrator: false
       }
     ],
     seedAddedIn: 2
@@ -965,5 +668,34 @@ export const QUESTLINE_SEEDS = [
       }
     ],
     seedAddedIn: 6
+  },
+  {
+    /*
+     * Storyline Keeper: Fallback nach jedem Seitenwechsel aus der Storyline,
+     * wenn keine programmierte Questline offen ist. Bewusst minimal – nur
+     * „Fertig?" und ein „Weiter", das zurück zur Storyline führt.
+     */
+    id: STORYLINE_KEEPER_QUESTLINE_SEED_ID,
+    title: 'Storyline Keeper',
+    trigger: 'storyline-route',
+    active: true,
+    blocks: [
+      {
+        id: 'questline-seed-storyline-keeper-block',
+        type: 'text',
+        title: 'Storyline Keeper',
+        text: '<p><strong>Fertig?</strong></p>',
+        responses: [
+          {
+            id: 'questline-seed-storyline-keeper-response-back',
+            title: 'Weiter',
+            trigger: 'open-route',
+            target: '/storyline',
+            closeNarrator: false
+          }
+        ]
+      }
+    ],
+    seedAddedIn: 7
   }
 ]

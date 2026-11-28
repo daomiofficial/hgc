@@ -316,8 +316,8 @@ const germanTexts = {
         lines: [
           'Quelle: Workout-Videos (+1 je angefangene Minute) sowie Sätze und Reps (+1 je Rep).',
           'Nur für aktive oder gemeisterte Skills.',
-          `Wird am Skill gespeichert (0–${MASTERY_MAX}), Stufen 0–5 in ${MASTERY_MAX / 5}er-Schritten.`,
-          `Ab ${MASTERY_MAX} gilt der Skill als gemeistert.`
+          `Wird am Skill gespeichert (Default 0–${MASTERY_MAX}, Stufen 0–5 in ${MASTERY_MAX / 5}er-Schritten); einzelne Trees haben eigene Caps (z. B. Dance 0–1000 in 200er-Stufen).`,
+          'Ab dem Tree-Cap gilt der Skill als gemeistert.'
         ]
       }
     ]
@@ -407,8 +407,8 @@ const englishTexts = {
         lines: [
           'Source: workout videos (+1 per started minute) and sets/reps (+1 per rep).',
           'Only for active or mastered skills.',
-          `Stored on the skill (0–${MASTERY_MAX}), levels 0–5 in steps of ${MASTERY_MAX / 5}.`,
-          `At ${MASTERY_MAX} the skill counts as mastered.`
+          `Stored on the skill (default 0–${MASTERY_MAX}, levels 0–5 in steps of ${MASTERY_MAX / 5}); individual trees have their own caps (e.g. Dance 0–1000 in steps of 200).`,
+          'At the tree cap the skill counts as mastered.'
         ]
       }
     ]
