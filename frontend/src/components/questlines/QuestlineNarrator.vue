@@ -70,6 +70,22 @@
           </div>
         </div>
 
+        <div
+          v-if="isKeeper && storylineSession.hasAny"
+          class="questline-narrator__session-badges"
+        >
+          <q-badge
+            v-if="storylineSession.totalXp > 0"
+            color="primary"
+            :label="`+${storylineSession.totalXp} XP`"
+          />
+          <q-badge
+            v-if="storylineSession.totalMastery > 0"
+            color="secondary"
+            :label="`+${storylineSession.totalMastery} MP`"
+          />
+        </div>
+
         <q-space/>
 
         <q-btn
@@ -475,7 +491,7 @@
           @pointerdown="beginNarratorSwipe($event, true, true)"
         >
           <q-btn
-            class="questline-narrator__peek-nav"
+            class="questline-narrator__peek-nav questline-narrator__peek-nav--primary"
             flat
             dense
             icon="mdi-chevron-left"
@@ -493,6 +509,7 @@
           <q-btn
             v-if="!isStorylinePage"
             class="questline-narrator__peek-nav"
+            :class="{'questline-narrator__peek-nav--primary': isStorylinePage}"
             flat
             dense
             icon="mdi-book-open-page-variant-outline"
@@ -526,7 +543,7 @@
           </q-btn>
 
           <q-btn
-            class="questline-narrator__peek-nav"
+            class="questline-narrator__peek-nav questline-narrator__peek-nav--primary"
             flat
             dense
             icon="mdi-chevron-right"
@@ -580,6 +597,7 @@ import {
   buildQuestlineRewardChips
 } from '@/data/questlineRewardChips'
 import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
+import {useStoreStorylineSession} from '@/stores/storyline/storeStorylineSession'
 import {useStoreStoryline} from '@/stores/storyline/storeStoryline'
 import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
 import {useQuestlineNarratorOffset} from '@/composables/useQuestlineNarratorOffset'
@@ -651,7 +669,12 @@ const isTyping = ref(false)
 // Einklapp-Zustand liegt im gemeinsamen Store, damit Antworten, die ein
 // Tool öffnen, den Narrator automatisch minimieren können.
 const narratorUi = useStoreNarratorUi()
+const storylineSession = useStoreStorylineSession()
 const {collapsed: isCollapsed, peek: isPeek} = storeToRefs(narratorUi)
+
+const isKeeper = computed(
+  () => runner.currentQuestline?.trigger === 'storyline-route'
+)
 
 let typeTimer = null
 let textNodes = []
@@ -1619,7 +1642,7 @@ onBeforeUnmount(() => {
 
   border-radius: 0;
 
-  color: var(--q-primary);
+  color: #fff;
 }
 
 .questline-narrator__peek-nav {
@@ -1634,6 +1657,11 @@ onBeforeUnmount(() => {
 
   border-radius: 0;
 
+  color: #fff;
+}
+
+/* Nur die Schritt-Pfeile (links/rechts) tragen die Primärfarbe. */
+.questline-narrator__peek-nav--primary {
   color: var(--q-primary);
 }
 
@@ -1756,6 +1784,22 @@ onBeforeUnmount(() => {
   min-width: 0;
 
   overflow-wrap: anywhere;
+}
+
+/* Ausflug-Badges (XP/Mastery) im Keeper-Kopf, dicht neben dem Titel. */
+.questline-narrator__session-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.questline-narrator__session-badges :deep(.q-badge) {
+  padding: 1px 5px;
+
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
 }
 
 .questline-narrator__title {

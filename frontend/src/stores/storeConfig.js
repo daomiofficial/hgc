@@ -19,7 +19,7 @@ import {getCssVar, setCssVar} from "quasar";
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 import {headerGradientIds, resolveHeaderGradient} from '@/data/headerGradients'
-import {headerModeIds} from '@/data/headerModes'
+import {normalizeHeaderModeId} from '@/data/headerModes'
 import {DEFAULT_MUSIC_COVER_ASPECT} from '@/data/musicCoverAspects'
 import {
   DEFAULT_MUSIC_ARTIST_SOURCE,
@@ -50,7 +50,7 @@ export const useStoreConfig = defineStore(
     const defaults = {
       cookiesAccepted: false,
       darkmodeActive: true, // true = dark, false = light, null = system
-      headerMode: 'normal', // 'normal' | 'scroll' (data/headerModes.js)
+      headerMode: 'auto', // auto | hidden | pinned | scroll (data/headerModes.js)
       backgroundStars: 'overlay',
 
       // colouring: Primärfarbe pro Modus. Secondary/Accent werden daraus
@@ -172,6 +172,9 @@ export const useStoreConfig = defineStore(
       unreadBadgeFriends: true,
       unreadBadgeSettings: false,
 
+      // Storyline: RLG-Statusbalken als eigene Karten über der Storyline.
+      showStorylineStatusBars: false,
+
       // OS-Benachrichtigung bei neuen Chat-Nachrichten (Default aus).
       chatMessageNotifications: false,
 
@@ -265,12 +268,12 @@ export const useStoreConfig = defineStore(
       // TODO Dark/Light: hier nicht auf 'single' zwingen, sondern Modus laden.
 
       // Altbestand: `revealLayoutHeader` (Boolean) → `headerMode`.
-      // true = "blendet beim Scrollen aus", false = "immer sichtbar".
-      if (!headerModeIds.includes(settings.headerMode)) {
-        settings.headerMode = settings.revealLayoutHeader === true
-          ? 'scroll'
-          : 'normal'
-      }
+      // Nur wenn noch keine Mode gespeichert ist; `normal` aus früheren
+      // Versionen wird auf den neuen Default `auto` abgebildet.
+      settings.headerMode = settings.headerMode == null &&
+        settings.revealLayoutHeader === true
+        ? 'scroll'
+        : normalizeHeaderModeId(settings.headerMode)
 
       // Music-Page: Layout-Preset + Karten-Toggle (neue Felder, alte Configs
       // landen auf dem bisherigen randlosen Zustand).

@@ -18,109 +18,122 @@
       @before-show="loadDraft"
     >
       <div
-        class="q-pa-md"
-        style="width: 340px; max-width: 88vw"
+        class="q-pa-sm"
+        style="width: 300px; max-width: 88vw"
       >
-        <div class="row items-center q-mb-xs">
-          <q-icon
-            name="mdi-star-four-points"
-            color="primary"
-            size="20px"
-            class="q-mr-sm"
+        <div class="tracking-points-grid">
+          <q-input
+            v-model="draft.pointsPerMinuteLow"
+            type="number"
+            dense
+            outlined
+            hide-bottom-space
+            min="0"
+            max="999"
+            step="1"
+            label="XP L"
+            @blur="normalizeField('pointsPerMinuteLow')"
           />
-
-          <div class="text-subtitle1">
-            Tracking-Punkte
-          </div>
+          <q-input
+            v-model="draft.pointsPerMinute"
+            type="number"
+            dense
+            outlined
+            hide-bottom-space
+            min="0"
+            max="999"
+            step="1"
+            label="XP M"
+            @blur="normalizeField('pointsPerMinute')"
+          />
+          <q-input
+            v-model="draft.pointsPerMinuteHigh"
+            type="number"
+            dense
+            outlined
+            hide-bottom-space
+            min="0"
+            max="999"
+            step="1"
+            label="XP H"
+            @blur="normalizeField('pointsPerMinuteHigh')"
+          />
+          <q-input
+            v-model="draft.masteryPerMinuteLow"
+            type="number"
+            dense
+            outlined
+            hide-bottom-space
+            min="0"
+            max="999"
+            step="1"
+            label="MP L"
+            @blur="normalizeField('masteryPerMinuteLow')"
+          />
+          <q-input
+            v-model="draft.masteryPerMinute"
+            type="number"
+            dense
+            outlined
+            hide-bottom-space
+            min="0"
+            max="999"
+            step="1"
+            label="MP M"
+            @blur="normalizeField('masteryPerMinute')"
+          />
+          <q-input
+            v-model="draft.masteryPerMinuteHigh"
+            type="number"
+            dense
+            outlined
+            hide-bottom-space
+            min="0"
+            max="999"
+            step="1"
+            label="MP H"
+            @blur="normalizeField('masteryPerMinuteHigh')"
+          />
+          <q-input
+            v-model="draft.pointsPerRep"
+            type="number"
+            dense
+            outlined
+            hide-bottom-space
+            min="0"
+            max="999"
+            step="1"
+            label="Pro Rep"
+            class="tracking-points-grid__wide"
+            @blur="normalizeField('pointsPerRep')"
+          />
         </div>
 
-        <div class="text-caption text-grey-7 q-mb-md">
-          Gilt für neue Buchungen. Bereits geloggte Einträge
-          behalten ihren Wert.
+        <div class="tracking-points-switches">
+          <q-checkbox
+            v-model="draft.animateIndividually"
+            dense
+            label="Einzeln animieren"
+          />
+          <q-checkbox
+            v-model="draft.trackCharacterPoints"
+            dense
+            label="Charakterpunkte"
+          />
+          <q-checkbox
+            v-model="showStatusBars"
+            dense
+            label="Status bars anzeigen"
+          />
         </div>
 
-        <q-input
-          v-model="draft.pointsPerMinute"
-          type="number"
-          dense
-          outlined
-          min="0"
-          max="999"
-          step="1"
-          label="Punkte pro Minute"
-          hint="Wissen = XP · Workout = Mastery · Rezept = 1 Minute"
-          class="q-mb-sm"
-          @blur="normalizeField('pointsPerMinute')"
-        />
-
-        <q-input
-          v-model="draft.pointsPerMinuteLow"
-          type="number"
-          dense
-          outlined
-          min="0"
-          max="999"
-          step="1"
-          label="Punkte pro Minute (Low Impact)"
-          hint="Autofahren, Zug/Training – Standard halbiert (2)"
-          class="q-mb-sm"
-          @blur="normalizeField('pointsPerMinuteLow')"
-        />
-
-        <q-input
-          v-model="draft.pointsPerRep"
-          type="number"
-          dense
-          outlined
-          min="0"
-          max="999"
-          step="1"
-          label="Punkte pro Rep"
-          hint="Reps = Mastery · Food-Eintrag = 1 Rep"
-          @blur="normalizeField('pointsPerRep')"
-        />
-
-        <div class="text-caption text-grey-7 q-mt-xs">
-          Nutrition: ein Lebensmittel-Eintrag zählt wie 1 Rep, ein
-          Rezept wie 1 Minute.
-        </div>
-
-        <div class="text-caption text-grey-7">
-          Nur ganze Zahlen (0–999).
-        </div>
-
-        <q-checkbox
-          v-model="draft.animateIndividually"
-          dense
-          class="q-mt-md"
-          label="Skillpunkte einzeln animieren"
-        />
-
-        <div class="text-caption text-grey-7">
-          Aktiv: 20 XP erscheinen als 20 × „+1 XP“. Aus: eine
-          gesammelte Zahl „+20 XP“.
-        </div>
-
-        <q-toggle
-          v-model="draft.trackCharacterPoints"
-          dense
-          class="q-mt-md"
-          label="Charakterpunkte tracken"
-        />
-
-        <div class="text-caption text-grey-7">
-          An: Videos öffnen „Fortschritt loggen“ (Duration, Video-
-          Dauer vorbelegt). Aus: einfacher Video-Track mit
-          Nutzung/Kategorie.
-        </div>
-
-        <div class="row items-center q-mt-md">
+        <div class="row items-center q-mt-xs">
           <q-btn
             flat
             dense
             no-caps
             color="primary"
-            :label="`Standard (${DEFAULT_POINTS_PER_MINUTE} / ${DEFAULT_POINTS_PER_REP})`"
+            label="Standard"
             @click="resetDraft"
           />
 
@@ -150,13 +163,18 @@
 </template>
 
 <script setup>
-import {ref} from 'vue'
+import {computed, ref} from 'vue'
 import {storeToRefs} from 'pinia'
 import {Notify} from 'quasar'
 
 import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
+import {useStoreConfig} from '@/stores/storeConfig'
 import {
+  DEFAULT_MASTERY_PER_MINUTE,
+  DEFAULT_MASTERY_PER_MINUTE_HIGH,
+  DEFAULT_MASTERY_PER_MINUTE_LOW,
   DEFAULT_POINTS_PER_MINUTE,
+  DEFAULT_POINTS_PER_MINUTE_HIGH,
   DEFAULT_POINTS_PER_MINUTE_LOW,
   DEFAULT_POINTS_PER_REP,
   getTrackCharacterPoints,
@@ -181,11 +199,26 @@ defineProps({
 // (open-ui → profile-tracking) das Menü direkt aufklappen kann.
 const {profileTrackingOpen: menuOpen} = storeToRefs(useStoreUiSurfaces())
 
+const configStore = useStoreConfig()
+
+// Anzeige-Option (gerätespezifisch, hgc-config) – wirkt sofort.
+const showStatusBars = computed({
+  get: () => configStore.settings.showStorylineStatusBars === true,
+  set: value => {
+    configStore.settings.showStorylineStatusBars = value === true
+    void configStore.saveStore?.()
+  }
+})
+
 const saving = ref(false)
 
 const draft = ref({
   pointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
   pointsPerMinuteLow: DEFAULT_POINTS_PER_MINUTE_LOW,
+  pointsPerMinuteHigh: DEFAULT_POINTS_PER_MINUTE_HIGH,
+  masteryPerMinute: DEFAULT_MASTERY_PER_MINUTE,
+  masteryPerMinuteLow: DEFAULT_MASTERY_PER_MINUTE_LOW,
+  masteryPerMinuteHigh: DEFAULT_MASTERY_PER_MINUTE_HIGH,
   pointsPerRep: DEFAULT_POINTS_PER_REP,
   animateIndividually: false,
   trackCharacterPoints: true
@@ -208,6 +241,10 @@ function resetDraft() {
   draft.value = {
     pointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
     pointsPerMinuteLow: DEFAULT_POINTS_PER_MINUTE_LOW,
+    pointsPerMinuteHigh: DEFAULT_POINTS_PER_MINUTE_HIGH,
+    masteryPerMinute: DEFAULT_MASTERY_PER_MINUTE,
+    masteryPerMinuteLow: DEFAULT_MASTERY_PER_MINUTE_LOW,
+    masteryPerMinuteHigh: DEFAULT_MASTERY_PER_MINUTE_HIGH,
     pointsPerRep: DEFAULT_POINTS_PER_REP,
     animateIndividually: false,
     trackCharacterPoints: true
@@ -217,18 +254,22 @@ function resetDraft() {
 /**
  * Erzwingt eine ganze Zahl im Entwurf (0–999).
  *
- * @param {'pointsPerMinute'|'pointsPerMinuteLow'|'pointsPerRep'} field
+ * @param {string} field
  */
 function normalizeField(field) {
-  const fallback = field === 'pointsPerMinute'
-    ? DEFAULT_POINTS_PER_MINUTE
-    : field === 'pointsPerMinuteLow'
-      ? DEFAULT_POINTS_PER_MINUTE_LOW
-      : DEFAULT_POINTS_PER_REP
+  const fallbacks = {
+    pointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
+    pointsPerMinuteLow: DEFAULT_POINTS_PER_MINUTE_LOW,
+    pointsPerMinuteHigh: DEFAULT_POINTS_PER_MINUTE_HIGH,
+    masteryPerMinute: DEFAULT_MASTERY_PER_MINUTE,
+    masteryPerMinuteLow: DEFAULT_MASTERY_PER_MINUTE_LOW,
+    masteryPerMinuteHigh: DEFAULT_MASTERY_PER_MINUTE_HIGH,
+    pointsPerRep: DEFAULT_POINTS_PER_REP
+  }
 
   draft.value[field] = normalizeTrackingPoints(
     draft.value[field],
-    fallback
+    fallbacks[field] ?? 0
   )
 }
 
@@ -258,9 +299,9 @@ async function save() {
 
     Notify.create({
       type: 'positive',
-      message: `Tracking: ${saved.pointsPerMinute} Punkte/Minute, ` +
-        `${saved.pointsPerMinuteLow} low impact, ` +
-        `${saved.pointsPerRep} pro Rep.`,
+      message: `Tracking: XP ${saved.pointsPerMinuteLow}/${saved.pointsPerMinute}/${saved.pointsPerMinuteHigh} · ` +
+        `MP ${saved.masteryPerMinuteLow}/${saved.masteryPerMinute}/${saved.masteryPerMinuteHigh} · ` +
+        `${saved.pointsPerRep}/Rep.`,
       timeout: 2600
     })
   } catch (error) {
@@ -276,3 +317,24 @@ async function save() {
   }
 }
 </script>
+
+<style scoped>
+/* Kompaktes Raster: drei Impact-Stufen je Zeile, Rep darunter. */
+.tracking-points-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.tracking-points-grid__wide {
+  grid-column: 1 / -1;
+}
+
+.tracking-points-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+
+  margin-top: 6px;
+}
+</style>

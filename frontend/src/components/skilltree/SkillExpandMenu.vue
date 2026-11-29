@@ -8,64 +8,97 @@
     class="skill-expand-menu"
   >
     <div class="skill-expand-menu__body">
-      <q-btn
-        v-close-popup
-        dense
-        flat
-        no-caps
-        align="left"
-        class="skill-expand-menu__option full-width"
-        label="Alles ausklappen"
-        @click="emit('expand-all')"
-      />
+      <template v-if="collapsed">
+        <q-btn
+          v-close-popup
+          dense
+          flat
+          no-caps
+          align="left"
+          class="skill-expand-menu__option full-width"
+          label="Alles ausklappen"
+          @click="emit('expand-all')"
+        />
 
-      <q-btn
-        v-if="branchCollapsed"
-        v-close-popup
-        dense
-        flat
-        no-caps
-        align="left"
-        class="skill-expand-menu__option full-width"
-        label="Nur Nodes ausklappen, die nicht willentlich eingeklappt wurden"
-        @click="emit('expand-keep-folded')"
-      />
+        <q-btn
+          v-close-popup
+          dense
+          flat
+          no-caps
+          align="left"
+          class="skill-expand-menu__option full-width"
+          label="Eine Ebene ausklappen"
+          @click="emit('expand-one-level')"
+        />
 
-      <template v-if="items.length > 0">
-        <q-separator />
+        <q-btn
+          v-if="branchCollapsed"
+          v-close-popup
+          dense
+          flat
+          no-caps
+          align="left"
+          class="skill-expand-menu__option full-width"
+          label="Nur Zweig ausklappen (Folds behalten)"
+          @click="emit('expand-keep-folded')"
+        />
 
-        <div
-          class="skill-expand-menu__items"
-          :class="{
-            'skill-expand-menu__items--scroll': items.length >= 5
-          }"
-        >
-          <q-btn
-            v-for="item in items"
-            :key="item.id"
-            v-close-popup
-            dense
-            flat
-            no-caps
-            align="left"
-            class="skill-expand-menu__option skill-expand-menu__option--single full-width"
-            :label="item.title"
-            @click="emit('expand-folded', item.id)"
-          />
-        </div>
+        <template v-if="items.length > 0">
+          <q-separator />
+
+          <div
+            class="skill-expand-menu__items"
+            :class="{
+              'skill-expand-menu__items--scroll': items.length >= 5
+            }"
+          >
+            <q-btn
+              v-for="item in items"
+              :key="item.id"
+              v-close-popup
+              dense
+              flat
+              no-caps
+              align="left"
+              class="skill-expand-menu__option skill-expand-menu__option--single full-width"
+              :label="item.title"
+              @click="emit('expand-folded', item.id)"
+            />
+          </div>
+        </template>
       </template>
+
+      <q-btn
+        v-else
+        v-close-popup
+        dense
+        flat
+        no-caps
+        align="left"
+        class="skill-expand-menu__option full-width"
+        label="Zweig einklappen"
+        @click="emit('collapse')"
+      />
     </div>
   </q-menu>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
-defineProps({
+const props = defineProps({
   // Auslöser-Element (der Einklapp-Button) für das Menü.
   target: {
     type: [String, Object],
     default: null
+  },
+
+  // true, wenn dieser Node aktuell eingeklappt dargestellt wird (Branch
+  // oder direkte Fold-Kinder). Steuert, ob das Menü Ein- oder Ausklappen
+  // anbietet.
+  collapsed: {
+    type: Boolean,
+    default: false
   },
 
   // Willentlich zugeklappte Nodes unterhalb des Parents.
@@ -83,7 +116,9 @@ defineProps({
 })
 
 const emit = defineEmits([
+  'collapse',
   'expand-all',
+  'expand-one-level',
   'expand-keep-folded',
   'expand-folded'
 ])
@@ -94,7 +129,22 @@ function openMenu() {
   open.value = true
 }
 
-defineExpose({ openMenu })
+function closeMenu() {
+  open.value = false
+}
+
+// Ohne Chevron (kein Zweig mehr) darf kein Menü stehen bleiben; sonst
+// schwebt ein alter Stand über dem nächsten angeklickten Node.
+watch(
+  () => props.target,
+  target => {
+    if (!target) {
+      open.value = false
+    }
+  }
+)
+
+defineExpose({ openMenu, closeMenu })
 </script>
 
 <style scoped lang="scss">

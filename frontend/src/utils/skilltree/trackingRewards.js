@@ -23,8 +23,13 @@ import {XP_MAX} from '@/utils/skilltree/skillProgress'
 
 // Standardwerte. Der Nutzer kann sie im Profil ändern.
 export const DEFAULT_POINTS_PER_MINUTE = 4
-// Low-Impact-Rate (Autofahren, Training): halbiert, separat einstellbar.
+// Impact-Stufen für XP: low (Reisen/Auto), medium (Standard), high (Jog/Sprint).
 export const DEFAULT_POINTS_PER_MINUTE_LOW = 2
+export const DEFAULT_POINTS_PER_MINUTE_HIGH = 8
+// Mastery hat eigene Stufen; medium = bisheriger Standard.
+export const DEFAULT_MASTERY_PER_MINUTE = 4
+export const DEFAULT_MASTERY_PER_MINUTE_LOW = 2
+export const DEFAULT_MASTERY_PER_MINUTE_HIGH = 8
 export const DEFAULT_POINTS_PER_REP = 1
 
 // Obergrenze gegen Zahlendreher; 0 ist erlaubt (Achse deaktivieren).

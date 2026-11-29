@@ -27,7 +27,7 @@
           icon="close"
           aria-label="Mini-Player schließen"
           @pointerdown.stop
-          @click.stop="closeMiniPlayer"
+          @click.stop="handleClose"
         />
       </header>
 
@@ -35,11 +35,21 @@
         <VideoPlayer
           ref="playerRef"
           :video="activeVideo"
+          :start-time="startTime"
+          :start-playing="autoplay"
           inline
           mini-player
-          @ready="handleReady"
         />
       </div>
+
+      <!-- Ecken zum Vergrößern/Verkleinern -->
+      <span
+        v-for="corner in resizeCorners"
+        :key="corner"
+        class="video-mini__handle"
+        :class="`video-mini__handle--${corner}`"
+        @pointerdown="startResize($event, corner)"
+      />
     </section>
   </Teleport>
 </template>
@@ -49,26 +59,62 @@ import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
+import {useMusicPlayer} from '@/composables/useMusicPlayer'
 
 const {
   isOpen,
   activeVideo,
   autoplay,
-  closeMiniPlayer
+  startTime,
+  closeMiniPlayer,
+  registerMiniPlayerState,
+  handOffToStage
 } = useVideoMiniPlayer()
+
+// Musik-Leiste (Audio-Player) sitzt unten mittig – Mini rutscht darüber.
+const {isPlayerVisible: isMusicPlayerVisible} = useMusicPlayer()
 
 const panelRef = ref(null)
 const playerRef = ref(null)
 
 const EDGE = 8
-const DEFAULT_PADDING = 24
+const DEFAULT_PADDING = 16
 const DEFAULT_WIDTH = 360
+const MIN_WIDTH = 200
+const MAX_WIDTH = 640
+const HEADER_HEIGHT = 36
+const MUSIC_PLAYER_CLEARANCE = 136
 
 const width = ref(DEFAULT_WIDTH)
 const position = ref({x: EDGE, y: EDGE})
-const shouldAutoplay = ref(false)
+const resizeCorners = ['tl', 'tr', 'bl', 'br']
 
 let dragState = null
+let resizeState = null
+
+function bottomPadding() {
+  return DEFAULT_PADDING + (
+    isMusicPlayerVisible.value ? MUSIC_PLAYER_CLEARANCE : 0
+  )
+}
+
+/** Größte erlaubte Breite: Viewport (8-px-Margin) und 16:9-Höhe. */
+function maxWidth() {
+  const availableWidth = window.innerWidth - EDGE * 2
+  const availableHeight = window.innerHeight - EDGE * 2 - HEADER_HEIGHT
+  const byHeight = (availableHeight * 16) / 9
+
+  return Math.max(
+    MIN_WIDTH,
+    Math.min(MAX_WIDTH, availableWidth, byHeight)
+  )
+}
+
+function heightFor(value) {
+  // Aufrunden: die echte Höhe (16:9 + Kopf) nie unterschätzen, damit der
+  // 8-px-Rand unten auch bei krummen Breiten hält.
+  return Math.ceil((value * 9) / 16) + HEADER_HEIGHT
+}
 
 const title = computed(
   () => activeVideo.value?.name || activeVideo.value?.title || 'Video'
@@ -89,21 +135,30 @@ function panelSize() {
 
   return {
     width: rect?.width || width.value,
-    height: rect?.height || Math.round(width.value * 9 / 16) + 38
+    height: rect?.height || heightFor(width.value)
   }
 }
 
+// Start unten rechts, mit Musik-Leisten-Abstand; immer im Viewport.
 function placeDefault() {
-  const available = window.innerWidth - DEFAULT_PADDING * 2
-  width.value = Math.max(180, Math.min(DEFAULT_WIDTH, available))
+  width.value = Math.max(
+    MIN_WIDTH,
+    Math.min(DEFAULT_WIDTH, maxWidth())
+  )
 
   // Sofort eine Schätzung setzen, damit der erste Frame nicht oben links
   // aufblitzt; danach die echte gemessene Höhe nachziehen.
-  const estimatedHeight = Math.round(width.value * 9 / 16) + 38
+  const estimatedHeight = heightFor(width.value)
 
   position.value = {
-    x: Math.max(EDGE, window.innerWidth - width.value - DEFAULT_PADDING),
-    y: Math.max(EDGE, window.innerHeight - estimatedHeight - DEFAULT_PADDING)
+    x: Math.max(
+      EDGE,
+      window.innerWidth - width.value - DEFAULT_PADDING
+    ),
+    y: Math.max(
+      EDGE,
+      window.innerHeight - estimatedHeight - bottomPadding()
+    )
   }
 
   nextTick(() => {
@@ -111,24 +166,26 @@ function placeDefault() {
 
     position.value = {
       x: Math.max(EDGE, window.innerWidth - size.width - DEFAULT_PADDING),
-      y: Math.max(EDGE, window.innerHeight - size.height - DEFAULT_PADDING)
+      y: Math.max(EDGE, window.innerHeight - size.height - bottomPadding())
     }
   })
 }
 
 function clampIntoViewport() {
-  const size = panelSize()
+  width.value = clamp(width.value, MIN_WIDTH, maxWidth())
+
+  const height = heightFor(width.value)
 
   position.value = {
     x: clamp(
       position.value.x,
       EDGE,
-      window.innerWidth - size.width - EDGE
+      window.innerWidth - width.value - EDGE
     ),
     y: clamp(
       position.value.y,
       EDGE,
-      window.innerHeight - size.height - EDGE
+      window.innerHeight - height - EDGE
     )
   }
 }
@@ -183,50 +240,126 @@ function stopDrag() {
   window.removeEventListener('pointercancel', stopDrag)
 }
 
-function playIfWanted() {
-  if (!shouldAutoplay.value) {
+/**
+ * Ecken-Resize: Die gegenüberliegende Ecke bleibt verankert, Breite folgt
+ * Maus/Touch, Höhe ergibt sich aus 16:9 + Kopfzeile. Der Mini bleibt immer
+ * vollständig im Viewport (8 px Rand).
+ */
+function startResize(event, corner) {
+  if (event.pointerType === 'mouse' && event.button !== 0) {
     return
   }
 
-  shouldAutoplay.value = false
-  playerRef.value?.play()
+  const rect = panelRef.value?.getBoundingClientRect()
+
+  if (!rect) {
+    return
+  }
+
+  resizeState = {
+    corner,
+    width: rect.width,
+    left: rect.left,
+    right: rect.right,
+    top: rect.top,
+    bottom: rect.bottom
+  }
+
+  window.addEventListener('pointermove', handleResize)
+  window.addEventListener('pointerup', stopResize, {once: true})
+  window.addEventListener('pointercancel', stopResize, {once: true})
+  event.preventDefault()
+  event.stopPropagation()
 }
 
-function handleReady() {
-  playIfWanted()
+function handleResize(event) {
+  if (!resizeState) {
+    return
+  }
+
+  const {corner, width: startWidth, left, right, top, bottom} = resizeState
+  const anchorsLeft = corner === 'br' || corner === 'tr'
+  const anchorsTop = corner === 'br' || corner === 'bl'
+
+  const widthX = anchorsLeft ? event.clientX - left : right - event.clientX
+  const heightY = anchorsTop ? event.clientY - top : bottom - event.clientY
+  const widthY = ((heightY - HEADER_HEIGHT) * 16) / 9
+
+  // Diagonale Geste: die Achse mit der größeren Änderung gewinnt.
+  const candidate = Math.abs(widthX - startWidth) >= Math.abs(widthY - startWidth)
+    ? widthX
+    : widthY
+
+  const nextWidth = clamp(candidate, MIN_WIDTH, maxWidth())
+  const nextHeight = heightFor(nextWidth)
+  const nextX = anchorsLeft ? left : right - nextWidth
+  const nextY = anchorsTop ? top : bottom - nextHeight
+
+  width.value = nextWidth
+  position.value = {
+    x: clamp(nextX, EDGE, window.innerWidth - nextWidth - EDGE),
+    y: clamp(nextY, EDGE, window.innerHeight - nextHeight - EDGE)
+  }
+
+  // Nach dem Render exakt am gemessenen Rahmen nachklemmen (Subpixel).
+  nextTick(clampIntoViewport)
 }
 
+function stopResize() {
+  resizeState = null
+  window.removeEventListener('pointermove', handleResize)
+  window.removeEventListener('pointerup', stopResize)
+  window.removeEventListener('pointercancel', stopResize)
+}
+
+/**
+ * X im Kopf: Position merken, damit ein anderer Player (Music-Page) an
+ * derselben Stelle übernehmen kann – es soll nie zwei Player geben.
+ */
+function handleClose() {
+  handOffToStage(activeVideo.value)
+  closeMiniPlayer()
+}
+
+// Neue Mini-Ansicht: unten rechts platzieren (danach frei verschiebbar).
+// `immediate`, weil die Komponente erst beim Öffnen gemountet wird – sonst
+// bliebe die Startposition beim Default oben links.
 watch(isOpen, open => {
-  if (!open) {
+  if (open) {
+    placeDefault()
+  }
+}, {immediate: true})
+
+// Musik-Leiste erscheint: Mini darüber schieben, damit nichts verdeckt wird.
+watch(isMusicPlayerVisible, visible => {
+  if (!visible || !isOpen.value) {
     return
   }
 
-  shouldAutoplay.value = autoplay.value
-  placeDefault()
+  const size = panelSize()
 
-  nextTick(() => {
-    playIfWanted()
-  })
-})
-
-watch(activeVideo, video => {
-  if (!video || !isOpen.value) {
-    return
+  position.value = {
+    x: position.value.x,
+    y: clamp(
+      position.value.y,
+      EDGE,
+      window.innerHeight - size.height - bottomPadding()
+    )
   }
-
-  shouldAutoplay.value = autoplay.value
-
-  nextTick(() => {
-    playIfWanted()
-  })
 })
 
 onMounted(() => {
   window.addEventListener('resize', clampIntoViewport)
+
+  registerMiniPlayerState(
+    () => playerRef.value?.getPlaybackState?.() ?? null
+  )
 })
 
 onBeforeUnmount(() => {
   stopDrag()
+  stopResize()
+  registerMiniPlayerState(null)
   window.removeEventListener('resize', clampIntoViewport)
 })
 </script>
@@ -234,7 +367,7 @@ onBeforeUnmount(() => {
 <style scoped lang="scss">
 .video-mini {
   position: fixed;
-  z-index: 3400;
+  z-index: 3600;
 
   display: flex;
   flex-direction: column;
@@ -281,6 +414,7 @@ onBeforeUnmount(() => {
 }
 
 .video-mini__close {
+  margin-right: 10px;
   color: inherit;
   opacity: 0.75;
 
@@ -291,5 +425,60 @@ onBeforeUnmount(() => {
 
 .video-mini__body {
   background: #000;
+}
+
+/*
+ * Ecken-Griffe: nur eine dezente Winkel-Linie, damit das Video die Fläche
+ * behält. Ziehen respektiert Mindest-/Maximalgröße und den 8-px-Rand.
+ */
+.video-mini__handle {
+  position: absolute;
+  z-index: 4;
+
+  width: 14px;
+  height: 14px;
+
+  opacity: 0.45;
+  transition: opacity 0.15s ease;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+.video-mini__handle--tl {
+  top: 2px;
+  left: 2px;
+  border-top: 2px solid rgba(255, 255, 255, 0.75);
+  border-left: 2px solid rgba(255, 255, 255, 0.75);
+  border-top-left-radius: 9px;
+  cursor: nwse-resize;
+}
+
+.video-mini__handle--tr {
+  top: 2px;
+  right: 2px;
+  border-top: 2px solid rgba(255, 255, 255, 0.75);
+  border-right: 2px solid rgba(255, 255, 255, 0.75);
+  border-top-right-radius: 9px;
+  cursor: nesw-resize;
+}
+
+.video-mini__handle--bl {
+  bottom: 2px;
+  left: 2px;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.75);
+  border-left: 2px solid rgba(255, 255, 255, 0.75);
+  border-bottom-left-radius: 9px;
+  cursor: nesw-resize;
+}
+
+.video-mini__handle--br {
+  right: 2px;
+  bottom: 2px;
+  border-right: 2px solid rgba(255, 255, 255, 0.75);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.75);
+  border-bottom-right-radius: 9px;
+  cursor: nwse-resize;
 }
 </style>

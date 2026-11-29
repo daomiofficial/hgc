@@ -19,6 +19,10 @@
         'skill-node--collapse-reveal': collapseReveal,
         'skill-node--pointer-hover': pointerHover,
         'skill-node--detail-selected': detailSelected,
+        'skill-node--focus-1': focusTier === 1,
+        'skill-node--focus-2': focusTier === 2,
+        'skill-node--focus-3': focusTier === 3,
+        'skill-node--focus-4': focusTier === 4,
         'skill-node--cover-layout': coverLayout,
         'skill-node--image-background': imageCover,
         'skill-node--transparent': transparentMode,
@@ -658,8 +662,8 @@
     >
       <q-icon
         :name="isolated
-          ? 'mdi-chevron-double-down'
-          : 'mdi-chevron-double-up'"
+          ? 'mdi-chevron-double-up'
+          : 'mdi-chevron-double-down'"
       />
       <q-tooltip>{{ isolateLabel }}</q-tooltip>
     </q-btn>
@@ -900,11 +904,15 @@
 
     <!-- AUSKLAPP-MENÜ (nur wenn willentlich zugeklappte Nodes darunter sind) -->
     <SkillExpandMenu
+      v-if="canCollapse"
       ref="expandMenuRef"
       :target="collapseButtonEl"
+      :collapsed="collapsed"
       :items="foldedDescendants"
       :branch-collapsed="branchCollapsed"
+      @collapse="emit('toggle-collapse', data.id)"
       @expand-all="emit('expand-all', data.id)"
+      @expand-one-level="emit('expand-one-level', data.id)"
       @expand-keep-folded="emit('expand-keep-folded', data.id)"
       @expand-folded="nodeId => emit('expand-folded', {parentId: data.id, nodeId})"
     />
@@ -1088,6 +1096,7 @@ const emit = defineEmits([
   'toggle-isolate',
   'toggle-self-collapse',
   'expand-all',
+  'expand-one-level',
   'expand-keep-folded',
   'expand-folded',
   'edit-image',
@@ -1692,16 +1701,35 @@ const collapseLabel = computed(() => {
     : `Von unten einklappen (Zweig, ${count} ${unit})`
 })
 
+let collapseClickTimer = null
+
+/**
+ * Ein Klick öffnet nur die Optionen (Ein-/Ausklappen, Fold-Kinder).
+ * Doppelklick/-tap schaltet direkt um, ohne Menü.
+ */
 function handleCollapseClick() {
-  // Beim Ausklappen mit willentlich zugeklappten Nodes: Auswahl-Menü
-  // statt alles auf einmal zu öffnen.
-  if (props.collapsed && props.foldedDescendants.length > 0) {
-    expandMenuRef.value?.openMenu()
+  // Ohne echten Zweig gibt es kein Menü (kein Chevron im DOM).
+  if (!canCollapse.value) {
     return
   }
 
-  emit('toggle-collapse', props.data.id)
+  if (collapseClickTimer) {
+    clearTimeout(collapseClickTimer)
+    collapseClickTimer = null
+    emit('toggle-collapse', props.data.id)
+    return
+  }
+
+  collapseClickTimer = setTimeout(() => {
+    collapseClickTimer = null
+    expandMenuRef.value?.openMenu()
+  }, 260)
 }
+
+onUnmounted(() => {
+  clearTimeout(collapseClickTimer)
+  collapseClickTimer = null
+})
 
 const isolateLabel = computed(() => props.isolated
   ? 'Baum wieder ausklappen'
@@ -1770,6 +1798,9 @@ const sparkParticles = [
 ]
 
 const handleClick = () => {
+  // Ein Node-Klick schließt ein eventuell noch offenes Ausklapp-Menü –
+  // sonst schwebt der Stand des vorherigen Nodes über der Auswahl.
+  expandMenuRef.value?.closeMenu?.()
   emit('select', props.data.id)
 }
 
@@ -1831,6 +1862,10 @@ const stateLabel = computed(() => {
   // bleibt erhalten, damit der Orb die Rarity weiter anzeigt.
   --skill-node-frame-color: var(--skill-node-rarity-color);
 
+  // Fokus-Stufen (Phase 2): multipliziert sich mit der State-Dämpfung.
+  --skill-node-focus-opacity: 1;
+  --skill-node-focus-glow: 0 0 0 transparent;
+
   min-width: 160px;
   padding: 16px;
 
@@ -1843,16 +1878,19 @@ const stateLabel = computed(() => {
 
   text-align: center;
 
-  box-shadow: var(--skill-node-glow),
+  opacity: calc(
+    var(--skill-node-state-opacity, 1) * var(--skill-node-focus-opacity)
+  );
+
+  box-shadow: var(--skill-node-focus-glow),
+  var(--skill-node-glow),
   var(--skill-node-shadow),
   var(--skill-node-inner-border);
 
   overflow: visible !important;
 
-  // Feste Transform-Origin für die 2x-Ansicht: Sie darf beim Verkleinern
-  // nicht auf „center“ zurückspringen, sonst animiert der Node aus der
-  // Mitte statt von der rechten/unteren Kante zurück.
-  transform-origin: top left;
+  // 2x-Ansicht wächst mittig aus der Node heraus (Ursprung Zentrum).
+  transform-origin: center;
 
   transition: transform 0.2s ease,
   box-shadow 0.2s ease,
@@ -2657,7 +2695,8 @@ const stateLabel = computed(() => {
   // Ohne transparentes Design: verfügbar sieht aus wie aktiv, gesperrt
   // bleibt abgedunkelt und entsättigt.
   &--locked {
-    opacity: 0.45;
+    --skill-node-state-opacity: 0.45;
+
     filter: grayscale(0.8);
   }
 
@@ -2667,12 +2706,14 @@ const stateLabel = computed(() => {
   // `opacity` + `grayscale` gedämpft. Eine Cover-Layout-Sonderregel, die
   // nur die Kinder dimmt und Rahmen/Titel hell lässt, gibt es nicht mehr.
   &--transparent#{&}--available {
-    opacity: 0.5;
+    --skill-node-state-opacity: 0.5;
+
     filter: grayscale(1);
   }
 
   &--transparent#{&}--locked {
-    opacity: 0.2;
+    --skill-node-state-opacity: 0.2;
+
     filter: grayscale(1);
   }
 
@@ -2681,7 +2722,8 @@ const stateLabel = computed(() => {
   // gedämpft. Bewusst nicht grau wie „verfügbar“ – Gold bleibt erkennbar.
   // Gilt wie oben für den ganzen Node, auch im Cover-Layout.
   &--transparent#{&}--mastered-off {
-    opacity: 0.55;
+    --skill-node-state-opacity: 0.55;
+
     filter: saturate(0.55) brightness(0.85);
   }
 
@@ -2689,32 +2731,79 @@ const stateLabel = computed(() => {
   // jeder andere inaktive Node gedämpft. Das Zähl-Badge erbt die
   // State-Dämpfung und wird erst bei Hover/Auswahl voll sichtbar.
 
-  // Offener Zweig: Die State-Dämpfung bleibt im Ruhezustand unverändert
-  // (keine zusätzliche Fläche über dem Node). Beim Hover wird der Node
-  // kurz voll sichtbar, damit der Einklapp-Chevron lesbar ist.
-  &--has-collapse#{&}--locked.skill-node--pointer-hover,
-  &--has-collapse#{&}--available.skill-node--pointer-hover {
-    opacity: 1;
-    filter: none;
-  }
+  // Offener Zweig: Die State-Dämpfung bleibt im Ruhezustand unverändert.
+  // Das Aufhellen beim Hover steuert ausschließlich die Einstellung
+  // „Hover-Hervorhebung“ – kein Sonderfall mehr für Nodes mit Chevron.
 
   // Hover-Hervorhebung (Option, Default an): Am PC nur Maus-Hover.
   &--hover-highlight#{&}--locked.skill-node--pointer-hover,
   &--hover-highlight#{&}--available.skill-node--pointer-hover {
-    opacity: 1;
+    --skill-node-state-opacity: 1;
+
     filter: none;
   }
 
-  // Touch-Geräte kennen kein Hover: Dort ersetzt die Auswahl (Tap) den
-  // Hover. Am PC bleibt eine ausgewählte inaktive Node bewusst gedimmt.
-  @media (hover: none) {
-    &--has-collapse#{&}--locked#{&}--detail-selected,
-    &--has-collapse#{&}--available#{&}--detail-selected,
-    &--hover-highlight#{&}--locked#{&}--detail-selected,
-    &--hover-highlight#{&}--available#{&}--detail-selected {
-      opacity: 1;
-      filter: none;
-    }
+  // Maus-Hover hebt auch die Fokus-Dämpfung kurz auf (Phase 2).
+  .skill-tree--focus-tiers &.skill-node--pointer-hover {
+    --skill-node-focus-opacity: 1;
+  }
+
+  // AUSGEWÄHLT = volle Farben wie „aktiv“, unabhängig vom State und von
+  // transparentMode/hoverHighlight. Gilt auch für „gemeistert (AUS)“ und
+  // gesperrte/verfügbare Nodes; die Auswahl ist der Fokus.
+  &--transparent#{&}--available#{&}--detail-selected,
+  &--transparent#{&}--locked#{&}--detail-selected,
+  &--locked#{&}--detail-selected,
+  &--mastered-off#{&}--detail-selected,
+  &--detail-selected {
+    --skill-node-state-opacity: 1;
+    --skill-node-focus-opacity: 1;
+
+    filter: none;
+  }
+
+  // ─────────────────────────────────────────
+  // FOKUS-STUFEN (Phase 2)
+  //
+  // Nur wenn der Tree überhaupt Fokus-Stufen nutzt, gilt die Staffel;
+  // Q/F1 = 100 %, F2 = 70 %, F3 = 40 %, Rest = 10 %.
+  // ─────────────────────────────────────────
+
+  // Farbe je Stufe (Glow + Badge-Anmutung).
+  &--focus-4 { --skill-node-focus-color: #a78bfa; }
+  &--focus-3 { --skill-node-focus-color: #f9a8d4; }
+  &--focus-2 { --skill-node-focus-color: #fbbf24; }
+  &--focus-1 { --skill-node-focus-color: #67e8f9; }
+
+  .skill-tree--focus-tiers & {
+    --skill-node-focus-opacity: 0.1;
+  }
+
+  // Reine Fokus-Staffel ersetzt die Zustands-Dämpfung; im Modus
+  // „Fokus + Default“ bleibt sie zusätzlich erhalten.
+  .skill-tree--focus-tiers:not(.skill-tree--focus-default) & {
+    --skill-node-state-opacity: 1;
+  }
+
+  .skill-tree--focus-tiers &.skill-node--focus-4,
+  .skill-tree--focus-tiers &.skill-node--focus-3 {
+    --skill-node-focus-opacity: 1;
+    --skill-node-focus-glow: 0 0 32px color-mix(in srgb, var(--skill-node-focus-color) 55%, transparent);
+  }
+
+  .skill-tree--focus-tiers &.skill-node--focus-2 {
+    --skill-node-focus-opacity: 0.7;
+    --skill-node-focus-glow: 0 0 20px color-mix(in srgb, var(--skill-node-focus-color) 45%, transparent);
+  }
+
+  .skill-tree--focus-tiers &.skill-node--focus-1 {
+    --skill-node-focus-opacity: 0.4;
+    --skill-node-focus-glow: 0 0 12px color-mix(in srgb, var(--skill-node-focus-color) 35%, transparent);
+  }
+
+  // Auswahl bleibt immer voll sichtbar, auch bei „Rest“.
+  .skill-tree--focus-tiers &.skill-node--detail-selected {
+    --skill-node-focus-opacity: 1;
   }
 
   // ─────────────────────────────────────────
@@ -3274,11 +3363,11 @@ const stateLabel = computed(() => {
   z-index: 6;
 }
 
-// 2x nach unten rechts: Ursprung oben links, damit die Node an ihrer
-// Position bleibt und nur nach rechts/unten wächst. Das Bild wächst mit.
+// 2x mittig: Ursprung Zentrum, damit die Node in alle Richtungen gleich
+// wächst, statt nach rechts/unten auszubrechen. Das Bild wächst mit.
 .skill-node--expanded {
   transform: scale(2);
-  transform-origin: top left;
+  transform-origin: center;
 
   z-index: 20;
 }

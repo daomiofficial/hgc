@@ -30,7 +30,8 @@ const ROUTE_ICON_FALLBACKS = {
   '/knowledge/anatomy': 'mdi-human',
   '/algorithms': 'mdi-graph-outline',
   '/tools-test': 'mdi-tools',
-  '/changelog': 'mdi-history'
+  '/changelog': 'mdi-history',
+  '/sleep-tracker': 'mdi-weather-night'
 }
 
 // Route → Schnellstart-Intent. Nur für Seiten ohne Navigations-Icon gedacht.

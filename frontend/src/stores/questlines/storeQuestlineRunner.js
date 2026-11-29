@@ -33,6 +33,7 @@ import {
   questlineTimeOfDayMinutes
 } from '@/data/questlines/questlineTriggers'
 import {emitStorylineEvent} from '@/data/storyline/storylineEvents'
+import {STORYLINE_KEEPER_QUESTLINE_SEED_ID} from '@/data/questlines/seedQuestlines'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 
 // Schutz gegen Doppel-Trigger: visibilitychange + focus feuern bei der
@@ -302,6 +303,12 @@ export const useStoreQuestlineRunner = defineStore(
 
     function runStartupTriggers() {
       for (const questline of questlineStore.questlines) {
+        // Der Keeper darf nie beim App-Start/Reload starten – auch wenn ein
+        // alter gespeicherter Stand versehentlich `app-open` trägt.
+        if (questline.id === STORYLINE_KEEPER_QUESTLINE_SEED_ID) {
+          continue
+        }
+
         if (questline.active && questline.trigger === 'app-open') {
           enqueueQuestline(questline)
         }
@@ -461,6 +468,15 @@ export const useStoreQuestlineRunner = defineStore(
 
       if (queue.value.some(item => item.id === questline.id)) {
         return false
+      }
+
+      // Keeper ist reiner Fallback: Sobald eine echte Questline startet,
+      // weicht er sofort, damit die Pipeline frei ist.
+      if (
+        currentQuestline.value?.trigger === 'storyline-route' &&
+        questline.id !== STORYLINE_KEEPER_QUESTLINE_SEED_ID
+      ) {
+        close()
       }
 
       if (currentId.value === null && queue.value.length === 0) {

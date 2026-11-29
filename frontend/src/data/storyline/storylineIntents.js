@@ -236,6 +236,26 @@ export const STORYLINE_INTENTS = [
     ]
   },
   {
+    value: 'values',
+    label: 'Werte',
+    subtitle: 'Punkte-Regeln',
+    icon: 'mdi-tune-variant',
+    description: 'Alle XP- und Mastery-Regeln anzeigen.',
+    synonyms: [
+      'value',
+      'wert',
+      'werte',
+      'regeln',
+      'punkte',
+      'xp regeln',
+      'rate',
+      'raten',
+      'xp',
+      'mastery',
+      'level up'
+    ]
+  },
+  {
     value: 'settings',
     label: 'Einstellungen',
     subtitle: 'Setup',

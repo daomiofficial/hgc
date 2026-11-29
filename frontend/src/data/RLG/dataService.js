@@ -201,6 +201,18 @@ const dummyData = {
     }]
   },
 
+  // Status-Bars (rechte Seite): XP + Mastery live aus der Statistik,
+  // HP als Demo-Wert ohne Hintergrunddaten.
+  vitals: {
+    type: 'vitals',
+    id: crypto.randomUUID(),
+    data: [{
+      title: 'Status',
+      hp: 68,
+      hpMax: 100
+    }]
+  },
+
   // Sleep-Tracker: eigener Store (hgc-sleep); hier nur die Modul-Hülle
   // mit Titel und Anzeige-Zeitraum für das Beispiel-Layout.
   sleep: {

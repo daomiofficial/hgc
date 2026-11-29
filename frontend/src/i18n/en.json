@@ -291,6 +291,7 @@
     "pagebuilder": {
       "addmodule": {
         "bar": "Add status bar",
+        "vitals": "Add status bars (XP/Mastery/HP)",
         "dailies": "Add dailies",
         "quests": "Add quests",
         "sleep": "Add sleep tracker",
@@ -373,6 +374,10 @@
     "ticker": {
       "create": "Create ticker",
       "title": "Ticker"
+    },
+    "vitals": {
+      "title": "Status",
+      "level": "Level"
     },
     "sleep": {
       "title": "Sleep",
@@ -597,6 +602,8 @@
         "info": "Daomi is a musician, software developer and personal growth enthusiast, based in Germany. He manages the HGC Discord Server and Website. He also works on projects for the development of the HGC and he would be really happy if you checked out his music! Thank you!"
       },
       "devTools": "Dev-Tools",
+      "alpha": "Alpha",
+      "alphaTooltip": "Alpha version: features may still change.",
       "demo": "Demo"
     },
     "tools": {
@@ -849,7 +856,7 @@
         "title": "Storyline",
         "shortTitle": "Story",
         "caption": "Your narrative entry point!",
-        "summary": "Questline timeline"
+        "summary": "Actions & history"
       },
       "rlg": {
         "title": "The Real Life Game (Quest Log)",
@@ -867,7 +874,7 @@
       "statistics": {
         "title": "Statistics",
         "caption": "Track your workouts!",
-        "summary": "Character & points, workout, to-dos, nutrition"
+        "summary": "XP, workouts, food, etc."
       },
       "skillTree": {
         "title": "Skill-Tree",
@@ -881,7 +888,11 @@
       "questlines": {
         "title": "Questlines",
         "caption": "Session questlines with app triggers",
-        "summary": "Triggers & narrator dialogs"
+        "summary": "Triggers & dialogs"
+      },
+      "sources": {
+        "title": "Sources",
+        "summary": "Own sources & links"
       },
       "worldPeaceMap": {
         "title": "World Peace Map (Demo)",
@@ -909,6 +920,7 @@
     },
     "devTools": {
       "title": "Developer tools",
+      "short": "Dev tools",
       "caption": "User view = off",
       "aria": "Menu settings"
     },
@@ -959,9 +971,17 @@
       "syncInfo": "What gets synced?",
       "websiteFullscreen": "Website fullscreen",
       "headerModes": {
-        "normal": {
-          "label": "Normal",
-          "caption": "Visible, chevron hides it"
+        "auto": {
+          "label": "Automatic",
+          "caption": "Hidden in fullscreen, visible otherwise"
+        },
+        "hidden": {
+          "label": "Hide",
+          "caption": "Header is always hidden"
+        },
+        "pinned": {
+          "label": "Keep",
+          "caption": "Header is always visible"
         },
         "scroll": {
           "label": "Hide on scroll",

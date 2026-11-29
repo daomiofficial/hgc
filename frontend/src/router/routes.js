@@ -48,6 +48,10 @@ const routes = [
       { path: 'tools-test', component: () => import('@/pages/ToolsTestPage.vue') },
       // Demo: Spielwiese für die Default-Bausteine (Wrapper, Liste, Dialoge).
       { path: 'design-test', component: () => import('@/pages/DesignTestPage.vue') },
+      // Anschlagtafel-Demo (Design-Test).
+      { path: 'questboard', component: () => import('@/pages/QuestboardPage.vue') },
+      // Eigene Seite für den Sleep-Tracker (Modul ohne RLG-Layout).
+      { path: 'sleep-tracker', alias: ['/sleep', '/sleeptracker'], component: () => import('@/pages/SleepPage.vue') },
       { path: 'changelog', component: () => import('@/pages/ChangelogPage.vue') },
       // Rechtstexte (Texte in src/data/legal.js)
       { path: 'impressum', alias: 'imprint', component: () => import('@/pages/ImpressumPage.vue') },

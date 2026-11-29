@@ -14,14 +14,16 @@
 
 import {parseActivityInput} from '@/services/activities/activityTracking'
 import {parseStorylineSubcommand} from '@/services/input/storylineSubcommands'
+import {parseSleepTimeInput} from '@/services/input/sleepInput'
 import {resolveStorylineIntentExact} from '@/data/storyline/storylineIntents'
 import {parseStorylineTagPrefix} from '@/data/storyline/storylineTags'
 
 /**
  * @typedef {Object} StorylineInput
- * @property {'activity'|'intent'|'subcommand'|'tag'|'text'} kind Art der Eingabe
+ * @property {'activity'|'intent'|'subcommand'|'sleep'|'tag'|'text'} kind Art der Eingabe
  * @property {Object} [activity] Ergebnis von `parseActivityInput`
  * @property {Object} [subcommand] Ergebnis von `parseStorylineSubcommand`
+ * @property {Object} [sleepCommand] Ergebnis von `parseSleepTimeInput`
  * @property {Object} [intent] Eintrag aus `STORYLINE_INTENTS`
  * @property {Object} [tag] Eintrag aus `STORYLINE_TAGS` (nur Filter)
  * @property {string} [text] Freitext, wenn nichts anderes passt
@@ -35,6 +37,13 @@ import {parseStorylineTagPrefix} from '@/data/storyline/storylineTags'
  * @returns {StorylineInput|null}
  */
 function resolveStorylineCore(raw) {
+  // Direkte Sleep-/Wach-Buchungen mit Uhrzeit (`sleep 22:30`, `wake 7:15`).
+  const sleep = parseSleepTimeInput(raw)
+
+  if (sleep) {
+    return {kind: 'sleep', sleepCommand: sleep, sendable: true}
+  }
+
   // Explizite Subbefehle (`skilltree: strength`) gewinnen: Der Doppelpunkt
   // ist eine bewusste Ansage, kein Fließtext.
   const subcommand = parseStorylineSubcommand(raw)

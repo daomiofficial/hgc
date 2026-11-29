@@ -193,6 +193,16 @@ export function isVaultUnlocked() {
 }
 
 /**
+ * Erkennt den „Tresor gesperrt"-Fehler (z. B. für den Re-Unlock-Dialog).
+ *
+ * @param {*} error
+ * @returns {boolean}
+ */
+export function isVaultLockedError(error) {
+  return /Daten-Tresor ist gesperrt/.test(String(error?.message ?? ''))
+}
+
+/**
  * Prüft, ob ein Server-Payload vom Tresor versiegelt ist.
  *
  * @param {*} payload

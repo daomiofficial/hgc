@@ -26,13 +26,25 @@
           </q-btn>
 
           <template v-if="currentTrack">
+            <!-- Cover/Video: Audio bleibt primär, Video ist der zweite Blick. -->
+            <q-btn-toggle
+              v-model="mediaView"
+              :options="mediaViewOptions"
+              dense
+              no-caps
+              rounded
+              unelevated
+              toggle-color="primary"
+              class="music-page__media-toggle"
+            />
+
             <div
               v-if="showVideo"
               class="music-page__video"
             >
               <!-- YouTube braucht einen iframe; ein natives <video> kann es nicht. -->
               <iframe
-                :src="`https://www.youtube-nocookie.com/embed/${currentVideo.youtubeId}?rel=0`"
+                :src="videoEmbedUrl"
                 title="YouTube"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowfullscreen
@@ -46,21 +58,11 @@
             >
               <MusicCover
                 v-model:aspect="coverAspect"
+                v-model:size="coverSize"
                 :track="currentTrack"
                 :cover-url="coverUrl"
               />
             </div>
-
-            <q-option-group
-              v-if="!showVideo"
-              v-model="coverSize"
-              :options="coverSizeOptions"
-              type="radio"
-              dense
-              inline
-              color="primary"
-              class="music-page__cover-size"
-            />
 
             <div
               class="music-page__title"
@@ -103,7 +105,7 @@
             </div>
 
             <q-btn
-              class="q-mt-lg"
+              class="q-mt-lg toolbar-btn"
               color="primary"
               icon="mdi-playlist-music"
               label="Bibliothek öffnen"
@@ -278,11 +280,42 @@
                     dense
                     :icon="index === queueIndex && isPlaying ? 'mdi-pause' : 'mdi-play'"
                     :aria-label="index === queueIndex && isPlaying ? 'Pause' : 'Abspielen'"
-                    class="music-list__play-btn"
+                    class="music-list__play-btn toolbar-btn"
                     @click.stop="index === queueIndex
                       ? togglePlay()
                       : playQueue(queue, index, queueLabel)"
                   />
+                </q-item-section>
+
+                <!-- Eintrag-Menü (erst UI, noch ohne Aktion) -->
+                <q-item-section side>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="mdi-dots-vertical"
+                    aria-label="Eintrag-Menü"
+                    class="music-list__row-menu-btn toolbar-btn"
+                    @click.stop
+                  >
+                    <q-menu
+                      anchor="bottom right"
+                      self="top right"
+                    >
+                      <q-list dense style="min-width: 200px">
+                        <q-item
+                          clickable
+                          v-close-popup
+                          @click.stop="openTrackEditor(track)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="mdi-pencil-outline" />
+                          </q-item-section>
+                          <q-item-section>Eintrag bearbeiten</q-item-section>
+                        </q-item>
+                      </q-list>
+                    </q-menu>
+                  </q-btn>
                 </q-item-section>
               </q-item>
             </q-list>
@@ -301,27 +334,29 @@
           </div>
         </section>
       </div>
-
-      <!-- Dritte Card: derselbe Player, inline statt Overlay -->
-      <div v-if="!showVideo" class="music-page__player">
-        <AudioPlayer variant="inline" />
-      </div>
     </wrapper-card>
+
+    <EditTrackDialog
+      v-model="editDialogOpen"
+      :track="editTrack"
+      @save="saveTrackEdit"
+    />
   </q-page>
 </template>
 
 <script setup>
-import {computed, onMounted, onUnmounted} from 'vue'
-import {AppFullscreen} from 'quasar'
+import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
+import {AppFullscreen, Notify} from 'quasar'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import MusicCover from '@/components/MusicCover.vue'
-import AudioPlayer from '@/components/AudioPlayer.vue'
+import EditTrackDialog from '@/components/music/EditTrackDialog.vue'
 
-import {getAudioSource, getVideoSource, useMusicPlayer} from '@/composables/useMusicPlayer'
+import {getVideoSource, useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useMusicCover} from '@/composables/useMusicCover'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
+import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
@@ -345,11 +380,192 @@ const {
 
 const {coverUrl} = useMusicCover()
 
-const currentAudio = computed(() => getAudioSource(currentTrack.value))
+// „Eintrag bearbeiten“ (3-Punkte-Menü in der Playlist).
+const editDialogOpen = ref(false)
+const editTrack = ref(null)
+
+function openTrackEditor(track) {
+  editTrack.value = track
+  editDialogOpen.value = true
+}
+
+async function saveTrackEdit(payload) {
+  if (!editTrack.value) {
+    return
+  }
+
+  if (typeof musicStore.updateTrackMetadata !== 'function') {
+    Notify.create({
+      type: 'warning',
+      message: 'App wurde aktualisiert – bitte Seite neu laden.'
+    })
+
+    return
+  }
+
+  let result
+
+  try {
+    // Objekt statt ID: veraltete Queue-Kopien werden über Pfad/Video-ID gefunden.
+    result = await musicStore.updateTrackMetadata(editTrack.value, payload)
+  } catch (error) {
+    console.error('[MusicPage] Eintrag speichern fehlgeschlagen:', error)
+    result = 'error'
+  }
+
+  const messages = {
+    saved: 'Eintrag gespeichert.',
+    'no-source': 'Öffne einen Online-Eintrag nicht ohne YouTube-URL.',
+    missing: 'Eintrag nicht in der Bibliothek gefunden.',
+    error: 'Eintrag konnte nicht gespeichert werden.'
+  }
+
+  Notify.create({
+    type: result === 'saved' ? 'positive' : 'negative',
+    message: messages[result] || messages.error
+  })
+
+  if (result === 'saved') {
+    editDialogOpen.value = false
+  }
+}
+
 const currentVideo = computed(() => getVideoSource(currentTrack.value))
+
+/*
+ * Anzeige links: Cover (Default) oder Video. Audio bleibt primär, das
+ * Video ist nur bei Titeln mit Video-Quelle wählbar.
+ */
+const mediaView = ref('cover')
+const mediaViewOptions = computed(() => [
+  {label: 'Cover', value: 'cover', class: 'toolbar-btn'},
+  {
+    label: 'Video',
+    value: 'video',
+    class: 'toolbar-btn',
+    disable: !currentVideo.value
+  }
+])
 const showVideo = computed(
-  () => Boolean(currentVideo.value) && !currentAudio.value
+  () => mediaView.value === 'video' && Boolean(currentVideo.value)
 )
+
+// Startposition des Stage-Videos (Übergabe aus dem Mini-Player).
+const videoStart = ref(0)
+const videoAutoplay = ref(false)
+
+const videoEmbedUrl = computed(() => {
+  const id = currentVideo.value?.youtubeId
+
+  if (!id) {
+    return ''
+  }
+
+  const params = new URLSearchParams({rel: '0'})
+
+  if (videoStart.value > 0) {
+    params.set('start', String(Math.floor(videoStart.value)))
+  }
+
+  if (videoAutoplay.value) {
+    params.set('autoplay', '1')
+  }
+
+  return `https://www.youtube-nocookie.com/embed/${id}?${params.toString()}`
+})
+
+const {
+  isOpen: miniPlayerOpen,
+  activeVideo: miniPlayerVideo,
+  source: miniPlayerSource,
+  handoff: videoHandoff,
+  readMiniPlayerState,
+  closeMiniPlayer: closeVideoMiniPlayer,
+  clearHandoff: clearVideoHandoff
+} = useVideoMiniPlayer()
+
+function isSameVideo(a, b) {
+  return Boolean(a?.youtubeId) && a.youtubeId === b?.youtubeId
+}
+
+/*
+ * Musik-Track aus der Online Library: Die Stage übernimmt den laufenden
+ * Mini-Player an dessen Position. Nur `source === 'music'` – Workout- oder
+ * Library-Videos bleiben beim Seitenwechsel im Mini.
+ */
+function adoptMusicMiniPlayer() {
+  if (!miniPlayerOpen.value || miniPlayerSource.value !== 'music') {
+    return
+  }
+
+  if (!isSameVideo(miniPlayerVideo.value, currentVideo.value)) {
+    return
+  }
+
+  const state = readMiniPlayerState()
+
+  videoStart.value = Math.max(0, Math.floor(Number(state?.currentTime) || 0))
+  videoAutoplay.value = state?.playing !== false
+  mediaView.value = 'video'
+  closeVideoMiniPlayer()
+}
+
+watch([miniPlayerOpen, miniPlayerSource], () => {
+  adoptMusicMiniPlayer()
+})
+
+/*
+ * Mini-Player geschlossen → Stage übernimmt an derselben Stelle. Kein
+ * zweiter Player: die Mini-Ansicht ist danach zu.
+ */
+watch(videoHandoff, payload => {
+  if (!payload) {
+    return
+  }
+
+  clearVideoHandoff()
+
+  if (!isSameVideo(payload.video, currentVideo.value)) {
+    return
+  }
+
+  videoStart.value = Math.max(0, Math.floor(payload.currentTime))
+  videoAutoplay.value = payload.playing
+  mediaView.value = 'video'
+})
+
+// Video-Modus auf der Music-Page: der Mini-Player weicht (kein Doppelbild).
+watch(mediaView, view => {
+  if (view !== 'video') {
+    // Zurück auf Cover: nächstes Video startet wieder bei 0 ohne Autoplay.
+    videoStart.value = 0
+    videoAutoplay.value = false
+    return
+  }
+
+  if (!miniPlayerOpen.value) {
+    return
+  }
+
+  if (!isSameVideo(miniPlayerVideo.value, currentVideo.value)) {
+    return
+  }
+
+  const state = readMiniPlayerState()
+  videoStart.value = Math.max(0, Math.floor(Number(state?.currentTime) || 0))
+  videoAutoplay.value = state?.playing !== false
+  closeVideoMiniPlayer()
+})
+
+// Titel ohne Video: zurück auf Cover, damit der Toggle nie ins Leere zeigt.
+watch(currentVideo, video => {
+  videoStart.value = 0
+  videoAutoplay.value = false
+
+  if (!video) {
+    mediaView.value = 'cover'
+  }
+})
 const {
   trackTitle,
   trackArtist,
@@ -458,6 +674,9 @@ onMounted(async () => {
   }
 
   await restoreLastPlaylist()
+
+  // Mini-Player mit laufendem Musik-Track → Stage übernimmt nahtlos.
+  adoptMusicMiniPlayer()
 })
 
 /*
@@ -493,6 +712,8 @@ async function restoreLastPlaylist() {
 
 onUnmounted(() => {
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  // Offene Übergabe nicht in andere Seiten tragen.
+  clearVideoHandoff()
 })
 
 const coverAspect = computed({
@@ -509,13 +730,8 @@ const coverAspect = computed({
 /*
  * Cover-Größe (Design A–C), gerätespezifisch in `hgc-config`.
  * A = fast randfüllend, B = bisherige 380 px, C = dazwischen.
+ * Die Auswahl liegt im Format-Menü auf dem Cover (MusicCover).
  */
-const coverSizeOptions = [
-  {label: 'A', value: 'a'},
-  {label: 'B', value: 'b'},
-  {label: 'C', value: 'c'}
-]
-
 const coverSize = computed({
   get: () => ['a', 'b', 'c'].includes(storeConfig.settings.musicCoverSize)
     ? storeConfig.settings.musicCoverSize
@@ -529,11 +745,11 @@ const coverSize = computed({
 </script>
 
 <style scoped lang="scss">
-.music-page {
-  /* Kein Platz mehr für die Overlay-Leiste: auf /music läuft der Player
-     als dritte Karte im Fluss (AudioPlayer variant="inline"). */
-  padding-bottom: 16px;
-}
+/*
+ * `/music` nutzt den globalen Overlay-Player. `WrapperCard` hält unten
+ * automatisch dessen Höhe frei (`overlaySpace`), die Seite braucht kein
+ * eigenes Player-Layout mehr.
+ */
 
 /*
  * Zwei Panels: links Cover (mittig), rechts Playlist.
@@ -545,14 +761,10 @@ const coverSize = computed({
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   padding: 16px;
+
   /* Beide Panels gleich hoch: die Playlist zieht sich auf die Höhe der
      Bühne (auch leer), die Bühne auf eine lange Liste. */
   align-items: stretch;
-
-  /* Der Player darunter bleibt sichtbar; die oberen Karten scrollen,
-     wenn der Platz nicht reicht. */
-  max-height: calc(100dvh - 250px);
-  overflow-y: auto;
 }
 
 .music-panel {
@@ -588,6 +800,35 @@ const coverSize = computed({
   background: rgba(0, 0, 0, 0.62);
 }
 
+/* Cover/Video-Umschalter über dem Cover: klein, zentriert, nah am Bild.
+   Kein Rahmen, kein Schatten; der aktive Tab ist primary eingefärbt. */
+.music-page__media-toggle {
+  align-self: center;
+  margin-bottom: 10px;
+}
+
+.music-page__media-toggle :deep(.q-btn-group) {
+  border: 0;
+  box-shadow: none;
+}
+
+.music-page__media-toggle :deep(.q-btn) {
+  border: 0;
+  box-shadow: none;
+}
+
+.music-page__media-toggle :deep(.q-btn.bg-primary) {
+  color: var(--q-primary) !important;
+  background: color-mix(in srgb, var(--q-primary) 14%, transparent) !important;
+}
+
+.music-page__media-toggle :deep(.q-btn) {
+  min-height: 24px;
+  padding: 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
 .music-panel--list {
   display: flex;
   flex-direction: column;
@@ -595,42 +836,14 @@ const coverSize = computed({
   padding: 8px 8px 12px;
 }
 
-/* Dritte Karte: Inline-Player, volle Breite unter den beiden Panels */
-.music-page__player {
-  padding: 0 16px 16px;
-}
-
-@media (max-width: 899px) {
-  .music-page__player {
-    padding: 0 8px 8px;
-  }
-}
 @media (max-width: 899px) {
   .music-page__grid {
     grid-template-columns: minmax(0, 1fr);
     padding: 8px;
-    max-height: calc(80dvh - 90px);
   }
 
   .music-panel--now {
     min-height: 0;
-  }
-
-  /* Android: Player fest im unteren Fünftel, die oberen Karten scrollen. */
-  .music-page__player {
-    display: flex;
-    height: 20dvh;
-    min-height: 112px;
-  }
-
-  .music-page__player :deep(.audio-player-overlay--inline) {
-    width: 100%;
-    display: flex;
-  }
-
-  .music-page__player :deep(.wrapper),
-  .music-page__player :deep(.container) {
-    height: 100%;
   }
 
   /* Cover-Größen relativ zur Panelbreite (Pixel-Cap greift hier selten). */
@@ -683,10 +896,6 @@ const coverSize = computed({
 
 .music-page__cover--c {
   max-width: min(100%, 480px);
-}
-
-.music-page__cover-size {
-  margin-bottom: 10px;
 }
 
 .music-page__title {
@@ -854,6 +1063,17 @@ const coverSize = computed({
 
 .music-list__item:hover .music-list__play-btn,
 .music-list__item--active .music-list__play-btn {
+  opacity: 1;
+}
+
+/* 3-Punkte-Menü pro Eintrag: dezent, erst bei Hover/Aktiv voll sichtbar. */
+.music-list__row-menu-btn {
+  opacity: 0.35;
+  transition: opacity 0.15s ease;
+}
+
+.music-list__item:hover .music-list__row-menu-btn,
+.music-list__item--active .music-list__row-menu-btn {
   opacity: 1;
 }
 

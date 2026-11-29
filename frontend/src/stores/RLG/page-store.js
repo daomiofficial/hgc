@@ -255,6 +255,12 @@ export const useRLGPagesStore = defineStore(
         ]
       }
 
+      // Rechte Seite: Status-Bars als Erstbefüllung – nur wenn dort noch
+      // nichts liegt (echte Nutzerdaten werden nie überschrieben).
+      if (moduleLayoutRight.value.length === 0) {
+        moduleLayoutRight.value = [copyObject(dummyData.vitals)]
+      }
+
       mainSnapshot = JSON.stringify(moduleLayout.value)
       auxSnapshot = JSON.stringify(auxPayload())
     }

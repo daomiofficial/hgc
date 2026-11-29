@@ -3,12 +3,50 @@
     :style-fn="pageStyle"
     class="storyline-page"
   >
+    <div
+      v-if="showStatusBars && statusBarModules.length"
+      class="storyline-page__status"
+    >
+      <bar-module
+        v-for="module in statusBarModules"
+        :key="module.id"
+        :id="module.id"
+      />
+    </div>
+
     <wrapper-card class="storyline-page__wrapper">
       <wrapper-header
         :title="$t('navigation.tools.storyline.title')"
         :title-short="$t('navigation.tools.storyline.shortTitle')"
         enable-back-button
       >
+        <template #title>
+          <span class="storyline__title-text">
+            <span class="storyline__title-full">
+              {{ $t('navigation.tools.storyline.title') }}
+            </span>
+            <span class="storyline__title-short">
+              {{ $t('navigation.tools.storyline.shortTitle') }}
+            </span>
+          </span>
+
+          <q-btn
+            class="toolbar-btn storyline__rlg-btn"
+            round
+            unelevated
+            aria-label="RLG"
+            :style="{'--rlg-rotate': `${rlgRotation}deg`}"
+            @click="spinRlg"
+          >
+            <img
+              src="/icons/RLG%20Icon.png"
+              alt=""
+              class="storyline__rlg-img"
+            >
+            <q-tooltip>RLG</q-tooltip>
+          </q-btn>
+        </template>
+
         <template #back>
           <q-btn
             class="toolbar-btn"
@@ -221,18 +259,18 @@
             dense
             no-caps
             color="primary"
-            :icon="showOlder
-              ? 'mdi-archive-arrow-down-outline'
-              : 'mdi-archive-arrow-up-outline'"
-            :label="showOlder
-              ? 'Nur Session anzeigen'
-              : 'Ältere Nachrichten laden'"
-            @click="showOlder = !showOlder"
+            :icon="hasMoreOlderDays
+              ? 'mdi-archive-arrow-up-outline'
+              : 'mdi-archive-arrow-down-outline'"
+            :label="hasMoreOlderDays
+              ? 'Ältere Nachrichten laden'
+              : 'Nur Session anzeigen'"
+            @click="hasMoreOlderDays ? loadOlderDay() : resetOlderDays()"
           >
             <q-tooltip>
-              {{ showOlder
-                ? 'Vergangene Sessions ausblenden'
-                : 'Vergangene Sessions aus der Historie anzeigen' }}
+              {{ hasMoreOlderDays
+                ? 'Einen weiteren Tag aus der Historie laden'
+                : 'Vergangene Tage ausblenden' }}
             </q-tooltip>
           </q-btn>
         </div>
@@ -283,14 +321,24 @@
               :class="revealClass(entry.id)"
               :style="revealStyle(entry.id)"
             >
-              <div class="storyline__session-label">
-                Ende der Session · {{ formatDateTime(entry.sessionEndAt) }}
+              <div
+                v-if="viewMode === 'dev' && entry.sessionEndAt"
+                class="storyline__session-label"
+              >
+                Tagesende · {{ formatDateTime(entry.sessionEndAt) }}
               </div>
 
-              <div class="storyline__session-line"/>
+              <div class="storyline__day-line">
+                <span class="storyline__day-line-label">
+                  {{ dayLabel(entry) }}
+                </span>
+              </div>
 
-              <div class="storyline__session-label">
-                Anfang der Session · {{ formatDateTime(entry.sessionStartAt) }}
+              <div
+                v-if="viewMode === 'dev'"
+                class="storyline__session-label"
+              >
+                Tagesbeginn · {{ formatDateTime(entry.sessionStartAt) }}
               </div>
             </div>
 
@@ -336,53 +384,173 @@
               :style="revealStyle(entry.id)"
             >
               <div class="storyline__reward-card">
-                <div class="storyline__reward-heading">
-                  <q-icon name="mdi-trophy-outline" size="16px"/>
-                  <span>Diese Questline</span>
-                </div>
+                <!-- Level-Up: genaue Optik der Animation (Level X / Level Up!). -->
+                <template v-if="entry.rewardsVariant === 'level'">
+                  <div class="storyline__reward-levelup">
+                    Level {{ entry.rewards.levelTo }}
+                  </div>
 
-                <div class="storyline__reward-chips">
-                  <span
-                    v-for="chip in buildQuestlineRewardChips(entry.rewards)"
-                    :key="chip.key"
-                    class="storyline__reward-chip"
-                    :class="`storyline__reward-chip--${chip.tone}`"
+                  <div class="storyline__reward-levelup-sub">
+                    Level Up!
+                  </div>
+                </template>
+
+                <div
+                  v-else
+                  class="storyline__reward-trip"
+                >
+                  <div class="storyline__reward-trip-title">
+                    <q-icon
+                      :name="rewardTitleIcon(entry)"
+                      size="12px"
+                    />
+                    <span>{{ entry.rewardsTitle
+                      || (entry.rewardsVariant === 'trip'
+                        ? 'Unterwegs gesammelt'
+                        : 'Diese Questline') }}</span>
+                  </div>
+
+                  <div class="storyline__reward-trip-values">
+                    <RewardValue
+                      v-if="entry.rewards?.xp > 0"
+                      type="xp"
+                      :amount="entry.rewards.xp"
+                    />
+                    <RewardValue
+                      v-if="entry.rewards?.mastery > 0"
+                      type="mastery"
+                      :amount="entry.rewards.mastery"
+                    />
+                  </div>
+
+                  <div
+                    v-if="rewardExtraChips(entry).length"
+                    class="storyline__reward-chips storyline__reward-chips--secondary"
                   >
-                    <q-icon :name="chip.icon" size="14px"/>
-                    {{ chip.text }}
-                  </span>
+                    <span
+                      v-for="chip in rewardExtraChips(entry)"
+                      :key="chip.key"
+                      class="storyline__reward-chip"
+                      :class="`storyline__reward-chip--${chip.tone}`"
+                    >
+                      <q-icon :name="chip.icon" size="14px"/>
+                      {{ chip.text }}
+                    </span>
+                  </div>
                 </div>
 
                 <div
-                  v-if="viewMode === 'dev' && entry.rewards?.breakdown
-                    && (entry.rewards.breakdown.xp?.length
-                      || entry.rewards.breakdown.mastery?.length)"
-                  class="storyline__reward-dev"
+                  v-if="hasRewardDetails(entry)"
+                  class="storyline__reward-more"
                 >
-                  <div v-if="entry.rewards.breakdown.xp?.length">
+                  <q-btn
+                    class="toolbar-btn hgc-more-toggle storyline__reward-more-btn"
+                    flat
+                    dense
+                    no-caps
+                    size="11px"
+                    color="primary"
+                    :label="isRewardExpanded(entry.id) ? 'Weniger anzeigen' : 'Mehr anzeigen'"
+                    :icon-right="isRewardExpanded(entry.id)
+                      ? 'mdi-chevron-up'
+                      : 'mdi-chevron-down'"
+                    @click.stop="toggleRewardDetails(entry.id)"
+                  />
+                </div>
+
+                <div
+                  v-if="isRewardExpanded(entry.id)"
+                  class="storyline__reward-details"
+                >
+                  <div
+                    v-if="entry.rewardsSources?.length"
+                    class="storyline__reward-sources"
+                  >
+                    <span
+                      v-for="source in entry.rewardsSources.slice(0, 4)"
+                      :key="source.label"
+                      class="storyline__reward-source"
+                    >
+                      {{ source.label }}
+                      <template v-if="source.xp"> · {{ source.xp }} XP</template>
+                      <template v-if="source.mastery"> · {{ source.mastery }} MP</template>
+                    </span>
+                  </div>
+
+                  <div
+                    v-if="entry.rewards?.breakdown?.xp?.length"
+                    class="storyline__reward-dev-line"
+                  >
                     <span class="storyline__reward-dev-title">XP</span>
                     <span
                       v-for="line in entry.rewards.breakdown.xp"
                       :key="line"
-                      class="storyline__reward-dev-line"
+                      class="storyline__reward-dev-line-text"
                     >{{ line }}</span>
                   </div>
 
-                  <div v-if="entry.rewards.breakdown.mastery?.length">
+                  <div
+                    v-if="entry.rewards?.breakdown?.mastery?.length"
+                    class="storyline__reward-dev-line"
+                  >
                     <span class="storyline__reward-dev-title">Mastery</span>
                     <span
                       v-for="line in entry.rewards.breakdown.mastery"
                       :key="line"
-                      class="storyline__reward-dev-line"
+                      class="storyline__reward-dev-line-text"
                     >{{ line }}</span>
                   </div>
                 </div>
+              </div>
+            </div>
 
-                <div
-                  v-if="entry.rewards?.levelTo > entry.rewards?.levelFrom"
-                  class="storyline__reward-level"
-                >
-                  Level {{ entry.rewards.levelFrom }} → {{ entry.rewards.levelTo }}
+            <div
+              v-else-if="entry.kind === 'test-reward'"
+              class="storyline__entry storyline__entry--rewards"
+            >
+              <div class="storyline__reward-card storyline__reward-card--test">
+                <div class="storyline__reward-trip">
+                  <div class="storyline__reward-heading storyline__reward-heading--quiet">
+                    <q-icon
+                      :name="testRewardIcon(entry)"
+                      size="12px"
+                    />
+                    <span>{{ testRewardTitle(entry) }}</span>
+
+                    <span class="storyline__reward-test-label">simuliert</span>
+
+                    <q-btn
+                      class="toolbar-btn storyline__reward-test-close"
+                      flat
+                      round
+                      dense
+                      size="10px"
+                      icon="mdi-close"
+                      aria-label="Test-Eintrag entfernen"
+                      @click.stop="removeTestEntry(entry)"
+                    >
+                      <q-tooltip>Test-Eintrag entfernen</q-tooltip>
+                    </q-btn>
+                  </div>
+
+                  <div class="storyline__reward-trip-values">
+                    <RewardValue
+                      v-if="entry.testKind === 'xp'"
+                      type="xp"
+                      :amount="entry.amount"
+                    />
+                    <RewardValue
+                      v-else-if="entry.testKind === 'mastery'"
+                      type="mastery"
+                      :amount="entry.amount"
+                    />
+                    <div
+                      v-else
+                      class="storyline__reward-levelup"
+                    >
+                      Level {{ entry.level }}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -394,8 +562,8 @@
               :style="revealStyle(entry.id)"
             >
               <div class="storyline__reward-card storyline__reward-card--activity">
-                <div class="storyline__reward-heading">
-                  <q-icon name="mdi-foot-print" size="16px"/>
+                <div class="storyline__reward-heading storyline__reward-heading--quiet">
+                  <q-icon name="mdi-foot-print" size="12px"/>
                   <span>Aktivität</span>
 
                   <span class="storyline__reward-time">
@@ -419,8 +587,22 @@
                   </button>
                 </div>
 
-                <div class="storyline__reward-xp">+{{ entry.xp }} XP</div>
-                <div class="storyline__reward-details">{{ entry.details }}</div>
+                <div class="storyline__reward-trip-values">
+                  <RewardValue
+                    v-if="entry.xp > 0"
+                    type="xp"
+                    :amount="entry.xp"
+                  />
+                  <RewardValue
+                    v-if="entry.mastery > 0"
+                    type="mastery"
+                    :amount="entry.mastery"
+                  />
+                </div>
+
+                <div class="storyline__reward-details-text">
+                  {{ entry.details }}
+                </div>
               </div>
             </div>
 
@@ -1460,6 +1642,7 @@ import {useRouter} from 'vue-router'
 import {VueDraggable} from 'vue-draggable-plus'
 
 import RichTextView from '@/components/general/RichTextView.vue'
+import BarModule from '@/components/RLG/modules/BarModule.vue'
 import TrackingPointsButton from '@/components/general/TrackingPointsButton.vue'
 import LanguageTextEditorButton from '@/components/general/LanguageTextEditorButton.vue'
 import StorylineLiveOptions from '@/components/storyline/StorylineLiveOptions.vue'
@@ -1499,6 +1682,12 @@ import {
 } from '@/data/storyline/storylineGreeting'
 import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 import {
+  STORYLINE_VALUE_CATEGORIES,
+  buildValuesHtml,
+  valueCategoryList
+} from '@/services/storyline/storylineValueReport'
+import RewardValue from '@/components/rewards/RewardValue.vue'
+import {
   STORYLINE_INTENTS,
   normalizeStorylineText,
   resolveStorylineIntentExact,
@@ -1515,7 +1704,7 @@ import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 import {useRLGModuleDialogStore} from '@/stores/RLG/module-dialog-store'
 import {useCharacterProfileStore} from '@/stores/profile/storeCharacterProfile'
-import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
+import {useStoreSleep} from '@/stores/RLG/storeSleep'
 import {STORYLINE_KEEPER_QUESTLINE_SEED_ID} from '@/data/questlines/seedQuestlines'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
@@ -1523,7 +1712,9 @@ import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
 import {buildSkillTreeCatalog, seedSkillTrees} from '@/data/skilltree/catalog'
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useRLGPagesStore} from '@/stores/RLG/page-store'
 import {useStoreStoryline} from '@/stores/storyline/storeStoryline'
+import {useStoreStorylineSession} from '@/stores/storyline/storeStorylineSession'
 import {useStoreStorylineKeeper} from '@/stores/storyline/storeStorylineKeeper'
 import GlowIconButton from '@/components/general/GlowIconButton.vue'
 import {
@@ -1754,6 +1945,7 @@ const HISTORY_ORDER_OPTIONS = [
 ]
 
 const store = useStoreStoryline()
+const storylineSession = useStoreStorylineSession()
 const {history, quickButtons} = storeToRefs(store)
 const activitiesStore = useStoreActivities()
 
@@ -1888,16 +2080,60 @@ const hasOlderEntries = computed(
   () => olderEntries.value.length > 0
 )
 
-const visibleHistory = computed(() => {
-  const scoped = showOlder.value
-    ? visibleEntries.value
-    : visibleEntries.value.filter(
-      entry => entry.sessionId === currentSessionId
-    )
+/*
+ * Ein Tag = eine Session. Die IDs der älteren Sessions in der Reihenfolge,
+ * in der sie im Verlauf stehen (ältester zuerst).
+ */
+const olderSessionIds = computed(() => {
+  const ids = []
+  const seen = new Set([currentSessionId, '', null, undefined])
 
-  return viewMode.value === 'dev'
-    ? withSessionSeparators(scoped)
-    : scoped
+  for (const entry of visibleEntries.value) {
+    if (seen.has(entry.sessionId)) {
+      continue
+    }
+
+    seen.add(entry.sessionId)
+    ids.push(entry.sessionId)
+  }
+
+  return ids
+})
+
+// 0 = nur die aktuelle Session; jeder Klick lädt genau einen weiteren Tag.
+const olderDaysShown = ref(0)
+
+const hasMoreOlderDays = computed(
+  () => olderDaysShown.value < olderSessionIds.value.length
+)
+
+const visibleSessionIds = computed(() => {
+  const ids = new Set([currentSessionId])
+
+  for (const id of olderSessionIds.value.slice(-olderDaysShown.value)) {
+    ids.add(id)
+  }
+
+  return ids
+})
+
+function loadOlderDay() {
+  if (hasMoreOlderDays.value) {
+    olderDaysShown.value += 1
+  }
+}
+
+function resetOlderDays() {
+  olderDaysShown.value = 0
+}
+
+const visibleHistory = computed(() => {
+  const scoped = visibleEntries.value.filter(
+    entry => visibleSessionIds.value.has(entry.sessionId)
+  )
+
+  // Tagesbeginn/Tagesende-Trenner für jede geladene Session.
+  return withSessionSeparators(scoped)
 })
 
 const displayedHistory = computed(() => [
@@ -1914,7 +2150,8 @@ const displayedHistory = computed(() => [
       options: [],
       at: null
     }))),
-  ...visibleHistory.value
+  ...visibleHistory.value,
+  ...testEntries.value
 ])
 
 /*
@@ -1973,33 +2210,44 @@ const skillTreeStore = useSkillTreeStore()
 const workoutStore = useStoreWorkouts()
 const workoutBuilder = useStoreWorkoutBuilder()
 const profileStore = useCharacterProfileStore()
-const narratorUi = useStoreNarratorUi()
+const sleepStore = useStoreSleep()
 const storeConfig = useStoreConfig()
+const rlgPagesStore = useRLGPagesStore()
 const iconLibrary = useStoreIconLibrary()
 const liveActions = useQuestlineResponseActions()
 const keeperStore = useStoreStorylineKeeper()
-const {spawn: spawnReward} = useFloatingRewards()
+const {spawn: spawnReward, spawnSkillReward, spawnLevelUp} = useFloatingRewards()
 const router = useRouter()
 const moduleDialog = useRLGModuleDialogStore()
 
-// Verzögerung wie beim Keeper nach Seitenwechsel.
-let moduleKeeperTimer = null
+// Optional: RLG-Statusbalken als Karten über der Storyline (hgc-config).
+const showStatusBars = computed(
+  () => storeConfig.settings.showStorylineStatusBars === true
+)
+
+const statusBarModules = computed(() => (
+  (rlgPagesStore.activeLayout ?? []).filter(module => module.type === 'bar')
+))
+
+// RLG-Button in der Titelzeile: reine Spielerei ohne Funktion.
+// Pro Klick kommen 360° auf das Ziel; die Variable lebt nur in dieser
+// Seiten-Instanz und startet nach einem Reload wieder bei 0.
+const RLG_ROTATION_STEP = 360
+const rlgRotation = ref(0)
+
+function spinRlg() {
+  rlgRotation.value += RLG_ROTATION_STEP
+}
 
 /*
- * Ein Keeper, der nur für einen offenen Modul-Dialog gestartet wurde,
- * verschwindet mit dessen Schließen wieder – danach gilt die Storyline
- * wieder als Default.
+ * Dialog geschlossen: Ein Keeper aus einem Seitenwechsel hat mit dem Dialog
+ * nichts mehr zu tun – nur der Storyline-Route-Fall wird hier aufgeräumt.
  */
 watch(
   () => moduleDialog.open,
   open => {
     if (open) {
       return
-    }
-
-    if (moduleKeeperTimer) {
-      clearTimeout(moduleKeeperTimer)
-      moduleKeeperTimer = null
     }
 
     if (questlineRunner.currentQuestline?.trigger === 'storyline-route') {
@@ -2276,7 +2524,140 @@ const inputError = ref(false)
 // Jede Öffnung der Storyline ist eine eigene Session. Ältere Einträge
 // bleiben im Store, werden aber erst über den Archiv-Button eingeblendet.
 const currentSessionId = store.sessionId
-const showOlder = ref(false)
+
+/*
+ * Test-Befehle („test xp 120", „test mastery 80", „test level up"):
+ * Diese Einträge leben NUR in dieser Seiten-Instanz. Kein Store, kein Sync,
+ * kein Backup – mit Reload sind sie weg. Löschen über das X am Eintrag.
+ */
+const TEST_REWARD_PATTERN = /^test\s+(xp|mastery)\s+(\d{1,7})$/i
+const TEST_LEVEL_PATTERN = /^test\s+level\s*up!?$/i
+
+// Köpfe, die „Werte" meinen: allein = Übersicht, mit Wort dahinter = der
+// jeweilige Abschnitt (wie `value: xxx`).
+const VALUE_OVERVIEW_HEADS = new Set(['wert', 'werte', 'value', 'values'])
+
+// Kurz-Synonyme, die direkt in einen Abschnitt springen.
+const VALUE_DIRECT_SECTIONS = Object.freeze({
+  xp: 'xp',
+  mastery: 'mastery',
+  'level up': 'level',
+  levelup: 'level'
+})
+
+const testEntries = ref([])
+
+function pushTestEntry({testKind, amount = 0, level = 0}) {
+  testEntries.value = [
+    ...testEntries.value,
+    {
+      id: `test-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      kind: 'test-reward',
+      testKind,
+      amount,
+      level,
+      at: Date.now(),
+      role: 'narrator'
+    }
+  ]
+}
+
+function removeTestEntry(entry) {
+  testEntries.value = testEntries.value.filter(item => item.id !== entry.id)
+}
+
+function testRewardTitle(entry) {
+  if (entry.testKind === 'xp') return 'XP (Test)'
+  if (entry.testKind === 'mastery') return 'Mastery (Test)'
+
+  return 'Level-Up (Test)'
+}
+
+function testRewardIcon(entry) {
+  if (entry.testKind === 'xp') return 'mdi-star-four-points'
+  if (entry.testKind === 'mastery') return 'mdi-dumbbell'
+
+  return 'mdi-arrow-up-bold'
+}
+
+/**
+ * Erkennt Test-Befehle und spielt nur die Animation ab.
+ *
+ * @param {string} raw Roheingabe
+ * @returns {boolean} true, wenn der Befehl behandelt wurde
+ */
+function handleTestCommand(raw) {  const reward = raw.match(TEST_REWARD_PATTERN)
+
+  if (reward) {
+    const testKind = reward[1].toLowerCase()
+    const amount = Math.max(1, Math.min(999999, Number(reward[2]) || 0))
+
+    pushTestEntry({testKind, amount})
+    spawnSkillReward({type: testKind, amount, track: false})
+
+    return true
+  }
+
+  if (TEST_LEVEL_PATTERN.test(raw)) {
+    const from = Math.floor(Math.random() * 14) + 1
+    const to = from + Math.floor(Math.random() * 2) + 1
+
+    pushTestEntry({testKind: 'level', level: to})
+    spawnLevelUp({from, to, track: false})
+
+    return true
+  }
+
+  return false
+}
+
+/**
+ * „werte"/"values" und die Kurz-Synonyme „xp", „mastery", „level up".
+ *
+ * @param {string} raw Roheingabe
+ * @returns {Promise<boolean>} true, wenn behandelt
+ */
+async function handleValuesAlias(raw) {
+  const parts = raw.trim().split(/\s+/)
+  const head = (parts[0] || '').toLowerCase()
+  const rest = parts.slice(1).join(' ').trim()
+
+  let category
+
+  if (VALUE_OVERVIEW_HEADS.has(head)) {
+    // „wert"/"values" allein = Übersicht; mit Wort dahinter = Abschnitt.
+    category = rest
+  } else {
+    const direct = VALUE_DIRECT_SECTIONS[raw.toLowerCase().trim()]
+
+    if (direct === undefined) {
+      return false
+    }
+
+    category = direct
+  }
+
+  // Dieselben Stores wie beim `value:`-Subbefehl laden (idempotent).
+  await skillTreeSettings.loadStore?.()
+  await sleepStore.loadStore().catch(() => {})
+
+  const html = buildValuesHtml(category)
+
+  appendEntry('user', raw, 'values', '', {visibility: 'dev'})
+
+  if (!html) {
+    appendEntry(
+      'narrator',
+      `Kein Wert „${category}" gefunden. Verfügbar: ${valueCategoryList()}.`
+    )
+
+    return true
+  }
+
+  appendEntry('narrator', html, '', '', {rich: true})
+
+  return true
+}
 
 // region REVEAL ANIMATION
 // Nachrichten erscheinen nacheinander (von oben nach unten). Neue Einträge
@@ -2396,7 +2777,7 @@ watch(
   {flush: 'post'}
 )
 
-watch(showOlder, revealAllImmediately)
+watch(olderDaysShown, revealAllImmediately)
 watch(viewMode, revealAllImmediately)
 // endregion REVEAL ANIMATION
 
@@ -2517,6 +2898,15 @@ const storylineWorkoutChoices = computed(() => workoutStore.workouts
   .map(workout => ({id: workout.id, label: String(workout.name || '').trim()}))
   .filter(item => item.label))
 
+const storylineValueChoices = computed(() => STORYLINE_VALUE_CATEGORIES.map(
+  category => ({
+    value: category.value,
+    label: category.label,
+    icon: category.icon,
+    description: category.synonyms.slice(0, 3).join(' · ')
+  })
+))
+
 /** Subbefehl-Entwurf im Feld – auch bei noch leerem Argument. */
 const subcommandDraft = computed(
   () => parseStorylineSubcommandDraft(message.value)
@@ -2528,7 +2918,8 @@ const tagDraft = computed(() => parseStorylineTagPrefix(message.value))
 const SUBCOMMAND_SUGGESTION_META = {
   skilltree: {icon: 'mdi-file-tree', description: 'Skilltree'},
   skill: {icon: 'mdi-sitemap-outline', description: 'Skill'},
-  workout: {icon: 'mdi-dumbbell', description: 'Workout-Template'}
+  workout: {icon: 'mdi-dumbbell', description: 'Workout-Template'},
+  value: {icon: 'mdi-tune-variant', description: 'XP-/Mastery-Regeln'}
 }
 
 const INTENT_SUGGESTION_ROWS = SUGGESTION_POOL.map(intent => ({
@@ -2570,6 +2961,15 @@ const SUBCOMMAND_SUGGESTION_ROWS = [
     description: 'Skill im Fokus öffnen – z. B. „skill: push-ups" (auch skills:).',
     searchTerms: ['skill', 'skills', 'übung', 'uebung', 'skill:'],
     insert: 'skill: '
+  },
+  {
+    key: 'prefix:value',
+    kind: 'prefix',
+    icon: 'mdi-tune-variant',
+    label: 'Value: <Bereich>',
+    description: 'Punkte-Regeln anzeigen – z. B. „value: xp" oder „value: level".',
+    searchTerms: ['value', 'values', 'werte', 'regeln', 'value:'],
+    insert: 'value: '
   }
 ]
 
@@ -2613,30 +3013,35 @@ function tagSuggestionRows(tag) {
 
 function subcommandRowsFor(draft) {
   const meta = SUBCOMMAND_SUGGESTION_META[draft.type]
+  const isValue = draft.type === 'value'
   const pool = draft.type === 'skilltree'
     ? skillTreeChoices.value
-    : (draft.type === 'skill' ? storylineSkillChoices.value : storylineWorkoutChoices.value)
+    : draft.type === 'skill'
+      ? storylineSkillChoices.value
+      : isValue
+        ? storylineValueChoices.value
+        : storylineWorkoutChoices.value
 
   const ranked = draft.query
     ? rankStorylineCandidates(
       pool,
       draft.query,
-      item => [item.label, item.id, item.treeLabel],
+      item => [item.label, item.id, item.treeLabel, item.value],
       8
     )
     : pool.slice(0, 8)
 
   return ranked.map(item => ({
-    key: `${draft.type}:${item.id ?? item.label}`,
+    key: `${draft.type}:${item.id ?? item.value ?? item.label}`,
     kind: 'subcommand',
     type: draft.type,
-    icon: meta.icon,
+    icon: item.icon ?? meta.icon,
     label: item.label,
     description: item.treeLabel
       ? `${meta.description} · ${item.treeLabel}`
       : meta.description,
-    searchTerms: [item.label, item.id, item.treeLabel].filter(Boolean),
-    insert: item.label
+    searchTerms: [item.label, item.id, item.treeLabel, item.value].filter(Boolean),
+    insert: isValue ? item.value : item.label
   }))
 }
 
@@ -2692,6 +3097,52 @@ const canSend = computed(
   () => resolveStorylineInput(message.value)?.sendable === true
 )
 
+const expandedRewardIds = ref(new Set())
+
+function hasRewardDetails(entry) {
+  const breakdown = entry?.rewards?.breakdown
+
+  return Boolean(
+    entry?.rewardsSources?.length ||
+    breakdown?.xp?.length ||
+    breakdown?.mastery?.length
+  )
+}
+
+/** Alle Chips außer XP/Mastery (die stehen groß als RewardValue) und Level
+ *  (dafür gibt es die eigene Level-Up-Karte). */
+function rewardExtraChips(entry) {
+  return buildQuestlineRewardChips(entry?.rewards)
+    .filter(chip => !['xp', 'mastery', 'level'].includes(chip.key))
+}
+
+/** Titel-Icon der Reward-Karte: Ausflug = Pfad, Questline = Trophy. */
+function rewardTitleIcon(entry) {
+  if (entry?.rewardsIcon) {
+    return entry.rewardsIcon
+  }
+
+  return entry?.rewardsVariant === 'trip'
+    ? 'mdi-map-marker-path'
+    : 'mdi-trophy-outline'
+}
+
+function isRewardExpanded(id) {
+  return expandedRewardIds.value.has(id)
+}
+
+function toggleRewardDetails(id) {
+  const next = new Set(expandedRewardIds.value)
+
+  if (next.has(id)) {
+    next.delete(id)
+  } else {
+    next.add(id)
+  }
+
+  expandedRewardIds.value = next
+}
+
 function formatTime(timestamp) {
   return new Date(timestamp).toLocaleTimeString('de-DE', {
     hour: '2-digit',
@@ -2726,6 +3177,32 @@ function formatDateTime(timestamp) {
 }
 
 /**
+ * Datum des Tages-Trenners (nur Datum, ohne Uhrzeit).
+ *
+ * @param {Object} entry Session-Eintrag
+ * @returns {string} z. B. „29.11.2026" oder „Datum"
+ */
+function dayLabel(entry) {
+  const stamp = entry?.sessionStartAt
+
+  if (!stamp) {
+    return 'Datum'
+  }
+
+  const date = new Date(stamp)
+
+  if (Number.isNaN(date.getTime())) {
+    return 'Datum'
+  }
+
+  return date.toLocaleDateString('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  })
+}
+
+/**
  * Dev-Modus: zwischen zwei Sessions eine gestrichelte Linie mit Ende/Anfang.
  * Die Einträge bleiben unverändert; der Trenner ist nur ein Render-Objekt.
  */
@@ -2736,13 +3213,13 @@ function withSessionSeparators(entries) {
 
   for (const entry of entries) {
     if (
-      previousSessionId !== null &&
+      previousSessionId === null ||
       entry.sessionId !== previousSessionId
     ) {
       result.push({
         id: `session-${entry.id}`,
         kind: 'session',
-        sessionEndAt: previousAt,
+        sessionEndAt: previousSessionId === null ? null : previousAt,
         sessionStartAt: entry.at,
         at: entry.at
       })
@@ -2754,6 +3231,30 @@ function withSessionSeparators(entries) {
   }
 
   return result
+}
+
+/**
+ * Holt die Ausflug-Summary ab (leert den Store immer) und hängt sie einmalig
+ * als Reward-Karte an den Verlauf.
+ */
+function consumeTripSummary() {
+  const summary = storylineSession.consumeSummary()
+
+  if (!summary?.hasAny) {
+    return
+  }
+
+  appendEntry('narrator', '', '', '', {
+    kind: 'rewards',
+    rewards: {
+      xp: summary.xp,
+      mastery: summary.mastery
+    },
+    rewardsIcon: 'mdi-map-marker-path',
+    rewardsTitle: 'Unterwegs gesammelt',
+    rewardsVariant: 'trip',
+    rewardsSources: (summary.sources ?? []).slice(0, 4)
+  })
 }
 
 function appendEntry(
@@ -2812,6 +3313,10 @@ function goLiveBack() {
  * einem Tool. Bereits vorhandene Einträge pro `runId` verhindern Duplikate.
  */
 function maybeAppendQuestlineSummary() {
+  if (questlineRunner.currentQuestline?.trigger === 'storyline-route') {
+    return
+  }
+
   const runId = questlineRunner.runId
   const value = liveRewardDelta.value
 
@@ -2836,6 +3341,7 @@ function maybeAppendQuestlineSummary() {
     {
       kind: 'rewards',
       runId,
+      rewardsIcon: 'mdi-trophy-outline',
       rewards: {
         ...value,
         breakdown: buildQuestlineRewardBreakdown(value)
@@ -2937,7 +3443,7 @@ let loggedQuestlineId = ''
 let unsubscribeStorylineEvents = null
 
 function logQuestlineStart(questline) {
-  if (!questline) {
+  if (!questline || questline.trigger === 'storyline-route') {
     return
   }
 
@@ -2959,7 +3465,7 @@ function logQuestlineStart(questline) {
 }
 
 function logQuestlineBlock(questline, block) {
-  if (!questline || !block) {
+  if (!questline || !block || questline.trigger === 'storyline-route') {
     return
   }
 
@@ -3011,6 +3517,11 @@ function syncQuestlineHistory() {
     return
   }
 
+  // Der Storyline Keeper ist ein Seiten-Fallback und gehört nicht in den Chat.
+  if (questline.trigger === 'storyline-route') {
+    return
+  }
+
   if (loggedQuestlineId !== questline.id) {
     loggedQuestlineId = questline.id
     logQuestlineStart(questline)
@@ -3034,7 +3545,7 @@ function openActionTarget(entry) {
 
   if (target.route) {
     if (router.currentRoute.value.path !== target.route) {
-      keeperStore.arm(target.route)
+      armKeeper(target.route)
     }
 
     router.push(target.route)
@@ -3048,9 +3559,8 @@ function openActionTarget(entry) {
       moduleId: target.moduleId || ''
     })
 
-    // Modul-Dialog: Keeper erscheint nach 900 ms, solange er offen ist.
-    scheduleModuleKeeper()
-
+    // Bewusst KEIN Keeper: Der Dialog liegt über der Storyline, der Nutzer
+    // ist weiterhin auf dieser Seite.
     return
   }
 
@@ -3075,6 +3585,14 @@ function handleStorylineEvent(event) {
   const sourceQuestlineId = String(
     event.sourceQuestlineId || questlineRunner.currentId || ''
   )
+
+  // Keeper-Antworten/Blöcke nie in den Storyline-Verlauf spiegeln.
+  if (
+    sourceQuestlineId === STORYLINE_KEEPER_QUESTLINE_SEED_ID ||
+    questlineRunner.currentQuestline?.trigger === 'storyline-route'
+  ) {
+    return
+  }
 
   appendEntry('user', String(event.responseTitle || ''), '', questlineTitle, {
     visibility: 'dev',
@@ -3135,11 +3653,6 @@ watch(
 onBeforeUnmount(() => {
   unsubscribeStorylineEvents?.()
   unsubscribeStorylineEvents = null
-
-  if (moduleKeeperTimer) {
-    clearTimeout(moduleKeeperTimer)
-    moduleKeeperTimer = null
-  }
 
   stopComposerResize()
   stopScrollAnim()
@@ -3337,7 +3850,7 @@ const COMMAND_TIER_DEFS = [
   },
   {
     label: 'Abstrakt & Tipps',
-    order: ['stats', 'settings', 'questline', 'offline', 'help']
+    order: ['stats', 'values', 'settings', 'questline', 'offline', 'help']
   }
 ]
 
@@ -3772,44 +4285,6 @@ function directQuestlineAction(questline) {
   return action
 }
 
-/**
- * Startet den Storyline Keeper direkt, ohne Seitenwechsel (z. B. wenn eine
- * Aktion nur einen RLG-Modul-Dialog öffnet). Startmodus wie in `MainLayout`.
- *
- * @returns {Promise<void>}
- */
-async function startModuleKeeper() {
-  if (questlineRunner.visible) {
-    return
-  }
-
-  questlineRunner.openQuestlineNow(STORYLINE_KEEPER_QUESTLINE_SEED_ID)
-  await nextTick()
-
-  // Keeper immer als Peek-Leiste (Default).
-  narratorUi.minimize()
-}
-
-/**
- * Plant den Keeper für einen Modul-Dialog ein (900 ms wie nach Seitenwechsel)
- * und startet ihn nur, wenn der Dialog dann noch offen ist.
- */
-function scheduleModuleKeeper() {
-  if (moduleKeeperTimer) {
-    clearTimeout(moduleKeeperTimer)
-  }
-
-  moduleKeeperTimer = setTimeout(() => {
-    moduleKeeperTimer = null
-
-    if (!moduleDialog.open) {
-      return
-    }
-
-    void startModuleKeeper()
-  }, 900)
-}
-
 async function runDirectQuestlineAction(action, questline) {
   questlinesStore.markQuestlineRun(questline.id)
 
@@ -3822,7 +4297,7 @@ async function runDirectQuestlineAction(action, questline) {
     const targetPath = String(action.target || '').split('?')[0].trim()
 
     if (targetPath && router.currentRoute.value.path !== targetPath) {
-      keeperStore.arm(targetPath)
+      armKeeper(targetPath)
     }
   }
 
@@ -3830,11 +4305,8 @@ async function runDirectQuestlineAction(action, questline) {
     questlineTitle: questlineTitle(questline)
   })
 
-  // Modul-Dialog (Sleep/Aufwachen): Keeper erscheint direkt und bleibt nur,
-  // solange der Dialog offen ist.
-  if (action?.trigger === 'open-rlg-module' && moduleDialog.open) {
-    scheduleModuleKeeper()
-  }
+  // Bewusst KEIN Keeper für Modul-Dialoge: Sie liegen über der Storyline,
+  // der Nutzer bleibt auf dieser Seite.
 
   if (result.notice) {
     showNotification(
@@ -3925,7 +4397,6 @@ async function sendMessage() {
   if (!raw) {
     return
   }
-
   /*
    * Beim Absenden (Enter oder Send-Button) sofort den Fokus vom Eingabefeld
    * nehmen und alle Eingabe-Menüs schließen: Sonst hält das Feld den Fokus,
@@ -3939,6 +4410,22 @@ async function sendMessage() {
     messageInputRef.value.blur()
   } else {
     document.activeElement?.blur?.()
+  }
+
+  // „test xp 120", „test mastery 80", „test level up": reine Anzeige.
+  // Nichts wird gebucht, gespeichert oder synchronisiert.
+  if (handleTestCommand(raw)) {
+    resetComposer()
+
+    return
+  }
+
+  // Synonyme für „values": „xp", „mastery", „level up" öffnen direkt den
+  // passenden Abschnitt, „werte"/"values" die ganze Übersicht.
+  if (await handleValuesAlias(raw)) {
+    resetComposer()
+
+    return
   }
 
   // „walk 30 min" / „gelaufen 5km": Walking wird direkt als Aktivität
@@ -3962,6 +4449,43 @@ async function sendMessage() {
     return
   }
 
+  /*
+   * Direkte Schlaf-/Wach-Buchung mit Uhrzeit:
+   * „sleep 22:30", „wake: 07:15", „wake 07:15 gestern", „sleep in 30 min".
+   */
+  if (input.kind === 'sleep') {
+    const command = input.sleepCommand
+
+    await sleepStore.loadStore()
+
+    const entry = sleepStore.addEntry(command.kind, command.at)
+
+    if (!entry) {
+      showNotification(
+        'negative',
+        'Schlaf-Eintrag konnte nicht gebucht werden.',
+        3000
+      )
+
+      return
+    }
+
+    appendEntry('user', raw, '', '', {visibility: 'dev'})
+    appendEntry(
+      'narrator',
+      `${
+        command.kind === 'wake' ? 'Aufwachen' : 'Schlafen'
+      } gebucht: ${formatDateTime(entry.at)}.`,
+      '',
+      '',
+      {kind: 'action', side: 'user', target: {route: '/rlg'}}
+    )
+
+    resetComposer()
+
+    return
+  }
+
   if (input.kind === 'activity') {
     await handleActivityInput(
       parseStorylineTagPrefix(raw)?.rest || raw,
@@ -3980,6 +4504,15 @@ async function sendMessage() {
   }
 
   const intent = input.intent
+
+  // „values": Übersicht aller Punkte-Regeln als Narrator-Nachricht.
+  if (intent.value === 'values') {
+    appendEntry('user', intent.label, intent.value, '', {visibility: 'dev'})
+    appendEntry('narrator', buildValuesHtml(''), '', '', {rich: true})
+    resetComposer()
+
+    return
+  }
 
   if (intent.value === 'music') {
     openMusicFromChat(intent)
@@ -4050,7 +4583,23 @@ function openMusicFromChat(intent) {
  * Toolbar-Mitte: Audio-Player öffnen (ohne Chat-Eintrag).
  */
 function openAudioPlayerFromToolbar() {
-  useMusicPlayer().openPlayer()
+  const music = useMusicPlayer()
+
+  // Erster Klick: nur den Player öffnen.
+  if (!music.isPlayerVisible.value) {
+    music.openPlayer()
+
+    return
+  }
+
+  // Zweiter Klick: aktuelle Playlist zeigen, sonst Bibliothek (Fallback).
+  if (music.queue.value.length > 0) {
+    music.openPlaylistMenu()
+
+    return
+  }
+
+  music.openLibrary()
 }
 
 /**
@@ -4141,10 +4690,25 @@ function navigateFromStoryline(route) {
   const targetPath = String(route).split('?')[0]
 
   if (router.currentRoute.value.path !== targetPath) {
-    keeperStore.arm(targetPath)
+    armKeeper(targetPath)
   }
 
   router.push(route)
+}
+
+/**
+ * Schärft den Keeper nur, wenn keine echte Questline läuft (Fallback-Regel).
+ *
+ * @param {string} path
+ */
+function armKeeper(path) {
+  const current = questlineRunner.currentQuestline
+
+  if (current && current.trigger !== 'storyline-route') {
+    return
+  }
+
+  keeperStore.arm(path)
 }
 
 // ---------------------------------------------------------------------------
@@ -4212,6 +4776,28 @@ async function handleSubcommand(subcommand) {
     // Katalog/Skill-Knoten brauchen die geladenen Stores (auch eigene Trees).
     await skillTreeSettings.loadStore?.()
     await skillTreeStore.loadStore?.()
+  }
+
+  if (subcommand.type === 'value') {
+    await skillTreeSettings.loadStore?.()
+    // Sleep-System liest den Sleep-Store; Laden ist lokal und idempotent.
+    await sleepStore.loadStore().catch(() => {})
+
+    const html = buildValuesHtml(subcommand.query)
+
+    if (!html) {
+      appendEntry(
+        'narrator',
+        `Kein Wert „${subcommand.query}" gefunden. Verfügbar: ${valueCategoryList()}.`
+      )
+
+      resetComposer()
+      return
+    }
+
+    appendEntry('narrator', html, '', '', {rich: true})
+    resetComposer()
+    return
   }
 
   if (subcommand.type === 'skilltree') {
@@ -4377,7 +4963,7 @@ function openVideoFromChat(intent) {
   resetComposer()
 
   if (router.currentRoute.value.path !== '/video-library') {
-    keeperStore.arm('/video-library')
+    armKeeper('/video-library')
   }
 
   router.push('/video-library')
@@ -4469,6 +5055,10 @@ function formatActivityDetails(entry) {
     parts.push(`Dauer geschätzt (${paceHint})`)
   } else if (entry.distanceSource === 'estimated') {
     parts.push(`Distanz geschätzt (${paceHint})`)
+  }
+
+  if (entry.note) {
+    parts.push(String(entry.note))
   }
 
   return parts.join(' · ')
@@ -4598,6 +5188,7 @@ onMounted(async () => {
   unsubscribeStorylineEvents = onStorylineEvent(handleStorylineEvent)
 
   await store.loadStore()
+  consumeTripSummary()
   await questlinesStore.loadStore()
   await skillTreeSettings.loadStore()
   await iconLibrary.ready
@@ -4607,12 +5198,14 @@ onMounted(async () => {
   void skillTreeStore.loadStore?.()
   void workoutStore.initializeSeedWorkouts?.()
 
-  // 'session' zeigt nur die aktuelle Sitzung, 'persist' blendet den
-  // Gesamtverlauf sofort ein. Der Store bleibt in beiden Modi gefüllt:
+  // 'session' zeigt nur die aktuelle Sitzung, 'persist' blendet alle
+  // vergangenen Tage sofort ein. Der Store bleibt in beiden Modi gefüllt:
   // Mit Sync würde ein Mount-Löschen über Delete-wins die Cloud-Historie
   // der anderen Geräte mit killen. Die Begrüßung ist reine UI und landet
   // in keinem Modus im Store.
-  showOlder.value = store.historyMode === 'persist'
+  olderDaysShown.value = store.historyMode === 'persist'
+    ? olderSessionIds.value.length
+    : 0
 
   loggedQuestlineId = ''
   loggedBlockKeys.clear()
@@ -4669,12 +5262,120 @@ onMounted(async () => {
 
 <style scoped>
 .storyline-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
   overflow: hidden;
 }
 
+/* Optionaler Streifen RLG-Statusbalken über der Storyline-Karte. */
+.storyline-page__status {
+  flex: 0 0 auto;
+
+  overflow-y: auto;
+}
+
 .storyline-page__wrapper {
-  height: 100%;
+  flex: 1 1 auto;
+
+  height: auto;
+  min-height: 0;
+
   align-items: stretch;
+}
+
+/*
+ * Titelzeile: Der RLG-Button sitzt exakt in der Zeilenmitte, der Titel
+ * klebt direkt links daneben. Beide sind absolut im Header positioniert
+ * (`.wrapper-header` ist `position: relative`), damit die Mitte der Zeile
+ * zählt und nicht die Mitte der Gruppe.
+ */
+.storyline__title-text {
+  position: absolute;
+  top: 50%;
+  right: calc(50% + 28px);
+
+  transform: translateY(-50%);
+
+  white-space: nowrap;
+}
+
+.storyline__title-short {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .storyline__title-full {
+    display: none;
+  }
+
+  .storyline__title-short {
+    display: inline;
+  }
+
+  /* Mobil: Button läuft rechts neben dem Titel mit, keine Verankerung. */
+  .storyline__title-text {
+    position: static;
+
+    margin-right: 8px;
+
+    transform: none;
+  }
+
+  .storyline__rlg-btn {
+    position: static;
+
+    display: inline-flex;
+
+    margin-left: 8px;
+
+    transform: rotate(var(--rlg-rotate, 0deg));
+
+    vertical-align: middle;
+  }
+}
+
+/* RLG-Icon-Button: rund, ganz vom Icon gefüllt, mittig in der Zeile. */
+.storyline__rlg-btn {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+
+  overflow: hidden;
+
+  border-radius: 50%;
+
+  opacity: 0.5;
+
+  transform: translate(-50%, -50%) rotate(var(--rlg-rotate, 0deg));
+
+  transition:
+    transform 2.5s cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 0.2s ease;
+}
+
+.storyline__rlg-btn:hover,
+.storyline__rlg-btn:focus-visible,
+.storyline__rlg-btn:active {
+  opacity: 1;
+}
+
+.storyline__rlg-img {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  border-radius: 50%;
+
+  object-fit: cover;
 }
 
 .storyline-page__wrapper :deep(.wrapper-card__card) {
@@ -4866,6 +5567,36 @@ onMounted(async () => {
 
   font-size: 11px;
   opacity: 0.6;
+}
+
+/* Tages-Trenner: Linie mit Datum-Chip in der Mitte. */
+.storyline__day-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.storyline__day-line::before,
+.storyline__day-line::after {
+  content: '';
+
+  flex: 1 1 auto;
+
+  border-top: 1px dashed color-mix(
+    in srgb,
+    currentColor 30%,
+    transparent
+  );
+}
+
+.storyline__day-line-label {
+  flex: 0 0 auto;
+
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+
+  opacity: 0.55;
 }
 
 .storyline__session-line {
@@ -5148,11 +5879,187 @@ onMounted(async () => {
   opacity: 0.7;
 }
 
+/* Aktivitäts-Karte: gleiche leise Titel-Optik wie die Summary-Karten. */
+.storyline__reward-heading--quiet {
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  opacity: 0.5;
+}
+
+.storyline__reward-details-text {
+  margin-top: 6px;
+
+  font-size: 11px;
+  line-height: 1.35;
+
+  color: color-mix(in srgb, currentColor 60%, transparent);
+}
+
 .storyline__reward-chips {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 5px;
+}
+
+.storyline__reward-chips--secondary {
+  margin-top: 6px;
+}
+
+/* Ausflug-Summary: kleiner, leiser Titel + große Reward-Zahlen. */
+.storyline__reward-trip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.storyline__reward-trip-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+
+  color: currentColor;
+  opacity: 0.5;
+}
+
+.storyline__reward-trip-values {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 24px;
+
+  margin-top: 8px;
+}
+
+/* Level-Up-Karte: Farben der Level-Up-Animation, ohne Titel. */
+.storyline__reward-levelup {
+  --level-color: #ffb01c;
+  --level-dark: #8c610f;
+
+  font-size: 3.4rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    var(--level-color) 58%,
+    var(--level-dark) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+
+  filter:
+    drop-shadow(0 0 4px var(--level-color))
+    drop-shadow(0 0 10px color-mix(in srgb, var(--level-color) 70%, transparent));
+
+  animation: levelup-breathe 2.8s ease-in-out infinite;
+  will-change: transform, filter;
+}
+
+/* „Atmen": Größe und Glow pulsieren gemeinsam. */
+@keyframes levelup-breathe {
+  0%,
+  100% {
+    transform: scale(0.96);
+
+    filter:
+      drop-shadow(0 0 3px var(--level-color))
+      drop-shadow(0 0 8px color-mix(in srgb, var(--level-color) 45%, transparent));
+  }
+
+  50% {
+    transform: scale(1.06);
+
+    filter:
+      drop-shadow(0 0 7px var(--level-color))
+      drop-shadow(0 0 20px color-mix(in srgb, var(--level-color) 85%, transparent));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storyline__reward-levelup,
+  .storyline__reward-levelup-sub {
+    animation: none;
+  }
+}
+
+/* Untertitel wie `.floating-reward__sub` der Animation. */
+/* Zweite Zeile im „Mastered"-Gold: Gold-Wash ohne Rahmen,
+   dazu der pulsierende Gold-Glow (Shimmer). */
+.storyline__reward-levelup-sub {
+  margin-top: -2px;
+  padding: 4px 14px;
+
+  border-radius: 12px;
+
+  background:
+    radial-gradient(
+      68% 130% at 24% -12%,
+      rgba(255, 252, 232, 0.35) 0%,
+      rgba(255, 240, 190, 0.12) 42%,
+      transparent 70%
+    ),
+    linear-gradient(
+      118deg,
+      rgba(88, 64, 14, 0.55) 0%,
+      rgba(150, 112, 26, 0.42) 24%,
+      rgba(255, 244, 200, 0.32) 39%,
+      rgba(190, 144, 16, 0.4) 51%,
+      rgba(104, 78, 18, 0.5) 70%,
+      rgba(214, 172, 66, 0.35) 86%,
+      rgba(96, 72, 16, 0.55) 100%
+    );
+
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+
+  color: #ffb01c;
+  text-shadow: 0 1px 2px rgba(88, 64, 14, 0.55);
+
+  box-shadow: 0 0 16px rgba(246, 196, 83, 0.8);
+  animation: levelup-badge-shimmer 5.5s ease-in-out infinite;
+}
+
+@keyframes levelup-badge-shimmer {
+  0%,
+  100% {
+    box-shadow: 0 0 16px rgba(246, 196, 83, 0.8);
+  }
+
+  50% {
+    box-shadow: 0 0 20px rgba(255, 216, 115, 0.9);
+  }
+}
+
+/* Quellen-Zeile unter den Chips (Ausflug-Summary). */
+.storyline__reward-sources {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+
+  margin-top: 6px;
+
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.storyline__reward-source {
+  display: block;
+
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .storyline__reward-chip {
@@ -5218,12 +6125,61 @@ onMounted(async () => {
   color: #e88f6b;
 }
 
-.storyline__reward-level {
-  font-size: 10px;
-  opacity: 0.6;
+/* Dev-Modus: Rechnung/Basis unter den Chips. */
+/* Test-Karte: gestrichelte Kante + „simuliert"-Label. */
+.storyline__reward-card--test {
+  border-style: dashed;
 }
 
-/* Dev-Modus: Rechnung/Basis unter den Chips. */
+.storyline__reward-test-label {
+  margin-left: auto;
+
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+
+  color: currentColor;
+  opacity: 0.45;
+}
+
+.storyline__reward-test-close {
+  opacity: 0.55;
+}
+
+/* „Mehr anzeigen" unter den Werten/Chips + aufklappbare Details. */
+.storyline__reward-more {
+  display: flex;
+  justify-content: center;
+
+  margin-top: 4px;
+}
+
+.storyline__reward-more-btn {
+  font-size: 10px;
+}
+
+.storyline__reward-details {
+  width: 100%;
+  margin-top: 6px;
+  padding-top: 6px;
+
+  border-top: 1px dashed color-mix(
+    in srgb,
+    currentColor 18%,
+    transparent
+  );
+
+  font-size: 10px;
+  line-height: 1.4;
+  text-align: left;
+  opacity: 0.72;
+}
+
+.storyline__reward-dev-line-text {
+  display: block;
+}
+
 .storyline__reward-dev {
   display: flex;
   flex-direction: column;
@@ -5426,8 +6382,8 @@ onMounted(async () => {
   max-width: min(60%, 320px);
   padding: 8px 12px;
 
-  border-color: color-mix(in srgb, #c9a0ff 35%, transparent);
-  background: color-mix(in srgb, #c9a0ff 10%, transparent);
+  border-color: color-mix(in srgb, #21daeb 35%, transparent);
+  background: color-mix(in srgb, #21daeb 10%, transparent);
 }
 
 .storyline__reward-time {
@@ -5436,27 +6392,6 @@ onMounted(async () => {
   font-size: 10px;
   font-weight: 400;
   opacity: 0.6;
-}
-
-.storyline__reward-xp {
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.15;
-
-  color: #7c3aed;
-}
-
-.body--dark .storyline__reward-xp {
-  color: #c9a0ff;
-}
-
-.storyline__reward-details {
-  margin-top: 2px;
-
-  font-size: 11px;
-  line-height: 1.35;
-
-  color: color-mix(in srgb, currentColor 60%, transparent);
 }
 
 .storyline__meta {

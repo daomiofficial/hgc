@@ -122,6 +122,11 @@
             class="video-meta-overline"
             :class="{ 'video-meta-overline--active': video.youtubeId === activeVideoId }"
           >
+            <ImpactDot
+              :impact="video.impact || 'medium'"
+              @cycle="cycleVideoImpact(video)"
+            />
+
             <span class="video-meta-overline__category">{{ video.category }}</span>
             <span v-if="video.duration">• {{ formatVideoDuration(video.duration) }}</span>
           </div>
@@ -157,54 +162,62 @@
 
           <VideoTagChips
             :tags="video.tags"
-            class="q-mt-xs"
+            style="margin-top: 6px"
           />
         </q-item-section>
 
         <q-item-section side>
-          <div class="row q-gutter-xs">
-            <!-- TRACK -->
-            <q-btn
-              flat
-              round
-              dense
-              class="library-btn"
-              icon="fitness_center"
-              @click.stop="trackVideo(video)"
+          <q-btn
+            flat
+            round
+            dense
+            icon="more_vert"
+            class="library-btn toolbar-btn"
+            aria-label="Video-Menü"
+            @click.stop
+          >
+            <q-menu
+              anchor="bottom right"
+              self="top right"
             >
-              <q-tooltip>
-                Track workout
-              </q-tooltip>
-            </q-btn>
+              <q-list dense style="min-width: 220px">
+                <q-item
+                  clickable
+                  v-close-popup
+                  @click.stop="openEditDialog(video)"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="mdi-pencil-outline" />
+                  </q-item-section>
+                  <q-item-section>Eintrag bearbeiten</q-item-section>
+                </q-item>
 
-            <!-- EDIT -->
-            <q-btn
-              flat
-              round
-              dense
-              class="library-btn"
-              icon="edit"
-              @click.stop="openEditDialog(video)"
-            >
-              <q-tooltip>
-                Edit video
-              </q-tooltip>
-            </q-btn>
+                <q-separator />
 
-            <!-- DELETE -->
-            <q-btn
-              flat
-              round
-              dense
-              class="library-btn"
-              icon="delete"
-              @click.stop="confirmDeleteVideo(video)"
-            >
-              <q-tooltip>
-                Delete video
-              </q-tooltip>
-            </q-btn>
-          </div>
+                <q-item
+                  clickable
+                  v-close-popup
+                  @click.stop="trackVideo(video)"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="fitness_center" />
+                  </q-item-section>
+                  <q-item-section>Training tracken</q-item-section>
+                </q-item>
+
+                <q-item
+                  clickable
+                  v-close-popup
+                  @click.stop="confirmDeleteVideo(video)"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="delete" />
+                  </q-item-section>
+                  <q-item-section>Video löschen</q-item-section>
+                </q-item>
+              </q-list>
+            </q-menu>
+          </q-btn>
         </q-item-section>
       </q-item>
 
@@ -250,6 +263,20 @@
         />
 
         <q-input
+          v-if="editingVideo?.localFilePath"
+          :model-value="editingVideo.localFilePath"
+          outlined
+          dense
+          readonly
+          label="Lokaler Dateipfad"
+          hint="Datei im verbundenen Videoordner – wird hier nicht verändert."
+        >
+          <template #prepend>
+            <q-icon name="mdi-folder-play-outline" />
+          </template>
+        </q-input>
+
+        <q-input
           v-model="videoForm.originalTitle"
           outlined
           dense
@@ -261,8 +288,36 @@
           v-model="videoForm.youtubeId"
           outlined
           dense
+          clearable
           label="YouTube URL or ID"
-        />
+        >
+          <template #prepend>
+            <q-icon name="mdi-youtube" />
+          </template>
+        </q-input>
+
+        <q-input
+          v-if="dialogYoutubeId"
+          :model-value="`https://www.youtube.com/watch?v=${dialogYoutubeId}`"
+          outlined
+          dense
+          readonly
+          label="Online-Pfad"
+        >
+          <template #prepend>
+            <q-icon name="mdi-link-variant" />
+          </template>
+        </q-input>
+
+        <div
+          v-if="dialogYoutubeId"
+          class="edit-video__preview"
+        >
+          <img
+            :src="`https://i.ytimg.com/vi/${dialogYoutubeId}/hqdefault.jpg`"
+            alt="YouTube-Vorschau"
+          >
+        </div>
 
         <q-input
           v-model="videoForm.description"
@@ -465,6 +520,7 @@ import {formatVideoDuration, formatDurationInput, parseDuration} from '@/utils/t
 
 import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
 import VideoTagChips from "@/components/video-library/VideoTagChips.vue";
+import ImpactDot from '@/components/workout/ImpactDot.vue'
 import SkillProgressDialog from '@/components/skilltree/SkillProgressDialog.vue'
 import {videoMinutes} from '@/utils/skilltree/trackingRewards'
 
@@ -485,6 +541,22 @@ const $q = useQuasar()
 
 // stores
 const storeVideoLibrary = useStoreVideoLibrary()
+
+// Workout-Impact pro Video: Klick zykelt low → medium → high.
+const IMPACT_CYCLE = ['low', 'medium', 'high']
+
+function cycleVideoImpact(video) {
+  if (!video?.id) {
+    return
+  }
+
+  const current = IMPACT_CYCLE.includes(video.impact) ? video.impact : 'medium'
+  const next = IMPACT_CYCLE[
+    (IMPACT_CYCLE.indexOf(current) + 1) % IMPACT_CYCLE.length
+  ]
+
+  storeVideoLibrary.updateVideo({id: video.id, impact: next})
+}
 const storeWorkouts = useStoreWorkouts()
 const storeWorkoutStatistics = useStoreWorkoutStatistics()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
@@ -691,6 +763,17 @@ const videoForm = reactive({
 })
 
 const categoryOptions = videoCategories
+
+// Eintrag, der gerade bearbeitet wird (für Pfad-Anzeige im Dialog).
+const editingVideo = computed(
+  () => storeVideoLibrary.videos.find(
+    video => video.id === editingVideoId.value
+  ) || null
+)
+
+const dialogYoutubeId = computed(
+  () => extractYouTubeId(videoForm.youtubeId)
+)
 
 const typeOptions = [
   { label: 'Bits', value: 'bit' },
@@ -1198,6 +1281,21 @@ async function refreshLocalAvailability() {
 // ...
 .library-btn {
   border: 0 !important;
+}
+
+// Vorschau im Edit-Dialog (YouTube-Thumbnail).
+.edit-video__preview {
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background: #000;
+}
+
+.edit-video__preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 // VIDEO ITEM

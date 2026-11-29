@@ -81,6 +81,7 @@ import {useRouter} from 'vue-router'
 
 import ModuleSelector from '@/components/RLG/ModuleSelector.vue'
 import {useRLGPagesStore} from '@/stores/RLG/page-store'
+import {SELF_CONTAINED_MODULE_TYPES} from '@/data/RLG/rlgModuleTypes'
 
 // region PROPS
 
@@ -131,7 +132,9 @@ const open = computed({
   set: (value) => emit('update:modelValue', value)
 })
 
-// Modul über alle drei RLG-Seiten auflösen (Module selbst bleiben unverändert)
+// Modul über alle drei RLG-Seiten auflösen (Module selbst bleiben unverändert).
+// Selbstständige Typen (z. B. Sleep) bekommen notfalls eine synthetische
+// Instanz: kein RLG-Modul nötig, das Component bringt seine Daten selbst mit.
 const moduleEntry = computed(() => {
   const byId = props.moduleId
     ? rlgPagesStore.findModule(props.moduleId)
@@ -142,8 +145,20 @@ const moduleEntry = computed(() => {
   }
 
   if (props.moduleType) {
-    return rlgPagesStore.allModules
-    .find(entry => entry.type === props.moduleType) ?? null
+    const stored = rlgPagesStore.allModules
+    .find(entry => entry.type === props.moduleType)
+
+    if (stored) {
+      return stored
+    }
+
+    if (SELF_CONTAINED_MODULE_TYPES.includes(props.moduleType)) {
+      return {
+        type: props.moduleType,
+        id: `dialog-${props.moduleType}`,
+        data: []
+      }
+    }
   }
 
   return null

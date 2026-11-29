@@ -786,6 +786,15 @@ const props = defineProps({
   id: {
     type: String,
     required: true
+  },
+  /*
+   * Optionale Datenquelle für Einzel-Seiten (z. B. /sleep-tracker):
+   * Ist sie gesetzt, liest und schreibt das Modul NICHT im RLG-Seiten-Store,
+   * sondern arbeitet auf diesem Objekt (Titel, Anzeige-Zeitraum).
+   */
+  moduleData: {
+    type: Object,
+    default: null
   }
 })
 
@@ -951,8 +960,19 @@ const LONG_AWAKE_MS = 48 * 60 * 60 * 1000
 // Linie + Hintergrund werden dort ausgegraut.
 const TIMELINE_GAP_MS = 24 * 60 * 60 * 1000
 
+// Fällt auf lokale Anzeige-Daten zurück, wenn das Modul ohne RLG-Instanz
+// gerendert wird (Dialog, Einzel-Seite). Es gibt dann nichts zu speichern.
+const localModelData = reactive({
+  title: t('RLG.sleep.title'),
+  rangeDays: DEFAULT_RANGE
+})
+
 const modelData = computed(() => {
-  return rlgPagesStore.findModule(props.id)?.data?.[0] ?? {}
+  if (props.moduleData) {
+    return props.moduleData
+  }
+
+  return rlgPagesStore.findModule(props.id)?.data?.[0] ?? localModelData
 })
 
 // Zeitraum der Statistik (im Modul gespeichert, nicht in den RLG-Settings)
@@ -1513,11 +1533,19 @@ onUnmounted(() => {
 
 /**
  * Der Zeitraum liegt in data[0] des Moduls – wie bei den Dailies wird
- * jede Änderung dort direkt gespeichert.
+ * jede Änderung dort direkt gespeichert. Auf einer Einzel-Seite
+ * (`moduleData`-Prop) gibt es keinen Page-Eintrag, also nichts zu speichern.
  */
 watch(
   () => modelData.value,
-  () => rlgPagesStore.saveStore(),
+  () => {
+    // Nur speichern, wenn das Modul wirklich an einer RLG-Seite hängt.
+    if (props.moduleData || !rlgPagesStore.findModule(props.id)) {
+      return
+    }
+
+    rlgPagesStore.saveStore()
+  },
   {deep: true}
 )
 

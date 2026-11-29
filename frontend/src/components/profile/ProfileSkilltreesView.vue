@@ -78,7 +78,8 @@ const NON_SKILL_NODE_TYPES = new Set([
   'header',
   'externalLink',
   'subtreeCard',
-  'subtreeFrame'
+  'subtreeFrame',
+  'class'
 ])
 
 const router = useRouter()

@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useStoreMusicLibrary } from '@/stores/music/storeMusicLibrary'
 import { useStoreConfig } from '@/stores/storeConfig'
+import { useVideoMiniPlayer } from '@/composables/useVideoMiniPlayer'
 import { withTimeout } from '@/utils/localFileSystem'
 
 /*
@@ -15,6 +16,7 @@ import { withTimeout } from '@/utils/localFileSystem'
 
 const isPlayerVisible = ref(false)
 const isLibraryOpen = ref(false)
+const playlistMenuOpen = ref(false)
 
 const queue = ref([])
 const queueIndex = ref(-1)
@@ -31,6 +33,9 @@ const isLooping = ref(false)
 let audio = null
 let currentObjectUrl = ''
 let rememberVolume = 1
+
+// Video-Mini-Player: YouTube-Tracks laufen dort statt über `<audio>`.
+const {closeMiniPlayer} = useVideoMiniPlayer()
 let volumeInitialized = false
 
 const hasTrack = computed(() => Boolean(currentTrack.value))
@@ -229,6 +234,9 @@ async function loadQueueIndex(index) {
     return true
   }
 
+  // Lokales Audio übernimmt: eine laufende Video-Mini-Ansicht würde doppelt klingen.
+  closeMiniPlayer()
+
   const file = await resolveTrackFile(item)
 
   if (!file) {
@@ -421,8 +429,23 @@ function closePlayer() {
   isPlayerVisible.value = false
 }
 
+/**
+ * Hält die lokale Audiowiedergabe an, ohne die Queue zu verändern. Wird
+ * gebraucht, wenn stattdessen das YouTube-Video im Mini-Player übernimmt.
+ */
+function pausePlayback() {
+  getAudio()?.pause()
+  isPlaying.value = false
+}
+
 function openLibrary() {
   isLibraryOpen.value = true
+}
+
+/** Player sichtbar machen und das Playlist-Menü der Leiste öffnen. */
+function openPlaylistMenu() {
+  isPlayerVisible.value = true
+  playlistMenuOpen.value = true
 }
 
 watch(volume, value => {
@@ -457,6 +480,7 @@ export function useMusicPlayer() {
   return {
     isPlayerVisible,
     isLibraryOpen,
+    playlistMenuOpen,
 
     queue,
     queueIndex,
@@ -477,7 +501,9 @@ export function useMusicPlayer() {
     togglePlayer,
     openPlayer,
     closePlayer,
+    pausePlayback,
     openLibrary,
+    openPlaylistMenu,
 
     playFile,
     playQueue,

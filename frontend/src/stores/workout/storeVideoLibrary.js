@@ -194,6 +194,11 @@ function normalizeLibrary(list) {
 
     const entry = {...video}
 
+    // Workout-Impact pro Video: Default medium, alte Stände bleiben gültig.
+    entry.impact = ['low', 'medium', 'high'].includes(entry.impact)
+      ? entry.impact
+      : 'medium'
+
     if (!entry.id || usedIds.has(entry.id)) {
       entry.id = crypto.randomUUID()
     }

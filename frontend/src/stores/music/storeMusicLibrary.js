@@ -44,6 +44,7 @@ import {
 } from '@/utils/localFileSystem'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {readTrackMetadata} from '@/services/music/musicMetadata'
+import {extractYouTubeId} from '@/utils/youtube'
 
 const MUSIC_SCHEMA = 5
 
@@ -776,6 +777,80 @@ export const useStoreMusicLibrary = defineStore(
     }
 
     /**
+     * Bearbeitet Titel und YouTube-Verknüpfung eines Eintrags – für lokale
+     * und Online-Tracks derselbe Weg. Der lokale Pfad bleibt unangetastet;
+     * ein lokaler Track darf seine Videoquelle verlieren, ein reiner
+     * Online-Eintrag nicht (sonst wäre nichts mehr abspielbar).
+     *
+     * @param {string|object} trackOrId Eintrag oder dessen ID
+     * @param {{title?: string, youtubeUrl?: string}} patch
+     * @returns {Promise<'saved'|'missing'|'no-source'>}
+     */
+    async function updateTrackMetadata(trackOrId, patch = {}) {
+      const isObject = Boolean(trackOrId) && typeof trackOrId === 'object'
+      const id = isObject
+        ? normalizeString(trackOrId.id)
+        : normalizeString(trackOrId)
+      const fallbackPath = isObject ? normalizeString(trackOrId.path) : ''
+      const fallbackVideoId = isObject
+        ? normalizeString(trackOrId.youtubeId || trackOrId.video?.youtubeId)
+        : ''
+
+      let local = tracks.value.find(item => item.id === id)
+      let online = onlineTracks.value.find(item => item.id === id)
+
+      // Veraltete Kopie (z. B. Queue vor einem Reload): über Pfad/Video-ID suchen.
+      if (!local && !online && fallbackPath) {
+        local = tracks.value.find(item => item.path === fallbackPath)
+      }
+
+      if (!local && !online && fallbackVideoId) {
+        online = onlineTracks.value.find(
+          item => item.youtubeId === fallbackVideoId
+        )
+      }
+
+      const track = local || online
+
+      if (!track) {
+        console.warn('[music] updateTrackMetadata: Eintrag nicht gefunden', {
+          id,
+          fallbackPath,
+          fallbackVideoId
+        })
+
+        return 'missing'
+      }
+
+      if (Object.prototype.hasOwnProperty.call(patch, 'title')) {
+        track.title = normalizeString(patch.title) || track.title
+      }
+
+      if (Object.prototype.hasOwnProperty.call(patch, 'youtubeUrl')) {
+        const youtubeId = extractYouTubeId(patch.youtubeUrl)
+        const url = normalizeString(patch.youtubeUrl)
+
+        if (!youtubeId && !track.audio) {
+          console.warn('[music] updateTrackMetadata: Quelle fehlt', {id})
+          return 'no-source'
+        }
+
+        track.video = normalizeVideo({youtubeId, url})
+
+        if (online) {
+          track.youtubeId = youtubeId
+          track.url = youtubeId
+            ? (url || `https://www.youtube.com/watch?v=${youtubeId}`)
+            : ''
+        }
+      }
+
+      await saveStore()
+
+      return 'saved'
+    }
+
+    /**
      * Setzt die HGC-Bewertung (0–5, 0 = keine). Die Audiodatei bleibt
      * unberührt – das POPM-Rating wird erst in Phase 2 zurückgeschrieben.
      */
@@ -1365,6 +1440,7 @@ export const useStoreMusicLibrary = defineStore(
       setTrackTags,
       setTrackRating,
       setTrackFileRating,
+      updateTrackMetadata,
       renameTrackFile,
       refreshTrackFromFile,
       addOnlineTrack,

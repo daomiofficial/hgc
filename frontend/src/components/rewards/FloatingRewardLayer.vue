@@ -1,8 +1,12 @@
 <template>
-  <Teleport to="body">
+  <Teleport
+    to="body"
+    :disabled="within"
+  >
     <!-- Rein dekorativ: klick-durchlässig und für Screenreader unsichtbar. -->
     <div
       class="floating-rewards"
+      :class="{'floating-rewards--within': within}"
       aria-hidden="true"
     >
       <!-- Lichtblitz hinter den großen Ereignissen (WoW-Anmutung). -->
@@ -18,27 +22,29 @@
 
       <!-- Hochzählende Hauptzahl im Einzel-Modus: von hier springen die Zahlen. -->
       <span
-        v-if="counter"
-        :key="`counter-${counter.id}`"
+        v-if="visibleCounter"
+        :key="`counter-${visibleCounter.id}`"
         class="floating-counter"
-        :style="counterStyle(counter)"
+        :class="`floating-counter--design-${visibleCounter.design || 'v1'}`"
+        :style="counterStyle(visibleCounter)"
       >
         <span
-          :key="`counter-tier-${counter.tier}`"
+          :key="`counter-tier-${visibleCounter.tier}`"
           class="floating-counter__value"
-          :class="`floating-counter__value--tier-${counter.tier}`"
+          :class="`floating-counter__value--tier-${visibleCounter.tier}`"
         >
-          {{ counter.text }}
+          {{ visibleCounter.text }}
         </span>
-        <span class="floating-counter__label">{{ counter.label }}</span>
+        <span class="floating-counter__label">{{ visibleCounter.label }}</span>
       </span>
 
       <span
-        v-for="item in items"
+        v-for="item in visibleItems"
         :key="item.id"
         class="floating-reward"
         :class="[
           `floating-reward--${item.motion}`,
+          `floating-reward--design-${item.design || 'v1'}`,
           {
             'floating-reward--uppercase': item.uppercase,
             'floating-reward--blur': item.motion === 'float' ||
@@ -120,7 +126,33 @@ import {useFloatingRewards} from '@/composables/useFloatingRewards'
 
 const {items, counter} = useFloatingRewards()
 
-const flashes = computed(() => items.value.filter(item => item.flash))
+const props = defineProps({
+  // Nur Items dieser Design-Version rendern (Default: alle).
+  design: {type: String, default: ''},
+
+  // true = Layer liegt im Container der Seite (Testbühne) statt global.
+  within: {type: Boolean, default: false}
+})
+
+// Zwei Instanzen teilen sich denselben Store: global läuft `v1`, die
+// Testbühne bekommt `v2`. Sonst würden Test-Animationen überall erscheinen.
+const visibleItems = computed(() => (
+  props.design
+    ? items.value.filter(item => (item.design || 'v1') === props.design)
+    : items.value
+))
+
+const visibleCounter = computed(() => {
+  if (!counter.value) {
+    return null
+  }
+
+  return props.design && (counter.value.design || 'v1') !== props.design
+    ? null
+    : counter.value
+})
+
+const flashes = computed(() => visibleItems.value.filter(item => item.flash))
 
 /**
  * Hauptzahl: gleiche Optik wie die Belohnungen, nur größer und statisch.
@@ -203,6 +235,28 @@ function sparkleStyle (item, index) {
   z-index: 9999;
   pointer-events: none;
   overflow: hidden;
+}
+
+/*
+ * Testbühne: gleiche Optik, aber im Container der Seite verankert.
+ * Nur Design-Test-Instanzen nutzen das (`within`), der App-Betrieb bleibt fix.
+ */
+.floating-rewards--within {
+  position: absolute;
+  z-index: 4;
+}
+
+/* Design V2–V5 (Testbühne): große Ereignisse füllen die Bühne (VG1-Größe),
+   VG6 bleibt bewusst beim normalen Level-Up. */
+.floating-rewards--within .floating-reward--celebrate.floating-reward--design-v2 .floating-reward__text,
+.floating-rewards--within .floating-reward--celebrate.floating-reward--design-v2 .floating-reward__number,
+.floating-rewards--within .floating-reward--celebrate.floating-reward--design-v3 .floating-reward__text,
+.floating-rewards--within .floating-reward--celebrate.floating-reward--design-v3 .floating-reward__number,
+.floating-rewards--within .floating-reward--celebrate.floating-reward--design-v4 .floating-reward__text,
+.floating-rewards--within .floating-reward--celebrate.floating-reward--design-v4 .floating-reward__number,
+.floating-rewards--within .floating-reward--celebrate.floating-reward--design-v5 .floating-reward__text,
+.floating-rewards--within .floating-reward--celebrate.floating-reward--design-v5 .floating-reward__number {
+  font-size: clamp(4rem, 20vmin, 18rem) !important;
 }
 
 .floating-reward {

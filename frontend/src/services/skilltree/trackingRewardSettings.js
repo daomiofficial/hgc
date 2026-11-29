@@ -18,14 +18,22 @@
 
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {
+  DEFAULT_MASTERY_PER_MINUTE,
+  DEFAULT_MASTERY_PER_MINUTE_HIGH,
+  DEFAULT_MASTERY_PER_MINUTE_LOW,
   DEFAULT_POINTS_PER_MINUTE,
+  DEFAULT_POINTS_PER_MINUTE_HIGH,
   DEFAULT_POINTS_PER_MINUTE_LOW,
   DEFAULT_POINTS_PER_REP,
   normalizeTrackingPoints
 } from '@/utils/skilltree/trackingRewards'
 
 export {
+  DEFAULT_MASTERY_PER_MINUTE,
+  DEFAULT_MASTERY_PER_MINUTE_HIGH,
+  DEFAULT_MASTERY_PER_MINUTE_LOW,
   DEFAULT_POINTS_PER_MINUTE,
+  DEFAULT_POINTS_PER_MINUTE_HIGH,
   DEFAULT_POINTS_PER_MINUTE_LOW,
   DEFAULT_POINTS_PER_REP,
   normalizeTrackingPoints
@@ -35,6 +43,8 @@ export {
  * Liest die aktuell gültigen Raten aus dem zentralen Store.
  *
  * @returns {{pointsPerMinute: number, pointsPerMinuteLow: number,
+ *   pointsPerMinuteHigh: number, masteryPerMinute: number,
+ *   masteryPerMinuteLow: number, masteryPerMinuteHigh: number,
  *   pointsPerRep: number}}
  */
 export function getTrackingRates() {
@@ -49,6 +59,22 @@ export function getTrackingRates() {
       store.trackingPointsPerMinuteLow,
       DEFAULT_POINTS_PER_MINUTE_LOW
     ),
+    pointsPerMinuteHigh: normalizeTrackingPoints(
+      store.trackingPointsPerMinuteHigh,
+      DEFAULT_POINTS_PER_MINUTE_HIGH
+    ),
+    masteryPerMinute: normalizeTrackingPoints(
+      store.trackingMasteryPerMinute,
+      DEFAULT_MASTERY_PER_MINUTE
+    ),
+    masteryPerMinuteLow: normalizeTrackingPoints(
+      store.trackingMasteryPerMinuteLow,
+      DEFAULT_MASTERY_PER_MINUTE_LOW
+    ),
+    masteryPerMinuteHigh: normalizeTrackingPoints(
+      store.trackingMasteryPerMinuteHigh,
+      DEFAULT_MASTERY_PER_MINUTE_HIGH
+    ),
     pointsPerRep: normalizeTrackingPoints(
       store.trackingPointsPerRep,
       DEFAULT_POINTS_PER_REP
@@ -59,10 +85,8 @@ export function getTrackingRates() {
 /**
  * Setzt die Raten (nur ganze Zahlen, 0–999) und speichert sie.
  *
- * @param {{pointsPerMinute?: number, pointsPerMinuteLow?: number,
- *   pointsPerRep?: number}} rates
- * @returns {Promise<{pointsPerMinute: number, pointsPerMinuteLow: number,
- *   pointsPerRep: number}>}
+ * @param {Object} rates
+ * @returns {Promise<Object>}
  */
 export async function setTrackingRates(rates) {
   const store = useSkillTreeSettingsStore()
@@ -76,6 +100,22 @@ export async function setTrackingRates(rates) {
       rates?.pointsPerMinuteLow,
       current.pointsPerMinuteLow
     ),
+    pointsPerMinuteHigh: normalizeTrackingPoints(
+      rates?.pointsPerMinuteHigh,
+      current.pointsPerMinuteHigh
+    ),
+    masteryPerMinute: normalizeTrackingPoints(
+      rates?.masteryPerMinute,
+      current.masteryPerMinute
+    ),
+    masteryPerMinuteLow: normalizeTrackingPoints(
+      rates?.masteryPerMinuteLow,
+      current.masteryPerMinuteLow
+    ),
+    masteryPerMinuteHigh: normalizeTrackingPoints(
+      rates?.masteryPerMinuteHigh,
+      current.masteryPerMinuteHigh
+    ),
     pointsPerRep: normalizeTrackingPoints(
       rates?.pointsPerRep,
       current.pointsPerRep
@@ -84,6 +124,10 @@ export async function setTrackingRates(rates) {
 
   store.trackingPointsPerMinute = next.pointsPerMinute
   store.trackingPointsPerMinuteLow = next.pointsPerMinuteLow
+  store.trackingPointsPerMinuteHigh = next.pointsPerMinuteHigh
+  store.trackingMasteryPerMinute = next.masteryPerMinute
+  store.trackingMasteryPerMinuteLow = next.masteryPerMinuteLow
+  store.trackingMasteryPerMinuteHigh = next.masteryPerMinuteHigh
   store.trackingPointsPerRep = next.pointsPerRep
 
   await store.saveStore()
@@ -155,6 +199,10 @@ export function resetTrackingRates() {
   return setTrackingRates({
     pointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
     pointsPerMinuteLow: DEFAULT_POINTS_PER_MINUTE_LOW,
+    pointsPerMinuteHigh: DEFAULT_POINTS_PER_MINUTE_HIGH,
+    masteryPerMinute: DEFAULT_MASTERY_PER_MINUTE,
+    masteryPerMinuteLow: DEFAULT_MASTERY_PER_MINUTE_LOW,
+    masteryPerMinuteHigh: DEFAULT_MASTERY_PER_MINUTE_HIGH,
     pointsPerRep: DEFAULT_POINTS_PER_REP
   })
 }

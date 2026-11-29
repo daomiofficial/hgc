@@ -13,7 +13,7 @@
  */
 
 import {defineStore} from 'pinia'
-import {ref} from 'vue'
+import {ref, watch} from 'vue'
 
 import {DEFAULT_TRAINING_CATEGORY} from '@/data/workout/videoCategories'
 import {CHARACTER_POINT_STAT_IDS} from '@/data/profile/characterPoints'
@@ -38,7 +38,11 @@ import {
   normalizeLayoutStrategy
 } from '@/data/skilltree/layoutStrategies'
 import {
+  DEFAULT_MASTERY_PER_MINUTE,
+  DEFAULT_MASTERY_PER_MINUTE_HIGH,
+  DEFAULT_MASTERY_PER_MINUTE_LOW,
   DEFAULT_POINTS_PER_MINUTE,
+  DEFAULT_POINTS_PER_MINUTE_HIGH,
   DEFAULT_POINTS_PER_MINUTE_LOW,
   DEFAULT_POINTS_PER_REP,
   normalizeTrackingPoints
@@ -74,7 +78,16 @@ export const useSkillTreeSettingsStore = defineStore(
 
     const defaults = {
       masteryShine: true,
+      // Node zoomt bei Maus-Hover oder Einzelauswahl auf 2x (rein visuell).
+      nodeHoverZoom: false,
       design: 'arcane',
+      // Farbsatz der Rarity-Farben: 'default' (aktuelle Palette) oder
+      // 'neon' (helle, schimmernde Neon-Variante derselben Reihenfolge).
+      colorDesign: 'default',
+      // Fokus-Hervorhebung (Phase 2): 'off' = bisheriges Verhalten,
+      // 'focus' = reine Fokus-Staffel, 'focus-default' = State-Dämpfung
+      // plus Fokus-Glow.
+      focusMode: 'off',
       // Kombinierbare Fortschritts-Bausteine am Node (Kreise/Balken/Striche/Rahmen).
       nodeProgressModes: [...DEFAULT_NODE_PROGRESS_MODES],
       // Kreise: inline in der Node oder am Rand (halb außen).
@@ -102,9 +115,13 @@ export const useSkillTreeSettingsStore = defineStore(
       // Zuletzt beim Skill-Tracking gewählte Kategorie.
       lastTrainingCategory: DEFAULT_TRAINING_CATEGORY,
       // Zentrale Tracking-Raten: Punkte pro Minute (Wissen/Workout)
-      // und pro Rep. Profil und Skilltree lesen/schreiben diese Werte.
+      // und pro Rep. Drei Impact-Stufen für XP und Mastery.
       trackingPointsPerMinute: DEFAULT_POINTS_PER_MINUTE,
       trackingPointsPerMinuteLow: DEFAULT_POINTS_PER_MINUTE_LOW,
+      trackingPointsPerMinuteHigh: DEFAULT_POINTS_PER_MINUTE_HIGH,
+      trackingMasteryPerMinute: DEFAULT_MASTERY_PER_MINUTE,
+      trackingMasteryPerMinuteLow: DEFAULT_MASTERY_PER_MINUTE_LOW,
+      trackingMasteryPerMinuteHigh: DEFAULT_MASTERY_PER_MINUTE_HIGH,
       trackingPointsPerRep: DEFAULT_POINTS_PER_REP,
       // Belohnungs-Zahl einzeln (20 × "+1 XP") oder gesammelt ("+20 XP").
       trackingAnimateIndividually: false,
@@ -158,13 +175,18 @@ export const useSkillTreeSettingsStore = defineStore(
       // Getrennt von `customSkillTrees`, damit auch Seeds umbenannt werden
       // können, ohne die Seed-Daten zu verändern.
       skillTreeTitles: {},
+      // Kategorie je Tree (aktuell nur 'class' für Klassen-Trees).
+      skillTreeCategories: {},
       // Expand/Collapse-Zustand eingebetteter Sub-Trees:
       // { 'mainId:subTreeId': {expanded: boolean} }
       subtreeViewState: {}
     }
 
     const masteryShine = ref(defaults.masteryShine)
+    const nodeHoverZoom = ref(defaults.nodeHoverZoom)
     const design = ref(defaults.design)
+    const colorDesign = ref(defaults.colorDesign)
+    const focusMode = ref(defaults.focusMode)
     const nodeProgressModes = ref([...defaults.nodeProgressModes])
     const nodeBadgePlacement = ref(defaults.nodeBadgePlacement)
     const coverLayout = ref(defaults.coverLayout)
@@ -179,6 +201,10 @@ export const useSkillTreeSettingsStore = defineStore(
     const lastTrainingCategory = ref(defaults.lastTrainingCategory)
     const trackingPointsPerMinute = ref(defaults.trackingPointsPerMinute)
     const trackingPointsPerMinuteLow = ref(defaults.trackingPointsPerMinuteLow)
+    const trackingPointsPerMinuteHigh = ref(defaults.trackingPointsPerMinuteHigh)
+    const trackingMasteryPerMinute = ref(defaults.trackingMasteryPerMinute)
+    const trackingMasteryPerMinuteLow = ref(defaults.trackingMasteryPerMinuteLow)
+    const trackingMasteryPerMinuteHigh = ref(defaults.trackingMasteryPerMinuteHigh)
     const trackingPointsPerRep = ref(defaults.trackingPointsPerRep)
     const trackingAnimateIndividually = ref(defaults.trackingAnimateIndividually)
     const trackCharacterPoints = ref(defaults.trackCharacterPoints)
@@ -188,6 +214,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const hiddenSkillTrees = ref([...defaults.hiddenSkillTrees])
     const skillTreeOrder = ref([...defaults.skillTreeOrder])
     const skillTreeTitles = ref({...defaults.skillTreeTitles})
+    const skillTreeCategories = ref({...defaults.skillTreeCategories})
     const skillHighlightMode = ref(defaults.skillHighlightMode)
     const skillHighlightStyle = ref(defaults.skillHighlightStyle)
     const skillHighlightRange = ref(defaults.skillHighlightRange)
@@ -229,25 +256,59 @@ export const useSkillTreeSettingsStore = defineStore(
     }
 
     async function loadStore() {
+      // Während des Ladens nicht zurückschreiben (Watcher unten).
+      persistEnabled = false
+
       const saved = await storageService.load(
         STORAGE_KEYS.skilltreeSettings
       )
 
       if (!saved) {
+        persistEnabled = true
         return
       }
 
       masteryShine.value = saved.masteryShine ?? defaults.masteryShine
+      nodeHoverZoom.value = saved.nodeHoverZoom ?? defaults.nodeHoverZoom
 
       // Migration: Der frühere Border-Stil "Arcane Glow" war in Wahrheit
       // Arcane + Fortschritts-Ring. Beim Laden sauber trennen.
       const legacyArcaneGlow = saved.design === 'arcaneglow'
+      // Das frühere "Neon Shadow Inside" heißt jetzt "Neon Shadow Inset".
+      const legacyNeonShadowInside = saved.design === 'neon-shadow-inside'
 
       design.value = legacyArcaneGlow
         ? 'arcane'
-        : (['modern', 'fantasy', 'arcane'].includes(saved.design)
-          ? saved.design
-          : defaults.design)
+        : legacyNeonShadowInside
+          ? 'neon-shadow-inset'
+          : ([
+            'modern',
+            'fantasy',
+            'arcane',
+            'neon-shadow',
+            'neon',
+            'neon-shadow-inset',
+            'neon-full-body',
+            'neon-full-body-borderless'
+          ].includes(saved.design)
+            ? saved.design
+            : defaults.design)
+
+      colorDesign.value = [
+        'default',
+        'neon',
+        'nico',
+        'nico-earth',
+        'pastel',
+        'inferno',
+        'heatmap'
+      ].includes(saved.colorDesign)
+        ? saved.colorDesign
+        : defaults.colorDesign
+
+      focusMode.value = ['off', 'focus', 'focus-default'].includes(saved.focusMode)
+        ? saved.focusMode
+        : defaults.focusMode
 
       // Migration des früheren Einzel-Stils auf die kombinierbaren Bausteine.
       const legacyProgressStyle = saved.nodeProgressStyle
@@ -300,6 +361,22 @@ export const useSkillTreeSettingsStore = defineStore(
       trackingPointsPerMinuteLow.value = normalizeTrackingPoints(
         saved.trackingPointsPerMinuteLow,
         defaults.trackingPointsPerMinuteLow
+      )
+      trackingPointsPerMinuteHigh.value = normalizeTrackingPoints(
+        saved.trackingPointsPerMinuteHigh,
+        defaults.trackingPointsPerMinuteHigh
+      )
+      trackingMasteryPerMinute.value = normalizeTrackingPoints(
+        saved.trackingMasteryPerMinute,
+        defaults.trackingMasteryPerMinute
+      )
+      trackingMasteryPerMinuteLow.value = normalizeTrackingPoints(
+        saved.trackingMasteryPerMinuteLow,
+        defaults.trackingMasteryPerMinuteLow
+      )
+      trackingMasteryPerMinuteHigh.value = normalizeTrackingPoints(
+        saved.trackingMasteryPerMinuteHigh,
+        defaults.trackingMasteryPerMinuteHigh
       )
       trackingPointsPerRep.value = normalizeTrackingPoints(
         saved.trackingPointsPerRep,
@@ -355,6 +432,20 @@ export const useSkillTreeSettingsStore = defineStore(
             )
           )
           : {...defaults.skillTreeTitles}
+
+      const savedCategories = saved.skillTreeCategories
+      skillTreeCategories.value =
+        savedCategories &&
+        typeof savedCategories === 'object' &&
+        !Array.isArray(savedCategories)
+          ? Object.fromEntries(
+            Object.entries(savedCategories).filter(
+              ([id, category]) =>
+                typeof id === 'string' &&
+                ['class', 'general'].includes(category)
+            )
+          )
+          : {...defaults.skillTreeCategories}
 
       skillHighlightMode.value =
         [
@@ -433,59 +524,108 @@ export const useSkillTreeSettingsStore = defineStore(
         !Array.isArray(saved.subtreeViewState)
           ? {...saved.subtreeViewState}
           : {...defaults.subtreeViewState}
+
+      // Erst nach dem Laden darf automatisch gespeichert werden – sonst
+      // würden die Defaults den gespeicherten Stand überschreiben.
+      persistEnabled = true
+    }
+
+    // Einzige Quelle für gespeicherte Settings – wird auch vom Watcher
+    // genutzt, damit Änderungen auf jeder Seite persistiert werden.
+    function persistedState() {
+      return {
+        masteryShine: masteryShine.value,
+        nodeHoverZoom: nodeHoverZoom.value,
+        design: design.value,
+        colorDesign: colorDesign.value,
+        focusMode: focusMode.value,
+        nodeProgressModes: nodeProgressModes.value,
+        nodeBadgePlacement: nodeBadgePlacement.value,
+        coverLayout: coverLayout.value,
+        transparentMode: transparentMode.value,
+        connectionArrows: connectionArrows.value,
+        connectionStyle: connectionStyle.value,
+        hoverHighlight: hoverHighlight.value,
+        defaultEdgeType: defaultEdgeType.value,
+        layoutSpacing: layoutSpacing.value,
+        hauptpfadLayout: hauptpfadLayout.value,
+        activeSkillTreeId: activeSkillTreeId.value,
+        lastTrainingCategory: lastTrainingCategory.value,
+        trackingPointsPerMinute: trackingPointsPerMinute.value,
+        trackingPointsPerMinuteLow: trackingPointsPerMinuteLow.value,
+        trackingPointsPerMinuteHigh: trackingPointsPerMinuteHigh.value,
+        trackingMasteryPerMinute: trackingMasteryPerMinute.value,
+        trackingMasteryPerMinuteLow: trackingMasteryPerMinuteLow.value,
+        trackingMasteryPerMinuteHigh: trackingMasteryPerMinuteHigh.value,
+        trackingPointsPerRep: trackingPointsPerRep.value,
+        trackingAnimateIndividually: trackingAnimateIndividually.value,
+        trackCharacterPoints: trackCharacterPoints.value,
+        buttonDesign: buttonDesign.value,
+        customSkillTrees: customSkillTrees.value,
+        workoutSkillPlaylist: workoutSkillPlaylist.value,
+        hiddenSkillTrees: hiddenSkillTrees.value,
+        skillTreeOrder: skillTreeOrder.value,
+        skillTreeTitles: skillTreeTitles.value,
+        skillTreeCategories: skillTreeCategories.value,
+        skillHighlightMode: skillHighlightMode.value,
+        skillHighlightStyle: skillHighlightStyle.value,
+        skillHighlightRange: skillHighlightRange.value,
+        skillUnlockAnimation: skillUnlockAnimation.value,
+        skillLayoutPreset: skillLayoutPreset.value,
+        skillSelectionMode: skillSelectionMode.value,
+        focusViewTreeIds: focusViewTreeIds.value,
+        focusViewScopeRoots: focusViewScopeRoots.value,
+        masteryDisplayMode: masteryDisplayMode.value,
+        skillProgressDefaultDisplay: skillProgressDefaultDisplay.value,
+        skillXpDefaultDisplay: skillXpDefaultDisplay.value,
+        levelNamingStyle: levelNamingStyle.value,
+        skillTreePointStats: skillTreePointStats.value,
+        subtreeViewState: subtreeViewState.value
+      }
     }
 
     async function saveStore() {
       await storageService.save(
         STORAGE_KEYS.skilltreeSettings,
-        {
-          masteryShine: masteryShine.value,
-          design: design.value,
-          nodeProgressModes: nodeProgressModes.value,
-          nodeBadgePlacement: nodeBadgePlacement.value,
-          coverLayout: coverLayout.value,
-          transparentMode: transparentMode.value,
-          connectionArrows: connectionArrows.value,
-          connectionStyle: connectionStyle.value,
-          hoverHighlight: hoverHighlight.value,
-          defaultEdgeType: defaultEdgeType.value,
-          layoutSpacing: layoutSpacing.value,
-          hauptpfadLayout: hauptpfadLayout.value,
-          activeSkillTreeId: activeSkillTreeId.value,
-          lastTrainingCategory: lastTrainingCategory.value,
-          trackingPointsPerMinute: trackingPointsPerMinute.value,
-          trackingPointsPerMinuteLow: trackingPointsPerMinuteLow.value,
-          trackingPointsPerRep: trackingPointsPerRep.value,
-          trackingAnimateIndividually: trackingAnimateIndividually.value,
-          trackCharacterPoints: trackCharacterPoints.value,
-          buttonDesign: buttonDesign.value,
-          customSkillTrees: customSkillTrees.value,
-          workoutSkillPlaylist: workoutSkillPlaylist.value,
-          hiddenSkillTrees: hiddenSkillTrees.value,
-          skillTreeOrder: skillTreeOrder.value,
-          skillTreeTitles: skillTreeTitles.value,
-          skillHighlightMode: skillHighlightMode.value,
-          skillHighlightStyle: skillHighlightStyle.value,
-          skillHighlightRange: skillHighlightRange.value,
-          skillUnlockAnimation: skillUnlockAnimation.value,
-          skillLayoutPreset: skillLayoutPreset.value,
-          skillSelectionMode: skillSelectionMode.value,
-          focusViewTreeIds: focusViewTreeIds.value,
-          focusViewScopeRoots: focusViewScopeRoots.value,
-          masteryDisplayMode: masteryDisplayMode.value,
-          skillProgressDefaultDisplay: skillProgressDefaultDisplay.value,
-          skillXpDefaultDisplay: skillXpDefaultDisplay.value,
-          levelNamingStyle: levelNamingStyle.value,
-          skillTreePointStats: skillTreePointStats.value,
-          subtreeViewState: subtreeViewState.value
-        }
+        persistedState()
       )
     }
+
+    /*
+     * Persistenz zentral im Store: Änderungen an Design/Color Design und
+     * allen übrigen Settings landen so auch dann im Storage (und damit im
+     * Auto-Sync zum Nutzerkonto), wenn die Settings-UI nicht montiert war.
+     * Kurz entprellt, damit Slider/Toggles nicht jeden Zwischenwert schreiben.
+     */
+    let persistEnabled = false
+    let persistTimer = null
+
+    watch(
+      persistedState,
+      () => {
+        if (!persistEnabled) {
+          return
+        }
+
+        if (persistTimer !== null) {
+          clearTimeout(persistTimer)
+        }
+
+        persistTimer = setTimeout(() => {
+          persistTimer = null
+          saveStore()
+        }, 250)
+      },
+      {deep: true}
+    )
 
     function resetStore() {
 
       masteryShine.value = defaults.masteryShine
+      nodeHoverZoom.value = defaults.nodeHoverZoom
       design.value = defaults.design
+      colorDesign.value = defaults.colorDesign
+      focusMode.value = defaults.focusMode
       nodeProgressModes.value = [...defaults.nodeProgressModes]
       nodeBadgePlacement.value = defaults.nodeBadgePlacement
       coverLayout.value = defaults.coverLayout
@@ -500,6 +640,10 @@ export const useSkillTreeSettingsStore = defineStore(
       lastTrainingCategory.value = defaults.lastTrainingCategory
       trackingPointsPerMinute.value = defaults.trackingPointsPerMinute
       trackingPointsPerMinuteLow.value = defaults.trackingPointsPerMinuteLow
+      trackingPointsPerMinuteHigh.value = defaults.trackingPointsPerMinuteHigh
+      trackingMasteryPerMinute.value = defaults.trackingMasteryPerMinute
+      trackingMasteryPerMinuteLow.value = defaults.trackingMasteryPerMinuteLow
+      trackingMasteryPerMinuteHigh.value = defaults.trackingMasteryPerMinuteHigh
       trackingPointsPerRep.value = defaults.trackingPointsPerRep
       trackingAnimateIndividually.value = defaults.trackingAnimateIndividually
       trackCharacterPoints.value = defaults.trackCharacterPoints
@@ -509,6 +653,7 @@ export const useSkillTreeSettingsStore = defineStore(
       hiddenSkillTrees.value = [...defaults.hiddenSkillTrees]
       skillTreeOrder.value = [...defaults.skillTreeOrder]
       skillTreeTitles.value = {...defaults.skillTreeTitles}
+      skillTreeCategories.value = {...defaults.skillTreeCategories}
       skillHighlightMode.value = defaults.skillHighlightMode
       skillHighlightStyle.value = defaults.skillHighlightStyle
       skillHighlightRange.value = defaults.skillHighlightRange
@@ -543,7 +688,10 @@ export const useSkillTreeSettingsStore = defineStore(
 
     return {
       masteryShine,
+      nodeHoverZoom,
       design,
+      colorDesign,
+      focusMode,
       nodeProgressModes,
       nodeBadgePlacement,
       coverLayout,
@@ -558,6 +706,10 @@ export const useSkillTreeSettingsStore = defineStore(
       lastTrainingCategory,
       trackingPointsPerMinute,
       trackingPointsPerMinuteLow,
+      trackingPointsPerMinuteHigh,
+      trackingMasteryPerMinute,
+      trackingMasteryPerMinuteLow,
+      trackingMasteryPerMinuteHigh,
       trackingPointsPerRep,
       trackingAnimateIndividually,
       trackCharacterPoints,
@@ -567,6 +719,7 @@ export const useSkillTreeSettingsStore = defineStore(
       hiddenSkillTrees,
       skillTreeOrder,
       skillTreeTitles,
+      skillTreeCategories,
       skillHighlightMode,
       skillHighlightStyle,
       skillHighlightRange,

@@ -1,6 +1,7 @@
 <template>
   <div :class="index > 0 ? 'q-mt-md' : ''">
     <bar-module v-if="type === 'bar'" :id="id" />
+    <vitals-module v-else-if="type === 'vitals'" :id="id" />
     <ticker-module v-else-if="type === 'ticker'" :id="id" />
     <timer-module v-else-if="type === 'timer'" :id="id" />
     <quests-module v-else-if="type === 'quests'" :id="id" />
@@ -19,6 +20,7 @@ import DailyQuestsModule from '@/components/RLG/modules/DailiesModule.vue'
 import SleepModule from '@/components/RLG/modules/SleepModule.vue'
 import NoteModule from '@/components/RLG/modules/NoteModule.vue'
 import BarModule from '@/components/RLG/modules/BarModule.vue'
+import VitalsModule from '@/components/RLG/modules/VitalsModule.vue'
 
 defineProps({
   type: {

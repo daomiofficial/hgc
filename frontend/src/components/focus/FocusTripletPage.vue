@@ -43,6 +43,38 @@
         </q-btn>
       </div>
 
+      <!-- Fokus-Seite: großer Questboard-Einstieg oben mittig. -->
+      <div
+        v-if="treeId"
+        class="focus-page__hero"
+      >
+        <!-- Bewusst ohne `toolbar-btn`: Der Hero braucht Rand und Glow. -->
+        <q-btn
+          class="focus-page__hero-btn"
+          unelevated
+          no-caps
+          icon="mdi-clipboard-text-outline"
+          label="Questboard"
+          to="/questboard"
+        />
+      </div>
+
+      <!-- Übrige Triplet-Seiten: kleiner Schnellzugriff rechts. -->
+      <div
+        v-else
+        class="focus-page__quick"
+      >
+        <q-btn
+          class="toolbar-btn focus-page__quick-btn"
+          flat
+          dense
+          no-caps
+          icon="mdi-clipboard-text-outline"
+          label="Questboard"
+          to="/questboard"
+        />
+      </div>
+
       <q-separator/>
 
       <!--
@@ -310,6 +342,75 @@ function pageStyle(offset, height) {
   flex: 0 0 auto;
 
   margin-right: 6px;
+}
+
+/* Schnellzugriff-Zeile direkt unter den Reitern. */
+.focus-page__quick {
+  display: flex;
+  justify-content: flex-end;
+
+  padding: 0 8px 4px;
+}
+
+.focus-page__quick-btn {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+/*
+ * Fokus-Hero: Questboard als wichtigster Einstieg, breit und mittig unter
+ * den Reitern. Bewusst größer als ein Toolbar-Button, aber in Primärfarbe.
+ */
+.focus-page__hero {
+  display: flex;
+  justify-content: center;
+
+  padding: 10px 16px 6px;
+}
+
+.focus-page__hero-btn {
+  width: min(440px, 100%);
+  min-height: 66px;
+
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--q-primary) 45%, transparent);
+
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--q-primary);
+
+  background: color-mix(in srgb, var(--q-primary) 16%, transparent);
+  box-shadow:
+    0 0 18px color-mix(in srgb, var(--q-primary) 22%, transparent),
+    inset 0 1px 2px rgba(255, 255, 255, 0.35);
+
+  transition: background 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.focus-page__hero-btn:hover,
+.focus-page__hero-btn:focus-visible {
+  border-color: color-mix(in srgb, var(--q-primary) 70%, transparent);
+
+  background: color-mix(in srgb, var(--q-primary) 26%, transparent);
+  box-shadow:
+    0 0 24px color-mix(in srgb, var(--q-primary) 34%, transparent),
+    inset 0 1px 2px rgba(255, 255, 255, 0.4);
+}
+
+.focus-page__hero-btn :deep(.q-icon) {
+  margin-right: 10px;
+
+  font-size: 28px;
+}
+
+/* Reihenfolge im Karten-Flex: Questboard, Skilltree, Text darunter. */
+.focus-page__tree {
+  order: 1;
+}
+
+.focus-page__content {
+  order: 2;
 }
 
 /* Vorlagen-Dialog: textarea + Aktionen. */

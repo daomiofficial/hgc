@@ -52,7 +52,7 @@ Download:
   - **INFO**: "hgc-character-profile" which is the "local profile settings" one can change are OPT-IN Layer (see further down)
   - bei trigger von auth.users (new user) -> legt in profiles an display_name (E-Mail/Username)
   - enthält zusätzlich "friend_code" und später "Avatar"
-  - beim speichern von name + avatar in "hgc-character-profile" werden beide daten an "profiles" tabelle weitergegeben
+  - beim Speichern von name + avatar in "hgc-character-profile" werden beide daten an "profiles" tabelle weitergegeben
 - Friends (store: ``friendships``, functions: ``friend_overview``)
 - store: ``challenges`` (Titel, Typ, Modus, Status, Deadline)
   - (functions: ``challenge_overview``)
@@ -84,9 +84,26 @@ Upload:
 
 #### Module
 
+###### DATENSPEICHERUNG (wie es abläuft)
+Browser Cache (deleted with "Delete Browser Cache"-Browser Function! Be careful with your data!)
+- this is your local layer, no server, no data online, all on your device.
+Layer 1 (fest): BROWSER DATA-SET (Browser SPACE)
+  (vvv optional vvv)
+- `localStorage` + `indexedDB` - beides browser cache storages (TODO: localStorage ist alter coding stand, indexedDB ist Ziel für alle Stores)
+Layer 2: LOCAL DATA-SET (PC, Phone SPACE)
+- `OPFS` (aktuell nicht eingebaut) - local file system mapping to browser - local file change from inside the browser
+Layer 3: INTRANET-SYNC (PC <-> Phone)
+- (aktuell nicht eingebaut) Syncthing + Syncthing Fork übersetzen in User-Funktion (Einfacher User-Intranet Server Setup - System File Setup)
+Layer 4: CLOUD-SYNC (PC <-> Phone <-> Community Server (HUMAN GROWTH ONLINE COMMUNITY SERVER 01))
+- Daten werden (wenn funktionierend ausprogrammiert) auf einen Cloud-Server gesynced:
+- Aktueller Provider: Supabase Free Tier (voll ausgelastet, muss ersetzt werden. Plan: Java + Spring Framework - eigenes Backend, extra server günstiger tarif.)
+  - Option A: Manueller Sync (→ du bestimmst, wann was hoch und runtergeladen wird)
+  - Option B: Auto Sync (funktioniert noch nicht ganz sauber, muss ausprogrammiert werden)
+  - Option C: Community Hub -> Platform für externe Inhalte von unserer Growth Community.
+
 ###### Modul: **Offline-Files** (FSA - File System Access)  
 
-UI:     MainLayout -> Header -> Button (icon: "_mdi-folder-network_", label: "_header.offline_")  
+UI:     MainLayout → Header → Button (icon: "_mdi-folder-network_", label: "_header.offline_")  
 Indikator-Farben (Punkt am Button):  
 Grün (Video & Musik), Gelb (Einer verbunden), Orange (Berechtigung erneuern), Rot (Kein Zugriff), Grau (Nichts eingerichtet, unkown)  
 
@@ -96,10 +113,28 @@ requestPermission() (timeout: 30s) -> (UI) Fragt Nutzer nach Lesezugriff (führt
 Daten-Schicht:  
 indexedDB -> 2 keys (videoDirectory, musicDirectory) (enthalten Ordnername, file type) (direkter FSA-Key hidden by browser)  
 
+###### Modul: Skilltree
+
+**selection**:
+- multi-select connection change: ``bulkEdgeBuckets`` (bucket = temp data bucket of edges)
+- 
+
+###### Modul: Musik-Bibliothek & -Player
+route ``/music-library`` = Musikbibliothek
+route ``/music`` = Musik-Seite mit Player & Showcase
+store ``hgc-music``
+  hgc-music.playlists = alle playlists
+  useMusicPlayer().queue = Wiedergabeliste
+
+Online File Ändern -> To Local File Saving
+- POPM setzt nur ein "writeable" auf die lokale Datei.
+- Change Layer 1 (local file stays, overwrites local file): `renameTrackFile` versucht zuerst `FIleSystemFileHandle.move()`
+- Change Layer 2 (FALLBACK: local file is deleted & copy with new data saved): Kopie + `removeEntry()`
+
 ###### Modul: **Storyline**
 **Chat-Input**: hat ein q-menu wo autocomplete (suggestions) angeboten werden
 gespeist aus "filterStorylineIntents(message)", tippen öffnet die Liste, "pickIntent" übernimmt den Eintrag,
-Enter & Absende Button ruft "sendMessage".
+Enter & absende Button ruft "sendMessage".
 _Verarbeitung_: sendMessage nutzt "resolveStorylineIntentExact(raw)" und normalisiert den Inhalt der Nachricht über "normalizeStorylineText"
 Es wird also auf EINE Funktion pro Input beschränkt. (erstmal so lassen, ist simpler so)
 Verglichen wird mit 3 Quellen: value, label, synonyms.
@@ -110,6 +145,27 @@ Am Ende läuft alles über: SendIntent(button, label)
 Laufende Questline: questlineRunner (store) -> questlineRunner.openQuestlineNow() / .startQuestline()
 
 Neu: storeActivities for "walk" mit km / duration eingabe
+
+**REWARD SYSTEM**: xp, mp, levels, statistics
+XP = Experience, MP = Mastery
+``RewardAnimation.vue`` = Einstieg (play() und props)
+``FloatingRewardLayer.vue`` = Animations-Layer
+``rewardStyles.js`` = Styles-Layer
+storeStoryline.addEntry() = kind: "message"
+- **message** = narrator/user bubble
+- options = antwort-/auswahlfläche in der bubble (?)
+- action / start = schmale ereigniszeile (dev)
+- **rewards** = questline/ausflug reward karte (summary rewards)
+- reward = einzelne aktivitätsbuchung.
+- session = gestrichelter Session Trenner.
+
+Historie für Storyline, Statistik & CP
+store: ``hgc-events`` (globaler history store für statistiken & punkte)
+(jedes tool bucht in seinen store)
+(ledgerService.record()	schreibt eine Zeile (Dual-Write))
+(hgc-events	hält die Zeilen, synct)
+(Storyline rendert Systemzeilen + Tages-Trenner)
+(Statistik / Charakter-XP	rechnet aus den Zeilen)
 
 #### Gedanken
 
@@ -227,7 +283,7 @@ Also <<< XXX >>> soll keine default code / readme struktur sein, das ist hier ei
 **Main Pages (Einstieg von außen)**
 - `HomePage` → `frontend/src/pages/HomePage.vue` — Einstieg Nr. 1 (Club/Tools)
 - Werkzeuge: `WorkoutBuilderPage`, `VideoLibraryPage`, `StatisticsPage`, `SkillTreePage` (+ `SkillTreesPage` Verwaltung, `SkillTreeFocusPage`, `SkillsPage`) → `pages/`
-- Alltag: `RLGPage`, `NutritionPage`, `QuestlinesPage`, `CharacterProfilePage`, `ChallengesPage`, Fokus-Tripel `FocusPage`/`OpenAwarenessPage`/`ReleasePage` → `pages/` (Header-Menü-Zeile unter Storyline in `LayoutToolbar`)
+- Alltag: `RLGPage`, `NutritionPage`, `SleepPage` (`/sleep-tracker`, Alias `/sleep`), `QuestlinesPage`, `CharacterProfilePage`, `ChallengesPage`, Fokus-Tripel `FocusPage`/`OpenAwarenessPage`/`ReleasePage` → `pages/` (Header-Menü-Zeile unter Storyline in `LayoutToolbar`)
 - Info: `AboutUsPage`, `CreditsPage`, `SystemMapPage`, `ToolsTestPage`, `DesignTestPage`, `ChangelogPage`, `ImpressumPage`, `DatenschutzPage` → `pages/`
 - Route-Einstieg: `router/routes.js` → `MainLayout` → Page
 
@@ -413,14 +469,14 @@ speichert fast nichts selbst — es liest die anderen Stores und leitet Zahlen a
 
 ### 2.1 Einstiegspunkte
 
-| UI | Aktion | schreibt |
-|---|---|---|
-| Builder-Playlist | Checkbox (Check/Uncheck) | `hgc-workout-statistics` (Eintrag + Marker) + Skill-Rewards |
-| Builder-Playlist | Satz-Chip / Reps ± / Rep-Länge | nur `sessionProgress` in `hgc-workout-builder` |
-| Builder Library-Spalte | „Track video“ | `hgc-workout-statistics` (nur Zähler, keine Rewards) |
-| Video Library | „Track video“ | `hgc-workout-statistics` (nur Zähler, keine Rewards) |
-| SkillTree-Content | „Track video“ (Workout/Wissen) | Stats + Skill-Rewards |
-| SkillTree-Detail | Track-Dialog (Reps, s/Rep, Gewicht) | `type:'skill'`-Eintrag + Mastery |
+| UI                     | Aktion                              | schreibt                                                    |
+|------------------------|-------------------------------------|-------------------------------------------------------------|
+| Builder-Playlist       | Checkbox (Check/Uncheck)            | `hgc-workout-statistics` (Eintrag + Marker) + Skill-Rewards |
+| Builder-Playlist       | Satz-Chip / Reps ± / Rep-Länge      | nur `sessionProgress` in `hgc-workout-builder`              |
+| Builder Library-Spalte | „Track video“                       | `hgc-workout-statistics` (nur Zähler, keine Rewards)        |
+| Video Library          | „Track video“                       | `hgc-workout-statistics` (nur Zähler, keine Rewards)        |
+| SkillTree-Content      | „Track video“ (Workout/Wissen)      | Stats + Skill-Rewards                                       |
+| SkillTree-Detail       | Track-Dialog (Reps, s/Rep, Gewicht) | `type:'skill'`-Eintrag + Mastery                            |
 
 ### 2.2 Entscheidungsbaum beim Check/Track
 
@@ -448,13 +504,13 @@ Buchung/Rückbuchung: `frontend/src/services/skilltree/skillTrackingRewards.js`
 
 ### 2.3 Reward-Matrix
 
-| Nutzung | interner Wert | Achse | Menge | Bedingung |
-|---|---|---|---|---|
-| Workout | `follow` | Mastery | 4 je angefangene Videominute (Default-Rate, im Profil änderbar; Fallback 5, max 120) | `active`/`mastered` |
-| Sets | `reps` | Mastery | 1 je Rep (Sätze × Reps) | `active`/`mastered` |
-| Reps | `tutorial` | Mastery | 1 je geloggtem Rep | `active`/`mastered` |
-| Wissen | `knowledge` | XP | 4 je angefangene Videominute (Default-Rate) | `available`/`active`/`mastered` |
-| Skill-Rep-Dialog | `type:'skill'` | Mastery | 1 je Rep | `active`/`mastered` |
+| Nutzung          | interner Wert  | Achse   | Menge                                                                                | Bedingung                       |
+|------------------|----------------|---------|--------------------------------------------------------------------------------------|---------------------------------|
+| Workout          | `follow`       | Mastery | 4 je angefangene Videominute (Default-Rate, im Profil änderbar; Fallback 5, max 120) | `active`/`mastered`             |
+| Sets             | `reps`         | Mastery | 1 je Rep (Sätze × Reps)                                                              | `active`/`mastered`             |
+| Reps             | `tutorial`     | Mastery | 1 je geloggtem Rep                                                                   | `active`/`mastered`             |
+| Wissen           | `knowledge`    | XP      | 4 je angefangene Videominute (Default-Rate)                                          | `available`/`active`/`mastered` |
+| Skill-Rep-Dialog | `type:'skill'` | Mastery | 1 je Rep                                                                             | `active`/`mastered`             |
 
 Caps: Mastery 0–10.000, XP 0–3.000. `locked` bekommt nichts.
 
@@ -502,10 +558,10 @@ flowchart LR
 
 ### 2.6 XP — zwei getrennte Systeme
 
-| System | Quelle | gespeichert in | Anzeige |
-|---|---|---|---|
-| **Skill-XP** | Wissen-Videos (1/Minute) | `node.data.xp` in `hgc-skilltrees` | Skill-Detail: XP-Balken/Stufe; Node je nach XP-Stil |
-| **Charakter-XP** | abgeleitet aus Aktivität | **nirgends** (Computed) | Profil: Level + XP-Bar |
+| System           | Quelle                   | gespeichert in                     | Anzeige                                             |
+|------------------|--------------------------|------------------------------------|-----------------------------------------------------|
+| **Skill-XP**     | Wissen-Videos (1/Minute) | `node.data.xp` in `hgc-skilltrees` | Skill-Detail: XP-Balken/Stufe; Node je nach XP-Stil |
+| **Charakter-XP** | abgeleitet aus Aktivität | **nirgends** (Computed)            | Profil: Level + XP-Bar                              |
 
 ```mermaid
 flowchart LR
@@ -556,16 +612,16 @@ Stufen-Aufstieg beim Loggen: `submitTrackSkill` vergleicht vor/nach der Buchung 
 
 ### 2.8 Wo erscheint was
 
-| Anzeige | zeigt | liest aus |
-|---|---|---|
-| Builder-Zeile | Plan, Chips, Check, Skill-Link, Broken-Link | `hgc-workout-builder` + `hgc-skilltrees` |
-| Player-Menü | Sätze/Reps, Link-Status | Builder + Skilltrees |
-| Toast nach Check | `+N Mastery` / `+N XP` | Commit-Marker |
-| Statistics → Workout | Einträge, Reps, Zeit, Kategorie | `hgc-workout-statistics` |
+| Anzeige                | zeigt                                                   | liest aus                                         |
+|------------------------|---------------------------------------------------------|---------------------------------------------------|
+| Builder-Zeile          | Plan, Chips, Check, Skill-Link, Broken-Link             | `hgc-workout-builder` + `hgc-skilltrees`          |
+| Player-Menü            | Sätze/Reps, Link-Status                                 | Builder + Skilltrees                              |
+| Toast nach Check       | `+N Mastery` / `+N XP`                                  | Commit-Marker                                     |
+| Statistics → Workout   | Einträge, Reps, Zeit, Kategorie                         | `hgc-workout-statistics`                          |
 | Statistics → Charakter | Charakter-XP/Quellen, Mastery/Skill-XP, Charakterpunkte | `useCharacterStats` + `hgc-skilltrees` + Settings |
-| Skill-Detail | XP + Mastery + Status | `hgc-skilltrees` |
-| Profil → Stats | Quests, Reps, Zeit, aktive Tage, Mastery, Charakter-XP | alle Stats-Stores |
-| Profil → Werte | Charakterwerte | Skill-Mastery (abgeleitet) |
+| Skill-Detail           | XP + Mastery + Status                                   | `hgc-skilltrees`                                  |
+| Profil → Stats         | Quests, Reps, Zeit, aktive Tage, Mastery, Charakter-XP  | alle Stats-Stores                                 |
+| Profil → Werte         | Charakterwerte                                          | Skill-Mastery (abgeleitet)                        |
 
 ---
 
@@ -666,18 +722,18 @@ flowchart LR
 
 ## 7. Store-, Sync- & Backup-Matrix (nur relevant für diese Flüsse)
 
-| Store | Inhalt | Sync | Backup |
-|---|---|---|---|
-| `hgc-workout-builder` | aktuelle Playlist, Session, lokale Reps/Sätze | nein | ja |
-| `hgc-workouts` | Templates (Playlist + `skillRef`) | ja | ja |
-| `hgc-video-library` | Videos, Tags, `localFilePath` | nein | ja |
-| `hgc-workout-statistics` | Einträge, Marker, Rewards | ja | ja |
-| `hgc-skilltrees` | Nodes inkl. `mastery`/`xp`; pro Tree `updatedAt`/`contentHash` (Transport noch Whole-Store) | ja | ja |
-| `hgc-nutrition` | Tagebuch, Ziele, Pins, zuletzt verwendet, Rezept-Schnellwahl, Rezepte, eigene Foods | ja | ja |
-| `hgc-quest-statistics` | Quest-Fortschritt | ja | ja |
-| `hgc-character-profile` | Profil + Karten-Konfiguration | ja | ja |
-| `hgc-activities` | Aktivitäten (walk/hike/run): Dauer + Distanz je Eintrag, Herkunft `measured`/`estimated` | ja | ja |
-| `hgc-music` | Tracks/Playlists (Pfade) | nein | ja |
+| Store                    | Inhalt                                                                                      | Sync | Backup |
+|--------------------------|---------------------------------------------------------------------------------------------|------|--------|
+| `hgc-workout-builder`    | aktuelle Playlist, Session, lokale Reps/Sätze                                               | nein | ja     |
+| `hgc-workouts`           | Templates (Playlist + `skillRef`)                                                           | ja   | ja     |
+| `hgc-video-library`      | Videos, Tags, `localFilePath`                                                               | nein | ja     |
+| `hgc-workout-statistics` | Einträge, Marker, Rewards                                                                   | ja   | ja     |
+| `hgc-skilltrees`         | Nodes inkl. `mastery`/`xp`; pro Tree `updatedAt`/`contentHash` (Transport noch Whole-Store) | ja   | ja     |
+| `hgc-nutrition`          | Tagebuch, Ziele, Pins, zuletzt verwendet, Rezept-Schnellwahl, Rezepte, eigene Foods         | ja   | ja     |
+| `hgc-quest-statistics`   | Quest-Fortschritt                                                                           | ja   | ja     |
+| `hgc-character-profile`  | Profil + Karten-Konfiguration                                                               | ja   | ja     |
+| `hgc-activities`         | Aktivitäten (walk/hike/run): Dauer + Distanz je Eintrag, Herkunft `measured`/`estimated`    | ja   | ja     |
+| `hgc-music`              | Tracks/Playlists (Pfade)                                                                    | nein | ja     |
 
 Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 
@@ -751,6 +807,8 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 
 ### 11.3 RLG-Module als Dialog (Questline-Anbindung)
 - **Wrapper:** `components/RLG/RLGModuleDialog.vue` – einheitlicher Rahmen (Typ-Caption + Close, scrollbarer Body; Desktop `min(720px, 96vw)` / 90 vh, Mobil vollflächig). Rendert **unveränderte** Module über `ModuleSelector`.
+- **Status-Bars (`vitals`):** `VitalsModule.vue` – drei `q-linear-progress`-Balken: XP (`levelXp/xpPerLevel`), MASTERY (`masteryTotal/100000`), HP (Demo). Beide Live-Werte kommen aus `useCharacterStats`; Rechte RLG-Seite wird nur bei leerem Layout mit dem Seed belegt (`page-store.loadStore`, In-Memory, kein Auto-Save).
+- **Selbstständige Module:** `SELF_CONTAINED_MODULE_TYPES` (`data/RLG/rlgModuleTypes.js`, aktuell `sleep`) dürfen im `RLGModuleDialog` ohne gespeicherte RLG-Instanz rendern (synthetische ID, `data: []`); `SleepModule` nutzt dann lokale Anzeige-Daten (Titel/`rangeDays`) statt des Page-Stores.
 - **Auflösung:** `useRLGPagesStore.findModule(moduleId)` (bevorzugt, alle drei Seiten) oder erster Eintrag von `moduleType`; fehlt das Modul, zeigt der Dialog einen Hinweis + „Zur RLG-Seite".
 - **Öffnen:** `useRLGModuleDialogStore.openModule({moduleId|moduleType, title?, persistent?})` (`stores/RLG/module-dialog-store.js`); Host global in `MainLayout`. Kein neuer Storage-Key, kein Sync.
 - **Anbindung:** `open-rlg-module` (Editor: Modultyp + optionales konkretes Modul per ID/Titel; Default Sleep) und `track-sleep` (`openModule`) pausieren die Queue und öffnen den Dialog; `RLGModuleDialog` meldet `hide`, dann setzt `resumeQueue()` die Queue fort. ID gewinnt, Typ ist Fallback. Timer bewusst nicht als Dialog, weil Schließen das Modul unmountet und den Worker beendet.

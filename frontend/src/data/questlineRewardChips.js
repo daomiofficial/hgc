@@ -76,7 +76,7 @@ export function buildQuestlineRewardChips(delta) {
       pointChip(
         'level',
         'mdi-arrow-up-bold',
-        `Level ${delta.levelFrom} → ${delta.levelTo}`,
+        `Level ${delta.levelTo}!`,
         'level'
       )
     )

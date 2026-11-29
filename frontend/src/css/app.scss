@@ -233,3 +233,14 @@ body.body--dark .hgc-fade-separator::after {
 .q-notification.hgc-notification--dragging {
   cursor: grabbing;
 }
+
+/*
+ * Default-Klasse für „Mehr anzeigen"-Toggles (Reward-Karten, künftige
+ * aufklappbare Blöcke): klein, textbasiert, Primary, ohne Kapsel.
+ * Immer zusammen mit `toolbar-btn` verwenden (Button-Grundregel).
+ */
+.hgc-more-toggle {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}

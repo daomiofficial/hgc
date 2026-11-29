@@ -120,7 +120,7 @@
 
         <!-- Title, Description & Classification -->
         <q-item-section class="col quest-text">
-          <div class="quest-title" :class="questTitleDifficultyClass(quest)">
+          <div class="quest-title" :class="questTitleClass(quest)">
             {{ quest.name }}
           </div>
 
@@ -319,7 +319,7 @@ import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 
 import CounterPopup from '@/components/RLG/modules/assets/CounterPopup.vue'
-import {difficultyClass, priorityClass, questTypes} from '@/data/RLG/questClassification'
+import {difficultyClass, priorityClass, questSeverityClass, questTypes} from '@/data/RLG/questClassification'
 import {difficultyIcon} from '@/data/RLG/questDifficultyIcons'
 import {questRewardXp} from '@/data/RLG/questDifficultyRewards'
 import {useFloatingRewards} from '@/composables/useFloatingRewards'
@@ -628,6 +628,7 @@ function onQuestValueChange(value) {
       spawn({
         type: 'xp',
         amount: xp,
+        source: 'Quest',
         x: rect ? rect.left + rect.width / 2 : undefined,
         y: rect ? rect.top + rect.height / 2 : undefined
       })
@@ -681,14 +682,15 @@ function questDifficultyClass(entry) {
   return difficultyClass(entry?.difficulty)
 }
 
-// Titel-Färbung nur, wenn der globale Farb-Toggle aktiv ist. Das Difficulty-
-// Icon bleibt unabhängig davon in seiner Stufenfarbe.
-function questTitleDifficultyClass(entry) {
+// Titel-Färbung folgt dem höheren Grad aus Priorität und Schwierigkeit und
+// ist nur aktiv, wenn der globale Farb-Toggle an ist. Das Difficulty-Icon
+// bleibt unabhängig davon in seiner eigenen Stufenfarbe.
+function questTitleClass(entry) {
   if (!rlgSettingsStore.settings.showQuestDifficultyColors) {
     return ''
   }
 
-  return questDifficultyClass(entry)
+  return questSeverityClass(entry)
 }
 
 // „Keine“ fragt nie; „Unklar“ immer; der Default nur mit der Einstellung.
@@ -724,6 +726,7 @@ function spawnQuestReward(event) {
   spawn({
     type: 'xp',
     amount: xp,
+    source: 'Quest',
     x: event?.clientX,
     y: event?.clientY
   })

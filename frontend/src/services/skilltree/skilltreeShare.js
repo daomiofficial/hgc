@@ -127,7 +127,7 @@ export async function importSkilltreeShare(payload) {
     nodeIndex++
 
     const newId = `${id}-node-${nodeIndex}`
-    const type = ['header', 'externalLink', 'text', 'content'].includes(node.type)
+    const type = SHARE_NODE_TYPES.includes(node.type)
       ? node.type
       : 'skill'
 
@@ -277,12 +277,23 @@ function createUniqueTreeId(title, catalog) {
  * @param {Array} skills
  * @returns {Array}
  */
+const SHARE_NODE_TYPES = [
+  'skill',
+  'class',
+  'header',
+  'externalLink',
+  'text',
+  'content'
+]
+
+function normalizeShareNodeType(type) {
+  return SHARE_NODE_TYPES.includes(type) ? type : 'skill'
+}
+
 function materializeSeedNodes(skills) {
   return (Array.isArray(skills) ? skills : []).map(skill => ({
     id: skill.id,
-    type: skill.type === 'header'
-      ? 'header'
-      : (skill.type === 'externalLink' ? 'externalLink' : 'skill'),
+    type: normalizeShareNodeType(skill.type),
     position: {
       x: Number(skill.position?.x) || 0,
       y: Number(skill.position?.y) || 0

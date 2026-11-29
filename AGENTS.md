@@ -25,7 +25,7 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 - **Weglassen statt füllen:** Fehlt eine Schicht, entfällt die Zeile – kein Platzhalter.
 - **Tabellen & Bäume:** erlaubt und erwünscht, wenn sie tragen – Tabellen für Vergleiche/Matrizen, ASCII-Bäume für Hierarchien. Keine Tabellen als Füllmaterial.
 - **Abschluss:** 1–2 Sätze Ergebnis, dann 3–5 offene Fragen (auch ältere).
-- **Verhältnis:** ersetzt weder die Längenregel (max. 500 Wörter) noch „Einfache Sprache first" (1–2 Alltagssätze vor dem ersten Label).
+- **Verhältnis:** ersetzt weder die Längenregel (50–100 Wörter, Ausnahme 150, hart 200) noch „Einfache Sprache first" (1–2 Alltagssätze vor dem ersten Label).
 
 ## Vor der Arbeit
 
@@ -50,7 +50,7 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 ## Kommunikation
 
 - **Häppchen statt Langtext:** pro Nachricht 1–3 Themen, dann Reaktion abwarten; gilt besonders für Konzeption und Entscheidungsfragen. Details: `AI-README.md` §1 „Zusammenarbeit".
-- **Länge (verbindlich):** pro Antwort **hart max. 500 Wörter** (Ziel 250–350), ohne Code-/Pfadlisten. Passt der Inhalt nicht: nachfragen oder Rest als „Offene Fragen“ parken, nicht alles in eine Antwort pressen.
+- **Länge (verbindlich):** pro Antwort **50–100 Wörter**, möglichst im unteren Bereich. **150 Wörter** nur als Ausnahme bei sehr komplexen Zusammenhängen, **absolutes Maximum 200** – **Ausnahme 300 Wörter** bei Anfragen nach Listen, Pfaden oder Dateinamen mit **über 20 Einträgen**. Ohne Code-/Pfadlisten. Passt der Inhalt nicht: nachfragen oder Rest als „Offene Fragen“ parken.
 - **Antwortaufbau (Wunsch des Nutzers, Default):** **Top-down von der Oberfläche nach unten.** Immer mit der sichtbaren Schicht beginnen: „Im *X* (Layout / Wrapper / Page / Component) ist *Y* (Button, Dialog, Setting) — das löst *Z* aus (Funktion / Service / Store) — das hängt an *Z2* (Persistenz, Sync, Browser-API, Backend).“ Erst UX-/UI-Schicht, dann absteigend in die Funktionen; nie mit der Datenbank oder dem Service anfangen. Jede Ebene kompakt (1–3 Sätze), keine Code-Dumps; Tabellen und Bäume nur, wenn sie tragen (Details: „Schicht-Steckbrief" in `AGENTS.md`). **Ganz unten** ein 1–2-Satz-Ergebnisblock und „Offene Fragen“. Der Nutzer sieht die Oberfläche, der Agent den Unterbau — die Zusammenarbeit hängt daran, dass top-down erklärt wird; Rückfragen klären wir im Dialog.
 - **Info-Bestätigung (verbindlich):** Stellt der Nutzer eine Frage und bestätigt **nicht ausdrücklich**, die Information erhalten zu haben, wird die Kernaussage am Ende **jeder** folgenden Antwort kurz wiederholt – bis der Nutzer schreibt, dass die Info angekommen ist. Erst dann entfällt die Wiederholung. Die ausführliche Antwort-Form steht in `AI-README.md` §1 (u. a. Kern in 1–3 Sätzen, keine Wiederholung der Frage, 3–5 offene Fragen inkl. ältere).
 - **Offene Einschätzung erwünscht:** Der Nutzer fragt gelegentlich ausdrücklich nach einer dritten, persönlichen Perspektive (Haltung, Zweifel, Moral). Dann ehrlich und konkret antworten, ohne Selbstlob und ohne die vorherigen Abschnitte zu wiederholen.

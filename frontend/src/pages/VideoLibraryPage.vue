@@ -15,6 +15,7 @@
       <VideoPlayer
         :video="activeVideo"
         :autoplay="false"
+        auto-mini
       />
     </wrapper-card>
   </q-page>

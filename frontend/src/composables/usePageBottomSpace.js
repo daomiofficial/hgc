@@ -11,9 +11,10 @@
  * -------------------------------------------------------------------------
  */
 
-// Skilltree (Canvas) und Music (eigene Bühne) lassen Overlays über dem
-// Inhalt liegen – dort kein zusätzlicher Freiraum.
-export const NARRATOR_PADDING_EXCLUDED_ROUTES = new Set(['/skill-tree', '/music'])
+// Skilltree (Canvas) lässt Overlays über dem Inhalt liegen – dort kein
+// zusätzlicher Freiraum. `/music` nutzt inzwischen ebenfalls den Overlay-
+// Player und bekommt den Freiraum regulär.
+export const NARRATOR_PADDING_EXCLUDED_ROUTES = new Set(['/skill-tree'])
 
 // Höhe der Audio-Player-Leiste inkl. Abstand (grob, bewusst großzügig).
 export const PLAYER_BOTTOM_SPACE = 96

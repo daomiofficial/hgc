@@ -60,6 +60,7 @@ import {
   QUEST_REMINDER_QUESTLINE_SEED_ID,
   SKILLS_QUESTLINE_SEED_ID,
   SLEEP_QUESTLINE_SEED_ID,
+  STORYLINE_KEEPER_QUESTLINE_SEED_ID,
   TASK_QUESTLINE_SEED_ID,
   WAKE_QUESTLINE_SEED_ID,
   WORKOUT_QUESTLINE_PLACEHOLDER_BLOCK_ID,
@@ -1899,6 +1900,37 @@ function resetWakeSleepActionSeedsV36(questlines) {
 }
 
 /**
+ * Content-Version 39: Der Keeper-Dialog heißt nicht mehr „Fertig?", sondern
+ * „Weiter im Flow". Bestehende Stände werden einmalig umbenannt.
+ */
+function renameKeeperTextV39(questlines) {
+  const keeper = questlines.find(
+    questline => questline.id === STORYLINE_KEEPER_QUESTLINE_SEED_ID
+  )
+
+  if (!keeper) {
+    return false
+  }
+
+  const block = (keeper.blocks ?? []).find(item => item?.type === 'text')
+
+  if (!block) {
+    return false
+  }
+
+  const next = '<p><strong>Weiter im Flow</strong></p>'
+
+  if (block.text === next) {
+    return false
+  }
+
+  block.text = next
+  keeper.updatedAt = Date.now()
+
+  return true
+}
+
+/**
  * Content-Version 38: Task, Workout, Skills und Food werden – wie Erwachen/
  * Schlafen – reine Aktions-Questlines: ein Ziel, kein Dialog. Bestehende
  * Stände werden einmalig auf die Seed-Aktionen zurückgesetzt.
@@ -2240,6 +2272,11 @@ export const useStoreQuestlines = defineStore(
         // v38: Task, Workout, Skills und Food werden reine Aktions-Questlines.
         if (storedContentVersion < 38) {
           simplifyQuickActionSeedsV38(storedQuestlines)
+        }
+
+        // v39: Keeper-Text „Fertig?" → „Weiter im Flow".
+        if (storedContentVersion < 39) {
+          renameKeeperTextV39(storedQuestlines)
         }
 
         changed = true

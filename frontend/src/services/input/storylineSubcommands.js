@@ -25,6 +25,8 @@ const SUBCOMMAND_PREFIXES = {
   tree: 'skilltree',
   skill: 'skill',
   skills: 'skill',
+  value: 'value',
+  values: 'value',
   workout: 'workout',
   training: 'workout',
   'work out': 'workout',

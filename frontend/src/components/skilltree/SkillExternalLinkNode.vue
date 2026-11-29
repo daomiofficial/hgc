@@ -6,6 +6,8 @@
     role="link"
     tabindex="0"
     @pointerdown="rememberPointer"
+    @pointerenter="onBranchPointerEnter"
+    @pointerleave="onBranchPointerLeave"
     @click="openLink"
     @keydown.enter.prevent="emit('open-link', data.url)"
     @keydown.space.prevent="emit('open-link', data.url)"
@@ -128,12 +130,25 @@
         </q-menu>
       </q-btn>
     </div>
+
+    <NodeBranchControls
+      :data="data"
+      :reveal="branchReveal"
+      @toggle-collapse="emit('toggle-collapse', $event)"
+      @toggle-isolate="emit('toggle-isolate', $event)"
+      @toggle-self-collapse="emit('toggle-self-collapse', $event)"
+      @expand-all="emit('expand-all', $event)"
+      @expand-keep-folded="emit('expand-keep-folded', $event)"
+      @expand-folded="emit('expand-folded', $event)"
+    />
   </div>
 </template>
 
 <script setup>
 import {computed, inject, ref} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
+import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
+import {useNodeBranchReveal} from '@/composables/useNodeBranchReveal'
 
 const props = defineProps({
   data: {
@@ -145,8 +160,18 @@ const props = defineProps({
 const emit = defineEmits([
   'open-link',
   'edit-node',
-  'delete-node'
+  'delete-node',
+  'toggle-collapse',
+  'toggle-isolate',
+  'toggle-self-collapse',
+  'expand-all',
+  'expand-keep-folded',
+  'expand-folded'
 ])
+
+// Einklapp-Chevrons: gleiche Hover-/Auswahl-Logik wie der Skill-Node.
+const {reveal: branchReveal, onPointerenter: onBranchPointerEnter, onPointerleave: onBranchPointerLeave} =
+  useNodeBranchReveal(computed(() => props.data?.detailSelected))
 
 const editMode = inject('skillTreeEditMode', ref(false))
 const isMenuOpen = ref(false)

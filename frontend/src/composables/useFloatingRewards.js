@@ -20,6 +20,7 @@ import {ref} from 'vue'
 
 import {getGlobalLanguage} from '@/utils/browserUtils'
 import {rewardStyles} from '@/data/rewardStyles'
+import {useStoreStorylineSession} from '@/stores/storyline/storeStorylineSession'
 
 const items = ref([])
 
@@ -34,6 +35,29 @@ function clearCounterTimers () {
 }
 
 let sequence = 0
+
+/**
+ * Dunkelt eine Hex-Farbe ab (für den Verlauf der Animation, wenn nur
+ * eine Wunschfarbe übergeben wurde).
+ *
+ * @param {string} hex Farbe als `#rrggbb`
+ * @param {number} ratio Faktor 0–1 (0,55 = 55 % Helligkeit)
+ * @returns {string|undefined}
+ */
+function shadeHex (hex, ratio = 0.55) {
+  const clean = String(hex || '').replace('#', '')
+
+  if (!/^[0-9a-f]{6}$/i.test(clean)) {
+    return undefined
+  }
+
+  const num = parseInt(clean, 16)
+  const r = Math.round(((num >> 16) & 0xff) * ratio)
+  const g = Math.round(((num >> 8) & 0xff) * ratio)
+  const b = Math.round((num & 0xff) * ratio)
+
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`
+}
 
 /**
  * Erzeugt eine neue schwebende Anzeige.
@@ -53,9 +77,14 @@ function spawn ({
   y,
   text,
   subtitle,
+  source = '',
   fountain = false,
   fountainIndex = 0,
-  lifetime: lifetimeOverride
+  lifetime: lifetimeOverride,
+  color,
+  colorDark,
+  design = 'v1',
+  track = true
 } = {}) {
   const style = rewardStyles[type] ?? rewardStyles.xp
   const german = getGlobalLanguage() === 'de'
@@ -63,8 +92,12 @@ function spawn ({
   const isFountain = fountain === true
 
   // Startpunkt: Bildschirmmitte, Klickpunkt oder bewusst zentriert.
-  const originX = style.centered ? window.innerWidth / 2 : (x ?? window.innerWidth / 2)
-  const originY = style.centered
+  // Explizite Koordinaten gewinnen (Testbühne braucht Bühnen-Positionen).
+  const hasCoords = Number.isFinite(x) && Number.isFinite(y)
+  const originX = style.centered && !hasCoords
+    ? window.innerWidth / 2
+    : (x ?? window.innerWidth / 2)
+  const originY = style.centered && !hasCoords
     ? window.innerHeight * 0.42
     : (y ?? window.innerHeight / 2)
 
@@ -92,13 +125,14 @@ function spawn ({
   items.value.push({
     id,
     type,
+    design,
 
     text: text ?? style.label(amount, german),
     subtitle: subtitle ?? (style.subtitle ? style.subtitle(german) : null),
 
     // Darstellung aus der Registry – der Layer setzt nur noch CSS-Variablen.
-    color: style.color,
-    colorDark: style.colorDark,
+    color: color || style.color,
+    colorDark: colorDark || (color ? shadeHex(color, 0.55) : style.colorDark),
     icon: style.icon,
     size: isFountain ? '1.45rem' : style.size,
     motion: isFountain ? 'fountain' : style.motion,
@@ -121,6 +155,11 @@ function spawn ({
     // Kein seitlicher Drift: XP/Mastery floaten gerade nach oben.
     drift: 0
   })
+
+  // Ausflug-Sammlung: XP/Mastery außerhalb der Storyline summieren.
+  if (track) {
+    useStoreStorylineSession().addReward({type, amount, label: source})
+  }
 
   setTimeout(() => {
     items.value = items.value.filter(item => item.id !== id)
@@ -191,7 +230,12 @@ function spawnSkillSequence ({
   amount = 1,
   individually = false,
   x,
-  y
+  y,
+  source = '',
+  color,
+  colorDark,
+  design = 'v1',
+  track = true
 } = {}) {
   const total = Math.max(1, Math.floor(Number(amount) || 1))
   const origin = Number.isFinite(x) && Number.isFinite(y)
@@ -201,7 +245,7 @@ function spawnSkillSequence ({
   const originY = origin.y
 
   if (!individually || total <= 1) {
-    spawn({type, amount: total, x: originX, y: originY})
+    spawn({type, amount: total, x: originX, y: originY, source, color, colorDark, design, track})
 
     return
   }
@@ -218,7 +262,7 @@ function spawnSkillSequence ({
   )
 
   clearCounterTimers()
-  const counterId = startCounter(type, count, stagger)
+  const counterId = startCounter(type, count, stagger, color, colorDark, design, {x: originX, y: originY})
 
   for (let index = 0; index < count; index += 1) {
     const value = index + 1
@@ -231,9 +275,14 @@ function spawnSkillSequence ({
         amount: 1,
         x: originX,
         y: originY - 34 - counterTier(value) * 12,
+        source,
         fountain: true,
         fountainIndex: index,
-        fountainTotal: count
+        fountainTotal: count,
+        color,
+        colorDark,
+        design,
+        track
       })
     }, index * stagger))
   }
@@ -247,7 +296,7 @@ function spawnSkillSequence ({
  * @param {number} options.from Alte Profilstufe
  * @param {number} options.to Neue Profilstufe
  */
-function spawnLevelUp ({from, to} = {}) {
+function spawnLevelUp ({from, to, color, colorDark, design = 'v1', x, y, track = true} = {}) {
   const start = Math.max(1, Math.floor(Number(from) || 1))
   const target = Math.max(start, Math.floor(Number(to) || start))
   const steps = target - start
@@ -272,7 +321,13 @@ function spawnLevelUp ({from, to} = {}) {
     type: 'profile-level',
     amount: target,
     text: `${german ? 'Stufe' : 'Level'} ${start}`,
-    lifetime
+    lifetime,
+    color,
+    colorDark,
+    design,
+    x,
+    y,
+    track
   })
 
   // Layer rendert Zahl und Präfix getrennt, damit nur die Zahl springt.
@@ -325,9 +380,9 @@ function counterTier (value) {
  * @param {number} stagger Millisekunden zwischen zwei Zahlen
  * @returns {number} Kennung des aktuellen Zählers
  */
-function startCounter (type, total, stagger = REWARD_INDIVIDUAL_STAGGER) {
+function startCounter (type, total, stagger = REWARD_INDIVIDUAL_STAGGER, color, colorDark, design = 'v1', origin = null) {
   const style = rewardStyles[type] ?? rewardStyles.xp
-  const {x, y} = getRewardOrigin()
+  const point = origin ?? getRewardOrigin()
   const id = ++counterSequence
   const lifetime =
     Math.max(0, total - 1) * stagger + 1900
@@ -338,10 +393,11 @@ function startCounter (type, total, stagger = REWARD_INDIVIDUAL_STAGGER) {
     value: 0,
     tier: 0,
     label: type === 'mastery' ? 'Mastery' : 'XP',
-    color: style.color,
-    colorDark: style.colorDark,
-    x,
-    y,
+    color: color || style.color,
+    colorDark: colorDark || (color ? shadeHex(color, 0.55) : style.colorDark),
+    design,
+    x: point.x,
+    y: point.y,
     lifetime
   }
 
@@ -367,6 +423,17 @@ function bumpCounter (id, value) {
   }
 }
 
+/**
+ * Entfernt alle laufenden Animationen einer Design-Version (Testbühne).
+ *
+ * @param {string} design z. B. `'v5'`
+ */
+function clearDesign (design) {
+  items.value = items.value.filter(
+    item => (item.design || 'v1') !== design
+  )
+}
+
 export function useFloatingRewards () {
   return {
     items,
@@ -374,6 +441,7 @@ export function useFloatingRewards () {
     spawn,
     spawnSkillReward: spawnSkillSequence,
     spawnLevelUp,
-    getRewardOrigin
+    getRewardOrigin,
+    clearDesign
   }
 }

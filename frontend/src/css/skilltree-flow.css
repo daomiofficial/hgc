@@ -172,6 +172,41 @@ body.body--dark .skill-header-node {
 }
 
 /*
+ * Zoom x2 (nodeHoverZoom): Der Auswahlring wandert auf den INNEREN Node,
+ * damit er mit der 2×-Skalierung mitwächst bzw. beim Zurückschrumpfen
+ * wieder kleiner wird. Die Auswahl-/Trefferlogik bleibt unverändert am
+ * Wrapper (Standardgröße) – das Mitwachsen ist rein visuell.
+ */
+.skill-tree--node-zoom2x .vue-flow__node.selected,
+.skill-tree--node-zoom2x .vue-flow__node.detail-selected {
+  outline: none;
+}
+
+.skill-tree--node-zoom2x .vue-flow__node.selected > :first-child,
+.skill-tree--node-zoom2x .vue-flow__node.detail-selected > :first-child {
+  outline: 2px solid var(--q-primary, #7c3aed);
+  outline-offset: 4px;
+}
+
+/*
+ * Klassen-Node: Auswahl folgt der runden Form. Der Ring liegt am Emblem
+ * (Kreis), nicht am Root mit Titel darunter – in beiden Zoom-Modi.
+ */
+.skill-tree .vue-flow__node.selected > .skill-class-node,
+.skill-tree .vue-flow__node.detail-selected > .skill-class-node,
+.skill-tree--node-zoom2x .vue-flow__node.selected > .skill-class-node,
+.skill-tree--node-zoom2x .vue-flow__node.detail-selected > .skill-class-node {
+  outline: none;
+}
+
+.skill-tree .vue-flow__node.selected > .skill-class-node .skill-class-node__ring,
+.skill-tree .vue-flow__node.detail-selected > .skill-class-node .skill-class-node__ring {
+  outline: 2px solid var(--q-primary, #7c3aed);
+  outline-offset: 5px;
+  border-radius: 50%;
+}
+
+/*
  * Das automatische Rechteck um alle markierten Nodes bleibt unsichtbar –
  * die einzelnen Ringe reichen. Die Drag-Fläche bleibt erhalten.
  */
@@ -335,3 +370,69 @@ body.body--dark .skill-header-node {
 .skill-tree-filter-menu__toggle {
   margin-top: 2px;
 }
+
+/*
+ * Toolbar-Select: Fusszeile im QSelect-Menü mit zwei Listen-Tabs.
+ * (Portal -> global, deshalb hier statt scoped.)
+ */
+.skill-tree-select__separator {
+  width: 100%;
+}
+
+.skill-tree-select__tabs {
+  display: flex;
+  gap: 4px;
+
+  width: 100%;
+  padding: 4px 6px 6px;
+}
+
+.skill-tree-select__tab {
+  flex: 1 1 0;
+  min-width: 0;
+
+  border-radius: 8px;
+
+  font-size: 12px;
+  color: color-mix(in srgb, currentColor 70%, transparent);
+
+  &--active {
+    color: var(--q-primary);
+
+    background: color-mix(in srgb, var(--q-primary) 14%, transparent);
+  }
+}
+
+/*
+ * Zoom x2 (Setting „Zoom x2 on hover/select“)
+ *
+ * Vergrößert den INNEREN Node (nicht den Vue-Flow-Wrapper, dessen
+ * `transform` die Position trägt) auf 2× aus der Mitte heraus.
+ * Hover nur mit Maus (`hover: hover` + feiner Zeiger), Einzelauswahl
+ * über die Klasse `node-zoom2x--selected` am Wrapper (Mehrfachauswahl
+ * bekommt sie nie). Kanten bleiben am Originalrahmen verankert.
+ */
+.skill-tree--node-zoom2x .vue-flow__node > :first-child {
+  transition: transform 0.12s ease;
+}
+
+.skill-tree--node-zoom2x .vue-flow__node.node-zoom2x--selected > :first-child {
+  transform: scale(2);
+  transform-origin: center;
+}
+
+.skill-tree--node-zoom2x .vue-flow__node.node-zoom2x--selected {
+  z-index: 30 !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .skill-tree--node-zoom2x .vue-flow__node:hover > :first-child {
+    transform: scale(2);
+    transform-origin: center;
+  }
+
+  .skill-tree--node-zoom2x .vue-flow__node:hover {
+    z-index: 30 !important;
+  }
+}
+

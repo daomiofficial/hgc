@@ -21,6 +21,7 @@ import {
   awarenessSkills,
   awarenessVersion
 } from './awareness'
+import {monkConnections, monkSkills, monkVersion} from './monk'
 import {danceSkills, danceConnections} from './dance'
 // import {acrobaticsSkills, acrobaticsConnections} from './acrobatics'
 import {
@@ -78,6 +79,15 @@ export const seedSkillTrees = {
     version: awarenessVersion,
     skills: awarenessSkills,
     connections: awarenessConnections
+  },
+
+  // Klassen-Tree: erscheint im Klassen-Tab des Toolbar-Selects.
+  monk: {
+    title: 'Monk · Mönch',
+    category: 'class',
+    version: monkVersion,
+    skills: monkSkills,
+    connections: monkConnections
   },
 
   dance: {
@@ -165,6 +175,49 @@ export const skillTreeDesigns = {
     name: 'Arcane',
     orbStyle: 'crystal',
     ring: {inset: 2, radius: 2, strokeWidth: 3}
+  },
+
+  // Aufstufung: Shadow → Neon → Shadow Inset → Full Body.
+  // Neon Shadow: nur Außenshadow, kein Rand, kein Inset.
+  'neon-shadow': {
+    id: 'neon-shadow',
+    name: 'Neon Shadow',
+    orbStyle: 'crystal',
+    ring: {inset: 3, radius: 12, strokeWidth: 2}
+  },
+
+  // Neon: Außenshadow + Rarity-Rand.
+  neon: {
+    id: 'neon',
+    name: 'Neon',
+    orbStyle: 'crystal',
+    ring: {inset: 3, radius: 12, strokeWidth: 2}
+  },
+
+  // Neon Shadow Inset: Außenshadow + Rand + Inset-Schatten.
+  'neon-shadow-inset': {
+    id: 'neon-shadow-inset',
+    name: 'Neon Shadow Inset',
+    orbStyle: 'crystal',
+    ring: {inset: 3, radius: 12, strokeWidth: 2}
+  },
+
+  // Neon Full Body: wie Neon Shadow Inset, aber mit kräftigerem Inset
+  // und ohne Rand (keine eigene Fläche, keine Animation).
+  'neon-full-body': {
+    id: 'neon-full-body',
+    name: 'Neon Full Body',
+    orbStyle: 'crystal',
+    ring: {inset: 3, radius: 12, strokeWidth: 2}
+  },
+
+  // Neon Full Body Borderless: identisch zum Full Body, aber ohne die
+  // 1-px-Rarity-Innenkante – nur der kräftige Innenschein.
+  'neon-full-body-borderless': {
+    id: 'neon-full-body-borderless',
+    name: 'Neon Full Body Borderless',
+    orbStyle: 'crystal',
+    ring: {inset: 3, radius: 12, strokeWidth: 2}
   }
 }
 

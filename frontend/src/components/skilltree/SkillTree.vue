@@ -4,11 +4,17 @@
     class="skill-tree"
     :class="[
       `skill-tree--${skillTreeSettingsStore.design}`,
+      `skill-tree--colors-${skillTreeSettingsStore.colorDesign}`,
       `skill-tree--buttons-${skillTreeSettingsStore.buttonDesign}`,
       'skill-tree--fixed-node-size',
       {
+        'skill-tree--focus-tiers': hasFocusTiers && skillTreeSettingsStore.focusMode !== 'off',
+        'skill-tree--focus-default': skillTreeSettingsStore.focusMode === 'focus-default'
+      },
+      {
         'skill-tree--selection-mode': isSelectionMode,
-        'skill-tree--space-panning': isSpacePanning
+        'skill-tree--space-panning': isSpacePanning,
+        'skill-tree--node-zoom2x': skillTreeSettingsStore.nodeHoverZoom
       }
     ]"
     :style="menuScaleStyle"
@@ -17,6 +23,7 @@
     @pointermove.passive="handleEdgeHover"
     @pointerdown.capture="handleSelectionPointerDown"
     @wheel.passive="startZoomInteraction"
+    @dblclick="handleCanvasDoubleClick"
   >
 
     <!-- TOOLBAR -->
@@ -318,7 +325,8 @@
 
       <q-select
         :model-value="activeSkillTreeId"
-        :options="skillTreeOptions"
+        :options="skillTreeSelectOptions"
+        :display-value="activeSkillTreeTitle"
         class="skill-tree-toolbar__select"
         dense
         borderless
@@ -327,7 +335,50 @@
         options-dense
         aria-label="Skilltree auswählen"
         @update:model-value="switchSkillTree"
-      />
+      >
+        <template #no-option>
+          <q-item dense>
+            <q-item-section class="text-caption text-grey-7">
+              {{ skillTreeSelectTab === 'classes'
+                ? 'Noch kein Klassen-Tree markiert.'
+                : 'Keine Skilltrees vorhanden.' }}
+            </q-item-section>
+          </q-item>
+        </template>
+
+        <!-- FUSSNOTE: zweite Liste (Alle / Klassen) -->
+        <template #after-options>
+          <q-separator class="skill-tree-select__separator" />
+
+          <div
+            class="skill-tree-select__tabs"
+            @click.stop
+            @keydown.stop
+          >
+            <q-btn
+              class="skill-tree-select__tab"
+              :class="{ 'skill-tree-select__tab--active': skillTreeSelectTab === 'all' }"
+              flat
+              dense
+              no-caps
+              tabindex="-1"
+              label="Alle"
+              @click.stop="skillTreeSelectTab = 'all'"
+            />
+
+            <q-btn
+              class="skill-tree-select__tab"
+              :class="{ 'skill-tree-select__tab--active': skillTreeSelectTab === 'classes' }"
+              flat
+              dense
+              no-caps
+              tabindex="-1"
+              label="Klassen"
+              @click.stop="skillTreeSelectTab = 'classes'"
+            />
+          </div>
+        </template>
+      </q-select>
 
       <!-- ZURÜCK ZUM MAIN-TREE, wenn ein Sub-Tree einzeln geöffnet wurde -->
       <q-btn
@@ -525,56 +576,81 @@
                   </q-item-section>
                 </q-item>
 
-                <q-item v-else-if="selectedBulkNodeCount < 2">
-                  <q-item-section class="skill-bulk-edge-menu__hint">
-                    Mindestens zwei Nodes markieren.
-                  </q-item-section>
-                </q-item>
-
-                <q-item v-else-if="!selectedBulkEdges.length">
-                  <q-item-section class="skill-bulk-edge-menu__hint">
-                    Zwischen den markierten Nodes gibt es keine
-                    Verbindungen.
-                  </q-item-section>
-                </q-item>
-
                 <template v-else>
-                  <q-item>
+                  <q-item v-if="selectedBulkNodeCount < 2">
                     <q-item-section class="skill-bulk-edge-menu__hint">
-                      {{ selectedBulkEdges.length }}
-                      {{ selectedBulkEdges.length === 1 ? 'Verbindung' : 'Verbindungen' }}
-                      zwischen {{ selectedBulkNodeCount }} Nodes
+                      Für das Umwandeln mindestens zwei Nodes markieren.
                     </q-item-section>
                   </q-item>
 
+                  <template v-if="selectedBulkEdges.length">
+                    <q-item>
+                      <q-item-section class="skill-bulk-edge-menu__hint">
+                        {{ selectedBulkEdges.length }}
+                        {{ selectedBulkEdges.length === 1 ? 'Verbindung' : 'Verbindungen' }}
+                        zwischen {{ selectedBulkNodeCount }} Nodes
+                      </q-item-section>
+                    </q-item>
+
+                    <q-separator/>
+
+                    <q-item
+                      v-for="option in edgeTypeOptions"
+                      :key="option.value"
+                      clickable
+                      v-close-popup
+                      @click="convertSelectedEdges(option.value)"
+                    >
+                      <q-item-section avatar>
+                        <span
+                          class="skill-edge-type-line"
+                          :class="`skill-edge-type-line--${option.value}`"
+                        />
+                      </q-item-section>
+
+                      <q-item-section>
+                        Alle auf „{{ option.label }}“
+                      </q-item-section>
+
+                      <q-item-section
+                        v-if="selectedBulkCommonType === option.value"
+                        side
+                      >
+                        <q-icon
+                          name="check"
+                          size="16px"
+                        />
+                      </q-item-section>
+                    </q-item>
+                  </template>
+
                   <q-separator/>
 
+                  <q-item-label header>
+                    Verbindungen lösen
+                  </q-item-label>
+
                   <q-item
-                    v-for="option in edgeTypeOptions"
-                    :key="option.value"
+                    v-for="action in bulkResolveActions"
+                    :key="action.kind"
                     clickable
+                    :disable="bulkEdgeBuckets[action.kind].length === 0"
                     v-close-popup
-                    @click="convertSelectedEdges(option.value)"
+                    @click="requestBulkEdgeResolve(action.kind)"
                   >
                     <q-item-section avatar>
-                      <span
-                        class="skill-edge-type-line"
-                        :class="`skill-edge-type-line--${option.value}`"
+                      <q-icon
+                        :name="action.icon"
+                        size="18px"
                       />
                     </q-item-section>
 
                     <q-item-section>
-                      Alle auf „{{ option.label }}“
+                      {{ action.label }}
                     </q-item-section>
 
-                    <q-item-section
-                      v-if="selectedBulkCommonType === option.value"
-                      side
-                    >
-                      <q-icon
-                        name="check"
-                        size="16px"
-                      />
+                    <q-item-section side>
+                      {{ bulkEdgeBuckets[action.kind].length }}
                     </q-item-section>
                   </q-item>
                 </template>
@@ -709,6 +785,22 @@
 
                 <q-item-section>
                   <q-item-label>Neuer Inhalt</q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <q-item
+                clickable
+                @click="runAddMenuAction(addClassNode)"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    name="mdi-account-star"
+                    size="20px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label>Neue Klasse</q-item-label>
                 </q-item-section>
               </q-item>
 
@@ -1120,6 +1212,24 @@
                 <q-separator inset/>
 
                 <q-list dense class="skill-tree-settings__section">
+                  <div
+                    class="skill-tree-settings__field skill-tree-settings__field--inline skill-tree-settings__toggle-row"
+                    @click="skillTreeSettingsStore.nodeHoverZoom = !skillTreeSettingsStore.nodeHoverZoom"
+                  >
+                    <div class="skill-tree-settings__label">
+                      Zoom x2 on hover/select
+                    </div>
+
+                    <q-toggle
+                      v-model="skillTreeSettingsStore.nodeHoverZoom"
+                      dense
+                      size="32px"
+                      color="primary"
+                      aria-label="Nodes bei Hover oder Einzelauswahl vergrößern"
+                      @click.stop
+                    />
+                  </div>
+
                   <div class="skill-tree-settings__field">
                     <q-select
                       v-model="skillTreeSettingsStore.design"
@@ -1128,12 +1238,33 @@
                       map-options
                       dense
                       outlined
-                      label="Border-Stil"
+                      options-dense
+                      hide-bottom-space
+                      label="Node-Design (Border-Stil)"
                       class="skill-tree-settings__select"
                     />
 
                     <div class="skill-tree-settings__hint">
                       Rahmen, Orb und Grundlook des Nodes.
+                    </div>
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.colorDesign"
+                      :options="colorDesignOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      label="Color Design (Rarity-Farben)"
+                      class="skill-tree-settings__select"
+                    />
+
+                    <div class="skill-tree-settings__hint">
+                      Default = aktuelle Farben, Neon = helle Neon-Palette.
                     </div>
                   </div>
 
@@ -1270,68 +1401,108 @@
                 <q-separator inset/>
 
                 <q-list dense class="skill-tree-settings__section">
-                  <q-item tag="label" dense class="skill-tree-settings__option">
+                  <q-item
+                    dense
+                    class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
+                    @click="skillTreeSettingsStore.coverLayout = !skillTreeSettingsStore.coverLayout"
+                  >
                     <q-item-section>
                       <q-item-label>Bild-Cover</q-item-label>
-                      <q-item-label caption>
-                        Bild füllt den ganzen Node, Titel sitzt oben.
-                      </q-item-label>
                     </q-item-section>
 
                     <q-item-section side>
                       <q-toggle
                         v-model="skillTreeSettingsStore.coverLayout"
                         dense
+                        size="32px"
+                        @click.stop
                       />
                     </q-item-section>
+
+                    <q-tooltip>Bild füllt den Node, Titel oben.</q-tooltip>
                   </q-item>
 
-                  <q-item tag="label" dense class="skill-tree-settings__option">
+                  <q-item
+                    dense
+                    class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
+                    @click="skillTreeSettingsStore.transparentMode = !skillTreeSettingsStore.transparentMode"
+                  >
                     <q-item-section>
                       <q-item-label>Transparentes Design</q-item-label>
-                      <q-item-label caption>
-                        Verfügbare und gesperrte Skills treten zurück.
-                      </q-item-label>
                     </q-item-section>
 
                     <q-item-section side>
                       <q-toggle
                         v-model="skillTreeSettingsStore.transparentMode"
                         dense
+                        size="32px"
+                        @click.stop
                       />
                     </q-item-section>
+
+                    <q-tooltip>Verfügbare/gesperrte Skills treten zurück.</q-tooltip>
                   </q-item>
 
-                  <q-item tag="label" dense class="skill-tree-settings__option">
+                  <q-item
+                    dense
+                    class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
+                    @click="skillTreeSettingsStore.hoverHighlight = !skillTreeSettingsStore.hoverHighlight"
+                  >
                     <q-item-section>
                       <q-item-label>Hover-Hervorhebung</q-item-label>
-                      <q-item-label caption>
-                        Überfahrene Skills und der geöffnete Skill in voller Farbe.
-                      </q-item-label>
                     </q-item-section>
 
                     <q-item-section side>
                       <q-toggle
                         v-model="skillTreeSettingsStore.hoverHighlight"
                         dense
+                        size="32px"
+                        @click.stop
                       />
                     </q-item-section>
+
+                    <q-tooltip>Hover zeigt den Skill voll farbig.</q-tooltip>
                   </q-item>
 
-                  <q-item tag="label" dense class="skill-tree-settings__option">
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.focusMode"
+                      :options="focusModeOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      label="Fokus-Hervorhebung"
+                      class="skill-tree-settings__select"
+                    />
+
+                    <div class="skill-tree-settings__hint">
+                      Aus = Standard, Fokus-Stufen = Staffel,
+                      Fokus + Default = Staffel plus Zustands-Dämpfung.
+                    </div>
+                  </div>
+
+                  <q-item
+                    dense
+                    class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
+                    @click="skillTreeSettingsStore.connectionArrows = !skillTreeSettingsStore.connectionArrows"
+                  >
                     <q-item-section>
                       <q-item-label>Pfeile an Verbindungen</q-item-label>
-                      <q-item-label caption>
-                        Pfeilspitze in der Linienfarbe am Kantenende.
-                      </q-item-label>
                     </q-item-section>
 
                     <q-item-section side>
                       <q-toggle
                         v-model="skillTreeSettingsStore.connectionArrows"
                         dense
+                        size="32px"
+                        @click.stop
                       />
                     </q-item-section>
+
+                    <q-tooltip>Pfeilspitze am Kantenende.</q-tooltip>
                   </q-item>
                 </q-list>
               </q-expansion-item>
@@ -1709,6 +1880,7 @@
     <VueFlow
       ref="vueFlow"
       :zoom-on-pinch="false"
+      :zoom-on-double-click="false"
       @wheel.capture="handlePinchZoom"
       @viewport-change="handleViewportChange"
       :nodes="flowNodes"
@@ -1723,7 +1895,7 @@
       :elevate-edges-on-select="false"
       :nodes-draggable="isEditMode"
       :nodes-connectable="isEditMode"
-      :elements-selectable="isEditMode"
+      :elements-selectable="isEditMode || multiSelectModifierActive"
       :delete-key-code="isEditMode ? 'Backspace' : null"
       @node-click="handleNodeClick"
       @node-mouse-enter="handleNodeMouseEnter"
@@ -3671,6 +3843,40 @@
       </q-card>
     </q-dialog>
 
+    <!-- BULK: VERBINDUNGEN LÖSEN — Bestätigung -->
+    <q-dialog v-model="bulkEdgeResolve.open">
+      <q-card style="width: min(420px, 92vw)">
+        <q-card-section class="text-subtitle1 text-weight-bold">
+          Verbindungen lösen
+        </q-card-section>
+
+        <q-card-section class="text-body2">
+          {{ bulkEdgeResolve.count }}
+          {{ bulkEdgeResolve.count === 1 ? 'Verbindung' : 'Verbindungen' }}
+          lösen ({{ bulkEdgeResolve.scope }})? Die Aktion lässt sich danach
+          rückgängig machen.
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn
+            class="toolbar-btn"
+            flat
+            no-caps
+            label="Abbrechen"
+            @click="bulkEdgeResolve.open = false"
+          />
+
+          <q-btn
+            unelevated
+            color="negative"
+            no-caps
+            label="Lösen"
+            @click="confirmBulkEdgeResolve"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
     <!-- LAYOUT CONFIRMATION -->
     <ConfirmDialog
       :visible="showLayoutConfirm"
@@ -3948,6 +4154,7 @@ import SkillDetailText from '@/components/skilltree/SkillDetailText.vue'
 import {useSkillTrackingFeedback} from '@/composables/useSkillTrackingFeedback'
 import {trackSkillProgress} from '@/services/tracking/trackSkillProgress'
 import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
+import SkillClassNode from '@/components/skilltree/SkillClassNode.vue'
 import SkillExternalLinkNode from '@/components/skilltree/SkillExternalLinkNode.vue'
 import SkillTextNode from '@/components/skilltree/SkillTextNode.vue'
 import SkillContentNode from '@/components/skilltree/SkillContentNode.vue'
@@ -4079,6 +4286,25 @@ const designOptions = computed(() =>
     value: design.id
   }))
 )
+
+// Fokus-Hervorhebung: Aus = bisheriges Verhalten, Fokus-Stufen = reine
+// Staffel, Fokus + Default = Staffel plus State-Dämpfung.
+const focusModeOptions = [
+  {label: 'Aus (Standard)', value: 'off'},
+  {label: 'Fokus-Stufen', value: 'focus'},
+  {label: 'Fokus + Default', value: 'focus-default'}
+]
+
+// Farbsatz der Rarity-Farben (Default, Neon, Nico, Pastel, …).
+const colorDesignOptions = [
+  {label: 'Default (Rarity)', value: 'default'},
+  {label: 'Neon', value: 'neon'},
+  {label: 'Nico Extras (Air)', value: 'nico'},
+  {label: 'Nico Extras (Earth)', value: 'nico-earth'},
+  {label: 'Pastel', value: 'pastel'},
+  {label: 'Inferno', value: 'inferno'},
+  {label: 'Heatmap', value: 'heatmap'}
+]
 
 // Stil der kleinen Overlay-Buttons (Rand vs. randlos).
 const buttonDesignOptions = OVERLAY_BUTTON_DESIGNS.map(design => ({
@@ -4212,13 +4438,26 @@ const visibleSkillTrees = computed(() =>
   )
 )
 
-// Optionen für das QSelect in der Toolbar (Wert = Tree-ID).
-const skillTreeOptions = computed(() =>
-  Object.entries(visibleSkillTrees.value).map(([id, tree]) => ({
+// Optionen für das QSelect in der Toolbar (Wert = Tree-ID). Zwei Listen:
+// „Alle“ (Default) und „Klassen“ (skillTreeCategories[id] === 'class').
+const skillTreeSelectTab = ref('all')
+const skillTreeCategories = computed(
+  () => skillTreeSettingsStore.skillTreeCategories ?? {}
+)
+
+const skillTreeSelectOptions = computed(() => {
+  const entries = Object.entries(visibleSkillTrees.value)
+  const isClass = ([id, tree]) =>
+    (skillTreeCategories.value[id] ?? tree?.category ?? 'general') === 'class'
+  const filtered = skillTreeSelectTab.value === 'classes'
+    ? entries.filter(isClass)
+    : entries
+
+  return filtered.map(([id, tree]) => ({
     label: tree.title,
     value: id
   }))
-)
+})
 
 const activeSkillTreeTitle = computed(
   () => allSkillTrees.value[activeSkillTreeId.value]?.title ?? 'Skilltree'
@@ -4443,7 +4682,7 @@ const activeSubtreeEntries = computed(() => {
     const subState = skillTreeStore.getSkillTree(ref.treeId)
     const subNodes = subState?.nodes ?? (meta?.skills ?? []).map(skill => ({
       id: skill.id,
-      type: skill.type === 'header' ? 'header' : 'skill',
+      type: normalizeNodeType(skill.type),
       position: {...skill.position},
       data: {...skill}
     }))
@@ -4536,9 +4775,10 @@ const subtreeCardNodes = computed(() =>
     .filter(entry => entry.mode === 'reference')
     .map(entry => {
       const origin = subtreeOrigin(entry)
+      const nodeId = `subtree-card-${entry.id}`
 
       return {
-        id: `subtree-card-${entry.id}`,
+        id: nodeId,
         type: 'subtreeCard',
         position: {
           x: origin.x,
@@ -4551,7 +4791,17 @@ const subtreeCardNodes = computed(() =>
           skillCount: entry.skillCount,
           masteredCount: entry.masteredCount,
           progress: entry.progress,
-          editable: isEditMode.value
+          editable: isEditMode.value,
+          // Einklapp-Chevrons: Karten sind eigenständige Knoten und
+          // dürfen wie alle anderen Typen isoliert werden.
+          canIsolate: true,
+          canSelfFold: false,
+          collapsed: false,
+          descendantCount: 0,
+          branchCollapsed: false,
+          foldedDescendants: [],
+          isolated: isolatedNodeId.value === nodeId,
+          detailSelected: zoomFocusNodeId.value === nodeId
         },
         draggable: isEditMode.value,
         selectable: isEditMode.value,
@@ -4579,6 +4829,37 @@ const isSelectionMode = computed({
 // stärker verbundenen Skills mit (related nur, wenn es nichts Stärkeres gibt).
 const isSubtreeDragMode = ref(false)
 let subtreePointerRootId = null
+
+// Fokus-Stufen (Phase 2) dimmen nur, wenn der Tree sie überhaupt nutzt.
+const hasFocusTiers = computed(() =>
+  (nodes.value ?? []).some(
+    node => normalizeFocusTier(node?.data?.focusTier) > 0
+  )
+)
+
+// Strg/Cmd im Ansichtsmodus: Nodes werden nur währenddessen selektierbar,
+// damit Mehrfachauswahl ohne Bearbeitungsmodus funktioniert.
+const multiSelectModifierActive = ref(false)
+
+function syncMultiSelectModifier(event) {
+  multiSelectModifierActive.value = Boolean(event?.ctrlKey || event?.metaKey)
+}
+
+function handleMultiSelectKeyDown(event) {
+  if (event.key === 'Control' || event.key === 'Meta') {
+    multiSelectModifierActive.value = true
+  }
+}
+
+function handleMultiSelectKeyUp(event) {
+  if (event.key === 'Control' || event.key === 'Meta') {
+    multiSelectModifierActive.value = false
+  }
+}
+
+function resetMultiSelectModifier() {
+  multiSelectModifierActive.value = false
+}
 
 // Strg+Drag = Auswahlbox, im aktiven Auswahlmodus immer.
 const selectionKeyCode = computed(() => {
@@ -4612,6 +4893,10 @@ provide('skillTreeEditMode', isEditMode)
 // DETAIL PANEL
 const selectedNode = ref(null)
 const detailEditMode = ref(false)
+
+// Zuletzt geklickter Node für „Zoom x2 on hover/select“. Auch Typen ohne
+// Detail-Panel (Text/Inhalt/Link) sollen bei Einzelklick zoomen.
+const zoomFocusNodeId = ref(null)
 
 // Node, dessen Bildhintergrund gerade verschoben/gezoomt wird (Edit-Modus).
 const imageEditNodeId = ref(null)
@@ -4989,7 +5274,11 @@ const skillHighlightHeat = computed(() => {
   }
 
   for (const node of nodes.value) {
-    if (node.type === 'header' || node.type === 'externalLink') {
+    if (
+      node.type === 'header' ||
+      node.type === 'externalLink' ||
+      node.type === 'class'
+    ) {
       continue
     }
 
@@ -5656,6 +5945,55 @@ function resolveDesign() {
   )
 }
 
+/**
+ * Gemeinsame Einklapp-Handler für alle Node-Typen (NodeBranchControls).
+ * Eingebettete Sub-Trees sind read-only.
+ *
+ * @param {Object} props Vue-Flow-Node-Props
+ * @returns {Object}
+ */
+function branchControlHandlers(props) {
+  const embedded = Boolean(props.data?.embeddedTreeId)
+
+  return {
+    onToggleCollapse: nodeId => {
+      if (!embedded) {
+        toggleNodeCollapse(nodeId)
+      }
+    },
+    onToggleIsolate: nodeId => {
+      if (!embedded) {
+        toggleNodeIsolation(nodeId)
+      }
+    },
+    onToggleSelfCollapse: nodeId => {
+      if (!embedded) {
+        toggleNodeSelfCollapse(nodeId)
+      }
+    },
+    onExpandAll: nodeId => {
+      if (!embedded) {
+        expandAllBelow(nodeId)
+      }
+    },
+    onExpandOneLevel: nodeId => {
+      if (!embedded) {
+        expandOneLevelBelow(nodeId)
+      }
+    },
+    onExpandKeepFolded: nodeId => {
+      if (!embedded) {
+        expandKeepFoldedBelow(nodeId)
+      }
+    },
+    onExpandFolded: payload => {
+      if (!embedded) {
+        expandFoldedNode(payload)
+      }
+    }
+  }
+}
+
 function SkillNodeWithDesign(props) {
   const embedded = Boolean(props.data?.embeddedTreeId)
   const designOverride = props.data?.designOverride
@@ -5685,7 +6023,7 @@ function SkillNodeWithDesign(props) {
     detailSelected: Boolean(props.data?.detailSelected),
     onSkillOrbClick: () => {
       if (!embedded) {
-        toggleSkill(props.data.id)
+        toggleSkillOrb(props.data.id)
       }
     },
     onToggleCollapse: nodeId => {
@@ -5706,6 +6044,11 @@ function SkillNodeWithDesign(props) {
     onExpandAll: nodeId => {
       if (!embedded) {
         expandAllBelow(nodeId)
+      }
+    },
+    onExpandOneLevel: nodeId => {
+      if (!embedded) {
+        expandOneLevelBelow(nodeId)
       }
     },
     onExpandKeepFolded: nodeId => {
@@ -5756,11 +6099,37 @@ function SkillNodeWithDesign(props) {
   })
 }
 
+function SkillClassNodeWithActions(props) {
+  const embedded = Boolean(props.data?.embeddedTreeId)
+
+  return h(SkillClassNode, {
+    ...props,
+    ...branchControlHandlers(props),
+    editMode: isEditMode.value,
+    onUpdateData: patch => {
+      if (!embedded) {
+        updateTextNode(props.data.id, patch)
+      }
+    },
+    onDuplicateNode: nodeId => {
+      if (!embedded) {
+        duplicateSkill(nodeId)
+      }
+    },
+    onDeleteNode: nodeId => {
+      if (!embedded) {
+        requestDeleteSkill(nodeId)
+      }
+    }
+  })
+}
+
 function SkillHeaderNodeWithActions(props) {
   const embedded = Boolean(props.data?.embeddedTreeId)
 
   return h(SkillHeaderNode, {
     ...props,
+    ...branchControlHandlers(props),
     collapsed: Boolean(props.data?.collapsed),
     descendantCount: props.data?.descendantCount ?? 0,
     branchCollapsed: Boolean(props.data?.branchCollapsed),
@@ -5774,6 +6143,11 @@ function SkillHeaderNodeWithActions(props) {
     onExpandAll: nodeId => {
       if (!embedded) {
         expandAllBelow(nodeId)
+      }
+    },
+    onExpandOneLevel: nodeId => {
+      if (!embedded) {
+        expandOneLevelBelow(nodeId)
       }
     },
     onExpandKeepFolded: nodeId => {
@@ -5814,6 +6188,7 @@ function SkillExternalLinkNodeWithActions(props) {
 
   return h(SkillExternalLinkNode, {
     ...props,
+    ...branchControlHandlers(props),
     onOpenLink: url => {
       const safeUrl = normalizeExternalUrl(url)
 
@@ -5839,6 +6214,7 @@ function SkillTextNodeWithActions(props) {
 
   return h(SkillTextNode, {
     ...props,
+    ...branchControlHandlers(props),
     editMode: isEditMode.value,
     zoom: viewportZoom.value,
     onUpdateTitle: value => {
@@ -5877,6 +6253,7 @@ function SkillContentNodeWithActions(props) {
 
   return h(SkillContentNode, {
     ...props,
+    ...branchControlHandlers(props),
     editMode: isEditMode.value,
     zoom: viewportZoom.value,
     video: videoKey ? resolveSkillVideo(videoKey) : null,
@@ -5921,6 +6298,7 @@ function SkillContentNodeWithActions(props) {
 function SkillSubtreeCardWithActions(props) {
   return h(SkillSubtreeCard, {
     ...props,
+    ...branchControlHandlers(props),
     onOpen: treeId => {
       // Nach einem Drag darf der abschließende Klick die Karte nicht öffnen.
       if (draggingSubtreeCardId.value) {
@@ -5937,6 +6315,7 @@ function SkillSubtreeCardWithActions(props) {
 function SkillSubtreeFrameWithActions(props) {
   return h(SkillSubtreeFrame, {
     ...props,
+    ...branchControlHandlers(props),
     onToggle: treeId => toggleSubtreeExpanded(treeId),
     onOpen: treeId => openSubtreeStandalone(treeId),
     onRemove: treeId => removeSubtreeFromActive(treeId),
@@ -5946,12 +6325,26 @@ function SkillSubtreeFrameWithActions(props) {
 
 const nodeTypes = {
   skill: SkillNodeWithDesign,
+  class: SkillClassNodeWithActions,
   header: markRaw(SkillHeaderNodeWithActions),
   externalLink: markRaw(SkillExternalLinkNodeWithActions),
   text: markRaw(SkillTextNodeWithActions),
   content: markRaw(SkillContentNodeWithActions),
   subtreeCard: markRaw(SkillSubtreeCardWithActions),
   subtreeFrame: markRaw(SkillSubtreeFrameWithActions)
+}
+
+const KNOWN_NODE_TYPES = new Set(Object.keys(nodeTypes))
+
+/**
+ * Unbekannte/fehlende Node-Typen fallen auf `skill` zurück – alle
+ * bekannten (auch `class`, `text`, `content`) bleiben erhalten.
+ *
+ * @param {string|undefined} type
+ * @returns {string}
+ */
+function normalizeNodeType(type) {
+  return KNOWN_NODE_TYPES.has(type) ? type : 'skill'
 }
 
 const edgeTypes = {
@@ -6008,7 +6401,7 @@ function getTreeSkillData(treeId, tree) {
   }
 
   return (tree.skills ?? []).filter(
-    skill => skill.type !== 'header' && skill.type !== 'externalLink'
+    skill => !['header', 'externalLink', 'class'].includes(skill.type)
   )
 }
 
@@ -6599,9 +6992,10 @@ const embeddedSubtreeEntries = computed(() =>
 const subtreeFrameNodes = computed(() =>
   embeddedSubtreeEntries.value.map(entry => {
     const origin = subtreeOrigin(entry)
+    const nodeId = `subtree-frame-${entry.id}`
 
     return {
-      id: `subtree-frame-${entry.id}`,
+      id: nodeId,
       type: 'subtreeFrame',
       position: {
         x: origin.x,
@@ -6615,7 +7009,17 @@ const subtreeFrameNodes = computed(() =>
         height: entry.expanded ? entry.territory.height : 64,
         skillCount: entry.skillCount,
         masteredCount: entry.masteredCount,
-        editable: isEditMode.value
+        editable: isEditMode.value,
+        // Einklapp-Chevrons: Frames dürfen isoliert werden; ein Parent-
+        // Einklappen ergibt für Composition-Frames keinen Sinn.
+        canIsolate: true,
+        canSelfFold: false,
+        collapsed: false,
+        descendantCount: 0,
+        branchCollapsed: false,
+        foldedDescendants: [],
+        isolated: isolatedNodeId.value === nodeId,
+        detailSelected: zoomFocusNodeId.value === nodeId
       },
       draggable: isEditMode.value,
       selectable: isEditMode.value,
@@ -6646,7 +7050,7 @@ const embeddedSubtreeNodes = computed(() => {
         y: origin.y + (localCenter.y - entry.territory.y)
       }
 
-      const heat = node.type === 'header' || node.type === 'externalLink'
+      const heat = ['header', 'externalLink', 'class'].includes(node.type)
         ? null
         : highlightValueFor(entry.id, node.id, node.data)
       const heatStyle = skillTreeSettingsStore.skillHighlightStyle
@@ -6654,7 +7058,7 @@ const embeddedSubtreeNodes = computed(() => {
       result.push({
         ...node,
         id: viewId,
-        type: node.type === 'header' ? 'header' : 'skill',
+        type: normalizeNodeType(node.type),
         position: {
           x: worldCenter.x - size.width / 2,
           y: worldCenter.y - size.height / 2
@@ -7083,6 +7487,60 @@ function expandKeepFoldedBelow(nodeId) {
 }
 
 /**
+ * „Eine Ebene ausklappen“: Den Node selbst öffnen, die direkten Kinder
+ * sichtbar machen, aber deren Nachfahren wieder zuklappen. So erscheint
+ * genau die nächste Ebene, nicht der ganze Zweig.
+ */
+function expandOneLevelBelow(nodeId) {
+  const branchCollapsed = collapsedNodeIdSet.value.has(nodeId)
+  const next = new Set(collapsedNodeIds.value)
+  const nextSnapshots = {...collapsedSnapshots.value}
+  const liveChildren = [...(collapseChildMap.value.get(nodeId) ?? [])]
+  const foldedDirectIds = selfCollapsedNodeIds.value.filter(
+    id => primaryParentMap.value.get(id) === nodeId
+  )
+
+  if (branchCollapsed) {
+    next.delete(nodeId)
+    delete nextSnapshots[nodeId]
+  }
+
+  if (foldedDirectIds.length) {
+    const foldedSet = new Set(foldedDirectIds)
+
+    selfCollapsedNodeIds.value = selfCollapsedNodeIds.value.filter(
+      id => !foldedSet.has(id)
+    )
+  }
+
+  const children = branchCollapsed ? liveChildren : foldedDirectIds
+
+  for (const childId of children) {
+    const descendants = collapseDescendantsByNode.value.get(childId)
+
+    if (!descendants?.size || next.has(childId)) {
+      continue
+    }
+
+    next.add(childId)
+    nextSnapshots[childId] = [...descendants]
+  }
+
+  collapsedNodeIds.value = [...next]
+  collapsedSnapshots.value = nextSnapshots
+
+  if (
+    selectedNode.value &&
+    hiddenNodeIds.value.has(selectedNode.value.id)
+  ) {
+    selectedNode.value = null
+    detailEditMode.value = false
+  }
+
+  hoveredEdge.value = null
+}
+
+/**
  * Einen einzelnen willentlich zugeklappten Node zeigen: Parent-Zweig
  * öffnen, den eigenen Tag und die Tags gefalteter Vorfahren bis zum
  * Parent lösen (sonst bliebe er unter einem anderen Fold verborgen).
@@ -7145,6 +7603,31 @@ function toggleNodeIsolation(nodeId) {
   hoveredEdge.value = null
 }
 
+/*
+ * Zoom x2 (Setting „Zoom x2 on hover/select“): nur EINZELauswahl.
+ * - Detail-Auswahl (Klick im View-Modus) → genau ein Node.
+ * - Mehrfachauswahl (Strg/Box, `getSelectedNodes`) → nie zoomen.
+ */
+const zoomSelectedNodeIds = computed(() => {
+  if (!skillTreeSettingsStore.nodeHoverZoom) {
+    return new Set()
+  }
+
+  const multiSelected = getSelectedNodes.value ?? []
+
+  if (multiSelected.length > 1) {
+    return new Set()
+  }
+
+  if (multiSelected.length === 1) {
+    return new Set([multiSelected[0].id])
+  }
+
+  const focusedId = selectedNode.value?.id ?? zoomFocusNodeId.value
+
+  return focusedId ? new Set([focusedId]) : new Set()
+})
+
 const flowNodes = computed(() => {
   const heatMap = skillHighlightHeat.value
   const heatStyle = skillTreeSettingsStore.skillHighlightStyle
@@ -7174,34 +7657,38 @@ const flowNodes = computed(() => {
       }
     }
 
-    // Alle willentlich zugeklappten Nodes unterhalb dieses Nodes, in
-    // Baum-/Speicherreihenfolge. Nur sie erscheinen im Ausklapp-Menü.
+    // Ausklapp-Menü: Nur DIREKT unter diesem Node willentlich zugeklappte
+    // Nodes. Weiter unten liegende Tags gehören zu ihrem jeweiligen Parent
+    // und haben hier nichts zu suchen (sonst erscheint „Alles ausklappen“
+    // ohne echte Auswahl).
     const foldedDescendants = []
 
-    if (descendants?.size) {
-      for (const id of descendants) {
-        if (!selfCollapsedNodeIdSet.value.has(id)) {
-          continue
-        }
-
-        const target = nodeById.get(id)
-
-        if (target) {
-          foldedDescendants.push({
-            id,
-            title: target.data?.title || 'Unbenannter Skill',
-            order: nodeOrder.get(id) ?? 0
-          })
-        }
+    for (const id of selfCollapsedNodeIdSet.value) {
+      if (
+        primaryParentMap.value.get(id) !== node.id ||
+        !selfCollapsedHiddenByNode.value.has(id)
+      ) {
+        continue
       }
 
-      foldedDescendants.sort((a, b) => a.order - b.order)
+      const target = nodeById.get(id)
+
+      if (target) {
+        foldedDescendants.push({
+          id,
+          title: target.data?.title || 'Unbenannter Skill',
+          order: nodeOrder.get(id) ?? 0
+        })
+      }
     }
+
+    foldedDescendants.sort((a, b) => a.order - b.order)
 
     const heat = heatMap.get(node.id)
     const hasHeat = heat != null &&
       node.type !== 'header' &&
-      node.type !== 'externalLink'
+      node.type !== 'externalLink' &&
+      node.type !== 'class'
 
     return {
       ...node,
@@ -7209,7 +7696,13 @@ const flowNodes = computed(() => {
       // wie im Edit-Modus – rein visuell, ohne Vue-Flow-Selektion.
       class: [
         node.class,
-        selectedNode.value?.id === node.id ? 'detail-selected' : '',
+        selectedNode.value?.id === node.id ||
+        zoomFocusNodeId.value === node.id
+          ? 'detail-selected'
+          : '',
+        zoomSelectedNodeIds.value.has(node.id)
+          ? 'node-zoom2x--selected'
+          : '',
         hasHeat ? `skill-heat skill-heat--${heatStyle}` : ''
       ].filter(Boolean).join(' ') || undefined,
       style: hasHeat
@@ -7225,6 +7718,8 @@ const flowNodes = computed(() => {
       },
       data: {
         ...node.data,
+        // Stabile Node-ID für Overlay-Aktionen (Einklapp-Chevrons).
+        id: node.data?.id ?? node.id,
         collapsed: collapsedForUi,
         // Anzahl der Nodes unterhalb (Badge): bei eingeklappten Nodes der
         // eingefrorene Stand, bei willentlich zugeklappten Kindern deren
@@ -7237,8 +7732,18 @@ const flowNodes = computed(() => {
         // „nur die nicht willentlichen“ eine echte Option ist.
         branchCollapsed: collapsed,
         foldedDescendants: foldedDescendants.map(({id, title}) => ({id, title})),
-        // Für die Hover-Hervorhebung im Node selbst.
-        detailSelected: selectedNode.value?.id === node.id
+        // Gemeinsame Einklapp-Steuerung für ALLE Node-Typen
+        // (`NodeBranchControls`): Isolieren nur im Haupt-Tree, Selbst-
+        // Einklappen nur mit Parent.
+        canIsolate: !node.data?.embeddedTreeId,
+        canSelfFold: !node.data?.embeddedTreeId &&
+          primaryParentMap.value.has(node.id),
+        isolated: isolatedNodeId.value === node.id,
+        // Für die Hover-Hervorhebung im Node selbst. Ein normaler Klick
+        // (auch Tap) hält die Einklapp-Chevrons sichtbar – wichtig für
+        // Node-Typen ohne Detail-Panel (Text/Inhalt/Link/Klasse).
+        detailSelected: selectedNode.value?.id === node.id ||
+          zoomFocusNodeId.value === node.id
       }
     }
   })
@@ -7268,14 +7773,14 @@ const flowNodes = computed(() => {
  * gestrichelt, gepunktet) – nicht mehr die Farbe.
  */
 const EDGE_RARITY_COLORS = {
-  common: '#d1d5db',
-  uncommon: '#22c55e',
-  rare: '#3b82f6',
-  epic: '#a855f7',
-  legendary: '#f97316'
+  common: 'var(--skill-node-color-common, #d1d5db)',
+  uncommon: 'var(--skill-node-color-uncommon, #22c55e)',
+  rare: 'var(--skill-node-color-rare, #3b82f6)',
+  epic: 'var(--skill-node-color-epic, #a855f7)',
+  legendary: 'var(--skill-node-color-legendary, #f97316)'
 }
 
-const EDGE_MASTERED_COLOR = '#f6c453'
+const EDGE_MASTERED_COLOR = 'var(--skill-node-color-mastered, #f6c453)'
 const EDGE_INACTIVE_COLOR = '#d1d5db'
 // Im Light Mode ist #d1d5db auf weißem Canvas kaum sichtbar.
 const EDGE_INACTIVE_COLOR_LIGHT = '#94a3b8'
@@ -7447,7 +7952,11 @@ const flowEdges = computed(() => {
       return null
     }
 
-    if (node.type !== 'header' && node.type !== 'externalLink') {
+    if (
+      node.type !== 'header' &&
+      node.type !== 'externalLink' &&
+      node.type !== 'class'
+    ) {
       return node
     }
 
@@ -7595,6 +8104,10 @@ const flowEdges = computed(() => {
         type: MarkerType.ArrowClosed,
         color: edgeColor
       }
+    } else {
+      // Beim Ausschalten explizit überschreiben: Ein per `...edge`
+      // übernommener Alt-Marker würde sonst stehen bleiben.
+      flowEdge.markerEnd = undefined
     }
 
     return flowEdge
@@ -7885,6 +8398,10 @@ onUnmounted(() => {
   window.removeEventListener('keydown', preventBrowserZoomKeys, {capture: true})
   window.removeEventListener('keydown', handleSelectionPanKeyDown)
   window.removeEventListener('keyup', handleSelectionPanKeyUp)
+  window.removeEventListener('keydown', handleMultiSelectKeyDown)
+  window.removeEventListener('keyup', handleMultiSelectKeyUp)
+  window.removeEventListener('pointermove', syncMultiSelectModifier)
+  window.removeEventListener('blur', resetMultiSelectModifier)
   window.removeEventListener('blur', resetSelectionPanning)
   window.removeEventListener('resize', updateViewportWidth)
 })
@@ -8168,6 +8685,10 @@ onMounted(async () => {
   window.addEventListener('keydown', preventBrowserZoomKeys, {capture: true})
   window.addEventListener('keydown', handleSelectionPanKeyDown)
   window.addEventListener('keyup', handleSelectionPanKeyUp)
+  window.addEventListener('keydown', handleMultiSelectKeyDown)
+  window.addEventListener('keyup', handleMultiSelectKeyUp)
+  window.addEventListener('pointermove', syncMultiSelectModifier)
+  window.addEventListener('blur', resetMultiSelectModifier)
   window.addEventListener('blur', resetSelectionPanning)
   window.addEventListener('resize', updateViewportWidth)
 
@@ -8222,16 +8743,9 @@ watch(
   }
 )
 
-// Persist general skill tree settings.
-watch(
-  () => skillTreeSettingsStore.$state,
-  () => {
-    skillTreeSettingsStore.saveStore()
-  },
-  {
-    deep: true
-  }
-)
+// Persist general skill tree settings laufen zentral im Store
+// (`useSkillTreeSettingsStore`, entprellter Watcher) – hier kein
+// zweiter Save-Watcher mehr.
 
 // Der Skilltree-Store kann durch den Auto-Sync von außen neu geladen
 // werden. Dann den aktiven Tree übernehmen, statt mit dem alten
@@ -8552,6 +9066,7 @@ async function adoptExternalTreeState() {
     loadedTreeId.value = id
     // Cap-Override gilt nur für den zuvor bearbeiteten Tree.
     masteryCapOverride.value = null
+    zoomFocusNodeId.value = null
   } finally {
     await nextTick()
     isHydrating.value = false
@@ -9455,6 +9970,8 @@ function exportActiveSkillTree(options = {}) {
     id,
     title: meta.title,
     version: treeState.version ?? 1,
+    masteryMax: skillTreeStore.getMasteryMax(id),
+    category: meta.category === 'class' ? 'class' : 'general',
     exportOptions: resolvedOptions,
     nodes: exportedNodes,
     edges: treeState.edges ?? []
@@ -9568,6 +10085,150 @@ async function handleSkillTreeFile(event) {
 }
 
 /**
+ * Bekannte Vue-Flow-Node-Typen des Skilltrees. Alles andere (auch alte
+ * Dateien ohne `type`) fällt auf „skill“ zurück.
+ */
+const IMPORTED_NODE_TYPES = new Set([
+  'skill',
+  'class',
+  'header',
+  'externalLink',
+  'text',
+  'content',
+  'subtreeCard',
+  'subtreeFrame'
+])
+
+/**
+ * Felder eines „flachen“ Alt-Formats (Seed-Stil), die in `data` gehören.
+ */
+const FLAT_NODE_DATA_FIELDS = [
+  'title',
+  'icon',
+  'description',
+  'rarity',
+  'mastery',
+  'xp',
+  'state',
+  'content',
+  'progressDisplay',
+  'pointStat',
+  'personalNote',
+  'personalNoteOrigin',
+  'focusTier',
+  'focusUpdatedAt',
+  'image',
+  'embeddedTreeId',
+  'contentType',
+  'imageUrl',  'linkUrl',
+  'linkTitle',
+  'url',
+  'treeId',
+  'mode',
+  'expanded'
+]
+
+/**
+ * Node-Daten einer Import-Datei: bevorzugt `node.data`; ältere Dateien
+ * tragen die Felder direkt am Node (flach) und werden übernommen.
+ *
+ * @param {Object} node
+ * @returns {Object}
+ */
+function importedNodeData(node) {
+  if (node?.data && typeof node.data === 'object') {
+    return {...node.data}
+  }
+
+  const data = {}
+
+  for (const field of FLAT_NODE_DATA_FIELDS) {
+    if (node?.[field] !== undefined) {
+      data[field] = node[field]
+    }
+  }
+
+  return data
+}
+
+/**
+ * Ermittelt den Node-Typ einer Import-Datei. Neue Exporte tragen den
+ * Vue-Flow-Typ direkt; Altbestände werden an den Daten erkannt.
+ *
+ * @param {Object} node
+ * @returns {string}
+ */
+function resolveImportedNodeType(node) {
+  if (IMPORTED_NODE_TYPES.has(node?.type)) {
+    return node.type
+  }
+
+  const data = importedNodeData(node)
+
+  if (data.contentType) {
+    return 'content'
+  }
+
+  // Klassen-Nodes: Bild-Emblem ohne Mastery/State.
+  if (data.image && data.mastery === undefined) {
+    return 'class'
+  }
+
+  if (data.treeId) {
+    return data.mode || data.expanded !== undefined
+      ? 'subtreeFrame'
+      : 'subtreeCard'
+  }
+
+  if (data.url) {
+    return 'externalLink'
+  }
+
+  return 'skill'
+}
+
+/**
+ * Typgerechte Defaults: nur Skill-Nodes bekommen Rarity/Mastery/State.
+ *
+ * @param {string} type
+ * @returns {Object}
+ */
+function importedNodeDefaults(type) {
+  switch (type) {
+    case 'header':
+      return {title: 'Importierter Header', content: []}
+    case 'externalLink':
+      return {title: 'Importierter Link', url: '', content: []}
+    case 'text':
+      return {title: 'Importierter Text', description: '', content: []}
+    case 'class':
+      return {title: 'Importierte Klasse', icon: '🛡️', image: '', content: []}
+    case 'content':
+      return {
+        contentType: 'link',
+        linkUrl: '',
+        linkTitle: '',
+        imageUrl: '',
+        content: []
+      }
+    case 'subtreeCard':
+      return {title: 'Importierter Subtree', content: []}
+    case 'subtreeFrame':
+      return {title: 'Importierter Subtree', mode: 'embedded', content: []}
+    default:
+      return {
+        title: 'Importierter Skill',
+        icon: '✨',
+        description: '',
+        rarity: 'common',
+        mastery: 0,
+        state: 'available',
+        content: []
+      }
+  }
+}
+
+/**
  * Importiert einen Skilltree als NEUEN eigenen Tree.
  *
  * Bewusst kein Überschreiben: Der Import bekommt immer eine eigene ID.
@@ -9603,6 +10264,7 @@ function importSkillTree(payload, fileName = '') {
   const idMap = new Map()
   const nodes = []
   let nodeIndex = 0
+  let skippedSubtrees = 0
 
   for (const node of payload.nodes) {
     if (!node || typeof node !== 'object') {
@@ -9612,6 +10274,20 @@ function importSkillTree(payload, fileName = '') {
     nodeIndex++
 
     const newId = `${id}-node-${nodeIndex}`
+    const type = resolveImportedNodeType(node)
+    const data = importedNodeData(node)
+
+    // Sub-Tree-Karten/-Frames verweisen auf einen ANDEREN Tree, der nicht
+    // Teil der Datei ist. Existiert er hier nicht, bleibt nur eine tote
+    // Referenz – dann lieber sauber überspringen (die Composition wird
+    // ohnehin nicht exportiert).
+    if (
+      (type === 'subtreeCard' || type === 'subtreeFrame') &&
+      !allSkillTrees.value[data.treeId]
+    ) {
+      skippedSubtrees++
+      continue
+    }
 
     if (node.id != null) {
       idMap.set(String(node.id), newId)
@@ -9620,29 +10296,24 @@ function importSkillTree(payload, fileName = '') {
     nodes.push({
       ...node,
       id: newId,
-      type: node.type === 'header' ? 'header' : 'skill',
+      type,
       position: {
         x: Number(node.position?.x) || 0,
         y: Number(node.position?.y) || 0
       },
       data: {
-        // Defaults zuerst: Eine unvollständige Fremd-Datei darf keinen
-        // Node ohne Titel/Rarity/State erzeugen.
-        title: 'Importierter Skill',
-        icon: '✨',
-        description: '',
-        rarity: 'common',
-        mastery: 0,
-        ...(node.type === 'header' || node.type === 'externalLink'
-          ? {}
-          : createDefaultSkillProgress()),
-        state: 'available',
-        content: [],
-        ...(node.data ?? {}),
+        // Defaults je Node-Typ: Text-/Inhalts-/Header-Knoten dürfen keine
+        // Skill-Felder (Rarity, Mastery, State) bekommen.
+        ...importedNodeDefaults(type),
+        ...(type === 'skill' ? createDefaultSkillProgress() : {}),
+        ...data,
         // Mitgelieferte Notizen stammen vom Ersteller, nicht vom Importeur.
-        personalNoteOrigin: node.data?.personalNote ? 'imported' : undefined,
+        personalNoteOrigin: data.personalNote ? 'imported' : undefined,
         id: newId
-      }
+      },
+      ...(node.style ? {style: {...node.style}} : {}),
+      ...(Number.isFinite(Number(node.width)) ? {width: Number(node.width)} : {}),
+      ...(Number.isFinite(Number(node.height)) ? {height: Number(node.height)} : {})
     })
   }
 
@@ -9658,11 +10329,17 @@ function importSkillTree(payload, fileName = '') {
       return {
         ...edge,
         id: `${id}-edge-${index + 1}`,
+        type: edge?.type ?? 'skill',
         source,
-        target
+        target,
+        data: {...(edge?.data ?? {})}
       }
     })
     .filter(Boolean)
+
+  const masteryMax = Number(payload.masteryMax) > 0
+    ? normalizeMasteryMax(payload.masteryMax)
+    : undefined
 
   skillTreeSettingsStore.customSkillTrees = {
     ...customSkillTrees.value,
@@ -9672,6 +10349,8 @@ function importSkillTree(payload, fileName = '') {
       // Muss zur gespeicherten Version passen: saveSkillTree() stempelt
       // später mit dieser Metadaten-Version.
       version: Number(payload.version) || 1,
+      ...(masteryMax ? {masteryMax} : {}),
+      ...(payload.category === 'class' ? {category: 'class'} : {}),
       skills: [],
       connections: []
     }
@@ -9698,7 +10377,12 @@ function importSkillTree(payload, fileName = '') {
     id,
     nodes,
     edges,
-    Number(payload.version) || 1
+    Number(payload.version) || 1,
+    {},
+    undefined,
+    undefined,
+    undefined,
+    masteryMax
   )
 
   showTreeMenu.value = false
@@ -9707,7 +10391,11 @@ function importSkillTree(payload, fileName = '') {
 
   Notify.create({
     type: 'positive',
-    message: `„${title}“ importiert (${nodes.length} Skills).`
+    message: `„${title}“ importiert (${nodes.length} Knoten${
+      skippedSubtrees > 0
+        ? `, ${skippedSubtrees} Sub-Tree-Verweise übersprungen`
+        : ''
+    }).`
   })
 }
 
@@ -9950,6 +10638,68 @@ function toggleSkill(nodeId) {
 }
 
 /**
+ * Orb-Klick: Bei Mehrfachauswahl schalten alle ausgewählten Skills auf den
+ * Zustand, den der geklickte Skill einnimmt (Basis = geklickter Skill).
+ * Ausschalten läuft von unten nach oben, damit Parents nicht blockiert
+ * werden, solange ihre Kinder noch aktiv sind.
+ */
+function toggleSkillOrb(nodeId) {
+  const selectedIds = (getSelectedNodes.value ?? [])
+    .map(node => node.id)
+    .filter(id =>
+      id !== nodeId &&
+      !String(id).startsWith('subtree-node:')
+    )
+
+  if (selectedIds.length === 0) {
+    toggleSkill(nodeId)
+    return
+  }
+
+  const base = nodes.value.find(node => node.id === nodeId)
+
+  if (!base) {
+    return
+  }
+
+  const baseState = base.data?.state
+  const baseIsOn = baseState === 'active' || baseState === 'mastered'
+  const targetOn = !baseIsOn
+  const ids = [nodeId, ...selectedIds]
+
+  if (!targetOn) {
+    // Tiefer liegende Skills zuerst abschalten.
+    ids.sort((a, b) => {
+      const countA = nodes.value.find(node => node.id === a)?.data?.descendantCount ?? 0
+      const countB = nodes.value.find(node => node.id === b)?.data?.descendantCount ?? 0
+
+      return countB - countA
+    })
+  }
+
+  for (const id of ids) {
+    const current = nodes.value.find(node => node.id === id)
+    const state = current?.data?.state
+
+    if (!['available', 'active', 'mastered'].includes(state)) {
+      continue
+    }
+
+    const isOn = state === 'active' || state === 'mastered'
+
+    if (targetOn === isOn) {
+      continue
+    }
+
+    if (!targetOn && !canDeactivateSkill(id)) {
+      continue
+    }
+
+    toggleSkill(id)
+  }
+}
+
+/**
  * Mittelpunkt des aktuell sichtbaren Canvas-Bereichs in Flow-Koordinaten.
  *
  * Unsere Node-Position ist der Mittelpunkt des Nodes – der Wert kann daher
@@ -10072,6 +10822,35 @@ function addTextNode() {
   ]
 
   selectedNode.value = textNode
+}
+
+function addClassNode() {
+  if (!isEditMode.value) {
+    return
+  }
+
+  const id = crypto.randomUUID()
+
+  const classNode = {
+    id,
+    type: 'class',
+    position: getViewportCenterPosition(),
+    data: {
+      id,
+      title: 'Neue Klasse',
+      icon: '🛡️',
+      image: '',
+      content: []
+    }
+  }
+
+  nodes.value = [
+    ...nodes.value,
+    classNode
+  ]
+
+  // Kein Skill-Detail-Panel für Klassen-Nodes.
+  selectedNode.value = null
 }
 
 /**
@@ -10454,7 +11233,7 @@ function pasteSkill() {
   const clone = JSON.parse(JSON.stringify(payload.node))
 
   clone.id = newId
-  clone.type = clone.type === 'header' ? 'header' : 'skill'
+  clone.type = normalizeNodeType(clone.type)
   clone.data = {
     ...clone.data,
     id: newId
@@ -12430,6 +13209,11 @@ function handleNodeClick({node, event}) {
 
   subtreePointerRootId = null
 
+  // Zoom-Fokus für alle Node-Typen (Strg/Klick = Mehrfachauswahl, kein Zoom).
+  if (!event?.ctrlKey && !event?.metaKey) {
+    zoomFocusNodeId.value = node?.id ?? null
+  }
+
   // Sub-Tree-Karten sind reine Navigation und öffnen den Tree selbst.
   if (node?.type === 'subtreeCard') {
     return
@@ -12448,6 +13232,11 @@ function handleNodeClick({node, event}) {
 
   // Content-Nodes werden über ihren Dialog bearbeitet, kein Skill-Panel.
   if (node?.type === 'content') {
+    return
+  }
+
+  // Klassen-Nodes sind Embleme ohne Skill-Panel.
+  if (node?.type === 'class') {
     return
   }
 
@@ -12500,6 +13289,7 @@ function handleNodeClick({node, event}) {
 
 function onPaneClick() {
   selectedNode.value = null
+  zoomFocusNodeId.value = null
   detailEditMode.value = false
   activeSkillVideoId.value = null
   showContentSettings.value = false
@@ -13019,6 +13809,51 @@ function stepZoom(direction) {
   zoomTo(target, {duration: 160})
 }
 
+/**
+ * Doppelklick/-tap auf der LEEREN Canvas-Fläche zoomt herein. Vue Flows
+ * eingebauter Double-Click-Zoom ist abgeschaltet, damit er nicht bei
+ * Nodes und Overlay-Buttons (z. B. dem Einklapp-Chevron) auslöst.
+ * Nodes, Kanten, Toolbar, Menüs, Buttons und Eingaben sind ausgenommen.
+ */
+function handleCanvasDoubleClick(event) {
+  const target = event.target
+
+  if (!(target instanceof Element)) {
+    return
+  }
+
+  if (target.closest(
+    '.vue-flow__node, .vue-flow__edge, .vue-flow__controls, ' +
+    '.skill-tree-toolbar, .skill-edge-bubble, .q-menu, .q-dialog, ' +
+    '.q-btn, button, a, input, textarea, select, [role="button"]'
+  )) {
+    return
+  }
+
+  const viewport = getViewport()
+  const current = viewport.zoom || 1
+  const next = Math.min(maxZoom, current * 1.5)
+
+  if (next <= current + 0.001) {
+    return
+  }
+
+  event.preventDefault()
+
+  const rect = event.currentTarget.getBoundingClientRect()
+  const x = event.clientX - rect.left
+  const y = event.clientY - rect.top
+  const flowX = (x - viewport.x) / current
+  const flowY = (y - viewport.y) / current
+
+  startZoomInteraction()
+  setViewport({
+    x: x - flowX * next,
+    y: y - flowY * next,
+    zoom: next
+  })
+}
+
 function handlePinchZoom(event) {
   // Im Bild-Verschieben-Modus gehört das Mausrad/Pinch dem Bild, nicht
   // dem Canvas. (Capture-Listener läuft vor dem Handler am Node.)
@@ -13082,10 +13917,8 @@ function refreshSelectedNode() {
 function createNodes(skills) {
   return skills.map(skill => ({
     id: skill.id,
-    // Seed-Einträge mit type: 'header' werden als Header-Node angelegt.
-    type: skill.type === 'header'
-      ? 'header'
-      : (skill.type === 'externalLink' ? 'externalLink' : 'skill'),
+    // Seed-Einträge behalten ihren Node-Typ (header, class, text, …).
+    type: normalizeNodeType(skill.type),
     position: {
       ...skill.position
     },
@@ -13241,6 +14074,163 @@ const selectedBulkCommonType = computed(() => {
 
   return types.size === 1 ? [...types][0] : null
 })
+
+const selectedBulkNodeIdSet = computed(
+  () => new Set((getSelectedNodes.value ?? []).map(node => node.id))
+)
+
+/*
+ * „Verbindungen lösen“: vier Sichten auf die Kanten der Auswahl.
+ * Karten/Frames (Composition) bleiben ausgenommen – sie gehören zum
+ * Layout, nicht zur Verkabelung.
+ */
+const bulkEdgeBuckets = computed(() => {
+  const ids = selectedBulkNodeIdSet.value
+
+  if (!ids.size) {
+    return {incoming: [], outgoing: [], internal: [], both: []}
+  }
+
+  const relevant = edges.value.filter(
+    edge => !isSubtreeEndpoint(edge.source) && !isSubtreeEndpoint(edge.target)
+  )
+  const incoming = relevant.filter(
+    edge => ids.has(edge.target) && !ids.has(edge.source)
+  )
+  const outgoing = relevant.filter(
+    edge => ids.has(edge.source) && !ids.has(edge.target)
+  )
+  const internal = relevant.filter(
+    edge => ids.has(edge.source) && ids.has(edge.target)
+  )
+
+  return {
+    incoming,
+    outgoing,
+    internal,
+    both: [...incoming, ...outgoing, ...internal]
+  }
+})
+
+const bulkResolveActions = [
+  {
+    kind: 'incoming',
+    label: 'Eingehend lösen',
+    scope: 'eingehend',
+    icon: 'mdi-arrow-down-bold-box-outline'
+  },
+  {
+    kind: 'outgoing',
+    label: 'Ausgehend lösen',
+    scope: 'ausgehend',
+    icon: 'mdi-arrow-up-bold-box-outline'
+  },
+  {
+    kind: 'both',
+    label: 'Alle an der Auswahl lösen',
+    scope: 'alle an der Auswahl',
+    icon: 'mdi-link-variant-off'
+  },
+  {
+    kind: 'internal',
+    label: 'Nur innerhalb der Auswahl',
+    scope: 'nur innerhalb der Auswahl',
+    icon: 'mdi-content-cut'
+  }
+]
+
+const bulkEdgeResolve = ref({open: false, kind: '', count: 0, scope: ''})
+
+function requestBulkEdgeResolve(kind) {
+  const list = bulkEdgeBuckets.value[kind] ?? []
+
+  if (!isEditMode.value || !isSelectionMode.value || !list.length) {
+    return
+  }
+
+  const action = bulkResolveActions.find(item => item.kind === kind)
+
+  bulkEdgeResolve.value = {
+    open: true,
+    kind,
+    count: list.length,
+    scope: action?.scope ?? ''
+  }
+}
+
+function confirmBulkEdgeResolve() {
+  const {kind} = bulkEdgeResolve.value
+  const list = bulkEdgeBuckets.value[kind] ?? []
+
+  bulkEdgeResolve.value.open = false
+
+  if (!isEditMode.value || !list.length) {
+    return
+  }
+
+  const removedIds = new Set(list.map(edge => edge.id))
+  const previousEdges = list.map(edge => ({...edge}))
+  // Nur die betroffenen Override-Einträge sichern, damit ein späteres
+  // Undo keine anderen, danach geänderten Kanten zurücksetzt.
+  const previousOverrides = {}
+
+  for (const edge of list) {
+    previousOverrides[edge.id] = edgeOverrides.value[edge.id]
+      ? JSON.parse(JSON.stringify(edgeOverrides.value[edge.id]))
+      : null
+  }
+
+  edges.value = edges.value.filter(edge => !removedIds.has(edge.id))
+
+  const overrides = {...edgeOverrides.value}
+
+  for (const edge of list) {
+    overrides[edge.id] = {
+      ...(overrides[edge.id] ?? {}),
+      hidden: true
+    }
+  }
+
+  edgeOverrides.value = overrides
+  hoveredEdge.value = null
+
+  updateSkillAvailability()
+
+  Notify.create({
+    message: `${list.length} Verbindung${list.length === 1 ? '' : 'en'} gelöst.`,
+    color: 'dark',
+    timeout: 6000,
+    actions: [{
+      label: 'Rückgängig',
+      color: 'white',
+      handler: () => {
+        const existing = new Set(edges.value.map(edge => edge.id))
+
+        edges.value = [
+          ...edges.value,
+          ...previousEdges.filter(edge => !existing.has(edge.id))
+        ]
+
+        // Nur die betroffenen Override-Einträge zurücksetzen.
+        const overrides = {...edgeOverrides.value}
+
+        for (const edge of list) {
+          const previous = previousOverrides[edge.id]
+
+          if (previous) {
+            overrides[edge.id] = previous
+          } else {
+            delete overrides[edge.id]
+          }
+        }
+
+        edgeOverrides.value = overrides
+
+        updateSkillAvailability()
+      }
+    }]
+  })
+}
 
 /**
  * Wandelt alle Verbindungen innerhalb der aktuellen Auswahl auf `type` um.
@@ -13831,7 +14821,7 @@ function areSkillPrerequisitesActive(nodeId) {
     )
 
     // HEADER/INFO-NODE: transparent - zählen ihre eigenen Prerequisites.
-    if (['header', 'externalLink'].includes(prerequisiteNode?.type)) {
+    if (['header', 'externalLink', 'class'].includes(prerequisiteNode?.type)) {
       return areSkillPrerequisitesActive(prerequisiteNode.id)
     }
 
@@ -13870,7 +14860,8 @@ function collectPrerequisiteBranch (nodeId, nodeLookup, visited = new Set()) {
       continue
     }
 
-    if (child.type === 'header' || child.type === 'externalLink') {
+    if (child.type === 'header' || child.type === 'externalLink' ||
+      child.type === 'class') {
       result.push(...collectPrerequisiteBranch(child.id, nodeLookup, visited))
       continue
     }
@@ -14044,7 +15035,8 @@ function updateSkillAvailability(options = {}) {
       node.type === 'header' ||
       node.type === 'externalLink' ||
       node.type === 'text' ||
-      node.type === 'content'
+      node.type === 'content' ||
+      node.type === 'class'
     ) {
       return node
     }
@@ -14137,6 +15129,7 @@ function updateSkillAvailability(options = {}) {
       .filter(node =>
         node.type !== 'header' &&
         node.type !== 'externalLink' &&
+        node.type !== 'class' &&
         node.data?.state === 'available' &&
         previousStates.get(node.id) !== 'available' &&
         !hiddenNodeIds.value.has(node.id)
@@ -14169,7 +15162,7 @@ function canDeactivateSkill(nodeId) {
     )
 
     // HEADER/INFO-NODE: selbst nie aktiv - schau weiter nach unten.
-    if (['header', 'externalLink'].includes(dependentNode?.type)) {
+    if (['header', 'externalLink', 'class'].includes(dependentNode?.type)) {
       return !canDeactivateSkill(dependentNode.id)
     }
 
@@ -14845,6 +15838,13 @@ body.body--dark .skill-detail-panel__state-chip {
 
 // TOOLBAR
 .skill-tree-toolbar {
+  // Primärfarben-Ableitungen: folgen der Nutzerfarbe (--q-primary), nicht
+  // dem Quasar-Standard. Hover/Rand sind leicht abgedunkelte Varianten.
+  --skill-tree-toolbar-accent-hover: color-mix(in srgb, var(--q-primary) 82%, black);
+  --skill-tree-toolbar-accent-border: color-mix(in srgb, var(--q-primary) 78%, black);
+  --skill-tree-toolbar-active-border: var(--q-primary);
+  --skill-tree-toolbar-active-text: var(--q-primary);
+
   position: absolute;
   top: 24px;
   left: 24px;
@@ -15035,22 +16035,22 @@ body.body--dark .skill-detail-panel__state-chip {
     background: #ececec !important;
   }
 
-  // Auswahlmodus aktiv: gleiche Geometrie, aber lila markiert.
+  // Auswahlmodus aktiv: gleiche Geometrie, aber in der Nutzer-Primärfarbe.
   &.skill-tree-toolbar__icon-btn--active {
-    border-color: #7c3aed;
-    color: #7c3aed !important;
-    box-shadow: inset 0 0 0 1px #7c3aed;
+    border-color: var(--q-primary);
+    color: var(--q-primary) !important;
+    box-shadow: inset 0 0 0 1px var(--q-primary);
   }
 
   // Primäraktion (z. B. „+“): gleiche Optik wie der Layout-Button.
   &.skill-tree-toolbar__icon-btn--accent {
-    background: #7c3aed !important;
+    background: var(--q-primary) !important;
     color: #ffffff !important;
 
-    border-color: #6d28d9;
+    border-color: var(--skill-tree-toolbar-accent-border);
 
     &:hover {
-      background: #6d28d9 !important;
+      background: var(--skill-tree-toolbar-accent-hover) !important;
     }
   }
 }
@@ -15094,10 +16094,10 @@ body.body--dark .skill-detail-panel__state-chip {
   }
 
   &--active {
-    background: #7c3aed !important;
+    background: var(--q-primary) !important;
     color: #ffffff !important;
 
-    border-color: #6d28d9;
+    border-color: var(--skill-tree-toolbar-accent-border);
   }
 }
 
@@ -15112,10 +16112,10 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
   }
 
   &--active {
-    background: #7c3aed !important;
+    background: var(--q-primary) !important;
     color: #ffffff !important;
 
-    border-color: #6d28d9;
+    border-color: var(--skill-tree-toolbar-accent-border);
   }
 }
 
@@ -15139,10 +16139,10 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
   min-height: 26px;
   padding: 0 !important;
 
-  background: #7c3aed !important;
+  background: var(--q-primary) !important;
   color: #ffffff !important;
 
-  border: 1px solid #6d28d9;
+  border: 1px solid var(--skill-tree-toolbar-accent-border);
   border-radius: 0 0 10px 10px;
 
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
@@ -15150,12 +16150,12 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
   animation: skill-toolbar-drawer-in 0.16s ease-out;
 
   &:hover {
-    background: #6d28d9 !important;
+    background: var(--skill-tree-toolbar-accent-hover) !important;
   }
 
   // Ohne Verbindungen in der Auswahl: sichtbar, aber gedimmt.
   &.skill-tree-toolbar__bulk-btn--empty {
-    background: rgba(124, 58, 237, 0.38) !important;
+    background: color-mix(in srgb, var(--q-primary) 38%, transparent) !important;
     color: rgba(255, 255, 255, 0.8) !important;
   }
 }
@@ -15199,17 +16199,17 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
   min-height: 36px;
   padding: 0 12px !important;
 
-  background: #7c3aed !important;
+  background: var(--q-primary) !important;
   color: #ffffff !important;
 
-  border: 1px solid #6d28d9;
+  border: 1px solid var(--skill-tree-toolbar-accent-border);
   border-radius: 8px;
 
   font-size: 14px !important;
   font-weight: 600;
 
   &:hover {
-    background: #6d28d9 !important;
+    background: var(--skill-tree-toolbar-accent-hover) !important;
   }
 }
 
@@ -15943,6 +16943,25 @@ body.body--dark .skill-edge-bubble__btn {
   }
 }
 
+/* Einzeilige Toggle-Zeilen (Darstellung): Label links, Schalter rechts. */
+.skill-tree-settings__toggle-row {
+  min-height: 28px;
+  padding-top: 1px;
+  padding-bottom: 1px;
+
+  cursor: pointer;
+
+  :deep(.q-item__label) {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  :deep(.q-toggle) {
+    min-height: 0;
+    padding: 0;
+  }
+}
+
 // Verbindungs-Vorschau im Select (gleiche Linien wie im Kantenmenü).
 .skill-tree-settings__edge-value {
   display: flex;
@@ -15996,6 +17015,9 @@ body.body--dark .skill-edge-bubble__btn {
 
 // DARK MODE: Toolbar + Settings-Menü
 body.body--dark .skill-tree-toolbar {
+  --skill-tree-toolbar-active-border: color-mix(in srgb, var(--q-primary) 55%, white);
+  --skill-tree-toolbar-active-text: color-mix(in srgb, var(--q-primary) 70%, white);
+
   background: #1f1f1f;
   border-color: #3a3a3a;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
@@ -16012,31 +17034,31 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__icon-btn {
   }
 
   &.skill-tree-toolbar__icon-btn--active {
-    border-color: #a78bfa;
-    color: #c4b5fd !important;
-    box-shadow: inset 0 0 0 1px #7c3aed;
+    border-color: var(--skill-tree-toolbar-active-border);
+    color: var(--skill-tree-toolbar-active-text) !important;
+    box-shadow: inset 0 0 0 1px var(--q-primary);
   }
 
   &.skill-tree-toolbar__icon-btn--accent {
-    background: #7c3aed !important;
+    background: var(--q-primary) !important;
     color: #ffffff !important;
 
-    border-color: #6d28d9;
+    border-color: var(--skill-tree-toolbar-accent-border);
 
     &:hover {
-      background: #6d28d9 !important;
+      background: var(--skill-tree-toolbar-accent-hover) !important;
     }
   }
 }
 
 body.body--dark .skill-tree-toolbar .skill-tree-toolbar__action {
-  background: #7c3aed !important;
+  background: var(--q-primary) !important;
   color: #ffffff !important;
 
-  border-color: #6d28d9;
+  border-color: var(--skill-tree-toolbar-accent-border);
 
   &:hover {
-    background: #6d28d9 !important;
+    background: var(--skill-tree-toolbar-accent-hover) !important;
   }
 }
 

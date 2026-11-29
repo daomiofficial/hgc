@@ -5,6 +5,8 @@
       'skill-subtree-card--missing': data.missing,
       'skill-subtree-card--editable': data.editable
     }"
+    @pointerenter="onBranchPointerEnter"
+    @pointerleave="onBranchPointerLeave"
   >
     <!-- Anker: exakt am Rahmen, nur für die Kantengeometrie. -->
     <Handle
@@ -150,24 +152,47 @@
         </q-menu>
       </q-btn>
     </div>
+
+    <NodeBranchControls
+      :data="data"
+      :reveal="branchReveal"
+      @toggle-collapse="emit('toggle-collapse', $event)"
+      @toggle-isolate="emit('toggle-isolate', $event)"
+      @toggle-self-collapse="emit('toggle-self-collapse', $event)"
+      @expand-all="emit('expand-all', $event)"
+      @expand-keep-folded="emit('expand-keep-folded', $event)"
+      @expand-folded="emit('expand-folded', $event)"
+    />
   </div>
 </template>
 
 <script setup>
-import {ref} from 'vue'
+import {computed, ref} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
+import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
+import {useNodeBranchReveal} from '@/composables/useNodeBranchReveal'
 
-defineProps({
+const props = defineProps({
   data: {
     type: Object,
     required: true
   }
 })
 
+// Einklapp-Chevrons: gleiche Hover-/Auswahl-Logik wie der Skill-Node.
+const {reveal: branchReveal, onPointerenter: onBranchPointerEnter, onPointerleave: onBranchPointerLeave} =
+  useNodeBranchReveal(computed(() => props.data?.detailSelected))
+
 const emit = defineEmits([
   'open',
   'remove',
-  'embed'
+  'embed',
+  'toggle-collapse',
+  'toggle-isolate',
+  'toggle-self-collapse',
+  'expand-all',
+  'expand-keep-folded',
+  'expand-folded'
 ])
 
 const isMenuOpen = ref(false)

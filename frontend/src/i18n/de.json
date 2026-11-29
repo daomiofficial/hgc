@@ -291,6 +291,7 @@
     "pagebuilder": {
       "addmodule": {
         "bar": "Statusleiste hinzufügen",
+    "vitals": "Status-Bars (XP/Mastery/HP) hinzufügen",
         "dailies": "Dailies hinzufügen",
         "quests": "Quests hinzufügen",
         "sleep": "Schlaf-Tracker hinzufügen",
@@ -373,6 +374,10 @@
     "ticker": {
       "create": "Zähler erstellen",
       "title": "Zähler"
+    },
+    "vitals": {
+      "title": "Status",
+      "level": "Stufe"
     },
     "sleep": {
       "title": "Schlaf",
@@ -597,6 +602,8 @@
         "info": "Daomi ist ein Musiker, Softwareentwickler und Wachstumsenthusiast aus Deutschland. Er kümmert sich um den HGC Discord Server und die HGC Website. Er arbeitet außerdem an verschiedenen Projekten zur Weiterentwicklung des HGCs und er würde sich riesig freuen, wenn du seine Musik anhören würdest! Vielen Dank!"
       },
       "devTools": "Dev-Tools",
+      "alpha": "Alpha",
+      "alphaTooltip": "Alpha-Version: Funktionen können sich noch ändern.",
       "demo": "Demo"
     },
     "tools": {
@@ -849,7 +856,7 @@
         "title": "Storyline",
         "shortTitle": "Story",
         "caption": "Dein narrativer Einstieg!",
-        "summary": "Questlines im Verlauf"
+        "summary": "Aktionen & Verlauf"
       },
       "rlg": {
         "title": "The Real Life Game (Quest Log)",
@@ -867,7 +874,7 @@
       "statistics": {
         "title": "Statistiken",
         "caption": "Verfolge deine Workouts!",
-        "summary": "Charakter & Punkte, Workout, To-dos, Ernährung"
+        "summary": "XP, Workouts, Essen, etc."
       },
       "skillTree": {
         "title": "Skill-Tree",
@@ -881,7 +888,11 @@
       "questlines": {
         "title": "Questlines",
         "caption": "Session-Questlines mit App-Triggern",
-        "summary": "Trigger & Narrator-Dialoge"
+        "summary": "Trigger & Dialoge"
+      },
+      "sources": {
+        "title": "Quellen",
+        "summary": "Eigene Quellen & Links"
       },
       "worldPeaceMap": {
         "title": "Weltfriedens-Karte (Demo)",
@@ -909,6 +920,7 @@
     },
     "devTools": {
       "title": "Entwickler-Tools",
+      "short": "Dev-Tools",
       "caption": "User-View = aus",
       "aria": "Menü-Einstellungen"
     },
@@ -959,9 +971,17 @@
       "syncInfo": "Was wird synchronisiert?",
       "websiteFullscreen": "Website-Vollbild",
       "headerModes": {
-        "normal": {
-          "label": "Normal",
-          "caption": "Sichtbar, Chevron blendet aus"
+        "auto": {
+          "label": "Automatisch",
+          "caption": "Im Vollbild ausgeblendet, sonst sichtbar"
+        },
+        "hidden": {
+          "label": "Ausblenden",
+          "caption": "Header ist immer ausgeblendet"
+        },
+        "pinned": {
+          "label": "Halten",
+          "caption": "Header ist immer sichtbar"
         },
         "scroll": {
           "label": "Beim Scrollen ausblenden",

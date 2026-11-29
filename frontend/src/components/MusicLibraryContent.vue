@@ -464,38 +464,51 @@
                         dense
                         style="min-width: 220px; max-height: 320px; overflow-y: auto"
                       >
-                        <q-item-label header>Bewertung</q-item-label>
-
-                        <q-item class="music-library__rating-row">
-                          <q-item-section>
-                            <div class="row items-center no-wrap">
-                              <q-btn
-                                v-for="star in 5"
-                                :key="star"
-                                dense
-                                flat
-                                round
-                                size="sm"
-                                class="toolbar-btn"
-                                :icon="star <= (track.rating || 0)
-                                  ? 'mdi-star'
-                                  : 'mdi-star-outline'"
-                                :color="star <= (track.rating || 0)
-                                  ? 'primary'
-                                  : 'grey-6'"
-                                :aria-label="`${star} von 5 Sternen`"
-                                @click.stop="setTrackRating(track, star)"
-                              />
-
-                              <span
-                                v-if="track.fileRating && track.fileRating !== track.rating"
-                                class="text-caption text-grey-6 q-ml-sm"
-                              >
-                                MP3-Tag: {{ track.fileRating }}/5
-                              </span>
-                            </div>
+                        <q-item
+                          clickable
+                          v-close-popup
+                          @click.stop="openTrackEditor(track)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="mdi-pencil-outline" />
                           </q-item-section>
+                          <q-item-section>Eintrag bearbeiten</q-item-section>
                         </q-item>
+
+                        <q-separator />
+
+                        <div class="music-library__rating-head">
+                          <span class="music-library__rating-label">
+                            Bewertung
+                          </span>
+
+                          <div class="row items-center no-wrap">
+                            <q-btn
+                              v-for="star in 5"
+                              :key="star"
+                              dense
+                              flat
+                              round
+                              size="sm"
+                              class="toolbar-btn"
+                              :icon="star <= (track.rating || 0)
+                                ? 'mdi-star'
+                                : 'mdi-star-outline'"
+                              :color="star <= (track.rating || 0)
+                                ? 'primary'
+                                : 'grey-6'"
+                              :aria-label="`${star} von 5 Sternen`"
+                              @click.stop="setTrackRating(track, star)"
+                            />
+                          </div>
+                        </div>
+
+                        <div
+                          v-if="track.fileRating && track.fileRating !== track.rating"
+                          class="music-library__rating-file text-caption text-grey-6"
+                        >
+                          MP3-Tag: {{ track.fileRating }}/5
+                        </div>
 
                         <q-item
                           v-if="canWriteRating(track)"
@@ -1227,18 +1240,27 @@
     </q-card>
   </q-dialog>
 
+  <!-- Eintrag bearbeiten (Titel + Quellen) -->
+  <EditTrackDialog
+    v-model="editTrackDialogOpen"
+    :track="editTrackTarget"
+    @save="saveTrackEdit"
+  />
+
 </template>
 
 <script setup>
 import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
 import {Notify, useQuasar} from 'quasar'
-import {useRouter} from 'vue-router'
+import {useRoute, useRouter} from 'vue-router'
 import {VueDraggable} from 'vue-draggable-plus'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 import {useMusicFolderActions} from '@/composables/useMusicFolderActions'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
-import {MUSIC_LIBRARY_PATH, MUSIC_PAGE_PATH} from '@/composables/useMusicNavigation'
+import {MUSIC_LIBRARY_PATH} from '@/composables/useMusicNavigation'
 import MusicDisplaySettingsButton from '@/components/music/MusicDisplaySettingsButton.vue'
+import EditTrackDialog from '@/components/music/EditTrackDialog.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {
@@ -1263,6 +1285,7 @@ const ROOT_FOLDER = '__root__'
 
 const $q = useQuasar()
 const router = useRouter()
+const route = useRoute()
 const configStore = useStoreConfig()
 const {trackTitle, trackMetaLine, trackThirdLine} = useMusicDisplay()
 
@@ -1294,8 +1317,11 @@ const {
   isPlaying,
   currentTrack,
   playQueue,
-  loadQueue
+  loadQueue,
+  pausePlayback
 } = useMusicPlayer()
+
+const {openMiniPlayer} = useVideoMiniPlayer()
 
 const {
   store,
@@ -1317,6 +1343,10 @@ const refreshingTrackId = ref(null)
 const onlineDialogOpen = ref(false)
 const onlineVideoUrl = ref('')
 const onlinePlaylistUrl = ref('')
+
+// Eintrag bearbeiten (derselbe Dialog wie auf /music).
+const editTrackDialogOpen = ref(false)
+const editTrackTarget = ref(null)
 
 // Dateiname umbenennen (FSA rename + optionaler POPM-Write).
 const renameTrack = ref(null)
@@ -2072,7 +2102,7 @@ watch(
       return
     }
 
-    activeTab.value = 'tracks'
+    activeTab.value = route.query.tab === 'playlists' ? 'playlists' : 'tracks'
     selectedPlaylistId.value = null
     folderPlaylistDialogVisible.value = false
     folderSelection.value = ALL_FOLDERS
@@ -2080,6 +2110,43 @@ watch(
   },
   {immediate: true}
 )
+
+// Direkt-Link aus dem Player: „Playlist-Bibliothek öffnen“ → Playlists-Tab.
+watch(
+  () => route.query.tab,
+  tab => {
+    activeTab.value = tab === 'playlists' ? 'playlists' : 'tracks'
+  }
+)
+
+// Tab-Wechsel auf der Seite in die URL spiegeln (Button-Farben im Player).
+watch(activeTab, tab => {
+  if (props.showTitle) {
+    return
+  }
+
+  if (!route.path.startsWith('/music-library') &&
+    !route.path.startsWith('/musiclibrary')) {
+    return
+  }
+
+  const next = tab === 'playlists' ? 'playlists' : null
+  const current = route.query.tab === 'playlists' ? 'playlists' : null
+
+  if (next === current) {
+    return
+  }
+
+  const query = {...route.query}
+
+  if (next) {
+    query.tab = next
+  } else {
+    delete query.tab
+  }
+
+  router.replace({ query })
+})
 
 /*
  * Letzte Playlist nach dem Store-Load wieder öffnen. Der Watcher steht
@@ -2248,14 +2315,64 @@ function removeOnlineEntry(entry) {
   store.removeOnlineTrack(entry.id)
 }
 
+// Eintrag bearbeiten: derselbe Dialog wie auf der Music-Page.
+function openTrackEditor(track) {
+  editTrackTarget.value = track
+  editTrackDialogOpen.value = true
+}
+
+async function saveTrackEdit(payload) {
+  if (!editTrackTarget.value) {
+    return
+  }
+
+  if (typeof store.updateTrackMetadata !== 'function') {
+    Notify.create({
+      type: 'warning',
+      message: 'App wurde aktualisiert – bitte Seite neu laden.'
+    })
+
+    return
+  }
+
+  let result
+
+  try {
+    // Objekt statt ID: veraltete Kopien werden über Pfad/Video-ID gefunden.
+    result = await store.updateTrackMetadata(editTrackTarget.value, payload)
+  } catch (error) {
+    console.error('[MusicLibrary] Eintrag speichern fehlgeschlagen:', error)
+    result = 'error'
+  }
+
+  const messages = {
+    saved: 'Eintrag gespeichert.',
+    'no-source': 'Öffne einen Online-Eintrag nicht ohne YouTube-URL.',
+    missing: 'Eintrag nicht in der Bibliothek gefunden.',
+    error: 'Eintrag konnte nicht gespeichert werden.'
+  }
+
+  Notify.create({
+    type: result === 'saved' ? 'positive' : 'negative',
+    message: messages[result] || messages.error
+  })
+
+  if (result === 'saved') {
+    editTrackDialogOpen.value = false
+  }
+}
+
 function playOnlineEntry(entry) {
+  // YouTube liefert kein reines Audio – das Video übernimmt im Mini-Player,
+  // sonst bliebe der Track stumm (kein `<audio>`-Element beteiligt).
+  // Bewusst kein Redirect auf /music: der Mini spielt hier weiter.
+  pausePlayback()
   loadQueue([entry], 'Online Library')
+  openMiniPlayer(entry, {autoplay: true, source: 'music'})
 
   if (props.showClose) {
     emit('close')
   }
-
-  router.push(MUSIC_PAGE_PATH)
 }
 
 function isOnlineTrack(track) {
@@ -3131,6 +3248,26 @@ function removeSelectedPlaylistTrack(track) {
 .music-library__rating-row {
   padding-top: 0;
   padding-bottom: 4px;
+}
+
+/* „Bewertung“ links, Sterne rechts – eine Zeile. */
+.music-library__rating-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  min-height: 32px;
+  padding: 2px 8px 2px 16px;
+}
+
+.music-library__rating-label {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.music-library__rating-file {
+  padding: 0 16px 4px;
 }
 
 .music-library__rating-badge {

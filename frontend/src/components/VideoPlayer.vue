@@ -361,6 +361,7 @@
 <script setup>
 // region IMPORTS
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {onBeforeRouteLeave} from 'vue-router'
 
 import {
   createVideoUrl,
@@ -405,6 +406,31 @@ const props = defineProps({
   // Im Mini-Player selbst: Das Menü bietet dann nicht noch einmal
   // „Im Mini-Player öffnen“ an.
   miniPlayer: {
+    type: Boolean,
+    default: false
+  },
+
+  // Startposition in Sekunden (Mini-Player setzt die Wiedergabe dort fort).
+  startTime: {
+    type: Number,
+    default: 0
+  },
+
+  /*
+   * Auto-Mini (Video-Bibliothek): Läuft das Video und der Player verschwindet
+   * aus dem Sichtfeld oder die Seite wird verlassen, wandert die Wiedergabe
+   * in den globalen Mini-Player unten rechts – inklusive Position.
+   */
+  autoMini: {
+    type: Boolean,
+    default: false
+  },
+
+  /*
+   * Mini-Player: startet die Quelle selbst, sobald sie bereit ist. Ein
+   * externes `play()` käme bei YouTube zu früh (Video noch nicht gecued).
+   */
+  startPlaying: {
     type: Boolean,
     default: false
   },
@@ -477,7 +503,12 @@ const {
   togglePlayer: toggleMusicPlayer
 } = useMusicPlayer()
 
-const {openMiniPlayer: showVideoMiniPlayer} = useVideoMiniPlayer()
+const {
+  isOpen: miniPlayerOpen,
+  activeVideo: miniPlayerVideo,
+  openMiniPlayer: showVideoMiniPlayer,
+  closeMiniPlayer
+} = useVideoMiniPlayer()
 
 const localFiles = useLocalFileAccessStore()
 const storeConfig = useStoreConfig()
@@ -585,6 +616,10 @@ onMounted(async () => {
   unregisterVideoPlayer = registerVideoPlayer(playerInstanceId, {pause})
   setActiveVideoPlayer(playerInstanceId)
 
+  if (props.autoMini) {
+    setupAutoMiniObserver()
+  }
+
   if (props.video) {
     await playVideo(props.video)
   }
@@ -598,6 +633,8 @@ onBeforeUnmount(() => {
 
   unregisterVideoPlayer?.()
   unregisterVideoPlayer = null
+
+  teardownAutoMiniObserver()
 
   document.documentElement.classList.remove('video-fullscreen')
   document.body.classList.remove('video-fullscreen')
@@ -677,6 +714,38 @@ watch(
 // endregion
 
 // region FUNCTIONS
+/**
+ * Setzt die Startposition (Mini-Player) auf ein `<video>`-Element. Läuft
+ * erst, wenn die Metadaten da sind – sonst wird der Seek ignoriert.
+ */
+function applyStartTime(element) {
+  const start = Number(props.startTime)
+
+  if (!element || !Number.isFinite(start) || start <= 0) {
+    return
+  }
+
+  const seek = () => {
+    const mediaDuration = Number(element.duration)
+    const target = Number.isFinite(mediaDuration) && mediaDuration > 0
+      ? Math.min(start, Math.max(0, mediaDuration - 0.5))
+      : start
+
+    try {
+      element.currentTime = target
+    } catch {
+      // Seek nicht möglich (z. B. noch nicht geladen) – Start bleibt 0.
+    }
+  }
+
+  if (element.readyState >= 1) {
+    seek()
+    return
+  }
+
+  element.addEventListener('loadedmetadata', seek, {once: true})
+}
+
 // STARTS THE LOCAL VIDEO ONCE IT IS READY FOR PLAYBACK.
 function handleLocalVideoReady() {
   isLoading.value = false
@@ -693,6 +762,9 @@ function handleLocalVideoReady() {
 
     volumeLevel.value = Math.round(initialVolume * 100)
     isMuted.value = localVideo.value.muted
+
+    // Mini-Player: an der übergebenen Position fortsetzen.
+    applyStartTime(localVideo.value)
   }
 
   emit('ready')
@@ -835,7 +907,11 @@ async function playVideo(video) {
   isPlaying.value = false
   showPlayerControls()
 
-  // Regel: nie automatisch starten. `autoplay` wird ignoriert.
+  // Regel: nie automatisch starten (Ausnahme: `startPlaying` im Mini-Player).
+
+  if (props.startPlaying) {
+    playRequested = true
+  }
 
   stopYoutubeProgressPolling()
 
@@ -905,10 +981,16 @@ async function playVideo(video) {
     youtubePlayer.setPlaybackRate(props.playbackRate)
 
     if (playRequested) {
-      youtubePlayer.loadVideoById(youtubeId)
+      youtubePlayer.loadVideoById({
+        videoId: youtubeId,
+        startSeconds: Math.max(0, Number(props.startTime) || 0)
+      })
       playRequested = false
     } else {
-      youtubePlayer.cueVideoById(youtubeId)
+      youtubePlayer.cueVideoById({
+        videoId: youtubeId,
+        startSeconds: Math.max(0, Number(props.startTime) || 0)
+      })
       isLoading.value = false
     }
   } catch (err) {
@@ -1051,7 +1133,85 @@ defineExpose({
   pause,
   restart,
   preloadOnly,
-  holdControls
+  holdControls,
+  getPlaybackState
+})
+// endregion
+
+// region AUTO-MINI
+//
+// Video-Bibliothek: Verschwindet der Player aus dem Sichtfeld oder wird die
+// Seite verlassen, läuft die Wiedergabe in der globalen Mini-Ansicht weiter.
+// Gilt für lokale Videos und YouTube gleichermaßen, weil die Position aus
+// `<video>` bzw. der YouTube-API gelesen wird.
+
+let visibilityObserver = null
+
+function getPlaybackState() {
+  const time = localVideo.value
+    ? localVideo.value.currentTime
+    : Number(youtubePlayer?.getCurrentTime?.())
+
+  return {
+    currentTime: Number.isFinite(time) ? time : 0,
+    playing: isPlaying.value,
+    duration: duration.value
+  }
+}
+
+function handOffToMiniPlayer() {
+  if (!props.autoMini || !props.video || props.miniPlayer || props.inline) {
+    return false
+  }
+
+  if (!isPlaying.value) {
+    return false
+  }
+
+  return openInMiniPlayer()
+}
+
+function setupAutoMiniObserver() {
+  if (visibilityObserver || typeof IntersectionObserver === 'undefined') {
+    return
+  }
+
+  visibilityObserver = new IntersectionObserver(entries => {
+    const entry = entries[0]
+
+    if (!entry || entry.intersectionRatio > 0.35) {
+      return
+    }
+
+    handOffToMiniPlayer()
+  }, {threshold: [0, 0.35, 1]})
+
+  if (videoContainer.value) {
+    visibilityObserver.observe(videoContainer.value)
+  }
+}
+
+function teardownAutoMiniObserver() {
+  visibilityObserver?.disconnect()
+  visibilityObserver = null
+}
+
+// Seitenwechsel (andere Section/Route) → Mini-Player, bevor die Seite weg ist.
+if (props.autoMini) {
+  onBeforeRouteLeave(() => {
+    handOffToMiniPlayer()
+  })
+}
+
+// Spielt der sichtbare Player wieder, schließt sich die Mini-Ansicht.
+watch(isPlaying, playing => {
+  if (!playing || !props.autoMini || props.miniPlayer) {
+    return
+  }
+
+  if (miniPlayerOpen.value && miniPlayerVideo.value === props.video) {
+    closeMiniPlayer()
+  }
 })
 // endregion
 
@@ -1564,21 +1724,31 @@ async function toggleFullscreen() {
 }
 
 // Öffnet den aktuellen Film in der globalen schwebenden Mini-Ansicht.
-// Die Quelle wird pausiert; der Mini-Player übernimmt (Autoplay, wenn die
-// Quelle lief). Das Event erlaubt dem Aufrufer, seine Ansicht zu schließen.
-function openInMiniPlayer() {
+// Die Quelle wird pausiert; der Mini-Player übernimmt an derselben Position
+// (Autoplay, wenn die Quelle lief). Das Event erlaubt dem Aufrufer, seine
+// Ansicht zu schließen.
+function openInMiniPlayer(options = {}) {
   if (!props.video) {
-    return
+    return false
   }
 
-  const wasPlaying = isPlaying.value
+  const state = getPlaybackState()
+  const time = Number(options.startTime ?? state.currentTime) || 0
+  const shouldPlay = options.autoplay ?? state.playing
 
   pause()
   controlsMenuOpen.value = false
 
-  if (showVideoMiniPlayer(props.video, {autoplay: wasPlaying})) {
-    emit('mini-player', props.video)
+  if (!showVideoMiniPlayer(props.video, {
+    autoplay: shouldPlay,
+    startTime: time
+  })) {
+    return false
   }
+
+  emit('mini-player', props.video)
+
+  return true
 }
 
 /**

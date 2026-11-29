@@ -24,9 +24,9 @@
       </slot>
     </div>
 
-    <!-- HEADER TITLE -->
+    <!-- HEADER TITLE (oder eigener Inhalt, z. B. ein Icon-Button) -->
     <div class="wrapper-header-title text-h4 text-weight-bolder text-uppercase text-center">
-      {{ resolvedTitle }}
+      <slot name="title">{{ resolvedTitle }}</slot>
     </div>
 
     <!-- RIGHT SIDE: ACTIONS + INFO + HEADER REVEAL -->

@@ -420,6 +420,12 @@
                     class="video-meta-overline"
                     :class="{ 'video-meta-overline--active': element.id === activePlaylistItemId }"
                   >
+                    <ImpactDot
+                      :impact="resolvedImpact(element)"
+                      :readonly="!enableDrag"
+                      @cycle="cycleVideoImpact(element)"
+                    />
+
                     <span class="video-meta-overline__category">{{ element.category }}</span>
                     <span v-if="element.duration">• {{
                         formatVideoDuration(element.duration)
@@ -467,7 +473,7 @@
                   <VideoTagChips
                     v-if="showPlaylistTags"
                     :tags="element.tags"
-                    class="q-mt-xs"
+                    style="margin-top: 6px"
                   />
                 </div>
               </div>
@@ -928,6 +934,12 @@
                     class="video-meta-overline"
                     :class="{ 'video-meta-overline--active': (activeVideoSource === 'library' && element.id === activeVideo?.id) }"
                   >
+                    <ImpactDot
+                      :impact="resolvedImpact(element)"
+                      :readonly="!enableDrag"
+                      @cycle="cycleVideoImpact(element)"
+                    />
+
                     <span class="video-meta-overline__category">{{ element.category }}</span>
                     <span v-if="element.duration">• {{
                         formatVideoDuration(element.duration)
@@ -946,7 +958,7 @@
                   <VideoTagChips
                     v-if="showPlaylistTags"
                     :tags="element.tags"
-                    class="q-mt-xs"
+                    style="margin-top: 6px"
                   />
                 </div>
               </div>
@@ -1437,6 +1449,7 @@ import {getVideoKey} from "@/utils/videoIdentity";
 
 import VideoLibraryDialog from '@/components/video-library/VideoLibraryDialog.vue'
 import WorkoutTemplates from '@/components/workout/WorkoutTemplates.vue'
+import ImpactDot from '@/components/workout/ImpactDot.vue'
 import PlaylistEntryOptions from '@/components/workout/PlaylistEntryOptions.vue'
 import SkillProgressDialog from '@/components/skilltree/SkillProgressDialog.vue'
 import {videoMinutes} from '@/utils/skilltree/trackingRewards'
@@ -1813,6 +1826,41 @@ function updateWeight(video, value) {
 }
 
 /** Rep-Länge (Sekunden pro Rep) für Sets/Reps. */
+const IMPACT_CYCLE = ['low', 'medium', 'high']
+
+function normalizedImpact(video) {
+  return IMPACT_CYCLE.includes(video?.impact) ? video.impact : 'medium'
+}
+
+/**
+ * Impact eines Eintrags – bevorzugt den persistierten Library-Wert.
+ *
+ * @param {Object} video
+ * @returns {'low'|'medium'|'high'}
+ */
+function resolvedImpact(video) {
+  const library = storeVideoLibrary.videos.find(item => item.id === video?.id)
+
+  return normalizedImpact(library ?? video)
+}
+
+/** Klick auf den Punkt: low → medium → high → low (persistiert pro Video). */
+function cycleVideoImpact(video) {
+  if (!video) {
+    return
+  }
+
+  const next = IMPACT_CYCLE[
+    (IMPACT_CYCLE.indexOf(resolvedImpact(video)) + 1) % IMPACT_CYCLE.length
+  ]
+
+  video.impact = next
+
+  if (video.id) {
+    storeVideoLibrary.updateVideo({id: video.id, impact: next})
+  }
+}
+
 function repDurationOf(video) {
   return normalizeRepDuration(video?.repDuration)
 }
@@ -1879,7 +1927,7 @@ function applySkillRewards(video, reps) {
 
   if (isFollowVideo(video)) {
     return {
-      mastery: applyWorkoutRewards(ref, video.duration),
+      mastery: applyWorkoutRewards(ref, video.duration, resolvedImpact(video)),
       xp: 0
     }
   }

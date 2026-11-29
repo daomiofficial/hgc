@@ -7,6 +7,8 @@
     }"
     :style="nodeStyle"
     @pointerdown.stop
+    @pointerenter="onBranchPointerEnter"
+    @pointerleave="onBranchPointerLeave"
   >
     <!-- ANKER: unsichtbar, exakt am Rahmen (Kantengeometrie). -->
     <Handle
@@ -139,6 +141,17 @@
       :position="Position.Bottom"
       class="skill-text-node__handle-grab"
     />
+
+    <NodeBranchControls
+      :data="data"
+      :reveal="branchReveal"
+      @toggle-collapse="emit('toggle-collapse', $event)"
+      @toggle-isolate="emit('toggle-isolate', $event)"
+      @toggle-self-collapse="emit('toggle-self-collapse', $event)"
+      @expand-all="emit('expand-all', $event)"
+      @expand-keep-folded="emit('expand-keep-folded', $event)"
+      @expand-folded="emit('expand-folded', $event)"
+    />
   </div>
 </template>
 
@@ -147,6 +160,8 @@ import {computed, onBeforeUnmount, ref} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import RichTextInput from '@/components/general/RichTextInput.vue'
 import RichTextView from '@/components/general/RichTextView.vue'
+import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
+import {useNodeBranchReveal} from '@/composables/useNodeBranchReveal'
 
 const props = defineProps({
   data: {
@@ -173,8 +188,18 @@ const emit = defineEmits([
   'update-description',
   'resize',
   'duplicate-node',
-  'delete-node'
+  'delete-node',
+  'toggle-collapse',
+  'toggle-isolate',
+  'toggle-self-collapse',
+  'expand-all',
+  'expand-keep-folded',
+  'expand-folded'
 ])
+
+// Einklapp-Chevrons: gleiche Hover-/Auswahl-Logik wie der Skill-Node.
+const {reveal: branchReveal, onPointerenter: onBranchPointerEnter, onPointerleave: onBranchPointerLeave} =
+  useNodeBranchReveal(computed(() => props.data?.detailSelected))
 
 const MIN_WIDTH = 160
 // Mindesthöhe = Titel + Toolbar + zwei Zeilen Editor (siehe Styles).

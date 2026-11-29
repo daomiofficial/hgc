@@ -49,6 +49,27 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
 
+## PRIO 3 — Währungs-System (Vorschlag, 29.11.2026)
+
+- **Ziel:** Neben XP zwei weitere ausgebbare „Währungen“ (Punkte) einführen, mit denen Nutzer Inhalte freischalten: **Magisches Erz** (Gothic-Anlehnung) und **Heiliges Wasser**. XP bleibt Fortschritt/Level, die beiden neuen Konten sind separat und werden ausgegeben statt automatisch aufzusteigen.
+- **Magisches Erz (weltlich/technisch):** verdient über Workout, Skill-Mastery, Streaks und Tool-Nutzung; schaltet „weltliche“ Extras frei (Design-Pakete, Layouts, Frames/Effekte, Werkzeug-Zugänge, zusätzliche Fokus-Slots).
+- **Heiliges Wasser (rituell):** verdient über Breathwork, Meditation, Journal, Sleep und Dailies; schaltet rituelle/kosmetische Inhalte frei (Ornamente, Klang-/Narrator-Pakete, Story-Extras, besondere Skilltree-Themes).
+- **Anzeige:** beide Konten im Header (kompakt) und im Profil; Belohnungs-Animationen (`useFloatingRewards`) um Erz/Wasser erweitern, nicht mit XP mischen.
+- **Technik offen:** eigener Store (`hgc-currencies`) vs. Feld im Charakter-Profil, Schema/Backup/Sync, Verdienst-Raten, Cap/Inflation, Undo bei Löschungen.
+- **Shop/Unlock offen:** Wo wird ausgegeben (Profil-Menü, neuer „Markt“-Dialog)? Welche Inhalte sind überhaupt gesperrt? Entscheidung nötig: nur kosmetisch oder auch funktional (Pay-to-Win vermeiden).
+- **Erster Schritt:** Katalog der freischaltbaren Inhalte + Verdienst-Raten festlegen, dann Store + Anzeige, zuletzt Shop-UI.
+
+## Offen – Skilltree Sortierung & Hervorhebung (Roadmap, 01.12.2026)
+
+- **Phase 1 – Verbindungen lösen:** Im Auswahl-Modus ein Menü „Verbindungen“ mit *Eingehend lösen*, *Ausgehend lösen*, *Beide lösen* und *Nur innerhalb der Auswahl lösen*; Anzahl je Aktion, Toast mit **Undo**. Löschen über `edgeOverrides` (Seed-Kanten kommen nicht zurück), Karten/Frames als Endpunkte ausgenommen.
+- **Phase 2 – Hervorhebung 2.0:** Fokus-Stufen klar sichtbar: F1 100 %, F2 ~70 %, F3 ~40 %, Rest ~10 % Deckkraft; Glow wächst pro Stufe (ca. 12/20/32 px), Farbe je Stufe, Hover hebt kurz auf. Zusätzlich „Main-Stream dieses Nodes hervorheben“ (Kette in beide Richtungen) mit Escape/Hintergrundklick zum Beenden. **Schritt A umgesetzt (01.12.2026):** Select „Fokus-Hervorhebung“ (`focusMode`: Aus = Default, Fokus-Stufen, Fokus + Default); Staffel nur bei aktiver Option (`skill-tree--focus-tiers`, `skill-node--focus-1..4`), „Fokus + Default“ multipliziert mit der State-Dämpfung. Offen: Schritt B (Main-Stream-Kette), Test der 10-%-Reststufe.
+- **Phase 3 – Eigene Main-Streams:** Mehrere benannte Stränge pro Tree (nicht nur die Q-Kette): Auswahl im Edit-Modus als Stream markieren, Name/Farbe, Markierung persistiert; Layout zieht Stränge bevorzugt in eine Linie, Hervorhebung kann einen ganzen Strang zeigen. Offen: Überlappung erlaubt, pro Tree oder pro Sub-Tree.
+- **Phase 4 – Sortier-/Layout-Werkzeuge:** Dialog „Sortieren“ nach Fokus/Rarity/Name/Verbindungsgrad, „Main-Stream zuerst“, horizontal/vertikal, „Aufräumen“ (Dagre) mit Undo; wahlweise nur Auswahl oder ganzer Tree. Offen: Auto-Layout vs. manuelle Positionen, Undo-Tiefe.
+- **Phase 5 – Info-Nodes & Skill-Nodes trennen:** Info-Nodes (Header, Text, Inhalt, Link, Klasse) als eigene Kategorie ausbauen: eigene Listen-/Sortier-/Layoutregeln, klare visuelle Abgrenzung und eigene Aktionen; Details besprechen wir vor der Umsetzung.
+- **Phase 6 – Verlauf/Undo mit ≥30 Schritten:** Tree-History-Stack mit mindestens 30 rückwärtskompatiblen Schritten (Node-/Kanten-Änderungen, Kanten-`edgeOverrides` aus Phase 1, Layout/Positionen); ältere Stände müssen weiter lesbar bleiben.
+- **Phase 7 – Titel einklappen:** Den Titel eines Skill-Nodes optional zu einer **Ecke der Node** einklappen (kleiner Titel-Badge in der Ecke, Rest der Node ruhig); Zustand pro Node persistiert, im View- und Edit-Modus sichtbar. Details (welche Ecke, Kürzel/Tooltip, Verhalten bei Cover-Bild) vor der Umsetzung festlegen.
+- **Reihenfolge:** 1 → 2 → 3 → 4 → 5 → 6 → 7; jeder Schritt allein nutzbar, alles additiv (keine Storage-Key-Umbenennung). Phase 1 ist umgesetzt (01.12.2026), Test offen; als Nächstes Phase 2.
+
 ## Zuletzt erledigt (28.11.2026)
 
 - Musikbibliothek: „Dateiname umbenennen“ im 3-Punkte-Menü (Dialog, POPM optional, `move()`/Kopie+`removeEntry`); Pfad und Name werden live nachgezogen, danach liest `refreshTrackFromFile` die Datei neu (Tags/POPM), Fallback für veraltete Store-Chunks.
@@ -277,6 +298,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 - [ ] **Primary-Farbmodi (Dark/Light getrennt):** momentan global nur `colorPrimaryLight`; `colorPrimaryDark` und der Dark-Zweig in `activeColorPrimary` sind deaktiviert. Wieder aktivieren in `storeConfig` (`activeColorPrimary`) und `LayoutSettings` (`activeColorPrimary`/`activePrimaryDefault`/`activePrimaryLabel`, `updateActivePrimary`, `resetActivePrimary`); danach Settings-/Backup-Test. Optional: 2-Modus-Toggle im „Farben“-Header.
 - [ ] Mobile: Wrapper volle Breite für maximalen Platz.
+- [ ] **RLG Status-Bars (`vitals`):** HP-Datenquelle definieren (aktuell Demo 68/100), Mastery-Obergrenze 100000 bestätigen, optional Modul-Einstellungen (Titel/Balkenfarbe).
 - [ ] **WrapperCard-Animation (allgemein, 28.11.2026):** Eine gemeinsame Animationszeit für Karten-Übergänge prüfen — z. B. CSS-Variable `--hgc-card-transition` oder ein Prop in `WrapperCard.vue` (Default aus oder 0.38 s wie die Music-Library). Aktuell animiert nur die Musikbibliothek ihren `max-width` lokal; Ziel: `narrow` ↔ `full` (und ggf. Margin/Appearance) auf allen Seiten gleich, ohne die ~38 bestehenden Einbindungen zu ändern. Risiken: Layout-Sprünge, `prefers-reduced-motion`, Seiten mit eigenem `style-fn`/fester Höhe (SkillTree), mobile Volle Breite.
 - [ ] Settings-UX: Sync-Statuskopf + Primäraktion, „Was wird synchronisiert?", Sicherheits-Einstellung bündeln, „Zuletzt gesichert", mobil stapeln.
 - [ ] **Language-Rework verifizieren:** deaktivierter Browser-Switch + Hinweis; Sprach-Editor (leer/Placeholder/Override/Reset); Schnellstart-Titel in DE/EN; Persistenz + Sync-Merge auf zwei Geräten.
@@ -389,6 +411,7 @@ Ziel: Der Verlauf soll ein vollwertiges, dauerhaftes Chat-Archiv werden – nich
 
 - [ ] **Verben als Intents:** „schauen", „gucken", „ansehen", „öffnen" brauchen eine Ziel-Logik (welche Seite/Bibliothek?), sonst bleiben sie mehrdeutig.
 - [ ] **Tags pflegen (28.11.):** `STORYLINE_TAGS` (`movement`, `tasks`, `release`, `food`, `day`, `social`) erweitern; offen: Tag + Freitext ist bewusst nicht absendbar, weitere Synonyme, Tags zusätzlich im Befehlsmenü listen, Tag „food" um echte Eat-/Nutrient-Befehle (Phase 2) ergänzen.
+- [ ] **Audio-Player vs. großer Narrator (28.11.):** überlagern sich aktuell bewusst (nur Peek schiebt den Player um 44 px hoch). Nach dem Review entscheiden: ganz nach oben schieben, Player ausblenden oder Überlagerung behalten; 44-px-Abstand ebenfalls noch nicht final.
 - [x] **Fuzzy-Matching (28.11.):** Estimate-Ranking für Vorschläge (exakt → Präfix → Wortanfang → Teilstring → Gegenrichtung → Distanz ≤ 2) in `utils/storyline/storylineEstimate.js`; exakte Treffer behalten Vorrang. Offen: Toleranz für Präfix-Tippfehler und Freitext bleibt bewusst aus.
 - [ ] **Bare-Zahl-Regeln vereinheitlichen:** `walk 30` = Minuten ist umgesetzt; bei weiteren Aktivitäten dieselbe Konvention prüfen.
 - [ ] **Aktionszeilen:** weitere User-Seiten-Aktionen (Rewards, Level) auf die gespiegelte Zeile umstellen (`open-ui`-Klickziele sind seit 27.11. umgesetzt).

@@ -79,6 +79,28 @@
             flat
             round
             dense
+            :icon="isClassTree(tree.id)
+              ? 'mdi-account-star'
+              : 'mdi-account-star-outline'"
+            :color="isClassTree(tree.id) ? 'primary' : undefined"
+            class="toolbar-btn"
+            :aria-label="isClassTree(tree.id)
+              ? `${tree.title} ist ein Klassen-Tree (Markierung entfernen)`
+              : `${tree.title} als Klassen-Tree markieren`"
+            :aria-pressed="isClassTree(tree.id)"
+            @click.stop="toggleClassTree(tree.id)"
+          >
+            <q-tooltip>
+              {{ isClassTree(tree.id)
+                ? 'Klassen-Markierung entfernen'
+                : 'Als Klassen-Tree markieren' }}
+            </q-tooltip>
+          </q-btn>
+
+          <q-btn
+            flat
+            round
+            dense
             icon="mdi-pencil-outline"
             class="toolbar-btn"
             :aria-label="`${tree.title} bearbeiten`"
@@ -299,6 +321,45 @@ function usageOf(id) {
   return skillTreeStore.getTreeUsage(id)
 }
 
+/**
+ * Klassen-Trees (`skillTreeCategories[id] === 'class'`) erscheinen in der
+ * zweiten Liste des Toolbar-Selects.
+ *
+ * @param {string} id
+ * @returns {boolean}
+ */
+function isClassTree(id) {
+  const override = settings.skillTreeCategories?.[id]
+
+  if (override) {
+    return override === 'class'
+  }
+
+  // Seeds dürfen sich selbst als Klasse markieren (`category: 'class'`).
+  return catalog.value[id]?.category === 'class'
+}
+
+function toggleClassTree(id) {
+  if (!id) {
+    return
+  }
+
+  const next = {...(settings.skillTreeCategories ?? {})}
+  const isClass = isClassTree(id)
+
+  if (isClass) {
+    // Explizit abwählen, damit ein Klassen-Seed nicht wieder greift.
+    next[id] = 'general'
+  } else {
+    next[id] = 'class'
+  }
+
+  settings.skillTreeCategories = next
+
+  // Auch außerhalb der SkillTree-Seite (Verwaltungsseite) persistieren.
+  settings.saveStore()
+}
+
 const pointStatOptions = CHARACTER_POINT_STATS.map(stat => ({
   label: stat.label,
   value: stat.id
@@ -332,7 +393,10 @@ function treePointValue(treeId) {
   const tree = {
     ...(saved ?? {
       nodes: (catalog.value[treeId]?.skills ?? []).map(skill => ({
-        type: skill.type === 'header' ? 'header' : 'skill',
+        type: ['skill', 'class', 'header', 'externalLink', 'text', 'content']
+          .includes(skill.type)
+          ? skill.type
+          : 'skill',
         data: skill.data ?? skill
       }))
     }),

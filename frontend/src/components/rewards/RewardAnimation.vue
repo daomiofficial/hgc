@@ -38,6 +38,10 @@ const props = defineProps({
   levelFrom: {type: Number, default: null},
   levelTo: {type: Number, default: null},
 
+  // Optionales Farb-Override der Animation (nur XP/Mastery). Leer = Registry.
+  xpColor: {type: String, default: ''},
+  masteryColor: {type: String, default: ''},
+
   // false = nicht automatisch beim Mount, nur über `play()`.
   trigger: {type: Boolean, default: true}
 })
@@ -52,6 +56,23 @@ function resolveOrigin() {
 }
 
 /**
+ * Farb-Override aus den Props (nur XP/Mastery; sonst keine Farbe).
+ *
+ * @returns {string|undefined}
+ */
+function resolveColor () {
+  if (props.type === 'xp' && props.xpColor) {
+    return props.xpColor
+  }
+
+  if (props.type === 'mastery' && props.masteryColor) {
+    return props.masteryColor
+  }
+
+  return undefined
+}
+
+/**
  * Startet die Animation mit den aktuellen Props.
  */
 function play() {
@@ -61,11 +82,14 @@ function play() {
     return
   }
 
+  const color = resolveColor()
+
   if (props.individually) {
     spawnSkillReward({
       type: props.type,
       amount: props.amount,
-      individually: true
+      individually: true,
+      color
     })
 
     return
@@ -79,7 +103,8 @@ function play() {
     x,
     y,
     text: props.text || undefined,
-    subtitle: props.subtitle || undefined
+    subtitle: props.subtitle || undefined,
+    color
   })
 }
 

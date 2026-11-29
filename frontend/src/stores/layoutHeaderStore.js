@@ -32,7 +32,12 @@ export const useLayoutHeaderStore = defineStore(
     let headerHovered = false
 
     function headerMode() {
-      return useStoreConfig().settings.headerMode ?? 'normal'
+      return useStoreConfig().settings.headerMode ?? 'auto'
+    }
+
+    /** Öffentlich für den Vollbild-Watcher (auto/scroll/hidden/pinned). */
+    function currentMode() {
+      return headerMode()
     }
 
     function scrollMode() {
@@ -51,6 +56,11 @@ export const useLayoutHeaderStore = defineStore(
      * Scroll-Handler (nur Modus `scroll`), Canvas-Pan.
      */
     function hideHeader() {
+      // „Halten“: Header bleibt immer sichtbar.
+      if (headerMode() === 'pinned') {
+        return
+      }
+
       if (!headerVisible.value) {
         return
       }
@@ -102,6 +112,11 @@ export const useLayoutHeaderStore = defineStore(
      * weil dort nur die Chevron-Handlung zählt.
      */
     function revealHeader() {
+      // „Ausblenden“: Header bleibt immer weg.
+      if (headerMode() === 'hidden') {
+        return
+      }
+
       clearRevealTimer()
       headerVisible.value = true
 
@@ -147,15 +162,23 @@ export const useLayoutHeaderStore = defineStore(
       clearRevealTimer()
       headerHovered = false
 
-      if (mode === 'normal') {
+      if (mode === 'hidden') {
+        headerVisible.value = false
+        return
+      }
+
+      if (mode === 'pinned' || mode === 'auto') {
         headerVisible.value = true
       }
+
+      // `scroll`: Zustand lassen; das erste Scrollen blendet aus.
     }
 
     return {
       headerVisible,
       instant,
 
+      currentMode,
       hideHeader,
       hideHeaderOnScroll,
       hideHeaderInstantly,

@@ -122,7 +122,8 @@ function addTreePoints(totals, tree, treeStat, masteryDefaultDisplay) {
       continue
     }
 
-    if (node.type === 'header' || node.type === 'externalLink') {
+    if (['header', 'externalLink', 'class'].includes(node.type) ||
+      node.type === 'text' || node.type === 'content') {
       continue
     }
 

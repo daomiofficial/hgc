@@ -43,6 +43,7 @@ import {VueFlow, useVueFlow} from '@vue-flow/core'
 
 import SkillNode from '@/components/skilltree/SkillNode.vue'
 import SkillHeaderNode from '@/components/skilltree/SkillHeaderNode.vue'
+import SkillClassNode from '@/components/skilltree/SkillClassNode.vue'
 import SkillExternalLinkNode from '@/components/skilltree/SkillExternalLinkNode.vue'
 import SkillEdge from '@/components/skilltree/SkillEdge.vue'
 import '@/css/skilltree-flow.css'
@@ -157,7 +158,7 @@ const savedTree = computed(
 )
 const seedTree = computed(() => seedSkillTrees[props.treeId] ?? null)
 
-const SUPPORTED_NODE_TYPES = new Set(['skill', 'header', 'externalLink'])
+const SUPPORTED_NODE_TYPES = new Set(['skill', 'header', 'externalLink', 'class'])
 
 const rawNodes = computed(() => {
   if (savedTree.value?.nodes?.length) {
@@ -168,11 +169,11 @@ const rawNodes = computed(() => {
     return []
   }
 
+  const MINI_NODE_TYPES = ['skill', 'class', 'header', 'externalLink']
+
   return (seedTree.value.skills ?? []).map(skill => ({
     id: skill.id,
-    type: skill.type === 'header'
-      ? 'header'
-      : (skill.type === 'externalLink' ? 'externalLink' : 'skill'),
+    type: MINI_NODE_TYPES.includes(skill.type) ? skill.type : 'skill',
     position: {...skill.position},
     data: {...skill}
   }))
@@ -411,8 +412,25 @@ const MiniExternalLinkNode = markRaw({
   }
 })
 
+const MiniClassNode = markRaw({
+  name: 'MiniClassNode',
+  props: {
+    data: {
+      type: Object,
+      required: true
+    }
+  },
+  setup(nodeProps) {
+    return () => h(SkillClassNode, {
+      data: nodeProps.data,
+      editMode: false
+    })
+  }
+})
+
 const nodeTypes = {
   skill: MiniSkillNode,
+  class: MiniClassNode,
   header: MiniHeaderNode,
   externalLink: MiniExternalLinkNode
 }

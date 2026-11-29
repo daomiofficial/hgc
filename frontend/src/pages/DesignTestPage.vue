@@ -662,6 +662,34 @@
       />
     </wrapper-card>
 
+    <wrapper-card class="q-mt-md">
+      <wrapper-header title="Storyline-History (kinds)"/>
+
+      <storyline-history-design-preview/>
+
+      <div class="design-test__anim-actions">
+        <q-btn
+          class="toolbar-btn design-test__anim-btn"
+          unelevated
+          no-caps
+          icon="mdi-star-four-points"
+          :style="{backgroundColor: rewardColors.xp}"
+          :label="isGerman ? 'XP-Animation testen' : 'Test XP animation'"
+          @click="playHistoryReward('xp')"
+        />
+
+        <q-btn
+          class="toolbar-btn design-test__anim-btn"
+          unelevated
+          no-caps
+          icon="mdi-dumbbell"
+          :style="{backgroundColor: rewardColors.mastery}"
+          :label="isGerman ? 'Mastery-Animation testen' : 'Test mastery animation'"
+          @click="playHistoryReward('mastery')"
+        />
+      </div>
+    </wrapper-card>
+
     <confirm-dialog
       v-model:visible="confirmOpen"
       :class="isModernDesign ? 'design-test__dialog-modern' : undefined"
@@ -705,6 +733,10 @@ import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 import GlowIconButton from '@/components/general/GlowIconButton.vue'
 import ConfirmDeleteDialog from '@/components/general/ConfirmDeleteDialog.vue'
 import RewardAnimation from '@/components/rewards/RewardAnimation.vue'
+import StorylineHistoryDesignPreview from '@/components/design/StorylineHistoryDesignPreview.vue'
+import {rewardStyles} from '@/data/rewardStyles'
+import {useFloatingRewards} from '@/composables/useFloatingRewards'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 
 // region VARIABLES
 
@@ -738,6 +770,28 @@ function playRewardDemo(kind) {
 }
 
 const storeConfig = useStoreConfig()
+
+// Gleiche Demo wie im Tools-Test: rein visuell, ohne Buchung.
+const {spawnSkillReward} = useFloatingRewards()
+const skillTreeSettingsStore = useSkillTreeSettingsStore()
+
+// Button-Farbe = exakt die Farbe der Animation (Registry).
+const rewardColors = {
+  xp: rewardStyles.xp.color,
+  mastery: rewardStyles.mastery.color
+}
+
+function playHistoryReward(type) {
+  const amount = type === 'xp'
+    ? Math.floor(Math.random() * 111) + 10 // 10–120 XP (alle Größenstufen)
+    : Math.floor(Math.random() * 40) + 1 // 1–40 Mastery
+
+  spawnSkillReward({
+    type,
+    amount,
+    individually: skillTreeSettingsStore.trackingAnimateIndividually === true
+  })
+}
 
 const DESIGN_MODE_VALUES = ['default', 'modern', 'card']
 
@@ -1183,6 +1237,20 @@ function handleDelete(dontAsk = false) {
 </script>
 
 <style scoped>
+.design-test__anim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+
+  margin-top: 12px;
+}
+
+/* Buttons in exakt der Farbe der Animation (Text dunkel für Kontrast). */
+.design-test__anim-btn {
+  color: #1b1b1b;
+}
+
 .design-test__design {
   min-width: 140px;
 }

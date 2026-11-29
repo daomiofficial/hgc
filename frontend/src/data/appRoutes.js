@@ -51,7 +51,10 @@ const ROUTE_LABELS = {
   '/knowledge/recommended-sources': 'Recommended Sources',
   '/knowledge/sources': 'Sources',
   '/knowledge/anatomy': 'Anatomy',
-  '/challenges': 'Challenges'
+  '/challenges': 'Challenges',
+  '/questboard': 'Questboard',
+  '/sleep-tracker': 'Sleep Tracker',
+  '/design-test': 'Design Test'
 }
 
 /**

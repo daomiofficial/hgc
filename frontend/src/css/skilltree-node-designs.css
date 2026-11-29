@@ -112,3 +112,519 @@
   --skill-node-corner-width: 4px;
   --skill-node-decoration-opacity: 0.65;
 }
+
+
+
+/* ─────────────────────────────────────────────────────────────
+ * NEON-FAMILIE (5 Designs)
+ *
+ * neon-shadow                 Nur Außenshadow, kein Rand, kein Inset.
+ * neon                        Außenshadow + Rarity-Rand.
+ * neon-shadow-inset           Außenshadow + Rarity-Rand + Inset.
+ * neon-full-body              Inset kräftig, randlos, mit 1-px-Innenkante.
+ * neon-full-body-borderless   Dasselbe ohne Innenkante (nur Innenschein).
+ *
+ * `--skill-neon-surface` wird pro Design definiert und vom Node (hell
+ * und dunkel) nur zugewiesen.
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--neon,
+.skill-tree--neon-shadow,
+.skill-tree--neon-full-body,
+.skill-tree--neon-full-body-borderless,
+.skill-tree--neon-shadow-inset,
+.skill-node--design-neon,
+.skill-node--design-neon-shadow,
+.skill-node--design-neon-full-body,
+.skill-node--design-neon-full-body-borderless,
+.skill-node--design-neon-shadow-inset {
+  --skill-node-radius: 14px;
+  --skill-node-border-width: 0px;
+  --skill-node-border-style: solid;
+
+  --skill-node-mastery-radius: 6px;
+
+  --skill-node-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+
+  --skill-node-glow-common: 0 0 14px rgba(156, 163, 175, 0.38);
+
+  --skill-node-glow-uncommon: 0 0 16px rgba(34, 197, 94, 0.55);
+
+  --skill-node-glow-rare: 0 0 18px rgba(59, 130, 246, 0.65);
+
+  --skill-node-glow-epic: 0 0 22px rgba(168, 85, 247, 0.72);
+
+  --skill-node-glow-legendary: 0 0 26px rgba(249, 115, 22, 0.8);
+
+  --skill-node-glow-mastered: 0 0 24px rgba(246, 196, 83, 0.8);
+  --skill-node-glow-mastered-strong: 0 0 32px rgba(255, 216, 115, 0.95);
+
+  --skill-node-inner-border:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    inset 0 0 26px rgba(0, 0, 0, 0.4);
+
+  --skill-node-corner-size: 0px;
+  --skill-node-corner-color: transparent;
+  --skill-node-decoration-opacity: 0;
+
+  /*
+   * Glossy-Highlight oben + leichter Verlauf + Rarity-Fläche.
+   * Kein color-mix(): Rarity-Farbe als unterste Schicht, darüber ein
+   * dunkler Schleier – so bleibt die Fläche auch im Minifier stabil.
+   */
+  --skill-neon-surface:
+    radial-gradient(
+      120% 78% at 20% 6%,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.06) 32%,
+      transparent 52%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.12) 0%,
+      transparent 42%
+    ),
+    linear-gradient(
+      155deg,
+      rgba(6, 7, 13, 0.35) 0%,
+      rgba(6, 7, 13, 0.78) 58%,
+      rgba(6, 7, 13, 0.9) 100%
+    ),
+    linear-gradient(
+      155deg,
+      var(--skill-node-rarity-color) 0%,
+      var(--skill-node-rarity-color) 100%
+    );
+}
+
+/* Nur „Neon“: Rarity-Rand (Farbe kommt aus --skill-node-frame-color). */
+.skill-tree--neon,
+.skill-node--design-neon {
+  --skill-node-border-width: 2px;
+  --skill-node-border-style: solid;
+}
+
+.skill-tree--neon .skill-node,
+.skill-tree--neon-shadow .skill-node,
+.skill-tree--neon-full-body .skill-node,
+.skill-tree--neon-full-body-borderless .skill-node,
+.skill-tree--neon-shadow-inset .skill-node,
+.skill-node--design-neon,
+.skill-node--design-neon-shadow,
+.skill-node--design-neon-full-body,
+.skill-node--design-neon-full-body-borderless,
+.skill-node--design-neon-shadow-inset {
+  --skill-node-background: var(--skill-neon-surface);
+
+  color: #f8fafc;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+}
+
+/*
+ * Dark Mode setzt den Node-Hintergrund mit höherer Spezifität – hier
+ * dieselbe Neon-Fläche erneut zuweisen, damit die Rarity sichtbar bleibt.
+ */
+body.body--dark .skill-tree--neon .skill-node,
+body.body--dark .skill-tree--neon-shadow .skill-node,
+body.body--dark .skill-tree--neon-full-body .skill-node,
+body.body--dark .skill-tree--neon-full-body-borderless .skill-node,
+body.body--dark .skill-tree--neon-shadow-inset .skill-node,
+body.body--dark .skill-node--design-neon,
+body.body--dark .skill-node--design-neon-shadow,
+body.body--dark .skill-node--design-neon-full-body,
+body.body--dark .skill-node--design-neon-full-body-borderless,
+body.body--dark .skill-node--design-neon-shadow-inset {
+  --skill-node-background: var(--skill-neon-surface);
+
+  color: #f8fafc;
+}
+
+/* Auf der dunklen Neon-Fläche braucht der Track hellen Kontrast. */
+.skill-tree--neon .skill-node .skill-node__mastery-bar,
+.skill-tree--neon-shadow .skill-node .skill-node__mastery-bar,
+.skill-tree--neon-full-body .skill-node .skill-node__mastery-bar,
+.skill-tree--neon-full-body-borderless .skill-node .skill-node__mastery-bar,
+.skill-tree--neon-shadow-inset .skill-node .skill-node__mastery-bar,
+.skill-node--design-neon .skill-node__mastery-bar,
+.skill-node--design-neon-shadow .skill-node__mastery-bar,
+.skill-node--design-neon-full-body .skill-node__mastery-bar,
+.skill-node--design-neon-full-body-borderless .skill-node__mastery-bar,
+.skill-node--design-neon-shadow-inset .skill-node__mastery-bar {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * NEON SHADOW INSET
+ *
+ * Neon plus Inset: Rarity-Rand wie Neon, dazu eine Rarity-Innenkante
+ * und ein Innenglow (nur Primary-Inset, kein Weiß-/Schwarz-Layer).
+ * Titel/Badges/Balken/Orb liegen im Rarity-Neon.
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--neon-shadow-inset,
+.skill-node--design-neon-shadow-inset {
+  /* Neon-Rand + Inset-Schatten (nur Primary, kein Weiß-/Schwarz-Inset). */
+  --skill-node-border-width: 2px;
+  --skill-node-border-style: solid;
+
+  --skill-node-inner-border:
+    inset 0 0 0 1px var(--skill-node-rarity-color),
+    inset 0 0 30px var(--skill-node-rarity-color);
+}
+
+/* Titel + Badges im Rarity-Neon. */
+.skill-tree--neon-shadow-inset .skill-node__title,
+.skill-tree--neon-shadow-inset .skill-node__state,
+.skill-tree--neon-shadow-inset .skill-node__level-badge,
+.skill-tree--neon-shadow-inset .skill-node__value-badge,
+.skill-tree--neon-shadow-inset .skill-node__xp-badge,
+.skill-tree--neon-shadow-inset .skill-node__focus-badge,
+.skill-node--design-neon-shadow-inset .skill-node__title,
+.skill-node--design-neon-shadow-inset .skill-node__state,
+.skill-node--design-neon-shadow-inset .skill-node__level-badge,
+.skill-node--design-neon-shadow-inset .skill-node__value-badge,
+.skill-node--design-neon-shadow-inset .skill-node__xp-badge,
+.skill-node--design-neon-shadow-inset .skill-node__focus-badge {
+  color: #ffffff;
+
+  text-shadow:
+    0 0 6px var(--skill-node-rarity-color),
+    0 0 16px var(--skill-node-rarity-color);
+}
+
+.skill-tree--neon-shadow-inset .skill-node__icon,
+.skill-tree--neon-shadow-inset .skill-node__cover-icon,
+.skill-node--design-neon-shadow-inset .skill-node__icon,
+.skill-node--design-neon-shadow-inset .skill-node__cover-icon {
+  filter:
+    drop-shadow(0 0 2px var(--skill-node-rarity-color))
+    drop-shadow(0 0 9px var(--skill-node-rarity-color));
+}
+
+/*
+ * Der generische Dark-Mode-Block (`body.body--dark .skill-node:not(...)`
+ * in skilltree-flow.css) setzt Innenkante und Node-Schatten zurück. Diese
+ * Regeln sind spezifischer und stellen den Neon-Inset darüber wieder her.
+ */
+body.body--dark .skill-tree--neon-shadow-inset .vue-flow__node .skill-node,
+body.body--dark .vue-flow__node .skill-node.skill-node--design-neon-shadow-inset {
+  --skill-node-inner-border:
+    inset 0 0 0 1px var(--skill-node-rarity-color),
+    inset 0 0 30px var(--skill-node-rarity-color);
+}
+
+/*
+ * Cover-Bild liegt als eigene, deckende Ebene über dem Node. Der Inset
+ * würde darunter verschwinden – deshalb als Pseudo-Element über Bild und
+ * Scrim (unter dem Text, der Node-Inhalt liegt darüber).
+ */
+.skill-tree--neon-shadow-inset .skill-node .skill-node__cover-image::after,
+.skill-tree--neon-full-body .skill-node .skill-node__cover-image::after,
+.skill-tree--neon-full-body-borderless .skill-node .skill-node__cover-image::after,
+.skill-node--design-neon-shadow-inset .skill-node__cover-image::after,
+.skill-node--design-neon-full-body .skill-node__cover-image::after,
+.skill-node--design-neon-full-body-borderless .skill-node__cover-image::after {
+  content: '';
+
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+
+  border-radius: inherit;
+
+  box-shadow: var(--skill-node-inner-border);
+
+  pointer-events: none;
+}
+
+.skill-tree--neon-shadow-inset .skill-node__state,
+.skill-node--design-neon-shadow-inset .skill-node__state {
+  background: rgba(6, 7, 13, 0.35);
+
+  box-shadow:
+    inset 0 0 0 1px var(--skill-node-rarity-color),
+    0 0 10px var(--skill-node-rarity-color);
+}
+
+.skill-tree--neon-shadow-inset .skill-node__mastery-bar,
+.skill-tree--neon-shadow-inset .skill-node__mastery-background,
+.skill-tree--neon-shadow-inset .skill-node__xp-ring-background,
+.skill-node--design-neon-shadow-inset .skill-node__mastery-bar,
+.skill-node--design-neon-shadow-inset .skill-node__mastery-background,
+.skill-node--design-neon-shadow-inset .skill-node__xp-ring-background {
+  background: rgba(255, 255, 255, 0.16);
+
+  box-shadow: inset 0 0 8px var(--skill-node-rarity-color);
+}
+
+.skill-tree--neon-shadow-inset .skill-node__progress-bar-fill,
+.skill-tree--neon-shadow-inset .skill-node__mastery-progress,
+.skill-tree--neon-shadow-inset .skill-node__xp-ring-progress,
+.skill-node--design-neon-shadow-inset .skill-node__progress-bar-fill,
+.skill-node--design-neon-shadow-inset .skill-node__mastery-progress,
+.skill-node--design-neon-shadow-inset .skill-node__xp-ring-progress {
+  filter: drop-shadow(0 0 5px var(--skill-node-rarity-color));
+}
+
+.skill-tree--neon-shadow-inset .skill-node__milestone-segment,
+.skill-node--design-neon-shadow-inset .skill-node__milestone-segment {
+  box-shadow: inset 0 0 0 1px var(--skill-node-rarity-color);
+}
+
+.skill-tree--neon-shadow-inset .skill-node__cover-scrim,
+.skill-node--design-neon-shadow-inset .skill-node__cover-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(6, 7, 13, 0.15) 0%,
+    rgba(6, 7, 13, 0.55) 100%
+  );
+
+  box-shadow: inset 0 0 60px var(--skill-node-rarity-color);
+}
+
+.skill-tree--neon-shadow-inset .skill-node .skill-orb__core,
+.skill-tree--neon-shadow-inset .skill-node .skill-orb__gem,
+.skill-tree--neon-shadow-inset .skill-node .skill-orb__crystal,
+.skill-node--design-neon-shadow-inset .skill-orb__core,
+.skill-node--design-neon-shadow-inset .skill-orb__gem,
+.skill-node--design-neon-shadow-inset .skill-orb__crystal {
+  filter:
+    drop-shadow(0 0 4px var(--skill-node-rarity-color))
+    drop-shadow(0 0 12px var(--skill-node-rarity-color));
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * NEON FULL BODY
+ *
+ * Wie Neon Shadow Inset, aber mit deutlich stärkerem Inset-Schatten.
+ * Kein Rand, kein voller Spread, keine eigene Fläche und keine
+ * Animation – nur der kräftigere Innenschein.
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--neon-full-body,
+.skill-node--design-neon-full-body {
+  --skill-node-border-width: 0px;
+  --skill-node-border-style: solid;
+
+  --skill-node-inner-border:
+    inset 0 0 0 1px var(--skill-node-rarity-color),
+    inset 0 0 64px var(--skill-node-rarity-color);
+}
+
+/*
+ * Dark Mode: der generische Node-Block setzt Innenkante + Schatten zurück.
+ * Hier spezifischer wiederherstellen, sonst fehlt der kräftige Inset.
+ */
+body.body--dark .skill-tree--neon-full-body .vue-flow__node .skill-node,
+body.body--dark .vue-flow__node .skill-node.skill-node--design-neon-full-body {
+  --skill-node-inner-border:
+    inset 0 0 0 1px var(--skill-node-rarity-color),
+    inset 0 0 64px var(--skill-node-rarity-color);
+}
+
+/* Titel/Badges/Orb im Full Body ebenfalls im Rarity-Glow. */
+.skill-tree--neon-full-body .skill-node__title,
+.skill-tree--neon-full-body .skill-node__state,
+.skill-tree--neon-full-body .skill-node__level-badge,
+.skill-tree--neon-full-body .skill-node__value-badge,
+.skill-tree--neon-full-body .skill-node__xp-badge,
+.skill-tree--neon-full-body .skill-node__focus-badge,
+.skill-tree--neon-full-body-borderless .skill-node__title,
+.skill-tree--neon-full-body-borderless .skill-node__state,
+.skill-tree--neon-full-body-borderless .skill-node__level-badge,
+.skill-tree--neon-full-body-borderless .skill-node__value-badge,
+.skill-tree--neon-full-body-borderless .skill-node__xp-badge,
+.skill-tree--neon-full-body-borderless .skill-node__focus-badge,
+.skill-node--design-neon-full-body .skill-node__title,
+.skill-node--design-neon-full-body .skill-node__state,
+.skill-node--design-neon-full-body .skill-node__level-badge,
+.skill-node--design-neon-full-body .skill-node__value-badge,
+.skill-node--design-neon-full-body .skill-node__xp-badge,
+.skill-node--design-neon-full-body .skill-node__focus-badge,
+.skill-node--design-neon-full-body-borderless .skill-node__title,
+.skill-node--design-neon-full-body-borderless .skill-node__state,
+.skill-node--design-neon-full-body-borderless .skill-node__level-badge,
+.skill-node--design-neon-full-body-borderless .skill-node__value-badge,
+.skill-node--design-neon-full-body-borderless .skill-node__xp-badge,
+.skill-node--design-neon-full-body-borderless .skill-node__focus-badge {
+  color: #ffffff;
+
+  text-shadow:
+    0 0 8px var(--skill-node-rarity-color),
+    0 0 20px var(--skill-node-rarity-color);
+}
+
+.skill-tree--neon-full-body .skill-node .skill-orb__core,
+.skill-tree--neon-full-body .skill-node .skill-orb__gem,
+.skill-tree--neon-full-body .skill-node .skill-orb__crystal,
+.skill-tree--neon-full-body-borderless .skill-node .skill-orb__core,
+.skill-tree--neon-full-body-borderless .skill-node .skill-orb__gem,
+.skill-tree--neon-full-body-borderless .skill-node .skill-orb__crystal,
+.skill-node--design-neon-full-body .skill-orb__core,
+.skill-node--design-neon-full-body .skill-orb__gem,
+.skill-node--design-neon-full-body .skill-orb__crystal,
+.skill-node--design-neon-full-body-borderless .skill-orb__core,
+.skill-node--design-neon-full-body-borderless .skill-orb__gem,
+.skill-node--design-neon-full-body-borderless .skill-orb__crystal {
+  filter:
+    drop-shadow(0 0 6px var(--skill-node-rarity-color))
+    drop-shadow(0 0 18px var(--skill-node-rarity-color));
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * NEON FULL BODY BORDERLESS
+ *
+ * Wie Neon Full Body, aber ohne die 1-px-Rarity-Innenkante – nur der
+ * kräftige Innenschein (64 px). Kein Rand, keine eigene Fläche.
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--neon-full-body-borderless,
+.skill-node--design-neon-full-body-borderless {
+  --skill-node-border-width: 0px;
+  --skill-node-border-style: solid;
+
+  --skill-node-inner-border:
+    inset 0 0 64px var(--skill-node-rarity-color);
+}
+
+body.body--dark .skill-tree--neon-full-body-borderless .vue-flow__node .skill-node,
+body.body--dark .vue-flow__node .skill-node.skill-node--design-neon-full-body-borderless {
+  --skill-node-inner-border:
+    inset 0 0 64px var(--skill-node-rarity-color);
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * COLOR DESIGN: NEON
+ *
+ * Ersetzt nur die Rarity-Farbcodes (Reihenfolge bleibt weiß, grün,
+ * blau, lila, orange). Glows leiten sich aus denselben Farben ab;
+ * Layout, Flächen und Designs bleiben unverändert.
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--colors-neon {
+  --skill-node-color-common: #f1f5f9;
+  --skill-node-color-uncommon: #39ff9e;
+  --skill-node-color-rare: #38bdf8;
+  --skill-node-color-epic: #c084fc;
+  --skill-node-color-legendary: #ffa94d;
+  --skill-node-color-mastered: #ffe066;
+
+  --skill-node-glow-common: 0 0 16px color-mix(in srgb, var(--skill-node-color-common) 62%, transparent);
+  --skill-node-glow-uncommon: 0 0 18px color-mix(in srgb, var(--skill-node-color-uncommon) 70%, transparent);
+  --skill-node-glow-rare: 0 0 20px color-mix(in srgb, var(--skill-node-color-rare) 74%, transparent);
+  --skill-node-glow-epic: 0 0 24px color-mix(in srgb, var(--skill-node-color-epic) 80%, transparent);
+  --skill-node-glow-legendary: 0 0 28px color-mix(in srgb, var(--skill-node-color-legendary) 82%, transparent);
+  --skill-node-glow-mastered: 0 0 24px color-mix(in srgb, var(--skill-node-color-mastered) 82%, transparent);
+  --skill-node-glow-mastered-strong: 0 0 34px color-mix(in srgb, var(--skill-node-color-mastered) 92%, transparent);
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * COLOR DESIGN: NICO EXTRAS (AIR)
+ *
+ * Wie Default, aber kräftiger: Grün voller, Blau heller/türkiser,
+ * Lila dunkler und purer, Legendary gold-orange. Glows folgen den
+ * Farben per color-mix.
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--colors-nico {
+  --skill-node-color-common: #d1d5db;
+  --skill-node-color-uncommon: #4f9e2f;
+  --skill-node-color-rare: #1de9ff;
+  --skill-node-color-epic: #8a2be2;
+  --skill-node-color-legendary: #ff8c00;
+  --skill-node-color-mastered: #f6c453;
+
+  --skill-node-glow-common: 0 0 10px color-mix(in srgb, var(--skill-node-color-common) 40%, transparent);
+  --skill-node-glow-uncommon: 0 0 14px color-mix(in srgb, var(--skill-node-color-uncommon) 65%, transparent);
+  --skill-node-glow-rare: 0 0 16px color-mix(in srgb, var(--skill-node-color-rare) 70%, transparent);
+  --skill-node-glow-epic: 0 0 18px color-mix(in srgb, var(--skill-node-color-epic) 74%, transparent);
+  --skill-node-glow-legendary: 0 0 20px color-mix(in srgb, var(--skill-node-color-legendary) 78%, transparent);
+  --skill-node-glow-mastered: 0 0 20px color-mix(in srgb, var(--skill-node-color-mastered) 82%, transparent);
+  --skill-node-glow-mastered-strong: 0 0 28px color-mix(in srgb, var(--skill-node-color-mastered) 92%, transparent);
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * COLOR DESIGN: NICO EXTRAS (EARTH)
+ *
+ * Kopie von Air mit Erd-Palette: Beige statt Weiß, gleiches Grün,
+ * Fluss-/Wasserblau, dunkles Pink-Lila und Gold als Legendary.
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--colors-nico-earth {
+  --skill-node-color-common: #e6d5b8;
+  --skill-node-color-uncommon: #4f9e2f;
+  --skill-node-color-rare: #24738c;
+  --skill-node-color-epic: #8a3a99;
+  --skill-node-color-legendary: #d98b2b;
+  --skill-node-color-mastered: #f6c453;
+
+  --skill-node-glow-common: 0 0 10px color-mix(in srgb, var(--skill-node-color-common) 45%, transparent);
+  --skill-node-glow-uncommon: 0 0 14px color-mix(in srgb, var(--skill-node-color-uncommon) 65%, transparent);
+  --skill-node-glow-rare: 0 0 16px color-mix(in srgb, var(--skill-node-color-rare) 70%, transparent);
+  --skill-node-glow-epic: 0 0 18px color-mix(in srgb, var(--skill-node-color-epic) 74%, transparent);
+  --skill-node-glow-legendary: 0 0 20px color-mix(in srgb, var(--skill-node-color-legendary) 76%, transparent);
+  --skill-node-glow-mastered: 0 0 20px color-mix(in srgb, var(--skill-node-color-mastered) 82%, transparent);
+  --skill-node-glow-mastered-strong: 0 0 28px color-mix(in srgb, var(--skill-node-color-mastered) 92%, transparent);
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * COLOR DESIGN: PASTEL
+ *
+ * Weiche, entsättigte Variante in derselben Reihenfolge: helles
+ * Lavendel-Weiß, Mint, Himmelblau, Flieder, Pfirsich.
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--colors-pastel {
+  --skill-node-color-common: #f1f5f9;
+  --skill-node-color-uncommon: #86efac;
+  --skill-node-color-rare: #93c5fd;
+  --skill-node-color-epic: #d8b4fe;
+  --skill-node-color-legendary: #fdba74;
+  --skill-node-color-mastered: #fde68a;
+
+  --skill-node-glow-common: 0 0 12px color-mix(in srgb, var(--skill-node-color-common) 55%, transparent);
+  --skill-node-glow-uncommon: 0 0 14px color-mix(in srgb, var(--skill-node-color-uncommon) 60%, transparent);
+  --skill-node-glow-rare: 0 0 16px color-mix(in srgb, var(--skill-node-color-rare) 62%, transparent);
+  --skill-node-glow-epic: 0 0 18px color-mix(in srgb, var(--skill-node-color-epic) 62%, transparent);
+  --skill-node-glow-legendary: 0 0 20px color-mix(in srgb, var(--skill-node-color-legendary) 65%, transparent);
+  --skill-node-glow-mastered: 0 0 20px color-mix(in srgb, var(--skill-node-color-mastered) 70%, transparent);
+  --skill-node-glow-mastered-strong: 0 0 28px color-mix(in srgb, var(--skill-node-color-mastered) 80%, transparent);
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * COLOR DESIGN: INFERNO
+ *
+ * Heiße, dunkle Variante: warmes Grau, Oliv, tiefes Cyan, Magenta
+ * und ein rotes Legendary.
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--colors-inferno {
+  --skill-node-color-common: #d6d3d1;
+  --skill-node-color-uncommon: #65a30d;
+  --skill-node-color-rare: #0891b2;
+  --skill-node-color-epic: #a21caf;
+  --skill-node-color-legendary: #dc2626;
+  --skill-node-color-mastered: #f59e0b;
+
+  --skill-node-glow-common: 0 0 10px color-mix(in srgb, var(--skill-node-color-common) 42%, transparent);
+  --skill-node-glow-uncommon: 0 0 14px color-mix(in srgb, var(--skill-node-color-uncommon) 60%, transparent);
+  --skill-node-glow-rare: 0 0 16px color-mix(in srgb, var(--skill-node-color-rare) 62%, transparent);
+  --skill-node-glow-epic: 0 0 18px color-mix(in srgb, var(--skill-node-color-epic) 66%, transparent);
+  --skill-node-glow-legendary: 0 0 22px color-mix(in srgb, var(--skill-node-color-legendary) 72%, transparent);
+  --skill-node-glow-mastered: 0 0 20px color-mix(in srgb, var(--skill-node-color-mastered) 78%, transparent);
+  --skill-node-glow-mastered-strong: 0 0 30px color-mix(in srgb, var(--skill-node-color-mastered) 88%, transparent);
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * COLOR DESIGN: HEATMAP
+ *
+ * Kühle Beige-Basis bis Rot nach Rarity: beige (common), gelb-grün
+ * (uncommon), gelb (rare), orange (epic), rot (legendary).
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--colors-heatmap {
+  --skill-node-color-common: #e8dcc8;
+  --skill-node-color-uncommon: #b5d334;
+  --skill-node-color-rare: #facc15;
+  --skill-node-color-epic: #f97316;
+  --skill-node-color-legendary: #dc2626;
+  --skill-node-color-mastered: #f6c453;
+
+  --skill-node-glow-common: 0 0 10px color-mix(in srgb, var(--skill-node-color-common) 40%, transparent);
+  --skill-node-glow-uncommon: 0 0 12px color-mix(in srgb, var(--skill-node-color-uncommon) 50%, transparent);
+  --skill-node-glow-rare: 0 0 16px color-mix(in srgb, var(--skill-node-color-rare) 62%, transparent);
+  --skill-node-glow-epic: 0 0 20px color-mix(in srgb, var(--skill-node-color-epic) 70%, transparent);
+  --skill-node-glow-legendary: 0 0 26px color-mix(in srgb, var(--skill-node-color-legendary) 78%, transparent);
+  --skill-node-glow-mastered: 0 0 20px color-mix(in srgb, var(--skill-node-color-mastered) 70%, transparent);
+  --skill-node-glow-mastered-strong: 0 0 28px color-mix(in srgb, var(--skill-node-color-mastered) 82%, transparent);
+}

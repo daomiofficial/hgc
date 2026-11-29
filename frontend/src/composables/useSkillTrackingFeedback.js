@@ -33,12 +33,14 @@ export function useSkillTrackingFeedback() {
 
     const individually = settings.trackingAnimateIndividually === true
     const rewards = result.rewards ?? {}
+    const source = result.skill?.data?.title || result.skill?.title || 'Skill'
 
     if (rewards.mastery > 0) {
       spawnSkillReward({
         type: 'mastery',
         amount: rewards.mastery,
         individually,
+        source,
         x: point?.x,
         y: point?.y
       })
@@ -49,6 +51,7 @@ export function useSkillTrackingFeedback() {
         type: 'xp',
         amount: rewards.xp,
         individually,
+        source,
         x: point?.x,
         y: point?.y
       })

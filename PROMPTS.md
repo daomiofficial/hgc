@@ -2,6 +2,8 @@
 
 ## Base Prompt for Gemini Image Generation
 
+### Recipe Formula
+
 Single game skill icon, one centered object only, 1:1 square composition,
 isolated on a flat neutral dark background (#141414), generous even margin
 around the subject (~12%), strong readable silhouette, clear shapes that stay
@@ -12,6 +14,42 @@ Style: {STYLE}
 Subject: {SKILL / MOTIF}  
 Accent color: -   
 Mood: {MOOD}  
+
+Negative (if unasked for): text, letters, numbers, watermark, signature, frame, border, outer ring,
+circular badge, multiple objects, background scenery, clutter, photorealism,
+blurry, low contrast
+
+### Skill Formula (1:1 square)
+
+Single game skill icon, one centered image situation, 1:1 square composition,
+on a flat neutral dark background (#141414), no margin, to the edges. 
+strong readable silhouette, clear shapes that stay, shapes from 50% full to over the edges designs & flows.
+consistent light, high contrast, crisp
+edges, subtle rim light, polished stylized game asset, no text.
+skill icon all the way to the edge animated.
+
+Style: Animation, Game Design, Flash, Aura 
+Subject: Skill -  Heal 
+Accent color: -   
+Mood: Healing, Happy
+
+Negative (if unasked for): text, letters, numbers, watermark, signature, frame, border, outer ring,
+circular badge, multiple objects, background scenery, clutter, photorealism,
+blurry, low contrast
+
+### Class Formula (1:1 round)
+
+Single game skill / class icon, one centered image situation, 1:1 fully round composition,
+on a flat neutral dark background (#141414), no margin, to the edges.
+strong readable silhouette, clear shapes that stay, shapes from 50% full to over the edges designs & flows.
+consistent light, high contrast, crisp
+edges, subtle rim light, polished stylized game asset, no text.
+skill icon all the way to the edge animated.
+
+Style: Animation, Portrait, Class, class icon, Game Design, Aura
+Subject: Class = Monk
+Accent color: -   
+Mood: Meditative, Wise, Acrobatic, Free, Healed, Strong, Connected
 
 Negative (if unasked for): text, letters, numbers, watermark, signature, frame, border, outer ring,
 circular badge, multiple objects, background scenery, clutter, photorealism,

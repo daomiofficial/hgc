@@ -168,6 +168,18 @@ function withTreeMeta(tree, updatedAt) {
   }
 }
 
+/**
+ * Seed-Einträge behalten ihren Node-Typ (header, class, text, …).
+ *
+ * @param {Object} skill
+ * @returns {string}
+ */
+const SEED_NODE_TYPES = ['skill', 'class', 'header', 'externalLink', 'text', 'content']
+
+function seedNodeType(skill) {
+  return SEED_NODE_TYPES.includes(skill?.type) ? skill.type : 'skill'
+}
+
 export const useSkillTreeStore = defineStore('skilltree', () => {
 
   // region VARIABLES
@@ -1192,7 +1204,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
       nodes: martialArtsSkills.map(skill => ({
         id: skill.id,
-        type: skill.type === 'header' ? 'header' : 'skill',
+        type: seedNodeType(skill),
         position: {
           ...skill.position
         },
@@ -1221,7 +1233,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
       nodes: strengthSkills.map(skill => ({
         id: skill.id,
-        type: skill.type === 'header' ? 'header' : 'skill',
+        type: seedNodeType(skill),
         position: {
           ...skill.position
         },
@@ -1407,7 +1419,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       .filter(skill => !existingIds.has(skill.id))
       .map(skill => ({
         id: skill.id,
-        type: skill.type === 'header' ? 'header' : 'skill',
+        type: seedNodeType(skill),
         position: {
           ...skill.position
         },
@@ -1557,7 +1569,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       .filter(skill => !existingIds.has(skill.id))
       .map(skill => ({
         id: skill.id,
-        type: skill.type === 'header' ? 'header' : 'skill',
+        type: seedNodeType(skill),
         position: {
           ...skill.position
         },

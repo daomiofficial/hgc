@@ -25,6 +25,9 @@
     <!-- GLOBAL NARRATOR: führt aktive Questlines aus (App-Trigger) -->
     <QuestlineNarrator/>
 
+    <!-- GLOBALER TRESOR-UNLOCK: fragt das Login-Passwort nach Cache-Ablauf -->
+    <VaultUnlockDialog/>
+
     <!-- GLOBALER RLG-MODUL-DIALOG: Basis für Questline-/Storyline-Aufrufe -->
     <RLGModuleDialog
       v-model="moduleDialog.open"
@@ -36,10 +39,10 @@
     />
 
     <!-- GLOBALE BELOHNUNGS-ANIMATION (XP/Mastery/Level), rein visuell -->
-    <FloatingRewardLayer/>
+    <FloatingRewardLayer design="v1"/>
 
-    <!-- GLOBALER VIDEO-MINI-PLAYER (schwebend, verschiebbar) -->
-    <VideoMiniPlayer v-if="isVideoMiniPlayerOpen"/>
+    <!-- GLOBALER VIDEO-MINI-PLAYER (schwebend, verschiebbar, seitenunabhängig) -->
+    <VideoMiniPlayer/>
 
     <!-- TODO: Cookies Dialog für später aufheben -->
     <!--<ConfirmCookiesDialog/>-->
@@ -69,6 +72,7 @@ import {useRLGModuleDialogStore} from '@/stores/RLG/module-dialog-store'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 import {useStoreStorylineKeeper} from '@/stores/storyline/storeStorylineKeeper'
 import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
+import {useStoreStorylineSession} from '@/stores/storyline/storeStorylineSession'
 import {STORYLINE_KEEPER_QUESTLINE_SEED_ID} from '@/data/questlines/seedQuestlines'
 import {updateFavicon} from '@/utils/dynamicFavicon'
 import {useProfileLevelUp} from '@/composables/useProfileLevelUp'
@@ -79,15 +83,13 @@ import {initWebsiteFullscreenWatcher} from '@/composables/useWebsiteFullscreen'
 import LayoutHeader from '@/components/layout/LayoutHeader.vue'
 import PwaUpdateBanner from '@/components/layout/PwaUpdateBanner.vue'
 import QuestlineNarrator from '@/components/questlines/QuestlineNarrator.vue'
+import VaultUnlockDialog from '@/components/crypto/VaultUnlockDialog.vue'
 import RLGModuleDialog from '@/components/RLG/RLGModuleDialog.vue'
 import FloatingRewardLayer from '@/components/rewards/FloatingRewardLayer.vue'
 import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
-import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
-
 const VideoMiniPlayer = defineAsyncComponent(
   () => import('@/components/VideoMiniPlayer.vue')
 )
-const {isOpen: isVideoMiniPlayerOpen} = useVideoMiniPlayer()
 
 // region VARIABLES
 
@@ -100,6 +102,7 @@ const moduleDialog = useRLGModuleDialogStore()
 const questlineRunner = useStoreQuestlineRunner()
 const keeperStore = useStoreStorylineKeeper()
 const narratorUi = useStoreNarratorUi()
+const storylineSession = useStoreStorylineSession()
 let keeperTimer = null
 const route = useRoute()
 
@@ -188,6 +191,16 @@ watch(
 watch(
   () => route.path,
   (path) => {
+    // Ausflug: läuft, solange der Nutzer nicht auf der Storyline ist. So
+    // werden auch XP auf Seiten gesammelt, die nicht direkt aus der
+    // Storyline geöffnet wurden.
+    if (path === '/storyline') {
+      // Die Storyline selbst verbraucht die Summary beim Mount.
+    } else if (!storylineSession.active) {
+      storylineSession.startSession({path})
+    } else {
+      storylineSession.setPage(path)
+    }
     /*
      * Mini-Modus ist Standard bei jedem Seitenwechsel: Läuft der Narrator,
      * klappt er automatisch zur Kompaktleiste ein (Mini = dieselbe Questline
@@ -248,7 +261,8 @@ watch(
 
       narratorUi.minimize()
     }, 900)
-  }
+  },
+  {immediate: true}
 )
 
 // endregion

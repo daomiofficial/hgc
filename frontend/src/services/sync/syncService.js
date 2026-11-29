@@ -51,11 +51,13 @@ import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {
   ensureVaultRestored,
   isSealedPayload,
+  isVaultLockedError,
   lockVault,
   openSyncPayload,
   sealSyncPayload,
   unlockWithPassword
 } from '@/services/crypto/dataVault'
+import {requestVaultUnlock} from '@/composables/useVaultUnlock'
 import {storageService} from '@/services/storage/storageService'
 import {
   CURRENT_SCHEMA_VERSION,
@@ -659,7 +661,16 @@ async function rpcPush(storeKey, data, {expectedRevision, keepalive = false}) {
     const user = await assertAuthenticated().catch(() => null)
 
     await ensureVaultRestored(user?.id)
-    payload = await sealSyncPayload(storeKey, payload)
+
+    try {
+      payload = await sealSyncPayload(storeKey, payload)
+    } catch (error) {
+      if (isVaultLockedError(error)) {
+        requestVaultUnlock(() => runSilentSync())
+      }
+
+      throw error
+    }
   }
 
   if (keepalive) {
@@ -920,7 +931,16 @@ async function fetchServerDoc(storeKey) {
       const user = await assertAuthenticated().catch(() => null)
 
       await ensureVaultRestored(user?.id)
-      data.payload = await openSyncPayload(storeKey, data.payload)
+
+      try {
+        data.payload = await openSyncPayload(storeKey, data.payload)
+      } catch (error) {
+        if (isVaultLockedError(error)) {
+          requestVaultUnlock(() => runSilentSync())
+        }
+
+        throw error
+      }
     }
 
     assertServerPayload(data.payload)

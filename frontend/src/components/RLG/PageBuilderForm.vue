@@ -13,6 +13,16 @@
         <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.bar') }}</q-tooltip>
       </q-btn>
 
+      <!-- Button: Add Vitals (XP/Mastery/HP) Module -->
+      <q-btn
+        round
+        color="primary"
+        :icon="moduleIcons.vitals"
+        @click="add('vitals')"
+      >
+        <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.vitals') }}</q-tooltip>
+      </q-btn>
+
       <!-- Button: Add Ticker Module -->
       <q-btn
         round
@@ -254,7 +264,9 @@ function add(type) {
     id: crypto.randomUUID(),
     // Sleep bekommt direkt einen passenden i18n-Titel; alle anderen
     // Typen fallen beim Speichern auf capitalize(type) zurück.
-    title: type === 'sleep' ? t('RLG.sleep.title') : ''
+    title: type === 'sleep'
+      ? t('RLG.sleep.title')
+      : (type === 'vitals' ? t('RLG.vitals.title') : '')
   }
   openDialog.editModule = true
 }
@@ -332,14 +344,22 @@ function save() {
         }
         break
       }
+      case 'vitals': {
+        newObj.data[0] = {
+          title: moduleData.value.title,
+          // HP ist vorerst ein Demo-Wert ohne Hintergrunddaten.
+          hp: 68,
+          hpMax: 100
+        }
+        break
+      }
       case 'ticker': {
         newObj.data[0] = {
           title: moduleData.value.title,
           tickerValue: 0
         }
         break
-      }
-      case 'timer': {
+      }      case 'timer': {
         newObj.data[0] = {
           title: moduleData.value.title,
           message: '',

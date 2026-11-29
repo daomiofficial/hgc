@@ -7,6 +7,8 @@
     }"
     :style="nodeStyle"
     @pointerdown.stop
+    @pointerenter="onBranchPointerEnter"
+    @pointerleave="onBranchPointerLeave"
   >
     <Handle
       id="anchor-top"
@@ -243,6 +245,17 @@
       :position="Position.Bottom"
       class="skill-content-node__handle-grab"
     />
+
+    <NodeBranchControls
+      :data="data"
+      :reveal="branchReveal"
+      @toggle-collapse="emit('toggle-collapse', $event)"
+      @toggle-isolate="emit('toggle-isolate', $event)"
+      @toggle-self-collapse="emit('toggle-self-collapse', $event)"
+      @expand-all="emit('expand-all', $event)"
+      @expand-keep-folded="emit('expand-keep-folded', $event)"
+      @expand-folded="emit('expand-folded', $event)"
+    />
   </div>
 </template>
 
@@ -251,7 +264,9 @@ import {computed, nextTick, onBeforeUnmount, ref, watch} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import VideoThumbnail from '@/components/VideoThumbnail.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
+import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
 import {useMusicTrackCover} from '@/composables/useMusicTrackCover'
+import {useNodeBranchReveal} from '@/composables/useNodeBranchReveal'
 
 const props = defineProps({
   data: {
@@ -287,8 +302,18 @@ const emit = defineEmits([
   'open-video',
   'duplicate-node',
   'delete-node',
-  'resize'
+  'resize',
+  'toggle-collapse',
+  'toggle-isolate',
+  'toggle-self-collapse',
+  'expand-all',
+  'expand-keep-folded',
+  'expand-folded'
 ])
+
+// Einklapp-Chevrons: gleiche Hover-/Auswahl-Logik wie der Skill-Node.
+const {reveal: branchReveal, onPointerenter: onBranchPointerEnter, onPointerleave: onBranchPointerLeave} =
+  useNodeBranchReveal(computed(() => props.data?.detailSelected))
 
 const MIN_WIDTH = 180
 const MIN_HEIGHT = 120

@@ -51,6 +51,9 @@ export const STORAGE_KEYS = {
   questlines: 'hgc-questlines',
   // Storyline (Demo): narrativer Verlauf; vorerst lokal, nicht im Sync.
   storyline: 'hgc-storyline',
+  // Ereignis-Ledger (Phase 0): append-only Liste aller fachlichen Buchungen.
+  // Vorerst lokal-only; Sync/Backup-Anbindung folgt bewusst später.
+  events: 'hgc-events',
   // V0.5: gerätespezifische Sync-Einstellungen (Backup-Wahl)
   syncSettings: 'hgc-sync-settings',
   // Share Phase 1: lokal erstellte Gast-Links inkl. Manage-Token.

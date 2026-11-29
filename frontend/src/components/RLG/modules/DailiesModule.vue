@@ -810,6 +810,7 @@ function bookDailyXp(quest, date, event = null) {
   spawn({
     type: 'xp',
     amount: xp,
+    source: 'Daily',
     x: event?.clientX,
     y: event?.clientY
   })

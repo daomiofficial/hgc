@@ -10,6 +10,7 @@ export const hgcProjectsData = [
   {
     name: 'HGC Lifestyle Tools',
     infoKey: 'home.projects.tools.info',
+    badgeKey: 'home.projects.alpha',
     img: '../hgc_logo_cut.png',
     textColor: 'linear-gradient(0deg, #048, #0FF);',
     borderColor: '#0DA;',

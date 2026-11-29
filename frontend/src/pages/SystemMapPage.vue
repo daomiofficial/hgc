@@ -3,6 +3,36 @@
     <wrapper-card>
       <wrapper-header :title="texts.title"/>
 
+      <!-- Einstieg in die Selbsttests: oben, damit sie nicht am Seitenende liegen. -->
+      <div class="system-map__tools-test">
+        <q-btn
+          unelevated
+          no-caps
+          color="primary"
+          icon="mdi-test-tube"
+          :label="texts.toolsTest"
+          :to="'/tools-test'"
+        />
+
+        <q-btn
+          unelevated
+          no-caps
+          color="primary"
+          icon="mdi-family-tree"
+          :label="texts.algorithms"
+          :to="'/algorithms'"
+        />
+
+        <q-btn
+          unelevated
+          no-caps
+          color="primary"
+          icon="mdi-palette-swatch-outline"
+          :label="texts.designTest"
+          :to="'/design-test'"
+        />
+      </div>
+
       <wrapper-text-block class="text-body2 system-map__intro">
         {{ texts.intro }}
       </wrapper-text-block>
@@ -160,35 +190,6 @@
         />
       </div>
 
-      <!-- Einstieg in die Selbsttests: prüft die Mechanik dieser Installation. -->
-      <div class="system-map__tools-test">
-        <q-btn
-          unelevated
-          no-caps
-          color="primary"
-          icon="mdi-test-tube"
-          :label="texts.toolsTest"
-          :to="'/tools-test'"
-        />
-
-        <q-btn
-          unelevated
-          no-caps
-          color="primary"
-          icon="mdi-family-tree"
-          :label="texts.algorithms"
-          :to="'/algorithms'"
-        />
-
-        <q-btn
-          unelevated
-          no-caps
-          color="primary"
-          icon="mdi-palette-swatch-outline"
-          :label="texts.designTest"
-          :to="'/design-test'"
-        />
-      </div>
     </wrapper-card>
   </q-page>
 </template>
@@ -511,19 +512,19 @@ body.body--dark .system-map__define {
 }
 
 .system-map__define-key--xp {
-  color: #7c3aed;
+  color: #0e7f8c;
 }
 
 .system-map__define-key--mastery {
-  color: #a86b00;
+  color: #a83300;
 }
 
 body.body--dark .system-map__define-key--xp {
-  color: #c9a0ff;
+  color: #21daeb;
 }
 
 body.body--dark .system-map__define-key--mastery {
-  color: #ffca4a;
+  color: #ed4102;
 }
 
 .system-map__grid {
@@ -738,6 +739,6 @@ body.body--dark .system-map__level-bar {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  padding: 0 16px 20px;
+  padding: 0 0 14px;
 }
 </style>

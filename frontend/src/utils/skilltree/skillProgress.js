@@ -344,7 +344,8 @@ export function normalizeSkillProgressNodes(nodes) {
       node.type === 'header' ||
       node.type === 'externalLink' ||
       node.type === 'text' ||
-      node.type === 'content'
+      node.type === 'content' ||
+      node.type === 'class'
     ) {
       return data === node.data ? node : {...node, data}
     }

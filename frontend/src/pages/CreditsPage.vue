@@ -168,8 +168,8 @@ const contributors = [
   {
     name: 'Sebastian',
     contribution: {
-      de: 'Inhalte für die SkillTrees Mindset, Intelligenz und Recht. Danke auch für die Hilfe bei rechtlichen Fragen und die Reflektion bei Fragen des Intellekts.',
-      en: 'Content for the Mindset, Intelligence and Law skill trees. Thanks also for the help with legal questions and the reflection on questions of the intellect.'
+      de: 'Inhalte für die SkillTrees Mindset, Intelligenz und Recht. Danke auch für die Hilfe bei rechtlichen Fragen und die Reflektion bei Fragen des Intellekts – sowie für die Hilfe bei Strukturierung, Planung und Brainstorming zum weiteren HGC-Aufbau ab V0.8 (0.8.0.120^).',
+      en: 'Content for the Mindset, Intelligence and Law skill trees. Thanks also for the help with legal questions and the reflection on questions of the intellect – as well as for help with structuring, planning and brainstorming on the further build-out of HGC from V0.8 (0.8.0.120^) onwards.'
     }
   },
   {

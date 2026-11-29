@@ -34,7 +34,7 @@
 import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 
 export const QUESTLINE_SEED_VERSION = 7
-export const QUESTLINE_SEED_CONTENT_VERSION = 38
+export const QUESTLINE_SEED_CONTENT_VERSION = 39
 
 // Harte Obergrenze für Seed-Antworten: pro Block höchstens fünf Buttons.
 // Nutzer-Inhalte bleiben davon unberührt.
@@ -673,7 +673,7 @@ export const QUESTLINE_SEEDS = [
     /*
      * Storyline Keeper: Fallback nach jedem Seitenwechsel aus der Storyline,
      * wenn keine programmierte Questline offen ist. Bewusst minimal – nur
-     * „Fertig?" und ein „Weiter", das zurück zur Storyline führt.
+     * „Weiter im Flow" und ein „Weiter", das zurück zur Storyline führt.
      */
     id: STORYLINE_KEEPER_QUESTLINE_SEED_ID,
     title: 'Storyline Keeper',
@@ -684,7 +684,7 @@ export const QUESTLINE_SEEDS = [
         id: 'questline-seed-storyline-keeper-block',
         type: 'text',
         title: 'Storyline Keeper',
-        text: '<p><strong>Fertig?</strong></p>',
+        text: '<p><strong>Weiter im Flow</strong></p>',
         responses: [
           {
             id: 'questline-seed-storyline-keeper-response-back',

@@ -37,31 +37,6 @@
       {{ data.title }}
     </div>
 
-    <!-- ZWEIG EINKLAPPEN (analog zum Skill-Node) -->
-    <q-btn
-      v-if="canCollapse"
-      ref="collapseButtonRef"
-      class="skill-header-node__collapse"
-      :class="{'skill-header-node__collapse--folded': collapsed}"
-      :aria-label="collapseLabel"
-      :title="collapseLabel"
-      dense
-      flat
-      round
-      @click.stop="handleCollapseClick"
-      @pointerdown.stop
-    >
-      <q-icon
-        :name="collapsed ? 'mdi-chevron-down' : 'mdi-chevron-up'"
-        size="14px"
-      />
-
-      <span
-        v-if="collapsed"
-        class="skill-header-node__collapse-count"
-      >{{ descendantCount }}</span>
-    </q-btn>
-
     <!-- ANKER unten: Endpunkt der Kanten, immer am Rahmen. -->
     <Handle
       id="anchor-bottom"
@@ -178,14 +153,15 @@
     </div>
 
     <!-- AUSKLAPP-MENÜ (nur wenn willentlich zugeklappte Nodes darunter sind) -->
-    <SkillExpandMenu
-      ref="expandMenuRef"
-      :target="collapseButtonEl"
-      :items="foldedDescendants"
-      :branch-collapsed="branchCollapsed"
-      @expand-all="emit('expand-all', data.id)"
-      @expand-keep-folded="emit('expand-keep-folded', data.id)"
-      @expand-folded="nodeId => emit('expand-folded', {parentId: data.id, nodeId})"
+    <NodeBranchControls
+      :data="data"
+      :reveal="collapseReveal"
+      @toggle-collapse="emit('toggle-collapse', $event)"
+      @toggle-isolate="emit('toggle-isolate', $event)"
+      @toggle-self-collapse="emit('toggle-self-collapse', $event)"
+      @expand-all="emit('expand-all', $event)"
+      @expand-keep-folded="emit('expand-keep-folded', $event)"
+      @expand-folded="emit('expand-folded', $event)"
     />
   </div>
 </template>
@@ -193,7 +169,7 @@
 <script setup>
 import {computed, inject, ref} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
-import SkillExpandMenu from '@/components/skilltree/SkillExpandMenu.vue'
+import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
 
 const props = defineProps({
   data: {
@@ -237,6 +213,8 @@ const emit = defineEmits([
   'replace-node',
   'delete-node',
   'toggle-collapse',
+  'toggle-isolate',
+  'toggle-self-collapse',
   'expand-all',
   'expand-keep-folded',
   'expand-folded'
@@ -280,35 +258,13 @@ const isDisabled = computed(() => props.data.state === 'locked')
 // ist (wird in SkillTree.vue berechnet).
 const isMastered = computed(() => props.data.state === 'mastered')
 
+// Nur für die Root-Klasse (Reveal-Steuerung); die Buttons selbst liegen in
+// `NodeBranchControls` und lesen dieselben Werte aus `data`.
 const canCollapse = computed(
-  () => props.descendantCount > 0 && !props.data.embeddedTreeId
+  () => Number(props.data?.descendantCount) > 0 &&
+    !props.data?.embeddedTreeId
 )
 
-const collapseButtonRef = ref(null)
-const expandMenuRef = ref(null)
-const collapseButtonEl = computed(
-  () => collapseButtonRef.value?.$el ?? undefined
-)
-
-const collapseLabel = computed(() => {
-  const count = props.descendantCount
-  const unit = count === 1 ? 'Node' : 'Nodes'
-
-  return props.collapsed
-    ? `${count} ${unit} ausgeblendet – Zweig ausklappen`
-    : `Zweig einklappen (${count} ${unit})`
-})
-
-function handleCollapseClick() {
-  // Beim Ausklappen mit willentlich zugeklappten Nodes: Auswahl-Menü
-  // statt alles auf einmal zu öffnen.
-  if (props.collapsed && props.foldedDescendants.length > 0) {
-    expandMenuRef.value?.openMenu()
-    return
-  }
-
-  emit('toggle-collapse', props.data.id)
-}
 </script>
 
 <style scoped lang="scss">

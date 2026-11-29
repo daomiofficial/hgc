@@ -54,6 +54,20 @@
               <q-icon name="mdi-check" />
             </q-item-section>
           </q-item>
+
+          <q-separator />
+
+          <q-item-label header>Größe</q-item-label>
+
+          <q-option-group
+            :model-value="size"
+            :options="sizeOptions"
+            type="radio"
+            dense
+            color="primary"
+            class="music-cover__size-options"
+            @update:model-value="value => emit('update:size', value)"
+          />
         </q-list>
       </q-menu>
     </q-btn>
@@ -76,10 +90,16 @@ const props = defineProps({
   aspect: {
     type: String,
     default: '1:1'
+  },
+
+  // Cover-Größe A–C (musCoverSize in hgc-config).
+  size: {
+    type: String,
+    default: 'b'
   }
 })
 
-const emit = defineEmits(['update:aspect'])
+const emit = defineEmits(['update:aspect', 'update:size'])
 
 // Feste Formate: Breite so wählen, dass die Höhe 60vh nicht überschreitet.
 const ASPECT_RATIOS = {
@@ -108,6 +128,12 @@ const frameStyle = computed(() => {
 function selectAspect(value) {
   emit('update:aspect', value)
 }
+
+const sizeOptions = [
+  {label: 'A', value: 'a'},
+  {label: 'B', value: 'b'},
+  {label: 'C', value: 'c'}
+]
 </script>
 
 <style scoped lang="scss">
@@ -196,5 +222,10 @@ body.body--dark .music-cover__fallback {
 
 .music-cover__design-item--active {
   background: rgba(124, 58, 237, 0.14);
+}
+
+/* Größen-Radios im Format-Menü: kompakt, linksbündig. */
+.music-cover__size-options {
+  padding: 0 12px 8px;
 }
 </style>

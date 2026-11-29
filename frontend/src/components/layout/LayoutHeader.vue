@@ -124,7 +124,10 @@ import {useStoreConfig} from '@/stores/storeConfig'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {resolveHeaderGradient} from '@/data/headerGradients'
 import {MUSIC_PAGE_PATH} from '@/composables/useMusicNavigation'
-import {toggleWebsiteFullscreen} from '@/composables/useWebsiteFullscreen'
+import {
+  refreshWebsiteFullscreenState,
+  toggleWebsiteFullscreen
+} from '@/composables/useWebsiteFullscreen'
 
 import ButtonLayoutMenu from '@/components/button/ButtonLayoutMenu.vue'
 import ButtonHome from '@/components/button/ButtonHome.vue'
@@ -166,8 +169,8 @@ const headerBackground = computed(
   () => resolveHeaderGradient(storeConfig.settings.headerGradient).css
 )
 
-// Header-Verhalten: 'normal' | 'scroll' (data/headerModes.js)
-const headerMode = computed(() => storeConfig.settings.headerMode ?? 'normal')
+// Header-Verhalten: auto | hidden | pinned | scroll (data/headerModes.js)
+const headerMode = computed(() => storeConfig.settings.headerMode ?? 'auto')
 
 // Website-Vollbild (nicht das Player-Vollbild)
 const isFullscreen = computed(() => AppFullscreen.isActive)
@@ -258,11 +261,15 @@ onUnmounted(() => {
   endEdgePull()
 })
 
-// Moduswechsel: 'normal' zeigt den Header dauerhaft, 'auto' blendet ihn
-// sofort aus, 'scroll' lässt ihn stehen (erstes Scrollen blendet aus).
+// Moduswechsel: auto/pinned zeigen den Header, hidden blendet ihn aus,
+// scroll lässt ihn stehen (erstes Scrollen blendet aus). Im laufenden
+// Vollbild wendet `refreshWebsiteFullscreenState()` die neue Richtlinie an.
 watch(
   headerMode,
-  mode => layoutHeaderStore.syncFromMode(mode),
+  mode => {
+    layoutHeaderStore.syncFromMode(mode)
+    refreshWebsiteFullscreenState()
+  },
   {immediate: true}
 )
 

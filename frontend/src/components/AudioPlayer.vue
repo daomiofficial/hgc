@@ -11,6 +11,7 @@
       edgeClass
     ]"
     :active="showPlayer && !isInline"
+    :style="{'--audio-lift': `${narratorPeekLift}px`}"
   >
     <transition name="audio-player-fade" appear>
       <q-card
@@ -97,18 +98,18 @@
             {{ elapsed }}
           </div>
 
-          <!-- Video Library -->
+          <!-- Music Library -->
           <q-btn
             dense
             round
             flat
             :ripple="false"
             class="q-ml-sm btn--no-hover toolbar-btn"
-            color="primary"
+            :color="onMusicLibraryPage ? 'primary' : undefined"
             icon="mdi-bookshelf"
-            to="/video-library"
+            to="/music-library"
           >
-            <q-tooltip>Videobibliothek</q-tooltip>
+            <q-tooltip>Musikbibliothek</q-tooltip>
           </q-btn>
 
           <!-- Current playlist + music library -->
@@ -118,44 +119,72 @@
             flat
             :ripple="false"
             class="q-ml-sm btn--no-hover toolbar-btn"
-            color="primary"
+            :color="playlistMenuOpen ? 'primary' : undefined"
             icon="mdi-playlist-music"
           >
-            <q-menu anchor="top right" self="bottom right">
-              <q-list
-                dense
-                style="min-width: 280px; max-width: 360px; max-height: 60vh; overflow-y: auto"
-              >
-                <q-item
-                  clickable
-                  v-close-popup
-                  to="/music-library"
-                >
-                  <q-item-section avatar>
-                    <q-icon name="mdi-bookshelf"/>
-                  </q-item-section>
-                  <q-item-section>Musikbibliothek öffnen</q-item-section>
-                </q-item>
+            <q-menu
+              v-model="playlistMenuOpen"
+              anchor="top right"
+              self="bottom right"
+            >
+              <div class="audio-player__queue-menu">
+                <div class="audio-player__library-row">
+                  <q-btn
+                    flat
+                    dense
+                    no-caps
+                    size="sm"
+                    class="audio-player__library-btn"
+                    :color="onMusicLibraryTracks ? undefined : 'primary'"
+                    icon="mdi-bookshelf"
+                    label="Musikbibliothek"
+                    to="/music-library"
+                    v-close-popup
+                  />
+
+                  <q-separator
+                    vertical
+                    class="audio-player__library-sep"
+                  />
+
+                  <q-btn
+                    flat
+                    dense
+                    no-caps
+                    size="sm"
+                    class="audio-player__library-btn"
+                    :color="onMusicLibraryPlaylists ? undefined : 'primary'"
+                    icon="mdi-playlist-music"
+                    label="Playlists"
+                    :to="{ path: '/music-library', query: { tab: 'playlists' } }"
+                    v-close-popup
+                  />
+                </div>
 
                 <q-separator/>
 
-                <div class="q-pa-sm">
-                  <q-input
-                    v-model="playlistSearch"
-                    dense
-                    outlined
-                    clearable
-                    debounce="100"
-                    placeholder="Playlist suchen"
-                    @keyup.enter="playFirstPlaylistMatch"
-                  >
-                    <template #prepend>
-                      <q-icon name="mdi-magnify"/>
-                    </template>
-                  </q-input>
-                </div>
+                <q-input
+                  v-model="playlistSearch"
+                  dense
+                  borderless
+                  hide-bottom-space
+                  clearable
+                  debounce="100"
+                  placeholder="Playlist suchen"
+                  class="audio-player__playlist-search"
+                  @keyup.enter="playFirstPlaylistMatch"
+                >
+                  <template #prepend>
+                    <q-icon name="mdi-magnify"/>
+                  </template>
+                </q-input>
 
-                <template v-if="playlistSearch.trim()">
+                <q-separator/>
+
+                <div
+                  v-if="playlistSearch.trim()"
+                  class="audio-player__playlist-results"
+                >
                   <q-item-label header>
                     Playlists
                   </q-item-label>
@@ -193,17 +222,44 @@
                   </q-item>
 
                   <q-separator/>
-                </template>
+                </div>
 
-                <q-item-label header class="ellipsis">
-                  {{ queueLabel || 'Aktuelle Playlist' }}
-                </q-item-label>
+                <div
+                  class="audio-player__queue-title"
+                  role="button"
+                  tabindex="0"
+                  aria-label="Music-Seite öffnen"
+                  v-close-popup
+                  @click="goToMusicPage"
+                  @keydown.enter.prevent="goToMusicPage"
+                  @keydown.space.prevent="goToMusicPage"
+                >
+                  <q-icon
+                    name="mdi-playlist-music"
+                    size="16px"
+                  />
+                  <span>Wiedergabeliste</span>
+                  <span
+                    v-if="queue.length"
+                    class="audio-player__queue-count"
+                  >
+                    {{ queue.length }}
+                  </span>
+                </div>
 
+                <q-separator/>
+
+                <q-list
+                  ref="queueList"
+                  dense
+                  class="audio-player__queue-list"
+                >
                 <q-item
                   v-for="(track, index) in queue"
                   :key="track.id"
                   clickable
                   :active="index === queueIndex"
+                  :class="{ 'audio-player__queue-current': index === queueIndex }"
                   active-class="text-primary"
                   v-close-popup
                   @click="playQueue(queue, index, queueLabel)"
@@ -240,10 +296,11 @@
                     Keine Titel in der Playlist.
                   </q-item-section>
                 </q-item>
-              </q-list>
+                </q-list>
+              </div>
             </q-menu>
 
-            <q-tooltip>Aktuelle Playlist</q-tooltip>
+            <q-tooltip>Wiedergabeliste</q-tooltip>
           </q-btn>
 
           <!-- Music page (CD) -->
@@ -253,7 +310,7 @@
             flat
             :ripple="false"
             class="q-ml-sm btn--no-hover toolbar-btn"
-            color="primary"
+            :color="onMusicPage ? 'primary' : undefined"
             icon="mdi-album"
             @click="openMusicPage"
           >
@@ -262,6 +319,9 @@
           </div>
 
           <div class="audio-player__row audio-player__row--secondary">
+            <div class="audio-player__row-spacer" />
+
+            <div class="audio-player__center">
             <!-- Loop (Queue) -->
             <q-btn
               dense
@@ -355,8 +415,9 @@
               :max="1"
               :step="0.01"
             />
+            </div>
 
-            <q-space />
+            <div class="audio-player__right">
 
           <!-- Playback error -->
           <q-icon
@@ -480,6 +541,7 @@
           >
             <q-tooltip>{{ docked ? 'Player einblenden' : 'An den Rand schieben' }}</q-tooltip>
           </q-btn>
+            </div>
           </div>
         </q-card-section>
       </q-card>
@@ -488,7 +550,7 @@
 </template>
 
 <script setup>
-import {computed, onMounted, ref, watch} from 'vue'
+import {computed, nextTick, onMounted, ref, watch} from 'vue'
 import {useQuasar} from 'quasar'
 import {useRoute, useRouter} from 'vue-router'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
@@ -498,6 +560,8 @@ import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
 import OverlayWrapper from '@/components/overlay/OverlayWrapper.vue'
+import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
+import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 import {
   MUSIC_PAGE_PATH,
   useMusicNavigation
@@ -506,6 +570,21 @@ import {
 const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
+const narratorUi = useStoreNarratorUi()
+const questlineRunner = useStoreQuestlineRunner()
+
+/*
+ * Peek-Leiste des Questline-Narrators sichtbar? Dann rückt die
+ * Player-Leiste um deren Höhe + Luft nach oben, damit Peek frei bleibt.
+ * Große Narrator-Ansicht ist bewusst noch nicht berücksichtigt.
+ */
+const narratorPeekLift = computed(() => (
+  route.path !== '/storyline' &&
+  questlineRunner.visible &&
+  narratorUi.peek
+    ? 44
+    : 0
+))
 
 /*
  * Zwei Darstellungen aus einer Komponente:
@@ -568,6 +647,8 @@ const {
 const musicStore = useStoreMusicLibrary()
 
 const playlistSearch = ref('')
+const playlistMenuOpen = ref(false)
+const queueList = ref(null)
 
 /*
  * Zweite Ansicht der Overlay-Leiste: mittig (Default) oder am rechten Rand.
@@ -668,6 +749,16 @@ function playFirstPlaylistMatch() {
 const {remember, getReturnPath} = useMusicNavigation()
 
 const onMusicPage = computed(() => route.path === MUSIC_PAGE_PATH)
+const onMusicLibraryPage = computed(
+  () => route.path.startsWith('/music-library') ||
+    route.path.startsWith('/musiclibrary')
+)
+const onMusicLibraryTracks = computed(
+  () => onMusicLibraryPage.value && route.query.tab !== 'playlists'
+)
+const onMusicLibraryPlaylists = computed(
+  () => onMusicLibraryPage.value && route.query.tab === 'playlists'
+)
 
 // Button-Ziel hängt am Zustand: auf /music minimiert er zurück.
 const musicViewTooltip = computed(() => {
@@ -678,15 +769,13 @@ const musicViewTooltip = computed(() => {
   return 'Zur Music-Page'
 })
 
-// Auf der Music-Page übernimmt die Inline-Karte den Player; die Overlay-
-// Leiste bleibt dort ausgeblendet (sonst zwei identische Player).
-const showPlayer = computed(() => {
-  if (isInline.value) {
-    return true
-  }
-
-  return isPlayerVisible.value && !onMusicPage.value
-})
+/*
+ * Auf jeder Seite derselbe Overlay-Player – auch auf `/music`. Den
+ * Freiraum am Seitenende hält `WrapperCard` über `overlaySpace` frei.
+ */
+const showPlayer = computed(
+  () => isInline.value || isPlayerVisible.value
+)
 
 /*
  * Letzte Nicht-Music-Seite merken. Beim Verlassen der Music-Page die
@@ -721,6 +810,45 @@ function onFilePicked(file) {
   }
 }
 
+/*
+ * Beim Öffnen der Wiedergabeliste den aktuellen Titel an den oberen Rand
+ * des sichtbaren Bereichs scrollen, damit alle folgenden Titel darunter stehen.
+ */
+async function scrollQueueToCurrent() {
+  await nextTick()
+  await new Promise(resolve => requestAnimationFrame(resolve))
+
+  const list = queueList.value?.$el
+
+  if (!list) {
+    return
+  }
+
+  const active = list.querySelector('.audio-player__queue-current')
+
+  if (!active) {
+    return
+  }
+
+  const listRect = list.getBoundingClientRect()
+  const itemRect = active.getBoundingClientRect()
+  const top = list.scrollTop + itemRect.top - listRect.top
+
+  list.scrollTo({
+    top: Math.max(0, top),
+    behavior: 'smooth'
+  })
+
+  active.setAttribute('tabindex', '-1')
+  active.focus({preventScroll: true})
+}
+
+watch(playlistMenuOpen, open => {
+  if (open) {
+    void scrollQueueToCurrent()
+  }
+})
+
 /**
  * Music-Page öffnen. Auf `/music` selbst minimiert derselbe Button zurück
  * zur zuletzt besuchten Seite.
@@ -733,6 +861,13 @@ function openMusicPage() {
   }
 
   router.push(MUSIC_PAGE_PATH)
+}
+
+// Klick auf die Titelzeile im Wiedergabelisten-Menü → Music-Page.
+function goToMusicPage() {
+  if (!onMusicPage.value) {
+    router.push(MUSIC_PAGE_PATH)
+  }
 }
 
 onMounted(async () => {
@@ -759,7 +894,8 @@ onMounted(async () => {
   display: flex;
   justify-content: center;
 
-  padding: 0 16px 16px;
+  /* Peek-Leiste des Narrators freihalten (`--audio-lift`). */
+  padding: 0 16px calc(16px + var(--audio-lift, 0px));
 
   // Die Leiste selbst ist nicht klickbar, nur die sichtbare Karte.
   pointer-events: none;
@@ -772,7 +908,7 @@ body.video-fullscreen .audio-player-overlay {
 
 /* Android / schmale Displays: alle Controls deutlich kompakter. */
 .audio-player-overlay--compact {
-  padding: 0 8px 8px;
+  padding: 0 8px calc(8px + var(--audio-lift, 0px));
 }
 
 .audio-player-overlay--compact .wrapper {
@@ -871,6 +1007,137 @@ body.body--dark .audio-player-overlay .wrapper {
   background: color-mix(in srgb, var(--q-primary) 12%, transparent);
 }
 
+/* Aktueller Titel in der Wiedergabeliste: Text primary + dezenter Tint. */
+.audio-player__queue-current {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--q-primary) 12%, transparent);
+}
+
+/* Suchfeld im Wiedergabelisten-Menü: kompakter als Quasars 40-px-Dense;
+   unfokussiert 50 % Opacity, fokussiert volle Default-Farbe. */
+.audio-player__playlist-search {
+  opacity: 0.5;
+  transition: opacity 0.15s ease;
+}
+
+.audio-player__playlist-search:focus-within {
+  opacity: 1;
+}
+
+.audio-player__playlist-search :deep(.q-field__control),
+.audio-player__playlist-search :deep(.q-field__marginal) {
+  height: 32px;
+  min-height: 32px;
+}
+
+/* Innenabstand der Suchzeile: Icon/Text nicht direkt am Menürand. */
+.audio-player__playlist-search :deep(.q-field__control) {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+/* Zwei Bibliotheks-Buttons: 50:50 in einer Zeile, dünner Primary-Trenner. */
+.audio-player__library-row {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  height: 32px;
+  padding: 0;
+}
+
+/*
+ * Wiedergabelisten-Menü: Kopf (Buttons, Suche, Trenner, Titel) fest,
+ * nur die Queue-Liste scrollt in sich.
+ */
+.audio-player__queue-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 280px;
+  max-width: 360px;
+  max-height: 60vh;
+}
+
+.audio-player__queue-menu > * {
+  flex: none;
+}
+
+/* Alle Trenner im Wiedergabelisten-Menü: Default-Farbe, 30 % Opacity. */
+.audio-player__queue-menu :deep(.q-separator) {
+  opacity: 0.3;
+}
+
+/*
+ * Titelzeile „Wiedergabeliste": Primary-Verlauf wie der Profil-Hero,
+ * damit der Abschnitt über der Queue hervorsteht.
+ */
+.audio-player__queue-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--q-primary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  background:
+    radial-gradient(
+      circle at 12% 18%,
+      color-mix(in srgb, var(--q-primary) 22%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--q-primary) 12%, transparent),
+      transparent 80%
+    );
+}
+
+.audio-player__queue-title:hover,
+.audio-player__queue-title:focus-visible {
+  outline: none;
+  background-color: color-mix(in srgb, var(--q-primary) 10%, transparent);
+}
+
+.audio-player__queue-count {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  background: color-mix(in srgb, var(--q-primary) 18%, transparent);
+}
+
+.audio-player__queue-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.audio-player__playlist-results {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.audio-player__library-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  border-radius: 0;
+}
+
+.audio-player__library-sep {
+  flex: none;
+  align-self: stretch;
+  height: auto;
+  margin: 0;
+}
+
 /*
  * Zweite Ansicht: Die Leiste fährt an den rechten Rand (gleicher Abstand wie
  * unten) und schrumpft; alles außer X und Chevron läuft in `overflow: hidden`
@@ -911,26 +1178,65 @@ body.body--dark .audio-player-overlay .wrapper {
   padding-inline: 6px;
 }
 
-/* Zwei Zeilen: Zeile 2 links (Loop/Volume) und rechts (Settings/X/Chevron). */
+/* Zeile 2: Loop/Volume mittig, Settings/X/Chevron rechts außen. */
 .audio-player__row--secondary {
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
 }
 
-.audio-player-overlay--docked .audio-player__row--secondary {
+.audio-player__row--secondary > *,
+.audio-player__row--secondary .audio-player__center > *,
+.audio-player__row--secondary .audio-player__right > * {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+.audio-player__center,
+.audio-player__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.audio-player__center {
+  justify-content: center;
+}
+
+.audio-player__right {
   justify-content: flex-end;
+}
+
+.audio-player-overlay--compact .audio-player__row--secondary,
+.audio-player-overlay--compact .audio-player__center,
+.audio-player-overlay--compact .audio-player__right {
+  gap: 6px;
+}
+
+/* Docked: nur die rechte Gruppe (X/Chevron) bleibt sichtbar. */
+.audio-player-overlay--docked .audio-player__row--secondary {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.audio-player-overlay--docked .audio-player__row-spacer,
+.audio-player-overlay--docked .audio-player__center {
+  display: none;
 }
 
 /* Volume-Slider: feste, kompakte Breite statt 25 % der Leiste. */
 .audio-player__volume-slider {
-  flex: 0 0 110px;
-  width: 110px;
-  min-width: 80px;
+  flex: 0 0 165px;
+  width: 165px;
+  min-width: 120px;
 }
 
 .audio-player-overlay--compact .audio-player__volume-slider {
-  flex-basis: 72px;
-  width: 72px;
-  min-width: 56px;
+  flex-basis: 108px;
+  width: 108px;
+  min-width: 84px;
 }
 
 .audio-player__row > * {

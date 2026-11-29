@@ -40,7 +40,7 @@
         no-caps
         class="row layout-header-text"
         :class="$q.screen.lt.sm ? 'q-px-sm' : 'q-px-md'"
-        :content-style="{maxHeight: '90vh'}"
+        content-class="lifestyle-tools-menu"
         label="LIFESTYLE TOOLS"
       >
         <q-list style="min-width: 240px">
@@ -185,38 +185,71 @@
 
           <q-separator/>
 
-          <q-item
+          <!-- Statistiken; mit Dev-Tools zusätzlich Quellen daneben -->
+          <div
             v-if="statisticsTool"
-            clickable
-            v-close-popup
-            :to="statisticsTool.link"
+            class="row items-stretch no-wrap"
           >
-            <q-item-section side>
-              <q-icon
-                size="sm"
-                :name="statisticsTool.icon"
-              />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>{{ $t(statisticsTool.titleKey) }}</q-item-label>
-              <q-item-label
-                v-if="statisticsTool.summaryKey"
-                caption
+            <q-item
+              clickable
+              v-close-popup
+              :to="statisticsTool.link"
+              class="col"
+            >
+              <q-item-section side>
+                <q-icon
+                  size="sm"
+                  :name="statisticsTool.icon"
+                />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ $t(statisticsTool.titleKey) }}</q-item-label>
+                <q-item-label
+                  v-if="statisticsTool.summaryKey"
+                  caption
+                >
+                  {{ $t(statisticsTool.summaryKey) }}
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+
+            <template v-if="storeConfig.settings.showDevTools && sourcesTool">
+              <q-separator vertical/>
+
+              <q-item
+                clickable
+                v-close-popup
+                :to="sourcesTool.link"
+                class="col"
               >
-                {{ $t(statisticsTool.summaryKey) }}
-              </q-item-label>
-            </q-item-section>
-          </q-item>
+                <q-item-section side>
+                  <q-icon
+                    size="sm"
+                    :name="sourcesTool.icon"
+                  />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ $t(sourcesTool.titleKey) }}</q-item-label>
+                  <q-item-label
+                    v-if="sourcesTool.summaryKey"
+                    caption
+                  >
+                    {{ $t(sourcesTool.summaryKey) }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
+          </div>
 
           <q-separator/>
 
           <!-- Bibliotheken: kurze Labels, volle Namen im Tooltip -->
-          <div class="lifestyle-menu-libraries row items-center justify-start q-gutter-sm q-px-md q-py-sm">
+          <div class="lifestyle-menu-libraries row items-center justify-start q-py-sm q-px-md">
             <q-btn
               flat
               dense
               no-caps
-              class="toolbar-btn"
+              class="toolbar-btn lifestyle-menu-btn"
               color="primary"
               icon="mdi-playlist-music"
               :label="$t('navigation.libraries.musicShort')"
@@ -230,7 +263,7 @@
               flat
               dense
               no-caps
-              class="toolbar-btn"
+              class="toolbar-btn lifestyle-menu-btn"
               color="primary"
               icon="mdi-bookshelf"
               :label="$t('navigation.libraries.videoShort')"
@@ -246,8 +279,8 @@
             <q-btn
               flat
               dense
-              round
               size="sm"
+              color="grey"
               icon="mdi-cog-outline"
               class="toolbar-btn lifestyle-menu-settings-btn"
               :aria-label="$t('navigation.devTools.aria')"
@@ -258,7 +291,12 @@
                 anchor="bottom right"
                 self="top right"
               >
-                <q-item>
+                <q-item
+                  clickable
+                  role="switch"
+                  :aria-checked="storeConfig.settings.showDevTools"
+                  @click="toggleShowDevTools"
+                >
                   <q-item-section>
                     <q-item-label>{{ $t('navigation.devTools.title') }}</q-item-label>
                     <q-item-label caption>{{ $t('navigation.devTools.caption') }}</q-item-label>
@@ -268,6 +306,8 @@
                     <q-toggle
                       v-model="storeConfig.settings.showDevTools"
                       dense
+                      @click.stop
+                      @update:model-value="storeConfig.saveStore()"
                     />
                   </q-item-section>
                 </q-item>
@@ -311,12 +351,28 @@ const questlinesTool = lifestyleTools.find(
   tool => tool.link === '/questlines'
 )
 
+// Quellen stehen nur mit Dev-Tools neben den Statistiken (wie Questlines).
+const sourcesTool = {
+  link: '/knowledge/sources',
+  titleKey: 'navigation.tools.sources.title',
+  summaryKey: 'navigation.tools.sources.summary',
+  icon: 'mdi-book-open-page-variant-outline'
+}
+
 const menuTools = lifestyleTools.filter(tool => (
   tool.link !== '/statistics' &&
   tool.link !== '/video-library' &&
   tool.link !== '/storyline' &&
   tool.link !== '/questlines'
 ))
+
+/**
+ * Ganze Menüzeile schaltet die Dev-Tools (Header und Homepage teilen den Wert).
+ */
+function toggleShowDevTools() {
+  storeConfig.settings.showDevTools = !storeConfig.settings.showDevTools
+  storeConfig.saveStore()
+}
 </script>
 
 <style>
@@ -371,10 +427,48 @@ const menuTools = lifestyleTools.filter(tool => (
   opacity: 0.55;
 }
 
-/* Dev-Tools-Zahnrad neben Videos/Musik: zurückhaltend, unten rechts. */
-.lifestyle-menu-settings-btn {
-  opacity: 0.5;
+/* Quasars Position-Engine löscht Inline-max-height und liest die Grenze aus
+ * dem Stylesheet (dort 65vh). Deshalb hier als Klasse, mit !important, damit
+ * das Menü fast die volle Viewporthöhe nutzen darf und intern scrollt. */
+.lifestyle-tools-menu {
+  max-height: calc(100vh - 8px) !important;
+  overflow-y: auto;
 }
+
+/* Beschreibungen unter den Menü-Buttons: kleiner, kompakter, gedämpfter. */
+.lifestyle-tools-menu .q-item__label--caption {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--q-grey-7, #757575);
+  opacity: 0.75;
+}
+
+body.body--dark .lifestyle-tools-menu .q-item__label--caption {
+  color: var(--q-grey-5, #9e9e9e);
+}
+
+/* Bibliotheks-Zeile (Musik, Videos, Einstellungen): Padding über q-pa-sm,
+ * 8-px-Abstand zwischen den Buttons. */
+.lifestyle-menu-libraries {
+  gap: 8px;
+}
+
+/* Nur rechts vom Label etwas mehr Luft (Default dense = 4 px → 8 px). */
+.lifestyle-menu-btn {
+  padding-right: 8px;
+}
+
+/* Settings: quadratisch, gleicher Radius wie die Buttons links. */
+.lifestyle-menu-settings-btn {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+
+  border-radius: 4px;
+}
+
+/* Dev-Tools-Zahnrad neben Videos/Musik: bewusst grau, Hover/Klick kommt vom
+ * q-btn-Standard (kein eigener Opacity-Deckel mehr). */
 
 
 /* DESKTOP */

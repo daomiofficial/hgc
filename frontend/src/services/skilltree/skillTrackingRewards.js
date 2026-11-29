@@ -57,9 +57,10 @@ export function applyRepRewards(skillRef, reps) {
  *
  * @param {{treeId: string, nodeId: string}|null} skillRef
  * @param {number} durationSeconds
+ * @param {'low'|'medium'|'high'} [impact] Workout-Variante (Default medium)
  * @returns {number} gebuchte Mastery
  */
-export function applyWorkoutRewards(skillRef, durationSeconds) {
+export function applyWorkoutRewards(skillRef, durationSeconds, impact = 'medium') {
   const store = skillStore()
   const node = store.getSkillNode(skillRef)
 
@@ -67,11 +68,16 @@ export function applyWorkoutRewards(skillRef, durationSeconds) {
     return 0
   }
 
-  const {pointsPerMinute} = getTrackingRates()
+  const rates = getTrackingRates()
+  const rate = impact === 'low'
+    ? rates.masteryPerMinuteLow
+    : impact === 'high'
+      ? rates.masteryPerMinuteHigh
+      : rates.masteryPerMinute
 
   return store.addSkillMastery(
     skillRef,
-    workoutMasteryAmount(node.data?.state, durationSeconds, pointsPerMinute)
+    workoutMasteryAmount(node.data?.state, durationSeconds, rate)
   )
 }
 
@@ -130,7 +136,7 @@ export function adjustSkillMinutesRewards(entry, deltaMinutes, axis = 'knowledge
 
   const state = node.data?.state
   const isWorkout = axis === 'workout'
-  const {pointsPerMinute} = getTrackingRates()
+  const {pointsPerMinute, masteryPerMinute} = getTrackingRates()
   const stored = Math.max(
     0,
     Number(isWorkout ? entry.mastery : entry.xp) || 0
@@ -140,7 +146,7 @@ export function adjustSkillMinutesRewards(entry, deltaMinutes, axis = 'knowledge
     const applied = isWorkout
       ? store.addSkillMastery(
         entry.skillRef,
-        workoutMasteryAmount(state, minutes * 60, pointsPerMinute)
+        workoutMasteryAmount(state, minutes * 60, masteryPerMinute)
       )
       : store.addSkillXp(
         entry.skillRef,

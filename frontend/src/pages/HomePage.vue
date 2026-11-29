@@ -35,15 +35,38 @@
                   <!-- Expansion Item: Header -->
                   <template v-slot:header>
                     <div class="full-width row items-center no-wrap q-py-sm">
-                      <!-- left spacer keeps the title centered -->
-                      <div style="width: 40px; flex: 0 0 40px;"/>
+                      <!-- Linker Slot: Alpha-Badge, gleiche Breite wie rechts,
+                           damit der Titel exakt mittig bleibt. -->
+                      <div class="home-card-header__side home-card-header__side--stack">
+                        <q-badge
+                          v-if="member.badgeKey && !section.titleKey"
+                          outline
+                          text-color="orange-8"
+                          class="home-title-badge"
+                        >
+                          {{ $t(member.badgeKey) }}
+                          <q-tooltip>{{ $t('home.projects.alphaTooltip') }}</q-tooltip>
+                        </q-badge>
 
-                      <div class="col text-h5 text-center" :style="textGradientStyle(member.textColor)">
-                        {{ section.titleKey ? $t(section.titleKey) : section.title }}
+                        <q-badge
+                          v-if="member.badgeKey && !section.titleKey"
+                          outline
+                          clickable
+                          text-color="grey-6"
+                          class="home-version-badge"
+                          @click.stop="goToChangelog"
+                        >
+                          {{ buildInfoLine }}
+                          <q-tooltip>{{ $t('settings.sync.changelog') }}</q-tooltip>
+                        </q-badge>
+                      </div>
+
+                      <div class="col text-h5 text-center">
+                        <span :style="textGradientStyle(member.textColor)">{{ section.titleKey ? $t(section.titleKey) : section.title }}</span>
                       </div>
 
                       <!-- optional info button, right aligned -->
-                      <div class="row justify-end items-center" style="width: 40px; flex: 0 0 40px;">
+                      <div class="home-card-header__side row justify-end items-center">
                         <q-btn
                           v-if="section.infoKey"
                           flat
@@ -72,9 +95,46 @@
                         v-for="item in section.content"
                         :key="item.titleKey"
                       >
+                        <!-- Dev-Tools an: Quelldaten als Paar-Button (wie Header) -->
+                        <div
+                          v-if="inlineDevPair(item, member)"
+                          class="home-library-split row items-stretch no-wrap full-width"
+                        >
+                          <q-btn
+                            v-for="entry in inlinePairItems(item, member)"
+                            :key="entry.link"
+                            flat
+                            no-caps
+                            class="col"
+                            style="border: 1px solid black;"
+                            :style="'border-color:' + member.borderColor"
+                            :to="entry.link"
+                          >
+                            <div class="text-h6 row items-center no-wrap">
+                              <span
+                                :class="$q.screen.lt.sm ? 'text-subtitle1' : 'text-h6'"
+                                :style="textGradientStyle(member.textColor)"
+                              >
+                                {{ $t(entry.titleKey) }}
+                              </span>
+                              <q-badge
+                                v-if="entry.demo"
+                                floating
+                                color="orange"
+                                text-color="black"
+                                :label="$t('home.projects.demo')"
+                                class="q-ml-sm"
+                              />
+                            </div>
+                            <q-tooltip v-if="entry.descriptionKey">
+                              {{ $t(entry.descriptionKey) }}
+                            </q-tooltip>
+                          </q-btn>
+                        </div>
+
                         <!-- Video- und Musikbibliothek als zwei 50:50-Buttons -->
                         <div
-                          v-if="item.librarySplit"
+                          v-else-if="item.librarySplit"
                           class="home-library-split row items-stretch no-wrap full-width"
                         >
                           <q-btn
@@ -159,6 +219,37 @@
                         />
                       </template>
 
+                      <!-- Mini-Dev-Schalter direkt unter dem letzten Button:
+                           voll breiter q-btn (Button-Klickfläche), innen
+                           Icon + Label + Toggle. -->
+                      <q-btn
+                        v-if="member.devContent?.length && !section.titleKey"
+                        flat
+                        no-caps
+                        dense
+                        class="home-dev-toggle full-width"
+                        :aria-checked="storeConfig.settings.showDevTools"
+                        @click="toggleDevTools"
+                      >
+                        <q-icon
+                          name="mdi-cog-outline"
+                          size="12px"
+                          class="q-mr-xs"
+                        />
+                        <span class="home-dev-toggle__label">
+                          {{ $t('navigation.devTools.short') }}
+                        </span>
+                        <q-toggle
+                          v-model="storeConfig.settings.showDevTools"
+                          dense
+                          size="xs"
+                          color="grey"
+                          class="q-ml-xs"
+                          @click.stop
+                          @update:model-value="storeConfig.saveStore()"
+                        />
+                      </q-btn>
+
                     </div>
                   </div>
 
@@ -200,8 +291,11 @@
 <script setup>
 import { ref } from 'vue'
 import { useQuasar } from 'quasar'
+import {useRouter} from 'vue-router'
 
 import { hgcProjectsData } from '@/data/OurProjectsData'
+import {useStoreConfig} from '@/stores/storeConfig'
+import {getBuildInfoLine} from '@/services/buildInfo'
 
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
@@ -214,6 +308,11 @@ const showInfoDialog = ref(false)
 const memberData = ref({})
 
 const $q = useQuasar()
+const router = useRouter()
+const storeConfig = useStoreConfig()
+
+// Gleiche Versionszeile wie im Settings-Fuß (MAJOR.MINOR.PATCH.BUILD).
+const buildInfoLine = getBuildInfoLine()
 
 // Keys statt Texte: `$t` übersetzt beim Rendern (Sprachwechsel wirkt sofort).
 const projectsData = hgcProjectsData
@@ -233,6 +332,56 @@ function showPersonInfoDialog (member) {
 
 function isExternalLink(link) {
   return link.startsWith('http://') || link.startsWith('https://')
+}
+
+/**
+ * Klick auf die Versions-Badge öffnet die Changelog-Seite.
+ */
+function goToChangelog() {
+  router.push('/changelog')
+}
+
+/**
+ * Klick auf die gesamte Dev-Zeile schaltet die Dev-Tools um.
+ */
+function toggleDevTools() {
+  storeConfig.settings.showDevTools = !storeConfig.settings.showDevTools
+  storeConfig.saveStore()
+}
+
+/**
+ * Dev-Paar für einen Haupt-Button (nur bei aktivem Homepage-Schalter):
+ * Questlines links von Storyline, Quellen rechts von Statistiken.
+ * @param {Object} item Haupt-Eintrag
+ * @param {Object} member Mitglied inkl. `devContent`
+ * @returns {{left: Object, right: Object}|null}
+ */
+function inlineDevPair(item, member) {
+  if (!storeConfig.settings.showDevTools || !member?.devContent?.length) {
+    return null
+  }
+
+  const devItems = member.devContent
+
+  if (item.link === '/storyline') {
+    const questlines = devItems.find(entry => entry.link === '/questlines')
+
+    return questlines ? {left: questlines, right: item} : null
+  }
+
+  if (item.link === '/statistics') {
+    const sources = devItems.find(entry => entry.link === '/knowledge/sources')
+
+    return sources ? {left: item, right: sources} : null
+  }
+
+  return null
+}
+
+function inlinePairItems(item, member) {
+  const pair = inlineDevPair(item, member)
+
+  return pair ? [pair.left, pair.right] : []
 }
 
 /**
@@ -308,4 +457,99 @@ function solidColor (color) {
   min-height: 40px;
   border-radius: 4px;
 }
+
+/* Dev-Tools-Schalter direkt unter dem letzten Button: voll breiter q-btn
+ * (Button-Klickfläche), innen Icon + Label + Toggle, Optik mini/grau. */
+.home-dev-toggle {
+  min-height: 0;
+  padding: 4px 8px;
+
+  border: 0;
+  border-radius: 4px;
+
+  color: var(--q-grey-7, #757575);
+  opacity: 0.75;
+
+  transition: background 0.15s ease;
+}
+
+/* Sanftes Grau beim Hover/Klick: ganze Button-Fläche, sehr dezent. */
+.home-dev-toggle:hover {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.home-dev-toggle:active,
+.home-dev-toggle:focus-visible {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* Quasars eigenes Hover-Overlay würde doppelt wirken. */
+.home-dev-toggle :deep(.q-focus-helper) {
+  display: none;
+}
+
+.home-dev-toggle :deep(.q-btn__content) {
+  width: 100%;
+
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.home-dev-toggle__label {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Feste Seitenslots im Kartenkopf: links Badge, rechts Info – der Titel
+ * bleibt dadurch exakt zentriert. */
+.home-card-header__side {
+  width: 64px;
+  flex: 0 0 64px;
+
+  display: flex;
+  align-items: center;
+}
+
+/* Linker Slot mit zwei Badges untereinander (Alpha + Version). */
+.home-card-header__side--stack {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+
+/* Status-Badge im linken Slot (z. B. „Alpha“). */
+.home-title-badge {
+  margin: 0;
+
+  font-size: 9px;
+
+  /* Der Gradient-Titel setzt transparente Textfüllung; das Badge erbt sie
+   * sonst und wird unsichtbar (Light & Dark). */
+  -webkit-text-fill-color: currentColor;
+}
+
+/* Versions-Badge darunter: gleiche Optik, klickbar Richtung Changelog. */
+.home-version-badge {
+  margin: 0;
+
+  font-size: 8px;
+  line-height: 1;
+  cursor: pointer;
+
+  transition: background 0.15s ease;
+}
+
+.home-version-badge:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.home-version-badge:active {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* Paar-Buttons (Questlines | Storyline, Statistiken | Quellen) nutzen das
+ * Bibliotheks-Layout: zwei eigenständige Buttons mit Abstand. */
 </style>
