@@ -1,6 +1,7 @@
 import {onUnmounted, ref, watch} from 'vue'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
+import {fileSystemService} from '@/services/files/fileSystemService'
 
 /*
  * Cover-Reihenfolge:
@@ -38,7 +39,7 @@ export function useMusicCover() {
     }
 
     try {
-      return await fileHandle.getFile()
+      return await fileSystemService.readFile(fileHandle)
     } catch (loadError) {
       console.error('Musikdatei konnte nicht gelesen werden:', loadError)
       return null

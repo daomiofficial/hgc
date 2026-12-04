@@ -18,17 +18,15 @@ import {defineStore} from 'pinia'
 import {
   clearDirectoryHandle,
   clearMusicDirectoryHandle,
-  getDirectoryPermissionState,
   loadDirectoryHandle,
   loadMusicDirectoryHandle,
-  requestDirectoryPermissionState,
   saveDirectoryHandle,
   saveMusicDirectoryHandle,
   withTimeout
 } from '@/utils/localFileSystem'
+import {fileSystemService} from '@/services/files/fileSystemService'
 
-const SUPPORTED =
-  typeof window !== 'undefined' && 'showDirectoryPicker' in window
+const SUPPORTED = fileSystemService.isSupported()
 
 const KINDS = {
   video: {
@@ -149,7 +147,7 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
       return 'unavailable'
     }
 
-    const state = await getDirectoryPermissionState(handle)
+    const state = await fileSystemService.queryPermissionState(handle)
 
     setStale(kind, state === 'timeout')
     permissions.value = {...permissions.value, [kind]: state}
@@ -228,7 +226,7 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
         let handle = handleFor(kind)
 
         if (forcePick || !handle) {
-          handle = await window.showDirectoryPicker({
+          handle = await fileSystemService.pickDirectory({
             id: config.pickerId,
             mode: 'read'
           })
@@ -243,7 +241,7 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
           return true
         }
 
-        const state = await requestDirectoryPermissionState(handle)
+        const state = await fileSystemService.requestPermissionState(handle)
 
         // Keine Antwort: Griff ist unbrauchbar, aber vorhanden → Ordner neu wählen.
         if (state === 'timeout') {

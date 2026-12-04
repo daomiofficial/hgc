@@ -1702,14 +1702,30 @@ const collapseLabel = computed(() => {
 })
 
 let collapseClickTimer = null
+let lastDirectToggleAt = 0
 
 /**
  * Ein Klick öffnet nur die Optionen (Ein-/Ausklappen, Fold-Kinder).
- * Doppelklick/-tap schaltet direkt um, ohne Menü.
+ * Gibt es ausschließlich „Zweig einklappen" (offen, keine Fold-Kinder),
+ * klappt der Klick sofort ein. Doppelklick/-tap schaltet direkt um.
  */
 function handleCollapseClick() {
   // Ohne echten Zweig gibt es kein Menü (kein Chevron im DOM).
   if (!canCollapse.value) {
+    return
+  }
+
+  const singleAction = !props.collapsed &&
+    (props.foldedDescendants ?? []).length === 0
+
+  if (singleAction) {
+    const now = Date.now()
+
+    if (now - lastDirectToggleAt > 300) {
+      lastDirectToggleAt = now
+      emit('toggle-collapse', props.data.id)
+    }
+
     return
   }
 

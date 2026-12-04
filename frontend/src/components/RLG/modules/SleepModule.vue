@@ -19,6 +19,89 @@
 
       <q-space/>
 
+      <!-- Ziele: Aufsteh- und Schlafenszeit (leer = kein Ziel) -->
+      <q-btn
+        class="toolbar-btn sleep-goal-btn q-mr-xs"
+        flat
+        dense
+        round
+        size="sm"
+        icon="mdi-target"
+        :aria-label="$t('RLG.sleep.goalLabel')"
+      >
+        <q-tooltip :delay="500">{{ $t('RLG.sleep.goalLabel') }}</q-tooltip>
+
+        <q-menu
+          anchor="bottom right"
+          self="top right"
+          class="sleep-goal-menu"
+        >
+          <q-list dense class="sleep-goal-list">
+            <q-item class="sleep-goal-row">
+              <q-item-section>
+                <q-item-label>{{ $t('RLG.sleep.goalWake') }}</q-item-label>
+              </q-item-section>
+
+              <q-item-section side>
+                <div class="row items-center no-wrap q-gutter-xs">
+                  <q-input
+                    v-model="goalWake"
+                    class="sleep-goal-input"
+                    type="time"
+                    dense
+                    outlined
+                    hide-bottom-space
+                  />
+
+                  <q-btn
+                    class="toolbar-btn"
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    icon="mdi-restore"
+                    :disable="!goalWake"
+                    :aria-label="$t('RLG.sleep.goalReset')"
+                    @click.stop="goalWake = ''"
+                  />
+                </div>
+              </q-item-section>
+            </q-item>
+
+            <q-item class="sleep-goal-row">
+              <q-item-section>
+                <q-item-label>{{ $t('RLG.sleep.goalSleep') }}</q-item-label>
+              </q-item-section>
+
+              <q-item-section side>
+                <div class="row items-center no-wrap q-gutter-xs">
+                  <q-input
+                    v-model="goalSleep"
+                    class="sleep-goal-input"
+                    type="time"
+                    dense
+                    outlined
+                    hide-bottom-space
+                  />
+
+                  <q-btn
+                    class="toolbar-btn"
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    icon="mdi-restore"
+                    :disable="!goalSleep"
+                    :aria-label="$t('RLG.sleep.goalReset')"
+                    @click.stop="goalSleep = ''"
+                  />
+                </div>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
+
       <!-- Range of the statistics (3/7/14/30 days) -->
       <q-select
         v-model="rangeDays"
@@ -336,10 +419,18 @@
             @pointerdown="handleTimelinePointer"
             @pointerleave="clearTimelineHover"
           >
+            <div
+              ref="timelinePlotRef"
+              class="sleep-timeline__scroll"
+            >
+            <div
+              class="sleep-timeline__track"
+              :style="{ width: `${timelineWidth}px` }"
+            >
             <svg
               class="sleep-timeline__svg"
-              :style="{ height: `${TIMELINE_HEIGHT}px` }"
-              :viewBox="`0 0 ${TIMELINE_WIDTH} ${TIMELINE_HEIGHT}`"
+              :style="{ height: `${TIMELINE_HEIGHT}px`, width: '100%' }"
+              :viewBox="`0 0 ${timelineWidth} ${TIMELINE_HEIGHT}`"
               preserveAspectRatio="none"
               role="img"
               :aria-label="$t('RLG.sleep.timelineTitle')"
@@ -359,7 +450,7 @@
                 <mask :id="timelineMaskId">
                   <rect
                     x="0" y="0"
-                    :width="TIMELINE_WIDTH" :height="TIMELINE_HEIGHT"
+                    :width="timelineWidth" :height="TIMELINE_HEIGHT"
                     fill="white"
                   />
                   <rect
@@ -382,7 +473,7 @@
                 <mask :id="timelineGapMaskId">
                   <rect
                     x="0" y="0"
-                    :width="TIMELINE_WIDTH" :height="TIMELINE_HEIGHT"
+                    :width="timelineWidth" :height="TIMELINE_HEIGHT"
                     fill="white"
                   />
                   <rect
@@ -398,7 +489,7 @@
                 <mask :id="timelineGapOnlyMaskId">
                   <rect
                     x="0" y="0"
-                    :width="TIMELINE_WIDTH" :height="TIMELINE_HEIGHT"
+                    :width="timelineWidth" :height="TIMELINE_HEIGHT"
                     fill="black"
                   />
                   <rect
@@ -430,14 +521,23 @@
               />
 
               <line
-                x1="0" :x2="TIMELINE_WIDTH"
+                x1="0" :x2="timelineWidth"
                 :y1="TIMELINE_TOP_Y" :y2="TIMELINE_TOP_Y"
                 class="sleep-timeline__guide"
               />
               <line
-                x1="0" :x2="TIMELINE_WIDTH"
+                x1="0" :x2="timelineWidth"
                 :y1="TIMELINE_BOTTOM_Y" :y2="TIMELINE_BOTTOM_Y"
                 class="sleep-timeline__guide"
+              />
+
+              <!-- Ziele: pro Tag gepunktete, sehr transparente Zeitmarken -->
+              <line
+                v-for="(goal, index) in timelineGoalLines"
+                :key="`goal-${index}`"
+                :x1="goal.x" :x2="goal.x"
+                :y1="TIMELINE_TOP_Y" :y2="TIMELINE_BOTTOM_Y"
+                class="sleep-timeline__goal"
               />
 
               <!-- Durchgezogene farbige Linie (Lücken + gestrichelte Zonen ausgeschnitten) -->
@@ -470,7 +570,22 @@
               />
             </svg>
 
-            <!-- Hover/Tap-Details -->
+            <!-- Tagesachse: läuft im selben Scroll-Track wie das SVG -->
+            <div class="sleep-timeline__days">
+              <span
+                v-for="day in timelineDayLabels"
+                :key="day.key"
+                class="sleep-timeline__day-label"
+                :style="{ left: `${day.centerPercent}%` }"
+              >
+                {{ day.label }}
+              </span>
+            </div>
+            </div>
+            </div>
+
+            <!-- Hover/Tap-Details: außerhalb des Scroll-Containers,
+                 damit der Tooltip nicht abgeschnitten wird. -->
             <template v-if="timelineHover">
               <div
                 class="sleep-timeline__cursor"
@@ -503,22 +618,6 @@
                 </div>
               </div>
             </template>
-          </div>
-        </div>
-
-        <!-- Tagesachse: Wochentag + Tag direkt unter dem Chart -->
-        <div class="sleep-timeline__days-row">
-          <div class="sleep-timeline__days-spacer"/>
-
-          <div class="sleep-timeline__days">
-            <span
-              v-for="day in timelineDayLabels"
-              :key="day.key"
-              class="sleep-timeline__day-label"
-              :style="{ left: `${day.centerPercent}%` }"
-            >
-              {{ day.label }}
-            </span>
           </div>
         </div>
       </div>
@@ -766,7 +865,7 @@
 </template>
 
 <script setup>
-import {computed, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
+import {computed, nextTick, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
 import {debounce, useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
@@ -995,6 +1094,21 @@ const rangeOptions = computed(() =>
   }))
 )
 
+// Ziele als "HH:MM" im Modul gespeichert. Leer = kein Ziel (inaktiv).
+const goalWake = computed({
+  get: () => String(modelData.value.goalWake ?? ''),
+  set: (value) => {
+    modelData.value.goalWake = String(value ?? '')
+  }
+})
+
+const goalSleep = computed({
+  get: () => String(modelData.value.goalSleep ?? ''),
+  set: (value) => {
+    modelData.value.goalSleep = String(value ?? '')
+  }
+})
+
 // Start der Anzeige (lokale Mitternacht vor rangeDays - 1 Tagen)
 const rangeStart = computed(() => {
   const start = new Date()
@@ -1203,6 +1317,41 @@ const TIMELINE_HEIGHT = 112
 const TIMELINE_TOP_Y = 24
 const TIMELINE_BOTTOM_Y = 88
 
+// Chart lädt immer 30 Tage; die Auswahl (3/7/14/30) bestimmt nur die
+// sichtbare Breite. Bei kleiner Auswahl wird nach links gescrollt.
+const TIMELINE_CHART_DAYS = 30
+
+const timelineWidth = computed(() => (
+  (TIMELINE_WIDTH / rangeDays.value) * TIMELINE_CHART_DAYS
+))
+
+// Fester Datenstart des Charts: Mitternacht vor 29 Tagen.
+const chartStart = computed(() => {
+  const start = new Date()
+  start.setHours(0, 0, 0, 0)
+  start.setDate(start.getDate() - (TIMELINE_CHART_DAYS - 1))
+
+  return start.getTime()
+})
+
+// Scroll-Container: startet immer am rechten Rand („jetzt").
+const timelinePlotRef = ref(null)
+
+async function scrollTimelineToEnd() {
+  await nextTick()
+
+  const element = timelinePlotRef.value
+
+  if (element) {
+    element.scrollLeft = element.scrollWidth
+  }
+}
+
+watch(
+  () => [rangeDays.value, timelineWidth.value],
+  () => scrollTimelineToEnd()
+)
+
 // Übergänge Wach↔Schlaf sollen ca. 60 min abbilden (30 min je Flanke).
 // Mindestbreite in Chart-Einheiten, damit die Flanke bei 30 Tagen nicht
 // sub-pixel verschwindet.
@@ -1234,7 +1383,7 @@ const timelineStartDate = computed(() => new Date(rangeStart.value))
 const timelineEndDate = computed(() => new Date(now.value))
 
 const timelinePath = computed(() => {
-  const start = rangeStart.value
+  const start = chartStart.value
   const end = Math.max(now.value, start + 60000)
   const span = end - start
 
@@ -1242,12 +1391,12 @@ const timelinePath = computed(() => {
     ? TIMELINE_BOTTOM_Y
     : TIMELINE_TOP_Y
 
-  const xOf = at => ((at - start) / span) * TIMELINE_WIDTH
+  const xOf = at => ((at - start) / span) * timelineWidth.value
 
   // 30 min je Flanke in Chart-Einheiten (gesamt ~60 min), mit Mindestbreite
   const transitionRadius = Math.max(
     TIMELINE_TRANSITION_MIN_RADIUS,
-    ((TIMELINE_TRANSITION_MS / 2) / span) * TIMELINE_WIDTH
+    ((TIMELINE_TRANSITION_MS / 2) / span) * timelineWidth.value
   )
 
   // Nur tatsächlich vorhandene Ereignisse zeichnen: vor dem ersten
@@ -1261,7 +1410,7 @@ const timelinePath = computed(() => {
   }
 
   let state = events[0].kind
-  let currentX = Math.max(0, Math.min(TIMELINE_WIDTH, xOf(events[0].at)))
+  let currentX = Math.max(0, Math.min(timelineWidth.value, xOf(events[0].at)))
 
   const parts = [`M ${round(currentX)} ${yOf(state)}`]
 
@@ -1271,7 +1420,7 @@ const timelinePath = computed(() => {
     }
 
     const x = Math.min(
-      TIMELINE_WIDTH,
+      timelineWidth.value,
       Math.max(currentX, xOf(entry.at))
     )
 
@@ -1279,7 +1428,7 @@ const timelinePath = computed(() => {
     const radius = Math.max(0, Math.min(
       transitionRadius,
       (x - currentX) / 2,
-      (TIMELINE_WIDTH - x) / 2
+      (timelineWidth.value - x) / 2
     ))
 
     if (x - radius > currentX) {
@@ -1299,19 +1448,19 @@ const timelinePath = computed(() => {
     currentX = x + radius
   }
 
-  parts.push(`L ${TIMELINE_WIDTH} ${yOf(state)}`)
+  parts.push(`L ${timelineWidth.value} ${yOf(state)}`)
 
   return parts.join(' ')
 })
 
 // Lücken: Zeiträume ohne Eintrag über 24 h (Linie + Hintergrund grau)
 const timelineGaps = computed(() => {
-  const start = rangeStart.value
+  const start = chartStart.value
   const end = Math.max(now.value, start + 60000)
   const span = end - start
   const xOf = at => Math.min(
-    TIMELINE_WIDTH,
-    Math.max(0, ((at - start) / span) * TIMELINE_WIDTH)
+    timelineWidth.value,
+    Math.max(0, ((at - start) / span) * timelineWidth.value)
   )
 
   const events = sleepStore.entries.filter(
@@ -1344,7 +1493,7 @@ const timelineGaps = computed(() => {
 
     gaps.push({
       x1,
-      width: Math.max(0, TIMELINE_WIDTH - x1)
+      width: Math.max(0, timelineWidth.value - x1)
     })
   }
 
@@ -1353,7 +1502,7 @@ const timelineGaps = computed(() => {
 
 // Tages-Zähne: jeweils um lokale Mitternacht, nur ein kurzer Zahn unten.
 const timelineDayTicks = computed(() => {
-  const start = rangeStart.value
+  const start = chartStart.value
   const end = Math.max(now.value, start + 60000)
   const span = end - start
 
@@ -1362,9 +1511,9 @@ const timelineDayTicks = computed(() => {
   cursor.setHours(24, 0, 0, 0)
 
   while (cursor.getTime() <= end) {
-    const x = ((cursor.getTime() - start) / span) * TIMELINE_WIDTH
+    const x = ((cursor.getTime() - start) / span) * timelineWidth.value
 
-    if (x > 0 && x < TIMELINE_WIDTH) {
+    if (x > 0 && x < timelineWidth.value) {
       ticks.push(round(x))
     }
 
@@ -1374,9 +1523,73 @@ const timelineDayTicks = computed(() => {
   return ticks
 })
 
+/**
+ * "HH:MM" → Minuten seit Mitternacht (null bei leer/ungültig).
+ * @param {string} value
+ * @returns {number|null}
+ */
+function parseTimeToMinutes(value) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(value ?? '').trim())
+
+  if (!match) {
+    return null
+  }
+
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+
+  if (hours > 23 || minutes > 59) {
+    return null
+  }
+
+  return (hours * 60) + minutes
+}
+
+// Ziel-Zeitmarken: pro Tag ein Punkt-Strich für Aufstehen und Schlafen.
+const timelineGoalLines = computed(() => {
+  const wakeMinutes = parseTimeToMinutes(goalWake.value)
+  const sleepMinutes = parseTimeToMinutes(goalSleep.value)
+
+  if (wakeMinutes === null && sleepMinutes === null) {
+    return []
+  }
+
+  const start = chartStart.value
+  const end = Math.max(now.value, start + 60000)
+  const span = end - start
+  const lines = []
+  const cursor = new Date(start)
+
+  cursor.setHours(0, 0, 0, 0)
+
+  while (cursor.getTime() <= end) {
+    for (const [kind, minutes] of [
+      ['wake', wakeMinutes],
+      ['sleep', sleepMinutes]
+    ]) {
+      if (minutes === null) {
+        continue
+      }
+
+      const at = new Date(cursor)
+      at.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
+
+      const x = ((at.getTime() - start) / span) * timelineWidth.value
+
+      if (x > 0 && x < timelineWidth.value) {
+        lines.push({x: round(x), kind})
+      }
+    }
+
+    cursor.setDate(cursor.getDate() + 1)
+  }
+
+  return lines
+})
+
 // Tagesachse: pro Tag Wochentag + Tag, abhängig von der Breite ausgedünnt.
 const timelineDayLabels = computed(() => {
-  const start = rangeStart.value
+  const start = chartStart.value
   const end = Math.max(now.value, start + 60000)
   const span = end - start
 
@@ -1402,24 +1615,27 @@ const timelineDayLabels = computed(() => {
     cursor.setDate(cursor.getDate() + 1)
   }
 
-  // Max. ~7 Labels; bei 30 Tagen bleibt so jeder 5. Tag lesbar.
-  const step = Math.max(1, Math.ceil(days.length / 7))
+  // Labels an die sichtbare Auswahl anpassen: 3/7 Tage → jeder Tag,
+  // 14 → jeder 2., 30 → jeder 5.
+  const step = Math.max(1, Math.ceil(rangeDays.value / 7))
+  const filterEdges = rangeDays.value === TIMELINE_CHART_DAYS
 
   return days
   .filter((day, index) => index % step === 0)
-  .filter(day => day.centerPercent >= 5 && day.centerPercent <= 95)
+  .filter(day => !filterEdges
+    || (day.centerPercent >= 5 && day.centerPercent <= 95))
 })
 
 // Gestrichelte Zonen: Phasen über 16 h (Schlaf) bzw. 24 h (Wach).
 // Die Intervalle werden über Zustandswechsel gebildet; gleichartige
 // Einträge setzen eine laufende Phase NICHT zurück.
 const timelineDashedZones = computed(() => {
-  const start = rangeStart.value
+  const start = chartStart.value
   const end = Math.max(now.value, start + 60000)
   const span = end - start
   const xOf = at => Math.min(
-    TIMELINE_WIDTH,
-    Math.max(0, ((at - start) / span) * TIMELINE_WIDTH)
+    timelineWidth.value,
+    Math.max(0, ((at - start) / span) * timelineWidth.value)
   )
 
   const events = sleepStore.entries.filter(
@@ -1515,6 +1731,15 @@ onMounted(async () => {
   clockTimer = setInterval(() => {
     now.value = Date.now()
   }, 30000)
+
+  scrollTimelineToEnd()
+})
+
+// Sobald der Chart zum ersten Mal Daten hat (nach dem Laden), rechts starten.
+watch(timelinePath, (value) => {
+  if (value) {
+    scrollTimelineToEnd()
+  }
 })
 
 onUnmounted(() => {
@@ -1661,14 +1886,17 @@ function handleTimelinePointer(event) {
     return
   }
 
-  const ratio = Math.min(
+  const offsetX = event.clientX - rect.left
+  const scrollLeft = timelinePlotRef.value?.scrollLeft ?? 0
+  const ratio = Math.min(1, Math.max(0, offsetX / rect.width))
+  const contentRatio = Math.min(
     1,
-    Math.max(0, (event.clientX - rect.left) / rect.width)
+    Math.max(0, (offsetX + scrollLeft) / timelineWidth.value)
   )
 
-  const start = rangeStart.value
+  const start = chartStart.value
   const end = Math.max(now.value, start + 60000)
-  const at = start + ratio * (end - start)
+  const at = start + contentRatio * (end - start)
 
   let current = null
   let next = null
@@ -2148,6 +2376,28 @@ body.body--light .sleep-add-btn:focus-visible {
   background: rgba(255, 255, 255, 0.06);
 }
 
+/* Ziel-Panel im Header: zwei kompakte Zeilen mit Zeit + Reset. */
+.sleep-goal-menu {
+  min-width: 300px;
+}
+
+.sleep-goal-list {
+  padding: 4px 0;
+}
+
+.sleep-goal-row {
+  padding: 4px 12px;
+}
+
+.sleep-goal-input {
+  width: 96px;
+}
+
+.sleep-goal-input :deep(.q-field__control) {
+  min-height: 28px;
+  height: 28px;
+}
+
 body.body--light .sleep-range {
   background: rgba(0, 0, 0, 0.04);
 }
@@ -2275,6 +2525,17 @@ body.body--light .sleep-implausible {
   min-width: 0;
 }
 
+/* Nur der Chart-Bereich scrollt; Tooltip/Cursor bleiben außerhalb. */
+.sleep-timeline__scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.sleep-timeline__track {
+  position: relative;
+}
+
 .sleep-timeline__svg {
   width: 100%;
   min-width: 0;
@@ -2282,22 +2543,9 @@ body.body--light .sleep-implausible {
   display: block;
 }
 
-// Tagesachse direkt unter dem Chart
-.sleep-timeline__days-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.sleep-timeline__days-spacer {
-  flex: none;
-  width: 44px;
-}
-
+/* Tagesachse im Scroll-Track (scrollt mit dem Chart) */
 .sleep-timeline__days {
   position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
   height: 15px;
 }
 
@@ -2327,6 +2575,17 @@ body.body--light .sleep-implausible {
   stroke: currentColor;
   stroke-width: 1;
   opacity: 0.14;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Ziel-Zeitmarken: dünn, gepunktet mit weitem Abstand, sehr transparent. */
+.sleep-timeline__goal {
+  stroke: #fff6c2;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-dasharray: 1 10;
+  opacity: 0.28;
+  pointer-events: none;
   vector-effect: non-scaling-stroke;
 }
 

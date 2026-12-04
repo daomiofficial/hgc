@@ -80,10 +80,10 @@ export const useSkillTreeSettingsStore = defineStore(
       masteryShine: true,
       // Node zoomt bei Maus-Hover oder Einzelauswahl auf 2x (rein visuell).
       nodeHoverZoom: false,
-      design: 'arcane',
-      // Farbsatz der Rarity-Farben: 'default' (aktuelle Palette) oder
-      // 'neon' (helle, schimmernde Neon-Variante derselben Reihenfolge).
-      colorDesign: 'default',
+      design: 'neon-full-body-borderless',
+      // Farbsatz der Rarity-Farben (Default, Neon, Nico Air/Earth, Pastel,
+      // Inferno, Heatmap) – Standard für neue Nutzer: Nico Extras (Earth).
+      colorDesign: 'nico-earth',
       // Fokus-Hervorhebung (Phase 2): 'off' = bisheriges Verhalten,
       // 'focus' = reine Fokus-Staffel, 'focus-default' = State-Dämpfung
       // plus Fokus-Glow.

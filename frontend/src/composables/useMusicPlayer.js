@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { useStoreMusicLibrary } from '@/stores/music/storeMusicLibrary'
 import { useStoreConfig } from '@/stores/storeConfig'
 import { useVideoMiniPlayer } from '@/composables/useVideoMiniPlayer'
-import { withTimeout } from '@/utils/localFileSystem'
+import { fileSystemService } from '@/services/files/fileSystemService'
 
 /*
  * Zentraler Musik-Player-State.
@@ -17,6 +17,9 @@ import { withTimeout } from '@/utils/localFileSystem'
 const isPlayerVisible = ref(false)
 const isLibraryOpen = ref(false)
 const playlistMenuOpen = ref(false)
+
+// Zähler: bittet die Player-Karte um Tastaturfokus (nach Play/Shuffle).
+const focusPlayerRequest = ref(0)
 
 const queue = ref([])
 const queueIndex = ref(-1)
@@ -196,8 +199,8 @@ async function resolveTrackFile(track) {
   }
 
   try {
-    // Handle kann hängen (Chromium 587468319) – nie unbegrenzt warten.
-    return await withTimeout(fileHandle.getFile(), 10000, null)
+    // Handle kann hängen (Chromium 587468319) – der Service begrenzt die Zeit.
+    return await fileSystemService.readFile(fileHandle)
   } catch (loadError) {
     console.error('Musikdatei konnte nicht gelesen werden:', loadError)
     return null
@@ -429,6 +432,12 @@ function closePlayer() {
   isPlayerVisible.value = false
 }
 
+/** Bittet die sichtbare Player-Karte um Fokus (Library/Playlist-Start). */
+function focusPlayer() {
+  isPlayerVisible.value = true
+  focusPlayerRequest.value += 1
+}
+
 /**
  * Hält die lokale Audiowiedergabe an, ohne die Queue zu verändern. Wird
  * gebraucht, wenn stattdessen das YouTube-Video im Mini-Player übernimmt.
@@ -481,6 +490,7 @@ export function useMusicPlayer() {
     isPlayerVisible,
     isLibraryOpen,
     playlistMenuOpen,
+    focusPlayerRequest,
 
     queue,
     queueIndex,
@@ -501,6 +511,7 @@ export function useMusicPlayer() {
     togglePlayer,
     openPlayer,
     closePlayer,
+    focusPlayer,
     pausePlayback,
     openLibrary,
     openPlaylistMenu,

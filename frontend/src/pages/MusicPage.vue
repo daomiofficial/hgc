@@ -233,7 +233,7 @@
                 :active="index === queueIndex"
                 active-class="music-list__item--active"
                 class="music-list__item"
-                @click="playQueue(queue, index, queueLabel)"
+                @click="playFromQueue(index)"
               >
                 <q-item-section class="music-list__index">
                   <q-icon
@@ -281,9 +281,7 @@
                     :icon="index === queueIndex && isPlaying ? 'mdi-pause' : 'mdi-play'"
                     :aria-label="index === queueIndex && isPlaying ? 'Pause' : 'Abspielen'"
                     class="music-list__play-btn toolbar-btn"
-                    @click.stop="index === queueIndex
-                      ? togglePlay()
-                      : playQueue(queue, index, queueLabel)"
+                    @click.stop="toggleOrPlayAt(index)"
                   />
                 </q-item-section>
 
@@ -375,10 +373,27 @@ const {
   playQueue,
   loadQueue,
   togglePlay,
-  openLibrary
+  openLibrary,
+  focusPlayer
 } = useMusicPlayer()
 
 const {coverUrl} = useMusicCover()
+
+// Playlist-Start: Player fokussieren, damit die Tastaturkürzel direkt greifen.
+function playFromQueue(index) {
+  playQueue(queue.value, index, queueLabel.value)
+  focusPlayer()
+}
+
+function toggleOrPlayAt(index) {
+  if (index === queueIndex.value) {
+    togglePlay()
+  } else {
+    playQueue(queue.value, index, queueLabel.value)
+  }
+
+  focusPlayer()
+}
 
 // „Eintrag bearbeiten“ (3-Punkte-Menü in der Playlist).
 const editDialogOpen = ref(false)

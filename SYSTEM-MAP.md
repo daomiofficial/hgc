@@ -20,6 +20,16 @@
 
 Alle Tools & Services im HGC-Code können als Module betrachtet werden.
 
+#### Quick Overview
+
+``.vue`` <template> Sektion = UI (User Interface) (_nur Design_)
+``.vue`` <script> Sektion = lokale UI-Funktionen (_Erste Funktionsschicht_)
+``xxxService.js`` modularisierte/globale Funktionen (_Zweite Funktionsschicht_)
+``xxxStore.js`` Daten-Speicherung im Browser (_Dritte Funktionsschicht, Datenspeicher Browser_)
+(optional):
+``fileSystemService.js`` Daten-Speicherung auf dem Gerät (_Vierte Funktionsschicht, Datenspeicher Lokal_)
+``xxxAPI.js`` Daten-Speicherung zu/von Cloud (_Fünfte Funktionsschicht, Datenspeicher Server_)
+
 #### Schichten
 
 **UI-Schicht**    = Frontend & Design (Ansichten)  
@@ -36,6 +46,10 @@ Alle Tools & Services im HGC-Code können als Module betrachtet werden.
 **Daten-Schicht** = Persistenz (Daten im Frontend & Backend)  
   Frontend        = Stores (Pinia-Framework, nutzen Browser-Cache: indexedDB und localStorage)  
   Backend         = aktuell Supabase (Externalized DB-Tool)  
+
+##### FRONTEND
+
+DialogShell.vue
 
 ##### BACKEND
 **Backend Layer 1: Local-Browser-Cache-Backend** (IndexedDB & localStorage) (gone when Cache deleted))
@@ -101,7 +115,14 @@ Layer 4: CLOUD-SYNC (PC <-> Phone <-> Community Server (HUMAN GROWTH ONLINE COMM
   - Option B: Auto Sync (funktioniert noch nicht ganz sauber, muss ausprogrammiert werden)
   - Option C: Community Hub -> Platform für externe Inhalte von unserer Growth Community.
 
-###### Modul: **Offline-Files** (FSA - File System Access)  
+###### Modul: **Offline-Files** (FSA - File System Access)
+
+**Zentraler Zugriffspunkt: ``fileSystemService.js``**  
+  **access**  → isSupported/canWrite, ensurePermission (readwrite)
+    _directoryHandle & fileHandle liegen im Store: ``localFileAccessStore.js``_
+  **read**    → resolveFile, readFile, readBytes, createObjectUrl
+  **write**   → writeInPlace (Byte-Patch), writeWhole (Tag-Rebuild)
+  **ops**     → exists, copyFile, removeFile, renameFile (move → copy+delete)
 
 UI:     MainLayout → Header → Button (icon: "_mdi-folder-network_", label: "_header.offline_")  
 Indikator-Farben (Punkt am Button):  

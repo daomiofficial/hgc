@@ -14,6 +14,8 @@
  * -------------------------------------------------------------------------
  */
 
+import {fileSystemService} from '@/services/files/fileSystemService'
+
 const TAG_DESCRIPTION = 'HGC-TAGS'
 const TAG_DESCRIPTION_LOWER = TAG_DESCRIPTION.toLowerCase()
 
@@ -375,7 +377,7 @@ export async function inspectTrackTags(file) {
  * @returns {Promise<{ok: boolean, reason?: string}>}
  */
 export async function writeTrackTags(fileHandle, tags) {
-  const file = await fileHandle.getFile()
+  const file = await fileSystemService.readFile(fileHandle)
 
   if (!file || file.size < 10) {
     return {ok: false, reason: 'no-id3'}
@@ -415,20 +417,8 @@ export async function writeTrackTags(fileHandle, tags) {
   output.set(extendedHeader, 10)
   output.set(frameBytes, 10 + extendedHeader.length)
 
-  const writable = await fileHandle.createWritable({keepExistingData: true})
-
-  try {
-    await writable.write(output)
-    await writable.close()
-  } catch (error) {
-    try {
-      await writable.abort()
-    } catch {
-      // Aufräumen; der ursprüngliche Fehler zählt.
-    }
-
-    throw error
-  }
+  // Tag-Bereich komplett schreiben; Audiodaten bleiben (keepExistingData).
+  await fileSystemService.writeWhole(fileHandle, output)
 
   return {ok: true}
 }

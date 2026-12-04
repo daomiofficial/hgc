@@ -385,28 +385,17 @@ function inlinePairItems(item, member) {
 }
 
 /**
- * Eine Karte kann zwei Expansion-Sections haben: Hauptinhalt (offen) und
- * Dev-Tools (eingeklappt). Beide sitzen direkt untereinander im selben
- * q-card – ohne eigenen Wrapper/Padding dazwischen.
+ * Jede Karte hat genau eine Expansion-Section (Hauptinhalt, offen).
+ * Dev-Tools sind kein eigener Abschnitt mehr: Die Buttons wandern bei
+ * aktivem Toggle direkt in die Hauptliste.
  */
 function memberSections(member) {
-  const sections = [{
+  return [{
     title: member.name,
     infoKey: member.headerInfoKey,
     content: member.content,
     opened: true
   }]
-
-  if (member.devContent?.length) {
-    sections.push({
-      titleKey: 'home.projects.devTools',
-      infoKey: '',
-      content: member.devContent,
-      opened: false
-    })
-  }
-
-  return sections
 }
 
 /**
@@ -473,14 +462,29 @@ function solidColor (color) {
   transition: background 0.15s ease;
 }
 
-/* Sanftes Grau beim Hover/Klick: ganze Button-Fläche, sehr dezent. */
+.home-dev-toggle,
+.home-dev-toggle:focus,
+.home-dev-toggle:focus-visible {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Kein Quasar-Rahmen/Pseudo-Schatten (Flat-Button). */
+.home-dev-toggle:before {
+  box-shadow: none !important;
+}
+
+/* Sanftes Grau beim Hover/Klick: komplette Button-Fläche, deutlich sichtbar. */
 .home-dev-toggle:hover {
-  background: color-mix(in srgb, currentColor 6%, transparent);
+  background: color-mix(in srgb, currentColor 17%, transparent);
+  opacity: 1;
 }
 
 .home-dev-toggle:active,
 .home-dev-toggle:focus-visible {
-  background: color-mix(in srgb, currentColor 10%, transparent);
+  background: color-mix(in srgb, currentColor 24%, transparent);
+  opacity: 1;
 }
 
 /* Quasars eigenes Hover-Overlay würde doppelt wirken. */

@@ -292,6 +292,7 @@
       "addmodule": {
         "bar": "Add status bar",
         "vitals": "Add status bars (XP/Mastery/HP)",
+        "sleepSingleton": "The sleep module exists only once in the RLG.",
         "dailies": "Add dailies",
         "quests": "Add quests",
         "sleep": "Add sleep tracker",
@@ -415,6 +416,10 @@
       "orphanWake": "No “Go to sleep” before it – does not count as sleep duration.",
       "replacedSleep": "Replaced by a newer “Go to sleep” entry.",
       "rangeLabel": "Statistics range",
+      "goalLabel": "Sleep goals",
+      "goalWake": "Goal: wake-up time",
+      "goalSleep": "Goal: bedtime",
+      "goalReset": "Reset goal",
       "rangeShort": "{count} d",
       "lastSleep": "Last sleep",
       "currentAwake": "Current awake time",
@@ -874,7 +879,7 @@
       "statistics": {
         "title": "Statistics",
         "caption": "Track your workouts!",
-        "summary": "XP, workouts, food, etc."
+        "summary": "XP, sport, food, etc."
       },
       "skillTree": {
         "title": "Skill-Tree",

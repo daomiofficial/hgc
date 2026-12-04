@@ -1,5 +1,6 @@
 import { Notify, useQuasar } from 'quasar'
 import { useStoreMusicLibrary } from '@/stores/music/storeMusicLibrary'
+import { fileSystemService } from '@/services/files/fileSystemService'
 
 /*
  * Gemeinsame UI-Aktionen für den Musikordner (Player-Leiste und
@@ -9,8 +10,7 @@ import { useStoreMusicLibrary } from '@/stores/music/storeMusicLibrary'
 export function useMusicFolderActions() {
   const $q = useQuasar()
   const store = useStoreMusicLibrary()
-  const supportsFileSystemAccess =
-    typeof window !== 'undefined' && 'showDirectoryPicker' in window
+  const supportsFileSystemAccess = fileSystemService.isSupported()
 
   async function connect() {
     try {

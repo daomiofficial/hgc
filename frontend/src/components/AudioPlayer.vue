@@ -16,9 +16,14 @@
     <transition name="audio-player-fade" appear>
       <q-card
         v-if="showPlayer"
+        ref="playerCard"
         flat
         class="wrapper"
+        tabindex="0"
         :style="isInline || docked ? undefined : 'max-width: 900px; margin: auto'"
+        @keydown="handlePlayerKeydown"
+        @focusin="setActiveMedia('audio')"
+        @pointerdown="setActiveMedia('audio')"
       >
         <q-card-section class="q-pa-none container">
           <div class="audio-player__row audio-player__row--main">
@@ -550,10 +555,11 @@
 </template>
 
 <script setup>
-import {computed, nextTick, onMounted, ref, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {useQuasar} from 'quasar'
 import {useRoute, useRouter} from 'vue-router'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {useMediaFocus} from '@/composables/useMediaFocus'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useMusicSeek} from '@/composables/useMusicSeek'
 import {useStoreConfig} from '@/stores/storeConfig'
@@ -630,10 +636,13 @@ const {
   previous,
   toggleMute,
   toggleLoop,
+  seek,
+  currentTime,
   playFile,
   playQueue,
   openPlayer,
-  closePlayer
+  closePlayer,
+  focusPlayerRequest
 } = useMusicPlayer()
 
 const {
@@ -649,6 +658,112 @@ const musicStore = useStoreMusicLibrary()
 const playlistSearch = ref('')
 const playlistMenuOpen = ref(false)
 const queueList = ref(null)
+const playerCard = ref(null)
+
+const {activeMedia, setActiveMedia} = useMediaFocus()
+
+// Läuft Audio, ist es der aktive Player – auch ohne Tastaturfokus.
+watch(isPlaying, playing => {
+  if (playing) {
+    setActiveMedia('audio')
+  }
+})
+
+/*
+ * Globale Tasten: steuern den zuletzt benutzten Player (Audio/Video),
+ * auch nach einem Klick irgendwo auf die Seite. Läuft in der Capture-Phase,
+ * weil Header-Buttons (Quasar) das Event sonst konsumieren.
+ * Innerhalb der Player-Karte übernimmt der lokale Handler.
+ */
+function handleGlobalMediaKeys(event) {
+  if (!showPlayer.value) {
+    return
+  }
+
+  if (event.altKey || event.metaKey || event.ctrlKey) {
+    return
+  }
+
+  const key = event.key
+  const isSpace = event.code === 'Space' || key === ' '
+  const isArrow = [
+    'ArrowLeft',
+    'ArrowRight',
+    'ArrowUp',
+    'ArrowDown'
+  ].includes(key)
+
+  if (!isSpace && !isArrow) {
+    return
+  }
+
+  if (activeMedia.value !== 'audio') {
+    return
+  }
+
+  const target = event.target
+  const cardElement = playerCard.value?.$el
+
+  if (cardElement && target instanceof Node && cardElement.contains(target)) {
+    return
+  }
+
+  const tag = target?.tagName?.toLowerCase()
+
+  if (
+    tag === 'input' || tag === 'textarea' || tag === 'select' ||
+    target?.isContentEditable
+  ) {
+    return
+  }
+
+  // Pfeile in offenen Menüs bleiben der Menü-Navigation vorbehalten.
+  if (isArrow && target instanceof Element && target.closest('[role="menu"]')) {
+    return
+  }
+
+  if (isSpace) {
+    event.preventDefault()
+    event.stopPropagation()
+    togglePlay()
+    return
+  }
+
+  const step = event.shiftKey ? SEEK_STEP_LARGE : SEEK_STEP
+
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    event.preventDefault()
+    event.stopPropagation()
+    seek((Number(currentTime.value) || 0) + (key === 'ArrowRight' ? step : -step))
+    return
+  }
+
+  event.preventDefault()
+  event.stopPropagation()
+  volume.value = clampVolume(
+    (Number(volume.value) || 0) + (key === 'ArrowUp' ? VOLUME_STEP : -VOLUME_STEP)
+  )
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleGlobalMediaKeys, true)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleGlobalMediaKeys, true)
+})
+
+/*
+ * Start aus Bibliothek/Playlists: Die Karte bekommt den Tastaturfokus, damit
+ * Space/Pfeile/M/L direkt greifen.
+ */
+watch(focusPlayerRequest, async () => {
+  await nextTick()
+
+  const element = playerCard.value?.$el
+
+  element?.focus?.({preventScroll: true})
+})
 
 /*
  * Zweite Ansicht der Overlay-Leiste: mittig (Default) oder am rechten Rand.
@@ -870,6 +985,96 @@ function goToMusicPage() {
   }
 }
 
+/*
+ * Tastaturkürzel – greifen nur, wenn die Player-Karte (oder ein Button darin)
+ * den Fokus hat. Eingabefelder sind ausgenommen.
+ */
+const SEEK_STEP = 5
+const SEEK_STEP_LARGE = 30
+const VOLUME_STEP = 0.05
+
+function clampVolume(value) {
+  return Math.min(1, Math.max(0, value))
+}
+
+function handlePlayerKeydown(event) {
+  if (event.altKey || event.metaKey) {
+    return
+  }
+
+  const target = event.target
+  const tag = target?.tagName?.toLowerCase()
+
+  if (
+    tag === 'input' || tag === 'textarea' || tag === 'select' ||
+    target?.isContentEditable
+  ) {
+    return
+  }
+
+  const step = event.shiftKey ? SEEK_STEP_LARGE : SEEK_STEP
+
+  switch (event.key) {
+    case ' ':
+    case 'Spacebar':
+      event.preventDefault()
+      togglePlay()
+      return
+
+    case 'ArrowLeft':
+      event.preventDefault()
+
+      if (event.ctrlKey) {
+        previous()
+        return
+      }
+
+      seek((Number(currentTime.value) || 0) - step)
+      return
+
+    case 'ArrowRight':
+      event.preventDefault()
+
+      if (event.ctrlKey) {
+        next()
+        return
+      }
+
+      seek((Number(currentTime.value) || 0) + step)
+      return
+
+    case 'ArrowUp':
+      event.preventDefault()
+
+      if (event.ctrlKey) {
+        goToMusicPage()
+        return
+      }
+
+      volume.value = clampVolume((Number(volume.value) || 0) + VOLUME_STEP)
+      return
+
+    case 'ArrowDown':
+      event.preventDefault()
+      volume.value = clampVolume((Number(volume.value) || 0) - VOLUME_STEP)
+      return
+
+    case 'm':
+    case 'M':
+      event.preventDefault()
+      toggleMute()
+      return
+
+    case 'l':
+    case 'L':
+      event.preventDefault()
+      toggleLoop()
+      return
+
+    default:
+  }
+}
+
 onMounted(async () => {
   // Erst den gespeicherten Stand laden, dann die Ordnerberechtigung prüfen.
   await musicStore.loadStore()
@@ -899,6 +1104,12 @@ onMounted(async () => {
 
   // Die Leiste selbst ist nicht klickbar, nur die sichtbare Karte.
   pointer-events: none;
+}
+
+/* Tastaturfokus: dezenter Primary-Ring, damit klar ist, wo die Kürzel greifen. */
+.audio-player-overlay .wrapper:focus-visible {
+  outline: 2px solid var(--q-primary);
+  outline-offset: 2px;
 }
 
 /* Über dem Video-Fullscreen: Platz für dessen Bottom-Controls lassen. */

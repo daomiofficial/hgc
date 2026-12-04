@@ -26,9 +26,9 @@ import {
 import {parseDuration} from '@/utils/timeUtils'
 import {getVideoKey} from '@/utils/videoIdentity'
 import {
-  getVideoFiles,
-  getFileHandleByPath
+  getVideoFiles
 } from '@/utils/localFileSystem'
+import {fileSystemService} from '@/services/files/fileSystemService'
 import {matchVideoToLocalFile} from '@/utils/videoMatching'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 
@@ -651,7 +651,7 @@ export const useStoreVideoLibrary = defineStore(
         const verified = new Set()
         for (const path of paths) {
           try {
-            const fileHandle = await getFileHandleByPath(directoryHandle, path)
+            const fileHandle = await fileSystemService.findFile(directoryHandle, path)
             if (fileHandle) {
               verified.add(path)
             }

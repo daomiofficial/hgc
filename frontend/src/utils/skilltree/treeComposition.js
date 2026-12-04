@@ -154,13 +154,14 @@ export function expandTerritory(territory, nodes, options = {}) {
  * Normalisiert eine Composition und entfernt ungültige Referenzen:
  * - leere/ungültige IDs
  * - Selbstreferenz
- * - unbekannte Trees
+ * - unbekannte Trees OHNE Titel (Importe behalten fehlende Referenzen
+ *   mitsamt Titel, damit die Karte sichtbar bleibt)
  * - Duplikate
  *
  * @param {string} treeId
  * @param {{subtrees?: Array}} composition
  * @param {Set<string>|Array<string>} validTreeIds
- * @returns {{subtrees: Array<{treeId: string, order: number, frameOrigin: {x: number, y: number}}>}}
+ * @returns {{subtrees: Array<{treeId: string, order: number, mode: string, frameOrigin: {x: number, y: number}, title?: string}>}}
  */
 export function sanitizeComposition(treeId, composition, validTreeIds) {
   const validIds = validTreeIds instanceof Set
@@ -176,11 +177,14 @@ export function sanitizeComposition(treeId, composition, validTreeIds) {
     const subTreeId = typeof item?.treeId === 'string'
       ? item.treeId.trim()
       : ''
+    const title = typeof item?.title === 'string'
+      ? item.title.trim()
+      : ''
 
     if (
       !subTreeId ||
       subTreeId === treeId ||
-      !validIds.has(subTreeId) ||
+      (!validIds.has(subTreeId) && !title) ||
       seen.has(subTreeId)
     ) {
       continue
@@ -195,7 +199,8 @@ export function sanitizeComposition(treeId, composition, validTreeIds) {
       treeId: subTreeId,
       order: Number.isFinite(order) ? order : subtrees.length,
       mode,
-      frameOrigin: normalizeFrameOrigin(item.frameOrigin)
+      frameOrigin: normalizeFrameOrigin(item.frameOrigin),
+      ...(title ? {title} : {})
     })
   }
 

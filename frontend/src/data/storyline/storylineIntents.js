@@ -26,7 +26,14 @@ export const STORYLINE_INTENTS = [
       'aufgestanden',
       'woke up',
       'wake up',
-      'day start'
+      'day start',
+      'morgen',
+      'guten morgen',
+      'guten morgen!',
+      'good morning',
+      'sonnenaufgang',
+      'sunrise',
+      'morgens'
     ]
   },
   {
@@ -40,7 +47,13 @@ export const STORYLINE_INTENTS = [
       'day end',
       'schlafen',
       'Gute Nacht',
-      'Schlaf gut'
+      'Schlaf gut',
+      'nacht',
+      'gute nacht',
+      'good night',
+      'sonnenuntergang',
+      'sunset',
+      'abends'
     ]
   },
   {

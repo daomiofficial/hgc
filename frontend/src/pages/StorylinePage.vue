@@ -444,18 +444,26 @@
                   class="storyline__reward-more"
                 >
                   <q-btn
-                    class="toolbar-btn hgc-more-toggle storyline__reward-more-btn"
+                    class="toolbar-btn storyline__reward-more-btn"
                     flat
                     dense
-                    no-caps
-                    size="11px"
+                    icon-only
+                    size="12px"
                     color="primary"
-                    :label="isRewardExpanded(entry.id) ? 'Weniger anzeigen' : 'Mehr anzeigen'"
-                    :icon-right="isRewardExpanded(entry.id)
+                    :icon="isRewardExpanded(entry.id)
                       ? 'mdi-chevron-up'
                       : 'mdi-chevron-down'"
+                    :aria-label="isRewardExpanded(entry.id)
+                      ? 'Aufschlüsselung schließen'
+                      : 'Aufschlüsselung öffnen'"
                     @click.stop="toggleRewardDetails(entry.id)"
-                  />
+                  >
+                    <q-tooltip>
+                      {{ isRewardExpanded(entry.id)
+                        ? 'Aufschlüsselung schließen'
+                        : 'Aufschlüsselung öffnen' }}
+                    </q-tooltip>
+                  </q-btn>
                 </div>
 
                 <div
@@ -1050,6 +1058,20 @@
           </div>
 
           <div class="storyline__input-wrap">
+            <q-btn
+              class="toolbar-btn storyline__glow-d"
+              flat
+              round
+              dense
+              color="primary"
+              icon="mdi-chat-processing-outline"
+              aria-label="Befehle anzeigen"
+              @mousedown.stop.prevent
+              @click.stop.prevent="openCommands"
+            >
+              <q-tooltip>Befehle</q-tooltip>
+            </q-btn>
+
             <q-input
               ref="messageInputRef"
               v-model="message"
@@ -1063,94 +1085,11 @@
               aria-label="Storyline-Eingabe"
               @update:model-value="handleInput"
               @focus="openSuggestions"
+              @click="handleInputClick"
               @blur="handleBlur"
               @keydown.enter.exact.prevent="sendMessage"
               @keydown.tab.exact="handleTabSuggestions"
-            >
-              <template #prepend>
-                <q-btn
-                  class="toolbar-btn storyline__glow-d"
-                  flat
-                  round
-                  dense
-                  color="primary"
-                  icon="mdi-chat-processing-outline"
-                  aria-label="Befehle anzeigen"
-                  @click="commandsOpen = true"
-                >
-                  <!--
-                    Befehls-Menü: alle Eingabe-Befehle als dichte Liste. Ein
-                    Klick setzt den Befehl ins Eingabefeld – gesendet wird
-                    erst mit Enter oder dem Send-Knopf.
-                  -->
-                  <q-menu
-                    v-model="commandsOpen"
-                    anchor="bottom left"
-                    self="top left"
-                    :offset="[10, 8]"
-                    no-focus
-                    no-refocus
-                    class="storyline__commands"
-                  >
-                    <q-list dense class="storyline__commands-list">
-                      <template
-                        v-for="(tier, tierIndex) in COMMAND_TIERS"
-                        :key="tier.label"
-                      >
-                        <q-separator
-                          v-if="tierIndex > 0"
-                          thin
-                          class="storyline__commands-sep"
-                        />
-
-                        <q-item-label
-                          header
-                          class="storyline__commands-tier"
-                        >
-                          {{ tier.label }}
-                        </q-item-label>
-
-                        <q-item
-                          v-for="entry in tier.entries"
-                          :key="entry.command"
-                          class="storyline__command"
-                          clickable
-                          v-ripple
-                          @click="applyCommand(entry)"
-                        >
-                          <q-item-section avatar>
-                            <q-icon
-                              :name="entry.icon"
-                              size="18px"
-                              class="storyline__command-icon"
-                            />
-                          </q-item-section>
-
-                          <q-item-section>
-                            <q-item-label>
-                              {{ entry.label }}
-                              <code class="storyline__command-cmd">{{ entry.command }}</code>
-                              <q-badge
-                                v-for="tag in (entry.tags || [])"
-                                :key="tag.value"
-                                class="storyline__command-tag"
-                                outline
-                                color="primary"
-                                :label="tag.label"
-                              />
-                            </q-item-label>
-
-                            <q-item-label caption>
-                              {{ entry.description }}
-                            </q-item-label>
-                          </q-item-section>
-                        </q-item>
-                      </template>
-                    </q-list>
-                  </q-menu>
-                </q-btn>
-              </template>
-            </q-input>
+            />
 
             <q-btn
               ref="sendButtonRef"
@@ -1173,53 +1112,138 @@
               no-focus
               no-refocus
               class="storyline__suggestions"
+              @hide="menuMode = 'suggest'"
               :style="suggestionsWidth
                 ? {width: `${suggestionsWidth}px`}
                 : undefined"
             >
-              <q-list dense>
-                <q-item-label
-                  v-if="tagDraft"
-                  header
-                  class="storyline__suggestions-tag"
+              <template v-if="menuMode === 'suggest'">
+                <q-list
+                  dense
+                  class="storyline__commands-list"
                 >
-                  <q-icon :name="tagDraft.tag.icon" size="14px"/>
-                  {{ tagDraft.tag.label }} · {{ tagDraft.tag.description }}
-                </q-item-label>
+                  <q-item-label
+                    v-if="tagDraft"
+                    header
+                    class="storyline__suggestions-tag"
+                  >
+                    <q-icon :name="tagDraft.tag.icon" size="14px"/>
+                    {{ tagDraft.tag.label }} · {{ tagDraft.tag.description }}
+                  </q-item-label>
 
-                <q-item
-                  v-for="(row, index) in suggestions"
-                  :key="row.key"
-                  clickable
-                  v-close-popup
-                  :class="{'storyline__suggestion--main': index === 0}"
-                  @click="applySuggestion(row)"
+                  <q-item
+                    v-for="(row, index) in suggestions"
+                    :key="row.key"
+                    clickable
+                    v-close-popup
+                    class="storyline__command"
+                    :class="{'storyline__suggestion--main': index === 0}"
+                    @click="applySuggestion(row)"
+                  >
+                    <q-item-section avatar>
+                      <q-icon :name="row.icon" size="16px"/>
+                    </q-item-section>
+
+                    <q-item-section>
+                      <q-item-label>
+                        {{ row.label }}
+                        <span
+                          v-if="index === 0"
+                          class="storyline__suggestion-tab"
+                        >
+                          <q-icon name="mdi-keyboard-tab" size="10px"/>
+                          TAB
+                        </span>
+                      </q-item-label>
+                      <q-item-label caption>
+                        <template v-if="row.intent?.synonyms?.length">
+                          alt.: {{ row.intent.synonyms.join(' · ') }}
+                        </template>
+                        <template v-else>{{ row.description }}</template>
+                      </q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </template>
+
+                <q-list
+                  v-else
+                  dense
+                  class="storyline__commands-list"
                 >
-                  <q-item-section avatar>
-                    <q-icon :name="row.icon" size="18px"/>
-                  </q-item-section>
+                  <template
+                    v-for="(tier, tierIndex) in COMMAND_TIERS"
+                    :key="tier.label"
+                  >
+                    <q-separator
+                      v-if="tierIndex > 0"
+                      thin
+                      class="storyline__commands-sep"
+                    />
 
-                  <q-item-section>
-                    <q-item-label>
-                      {{ row.label }}
-                      <span
-                        v-if="index === 0"
-                        class="storyline__suggestion-tab"
-                      >TAB</span>
-                    </q-item-label>
-                    <q-item-label caption>
-                      {{ row.description }}
-                    </q-item-label>
                     <q-item-label
-                      v-if="row.kind === 'intent'"
-                      caption
-                      class="storyline__synonyms"
+                      header
+                      class="storyline__commands-tier"
                     >
-                      {{ row.intent.synonyms.join(' · ') }}
+                      {{ tier.label }}
                     </q-item-label>
-                  </q-item-section>
-                </q-item>
-              </q-list>
+
+                    <q-item
+                      v-for="entry in tier.entries"
+                      :key="entry.command"
+                      class="storyline__command"
+                      clickable
+                      v-ripple
+                      @click="applyCommand(entry)"
+                    >
+                      <q-item-section avatar>
+                        <q-icon
+                          :name="entry.icon"
+                          size="18px"
+                          class="storyline__command-icon"
+                        />
+                      </q-item-section>
+
+                      <q-item-section>
+                        <q-item-label>
+                          {{ entry.label }}
+                        </q-item-label>
+
+                        <q-item-label caption>
+                          <code class="storyline__command-cmd">{{ entry.command }}</code>
+                          <span
+                            v-if="(entry.synonyms || []).length"
+                            class="storyline__command-alt"
+                          >alt.: {{ (entry.synonyms || []).join(' · ') }}</span>
+                        </q-item-label>
+                      </q-item-section>
+
+                      <q-item-section side>
+                        <q-btn
+                          class="toolbar-btn storyline__pin-btn"
+                          :class="{
+                            'storyline__pin-btn--active': isCommandPinned(entry.command)
+                          }"
+                          flat
+                          round
+                          dense
+                          size="10px"
+                          icon="mdi-pin-outline"
+                          :aria-label="isCommandPinned(entry.command)
+                            ? 'Befehl lösen'
+                            : 'Befehl anpinnen'"
+                          @click.stop="toggleCommandPin(entry.command)"
+                        >
+                          <q-tooltip>
+                            {{ isCommandPinned(entry.command)
+                              ? 'Befehl lösen'
+                              : 'Befehl anpinnen' }}
+                          </q-tooltip>
+                        </q-btn>
+                      </q-item-section>
+                    </q-item>
+                  </template>
+                </q-list>
             </q-menu>
           </div>
         </div>
@@ -1630,6 +1654,32 @@
             @click="deleteEntryChatOnly"
           />
         </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- Hilfe: Narrator-Dialog, rein session-only (kein Verlauf, kein Store). -->
+    <q-dialog v-model="helpDialogOpen">
+      <q-card class="storyline-help-dialog">
+        <q-card-section class="row items-center no-wrap">
+          <q-icon name="mdi-account-voice" size="20px" class="q-mr-sm"/>
+          <div class="text-h6">Hilfe</div>
+          <q-space/>
+          <q-btn
+            class="toolbar-btn"
+            flat
+            round
+            dense
+            icon="close"
+            aria-label="Hilfe schließen"
+            v-close-popup
+          />
+        </q-card-section>
+
+        <q-separator/>
+
+        <q-card-section class="storyline-help-dialog__body">
+          <rich-text-view :model-value="STORYLINE_HELP_HTML"/>
+        </q-card-section>
       </q-card>
     </q-dialog>
   </q-page>
@@ -2229,6 +2279,37 @@ const statusBarModules = computed(() => (
   (rlgPagesStore.activeLayout ?? []).filter(module => module.type === 'bar')
 ))
 
+// Angepinnte Befehle (hgc-config, gerätespezifisch): erscheinen oben.
+const pinnedCommands = computed(() => (
+  Array.isArray(storeConfig.settings.storylinePinnedCommands)
+    ? storeConfig.settings.storylinePinnedCommands
+    : []
+))
+
+function isCommandPinned(command) {
+  return pinnedCommands.value.includes(command)
+}
+
+function toggleCommandPin(command) {
+  const current = pinnedCommands.value
+
+  storeConfig.settings.storylinePinnedCommands = current.includes(command)
+    ? current.filter(item => item !== command)
+    : [...current, command]
+
+  void storeConfig.saveStore?.()
+}
+
+/**
+ * Pin-Schlüssel einer Vorschlagszeile (Intent-Wert oder Subbefehl).
+ *
+ * @param {Object} row
+ * @returns {string}
+ */
+function suggestionPinKey(row) {
+  return String(row?.intent?.value || row?.command || row?.key || '')
+}
+
 // RLG-Button in der Titelzeile: reine Spielerei ohne Funktion.
 // Pro Klick kommen 360° auf das Ziel; die Variable lebt nur in dieser
 // Seiten-Instanz und startet nach einem Reload wieder bei 0.
@@ -2282,6 +2363,18 @@ const liveOrigin = ref('auto')
 const liveOriginButtonId = ref('')
 const quickSectionRef = ref(null)
 let pendingLiveOrigin = null
+
+// Angepinnte Befehle zuerst, Reihenfolge darunter bleibt stabil.
+const suggestions = computed(() => {
+  const pinned = pinnedCommands.value
+
+  return [...baseSuggestionRows.value].sort((a, b) => {
+    const aPinned = pinned.includes(suggestionPinKey(a)) ? 0 : 1
+    const bPinned = pinned.includes(suggestionPinKey(b)) ? 0 : 1
+
+    return aPinned - bPinned
+  })
+})
 
 const liveMenuButtonId = computed(() => (
   showLiveChat.value && liveOrigin.value === 'quick'
@@ -3050,7 +3143,7 @@ function subcommandRowsFor(draft) {
  * aus den Intents. Der erste Eintrag ist immer der beste Estimate und wird
  * per Tab übernommen.
  */
-const suggestions = computed(() => {
+const baseSuggestionRows = computed(() => {
   const tag = tagDraft.value
 
   if (tag) {
@@ -3650,6 +3743,14 @@ watch(
   {flush: 'post'}
 )
 
+// Verlauf-Modus wechseln: 'session' blendet alle älteren Tage sofort aus,
+// 'persist' lädt sie alle nach. Ohne das blieben geladene Tage sichtbar.
+watch(historyMode, mode => {
+  olderDaysShown.value = mode === 'persist'
+    ? olderSessionIds.value.length
+    : 0
+})
+
 onBeforeUnmount(() => {
   unsubscribeStorylineEvents?.()
   unsubscribeStorylineEvents = null
@@ -3809,6 +3910,7 @@ function buildCommandEntry(value) {
       label: intent.label,
       icon: intent.icon,
       description: intent.description,
+      synonyms: intent.synonyms ?? [],
       tags: storylineTagsForCommand(intent.value)
     }
   }
@@ -3824,6 +3926,7 @@ function buildCommandEntry(value) {
     label: model.label,
     icon: ACTIVITY_MENU_ICONS[value] ?? 'mdi-run',
     description: `${model.label} tracken – z. B. „${value} 30 min“ oder „${value} 10 km“.`,
+    synonyms: model.synonyms ?? [],
     tags: storylineTagsForCommand(value)
   }
 }
@@ -3835,22 +3938,32 @@ function buildCommandEntry(value) {
  */
 const COMMAND_TIER_DEFS = [
   {
-    label: 'Grundbefehle',
-    order: ['wake', 'sleep', 'food', 'walk', 'cycle', 'jog', 'sprint', 'driving', 'train']
+    label: 'Zeitlich',
+    order: ['wake', 'sleep']
   },
   {
-    label: 'Tools & Bibliotheken',
-    order: [
-      'music', 'video', 'journal',
-      'focus', 'release', 'awareness',
-      'workout', 'task', 'skills', 'skilltree',
-      'social', 'profile', 'friends',
-      'challenges', 'knowledge', 'shares', 'wpm', 'introduction', 'home'
-    ]
+    label: 'Tagesstruktur',
+    order: ['task', 'workout', 'food']
   },
   {
-    label: 'Abstrakt & Tipps',
-    order: ['stats', 'values', 'settings', 'questline', 'offline', 'help']
+    label: 'Bewegung',
+    order: ['walk', 'cycle', 'jog', 'sprint', 'driving', 'train']
+  },
+  {
+    label: 'Wissen & Medien',
+    order: ['knowledge', 'video', 'music', 'skills', 'skilltree', 'wpm', 'journal']
+  },
+  {
+    label: 'Social',
+    order: ['social', 'friends', 'challenges', 'profile']
+  },
+  {
+    label: 'Auswertung & Fokus',
+    order: ['stats', 'values', 'focus', 'release', 'awareness']
+  },
+  {
+    label: 'System',
+    order: ['settings', 'questline', 'offline', 'help', 'shares', 'introduction', 'home']
   }
 ]
 
@@ -3885,7 +3998,7 @@ const COMMAND_TIERS = (() => {
   }
 
   // Subbefehle direkt hinter „Skills"/„Skilltree" einsortieren.
-  const toolsTier = tiers.find(tier => tier.label === 'Tools & Bibliotheken')
+  const toolsTier = tiers.find(tier => tier.label === 'Wissen & Medien')
 
   if (toolsTier) {
     const skillsIndex = toolsTier.entries.findIndex(
@@ -3906,13 +4019,17 @@ const COMMAND_TIERS = (() => {
   return tiers.filter(tier => tier.entries.length > 0)
 })()
 
-const commandsOpen = ref(false)
+const menuMode = ref('suggest')
 
 /*
  * Nach der Menü-Auswahl soll nur der Fokus das Feld öffnen, nicht das
  * Autocomplete – der Fokus-Handler consume dieses eine Mal.
  */
-let suppressNextFocus = false
+let suppressFocusUntil = 0
+
+// Zeitpunkt des letzten Fokus – unterscheidet „Klick fokussiert" von
+// „Klick bei bereits fokussiertem Feld".
+let lastFocusAt = 0
 
 /**
  * Setzt einen Befehl ins Eingabefeld, ohne zu senden. Der Nutzer
@@ -3921,8 +4038,9 @@ let suppressNextFocus = false
  * @param {{command: string}} entry
  */
 function applyCommand(entry) {
-  commandsOpen.value = false
-  suppressNextFocus = true
+  menuMode.value = 'suggest'
+  suggestionsOpen.value = false
+  suppressFocusUntil = Date.now() + 300
   message.value = entry.command
   messageInputRef.value?.focus?.()
 
@@ -3973,20 +4091,59 @@ function handleBlur() {
 function resetComposer() {
   message.value = ''
   suggestionsOpen.value = false
+  menuMode.value = 'suggest'
   inputError.value = false
   messageInputRef.value?.blur?.()
 }
 
 function openSuggestions() {
-  // Frisch aus dem Befehls-Menü gesetzt: nur fokussieren, keine Liste.
-  if (suppressNextFocus) {
-    suppressNextFocus = false
+  lastFocusAt = Date.now()
+
+  if (Date.now() < suppressFocusUntil) {
     return
   }
+
+  menuMode.value = 'suggest'
 
   suggestionsOpen.value =
     resolveStorylineInput(message.value)?.kind !== 'activity' &&
     suggestions.value.length > 0
+}
+
+/**
+ * Klick ins Eingabefeld: Hat der Klick selbst fokussiert, bleibt das Menü
+ * offen. Ist es schon offen, schließt der nächste Klick es.
+ */
+function handleInputClick() {
+  // Der Klick, der den Fokus gesetzt hat, soll das Menü nicht sofort zumachen.
+  if (Date.now() - lastFocusAt < 250) {
+    return
+  }
+
+  if (suggestionsOpen.value && menuMode.value === 'suggest') {
+    suggestionsOpen.value = false
+
+    return
+  }
+
+  menuMode.value = 'suggest'
+  suggestionsOpen.value = suggestions.value.length > 0
+}
+
+/**
+ * „Befehle"-Button: öffnet dasselbe Menü wie das Eingabefeld, aber in der
+ * gruppierten Befehlsansicht (mit Pins).
+ */
+function openCommands() {
+  // Zweiter Klick schließt dasselbe Menü wieder.
+  if (suggestionsOpen.value && menuMode.value === 'commands') {
+    suggestionsOpen.value = false
+
+    return
+  }
+
+  menuMode.value = 'commands'
+  suggestionsOpen.value = true
 }
 
 /**
@@ -4004,7 +4161,7 @@ function pickIntent(intent) {
     : command
   suggestionsOpen.value = false
   inputError.value = false
-  suppressNextFocus = true
+  suppressFocusUntil = Date.now() + 300
   messageInputRef.value?.focus?.()
 }
 
@@ -4152,6 +4309,12 @@ function replyForIntent(intent) {
 function appendIntentReply(intent) {
   if (!intent) {
     appendEntry('narrator', UNKNOWN_REPLY)
+
+    return
+  }
+
+  if (intent.value === 'help') {
+    openHelpDialog()
 
     return
   }
@@ -4317,12 +4480,27 @@ async function runDirectQuestlineAction(action, questline) {
   }
 }
 
+// Hilfe: eigener Narrator-Dialog, session-only (nicht im Verlauf, kein Store).
+const helpDialogOpen = ref(false)
+
+function openHelpDialog() {
+  helpDialogOpen.value = true
+}
+
 async function sendIntent(
   button,
   displayLabel = quickButtonLabel(button),
   origin = 'auto'
 ) {
   const intent = intentForQuickButton(button)
+
+  // „Hilfe" (Button oder Befehl) öffnet immer denselben session-only Dialog.
+  if (intent?.value === 'help') {
+    openHelpDialog()
+    resetComposer()
+
+    return
+  }
 
   if (button.questlineId) {
     const questline = questlinesStore.getQuestline(button.questlineId)
@@ -4404,7 +4582,7 @@ async function sendMessage() {
    * direkt nach dem Senden wieder auf.
    */
   suggestionsOpen.value = false
-  commandsOpen.value = false
+  menuMode.value = 'suggest'
 
   if (messageInputRef.value?.blur) {
     messageInputRef.value.blur()
@@ -4504,6 +4682,14 @@ async function sendMessage() {
   }
 
   const intent = input.intent
+
+  // „hilfe" öffnet den session-only Dialog (wie der Schnellstart-Button).
+  if (intent.value === 'help') {
+    openHelpDialog()
+    resetComposer()
+
+    return
+  }
 
   // „values": Übersicht aller Punkte-Regeln als Narrator-Nachricht.
   if (intent.value === 'values') {
@@ -5295,10 +5481,16 @@ onMounted(async () => {
   position: absolute;
   top: 50%;
   right: calc(50% + 28px);
+  left: calc(16px + var(--wrapper-header-left, 0px) + 8px);
+
+  overflow: hidden;
+
+  text-align: center;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
 
   transform: translateY(-50%);
-
-  white-space: nowrap;
 }
 
 .storyline__title-short {
@@ -5334,6 +5526,10 @@ onMounted(async () => {
 
     vertical-align: middle;
   }
+
+  .storyline__rlg-btn:hover {
+    transform: rotate(calc(var(--rlg-rotate, 0deg) + 180deg));
+  }
 }
 
 /* RLG-Icon-Button: rund, ganz vom Icon gefüllt, mittig in der Zeile. */
@@ -5365,6 +5561,15 @@ onMounted(async () => {
 .storyline__rlg-btn:focus-visible,
 .storyline__rlg-btn:active {
   opacity: 1;
+}
+
+/* Hover dreht zusätzlich eine halbe Umdrehung – unabhängig vom Klick-Zähler. */
+.storyline__rlg-btn:hover {
+  transform:
+    translate(-50%, -50%)
+    rotate(calc(var(--rlg-rotate, 0deg) + 180deg));
+
+  transition-duration: 0.6s;
 }
 
 .storyline__rlg-img {
@@ -6148,15 +6353,18 @@ onMounted(async () => {
 }
 
 /* „Mehr anzeigen" unter den Werten/Chips + aufklappbare Details. */
+/* Aufklapp-Chevron: volle Breite am unteren Rand, etwas Padding. */
 .storyline__reward-more {
   display: flex;
-  justify-content: center;
+  justify-content: stretch;
 
-  margin-top: 4px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 0 6px 2px;
 }
 
 .storyline__reward-more-btn {
-  font-size: 10px;
+  width: 100%;
 }
 
 .storyline__reward-details {
@@ -6564,7 +6772,6 @@ onMounted(async () => {
 .storyline__text--help :deep(p) {
   margin: 0 0 6px;
 }
-
 .storyline__text--help :deep(p:last-child) {
   margin-bottom: 0;
 }
@@ -6580,6 +6787,18 @@ onMounted(async () => {
 
 .storyline__text--help :deep(li:last-child) {
   margin-bottom: 0;
+}
+
+/* Hilfe-Dialog (session-only): scrollbarer Inhalt, ruhige Breite. */
+.storyline-help-dialog {
+  width: 560px;
+  max-width: 92vw;
+}
+
+.storyline-help-dialog__body {
+  max-height: 60vh;
+
+  overflow-y: auto;
 }
 
 .storyline__event {
@@ -6914,6 +7133,17 @@ onMounted(async () => {
   min-width: 0;
 }
 
+/* Pin-Button im Befehlsmenü: ruhig grau, aktiv primary. */
+.storyline__pin-btn {
+  color: currentColor;
+  opacity: 0.3;
+}
+
+.storyline__pin-btn--active {
+  color: var(--q-primary);
+  opacity: 1;
+}
+
 /*
  * Befehls-Menü: dichte flache Liste, etwas Abstand zum Bildschirmrand
  * (offset am Anker + max-width).
@@ -6924,21 +7154,44 @@ onMounted(async () => {
 }
 
 .storyline__commands-list {
-  max-height: 58vh;
-  padding: 6px;
+  max-height: 62vh;
+  padding: 2px;
   overflow-y: auto;
 }
 
 .storyline__command {
-  padding: 5px 8px;
-  border-radius: 10px;
+  min-height: 0;
+  padding: 2px 6px;
+
+  border-radius: 8px;
+
+  line-height: 1.15;
+}
+
+/* Synonym-Zeile: klein, grau, kompakt. */
+.storyline__command :deep(.q-item__label--caption) {
+  margin-top: 0;
+
+  font-size: 9px;
+  line-height: 1.2;
+  opacity: 0.55;
+}
+
+/* Avatar/Icon kompakt halten, damit viele Zeilen passen. */
+.storyline__commands-list :deep(.q-item__section--avatar) {
+  min-width: 22px;
+  padding-right: 4px;
+}
+
+.storyline__commands-list :deep(.q-item__section) {
+  min-height: 0;
 }
 
 /* Tier-Überschriften im Befehls-Menü (nur dort, nicht in der Autocomplete). */
 .storyline__commands-tier {
-  padding: 8px 12px 2px;
+  padding: 4px 8px 1px;
 
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -6947,22 +7200,27 @@ onMounted(async () => {
 }
 
 .storyline__commands-sep {
-  margin: 4px 10px;
-  opacity: 0.5;
+  margin: 2px 8px;
+  opacity: 0.4;
 }
 
 .storyline__command-icon {
-  color: var(--q-primary);
+  color: inherit;
+  opacity: 0.75;
 }
 
 .storyline__command-cmd {
-  margin-left: 4px;
-  padding: 0 5px;
-  border-radius: 6px;
+  margin-left: 0;
+  padding: 0 4px;
+  border-radius: 5px;
   background: color-mix(in srgb, var(--q-primary) 12%, transparent);
   color: var(--q-primary);
-  font-size: 10px;
+  font-size: 9px;
   letter-spacing: 0.02em;
+}
+
+.storyline__command-alt {
+  margin-left: 6px;
 }
 
 /* Tag-Badges in der Befehlsliste. */
@@ -7005,8 +7263,12 @@ onMounted(async () => {
 }
 
 .storyline__suggestion-tab {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
 
+  height: 14px;
   margin-left: 6px;
   padding: 0 4px;
 
@@ -7019,10 +7281,20 @@ onMounted(async () => {
 
   font-size: 9px;
   font-weight: 700;
+  line-height: 1;
   letter-spacing: 0.06em;
 
   color: var(--q-primary);
-  vertical-align: middle;
+  vertical-align: 1px;
+}
+
+.storyline__suggestion-tab :deep(.q-icon) {
+  display: block;
+
+  margin: 0;
+
+  font-size: 10px;
+  line-height: 1;
 }
 
 /* Aktiver Tag-Filter über der Vorschlagsliste. */

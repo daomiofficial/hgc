@@ -32,8 +32,9 @@
 
       <q-separator v-if="$q.screen.gt.xs" vertical inset class="q-my-lg"/>
 
-      <!-- button - lifestyle tools -->
+      <!-- button - lifestyle tools (Desktop: Menü, <600 px: Dialog) -->
       <q-btn-dropdown
+        v-if="!isMobileNav"
         flat
         dense
         stretch
@@ -43,279 +44,25 @@
         content-class="lifestyle-tools-menu"
         label="LIFESTYLE TOOLS"
       >
-        <q-list style="min-width: 240px">
-          <!-- Storyline; mit Dev-Tools zusätzlich Questlines links daneben -->
-          <div
-            v-if="storylineTool"
-            class="lifestyle-menu-top row items-stretch no-wrap"
-          >
-            <template v-if="storeConfig.settings.showDevTools && questlinesTool">
-              <q-item
-                clickable
-                v-close-popup
-                :to="questlinesTool.link"
-                class="col"
-              >
-                <q-item-section avatar>
-                  <q-icon
-                    size="sm"
-                    :name="questlinesTool.icon"
-                  />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label>{{ $t(questlinesTool.titleKey) }}</q-item-label>
-                  <q-item-label
-                    v-if="questlinesTool.summaryKey"
-                    caption
-                  >
-                    {{ $t(questlinesTool.summaryKey) }}
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-
-              <q-separator vertical/>
-            </template>
-
-            <q-item
-              clickable
-              v-close-popup
-              :to="storylineTool.link"
-              class="col"
-            >
-              <q-item-section avatar>
-                <q-icon
-                  size="sm"
-                  :name="storylineTool.icon"
-                />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>{{ $t(storylineTool.titleKey) }}</q-item-label>
-                <q-item-label
-                  v-if="storylineTool.summaryKey"
-                  caption
-                >
-                  {{ $t(storylineTool.summaryKey) }}
-                </q-item-label>
-              </q-item-section>
-            </q-item>
-          </div>
-
-          <!-- Fokus-Tripel: Awareness · Focus · Release als kompakter Zyklus -->
-          <q-separator/>
-
-          <div class="lifestyle-menu-cycle row items-center no-wrap">
-            <q-btn
-              flat
-              dense
-              no-caps
-              class="toolbar-btn col lifestyle-menu-cycle__btn"
-              color="primary"
-              :label="$t('focusTriplet.tabs.awareness')"
-              to="/open-awareness"
-              v-close-popup
-            />
-
-            <q-icon
-              name="mdi-sync"
-              size="14px"
-              class="lifestyle-menu-cycle__icon"
-              aria-hidden="true"
-            />
-
-            <q-btn
-              flat
-              dense
-              no-caps
-              class="toolbar-btn col lifestyle-menu-cycle__btn"
-              color="primary"
-              :label="$t('focusTriplet.tabs.focus')"
-              to="/focus"
-              v-close-popup
-            />
-
-            <q-icon
-              name="mdi-sync"
-              size="14px"
-              class="lifestyle-menu-cycle__icon"
-              aria-hidden="true"
-            />
-
-            <q-btn
-              flat
-              dense
-              no-caps
-              class="toolbar-btn col lifestyle-menu-cycle__btn"
-              color="primary"
-              :label="$t('focusTriplet.tabs.release')"
-              to="/release"
-              v-close-popup
-            />
-          </div>
-
-          <q-separator/>
-
-          <template
-            v-for="tool in menuTools"
-            :key="tool.link"
-          >
-            <q-item
-              clickable
-              v-close-popup
-              :to="tool.link"
-            >
-              <q-item-section v-if="tool.icon" side>
-                <q-icon
-                  size="sm"
-                  :name="tool.icon"
-                />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>{{ $t(tool.titleKey) }}</q-item-label>
-                <q-item-label
-                  v-if="tool.summaryKey"
-                  caption
-                >
-                  {{ $t(tool.summaryKey) }}
-                </q-item-label>
-              </q-item-section>
-            </q-item>
-
-            <q-separator v-if="tool.separatorAfter"/>
-          </template>
-
-          <q-separator/>
-
-          <!-- Statistiken; mit Dev-Tools zusätzlich Quellen daneben -->
-          <div
-            v-if="statisticsTool"
-            class="row items-stretch no-wrap"
-          >
-            <q-item
-              clickable
-              v-close-popup
-              :to="statisticsTool.link"
-              class="col"
-            >
-              <q-item-section side>
-                <q-icon
-                  size="sm"
-                  :name="statisticsTool.icon"
-                />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>{{ $t(statisticsTool.titleKey) }}</q-item-label>
-                <q-item-label
-                  v-if="statisticsTool.summaryKey"
-                  caption
-                >
-                  {{ $t(statisticsTool.summaryKey) }}
-                </q-item-label>
-              </q-item-section>
-            </q-item>
-
-            <template v-if="storeConfig.settings.showDevTools && sourcesTool">
-              <q-separator vertical/>
-
-              <q-item
-                clickable
-                v-close-popup
-                :to="sourcesTool.link"
-                class="col"
-              >
-                <q-item-section side>
-                  <q-icon
-                    size="sm"
-                    :name="sourcesTool.icon"
-                  />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label>{{ $t(sourcesTool.titleKey) }}</q-item-label>
-                  <q-item-label
-                    v-if="sourcesTool.summaryKey"
-                    caption
-                  >
-                    {{ $t(sourcesTool.summaryKey) }}
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-            </template>
-          </div>
-
-          <q-separator/>
-
-          <!-- Bibliotheken: kurze Labels, volle Namen im Tooltip -->
-          <div class="lifestyle-menu-libraries row items-center justify-start q-py-sm q-px-md">
-            <q-btn
-              flat
-              dense
-              no-caps
-              class="toolbar-btn lifestyle-menu-btn"
-              color="primary"
-              icon="mdi-playlist-music"
-              :label="$t('navigation.libraries.musicShort')"
-              to="/music-library"
-              v-close-popup
-            >
-              <q-tooltip>{{ $t('navigation.libraries.music') }}</q-tooltip>
-            </q-btn>
-
-            <q-btn
-              flat
-              dense
-              no-caps
-              class="toolbar-btn lifestyle-menu-btn"
-              color="primary"
-              icon="mdi-bookshelf"
-              :label="$t('navigation.libraries.videoShort')"
-              to="/video-library"
-              v-close-popup
-            >
-              <q-tooltip>{{ $t('navigation.libraries.video') }}</q-tooltip>
-            </q-btn>
-
-            <q-space/>
-
-            <!-- Menü-Einstellungen: User-View / Dev-Tools -->
-            <q-btn
-              flat
-              dense
-              size="sm"
-              color="grey"
-              icon="mdi-cog-outline"
-              class="toolbar-btn lifestyle-menu-settings-btn"
-              :aria-label="$t('navigation.devTools.aria')"
-            >
-              <q-tooltip>{{ $t('navigation.devTools.aria') }}</q-tooltip>
-
-              <q-menu
-                anchor="bottom right"
-                self="top right"
-              >
-                <q-item
-                  clickable
-                  role="switch"
-                  :aria-checked="storeConfig.settings.showDevTools"
-                  @click="toggleShowDevTools"
-                >
-                  <q-item-section>
-                    <q-item-label>{{ $t('navigation.devTools.title') }}</q-item-label>
-                    <q-item-label caption>{{ $t('navigation.devTools.caption') }}</q-item-label>
-                  </q-item-section>
-
-                  <q-item-section side>
-                    <q-toggle
-                      v-model="storeConfig.settings.showDevTools"
-                      dense
-                      @click.stop
-                      @update:model-value="storeConfig.saveStore()"
-                    />
-                  </q-item-section>
-                </q-item>
-              </q-menu>
-            </q-btn>
-          </div>
-        </q-list>
+        <lifestyle-tools-menu/>
       </q-btn-dropdown>
+
+      <q-btn
+        v-else
+        flat
+        dense
+        stretch
+        no-caps
+        class="row layout-header-text q-px-sm"
+        label="LIFESTYLE TOOLS"
+        @click="mobileNavOpen = true"
+      />
+
+      <q-dialog v-model="mobileNavOpen">
+        <q-card class="lifestyle-tools-dialog">
+          <lifestyle-tools-menu/>
+        </q-card>
+      </q-dialog>
 
       <q-separator v-if="$q.screen.gt.sm" vertical inset class="q-my-lg"/>
 
@@ -326,53 +73,18 @@
 </template>
 
 <script setup>
+import {computed, ref} from 'vue'
 import {useQuasar} from 'quasar'
 import ButtonLayoutLink from '@/components/button/ButtonLayoutLink.vue'
 import BananaTime from '@/components/tools/BananaTime.vue'
 import ButtonHome from '@/components/button/ButtonHome.vue'
-import {lifestyleTools} from '@/data/lifestyleTools'
-import {useStoreConfig} from '@/stores/storeConfig'
+import LifestyleToolsMenu from '@/components/layout/LifestyleToolsMenu.vue'
 
 const $q = useQuasar()
-const storeConfig = useStoreConfig()
 
-// Video Library und Statistics leben im Menü-Fußbereich; Storyline und
-// Questlines haben ihre eigene obere Zeile (Dev-Tools). Die zentrale Liste
-// bleibt unverändert, damit ToolSwitcherSelect dieselben Tools behält.
-const statisticsTool = lifestyleTools.find(
-  tool => tool.link === '/statistics'
-)
-
-const storylineTool = lifestyleTools.find(
-  tool => tool.link === '/storyline'
-)
-
-const questlinesTool = lifestyleTools.find(
-  tool => tool.link === '/questlines'
-)
-
-// Quellen stehen nur mit Dev-Tools neben den Statistiken (wie Questlines).
-const sourcesTool = {
-  link: '/knowledge/sources',
-  titleKey: 'navigation.tools.sources.title',
-  summaryKey: 'navigation.tools.sources.summary',
-  icon: 'mdi-book-open-page-variant-outline'
-}
-
-const menuTools = lifestyleTools.filter(tool => (
-  tool.link !== '/statistics' &&
-  tool.link !== '/video-library' &&
-  tool.link !== '/storyline' &&
-  tool.link !== '/questlines'
-))
-
-/**
- * Ganze Menüzeile schaltet die Dev-Tools (Header und Homepage teilen den Wert).
- */
-function toggleShowDevTools() {
-  storeConfig.settings.showDevTools = !storeConfig.settings.showDevTools
-  storeConfig.saveStore()
-}
+// Unter 600 px Breite öffnet sich statt des q-menus ein Dialog.
+const isMobileNav = computed(() => $q.screen.width < 600)
+const mobileNavOpen = ref(false)
 </script>
 
 <style>
@@ -431,8 +143,28 @@ function toggleShowDevTools() {
  * dem Stylesheet (dort 65vh). Deshalb hier als Klasse, mit !important, damit
  * das Menü fast die volle Viewporthöhe nutzen darf und intern scrollt. */
 .lifestyle-tools-menu {
+  min-width: 420px;
   max-height: calc(100vh - 8px) !important;
   overflow-y: auto;
+}
+
+/* Mobile (<600 px): gleiche Liste als Dialog. */
+.lifestyle-tools-menu-list {
+  min-width: 240px;
+}
+
+.lifestyle-tools-dialog {
+  width: min(420px, 92vw);
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+/* Ab 600 px ist der Dialog mindestens 420 px breit. */
+@media (min-width: 600px) {
+  .lifestyle-tools-dialog {
+    width: 420px;
+    min-width: 420px;
+  }
 }
 
 /* Beschreibungen unter den Menü-Buttons: kleiner, kompakter, gedämpfter. */

@@ -63,14 +63,19 @@
         <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.dailies') }}</q-tooltip>
       </q-btn>
 
-      <!-- Button: Add Sleep Tracker Module -->
+      <!-- Button: Add Sleep Tracker Module (nur einmal im gesamten RLG) -->
       <q-btn
         round
         color="primary"
         :icon="moduleIcons.sleep"
+        :disable="hasSleepModule"
         @click="add('sleep')"
       >
-        <q-tooltip>{{ $t('RLG.pagebuilder.addmodule.sleep') }}</q-tooltip>
+        <q-tooltip>
+          {{ hasSleepModule
+            ? $t('RLG.pagebuilder.sleepSingleton')
+            : $t('RLG.pagebuilder.addmodule.sleep') }}
+        </q-tooltip>
       </q-btn>
 
       <!-- Button: Add Note Module -->
@@ -220,6 +225,11 @@ const moduleToRemove = ref(null)
 // (links/Mitte/rechts). Die Seite wechselt nur außerhalb dieses Dialogs.
 const pageIndex = computed(() => rlgPagesStore.activePage)
 
+// Genau ein Sleep-Modul im gesamten RLG (Architekturziel).
+const hasSleepModule = computed(() => (
+  rlgPagesStore.allModules.some(module => module.type === 'sleep')
+))
+
 // endregion
 
 // region LIFECYCLE HOOKS
@@ -259,6 +269,15 @@ watch(() => [list.value.length, drag.value], (newValue, oldValue) => {
  * @param type
  */
 function add(type) {
+  // Architekturziel: genau ein Sleep-Modul im gesamten RLG. Es gibt nur
+  // eine Datenquelle; ein zweites Modul hätte keinen Mehrwert.
+  if (
+    type === 'sleep'
+    && rlgPagesStore.allModules.some(module => module.type === 'sleep')
+  ) {
+    return
+  }
+
   moduleData.value = {
     type,
     id: crypto.randomUUID(),

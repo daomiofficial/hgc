@@ -292,6 +292,7 @@
       "addmodule": {
         "bar": "Statusleiste hinzufügen",
     "vitals": "Status-Bars (XP/Mastery/HP) hinzufügen",
+    "sleepSingleton": "Das Sleep-Modul gibt es nur einmal im RLG.",
         "dailies": "Dailies hinzufügen",
         "quests": "Quests hinzufügen",
         "sleep": "Schlaf-Tracker hinzufügen",
@@ -415,6 +416,10 @@
       "orphanWake": "Ohne „Schlafen gehen“ davor – zählt nicht als Schlafdauer.",
       "replacedSleep": "Durch einen neueren „Schlafen gehen“-Eintrag ersetzt.",
       "rangeLabel": "Zeitraum der Statistik",
+      "goalLabel": "Schlafziele",
+      "goalWake": "Ziel: Aufstehzeit",
+      "goalSleep": "Ziel: Schlafenszeit",
+      "goalReset": "Ziel zurücksetzen",
       "rangeShort": "{count} T",
       "lastSleep": "Letzter Schlaf",
       "currentAwake": "Aktuelle Wachzeit",
@@ -874,7 +879,7 @@
       "statistics": {
         "title": "Statistiken",
         "caption": "Verfolge deine Workouts!",
-        "summary": "XP, Workouts, Essen, etc."
+        "summary": "XP, Sport, Essen, etc."
       },
       "skillTree": {
         "title": "Skill-Tree",

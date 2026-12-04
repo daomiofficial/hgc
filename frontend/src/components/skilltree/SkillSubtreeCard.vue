@@ -76,12 +76,11 @@
 
     <div class="skill-subtree-card__actions">
       <q-btn
-        v-if="!data.missing"
         class="toolbar-btn"
         flat
         round
         dense
-        icon="mdi-arrow-top-right"
+        :icon="data.missing ? 'mdi-alert-outline' : 'mdi-arrow-top-right'"
         aria-label="Sub-Tree einzeln öffnen"
         @pointerdown.stop
         @click.stop="emit('open', data.treeId)"

@@ -1269,6 +1269,7 @@ import {
 } from '@/services/music/musicRatingWriter'
 import {writeTrackTags} from '@/services/music/musicTagWriter'
 import {readTrackMetadata} from '@/services/music/musicMetadata'
+import {fileSystemService} from '@/services/files/fileSystemService'
 import {
   fetchPlaylistItems,
   fetchPlaylistMeta
@@ -1318,7 +1319,8 @@ const {
   currentTrack,
   playQueue,
   loadQueue,
-  pausePlayback
+  pausePlayback,
+  focusPlayer
 } = useMusicPlayer()
 
 const {openMiniPlayer} = useVideoMiniPlayer()
@@ -1331,9 +1333,8 @@ const {
   removeMissing
 } = useMusicFolderActions()
 
-const supportsFileSystemAccess = 'showDirectoryPicker' in window
-const supportsFileWrite = typeof window !== 'undefined' &&
-  'showOpenFilePicker' in window
+const supportsFileSystemAccess = fileSystemService.isSupported()
+const supportsFileWrite = fileSystemService.canWrite()
 
 const localFiles = useLocalFileAccessStore()
 const writingRatingTrackId = ref(null)
@@ -2231,6 +2232,7 @@ function playTrack(track) {
   }
 
   playQueue(playable, index, folderQueueLabel.value)
+  focusPlayer()
 }
 
 function openPlaylist(id) {
@@ -2559,13 +2561,12 @@ async function resolveMusicDirectory(path) {
     throw new Error('Kein Musikordner verbunden.')
   }
 
-  let directory = root
+  const folder = String(path || '')
+  .split('/')
+  .slice(0, -1)
+  .join('/')
 
-  for (const part of path.split('/').slice(0, -1)) {
-    directory = await directory.getDirectoryHandle(part)
-  }
-
-  return directory
+  return fileSystemService.resolveDirectory(root, folder)
 }
 
 async function saveRename() {
@@ -2585,15 +2586,15 @@ async function saveRename() {
       throw new Error('Die Datei wurde nicht gefunden.')
     }
 
-    const permission = await handle.requestPermission({mode: 'readwrite'})
+    const permission = await fileSystemService.ensurePermission(handle)
 
-    if (permission !== 'granted') {
+    if (!permission) {
       throw new Error('Schreibzugriff auf die Datei verweigert.')
     }
 
     // POPM: vorhandenes Rating lesen und die HGC-Bewertung zurückschreiben.
     if (renameSyncRating.value && track.rating > 0 && isMp3Track(track)) {
-      const file = await handle.getFile()
+      const file = await fileSystemService.readFile(handle)
       const popm = await inspectTrackRating(file)
 
       if (popm.ok) {
@@ -2607,66 +2608,9 @@ async function saveRename() {
       }
     }
 
-    let renamed = false
-
-    // Bevorzugt: direkter Rename des Handles (Einzeldatei).
-    if (typeof handle.move === 'function') {
-      try {
-        await handle.move(newName)
-        renamed = true
-      } catch (error) {
-        // Ältere Chrome-Versionen: move() ist für lokale Dateien gesperrt.
-        const unsupported = [
-          'NotSupportedError',
-          'SecurityError',
-          'InvalidStateError'
-        ]
-
-        if (!unsupported.includes(error?.name)) {
-          throw error
-        }
-      }
-    }
-
-    // Fallback: Kopie im selben Ordner + Original entfernen (Ordner-Schreibrecht).
-    if (!renamed) {
-      const directory = await resolveMusicDirectory(track.path)
-      const dirPermission = await directory.requestPermission({
-        mode: 'readwrite'
-      })
-
-      if (dirPermission !== 'granted') {
-        throw new Error('Schreibzugriff auf den Musikordner verweigert.')
-      }
-
-      try {
-        await directory.getFileHandle(newName)
-        throw new Error('Eine Datei mit diesem Namen existiert bereits.')
-      } catch (error) {
-        if (error?.name !== 'NotFoundError') {
-          throw error
-        }
-      }
-
-      const sourceFile = await handle.getFile()
-      const target = await directory.getFileHandle(newName, {create: true})
-      const writable = await target.createWritable()
-
-      try {
-        await writable.write(sourceFile)
-        await writable.close()
-      } catch (error) {
-        try {
-          await writable.abort()
-        } catch {
-          // Aufräumen; der ursprüngliche Fehler zählt.
-        }
-
-        throw error
-      }
-
-      await directory.removeEntry(track.fileName)
-    }
+    // Umbenennen über den zentralen Datei-Service: move() oder Kopie+Delete.
+    const directory = await resolveMusicDirectory(track.path)
+    await fileSystemService.renameFile(handle, newName, {directory})
 
     if (typeof store.renameTrackFile === 'function') {
       store.renameTrackFile(track.id, newName)
@@ -2754,14 +2698,14 @@ async function saveTags() {
           throw new Error('Die Datei wurde nicht gefunden.')
         }
 
-        const permission = await handle.requestPermission({mode: 'readwrite'})
+        const permission = await fileSystemService.ensurePermission(handle)
 
-        if (permission !== 'granted') {
+        if (!permission) {
           throw new Error('Schreibzugriff auf die Datei verweigert.')
         }
 
         if (tagWriteRating.value && track.rating > 0) {
-          const file = await handle.getFile()
+          const file = await fileSystemService.readFile(handle)
           const popm = await inspectTrackRating(file)
 
           if (popm.ok) {
@@ -2876,9 +2820,8 @@ async function writeRatingToFile(track) {
   refreshingTrackId.value = track.id
 
   try {
-    const [handle] = await window.showOpenFilePicker({
+    const handle = await fileSystemService.pickFile({
       id: 'hgc-music-rating',
-      multiple: false,
       startIn: localFiles.musicHandle || 'music',
       types: [{
         description: 'MP3-Datei',
@@ -2901,7 +2844,7 @@ async function writeRatingToFile(track) {
       return
     }
 
-    const file = await handle.getFile()
+    const file = await fileSystemService.readFile(handle)
     const popm = await inspectTrackRating(file)
 
     if (!popm.ok) {
@@ -3092,6 +3035,7 @@ function playSelectedPlaylist() {
   }
 
   playQueue(playable, 0, selectedPlaylist.value.name)
+  focusPlayer()
 }
 
 /**
@@ -3118,6 +3062,7 @@ function playSelectedPlaylistShuffled() {
   }
 
   playQueue(playable, 0, selectedPlaylist.value.name)
+  focusPlayer()
 }
 
 function playPlaylistTrack(track) {
@@ -3133,6 +3078,7 @@ function playPlaylistTrack(track) {
   }
 
   playQueue(playable, index, selectedPlaylist.value.name)
+  focusPlayer()
 }
 
 function onPlaylistDragEnd(event) {

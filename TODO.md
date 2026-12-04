@@ -291,6 +291,8 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] Offene Einladung blockiert den Start — Entfernen/Start erzwingen ermöglichen.
 - [ ] Invite-Flow (Link/WhatsApp/SMS, Gast via Anonymous Auth); Realtime für Freundes-Updates.
 - [ ] Workout-Einzelvideo als Challenge-Quelle; Challenge-Statistik als Social-Layer ohne Doppelzählung; Altbestand-Import komfortabler.
+- [ ] **Challenges: Coop-Modi (04.12.2026):** Coop in zwei Varianten — **competitive** (jede:r mit eigener Statistik, Vergleich/Ranking innerhalb der Gruppe) und **non-competitive** (keine Einzelstatistik, nur ein **gemeinsamer Gruppenwert**, der zusammen wächst). Anforderungen: Quelle je Teilnehmer (Workout/Activity/Skill), klare Regel „zählt einzeln vs. zählt gemeinsam“, Anzeige im Challenge-Layer ohne Doppelzählung.
+- [ ] **Challenges: Turnier-Modus (04.12.2026):** Mehrere Gruppen → mehrere Brackets, **der/die Schnellere kommt weiter** und steigt Runde für Runde auf, bis ein Finalgewinner oben steht. Offen: Seeding, Zeitfenster pro Runde, Freilos bei ungerader Zahl, Runden-Auswertung aus Statistik, Anzeige des Baums.
 - [ ] Versus: Profilfarben statt `positive`/`negative` (`profiles.profile_color` + RPC, kuratierte Palette, Kontrast/Kollisionen); Avatare als Storage-URL + Thumbnail statt Data-URL; Coop-Anonymität prüfen.
 - [ ] **Konto-Bereich** als eigene Settings-Sektion: E-Mail, Passwort (altes prüfen), Anzeigename, Freundesliste; Cloud-Sync behält nur Sync-Themen.
 
@@ -409,6 +411,7 @@ Ziel: Der Verlauf soll ein vollwertiges, dauerhaftes Chat-Archiv werden – nich
 
 ## Storyline (Chat-Intents)
 
+- [ ] **Direkt-Buchungen als Intents (03.12.2026):** Chat soll ohne Umweg über Seiten buchen — Ist-Stand: **walk** (Aktivität, mit Kommentar) ✓, **wake/sleep** (Sleep-Modul) ✓; **offen:** **eat** (`eat 1 Apfel`, Portion/Makros → Nutrition) und **morning** (Tagesstart-Routine als eigener Intent). Beide brauchen Ziel-/Mengen-Logik, Session- und Tagesbuchung, Bestätigung im Verlauf (kein Modul-Sprung).
 - [ ] **Verben als Intents:** „schauen", „gucken", „ansehen", „öffnen" brauchen eine Ziel-Logik (welche Seite/Bibliothek?), sonst bleiben sie mehrdeutig.
 - [ ] **Tags pflegen (28.11.):** `STORYLINE_TAGS` (`movement`, `tasks`, `release`, `food`, `day`, `social`) erweitern; offen: Tag + Freitext ist bewusst nicht absendbar, weitere Synonyme, Tags zusätzlich im Befehlsmenü listen, Tag „food" um echte Eat-/Nutrient-Befehle (Phase 2) ergänzen.
 - [ ] **Audio-Player vs. großer Narrator (28.11.):** überlagern sich aktuell bewusst (nur Peek schiebt den Player um 44 px hoch). Nach dem Review entscheiden: ganz nach oben schieben, Player ausblenden oder Überlagerung behalten; 44-px-Abstand ebenfalls noch nicht final.

@@ -338,6 +338,7 @@ import {useCharacterStats} from '@/composables/useCharacterStats'
 import {rewardStyles} from '@/data/rewardStyles'
 
 import {storageService} from '@/services/storage/storageService'
+import {fileSystemService} from '@/services/files/fileSystemService'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {getSessionEmail} from '@/services/sync/syncService'
 
@@ -870,8 +871,8 @@ const tests = computed(() => [
       'Access to local video and music folders (File System Access).'
     ),
     run: async () => ({
-      state: typeof window.showDirectoryPicker === 'function' ? 'ok' : 'warn',
-      message: typeof window.showDirectoryPicker === 'function'
+      state: fileSystemService.isSupported() ? 'ok' : 'warn',
+      message: fileSystemService.isSupported()
         ? t('Verfügbar.', 'Available.')
         : t('Nicht verfügbar – lokale Ordner sind hier nicht nutzbar.', 'Not available – local folders cannot be used here.')
     })

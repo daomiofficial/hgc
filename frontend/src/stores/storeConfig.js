@@ -175,6 +175,9 @@ export const useStoreConfig = defineStore(
       // Storyline: RLG-Statusbalken als eigene Karten über der Storyline.
       showStorylineStatusBars: false,
 
+      // Storyline: angepinnte Befehle (erscheinen oben in der Liste).
+      storylinePinnedCommands: [],
+
       // OS-Benachrichtigung bei neuen Chat-Nachrichten (Default aus).
       chatMessageNotifications: false,
 

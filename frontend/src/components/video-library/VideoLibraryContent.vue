@@ -509,6 +509,7 @@ import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 
 import {extractYouTubeId} from '@/utils/youtube'
+import {fileSystemService} from '@/services/files/fileSystemService'
 import {videoCategories} from '@/data/workout/videoCategories'
 import {
   getVideoFiles,
@@ -746,7 +747,7 @@ const videoDialogVisible = ref(false)
 const editingVideoId = ref(null)
 const deleteDialogVisible = ref(false)
 const videoToDelete = ref(null)
-const supportsFileSystemAccess = 'showDirectoryPicker' in window
+const supportsFileSystemAccess = fileSystemService.isSupported()
 const savedDirectoryHandle = ref(null)
 const needsDirectoryPermission = ref(false)
 

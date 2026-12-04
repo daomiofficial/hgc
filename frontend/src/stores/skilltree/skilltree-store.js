@@ -691,6 +691,36 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     return {ok: true}
   }
 
+  /**
+   * Import: Composition aus einer Datei übernehmen – auch Referenzen auf
+   * Trees, die lokal (noch) fehlen. `sanitizeComposition` behält solche
+   * „dangling“-Einträge, solange sie einen Titel tragen.
+   */
+  function setImportedComposition(mainTreeId, subtrees) {
+    const mainTree = savedTrees.value.trees[mainTreeId]
+
+    if (!mainTree) {
+      return false
+    }
+
+    const composition = sanitizeComposition(
+      mainTreeId,
+      {subtrees: Array.isArray(subtrees) ? subtrees : []},
+      new Set(Object.keys(savedTrees.value.trees).concat(
+        (Array.isArray(subtrees) ? subtrees : [])
+          .map(item => (typeof item?.treeId === 'string' ? item.treeId : ''))
+          .filter(Boolean)
+      ))
+    )
+
+    writeTreeRecord(mainTreeId, {
+      ...mainTree,
+      composition
+    })
+
+    return true
+  }
+
   function removeSubtree(mainTreeId, subTreeId) {
     const mainTree = savedTrees.value.trees[mainTreeId]
 
@@ -1688,6 +1718,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     getTreeUsage,
     addSubtree,
     removeSubtree,
+    setImportedComposition,
     moveSubtree,
     reorderSubtrees,
     setSubtreeMode,

@@ -9,6 +9,7 @@
  */
 
 import {parseTagValue} from '@/services/music/musicTagWriter'
+import {fileSystemService} from '@/services/files/fileSystemService'
 
 function normalizeString(value) {
   return String(value || '').trim()
@@ -74,7 +75,7 @@ function readFileRating(ratings) {
  */
 export async function readTrackMetadata(fileHandle) {
   try {
-    const file = await fileHandle.getFile()
+    const file = await fileSystemService.readFile(fileHandle)
     const {parseBlob} = await import('music-metadata')
     const metadata = await parseBlob(file, {
       duration: false,

@@ -363,10 +363,7 @@
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {onBeforeRouteLeave} from 'vue-router'
 
-import {
-  createVideoUrl,
-  getFileHandleByPath
-} from '@/utils/localFileSystem'
+import {fileSystemService} from '@/services/files/fileSystemService'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {i18n} from '@/boot/i18n'
 import {useStoreConfig} from '@/stores/storeConfig'
@@ -379,6 +376,7 @@ import {
   setVideoPlayerPlaying
 } from '@/composables/useVideoPlaybackManager'
 import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
+import {useMediaFocus} from '@/composables/useMediaFocus'
 // endregion
 
 // region PROPS / EMITS
@@ -479,6 +477,9 @@ const videoContainer = ref(null)
 const localVideo = ref(null)
 const localVideoUrl = ref(null)
 
+// Räumt die zuletzt erzeugte Objekt-URL auf (kommt aus dem Datei-Service).
+let localVideoRevoker = null
+
 // Eindeutige Instanz: mehrere Player (z. B. inline in Inhalts-Nodes)
 // dürfen nicht denselben YouTube-Host bzw. dieselbe Tastatur-Zuordnung
 // verwenden.
@@ -509,6 +510,8 @@ const {
   openMiniPlayer: showVideoMiniPlayer,
   closeMiniPlayer
 } = useVideoMiniPlayer()
+
+const {activeMedia, setActiveMedia} = useMediaFocus()
 
 const localFiles = useLocalFileAccessStore()
 const storeConfig = useStoreConfig()
@@ -610,7 +613,7 @@ const errorDescription = computed(() => {
 // Initializes the player when the component is mounted.
 onMounted(async () => {
   document.addEventListener('fullscreenchange', handleFullscreenChange)
-  window.addEventListener('keydown', handleKeyboardShortcuts)
+  window.addEventListener('keydown', handleKeyboardShortcuts, true)
   window.addEventListener('online', handleOnline)
 
   unregisterVideoPlayer = registerVideoPlayer(playerInstanceId, {pause})
@@ -628,7 +631,7 @@ onMounted(async () => {
 // Cleans up the player and local video URL.
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
-  window.removeEventListener('keydown', handleKeyboardShortcuts)
+  window.removeEventListener('keydown', handleKeyboardShortcuts, true)
   window.removeEventListener('online', handleOnline)
 
   unregisterVideoPlayer?.()
@@ -799,6 +802,9 @@ function revokeLocalVideoUrl() {
     return
   }
 
+  localVideoRevoker?.()
+  localVideoRevoker = null
+
   URL.revokeObjectURL(localVideoUrl.value)
   localVideoUrl.value = null
 }
@@ -820,7 +826,7 @@ async function loadLocalVideo(video) {
       return false
     }
 
-    const fileHandle = await getFileHandleByPath(
+    const fileHandle = await fileSystemService.findFile(
       directoryHandle,
       video.localFilePath
     )
@@ -829,7 +835,9 @@ async function loadLocalVideo(video) {
       return false
     }
 
-    const url = await createVideoUrl(fileHandle)
+    const {url, revoke} = await fileSystemService.createObjectUrl(fileHandle)
+
+    localVideoRevoker = revoke
 
     return url
   } catch (error) {
@@ -843,6 +851,7 @@ async function loadLocalVideo(video) {
 function handleLocalVideoPlay() {
   isPlaying.value = true
   setVideoPlayerPlaying(playerInstanceId, true)
+  setActiveMedia('video')
 
   // Playback counts as interaction: show the overlay and start the
   // inactivity timer.
@@ -1239,6 +1248,11 @@ function handleKeyboardShortcuts(event) {
   // Leertaste: immer Play/Pause – auch bei offenem Menü. Ausnahme ist
   // der Mute-Button: hat er den Fokus, bleibt Space sein nativer Klick.
   if (event.code === 'Space' || event.key === ' ') {
+    // Nur wenn der Video-Player zuletzt benutzt wurde (nicht der Audio-Player).
+    if (activeMedia.value !== 'video') {
+      return
+    }
+
     const muteElement = muteButtonRef.value?.$el ?? muteButtonRef.value
 
     if (
@@ -1254,10 +1268,23 @@ function handleKeyboardShortcuts(event) {
     return
   }
 
-  // Pfeiltasten nur steuern, wenn der Player aktiv ist
+  // Pfeiltasten: Lautstärke (↑/↓) und 5 s springen (←/→) – global, wenn
+  // dieser Player der zuletzt benutzte ist, sonst nur bei Hover/Fokus.
   const playerIsActive =
     playerHovered ||
+    activeMedia.value === 'video' ||
     videoContainer.value?.contains(document.activeElement)
+
+  if (
+    playerIsActive &&
+    (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+  ) {
+    event.preventDefault()
+
+    seekRelative(event.key === 'ArrowRight' ? 5 : -5)
+    handleUserInteraction()
+    return
+  }
 
   if (
     playerIsActive &&
@@ -1277,6 +1304,25 @@ function handleKeyboardShortcuts(event) {
   }
 }
 
+
+/** Springt relativ (Sekunden) – lokal über currentTime, YouTube über seekTo. */
+function seekRelative(seconds) {
+  if (localVideo.value) {
+    const max = Number(localVideo.value.duration) || 0
+    const next = localVideo.value.currentTime + seconds
+
+    localVideo.value.currentTime = max > 0
+      ? Math.max(0, Math.min(max, next))
+      : Math.max(0, next)
+
+    return
+  }
+
+  if (youtubePlayer) {
+    const time = Number(youtubePlayer.getCurrentTime?.()) || 0
+    youtubePlayer.seekTo?.(Math.max(0, time + seconds), true)
+  }
+}
 
 function changeVolume(direction) {
   if (localVideo.value) {
@@ -1545,6 +1591,7 @@ function initializeYouTubePlayer() {
                 isPlaying.value = true
                 playRequested = false
                 setVideoPlayerPlaying(playerInstanceId, true)
+                setActiveMedia('video')
 
                 startYoutubeProgressPolling()
 
@@ -1807,6 +1854,7 @@ function centerPlayerInViewport() {
 // Shows the overlay and restarts the hide timer.
 function handleUserInteraction() {
   setActiveVideoPlayer(playerInstanceId)
+  setActiveMedia('video')
   showPlayerControls()
 }
 
@@ -1823,6 +1871,7 @@ function handleVideoTouchEnd() {
 // Entering the player counts as interaction (shows + restarts timer).
 function handlePlayerEnter() {
   playerHovered = true
+  setActiveMedia('video')
   showPlayerControls()
 }
 

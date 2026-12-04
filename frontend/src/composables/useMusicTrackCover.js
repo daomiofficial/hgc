@@ -7,6 +7,7 @@
  */
 import {onUnmounted, ref, watch} from 'vue'
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
+import {fileSystemService} from '@/services/files/fileSystemService'
 
 export function useMusicTrackCover(trackSource) {
   const store = useStoreMusicLibrary()
@@ -57,7 +58,7 @@ export function useMusicTrackCover(trackSource) {
       let blob = null
 
       if (fileHandle) {
-        const file = await fileHandle.getFile()
+        const file = await fileSystemService.readFile(fileHandle)
         blob = await readEmbeddedCover(file)
       }
 

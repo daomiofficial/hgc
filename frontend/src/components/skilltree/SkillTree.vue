@@ -4037,6 +4037,18 @@
           Persönliche Trainingsabsicht (Stufen 1–3).
         </div>
 
+        <q-checkbox
+          v-model="exportOptions.subtrees"
+          dense
+          label="Mit Sub-Trees & Referenzkarten exportieren"
+          class="skill-export-option"
+        />
+
+        <div class="skill-export-option__hint">
+          Karten und Sub-Tree-Verweise (samt Titeln) werden mitgegeben.
+          Fehlt der verlinkte Tree, bleibt die Karte als „Sub-Tree fehlt“.
+        </div>
+
         <div class="text-caption q-mt-md" style="opacity: 0.65">
           Für geteilte Trees: Beschreibung neutral und faktisch halten,
           persönliche Einordnungen in die Notiz schreiben.
@@ -4706,7 +4718,7 @@ const activeSubtreeEntries = computed(() => {
 
     return {
       id: ref.treeId,
-      title: meta?.title ?? ref.treeId,
+      title: meta?.title ?? ref.title ?? ref.treeId,
       exists: Boolean(meta),
       mode,
       expanded,
@@ -4772,7 +4784,9 @@ function subtreeOrigin(entry) {
 
 const subtreeCardNodes = computed(() =>
   activeSubtreeEntries.value
-    .filter(entry => entry.mode === 'reference')
+    // Fehlende eingebettete Referenzen werden als Karte gezeigt, damit
+    // importierte/entkoppelte Sub-Trees mit Titel sichtbar bleiben.
+    .filter(entry => entry.mode === 'reference' || !entry.exists)
     .map(entry => {
       const origin = subtreeOrigin(entry)
       const nodeId = `subtree-card-${entry.id}`
@@ -9740,6 +9754,12 @@ function setSubtreeModeForActive(treeId, mode) {
 
 function openSubtreeStandalone(treeId) {
   if (!allSkillTrees.value[treeId]) {
+    Notify.create({
+      type: 'warning',
+      message: 'Dieser Sub-Tree fehlt – es ist nur die Referenzkarte vorhanden.',
+      timeout: 2600
+    })
+
     return
   }
 
@@ -9906,7 +9926,10 @@ function exportActiveSkillTree(options = {}) {
   const resolvedOptions = {
     personalNotes: Boolean(options.personalNotes),
     mastery: options.mastery !== false,
-    state: options.state !== false
+    state: options.state !== false,
+    focusTiers: Boolean(options.focusTiers),
+    // Sub-Trees & Referenzkarten sind opt-in (Default aus).
+    subtrees: Boolean(options.subtrees)
   }
 
   if (!id || !meta) {
@@ -9937,8 +9960,7 @@ function exportActiveSkillTree(options = {}) {
     return false
   }
 
-  const exportedNodes = (treeState.nodes ?? []).map(node => {
-    const data = {...(node.data ?? {})}
+  const exportedNodes = (treeState.nodes ?? []).map(node => {    const data = {...(node.data ?? {})}
 
     if (!resolvedOptions.personalNotes) {
       delete data.personalNote
@@ -9959,22 +9981,72 @@ function exportActiveSkillTree(options = {}) {
     }
 
     return {
-      ...node,
+      id: node.id,
+      type: node.type,
+      position: {
+        x: Number(node.position?.x) || 0,
+        y: Number(node.position?.y) || 0
+      },
+      ...(node.style && typeof node.style === 'object'
+        ? {style: {...node.style}}
+        : {}),
       data
     }
   })
 
+  const viewState = {
+    collapsedNodes: loadedTreeId.value === id
+      ? [...collapsedNodeIds.value]
+      : [...(storedState?.collapsedNodes ?? [])],
+    selfCollapsedNodes: loadedTreeId.value === id
+      ? [...selfCollapsedNodeIds.value]
+      : [...(storedState?.selfCollapsedNodes ?? [])],
+    collapsedSnapshots: loadedTreeId.value === id
+      ? JSON.parse(JSON.stringify(collapsedSnapshots.value ?? {}))
+      : JSON.parse(JSON.stringify(storedState?.collapsedSnapshots ?? {}))
+  }
+
+  const isSubtreeSceneNode = node =>
+    node?.type === 'subtreeCard' || node?.type === 'subtreeFrame'
+  const exportedNodeList = resolvedOptions.subtrees
+    ? exportedNodes
+    : exportedNodes.filter(node => !isSubtreeSceneNode(node))
+  const keptNodeIds = new Set(exportedNodeList.map(node => node.id))
+  const exportedEdgeList = (treeState.edges ?? []).filter(edge =>
+    resolvedOptions.subtrees ||
+    (keptNodeIds.has(edge.source) && keptNodeIds.has(edge.target))
+  )
+
   const payload = {
     format: 'hgc-skilltree',
-    formatVersion: 2,
+    // v3: saubere Nodes, Fokus-Option, Einklapp-Zustand, Composition.
+    formatVersion: 3,
     id,
     title: meta.title,
     version: treeState.version ?? 1,
     masteryMax: skillTreeStore.getMasteryMax(id),
     category: meta.category === 'class' ? 'class' : 'general',
     exportOptions: resolvedOptions,
-    nodes: exportedNodes,
-    edges: treeState.edges ?? []
+    nodes: exportedNodeList,
+    edges: exportedEdgeList,
+    ...viewState
+  }
+
+  if (resolvedOptions.subtrees) {
+    const refs = storedState?.composition?.subtrees ?? []
+
+    payload.subtrees = refs.map(ref => ({
+      treeId: ref.treeId,
+      mode: ref.mode === 'embedded' ? 'embedded' : 'reference',
+      order: Number(ref.order) || 0,
+      frameOrigin: {
+        x: Number(ref.frameOrigin?.x) || 0,
+        y: Number(ref.frameOrigin?.y) || 0
+      },
+      // Titel mitnehmen: Fehlt der Tree beim Import, bleibt die Karte
+      // sichtbar („Sub-Tree fehlt“).
+      title: allSkillTrees.value[ref.treeId]?.title ?? ref.title ?? ref.treeId
+    }))
   }
 
   const blob = new Blob(
@@ -10044,7 +10116,8 @@ function openExportDialog() {
     personalNotes: false,
     mastery: true,
     state: true,
-    focusTiers: false
+    focusTiers: false,
+    subtrees: false
   }
   showTreeMenu.value = false
   showExportDialog.value = true
@@ -10118,11 +10191,18 @@ const FLAT_NODE_DATA_FIELDS = [
   'focusTier',
   'focusUpdatedAt',
   'image',
+  'multiline',
   'embeddedTreeId',
   'contentType',
-  'imageUrl',  'linkUrl',
+  'imageUrl',
+  'linkUrl',
   'linkTitle',
   'url',
+  'musicTrackId',
+  'videoSource',
+  'videoId',
+  'videoUrl',
+  'size',
   'treeId',
   'mode',
   'expanded'
@@ -10184,6 +10264,21 @@ function resolveImportedNodeType(node) {
     return 'externalLink'
   }
 
+  // Altbestände ohne Typ: Header erkennt man an `multiline`, Text-Nodes an
+  // einer Beschreibung ohne Skill-Fortschritt.
+  if (data.multiline !== undefined) {
+    return 'header'
+  }
+
+  if (
+    typeof data.description === 'string' &&
+    data.mastery === undefined &&
+    data.state === undefined &&
+    data.rarity === undefined
+  ) {
+    return 'text'
+  }
+
   return 'skill'
 }
 
@@ -10196,7 +10291,7 @@ function resolveImportedNodeType(node) {
 function importedNodeDefaults(type) {
   switch (type) {
     case 'header':
-      return {title: 'Importierter Header', content: []}
+      return {title: 'Importierter Header', content: [], multiline: false}
     case 'externalLink':
       return {title: 'Importierter Link', url: '', content: []}
     case 'text':
@@ -10209,6 +10304,11 @@ function importedNodeDefaults(type) {
         linkUrl: '',
         linkTitle: '',
         imageUrl: '',
+        musicTrackId: '',
+        videoSource: 'youtube',
+        videoId: '',
+        videoUrl: '',
+        size: {width: 300, height: 200},
         content: []
       }
     case 'subtreeCard':
@@ -10263,8 +10363,9 @@ function importSkillTree(payload, fileName = '') {
 
   const idMap = new Map()
   const nodes = []
+  const importedSubtreeRefs = new Map()
   let nodeIndex = 0
-  let skippedSubtrees = 0
+  let missingSubtrees = 0
 
   for (const node of payload.nodes) {
     if (!node || typeof node !== 'object') {
@@ -10277,15 +10378,47 @@ function importSkillTree(payload, fileName = '') {
     const type = resolveImportedNodeType(node)
     const data = importedNodeData(node)
 
-    // Sub-Tree-Karten/-Frames verweisen auf einen ANDEREN Tree, der nicht
-    // Teil der Datei ist. Existiert er hier nicht, bleibt nur eine tote
-    // Referenz – dann lieber sauber überspringen (die Composition wird
-    // ohnehin nicht exportiert).
-    if (
-      (type === 'subtreeCard' || type === 'subtreeFrame') &&
-      !allSkillTrees.value[data.treeId]
-    ) {
-      skippedSubtrees++
+    // Sub-Tree-Karten/-Frames bleiben erhalten, auch wenn der verlinkte
+    // Tree lokal fehlt: Die Karte zeigt dann nur den Titel („Sub-Tree
+    // fehlt“). Die Composition wird unten aus den Referenzen aufgebaut.
+    if (type === 'subtreeCard' || type === 'subtreeFrame') {
+      const treeId = String(data.treeId ?? '').trim()
+
+      if (!treeId) {
+        continue
+      }
+
+      if (!allSkillTrees.value[treeId]) {
+        missingSubtrees++
+      }
+
+      if (!importedSubtreeRefs.has(treeId)) {
+        importedSubtreeRefs.set(treeId, {
+          treeId,
+          title: String(data.title ?? treeId).trim() || treeId,
+          mode: type === 'subtreeFrame' && allSkillTrees.value[treeId]
+            ? 'embedded'
+            : 'reference',
+          order: importedSubtreeRefs.size,
+          frameOrigin: {
+            x: Number(node.position?.x) || 0,
+            y: Number(node.position?.y) || 0
+          }
+        })
+      }
+
+      // Karten/Frames werden aus der Composition gerendert – keine
+      // doppelten Scene-Nodes anlegen. Alte Kanten auf Node-IDs werden
+      // auf die virtuelle ID umgebogen.
+      if (node.id != null) {
+        idMap.set(
+          String(node.id),
+          allSkillTrees.value[treeId] && type === 'subtreeFrame'
+            ? `subtree-frame-${treeId}`
+            : `subtree-card-${treeId}`
+        )
+      }
+
       continue
     }
 
@@ -10293,8 +10426,14 @@ function importSkillTree(payload, fileName = '') {
       idMap.set(String(node.id), newId)
     }
 
+    const safeData = {...data}
+
+    // Fremde Sub-Tree-Bindung und flüchtige Runtime-Felder nie mitnehmen.
+    delete safeData.embeddedTreeId
+    delete safeData.detailSelected
+    delete safeData.selected
+
     nodes.push({
-      ...node,
       id: newId,
       type,
       position: {
@@ -10306,21 +10445,52 @@ function importSkillTree(payload, fileName = '') {
         // Skill-Felder (Rarity, Mastery, State) bekommen.
         ...importedNodeDefaults(type),
         ...(type === 'skill' ? createDefaultSkillProgress() : {}),
-        ...data,
+        ...safeData,
         // Mitgelieferte Notizen stammen vom Ersteller, nicht vom Importeur.
-        personalNoteOrigin: data.personalNote ? 'imported' : undefined,
+        personalNoteOrigin: safeData.personalNote ? 'imported' : undefined,
         id: newId
       },
-      ...(node.style ? {style: {...node.style}} : {}),
-      ...(Number.isFinite(Number(node.width)) ? {width: Number(node.width)} : {}),
-      ...(Number.isFinite(Number(node.height)) ? {height: Number(node.height)} : {})
+      ...(node.style && typeof node.style === 'object'
+        ? {style: {...node.style}}
+        : {})
     })
+  }
+
+  const missingSubtreeIds = new Set([
+    ...[...importedSubtreeRefs.values()]
+      .filter(ref => !allSkillTrees.value[ref.treeId])
+      .map(ref => ref.treeId),
+    ...(Array.isArray(payload.subtrees) ? payload.subtrees : [])
+      .filter(ref =>
+        typeof ref?.treeId === 'string' &&
+        ref.treeId &&
+        !allSkillTrees.value[ref.treeId]
+      )
+      .map(ref => ref.treeId)
+  ])
+
+  const resolveEdgeEndpoint = raw => {
+    const value = String(raw ?? '')
+
+    // Szenen-Kanten hängen direkt an den virtuellen Karten-/Frame-IDs.
+    if (value.startsWith('subtree-card-') || value.startsWith('subtree-frame-')) {
+      const treeId = value.replace(/^subtree-(card|frame)-/, '')
+
+      // Fehlt der Tree, wird er als Karte gerendert – Frame-ID umbiegen.
+      if (missingSubtreeIds.has(treeId)) {
+        return `subtree-card-${treeId}`
+      }
+
+      return value
+    }
+
+    return idMap.get(value)
   }
 
   const edges = (Array.isArray(payload.edges) ? payload.edges : [])
     .map((edge, index) => {
-      const source = idMap.get(String(edge?.source))
-      const target = idMap.get(String(edge?.target))
+      const source = resolveEdgeEndpoint(edge?.source)
+      const target = resolveEdgeEndpoint(edge?.target)
 
       if (!source || !target) {
         return null
@@ -10373,17 +10543,74 @@ function importSkillTree(payload, fileName = '') {
     }
   }
 
+  // Einklapp-Zustand (View-State) mitsamt remappten IDs übernehmen.
+  const remapIds = list => [...new Set(
+    (Array.isArray(list) ? list : [])
+      .map(id => idMap.get(String(id)))
+      .filter(Boolean)
+  )]
+  const importedCollapsed = remapIds(payload.collapsedNodes)
+  const importedSelfCollapsed = remapIds(payload.selfCollapsedNodes)
+  const importedSnapshots = {}
+
+  for (const [nodeId, list] of Object.entries(
+    payload.collapsedSnapshots ?? {}
+  )) {
+    const mappedId = idMap.get(String(nodeId))
+
+    if (mappedId) {
+      importedSnapshots[mappedId] = remapIds(list)
+    }
+  }
+
   skillTreeStore.saveSkillTree(
     id,
     nodes,
     edges,
     Number(payload.version) || 1,
     {},
-    undefined,
-    undefined,
-    undefined,
+    importedCollapsed,
+    importedSnapshots,
+    importedSelfCollapsed,
     masteryMax
   )
+
+  // Composition übernehmen: neue Exporte tragen `subtrees`; Altdateien
+  // liefern sie aus den Karten-/Frame-Nodes.
+  const subtreeRefs = []
+
+  if (Array.isArray(payload.subtrees)) {
+    payload.subtrees.forEach((ref, index) => {
+      const treeId = String(ref?.treeId ?? '').trim()
+
+      if (!treeId) {
+        return
+      }
+
+      subtreeRefs.push({
+        treeId,
+        title: String(ref?.title ?? allSkillTrees.value[treeId]?.title ?? treeId).trim(),
+        mode: ref?.mode === 'embedded' && allSkillTrees.value[treeId]
+          ? 'embedded'
+          : 'reference',
+        order: Number.isFinite(Number(ref?.order)) ? Number(ref.order) : index,
+        frameOrigin: {
+          x: Number(ref?.frameOrigin?.x) || 0,
+          y: Number(ref?.frameOrigin?.y) || 0
+        }
+      })
+    })
+  }
+
+  for (const ref of importedSubtreeRefs.values()) {
+    if (!subtreeRefs.some(item => item.treeId === ref.treeId)) {
+      subtreeRefs.push(ref)
+    }
+  }
+
+  if (subtreeRefs.length > 0) {
+    skillTreeStore.setImportedComposition(id, subtreeRefs)
+  }
 
   showTreeMenu.value = false
 
@@ -10391,9 +10618,11 @@ function importSkillTree(payload, fileName = '') {
 
   Notify.create({
     type: 'positive',
-    message: `„${title}“ importiert (${nodes.length} Knoten${
-      skippedSubtrees > 0
-        ? `, ${skippedSubtrees} Sub-Tree-Verweise übersprungen`
+    message: `„${title}“ importiert (${nodes.length} Knoten, ${
+      subtreeRefs.length
+    } Sub-Tree-Referenzen${
+      missingSubtrees > 0
+        ? `, davon ${missingSubtrees} ohne lokalen Tree`
         : ''
     }).`
   })
@@ -12798,6 +13027,26 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
   const selected = normalizeLayoutStrategy(strategy)
   const spacing = layoutSpacingSettings()
 
+  // Layout rechnet nur mit eingeklappten Sub-Trees. Ausgeklappte
+  // Embedded-Referenzen werden dafür geschlossen, damit Anker, Karten und
+  // Hauptbaum dieselbe Geometrie sehen.
+  const expandedEmbedded = activeSubtreeEntries.value.filter(
+    entry => entry.mode === 'embedded' && entry.expanded
+  )
+
+  if (expandedEmbedded.length > 0) {
+    const nextState = {...(skillTreeSettingsStore.subtreeViewState ?? {})}
+
+    for (const entry of expandedEmbedded) {
+      nextState[entry.viewKey] = {
+        ...(nextState[entry.viewKey] ?? {}),
+        expanded: false
+      }
+    }
+
+    skillTreeSettingsStore.subtreeViewState = nextState
+  }
+
   // Referenzkarten und Sub-Tree-Header nehmen als echte Nodes am Layout
   // teil. Damit bleiben sie bei ihrem Anker, statt nachträglich in eine
   // Lücke gedrängt (und bei Platzmangel weit weg) zu springen.
@@ -12848,6 +13097,9 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
       const id = entry.mode === 'embedded'
         ? `subtree-frame-${entry.id}`
         : `subtree-card-${entry.id}`
+      // Layout rechnet IMMER mit der eingeklappten Karte/Leiste – auch
+      // wenn der Sub-Tree gerade ausgeklappt ist. Sonst ziehen die
+      // virtuellen Inner-Nodes das Layout auseinander.
       const size = entry.mode === 'embedded'
         ? {width: 300, height: 64}
         : (nodeDimensions.value[id] || {width: 300, height: 90})
@@ -12866,10 +13118,17 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
       }
     })
 
-  const layoutNodes = [...nodes.value, ...extraNodes]
+  // Eingebettete Sub-Tree-Nodes (nur im aufgeklappten Zustand vorhanden)
+  // nehmen NICHT am Layout teil: Sie liegen im Sub-Canvas und würden als
+  // eigene Graphen-Knoten die Referenzkarte weit weg schieben.
+  const mainLayoutNodes = nodes.value.filter(
+    node => !String(node.id).startsWith('subtree-node:')
+  )
+
+  const layoutNodes = [...mainLayoutNodes, ...extraNodes]
 
   const startPositions = new Map(
-    nodes.value.map(node => [
+    mainLayoutNodes.map(node => [
       node.id,
       {...node.position}
     ])
@@ -13092,6 +13351,11 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
     nodes.value = nodes.value.map(node => {
       const start = startPositions.get(node.id)
       const target = targetPositions.get(node.id)
+
+      // Embedded Sub-Tree-Nodes nehmen nicht am Layout teil.
+      if (!start || !target) {
+        return node
+      }
 
       return {
         ...node,

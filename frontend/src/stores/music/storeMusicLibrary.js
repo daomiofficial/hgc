@@ -38,12 +38,11 @@ import {defineStore} from 'pinia'
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 import {
-  getAudioFiles,
-  getDirectoryHandleByPath,
-  getFileHandleByPath
+  getAudioFiles
 } from '@/utils/localFileSystem'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {readTrackMetadata} from '@/services/music/musicMetadata'
+import {fileSystemService} from '@/services/files/fileSystemService'
 import {extractYouTubeId} from '@/utils/youtube'
 
 const MUSIC_SCHEMA = 5
@@ -474,7 +473,7 @@ export const useStoreMusicLibrary = defineStore(
             continue
           }
 
-          const fileHandle = await getFileHandleByPath(
+          const fileHandle = await fileSystemService.findFile(
             directoryHandle,
             track.path
           )
@@ -692,7 +691,7 @@ export const useStoreMusicLibrary = defineStore(
           return null
         }
 
-        return await getFileHandleByPath(directoryHandle, track.path)
+        return await fileSystemService.findFile(directoryHandle, track.path)
       } catch (error) {
         console.error('Musikdatei konnte nicht aufgelöst werden:', error)
         directoryPermissionGranted.value = false
@@ -728,7 +727,7 @@ export const useStoreMusicLibrary = defineStore(
           return null
         }
 
-        const folderHandle = await getDirectoryHandleByPath(
+        const folderHandle = await fileSystemService.findDirectory(
           directoryHandle,
           track.folderPath || deriveFolderPath(track.path)
         )
@@ -739,8 +738,16 @@ export const useStoreMusicLibrary = defineStore(
 
         for (const fileName of COVER_FILE_NAMES) {
           try {
-            const fileHandle = await folderHandle.getFileHandle(fileName)
-            return await fileHandle.getFile()
+            const fileHandle = await fileSystemService.findFile(
+              folderHandle,
+              fileName
+            )
+
+            if (!fileHandle) {
+              continue
+            }
+
+            return await fileSystemService.readFile(fileHandle)
           } catch {
             // Datei fehlt – nächsten Namen probieren.
           }

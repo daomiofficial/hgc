@@ -15,6 +15,8 @@
  * -------------------------------------------------------------------------
  */
 
+import {fileSystemService} from '@/services/files/fileSystemService'
+
 // Windows-/foobar-kompatible 5-Sterne-Skala (0 = unbewertet).
 const POPM_BYTES = [0, 1, 64, 128, 196, 255]
 
@@ -190,24 +192,12 @@ export async function inspectTrackRating(file) {
  */
 export async function writePopmRating(fileHandle, ratingOffset, stars) {
   const byte = starsToPopmByte(stars)
-  const writable = await fileHandle.createWritable({keepExistingData: true})
 
-  try {
-    await writable.write({
-      type: 'write',
-      position: ratingOffset,
-      data: new Uint8Array([byte])
-    })
-    await writable.close()
-  } catch (error) {
-    try {
-      await writable.abort()
-    } catch {
-      // Abort ist nur Aufräumen – der ursprüngliche Fehler zählt.
-    }
-
-    throw error
-  }
+  // Byte-Patch über den zentralen Datei-Service (atomarer Commit beim close).
+  await fileSystemService.writeInPlace(fileHandle, {
+    position: ratingOffset,
+    data: new Uint8Array([byte])
+  })
 
   return byte
 }
