@@ -44,9 +44,17 @@
       class="skill-subtree-frame__handle-grab"
     />
 
+    <!-- Pan-Fläche: Klicks/Ziehen im Sub-Canvas verschieben den
+         Haupt-Canvas, nicht den Sub-Tree. Nur der Titel-Header zieht den
+         Rahmen. Die eingebetteten Nodes liegen als eigene Vue-Flow-Nodes
+         darüber und bleiben unberührt. -->
+    <div
+      class="skill-subtree-frame__pan"
+      @pointerdown.stop="startCanvasPan"
+    />
+
     <div
       class="skill-subtree-frame__header"
-      @pointerdown.stop
     >
       <div class="skill-subtree-frame__icon">
         <q-icon
@@ -80,6 +88,7 @@
           dense
           :icon="data.expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
           :aria-label="data.expanded ? 'Sub-Tree zuklappen' : 'Sub-Tree aufklappen'"
+          @pointerdown.stop
           @click.stop="emit('toggle', data.treeId)"
         >
           <q-tooltip>
@@ -195,8 +204,8 @@
 </template>
 
 <script setup>
-import {computed, ref} from 'vue'
-import {Handle, Position} from '@vue-flow/core'
+import {computed, onUnmounted, ref} from 'vue'
+import {Handle, Position, useVueFlow} from '@vue-flow/core'
 import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
 import {useNodeBranchReveal} from '@/composables/useNodeBranchReveal'
 
@@ -225,6 +234,58 @@ const {reveal: branchReveal, onPointerenter: onBranchPointerEnter, onPointerleav
   useNodeBranchReveal(computed(() => props.data?.detailSelected))
 
 const isMenuOpen = ref(false)
+
+// ── Pan im Sub-Canvas ─────────────────────────────────────────────────
+// Ziehen auf der Fläche (außer Titel und Nodes) verschiebt den Haupt-
+// Canvas. Nur der Header zieht den Sub-Tree-Rahmen selbst.
+const {getViewport, setViewport} = useVueFlow()
+
+let panState = null
+
+function stopCanvasPan() {
+  panState = null
+  window.removeEventListener('pointermove', moveCanvasPan)
+  window.removeEventListener('pointerup', stopCanvasPan)
+  window.removeEventListener('pointercancel', stopCanvasPan)
+  document.body.style.cursor = ''
+}
+
+function moveCanvasPan(event) {
+  if (!panState) {
+    return
+  }
+
+  event.preventDefault()
+
+  setViewport({
+    x: panState.viewport.x + (event.clientX - panState.x),
+    y: panState.viewport.y + (event.clientY - panState.y),
+    zoom: panState.viewport.zoom
+  })
+}
+
+function startCanvasPan(event) {
+  if (event.button !== 0) {
+    return
+  }
+
+  event.preventDefault()
+  event.stopPropagation()
+
+  panState = {
+    x: event.clientX,
+    y: event.clientY,
+    viewport: {...getViewport()}
+  }
+
+  document.body.style.cursor = 'grabbing'
+  window.addEventListener('pointermove', moveCanvasPan)
+  window.addEventListener('pointerup', stopCanvasPan)
+  window.addEventListener('pointercancel', stopCanvasPan)
+}
+
+onUnmounted(stopCanvasPan)
+
 </script>
 
 <style scoped lang="scss">
@@ -246,6 +307,42 @@ const isMenuOpen = ref(false)
     height: 64px !important;
 
     background: color-mix(in srgb, currentColor 6%, transparent);
+  }
+
+  // Ausgeklappter Sub-Tree liegt als Top-Layer über dem Hauptbaum:
+  // Blur auf alles darunter + sanfter Primary-Schleier/Tiefe.
+  &:not(.skill-subtree-frame--collapsed) {
+    background:
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--q-primary) 7%, rgba(8, 8, 14, 0.24)),
+        color-mix(in srgb, var(--q-primary) 3%, rgba(8, 8, 14, 0.34))
+      );
+
+    -webkit-backdrop-filter: blur(10px) saturate(1.05);
+    backdrop-filter: blur(10px) saturate(1.05);
+
+    border-color: color-mix(in srgb, var(--q-primary) 28%, transparent);
+
+    box-shadow:
+      0 18px 50px rgba(0, 0, 0, 0.35),
+      inset 0 0 60px color-mix(in srgb, var(--q-primary) 8%, transparent);
+  }
+
+  /* Fläche zieht den Haupt-Canvas; der Header (z-index 2) den Rahmen. */
+  &__pan {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+
+    border-radius: inherit;
+
+    pointer-events: auto;
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+    }
   }
 
   &__header {

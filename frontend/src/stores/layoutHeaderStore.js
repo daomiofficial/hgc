@@ -25,6 +25,17 @@ export const useLayoutHeaderStore = defineStore(
   () => {
     const headerVisible = ref(true)
 
+    /*
+     * Vollbild-Sperre (nur Modus `auto`): Während des Vollbilds darf kein
+     * Reveal-Pfad den Header zurückholen. Der Vollbild-Watcher setzt sie;
+     * `revealHeader()` respektiert sie an zentraler Stelle.
+     */
+    const fullscreenLock = ref(false)
+
+    function setFullscreenLock(value) {
+      fullscreenLock.value = Boolean(value)
+    }
+
     // Wie lange ein angefragter Header ohne Interaktion stehen bleibt.
     const REVEAL_TIMEOUT_MS = 8000
 
@@ -117,6 +128,12 @@ export const useLayoutHeaderStore = defineStore(
         return
       }
 
+      // Im Vollbild (auto) bleibt der Header eingeklappt – egal, wer ihn
+      // gerade anfragt (Pull-Geste, Menü, Seiten-Mount).
+      if (fullscreenLock.value && headerMode() === 'auto') {
+        return
+      }
+
       clearRevealTimer()
       headerVisible.value = true
 
@@ -168,7 +185,7 @@ export const useLayoutHeaderStore = defineStore(
       }
 
       if (mode === 'pinned' || mode === 'auto') {
-        headerVisible.value = true
+        headerVisible.value = !(mode === 'auto' && fullscreenLock.value)
       }
 
       // `scroll`: Zustand lassen; das erste Scrollen blendet aus.
@@ -183,6 +200,7 @@ export const useLayoutHeaderStore = defineStore(
       hideHeaderOnScroll,
       hideHeaderInstantly,
       revealHeader,
+      setFullscreenLock,
       setHeaderHovered,
       syncFromMode
     }

@@ -135,6 +135,19 @@
 
             <div class="music-list__actions">
               <q-btn
+                v-if="queue.length"
+                flat
+                round
+                dense
+                icon="mdi-delete-sweep"
+                class="toolbar-btn"
+                aria-label="Wiedergabeliste leeren"
+                @click="clearQueueWithNotice"
+              >
+                <q-tooltip>Wiedergabeliste leeren</q-tooltip>
+              </q-btn>
+
+              <q-btn
                 flat
                 round
                 dense
@@ -311,6 +324,19 @@
                           </q-item-section>
                           <q-item-section>Eintrag bearbeiten</q-item-section>
                         </q-item>
+
+                        <q-separator />
+
+                        <q-item
+                          clickable
+                          v-close-popup
+                          @click.stop="removeQueueEntry(index)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="mdi-playlist-remove" />
+                          </q-item-section>
+                          <q-item-section>Aus Wiedergabeliste entfernen</q-item-section>
+                        </q-item>
                       </q-list>
                     </q-menu>
                   </q-btn>
@@ -374,7 +400,9 @@ const {
   loadQueue,
   togglePlay,
   openLibrary,
-  focusPlayer
+  focusPlayer,
+  removeFromQueue,
+  clearQueue
 } = useMusicPlayer()
 
 const {coverUrl} = useMusicCover()
@@ -393,6 +421,19 @@ function toggleOrPlayAt(index) {
   }
 
   focusPlayer()
+}
+
+async function removeQueueEntry(index) {
+  await removeFromQueue(index)
+}
+
+function clearQueueWithNotice() {
+  if (!queue.value.length) {
+    return
+  }
+
+  clearQueue()
+  Notify.create({type: 'positive', message: 'Wiedergabeliste geleert.'})
 }
 
 // „Eintrag bearbeiten“ (3-Punkte-Menü in der Playlist).

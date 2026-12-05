@@ -300,6 +300,35 @@ body.body--dark .skill-node--design-neon-shadow-inset {
 }
 
 /*
+ * Icon/Emblem bekommt denselben Farb-/Glow-Filter wie Bild-Inhalte.
+ * Sonst leuchten nur Nodes mit Cover-Bild, nicht aber Icon-Nodes.
+ */
+.skill-tree--neon .skill-node__icon,
+.skill-tree--neon .skill-node__cover-icon,
+.skill-tree--neon-shadow .skill-node__icon,
+.skill-tree--neon-shadow .skill-node__cover-icon,
+.skill-tree--neon-shadow-inset .skill-node__icon,
+.skill-tree--neon-shadow-inset .skill-node__cover-icon,
+.skill-tree--neon-full-body .skill-node__icon,
+.skill-tree--neon-full-body .skill-node__cover-icon,
+.skill-tree--neon-full-body-borderless .skill-node__icon,
+.skill-tree--neon-full-body-borderless .skill-node__cover-icon,
+.skill-node--design-neon .skill-node__icon,
+.skill-node--design-neon .skill-node__cover-icon,
+.skill-node--design-neon-shadow .skill-node__icon,
+.skill-node--design-neon-shadow .skill-node__cover-icon,
+.skill-node--design-neon-shadow-inset .skill-node__icon,
+.skill-node--design-neon-shadow-inset .skill-node__cover-icon,
+.skill-node--design-neon-full-body .skill-node__icon,
+.skill-node--design-neon-full-body .skill-node__cover-icon,
+.skill-node--design-neon-full-body-borderless .skill-node__icon,
+.skill-node--design-neon-full-body-borderless .skill-node__cover-icon {
+  filter:
+    drop-shadow(0 0 var(--skill-node-icon-glow-blur, 3px) var(--skill-node-icon-glow, var(--skill-node-rarity-color)))
+    drop-shadow(0 0 calc(var(--skill-node-icon-glow-blur, 3px) * 3) var(--skill-node-icon-glow, var(--skill-node-rarity-color)));
+}
+
+/*
  * Der generische Dark-Mode-Block (`body.body--dark .skill-node:not(...)`
  * in skilltree-flow.css) setzt Innenkante und Node-Schatten zurück. Diese
  * Regeln sind spezifischer und stellen den Neon-Inset darüber wieder her.
@@ -627,4 +656,49 @@ body.body--dark .vue-flow__node .skill-node.skill-node--design-neon-full-body-bo
   --skill-node-glow-legendary: 0 0 26px color-mix(in srgb, var(--skill-node-color-legendary) 78%, transparent);
   --skill-node-glow-mastered: 0 0 20px color-mix(in srgb, var(--skill-node-color-mastered) 70%, transparent);
   --skill-node-glow-mastered-strong: 0 0 28px color-mix(in srgb, var(--skill-node-color-mastered) 82%, transparent);
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * GLOW-SYSTEM: HEAVEN / HELL
+ *
+ * Gleiche Variablen und Geometrie wie das Color Design, nur andere
+ * Farben: Legendary = Himmelgrün, Common = Höllenrot, dazwischen
+ * Jungle-Grün/Gelb/Orange. Kanten, Detail-Panel und Nodes lesen
+ * dieselben `--skill-node-color-*`/`--skill-node-glow-*`.
+ * ───────────────────────────────────────────────────────────── */
+/* ─────────────────────────────────────────────────────────────
+ * ANSICHTSMODUS: CHEVRONS
+ *
+ * Overlay-Chevrons (Isolation, Selbst-Einklappen, Zweig) gehören zum
+ * Bearbeiten. Im Ansichtsmodus bleibt nur ein bereits eingeklappter
+ * Zweig-Chevron sichtbar – zum Ausklappen.
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree:not(.skill-tree--edit-mode) .skill-node__isolate,
+.skill-tree:not(.skill-tree--edit-mode) .skill-node__self-fold,
+.skill-tree:not(.skill-tree--edit-mode) .skill-node__collapse:not(.skill-node__collapse--folded),
+.skill-tree:not(.skill-tree--edit-mode) .node-branch-controls__isolate,
+.skill-tree:not(.skill-tree--edit-mode) .node-branch-controls__self-fold,
+.skill-tree:not(.skill-tree--edit-mode) .node-branch-controls__collapse:not(.node-branch-controls__collapse--folded) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.skill-tree--glow-heaven-hell,
+.skill-tree--glow-heaven-hell .skill-node {
+  --skill-node-color-common: #c0392b;
+  --skill-node-color-uncommon: #e67e22;
+  --skill-node-color-rare: #d4c418;
+  --skill-node-color-epic: #4c9a2a;
+  --skill-node-color-legendary: #2ecc71;
+  --skill-node-color-mastered: #d9f99d;
+  /* Kanten-Common (Hellrot) auch im Light Mode, statt Neutralgrau. */
+  --skill-node-edge-common: #c0392b;
+
+  --skill-node-glow-common: 0 0 5px color-mix(in srgb, var(--skill-node-color-common) 42%, transparent);
+  --skill-node-glow-uncommon: 0 0 9px color-mix(in srgb, var(--skill-node-color-uncommon) 55%, transparent);
+  --skill-node-glow-rare: 0 0 14px color-mix(in srgb, var(--skill-node-color-rare) 62%, transparent);
+  --skill-node-glow-epic: 0 0 20px color-mix(in srgb, var(--skill-node-color-epic) 72%, transparent);
+  --skill-node-glow-legendary: 0 0 28px color-mix(in srgb, var(--skill-node-color-legendary) 80%, transparent);
+  --skill-node-glow-mastered: 0 0 28px color-mix(in srgb, var(--skill-node-color-mastered) 82%, transparent);
+  --skill-node-glow-mastered-strong: 0 0 38px color-mix(in srgb, var(--skill-node-color-mastered) 92%, transparent);
 }

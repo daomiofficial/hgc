@@ -651,12 +651,9 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       return {ok: false, reason: 'nested'}
     }
 
-    // v1: nur eine Ebene. Ein Tree, der selbst Sub-Trees hat, darf nicht
-    // als Sub-Tree verwendet werden.
-    if ((subTree.composition?.subtrees?.length ?? 0) > 0) {
-      return {ok: false, reason: 'container'}
-    }
-
+    // v1: nur eine Ebene. Trees mit eigenen Sub-Trees dürfen trotzdem als
+    // Referenz/Karte eingebunden werden – die Verweise sind read-only und
+    // beeinflussen die Hierarchie nicht.
     if (wouldCreateCompositionCycle(trees, mainTreeId, subTreeId)) {
       return {ok: false, reason: 'cycle'}
     }

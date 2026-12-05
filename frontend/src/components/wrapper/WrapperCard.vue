@@ -35,7 +35,9 @@
       class="full-width wrapper-card__card"
       :class="{
         'wrapper-card__card--plain': appearance === 'plain',
-        'wrapper-card__card--parchment': appearance === 'parchment',
+        'wrapper-card__card--parchment': appearance === 'parchment' ||
+          appearance === 'parchment-dark',
+        'wrapper-card__card--parchment-dark': appearance === 'parchment-dark',
         'wrapper-card__card--soft': soft
       }"
     >
@@ -72,7 +74,7 @@ const props = defineProps({
     type: String,
     default: 'auto',
     validator: value =>
-      ['auto', 'plain', 'outline', 'elevated', 'parchment'].includes(value)
+      ['auto', 'plain', 'outline', 'elevated', 'parchment', 'parchment-dark'].includes(value)
   },
 
   /*
@@ -154,6 +156,7 @@ const cardFlags = computed(() => {
     case 'outline':
       return {flat: true, bordered: true}
     case 'parchment':
+    case 'parchment-dark':
       // Rahmen und Papierkante zeichnet die eigene CSS-Regel.
       return {flat: true, bordered: false}
     case 'elevated':
@@ -305,6 +308,126 @@ onBeforeUnmount(() => {
 /* Titel in Buchschrift (nur der Seitenkopf, nicht der ganze Inhalt). */
 .wrapper-card__card--parchment :deep(.wrapper-header-title) {
   letter-spacing: 0.5px;
+}
+
+/*
+ * `parchment-dark`: gealtertes, dunkles Papier. Gleiche Kanten-Idee wie
+ * `parchment`, aber dunkle Fläche + helle Tinte, damit es im Dark Mode
+ * nicht wie ein weißes Blatt wirkt.
+ */
+.wrapper-card__card--parchment-dark {
+  color: #f2e6c8;
+
+  background:
+    radial-gradient(
+      circle at 18% 12%,
+      rgba(255, 240, 210, 0.06),
+      transparent 38%
+    ),
+    radial-gradient(
+      ellipse at 82% 24%,
+      rgba(120, 85, 40, 0.25),
+      transparent 52%
+    ),
+    radial-gradient(
+      ellipse at center,
+      #4b3a25 0%,
+      #3f301d 65%,
+      #332617 100%
+    );
+  background-color: #3f301d;
+
+  border-color: #6b5334;
+
+  outline-color: rgba(232, 214, 180, 0.18);
+
+  box-shadow:
+    3px 4px 14px rgba(0, 0, 0, 0.55),
+    inset 0 0 18px rgba(0, 0, 0, 0.45);
+}
+
+.wrapper-card__card--parchment-dark::before {
+  border-color: rgba(232, 214, 180, 0.16);
+}
+
+.wrapper-card__card--parchment-dark::after {
+  mix-blend-mode: screen;
+
+  background:
+    radial-gradient(
+      ellipse at 8% 92%,
+      rgba(200, 160, 90, 0.06),
+      transparent 26%
+    ),
+    radial-gradient(
+      ellipse at 95% 8%,
+      rgba(200, 160, 90, 0.05),
+      transparent 22%
+    );
+}
+
+.wrapper-card__card--parchment-dark :deep(.q-item) {
+  color: inherit;
+}
+
+/*
+ * Papier-Designs sind vom Dark Mode ENTKOPPELT: Quasar setzt auf jeder Karte
+ * im Dark Mode `.q-card--dark` (dunkle Fläche). Hier gewinnt bewusst das
+ * Papier – die Wahl „Pergament" gilt unabhängig von Light/Dark.
+ */
+body.body--dark .wrapper-card__card--parchment.q-card--dark {
+  color: #3d2a16;
+
+  background:
+    radial-gradient(
+      circle at 18% 12%,
+      rgba(255, 255, 255, 0.35),
+      transparent 38%
+    ),
+    radial-gradient(
+      ellipse at 82% 24%,
+      rgba(150, 100, 35, 0.14),
+      transparent 52%
+    ),
+    radial-gradient(
+      ellipse at 30% 88%,
+      rgba(135, 90, 30, 0.18),
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse at center,
+      #f4dfaa 0%,
+      #e8c987 70%,
+      #d5b36c 100%
+    );
+  background-color: #e8c987;
+
+  border-color: #76552d;
+}
+
+body.body--dark .wrapper-card__card--parchment-dark.q-card--dark {
+  color: #f2e6c8;
+
+  background:
+    radial-gradient(
+      circle at 18% 12%,
+      rgba(255, 240, 210, 0.06),
+      transparent 38%
+    ),
+    radial-gradient(
+      ellipse at 82% 24%,
+      rgba(120, 85, 40, 0.25),
+      transparent 52%
+    ),
+    radial-gradient(
+      ellipse at center,
+      #4b3a25 0%,
+      #3f301d 65%,
+      #332617 100%
+    );
+  background-color: #3f301d;
+
+  border-color: #6b5334;
 }
 
 /*

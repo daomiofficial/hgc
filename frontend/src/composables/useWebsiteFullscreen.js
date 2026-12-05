@@ -28,22 +28,20 @@ let listening = false
 let resizeTimer = null
 
 /**
- * Bestätigt F11 über die Fenstermaße. `innerHeight` reicht bei 100 % Zoom;
- * zusätzlich `outerHeight`, damit Browser-Zoom die Erkennung nicht kippt.
+ * Bestätigt F11 über die Fenstermaße – zoom- und skalierungsfest:
+ * Im Browser-Vollbild gibt es kein Chrome, Außen- und Innenmaße sind
+ * identisch. Ein maximiertes Fenster hat immer Titel-/Tab-Leisten
+ * (`outerHeight > innerHeight`) und zählt damit nicht als Vollbild.
  *
  * @returns {boolean}
  */
 function windowLooksFullscreen() {
-  if (typeof screen === 'undefined') {
+  if (typeof window.outerHeight !== 'number') {
     return false
   }
 
-  const fullHeight = window.innerHeight >= screen.height - 2 ||
-    window.outerHeight >= screen.height - 2
-  const fullWidth = window.innerWidth >= screen.width - 2 ||
-    window.outerWidth >= screen.width - 2
-
-  return fullHeight && fullWidth
+  return Math.abs(window.outerHeight - window.innerHeight) <= 2 &&
+    Math.abs(window.outerWidth - window.innerWidth) <= 2
 }
 
 /**
@@ -69,6 +67,9 @@ function applyFullscreenState(active, force = false) {
   fullscreenActive = active
   const headerStore = useLayoutHeaderStore()
   const mode = headerStore.currentMode()
+
+  // Zentrale Sperre: Im auto-Vollbild blockiert der Store jedes Reveal.
+  headerStore.setFullscreenLock(active && mode === 'auto')
 
   if (mode === 'hidden' || mode === 'pinned') {
     return
@@ -140,7 +141,10 @@ function handleResize() {
       return
     }
 
-    // F11 über Esc/Browsermenü beendet? Fenstermaße entscheiden.
+    /*
+     * F11 über Esc/Browsermenü beendet? Die Maße entscheiden (zoomfest:
+     * im Vollbild sind Außen- und Innenmaße identisch).
+     */
     if (
       f11Active &&
       !document.fullscreenElement &&
@@ -161,6 +165,10 @@ function handleKeydown(event) {
      * Tastendruck und wenden den Zustand SOFORT an; die Fenstermaße
      * bestätigen ihn nur nachträglich für den Ausstieg.
      */
+    if (event.repeat) {
+      return
+    }
+
     f11Active = !f11Active
     updateFullscreenState()
     return

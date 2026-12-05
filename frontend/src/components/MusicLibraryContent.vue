@@ -431,6 +431,17 @@
                       flat
                       round
                       size="xs"
+                      icon="mdi-playlist-plus"
+                      class="toolbar-btn"
+                      aria-label="Zur Wiedergabeliste"
+                      @click.stop="addTrackToQueue(track)"
+                    />
+
+                    <q-btn
+                      dense
+                      flat
+                      round
+                      size="xs"
                       icon="mdi-play"
                       class="toolbar-btn"
                       aria-label="Auf der Music-Page abspielen"
@@ -473,6 +484,30 @@
                             <q-icon name="mdi-pencil-outline" />
                           </q-item-section>
                           <q-item-section>Eintrag bearbeiten</q-item-section>
+                        </q-item>
+
+                        <q-separator />
+
+                        <q-item
+                          clickable
+                          v-close-popup
+                          @click.stop="addTrackToQueue(track)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="mdi-playlist-plus" />
+                          </q-item-section>
+                          <q-item-section>Zur Wiedergabeliste</q-item-section>
+                        </q-item>
+
+                        <q-item
+                          clickable
+                          v-close-popup
+                          @click.stop="addTrackToQueue(track, {playNext: true})"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="mdi-playlist-play" />
+                          </q-item-section>
+                          <q-item-section>Als Nächstes</q-item-section>
                         </q-item>
 
                         <q-separator />
@@ -1319,6 +1354,7 @@ const {
   currentTrack,
   playQueue,
   loadQueue,
+  addToQueue,
   pausePlayback,
   focusPlayer
 } = useMusicPlayer()
@@ -2321,6 +2357,22 @@ function removeOnlineEntry(entry) {
 function openTrackEditor(track) {
   editTrackTarget.value = track
   editTrackDialogOpen.value = true
+}
+
+/** Bibliothek/Playlist → Wiedergabeliste (ans Ende oder als Nächstes). */
+function addTrackToQueue(track, options = {}) {
+  if (!track || track.missing) {
+    return
+  }
+
+  if (addToQueue(track, options)) {
+    Notify.create({
+      type: 'positive',
+      message: options.playNext
+        ? 'Als Nächstes eingereiht.'
+        : 'Zur Wiedergabeliste hinzugefügt.'
+    })
+  }
 }
 
 async function saveTrackEdit(payload) {

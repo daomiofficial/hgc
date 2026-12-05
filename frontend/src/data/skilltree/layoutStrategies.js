@@ -12,6 +12,11 @@ export const LAYOUT_STRATEGIES = [
     caption: 'Jeder Skill hängt an einem Eltern-Skill; Familien bleiben als Block zusammen.'
   },
   {
+    value: 'anchored',
+    label: 'Anker (Eltern bleiben zusammen)',
+    caption: 'Haupt-Nodes bleiben dicht beieinander; Unterknoten suchen sich darunter den Platz, statt die Eltern auseinanderzuziehen.'
+  },
+  {
     value: 'hierarchy',
     label: 'Hierarchie',
     caption: 'Jede Verbindung schiebt nach unten – klare Ebenen, dafür breiter.'

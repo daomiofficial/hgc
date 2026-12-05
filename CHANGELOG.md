@@ -27,8 +27,31 @@ Build-Nummer.
 
 ## [Unreleased]
 
+### 05.12.2026
+- **Settings-Menü neu sortiert:** 6 Sektionen mit Tree-Kopf (Name + „Tree“-Badge): Dieser Tree (Design/Color/Glow-Overrides), Global (Design, Color, Glow, Button-Stil), Darstellung (Zoom, Cover, Transparenz, Hover, Fokus), Verbindungen (Stil, Pfeile, Default-Typ, Presets), Layout (Abstände), Fortschritt (Modi, Badges, Glanz, Anzeigen, Level-Namen). Alle bisherigen Funktionen bleiben erhalten.
+- **Sub-Tree als Top-Layer:** Der ausgeklappte Sub-Tree-Canvas hat jetzt einen Blur-Hintergrund (`backdrop-filter: blur(10px)`) mit sanftem Primary-Schleier, Rand und Tiefenschatten; der Hauptbaum darunter wird unscharf, die Ebenen sind klar unterscheidbar.
+- **Layout nur um Sichtbares:** Sortieren/Aufräumen rechnet nur mit sichtbaren Nodes; eingeklappte/ausgeblendete bleiben an ihrer Position (hidden) und beeinflussen das Layout nicht mehr. Gilt für alle Strategien. Ausgeklappte Sub-Trees zählen ausschließlich mit ihrer Titel-Leiste (300×64), nie mit dem großen Canvas; der Frame wird am Titel oben links verschoben.
+- **Layout „Anker“:** Neuer optionaler Modus, bei dem Haupt-/Eltern-Nodes dicht beieinander bleiben; Unterknoten werden darunter platziert und weichen bei Platzmangel nach rechts aus, statt die Eltern auseinanderzuziehen. Im Layout-Dialog wählbar, gespeichert als `skillLayoutPreset: 'anchored'`.
+- **Chevrons nur im Edit-Modus:** Im Ansichtsmodus sind Isolation, Selbst-Einklappen und der offene Zweig-Chevron ausgeblendet; sichtbar bleibt nur ein bereits eingeklappter Zweig (zum Ausklappen). Gilt für Skill-Nodes und alle `NodeBranchControls`-Typen.
+- **Phase C – Per-Tree-Aussehen überall:** Export/Import nimmt `appearance` (Design, Color Design, Glow-System) mit und validiert beim Import; `SkillTreeMiniView`/Fokus-Ansicht nutzt dieselben per-Tree-Overrides inkl. Color-/Glow-Klassen; Mini-Kanten lesen jetzt `--skill-node-color-*`/`--skill-node-edge-common` und folgen damit auch Heaven/Hell.
+- **Design & Color Design pro Tree:** Unter „Design“ zwei neue Selects „Node-Design (dieser Tree)“ und „Color Design (dieser Tree)“; Default = globale Einstellung, eigene Auswahl hat Vorrang. Gespeichert in `treeAppearance[treeId]`, additiv/validiert, beim Tree-Wechsel sofort aktiv.
+- **Heaven/Hell färbt alles:** Gleiche Variablen wie das Color Design, nur Farben – Nodes (Rand/Fläche/Glow), Kanten (auch Common im Light Mode) und Detail-Panel folgen. Little Light bleibt gold-weiß.
+- **Sub-Trees beliebig einbinden:** Die „enthält selbst Sub-Trees“-Sperre ist entfernt – jeder Tree ist als Karte/Frame nutzbar, auch mehrfach und nach dem Entfernen erneut.
+- **Verweis-Regel für Karten-Kanten:** Verbindungen zu Sub-Tree-/Referenzkarten werden beim Laden und beim Verbinden nie „Voraussetzung“; Altbestände werden auf „Verwandt“ normalisiert.
+- **Verweis-Button im Detail-Panel:** Eingebettete Sub-Tree-Nodes zeigen oben rechts (statt Bearbeiten) „Im Original-Tree öffnen“ – wechselt dorthin, klappt Vorfahren auf und zentriert/selektiert den Skill.
+- **Ausklappen vollständig:** „Alles ausklappen“ löst zusätzlich verschachtelte Zweig-Einklappungen unterhalb des Nodes (alle Ebenen), „Eine Ebene“ bleibt beim ersten Level.
+- **Glow-Systeme Phase 2:** Heaven/Hell färbt Titel/Status/Badges mit der Stufenfarbe, Little Light warm-weiß; Icon-Glow skaliert mit der Rarity (Blur 2→14 px) und gilt für Icons wie Cover.
+
+### 05.12.2026 – Fix
+- **F11-Vollbild blendet den Header aus:** Erkennung über `outer ≈ inner` (F11 ohne Chrome, zoomfest); `revealHeader()` respektiert jetzt eine zentrale `fullscreenLock` im Store, die der Vollbild-Watcher im Modus `auto` setzt. Damit sind **alle** Reveal-Pfade (WrapperHeader, Reveal-Menü, SkillTree/Music/WPM, Settings, Questline-Aktionen, Pull-Geste, `syncFromMode`) im Vollbild blockiert. Resize beendet F11 nicht mehr fälschlich, Key-Repeat wird ignoriert.
+
 ### 04.12.2026
+- **Icon-Glow in Neon-Designs:** Icon- und Emblem-Nodes erhalten denselben Farb-/Glow-Filter wie Bild-Cover (`--skill-node-icon-glow`, `drop-shadow`); Little Light nutzt gold-weiß, Rarity/Heaven-Hell die Stufenfarbe. Behebt, dass nur Nodes mit Bild leuchteten.
+- **Farb-Glow pro Tree:** Neue Sektion im Toolbar-Settings-Menü (Override + Tree-Default). Systeme: Rarity, **Little Light** (gold-weiß, Intensität nach Stufe), **Heaven/Hell** (Legendary grün bis Common rot, inkl. Fläche/Rand/Glow). Fallback: Override → Tree-Default → global; gespeichert in `treeAppearance`/`defaultGlowSystem`.
 - **Neue Standard-Designs:** Neue Nutzer starten mit **Neon Full Body Borderless** (`design`) und **Nico Extras (Earth)** (`colorDesign`); bestehende gespeicherte Einstellungen bleiben unverändert.
+
+### 05.12.2026 – Musik
+- **Wiedergabeliste – Default-Funktionen:** `addToQueue` (ans Ende/als Nächstes), `removeFromQueue`, `clearQueue`, `moveQueueItem` in `useMusicPlayer`. Bibliothek (lokal + Online) hat „Zur Wiedergabeliste“/„Als Nächstes“; Music-Page-Zeilen „Aus Wiedergabeliste entfernen“ und ein Leeren-Button im Playlist-Kopf.
 
 ### 03.12.2026
 - **Player-Fokus:** Start aus Bibliothek, Playlist, Zeilen-Play/Pause, Play und Shuffle setzt den Fokus auf die Player-Karte (`focusPlayer` in `useMusicPlayer`), damit Space/Pfeile/M/L sofort greifen.

@@ -3,6 +3,8 @@
     class="skill-tree skill-tree--fixed-node-size skill-tree-mini"
     :class="[
       `skill-tree--${designId}`,
+      `skill-tree--colors-${colorDesignId}`,
+      `skill-tree--glow-${glowSystem}`,
       `skill-tree--buttons-${skillTreeSettingsStore.buttonDesign}`
     ]"
   >
@@ -145,11 +147,37 @@ onBeforeUnmount(() => {
   clearTimeout(centerTreeTimer)
 })
 
-const designId = computed(() =>
-  skillTreeDesigns[skillTreeSettingsStore.design]
+const treeAppearance = computed(
+  () => skillTreeSettingsStore.treeAppearance?.[props.treeId] ?? {}
+)
+
+const designId = computed(() => {
+  const override = treeAppearance.value.design
+
+  if (override && override !== 'default' && skillTreeDesigns[override]) {
+    return override
+  }
+
+  return skillTreeDesigns[skillTreeSettingsStore.design]
     ? skillTreeSettingsStore.design
     : 'arcane'
-)
+})
+
+const colorDesignId = computed(() => {
+  const override = treeAppearance.value.colorDesign
+
+  return override && override !== 'default'
+    ? override
+    : skillTreeSettingsStore.colorDesign
+})
+
+const glowSystem = computed(() => {
+  const override = treeAppearance.value.glowSystem
+
+  return override && override !== 'default'
+    ? override
+    : skillTreeSettingsStore.defaultGlowSystem
+})
 
 // Gespeicherter Stand hat Vorrang; Seeds dienen als Fallback für Trees,
 // die noch nie auf der normalen Skilltree-Seite geöffnet wurden.
@@ -256,16 +284,19 @@ const flowNodes = computed(() =>
 )
 
 const EDGE_RARITY_COLORS = {
-  common: '#d1d5db',
-  uncommon: '#22c55e',
-  rare: '#3b82f6',
-  epic: '#a855f7',
-  legendary: '#f97316'
+  common: 'var(--skill-node-color-common, #d1d5db)',
+  uncommon: 'var(--skill-node-color-uncommon, #22c55e)',
+  rare: 'var(--skill-node-color-rare, #3b82f6)',
+  epic: 'var(--skill-node-color-epic, #a855f7)',
+  legendary: 'var(--skill-node-color-legendary, #f97316)'
 }
+
+const EDGE_MASTERED_COLOR = 'var(--skill-node-color-mastered, #f6c453)'
 
 const flowEdges = computed(() => {
   const nodeById = new Map(flowNodes.value.map(node => [node.id, node]))
-  const activeEdgeColor = $q.dark.isActive ? '#d1d5db' : '#94a3b8'
+  const inactiveFallback = $q.dark.isActive ? '#d1d5db' : '#94a3b8'
+  const activeEdgeColor = `var(--skill-node-edge-common, ${inactiveFallback})`
 
   return rawEdges.value
     .filter(edge => nodeById.has(edge.source) && nodeById.has(edge.target))
@@ -274,11 +305,11 @@ const flowEdges = computed(() => {
       const state = target?.data?.state ?? 'locked'
       const rarity = target?.data?.rarity ?? 'common'
 
-      let edgeColor = activeEdgeColor
+      let edgeColor = `var(--skill-node-edge-inactive, ${inactiveFallback})`
       let edgeOpacity = 1
 
       if (state === 'mastered') {
-        edgeColor = '#f6c453'
+        edgeColor = EDGE_MASTERED_COLOR
       } else if (state === 'active') {
         edgeColor = rarity === 'common'
           ? activeEdgeColor

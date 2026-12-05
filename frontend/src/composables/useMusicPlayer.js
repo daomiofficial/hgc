@@ -313,6 +313,131 @@ function loadQueue(tracks, label = '') {
   return true
 }
 
+/**
+ * Hängt Titel an die Wiedergabeliste an oder schiebt sie als Nächstes ein.
+ * Eine leere Queue wird nur befüllt (kein Autoplay).
+ */
+function addToQueue(tracks, {playNext = false} = {}) {
+  const items = (Array.isArray(tracks) ? tracks : [tracks]).filter(Boolean)
+
+  if (!items.length) {
+    return false
+  }
+
+  if (!queue.value.length || queueIndex.value < 0) {
+    queue.value = [...items]
+    queueIndex.value = 0
+    currentTrack.value = items[0]
+    currentTime.value = 0
+    duration.value = 0
+    isPlayerVisible.value = true
+
+    return true
+  }
+
+  const insertAt = playNext
+    ? Math.min(queueIndex.value + 1, queue.value.length)
+    : queue.value.length
+
+  queue.value = [
+    ...queue.value.slice(0, insertAt),
+    ...items,
+    ...queue.value.slice(insertAt)
+  ]
+
+  if (insertAt <= queueIndex.value) {
+    queueIndex.value += items.length
+  }
+
+  return true
+}
+
+/** Entfernt einen Eintrag; läuft der aktuelle, übernimmt der nächste. */
+async function removeFromQueue(index) {
+  if (index < 0 || index >= queue.value.length) {
+    return false
+  }
+
+  const wasCurrent = index === queueIndex.value
+  const wasPlaying = isPlaying.value
+  const next = queue.value.filter((_, itemIndex) => itemIndex !== index)
+
+  if (!next.length) {
+    clearQueue()
+    return true
+  }
+
+  queue.value = next
+
+  if (index < queueIndex.value) {
+    queueIndex.value -= 1
+    return true
+  }
+
+  if (wasCurrent) {
+    queueIndex.value = Math.min(index, next.length - 1)
+
+    if (wasPlaying) {
+      await loadQueueIndex(queueIndex.value)
+    } else {
+      currentTrack.value = next[queueIndex.value]
+      currentTime.value = 0
+      duration.value = 0
+    }
+  }
+
+  return true
+}
+
+/** Leert die Wiedergabeliste und stoppt die Wiedergabe. */
+function clearQueue() {
+  const player = getAudio()
+
+  if (player) {
+    player.pause()
+    player.removeAttribute('src')
+    player.load()
+  }
+
+  revokeObjectUrl()
+  resetPlaybackState()
+
+  queue.value = []
+  queueIndex.value = -1
+  queueLabel.value = ''
+  currentTrack.value = null
+  isPlaying.value = false
+  error.value = ''
+}
+
+/** Verschiebt einen Eintrag in der Wiedergabeliste (aktueller folgt mit). */
+function moveQueueItem(from, to) {
+  const length = queue.value.length
+
+  if (
+    from === to ||
+    from < 0 || to < 0 ||
+    from >= length || to >= length
+  ) {
+    return false
+  }
+
+  const items = [...queue.value]
+  const [moved] = items.splice(from, 1)
+  items.splice(to, 0, moved)
+  queue.value = items
+
+  if (queueIndex.value === from) {
+    queueIndex.value = to
+  } else if (from < queueIndex.value && to >= queueIndex.value) {
+    queueIndex.value -= 1
+  } else if (from > queueIndex.value && to <= queueIndex.value) {
+    queueIndex.value += 1
+  }
+
+  return true
+}
+
 async function playFile(file) {
   if (!file) {
     return false
@@ -519,6 +644,10 @@ export function useMusicPlayer() {
     playFile,
     playQueue,
     loadQueue,
+    addToQueue,
+    removeFromQueue,
+    clearQueue,
+    moveQueueItem,
     togglePlay,
     seek,
     next,

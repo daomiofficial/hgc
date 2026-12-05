@@ -14,7 +14,10 @@
       />
     </div>
 
-    <wrapper-card class="storyline-page__wrapper">
+    <wrapper-card
+      class="storyline-page__wrapper"
+      :appearance="cardStyleOption.appearance"
+    >
       <wrapper-header
         :title="$t('navigation.tools.storyline.title')"
         :title-short="$t('navigation.tools.storyline.shortTitle')"
@@ -121,6 +124,24 @@
               self="top right"
             >
               <q-list class="storyline-view-menu">
+                <!-- Karten-Stil: eine schmale Leiste über dem Design-Abschnitt. -->
+                <div class="storyline-view-menu__stylebar">
+                  <q-btn
+                    class="toolbar-btn"
+                    flat
+                    round
+                    dense
+                    :color="cardStyleOption.color"
+                    :icon="cardStyleOption.icon"
+                    :aria-label="`Karten-Stil: ${cardStyleOption.label}`"
+                    @click="cycleCardStyle"
+                  >
+                    <q-tooltip>
+                      Karten-Stil: {{ cardStyleOption.label }}
+                    </q-tooltip>
+                  </q-btn>
+                </div>
+
                 <q-expansion-item
                   v-model="designSettingsOpen"
                   group="storyline-settings"
@@ -256,15 +277,16 @@
           <q-btn
             class="toolbar-btn storyline__archive-btn"
             flat
+            round
             dense
-            no-caps
+            size="12px"
             color="primary"
             :icon="hasMoreOlderDays
-              ? 'mdi-archive-arrow-up-outline'
-              : 'mdi-archive-arrow-down-outline'"
-            :label="hasMoreOlderDays
-              ? 'Ältere Nachrichten laden'
-              : 'Nur Session anzeigen'"
+              ? 'mdi-chevron-down'
+              : 'mdi-chevron-up'"
+            :aria-label="hasMoreOlderDays
+              ? 'Älteren Tag laden'
+              : 'Ältere Tage ausblenden'"
             @click="hasMoreOlderDays ? loadOlderDay() : resetOlderDays()"
           >
             <q-tooltip>
@@ -2027,6 +2049,31 @@ const showHint = computed({
 
 // Settings-Akkordeon: Design offen, Narrator zugeklappt.
 const designSettingsOpen = ref(true)
+
+/*
+ * Karten-Stil der Storyline-Karte: Ein Icon-Button im Zahnrad-Menü zykelt
+ * durch die vorhandenen WrapperCard-Appearance-Varianten. Die Button-Farbe
+ * zeigt den aktiven Stil.
+ */
+const CARD_STYLE_OPTIONS = [
+  {label: 'Standard', appearance: 'auto', color: 'primary', icon: 'mdi-card-outline'},
+  {label: 'Ohne Hintergrund', appearance: 'plain', color: 'grey-6', icon: 'mdi-card-text-outline'},
+  {label: 'Rahmen', appearance: 'outline', color: 'blue-grey-5', icon: 'mdi-checkbox-blank-outline'},
+  {label: 'Erhaben', appearance: 'elevated', color: 'deep-purple-4', icon: 'mdi-layers-outline'},
+  {label: 'Pergament', appearance: 'parchment', color: 'brown-4', icon: 'mdi-script-text-outline'},
+  {label: 'Pergament dunkel', appearance: 'parchment-dark', color: 'brown-9', icon: 'mdi-script-text-outline'}
+]
+
+const cardStyleIndex = ref(0)
+
+const cardStyleOption = computed(
+  () => CARD_STYLE_OPTIONS[cardStyleIndex.value] ?? CARD_STYLE_OPTIONS[0]
+)
+
+function cycleCardStyle() {
+  cardStyleIndex.value =
+    (cardStyleIndex.value + 1) % CARD_STYLE_OPTIONS.length
+}
 const narratorSettingsOpen = ref(false)
 const narratorImageFile = ref(null)
 
@@ -6894,6 +6941,18 @@ onMounted(async () => {
 
 .storyline-view-menu {
   width: min(400px, 92vw);
+}
+
+/* Schmale Stil-Leiste über dem Design-Abschnitt (Karten-Stil-Zyklus). */
+.storyline-view-menu__stylebar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+
+  min-height: 30px;
+  padding: 2px 10px;
+
+  border-bottom: 1px solid rgba(128, 128, 128, 0.18);
 }
 
 .storyline-view-menu__section {

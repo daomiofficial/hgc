@@ -84,6 +84,10 @@ export const useSkillTreeSettingsStore = defineStore(
       // Farbsatz der Rarity-Farben (Default, Neon, Nico Air/Earth, Pastel,
       // Inferno, Heatmap) – Standard für neue Nutzer: Nico Extras (Earth).
       colorDesign: 'nico-earth',
+      // Glow-/Farbsystem: 'rarity' (Default), 'little-light', 'heaven-hell'.
+      defaultGlowSystem: 'rarity',
+      // Pro Tree: {glowSystem: 'default'|'rarity'|'little-light'|'heaven-hell'}
+      treeAppearance: {},
       // Fokus-Hervorhebung (Phase 2): 'off' = bisheriges Verhalten,
       // 'focus' = reine Fokus-Staffel, 'focus-default' = State-Dämpfung
       // plus Fokus-Glow.
@@ -186,6 +190,8 @@ export const useSkillTreeSettingsStore = defineStore(
     const nodeHoverZoom = ref(defaults.nodeHoverZoom)
     const design = ref(defaults.design)
     const colorDesign = ref(defaults.colorDesign)
+    const defaultGlowSystem = ref(defaults.defaultGlowSystem)
+    const treeAppearance = ref({...defaults.treeAppearance})
     const focusMode = ref(defaults.focusMode)
     const nodeProgressModes = ref([...defaults.nodeProgressModes])
     const nodeBadgePlacement = ref(defaults.nodeBadgePlacement)
@@ -277,24 +283,17 @@ export const useSkillTreeSettingsStore = defineStore(
       // Das frühere "Neon Shadow Inside" heißt jetzt "Neon Shadow Inset".
       const legacyNeonShadowInside = saved.design === 'neon-shadow-inside'
 
-      design.value = legacyArcaneGlow
-        ? 'arcane'
-        : legacyNeonShadowInside
-          ? 'neon-shadow-inset'
-          : ([
-            'modern',
-            'fantasy',
-            'arcane',
-            'neon-shadow',
-            'neon',
-            'neon-shadow-inset',
-            'neon-full-body',
-            'neon-full-body-borderless'
-          ].includes(saved.design)
-            ? saved.design
-            : defaults.design)
-
-      colorDesign.value = [
+      const validDesignIds = [
+        'modern',
+        'fantasy',
+        'arcane',
+        'neon-shadow',
+        'neon',
+        'neon-shadow-inset',
+        'neon-full-body',
+        'neon-full-body-borderless'
+      ]
+      const validColorDesignIds = [
         'default',
         'neon',
         'nico',
@@ -302,13 +301,61 @@ export const useSkillTreeSettingsStore = defineStore(
         'pastel',
         'inferno',
         'heatmap'
-      ].includes(saved.colorDesign)
+      ]
+
+      design.value = legacyArcaneGlow
+        ? 'arcane'
+        : legacyNeonShadowInside
+          ? 'neon-shadow-inset'
+          : (validDesignIds.includes(saved.design)
+            ? saved.design
+            : defaults.design)
+
+      colorDesign.value = validColorDesignIds.includes(saved.colorDesign)
         ? saved.colorDesign
         : defaults.colorDesign
 
       focusMode.value = ['off', 'focus', 'focus-default'].includes(saved.focusMode)
         ? saved.focusMode
         : defaults.focusMode
+
+      const glowSystems = ['rarity', 'little-light', 'heaven-hell']
+      defaultGlowSystem.value = glowSystems.includes(saved.defaultGlowSystem)
+        ? saved.defaultGlowSystem
+        : defaults.defaultGlowSystem
+
+      const savedAppearance =
+        saved.treeAppearance &&
+        typeof saved.treeAppearance === 'object' &&
+        !Array.isArray(saved.treeAppearance)
+          ? saved.treeAppearance
+          : {}
+      const appearance = {}
+
+      for (const [treeId, entry] of Object.entries(savedAppearance)) {
+        if (!treeId || !entry || typeof entry !== 'object') {
+          continue
+        }
+
+        const system = entry.glowSystem === 'default' ||
+          glowSystems.includes(entry.glowSystem)
+          ? entry.glowSystem
+          : 'default'
+
+        appearance[treeId] = {
+          glowSystem: system,
+          design: entry.design === 'default' ||
+            validDesignIds.includes(entry.design)
+            ? entry.design
+            : 'default',
+          colorDesign: entry.colorDesign === 'default' ||
+            validColorDesignIds.includes(entry.colorDesign)
+            ? entry.colorDesign
+            : 'default'
+        }
+      }
+
+      treeAppearance.value = appearance
 
       // Migration des früheren Einzel-Stils auf die kombinierbaren Bausteine.
       const legacyProgressStyle = saved.nodeProgressStyle
@@ -539,6 +586,8 @@ export const useSkillTreeSettingsStore = defineStore(
         design: design.value,
         colorDesign: colorDesign.value,
         focusMode: focusMode.value,
+        defaultGlowSystem: defaultGlowSystem.value,
+        treeAppearance: treeAppearance.value,
         nodeProgressModes: nodeProgressModes.value,
         nodeBadgePlacement: nodeBadgePlacement.value,
         coverLayout: coverLayout.value,
@@ -626,6 +675,8 @@ export const useSkillTreeSettingsStore = defineStore(
       design.value = defaults.design
       colorDesign.value = defaults.colorDesign
       focusMode.value = defaults.focusMode
+      defaultGlowSystem.value = defaults.defaultGlowSystem
+      treeAppearance.value = {...defaults.treeAppearance}
       nodeProgressModes.value = [...defaults.nodeProgressModes]
       nodeBadgePlacement.value = defaults.nodeBadgePlacement
       coverLayout.value = defaults.coverLayout
@@ -692,6 +743,8 @@ export const useSkillTreeSettingsStore = defineStore(
       design,
       colorDesign,
       focusMode,
+      defaultGlowSystem,
+      treeAppearance,
       nodeProgressModes,
       nodeBadgePlacement,
       coverLayout,

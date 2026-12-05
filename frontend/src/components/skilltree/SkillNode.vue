@@ -1882,6 +1882,10 @@ const stateLabel = computed(() => {
   --skill-node-focus-opacity: 1;
   --skill-node-focus-glow: 0 0 0 transparent;
 
+  // Glow-Farbe für Icon/Emblem im Node (Bild-Cover und Icon gleich).
+  --skill-node-icon-glow: var(--skill-node-rarity-color);
+  --skill-node-icon-glow-blur: 3px;
+
   min-width: 160px;
   padding: 16px;
 
@@ -2820,6 +2824,111 @@ const stateLabel = computed(() => {
   // Auswahl bleibt immer voll sichtbar, auch bei „Rest“.
   .skill-tree--focus-tiers &.skill-node--detail-selected {
     --skill-node-focus-opacity: 1;
+  }
+
+  // ─────────────────────────────────────────
+  // COLOR-/GLOW-SYSTEME (pro Tree)
+  //
+  // Little Light: Rarity wird nur zur Helligkeit, Farbe bleibt
+  // golden-weiß. Heaven/Hell: invertierte Bewertungsskala (legendary
+  // grün = Himmel, common rot = Hölle) inklusive Rarity-Fläche/Rand.
+  // ─────────────────────────────────────────
+
+  .skill-tree--glow-little-light &.skill-node--rarity-common {
+    --skill-node-glow: 0 0 5px rgba(255, 240, 200, 0.3);
+    --skill-node-icon-glow: #fff3c4;
+    --skill-node-icon-glow-blur: 2px;
+  }
+
+  .skill-tree--glow-little-light &.skill-node--rarity-uncommon {
+    --skill-node-glow: 0 0 9px rgba(255, 236, 180, 0.42);
+    --skill-node-icon-glow: #fff3c4;
+    --skill-node-icon-glow-blur: 4px;
+  }
+
+  .skill-tree--glow-little-light &.skill-node--rarity-rare {
+    --skill-node-glow: 0 0 13px rgba(255, 232, 160, 0.55);
+    --skill-node-icon-glow: #fff3c4;
+    --skill-node-icon-glow-blur: 6px;
+  }
+
+  .skill-tree--glow-little-light &.skill-node--rarity-epic {
+    --skill-node-glow: 0 0 18px rgba(255, 228, 140, 0.68);
+    --skill-node-icon-glow: #fff3c4;
+    --skill-node-icon-glow-blur: 9px;
+  }
+
+  .skill-tree--glow-little-light &.skill-node--rarity-legendary {
+    --skill-node-glow: 0 0 26px rgba(255, 224, 120, 0.85);
+    --skill-node-icon-glow: #fff3c4;
+    --skill-node-icon-glow-blur: 12px;
+  }
+
+  .skill-tree--glow-little-light &.skill-node--mastered {
+    --skill-node-glow: 0 0 30px rgba(255, 248, 220, 0.95);
+    --skill-node-glow-mastered: 0 0 30px rgba(255, 248, 220, 0.95);
+    --skill-node-glow-mastered-strong: 0 0 42px rgba(255, 250, 235, 1);
+    --skill-node-icon-glow: #fff8dc;
+  }
+
+  .skill-tree--glow-heaven-hell &.skill-node--rarity-common {
+    --skill-node-icon-glow-blur: 3px;
+  }
+
+  .skill-tree--glow-heaven-hell &.skill-node--rarity-uncommon {
+    --skill-node-icon-glow-blur: 5px;
+  }
+
+  .skill-tree--glow-heaven-hell &.skill-node--rarity-rare {
+    --skill-node-icon-glow-blur: 8px;
+  }
+
+  .skill-tree--glow-heaven-hell &.skill-node--rarity-epic {
+    --skill-node-icon-glow-blur: 11px;
+  }
+
+  .skill-tree--glow-heaven-hell &.skill-node--rarity-legendary {
+    --skill-node-icon-glow-blur: 14px;
+  }
+
+  // Titel/Badges ziehen im Heaven/Hell-System mit der Stufenfarbe mit.
+  .skill-tree--glow-heaven-hell & {
+    .skill-node__title {
+      color: color-mix(in srgb, var(--skill-node-rarity-color) 45%, white);
+
+      text-shadow:
+        0 0 8px var(--skill-node-rarity-color),
+        0 0 20px color-mix(in srgb, var(--skill-node-rarity-color) 55%, transparent);
+    }
+
+    .skill-node__state {
+      border-color: color-mix(in srgb, var(--skill-node-rarity-color) 70%, white);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--skill-node-rarity-color) 55%, transparent);
+    }
+
+    .skill-node__level-badge,
+    .skill-node__value-badge,
+    .skill-node__xp-badge,
+    .skill-node__focus-badge {
+      box-shadow: 0 0 8px color-mix(in srgb, var(--skill-node-rarity-color) 55%, transparent);
+    }
+  }
+
+  // Little Light: Titel/Badges bleiben warm-weiß, Intensität folgt der Stufe.
+  .skill-tree--glow-little-light & {
+    .skill-node__title {
+      text-shadow:
+        0 0 8px rgba(255, 240, 200, 0.55),
+        0 0 18px rgba(255, 245, 210, 0.35);
+    }
+
+    .skill-node__state,
+    .skill-node__level-badge,
+    .skill-node__value-badge,
+    .skill-node__xp-badge,
+    .skill-node__focus-badge {
+      box-shadow: 0 0 8px rgba(255, 245, 210, 0.45);
+    }
   }
 
   // ─────────────────────────────────────────

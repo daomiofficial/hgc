@@ -3,8 +3,9 @@
   <div
     class="skill-tree"
     :class="[
-      `skill-tree--${skillTreeSettingsStore.design}`,
-      `skill-tree--colors-${skillTreeSettingsStore.colorDesign}`,
+      `skill-tree--${activeDesignId}`,
+      `skill-tree--colors-${activeColorDesign}`,
+      `skill-tree--glow-${activeGlowSystem}`,
       `skill-tree--buttons-${skillTreeSettingsStore.buttonDesign}`,
       'skill-tree--fixed-node-size',
       {
@@ -14,7 +15,8 @@
       {
         'skill-tree--selection-mode': isSelectionMode,
         'skill-tree--space-panning': isSpacePanning,
-        'skill-tree--node-zoom2x': skillTreeSettingsStore.nodeHoverZoom
+        'skill-tree--node-zoom2x': skillTreeSettingsStore.nodeHoverZoom,
+        'skill-tree--edit-mode': isEditMode
       }
     ]"
     :style="menuScaleStyle"
@@ -1201,35 +1203,97 @@
                 Skilltree-Einstellungen
               </q-item-label>
 
-              <!-- DESIGN -->
+              <div class="skill-tree-settings__scope-line">
+                <span class="skill-tree-settings__scope-name">
+                  {{ activeSkillTreeTitle }}
+                </span>
+                <span class="skill-tree-settings__scope-badge">Tree</span>
+              </div>
+
+              <q-separator/>
+
+              <!-- DIESER TREE -->
               <q-expansion-item
                 group="skilltree-settings"
-                icon="mdi-palette-outline"
-                label="Design"
-                caption="Look, Effekte und Verbindungen"
+                icon="mdi-file-tree-outline"
+                label="Dieser Tree"
+                caption="Overrides nur für diesen Skilltree"
                 default-opened
               >
                 <q-separator inset/>
 
                 <q-list dense class="skill-tree-settings__section">
-                  <div
-                    class="skill-tree-settings__field skill-tree-settings__field--inline skill-tree-settings__toggle-row"
-                    @click="skillTreeSettingsStore.nodeHoverZoom = !skillTreeSettingsStore.nodeHoverZoom"
-                  >
-                    <div class="skill-tree-settings__label">
-                      Zoom x2 on hover/select
-                    </div>
-
-                    <q-toggle
-                      v-model="skillTreeSettingsStore.nodeHoverZoom"
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="treeDesignOverride"
+                      :options="treeDesignOptions"
+                      emit-value
+                      map-options
                       dense
-                      size="32px"
-                      color="primary"
-                      aria-label="Nodes bei Hover oder Einzelauswahl vergrößern"
-                      @click.stop
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      label="Node-Design (dieser Tree)"
+                      class="skill-tree-settings__select"
                     />
+
+                    <div class="skill-tree-settings__hint">
+                      Default = globales Design; eigene Auswahl hat Vorrang.
+                    </div>
                   </div>
 
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="treeColorDesignOverride"
+                      :options="treeColorDesignOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      label="Color Design (dieser Tree)"
+                      class="skill-tree-settings__select"
+                    />
+
+                    <div class="skill-tree-settings__hint">
+                      Default = globale Palette; eigene Auswahl hat Vorrang.
+                    </div>
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="treeGlowOverride"
+                      :options="glowSystemOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      label="Color System (dieser Tree)"
+                      class="skill-tree-settings__select"
+                    />
+
+                    <div class="skill-tree-settings__hint">
+                      Default = globales System; eigene Auswahl hat Vorrang.
+                    </div>
+                  </div>
+                </q-list>
+              </q-expansion-item>
+
+              <q-separator/>
+
+              <!-- GLOBAL -->
+              <q-expansion-item
+                group="skilltree-settings"
+                icon="mdi-earth"
+                label="Global"
+                caption="Standard für alle Trees ohne Override"
+              >
+                <q-separator inset/>
+
+                <q-list dense class="skill-tree-settings__section">
                   <div class="skill-tree-settings__field">
                     <q-select
                       v-model="skillTreeSettingsStore.design"
@@ -1264,7 +1328,27 @@
                     />
 
                     <div class="skill-tree-settings__hint">
-                      Default = aktuelle Farben, Neon = helle Neon-Palette.
+                      Globale Rarity-Palette für Nodes und Kanten.
+                    </div>
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.defaultGlowSystem"
+                      :options="defaultGlowSystemOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      label="Default Color System"
+                      class="skill-tree-settings__select"
+                    />
+
+                    <div class="skill-tree-settings__hint">
+                      Rarity = Standard, Little Light = gold-weiß nach Stufe,
+                      Heaven/Hell = Bewertungsskala.
                     </div>
                   </div>
 
@@ -1285,107 +1369,6 @@
                       class="skill-tree-settings__button-style"
                     />
                   </div>
-
-                  <div class="skill-tree-settings__field">
-                    <div class="skill-tree-settings__label">
-                      Fortschritt am Node
-                    </div>
-
-                    <q-option-group
-                      :model-value="skillTreeSettingsStore.nodeProgressModes"
-                      :options="progressModeOptions"
-                      type="checkbox"
-                      dense
-                      class="skill-tree-settings__progress-modes"
-                      @update:model-value="
-                        value => skillTreeSettingsStore.nodeProgressModes = value
-                      "
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      Mehrfachauswahl: Kreise, Balken, Striche und Rahmen
-                      lassen sich kombinieren. Ist XP aus, wird nur Mastery
-                      gezeigt.
-                    </div>
-
-                    <div
-                      class="skill-tree-settings__subfield"
-                      :class="{
-                        'skill-tree-settings__subfield--disabled':
-                          !badgeModeActive
-                      }"
-                    >
-                      <div class="skill-tree-settings__label">
-                        Kreise platzieren
-                      </div>
-
-                      <q-btn-toggle
-                        v-model="skillTreeSettingsStore.nodeBadgePlacement"
-                        :options="badgePlacementOptions"
-                        :disable="!badgeModeActive"
-                        no-caps
-                        dense
-                        unelevated
-                        toggle-color="primary"
-                        class="skill-tree-settings__badge-placement"
-                      />
-
-                      <div class="skill-tree-settings__hint">
-                        Inline = im Node. Am Rand = halb außen an den
-                        unteren Ecken.
-                      </div>
-                    </div>
-                  </div>
-
-                  <q-item
-                    tag="label"
-                    dense
-                    class="skill-tree-settings__option"
-                  >
-                    <q-item-section>
-                      <q-item-label>Balken-Glanz</q-item-label>
-                      <q-item-label caption>
-                        Glanz-Effekt auf Fortschrittsbalken.
-                      </q-item-label>
-                    </q-item-section>
-
-                    <q-item-section side>
-                      <q-toggle
-                        v-model="skillTreeSettingsStore.masteryShine"
-                        dense
-                      />
-                    </q-item-section>
-                  </q-item>
-
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="skillTreeSettingsStore.connectionStyle"
-                      :options="connectionStyleOptions"
-                      option-label="label"
-                      option-value="value"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      label="Connection Style"
-                      class="skill-tree-settings__select"
-                    >
-                      <template #option="scope">
-                        <q-item v-bind="scope.itemProps">
-                          <q-item-section>
-                            <q-item-label>{{ scope.opt.label }}</q-item-label>
-                            <q-item-label caption>
-                              {{ scope.opt.caption }}
-                            </q-item-label>
-                          </q-item-section>
-                        </q-item>
-                      </template>
-                    </q-select>
-
-                    <div class="skill-tree-settings__hint">
-                      {{ connectionStyleHint }}
-                    </div>
-                  </div>
                 </q-list>
               </q-expansion-item>
 
@@ -1396,11 +1379,29 @@
                 group="skilltree-settings"
                 icon="mdi-tune"
                 label="Darstellung"
-                caption="Bild, Transparenz und Pfeile"
+                caption="Bild, Hover und Fokus"
               >
                 <q-separator inset/>
 
                 <q-list dense class="skill-tree-settings__section">
+                  <div
+                    class="skill-tree-settings__field skill-tree-settings__field--inline skill-tree-settings__toggle-row"
+                    @click="skillTreeSettingsStore.nodeHoverZoom = !skillTreeSettingsStore.nodeHoverZoom"
+                  >
+                    <div class="skill-tree-settings__label">
+                      Zoom x2 on hover/select
+                    </div>
+
+                    <q-toggle
+                      v-model="skillTreeSettingsStore.nodeHoverZoom"
+                      dense
+                      size="32px"
+                      color="primary"
+                      aria-label="Nodes bei Hover oder Einzelauswahl vergrößern"
+                      @click.stop
+                    />
+                  </div>
+
                   <q-item
                     dense
                     class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
@@ -1483,6 +1484,50 @@
                       Fokus + Default = Staffel plus Zustands-Dämpfung.
                     </div>
                   </div>
+                </q-list>
+              </q-expansion-item>
+
+              <q-separator/>
+
+              <!-- VERBINDUNGEN -->
+              <q-expansion-item
+                group="skilltree-settings"
+                icon="mdi-vector-polyline"
+                label="Verbindungen"
+                caption="Stil, Pfeile und Presets"
+              >
+                <q-separator inset/>
+
+                <q-list dense class="skill-tree-settings__section">
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.connectionStyle"
+                      :options="connectionStyleOptions"
+                      option-label="label"
+                      option-value="value"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      label="Connection Style"
+                      class="skill-tree-settings__select"
+                    >
+                      <template #option="scope">
+                        <q-item v-bind="scope.itemProps">
+                          <q-item-section>
+                            <q-item-label>{{ scope.opt.label }}</q-item-label>
+                            <q-item-label caption>
+                              {{ scope.opt.caption }}
+                            </q-item-label>
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-select>
+
+                    <div class="skill-tree-settings__hint">
+                      {{ connectionStyleHint }}
+                    </div>
+                  </div>
 
                   <q-item
                     dense
@@ -1503,64 +1548,6 @@
                     </q-item-section>
 
                     <q-tooltip>Pfeilspitze am Kantenende.</q-tooltip>
-                  </q-item>
-                </q-list>
-              </q-expansion-item>
-
-              <q-separator/>
-
-              <!-- LAYOUT -->
-              <q-expansion-item
-                group="skilltree-settings"
-                icon="mdi-view-dashboard-outline"
-                label="Layout"
-                caption="Abstände und neue Verbindungen"
-              >
-                <q-separator inset/>
-
-                <q-list dense class="skill-tree-settings__section">
-                  <q-item
-                    tag="label"
-                    dense
-                    class="skill-tree-settings__option skill-tree-settings__option--compact"
-                  >
-                    <q-item-section>
-                      <q-item-label>Narrow</q-item-label>
-                      <q-item-label caption>
-                        Kompakte Abstände im Auto-Layout.
-                      </q-item-label>
-                    </q-item-section>
-
-                    <q-item-section side>
-                      <q-radio
-                        v-model="skillTreeSettingsStore.layoutSpacing"
-                        val="narrow"
-                        size="xs"
-                        dense
-                      />
-                    </q-item-section>
-                  </q-item>
-
-                  <q-item
-                    tag="label"
-                    dense
-                    class="skill-tree-settings__option skill-tree-settings__option--compact"
-                  >
-                    <q-item-section>
-                      <q-item-label>Wide</q-item-label>
-                      <q-item-label caption>
-                        Mehr Luft zwischen den Nodes.
-                      </q-item-label>
-                    </q-item-section>
-
-                    <q-item-section side>
-                      <q-radio
-                        v-model="skillTreeSettingsStore.layoutSpacing"
-                        val="wide"
-                        size="xs"
-                        dense
-                      />
-                    </q-item-section>
                   </q-item>
 
                   <div class="skill-tree-settings__field">
@@ -1609,6 +1596,97 @@
                       </template>
                     </q-select>
                   </div>
+
+                  <q-separator/>
+
+                  <div class="skill-tree-settings__section-title">
+                    Presets
+                  </div>
+
+                  <q-item
+                    v-for="preset in connectionPresets"
+                    :key="preset.id"
+                    clickable
+                    v-close-popup
+                    @click="applyConnectionPreset(preset)"
+                  >
+                    <q-item-section avatar>
+                      <q-icon
+                        :name="preset.icon"
+                        size="18px"
+                      />
+                    </q-item-section>
+
+                    <q-item-section>
+                      <q-item-label>{{ preset.label }}</q-item-label>
+                      <q-item-label caption>{{ preset.caption }}</q-item-label>
+                    </q-item-section>
+
+                    <q-item-section
+                      v-if="isConnectionPresetActive(preset)"
+                      side
+                    >
+                      <q-icon name="check" size="16px"/>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-expansion-item>
+
+              <q-separator/>
+
+              <!-- LAYOUT -->
+              <q-expansion-item
+                group="skilltree-settings"
+                icon="mdi-view-dashboard-outline"
+                label="Layout"
+                caption="Abstände, Sortierung und Main-Pfad"
+              >
+                <q-separator inset/>
+
+                <q-list dense class="skill-tree-settings__section">
+                  <q-item
+                    tag="label"
+                    dense
+                    class="skill-tree-settings__option skill-tree-settings__option--compact"
+                  >
+                    <q-item-section>
+                      <q-item-label>Narrow</q-item-label>
+                      <q-item-label caption>
+                        Kompakte Abstände im Auto-Layout.
+                      </q-item-label>
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-radio
+                        v-model="skillTreeSettingsStore.layoutSpacing"
+                        val="narrow"
+                        size="xs"
+                        dense
+                      />
+                    </q-item-section>
+                  </q-item>
+
+                  <q-item
+                    tag="label"
+                    dense
+                    class="skill-tree-settings__option skill-tree-settings__option--compact"
+                  >
+                    <q-item-section>
+                      <q-item-label>Wide</q-item-label>
+                      <q-item-label caption>
+                        Mehr Luft zwischen den Nodes.
+                      </q-item-label>
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-radio
+                        v-model="skillTreeSettingsStore.layoutSpacing"
+                        val="wide"
+                        size="xs"
+                        dense
+                      />
+                    </q-item-section>
+                  </q-item>
                 </q-list>
               </q-expansion-item>
 
@@ -1619,11 +1697,82 @@
                 group="skilltree-settings"
                 icon="mdi-chart-timeline-variant"
                 label="Fortschritt"
-                caption="Standard-Anzeigen und Level-Namen"
+                caption="Anzeigen, Stufen und Balken"
               >
                 <q-separator inset/>
 
                 <q-list dense class="skill-tree-settings__section">
+                  <div class="skill-tree-settings__field">
+                    <div class="skill-tree-settings__label">
+                      Fortschritt am Node
+                    </div>
+
+                    <q-option-group
+                      :model-value="skillTreeSettingsStore.nodeProgressModes"
+                      :options="progressModeOptions"
+                      type="checkbox"
+                      dense
+                      class="skill-tree-settings__progress-modes"
+                      @update:model-value="
+                        value => skillTreeSettingsStore.nodeProgressModes = value
+                      "
+                    />
+
+                    <div class="skill-tree-settings__hint">
+                      Mehrfachauswahl: Kreise, Balken, Striche und Rahmen
+                      lassen sich kombinieren. Ist XP aus, wird nur Mastery
+                      gezeigt.
+                    </div>
+
+                    <div
+                      class="skill-tree-settings__subfield"
+                      :class="{
+                        'skill-tree-settings__subfield--disabled':
+                          !badgeModeActive
+                      }"
+                    >
+                      <div class="skill-tree-settings__label">
+                        Kreise platzieren
+                      </div>
+
+                      <q-btn-toggle
+                        v-model="skillTreeSettingsStore.nodeBadgePlacement"
+                        :options="badgePlacementOptions"
+                        :disable="!badgeModeActive"
+                        no-caps
+                        dense
+                        unelevated
+                        toggle-color="primary"
+                        class="skill-tree-settings__badge-placement"
+                      />
+
+                      <div class="skill-tree-settings__hint">
+                        Inline = im Node. Am Rand = halb außen an den
+                        unteren Ecken.
+                      </div>
+                    </div>
+                  </div>
+
+                  <q-item
+                    tag="label"
+                    dense
+                    class="skill-tree-settings__option"
+                  >
+                    <q-item-section>
+                      <q-item-label>Balken-Glanz</q-item-label>
+                      <q-item-label caption>
+                        Glanz-Effekt auf Fortschrittsbalken.
+                      </q-item-label>
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-toggle
+                        v-model="skillTreeSettingsStore.masteryShine"
+                        dense
+                      />
+                    </q-item-section>
+                  </q-item>
+
                   <div class="skill-tree-settings__field">
                     <q-select
                       v-model="skillTreeSettingsStore.skillProgressDefaultDisplay"
@@ -1678,46 +1827,6 @@
                 </q-list>
               </q-expansion-item>
 
-              <q-separator/>
-
-              <!-- PRESETS -->
-              <q-expansion-item
-                group="skilltree-settings"
-                icon="mdi-auto-fix"
-                label="Presets"
-                caption="Schnelle Verbindungs-Looks"
-              >
-                <q-separator inset/>
-
-                <q-list dense>
-                  <q-item
-                    v-for="preset in connectionPresets"
-                    :key="preset.id"
-                    clickable
-                    v-close-popup
-                    @click="applyConnectionPreset(preset)"
-                  >
-                    <q-item-section avatar>
-                      <q-icon
-                        :name="preset.icon"
-                        size="18px"
-                      />
-                    </q-item-section>
-
-                    <q-item-section>
-                      <q-item-label>{{ preset.label }}</q-item-label>
-                      <q-item-label caption>{{ preset.caption }}</q-item-label>
-                    </q-item-section>
-
-                    <q-item-section
-                      v-if="isConnectionPresetActive(preset)"
-                      side
-                    >
-                      <q-icon name="check" size="16px"/>
-                    </q-item-section>
-                  </q-item>
-                </q-list>
-              </q-expansion-item>
             </q-list>
           </q-menu>
         </q-btn>
@@ -2220,6 +2329,19 @@
               </q-menu>
             </q-btn>
           </div>
+
+          <q-btn
+            v-if="selectedNodeIsEmbedded"
+            flat
+            round
+            dense
+            class="toolbar-btn"
+            icon="mdi-arrow-top-right"
+            aria-label="Im Original-Tree öffnen"
+            @click="openSelectedEmbeddedNodeOwner"
+          >
+            <q-tooltip>Verweis: im Original-Tree öffnen</q-tooltip>
+          </q-btn>
 
           <q-btn
             v-if="detailPanelEditable"
@@ -3891,8 +4013,9 @@
         </div>
 
         <div>
-          Alle Nodes werden neu angeordnet. Manuell verschobene Positionen
-          gehen dabei verloren.
+          Alle <strong>sichtbaren</strong> Nodes werden neu angeordnet.
+          Eingeklappte/ausgeblendete Nodes bleiben, wo sie sind.
+          Manuell verschobene Positionen sichtbarer Nodes gehen verloren.
         </div>
 
         <q-select
@@ -4306,6 +4429,107 @@ const focusModeOptions = [
   {label: 'Fokus-Stufen', value: 'focus'},
   {label: 'Fokus + Default', value: 'focus-default'}
 ]
+
+// Farb-Glow-System (pro Tree): Override oben, Tree-Default unten.
+const glowSystemOptions = [
+  {label: 'Default Color System', value: 'default'},
+  {label: 'Rarity', value: 'rarity'},
+  {label: 'Little Light', value: 'little-light'},
+  {label: 'Heaven/Hell', value: 'heaven-hell'}
+]
+
+const defaultGlowSystemOptions = glowSystemOptions.filter(
+  option => option.value !== 'default'
+)
+
+const treeGlowOverride = computed({
+  get: () => {
+    const entry = skillTreeSettingsStore.treeAppearance?.[
+      activeSkillTreeId.value
+    ]
+
+    return entry?.glowSystem ?? 'default'
+  },
+  set: value => {
+    const treeId = activeSkillTreeId.value
+
+    if (!treeId) {
+      return
+    }
+
+    skillTreeSettingsStore.treeAppearance = {
+      ...(skillTreeSettingsStore.treeAppearance ?? {}),
+      [treeId]: {
+        ...(skillTreeSettingsStore.treeAppearance?.[treeId] ?? {}),
+        glowSystem: value
+      }
+    }
+  }
+})
+
+// Pro-Tree-Overrides für Node-Design und Color Design. 'default' nutzt
+// die globalen Einstellungen oben.
+function treeAppearanceEntry() {
+  return skillTreeSettingsStore.treeAppearance?.[activeSkillTreeId.value] ?? {}
+}
+
+function setTreeAppearanceField(field, value) {
+  const treeId = activeSkillTreeId.value
+
+  if (!treeId) {
+    return
+  }
+
+  skillTreeSettingsStore.treeAppearance = {
+    ...(skillTreeSettingsStore.treeAppearance ?? {}),
+    [treeId]: {
+      ...(skillTreeSettingsStore.treeAppearance?.[treeId] ?? {}),
+      [field]: value
+    }
+  }
+}
+
+const treeDesignOverride = computed({
+  get: () => treeAppearanceEntry().design ?? 'default',
+  set: value => setTreeAppearanceField('design', value)
+})
+
+const treeColorDesignOverride = computed({
+  get: () => treeAppearanceEntry().colorDesign ?? 'default',
+  set: value => setTreeAppearanceField('colorDesign', value)
+})
+
+const activeDesignId = computed(() =>
+  treeDesignOverride.value === 'default'
+    ? skillTreeSettingsStore.design
+    : treeDesignOverride.value
+)
+
+const activeColorDesign = computed(() =>
+  treeColorDesignOverride.value === 'default'
+    ? skillTreeSettingsStore.colorDesign
+    : treeColorDesignOverride.value
+)
+
+const treeDesignOptions = computed(() => [
+  {label: 'Default (global)', value: 'default'},
+  ...designOptions.value
+])
+
+const treeColorDesignOptions = computed(() => [
+  {label: 'Default (global)', value: 'default'},
+  ...colorDesignOptions
+])
+
+
+const activeGlowSystem = computed(() => {
+  const override = treeGlowOverride.value
+
+  return override === 'default'
+    ? skillTreeSettingsStore.defaultGlowSystem
+    : override
+})
+
 
 // Farbsatz der Rarity-Farben (Default, Neon, Nico, Pastel, …).
 const colorDesignOptions = [
@@ -4767,11 +4991,6 @@ const subtreeOptions = computed(() => {
 
   return Object.entries(allSkillTrees.value)
     .filter(([id]) => id !== activeId && !existingIds.has(id))
-    .filter(([id]) => {
-      const state = skillTreeStore.getSkillTree(id)
-
-      return (state?.composition?.subtrees?.length ?? 0) === 0
-    })
     .map(([id, tree]) => ({
       label: tree.title,
       value: id
@@ -5954,7 +6173,7 @@ const mobileSheetSnapPoints = [25, 55, 90]
 // Node-Rendering nicht crashen (design.orbStyle → undefined).
 function resolveDesign() {
   return (
-    skillTreeDesigns[skillTreeSettingsStore.design] ||
+    skillTreeDesigns[activeDesignId.value] ||
     skillTreeDesigns.arcane
   )
 }
@@ -7476,22 +7695,39 @@ function expandNodeBranch(nodeId) {
   collapsedSnapshots.value = nextSnapshots
 }
 
-/** „Alles ausklappen“: Zweig öffnen und alle willentlichen Tags darunter lösen. */
+/** „Alles ausklappen“: Zweig und ALLE Ebenen darunter öffnen. */
 function expandAllBelow(nodeId) {
-  expandNodeBranch(nodeId)
-
   const descendants = collapseDescendantsByNode.value.get(nodeId)
+
+  expandNodeBranch(nodeId)
 
   if (!descendants?.size) {
     return
   }
 
-  const next = selfCollapsedNodeIds.value.filter(
+  // Auch verschachtelte Zweig-Einklappungen lösen – sonst bleiben
+  // Enkel/Kinder unter einem anderen Chevron zu.
+  const nextCollapsed = collapsedNodeIds.value.filter(
+    id => !descendants.has(id)
+  )
+  const nextSnapshots = {...collapsedSnapshots.value}
+
+  for (const id of descendants) {
+    delete nextSnapshots[id]
+  }
+
+  if (nextCollapsed.length !== collapsedNodeIds.value.length) {
+    collapsedNodeIds.value = nextCollapsed
+  }
+
+  collapsedSnapshots.value = nextSnapshots
+
+  const nextSelf = selfCollapsedNodeIds.value.filter(
     id => !descendants.has(id)
   )
 
-  if (next.length !== selfCollapsedNodeIds.value.length) {
-    selfCollapsedNodeIds.value = next
+  if (nextSelf.length !== selfCollapsedNodeIds.value.length) {
+    selfCollapsedNodeIds.value = nextSelf
   }
 }
 
@@ -7809,10 +8045,13 @@ const edgeInactiveColor = computed(() =>
   $q.dark.isActive ? EDGE_INACTIVE_COLOR : EDGE_INACTIVE_COLOR_LIGHT
 )
 
-// Rarity "common" nutzt denselben neutralen Grauton.
-const edgeCommonColor = computed(() =>
-  $q.dark.isActive ? EDGE_RARITY_COLORS.common : EDGE_INACTIVE_COLOR_LIGHT
-)
+// Rarity "common" nutzt denselben neutralen Grauton – außer ein
+// Farb-/Glow-System (z. B. Heaven/Hell) setzt `--skill-node-edge-common`.
+const edgeCommonColor = computed(() => {
+  const fallback = $q.dark.isActive ? '#d1d5db' : '#94a3b8'
+
+  return `var(--skill-node-edge-common, ${fallback})`
+})
 
 // Fokus für "Verwandt": Hover über einem Node oder der im Detail-Panel
 // geöffnete Node.
@@ -8096,6 +8335,17 @@ const flowEdges = computed(() => {
         hiddenNodeIds.value.has(edge.target),
       data: {
         ...edge.data,
+        // Sub-Tree-/Karten-Kanten sind nur Verweise: „Voraussetzung“ ist
+        // dort nie erlaubt, auch bei Altbeständen.
+        type: (
+          (edge.source?.startsWith('subtree-card-') ||
+            edge.source?.startsWith('subtree-frame-') ||
+            edge.target?.startsWith('subtree-card-') ||
+            edge.target?.startsWith('subtree-frame-')) &&
+          edge.data?.type === 'prerequisite'
+        )
+          ? 'related'
+          : edge.data?.type,
         targetState,
         targetRarity,
         edgeColor,
@@ -8792,7 +9042,7 @@ watch(
 let designRenderTimer = null
 
 watch(
-  () => `${skillTreeSettingsStore.design}|${skillTreeSettingsStore.nodeProgressModes.join(',')}|${skillTreeSettingsStore.nodeBadgePlacement}|${skillTreeSettingsStore.coverLayout}`,
+  () => `${activeDesignId.value}|${activeColorDesign.value}|${skillTreeSettingsStore.nodeProgressModes.join(',')}|${skillTreeSettingsStore.nodeBadgePlacement}|${skillTreeSettingsStore.coverLayout}`,
   () => {
     renderAllNodes.value = true
 
@@ -8863,6 +9113,15 @@ function loadSkillTree(skillTreeId) {
     skillTreeId,
     stateIsForeign ? null : savedState
   )
+
+  // Sub-Tree-/Karten-Kanten sind reine Verweise: „Voraussetzung“ aus
+  // Altbeständen wird beim Laden auf „Verwandt“ normalisiert (auch fürs
+  // Layout, das die rohen Kanten liest).
+  const normalizedEdgeTypes = normalizeSubtreeEdgeTypes(edges.value)
+
+  if (normalizedEdgeTypes !== edges.value) {
+    edges.value = normalizedEdgeTypes
+  }
 
   // Erst NACH dem Setzen der Daten umschalten: Der Save-Watcher läuft
   // asynchron und speichert damit garantiert unter dem geladenen Tree.
@@ -9367,6 +9626,81 @@ async function focusNodeFromQuery() {
   }
 
   router.replace({query: {}})
+}
+
+/**
+ * Verweis-Button im Detail-Panel eingebetteter Sub-Tree-Nodes: öffnet den
+ * Original-Tree des Nodes, klappt Vorfahren auf und zentriert/selektiert
+ * den Skill dort. Die Einbettung selbst bleibt read-only.
+ */
+async function openSelectedEmbeddedNodeOwner() {
+  const data = selectedNode.value?.data
+  const treeId = data?.embeddedTreeId
+  const nodeId = data?.embeddedNodeId
+
+  if (!treeId || !nodeId) {
+    return
+  }
+
+  if (!allSkillTrees.value[treeId]) {
+    Notify.create({
+      type: 'warning',
+      message: 'Der Original-Tree dieses Skills fehlt.',
+      timeout: 2600
+    })
+
+    return
+  }
+
+  const returnTo = activeSkillTreeId.value
+
+  if (activeSkillTreeId.value !== treeId) {
+    switchSkillTree(treeId, {returnTo})
+    await nextTick()
+  }
+
+  const node = nodes.value.find(item => String(item.id) === String(nodeId))
+
+  if (!node) {
+    Notify.create({
+      type: 'warning',
+      message: 'Der Skill wurde im Original-Tree nicht gefunden.'
+    })
+
+    return
+  }
+
+  expandAncestorsOf(node.id)
+
+  // Auch willentliche Fold-Tags auf dem Weg dorthin lösen, sonst bleibt
+  // der Ziel-Skill im Original-Tree unsichtbar.
+  const nextSelf = new Set(selfCollapsedNodeIds.value)
+  nextSelf.delete(node.id)
+  let cursor = primaryParentMap.value.get(node.id)
+  let guard = 0
+
+  while (cursor && guard < 64) {
+    nextSelf.delete(cursor)
+    cursor = primaryParentMap.value.get(cursor)
+    guard++
+  }
+
+  selfCollapsedNodeIds.value = [...nextSelf]
+
+  await nextTick()
+
+  cancelPendingTreeFit()
+  handleNodeClick({node})
+
+  const width = node.dimensions?.width || 160
+  const height = node.dimensions?.height || 148
+  const zoom = Math.max(getViewport().zoom || 1, 0.8)
+
+  setCenter(
+    node.position.x + width / 2,
+    node.position.y + height / 2,
+    {zoom, duration: 300}
+  )
 }
 
 // region SUB-TREE VERWALTUNG
@@ -10029,6 +10363,9 @@ function exportActiveSkillTree(options = {}) {
     exportOptions: resolvedOptions,
     nodes: exportedNodeList,
     edges: exportedEdgeList,
+    ...(skillTreeSettingsStore.treeAppearance?.[id]
+      ? {appearance: {...skillTreeSettingsStore.treeAppearance[id]}}
+      : {}),
     ...viewState
   }
 
@@ -10610,6 +10947,40 @@ function importSkillTree(payload, fileName = '') {
 
   if (subtreeRefs.length > 0) {
     skillTreeStore.setImportedComposition(id, subtreeRefs)
+  }
+
+  // Per-Tree-Aussehen aus der Datei übernehmen (Override → sonst global).
+  if (payload.appearance && typeof payload.appearance === 'object') {
+    const design = payload.appearance.design
+    const colorDesign = payload.appearance.colorDesign
+    const glowSystem = payload.appearance.glowSystem
+    const safeDesign = design === 'default' ||
+      Object.keys(skillTreeDesigns).includes(design)
+      ? design
+      : 'default'
+    const safeColor = colorDesign === 'default' ||
+      colorDesignOptions.some(option => option.value === colorDesign)
+      ? colorDesign
+      : 'default'
+    const safeGlow = glowSystem === 'default' ||
+      ['rarity', 'little-light', 'heaven-hell'].includes(glowSystem)
+      ? glowSystem
+      : 'default'
+
+    if (
+      safeDesign !== 'default' ||
+      safeColor !== 'default' ||
+      safeGlow !== 'default'
+    ) {
+      skillTreeSettingsStore.treeAppearance = {
+        ...(skillTreeSettingsStore.treeAppearance ?? {}),
+        [id]: {
+          design: safeDesign,
+          colorDesign: safeColor,
+          glowSystem: safeGlow
+        }
+      }
+    }
   }
 
   showTreeMenu.value = false
@@ -11812,6 +12183,37 @@ function isVisualOnlyEndpoint(nodeId) {
   return isSubtreeEndpoint(nodeId) || isExternalLinkEndpoint(nodeId)
 }
 
+function normalizeSubtreeEdgeTypes(list) {
+  let changed = false
+
+  const next = (Array.isArray(list) ? list : []).map(edge => {
+    const touchesScene =
+      String(edge?.source ?? '').startsWith('subtree-card-') ||
+      String(edge?.source ?? '').startsWith('subtree-frame-') ||
+      String(edge?.target ?? '').startsWith('subtree-card-') ||
+      String(edge?.target ?? '').startsWith('subtree-frame-')
+
+    if (
+      touchesScene &&
+      edge?.data?.type === 'prerequisite'
+    ) {
+      changed = true
+
+      return {
+        ...edge,
+        data: {
+          ...(edge.data ?? {}),
+          type: 'related'
+        }
+      }
+    }
+
+    return edge
+  })
+
+  return changed ? next : list
+}
+
 function handleConnect(connection) {
   if (connection.source === connection.target) {
     return
@@ -12726,6 +13128,82 @@ function centerTreePositions(positions) {
 }
 
 /**
+ * Anker-Layout: Eltern-/Haupt-Nodes bleiben dicht beieinander, ihre
+ * Position hängt nicht von der Breite der Unterbäume ab. Kinder werden
+ * unter dem Eltern-Node platziert und weichen bei Platzmangel nach
+ * rechts aus („suchen sich Platz“), statt die Eltern auseinanderzuziehen.
+ */
+function buildAnchoredTargets(spacing, layoutNodes = nodes.value) {
+  if (layoutNodes.length === 0) {
+    return new Map()
+  }
+
+  const tierMap = buildFocusTierMap()
+  const mode = layoutHauptpfadMode(tierMap)
+  const {childrenOf, roots} = buildPrimaryForest(tierMap, mode, layoutNodes)
+  const sizes = new Map(
+    layoutNodes.map(node => [node.id, nodeSizeOf(node.id)])
+  )
+  const gapX = Math.max(50, spacing.nodesep)
+  const rowStep = DEFAULT_NODE_SIZE.height + spacing.ranksep
+  const childStep = Math.max(190, spacing.nodesep + 130)
+  const positions = new Map()
+  const depthRight = new Map()
+
+  const place = (nodeId, desiredX, depth) => {
+    const size = sizes.get(nodeId) ?? DEFAULT_NODE_SIZE
+    const prevRight = depthRight.get(depth) ?? -Infinity
+    let x = desiredX
+
+    if (x - size.width / 2 < prevRight + gapX / 2) {
+      x = prevRight + gapX / 2 + size.width / 2
+    }
+
+    positions.set(nodeId, {x, y: depth * rowStep})
+    depthRight.set(depth, x + size.width / 2)
+
+    const children = childrenOf.get(nodeId) ?? []
+
+    children.forEach((childId, index) => {
+      const offset = (index - (children.length - 1) / 2) * childStep
+
+      place(childId, x + offset, depth + 1)
+    })
+  }
+
+  let cursor = 0
+
+  roots.forEach(rootId => {
+    const size = sizes.get(rootId) ?? DEFAULT_NODE_SIZE
+    const desiredX = cursor + size.width / 2
+
+    place(rootId, desiredX, 0)
+
+    const placed = positions.get(rootId)
+
+    cursor = (placed?.x ?? desiredX) + size.width / 2 + gapX * 1.5
+  })
+
+  // Gesamten Block um 0 zentrieren (wie die anderen Layouts).
+  let minX = Infinity
+  let maxX = -Infinity
+
+  for (const position of positions.values()) {
+    minX = Math.min(minX, position.x)
+    maxX = Math.max(maxX, position.x)
+  }
+
+  const offset = (minX + maxX) / 2
+
+  return new Map(
+    [...positions].map(([id, position]) => [
+      id,
+      {x: position.x - offset, y: position.y}
+    ])
+  )
+}
+
+/**
  * Baum / Zweige: echte Tidy-Tree-Anordnung. Jeder Node hängt an genau
  * einem primären Eltern-Node, die Kinder eines Nodes bilden einen
  * zusammenhängenden Block, Eltern sitzen mittig über ihren Kindern.
@@ -13125,7 +13603,12 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
     node => !String(node.id).startsWith('subtree-node:')
   )
 
-  const layoutNodes = [...mainLayoutNodes, ...extraNodes]
+  // Layout rechnet nur mit SICHTBAREN Nodes. Eingeklappte/ausgeblendete
+  // Nodes bleiben an ihrer Position (hidden) und werden nicht mitgezählt.
+  const layoutNodes = [
+    ...mainLayoutNodes.filter(node => !hiddenNodeIds.value.has(node.id)),
+    ...extraNodes
+  ]
 
   const startPositions = new Map(
     mainLayoutNodes.map(node => [
@@ -13136,7 +13619,9 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
 
   let targetPositions
 
-  if (selected === 'tree') {
+  if (selected === 'anchored') {
+    targetPositions = buildAnchoredTargets(spacing, layoutNodes)
+  } else if (selected === 'tree') {
     targetPositions = buildTreeTargets(spacing, layoutNodes)
   } else {
     targetPositions = buildDagreTargets(
@@ -13190,6 +13675,12 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
   if (nodes.value.length > 0) {
     nodes.value.forEach(node => {
       const target = targetPositions.get(node.id)
+
+      // Ausgeblendete Nodes bleiben stehen (kein Layout-Ziel).
+      if (!target) {
+        return
+      }
+
       const size = nodeSizeOf(node.id)
 
       const rect = {
@@ -17245,6 +17736,53 @@ body.body--dark .skill-edge-bubble__btn {
   line-height: 1.35;
 
   opacity: 0.55;
+}
+
+/* Kopf: Tree-Name + Scope-Badge. */
+.skill-tree-settings__scope-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 0 16px 8px;
+
+  font-size: 12px;
+}
+
+.skill-tree-settings__scope-name {
+  overflow: hidden;
+
+  font-weight: 600;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.skill-tree-settings__scope-badge {
+  padding: 1px 6px;
+
+  border: 1px solid color-mix(in srgb, var(--q-primary) 50%, transparent);
+  border-radius: 999px;
+
+  background: color-mix(in srgb, var(--q-primary) 14%, transparent);
+  color: var(--q-primary);
+
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+// Kleine Überschrift für abgegliederte Settings-Sektionen.
+.skill-tree-settings__section-title {  margin-top: 10px;
+  margin-bottom: 6px;
+
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+
+  opacity: 0.7;
 }
 
 // Charakterwerte pro Tree: scrollbare, kompakte Liste.
