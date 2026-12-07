@@ -85,6 +85,7 @@
       @expand-all="emit('expand-all', data.id)"
       @expand-one-level="emit('expand-one-level', data.id)"
       @expand-keep-folded="emit('expand-keep-folded', data.id)"
+      @expand-tree="emit('expand-tree')"
       @expand-folded="nodeId => emit('expand-folded', {parentId: data.id, nodeId})"
     />
   </div>
@@ -117,6 +118,7 @@ const emit = defineEmits([
   'expand-all',
   'expand-one-level',
   'expand-keep-folded',
+  'expand-tree',
   'expand-folded'
 ])
 

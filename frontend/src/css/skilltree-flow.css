@@ -295,11 +295,24 @@ body.body--dark .skill-header-node {
   box-shadow 0.25s ease;
 }
 
-/* Leuchten: warmer Glow, Intensität nach Heat. */
+/* Leuchten: warmer Glow, Intensität nach Heat. Die Inset-Kante bleibt
+ * erhalten (sonst verlieren Icon-Nodes ihren Innenschein). */
 .skill-tree .vue-flow__node.skill-heat--glow .skill-node {
   box-shadow: 0 0 var(--skill-heat-glow, 8px) var(--skill-heat-color, transparent),
   var(--skill-node-glow),
-  var(--skill-node-shadow) !important;
+  var(--skill-node-shadow),
+  var(--skill-node-inner-border) !important;
+}
+
+/* Inset kommt hier aus dem box-shadow – Pseudo-Fläche nicht doppeln. */
+.skill-tree .vue-flow__node.skill-heat--glow .skill-node::before,
+.skill-tree .vue-flow__node.skill-heat--ring .skill-node::before {
+  display: none;
+}
+
+.skill-tree .vue-flow__node.skill-heat--glow .skill-node__cover-icon,
+.skill-tree .vue-flow__node.skill-heat--ring .skill-node__cover-icon {
+  box-shadow: none;
 }
 
 /* Abblenden: wenig genutzt = blasser/entsättigt, viel genutzt = klar. */
@@ -323,12 +336,13 @@ body.body--dark .skill-header-node {
   }
 }
 
-/* Rahmen: farbiger Ring + dezenter Glow. */
+/* Rahmen: farbiger Ring + dezenter Glow. Inset-Kante bleibt erhalten. */
 .skill-tree .vue-flow__node.skill-heat--ring .skill-node {
   box-shadow: inset 0 0 0 2px var(--skill-heat-color-strong, transparent),
   0 0 calc(var(--skill-heat-glow, 8px) / 2) var(--skill-heat-color, transparent),
   var(--skill-node-glow),
-  var(--skill-node-shadow) !important;
+  var(--skill-node-shadow),
+  var(--skill-node-inner-border) !important;
 }
 
 /* FILTERMENÜ */
@@ -351,6 +365,19 @@ body.body--dark .skill-header-node {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   opacity: 0.6;
+}
+
+.skill-tree-filter-menu__title-tabs {
+  border-radius: 8px;
+}
+
+.skill-tree-filter-menu__title-tabs .q-btn {
+  min-height: 28px;
+
+  padding: 0 6px;
+
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .skill-tree-filter-menu__select .q-field__control {

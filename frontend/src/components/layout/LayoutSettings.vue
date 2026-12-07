@@ -389,6 +389,24 @@
                 </template>
               </q-select>
             </q-item>
+            <!-- SETTING: HEADER-DESIGN (Glas, Linien, Neon) -->
+            <q-item
+              dense
+              class="layout-settings__option"
+            >
+              <q-select
+                v-model="storeConfig.settings.headerDesign"
+                :options="headerDesignOptions"
+                option-label="label"
+                option-value="value"
+                emit-value
+                map-options
+                outlined
+                dense
+                class="col-12"
+                :label="$t('settings.menu.headerDesign')"
+              />
+            </q-item>
           </q-list>
         </q-expansion-item>
 
@@ -1511,6 +1529,9 @@ import {storageService} from '@/services/storage/storageService'
 import {getBuildInfoLine} from '@/services/buildInfo'
 import {isF11FullscreenPlatform} from '@/utils/browserUtils'
 import {
+  toggleWebsiteFullscreen as toggleWebsiteFullscreenShared
+} from '@/composables/useWebsiteFullscreen'
+import {
   PWA_CHECK_RESULT_EVENT,
   requestPwaUpdateCheck
 } from '@/services/pwaUpdate'
@@ -1550,6 +1571,7 @@ import FriendChatWindow from '@/components/challenges/FriendChatWindow.vue'
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import {useChatNotifications} from '@/composables/useChatNotifications'
 import {headerGradients, resolveHeaderGradient} from '@/data/headerGradients'
+import {headerDesigns} from '@/data/headerDesigns'
 import {headerModes} from '@/data/headerModes'
 import {
   defaultPrimaryLight
@@ -1591,6 +1613,8 @@ function translateOptions(options) {
 const headerModeOptions = computed(() => translateOptions(headerModes))
 const counterPopupOptions = computed(() => translateOptions(counterPopupVersions))
 const headerGradientOptions = computed(() => translateOptions(headerGradients))
+
+const headerDesignOptions = computed(() => translateOptions(headerDesigns))
 
 // region VARIABLES
 
@@ -2312,7 +2336,7 @@ const selectedHeaderGradient = computed(
  * Scroll-, Pan- und Reveal-Logik dieselbe Quelle nutzen.
  */
 const headerVisible = computed(() => layoutHeaderStore.headerVisible)
-const isFullscreen = computed(() => AppFullscreen.isActive)
+const isFullscreen = computed(() => storeConfig.fullscreen)
 
 // F11-Hinweis nur auf Plattformen, wo F11 wirklich Vollbild ist.
 const showF11Hint = isF11FullscreenPlatform()
@@ -2373,30 +2397,17 @@ function toggleHeaderVisibility() {
 }
 
 /**
- * Website-Vollbild (Quasar AppFullscreen), bewusst nicht das
+ * Website-Vollbild (AppFullscreen), bewusst nicht das
  * Player-Vollbild aus `VideoPlayer.vue`.
  *
- * Beim Aktivieren geht der App-Header mit aus – der globale
- * `fullscreenchange`-Beobachter in `useWebsiteFullscreen.js` kümmert sich
- * um jedes Vollbild (Button, F11, Navigations-Vollbild) und blendet ihn
- * beim Verlassen wieder ein.
+ * Ein gemeinsamer Pfad für Button, Header-Menü und F11
+ * (`useWebsiteFullscreen.js`): Er blendet den Header synchron mit aus und
+ * setzt den Config-Merker `fullscreen`.
  */
 async function toggleWebsiteFullscreen() {
-  if (AppFullscreen.isActive) {
-    await AppFullscreen.exit().catch(() => {})
-    return
-  }
-
-  // Menü schließen und Header sofort mitnehmen – synchron zum Browser-Wechsel.
+  // Menü schließen – der gemeinsame Pfad übernimmt Header + Request.
   settingsMenuOpen.value = false
-  layoutHeaderStore.hideHeaderInstantly()
-
-  try {
-    await AppFullscreen.request()
-  } catch {
-    // Browser hat die Anfrage abgelehnt (z. B. kein User-Gesture-Kontext).
-    layoutHeaderStore.revealHeader()
-  }
+  await toggleWebsiteFullscreenShared()
 }
 
 /**

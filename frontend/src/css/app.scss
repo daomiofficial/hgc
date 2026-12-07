@@ -244,3 +244,14 @@ body.body--dark .hgc-fade-separator::after {
   letter-spacing: 0.04em;
   text-transform: none;
 }
+
+
+/*
+ * Rich-Text: Zusatzauswahl aus Ctrl/Cmd+Doppelklick.
+ * Wird über die CSS Custom Highlight API gezeichnet (kein DOM-Eingriff),
+ * damit QEditors Modell und Undo unberührt bleiben.
+ */
+::highlight(hgc-rich-text-multi) {
+  background-color: color-mix(in srgb, var(--q-primary, #7c3aed) 30%, transparent);
+  color: inherit;
+}

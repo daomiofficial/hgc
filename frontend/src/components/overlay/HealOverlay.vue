@@ -1,12 +1,24 @@
 <!--
-  Heal-Overlay – Teil der Belohnungs-Animationen (Design-Test HE1/HE2).
+  Heal-Overlay – Teil der Belohnungs-Animationen (Design-Test HE1–HE7).
 
-  Zwei Varianten:
+  Varianten:
   • `neon` (HE1): geschwungene SVG-Linien, kräftiges Neon-Grün, Glow.
   • `aqua` (HE2): weiche `skew`-Bänder, blasses Wasser-Grün, starker Blur.
+  • `breathe` (HE3): Atemlicht, mint, aufsteigende Fäden + atmender Kern.
+  • `breathe-fade` (HE3-2): HE3-Kopie; Linien sind im Kern gesättigt und
+    laufen nach außen in dunkles, transparenteres Grün aus (Radialmaske am
+    SVG, Übergang etwa auf Höhe des inneren Glows).
+  • `neon-flex` (HE4): HE1, Linien verbiegen sich asynchron.
+  • `neon-shift` (HE4-2): halbe Bühnenhöhe, mittig; die Kurvenwerte
+    pendeln live über einige Sekunden (Bezier-S-Form), Linien verschieben
+    sich sichtbar, ohne neu aufzublitzen.
+  • `aqua-grow` (HE2-2): Bänder werden beim Fallen länger/breiter.
+  • `dawn` (HE5): Sonnenaufgang, warme Lichtschäfte steigen von unten.
+  • `well` (HE6): Quelle, konzentrische Ringe breiten sich aus.
+  • `pulse` (HE7): Herzlicht, weicher Doppelpuls mit Beat-Ringen.
 
-  Richtung: oben nach unten. Einmalig, kein Loop. Nur bei `active` gerendert.
-  Liegt wie die Vignette im Container (Testbühne) und unter der Reward-Layer.
+  Richtung HE1–HE4: oben nach unten (HE3 aufsteigend). HE5–HE7 steigen.
+  Einmalig, kein Reset. Nur bei `active` gerendert, immer über der Vignette.
 -->
 <template>
   <Teleport
@@ -28,7 +40,7 @@
         aria-hidden="true"
       >
         <svg
-          v-if="variant === 'neon' || variant === 'neon-flex' || variant === 'breathe'"
+          v-if="variant === 'neon' || variant === 'neon-flex' || variant === 'neon-shift' || variant === 'breathe' || variant === 'breathe-fade'"
           class="heal-overlay__svg"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
@@ -49,7 +61,7 @@
         </svg>
 
         <span
-          v-if="variant === 'breathe'"
+          v-if="variant === 'breathe' || variant === 'breathe-fade'"
           class="heal-overlay__orb"
         />
 
@@ -59,6 +71,42 @@
             :key="band.id"
             class="heal-overlay__band"
             :style="band.style"
+          />
+        </template>
+
+        <!-- HE5 „Sonnenaufgang": warmer Horizont + aufsteigende Lichtschäfte. -->
+        <template v-if="variant === 'dawn'">
+          <span class="heal-overlay__dawn-glow" />
+
+          <span
+            v-for="shaft in shafts"
+            :key="shaft.id"
+            class="heal-overlay__shaft"
+            :style="shaft.style"
+          />
+        </template>
+
+        <!-- HE6 „Quelle": Kern + nach außen laufende Ringe. -->
+        <template v-if="variant === 'well'">
+          <span class="heal-overlay__well-core" />
+
+          <span
+            v-for="ring in rings"
+            :key="ring.id"
+            class="heal-overlay__ring"
+            :style="ring.style"
+          />
+        </template>
+
+        <!-- HE7 „Herzlicht": Doppelpuls-Kern + Beat-Ringe. -->
+        <template v-if="variant === 'pulse'">
+          <span class="heal-overlay__heart" />
+
+          <span
+            v-for="beat in beats"
+            :key="beat.id"
+            class="heal-overlay__beat"
+            :style="beat.style"
           />
         </template>
 
@@ -74,7 +122,7 @@
 </template>
 
 <script setup>
-import {ref, watch} from 'vue'
+import {onBeforeUnmount, ref, watch} from 'vue'
 
 const props = defineProps({
   // true = Overlay sichtbar (Elternteil steuert die Sequenz).
@@ -82,7 +130,11 @@ const props = defineProps({
 
   // 'neon' = HE1 (kräftig, SVG-Linien), 'aqua' = HE2 (blass, Skew-Bänder),
   // 'breathe' = HE3 (Atemlicht), 'neon-flex' = HE4 (HE1 + verbiegende Linien),
-  // 'aqua-grow' = HE2-2 (Bänder werden beim Fallen länger und breiter).
+  // 'aqua-grow' = HE2-2 (Bänder werden beim Fallen länger und breiter),
+  // 'dawn' = HE5 (Sonnenaufgang), 'well' = HE6 (Quelle/Ringe),
+  // 'pulse' = HE7 (Herzlicht/Doppelpuls), 'breathe-fade' = HE3-2 (HE3 mit
+  // gesättigtem Kern und transparentem, dunklem Grün nach außen),
+  // 'neon-shift' = HE4-2 (halbe Höhe, live verschobene Bezier-Kurven).
   variant: {type: String, default: 'neon'},
 
   // true = im Container der Testbühne statt bildschirmfüllend.
@@ -95,6 +147,10 @@ const props = defineProps({
 const lines = ref([])
 const bands = ref([])
 const motes = ref([])
+// HE5–HE7: eigene Bausteine je Szene.
+const shafts = ref([])
+const rings = ref([])
+const beats = ref([])
 
 /**
  * Zahl zwischen min und max (beide inklusive).
@@ -116,6 +172,39 @@ const FLEX_SCALE_MAX = 1.1
 const FLEX_ROTATE_MIN = -1.4
 const FLEX_ROTATE_MAX = 1.4
 
+// HE4-2: halbe Bühnenhöhe, mittig; Kurven pendeln über 3–6 s.
+const SHIFT_PERIOD_MIN = 3
+const SHIFT_PERIOD_MAX = 6
+const SHIFT_AMPLITUDE_MIN = 2
+const SHIFT_AMPLITUDE_MAX = 5
+const SHIFT_PAINT_MS = 33
+
+/**
+ * Bezier-S-Kurve für HE4-2. `time` verschiebt die Kontrollpunkte, sodass
+ * die Linie über mehrere Sekunden live neue Kurvenwerte bekommt.
+ *
+ * @param {{x:number, top:number, bottom:number, amplitude:number, phase:number, period:number}} meta
+ * @param {number} time Sekunden seit Loop-Start
+ * @returns {string} SVG-Pfad
+ */
+function shiftPath(meta, time) {
+  const phase = meta.phase + (time / meta.period) * Math.PI * 2
+  const height = meta.bottom - meta.top
+  const y1 = meta.top + height * 0.25
+  const y2 = meta.top + height * 0.5
+  const y3 = meta.top + height * 0.75
+  const a1 = meta.amplitude * Math.sin(phase)
+  const a2 = -meta.amplitude * Math.sin(phase + 1.4)
+  const a3 = meta.amplitude * Math.sin(phase + 2.8)
+
+  return `M ${meta.x.toFixed(1)} ${meta.top.toFixed(1)} ` +
+    `C ${(meta.x + a1).toFixed(1)} ${y1.toFixed(1)}, ` +
+    `${(meta.x + a2).toFixed(1)} ${y2.toFixed(1)}, ` +
+    `${meta.x.toFixed(1)} ${y2.toFixed(1)} ` +
+    `S ${(meta.x + a3).toFixed(1)} ${y3.toFixed(1)}, ` +
+    `${meta.x.toFixed(1)} ${meta.bottom.toFixed(1)}`
+}
+
 /**
  * HE1: leicht geschwungene, senkrechte Linien (nur milde Wellen, keine
  * Sinuskurve). Stroke-Breiten und Tempo variieren pro Linie.
@@ -125,8 +214,10 @@ const FLEX_ROTATE_MAX = 1.4
  * eigenen, leicht versetzten Abständen (scaleX + minimale Drehung).
  */
 function buildLines() {
-  const isBreath = props.variant === 'breathe'
+  const isBreath = props.variant === 'breathe' || props.variant === 'breathe-fade'
+  const isFade = props.variant === 'breathe-fade'
   const isFlex = props.variant === 'neon-flex'
+  const isShift = props.variant === 'neon-shift'
   const count = Math.round(
     isBreath ? randomBetween(8, 12) : randomBetween(12, 18)
   )
@@ -151,12 +242,54 @@ function buildLines() {
       opacity: opacity.toFixed(2)
     }
 
+    if (isFade) {
+      // Innen (hinter dem Glow) gesättigtes Mint, nach außen dunkles Grün,
+      // das zusätzlich transparenter wird. Die Radialmaske am SVG blendet
+      // den Rest weich auf Höhe des inneren Glows aus.
+      const distance = Math.abs(x - 50) / 50
+      const fade = Math.min(1, Math.max(0, (distance - 0.1) / 0.62))
+      const inner = [125, 255, 196]
+      const outer = [16, 72, 50]
+      const rgb = inner.map((channel, channelIndex) => (
+        Math.round(channel + (outer[channelIndex] - channel) * fade)
+      ))
+
+      style.color = `rgb(${rgb.join(', ')})`
+      style.opacity = (opacity * (1 - 0.45 * fade)).toFixed(2)
+    }
+
     if (isFlex) {
       // Flex-Werte pro Linie: ähnliche, aber nicht gleiche Abstände.
       style.animationDuration = `${randomBetween(FLEX_DURATION_MIN, FLEX_DURATION_MAX).toFixed(2)}s`
       style.animationDelay = `${randomBetween(0, FLEX_DELAY_MAX).toFixed(2)}s`
       style['--flex-scale'] = randomBetween(FLEX_SCALE_MIN, FLEX_SCALE_MAX).toFixed(3)
       style['--flex-rotate'] = `${randomBetween(FLEX_ROTATE_MIN, FLEX_ROTATE_MAX).toFixed(2)}deg`
+    }
+
+    if (isShift) {
+      // HE4-2: Höhe ≈ halbe Bühne, mittig mit leichtem Y-Versatz.
+      const height = randomBetween(46, 54)
+      const center = 50 + randomBetween(-3, 3)
+      const top = center - height / 2
+      const bottom = top + height
+      const meta = {
+        x,
+        top,
+        bottom,
+        amplitude: randomBetween(SHIFT_AMPLITUDE_MIN, SHIFT_AMPLITUDE_MAX),
+        phase: randomBetween(0, Math.PI * 2),
+        period: randomBetween(SHIFT_PERIOD_MIN, SHIFT_PERIOD_MAX)
+      }
+
+      list.push({
+        id: `line-${index}`,
+        d: shiftPath(meta, 0),
+        style,
+        groupStyle: {},
+        meta
+      })
+
+      continue
     }
 
     list.push({
@@ -221,6 +354,76 @@ function buildBands() {
 }
 
 /**
+ * HE5 „Sonnenaufgang": warme, senkrechte Lichtschäfte steigen von unten auf.
+ */
+function buildShafts() {
+  const count = Math.round(randomBetween(9, 14))
+  const list = []
+
+  for (let index = 0; index < count; index += 1) {
+    list.push({
+      id: `shaft-${index}`,
+      style: {
+        left: `${randomBetween(1, 97).toFixed(1)}%`,
+        width: `${randomBetween(8, 40).toFixed(0)}px`,
+        height: `${randomBetween(35, 92).toFixed(0)}%`,
+        opacity: randomBetween(0.25, 0.75).toFixed(2),
+        '--shaft-skew': `${randomBetween(-4, 4).toFixed(1)}deg`,
+        animationDuration: `${randomBetween(5, 9).toFixed(2)}s`,
+        animationDelay: `${randomBetween(0, 2.6).toFixed(2)}s`
+      }
+    })
+  }
+
+  shafts.value = list
+}
+
+/**
+ * HE6 „Quelle": konzentrische Ringe laufen langsam aus der Mitte nach außen.
+ */
+function buildRings() {
+  const count = Math.round(randomBetween(7, 10))
+  const list = []
+
+  for (let index = 0; index < count; index += 1) {
+    list.push({
+      id: `ring-${index}`,
+      style: {
+        '--ring-size': `${randomBetween(34, 68).toFixed(0)}vmin`,
+        '--ring-stroke': `${randomBetween(1, 2.4).toFixed(1)}px`,
+        '--ring-scale': randomBetween(1.7, 2.6).toFixed(2),
+        '--ring-opacity': randomBetween(0.3, 0.65).toFixed(2),
+        animationDuration: `${randomBetween(4.2, 6.5).toFixed(2)}s`,
+        animationDelay: `${randomBetween(0, 2.8).toFixed(2)}s`
+      }
+    })
+  }
+
+  rings.value = list
+}
+
+/**
+ * HE7 „Herzlicht": Ringe im Takt des Doppelpulses, leicht versetzt.
+ */
+function buildBeats() {
+  const count = Math.round(randomBetween(4, 6))
+  const list = []
+
+  for (let index = 0; index < count; index += 1) {
+    list.push({
+      id: `beat-${index}`,
+      style: {
+        '--beat-size': `${randomBetween(20, 40).toFixed(0)}vmin`,
+        animationDuration: '2.2s',
+        animationDelay: `${(index * 0.55).toFixed(2)}s`
+      }
+    })
+  }
+
+  beats.value = list
+}
+
+/**
  * Kleine Lichtsporen für beide Varianten – langsam sinkende Punkte.
  */
 function buildMotes() {
@@ -258,13 +461,57 @@ function buildMotes() {
   motes.value = list
 }
 
+let shiftFrame = null
+let shiftStart = 0
+let shiftLastPaint = 0
+
+function stopShiftLoop() {
+  if (shiftFrame !== null) {
+    window.cancelAnimationFrame(shiftFrame)
+    shiftFrame = null
+  }
+}
+
+function startShiftLoop() {
+  stopShiftLoop()
+
+  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+    return
+  }
+
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+    return
+  }
+
+  shiftStart = performance.now()
+  shiftLastPaint = 0
+
+  const tick = now => {
+    // ~30 fps reichen für die langsamen Kurvenbewegungen.
+    if (now - shiftLastPaint >= SHIFT_PAINT_MS) {
+      shiftLastPaint = now
+      const time = (now - shiftStart) / 1000
+
+      lines.value.forEach(line => {
+        if (line.meta) {
+          line.d = shiftPath(line.meta, time)
+        }
+      })
+    }
+
+    shiftFrame = window.requestAnimationFrame(tick)
+  }
+
+  shiftFrame = window.requestAnimationFrame(tick)
+}
+
 watch(
   () => props.active,
   value => {
     if (!value) {
-      lines.value = []
-      bands.value = []
-      motes.value = []
+      // Arrays bewusst stehen lassen: Das Overlay blendet per Transition aus,
+      // die Kinder müssen dafür bis zum Ende sichtbar bleiben.
+      stopShiftLoop()
 
       return
     }
@@ -272,9 +519,29 @@ watch(
     buildLines()
     buildBands()
     buildMotes()
+
+    if (props.variant === 'neon-shift') {
+      startShiftLoop()
+    } else {
+      stopShiftLoop()
+    }
+
+    if (props.variant === 'dawn') {
+      buildShafts()
+    }
+
+    if (props.variant === 'well') {
+      buildRings()
+    }
+
+    if (props.variant === 'pulse') {
+      buildBeats()
+    }
   },
   {immediate: true}
 )
+
+onBeforeUnmount(stopShiftLoop)
 </script>
 
 <style scoped>
@@ -338,6 +605,19 @@ watch(
   filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.75));
 }
 
+/* HE4-2: Pfadform kommt live aus JS (Bezier-S), keine CSS-Fallanimation. */
+.heal-overlay--neon-shift {
+  color: #4ade80;
+}
+
+.heal-overlay--neon-shift .heal-overlay__path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+
+  filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.75));
+}
+
 /* HE4: jede Linie verbiegt sich in eigenen Abständen (asynchron). */
 .heal-overlay--neon-flex .heal-overlay__path {
   transform-box: fill-box;
@@ -385,13 +665,15 @@ watch(
   color: #a7f3d0;
 }
 
-.heal-overlay--breathe .heal-overlay__flow {
+.heal-overlay--breathe .heal-overlay__flow,
+.heal-overlay--breathe-fade .heal-overlay__flow {
   animation-name: heal-path-rise;
   animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   animation-fill-mode: both;
 }
 
-.heal-overlay--breathe .heal-overlay__path {
+.heal-overlay--breathe .heal-overlay__path,
+.heal-overlay--breathe-fade .heal-overlay__path {
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -419,6 +701,32 @@ watch(
     transform: translateY(-9%);
     opacity: 0;
   }
+}
+
+/* HE3-2: gleiche Atemform, aber über dem Glow gesättigt und außen dunkel. */
+.heal-overlay--breathe-fade {
+  color: #a7f3d0;
+}
+
+/*
+ * Radialmaske: Innen (Höhe des Glows) volle Deckkraft, außen dunkel und
+ * transparenter. Der Radius orientiert sich am inneren Glow (56vmin).
+ */
+.heal-overlay--breathe-fade .heal-overlay__svg {
+  mask-image: radial-gradient(
+    circle 34vmin at 50% 52%,
+    #000 0%,
+    #000 55%,
+    rgba(0, 0, 0, 0.35) 80%,
+    rgba(0, 0, 0, 0.12) 100%
+  );
+  -webkit-mask-image: radial-gradient(
+    circle 34vmin at 50% 52%,
+    #000 0%,
+    #000 55%,
+    rgba(0, 0, 0, 0.35) 80%,
+    rgba(0, 0, 0, 0.12) 100%
+  );
 }
 
 .heal-overlay__orb {
@@ -460,7 +768,8 @@ watch(
   }
 }
 
-/* ── HE2: Wasser-Grün, Skew-Bänder ──────────────────────────── */.heal-overlay--aqua .heal-overlay__band {
+/* ── HE2: Wasser-Grün, Skew-Bänder ──────────────────────────── */
+.heal-overlay--aqua .heal-overlay__band {
   position: absolute;
   top: -30%;
 
@@ -620,7 +929,280 @@ watch(
   }
 }
 
-/* ── Sporen (beide Varianten) ───────────────────────────────── */
+/* ── HE5 „Sonnenaufgang": warmer Horizont, Lichtschäfte steigen ── */
+.heal-overlay--dawn {
+  color: #ffd58a;
+}
+
+.heal-overlay__dawn-glow {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+
+  height: 62%;
+
+  background:
+    radial-gradient(60% 100% at 50% 100%, rgba(255, 196, 110, 0.5), transparent 70%),
+    linear-gradient(to top, rgba(255, 186, 94, 0.35), transparent 85%);
+
+  filter: blur(14px);
+
+  animation: heal-dawn-rise 6s ease-out both;
+}
+
+@keyframes heal-dawn-rise {
+  0% {
+    transform: translateY(14%) scaleY(0.7);
+    opacity: 0;
+  }
+
+  35% {
+    opacity: 0.9;
+  }
+
+  75% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(0) scaleY(1);
+    opacity: 0.55;
+  }
+}
+
+.heal-overlay__shaft {
+  position: absolute;
+  bottom: -8%;
+
+  display: block;
+
+  border-radius: 999px;
+
+  background: linear-gradient(
+    to top,
+    rgba(255, 210, 130, 0.55),
+    rgba(255, 210, 130, 0) 80%
+  );
+
+  filter: blur(6px);
+
+  transform-origin: bottom center;
+
+  animation-name: heal-shaft-rise;
+  animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  animation-fill-mode: both;
+}
+
+@keyframes heal-shaft-rise {
+  from {
+    transform: translateY(18%) scaleY(0.6) skewX(var(--shaft-skew, 0deg));
+    opacity: 0;
+  }
+
+  30% {
+    opacity: 1;
+  }
+
+  80% {
+    opacity: 0.85;
+  }
+
+  to {
+    transform: translateY(-6%) scaleY(1) skewX(calc(var(--shaft-skew, 0deg) * -1));
+    opacity: 0;
+  }
+}
+
+/* ── HE6 „Quelle": Kern + nach außen laufende Ringe ───────────── */
+.heal-overlay--well {
+  color: #99f6e4;
+}
+
+.heal-overlay__well-core {
+  position: absolute;
+  top: 55%;
+  left: 50%;
+
+  width: min(46vmin, 360px);
+  height: min(46vmin, 360px);
+
+  border-radius: 50%;
+
+  background: radial-gradient(
+    circle,
+    rgba(94, 234, 212, 0.35) 0%,
+    rgba(153, 246, 228, 0.14) 44%,
+    transparent 72%
+  );
+
+  filter: blur(18px);
+
+  transform: translate(-50%, -50%);
+
+  animation: heal-well-core 4.5s ease-in-out infinite;
+}
+
+@keyframes heal-well-core {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(0.86);
+    opacity: 0.5;
+  }
+
+  50% {
+    transform: translate(-50%, -50%) scale(1.12);
+    opacity: 0.9;
+  }
+}
+
+.heal-overlay__ring {
+  position: absolute;
+  top: 55%;
+  left: 50%;
+
+  display: block;
+
+  width: var(--ring-size, 40vmin);
+  height: var(--ring-size, 40vmin);
+
+  border: var(--ring-stroke, 1px) solid currentColor;
+  border-radius: 50%;
+
+  opacity: 0;
+
+  transform: translate(-50%, -50%) scale(0.12);
+
+  filter: blur(0.4px) drop-shadow(0 0 8px rgba(94, 234, 212, 0.45));
+
+  animation-name: heal-ring-spread;
+  animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1);
+  animation-fill-mode: both;
+}
+
+@keyframes heal-ring-spread {
+  0% {
+    transform: translate(-50%, -50%) scale(0.12);
+    opacity: 0;
+  }
+
+  18% {
+    opacity: var(--ring-opacity, 0.55);
+  }
+
+  70% {
+    opacity: calc(var(--ring-opacity, 0.55) * 0.5);
+  }
+
+  100% {
+    transform: translate(-50%, -50%) scale(var(--ring-scale, 1.8));
+    opacity: 0;
+  }
+}
+
+/* ── HE7 „Herzlicht": Doppelpuls-Kern + Beat-Ringe ────────────── */
+.heal-overlay--pulse {
+  color: #baf7cf;
+}
+
+.heal-overlay__heart {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+
+  width: min(30vmin, 240px);
+  height: min(30vmin, 240px);
+
+  border-radius: 50%;
+
+  background: radial-gradient(
+    circle,
+    rgba(255, 226, 160, 0.55) 0%,
+    rgba(134, 239, 172, 0.28) 46%,
+    transparent 72%
+  );
+
+  filter: blur(10px);
+
+  transform: translate(-50%, -50%);
+
+  animation: heal-heart-beat 2.2s ease-in-out infinite;
+}
+
+@keyframes heal-heart-beat {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(0.95);
+    opacity: 0.65;
+  }
+
+  12% {
+    transform: translate(-50%, -50%) scale(1.12);
+    opacity: 1;
+  }
+
+  22% {
+    transform: translate(-50%, -50%) scale(1.02);
+    opacity: 0.85;
+  }
+
+  32% {
+    transform: translate(-50%, -50%) scale(1.18);
+    opacity: 1;
+  }
+
+  60% {
+    transform: translate(-50%, -50%) scale(0.98);
+    opacity: 0.7;
+  }
+}
+
+.heal-overlay__beat {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+
+  display: block;
+
+  width: var(--beat-size, 28vmin);
+  height: var(--beat-size, 28vmin);
+
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+
+  opacity: 0;
+
+  transform: translate(-50%, -50%) scale(0.5);
+
+  filter: drop-shadow(0 0 8px rgba(134, 239, 172, 0.4));
+
+  animation-name: heal-beat-ring;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+@keyframes heal-beat-ring {
+  0% {
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 0.7;
+  }
+
+  55% {
+    opacity: 0.25;
+  }
+
+  100% {
+    transform: translate(-50%, -50%) scale(1.9);
+    opacity: 0;
+  }
+}
+
+/* ── Sporen (alle Varianten) ───────────────────────────────── */
 .heal-overlay__mote {
   position: absolute;
   top: -8px;
@@ -642,6 +1224,32 @@ watch(
   color: #99f6e4;
 }
 
+/* HE5–HE7: Sporen steigen auf – Heilung kommt von unten. */
+.heal-overlay--dawn .heal-overlay__mote,
+.heal-overlay--well .heal-overlay__mote,
+.heal-overlay--pulse .heal-overlay__mote {
+  top: auto;
+  bottom: -8px;
+
+  animation-name: heal-mote-rise;
+}
+
+@keyframes heal-mote-rise {
+  from {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  to {
+    transform: translate(var(--mote-drift, 0), -100vh);
+    opacity: 0;
+  }
+}
+
 @keyframes heal-mote-fall {
   from {
     transform: translate(0, 0);
@@ -661,7 +1269,10 @@ watch(
 @media (prefers-reduced-motion: reduce) {
   .heal-overlay__path,
   .heal-overlay__band,
-  .heal-overlay__mote {
+  .heal-overlay__mote,
+  .heal-overlay__shaft,
+  .heal-overlay__ring,
+  .heal-overlay__beat {
     animation: none;
   }
 }

@@ -61,7 +61,7 @@ function normalizeEntry(entry) {
     return null
   }
 
-  return {
+  const normalized = {
     id: typeof entry.id === 'string' && entry.id.length > 0
       ? entry.id
       : null,
@@ -70,6 +70,15 @@ function normalizeEntry(entry) {
     updatedAt: Number(entry.updatedAt) || 0,
     updatedBy: typeof entry.updatedBy === 'string' ? entry.updatedBy : ''
   }
+
+  // Optionale Selbsteinschätzung „ausgeschlafen“ (0–100, nur Aufwachen).
+  const quality = Number(entry.quality)
+
+  if (entry.kind === 'wake' && Number.isFinite(quality)) {
+    normalized.quality = Math.min(100, Math.max(0, Math.round(quality)))
+  }
+
+  return normalized
 }
 
 /**
@@ -113,7 +122,10 @@ function pairEntries(entries) {
         dateKey: getLocalDateKey(new Date(entry.at)),
         sleepId: openEntry.id,
         wakeId: entry.id,
-        valid
+        valid,
+        quality: Number.isFinite(Number(entry.quality))
+          ? Number(entry.quality)
+          : null
       })
 
       pairedIds.add(openEntry.id)
@@ -233,9 +245,10 @@ export const useStoreSleep = defineStore(
      *
      * @param {'sleep'|'wake'} kind Art des Ereignisses
      * @param {number} [at] Zeitpunkt (ms), Default = jetzt
+     * @param {number|null} [quality] Selbsteinschätzung 0–100 (nur `wake`)
      * @returns {Object|null} der neue Eintrag
      */
-    function addEntry(kind, at = Date.now()) {
+    function addEntry(kind, at = Date.now(), quality = null) {
       if (!VALID_KINDS.includes(kind)) {
         return null
       }
@@ -246,6 +259,12 @@ export const useStoreSleep = defineStore(
         at,
         updatedAt: Date.now(),
         updatedBy: storageService.getDeviceId()
+      }
+
+      const normalizedQuality = Number(quality)
+
+      if (kind === 'wake' && Number.isFinite(normalizedQuality)) {
+        entry.quality = Math.min(100, Math.max(0, Math.round(normalizedQuality)))
       }
 
       entries.value = [...entries.value, entry]
@@ -317,6 +336,21 @@ export const useStoreSleep = defineStore(
         }
 
         next.at = at
+      }
+
+      if (changes.quality !== undefined) {
+        const quality = Number(changes.quality)
+
+        if (next.kind === 'wake' && changes.quality !== null &&
+          Number.isFinite(quality)) {
+          next.quality = Math.min(100, Math.max(0, Math.round(quality)))
+        } else {
+          delete next.quality
+        }
+      }
+
+      if (next.kind !== 'wake') {
+        delete next.quality
       }
 
       next.updatedAt = Date.now()

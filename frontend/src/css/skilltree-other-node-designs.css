@@ -1,0 +1,528 @@
+/* -------------------------------------------------------------------------
+ * OTHER-NODE-DESIGNS
+ *
+ * Ränder, Flächen, Shadows und Glows für alle Nicht-Skill-Nodes.
+ * Default lässt die bestehenden Styles unangetastet. Skill-Nodes haben
+ * ihre eigenen Designs (skilltree-node-designs.css).
+ * ------------------------------------------------------------------------- */
+
+/* Farbe: Grey ist Default (bestehende neutrale Ränder), Primary optional. */
+.skill-tree--other-color-grey {
+  --other-accent: color-mix(in srgb, currentColor 46%, transparent);
+}
+
+.skill-tree--other-color-primary {
+  --other-accent: var(--q-primary);
+}
+
+body.body--dark .skill-tree--other-color-grey {
+  --other-accent: color-mix(in srgb, currentColor 58%, transparent);
+}
+
+.skill-tree--other-modern {
+  --other-border: 1px solid color-mix(in srgb, var(--other-accent) 18%, transparent);
+  --other-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  --other-glow: 0 0 0 transparent;
+  --other-inset: 0 0 0 transparent;
+  --other-ring-border: 1px solid color-mix(in srgb, var(--other-accent) 26%, transparent);
+  --other-ring-glow: drop-shadow(0 0 10px color-mix(in srgb, var(--other-accent) 35%, transparent));
+}
+
+.skill-tree--other-arcane {
+  --other-border: 2px solid color-mix(in srgb, var(--other-accent) 62%, #d9b45b);
+  --other-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  --other-glow: 0 0 18px color-mix(in srgb, var(--other-accent) 42%, transparent);
+  --other-inset: inset 0 0 14px color-mix(in srgb, var(--other-accent) 16%, transparent);
+  --other-ring-border: 2px solid color-mix(in srgb, var(--other-accent) 70%, #d9b45b);
+  --other-ring-glow: drop-shadow(0 0 14px color-mix(in srgb, var(--other-accent) 55%, transparent));
+}
+
+.skill-tree--other-neon-outline {
+  --other-border: 1px solid var(--other-accent);
+  --other-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+  --other-glow: 0 0 22px color-mix(in srgb, var(--other-accent) 55%, transparent);
+  --other-inset: 0 0 0 transparent;
+  --other-ring-border: 2px solid var(--other-accent);
+  --other-ring-glow: drop-shadow(0 0 16px color-mix(in srgb, var(--other-accent) 65%, transparent));
+}
+
+.skill-tree--other-neon-full {
+  --other-border: 1px solid var(--other-accent);
+  --other-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  --other-glow: 0 0 26px color-mix(in srgb, var(--other-accent) 60%, transparent);
+  --other-inset:
+    inset 0 0 0 1px color-mix(in srgb, var(--other-accent) 70%, transparent),
+    inset 0 0 40px color-mix(in srgb, var(--other-accent) 32%, transparent);
+  --other-ring-border: 2px solid var(--other-accent);
+  --other-ring-glow: drop-shadow(0 0 18px color-mix(in srgb, var(--other-accent) 70%, transparent));
+}
+
+.skill-tree--other-neon-full-borderless {
+  --other-border: 0 solid transparent;
+  --other-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  --other-glow: 0 0 26px color-mix(in srgb, var(--other-accent) 55%, transparent);
+  --other-inset:
+    inset 0 0 48px color-mix(in srgb, var(--other-accent) 38%, transparent);
+  --other-ring-border: 0 solid transparent;
+  --other-ring-glow: drop-shadow(0 0 18px color-mix(in srgb, var(--other-accent) 65%, transparent));
+}
+
+.skill-tree--other-background {
+  --other-border: 0 solid transparent;
+  --other-shadow: 0 0 0 transparent;
+  --other-glow: 0 0 0 transparent;
+  --other-inset: 0 0 0 transparent;
+  --other-ring-border: 0 solid transparent;
+  --other-ring-glow: none;
+}
+
+.skill-tree--other-background-dark {
+  --other-border: 0 solid transparent;
+  --other-shadow: 0 0 0 transparent;
+  --other-glow: 0 0 0 transparent;
+  --other-inset: 0 0 0 transparent;
+  --other-ring-border: 0 solid transparent;
+  --other-ring-glow: none;
+}
+
+.skill-tree--other-soft {
+  --other-border: 1px solid color-mix(in srgb, var(--other-accent) 22%, transparent);
+  --other-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  --other-glow: 0 0 0 transparent;
+  --other-inset: 0 0 0 transparent;
+  --other-ring-border: 1px solid color-mix(in srgb, var(--other-accent) 26%, transparent);
+  --other-ring-glow: none;
+}
+
+/* Gradient-Glow: Fläche strahlt aus der Mitte, Außenkante transparent. */
+.skill-tree--other-gradient-glow {
+  --other-border: 0 solid transparent;
+  --other-shadow: 0 0 0 transparent;
+  --other-glow: 0 0 0 transparent;
+  --other-inset: 0 0 0 transparent;
+  --other-ring-border: 0 solid transparent;
+  --other-ring-glow: none;
+}
+
+.skill-tree--other-soft-dark {
+  --other-border: 0 solid transparent;
+  --other-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  --other-glow: 0 0 0 transparent;
+  --other-inset: 0 0 0 transparent;
+  --other-ring-border: 0 solid transparent;
+  --other-ring-glow: none;
+}
+
+.skill-tree--other-soft-borderless {
+  --other-border: 0 solid transparent;
+  --other-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  --other-glow: 0 0 0 transparent;
+  --other-inset: 0 0 0 transparent;
+  --other-ring-border: 0 solid transparent;
+  --other-ring-glow: none;
+}
+
+.skill-tree--other-neon-full-no-glow {
+  --other-border: 1px solid var(--other-accent);
+  --other-shadow: 0 8px 22px rgba(0, 0, 0, 0.26);
+  --other-glow: 0 0 0 transparent;
+  --other-inset:
+    inset 0 0 0 1px color-mix(in srgb, var(--other-accent) 70%, transparent),
+    inset 0 0 40px color-mix(in srgb, var(--other-accent) 32%, transparent);
+  --other-ring-border: 2px solid var(--other-accent);
+  --other-ring-glow: none;
+}
+
+/* Radius bleibt typgerecht: Pill, Text/Frame, Karte, Link. */
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default) {
+  --other-radius-header: 999px;
+  --other-radius-text: 18px;
+  --other-radius-content: 18px;
+  --other-radius-link: 14px;
+  --other-radius-card: 14px;
+  --other-radius-frame: 18px;
+}
+
+/* Form + Rahmen + Shadows – Radius je Node-Typ. */
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default)
+  :is(
+    .skill-header-node,
+    .skill-text-node,
+    .skill-content-node,
+    .skill-external-link-node,
+    .skill-subtree-card,
+    .skill-subtree-frame
+  ) {
+  box-sizing: border-box !important;
+
+  border: var(--other-border, 1px solid transparent) !important;
+  box-shadow:
+    var(--other-glow, 0 0 0 transparent),
+    var(--other-shadow, 0 0 0 transparent),
+    var(--other-inset, 0 0 0 transparent) !important;
+}
+
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default) .skill-header-node {
+  border-radius: var(--other-radius-header, 999px) !important;
+}
+
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default) .skill-text-node {
+  border-radius: var(--other-radius-text, 18px) !important;
+}
+
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default) .skill-content-node {
+  border-radius: var(--other-radius-content, 18px) !important;
+}
+
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default) .skill-external-link-node {
+  border-radius: var(--other-radius-link, 14px) !important;
+}
+
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default) .skill-subtree-card {
+  border-radius: var(--other-radius-card, 14px) !important;
+}
+
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default) .skill-subtree-frame {
+  border-radius: var(--other-radius-frame, 18px) !important;
+}
+
+/* Klassen-Emblem bleibt rund; Animation behalten, Glow via filter. */
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default)
+  .skill-class-node__ring {
+  border: var(--other-ring-border, 2px solid var(--other-accent)) !important;
+
+  filter: var(--other-ring-glow, none);
+}
+
+/* Neon Full: getönte Fläche als Overlay, Inhalt bleibt darüber.
+ * Frames bleiben ausgenommen (großer Canvas, eigene Optik). */
+.skill-tree--other-neon-full
+  :is(
+    .skill-header-node,
+    .skill-text-node,
+    .skill-content-node,
+    .skill-external-link-node,
+    .skill-subtree-card
+  ) {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--other-accent) 26%, transparent),
+    color-mix(in srgb, var(--other-accent) 10%, transparent)
+  ) !important;
+}
+
+.skill-tree--other-neon-full-borderless
+  :is(
+    .skill-header-node,
+    .skill-text-node,
+    .skill-content-node,
+    .skill-external-link-node,
+    .skill-subtree-card
+  ) {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--other-accent) 24%, transparent),
+    color-mix(in srgb, var(--other-accent) 9%, transparent)
+  ) !important;
+}
+
+.skill-tree--other-neon-full-no-glow
+  :is(
+    .skill-header-node,
+    .skill-text-node,
+    .skill-content-node,
+    .skill-external-link-node,
+    .skill-subtree-card
+  ) {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--other-accent) 26%, transparent),
+    color-mix(in srgb, var(--other-accent) 10%, transparent)
+  ) !important;
+}
+
+.skill-tree--other-background
+  :is(
+    .skill-header-node,
+    .skill-text-node,
+    .skill-content-node,
+    .skill-external-link-node,
+    .skill-subtree-card
+  ) {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--other-accent) 20%, transparent),
+    color-mix(in srgb, var(--other-accent) 8%, transparent)
+  ) !important;
+}
+
+.skill-tree--other-background-dark
+  :is(
+    .skill-header-node,
+    .skill-text-node,
+    .skill-content-node,
+    .skill-external-link-node,
+    .skill-subtree-card
+  ) {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--other-accent) 38%, transparent),
+    color-mix(in srgb, var(--other-accent) 18%, transparent)
+  ) !important;
+}
+
+.skill-tree--other-soft
+  :is(
+    .skill-header-node,
+    .skill-text-node,
+    .skill-content-node,
+    .skill-external-link-node,
+    .skill-subtree-card
+  ) {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--other-accent) 8%, transparent),
+    color-mix(in srgb, var(--other-accent) 3%, transparent)
+  ) !important;
+}
+
+/* Gradient-Glow: zentrierter Radialverlauf, nach außen transparent. */
+.skill-tree--other-gradient-glow
+  :is(
+    .skill-header-node,
+    .skill-text-node,
+    .skill-content-node,
+    .skill-external-link-node,
+    .skill-subtree-card
+  ) {
+  background-image: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--other-accent) 38%, transparent) 0%,
+    color-mix(in srgb, var(--other-accent) 18%, transparent) 42%,
+    transparent 78%
+  ) !important;
+}
+
+.skill-tree--other-soft-dark
+  :is(
+    .skill-header-node,
+    .skill-text-node,
+    .skill-content-node,
+    .skill-external-link-node,
+    .skill-subtree-card
+  ) {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--other-accent) 20%, transparent),
+    color-mix(in srgb, var(--other-accent) 7%, transparent)
+  ) !important;
+}
+
+.skill-tree--other-soft-borderless
+  :is(
+    .skill-header-node,
+    .skill-text-node,
+    .skill-content-node,
+    .skill-external-link-node,
+    .skill-subtree-card
+  ) {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--other-accent) 8%, transparent),
+    color-mix(in srgb, var(--other-accent) 3%, transparent)
+  ) !important;
+}
+
+/* Verbindungspunkte der Other-Nodes: Farbe des Presets statt Lila-Fallback. */
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default)
+  :is(
+    .skill-header-node,
+    .skill-text-node,
+    .skill-content-node,
+    .skill-external-link-node,
+    .skill-class-node,
+    .skill-subtree-card,
+    .skill-subtree-frame
+  )
+  .vue-flow__handle {
+  background: var(--other-accent) !important;
+  border-color: color-mix(in srgb, var(--other-accent) 35%, white) !important;
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.4),
+    0 0 8px color-mix(in srgb, var(--other-accent) 50%, transparent) !important;
+}
+
+/* Overlay-Buttons (Chevrons, Menüs, Resize) übernehmen das Design. */
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default) {
+  --other-overlay-bg: color-mix(in srgb, var(--other-accent) 14%, transparent);
+  --other-overlay-border: 1px solid color-mix(in srgb, var(--other-accent) 55%, transparent);
+  --other-overlay-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.28),
+    0 0 12px color-mix(in srgb, var(--other-accent) 28%, transparent);
+}
+
+.skill-tree--other-neon-outline,
+.skill-tree--other-neon-full,
+.skill-tree--other-neon-full-borderless {
+  --other-overlay-bg: color-mix(in srgb, var(--other-accent) 20%, transparent);
+  --other-overlay-border: 1px solid var(--other-accent);
+  --other-overlay-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.32),
+    0 0 16px color-mix(in srgb, var(--other-accent) 55%, transparent);
+}
+
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default)
+  :is(
+    .node-branch-controls__btn,
+    .skill-header-node__menu-button,
+    .skill-text-node__menu-button,
+    .skill-content-node__menu-button,
+    .skill-external-link-node__menu-button,
+    .skill-class-node__menu-button,
+    .skill-subtree-card__menu-button,
+    .skill-subtree-frame__menu-button
+  ) {
+  background: var(--other-overlay-bg) !important;
+  border: var(--other-overlay-border) !important;
+  box-shadow: var(--other-overlay-shadow) !important;
+  color: inherit;
+}
+
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default)
+  :is(
+    .skill-text-node__resize,
+    .skill-content-node__resize
+  ) {
+  background: var(--other-overlay-bg) !important;
+  border: var(--other-overlay-border) !important;
+  box-shadow: var(--other-overlay-shadow) !important;
+}
+
+.skill-tree[class*="skill-tree--other-"]:not(.skill-tree--other-default)
+  :is(
+    .skill-subtree-card__actions .q-btn,
+    .skill-subtree-frame__actions .q-btn
+  ) {
+  background: var(--other-overlay-bg) !important;
+  border: var(--other-overlay-border) !important;
+  box-shadow: var(--other-overlay-shadow) !important;
+  color: inherit;
+}
+
+/* Inhalte (Video, Musik, Bilder) liegen über Fläche und Inset. */
+.skill-tree--other-neon-full .skill-content-node__frame,
+.skill-tree--other-neon-full .skill-content-node__video,
+.skill-tree--other-neon-full .skill-content-node__image,
+.skill-tree--other-neon-full .skill-text-node__editor,
+.skill-tree--other-neon-full .skill-text-node__body {
+  position: relative;
+  z-index: 1;
+}
+
+/* Dark Mode: kräftigere Ränder/Glows auf dunklem Grund. */
+body.body--dark .skill-tree--other-modern {
+  --other-border: 1px solid color-mix(in srgb, var(--other-accent) 32%, transparent);
+  --other-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+body.body--dark .skill-tree--other-arcane {
+  --other-glow: 0 0 20px color-mix(in srgb, var(--other-accent) 52%, transparent);
+  --other-inset: inset 0 0 16px color-mix(in srgb, var(--other-accent) 22%, transparent);
+}
+
+body.body--dark .skill-tree--other-neon-outline {
+  --other-glow: 0 0 26px color-mix(in srgb, var(--other-accent) 68%, transparent);
+}
+
+body.body--dark .skill-tree--other-neon-full {
+  --other-glow: 0 0 28px color-mix(in srgb, var(--other-accent) 72%, transparent);
+  --other-inset:
+    inset 0 0 0 1px color-mix(in srgb, var(--other-accent) 80%, transparent),
+    inset 0 0 44px color-mix(in srgb, var(--other-accent) 42%, transparent);
+}
+
+body.body--dark .skill-tree--other-neon-full-borderless {
+  --other-glow: 0 0 30px color-mix(in srgb, var(--other-accent) 68%, transparent);
+  --other-inset:
+    inset 0 0 54px color-mix(in srgb, var(--other-accent) 48%, transparent);
+}
+
+/* Inhalts-Frame lässt den Neon-Full-Tint durch; Video bleibt darüber. */
+.skill-tree--other-neon-full .skill-content-node__frame,
+.skill-tree--other-neon-full-borderless .skill-content-node__frame,
+.skill-tree--other-neon-full-no-glow .skill-content-node__frame,
+.skill-tree--other-background .skill-content-node__frame,
+.skill-tree--other-background-dark .skill-content-node__frame,
+.skill-tree--other-soft .skill-content-node__frame,
+.skill-tree--other-gradient-glow .skill-content-node__frame,
+.skill-tree--other-soft-dark .skill-content-node__frame,
+.skill-tree--other-soft-borderless .skill-content-node__frame {
+  background: color-mix(in srgb, var(--other-accent) 7%, transparent) !important;
+}
+
+/* Arcane-Ornamente auch am runden Klassen-Emblem: vier Punkte. */
+.skill-tree--other-arcane .skill-class-node__ring::after {
+  content: '';
+
+  position: absolute;
+  inset: -4px;
+  z-index: 3;
+
+  border-radius: 50%;
+
+  pointer-events: none;
+
+  background:
+    radial-gradient(circle at 50% 0, var(--other-accent) 0 2px, transparent 2.6px),
+    radial-gradient(circle at 100% 50%, var(--other-accent) 0 2px, transparent 2.6px),
+    radial-gradient(circle at 50% 100%, var(--other-accent) 0 2px, transparent 2.6px),
+    radial-gradient(circle at 0 50%, var(--other-accent) 0 2px, transparent 2.6px);
+
+  opacity: 0.85;
+}
+
+/* Arcane: kleine Rand-Ornamente in den Ecken (kein Skill-Orb). */
+.skill-tree--other-arcane
+  :is(
+    .skill-header-node,
+    .skill-text-node,
+    .skill-content-node,
+    .skill-external-link-node,
+    .skill-subtree-card,
+    .skill-subtree-frame
+  )::after {
+  content: '';
+
+  position: absolute;
+  inset: 4px;
+  z-index: 2;
+
+  border-radius: inherit;
+
+  pointer-events: none;
+
+  background:
+    linear-gradient(var(--other-accent), var(--other-accent)) left top / 12px 2px no-repeat,
+    linear-gradient(var(--other-accent), var(--other-accent)) left top / 2px 12px no-repeat,
+    linear-gradient(var(--other-accent), var(--other-accent)) right top / 12px 2px no-repeat,
+    linear-gradient(var(--other-accent), var(--other-accent)) right top / 2px 12px no-repeat,
+    linear-gradient(var(--other-accent), var(--other-accent)) left bottom / 12px 2px no-repeat,
+    linear-gradient(var(--other-accent), var(--other-accent)) left bottom / 2px 12px no-repeat,
+    linear-gradient(var(--other-accent), var(--other-accent)) right bottom / 12px 2px no-repeat,
+    linear-gradient(var(--other-accent), var(--other-accent)) right bottom / 2px 12px no-repeat;
+
+  opacity: 0.75;
+}
+
+/* Dichte Info-Nodes: kleinere, weiter innen liegende Ornamente. */
+.skill-tree--other-arcane :is(.skill-text-node, .skill-content-node)::after {
+  inset: 2px;
+
+  background-size:
+    8px 2px, 2px 8px,
+    8px 2px, 2px 8px,
+    8px 2px, 2px 8px,
+    8px 2px, 2px 8px;
+
+  opacity: 0.55;
+}

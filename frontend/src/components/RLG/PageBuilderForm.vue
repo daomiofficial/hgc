@@ -73,7 +73,7 @@
       >
         <q-tooltip>
           {{ hasSleepModule
-            ? $t('RLG.pagebuilder.sleepSingleton')
+            ? $t('RLG.pagebuilder.addmodule.sleepSingleton')
             : $t('RLG.pagebuilder.addmodule.sleep') }}
         </q-tooltip>
       </q-btn>

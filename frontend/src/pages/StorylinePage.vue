@@ -35,10 +35,12 @@
 
           <q-btn
             class="toolbar-btn storyline__rlg-btn"
+            :class="{'storyline__rlg-btn--spinning': rlgSpinning}"
             round
             unelevated
             aria-label="RLG"
             :style="{'--rlg-rotate': `${rlgRotation}deg`}"
+            @mouseenter="spinRlgHover"
             @click="spinRlg"
           >
             <img
@@ -773,6 +775,40 @@
                     </span>
                   </div>
                 </div>
+
+                <!-- Questline-Navigation an der aktuellen Narrator-Bubble. -->
+                <div
+                  v-if="entry.role !== 'user' && entry.id === currentDialogEntryId && questlineRunner.visible"
+                  class="storyline__bubble-nav"
+                >
+                  <q-btn
+                    class="toolbar-btn storyline__bubble-nav-btn"
+                    flat
+                    round
+                    dense
+                    size="11px"
+                    icon="mdi-chevron-left"
+                    :disable="questlineRunner.isFirstStep"
+                    aria-label="Schritt zurück"
+                    @click.stop="goLiveBack"
+                  >
+                    <q-tooltip>Schritt zurück</q-tooltip>
+                  </q-btn>
+
+                  <q-btn
+                    class="toolbar-btn storyline__bubble-nav-btn"
+                    flat
+                    round
+                    dense
+                    size="11px"
+                    icon="mdi-chevron-right"
+                    :disable="questlineRunner.isLastStep"
+                    aria-label="Schritt vor"
+                    @click.stop="goLiveNext"
+                  >
+                    <q-tooltip>Schritt vor</q-tooltip>
+                  </q-btn>
+                </div>
               </div>
 
               <div
@@ -800,7 +836,7 @@
           </template>
 
           <div
-            v-if="showLiveChat && liveOrigin === 'input'"
+            v-if="showLiveChat && (liveOrigin === 'input' || liveOrigin === 'auto')"
             :key="liveOptionsRevealId"
             class="storyline__entry storyline__entry--user"
             :class="revealClass(liveOptionsRevealId)"
@@ -2261,6 +2297,28 @@ const displayedHistoryOrdered = computed(() => (
     : displayedHistory.value
 ))
 
+// Aktuelle Narrator-Bubble (letzter Eintrag des laufenden Questline-Runs).
+const currentDialogEntryId = computed(() => {
+  const runId = questlineRunner.runId
+  const narrators = displayedHistory.value.filter(
+    entry => (
+      entry.role !== 'user' &&
+      entry.kind === 'message' &&
+      (!runId || entry.runId === runId)
+    )
+  )
+
+  if (narrators.length) {
+    return narrators[narrators.length - 1].id
+  }
+
+  const fallback = displayedHistory.value.filter(
+    entry => entry.role !== 'user' && entry.kind === 'message'
+  )
+
+  return fallback.length ? fallback[fallback.length - 1].id : ''
+})
+
 /**
  * Aktionen ohne Dialog liegen an der Questline (Weg A). Sie werden in der
  * Storyline wie Block-Antworten angezeigt.
@@ -2362,9 +2420,28 @@ function suggestionPinKey(row) {
 // Seiten-Instanz und startet nach einem Reload wieder bei 0.
 const RLG_ROTATION_STEP = 360
 const rlgRotation = ref(0)
+const rlgSpinning = ref(false)
+let rlgSpinTimer = null
+
+function bumpRlgRotation() {
+  rlgRotation.value += RLG_ROTATION_STEP
+  rlgSpinning.value = true
+
+  clearTimeout(rlgSpinTimer)
+  rlgSpinTimer = setTimeout(() => {
+    rlgSpinning.value = false
+  }, 2500)
+}
 
 function spinRlg() {
-  rlgRotation.value += RLG_ROTATION_STEP
+  bumpRlgRotation()
+}
+
+/**
+ * Hover erhöht denselben Zähler – kein Zurückdrehen beim Verlassen.
+ */
+function spinRlgHover() {
+  bumpRlgRotation()
 }
 
 /*
@@ -2429,9 +2506,7 @@ const liveMenuButtonId = computed(() => (
     : ''
 ))
 
-const liveMenuAutoVisible = computed(() => (
-  showLiveChat.value && liveOrigin.value === 'auto'
-))
+const liveMenuAutoVisible = computed(() => false)
 const liveSuggestions = ref([])
 const liveSuggestionsLoading = ref(false)
 const liveSuggestionNotice = ref('')
@@ -5573,10 +5648,6 @@ onMounted(async () => {
 
     vertical-align: middle;
   }
-
-  .storyline__rlg-btn:hover {
-    transform: rotate(calc(var(--rlg-rotate, 0deg) + 180deg));
-  }
 }
 
 /* RLG-Icon-Button: rund, ganz vom Icon gefüllt, mittig in der Zeile. */
@@ -5601,22 +5672,14 @@ onMounted(async () => {
 
   transition:
     transform 2.5s cubic-bezier(0.22, 0.61, 0.36, 1),
-    opacity 0.2s ease;
+    opacity 0.65s ease;
 }
 
 .storyline__rlg-btn:hover,
 .storyline__rlg-btn:focus-visible,
-.storyline__rlg-btn:active {
+.storyline__rlg-btn:active,
+.storyline__rlg-btn--spinning {
   opacity: 1;
-}
-
-/* Hover dreht zusätzlich eine halbe Umdrehung – unabhängig vom Klick-Zähler. */
-.storyline__rlg-btn:hover {
-  transform:
-    translate(-50%, -50%)
-    rotate(calc(var(--rlg-rotate, 0deg) + 180deg));
-
-  transition-duration: 0.6s;
 }
 
 .storyline__rlg-img {
@@ -5642,17 +5705,36 @@ onMounted(async () => {
 
 /*
  * Header als Frostebene: Die Section ragt unter ihn; sein Hintergrund
- * filtert den durchlaufenden Chat: 50 % abdunkeln + 10 px Blur (kein
- * deckender Schwarz-Layer, der Filter wirkt auf den Backdrop).
+ * filtert den durchlaufenden Chat ab.
+ *
+ * WICHTIG: `backdrop-filter` ist nicht überall verfügbar (Deploy-Builds,
+ * ältere WebViews). Darum liegt IMMER ein halbtransparenter Grund darunter –
+ * ohne Blur bleibt der Header lesbar, statt komplett transparent zu sein.
  */
 .storyline-page__wrapper :deep(.wrapper-header) {
   position: relative;
   z-index: 6;
 
-  background: transparent;
+  background: rgba(17, 17, 17, 0.72);
+}
 
-  backdrop-filter: brightness(50%) blur(10px);
-  -webkit-backdrop-filter: brightness(50%) blur(10px);
+body.body--light .storyline-page__wrapper :deep(.wrapper-header) {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+@supports (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .storyline-page__wrapper :deep(.wrapper-header) {
+    background: rgba(17, 17, 17, 0.45);
+
+    backdrop-filter: brightness(50%) blur(10px);
+    -webkit-backdrop-filter: brightness(50%) blur(10px);
+  }
+
+  body.body--light .storyline-page__wrapper :deep(.wrapper-header) {
+    background: rgba(255, 255, 255, 0.55);
+  }
 }
 
 .storyline-page__wrapper :deep(.hgc-fade-separator) {
@@ -6499,6 +6581,8 @@ onMounted(async () => {
 }
 
 .storyline__bubble {
+  position: relative;
+
   max-width: 84%;
 
   padding: 8px 12px;
@@ -6814,6 +6898,23 @@ onMounted(async () => {
 
 .storyline__text--rich {
   white-space: normal;
+}
+
+/* Vor/Zurück-Pfeile unter dem Text der aktuellen Narrator-Bubble. */
+.storyline__bubble-nav {
+  display: flex;
+  justify-content: space-between;
+
+  margin-top: 6px;
+  padding: 0 2px;
+}
+
+.storyline__bubble-nav-btn {
+  opacity: 0.55;
+}
+
+.storyline__bubble-nav-btn:hover {
+  opacity: 1;
 }
 
 .storyline__text--help :deep(p) {

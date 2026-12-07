@@ -163,6 +163,9 @@ export default configure(function () {
 
     framework: {
       config: {
+        // Auslieferungs-Default: Dark Mode aktiv. Light ist optional und
+        // wird erst durch die gespeicherte Nutzerwahl (hgc-config) gesetzt.
+        dark: true,
         notify: {}
       },
 

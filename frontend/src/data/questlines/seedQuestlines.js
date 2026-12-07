@@ -34,7 +34,7 @@
 import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 
 export const QUESTLINE_SEED_VERSION = 7
-export const QUESTLINE_SEED_CONTENT_VERSION = 39
+export const QUESTLINE_SEED_CONTENT_VERSION = 44
 
 // Harte Obergrenze für Seed-Antworten: pro Block höchstens fünf Buttons.
 // Nutzer-Inhalte bleiben davon unberührt.
@@ -63,6 +63,105 @@ export const WORKOUT_QUESTLINE_PLACEHOLDER_BLOCK_ID =
 // Ab Content-Version 17 tragen Seed-Blöcke ihre Zugehörigkeit nativ über
 // `parentResponseId`; `response.nextBlockId` bleibt Verweisen vorbehalten.
 export const QUESTLINE_SEEDS = [
+  {
+    /*
+     * Storyline Keeper: Fallback nach jedem Seitenwechsel aus der Storyline,
+     * wenn keine programmierte Questline offen ist. Bewusst minimal – nur
+     * „Weiter im Flow" und ein „Weiter", das zurück zur Storyline führt.
+     */
+    id: STORYLINE_KEEPER_QUESTLINE_SEED_ID,
+    title: 'Storyline Keeper',
+    trigger: 'storyline-route',
+    active: true,
+    blocks: [
+      {
+        id: 'questline-seed-storyline-keeper-block',
+        type: 'text',
+        title: 'Storyline Keeper',
+        text: '<p><strong>Weiter im Flow</strong></p>',
+        responses: [
+          {
+            id: 'questline-seed-storyline-keeper-response-back',
+            title: 'Weiter',
+            trigger: 'open-route',
+            target: '/storyline',
+            closeNarrator: false
+          }
+        ]
+      }
+    ],
+    seedAddedIn: 7
+  },
+  {
+    id: DAILY_START_QUESTLINE_SEED_ID,
+    title: 'Tagesanfang',
+    trigger: 'wake-window',
+    active: false,
+    // Rund um die durchschnittliche Aufwachzeit (Sleep-Modul).
+    timeWindowBeforeMinutes: 120,
+    timeWindowAfterMinutes: 240,
+    presentation: 'dialog',
+    blocks: [
+      {
+        id: 'questline-seed-daily-start-greeting',
+        type: 'text',
+        title: 'Guten Morgen',
+        text: [
+          '<p><strong>Guten Morgen.</strong></p>',
+          '<p>Schön, dass du da bist. Trag kurz deine Aufwachzeit ein –',
+          ' danach kommt ein sanfter Vorschlag für den Start.</p>'
+        ].join(''),
+        responses: [
+          {
+            id: 'questline-seed-daily-start-greeting-next',
+            title: 'Aufwachzeit eintragen',
+            trigger: 'next',
+            nextBlockId: 'questline-seed-daily-start-sleep',
+            closeNarrator: false
+          }
+        ]
+      },
+      {
+        id: 'questline-seed-daily-start-sleep',
+        type: 'text',
+        title: 'Aufwachen eintragen',
+        text: '<p>Öffne das Sleep-Modul und trage dein Aufwachen ein.</p>',
+        responses: [
+          {
+            id: 'questline-seed-daily-start-sleep-open',
+            title: 'Sleep-Modul öffnen',
+            trigger: 'open-rlg-module',
+            target: 'sleep',
+            nextBlockId: 'questline-seed-daily-start-ideas',
+            closeNarrator: false
+          }
+        ]
+      },
+      {
+        id: 'questline-seed-daily-start-ideas',
+        type: 'text',
+        title: 'Sanft in den Tag',
+        text: [
+          '<p><strong>Direkt nach dem Aufstehen:</strong></p>',
+          '<ul>',
+          '<li>Tee machen und eine Runde spazieren.</li>',
+          '<li>Musik auf der Box anmachen und tanzen.</li>',
+          '<li>Die Gitarre in die Hand nehmen und spielen.</li>',
+          '</ul>',
+          '<p>Such dir eine Sache aus – der Rest kann warten.</p>'
+        ].join(''),
+        responses: [
+          {
+            id: 'questline-seed-daily-start-ideas-done',
+            title: 'Fertig',
+            trigger: 'close',
+            closeNarrator: true
+          }
+        ]
+      }
+    ],
+    seedAddedIn: 1
+  },
   {
     id: WAKE_QUESTLINE_SEED_ID,
     title: 'Erwachen',
@@ -124,7 +223,7 @@ export const QUESTLINE_SEEDS = [
     actions: [
       {
         id: 'questline-seed-food-action-nutrition',
-        title: 'Ernährung öffnen',
+        title: 'Ern├ñhrung öffnen',
         trigger: 'open-route',
         target: '/nutrition',
         closeNarrator: false
@@ -268,110 +367,6 @@ export const QUESTLINE_SEEDS = [
       }
     ],
     seedAddedIn: 4
-  },
-  {
-    id: DAILY_START_QUESTLINE_SEED_ID,
-    title: 'Tagesstart',
-    trigger: 'session-start',
-    active: false,
-    // Erste Begegnung: als frei schwebende Narrator-Bubble zeigen.
-    presentation: 'bubble',
-    blocks: [
-      {
-        id: 'questline-seed-daily-start-intro',
-        type: 'text',
-        title: 'Tagesstart',
-        text: [
-          '<p><strong>Erstes Mal heute.</strong></p>',
-          '<p>Schön, dass du da bist. Womit möchtest du in den Tag starten?</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-daily-start-response-storyline',
-            title: 'Storyline öffnen',
-            trigger: 'open-route',
-            target: '/storyline',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-daily-start-response-wake',
-            title: 'Tagesanfang loggen',
-            trigger: 'open-questline',
-            target: WAKE_QUESTLINE_SEED_ID,
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-daily-start-response-rlg',
-            title: 'Dailies & Quests',
-            trigger: 'open-route',
-            target: '/rlg',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-daily-start-response-food',
-            title: 'Frühstück planen',
-            trigger: 'open-route',
-            target: '/nutrition',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-daily-start-rlg-info',
-        type: 'text',
-        title: 'Dailies & Quests',
-        parentResponseId: 'questline-seed-daily-start-response-rlg',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Dein Tagesplan.</strong></p>',
-          '<p>Im RLG siehst du Quests, Dailies und Timer für heute.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-daily-start-response-rlg-open',
-            title: 'RLG öffnen',
-            trigger: 'open-route',
-            target: '/rlg',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-daily-start-response-rlg-stay',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      },
-      {
-        id: 'questline-seed-daily-start-food-info',
-        type: 'text',
-        title: 'Frühstück planen',
-        parentResponseId: 'questline-seed-daily-start-response-food',
-        nextMode: 'end',
-        text: [
-          '<p><strong>Gut starten.</strong></p>',
-          '<p>Plane dein Frühstück direkt im Ernährungstracker.</p>'
-        ].join(''),
-        responses: [
-          {
-            id: 'questline-seed-daily-start-response-food-open',
-            title: 'Tracker öffnen',
-            trigger: 'open-route',
-            target: '/nutrition',
-            closeNarrator: false
-          },
-          {
-            id: 'questline-seed-daily-start-response-food-stay',
-            title: 'Fertig',
-            trigger: 'close',
-            target: '',
-            closeNarrator: false
-          }
-        ]
-      }
-    ],
-    seedAddedIn: 5
   },
   {
     id: QUEST_REMINDER_QUESTLINE_SEED_ID,
@@ -668,34 +663,5 @@ export const QUESTLINE_SEEDS = [
       }
     ],
     seedAddedIn: 6
-  },
-  {
-    /*
-     * Storyline Keeper: Fallback nach jedem Seitenwechsel aus der Storyline,
-     * wenn keine programmierte Questline offen ist. Bewusst minimal – nur
-     * „Weiter im Flow" und ein „Weiter", das zurück zur Storyline führt.
-     */
-    id: STORYLINE_KEEPER_QUESTLINE_SEED_ID,
-    title: 'Storyline Keeper',
-    trigger: 'storyline-route',
-    active: true,
-    blocks: [
-      {
-        id: 'questline-seed-storyline-keeper-block',
-        type: 'text',
-        title: 'Storyline Keeper',
-        text: '<p><strong>Weiter im Flow</strong></p>',
-        responses: [
-          {
-            id: 'questline-seed-storyline-keeper-response-back',
-            title: 'Weiter',
-            trigger: 'open-route',
-            target: '/storyline',
-            closeNarrator: false
-          }
-        ]
-      }
-    ],
-    seedAddedIn: 7
   }
 ]

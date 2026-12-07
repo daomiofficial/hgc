@@ -106,13 +106,24 @@ export const useLayoutHeaderStore = defineStore(
      */
     const instant = ref(false)
 
+    let instantTimer = null
+
     function hideHeaderInstantly() {
       instant.value = true
       hideHeader()
 
-      requestAnimationFrame(() => {
+      /*
+       * Das Flag muss den nächsten Frame überleben: Wird es schon im ersten
+       * requestAnimationFrame zurückgesetzt, kann der Browser die
+       * `transition: none`-Phase überspringen und der Header läuft beim
+       * Vollbild-Eintritt sichtbar nach. Darum bleibt sie kurz (länger als
+       * die 0,3-s-Transition) stehen.
+       */
+      clearTimeout(instantTimer)
+      instantTimer = setTimeout(() => {
         instant.value = false
-      })
+        instantTimer = null
+      }, 500)
     }
 
     /**

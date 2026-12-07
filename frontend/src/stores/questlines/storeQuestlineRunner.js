@@ -29,12 +29,15 @@ import {getLocalDateKey} from '@/utils/dateUtils'
 import {isRichTextEmpty} from '@/utils/richText'
 import {
   normalizeQuestlineIntervalMinutes,
-  normalizeQuestlineTimeWindowMinutes,
+  normalizeQuestlineWindowBeforeMinutes,
+  normalizeQuestlineWindowAfterMinutes,
   questlineTimeOfDayMinutes
 } from '@/data/questlines/questlineTriggers'
 import {emitStorylineEvent} from '@/data/storyline/storylineEvents'
 import {STORYLINE_KEEPER_QUESTLINE_SEED_ID} from '@/data/questlines/seedQuestlines'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
+import {useStoreSleep} from '@/stores/RLG/storeSleep'
+import {averageWakeMinutes} from '@/utils/sleep/sleepAverage'
 
 // Schutz gegen Doppel-Trigger: visibilitychange + focus feuern bei der
 // Rückkehr oft direkt hintereinander.
@@ -52,6 +55,7 @@ export const useStoreQuestlineRunner = defineStore(
   'storeQuestlineRunner',
   () => {
     const questlineStore = useStoreQuestlines()
+    const sleepStore = useStoreSleep()
 
     // region STATE
 
@@ -382,9 +386,7 @@ export const useStoreQuestlineRunner = defineStore(
       }
 
       const now = Date.now()
-      const nowDate = new Date(now)
-      const today = getLocalDateKey(nowDate)
-      const minutesNow = (nowDate.getHours() * 60) + nowDate.getMinutes()
+      const today = getLocalDateKey(new Date(now))
 
       for (const questline of questlineStore.questlines) {
         if (!questline.active) {
@@ -411,14 +413,8 @@ export const useStoreQuestlineRunner = defineStore(
           continue
         }
 
-        if (questline.trigger === 'time-window') {
-          const start = questlineTimeOfDayMinutes(questline.timeOfDay)
-          const windowMinutes = normalizeQuestlineTimeWindowMinutes(
-            questline.timeWindowMinutes
-          )
-          const elapsed = minutesNow - start
-
-          if (elapsed < 0 || elapsed > windowMinutes) {
+        if (questline.trigger === 'time-window' || questline.trigger === 'wake-window') {
+          if (isOutsideTimeWindow(questline, now)) {
             continue
           }
 
@@ -431,6 +427,40 @@ export const useStoreQuestlineRunner = defineStore(
           }
         }
       }
+    }
+
+    /**
+     * Liegt die Questline außerhalb ihres Zeitfensters? (Für `time-window`
+     * und `wake-window`.) Außerhalb darf sie weder automatisch noch manuell
+     * starten.
+     *
+     * @param {Object} questline
+     * @param {number} now
+     * @returns {boolean}
+     */
+    function isOutsideTimeWindow(questline, now = Date.now()) {
+      if (
+        questline.trigger !== 'time-window' &&
+        questline.trigger !== 'wake-window'
+      ) {
+        return false
+      }
+
+      const date = new Date(now)
+      const minutesNow = (date.getHours() * 60) + date.getMinutes()
+      const center = questline.trigger === 'wake-window'
+        ? averageWakeMinutes(sleepStore.entries, {now})
+        : questlineTimeOfDayMinutes(questline.timeOfDay)
+      const before = normalizeQuestlineWindowBeforeMinutes(
+        questline.timeWindowBeforeMinutes
+      )
+      const after = normalizeQuestlineWindowAfterMinutes(
+        questline.timeWindowAfterMinutes,
+        questline.timeWindowMinutes
+      )
+      const elapsed = minutesNow - center
+
+      return elapsed < -before || elapsed > after
     }
 
     function isIntervalDue(questline, now) {
@@ -453,6 +483,11 @@ export const useStoreQuestlineRunner = defineStore(
      */
     function enqueueQuestline(questline) {
       if (!questline || !questline.active) {
+        return false
+      }
+
+      // Zeitfenster-Questlines starten nur innerhalb ihres Fensters.
+      if (isOutsideTimeWindow(questline)) {
         return false
       }
 
@@ -498,6 +533,10 @@ export const useStoreQuestlineRunner = defineStore(
       const questline = questlineStore.getQuestline(id)
 
       if (!questline || !questline.active) {
+        return false
+      }
+
+      if (isOutsideTimeWindow(questline)) {
         return false
       }
 

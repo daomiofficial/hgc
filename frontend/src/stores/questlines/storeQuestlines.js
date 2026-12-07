@@ -496,6 +496,49 @@ function upgradeWorkoutMorningFlowResponse(questlines) {
 }
 
 /**
+ * Content-Version 40: Tagesanfang komplett neu (Aufwachzeit-Fenster,
+ * Guten-Morgen-Dialog, Sleep-Modul, Tagesstruktur-Erinnerung).
+ *
+ * Bestehende Questline wird ersetzt, sofern sie noch existiert – bewusst
+ * auch bei eigenen Texten, weil der Ablauf ein neues Gerüst braucht.
+ * Gelöschte Seeds bleiben gelöscht (kein Eintrag ⇒ nichts passiert).
+ */
+function upgradeDailyStartSeed(questlines) {
+  const seed = QUESTLINE_SEEDS.find(
+    entry => entry.id === DAILY_START_QUESTLINE_SEED_ID
+  )
+
+  if (!seed) {
+    return
+  }
+
+  const existing = questlines.find(
+    entry => entry.id === DAILY_START_QUESTLINE_SEED_ID
+  )
+
+  if (!existing) {
+    return
+  }
+
+  // Schon der neue Aufbau? Dann nichts anfassen.
+  const alreadyNew = (existing.blocks ?? []).some(
+    block => block.id === 'questline-seed-daily-start-greeting'
+  )
+
+  if (alreadyNew) {
+    return
+  }
+
+  existing.title = seed.title
+  existing.trigger = seed.trigger
+  existing.presentation = seed.presentation
+  existing.timeWindowBeforeMinutes = seed.timeWindowBeforeMinutes
+  existing.timeWindowAfterMinutes = seed.timeWindowAfterMinutes
+  existing.blocks = normalizeSeedBlocks(seed)
+  existing.updatedAt = Date.now()
+}
+
+/**
  * Content-Version 5: Tagesanfang und Sleep bekommen den Sprung ins
  * Sleep-Modul. Wird nur bei intaktem Seed-Aufbau ergänzt.
  */
@@ -2279,6 +2322,61 @@ export const useStoreQuestlines = defineStore(
           renameKeeperTextV39(storedQuestlines)
         }
 
+        // v40/v41: Tagesanfang neu aufbauen (Aufwachzeit-Fenster).
+        if (storedContentVersion < 41) {
+          upgradeDailyStartSeed(storedQuestlines)
+        }
+
+        // v44: Tagesanfang direkt hinter dem Keeper einsortieren.
+        if (storedContentVersion < 44) {
+          const daily = storedQuestlines.find(
+            entry => entry.id === DAILY_START_QUESTLINE_SEED_ID
+          )
+          const keeper = storedQuestlines.find(
+            entry => entry.id === STORYLINE_KEEPER_QUESTLINE_SEED_ID
+          )
+
+          if (daily && keeper) {
+            const index = storedQuestlines.indexOf(daily)
+
+            if (index >= 0) {
+              storedQuestlines.splice(index, 1)
+
+              const keeperIndex = storedQuestlines.indexOf(keeper)
+              storedQuestlines.splice(keeperIndex + 1, 0, daily)
+            }
+          }
+        }
+
+        // v43: Storyline Keeper steht oben und ist aktiv.
+        if (storedContentVersion < 43) {
+          const keeper = storedQuestlines.find(
+            entry => entry.id === STORYLINE_KEEPER_QUESTLINE_SEED_ID
+          )
+
+          if (keeper) {
+            keeper.active = true
+
+            const index = storedQuestlines.indexOf(keeper)
+
+            if (index > 0) {
+              storedQuestlines.splice(index, 1)
+              storedQuestlines.unshift(keeper)
+            }
+          }
+        }
+
+        // v42: Tagesanfang ist standardmäßig AUS.
+        if (storedContentVersion < 42) {
+          const dailyStart = storedQuestlines.find(
+            entry => entry.id === DAILY_START_QUESTLINE_SEED_ID
+          )
+
+          if (dailyStart) {
+            dailyStart.active = false
+          }
+        }
+
         changed = true
       }
 
@@ -2489,6 +2587,41 @@ export const useStoreQuestlines = defineStore(
 
     // region PUBLIC API
 
+    /**
+     * Setzt nur das An/Aus aller Seed-Questlines auf den Auslieferungszustand
+     * zurück. Inhalte, eigene Questlines und Reihenfolge bleiben unberührt.
+     *
+     * @returns {number} Anzahl geänderter Questlines
+     */
+    function resetActiveToSeedDefaults() {
+      const seeds = new Map(QUESTLINE_SEEDS.map(seed => [seed.id, seed]))
+      let changed = 0
+
+      questlines.value = questlines.value.map(questline => {
+        const seed = seeds.get(questline.id)
+
+        if (!seed) {
+          return questline
+        }
+
+        const active = seed.active !== false
+
+        if (questline.active === active) {
+          return questline
+        }
+
+        changed += 1
+
+        return {...questline, active}
+      })
+
+      if (changed > 0) {
+        void saveStore()
+      }
+
+      return changed
+    }
+
     return {
       questlines,
 
@@ -2504,7 +2637,8 @@ export const useStoreQuestlines = defineStore(
       reorderQuestlines,
       moveQuestlineToSection,
       setQuestlineActive,
-      markQuestlineRun
+      markQuestlineRun,
+      resetActiveToSeedDefaults
     }
 
     // endregion PUBLIC API

@@ -109,7 +109,7 @@ export function parseId3Structure(bytes) {
   const major = bytes[3]
   const flags = bytes[5]
 
-  if ((major !== 3 && major !== 4) || (flags & 0x80)) {
+  if ((major !== 3 && major !== 4) || (flags && 0x80)) {
     return null
   }
 
@@ -117,7 +117,7 @@ export function parseId3Structure(bytes) {
   const tagEnd = Math.min(bytes.length, 10 + tagSize)
   let framesStart = 10
 
-  if (flags & 0x40) {
+  if (flags && 0x40) {
     if (framesStart + 4 > tagEnd) {
       return null
     }

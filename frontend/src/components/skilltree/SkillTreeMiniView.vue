@@ -5,6 +5,11 @@
       `skill-tree--${designId}`,
       `skill-tree--colors-${colorDesignId}`,
       `skill-tree--glow-${glowSystem}`,
+      `skill-tree--dim-${skillTreeSettingsStore.dimLevel}`,
+      `skill-tree--node-shape-${nodeShape}`,
+      `skill-tree--other-${otherNodeDesign}`,
+      `skill-tree--other-color-${otherNodeColor}`,
+      {'skill-tree--node-titles-hidden': !skillTreeSettingsStore.nodeTitleVisible},
       `skill-tree--buttons-${skillTreeSettingsStore.buttonDesign}`
     ]"
   >
@@ -50,6 +55,7 @@ import SkillExternalLinkNode from '@/components/skilltree/SkillExternalLinkNode.
 import SkillEdge from '@/components/skilltree/SkillEdge.vue'
 import '@/css/skilltree-flow.css'
 import '@/css/skilltree-node-designs.css'
+import '@/css/skilltree-other-node-designs.css'
 import {seedSkillTrees, skillTreeDesigns} from '@/data/skilltree/catalog'
 import {
   PROGRESS_MODES,
@@ -177,6 +183,26 @@ const glowSystem = computed(() => {
   return override && override !== 'default'
     ? override
     : skillTreeSettingsStore.defaultGlowSystem
+})
+
+const nodeShape = computed(
+  () => treeAppearance.value.nodeShape === 'round' ? 'round' : 'default'
+)
+
+const otherNodeDesign = computed(() => {
+  const override = treeAppearance.value.otherNodeDesign
+
+  return override && override !== 'default'
+    ? override
+    : skillTreeSettingsStore.otherNodeDesign
+})
+
+const otherNodeColor = computed(() => {
+  const override = treeAppearance.value.otherNodeColor
+
+  return override && override !== 'default'
+    ? override
+    : skillTreeSettingsStore.otherNodeColor
 })
 
 // Gespeicherter Stand hat Vorrang; Seeds dienen als Fallback für Trees,

@@ -109,36 +109,6 @@ const mobileNavOpen = ref(false)
   width: max-content;
 }
 
-/*
- * Fokus-Tripel im Lifestyle-Menü: drei kompakte Drittel-Buttons, dazwischen
- * ein kleines Zyklus-Icon. Bewusst ~2/3 der Höhe eines normalen Menü-Eintrags.
- */
-.lifestyle-menu-cycle {
-  gap: 2px;
-
-  padding: 4px 8px;
-}
-
-.lifestyle-menu-cycle__btn {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 30px;
-  min-height: 30px;
-  padding: 0 4px;
-
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.lifestyle-menu-cycle__icon {
-  flex: none;
-
-  color: var(--q-primary);
-  opacity: 0.55;
-}
-
 /* Quasars Position-Engine löscht Inline-max-height und liest die Grenze aus
  * dem Stylesheet (dort 65vh). Deshalb hier als Klasse, mit !important, damit
  * das Menü fast die volle Viewporthöhe nutzen darf und intern scrollt. */
@@ -146,11 +116,6 @@ const mobileNavOpen = ref(false)
   min-width: 420px;
   max-height: calc(100vh - 8px) !important;
   overflow-y: auto;
-}
-
-/* Mobile (<600 px): gleiche Liste als Dialog. */
-.lifestyle-tools-menu-list {
-  min-width: 240px;
 }
 
 .lifestyle-tools-dialog {
@@ -166,42 +131,6 @@ const mobileNavOpen = ref(false)
     min-width: 420px;
   }
 }
-
-/* Beschreibungen unter den Menü-Buttons: kleiner, kompakter, gedämpfter. */
-.lifestyle-tools-menu .q-item__label--caption {
-  font-size: 11px;
-  line-height: 1.2;
-  color: var(--q-grey-7, #757575);
-  opacity: 0.75;
-}
-
-body.body--dark .lifestyle-tools-menu .q-item__label--caption {
-  color: var(--q-grey-5, #9e9e9e);
-}
-
-/* Bibliotheks-Zeile (Musik, Videos, Einstellungen): Padding über q-pa-sm,
- * 8-px-Abstand zwischen den Buttons. */
-.lifestyle-menu-libraries {
-  gap: 8px;
-}
-
-/* Nur rechts vom Label etwas mehr Luft (Default dense = 4 px → 8 px). */
-.lifestyle-menu-btn {
-  padding-right: 8px;
-}
-
-/* Settings: quadratisch, gleicher Radius wie die Buttons links. */
-.lifestyle-menu-settings-btn {
-  min-width: 30px;
-  min-height: 30px;
-  padding: 0;
-
-  border-radius: 4px;
-}
-
-/* Dev-Tools-Zahnrad neben Videos/Musik: bewusst grau, Hover/Klick kommt vom
- * q-btn-Standard (kein eigener Opacity-Deckel mehr). */
-
 
 /* DESKTOP */
 @media only screen and (min-width: 1024px) {

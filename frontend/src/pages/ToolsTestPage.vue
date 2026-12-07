@@ -34,10 +34,47 @@
             no-caps
             class="tools-test__anim-btn tools-test__anim-btn--xp"
             icon="mdi-star-four-points"
-            :label="texts.spawnXp"
             :style="{backgroundColor: xpColor}"
             @click="simulateReward('xp', $event)"
-          />
+          >
+            <span>{{ texts.spawnXp }}</span>
+
+            <q-tooltip
+              :offset="[0, 6]"
+              class="tools-test__tip"
+            >
+              <div
+                v-for="line in simulationDetails('xp')"
+                :key="line"
+                class="tools-test__tip-line"
+              >{{ line }}</div>
+            </q-tooltip>
+          </q-btn>
+
+          <!-- Referenz wie RLG-Quests: Animation startet am Button-Mittelpunkt. -->
+          <q-btn
+            class="toolbar-btn tools-test__anim-anchor"
+            outline
+            dense
+            no-caps
+            size="11px"
+            icon="mdi-cursor-default-click-outline"
+            :style="{color: xpColor}"
+            @click="simulateAtButton('xp', $event)"
+          >
+            <span>{{ texts.atButton }}</span>
+
+            <q-tooltip
+              :offset="[0, 6]"
+              class="tools-test__tip"
+            >
+              <div
+                v-for="line in simulationDetails('xp', true)"
+                :key="line"
+                class="tools-test__tip-line"
+              >{{ line }}</div>
+            </q-tooltip>
+          </q-btn>
 
           <color-swatch-picker
             v-model="xpColor"
@@ -54,10 +91,47 @@
             no-caps
             class="tools-test__anim-btn tools-test__anim-btn--mastery"
             icon="mdi-dumbbell"
-            :label="texts.spawnMastery"
             :style="{backgroundColor: masteryColor}"
             @click="simulateReward('mastery', $event)"
-          />
+          >
+            <span>{{ texts.spawnMastery }}</span>
+
+            <q-tooltip
+              :offset="[0, 6]"
+              class="tools-test__tip"
+            >
+              <div
+                v-for="line in simulationDetails('mastery')"
+                :key="line"
+                class="tools-test__tip-line"
+              >{{ line }}</div>
+            </q-tooltip>
+          </q-btn>
+
+          <!-- Referenz wie RLG-Quests: Animation startet am Button-Mittelpunkt. -->
+          <q-btn
+            class="toolbar-btn tools-test__anim-anchor"
+            outline
+            dense
+            no-caps
+            size="11px"
+            icon="mdi-cursor-default-click-outline"
+            :style="{color: masteryColor}"
+            @click="simulateAtButton('mastery', $event)"
+          >
+            <span>{{ texts.atButton }}</span>
+
+            <q-tooltip
+              :offset="[0, 6]"
+              class="tools-test__tip"
+            >
+              <div
+                v-for="line in simulationDetails('mastery', true)"
+                :key="line"
+                class="tools-test__tip-line"
+              >{{ line }}</div>
+            </q-tooltip>
+          </q-btn>
 
           <color-swatch-picker
             v-model="masteryColor"
@@ -74,10 +148,22 @@
             no-caps
             class="tools-test__anim-btn tools-test__anim-btn--skill"
             icon="mdi-arrow-up-bold-circle-outline"
-            :label="texts.spawnSkillLevel"
             :style="{backgroundColor: skillLevelColor}"
             @click="simulateReward('skill-level', $event)"
-          />
+          >
+            <span>{{ texts.spawnSkillLevel }}</span>
+
+            <q-tooltip
+              :offset="[0, 6]"
+              class="tools-test__tip"
+            >
+              <div
+                v-for="line in simulationDetails('skill-level')"
+                :key="line"
+                class="tools-test__tip-line"
+              >{{ line }}</div>
+            </q-tooltip>
+          </q-btn>
 
           <color-swatch-picker
             v-model="skillLevelColor"
@@ -94,10 +180,22 @@
             no-caps
             class="tools-test__anim-btn tools-test__anim-btn--level"
             icon="mdi-trophy-outline"
-            :label="texts.spawnProfileLevel"
             :style="{backgroundColor: levelUpColor}"
             @click="simulateReward('profile-level', $event)"
-          />
+          >
+            <span>{{ texts.spawnProfileLevel }}</span>
+
+            <q-tooltip
+              :offset="[0, 6]"
+              class="tools-test__tip"
+            >
+              <div
+                v-for="line in simulationDetails('profile-level')"
+                :key="line"
+                class="tools-test__tip-line"
+              >{{ line }}</div>
+            </q-tooltip>
+          </q-btn>
 
           <color-swatch-picker
             v-model="levelUpColor"
@@ -114,10 +212,22 @@
             no-caps
             class="tools-test__anim-btn tools-test__anim-btn--mastered"
             icon="mdi-crown-outline"
-            :label="texts.spawnMastered"
             :style="{backgroundColor: masteredColor}"
             @click="simulateReward('skill-mastered', $event)"
-          />
+          >
+            <span>{{ texts.spawnMastered }}</span>
+
+            <q-tooltip
+              :offset="[0, 6]"
+              class="tools-test__tip"
+            >
+              <div
+                v-for="line in simulationDetails('skill-mastered')"
+                :key="line"
+                class="tools-test__tip-line"
+              >{{ line }}</div>
+            </q-tooltip>
+          </q-btn>
 
           <color-swatch-picker
             v-model="masteredColor"
@@ -135,9 +245,21 @@
           color="grey-10"
           text-color="white"
           icon="mdi-weather-night"
-          :label="texts.vignetteTest"
-          @click="startVignetteTest"
-        />
+          @click="startVignetteTest()"
+        >
+          <span>{{ texts.vignetteTest }}</span>
+
+          <q-tooltip
+            :offset="[0, 6]"
+            class="tools-test__tip"
+          >
+            <div
+              v-for="line in vignetteTestDetails()"
+              :key="line"
+              class="tools-test__tip-line"
+            >{{ line }}</div>
+          </q-tooltip>
+        </q-btn>
       </div>
 
       <!-- Design-Test für Animationen: je Typ eine Zeile mit Versions-Buttons.
@@ -156,82 +278,39 @@
         />
 
         <vignette-layer
-          :active="vignetteActive && vignetteDesign !== 'v1'"
+          :active="vignetteActive && vignetteDesign !== 'v1' && vignetteDesign !== 'v10' && vignetteDesign !== 'v13'"
           :design="vignetteDesign"
-          :fade-out="vignetteDesign === 'v5' ? 2000 : 1000"
+          :fade-out="vignetteFadeOut"
           within
           @close="closeVignette"
         />
 
-        <!-- VG5/VG6: alle drei Animationsstile gleichzeitig, übereinander. -->
-        <template v-if="vignetteDesign === 'v5' || vignetteDesign === 'v6'">
+        <!-- Level-Up-Referenz: In vielen Spielen ist ein Level-Up „aufsteigendes
+             Licht" – eine Aura, die sich auflädt (z. B. Dragonball), oder
+             Licht, das blitzschnell nach oben schießt. VG2–VG6 sind die
+             Referenzen; VG7–VG9 kombinieren dieselben Layer neu:
+             langsam/fließend (VG9), ladend (VG7), blitzartig (VG8). -->
+        <template v-if="vignetteDesign !== 'v10' && vignetteDesign !== 'v13'">
           <streak-overlay
+            v-for="(layer, index) in stageStreakLayers"
+            :key="`${vignetteDesign}-${index}`"
             :active="streaksActive"
-            :count-min="700"
-            :count-max="1000"
-            :duration-min="0.3"
-            :duration-max="1.3"
-            :band-min="30"
-            :band-max="70"
-            :total-ms="5000"
-            :fade-out="2000"
-            ray
-            ramp
-            within
-          />
-
-          <streak-overlay
-            :active="streaksActive"
-            :count-min="30"
-            :count-max="50"
-            :duration-min="0.7"
-            :duration-max="4.2"
-            :band-min="30"
-            :band-max="70"
-            :fade-out="2000"
-            clear-end
-            within
-          />
-
-          <streak-overlay
-            :active="streaksActive"
-            :count-min="100"
-            :count-max="200"
-            :duration-min="0.7"
-            :duration-max="7"
-            :band-min="30"
-            :band-max="70"
-            :fade-out="2000"
-            clear-end
-            ray
+            v-bind="layer"
             within
           />
         </template>
 
-        <streak-overlay
-          v-else
-          :active="streaksActive"
-          :count-min="streakOptions.countMin"
-          :count-max="streakOptions.countMax"
-          :duration-min="streakOptions.durationMin"
-          :duration-max="streakOptions.durationMax"
-          :ray="streakOptions.ray"
-          :ramp="streakOptions.ramp"
-          :clear-end="vignetteDesign === 'v2' || vignetteDesign === 'v3'"
-          within
-        />
-
         <span class="tools-test__stage-label">{{ texts.stageLabel }}</span>
 
         <span
-          v-if="vignetteDesign === 'v5'"
+          v-if="stageLegend"
           class="tools-test__stage-legend"
-        >1 Sparkle · 2 Stripes · 3 Swim</span>
+        >{{ stageLegend }}</span>
 
-        <heal-overlay
-          :active="healActive"
-          :variant="healVariant"
-          within
+        <!-- Markierung: Dieser Rahmen ist der Theatermodus (V2–V9). -->
+        <span
+          class="tools-test__stage-dot"
+          aria-hidden="true"
         />
       </div>
 
@@ -247,24 +326,93 @@
             <q-btn
               v-for="variant in group.variants"
               :key="variant.code"
-              class="toolbar-btn tools-test__design-btn"
+              :class="[
+                'toolbar-btn',
+                'tools-test__design-btn',
+                {'tools-test__design-btn--primary': isPrimaryDesign(group.key, variant)}
+              ]"
               dense
               no-caps
               outline
               size="11px"
-              :label="variant.code"
-              @click="triggerDesignVariant(group.key, variant)"
-            />
+              @click="triggerDesignVariant(group.key, variant, $event)"
+            >
+              <span>{{ variant.code }}</span>
+
+              <span
+                v-if="triggersTheater(group.key, variant)"
+                class="tools-test__theater-dot"
+                aria-hidden="true"
+              />
+
+              <q-tooltip
+                :offset="[0, 6]"
+                class="tools-test__tip"
+              >
+                <div
+                  v-for="line in variantDetails(group.key, variant)"
+                  :key="line"
+                  class="tools-test__tip-line"
+                >{{ line }}</div>
+              </q-tooltip>
+            </q-btn>
           </div>
         </div>
       </div>
 
       <!-- Black-Layer (z-index 1000) + Level-Up darüber; Klick schließt. -->
       <vignette-layer
-        :active="vignetteActive && vignetteDesign === 'v1'"
+        :active="vignetteActive && ['v1', 'v10', 'v13'].includes(vignetteDesign)"
         :design="vignetteDesign"
         :fade-out="vignetteDesign === 'v5' ? 2000 : 1000"
         @close="closeVignette"
+      />
+
+      <!-- VG3-2: dieselben Strahlen wie VG3, aber global statt in der Bühne. -->
+      <streak-overlay
+        v-if="vignetteDesign === 'v10'"
+        :active="streaksActive"
+        :count-min="100"
+        :count-max="200"
+        :duration-min="0.7"
+        :duration-max="7"
+        :fade-out="1500"
+        clear-end
+        ray
+      />
+
+      <!-- VG2-2: VG2-Streifen global (ohne Bühne), gleiche Vignette. -->
+      <streak-overlay
+        v-if="vignetteDesign === 'v13'"
+        :active="streaksActive"
+        :count-min="30"
+        :count-max="50"
+        :duration-min="0.7"
+        :duration-max="4.2"
+        :fade-out="900"
+        clear-end
+      />
+
+      <!-- Healing & Damage laufen wie VG1 global über der ganzen Seite. -->
+      <heal-overlay
+        :key="healVariant"
+        :active="healActive"
+        :variant="healVariant"
+      />
+
+      <damage-overlay
+        :active="damageActive"
+        :variant="damageVariant"
+      />
+
+      <xp-burst-overlay
+        :key="burstRun"
+        :active="burstActive"
+        :color="burstColor"
+        :x="burstPoint.x"
+        :y="burstPoint.y"
+        :flash="burstFlash"
+        :particles="burstParticles"
       />
 
       <!-- Reward-Layer liegt global im MainLayout. -->
@@ -356,6 +504,8 @@ import FloatingRewardLayer from '@/components/rewards/FloatingRewardLayer.vue'
 import VignetteLayer from '@/components/overlay/VignetteLayer.vue'
 import StreakOverlay from '@/components/overlay/StreakOverlay.vue'
 import HealOverlay from '@/components/overlay/HealOverlay.vue'
+import DamageOverlay from '@/components/overlay/DamageOverlay.vue'
+import XpBurstOverlay from '@/components/overlay/XpBurstOverlay.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 import WrapperInlineHeader from '@/components/wrapper/WrapperInlineHeader.vue'
 
@@ -371,7 +521,7 @@ import {
 const isGerman = computed(() => getGlobalLanguage() === 'de')
 
 /** Kurzhelfer für zweisprachige Laufzeit-Texte. */
-function t (german, english) {
+function label (german, english) {
   return isGerman.value ? german : english
 }
 
@@ -406,24 +556,84 @@ let streakOnTimer = null
 let streakOffTimer = null
 let levelUpTimer = null
 
-// Heal-Design-Test: Vignette als Bühne, Heal-Overlay einmalig 4 s + 1 s Fade.
+// Heal-Design-Test: Vignette als dunkle Bühne, Heal-Overlay einmalig
+// 4–6 s + 1 s Fade (Szenen laufen länger als die reinen Linien).
 const healActive = ref(false)
 const healVariant = ref('neon')
 let healTimer = null
 
+// Damage-Design-Test: kurze, harte Schadens-Szene auf derselben Bühne.
+const damageActive = ref(false)
+const damageVariant = ref('edge')
+let damageTimer = null
+
+// XP4/XP5: Sterne (und optional Vignette-Flash) hinter der XP-Zahl.
+const burstActive = ref(false)
+const burstColor = ref('#21daeb')
+const burstPoint = ref({x: 0, y: 0})
+const burstFlash = ref(false)
+const burstParticles = ref(false)
+const burstRun = ref(0)
+let burstTimer = null
+
+function startXpBurst(point, color, {
+  flash = false,
+  particles = false,
+  duration = 2600
+} = {}) {
+  clearTimeout(burstTimer)
+
+  burstPoint.value = point ?? {
+    x: window.innerWidth / 2,
+    y: window.innerHeight / 2
+  }
+  burstColor.value = color
+  burstFlash.value = flash
+  burstParticles.value = particles
+  burstRun.value += 1
+  burstActive.value = true
+
+  burstTimer = setTimeout(() => {
+    burstActive.value = false
+  }, duration)
+}
+
 function startHealTest(variant, duration = 4000) {
   clearTimeout(healTimer)
   clearTimeout(vignetteTimer)
+  clearTimeout(damageTimer)
 
   healVariant.value = variant
   streaksActive.value = false
-  vignetteDesign.value = 'v2'
+  damageActive.value = false
+  vignetteDesign.value = 'v1'
   vignetteActive.value = true
   healActive.value = true
 
   // Ausblenden mit 1 s Fade, danach ist alles weg.
   healTimer = setTimeout(() => {
     healActive.value = false
+    vignetteActive.value = false
+  }, duration)
+}
+
+function startDamageTest(variant, duration = 2200) {
+  clearTimeout(damageTimer)
+  clearTimeout(healTimer)
+  clearTimeout(vignetteTimer)
+  clearTimeout(streakOnTimer)
+  clearTimeout(streakOffTimer)
+  clearTimeout(levelUpTimer)
+
+  healActive.value = false
+  damageVariant.value = variant
+  // Volle Vignette (v1) – Damage läuft global wie VG1, nicht in der Bühne.
+  vignetteDesign.value = 'v1'
+  vignetteActive.value = true
+  damageActive.value = true
+
+  damageTimer = setTimeout(() => {
+    damageActive.value = false
     vignetteActive.value = false
   }, duration)
 }
@@ -441,10 +651,84 @@ const streakOptions = computed(() => {
   }
 })
 
+// VG2–VG6 sind die Referenzen; VG7–VG9 bauen aus denselben Streifen-Layern
+// neue Level-Up-Szenen: ladende Aura, Blitz-Aufstieg, langsamer Himmelsfluss.
+const stageStreakLayers = computed(() => {
+  const design = vignetteDesign.value
+
+  if (design === 'v5' || design === 'v6') {
+    return [
+      {countMin: 700, countMax: 1000, durationMin: 0.3, durationMax: 1.3, bandMin: 30, bandMax: 70, totalMs: 5000, fadeOut: 2000, ray: true, ramp: true},
+      {countMin: 30, countMax: 50, durationMin: 0.7, durationMax: 4.2, bandMin: 30, bandMax: 70, fadeOut: 2000, clearEnd: true},
+      {countMin: 100, countMax: 200, durationMin: 0.7, durationMax: 7, bandMin: 30, bandMax: 70, fadeOut: 2000, clearEnd: true, ray: true}
+    ]
+  }
+
+  // VG7 „Aura": langsam aufladender Kern, darüber schnellere Funken.
+  if (design === 'v7') {
+    return [
+      {countMin: 40, countMax: 70, durationMin: 2.5, durationMax: 5, bandMin: 30, bandMax: 70, ray: true, clearEnd: true, fadeOut: 1200},
+      {countMin: 120, countMax: 180, durationMin: 0.8, durationMax: 2, bandMin: 40, bandMax: 60, ray: true, clearEnd: true, fadeOut: 1200},
+      {countMin: 30, countMax: 50, durationMin: 0.2, durationMax: 0.5, bandMin: 45, bandMax: 55, ray: true, fadeOut: 1200}
+    ]
+  }
+
+  // VG8 „Blitz": sehr dichte, extrem schnelle Strahlen.
+  if (design === 'v8') {
+    return [
+      {countMin: 400, countMax: 700, durationMin: 0.15, durationMax: 0.45, bandMin: 30, bandMax: 70, ray: true, clearEnd: true, fadeOut: 900},
+      {countMin: 60, countMax: 90, durationMin: 0.8, durationMax: 1.8, bandMin: 35, bandMax: 65, ray: true, clearEnd: true, fadeOut: 900}
+    ]
+  }
+
+  // VG9 „Himmelsfluss": hohe, langsame Säulen plus ruhige Funken.
+  if (design === 'v9') {
+    return [
+      {countMin: 40, countMax: 70, durationMin: 3, durationMax: 6, bandMin: 35, bandMax: 65, ray: true, clearEnd: true, fadeOut: 2000},
+      {countMin: 60, countMax: 100, durationMin: 1.2, durationMax: 2.5, bandMin: 40, bandMax: 60, ray: true, clearEnd: true, fadeOut: 2000},
+      {countMin: 20, countMax: 35, durationMin: 0.4, durationMax: 0.9, bandMin: 30, bandMax: 70, ray: true, clearEnd: true, fadeOut: 2000}
+    ]
+  }
+
+  return [{
+    countMin: streakOptions.value.countMin,
+    countMax: streakOptions.value.countMax,
+    durationMin: streakOptions.value.durationMin,
+    durationMax: streakOptions.value.durationMax,
+    ray: streakOptions.value.ray,
+    ramp: streakOptions.value.ramp,
+    clearEnd: design === 'v2' || design === 'v3',
+    // Ausblenden statt hartem Abschalten (VG2 kurz, VG3/VG4 länger).
+    fadeOut: design === 'v2' ? 900 : 1500
+  }]
+})
+
+// Ausblenddauer der Vignette je Design (VG5/VG9 faden länger).
+const vignetteFadeOut = computed(() => {
+  if (vignetteDesign.value === 'v5') return 2000
+  if (vignetteDesign.value === 'v7') return 1500
+  if (vignetteDesign.value === 'v8') return 1200
+  if (vignetteDesign.value === 'v9') return 2000
+
+  return 1000
+})
+
+// Kurzlegende über der Bühne: sagt, was die aktuelle Szene zeigen soll.
+const stageLegend = computed(() => {
+  const design = vignetteDesign.value
+
+  if (design === 'v5') return '1 Sparkle · 2 Stripes · 3 Swim'
+  if (design === 'v7') return label('Aura · lädt auf', 'Aura · charging')
+  if (design === 'v8') return label('Blitz · sofort', 'Lightning · instant')
+  if (design === 'v9') return label('Fluss · langsam', 'Flow · slow')
+
+  return ''
+})
+
 // Die Bühne rendert immer die gerade getestete Design-Version – so erscheint
-// auch bei VG3–VG5 das Level-Up (identisch zur VG1-Animation) im Bühnenrahmen.
+// auch bei VG3–VG9 das Level-Up (identisch zur VG1-Animation) im Bühnenrahmen.
 const stageDesign = computed(() => (
-  ['v2', 'v3', 'v4', 'v5', 'v6'].includes(vignetteDesign.value)
+  ['v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9'].includes(vignetteDesign.value)
     ? vignetteDesign.value
     : 'v2'
 ))
@@ -475,6 +759,11 @@ function startVignetteTest(design = 'v1', point = null) {
   clearTimeout(streakOnTimer)
   clearTimeout(streakOffTimer)
   clearTimeout(levelUpTimer)
+  clearTimeout(healTimer)
+  clearTimeout(damageTimer)
+
+  healActive.value = false
+  damageActive.value = false
 
   vignetteDesign.value = design
   vignetteActive.value = true
@@ -485,7 +774,8 @@ function startVignetteTest(design = 'v1', point = null) {
       from,
       to,
       color: levelUpColor.value,
-      design,
+      // VG3-2 nutzt das globale V1-Reward-Layer (Vollbild), nicht die Bühne.
+      design: (design === 'v10' || design === 'v13') ? 'v1' : design,
       x: point?.x,
       y: point?.y
     })
@@ -512,13 +802,41 @@ function startVignetteTest(design = 'v1', point = null) {
     return
   }
 
-  if (design === 'v2' || design === 'v3' || design === 'v4') {
+  if (design === 'v7' || design === 'v8' || design === 'v9') {
+    // VG7–VG9: dieselbe Level-Up-Mechanik (Vignette + aufsteigendes Licht),
+    // nur anders getaktet. VG7 = Aura lädt auf, VG8 = Blitz, VG9 = Fluss.
+    const timing = {
+      v7: {on: 300, level: 3200, off: 4500, hold: 6000},
+      v8: {on: 200, level: 1800, off: 3000, hold: 4200},
+      v9: {on: 400, level: 4200, off: 6000, hold: 8000}
+    }[design]
+
+    streakOnTimer = setTimeout(() => {
+      streaksActive.value = true
+    }, timing.on)
+
+    levelUpTimer = setTimeout(showLevelUp, timing.level)
+
+    streakOffTimer = setTimeout(() => {
+      streaksActive.value = false
+    }, timing.off)
+
+    vignetteTimer = setTimeout(() => {
+      vignetteActive.value = false
+      streaksActive.value = false
+    }, timing.hold)
+
+    return
+  }
+
+  if (['v2', 'v3', 'v4', 'v10', 'v13'].includes(design)) {
     // VG2/VG3/VG4: Strahlen nach 0,5 s, Level-Up nach 3 s.
     // VG3: 7 s Strahlen; VG4: 10 s Aufbau (3,125/6,25/12,5/25/50 %),
-    // Vignette hält 10,5 s.
+    // Vignette hält 10,5 s. VG2-2 (v13) nutzt exakt die VG2-Zeiten.
     const isRamp = design === 'v4'
-    const streakMs = design === 'v2' ? 4000 : (isRamp ? 10000 : 7000)
-    const holdMs = design === 'v2' ? VIGNETTE_HOLD_MS : (isRamp ? 10500 : 7500)
+    const isVg2 = design === 'v2' || design === 'v13'
+    const streakMs = isVg2 ? 4000 : (isRamp ? 10000 : 7000)
+    const holdMs = isVg2 ? VIGNETTE_HOLD_MS : (isRamp ? 10500 : 7500)
 
     streakOnTimer = setTimeout(() => {
       streaksActive.value = true
@@ -551,9 +869,11 @@ function closeVignette() {
   clearTimeout(streakOffTimer)
   clearTimeout(levelUpTimer)
   clearTimeout(healTimer)
+  clearTimeout(damageTimer)
   vignetteActive.value = false
   streaksActive.value = false
   healActive.value = false
+  damageActive.value = false
 }
 
 /**
@@ -562,27 +882,298 @@ function closeVignette() {
  * Design-Versionen bekommen einfach einen weiteren Code (z. B. `LU2`).
  */
 const animationDesignGroups = computed(() => [
-  {key: 'xp', title: t('XP', 'XP'), variants: [{code: 'XP1', design: 'v1'}, {code: 'XP2', design: 'v2'}]},
-  {key: 'mastery', title: t('Mastery', 'Mastery'), variants: [{code: 'MP1', design: 'v1'}, {code: 'MP2', design: 'v2'}]},
-  {key: 'skill-level', title: t('Skill-Stufe', 'Skill level'), variants: [{code: 'SL1', design: 'v1'}, {code: 'SL2', design: 'v2'}]},
-  {key: 'profile-level', title: t('Level-Up', 'Level up'), variants: [{code: 'LU1', design: 'v1'}, {code: 'LU2', design: 'v2'}]},
-  {key: 'skill-mastered', title: t('Gemeistert', 'Mastered'), variants: [{code: 'GM1', design: 'v1'}, {code: 'GM2', design: 'v2'}]},
-  {key: 'vignette', title: t('Vignette', 'Vignette'), variants: [
+  {key: 'xp', title: label('XP', 'XP'), variants: [{code: 'XP1', design: 'v1'}, {code: 'XP2', design: 'v2'}, {code: 'XP3', design: 'v3'}, {code: 'XP4', design: 'v4'}, {code: 'XP5', design: 'v5'}, {code: 'XP6', design: 'v6'}]},
+  {key: 'mastery', title: label('Mastery', 'Mastery'), variants: [{code: 'MP1', design: 'v1'}, {code: 'MP2', design: 'v2'}, {code: 'MP3', design: 'v3'}]},
+  {key: 'skill-level', title: label('Skill-Stufe', 'Skill level'), variants: [{code: 'SL1', design: 'v1'}, {code: 'SL2', design: 'v2'}]},
+  {key: 'profile-level', title: label('Level-Up', 'Level up'), variants: [{code: 'LU1', design: 'v1'}, {code: 'LU2', design: 'v2'}]},
+  {key: 'skill-mastered', title: label('Gemeistert', 'Mastered'), variants: [{code: 'GM1', design: 'v1'}, {code: 'GM2', design: 'v2'}]},
+  {key: 'vignette', title: label('Vignette', 'Vignette'), variants: [
     {code: 'VG1', design: 'v1'},
     {code: 'VG2', design: 'v2'},
+    {code: 'VG2-2', design: 'v13'},
     {code: 'VG3', design: 'v3'},
+    {code: 'VG3-2', design: 'v10'},
     {code: 'VG4', design: 'v4'},
     {code: 'VG5', design: 'v5'},
-    {code: 'VG6', design: 'v6'}
+    {code: 'VG6', design: 'v6'},
+    {code: 'VG7', design: 'v7'},
+    {code: 'VG8', design: 'v8'},
+    {code: 'VG9', design: 'v9'}
   ]},
-  {key: 'heal', title: t('Heal', 'Heal'), variants: [
+  {key: 'heal', title: label('Heal', 'Heal'), variants: [
     {code: 'HE1', design: 'v1'},
     {code: 'HE2', design: 'v2'},
     {code: 'HE2-2', design: 'v5'},
     {code: 'HE3', design: 'v3'},
-    {code: 'HE4', design: 'v4'}
+    {code: 'HE3-2', design: 'v9'},
+    {code: 'HE4', design: 'v4'},
+    {code: 'HE4-2', design: 'v10'},
+    {code: 'HE5', design: 'v6'},
+    {code: 'HE6', design: 'v7'},
+    {code: 'HE7', design: 'v8'}
+  ]},
+  {key: 'damage', title: label('Damage', 'Damage'), variants: [
+    {code: 'DM1', design: 'v1'},
+    {code: 'DM1-2', design: 'v6'},
+    {code: 'DM1-3', design: 'v11'},
+    {code: 'DM1-4', design: 'v12'},
+    {code: 'DM2', design: 'v2'},
+    {code: 'DM3', design: 'v3'},
+    {code: 'DM3-2', design: 'v8'},
+    {code: 'DM3-3', design: 'v9'},
+    {code: 'DM3-4', design: 'v14'},
+    {code: 'DM4', design: 'v4'},
+    {code: 'DM5', design: 'v5'},
+    {code: 'DM6', design: 'v7'},
+    {code: 'DM6-2', design: 'v15'}
   ]}
 ])
+
+/**
+ * „Theatermodus“: V2+ laufen in der Testbühne (der Punkt im Rahmen unten
+ * rechts), V1 läuft global über den Layer im MainLayout. Heal und Damage
+ * laufen wie VG1 global im Vollbild. XP3/MP3 laufen direkt am Button und
+ * tragen deshalb keinen Punkt.
+ *
+ * @param {string} key Typ aus `animationDesignGroups`
+ * @param {{code: string, design: string}} variant Gewählte Version
+ * @returns {boolean} true = Bühne, false = global
+ */
+function triggersTheater(key, variant) {
+  if (
+    (key === 'xp' || key === 'mastery') &&
+    ['v3', 'v4', 'v5', 'v6'].includes(variant?.design)
+  ) {
+    return false
+  }
+
+  // VG3-2/VG2-2 laufen bewusst global im Vollbild (wie VG1), nicht in der Bühne.
+  if (key === 'vignette' && (variant?.design === 'v10' || variant?.design === 'v13')) {
+    return false
+  }
+
+  // Heal und Damage laufen ebenfalls global, nicht in der Bühne.
+  if (key === 'heal' || key === 'damage') {
+    return false
+  }
+
+  return (variant?.design ?? 'v1') !== 'v1'
+}
+
+/**
+ * DM3-4 ist der einzige Button mit Primary-Text; alle anderen Design-Buttons
+ * bleiben dunkelgrau.
+ *
+ * @param {string} key
+ * @param {{code: string, design: string}} variant
+ * @returns {boolean}
+ */
+function isPrimaryDesign(key, variant) {
+  return key === 'damage' && variant?.design === 'v14'
+}
+
+/**
+ * Kurzliste der Bestandteile für die Tooltips: erst der Modus (global,
+ * Bühne, am Button), darunter die Bausteine der Animation.
+ *
+ * @param {string} key
+ * @param {{code: string, design: string}} variant
+ * @returns {string[]}
+ */
+function variantMode(key, variant) {
+  if (
+    (key === 'xp' || key === 'mastery') &&
+    ['v3', 'v4', 'v5', 'v6'].includes(variant?.design)
+  ) {
+    return label('Am Button', 'At button')
+  }
+
+  // DM1-4 zeigt dieselbe Glut global im Vollbild.
+  if (key === 'damage' && variant?.design === 'v12') {
+    return label('Vollbild (global)', 'Full view (global)')
+  }
+
+  if (key === 'heal' || key === 'damage') {
+    return label('Vollbild (global)', 'Full view (global)')
+  }
+
+  if (triggersTheater(key, variant)) {
+    return label('Theater (Bühne)', 'Theater (stage)')
+  }
+
+  return label('Vollbild (global)', 'Full view (global)')
+}
+
+/**
+ * Bausteine der Belohnungsanimationen (XP, Mastery, Stufe, Level, Gemeistert).
+ *
+ * @param {string} key
+ * @returns {string[]}
+ */
+function rewardLines(key) {
+  if (key === 'xp') {
+    return [label('Zahl +XP', '+XP number'), 'Glow', label('Funken', 'Sparkles')]
+  }
+
+  if (key === 'mastery') {
+    return [label('Zahl +Mastery', '+Mastery number'), 'Glow', label('Funken', 'Sparkles')]
+  }
+
+  if (key === 'skill-level') {
+    return [
+      label('Stufe', 'Level'),
+      'Glow',
+      label('Ringe (wachsend)', 'Rings (growing)'),
+      label('Funken', 'Sparkles')
+    ]
+  }
+
+  if (key === 'profile-level') {
+    return [
+      label('Stufe rollt', 'Level rolls'),
+      'Flash',
+      'Glow',
+      label('Ringe (wachsend)', 'Rings (growing)')
+    ]
+  }
+
+  if (key === 'skill-mastered') {
+    return [
+      label('Gemeistert', 'Mastered'),
+      'Glow',
+      label('Ringe (wachsend)', 'Rings (growing)'),
+      label('Funken', 'Sparkles')
+    ]
+  }
+
+  return []
+}
+
+/**
+ * Tooltip-Inhalt je Design-Button.
+ *
+ * @param {string} key
+ * @param {{code: string, design: string}} variant
+ * @returns {string[]}
+ */
+function variantDetails(key, variant) {
+  const design = variant?.design ?? 'v1'
+  const lines = [variantMode(key, variant)]
+
+  if (['xp', 'mastery', 'skill-level', 'profile-level', 'skill-mastered'].includes(key)) {
+    const extra = []
+
+    if (key === 'xp' && ['v4', 'v5', 'v6'].includes(design)) {
+      extra.push(label('Sterne expandieren', 'Stars expand'), 'Glow')
+
+      if (design === 'v5' || design === 'v6') {
+        extra.push(label(
+          'Vignette-Flash 0,3 / 0,1 / 1,7 s',
+          'Vignette flash 0.3 / 0.1 / 1.7 s'
+        ))
+      }
+
+      if (design === 'v6') {
+        extra.push(label('Partikel steigen (schwanken)', 'Rising particles (sway)'))
+      }
+    }
+
+    return [...lines, ...rewardLines(key), ...extra]
+  }
+
+  if (key === 'vignette') {
+    const map = {
+      v1: ['Vignette', 'Level-Up'],
+      v2: [label('Streifen', 'Stripes'), 'Vignette'],
+      v3: [label('Strahlen', 'Rays'), 'Vignette'],
+      v4: [label('Strahlen + Aufbau', 'Rays + build-up'), 'Vignette'],
+      v5: [label('Strahlen', 'Rays'), label('Streifen', 'Stripes'), label('Schwimmen', 'Swim'), 'Vignette'],
+      v6: [label('Strahlen', 'Rays'), label('Streifen', 'Stripes'), label('Schwimmen', 'Swim'), 'Vignette'],
+      v7: [label('Aura (aufladen)', 'Aura (charging)'), label('Funken (schnell)', 'Fast sparkles'), 'Vignette'],
+      v8: [label('Blitz-Strahlen', 'Lightning rays'), label('Grundlicht', 'Base light'), 'Vignette'],
+      v9: [label('Fluss-Säulen', 'Flow columns'), label('ruhige Funken', 'Calm sparkles'), 'Vignette'],
+      v10: [label('Strahlen', 'Rays'), 'Vignette'],
+      v13: [label('Streifen', 'Stripes'), 'Vignette']
+    }
+
+    return [...lines, ...(map[design] ?? [])]
+  }
+
+  if (key === 'heal') {
+    const map = {
+      v1: [label('Fäden', 'Threads'), 'Glow', label('Sporen', 'Motes')],
+      v2: [label('Bänder', 'Bands'), label('Wasser-Grün', 'Water green'), label('Sporen', 'Motes')],
+      v5: [label('Bänder wachsen', 'Bands grow'), label('Glow je Band', 'Glow per band'), label('Summen-Glow', 'Sum glow')],
+      v3: [label('Fäden', 'Threads'), label('Atem-Kern', 'Breathing core'), label('Sporen', 'Motes')],
+      v9: [label('Fäden (Kern satt)', 'Threads (saturated core)'), label('Radialmaske', 'Radial mask'), label('Atem-Kern', 'Breathing core')],
+      v4: [label('Fäden flexen', 'Threads flex'), 'Glow'],
+      v10: [label('halbe Höhe', 'Half height'), label('Bezier-Kurven pendeln', 'Bezier curves shift')],
+      v6: [label('Sonnenaufgang', 'Sunrise'), label('Lichtschäfte', 'Light shafts'), label('Horizont-Glow', 'Horizon glow'), label('Sporen', 'Motes')],
+      v7: [label('Quelle', 'Wellspring'), label('Ringe (wachsend)', 'Rings (growing)'), label('Kern', 'Core'), label('Sporen', 'Motes')],
+      v8: [label('Herzlicht', 'Heart light'), label('Doppelpuls', 'Double pulse'), label('Beat-Ringe', 'Beat rings')]
+    }
+
+    return [
+      ...lines,
+      label('Vignette (dunkel)', 'Vignette (dark)'),
+      ...(map[design] ?? [])
+    ]
+  }
+
+  if (key === 'damage') {
+    const map = {
+      v1: [label('Rand-Glut', 'Edge glow')],
+      v6: [label('Rand-Glut (tief)', 'Edge glow (deep)')],
+      v11: [label('Rand-Glut (tief, einmal)', 'Edge glow (deep, once)')],
+      v12: [label('Rand-Glut (max, einmal)', 'Edge glow (max, once)')],
+      v2: [label('Flash (doppelt)', 'Flash (double)')],
+      v3: [label('Kratzer', 'Scratches')],
+      v8: [label('Klauen ×2', 'Claws ×2'), label('größer', 'larger')],
+      v9: [label('Klauen ×3', 'Claws ×3'), label('maximal', 'maximum')],
+      v14: [
+        label('3–5 Cluster', '3–5 clusters'),
+        label('1–3 Striche je Cluster', '1–3 strokes per cluster'),
+        label('10–70 vw / mobil 5–150 vw', '10–70vw / mobile 5–150vw')
+      ],
+      v4: [label('Riss', 'Crack'), label('Impact-Punkt', 'Impact point')],
+      v5: [label('Schockwellen', 'Shockwaves')],
+      v7: [label('Rand-Glut', 'Edge glow'), label('Kratzer', 'Scratches')],
+      v15: [label('Rand-Glut', 'Edge glow'), label('Kratzer ×5', 'Scratches ×5')]
+    }
+
+    return [
+      ...lines,
+      label('Vignette (dunkel)', 'Vignette (dark)'),
+      ...(map[design] ?? [])
+    ]
+  }
+
+  return lines
+}
+
+/**
+ * Tooltip für die großen Simulations-Buttons oben (immer global bzw. am Button).
+ *
+ * @param {string} key
+ * @param {boolean} [atButton]
+ * @returns {string[]}
+ */
+function simulationDetails(key, atButton = false) {
+  const mode = atButton
+    ? label('Am Button', 'At button')
+    : label('Vollbild (global)', 'Full view (global)')
+
+  return [mode, ...rewardLines(key)]
+}
+
+/**
+ * Tooltip für den großen Vignette-Test-Button (VG1, global).
+ *
+ * @returns {string[]}
+ */
+function vignetteTestDetails() {
+  return [label('Vollbild (global)', 'Full view (global)'), 'Vignette', 'Level-Up']
+}
 
 /**
  * Startet die Animation eines Design-Tests. `design: 'v1'` ist der
@@ -592,29 +1183,106 @@ const animationDesignGroups = computed(() => [
  *
  * @param {string} key Typ aus `animationDesignGroups`
  * @param {{code: string, design: string}} variant Gewählte Version
+ * @param {MouseEvent|null} event Klick-Event (für XP3/MP3 am Button)
  */
-function triggerDesignVariant(key, variant) {
+function triggerDesignVariant(key, variant, event = null) {
   const design = variant?.design ?? 'v1'
 
+  // XP3–XP5/MP3: dieselbe Animation wie V1, aber direkt am Button
+  // (Referenz wie die Checkbox im RLG-Quests-Modul). XP4/XP5 legen
+  // zusätzlich Sterne (und bei XP5 den Vignette-Flash) dahinter.
+  if (
+    (key === 'xp' || key === 'mastery') &&
+    ['v3', 'v4', 'v5', 'v6'].includes(design)
+  ) {
+    const point = buttonCenterPoint(event)
+
+    simulateReward(key, null, 'v1', point)
+
+    if (key === 'xp' && ['v4', 'v5', 'v6'].includes(design)) {
+      startXpBurst(point, xpColor.value, {
+        flash: design === 'v5' || design === 'v6',
+        particles: design === 'v6',
+        duration: design === 'v6' ? 4400 : 2600
+      })
+    }
+
+    return
+  }
+
+  // Damage: DM1 → DM1-4 = Rand-Glut in vier Stufen (immer stärker),
+  // DM1-3/DM1-4 flashen einmal, DM1-4 global;
+  // DM2 = Flash, DM3 = Kratzer, DM3-2/DM3-3 = mehr/größere Klauen,
+  // DM3-4 = alle drei Kratzer-Stufen zusammen,
+  // DM4 = Riss, DM5 = Schockwelle, DM6 = Glut + Kratzer,
+  // DM6-2 = dasselbe mit fünfmal so vielen Kratzern.
+  if (key === 'damage') {
+    const damageVariants = {
+      v1: 'edge',
+      v2: 'flash',
+      v3: 'scratches',
+      v4: 'crack',
+      v5: 'shock',
+      v6: 'edge-deep',
+      v7: 'edge-scratch',
+      v8: 'scratches-more',
+      v9: 'scratches-max',
+      v11: 'edge-deep-once',
+      v12: 'edge-deep-once-max',
+      v14: 'scratches-all',
+      v15: 'edge-scratch-many'
+    }
+    const damageDurations = {
+      edge: 2400,
+      'edge-deep': 2800,
+      'edge-deep-once': 2400,
+      'edge-deep-once-max': 2600,
+      flash: 1600,
+      scratches: 2200,
+      'scratches-more': 2400,
+      'scratches-max': 2600,
+      'scratches-all': 3000,
+      crack: 1800,
+      shock: 2000,
+      'edge-scratch': 2600,
+      'edge-scratch-many': 2800
+    }
+    const variant = damageVariants[design] ?? 'edge'
+
+    startDamageTest(variant, damageDurations[variant])
+
+    return
+  }
+
   // Heal: HE1 = Neon-Grün (SVG), HE2 = Wasser-Grün (Skew-Bänder),
-  // HE3 = Atemlicht (mint, aufsteigende Fäden, atmender Kern, 6 s).
+  // HE3 = Atemlicht (mint, aufsteigende Fäden, atmender Kern, 6 s),
+  // HE3-2 = HE3 mit gesättigtem Kern und dunklem Grün nach außen,
+  // HE4-2 = HE4-Kopie in halber Bühnenhöhe, Kurven pendeln live,
+  // HE5 = Sonnenaufgang, HE6 = Quelle (Ringe), HE7 = Herzlicht.
   if (key === 'heal') {
     const healVariants = {
       v1: 'neon',
       v2: 'aqua',
       v3: 'breathe',
       v4: 'neon-flex',
-      v5: 'aqua-grow'
+      v5: 'aqua-grow',
+      v6: 'dawn',
+      v7: 'well',
+      v8: 'pulse',
+      v9: 'breathe-fade',
+      v10: 'neon-shift'
     }
     const variant = healVariants[design] ?? 'neon'
+    const sceneVariants = ['breathe', 'breathe-fade', 'neon-shift', 'dawn', 'well', 'pulse']
+    const duration = variant === 'pulse' ? 5000 : (sceneVariants.includes(variant) ? 6000 : 4000)
 
-    startHealTest(variant, variant === 'breathe' ? 6000 : 4000)
+    startHealTest(variant, duration)
 
     return
   }
 
-  // V1 läuft global wie im echten Betrieb; V2+ nur auf der Testbühne.
-  const point = design === 'v1' ? null : stagePoint()
+  // V1, VG3-2 und VG2-2 laufen im Vollbild; V2+ sonst auf der Bühne.
+  const point = (design === 'v1' || design === 'v10' || design === 'v13') ? null : stagePoint()
 
   if (key === 'vignette') {
     startVignetteTest(design, point)
@@ -631,6 +1299,8 @@ onBeforeUnmount(() => {
   clearTimeout(streakOffTimer)
   clearTimeout(levelUpTimer)
   clearTimeout(healTimer)
+  clearTimeout(damageTimer)
+  clearTimeout(burstTimer)
 })
 
 // Kuratierte Palette: Farben aus dem ganzen System, mit sprechendem Label
@@ -677,9 +1347,9 @@ function badgeColor (state) {
 }
 
 function badgeLabel (state) {
-  if (state === 'ok') return t('OK', 'OK')
-  if (state === 'warn') return t('Hinweis', 'Notice')
-  if (state === 'error') return t('Fehler', 'Error')
+  if (state === 'ok') return label('OK', 'OK')
+  if (state === 'warn') return label('Hinweis', 'Notice')
+  if (state === 'error') return label('Fehler', 'Error')
   return ''
 }
 
@@ -695,8 +1365,8 @@ const tests = computed(() => [
   {
     id: 'storage',
     icon: 'mdi-database-check-outline',
-    title: t('Speicher erreichbar', 'Storage reachable'),
-    description: t(
+    title: label('Speicher erreichbar', 'Storage reachable'),
+    description: label(
       'Liest den Config-Stand über den storageService.',
       'Reads the config state through the storage service.'
     ),
@@ -706,21 +1376,21 @@ const tests = computed(() => [
       if (data === null) {
         return {
           state: 'warn',
-          message: t('Noch kein Stand gespeichert.', 'Nothing stored yet.')
+          message: label('Noch kein Stand gespeichert.', 'Nothing stored yet.')
         }
       }
 
       return {
         state: 'ok',
-        message: t('Konfiguration lesbar.', 'Configuration readable.')
+        message: label('Konfiguration lesbar.', 'Configuration readable.')
       }
     }
   },
   {
     id: 'keys',
     icon: 'mdi-key-chain-variant',
-    title: t('Alle Speicher-Bereiche', 'All storage keys'),
-    description: t(
+    title: label('Alle Speicher-Bereiche', 'All storage keys'),
+    description: label(
       'Prüft, welche Registry-Keys belegt sind. Fehlende Bereiche sind normal — sie entstehen beim ersten Speichern.',
       'Checks which registry keys hold data. Missing areas are normal — they appear on first save.'
     ),
@@ -741,7 +1411,7 @@ const tests = computed(() => [
       if (used === 0) {
         return {
           state: 'error',
-          message: t(
+          message: label(
             'Kein Bereich belegt — kann der Speicher nicht schreiben?',
             'No area present — can storage not write?'
           )
@@ -750,9 +1420,9 @@ const tests = computed(() => [
 
       return {
         state: 'ok',
-        message: `${used}/${keys.length} ${t('Bereiche belegt', 'areas present')}`,
+        message: `${used}/${keys.length} ${label('Bereiche belegt', 'areas present')}`,
         details: missing.length > 0
-          ? `${t('Noch nicht angelegt', 'Not created yet')}: ${missing.join(', ')}`
+          ? `${label('Noch nicht angelegt', 'Not created yet')}: ${missing.join(', ')}`
           : undefined
       }
     }
@@ -760,8 +1430,8 @@ const tests = computed(() => [
   {
     id: 'xp',
     icon: 'mdi-sigma',
-    title: t('Charakter-XP stimmig', 'Character XP consistent'),
-    description: t(
+    title: label('Charakter-XP stimmig', 'Character XP consistent'),
+    description: label(
       'Summe der Bestandteile gegen die berechnete Gesamt-XP.',
       'Sum of the parts against the computed total XP.'
     ),
@@ -778,7 +1448,7 @@ const tests = computed(() => [
       if (sum !== s.xp) {
         return {
           state: 'error',
-          message: t(
+          message: label(
             `Summe ${sum} ≠ Gesamt ${s.xp}`,
             `Sum ${sum} ≠ total ${s.xp}`
           )
@@ -787,7 +1457,7 @@ const tests = computed(() => [
 
       return {
         state: 'ok',
-        message: t(
+        message: label(
           `Summe passt: ${s.xp} XP`,
           `Sum matches: ${s.xp} XP`
         )
@@ -797,8 +1467,8 @@ const tests = computed(() => [
   {
     id: 'skillBounds',
     icon: 'mdi-sitemap-outline',
-    title: t('Skill-Werte in Grenzen', 'Skill values in range'),
-    description: t(
+    title: label('Skill-Werte in Grenzen', 'Skill values in range'),
+    description: label(
       `Mastery 0–${MASTERY_MAX} und XP ≥ 0 in allen gespeicherten Skilltrees.`,
       `Mastery 0–${MASTERY_MAX} and XP ≥ 0 across all saved skill trees.`
     ),
@@ -840,7 +1510,7 @@ const tests = computed(() => [
 
       return {
         state: problems.length === 0 ? 'ok' : 'error',
-        message: `${checked} ${t('Knoten geprüft', 'nodes checked')}`,
+        message: `${checked} ${label('Knoten geprüft', 'nodes checked')}`,
         details: problems.length > 0 ? problems.join(', ') : undefined
       }
     }
@@ -848,8 +1518,8 @@ const tests = computed(() => [
   {
     id: 'fullscreen',
     icon: 'mdi-fullscreen',
-    title: t('Vollbild', 'Fullscreen'),
-    description: t(
+    title: label('Vollbild', 'Fullscreen'),
+    description: label(
       'Kann die App das Dokument in den Vollbildmodus nehmen?',
       'Can the app take the document fullscreen?'
     ),
@@ -858,30 +1528,30 @@ const tests = computed(() => [
         ? 'ok'
         : 'warn',
       message: typeof document.documentElement.requestFullscreen === 'function'
-        ? t('Verfügbar.', 'Available.')
-        : t('Von diesem Browser nicht unterstützt.', 'Not supported by this browser.')
+        ? label('Verfügbar.', 'Available.')
+        : label('Von diesem Browser nicht unterstützt.', 'Not supported by this browser.')
     })
   },
   {
     id: 'files',
     icon: 'mdi-folder-open-outline',
-    title: t('Lokale Dateien', 'Local files'),
-    description: t(
+    title: label('Lokale Dateien', 'Local files'),
+    description: label(
       'Zugriff auf lokale Video- und Musikordner (File System Access).',
       'Access to local video and music folders (File System Access).'
     ),
     run: async () => ({
       state: fileSystemService.isSupported() ? 'ok' : 'warn',
       message: fileSystemService.isSupported()
-        ? t('Verfügbar.', 'Available.')
-        : t('Nicht verfügbar – lokale Ordner sind hier nicht nutzbar.', 'Not available – local folders cannot be used here.')
+        ? label('Verfügbar.', 'Available.')
+        : label('Nicht verfügbar – lokale Ordner sind hier nicht nutzbar.', 'Not available – local folders cannot be used here.')
     })
   },
   {
     id: 'notifications',
     icon: 'mdi-bell-outline',
-    title: t('Benachrichtigungen', 'Notifications'),
-    description: t(
+    title: label('Benachrichtigungen', 'Notifications'),
+    description: label(
       'Berechtigung und Service Worker für Timer-Hinweise.',
       'Permission and service worker for timer alerts.'
     ),
@@ -889,7 +1559,7 @@ const tests = computed(() => [
       if (!('Notification' in window)) {
         return {
           state: 'warn',
-          message: t('Nicht unterstützt.', 'Not supported.')
+          message: label('Nicht unterstützt.', 'Not supported.')
         }
       }
 
@@ -899,7 +1569,7 @@ const tests = computed(() => [
       if (permission === 'denied') {
         return {
           state: 'warn',
-          message: t('Berechtigung abgelehnt.', 'Permission denied.')
+          message: label('Berechtigung abgelehnt.', 'Permission denied.')
         }
       }
 
@@ -912,8 +1582,8 @@ const tests = computed(() => [
   {
     id: 'sync',
     icon: 'mdi-cloud-sync-outline',
-    title: t('Cloud-Sync', 'Cloud sync'),
-    description: t(
+    title: label('Cloud-Sync', 'Cloud sync'),
+    description: label(
       'Angemeldet? Wann wurde zuletzt synchronisiert?',
       'Signed in? When was the last sync?'
     ),
@@ -923,7 +1593,7 @@ const tests = computed(() => [
       if (!email) {
         return {
           state: 'warn',
-          message: t('Nicht angemeldet.', 'Not signed in.')
+          message: label('Nicht angemeldet.', 'Not signed in.')
         }
       }
 
@@ -932,19 +1602,19 @@ const tests = computed(() => [
       return {
         state: 'ok',
         message: info?.lastSyncedAt
-          ? t(
+          ? label(
               `Angemeldet · zuletzt ${new Date(info.lastSyncedAt).toLocaleString()}`,
               `Signed in · last ${new Date(info.lastSyncedAt).toLocaleString()}`
             )
-          : t('Angemeldet · noch nie synchronisiert.', 'Signed in · never synced.')
+          : label('Angemeldet · noch nie synchronisiert.', 'Signed in · never synced.')
       }
     }
   },
   {
     id: 'size',
     icon: 'mdi-weight',
-    title: t('Speichergröße', 'Storage size'),
-    description: t(
+    title: label('Speichergröße', 'Storage size'),
+    description: label(
       'Wie groß sind alle gespeicherten Bereiche zusammen?',
       'How large are all stored areas together?'
     ),
@@ -979,9 +1649,40 @@ async function runTest (test) {
   } catch (error) {
     results[test.id] = {
       state: 'error',
-      message: error?.message ?? t('Unbekannter Fehler', 'Unknown error')
+      message: error?.message ?? label('Unbekannter Fehler', 'Unknown error')
     }
   }
+}
+
+/**
+ * Bildschirmpunkt in der Mitte des auslösenden Buttons – dieselbe Referenz
+ * wie die Checkbox im RLG-Quests-Modul: Die Animation startet direkt am
+ * Element, nicht unten mittig.
+ *
+ * @param {MouseEvent|null} event
+ * @returns {{x: number, y: number}|null}
+ */
+function buttonCenterPoint(event) {
+  const rect = event?.currentTarget?.getBoundingClientRect()
+
+  if (!rect) {
+    return null
+  }
+
+  return {
+    x: Math.round(rect.left + rect.width / 2),
+    y: Math.round(rect.top + rect.height / 2)
+  }
+}
+
+/**
+ * Rein visuelle Belohnung direkt am geklickten Button (XP/Mastery).
+ *
+ * @param {'xp'|'mastery'} type
+ * @param {MouseEvent|null} event
+ */
+function simulateAtButton(type, event) {
+  simulateReward(type, event, 'v1', buttonCenterPoint(event))
 }
 
 /**
@@ -1069,17 +1770,17 @@ onMounted(async () => {
 // region TEXTS
 
 const texts = computed(() => ({
-  title: t('Tools-Test', 'Tool Tests'),
-  intro: t(
+  title: label('Tools-Test', 'Tool Tests'),
+  intro: label(
     'Prüft die Mechanik dieser Installation: Speicher, Punkte-Logik, ' +
     'Browser-Funktionen und Sync. Alle Tests sind read-only — es werden ' +
     'keine Daten verändert.',
     'Checks this installation: storage, scoring logic, browser features ' +
     'and sync. All tests are read-only — no data is changed.'
   ),
-  run: t('Test starten', 'Run test'),
-  animationLabel: t('Animationen testen', 'Test animations'),
-  animationIntro: t(
+  run: label('Test starten', 'Run test'),
+  animationLabel: label('Animationen testen', 'Test animations'),
+  animationIntro: label(
     'Rein visuell: Die Buttons buchen keine XP, keine Mastery und keine ' +
     'Punkte — sie zeigen nur, wie die Belohnung später aussehen soll. ' +
     'Mehrfach klicken startet mehrere Animationen gleichzeitig.',
@@ -1087,21 +1788,22 @@ const texts = computed(() => ({
     'they only show how the reward should look later. Clicking repeatedly ' +
     'runs several animations at once.'
   ),
-  spawnXp: t('XP simulieren', 'Simulate XP'),
-  spawnMastery: t('Mastery simulieren', 'Simulate mastery'),
-  spawnSkillLevel: t('Skill-Stufe simulieren', 'Simulate skill level'),
-  spawnProfileLevel: t('Level-Up simulieren', 'Simulate level up'),
-  spawnMastered: t('Gemeistert simulieren', 'Simulate mastered'),
-  vignetteTest: t('Vignette-Test + Level-Up', 'Vignette test + level up'),
-  animationDesigns: t('Animationsdesigns', 'Animation designs'),
-  stageLabel: t('Testbühne (Design V2)', 'Test stage (design V2)'),
-  colorXp: t('XP-Farbe wählen', 'Pick XP color'),
-  colorMastery: t('Mastery-Farbe wählen', 'Pick mastery color'),
-  colorSkillLevel: t('Skill-Stufen-Farbe wählen', 'Pick skill level color'),
-  colorLevelUp: t('Level-Up-Farbe wählen', 'Pick level-up color'),
-  colorMastered: t('Gemeistert-Farbe wählen', 'Pick mastered color'),
-  suggestedColors: t('Vorgeschlagene Farben', 'Suggested colors'),
-  lastUsed: t('Zuletzt benutzt:', 'Last used:')
+  spawnXp: label('XP simulieren', 'Simulate XP'),
+  spawnMastery: label('Mastery simulieren', 'Simulate mastery'),
+  atButton: label('Am Button', 'At button'),
+  spawnSkillLevel: label('Skill-Stufe simulieren', 'Simulate skill level'),
+  spawnProfileLevel: label('Level-Up simulieren', 'Simulate level up'),
+  spawnMastered: label('Gemeistert simulieren', 'Simulate mastered'),
+  vignetteTest: label('Vignette-Test + Level-Up', 'Vignette test + level up'),
+  animationDesigns: label('Animationsdesigns', 'Animation designs'),
+  stageLabel: label('Testbühne (Design V2–V9)', 'Test stage (design V2–V9)'),
+  colorXp: label('XP-Farbe wählen', 'Pick XP color'),
+  colorMastery: label('Mastery-Farbe wählen', 'Pick mastery color'),
+  colorSkillLevel: label('Skill-Stufen-Farbe wählen', 'Pick skill level color'),
+  colorLevelUp: label('Level-Up-Farbe wählen', 'Pick level-up color'),
+  colorMastered: label('Gemeistert-Farbe wählen', 'Pick mastered color'),
+  suggestedColors: label('Vorgeschlagene Farben', 'Suggested colors'),
+  lastUsed: label('Zuletzt benutzt:', 'Last used:')
 }))
 
 // endregion
@@ -1143,6 +1845,13 @@ const texts = computed(() => ({
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Referenz-Button „Am Button": kompakt und in der Farbe der großen Simulation. */
+.tools-test__anim-anchor {
+  min-width: 0;
+
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
 .tools-test__anim-btn--xp {
@@ -1250,6 +1959,55 @@ const texts = computed(() => ({
 
 .tools-test__design-btn {
   min-width: 44px;
+
+  color: #666;
+}
+
+/* DM3-4: einziger Button in Primary-Farbe, alle anderen dunkelgrau. */
+.tools-test__design-btn--primary {
+  color: var(--q-primary);
+}
+
+/* Punkt rechts am Label: Diese Version läuft in der Testbühne (nicht global). */
+.tools-test__theater-dot {
+  display: inline-block;
+
+  width: 4px;
+  height: 4px;
+  margin-left: 5px;
+
+  vertical-align: middle;
+
+  border-radius: 50%;
+
+  background: var(--q-primary);
+}
+
+/* Punkt unten rechts in der Bühne: Markierung für den Theatermodus. */
+.tools-test__stage-dot {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 5;
+
+  width: 5px;
+  height: 5px;
+
+  border-radius: 50%;
+
+  background: var(--q-primary);
+
+  pointer-events: none;
+}
+
+/* Tooltip der Animations-Buttons: eine Zeile pro Bestandteil. */
+.tools-test__tip {
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.tools-test__tip-line {
+  white-space: nowrap;
 }
 
 .tools-test__card {

@@ -84,10 +84,18 @@ export const useSkillTreeSettingsStore = defineStore(
       // Farbsatz der Rarity-Farben (Default, Neon, Nico Air/Earth, Pastel,
       // Inferno, Heatmap) – Standard für neue Nutzer: Nico Extras (Earth).
       colorDesign: 'nico-earth',
+      // Design für alle Nicht-Skill-Nodes (Header, Text, Inhalt, …).
+      otherNodeDesign: 'default',
+      // Farbe der Other-Node-Ränder/Glows: grey (Default) oder primary.
+      otherNodeColor: 'grey',
       // Glow-/Farbsystem: 'rarity' (Default), 'little-light', 'heaven-hell'.
       defaultGlowSystem: 'rarity',
       // Pro Tree: {glowSystem: 'default'|'rarity'|'little-light'|'heaven-hell'}
       treeAppearance: {},
+      // Titel der Skill-Nodes über dem Node anzeigen.
+      nodeTitleVisible: true,
+      // Dämpfung inaktiver/gesperrter Nodes: off/soft/normal/strong.
+      dimLevel: 'normal',
       // Fokus-Hervorhebung (Phase 2): 'off' = bisheriges Verhalten,
       // 'focus' = reine Fokus-Staffel, 'focus-default' = State-Dämpfung
       // plus Fokus-Glow.
@@ -135,6 +143,9 @@ export const useSkillTreeSettingsStore = defineStore(
       // Stil der kleinen Overlay-Buttons am Node-/Kantenrand:
       // 'primary' (Primär-Rand) oder 'soft' (randlos, translucent).
       buttonDesign: DEFAULT_OVERLAY_BUTTON_DESIGN,
+      // Hintergrund der Skilltree-Toolbar: 'default' | 'opacity' |
+      // 'opacity-borderless' | 'transparent' | 'transparent-borderless'.
+      toolbarDesign: 'default',
       // Vom Nutzer erstellte Skilltrees (nur Metadaten, Inhalte liegen
       // im Skilltree-Store unter hgc-skilltrees).
       customSkillTrees: {},
@@ -144,8 +155,16 @@ export const useSkillTreeSettingsStore = defineStore(
       workoutSkillPlaylist: [],
       // Ausgeblendete Skilltrees (Seed- und eigene).
       hiddenSkillTrees: [],
+      // Farbpalette der Charakterpunkte (Anzeige, synchronisiert).
+      characterPointPalette: 'default',
       // Anzeigereihenfolge der Skilltrees (Select + Verwaltungsmenü).
       skillTreeOrder: [],
+      // Sortiermodus der Skilltree-Liste (Phase 2): manual | name |
+      // recent | size. `skillTreeOrder` bleibt die manuelle Basis.
+      skillTreeSort: 'manual',
+      // Favoriten/Pins (immer oben) und zuletzt geöffnete Trees.
+      skillTreePins: [],
+      skillTreeLastUsed: {},
       // Hervorhebungssystem: Metrik + Darstellung + Zeitfenster für
       // Nutzungs-Hervorhebungen (siehe Toolbar-Filtermenü).
       skillHighlightMode: 'off',
@@ -154,6 +173,10 @@ export const useSkillTreeSettingsStore = defineStore(
       // Freischalt-Animation: neue verfügbare Skills nach einer
       // Aktivierung nacheinander kurz in den Fokus rücken.
       skillUnlockAnimation: false,
+      // Lern-Tour-Autoplay: standardmäßig aus; wenn an, wechselt die Tour
+      // nach `learningTourAutoMs` Millisekunden zum nächsten Skill.
+      learningTourAuto: false,
+      learningTourAutoMs: 7000,
       // Toolbar-Auswahlmodus (Mehrfachauswahl) bleibt über Reloads,
       // Auto-Sync und Fullbackup erhalten.
       skillSelectionMode: false,
@@ -190,9 +213,13 @@ export const useSkillTreeSettingsStore = defineStore(
     const nodeHoverZoom = ref(defaults.nodeHoverZoom)
     const design = ref(defaults.design)
     const colorDesign = ref(defaults.colorDesign)
+    const otherNodeDesign = ref(defaults.otherNodeDesign)
+    const otherNodeColor = ref(defaults.otherNodeColor)
     const defaultGlowSystem = ref(defaults.defaultGlowSystem)
     const treeAppearance = ref({...defaults.treeAppearance})
     const focusMode = ref(defaults.focusMode)
+    const dimLevel = ref(defaults.dimLevel)
+    const nodeTitleVisible = ref(defaults.nodeTitleVisible)
     const nodeProgressModes = ref([...defaults.nodeProgressModes])
     const nodeBadgePlacement = ref(defaults.nodeBadgePlacement)
     const coverLayout = ref(defaults.coverLayout)
@@ -215,16 +242,23 @@ export const useSkillTreeSettingsStore = defineStore(
     const trackingAnimateIndividually = ref(defaults.trackingAnimateIndividually)
     const trackCharacterPoints = ref(defaults.trackCharacterPoints)
     const buttonDesign = ref(defaults.buttonDesign)
+    const toolbarDesign = ref(defaults.toolbarDesign)
     const customSkillTrees = ref({...defaults.customSkillTrees})
     const workoutSkillPlaylist = ref([...defaults.workoutSkillPlaylist])
     const hiddenSkillTrees = ref([...defaults.hiddenSkillTrees])
     const skillTreeOrder = ref([...defaults.skillTreeOrder])
+    const characterPointPalette = ref(defaults.characterPointPalette)
+    const skillTreeSort = ref(defaults.skillTreeSort)
+    const skillTreePins = ref([...defaults.skillTreePins])
+    const skillTreeLastUsed = ref({...defaults.skillTreeLastUsed})
     const skillTreeTitles = ref({...defaults.skillTreeTitles})
     const skillTreeCategories = ref({...defaults.skillTreeCategories})
     const skillHighlightMode = ref(defaults.skillHighlightMode)
     const skillHighlightStyle = ref(defaults.skillHighlightStyle)
     const skillHighlightRange = ref(defaults.skillHighlightRange)
     const skillUnlockAnimation = ref(defaults.skillUnlockAnimation)
+    const learningTourAuto = ref(defaults.learningTourAuto)
+    const learningTourAutoMs = ref(defaults.learningTourAutoMs)
     const skillSelectionMode = ref(defaults.skillSelectionMode)
     const focusViewTreeIds = ref([...defaults.focusViewTreeIds])
     const focusViewScopeRoots = ref([...defaults.focusViewScopeRoots])
@@ -315,9 +349,37 @@ export const useSkillTreeSettingsStore = defineStore(
         ? saved.colorDesign
         : defaults.colorDesign
 
+      otherNodeDesign.value = [
+        'default',
+        'modern',
+        'arcane',
+        'neon-outline',
+        'neon-full',
+        'neon-full-borderless',
+        'neon-full-no-glow',
+        'background',
+        'background-dark',
+        'soft',
+        'gradient-glow',
+        'soft-dark',
+        'soft-borderless'
+      ].includes(saved.otherNodeDesign)
+        ? saved.otherNodeDesign
+        : defaults.otherNodeDesign
+
+      otherNodeColor.value = ['grey', 'primary'].includes(saved.otherNodeColor)
+        ? saved.otherNodeColor
+        : defaults.otherNodeColor
+
       focusMode.value = ['off', 'focus', 'focus-default'].includes(saved.focusMode)
         ? saved.focusMode
         : defaults.focusMode
+
+      dimLevel.value = ['off', 'soft', 'normal', 'strong'].includes(saved.dimLevel)
+        ? saved.dimLevel
+        : defaults.dimLevel
+
+      nodeTitleVisible.value = saved.nodeTitleVisible !== false
 
       const glowSystems = ['rarity', 'little-light', 'heaven-hell']
       defaultGlowSystem.value = glowSystems.includes(saved.defaultGlowSystem)
@@ -351,7 +413,28 @@ export const useSkillTreeSettingsStore = defineStore(
           colorDesign: entry.colorDesign === 'default' ||
             validColorDesignIds.includes(entry.colorDesign)
             ? entry.colorDesign
-            : 'default'
+            : 'default',
+          nodeShape: entry.nodeShape === 'round' ? 'round' : 'default',
+          otherNodeDesign: [
+            'default',
+            'modern',
+            'arcane',
+            'neon-outline',
+            'neon-full',
+            'neon-full-borderless',
+            'neon-full-no-glow',
+            'background',
+            'background-dark',
+            'soft',
+            'gradient-glow',
+            'soft-dark',
+            'soft-borderless'
+          ].includes(entry.otherNodeDesign)
+            ? entry.otherNodeDesign
+            : 'default',
+          otherNodeColor: entry.otherNodeColor === 'primary'
+            ? 'primary'
+            : 'grey'
         }
       }
 
@@ -434,6 +517,15 @@ export const useSkillTreeSettingsStore = defineStore(
       // Default an: nur ein ausdrückliches `false` schaltet ab.
       trackCharacterPoints.value = saved.trackCharacterPoints !== false
       buttonDesign.value = normalizeOverlayButtonDesign(saved.buttonDesign)
+      toolbarDesign.value = [
+        'default',
+        'opacity',
+        'opacity-borderless',
+        'transparent',
+        'transparent-borderless'
+      ].includes(saved.toolbarDesign)
+        ? saved.toolbarDesign
+        : defaults.toolbarDesign
 
       // Defensiv: Nur ein echtes Objekt mit brauchbaren Einträgen übernehmen.
       // Eine kaputte Struktur darf die Tree-Auswahl nicht unbrauchbar machen.
@@ -467,6 +559,31 @@ export const useSkillTreeSettingsStore = defineStore(
       skillTreeOrder.value = Array.isArray(saved.skillTreeOrder)
         ? saved.skillTreeOrder.filter(id => typeof id === 'string')
         : [...defaults.skillTreeOrder]
+
+      skillTreeSort.value = ['manual', 'name', 'recent', 'size']
+        .includes(saved.skillTreeSort)
+        ? saved.skillTreeSort
+        : defaults.skillTreeSort
+
+      characterPointPalette.value = ['default', 'soft', 'vivid']
+        .includes(saved.characterPointPalette)
+        ? saved.characterPointPalette
+        : defaults.characterPointPalette
+
+      skillTreePins.value = Array.isArray(saved.skillTreePins)
+        ? saved.skillTreePins.filter(id => typeof id === 'string')
+        : [...defaults.skillTreePins]
+
+      skillTreeLastUsed.value = saved.skillTreeLastUsed &&
+        typeof saved.skillTreeLastUsed === 'object' &&
+        !Array.isArray(saved.skillTreeLastUsed)
+        ? Object.fromEntries(
+          Object.entries(saved.skillTreeLastUsed).filter(
+            ([id, stamp]) => typeof id === 'string' &&
+              Number.isFinite(Number(stamp))
+          ).map(([id, stamp]) => [id, Number(stamp)])
+        )
+        : {...defaults.skillTreeLastUsed}
 
       const savedTitles = saved.skillTreeTitles
       skillTreeTitles.value =
@@ -519,6 +636,13 @@ export const useSkillTreeSettingsStore = defineStore(
         typeof saved.skillUnlockAnimation === 'boolean'
           ? saved.skillUnlockAnimation
           : defaults.skillUnlockAnimation
+      learningTourAuto.value =
+        typeof saved.learningTourAuto === 'boolean'
+          ? saved.learningTourAuto
+          : defaults.learningTourAuto
+      learningTourAutoMs.value = Number.isFinite(Number(saved.learningTourAutoMs))
+        ? Math.min(60000, Math.max(2000, Number(saved.learningTourAutoMs)))
+        : defaults.learningTourAutoMs
       skillLayoutPreset.value = resolveLayoutStrategy(saved)
       skillSelectionMode.value =
         typeof saved.skillSelectionMode === 'boolean'
@@ -585,7 +709,11 @@ export const useSkillTreeSettingsStore = defineStore(
         nodeHoverZoom: nodeHoverZoom.value,
         design: design.value,
         colorDesign: colorDesign.value,
+        otherNodeDesign: otherNodeDesign.value,
+        otherNodeColor: otherNodeColor.value,
         focusMode: focusMode.value,
+        dimLevel: dimLevel.value,
+        nodeTitleVisible: nodeTitleVisible.value,
         defaultGlowSystem: defaultGlowSystem.value,
         treeAppearance: treeAppearance.value,
         nodeProgressModes: nodeProgressModes.value,
@@ -610,16 +738,23 @@ export const useSkillTreeSettingsStore = defineStore(
         trackingAnimateIndividually: trackingAnimateIndividually.value,
         trackCharacterPoints: trackCharacterPoints.value,
         buttonDesign: buttonDesign.value,
+        toolbarDesign: toolbarDesign.value,
         customSkillTrees: customSkillTrees.value,
         workoutSkillPlaylist: workoutSkillPlaylist.value,
         hiddenSkillTrees: hiddenSkillTrees.value,
         skillTreeOrder: skillTreeOrder.value,
+        characterPointPalette: characterPointPalette.value,
+        skillTreeSort: skillTreeSort.value,
+        skillTreePins: skillTreePins.value,
+        skillTreeLastUsed: skillTreeLastUsed.value,
         skillTreeTitles: skillTreeTitles.value,
         skillTreeCategories: skillTreeCategories.value,
         skillHighlightMode: skillHighlightMode.value,
         skillHighlightStyle: skillHighlightStyle.value,
         skillHighlightRange: skillHighlightRange.value,
         skillUnlockAnimation: skillUnlockAnimation.value,
+        learningTourAuto: learningTourAuto.value,
+        learningTourAutoMs: learningTourAutoMs.value,
         skillLayoutPreset: skillLayoutPreset.value,
         skillSelectionMode: skillSelectionMode.value,
         focusViewTreeIds: focusViewTreeIds.value,
@@ -638,6 +773,18 @@ export const useSkillTreeSettingsStore = defineStore(
         STORAGE_KEYS.skilltreeSettings,
         persistedState()
       )
+    }
+
+    /** Merkt den zuletzt geöffneten Tree (Sortiermodus „Zuletzt benutzt“). */
+    function markSkillTreeUsed(treeId) {
+      if (!treeId) {
+        return
+      }
+
+      skillTreeLastUsed.value = {
+        ...skillTreeLastUsed.value,
+        [treeId]: Date.now()
+      }
     }
 
     /*
@@ -674,7 +821,11 @@ export const useSkillTreeSettingsStore = defineStore(
       nodeHoverZoom.value = defaults.nodeHoverZoom
       design.value = defaults.design
       colorDesign.value = defaults.colorDesign
+      otherNodeDesign.value = defaults.otherNodeDesign
+      otherNodeColor.value = defaults.otherNodeColor
       focusMode.value = defaults.focusMode
+      dimLevel.value = defaults.dimLevel
+      nodeTitleVisible.value = defaults.nodeTitleVisible
       defaultGlowSystem.value = defaults.defaultGlowSystem
       treeAppearance.value = {...defaults.treeAppearance}
       nodeProgressModes.value = [...defaults.nodeProgressModes]
@@ -699,16 +850,23 @@ export const useSkillTreeSettingsStore = defineStore(
       trackingAnimateIndividually.value = defaults.trackingAnimateIndividually
       trackCharacterPoints.value = defaults.trackCharacterPoints
       buttonDesign.value = defaults.buttonDesign
+      toolbarDesign.value = defaults.toolbarDesign
       customSkillTrees.value = {...defaults.customSkillTrees}
       workoutSkillPlaylist.value = [...defaults.workoutSkillPlaylist]
       hiddenSkillTrees.value = [...defaults.hiddenSkillTrees]
       skillTreeOrder.value = [...defaults.skillTreeOrder]
+      characterPointPalette.value = defaults.characterPointPalette
+      skillTreeSort.value = defaults.skillTreeSort
+      skillTreePins.value = [...defaults.skillTreePins]
+      skillTreeLastUsed.value = {...defaults.skillTreeLastUsed}
       skillTreeTitles.value = {...defaults.skillTreeTitles}
       skillTreeCategories.value = {...defaults.skillTreeCategories}
       skillHighlightMode.value = defaults.skillHighlightMode
       skillHighlightStyle.value = defaults.skillHighlightStyle
       skillHighlightRange.value = defaults.skillHighlightRange
       skillUnlockAnimation.value = defaults.skillUnlockAnimation
+      learningTourAuto.value = defaults.learningTourAuto
+      learningTourAutoMs.value = defaults.learningTourAutoMs
       skillLayoutPreset.value = defaults.skillLayoutPreset
       skillSelectionMode.value = defaults.skillSelectionMode
       focusViewTreeIds.value = [...defaults.focusViewTreeIds]
@@ -742,7 +900,11 @@ export const useSkillTreeSettingsStore = defineStore(
       nodeHoverZoom,
       design,
       colorDesign,
+      otherNodeDesign,
+      otherNodeColor,
       focusMode,
+      dimLevel,
+      nodeTitleVisible,
       defaultGlowSystem,
       treeAppearance,
       nodeProgressModes,
@@ -767,16 +929,22 @@ export const useSkillTreeSettingsStore = defineStore(
       trackingAnimateIndividually,
       trackCharacterPoints,
       buttonDesign,
-      customSkillTrees,
+      toolbarDesign,
       workoutSkillPlaylist,
       hiddenSkillTrees,
       skillTreeOrder,
+      skillTreeSort,
+      characterPointPalette,
+      skillTreePins,
+      skillTreeLastUsed,
       skillTreeTitles,
       skillTreeCategories,
       skillHighlightMode,
       skillHighlightStyle,
       skillHighlightRange,
       skillUnlockAnimation,
+      learningTourAuto,
+      learningTourAutoMs,
       skillLayoutPreset,
       skillSelectionMode,
       focusViewTreeIds,
@@ -790,6 +958,7 @@ export const useSkillTreeSettingsStore = defineStore(
 
       loadStore,
       saveStore,
+      markSkillTreeUsed,
       resetStore
     }
 

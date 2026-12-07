@@ -7,20 +7,70 @@
     :color="color || undefined"
     :icon="icon"
     :aria-label="ariaLabel"
+    @click="dialogOpen = true"
   >
     <q-tooltip>{{ tooltip }}</q-tooltip>
+  </q-btn>
 
-    <q-menu
-      v-model="menuOpen"
-      :anchor="anchor"
-      :self="self"
-      class="tracking-points-menu"
-      @before-show="loadDraft"
+  <q-dialog v-model="dialogOpen">
+    <InputDialog
+      title="Tracking-Punkte"
+      @onSave="save"
+      @onCancel="dialogOpen = false"
     >
-      <div
-        class="q-pa-sm"
-        style="width: 300px; max-width: 88vw"
-      >
+      <q-card-section class="tracking-points-dialog">
+        <!-- Paletten-Design (Charakterpunkt-Farben) -->
+        <q-select
+          v-model="draft.palette"
+          :options="paletteOptions"
+          emit-value
+          map-options
+          dense
+          outlined
+          options-dense
+          hide-bottom-space
+          label="Paletten-Design"
+          class="tracking-points-dialog__palette"
+        >
+          <template #selected>
+            <div class="tracking-points-palette-row">
+              <div class="tracking-points-dots">
+                <span
+                  v-for="(dot, index) in paletteDots(draft.palette)"
+                  :key="`palette-selected-${index}`"
+                  class="tracking-points-dot"
+                  :style="{background: dot}"
+                />
+              </div>
+
+              <span class="tracking-points-palette-label">
+                {{ paletteLabel(draft.palette) }}
+              </span>
+            </div>
+          </template>
+
+          <template #option="scope">
+            <q-item v-bind="scope.itemProps">
+              <q-item-section>
+                <div class="tracking-points-palette-row">
+                  <div class="tracking-points-dots">
+                    <span
+                      v-for="(dot, index) in paletteDots(scope.opt.value)"
+                      :key="`palette-option-${index}`"
+                      class="tracking-points-dot"
+                      :style="{background: dot}"
+                    />
+                  </div>
+
+                  <span class="tracking-points-palette-label">
+                    {{ scope.opt.label }}
+                  </span>
+                </div>
+              </q-item-section>
+            </q-item>
+          </template>
+        </q-select>
+
         <div class="tracking-points-grid">
           <q-input
             v-model="draft.pointsPerMinuteLow"
@@ -127,48 +177,33 @@
           />
         </div>
 
-        <div class="row items-center q-mt-xs">
-          <q-btn
-            flat
-            dense
-            no-caps
-            color="primary"
-            label="Standard"
-            @click="resetDraft"
-          />
-
-          <q-space/>
-
-          <q-btn
-            flat
-            dense
-            no-caps
-            label="Abbrechen"
-            @click="menuOpen = false"
-          />
-
-          <q-btn
-            unelevated
-            dense
-            no-caps
-            color="primary"
-            label="Speichern"
-            :loading="saving"
-            @click="save"
-          />
-        </div>
-      </div>
-    </q-menu>
-  </q-btn>
+        <q-btn
+          flat
+          dense
+          no-caps
+          color="primary"
+          label="Standard"
+          class="tracking-points-dialog__reset"
+          @click="resetDraft"
+        />
+      </q-card-section>
+    </InputDialog>
+  </q-dialog>
 </template>
 
 <script setup>
-import {computed, ref} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {storeToRefs} from 'pinia'
 import {Notify} from 'quasar'
 
+import InputDialog from '@/components/general/InputDialog.vue'
+import {
+  CHARACTER_POINT_PALETTES,
+  resolveCharacterPointPalette
+} from '@/data/profile/characterPoints'
 import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {
   DEFAULT_MASTERY_PER_MINUTE,
   DEFAULT_MASTERY_PER_MINUTE_HIGH,
@@ -190,16 +225,15 @@ defineProps({
   icon: {type: String, default: 'mdi-star-four-points'},
   color: {type: String, default: ''},
   ariaLabel: {type: String, default: 'Tracking-Punkte einstellen'},
-  tooltip: {type: String, default: 'Tracking-Punkte'},
-  anchor: {type: String, default: 'bottom right'},
-  self: {type: String, default: 'top right'}
+  tooltip: {type: String, default: 'Tracking-Punkte'}
 })
 
-// Menü-Zustand liegt im gemeinsamen Store, damit eine Questline-Antwort
-// (open-ui → profile-tracking) das Menü direkt aufklappen kann.
-const {profileTrackingOpen: menuOpen} = storeToRefs(useStoreUiSurfaces())
+// Dialog-Zustand liegt im gemeinsamen Store, damit eine Questline-Antwort
+// (open-ui → profile-tracking) den Dialog direkt öffnen kann.
+const {profileTrackingOpen: dialogOpen} = storeToRefs(useStoreUiSurfaces())
 
 const configStore = useStoreConfig()
+const skillTreeSettingsStore = useSkillTreeSettingsStore()
 
 // Anzeige-Option (gerätespezifisch, hgc-config) – wirkt sofort.
 const showStatusBars = computed({
@@ -209,6 +243,11 @@ const showStatusBars = computed({
     void configStore.saveStore?.()
   }
 })
+
+const paletteOptions = CHARACTER_POINT_PALETTES.map(palette => ({
+  label: palette.label,
+  value: palette.id
+}))
 
 const saving = ref(false)
 
@@ -221,8 +260,17 @@ const draft = ref({
   masteryPerMinuteHigh: DEFAULT_MASTERY_PER_MINUTE_HIGH,
   pointsPerRep: DEFAULT_POINTS_PER_REP,
   animateIndividually: false,
-  trackCharacterPoints: true
+  trackCharacterPoints: true,
+  palette: 'default'
 })
+
+function paletteDots(paletteId) {
+  return resolveCharacterPointPalette(paletteId).dots
+}
+
+function paletteLabel(paletteId) {
+  return resolveCharacterPointPalette(paletteId).label
+}
 
 /**
  * Lädt die zentralen Tracking-Raten in den Entwurf. Wird bei jedem
@@ -232,9 +280,16 @@ function loadDraft() {
   draft.value = {
     ...getTrackingRates(),
     ...getTrackingDisplay(),
-    trackCharacterPoints: getTrackCharacterPoints()
+    trackCharacterPoints: getTrackCharacterPoints(),
+    palette: skillTreeSettingsStore.characterPointPalette || 'default'
   }
 }
+
+watch(dialogOpen, value => {
+  if (value) {
+    loadDraft()
+  }
+})
 
 /** Setzt den Entwurf auf die Standardwerte zurück (nicht gespeichert). */
 function resetDraft() {
@@ -247,7 +302,8 @@ function resetDraft() {
     masteryPerMinuteHigh: DEFAULT_MASTERY_PER_MINUTE_HIGH,
     pointsPerRep: DEFAULT_POINTS_PER_REP,
     animateIndividually: false,
-    trackCharacterPoints: true
+    trackCharacterPoints: true,
+    palette: 'default'
   }
 }
 
@@ -273,7 +329,7 @@ function normalizeField(field) {
   )
 }
 
-/** Speichert Raten und Anzeige-Schalter zentral im Settings-Store. */
+/** Speichert Raten, Anzeige-Schalter und Palette zentral. */
 async function save() {
   if (saving.value) {
     return
@@ -290,12 +346,17 @@ async function save() {
 
     await setTrackCharacterPoints(draft.value.trackCharacterPoints)
 
+    skillTreeSettingsStore.characterPointPalette =
+      resolveCharacterPointPalette(draft.value.palette).id
+    void skillTreeSettingsStore.saveStore?.()
+
     draft.value = {
       ...saved,
       animateIndividually: draft.value.animateIndividually,
-      trackCharacterPoints: draft.value.trackCharacterPoints
+      trackCharacterPoints: draft.value.trackCharacterPoints,
+      palette: skillTreeSettingsStore.characterPointPalette
     }
-    menuOpen.value = false
+    dialogOpen.value = false
 
     Notify.create({
       type: 'positive',
@@ -319,6 +380,19 @@ async function save() {
 </script>
 
 <style scoped>
+.tracking-points-dialog {
+  width: 300px;
+  max-width: 88vw;
+}
+
+.tracking-points-dialog__palette {
+  margin-bottom: 6px;
+}
+
+.tracking-points-dialog__reset {
+  margin-top: 2px;
+}
+
 /* Kompaktes Raster: drei Impact-Stufen je Zeile, Rep darunter. */
 .tracking-points-grid {
   display: grid;
@@ -336,5 +410,38 @@ async function save() {
   gap: 2px 10px;
 
   margin-top: 6px;
+}
+
+.tracking-points-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tracking-points-palette-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  min-width: 0;
+}
+
+.tracking-points-palette-label {
+  overflow: hidden;
+
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tracking-points-dot {
+  display: inline-block;
+
+  width: 10px;
+  height: 10px;
+
+  border-radius: 50%;
+
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
 </style>

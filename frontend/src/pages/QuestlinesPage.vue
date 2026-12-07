@@ -38,6 +38,25 @@
                   Dialog. Aus (Default): Er schwebt über der Seite, bleibt
                   bei Seitenwechseln offen und die Seite bleibt bedienbar.
                 </q-item-label>
+
+                <q-separator/>
+
+                <q-item
+                  clickable
+                  v-close-popup
+                  @click="resetActiveDefaults"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="mdi-restore" size="18px"/>
+                  </q-item-section>
+
+                  <q-item-section>
+                    <q-item-label>An/Aus zurücksetzen</q-item-label>
+                    <q-item-label caption>
+                      Alle Questlines auf Standard (an/aus). Inhalte bleiben.
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
               </q-list>
             </q-menu>
           </q-btn>
@@ -215,13 +234,16 @@
                       />
                     </q-item-label>
 
-                    <q-item-label caption class="row items-center no-wrap">
+                    <q-item-label
+                      caption
+                      class="questline-row__meta row items-center no-wrap"
+                    >
                       <q-icon
                         :name="triggerOf(questline).icon"
                         size="14px"
                         class="q-mr-xs"
                       />
-                      <span class="ellipsis">{{ triggerOf(questline).label }}</span>
+                      <span class="questline-row__trigger ellipsis">{{ triggerOf(questline).label }}</span>
                       <span v-if="triggerDetail(questline)" class="q-ml-sm">
                         · {{ triggerDetail(questline) }}
                       </span>
@@ -601,7 +623,12 @@ function triggerDetail(questline) {
   }
 
   if (questline.trigger === 'time-window') {
-    return `${questline.timeOfDay} · ${formatMinutes(questline.timeWindowMinutes)}`
+    const before = questline.timeWindowBeforeMinutes ?? 120
+    const after = questline.timeWindowAfterMinutes
+      ?? questline.timeWindowMinutes
+      ?? 240
+
+    return `${questline.timeOfDay} · −${formatMinutes(before)} / +${formatMinutes(after)}`
   }
 
   return ''
@@ -623,6 +650,30 @@ function openCreateDialog() {
 function openEditDialog(questline) {
   editingQuestline.value = questline
   showEditor.value = true
+}
+
+/**
+ * Setzt nur das An/Aus aller Seed-Questlines auf den Standard zurück.
+ * Fragt vorher nach; Inhalte bleiben unverändert.
+ */
+function resetActiveDefaults() {
+  $q.dialog({
+    title: 'An/Aus zurücksetzen',
+    message: 'Alle Questlines auf den Standard-Modus (an/aus) zurücksetzen? Inhalte bleiben erhalten.',
+    cancel: true,
+    persistent: true
+  }).onOk(() => {
+    const changed = store.resetActiveToSeedDefaults()
+
+    $q.notify({
+      message: changed > 0
+        ? `${changed} Questline${changed === 1 ? '' : 's'} zurückgesetzt`
+        : 'Alles war bereits auf Standard',
+      color: 'primary',
+      icon: 'mdi-restore',
+      position: 'top'
+    })
+  })
 }
 
 function saveQuestline(payload) {
@@ -745,6 +796,19 @@ function resetQuestlineToSeed(questline) {
 .questline-row__title {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* Zweite Zeile je Questline: gedämpft grau statt Default-Textfarbe. */
+.questline-row__meta {
+  color: color-mix(in srgb, currentColor 55%, transparent) !important;
+
+  font-size: 11px;
+}
+
+/* Trigger-Name in der Metazeile: Secondary-Farbe. */
+.questline-row__trigger {
+  color: var(--q-secondary) !important;
+  opacity: 1;
 }
 
 .questline-row__start {

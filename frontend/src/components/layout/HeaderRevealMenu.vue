@@ -75,20 +75,21 @@ import {computed} from 'vue'
 import {AppFullscreen} from 'quasar'
 
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
+import {useStoreConfig} from '@/stores/storeConfig'
+import {toggleWebsiteFullscreen} from '@/composables/useWebsiteFullscreen'
 import ToolSwitcherSelect from '@/components/layout/ToolSwitcherSelect.vue'
 
 const layoutHeaderStore = useLayoutHeaderStore()
+const storeConfig = useStoreConfig()
 
 // Nur zeigen, wenn der Header wirklich weg ist (Ausblenden ist eine Handlung).
 const show = computed(() => !layoutHeaderStore.headerVisible)
 
-// AppFullscreen.isActive ist reaktiv (Quasar-Plugin) – kein eigener Listener nötig.
-const isFullscreen = computed(() => AppFullscreen.isActive)
+// F11 inklusive: der Config-Merker kennt beide Vollbild-Wege.
+const isFullscreen = computed(() => storeConfig.fullscreen)
 
 function onToggleFullscreen() {
   // iPhone Safari kann kein Fullscreen – der Button wird dort gar nicht gerendert.
-  AppFullscreen.toggle().catch(() => {
-    // Browser hat die Anfrage abgelehnt (z. B. kein User-Gesture-Kontext).
-  })
+  toggleWebsiteFullscreen()
 }
 </script>

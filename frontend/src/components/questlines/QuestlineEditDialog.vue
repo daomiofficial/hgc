@@ -123,8 +123,11 @@
             label="Intervall (Minuten)"
           />
 
-          <template v-else>
+          <template
+            v-else-if="draft.trigger === 'time-window' || draft.trigger === 'wake-window'"
+          >
             <q-input
+              v-if="draft.trigger === 'time-window'"
               v-model="draft.timeOfDay"
               class="questline-editor__half"
               outlined
@@ -135,17 +138,43 @@
             />
 
             <q-input
-              v-model="draft.timeWindowMinutes"
+              v-model="draft.timeWindowBeforeMinutes"
               class="questline-editor__half"
               type="number"
-              :min="15"
-              :max="720"
+              :min="0"
+              :max="1440"
               step="15"
               outlined
               dense
               hide-bottom-space
-              label="Zeitfenster (Minuten)"
+              label="Vorher (Minuten)"
             />
+
+            <q-input
+              v-model="draft.timeWindowAfterMinutes"
+              class="questline-editor__half"
+              type="number"
+              :min="0"
+              :max="1440"
+              step="15"
+              outlined
+              dense
+              hide-bottom-space
+              label="Nachher (Minuten)"
+            />
+          </template>
+        </div>
+
+        <div
+          v-if="draft.trigger === 'wake-window'"
+          class="text-caption q-mt-xs"
+        >
+          <template v-if="wakeInfo.fallback">
+            Fallback: <strong>{{ wakeInfoLabel }}</strong>
+            · zu wenige Einträge ({{ wakeInfo.count }}/3)
+          </template>
+          <template v-else>
+            Ø Aufwachzeit: <strong>{{ wakeInfoLabel }}</strong>
           </template>
         </div>
 
@@ -1567,7 +1596,8 @@ import {
 import {
   DEFAULT_QUESTLINE_INTERVAL_MINUTES,
   DEFAULT_QUESTLINE_TIME_OF_DAY,
-  DEFAULT_QUESTLINE_TIME_WINDOW_MINUTES,
+  DEFAULT_QUESTLINE_WINDOW_BEFORE_MINUTES,
+  DEFAULT_QUESTLINE_WINDOW_AFTER_MINUTES,
   QUESTLINE_TRIGGERS,
   resolveQuestlineTrigger
 } from '@/data/questlines/questlineTriggers'
@@ -1598,6 +1628,8 @@ import {
 import {STATISTICS_TABS} from '@/data/statisticsTabs'
 import {QUESTLINE_SEEDS} from '@/data/questlines/seedQuestlines'
 import {useRLGPagesStore} from '@/stores/RLG/page-store'
+import {useStoreSleep} from '@/stores/RLG/storeSleep'
+import {wakeAverageInfo} from '@/utils/sleep/sleepAverage'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import {previewSound, stopPreviewSound} from '@/composables/useQuestlineAudio'
 import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
@@ -1635,6 +1667,18 @@ const skillTreeSettings = useSkillTreeSettingsStore()
 const workoutStore = useStoreWorkouts()
 const questlineAdminStore = useStoreQuestlines()
 const rlgPagesStore = useRLGPagesStore()
+const sleepStore = useStoreSleep()
+
+// Ø-Aufwachzeit für den `wake-window`-Trigger (nur Anzeige, nicht gespeichert).
+const wakeInfo = computed(() => wakeAverageInfo(sleepStore.entries))
+
+const wakeInfoLabel = computed(() => {
+  const minutes = wakeInfo.value.minutes
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+
+  return `${String(hours).padStart(2, '0')}:${String(rest).padStart(2, '0')}`
+})
 
 const draft = ref(createDraft())
 const {questlineTitle, blockTitle, responseTitle} = useQuestlineLabels()
@@ -2468,7 +2512,8 @@ function createDraft() {
       trigger: 'manual',
       intervalMinutes: DEFAULT_QUESTLINE_INTERVAL_MINUTES,
       timeOfDay: DEFAULT_QUESTLINE_TIME_OF_DAY,
-      timeWindowMinutes: DEFAULT_QUESTLINE_TIME_WINDOW_MINUTES,
+      timeWindowBeforeMinutes: DEFAULT_QUESTLINE_WINDOW_BEFORE_MINUTES,
+      timeWindowAfterMinutes: DEFAULT_QUESTLINE_WINDOW_AFTER_MINUTES,
       narratorMode: DEFAULT_QUESTLINE_NARRATOR_MODE,
       pageStartMode: 'mini',
       presentation: 'dialog',
@@ -2487,8 +2532,11 @@ function createDraft() {
     intervalMinutes: props.questline.intervalMinutes
       ?? DEFAULT_QUESTLINE_INTERVAL_MINUTES,
     timeOfDay: props.questline.timeOfDay ?? DEFAULT_QUESTLINE_TIME_OF_DAY,
-    timeWindowMinutes: props.questline.timeWindowMinutes
-      ?? DEFAULT_QUESTLINE_TIME_WINDOW_MINUTES,
+    timeWindowBeforeMinutes: props.questline.timeWindowBeforeMinutes
+      ?? DEFAULT_QUESTLINE_WINDOW_BEFORE_MINUTES,
+    timeWindowAfterMinutes: props.questline.timeWindowAfterMinutes
+      ?? props.questline.timeWindowMinutes
+      ?? DEFAULT_QUESTLINE_WINDOW_AFTER_MINUTES,
     narratorMode: props.questline.narratorMode
       ?? DEFAULT_QUESTLINE_NARRATOR_MODE,
     pageStartMode: props.questline.pageStartMode === 'full' ? 'full' : 'mini',    presentation: props.questline.presentation === 'bubble'
@@ -3570,7 +3618,8 @@ function save() {
     trigger: draft.value.trigger,
     intervalMinutes: draft.value.intervalMinutes,
     timeOfDay: draft.value.timeOfDay,
-    timeWindowMinutes: draft.value.timeWindowMinutes,
+    timeWindowBeforeMinutes: draft.value.timeWindowBeforeMinutes,
+    timeWindowAfterMinutes: draft.value.timeWindowAfterMinutes,
     narratorMode: draft.value.narratorMode,
     pageStartMode: draft.value.pageStartMode === 'full' ? 'full' : 'mini',
     presentation: draft.value.presentation === 'bubble' ? 'bubble' : 'dialog',

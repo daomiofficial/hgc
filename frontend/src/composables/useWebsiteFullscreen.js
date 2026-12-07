@@ -20,6 +20,7 @@
 import {AppFullscreen} from 'quasar'
 
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
+import {useStoreConfig} from '@/stores/storeConfig'
 
 let hidHeader = false
 let fullscreenActive = false
@@ -53,17 +54,23 @@ function isFullscreenNow() {
 
 /**
  * Wendet den Vollbild-Zustand auf den Header an – nach Richtlinie:
- * - auto: im Vollbild immer aus, sonst immer da.
- * - scroll: wie bisher (nur zurückholen, wenn wir ausgeblendet haben).
+ * - auto/scroll: Header nur ausblenden, wenn er vorher sichtbar war; beim
+ *   Verlassen nur zurückholen, wenn WIR ihn ausgeblendet haben (Nutzerwahl
+ *   „schon eingeklappt" bleibt erhalten).
  * - hidden / pinned: keine Automatik (Nutzerrichtlinie gewinnt).
  *
  * @param {boolean} active
+ * @param force
  */
 function applyFullscreenState(active, force = false) {
+  // Zentraler Vollbild-Merker für Header, Settings, Player & Co. (F11 inkl.).
+  useStoreConfig().setFullscreen(active)
+
   if (!force && active === fullscreenActive) {
     return
   }
 
+  const wasActive = fullscreenActive
   fullscreenActive = active
   const headerStore = useLayoutHeaderStore()
   const mode = headerStore.currentMode()
@@ -76,28 +83,24 @@ function applyFullscreenState(active, force = false) {
   }
 
   if (active) {
-    if (mode === 'auto') {
-      hidHeader = true
-      headerStore.hideHeaderInstantly()
-      return
+    /*
+     * Nur ausblenden, wenn der Header vor dem Vollbild wirklich sichtbar war.
+     * `hidHeader` kann schon vom Button-Pfad gesetzt sein (er blendet vor dem
+     * Request aus); dann nicht überschreiben, sonst bliebe der Header nach
+     * dem Verlassen des Vollbilds weg.
+     */
+    if (!wasActive && !hidHeader) {
+      hidHeader = headerStore.headerVisible
     }
 
-    // scroll: nur eingreifen, wenn der Header gerade sichtbar war.
-    if (!hidHeader && headerStore.headerVisible) {
-      hidHeader = true
+    if (hidHeader) {
       headerStore.hideHeaderInstantly()
     }
 
     return
   }
 
-  if (mode === 'auto') {
-    hidHeader = false
-    headerStore.revealHeader()
-    return
-  }
-
-  // scroll: nur zurückholen, wenn WIR ausgeblendet haben.
+  // Beim Verlassen nur zurückholen, wenn WIR ihn ausgeblendet haben.
   if (hidHeader) {
     hidHeader = false
     headerStore.revealHeader()
@@ -121,40 +124,55 @@ export function refreshWebsiteFullscreenState() {
 }
 
 function handleFullscreenChange() {
+  /*
+   * Endet ein API-Vollbild (Button/ESC), ist F11 nicht mehr die Wahrheit.
+   * Ohne dieses Aufräumen bliebe `f11Active` nach „API-Vollbild → F11"
+   * fälschlich stehen und der Header bliebe versteckt.
+   */
+  if (!document.fullscreenElement && !windowLooksFullscreen()) {
+    f11Active = false
+  }
+
   updateFullscreenState()
 }
 
 function handleResize() {
+  /*
+   * Sofort prüfen, nicht erst nach dem Debounce: Schickt der Browser beim
+   * F11-Wechsel kein `keydown` (oder verschluckt es), soll der Header nicht
+   * 220 ms sichtbar im Vollbild stehen. Der Debounce bleibt für das
+   * Nachziehen danach (Maße können kurz nachlaufen).
+   */
+  syncFullscreenFromMetrics()
   clearTimeout(resizeTimer)
-  resizeTimer = setTimeout(() => {
-    const looksFullscreen = windowLooksFullscreen()
+  resizeTimer = setTimeout(syncFullscreenFromMetrics, 220)
+}
 
-    // Kein Event weg? Dann über die Fenstermaße nachziehen (F11 schlägt
-    // in manchen Browsern nur als Resize durch, nicht als keydown).
-    if (
-      looksFullscreen &&
-      !document.fullscreenElement &&
-      !fullscreenActive
-    ) {
-      f11Active = true
-      updateFullscreenState()
-      return
-    }
+/**
+ * Leitet den F11-Zustand aus den Fenstermaßen ab (Fallback ohne keydown).
+ * API-Vollbild bleibt Sache von `fullscreenchange`.
+ */
+function syncFullscreenFromMetrics() {
+  const looksFullscreen = windowLooksFullscreen()
 
-    /*
-     * F11 über Esc/Browsermenü beendet? Die Maße entscheiden (zoomfest:
-     * im Vollbild sind Außen- und Innenmaße identisch).
-     */
-    if (
-      f11Active &&
-      !document.fullscreenElement &&
-      !looksFullscreen
-    ) {
-      f11Active = false
-    }
-
+  if (
+    looksFullscreen &&
+    !document.fullscreenElement &&
+    !fullscreenActive
+  ) {
+    f11Active = true
     updateFullscreenState()
-  }, 220)
+    return
+  }
+
+  if (
+    f11Active &&
+    !document.fullscreenElement &&
+    !looksFullscreen
+  ) {
+    f11Active = false
+    updateFullscreenState()
+  }
 }
 
 function handleKeydown(event) {
@@ -166,6 +184,17 @@ function handleKeydown(event) {
      * bestätigen ihn nur nachträglich für den Ausstieg.
      */
     if (event.repeat) {
+      return
+    }
+
+    /*
+     * Läuft gerade ein API-Vollbild (Button), beendet F11 dieses – nicht
+     * zusätzlich ein F11-Vollbild „einschalten“. Der `fullscreenchange`
+     * räumt den Rest auf.
+     */
+    if (document.fullscreenElement) {
+      f11Active = false
+      updateFullscreenState()
       return
     }
 
@@ -217,11 +246,20 @@ export function initWebsiteFullscreenWatcher() {
 export async function toggleWebsiteFullscreen() {
   ensureListener()
 
-  if (AppFullscreen.isActive) {
+  if (AppFullscreen.isActive || document.fullscreenElement) {
     await AppFullscreen.exit().catch(() => {})
     // Nicht nur auf `fullscreenchange` verlassen: Der Header muss auch
     // dann zurückkommen, wenn der Browser das Event verschluckt.
     applyFullscreenState(isFullscreenNow(), true)
+    return
+  }
+
+  /*
+   * F11-Vollbild lässt sich nicht per Fullscreen-API beenden – die Taste
+   * selbst ist der einzige Ausstieg. Kein zweites (API-)Vollbild darüber
+   * legen.
+   */
+  if (useStoreConfig().fullscreen) {
     return
   }
 
@@ -249,7 +287,5 @@ export async function toggleWebsiteFullscreen() {
       hidHeader = false
       headerStore.revealHeader()
     }
-
-    return
   }
 }

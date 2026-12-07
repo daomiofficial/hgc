@@ -1,5 +1,11 @@
 <!--
-  Streifen-Overlay – Teil der Belohnungs-Animationen (Design V2 / VG2).
+  Streifen-Overlay – Teil der Belohnungs-Animationen (VG2–VG9).
+
+  Level-Up-Referenz: In vielen Spielen ist ein Level-Up „aufsteigendes
+  Licht" – eine Aura, die sich auflädt (z. B. Dragonball), oder Licht,
+  das blitzschnell nach oben schießt. Ein Level-Up-Licht zum Himmel kann
+  langsam/fließend (VG9) oder schnell/blitzartig (VG8) animiert werden;
+  VG2–VG6 sind die Referenzen, VG7–VG9 kombinieren dieselben Layer neu.
 
   Erzeugt beim Aktivieren 30–50 frei positionierte Divs im mittleren
   20-%-Band der Fläche (x: 40–60 %, volle Höhe). Jeder Streifen ist
@@ -258,7 +264,20 @@ onBeforeUnmount(() => {
   overflow: visible;
   pointer-events: none;
 
+  /* Weich einblenden, damit die Strahlen nicht hart aufploppen. */
+  animation: streak-overlay-in 240ms ease-out;
+
   transition: opacity var(--streak-fade, 0ms) linear;
+}
+
+@keyframes streak-overlay-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .streak-overlay--faded {
@@ -305,6 +324,10 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .streak-overlay {
+    animation: none;
+  }
+
   .streak-overlay__bar {
     animation: none;
   }

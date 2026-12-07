@@ -24,6 +24,8 @@ export const STORYLINE_INTENTS = [
     synonyms: [
       'aufgewacht',
       'aufgestanden',
+      'aufstehen',
+      'wach',
       'woke up',
       'wake up',
       'day start',
@@ -33,7 +35,12 @@ export const STORYLINE_INTENTS = [
       'good morning',
       'sonnenaufgang',
       'sunrise',
-      'morgens'
+      'morgens',
+      'raus aus den federn',
+      'aufraffen',
+      'frühaufsteher',
+      'rise and shine',
+      'wakey wakey'
     ]
   },
   {
@@ -46,6 +53,10 @@ export const STORYLINE_INTENTS = [
       'Tagesende',
       'day end',
       'schlafen',
+      'schlaf',
+      'einschlafen',
+      'ins bett',
+      'müde',
       'Gute Nacht',
       'Schlaf gut',
       'nacht',
@@ -53,7 +64,16 @@ export const STORYLINE_INTENTS = [
       'good night',
       'sonnenuntergang',
       'sunset',
-      'abends'
+      'abends',
+      'pennen',
+      'ratzen',
+      'schlummern',
+      'schlafen gehen',
+      'ab ins bett',
+      'hit the sack',
+      'hit the hay',
+      'snooze',
+      'nap'
     ]
   },
   {
@@ -66,9 +86,16 @@ export const STORYLINE_INTENTS = [
       'Aufgabe',
       'Aufgaben',
       'todo',
+      'todos',
       'to do',
-      'quest',
-      'questline'
+      'todo liste',
+      'aufgabenliste',
+      'erledigen',
+      'task',
+      'tasks',
+      'abarbeitern',
+      'abhaken',
+      'to-dos'
     ]
   },
   {
@@ -86,7 +113,14 @@ export const STORYLINE_INTENTS = [
       'draußen',
       'draussen',
       'walked',
-      'walking'
+      'walking',
+      'bummeln',
+      'flanieren',
+      'schlendern',
+      'düsen',
+      'stroll',
+      'wander',
+      'take a walk'
     ]
   },
   {
@@ -101,7 +135,17 @@ export const STORYLINE_INTENTS = [
       'work out',
       'sport',
       'Bewegung',
-      'gym'
+      'gym',
+      'fitness',
+      'krafttraining',
+      'workouts',
+      'pumpen',
+      'bolzen',
+      'ackern',
+      'stählen',
+      'sweat',
+      'hit the gym',
+      'get moving'
     ]
   },
   {
@@ -116,7 +160,31 @@ export const STORYLINE_INTENTS = [
       'nutrition',
       'meal',
       'Mahlzeit',
-      'food tracker'
+      'food tracker',
+      'eat',
+      'ate',
+      'eating',
+      'gegessen',
+      'esse',
+      'aß',
+      'frühstück',
+      'fruehstueck',
+      'lunch',
+      'dinner',
+      'snack',
+      'trinken',
+      'getrunken',
+      'mampfen',
+      'futtern',
+      'schmausen',
+      'reinhauen',
+      'speisen',
+      'vespern',
+      'chow',
+      'grub',
+      'munch',
+      'nibble',
+      'grab a bite'
     ]
   },
   {
@@ -126,8 +194,9 @@ export const STORYLINE_INTENTS = [
     icon: 'mdi-sitemap-outline',
     description: 'Skill-Liste öffnen (auch skill).',
     synonyms: [
-      'Skill',
+      'skills',
       'Fähigkeiten',
+      'talente',
       'skills page',
       'skill liste'
     ]
@@ -154,8 +223,13 @@ export const STORYLINE_INTENTS = [
     description: 'Profil, Freunde und Challenges öffnen.',
     synonyms: [
       'social',
+      'sozial',
       'community',
-      'challenges'
+      'kontakte',
+      'challenges',
+      'leute',
+      'crew',
+      'buddies'
     ]
   },
   {
@@ -187,7 +261,13 @@ export const STORYLINE_INTENTS = [
       'radio',
       'album',
       'alben',
-      'mp3'
+      'mp3',
+      'beschallen',
+      'dudeln',
+      'aufdrehen',
+      'jam',
+      'tune in',
+      'blast'
     ]
   },
   {
@@ -217,7 +297,12 @@ export const STORYLINE_INTENTS = [
       'videos ansehen',
       'trainingsvideos',
       'workoutvideos',
-      'workout videos'
+      'workout videos',
+      'glotzen',
+      'reinschauen',
+      'anschauen',
+      'binge',
+      'watch'
     ]
   },
   {
@@ -464,6 +549,8 @@ export const STORYLINE_INTENTS = [
     synonyms: [
       'help',
       'hilfe',
+      'befehle',
+      'commands',
       'was kann ich',
       'unterstützung'
     ]

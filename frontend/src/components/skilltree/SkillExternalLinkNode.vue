@@ -139,6 +139,7 @@
       @toggle-self-collapse="emit('toggle-self-collapse', $event)"
       @expand-all="emit('expand-all', $event)"
       @expand-keep-folded="emit('expand-keep-folded', $event)"
+      @expand-tree="emit('expand-tree')"
       @expand-folded="emit('expand-folded', $event)"
     />
   </div>
@@ -166,6 +167,7 @@ const emit = defineEmits([
   'toggle-self-collapse',
   'expand-all',
   'expand-keep-folded',
+  'expand-tree',
   'expand-folded'
 ])
 

@@ -6,7 +6,12 @@
       `skill-tree--${activeDesignId}`,
       `skill-tree--colors-${activeColorDesign}`,
       `skill-tree--glow-${activeGlowSystem}`,
+      `skill-tree--other-${activeOtherNodeDesign}`,
+      `skill-tree--other-color-${activeOtherNodeColor}`,
+      `skill-tree--dim-${skillTreeSettingsStore.dimLevel}`,
+      `skill-tree--node-shape-${treeNodeShape}`,
       `skill-tree--buttons-${skillTreeSettingsStore.buttonDesign}`,
+      `skill-tree--toolbar-${skillTreeSettingsStore.toolbarDesign}`,
       'skill-tree--fixed-node-size',
       {
         'skill-tree--focus-tiers': hasFocusTiers && skillTreeSettingsStore.focusMode !== 'off',
@@ -16,7 +21,9 @@
         'skill-tree--selection-mode': isSelectionMode,
         'skill-tree--space-panning': isSpacePanning,
         'skill-tree--node-zoom2x': skillTreeSettingsStore.nodeHoverZoom,
-        'skill-tree--edit-mode': isEditMode
+        'skill-tree--node-titles-hidden': !skillTreeSettingsStore.nodeTitleVisible,
+        'skill-tree--edit-mode': isEditMode,
+        'skill-tree--learning-tour': learningTour.active
       }
     ]"
     :style="menuScaleStyle"
@@ -70,9 +77,125 @@
           :class="{'skill-tree-menu--wide': isTreeMenuWide}"
           anchor="bottom left"
           self="top left"
+          no-focus
+          @show="treeLibraryListKey++"
         >
-          <!-- DREI TABS: Skilltree (Default) · Skills · 3 tab view -->
+          <!-- DREI TABS: Trees (Default) · Skills · 3 x focus -->
           <div class="skill-tree-menu__toolbar skill-tree-menu__tabs">
+            <q-btn
+              class="toolbar-btn skill-tree-menu__search-btn"
+              flat
+              dense
+              round
+              icon="mdi-magnify"
+              aria-label="Skilltree-Suche"
+            >
+              <q-tooltip>Suche (Trees, Skills, Inhalte)</q-tooltip>
+
+              <q-menu
+                v-model="searchMenuOpen"
+                anchor="bottom left"
+                self="top left"
+                class="skill-search-menu"
+                @show="onSearchMenuShow"
+              >
+                <div class="skill-search">
+                  <div class="skill-search__sources">
+                    <q-checkbox
+                      v-model="searchSources.trees"
+                      dense
+                      size="sm"
+                      label="Trees"
+                    />
+                    <q-checkbox
+                      v-model="searchSources.skills"
+                      dense
+                      size="sm"
+                      label="Skills"
+                    />
+                    <q-checkbox
+                      v-model="searchSources.contents"
+                      dense
+                      size="sm"
+                      label="Inhalte"
+                    />
+                    <q-checkbox
+                      v-model="searchSources.hidden"
+                      dense
+                      size="sm"
+                      label="Versteckt"
+                    />
+                  </div>
+
+                  <q-input
+                    ref="searchInputRef"
+                    v-model="searchQuery"
+                    class="skill-search__input"
+                    dense
+                    outlined
+                    clearable
+                    hide-bottom-space
+                    placeholder="Trees, Skills, Inhalte suchen …"
+                    aria-label="Suche"
+                    @keydown.enter.prevent="openFirstSearchResult"
+                  >
+                    <template #prepend>
+                      <q-icon name="mdi-magnify" size="18px" />
+                    </template>
+                  </q-input>
+
+                  <div class="skill-search__results">
+                    <q-list
+                      v-if="searchResults.length > 0"
+                      dense
+                      class="skill-search__list"
+                    >
+                      <q-item
+                        v-for="result in searchResults"
+                        :key="result.key"
+                        clickable
+                        dense
+                        class="skill-search__result"
+                        @click="openSearchResult(result)"
+                      >
+                        <q-item-section avatar>
+                          <q-icon
+                            :name="searchResultIcon(result)"
+                            size="18px"
+                          />
+                        </q-item-section>
+
+                        <q-item-section>
+                          <q-item-label class="skill-search__title">
+                            {{ result.title }}
+                          </q-item-label>
+
+                          <q-item-label caption>
+                            {{ result.treeTitle }} · {{ result.typeLabel }}
+                          </q-item-label>
+
+                          <q-item-label
+                            v-if="result.snippet"
+                            caption
+                            class="skill-search__snippet"
+                          >
+                            {{ result.snippet }}
+                          </q-item-label>
+                        </q-item-section>
+                      </q-item>
+                    </q-list>
+
+                    <div
+                      v-else-if="searchQuery.trim()"
+                      class="skill-search__empty"
+                    >
+                      Keine Treffer.
+                    </div>
+                  </div>
+                </div>
+              </q-menu>
+            </q-btn>
+
             <q-btn
               v-for="tab in menuTabs"
               :key="tab.id"
@@ -127,169 +250,77 @@
 
           <div
             v-if="menuTab === 'trees'"
-            class="skill-tree-menu__body"
+            class="skill-tree-menu__body skill-tree-menu__body--trees"
           >
-              <SkillTreeManager
+              <SkillTreeList
+                :key="`library-list-${treeLibraryListKey}`"
+                variant="library"
                 @select="loadSkillTreeFromMenu"
                 @created="handleManagerCreated"
               >
                 <template #extra>
-              <!-- SUB-TREES DES AKTIVEN TREES -->
-              <div class="skill-tree-menu__section skill-tree-menu__subtrees">
-                <div class="skill-tree-menu__section-title">
-                  Sub-Trees von {{ activeSkillTreeTitle }}
-                </div>
-
-                <VueDraggable
-                  v-if="activeSubtreeEntries.length > 0"
-                  v-model="orderedSubtreeEntries"
-                  :animation="150"
-                  handle=".skill-tree-menu__subtree-drag"
-                  class="skill-tree-menu__subtree-list"
+              <!-- IMPORT / EXPORT (feste Zeile) -->
+              <div class="skill-tree-menu__io skill-tree-menu__footer-row">
+                <q-btn
+                  flat
+                  dense
+                  no-caps
+                  icon="mdi-upload-outline"
+                  label="Import"
+                  class="skill-tree-menu__io-btn toolbar-btn"
+                  @click="triggerSkillTreeImport"
                 >
-                  <div
-                    v-for="subTree in orderedSubtreeEntries"
-                    :key="subTree.id"
-                    class="skill-tree-menu__subtree-row"
-                  >
-                    <span
-                      class="skill-tree-menu__drag skill-tree-menu__subtree-drag"
-                      @click.stop.prevent
-                    >
-                      <q-icon
-                        name="mdi-drag-vertical"
-                        size="16px"
-                      />
-                    </span>
-
-                    <button
-                      type="button"
-                      class="skill-tree-menu__name"
-                      :title="`${subTree.title} einzeln öffnen`"
-                      @click="openSubtreeStandalone(subTree.id)"
-                    >
-                      {{ subTree.title }}
-                    </button>
-
-                    <span
-                      class="skill-tree-menu__badge"
-                      :class="{'skill-tree-menu__badge--sub': subTree.mode === 'reference'}"
-                    >
-                      {{ subTree.mode === 'embedded' ? 'Tree' : 'Ref' }}
-                    </span>
-
-                    <span class="skill-tree-menu__subtree-count">
-                      {{ subTree.skillCount }}
-                    </span>
-
-                    <q-btn
-                      class="toolbar-btn"
-                      flat
-                      round
-                      dense
-                      icon="mdi-close"
-                      :aria-label="`${subTree.title} entfernen`"
-                      @click.stop="removeSubtreeFromActive(subTree.id)"
-                    >
-                      <q-tooltip>Sub-Tree entfernen</q-tooltip>
-                    </q-btn>
-                  </div>
-                </VueDraggable>
-
-                <div
-                  v-else
-                  class="skill-tree-menu__hint"
-                >
-                  Keine Sub-Trees
-                </div>
-
-                <div
-                  v-if="activeTreeUsage.isSubtree"
-                  class="skill-tree-menu__hint"
-                >
-                  Dieser Tree ist selbst ein Sub-Tree. Eigene Sub-Trees sind
-                  in v1 nicht möglich.
-                </div>
+                  <q-tooltip>Skilltree aus JSON importieren</q-tooltip>
+                </q-btn>
 
                 <q-btn
                   flat
                   dense
                   no-caps
-                  icon="mdi-plus"
-                  label="Referenzkarte hinzufügen"
-                  class="skill-tree-menu__subtree-add full-width toolbar-btn"
-                  :disable="activeTreeUsage.isSubtree"
-                  @click="openSubtreePicker('reference')"
-                />
-              </div>
+                  icon="mdi-download-outline"
+                  label="Export"
+                  class="skill-tree-menu__io-btn toolbar-btn"
+                  @click="openExportDialog"
+                >
+                  <q-tooltip>Aktuellen Skilltree als JSON speichern</q-tooltip>
+                </q-btn>
 
-              <!-- IMPORT / EXPORT -->
-              <div class="skill-tree-menu__section">
-                <div class="skill-tree-menu__section-title">
-                  Import / Export
-                </div>
-
-                <div class="skill-tree-menu__io">
-                  <q-btn
-                    flat
-                    dense
-                    no-caps
-                    icon="mdi-upload-outline"
-                    label="Import"
-                    class="skill-tree-menu__io-btn toolbar-btn"
-                    @click="triggerSkillTreeImport"
-                  >
-                    <q-tooltip>Skilltree aus JSON importieren</q-tooltip>
-                  </q-btn>
-
-                  <q-btn
-                    flat
-                    dense
-                    no-caps
-                    icon="mdi-download-outline"
-                    label="Export"
-                    class="skill-tree-menu__io-btn toolbar-btn"
-                    @click="openExportDialog"
-                  >
-                    <q-tooltip>Aktuellen Skilltree als JSON speichern</q-tooltip>
-                  </q-btn>
-
-                  <q-btn
-                    flat
-                    dense
-                    no-caps
-                    icon="mdi-share-variant"
-                    label="Teilen"
-                    class="skill-tree-menu__io-btn toolbar-btn"
-                    @click="openShareDialog"
-                  >
-                    <q-tooltip>Link zum aktuellen Skilltree erstellen</q-tooltip>
-                  </q-btn>
-
-                  <input
-                    ref="skillTreeFileInput"
-                    type="file"
-                    accept=".json,application/json"
-                    class="skill-tree-menu__file"
-                    @change="handleSkillTreeFile"
-                  >
-                </div>
-              </div>
-
-              <div class="skill-tree-menu__danger">
                 <q-btn
                   flat
                   dense
                   no-caps
+                  icon="mdi-share-variant"
+                  label="Teilen"
+                  class="skill-tree-menu__io-btn toolbar-btn"
+                  @click="openShareDialog"
+                >
+                  <q-tooltip>Link zum aktuellen Skilltree erstellen</q-tooltip>
+                </q-btn>
+
+                <input
+                  ref="skillTreeFileInput"
+                  type="file"
+                  accept=".json,application/json"
+                  class="skill-tree-menu__file"
+                  @change="handleSkillTreeFile"
+                >
+              </div>
+
+              <div class="skill-tree-menu__danger skill-tree-menu__footer-row">
+                <q-btn
+                  flat
+                  dense
+                  no-caps
+                  no-wrap
                   color="negative"
                   icon="mdi-trash-can-outline"
-                  class="full-width toolbar-btn"
-                  :label="`Aktuellen Skilltree löschen (${activeSkillTreeTitle})`"
+                  class="full-width toolbar-btn skill-tree-menu__danger-btn"
+                  :label="`Tree löschen (${activeSkillTreeTitle})`"
                   @click="requestDeleteActiveSkillTree"
                 />
               </div>
                 </template>
-              </SkillTreeManager>
+              </SkillTreeList>
           </div>
 
           <div
@@ -325,62 +356,32 @@
         <q-tooltip>Skilltrees verwalten</q-tooltip>
       </q-btn>
 
-      <q-select
-        :model-value="activeSkillTreeId"
-        :options="skillTreeSelectOptions"
-        :display-value="activeSkillTreeTitle"
-        class="skill-tree-toolbar__select"
+      <q-btn
+        class="skill-tree-toolbar__tree-btn"
+        :label="activeSkillTreeTitle"
+        icon-right="mdi-menu-down"
+        no-caps
         dense
-        borderless
-        emit-value
-        map-options
-        options-dense
+        flat
         aria-label="Skilltree auswählen"
-        @update:model-value="switchSkillTree"
       >
-        <template #no-option>
-          <q-item dense>
-            <q-item-section class="text-caption text-grey-7">
-              {{ skillTreeSelectTab === 'classes'
-                ? 'Noch kein Klassen-Tree markiert.'
-                : 'Keine Skilltrees vorhanden.' }}
-            </q-item-section>
-          </q-item>
-        </template>
+        <q-tooltip>Skilltree auswählen</q-tooltip>
 
-        <!-- FUSSNOTE: zweite Liste (Alle / Klassen) -->
-        <template #after-options>
-          <q-separator class="skill-tree-select__separator" />
-
-          <div
-            class="skill-tree-select__tabs"
-            @click.stop
-            @keydown.stop
-          >
-            <q-btn
-              class="skill-tree-select__tab"
-              :class="{ 'skill-tree-select__tab--active': skillTreeSelectTab === 'all' }"
-              flat
-              dense
-              no-caps
-              tabindex="-1"
-              label="Alle"
-              @click.stop="skillTreeSelectTab = 'all'"
-            />
-
-            <q-btn
-              class="skill-tree-select__tab"
-              :class="{ 'skill-tree-select__tab--active': skillTreeSelectTab === 'classes' }"
-              flat
-              dense
-              no-caps
-              tabindex="-1"
-              label="Klassen"
-              @click.stop="skillTreeSelectTab = 'classes'"
-            />
-          </div>
-        </template>
-      </q-select>
+        <q-menu
+          v-model="treeSelectMenuOpen"
+          anchor="bottom left"
+          self="top left"
+          class="skill-tree-list-menu"
+          @show="treeSelectListKey++"
+        >
+          <SkillTreeList
+            :key="`select-list-${treeSelectListKey}`"
+            variant="select"
+            @select="handleTreeListSelect"
+            @created="handleTreeListCreated"
+          />
+        </q-menu>
+      </q-btn>
 
       <!-- ZURÜCK ZUM MAIN-TREE, wenn ein Sub-Tree einzeln geöffnet wurde -->
       <q-btn
@@ -395,43 +396,143 @@
         <q-tooltip>Zurück zu {{ subtreeReturnTitle }}</q-tooltip>
       </q-btn>
 
-      <!-- VIEW / EDIT UMSCHALTER -->
-      <div class="skill-tree-toolbar__mode-stack">
-        <q-btn
-          class="skill-tree-toolbar__icon-btn"
-          :icon="isEditMode ? 'mdi-eye-outline' : 'mdi-pencil-outline'"
-          dense
-          flat
-          :aria-label="isEditMode ? 'Zur Ansicht wechseln' : 'Bearbeiten aktivieren'"
-          :aria-pressed="isEditMode"
-          @click="isEditMode = !isEditMode"
-        >
-          <q-tooltip>
-            {{ isEditMode ? 'Zur Ansicht wechseln' : 'Bearbeiten aktivieren' }}
-          </q-tooltip>
-        </q-btn>
+      <!-- SKILL-LERN-TOUR (Automatik) -->
+      <q-btn
+        class="skill-tree-toolbar__icon-btn"
+        :class="{ 'skill-tree-toolbar__icon-btn--accent': learningTour.active }"
+        icon="mdi-play-circle-outline"
+        dense
+        flat
+        :aria-label="learningTour.active
+          ? t('SkillTree.learningTour.active')
+          : t(learningTourNameKeys[learningTourNameIndex])"
+        :aria-pressed="learningTour.active"
+      >
+        <q-tooltip>
+          {{ learningTour.active
+            ? t('SkillTree.learningTour.active')
+            : t(learningTourNameKeys[learningTourNameIndex]) }}
+        </q-tooltip>
 
-        <!-- AUSFAHRBARE EDIT-TOOLBAR -->
-        <q-btn
-          v-if="isEditMode"
-          class="skill-tree-toolbar__subtree-btn"
-          :class="{ 'skill-tree-toolbar__subtree-btn--active': isSubtreeDragMode }"
-          icon="mdi-file-tree"
-          dense
-          flat
-          :aria-label="isSubtreeDragMode
-            ? 'Subtree-Drag deaktivieren'
-            : 'Subtree-Drag aktivieren'"
-          :aria-pressed="isSubtreeDragMode"
-          @click="isSubtreeDragMode = !isSubtreeDragMode"
+        <q-menu
+          anchor="bottom left"
+          self="top left"
+          class="skill-learn-menu"
         >
-          <q-tooltip>
-            {{ isSubtreeDragMode
-              ? 'Subtree-Drag aktiv: alle folgenden Skills wandern mit.'
-              : 'Gesamten Subtree beim Ziehen mitnehmen' }}
-          </q-tooltip>
-        </q-btn>
-      </div>
+          <div class="skill-learn-menu__body">
+            <q-list dense class="skill-learn-menu__list">
+              <q-item-label
+                header
+                class="skill-learn-menu__name"
+                role="button"
+                tabindex="0"
+                :title="t('SkillTree.learningTour.switchName')"
+                @click="cycleLearningTourName"
+                @keydown.enter.prevent="cycleLearningTourName"
+                @keydown.space.prevent="cycleLearningTourName"
+              >
+                {{ t(learningTourNameKeys[learningTourNameIndex]) }}
+              </q-item-label>
+
+              <q-item
+                v-for="mode in learningTourModes"
+                :key="`learn-mode-${mode.value}`"
+                clickable
+                v-close-popup
+                @click="startLearningTour(mode.value)"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    :name="mode.icon"
+                    size="18px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  <q-item-label>{{ mode.label }}</q-item-label>
+                </q-item-section>
+
+                <q-tooltip :delay="300">
+                  {{ mode.hint }}
+                </q-tooltip>
+              </q-item>
+
+              <template v-if="learningTourTopNode">
+                <q-separator />
+
+                <q-item
+                  clickable
+                  v-close-popup
+                  @click="startLearningTour('hierarchy', {
+                    startNodeId: learningTourTopNode.id
+                  })"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="mdi-arrow-down-bold-box-outline" />
+                  </q-item-section>
+
+                  <q-item-section>
+                    <q-item-label>
+                      Ab „{{ learningTourTopNode.data?.title }}“
+                    </q-item-label>
+                  </q-item-section>
+
+                  <q-tooltip :delay="300">
+                    Hierarchie nur ab diesem Node abwärts
+                  </q-tooltip>
+                </q-item>
+              </template>
+            </q-list>
+
+            <!-- Feste Toolbar am unteren Rand -->
+            <q-separator />
+
+            <div class="skill-learn-menu__footer">
+              <q-btn
+                class="toolbar-btn"
+                flat
+                dense
+                round
+                icon="mdi-chevron-left"
+                :disable="!learningTour.active || learningTour.index <= 0"
+                aria-label="Vorheriger Skill"
+                @click="learningTourStep(-1)"
+              >
+                <q-tooltip>Vorheriger Skill der Tour</q-tooltip>
+              </q-btn>
+
+              <LearningTourAutoMenu />
+
+              <q-btn
+                class="toolbar-btn"
+                flat
+                dense
+                round
+                icon="mdi-skip-next"
+                :disable="!learningTour.active ||
+                  learningTour.index >= learningTourTotal - 1"
+                aria-label="Nächster Skill"
+                @click="learningTourStep(1)"
+              >
+                <q-tooltip>Nächster Skill der Tour</q-tooltip>
+              </q-btn>
+
+              <q-btn
+                class="toolbar-btn"
+                flat
+                dense
+                round
+                icon="mdi-stop-circle-outline"
+                :disable="!learningTour.active"
+                aria-label="Tour beenden"
+                @click="stopLearningTour"
+              >
+                <q-tooltip>Tour beenden (auch Esc)</q-tooltip>
+              </q-btn>
+            </div>
+          </div>
+        </q-menu>
+      </q-btn>
 
       <!-- HERVORHEBUNG -->
       <q-btn
@@ -457,6 +558,18 @@
           self="top left"
         >
           <div class="skill-tree-filter-menu__body">
+            <q-btn-toggle
+              v-model="skillTreeSettingsStore.nodeTitleVisible"
+              :options="titleVisibilityOptions"
+              spread
+              no-caps
+              dense
+              flat
+              unelevated
+              toggle-color="primary"
+              class="skill-tree-filter-menu__title-tabs"
+            />
+
             <div class="skill-tree-filter-menu__section-title">
               Hervorhebung
             </div>
@@ -513,6 +626,44 @@
           </div>
         </q-menu>
       </q-btn>
+
+      <!-- VIEW / EDIT UMSCHALTER (rechts neben dem Filter) -->
+      <div class="skill-tree-toolbar__mode-stack">
+        <q-btn
+          class="skill-tree-toolbar__icon-btn"
+          :icon="isEditMode ? 'mdi-eye-outline' : 'mdi-pencil-outline'"
+          dense
+          flat
+          :aria-label="isEditMode ? 'Zur Ansicht wechseln' : 'Bearbeiten aktivieren'"
+          :aria-pressed="isEditMode"
+          @click="isEditMode = !isEditMode"
+        >
+          <q-tooltip>
+            {{ isEditMode ? 'Zur Ansicht wechseln' : 'Bearbeiten aktivieren' }}
+          </q-tooltip>
+        </q-btn>
+
+        <!-- AUSFAHRBARE EDIT-TOOLBAR -->
+        <q-btn
+          v-if="isEditMode"
+          class="skill-tree-toolbar__subtree-btn"
+          :class="{ 'skill-tree-toolbar__subtree-btn--active': isSubtreeDragMode }"
+          icon="mdi-file-tree"
+          dense
+          flat
+          :aria-label="isSubtreeDragMode
+            ? 'Subtree-Drag deaktivieren'
+            : 'Subtree-Drag aktivieren'"
+          :aria-pressed="isSubtreeDragMode"
+          @click="isSubtreeDragMode = !isSubtreeDragMode"
+        >
+          <q-tooltip>
+            {{ isSubtreeDragMode
+              ? 'Subtree-Drag aktiv: alle folgenden Skills wandern mit.'
+              : 'Gesamten Subtree beim Ziehen mitnehmen' }}
+          </q-tooltip>
+        </q-btn>
+      </div>
 
       <!-- NUR IM EDIT-MODUS: STRUKTUR ÄNDERN -->
       <div
@@ -663,7 +814,8 @@
 
         <!-- + HINZUFÜGEN: SKILLS UND SUB-TREES -->
         <q-btn
-          class="skill-tree-toolbar__icon-btn skill-tree-toolbar__icon-btn--accent"
+          class="skill-tree-toolbar__icon-btn skill-tree-toolbar__icon-btn--secondary"
+          :class="{'skill-tree-toolbar__icon-btn--accent': showAddMenu}"
           icon="add"
           dense
           flat
@@ -837,7 +989,7 @@
                 </q-item-section>
 
                 <q-item-section>
-                  <q-item-label>Tree-Referenz</q-item-label>
+                  <q-item-label>Verlinkung zu Tree</q-item-label>
                 </q-item-section>
               </q-item>
 
@@ -881,6 +1033,10 @@
         <!-- LAYOUT -->
         <q-btn
           class="skill-tree-toolbar__action skill-tree-toolbar__desktop-edit"
+          :class="{
+            'skill-tree-toolbar__action--accent': showLayoutConfirm,
+            'skill-tree-toolbar__action--applying': layoutButtonApplying
+          }"
           dense
           flat
           no-caps
@@ -899,8 +1055,953 @@
         </q-btn>
       </div>
 
+
+      <!-- SETTINGS -->
+      <div class="skill-tree-settings">
+        <q-btn
+          class="skill-tree-toolbar__icon-btn"
+          icon="mdi-cog-outline"
+          dense
+          flat
+          :aria-label="t('SkillTree.settings.menuTitle')"
+        >
+          <q-tooltip>{{ t('SkillTree.settings.menuTitle') }}</q-tooltip>
+
+          <q-menu
+            anchor="bottom right"
+            self="top right"
+            class="skill-tree-settings__menu"
+          >
+            <q-list class="skill-tree-settings__list">
+              <q-item-label header class="skill-tree-settings__title">
+                {{ t('SkillTree.settings.menuTitle') }}
+              </q-item-label>
+
+              <div class="skill-tree-settings__scope-line">
+                <span class="skill-tree-settings__scope-name">
+                  {{ activeSkillTreeTitle }}
+                </span>
+                <span class="skill-tree-settings__scope-badge">{{ t('SkillTree.settings.scopeBadge') }}</span>
+              </div>
+
+              <q-separator/>
+
+              <!-- DIESER TREE -->
+              <q-expansion-item
+                group="skilltree-settings"
+                icon="mdi-file-tree-outline"
+                :label="t('SkillTree.settings.thisTree')"
+                default-opened
+              >
+                <q-separator inset/>
+
+                <q-list dense class="skill-tree-settings__section skill-tree-settings__section--tight">
+                  <q-btn-toggle
+                    v-model="treeNodeShape"
+                    :options="nodeShapeOptions"
+                    no-caps
+                    dense
+                    flat
+                    unelevated
+                    toggle-color="primary"
+                    class="skill-tree-settings__shape-toggle"
+                  />
+
+                  <div class="skill-tree-settings__appearance-preview">
+                    {{ appearancePreview }}
+                  </div>
+
+                  <div class="skill-tree-settings__override-row">
+                    <q-select
+                      v-model="treeDesignOverride"
+                      :options="treeDesignOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.designThisTree')"
+                      class="skill-tree-settings__select"
+                    />
+
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      icon="mdi-restore"
+                      :disable="treeDesignOverride === 'default'"
+                      :aria-label="t('SkillTree.settings.resetOverride')"
+                      @click="resetTreeAppearanceField('design')"
+                    />
+                  </div>
+
+                  <div class="skill-tree-settings__override-row">
+                    <q-select
+                      v-model="treeColorDesignOverride"
+                      :options="treeColorDesignOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.colorThisTree')"
+                      class="skill-tree-settings__select skill-color-select"
+                    >
+                      <template #selected>
+                        <div class="skill-color-row">
+                          <div class="skill-color-dots">
+                            <span
+                              v-for="(color, index) in colorDots(
+                                treeColorDesignOverride === 'default'
+                                  ? skillTreeSettingsStore.colorDesign
+                                  : treeColorDesignOverride
+                              )"
+                              :key="`tree-color-${index}`"
+                              class="skill-color-dot"
+                              :style="{background: color}"
+                            >
+                              <q-tooltip>{{ colorTooltip(color) }}</q-tooltip>
+                            </span>
+                          </div>
+
+                          <span class="skill-color-design-label">
+                            {{ colorDesignLabel(treeColorDesignOverride) }}
+                          </span>
+                        </div>
+                      </template>
+
+                      <template #option="scope">
+                        <q-item v-bind="scope.itemProps">
+                          <q-item-section>
+                            <div class="skill-color-row">
+                              <div class="skill-color-dots">
+                                <span
+                                  v-for="(color, index) in colorDots(
+                                    scope.opt.value === 'default'
+                                      ? skillTreeSettingsStore.colorDesign
+                                      : scope.opt.value
+                                  )"
+                                  :key="`tree-opt-${index}`"
+                                  class="skill-color-dot"
+                                  :style="{background: color}"
+                                >
+                                  <q-tooltip>{{ colorTooltip(color) }}</q-tooltip>
+                                </span>
+                              </div>
+
+                              <span class="skill-color-design-label">
+                                {{ scope.opt.label }}
+                              </span>
+                            </div>
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-select>
+
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      icon="mdi-restore"
+                      :disable="treeColorDesignOverride === 'default'"
+                      :aria-label="t('SkillTree.settings.resetOverride')"
+                      @click="resetTreeAppearanceField('colorDesign')"
+                    />
+                  </div>
+
+                  <div class="skill-tree-settings__override-row">
+                    <q-select
+                      v-model="treeGlowOverride"
+                      :options="glowSystemOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.glowThisTree')"
+                      class="skill-tree-settings__select"
+                    >
+                      <template #option="scope">
+                        <q-item v-bind="scope.itemProps">
+                          <q-item-section>
+                            <div class="skill-glow-option__row">
+                              <span class="skill-color-dots">
+                                <span
+                                  v-for="(color, index) in glowDots(
+                                    scope.opt.value === 'default'
+                                      ? skillTreeSettingsStore.defaultGlowSystem
+                                      : scope.opt.value,
+                                    activeColorDesign
+                                  )"
+                                  :key="`tree-glow-opt-${index}`"
+                                  class="skill-color-dot"
+                                  :style="{background: color}"
+                                />
+                              </span>
+
+                              <span class="skill-glow-option__label">
+                                {{ scope.opt.label }}
+                              </span>
+                            </div>
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-select>
+
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      icon="mdi-restore"
+                      :disable="treeGlowOverride === 'default'"
+                      :aria-label="t('SkillTree.settings.resetOverride')"
+                      @click="resetTreeAppearanceField('glowSystem')"
+                    />
+                  </div>
+
+                  <div class="skill-tree-settings__override-row">
+                    <q-select
+                      v-model="treeOtherNodeDesign"
+                      :options="treeOtherNodeDesignOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.otherThisTree')"
+                      class="skill-tree-settings__select"
+                    >
+                      <template #option="scope">
+                        <q-item v-bind="scope.itemProps">
+                          <q-item-section>
+                            <div class="skill-other-option__row">
+                              <span class="skill-other-option__icons">
+                                <q-icon
+                                  name="mdi-border-outside"
+                                  size="13px"
+                                  class="skill-other-option__icon"
+                                  :class="{
+                                    'skill-other-option__icon--off':
+                                      !otherTraits(scope.opt.value).border
+                                  }"
+                                />
+
+                                <q-icon
+                                  name="mdi-lightbulb-on-outline"
+                                  size="13px"
+                                  class="skill-other-option__icon"
+                                  :class="{
+                                    'skill-other-option__icon--off':
+                                      !otherTraits(scope.opt.value).glow
+                                  }"
+                                />
+
+                                <span
+                                  class="skill-other-option__surface"
+                                  :class="{
+                                    'skill-other-option__surface--off':
+                                      !otherTraits(scope.opt.value).surface
+                                  }"
+                                  :style="otherSurfaceStyle(
+                                    scope.opt.value,
+                                    treeOtherNodeColor === 'default'
+                                      ? skillTreeSettingsStore.otherNodeColor
+                                      : treeOtherNodeColor
+                                  )"
+                                />
+                              </span>
+
+                              <span class="skill-other-option__label">
+                                {{ scope.opt.label }}
+                              </span>
+                            </div>
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-select>
+
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      icon="mdi-restore"
+                      :disable="treeOtherNodeDesign === 'default'"
+                      :aria-label="t('SkillTree.settings.resetOverride')"
+                      @click="resetTreeAppearanceField('otherNodeDesign')"
+                    />
+                  </div>
+
+                  <div class="skill-tree-settings__override-row">
+                    <q-select
+                      v-model="treeOtherNodeColor"
+                      :options="treeOtherNodeColorOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.otherColorThisTree')"
+                      class="skill-tree-settings__select"
+                    />
+
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      icon="mdi-restore"
+                      :disable="treeOtherNodeColor === 'default'"
+                      :aria-label="t('SkillTree.settings.resetOverride')"
+                      @click="resetTreeAppearanceField('otherNodeColor')"
+                    />
+                  </div>
+                </q-list>
+              </q-expansion-item>
+
+              <q-separator/>
+
+              <!-- GLOBAL -->
+              <q-expansion-item
+                group="skilltree-settings"
+                icon="mdi-earth"
+                :label="t('SkillTree.settings.global')"
+              >
+                <q-separator inset/>
+
+                <q-list dense class="skill-tree-settings__section">
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.design"
+                      :options="designOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.nodeDesign')"
+                      class="skill-tree-settings__select"
+                    />
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.colorDesign"
+                      :options="colorDesignOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.colorDesign')"
+                      class="skill-tree-settings__select skill-color-select"
+                    >
+                      <template #selected>
+                        <div class="skill-color-dots">
+                          <span
+                            v-for="(color, index) in colorDots(skillTreeSettingsStore.colorDesign)"
+                            :key="`global-color-${index}`"
+                            class="skill-color-dot"
+                            :style="{background: color}"
+                          />
+                        </div>
+                      </template>
+
+                      <template #option="scope">
+                        <q-item v-bind="scope.itemProps">
+                          <q-item-section>
+                            <div class="skill-color-dots">
+                              <span
+                                v-for="(color, index) in colorDots(scope.opt.value)"
+                                :key="`global-opt-${index}`"
+                                class="skill-color-dot"
+                                :style="{background: color}"
+                              />
+                            </div>
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-select>
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.otherNodeDesign"
+                      :options="otherNodeDesignOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.otherNodesDesign')"
+                      class="skill-tree-settings__select"
+                    >
+                      <template #option="scope">
+                        <q-item v-bind="scope.itemProps">
+                          <q-item-section>
+                            <div class="skill-other-option__row">
+                              <span class="skill-other-option__icons">
+                                <q-icon
+                                  name="mdi-border-outside"
+                                  size="13px"
+                                  class="skill-other-option__icon"
+                                  :class="{
+                                    'skill-other-option__icon--off':
+                                      !otherTraits(scope.opt.value).border
+                                  }"
+                                />
+
+                                <q-icon
+                                  name="mdi-lightbulb-on-outline"
+                                  size="13px"
+                                  class="skill-other-option__icon"
+                                  :class="{
+                                    'skill-other-option__icon--off':
+                                      !otherTraits(scope.opt.value).glow
+                                  }"
+                                />
+
+                                <span
+                                  class="skill-other-option__surface"
+                                  :class="{
+                                    'skill-other-option__surface--off':
+                                      !otherTraits(scope.opt.value).surface
+                                  }"
+                                  :style="otherSurfaceStyle(
+                                    scope.opt.value,
+                                    skillTreeSettingsStore.otherNodeColor
+                                  )"
+                                />
+                              </span>
+
+                              <span class="skill-other-option__label">
+                                {{ scope.opt.label }}
+                              </span>
+                            </div>
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-select>
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.otherNodeColor"
+                      :options="otherNodeColorOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.otherNodesColor')"
+                      class="skill-tree-settings__select"
+                    />
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.defaultGlowSystem"
+                      :options="defaultGlowSystemOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.defaultGlow')"
+                      class="skill-tree-settings__select"
+                    >
+                      <template #option="scope">
+                        <q-item v-bind="scope.itemProps">
+                          <q-item-section>
+                            <div class="skill-glow-option__row">
+                              <span class="skill-color-dots">
+                                <span
+                                  v-for="(color, index) in glowDots(
+                                    scope.opt.value,
+                                    skillTreeSettingsStore.colorDesign
+                                  )"
+                                  :key="`global-glow-opt-${index}`"
+                                  class="skill-color-dot"
+                                  :style="{background: color}"
+                                />
+                              </span>
+
+                              <span class="skill-glow-option__label">
+                                {{ scope.opt.label }}
+                              </span>
+                            </div>
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-select>
+                  </div>
+
+                  <div
+                    class="skill-tree-settings__field skill-tree-settings__field--inline"
+                  >
+                    <div class="skill-tree-settings__label">{{ t('SkillTree.settings.buttonStyle') }}</div>
+
+                    <q-btn-toggle
+                      v-model="skillTreeSettingsStore.buttonDesign"
+                      :options="buttonDesignOptions"
+                      no-caps
+                      dense
+                      unelevated
+                      toggle-color="primary"
+                      class="skill-tree-settings__button-style"
+                    />
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.toolbarDesign"
+                      :options="toolbarDesignOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.toolbarDesign')"
+                      class="skill-tree-settings__select"
+                    />
+                  </div>
+                </q-list>
+              </q-expansion-item>
+
+              <q-separator/>
+
+              <!-- DARSTELLUNG -->
+              <q-expansion-item
+                group="skilltree-settings"
+                icon="mdi-tune"
+                :label="t('SkillTree.settings.display')"
+              >
+                <q-separator inset/>
+
+                <q-list dense class="skill-tree-settings__section">
+                  <div
+                    class="skill-tree-settings__field skill-tree-settings__field--inline skill-tree-settings__toggle-row"
+                    @click="skillTreeSettingsStore.nodeHoverZoom = !skillTreeSettingsStore.nodeHoverZoom"
+                  >
+                    <div class="skill-tree-settings__label">{{ t('SkillTree.settings.zoomHover') }}</div>
+
+                    <q-toggle
+                      v-model="skillTreeSettingsStore.nodeHoverZoom"
+                      dense
+                      size="32px"
+                      color="primary"
+                      :aria-label="t('SkillTree.settings.zoomAria')"
+                      @click.stop
+                    />
+                  </div>
+
+                  <q-item
+                    dense
+                    class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
+                    @click="skillTreeSettingsStore.coverLayout = !skillTreeSettingsStore.coverLayout"
+                  >
+                    <q-item-section>
+                      <q-item-label>{{ t('SkillTree.settings.cover') }}</q-item-label>
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-toggle
+                        v-model="skillTreeSettingsStore.coverLayout"
+                        dense
+                        size="32px"
+                        @click.stop
+                      />
+                    </q-item-section>
+
+                    <q-tooltip>{{ t('SkillTree.settings.coverHint') }}</q-tooltip>
+                  </q-item>
+
+                  <q-item
+                    dense
+                    class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
+                    @click="skillTreeSettingsStore.transparentMode = !skillTreeSettingsStore.transparentMode"
+                  >
+                    <q-item-section>
+                      <q-item-label>{{ t('SkillTree.settings.transparent') }}</q-item-label>
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-toggle
+                        v-model="skillTreeSettingsStore.transparentMode"
+                        dense
+                        size="32px"
+                        @click.stop
+                      />
+                    </q-item-section>
+
+                    <q-tooltip>{{ t('SkillTree.settings.transparentHint') }}</q-tooltip>
+                  </q-item>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.dimLevel"
+                      :options="dimLevelOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.dim')"
+                      class="skill-tree-settings__select"
+                    />
+                  </div>
+
+                  <q-item
+                    dense
+                    class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
+                    @click="skillTreeSettingsStore.hoverHighlight = !skillTreeSettingsStore.hoverHighlight"
+                  >
+                    <q-item-section>
+                      <q-item-label>{{ t('SkillTree.settings.hover') }}</q-item-label>
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-toggle
+                        v-model="skillTreeSettingsStore.hoverHighlight"
+                        dense
+                        size="32px"
+                        @click.stop
+                      />
+                    </q-item-section>
+
+                    <q-tooltip>{{ t('SkillTree.settings.hoverHint') }}</q-tooltip>
+                  </q-item>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.focusMode"
+                      :options="focusModeOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      :label="t('SkillTree.settings.focus')"
+                      class="skill-tree-settings__select"
+                    />
+                  </div>
+                </q-list>
+              </q-expansion-item>
+
+              <q-separator/>
+
+              <!-- VERBINDUNGEN -->
+              <q-expansion-item
+                group="skilltree-settings"
+                icon="mdi-vector-polyline"
+                :label="t('SkillTree.settings.connections')"
+              >
+                <q-separator inset/>
+
+                <q-list dense class="skill-tree-settings__section">
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.connectionStyle"
+                      :options="connectionStyleOptions"
+                      option-label="label"
+                      option-value="value"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      :label="t('SkillTree.settings.connectionStyle')"
+                      class="skill-tree-settings__select"
+                    >
+                      <template #option="scope">
+                        <q-item v-bind="scope.itemProps">
+                          <q-item-section>
+                            <q-item-label>{{ scope.opt.label }}</q-item-label>
+                            
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-select>
+                  </div>
+
+                  <q-item
+                    dense
+                    class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
+                    @click="skillTreeSettingsStore.connectionArrows = !skillTreeSettingsStore.connectionArrows"
+                  >
+                    <q-item-section>
+                      <q-item-label>{{ t('SkillTree.settings.arrows') }}</q-item-label>
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-toggle
+                        v-model="skillTreeSettingsStore.connectionArrows"
+                        dense
+                        size="32px"
+                        @click.stop
+                      />
+                    </q-item-section>
+
+                    <q-tooltip>{{ t('SkillTree.settings.arrowsHint') }}</q-tooltip>
+                  </q-item>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.defaultEdgeType"
+                      :options="edgeTypeOptions"
+                      option-label="label"
+                      option-value="value"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      :label="t('SkillTree.settings.defaultEdgeType')"
+                      class="skill-tree-settings__select"
+                    >
+                      <template #selected>
+                        <span class="skill-tree-settings__edge-value">
+                          <span
+                            class="skill-edge-type-line"
+                            :class="`skill-edge-type-line--${skillTreeSettingsStore.defaultEdgeType}`"
+                          />
+
+                          {{ defaultEdgeTypeLabel }}
+                        </span>
+                      </template>
+
+                      <template #option="scope">
+                        <q-item v-bind="scope.itemProps">
+                          <q-item-section avatar>
+                            <span
+                              class="skill-edge-type-line"
+                              :class="`skill-edge-type-line--${scope.opt.value}`"
+                            />
+                          </q-item-section>
+
+                          <q-item-section>
+                            <q-item-label>{{ scope.opt.label }}</q-item-label>
+                            
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-select>
+                  </div>
+
+                  <q-separator/>
+
+                  <div class="skill-tree-settings__section-title">{{ t('SkillTree.settings.presets') }}</div>
+
+                  <q-item
+                    v-for="preset in connectionPresets"
+                    :key="preset.id"
+                    clickable
+                    v-close-popup
+                    @click="applyConnectionPreset(preset)"
+                  >
+                    <q-item-section avatar>
+                      <q-icon
+                        :name="preset.icon"
+                        size="18px"
+                      />
+                    </q-item-section>
+
+                    <q-item-section>
+                      <q-item-label>{{ preset.label }}</q-item-label>
+                      
+                    </q-item-section>
+
+                    <q-item-section
+                      v-if="isConnectionPresetActive(preset)"
+                      side
+                    >
+                      <q-icon name="check" size="16px"/>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-expansion-item>
+
+              <q-separator/>
+
+              <!-- LAYOUT -->
+              <q-expansion-item
+                group="skilltree-settings"
+                icon="mdi-view-dashboard-outline"
+                :label="t('SkillTree.settings.layout')"
+              >
+                <q-separator inset/>
+
+                <q-list dense class="skill-tree-settings__section">
+                  <q-item
+                    tag="label"
+                    dense
+                    class="skill-tree-settings__option skill-tree-settings__option--compact"
+                  >
+                    <q-item-section>
+                      <q-item-label>{{ t('SkillTree.settings.narrow') }}</q-item-label>
+                      
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-radio
+                        v-model="skillTreeSettingsStore.layoutSpacing"
+                        val="narrow"
+                        size="xs"
+                        dense
+                      />
+                    </q-item-section>
+                  </q-item>
+
+                  <q-item
+                    tag="label"
+                    dense
+                    class="skill-tree-settings__option skill-tree-settings__option--compact"
+                  >
+                    <q-item-section>
+                      <q-item-label>{{ t('SkillTree.settings.wide') }}</q-item-label>
+                      
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-radio
+                        v-model="skillTreeSettingsStore.layoutSpacing"
+                        val="wide"
+                        size="xs"
+                        dense
+                      />
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-expansion-item>
+
+              <q-separator/>
+
+              <!-- FORTSCHRITT -->
+              <q-expansion-item
+                group="skilltree-settings"
+                icon="mdi-chart-timeline-variant"
+                :label="t('SkillTree.settings.progress')"
+              >
+                <q-separator inset/>
+
+                <q-list dense class="skill-tree-settings__section">
+                  <div class="skill-tree-settings__field">
+                    <div class="skill-tree-settings__label">{{ t('SkillTree.settings.progressAtNode') }}</div>
+
+                    <q-option-group
+                      :model-value="skillTreeSettingsStore.nodeProgressModes"
+                      :options="progressModeOptions"
+                      type="checkbox"
+                      dense
+                      class="skill-tree-settings__progress-modes"
+                      @update:model-value="
+                        value => skillTreeSettingsStore.nodeProgressModes = value
+                      "
+                    />
+
+                    <div
+                      class="skill-tree-settings__subfield"
+                      :class="{
+                        'skill-tree-settings__subfield--disabled':
+                          !badgeModeActive
+                      }"
+                    >
+                      <div class="skill-tree-settings__label">{{ t('SkillTree.settings.badgePlacement') }}</div>
+
+                      <q-btn-toggle
+                        v-model="skillTreeSettingsStore.nodeBadgePlacement"
+                        :options="badgePlacementOptions"
+                        :disable="!badgeModeActive"
+                        no-caps
+                        dense
+                        unelevated
+                        toggle-color="primary"
+                        class="skill-tree-settings__badge-placement"
+                      />
+                    </div>
+                  </div>
+
+                  <q-item
+                    tag="label"
+                    dense
+                    class="skill-tree-settings__option"
+                  >
+                    <q-item-section>
+                      <q-item-label>{{ t('SkillTree.settings.shine') }}</q-item-label>
+                      
+                    </q-item-section>
+
+                    <q-item-section side>
+                      <q-toggle
+                        v-model="skillTreeSettingsStore.masteryShine"
+                        dense
+                      />
+                    </q-item-section>
+                  </q-item>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.skillProgressDefaultDisplay"
+                      :options="masteryModeOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      :label="t('SkillTree.settings.masteryDisplay')"
+                      class="skill-tree-settings__select"
+                    />
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.skillXpDefaultDisplay"
+                      :options="xpModeOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      :label="t('SkillTree.settings.xpDisplay')"
+                      class="skill-tree-settings__select"
+                    />
+                  </div>
+
+                  <div class="skill-tree-settings__field">
+                    <q-select
+                      v-model="skillTreeSettingsStore.levelNamingStyle"
+                      :options="levelNamingOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      :label="t('SkillTree.settings.levelNames')"
+                      class="skill-tree-settings__select"
+                    />
+                  </div>
+                </q-list>
+              </q-expansion-item>
+
+            </q-list>
+          </q-menu>
+        </q-btn>
+      </div>
+
       <!-- TRAININGS-PLAYLIST (Staging für den Workout Builder) -->
       <q-btn
+        v-if="workoutSkillPlaylistCount > 0"
         class="skill-tree-toolbar__icon-btn skill-tree-toolbar__desktop-only"
         icon="mdi-playlist-play"
         dense
@@ -1110,6 +2211,7 @@
            Leiste auf schmalen Screens nicht überläuft. Vollbild ist auch
            außerhalb des Edit-Modus verfügbar. -->
       <q-btn
+        v-if="workoutSkillPlaylistCount > 0 || AppFullscreen.isCapable"
         class="skill-tree-toolbar__icon-btn skill-tree-toolbar__mobile-menu"
         icon="mdi-dots-horizontal"
         dense
@@ -1134,6 +2236,7 @@
         >
           <q-list dense style="min-width: 220px">
             <q-item
+              v-if="workoutSkillPlaylistCount > 0"
               clickable
               v-close-popup
               @click="showPlaylistDialog = true"
@@ -1159,7 +2262,7 @@
               </q-item-section>
             </q-item>
 
-            <q-separator v-if="AppFullscreen.isCapable"/>
+            <q-separator v-if="workoutSkillPlaylistCount > 0 && AppFullscreen.isCapable"/>
 
             <q-item
               v-if="AppFullscreen.isCapable"
@@ -1181,656 +2284,6 @@
           </q-list>
         </q-menu>
       </q-btn>
-
-      <!-- SETTINGS -->
-      <div class="skill-tree-settings">
-        <q-btn
-          class="skill-tree-toolbar__icon-btn"
-          icon="mdi-cog-outline"
-          dense
-          flat
-          aria-label="Skilltree-Einstellungen"
-        >
-          <q-tooltip>Skilltree-Einstellungen</q-tooltip>
-
-          <q-menu
-            anchor="bottom right"
-            self="top right"
-            class="skill-tree-settings__menu"
-          >
-            <q-list class="skill-tree-settings__list">
-              <q-item-label header class="skill-tree-settings__title">
-                Skilltree-Einstellungen
-              </q-item-label>
-
-              <div class="skill-tree-settings__scope-line">
-                <span class="skill-tree-settings__scope-name">
-                  {{ activeSkillTreeTitle }}
-                </span>
-                <span class="skill-tree-settings__scope-badge">Tree</span>
-              </div>
-
-              <q-separator/>
-
-              <!-- DIESER TREE -->
-              <q-expansion-item
-                group="skilltree-settings"
-                icon="mdi-file-tree-outline"
-                label="Dieser Tree"
-                caption="Overrides nur für diesen Skilltree"
-                default-opened
-              >
-                <q-separator inset/>
-
-                <q-list dense class="skill-tree-settings__section">
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="treeDesignOverride"
-                      :options="treeDesignOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      options-dense
-                      hide-bottom-space
-                      label="Node-Design (dieser Tree)"
-                      class="skill-tree-settings__select"
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      Default = globales Design; eigene Auswahl hat Vorrang.
-                    </div>
-                  </div>
-
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="treeColorDesignOverride"
-                      :options="treeColorDesignOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      options-dense
-                      hide-bottom-space
-                      label="Color Design (dieser Tree)"
-                      class="skill-tree-settings__select"
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      Default = globale Palette; eigene Auswahl hat Vorrang.
-                    </div>
-                  </div>
-
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="treeGlowOverride"
-                      :options="glowSystemOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      options-dense
-                      hide-bottom-space
-                      label="Color System (dieser Tree)"
-                      class="skill-tree-settings__select"
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      Default = globales System; eigene Auswahl hat Vorrang.
-                    </div>
-                  </div>
-                </q-list>
-              </q-expansion-item>
-
-              <q-separator/>
-
-              <!-- GLOBAL -->
-              <q-expansion-item
-                group="skilltree-settings"
-                icon="mdi-earth"
-                label="Global"
-                caption="Standard für alle Trees ohne Override"
-              >
-                <q-separator inset/>
-
-                <q-list dense class="skill-tree-settings__section">
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="skillTreeSettingsStore.design"
-                      :options="designOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      options-dense
-                      hide-bottom-space
-                      label="Node-Design (Border-Stil)"
-                      class="skill-tree-settings__select"
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      Rahmen, Orb und Grundlook des Nodes.
-                    </div>
-                  </div>
-
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="skillTreeSettingsStore.colorDesign"
-                      :options="colorDesignOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      options-dense
-                      hide-bottom-space
-                      label="Color Design (Rarity-Farben)"
-                      class="skill-tree-settings__select"
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      Globale Rarity-Palette für Nodes und Kanten.
-                    </div>
-                  </div>
-
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="skillTreeSettingsStore.defaultGlowSystem"
-                      :options="defaultGlowSystemOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      options-dense
-                      hide-bottom-space
-                      label="Default Color System"
-                      class="skill-tree-settings__select"
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      Rarity = Standard, Little Light = gold-weiß nach Stufe,
-                      Heaven/Hell = Bewertungsskala.
-                    </div>
-                  </div>
-
-                  <div
-                    class="skill-tree-settings__field skill-tree-settings__field--inline"
-                  >
-                    <div class="skill-tree-settings__label">
-                      Button-Stil
-                    </div>
-
-                    <q-btn-toggle
-                      v-model="skillTreeSettingsStore.buttonDesign"
-                      :options="buttonDesignOptions"
-                      no-caps
-                      dense
-                      unelevated
-                      toggle-color="primary"
-                      class="skill-tree-settings__button-style"
-                    />
-                  </div>
-                </q-list>
-              </q-expansion-item>
-
-              <q-separator/>
-
-              <!-- DARSTELLUNG -->
-              <q-expansion-item
-                group="skilltree-settings"
-                icon="mdi-tune"
-                label="Darstellung"
-                caption="Bild, Hover und Fokus"
-              >
-                <q-separator inset/>
-
-                <q-list dense class="skill-tree-settings__section">
-                  <div
-                    class="skill-tree-settings__field skill-tree-settings__field--inline skill-tree-settings__toggle-row"
-                    @click="skillTreeSettingsStore.nodeHoverZoom = !skillTreeSettingsStore.nodeHoverZoom"
-                  >
-                    <div class="skill-tree-settings__label">
-                      Zoom x2 on hover/select
-                    </div>
-
-                    <q-toggle
-                      v-model="skillTreeSettingsStore.nodeHoverZoom"
-                      dense
-                      size="32px"
-                      color="primary"
-                      aria-label="Nodes bei Hover oder Einzelauswahl vergrößern"
-                      @click.stop
-                    />
-                  </div>
-
-                  <q-item
-                    dense
-                    class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
-                    @click="skillTreeSettingsStore.coverLayout = !skillTreeSettingsStore.coverLayout"
-                  >
-                    <q-item-section>
-                      <q-item-label>Bild-Cover</q-item-label>
-                    </q-item-section>
-
-                    <q-item-section side>
-                      <q-toggle
-                        v-model="skillTreeSettingsStore.coverLayout"
-                        dense
-                        size="32px"
-                        @click.stop
-                      />
-                    </q-item-section>
-
-                    <q-tooltip>Bild füllt den Node, Titel oben.</q-tooltip>
-                  </q-item>
-
-                  <q-item
-                    dense
-                    class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
-                    @click="skillTreeSettingsStore.transparentMode = !skillTreeSettingsStore.transparentMode"
-                  >
-                    <q-item-section>
-                      <q-item-label>Transparentes Design</q-item-label>
-                    </q-item-section>
-
-                    <q-item-section side>
-                      <q-toggle
-                        v-model="skillTreeSettingsStore.transparentMode"
-                        dense
-                        size="32px"
-                        @click.stop
-                      />
-                    </q-item-section>
-
-                    <q-tooltip>Verfügbare/gesperrte Skills treten zurück.</q-tooltip>
-                  </q-item>
-
-                  <q-item
-                    dense
-                    class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
-                    @click="skillTreeSettingsStore.hoverHighlight = !skillTreeSettingsStore.hoverHighlight"
-                  >
-                    <q-item-section>
-                      <q-item-label>Hover-Hervorhebung</q-item-label>
-                    </q-item-section>
-
-                    <q-item-section side>
-                      <q-toggle
-                        v-model="skillTreeSettingsStore.hoverHighlight"
-                        dense
-                        size="32px"
-                        @click.stop
-                      />
-                    </q-item-section>
-
-                    <q-tooltip>Hover zeigt den Skill voll farbig.</q-tooltip>
-                  </q-item>
-
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="skillTreeSettingsStore.focusMode"
-                      :options="focusModeOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      options-dense
-                      hide-bottom-space
-                      label="Fokus-Hervorhebung"
-                      class="skill-tree-settings__select"
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      Aus = Standard, Fokus-Stufen = Staffel,
-                      Fokus + Default = Staffel plus Zustands-Dämpfung.
-                    </div>
-                  </div>
-                </q-list>
-              </q-expansion-item>
-
-              <q-separator/>
-
-              <!-- VERBINDUNGEN -->
-              <q-expansion-item
-                group="skilltree-settings"
-                icon="mdi-vector-polyline"
-                label="Verbindungen"
-                caption="Stil, Pfeile und Presets"
-              >
-                <q-separator inset/>
-
-                <q-list dense class="skill-tree-settings__section">
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="skillTreeSettingsStore.connectionStyle"
-                      :options="connectionStyleOptions"
-                      option-label="label"
-                      option-value="value"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      label="Connection Style"
-                      class="skill-tree-settings__select"
-                    >
-                      <template #option="scope">
-                        <q-item v-bind="scope.itemProps">
-                          <q-item-section>
-                            <q-item-label>{{ scope.opt.label }}</q-item-label>
-                            <q-item-label caption>
-                              {{ scope.opt.caption }}
-                            </q-item-label>
-                          </q-item-section>
-                        </q-item>
-                      </template>
-                    </q-select>
-
-                    <div class="skill-tree-settings__hint">
-                      {{ connectionStyleHint }}
-                    </div>
-                  </div>
-
-                  <q-item
-                    dense
-                    class="skill-tree-settings__option skill-tree-settings__option--compact skill-tree-settings__toggle-row"
-                    @click="skillTreeSettingsStore.connectionArrows = !skillTreeSettingsStore.connectionArrows"
-                  >
-                    <q-item-section>
-                      <q-item-label>Pfeile an Verbindungen</q-item-label>
-                    </q-item-section>
-
-                    <q-item-section side>
-                      <q-toggle
-                        v-model="skillTreeSettingsStore.connectionArrows"
-                        dense
-                        size="32px"
-                        @click.stop
-                      />
-                    </q-item-section>
-
-                    <q-tooltip>Pfeilspitze am Kantenende.</q-tooltip>
-                  </q-item>
-
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="skillTreeSettingsStore.defaultEdgeType"
-                      :options="edgeTypeOptions"
-                      option-label="label"
-                      option-value="value"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      label="Neue Verbindungen"
-                      class="skill-tree-settings__select"
-                    >
-                      <template #selected>
-                        <span class="skill-tree-settings__edge-value">
-                          <span
-                            class="skill-edge-type-line"
-                            :class="`skill-edge-type-line--${skillTreeSettingsStore.defaultEdgeType}`"
-                          />
-
-                          {{ defaultEdgeTypeLabel }}
-                        </span>
-                      </template>
-
-                      <template #option="scope">
-                        <q-item v-bind="scope.itemProps">
-                          <q-item-section avatar>
-                            <span
-                              class="skill-edge-type-line"
-                              :class="`skill-edge-type-line--${scope.opt.value}`"
-                            />
-                          </q-item-section>
-
-                          <q-item-section>
-                            <q-item-label>{{ scope.opt.label }}</q-item-label>
-                            <q-item-label
-                              v-if="scope.opt.hint"
-                              caption
-                            >
-                              {{ scope.opt.hint }}
-                            </q-item-label>
-                          </q-item-section>
-                        </q-item>
-                      </template>
-                    </q-select>
-                  </div>
-
-                  <q-separator/>
-
-                  <div class="skill-tree-settings__section-title">
-                    Presets
-                  </div>
-
-                  <q-item
-                    v-for="preset in connectionPresets"
-                    :key="preset.id"
-                    clickable
-                    v-close-popup
-                    @click="applyConnectionPreset(preset)"
-                  >
-                    <q-item-section avatar>
-                      <q-icon
-                        :name="preset.icon"
-                        size="18px"
-                      />
-                    </q-item-section>
-
-                    <q-item-section>
-                      <q-item-label>{{ preset.label }}</q-item-label>
-                      <q-item-label caption>{{ preset.caption }}</q-item-label>
-                    </q-item-section>
-
-                    <q-item-section
-                      v-if="isConnectionPresetActive(preset)"
-                      side
-                    >
-                      <q-icon name="check" size="16px"/>
-                    </q-item-section>
-                  </q-item>
-                </q-list>
-              </q-expansion-item>
-
-              <q-separator/>
-
-              <!-- LAYOUT -->
-              <q-expansion-item
-                group="skilltree-settings"
-                icon="mdi-view-dashboard-outline"
-                label="Layout"
-                caption="Abstände, Sortierung und Main-Pfad"
-              >
-                <q-separator inset/>
-
-                <q-list dense class="skill-tree-settings__section">
-                  <q-item
-                    tag="label"
-                    dense
-                    class="skill-tree-settings__option skill-tree-settings__option--compact"
-                  >
-                    <q-item-section>
-                      <q-item-label>Narrow</q-item-label>
-                      <q-item-label caption>
-                        Kompakte Abstände im Auto-Layout.
-                      </q-item-label>
-                    </q-item-section>
-
-                    <q-item-section side>
-                      <q-radio
-                        v-model="skillTreeSettingsStore.layoutSpacing"
-                        val="narrow"
-                        size="xs"
-                        dense
-                      />
-                    </q-item-section>
-                  </q-item>
-
-                  <q-item
-                    tag="label"
-                    dense
-                    class="skill-tree-settings__option skill-tree-settings__option--compact"
-                  >
-                    <q-item-section>
-                      <q-item-label>Wide</q-item-label>
-                      <q-item-label caption>
-                        Mehr Luft zwischen den Nodes.
-                      </q-item-label>
-                    </q-item-section>
-
-                    <q-item-section side>
-                      <q-radio
-                        v-model="skillTreeSettingsStore.layoutSpacing"
-                        val="wide"
-                        size="xs"
-                        dense
-                      />
-                    </q-item-section>
-                  </q-item>
-                </q-list>
-              </q-expansion-item>
-
-              <q-separator/>
-
-              <!-- FORTSCHRITT -->
-              <q-expansion-item
-                group="skilltree-settings"
-                icon="mdi-chart-timeline-variant"
-                label="Fortschritt"
-                caption="Anzeigen, Stufen und Balken"
-              >
-                <q-separator inset/>
-
-                <q-list dense class="skill-tree-settings__section">
-                  <div class="skill-tree-settings__field">
-                    <div class="skill-tree-settings__label">
-                      Fortschritt am Node
-                    </div>
-
-                    <q-option-group
-                      :model-value="skillTreeSettingsStore.nodeProgressModes"
-                      :options="progressModeOptions"
-                      type="checkbox"
-                      dense
-                      class="skill-tree-settings__progress-modes"
-                      @update:model-value="
-                        value => skillTreeSettingsStore.nodeProgressModes = value
-                      "
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      Mehrfachauswahl: Kreise, Balken, Striche und Rahmen
-                      lassen sich kombinieren. Ist XP aus, wird nur Mastery
-                      gezeigt.
-                    </div>
-
-                    <div
-                      class="skill-tree-settings__subfield"
-                      :class="{
-                        'skill-tree-settings__subfield--disabled':
-                          !badgeModeActive
-                      }"
-                    >
-                      <div class="skill-tree-settings__label">
-                        Kreise platzieren
-                      </div>
-
-                      <q-btn-toggle
-                        v-model="skillTreeSettingsStore.nodeBadgePlacement"
-                        :options="badgePlacementOptions"
-                        :disable="!badgeModeActive"
-                        no-caps
-                        dense
-                        unelevated
-                        toggle-color="primary"
-                        class="skill-tree-settings__badge-placement"
-                      />
-
-                      <div class="skill-tree-settings__hint">
-                        Inline = im Node. Am Rand = halb außen an den
-                        unteren Ecken.
-                      </div>
-                    </div>
-                  </div>
-
-                  <q-item
-                    tag="label"
-                    dense
-                    class="skill-tree-settings__option"
-                  >
-                    <q-item-section>
-                      <q-item-label>Balken-Glanz</q-item-label>
-                      <q-item-label caption>
-                        Glanz-Effekt auf Fortschrittsbalken.
-                      </q-item-label>
-                    </q-item-section>
-
-                    <q-item-section side>
-                      <q-toggle
-                        v-model="skillTreeSettingsStore.masteryShine"
-                        dense
-                      />
-                    </q-item-section>
-                  </q-item>
-
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="skillTreeSettingsStore.skillProgressDefaultDisplay"
-                      :options="masteryModeOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      label="Standard-Anzeige"
-                      class="skill-tree-settings__select"
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      Meisterschaft (Umsetzung), gilt für Skills ohne eigene
-                      Anzeige.
-                    </div>
-                  </div>
-
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="skillTreeSettingsStore.skillXpDefaultDisplay"
-                      :options="xpModeOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      label="Standard-Anzeige XP"
-                      class="skill-tree-settings__select"
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      XP (Wissen), Standard für Skills ohne eigene XP-Anzeige.
-                    </div>
-                  </div>
-
-                  <div class="skill-tree-settings__field">
-                    <q-select
-                      v-model="skillTreeSettingsStore.levelNamingStyle"
-                      :options="levelNamingOptions"
-                      emit-value
-                      map-options
-                      dense
-                      outlined
-                      label="Level-Namen"
-                      class="skill-tree-settings__select"
-                    />
-
-                    <div class="skill-tree-settings__hint">
-                      {{ levelNamingPreview }}
-                    </div>
-                  </div>
-                </q-list>
-              </q-expansion-item>
-
-            </q-list>
-          </q-menu>
-        </q-btn>
-      </div>
 
     </div>
 
@@ -1894,6 +2347,61 @@
             </div>
           </q-list>
         </q-menu>
+      </q-btn>
+    </div>
+
+    <!-- LERN-TOUR: Schrittsteuerung über dem Canvas -->
+    <div
+      v-if="learningTour.active"
+      class="skill-learn-bar"
+    >
+      <q-btn
+        class="toolbar-btn"
+        flat
+        dense
+        round
+        icon="mdi-chevron-left"
+        :disable="learningTour.index <= 0"
+        aria-label="Vorheriger Skill"
+        @click="learningTourStep(-1)"
+      >
+        <q-tooltip>Vorheriger Skill</q-tooltip>
+      </q-btn>
+
+      <div class="skill-learn-bar__meta">
+        <span class="skill-learn-bar__count">
+          {{ learningTourModeLabel }} · {{ learningTour.index + 1 }} / {{ learningTourTotal }}
+        </span>
+        <span class="skill-learn-bar__title">
+          {{ learningTourTitle }}
+        </span>
+      </div>
+
+      <LearningTourAutoMenu />
+
+      <q-btn
+        class="toolbar-btn"
+        flat
+        dense
+        round
+        icon="mdi-chevron-right"
+        :disable="learningTour.index >= learningTourTotal - 1"
+        aria-label="Nächster Skill"
+        @click="learningTourStep(1)"
+      >
+        <q-tooltip>Nächster Skill</q-tooltip>
+      </q-btn>
+
+      <q-btn
+        class="toolbar-btn"
+        flat
+        dense
+        round
+        icon="mdi-close"
+        aria-label="Tour beenden"
+        @click="stopLearningTour"
+      >
+        <q-tooltip>Tour beenden</q-tooltip>
       </q-btn>
     </div>
 
@@ -2095,6 +2603,9 @@
         {'skill-detail-panel--mastered': !isHeaderNode && stateChipMastered},
         {'skill-detail-panel--mobile-dragging': isMobileSheetDragging}]"
       :style="{'--mobile-sheet-height': `${mobileSheetHeight}vh`}"
+      @pointerdown="keepTreeMenuOpenOnPanelInteraction"
+      @click="keepTreeMenuOpenOnPanelInteraction"
+      @focusin="keepTreeMenuOpenOnPanelInteraction"
     >
       <!-- MOBILE DRAG HANDLE -->
       <div
@@ -2273,9 +2784,13 @@
 
               <q-tooltip>{{ focusTierLabel(selectedNode) }}</q-tooltip>
 
-              <q-menu anchor="bottom left" self="top left">
+              <q-menu
+                anchor="bottom left"
+                self="top left"
+                class="skill-focus-menu"
+              >
                 <q-list dense style="min-width: 210px">
-                  <q-item-label header>
+                  <q-item-label header class="skill-focus-menu__title">
                     Fokus-Stufe
                   </q-item-label>
 
@@ -2322,7 +2837,7 @@
                     <!-- Trenner: Hauptpfad steht über den Fokus-Stufen. -->
                     <q-separator
                       v-if="option.value === 4"
-                      spaced
+                      class="skill-focus-menu__separator"
                     />
                   </template>
                 </q-list>
@@ -2460,16 +2975,19 @@
           <!-- VIEW MODE -->
           <template v-if="!detailEditMode">
 
-          <!-- BESCHREIBUNG + PERSÖNLICHE NOTIZ (geteilte Komponente) -->
-          <SkillDetailText
-            v-if="selectedSkillHasText"
-            class="skill-detail-panel__description-area"
-            :skill="selectedNode.data"
-          />
-
+          <!-- FORTSCHRITT: MASTERY + XP IN EINEM BLOCK -->
+          <div
+            v-if="selectedMasteryDisplay !== 'binary' || selectedXpDisplay !== 'off'"
+            class="skill-detail-panel__bars-section"
+          >
           <!-- MASTERY -->
-          <div class="skill-detail-panel__field">
-            <label>{{ t('SkillTree.mastery.label') }}</label>
+          <div
+            v-if="selectedMasteryDisplay !== 'binary'"
+            class="skill-detail-panel__field"
+          >
+            <label v-if="selectedMasteryDisplay === 'levels'">
+              {{ t('SkillTree.mastery.label') }}
+            </label>
 
             <div
               v-if="selectedMasteryDisplay !== 'binary'"
@@ -2494,17 +3012,25 @@
                 />
               </div>
 
+              <!-- Balken mit Inset-Labels (HP-Bar-Stil) -->
               <div
                 v-else
-                class="skill-detail-panel__mastery-bar"
+                class="skill-detail-panel__stat-bar skill-detail-panel__stat-bar--mastery"
                 :class="{
-                  'skill-detail-panel__mastery-bar--shine':
-                    skillTreeSettingsStore.masteryShine,
-                  'skill-detail-panel__mastery-bar--bump': barBumps.mastery
+                  'skill-detail-panel__stat-bar--shine':
+                    skillTreeSettingsStore.masteryShine
                 }"
+                role="meter"
+                :aria-label="t('SkillTree.mastery.label')"
+                :aria-valuenow="Number(selectedNode.data.mastery) || 0"
+                :aria-valuemin="0"
+                :aria-valuemax="activeMasteryMax"
               >
                 <div
-                  class="skill-detail-panel__mastery-progress"
+                  class="skill-detail-panel__stat-fill"
+                  :class="{
+                    'skill-detail-panel__stat-fill--bump': barBumps.mastery
+                  }"
                   :style="{
                     width: `${Math.max(
                       0,
@@ -2515,6 +3041,18 @@
                     )}%`
                   }"
                 />
+
+                <div class="skill-detail-panel__stat-content">
+                  <span class="skill-detail-panel__stat-title">
+                    {{ t('SkillTree.mastery.label') }}
+                  </span>
+
+                  <span class="skill-detail-panel__stat-value">
+                    {{ selectedMasteryDisplay === 'percent'
+                      ? `${selectedMasteryPercent} %`
+                      : `${selectedNode.data.mastery} / ${activeMasteryMax}` }}
+                  </span>
+                </div>
               </div>
 
               <div
@@ -2528,18 +3066,13 @@
                 />
               </div>
 
-              <div class="mastery-value">
-                <template v-if="selectedMasteryDisplay === 'percent'">
-                  {{ selectedMasteryPercent }} %
-                </template>
-                <template v-else-if="selectedMasteryDisplay === 'levels'">
-                  {{ selectedMasteryLevel > 0
-                    ? `Level ${selectedMasteryLevel} · ${selectedMasteryLevelLabel}`
-                    : 'Noch kein Level' }}
-                </template>
-                <template v-else>
-                  {{ selectedNode.data.mastery }} / {{ activeMasteryMax }}
-                </template>
+              <div
+                v-if="selectedMasteryDisplay === 'levels'"
+                class="mastery-value"
+              >
+                {{ selectedMasteryLevel > 0
+                  ? `Level ${selectedMasteryLevel} · ${selectedMasteryLevelLabel}`
+                  : 'Noch kein Level' }}
               </div>
 
               <div
@@ -2549,29 +3082,21 @@
                 {{ selectedMasteryLevelCaption }}
               </div>
             </div>
-
-            <div
-              v-else
-              class="skill-detail-panel__hint"
-            >
-              Binär: gelernt / nicht gelernt. Der Status-Chip oben schaltet
-              den Skill.
-            </div>
           </div>
 
           <!-- XP (WISSEN) -->
-          <div class="skill-detail-panel__field">
-            <label>{{ t('SkillTree.xp.label') }}</label>
-
-            <div
-              v-if="selectedXpDisplay === 'off'"
-              class="skill-detail-panel__hint"
+          <div
+            v-if="selectedXpDisplay !== 'off'"
+            class="skill-detail-panel__field"
+          >
+            <label
+              v-if="selectedXpDisplay === 'levels' || selectedXpDisplay === 'binary'"
             >
-              XP (Wissen) wird für diesen Skill nicht angezeigt.
-            </div>
+              {{ t('SkillTree.xp.label') }}
+            </label>
 
             <div
-              v-else-if="selectedXpDisplay === 'binary'"
+              v-if="selectedXpDisplay === 'binary'"
               class="skill-detail-panel__hint"
             >
               Binär: XP vorhanden / kein XP (ab 1 XP).
@@ -2596,15 +3121,35 @@
                 />
               </div>
 
+              <!-- Balken mit Inset-Labels (HP-Bar-Stil) -->
               <div
                 v-else
-                class="skill-detail-panel__mastery-bar skill-detail-panel__mastery-bar--xp"
-                :class="{'skill-detail-panel__mastery-bar--bump': barBumps.xp}"
+                class="skill-detail-panel__stat-bar skill-detail-panel__stat-bar--xp"
+                role="meter"
+                :aria-label="t('SkillTree.xp.label')"
+                :aria-valuenow="selectedXpValue"
+                :aria-valuemin="0"
+                :aria-valuemax="XP_MAX"
               >
                 <div
-                  class="skill-detail-panel__mastery-progress"
+                  class="skill-detail-panel__stat-fill"
+                  :class="{
+                    'skill-detail-panel__stat-fill--bump': barBumps.xp
+                  }"
                   :style="{width: `${selectedXpPercent}%`}"
                 />
+
+                <div class="skill-detail-panel__stat-content">
+                  <span class="skill-detail-panel__stat-title">
+                    {{ t('SkillTree.xp.label') }}
+                  </span>
+
+                  <span class="skill-detail-panel__stat-value">
+                    {{ selectedXpDisplay === 'percent'
+                      ? `${selectedXpPercent} %`
+                      : `${selectedXpValue} / ${XP_MAX} XP` }}
+                  </span>
+                </div>
               </div>
 
               <div
@@ -2618,18 +3163,13 @@
                 />
               </div>
 
-              <div class="mastery-value">
-                <template v-if="selectedXpDisplay === 'percent'">
-                  {{ selectedXpPercent }} %
-                </template>
-                <template v-else-if="selectedXpDisplay === 'levels'">
-                  {{ selectedXpLevel > 0
-                    ? `Level ${selectedXpLevel} · ${selectedXpLevelLabel}`
-                    : 'Noch kein Level' }}
-                </template>
-                <template v-else>
-                  {{ selectedXpValue }} / {{ XP_MAX }} XP
-                </template>
+              <div
+                v-if="selectedXpDisplay === 'levels'"
+                class="mastery-value"
+              >
+                {{ selectedXpLevel > 0
+                  ? `Level ${selectedXpLevel} · ${selectedXpLevelLabel}`
+                  : 'Noch kein Level' }}
               </div>
 
               <div
@@ -2641,6 +3181,15 @@
             </template>
 
           </div>
+
+          </div>
+
+          <!-- BESCHREIBUNG + PERSÖNLICHE NOTIZ (geteilte Komponente) -->
+          <SkillDetailText
+            v-if="selectedSkillHasText"
+            class="skill-detail-panel__description-area"
+            :skill="selectedNode.data"
+          />
 
           <!-- TRAINING -->
           <div
@@ -3088,162 +3637,16 @@
         <!-- EDIT MODE -->
         <template v-else>
 
-          <!-- TITLE -->
-          <div class="skill-detail-panel__field">
-            <label>Titel</label>
-
-            <input
-              :value="selectedNode.data.title"
-              type="text"
-              @input="updateSkill('title', $event.target.value)"
-            />
-          </div>
-
-          <!-- DESCRIPTION -->
-          <div class="skill-detail-panel__field">
-            <label>Beschreibung</label>
-
-            <RichTextInput
-              :model-value="selectedNode.data.description || ''"
-              placeholder="Kurze Beschreibung …"
-              @update:model-value="updateSkill('description', $event)"
-            />
-          </div>
-
-          <!-- PERSÖNLICHE NOTIZ -->
-          <div class="skill-detail-panel__field skill-detail-panel__note-edit">
-            <label>Persönliche Notiz</label>
-
-            <div class="skill-detail-panel__hint">
-              Nur für dich – wird standardmäßig nicht exportiert.
-              Für Meinung und Erfahrung; die Beschreibung bleibt neutral
-              und faktisch.
-            </div>
-
-            <RichTextInput
-              :model-value="selectedNode.data.personalNote || ''"
-              placeholder="Eigene Meinung, Erfahrung, Vorbehalte …"
-              @update:model-value="updateSkill('personalNote', $event)"
-            />
-          </div>
-
-          <!-- ICON / BILD -->
-          <div class="skill-detail-panel__field">
-            <label>Icon / Bild</label>
-
-            <div class="skill-detail-panel__icon-image-row">
-              <input
-                class="skill-detail-panel__icon-input"
-                :value="selectedNode.data.icon"
-                type="text"
-                aria-label="Icon"
-                @input="updateSkill('icon', firstIconGrapheme($event.target.value))"
-              >
-
-              <EmojiPickerButton
-                :model-value="selectedNode.data.icon || ''"
-                :show-current="false"
-                @update:model-value="updateSkill('icon', $event)"
-              />
-
-              <q-btn
-                class="skill-detail-panel__image-btn"
-                :class="{
-                  'skill-detail-panel__image-btn--empty':
-                    !selectedNode.data.image
-                }"
-                flat
-                dense
-                round
-                :aria-label="selectedNode.data.image
-                  ? 'Bild ändern'
-                  : 'Bild hinzufügen'"
-              >
-                <img
-                  v-if="selectedNode.data.image && !detailImageError"
-                  class="skill-detail-panel__image-thumb"
-                  :src="selectedNode.data.image"
-                  alt=""
-                  @error="detailImageError = true"
-                >
-
-                <q-icon
-                  v-else
-                  :name="detailImageError
-                    ? 'mdi-image-broken-variant'
-                    : 'mdi-image-plus'"
-                  size="20px"
-                />
-
-                <q-tooltip>
-                  {{ selectedNode.data.image
-                    ? 'Bild ändern (URL oder Upload)'
-                    : 'Bild statt Icon hinzufügen' }}
-                </q-tooltip>
-
-                <!-- URL/Upload bleiben erreichbar, ohne die Icon-Zeile zu sprengen. -->
-                <q-menu
-                  anchor="bottom right"
-                  self="top right"
-                  class="skill-detail-panel__image-menu"
-                  @show="detailImageError = false"
-                >
-                  <div class="skill-detail-panel__image-menu-body">
-                    <div class="skill-detail-panel__image-menu-row">
-                      <input
-                        :value="isUploadedSkillImage ? '' : selectedNode.data.image"
-                        type="text"
-                        placeholder="Bild-URL einfügen"
-                        @input="updateSkill('image', $event.target.value.trim())"
-                      >
-
-                      <q-btn
-                        outline
-                        dense
-                        round
-                        icon="upload"
-                        class="toolbar-btn"
-                        aria-label="Bild hochladen"
-                        :loading="isUploadingSkillImage"
-                        @click="triggerSkillImageUpload"
-                      >
-                        <q-tooltip>Bild hochladen</q-tooltip>
-                      </q-btn>
-                    </div>
-
-                    <div class="skill-detail-panel__hint">
-                      Bild ersetzt das Icon. Uploads werden automatisch
-                      verkleinert.
-                    </div>
-                  </div>
-                </q-menu>
-              </q-btn>
-
-              <q-btn
-                v-if="selectedNode.data.image"
-                flat
-                dense
-                round
-                icon="delete"
-                class="toolbar-btn"
-                aria-label="Bild entfernen"
-                @click="removeSkillImage"
-              >
-                <q-tooltip>Bild entfernen</q-tooltip>
-              </q-btn>
-            </div>
-
-            <input
-              ref="skillImageInput"
-              class="skill-image-editor__file"
-              type="file"
-              accept="image/*"
-              @change="handleSkillImageUpload"
-            >
-          </div>
-
+          <!-- FORTSCHRITT: MASTERY + XP IN EINEM BLOCK -->
+          <div
+            v-if="selectedMasteryDisplay !== 'binary' || selectedXpDisplay !== 'off'"
+            class="skill-detail-panel__bars-section"
+          >
           <!-- MASTERY -->
-          <div class="skill-detail-panel__field">
+          <div
+            v-if="selectedMasteryDisplay !== 'binary'"
+            class="skill-detail-panel__field"
+          >
             <div class="skill-detail-panel__field-head">
               <label>{{ t('SkillTree.mastery.label') }}</label>
 
@@ -3457,14 +3860,6 @@
               </div>
             </template>
 
-            <div
-              v-else
-              class="skill-detail-panel__hint"
-            >
-              Binär: gelernt / nicht gelernt. Der Status oben schaltet den
-              Skill.
-            </div>
-
             <!-- MASTERY-CAP (nur Edit): gilt für den ganzen Tree; die fünf
                  Stufen wachsen mit. -->
             <div
@@ -3495,7 +3890,10 @@
           </div>
 
           <!-- XP (WISSEN) -->
-          <div class="skill-detail-panel__field">
+          <div
+            v-if="selectedXpDisplay !== 'off'"
+            class="skill-detail-panel__field"
+          >
             <div class="skill-detail-panel__field-head">
               <label>{{ t('SkillTree.xp.label') }}</label>
 
@@ -3712,19 +4110,175 @@
             </template>
 
             <div
-              v-else-if="selectedXpDisplay === 'off'"
-              class="skill-detail-panel__hint"
-            >
-              XP wird nicht angezeigt. Anzeige-Optionen oben öffnen, um Wissen
-              zu erfassen.
-            </div>
-
-            <div
               v-else
               class="skill-detail-panel__hint"
             >
               Binär: XP vorhanden / kein XP (ab 1 XP).
             </div>
+          </div>
+
+          </div>
+
+          <!-- TITLE -->
+          <div class="skill-detail-panel__field">
+            <label>Titel</label>
+
+            <input
+              :value="selectedNode.data.title"
+              type="text"
+              @input="updateSkill('title', $event.target.value)"
+            />
+          </div>
+
+          <!-- DESCRIPTION -->
+          <div class="skill-detail-panel__field">
+            <label>Beschreibung</label>
+
+            <RichTextInput
+              :model-value="selectedNode.data.description || ''"
+              placeholder="Kurze Beschreibung …"
+              @update:model-value="updateSkill('description', $event)"
+            />
+          </div>
+
+          <!-- PERSÖNLICHE NOTIZ -->
+          <div class="skill-detail-panel__field skill-detail-panel__note-edit">
+            <label>Persönliche Notiz</label>
+
+            <div class="skill-detail-panel__hint">
+              Nur für dich – wird standardmäßig nicht exportiert.
+              Für Meinung und Erfahrung; die Beschreibung bleibt neutral
+              und faktisch.
+            </div>
+
+            <RichTextInput
+              :model-value="selectedNode.data.personalNote || ''"
+              placeholder="Eigene Meinung, Erfahrung, Vorbehalte …"
+              @update:model-value="updateSkill('personalNote', $event)"
+            />
+          </div>
+
+          <!-- ICON / BILD -->
+          <div class="skill-detail-panel__field">
+            <label>Icon / Bild</label>
+
+            <div class="skill-detail-panel__icon-image-row">
+              <input
+                class="skill-detail-panel__icon-input"
+                :value="selectedNode.data.icon"
+                type="text"
+                aria-label="Icon"
+                @input="updateSkill('icon', firstIconGrapheme($event.target.value))"
+              >
+
+              <EmojiPickerButton
+                :model-value="selectedNode.data.icon || ''"
+                :show-current="false"
+                @update:model-value="updateSkill('icon', $event)"
+              />
+
+              <q-btn
+                class="skill-detail-panel__image-btn"
+                :class="{
+                  'skill-detail-panel__image-btn--empty':
+                    !selectedNode.data.image
+                }"
+                flat
+                dense
+                round
+                :aria-label="selectedNode.data.image
+                  ? 'Bild ändern'
+                  : 'Bild hinzufügen'"
+              >
+                <img
+                  v-if="selectedNode.data.image && !detailImageError"
+                  class="skill-detail-panel__image-thumb"
+                  :src="selectedNode.data.image"
+                  alt=""
+                  @error="detailImageError = true"
+                >
+
+                <q-icon
+                  v-else
+                  :name="detailImageError
+                    ? 'mdi-image-broken-variant'
+                    : 'mdi-image-plus'"
+                  size="20px"
+                />
+
+                <q-tooltip>
+                  {{ selectedNode.data.image
+                    ? 'Bild ändern (URL oder Upload)'
+                    : 'Bild statt Icon hinzufügen' }}
+                </q-tooltip>
+
+                <!-- URL/Upload bleiben erreichbar, ohne die Icon-Zeile zu sprengen. -->
+                <q-menu
+                  anchor="bottom right"
+                  self="top right"
+                  class="skill-detail-panel__image-menu"
+                  @show="onDetailImageMenuShow"
+                >
+                  <div class="skill-detail-panel__image-menu-body">
+                    <div class="skill-detail-panel__image-menu-row">
+                      <input
+                        ref="detailImageUrlInput"
+                        :value="isUploadedSkillImage ? '' : selectedNode.data.image"
+                        type="text"
+                        placeholder="Bild-URL einfügen"
+                        @input="updateSkill('image', $event.target.value.trim())"
+                      >
+
+                      <q-btn
+                        outline
+                        dense
+                        round
+                        icon="upload"
+                        class="toolbar-btn"
+                        aria-label="Bild hochladen"
+                        :loading="isUploadingSkillImage"
+                        @click="triggerSkillImageUpload"
+                      >
+                        <q-tooltip>Bild hochladen</q-tooltip>
+                      </q-btn>
+                    </div>
+
+                    <div class="skill-detail-panel__hint">
+                      Bild ersetzt das Icon. Uploads werden automatisch
+                      verkleinert.
+                    </div>
+
+                    <div
+                      v-if="uploadedSkillImageMeta"
+                      class="skill-detail-panel__image-menu-meta"
+                    >
+                      {{ uploadedSkillImageMeta }}
+                    </div>
+                  </div>
+                </q-menu>
+              </q-btn>
+
+              <q-btn
+                v-if="selectedNode.data.image"
+                flat
+                dense
+                round
+                icon="delete"
+                class="toolbar-btn"
+                aria-label="Bild entfernen"
+                @click="removeSkillImage"
+              >
+                <q-tooltip>Bild entfernen</q-tooltip>
+              </q-btn>
+            </div>
+
+            <input
+              ref="skillImageInput"
+              class="skill-image-editor__file"
+              type="file"
+              accept="image/*"
+              @change="handleSkillImageUpload"
+            >
           </div>
 
           <!-- CHARAKTERWERT -->
@@ -3823,7 +4377,7 @@
             <div class="text-subtitle1 text-weight-bold">
               {{ subtreeInsertMode === 'embedded'
                 ? 'Subtree einfügen'
-                : 'Referenzkarte einfügen' }}
+                : 'Verlinkung zu Tree einfügen' }}
             </div>
             <div class="text-caption">
               <template v-if="subtreeInsertMode === 'embedded'">
@@ -4163,13 +4717,18 @@
         <q-checkbox
           v-model="exportOptions.subtrees"
           dense
-          label="Mit Sub-Trees & Referenzkarten exportieren"
+          label="Mit Sub-Trees & Links exportieren"
           class="skill-export-option"
         />
 
         <div class="skill-export-option__hint">
           Karten und Sub-Tree-Verweise (samt Titeln) werden mitgegeben.
           Fehlt der verlinkte Tree, bleibt die Karte als „Sub-Tree fehlt“.
+        </div>
+
+        <div class="skill-export-option__hint">
+          Per-Tree-Designs (Design, Color, Glow, Form, Other Nodes) werden
+          mit exportiert; globale User-Designs bleiben lokaler Standard.
         </div>
 
         <div class="text-caption q-mt-md" style="opacity: 0.65">
@@ -4297,9 +4856,10 @@ import ContentNodeDialog from '@/components/skilltree/ContentNodeDialog.vue'
 import SkillSubtreeCard from '@/components/skilltree/SkillSubtreeCard.vue'
 import SkillSubtreeFrame from '@/components/skilltree/SkillSubtreeFrame.vue'
 import SkillEdge from '@/components/skilltree/SkillEdge.vue'
-import SkillTreeManager from '@/components/skilltree/SkillTreeManager.vue'
+import SkillTreeList from '@/components/skilltree/SkillTreeList.vue'
 import SkillContentSettings from '@/components/skilltree/SkillContentSettings.vue'
 import SkillProgressDialog from '@/components/skilltree/SkillProgressDialog.vue'
+import LearningTourAutoMenu from '@/components/skilltree/LearningTourAutoMenu.vue'
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 import ShareDialog from '@/components/share/ShareDialog.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
@@ -4311,6 +4871,7 @@ import {VueDraggable} from 'vue-draggable-plus'
 // laden muss.
 import '@/css/skilltree-flow.css'
 import '@/css/skilltree-node-designs.css'
+import '@/css/skilltree-other-node-designs.css'
 
 import {buildSkillTreeCatalog, seedSkillTrees, skillTreeDesigns} from '@/data/skilltree/catalog'
 import {NODE_BADGE_PLACEMENTS, NODE_PROGRESS_MODES} from '@/data/skilltree/progressStyles'
@@ -4332,6 +4893,8 @@ import {useStoreSources} from '@/stores/sources/storeSources'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
+import {useStoreConfig} from '@/stores/storeConfig'
+import {toggleWebsiteFullscreen} from '@/composables/useWebsiteFullscreen'
 
 import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
@@ -4396,6 +4959,7 @@ const route = useRoute()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
 const layoutHeaderStore = useLayoutHeaderStore()
+const storeConfig = useStoreConfig()
 const videoLibraryStore = useStoreVideoLibrary()
 const workoutBuilderStore = useStoreWorkoutBuilder()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
@@ -4424,11 +4988,19 @@ const designOptions = computed(() =>
 
 // Fokus-Hervorhebung: Aus = bisheriges Verhalten, Fokus-Stufen = reine
 // Staffel, Fokus + Default = Staffel plus State-Dämpfung.
-const focusModeOptions = [
-  {label: 'Aus (Standard)', value: 'off'},
-  {label: 'Fokus-Stufen', value: 'focus'},
-  {label: 'Fokus + Default', value: 'focus-default'}
-]
+const focusModeOptions = computed(() => [
+  {label: t('SkillTree.settings.focusOff'), value: 'off'},
+  {label: t('SkillTree.settings.focusTiers'), value: 'focus'},
+  {label: t('SkillTree.settings.focusDefault'), value: 'focus-default'}
+])
+
+// Dämpfung inaktiver/gesperrter Nodes.
+const dimLevelOptions = computed(() => [
+  {label: t('SkillTree.settings.dimOff'), value: 'off'},
+  {label: t('SkillTree.settings.dimSoft'), value: 'soft'},
+  {label: t('SkillTree.settings.dimNormal'), value: 'normal'},
+  {label: t('SkillTree.settings.dimStrong'), value: 'strong'}
+])
 
 // Farb-Glow-System (pro Tree): Override oben, Tree-Default unten.
 const glowSystemOptions = [
@@ -4489,6 +5061,24 @@ function setTreeAppearanceField(field, value) {
   }
 }
 
+function resetTreeAppearanceField(field) {
+  const treeId = activeSkillTreeId.value
+  const current = skillTreeSettingsStore.treeAppearance ?? {}
+  const entry = {...(current[treeId] ?? {})}
+
+  delete entry[field]
+
+  const next = {...current}
+
+  if (Object.keys(entry).length === 0) {
+    delete next[treeId]
+  } else {
+    next[treeId] = entry
+  }
+
+  skillTreeSettingsStore.treeAppearance = next
+}
+
 const treeDesignOverride = computed({
   get: () => treeAppearanceEntry().design ?? 'default',
   set: value => setTreeAppearanceField('design', value)
@@ -4498,6 +5088,75 @@ const treeColorDesignOverride = computed({
   get: () => treeAppearanceEntry().colorDesign ?? 'default',
   set: value => setTreeAppearanceField('colorDesign', value)
 })
+
+const treeNodeShape = computed({
+  get: () => treeAppearanceEntry().nodeShape === 'round' ? 'round' : 'default',
+  set: value => setTreeAppearanceField('nodeShape', value)
+})
+
+const treeOtherNodeDesign = computed({
+  get: () => treeAppearanceEntry().otherNodeDesign ?? 'default',
+  set: value => setTreeAppearanceField('otherNodeDesign', value)
+})
+
+const activeOtherNodeDesign = computed(() =>
+  treeOtherNodeDesign.value === 'default'
+    ? skillTreeSettingsStore.otherNodeDesign
+    : treeOtherNodeDesign.value
+)
+
+const treeOtherNodeColor = computed({
+  get: () => treeAppearanceEntry().otherNodeColor ?? 'default',
+  set: value => setTreeAppearanceField('otherNodeColor', value)
+})
+
+const activeOtherNodeColor = computed(() =>
+  treeOtherNodeColor.value === 'default'
+    ? skillTreeSettingsStore.otherNodeColor
+    : treeOtherNodeColor.value
+)
+
+const otherNodeColorOptions = [
+  {label: 'Grey (Default)', value: 'grey'},
+  {label: 'Primary', value: 'primary'}
+]
+
+const treeOtherNodeColorOptions = computed(() => [
+  {label: t('SkillTree.settings.defaultGlobal'), value: 'default'},
+  ...otherNodeColorOptions
+])
+
+const treeOtherNodeDesignOptions = computed(() => [
+  {label: t('SkillTree.settings.defaultGlobal'), value: 'default'},
+  ...otherNodeDesignOptions
+])
+
+const appearancePreview = computed(() => {
+  const designLabel = designOptions.value.find(
+    option => option.value === activeDesignId.value
+  )?.label ?? activeDesignId.value
+  const colorLabel = colorDesignOptions.find(
+    option => option.value === activeColorDesign.value
+  )?.label ?? activeColorDesign.value
+  const glowLabel = glowSystemOptions.find(
+    option => option.value === activeGlowSystem.value
+  )?.label ?? activeGlowSystem.value
+  const shapeLabel = t(
+    treeNodeShape.value === 'round'
+      ? 'SkillTree.settings.shapeRound'
+      : 'SkillTree.settings.shapeNormal'
+  )
+  const otherLabel = otherNodeDesignOptions.find(
+    option => option.value === activeOtherNodeDesign.value
+  )?.label ?? activeOtherNodeDesign.value
+
+  return [designLabel, colorLabel, glowLabel, shapeLabel, otherLabel].join(' · ')
+})
+
+const nodeShapeOptions = computed(() => [
+  {label: t('SkillTree.settings.shapeNormal'), value: 'default'},
+  {label: t('SkillTree.settings.shapeRound'), value: 'round'}
+])
 
 const activeDesignId = computed(() =>
   treeDesignOverride.value === 'default'
@@ -4512,12 +5171,12 @@ const activeColorDesign = computed(() =>
 )
 
 const treeDesignOptions = computed(() => [
-  {label: 'Default (global)', value: 'default'},
+  {label: t('SkillTree.settings.defaultGlobal'), value: 'default'},
   ...designOptions.value
 ])
 
 const treeColorDesignOptions = computed(() => [
-  {label: 'Default (global)', value: 'default'},
+  {label: t('SkillTree.settings.defaultGlobal'), value: 'default'},
   ...colorDesignOptions
 ])
 
@@ -4542,11 +5201,144 @@ const colorDesignOptions = [
   {label: 'Heatmap', value: 'heatmap'}
 ]
 
+const otherNodeDesignOptions = [
+  {label: 'Default (bestehend)', value: 'default'},
+  {label: 'Modern', value: 'modern'},
+  {label: 'Arcane (Ornamente)', value: 'arcane'},
+  {label: 'Neon Outline', value: 'neon-outline'},
+  {label: 'Neon Full', value: 'neon-full'},
+  {label: 'Neon Full (ohne Rand)', value: 'neon-full-borderless'},
+  {label: 'Neon Full (ohne Glow)', value: 'neon-full-no-glow'},
+  {label: 'Nur Fläche', value: 'background'},
+  {label: 'Nur Fläche (dunkler)', value: 'background-dark'},
+  {label: 'Sanft (transparent)', value: 'soft'},
+  {label: 'Gradient Glow (randlos)', value: 'gradient-glow'},
+  {label: 'Sanft (dunkler, ohne Rand)', value: 'soft-dark'},
+  {label: 'Sanft (ohne Rand)', value: 'soft-borderless'}
+]
+
+// Mini-Indikatoren je Other-Nodes-Design: Rand, äußerer Glow und Fläche.
+// `surface` = Deckkraft der Fläche im Vorschau-Kreis (null = keine Fläche).
+const OTHER_NODE_TRAITS = {
+  default: {border: false, glow: false, surface: null},
+  modern: {border: true, glow: false, surface: null},
+  arcane: {border: true, glow: true, surface: null},
+  'neon-outline': {border: true, glow: true, surface: null},
+  'neon-full': {border: true, glow: true, surface: 26},
+  'neon-full-borderless': {border: false, glow: true, surface: 24},
+  'neon-full-no-glow': {border: true, glow: false, surface: 26},
+  background: {border: false, glow: false, surface: 20},
+  'background-dark': {border: false, glow: false, surface: 38},
+  soft: {border: true, glow: false, surface: 8},
+  'gradient-glow': {border: false, glow: false, surface: 30},
+  'soft-dark': {border: false, glow: false, surface: 20},
+  'soft-borderless': {border: false, glow: false, surface: 8}
+}
+
+function otherTraits(value) {
+  return OTHER_NODE_TRAITS[value] ?? OTHER_NODE_TRAITS.default
+}
+
+function otherSurfaceStyle(value, colorMode) {
+  const traits = otherTraits(value)
+  if (!traits.surface) return null
+
+  const base = colorMode === 'primary' ? 'var(--q-primary)' : 'currentColor'
+
+  return {
+    background: `color-mix(in srgb, ${base} ${traits.surface}%, transparent)`
+  }
+}
+
+// Rarity-Punkte je Color-Design (common → legendary).
+const COLOR_DESIGN_DOTS = {
+  default: ['#d1d5db', '#22c55e', '#3b82f6', '#a855f7', '#f97316'],
+  neon: ['#f1f5f9', '#39ff9e', '#38bdf8', '#c084fc', '#ffa94d'],
+  nico: ['#d1d5db', '#4f9e2f', '#1de9ff', '#8a2be2', '#ff8c00'],
+  'nico-earth': ['#e6d5b8', '#4f9e2f', '#24738c', '#8a3a99', '#d98b2b'],
+  pastel: ['#f1f5f9', '#86efac', '#93c5fd', '#d8b4fe', '#fdba74'],
+  inferno: ['#d6d3d1', '#65a30d', '#0891b2', '#a21caf', '#dc2626'],
+  heatmap: ['#e8dcc8', '#b5d334', '#facc15', '#f97316', '#dc2626']
+}
+
+function colorDots(value) {
+  return COLOR_DESIGN_DOTS[value] ?? COLOR_DESIGN_DOTS.default
+}
+
+// Farbwort je Palette-Hex (Tooltip an den Rarity-Punkten).
+const COLOR_DESIGN_WORDS = {
+  '#d1d5db': 'Grau',
+  '#22c55e': 'Grün',
+  '#3b82f6': 'Blau',
+  '#a855f7': 'Violett',
+  '#f97316': 'Orange',
+  '#f1f5f9': 'Weiß',
+  '#39ff9e': 'Neongrün',
+  '#38bdf8': 'Himmelblau',
+  '#c084fc': 'Hellviolett',
+  '#ffa94d': 'Apricot',
+  '#4f9e2f': 'Olivgrün',
+  '#1de9ff': 'Cyan',
+  '#8a2be2': 'Blauviolett',
+  '#ff8c00': 'Dunkelorange',
+  '#e6d5b8': 'Sand',
+  '#24738c': 'Petrol',
+  '#8a3a99': 'Pflaume',
+  '#d98b2b': 'Ocker',
+  '#86efac': 'Mint',
+  '#93c5fd': 'Pastellblau',
+  '#d8b4fe': 'Flieder',
+  '#fdba74': 'Pfirsich',
+  '#d6d3d1': 'Hellgrau',
+  '#65a30d': 'Oliv',
+  '#0891b2': 'Türkis',
+  '#a21caf': 'Magenta',
+  '#dc2626': 'Rot',
+  '#e8dcc8': 'Creme',
+  '#b5d334': 'Limette',
+  '#facc15': 'Gelb'
+}
+
+function colorTooltip(color) {
+  return `${String(color).toUpperCase()} · ${COLOR_DESIGN_WORDS[color] ?? 'Farbe'}`
+}
+
+function colorDesignLabel(value) {
+  const id = value === 'default'
+    ? skillTreeSettingsStore.colorDesign
+    : value
+
+  return colorDesignOptions.find(option => option.value === id)?.label ?? id
+}
+
+// Mini-Farbverläufe je Glow-System; „Rarity“ erbt die aktive Palette.
+const GLOW_SYSTEM_DOTS = {
+  'little-light': ['#fffdf5', '#fff8dc', '#fff3c4', '#ffe9a8', '#ffdc80'],
+  'heaven-hell': ['#c0392b', '#e67e22', '#d4c418', '#4c9a2a', '#2ecc71']
+}
+
+function glowDots(value, colorDesign) {
+  if (value === 'rarity') {
+    return colorDots(colorDesign)
+  }
+
+  return GLOW_SYSTEM_DOTS[value] ?? colorDots(colorDesign)
+}
+
 // Stil der kleinen Overlay-Buttons (Rand vs. randlos).
 const buttonDesignOptions = OVERLAY_BUTTON_DESIGNS.map(design => ({
   label: design.label,
   value: design.value
 }))
+
+// Hintergrund der Toolbar (Settings → Global → Toolbar-Design).
+const toolbarDesignOptions = [
+  {label: 'Default', value: 'default'},
+  {label: '50 % Opazität', value: 'opacity'},
+  {label: '50 % Opazität (randlos)', value: 'opacity-borderless'},
+  {label: 'Transparent', value: 'transparent'},
+  {label: 'Transparent (randlos)', value: 'transparent-borderless'}
+]
 
 // Border-Stil (Rahmen/Orb) und die kombinierbaren Fortschritts-Bausteine
 // (Kreise/Balken/Striche/Rahmen) sind bewusst getrennt.
@@ -4592,12 +5384,6 @@ const connectionStyleOptions = [
     caption: 'Direkte Luftlinie ohne Kurven oder Winkel.'
   }
 ]
-
-const connectionStyleHint = computed(
-  () => connectionStyleOptions.find(
-    option => option.value === skillTreeSettingsStore.connectionStyle
-  )?.caption ?? ''
-)
 
 // Schnellwahl: setzt Verbindungsstil und Pfeile gemeinsam.
 const connectionPresets = [
@@ -4674,27 +5460,6 @@ const visibleSkillTrees = computed(() =>
   )
 )
 
-// Optionen für das QSelect in der Toolbar (Wert = Tree-ID). Zwei Listen:
-// „Alle“ (Default) und „Klassen“ (skillTreeCategories[id] === 'class').
-const skillTreeSelectTab = ref('all')
-const skillTreeCategories = computed(
-  () => skillTreeSettingsStore.skillTreeCategories ?? {}
-)
-
-const skillTreeSelectOptions = computed(() => {
-  const entries = Object.entries(visibleSkillTrees.value)
-  const isClass = ([id, tree]) =>
-    (skillTreeCategories.value[id] ?? tree?.category ?? 'general') === 'class'
-  const filtered = skillTreeSelectTab.value === 'classes'
-    ? entries.filter(isClass)
-    : entries
-
-  return filtered.map(([id, tree]) => ({
-    label: tree.title,
-    value: id
-  }))
-})
-
 const activeSkillTreeTitle = computed(
   () => allSkillTrees.value[activeSkillTreeId.value]?.title ?? 'Skilltree'
 )
@@ -4708,6 +5473,10 @@ function isCustomSkillTree(id) {
 }
 
 const showLayoutConfirm = ref(false)
+// Nach „Layout anwenden“: Button färbt sich in 1,2 s von Primary nach Secondary.
+const layoutButtonApplying = ref(false)
+let layoutButtonFadeTimer = null
+const LAYOUT_BUTTON_FADE_MS = 1200
 const pendingLayoutStrategy = ref(skillTreeSettingsStore.skillLayoutPreset)
 
 const hauptpfadLayoutOptions = [
@@ -4748,6 +5517,22 @@ const nodeToDelete = ref(null)
 
 // SKILLTREE-VERWALTUNG
 const showTreeMenu = ref(false)
+// Toolbar-Auswahl (SkillTreeList im q-menu statt QSelect).
+const treeSelectMenuOpen = ref(false)
+// Liste bei jedem Öffnen neu mounten → Drag-Lock startet immer gesperrt.
+const treeSelectListKey = ref(0)
+const treeLibraryListKey = ref(0)
+
+/**
+ * Solange die Skilltree-Bibliothek offen ist, sollen Interaktionen im
+ * Detail-Panel (Auswahl, Eingaben, Fokus) das Menü nicht schließen.
+ * Klicks außerhalb laufen normal weiter und schließen es.
+ */
+function keepTreeMenuOpenOnPanelInteraction(event) {
+  if (showTreeMenu.value) {
+    event.stopPropagation()
+  }
+}
 // Breite des Bibliotheks-Menüs: halb (Standard) oder doppelt.
 const isTreeMenuWide = ref(false)
 // Toolbar links oben ein-/ausklappen; nur der dünne Chevron bleibt stehen.
@@ -4776,7 +5561,7 @@ const menuTabs = [
   {
     id: 'trees',
     icon: 'mdi-file-tree',
-    label: 'Skilltree',
+    label: 'Trees',
     tooltip: 'Skilltrees verwalten'
   },
   {
@@ -4788,7 +5573,7 @@ const menuTabs = [
   {
     id: 'focus',
     icon: 'mdi-view-column-outline',
-    label: '3 tab view',
+    label: '3 x focus',
     tooltip: 'Drei Skilltrees nebeneinander anzeigen'
   }
 ]
@@ -4963,26 +5748,6 @@ const activeSubtreeEntries = computed(() => {
   })
 })
 
-const orderedSubtreeEntries = computed({
-  get: () => activeSubtreeEntries.value,
-  set: entries => {
-    const currentIds = activeSubtreeEntries.value.map(entry => entry.id)
-    const nextIds = entries.map(entry => entry.id)
-
-    if (
-      currentIds.length === nextIds.length &&
-      currentIds.every((id, index) => id === nextIds[index])
-    ) {
-      return
-    }
-
-    skillTreeStore.reorderSubtrees(
-      activeSkillTreeId.value,
-      nextIds
-    )
-  }
-})
-
 const subtreeOptions = computed(() => {
   const activeId = activeSkillTreeId.value
   const existingIds = new Set(
@@ -5106,12 +5871,11 @@ const selectionKeyCode = computed(() => {
 })
 
 // Vollbild im mobilen Toolbar-Menü (gleiche Funktion wie im Header-Menü).
-const isFullscreen = computed(() => AppFullscreen.isActive)
+// Config-Merker statt AppFullscreen: F11 kennt die API nicht.
+const isFullscreen = computed(() => storeConfig.fullscreen)
 
 function toggleFullscreen() {
-  AppFullscreen.toggle().catch(() => {
-    // Browser hat die Anfrage abgelehnt (z. B. kein User-Gesture-Kontext).
-  })
+  toggleWebsiteFullscreen()
 }
 
 // Leertaste schaltet im Auswahlmodus temporär auf Pannen um. Nötig, weil
@@ -5160,6 +5924,20 @@ const trackCharacterPoints = computed(
 
 // BILD IM DETAIL-PANEL
 const detailImageError = ref(false)
+const detailImageUrlInput = ref(null)
+
+function onDetailImageMenuShow() {
+  detailImageError.value = false
+
+  nextTick(() => {
+    const input = detailImageUrlInput.value
+
+    if (input) {
+      input.focus()
+      input.select()
+    }
+  })
+}
 const skillImageInput = ref(null)
 const isUploadingSkillImage = ref(false)
 
@@ -5295,6 +6073,11 @@ const todaySkillWorkoutMinutes = computed(
     Math.floor(Number(todaySkillEntry.value?.workoutMinutes) || 0)
   )
 )
+
+const titleVisibilityOptions = [
+  {label: 'Titel anzeigen', value: true},
+  {label: 'Titel ausblenden', value: false}
+]
 
 const highlightModeOptions = [
   {label: 'Aus', value: 'off'},
@@ -5779,10 +6562,6 @@ const levelNamingOptions = computed(() => [
   {label: t('SkillTree.mastery.namingGaming'), value: 'gaming'}
 ])
 
-const levelNamingPreview = computed(() =>
-  getLevelLabels(skillTreeSettingsStore.levelNamingStyle).join(' → ')
-)
-
 function resolveMasteryDisplay(data) {
   return resolveMasteryDisplayMode(
     data,
@@ -6219,6 +6998,11 @@ function branchControlHandlers(props) {
         expandKeepFoldedBelow(nodeId)
       }
     },
+    onExpandTree: () => {
+      if (!embedded) {
+        expandWholeTree()
+      }
+    },
     onExpandFolded: payload => {
       if (!embedded) {
         expandFoldedNode(payload)
@@ -6287,6 +7071,11 @@ function SkillNodeWithDesign(props) {
     onExpandKeepFolded: nodeId => {
       if (!embedded) {
         expandKeepFoldedBelow(nodeId)
+      }
+    },
+    onExpandTree: () => {
+      if (!embedded) {
+        expandWholeTree()
       }
     },
     onExpandFolded: payload => {
@@ -6386,6 +7175,11 @@ function SkillHeaderNodeWithActions(props) {
     onExpandKeepFolded: nodeId => {
       if (!embedded) {
         expandKeepFoldedBelow(nodeId)
+      }
+    },
+    onExpandTree: () => {
+      if (!embedded) {
+        expandWholeTree()
       }
     },
     onExpandFolded: payload => {
@@ -6723,6 +7517,258 @@ const globalSkillSuggestions = computed(() => {
 const globalSkillList = computed(
   () => globalSkillMatches.value.slice(0, 100)
 )
+
+// ─────────────────────────────────────────
+// BIBLIOTHEKSSUCHE: Trees · Skills · Inhalte
+// ─────────────────────────────────────────
+
+const searchMenuOpen = ref(false)
+const searchQuery = ref('')
+const searchInputRef = ref(null)
+
+const searchSources = computed(
+  () => storeConfig.settings.librarySearchSources
+)
+
+function onSearchMenuShow() {
+  void nextTick(() => searchInputRef.value?.focus?.())
+}
+
+function stripSearchHtml(value) {
+  return String(value ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function normalizeSearchValue(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+}
+
+function searchNodesOfTree(treeId) {
+  if (treeId === loadedTreeId.value) {
+    return nodes.value
+  }
+
+  const saved = skillTreeStore.getSkillTree(treeId)
+
+  if (saved?.nodes?.length) {
+    return saved.nodes
+  }
+
+  return (allSkillTrees.value[treeId]?.skills ?? []).map(skill => ({
+    id: skill.id ?? skill.data?.id,
+    type: skill.type ?? skill.data?.type ?? 'skill',
+    data: skill.data ?? skill
+  }))
+}
+
+const searchIndex = computed(() => {
+  const entries = []
+  const hidden = new Set(hiddenSkillTreeIds.value)
+
+  for (const [treeId, tree] of Object.entries(allSkillTrees.value)) {
+    if (!searchSources.value.hidden && hidden.has(treeId)) {
+      continue
+    }
+
+    entries.push({
+      key: `tree:${treeId}`,
+      type: 'tree',
+      treeId,
+      treeTitle: tree.title,
+      title: tree.title
+    })
+
+    if (!searchSources.value.skills && !searchSources.value.contents) {
+      continue
+    }
+
+    for (const node of searchNodesOfTree(treeId)) {
+      const data = node.data ?? node
+      const type = node.type ?? data.type ?? 'skill'
+
+      if (
+        !['skill', 'class'].includes(type) ||
+        !data.title ||
+        data.embeddedTreeId ||
+        String(node.id).startsWith('subtree-node:')
+      ) {
+        continue
+      }
+
+      if (searchSources.value.skills) {
+        entries.push({
+          key: `skill:${treeId}:${node.id}`,
+          type: 'skill',
+          treeId,
+          nodeId: node.id,
+          treeTitle: tree.title,
+          title: data.title
+        })
+      }
+
+      if (searchSources.value.contents) {
+        const textParts = []
+
+        if (data.description) {
+          textParts.push(stripSearchHtml(data.description))
+        }
+
+        if (data.personalNote) {
+          textParts.push(stripSearchHtml(data.personalNote))
+        }
+
+        for (const block of data.content ?? []) {
+          const blockText = block?.type === 'text'
+            ? block.content
+            : block?.note || block?.title || block?.description
+
+          if (blockText) {
+            textParts.push(stripSearchHtml(blockText))
+          }
+        }
+
+        const contentText = textParts.filter(Boolean).join(' · ')
+
+        if (contentText) {
+          entries.push({
+            key: `content:${treeId}:${node.id}`,
+            type: 'content',
+            treeId,
+            nodeId: node.id,
+            treeTitle: tree.title,
+            title: data.title,
+            text: contentText
+          })
+        }
+      }
+    }
+  }
+
+  return entries
+})
+
+function searchSnippet(text, query) {
+  const index = normalizeSearchValue(text).indexOf(query)
+
+  if (index < 0) {
+    return text.slice(0, 90)
+  }
+
+  const start = Math.max(0, index - 30)
+  const end = Math.min(text.length, index + query.length + 60)
+
+  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${
+    end < text.length ? '…' : ''
+  }`
+}
+
+const searchResults = computed(() => {
+  const query = normalizeSearchValue(searchQuery.value.trim())
+
+  if (!query) {
+    return []
+  }
+
+  const results = []
+
+  for (const entry of searchIndex.value) {
+    const titleMatch = normalizeSearchValue(entry.title).includes(query)
+
+    if (entry.type === 'content') {
+      const textMatch = normalizeSearchValue(entry.text).includes(query)
+
+      if (!titleMatch && !textMatch) {
+        continue
+      }
+
+      results.push({
+        ...entry,
+        typeLabel: 'Inhalt',
+        snippet: searchSnippet(entry.text, query)
+      })
+    } else {
+      if (!titleMatch) {
+        continue
+      }
+
+      results.push({
+        ...entry,
+        typeLabel: entry.type === 'tree' ? 'Tree' : 'Skill'
+      })
+    }
+
+    if (results.length >= 40) {
+      break
+    }
+  }
+
+  return results
+})
+
+function searchResultIcon(result) {
+  if (result.type === 'tree') {
+    return 'mdi-file-tree'
+  }
+
+  return result.type === 'content'
+    ? 'mdi-text-box-search-outline'
+    : 'mdi-lightning-bolt'
+}
+
+function openFirstSearchResult() {
+  if (searchResults.value.length > 0) {
+    void openSearchResult(searchResults.value[0])
+  }
+}
+
+async function openSearchResult(result) {
+  searchMenuOpen.value = false
+  searchQuery.value = ''
+
+  if (result.type === 'tree') {
+    loadSkillTreeFromMenu(result.treeId)
+    return
+  }
+
+  if (isSkillTreeHidden(result.treeId)) {
+    skillTreeSettingsStore.hiddenSkillTrees = hiddenSkillTreeIds.value.filter(
+      id => id !== result.treeId
+    )
+  }
+
+  if (activeSkillTreeId.value !== result.treeId) {
+    switchSkillTree(result.treeId)
+    await nextTick()
+  }
+
+  const node = nodes.value.find(item => item.id === result.nodeId)
+
+  if (!node) {
+    return
+  }
+
+  expandAncestorsOf(node.id)
+  releaseLearningTourFolds(node.id)
+  await nextTick()
+
+  cancelPendingTreeFit()
+  handleNodeClick({node})
+
+  const zoom = Math.max(getViewport().zoom || 1, 0.9)
+
+  setCenter(node.position.x, node.position.y, {
+    zoom,
+    duration: 300
+  })
+
+  showTreeMenu.value = false
+}
 
 function applyGlobalSkillSuggestion(skill) {
   globalSkillQuery.value = skill.title
@@ -7104,6 +8150,26 @@ const isUploadedSkillImage = computed(() => {
   const image = selectedNode.value?.data.image
 
   return typeof image === 'string' && image.startsWith('data:')
+})
+
+// Kompakte Info unter dem URL-Feld: Format + MIME-Typ des Uploads.
+const uploadedSkillImageMeta = computed(() => {
+  if (!isUploadedSkillImage.value) {
+    return ''
+  }
+
+  const image = selectedNode.value?.data.image ?? ''
+  const match = /^data:([^;,]+)[;,]/.exec(image)
+
+  if (!match) {
+    return 'Upload'
+  }
+
+  const mime = match[1].toLowerCase()
+  const format = mime.split('/')[1] || ''
+  const label = format ? format.toUpperCase() : ''
+
+  return [label, mime].filter(Boolean).join(' · ')
 })
 
 // Fehlerzustand zurücksetzen, sobald ein anderer Node oder ein neues Bild
@@ -7731,6 +8797,23 @@ function expandAllBelow(nodeId) {
   }
 }
 
+/** „Gesamten Tree ausklappen“: alle Einklapp-Zustände im Tree lösen. */
+function expandWholeTree() {
+  collapsedNodeIds.value = []
+  collapsedSnapshots.value = {}
+  selfCollapsedNodeIds.value = []
+
+  if (
+    selectedNode.value &&
+    hiddenNodeIds.value.has(selectedNode.value.id)
+  ) {
+    selectedNode.value = null
+    detailEditMode.value = false
+  }
+
+  hoveredEdge.value = null
+}
+
 /** „Nur die nicht willentlichen ausklappen“: Tags bleiben bestehen. */
 function expandKeepFoldedBelow(nodeId) {
   expandNodeBranch(nodeId)
@@ -7742,7 +8825,6 @@ function expandKeepFoldedBelow(nodeId) {
  * genau die nächste Ebene, nicht der ganze Zweig.
  */
 function expandOneLevelBelow(nodeId) {
-  const branchCollapsed = collapsedNodeIdSet.value.has(nodeId)
   const next = new Set(collapsedNodeIds.value)
   const nextSnapshots = {...collapsedSnapshots.value}
   const liveChildren = [...(collapseChildMap.value.get(nodeId) ?? [])]
@@ -7750,25 +8832,23 @@ function expandOneLevelBelow(nodeId) {
     id => primaryParentMap.value.get(id) === nodeId
   )
 
-  if (branchCollapsed) {
-    next.delete(nodeId)
-    delete nextSnapshots[nodeId]
-  }
+  // Immer den Node selbst öffnen – egal ob Branch- oder Fold-Zustand.
+  next.delete(nodeId)
+  delete nextSnapshots[nodeId]
 
-  if (foldedDirectIds.length) {
-    const foldedSet = new Set(foldedDirectIds)
+  const directChildren = [...new Set([...liveChildren, ...foldedDirectIds])]
+  const directSet = new Set(directChildren)
 
-    selfCollapsedNodeIds.value = selfCollapsedNodeIds.value.filter(
-      id => !foldedSet.has(id)
-    )
-  }
+  // Direkte Kinder auf jeden Fall sichtbar machen.
+  selfCollapsedNodeIds.value = selfCollapsedNodeIds.value.filter(
+    id => !directSet.has(id)
+  )
 
-  const children = branchCollapsed ? liveChildren : foldedDirectIds
-
-  for (const childId of children) {
+  // Deren Nachfahren wieder zuklappen: genau eine Ebene bleibt sichtbar.
+  for (const childId of directChildren) {
     const descendants = collapseDescendantsByNode.value.get(childId)
 
-    if (!descendants?.size || next.has(childId)) {
+    if (!descendants?.size) {
       continue
     }
 
@@ -8382,24 +9462,39 @@ const flowEdges = computed(() => {
 
 // region LIFECYCLE HOOKS
 
-watch(isVueFlowInteracting, async (interacting) => {
-  document.documentElement.classList.toggle('is-vueflow-interacting', interacting)
-  setNodeAnimationsPaused(interacting)
+// Nach einer Drag-/Zoom-Geste Animationen erst kurz später neu starten:
+// verhindert Flackern/Pop-Effekte bei schnellen Gesten (Wheel, Pan, Drag).
+const ANIMATION_RESTART_DEBOUNCE_MS = 200
+let animationRestartTimer = null
 
+watch(isVueFlowInteracting, async (interacting) => {
   if (interacting) {
+    clearTimeout(animationRestartTimer)
+    animationRestartTimer = null
+    document.documentElement.classList.add('is-vueflow-interacting')
+    setNodeAnimationsPaused(true)
     return
   }
 
-  // Nach dem Loslassen die Orb-Animationen von vorne starten. Sonst würden
-  // sie an der pausierten Stelle weiterlaufen und der wieder eingeblendete
-  // Glow würde "groß" einsetzen (Pop-Effekt).
-  await nextTick()
-  restartOrbAnimations()
-
-  // Ein während der Geste eingetroffener Sync-Stand wird jetzt übernommen.
-  if (pendingExternalTreeReload) {
-    await adoptExternalTreeState()
+  // Pause bis zum Ende des Debounce halten, dann alles gemeinsam starten.
+  if (animationRestartTimer !== null) {
+    clearTimeout(animationRestartTimer)
   }
+
+  animationRestartTimer = setTimeout(async () => {
+    animationRestartTimer = null
+
+    document.documentElement.classList.remove('is-vueflow-interacting')
+    setNodeAnimationsPaused(false)
+
+    await nextTick()
+    restartOrbAnimations()
+
+    // Ein während der Geste eingetroffener Sync-Stand wird jetzt übernommen.
+    if (pendingExternalTreeReload) {
+      await adoptExternalTreeState()
+    }
+  }, ANIMATION_RESTART_DEBOUNCE_MS)
 }, { immediate: true })
 
 // Ansicht ↔ Edit: Die Greifpunkte sitzen im Edit-Modus außerhalb des Nodes.
@@ -8651,6 +9746,10 @@ watch(showTreeMenu, open => {
 onUnmounted(() => {
   document.documentElement.classList.remove('is-vueflow-interacting')
   clearTimeout(zoomInteractionTimer)
+  clearTimeout(animationRestartTimer)
+  clearTimeout(layoutButtonFadeTimer)
+  layoutButtonFadeTimer = null
+  animationRestartTimer = null
   setNodeAnimationsPaused(false)
 
   virtualScrollTracking = false
@@ -8668,6 +9767,9 @@ onUnmounted(() => {
   window.removeEventListener('blur', resetMultiSelectModifier)
   window.removeEventListener('blur', resetSelectionPanning)
   window.removeEventListener('resize', updateViewportWidth)
+  window.removeEventListener('keydown', handleLearningTourKeydown)
+
+  stopLearningTour()
 })
 
 /*
@@ -8955,6 +10057,7 @@ onMounted(async () => {
   window.addEventListener('blur', resetMultiSelectModifier)
   window.addEventListener('blur', resetSelectionPanning)
   window.addEventListener('resize', updateViewportWidth)
+  window.addEventListener('keydown', handleLearningTourKeydown)
 
   isHydrating.value = true
 
@@ -9042,7 +10145,7 @@ watch(
 let designRenderTimer = null
 
 watch(
-  () => `${activeDesignId.value}|${activeColorDesign.value}|${skillTreeSettingsStore.nodeProgressModes.join(',')}|${skillTreeSettingsStore.nodeBadgePlacement}|${skillTreeSettingsStore.coverLayout}`,
+  () => `${activeDesignId.value}|${activeColorDesign.value}|${treeNodeShape.value}|${skillTreeSettingsStore.nodeProgressModes.join(',')}|${skillTreeSettingsStore.nodeBadgePlacement}|${skillTreeSettingsStore.coverLayout}`,
   () => {
     renderAllNodes.value = true
 
@@ -9512,6 +10615,7 @@ function switchSkillTree(skillTreeId, options = {}) {
   isHydrating.value = true
 
   activeSkillTreeId.value = skillTreeId
+  skillTreeSettingsStore.markSkillTreeUsed(skillTreeId)
   subtreeReturnTreeId.value = options.returnTo ?? null
   imageEditNodeId.value = null
 
@@ -9940,7 +11044,7 @@ async function confirmAddSubtree() {
     type: 'positive',
     message: subtreeInsertMode.value === 'embedded'
       ? `„${title}“ als Sub-Tree eingebettet.`
-      : `„${title}“ als Referenzkarte hinzugefügt.`
+      : `„${title}“ verlinkt.`
   })
 
   await nextTick()
@@ -10082,7 +11186,7 @@ function setSubtreeModeForActive(treeId, mode) {
     type: 'positive',
     message: mode === 'embedded'
       ? `„${title}“ wird jetzt eingebettet angezeigt.`
-      : `„${title}“ wird jetzt als Referenzkarte angezeigt.`
+      : `„${title}“ wird jetzt als Link angezeigt.`
   })
 }
 
@@ -10090,7 +11194,7 @@ function openSubtreeStandalone(treeId) {
   if (!allSkillTrees.value[treeId]) {
     Notify.create({
       type: 'warning',
-      message: 'Dieser Sub-Tree fehlt – es ist nur die Referenzkarte vorhanden.',
+      message: 'Dieser Sub-Tree fehlt – es ist nur der Link vorhanden.',
       timeout: 2600
     })
 
@@ -10363,9 +11467,11 @@ function exportActiveSkillTree(options = {}) {
     exportOptions: resolvedOptions,
     nodes: exportedNodeList,
     edges: exportedEdgeList,
+    // Nur explizite Tree-Designs reisen mit; sonst greift der User-Default.
     ...(skillTreeSettingsStore.treeAppearance?.[id]
       ? {appearance: {...skillTreeSettingsStore.treeAppearance[id]}}
       : {}),
+    pointStat: skillTreeSettingsStore.skillTreePointStats?.[id] ?? null,
     ...viewState
   }
 
@@ -10950,8 +12056,7 @@ function importSkillTree(payload, fileName = '') {
   }
 
   // Per-Tree-Aussehen aus der Datei übernehmen (Override → sonst global).
-  if (payload.appearance && typeof payload.appearance === 'object') {
-    const design = payload.appearance.design
+  if (payload.appearance && typeof payload.appearance === 'object') {    const design = payload.appearance.design
     const colorDesign = payload.appearance.colorDesign
     const glowSystem = payload.appearance.glowSystem
     const safeDesign = design === 'default' ||
@@ -10966,21 +12071,57 @@ function importSkillTree(payload, fileName = '') {
       ['rarity', 'little-light', 'heaven-hell'].includes(glowSystem)
       ? glowSystem
       : 'default'
+    const safeShape = payload.appearance.nodeShape === 'round'
+      ? 'round'
+      : 'default'
+    const safeOtherNodes = otherNodeDesignOptions.some(
+      option => option.value === payload.appearance.otherNodeDesign
+    )
+      ? payload.appearance.otherNodeDesign
+      : 'default'
+    const safeOtherColor = payload.appearance.otherNodeColor === 'primary'
+      ? 'primary'
+      : payload.appearance.otherNodeColor === 'grey'
+        ? 'grey'
+        : 'default'
 
     if (
       safeDesign !== 'default' ||
       safeColor !== 'default' ||
-      safeGlow !== 'default'
+      safeGlow !== 'default' ||
+      safeShape !== 'default' ||
+      safeOtherNodes !== 'default' ||
+      safeOtherColor !== 'default'
     ) {
       skillTreeSettingsStore.treeAppearance = {
         ...(skillTreeSettingsStore.treeAppearance ?? {}),
         [id]: {
           design: safeDesign,
           colorDesign: safeColor,
-          glowSystem: safeGlow
+          glowSystem: safeGlow,
+          nodeShape: safeShape,
+          otherNodeDesign: safeOtherNodes,
+          otherNodeColor: safeOtherColor
         }
       }
     }
+  }
+
+  // Charakterwert des Trees aus der Datei (optional, additiv).
+  if (payload.pointStat !== undefined) {
+    const next = {...(skillTreeSettingsStore.skillTreePointStats ?? {})}
+    const value = payload.pointStat
+
+    if (
+      value === CHARACTER_POINT_NONE ||
+      CHARACTER_POINT_STAT_IDS.includes(value)
+    ) {
+      next[id] = value
+    } else {
+      delete next[id]
+    }
+
+    skillTreeSettingsStore.skillTreePointStats = next
   }
 
   showTreeMenu.value = false
@@ -11017,6 +12158,17 @@ function loadSkillTreeFromMenu(id) {
 
   switchSkillTree(id)
   showTreeMenu.value = false
+}
+
+// Toolbar-Auswahl: gleiche Liste wie in der Bibliothek, Menü danach schließen.
+function handleTreeListSelect(id) {
+  loadSkillTreeFromMenu(id)
+  treeSelectMenuOpen.value = false
+}
+
+function handleTreeListCreated(created) {
+  handleManagerCreated(created)
+  treeSelectMenuOpen.value = false
 }
 
 /**
@@ -12535,6 +13687,20 @@ function confirmLayout() {
   showLayoutConfirm.value = false
   skillTreeSettingsStore.skillLayoutPreset = strategy
   layoutNodes(strategy)
+
+  // Button weich von Primary nach Secondary faden (Gradient läuft links→rechts).
+  if (layoutButtonFadeTimer) {
+    clearTimeout(layoutButtonFadeTimer)
+  }
+
+  layoutButtonApplying.value = false
+  nextTick(() => {
+    layoutButtonApplying.value = true
+    layoutButtonFadeTimer = setTimeout(() => {
+      layoutButtonFadeTimer = null
+      layoutButtonApplying.value = false
+    }, LAYOUT_BUTTON_FADE_MS)
+  })
 }
 
 function openLayoutDialog() {
@@ -13959,6 +15125,18 @@ function fitLayoutContent(bounds) {
 // region DETAIL PANEL
 
 function handleNodeClick({node, event}) {
+  // Absichtlicher Klick auf einen ANDEREN Node beendet die Lern-Tour.
+  const learningTourCurrentId =
+    learningTour.value.ids[learningTour.value.index]
+
+  if (
+    learningTour.value.active &&
+    !learningTourNavigating &&
+    node?.id !== learningTourCurrentId
+  ) {
+    stopLearningTour()
+  }
+
   const keepSubtreeSelection = isSubtreeDragMode.value &&
     subtreePointerRootId === node?.id
 
@@ -14042,7 +15220,551 @@ function handleNodeClick({node, event}) {
   activeSkillVideoId.value = null
 }
 
+// ─────────────────────────────────────────
+// LERN-TOUR (Automatik): Skills nacheinander auswählen und zentrieren
+// ─────────────────────────────────────────
+
+const learningTourModes = [
+  {
+    value: 'recommended',
+    label: 'Empfohlen',
+    hint: 'Fokus-Skills zuerst, dann Legendary → Common',
+    icon: 'mdi-lightbulb-on-outline'
+  },
+  {
+    value: 'all',
+    label: 'Rundgang',
+    hint: 'Alle sichtbaren Skills von oben nach unten',
+    icon: 'mdi-map-marker-path'
+  },
+  {
+    value: 'weakest',
+    label: 'Schwächste zuerst',
+    hint: 'Niedrigste Mastery zuerst',
+    icon: 'mdi-trending-down'
+  },
+  {
+    value: 'focus',
+    label: 'Fokus',
+    hint: 'Nur Skills mit gesetzter Fokus-Stufe',
+    icon: 'mdi-target'
+  },
+  {
+    value: 'shuffle',
+    label: 'Shuffle',
+    hint: 'Zufällige Skills zum Reflektieren',
+    icon: 'mdi-shuffle-variant'
+  },
+  {
+    value: 'hierarchy',
+    label: 'Hierarchie',
+    hint: 'Strang für Strang, Layer für Layer abwärts',
+    icon: 'mdi-file-tree-outline'
+  }
+]
+
+const learningTourNameKeys = [
+  'SkillTree.learningTour.name',
+  'SkillTree.learningTour.altName'
+]
+
+// Kopfzeile im Play-Menü: Klick wechselt zyklisch zwischen beiden Namen.
+const learningTourNameIndex = ref(0)
+
+function cycleLearningTourName() {
+  learningTourNameIndex.value =
+    (learningTourNameIndex.value + 1) % learningTourNameKeys.length
+}
+
+const learningTour = ref({
+  active: false,
+  mode: 'recommended',
+  ids: [],
+  index: 0
+})
+
+let learningTourTimer = null
+let learningTourNavigating = false
+
+const learningTourTotal = computed(() => learningTour.value.ids.length)
+
+const learningTourNode = computed(() => {
+  const id = learningTour.value.ids[learningTour.value.index]
+
+  return id ? nodes.value.find(node => node.id === id) ?? null : null
+})
+
+const learningTourTitle = computed(
+  () => learningTourNode.value?.data?.title || 'Unbenannter Skill'
+)
+
+const learningTourModeLabel = computed(
+  () => learningTourModes.find(
+    mode => mode.value === learningTour.value.mode
+  )?.label ?? ''
+)
+
+/**
+ * Oberster Node eines Strangs: ausgewählter Skill mit mindestens einem
+ * verbundenen Skill darunter. Nur dann bietet das Play-Menü den
+ * Hierarchie-Lauf ab diesem Node an.
+ */
+const learningTourTopNode = computed(() => {
+  const node = selectedNode.value
+
+  if (!node || node.type !== 'skill' || node.data?.embeddedTreeId) {
+    return null
+  }
+
+  const skillIds = new Set(
+    learningTourCandidates().map(candidate => candidate.id)
+  )
+
+  if (!skillIds.has(node.id)) {
+    return null
+  }
+
+  const childMap = learningTourChildMap(
+    learningTourSkillMap()
+  )
+
+  return (childMap.get(node.id)?.size ?? 0) > 0 ? node : null
+})
+
+/**
+ * Kandidaten der Tour: nur sichtbare Skill-Nodes des aktuellen Trees.
+ * Eingebettete Sub-Tree-Nodes und Nicht-Skills bleiben außen vor.
+ */
+function learningTourCandidates() {
+  return nodes.value.filter(node =>
+    node.type === 'skill' &&
+    !hiddenNodeIds.value.has(node.id) &&
+    !node.data?.embeddedTreeId &&
+    !String(node.id).startsWith('subtree-node:')
+  )
+}
+
+function learningTourMasteryRatio(node) {
+  const max = activeMasteryMax.value || 1
+  const mastery = Number(node.data?.mastery) || 0
+
+  return Math.min(1, Math.max(0, mastery / max))
+}
+
+const LEARNING_TOUR_RARITY_RANK = {
+  legendary: 5,
+  epic: 4,
+  rare: 3,
+  uncommon: 2,
+  common: 1
+}
+
+function learningTourRarityRank(node) {
+  return LEARNING_TOUR_RARITY_RANK[node.data?.rarity] ?? 1
+}
+
+function learningTourSkillMap() {
+  return new Map(
+    learningTourCandidates().map(node => [node.id, node])
+  )
+}
+
+function learningTourChildMap(skillMap) {
+  const adjacency = new Map()
+
+  for (const edge of edges.value) {
+    if (!adjacency.has(edge.source)) {
+      adjacency.set(edge.source, new Set())
+    }
+
+    adjacency.get(edge.source).add(edge.target)
+  }
+
+  // Zwischen zwei Skills dürfen Header/Text/Nicht-Skill-Nodes liegen:
+  // Der Strang läuft durch sie hindurch, zählt sie aber nicht als Station.
+  const reachableSkills = sourceId => {
+    const result = new Set()
+    const queue = [...(adjacency.get(sourceId) ?? [])]
+    const seen = new Set()
+
+    while (queue.length > 0) {
+      const id = queue.shift()
+
+      if (seen.has(id) || id === sourceId) {
+        continue
+      }
+
+      seen.add(id)
+
+      if (skillMap.has(id)) {
+        result.add(id)
+        continue
+      }
+
+      queue.push(...(adjacency.get(id) ?? []))
+    }
+
+    return result
+  }
+
+  const childMap = new Map()
+
+  for (const id of skillMap.keys()) {
+    const children = reachableSkills(id)
+
+    if (children.size > 0) {
+      childMap.set(id, children)
+    }
+  }
+
+  return childMap
+}
+
+function learningTourSortByX(ids, skillMap) {
+  return ids.slice().sort((a, b) => {
+    const left = skillMap.get(a)
+    const right = skillMap.get(b)
+
+    return (left.position.x - right.position.x) ||
+      (left.position.y - right.position.y)
+  })
+}
+
+/**
+ * Hierarchie-Lauf: pro Strang Layer für Layer abwärts. Ohne Start-Node
+ * beginnen alle Wurzeln (Strings) von links nach rechts; mit Start-Node
+ * nur dessen Teilbaum. Mehrere Unter-Trees einer Ebene laufen in
+ * X-Reihenfolge (links → rechts).
+ */
+function buildLearningHierarchyQueue(startNodeId = null) {
+  const skillMap = learningTourSkillMap()
+  const childMap = learningTourChildMap(skillMap)
+  const starts = []
+
+  if (startNodeId && skillMap.has(startNodeId)) {
+    starts.push(skillMap.get(startNodeId))
+  } else {
+    const incoming = new Set()
+
+    for (const children of childMap.values()) {
+      for (const id of children) {
+        incoming.add(id)
+      }
+    }
+
+    starts.push(
+      ...[...skillMap.values()].filter(node => !incoming.has(node.id))
+    )
+
+    starts.sort(
+      (a, b) => (a.position.x - b.position.x) ||
+        (a.position.y - b.position.y)
+    )
+  }
+
+  const queue = []
+  const visited = new Set()
+
+  for (const start of starts) {
+    let layer = [start.id]
+
+    while (layer.length > 0) {
+      const next = []
+
+      for (const id of layer) {
+        if (visited.has(id)) {
+          continue
+        }
+
+        visited.add(id)
+        queue.push(id)
+
+        const children = [...(childMap.get(id) ?? [])]
+          .filter(childId => !visited.has(childId))
+
+        next.push(...children)
+      }
+
+      layer = learningTourSortByX([...new Set(next)], skillMap)
+    }
+  }
+
+  // Reste (Zyklen oder getrennte Gruppen) in Lesereihenfolge anhängen.
+  const rest = [...skillMap.values()]
+    .filter(node => !visited.has(node.id))
+    .sort(
+      (a, b) => (a.position.y - b.position.y) ||
+        (a.position.x - b.position.x)
+    )
+
+  queue.push(...rest.map(node => node.id))
+
+  return queue.map(id => skillMap.get(id))
+}
+
+function buildLearningTourQueue(mode, startNodeId = null) {
+  const list = learningTourCandidates()
+
+  if (mode === 'recommended') {
+    // Fokus-Skills zuerst (Q/F1/F2/F3), danach Rarity absteigend:
+    // Legendary → Epic → Rare → Uncommon → Common.
+    const focus = list
+      .filter(node => normalizeFocusTier(node.data?.focusTier) > 0)
+      .sort(
+        (a, b) => normalizeFocusTier(b.data?.focusTier) -
+          normalizeFocusTier(a.data?.focusTier)
+      )
+    const focusIds = new Set(focus.map(node => node.id))
+    const rest = list
+      .filter(node => !focusIds.has(node.id))
+      .sort((a, b) => learningTourRarityRank(b) - learningTourRarityRank(a))
+
+    return [...focus, ...rest]
+  }
+
+  if (mode === 'weakest') {
+    return list.slice().sort(
+      (a, b) => learningTourMasteryRatio(a) - learningTourMasteryRatio(b)
+    )
+  }
+
+  if (mode === 'focus') {
+    return list
+      .filter(node => normalizeFocusTier(node.data?.focusTier) > 0)
+      .sort(
+        (a, b) => normalizeFocusTier(b.data?.focusTier) -
+          normalizeFocusTier(a.data?.focusTier)
+      )
+  }
+
+  if (mode === 'hierarchy') {
+    return buildLearningHierarchyQueue(startNodeId)
+  }
+
+  if (mode === 'shuffle') {
+    const shuffled = list.slice()
+
+    for (let index = shuffled.length - 1; index > 0; index--) {
+      const swap = Math.floor(Math.random() * (index + 1))
+      const current = shuffled[index]
+
+      shuffled[index] = shuffled[swap]
+      shuffled[swap] = current
+    }
+
+    return shuffled
+  }
+
+  return list.slice().sort(
+    (a, b) => (a.position.y - b.position.y) || (a.position.x - b.position.x)
+  )
+}
+
+function clearLearningTourTimer() {
+  if (learningTourTimer) {
+    clearTimeout(learningTourTimer)
+    learningTourTimer = null
+  }
+}
+
+function scheduleLearningTourAdvance() {
+  clearLearningTourTimer()
+
+  const tour = learningTour.value
+
+  if (!tour.active || !skillTreeSettingsStore.learningTourAuto) {
+    return
+  }
+
+  const stepMs = Math.min(
+    60000,
+    Math.max(2000, Number(skillTreeSettingsStore.learningTourAutoMs) || 7000)
+  )
+
+  learningTourTimer = setTimeout(() => {
+    if (!learningTour.value.active) {
+      return
+    }
+
+    if (learningTour.value.index < learningTour.value.ids.length - 1) {
+      goToLearningTourNode(learningTour.value.index + 1)
+    }
+  }, stepMs)
+}
+
+/**
+ * Klappt willentliche Fold-Tags auf dem Weg zum Ziel-Skill auf, damit die
+ * Automatik den Node wirklich sichtbar machen kann.
+ */
+function releaseLearningTourFolds(nodeId) {
+  const next = new Set(selfCollapsedNodeIds.value)
+
+  next.delete(nodeId)
+
+  let cursor = primaryParentMap.value.get(nodeId)
+  let guard = 0
+
+  while (cursor && guard < 64) {
+    next.delete(cursor)
+    cursor = primaryParentMap.value.get(cursor)
+    guard++
+  }
+
+  if (next.size !== selfCollapsedNodeIds.value.length) {
+    selfCollapsedNodeIds.value = [...next]
+  }
+}
+
+async function goToLearningTourNode(index) {
+  const tour = learningTour.value
+
+  if (!tour.active) {
+    return
+  }
+
+  const id = tour.ids[index]
+  const node = nodes.value.find(item => item.id === id)
+
+  if (!node) {
+    // Node inzwischen gelöscht/ausgeblendet: nächsten Eintrag versuchen.
+    if (index + 1 < tour.ids.length) {
+      return goToLearningTourNode(index + 1)
+    }
+
+    return
+  }
+
+  tour.index = index
+
+  expandAncestorsOf(node.id)
+  releaseLearningTourFolds(node.id)
+
+  await nextTick()
+
+  // Während des Aufklappens gestoppt/neu gestartet? Dann nicht mehr springen.
+  if (!tour.active || learningTour.value !== tour) {
+    return
+  }
+
+  cancelPendingTreeFit()
+
+  learningTourNavigating = true
+
+  try {
+    handleNodeClick({node})
+  } finally {
+    learningTourNavigating = false
+  }
+
+  const zoom = Math.min(2, Math.max(1.05, getViewport().zoom || 1))
+
+  setCenter(node.position.x, node.position.y, {
+    zoom,
+    duration: 420
+  })
+
+  scheduleLearningTourAdvance()
+}
+
+function startLearningTour(mode = 'recommended', options = {}) {
+  clearLearningTourTimer()
+
+  const queue = buildLearningTourQueue(mode, options.startNodeId)
+
+  if (queue.length === 0) {
+    Notify.create({
+      type: 'info',
+      message: 'Keine passenden Skills für diese Tour gefunden.',
+      timeout: 2400
+    })
+
+    return
+  }
+
+  if (isEditMode.value) {
+    isEditMode.value = false
+  }
+
+  detailEditMode.value = false
+
+  learningTour.value = {
+    active: true,
+    mode,
+    ids: queue.map(node => node.id),
+    index: 0
+  }
+
+  goToLearningTourNode(0)
+}
+
+function learningTourStep(delta) {
+  const tour = learningTour.value
+
+  if (!tour.active) {
+    return
+  }
+
+  const next = Math.min(
+    tour.ids.length - 1,
+    Math.max(0, tour.index + delta)
+  )
+
+  if (next !== tour.index) {
+    goToLearningTourNode(next)
+  }
+}
+
+function stopLearningTour() {
+  clearLearningTourTimer()
+  learningTour.value.active = false
+}
+
+/**
+ * Autoplay-Einstellung (an/aus, Zeit pro Skill) aus der Tour-Leiste:
+ * sofort anwenden, ohne die Tour neu zu starten.
+ */
+watch(
+  () => [
+    skillTreeSettingsStore.learningTourAuto,
+    skillTreeSettingsStore.learningTourAutoMs
+  ],
+  () => {
+    if (!learningTour.value.active) {
+      return
+    }
+
+    if (skillTreeSettingsStore.learningTourAuto) {
+      scheduleLearningTourAdvance()
+    } else {
+      clearLearningTourTimer()
+    }
+  }
+)
+
+function handleLearningTourKeydown(event) {
+  if (!learningTour.value.active || event.key !== 'Escape') {
+    return
+  }
+
+  event.preventDefault()
+  stopLearningTour()
+}
+
+watch(activeSkillTreeId, () => stopLearningTour())
+watch(isEditMode, value => {
+  if (value) {
+    stopLearningTour()
+  }
+})
+watch(detailEditMode, value => {
+  if (value) {
+    stopLearningTour()
+  }
+})
+
 function onPaneClick() {
+  stopLearningTour()
+
   selectedNode.value = null
   zoomFocusNodeId.value = null
   detailEditMode.value = false
@@ -15465,7 +17187,7 @@ function setEdgeType (edgeId, type) {
   ) {
     Notify.create({
       message:
-        'External Links, Referenzkarten und Sub-Trees unterstützen nur ' +
+        'External Links, Tree-Links und Sub-Trees unterstützen nur ' +
         '„Empfohlen“ und „Verwandt“.',
       color: 'negative'
     })
@@ -16200,6 +17922,20 @@ body.body--dark .skill-detail-panel {
   }
 }
 
+// FOKUS-MENÜ: kompakt – Titel ohne Extra-Abstand, Trenner randlos.
+.skill-focus-menu .q-item {
+  min-height: 32px;
+}
+
+.skill-focus-menu__title {
+  padding-top: 6px;
+  padding-bottom: 2px;
+}
+
+.skill-focus-menu__separator {
+  margin: 0;
+}
+
 // FOKUS-BADGE IM MENÜ: gleiche Optik wie am Skill-Node (Pille mit
 // Ziel-Icon + Anzeige-Stufe). Farbe folgt dem gespeicherten Wert:
 // 3 = Primärer Fokus, 2 = Sekundär, 1 = Beobachten, 0 = aus.
@@ -16379,6 +18115,18 @@ body.body--dark .skill-detail-panel__state-chip {
   opacity: 0.55;
 }
 
+/* Upload-Info: Format + MIME, klein und grau unter dem Feld. */
+.skill-detail-panel__image-menu-meta {
+  margin-top: 4px;
+
+  font-size: 10px;
+  line-height: 1.2;
+
+  color: color-mix(in srgb, currentColor 55%, transparent);
+
+  text-align: right;
+}
+
 .skill-export-option {
   margin-top: 8px;
 }
@@ -16474,6 +18222,48 @@ body.body--dark .skill-detail-panel__state-chip {
 .skill-detail-panel__title {
   font-size: 20px;
   font-weight: 700;
+}
+
+/* Fortschritt (Mastery + XP) als ein Block. */
+.skill-detail-panel__bars-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  margin-top: 0;
+  padding-bottom: 12px;
+
+  border-bottom: 1px dashed rgba(127, 127, 127, 0.3);
+
+  .skill-detail-panel__field {
+    margin-top: 0;
+  }
+
+  .skill-detail-panel__field-head {
+    margin-bottom: 4px;
+  }
+
+  label {
+    margin-bottom: 4px;
+
+    font-size: 11px;
+  }
+
+  .skill-detail-panel__level-caption {
+    margin-top: 2px;
+
+    font-size: 10px;
+  }
+}
+
+.skill-detail-panel .mastery-value {
+  margin-top: 2px;
+
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+
+  opacity: 0.62;
 }
 
 .skill-detail-panel__field {
@@ -16597,6 +18387,9 @@ body.body--dark .skill-detail-panel__state-chip {
   // dem Quasar-Standard. Hover/Rand sind leicht abgedunkelte Varianten.
   --skill-tree-toolbar-accent-hover: color-mix(in srgb, var(--q-primary) 82%, black);
   --skill-tree-toolbar-accent-border: color-mix(in srgb, var(--q-primary) 78%, black);
+  // Sekundärfläche der Aktions-Buttons (+, Layout): Grundzustand.
+  --skill-tree-toolbar-secondary-hover: color-mix(in srgb, var(--q-secondary) 82%, white);
+  --skill-tree-toolbar-secondary-border: color-mix(in srgb, var(--q-secondary) 78%, black);
   --skill-tree-toolbar-active-border: var(--q-primary);
   --skill-tree-toolbar-active-text: var(--q-primary);
 
@@ -16685,6 +18478,179 @@ body.body--dark .skill-detail-panel__state-chip {
   }
 }
 
+/* Toolbar-Hintergrund (Settings → Global → Toolbar-Design). */
+.skill-tree--toolbar-opacity .skill-tree-toolbar {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.62),
+    rgba(255, 255, 255, 0.46)
+  );
+
+  backdrop-filter: blur(10px);
+}
+
+.skill-tree--toolbar-transparent .skill-tree-toolbar {
+  background: transparent;
+
+  backdrop-filter: none;
+}
+
+.skill-tree--toolbar-opacity-borderless .skill-tree-toolbar,
+.skill-tree--toolbar-transparent-borderless .skill-tree-toolbar {
+  border-color: transparent;
+}
+
+body.body--dark .skill-tree--toolbar-opacity .skill-tree-toolbar {
+  background: linear-gradient(
+    180deg,
+    rgba(31, 31, 31, 0.72),
+    rgba(31, 31, 31, 0.5)
+  );
+}
+
+body.body--dark .skill-tree--toolbar-transparent .skill-tree-toolbar {
+  background: transparent;
+}
+
+body.body--dark .skill-tree--toolbar-opacity-borderless .skill-tree-toolbar,
+body.body--dark .skill-tree--toolbar-transparent-borderless .skill-tree-toolbar {
+  border-color: transparent;
+}
+
+/* Lern-Tour-Menü: dünne Optionen, feste Steuerleiste unten. */
+.skill-learn-menu__body {
+  display: flex;
+  flex-direction: column;
+
+  width: 260px;
+  max-height: min(60vh, 460px);
+}
+
+.skill-learn-menu__list {
+  flex: 1 1 auto;
+
+  min-height: 0;
+  padding: 2px 0;
+
+  overflow-y: auto;
+}
+
+.skill-learn-menu__list .q-item {
+  min-height: 32px;
+  padding: 3px 10px;
+
+  border-radius: 6px;
+
+  font-size: 12px;
+}
+
+.skill-learn-menu__list .q-item__label--header {
+  padding: 4px 10px 2px;
+
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+/* Kopfzeile ist ein Umschalter: beide Namen im Wechsel. */
+.skill-learn-menu__name {
+  cursor: pointer;
+  user-select: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--q-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--q-primary) 55%, transparent);
+    outline-offset: -2px;
+  }
+}
+
+.skill-learn-menu__footer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+
+  padding: 2px 4px;
+}
+
+.skill-learn-menu__footer .q-btn {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+}
+
+/* Lern-Tour: schwebende Schrittsteuerung, gleiche Karten-Optik wie Toolbar. */
+.skill-learn-bar {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  z-index: 1000;
+
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  max-width: calc(100% - 48px);
+  padding: 6px 8px;
+
+  border: 1px solid #ddd;
+  border-radius: 12px;
+
+  background: white;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+
+  color: #222;
+
+  transform: translateX(-50%);
+}
+
+.skill-learn-bar__meta {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+  max-width: 240px;
+  margin: 0 6px;
+}
+
+.skill-learn-bar__count {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+
+  opacity: 0.55;
+}
+
+.skill-learn-bar__title {
+  overflow: hidden;
+
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+body.body--dark .skill-learn-bar {
+  border-color: #444;
+
+  background: #24212c;
+  color: #fff;
+}
+
+@media (max-width: 600px) {
+  .skill-learn-bar {
+    top: 86px;
+    bottom: auto;
+
+    max-width: calc(100% - 16px);
+  }
+}
+
 // Mobile Bearbeitungsmenü: nur auf schmalen Screens sichtbar.
 .skill-tree-toolbar__mobile-menu {
   display: none;
@@ -16710,7 +18676,8 @@ body.body--dark .skill-detail-panel__state-chip {
     }
 
     // Ansicht: eine Zeile wie vorher, Select bleibt kompakt.
-    .skill-tree-toolbar__select {
+    .skill-tree-toolbar__select,
+    .skill-tree-toolbar__tree-btn {
       flex: 1 1 0;
       width: auto;
       min-width: 0 !important;
@@ -16797,7 +18764,20 @@ body.body--dark .skill-detail-panel__state-chip {
     box-shadow: inset 0 0 0 1px var(--q-primary);
   }
 
-  // Primäraktion (z. B. „+“): gleiche Optik wie der Layout-Button.
+  // Sekundäraktion (z. B. „+"): Ruhezustand, Primary erst bei offenem Menü.
+  &.skill-tree-toolbar__icon-btn--secondary {
+    background: var(--q-secondary) !important;
+    color: #ffffff !important;
+
+    border-color: var(--skill-tree-toolbar-secondary-border);
+
+    &:hover {
+      background: var(--skill-tree-toolbar-secondary-hover) !important;
+    }
+  }
+
+  // Primäraktion: gleiche Optik wie der Layout-Button, aber nur solange
+  // das zugehörige Menü offen ist.
   &.skill-tree-toolbar__icon-btn--accent {
     background: var(--q-primary) !important;
     color: #ffffff !important;
@@ -16954,17 +18934,60 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
   min-height: 36px;
   padding: 0 12px !important;
 
-  background: var(--q-primary) !important;
+  background: var(--q-secondary) !important;
   color: #ffffff !important;
 
-  border: 1px solid var(--skill-tree-toolbar-accent-border);
+  border: 1px solid var(--skill-tree-toolbar-secondary-border);
   border-radius: 8px;
 
   font-size: 14px !important;
   font-weight: 600;
 
   &:hover {
-    background: var(--skill-tree-toolbar-accent-hover) !important;
+    background: var(--skill-tree-toolbar-secondary-hover) !important;
+  }
+
+  // Dialog offen: Primary.
+  &.skill-tree-toolbar__action--accent {
+    background: var(--q-primary) !important;
+
+    border-color: var(--skill-tree-toolbar-accent-border);
+
+    &:hover {
+      background: var(--skill-tree-toolbar-accent-hover) !important;
+    }
+  }
+
+  // Nach „Layout anwenden“: Secondary-Fläche läuft als Gradient von links
+  // nach rechts über den Button (1,2 s, breiter als der Button).
+  &.skill-tree-toolbar__action--applying,
+  &.skill-tree-toolbar__action--applying:hover {
+    background-color: transparent !important;
+
+    background-image: linear-gradient(
+      90deg,
+      var(--q-secondary) 0%,
+      var(--q-secondary) 35%,
+      var(--q-primary) 65%,
+      var(--q-primary) 100%
+    ) !important;
+    background-repeat: no-repeat !important;
+    background-position: 100% 0 !important;
+    background-size: 300% 100% !important;
+
+    border-color: var(--q-secondary) !important;
+
+    animation: skill-layout-button-fade 1.2s ease-in-out forwards;
+  }
+}
+
+@keyframes skill-layout-button-fade {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0% 0;
   }
 }
 
@@ -17064,6 +19087,40 @@ body.body--dark .skill-edge-bubble__btn {
   }
 }
 
+// Toolbar-Auswahl als Button mit derselben Optik wie das frühere Select.
+.skill-tree-toolbar .skill-tree-toolbar__tree-btn {
+  min-width: 140px;
+  max-width: 200px;
+  height: 36px;
+  padding: 0 8px 0 10px;
+
+  background: #f5f5f5;
+  border: 0 !important;
+  border-radius: 8px;
+
+  box-shadow: none !important;
+
+  color: #222;
+
+  font-size: 14px;
+  text-transform: none;
+
+  justify-content: space-between;
+
+  :deep(.q-btn__content) {
+    justify-content: flex-start;
+    overflow: hidden;
+
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+body.body--dark .skill-tree-toolbar .skill-tree-toolbar__tree-btn {
+  background: #2a2a2a;
+  color: #f0f0f0;
+}
+
 // HINZUFÜGEN-MENÜ
 .skill-add-menu {
   padding: 4px 0;
@@ -17114,6 +19171,80 @@ body.body--dark .skill-edge-bubble__btn {
   }
 }
 
+/* Lupe links neben den Tabs: klein, dünn, nicht höher als die Tabs. */
+.skill-tree-menu__search-btn {
+  flex: 0 0 auto;
+
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0;
+}
+
+.skill-search {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  width: min(320px, 88vw);
+  padding: 8px;
+}
+
+.skill-search__sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.skill-search__sources :deep(.q-checkbox__label) {
+  font-size: 10px;
+}
+
+.skill-search__input {
+  font-size: 12px;
+}
+
+.skill-search__results {
+  max-height: min(45vh, 320px);
+
+  overflow-y: auto;
+}
+
+.skill-search__list {
+  padding: 0;
+}
+
+.skill-search__title {
+  overflow: hidden;
+
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.skill-search__snippet {
+  display: -webkit-box;
+
+  overflow: hidden;
+
+  font-size: 10px;
+  line-height: 1.35;
+
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.skill-search__empty {
+  padding: 12px 4px;
+
+  font-size: 11px;
+  text-align: center;
+
+  opacity: 0.6;
+}
+
 /* Sekundär-Icons rechts unter den Tabs (kontextabhängig + Menübreite). */
 .skill-tree-menu__icons {
   display: flex;
@@ -17134,6 +19265,60 @@ body.body--dark .skill-edge-bubble__btn {
   // Dadurch bleibt der "Skills"-Header bei offener Skilltrees-Section
   // sichtbar.
   overflow-y: auto;
+}
+
+// Trees: nur die Liste scrollt; Anlegen/Import/Export/Löschen bleiben fest.
+.skill-tree-menu__body--trees {
+  display: flex;
+  flex-direction: column;
+
+  padding: 0;
+
+  overflow: hidden;
+}
+
+// Kein Innenabstand: Kopf, Liste und Footer liegen bündig am Menürand.
+.skill-tree-menu__body--trees :deep(.skill-tree-manager__toolbar) {
+  padding: 4px 0;
+}
+
+.skill-tree-menu__body--trees :deep(.skill-tree-manager__list-card) {
+  padding: 0;
+}
+
+.skill-tree-menu__body--trees :deep(.skill-tree-manager__row) {
+  padding-right: 0;
+  padding-left: 6px;
+}
+
+.skill-tree-menu__body--trees :deep(.skill-tree-manager__create) {
+  padding: 0;
+}
+
+.skill-tree-menu__body--trees :deep(.skill-tree-list) {
+  display: flex;
+  flex-direction: column;
+
+  min-height: 0;
+}
+
+.skill-tree-menu__body--trees :deep(.skill-tree-manager) {
+  flex: 1 1 auto;
+
+  min-height: 0;
+}
+
+.skill-tree-menu__body--trees :deep(.skill-tree-manager__list-card) {
+  flex: 1 1 auto;
+
+  min-height: 0;
+  max-height: none;
+}
+
+.skill-tree-menu__footer-row {
+  flex-shrink: 0;
+
+  padding: 0;
 }
 
 // Chevron oben rechts: doppelte Breite, auf kleinen Screens begrenzt.
@@ -17613,10 +19798,15 @@ body.body--dark .skill-edge-bubble__btn {
 }
 
 .skill-tree-menu__danger {
-  margin-top: 8px;
-  padding-top: 8px;
+  padding: 0;
+}
 
-  border-top: 1px solid rgba(127, 127, 127, 0.25);
+// Löschen-Button bleibt einzeilig; lange Tree-Titel werden gekürzt.
+.skill-tree-menu__danger-btn :deep(.q-btn__content) {
+  overflow: hidden;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 // SETTINGS
@@ -17653,10 +19843,29 @@ body.body--dark .skill-edge-bubble__btn {
 
 .skill-tree-settings__section {
   padding: 6px 0 10px;
+
+  // Kompakte Sektion: nur Selects, keine Beschreibungen.
+  &--tight {
+    padding-top: 2px;
+    padding-bottom: 4px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
 }
 
 .skill-tree-settings__field {
   padding: 6px 16px 12px;
+
+  // Dünnes Feld ohne Hint (z. B. Dieser-Tree-Selects).
+  &--tight {
+    padding: 2px 16px;
+
+    :deep(.q-field--dense .q-field__control) {
+      min-height: 32px;
+    }
+  }
 
   // Einzeilige Felder: Label links, Bedienelement rechts.
   &--inline {
@@ -17678,6 +19887,111 @@ body.body--dark .skill-edge-bubble__btn {
   width: 100%;
 
   font-size: 13px;
+}
+
+/* Color-Design: fünf Rarity-Punkte statt Textlabel. */
+.skill-color-select :deep(.q-field__control) {
+  min-height: 28px;
+}
+
+.skill-color-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.skill-color-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  min-width: 0;
+}
+
+.skill-color-design-label {
+  overflow: hidden;
+
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  opacity: 0.8;
+}
+
+.skill-color-dot {
+  display: inline-block;
+
+  width: 10px;
+  height: 10px;
+
+  border-radius: 50%;
+
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+
+/* Other-Nodes-Designs: Rand-, Glow- und Flächenindikator je Option. */
+.skill-other-option__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  min-width: 0;
+}
+
+.skill-other-option__icons {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+}
+
+.skill-other-option__icon {
+  color: inherit;
+}
+
+.skill-other-option__icon--off {
+  opacity: 0.16;
+}
+
+.skill-other-option__surface {
+  display: inline-block;
+
+  width: 10px;
+  height: 10px;
+
+  border-radius: 50%;
+
+  box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.4);
+}
+
+.skill-other-option__surface--off {
+  background: transparent;
+
+  opacity: 0.18;
+}
+
+.skill-other-option__label {
+  overflow: hidden;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Glow-Systeme: Farbpunkte + Label in der Optionszeile. */
+.skill-glow-option__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  min-width: 0;
+}
+
+.skill-glow-option__label {
+  overflow: hidden;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .skill-tree-settings__option {
@@ -17773,8 +20087,56 @@ body.body--dark .skill-edge-bubble__btn {
   text-transform: uppercase;
 }
 
+/* Vorschau + Override-Zeilen im Dieser-Tree-Block. */
+.skill-tree-settings__appearance-preview {
+  padding: 0 16px 4px;
+
+  font-size: 10px;
+  line-height: 1.3;
+
+  opacity: 0.62;
+}
+
+.skill-tree-settings__override-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  padding: 2px 12px 2px 16px;
+
+  :deep(.q-field--dense .q-field__control) {
+    min-height: 32px;
+  }
+
+  .skill-tree-settings__select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+.skill-tree-settings__shape-toggle {
+  display: flex;
+
+  margin: 2px 16px 6px;
+
+  border-radius: 8px;
+
+  :deep(.q-btn) {
+    flex: 1 1 0;
+
+    min-height: 28px;
+    padding: 0 8px;
+
+    border-radius: 6px;
+
+    font-size: 11px;
+    font-weight: 600;
+  }
+}
+
 // Kleine Überschrift für abgegliederte Settings-Sektionen.
-.skill-tree-settings__section-title {  margin-top: 10px;
+.skill-tree-settings__section-title {
+  margin-top: 10px;
   margin-bottom: 6px;
 
   font-size: 11px;
@@ -17841,6 +20203,17 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__icon-btn {
     box-shadow: inset 0 0 0 1px var(--q-primary);
   }
 
+  &.skill-tree-toolbar__icon-btn--secondary {
+    background: var(--q-secondary) !important;
+    color: #ffffff !important;
+
+    border-color: var(--skill-tree-toolbar-secondary-border);
+
+    &:hover {
+      background: var(--skill-tree-toolbar-secondary-hover) !important;
+    }
+  }
+
   &.skill-tree-toolbar__icon-btn--accent {
     background: var(--q-primary) !important;
     color: #ffffff !important;
@@ -17854,13 +20227,43 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__icon-btn {
 }
 
 body.body--dark .skill-tree-toolbar .skill-tree-toolbar__action {
-  background: var(--q-primary) !important;
+  background: var(--q-secondary) !important;
   color: #ffffff !important;
 
-  border-color: var(--skill-tree-toolbar-accent-border);
+  border-color: var(--skill-tree-toolbar-secondary-border);
 
   &:hover {
-    background: var(--skill-tree-toolbar-accent-hover) !important;
+    background: var(--skill-tree-toolbar-secondary-hover) !important;
+  }
+
+  &.skill-tree-toolbar__action--accent {
+    background: var(--q-primary) !important;
+
+    border-color: var(--skill-tree-toolbar-accent-border);
+
+    &:hover {
+      background: var(--skill-tree-toolbar-accent-hover) !important;
+    }
+  }
+
+  &.skill-tree-toolbar__action--applying,
+  &.skill-tree-toolbar__action--applying:hover {
+    background-color: transparent !important;
+
+    background-image: linear-gradient(
+      90deg,
+      var(--q-secondary) 0%,
+      var(--q-secondary) 35%,
+      var(--q-primary) 65%,
+      var(--q-primary) 100%
+    ) !important;
+    background-repeat: no-repeat !important;
+    background-position: 100% 0 !important;
+    background-size: 300% 100% !important;
+
+    border-color: var(--q-secondary) !important;
+
+    animation: skill-layout-button-fade 1.2s ease-in-out forwards;
   }
 }
 
@@ -17915,7 +20318,7 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
 
 // Gemeinsame Textblöcke (Beschreibung + Notiz) – eigene Komponente.
 .skill-detail-panel__description-area {
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
 .skill-detail-panel__note-edit {
@@ -17992,7 +20395,7 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
 }
 
 .skill-detail-panel__level-segment {
-  height: 7px;
+  height: 6px;
 
   border-radius: var(--skill-node-mastery-radius);
 
@@ -18024,13 +20427,13 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   0 0 4px rgba(56, 189, 248, 0.55);
 }
 
-.skill-detail-panel__level-track--xp
+.skill-detail-panel__level-track--xp,
 .skill-detail-panel__level-segment--filled {
   background: linear-gradient(90deg, #0284c7, #67e8f9);
   box-shadow: 0 0 4px rgba(56, 189, 248, 0.6);
 }
 
-.skill-detail-panel__level-track--xp
+.skill-detail-panel__level-track--xp,
 .skill-detail-panel__level-segment--max {
   background: linear-gradient(90deg, #0ea5e9, #a5f3fc) !important;
   box-shadow: 0 0 8px rgba(103, 232, 249, 0.75) !important;
@@ -18046,7 +20449,7 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
 }
 
 .skill-detail-panel__level-progress {
-  margin-top: 8px;
+  margin-top: 5px;
 }
 
 .skill-detail-panel__level-jump {
@@ -18343,8 +20746,182 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__select {
   }
 }
 
+/* Fortschritts-Balken mit Inset-Labels (HP-Bar-Stil). */
+.skill-detail-panel__stat-bar {
+  --stat-color: var(--skill-detail-rarity-color, #7c3aed);
+  --stat-glow: color-mix(in srgb, var(--stat-color) 60%, transparent);
+
+  position: relative;
+
+  height: 30px;
+
+  overflow: hidden;
+
+  border-radius: max(6px, var(--skill-node-mastery-radius, 6px));
+
+  background:
+    linear-gradient(
+      180deg,
+      rgba(17, 24, 39, 0.5),
+      rgba(17, 24, 39, 0.36)
+    );
+
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+
+  &--xp {
+    --stat-color: #38bdf8;
+    --stat-glow: rgba(56, 189, 248, 0.55);
+  }
+
+  &--shine .skill-detail-panel__stat-fill::before {
+    animation-duration: 2.6s;
+  }
+}
+
+.skill-detail-panel__stat-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+
+  overflow: hidden;
+
+  border-radius: inherit;
+
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--stat-color) 62%, #000) 0%,
+    var(--stat-color) 45%,
+    color-mix(in srgb, var(--stat-color) 55%, #fff) 100%
+  );
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.22),
+    0 0 14px var(--stat-glow);
+
+  transition: width 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+
+  // Schimmer läuft nur über die gefüllte Fläche.
+  &::before {
+    content: '';
+
+    position: absolute;
+    top: 0;
+    bottom: 0;
+
+    width: 42%;
+
+    background: linear-gradient(
+      100deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.32) 48%,
+      transparent 100%
+    );
+
+    transform: translateX(-160%) skewX(-18deg);
+
+    animation: skill-detail-stat-shine 4.2s ease-in-out infinite;
+
+    pointer-events: none;
+  }
+
+  // Feine Glitzerpunkte auf der gefüllten Fläche.
+  &::after {
+    content: '';
+
+    position: absolute;
+    inset: 0;
+
+    background:
+      radial-gradient(circle at 16% 32%, rgba(255, 255, 255, 0.7) 0 1px, transparent 2px),
+      radial-gradient(circle at 54% 70%, rgba(255, 255, 255, 0.45) 0 1px, transparent 2px),
+      radial-gradient(circle at 82% 36%, rgba(255, 255, 255, 0.6) 0 1px, transparent 2px);
+
+    animation: skill-detail-stat-glitter 3.6s ease-in-out infinite;
+
+    pointer-events: none;
+  }
+
+  &--bump {
+    transform-origin: left center;
+
+    animation: skill-detail-bar-bump 560ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}
+
+.skill-detail-panel__stat-content {
+  position: relative;
+  z-index: 1;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  height: 100%;
+  padding: 0 10px;
+
+  color: #fff;
+
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.85),
+    0 0 8px rgba(0, 0, 0, 0.45);
+}
+
+.skill-detail-panel__stat-title {
+  overflow: hidden;
+
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.skill-detail-panel__stat-value {
+  flex-shrink: 0;
+
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+@keyframes skill-detail-stat-shine {
+  0% {
+    transform: translateX(-160%) skewX(-18deg);
+  }
+
+  55%,
+  100% {
+    transform: translateX(320%) skewX(-18deg);
+  }
+}
+
+@keyframes skill-detail-stat-glitter {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skill-detail-panel__stat-fill::before,
+  .skill-detail-panel__stat-fill::after {
+    animation: none;
+  }
+}
+
 .skill-detail-panel__mastery-bar {
-  height: 7px;
+  height: 6px;
 
   background: rgba(0, 0, 0, 0.15);
 

@@ -10,13 +10,39 @@
     <div class="skill-expand-menu__body">
       <template v-if="collapsed">
         <q-btn
+          v-if="branchCollapsed"
           v-close-popup
           dense
           flat
           no-caps
           align="left"
           class="skill-expand-menu__option full-width"
-          label="Alles ausklappen"
+          icon="mdi-chevron-down"
+          label="Nur diesen Knoten ausklappen (Folds behalten)"
+          @click="emit('expand-keep-folded')"
+        />
+
+        <q-btn
+          v-close-popup
+          dense
+          flat
+          no-caps
+          align="left"
+          class="skill-expand-menu__option full-width"
+          icon="mdi-chevron-double-down"
+          label="Eine Ebene ausklappen"
+          @click="emit('expand-one-level')"
+        />
+
+        <q-btn
+          v-close-popup
+          dense
+          flat
+          no-caps
+          align="left"
+          class="skill-expand-menu__option full-width"
+          icon="mdi-arrow-expand-vertical"
+          label="Alles unter diesem Node ausklappen"
           @click="emit('expand-all')"
         />
 
@@ -27,20 +53,9 @@
           no-caps
           align="left"
           class="skill-expand-menu__option full-width"
-          label="Eine Ebene ausklappen"
-          @click="emit('expand-one-level')"
-        />
-
-        <q-btn
-          v-if="branchCollapsed"
-          v-close-popup
-          dense
-          flat
-          no-caps
-          align="left"
-          class="skill-expand-menu__option full-width"
-          label="Nur Zweig ausklappen (Folds behalten)"
-          @click="emit('expand-keep-folded')"
+          icon="mdi-file-tree-outline"
+          label="Gesamten Tree ausklappen"
+          @click="emit('expand-tree')"
         />
 
         <template v-if="items.length > 0">
@@ -120,6 +135,7 @@ const emit = defineEmits([
   'expand-all',
   'expand-one-level',
   'expand-keep-folded',
+  'expand-tree',
   'expand-folded'
 ])
 
@@ -154,7 +170,7 @@ defineExpose({ openMenu, closeMenu })
   gap: 2px;
 
   min-width: 240px;
-  max-width: 320px;
+  max-width: 360px;
   padding: 4px;
 }
 
@@ -165,11 +181,27 @@ defineExpose({ openMenu, closeMenu })
 
   text-align: left;
 
+  :deep(.q-icon) {
+    font-size: 16px;
+  }
+
   :deep(.q-btn__content) {
+    flex-wrap: nowrap;
     justify-content: flex-start;
 
-    white-space: normal;
+    min-width: 0;
+
+    white-space: nowrap;
+    overflow: hidden;
     text-align: left;
+  }
+
+  :deep(.q-btn__content > span) {
+    min-width: 0;
+    overflow: hidden;
+
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

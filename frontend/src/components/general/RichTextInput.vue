@@ -1,5 +1,11 @@
 <template>
-  <div class="rich-text-input">
+  <div
+    class="rich-text-input"
+    @dblclick="handleMultiDoubleClick"
+    @copy="handleMultiCopy"
+    @focusout="handleEditorFocusOut"
+    @keydown="handleEditorKeydown"
+  >
     <q-editor
       ref="editorRef"
       class="rich-text-input__editor"
@@ -18,7 +24,88 @@
       @update:model-value="updateValue"
       @focus="emit('focus', $event)"
       @blur="emit('blur', $event)"
-    />
+    >
+      <!-- Textfarbe: eigener, dünner Picker statt Quasars Icon-Dropdown. -->
+      <template #rich-text-color>
+        <q-btn
+          class="rich-text-input__color-trigger"
+          icon="mdi-format-color-text"
+          dense
+          flat
+          size="sm"
+          :disable="readonly || disable"
+          :style="activeTextColor ? {color: activeTextColor} : null"
+          aria-label="Textfarbe"
+        >
+          <q-tooltip>Textfarbe</q-tooltip>
+
+          <q-menu
+            anchor="bottom left"
+            self="top left"
+            class="rich-text-input__color-menu"
+          >
+            <!-- Dünne Swatch-Leiste oben, gleiche Farben wie die Liste. -->
+            <div class="rich-text-input__color-swatches">
+              <q-btn
+                v-for="option in textColorOptions"
+                :key="`color-swatch-${option.value}`"
+                class="rich-text-input__color-swatch-btn"
+                flat
+                dense
+                round
+                v-close-popup
+                :aria-label="option.label"
+                @click="applyTextColor(option)"
+              >
+                <span
+                  class="rich-text-input__color-swatch"
+                  :class="{
+                    'rich-text-input__color-swatch--default': !option.swatch
+                  }"
+                  :style="option.swatch
+                    ? {background: option.swatch}
+                    : null"
+                />
+
+                <q-tooltip>{{ option.label }}</q-tooltip>
+              </q-btn>
+            </div>
+
+            <q-separator />
+
+            <q-list dense class="rich-text-input__color-list">
+              <q-item
+                v-for="option in textColorOptions"
+                :key="`color-item-${option.value}`"
+                class="rich-text-input__color-item"
+                clickable
+                v-close-popup
+                @click="applyTextColor(option)"
+              >
+                <q-item-section avatar>
+                  <span
+                    class="rich-text-input__color-dot"
+                    :class="{
+                      'rich-text-input__color-swatch--default': !option.swatch
+                    }"
+                    :style="option.swatch
+                      ? {background: option.swatch}
+                      : null"
+                  />
+                </q-item-section>
+
+                <q-item-section
+                  class="rich-text-input__color-label"
+                  :style="option.swatch ? {color: option.swatch} : null"
+                >
+                  {{ option.label }}
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
+      </template>
+    </q-editor>
 
     <q-dialog
       v-model="csvDialog"
@@ -81,6 +168,119 @@
 <script setup>
 import {computed, ref} from 'vue'
 import {csvToTableHtml, sanitizeRichText} from '@/utils/richText'
+import {useRichTextMultiSelection} from '@/composables/useRichTextMultiSelection'
+
+const {
+  clear: clearMultiSelection,
+  handleDoubleClick: handleMultiDoubleClick,
+  handleCopy: handleMultiCopy
+} = useRichTextMultiSelection()
+
+// Fokus verlässt den Editor (oder die App) → Zusatzauswahl immer lösen.
+function handleEditorFocusOut(event) {
+  const next = event.relatedTarget
+
+  if (next && event.currentTarget.contains(next)) {
+    return
+  }
+
+  clearMultiSelection()
+}
+
+function isEditorContentTarget(target) {
+  return Boolean(target?.closest?.('.q-editor__content'))
+}
+
+function clearColorStyles(scope) {
+  if (!scope?.querySelectorAll) {
+    return
+  }
+
+  scope.querySelectorAll('font, [style]').forEach(element => {
+    if (element.tagName === 'FONT') {
+      element.removeAttribute('color')
+    }
+
+    element.style?.removeProperty('color')
+
+    if (element.getAttribute('style') === '') {
+      element.removeAttribute('style')
+    }
+  })
+}
+
+function isVisuallyEmpty(element) {
+  return String(element?.textContent ?? '')
+    .replace(/[\s\u200B-\u200D\uFEFF]/g, '') === ''
+}
+
+/**
+ * Enter beginnt einen neuen Block. Die Textfarbe des vorherigen Blocks
+ * darf nicht mitwandern: neuer Absatz + Farbe auf Default (inherit)
+ * zurücksetzen. Shift/Ctrl/Cmd/Alt+Enter bleiben unverändert.
+ */
+function handleEditorKeydown(event) {
+  if (
+    event.key !== 'Enter' ||
+    event.shiftKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.isComposing ||
+    event.keyCode === 229 ||
+    !isEditorContentTarget(event.target)
+  ) {
+    return
+  }
+
+  const editor = editorRef.value
+  const contentEl = editor?.getContentEl?.()
+
+  if (!editor || !contentEl) {
+    return
+  }
+
+  event.preventDefault()
+
+  document.execCommand('insertParagraph')
+
+  const selection = window.getSelection()
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null
+
+  if (!range || !contentEl.contains(range.startContainer)) {
+    return
+  }
+
+  const anchor = range.startContainer.nodeType === 3
+    ? range.startContainer.parentElement
+    : range.startContainer
+
+  let block = anchor?.closest?.('div,p,li,blockquote,h1,h2,h3,h4,h5,h6')
+
+  if (!block || !contentEl.contains(block)) {
+    return
+  }
+
+  // Nur einen frisch angelegten, leeren Block bereinigen – niemals
+  // bestehenden Text entfärben.
+  if (!isVisuallyEmpty(block)) {
+    return
+  }
+
+  clearColorStyles(block)
+
+  // Leere Wrapper zwischen Block und Inhalt (z. B. geklontes <font>)
+  // ebenfalls von der Farbe befreien.
+  let cursor = block.parentElement
+
+  while (cursor && cursor !== contentEl) {
+    if (isVisuallyEmpty(cursor)) {
+      clearColorStyles(cursor)
+    }
+
+    cursor = cursor.parentElement
+  }
+}
 
 // Textfarben: QEditor bringt dafür keinen fertigen Toolbar-Eintrag mit,
 // `foreColor` ist aber ein natives contenteditable-Kommando.
@@ -173,18 +373,7 @@ const props = defineProps({
     type: Array,
     default: () => [
       ['bold', 'italic', 'underline'],
-      [{
-        icon: 'mdi-format-color-text',
-        fixedIcon: true,
-        options: [
-          'color-default',
-          'color-red',
-          'color-orange',
-          'color-green',
-          'color-blue',
-          'color-purple'
-        ]
-      }],
+      ['rich-text-color'],
       ['unordered', 'ordered'],
       ['insert-csv-table'],
       ['removeFormat', 'undo', 'redo']
@@ -223,6 +412,43 @@ const emit = defineEmits([
 ])
 
 const editorRef = ref(null)
+
+// Textfarben für den eigenen Toolbar-Picker (Swatch-Leiste + Liste).
+const textColorOptions = [
+  {value: 'color-default', label: 'Standard', swatch: null},
+  {value: 'color-red', label: 'Rot', swatch: '#ef4444'},
+  {value: 'color-orange', label: 'Orange', swatch: '#f97316'},
+  {value: 'color-green', label: 'Grün', swatch: '#16a34a'},
+  {value: 'color-blue', label: 'Blau', swatch: '#2563eb'},
+  {value: 'color-purple', label: 'Violett', swatch: '#a855f7'}
+]
+
+// Zuletzt gesetzte Farbe: färbt das Toolbar-Icon als Rückmeldung.
+const activeTextColor = ref(null)
+
+function applyTextColor(option) {
+  const editor = editorRef.value
+
+  if (!editor || props.readonly || props.disable) {
+    return
+  }
+
+  if (option.swatch) {
+    editor.runCmd('foreColor', option.swatch)
+    activeTextColor.value = option.swatch
+
+    return
+  }
+
+  // Standard: aktuelle Textfarbe des Editors (hell/dunkel) übernehmen.
+  const contentEl = editor.getContentEl?.() ?? editor.contentRef?.value
+
+  if (contentEl) {
+    editor.runCmd('foreColor', getComputedStyle(contentEl).color)
+  }
+
+  activeTextColor.value = null
+}
 
 // CSV-Import-Dialog
 const csvDialog = ref(false)
@@ -441,6 +667,75 @@ defineExpose({
     :deep(.q-editor) {
       border-radius: 8px;
     }
+  }
+
+  // Textfarben-Picker: dünner Trigger, kompaktes Menü mit Swatch-Leiste.
+  &__color-trigger {
+    min-height: 28px;
+    padding: 0 4px;
+  }
+
+  &__color-menu {
+    min-width: 156px;
+  }
+
+  &__color-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+
+    padding: 6px 8px;
+  }
+
+  &__color-swatch-btn {
+    width: 20px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0;
+  }
+
+  &__color-swatch {
+    display: block;
+
+    width: 15px;
+    height: 15px;
+
+    border-radius: 50%;
+
+    box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.5);
+  }
+
+  &__color-dot {
+    display: block;
+
+    width: 12px;
+    height: 12px;
+
+    border-radius: 50%;
+
+    box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.5);
+  }
+
+  &__color-swatch--default {
+    border: 1px dashed currentColor;
+
+    box-shadow: none;
+
+    opacity: 0.65;
+  }
+
+  &__color-list {
+    padding: 2px 0;
+  }
+
+  &__color-item {
+    min-height: 28px;
+
+    font-size: 12px;
+  }
+
+  &__color-label {
+    font-weight: 600;
   }
 
   &__csv-dialog {

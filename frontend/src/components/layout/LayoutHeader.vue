@@ -1,8 +1,12 @@
 <template>
   <q-header
     :elevated="!$q.dark.isActive"
-    :class="{ 'layout-header--hidden': !headerVisible, 'layout-header--instant': instant }"
-    :style="{ background: headerBackground }"
+    :class="{
+      'layout-header--hidden': !headerVisible,
+      'layout-header--instant': instant,
+      [`layout-header--design-${headerDesign}`]: headerDesign !== 'default'
+    }"
+    :style="headerStyle"
     @mouseenter="layoutHeaderStore.setHeaderHovered(true)"
     @mouseleave="layoutHeaderStore.setHeaderHovered(false)"
   >
@@ -169,11 +173,25 @@ const headerBackground = computed(
   () => resolveHeaderGradient(storeConfig.settings.headerGradient).css
 )
 
+// Header-Design: `default` nutzt den Verlauf inline; alle anderen Varianten
+// legen ihre Optik als CSS-Klasse über einen Pseudo-Hintergrund.
+const headerDesign = computed(
+  () => storeConfig.settings.headerDesign ?? 'default'
+)
+
+const headerStyle = computed(() => ({
+  '--header-bg': headerBackground.value,
+  background: headerDesign.value === 'default'
+    ? headerBackground.value
+    : 'transparent'
+}))
+
 // Header-Verhalten: auto | hidden | pinned | scroll (data/headerModes.js)
 const headerMode = computed(() => storeConfig.settings.headerMode ?? 'auto')
 
-// Website-Vollbild (nicht das Player-Vollbild)
-const isFullscreen = computed(() => AppFullscreen.isActive)
+// Website-Vollbild (nicht das Player-Vollbild). F11 kennt die
+// AppFullscreen-API nicht – der gemeinsame Config-Merker schon.
+const isFullscreen = computed(() => storeConfig.fullscreen)
 
 // Scroll-/Gesten-Logik gibt es nur im Modus 'scroll'.
 const scrollMode = computed(() => headerMode.value === 'scroll')
@@ -548,4 +566,130 @@ function endEdgePull() {
 .layout-header--instant {
   transition: none !important;
 }
+
+/* region HEADER-DESIGNS (data/headerDesigns.js) */
+
+.layout-header--design-glass50,
+.layout-header--design-glass50-blur,
+.layout-header--design-glass25-blur,
+.layout-header--design-glass10-blur,
+.layout-header--design-line,
+.layout-header--design-line-glow,
+.layout-header--design-ghost,
+.layout-header--design-tint,
+.layout-header--design-neon {
+  position: relative;
+
+  background: transparent !important;
+}
+
+.layout-header--design-glass50::before,
+.layout-header--design-glass50-blur::before,
+.layout-header--design-glass25-blur::before,
+.layout-header--design-glass10-blur::before,
+.layout-header--design-line::before,
+.layout-header--design-line-glow::before,
+.layout-header--design-ghost::before,
+.layout-header--design-tint::before,
+.layout-header--design-neon::before {
+  content: '';
+
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+
+  background: var(--header-bg);
+  pointer-events: none;
+}
+
+.layout-header--design-glass50::before {
+  opacity: 0.5;
+}
+
+.layout-header--design-glass50-blur::before {
+  opacity: 0.5;
+  backdrop-filter: blur(10px);
+}
+
+.layout-header--design-glass25-blur::before {
+  opacity: 0.25;
+  backdrop-filter: blur(12px);
+}
+
+.layout-header--design-glass10-blur::before {
+  opacity: 0.1;
+  backdrop-filter: blur(14px);
+}
+
+.layout-header--design-line {
+  border-bottom: 1px solid var(--q-primary);
+}
+
+.layout-header--design-line::before {
+  opacity: 0.1;
+  backdrop-filter: blur(14px);
+}
+
+.layout-header--design-line-glow {
+  border-bottom: 1px solid var(--q-primary);
+  box-shadow:
+    0 2px 0 var(--q-primary),
+    0 8px 24px color-mix(in srgb, var(--q-primary) 40%, transparent);
+}
+
+.layout-header--design-line-glow::before {
+  opacity: 0.1;
+  backdrop-filter: blur(14px);
+}
+
+.layout-header--design-ghost {
+  border: 1px solid var(--q-primary);
+  box-shadow:
+    inset 0 0 18px color-mix(in srgb, var(--q-primary) 18%, transparent),
+    0 10px 26px color-mix(in srgb, var(--q-primary) 26%, transparent);
+}
+
+.layout-header--design-ghost::before {
+  opacity: 0;
+  backdrop-filter: blur(16px);
+}
+
+/* Kreativ 9: getöntes Glas mit kräftigem Primary-Verlauf. */
+.layout-header--design-tint::before {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--q-primary) 38%, transparent),
+    color-mix(in srgb, var(--q-primary) 10%, transparent)
+  );
+  backdrop-filter: blur(12px);
+}
+
+/* Kreativ 10: Neon-Kanten oben und unten mit doppeltem Glow. */
+.layout-header--design-neon {
+  border-top: 1px solid var(--q-primary);
+  border-bottom: 1px solid var(--q-primary);
+  box-shadow:
+    0 -1px 12px color-mix(in srgb, var(--q-primary) 55%, transparent),
+    0 1px 14px color-mix(in srgb, var(--q-primary) 55%, transparent);
+}
+
+.layout-header--design-neon::before {
+  opacity: 0;
+  backdrop-filter: blur(10px);
+}
+
+.layout-header--design-glass50 :deep(.q-toolbar),
+.layout-header--design-glass50-blur :deep(.q-toolbar),
+.layout-header--design-glass25-blur :deep(.q-toolbar),
+.layout-header--design-glass10-blur :deep(.q-toolbar),
+.layout-header--design-line :deep(.q-toolbar),
+.layout-header--design-line-glow :deep(.q-toolbar),
+.layout-header--design-ghost :deep(.q-toolbar),
+.layout-header--design-tint :deep(.q-toolbar),
+.layout-header--design-neon :deep(.q-toolbar) {
+  position: relative;
+  z-index: 1;
+}
+
+/* endregion */
 </style>

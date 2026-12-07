@@ -1157,8 +1157,17 @@ function submit(event) {
   width: 100%;
 }
 
+// Trigger am Panel-Ende: Geometrie wie der Beschreibungs-Block (10 px
+// Radius, 1 px Rand), Rand/Glow in der Rarity-Farbe des Detail-Panels.
 .skill-track-menu__trigger {
   width: 100%;
+
+  box-sizing: border-box;
+
+  border: 1px solid var(--skill-detail-rarity-color, #7c3aed);
+  border-radius: 10px;
+
+  box-shadow: var(--skill-detail-glow, 0 0 10px rgba(124, 58, 237, 0.3));
 }
 
 // Dialog-Karte: eigene Breite/Höhe, nur der Inhalt scrollt.

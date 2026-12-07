@@ -364,6 +364,24 @@ body.body--dark .vue-flow__node .skill-node.skill-node--design-neon-shadow-inset
   pointer-events: none;
 }
 
+/*
+ * Icon-Nodes haben keine Bildfläche. Die Inset-Kante liegt deshalb auf
+ * der Icon-Ebene (voller Node-Bereich, transparent) – oberhalb der
+ * Node-Fläche und unter dem Glyph.
+ */
+.skill-tree--neon-shadow-inset .skill-node .skill-node__cover-icon,
+.skill-tree--neon-full-body .skill-node .skill-node__cover-icon,
+.skill-tree--neon-full-body-borderless .skill-node .skill-node__cover-icon,
+.skill-node--design-neon-shadow-inset .skill-node__cover-icon,
+.skill-node--design-neon-full-body .skill-node__cover-icon,
+.skill-node--design-neon-full-body-borderless .skill-node__cover-icon {
+  border-radius: inherit;
+
+  box-shadow: var(--skill-node-inner-border);
+
+  pointer-events: none;
+}
+
 .skill-tree--neon-shadow-inset .skill-node__state,
 .skill-node--design-neon-shadow-inset .skill-node__state {
   background: rgba(6, 7, 13, 0.35);
@@ -666,6 +684,96 @@ body.body--dark .vue-flow__node .skill-node.skill-node--design-neon-full-body-bo
  * Jungle-Grün/Gelb/Orange. Kanten, Detail-Panel und Nodes lesen
  * dieselben `--skill-node-color-*`/`--skill-node-glow-*`.
  * ───────────────────────────────────────────────────────────── */
+/* Inset-Kante zusätzlich direkt am Node setzen (höhere Spezifität als
+ * generische Node-Regeln) – dadurch bleibt sie auch bei Icon-Nodes und
+ * in fremden CSS-Reihenfolgen erhalten. */
+.skill-tree--neon-shadow-inset .vue-flow__node .skill-node,
+.vue-flow__node .skill-node.skill-node--design-neon-shadow-inset {
+  --skill-node-inner-border:
+    inset 0 0 0 1px var(--skill-node-rarity-color),
+    inset 0 0 30px var(--skill-node-rarity-color);
+}
+
+.skill-tree--neon-full-body .vue-flow__node .skill-node,
+.vue-flow__node .skill-node.skill-node--design-neon-full-body {
+  --skill-node-inner-border:
+    inset 0 0 0 1px var(--skill-node-rarity-color),
+    inset 0 0 64px var(--skill-node-rarity-color);
+}
+
+.skill-tree--neon-full-body-borderless .vue-flow__node .skill-node,
+.vue-flow__node .skill-node.skill-node--design-neon-full-body-borderless {
+  --skill-node-inner-border:
+    inset 0 0 64px var(--skill-node-rarity-color);
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * DÄMPFUNG INAKTIVER NODES
+ *
+ * Gleiche Struktur, nur andere Stärke: verfügbare/gesperrte/gemeistert-
+ * aus Nodes werden stärker oder schwächer abgedunkelt.
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--dim-off .skill-node {
+  --dim-available-opacity: 1;
+  --dim-locked-opacity: 1;
+  --dim-solid-opacity: 1;
+  --dim-mastered-opacity: 1;
+  --dim-available-filter: none;
+  --dim-locked-filter: none;
+  --dim-solid-filter: none;
+  --dim-mastered-filter: none;
+}
+
+.skill-tree--dim-soft .skill-node {
+  --dim-available-opacity: 0.7;
+  --dim-locked-opacity: 0.45;
+  --dim-solid-opacity: 0.62;
+  --dim-mastered-opacity: 0.75;
+  --dim-available-filter: grayscale(0.65);
+  --dim-locked-filter: grayscale(0.8);
+  --dim-solid-filter: grayscale(0.55);
+  --dim-mastered-filter: saturate(0.7) brightness(0.92);
+}
+
+.skill-tree--dim-strong .skill-node {
+  --dim-available-opacity: 0.3;
+  --dim-locked-opacity: 0.08;
+  --dim-solid-opacity: 0.25;
+  --dim-mastered-opacity: 0.35;
+  --dim-available-filter: grayscale(1);
+  --dim-locked-filter: grayscale(1);
+  --dim-solid-filter: grayscale(1);
+  --dim-mastered-filter: saturate(0.3) brightness(0.7);
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * NODE-FORM: RUND (nur Skill-Nodes)
+ *
+ * Design/Color/Glow bleiben unverändert; nur die Node-Fläche wird zum
+ * Kreis (feste 160×160 statt 160×148).
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--node-shape-round .vue-flow__node .skill-node {
+  width: 160px;
+  height: 160px;
+  min-width: 160px;
+  min-height: 160px;
+
+  padding: 16px;
+
+  border-radius: 50%;
+}
+
+.skill-tree--node-shape-round .vue-flow__node .skill-node .skill-node__title:not(.skill-node__title--pill):not(.skill-node__title--sizer) {
+  max-width: 84%;
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * TITEL AUSBLENDEN (nur Skill-Nodes)
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--node-titles-hidden .skill-node .skill-node__title {
+  display: none;
+}
+
 /* ─────────────────────────────────────────────────────────────
  * ANSICHTSMODUS: CHEVRONS
  *
@@ -701,4 +809,17 @@ body.body--dark .vue-flow__node .skill-node.skill-node--design-neon-full-body-bo
   --skill-node-glow-legendary: 0 0 28px color-mix(in srgb, var(--skill-node-color-legendary) 80%, transparent);
   --skill-node-glow-mastered: 0 0 28px color-mix(in srgb, var(--skill-node-color-mastered) 82%, transparent);
   --skill-node-glow-mastered-strong: 0 0 38px color-mix(in srgb, var(--skill-node-color-mastered) 92%, transparent);
+}
+
+
+/* Lern-Tour: alle Skills außer dem aktuellen abdunkeln, danach normal. */
+.skill-tree--learning-tour .skill-node {
+  opacity: 0.22 !important;
+
+  transition: opacity 0.25s ease;
+}
+
+.skill-tree--learning-tour .vue-flow__node.detail-selected .skill-node,
+.skill-tree--learning-tour .vue-flow__node.selected .skill-node {
+  opacity: 1 !important;
 }

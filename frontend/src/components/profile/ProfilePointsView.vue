@@ -25,7 +25,7 @@
           <div class="profile-points__head">
             <q-icon
               :name="slot.stat.icon"
-              :color="slot.stat.color"
+              :color="colorFor(slot.stat)"
               size="20px"
             />
 
@@ -44,7 +44,7 @@
 
           <q-linear-progress
             :value="barValue(statValue(slot.stat))"
-            :color="slot.stat.color"
+            :color="colorFor(slot.stat)"
             size="6px"
             rounded
             track-color="transparent"
@@ -84,7 +84,7 @@
                 <q-item-section avatar>
                   <q-icon
                     :name="scope.opt.icon"
-                    :color="scope.opt.color"
+                    :color="colorFor(scope.opt)"
                   />
                 </q-item-section>
 
@@ -124,9 +124,11 @@ import {
   CHARACTER_POINT_BAR_MAX,
   CHARACTER_POINT_STATS,
   MAX_CHARACTER_POINT_SLOTS,
+  characterPointColor,
   characterPointShort,
   resolveCharacterPointStat
 } from '@/data/profile/characterPoints'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 
 const props = defineProps({
   points: {
@@ -140,6 +142,16 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update-points'])
+
+const configStore = useSkillTreeSettingsStore()
+
+const characterPointPalette = computed(
+  () => configStore.characterPointPalette || 'default'
+)
+
+function colorFor(stat) {
+  return characterPointColor(stat, characterPointPalette.value)
+}
 
 const selectedStats = computed(
   () => props.points

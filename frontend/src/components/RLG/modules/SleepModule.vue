@@ -23,10 +23,9 @@
       <q-btn
         class="toolbar-btn sleep-goal-btn q-mr-xs"
         flat
-        dense
         round
-        size="sm"
         icon="mdi-target"
+        :style="goalButtonStyle"
         :aria-label="$t('RLG.sleep.goalLabel')"
       >
         <q-tooltip :delay="500">{{ $t('RLG.sleep.goalLabel') }}</q-tooltip>
@@ -622,8 +621,33 @@
         </div>
       </div>
 
-      <!-- Per-day statistics (newest first) -->
-      <div v-if="dayRows.length" class="sleep-days q-mt-sm">
+      <!-- Liste: 3 Tage, Chevron erweitert auf 7 -->
+      <div v-if="dayRows.length" class="sleep-days__more">
+        <q-btn
+          class="toolbar-btn"
+          flat
+          round
+          dense
+          size="sm"
+          :icon="dayListDays === 3 ? 'mdi-chevron-down' : 'mdi-chevron-up'"
+          @click="toggleDayListDays"
+        >
+          <q-tooltip :delay="300">
+            {{ dayListDays === 3
+              ? $t('RLG.sleep.show7Days')
+              : $t('RLG.sleep.show3Days') }}
+          </q-tooltip>
+        </q-btn>
+      </div>
+
+      <!-- Per-day statistics (newest last, scrollbar für alle Tage) -->
+      <div
+        v-if="dayRows.length"
+        ref="sleepDaysScrollRef"
+        class="sleep-days-scroll"
+        :style="{ maxHeight: dayListMaxHeight }"
+      >
+        <div class="sleep-days q-mt-sm">
         <!-- Links: Datum + Zeiten -->
         <div
           v-for="(row, index) in dayRows"
@@ -631,10 +655,50 @@
           class="sleep-day__label"
           :style="{gridRow: `${index + 1}`}"
         >
-          <div class="sleep-day__date">{{ formatDayLabel(row.date) }}</div>
+          <div class="sleep-day__date-row">
+            <span class="sleep-day__date">{{ formatDayLabel(row.date) }}</span>
+
+            <span
+              v-if="row.quality !== null"
+              class="sleep-day__quality-inline"
+              :class="{ 'sleep-day__quality-inline--old': isOlderThanRecent(row) }"
+            >
+              {{ row.quality }} %
+            </span>
+          </div>
+
+          <!-- Bar direkt unter dem Datum, dünn und ohne Padding. -->
+          <div
+            v-if="!dayQualityInline && row.quality !== null"
+            class="sleep-day__quality"
+          >
+            <span class="sleep-day__quality-track">
+              <span
+                class="sleep-day__quality-fill"
+                :style="{ width: `${row.quality}%` }"
+              />
+            </span>
+          </div>
+
           <div class="sleep-day__times">
             {{ formatTime(row.start) }} → {{ formatTime(row.end) }}
           </div>
+        </div>
+
+        <!-- Ein Klickbereich über der gesamten Tageszeiten-Spalte. -->
+        <div
+          class="sleep-day__label-hit"
+          role="button"
+          tabindex="0"
+          :style="{gridRow: `1 / span ${dayRows.length}`}"
+          @click="toggleDayQualityView"
+          @keydown.enter.prevent="toggleDayQualityView"
+        >
+          <q-tooltip :delay="400">
+            {{ dayQualityInline
+              ? $t('RLG.sleep.showQualityBar')
+              : $t('RLG.sleep.showQualityInline') }}
+          </q-tooltip>
         </div>
 
         <!-- Mitte: NUR die Balken in einem gemeinsamen Glow-Wrapper -->
@@ -645,8 +709,18 @@
           touch-mode="sticky"
           border-radius="8px"
           class="sleep-days__bars"
+          :class="{
+            'sleep-days__bars--time': dayBarMode === 'time',
+            'sleep-days__bars--quality': dayBarMode === 'qualityCenter'
+          }"
+          clickable
           :style="{gridRow: `1 / span ${dayRows.length}`}"
+          @click="toggleDayBarMode"
         >
+          <q-tooltip :delay="400">
+            {{ dayBarHint }}
+          </q-tooltip>
+
           <div class="sleep-days__bars-list">
             <div
               v-for="row in dayRows"
@@ -654,9 +728,36 @@
               class="sleep-day__bar-slot"
             >
               <div class="sleep-day__bar">
-                <div class="sleep-day__fill" :style="{width: barWidth(row)}"/>
+                <div
+                  class="sleep-day__fill"
+                  :class="{ 'sleep-day__fill--old': isOlderThanRecent(row) }"
+                  :style="dayBarStyle(row)"
+                />
               </div>
+
+              <span
+                v-if="dayBarMode === 'qualityCenter'"
+                class="sleep-day__bar-value"
+              >
+                {{ row.quality !== null ? `${row.quality} %` : '—' }}
+              </span>
             </div>
+          </div>
+
+          <div
+            v-if="dayBarMode === 'duration'"
+            class="sleep-days__bars-scale"
+          >
+            <span>0 h</span>
+            <span>{{ maxDurationLabel }}</span>
+          </div>
+
+          <div
+            v-else-if="dayBarMode === 'time'"
+            class="sleep-days__bars-scale"
+          >
+            <span>{{ earliestSleepLabel }}</span>
+            <span>{{ latestWakeLabel }}</span>
           </div>
         </GlowWrapper>
 
@@ -669,6 +770,7 @@
         >
           {{ formatDuration(row.duration / 1000) }}
           <span v-if="row.count > 1" class="sleep-day__count">· {{ row.count }}×</span>
+        </div>
         </div>
       </div>
 
@@ -724,6 +826,21 @@
               <div class="sleep-history__kind">{{ kindLabel(entry.kind) }}</div>
               <div class="sleep-history__when">
                 {{ formatDayLabel(new Date(entry.at)) }} · {{ formatTime(entry.at) }}
+              </div>
+
+              <div
+                v-if="entry.kind === 'wake' && Number.isFinite(Number(entry.quality))"
+                class="sleep-history__quality"
+              >
+                <span class="sleep-history__quality-track">
+                  <span
+                    class="sleep-history__quality-fill"
+                    :style="{ width: `${entry.quality}%` }"
+                  />
+                </span>
+                <span class="sleep-history__quality-text">
+                  {{ $t('RLG.sleep.qualityLabel') }} {{ entry.quality }} %
+                </span>
               </div>
             </div>
 
@@ -838,6 +955,56 @@
           />
         </div>
 
+        <!-- Optional: Selbsteinschätzung „ausgeschlafen“ (nur Aufwachen,
+             nur letzte 3 Tage). Leer = nicht erfasst. -->
+        <div
+          v-if="canEditQuality"
+          class="sleep-quality"
+        >
+          <div class="row items-center no-wrap">
+            <div class="sleep-quality__label">
+              {{ $t('RLG.sleep.qualityLabel') }}
+            </div>
+
+            <q-space/>
+
+            <span class="sleep-quality__value">
+              {{ entryDialog.quality }} %
+            </span>
+          </div>
+
+          <div class="sleep-quality__bar">
+            <q-slider
+              v-model="entryDialog.quality"
+              class="sleep-quality__slider"
+              :min="0"
+              :max="100"
+              :step="5"
+              :thumb-size="'0px'"
+              :track-size="'20px'"
+              color="transparent"
+            />
+
+            <div
+              class="sleep-quality__fill"
+              :style="{ clipPath: `inset(0 ${100 - entryDialog.quality}% 0 0)` }"
+              aria-hidden="true"
+            />
+
+            <div
+              class="sleep-quality__filled"
+              :style="{ width: `${entryDialog.quality}%` }"
+              aria-hidden="true"
+            >
+              <div class="sleep-quality__shine"/>
+            </div>
+
+            <div class="sleep-quality__text" aria-hidden="true">
+              {{ entryDialog.quality }} %
+            </div>
+          </div>
+        </div>
+
         <div v-if="entryError" class="text-negative text-caption">
           {{ entryError }}
         </div>
@@ -870,6 +1037,7 @@ import {debounce, useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
 import {useRLGSettingsStore} from '@/stores/RLG/settings-store'
+import {useStoreConfig} from '@/stores/storeConfig'
 import {useRLGPagesStore} from '@/stores/RLG/page-store'
 import {useStoreSleep} from '@/stores/RLG/storeSleep'
 
@@ -905,6 +1073,7 @@ const props = defineProps({
 const $q = useQuasar()
 const {t, locale} = useI18n()
 const rlgSettingsStore = useRLGSettingsStore()
+const storeConfig = useStoreConfig()
 const rlgPagesStore = useRLGPagesStore()
 const sleepStore = useStoreSleep()
 
@@ -940,16 +1109,23 @@ const quickSession = reactive({
 })
 
 /**
- * Kopiert einen Zeitpunkt auf den Folgetag (gleiche Uhrzeit, Datum +1).
+ * Gleiche Uhrzeit wie der letzte Eintrag, aber auf den letzten 24 Stunden
+ * relativ zu jetzt abgebildet: Liegt die Uhrzeit heute noch in der Zukunft,
+ * gehört sie zu gestern.
  * @param {number} timestamp
  * @returns {number}
  */
-function nextDayAt(timestamp) {
-  const date = new Date(timestamp)
+function lastClockWithin24h(timestamp) {
+  const last = new Date(timestamp)
+  const candidate = new Date()
 
-  date.setDate(date.getDate() + 1)
+  candidate.setHours(last.getHours(), last.getMinutes(), 0, 0)
 
-  return date.getTime()
+  if (candidate.getTime() > Date.now()) {
+    candidate.setDate(candidate.getDate() - 1)
+  }
+
+  return candidate.getTime()
 }
 
 /**
@@ -961,7 +1137,7 @@ function openQuickSession(kind) {
 
   quickSession[kind] = {
     baseAt: now.value,
-    lastAt: last ? nextDayAt(last.at) : null,
+    lastAt: last ? lastClockWithin24h(last.at) : null,
     offsets: {}
   }
 }
@@ -995,7 +1171,7 @@ function quickCards(kind) {
   const options = [
     {
       key: 'last',
-      // Kopie der letzten Zeit auf den Folgetag (Datum +1, gleiche Uhrzeit).
+      // Gleiche Uhrzeit wie zuletzt, abgebildet auf die letzten 24 h.
       label: t('RLG.sleep.quickLikeLast'),
       baseAt: session.lastAt
     },
@@ -1042,8 +1218,13 @@ const entryDialog = reactive({
   id: null,
   kind: 'sleep',
   date: getLocalDateKey(),
-  time: ''
+  time: '',
+  // Optionale Selbsteinschätzung „ausgeschlafen“ (nur Aufwachen).
+  quality: 0
 })
+
+// Qualität ist immer editierbar (nur für Aufwachen).
+const canEditQuality = computed(() => entryDialog.kind === 'wake')
 
 // Hover/Tap-Zustand des Rhythmus-Charts
 const timelineHover = ref(null)
@@ -1077,13 +1258,17 @@ const modelData = computed(() => {
 // Zeitraum der Statistik (im Modul gespeichert, nicht in den RLG-Settings)
 const rangeDays = computed({
   get: () => {
-    const value = Number(modelData.value.rangeDays)
+    const value = Number(storeConfig.settings.sleepRangeDays)
+
     return RANGES.includes(value) ? value : DEFAULT_RANGE
   },
   set: (value) => {
-    modelData.value.rangeDays = RANGES.includes(Number(value))
+    const next = RANGES.includes(Number(value))
       ? Number(value)
       : DEFAULT_RANGE
+
+    storeConfig.settings.sleepRangeDays = next
+    storeConfig.saveStore()
   }
 })
 
@@ -1093,6 +1278,18 @@ const rangeOptions = computed(() =>
     label: t('RLG.sleep.rangeShort', {count: value})
   }))
 )
+
+// Ziel-Button exakt so hoch wie der Zeitraum-Select daneben.
+const goalButtonStyle = computed(() => {
+  const size = rlgSettingsStore.settings.modulesDense ? '32px' : '40px'
+
+  return {
+    width: size,
+    height: size,
+    minWidth: size,
+    minHeight: size
+  }
+})
 
 // Ziele als "HH:MM" im Modul gespeichert. Leer = kein Ziel (inaktiv).
 const goalWake = computed({
@@ -1163,6 +1360,9 @@ const dayRows = computed(() => {
   const rows = new Map()
 
   for (const session of rangeSessions.value) {
+    const hasQuality = Number.isFinite(Number(session.quality))
+    const quality = hasQuality ? Number(session.quality) : 0
+
     const row = rows.get(session.dateKey)
 
     if (!row) {
@@ -1172,7 +1372,10 @@ const dayRows = computed(() => {
         start: session.start,
         end: session.end,
         duration: session.duration,
-        count: 1
+        count: 1,
+        qualitySum: quality,
+        qualityCount: hasQuality ? 1 : 0,
+        qualities: hasQuality ? [quality] : []
       })
 
       continue
@@ -1182,10 +1385,81 @@ const dayRows = computed(() => {
     row.end = Math.max(row.end, session.end)
     row.duration += session.duration
     row.count += 1
+
+    if (hasQuality) {
+      row.qualitySum += quality
+      row.qualityCount += 1
+      row.qualities.push(quality)
+    }
   }
 
-  return [...rows.values()].sort((a, b) => b.end - a.end)
+  return [...rows.values()]
+  .map(row => ({
+    ...row,
+    quality: row.qualityCount > 0
+      ? Math.round(row.qualitySum / row.qualityCount)
+      : null
+  }))
+  .sort((a, b) => a.end - b.end)
 })
+
+// Liste: max. 7 Zeilen gleichzeitig; bei 14/30 Tagen starten wir mit 3
+// sichtbaren Zeilen und scrollen nach unten (neueste). Chevron: 3 ↔ 7.
+const dayListDays = ref(3)
+
+const sleepDaysScrollRef = ref(null)
+
+const recentStartIndex = computed(() =>
+  Math.max(0, dayRows.value.length - 3)
+)
+
+function isOlderThanRecent(row) {
+  const index = dayRows.value.indexOf(row)
+
+  return index >= 0 && index < recentStartIndex.value
+}
+
+function toggleDayListDays() {
+  dayListDays.value = dayListDays.value === 3 ? 7 : 3
+}
+
+const dayListMaxHeight = computed(() => {
+  const extra = dayListDays.value === 3 ? 50 : 0
+
+  return `${(dayListDays.value * 38) + extra}px`
+})
+
+async function scrollDayListToBottom() {
+  await nextTick()
+
+  const element = sleepDaysScrollRef.value
+
+  if (element) {
+    element.scrollTop = element.scrollHeight
+  }
+}
+
+// Wochenansicht zeigt 7, sonst 3; bei 14/30 bleibt es bei 3 + Scrollen.
+watch(
+  () => rangeDays.value,
+  (days) => {
+    dayListDays.value = days === 7 ? 7 : 3
+    scrollDayListToBottom()
+  }
+)
+
+watch(
+  () => [dayRows.value.length, dayListDays.value],
+  () => scrollDayListToBottom()
+)
+
+// Tageszeiten-Spalte: Klick wechselt zwischen Prozent neben dem Datum
+// (Default, ohne Bar) und der Quality-Bar unter den Zeiten.
+const dayQualityInline = ref(true)
+
+function toggleDayQualityView() {
+  dayQualityInline.value = !dayQualityInline.value
+}
 
 // Erfasste Nächte im Zeitraum (Tage mit mind. einer gültigen Session)
 const coverage = computed(() => {
@@ -1202,6 +1476,12 @@ const coverage = computed(() => {
 const maxDuration = computed(() =>
   Math.max(1, ...dayRows.value.map(row => row.duration))
 )
+
+const maxDurationLabel = computed(() => {
+  const hours = maxDuration.value / (60 * 60 * 1000)
+
+  return `${hours.toLocaleString(locale.value, {maximumFractionDigits: 1})} h`
+})
 
 const averages = computed(() => {
   const list = rangeSessions.value
@@ -1809,6 +2089,7 @@ function openNewEntry(kind) {
   entryDialog.kind = kind ?? (sleepStore.isSleeping ? 'wake' : 'sleep')
   entryDialog.date = getLocalDateKey(current)
   entryDialog.time = formatTimeInput(current)
+  entryDialog.quality = 0
 }
 
 /**
@@ -1823,6 +2104,11 @@ function openEditEntry(entry) {
   entryDialog.kind = entry.kind
   entryDialog.date = getLocalDateKey(date)
   entryDialog.time = formatTimeInput(date)
+
+  const quality = Number(entry.quality)
+  entryDialog.quality = entry.kind === 'wake' && Number.isFinite(quality)
+    ? quality
+    : 0
 }
 
 /**
@@ -1834,14 +2120,19 @@ function saveEntryDialog() {
   }
 
   const at = entryTimestamp.value
+  const qualityValue = Number(entryDialog.quality)
+  const quality = entryDialog.kind === 'wake' && qualityValue > 0
+    ? qualityValue
+    : null
 
   if (entryDialog.id) {
     sleepStore.updateEntry(entryDialog.id, {
       kind: entryDialog.kind,
-      at
+      at,
+      quality
     })
   } else {
-    sleepStore.addEntry(entryDialog.kind, at)
+    sleepStore.addEntry(entryDialog.kind, at, quality)
   }
 
   now.value = Date.now()
@@ -2223,6 +2514,116 @@ function barWidth(row) {
   return `${Math.max(4, Math.round((row.duration / maxDuration.value) * 100))}%`
 }
 
+// Drei Ansichten im Wechsel: Dauer → Zeitfenster → Qualität (mittig).
+const DAY_BAR_MODES = ['duration', 'time', 'qualityCenter']
+
+const dayBarMode = ref('duration')
+
+function toggleDayBarMode() {
+  const index = DAY_BAR_MODES.indexOf(dayBarMode.value)
+
+  dayBarMode.value = DAY_BAR_MODES[(index + 1) % DAY_BAR_MODES.length]
+}
+
+const dayBarHint = computed(() => {
+  if (dayBarMode.value === 'time') {
+    return t('RLG.sleep.barsTime')
+  }
+
+  if (dayBarMode.value === 'qualityCenter') {
+    return t('RLG.sleep.barsQualityCenter')
+  }
+
+  return t('RLG.sleep.barsDuration')
+})
+
+function clockMinutes(timestamp) {
+  const date = new Date(timestamp)
+
+  return (date.getHours() * 60) + date.getMinutes()
+}
+
+// Einschlafzeit relativ zum Aufwachtag: nach Mitternacht negative Minuten.
+function rowStartMinutes(row) {
+  const start = clockMinutes(row.start)
+  const end = clockMinutes(row.end)
+
+  return start >= end ? start - 1440 : start
+}
+
+// Achse: früheste Einschlafzeit → späteste Aufwachzeit.
+const timeAxis = computed(() => {
+  if (!dayRows.value.length) {
+    return null
+  }
+
+  const starts = dayRows.value.map(rowStartMinutes)
+  const ends = dayRows.value.map(row => clockMinutes(row.end))
+
+  return {
+    min: Math.min(...starts),
+    max: Math.max(...ends)
+  }
+})
+
+const earliestSleepLabel = computed(() => {
+  const axis = timeAxis.value
+
+  if (!axis) {
+    return ''
+  }
+
+  const row = dayRows.value.find(item => rowStartMinutes(item) === axis.min)
+
+  return row ? formatTime(row.start) : ''
+})
+
+const latestWakeLabel = computed(() => {
+  const axis = timeAxis.value
+
+  if (!axis) {
+    return ''
+  }
+
+  const row = dayRows.value.find(item => clockMinutes(item.end) === axis.max)
+
+  return row ? formatTime(row.end) : ''
+})
+
+// Balken je Ansicht: Zeitfenster liegt als Segment zwischen Start und Ende,
+// Dauer/Qualität füllen von links.
+function dayBarStyle(row) {
+  if (dayBarMode.value === 'time') {
+    const axis = timeAxis.value
+
+    if (!axis || axis.max <= axis.min) {
+      return {left: '0%', width: '0%'}
+    }
+
+    const span = axis.max - axis.min
+    const start = rowStartMinutes(row)
+    const end = clockMinutes(row.end)
+    const left = ((start - axis.min) / span) * 100
+    const width = ((end - axis.min) / span) * 100 - left
+
+    return {
+      left: `${Math.max(0, Math.min(100, left))}%`,
+      width: `${Math.max(0, Math.min(100, width))}%`
+    }
+  }
+
+  if (dayBarMode.value === 'qualityCenter') {
+    const quality = Math.max(0, Math.min(100, Number(row.quality) || 0))
+
+    return {
+      left: `${(100 - quality) / 2}%`,
+      width: `${quality}%`
+    }
+  }
+
+  return {left: '0%', width: barWidth(row)}
+}
+
 // endregion
 </script>
 
@@ -2374,6 +2775,11 @@ body.body--light .sleep-add-btn:focus-visible {
 
   // Leicht grauer Hintergrund, etwas heller als die Karte bzw. der Dialog.
   background: rgba(255, 255, 255, 0.06);
+}
+
+/* Ziel-Button: Größe kommt dynamisch aus `goalButtonStyle` (Select-Höhe). */
+.sleep-goal-btn {
+  flex: none;
 }
 
 /* Ziel-Panel im Header: zwei kompakte Zeilen mit Zeit + Reset. */
@@ -2702,9 +3108,49 @@ body.body--light .sleep-timeline__tooltip {
   min-width: 0;
 }
 
+.sleep-day__date-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
 .sleep-day__date {
   font-size: 0.75rem;
   line-height: 1.2;
+}
+
+.sleep-day__quality-inline {
+  margin-left: auto;
+
+  font-size: 0.6rem;
+  line-height: 1.2;
+  white-space: nowrap;
+
+  /* Farbe wie der Quality-Bar-Verlauf (Text-Clipping). */
+  color: transparent;
+  background: linear-gradient(90deg, #9fc6f0, #c3b1f2 70%, #eef2ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.sleep-day__quality-inline--old {
+  background: linear-gradient(90deg, #7794b8, #8f81b4 70%, #b0b5cf);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* Ein Klickbereich über der gesamten linken Spalte (wie die Balken). */
+.sleep-day__label-hit {
+  grid-column: 1;
+  z-index: 2;
+
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.sleep-day__label-hit:hover {
+  background: color-mix(in srgb, currentColor 5%, transparent);
 }
 
 .sleep-day__times {
@@ -2712,6 +3158,188 @@ body.body--light .sleep-timeline__tooltip {
   line-height: 1.2;
   opacity: 0.6;
   white-space: nowrap;
+}
+
+/* Qualitätsbalken je Tag: dünner Strich direkt unter dem Datum. */
+.sleep-day__quality {
+  display: block;
+
+  margin: 0;
+  padding: 0;
+}
+
+.sleep-day__quality-track {
+  position: relative;
+
+  display: block;
+
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+
+  border-radius: 999px;
+  background: color-mix(in srgb, #a9b8e8 22%, transparent);
+}
+
+.sleep-day__quality-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+
+  border-radius: inherit;
+  background: linear-gradient(90deg, #9fc6f0, #c3b1f2 70%, #eef2ff);
+  box-shadow: 0 0 6px color-mix(in srgb, #b7c6ff 60%, transparent);
+}
+
+/* Tageszeiten-Zeile: die ganze Spalte ist die Klickfläche. */
+
+/* Verlauf: Qualität direkt am Aufwach-Eintrag. */
+.sleep-history__quality {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.sleep-history__quality-track {
+  position: relative;
+
+  width: 52px;
+  height: 4px;
+  overflow: hidden;
+
+  border-radius: 999px;
+  background: color-mix(in srgb, #a9b8e8 22%, transparent);
+}
+
+.sleep-history__quality-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+
+  border-radius: inherit;
+  background: linear-gradient(90deg, #9fc6f0, #c3b1f2 70%, #eef2ff);
+  box-shadow: 0 0 6px color-mix(in srgb, #b7c6ff 60%, transparent);
+}
+
+.sleep-history__quality-text {
+  font-size: 0.6rem;
+  line-height: 1;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+/* Dialog: „Ausgeschlafen“-Leiste. */
+.sleep-quality {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sleep-quality__label {
+  font-size: 0.8rem;
+}
+
+.sleep-quality__value {
+  min-width: 38px;
+
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  opacity: 0.8;
+}
+
+.sleep-quality__bar {
+  position: relative;
+  overflow: hidden;
+
+  height: 20px;
+
+  border-radius: 999px;
+  background: color-mix(in srgb, #a9b8e8 16%, transparent);
+}
+
+.sleep-quality__slider {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.sleep-quality__slider .q-slider__track-container {
+  padding: 0;
+}
+
+/* Quasar legt sonst einen grauen Schleier (innerer Track/Schatten) über
+ * die obere Hälfte der eigenen Leiste. */
+.sleep-quality__slider .q-slider__track {
+  background: transparent !important;
+  border-radius: inherit;
+}
+
+.sleep-quality__slider .q-slider__inner {
+  background: transparent !important;
+  border-radius: inherit;
+}
+
+.sleep-quality__slider .q-slider__selection {
+  background: transparent !important;
+  box-shadow: none;
+}
+
+/* Fester Verlauf über die volle Bar, per clip-path auf den Wert gekürzt:
+   bei 10 % ist nur das linke Zehntel des Verlaufs sichtbar. */
+.sleep-quality__fill {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+
+  border-radius: inherit;
+  background: linear-gradient(90deg, #9fc6f0, #c3b1f2 65%, #eef2ff);
+  box-shadow: 0 0 10px color-mix(in srgb, #b7c6ff 55%, transparent);
+}
+
+/* Schimmer nur über dem gefüllten Teil: Clip folgt der Prozentbreite. */
+.sleep-quality__filled {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sleep-quality__shine {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  left: 0;
+
+  height: 2px;
+
+  pointer-events: none;
+  opacity: 0.7;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.85),
+    rgba(255, 255, 255, 0.35) 45%,
+    rgba(255, 255, 255, 0)
+  );
+}
+
+.sleep-quality__text {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #f4f6ff;
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 
 // Der Wrapper umfasst NUR die Balken-Spalte (nicht Datum/Dauer) und
@@ -2731,13 +3359,31 @@ body.body--light .sleep-timeline__tooltip {
   gap: 4px;
 }
 
+/* Skala unter den Dauer-Balken: 0 h bis längste Nacht im Zeitraum. */
+.sleep-days__bars-scale {
+  display: flex;
+  justify-content: space-between;
+
+  margin-top: 4px;
+  padding: 0 2px;
+
+  font-size: 0.6rem;
+  line-height: 1;
+  opacity: 0.55;
+}
+
 .sleep-day__bar-slot {
   height: 32px;
   display: flex;
   align-items: center;
+  gap: 6px;
 }
 
 .sleep-day__bar {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+
   width: 100%;
   height: 8px;
   border-radius: 999px;
@@ -2745,10 +3391,84 @@ body.body--light .sleep-timeline__tooltip {
   overflow: hidden;
 }
 
+.sleep-days__bars {
+  cursor: pointer;
+}
+
 .sleep-day__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+
   height: 100%;
   border-radius: 999px;
   background: color-mix(in srgb, var(--q-primary) 70%, transparent);
+
+  transition: width 0.25s ease, left 0.25s ease;
+}
+
+/* Ansicht „Zeitraum": Segment zwischen Einschlafen und Aufwachen;
+   letzte 3 Tage Primary wie in der Dauer-Ansicht, ältere Secondary. */
+.sleep-days__bars--time .sleep-day__bar {
+  background: color-mix(in srgb, var(--q-secondary) 12%, transparent);
+}
+
+.sleep-days__bars--time .sleep-day__fill {
+  background: color-mix(in srgb, var(--q-primary) 70%, transparent);
+}
+
+/* Ansicht „Qualität": gleiche Längen-Logik wie Dauer, Optik der Quality-Bar. */
+.sleep-days__bars--quality .sleep-day__bar {
+  background: color-mix(in srgb, #a9b8e8 22%, transparent);
+}
+
+.sleep-days__bars--quality .sleep-day__fill {
+  background: linear-gradient(90deg, #9fc6f0, #c3b1f2 70%, #eef2ff);
+  box-shadow: 0 0 6px color-mix(in srgb, #b7c6ff 60%, transparent);
+}
+
+/* Älter als die letzten 3 Tage: gedämpfte Secondary-Füllung;
+   die letzten 3 Tage bleiben hell (Primary/Secondary/Quality-Gradient). */
+.sleep-day__fill--old,
+.sleep-days__bars--time .sleep-day__fill--old {
+  background: color-mix(in srgb, var(--q-secondary) 40%, transparent);
+}
+
+.sleep-days__bars--quality .sleep-day__fill--old {
+  background: linear-gradient(90deg, #7794b8, #8f81b4 70%, #b0b5cf);
+  box-shadow: 0 0 4px rgba(110, 120, 170, 0.3);
+}
+
+/* Chevron über der Tagesliste: 3 ↔ 7 Tage. */
+.sleep-days__more {
+  display: flex;
+  justify-content: flex-end;
+
+  margin-top: 6px;
+}
+
+/* Tagesliste: max. 7 Zeilen sichtbar, restliche Tage scrollbar. */
+.sleep-days-scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sleep-day__bar-value {
+  flex: 0 0 auto;
+
+  min-width: 34px;
+
+  font-size: 0.6rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+
+  color: transparent;
+  background: linear-gradient(90deg, #9fc6f0, #c3b1f2 70%, #eef2ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .sleep-day__duration {

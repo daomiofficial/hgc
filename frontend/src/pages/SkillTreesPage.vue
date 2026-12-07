@@ -42,6 +42,7 @@ function openTree(tree) {
   }
 
   settings.activeSkillTreeId = id
+  settings.markSkillTreeUsed(id)
   router.push('/skill-tree')
 }
 </script>

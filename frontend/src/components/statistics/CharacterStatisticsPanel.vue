@@ -283,6 +283,7 @@ import {useCharacterStats} from '@/composables/useCharacterStats'
 import {
   CHARACTER_POINT_BAR_MAX,
   CHARACTER_POINT_STATS,
+  characterPointColor,
   characterPointShort
 } from '@/data/profile/characterPoints'
 import {resolveHeaderGradient} from '@/data/headerGradients'
@@ -373,6 +374,10 @@ const masteryLevelTotal = computed(() => (
 const pointStats = computed(() => (
   CHARACTER_POINT_STATS.map(stat => ({
     ...stat,
+    color: characterPointColor(
+      stat,
+      skillTreeSettingsStore.characterPointPalette || 'default'
+    ),
     value: Number(stats.value.characterPoints?.[stat.id]) || 0
   }))
 ))

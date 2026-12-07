@@ -40,8 +40,14 @@ export const QUESTLINE_TRIGGERS = [
   {
     value: 'time-window',
     label: 'Zu einer Uhrzeit',
-    description: 'Löst einmal pro Tag im Zeitfenster ab der gewählten Uhrzeit aus.',
+    description: 'Löst einmal pro Tag rund um die gewählte Uhrzeit aus – mit Vor- und Nachlauf in Minuten.',
     icon: 'mdi-clock-outline'
+  },
+  {
+    value: 'wake-window',
+    label: 'Tagesanfang (Aufwachzeit)',
+    description: 'Löst einmal pro Tag rund um deine durchschnittliche Aufwachzeit aus (Sleep-Modul, letzte 14 Tage). Vor-/Nachlauf wie beim Uhrzeit-Trigger.',
+    icon: 'mdi-weather-sunny'
   },
   {
     value: 'storyline-route',
@@ -64,11 +70,17 @@ export const DEFAULT_QUESTLINE_INTERVAL_MINUTES = 120
 export const MIN_QUESTLINE_INTERVAL_MINUTES = 15
 export const MAX_QUESTLINE_INTERVAL_MINUTES = 24 * 60
 
-// Uhrzeit-Fenster: einmal pro Tag ab `timeOfDay`, Default 2 Stunden.
+// Uhrzeit-Fenster: einmal pro Tag um `timeOfDay`, mit Vor-/Nachlauf.
 export const DEFAULT_QUESTLINE_TIME_OF_DAY = '12:00'
 export const DEFAULT_QUESTLINE_TIME_WINDOW_MINUTES = 120
 export const MIN_QUESTLINE_TIME_WINDOW_MINUTES = 15
 export const MAX_QUESTLINE_TIME_WINDOW_MINUTES = 12 * 60
+
+// Vor-/Nachlauf in Minuten (24 h = 1440 max).
+export const DEFAULT_QUESTLINE_WINDOW_BEFORE_MINUTES = 120
+export const DEFAULT_QUESTLINE_WINDOW_AFTER_MINUTES = 240
+export const MIN_QUESTLINE_WINDOW_OFFSET_MINUTES = 0
+export const MAX_QUESTLINE_WINDOW_OFFSET_MINUTES = 24 * 60
 
 export function normalizeQuestlineIntervalMinutes(value) {
   const parsed = Number(value)
@@ -121,6 +133,48 @@ export function normalizeQuestlineTimeWindowMinutes(value) {
     MAX_QUESTLINE_TIME_WINDOW_MINUTES,
     Math.max(MIN_QUESTLINE_TIME_WINDOW_MINUTES, Math.round(parsed))
   )
+}
+
+/**
+ * Vorlauf vor dem Zeitpunkt (Minuten). 0 = kein Vorlauf.
+ *
+ * @param {*} value
+ * @returns {number}
+ */
+export function normalizeQuestlineWindowBeforeMinutes(value) {
+  const parsed = Number(value)
+
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return DEFAULT_QUESTLINE_WINDOW_BEFORE_MINUTES
+  }
+
+  return Math.min(
+    MAX_QUESTLINE_WINDOW_OFFSET_MINUTES,
+    Math.max(0, Math.round(parsed))
+  )
+}
+
+/**
+ * Nachlauf nach dem Zeitpunkt (Minuten). Fällt ohne eigenen Wert auf das
+ * alte `timeWindowMinutes` zurück (Migration im Betrieb).
+ *
+ * @param {*} value
+ * @param {*} legacyValue
+ * @returns {number}
+ */
+export function normalizeQuestlineWindowAfterMinutes(value, legacyValue) {
+  const parsed = Number(value)
+  const legacy = Number(legacyValue)
+
+  if (Number.isFinite(parsed) && parsed >= 0) {
+    return Math.min(MAX_QUESTLINE_WINDOW_OFFSET_MINUTES, Math.round(parsed))
+  }
+
+  if (Number.isFinite(legacy) && legacy > 0) {
+    return normalizeQuestlineTimeWindowMinutes(legacy)
+  }
+
+  return DEFAULT_QUESTLINE_WINDOW_AFTER_MINUTES
 }
 
 /**

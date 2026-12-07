@@ -636,7 +636,7 @@ const layoutHeaderStore = useLayoutHeaderStore()
 
 // App-Header versteckt? Dann erscheinen die Direktzugänge im Playlist-Kopf.
 const headerVisible = computed(() => layoutHeaderStore.headerVisible)
-const isFullscreen = computed(() => AppFullscreen.isActive)
+const isFullscreen = computed(() => storeConfig.fullscreen)
 
 function revealAppHeader() {
   layoutHeaderStore.revealHeader()
@@ -695,17 +695,15 @@ async function selectDesign(value) {
   storeConfig.settings.musicPageCard = value !== 'fullscreen'
 
   if (value === 'fullscreen') {
-    try {
-      await AppFullscreen.request()
-    } catch {
-      // Browser hat abgelehnt (kein Gesture-Kontext) – Layout bleibt trotzdem.
-    }
+    // Gemeinsamer Pfad: blendet den Header schon vor dem Browser-Wechsel aus
+    // und setzt den Config-Merker (F11-kompatibel).
+    await toggleWebsiteFullscreen()
 
     return
   }
 
-  if (AppFullscreen.isActive) {
-    AppFullscreen.exit().catch(() => {})
+  if (storeConfig.fullscreen || AppFullscreen.isActive) {
+    await toggleWebsiteFullscreen()
   }
 }
 
@@ -721,11 +719,21 @@ function handleFullscreenChange() {
   storeConfig.settings.musicPageDesign = 'no-header'
 }
 
+// F11 feuert kein `fullscreenchange` – der gemeinsame Merker schon.
+watch(
+  () => storeConfig.fullscreen,
+  active => {
+    if (!active && design.value === 'fullscreen') {
+      storeConfig.settings.musicPageDesign = 'no-header'
+    }
+  }
+)
+
 onMounted(async () => {
   document.addEventListener('fullscreenchange', handleFullscreenChange)
 
   // Nach einem Neustart ist kein Vollbild aktiv – dann auch kein Preset.
-  if (design.value === 'fullscreen' && !document.fullscreenElement) {
+  if (design.value === 'fullscreen' && !storeConfig.fullscreen) {
     storeConfig.settings.musicPageDesign = 'no-header'
   }
 

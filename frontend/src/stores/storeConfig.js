@@ -12,7 +12,7 @@
  */
 
 import {defineStore} from 'pinia'
-import {computed, reactive, watch} from 'vue'
+import {computed, reactive, ref, watch} from 'vue'
 import {getCssVar, setCssVar} from "quasar";
 // TODO Dark/Light getrennt: Dark wieder importieren, wenn der zweite Modus aktiv wird.
 
@@ -20,6 +20,7 @@ import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 import {headerGradientIds, resolveHeaderGradient} from '@/data/headerGradients'
 import {normalizeHeaderModeId} from '@/data/headerModes'
+import {headerDesignIds} from '@/data/headerDesigns'
 import {DEFAULT_MUSIC_COVER_ASPECT} from '@/data/musicCoverAspects'
 import {
   DEFAULT_MUSIC_ARTIST_SOURCE,
@@ -51,6 +52,7 @@ export const useStoreConfig = defineStore(
       cookiesAccepted: false,
       darkmodeActive: true, // true = dark, false = light, null = system
       headerMode: 'auto', // auto | hidden | pinned | scroll (data/headerModes.js)
+      headerDesign: 'default', // data/headerDesigns.js
       backgroundStars: 'overlay',
 
       // colouring: Primärfarbe pro Modus. Secondary/Accent werden daraus
@@ -200,12 +202,35 @@ export const useStoreConfig = defineStore(
       // Gerätespezifische UI-Präferenz, bewusst nicht im Sync.
       rlgActivePage: 1,
 
+      // Sleep-Tracker: Anzeige-Zeitraum in Tagen (3/7/14/30), gerätespezifisch.
+      sleepRangeDays: 3,
+
       // Lifestyle-Menü: Dev-Tools (u. a. Questlines) einblenden.
       // Gerätespezifisch, Default = User-View.
       showDevTools: false,
+
+      // Bibliothekssuche: Quellen-Toggles (gerätespezifisch).
+      librarySearchSources: {
+        trees: true,
+        skills: true,
+        contents: false,
+        hidden: false
+      },
     }
 
     const settings = reactive({...defaults})
+
+    /*
+     * Laufzeit-Vollbild (App-Button oder F11). Bewusst NICHT in `settings`:
+     * Der Zustand gehört nicht in Config-Backup/-Sync und darf nach einem
+     * Neustart nicht als „noch im Vollbild" geladen werden. `useWebsiteFullscreen`
+     * setzt ihn; Header, Settings und Player lesen ihn reaktiv.
+     */
+    const fullscreen = ref(false)
+
+    function setFullscreen(value) {
+      fullscreen.value = Boolean(value)
+    }
 
     // Vorerst immer die Light-Primärfarbe als globale Basis.
     // TODO Dark/Light getrennt: wieder nach aktivem Modus unterscheiden.
@@ -235,6 +260,23 @@ export const useStoreConfig = defineStore(
         defaults,
         saved
       )
+
+      // Dark ist der Auslieferungs-Default; nur echte Boolean/null-Werte
+      // (Nutzerwahl oder System) dürfen ihn überschreiben.
+      if (
+        typeof settings.darkmodeActive !== 'boolean' &&
+        settings.darkmodeActive !== null
+      ) {
+        settings.darkmodeActive = defaults.darkmodeActive
+      }
+
+      const searchSources = settings.librarySearchSources
+      settings.librarySearchSources = {
+        trees: searchSources?.trees !== false,
+        skills: searchSources?.skills !== false,
+        contents: searchSources?.contents === true,
+        hidden: searchSources?.hidden === true
+      }
 
       // Altbestand: eine gemeinsame `colorPrimary` → beide Modi übernehmen,
       // solange dort noch kein eigener Wert liegt. Danach entfällt das Feld.
@@ -474,6 +516,16 @@ export const useStoreConfig = defineStore(
         ? activePage
         : 1
 
+      const sleepRange = Number(settings.sleepRangeDays)
+
+      settings.sleepRangeDays = [3, 7, 14, 30].includes(sleepRange)
+        ? sleepRange
+        : 3
+
+      settings.headerDesign = headerDesignIds.includes(settings.headerDesign)
+        ? settings.headerDesign
+        : 'default'
+
       delete settings.revealLayoutHeader
       // Altbestand aus der kurzen Config-Lösung: Icons liegen jetzt in
       // `hgc-icons` (eigener, synchronisierter Store).
@@ -489,16 +541,28 @@ export const useStoreConfig = defineStore(
 
     function resetStore() {
       Object.assign(settings, defaults)
+      fullscreen.value = false
       applyColors()
       saveStore()
     }
 
     function applyColors() {
       const primary = activeColorPrimary.value
+      // Quasar setzt CSS-Variablen standardmäßig nur auf <body>; Menüs und
+      // Dialoge können aber an anderen Stellen hängen. Deshalb die Werte
+      // zusätzlich auf <html> und #q-app setzen, damit alle q-btn-toggles
+      // (Tabs) und Overlays dieselbe dynamische Primärfarbe erben.
+      const targets = [
+        document.documentElement,
+        document.body,
+        document.getElementById('q-app')
+      ].filter(Boolean)
 
-      setCssVar('primary', primary)
-      setCssVar('secondary', 'color-mix(in srgb, var(--q-primary) 60%, black)')
-      setCssVar('accent', 'color-mix(in srgb, var(--q-primary) 80%, white)')
+      for (const element of targets) {
+        setCssVar('primary', primary, element)
+        setCssVar('secondary', 'color-mix(in srgb, var(--q-primary) 60%, black)', element)
+        setCssVar('accent', 'color-mix(in srgb, var(--q-primary) 80%, white)', element)
+      }
       // setCssVar('accent', settings.colorBackground)
     }
 
@@ -539,12 +603,14 @@ export const useStoreConfig = defineStore(
     // region PUBLIC API
     return {
       settings,
+      fullscreen,
       activeColorPrimary,
       applyColors,
       ready,
       loadStore,
       saveStore,
-      resetStore
+      resetStore,
+      setFullscreen
     }
     // endregion PUBLIC API
   }

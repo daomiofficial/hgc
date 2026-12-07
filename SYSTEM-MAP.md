@@ -136,8 +136,12 @@ indexedDB -> 2 keys (videoDirectory, musicDirectory) (enthalten Ordnername, file
 
 ###### Modul: Skilltree
 
+**Toolbar**
+skillTreeList.vue - Liste der Skilltrees für settings dialog und select in toolbar
+
 **selection**:
 - multi-select connection change: ``bulkEdgeBuckets`` (bucket = temp data bucket of edges)
+  
 - 
 
 ###### Modul: Musik-Bibliothek & -Player

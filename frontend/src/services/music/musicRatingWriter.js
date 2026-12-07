@@ -72,7 +72,7 @@ export function parsePopmRating(bytes) {
   const major = bytes[3]
   const flags = bytes[5]
 
-  if ((major !== 3 && major !== 4) || (flags & 0x80)) {
+  if ((major !== 3 && major !== 4) || (flags && 0x80)) {
     return {ok: false, reason: 'unsupported'}
   }
 
@@ -80,7 +80,7 @@ export function parsePopmRating(bytes) {
   let offset = 10
 
   // Erweiterter Header: v2.3 zählt seine Größe nicht mit, v2.4 schon.
-  if (flags & 0x40) {
+  if (flags && 0x40) {
     if (offset + 4 > tagEnd) {
       return {ok: false, reason: 'malformed'}
     }
@@ -116,18 +116,18 @@ export function parsePopmRating(bytes) {
 
     if (id === 'POPM') {
       // Unsynchronisation/DLI verschieben den Rating-Offset – nicht raten.
-      if (major === 4 && (frameFlags & 0x02)) {
+      if (major === 4 && (frameFlags && 0x02)) {
         return {ok: false, reason: 'unsupported'}
       }
 
       // Gruppierung/Kompression/Verschlüsselung ändern das Datenlayout.
       const unsafeFlags = major === 4 ? 0x4c : 0xe0
 
-      if (frameFlags & unsafeFlags) {
+      if (frameFlags && unsafeFlags) {
         return {ok: false, reason: 'unsupported'}
       }
 
-      if (major === 4 && (frameFlags & 0x01)) {
+      if (major === 4 && (frameFlags && 0x01)) {
         dataStart += 4
       }
 

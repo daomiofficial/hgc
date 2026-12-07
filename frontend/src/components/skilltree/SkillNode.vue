@@ -25,6 +25,7 @@
         'skill-node--focus-4': focusTier === 4,
         'skill-node--cover-layout': coverLayout,
         'skill-node--image-background': imageCover,
+        'skill-node--has-cover-image': showImage && imageCover,
         'skill-node--transparent': transparentMode,
         'skill-node--edit': editMode,
         'skill-node--progress-bump': progressBump,
@@ -914,6 +915,7 @@
       @expand-all="emit('expand-all', data.id)"
       @expand-one-level="emit('expand-one-level', data.id)"
       @expand-keep-folded="emit('expand-keep-folded', data.id)"
+      @expand-tree="emit('expand-tree')"
       @expand-folded="nodeId => emit('expand-folded', {parentId: data.id, nodeId})"
     />
   </div>
@@ -1098,6 +1100,7 @@ const emit = defineEmits([
   'expand-all',
   'expand-one-level',
   'expand-keep-folded',
+  'expand-tree',
   'expand-folded',
   'edit-image',
   'reset-image-fit',
@@ -1886,6 +1889,16 @@ const stateLabel = computed(() => {
   --skill-node-icon-glow: var(--skill-node-rarity-color);
   --skill-node-icon-glow-blur: 3px;
 
+  // Dämpfung inaktiver Zustände (Settings: off/soft/normal/strong).
+  --dim-available-opacity: 0.5;
+  --dim-locked-opacity: 0.2;
+  --dim-solid-opacity: 0.45;
+  --dim-mastered-opacity: 0.55;
+  --dim-available-filter: grayscale(1);
+  --dim-locked-filter: grayscale(1);
+  --dim-solid-filter: grayscale(0.8);
+  --dim-mastered-filter: saturate(0.55) brightness(0.85);
+
   min-width: 160px;
   padding: 16px;
 
@@ -1904,8 +1917,7 @@ const stateLabel = computed(() => {
 
   box-shadow: var(--skill-node-focus-glow),
   var(--skill-node-glow),
-  var(--skill-node-shadow),
-  var(--skill-node-inner-border);
+  var(--skill-node-shadow);
 
   overflow: visible !important;
 
@@ -1917,6 +1929,27 @@ const stateLabel = computed(() => {
   border-color 0.2s ease,
   opacity 0.2s ease,
   filter 0.2s ease;
+
+  // Inset-Kante auf eigener Fläche: über dem Hintergrund, unter dem
+  // Inhalt. Cover-Nodes nutzen Bild-/Icon-Ebene (siehe designs.css).
+  &::before {
+    content: '';
+
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+
+    border-radius: inherit;
+
+    box-shadow: var(--skill-node-inner-border);
+
+    pointer-events: none;
+  }
+
+  &--cover-layout::before,
+  &--has-cover-image::before {
+    display: none;
+  }
 
   // Hover-Glow: eigener Layer in der Node-/Rarity-Farbe. Der Box-Shadow
   // bleibt in beiden Zuständen identisch; nur Opacity + Scale blenden –
@@ -2715,9 +2748,9 @@ const stateLabel = computed(() => {
   // Ohne transparentes Design: verfügbar sieht aus wie aktiv, gesperrt
   // bleibt abgedunkelt und entsättigt.
   &--locked {
-    --skill-node-state-opacity: 0.45;
+    --skill-node-state-opacity: var(--dim-solid-opacity);
 
-    filter: grayscale(0.8);
+    filter: var(--dim-solid-filter);
   }
 
   // Transparentes Design (Standard): nur die noch nicht erreichten
@@ -2726,15 +2759,15 @@ const stateLabel = computed(() => {
   // `opacity` + `grayscale` gedämpft. Eine Cover-Layout-Sonderregel, die
   // nur die Kinder dimmt und Rahmen/Titel hell lässt, gibt es nicht mehr.
   &--transparent#{&}--available {
-    --skill-node-state-opacity: 0.5;
+    --skill-node-state-opacity: var(--dim-available-opacity);
 
-    filter: grayscale(1);
+    filter: var(--dim-available-filter);
   }
 
   &--transparent#{&}--locked {
-    --skill-node-state-opacity: 0.2;
+    --skill-node-state-opacity: var(--dim-locked-opacity);
 
-    filter: grayscale(1);
+    filter: var(--dim-locked-filter);
   }
 
   // GEMEISTERT, ABER AUSGESCHALTET (Chip = AUS): Der Gold-Look bleibt
@@ -2742,9 +2775,9 @@ const stateLabel = computed(() => {
   // gedämpft. Bewusst nicht grau wie „verfügbar“ – Gold bleibt erkennbar.
   // Gilt wie oben für den ganzen Node, auch im Cover-Layout.
   &--transparent#{&}--mastered-off {
-    --skill-node-state-opacity: 0.55;
+    --skill-node-state-opacity: var(--dim-mastered-opacity);
 
-    filter: saturate(0.55) brightness(0.85);
+    filter: var(--dim-mastered-filter);
   }
 
   // Eingeklappte Nodes erhalten KEINE Sonderbehandlung: Sie werden wie
@@ -3346,14 +3379,12 @@ const stateLabel = computed(() => {
 @keyframes skill-node-mastered-shimmer {
   0%, 100% {
     box-shadow: var(--skill-node-glow),
-    var(--skill-node-shadow),
-    var(--skill-node-inner-border);
+    var(--skill-node-shadow);
   }
 
   50% {
     box-shadow: var(--skill-node-glow-mastered-strong),
-    var(--skill-node-shadow),
-    var(--skill-node-inner-border);
+    var(--skill-node-shadow);
   }
 }
 

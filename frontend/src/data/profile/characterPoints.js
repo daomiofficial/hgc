@@ -78,6 +78,75 @@ export const CHARACTER_POINT_STAT_IDS = CHARACTER_POINT_STATS.map(
   stat => stat.id
 )
 
+/**
+ * Paletten-Designs für die Charakterpunkt-Farben.
+ * `colors` = Quasar-Farbnamen (für Icon/Balken), `dots` = Hexvorschau.
+ * `default` erbt die Farben aus `CHARACTER_POINT_STATS`.
+ */
+export const CHARACTER_POINT_PALETTES = [
+  {
+    id: 'default',
+    label: 'Default',
+    colors: null,
+    dots: ['#ff7043', '#009688', '#3f51b5', '#ffc107', '#cddc39', '#f44336', '#e91e63']
+  },
+  {
+    id: 'soft',
+    label: 'Sanft',
+    colors: {
+      strength: 'blue-grey-4',
+      dexterity: 'teal-4',
+      intelligence: 'indigo-4',
+      wisdom: 'amber-4',
+      endurance: 'lime-4',
+      constitution: 'red-4',
+      charisma: 'pink-4'
+    },
+    dots: ['#90a4ae', '#4dd0e1', '#7986cb', '#ffd54f', '#dce775', '#e57373', '#f06292']
+  },
+  {
+    id: 'vivid',
+    label: 'Kräftig',
+    colors: {
+      strength: 'red',
+      dexterity: 'light-green',
+      intelligence: 'blue',
+      wisdom: 'yellow',
+      endurance: 'green',
+      constitution: 'deep-orange',
+      charisma: 'purple'
+    },
+    dots: ['#f44336', '#8bc34a', '#2196f3', '#ffeb3b', '#4caf50', '#ff5722', '#9c27b0']
+  }
+]
+
+/**
+ * @param {string} id Paletten-ID
+ * @returns {Object} Palette (Fallback: Default)
+ */
+export function resolveCharacterPointPalette(id) {
+  return CHARACTER_POINT_PALETTES.find(palette => palette.id === id) ??
+    CHARACTER_POINT_PALETTES[0]
+}
+
+/**
+ * Farbe eines Charakterwerts in der gewählten Palette.
+ *
+ * @param {Object|string} stat Eigenschaft oder ID
+ * @param {string} [paletteId]
+ * @returns {string} Quasar-Farbname
+ */
+export function characterPointColor(stat, paletteId = 'default') {
+  const id = typeof stat === 'string' ? stat : stat?.id
+  const palette = resolveCharacterPointPalette(paletteId)
+  const fallback = typeof stat === 'object' ? stat?.color : null
+
+  return palette.colors?.[id] ??
+    fallback ??
+    resolveCharacterPointStat(id)?.color ??
+    'primary'
+}
+
 // Keine feste Grenze: die Zahl der Anzeigefelder wächst mit den Werten mit.
 export const MAX_CHARACTER_POINT_SLOTS = CHARACTER_POINT_STAT_IDS.length
 
