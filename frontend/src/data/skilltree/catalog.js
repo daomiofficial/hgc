@@ -235,11 +235,23 @@ export const skillTreeDesigns = {
 export function buildSkillTreeCatalog({
   customSkillTrees = {},
   skillTreeTitles = {},
-  skillTreeOrder = []
+  skillTreeOrder = [],
+  savedTreeIds = []
 } = {}) {
   const trees = {
     ...seedSkillTrees,
     ...(customSkillTrees ?? {})
+  }
+
+  // Gespeicherte Trees ohne Katalog-Metadaten (z. B. nach einem Settings-
+  // Reset) trotzdem listen – Daten liegen in `hgc-skilltrees`.
+  for (const id of savedTreeIds ?? []) {
+    if (id && !trees[id]) {
+      trees[id] = {
+        title: id,
+        skills: []
+      }
+    }
   }
 
   const titles = skillTreeTitles ?? {}

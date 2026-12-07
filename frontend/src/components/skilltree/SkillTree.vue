@@ -5449,7 +5449,8 @@ const hiddenSkillTreeIds = computed(
 const allSkillTrees = computed(() => buildSkillTreeCatalog({
   customSkillTrees: customSkillTrees.value,
   skillTreeTitles: skillTreeSettingsStore.skillTreeTitles ?? {},
-  skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? []
+  skillTreeOrder: skillTreeSettingsStore.skillTreeOrder ?? [],
+  savedTreeIds: Object.keys(skillTreeStore.savedTrees?.trees ?? {})
 }))
 
 const visibleSkillTrees = computed(() =>
@@ -10071,8 +10072,8 @@ onMounted(async () => {
       skillTreeStore.loadStore()
     ])
 
-    // Alte Cross-Tree-Kopien (siehe isForeignTreeState) einmal aufräumen,
-    // bevor irgendein Tree angezeigt wird.
+    // Alte Cross-Tree-Kopien (siehe isForeignTreeState) werden nur noch
+    // erkannt/geloggt, nie automatisch durch Seeds ersetzt.
     repairForeignSkillTrees()
 
     // Zwischenablage-Status (überlebt Reloads) einsammeln.
@@ -10210,12 +10211,10 @@ function loadSkillTree(skillTreeId) {
   // Reparatur nach dem früheren Mount-Race: dort konnte der Inhalt des
   // Energy-Trees unter einem anderen Tree (z. B. Strength oder Dance)
   // gespeichert werden. Siehe isForeignTreeState.
-  const stateIsForeign = dropForeignState(skillTreeId, savedState)
+  // WICHTIG: Nur warnen, niemals automatisch auf Seeds zurücksetzen.
+  dropForeignState(skillTreeId, savedState)
 
-  applyStoredTreeState(
-    skillTreeId,
-    stateIsForeign ? null : savedState
-  )
+  applyStoredTreeState(skillTreeId, savedState)
 
   // Sub-Tree-/Karten-Kanten sind reine Verweise: „Voraussetzung“ aus
   // Altbeständen wird beim Laden auf „Verwandt“ normalisiert (auch fürs
@@ -10436,9 +10435,10 @@ async function adoptExternalTreeState() {
 
   try {
     const savedState = skillTreeStore.getSkillTree(id)
-    const stateIsForeign = dropForeignState(id, savedState)
+    // Nur warnen, niemals automatisch auf Seeds zurücksetzen.
+    dropForeignState(id, savedState)
 
-    applyStoredTreeState(id, stateIsForeign ? null : savedState)
+    applyStoredTreeState(id, savedState)
     loadedTreeId.value = id
     // Cap-Override gilt nur für den zuvor bearbeiteten Tree.
     masteryCapOverride.value = null
@@ -10469,10 +10469,21 @@ function isForeignTreeState(savedState, skillTreeId) {
     return false
   }
 
+  // Ein einzelner kopierter Skill darf keinen ganzen Tree als „fremd“
+  // markieren (das blockierte Speichern und ersetzte Bäume durch Seeds).
+  // Erst ab mehreren Treffern und klarer Mehrheit gilt der Stand als Kopie.
   return Object.entries(seedSkillTrees).some(
-    ([otherId, otherTree]) =>
-      otherId !== skillTreeId &&
-      otherTree.skills.some(skill => nodeIds.has(skill.id))
+    ([otherId, otherTree]) => {
+      if (otherId === skillTreeId) {
+        return false
+      }
+
+      const matches = (otherTree.skills ?? []).filter(
+        skill => nodeIds.has(skill.id)
+      ).length
+
+      return matches >= 3 && matches >= Math.ceil(nodeIds.size * 0.5)
+    }
   )
 }
 
@@ -10490,18 +10501,17 @@ function dropForeignState(skillTreeId, savedState) {
   }
 
   console.warn(
-    `[Skilltree] Gespeicherter Stand von "${skillTreeId}" gehört zu ` +
-    'einem anderen Tree und wird durch die Seeds ersetzt.'
+    `[Skilltree] Gespeicherter Stand von "${skillTreeId}" enthält Nodes ` +
+    'eines anderen Trees. Er bleibt erhalten und wird NICHT automatisch ' +
+    'durch Seeds ersetzt.'
   )
 
-  skillTreeStore.resetSkillTree(skillTreeId)
-
-  return true
+  return false
 }
 
 /**
- * Prüft ALLE gespeicherten Trees auf Cross-Tree-Kopien und räumt sie
- * auf. Wird beim Öffnen der Seite aufgerufen.
+ * Prüft ALLE gespeicherten Trees auf Cross-Tree-Kopien (nur Logging,
+ * kein automatisches Zurücksetzen auf Seeds).
  */
 function repairForeignSkillTrees() {
   Object.keys(seedSkillTrees).forEach(skillTreeId => {
@@ -10526,16 +10536,15 @@ function saveSkillTree() {
 
   const nodesToSave = normalizeSkillProgressNodes(nodes.value)
 
-  // Letzte Sicherung: Niemals Nodes eines fremden Trees unter diesem
-  // Key speichern. Selbst wenn an anderer Stelle ein Fehler passiert,
-  // kann so kein anderer Skilltree überschrieben werden.
+  // Letzte Sicherung: Wenn die Nodes stark wie ein anderer Seed aussehen,
+  // nur warnen – aber niemals das Speichern blockieren (sonst gehen
+  // Nutzeränderungen verloren). Der Mount-Race-Fix verhindert das
+  // ursprüngliche Überschreiben bereits an der Quelle.
   if (isForeignTreeState({nodes: nodesToSave}, skillTreeId)) {
-    console.error(
-      `[Skilltree] Speichern für "${skillTreeId}" abgebrochen: ` +
-      'Die Nodes gehören zu einem anderen Tree.'
+    console.warn(
+      `[Skilltree] Speichern für "${skillTreeId}" enthält Nodes eines ` +
+      'anderen Seed-Trees. Speichern läuft trotzdem weiter.'
     )
-
-    return
   }
 
   skillTreeStore.saveSkillTree(

@@ -229,7 +229,7 @@
 
       <!-- Inaktive: Chevron am Listenende, standardmäßig eingeklappt. -->
       <q-btn
-        v-if="props.hideInactive && inactiveCount > 0"
+        v-if="props.hideInactive && inactiveCount > 0 && visibleTrees.length > 0"
         class="skill-tree-manager__inactive-toggle"
         flat
         dense
@@ -249,7 +249,8 @@
       </q-btn>
 
       <div
-        v-if="props.hideInactive && showInactive && inactiveCount > 0"
+        v-if="props.hideInactive && inactiveCount > 0 &&
+          (showInactive || visibleTrees.length === 0)"
         class="skill-tree-manager__inactive-list"
       >
         <div
@@ -491,7 +492,8 @@ const hasPins = computed(() => pins.value.length > 0)
 const catalog = computed(() => buildSkillTreeCatalog({
   customSkillTrees: settings.customSkillTrees ?? {},
   skillTreeTitles: settings.skillTreeTitles ?? {},
-  skillTreeOrder: settings.skillTreeOrder ?? []
+  skillTreeOrder: settings.skillTreeOrder ?? [],
+  savedTreeIds: Object.keys(skillTreeStore.savedTrees?.trees ?? {})
 }))
 
 const activeTreeId = computed(() => settings.activeSkillTreeId)

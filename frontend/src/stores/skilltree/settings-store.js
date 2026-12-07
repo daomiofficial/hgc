@@ -157,6 +157,8 @@ export const useSkillTreeSettingsStore = defineStore(
       hiddenSkillTrees: [],
       // Farbpalette der Charakterpunkte (Anzeige, synchronisiert).
       characterPointPalette: 'default',
+      // Community-Hub: Anzahl Downloads je Community-Tree-ID (Versionierung).
+      communityDownloads: {},
       // Anzeigereihenfolge der Skilltrees (Select + Verwaltungsmenü).
       skillTreeOrder: [],
       // Sortiermodus der Skilltree-Liste (Phase 2): manual | name |
@@ -247,6 +249,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const workoutSkillPlaylist = ref([...defaults.workoutSkillPlaylist])
     const hiddenSkillTrees = ref([...defaults.hiddenSkillTrees])
     const skillTreeOrder = ref([...defaults.skillTreeOrder])
+    const communityDownloads = ref({...defaults.communityDownloads})
     const characterPointPalette = ref(defaults.characterPointPalette)
     const skillTreeSort = ref(defaults.skillTreeSort)
     const skillTreePins = ref([...defaults.skillTreePins])
@@ -570,6 +573,18 @@ export const useSkillTreeSettingsStore = defineStore(
         ? saved.characterPointPalette
         : defaults.characterPointPalette
 
+      communityDownloads.value = saved.communityDownloads &&
+        typeof saved.communityDownloads === 'object' &&
+        !Array.isArray(saved.communityDownloads)
+        ? Object.fromEntries(
+          Object.entries(saved.communityDownloads).filter(
+            ([id, count]) => typeof id === 'string' &&
+              Number.isFinite(Number(count)) &&
+              Number(count) > 0
+          ).map(([id, count]) => [id, Math.round(Number(count))])
+        )
+        : {...defaults.communityDownloads}
+
       skillTreePins.value = Array.isArray(saved.skillTreePins)
         ? saved.skillTreePins.filter(id => typeof id === 'string')
         : [...defaults.skillTreePins]
@@ -744,6 +759,7 @@ export const useSkillTreeSettingsStore = defineStore(
         hiddenSkillTrees: hiddenSkillTrees.value,
         skillTreeOrder: skillTreeOrder.value,
         characterPointPalette: characterPointPalette.value,
+        communityDownloads: communityDownloads.value,
         skillTreeSort: skillTreeSort.value,
         skillTreePins: skillTreePins.value,
         skillTreeLastUsed: skillTreeLastUsed.value,
@@ -856,6 +872,7 @@ export const useSkillTreeSettingsStore = defineStore(
       hiddenSkillTrees.value = [...defaults.hiddenSkillTrees]
       skillTreeOrder.value = [...defaults.skillTreeOrder]
       characterPointPalette.value = defaults.characterPointPalette
+      communityDownloads.value = {...defaults.communityDownloads}
       skillTreeSort.value = defaults.skillTreeSort
       skillTreePins.value = [...defaults.skillTreePins]
       skillTreeLastUsed.value = {...defaults.skillTreeLastUsed}
@@ -935,6 +952,7 @@ export const useSkillTreeSettingsStore = defineStore(
       skillTreeOrder,
       skillTreeSort,
       characterPointPalette,
+      communityDownloads,
       skillTreePins,
       skillTreeLastUsed,
       skillTreeTitles,

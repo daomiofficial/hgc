@@ -14,6 +14,7 @@ const routes = [
       { path: 'statistics', alias: 'statistic', component: () => import('@/pages/StatisticsPage.vue') },
       { path: 'skill-tree',  alias: ['skill-trees', 'skilltree', 'skilltrees'], component: () => import('@/pages/SkillTreePage.vue') },
       { path: 'skill-tree/manage', component: () => import('@/pages/SkillTreesPage.vue') },
+      { path: 'community', component: () => import('@/pages/CommunityHubPage.vue') },
       { path: 'skill-tree/focus', component: () => import('@/pages/SkillTreeFocusPage.vue') },
       // Demo: Einzelansicht eines Skills (noch ohne Navigations-Eintrag;
       // Einstieg nur über die Skilltree-Bibliothek).

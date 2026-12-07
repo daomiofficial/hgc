@@ -92,6 +92,28 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - **V1 umgesetzt (07.12.2026):** Lupe links neben den Tabs (28×32 px, flach), `q-menu` mit Checkboxen **Trees / Skills / Inhalte / Versteckt** (dense, mini), Suchfeld und Ergebnisliste darunter. Die vier Toggles werden pro Gerät in `hgc-config.librarySearchSources` gemerkt. Index wird beim Suchen aus aktivem Tree (Live-Nodes), `skillTreeStore` und Katalog gebaut; Suche case-/diakritik-insensitiv. Enter öffnet den ersten Treffer. Treffer zeigen Tree-Kontext + Typ; Tree-Klick lädt den Tree, Skill-/Inhaltstreffer öffnen den Tree, selektieren/zentrieren den Node und öffnen das Detail-Panel. Inhalte und verborgene Trees sind default aus.
 - **Offen/Verbesserbar:** Suchwort in Treffern/Detailtext hervorheben, Content-Treffer im Panel zur passenden Sektion scrollen, Gruppierung nach Trees/Skills/Inhalten + Trefferlimit, Debounce/Performance bei sehr großen Trees, Mobile-Breite des Suchmenüs.
 
+## Offen – Skilltree-Datenverlust (07.12.2026)
+
+- **Ursache (07.12.2026):** Die Trees waren im Store (`hgc-skilltrees`) vorhanden, die Liste baute aber nur den Katalog aus Seeds + `customSkillTrees`; fehlende Metadaten (oder `hiddenSkillTrees`) machten sie unsichtbar. Zusätzlich existierte eine gefährliche Cross-Tree-Reparatur, die bei einer einzigen ID-Überschneidung auf Seeds zurücksetzen konnte.
+- **Fix (07.12.2026):** `buildSkillTreeCatalog` übernimmt jetzt auch Saved-IDs ohne Metadaten (Titel aus `skillTreeTitles`/ID). Verborgene Trees werden automatisch gezeigt, wenn keine aktiven da sind, sonst per Chevron. Auto-Reset und Speicher-Blockade sind entfernt; Seed-Migrationen ergänzen nur noch Nodes/Edges. Regel steht verbindlich in `AI-README.md` §11.
+- **Wiederherstellung:** Lokal überschriebene Stände sind ohne Backup nicht rekonstruierbar. Prüfen: Fullbackup-Import, anderes Gerät/Konto, Supabase `hgc_sync_docs` (falls Auto-Sync den alten Stand noch nicht überschrieben hat). Vor weiteren Aktionen `localStorage.hgc-skilltrees` und `hgc-skilltree-settings` per DevTools kopieren. Offen: optionaler „Vor-Reset-Snapshot“ und ein manueller Seed-Reset-Button mit Bestätigung.
+
+## Offen – Community Hub (Phase 1, 07.12.2026)
+
+- **Phase 1 umgesetzt (07.12.2026):** Route `/community` (Default-Layout), Titel „Community Hub“ mit Tab „Trees“, Einstieg über Button auf `/skill-tree/manage`. Genau ein kuratierter Beispiel-Tree aus den Seeds (`data/community/communitySkillTrees.js`), noch kein Supabase.
+- **Download:** Nur eingeloggt (kleiner Login-Dialog, kein Redirect; angeforderter Download läuft nach Login weiter). Immer neue Kopie mit neuen Tree-/Node-/Edge-IDs, keine Vorschau. Mitgeliefert: Nodes/Edges/Positionen, Mastery/XP/State/Fokus/Charakterwert/Cap, Composition + explizites Tree-Design; persönliche Notizen wenn vorhanden. Nicht mit: globale User-Settings. Versionierung pro Community-Tree-ID: erster Download Titel, Konflikt „(Community)“, Wiederholung „(Community v2/v3 …)“; Zähler in `communityDownloads` (`hgc-skilltree-settings`).
+- **Phase 2 – offene Fragen:** Supabase-Tabelle/RLS (Owner-ID/Rolle statt Passwort im Client), Versionen nur letzte oder Historie, Update ersetzt Community-Version (Downloads bleiben Kopien), Draft/Publish, Tags/Suche, Download-Zähler, Meldefunktion, Upload-Limits/Bilder.
+
+## Offen – Local Backup / Snapshots (nach Phase 3, 07.12.2026)
+
+- **Ziel:** Lokale, versionierte Snapshots ergänzen das Datei-Fullbackup. Sie liegen nur im Browser (kein Sync/Cloud), damit ein Fehler, Import, Reset oder eine fehlerhafte Migration sofort rückholbar ist. Kein Ersatz für Fullbackup, sondern schnelle Wiederherstellung.
+- **Beispiel-Trigger:** „Save Skilltree“ (bzw. `saveSkillTree()`) legt **sofort** einen Snapshot an; zusätzlich vor destruktiven Aktionen: Tree löschen/resetten, Import, Seed-Migration, „Standard wiederherstellen“. Auto-Save nur gedrosselt (z. B. max. 1 Snapshot je 5 Min. pro Tree) gegen Spam.
+- **Inhalt:** Pro Snapshot `{id, treeId, createdAt, reason, contentHash, payload}` mit Tree-Record (nodes/edges/masteryMax/edgeOverrides/collapsed), Per-Tree-Settings (`treeAppearance`, `pointStat`, Titel/Kategorie) und optional Personal Notes. Keine globalen User-Settings.
+- **Speicher:** Bevorzugt IndexedDB (`hgc-local-backups`) wegen Größe/Quota; alternativ neuer localStorage-Key mit hartem Größenlimit. Dedupe über `contentHash`, Kompression optional. Nur die letzten N Snapshots je Tree (z. B. 10) plus täglicher Sammel-Snapshot; automatisches Pruning nach Alter/Größe.
+- **UI:** In der Skilltree-Verwaltung (und/oder Detail-Menü) eine Snapshot-Liste mit Datum, Grund und Größe; Aktionen „Als Kopie wiederherstellen“ (Default, neue IDs) und „Überschreiben“ (nur mit Bestätigung). Snapshot nie automatisch einspielen.
+- **Sicherheit/Regeln:** Aktuellen Stand niemals durch Snapshot-Logik löschen; Restore ist explizit. Personal Notes nur lokal. Größenlimit und Fehler (Quota) sichtbar melden. Snapshots sind gerätespezifisch, nicht im Sync.
+- **Offene Entscheidungen:** IndexedDB vs. localStorage; pro Tree vs. kompletter Store; Retention (Anzahl/Tage); Auto-Save-Intervall; ob Snapshots im Fullbackup als Datei exportierbar sind; UI-Ort (Manage-Page vs. Detail-Panel).
+
 ## Zuletzt erledigt (28.11.2026)
 
 - Musikbibliothek: „Dateiname umbenennen“ im 3-Punkte-Menü (Dialog, POPM optional, `move()`/Kopie+`removeEntry`); Pfad und Name werden live nachgezogen, danach liest `refreshTrackFromFile` die Datei neu (Tags/POPM), Fallback für veraltete Store-Chunks.

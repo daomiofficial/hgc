@@ -8,6 +8,18 @@
         anlegen. Ein Klick auf den Namen öffnet den Tree im Skilltree-View.
       </wrapper-text-block>
 
+      <div class="row justify-end q-mb-md">
+        <q-btn
+          class="toolbar-btn"
+          flat
+          dense
+          no-caps
+          icon="mdi-account-group-outline"
+          label="Community Hub"
+          @click="router.push('/community')"
+        />
+      </div>
+
       <SkillTreeManager
         variant="page"
         @select="openTree"

@@ -994,24 +994,6 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     })
   }
 
-  /**
-   * UI-/Kompositionszustand, der bei einer strukturellen Seed-Migration
-   * erhalten bleiben soll. Territory wird bewusst NICHT übernommen –
-   * es wird aus den neuen Nodes neu berechnet, damit ein alter, zu
-   * großer Rahmen nicht stehen bleibt.
-   *
-   * @param {Object|null|undefined} source Alter Tree-Stand
-   * @returns {Object}
-   */
-  function preserveTreeUiState(source) {
-    return {
-      edgeOverrides: source?.edgeOverrides ?? {},
-      collapsedNodes: source?.collapsedNodes,
-      collapsedSnapshots: source?.collapsedSnapshots,
-      composition: source?.composition
-    }
-  }
-
   function migrateTrees(state) {
     const trees = {
       ...state.trees
@@ -1036,12 +1018,17 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       console.log(
         'Martial Arts wird auf Seed-Version',
         martialArtsVersion,
-        'migriert.'
+        'migriert (additiv).'
       )
 
       trees.martialarts = {
-        ...createMartialArtsState(),
-        ...preserveTreeUiState(martialArts)
+        ...migrateSeedState(
+          martialArts,
+          martialArtsSkills,
+          martialArtsConnections,
+          martialArtsVersion
+        ),
+        edgeOverrides: martialArts.edgeOverrides ?? {}
       }
     }
 
@@ -1079,8 +1066,13 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
 
         trees.strength = currentStrengthVersion < 2
           ? {
-            ...createStrengthState(),
-            ...preserveTreeUiState(strength)
+            ...migrateSeedState(
+              strength,
+              strengthSkills,
+              strengthConnections,
+              strengthVersion
+            ),
+            edgeOverrides: strength.edgeOverrides ?? {}
           }
           : {
             ...migrateStrengthState(trees.strength, currentStrengthVersion),
@@ -1223,62 +1215,6 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     }
 
     return trees
-  }
-
-  function createMartialArtsState() {
-    return {
-      version: martialArtsVersion,
-
-      nodes: martialArtsSkills.map(skill => ({
-        id: skill.id,
-        type: seedNodeType(skill),
-        position: {
-          ...skill.position
-        },
-        data: {
-          ...skill
-        }
-      })),
-
-      edges: martialArtsConnections.map(
-        connection => ({
-          id: connection.id,
-          type: 'skill',
-          source: connection.source,
-          target: connection.target,
-          data: {
-            type: connection.type
-          }
-        })
-      )
-    }
-  }
-
-  function createStrengthState() {
-    return {
-      version: strengthVersion,
-
-      nodes: strengthSkills.map(skill => ({
-        id: skill.id,
-        type: seedNodeType(skill),
-        position: {
-          ...skill.position
-        },
-        data: {
-          ...skill
-        }
-      })),
-
-      edges: strengthConnections.map(connection => ({
-        id: connection.id,
-        type: 'skill',
-        source: connection.source,
-        target: connection.target,
-        data: {
-          type: connection.type
-        }
-      }))
-    }
   }
 
   /**
@@ -1465,30 +1401,29 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       }
     }))
 
-    const seedEdgeIds = new Set(seedEdges.map(edge => edge.id))
-    const seedEdgePairs = new Set(
-      seedEdges.map(edge => `${edge.source}->${edge.target}`)
-    )
-
     const allNodeIds = new Set([
       ...nodes.map(node => node.id),
       ...missingSeedNodes.map(node => node.id)
     ])
 
-    // Eigene Edges behalten – aber nur, wenn beide Enden noch existieren
-    // und nicht dieselbe Verbindung wie ein Seed-Edge doppelt abbilden.
-    // Alte Seeds können Kanten auf inzwischen entfernte Nodes enthalten.
-    const customEdges = (state.edges || []).filter(
+    // Nutzer-Edges (inkl. geänderter Seed-Kanten) bleiben unangetastet.
+    // Seeds ergänzen nur Kanten, die noch gar nicht existieren.
+    const existingEdges = (state.edges || []).filter(
+      edge => allNodeIds.has(edge.source) && allNodeIds.has(edge.target)
+    )
+    const existingEdgeIds = new Set(existingEdges.map(edge => edge.id))
+    const existingEdgePairs = new Set(
+      existingEdges.map(edge => `${edge.source}->${edge.target}`)
+    )
+    const missingSeedEdges = seedEdges.filter(
       edge =>
-        !seedEdgeIds.has(edge.id) &&
-        !seedEdgePairs.has(`${edge.source}->${edge.target}`) &&
-        allNodeIds.has(edge.source) &&
-        allNodeIds.has(edge.target)
+        !existingEdgeIds.has(edge.id) &&
+        !existingEdgePairs.has(`${edge.source}->${edge.target}`)
     )
 
     return {
       // UI-Zustand (z. B. collapsedNodes) und Composition überleben die
-      // Seed-Migration; nodes/edges/version werden unten ersetzt.
+      // Seed-Migration; Nodes/Edges werden ausschließlich ergänzt.
       ...state,
       version,
       nodes: [
@@ -1496,8 +1431,8 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
         ...missingSeedNodes
       ],
       edges: [
-        ...seedEdges,
-        ...customEdges
+        ...existingEdges,
+        ...missingSeedEdges
       ],
       edgeOverrides: state.edgeOverrides ?? {}
     }
@@ -1615,10 +1550,24 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       }
     }))
 
-    const seedEdgeIds = new Set(seedEdges.map(edge => edge.id))
+    const allNodeIds = new Set([
+      ...nodes.map(node => node.id),
+      ...missingSeedNodes.map(node => node.id)
+    ])
 
-    const customEdges = (state.edges || []).filter(
-      edge => !seedEdgeIds.has(edge.id)
+    // Nutzer-Edges und geänderte Kantentypen bleiben erhalten; Seeds
+    // ergänzen ausschließlich fehlende Kanten.
+    const existingEdges = (state.edges || []).filter(
+      edge => allNodeIds.has(edge.source) && allNodeIds.has(edge.target)
+    )
+    const existingEdgeIds = new Set(existingEdges.map(edge => edge.id))
+    const existingEdgePairs = new Set(
+      existingEdges.map(edge => `${edge.source}->${edge.target}`)
+    )
+    const missingSeedEdges = seedEdges.filter(
+      edge =>
+        !existingEdgeIds.has(edge.id) &&
+        !existingEdgePairs.has(`${edge.source}->${edge.target}`)
     )
 
     return {
@@ -1629,8 +1578,8 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
         ...missingSeedNodes
       ],
       edges: [
-        ...seedEdges,
-        ...customEdges
+        ...existingEdges,
+        ...missingSeedEdges
       ]
     }
   }
