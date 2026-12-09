@@ -57,7 +57,7 @@
         />
         <div v-else class="skill-content-node__placeholder">
           <q-icon name="mdi-image-outline" size="28px" />
-          <span>Kein Bild</span>
+          <span>{{ data.placeholder || 'Kein Bild' }}</span>
         </div>
       </template>
 
@@ -120,7 +120,7 @@
 
         <div v-else class="skill-content-node__placeholder">
           <q-icon name="mdi-video-outline" size="28px" />
-          <span>Kein Video</span>
+          <span>{{ data.placeholder || 'Kein Video' }}</span>
         </div>
       </template>
 
@@ -148,7 +148,7 @@
 
         <div v-else class="skill-content-node__placeholder">
           <q-icon name="mdi-link-variant" size="28px" />
-          <span>Kein Link</span>
+          <span>{{ data.placeholder || 'Kein Link' }}</span>
         </div>
       </template>
     </div>

@@ -27,7 +27,7 @@
           class="header-reveal-button"
           icon="mdi-chevron-down"
           aria-label="Header anzeigen"
-          @click="layoutHeaderStore.revealHeader()"
+          @click="layoutHeaderStore.revealHeader(true)"
         >
           <q-tooltip>Header anzeigen</q-tooltip>
         </q-btn>

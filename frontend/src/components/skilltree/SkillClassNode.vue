@@ -81,33 +81,8 @@
             Klasse bearbeiten
           </div>
 
-          <q-input
-            :model-value="data.title"
-            dense
-            outlined
-            label="Titel"
-            @update:model-value="emit('update-data', {title: $event})"
-          />
-
-          <q-input
-            :model-value="data.image"
-            dense
-            outlined
-            label="Bild-URL"
-            placeholder="https://…"
-            @update:model-value="emit('update-data', {image: $event})"
-          />
-
-          <q-file
-            dense
-            outlined
-            accept="image/*"
-            label="Oder Bild hochladen"
-            @update:model-value="handleImageFile"
-          />
-
           <div class="skill-class-node__menu-hint">
-            Das Bild füllt den Kreis 1:1 (object-fit: cover).
+            Name und Bild bearbeitest du im Detail-Panel.
           </div>
 
           <div class="skill-class-node__menu-actions">
@@ -163,12 +138,10 @@
 
 <script setup>
 import {computed, ref, watch} from 'vue'
-import {Notify} from 'quasar'
 import {Handle, Position} from '@vue-flow/core'
 
 import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
 import {useNodeBranchReveal} from '@/composables/useNodeBranchReveal'
-import {readImageFileAsDataUrl} from '@/utils/imageUtils'
 
 const props = defineProps({
   data: {
@@ -213,28 +186,6 @@ const showImage = computed(
 const isMdiIcon = computed(
   () => /^mdi-/.test(String(props.data.icon ?? ''))
 )
-
-async function handleImageFile(file) {
-  if (!file) {
-    return
-  }
-
-  try {
-    // 512 px reichen für das Emblem; WebP hält die Data-URL klein.
-    const dataUrl = await readImageFileAsDataUrl(file, {
-      maxDimension: 512,
-      quality: 0.86
-    })
-
-    imageFailed.value = false
-    emit('update-data', {image: dataUrl})
-  } catch (error) {
-    Notify.create({
-      type: 'negative',
-      message: error?.message || 'Das Bild konnte nicht geladen werden.'
-    })
-  }
-}
 </script>
 
 <style scoped lang="scss">

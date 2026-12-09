@@ -30,7 +30,7 @@
         <q-item
           clickable
           v-close-popup
-          @click="layoutHeaderStore.revealHeader()"
+          @click="layoutHeaderStore.revealHeader(true)"
         >
           <q-item-section avatar>
             <q-icon

@@ -117,6 +117,9 @@ export const useStoreConfig = defineStore(
       // Musikbibliothek/Player: zuletzt geöffnete Playlist (pro Gerät).
       musicLastPlaylistId: '',
 
+      // Musikbibliothek: zuletzt offener Tab ('tracks' | 'playlists', pro Gerät).
+      musicLibraryTab: 'tracks',
+
       // Storyline: gezogene Höhe des Eingabebereichs (px); 0 = natürliche
       // Höhe. hgc-config ist bewusst nicht im Sync → gilt pro Gerät.
       storylineComposerHeight: 0,
@@ -352,6 +355,9 @@ export const useStoreConfig = defineStore(
       settings.musicLastPlaylistId = typeof settings.musicLastPlaylistId === 'string'
         ? settings.musicLastPlaylistId.trim()
         : ''
+
+      settings.musicLibraryTab =
+        settings.musicLibraryTab === 'playlists' ? 'playlists' : 'tracks'
 
       // Storyline: Composer-Höhe; 0 = natürlich, sonst 120–900 px.
       const composerHeight = Number(settings.storylineComposerHeight)

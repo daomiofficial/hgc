@@ -61,7 +61,7 @@ notifications (timer module)
 - [x] Reps/Tutorial: Rep-Länge (s/Rep) je Playlist-Item, Default 5; Commit schreibt s/Rep als `duration`, Charts/Profil rechnen `duration × count` (13.11.2026).
 - [x] `skillRef {treeId,nodeId}` am Playlist-Item/Template; Mastery 1:1 aus Workout-Reps (nur Sets/Reps), reversibel per Marker; Broken-Link-Icon/-Tooltip (14.11.2026). Offen: Badge/Icon klickbar → Skill öffnen.
 - [ ] Eigener Store für `workoutSkillPlaylist` statt Skilltree-Settings.
-- [ ] Tracking vereinheitlichen (Analyse: `SYSTEM-MAP.md` §8): Library-Track mit Nutzung/Skill, Wissen-XP-Tagescap durchsetzen, Follow-Repetitions vs. Mastery, `type:'skill'`/`type:'video'` zusammenführen.
+- [ ] Tracking vereinheitlichen (Analyse: `AI-SYSTEM-MAP.md` §8): Library-Track mit Nutzung/Skill, Wissen-XP-Tagescap durchsetzen, Follow-Repetitions vs. Mastery, `type:'skill'`/`type:'video'` zusammenführen.
 - [ ] Player-Toolbar: überlappt bei sichtbaren nativen YouTube-Controls Settings/Volume; Offset oder separate Position prüfen.
 
 ## Skilltree-Hervorhebung & Layout (12.11.2026)

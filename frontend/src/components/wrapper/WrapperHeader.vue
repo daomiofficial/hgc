@@ -92,7 +92,7 @@
         class="q-ml-sm header-reveal-btn toolbar-btn"
         icon="mdi-chevron-down"
         aria-label="Header anzeigen"
-        @click="layoutHeaderStore.revealHeader()"
+        @click="layoutHeaderStore.revealHeader(true)"
       >
         <q-tooltip>Header anzeigen</q-tooltip>
       </q-btn>
@@ -250,7 +250,8 @@ onBeforeUnmount(() => {
   resizeObserver = null
 })
 
-// Header ist weg → Chevron zum Zurückholen zeigen (unabhängig vom Modus).
+// Header ist weg → Chevron zum Zurückholen zeigen (auch im Modus `hidden`:
+// er ist der einzige Weg zurück, weil das Settings-Menü im Header sitzt).
 const showHeaderReveal = computed(() => !layoutHeaderStore.headerVisible)
 
 /*

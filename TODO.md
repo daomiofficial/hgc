@@ -49,6 +49,108 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
 
+## Offen – Skilltree-Templates 2.0 (08.12.2026)
+
+- **Ziel:** Beim Anlegen eines Trees nicht nur die Mastery-Skala, sondern eine **Struktur-/Inhalts-Vorlage** wählen. Templates erzeugen Nodes/Edges mit neuen IDs; bestehende Trees bleiben unverändert. Keine neue Persistenz außer dem erzeugten Tree (optional `templateId` in `customSkillTrees`).
+- **Architektur-Vorschlag:** Registry `data/skilltree/templates/` mit `{id, title, category, description, icon, build({treeId,title,masteryMax}) → {nodes,edges,appearance?}}`; Picker im „Neuer Skilltree“-Dialog (`SkillTreeManager`) mit Kategorie-Tabs/Karten und Mini-Vorschau; nach Anlegen optional Layout anwenden. Alle IDs über `createSkillTreeId`/`treeId-…`, keine Seed-ID-Kollisionen.
+- **Typen (Vorschlag für V1, 8 Stück):**
+  - `empty` – leerer Tree (nur Start-Node optional)
+  - `hierarchy-3` – 3 Nodes vertikal (der genannte Hierarchie-Starter)
+  - `chain-5` – lineare 5er-Kette (Lern-/Workout-String)
+  - `branch-3` – 1 Root → 3 Skills (klassischer Skilltree)
+  - `family-tree` – Stammbaum: 2 Parents → 1 Child, darüber weitere Ebene
+  - `family-tree-ancestors` – Stammbaum umgekehrt: Start oben, darunter Eltern, darunter Großeltern
+  - `milestones-5` – 5 Meilensteine/Stufen (Fortschritt, keine Verzweigung)
+  - `image-gallery` – Bild-/Rezept-Bibliothek: 6 Content-Nodes als Raster, locker „related“ verbunden
+  - `knowledge-path` – Header-Sektionen + Text-/Content-Nodes (Wissenspfad)
+- **Kategorien:** Struktur (empty/hierarchy/chain/branch/family/milestones), Inhalt (image-gallery/video-chain/knowledge-path), Zweck (Workout, Lernen, Projekt, Gewohnheit) — V1 zeigt Struktur + Inhalt; Zweck-Templates später.
+- **Offen:** Endgültige Typ-Auswahl, Export/Import von Vorlagen, Vorlagen-Updates (bestehende Trees nicht automatisch ändern).
+- **Phase A umgesetzt (09.12.2026):** Registry `data/skilltree/templates.js` mit 11 Presets (`default`, `empty`, `hierarchy-3`, `chain-5`, `branch-3`, `family-tree`, `family-tree-ancestors`, `milestones-5`, `image-gallery`, `video-chain-5`, `knowledge-path`), Builder liefert Nodes/Edges mit neuen IDs. `createSkillTree(title, templateId)` speichert `templateId`/`masteryMax` in `customSkillTrees`; Picker im Anlegen-Dialog.
+- **Phase B umgesetzt (09.12.2026):** SVG-Mini-Vorschau der gewählten Vorlage (`SkillTreeTemplatePreview.vue`, kompaktes Raster statt Roh-Skalierung, auch für lange Ketten lesbar). Eigene Vorlagen: „Bearbeiten“-Dialog → **Als Vorlage** sichert den gespeicherten Tree (Fortschritt wird zurückgesetzt) in `customTemplates` (`hgc-skilltree-settings`); Picker listet sie als `user:<id>`, Anlegen klont Nodes/Edges mit neuen IDs (`skillTreeTemplates.js`, `cloneTreeGraph.js`). Bugfix: `customSkillTrees`/`customTemplates` sind jetzt Store-State und werden persistiert (vorher fehlten Tree-Metadaten nach Reload).
+- **Bugfix-Pass (09.12.2026):** Vorlagen-Select wieder volle Breite (Flex-Konflikt mit dem Namensfeld), Vorlagen setzen `xp`/`mastery`/`state` zurück, eingebettete Sub-Tree-Kopien (`embeddedTreeId`) werden nicht mitkopiert, doppelte Vorlagennamen werden automatisch nummeriert.
+- **Offen (Phase B-Rest):** Video-Content mit echten Video-IDs, Bild-Galerie mit Upload/URLs, Template-Updates bestehender Trees (bewusst nicht automatisch).
+- **Phase C Teil 1 umgesetzt (09.12.2026):** Verwaltungs-Dialog für eigene Vorlagen (Umbenennen mit eindeutigem Namen, Löschen mit Confirm, Auswahl-Reset), Picker gruppiert nach Struktur/Inhalt/Eigene inkl. Suche, Content-Hinweise an leeren Bild-/Video-Nodes (`placeholder`), `templateVersion` an Vorlage und Tree-Metadatum, JSON-Export/Import einer Vorlage (Format `hgc-skilltree-template`, FormatVersion 1).
+- **Offen (Phase C Teil 2):** Diff-Vorschau für Vorlagen-Updates, Community-Upload des Template-JSON, Import-Vorschau vor dem Speichern, Vorlagen-Version beim Bearbeiten erhöhen.
+- [x] **`B` · 09.12.2026:** Template-Registry + Factory-Schema (`build`) inkl. ID-Generierung.
+- [x] **`B` · 09.12.2026:** Picker + SVG-Mini-Vorschau im „Neuer Skilltree“-Dialog, Mastery-Skala bleibt separat.
+- [x] **`B` · 09.12.2026:** V1-Typen (11 Presets inkl. Stammbaum Nachfahren/Vorfahren, siehe oben).
+- [x] **`B` · 09.12.2026:** Eigene Vorlagen aus gespeicherten Trees (Picker, Klonen, Fortschritt-Reset).
+- [x] **`C` · 09.12.2026:** Verwaltung, Gruppen/Suche, Content-Hinweise, Version merken, JSON-Export/Import.
+- [ ] **`C` · 09.12.2026:** Diff-/Update-Vorschau und Community-Anbindung der Vorlagen.
+
+## Offen – Skilltree-Baum-Modi (09.12.2026)
+
+- **Ziel:** Pro Tree ein Verbindungsmodus, persistiert in `treeAppearance[id].treeMode`: `default` (oben/unten, hierarchisch), `compass` (zusätzlich links/rechts, nur Verbindungen), `universe` (360°, runde Nodes, direkte Vault-Kanten).
+- **Phase A umgesetzt:** Modus-Select unter „Dieser Tree“, drei Modi-Vorlagen (`mode-classic`, `mode-compass`, `mode-universe`) in der Picker-Gruppe „Modi“; `createSkillTree` übernimmt `treeMode` und schaltet bei Universe auf `nodeShape: 'round'` (Getter erzwingt rund, Shape-Toggle dort gesperrt). Compass-Handles links/rechts, Universe-Center-Handle, Kanten in Universe direkt (`connectionStyle: 'direct'`), Cross-/Universum-Kanten immer `related` (auch beim Kantentyp-Wechsel gesperrt). Eigene Vorlagen/JSON-Export tragen `treeMode`/`nodeShape` mit. Universe hat zusätzlich **Node-Hintergrund** `universeNodeBackground` (`default`/`blurred`, 10-px-Backdrop-Blur).
+- **Offen (Phase B):** Hinzufügen-Menü/Drag-Verbindungen für links/rechts im UI klarer kennzeichnen, Kanten-Snapping an runde Ränder, Modus-Wechsel-Migration bestehender Kanten, Übersetzungen. **Universe-Layout:** Fokus um Skill, Kreis, Raster und Path-of-Exile-Radial sind umgesetzt (keine Hierarchie).
+- [x] **`B` · 09.12.2026:** Baum-Modus Setting + 3 Modi-Vorlagen + Handles/Kanten-Grundlogik (Phase A).
+- [ ] **`B` · 09.12.2026:** Universe-Layout, Kanten-Feinschliff, Modus-Export.
+- [x] **`B` · 09.12.2026:** Layout ohne Skill-Auswahl zentriert um den Viewport-Mittelpunkt, ohne den View zu verschieben (Hierarchie + Universe).
+- [ ] **`B` · 09.12.2026 (Phase 2):** Nodes wachsen während der Layout-Animation noch nicht mit (Größen/Bounds werden erst am Ende aktualisiert); Live-Resize/Reflow während des Laufs.
+
+## Offen – Node-Wachstum beim Zoom (09.12.2026)
+
+- **v0.1 umgesetzt:** Pro Tree `nodeGrowth` (off/on), `nodeGrowthStartZoom` (0 = Auto-Fit nach dem Laden) und `nodeGrowthMax` (100–400 %). CSS `scale` auf `.skill-node`; Handle-Bounds werden nach Zoom entprellt neu gemessen.
+- **Offen (Phase 2):** Wachstum pro Node-Typ/Größe, Edge-Endpunkte während des Zoomens flüssig nachziehen, Layout-Abstände mitwachsen lassen (kein Overlap), Start-Zoom pro Tree aus dem initialen Fit speichern, Vorschau im Settings-Menü.
+- [x] **`B` · 09.12.2026:** Node-Wachstum v0.1 (Schalter, Start-Zoom, Max %, Auto-Baseline).
+- [ ] **`B` · 09.12.2026:** Wachstum/Abstände/Edges during zoom verfeinern.
+
+## Offen – Skilltree-ID / Tag (09.12.2026)
+
+- **Entstehung:** `createSkillTreeId(title, existingIds)` in `services/skilltree/skillTreeIdentity.js`: Titel lowercase → NFKD → Diakritika weg → alles außer `a-z0-9` zu `-` → trim; Kollisionen bekommen `-2`, `-3`. Seed-IDs sind feste Keys in `data/skilltree/catalog.js` (z. B. `martialarts`); `monk-skilltree`/`world-systems-map` sind solche festen bzw. historisch gewachsenen IDs.
+- **Anzeige vs. ID:** Der Anzeigename liegt separat (`skillTreeTitles[id]` bzw. `customSkillTrees[id].title`). Umbenennen ändert nur den Namen; die ID bleibt der Storage-Key und wird im Bearbeiten-Dialog als „ID (Tag)“ angezeigt.
+- **Aktuell editierbar:** Nur eigene Trees (`renameSkillTreeId` migriert Record, Design, Punkte, Pins, Fokus, Sub-Tree-Kompositionen, Karten/Frames, eingebettete Nodes, aktive ID). Seed-IDs sind gesperrt, weil der Katalog Seeds beim Laden erneut unter Original-ID anlegt.
+- **Breaking-Risiken:** Alte Exporte/Deep-Links/Community-Payloads mit alter ID greifen nicht mehr; andere Geräte im Sync können die alte ID kurzzeitig wieder anlegen; Seed-Rename bräuchte Alias/Tombstone. Kein Undo (nur Snapshot).
+- [x] **`B` · 09.12.2026:** ID-Feld im Bearbeiten-Dialog + Migration eigener Trees.
+- [ ] **`A` · 09.12.2026:** ID-Rename mit Reload/Sync/Export/Sub-Trees testen; Warnhinweis + optionaler Snapshot vor Migration.
+- [ ] **`B` · 09.12.2026:** Seed-Aliase/Tombstones, damit Seed-IDs umbenennbar werden.
+- [ ] **`C` · 09.12.2026:** Externe Referenzen (Share/Community) auf ID-Mapping prüfen.
+
+## Offen – Einstellungs-Menü kompakt (09.12.2026)
+
+- **Umgesetzt:** dünnere Sektions-Header im Skilltree-Einstellungs-q-menu, Chevron rechts, dynamische Panel-Höhe (Viewport-Rest − 16 px) statt 70vh.
+- **Offen:** Messung auf sehr kleinen Viewports/On-Screen-Keyboard prüfen; globale Einstellungen (Dialog) haben weiterhin eine feste `70vh`-Body-Höhe.
+- [x] **`B` · 09.12.2026:** Kompakte Header + dynamische Höhe.
+- [ ] **`C` · 09.12.2026:** Dialog-Body ebenfalls dynamisch begrenzen.
+
+## Offen – Doppelklick & Auto-Layout (09.12.2026)
+
+- **Umgesetzt:** Doppelklick auf einen Node klappt alle Ebenen darunter auf und selektiert Node + Nachfahren (Mehrfachauswahl) · Setting \`layoutAuto\` (Aus/Auto) im ✨-Layout-Menü; \`auto\` layoutet entprellt nach Ausklappen/neuer Verbindung (nur Edit).
+- **Offen:** Auto-Layout nach dem Hinzufügen/Löschen von Nodes, Undo für automatische Läufe, kurze Layout-Sperre während Node-Drag, Doppelklick im View-Modus (Selektion sichtbar?) prüfen, Touch-Alternative (Long-Press).
+- [x] **\`B\` · 09.12.2026:** Doppelklick-Auswahl + Auto-Layout-Setting.
+- [ ] **\`B\` · 09.12.2026:** Auto-Layout-Trigger erweitern (Add/Delete) und Drag-Schutz.
+
+## Offen – Lern-Tour „Nacheinander“ (09.12.2026)
+
+- **Umgesetzt:** Modus \`sequential\` (Top-Node → Strang komplett top-down → zurück → nächster Strang; Kinder nach X, Fallback Y) und Modus \`outward\` („Von <Skill> nach außen“, nur bei genau einer Auswahl; Ringe über Vor- und Nachfahren). Menü zeigt \`outward\` nur als Auswahl-Eintrag, nicht in der Modusliste.
+- **Offen:** Richtungs-Setting (bevorzugt links→rechts vs. oben→unten), Autoplay-Pause pro Strang, Modus in den Settings speichern statt nur im Menü.
+- [x] **\`B\` · 09.12.2026:** Nacheinander + Nach-außen-Modus.
+- [ ] **\`B\` · 09.12.2026:** Achsen-Setting und Strang-Pause für die Tour.
+
+## Offen – Teleport-Node (09.12.2026)
+
+- **v0.1 umgesetzt:** Neuer Node-Typ `teleport` (Fenster mit Skill-Snapshot, Quelle-Tree, Badge, Öffnen-Button), Picker-Dialog (Tree + Skill), Sprung in den Ziel-Tree mit Auswahl + Toolbar-Zurück, Duplizieren/Löschen.
+- **Offen:** Live-Daten statt Snapshot (Titel/State/Mastery), mehrere Skills pro Teleport, Mini-Vorschau des Ziel-Trees, alternatives Portal-Icon, Export/Import-/Community-Test.
+- [x] **`B` · 09.12.2026:** Teleport v0.1.
+- [ ] **`B` · 09.12.2026:** Teleport Live-Daten + Mehrfach-Skills.
+
+## Offen – Skilltree Sections/Cluster (08.12.2026)
+
+- **Ziel:** Skills im Edit-Modus auswählen und zu einer **Section/Cluster** verbinden; die Section liegt als farbige Fläche (~20 % Opazität) hinter den Nodes und fasst sie sichtbar zusammen. Keine neue Node-Art, nur Gruppierung.
+- **UI:** Bei Mehrfachauswahl Aktion „Section bilden“ (Toolbar/Kontextmenü), Dialog für Name + Farbe; Section als abgerundetes Rechteck hinter den Nodes, Bounds wachsen automatisch mit; Klick auf Fläche selektiert die Section, Klick auf Node bleibt Node. Umbenennen/Farbe/Löschen im Section-Menü.
+- **Daten:** Pro Tree `sections: [{id,title,color,nodeIds}]` im Tree-Record (oder `treeAppearance`-nah), Export/Import inklusive; Node-Löschen entfernt ID aus Sections, leere Sections werden entfernt. Keine neue Storage-Key-Struktur.
+- **Verhalten:** Sections bewegen sich mit ihren Nodes (rein visuell), überlappende Sections erlaubt (Farben mischen), optional „Section einklappen“ später; kein Einfluss auf Layout/Verbindungen in V1.
+- [ ] **`B` · 08.12.2026:** Datenmodell + Edit-Aktion „Section bilden“ (Name, Farbe, 20-%-Tint).
+- [ ] **`B` · 08.12.2026:** Rendering/Bounds, Klick-/Auswahlverhalten, Umbenennen/Farbe/Löschen.
+- [ ] **`C` · 08.12.2026:** Export/Import, Section-Collapse, Layout-Integration, Mehrfach-Sections pro Node.
+
+## Offen – Skilltree-Button-Designs (09.12.2026)
+
+- **Basis:** Einheitliches `SkillTreeToolbarButton.vue` (quadratisch, Props für Hintergrund/Farbe/Rand/Radius, `variant` default/active/secondary/accent/ghost, `tone` neutral/mastery/xp, `gradient`). Alle Toolbar-Icon-Buttons nutzen es; im Detail-Panel sitzt das Zahnrad rechts am Mastery-/XP-Balken.
+- **Gradient-Designs:** `data/skilltree/buttonDesigns.js` → `TOOLBAR_BUTTON_GRADIENTS`; erster Preset **`tiger`**: transparenter orange/schwarzer Streifenverlauf („transparent gradient tiger skin“). Aktuell nirgends angewendet, nur als Prop verfügbar.
+- [ ] **`B` · 09.12.2026:** 2–3 Gradient-Presets (tiger + ruhige Varianten) im Settings-Menü wählbar machen, pro Toolbar/Section speichern (`hgc-skilltree-settings`).
+- [ ] **`C` · 09.12.2026:** Weitere Varianten (Rand-Gradient, Hover-Glow) und Vorschau in den Settings.
+
 ## PRIO 3 — Währungs-System (Vorschlag, 29.11.2026)
 
 - **Ziel:** Neben XP zwei weitere ausgebbare „Währungen“ (Punkte) einführen, mit denen Nutzer Inhalte freischalten: **Magisches Erz** (Gothic-Anlehnung) und **Heiliges Wasser**. XP bleibt Fortschritt/Level, die beiden neuen Konten sind separat und werden ausgegeben statt automatisch aufzusteigen.
@@ -98,11 +200,25 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - **Fix (07.12.2026):** `buildSkillTreeCatalog` übernimmt jetzt auch Saved-IDs ohne Metadaten (Titel aus `skillTreeTitles`/ID). Verborgene Trees werden automatisch gezeigt, wenn keine aktiven da sind, sonst per Chevron. Auto-Reset und Speicher-Blockade sind entfernt; Seed-Migrationen ergänzen nur noch Nodes/Edges. Regel steht verbindlich in `AI-README.md` §11.
 - **Wiederherstellung:** Lokal überschriebene Stände sind ohne Backup nicht rekonstruierbar. Prüfen: Fullbackup-Import, anderes Gerät/Konto, Supabase `hgc_sync_docs` (falls Auto-Sync den alten Stand noch nicht überschrieben hat). Vor weiteren Aktionen `localStorage.hgc-skilltrees` und `hgc-skilltree-settings` per DevTools kopieren. Offen: optionaler „Vor-Reset-Snapshot“ und ein manueller Seed-Reset-Button mit Bestätigung.
 
-## Offen – Community Hub (Phase 1, 07.12.2026)
+## Status – Community Hub (08.12.2026)
 
-- **Phase 1 umgesetzt (07.12.2026):** Route `/community` (Default-Layout), Titel „Community Hub“ mit Tab „Trees“, Einstieg über Button auf `/skill-tree/manage`. Genau ein kuratierter Beispiel-Tree aus den Seeds (`data/community/communitySkillTrees.js`), noch kein Supabase.
-- **Download:** Nur eingeloggt (kleiner Login-Dialog, kein Redirect; angeforderter Download läuft nach Login weiter). Immer neue Kopie mit neuen Tree-/Node-/Edge-IDs, keine Vorschau. Mitgeliefert: Nodes/Edges/Positionen, Mastery/XP/State/Fokus/Charakterwert/Cap, Composition + explizites Tree-Design; persönliche Notizen wenn vorhanden. Nicht mit: globale User-Settings. Versionierung pro Community-Tree-ID: erster Download Titel, Konflikt „(Community)“, Wiederholung „(Community v2/v3 …)“; Zähler in `communityDownloads` (`hgc-skilltree-settings`).
-- **Phase 2 – offene Fragen:** Supabase-Tabelle/RLS (Owner-ID/Rolle statt Passwort im Client), Versionen nur letzte oder Historie, Update ersetzt Community-Version (Downloads bleiben Kopien), Draft/Publish, Tags/Suche, Download-Zähler, Meldefunktion, Upload-Limits/Bilder.
+**Phase A/1 – Lesen & Download: ✅ umgesetzt**
+- `/community` (Default-Layout), „Community Hub“ + Tab „Trees“, Einstieg über `/skill-tree/manage`.
+- Statischer Seed-Beispiel-Tree (`data/community/communitySkillTrees.js`), Login-Dialog, neue Kopie mit neuen IDs, Versionierung `(Community v2 …)`, Payload-Grenze (Fortschritt/Design ja, globale User-Settings nein).
+- Einschränkung: Inhalte liegen im Bundle; Login ist Phase-1-UI-Gate, keine Server-Sperre.
+
+**Phase B/2 – Admin & Backend: 🟡 teilweise · vertagt (08.12.2026)**
+- ✅ SQL `20261207_admin_access.sql` (admin_users, gemeinsames bcrypt-Passwort, Rate-Limit, `is_admin`, `verify_admin_password`).
+- ✅ 5-Klick-Admin-Dialog: Login → `is_admin` → Admin-Passwort → Tools.
+- [ ] **`S` · 08.12.2026:** Admin-Unlock testen (richtig/falsch, Nicht-Admin, Rate-Limit).
+- [ ] **`S` · 08.12.2026:** Supabase `community_skilltrees` (+ optional Versionshistorie) mit RLS: public read `published`, write nur `is_admin()`.
+- [ ] **`S` · 08.12.2026:** Admin-Upload aus eigenem Tree, Metadaten (Titel/Beschreibung/Tags/Cover), Draft/Publish/Unpublish/Delete.
+- [ ] **`B` · 08.12.2026:** Update/Versionierung serverseitig, Download-Zähler per RPC, Payload-/Bildlimits.
+- [ ] **`B` · 08.12.2026:** Community-Liste aus Supabase laden (statt statisch), Fehler-/Leerzustände, Suche/Tags.
+
+**Phase C/3 – Trust & Discovery: ⬜ nicht begonnen · vertagt (08.12.2026)**
+- [ ] **`B` · 08.12.2026:** Bewertungen/Favoriten, Sortierung „neu/beliebt“, Update-Hinweise.
+- [ ] **`C` · 08.12.2026:** Reports, Moderation, Creator-Seiten, ggf. Fremd-Uploads mit Review.
 
 ## Offen – Local Backup / Snapshots (nach Phase 3, 07.12.2026)
 
@@ -113,6 +229,13 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - **UI:** In der Skilltree-Verwaltung (und/oder Detail-Menü) eine Snapshot-Liste mit Datum, Grund und Größe; Aktionen „Als Kopie wiederherstellen“ (Default, neue IDs) und „Überschreiben“ (nur mit Bestätigung). Snapshot nie automatisch einspielen.
 - **Sicherheit/Regeln:** Aktuellen Stand niemals durch Snapshot-Logik löschen; Restore ist explizit. Personal Notes nur lokal. Größenlimit und Fehler (Quota) sichtbar melden. Snapshots sind gerätespezifisch, nicht im Sync.
 - **Offene Entscheidungen:** IndexedDB vs. localStorage; pro Tree vs. kompletter Store; Retention (Anzahl/Tage); Auto-Save-Intervall; ob Snapshots im Fullbackup als Datei exportierbar sind; UI-Ort (Manage-Page vs. Detail-Panel).
+
+## Offen – Admin Access (Phase 2, 07.12.2026)
+
+- **SQL-Grundlage gelegt:** `supabase/migrations/20261207_admin_access.sql` mit `admin_users` (echte Autorisierung), `admin_auth` (ein gemeinsamer bcrypt-Hash, keine RLS-Policies), `admin_auth_attempts` (Rate-Limit) sowie `is_admin()` und `verify_admin_password()` (max. 5 Fehlversuche/15 Min.). Kein Passwort im Client.
+- **Bootstrap (manuell im SQL Editor):** Admin-User-UUID in `admin_users` eintragen, gemeinsames Passwort per `crypt(..., gen_salt('bf',12))` in `admin_auth` setzen/rotieren. Kein Klartext im Repo.
+- **UI umgesetzt (08.12.2026):** Der 5-Klick-Dialog in `LayoutSettings.vue` prüft jetzt Supabase-Login → `is_admin` → gemeinsames Admin-Passwort (`verify_admin_password`). Admin-Tools (bisher Debugging/Reset) erscheinen erst nach erfolgreichem Unlock; Passwort bleibt nur im Speicher, Dialog-Reset löscht es.
+- **Nächster Schritt:** SQL in Supabase ausführen, Admin-User + Passwort-Hash bootstrappen, Login/Unlock testen. Danach Community-RLS-Policies (`is_admin()`) für Upload/Update/Delete.
 
 ## Zuletzt erledigt (28.11.2026)
 
@@ -154,7 +277,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 ## Zuletzt erledigt (23.11.2026)
 
 - `AI-SELF.md` neu geschrieben: 500 Zeilen Standortbestimmung (Architektur-Lesart, 25 Keys, Migrationen, Tools, Doku-Drift, Fehlermuster, Risiken, Debug-Vorgehen, Grenzen). Regel in `AI-README.md` §1 von „max. 500 Wörter/100 Zeilen“ auf „max. 500 Zeilen“ angepasst.
-- Doku-Drift Doku/Code: `SYSTEM-MAP.md` §2.3 und §2.2 auf die realen Raten (4/Minute Default, profiländerbar) korrigiert; Header-Modi in `SYSTEM-MAP.md` und im 18.11.-Eintrag hier auf zwei Zustände (`normal`/`scroll`) richtiggestellt.
+- Doku-Drift Doku/Code: `AI-SYSTEM-MAP.md` §2.3 und §2.2 auf die realen Raten (4/Minute Default, profiländerbar) korrigiert; Header-Modi in `AI-SYSTEM-MAP.md` und im 18.11.-Eintrag hier auf zwei Zustände (`normal`/`scroll`) richtiggestellt.
 - Code-Gegenproben: Registry 25 Keys, `CURRENT_SCHEMA_VERSION = 5`, `DEFAULT_POINTS_PER_MINUTE = 4`, `DEFAULT_POINTS_PER_REP = 1`, `videoMinutes()` = `ceil` (Fallback 5, min 1, max 120).
 - Import-Case-Check: `scripts/check-import-case.mjs` (+ `npm run check:imports`) prüft `@/`-Importe case-sensitiv gegen Git-Baum/Dateisystem, warnt bei untracked Zielen; eingebunden im Pre-commit-Hook und in `prebuild`/`prebuild:spa` (Cloudflare erbt ihn damit).
 - Cloudflare-Build-Blocker behoben: 5 Imports `@/data/rlg/…` → `@/data/RLG/rlgModuleTypes` (Windows-Case-Falle); Sweep danach 0 Mismatches, ESLint grün, PWA-Build lokal erfolgreich.
@@ -204,7 +327,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - Dailies-XP: `xpMode` (none/difficulty/duration), Buchung nur bei voller Erfüllung pro Tag in `hgc-quest-statistics` (`source:'daily'`, XP-Snapshot), Animation am Klickpunkt, XP-Sektion im Daily-Edit-Dialog; Wochenziel nur Anzeige.
 - RLG-Todos ohne Schwierigkeit: Check öffnet Menü mit 5 Stufen + XP-Chips, Auswahl setzt Stufe und hakt danach ab.
 - RLG-Quests: XP nach Schwierigkeit (1,25/2,5/5/10/20 Min × Profil-Rate = 5/10/20/40/80 XP, keine = normal), Difficulty-Snapshot in der Statistik, XP-Animation am Klickpunkt (auch erneut).
-- XP-Modell: Workouts zählen über Dauer (Minuten×1) und Reps, nicht mehr über Sessions (10 XP); Sessions bleiben nur als Statistik. SYSTEM-MAP/README-Formeln nachgezogen.
+- XP-Modell: Workouts zählen über Dauer (Minuten×1) und Reps, nicht mehr über Sessions (10 XP); Sessions bleiben nur als Statistik. AI-SYSTEM-MAP/README-Formeln nachgezogen.
 - Questline-Rewards: Auslöser-Chips je Trainingsart/Kategorie, Reps/Sessions/Minuten, Food-/Rezept-Zähler; Profil-Hinweise Food=1 Rep, Rezept=1 Minute. Nutrition-XP-Buchung bleibt beim Reward-Umbau des Nutzers.
 - Narrator klappt beim Tool-Öffnen automatisch zur Kompaktleiste zu (Seite/Skilltree/RLG-Modul/UI-Menü/Musik/Vorschläge); Zurück-Pfeil auch in der Kompaktleiste.
 - Task v30: Altbestand mit Platzhalter-Antworten wird ohne Schutz durch den Seed ersetzt (vier Direktaktionen); Titel/Trigger bleiben.
@@ -238,7 +361,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 ## Zuletzt erledigt (18.11.2026)
 
 - Header-Verhalten als 3-Zustands-Select (`normal`/`scroll`/`auto`), Reveal-Zugänge und Chevron-Position. (Später auf zwei Zustände reduziert — `auto` ist entfallen und fällt auf `normal` zurück.)
-- Systemkarte (`/system-map`) inkl. Live-Charakter-XP; `SYSTEM-MAP.md` als Entwickler-Referenz.
+- Systemkarte (`/system-map`) inkl. Live-Charakter-XP; `AI-SYSTEM-MAP.md` als Entwickler-Referenz.
 - Tools-Test (`/tools-test`) und Reward-Animationen (XP/Mastery/Stufe/Level/Gemeistert + Funken).
 - Changelog im Frontend (`/changelog`), Pflicht-Hook, Version 0.8.0.
 - Verwandt-Verbindungen ohne anvisierten Endpunkt kaum sichtbar (6 %), bei Hover/Auswahl weiterhin volle Hervorhebung.
@@ -265,7 +388,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] **Ersteller je Video anzeigen** (Channel/Interpret/Urheber) — neben dem Titel, überall wo Videos gelistet werden (Library, Builder, Skilltree-Content).
 - [ ] `weight` in Statistik/Belohnungen berücksichtigen (Playlist-Item, View- und Edit-UI sind umgesetzt).
 - [ ] Eigener Store für `workoutSkillPlaylist` statt in den Skilltree-Settings.
-- [ ] Tracking vereinheitlichen (`SYSTEM-MAP.md` §8): **eine Pipeline** `amount (seconds/reps) + domain (workout|knowledge)` → daraus `xp`/`mastery` ableiten (pure, mit Raten + Skill-Status, Snapshot beim Buchen); Events als Wahrheit, Statistik/Skill-Summen als Projektion. Offene Pfade: Library-Track mit Nutzung/Skill, Wissen-XP-Tagescap, `type:'skill'`/`type:'video'` zusammenführen, `apply*Rewards`-Direktaufrufe im Builder ersetzen.
+- [ ] Tracking vereinheitlichen (`AI-SYSTEM-MAP.md` §8): **eine Pipeline** `amount (seconds/reps) + domain (workout|knowledge)` → daraus `xp`/`mastery` ableiten (pure, mit Raten + Skill-Status, Snapshot beim Buchen); Events als Wahrheit, Statistik/Skill-Summen als Projektion. Offene Pfade: Library-Track mit Nutzung/Skill, Wissen-XP-Tagescap, `type:'skill'`/`type:'video'` zusammenführen, `apply*Rewards`-Direktaufrufe im Builder ersetzen.
 - [ ] Track-Video-Kategorie auch im Player/Builder (bisher nur im Skill-Detail).
 - [ ] Skill-Badge im Builder klickbar → Skill öffnen.
 - [ ] Player-Toolbar überlappt native YouTube-Controls (Settings/Volume) — Offset oder andere Position.
@@ -360,6 +483,8 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ## UI, Layout & Technik
 
+- [ ] **Header-Ausblenden ohne Animation / „weniger Ploppen" (Prio C, 07.12.2026):** Im Modus `hidden` (und beim Umschalten auf „Ausblenden") soll der Header **direkt headerless** starten — keine Ein-/Ausklapp-Animation, kein kurzes Aufblitzen beim Laden, Seitenwechsel oder Reload. Weiches, ruhiges Ausblenden statt harter `max-height`-Sprünge; user-freundliches Design, weniger visuelles „Ploppen". Prüfen: `layout-header--instant` beim Moduswechsel und im Initial-Render setzen, `transition` nur bei bewusster Nutzeraktion, `prefers-reduced-motion`, Verhalten in PWA/Fullscreen.
+- [ ] **Header-Modus `scroll` prüfen & verbessern (07.12.2026):** Gegen `auto`/`hidden`/`pinned` abgleichen: wann blendet Scrollen aus (nur abwärts?), Reveal per Chevron/Pull mit 8-s-Timeout, Zusammenspiel mit Vollbild-Lock und der temporären Freigabe aus `hidden`, Verhalten auf Canvas-Seiten (Skilltree, Weltfriedenskarte), Touch und Seiten mit eigenem Scroll-Container. Ziel: klare, testbare Regeln statt Sonderfälle.
 - [ ] **Pergament als drittes Seiten-Design (04.12.2026):** `WrapperCard appearance="parchment"` (Papier-Optik der WorldPeaceMap) existiert, ist aber nur pro Karte wählbar. Ziel: **globale Design-Version Light · Dark · Parchment** für die ganze Seite, umschaltbar im Haupt-Layout-Menü (Settings oben), inkl. Header, Buttons, Dialoge und Papier-Typografie; `hgc-config` speichert die Wahl gerätebezogen.
 - [ ] **Primary-Farbmodi (Dark/Light getrennt):** momentan global nur `colorPrimaryLight`; `colorPrimaryDark` und der Dark-Zweig in `activeColorPrimary` sind deaktiviert. Wieder aktivieren in `storeConfig` (`activeColorPrimary`) und `LayoutSettings` (`activeColorPrimary`/`activePrimaryDefault`/`activePrimaryLabel`, `updateActivePrimary`, `resetActivePrimary`); danach Settings-/Backup-Test. Optional: 2-Modus-Toggle im „Farben“-Header.
 - [ ] Mobile: Wrapper volle Breite für maximalen Platz.
@@ -413,6 +538,9 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] Idee: „Eine Landkarte für den Frieden" als One-Piece-Map (Start Grand Line unten, Weltfrieden oben).
 
 ## Musik
+
+- [x] **Sichere Tag-Schreib-Logik (umgesetzt 08.12.2026, Prio B):** Zentraler Service `applyTrackFileMetadata()` (POPM → Tags → Rename) bündelt alle Datei-Änderungen; Tag-Rebuild im RAM mit Ziel-Padding **1 KB**, Read-Back-Check, Limit **150 MB**, **max. 30 Tags**. Der Edit-Dialog ersetzt die alten Einzelmenüs (Umbenennen, Tags, Bewertung-in-Datei). Offen: Lock pro Datei gegen parallele Writes, Temp-File-Verfahren für >150 MB, Fehler-Dialog mit Retry.
+- [x] **Tag-Diagnose im Dialog (08.12.2026):** `inspectTrackTagSpace()` zeigt freie Bytes im ID3-Tag (inkl. ersetzbarem HGC-Frame) und warnt unter 100 B; Schreiben bleibt unverändert.
 
 - [x] **Online Library Phase 1 (27.11.2026):** `+` am Online-Baum, Dialog mit Video-/Playlist-Feld, YouTube-Erkennung über `utils/youtube.js`, Einträge in `hgc-music.onlineTracks` (Schema 4), Einzelvideos im ersten Ordner „Einzelvideos“, Playlist-Ordner darunter, `youtube-nocookie`-Player.
 - [x] **Online Library Phase 2 (27.11.2026):** Playlist-Import mit Bestätigung: `youtubePlaylist.js` holt Titel + alle Videos (Data API v3, paginiert), `onlinePlaylists` + `playlistId` an den Einträgen (Schema 4), Anzeige als aufklappbarer Ordner; API-Key lokal in `hgc-config.youtubeApiKey`, aus Fullbackups entfernt.
@@ -523,6 +651,8 @@ Aus dem Storyline-Ausbau gesammelt; bewusst als Fragen geparkt, nicht umgesetzt.
 
 ## Ideen (unbewertet)
 
+- [ ] **Login-Härtung prüfen (User-Idee):** Zweiter Faktor per SMS-Code (wie beschrieben) oder „Verify"-Button per E-Mail (Discord-Vorbild); zusätzlich Mensch-/Bot-Prüfung bei sensiblen Eingaben.
+- [ ] **Mailing-/Marketing-Bot (User-Idee, Vorbild DistroKid):** automatische Cover-/CD-/Poster-Mockups und Jubiläums-Mails (z. B. Album-Jahrestag) als Engagement-Idee.
 - [ ] Pilates als Sportart ergänzen.
 - [ ] Lifetime-Happiness-Calculator als Tool.
 - [ ] Capacitor-App (inkl. „Connect Folder" auf Android).

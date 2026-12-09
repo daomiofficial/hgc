@@ -112,7 +112,7 @@
             class="q-ml-sm btn--no-hover toolbar-btn"
             :color="onMusicLibraryPage ? 'primary' : undefined"
             icon="mdi-bookshelf"
-            to="/music-library"
+            :to="libraryTarget"
           >
             <q-tooltip>Musikbibliothek</q-tooltip>
           </q-btn>
@@ -143,7 +143,7 @@
                     :color="onMusicLibraryTracks ? undefined : 'primary'"
                     icon="mdi-bookshelf"
                     label="Musikbibliothek"
-                    to="/music-library"
+                    :to="libraryTarget"
                     v-close-popup
                   />
 
@@ -569,6 +569,7 @@ import OverlayWrapper from '@/components/overlay/OverlayWrapper.vue'
 import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 import {
+  MUSIC_LIBRARY_PATH,
   MUSIC_PAGE_PATH,
   useMusicNavigation
 } from '@/composables/useMusicNavigation'
@@ -640,6 +641,7 @@ const {
   currentTime,
   playFile,
   playQueue,
+  queueOrigin,
   openPlayer,
   closePlayer,
   focusPlayerRequest
@@ -848,7 +850,7 @@ function playSelectedPlaylist(playlist) {
   }
 
   playlistSearch.value = ''
-  void playQueue(tracks, 0, playlist.name)
+  void playQueue(tracks, 0, playlist.name, 'playlists')
 }
 
 function playFirstPlaylistMatch() {
@@ -874,6 +876,23 @@ const onMusicLibraryTracks = computed(
 const onMusicLibraryPlaylists = computed(
   () => onMusicLibraryPage.value && route.query.tab === 'playlists'
 )
+
+/*
+ * Bibliotheks-Ziel: Herkunft der Wiedergabeliste hat Vorrang (Playlist →
+ * Playlists-Tab, Titel → Titel-Tab). Ohne Herkunft bleibt der gespeicherte
+ * Tab (hgc-config.musicLibraryTab) die Vorgabe – kein `tab`-Query.
+ */
+const libraryTarget = computed(() => {
+  if (queueOrigin.value === 'playlists') {
+    return {path: MUSIC_LIBRARY_PATH, query: {tab: 'playlists'}}
+  }
+
+  if (queueOrigin.value === 'tracks') {
+    return {path: MUSIC_LIBRARY_PATH, query: {tab: 'tracks'}}
+  }
+
+  return MUSIC_LIBRARY_PATH
+})
 
 // Button-Ziel hängt am Zustand: auf /music minimiert er zurück.
 const musicViewTooltip = computed(() => {

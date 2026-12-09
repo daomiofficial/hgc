@@ -154,7 +154,7 @@ Grundregeln:
 - **Kein Service-Role-Key im Frontend.** Service-Role nur serverseitig
   (z. B. Cleanup/Logs).
 - Schreibpfade laufen über `security definer`-RPCs mit `auth.uid()`.
-- Keine User-IDs vom Client als Sicherheitsgrenze.
+- Keine User-IDs vom Client als Sicherheitsgrenze. **Admin:** `admin_users` (Rolle) + gemeinsames bcrypt-Passwort (`admin_auth`, nur per RPC lesbar), `is_admin()`/`verify_admin_password()`; RLS bleibt Autorität, Passwort nur UI-Hürde.
 - Direkte Tabellen-Grants sind minimiert (`revoke all`, dann gezielte Grants).
 
 ### Wichtige Tabellen / Policies

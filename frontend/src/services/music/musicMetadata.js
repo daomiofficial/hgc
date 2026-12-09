@@ -22,6 +22,7 @@ function normalizeString(value) {
 function readHgcTags(metadata) {
   const native = Object.values(metadata.native || {}).flat()
   const tags = []
+  let found = false
 
   for (const frame of native) {
     if (frame.id !== 'TXXX') {
@@ -40,12 +41,13 @@ function readHgcTags(metadata) {
       const value = String(entry?.text || '')
 
       if (value) {
+        found = true
         tags.push(...parseTagValue(value))
       }
     }
   }
 
-  return [...new Set(tags)]
+  return {tags: [...new Set(tags)], found}
 }
 
 /*
@@ -83,6 +85,7 @@ export async function readTrackMetadata(fileHandle) {
     })
 
     const common = metadata.common || {}
+    const hgc = readHgcTags(metadata)
 
     return {
       title: normalizeString(common.title),
@@ -93,7 +96,8 @@ export async function readTrackMetadata(fileHandle) {
         : normalizeString(common.genre),
       year: Number.isFinite(common.year) ? common.year : null,
       rating: readFileRating(common.rating),
-      tags: readHgcTags(metadata)
+      tags: hgc.tags,
+      hasHgcTags: hgc.found
     }
   } catch (error) {
     console.warn('Musik-Metadaten konnten nicht gelesen werden:', error)

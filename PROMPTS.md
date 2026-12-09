@@ -1,6 +1,24 @@
 # Prompts
 
-## Base Prompt for Gemini Image Generation
+## Coding Agent Prompts (Templates)
+**currently in use**:
+- _OpenCode - DeepSeek Flash_
+- _ChatGPT - General Idea Refresh/Reflection_
+
+### New Session Formula
+
+lies agent, ai, todo und system map markdown dateien, sowie
+user map readonly, systematisiere die grundstruktur der app
+in deinem gedächtnis.
+
+konzentration in dieser session auf:
+xxxx
+
+session title: xxxx
+
+## Image Generation Prompts (Templates
+**currently in use**:
+- _Gemini_ 
 
 ### Recipe Formula
 

@@ -36,6 +36,31 @@ export const LAYOUT_STRATEGIES = [
     value: 'spine',
     label: 'Prerequisite-Mitte',
     caption: 'Die längste Voraussetzungs-Kette läuft mittig, Zweige bleiben links und rechts.'
+  },
+  {
+    value: 'universe-focus',
+    label: 'Universum: Fokus um Skill',
+    caption: 'Der gewählte Skill bleibt in der Mitte; alle anderen verteilen sich gleichmäßig im Kreis darum – ohne Hierarchie.',
+    needsFocus: true,
+    universeOnly: true
+  },
+  {
+    value: 'universe-circle',
+    label: 'Universum: Kreis',
+    caption: 'Alle Nodes gleichmäßig auf einem Kreis, gleiche Abstände, keine Ebenen.',
+    universeOnly: true
+  },
+  {
+    value: 'universe-grid',
+    label: 'Universum: Raster',
+    caption: 'Gleichmäßiges Raster ohne Hierarchie; gut für viele lose Vault-Nodes.',
+    universeOnly: true
+  },
+  {
+    value: 'universe-radial',
+    label: 'Universum: Path of Exile',
+    caption: 'Haupt-Node in der Mitte; Äste wachsen 360° nach außen, Abzweigungen immer weiter vom Zentrum weg.',
+    universeOnly: true
   }
 ]
 

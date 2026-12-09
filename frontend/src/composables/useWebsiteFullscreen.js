@@ -1,16 +1,19 @@
 /**
  * -------------------------------------------------------------------------
- * Website-Vollbild mit Header-Kopplung
+ * Website-Vollbild mit Header-Kopplung — EINE Logik
  *
- * Zwei Wege führen ins Vollbild:
- * - Quasar `AppFullscreen` (Button) → `fullscreenchange` + `document.fullscreenElement`.
- * - F11 (Browser-Vollbild) → **kein** Fullscreen-API-Element und in den
- *   meisten Browsern auch kein `fullscreenchange`. Darum wird F11 über
- *   `keydown` erkannt und über Fenstermaße bestätigt.
+ * Es gibt genau einen Vollbild-Zustand: das Fullscreen-API auf
+ * `document.documentElement` (höchste Ebene), also `document.fullscreenElement`.
+ * Einstiege:
+ * - Button (Header-Menü, Settings, Skilltree, Music) → `toggleWebsiteFullscreen()`.
+ * - F11 → wird abgefangen (`preventDefault`) und läuft über denselben Aufruf.
+ *   So entsteht kein zweites, „natives" Browser-Vollbild, das am API-Zustand
+ *   vorbeiläuft, und `fullscreenchange` bleibt der einzige Taktgeber.
  *
  * Verhalten (Nutzer-Einstellung hat Vorrang):
  * - Header war sichtbar → im Vollbild ausblenden, beim Verlassen wieder zeigen.
  * - Header war schon ausgeblendet → im Vollbild und danach ausgeblendet lassen.
+ * - Modus `hidden`/`pinned`/`scroll` bleibt unangetastet.
  *
  * `hidHeader` und die Listener liegen bewusst **modulweit**: Layout-Header
  * und Music-Page zeigen beide einen Vollbild-Button und teilen den Zustand.
@@ -24,32 +27,13 @@ import {useStoreConfig} from '@/stores/storeConfig'
 
 let hidHeader = false
 let fullscreenActive = false
-let f11Active = false
 let listening = false
-let resizeTimer = null
 
 /**
- * Bestätigt F11 über die Fenstermaße – zoom- und skalierungsfest:
- * Im Browser-Vollbild gibt es kein Chrome, Außen- und Innenmaße sind
- * identisch. Ein maximiertes Fenster hat immer Titel-/Tab-Leisten
- * (`outerHeight > innerHeight`) und zählt damit nicht als Vollbild.
- *
- * @returns {boolean}
- */
-function windowLooksFullscreen() {
-  if (typeof window.outerHeight !== 'number') {
-    return false
-  }
-
-  return Math.abs(window.outerHeight - window.innerHeight) <= 2 &&
-    Math.abs(window.outerWidth - window.innerWidth) <= 2
-}
-
-/**
- * @returns {boolean} echtes Vollbild (API oder F11)
+ * @returns {boolean} echtes Vollbild – ausschließlich über die API
  */
 function isFullscreenNow() {
-  return Boolean(document.fullscreenElement) || f11Active
+  return Boolean(document.fullscreenElement)
 }
 
 /**
@@ -60,10 +44,10 @@ function isFullscreenNow() {
  * - hidden / pinned: keine Automatik (Nutzerrichtlinie gewinnt).
  *
  * @param {boolean} active
- * @param force
+ * @param {boolean} [force]
  */
 function applyFullscreenState(active, force = false) {
-  // Zentraler Vollbild-Merker für Header, Settings, Player & Co. (F11 inkl.).
+  // Zentraler Vollbild-Merker für Header, Settings, Player & Co.
   useStoreConfig().setFullscreen(active)
 
   if (!force && active === fullscreenActive) {
@@ -78,7 +62,20 @@ function applyFullscreenState(active, force = false) {
   // Zentrale Sperre: Im auto-Vollbild blockiert der Store jedes Reveal.
   headerStore.setFullscreenLock(active && mode === 'auto')
 
-  if (mode === 'hidden' || mode === 'pinned') {
+  if (mode === 'hidden') {
+    /*
+     * `hidden`: Der Header bleibt zu – auch ein temporär freigegebener
+     * Chevron-Zustand endet mit dem Vollbild-Eintritt (er soll nur für die
+     * aktuelle Ansicht gelten).
+     */
+    if (active) {
+      headerStore.resetTemporaryReveal()
+    }
+
+    return
+  }
+
+  if (mode === 'pinned') {
     return
   }
 
@@ -124,97 +121,34 @@ export function refreshWebsiteFullscreenState() {
 }
 
 function handleFullscreenChange() {
-  /*
-   * Endet ein API-Vollbild (Button/ESC), ist F11 nicht mehr die Wahrheit.
-   * Ohne dieses Aufräumen bliebe `f11Active` nach „API-Vollbild → F11"
-   * fälschlich stehen und der Header bliebe versteckt.
-   */
-  if (!document.fullscreenElement && !windowLooksFullscreen()) {
-    f11Active = false
-  }
-
   updateFullscreenState()
 }
 
-function handleResize() {
-  /*
-   * Sofort prüfen, nicht erst nach dem Debounce: Schickt der Browser beim
-   * F11-Wechsel kein `keydown` (oder verschluckt es), soll der Header nicht
-   * 220 ms sichtbar im Vollbild stehen. Der Debounce bleibt für das
-   * Nachziehen danach (Maße können kurz nachlaufen).
-   */
-  syncFullscreenFromMetrics()
-  clearTimeout(resizeTimer)
-  resizeTimer = setTimeout(syncFullscreenFromMetrics, 220)
-}
-
 /**
- * Leitet den F11-Zustand aus den Fenstermaßen ab (Fallback ohne keydown).
- * API-Vollbild bleibt Sache von `fullscreenchange`.
+ * F11 gehört der App: Das native Browser-Vollbild wird verhindert und über
+ * dieselbe API wie der Button angefordert/beendet. Damit ist `fullscreenchange`
+ * der einzige Taktgeber – auch für den F11-Ausstieg.
+ *
+ * Fremde Element-Vollbilder (Video-Player) werden nicht überschrieben.
+ *
+ * @param {KeyboardEvent} event
  */
-function syncFullscreenFromMetrics() {
-  const looksFullscreen = windowLooksFullscreen()
-
-  if (
-    looksFullscreen &&
-    !document.fullscreenElement &&
-    !fullscreenActive
-  ) {
-    f11Active = true
-    updateFullscreenState()
-    return
-  }
-
-  if (
-    f11Active &&
-    !document.fullscreenElement &&
-    !looksFullscreen
-  ) {
-    f11Active = false
-    updateFullscreenState()
-  }
-}
-
 function handleKeydown(event) {
-  if (event.key === 'F11') {
-    /*
-     * F11 schaltet das Browser-Vollbild direkt – ohne Fullscreen-API und
-     * (je nach Browser) ohne `fullscreenchange`. Wir vertrauen dem
-     * Tastendruck und wenden den Zustand SOFORT an; die Fenstermaße
-     * bestätigen ihn nur nachträglich für den Ausstieg.
-     */
-    if (event.repeat) {
-      return
-    }
-
-    /*
-     * Läuft gerade ein API-Vollbild (Button), beendet F11 dieses – nicht
-     * zusätzlich ein F11-Vollbild „einschalten“. Der `fullscreenchange`
-     * räumt den Rest auf.
-     */
-    if (document.fullscreenElement) {
-      f11Active = false
-      updateFullscreenState()
-      return
-    }
-
-    f11Active = !f11Active
-    updateFullscreenState()
+  if (event.key !== 'F11' || event.repeat) {
     return
   }
 
-  /*
-   * Escape kann einen Dialog schließen UND das Vollbild beenden. Nach dem
-   * Layout prüfen, ob wir noch Vollbild sind – sonst `f11Active` löschen.
-   */
-  if (event.key === 'Escape' && f11Active) {
-    setTimeout(() => {
-      if (!document.fullscreenElement && !windowLooksFullscreen()) {
-        f11Active = false
-        updateFullscreenState()
-      }
-    }, 250)
+  // Ein anderes Element (Player/Video) hält das Vollbild – dort nichts tun.
+  if (
+    document.fullscreenElement &&
+    !AppFullscreen.isActive &&
+    document.fullscreenElement !== document.documentElement
+  ) {
+    return
   }
+
+  event.preventDefault()
+  toggleWebsiteFullscreen()
 }
 
 function ensureListener() {
@@ -226,14 +160,12 @@ function ensureListener() {
   document.addEventListener('fullscreenchange', handleFullscreenChange)
   // Capture: F11 darf nicht von einem fokussierten Element geschluckt werden.
   window.addEventListener('keydown', handleKeydown, true)
-  window.addEventListener('resize', handleResize)
 
   updateFullscreenState()
 }
 
 /**
  * Startet den globalen Vollbild-Beobachter (einmal pro App).
- * Reagiert auf `fullscreenchange` (App-Button) und F11.
  */
 export function initWebsiteFullscreenWatcher() {
   ensureListener()
@@ -241,7 +173,7 @@ export function initWebsiteFullscreenWatcher() {
 
 /**
  * Schaltet das Website-Vollbild um und blendet den Header mit aus/ein.
- * Muss aus einer User-Geste kommen (Klick), sonst lehnt der Browser ab.
+ * Muss aus einer User-Geste kommen (Klick/Keydown), sonst lehnt der Browser ab.
  */
 export async function toggleWebsiteFullscreen() {
   ensureListener()
@@ -251,15 +183,6 @@ export async function toggleWebsiteFullscreen() {
     // Nicht nur auf `fullscreenchange` verlassen: Der Header muss auch
     // dann zurückkommen, wenn der Browser das Event verschluckt.
     applyFullscreenState(isFullscreenNow(), true)
-    return
-  }
-
-  /*
-   * F11-Vollbild lässt sich nicht per Fullscreen-API beenden – die Taste
-   * selbst ist der einzige Ausstieg. Kein zweites (API-)Vollbild darüber
-   * legen.
-   */
-  if (useStoreConfig().fullscreen) {
     return
   }
 

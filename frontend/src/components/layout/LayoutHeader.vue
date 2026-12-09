@@ -291,6 +291,13 @@ watch(
   {immediate: true}
 )
 
+// Seitenwechsel beendet die temporäre Header-Freigabe aus Modus `hidden`
+// (sie gilt nur für die aktuelle Ansicht).
+watch(
+  () => route.path,
+  () => layoutHeaderStore.resetTemporaryReveal()
+)
+
 // endregion
 
 // region FUNCTIONS

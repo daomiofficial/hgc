@@ -163,12 +163,43 @@ body.body--dark .skill-header-node {
  * MEHRFACHAUSWAHL
  * Ring am Node-Wrapper statt am .skill-node: dessen opacity/filter
  * (locked/available) würde den Ring sonst mit ausgrauen.
+ * Seit 09.12.2026 in allen Fällen gestrichelt und mit 1 px Blur:
+ * Ein Pseudo-Ring übernimmt das, weil `filter` sonst den ganzen Node
+ * (inkl. Inhalt, Icons und Text) weichzeichnen würde.
  */
 .skill-tree .vue-flow__node.selected,
 .skill-tree .vue-flow__node.detail-selected {
-  outline: 2px solid var(--q-primary, #7c3aed);
-  outline-offset: 4px;
-  border-radius: 18px;
+  outline: none;
+  border-radius: var(--skill-node-radius, 16px);
+}
+
+.skill-tree .vue-flow__node.selected::after,
+.skill-tree .vue-flow__node.detail-selected::after {
+  content: '';
+
+  position: absolute;
+  inset: -6px;
+
+  border: 2px dashed var(--q-primary, #7c3aed);
+  border-radius: var(--skill-node-radius, 16px);
+
+  filter: blur(1px);
+
+  pointer-events: none;
+}
+
+/* Runde Skill-Nodes: Auswahlring folgt dem Kreis statt der Box. */
+.skill-tree--node-shape-round
+  .vue-flow__node.selected:has(> .skill-node)::after,
+.skill-tree--node-shape-round
+  .vue-flow__node.detail-selected:has(> .skill-node)::after {
+  border-radius: 50%;
+}
+
+/* Klassen-Nodes behalten ihren runden Ring am Emblem (kein Rechteck). */
+.skill-tree .vue-flow__node.selected:has(> .skill-class-node)::after,
+.skill-tree .vue-flow__node.detail-selected:has(> .skill-class-node)::after {
+  content: none;
 }
 
 /*
@@ -182,15 +213,49 @@ body.body--dark .skill-header-node {
   outline: none;
 }
 
+.skill-tree--node-zoom2x .vue-flow__node.selected::after,
+.skill-tree--node-zoom2x .vue-flow__node.detail-selected::after {
+  content: none;
+}
+
 .skill-tree--node-zoom2x .vue-flow__node.selected > :first-child,
 .skill-tree--node-zoom2x .vue-flow__node.detail-selected > :first-child {
-  outline: 2px solid var(--q-primary, #7c3aed);
-  outline-offset: 4px;
+  position: relative;
+}
+
+.skill-tree--node-zoom2x .vue-flow__node.selected > :first-child::after,
+.skill-tree--node-zoom2x .vue-flow__node.detail-selected > :first-child::after {
+  content: '';
+
+  position: absolute;
+  inset: -6px;
+
+  border: 2px dashed var(--q-primary, #7c3aed);
+  border-radius: var(--skill-node-radius, 16px);
+
+  filter: blur(1px);
+
+  pointer-events: none;
+}
+
+/* Runde Skill-Nodes: auch im 2×-Zoom ein Kreis. */
+.skill-tree--node-shape-round.skill-tree--node-zoom2x
+  .vue-flow__node.selected > .skill-node::after,
+.skill-tree--node-shape-round.skill-tree--node-zoom2x
+  .vue-flow__node.detail-selected > .skill-node::after {
+  border-radius: 50%;
+}
+
+/* Klassen bleiben im 2×-Modus ringlos wie bisher. */
+.skill-tree--node-zoom2x .vue-flow__node.selected:has(> .skill-class-node) > :first-child::after,
+.skill-tree--node-zoom2x .vue-flow__node.detail-selected:has(> .skill-class-node) > :first-child::after {
+  content: none;
 }
 
 /*
  * Klassen-Node: Auswahl folgt der runden Form. Der Ring liegt am Emblem
  * (Kreis), nicht am Root mit Titel darunter – in beiden Zoom-Modi.
+ * Ebenfalls gestrichelt + 1 px Blur (nur der Pseudo-Ring, nicht das Emblem).
  */
 .skill-tree .vue-flow__node.selected > .skill-class-node,
 .skill-tree .vue-flow__node.detail-selected > .skill-class-node,
@@ -201,9 +266,22 @@ body.body--dark .skill-header-node {
 
 .skill-tree .vue-flow__node.selected > .skill-class-node .skill-class-node__ring,
 .skill-tree .vue-flow__node.detail-selected > .skill-class-node .skill-class-node__ring {
-  outline: 2px solid var(--q-primary, #7c3aed);
-  outline-offset: 5px;
+  outline: none;
+}
+
+.skill-tree .vue-flow__node.selected > .skill-class-node .skill-class-node__ring::after,
+.skill-tree .vue-flow__node.detail-selected > .skill-class-node .skill-class-node__ring::after {
+  content: '';
+
+  position: absolute;
+  inset: -7px;
+
+  border: 2px dashed var(--q-primary, #7c3aed);
   border-radius: 50%;
+
+  filter: blur(1px);
+
+  pointer-events: none;
 }
 
 /*

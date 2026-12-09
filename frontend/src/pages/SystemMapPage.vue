@@ -284,7 +284,7 @@ const links = computed(() => [
 /*
  * Nutzer-Ansicht der System-Map: bewusst nur die Frage "woher kommen meine
  * Punkte, wohin fließen sie?". Die vollständige Entwickler-Ansicht (Stores,
- * Feldnamen, Lücken) steht in SYSTEM-MAP.md.
+ * Feldnamen, Lücken) steht in AI-SYSTEM-MAP.md.
  */
 const texts = computed(() => isGerman.value ? germanTexts : englishTexts)
 

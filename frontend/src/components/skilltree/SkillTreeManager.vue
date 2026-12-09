@@ -53,15 +53,12 @@
           </q-menu>
         </q-btn>
 
-        <q-btn
-          class="toolbar-btn"
-          flat
-          dense
-          round
+        <SkillTreeToolbarButton
           :icon="dragUnlocked
             ? 'mdi-lock-open-variant-outline'
             : 'mdi-lock-outline'"
-          :color="dragUnlocked ? 'primary' : undefined"
+          :size="32"
+          :variant="dragUnlocked ? 'active' : 'default'"
           :aria-pressed="dragUnlocked"
           :aria-label="dragUnlocked
             ? 'Reihenfolge sperren'
@@ -71,7 +68,19 @@
           <q-tooltip>
             {{ dragUnlocked ? 'Reihenfolge sperren' : 'Reihenfolge bearbeiten' }}
           </q-tooltip>
-        </q-btn>
+        </SkillTreeToolbarButton>
+
+        <!-- Anlegen nur bei offenem Lock (Reihenfolge bearbeiten). -->
+        <SkillTreeToolbarButton
+          v-if="dragUnlocked"
+          icon="add"
+          :size="32"
+          variant="secondary"
+          aria-label="Neuen Skilltree anlegen"
+          @click="openCreateDialog"
+        >
+          <q-tooltip>Neuen Skilltree anlegen</q-tooltip>
+        </SkillTreeToolbarButton>
       </div>
     </div>
 
@@ -140,14 +149,6 @@
             {{ usageOf(tree.id).subtreeCount }} Sub
           </span>
 
-          <span
-            v-if="usageOf(tree.id).isSubtree"
-            class="skill-tree-manager__badge skill-tree-manager__badge--sub"
-            :title="`Wird in ${usageOf(tree.id).parents.length} Main-Tree(s) verwendet`"
-          >
-            Sub
-          </span>
-
           <div class="skill-tree-manager__name-block">
             <button
               type="button"
@@ -171,7 +172,16 @@
             {{ treePointBadges[tree.id].points }}
           </q-badge>
 
+          <span
+            v-if="usageOf(tree.id).isSubtree"
+            class="skill-tree-manager__badge skill-tree-manager__badge--sub"
+            :title="`Wird in ${usageOf(tree.id).parents.length} Main-Tree(s) verwendet`"
+          >
+            Sub
+          </span>
+
           <q-btn
+            v-if="!dragUnlocked"
             class="toolbar-btn skill-tree-manager__pin no-drag"
             :class="{
               'skill-tree-manager__pin--off': !isPinned(tree.id)
@@ -193,6 +203,7 @@
           </q-btn>
 
           <q-btn
+            v-if="dragUnlocked"
             flat
             round
             dense
@@ -282,31 +293,270 @@
 
     <q-separator class="skill-tree-manager__separator" />
 
-    <!-- ANLEGEN -->
-    <div class="skill-tree-manager__create">
-      <q-input
-        v-model="newTitle"
-        dense
-        outlined
-        placeholder="Neuer Skilltree"
-        @keyup.enter="submitCreate"
-      />
-
-      <q-btn
-        class="toolbar-btn"
-        flat
-        dense
-        round
-        icon="mdi-plus"
-        aria-label="Skilltree anlegen"
-        :disable="!newTitle.trim()"
-        @click="submitCreate"
-      >
-        <q-tooltip>Skilltree anlegen</q-tooltip>
-      </q-btn>
-    </div>
-
     <slot name="extra" />
+
+    <!-- NEUER SKILLTREE: Name zuerst, dann Vorlage + Vorschau. -->
+    <DialogShell
+      v-model="showCreateDialog"
+      title="Neuer Skilltree"
+      :width="420"
+    >
+      <div class="skill-tree-manager__create-dialog">
+        <q-input
+          v-model="newTitle"
+          class="skill-tree-manager__title-input"
+          dense
+          outlined
+          autofocus
+          label="Name"
+          placeholder="Neuer Skilltree"
+          @keyup.enter="submitCreate"
+        />
+
+        <q-input
+          v-model="templateSearch"
+          dense
+          outlined
+          clearable
+          label="Vorlage suchen"
+          class="skill-tree-manager__template-search"
+        >
+          <template #prepend>
+            <q-icon name="mdi-magnify" size="18px" />
+          </template>
+        </q-input>
+
+        <div class="skill-tree-manager__template-list">
+          <div
+            v-for="group in templateGroups"
+            :key="group.key"
+            class="skill-tree-manager__template-group"
+          >
+            <div class="skill-tree-manager__template-group-title">
+              {{ group.title }}
+            </div>
+
+            <button
+              v-for="option in group.options"
+              :key="option.value"
+              type="button"
+              class="skill-tree-manager__template-row"
+              :class="{
+                'skill-tree-manager__template-row--active':
+                  newTemplate === option.value
+              }"
+              :aria-pressed="newTemplate === option.value"
+              @click="newTemplate = option.value"
+            >
+              <q-icon :name="option.icon" size="16px" />
+
+              <span class="skill-tree-manager__template-label">
+                {{ option.label }}
+              </span>
+
+              <span class="skill-tree-manager__template-desc">
+                {{ option.description }}
+              </span>
+
+              <q-icon
+                v-if="newTemplate === option.value"
+                name="mdi-check"
+                size="15px"
+                class="skill-tree-manager__template-check"
+              />
+            </button>
+          </div>
+
+          <div
+            v-if="templateGroups.length === 0"
+            class="skill-tree-manager__template-empty"
+          >
+            Keine Vorlage gefunden.
+          </div>
+        </div>
+
+        <SkillTreeTemplatePreview
+          :template-id="newTemplate"
+          class="skill-tree-manager__template-preview"
+        />
+      </div>
+
+      <template #actions>
+        <q-btn
+          class="toolbar-btn"
+          flat
+          no-caps
+          icon="mdi-folder-edit-outline"
+          label="Vorlagen"
+          @click="openManageTemplates"
+        />
+
+        <q-btn
+          class="toolbar-btn"
+          flat
+          no-caps
+          label="Abbrechen"
+          v-close-popup
+        />
+
+        <q-space />
+
+        <q-btn
+          unelevated
+          color="primary"
+          no-caps
+          label="Anlegen"
+          :disable="!newTitle.trim()"
+          @click="submitCreate"
+        />
+      </template>
+    </DialogShell>
+
+    <!-- EIGENE VORLAGEN VERWALTEN -->
+    <DialogShell
+      v-model="showManageTemplatesDialog"
+      title="Eigene Vorlagen"
+      :width="480"
+    >
+      <div class="skill-tree-manager__template-manage">
+        <input
+          ref="templateImportInput"
+          type="file"
+          accept="application/json,.json"
+          class="skill-tree-manager__import-input"
+          @change="handleTemplateImportFile"
+        >
+
+        <div
+          v-if="userTemplates.length === 0"
+          class="skill-tree-manager__template-empty"
+        >
+          Noch keine eigenen Vorlagen. Speichere einen Tree über
+          „Bearbeiten → Als Vorlage“.
+        </div>
+
+        <div
+          v-for="template in userTemplates"
+          :key="template.id"
+          class="skill-tree-manager__template-manage-row"
+        >
+          <template v-if="renamingTemplateId === template.id">
+            <q-input
+              v-model="renameTemplateDraft"
+              dense
+              outlined
+              autofocus
+              class="skill-tree-manager__template-rename-input"
+              @keyup.enter="commitTemplateRename"
+            />
+
+            <q-btn
+              class="toolbar-btn"
+              flat
+              dense
+              round
+              icon="mdi-check"
+              aria-label="Umbenennen speichern"
+              @click="commitTemplateRename"
+            />
+
+            <q-btn
+              class="toolbar-btn"
+              flat
+              dense
+              round
+              icon="mdi-close"
+              aria-label="Umbenennen abbrechen"
+              @click="cancelTemplateRename"
+            />
+          </template>
+
+          <template v-else>
+            <div class="skill-tree-manager__template-manage-text">
+              <div class="skill-tree-manager__template-manage-title">
+                {{ template.title }}
+              </div>
+
+              <div class="skill-tree-manager__template-manage-meta">
+                {{ template.nodeCount }} Nodes · v{{ template.version }} ·
+                {{ formatTemplateDate(template.createdAt) }}
+              </div>
+            </div>
+
+            <q-btn
+              class="toolbar-btn"
+              flat
+              dense
+              round
+              icon="mdi-pencil-outline"
+              aria-label="Vorlage umbenennen"
+              @click="startTemplateRename(template)"
+            />
+
+            <q-btn
+              class="toolbar-btn"
+              flat
+              dense
+              round
+              icon="mdi-download-outline"
+              aria-label="Vorlage als JSON exportieren"
+              @click="exportTemplate(template)"
+            />
+
+            <q-btn
+              class="toolbar-btn"
+              flat
+              dense
+              round
+              icon="mdi-delete-outline"
+              color="negative"
+              aria-label="Vorlage löschen"
+              @click="requestTemplateDelete(template)"
+            />
+          </template>
+        </div>
+      </div>
+
+      <template #actions>
+        <q-btn
+          class="toolbar-btn"
+          flat
+          no-caps
+          icon="mdi-upload-outline"
+          label="Importieren"
+          @click="triggerTemplateImport"
+        />
+
+        <q-space />
+
+        <q-btn
+          class="toolbar-btn"
+          flat
+          no-caps
+          label="Schließen"
+          v-close-popup
+        />
+      </template>
+    </DialogShell>
+
+    <ConfirmDialog
+      :visible="showTemplateDeleteConfirm"
+      ok-label="Vorlage löschen"
+      @update:visible="showTemplateDeleteConfirm = false"
+      @onCloseEvent="cancelTemplateDelete"
+      @onOkEvent="confirmTemplateDelete"
+    >
+      <div class="q-pa-md">
+        <div class="text-subtitle1 text-weight-bold q-mb-sm">
+          Vorlage löschen?
+        </div>
+
+        <div>
+          Die Vorlage wird aus der Liste entfernt. Bereits angelegte Trees
+          bleiben unverändert.
+        </div>
+      </div>
+    </ConfirmDialog>
 
     <!-- UMBENENNEN / CHARAKTERWERT -->
     <q-dialog v-model="showRenameDialog">
@@ -337,6 +587,31 @@
             autofocus
             @keyup.enter="saveRename"
           />
+
+          <div>
+            <q-input
+              v-model="renameIdDraft"
+              dense
+              outlined
+              label="ID (Tag)"
+              maxlength="80"
+              :disable="isSeedSkillTreeId(renameId)"
+              @keyup.enter="saveRename"
+            />
+
+            <div class="skill-tree-manager__hint-block">
+              <template v-if="isSeedSkillTreeId(renameId)">
+                Seed-ID: bleibt fest, weil Seeds aus dem Code geladen werden.
+                Nur der Anzeigename ist änderbar.
+              </template>
+              <template v-else>
+                Technische ID (Storage-Key). Ändern migriert den Tree samt
+                Design, Punkten, Pins, Fokus, Sub-Tree- und eingebetteten
+                Verweisen. Alte Exporte/Links mit der alten ID greifen danach
+                nicht mehr.
+              </template>
+            </div>
+          </div>
 
           <div>
             <q-select
@@ -382,6 +657,17 @@
 
         <q-card-actions align="right">
           <q-btn
+            class="toolbar-btn q-mr-auto"
+            flat
+            no-caps
+            icon="mdi-content-save-outline"
+            label="Als Vorlage"
+            @click="saveAsTemplate"
+          >
+            <q-tooltip>Diesen Tree als wiederverwendbare Vorlage sichern</q-tooltip>
+          </q-btn>
+
+          <q-btn
             class="toolbar-btn"
             flat
             no-caps
@@ -409,6 +695,10 @@ import {VueDraggable} from 'vue-draggable-plus'
 import {Notify} from 'quasar'
 
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import SkillTreeTemplatePreview from '@/components/skilltree/SkillTreeTemplatePreview.vue'
+import SkillTreeToolbarButton from '@/components/skilltree/SkillTreeToolbarButton.vue'
+import DialogShell from '@/components/dialog/DialogShell.vue'
+import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 import BtnTabs from '@/components/general/BtnTabs.vue'
 import {
   CHARACTER_POINT_NONE,
@@ -419,7 +709,21 @@ import {
 } from '@/data/profile/characterPoints'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+import {
+  buildUserTemplateExport,
+  deleteUserTemplate,
+  importUserTemplate,
+  listSkillTreeTemplateOptions,
+  listUserTemplates,
+  renameUserTemplate,
+  saveTreeAsUserTemplate
+} from '@/services/skilltree/skillTreeTemplates'
 import {createSkillTree} from '@/services/skilltree/createSkillTree'
+import {
+  isSeedSkillTreeId,
+  normalizeSkillTreeId,
+  renameSkillTreeId
+} from '@/services/skilltree/renameSkillTreeId'
 import {calculateTreeCharacterPoints} from '@/utils/skilltree/skillPoints'
 import {normalizeMasteryMax} from '@/utils/skilltree/skillProgress'
 
@@ -865,16 +1169,217 @@ function setPointStat(treeId, value) {
 // region ANLEGEN
 
 const newTitle = ref('')
+const newTemplate = ref('default')
+const templateOptions = computed(() => listSkillTreeTemplateOptions())
+const showCreateDialog = ref(false)
+const templateSearch = ref('')
+
+const showManageTemplatesDialog = ref(false)
+const showTemplateDeleteConfirm = ref(false)
+const pendingTemplateDeleteId = ref(null)
+const renamingTemplateId = ref(null)
+const renameTemplateDraft = ref('')
+const templateImportInput = ref(null)
+
+const userTemplates = computed(() => listUserTemplates())
+
+const templateGroups = computed(() => {
+  const query = templateSearch.value.trim().toLowerCase()
+  const options = templateOptions.value.filter(option => {
+    if (!query) {
+      return true
+    }
+
+    return `${option.label} ${option.description}`
+      .toLowerCase()
+      .includes(query)
+  })
+
+  return [
+    {key: 'mode', title: 'Modi'},
+    {key: 'structure', title: 'Struktur'},
+    {key: 'content', title: 'Inhalt'},
+    {key: 'user', title: 'Eigene'}
+  ]
+    .map(group => ({
+      ...group,
+      options: options.filter(option => option.category === group.key)
+    }))
+    .filter(group => group.options.length > 0)
+})
+
+function openCreateDialog() {
+  newTitle.value = ''
+  templateSearch.value = ''
+  showCreateDialog.value = true
+}
 
 function submitCreate() {
-  const created = createSkillTree(newTitle.value)
+  const created = createSkillTree(newTitle.value, newTemplate.value)
 
   if (!created) {
     return
   }
 
   newTitle.value = ''
+  showCreateDialog.value = false
   emit('created', created)
+}
+
+function openManageTemplates() {
+  showCreateDialog.value = false
+  showManageTemplatesDialog.value = true
+}
+
+function formatTemplateDate(stamp) {
+  const date = new Date(Number(stamp) || 0)
+
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleDateString('de-DE')
+}
+
+function startTemplateRename(template) {
+  renamingTemplateId.value = template.id
+  renameTemplateDraft.value = template.title
+}
+
+function cancelTemplateRename() {
+  renamingTemplateId.value = null
+  renameTemplateDraft.value = ''
+}
+
+function commitTemplateRename() {
+  const id = renamingTemplateId.value
+  const title = renameTemplateDraft.value.trim()
+
+  if (!id || !title) {
+    return
+  }
+
+  const renamed = renameUserTemplate(`user:${id}`, title)
+
+  if (renamed) {
+    Notify.create({
+      message: `Vorlage umbenannt in „${renamed.title}“.`,
+      color: 'positive'
+    })
+  }
+
+  cancelTemplateRename()
+}
+
+function requestTemplateDelete(template) {
+  pendingTemplateDeleteId.value = `user:${template.id}`
+  showTemplateDeleteConfirm.value = true
+}
+
+function cancelTemplateDelete() {
+  showTemplateDeleteConfirm.value = false
+  pendingTemplateDeleteId.value = null
+}
+
+function confirmTemplateDelete() {
+  const templateId = pendingTemplateDeleteId.value
+
+  if (templateId) {
+    deleteUserTemplate(templateId)
+
+    if (newTemplate.value === templateId) {
+      newTemplate.value = 'default'
+    }
+  }
+
+  cancelTemplateDelete()
+}
+
+function exportTemplate(template) {
+  const exported = buildUserTemplateExport(`user:${template.id}`)
+
+  if (!exported) {
+    return
+  }
+
+  const blob = new Blob([exported.content], {type: 'application/json'})
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+
+  link.href = url
+  link.download = exported.filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+
+  URL.revokeObjectURL(url)
+}
+
+function triggerTemplateImport() {
+  templateImportInput.value?.click()
+}
+
+async function handleTemplateImportFile(event) {
+  const file = event.target?.files?.[0]
+
+  if (!file) {
+    return
+  }
+
+  try {
+    const text = await file.text()
+    const imported = importUserTemplate(text)
+
+    newTemplate.value = imported.templateId
+    templateSearch.value = ''
+
+    Notify.create({
+      message: `Vorlage „${imported.title}“ importiert.`,
+      color: 'positive'
+    })
+  } catch (error) {
+    Notify.create({
+      message: error?.message || 'Vorlage konnte nicht importiert werden.',
+      color: 'negative'
+    })
+  } finally {
+    if (event.target) {
+      event.target.value = ''
+    }
+  }
+}
+
+/**
+ * Aktuell bearbeiteten Tree als eigene Vorlage sichern. Die Vorlage landet
+ * im Vorlagen-Select und kann beliebig oft als neuer Tree angelegt werden.
+ */
+async function saveAsTemplate() {
+  if (!renameTitle.value.trim()) {
+    renameError.value = 'Bitte einen Namen eingeben.'
+    return
+  }
+
+  const created = await saveTreeAsUserTemplate(
+    renameId.value,
+    renameTitle.value
+  )
+
+  if (!created) {
+    Notify.create({
+      message: 'Tree hat noch keine gespeicherten Skills.',
+      caption: 'Erst speichern, dann als Vorlage sichern.',
+      color: 'warning'
+    })
+
+    return
+  }
+
+  newTemplate.value = `user:${created.id}`
+
+  Notify.create({
+    message: `Vorlage „${created.title}“ gespeichert.`,
+    color: 'positive'
+  })
+
+  closeRename()
 }
 
 // endregion
@@ -884,6 +1389,7 @@ function submitCreate() {
 const showRenameDialog = ref(false)
 const renameId = ref(null)
 const renameTitle = ref('')
+const renameIdDraft = ref('')
 const renameError = ref('')
 
 function openRename(treeId) {
@@ -895,6 +1401,7 @@ function openRename(treeId) {
 
   renameId.value = treeId
   renameTitle.value = tree.title
+  renameIdDraft.value = treeId
   renameError.value = ''
   showRenameDialog.value = true
 }
@@ -903,10 +1410,11 @@ function closeRename() {
   showRenameDialog.value = false
   renameId.value = null
   renameTitle.value = ''
+  renameIdDraft.value = ''
   renameError.value = ''
 }
 
-function saveRename() {
+async function saveRename() {
   const treeId = renameId.value
 
   if (!treeId) {
@@ -931,15 +1439,46 @@ function saveRename() {
     return
   }
 
+  const nextId = normalizeSkillTreeId(renameIdDraft.value)
+  const idChanges = nextId !== treeId
+
+  if (idChanges && !nextId) {
+    renameError.value = 'Bitte eine gültige ID angeben (a-z, 0-9, Bindestriche).'
+    return
+  }
+
+  if (idChanges && isSeedSkillTreeId(treeId)) {
+    renameError.value = 'Seed-IDs sind fest und können nicht geändert werden.'
+    return
+  }
+
   const titles = {...(settings.skillTreeTitles ?? {})}
   titles[treeId] = nextTitle
   settings.skillTreeTitles = titles
 
+  if (idChanges) {
+    try {
+      await renameSkillTreeId(treeId, nextId)
+    } catch (error) {
+      renameError.value = error?.message || 'ID konnte nicht geändert werden.'
+      return
+    }
+  }
+
   closeRename()
+
+  if (idChanges) {
+    // Aktiven Tree neu laden, damit Canvas/Autosave unter der neuen ID laufen.
+    if (settings.activeSkillTreeId) {
+      emit('select', settings.activeSkillTreeId)
+    }
+  }
 
   Notify.create({
     type: 'positive',
-    message: `Skilltree umbenannt in „${nextTitle}“.`,
+    message: idChanges
+      ? `Skilltree umbenannt in „${nextTitle}“ (ID: ${nextId}).`
+      : `Skilltree umbenannt in „${nextTitle}“.`,
     timeout: 1800
   })
 }
@@ -1203,18 +1742,155 @@ function saveRename() {
   opacity: 0.6;
 }
 
-.skill-tree-manager__create {
+.skill-tree-manager__create-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  padding: 8px 16px 16px;
+}
+
+.skill-tree-manager__template-search {
+  :deep(.q-field__control) {
+    min-height: 36px;
+  }
+}
+
+.skill-tree-manager__template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  max-height: 180px;
+  padding-right: 2px;
+  overflow-y: auto;
+}
+
+.skill-tree-manager__template-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.skill-tree-manager__template-group-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  opacity: 0.5;
+}
+
+.skill-tree-manager__template-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+
+  padding: 6px 8px;
+
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  background: transparent;
+  color: inherit;
+
+  text-align: left;
+
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, currentColor 6%, transparent);
+  }
+
+  &--active {
+    border-color: color-mix(in srgb, var(--q-primary) 45%, transparent);
+
+    background: color-mix(in srgb, var(--q-primary) 10%, transparent);
+  }
+}
+
+.skill-tree-manager__template-label {
+  overflow: hidden;
+
+  font-size: 12px;
+  font-weight: 600;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.skill-tree-manager__template-desc {
+  grid-column: 2 / -1;
+
+  font-size: 10px;
+
+  opacity: 0.55;
+}
+
+.skill-tree-manager__template-check {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+
+  color: var(--q-primary);
+}
+
+.skill-tree-manager__template-empty {
+  padding: 10px 4px;
+
+  font-size: 11px;
+
+  opacity: 0.55;
+}
+
+.skill-tree-manager__template-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  max-height: 320px;
+  padding: 8px 16px 16px;
+
+  overflow-y: auto;
+}
+
+.skill-tree-manager__template-manage-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
 
-  padding: 4px 16px;
+  padding: 4px 0;
 
-  flex-shrink: 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
 
-  :deep(.q-field) {
-    flex: 1;
-  }
+.skill-tree-manager__template-manage-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.skill-tree-manager__template-manage-title {
+  overflow: hidden;
+
+  font-size: 12px;
+  font-weight: 600;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.skill-tree-manager__template-manage-meta {
+  font-size: 10px;
+
+  opacity: 0.55;
+}
+
+.skill-tree-manager__template-rename-input {
+  flex: 1;
+}
+
+.skill-tree-manager__import-input {
+  display: none;
 }
 
 /* Runde Aktions-Buttons leicht hinterlegen, damit sie sich in der

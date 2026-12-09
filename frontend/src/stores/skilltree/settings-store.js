@@ -120,6 +120,9 @@ export const useSkillTreeSettingsStore = defineStore(
       // Typ, mit dem neue Verbindungen angelegt werden.
       defaultEdgeType: 'related',
       layoutSpacing: 'narrow',
+      // Auto-Layout: 'off' = nur manuell über ✨ Layout; 'auto' = nach dem
+      // Ausklappen und nach neuen Verbindungen automatisch neu anordnen.
+      layoutAuto: 'off',
       // Wie der Hauptpfad (Fokus-Stufe Q) das Auto-Layout ordnet:
       // 'center' = Hauptpfad mittig, Rest drumherum · 'first' = zuerst/links · 'off'.
       hauptpfadLayout: 'center',
@@ -146,9 +149,21 @@ export const useSkillTreeSettingsStore = defineStore(
       // Hintergrund der Skilltree-Toolbar: 'default' | 'opacity' |
       // 'opacity-borderless' | 'transparent' | 'transparent-borderless'.
       toolbarDesign: 'default',
+      // UI-Feinschliff für Toolbar/Detail: äußeres Padding, Button-Gap und
+      // Rahmen (Toolbar, Buttons, Tree-Select separat).
+      uiToolbarPadding: true,
+      uiToolbarGap: 'normal',
+      uiToolbarBorder: true,
+      uiButtonBorder: true,
+      uiTreeSelectBorder: 'none',
+      uiToolbarBackground: 'default',
+      uiToolbarBlur: 0,
       // Vom Nutzer erstellte Skilltrees (nur Metadaten, Inhalte liegen
       // im Skilltree-Store unter hgc-skilltrees).
       customSkillTrees: {},
+      // Vom Nutzer gespeicherte Tree-Vorlagen (Phase B der Templates):
+      // { [templateId]: {id, title, createdAt, masteryMax, nodes, edges} }
+      customTemplates: {},
       // Staging-Playlist für den Workout Builder (Video-Snapshots aus
       // Skill-Inhalten). Bewusst noch in den Settings; bei Ausbau
       // (mehrere Listen, Referenzen) eigener Store.
@@ -231,6 +246,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const hoverHighlight = ref(defaults.hoverHighlight)
     const defaultEdgeType = ref(defaults.defaultEdgeType)
     const layoutSpacing = ref(defaults.layoutSpacing)
+    const layoutAuto = ref(defaults.layoutAuto)
     const hauptpfadLayout = ref(defaults.hauptpfadLayout)
     const activeSkillTreeId = ref(defaults.activeSkillTreeId)
     const lastTrainingCategory = ref(defaults.lastTrainingCategory)
@@ -245,7 +261,15 @@ export const useSkillTreeSettingsStore = defineStore(
     const trackCharacterPoints = ref(defaults.trackCharacterPoints)
     const buttonDesign = ref(defaults.buttonDesign)
     const toolbarDesign = ref(defaults.toolbarDesign)
+    const uiToolbarPadding = ref(defaults.uiToolbarPadding)
+    const uiToolbarGap = ref(defaults.uiToolbarGap)
+    const uiToolbarBorder = ref(defaults.uiToolbarBorder)
+    const uiButtonBorder = ref(defaults.uiButtonBorder)
+    const uiTreeSelectBorder = ref(defaults.uiTreeSelectBorder)
+    const uiToolbarBackground = ref(defaults.uiToolbarBackground)
+    const uiToolbarBlur = ref(defaults.uiToolbarBlur)
     const customSkillTrees = ref({...defaults.customSkillTrees})
+    const customTemplates = ref({...defaults.customTemplates})
     const workoutSkillPlaylist = ref([...defaults.workoutSkillPlaylist])
     const hiddenSkillTrees = ref([...defaults.hiddenSkillTrees])
     const skillTreeOrder = ref([...defaults.skillTreeOrder])
@@ -417,7 +441,31 @@ export const useSkillTreeSettingsStore = defineStore(
             validColorDesignIds.includes(entry.colorDesign)
             ? entry.colorDesign
             : 'default',
-          nodeShape: entry.nodeShape === 'round' ? 'round' : 'default',
+          nodeShape: entry.treeMode === 'universe' || entry.nodeShape === 'round'
+            ? 'round'
+            : 'default',
+          ...(entry.treeMode === 'default' ||
+          ['compass', 'universe'].includes(entry.treeMode)
+            ? {treeMode: entry.treeMode}
+            : {}),
+          universeNodeBackground: [
+            'transparent',
+            'blur-2',
+            'blur-4',
+            'blur-10'
+          ].includes(entry.universeNodeBackground)
+            ? entry.universeNodeBackground
+            : 'blur-4',
+          nodeGrowth: entry.nodeGrowth === 'on' ? 'on' : 'off',
+          defaultView: entry.defaultView === 'first-skill'
+            ? 'first-skill'
+            : 'full',
+          nodeGrowthStartZoom: Number.isFinite(Number(entry.nodeGrowthStartZoom))
+            ? Math.min(5, Math.max(0, Number(entry.nodeGrowthStartZoom)))
+            : 0,
+          nodeGrowthMax: Number.isFinite(Number(entry.nodeGrowthMax))
+            ? Math.min(400, Math.max(100, Number(entry.nodeGrowthMax)))
+            : 200,
           otherNodeDesign: [
             'default',
             'modern',
@@ -479,7 +527,13 @@ export const useSkillTreeSettingsStore = defineStore(
         ['prerequisite', 'recommended', 'possibility', 'related'].includes(saved.defaultEdgeType)
           ? saved.defaultEdgeType
           : defaults.defaultEdgeType
-      layoutSpacing.value = saved.layoutSpacing ?? defaults.layoutSpacing
+      layoutSpacing.value = ['max', 'dense', 'narrow', 'wide', 'xwide']
+        .includes(saved.layoutSpacing)
+        ? saved.layoutSpacing
+        : defaults.layoutSpacing
+      layoutAuto.value = ['off', 'auto'].includes(saved.layoutAuto)
+        ? saved.layoutAuto
+        : defaults.layoutAuto
       hauptpfadLayout.value = ['center', 'first', 'off'].includes(saved.hauptpfadLayout)
         ? saved.hauptpfadLayout
         : defaults.hauptpfadLayout
@@ -530,6 +584,35 @@ export const useSkillTreeSettingsStore = defineStore(
         ? saved.toolbarDesign
         : defaults.toolbarDesign
 
+      uiToolbarPadding.value = saved.uiToolbarPadding !== false
+      uiToolbarGap.value = ['normal', 'small', 'off'].includes(saved.uiToolbarGap)
+        ? saved.uiToolbarGap
+        : defaults.uiToolbarGap
+      uiToolbarBorder.value = saved.uiToolbarBorder !== false
+      uiButtonBorder.value = saved.uiButtonBorder !== false
+      uiTreeSelectBorder.value = ['none', 'subtle', 'primary'].includes(
+        saved.uiTreeSelectBorder
+      )
+        ? saved.uiTreeSelectBorder
+        : defaults.uiTreeSelectBorder
+      const legacyTransparent = ['transparent', 'transparent-borderless']
+        .includes(saved.toolbarDesign)
+      const legacyOpacity = ['opacity', 'opacity-borderless']
+        .includes(saved.toolbarDesign)
+
+      uiToolbarBackground.value = ['default', 'half', 'transparent'].includes(
+        saved.uiToolbarBackground
+      )
+        ? saved.uiToolbarBackground
+        : (legacyTransparent
+          ? 'transparent'
+          : (legacyOpacity ? 'half' : defaults.uiToolbarBackground))
+      uiToolbarBlur.value = [0, 2, 4, 6].includes(Number(saved.uiToolbarBlur))
+        ? Number(saved.uiToolbarBlur)
+        : (legacyOpacity && !Number.isFinite(Number(saved.uiToolbarBlur))
+          ? 6
+          : defaults.uiToolbarBlur)
+
       // Defensiv: Nur ein echtes Objekt mit brauchbaren Einträgen übernehmen.
       // Eine kaputte Struktur darf die Tree-Auswahl nicht unbrauchbar machen.
       const savedCustomTrees = saved.customSkillTrees
@@ -544,6 +627,33 @@ export const useSkillTreeSettingsStore = defineStore(
             )
           )
           : {...defaults.customSkillTrees}
+
+      const savedTemplates = saved.customTemplates
+
+      customTemplates.value =
+        savedTemplates &&
+        typeof savedTemplates === 'object' &&
+        !Array.isArray(savedTemplates)
+          ? Object.fromEntries(
+            Object.entries(savedTemplates)
+              .filter(([, template]) =>
+                template &&
+                typeof template === 'object' &&
+                Array.isArray(template.nodes) &&
+                template.nodes.length > 0
+              )
+              .map(([id, template]) => [
+                id,
+                {
+                  ...template,
+                  id,
+                  title: String(template.title ?? 'Vorlage'),
+                  nodes: template.nodes,
+                  edges: Array.isArray(template.edges) ? template.edges : []
+                }
+              ])
+          )
+          : {...defaults.customTemplates}
 
       hiddenSkillTrees.value = Array.isArray(saved.hiddenSkillTrees)
         ? saved.hiddenSkillTrees.filter(id => typeof id === 'string')
@@ -740,6 +850,7 @@ export const useSkillTreeSettingsStore = defineStore(
         hoverHighlight: hoverHighlight.value,
         defaultEdgeType: defaultEdgeType.value,
         layoutSpacing: layoutSpacing.value,
+        layoutAuto: layoutAuto.value,
         hauptpfadLayout: hauptpfadLayout.value,
         activeSkillTreeId: activeSkillTreeId.value,
         lastTrainingCategory: lastTrainingCategory.value,
@@ -754,7 +865,15 @@ export const useSkillTreeSettingsStore = defineStore(
         trackCharacterPoints: trackCharacterPoints.value,
         buttonDesign: buttonDesign.value,
         toolbarDesign: toolbarDesign.value,
+        uiToolbarPadding: uiToolbarPadding.value,
+        uiToolbarGap: uiToolbarGap.value,
+        uiToolbarBorder: uiToolbarBorder.value,
+        uiButtonBorder: uiButtonBorder.value,
+        uiTreeSelectBorder: uiTreeSelectBorder.value,
+        uiToolbarBackground: uiToolbarBackground.value,
+        uiToolbarBlur: uiToolbarBlur.value,
         customSkillTrees: customSkillTrees.value,
+        customTemplates: customTemplates.value,
         workoutSkillPlaylist: workoutSkillPlaylist.value,
         hiddenSkillTrees: hiddenSkillTrees.value,
         skillTreeOrder: skillTreeOrder.value,
@@ -853,6 +972,7 @@ export const useSkillTreeSettingsStore = defineStore(
       hoverHighlight.value = defaults.hoverHighlight
       defaultEdgeType.value = defaults.defaultEdgeType
       layoutSpacing.value = defaults.layoutSpacing
+      layoutAuto.value = defaults.layoutAuto
       hauptpfadLayout.value = defaults.hauptpfadLayout
       activeSkillTreeId.value = defaults.activeSkillTreeId
       lastTrainingCategory.value = defaults.lastTrainingCategory
@@ -867,7 +987,15 @@ export const useSkillTreeSettingsStore = defineStore(
       trackCharacterPoints.value = defaults.trackCharacterPoints
       buttonDesign.value = defaults.buttonDesign
       toolbarDesign.value = defaults.toolbarDesign
+      uiToolbarPadding.value = defaults.uiToolbarPadding
+      uiToolbarGap.value = defaults.uiToolbarGap
+      uiToolbarBorder.value = defaults.uiToolbarBorder
+      uiButtonBorder.value = defaults.uiButtonBorder
+      uiTreeSelectBorder.value = defaults.uiTreeSelectBorder
+      uiToolbarBackground.value = defaults.uiToolbarBackground
+      uiToolbarBlur.value = defaults.uiToolbarBlur
       customSkillTrees.value = {...defaults.customSkillTrees}
+      customTemplates.value = {...defaults.customTemplates}
       workoutSkillPlaylist.value = [...defaults.workoutSkillPlaylist]
       hiddenSkillTrees.value = [...defaults.hiddenSkillTrees]
       skillTreeOrder.value = [...defaults.skillTreeOrder]
@@ -933,6 +1061,7 @@ export const useSkillTreeSettingsStore = defineStore(
       hoverHighlight,
       defaultEdgeType,
       layoutSpacing,
+      layoutAuto,
       hauptpfadLayout,
       activeSkillTreeId,
       lastTrainingCategory,
@@ -947,6 +1076,15 @@ export const useSkillTreeSettingsStore = defineStore(
       trackCharacterPoints,
       buttonDesign,
       toolbarDesign,
+      uiToolbarPadding,
+      uiToolbarGap,
+      uiToolbarBorder,
+      uiButtonBorder,
+      uiTreeSelectBorder,
+      uiToolbarBackground,
+      uiToolbarBlur,
+      customSkillTrees,
+      customTemplates,
       workoutSkillPlaylist,
       hiddenSkillTrees,
       skillTreeOrder,

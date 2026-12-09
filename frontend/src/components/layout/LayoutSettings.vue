@@ -914,6 +914,7 @@
   <q-dialog
     v-model="showAdminDialog"
     persistent
+    @hide="resetAdminDialog"
   >
     <q-card style="min-width: 350px;">
       <q-card-section>
@@ -922,41 +923,150 @@
 
       <q-separator/>
 
-      <!-- SECTION: Debugging -->
-      <q-expansion-item
-        class="h-4"
-        group="settings"
-        :label="$t('RLG.settings.titledebugging')"
-        :aria-label="$t('RLG.settings.titledebugging')"
+      <!-- Admin-Auth: 1) Supabase-Login, 2) Adminrolle, 3) gemeinsames PW -->
+      <q-card-section
+        v-if="adminChecking"
+        class="row items-center q-gutter-sm"
       >
-        <q-separator inset/>
+        <q-spinner
+          size="18px"
+          color="primary"
+        />
+        <span class="text-caption">Admin-Zugriff wird geprüft …</span>
+      </q-card-section>
 
-        <q-card-section class="flex" style="flex-direction: column">
-          <!-- BUTTON: Reset Settings -->
-          <q-btn
-            flat no-caps dense
-            align="left"
-            icon="mdi-reload"
-            :label="$t('RLG.settings.button.resetSettings.title')"
-            :aria-label="$t('RLG.settings.button.resetSettings.title')"
-            @click="reset(true, false)"
-          >
-            <q-tooltip :delay="500">{{ $t('RLG.settings.button.resetSettings.tooltip') }}</q-tooltip>
-          </q-btn>
+      <q-card-section
+        v-else-if="!adminAccess.signedIn"
+        class="q-gutter-sm"
+      >
+        <div class="text-caption">
+          Zuerst mit dem Admin-Konto anmelden.
+        </div>
 
-          <!-- BUTTON: Reset Data -->
-          <q-btn
-            flat no-caps dense
-            align="left"
-            icon="mdi-reload"
-            :label="$t('RLG.settings.button.resetData.title')"
-            :aria-label="$t('RLG.settings.button.resetData.title')"
-            @click="reset(false, true)"
-          >
-            <q-tooltip :delay="500">{{ $t('RLG.settings.button.resetData.tooltip') }}</q-tooltip>
-          </q-btn>
+        <q-input
+          v-model="syncEmail"
+          dense
+          outlined
+          type="email"
+          :label="$t('settings.account.email')"
+          @keyup.enter="handleSyncLogin"
+        />
+
+        <q-input
+          v-model="syncPassword"
+          dense
+          outlined
+          type="password"
+          :label="$t('settings.account.password')"
+          @keyup.enter="handleSyncLogin"
+        />
+
+        <q-btn
+          unelevated
+          no-caps
+          color="primary"
+          :label="$t('settings.account.submit')"
+          :loading="syncBusy"
+          @click="handleSyncLogin"
+        />
+      </q-card-section>
+
+      <q-card-section
+        v-else-if="adminAccess.error"
+        class="text-negative text-caption"
+      >
+        Admin-System nicht erreichbar. Ist die SQL-Migration ausgeführt?
+      </q-card-section>
+
+      <q-card-section
+        v-else-if="!adminAccess.isAdmin"
+        class="text-caption"
+      >
+        {{ adminAccess.email }} ist kein Admin-Konto.
+      </q-card-section>
+
+      <q-card-section
+        v-else-if="!adminUnlocked"
+        class="q-gutter-sm"
+      >
+        <div class="text-caption">
+          Angemeldet als {{ adminAccess.email }} · Admin-Passwort eingeben.
+        </div>
+
+        <q-input
+          v-model="adminPassword"
+          dense
+          outlined
+          type="password"
+          label="Admin-Passwort"
+          autocomplete="off"
+          @keyup.enter="submitAdminPassword"
+        />
+
+        <div
+          v-if="adminError"
+          class="text-negative text-caption"
+        >
+          {{ adminError }}
+        </div>
+
+        <q-btn
+          unelevated
+          no-caps
+          color="primary"
+          label="Admin-Modus entsperren"
+          :loading="adminBusy"
+          :disable="!adminPassword"
+          @click="submitAdminPassword"
+        />
+      </q-card-section>
+
+      <template v-else>
+        <q-card-section class="row items-center q-gutter-sm">
+          <q-icon
+            name="mdi-shield-check"
+            color="positive"
+            size="18px"
+          />
+          <span class="text-caption">Admin-Modus aktiv</span>
         </q-card-section>
-      </q-expansion-item>
+
+        <!-- SECTION: Debugging -->
+        <q-expansion-item
+          class="h-4"
+          group="settings"
+          :label="$t('RLG.settings.titledebugging')"
+          :aria-label="$t('RLG.settings.titledebugging')"
+        >
+          <q-separator inset/>
+
+          <q-card-section class="flex" style="flex-direction: column">
+            <!-- BUTTON: Reset Settings -->
+            <q-btn
+              flat no-caps dense
+              align="left"
+              icon="mdi-reload"
+              :label="$t('RLG.settings.button.resetSettings.title')"
+              :aria-label="$t('RLG.settings.button.resetSettings.title')"
+              @click="reset(true, false)"
+            >
+              <q-tooltip :delay="500">{{ $t('RLG.settings.button.resetSettings.tooltip') }}</q-tooltip>
+            </q-btn>
+
+            <!-- BUTTON: Reset Data -->
+            <q-btn
+              flat no-caps dense
+              align="left"
+              icon="mdi-reload"
+              :label="$t('RLG.settings.button.resetData.title')"
+              :aria-label="$t('RLG.settings.button.resetData.title')"
+              @click="reset(false, true)"
+            >
+              <q-tooltip :delay="500">{{ $t('RLG.settings.button.resetData.tooltip') }}</q-tooltip>
+            </q-btn>
+          </q-card-section>
+        </q-expansion-item>
+      </template>
 
       <q-separator/>
 
@@ -1555,6 +1665,11 @@ import {
   stampSyncAccount,
   countStoreEntries
 } from '@/services/sync/syncService'
+
+import {
+  getAdminAccessStatus,
+  verifyAdminPassword
+} from '@/services/admin/adminAccess'
 
 import {autoSync} from '@/services/sync/autoSync'
 import {pendingMergeStore} from '@/services/sync/pendingMerge'
@@ -2344,6 +2459,19 @@ const showF11Hint = isF11FullscreenPlatform()
 // dialogs
 const adminClickCount = ref(0)
 const showAdminDialog = ref(false)
+
+// Admin-Auth: Session + is_admin + gemeinsames Passwort (RPC).
+const adminAccess = ref({
+  signedIn: false,
+  email: '',
+  isAdmin: false,
+  error: ''
+})
+const adminChecking = ref(false)
+const adminUnlocked = ref(false)
+const adminPassword = ref('')
+const adminError = ref('')
+const adminBusy = ref(false)
 // Menü-Zustand liegt im gemeinsamen Store, damit Questline-Antworten das
 // Einstellungen-Menü öffnen können.
 const {settingsMenuOpen} = storeToRefs(useStoreUiSurfaces())
@@ -2393,7 +2521,7 @@ function toggleHeaderVisibility() {
     return
   }
 
-  layoutHeaderStore.revealHeader()
+  layoutHeaderStore.revealHeader(true)
 }
 
 /**
@@ -2464,6 +2592,60 @@ function handleAdminButton() {
   if (adminClickCount.value >= 5) {
     showAdminDialog.value = true
     adminClickCount.value = 0
+    adminUnlocked.value = false
+    adminPassword.value = ''
+    adminError.value = ''
+    void refreshAdminAccess()
+  }
+}
+
+async function refreshAdminAccess() {
+  adminChecking.value = true
+
+  try {
+    adminAccess.value = await getAdminAccessStatus()
+  } finally {
+    adminChecking.value = false
+  }
+}
+
+function resetAdminDialog() {
+  adminUnlocked.value = false
+  adminPassword.value = ''
+  adminError.value = ''
+  adminBusy.value = false
+}
+
+async function submitAdminPassword() {
+  if (adminBusy.value || !adminPassword.value) {
+    return
+  }
+
+  adminBusy.value = true
+  adminError.value = ''
+
+  try {
+    const result = await verifyAdminPassword(adminPassword.value)
+
+    if (result?.ok) {
+      adminUnlocked.value = true
+      adminPassword.value = ''
+
+      return
+    }
+
+    adminError.value = {
+      not_admin: 'Dieses Konto hat keine Admin-Rolle.',
+      not_authenticated: 'Bitte zuerst anmelden.',
+      rate_limited: 'Zu viele Versuche. Bitte 15 Minuten warten.',
+      not_configured: 'Kein Admin-Passwort gesetzt (SQL-Bootstrap fehlt).',
+      invalid: 'Admin-Passwort ist falsch.'
+    }[result?.reason] ?? 'Admin-Zugriff verweigert.'
+  } catch (error) {
+    console.error('Admin-Passwortprüfung fehlgeschlagen', error)
+    adminError.value = 'Admin-Prüfung nicht erreichbar (SQL-Migration ausgeführt?).'
+  } finally {
+    adminBusy.value = false
   }
 }
 
@@ -3037,6 +3219,10 @@ async function handleSyncLogin() {
     await refreshSyncStatus()
 
     showAccountDialog.value = false
+
+    if (showAdminDialog.value) {
+      await refreshAdminAccess()
+    }
 
     Notify.create({
       type: 'positive',

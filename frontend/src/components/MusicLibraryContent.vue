@@ -478,7 +478,7 @@
                         <q-item
                           clickable
                           v-close-popup
-                          @click.stop="openTrackEditor(track)"
+                          @click.stop="openEditTrackDialog(track)"
                         >
                           <q-item-section avatar>
                             <q-icon name="mdi-pencil-outline" />
@@ -544,73 +544,6 @@
                         >
                           MP3-Tag: {{ track.fileRating }}/5
                         </div>
-
-                        <q-item
-                          v-if="canWriteRating(track)"
-                          clickable
-                          v-close-popup
-                          :disable="!track.rating || writingRatingTrackId === track.id"
-                          @click="writeRatingToFile(track)"
-                        >
-                          <q-item-section avatar>
-                            <q-icon name="mdi-file-music-outline" />
-                          </q-item-section>
-
-                          <q-item-section>
-                            Bewertung in Datei schreiben
-                            <q-item-label caption>
-                              {{ track.rating
-                                ? 'Nur das POPM-Rating, die MP3 bleibt sonst unverändert'
-                                : 'Erst oben bewerten' }}
-                            </q-item-label>
-                          </q-item-section>
-
-                          <q-item-section
-                            v-if="writingRatingTrackId === track.id"
-                            side
-                          >
-                            <q-spinner size="16px" />
-                          </q-item-section>
-                        </q-item>
-
-                        <q-item
-                          clickable
-                          v-close-popup
-                          :disable="track.missing"
-                          @click="openRenameDialog(track)"
-                        >
-                          <q-item-section avatar>
-                            <q-icon name="mdi-rename-box-outline" />
-                          </q-item-section>
-
-                          <q-item-section>
-                            Dateiname umbenennen
-                            <q-item-label caption>
-                              {{ track.missing ? 'Datei fehlt' : track.fileName }}
-                            </q-item-label>
-                          </q-item-section>
-                        </q-item>
-
-                        <q-separator />
-
-                        <q-item
-                          clickable
-                          v-close-popup
-                          @click="openTagDialog(track)"
-                        >
-                          <q-item-section avatar>
-                            <q-icon name="mdi-tag-outline" />
-                          </q-item-section>
-                          <q-item-section>
-                            Tags umbenennen
-                            <q-item-label
-                              v-if="track.tags.length"
-                              caption
-                            >
-                              {{ track.tags.join(', ') }}
-                            </q-item-label>
-                          </q-item-section>
-                        </q-item>
 
                         <q-separator />
 
@@ -1176,109 +1109,14 @@
     </q-card>
   </q-dialog>
 
-  <!-- Dateiname umbenennen -->
-  <q-dialog v-model="renameDialogOpen">
-    <q-card style="width: 440px; max-width: 94vw">
-      <q-card-section class="text-h6">
-        Dateiname umbenennen
-      </q-card-section>
-
-      <q-card-section class="q-gutter-sm">
-        <q-input
-          v-model="renameValue"
-          dense
-          outlined
-          autofocus
-          label="Dateiname"
-          :error="Boolean(renameError)"
-          :error-message="renameError"
-          @keyup.enter="saveRename"
-        />
-
-        <div class="text-caption text-grey-6">
-          Ordner bleibt: {{ renameTrack?.folderPath || 'Musikordner' }}
-        </div>
-
-        <q-checkbox
-          v-if="renameTrack && renameTrack.rating > 0 && isMp3Track(renameTrack)"
-          v-model="renameSyncRating"
-          dense
-          :label="`Bewertung (${renameTrack.rating}/5) als POPM zurückschreiben`"
-        />
-      </q-card-section>
-
-      <q-card-actions align="right">
-        <q-btn flat label="Abbrechen" v-close-popup />
-        <q-btn
-          color="primary"
-          label="Speichern"
-          :loading="renameSaving"
-          :disable="!canSaveRename"
-          @click="saveRename"
-        />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
-
-  <!-- Tags umbenennen -->
-  <q-dialog v-model="tagDialogOpen">
-    <q-card style="width: 460px; max-width: 94vw">
-      <q-card-section class="text-h6">
-        Tags umbenennen
-      </q-card-section>
-
-      <q-card-section class="q-gutter-sm">
-        <q-select
-          v-model="tagSelection"
-          :options="tagOptions"
-          multiple
-          use-chips
-          use-input
-          new-value-mode="add-unique"
-          input-debounce="0"
-          label="Tags"
-          hint="Enter fügt einen neuen Tag hinzu."
-          dense
-          outlined
-          options-dense
-        />
-
-        <q-checkbox
-          v-if="tagTrack && isMp3Track(tagTrack) && supportsFileWrite"
-          v-model="tagWriteFile"
-          dense
-          label="Tags in die MP3 schreiben (ID3-TXXX)"
-        />
-
-        <q-checkbox
-          v-if="tagWriteFile && tagTrack && tagTrack.rating > 0"
-          v-model="tagWriteRating"
-          dense
-          :label="`Bewertung (${tagTrack.rating}/5) als POPM mitschreiben`"
-        />
-
-        <div class="text-caption text-grey-6">
-          Datei-Tags werden nur geschrieben, wenn der ID3-Tag genug Platz hat;
-          sonst bleiben sie in HGC.
-        </div>
-      </q-card-section>
-
-      <q-card-actions align="right">
-        <q-btn flat label="Abbrechen" v-close-popup />
-        <q-btn
-          color="primary"
-          label="Speichern"
-          :loading="tagSaving"
-          @click="saveTags"
-        />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
-
-  <!-- Eintrag bearbeiten (Titel + Quellen) -->
+  <!-- Eintrag bearbeiten: alle Datei-Metadaten an einer Stelle -->
   <EditTrackDialog
     v-model="editTrackDialogOpen"
     :track="editTrackTarget"
+    :tag-options="tagOptions"
+    :genre-options="genreOptions"
+    :write-capable="editWriteCapable"
+    :tag-space="editTagSpace"
     @save="saveTrackEdit"
   />
 
@@ -1297,13 +1135,7 @@ import {MUSIC_LIBRARY_PATH} from '@/composables/useMusicNavigation'
 import MusicDisplaySettingsButton from '@/components/music/MusicDisplaySettingsButton.vue'
 import EditTrackDialog from '@/components/music/EditTrackDialog.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
-import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
-import {
-  inspectTrackRating,
-  writePopmRating
-} from '@/services/music/musicRatingWriter'
-import {writeTrackTags} from '@/services/music/musicTagWriter'
-import {readTrackMetadata} from '@/services/music/musicMetadata'
+import {useTrackMetadataEditor} from '@/composables/useTrackMetadataEditor'
 import {fileSystemService} from '@/services/files/fileSystemService'
 import {
   fetchPlaylistItems,
@@ -1370,33 +1202,24 @@ const {
 } = useMusicFolderActions()
 
 const supportsFileSystemAccess = fileSystemService.isSupported()
-const supportsFileWrite = fileSystemService.canWrite()
-
-const localFiles = useLocalFileAccessStore()
-const writingRatingTrackId = ref(null)
-const refreshingTrackId = ref(null)
 
 // Online Library (YouTube): Dialog + aktuell geöffnetes Video.
 const onlineDialogOpen = ref(false)
 const onlineVideoUrl = ref('')
 const onlinePlaylistUrl = ref('')
 
-// Eintrag bearbeiten (derselbe Dialog wie auf /music).
-const editTrackDialogOpen = ref(false)
-const editTrackTarget = ref(null)
-
-// Dateiname umbenennen (FSA rename + optionaler POPM-Write).
-const renameTrack = ref(null)
-const renameValue = ref('')
-const renameSyncRating = ref(true)
-const renameSaving = ref(false)
-
-// Tags bearbeiten (HGC + optionaler TXXX-/POPM-Write).
-const tagTrack = ref(null)
-const tagSelection = ref([])
-const tagWriteFile = ref(true)
-const tagWriteRating = ref(true)
-const tagSaving = ref(false)
+// Eintrag bearbeiten: ein Editor für alle Einstiege (Bibliothek + /music).
+const {
+  open: editTrackDialogOpen,
+  target: editTrackTarget,
+  tagSpace: editTagSpace,
+  writeCapable: editWriteCapable,
+  refreshingTrackId,
+  tagOptions,
+  genreOptions,
+  openEditor: openEditTrackDialog,
+  save: saveTrackEdit
+} = useTrackMetadataEditor()
 
 // Playlist-Import (Phase 2): Bestätigung + API-Key.
 const playlistConfirmOpen = ref(false)
@@ -1840,69 +1663,6 @@ const onlinePlaylistId = computed(
   () => extractYouTubePlaylistId(onlinePlaylistUrl.value)
 )
 
-const renameDialogOpen = computed({
-  get: () => Boolean(renameTrack.value),
-  set: value => {
-    if (!value) {
-      renameTrack.value = null
-    }
-  }
-})
-
-const renameError = computed(() => {
-  const track = renameTrack.value
-
-  if (!track) {
-    return ''
-  }
-
-  const name = renameValue.value.trim()
-
-  if (!name) {
-    return 'Dateiname darf nicht leer sein.'
-  }
-
-  if (/[\\/:*?"<>|]/.test(name)) {
-    return 'Ungültige Zeichen: \\ / : * ? " < > |'
-  }
-
-  if (name.startsWith('.')) {
-    return 'Dateiname darf nicht mit einem Punkt beginnen.'
-  }
-
-  const oldExtension = (track.fileName.match(/\.[^.]+$/) || [''])[0].toLowerCase()
-  const nextExtension = (name.match(/\.[^.]+$/) || [''])[0].toLowerCase()
-
-  if (oldExtension && nextExtension !== oldExtension) {
-    return `Die Endung muss ${oldExtension} bleiben.`
-  }
-
-  return ''
-})
-
-const canSaveRename = computed(() => {
-  const track = renameTrack.value
-
-  return Boolean(
-    track &&
-    !renameSaving.value &&
-    renameValue.value.trim() &&
-    renameValue.value.trim() !== track.fileName &&
-    !renameError.value
-  )
-})
-
-const tagDialogOpen = computed({
-  get: () => Boolean(tagTrack.value),
-  set: value => {
-    if (!value) {
-      tagTrack.value = null
-    }
-  }
-})
-
-const tagOptions = computed(() => store.allTags)
-
 const folderOptions = computed(() => [
   {
     label: `Alle Titel (${store.tracks.length})`,
@@ -2031,11 +1791,12 @@ const filteredTracks = computed(() => {
     }
 
     if (genre) {
+      const wanted = String(genre).toLowerCase()
       const trackGenres = track.genre
       .split(',')
-      .map(value => value.trim())
+      .map(value => value.trim().toLowerCase())
 
-      if (!trackGenres.includes(genre)) {
+      if (!trackGenres.includes(wanted)) {
         return false
       }
     }
@@ -2139,7 +1900,11 @@ watch(
       return
     }
 
-    activeTab.value = route.query.tab === 'playlists' ? 'playlists' : 'tracks'
+    activeTab.value = route.query.tab === 'playlists'
+      ? 'playlists'
+      : route.query.tab === 'tracks'
+        ? 'tracks'
+        : configStore.settings.musicLibraryTab
     selectedPlaylistId.value = null
     folderPlaylistDialogVisible.value = false
     folderSelection.value = ALL_FOLDERS
@@ -2152,12 +1917,24 @@ watch(
 watch(
   () => route.query.tab,
   tab => {
-    activeTab.value = tab === 'playlists' ? 'playlists' : 'tracks'
+    activeTab.value = tab === 'playlists'
+      ? 'playlists'
+      : tab === 'tracks'
+        ? 'tracks'
+        : configStore.settings.musicLibraryTab
   }
 )
 
-// Tab-Wechsel auf der Seite in die URL spiegeln (Button-Farben im Player).
+// Tab-Wechsel auf der Seite in die URL spiegeln (Button-Farben im Player)
+// und pro Gerät merken (hgc-config, kein Sync).
 watch(activeTab, tab => {
+  const persisted = tab === 'playlists' ? 'playlists' : 'tracks'
+
+  if (configStore.settings.musicLibraryTab !== persisted) {
+    configStore.settings.musicLibraryTab = persisted
+    configStore.saveStore?.()
+  }
+
   if (props.showTitle) {
     return
   }
@@ -2210,7 +1987,6 @@ watch(
 
     if (playlist) {
       selectedPlaylistId.value = id
-      activeTab.value = 'playlists'
     }
   },
   {immediate: true}
@@ -2267,7 +2043,7 @@ function playTrack(track) {
     return
   }
 
-  playQueue(playable, index, folderQueueLabel.value)
+  playQueue(playable, index, folderQueueLabel.value, 'tracks')
   focusPlayer()
 }
 
@@ -2353,12 +2129,6 @@ function removeOnlineEntry(entry) {
   store.removeOnlineTrack(entry.id)
 }
 
-// Eintrag bearbeiten: derselbe Dialog wie auf der Music-Page.
-function openTrackEditor(track) {
-  editTrackTarget.value = track
-  editTrackDialogOpen.value = true
-}
-
 /** Bibliothek/Playlist → Wiedergabeliste (ans Ende oder als Nächstes). */
 function addTrackToQueue(track, options = {}) {
   if (!track || track.missing) {
@@ -2375,53 +2145,12 @@ function addTrackToQueue(track, options = {}) {
   }
 }
 
-async function saveTrackEdit(payload) {
-  if (!editTrackTarget.value) {
-    return
-  }
-
-  if (typeof store.updateTrackMetadata !== 'function') {
-    Notify.create({
-      type: 'warning',
-      message: 'App wurde aktualisiert – bitte Seite neu laden.'
-    })
-
-    return
-  }
-
-  let result
-
-  try {
-    // Objekt statt ID: veraltete Kopien werden über Pfad/Video-ID gefunden.
-    result = await store.updateTrackMetadata(editTrackTarget.value, payload)
-  } catch (error) {
-    console.error('[MusicLibrary] Eintrag speichern fehlgeschlagen:', error)
-    result = 'error'
-  }
-
-  const messages = {
-    saved: 'Eintrag gespeichert.',
-    'no-source': 'Öffne einen Online-Eintrag nicht ohne YouTube-URL.',
-    missing: 'Eintrag nicht in der Bibliothek gefunden.',
-    error: 'Eintrag konnte nicht gespeichert werden.'
-  }
-
-  Notify.create({
-    type: result === 'saved' ? 'positive' : 'negative',
-    message: messages[result] || messages.error
-  })
-
-  if (result === 'saved') {
-    editTrackDialogOpen.value = false
-  }
-}
-
 function playOnlineEntry(entry) {
   // YouTube liefert kein reines Audio – das Video übernimmt im Mini-Player,
   // sonst bliebe der Track stumm (kein `<audio>`-Element beteiligt).
   // Bewusst kein Redirect auf /music: der Mini spielt hier weiter.
   pausePlayback()
-  loadQueue([entry], 'Online Library')
+  loadQueue([entry], 'Online Library', 'tracks')
   openMiniPlayer(entry, {autoplay: true, source: 'music'})
 
   if (props.showClose) {
@@ -2514,431 +2243,8 @@ function removePlaylistGroup(playlist) {
   })
 }
 
-// region RENAME
-
-function fileBaseName(name) {
-  return String(name || '').replace(/\.[^/.]+$/, '').trim()
-}
-
-/*
- * Fallback für einen veralteten Store-Chunk (HMR/PWA-Cache): Der Datenträger
- * ist bereits umbenannt, also muss wenigstens die Liste sofort folgen.
- */
-function applyTrackRenameFallback(track, newFileName) {
-  const oldPath = track.path
-  const oldTitle = fileBaseName(track.fileName)
-  const parts = oldPath.split('/')
-  parts[parts.length - 1] = newFileName
-
-  track.path = parts.join('/')
-  track.fileName = newFileName
-
-  if (track.title === oldTitle) {
-    track.title = fileBaseName(newFileName)
-  }
-
-  if (store.availablePaths instanceof Set) {
-    const next = new Set(store.availablePaths)
-    next.delete(oldPath)
-    next.add(track.path)
-    store.availablePaths = next
-  }
-
-  store.saveStore?.()
-}
-
-function openRenameDialog(track) {
-  if (track.missing) {
-    return
-  }
-
-  renameTrack.value = track
-  renameValue.value = track.fileName
-  renameSyncRating.value = Boolean(track.rating)
-}
-
-/*
- * Nach dem Rename oder einem POPM-Write die Datei frisch aus dem FSA lesen:
- * neue Tags (Titel, Interpret, …) und POPM sofort in der Liste zeigen.
- * Währenddessen dreht ein kleiner Spinner am Track.
- */
-async function refreshTrackFromDisk(track) {
-  if (!track) {
-    return null
-  }
-
-  refreshingTrackId.value = track.id
-
-  try {
-    if (typeof store.refreshTrackFromFile === 'function') {
-      return await store.refreshTrackFromFile(track.id)
-    }
-
-    const handle = await store.getFileHandleForTrack(track)
-
-    if (!handle) {
-      return null
-    }
-
-    const metadata = await readTrackMetadata(handle)
-
-    if (!metadata) {
-      return null
-    }
-
-    if (metadata.title) {
-      track.title = metadata.title
-    }
-
-    track.artist = metadata.artist
-    track.album = metadata.album
-    track.genre = metadata.genre
-    track.year = metadata.year
-    track.fileRating = metadata.rating
-    track.metaVersion = 2
-    store.saveStore?.()
-
-    return track
-  } finally {
-    if (refreshingTrackId.value === track.id) {
-      refreshingTrackId.value = null
-    }
-  }
-}
-
-async function resolveMusicDirectory(path) {
-  const root = localFiles.musicHandle
-
-  if (!root) {
-    throw new Error('Kein Musikordner verbunden.')
-  }
-
-  const folder = String(path || '')
-  .split('/')
-  .slice(0, -1)
-  .join('/')
-
-  return fileSystemService.resolveDirectory(root, folder)
-}
-
-async function saveRename() {
-  const track = renameTrack.value
-
-  if (!track || !canSaveRename.value) {
-    return
-  }
-
-  const newName = renameValue.value.trim()
-  renameSaving.value = true
-
-  try {
-    const handle = await store.getFileHandleForTrack(track)
-
-    if (!handle) {
-      throw new Error('Die Datei wurde nicht gefunden.')
-    }
-
-    const permission = await fileSystemService.ensurePermission(handle)
-
-    if (!permission) {
-      throw new Error('Schreibzugriff auf die Datei verweigert.')
-    }
-
-    // POPM: vorhandenes Rating lesen und die HGC-Bewertung zurückschreiben.
-    if (renameSyncRating.value && track.rating > 0 && isMp3Track(track)) {
-      const file = await fileSystemService.readFile(handle)
-      const popm = await inspectTrackRating(file)
-
-      if (popm.ok) {
-        await writePopmRating(handle, popm.ratingOffset, track.rating)
-        store.setTrackFileRating(track.id, track.rating)
-      } else {
-        Notify.create({
-          type: 'warning',
-          message: 'Kein POPM-Feld gefunden – Bewertung bleibt nur in HGC.'
-        })
-      }
-    }
-
-    // Umbenennen über den zentralen Datei-Service: move() oder Kopie+Delete.
-    const directory = await resolveMusicDirectory(track.path)
-    await fileSystemService.renameFile(handle, newName, {directory})
-
-    if (typeof store.renameTrackFile === 'function') {
-      store.renameTrackFile(track.id, newName)
-    } else {
-      // Veralteter Store-Chunk (HMR/PWA): Track direkt aktualisieren,
-      // damit die Liste sofort den neuen Namen zeigt.
-      console.warn('[Music] renameTrackFile fehlt im Store – Fallback aktiv.')
-      applyTrackRenameFallback(track, newName)
-    }
-
-    // Datei frisch einlesen: neue Metadaten sofort sichtbar.
-    await refreshTrackFromDisk(track).catch(error => {
-      console.warn('Metadaten nach dem Umbenennen nicht lesbar:', error)
-    })
-
-    renameTrack.value = null
-
-    Notify.create({
-      type: 'positive',
-      message: `Datei umbenannt: ${newName}`
-    })
-  } catch (error) {
-    if (error?.name !== 'AbortError') {
-      console.error('Datei konnte nicht umbenannt werden:', error)
-
-      Notify.create({
-        type: 'negative',
-        message: error?.message || 'Die Datei konnte nicht umbenannt werden.'
-      })
-    }
-  } finally {
-    renameSaving.value = false
-  }
-}
-
-// endregion RENAME
-
-
-// region TAGS
-
-function tagWriteReason(reason) {
-  const messages = {
-    'no-id3': 'Kein ID3-Tag gefunden – Tags bleiben nur in HGC.',
-    'no-space': 'Kein Platz im ID3-Tag – Tags bleiben nur in HGC.',
-    'no-tags': 'Keine HGC-Tags in der Datei.',
-    unsupported: 'Dieses ID3-Format wird nicht unterstützt – Tags bleiben nur in HGC.'
-  }
-
-  return messages[reason] ||
-    'Datei-Tags konnten nicht geschrieben werden – nur in HGC gespeichert.'
-}
-
-function openTagDialog(track) {
-  tagTrack.value = track
-  tagSelection.value = [...track.tags]
-  tagWriteFile.value = isMp3Track(track) && supportsFileWrite
-  tagWriteRating.value = Boolean(track.rating)
-}
-
-async function saveTags() {
-  const track = tagTrack.value
-
-  if (!track || tagSaving.value) {
-    return
-  }
-
-  const tags = [...new Set(
-    tagSelection.value
-    .map(tag => String(tag).trim())
-    .filter(Boolean)
-  )]
-
-  tagSaving.value = true
-  let fileMessage = ''
-  let wroteFile = false
-
-  try {
-    store.setTrackTags(track.id, tags)
-
-    if (tagWriteFile.value && isMp3Track(track) && supportsFileWrite) {
-      try {
-        const handle = await store.getFileHandleForTrack(track)
-
-        if (!handle) {
-          throw new Error('Die Datei wurde nicht gefunden.')
-        }
-
-        const permission = await fileSystemService.ensurePermission(handle)
-
-        if (!permission) {
-          throw new Error('Schreibzugriff auf die Datei verweigert.')
-        }
-
-        if (tagWriteRating.value && track.rating > 0) {
-          const file = await fileSystemService.readFile(handle)
-          const popm = await inspectTrackRating(file)
-
-          if (popm.ok) {
-            await writePopmRating(handle, popm.ratingOffset, track.rating)
-            store.setTrackFileRating(track.id, track.rating)
-          }
-        }
-
-        const result = await writeTrackTags(handle, tags)
-
-        if (result.ok) {
-          wroteFile = true
-        } else {
-          fileMessage = tagWriteReason(result.reason)
-        }
-      } catch (error) {
-        if (error?.name === 'AbortError') {
-          return
-        }
-
-        console.error('Tags konnten nicht in die Datei geschrieben werden:', error)
-        fileMessage = error?.message || tagWriteReason()
-      }
-    }
-
-    if (wroteFile) {
-      await refreshTrackFromDisk(track).catch(error => {
-        console.warn('Metadaten nach dem Tag-Write nicht lesbar:', error)
-      })
-    }
-
-    if (fileMessage) {
-      Notify.create({
-        type: 'warning',
-        message: fileMessage
-      })
-    } else {
-      Notify.create({
-        type: 'positive',
-        message: 'Tags gespeichert.'
-      })
-    }
-
-    tagTrack.value = null
-  } finally {
-    tagSaving.value = false
-  }
-}
-
-// endregion TAGS
 
 // endregion ONLINE LIBRARY
-
-// Schreiben in die MP3: nur mit Datei-Picker (Einzeldatei-Recht) und nur MP3.
-function isMp3Track(track) {
-  return String(track.fileName || track.path).toLowerCase().endsWith('.mp3')
-}
-
-function canWriteRating(track) {
-  return supportsFileWrite && isMp3Track(track)
-}
-
-function ratingWriteReason(reason) {
-  const messages = {
-    'no-id3': 'Diese Datei hat keinen ID3-Tag.',
-    'no-popm': 'Diese Datei hat kein POPM-Rating. Bitte zuerst in einem Player bewerten.',
-    unsupported: 'Dieses ID3-Format wird nicht unterstützt.',
-    malformed: 'Der ID3-Tag ist beschädigt.'
-  }
-
-  return messages[reason] || 'Die Bewertung konnte nicht geschrieben werden.'
-}
-
-function ratingWriteErrorMessage(error) {
-  if (error?.name === 'NotAllowedError') {
-    return 'Schreibzugriff verweigert.'
-  }
-
-  if (error?.name === 'NoModificationAllowedError') {
-    return 'Die Datei ist gesperrt (evtl. in einem anderen Programm geöffnet).'
-  }
-
-  if (error?.name === 'NotFoundError') {
-    return 'Die Datei wurde nicht gefunden.'
-  }
-
-  return 'Die Bewertung konnte nicht geschrieben werden.'
-}
-
-async function isSameTrackFile(handle, track) {
-  const directory = localFiles.musicHandle
-
-  if (directory?.resolve) {
-    try {
-      const path = await directory.resolve(handle)
-
-      return Boolean(path) && path.join('/') === track.path
-    } catch {
-      // Unterschiedliche Roots/ältere Browser: über den Namen prüfen.
-    }
-  }
-
-  return handle.name === track.fileName
-}
-
-async function writeRatingToFile(track) {
-  if (!track.rating || writingRatingTrackId.value || !canWriteRating(track)) {
-    return
-  }
-
-  writingRatingTrackId.value = track.id
-  refreshingTrackId.value = track.id
-
-  try {
-    const handle = await fileSystemService.pickFile({
-      id: 'hgc-music-rating',
-      startIn: localFiles.musicHandle || 'music',
-      types: [{
-        description: 'MP3-Datei',
-        accept: {'audio/mpeg': ['.mp3']}
-      }]
-    })
-
-    if (!handle) {
-      return
-    }
-
-    const sameFile = await isSameTrackFile(handle, track)
-
-    if (!sameFile) {
-      Notify.create({
-        type: 'warning',
-        message: 'Das ist nicht die Datei dieses Titels. Bitte die richtige MP3 wählen.'
-      })
-
-      return
-    }
-
-    const file = await fileSystemService.readFile(handle)
-    const popm = await inspectTrackRating(file)
-
-    if (!popm.ok) {
-      Notify.create({
-        type: 'warning',
-        message: ratingWriteReason(popm.reason)
-      })
-
-      return
-    }
-
-    await writePopmRating(handle, popm.ratingOffset, track.rating)
-    store.setTrackFileRating(track.id, track.rating)
-
-    // Dieselbe Datei frisch aus dem FSA lesen (Tags/POPM) – Spinner am Track.
-    await refreshTrackFromDisk(track).catch(error => {
-      console.warn('Metadaten nach dem POPM-Write nicht lesbar:', error)
-    })
-
-    Notify.create({
-      type: 'positive',
-      message: `Bewertung (${track.rating}/5) in die MP3 geschrieben.`
-    })
-  } catch (error) {
-    if (error?.name !== 'AbortError') {
-      console.error('Bewertung konnte nicht geschrieben werden:', error)
-
-      Notify.create({
-        type: 'negative',
-        message: ratingWriteErrorMessage(error)
-      })
-    }
-  } finally {
-    writingRatingTrackId.value = null
-
-    if (refreshingTrackId.value === track.id) {
-      refreshingTrackId.value = null
-    }
-
-    // Handle bewusst nicht speichern: das Recht gilt nur für diesen Vorgang.
-  }
-}
 
 function addTrackToPlaylist(track, playlist) {
   store.addTracksToPlaylist(playlist.id, [track.id])
@@ -3086,7 +2392,7 @@ function playSelectedPlaylist() {
     return
   }
 
-  playQueue(playable, 0, selectedPlaylist.value.name)
+  playQueue(playable, 0, selectedPlaylist.value.name, 'playlists')
   focusPlayer()
 }
 
@@ -3113,7 +2419,7 @@ function playSelectedPlaylistShuffled() {
     playable[j] = current
   }
 
-  playQueue(playable, 0, selectedPlaylist.value.name)
+  playQueue(playable, 0, selectedPlaylist.value.name, 'playlists')
   focusPlayer()
 }
 
@@ -3129,7 +2435,7 @@ function playPlaylistTrack(track) {
     return
   }
 
-  playQueue(playable, index, selectedPlaylist.value.name)
+  playQueue(playable, index, selectedPlaylist.value.name, 'playlists')
   focusPlayer()
 }
 

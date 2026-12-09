@@ -363,6 +363,10 @@
     <EditTrackDialog
       v-model="editDialogOpen"
       :track="editTrack"
+      :tag-options="editTagOptions"
+      :genre-options="editGenreOptions"
+      :write-capable="editWriteCapable"
+      :tag-space="editTagSpace"
       @save="saveTrackEdit"
     />
   </q-page>
@@ -376,6 +380,7 @@ import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import MusicCover from '@/components/MusicCover.vue'
 import EditTrackDialog from '@/components/music/EditTrackDialog.vue'
+import {useTrackMetadataEditor} from '@/composables/useTrackMetadataEditor'
 
 import {getVideoSource, useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useMusicCover} from '@/composables/useMusicCover'
@@ -436,55 +441,17 @@ function clearQueueWithNotice() {
   Notify.create({type: 'positive', message: 'Wiedergabeliste geleert.'})
 }
 
-// „Eintrag bearbeiten“ (3-Punkte-Menü in der Playlist).
-const editDialogOpen = ref(false)
-const editTrack = ref(null)
-
-function openTrackEditor(track) {
-  editTrack.value = track
-  editDialogOpen.value = true
-}
-
-async function saveTrackEdit(payload) {
-  if (!editTrack.value) {
-    return
-  }
-
-  if (typeof musicStore.updateTrackMetadata !== 'function') {
-    Notify.create({
-      type: 'warning',
-      message: 'App wurde aktualisiert – bitte Seite neu laden.'
-    })
-
-    return
-  }
-
-  let result
-
-  try {
-    // Objekt statt ID: veraltete Queue-Kopien werden über Pfad/Video-ID gefunden.
-    result = await musicStore.updateTrackMetadata(editTrack.value, payload)
-  } catch (error) {
-    console.error('[MusicPage] Eintrag speichern fehlgeschlagen:', error)
-    result = 'error'
-  }
-
-  const messages = {
-    saved: 'Eintrag gespeichert.',
-    'no-source': 'Öffne einen Online-Eintrag nicht ohne YouTube-URL.',
-    missing: 'Eintrag nicht in der Bibliothek gefunden.',
-    error: 'Eintrag konnte nicht gespeichert werden.'
-  }
-
-  Notify.create({
-    type: result === 'saved' ? 'positive' : 'negative',
-    message: messages[result] || messages.error
-  })
-
-  if (result === 'saved') {
-    editDialogOpen.value = false
-  }
-}
+// „Eintrag bearbeiten" (3-Punkte-Menü in der Playlist) – gemeinsamer Editor.
+const {
+  open: editDialogOpen,
+  target: editTrack,
+  tagSpace: editTagSpace,
+  writeCapable: editWriteCapable,
+  tagOptions: editTagOptions,
+  genreOptions: editGenreOptions,
+  openEditor: openTrackEditor,
+  save: saveTrackEdit
+} = useTrackMetadataEditor()
 
 const currentVideo = computed(() => getVideoSource(currentTrack.value))
 
@@ -639,7 +606,7 @@ const headerVisible = computed(() => layoutHeaderStore.headerVisible)
 const isFullscreen = computed(() => storeConfig.fullscreen)
 
 function revealAppHeader() {
-  layoutHeaderStore.revealHeader()
+  layoutHeaderStore.revealHeader(true)
 }
 
 /*
@@ -770,7 +737,7 @@ async function restoreLastPlaylist() {
   .filter(track => !track.missing)
 
   if (tracks.length) {
-    loadQueue(tracks, playlist.name)
+    loadQueue(tracks, playlist.name, 'playlists')
   }
 }
 

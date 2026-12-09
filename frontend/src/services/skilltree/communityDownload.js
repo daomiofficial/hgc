@@ -12,61 +12,14 @@ import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import {CHARACTER_POINT_STAT_IDS} from '@/data/profile/characterPoints'
 import {
+  cloneJson,
+  remapGraphIds,
+  remapIds
+} from '@/services/skilltree/cloneTreeGraph'
+import {
   createSkillTreeId,
   createUniqueSkillTreeTitle
 } from '@/services/skilltree/skillTreeIdentity'
-
-function cloneJson(value) {
-  return value == null ? value : JSON.parse(JSON.stringify(value))
-}
-
-function remapIds(ids, idMap) {
-  return [...new Set(
-    (ids ?? []).map(id => idMap.get(id)).filter(Boolean)
-  )]
-}
-
-function remapPayload(payload, newTreeId) {
-  const idMap = new Map()
-
-  const nodes = (payload.nodes ?? []).map((node, index) => {
-    const oldId = String(node?.id ?? `node-${index}`)
-    const id = `${newTreeId}-n${index + 1}`
-
-    idMap.set(oldId, id)
-
-    const data = cloneJson(node?.data ?? {})
-
-    return {
-      ...cloneJson(node),
-      id,
-      data: {
-        ...data,
-        id
-      }
-    }
-  })
-
-  const edges = (payload.edges ?? [])
-    .map((edge, index) => {
-      const source = idMap.get(edge?.source)
-      const target = idMap.get(edge?.target)
-
-      if (!source || !target) {
-        return null
-      }
-
-      return {
-        ...cloneJson(edge),
-        id: `${newTreeId}-e${index + 1}`,
-        source,
-        target
-      }
-    })
-    .filter(Boolean)
-
-  return {nodes, edges, idMap}
-}
 
 /**
  * @param {Object} entry Community-Eintrag (`id`, `title`, `version`, `payload`)
@@ -114,7 +67,7 @@ export function downloadCommunitySkillTree(entry) {
   }
 
   const id = createSkillTreeId(title, existingIds)
-  const {nodes, edges, idMap} = remapPayload(payload, id)
+  const {nodes, edges, idMap} = remapGraphIds(payload, id)
 
   settings.customSkillTrees = {
     ...(settings.customSkillTrees ?? {}),

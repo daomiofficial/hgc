@@ -72,6 +72,8 @@ function normalizeString(value) {
   return String(value || '').trim()
 }
 
+const MAX_TRACK_TAGS = 30
+
 function normalizeTags(tags) {
   if (!Array.isArray(tags)) {
     return []
@@ -81,7 +83,7 @@ function normalizeTags(tags) {
     tags
     .map(tag => String(tag).trim())
     .filter(Boolean)
-  )]
+  )].slice(0, MAX_TRACK_TAGS)
 }
 
 /**
@@ -533,9 +535,10 @@ export const useStoreMusicLibrary = defineStore(
             entry.track.fileRating = metadata.rating
             entry.track.metaVersion = 2
 
-            // Datei-Tags übernehmen, aber nie App-Tags überschreiben.
-            if (metadata.tags?.length && !entry.track.tags.length) {
-              entry.track.tags = metadata.tags
+            // Datei ist die Wahrheit, sobald sie einen HGC-TAGS-Frame trägt
+            // (auch leer). Ohne Frame bleiben App-Tags erhalten.
+            if (metadata.hasHgcTags) {
+              entry.track.tags = metadata.tags ?? []
             }
           }
 
@@ -833,6 +836,14 @@ export const useStoreMusicLibrary = defineStore(
         track.title = normalizeString(patch.title) || track.title
       }
 
+      if (Object.prototype.hasOwnProperty.call(patch, 'artist')) {
+        track.artist = normalizeString(patch.artist)
+      }
+
+      if (Object.prototype.hasOwnProperty.call(patch, 'genre')) {
+        track.genre = normalizeString(patch.genre)
+      }
+
       if (Object.prototype.hasOwnProperty.call(patch, 'youtubeUrl')) {
         const youtubeId = extractYouTubeId(patch.youtubeUrl)
         const url = normalizeString(patch.youtubeUrl)
@@ -963,8 +974,13 @@ export const useStoreMusicLibrary = defineStore(
         track.fileRating = metadata.rating
         track.metaVersion = 2
 
-        if (metadata.tags?.length) {
-          track.tags = metadata.tags
+        /*
+         * Lokale Datei hat Vorrang, sobald sie einen HGC-TAGS-Frame trägt –
+         * auch wenn er leer ist. Fehlt der Frame, bleiben App-Tags stehen
+         * (nie in die Datei geschrieben, z. B. Android oder Haken aus).
+         */
+        if (metadata.hasHgcTags) {
+          track.tags = metadata.tags ?? []
         }
 
         saveStore()

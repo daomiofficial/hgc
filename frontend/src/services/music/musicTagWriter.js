@@ -19,6 +19,12 @@ import {fileSystemService} from '@/services/files/fileSystemService'
 const TAG_DESCRIPTION = 'HGC-TAGS'
 const TAG_DESCRIPTION_LOWER = TAG_DESCRIPTION.toLowerCase()
 
+// Ziel-Padding beim Neubau des Tags (Platz für spätere Änderungen).
+const TAG_PADDING_BYTES = 1024
+// Obergrenze für den RAM-Weg (ganze Datei im Speicher). Größere Dateien
+// werden nicht umgebaut – die Tags bleiben dann in HGC.
+const MAX_REWRITE_BYTES = 150 * 1024 * 1024
+
 function syncSafeToInt(bytes, offset) {
   return (
     ((bytes[offset] & 0x7f) << 21) |
@@ -319,6 +325,42 @@ function buildTxxxFrame(value, major) {
   return frame
 }
 
+function buildTextFrame(frameId, value, major) {
+  const text = String(value ?? '').trim()
+
+  if (!text) {
+    return null
+  }
+
+  const encoding = major === 4 ? 3 : 1
+  const encoded = major === 4 ? encodeUtf8(text) : encodeUtf16(text)
+  const data = new Uint8Array(1 + encoded.length)
+
+  data[0] = encoding
+  data.set(encoded, 1)
+
+  const sizeBytes = major === 4
+    ? intToSyncSafe(data.length)
+    : uint32ToBytes(data.length)
+  const frame = new Uint8Array(10 + data.length)
+
+  frame.set([...frameId].map(char => char.charCodeAt(0)), 0)
+  frame.set(sizeBytes, 4)
+  frame.set(data, 10)
+
+  return frame
+}
+
+function readFrameText(bytes, frame) {
+  const data = bytes.subarray(frame.dataStart, frame.dataEnd)
+
+  if (!data.length) {
+    return ''
+  }
+
+  return decodeString(data.subarray(1), data[0]).trim()
+}
+
 function isHgcTxxxFrame(bytes, frame) {
   if (frame.id !== 'TXXX') {
     return false
@@ -369,14 +411,181 @@ export async function inspectTrackTags(file) {
 }
 
 /**
- * Schreibt die HGC-Tags in den vorhandenen ID3v2-Tag. Der Tag behält seine
- * Größe; nur Frames + Padding werden neu verteilt.
+ * Prüft den freien Platz im vorhandenen ID3v2-Tag (Padding + ersetzbarer
+ * HGC-TAGS-Frame). Nur zur Anzeige im Dialog – ändert nichts.
+ *
+ * @param {File} file
+ * @returns {Promise<{ok: boolean, reason?: string, major?: number,
+ *   freeBytes?: number, hasHgc?: boolean}>}
+ */
+export async function inspectTrackTagSpace(file) {
+  if (!file || file.size < 10) {
+    return {ok: false, reason: 'no-id3'}
+  }
+
+  const head = new Uint8Array(await file.slice(0, 10).arrayBuffer())
+
+  if (head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) {
+    return {ok: false, reason: 'no-id3'}
+  }
+
+  const tagEnd = Math.min(file.size, 10 + syncSafeToInt(head, 6))
+  const bytes = new Uint8Array(await file.slice(0, tagEnd).arrayBuffer())
+  const parsed = parseId3Structure(bytes)
+
+  if (!parsed) {
+    return {ok: false, reason: 'unsupported'}
+  }
+
+  const hgcFrame = parsed.frames.find(frame => isHgcTxxxFrame(bytes, frame))
+  const freeBytes = Math.max(
+    0,
+    parsed.tagEnd - parsed.paddingStart + (hgcFrame ? hgcFrame.raw.length : 0)
+  )
+
+  return {
+    ok: true,
+    major: parsed.major,
+    freeBytes,
+    hasHgc: Boolean(hgcFrame)
+  }
+}
+
+/**
+ * Liest die Datei nach dem Schreiben erneut und prüft Tag + Audio-Anfang.
  *
  * @param {FileSystemFileHandle} fileHandle
- * @param {string[]} tags
- * @returns {Promise<{ok: boolean, reason?: string}>}
+ * @param {{tags?: string[], title?: string|null, artist?: string|null}} expected
+ * @param {{expectedTagSize?: number, expectedAudioStart?: Uint8Array,
+ *   expectedFileSize?: number}} [options]
+ * @returns {Promise<boolean>}
  */
-export async function writeTrackTags(fileHandle, tags) {
+async function verifyTags(fileHandle, expected, options = {}) {
+  const tags = expected.tags || []
+  try {
+    const file = await fileSystemService.readFile(fileHandle)
+
+    if (!file || file.size < 10) {
+      return false
+    }
+
+    if (typeof options.expectedFileSize === 'number' &&
+      file.size !== options.expectedFileSize) {
+      return false
+    }
+
+    const head = new Uint8Array(await file.slice(0, 10).arrayBuffer())
+
+    if (head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) {
+      return false
+    }
+
+    const tagSize = syncSafeToInt(head, 6)
+
+    if (typeof options.expectedTagSize === 'number' &&
+      tagSize !== options.expectedTagSize) {
+      return false
+    }
+
+    const tagEnd = Math.min(file.size, 10 + tagSize)
+    const bytes = new Uint8Array(await file.slice(0, tagEnd).arrayBuffer())
+    const parsedTags = parseHgcTags(bytes)
+
+    if (!tags.length) {
+      // Leere Liste = Frame entfernt; ein leerer Frame wäre ebenfalls okay.
+      if (parsedTags?.length) {
+        return false
+      }
+    } else {
+      if (!parsedTags || parsedTags.length !== tags.length) {
+        return false
+      }
+
+      if (tags.some((tag, index) => tag !== parsedTags[index])) {
+        return false
+      }
+    }
+
+    const parsed = parseId3Structure(bytes)
+
+    if (!parsed) {
+      return false
+    }
+
+    const matchesText = (frameId, value) => {
+      if (value === null || value === undefined) {
+        return true
+      }
+
+      const frame = parsed.frames.find(item => item.id === frameId)
+      const text = frame ? readFrameText(bytes, frame) : ''
+
+      return text === String(value).trim()
+    }
+
+    if (!matchesText('TIT2', expected.title) ||
+      !matchesText('TPE1', expected.artist)) {
+      return false
+    }
+
+    if (expected.genres !== null && expected.genres !== undefined) {
+      const genreFrame = parsed.frames.find(item => item.id === 'TCON')
+      const actual = (genreFrame ? readFrameText(bytes, genreFrame) : '')
+        .split(String.fromCharCode(0))
+        .flatMap(part => part.split(','))
+        .map(item => item.trim())
+        .filter(Boolean)
+      const wanted = expected.genres
+        .map(item => String(item).trim())
+        .filter(Boolean)
+
+      if (actual.length !== wanted.length ||
+        wanted.some((item, index) => item !== actual[index])) {
+        return false
+      }
+    }
+
+    const audioStart = options.expectedAudioStart
+
+    if (audioStart?.length) {
+      const after = new Uint8Array(
+        await file.slice(tagEnd, tagEnd + audioStart.length).arrayBuffer()
+      )
+
+      if (after.length !== audioStart.length) {
+        return false
+      }
+
+      if (audioStart.some((byte, index) => byte !== after[index])) {
+        return false
+      }
+    }
+
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Schreibt Metadaten in die MP3: HGC-Tags (TXXX), Titel (TIT2), Interpret
+ * (TPE1).
+ *
+ * - `title`/`artist` = `null` → Frame bleibt unverändert; `''` → Frame wird
+ *   entfernt; Text → Frame wird ersetzt.
+ * - Passt alles in den vorhandenen Tag: nur Frames + Padding neu verteilen.
+ * - Wächst der Tag: Neubau im RAM mit Ziel-Padding, danach Read-Back-Check.
+ *
+ * @param {FileSystemFileHandle} fileHandle
+ * @param {{tags?: string[], title?: string|null, artist?: string|null}} data
+ * @returns {Promise<{ok: boolean, reason?: string, mode?: 'patch'|'rebuild'}>}
+ */
+export async function writeTrackMetadata(fileHandle, data = {}) {
+  const tags = Array.isArray(data.tags) ? data.tags : []
+  const genres = data.genres === undefined ? null : (data.genres || [])
+  const title = data.title === undefined ? null : data.title
+  const artist = data.artist === undefined ? null : data.artist
+
   const file = await fileSystemService.readFile(fileHandle)
 
   if (!file || file.size < 10) {
@@ -397,28 +606,118 @@ export async function writeTrackTags(fileHandle, tags) {
     return {ok: false, reason: 'unsupported'}
   }
 
-  const newFrame = buildTxxxFrame(
-    JSON.stringify(tags),
-    parsed.major
-  )
-  const otherFrames = parsed.frames
-  .filter(frame => !isHgcTxxxFrame(bytes, frame))
-  .map(frame => frame.raw)
-  const extendedHeader = bytes.subarray(10, parsed.framesStart)
-  const frameBytes = concatBytes([...otherFrames, newFrame])
-
-  if (extendedHeader.length + frameBytes.length > parsed.tagSize) {
-    return {ok: false, reason: 'no-space'}
+  // ID3v2.3/2.4 haben 4-Byte-Frame-IDs; v2.2 passt nicht zum Aufbau.
+  if (parsed.major !== 3 && parsed.major !== 4) {
+    return {ok: false, reason: 'unsupported'}
   }
 
-  const output = new Uint8Array(10 + parsed.tagSize)
+  const newFrames = []
 
-  output.set(bytes.subarray(0, 10), 0)
-  output.set(extendedHeader, 10)
-  output.set(frameBytes, 10 + extendedHeader.length)
+  // Leere Liste entfernt den Frame ganz, statt `[]` zu schreiben.
+  if (tags.length) {
+    newFrames.push(buildTxxxFrame(JSON.stringify(tags), parsed.major))
+  }
 
-  // Tag-Bereich komplett schreiben; Audiodaten bleiben (keepExistingData).
-  await fileSystemService.writeWhole(fileHandle, output)
+  if (title !== null) {
+    const frame = buildTextFrame('TIT2', title, parsed.major)
 
-  return {ok: true}
+    if (frame) {
+      newFrames.push(frame)
+    }
+  }
+
+  if (artist !== null) {
+    const frame = buildTextFrame('TPE1', artist, parsed.major)
+
+    if (frame) {
+      newFrames.push(frame)
+    }
+  }
+
+  // Genre: chips → ein TCON-Frame (v2.4 null-getrennt, sonst Komma).
+  if (genres !== null) {
+    const list = genres.map(item => String(item).trim()).filter(Boolean)
+    const value = parsed.major === 4 ? list.join('\u0000') : list.join(', ')
+    const frame = buildTextFrame('TCON', value, parsed.major)
+
+    if (frame) {
+      newFrames.push(frame)
+    }
+  }
+
+  const otherFrames = parsed.frames
+  .filter(frame => !isHgcTxxxFrame(bytes, frame))
+  .filter(frame => !(title !== null && frame.id === 'TIT2'))
+  .filter(frame => !(artist !== null && frame.id === 'TPE1'))
+  .filter(frame => !(genres !== null && frame.id === 'TCON'))
+  .map(frame => frame.raw)
+  const extendedHeader = bytes.subarray(10, parsed.framesStart)
+  const frameBytes = concatBytes([...otherFrames, ...newFrames])
+  const needed = extendedHeader.length + frameBytes.length
+  const expected = {tags, genres, title, artist}
+
+  // Fall 1: Platz reicht – Tag-Bereich bleibt gleich groß, Audio unberührt.
+  if (needed <= parsed.tagSize) {
+    const output = new Uint8Array(10 + parsed.tagSize)
+
+    output.set(bytes.subarray(0, 10), 0)
+    output.set(extendedHeader, 10)
+    output.set(frameBytes, 10 + extendedHeader.length)
+
+    // Tag-Bereich komplett schreiben; Audiodaten bleiben (keepExistingData).
+    await fileSystemService.writeWhole(fileHandle, output)
+
+    const verified = await verifyTags(fileHandle, expected, {
+      expectedTagSize: parsed.tagSize
+    })
+
+    return verified
+      ? {ok: true, mode: 'patch'}
+      : {ok: false, reason: 'verify-failed'}
+  }
+
+  // Fall 2: Tag wächst – Neubau im RAM, nur bis zur definierten Obergrenze.
+  if (file.size > MAX_REWRITE_BYTES) {
+    return {ok: false, reason: 'too-large'}
+  }
+
+  /*
+   * Audio-Bytes unverändert dahinter; Flags bereinigen: Unsynchronisation
+   * (0x80) und Footer (0x10) werden nicht geschrieben.
+   */
+  const audio = new Uint8Array(await file.slice(parsed.tagEnd).arrayBuffer())
+  const tagSize = needed + TAG_PADDING_BYTES
+  const newTag = new Uint8Array(10 + tagSize)
+
+  newTag.set(bytes.subarray(0, 5), 0)
+  newTag[5] = (bytes[5] ?? 0) & 0x6f
+  newTag.set(intToSyncSafe(tagSize), 6)
+  newTag.set(extendedHeader, 10)
+  newTag.set(frameBytes, 10 + extendedHeader.length)
+
+  await fileSystemService.writeWhole(
+    fileHandle,
+    concatBytes([newTag, audio]),
+    {keepExistingData: false}
+  )
+
+  const verified = await verifyTags(fileHandle, expected, {
+    expectedTagSize: tagSize,
+    expectedAudioStart: audio.subarray(0, 16),
+    expectedFileSize: 10 + tagSize + audio.length
+  })
+
+  return verified
+    ? {ok: true, mode: 'rebuild'}
+    : {ok: false, reason: 'verify-failed'}
+}
+
+/**
+ * Kompatibilitäts-Wrapper: schreibt nur die HGC-Tags.
+ *
+ * @param {FileSystemFileHandle} fileHandle
+ * @param {string[]} tags
+ */
+export async function writeTrackTags(fileHandle, tags) {
+  return writeTrackMetadata(fileHandle, {tags})
 }

@@ -24,6 +24,8 @@ const focusPlayerRequest = ref(0)
 const queue = ref([])
 const queueIndex = ref(-1)
 const queueLabel = ref('')
+// Herkunft der aktuellen Wiedergabeliste: 'tracks' | 'playlists' | ''.
+const queueOrigin = ref('')
 const currentTrack = ref(null)
 
 const isPlaying = ref(false)
@@ -276,13 +278,20 @@ async function loadQueueIndex(index) {
   }
 }
 
-async function playQueue(tracks, startIndex = 0, label = '') {
+async function playQueue(tracks, startIndex = 0, label = '', origin = '') {
   if (!Array.isArray(tracks) || tracks.length === 0) {
     return false
   }
 
   queue.value = [...tracks]
   queueLabel.value = label
+
+  // Herkunft der Wiedergabeliste (Playlist oder Einzeltitel) für die
+  // Bibliotheks-Ziele im Player; leer = bisherige Herkunft behalten.
+  if (origin) {
+    queueOrigin.value = origin
+  }
+
   isPlayerVisible.value = true
 
   const index = Math.min(
@@ -297,13 +306,18 @@ async function playQueue(tracks, startIndex = 0, label = '') {
  * Stellt eine Queue ohne Wiedergabe wieder her (z. B. letzte Playlist nach
  * einem Reload). Play lädt die Datei beim ersten Klick nach.
  */
-function loadQueue(tracks, label = '') {
+function loadQueue(tracks, label = '', origin = '') {
   if (!Array.isArray(tracks) || tracks.length === 0) {
     return false
   }
 
   queue.value = [...tracks]
   queueLabel.value = label
+
+  if (origin) {
+    queueOrigin.value = origin
+  }
+
   queueIndex.value = 0
   currentTrack.value = tracks[0]
   currentTime.value = 0
@@ -405,6 +419,7 @@ function clearQueue() {
   queue.value = []
   queueIndex.value = -1
   queueLabel.value = ''
+  queueOrigin.value = ''
   currentTrack.value = null
   isPlaying.value = false
   error.value = ''
@@ -620,6 +635,7 @@ export function useMusicPlayer() {
     queue,
     queueIndex,
     queueLabel,
+    queueOrigin,
     currentTrack,
 
     isPlaying,

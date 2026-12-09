@@ -768,6 +768,66 @@ body.body--dark .vue-flow__node .skill-node.skill-node--design-neon-full-body-bo
 }
 
 /* ─────────────────────────────────────────────────────────────
+ * UNIVERSE: NODE-HINTERGRUND (optional)
+ * Der Blur liegt jetzt direkt auf dem `.skill-node` (unter dessen
+ * translucentem Hintergrund, über den Kanten dahinter). Dadurch clip
+ * ihn exakt die Node-Form: runde Nodes = Kreis, eckige = Design-Radius.
+ * Vorher lag er auf dem rechteckigen Vue-Flow-Wrapper und blutete bei
+ * runden Nodes über den Kreis hinaus.
+ * ───────────────────────────────────────────────────────────── */
+.skill-tree--universe-bg-blur-2 {
+  --universe-node-blur: 2px;
+}
+
+.skill-tree--universe-bg-blur-4 {
+  --universe-node-blur: 4px;
+}
+
+.skill-tree--universe-bg-blur-10 {
+  --universe-node-blur: 10px;
+}
+
+.skill-tree--universe-bg-blur-2 .vue-flow__node .skill-node,
+.skill-tree--universe-bg-blur-4 .vue-flow__node .skill-node,
+.skill-tree--universe-bg-blur-10 .vue-flow__node .skill-node {
+  /* Translucent statt deckender Design-Fläche. */
+  background-color: color-mix(in srgb, #0b0811 55%, transparent) !important;
+  background-image: none !important;
+
+  /* Blur folgt der Node-Form (border-radius → rund = Kreis). */
+  backdrop-filter: blur(var(--universe-node-blur, 2px));
+  -webkit-backdrop-filter: blur(var(--universe-node-blur, 2px));
+}
+
+/* Universe: ALLE Node-Typen verbinden in der Mitte. Skill-Nodes haben
+   eigene Center-Handles; Header/Text/Content/Klasse/Frame nutzen ihren
+   oberen Handle, der hier mittig positioniert wird. */
+.skill-tree--mode-universe
+  .vue-flow__node:not(.vue-flow__node-skill) .vue-flow__handle-top {
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+
+  transform: translate(-50%, -50%) !important;
+}
+
+.skill-tree--mode-universe
+  .vue-flow__node:not(.vue-flow__node-skill) .vue-flow__handle-bottom {
+  display: none !important;
+}
+
+/* Nodes müssen über den Kanten liegen, damit der Blur die Linien
+   überhaupt als Backdrop sieht. */
+.skill-tree .vue-flow__edges {
+  z-index: 0;
+}
+
+.skill-tree .vue-flow__nodes {
+  z-index: 1;
+}
+
+/* ─────────────────────────────────────────────────────────────
  * TITEL AUSBLENDEN (nur Skill-Nodes)
  * ───────────────────────────────────────────────────────────── */
 .skill-tree--node-titles-hidden .skill-node .skill-node__title {

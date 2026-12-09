@@ -61,6 +61,13 @@ export const useLayoutHeaderStore = defineStore(
     }
 
     /**
+     * Nur Modus `hidden`: Der Chevron ist der Notausgang und holt den Header
+     * **temporär** zurück. Der Zustand endet beim nächsten Vollbild,
+     * bei „Header ein/aus" und beim Seitenwechsel (`resetTemporaryReveal()`).
+     */
+    const temporarilyRevealed = ref(false)
+
+    /**
      * Header ausblenden (idempotent).
      *
      * Aufrufer: Chevron im Header, Settings-Schnellzeile, 3-Dots-Menü,
@@ -71,6 +78,9 @@ export const useLayoutHeaderStore = defineStore(
       if (headerMode() === 'pinned') {
         return
       }
+
+      // Auch wenn er schon weg ist: die temporäre Freigabe ist damit beendet.
+      temporarilyRevealed.value = false
 
       if (!headerVisible.value) {
         return
@@ -132,16 +142,26 @@ export const useLayoutHeaderStore = defineStore(
      * Im Modus `scroll` räumt er sich nach REVEAL_TIMEOUT_MS selbst weg –
      * außer der Mauszeiger ist noch im Header. In `normal` bleibt er stehen,
      * weil dort nur die Chevron-Handlung zählt.
+     *
+     * @param {boolean} [force] Expliziter Nutzer-Klick (Chevron/Menü). Er
+     *   gewinnt auch im Vollbild; nur automatische Pfade (Seiten-Mount,
+     *   Moduswechsel) bleiben dort gesperrt.
      */
-    function revealHeader() {
-      // „Ausblenden“: Header bleibt immer weg.
+    function revealHeader(force = false) {
+      // „Ausblenden“: Header bleibt weg – außer der Nutzer klickt ausdrücklich
+      // (Chevron/Escape-Hatch); sonst gäbe es keinen Weg zurück, weil das
+      // Settings-Menü selbst im Header sitzt. Die Freigabe ist temporär.
       if (headerMode() === 'hidden') {
-        return
+        if (!force) {
+          return
+        }
+
+        temporarilyRevealed.value = true
       }
 
-      // Im Vollbild (auto) bleibt der Header eingeklappt – egal, wer ihn
-      // gerade anfragt (Pull-Geste, Menü, Seiten-Mount).
-      if (fullscreenLock.value && headerMode() === 'auto') {
+      // Im Vollbild (auto) bleibt der Header eingeklappt – außer der Nutzer
+      // fordert ihn ausdrücklich per Klick an.
+      if (!force && fullscreenLock.value && headerMode() === 'auto') {
         return
       }
 
@@ -189,6 +209,7 @@ export const useLayoutHeaderStore = defineStore(
     function syncFromMode(mode) {
       clearRevealTimer()
       headerHovered = false
+      temporarilyRevealed.value = false
 
       if (mode === 'hidden') {
         headerVisible.value = false
@@ -202,6 +223,23 @@ export const useLayoutHeaderStore = defineStore(
       // `scroll`: Zustand lassen; das erste Scrollen blendet aus.
     }
 
+    /**
+     * Beendet die temporäre Freigabe aus dem Modus `hidden`
+     * (Vollbild-Eintritt, Seitenwechsel). In allen anderen Modi ein No-op.
+     */
+    function resetTemporaryReveal() {
+      if (!temporarilyRevealed.value) {
+        return
+      }
+
+      temporarilyRevealed.value = false
+
+      if (headerMode() === 'hidden') {
+        clearRevealTimer()
+        headerVisible.value = false
+      }
+    }
+
     return {
       headerVisible,
       instant,
@@ -211,6 +249,7 @@ export const useLayoutHeaderStore = defineStore(
       hideHeaderOnScroll,
       hideHeaderInstantly,
       revealHeader,
+      resetTemporaryReveal,
       setFullscreenLock,
       setHeaderHovered,
       syncFromMode

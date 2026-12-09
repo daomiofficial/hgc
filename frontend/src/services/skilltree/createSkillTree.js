@@ -4,14 +4,15 @@
  *
  * Ein gemeinsamer Weg für Menü und Verwaltungsseite:
  * - eindeutiger Name/ID
- * - Basis-Layout: Header oben, darunter der erste Skill (prerequisite)
- * - Header und erster Skill tragen direkt den Tree-Namen
+ * - Struktur aus einer Vorlage (eingebaut oder nutzereigen)
+ * - Header und Start-Node tragen direkt den Tree-Namen
  * -------------------------------------------------------------------------
  */
 
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {buildTemplateGraph} from '@/services/skilltree/skillTreeTemplates'
 import {
   createSkillTreeId,
   createUniqueSkillTreeTitle
@@ -19,9 +20,11 @@ import {
 
 /**
  * @param {string} rawTitle Name aus dem Eingabefeld
+ * @param {string} [templateId] ID aus `data/skilltree/templates.js`
+ *   oder `user:<id>` für eine eigene Vorlage
  * @returns {{id: string, title: string}|null} Angelegter Tree
  */
-export function createSkillTree(rawTitle) {
+export function createSkillTree(rawTitle, templateId = 'default') {
   const planned = String(rawTitle ?? '').trim()
 
   if (!planned) {
@@ -33,7 +36,8 @@ export function createSkillTree(rawTitle) {
   const catalog = buildSkillTreeCatalog({
     customSkillTrees: settings.customSkillTrees ?? {},
     skillTreeTitles: settings.skillTreeTitles ?? {},
-    skillTreeOrder: settings.skillTreeOrder ?? []
+    skillTreeOrder: settings.skillTreeOrder ?? [],
+    savedTreeIds: Object.keys(skillTreeStore.savedTrees?.trees ?? {})
   })
 
   const title = createUniqueSkillTreeTitle(
@@ -41,54 +45,7 @@ export function createSkillTree(rawTitle) {
     Object.values(catalog).map(tree => tree.title)
   )
   const id = createSkillTreeId(title, Object.keys(catalog))
-
-  // Basis-Layout: Header ist Parent, der erste Skill hängt darunter.
-  // Beide tragen den Tree-Namen, damit der Einstieg ohne Umbenennen klappt.
-  const headerId = `${id}-header`
-  const startId = `${id}-start`
-  const templateNodes = [
-    {
-      id: headerId,
-      type: 'header',
-      position: {x: 400, y: 120},
-      data: {
-        id: headerId,
-        title,
-        description: '',
-        state: 'available',
-        multiline: false,
-        scopeRoot: false,
-        content: []
-      }
-    },
-    {
-      id: startId,
-      type: 'skill',
-      position: {x: 400, y: 360},
-      data: {
-        id: startId,
-        title,
-        icon: '✨',
-        description: 'Kurze Beschreibung – im Edit-Modus anpassen.',
-        rarity: 'common',
-        mastery: 0,
-        state: 'available',
-        content: []
-      }
-    }
-  ]
-
-  const templateEdges = [
-    {
-      id: `${id}-header-to-start`,
-      type: 'skill',
-      source: headerId,
-      target: startId,
-      data: {
-        type: 'prerequisite'
-      }
-    }
-  ]
+  const template = buildTemplateGraph(templateId, {treeId: id, title})
 
   settings.customSkillTrees = {
     ...(settings.customSkillTrees ?? {}),
@@ -96,13 +53,57 @@ export function createSkillTree(rawTitle) {
       id,
       title,
       version: 1,
+      templateId: template.templateId,
+      templateVersion: template.templateVersion ?? 1,
+      masteryMax: template.masteryMax,
       skills: [],
       connections: []
     }
   }
 
+  // Baum-Modus aus der Vorlage als per-Tree-Setting übernehmen.
+  if (
+    template.treeMode ||
+    template.nodeShape ||
+    template.universeNodeBackground
+  ) {
+    const mode = ['compass', 'universe'].includes(template.treeMode)
+      ? template.treeMode
+      : 'default'
+    const shape = mode === 'universe'
+      ? 'round'
+      : (template.nodeShape === 'round' ? 'round' : 'default')
+    const background = template.universeNodeBackground === 'transparent'
+      ? 'transparent'
+      : (['blur-2', 'blur-4', 'blur-10'].includes(
+        template.universeNodeBackground
+      )
+        ? template.universeNodeBackground
+        : 'blur-4')
+
+    settings.treeAppearance = {
+      ...(settings.treeAppearance ?? {}),
+      [id]: {
+        ...(settings.treeAppearance?.[id] ?? {}),
+        treeMode: mode,
+        nodeShape: shape,
+        universeNodeBackground: background
+      }
+    }
+  }
+
   // Beispiel-Stand direkt speichern, damit er beim Laden greift.
-  skillTreeStore.saveSkillTree(id, templateNodes, templateEdges, 1)
+  skillTreeStore.saveSkillTree(
+    id,
+    template.nodes,
+    template.edges,
+    1,
+    {},
+    undefined,
+    undefined,
+    undefined,
+    template.masteryMax
+  )
 
   return {id, title}
 }

@@ -430,6 +430,7 @@
       v-if="showMasteryLevelBadge && masteryLevel > 0"
       class="skill-node__level-badge"
       :class="`skill-node__level-badge--${masteryLevel}`"
+      :style="{'--badge-fill': `${masteryLevelFill}%`}"
       :title="`Stufe ${masteryLevel} · ${masteryLevelLabel}`"
       :aria-label="`Stufe ${masteryLevel}: ${masteryLevelLabel}`"
     >
@@ -440,6 +441,7 @@
     <div
       v-if="showMasteryPercentBadge"
       class="skill-node__value-badge skill-node__value-badge--percent"
+      :style="{'--badge-fill': `${masteryPercent}%`}"
       :title="`${masteryPercent} %`"
       :aria-label="`${masteryPercent} Prozent`"
     >
@@ -463,6 +465,7 @@
     <div
       v-if="showXpPercentBadge"
       class="skill-node__xp-badge"
+      :style="{'--badge-fill': `${xpPercent}%`}"
       :title="`${xpPercent} % XP`"
       :aria-label="`${xpPercent} Prozent XP`"
     >
@@ -473,6 +476,7 @@
       v-if="showXpLevelBadge && xpLevel > 0"
       class="skill-node__xp-badge skill-node__xp-badge--level"
       :class="`skill-node__xp-badge--${xpLevel}`"
+      :style="{'--badge-fill': `${xpLevelFill}%`}"
       :title="`XP-Stufe ${xpLevel} · ${xpLevelLabel}`"
       :aria-label="`XP-Stufe ${xpLevel}: ${xpLevelLabel}`"
     >
@@ -504,7 +508,7 @@
       hängt an ihnen. Außerhalb des Canvas (Cover-Ansicht) entfallen sie:
       Handle braucht einen Vue-Flow-Node-Kontext.
     -->
-    <template v-if="showHandles">
+    <template v-if="showHandles && treeMode !== 'universe'">
       <Handle
         id="anchor-top"
         type="target"
@@ -520,6 +524,54 @@
         type="target"
         :position="Position.Top"
         class="skill-node__handle-grab"
+      />
+
+      <!-- 4 HIMMELSRICHTUNGEN: links/rechts als reine Verbindungsgriffe. -->
+      <template v-if="treeMode === 'compass'">
+        <Handle
+          id="anchor-left"
+          type="source"
+          :position="Position.Left"
+          :connectable="false"
+          class="skill-node__handle-anchor"
+        />
+        <Handle
+          id="grab-left"
+          type="source"
+          :position="Position.Left"
+          class="skill-node__handle-grab"
+        />
+
+        <Handle
+          id="anchor-right"
+          type="source"
+          :position="Position.Right"
+          :connectable="false"
+          class="skill-node__handle-anchor"
+        />
+        <Handle
+          id="grab-right"
+          type="source"
+          :position="Position.Right"
+          class="skill-node__handle-grab"
+        />
+      </template>
+    </template>
+
+    <!-- 360°: ein unsichtbarer Griff in der Mitte; Linien laufen direkt. -->
+    <template v-if="showHandles && treeMode === 'universe'">
+      <Handle
+        id="anchor-center"
+        type="source"
+        :position="Position.Top"
+        :connectable="false"
+        class="skill-node__handle-anchor skill-node__handle-center"
+      />
+      <Handle
+        id="grab-center"
+        type="source"
+        :position="Position.Top"
+        class="skill-node__handle-grab skill-node__handle-center"
       />
     </template>
 
@@ -729,7 +781,7 @@
     <!-- ANKER unten: Endpunkt der Kanten, immer am Rahmen.
          Außerhalb eines Vue-Flow-Canvas (z. B. Cover-Ansicht) entfallen
          die Handles: sie brauchen einen Node-Kontext. -->
-    <template v-if="showHandles">
+    <template v-if="showHandles && treeMode !== 'universe'">
       <Handle
         id="anchor-bottom"
         type="source"
@@ -941,12 +993,14 @@ import {
   getLevelLabels,
   MASTERY_MAX,
   masteryLevelFromValue,
+  masteryLevelMinValue,
   masteryThresholdsFor,
   percentFromMastery,
   PROGRESS_MODES,
   XP_DISPLAY_MODES,
   XP_MAX,
   xpLevelFromValue,
+  xpLevelMinValue,
   xpPercentFromValue
 } from '@/utils/skilltree/skillProgress'
 
@@ -1006,6 +1060,12 @@ const props = defineProps({
   coverLayout: {
     type: Boolean,
     default: false
+  },
+
+  // Baum-Modus: default | compass | universe (bestimmt die Handles).
+  treeMode: {
+    type: String,
+    default: 'default'
   },
 
   transparentMode: {
@@ -1465,6 +1525,38 @@ const xpLevelLabel = computed(
 
 const xpIsPresent = computed(() => xpValue.value > 0)
 
+/**
+ * Fortschritt innerhalb der aktuellen Stufe (0–100), unabhängig von der
+ * Gesamt-Skala. Level 5 läuft bis `maxValue`.
+ */
+function levelFillPercent(value, level, minValue, maxValue) {
+  const start = minValue(level)
+  const next = level >= 5 ? maxValue : minValue(level + 1)
+
+  if (next <= start) {
+    return 100
+  }
+
+  return Math.max(
+    0,
+    Math.min(100, Math.round(((Number(value) - start) / (next - start)) * 100))
+  )
+}
+
+const masteryLevelFill = computed(() => levelFillPercent(
+  Number(props.data?.mastery) || 0,
+  masteryLevel.value,
+  level => masteryLevelMinValue(level, masteryThresholds.value),
+  masteryMax.value
+))
+
+const xpLevelFill = computed(() => levelFillPercent(
+  xpValue.value,
+  xpLevel.value,
+  xpLevelMinValue,
+  XP_MAX
+))
+
 // ─────────────────────────────────────────
 // NODE-LAYOUT (Border-Stil ist getrennt)
 // ─────────────────────────────────────────
@@ -1512,7 +1604,7 @@ const badgesAtBorder = computed(
 
 const showMasteryBar = computed(
   () => showBars.value &&
-    ['bar', 'levels'].includes(masteryDisplay.value)
+    ['bar', 'levels', 'percent'].includes(masteryDisplay.value)
 )
 
 const showMasterySegments = computed(
@@ -1529,7 +1621,8 @@ const showMasteryLevelBadge = computed(
 )
 
 const showMasteryPercentBadge = computed(
-  () => showBadges.value && masteryDisplay.value === 'percent'
+  () => showBadges.value &&
+    ['bar', 'percent'].includes(masteryDisplay.value)
 )
 
 const showMasteryBinaryBadge = computed(
@@ -1539,7 +1632,7 @@ const showMasteryBinaryBadge = computed(
 )
 
 const showXpBar = computed(
-  () => showBars.value && ['bar', 'levels'].includes(xpDisplay.value)
+  () => showBars.value && ['bar', 'levels', 'percent'].includes(xpDisplay.value)
 )
 
 const showXpSegments = computed(
@@ -1556,7 +1649,7 @@ const showXpLevelBadge = computed(
 )
 
 const showXpPercentBadge = computed(
-  () => showBadges.value && xpDisplay.value === 'percent'
+  () => showBadges.value && ['bar', 'percent'].includes(xpDisplay.value)
 )
 
 const showXpBinaryBadge = computed(
@@ -1876,6 +1969,11 @@ const stateLabel = computed(() => {
 
 .skill-node {
   position: relative;
+
+  // Zoom-Mitwachsen (Tree-Setting): skaliert nur den Node-Inhalt, nicht
+  // das Layout. 1 = aus / Basisgröße.
+  scale: var(--node-growth-scale, 1);
+  transform-origin: center;
   // Rahmen-Akzent (Border, Ring, Ornamente). Bei "mastered" wird das
   // auf Gold gesetzt – die Rarity-Farbe (--skill-node-rarity-color)
   // bleibt erhalten, damit der Orb die Rarity weiter anzeigt.
@@ -2076,6 +2174,9 @@ const stateLabel = computed(() => {
 
   // XP-STUFE (Modus "Stufen")
   &__level-badge {
+    --badge-fill: 0%;
+    --badge-tone: var(--skill-node-frame-color, #7c3aed);
+
     position: absolute;
     left: 8px;
     bottom: 8px;
@@ -2091,7 +2192,14 @@ const stateLabel = computed(() => {
     border: 1px solid currentColor;
     border-radius: 50%;
 
-    background: #111827;
+    // Wasserstand: der Pegel zeigt den Fortschritt in der aktuellen Stufe.
+    background:
+      linear-gradient(
+        to top,
+        color-mix(in srgb, var(--badge-tone) 62%, transparent) 0 var(--badge-fill),
+        transparent var(--badge-fill) 100%
+      ),
+      #111827;
     color: var(--skill-node-frame-color, #7c3aed);
 
     font-size: 11px;
@@ -2113,6 +2221,9 @@ const stateLabel = computed(() => {
   // Eigene Farbe (Himmelblau), damit sie nie mit Mastery verwechselt wird.
 
   &__xp-badge {
+    --badge-fill: 0%;
+    --badge-tone: #38bdf8;
+
     position: absolute;
     right: 8px;
     bottom: 8px;
@@ -2130,7 +2241,14 @@ const stateLabel = computed(() => {
     border: 1px solid currentColor;
     border-radius: 999px;
 
-    background: #111827;
+    // Wasserstand: bei Prozent der Gesamtwert, bei Stufen der Stufen-Fortschritt.
+    background:
+      linear-gradient(
+        to top,
+        color-mix(in srgb, var(--badge-tone) 62%, transparent) 0 var(--badge-fill),
+        transparent var(--badge-fill) 100%
+      ),
+      #111827;
     color: #67e8f9;
 
     font-size: 10px;
@@ -2289,6 +2407,9 @@ const stateLabel = computed(() => {
 
   // Prozent-/Binär-Anzeige (Modi "percent" und "binary")
   &__value-badge {
+    --badge-fill: 0%;
+    --badge-tone: var(--skill-node-frame-color, #7c3aed);
+
     position: absolute;
     left: 8px;
     bottom: 8px;
@@ -2306,7 +2427,13 @@ const stateLabel = computed(() => {
     border: 1px solid currentColor;
     border-radius: 999px;
 
-    background: #111827;
+    background:
+      linear-gradient(
+        to top,
+        color-mix(in srgb, var(--badge-tone) 62%, transparent) 0 var(--badge-fill),
+        transparent var(--badge-fill) 100%
+      ),
+      #111827;
     color: var(--skill-node-frame-color, #7c3aed);
 
     font-size: 10px;
@@ -3465,6 +3592,33 @@ const stateLabel = computed(() => {
 // Design B: Pille ragt über die Oberkante – Punkt im Edit-Modus darüber setzen.
 .skill-node--edit.skill-node--cover-layout :deep(.skill-node__handle-grab.vue-flow__handle-top) {
   top: -32px;
+}
+
+// 360°: ein Griff exakt in der Mitte (Vue-Flow-Klassen überschreiben).
+.skill-node :deep(.skill-node__handle-center) {
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+
+  transform: translate(-50%, -50%) !important;
+}
+
+// Der Center-Griff liegt über dem Node-Inhalt und muss greifbar sein.
+.skill-node--edit :deep(.skill-node__handle-grab.skill-node__handle-center) {
+  z-index: 30 !important;
+
+  width: 10px;
+  height: 10px;
+
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: var(--skill-node-rarity-color, #7c3aed);
+
+  box-shadow:
+    0 0 6px var(--skill-node-rarity-color, #7c3aed),
+    0 0 12px var(--skill-node-rarity-color, #7c3aed);
+
+  opacity: 0.9;
 }
 
 @media (prefers-reduced-motion: reduce) {

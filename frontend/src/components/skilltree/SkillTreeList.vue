@@ -83,31 +83,6 @@ const emit = defineEmits(['select', 'created'])
   min-height: 28px;
 }
 
-// „Neuer Skilltree“ wie der Toolbar-Select: randlos, leichte Fläche.
-.skill-tree-list--select :deep(.skill-tree-manager__create) {
-  padding-top: 2px;
-  padding-bottom: 2px;
-}
-
-.skill-tree-list--select
-  :deep(.skill-tree-manager__create .q-field__control) {
-  height: 36px;
-  min-height: 36px;
-
-  border-radius: 8px;
-
-  background: color-mix(in srgb, currentColor 6%, transparent);
-}
-
-.skill-tree-list--select
-  :deep(.skill-tree-manager__create .q-field__control::before),
-.skill-tree-list--select
-  :deep(.skill-tree-manager__create .q-field__control::after) {
-  border: 0 !important;
-}
-
-.skill-tree-list--select
-  :deep(.skill-tree-manager__create .q-field--focused .q-field__control) {
-  box-shadow: inset 0 0 0 1px var(--q-primary);
-}
+// „Neuer Skilltree“ läuft über den Toolbar-Button + Dialog; die
+// früheren Inline-Felder (`__create`) sind dort nicht mehr nötig.
 </style>

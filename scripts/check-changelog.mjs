@@ -20,7 +20,8 @@ const DOC_ONLY = [
   /^SECURITY\.md$/,
   /^TODO\.md$/,
   /^README\.md$/,
-  /^SYSTEM-MAP\.md$/,
+  /^USER-MAP\.md$/,
+  /^AI-SYSTEM-MAP\.md$/,
   /^AGENTS\.md$/,
   /^\.githooks\//,
   /^scripts\//
