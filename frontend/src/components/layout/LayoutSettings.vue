@@ -177,6 +177,37 @@
               </q-select>
             </q-item>
 
+            <!-- SETTING: MENÜ-DESIGN (default / dark) -->
+            <q-item
+              dense
+              class="layout-settings__option"
+            >
+              <q-select
+                v-model="storeConfig.settings.menuDesign"
+                :options="menuDesignOptions"
+                option-label="label"
+                option-value="id"
+                emit-value
+                map-options
+                outlined
+                dense
+                class="col-12"
+                :label="$t('settings.menu.menuDesign')"
+                @update:model-value="storeConfig.saveStore()"
+              >
+                <template #option="scope">
+                  <q-item v-bind="scope.itemProps">
+                    <q-item-section>
+                      <q-item-label>{{ $t(scope.opt.labelKey) }}</q-item-label>
+                      <q-item-label caption>
+                        {{ $t(scope.opt.captionKey) }}
+                      </q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </template>
+              </q-select>
+            </q-item>
+
             <!-- SETTING: ZAHLEN-PICKER (CounterPopup) -->
             <q-item
               dense
@@ -1688,6 +1719,7 @@ import {useChatNotifications} from '@/composables/useChatNotifications'
 import {headerGradients, resolveHeaderGradient} from '@/data/headerGradients'
 import {headerDesigns} from '@/data/headerDesigns'
 import {headerModes} from '@/data/headerModes'
+import {menuDesigns} from '@/data/menuDesigns'
 import {
   defaultPrimaryLight
 } from '@/data/themeColors'
@@ -1726,6 +1758,7 @@ function translateOptions(options) {
 }
 
 const headerModeOptions = computed(() => translateOptions(headerModes))
+const menuDesignOptions = computed(() => translateOptions(menuDesigns))
 const counterPopupOptions = computed(() => translateOptions(counterPopupVersions))
 const headerGradientOptions = computed(() => translateOptions(headerGradients))
 
@@ -4344,8 +4377,9 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-.layout-settings__topbar .layout-settings__profile-button .q-btn__content {
+.layout-settings__topbar .layout-settings__profile-button :deep(.q-btn__content) {
   flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 /*

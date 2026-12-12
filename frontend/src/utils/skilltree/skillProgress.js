@@ -22,6 +22,12 @@ export const PROGRESS_MODES = Object.freeze([
   'levels'
 ])
 
+// Mastery kann zusätzlich komplett deaktiviert werden („Deaktiviert“).
+export const MASTERY_DISPLAY_MODES = Object.freeze([
+  'off',
+  ...PROGRESS_MODES
+])
+
 // XP kann zusätzlich komplett ausgeblendet werden.
 export const XP_DISPLAY_MODES = Object.freeze([
   'off',
@@ -61,6 +67,33 @@ export const MASTERY_LEVEL_THRESHOLDS = Object.freeze([
 ])
 
 export const MASTERY_MAX = 10000
+
+// XP-Cap: Default bleibt 3.000; einzelne Trees dürfen eine eigene Skala
+// über `xpMax` definieren (100–10.000). Darüber speichert der Store nie.
+export const XP_ABSOLUTE_MAX = 10000
+
+export function normalizeXpMax(value) {
+  const numeric = Math.round(Number(value) || 0)
+
+  if (numeric < 100) {
+    return XP_MAX
+  }
+
+  return Math.min(XP_ABSOLUTE_MAX, numeric)
+}
+
+/**
+ * Fünf gleich große XP-Stufen für einen Cap (Default 600/1200/…/3000).
+ *
+ * @param {number} max
+ * @returns {number[]}
+ */
+export function xpThresholdsFor(max = XP_MAX) {
+  const fixed = normalizeXpMax(max)
+  const step = fixed / 5
+
+  return [1, 2, 3, 4, 5].map(index => Math.round(step * index))
+}
 
 /**
  * Begrenzt einen tree-eigenen Mastery-Cap auf einen sinnvollen Bereich.
@@ -172,8 +205,8 @@ export function levelFromValue(value, thresholds) {
   return level
 }
 
-export function xpLevelFromValue(value) {
-  return levelFromValue(value, XP_LEVEL_THRESHOLDS)
+export function xpLevelFromValue(value, thresholds = XP_LEVEL_THRESHOLDS) {
+  return levelFromValue(value, thresholds)
 }
 
 export function masteryLevelFromValue(
@@ -214,43 +247,50 @@ export function masteryLevelMinValue(
 export function resolveMasteryDisplayMode(data, globalDefault) {
   const override = data?.progressDisplay?.mastery
 
+  if (override === 'hidden' || override === 'off') {
+    return 'off'
+  }
+
   if (PROGRESS_MODES.includes(override)) {
     return override
   }
 
-  return PROGRESS_MODES.includes(globalDefault) ? globalDefault : 'bar'
+  return MASTERY_DISPLAY_MODES.includes(globalDefault) ? globalDefault : 'bar'
 }
 
 /**
  * XP-Varianten derselben Helfer. XP (Wissen) und Mastery (Umsetzung)
  * bleiben getrennte Achsen, teilen sich aber die Level-Logik.
  */
-export function clampXp(value) {
-  return clampProgressValue(value, XP_MAX)
+export function clampXp(value, max = XP_MAX) {
+  return clampProgressValue(value, normalizeXpMax(max))
 }
 
-export function xpFromPercent(percent) {
+export function xpFromPercent(percent, max = XP_MAX) {
   const numeric = Number(percent)
 
   if (!Number.isFinite(numeric)) {
     return 0
   }
 
-  return clampXp(Math.round((numeric / 100) * XP_MAX))
+  return clampXp(
+    Math.round((numeric / 100) * normalizeXpMax(max)),
+    max
+  )
 }
 
-export function xpPercentFromValue(value) {
-  return Math.round((clampXp(value) / XP_MAX) * 100)
+export function xpPercentFromValue(value, max = XP_MAX) {
+  return Math.round((clampXp(value, max) / normalizeXpMax(max)) * 100)
 }
 
-export function xpLevelMinValue(level) {
+export function xpLevelMinValue(level, thresholds = XP_LEVEL_THRESHOLDS) {
   const numeric = Math.max(0, Math.min(5, Number(level) || 0))
 
   if (numeric <= 0) {
     return 0
   }
 
-  return XP_LEVEL_THRESHOLDS[numeric - 1]
+  return thresholds[numeric - 1] ?? thresholds[thresholds.length - 1]
 }
 
 export function percentFromMastery(value, max = MASTERY_MAX) {
@@ -277,7 +317,7 @@ export function normalizeProgressDisplay(display) {
       : {}
 
   return {
-    mastery: PROGRESS_MODES.includes(source.mastery)
+    mastery: source.mastery === 'hidden' || PROGRESS_MODES.includes(source.mastery)
       ? source.mastery
       : null,
     // 'off' aus Phase 1 bedeutete „nicht gesetzt“ und wird zu null
@@ -308,7 +348,7 @@ export function normalizeSkillProgressData(data) {
   return {
     ...data,
     xp: Number.isFinite(numericXp)
-      ? Math.min(XP_MAX, Math.max(0, Math.round(numericXp)))
+      ? Math.min(XP_ABSOLUTE_MAX, Math.max(0, Math.round(numericXp)))
       : 0,
     progressDisplay: normalizeProgressDisplay(data.progressDisplay),
     pointStat: normalizeCharacterPointStat(data.pointStat)

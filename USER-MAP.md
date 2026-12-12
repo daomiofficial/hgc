@@ -50,7 +50,25 @@ Alle Tools & Services im HGC-Code können als Module betrachtet werden.
 
 ##### FRONTEND
 
-DialogShell.vue
+Design.md (globale Design Choices)
+Befehl: "Design Overhaul: XXXX-Bereich"
+(prüft ob globales Design angewendet wird)
+
+``DialogShell.vue`` -> ``ConfirmDialog.vue``
+(``ConfirmDeleteDialog.vue``, ``ButtonInfoDialog.vue``,
+``InputDialog.vue``)
+``GlowWrapper.vue`` (wrapper for hover glow icon sections)
+``IconImageMenu.vue`` (icon/emoji/image picker)
+``RichTextInput.vue`` (rich text editor for multiline-text)
+``MiniInfoIcon.vue`` (mini inline info icon for tooltip)
+
+``BtnWrapper.vue`` -> ``SkillTreeToolbarButton.vue``
+``BtnTabs.vue`` (q-btn-group, multi choice toggle wrapper)
+
+``DetailPanelWrapper.vue`` -> ``SkillDetailPanel.vue`` (wrapper & inhalt von skilltrees detail panel)
+``QMenuWrapper.vue`` -> ``SkillTreeMenu.vue`` (wrapper & inhalt von skilltrees menü)
+- header, inhalt & footer section
+- header & footer section padding default off, optional via prop
 
 ##### BACKEND
 **Backend Layer 1: Local-Browser-Cache-Backend** (IndexedDB & localStorage) (gone when Cache deleted))

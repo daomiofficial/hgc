@@ -55,17 +55,28 @@
               @click.stop="onCheckboxClick($event)"
             />
 
-            <div class="inputFieldContainer">
+            <div
+              class="inputFieldContainer quest-value-input"
+              @click.stop
+            >
               <q-input
                 dense readonly borderless
                 input-class="text-primary text-center"
+                input-style="text-align: center"
                 class="inputField"
-                style="max-width: 30px"
-                type="number"
+                type="text"
+                inputmode="numeric"
                 v-model="quest.value"
-                @click.stop
                 @change="rlgPagesStore.saveStore()"
-              />
+              >
+                <counter-popup
+                  ref="valueCounter"
+                  :value="quest.value"
+                  :steps="[10, 100]"
+                  :min="0"
+                  @update:value="onQuestValueChange"
+                />
+              </q-input>
             </div>
           </div>
 
@@ -109,14 +120,6 @@
             </q-icon>
           </div>
         </div>
-
-        <!-- (if valueInputActive → counter popup on click) -->
-        <counter-popup
-          v-if="quest.valueInputActive"
-          :value="quest.value"
-          :steps="[10, 100]"
-          @update:value="onQuestValueChange"
-        />
 
         <!-- Title, Description & Classification -->
         <q-item-section class="col quest-text">
@@ -365,6 +368,10 @@ const isMobile = Platform.is.mobile
 // Menü offen halten, auch wenn die Maus die Zeile verlässt
 const menuOpen = ref(false)
 
+// Zahlen-Picker der Werte-Quest (liegt im Input, wird auch vom Zeilenklick
+// geöffnet).
+const valueCounter = ref(null)
+
 // Schwierigkeits-Abfrage beim Abhaken ohne gepflegte Stufe.
 const difficultyMenuOpen = ref(false)
 let pendingCheckEvent = null
@@ -559,8 +566,11 @@ function clearFooterHover() {
  */
 function onClick(event = null) {
   // Mehrfach-Check: Der Zeilenklick öffnet nur den Counter-Popup; kein
-  // checked-Toggle und keine XP-Buchung.
+  // checked-Toggle und keine XP-Buchung. Der Picker bleibt im Zahlenfeld
+  // verankert (Klick auf die Zahl funktioniert weiterhin direkt).
   if (quest.value.valueInputActive) {
+    valueCounter.value?.show(event)
+
     return
   }
 
@@ -852,6 +862,36 @@ function onDragEnd() {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+// Multi-Check: die Zahl sitzt in derselben 30-px-Spalte wie die Checkbox
+// der übrigen Zeilen — zentriert statt am linken Außenrand.
+.quest-value-input {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  min-width: 30px;
+
+  .q-field {
+    width: 100%;
+  }
+
+  .q-field__control {
+    padding: 0;
+  }
+
+  input,
+  .q-field__native {
+    text-align: center !important;
+  }
+
+  .inputField {
+    width: 100%;
+    max-width: 100%;
+  }
 }
 
 // Ausklapp-Bereich: entsteht nur bei ausgeklappter Quest. Die innere

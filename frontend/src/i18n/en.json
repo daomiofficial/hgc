@@ -963,6 +963,7 @@
       "designCaption": "Look and colors",
       "layout": "Layout settings",
       "headerMode": "Header behavior",
+      "menuDesign": "Menu design",
       "counterPopup": "Number picker",
       "darkMode": "Dark mode",
       "appearance": "Appearance",
@@ -1012,6 +1013,16 @@
         "scroll": {
           "label": "Hide on scroll",
           "caption": "Scrolling hides, chevron restores"
+        }
+      },
+      "menuDesigns": {
+        "default": {
+          "label": "Default",
+          "caption": "Quiet card, thin border, soft shadow"
+        },
+        "dark": {
+          "label": "Dark",
+          "caption": "Elevated, shadow/glow as border, no surface tint"
         }
       },
       "headerGradients": {
@@ -1153,7 +1164,8 @@
       "level": "Mastery level",
       "style": "Display",
       "styleDefault": "Default (global)",
-      "styleBinary": "Binary (on/off)",
+      "styleOff": "Disabled",
+      "styleBinary": "On/Off",
       "stylePercent": "Percent (0–100%)",
       "styleBar": "Bar (0–10000)",
       "styleLevels": "Levels (1–5)",
@@ -1165,9 +1177,9 @@
     "xp": {
       "label": "XP (knowledge)",
       "style": "XP display",
-      "styleOff": "Off (no XP display)",
-      "styleHidden": "Off (this skill only)",
-      "styleBinary": "Binary (XP present)",
+      "styleOff": "Disabled",
+      "styleHidden": "Disabled (this skill only)",
+      "styleBinary": "On/Off",
       "stylePercent": "Percent (0–100%)",
       "styleBar": "Bar (0–3000)",
       "styleLevels": "Levels (1–5)"

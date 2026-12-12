@@ -11,6 +11,10 @@
       @select="emit('select', $event)"
       @created="emit('created', $event)"
     >
+      <template v-if="$slots.title" #title>
+        <slot name="title" />
+      </template>
+
       <template v-if="$slots.extra" #extra>
         <slot name="extra" />
       </template>

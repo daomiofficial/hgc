@@ -88,6 +88,9 @@ const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const masteryMax = computed(() => skillTreeStore.getMasteryMax(props.treeId))
 provide('skillTreeMasteryMax', masteryMax)
 
+const xpMax = computed(() => skillTreeStore.getXpMax(props.treeId))
+provide('skillTreeXpMax', xpMax)
+
 // Gleiche Zoom-Logik wie im großen Skilltree: Trackpad-Pinch zoomt
 // deutlich schneller als Vue Flow standardmäßig.
 const MIN_ZOOM = 0.05

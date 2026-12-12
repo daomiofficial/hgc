@@ -71,59 +71,64 @@
           </q-item>
         </div>
 
-        <!-- Fokus-Tripel: Awareness · Focus · Release als kompakter Zyklus -->
-        <q-separator/>
+        <!-- Fokus-Tripel: Awareness · Focus · Release als kompakter Zyklus
+             (nur im Dev-Modus; sonst bleibt genau ein Trenner übrig). -->
+        <template v-if="storeConfig.settings.showDevTools">
+          <q-separator/>
 
-        <div class="lifestyle-menu-cycle row items-center no-wrap">
-          <q-btn
-            flat
-            dense
-            no-caps
-            class="toolbar-btn col lifestyle-menu-cycle__btn"
-            color="primary"
-            :label="$t('focusTriplet.tabs.awareness')"
-            to="/open-awareness"
-            v-close-popup
-          />
+          <div class="lifestyle-menu-cycle row items-center no-wrap">
+            <q-btn
+              flat
+              dense
+              no-caps
+              class="toolbar-btn col lifestyle-menu-cycle__btn"
+              color="primary"
+              :label="$t('focusTriplet.tabs.awareness')"
+              to="/open-awareness"
+              v-close-popup
+            />
 
-          <q-icon
-            name="mdi-sync"
-            size="14px"
-            class="lifestyle-menu-cycle__icon"
-            aria-hidden="true"
-          />
+            <q-icon
+              name="mdi-sync"
+              size="14px"
+              class="lifestyle-menu-cycle__icon"
+              aria-hidden="true"
+            />
 
-          <q-btn
-            flat
-            dense
-            no-caps
-            class="toolbar-btn col lifestyle-menu-cycle__btn"
-            color="primary"
-            :label="$t('focusTriplet.tabs.focus')"
-            to="/focus"
-            v-close-popup
-          />
+            <q-btn
+              flat
+              dense
+              no-caps
+              class="toolbar-btn col lifestyle-menu-cycle__btn"
+              color="primary"
+              :label="$t('focusTriplet.tabs.focus')"
+              to="/focus"
+              v-close-popup
+            />
 
-          <q-icon
-            name="mdi-sync"
-            size="14px"
-            class="lifestyle-menu-cycle__icon"
-            aria-hidden="true"
-          />
+            <q-icon
+              name="mdi-sync"
+              size="14px"
+              class="lifestyle-menu-cycle__icon"
+              aria-hidden="true"
+            />
 
-          <q-btn
-            flat
-            dense
-            no-caps
-            class="toolbar-btn col lifestyle-menu-cycle__btn"
-            color="primary"
-            :label="$t('focusTriplet.tabs.release')"
-            to="/release"
-            v-close-popup
-          />
-        </div>
+            <q-btn
+              flat
+              dense
+              no-caps
+              class="toolbar-btn col lifestyle-menu-cycle__btn"
+              color="primary"
+              :label="$t('focusTriplet.tabs.release')"
+              to="/release"
+              v-close-popup
+            />
+          </div>
 
-        <q-separator/>
+          <q-separator/>
+        </template>
+
+        <q-separator v-else/>
 
         <template
           v-for="tool in menuTools"

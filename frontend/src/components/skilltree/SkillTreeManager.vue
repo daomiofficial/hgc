@@ -9,7 +9,9 @@
     <!-- TOOLBAR: Titel links, Filter mittig, Aktionen rechts -->
     <div class="skill-tree-manager__toolbar">
       <div class="skill-tree-manager__title">
-        Skilltrees
+        <template v-if="variant !== 'menu'">
+          <slot name="title">Skilltrees</slot>
+        </template>
       </div>
 
       <BtnTabs
@@ -25,7 +27,6 @@
           dense
           round
           :icon="hasPins ? 'mdi-pin' : 'mdi-sort-variant'"
-          :color="sortMode !== 'manual' ? 'primary' : undefined"
           :aria-label="`Sortierung: ${sortLabel}`"
         >
           <q-tooltip>Sortierung: {{ sortLabel }}</q-tooltip>
@@ -53,12 +54,15 @@
           </q-menu>
         </q-btn>
 
-        <SkillTreeToolbarButton
+        <q-btn
+          class="toolbar-btn"
+          flat
+          dense
+          round
+          :class="{ 'text-primary': dragUnlocked }"
           :icon="dragUnlocked
             ? 'mdi-lock-open-variant-outline'
             : 'mdi-lock-outline'"
-          :size="32"
-          :variant="dragUnlocked ? 'active' : 'default'"
           :aria-pressed="dragUnlocked"
           :aria-label="dragUnlocked
             ? 'Reihenfolge sperren'
@@ -68,19 +72,21 @@
           <q-tooltip>
             {{ dragUnlocked ? 'Reihenfolge sperren' : 'Reihenfolge bearbeiten' }}
           </q-tooltip>
-        </SkillTreeToolbarButton>
+        </q-btn>
 
-        <!-- Anlegen nur bei offenem Lock (Reihenfolge bearbeiten). -->
-        <SkillTreeToolbarButton
-          v-if="dragUnlocked"
-          icon="add"
-          :size="32"
-          variant="secondary"
+        <!-- Anlegen ist immer sichtbar (unabhängig vom Drag-Lock). -->
+        <q-btn
+          class="toolbar-btn"
+          flat
+          dense
+          round
+          icon="mdi-plus"
+          color="primary"
           aria-label="Neuen Skilltree anlegen"
           @click="openCreateDialog"
         >
           <q-tooltip>Neuen Skilltree anlegen</q-tooltip>
-        </SkillTreeToolbarButton>
+        </q-btn>
       </div>
     </div>
 
@@ -139,7 +145,13 @@
             :aria-label="`${tree.title} ${isHidden(tree.id) ? 'einblenden' : 'ausblenden'}`"
             @click.stop
             @update:model-value="setVisible(tree.id, $event)"
-          />
+          >
+            <q-tooltip>
+              {{ isHidden(tree.id)
+                ? 'In der Ansicht einblenden'
+                : 'In der Ansicht ausblenden (beim Bearbeiten sichtbar)' }}
+            </q-tooltip>
+          </q-checkbox>
 
           <span
             v-if="usageOf(tree.id).isMain"
@@ -696,7 +708,6 @@ import {Notify} from 'quasar'
 
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import SkillTreeTemplatePreview from '@/components/skilltree/SkillTreeTemplatePreview.vue'
-import SkillTreeToolbarButton from '@/components/skilltree/SkillTreeToolbarButton.vue'
 import DialogShell from '@/components/dialog/DialogShell.vue'
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 import BtnTabs from '@/components/general/BtnTabs.vue'
@@ -726,6 +737,7 @@ import {
 } from '@/services/skilltree/renameSkillTreeId'
 import {calculateTreeCharacterPoints} from '@/utils/skilltree/skillPoints'
 import {normalizeMasteryMax} from '@/utils/skilltree/skillProgress'
+import {useStoreConfig} from '@/stores/storeConfig'
 
 const props = defineProps({
   // menu = kompakt im q-menu, page = große Verwaltungsansicht
@@ -759,9 +771,18 @@ const emit = defineEmits(['select', 'created'])
 
 const settings = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
+const configStore = useStoreConfig()
 
-// Reihenfolge: gesperrt (Default) = Seed/gespeicherte Ordnung, entsperrt = Drag.
-const dragUnlocked = ref(false)
+// Reihenfolge: gesperrt (Default) = feste Ordnung, entsperrt = Drag.
+// Gerätespezifisch in hgc-config, damit auch das Menü (Resize/Chevron)
+// denselben Zustand liest.
+const dragUnlocked = computed({
+  get: () => configStore.settings.skillTreeDragUnlocked === true,
+  set: value => {
+    configStore.settings.skillTreeDragUnlocked = value === true
+    void configStore.saveStore?.()
+  }
+})
 
 // Inaktive Trees: eingeklappt (Default), Chevron am Listenende öffnet sie.
 const showInactive = ref(false)
@@ -896,12 +917,14 @@ const displayedTrees = computed({
 })
 
 // Aktive Liste im Drag-Container (inaktive standardmäßig ausgeblendet).
+// Im Bearbeiten-Modus (Lock offen) bleiben ausgeblendete Trees sichtbar,
+// damit man sie wieder einblenden kann.
 const visibleTrees = computed({
-  get: () => props.hideInactive
+  get: () => (props.hideInactive && !dragUnlocked.value)
     ? displayedTrees.value.filter(tree => !isHidden(tree.id))
     : displayedTrees.value,
   set: entries => {
-    const current = props.hideInactive
+    const current = (props.hideInactive && !dragUnlocked.value)
       ? displayedTrees.value.filter(tree => !isHidden(tree.id))
       : displayedTrees.value
 
@@ -910,7 +933,9 @@ const visibleTrees = computed({
 })
 
 const inactiveTrees = computed(
-  () => displayedTrees.value.filter(tree => isHidden(tree.id))
+  () => dragUnlocked.value
+    ? []
+    : displayedTrees.value.filter(tree => isHidden(tree.id))
 )
 
 const inactiveCount = computed(() => inactiveTrees.value.length)

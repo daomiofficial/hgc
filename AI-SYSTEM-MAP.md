@@ -17,6 +17,16 @@
 > **Stand:** 07.12.2026 · Diagramme in Mermaid (GitHub rendert; VS Code ggf.
 > Erweiterung). Keine Code-Dumps, nur Flüsse und Feldnamen.
 
+## Design-Choices (verbindlich, per Prompt gesetzt)
+
+> **Hier** — nicht in `AGENTS.md` (Agenten-Verhalten) und nicht in `AI-README.md`
+> (Antwort-/Prompt-Regeln): Design-Entscheidungen, die der Nutzer per Prompt setzt,
+> werden mit Datum · Modul eingetragen und dauerhaft behalten. Sie gelten wie Code —
+> kein späterer Umbau darf sie stillschweigend überschreiben; geändert wird nur, was
+> erneut ausdrücklich angewiesen ist. **Sicherheits-Choices zusätzlich in `SECURITY.md`.**
+
+- **Default-Klasse `toolbar-btn` (12.12.2026, alle Module):** Jeder `q-btn` — Icon-only, flat/round/dense, Text, Toggle — trägt `class="toolbar-btn"`, immer. Ohne sie setzt die globale Dark-Mode-Regel graue/weiße Borders. Ausnahmen nur bei bewusst gerahmten Aktionen (Outline, Edge-Bubble, eigene Rahmen-CSS). Fehlend = Fehler.
+
 ## Wie der User die App betrachtet (Referenz für Antworten)
 
 > **User-Section:** Daten **vom/über den Nutzer** — Antwort-Vorgaben, Strukturen,
@@ -312,7 +322,7 @@ Buchung/Rückbuchung: `frontend/src/services/skilltree/skillTrackingRewards.js`
 | Wissen           | `knowledge`    | XP      | 4 je angefangene Videominute (Default-Rate)                                          | `available`/`active`/`mastered` |
 | Skill-Rep-Dialog | `type:'skill'` | Mastery | 1 je Rep                                                                             | `active`/`mastered`             |
 
-Caps: Mastery 0–10.000, XP 0–3.000. `locked` bekommt nichts.
+Caps: Mastery 0–10.000 (`masteryMax` pro Tree), XP 0–3.000 (`xpMax` pro Tree, Default 3.000). `locked` bekommt nichts.
 
 Gemeinsamer Buchungsweg: `services/tracking/trackSkillProgress.js` (Reps/Minuten/Video) bucht über die Stores und gibt `{rewards, levels}` zurück; UI-Feedback (Zahlen + Stufe am Button) über `useSkillTrackingFeedback`.
 

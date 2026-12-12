@@ -28,7 +28,7 @@
       <!-- Textfarbe: eigener, dünner Picker statt Quasars Icon-Dropdown. -->
       <template #rich-text-color>
         <q-btn
-          class="rich-text-input__color-trigger"
+          class="toolbar-btn rich-text-input__color-trigger"
           icon="mdi-format-color-text"
           dense
           flat
@@ -587,8 +587,35 @@ defineExpose({
   &__editor {
     // Schmale Panels (360px): Toolbar umbrechen statt horizontal scrollen.
     :deep(.q-editor__toolbar) {
+      min-height: 0;
+      padding: 0;
+
       flex-wrap: wrap;
       overflow: visible;
+    }
+
+    // Toolbar komplett randlos/dicht: Quasar setzt 4-px-Margins an
+    // Buttons und Gruppen; hier auf 0, Buttons ohne Padding.
+    :deep(.q-editor .q-btn) {
+      min-width: 22px;
+      min-height: 22px;
+      margin: 0;
+      padding: 0;
+
+      .q-icon {
+        font-size: 16px;
+      }
+    }
+
+    :deep(.q-editor__toolbar-group) {
+      margin: 0;
+    }
+
+    // Trenner zwischen Gruppen flush (Quasar: 4-px-Einrückung).
+    :deep(.q-editor__toolbar-group + .q-editor__toolbar-group:before) {
+      top: 0;
+      bottom: 0;
+      left: 0;
     }
 
     :deep(.q-editor__content) {
@@ -671,8 +698,9 @@ defineExpose({
 
   // Textfarben-Picker: dünner Trigger, kompaktes Menü mit Swatch-Leiste.
   &__color-trigger {
-    min-height: 28px;
-    padding: 0 4px;
+    min-width: 22px;
+    min-height: 22px;
+    padding: 0;
   }
 
   &__color-menu {

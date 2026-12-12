@@ -44,6 +44,12 @@
       aria-hidden="true"
     />
 
+    <!-- Auswahlring zwischen Node-Inhalt und Overlays. -->
+    <span
+      class="skill-node__selection-ring"
+      aria-hidden="true"
+    />
+
     <!-- FOKUS-STUFE (persönliche Trainingsabsicht)
          Angezeigt wird die Rangfolge: 1 = Primärer Fokus … 3 = Beobachten. -->
     <div
@@ -632,7 +638,8 @@
       {{ data.icon }}
     </div>
 
-    <!-- DESIGN B OHNE BILD: GROSSES ICON ALS FALLBACK -->
+    <!-- DESIGN B OHNE BILD: GROSSES ICON ALS FALLBACK
+         Ohne Icon bleibt der Bereich bewusst leer (kein Platzhalter). -->
     <div
       v-if="coverLayout && !showImage && data.icon"
       class="skill-node__cover-icon"
@@ -991,17 +998,18 @@ import {
 } from '@/data/skilltree/focusTiers'
 import {
   getLevelLabels,
+  MASTERY_DISPLAY_MODES,
   MASTERY_MAX,
   masteryLevelFromValue,
   masteryLevelMinValue,
   masteryThresholdsFor,
   percentFromMastery,
-  PROGRESS_MODES,
   XP_DISPLAY_MODES,
   XP_MAX,
   xpLevelFromValue,
   xpLevelMinValue,
-  xpPercentFromValue
+  xpPercentFromValue,
+  xpThresholdsFor
 } from '@/utils/skilltree/skillProgress'
 
 const props = defineProps({
@@ -1468,7 +1476,7 @@ onUnmounted(() => {
 // Stufen-Anzeige: 0-5. Level 0 hat noch keinen Meilenstein erreicht und
 // zeigt bewusst keine Zahl am Node; ab Level 1 erscheint der Badge.
 const masteryDisplay = computed(
-  () => (PROGRESS_MODES.includes(props.masteryDisplayMode)
+  () => (MASTERY_DISPLAY_MODES.includes(props.masteryDisplayMode)
     ? props.masteryDisplayMode
     : 'bar')
 )
@@ -1507,17 +1515,24 @@ const xpDisplay = computed(
     : 'off')
 )
 
+const xpMax = inject('skillTreeXpMax', ref(XP_MAX))
+const xpThresholds = computed(() => xpThresholdsFor(xpMax.value))
+
 const xpValue = computed(() => {
   const numeric = Number(props.data?.xp) || 0
 
-  return Math.max(0, Math.min(XP_MAX, numeric))
+  return Math.max(0, Math.min(xpMax.value, numeric))
 })
 
-const xpProgress = computed(() => (xpValue.value / XP_MAX) * 100)
+const xpProgress = computed(() => (xpValue.value / xpMax.value) * 100)
 
-const xpPercent = computed(() => xpPercentFromValue(xpValue.value))
+const xpPercent = computed(
+  () => xpPercentFromValue(xpValue.value, xpMax.value)
+)
 
-const xpLevel = computed(() => xpLevelFromValue(xpValue.value))
+const xpLevel = computed(
+  () => xpLevelFromValue(xpValue.value, xpThresholds.value)
+)
 
 const xpLevelLabel = computed(
   () => getLevelLabels(props.levelNamingStyle)[xpLevel.value - 1] ?? ''
@@ -1553,8 +1568,8 @@ const masteryLevelFill = computed(() => levelFillPercent(
 const xpLevelFill = computed(() => levelFillPercent(
   xpValue.value,
   xpLevel.value,
-  xpLevelMinValue,
-  XP_MAX
+  level => xpLevelMinValue(level, xpThresholds.value),
+  xpMax.value
 ))
 
 // ─────────────────────────────────────────
@@ -2044,7 +2059,11 @@ const stateLabel = computed(() => {
     pointer-events: none;
   }
 
-  &--cover-layout::before,
+  // Nur wenn eine echte Bild-/Icon-Ebene existiert, übernimmt diese den
+  // Inset (designs.css). Ohne Inhalt bleibt ::before sichtbar, damit das
+  // Fullbody-Overlay unabhängig vom Node-Inhalt gemalt wird.
+  &--cover-layout:has(.skill-node__cover-image)::before,
+  &--cover-layout:has(.skill-node__cover-icon)::before,
   &--has-cover-image::before {
     display: none;
   }

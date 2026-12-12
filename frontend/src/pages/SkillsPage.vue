@@ -220,6 +220,7 @@
               :mastery="Number(selectedSkill.mastery) || 0"
               :mastery-max="selectedMasteryMax"
               :xp="Number(selectedSkill.xp) || 0"
+              :xp-max="selectedXpMax"
               :mastery-display-mode="masteryDisplayMode"
               :xp-display-mode="xpDisplayMode"
               :level-naming-style="settings.levelNamingStyle"
@@ -574,6 +575,12 @@ const selectedMasteryMax = computed(
   () => skillTreeStore.getMasteryMax(selectedOccurrence.value?.treeId)
 )
 provide('skillTreeMasteryMax', selectedMasteryMax)
+
+// XP-Cap des angezeigten Trees (Default 3000).
+const selectedXpMax = computed(
+  () => skillTreeStore.getXpMax(selectedOccurrence.value?.treeId)
+)
+provide('skillTreeXpMax', selectedXpMax)
 
 // Erzwingt einen frischen Node beim Skill-Wechsel (kein Rest-State).
 const coverKey = computed(() => selectedOccurrence.value

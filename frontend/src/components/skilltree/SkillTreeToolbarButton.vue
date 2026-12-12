@@ -1,31 +1,43 @@
 <template>
-  <q-btn
+  <!--
+    Skilltree-Toolbar-Button: baut auf `BtnWrapper` auf und liefert nur
+    das Toolbar-Design (Varianten, Tone-Tints, Gradient, Dark-Werte).
+  -->
+  <BtnWrapper
     class="skilltree-toolbar-button"
     :class="[
       `skilltree-toolbar-button--${variant}`,
       {'skilltree-toolbar-button--gradient': Boolean(gradient)}
     ]"
-    :style="buttonStyle"
     :icon="icon"
-    dense
-    unelevated
-    no-caps
-    padding="none"
+    :size="size"
+    :icon-size="iconSize"
+    :radius="radius"
+    :background="background || toneStyle.background"
+    :foreground="foreground || toneStyle.color"
+    :border-color="borderColor || toneStyle.borderColor"
+    :shadow="variant === 'active' ? 'inset 0 0 0 1px var(--q-primary)' : ''"
+    :style="gradient ? {
+      backgroundImage: gradient,
+      backgroundColor: 'transparent'
+    } : null"
+    bordered
   >
     <slot />
-  </q-btn>
+  </BtnWrapper>
 </template>
 
 <script setup>
 import {computed} from 'vue'
 
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
+
 /**
  * Einheitlicher Toolbar-Button für den Skilltree:
- * quadratisch, eigener Hintergrund, Rand und Radius.
+ * quadratisch, eigenes Toolbar-Design.
  *
- * Farben sind über Props überschreibbar; `tone` liefert fertige
- * Section-Tints (Mastery = Rarity, XP = Blau). `gradient` nimmt einen
- * fertigen CSS-Verlauf (z. B. `TOOLBAR_BUTTON_GRADIENTS.tiger`).
+ * `tone` liefert Section-Tints (Mastery = Rarity, XP = Blau).
+ * `gradient` nimmt einen fertigen CSS-Verlauf (z. B. Tiger).
  */
 const props = defineProps({
   icon: {
@@ -39,7 +51,7 @@ const props = defineProps({
     default: 36
   },
 
-  // Icon-/Schriftgröße; leer = 14 px aus dem Stylesheet.
+  // Icon-/Schriftgröße; leer = 14 px.
   iconSize: {
     type: String,
     default: ''
@@ -78,7 +90,7 @@ const props = defineProps({
     default: ''
   },
 
-  // CSS-Verlauf; ersetzt den Hintergrund (transparent bleibt transparent).
+  // CSS-Verlauf; ersetzt den Hintergrund.
   gradient: {
     type: String,
     default: ''
@@ -87,10 +99,12 @@ const props = defineProps({
 
 const toneStyle = computed(() => {
   if (props.tone === 'mastery') {
+    const color = 'var(--skill-stat-mastery-color, var(--skill-detail-rarity-color, #7c3aed))'
+
     return {
-      background: 'color-mix(in srgb, var(--skill-detail-rarity-color, #7c3aed) 12%, transparent)',
-      color: 'var(--skill-detail-rarity-color, #7c3aed)',
-      borderColor: 'color-mix(in srgb, var(--skill-detail-rarity-color, #7c3aed) 45%, transparent)'
+      background: `color-mix(in srgb, ${color} 12%, transparent)`,
+      color,
+      borderColor: `color-mix(in srgb, ${color} 45%, transparent)`
     }
   }
 
@@ -102,177 +116,115 @@ const toneStyle = computed(() => {
     }
   }
 
-  return {}
-})
-
-const buttonStyle = computed(() => {
-  const box = String(props.size).includes('px')
-    ? String(props.size)
-    : `${props.size}px`
-  const corner = String(props.radius).includes('px')
-    ? String(props.radius)
-    : `${props.radius}px`
-
   return {
-    width: box,
-    height: box,
-    minWidth: box,
-    minHeight: box,
-    borderRadius: corner,
-    ...toneStyle.value,
-    ...(props.iconSize ? {fontSize: props.iconSize} : {}),
-    ...(props.background ? {background: props.background} : {}),
-    ...(props.foreground ? {color: props.foreground} : {}),
-    ...(props.borderColor ? {borderColor: props.borderColor} : {}),
-    ...(props.gradient
-      ? {backgroundImage: props.gradient, backgroundColor: 'transparent'}
-      : {})
+    background: '',
+    color: '',
+    borderColor: ''
   }
 })
 </script>
 
-<style scoped lang="scss">
+<!-- Bewusst unscoped: Die Klassen sitzen am BtnWrapper-Root (fremder Scope),
+     das Toolbar-Design ist aber ausschließlich Sache dieses Bausteins. -->
+<style lang="scss">
 .skilltree-toolbar-button {
+  --btn-bg: #f5f5f5;
+  --btn-fg: #222;
+  --btn-border: #e0e0e0;
+  --btn-hover-bg: #ececec;
+
   padding: 0 !important;
 
-  background: #f5f5f5;
-  color: #222;
-
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-
   font-size: 14px;
+}
 
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease,
-    filter 0.15s ease;
+.skilltree-toolbar-button--active {
+  --btn-bg: color-mix(in srgb, var(--q-primary) 12%, #f5f5f5);
+  --btn-fg: var(--q-primary);
+  --btn-border: var(--q-primary);
+  --btn-hover-bg: color-mix(in srgb, var(--q-primary) 18%, #f5f5f5);
+}
 
-  &:hover {
-    background: #ececec;
-  }
+.skilltree-toolbar-button--secondary {
+  --btn-bg: var(--q-secondary);
+  --btn-fg: #fff;
+  --btn-border: var(
+    --skill-tree-toolbar-secondary-border,
+    color-mix(in srgb, var(--q-secondary) 78%, black)
+  );
+  --btn-hover-bg: var(
+    --skill-tree-toolbar-secondary-hover,
+    color-mix(in srgb, var(--q-secondary) 82%, white)
+  );
+}
 
-  // Aktiv: Primärfarbe als Rand/Text plus leichte Inset-Tönung.
-  &--active {
-    background: color-mix(in srgb, var(--q-primary) 12%, #f5f5f5);
+.skilltree-toolbar-button--accent {
+  --btn-bg: var(--q-primary);
+  --btn-fg: #fff;
+  --btn-border: var(
+    --skill-tree-toolbar-accent-border,
+    color-mix(in srgb, var(--q-primary) 78%, black)
+  );
+  --btn-hover-bg: var(
+    --skill-tree-toolbar-accent-hover,
+    color-mix(in srgb, var(--q-primary) 82%, black)
+  );
+}
 
-    border-color: var(--q-primary);
-    color: var(--q-primary);
+.skilltree-toolbar-button--ghost {
+  --btn-bg: transparent;
+  --btn-border: transparent;
+}
 
-    box-shadow: inset 0 0 0 1px var(--q-primary);
+// Verlauf: Hover nur aufhellen, nicht den Verlauf überschreiben.
+.skilltree-toolbar-button--gradient:hover {
+  background-color: transparent !important;
 
-    &:hover {
-      background: color-mix(in srgb, var(--q-primary) 18%, #f5f5f5);
-    }
-  }
-
-  &--secondary {
-    background: var(--q-secondary);
-    color: #fff;
-
-    border-color: var(
-      --skill-tree-toolbar-secondary-border,
-      color-mix(in srgb, var(--q-secondary) 78%, black)
-    );
-
-    &:hover {
-      background: var(
-        --skill-tree-toolbar-secondary-hover,
-        color-mix(in srgb, var(--q-secondary) 82%, white)
-      );
-    }
-  }
-
-  &--accent {
-    background: var(--q-primary);
-    color: #fff;
-
-    border-color: var(
-      --skill-tree-toolbar-accent-border,
-      color-mix(in srgb, var(--q-primary) 78%, black)
-    );
-
-    &:hover {
-      background: var(
-        --skill-tree-toolbar-accent-hover,
-        color-mix(in srgb, var(--q-primary) 82%, black)
-      );
-    }
-  }
-
-  &--ghost {
-    background: transparent;
-
-    border-color: transparent;
-  }
-
-  // Verlauf: Hover nur aufhellen, nicht den Verlauf überschreiben.
-  &--gradient:hover {
-    background-color: transparent;
-
-    filter: brightness(1.1);
-  }
+  filter: brightness(1.1);
 }
 
 body.body--dark .skilltree-toolbar-button {
-  background: #2a2a2a;
-  color: #f0f0f0;
+  --btn-bg: #2a2a2a;
+  --btn-fg: #f0f0f0;
+  --btn-border: #3f3f3f;
+  --btn-hover-bg: #333;
+}
 
-  border-color: #3f3f3f;
+body.body--dark .skilltree-toolbar-button--active {
+  --btn-bg: color-mix(in srgb, var(--q-primary) 18%, #2a2a2a);
+  --btn-fg: var(--q-primary);
+  --btn-border: var(--q-primary);
+  --btn-hover-bg: color-mix(in srgb, var(--q-primary) 24%, #2a2a2a);
+}
 
-  &:hover {
-    background: #333;
-  }
+body.body--dark .skilltree-toolbar-button--secondary {
+  --btn-bg: var(--q-secondary);
+  --btn-fg: #fff;
+  --btn-border: var(
+    --skill-tree-toolbar-secondary-border,
+    color-mix(in srgb, var(--q-secondary) 78%, black)
+  );
+  --btn-hover-bg: var(
+    --skill-tree-toolbar-secondary-hover,
+    color-mix(in srgb, var(--q-secondary) 82%, white)
+  );
+}
 
-  &--active {
-    background: color-mix(in srgb, var(--q-primary) 18%, #2a2a2a);
+body.body--dark .skilltree-toolbar-button--accent {
+  --btn-bg: var(--q-primary);
+  --btn-fg: #fff;
+  --btn-border: var(
+    --skill-tree-toolbar-accent-border,
+    color-mix(in srgb, var(--q-primary) 78%, black)
+  );
+  --btn-hover-bg: var(
+    --skill-tree-toolbar-accent-hover,
+    color-mix(in srgb, var(--q-primary) 82%, black)
+  );
+}
 
-    border-color: var(--q-primary);
-    color: var(--q-primary);
-
-    &:hover {
-      background: color-mix(in srgb, var(--q-primary) 24%, #2a2a2a);
-    }
-  }
-
-  &--secondary {
-    background: var(--q-secondary);
-    color: #fff;
-
-    border-color: var(
-      --skill-tree-toolbar-secondary-border,
-      color-mix(in srgb, var(--q-secondary) 78%, black)
-    );
-
-    &:hover {
-      background: var(
-        --skill-tree-toolbar-secondary-hover,
-        color-mix(in srgb, var(--q-secondary) 82%, white)
-      );
-    }
-  }
-
-  &--accent {
-    background: var(--q-primary);
-    color: #fff;
-
-    border-color: var(
-      --skill-tree-toolbar-accent-border,
-      color-mix(in srgb, var(--q-primary) 78%, black)
-    );
-
-    &:hover {
-      background: var(
-        --skill-tree-toolbar-accent-hover,
-        color-mix(in srgb, var(--q-primary) 82%, black)
-      );
-    }
-  }
-
-  &--ghost {
-    background: transparent;
-    border-color: transparent;
-  }
+body.body--dark .skilltree-toolbar-button--ghost {
+  --btn-bg: transparent;
+  --btn-border: transparent;
 }
 </style>

@@ -5,10 +5,10 @@
 > lokale Dateiberechtigungen.
 >
 > **Verhältnis zu anderen Docs:** `AI-README.md` §16 ist die Kurzfassung und
-> verlinkt hierher. Bei Widersprüchen gilt der **Code**; danach diese Datei
-> und die Kurzfassung korrigieren. Das Share-Konzept steht ausführlich in
-> `frontend/src/services/share/README - Share.md`, die SQL-Reihenfolge in
-> `supabase/migrations/README.md`.
+> verlinkt hierher; **Sicherheits-Design-Choices** (per Prompt, mit Datum) werden hier
+> gepflegt. Bei Widersprüchen gilt der **Code**; danach diese Datei und die Kurzfassung
+> korrigieren. Das Share-Konzept steht ausführlich in
+> `frontend/src/services/share/README - Share.md`, die SQL-Reihenfolge in `supabase/migrations/README.md`.
 
 **Stand:** 17.11.2026  
 **Nächste Vollprüfung:** vor dem nächsten öffentlichen Release / spätestens 17.12.2026  

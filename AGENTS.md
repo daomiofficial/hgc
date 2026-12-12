@@ -32,14 +32,15 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 1. **`AI-README.md` lesen** — Architektur-Basis und gemeinsame „Mindmap" (~15k Tokens). Einmal pro Chat, nicht vor jedem Prompt. Bei sehr langen Sessions, nach Kontext-Verdichtung oder wenn Details fehlen: betroffene Abschnitte erneut lesen.
    - **Alle 10–12 Prompts** (oder nach einer längeren Änderungsserie) `AI-README.md` **und** `TODO.md` erneut überfliegen: Architektur, offene Punkte, Widersprüche. Beide Dateien sind der gemeinsame Stand; ohne diesen Blick driften Annahmen und Todos auseinander.
 2. **`SECURITY.md` lesen**, wenn die Aufgabe Auth, Accounts, RLS, Sync, Chat, Share-Links, Backups oder lokale Dateiberechtigungen betrifft. Nach solchen Änderungen dort Stand, Risiken und Review-Log fortschreiben.
-3. Bei Widerspruch zwischen README und Code gilt der **Code**; die README danach korrigieren.
-4. Bestehende Dateien und ihre Einbindung prüfen, bevor etwas ersetzt oder gelöscht wird.
+3. Bei Widerspruch zwischen README und Code gilt der **Code**; die README danach korrigieren. **Code ist die Wahrheit:** eingebaute Features und Design-Entscheidungen bleiben bestehen, bis der Nutzer sie ausdrücklich per Prompt umdefiniert — nie ungefragt „aufräumen“ oder modernisieren. **Referenz:** `AI-README.md`, Top-Block „⚠️ CODE IST DIE WAHRHEIT — DESIGN CHOICES SIND DIE WAHRHEIT“ (vor §1) — verbindlich bei jeder Änderung.
+4. **`DESIGN.md` lesen** bei jeder UI-/Design-Aufgabe: globale Design-Defaults und Basis-Wrapper (`BtnWrapper`, `QMenuWrapper`, `DialogShell`, `DetailPanelWrapper`, `RichTextInput`, …). Reihenfolge immer **Quasar → Basis-Wrapper → spezifisches Design**; vorhandene Wrapper erweitern statt Hüllen nachbauen. Der Befehl `Design-Overhaul: <Bereich>` (nur auf ausdrückliche Ansage) heißt: fokussierten Bereich nach `DESIGN.md` überarbeiten, inkl. Dark-/Mobile-Prüfung; nur Optik, außer „inkl. Struktur“.
+5. Bestehende Dateien und ihre Einbindung prüfen, bevor etwas ersetzt oder gelöscht wird.
 
 ## Nach jeder Aufgabe (PRIO 0)
 
 - `AI-README.md` aktualisieren, **bevor** die Abschluss-Zusammenfassung ausgegeben wird:
   Architektur-Delta, neue Entscheidungen, offene Punkte/Risiken, Stand/Datum.
-- **Format:** `AI-README.md` Ziel **650 Zeilen**, harte Grenze **700**. `SECURITY.md` Ziel **450 Zeilen**, harte Grenze **500**. Pro Bullet max. **500 Zeichen**; ein Bullet = ein Thema (mehrere Subthemen im selben Bullet sind okay). Keine Code-Dumps, nichts auslagern.
+- **Format:** `AI-README.md` Ziel **900 Zeilen**, harte Grenze **1000**. `SECURITY.md` Ziel **450 Zeilen**, harte Grenze **500**. Pro Bullet max. **500 Zeichen**; ein Bullet = ein Thema (mehrere Subthemen im selben Bullet sind okay). Keine Code-Dumps, nichts auslagern.
 - **§13 regelmäßig ausdünnen:** erledigte Punkte entfernen, nur offene Risiken/Entscheidungen behalten.
 - **`USER-MAP.md` = USER ONLY (verbindlich):** Diese Datei ist die handgeschriebene Karte des Nutzers und gehört **ausschließlich ihm**. Agenten **niemals** ändern, ergänzen, kürzen, umformatieren oder „aufräumen“ — auch nicht als Nebenwirkung einer anderen Aufgabe. Nur lesen als Referenz für Ton, Wörter und Logik; Vorschläge dazu ausschließlich in der Antwort und nur, wenn der Nutzer danach fragt.
 - **`AI-SYSTEM-MAP.md` = Agenten-System-Map (Default):** Die vom Agenten gepflegte Karte — hier werden End-to-End-Flüsse, Feldnamen und Lücken bei Logikänderungen weiter ausgebaut (Tracking/Rewards, Nutrition, Charakterpunkte, FSA, Sync/Backup). Sie darf eine **User-Section** enthalten: Daten **vom/über den Nutzer** (Antwort-Vorgaben, Strukturen, Hinweise), vom Agenten formuliert und gepflegt. Bei Widerspruch gilt der Code, danach die Map korrigieren.
@@ -62,6 +63,8 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 
 - **FOSS-first (verbindlich):** Bibliotheken und Frameworks müssen frei lizenziert sein — **MIT, Apache-2.0 oder BSD bevorzugt**; GPL/AGPL nur nach ausdrücklicher Rücksprache (Copyleft kann das Projekt binden). Vor dem Einbau prüfen: Lizenz, Wartungsstand, Bundle-Größe, ob eine kleine Bibliothek reicht. Eigene Lösung nur, wenn sie kleiner/klarer ist als die Abhängigkeit — kein Nachbau aus Prinzip.
 - **Quasar-Komponenten statt nativer HTML-Elemente**; Ausnahmen kurz kommentieren.
+- **Abstände & Buttons (verbindlich):** Padding/Abstände bevorzugt **gleichmäßig** (eine Skala, X/Y je Achse identisch; Sonderwerte nur als begründete Ausnahme). Buttons nutzen standardmäßig die Default-Klasse `toolbar-btn`.
+- **UI-Gruppen-Toggles:** Multi-Choice-Toggles und Button-Gruppen mit 2+ Optionen immer über `frontend/src/components/button/BtnTabs.vue` (dense, flat, unelevated; aktiv Primary, inaktiv Secondary-Hintergrund) — kein rohes `q-btn-toggle` in neuen UIs; bestehende Menüs bei Gelegenheit umstellen.
 - **Storage-Keys ändern sich nie.** Datenmodelländerungen brauchen eine Migration, keine stillen Umbenennungen.
 - Vor Abschluss: ESLint über die geänderten Dateien; bei Struktur- oder Build-Nähe zusätzlich ein Produktions-Build.
 

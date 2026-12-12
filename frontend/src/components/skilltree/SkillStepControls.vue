@@ -150,7 +150,10 @@ function trigger(button) {
 
 <style scoped lang="scss">
 .skill-step-controls {
-  --step-color: var(--skill-detail-rarity-color, #7c3aed);
+  --step-color: var(
+    --skill-stat-mastery-color,
+    var(--skill-detail-rarity-color, var(--skill-node-color-common, #9ca3af))
+  );
 
   display: inline-flex;
   align-items: stretch;
@@ -164,7 +167,7 @@ function trigger(button) {
 }
 
 .skill-step-controls--xp {
-  --step-color: #38bdf8;
+  --step-color: var(--skill-stat-xp-color, #38bdf8);
 }
 
 .skill-step-controls__btn {

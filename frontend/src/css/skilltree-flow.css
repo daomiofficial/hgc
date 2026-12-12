@@ -163,9 +163,8 @@ body.body--dark .skill-header-node {
  * MEHRFACHAUSWAHL
  * Ring am Node-Wrapper statt am .skill-node: dessen opacity/filter
  * (locked/available) würde den Ring sonst mit ausgrauen.
- * Seit 09.12.2026 in allen Fällen gestrichelt und mit 1 px Blur:
- * Ein Pseudo-Ring übernimmt das, weil `filter` sonst den ganzen Node
- * (inkl. Inhalt, Icons und Text) weichzeichnen würde.
+ * Gestrichelter Ring über ein Pseudo-Element, damit der Node-Inhalt
+ * scharf bleibt; der Ring selbst ist nicht weichgezeichnet.
  */
 .skill-tree .vue-flow__node.selected,
 .skill-tree .vue-flow__node.detail-selected {
@@ -183,9 +182,17 @@ body.body--dark .skill-header-node {
   border: 2px dashed var(--q-primary, #7c3aed);
   border-radius: var(--skill-node-radius, 16px);
 
-  filter: blur(1px);
+  /* Mitwachsen: Ring skaliert mit dem Node (Zentrum = Node-Zentrum). */
+  transform: scale(var(--node-growth-scale, 1));
+  transform-origin: center;
 
   pointer-events: none;
+}
+
+/* Manuell vergrößerter Node (2×-Bubble): Ring ebenfalls 2× mitwachsen. */
+.skill-tree .vue-flow__node.selected:has(.skill-node--expanded)::after,
+.skill-tree .vue-flow__node.detail-selected:has(.skill-node--expanded)::after {
+  transform: scale(calc(var(--node-growth-scale, 1) * 2));
 }
 
 /* Runde Skill-Nodes: Auswahlring folgt dem Kreis statt der Box. */
@@ -233,7 +240,6 @@ body.body--dark .skill-header-node {
   border: 2px dashed var(--q-primary, #7c3aed);
   border-radius: var(--skill-node-radius, 16px);
 
-  filter: blur(1px);
 
   pointer-events: none;
 }
@@ -255,7 +261,7 @@ body.body--dark .skill-header-node {
 /*
  * Klassen-Node: Auswahl folgt der runden Form. Der Ring liegt am Emblem
  * (Kreis), nicht am Root mit Titel darunter – in beiden Zoom-Modi.
- * Ebenfalls gestrichelt + 1 px Blur (nur der Pseudo-Ring, nicht das Emblem).
+ * Ebenfalls gestrichelt (Pseudo-Ring, nicht das Emblem).
  */
 .skill-tree .vue-flow__node.selected > .skill-class-node,
 .skill-tree .vue-flow__node.detail-selected > .skill-class-node,
@@ -279,7 +285,6 @@ body.body--dark .skill-header-node {
   border: 2px dashed var(--q-primary, #7c3aed);
   border-radius: 50%;
 
-  filter: blur(1px);
 
   pointer-events: none;
 }
@@ -541,3 +546,87 @@ body.body--dark .skill-header-node {
   }
 }
 
+/* ?????????????????????????????????????????????????????????????
+ * LAYERING IM SKILL-NODE
+ *
+ * unterer Layer : Node-Fl?che, Bild, Inhalt, Rand/Glow
+ * mittlerer     : Auswahlring (selection section)
+ * oberer        : Titel, Badges, Buttons/Chevrons, Orb
+ * ????????????????????????????????????????????????????????????? */
+
+.skill-node__selection-ring {
+  position: absolute;
+  inset: -6px;
+  z-index: 1;
+
+  display: none;
+
+  border: 2px dashed var(--q-primary, #7c3aed);
+  border-radius: var(--skill-node-radius, 16px);
+
+  pointer-events: none;
+}
+
+.skill-tree .vue-flow__node.selected > .skill-node .skill-node__selection-ring,
+.skill-tree .vue-flow__node.detail-selected > .skill-node .skill-node__selection-ring,
+.skill-tree--node-zoom2x .vue-flow__node.selected > .skill-node .skill-node__selection-ring,
+.skill-tree--node-zoom2x .vue-flow__node.detail-selected > .skill-node .skill-node__selection-ring {
+  display: block;
+}
+
+/* Runde Skill-Nodes: Ring folgt dem Kreis. */
+.skill-tree--node-shape-round .vue-flow__node.selected > .skill-node .skill-node__selection-ring,
+.skill-tree--node-shape-round .vue-flow__node.detail-selected > .skill-node .skill-node__selection-ring {
+  border-radius: 50%;
+}
+
+/* Wrapper-Ringe f?r Skill-Nodes abschalten (Ring liegt jetzt im Node). */
+.skill-tree .vue-flow__node.selected:has(> .skill-node)::after,
+.skill-tree .vue-flow__node.detail-selected:has(> .skill-node)::after,
+.skill-tree--node-zoom2x .vue-flow__node.selected > .skill-node::after,
+.skill-tree--node-zoom2x .vue-flow__node.detail-selected > .skill-node::after {
+  content: none;
+}
+
+/* Overlays liegen ?ber dem Auswahlring. */
+.skill-node__title {
+  position: relative;
+  z-index: 2;
+}
+
+.skill-node__state,
+.skill-node__focus-badge,
+.skill-node__level-badge,
+.skill-node__value-badge,
+.skill-node__xp-badge,
+.skill-node__menu,
+.skill-node__reveal,
+.skill-node__chevron,
+.skill-orb {
+  z-index: 2;
+}
+
+/* Overlay-Fl?chen: gleicher Blur wie die Node-Hintergrund-Einstellung. */
+.skill-node__title--pill,
+.skill-node__state,
+.skill-node__corner-btn,
+.skill-node__focus-badge,
+.skill-node__level-badge,
+.skill-node__value-badge,
+.skill-node__xp-badge {
+  -webkit-backdrop-filter: blur(var(--universe-node-blur, 0px));
+  backdrop-filter: blur(var(--universe-node-blur, 0px));
+}
+
+/* Blur-Variable auch au?erhalb des Universum-Modus (nur Overlays). */
+.skill-tree--overlay-blur-blur-2 {
+  --universe-node-blur: 2px;
+}
+
+.skill-tree--overlay-blur-blur-4 {
+  --universe-node-blur: 4px;
+}
+
+.skill-tree--overlay-blur-blur-10 {
+  --universe-node-blur: 10px;
+}

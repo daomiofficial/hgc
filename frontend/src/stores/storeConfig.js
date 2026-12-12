@@ -124,6 +124,17 @@ export const useStoreConfig = defineStore(
       // Höhe. hgc-config ist bewusst nicht im Sync → gilt pro Gerät.
       storylineComposerHeight: 0,
 
+      // Skilltree-Bibliotheksmenü: zuletzt gesetzte Breite (px, 0 = 320).
+      // Gerätespezifisch, nur im „Reihenfolge bearbeiten“-Modus änderbar.
+      skillTreeMenuWidth: 0,
+
+      // Skilltree-Bibliotheksmenü: Drag-/Reihenfolge-Modus (Lock offen).
+      // Gerätespezifisch, steuert auch Resize + Breiten-Chevron.
+      skillTreeDragUnlocked: false,
+
+      // Menü-Design für `QMenuWrapper` (app-weit): 'default' | 'dark'.
+      menuDesign: 'default',
+
       // Narrator: Peek-Stufe (flache Leiste unten) zuletzt genutzt?
       // Gerätespezifisch, kein Sync – gilt für neue Questlines/Reloads.
       questlineNarratorPeek: false,
@@ -365,6 +376,19 @@ export const useStoreConfig = defineStore(
         Number.isFinite(composerHeight) && composerHeight > 0
           ? Math.min(900, Math.max(120, Math.round(composerHeight)))
           : 0
+
+      // Skilltree-Menü: Breite (320–640, 0 = Default) und Drag-Modus.
+      const skillMenuWidth = Number(settings.skillTreeMenuWidth)
+      settings.skillTreeMenuWidth =
+        Number.isFinite(skillMenuWidth) && skillMenuWidth > 0
+          ? Math.min(640, Math.max(320, Math.round(skillMenuWidth)))
+          : 0
+      settings.skillTreeDragUnlocked =
+        settings.skillTreeDragUnlocked === true
+
+      settings.menuDesign = ['default', 'dark'].includes(settings.menuDesign)
+        ? settings.menuDesign
+        : 'default'
 
       // YouTube-API-Key: nur getrimmter String, leer = kein Import möglich.
       settings.youtubeApiKey = typeof settings.youtubeApiKey === 'string'

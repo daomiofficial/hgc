@@ -1,5 +1,6 @@
 <template>
   <q-popup-proxy
+    ref="popupRef"
     :offset="isStepper ? [0, 6] : [33, 2]"
   >
     <q-card v-if="!isStepper">
@@ -161,6 +162,16 @@ const rightSteps = computed(
 const borderColor = ref(getCssVar('primary'))
 const localValue = ref(props.value)
 const iconSize = 'md'
+
+// Eltern (z. B. Quest-Zeile) dürfen den Picker auch von außen öffnen —
+// etwa per Klick auf die ganze Zeile, nicht nur auf das Zahlenfeld.
+const popupRef = ref(null)
+
+defineExpose({
+  show: evt => popupRef.value?.show(evt),
+  hide: evt => popupRef.value?.hide(evt),
+  toggle: evt => popupRef.value?.toggle(evt)
+})
 
 // endregion
 

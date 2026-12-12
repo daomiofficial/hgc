@@ -5,6 +5,7 @@
       `skill-mastery-bar--${variant}`,
       `skill-mastery-bar--${tone}`
     ]"
+    :style="{'--bar-color': barColor}"
   >
     <!-- 5 STUFEN: an/aus, direkt über der dünnen Stufen-Bar -->
     <div
@@ -170,6 +171,17 @@ const clampedLevel = computed(
   () => Math.max(0, Math.min(5, Math.round(Number(props.level) || 0)))
 )
 
+/*
+ * Stat-Farben sind fest an den Typ gebunden – nie Theme-Farben:
+ * Mastery = Rarity-/Mastery-Farbe, XP = XP-Blau. Inline gesetzt, damit
+ * auch ein geerbter `currentColor`/Theme-Ton die Balken nicht einfärbt.
+ */
+const barColor = computed(() => (
+  props.tone === 'xp'
+    ? 'var(--skill-stat-xp-color, #38bdf8)'
+    : 'var(--skill-stat-mastery-color, var(--skill-detail-rarity-color, var(--skill-node-color-common, #9ca3af)))'
+))
+
 function percentFromEvent(event) {
   const rect = barRef.value?.getBoundingClientRect()
 
@@ -253,7 +265,10 @@ function onKeydown(event) {
 
 <style scoped lang="scss">
 .skill-mastery-bar {
-  --bar-color: var(--skill-detail-rarity-color, #7c3aed);
+  --bar-color: var(
+    --skill-stat-mastery-color,
+    var(--skill-detail-rarity-color, var(--skill-node-color-common, #9ca3af))
+  );
 
   display: flex;
   flex-direction: column;
@@ -263,7 +278,7 @@ function onKeydown(event) {
 }
 
 .skill-mastery-bar--xp {
-  --bar-color: #38bdf8;
+  --bar-color: var(--skill-stat-xp-color, #38bdf8);
 }
 
 /* ── 5 Stufen-Segmente (Duo oben) ───────────────────────────── */
@@ -283,8 +298,8 @@ function onKeydown(event) {
   border: 0;
   border-radius: 999px;
 
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  outline: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+  background: color-mix(in srgb, var(--bar-color) 14%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--bar-color) 8%, transparent);
   outline-offset: -1px;
 
   appearance: none;

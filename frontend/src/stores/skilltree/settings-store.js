@@ -26,7 +26,7 @@ import {
 import {
   DEFAULT_LEVEL_NAMING_STYLE,
   LEVEL_NAMING_STYLES,
-  PROGRESS_MODES,
+  MASTERY_DISPLAY_MODES,
   XP_DISPLAY_MODES
 } from '@/utils/skilltree/skillProgress'
 import {
@@ -794,7 +794,7 @@ export const useSkillTreeSettingsStore = defineStore(
           : defaults.masteryDisplayMode
 
       skillProgressDefaultDisplay.value =
-        PROGRESS_MODES.includes(saved.skillProgressDefaultDisplay)
+        MASTERY_DISPLAY_MODES.includes(saved.skillProgressDefaultDisplay)
           ? saved.skillProgressDefaultDisplay
           : (saved.masteryDisplayMode === 'levels'
             ? 'levels'

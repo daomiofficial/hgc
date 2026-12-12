@@ -200,8 +200,9 @@ export function knowledgeMinutesXp(
  * Begrenzt einen XP-Wert auf den gültigen Skillbereich.
  *
  * @param {number} value Rohwert
- * @returns {number} 0–XP_MAX
+ * @param {number} [max] tree-eigener XP-Cap (Default XP_MAX)
+ * @returns {number} 0–max
  */
-export function clampSkillXp(value) {
-  return Math.max(0, Math.min(XP_MAX, Math.trunc(Number(value) || 0)))
+export function clampSkillXp(value, max = XP_MAX) {
+  return Math.max(0, Math.min(max, Math.trunc(Number(value) || 0)))
 }

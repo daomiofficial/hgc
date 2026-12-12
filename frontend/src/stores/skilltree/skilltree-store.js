@@ -39,7 +39,9 @@ import {extractYouTubeId} from '@/utils/youtube'
 import {clampSkillXp} from '@/utils/skilltree/trackingRewards'
 import {
   MASTERY_MAX,
-  normalizeMasteryMax
+  normalizeMasteryMax,
+  normalizeXpMax,
+  XP_MAX
 } from '@/utils/skilltree/skillProgress'
 import {seedSkillTrees} from '@/data/skilltree/catalog'
 import {
@@ -438,7 +440,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     return writeTreeRecord(skillTreeId, tree).changed
   }
 
-  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}, collapsedNodes, collapsedSnapshots, selfCollapsedNodes, masteryMax) {
+  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}, collapsedNodes, collapsedSnapshots, selfCollapsedNodes, masteryMax, xpMax) {
     const existing = savedTrees.value.trees[skillTreeId] ?? {}
 
     const next = {
@@ -451,6 +453,13 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
           ?? existing.masteryMax
           ?? seedSkillTrees[skillTreeId]?.masteryMax
           ?? MASTERY_MAX
+      ),
+      // XP-Cap analog (Default 3.000, Seeds dürfen abweichen).
+      xpMax: normalizeXpMax(
+        xpMax
+          ?? existing.xpMax
+          ?? seedSkillTrees[skillTreeId]?.xpMax
+          ?? XP_MAX
       ),
       nodes: cloneJson(nodes),
       edges: cloneJson(edges),
@@ -512,6 +521,24 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     const seed = seedSkillTrees[skillTreeId]?.masteryMax
 
     return normalizeMasteryMax(saved ?? seed ?? MASTERY_MAX)
+  }
+
+  /**
+   * XP-Cap eines Trees. Quelle: gespeicherter Tree → Seed-Metadaten →
+   * globaler Default (3.000).
+   *
+   * @param {string} skillTreeId
+   * @returns {number}
+   */
+  function getXpMax(skillTreeId) {
+    if (!skillTreeId) {
+      return XP_MAX
+    }
+
+    const saved = savedTrees.value.trees?.[skillTreeId]?.xpMax
+    const seed = seedSkillTrees[skillTreeId]?.xpMax
+
+    return normalizeXpMax(saved ?? seed ?? XP_MAX)
   }
 
   // region SKILL REFERENCE / MASTERY
@@ -600,8 +627,9 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       return 0
     }
 
-    const current = clampSkillXp(node.data.xp)
-    const next = clampSkillXp(current + amount)
+    const xpMax = getXpMax(skillRef.treeId)
+    const current = clampSkillXp(node.data.xp, xpMax)
+    const next = clampSkillXp(current + amount, xpMax)
     const applied = next - current
 
     if (applied === 0) {
@@ -1646,6 +1674,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     saveSkillTree,
     resetSkillTree,
     getMasteryMax,
+    getXpMax,
     getSkillNode,
     addSkillMastery,
     addSkillXp,

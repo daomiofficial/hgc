@@ -1,7 +1,10 @@
 <template>
   <div class="skill-progress">
     <!-- MASTERY -->
-    <div class="skill-progress__row">
+    <div
+      v-if="masteryDisplayMode !== 'off'"
+      class="skill-progress__row"
+    >
       <div class="skill-progress__head">
         <span class="skill-progress__label">Mastery</span>
         <span class="skill-progress__value">{{ masteryText }}</span>
@@ -52,7 +55,8 @@ import {
   percentFromMastery,
   XP_MAX,
   xpLevelFromValue,
-  xpPercentFromValue
+  xpPercentFromValue,
+  xpThresholdsFor
 } from '@/utils/skilltree/skillProgress'
 
 const props = defineProps({
@@ -70,6 +74,12 @@ const props = defineProps({
   masteryMax: {
     type: Number,
     default: MASTERY_MAX
+  },
+
+  // XP-Cap des Trees (Default 3000).
+  xpMax: {
+    type: Number,
+    default: XP_MAX
   },
 
   // Gleiche Anzeige-Modi wie am Node/Detail-Panel.
@@ -94,7 +104,7 @@ const masteryPercent = computed(
 )
 
 const xpPercent = computed(
-  () => xpPercentFromValue(props.xp)
+  () => xpPercentFromValue(props.xp, props.xpMax)
 )
 
 const masteryLevel = computed(
@@ -105,7 +115,10 @@ const masteryLevel = computed(
 )
 
 const xpLevel = computed(
-  () => xpLevelFromValue(props.xp)
+  () => xpLevelFromValue(
+    props.xp,
+    xpThresholdsFor(props.xpMax)
+  )
 )
 
 const levelLabels = computed(
@@ -145,7 +158,7 @@ const xpText = computed(() => {
     return props.xp > 0 ? 'Wissen vorhanden' : 'Kein Wissen'
   }
 
-  return `${props.xp} / ${XP_MAX} XP`
+  return `${props.xp} / ${props.xpMax} XP`
 })
 </script>
 

@@ -958,11 +958,12 @@
       "profile": "Profil",
       "friends": "Freunde",
       "account": "Konto",
-      "signIn": "Anmelden",
+      "signIn": "Login",
       "design": "Design",
       "designCaption": "Darstellung und Farben",
       "layout": "Layout-Einstellungen",
       "headerMode": "Header-Verhalten",
+      "menuDesign": "Menü-Design",
       "counterPopup": "Zahlen-Picker",
       "darkMode": "Dark Mode",
       "appearance": "Erscheinungsbild",
@@ -1012,6 +1013,16 @@
         "scroll": {
           "label": "Beim Scrollen ausblenden",
           "caption": "Scrollen blendet aus, Chevron holt zurück"
+        }
+      },
+      "menuDesigns": {
+        "default": {
+          "label": "Default",
+          "caption": "Ruhige Karte, dünner Rand, weicher Schatten"
+        },
+        "dark": {
+          "label": "Dark",
+          "caption": "Erhoben, Schatten/Glow als Rand, ohne Flächen-Tönung"
         }
       },
       "headerGradients": {
@@ -1153,7 +1164,8 @@
       "level": "Meisterschaftsstufe",
       "style": "Anzeige",
       "styleDefault": "Standard (global)",
-      "styleBinary": "Binär (an/aus)",
+      "styleOff": "Deaktiviert",
+      "styleBinary": "On/Off",
       "stylePercent": "Prozent (0–100 %)",
       "styleBar": "Balken (0–10000)",
       "styleLevels": "Stufen (1–5)",
@@ -1165,9 +1177,9 @@
     "xp": {
       "label": "XP (Wissen)",
       "style": "XP-Anzeige",
-      "styleOff": "Aus (keine XP-Anzeige)",
-      "styleHidden": "Aus (nur dieser Skill)",
-      "styleBinary": "Binär (XP vorhanden)",
+      "styleOff": "Deaktiviert",
+      "styleHidden": "Deaktiviert (nur dieser Skill)",
+      "styleBinary": "On/Off",
       "stylePercent": "Prozent (0–100 %)",
       "styleBar": "Balken (0–3000)",
       "styleLevels": "Stufen (1–5)"
