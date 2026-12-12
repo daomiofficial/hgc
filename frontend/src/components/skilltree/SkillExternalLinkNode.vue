@@ -1,7 +1,9 @@
 <template>
   <div
+    ref="rootRef"
     class="skill-external-link-node"
     :class="{'skill-external-link-node--edit': editMode}"
+    :style="resizeStyle"
     :aria-label="`${data.title} öffnen`"
     role="link"
     tabindex="0"
@@ -142,6 +144,15 @@
       @expand-tree="emit('expand-tree')"
       @expand-folded="emit('expand-folded', $event)"
     />
+
+    <!-- RESIZE (einheitlicher Griff, nur Edit) -->
+    <NodeResizeHandle
+      v-if="editMode && !data.embeddedTreeId"
+      :active="resizing"
+      @click.stop
+      @start="startResize"
+      @toggle-default="toggleDefaultSize"
+    />
   </div>
 </template>
 
@@ -149,12 +160,20 @@
 import {computed, inject, ref} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
+import NodeResizeHandle from '@/components/skilltree/NodeResizeHandle.vue'
 import {useNodeBranchReveal} from '@/composables/useNodeBranchReveal'
+import {nodeSizeFromData, useNodeResize} from '@/composables/useNodeResize'
 
 const props = defineProps({
   data: {
     type: Object,
     required: true
+  },
+
+  // Canvas-Zoom für 1:1-Resize (Maus-Delta / Zoom).
+  zoom: {
+    type: Number,
+    default: 1
   }
 })
 
@@ -162,6 +181,7 @@ const emit = defineEmits([
   'open-link',
   'edit-node',
   'delete-node',
+  'resize',
   'toggle-collapse',
   'toggle-isolate',
   'toggle-self-collapse',
@@ -177,6 +197,22 @@ const {reveal: branchReveal, onPointerenter: onBranchPointerEnter, onPointerleav
 
 const editMode = inject('skillTreeEditMode', ref(false))
 const isMenuOpen = ref(false)
+const rootRef = ref(null)
+
+const resizableSize = computed(
+  () => nodeSizeFromData(props.data, 160, 48)
+)
+
+const {style: resizeStyle, resizing, startResize, toggleDefaultSize} = useNodeResize({
+  enabled: () => editMode.value,
+  size: resizableSize,
+  rootRef,
+  zoom: () => props.zoom,
+  minWidth: 160,
+  minHeight: 48,
+  onEnd: size => emit('resize', size),
+  onReset: () => emit('resize', null)
+})
 
 // Klick öffnet den Link – aber nicht nach einem Drag (Multi-Select).
 let pointerStart = null

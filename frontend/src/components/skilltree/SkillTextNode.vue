@@ -5,7 +5,7 @@
       'skill-text-node--edit': editMode,
       'skill-text-node--selected': selected
     }"
-    :style="nodeStyle"
+    :style="resizeStyle"
     @pointerdown.stop
     @pointerenter="onBranchPointerEnter"
     @pointerleave="onBranchPointerLeave"
@@ -96,6 +96,21 @@
             <q-item
               clickable
               v-close-popup
+              @click="emit('replace-node', {id: data.id, type: 'skill'})"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-swap-horizontal"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>In Skill umwandeln</q-item-section>
+            </q-item>
+
+            <q-item
+              clickable
+              v-close-popup
               @click="emit('duplicate-node', data.id)"
             >
               <q-item-section avatar>
@@ -120,11 +135,11 @@
     </div>
 
     <!-- RESIZE (nur Edit) -->
-    <div
+    <NodeResizeHandle
       v-if="editMode && !data.embeddedTreeId"
-      class="skill-text-node__resize"
-      aria-label="Größe ändern"
-      @pointerdown.stop.prevent="startResize"
+      :active="resizing"
+      @start="startResize"
+      @toggle-default="toggleDefaultSize"
     />
 
     <Handle
@@ -157,12 +172,14 @@
 </template>
 
 <script setup>
-import {computed, onBeforeUnmount, ref} from 'vue'
+import {computed, ref} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import RichTextInput from '@/components/general/RichTextInput.vue'
 import RichTextView from '@/components/general/RichTextView.vue'
 import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
+import NodeResizeHandle from '@/components/skilltree/NodeResizeHandle.vue'
 import {useNodeBranchReveal} from '@/composables/useNodeBranchReveal'
+import {useNodeResize} from '@/composables/useNodeResize'
 
 const props = defineProps({
   data: {
@@ -190,6 +207,7 @@ const emit = defineEmits([
   'resize',
   'duplicate-node',
   'delete-node',
+  'replace-node',
   'toggle-collapse',
   'toggle-isolate',
   'toggle-self-collapse',
@@ -206,8 +224,6 @@ const {reveal: branchReveal, onPointerenter: onBranchPointerEnter, onPointerleav
 const MIN_WIDTH = 160
 // Mindesthöhe = Titel + Toolbar + zwei Zeilen Editor (siehe Styles).
 const MIN_HEIGHT = 130
-
-const liveSize = ref(null)
 
 // Klick in die Beschreibungsfläche (auch neben dem Editor) setzt den Fokus
 // in den Rich-Text-Editor. Die Node selbst fängt Pointerdown ab, damit
@@ -233,74 +249,15 @@ const size = computed(() => {
   }
 })
 
-const nodeStyle = computed(() => {
-  const current = liveSize.value ?? size.value
-
-  return {
-    width: `${Math.round(current.width)}px`,
-    height: `${Math.round(current.height)}px`
-  }
-})
-
-let resizeState = null
-
-function startResize(event) {
-  if (!props.editMode) {
-    return
-  }
-
-  const zoom = props.zoom > 0 ? props.zoom : 1
-
-  resizeState = {
-    startX: event.clientX,
-    startY: event.clientY,
-    width: size.value.width,
-    height: size.value.height,
-    zoom
-  }
-
-  liveSize.value = {...size.value}
-
-  window.addEventListener('pointermove', handleResizeMove)
-  window.addEventListener('pointerup', stopResize, {once: true})
-  window.addEventListener('pointercancel', stopResize, {once: true})
-}
-
-function handleResizeMove(event) {
-  if (!resizeState) {
-    return
-  }
-
-  liveSize.value = {
-    width: Math.max(
-      MIN_WIDTH,
-      resizeState.width + (event.clientX - resizeState.startX) / resizeState.zoom
-    ),
-    height: Math.max(
-      MIN_HEIGHT,
-      resizeState.height + (event.clientY - resizeState.startY) / resizeState.zoom
-    )
-  }
-}
-
-function stopResize() {
-  window.removeEventListener('pointermove', handleResizeMove)
-
-  if (resizeState && liveSize.value) {
-    emit('resize', {
-      width: Math.round(liveSize.value.width),
-      height: Math.round(liveSize.value.height)
-    })
-  }
-
-  resizeState = null
-  liveSize.value = null
-}
-
-onBeforeUnmount(() => {
-  window.removeEventListener('pointermove', handleResizeMove)
-  window.removeEventListener('pointerup', stopResize)
-  window.removeEventListener('pointercancel', stopResize)
+const {style: resizeStyle, resizing, startResize, toggleDefaultSize} = useNodeResize({
+  enabled: () => props.editMode,
+  size,
+  hasCustomSize: () => Boolean(props.data?.size?.width && props.data?.size?.height),
+  zoom: () => props.zoom,
+  minWidth: MIN_WIDTH,
+  minHeight: MIN_HEIGHT,
+  onEnd: size => emit('resize', size),
+  onReset: () => emit('resize', null)
 })
 </script>
 
@@ -425,28 +382,6 @@ onBeforeUnmount(() => {
     pointer-events: none;
 
     transition: opacity 0.15s ease;
-  }
-
-  &__resize {
-    position: absolute;
-    right: 2px;
-    bottom: 2px;
-    z-index: 6;
-
-    width: 14px;
-    height: 14px;
-
-    border-right: 2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    border-radius: 0 0 4px 0;
-
-    opacity: 0.35;
-
-    cursor: nwse-resize;
-  }
-
-  &__resize:hover {
-    opacity: 0.9;
   }
 
   &:hover .skill-text-node__menu,

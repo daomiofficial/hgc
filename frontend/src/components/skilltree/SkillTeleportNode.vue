@@ -1,5 +1,10 @@
 <template>
-  <div class="skill-teleport-node">
+  <div
+    ref="rootRef"
+    class="skill-teleport-node"
+    :class="{'skill-teleport-node--sized': Boolean(data.size)}"
+    :style="resizeStyle"
+  >
     <Handle
       id="anchor-top"
       type="target"
@@ -117,12 +122,22 @@
       :position="Position.Bottom"
       class="skill-teleport-node__handle-grab"
     />
+    <!-- RESIZE (einheitlicher Griff, nur Edit) -->
+    <NodeResizeHandle
+      v-if="editMode && !data.embeddedTreeId"
+      :active="resizing"
+      @click.stop
+      @start="startResize"
+      @toggle-default="toggleDefaultSize"
+    />
   </div>
 </template>
 
 <script setup>
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
+import NodeResizeHandle from '@/components/skilltree/NodeResizeHandle.vue'
+import {nodeSizeFromData, useNodeResize} from '@/composables/useNodeResize'
 
 const props = defineProps({
   data: {
@@ -133,10 +148,33 @@ const props = defineProps({
   editMode: {
     type: Boolean,
     default: false
+  },
+
+  // Canvas-Zoom für 1:1-Resize (Maus-Delta / Zoom).
+  zoom: {
+    type: Number,
+    default: 1
   }
 })
 
-const emit = defineEmits(['open', 'duplicate', 'delete'])
+const emit = defineEmits(['open', 'duplicate', 'delete', 'resize'])
+
+const rootRef = ref(null)
+
+const resizableSize = computed(
+  () => nodeSizeFromData(props.data, 160, 80)
+)
+
+const {style: resizeStyle, resizing, startResize, toggleDefaultSize} = useNodeResize({
+  enabled: () => props.editMode,
+  size: resizableSize,
+  rootRef,
+  zoom: () => props.zoom,
+  minWidth: 160,
+  minHeight: 80,
+  onEnd: size => emit('resize', size),
+  onReset: () => emit('resize', null)
+})
 
 const STATE_LABELS = {
   locked: 'Gesperrt',
@@ -167,6 +205,16 @@ const isMdiIcon = computed(
 
   width: 188px;
   padding: 4px;
+}
+
+.skill-teleport-node--sized {
+  display: flex;
+  flex-direction: column;
+
+  .skill-teleport-node__card {
+    flex: 1;
+    justify-content: center;
+  }
 }
 
 .skill-teleport-node__card {

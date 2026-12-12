@@ -167,13 +167,21 @@ indexedDB -> 2 keys (videoDirectory, musicDirectory) (enthalten Ordnername, file
 
 ###### Modul: Skilltree
 
+Skilltree.vue
+
 **Toolbar**
 skillTreeList.vue - Liste der Skilltrees für settings dialog und select in toolbar
 
 **selection**:
 - multi-select connection change: ``bulkEdgeBuckets`` (bucket = temp data bucket of edges)
-  
-- 
+
+**nodes (content items)**
+``replaceNodeType({id, type})`` Umwandlung (Node zu anderem Node)
+hat verschiedene Node Types untergeordnet wie z.B.:
+- skillNode.vue (skill)
+- skillHeaderNode.vue (header)
+- skillTextNode.vue (text)
+- usw.
 
 ###### Modul: Musik-Bibliothek & -Player
 route ``/music-library`` = Musikbibliothek
@@ -203,7 +211,6 @@ Verglichen wird mit 3 Quellen: value, label, synonyms.
 **DATEN**: "storylineIntents.js" hält die kuratierte Liste der Daten (wake, sleep, task, workout, usw.)
 Buttons - quickButtonForIntent(intent) + id = quick-<value> (sleep, wake, etc.)
 Am Ende läuft alles über: SendIntent(button, label)
-
 Laufende Questline: questlineRunner (store) -> questlineRunner.openQuestlineNow() / .startQuestline()
 
 Neu: storeActivities for "walk" mit km / duration eingabe

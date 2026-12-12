@@ -1,7 +1,9 @@
 <template>
   <div
+    ref="rootRef"
     class="skill-class-node"
     :class="{ 'skill-class-node--edit': editMode }"
+    :style="nodeStyle"
     @pointerenter="onPointerenter"
     @pointerleave="onPointerleave"
   >
@@ -133,6 +135,14 @@
       @expand-tree="emit('expand-tree')"
       @expand-folded="emit('expand-folded', $event)"
     />
+
+    <!-- RESIZE (einheitlicher Griff, nur Edit) -->
+    <NodeResizeHandle
+      v-if="editMode && !data.embeddedTreeId"
+      :active="resizing"
+      @start="startResize"
+      @toggle-default="toggleDefaultSize"
+    />
   </div>
 </template>
 
@@ -141,7 +151,9 @@ import {computed, ref, watch} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 
 import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
+import NodeResizeHandle from '@/components/skilltree/NodeResizeHandle.vue'
 import {useNodeBranchReveal} from '@/composables/useNodeBranchReveal'
+import {nodeSizeFromData, useNodeResize} from '@/composables/useNodeResize'
 
 const props = defineProps({
   data: {
@@ -151,6 +163,12 @@ const props = defineProps({
   editMode: {
     type: Boolean,
     default: false
+  },
+
+  // Canvas-Zoom für 1:1-Resize (Maus-Delta / Zoom).
+  zoom: {
+    type: Number,
+    default: 1
   }
 })
 
@@ -158,6 +176,7 @@ const emit = defineEmits([
   'update-data',
   'duplicate-node',
   'delete-node',
+  'resize',
   'toggle-collapse',
   'toggle-isolate',
   'toggle-self-collapse',
@@ -169,6 +188,38 @@ const emit = defineEmits([
 
 const {reveal: branchReveal, onPointerenter, onPointerleave} =
   useNodeBranchReveal(computed(() => props.data?.detailSelected))
+
+const rootRef = ref(null)
+
+const resizableSize = computed(
+  () => nodeSizeFromData(props.data, 120, 120)
+)
+
+const {currentSize, style: resizeStyle, resizing, startResize, toggleDefaultSize} = useNodeResize({
+  enabled: () => props.editMode,
+  size: resizableSize,
+  rootRef,
+  zoom: () => props.zoom,
+  minWidth: 120,
+  minHeight: 120,
+  onEnd: size => emit('resize', size),
+  onReset: () => emit('resize', null)
+})
+
+// Emblem bleibt rund: nutzt die kleinere Kante der gespeicherten Größe.
+const nodeStyle = computed(() => {
+  if (!resizeStyle.value) {
+    return null
+  }
+
+  const size = currentSize.value ?? {}
+  const ring = Math.max(80, Math.min(size.width || 0, size.height || 0) - 8)
+
+  return {
+    ...resizeStyle.value,
+    '--class-ring-size': `${ring}px`
+  }
+})
 
 const imageFailed = ref(false)
 
@@ -207,8 +258,8 @@ const isMdiIcon = computed(
 .skill-class-node__ring {
   position: relative;
 
-  width: 152px;
-  height: 152px;
+  width: var(--class-ring-size, 152px);
+  height: var(--class-ring-size, 152px);
   padding: 5px;
 
   border-radius: 50%;

@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="rootRef"
     class="skill-node"
     :class="[
       `skill-node--${data.state}`,      `skill-node--rarity-${data.rarity}`,
@@ -32,7 +33,10 @@
         'skill-node--expanded': expanded
       }
     ]"
+    :style="resizeStyle"
     @click="handleClick"
+    @dblclick.stop="handleNodeDoubleClick"
+    @pointerup="handleNodePointerUp"
     @pointerenter="handlePointerEnter"
     @pointerleave="handlePointerLeave"
     @pointerdown="handlePointerDown"
@@ -596,11 +600,13 @@
       class="skill-node__cover-image"
     >
       <img
+        ref="coverImageRef"
         class="skill-node__cover-image-media"
         :src="data.image"
         :alt="data.title"
         draggable="false"
         :style="coverImageStyle"
+        @load="syncCoverImageSize"
         @error="imageFailed = true"
       >
 
@@ -611,6 +617,7 @@
          damit man das Bild überall ziehen kann, ohne Titel/Orb zu treffen. -->
     <div
       v-if="imageEditing"
+      ref="dragLayerRef"
       class="skill-node__image-drag-layer"
       @pointerdown="handleImagePointerDown"
       @pointermove="handleImagePointerMove"
@@ -750,7 +757,7 @@
 
     <!-- BILD-MODUS: Freies Verschieben (links neben „übernehmen“) -->
     <q-btn
-      v-if="imageEditing"
+      v-if="imageEditing && !imageAutoSave"
       class="skill-node__image-free"
       :class="{'skill-node__image-free--active': freeImagePan}"
       :icon="freeImagePan ? 'mdi-arrow-expand-all' : 'mdi-crop-square'"
@@ -773,7 +780,7 @@
 
     <!-- BILD-MODUS: Position übernehmen (unten rechts, spiegelt das Einklapp-Badge) -->
     <q-btn
-      v-if="imageEditing"
+      v-if="imageEditing && !imageAutoSave"
       class="skill-node__image-done"
       icon="mdi-check"
       dense
@@ -864,7 +871,7 @@
             </q-item>
 
             <q-item
-              v-if="showImage"
+              v-if="showImage && imageEditActionVisible"
               clickable
               v-close-popup
               @click="emit('edit-image', data.id)"
@@ -899,20 +906,98 @@
               </q-item-section>
             </q-item>
 
+            <q-item-label
+              header
+              class="skill-node__menu-label"
+            >
+              Umwandeln
+            </q-item-label>
+
             <q-item
               clickable
               v-close-popup
-              @click="emit('replace-node', data.id)"
+              @click="emit('replace-node', {id: data.id, type: 'header'})"
             >
               <q-item-section avatar>
                 <q-icon
-                  name="mdi-swap-horizontal"
+                  name="mdi-format-header-1"
                   size="18px"
                 />
               </q-item-section>
 
               <q-item-section>
-                Durch Header ersetzen
+                Header
+              </q-item-section>
+            </q-item>
+
+            <q-item
+              v-if="data.description"
+              clickable
+              v-close-popup
+              @click="emit('replace-node', {id: data.id, type: 'text'})"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-card-text-outline"
+                  size="18px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Text
+              </q-item-section>
+            </q-item>
+
+            <div
+              class="skill-node__convert-content"
+              @pointerdown.stop
+              @click.stop
+            >
+              <BtnTabs
+                v-model="convertMode"
+                :options="convertModeOptions"
+                class="skill-node__convert-toggle"
+              />
+            </div>
+
+            <template v-if="convertMode !== 'skill'">
+              <q-item
+                v-for="entry in convertContentTypes"
+                :key="entry.value"
+                clickable
+                v-close-popup
+                class="skill-node__convert-type"
+                @click="convertToContent(entry.value)"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    :name="entry.icon"
+                    size="16px"
+                  />
+                </q-item-section>
+
+                <q-item-section>
+                  {{ entry.label }}
+                </q-item-section>
+              </q-item>
+            </template>
+
+            <q-item
+              v-else
+              clickable
+              v-close-popup
+              class="skill-node__convert-type"
+              @click="convertToSkill"
+            >
+              <q-item-section avatar>
+                <q-icon
+                  name="mdi-star-outline"
+                  size="16px"
+                />
+              </q-item-section>
+
+              <q-item-section>
+                Skill
               </q-item-section>
             </q-item>
 
@@ -945,7 +1030,7 @@
          Der Pfeil zeigt nach außen (vergrößern) bzw. nach innen
          (verkleinern), wenn der Node bereits 2x ist. -->
     <div
-      v-if="!data.embeddedTreeId && !imageEditing"
+      v-if="!data.embeddedTreeId && !imageEditing && showNodeZoomButton"
       class="skill-node__zoom skill-node__reveal"
       :class="{'skill-node__zoom--open': expanded}"
       @pointerdown.stop
@@ -977,12 +1062,23 @@
       @expand-tree="emit('expand-tree')"
       @expand-folded="nodeId => emit('expand-folded', {parentId: data.id, nodeId})"
     />
+    <!-- RESIZE (einheitlicher Griff, nur Edit) -->
+    <NodeResizeHandle
+      v-if="editMode && !data.embeddedTreeId && !imageEditing"
+      :active="resizing"
+      @start="startResize"
+      @toggle-default="toggleDefaultSize"
+    />
   </div>
 </template>
 
 <script setup>
 import {computed, inject, onUnmounted, ref, watch} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
+import NodeResizeHandle from '@/components/skilltree/NodeResizeHandle.vue'
+import BtnTabs from '@/components/button/BtnTabs.vue'
+import {CONTENT_TYPE_ENTRIES} from '@/utils/skilltree/contentTypes'
+import {nodeSizeFromData, useNodeResize} from '@/composables/useNodeResize'
 import SkillOrb from "@/components/skilltree/SkillOrb.vue";
 import SkillExpandMenu from '@/components/skilltree/SkillExpandMenu.vue'
 import {
@@ -1146,12 +1242,36 @@ const props = defineProps({
     default: false
   },
 
+  // Auto-Modus: Änderungen sofort speichern, ohne Bestätigung.
+  imageAutoSave: {
+    type: Boolean,
+    default: false
+  },
+
+  // Overlay-Button „Node vergrößern“ (Default aus; Doppelklick/-tap reicht).
+  showNodeZoomButton: {
+    type: Boolean,
+    default: false
+  },
+
+  // Menüpunkt „Bild verschieben“ anbieten (im Auto-Modus nicht).
+  imageEditActionVisible: {
+    type: Boolean,
+    default: true
+  },
+
   // Nur im Vue-Flow-Canvas nötig: Kanten-Anker und Greifpunkte. Außerhalb
   // (z. B. großes Cover auf der Skills-Seite) würden sie einen Node-Kontext
   // erwarten, den es dort nicht gibt.
   showHandles: {
     type: Boolean,
     default: true
+  },
+
+  // Canvas-Zoom für 1:1-Resize (Maus-Delta / Zoom).
+  zoom: {
+    type: Number,
+    default: 1
   }
 })
 
@@ -1161,6 +1281,7 @@ const emit = defineEmits([
   'duplicate-node',
   'copy-node',
   'replace-node',
+  'resize',
   'delete-node',
   'toggle-collapse',
   'toggle-isolate',
@@ -1171,6 +1292,7 @@ const emit = defineEmits([
   'expand-tree',
   'expand-folded',
   'edit-image',
+  'save-image-fit',
   'reset-image-fit',
   'finish-image-edit'
 ])
@@ -1178,6 +1300,47 @@ const emit = defineEmits([
 // Edit-Modus kommt als Ref vom SkillTree. Dadurch reagieren die Nodes
 // sofort auf den Toolbar-Umschalter, ohne dass Vue Flow neu rendern muss.
 const editMode = inject('skillTreeEditMode', ref(false))
+const rootRef = ref(null)
+
+// Umwandeln-Menü: Inhalt (umschaltbar), Inhalt (fest) oder Skill.
+const convertMode = ref('content')
+const convertModeOptions = [
+  {label: 'Inhalt', value: 'content'},
+  {label: 'Inhalt fest', value: 'content-fixed'},
+  {label: 'Skill', value: 'skill'}
+]
+
+const convertContentTypes = CONTENT_TYPE_ENTRIES
+
+function convertToContent(contentType) {
+  emit('replace-node', {
+    id: props.data.id,
+    type: 'content',
+    contentType,
+    contentSwitchable: convertMode.value !== 'content-fixed'
+  })
+}
+
+function convertToSkill() {
+  emit('replace-node', {id: props.data.id, type: 'skill'})
+}
+
+// Einheitliche Größe: ohne gespeicherte `data.size` bleibt die feste
+// CSS-Größe; nach dem ersten Resize wird die Größe im Node gespeichert.
+const resizableSize = computed(
+  () => nodeSizeFromData(props.data, 120, 110)
+)
+
+const {style: resizeStyle, resizing, startResize, toggleDefaultSize} = useNodeResize({
+  enabled: () => editMode.value,
+  size: resizableSize,
+  rootRef,
+  zoom: () => props.zoom,
+  minWidth: 120,
+  minHeight: 110,
+  onEnd: size => emit('resize', size),
+  onReset: () => emit('resize', null)
+})
 
 // Mastery-Cap des umgebenden Trees (Dance: 1000, Default 10000).
 const masteryMax = inject('skillTreeMasteryMax', ref(MASTERY_MAX))
@@ -1217,11 +1380,60 @@ const IMAGE_SCALE_MAX = 4
 // damit das Bild bewusst über die Node-Kante hinaus wandern kann.
 const IMAGE_FREE_OFFSET_MAX = 100
 
+const coverImageRef = ref(null)
+const dragLayerRef = ref(null)
+const coverImageSize = ref({width: 0, height: 0})
+
+function syncCoverImageSize() {
+  const img = coverImageRef.value
+
+  if (!img?.naturalWidth || !img?.naturalHeight) {
+    return
+  }
+
+  coverImageSize.value = {
+    width: img.naturalWidth,
+    height: img.naturalHeight
+  }
+}
+
+/**
+ * Maximaler Versatz je Achse in Prozent der Node-Fläche.
+ *
+ * `object-fit: contain` zeigt zunächst das ganze Bild; beim Zoomen
+ * (`scale`) entsteht Überstand. Genau dieser Überstand darf verschoben
+ * werden, damit beim Hineinzoomen alle Bildteile erreichbar bleiben.
+ * Achsen ohne Überstand bleiben fix (kein Rand sichtbar).
+ */
+function imagePanLimits(scale) {
+  const layer = dragLayerRef.value || coverImageRef.value?.parentElement
+  const width = layer?.offsetWidth || 0
+  const height = layer?.offsetHeight || 0
+  const image = coverImageSize.value
+
+  if (!width || !height || !image.width || !image.height) {
+    return null
+  }
+
+  const containScale = Math.min(
+    width / image.width,
+    height / image.height
+  )
+  const paintedWidth = containScale * image.width * scale
+  const paintedHeight = containScale * image.height * scale
+
+  return {
+    x: Math.max(0, ((paintedWidth - width) / (2 * width)) * 100),
+    y: Math.max(0, ((paintedHeight - height) / (2 * height)) * 100)
+  }
+}
+
 /**
  * Normalisiert die Bildposition:
- * - `scale` 1…4 (1 = füllt den Node wie `object-fit: cover`)
+ * - `scale` 1…4 (1 = zeigt das ganze Bild wie `object-fit: contain`)
  * - `x`/`y` in Prozent der Bildfläche. Standardmäßig begrenzt auf den
- *   Bereich, in dem das Bild den Node noch vollständig bedeckt.
+ *   Bereich, in dem das Bild den Node noch vollständig bedeckt –
+ *   formatangepasst je Achse.
  * - `free` hebt diese Grenze auf: Das Bild darf über den Rand hinaus.
  */
 function normalizeImageFit(fit) {
@@ -1230,12 +1442,15 @@ function normalizeImageFit(fit) {
     Math.max(IMAGE_SCALE_MIN, Number(fit?.scale) || 1)
   )
   const free = fit?.free === true
-  const maxOffset = free ? IMAGE_FREE_OFFSET_MAX : (scale - 1) * 50
+  const limits = free ? null : imagePanLimits(scale)
+  const fallback = free ? IMAGE_FREE_OFFSET_MAX : (scale - 1) * 50
+  const maxX = limits ? limits.x : fallback
+  const maxY = limits ? limits.y : fallback
 
   return {
     scale,
-    x: Math.min(maxOffset, Math.max(-maxOffset, Number(fit?.x) || 0)),
-    y: Math.min(maxOffset, Math.max(-maxOffset, Number(fit?.y) || 0)),
+    x: Math.min(maxX, Math.max(-maxX, Number(fit?.x) || 0)),
+    y: Math.min(maxY, Math.max(-maxY, Number(fit?.y) || 0)),
     free
   }
 }
@@ -1258,6 +1473,7 @@ function toggleFreeImagePan() {
 const imagePointers = new Map()
 let imageDrag = null
 let imagePinch = null
+let imageSaveTimer = null
 
 function resetImageGesture() {
   imagePointers.clear()
@@ -1265,10 +1481,43 @@ function resetImageGesture() {
   imagePinch = null
 }
 
+/**
+ * Auto-Modus: Position sofort in den Node schreiben, ohne „übernehmen“.
+ * Im Menü-Modus bleibt das Speichern beim Bestätigen.
+ */
+function persistImageFit() {
+  if (!props.imageAutoSave) {
+    return
+  }
+
+  clearTimeout(imageSaveTimer)
+  imageSaveTimer = null
+
+  emit(
+    'save-image-fit',
+    props.data.id,
+    {...normalizeImageFit(localImageFit.value)}
+  )
+}
+
+function scheduleImagePersist() {
+  if (!props.imageAutoSave) {
+    return
+  }
+
+  clearTimeout(imageSaveTimer)
+  imageSaveTimer = setTimeout(persistImageFit, 150)
+}
+
 watch(
   () => props.imageEditing,
   editing => {
     if (!editing) {
+      // Auto-Modi: letzten Stand beim Verlassen des Edit-Modus sichern.
+      if (props.imageAutoSave && props.data?.image) {
+        persistImageFit()
+      }
+
       resetImageGesture()
 
       return
@@ -1286,10 +1535,20 @@ const imageCover = computed(
 )
 
 const imageFit = computed(() => (
-  props.imageEditing
-    ? localImageFit.value
-    : normalizeImageFit(props.data.imageFit)
+  normalizeImageFit(
+    props.imageEditing
+      ? localImageFit.value
+      : props.data.imageFit
+  )
 ))
+
+// Nach dem Bild-Load stehen die echten Maße fest: bestehende Offsets auf
+// die formatangepassten Grenzen zurückholen, damit kein Rand aufblitzt.
+watch(coverImageSize, () => {
+  if (props.imageEditing) {
+    localImageFit.value = normalizeImageFit(localImageFit.value)
+  }
+})
 
 const coverImageStyle = computed(() => ({
   transform: `translate(${imageFit.value.x}%, ${imageFit.value.y}%) ` +
@@ -1398,6 +1657,9 @@ function handleImagePointerUp(event) {
 
   if (imagePointers.size === 0) {
     imageDrag = null
+
+    // Drag/Pinch beendet → im Auto-Modus direkt speichern.
+    persistImageFit()
   }
 }
 
@@ -1412,10 +1674,16 @@ function handleImageWheel(event) {
     ...localImageFit.value,
     scale: localImageFit.value.scale * factor
   })
+
+  scheduleImagePersist()
 }
 
 function finishImageEdit() {
-  emit('finish-image-edit', props.data.id, {...localImageFit.value})
+  emit(
+    'finish-image-edit',
+    props.data.id,
+    {...normalizeImageFit(localImageFit.value)}
+  )
 }
 
 
@@ -1471,6 +1739,7 @@ watch(
 
 onUnmounted(() => {
   clearTimeout(progressBumpTimer)
+  clearTimeout(imageSaveTimer)
 })
 
 // Stufen-Anzeige: 0-5. Level 0 hat noch keinen Meilenstein erreicht und
@@ -1795,6 +2064,61 @@ function handlePointerDown(event) {
   if (event?.pointerType !== 'mouse') {
     pointerHover.value = false
   }
+
+  if (event?.pointerType !== 'mouse' && !isNodeControl(event?.target)) {
+    nodeTapStart = {
+      x: event.clientX,
+      y: event.clientY,
+      time: Date.now()
+    }
+  }
+}
+
+// Doppelklick/-tap auf den Node = 2×-Ansicht (ersetzt den Overlay-Button).
+function isNodeControl(target) {
+  return Boolean(target?.closest?.(
+    'button, .q-btn, input, textarea, select, [contenteditable="true"], ' +
+    '.q-menu, .skill-node__menu, .node-resize-handle, .vue-flow__handle'
+  ))
+}
+
+let nodeTapStart = null
+let lastNodeTap = null
+
+function handleNodeDoubleClick(event) {
+  if (
+    !props.showHandles ||
+    isNodeControl(event?.target) ||
+    props.data?.embeddedTreeId
+  ) {
+    return
+  }
+
+  toggleExpanded()
+}
+
+function handleNodePointerUp(event) {
+  if (!props.showHandles || event?.pointerType === 'mouse' || isNodeControl(event?.target)) {
+    return
+  }
+
+  const start = nodeTapStart
+  nodeTapStart = null
+
+  if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12) {
+    return
+  }
+
+  const now = Date.now()
+
+  if (lastNodeTap && now - lastNodeTap.time < 350) {
+    lastNodeTap = null
+    toggleExpanded()
+
+    return
+  }
+
+  lastNodeTap = {time: now}
 }
 
 const collapseButtonRef = ref(null)
@@ -2749,7 +3073,10 @@ const stateLabel = computed(() => {
       width: 100%;
       height: 100%;
 
-      object-fit: cover;
+      // Ganzes Bild zeigen: nichts wird vorab beschnitten. Was durch
+      // Zoom/Verschieben über die Node hinausragt, schneidet der Rahmen
+      // (`overflow: hidden`) ab.
+      object-fit: contain;
 
       transform-origin: center center;
     }
@@ -2757,8 +3084,13 @@ const stateLabel = computed(() => {
     // Bild-Modus: unsichtbare Greiffläche über dem Inhalt.
     .skill-node__image-drag-layer {
       position: absolute;
-      inset: 0;
-      z-index: 7;
+      // Rand (10 px) bleibt für Node-Drag in Vue Flow frei; im Auto-Modus
+      // liegt der Auto-Bildmodus dauerhaft an, sonst wäre der Node nicht
+      // mehr verschiebbar.
+      inset: 10px;
+      // Über dem Bild/Inhalt, aber unter Menü (6), Chevrons (5) und
+      // Resize-Griff (6) – die bleiben im Auto-Modus bedienbar.
+      z-index: 4;
 
       cursor: grab;
 
@@ -3656,6 +3988,22 @@ const stateLabel = computed(() => {
   top: -15px;
   right: -15px;
   z-index: 6;
+}
+
+// Umwandeln: Mode-Toggle + eingerückte Typ-Zeilen (wie Tabs).
+.skill-node__convert-content {
+  padding: 4px 10px;
+}
+
+.skill-node__convert-toggle {
+  width: 100%;
+}
+
+.skill-node__convert-type {
+  min-height: 26px;
+  padding-left: 38px !important;
+
+  font-size: 12px;
 }
 
 // Gemeinsames Design der beiden runden Randbuttons (3-Punkte oben rechts,

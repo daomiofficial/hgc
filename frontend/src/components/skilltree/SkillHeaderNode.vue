@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="rootRef"
     class="skill-header-node"
     :class="{
       'skill-header-node--disabled': isDisabled,
@@ -9,8 +10,10 @@
       'skill-header-node--detail-selected': detailSelected,
       'skill-header-node--collapse-reveal': collapseReveal,
       'skill-header-node--multiline': Boolean(data.multiline),
+      'skill-header-node--sized': Boolean(data.size),
       'skill-header-node--edit': editMode
     }"
+    :style="resizeStyle"
     @pointerenter="handlePointerEnter"
     @pointerleave="handlePointerLeave"
     @pointerdown="handlePointerDown"
@@ -114,7 +117,7 @@
             <q-item
               clickable
               v-close-popup
-              @click="emit('replace-node', data.id)"
+              @click="emit('replace-node', {id: data.id, type: 'skill'})"
             >
               <q-item-section avatar>
                 <q-icon
@@ -164,6 +167,14 @@
       @expand-tree="emit('expand-tree')"
       @expand-folded="emit('expand-folded', $event)"
     />
+
+    <!-- RESIZE (einheitlicher Griff, nur Edit) -->
+    <NodeResizeHandle
+      v-if="editMode && !data.embeddedTreeId"
+      :active="resizing"
+      @start="startResize"
+      @toggle-default="toggleDefaultSize"
+    />
   </div>
 </template>
 
@@ -171,6 +182,8 @@
 import {computed, inject, ref} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
+import NodeResizeHandle from '@/components/skilltree/NodeResizeHandle.vue'
+import {nodeSizeFromData, useNodeResize} from '@/composables/useNodeResize'
 
 const props = defineProps({
   data: {
@@ -205,6 +218,12 @@ const props = defineProps({
   detailSelected: {
     type: Boolean,
     default: false
+  },
+
+  // Canvas-Zoom für 1:1-Resize (Maus-Delta / Zoom).
+  zoom: {
+    type: Number,
+    default: 1
   }
 })
 
@@ -212,6 +231,7 @@ const emit = defineEmits([
   'duplicate-node',
   'copy-node',
   'replace-node',
+  'resize',
   'delete-node',
   'toggle-collapse',
   'toggle-isolate',
@@ -223,6 +243,22 @@ const emit = defineEmits([
 ])
 
 const editMode = inject('skillTreeEditMode', ref(false))
+const rootRef = ref(null)
+
+const resizableSize = computed(
+  () => nodeSizeFromData(props.data, 120, 40)
+)
+
+const {style: resizeStyle, resizing, startResize, toggleDefaultSize} = useNodeResize({
+  enabled: () => editMode.value,
+  size: resizableSize,
+  rootRef,
+  zoom: () => props.zoom,
+  minWidth: 120,
+  minHeight: 40,
+  onEnd: size => emit('resize', size),
+  onReset: () => emit('resize', null)
+})
 
 // Menü liegt im Portal: Button sichtbar halten, solange es offen ist.
 const isMenuOpen = ref(false)
@@ -304,6 +340,14 @@ const canCollapse = computed(
   text-align: center;
 
   cursor: default;
+
+  // Gespeicherte Größe: Inhalt mittig in der gesetzten Fläche.
+  &--sized {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
 
   transition: border-color 0.2s ease,
   box-shadow 0.2s ease;

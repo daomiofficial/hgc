@@ -5,6 +5,8 @@
 - _OpenCode - DeepSeek Flash_
 - _ChatGPT - General Idea Refresh/Reflection_
 
+
+
 ### New Session Formula
 
 lies agent, ai, todo und system map markdown dateien, sowie
@@ -15,6 +17,30 @@ konzentration in dieser session auf:
 xxxx
 
 session title: xxxx
+
+### New Main Feature Formula
+
+bitte für Phase X/Feature planen:
+
+*feature*
+
+analysieren, konzipieren, phase planen, prüfen auf Fehler, rework, fix, und dann:
+
+*more instructions*
+
+### New Side Feature Formula
+
+weiteres Zwischenfeature bitte prüfen:
+
+*feature*
+
+analysieren, konzipieren, phase planen, prüfen auf Fehler, rework, fix, und dann:
+
+*more instructions*
+
+### Zwischenprüfung Prompt
+
+bitte nochmal alle letzten einbauten prüfen, fixen, redundanzen reduzieren, kondensieren.
 
 ## Image Generation Prompts (Templates
 **currently in use**:
@@ -36,6 +62,14 @@ Mood: {MOOD}
 Negative (if unasked for): text, letters, numbers, watermark, signature, frame, border, outer ring,
 circular badge, multiple objects, background scenery, clutter, photorealism,
 blurry, low contrast
+
+### Simple Skill Formula (1:1)
+
+erstelle einen 1:1 format skillNode der das Element:
+
+
+
+beschreibt
 
 ### Skill Formula (1:1 square)
 

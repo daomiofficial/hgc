@@ -606,17 +606,8 @@ body.body--dark .skill-header-node {
   z-index: 2;
 }
 
-/* Overlay-Fl?chen: gleicher Blur wie die Node-Hintergrund-Einstellung. */
-.skill-node__title--pill,
-.skill-node__state,
-.skill-node__corner-btn,
-.skill-node__focus-badge,
-.skill-node__level-badge,
-.skill-node__value-badge,
-.skill-node__xp-badge {
-  -webkit-backdrop-filter: blur(var(--universe-node-blur, 0px));
-  backdrop-filter: blur(var(--universe-node-blur, 0px));
-}
+/* Overlay-Flächen bleiben scharf: Bild, Titel und Badges werden nicht
+   mitgeblurrt; der Blur gilt nur für den Backdrop hinter dem Node. */
 
 /* Blur-Variable auch au?erhalb des Universum-Modus (nur Overlays). */
 .skill-tree--overlay-blur-blur-2 {

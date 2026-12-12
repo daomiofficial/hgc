@@ -5,7 +5,7 @@
       'skill-content-node--edit': editMode,
       'skill-content-node--selected': selected
     }"
-    :style="nodeStyle"
+    :style="resizeStyle"
     @pointerdown.stop
     @pointerenter="onBranchPointerEnter"
     @pointerleave="onBranchPointerLeave"
@@ -26,7 +26,11 @@
     />
 
     <!-- TYP-ICONS (oben links zwischen Rahmen und Inhalt) -->
-    <div class="skill-content-node__types" @pointerdown.stop>
+    <div
+      v-if="data.contentSwitchable !== false"
+      class="skill-content-node__types"
+      @pointerdown.stop
+    >
       <button
         v-for="entry in typeEntries"
         :key="entry.value"
@@ -47,7 +51,11 @@
     </div>
 
     <!-- INHALT -->
-    <div class="skill-content-node__frame">
+    <div
+      class="skill-content-node__frame"
+      :class="{'skill-content-node__frame--empty-editable': editMode && contentEmpty && !data.embeddedTreeId}"
+      @click.stop="openEmptyContentEditor"
+    >
       <template v-if="data.contentType === 'image'">
         <img
           v-if="data.imageUrl"
@@ -185,6 +193,60 @@
             <q-separator v-if="canOpenVideoInDialog && editMode" />
 
             <template v-if="editMode">
+              <q-item-label header>
+                Umwandeln
+              </q-item-label>
+
+              <q-item
+                v-for="entry in typeEntries"
+                :key="entry.value"
+                clickable
+                v-close-popup
+                @click="convertContentType(entry.value)"
+              >
+                <q-item-section avatar>
+                  <q-icon :name="entry.icon" size="16px" />
+                </q-item-section>
+                <q-item-section>{{ entry.label }}</q-item-section>
+              </q-item>
+
+              <q-separator/>
+
+              <q-item
+                clickable
+                v-close-popup
+                @click="convertTarget('skill')"
+              >
+                <q-item-section avatar>
+                  <q-icon name="mdi-star-outline" size="18px" />
+                </q-item-section>
+                <q-item-section>Skill</q-item-section>
+              </q-item>
+
+              <q-item
+                clickable
+                v-close-popup
+                @click="convertTarget('header')"
+              >
+                <q-item-section avatar>
+                  <q-icon name="mdi-format-header-1" size="18px" />
+                </q-item-section>
+                <q-item-section>Header</q-item-section>
+              </q-item>
+
+              <q-item
+                clickable
+                v-close-popup
+                @click="convertTarget('text')"
+              >
+                <q-item-section avatar>
+                  <q-icon name="mdi-card-text-outline" size="18px" />
+                </q-item-section>
+                <q-item-section>Text</q-item-section>
+              </q-item>
+
+              <q-separator/>
+
               <q-item
                 clickable
                 v-close-popup
@@ -224,11 +286,11 @@
     </div>
 
     <!-- RESIZE (nur Edit) -->
-    <div
+    <NodeResizeHandle
       v-if="editMode && !data.embeddedTreeId"
-      class="skill-content-node__resize"
-      aria-label="Größe ändern"
-      @pointerdown.stop.prevent="startResize"
+      :active="resizing"
+      @start="startResize"
+      @toggle-default="toggleDefaultSize"
     />
 
     <Handle
@@ -261,13 +323,16 @@
 </template>
 
 <script setup>
-import {computed, nextTick, onBeforeUnmount, ref, watch} from 'vue'
+import {computed, nextTick, ref, watch} from 'vue'
 import {Handle, Position} from '@vue-flow/core'
 import VideoThumbnail from '@/components/VideoThumbnail.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import NodeBranchControls from '@/components/skilltree/NodeBranchControls.vue'
+import NodeResizeHandle from '@/components/skilltree/NodeResizeHandle.vue'
+import {CONTENT_TYPE_ENTRIES} from '@/utils/skilltree/contentTypes'
 import {useMusicTrackCover} from '@/composables/useMusicTrackCover'
 import {useNodeBranchReveal} from '@/composables/useNodeBranchReveal'
+import {useNodeResize} from '@/composables/useNodeResize'
 
 const props = defineProps({
   data: {
@@ -303,6 +368,7 @@ const emit = defineEmits([
   'open-video',
   'duplicate-node',
   'delete-node',
+  'replace-node',
   'resize',
   'toggle-collapse',
   'toggle-isolate',
@@ -320,16 +386,22 @@ const {reveal: branchReveal, onPointerenter: onBranchPointerEnter, onPointerleav
 const MIN_WIDTH = 180
 const MIN_HEIGHT = 120
 
-const typeEntries = [
-  {value: 'image', label: 'Bild', icon: 'mdi-image-outline'},
-  {value: 'music', label: 'Musik', icon: 'mdi-music-note'},
-  {value: 'video', label: 'Video', icon: 'mdi-play-circle-outline'},
-  {value: 'link', label: 'Link', icon: 'mdi-link-variant'}
-]
+const typeEntries = CONTENT_TYPE_ENTRIES
+
+function convertContentType(contentType) {
+  emit('replace-node', {
+    id: props.data.id,
+    type: 'content',
+    contentType,
+    contentSwitchable: props.data?.contentSwitchable !== false
+  })
+}
+
+function convertTarget(type) {
+  emit('replace-node', {id: props.data.id, type})
+}
 
 const {coverUrl} = useMusicTrackCover(computed(() => props.track))
-
-const liveSize = ref(null)
 
 // Inline-Player: ersetzt das Thumbnail nach dem Play-Klick. Bleibt auch
 // beim Pausieren stehen; erst „ended“ bringt das Thumbnail zurück.
@@ -339,6 +411,30 @@ const inlinePlayerRef = ref(null)
 const canOpenVideoInDialog = computed(
   () => props.data?.contentType === 'video' && Boolean(props.video)
 )
+
+// Leerer Inhalt: Klick auf die Fläche öffnet den Editor (nur Edit-Modus).
+const contentEmpty = computed(() => {
+  switch (props.data?.contentType) {
+    case 'image':
+      return !props.data?.imageUrl
+    case 'music':
+      return !props.track
+    case 'video':
+      return !props.video
+    case 'link':
+      return !props.data?.linkUrl
+    default:
+      return false
+  }
+})
+
+function openEmptyContentEditor() {
+  if (!props.editMode || props.data?.embeddedTreeId || !contentEmpty.value) {
+    return
+  }
+
+  emit('edit-content', props.data.id)
+}
 
 function activateInlineVideo() {
   if (!props.video) {
@@ -377,13 +473,15 @@ const size = computed(() => {
   }
 })
 
-const nodeStyle = computed(() => {
-  const current = liveSize.value ?? size.value
-
-  return {
-    width: `${Math.round(current.width)}px`,
-    height: `${Math.round(current.height)}px`
-  }
+const {style: resizeStyle, resizing, startResize, toggleDefaultSize} = useNodeResize({
+  enabled: () => props.editMode,
+  size,
+  hasCustomSize: () => Boolean(props.data?.size?.width && props.data?.size?.height),
+  zoom: () => props.zoom,
+  minWidth: MIN_WIDTH,
+  minHeight: MIN_HEIGHT,
+  onEnd: size => emit('resize', size),
+  onReset: () => emit('resize', null)
 })
 
 const linkHost = computed(() => {
@@ -425,67 +523,6 @@ function openLink() {
 
   window.open(url, '_blank', 'noopener,noreferrer')
 }
-
-let resizeState = null
-
-function startResize(event) {
-  if (!props.editMode) {
-    return
-  }
-
-  const zoom = props.zoom > 0 ? props.zoom : 1
-
-  resizeState = {
-    startX: event.clientX,
-    startY: event.clientY,
-    width: size.value.width,
-    height: size.value.height,
-    zoom
-  }
-
-  liveSize.value = {...size.value}
-
-  window.addEventListener('pointermove', handleResizeMove)
-  window.addEventListener('pointerup', stopResize, {once: true})
-  window.addEventListener('pointercancel', stopResize, {once: true})
-}
-
-function handleResizeMove(event) {
-  if (!resizeState) {
-    return
-  }
-
-  liveSize.value = {
-    width: Math.max(
-      MIN_WIDTH,
-      resizeState.width + (event.clientX - resizeState.startX) / resizeState.zoom
-    ),
-    height: Math.max(
-      MIN_HEIGHT,
-      resizeState.height + (event.clientY - resizeState.startY) / resizeState.zoom
-    )
-  }
-}
-
-function stopResize() {
-  window.removeEventListener('pointermove', handleResizeMove)
-
-  if (resizeState && liveSize.value) {
-    emit('resize', {
-      width: Math.round(liveSize.value.width),
-      height: Math.round(liveSize.value.height)
-    })
-  }
-
-  resizeState = null
-  liveSize.value = null
-}
-
-onBeforeUnmount(() => {
-  window.removeEventListener('pointermove', handleResizeMove)
-  window.removeEventListener('pointerup', stopResize)
-  window.removeEventListener('pointercancel', stopResize)
-})
 </script>
 
 <style scoped lang="scss">
@@ -572,6 +609,15 @@ onBeforeUnmount(() => {
     border-radius: 12px;
 
     background: rgba(0, 0, 0, 0.03);
+
+    &--empty-editable {
+      cursor: pointer;
+
+      &:hover {
+        border-color: color-mix(in srgb, var(--q-primary) 55%, transparent);
+        background: color-mix(in srgb, var(--q-primary) 6%, transparent);
+      }
+    }
   }
 
   &__image {
@@ -720,28 +766,6 @@ onBeforeUnmount(() => {
     pointer-events: none;
 
     transition: opacity 0.15s ease;
-  }
-
-  &__resize {
-    position: absolute;
-    right: 2px;
-    bottom: 2px;
-    z-index: 6;
-
-    width: 14px;
-    height: 14px;
-
-    border-right: 2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    border-radius: 0 0 4px 0;
-
-    opacity: 0.35;
-
-    cursor: nwse-resize;
-  }
-
-  &__resize:hover {
-    opacity: 0.9;
   }
 
   &:hover .skill-content-node__menu,

@@ -216,6 +216,29 @@
                 </q-tooltip>
               </q-item>
 
+              <q-separator />
+
+              <q-item-label header>
+                Verbindungen
+              </q-item-label>
+
+              <div
+                class="skill-learn-menu__edge-types"
+                @click.stop
+                @pointerdown.stop
+              >
+                <q-option-group
+                  v-model="learningTourEdgeTypes"
+                  :options="learningTourEdgeTypeOptions"
+                  type="checkbox"
+                  dense
+                />
+
+                <div class="skill-learn-menu__edge-hint">
+                  Filter für die Hierarchie-Reihenfolge
+                </div>
+              </div>
+
               <template v-if="learningTourTopNode">
                 <q-separator />
 
@@ -461,6 +484,68 @@
                       unelevated
                       toggle-color="primary"
                     />
+                  </div>
+
+                  <div class="skill-tree-settings__field skill-tree-settings__field--tight">
+                    <q-select
+                      v-model="imageEditMode"
+                      :options="imageEditModeOptions"
+                      emit-value
+                      map-options
+                      dense
+                      outlined
+                      options-dense
+                      hide-bottom-space
+                      label="Bild verschieben & zoomen"
+                      class="skill-tree-settings__select"
+                    />
+
+                    <div class="skill-tree-settings__hint">
+                      Auto: Bilder lassen sich im Edit-Modus direkt ziehen und
+                      zoomen; gespeichert wird automatisch. Die anderen Modi
+                      brauchen den Menüpunkt „Bild verschieben“.
+                    </div>
+                  </div>
+
+                  <div class="skill-tree-settings__field skill-tree-settings__field--tight">
+                    <div class="skill-tree-settings__label">
+                      Bild-Auflösung beim Upload
+                    </div>
+
+                    <BtnTabs
+                      v-model="imageUploadSize"
+                      :options="imageUploadSizeOptions"
+                      spread
+                      class="skill-tree-settings__shape-toggle"
+                    />
+
+                    <div class="skill-tree-settings__hint">
+                      Gilt für Skill-, Klassen- und Inhalte-Bilder. Standard
+                      1024 px; 2K/4K nur bei Bedarf (mehr Speicher).
+                    </div>
+                  </div>
+
+                  <div
+                    class="skill-tree-settings__field skill-tree-settings__field--inline skill-tree-settings__toggle-row"
+                    @click="showNodeZoomButton = !showNodeZoomButton"
+                  >
+                    <div class="skill-tree-settings__label">
+                      Vergrößern-Button am Node
+                    </div>
+
+                    <q-toggle
+                      v-model="showNodeZoomButton"
+                      dense
+                      size="32px"
+                      color="primary"
+                      aria-label="Vergrößern-Button am Node anzeigen"
+                      @click.stop
+                    />
+                  </div>
+
+                  <div class="skill-tree-settings__hint">
+                    Standard aus – Doppelklick oder Doppeltipp auf den Node
+                    vergrößert ihn auf 2×.
                   </div>
 
                   <div class="skill-tree-settings__field skill-tree-settings__field--tight">
@@ -1569,7 +1654,7 @@
                 </q-item-section>
 
                 <q-item-section>
-                  <q-item-label>Neuer Header</q-item-label>
+                  <q-item-label>Header</q-item-label>
                 </q-item-section>
               </q-item>
 
@@ -1585,7 +1670,7 @@
                 </q-item-section>
 
                 <q-item-section>
-                  <q-item-label>Neuer Skill</q-item-label>
+                  <q-item-label>Skill</q-item-label>
                 </q-item-section>
               </q-item>
 
@@ -1601,7 +1686,7 @@
                 </q-item-section>
 
                 <q-item-section>
-                  <q-item-label>Neuer Text</q-item-label>
+                  <q-item-label>Text</q-item-label>
                 </q-item-section>
               </q-item>
 
@@ -1617,7 +1702,7 @@
                 </q-item-section>
 
                 <q-item-section>
-                  <q-item-label>Neuer Inhalt</q-item-label>
+                  <q-item-label>Inhalt</q-item-label>
                 </q-item-section>
               </q-item>
 
@@ -1633,7 +1718,7 @@
                 </q-item-section>
 
                 <q-item-section>
-                  <q-item-label>Neuer Teleport</q-item-label>
+                  <q-item-label>Teleport</q-item-label>
                 </q-item-section>
               </q-item>
 
@@ -1649,7 +1734,7 @@
                 </q-item-section>
 
                 <q-item-section>
-                  <q-item-label>Neue Klasse</q-item-label>
+                  <q-item-label>Klasse</q-item-label>
                 </q-item-section>
               </q-item>
 
@@ -2443,7 +2528,7 @@
       :edge-types="edgeTypes"
       :min-zoom="minZoom"
       :max-zoom="8"
-      :only-render-visible-elements="!renderAllNodes && treeMode !== 'universe'"
+      :only-render-visible-elements="!renderAllNodes && !layoutRenderLock && treeMode !== 'universe'"
       :select-nodes-on-drag="false"
       :elevate-nodes-on-select="false"
       :elevate-edges-on-select="false"
@@ -4194,6 +4279,7 @@
     <ContentNodeDialog
       v-model="showContentNodeDialog"
       :data="contentNodeData"
+      :max-dimension="imageUploadSize"
       @save="saveContentNode"
     />
 
@@ -4907,6 +4993,7 @@ import SkillEdge from '@/components/skilltree/SkillEdge.vue'
 import SkillTreeMenu from '@/components/skilltree/SkillTreeMenu.vue'
 import SkillContentSettings from '@/components/skilltree/SkillContentSettings.vue'
 import SkillProgressDialog from '@/components/skilltree/SkillProgressDialog.vue'
+import {mdiAxis, mdiSitemapOutline} from '@quasar/extras/mdi-v7'
 import LearningTourAutoMenu from '@/components/skilltree/LearningTourAutoMenu.vue'
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 import DialogShell from '@/components/dialog/DialogShell.vue'
@@ -4959,7 +5046,7 @@ import {videoMinutes} from '@/utils/skilltree/trackingRewards'
 import {getTrackingRates} from '@/services/skilltree/trackingRewardSettings'
 import {extractYouTubeId} from '@/utils/youtube'
 import {getVideoKey} from '@/utils/videoIdentity'
-import {readImageFileAsDataUrl} from '@/utils/imageUtils'
+import {readImageFileAsDataUrl, recompressImageDataUrl} from '@/utils/imageUtils'
 import {getLocalDateKey} from '@/utils/dateUtils'
 import {isRichTextEmpty} from '@/utils/richText'
 import {
@@ -5242,6 +5329,60 @@ const defaultTreeView = computed({
 const defaultTreeViewOptions = [
   {label: 'Ganzer Tree', value: 'full'},
   {label: 'Erster Skill', value: 'first-skill'}
+]
+
+// Bild verschieben/Zoomen im Edit-Modus: Auto = ohne Menü, direkt gespeichert.
+const imageEditMode = computed({
+  get: () => {
+    const value = treeAppearanceEntry().imageEditMode
+
+    return ['menu-auto', 'menu-confirm'].includes(value) ? value : 'auto'
+  },
+  set: value => setTreeAppearanceField(
+    'imageEditMode',
+    ['menu-auto', 'menu-confirm'].includes(value) ? value : 'auto'
+  )
+})
+
+const imageEditModeOptions = [
+  {label: 'Auto – ohne Menü, direkt gespeichert', value: 'auto'},
+  {label: 'Nur über Menü, automatisch gespeichert', value: 'menu-auto'},
+  {label: 'Nur über Menü, mit Bestätigung', value: 'menu-confirm'}
+]
+
+const imageAutoEdit = computed(() => imageEditMode.value === 'auto')
+const imageAutoSave = computed(() => imageEditMode.value !== 'menu-confirm')
+
+// Overlay-Vergrößern-Button pro Tree (Default aus; Doppelklick/-tap reicht).
+const showNodeZoomButton = computed({
+  get: () => treeAppearanceEntry().showNodeZoomButton === true,
+  set: value => setTreeAppearanceField('showNodeZoomButton', value === true)
+})
+
+const IMAGE_UPLOAD_SIZES = [512, 1024, 2048, 4096]
+
+// Upload-Auflösung pro Tree: 512 px, 1024 px (Default) oder 2K.
+const imageUploadSize = computed({
+  get: () => {
+    const value = Number(treeAppearanceEntry().imageUploadSize)
+
+    return IMAGE_UPLOAD_SIZES.includes(value) ? value : 1024
+  },
+  set: value => {
+    const size = Number(value)
+
+    setTreeAppearanceField(
+      'imageUploadSize',
+      IMAGE_UPLOAD_SIZES.includes(size) ? size : 1024
+    )
+  }
+})
+
+const imageUploadSizeOptions = [
+  {label: '512 px', value: 512},
+  {label: '1024 px', value: 1024},
+  {label: '2K', value: 2048},
+  {label: '4K', value: 4096}
 ]
 
 const uiPaddingOptions = [
@@ -6258,6 +6399,14 @@ const zoomFocusNodeId = ref(null)
 
 // Node, dessen Bildhintergrund gerade verschoben/gezoomt wird (Edit-Modus).
 const imageEditNodeId = ref(null)
+
+// Beim Wechsel in den View-Modus endet auch das Menü-basierte Bild-Verschieben.
+// Der Node speichert vorher automatisch (Modus „menu-auto“/„auto“).
+watch(isEditMode, active => {
+  if (!active) {
+    imageEditNodeId.value = null
+  }
+})
 const showContentSettings = ref(false)
 const showContentNodeDialog = ref(false)
 const contentNodeId = ref('')
@@ -7423,7 +7572,10 @@ function SkillNodeWithDesign(props) {
     branchCollapsed: Boolean(props.data?.branchCollapsed),
     foldedDescendants: props.data?.foldedDescendants ?? [],
     isolated: isolatedNodeId.value === props.data.id,
-    imageEditing: imageEditNodeId.value === props.data.id,
+    imageEditing: imageEditNodeId.value === props.data.id ||
+      (imageAutoEdit.value && isEditMode.value && Boolean(props.data?.image)),
+    imageAutoSave: imageAutoSave.value,
+    imageEditActionVisible: !imageAutoEdit.value,
     masteryShine: skillTreeSettingsStore.masteryShine,
     masteryDisplayMode: resolveMasteryDisplay(props.data),
     xpDisplayMode: resolveXpDisplay(props.data),
@@ -7432,8 +7584,10 @@ function SkillNodeWithDesign(props) {
     levelNamingStyle: skillTreeSettingsStore.levelNamingStyle,
     coverLayout: skillTreeSettingsStore.coverLayout,
     treeMode: treeMode.value,
+    zoom: viewportZoom.value,
     transparentMode: skillTreeSettingsStore.transparentMode,
     hoverHighlight: skillTreeSettingsStore.hoverHighlight,
+    showNodeZoomButton: showNodeZoomButton.value,
     detailSelected: Boolean(props.data?.detailSelected),
     onSkillOrbClick: () => {
       if (!embedded) {
@@ -7485,6 +7639,11 @@ function SkillNodeWithDesign(props) {
         imageEditNodeId.value = nodeId
       }
     },
+    onSaveImageFit: (nodeId, fit) => {
+      if (!embedded) {
+        setNodeImageFit(nodeId, fit)
+      }
+    },
     onResetImageFit: nodeId => {
       if (!embedded) {
         resetNodeImageFit(nodeId)
@@ -7495,6 +7654,7 @@ function SkillNodeWithDesign(props) {
         finishNodeImageEdit(nodeId, fit)
       }
     },
+    onResize: nodeResizeHandler(props.data.id, embedded),
     onDuplicateNode: nodeId => {
       if (!embedded) {
         duplicateSkill(nodeId)
@@ -7525,6 +7685,7 @@ function SkillClassNodeWithActions(props) {
     ...props,
     ...branchControlHandlers(props),
     editMode: isEditMode.value,
+    zoom: viewportZoom.value,
     onUpdateData: patch => {
       if (!embedded) {
         updateTextNode(props.data.id, patch)
@@ -7535,6 +7696,7 @@ function SkillClassNodeWithActions(props) {
         duplicateSkill(nodeId)
       }
     },
+    onResize: nodeResizeHandler(props.data.id, embedded),
     onDeleteNode: nodeId => {
       if (!embedded) {
         requestDeleteSkill(nodeId)
@@ -7547,12 +7709,17 @@ function SkillTeleportNodeWithActions(props) {
   return h(SkillTeleportNode, {
     ...props,
     editMode: isEditMode.value,
+    zoom: viewportZoom.value,
     onOpen: data => openTeleportTarget(data),
     onDuplicate: nodeId => {
       if (!props.data?.embeddedTreeId) {
         duplicateSkill(nodeId)
       }
     },
+    onResize: nodeResizeHandler(
+      props.data.id,
+      Boolean(props.data?.embeddedTreeId)
+    ),
     onDelete: nodeId => {
       if (!props.data?.embeddedTreeId) {
         requestDeleteSkill(nodeId)
@@ -7568,10 +7735,10 @@ function SkillHeaderNodeWithActions(props) {
     ...props,
     ...branchControlHandlers(props),
     collapsed: Boolean(props.data?.collapsed),
-    descendantCount: props.data?.descendantCount ?? 0,
-    branchCollapsed: Boolean(props.data?.branchCollapsed),
+    descendantCount: props.data?.descendantCount ?? 0,    branchCollapsed: Boolean(props.data?.branchCollapsed),
     foldedDescendants: props.data?.foldedDescendants ?? [],
     detailSelected: Boolean(props.data?.detailSelected),
+    zoom: viewportZoom.value,
     onToggleCollapse: nodeId => {
       if (!embedded) {
         toggleNodeCollapse(nodeId)
@@ -7612,6 +7779,7 @@ function SkillHeaderNodeWithActions(props) {
         copySkill(nodeId)
       }
     },
+    onResize: nodeResizeHandler(props.data.id, embedded),
     onReplaceNode: nodeId => {
       if (!embedded) {
         replaceNodeType(nodeId)
@@ -7631,6 +7799,7 @@ function SkillExternalLinkNodeWithActions(props) {
   return h(SkillExternalLinkNode, {
     ...props,
     ...branchControlHandlers(props),
+    zoom: viewportZoom.value,
     onOpenLink: url => {
       const safeUrl = normalizeExternalUrl(url)
 
@@ -7643,6 +7812,7 @@ function SkillExternalLinkNodeWithActions(props) {
         openExternalLinkDialog(nodeId)
       }
     },
+    onResize: nodeResizeHandler(props.data.id, embedded),
     onDeleteNode: nodeId => {
       if (!embedded) {
         requestDeleteSkill(nodeId)
@@ -7669,14 +7839,15 @@ function SkillTextNodeWithActions(props) {
         updateTextNode(props.data.id, {description: value})
       }
     },
-    onResize: size => {
-      if (!embedded) {
-        updateNodeSize(props.data.id, size)
-      }
-    },
+    onResize: nodeResizeHandler(props.data.id, embedded),
     onDuplicateNode: nodeId => {
       if (!embedded) {
         duplicateSkill(nodeId)
+      }
+    },
+    onReplaceNode: payload => {
+      if (!embedded) {
+        replaceNodeType(payload)
       }
     },
     onDeleteNode: nodeId => {
@@ -7719,14 +7890,15 @@ function SkillContentNodeWithActions(props) {
         openContentVideo(video)
       }
     },
-    onResize: size => {
-      if (!embedded) {
-        updateNodeSize(props.data.id, size)
-      }
-    },
+    onResize: nodeResizeHandler(props.data.id, embedded),
     onDuplicateNode: nodeId => {
       if (!embedded) {
         duplicateSkill(nodeId)
+      }
+    },
+    onReplaceNode: payload => {
+      if (!embedded) {
+        replaceNodeType(payload)
       }
     },
     onDeleteNode: nodeId => {
@@ -8694,6 +8866,9 @@ const stateActionTooltip = computed(() => {
 // außerhalb des Viewports neu vermessen werden (nodeDimensions) und danach
 // korrekt positioniert sind. Danach wieder Viewport-Culling aktivieren.
 const renderAllNodes = ref(false)
+// Während „Layout anwenden“/Fit: alle Nodes rendern, damit auch Nodes
+// außerhalb des Viewports live mitwandern (danach wieder Culling).
+const layoutRenderLock = ref(false)
 
 // ── Eingebettete Sub-Trees (Step 3, read-only) ───────────────────────────
 
@@ -10688,6 +10863,113 @@ function collapseSubtreesOfTree(skillTreeId) {
   }
 }
 
+function treeImageUploadSize(treeId) {
+  const value = Number(
+    skillTreeSettingsStore.treeAppearance?.[treeId]?.imageUploadSize
+  )
+
+  return [512, 1024, 2048, 4096].includes(value) ? value : 1024
+}
+
+const imageRecompressRunning = new Set()
+
+function isStoredImageDataUrl(value) {
+  return typeof value === 'string' && value.startsWith('data:image/')
+}
+
+/**
+ * Einmalige Migration alter Uploads: re-encodiert gespeicherte Data-URLs
+ * mit der aktuellen Tree-Auflösung/Qualität. Kann keine verlorenen Pixel
+ * zurückholen (alte 192-px-Uploads bleiben klein), verhindert aber
+ * unnötigen Ballast und hebt die Qualität bei ausreichend großen Quellen.
+ */
+async function recompressTreeImages(treeId) {
+  const target = treeImageUploadSize(treeId)
+  const key = `v1:${target}`
+  const entry = skillTreeSettingsStore.treeAppearance?.[treeId] ?? {}
+
+  if (
+    entry.imageCompression === key ||
+    imageRecompressRunning.has(treeId) ||
+    isEditMode.value ||
+    loadedTreeId.value !== treeId
+  ) {
+    return
+  }
+
+  imageRecompressRunning.add(treeId)
+
+  try {
+    const patches = new Map()
+
+    for (const node of nodes.value) {
+      const data = node?.data
+
+      if (!data) {
+        continue
+      }
+
+      const patch = []
+
+      for (const field of ['image', 'imageUrl']) {
+        if (!isStoredImageDataUrl(data[field])) {
+          continue
+        }
+
+        const from = data[field]
+        const next = await recompressImageDataUrl(from, {
+          maxDimension: target,
+          quality: 0.9
+        })
+
+        if (next !== from) {
+          patch.push({field, from, to: next})
+        }
+      }
+
+      if (patch.length > 0) {
+        patches.set(node.id, patch)
+      }
+    }
+
+    if (loadedTreeId.value !== treeId) {
+      return
+    }
+
+    if (patches.size > 0) {
+      nodes.value = nodes.value.map(node => {
+        const entries = patches.get(node.id)
+
+        if (!entries) {
+          return node
+        }
+
+        const data = {...node.data}
+
+        for (const {field, from, to} of entries) {
+          // Nur ersetzen, wenn der Node inzwischen nicht geändert wurde.
+          if (data[field] === from) {
+            data[field] = to
+          }
+        }
+
+        return {...node, data}
+      })
+    }
+
+    setTreeAppearanceField('imageCompression', key)
+  } finally {
+    imageRecompressRunning.delete(treeId)
+  }
+}
+
+function scheduleTreeImageRecompression(treeId) {
+  // Nach dem ersten Render starten, damit der Tree sichtbar wird.
+  window.setTimeout(() => {
+    recompressTreeImages(treeId)
+  }, 700)
+}
+
 function loadSkillTree(skillTreeId) {
   const skillTree = allSkillTrees.value[skillTreeId]
 
@@ -10724,6 +11006,7 @@ function loadSkillTree(skillTreeId) {
   // Jeder Tree-Ladevorgang (Start, Wechsel) holt die Ansicht heran.
   // Deep-Links brechen den Fit direkt danach bewusst ab.
   scheduleTreeFit()
+  scheduleTreeImageRecompression(skillTreeId)
 }
 
 /**
@@ -12213,6 +12496,7 @@ const FLAT_NODE_DATA_FIELDS = [
   'multiline',
   'embeddedTreeId',
   'contentType',
+  'contentSwitchable',
   'imageUrl',
   'linkUrl',
   'linkTitle',
@@ -12320,6 +12604,7 @@ function importedNodeDefaults(type) {
     case 'content':
       return {
         contentType: 'link',
+        contentSwitchable: true,
         linkUrl: '',
         linkTitle: '',
         imageUrl: '',
@@ -13278,6 +13563,14 @@ function updateNodeSize(nodeId, size) {
   updateTextNode(nodeId, {size})
 }
 
+function nodeResizeHandler(nodeId, embedded) {
+  return size => {
+    if (!embedded) {
+      updateNodeSize(nodeId, size)
+    }
+  }
+}
+
 function addContentNode() {
   if (!isEditMode.value) {
     return
@@ -13292,6 +13585,7 @@ function addContentNode() {
     data: {
       id,
       contentType: 'image',
+      contentSwitchable: true,
       imageUrl: '',
       musicTrackId: '',
       videoSource: 'youtube',
@@ -13455,56 +13749,174 @@ function duplicateSkill(nodeId) {
   selectedNode.value = clone
 }
 
+function firstVideoContentBlock(content) {
+  return (Array.isArray(content) ? content : []).find(
+    block => block?.type === 'youtube' || block?.type === 'video'
+  ) || null
+}
+
+function contentVideoFields(data) {
+  const block = firstVideoContentBlock(data?.content)
+
+  if (block) {
+    const isLocal = block.type === 'video'
+    const id = block.videoId || block.youtubeId || ''
+
+    return {
+      videoSource: isLocal ? 'local' : 'youtube',
+      videoId: id,
+      videoUrl: isLocal
+        ? (data?.videoUrl || '')
+        : (id ? `https://www.youtube.com/watch?v=${id}` : '')
+    }
+  }
+
+  return {
+    videoSource: data?.videoSource === 'local' ? 'local' : 'youtube',
+    videoId: data?.videoId || '',
+    videoUrl: data?.videoUrl || ''
+  }
+}
+
+function skillContentBlockFromContent(data) {
+  if (!data?.videoUrl && !data?.videoId) {
+    return null
+  }
+
+  if (data.videoSource === 'local' && data.videoId) {
+    return {
+      id: crypto.randomUUID(),
+      type: 'video',
+      videoId: data.videoId,
+      category: data.category || null,
+      trainingType: data.trainingType || 'follow'
+    }
+  }
+
+  const youtubeId = extractYouTubeId(data.videoUrl || data.videoId)
+
+  if (!youtubeId) {
+    return null
+  }
+
+  return {
+    id: crypto.randomUUID(),
+    type: 'youtube',
+    videoId: youtubeId,
+    category: data.category || null,
+    trainingType: data.trainingType || 'follow'
+  }
+}
+
 /**
- * Ersetzt einen Skill durch einen Header (oder umgekehrt) an derselben
- * Position. ID, Titel und alle Verbindungen bleiben erhalten.
+ * Wandelt einen Node an derselben Position in einen anderen Typ um.
+ * ID, Titel und alle Verbindungen bleiben erhalten.
  *
- * Skill → Header: Alle Skill-Daten (Beschreibung, Icon, Bild, Rarity,
- * Mastery, Status, Inhalte) entfallen.
- * Header → Skill: Frischer Skill mit Default-Werten, nur der Titel bleibt.
+ * Die vorhandenen Daten bleiben vollständig gespeichert — der neue Typ
+ * blendet nur aus, was er nicht zeigt. Dadurch ist jede Umwandlung
+ * verlustfrei umkehrbar (Bild bleibt Bild, Text bleibt Text, Header
+ * behält seine Skill-Daten im Hintergrund).
+ *
+ * @param {{id: string, type: string, contentType?: string,
+ *   contentSwitchable?: boolean}|string} payload Node-ID oder Ziel-Typ
  */
-function replaceNodeType(nodeId) {
+function replaceNodeType(payload) {
   if (!isEditMode.value) {
     return
   }
 
+  const nodeId = typeof payload === 'string' ? payload : payload?.id
+  const requestedType = typeof payload === 'object' ? payload?.type : null
+  const requestedContentType = typeof payload === 'object' ? payload?.contentType : null
+  const requestedSwitchable = typeof payload === 'object' ? payload?.contentSwitchable : null
   const source = nodes.value.find(item => item.id === nodeId)
 
   if (!source) {
     return
   }
 
-  const isHeader = source.type === 'header'
-  const title = source.data?.title ?? ''
-  const nextType = isHeader ? 'skill' : 'header'
+  const nextType = requestedType || (source.type === 'header' ? 'skill' : 'header')
+  const retargetContent = nextType === 'content' && source.type === 'content'
 
-  // Skill → Header verwirft die Inhalte: Quellen-Verlinkung vorher lösen.
-  if (!isHeader) {
-    releaseSkillSources({
-      skillId: source.id,
-      content: source.data?.content
+  if (
+    !['skill', 'header', 'text', 'content'].includes(nextType) ||
+    (nextType === source.type && !retargetContent)
+  ) {
+    return
+  }
+
+  const title = source.data?.title ?? ''
+  const nextData = {
+    ...source.data,
+    id: source.id,
+    title
+  }
+
+  if (nextType === 'skill') {
+    // Aus Inhalt kommt das Cover-Bild, das erste Video wird zum ersten
+    // Inhalts-Video; Titel/Beschreibung bleiben als Superset erhalten.
+    if (source.type === 'content') {
+      nextData.title = nextData.title || nextData.linkTitle || 'Skill'
+      nextData.image = nextData.image || nextData.imageUrl || ''
+      nextData.description = nextData.description ?? ''
+
+      if (!Array.isArray(nextData.content) || nextData.content.length === 0) {
+        const block = skillContentBlockFromContent(nextData)
+
+        nextData.content = block ? [block] : []
+      }
+    }
+
+    Object.assign(nextData, {
+      description: nextData.description ?? '',
+      icon: nextData.icon || '✨',
+      image: nextData.image || nextData.imageUrl || '',
+      rarity: nextData.rarity || 'common',
+      state: nextData.state || 'available',
+      content: Array.isArray(nextData.content) ? nextData.content : [],
+      ...createDefaultSkillProgress(),
+      xp: nextData.xp ?? 0,
+      progressDisplay: nextData.progressDisplay ?? {
+        mastery: null,
+        xp: null
+      }
     })
   }
-  const nextData = isHeader
-    ? {
-      id: source.id,
-      title,
-      description: '',
-      icon: '',
-      image: '',
-      rarity: 'common',
-      mastery: 0,
-      state: 'available',
-      content: []
+
+  if (nextType === 'text') {
+    nextData.description = nextData.description ?? ''
+    nextData.size = nextData.size ?? {
+      width: 300,
+      height: 160
     }
-    : {
-      id: source.id,
-      title,
-      state: 'available',
-      scopeRoot: false,
-      ...createDefaultSkillProgress(),
-      content: []
+  }
+
+  if (nextType === 'content') {
+    const video = contentVideoFields(nextData)
+    const derivedType = nextData.image
+      ? 'image'
+      : (video.videoId ? 'video' : (nextData.linkUrl ? 'link' : 'image'))
+    const contentType = requestedContentType || nextData.contentType || derivedType
+
+    nextData.contentType = ['image', 'music', 'video', 'link'].includes(contentType)
+      ? contentType
+      : 'image'
+    nextData.contentSwitchable = requestedSwitchable ?? nextData.contentSwitchable ?? true
+    nextData.imageUrl = nextData.imageUrl || nextData.image || ''
+
+    if (nextData.contentType === 'video') {
+      Object.assign(nextData, video)
     }
+
+    if (nextData.contentType === 'link' && !nextData.linkTitle) {
+      nextData.linkTitle = nextData.title || ''
+    }
+
+    nextData.size = nextData.size ?? {
+      width: 300,
+      height: 200
+    }
+  }
 
   const replacement = {
     ...source,
@@ -13521,14 +13933,19 @@ function replaceNodeType(nodeId) {
   updateSkillAvailability()
   refreshSelectedNode()
 
-  // Andere Node-Komponente (Header ↔ Skill) hat andere Handles → neu messen.
+  // Andere Node-Komponente hat andere Handles → neu messen.
   nextTick(() => updateNodeInternals())
+
+  const typeLabels = {
+    skill: 'ein Skill',
+    header: 'ein Header',
+    text: 'ein Text',
+    content: 'ein Inhalt'
+  }
 
   Notify.create({
     type: 'positive',
-    message: isHeader
-      ? `„${title}“ ist jetzt ein Skill.`
-      : `„${title}“ ist jetzt ein Header.`
+    message: `„${title || 'Node'}“ ist jetzt ${typeLabels[nextType]}.`
   })
 }
 
@@ -13754,7 +14171,8 @@ function markSkillSourceUsed(block) {
 /**
  * Speichert die Bildposition (Pan/Zoom) eines Nodes im Node-Datensatz.
  * `imageFit = {x, y, scale}` (Prozent/Scale) – dadurch reproduzierbar.
- */function setNodeImageFit(nodeId, fit) {
+ */
+function setNodeImageFit(nodeId, fit) {
   nodes.value = nodes.value.map(node => {
     if (node.id !== nodeId) {
       return node
@@ -13803,7 +14221,10 @@ async function uploadSkillImageFile(file) {
   isUploadingSkillImage.value = true
 
   try {
-    const dataUrl = await readImageFileAsDataUrl(file)
+    const dataUrl = await readImageFileAsDataUrl(file, {
+      maxDimension: imageUploadSize.value,
+      quality: 0.9
+    })
 
     // Während des Verkleinerns kann ein anderer Node ausgewählt worden
     // sein – dann das Bild nicht am falschen Node landen lassen.
@@ -13895,8 +14316,8 @@ async function handleClassImageFile(file) {
 
   try {
     const dataUrl = await readImageFileAsDataUrl(file, {
-      maxDimension: 512,
-      quality: 0.86
+      maxDimension: imageUploadSize.value,
+      quality: 0.9
     })
 
     if (selectedNode.value?.id !== targetNodeId) {
@@ -15719,18 +16140,40 @@ function layoutUniverseNodes(strategy) {
   })
 }
 
-function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
-  const selected = normalizeLayoutStrategy(strategy)
+async function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
+  let selected = normalizeLayoutStrategy(strategy)
+  const previousRenderLock = layoutRenderLock.value
+
+  layoutRenderLock.value = true
+
+  const releaseLayoutRender = () => {
+    // Erst nach dem Fit wieder culling aktivieren.
+    window.requestAnimationFrame(() => {
+      layoutRenderLock.value = previousRenderLock
+    })
+  }
+
+  // Offscreen-Nodes waren nie gemountet → erst alle rendern, dann messen.
+  // Sonst rechnet das Layout mit DEFAULT_NODE_SIZE und die Nodes überlappen.
+  await nextTick()
+  await new Promise(resolve => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(resolve)
+    })
+  })
+  updateNodeInternals()
+  await nextTick()
 
   if (selected.startsWith('universe-')) {
     if (treeMode.value === 'universe') {
       layoutUniverseNodes(selected)
+      releaseLayoutRender()
+
       return
     }
 
     // Universe-Strategie außerhalb des Universe-Modus → normales Baum-Layout.
-    layoutNodes('tree')
-    return
+    selected = 'tree'
   }
 
   const spacing = layoutSpacingSettings()
@@ -16168,16 +16611,21 @@ function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) {
       layoutSubtreeOrigins.value = {}
     }
 
-    // Ergebnis in den Blick holen – bei Auswahl auf diese Nodes, sonst
-    // auf den gesamten Layout-Inhalt (inkl. Karten/Frames).
+    // Layout-Ergebnis immer als Ganzes in den Blick holen („Alles anpassen“).
     const selectedBounds = layoutBoundsForNodes(
       selectedIdsAtStart,
       targetPositions
     )
 
-    if (hasSelectedSkill && selectedBounds) {
+    if (contentBounds) {
+      fitLayoutContent(contentBounds)
+    } else if (hasSelectedSkill && selectedBounds) {
       fitLayoutContent(selectedBounds)
+    } else {
+      scheduleTreeFit()
     }
+
+    releaseLayoutRender()
   }
 
   requestAnimationFrame(animate)
@@ -16489,6 +16937,21 @@ function cycleLearningTourName() {
     (learningTourNameIndex.value + 1) % learningTourNameKeys.length
 }
 
+const learningTourEdgeTypeOptions = [
+  {label: 'Voraussetzung', value: 'prerequisite'},
+  {label: 'Empfohlen', value: 'recommended'},
+  {label: 'Möglichkeit', value: 'possibility'},
+  {label: 'Verwandt', value: 'related'}
+]
+
+// Welche Verbindungen die Hierarchie-Reihenfolge bilden (Default: die drei
+// Lern-Kanten; „Verwandt“ ist optional).
+const learningTourEdgeTypes = ref([
+  'prerequisite',
+  'recommended',
+  'possibility'
+])
+
 const learningTour = ref({
   active: false,
   mode: 'hierarchy',
@@ -16582,8 +17045,15 @@ function learningTourSkillMap() {
 
 function learningTourChildMap(skillMap) {
   const adjacency = new Map()
+  const allowedTypes = new Set(learningTourEdgeTypes.value)
 
   for (const edge of edges.value) {
+    const type = edge.data?.type ?? 'related'
+
+    if (!allowedTypes.has(type)) {
+      continue
+    }
+
     if (!adjacency.has(edge.source)) {
       adjacency.set(edge.source, new Set())
     }
@@ -16631,86 +17101,88 @@ function learningTourChildMap(skillMap) {
   return childMap
 }
 
-function learningTourSortByX(ids, skillMap) {
-  return ids.slice().sort((a, b) => {
-    const left = skillMap.get(a)
-    const right = skillMap.get(b)
-
-    return (left.position.x - right.position.x) ||
-      (left.position.y - right.position.y)
-  })
-}
-
 /**
- * Hierarchie-Lauf: pro Strang Layer für Layer abwärts. Ohne Start-Node
- * beginnen alle Wurzeln (Strings) von links nach rechts; mit Start-Node
- * nur dessen Teilbaum. Mehrere Unter-Trees einer Ebene laufen in
- * X-Reihenfolge (links → rechts).
+ * Hierarchie-Lauf: global Ebene für Ebene (Top-Down), innerhalb einer Ebene
+ * in Leserichtung (oben → unten, links → rechts). Die Ebenen kommen aus den
+ * in der Lern-Tour gewählten Verbindungstypen (Default: Voraussetzung,
+ * Empfohlen, Möglichkeit). Mit Start-Node nur dessen Teilbaum.
  */
 function buildLearningHierarchyQueue(startNodeId = null) {
   const skillMap = learningTourSkillMap()
   const childMap = learningTourChildMap(skillMap)
-  const starts = []
+  const incoming = new Map([...skillMap.keys()].map(id => [id, 0]))
+
+  for (const children of childMap.values()) {
+    for (const id of children) {
+      incoming.set(id, (incoming.get(id) ?? 0) + 1)
+    }
+  }
+
+  // Ebene = längster Weg von einer Wurzel (Kahn, zyklensicher).
+  const depth = new Map([...skillMap.keys()].map(id => [id, 0]))
+  const queue = [...skillMap.keys()].filter(id => (incoming.get(id) ?? 0) === 0)
+
+  for (let index = 0; index < queue.length; index++) {
+    const id = queue[index]
+    const nextDepth = (depth.get(id) ?? 0) + 1
+
+    for (const childId of childMap.get(id) ?? []) {
+      depth.set(childId, Math.max(depth.get(childId) ?? 0, nextDepth))
+      incoming.set(childId, (incoming.get(childId) ?? 1) - 1)
+
+      if ((incoming.get(childId) ?? 0) === 0) {
+        queue.push(childId)
+      }
+    }
+  }
+
+  // Zyklische Reste erhalten die Tiefe ihrer Eltern (best effort).
+  for (const id of skillMap.keys()) {
+    if ((incoming.get(id) ?? 0) <= 0) {
+      continue
+    }
+
+    let parentDepth = 0
+
+    for (const [parentId, children] of childMap.entries()) {
+      if (children.has(id)) {
+        parentDepth = Math.max(parentDepth, (depth.get(parentId) ?? 0) + 1)
+      }
+    }
+
+    depth.set(id, parentDepth)
+  }
+
+  let allowed = new Set(skillMap.keys())
 
   if (startNodeId && skillMap.has(startNodeId)) {
-    starts.push(skillMap.get(startNodeId))
-  } else {
-    const incoming = new Set()
+    allowed = new Set([startNodeId])
 
-    for (const children of childMap.values()) {
-      for (const id of children) {
-        incoming.add(id)
-      }
-    }
+    const walk = [startNodeId]
 
-    starts.push(
-      ...[...skillMap.values()].filter(node => !incoming.has(node.id))
-    )
-
-    starts.sort(
-      (a, b) => (a.position.x - b.position.x) ||
-        (a.position.y - b.position.y)
-    )
-  }
-
-  const queue = []
-  const visited = new Set()
-
-  for (const start of starts) {
-    let layer = [start.id]
-
-    while (layer.length > 0) {
-      const next = []
-
-      for (const id of layer) {
-        if (visited.has(id)) {
-          continue
+    for (let index = 0; index < walk.length; index++) {
+      for (const childId of childMap.get(walk[index]) ?? []) {
+        if (!allowed.has(childId)) {
+          allowed.add(childId)
+          walk.push(childId)
         }
-
-        visited.add(id)
-        queue.push(id)
-
-        const children = [...(childMap.get(id) ?? [])]
-          .filter(childId => !visited.has(childId))
-
-        next.push(...children)
       }
-
-      layer = learningTourSortByX([...new Set(next)], skillMap)
     }
   }
 
-  // Reste (Zyklen oder getrennte Gruppen) in Lesereihenfolge anhängen.
-  const rest = [...skillMap.values()]
-    .filter(node => !visited.has(node.id))
+  return [...allowed]
+    .map(id => skillMap.get(id))
+    .filter(Boolean)
     .sort(
-      (a, b) => (a.position.y - b.position.y) ||
-        (a.position.x - b.position.x)
+      (a, b) =>
+        ((depth.get(a.id) ?? 0) - (depth.get(b.id) ?? 0)) ||
+        learningTourReadingOrder(a, b)
     )
+}
 
-  queue.push(...rest.map(node => node.id))
-
-  return queue.map(id => skillMap.get(id))
+function learningTourReadingOrder(a, b) {
+  return (a.position.y - b.position.y) ||
+    (a.position.x - b.position.x)
 }
 
 // Drei Tour-Modi: Hierarchie (Default) · Fokus · Shuffle.
@@ -16719,8 +17191,10 @@ function buildLearningTourQueue(mode, startNodeId = null) {
     return learningTourCandidates()
       .filter(node => normalizeFocusTier(node.data?.focusTier) > 0)
       .sort(
-        (a, b) => normalizeFocusTier(b.data?.focusTier) -
-          normalizeFocusTier(a.data?.focusTier)
+        (a, b) =>
+          (normalizeFocusTier(b.data?.focusTier) -
+            normalizeFocusTier(a.data?.focusTier)) ||
+          learningTourReadingOrder(a, b)
       )
   }
 
@@ -16914,9 +17388,20 @@ function startLearningTour(mode = 'hierarchy', options = {}) {
   const queue = buildLearningTourQueue(mode, startNodeId)
 
   if (queue.length === 0) {
+    const focusEmpty = mode === 'focus'
+    const inlineIcon = path => (
+      '<svg viewBox="0 0 24 24" width="14" height="14" ' +
+      'style="vertical-align:-2px;margin-right:3px;fill:currentColor">' +
+      `<path d="${path}"/></svg>`
+    )
+
     Notify.create({
-      type: 'info',
-      message: 'Keine passenden Skills für diese Tour gefunden.',
+      type: focusEmpty ? 'warning' : 'info',
+      html: focusEmpty,
+      message: focusEmpty
+        ? `Kein ${inlineIcon(mdiAxis)}Knoten in diesem ` +
+          `${inlineIcon(mdiSitemapOutline)}Tree fokussiert`
+        : 'Keine passenden Skills für diese Tour gefunden.',
       timeout: 2400
     })
 
@@ -20234,6 +20719,29 @@ body.body--dark .skill-tree--toolbar-transparent-borderless .skill-tree-toolbar 
   border-radius: 6px;
 
   font-size: 12px;
+}
+
+.skill-learn-menu__edge-types {
+  padding: 0 10px 6px;
+
+  .q-option-group {
+    gap: 0;
+  }
+
+  .q-checkbox {
+    min-height: 26px;
+
+    font-size: 12px;
+  }
+}
+
+.skill-learn-menu__edge-hint {
+  margin-top: 2px;
+
+  font-size: 10px;
+  line-height: 1.3;
+
+  opacity: 0.55;
 }
 
 /* Kopfzeile ist ein Umschalter: beide Namen im Wechsel.

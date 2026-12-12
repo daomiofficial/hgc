@@ -50,6 +50,21 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 - **`CHANGELOG.md`** bei nutzer- oder API-sichtbaren Änderungen unter `Unreleased` fortschreiben (eine Zeile pro Änderung, Kategorie Hinzugefügt/Geändert/Behoben/Entfernt). Reine Refactorings und Kommentare gehören nicht hinein.
   - Erzwungen durch `.githooks/pre-commit` (`node scripts/check-changelog.mjs`). Einmalig aktivieren: `git config core.hooksPath .githooks`.
 
+## Todo-Typen & Scrap-Regel (verbindlich)
+
+Zwei getrennte Dinge, nie vermischen — feste Wörter verwenden, nie nur „Todos":
+
+- **`Session-Todo`** = temporär, lebt **nur im Chat** (offene Fragen, Zwischenstände, „Was war hier noch offen?"). **Nie eine Datei.** Wird in der Antwort als „Offene Fragen" geführt und mit dem Chat-Kontext verworfen.
+- **`Backlog` / `TODO.md`** = langfristig/global. Liegt in `TODO.md`; „todo aufschreiben" legt dort an. Erledigtes wandert nach `TODO-ARCHIVE.md`.
+
+**Default-Deutung ohne Zusatz:** „todo", „session todo", „offene fragen", „was ist noch offen" → immer **`Session-Todo`**, niemals `TODO.md`.
+
+**Scrap-Regel:**
+- „todos scrappen", „Reset", „neues Thema" **ohne** Datei-Nennung → **nur `Session-Todo`** löschen. `TODO.md` bleibt unangetastet.
+- Löschen aus `TODO.md` **nur** wenn der Prompt **`TODO.md` ausdrücklich nennt** *und* den konkreten Punkt benennt (z. B. „`TODO.md`, Punkt X entfernen").
+- Bei Unklarheit („das Todo da") → **fragen**, nicht raten; im Zweifel Session-Todo annehmen.
+- Aufräumen/Archivieren der `TODO.md` nie als Nebenwirkung einer anderen Aufgabe; getrennte Ansage nötig.
+
 ## Kommunikation
 
 - **Häppchen statt Langtext:** pro Nachricht 1–3 Themen, dann Reaktion abwarten; gilt besonders für Konzeption und Entscheidungsfragen. Details: `AI-README.md` §1 „Zusammenarbeit".

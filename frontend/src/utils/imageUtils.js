@@ -6,8 +6,8 @@
  * Speicherkontingent sehr schnell sprengen.
  */
 
-const DEFAULT_MAX_DIMENSION = 192
-const DEFAULT_QUALITY = 0.82
+const DEFAULT_MAX_DIMENSION = 1024
+const DEFAULT_QUALITY = 0.9
 const MAX_FILE_SIZE = 20 * 1024 * 1024
 
 function readFileAsDataUrl(file) {
@@ -91,4 +91,61 @@ export async function readImageFileAsDataUrl(file, options = {}) {
   return webp.startsWith('data:image/webp')
     ? webp
     : canvas.toDataURL('image/png')
+}
+
+/**
+ * Re-encodiert eine bereits gespeicherte Data-URL (Migration alter Uploads).
+ * Vergrößert nie künstlich: Ist das Bild kleiner als `maxDimension`, bleiben
+ * die Pixelmaße; nur die Kompression wird erneuert.
+ *
+ * @param {string} source Data-URL
+ * @param {{maxDimension?: number, quality?: number}} [options]
+ * @returns {Promise<string>} Data-URL (bei Fehlern die Quelle)
+ */
+export async function recompressImageDataUrl(source, options = {}) {
+  if (typeof source !== 'string' || !source.startsWith('data:image/')) {
+    return source
+  }
+
+  // Animationen (GIF) und Vektor (SVG) nicht durch Canvas jagen.
+  if (!/^data:image\/(png|jpe?g|webp)/i.test(source)) {
+    return source
+  }
+
+  const maxDimension = options.maxDimension ?? DEFAULT_MAX_DIMENSION
+  const quality = options.quality ?? DEFAULT_QUALITY
+
+  try {
+    const image = await loadImage(source)
+    const scale = Math.min(
+      1,
+      maxDimension / Math.max(image.naturalWidth, image.naturalHeight)
+    )
+    const width = Math.max(1, Math.round(image.naturalWidth * scale))
+    const height = Math.max(1, Math.round(image.naturalHeight * scale))
+    const canvas = document.createElement('canvas')
+
+    canvas.width = width
+    canvas.height = height
+
+    const context = canvas.getContext('2d')
+
+    if (!context) {
+      return source
+    }
+
+    context.imageSmoothingEnabled = true
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(image, 0, 0, width, height)
+
+    const webp = canvas.toDataURL('image/webp', quality)
+    const result = webp.startsWith('data:image/webp')
+      ? webp
+      : canvas.toDataURL('image/png')
+
+    // Kein Speicher-Ballast: nur ersetzen, wenn kleiner oder herunterskaliert.
+    return scale < 1 || result.length < source.length ? result : source
+  } catch {
+    return source
+  }
 }
