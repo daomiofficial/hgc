@@ -42,12 +42,18 @@
               v-if="showVideo"
               class="music-page__video"
             >
-              <!-- YouTube braucht einen iframe; ein natives <video> kann es nicht. -->
-              <iframe
-                :src="videoEmbedUrl"
-                title="YouTube"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowfullscreen
+              <!-- Gemeinsamer VideoPlayer statt nacktem iframe: gleiche
+                   Tastatur/Vollbild/Mini-Gesten wie überall. -->
+              <VideoPlayer
+                :video="currentVideo"
+                :start-time="videoStart"
+                :start-playing="videoAutoplay"
+                @progress="handleStageVideoProgress"
+                @play="handleStageVideoPlay"
+                @pause="handleStageVideoPause"
+                @ended="handleStageVideoEnded"
+                @previous="handleStageVideoPrevious"
+                @next="handleStageVideoNext"
               />
             </div>
 
@@ -379,6 +385,7 @@ import {AppFullscreen, Notify} from 'quasar'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import MusicCover from '@/components/MusicCover.vue'
+import VideoPlayer from '@/components/VideoPlayer.vue'
 import EditTrackDialog from '@/components/music/EditTrackDialog.vue'
 import {useTrackMetadataEditor} from '@/composables/useTrackMetadataEditor'
 
@@ -405,6 +412,9 @@ const {
   playQueue,
   loadQueue,
   togglePlay,
+  pausePlayback,
+  hasNext,
+  next,
   openLibrary,
   focusPlayer,
   removeFromQueue,
@@ -485,25 +495,50 @@ const showVideo = computed(
 const videoStart = ref(0)
 const videoAutoplay = ref(false)
 
-const videoEmbedUrl = computed(() => {
-  const id = currentVideo.value?.youtubeId
+// Letzte gemeldete Video-Sekunde: Basis für die Zeit-Schätzung beim
+// Zurückwechseln aufs Cover (genauer als die Wall-Clock allein).
+const stageVideoTime = ref(0)
 
-  if (!id) {
-    return ''
+function handleStageVideoProgress(payload) {
+  const time = Math.max(0, Number(payload?.currentTime) || 0)
+
+  stageVideoTime.value = time
+  markVideoPlayback(time, true)
+}
+
+function handleStageVideoPlay() {
+  markVideoPlayback(stageVideoTime.value, true)
+
+  // Nie zwei Tonspuren: läuft das Video, pausiert die Audio-Bühne.
+  if (isPlaying.value) {
+    pausePlayback()
   }
+}
 
-  const params = new URLSearchParams({rel: '0'})
+function handleStageVideoPause() {
+  markVideoPlayback(stageVideoTime.value, false)
+}
 
-  if (videoStart.value > 0) {
-    params.set('start', String(Math.floor(videoStart.value)))
+function handleStageVideoEnded() {
+  stageVideoTime.value = 0
+  markVideoPlayback(0, false)
+
+  // Wiedergabeliste: am Video-Ende automatisch zum nächsten Eintrag.
+  if (hasNext.value) {
+    next()
   }
+}
 
-  if (videoAutoplay.value) {
-    params.set('autoplay', '1')
+// Vor/Zurück der Video-Bühne folgt der Queue (nicht der Audio-Heuristik).
+function handleStageVideoNext() {
+  next()
+}
+
+function handleStageVideoPrevious() {
+  if (queueIndex.value > 0) {
+    playQueue(queue.value, queueIndex.value - 1, queueLabel.value)
   }
-
-  return `https://www.youtube-nocookie.com/embed/${id}?${params.toString()}`
-})
+}
 
 const {
   isOpen: miniPlayerOpen,
@@ -568,6 +603,16 @@ watch(videoHandoff, payload => {
 })
 
 /*
+ * Nur eine Tonspur: Startet das Audio (z. B. über die Leiste) wieder, während
+ * die Video-Bühne zu sehen ist, wechselt die Bühne zurück aufs Cover.
+ */
+watch(isPlaying, playing => {
+  if (playing && mediaView.value === 'video') {
+    setMediaView('cover', {time: 0, autoplay: false})
+  }
+})
+
+/*
  * Bühnenwechsel: Video-Start aus `switchTime` (+ Autoplay-Wunsch), beim
  * Zurückwechseln Audio an die geschätzte Video-Sekunde setzen.
  * `musicMediaSwitchMode` entscheidet: weiter oder von vorn.
@@ -605,10 +650,14 @@ watch(mediaView, (view, previous) => {
   videoAutoplay.value = false
 })
 
-// Titelwechsel: Video-Zustand zurücksetzen; ohne Videoquelle zurück aufs Cover.
+// Titelwechsel: Video-Zustand zurücksetzen; im Video-Blick läuft das nächste
+// Video direkt weiter. Ohne Videoquelle zurück aufs Cover.
 watch(currentVideo, video => {
+  const keepVideoStage = mediaView.value === 'video'
+
   videoStart.value = 0
-  videoAutoplay.value = false
+  videoAutoplay.value = keepVideoStage
+  stageVideoTime.value = 0
 
   if (!video) {
     if (mediaView.value === 'video') {

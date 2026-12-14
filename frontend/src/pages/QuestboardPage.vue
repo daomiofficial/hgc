@@ -7,7 +7,25 @@
 <template>
   <q-page>
     <wrapper-card>
-      <wrapper-header title="Questboard"/>
+      <wrapper-header title="Questboard">
+        <template #actions>
+          <!-- Haupt-Zugriffspunkt: der Haupt-Questlog auf `/quests`. -->
+          <q-btn
+            class="toolbar-btn"
+            color="primary"
+            unelevated
+            no-caps
+            icon="mdi-format-list-checks"
+            :label="mainQuestLog?.title || $t('RLGPage.quests.title')"
+            :aria-label="$t('RLGPage.quests.mainQuestLog')"
+            to="/quests"
+          >
+            <q-tooltip :delay="300">
+              {{ $t('RLGPage.quests.mainQuestLog') }}
+            </q-tooltip>
+          </q-btn>
+        </template>
+      </wrapper-header>
 
       <div class="questboard">
         <div class="questboard__board">
@@ -45,6 +63,9 @@
 <script setup>
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
+import {useQuestLogs} from '@/composables/useQuestLogs'
+
+const {mainQuestLog} = useQuestLogs()
 
 const notes = [
   {

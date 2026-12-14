@@ -33,6 +33,7 @@
 - **Skilltree-Node-Größen (12.12.2026, alle Typen):** Ein Griff unten rechts, ein Verhalten: `NodeResizeHandle.vue` + `useNodeResize.js`. Startgröße ist `data.size` oder die gemessene Fläche, Delta wird durch den Canvas-Zoom geteilt, Mindestgrößen je Typ (Skill 120×110, Header 120×40, Klasse 120×120, Text 160×130, Inhalt 180×120, Link 160×48, Teleport 160×80). Gespeichert wird `data.size` beim Loslassen; ohne gespeicherte Größe behalten Skill/Header/… ihre natürliche CSS-Größe. Layout nutzt `data.size`/Messung. **Doppelklick:** Default ↔ letzte User-Größe umschalten; manuelles Ziehen setzt die User-Größe neu.
 - **Skilltree-2×-Ansicht (12.12.2026):** Doppelklick/-tap auf den Skill-Node toggelt `skill-node--expanded` (2×, lokal, nicht persistiert); der Overlay-Button ist pro Tree über `showNodeZoomButton` (Default aus) zuschaltbar.
 - **Subtree-Drag-Button (13.12.2026):** Default-Optik wie der Bulk-Drawer (Primary 38 %, Accent-Rahmen, aktiv voll); altes Grau über globales UI-Setting `subtreeLegacyDesign` (Default aus).
+- **Storyline-Chat Undo/Redo (14.12.2026):** `Strg+Z` = Undo, `Strg+Y` / `Strg+Umschalt+Z` = Redo (Mac: `Cmd`), je **10 Schritte** im Speicher (kein Store/Storage). Tipp-Bursts werden 500 ms gruppiert; Befehle/Vorschläge/Tab-Vervollständigung sind eigene Schritte; Cursor springt ans Ende, Vorschlagsmenü schließt, beim Senden (`resetComposer`) wird der Verlauf geleert. Natives Input-Undo wird unterdrückt.
 
 ## Wie der User die App betrachtet (Referenz für Antworten)
 
@@ -88,7 +89,7 @@
 - `ShareDialog` → `components/share/ShareDialog.vue` — Snapshot-Vorschau und Link-Erstellung (Account dauerhaft, Gast 30 Tage).
 - `FriendsDialog` / `CloudChallengeDialog` / `FriendAddDialog` → `components/challenges/` — Freunde, Anfragen und Chat-Übersicht; Challenge anlegen; Freund hinzufügen.
 - `StatisticsGoalsDialog` → `components/statistics/StatisticsGoalsDialog.vue` — Statistik-Ziele (Formular im Dialog).
-- `OfflineFilesDialog` → `components/localFiles/OfflineFilesDialog.vue` — lokale Ordner und Offline-Verfügbarkeit (mobil Bottom-Sheet).
+- `OfflineFilesDialog` → `components/localFiles/OfflineFilesDialog.vue` — lokale Ordner und Offline-Verfügbarkeit (mobil Bottom-Sheet); Video-/Musik-Ordner als standardmäßig geschlossene Expansion-Sections, Header ohne Untertitel, Privacy-Zeile einzeilig.
 - `MusicLibraryDialog` / `VideoLibraryDialog` → `components/MusicLibraryDialog.vue` bzw. `components/video-library/VideoLibraryDialog.vue` — Bibliotheks-Inhalt im Overlay; nutzen dieselbe Content-Komponente wie die jeweilige Seite.
 - `QuestlineEditDialog` → `components/questlines/QuestlineEditDialog.vue` — Questline bearbeiten (Kopf + Akkordeon-Sections, arbeitet auf einer Kopie).
 - `NutritionRecipeDialog`, `NutritionRecipeLibraryDialog`, `NutritionCustomFoodDialog`, `NutritionCustomFoodLibraryDialog` → `components/nutrition/` — Rezepte und eigene Lebensmittel anlegen bzw. durchsuchen.
@@ -472,7 +473,17 @@ flowchart LR
   B --> C["Statistics → ToDo"]
   B --> D["useCharacterStats:<br/>quests"]
   D --> E["Profil: Quests + Charakter-XP"]
+  F["RLG-Module `quests`<br/>3 Seiten (rlg.page / rlg.pages)"] --> G["useQuestLogs(settingKey)"]
+  G --> H["rlg.settings:<br/>mainQuestLogId · mainGroceriesLogId (Sync)"]
+  G --> I["/quests · /groceries<br/>QuestLogPage → QuestsModule"]
+  F --> I
+  J["/questboard"] -->|"Header-Link"| I
 ```
+
+- **Questlog-Seiten:** Beide Seiten nutzen `QuestLogPage` (Kopf wie `/rlg`, zwei
+  noch unverknüpfte Chevrons, Zahnrad-Menü mit `QuestLogSelect` über
+  `QSelectWrapper`) und zeigen genau einen Log; ohne Wahl/gelöscht greift der
+  erste Log der Seiten (Mitte, links, rechts), ohne zu schreiben.
 
 ---
 
@@ -537,20 +548,81 @@ flowchart LR
 
 ---
 
-## 7. Store-, Sync- & Backup-Matrix (nur relevant für diese Flüsse)
+## 6b. Video-Wiedergabe & Anzeigemodi
 
+```mermaid
+flowchart LR
+  A["Player-Leiste:<br/>Vollbild-Button"] --> B["cycleDisplayMode"]
+  B -->|normal| C["enterPlayerFullscreen<br/>(inline: Element-FS)"]
+  B -->|Vollbild| D["leavePlayerFullscreen"]
+  D --> E["openInMiniPlayer"]
+  B -->|Mini| F["exitMiniToSource"]
+  G["Wiedergabe-Menü:<br/>Mini-Button"] --> E
+  G --> F
+  E --> H["useVideoMiniPlayer:<br/>startTime + autoplay + originId"]
+  H --> I["VideoMiniPlayer<br/>(Teleport an body)"]
+  F --> J["registerMiniSource.resume<br/>(Node gemountet)"]
+```
+
+- **Ein Zyklus, ein Ort:** Vollbild gibt es nur am Leisten-Button
+  (normal → Vollbild → Mini → normal). Der Mini-Button im Wiedergabe-Menü
+  toggelt ausschließlich Mini ↔ Node.
+- **Rückweg:** Jeder sichtbare `VideoPlayer` meldet sich bei
+  `useVideoMiniPlayer().registerMiniSource(id, {getVideo, resume})`. Der Mini
+  merkt sich `originId`; „Zurück“ (Mini-Kopf oder Menü/Leisten-Button) liest
+  den Mini-Zustand, schließt den Mini und ruft `resume(state)` am Ursprung.
+- **Unterbrechungsfrei:** Der Node bleibt gemountet (`v-show`, Content-Node
+  zeigt wieder das Thumbnail); `resume` setzt `currentTime`/`seekTo` und
+  spielt weiter – lokale Datei am selben `<video>`-Element, YouTube am
+  bestehenden iframe. Nur der Weg Node → Mini baut eine neue Instanz auf.
+- **Schutz:** `autoMiniSuppressedUntil` (2,5 s) verhindert, dass der
+  Sichtbarkeits-Observer nach dem Zurückspringen sofort wieder übergibt.
+- **Start im Content-Node:** Läuft dort dasselbe Video wie im Mini, übernimmt
+  der Node (`SkillContentNode.activateInlineVideo` → `exitMiniToSource` bzw.
+  `startTime`/`startPlaying`) und der Mini schließt; ein anderes Mini-Video
+  bleibt unangetastet.
+- **Zoom über dem Video:** Das Video-Wrapper-Element trägt `nowheel` nur im
+  Vollbild (`fullscreen-change`-Event); sonst behandelt Vue Flows d3-zoom das
+  Mausrad am Pane und zoomt den Canvas (`zoomOnScroll` = Default). Der
+  Pinch-Handler in `SkillTree.handlePinchZoom` ignoriert Ziele in
+  `.video-container--fullscreen`. Grenze: Wheel innerhalb eines
+  YouTube-iframes erreicht das Dokument nicht (kein Abfangen ohne Overlay).
+- **Tastatur (Video/Audio):** `VideoPlayer.handleKeyboardShortcuts` (global, `capture`) – Leertaste/K Play/Pause, M Mute, L Loop, F Vollbild
+  (`togglePlayerFullscreen`), C YouTube-Untertitel via API, 0–9 Sprungmarken (0–90 %), Esc
+  Vollbild verlassen, ←/→ ±5 s (Shift ±30 s; am Anfang zurück → `previous`, am Ende vor →
+  `next`, von den Eltern an die Playlist/Queue gehängt), ↑/↓ ±5 % Lautstärke. Buchstaben/Ziffern
+  nur bei `activeMedia === 'video'`/Fokus; Doppelklick aufs `<video>` öffnet das Player-Layout.
+  `AudioPlayer`: Leertaste, ←/→ mit Randwechsel (Anfang → vorheriger, Ende → nächster Titel),
+  ↑/↓ ±0,05, M/L, 0–9. `MusicPage`-Bühne: Video-Ende → nächster Queue-Eintrag, Autoplay bleibt
+  im Video-Blick. Mini-Player: Esc klappt ein bzw. springt zum Ursprungs-Player zurück.
+- **Vergrößern-Gesten (Mini-Player):** `services/ui/gestureService.js` →
+  `bindFullscreenGesture(element, {isActive, enlarge, shrink})` erkennt
+  Doppelklick/-Tap (Pointer-Events, 320 ms/28 px) und Pinch (Ctrl/⌘+Wheel,
+  Zwei-Finger ≥ 1,25×) mit 700-ms-Cooldown; Buttons/Slider sind ausgenommen.
+  `VideoMiniPlayer` ruft `enlargePlayer` → `VideoPlayer.enterPlayerFullscreen()`
+  (liefert `true/false`); ohne Vollbild-Recht (`expanded`) füllt das Panel den
+  Viewport, Esc/erneute Geste schließt. `exitPlayerFullscreen`/
+  `isPlayerFullscreen` sind dafür exponiert.
+- **Fallback:** Ohne registrierten Ursprung schließt „Zurück“ den Mini und
+  übergibt die Position an die Stage (`handoff`, Music-Page).
+
+---
+
+## 7. Store-, Sync- & Backup-Matrix (nur relevant für diese Flüsse)
 | Store                    | Inhalt                                                                                      | Sync | Backup |
 |--------------------------|---------------------------------------------------------------------------------------------|------|--------|
 | `hgc-workout-builder`    | aktuelle Playlist, Session, lokale Reps/Sätze                                               | nein | ja     |
 | `hgc-workouts`           | Templates (Playlist + `skillRef`)                                                           | ja   | ja     |
-| `hgc-video-library`      | Videos, Tags, `localFilePath`                                                               | nein | ja     |
+| `hgc-video-library`      | Schema 2: lokale Video-Einträge/Zuordnungen + Seed-Version (Online-Videos in `hgc-sources`) | nein | ja     |
+| `hgc-sources`            | Quellen inkl. Online-Bibliotheken (`kind` music/video, `libraryMeta`), im Sync               | ja   | ja     |
 | `hgc-workout-statistics` | Einträge, Marker, Rewards                                                                   | ja   | ja     |
 | `hgc-skilltrees`         | Nodes inkl. `mastery`/`xp`; pro Tree `updatedAt`/`contentHash` (Transport noch Whole-Store) | ja   | ja     |
 | `hgc-nutrition`          | Tagebuch, Ziele, Pins, zuletzt verwendet, Rezept-Schnellwahl, Rezepte, eigene Foods         | ja   | ja     |
 | `hgc-quest-statistics`   | Quest-Fortschritt                                                                           | ja   | ja     |
 | `hgc-character-profile`  | Profil + Karten-Konfiguration                                                               | ja   | ja     |
 | `hgc-activities`         | Aktivitäten (walk/hike/run): Dauer + Distanz je Eintrag, Herkunft `measured`/`estimated`    | ja   | ja     |
-| `hgc-music`              | Tracks/Playlists (Pfade)                                                                    | nein | ja     |
+| `hgc-music`              | Schema 6: lokale Tracks/Playlists (Pfade); Online-Titel in `hgc-sources`                    | nein | ja     |
+| `hgc-file-links`         | File Links mit portablen Asset-Refs (keine Dateien/Handles; Missing-State lokal)            | ja   | ja     |
 
 Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 
@@ -568,6 +640,7 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 6. **Zwei Eintragsformen**: `type:'skill'` vs. `type:'video'` mit `trainingType`.
 7. **Broken-Link** blockiert nur im Builder Rewards; SkillTree-Flows sind immer verknüpft.
 8. **Nutrition ↔ SkillTree**: keine Verbindung (bewusst oder Lücke?).
+9. **File-Link-Sync v1:** Eintrags-Merge über `id`/`updatedAt`, Löschen gewinnt über die Basis; Schema v2 mit Tombstones (Löschen ohne Basis/Recreate) ist nur skizziert, noch nicht gebaut.
 
 ---
 
@@ -604,7 +677,7 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 > Eingabe/Quick-Button. Getrennte Stores, gemeinsame Trigger-/Antwort-Logik.
 
 ### 11.1 Bausteine
-- **Seiten:** `/questlines` (`pages/QuestlinesPage.vue`: drei aufklappbare Bereiche Regelmäßig/Seed/Eigene, je eine `SortableList` mit Lock + Confirm, Editor, Start/Stop) und `/storyline` (`pages/StorylinePage.vue`: Verlauf, Chat-Eingabe, Quick-Buttons, Inline-Questline; ziehbarer Trenner dazwischen steuert die Composer-Höhe, pro Gerät in `hgc-config.storylineComposerHeight`).
+- **Seiten:** `/questlines` (`pages/QuestlinesPage.vue`: drei aufklappbare Bereiche Regelmäßig/Seed/Eigene, je eine `SortableList` mit Lock + Confirm, Editor, Start/Stop) und `/storyline` (`pages/StorylinePage.vue`: Verlauf, Chat-Eingabe mit Undo/Redo `Strg+Z`/`Strg+Y` (10 Schritte), Quick-Buttons, Inline-Questline; ziehbarer Trenner dazwischen steuert die Composer-Höhe, pro Gerät in `hgc-config.storylineComposerHeight`).
 - **Daten:** `hgc-questlines` (`stores/questlines/storeQuestlines.js`, Sync + Fullbackup; `data/questlines/`: `seedQuestlines.js`, `questlineTriggers.js`, `questlineResponseTriggers.js`, `questlineSounds.js`) und `hgc-storyline` (`stores/storyline/storeStoryline.js`, lokal + Fullbackup, **nicht** im Sync; `data/storyline/`: `storylineIntents.js`, `storylineEvents.js`, `storylineGreeting.js`). **Aktionen ohne Dialog (Weg A, 26.11.2026):** `questline.actions[]` mit demselben Response-Schema, ohne `parentResponseId`-Hierarchie; der Editor legt sie mit „+ Aktion“ in einer eigenen Gruppe an.
 - **Ausführung:** `stores/questlines/storeQuestlineRunner.js` (Trigger/Fokus/Queue/`runId`/`runUsed`, nicht persistiert) → `components/questlines/QuestlineNarrator.vue` (global in `MainLayout`) bzw. Inline-Chat; Antworten über `useQuestlineResponseActions.js` (`openUiTarget` auch für klickbare Storyline-Aktionszeilen), zwei-zeilige Buttons über `QuestlineResponseButton.vue`.
 - **Icon/Meta:** `data/appIcons.js` + `useAppIcons.js` (Icon-Priorität Navigation → Quick-Button → Fallback), `useQuestlineResponsePresentation.js` (Referenz/Detail/Modus) und `data/questlines/questlineResponseSchema.js` (Defaults, Normalisierung, Validierung, Labels, Sanitizing für Store/Editor/Runtime).
@@ -660,6 +733,7 @@ Details/Abweichungen: `AI-README.md` §6/§13, `SECURITY.md` §3/§6/§10.
 ### 12.4 Abgrenzung / bekannte Punkte
 - Kein eigener Skill-Store für die Skills-Seite; gleiche Titel in mehreren Trees werden **nicht** zusammengeführt, sondern als Occurrences gezeigt.
 - Seeds werden von der Skills-Seite nie geschrieben; Änderungen bleiben im Tree (Editor) bzw. im Tracking.
+- **Node-Zwischenablage (14.12.2026):** `services/skilltree/skillClipboardService.js` (`hgc-skilltree-clipboard`, v2 `nodes[]`, liest v1 `node`). `SkillTree.copySelectedNodes` (Strg/Cmd+C): `getSelectedNodes` vor `selectedNode`, ohne Auswahl keine Kopie. `SkillTree.pasteSkill` (Strg/Cmd+V, nur Edit): neue IDs, Gruppe am Viewport-Mittelpunkt, `embeddedTreeId` entfernt, `syncSkillSources`, keine Kanten. Nicht kopierbar: `subtreeFrame`/`subtreeCard` und Nodes mit `embeddedTreeId`. Eingabefelder/Dialoge/Textauswahl behalten die Browser-Shortcuts.
 - **Per-Tree-Granularität (Phase 1):** Der lokale Speicher bleibt ein Objekt unter `hgc-skilltrees`; `loadTree`/`saveTree`/`removeTree`/`getTreeMeta` arbeiten auf einem Tree, `mergeTree` nutzt den Dreier-Merge mit den Tree-Stempeln. Der Sync-Transport ist weiter Whole-Store; Step 2 bringt DB-Chunks/Manifest.
 - Video-Identität/Dedupe von Skill-Inhalten liegt in §9.7 (Video-Identity), nicht hier.
 

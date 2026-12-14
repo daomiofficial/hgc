@@ -101,9 +101,30 @@
       outlined
       v-model="selection"
       :options="filterCategoryOptions"
+      option-label="label"
+      option-value="value"
+      emit-value
+      map-options
       :label="$t('videoLibraryFilter.category')"
       behavior="menu"
-    />
+    >
+      <template #option="scope">
+        <q-item v-bind="scope.itemProps">
+          <q-item-section>
+            <div class="row items-center no-wrap q-gutter-xs">
+              <span>{{ scope.opt.label }}</span>
+              <q-badge
+                v-if="scope.opt.value === defaultCategoryOption"
+                outline
+                color="primary"
+                class="video-filter-default-badge"
+                label="Default"
+              />
+            </div>
+          </q-item-section>
+        </q-item>
+      </template>
+    </q-select>
 
     <!-- FILTER: SORT OPTIONS -->
     <q-select
@@ -112,9 +133,30 @@
       outlined
       v-model="sortSelection"
       :options="sortOptions"
+      option-label="label"
+      option-value="value"
+      emit-value
+      map-options
       :label="$t('videoLibraryFilter.sortBy')"
       behavior="menu"
-    />
+    >
+      <template #option="scope">
+        <q-item v-bind="scope.itemProps">
+          <q-item-section>
+            <div class="row items-center no-wrap q-gutter-xs">
+              <span>{{ scope.opt.label }}</span>
+              <q-badge
+                v-if="scope.opt.value === defaultSortOption"
+                outline
+                color="primary"
+                class="video-filter-default-badge"
+                label="Default"
+              />
+            </div>
+          </q-item-section>
+        </q-item>
+      </template>
+    </q-select>
 
     <!-- SORT DIRECTION direkt am Sort-select (statt in der Aktionsgruppe) -->
     <q-btn
@@ -164,26 +206,30 @@
           {{ sortDirection === 'asc' ? 'Ascending' : 'Descending' }}
         </q-tooltip>
       </q-btn>
+
+      <!-- FILTER: RESET ALL -->
+      <BtnWrapper
+        icon="mdi-filter-remove-outline"
+        :size="$q.screen.lt.sm ? 32 : 36"
+        class="filter-icon-btn adjacent-filter-btn"
+        :aria-label="$t('videoLibraryFilter.resetAll')"
+        @click="resetAllFilters"
+      >
+        <q-tooltip>{{ $t('videoLibraryFilter.resetAll') }}</q-tooltip>
+      </BtnWrapper>
     </template>
 
     <!-- SEARCH -->
     <template v-if="searchable">
-      <q-input
+      <FileSearchInput
         v-if="searchOpen"
         ref="searchInputRef"
         v-model="searchValue"
+        :types="['video']"
         class="filter search-input"
-        dense
-        outlined
-        clearable
-        debounce="0"
         :placeholder="$t('videoLibraryFilter.searchPlaceholder')"
         @keyup.esc="closeSearch"
-      >
-        <template #prepend>
-          <q-icon name="search"/>
-        </template>
-      </q-input>
+      />
 
       <q-btn
         v-if="!hideActions"
@@ -207,8 +253,12 @@
 
 <script setup>
 import {computed, nextTick, ref} from "vue";
+import {useQuasar} from 'quasar'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import FileSearchInput from '@/components/files/FileSearchInput.vue'
 import {i18n} from '@/boot/i18n'
 import {useStoreVideoLibrary} from "@/stores/workout/storeVideoLibrary";
+import {useStoreConfig} from '@/stores/storeConfig'
 import {videoCategories} from '@/data/workout/videoCategories';
 
 // region PROPS / EMITS
@@ -239,14 +289,16 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:search', 'update:searchOpen'])
+const emit = defineEmits(['update:search', 'update:searchOpen', 'reset'])
 
 // endregion
 
 // region VARIABLES
 
 // stores
+const $q = useQuasar()
 const storeVideoLibrary = useStoreVideoLibrary()
+const configStore = useStoreConfig()
 
 // script translations
 const t = i18n.global.t
@@ -326,9 +378,26 @@ const selection = computed({
 const categoryOptions = videoCategories
 
 const filterCategoryOptions = [
-  'ALL',
-  ...categoryOptions
+  {label: 'ALL', value: 'ALL'},
+  ...categoryOptions.map(category => ({
+    label: category,
+    value: category
+  }))
 ]
+
+const defaultCategoryOption = computed(() => {
+  const configured = configStore.settings.videoLibraryDefaultCategory
+
+  if (
+    !configured ||
+    configured === 'auto' ||
+    configured === 'ALL'
+  ) {
+    return 'ALL'
+  }
+
+  return videoCategories.includes(configured) ? configured : 'ALL'
+})
 
 // Filter: sort options
 const sortSelection = computed({
@@ -336,13 +405,15 @@ const sortSelection = computed({
   set: value => storeVideoLibrary.setSelectedSort(value)
 })
 
+const defaultSortOption = 'Category'
+
 const sortOptions = [
-  'Name',
-  'Duration',
-  'Recently added',
-  'Last used',
-  'Category',
-  'Type'
+  {label: 'Name', value: 'Name'},
+  {label: 'Duration', value: 'Duration'},
+  {label: 'Recently added', value: 'Recently added'},
+  {label: 'Last used', value: 'Last used'},
+  {label: 'Category', value: 'Category'},
+  {label: 'Type', value: 'Type'}
 ]
 
 // Filter: local videos only
@@ -395,6 +466,19 @@ function resetCombinedFilter() {
     min: 0,
     max: 180
   }
+}
+
+function resetAllFilters() {
+  typeSelection.value = ['short', 'video']
+  durationRange.value = {
+    min: 0,
+    max: 180
+  }
+  selection.value = defaultCategoryOption.value
+  sortSelection.value = defaultSortOption
+  sortDirection.value = 'desc'
+  localVideosOnly.value = false
+  emit('reset')
 }
 
 /**
@@ -472,6 +556,12 @@ function closeSearch() {
 
 .adjacent-filter-btn + .adjacent-filter-btn {
   margin-left: -8px;
+}
+
+.video-filter-default-badge {
+  padding: 1px 5px;
+  font-size: 9px;
+  line-height: 1.2;
 }
 
 // Kompakt nur auf schmalen Screens (Android/Handy), Desktop normal.

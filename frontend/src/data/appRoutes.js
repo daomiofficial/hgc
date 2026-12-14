@@ -16,6 +16,8 @@ import routes from '@/router/routes'
 const ROUTE_LABELS = {
   '/home': 'Home',
   '/rlg': 'The Real Life Game',
+  '/quests': 'Quests',
+  '/groceries': 'Groceries',
   '/builder': 'Workout Builder',
   '/video-library': 'Video Library',
   '/music': 'Music',

@@ -1,5 +1,5 @@
 <template>
-  <wrapper-card class="text-center">
+  <wrapper-card class="text-center" width="full" mobile-full>
     <wrapper-header
       :title="$t('knowledge.sources.title')"
       enable-back-button
@@ -15,20 +15,15 @@
     <wrapper-text-block>
       <!-- Suche + neue Quelle -->
       <div class="row items-center no-wrap q-gutter-sm q-mt-md">
-        <q-input
+        <FileSearchInput
           v-model="search"
+          :types="['source']"
           class="col"
-          outlined dense
-          clearable
           hide-bottom-space
           :placeholder="$t('knowledge.sources.search')"
           :aria-label="$t('knowledge.sources.search')"
           @keyup.enter="openFirstResult"
-        >
-          <template #prepend>
-            <q-icon name="search"/>
-          </template>
-        </q-input>
+        />
 
         <q-btn
           class="source-add-btn"
@@ -77,7 +72,25 @@
                   :hint="$t('knowledge.sources.urlHint')"
                   :error="newUrlError"
                   :error-message="$t('knowledge.sources.urlInvalid')"
-                  @update:model-value="newUrlError = false"
+                  @update:model-value="onNewUrlChange"
+                />
+
+                <QSelectWrapper
+                  v-model="newSource.kind"
+                  :options="kindOptions"
+                  emit-value
+                  map-options
+                  :label="$t('knowledge.sources.kind')"
+                  class="q-mb-sm"
+                />
+
+                <QSelectWrapper
+                  v-model="newSource.provider"
+                  :options="providerOptions"
+                  emit-value
+                  map-options
+                  :label="$t('knowledge.sources.provider')"
+                  class="q-mb-sm"
                 />
 
                 <q-select
@@ -115,51 +128,64 @@
         </q-btn>
       </div>
 
-      <!-- Filter: Kategorie + Sortierung -->
-      <div class="source-filters q-mt-sm">
-        <q-select
-          v-model="selectedCategory"
-          class="source-filter"
-          dense outlined
-          clearable
-          emit-value
-          map-options
-          :options="categoryFilterOptions"
-          :label="$t('knowledge.sources.category')"
-          options-dense
+      <div class="source-layout q-mt-sm">
+        <MediaFileTree
+          :model-value="sourceTreeSelection"
+          :expanded="sourceTreeExpanded"
+          scope="online"
+          :scopes="sourceTreeScopes"
+          :nodes-by-scope="sourceTreeNodesByScope"
+          class="source-tree"
+          @update:model-value="setSourceTreeSelection"
+          @update:expanded="sourceTreeExpanded = $event"
         />
 
-        <q-select
-          v-model="sortKey"
-          class="source-filter"
-          dense outlined
-          emit-value
-          map-options
-          :options="sortOptions"
-          :label="$t('knowledge.sources.sortBy')"
-          options-dense
-        />
+        <div class="source-main">
+          <!-- Filter: Kategorie + Sortierung -->
+          <div class="source-filters">
+            <q-select
+              v-model="selectedCategory"
+              class="source-filter"
+              dense outlined
+              clearable
+              emit-value
+              map-options
+              :options="categoryFilterOptions"
+              :label="$t('knowledge.sources.category')"
+              options-dense
+            />
 
-        <q-btn
-          flat round
-          class="toolbar-btn"
-          :icon="sortDesc ? 'mdi-sort-descending' : 'mdi-sort-ascending'"
-          :disable="sortKey === 'manual'"
-          :aria-label="sortDesc
-            ? $t('knowledge.sources.sortDescending')
-            : $t('knowledge.sources.sortAscending')"
-          @click="toggleSortDirection"
-        >
-          <q-tooltip>
-            {{ sortDesc
-              ? $t('knowledge.sources.sortDescending')
-              : $t('knowledge.sources.sortAscending') }}
-          </q-tooltip>
-        </q-btn>
-      </div>
+            <q-select
+              v-model="sortKey"
+              class="source-filter"
+              dense outlined
+              emit-value
+              map-options
+              :options="sortOptions"
+              :label="$t('knowledge.sources.sortBy')"
+              options-dense
+            />
 
-      <!-- Quellenliste (Suche + Kategorie-Filter + Sortierung) -->
-      <q-list v-if="filteredSources.length" class="text-left q-mt-md" separator>
+            <q-btn
+              flat round
+              class="toolbar-btn"
+              :icon="sortDesc ? 'mdi-sort-descending' : 'mdi-sort-ascending'"
+              :disable="sortKey === 'manual'"
+              :aria-label="sortDesc
+                ? $t('knowledge.sources.sortDescending')
+                : $t('knowledge.sources.sortAscending')"
+              @click="toggleSortDirection"
+            >
+              <q-tooltip>
+                {{ sortDesc
+                  ? $t('knowledge.sources.sortDescending')
+                  : $t('knowledge.sources.sortAscending') }}
+              </q-tooltip>
+            </q-btn>
+          </div>
+
+          <!-- Quellenliste (Suche + Kategorie-Filter + Sortierung) -->
+          <q-list v-if="filteredSources.length" class="text-left q-mt-md" separator>
         <template v-for="source in filteredSources" :key="source.id">
 
           <!-- Quelle -->
@@ -171,6 +197,25 @@
             <q-item-section>
               <q-item-label>
                 <span class="source-name">{{ source.name }}</span>
+                <q-badge
+                  v-if="source.kind"
+                  class="source-kind-badge"
+                  outline
+                  color="primary"
+                >
+                  <q-icon :name="kindIcon(source.kind)" size="11px" class="q-mr-xs" />
+                  {{ kindLabel(source.kind) }}
+                </q-badge>
+
+                <q-badge
+                  v-if="source.provider"
+                  class="source-provider-badge"
+                  outline
+                  color="grey-7"
+                >
+                  {{ providerLabel(source.provider) }}
+                </q-badge>
+
                 <q-badge
                   v-if="source.category"
                   class="source-category"
@@ -270,14 +315,19 @@
         </template>
       </q-list>
 
-      <!-- Keine Treffer -->
-      <div v-else-if="search.trim() || selectedCategory" class="q-mt-md q-pa-lg text-grey-6">
-        {{ $t('knowledge.sources.noResults') }}
-      </div>
+          <!-- Keine Treffer -->
+          <div
+            v-else-if="search.trim() || selectedCategory || selectedKind || selectedProvider"
+            class="q-mt-md q-pa-lg text-grey-6"
+          >
+            {{ $t('knowledge.sources.noResults') }}
+          </div>
 
-      <!-- Leerzustand -->
-      <div v-else class="q-mt-md q-pa-lg text-grey-6">
-        {{ $t('knowledge.sources.empty') }}
+          <!-- Leerzustand -->
+          <div v-else class="q-mt-md q-pa-lg text-grey-6">
+            {{ $t('knowledge.sources.empty') }}
+          </div>
+        </div>
       </div>
     </wrapper-text-block>
     <br>
@@ -319,7 +369,25 @@
           :hint="$t('knowledge.sources.urlHint')"
           :error="urlError"
           :error-message="$t('knowledge.sources.urlInvalid')"
-          @update:model-value="urlError = false"
+          @update:model-value="onFormUrlChange"
+        />
+
+        <QSelectWrapper
+          v-model="form.kind"
+          :options="kindOptions"
+          emit-value
+          map-options
+          :label="$t('knowledge.sources.kind')"
+          class="q-mb-sm"
+        />
+
+        <QSelectWrapper
+          v-model="form.provider"
+          :options="providerOptions"
+          emit-value
+          map-options
+          :label="$t('knowledge.sources.provider')"
+          class="q-mb-sm"
         />
 
         <q-select
@@ -423,8 +491,17 @@ import {useI18n} from 'vue-i18n'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
+import MediaFileTree from '@/components/files/MediaFileTree.vue'
+import FileSearchInput from '@/components/files/FileSearchInput.vue'
+import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
 
-import {normalizeSourceUrl, useStoreSources} from '@/stores/sources/storeSources'
+import {
+  SOURCE_KIND_VALUES,
+  SOURCE_PROVIDER_VALUES,
+  detectSourceLink,
+  normalizeSourceUrl,
+  useStoreSources
+} from '@/stores/sources/storeSources'
 import {isSkillTag, skillIdFromTag} from '@/services/skilltree/skillSources'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
@@ -447,6 +524,8 @@ const {t} = useI18n()
 const search = ref('')
 
 // filters
+const selectedKind = ref('')
+const selectedProvider = ref('')
 const selectedCategory = ref(null)
 const sortKey = ref('createdAt')
 const sortDesc = ref(true)
@@ -463,12 +542,18 @@ const form = reactive({
   name: '',
   description: '',
   url: '',
+  kind: 'page',
+  provider: 'web',
+  externalId: '',
   category: ''
 })
 const newSource = reactive({
   name: '',
   description: '',
   url: '',
+  kind: 'page',
+  provider: 'web',
+  externalId: '',
   category: ''
 })
 const nameError = ref(false)
@@ -491,6 +576,37 @@ const sortOptions = computed(() => [
   {label: t('knowledge.sources.sortCategory'), value: 'category'},
   {label: t('knowledge.sources.sortManual'), value: 'manual'}
 ])
+
+const kindOptions = computed(() =>
+  SOURCE_KIND_VALUES.map(value => ({
+    value,
+    label: kindLabel(value)
+  }))
+)
+
+const providerOptions = computed(() =>
+  SOURCE_PROVIDER_VALUES.map(value => ({
+    value,
+    label: providerLabel(value)
+  }))
+)
+
+function kindLabel(value) {
+  return t(`knowledge.sources.kinds.${value}`)
+}
+
+function providerLabel(value) {
+  return t(`knowledge.sources.providers.${value}`)
+}
+
+function kindIcon(value) {
+  return {
+    video: 'mdi-video-outline',
+    music: 'mdi-music',
+    page: 'mdi-web',
+    doc: 'mdi-file-document-outline'
+  }[value] || 'mdi-link-variant'
+}
 
 const categoryNames = computed(() => {
   const seen = new Map()
@@ -560,17 +676,144 @@ const categoryFilterOptions = computed(() => {
   return options
 })
 
+const sourceTreeSelection = ref('all')
+const sourceTreeExpanded = ref(['all'])
+const sourceTreeScopes = [{label: 'Online', value: 'online'}]
+
+function sortByList(values, a, b) {
+  const diff = values.indexOf(a) - values.indexOf(b)
+  return diff !== 0 ? diff : String(a).localeCompare(String(b))
+}
+
+/**
+ * Baum-Reihenfolge: Kind → Provider → Kategorie (Kategorien alphabetisch,
+ * "Ohne Kategorie" zuletzt). Der Baum filtert die Liste über die drei
+ * Auswahlstufen; Klick auf eine höhere Ebene setzt die tieferen zurück.
+ */
+const sourceTreeNodesByScope = computed(() => {
+  const byKind = new Map()
+
+  for (const source of searchedSources.value) {
+    const kind = source.kind || 'page'
+    const provider = source.provider || 'web'
+    const categoryKey = source.category ? source.category.toLowerCase() : UNCATEGORIZED
+
+    if (!byKind.has(kind)) byKind.set(kind, new Map())
+    const byProvider = byKind.get(kind)
+    if (!byProvider.has(provider)) byProvider.set(provider, new Map())
+    const byCategory = byProvider.get(provider)
+    const entry = byCategory.get(categoryKey)
+
+    if (entry) {
+      entry.count++
+      if (!entry.label || categoryKey !== UNCATEGORIZED) {
+        entry.label = source.category || entry.label
+      }
+    } else {
+      byCategory.set(categoryKey, {
+        label: source.category || t('knowledge.sources.uncategorized'),
+        count: 1
+      })
+    }
+  }
+
+  const kinds = [...byKind.entries()]
+    .sort(([a], [b]) => sortByList(SOURCE_KIND_VALUES, a, b))
+    .map(([kind, providerMap]) => {
+      let kindCount = 0
+
+      const providers = [...providerMap.entries()]
+        .sort(([a], [b]) => sortByList(SOURCE_PROVIDER_VALUES, a, b))
+        .map(([provider, categoryMap]) => {
+          const categories = [...categoryMap.entries()]
+            .sort(([keyA, a], [keyB, b]) => {
+              if (keyA === UNCATEGORIZED) return 1
+              if (keyB === UNCATEGORIZED) return -1
+
+              return a.label.localeCompare(b.label, undefined, {sensitivity: 'base'})
+            })
+            .map(([categoryKey, entry]) => ({
+              id: `category|${kind}|${provider}|${encodeURIComponent(categoryKey)}`,
+              label: entry.label,
+              count: entry.count,
+              children: []
+            }))
+
+          const providerCount = categories.reduce((sum, entry) => sum + entry.count, 0)
+          kindCount += providerCount
+
+          return {
+            id: `provider|${kind}|${provider}`,
+            label: providerLabel(provider),
+            count: providerCount,
+            children: categories
+          }
+        })
+
+      return {
+        id: `kind|${kind}`,
+        label: kindLabel(kind),
+        count: kindCount,
+        children: providers
+      }
+    })
+
+  return {
+    online: [{
+      id: 'all',
+      label: t('knowledge.sources.allSources'),
+      count: searchedSources.value.length,
+      children: kinds
+    }]
+  }
+})
+
+function setSourceTreeSelection(id) {
+  sourceTreeSelection.value = id
+
+  if (id === 'all') {
+    selectedKind.value = ''
+    selectedProvider.value = ''
+    selectedCategory.value = null
+    return
+  }
+
+  const [level, kind = '', provider = '', categoryKey = ''] = String(id).split('|')
+  selectedKind.value = kind
+  selectedProvider.value = level === 'kind' ? '' : provider
+
+  if (level !== 'category') {
+    selectedCategory.value = null
+    return
+  }
+
+  const decoded = decodeURIComponent(categoryKey || UNCATEGORIZED)
+
+  if (decoded === UNCATEGORIZED) {
+    selectedCategory.value = UNCATEGORIZED
+    return
+  }
+
+  const match = searchedSources.value.find(source =>
+    source.category && source.category.toLowerCase() === decoded
+  )
+  selectedCategory.value = match?.category || decoded
+}
+
 const filteredSources = computed(() => {
+  const kindKey = selectedKind.value
+  const providerKey = selectedProvider.value
   const isUncategorized = selectedCategory.value === UNCATEGORIZED
   const categoryKey = selectedCategory.value?.toLowerCase()
 
-  const list = isUncategorized
-    ? searchedSources.value.filter(source => !source.category)
-    : categoryKey
-      ? searchedSources.value.filter(
-        source => source.category.toLowerCase() === categoryKey
-      )
-      : [...searchedSources.value]
+  const list = searchedSources.value.filter(source => {
+    if (kindKey && (source.kind || 'page') !== kindKey) return false
+    if (providerKey && (source.provider || 'web') !== providerKey) return false
+    if (isUncategorized) return !source.category
+    if (categoryKey) return source.category?.toLowerCase() === categoryKey
+
+    return true
+  })
 
   if (sortKey.value === 'manual') {
     return list
@@ -614,10 +857,36 @@ function formatDate(timestamp) {
   return new Date(timestamp).toLocaleDateString()
 }
 
+function applyDetectedLink(target, value) {
+  const detected = detectSourceLink(value)
+
+  target.provider = detected.provider
+  target.externalId = detected.externalId
+
+  // Nur automatische Vorgabe (leer/Seite) überschreiben; manuelle Wahl
+  // (z. B. Musik bei einem YouTube-Link) bleibt erhalten.
+  if (!target.kind || target.kind === 'page') {
+    target.kind = detected.suggestedKind
+  }
+}
+
+function onNewUrlChange(value) {
+  newUrlError.value = false
+  applyDetectedLink(newSource, value)
+}
+
+function onFormUrlChange(value) {
+  urlError.value = false
+  applyDetectedLink(form, value)
+}
+
 function resetNewSource() {
   newSource.name = ''
   newSource.description = ''
   newSource.url = ''
+  newSource.kind = 'page'
+  newSource.provider = 'web'
+  newSource.externalId = ''
   newSource.category = ''
   newCategoryInput.value = ''
   newNameError.value = false
@@ -658,17 +927,25 @@ function createSource() {
     return
   }
 
+  const detected = detectSourceLink(newSource.url)
+
   store.addSource({
     name: newSource.name,
     description: newSource.description,
     url: newSource.url,
+    kind: newSource.kind,
+    provider: newSource.provider || detected.provider,
+    externalId: newSource.externalId || detected.externalId,
     // Noch nicht mit Enter bestätigten Freitext mitnehmen.
     category: resolveCategory(newSource.category || newCategoryInput.value)
   })
 
   // Neue Quelle sichtbar machen: aktive Suche/Filter lösen.
   search.value = ''
+  selectedKind.value = ''
+  selectedProvider.value = ''
   selectedCategory.value = null
+  sourceTreeSelection.value = 'all'
   resetNewSource()
   showAddMenu.value = false
 }
@@ -731,10 +1008,15 @@ function removeSkillTag(source, tag) {
 }
 
 function openEditDialog(source) {
+  const detected = detectSourceLink(source.url)
+
   editingSource.value = source
   form.name = source.name
   form.description = source.description
   form.url = source.url
+  form.kind = source.kind || detected.suggestedKind
+  form.provider = source.provider || detected.provider
+  form.externalId = source.externalId ?? detected.externalId
   form.category = source.category
   formCategoryInput.value = ''
   nameError.value = false
@@ -750,11 +1032,16 @@ function saveSource() {
     return
   }
 
+  const detected = detectSourceLink(form.url)
+
   store.updateSource({
     ...(store.getSource(editingSource.value?.id) ?? editingSource.value),
     name: form.name,
     description: form.description,
     url: form.url,
+    kind: form.kind,
+    provider: form.provider || detected.provider,
+    externalId: form.externalId || detected.externalId,
     // Noch nicht mit Enter bestätigten Freitext mitnehmen.
     category: resolveCategory(form.category || formCategoryInput.value)
   })
@@ -809,6 +1096,32 @@ onMounted(async () => {
   max-width: 520px;
 }
 
+.source-layout {
+  display: grid;
+  grid-template-columns: minmax(190px, 250px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.source-main {
+  min-width: 0;
+}
+
+.source-tree {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+@media (max-width: 700px) {
+  .source-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .source-tree {
+    max-height: 240px;
+  }
+}
+
 .source-add-menu {
   width: 360px;
   max-width: 90vw;
@@ -842,9 +1155,15 @@ onMounted(async () => {
   overflow-wrap: anywhere;
 }
 
+.source-kind-badge,
+.source-provider-badge,
 .source-category {
-  margin-left: 8px;
+  margin-left: 6px;
   vertical-align: middle;
+}
+
+.source-provider-badge {
+  opacity: 0.85;
 }
 
 /* Skill-Verknüpfung: bewusst anders als die Kategorie (Icon + Primärfarbe). */

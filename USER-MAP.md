@@ -169,6 +169,18 @@ indexedDB -> 2 keys (videoDirectory, musicDirectory) (enthalten Ordnername, file
 json link that can hold any file, used to link together files:
 - link music: song + music video + lyrics + chords file
 - link research: multiple video files + audio files + pdf
+- usw.
+
+Store: ``storeFileLinks.js`` (key: "hgc-file-links")
+``fileLinkService.js`` (Resolver/Adapter)
+- ``FileLinkDialog.vue`` (View/Edit File Links)
+  - ``FileSearchInput.vue`` (Suche Input Feld)
+  - ``AssetPicker.vue`` (Select Options: files, skills und optional inhalte)
+- ``MediaFileTree.vue`` (genutzt bei Audio, Video)
+
+UX:
+``gestureService.js``
+- pinch zoom / double click mini player to fullscreen
 
 ###### Modul: Skilltree
 

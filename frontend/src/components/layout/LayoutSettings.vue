@@ -606,6 +606,21 @@
               </ButtonInfoDialog>
             </div>
 
+            <!-- VERLAUF: Wie viele Schritte Strg+Z / Strg+Y zurücknehmen -->
+            <q-input
+              v-model.number="editorHistoryLimit"
+              type="number"
+              outlined
+              dense
+              :min="1"
+              :max="EDITOR_HISTORY_LIMIT_MAX"
+              :label="$t('settings.sync.historyLimit')"
+              :hint="$t('settings.sync.historyLimitHint')"
+              class="q-mt-xs"
+            />
+
+            <q-separator />
+
             <!-- KONTO-STATUS -->
             <template v-if="!syncUserEmail">
               <div class="row items-center q-gutter-sm">
@@ -1659,9 +1674,15 @@ import { useStoreNutrition } from '@/stores/nutrition/storeNutrition'
 import { useStoreStatisticsGoals } from '@/stores/storeStatisticsGoals'
 import { useStoreQuestStatistics } from '@/stores/RLG/storeQuestStatistics'
 import { useStoreSleep } from '@/stores/RLG/storeSleep'
-import { useSkillTreeSettingsStore } from '@/stores/skilltree/settings-store'
+import {
+  useSkillTreeSettingsStore,
+  normalizeEditorHistoryLimit,
+  EDITOR_HISTORY_LIMIT_DEFAULT,
+  EDITOR_HISTORY_LIMIT_MAX
+} from '@/stores/skilltree/settings-store'
 import { useSkillTreeStore } from '@/stores/skilltree/skilltree-store'
 import { useStoreSources } from '@/stores/sources/storeSources'
+import { useStoreFileLinks } from '@/stores/files/storeFileLinks'
 import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
 import {useFriendsStore} from '@/stores/challenges/storeFriends'
 
@@ -1787,6 +1808,18 @@ const sleepStore = useStoreSleep()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 const skillTreeStore = useSkillTreeStore()
 const sourcesStore = useStoreSources()
+const fileLinksStore = useStoreFileLinks()
+
+// Strg+Z/Strg+Y-Verlauf (SkillTree + Storyline-Chat), 1–100, im Sync.
+const editorHistoryLimit = computed({
+  get: () => normalizeEditorHistoryLimit(skillTreeSettingsStore.editorHistoryLimit),
+  set: value => {
+    skillTreeSettingsStore.editorHistoryLimit = normalizeEditorHistoryLimit(
+      value,
+      EDITOR_HISTORY_LIMIT_DEFAULT
+    )
+  }
+})
 
 // Ungelesen-Summe für Freunde- und Settings-Button im Header.
 const totalUnread = computed(() => {
@@ -3411,6 +3444,7 @@ async function reloadRevisedStores(keys) {
     [STORAGE_KEYS.skilltrees]: () => skillTreeStore.loadStore(),
     [STORAGE_KEYS.skilltreeSettings]: () => skillTreeSettingsStore.loadStore(),
     [STORAGE_KEYS.sources]: () => sourcesStore.loadStore(),
+    [STORAGE_KEYS.fileLinks]: () => fileLinksStore.reloadStore(),
   }
 
   for (const key of keys) {
@@ -4326,6 +4360,10 @@ onMounted(async () => {
   document.addEventListener('visibilitychange', handleUnreadVisibility)
   unreadTimer = setInterval(refreshUnreadBadges, 20000)
   void friendsStore.loadStore()
+
+  // Verlauf-Länge (Skilltree/Storyline) braucht den geladenen Settings-Store,
+  // sonst würde eine Änderung hier nicht persistiert (Store-Watcher).
+  void skillTreeSettingsStore.loadStore()
 
   await loadSyncSettings()
   await refreshSyncStatus()

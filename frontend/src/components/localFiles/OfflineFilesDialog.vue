@@ -11,12 +11,7 @@
       <q-card-section class="row items-center q-gutter-sm">
         <q-icon name="mdi-folder-network" size="24px" />
 
-        <div>
-          <div class="text-h6">{{ $t('offlineFiles.title') }}</div>
-          <div class="text-caption text-grey-7">
-            {{ $t('offlineFiles.subtitle') }}
-          </div>
-        </div>
+        <div class="text-h6">{{ $t('offlineFiles.title') }}</div>
 
         <q-space/>
 
@@ -43,22 +38,25 @@
 
         <template v-else>
           <q-list separator>
-            <q-item
+            <q-expansion-item
               v-for="kind in kinds"
               :key="kind"
+              class="offline-files-section"
+              :default-opened="false"
+              dense
             >
-              <q-item-section avatar>
-                <q-icon
-                  :name="kind === 'video'
-                    ? 'mdi-video-outline'
-                    : 'mdi-music-note'"
-                  size="22px"
-                />
-              </q-item-section>
+              <template #header>
+                <div class="row items-center no-wrap full-width q-gutter-sm">
+                  <q-icon
+                    :name="kind === 'video'
+                      ? 'mdi-video-outline'
+                      : 'mdi-music-note'"
+                    size="22px"
+                  />
 
-              <q-item-section>
-                <div class="row items-center q-gutter-xs">
-                  <q-item-label>{{ kindLabel(kind) }}</q-item-label>
+                  <span class="offline-files-section__title">
+                    {{ kindLabel(kind) }}
+                  </span>
 
                   <q-chip
                     dense
@@ -69,33 +67,31 @@
                     class="offline-files-status"
                   />
                 </div>
+              </template>
 
-                <q-item-label
+              <q-card-section class="q-pa-md offline-files-section__body">
+                <div
                   v-if="permissionFor(kind) === 'denied'"
-                  caption
-                  class="text-negative q-mt-xs"
+                  class="text-caption text-negative"
                 >
                   {{ $t('offlineFiles.deniedHint') }}
-                </q-item-label>
+                </div>
 
-                <q-item-label
+                <div
                   v-if="handleName(kind)"
                   class="offline-files-handle text-primary ellipsis"
                 >
                   {{ handleName(kind) }}
-                </q-item-label>
+                </div>
 
-                <q-item-label
+                <div
                   v-if="store.staleFor(kind)"
-                  caption
-                  class="text-negative q-mt-xs"
+                  class="text-caption text-negative q-mt-xs"
                 >
                   {{ $t('offlineFiles.staleHint') }}
-                </q-item-label>
-              </q-item-section>
+                </div>
 
-              <q-item-section side>
-                <div class="column items-end q-gutter-xs">
+                <div class="row items-center justify-end q-gutter-xs q-mt-sm offline-files-section__actions">
                   <q-btn
                     v-if="!hasHandle(kind)"
                     unelevated
@@ -138,7 +134,7 @@
                     @click="pick(kind)"
                   />
 
-                  <!-- Ausweg ohne Umweg über „Trennen" -->
+                  <!-- Ausweg ohne Umweg über "Trennen" -->
                   <q-btn
                     v-if="hasHandle(kind) && !isConnected(kind) && !needsPick(kind)"
                     flat
@@ -182,11 +178,11 @@
                     </q-tooltip>
                   </q-btn>
                 </div>
-              </q-item-section>
-            </q-item>
+              </q-card-section>
+            </q-expansion-item>
           </q-list>
 
-          <div class="text-caption text-grey-7 q-pa-md">
+          <div class="offline-files-privacy text-caption text-grey-7">
             {{ $t('offlineFiles.privacy') }}
           </div>
         </template>
@@ -398,6 +394,22 @@ async function refresh(kind) {
   padding: 0 6px;
   font-size: 0.66rem;
   letter-spacing: 0.02em;
+}
+
+.offline-files-section__title {
+  font-weight: 500;
+}
+
+.offline-files-section__actions {
+  flex-wrap: wrap;
+}
+
+.offline-files-privacy {
+  padding: 8px 16px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .offline-files-handle {

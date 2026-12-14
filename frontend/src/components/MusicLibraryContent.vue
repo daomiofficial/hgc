@@ -64,18 +64,22 @@
             </span>
           </div>
 
-          <q-btn
-            dense
-            flat
-            round
-            class="toolbar-btn"
-            icon="mdi-sync"
-            :loading="store.isScanning"
-            :disable="!store.directoryPermissionGranted || store.isScanning"
-            @click="sync"
-          >
-            <q-tooltip>Mit Ordner synchronisieren</q-tooltip>
-          </q-btn>
+          <div class="music-library__status-actions row items-center">
+            <q-btn
+              dense
+              flat
+              round
+              class="toolbar-btn"
+              icon="mdi-sync"
+              :loading="store.isScanning"
+              :disable="!store.directoryPermissionGranted || store.isScanning"
+              @click="sync"
+            >
+              <q-tooltip>Mit Ordner synchronisieren</q-tooltip>
+            </q-btn>
+
+            <OfflineFilesButton />
+          </div>
         </div>
 
         <ConnectFolderDialog
@@ -155,66 +159,32 @@
           class="music-library__folders"
           :style="{ width: `${folderPaneWidth}px`, flexBasis: `${folderPaneWidth}px` }"
         >
-          <div
-            v-for="tree in folderTrees"
-            :key="tree.id"
-            class="music-library__tree-section"
-          >
-            <q-tree
-              v-model:selected="folderSelection"
+          <div class="music-library__tree-section">
+            <MediaFileTree
+              v-model="folderSelection"
               v-model:expanded="expandedFolders"
-              :nodes="tree.nodes"
-              node-key="id"
-              label-key="label"
-              children-key="children"
-              dense
-              no-connectors
-              no-selection-unset
-              class="music-library__tree"
-            >
-              <template #default-header="{ node }">
-                <span class="music-library__tree-label">{{ node.label }}</span>
-                <span class="music-library__tree-count">
-                  (<span class="music-library__tree-count-value">{{ node.count }}</span>)
-                </span>
-
-                <q-btn
-                  v-if="node.id === ONLINE_FOLDERS"
-                  dense
-                  round
-                  flat
-                  size="xs"
-                  icon="mdi-plus"
-                  class="toolbar-btn music-library__tree-add"
-                  aria-label="Online-Video hinzufügen"
-                  @click.stop="openOnlineDialog"
-                >
-                  <q-tooltip>Online-Video hinzufügen</q-tooltip>
-                </q-btn>
-
-                <q-btn
-                  v-if="node.id.startsWith(`${ONLINE_FOLDERS}::pl::`)"
-                  dense
-                  round
-                  flat
-                  size="xs"
-                  icon="mdi-close"
-                  class="toolbar-btn music-library__tree-add"
-                  aria-label="Playlist entfernen"
-                  @click.stop="removePlaylistNode(node.id)"
-                >
-                  <q-tooltip>Playlist entfernen</q-tooltip>
-                </q-btn>
-              </template>
-            </q-tree>
+              :scope="musicFolderScope"
+              :scopes="musicTreeScopes"
+              :nodes-by-scope="musicTreeNodesByScope"
+              @update:scope="setMusicFolderScope"
+            />
 
             <div
-              v-if="tree.hint"
+              v-if="musicTreeHint"
               class="music-library__tree-hint"
             >
-              {{ tree.hint }}
+              {{ musicTreeHint }}
             </div>
 
+            <q-btn
+              class="toolbar-btn music-library__tree-add q-mt-xs"
+              flat
+              dense
+              no-caps
+              icon="mdi-plus"
+              label="Online hinzufügen"
+              @click="openOnlineDialog"
+            />
           </div>
         </aside>
 
@@ -257,19 +227,14 @@
 
           <!-- Filter -->
           <div class="row q-col-gutter-sm q-mb-sm">
-            <q-input
+            <FileSearchInput
               v-model="search"
+              :types="['audio']"
               class="col-12 col-sm"
-              dense
-              outlined
-              clearable
-              debounce="150"
+              icon="mdi-magnify"
+              :debounce-ms="150"
               placeholder="Titel, Pfad, Artist, Album, Favorit …"
-            >
-              <template #prepend>
-                <q-icon name="mdi-magnify" />
-              </template>
-            </q-input>
+            />
 
             <q-select
               v-model="genreFilter"
@@ -357,6 +322,21 @@
                       :label="`+${track.tags.length - 3}`"
                     />
                   </div>
+                </q-item-section>
+
+                <q-item-section v-if="fileLinkForTrack(track)" side>
+                  <q-btn
+                    class="toolbar-btn"
+                    flat
+                    dense
+                    round
+                    icon="mdi-link-variant"
+                    color="primary"
+                    aria-label="File Link öffnen"
+                    @click.stop="openTrackFileLink(track)"
+                  >
+                    <q-tooltip>File Link öffnen</q-tooltip>
+                  </q-btn>
                 </q-item-section>
 
                 <q-item-section v-if="!isOnlineTrack(track) && track.missing" side>
@@ -1098,6 +1078,12 @@
     @save="saveTrackEdit"
   />
 
+  <FileLinkDialog
+    v-model="fileLinkDialogVisible"
+    :link-id="fileLinkDialogId"
+    @open-asset="openFileLinkAsset"
+  />
+
 </template>
 
 <script setup>
@@ -1113,8 +1099,19 @@ import {MUSIC_LIBRARY_PATH} from '@/composables/useMusicNavigation'
 import MusicDisplaySettingsButton from '@/components/music/MusicDisplaySettingsButton.vue'
 import EditTrackDialog from '@/components/music/EditTrackDialog.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useStoreFileLinks} from '@/stores/files/storeFileLinks'
+import {useStoreSources} from '@/stores/sources/storeSources'
+import {
+  isMusicPlaylistSource,
+  isMusicSource,
+  sourceToOnlineTrack
+} from '@/utils/sources/libraryAdapters'
+import FileLinkDialog from '@/components/files/FileLinkDialog.vue'
+import MediaFileTree from '@/components/files/MediaFileTree.vue'
+import FileSearchInput from '@/components/files/FileSearchInput.vue'
 import {useTrackMetadataEditor} from '@/composables/useTrackMetadataEditor'
 import ConnectFolderDialog from '@/components/localFiles/ConnectFolderDialog.vue'
+import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
 import {fileSystemService} from '@/services/files/fileSystemService'
 import {
   fetchPlaylistItems,
@@ -1134,6 +1131,10 @@ const $q = useQuasar()
 const router = useRouter()
 const route = useRoute()
 const configStore = useStoreConfig()
+const fileLinkStore = useStoreFileLinks()
+const sourcesStore = useStoreSources()
+const fileLinkDialogVisible = ref(false)
+const fileLinkDialogId = ref('')
 const {trackTitle, trackMetaLine, trackThirdLine} = useMusicDisplay()
 
 const props = defineProps({
@@ -1179,6 +1180,51 @@ const {
   sync,
   removeMissing
 } = useMusicFolderActions()
+
+function fileLinkForTrack(track) {
+  return fileLinkStore.linksForAsset('audio', track?.id, track?.assetKey)[0] ?? null
+}
+
+function openTrackFileLink(track) {
+  const link = fileLinkForTrack(track)
+
+  if (!link) {
+    return
+  }
+
+  fileLinkDialogId.value = link.id
+  fileLinkDialogVisible.value = true
+}
+
+function openFileLinkAsset(asset) {
+  const ref = asset?.ref
+  const payload = asset?.asset
+
+  if (!ref || !payload) {
+    return
+  }
+
+  fileLinkDialogVisible.value = false
+
+  if (ref.store === 'audio') {
+    const track = store.tracks.find(item => item.id === payload.id)
+
+    if (track) {
+      playTrack(track)
+    }
+
+    return
+  }
+
+  if (ref.store === 'video') {
+    openMiniPlayer(payload)
+    return
+  }
+
+  if (ref.store === 'source' && payload.url) {
+    window.open(payload.url, '_blank', 'noopener,noreferrer')
+  }
+}
 
 const supportsFileSystemAccess = fileSystemService.isSupported()
 
@@ -1441,7 +1487,62 @@ const needsReconnect = computed(
  * Kind-Knoten tragen den Ordnerpfad als ID, damit dieselbe Ordner-Auswahl
  * in allen drei Bäumen markiert ist; nur die Wurzel-IDs unterscheiden sich.
  */
-const onlineTracks = computed(() => store.onlineTracks)
+const onlineTracks = computed(() =>
+  sourcesStore.sources
+    .map(sourceToOnlineTrack)
+    .filter(Boolean)
+)
+
+/*
+ * Playlist-Ordner im Online-Baum kommen aus den Quellen:
+ * Marker-Quellen (libraryMeta.isPlaylist) plus Kategorien von Musik-Quellen.
+ */
+const onlinePlaylists = computed(() => {
+  const groups = new Map()
+
+  for (const source of sourcesStore.sources) {
+    if (!isMusicPlaylistSource(source)) {
+      continue
+    }
+
+    const title = String(
+      source.category ||
+      source.libraryMeta?.playlistTitle ||
+      source.name ||
+      'Playlist'
+    ).trim()
+
+    if (!title) {
+      continue
+    }
+
+    groups.set(title, {
+      id: title,
+      title,
+      playlistId: source.externalId || source.libraryMeta?.playlistId || ''
+    })
+  }
+
+  for (const track of onlineTracks.value) {
+    const title = String(track.playlistTitle || '').trim()
+
+    if (title && !groups.has(title)) {
+      groups.set(title, {
+        id: title,
+        title,
+        playlistId: track.playlistId || ''
+      })
+    }
+  }
+
+  return [...groups.values()].sort((a, b) =>
+    a.title.localeCompare(b.title, 'de', {
+      numeric: true,
+      sensitivity: 'base'
+    })
+  )
+})
+
 const localTracks = computed(() => store.tracks)
 
 const selectedScope = computed(() => {
@@ -1486,14 +1587,14 @@ const onlineScopedTracks = computed(() => {
   }
 
   if (node === 'unsorted') {
-    return onlineTracks.value.filter(track => !track.playlistId)
+    return onlineTracks.value.filter(track => !track.playlistTitle)
   }
 
   if (node.startsWith('pl::')) {
-    const playlistId = node.slice(4)
+    const playlistTitle = decodeURIComponent(node.slice(4))
 
     return onlineTracks.value.filter(
-      track => track.playlistId === playlistId
+      track => track.playlistTitle === playlistTitle
     )
   }
 
@@ -1572,7 +1673,7 @@ const folderTree = computed(
 
 const onlineFolderTree = computed(() => {
   const tracks = onlineTracks.value
-  const loose = tracks.filter(track => !track.playlistId)
+  const loose = tracks.filter(track => !track.playlistTitle)
   const root = {
     id: ONLINE_FOLDERS,
     label: 'Online Library',
@@ -1587,21 +1688,15 @@ const onlineFolderTree = computed(() => {
     children: []
   })
 
-  const playlists = store.onlinePlaylists
+  const playlists = onlinePlaylists.value
   .map(playlist => ({
-    id: `${ONLINE_FOLDERS}::pl::${playlist.id}`,
+    id: `${ONLINE_FOLDERS}::pl::${encodeURIComponent(playlist.title)}`,
     label: playlist.title,
     count: tracks.filter(
-      track => track.playlistId === playlist.id
+      track => track.playlistTitle === playlist.title
     ).length,
     children: []
   }))
-  .sort((a, b) =>
-    a.label.localeCompare(b.label, 'de', {
-      numeric: true,
-      sensitivity: 'base'
-    })
-  )
 
   root.children.push(...playlists)
 
@@ -1617,21 +1712,39 @@ const localFolderTree = computed(
   )
 )
 
-const folderTrees = computed(() => [
-  {
-    id: ALL_FOLDERS,
-    nodes: folderTree.value
-  },
-  {
-    id: ONLINE_FOLDERS,
-    nodes: onlineFolderTree.value,
-    hint: onlineTracks.value.length ? '' : 'Noch keine Online-Quelle'
-  },
-  {
-    id: LOCAL_FOLDERS,
-    nodes: localFolderTree.value
+const musicFolderScope = ref('all')
+const musicTreeScopes = [
+  {label: 'Alle', value: 'all'},
+  {label: 'Lokal', value: 'local'},
+  {label: 'Online', value: 'online'}
+]
+
+const musicTreeNodesByScope = computed(() => ({
+  all: folderTree.value,
+  local: localFolderTree.value,
+  online: onlineFolderTree.value
+}))
+
+const musicTreeHint = computed(() => (
+  musicFolderScope.value === 'online' && onlineTracks.value.length === 0
+    ? 'Noch keine Online-Quelle'
+    : ''
+))
+
+function setMusicFolderScope(scope) {
+  musicFolderScope.value = scope
+
+  const root = scope === 'local'
+    ? LOCAL_FOLDERS
+    : (scope === 'online' ? ONLINE_FOLDERS : ALL_FOLDERS)
+
+  if (!expandedFolders.value.includes(root)) {
+    expandedFolders.value = [...expandedFolders.value, root]
   }
-])
+
+  folderSelection.value = root
+}
+
 
 const onlineVideoId = computed(() => extractYouTubeId(onlineVideoUrl.value))
 const onlineVideoIsPlaylist = computed(
@@ -1659,9 +1772,9 @@ const folderOptions = computed(() => [
     label: 'Online: Unsortiert',
     value: `${ONLINE_FOLDERS}::unsorted`
   },
-  ...store.onlinePlaylists.map(playlist => ({
+  ...onlinePlaylists.value.map(playlist => ({
     label: `Online: ${playlist.title}`,
-    value: `${ONLINE_FOLDERS}::pl::${playlist.id}`
+    value: `${ONLINE_FOLDERS}::pl::${encodeURIComponent(playlist.title)}`
   })),
   ...store.folderPaths.map(path => ({
     label: path,
@@ -1981,7 +2094,10 @@ function expandToPage() {
 }
 
 async function refreshOnOpen() {
-  await store.loadStore()
+  await Promise.all([
+    store.loadStore(),
+    sourcesStore.loadStore()
+  ])
 
   if (!store.directoryName) {
     return
@@ -2090,22 +2206,48 @@ function addOnlineVideo() {
     return
   }
 
-  store.addOnlineTrack({
-    youtubeId,
-    url: `https://www.youtube.com/watch?v=${youtubeId}`
-  })
+  const existing = sourcesStore.findSourceByExternalId(
+    'music',
+    'youtube',
+    youtubeId
+  )
+
+  if (existing && isMusicSource(existing)) {
+    Notify.create({
+      type: 'info',
+      message: 'Video ist bereits in der Online Library.'
+    })
+  } else {
+    const url = `https://www.youtube.com/watch?v=${youtubeId}`
+
+    sourcesStore.addSource({
+      name: `YouTube ${youtubeId}`,
+      url,
+      kind: 'music',
+      provider: 'youtube',
+      externalId: youtubeId,
+      category: '',
+      libraryMeta: {
+        isPlaylist: false
+      }
+    })
+
+    Notify.create({
+      type: 'positive',
+      message: 'Video zur Online Library hinzugefügt.'
+    })
+  }
 
   onlineVideoUrl.value = ''
   onlineDialogOpen.value = false
-
-  Notify.create({
-    type: 'positive',
-    message: 'Video zur Online Library hinzugefügt.'
-  })
 }
 
 function removeOnlineEntry(entry) {
-  store.removeOnlineTrack(entry.id)
+  const sourceId = entry?.sourceId || entry?.id
+
+  if (sourceId) {
+    sourcesStore.deleteSource(sourceId)
+  }
 }
 
 /** Bibliothek/Playlist → Wiedergabeliste (ans Ende oder als Nächstes). */
@@ -2142,16 +2284,6 @@ function isOnlineTrack(track) {
     (!track?.path && Boolean(track?.video))
 }
 
-function removePlaylistNode(nodeId) {
-  const prefix = `${ONLINE_FOLDERS}::pl::`
-  const recordId = nodeId.startsWith(prefix) ? nodeId.slice(prefix.length) : ''
-  const playlist = store.onlinePlaylists.find(item => item.id === recordId)
-
-  if (playlist) {
-    removePlaylistGroup(playlist)
-  }
-}
-
 function youtubeThumb(youtubeId) {
   return `https://i.ytimg.com/vi/${youtubeId}/mqdefault.jpg`
 }
@@ -2178,11 +2310,84 @@ async function importPlaylist() {
   try {
     const meta = await fetchPlaylistMeta(playlistId, apiKey)
     const items = await fetchPlaylistItems(playlistId, apiKey)
-    const record = store.addOnlinePlaylist({
-      playlistId,
-      title: meta.title
-    })
-    const added = store.addOnlinePlaylistTracks(record.id, items)
+    const title = String(meta?.title || '').trim() || `Playlist ${playlistId}`
+    const playlistUrl = `https://www.youtube.com/playlist?list=${playlistId}`
+    const marker = sourcesStore.findSourceByExternalId(
+      'music',
+      'youtube',
+      playlistId
+    )
+
+    if (marker) {
+      sourcesStore.updateSource({
+        ...marker,
+        name: marker.libraryMeta?.isPlaylist ? title : marker.name,
+        url: marker.url || playlistUrl,
+        category: title,
+        kind: 'music',
+        provider: 'youtube',
+        externalId: playlistId,
+        libraryMeta: {
+          ...(marker.libraryMeta || {}),
+          isPlaylist: true,
+          playlistId,
+          playlistTitle: title
+        }
+      })
+    } else {
+      sourcesStore.addSource({
+        name: title,
+        url: playlistUrl,
+        kind: 'music',
+        provider: 'youtube',
+        externalId: playlistId,
+        category: title,
+        libraryMeta: {
+          isPlaylist: true,
+          playlistId,
+          playlistTitle: title
+        }
+      })
+    }
+
+    let added = 0
+
+    for (const item of Array.isArray(items) ? items : []) {
+      const youtubeId = String(item?.youtubeId || '').trim()
+
+      if (!youtubeId) {
+        continue
+      }
+
+      const duplicate = sourcesStore.sources.some(source =>
+        isMusicSource(source) &&
+        (
+          source.externalId === youtubeId ||
+          extractYouTubeId(source.url) === youtubeId
+        ) &&
+        String(source.category || '').trim() === title
+      )
+
+      if (duplicate) {
+        continue
+      }
+
+      sourcesStore.addSource({
+        name: String(item?.title || '').trim() || `YouTube ${youtubeId}`,
+        url: `https://www.youtube.com/watch?v=${youtubeId}`,
+        kind: 'music',
+        provider: 'youtube',
+        externalId: youtubeId,
+        category: title,
+        libraryMeta: {
+          isPlaylist: false,
+          playlistId,
+          playlistTitle: title
+        }
+      })
+
+      added += 1
+    }
 
     configStore.settings.youtubeApiKey = apiKey
     playlistConfirmOpen.value = false
@@ -2205,25 +2410,6 @@ async function importPlaylist() {
     playlistImporting.value = false
   }
 }
-
-function removePlaylistGroup(playlist) {
-  $q.dialog({
-    title: 'Playlist entfernen',
-    message: `„${playlist.title}“ und ihre importierten Videos aus der Online Library entfernen?`,
-    cancel: true,
-    persistent: true,
-    ok: {
-      label: 'Entfernen',
-      color: 'negative',
-      flat: true
-    }
-  }).onOk(() => {
-    store.removeOnlinePlaylist(playlist.id)
-  })
-}
-
-
-// endregion ONLINE LIBRARY
 
 function addTrackToPlaylist(track, playlist) {
   store.addTracksToPlaylist(playlist.id, [track.id])
@@ -2474,6 +2660,15 @@ function removeSelectedPlaylistTrack(track) {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.music-library__status-actions {
+  flex: none;
+  gap: 4px;
+}
+
+.music-library__status-actions :deep(.offline-files-button) {
+  margin-right: 0;
 }
 
 .music-library__tabs {

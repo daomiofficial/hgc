@@ -72,7 +72,8 @@ const KEEP_EMPTY_ARRAY_FIELDS = new Set([
   'questlines',
   'blocks',
   'actions',
-  'texts'
+  'texts',
+  'links'
 ])
 
 

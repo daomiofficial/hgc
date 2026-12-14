@@ -302,7 +302,8 @@
     },
     "pages": {
       "previous": "Seite links",
-      "next": "Seite rechts"
+      "next": "Seite rechts",
+      "dataProtected": "Ein Teil deiner gespeicherten RLG-Seiten konnte nicht sicher gelesen werden. Die Originaldaten bleiben unangetastet und werden nicht überschrieben – bitte vor weiteren Änderungen ein Fullbackup sichern."
     },
     "moduleDialog": {
       "close": "Schließen",
@@ -447,6 +448,10 @@
     "challenges": {
       "title": "Herausforderungen"
     },
+    "groceries": {
+      "mainQuestLog": "Haupt-Einkaufs-Questlog (für /groceries-Seite)",
+      "noQuestLog": "Kein Einkaufs-Questlog vorhanden – lege im RLG einen an."
+    },
     "dailyquest": {
       "create": "Tägliche Aufgaben erstellen"
     },
@@ -466,6 +471,10 @@
     },
     "quests": {
       "title": "Tagebuch",
+      "mainQuestLog": "Haupt-Questlog (für /quests-Seite)",
+      "noQuestLog": "Kein Questlog vorhanden – lege im RLG einen an.",
+      "questLogPrevious": "Vorheriger Questlog",
+      "questLogNext": "Nächster Questlog",
       "modeOnce": "Einmalig",
       "modeRepeatable": "Wiederholbar",
       "xpModeSingle": "1 × XP",
@@ -712,7 +721,6 @@
   },
   "offlineFiles": {
     "title": "Offline-Dateien",
-    "subtitle": "Einmal verbinden – alle Bereiche nutzen denselben Ordner.",
     "close": "Schließen",
     "unsupported": "Dieses Gerät unterstützt keine Ordner-Freigabe über den Browser. Offline-Dateien können hier nicht verbunden werden.",
     "kinds": {
@@ -762,7 +770,7 @@
     "disconnectHint": "Verbindung entfernen – Dateien bleiben erhalten",
     "refreshDone": "{kind} aktualisiert.",
     "refreshFailed": "{kind} konnte nicht aktualisiert werden.",
-    "privacy": "Die Ordner bleiben auf deinem Gerät. Es wird nichts hochgeladen. Der Browser fragt nur, wenn du hier bewusst „Verbinden“ oder „Ordner wählen“ klickst."
+    "privacy": "Bleibt lokal – nichts wird hochgeladen."
   },
   "knowledge": {
     "anatomy": {
@@ -793,6 +801,19 @@
     },
     "sources": {
       "add": "Quelle hinzufügen",
+      "allSources": "Alle Quellen",
+      "kind": "Typ",
+      "provider": "Anbieter",
+      "kinds": {
+        "video": "Video",
+        "music": "Musik",
+        "page": "Seite",
+        "doc": "Dokument"
+      },
+      "providers": {
+        "youtube": "YouTube",
+        "web": "Web"
+      },
       "cancel": "Abbrechen",
       "category": "Kategorie",
       "categoryHint": "Tippen zum Suchen oder Enter für eine neue Kategorie",
@@ -1052,6 +1073,8 @@
     },
     "sync": {
       "signedOut": "Nicht angemeldet – Sync ist optional.",
+      "historyLimit": "Rückgängig-/Wiederholen-Schritte",
+      "historyLimitHint": "Verlauf für Strg+Z / Strg+Y (1–100) – gilt für Skilltree und Storyline, wird synchronisiert.",
       "auto": "Auto-Sync",
       "autoHint": "Synchronisiert automatisch bei Änderungen (kurz entprellt), beim Weggehen und beim Start. Nur mit Anmeldung – sonst bleibt alles lokal.",
       "run": "Jetzt synchronisieren",
@@ -1546,6 +1569,7 @@
     "typesTitle": "Video-Typen",
     "duration": "Dauer",
     "reset": "Zurücksetzen",
+    "resetAll": "Filter zurücksetzen",
     "done": "Fertig",
     "typeBit": "Bits",
     "typeShort": "Shorts",
@@ -1572,7 +1596,10 @@
     "speed": "Wiedergabegeschwindigkeit",
     "musicPlayer": "Musikplayer",
     "miniPlayer": "Im Mini-Player öffnen",
+    "exitMiniPlayer": "Zurück zum Player",
     "fullscreen": "Vollbild",
+    "exitFullscreen": "Vollbild beenden",
+    "fullscreenToMini": "Zum Mini-Player",
     "markDone": "Als erledigt markieren",
     "unmarkDone": "Erledigung entfernen",
     "retry": "Erneut versuchen",
@@ -1587,6 +1614,13 @@
       "youtubeDescription": "Das Video konnte auf YouTube nicht abgespielt werden.",
       "genericTitle": "Video nicht verfügbar",
       "genericDescription": "Das Video konnte weder lokal noch über YouTube geladen werden."
+    }
+  },
+  "audioPlayer": {
+    "close": {
+      "tooltip": "Player schließen",
+      "stop": "Player stoppen & schließen",
+      "closeOnly": "Nur schließen"
     }
   }
 }

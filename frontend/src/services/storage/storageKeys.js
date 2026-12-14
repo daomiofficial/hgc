@@ -33,6 +33,7 @@ export const STORAGE_KEYS = {
   skilltrees: 'hgc-skilltrees',
   skilltreeSettings: 'hgc-skilltree-settings',
   videoLibrary: 'hgc-video-library',
+  fileLinks: 'hgc-file-links',
   workouts: 'hgc-workouts',
   workoutBuilder: 'hgc-workout-builder',
   workoutStatistics: 'hgc-workout-statistics',

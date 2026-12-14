@@ -2,11 +2,16 @@
   <div
     ref="videoContainer"
     class="video-container"
-    :class="{
-      'video-container--local': localVideoUrl,
-      'video-container--youtube': !localVideoUrl,
-      'video-container--fullscreen': isFullscreen
-    }"
+    :class="[
+      fullscreenBorderClass,
+      {
+        'video-container--local': localVideoUrl,
+        'video-container--youtube': !localVideoUrl,
+        'video-container--fullscreen': isFullscreen,
+        'video-container--auto-mini': autoMiniDocked && !isFullscreen
+      }
+    ]"
+    :style="autoMiniDockStyle"
     @mouseenter="handlePlayerEnter"
     @mouseleave="handlePlayerLeave"
     @mousemove="handleUserInteraction"
@@ -32,6 +37,7 @@
       playsinline
       :loop="loopEnabled"
       @canplay="handleLocalVideoReady"
+      @loadedmetadata="handleLocalVideoMetadata"
       @error="handleLocalVideoError"
       @play="handleLocalVideoPlay"
       @pause="handleLocalVideoPause"
@@ -39,6 +45,7 @@
       @timeupdate="handleLocalVideoProgress"
       @ended="handleVideoEnded"
       @click="handleVideoClick"
+      @dblclick="handleVideoDoubleClick"
       @touchend="handleVideoTouchEnd"
     />
 
@@ -173,6 +180,7 @@
                 {{ loopEnabled
                   ? $t('videoPlayer.loopOff')
                   : $t('videoPlayer.loopOn') }}
+                (L)
               </q-tooltip>
             </q-btn>
 
@@ -194,6 +202,7 @@
                 {{ isMuted
                   ? $t('videoPlayer.unmute')
                   : $t('videoPlayer.mute') }}
+                (M)
               </q-tooltip>
 
               <q-menu
@@ -286,32 +295,34 @@
               </q-tooltip>
             </q-btn>
 
+            <!-- Mini-Modus: umschalten zwischen Mini- und Node-Player -->
             <q-btn
-              v-if="!miniPlayer"
               flat
               round
               dense
-              icon="mdi-picture-in-picture-bottom-right"
-              :aria-label="$t('videoPlayer.miniPlayer')"
-              @click.stop="openInMiniPlayer"
+              :icon="miniModeIcon"
+              :class="{ 'video-controls-btn--active': miniModeActive }"
+              :aria-label="miniModeLabel"
+              @click.stop="toggleMiniPlayerMode"
             >
-              <q-tooltip>{{ $t('videoPlayer.miniPlayer') }}</q-tooltip>
+              <q-tooltip>{{ miniModeHint }}</q-tooltip>
             </q-btn>
           </div>
         </q-menu>
       </q-btn>
 
-      <!-- Button: Fullscreen -->
+      <!-- Button: Anzeige zyklisch (Vollbild → Mini → Player) -->
       <q-btn
         flat
         round
         dense
         size="md"
-        icon="fullscreen"
+        :icon="displayModeIcon"
         class="fullscreen-btn"
-        @click="toggleFullscreen"
+        :aria-label="displayModeLabel"
+        @click="cycleDisplayMode"
       >
-        <q-tooltip>{{ $t('videoPlayer.fullscreen') }}</q-tooltip>
+        <q-tooltip>{{ displayModeHint }}</q-tooltip>
       </q-btn>
 
       <!-- Button: Check (nur im Workout Builder) -->
@@ -375,7 +386,7 @@ import {
   setActiveVideoPlayer,
   setVideoPlayerPlaying
 } from '@/composables/useVideoPlaybackManager'
-import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
+import {useVideoMiniPlayer, isSameVideo} from '@/composables/useVideoMiniPlayer'
 import {useMediaFocus} from '@/composables/useMediaFocus'
 // endregion
 
@@ -415,13 +426,22 @@ const props = defineProps({
   },
 
   /*
-   * Auto-Mini (Video-Bibliothek): Läuft das Video und der Player verschwindet
-   * aus dem Sichtfeld oder die Seite wird verlassen, wandert die Wiedergabe
-   * in den globalen Mini-Player unten rechts – inklusive Position.
+   * Auto-Mini (Video-Bibliothek): Verschwindet ein gestartetes Video aus dem
+   * Sichtfeld oder wird die Seite verlassen, wandert es – auch pausiert oder
+   * gestoppt – in den Mini-Player unten rechts (gleiche Position/Play-Zustand).
    */
   autoMini: {
     type: Boolean,
     default: false
+  },
+
+  /*
+   * Token aus der Video Library: Jeder Klick auf einen Listeneintrag erhöht
+   * ihn und startet das gewählte Video direkt im (lokalen) Mini-Player.
+   */
+  autoMiniPlayToken: {
+    type: Number,
+    default: 0
   },
 
   /*
@@ -468,7 +488,11 @@ const emit = defineEmits([
   'next',
   'toggle-track',
   'change-playback-rate',
-  'mini-player'
+  'mini-player',
+  'mini-return',
+  'fullscreen-change',
+  'play',
+  'pause'
 ])
 // endregion
 
@@ -487,6 +511,12 @@ const playerInstanceId = `video-player-${crypto.randomUUID()}`
 const youtubeHostId = `youtube-host-${crypto.randomUUID()}`
 const youtubeHost = ref(null)
 let unregisterVideoPlayer = null
+let unregisterMiniSource = null
+
+// Rückgabe aus dem Mini-Player bzw. Startposition für einen frisch
+// aufgebauten Player (Dialog wird neu geöffnet): Position + Wunsch zu spielen.
+let pendingResume = null
+let pendingSeek = 0
 
 const isLoading = ref(false)
 const hasError = ref(false)
@@ -494,6 +524,7 @@ const errorType = ref('')
 const isPlaying = ref(false)
 const showControls = ref(true)
 const isFullscreen = ref(false)
+const autoMiniDocked = ref(false)
 const duration = ref(0)
 
 // Wiedergabegeschwindigkeit im Player (funktioniert auch ohne Parent-Handler).
@@ -508,7 +539,9 @@ const {
   isOpen: miniPlayerOpen,
   activeVideo: miniPlayerVideo,
   openMiniPlayer: showVideoMiniPlayer,
-  closeMiniPlayer
+  closeMiniPlayer,
+  registerMiniSource,
+  exitMiniToSource
 } = useVideoMiniPlayer()
 
 const {activeMedia, setActiveMedia} = useMediaFocus()
@@ -569,6 +602,90 @@ const showOverlay = computed(() => {
   return showControls.value
 })
 
+/*
+ * Anzeige-Modi: normal (im Node/Flow) → Vollbild → Mini-Player → normal.
+ * Der Vollbild-Button in der Leiste schaltet zyklisch; Vollbild gibt es
+ * ausschließlich dort. Der Mini-Button im Wiedergabe-Menü toggelt nur
+ * Node ↔ Mini – „zurück“ springt an dieselbe Stelle im Ursprungs-Player.
+ */
+const isMiniPlayerSource = computed(
+  () => Boolean(props.video) &&
+    miniPlayerOpen.value &&
+    isSameVideo(miniPlayerVideo.value, props.video)
+)
+
+const miniModeActive = computed(
+  () => props.miniPlayer || isMiniPlayerSource.value || autoMiniDocked.value
+)
+
+const fullscreenBorderClass = computed(() => {
+  const value = storeConfig.settings.videoPlayerFullscreenBorder
+
+  return ['original', 'default', 'primary', 'secondary'].includes(value)
+    ? `video-container--fullscreen-border-${value}`
+    : ''
+})
+
+const autoMiniDockStyle = computed(() => {
+  if (!autoMiniDocked.value) {
+    return undefined
+  }
+
+  return {
+    '--video-auto-mini-bottom': isMusicPlayerVisible.value ? '152px' : '16px'
+  }
+})
+
+const miniModeIcon = computed(
+  () => miniModeActive.value
+    ? 'mdi-arrow-expand'
+    : 'mdi-picture-in-picture-bottom-right'
+)
+
+const miniModeLabel = computed(
+  () => miniModeActive.value
+    ? t('videoPlayer.exitMiniPlayer')
+    : t('videoPlayer.miniPlayer')
+)
+
+const miniModeHint = computed(
+  () => miniModeActive.value
+    ? `${miniModeLabel.value} (Esc)`
+    : miniModeLabel.value
+)
+
+// Icon zeigt jeweils den nächsten Zustand des Zyklus.
+const displayModeIcon = computed(() => {
+  if (miniModeActive.value) {
+    return 'mdi-arrow-expand'
+  }
+
+  return isFullscreen.value
+    ? 'mdi-picture-in-picture-bottom-right'
+    : 'fullscreen'
+})
+
+const displayModeLabel = computed(() => {
+  if (miniModeActive.value) {
+    return t('videoPlayer.exitMiniPlayer')
+  }
+
+  return isFullscreen.value
+    ? t('videoPlayer.fullscreenToMini')
+    : t('videoPlayer.fullscreen')
+})
+
+// Tooltip inkl. Tastenkürzel (der Button-Zyklus und „F“ sind nicht identisch).
+const displayModeHint = computed(() => {
+  if (miniModeActive.value) {
+    return `${displayModeLabel.value} (Esc)`
+  }
+
+  return isFullscreen.value
+    ? displayModeLabel.value
+    : `${displayModeLabel.value} (F)`
+})
+
 const errorIcon = computed(() => {
   if (errorType.value === 'offline') {
     return 'cloud_off'
@@ -619,6 +736,15 @@ onMounted(async () => {
   unregisterVideoPlayer = registerVideoPlayer(playerInstanceId, {pause})
   setActiveVideoPlayer(playerInstanceId)
 
+  // Rückweg aus dem Mini-Player: dieser Player bekommt Position und
+  // Spielwunsch zurück und setzt dort ohne Neustart fort.
+  if (!props.miniPlayer) {
+    unregisterMiniSource = registerMiniSource(playerInstanceId, {
+      getVideo: () => props.video,
+      resume: resumeFromMiniPlayer
+    })
+  }
+
   if (props.autoMini) {
     setupAutoMiniObserver()
   }
@@ -637,6 +763,10 @@ onBeforeUnmount(() => {
   unregisterVideoPlayer?.()
   unregisterVideoPlayer = null
 
+  unregisterMiniSource?.()
+  unregisterMiniSource = null
+
+  autoMiniDocked.value = false
   teardownAutoMiniObserver()
 
   document.documentElement.classList.remove('video-fullscreen')
@@ -692,6 +822,12 @@ const playbackKey = computed(() => {
 watch(
   playbackKey,
   async () => {
+    // Ein offener Mini-Rückweg gehört immer zum vorherigen Video und darf
+    // ein späteres Laden nicht mehr verschieben.
+    pendingResume = null
+    pendingSeek = 0
+    hasPlaybackStarted = false
+
     await playVideo(props.video)
     await nextTick()
 
@@ -714,6 +850,10 @@ watch(
     setPlaybackRate(speed.value)
   }
 )
+
+// Vollbild-Zustand melden: der Inline-Node hängt daran `nowheel` ab, damit
+// das Mausrad nur außerhalb des Vollbilds an den Canvas geht.
+watch(isFullscreen, value => emit('fullscreen-change', value))
 // endregion
 
 // region FUNCTIONS
@@ -749,6 +889,30 @@ function applyStartTime(element) {
   element.addEventListener('loadedmetadata', seek, {once: true})
 }
 
+/**
+ * Metadaten sind da: Startposition (Mini-Player/Rückkehr) sofort setzen,
+ * damit nicht kurz das erste Frame (0:00) aufblitzt.
+ */
+function handleLocalVideoMetadata() {
+  const element = localVideo.value
+
+  if (!element) {
+    return
+  }
+
+  applyStartTime(element)
+
+  if (pendingSeek > 0) {
+    try {
+      element.currentTime = pendingSeek
+    } catch {
+      // Seek nicht möglich – `handleLocalVideoReady` versucht es erneut.
+    }
+
+    pendingSeek = 0
+  }
+}
+
 // STARTS THE LOCAL VIDEO ONCE IT IS READY FOR PLAYBACK.
 function handleLocalVideoReady() {
   isLoading.value = false
@@ -768,6 +932,20 @@ function handleLocalVideoReady() {
 
     // Mini-Player: an der übergebenen Position fortsetzen.
     applyStartTime(localVideo.value)
+
+    // Rückkehr aus dem Mini-Player: dessen Position hat Vorrang.
+    if (pendingSeek > 0) {
+      try {
+        localVideo.value.currentTime = pendingSeek
+      } catch {
+        // Seek nicht möglich – Start bleibt bei `startTime`/0.
+      }
+    }
+
+    pendingSeek = 0
+    // Der Rückkehr-Wunsch ist mit diesem Load verbraucht (kein Leck auf
+    // ein späteres, anderes Video).
+    pendingResume = null
   }
 
   emit('ready')
@@ -852,6 +1030,7 @@ function handleLocalVideoPlay() {
   isPlaying.value = true
   setVideoPlayerPlaying(playerInstanceId, true)
   setActiveMedia('video')
+  emit('play')
 
   // Playback counts as interaction: show the overlay and start the
   // inactivity timer.
@@ -862,6 +1041,7 @@ function handleLocalVideoPlay() {
 function handleLocalVideoPause() {
   isPlaying.value = false
   setVideoPlayerPlaying(playerInstanceId, false)
+  emit('pause')
   showPlayerControls()
 }
 
@@ -908,6 +1088,19 @@ async function playVideo(video) {
   }
 
   const request = ++playbackRequest
+
+  // Rückkehr aus dem Mini-Player bei frisch aufgebautem Player (Dialog neu
+  // geöffnet): Position und Spielwunsch übernehmen.
+  const resume = pendingResume
+  pendingResume = null
+
+  if (resume) {
+    pendingSeek = Math.max(0, Number(resume.currentTime) || 0)
+
+    if (resume.playing) {
+      playRequested = true
+    }
+  }
 
   hasError.value = false
   errorType.value = ''
@@ -989,16 +1182,21 @@ async function playVideo(video) {
   try {
     youtubePlayer.setPlaybackRate(props.playbackRate)
 
+    // Startposition: `startTime` (Mini) oder die Rückkehr-Position.
+    const startAt = Math.max(0, Number(props.startTime) || 0, pendingSeek)
+
+    pendingSeek = 0
+
     if (playRequested) {
       youtubePlayer.loadVideoById({
         videoId: youtubeId,
-        startSeconds: Math.max(0, Number(props.startTime) || 0)
+        startSeconds: startAt
       })
       playRequested = false
     } else {
       youtubePlayer.cueVideoById({
         videoId: youtubeId,
-        startSeconds: Math.max(0, Number(props.startTime) || 0)
+        startSeconds: startAt
       })
       isLoading.value = false
     }
@@ -1013,6 +1211,7 @@ async function playVideo(video) {
 // Plays the currently loaded video.
 function play() {
   playRequested = true
+  hasPlaybackStarted = true
 
   if (localVideo.value) {
     localVideo.value.play().catch(() => {
@@ -1055,6 +1254,7 @@ function preloadOnly() {
 // Restarts the current video from the beginning.
 function restart() {
   playRequested = true
+  hasPlaybackStarted = true
 
   if (localVideo.value) {
     localVideo.value.currentTime = 0
@@ -1094,6 +1294,7 @@ function onSpeedChange(rate) {
 function handleVideoEnded() {
   playRequested = false
 
+  emit('pause')
   emit('ended')
 }
 
@@ -1143,7 +1344,11 @@ defineExpose({
   restart,
   preloadOnly,
   holdControls,
-  getPlaybackState
+  startInMini,
+  getPlaybackState,
+  enterPlayerFullscreen,
+  exitPlayerFullscreen: leavePlayerFullscreen,
+  isPlayerFullscreen: () => isFullscreen.value
 })
 // endregion
 
@@ -1155,6 +1360,20 @@ defineExpose({
 // `<video>` bzw. der YouTube-API gelesen wird.
 
 let visibilityObserver = null
+
+/*
+ * Nach einer manuellen Rückkehr aus dem Mini soll der Sichtbarkeits-Wächter
+ * nicht sofort wieder übergeben (sonst pendelt das Video zwischen Node und
+ * Mini, falls der Node noch nicht im Blickfeld ist).
+ */
+let autoMiniSuppressedUntil = 0
+
+/*
+ * Merkt sich, ob das aktuelle Video schon einmal gestartet wurde. Dann darf
+ * es auch pausiert/gestoppt in den Mini-Player mitwandern (Scrollen oder
+ * Routenwechsel) – nicht nur während es gerade läuft.
+ */
+let hasPlaybackStarted = false
 
 function getPlaybackState() {
   const time = localVideo.value
@@ -1173,11 +1392,111 @@ function handOffToMiniPlayer() {
     return false
   }
 
-  if (!isPlaying.value) {
+  if (Date.now() < autoMiniSuppressedUntil) {
+    return false
+  }
+
+  if (!isPlaying.value && !hasPlaybackStarted) {
     return false
   }
 
   return openInMiniPlayer()
+}
+
+/**
+ * Auto-Mini-Rückweg: Wird der große Player-Container beim Herunterscrollen
+ * wieder sichtbar, holt der Player die Wiedergabe aus dem Mini zurück
+ * (Position + Play-Zustand übernimmt `resumeFromMiniPlayer`).
+ */
+/*
+ * Nahtloser lokaler Auto-Mini: Der bestehende VideoPlayer bleibt gemountet
+ * (gleiches <video>/YouTube-iframe, kein Neuladen). Nur `.video-container`
+ * wird per CSS auf die Mini-Position unten rechts umgeklemmt; der Slot in
+ * der Page hält die Fläche frei, damit nichts springt.
+ */
+function dockAutoMini() {
+  if (!props.autoMini || !props.video || props.miniPlayer || props.inline || isFullscreen.value) {
+    return false
+  }
+
+  if (miniPlayerOpen.value) {
+    return false
+  }
+
+  if (!isPlaying.value && !autoMiniDocked.value && !hasPlaybackStarted) {
+    return false
+  }
+
+  if (!autoMiniDocked.value) {
+    autoMiniDocked.value = true
+  }
+
+  return true
+}
+
+function undockAutoMini() {
+  if (!autoMiniDocked.value) {
+    return false
+  }
+
+  autoMiniDocked.value = false
+  return true
+}
+
+/*
+ * Rückweg für den globalen Mini-Player (z. B. wenn er für dasselbe Video
+ * offen ist). Der lokale Auto-Mini dockt dagegen direkt per CSS um.
+ */
+/**
+ * Vom Klick in der Video-Liste: das gewählte Video dockt direkt im lokalen
+ * Mini-Container an und startet (ohne den Player neu aufzubauen).
+ */
+function startInMini() {
+  if (!props.autoMini || !props.video || props.miniPlayer || props.inline) {
+    return false
+  }
+
+  if (miniPlayerOpen.value) {
+    closeMiniPlayer()
+  }
+
+  autoMiniDocked.value = true
+  autoMiniSuppressedUntil = 0
+  hasPlaybackStarted = true
+  playRequested = true
+
+  // Quelle ist schon geladen (z. B. Klick auf dasselbe Video): direkt starten.
+  if (!isLoading.value) {
+    if (localVideo.value) {
+      playRequested = false
+      localVideo.value.play().catch(() => {})
+    } else if (youtubePlayer && !props.video?.localFilePath) {
+      playRequested = false
+      youtubePlayer.playVideo?.()
+    }
+  }
+
+  return true
+}
+
+function returnFromMiniToSource() {
+  if (!props.autoMini || !props.video || props.miniPlayer || props.inline) {
+    return false
+  }
+
+  if (!miniPlayerOpen.value || !miniPlayerVideo.value) {
+    return false
+  }
+
+  if (!isSameVideo(miniPlayerVideo.value, props.video)) {
+    return false
+  }
+
+  if (Date.now() < autoMiniSuppressedUntil) {
+    return false
+  }
+
+  return exitMiniToSource()
 }
 
 function setupAutoMiniObserver() {
@@ -1188,15 +1507,29 @@ function setupAutoMiniObserver() {
   visibilityObserver = new IntersectionObserver(entries => {
     const entry = entries[0]
 
-    if (!entry || entry.intersectionRatio > 0.35) {
+    if (!entry) {
       return
     }
 
-    handOffToMiniPlayer()
-  }, {threshold: [0, 0.35, 1]})
+    if (entry.intersectionRatio > 0.35) {
+      if (!undockAutoMini()) {
+        returnFromMiniToSource()
+      }
 
-  if (videoContainer.value) {
-    visibilityObserver.observe(videoContainer.value)
+      return
+    }
+
+    dockAutoMini()
+  }, {
+    threshold: [0, 0.1, 0.2, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
+  })
+
+  // Statt des (im Mini fixierten) Players den stabilen Page-Slot beobachten.
+  const observerTarget = videoContainer.value?.closest('.video-library__player-slot') ||
+    videoContainer.value
+
+  if (observerTarget) {
+    visibilityObserver.observe(observerTarget)
   }
 }
 
@@ -1212,8 +1545,24 @@ if (props.autoMini) {
   })
 }
 
+// Klick in der Video-Liste: direkt im Mini-Player starten.
+watch(
+  () => props.autoMiniPlayToken,
+  token => {
+    if (!token || !props.autoMini) {
+      return
+    }
+
+    startInMini()
+  }
+)
+
 // Spielt der sichtbare Player wieder, schließt sich die Mini-Ansicht.
 watch(isPlaying, playing => {
+  if (playing) {
+    hasPlaybackStarted = true
+  }
+
   if (!playing || !props.autoMini || props.miniPlayer) {
     return
   }
@@ -1242,6 +1591,11 @@ function handleKeyboardShortcuts(event) {
     target instanceof HTMLTextAreaElement ||
     target?.isContentEditable
   ) {
+    return
+  }
+
+  // Browser-/OS-Kürzel nicht kapern (Strg+M, Alt+F, Cmd+F …).
+  if (event.ctrlKey || event.metaKey || event.altKey) {
     return
   }
 
@@ -1281,7 +1635,10 @@ function handleKeyboardShortcuts(event) {
   ) {
     event.preventDefault()
 
-    seekRelative(event.key === 'ArrowRight' ? 5 : -5)
+    // Wie im Audio-Player: Shift = großer Sprung.
+    const step = event.shiftKey ? 30 : 5
+
+    seekRelative(event.key === 'ArrowRight' ? step : -step)
     handleUserInteraction()
     return
   }
@@ -1297,30 +1654,154 @@ function handleKeyboardShortcuts(event) {
     return
   }
 
-  // M = Mute / Unmute (bestehendes Verhalten)
-  if (event.key.toLowerCase() === 'm') {
+  // Tasten des Players: nur wenn dieses Video das aktive Medium ist (oder
+  // Fokus hat) – sonst würde z. B. „M“ beim bloßen Überfahren auch den Ton
+  // des offenen Audio-Players schalten.
+  if (
+    activeMedia.value !== 'video' &&
+    !videoContainer.value?.contains(document.activeElement)
+  ) {
+    return
+  }
+
+  const key = event.key.toLowerCase()
+
+  // M = Mute / Unmute
+  if (key === 'm') {
     event.preventDefault()
     toggleMute()
+    return
+  }
+
+  // F = Vollbild dieses Players (nicht der Anzeige-Zyklus des Buttons)
+  if (key === 'f') {
+    event.preventDefault()
+    togglePlayerFullscreen()
+    return
+  }
+
+  // K = Play/Pause (YouTube-Gewohnheit, wie Leertaste)
+  if (key === 'k') {
+    event.preventDefault()
+    togglePlayback()
+    handleUserInteraction()
+    return
+  }
+
+  // L = Loop an/aus (wie im Audio-Player)
+  if (key === 'l') {
+    event.preventDefault()
+    toggleLoop()
+    handleUserInteraction()
+    return
+  }
+
+  // C = Untertitel: YouTube schaltet über die Player-API, lokal gibt es keine.
+  if (key === 'c' && toggleYouTubeCaptions()) {
+    event.preventDefault()
+    handleUserInteraction()
+    return
+  }
+
+  // 0–9 = Sprungmarken (0 %, 10 %, … 90 %) wie bei YouTube.
+  if (/^[0-9]$/.test(event.key)) {
+    event.preventDefault()
+
+    seekToFraction(Number(event.key) / 10)
+    handleUserInteraction()
+    return
+  }
+
+  // Esc = Vollbild verlassen (im Mini-Player übernimmt das Panel).
+  if (event.key === 'Escape' && isFullscreen.value && !props.miniPlayer) {
+    event.preventDefault()
+    leavePlayerFullscreen()
   }
 }
 
 
-/** Springt relativ (Sekunden) – lokal über currentTime, YouTube über seekTo. */
+/**
+ * Springt relativ (Sekunden) – lokal über currentTime, YouTube über seekTo.
+ * Am Anfang führt „zurück“ zum vorherigen Eintrag, am Ende „vor“ zum
+ * nächsten (Eltern hängen `previous`/`next` an ihre Wiedergabeliste).
+ */
 function seekRelative(seconds) {
-  if (localVideo.value) {
-    const max = Number(localVideo.value.duration) || 0
-    const next = localVideo.value.currentTime + seconds
+  const direction = Math.sign(seconds) || 1
 
-    localVideo.value.currentTime = max > 0
-      ? Math.max(0, Math.min(max, next))
+  if (localVideo.value) {
+    const durationValue = Number(localVideo.value.duration) || 0
+    const time = Number(localVideo.value.currentTime) || 0
+
+    if (direction < 0 && time <= 0.5) {
+      emit('previous')
+      return
+    }
+
+    if (direction > 0 && durationValue > 0 && time + seconds >= durationValue) {
+      emit('next')
+      return
+    }
+
+    const next = time + seconds
+
+    localVideo.value.currentTime = durationValue > 0
+      ? Math.max(0, Math.min(durationValue, next))
       : Math.max(0, next)
 
     return
   }
 
   if (youtubePlayer) {
+    const durationValue = Number(youtubePlayer.getDuration?.()) || 0
     const time = Number(youtubePlayer.getCurrentTime?.()) || 0
+
+    if (direction < 0 && time <= 0.5) {
+      emit('previous')
+      return
+    }
+
+    if (direction > 0 && durationValue > 0 && time + seconds >= durationValue) {
+      emit('next')
+      return
+    }
+
     youtubePlayer.seekTo?.(Math.max(0, time + seconds), true)
+  }
+}
+
+/**
+ * Sprungmarke 0–9: Position = Anteil der Gesamtlänge (0 = Anfang).
+ * Kurz vor dem Ende kappen, sonst springt der Player direkt auf „ended“.
+ */
+function seekToFraction(fraction) {
+  const target = Math.max(0, Math.min(1, Number(fraction) || 0))
+
+  if (localVideo.value) {
+    const durationValue = Number(localVideo.value.duration) || 0
+
+    if (durationValue <= 0) {
+      return
+    }
+
+    localVideo.value.currentTime = Math.min(
+      durationValue - 0.25,
+      durationValue * target
+    )
+
+    return
+  }
+
+  if (youtubePlayer) {
+    const durationValue = Number(youtubePlayer.getDuration?.()) || 0
+
+    if (durationValue <= 0) {
+      return
+    }
+
+    youtubePlayer.seekTo?.(
+      Math.min(durationValue - 0.5, durationValue * target),
+      true
+    )
   }
 }
 
@@ -1491,6 +1972,47 @@ function handleTrackClick(event) {
 // endregion
 
 // region YOUTUBE
+/**
+ * Untertitel nur bei YouTube: Sobald der iframe nicht mehr fokussiert ist,
+ * schluckt er Tastenkürzel, deshalb schalten wir „C“ über die Player-API
+ * (erster verfügbarer Track; aus = Track leeren).
+ *
+ * @returns {boolean} true, wenn der Player das Kürzel übernommen hat.
+ */
+function toggleYouTubeCaptions() {
+  if (localVideoUrl.value || !youtubePlayer || !youtubePlayerReady) {
+    return false
+  }
+
+  try {
+    const track = youtubePlayer.getOption?.('captions', 'track') ?? {}
+
+    if (track?.languageCode) {
+      youtubePlayer.unloadModule?.('captions')
+      youtubePlayer.setOption?.('captions', 'track', {})
+      return true
+    }
+
+    const tracks = youtubePlayer.getOption?.('captions', 'tracklist') ?? []
+    const firstTrack = tracks.find(item => Boolean(item?.languageCode))
+
+    if (!firstTrack) {
+      return false
+    }
+
+    youtubePlayer.setOption?.('captions', 'track', {
+      languageCode: firstTrack.languageCode
+    })
+    youtubePlayer.loadModule?.('captions')
+
+    return true
+  } catch (error) {
+    console.warn('[VideoPlayer] Untertitel nicht umschaltbar:', error)
+
+    return false
+  }
+}
+
 // Loads the YouTube IFrame API when needed.
 function loadYouTubeAPI() {
   return new Promise((resolve, reject) => {
@@ -1590,6 +2112,9 @@ function initializeYouTubePlayer() {
                 hasError.value = false
                 isPlaying.value = true
                 playRequested = false
+                // Rückkehr-Position ist mit dem Load verbraucht.
+                pendingResume = null
+                pendingSeek = 0
                 setVideoPlayerPlaying(playerInstanceId, true)
                 setActiveMedia('video')
 
@@ -1602,6 +2127,7 @@ function initializeYouTubePlayer() {
                 showPlayerControls()
 
                 emit('ready')
+                emit('play')
               }
 
               if (event.data === window.YT.PlayerState.PAUSED) {
@@ -1610,6 +2136,7 @@ function initializeYouTubePlayer() {
 
                 stopYoutubeProgressPolling()
                 showPlayerControls()
+                emit('pause')
               }
 
               if (event.data === window.YT.PlayerState.ENDED) {
@@ -1627,6 +2154,7 @@ function initializeYouTubePlayer() {
                 stopYoutubeProgressPolling()
                 showPlayerControls()
 
+                emit('pause')
                 emit('ended')
               }
             },
@@ -1702,28 +2230,78 @@ async function unlockOrientation() {
   }
 }
 
-// Toggles the player fullscreen (not the website fullscreen).
-async function toggleFullscreen() {
-  if (!videoContainer.value) {
+/*
+ * Anzeige-Zyklus des Vollbild-Buttons: normal → Vollbild → Mini → normal.
+ * In den Mini-Modus geht es nur von hier aus Vollbild; aus dem Mini führt
+ * der Button zurück an den Ursprungs-Player.
+ */
+async function cycleDisplayMode() {
+  handleUserInteraction()
+
+  // Vollbild → Mini (im Mini bleibt es beim Panel).
+  if (isFullscreen.value) {
+    await leavePlayerFullscreen()
+
+    if (!miniModeActive.value) {
+      openInMiniPlayer()
+    }
+
     return
   }
 
-  // Player-Vollbild verlassen
-  if (isFullscreen.value) {
-    clearPlayerFullscreenLayout()
-    await unlockOrientation()
-
-    // Nur den Fullscreen beenden, den der Player selbst geöffnet hat.
-    // Ein Website-Vollbild (Header) bleibt bestehen.
-    if (ownsDocumentFullscreen) {
-      ownsDocumentFullscreen = false
-      if (document.fullscreenElement) {
-        await document.exitFullscreen().catch(() => {})
-      }
-    }
-
-    centerPlayerInViewport()
+  // Mini → normal: zurück an den Ursprungs-Player.
+  if (autoMiniDocked.value) {
+    undockAutoMini()
     return
+  }
+
+  if (miniModeActive.value) {
+    exitMiniToSource()
+    return
+  }
+
+  await enterPlayerFullscreen()
+}
+
+/*
+ * Taste „F“: echtes Vollbild an/aus (im Mini-Player wird das Panel-Vollbild
+ * nicht angefasst – hier geht es um den Video-Vollbildmodus).
+ */
+async function togglePlayerFullscreen() {
+  if (isFullscreen.value) {
+    await leavePlayerFullscreen()
+    return
+  }
+
+  await enterPlayerFullscreen()
+}
+
+// Verlässt nur das Player-Layout, nicht ein fremdes Website-Vollbild.
+async function leavePlayerFullscreen() {  clearPlayerFullscreenLayout()
+  await unlockOrientation()
+
+  // Nur den Fullscreen beenden, den der Player selbst geöffnet hat.
+  // Ein Website-Vollbild (Header) bleibt bestehen.
+  if (ownsDocumentFullscreen) {
+    ownsDocumentFullscreen = false
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {})
+    }
+  }
+
+  // Im Mini-Player nicht scrollen: das Panel ist fixiert, die Seite dahinter
+  // soll bleiben, wo sie ist.
+  if (!props.miniPlayer) {
+    centerPlayerInViewport()
+  }
+}
+
+// Toggles the player fullscreen (not the website fullscreen).
+// Rückgabe: `true`, wenn wirklich Vollbild aktiv ist (Geste-Fallback im
+// Mini-Player hängt daran).
+async function enterPlayerFullscreen() {
+  if (!videoContainer.value) {
+    return false
   }
 
   if (!document.fullscreenElement) {
@@ -1747,7 +2325,7 @@ async function toggleFullscreen() {
       try {
         await document.documentElement.requestFullscreen()
       } catch {
-        return
+        return false
       }
     }
 
@@ -1768,6 +2346,8 @@ async function toggleFullscreen() {
   } catch {
     // Orientation Lock wird nicht unterstützt
   }
+
+  return true
 }
 
 // Öffnet den aktuellen Film in der globalen schwebenden Mini-Ansicht.
@@ -1779,6 +2359,8 @@ function openInMiniPlayer(options = {}) {
     return false
   }
 
+  autoMiniDocked.value = false
+
   const state = getPlaybackState()
   const time = Number(options.startTime ?? state.currentTime) || 0
   const shouldPlay = options.autoplay ?? state.playing
@@ -1788,7 +2370,9 @@ function openInMiniPlayer(options = {}) {
 
   if (!showVideoMiniPlayer(props.video, {
     autoplay: shouldPlay,
-    startTime: time
+    startTime: time,
+    playbackRate: speed.value,
+    originId: playerInstanceId
   })) {
     return false
   }
@@ -1798,9 +2382,96 @@ function openInMiniPlayer(options = {}) {
   return true
 }
 
+// Mini-Button im Wiedergabe-Menü: Node ↔ Mini (kein Vollbild).
+async function toggleMiniPlayerMode() {
+  controlsMenuOpen.value = false
+
+  if (autoMiniDocked.value) {
+    undockAutoMini()
+    return
+  }
+
+  if (miniModeActive.value) {
+    exitMiniToSource()
+    return
+  }
+
+  // Aus dem Vollbild heraus wäre der Mini im Top-Layer unsichtbar.
+  if (isFullscreen.value) {
+    await leavePlayerFullscreen()
+  }
+
+  openInMiniPlayer()
+}
+
+/**
+ * Rückgabe aus dem Mini-Player: an die dortige Position springen und – wenn
+ * es lief – weiterlaufen. Der Player blieb gemountet, es gibt keinen Neustart.
+ * Ist er (Dialog) neu aufgebaut, greift `pendingResume` beim Laden.
+ */
+function resumeFromMiniPlayer(state = null) {
+  const time = Math.max(0, Number(state?.currentTime) || 0)
+  const shouldPlay = state?.playing !== false
+  hasPlaybackStarted = true
+
+  // Sichtbarkeits-Übergabe kurz sperren: der Node ist erst nach dem Scrollen
+  // wirklich im Blickfeld.
+  autoMiniSuppressedUntil = Date.now() + 2500
+
+  pendingSeek = time
+
+  // Läuft es im Mini, soll es auch hier weiterlaufen – gesetzt für den
+  // Load-Handler, falls die Quelle noch lädt.
+  if (shouldPlay) {
+    playRequested = true
+  }
+
+  if (localVideo.value && localVideo.value.readyState >= 1) {
+    try {
+      localVideo.value.currentTime = time
+    } catch {
+      // Noch nicht seekbar – `pendingSeek` greift beim nächsten Load.
+    }
+
+    pendingSeek = 0
+
+    if (shouldPlay) {
+      play()
+    }
+  } else if (youtubePlayer && youtubePlayerReady) {
+    youtubePlayer.seekTo?.(time, true)
+    pendingSeek = 0
+
+    if (shouldPlay) {
+      play()
+    }
+  } else {
+    // Quelle lädt noch: Position + Spielwunsch für `playVideo`/canplay merken.
+    pendingResume = {currentTime: time, playing: shouldPlay}
+  }
+
+  emit('mini-return')
+  handleUserInteraction()
+  revealPlayer()
+}
+
+// Holt den Player in den Blick – außer er liegt in einem Dialog (dort ist
+// die Position schon sichtbar und Scrollen würde die Seite verschieben).
+function revealPlayer() {
+  nextTick(() => {
+    const element = videoContainer.value
+
+    if (!element || element.closest('.q-dialog')) {
+      return
+    }
+
+    element.scrollIntoView({block: 'center', behavior: 'smooth'})
+  })
+}
+
 /**
  * Reagiert nur auf das **Verlassen** des Fullscreens. Aktiviert wird das
- * Player-Layout ausschließlich in `toggleFullscreen()` – sonst würde jeder
+ * Player-Layout ausschließlich in `enterPlayerFullscreen()` – sonst würde jeder
  * Website-Fullscreen (Header/Toolbar) den Player mitnehmen.
  */
 function handleFullscreenChange() {
@@ -1816,7 +2487,11 @@ function handleFullscreenChange() {
 
   clearPlayerFullscreenLayout()
   unlockOrientation()
-  centerPlayerInViewport()
+
+  if (!props.miniPlayer) {
+    centerPlayerInViewport()
+  }
+
   handleUserInteraction()
   focusPlayer()
 }
@@ -1862,6 +2537,21 @@ function handleVideoClick() {
   // Let native controls handle their own clicks, but also show our overlay
   handleUserInteraction()
   // Don't prevent default - let native controls work
+}
+
+/**
+ * Doppelklick auf das lokale Video: Vollbild über unser Layout (nicht über
+ * das Browser-Vollbild des <video>, das ohne Overlay-Steuerung öffnet).
+ * Im Mini-Player gehört die Geste dem Panel (`gestureService`).
+ */
+function handleVideoDoubleClick(event) {
+  event.preventDefault()
+
+  if (props.miniPlayer) {
+    return
+  }
+
+  togglePlayerFullscreen()
 }
 
 function handleVideoTouchEnd() {
@@ -2117,6 +2807,42 @@ function holdControls(value) {
   }
 }
 
+// AUTO-MINI (lokal, nahtlos): derselbe Player-Container wird nur umpositioniert.
+.video-container--auto-mini {
+  position: fixed;
+  right: 16px;
+  bottom: var(--video-auto-mini-bottom, 16px);
+  z-index: 3600;
+
+  width: min(360px, calc(100vw - 32px));
+  height: auto;
+  aspect-ratio: 16 / 9;
+
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.5);
+
+  animation: video-auto-mini-in 0.18s ease;
+}
+
+@keyframes video-auto-mini-in {
+  from {
+    opacity: 0.7;
+    transform: translateY(8px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-container--auto-mini {
+    animation: none;
+  }
+}
+
 // FULLSCREEN CONTAINER
 .video-container--fullscreen {
   position: fixed;
@@ -2130,11 +2856,39 @@ function holdControls(value) {
   height: auto;
   aspect-ratio: auto;
 
+  box-sizing: border-box;
+
   background: #000;
 
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+// Player-Buttons im Vollbild borderless (MainLayout-Dark-Regel greift sonst).
+// Option "Original" behält den bisherigen Button-Rahmen (grau im Dark Mode).
+.video-container:not(.video-container--fullscreen-border-original) .q-btn {
+  border: 0 !important;
+}
+
+.video-container--fullscreen-border-default.video-container--fullscreen,
+.video-container--fullscreen-border-default:fullscreen {
+  border: 2px solid #000;
+}
+
+body.body--dark .video-container--fullscreen-border-default.video-container--fullscreen,
+body.body--dark .video-container--fullscreen-border-default:fullscreen {
+  border-color: #fff;
+}
+
+.video-container--fullscreen-border-primary.video-container--fullscreen,
+.video-container--fullscreen-border-primary:fullscreen {
+  border: 2px solid var(--q-primary);
+}
+
+.video-container--fullscreen-border-secondary.video-container--fullscreen,
+.video-container--fullscreen-border-secondary:fullscreen {
+  border: 2px solid var(--q-secondary);
 }
 
 // Element-Fullscreen (inline im Canvas): Der Browser stellt das Element in
@@ -2148,6 +2902,8 @@ function holdControls(value) {
   height: 100%;
 
   aspect-ratio: auto;
+
+  box-sizing: border-box;
 
   background: #000;
 }

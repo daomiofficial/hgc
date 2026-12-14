@@ -99,6 +99,10 @@ import {pendingMergeStore} from '@/services/sync/pendingMerge'
 // referenzieren lokale Ordner über die File System Access API; die
 // relativen Pfade sind nur auf dem jeweiligen Gerät gültig. Ein Sync
 // würde auf dem zweiten Gerät lediglich "fehlende Dateien" erzeugen.
+// hgc-file-links darf dagegen mit: gespeichert werden nur portable
+// Asset-Referenzen ({store,id,assetKey,title,fingerprint}), keine
+// Dateien/Handles; fehlende lokale Assets zeigt der Resolver als
+// "nicht verfügbar".
 // E2EE-Stores (Daten-Tresor, `services/crypto/dataVault.js`): deren
 // Sync-Payload wird vor dem Push versiegelt und nach dem Pull geöffnet.
 // Bewusst klein halten – Versiegelung kostet PBKDF2/HKDF-Zeit und macht
@@ -263,6 +267,15 @@ const SYNC_STORES = [
     key: STORAGE_KEYS.iconLibrary,
     label: 'Icon-Bibliothek',
     unit: 'Icons',
+    omitField: null
+  },
+  {
+    // File Links: Gruppen aus portablen Asset-Referenzen. Eintrags-Merge
+    // über Link-ID + updatedAt; lokale Auflösung/Missing-State bleibt in
+    // den Asset-Stores (Audio/Video/Quellen werden nicht mitgesynct).
+    key: STORAGE_KEYS.fileLinks,
+    label: 'File-Links',
+    unit: 'Links',
     omitField: null
   }
 ]
@@ -493,6 +506,10 @@ function countStoreEntries(storeKey, data) {
     return Array.isArray(data?.icons) ? data.icons.length : 0
   }
 
+  if (storeKey === STORAGE_KEYS.fileLinks) {
+    return Array.isArray(data?.links) ? data.links.length : 0
+  }
+
   if (Array.isArray(data)) {
     return data.length
   }
@@ -563,6 +580,10 @@ function isEmptyStoreData(storeKey, data) {
 
   if (storeKey === STORAGE_KEYS.rlgPages) {
     return !hasData(data?.left) && !hasData(data?.right)
+  }
+
+  if (storeKey === STORAGE_KEYS.fileLinks) {
+    return !hasData(data?.links)
   }
 
   return false

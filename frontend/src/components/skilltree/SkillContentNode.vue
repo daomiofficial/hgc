@@ -50,6 +50,14 @@
       </button>
     </div>
 
+    <div
+      v-if="fileLink"
+      class="skill-content-node__file-link"
+      :title="`File Link: ${fileLink.title}`"
+    >
+      <q-icon name="mdi-link-variant" size="12px" />
+    </div>
+
     <!-- INHALT -->
     <div
       class="skill-content-node__frame"
@@ -91,23 +99,30 @@
       </template>
 
       <template v-else-if="data.contentType === 'video'">
-        <!-- Inline-Player: ersetzt das Thumbnail, sobald gestartet. -->
+        <!-- Inline-Player: bleibt gemountet, damit die Wiedergabe beim Wechsel
+             in den Mini-Player (und zurück) nicht neu startet. -->
         <div
           v-if="inlineVideoActive && video"
-          class="skill-content-node__video nodrag nowheel"
+          v-show="!videoInMiniPlayer"
+          class="skill-content-node__video nodrag"
+          :class="{ 'nowheel': videoFullscreen }"
           @pointerdown.stop
           @click.stop
         >
           <VideoPlayer
             ref="inlinePlayerRef"
             :video="video"
+            :start-time="videoStartTime"
+            :start-playing="videoStartPlaying"
             inline
-            @ended="inlineVideoActive = false"
-            @mini-player="inlineVideoActive = false"
+            @ended="handleInlineVideoEnded"
+            @mini-player="videoInMiniPlayer = true"
+            @mini-return="videoInMiniPlayer = false"
+            @fullscreen-change="videoFullscreen = $event"
           />
         </div>
 
-        <template v-else-if="video">
+        <template v-if="video && (!inlineVideoActive || videoInMiniPlayer)">
           <VideoThumbnail
             v-if="video.youtubeId"
             :video="video"
@@ -126,7 +141,7 @@
           </button>
         </template>
 
-        <div v-else class="skill-content-node__placeholder">
+        <div v-else-if="!video" class="skill-content-node__placeholder">
           <q-icon name="mdi-video-outline" size="28px" />
           <span>{{ data.placeholder || 'Kein Video' }}</span>
         </div>
@@ -247,6 +262,57 @@
 
               <q-separator/>
 
+              <q-item-label
+                v-if="!fileLink"
+                header
+              >
+                File Link
+              </q-item-label>
+
+              <q-item
+                v-if="!fileLink"
+                clickable
+                v-close-popup
+                @click="emit('create-file-link', data.id)"
+              >
+                <q-item-section avatar>
+                  <q-icon name="mdi-link-plus" size="18px" />
+                </q-item-section>
+                <q-item-section>File Link anlegen</q-item-section>
+              </q-item>
+
+              <template v-else>
+                <q-item-label header>
+                  File Link: {{ fileLink.title }}
+                </q-item-label>
+
+                <q-item
+                  v-for="asset in fileLink.assets"
+                  :key="`${asset.ref.store}:${asset.ref.id}`"
+                  clickable
+                  :disable="!asset.available"
+                  v-close-popup
+                  @click="emit('select-file-link-asset', data.id, asset)"
+                >
+                  <q-item-section avatar>
+                    <q-icon
+                      :name="asset.ref.store === 'audio'
+                        ? 'mdi-music-note'
+                        : (asset.ref.store === 'source'
+                          ? 'mdi-link-variant'
+                          : 'mdi-play-circle-outline')"
+                      size="18px"
+                    />
+                  </q-item-section>
+                  <q-item-section>
+                    {{ asset.title || asset.ref.title || asset.ref.id }}
+                    <span v-if="!asset.available"> (nicht verfügbar)</span>
+                  </q-item-section>
+                </q-item>
+              </template>
+
+              <q-separator/>
+
               <q-item
                 clickable
                 v-close-popup
@@ -333,6 +399,7 @@ import {CONTENT_TYPE_ENTRIES} from '@/utils/skilltree/contentTypes'
 import {useMusicTrackCover} from '@/composables/useMusicTrackCover'
 import {useNodeBranchReveal} from '@/composables/useNodeBranchReveal'
 import {useNodeResize} from '@/composables/useNodeResize'
+import {useVideoMiniPlayer, isSameVideo} from '@/composables/useVideoMiniPlayer'
 
 const props = defineProps({
   data: {
@@ -346,6 +413,11 @@ const props = defineProps({
   selected: {
     type: Boolean,
     default: false
+  },
+  // Aufgelöster File Link (Assets inkl. `available`), optional.
+  fileLink: {
+    type: Object,
+    default: null
   },
   zoom: {
     type: Number,
@@ -365,6 +437,8 @@ const props = defineProps({
 const emit = defineEmits([
   'select-type',
   'edit-content',
+  'create-file-link',
+  'select-file-link-asset',
   'open-video',
   'duplicate-node',
   'delete-node',
@@ -408,6 +482,34 @@ const {coverUrl} = useMusicTrackCover(computed(() => props.track))
 const inlineVideoActive = ref(false)
 const inlinePlayerRef = ref(null)
 
+// Wiedergabe liegt im globalen Mini-Player: Node zeigt wieder das Thumbnail,
+// der Player bleibt aber gemountet (Rückweg ohne Neustart).
+const videoInMiniPlayer = ref(false)
+
+// Vollbild des Inline-Players: dann bleibt das Mausrad beim Player
+// (`nowheel`), sonst zoomt es den Canvas (Vue Flow).
+const videoFullscreen = ref(false)
+
+// Startposition für einen frisch gemounteten Player (Übernahme aus dem Mini,
+// wenn dort dasselbe Video lief).
+const videoStartTime = ref(0)
+const videoStartPlaying = ref(false)
+
+const {
+  isOpen: miniPlayerOpen,
+  activeVideo: miniPlayerVideo,
+  readMiniPlayerState,
+  closeMiniPlayer,
+  exitMiniToSource
+} = useVideoMiniPlayer()
+
+// Läuft im Mini-Player genau dieses Video?
+const sameVideoInMiniPlayer = computed(
+  () => Boolean(props.video) &&
+    miniPlayerOpen.value &&
+    isSameVideo(miniPlayerVideo.value, props.video)
+)
+
 const canOpenVideoInDialog = computed(
   () => props.data?.contentType === 'video' && Boolean(props.video)
 )
@@ -441,6 +543,18 @@ function activateInlineVideo() {
     return
   }
 
+  // Dasselbe Video läuft im Mini-Player: dort übernehmen (Position bleibt),
+  // Mini schließen – kein zweiter Player, kein Neustart. Ein anderes Video
+  // im Mini bleibt unangetastet.
+  if (sameVideoInMiniPlayer.value) {
+    adoptVideoFromMiniPlayer()
+    return
+  }
+
+  videoInMiniPlayer.value = false
+  videoFullscreen.value = false
+  videoStartTime.value = 0
+  videoStartPlaying.value = false
   inlineVideoActive.value = true
 
   nextTick(() => {
@@ -448,9 +562,41 @@ function activateInlineVideo() {
   })
 }
 
+/**
+ * Mini übernehmen: Ist der Node-Player schon gemountet (Video war im Mini),
+ * gibt `exitMiniToSource` die Position an ihn zurück. Sonst wird er mit
+ * Startzeit + Spielwunsch neu gemountet; der Mini ist vorher zu.
+ */
+function adoptVideoFromMiniPlayer() {
+  const state = readMiniPlayerState()
+
+  if (inlineVideoActive.value) {
+    exitMiniToSource(state)
+    return
+  }
+
+  videoStartTime.value = Math.max(0, Number(state?.currentTime) || 0)
+  videoStartPlaying.value = state?.playing !== false
+  videoInMiniPlayer.value = false
+
+  closeMiniPlayer()
+  inlineVideoActive.value = true
+}
+
+// Video zu Ende: zurück zum Thumbnail (Mini-/Startzustand zurücksetzen).
+function handleInlineVideoEnded() {
+  videoInMiniPlayer.value = false
+  videoFullscreen.value = false
+  videoStartTime.value = 0
+  videoStartPlaying.value = false
+  inlineVideoActive.value = false
+}
+
 // Zweite Ansicht: der bestehende Dialog-Player (3-Punkte-Menü).
 function openVideoInDialog() {
   inlineVideoActive.value = false
+  videoInMiniPlayer.value = false
+  videoFullscreen.value = false
 
   if (props.video) {
     emit('open-video', props.video)
@@ -461,6 +607,18 @@ watch(
   () => props.data?.contentType,
   () => {
     inlineVideoActive.value = false
+    videoInMiniPlayer.value = false
+    videoFullscreen.value = false
+  }
+)
+
+// Anderes Video im selben Node: Mini-/Startzustand zurücksetzen.
+watch(
+  () => props.video?.id ?? props.video?.localFilePath,
+  () => {
+    videoInMiniPlayer.value = false
+    videoStartTime.value = 0
+    videoStartPlaying.value = false
   }
 )
 
@@ -559,6 +717,26 @@ function openLink() {
     align-items: center;
     height: 18px;
     margin-bottom: 4px;
+  }
+
+  &__file-link {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    z-index: 6;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 20px;
+    height: 20px;
+
+    border: 1px solid var(--sk-overlay-border, rgba(0, 0, 0, 0.18));
+    border-radius: 999px;
+
+    background: var(--sk-overlay-bg, rgba(255, 255, 255, 0.85));
+    color: var(--q-primary);
   }
 
   &__type {

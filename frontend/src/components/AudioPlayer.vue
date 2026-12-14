@@ -19,86 +19,118 @@
         ref="playerCard"
         flat
         class="wrapper"
+        :class="{
+          'wrapper--compact-bar': compactBar,
+          'wrapper--full-view': !isInline && view === 'full'
+        }"
         tabindex="0"
         :style="isInline || docked ? undefined : 'max-width: 900px; margin: auto'"
         @keydown="handlePlayerKeydown"
         @focusin="setActiveMedia('audio')"
         @pointerdown="setActiveMedia('audio')"
       >
-        <q-card-section class="q-pa-none container">
-          <div class="audio-player__row audio-player__row--main">
-          <div class="audio-player__side audio-player__side--left">
-            <BtnTabs
-              v-model="stageSelection"
-              :options="stageOptions"
-              class="audio-player__stage-switch"
-            />
-
-            <!-- Play / Pause -->
-            <q-btn
-              dense
-              round
-              flat
-              :ripple="false"
-              class="btn--no-hover toolbar-btn"
-              color="primary"
-              :icon="isPlaying ? 'mdi-pause' : 'mdi-play'"
-              :disable="!hasTrack"
-              @click="togglePlay"
-            >
-              <q-tooltip>{{ isPlaying ? 'Pause' : 'Play' }}</q-tooltip>
-            </q-btn>
-          </div>
-
-          <div class="audio-player__center audio-player__center--main">
-            <!-- Previous -->
-            <q-btn
-              dense
-              round
-              flat
-              :ripple="false"
-              class="q-mr-xs btn--no-hover toolbar-btn"
-              color="primary"
-              icon="mdi-skip-previous"
-              :disable="!hasPrevious"
-              @click="previous"
-            >
-              <q-tooltip>Vorheriger Titel</q-tooltip>
-            </q-btn>
-
-            <!-- Current track title -->
-            <div
-              v-if="currentTrack"
-              class="music-track-title ellipsis audio-player__title"
-            >
-              {{ trackTitle(currentTrack) }}
-            </div>
-
-            <!-- Next -->
-            <q-btn
-              dense
-              round
-              flat
-              :ripple="false"
-              class="q-ml-xs btn--no-hover toolbar-btn"
-              color="primary"
-              icon="mdi-skip-next"
-              :disable="!hasNext"
-              @click="next"
-            >
-              <q-tooltip>Nächster Titel</q-tooltip>
-            </q-btn>
-          </div>
-
-          <div class="audio-player__side audio-player__side--right">
-          <!-- Music Library -->
+        <!-- MINI / DOCKED: nur Chevron (auf-/einklappen) und X -->
+        <q-card-section
+          v-if="compactBar"
+          class="q-pa-none container audio-player__compact-bar"
+        >
           <q-btn
+            v-if="docked"
             dense
             round
             flat
             :ripple="false"
-            class="q-ml-sm btn--no-hover toolbar-btn"
-            :color="onMusicLibraryPage ? 'primary' : undefined"
+            class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__dock-btn"
+            icon="mdi-chevron-left"
+            aria-label="Player einblenden"
+            @click="toggleDocked"
+          >
+            <q-tooltip>Player einblenden</q-tooltip>
+          </q-btn>
+
+          <q-btn
+            v-else
+            dense
+            round
+            flat
+            :ripple="false"
+            class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__collapse-btn"
+            icon="mdi-chevron-up"
+            aria-label="Player aufklappen"
+            @click="expandFromMini"
+          >
+            <q-tooltip>Player aufklappen</q-tooltip>
+          </q-btn>
+
+          <AudioPlayerCloseButton class="audio-player__btn-dim" />
+        </q-card-section>
+
+        <q-card-section
+          v-else
+          class="q-pa-none container"
+          :class="isInline || view !== 'small'
+            ? 'container--full'
+            : 'container--small'"
+        >
+          <!-- Groß: Zeile 1 (Bühne · Titel · Rechts-Gruppe); Klein: per display:contents aufgelöst -->
+          <div class="audio-player__row audio-player__row--main">
+          <div class="audio-player__group audio-player__group--transport-left">
+            <BtnTabs
+              v-if="view !== 'small'"
+              v-model="stageSelection"
+              :options="stageOptions"
+              class="audio-player__stage-switch"
+            />
+          </div>
+
+          <div class="audio-player__group audio-player__group--transport-center">
+            <!-- Titel: Groß zentriert + Overflow hidden; Klein max. 40 px Laufschrift -->
+            <div
+              v-if="currentTrack"
+              ref="playerTitleBox"
+              class="music-track-title ellipsis audio-player__title"
+              :class="view === 'small'
+                ? 'audio-player__title--small'
+                : 'audio-player__title--full'"
+            >
+              <div
+                v-if="view === 'small'"
+                class="audio-player__title-flow"
+                :class="{'audio-player__title-flow--active': titleFlows}"
+                :style="{'--title-flow-duration': titleFlowDuration}"
+              >
+                <span
+                  ref="playerTitleText"
+                  class="audio-player__title-chunk"
+                >
+                  {{ playerTitle }}
+                </span>
+                <span
+                  v-if="titleFlows"
+                  class="audio-player__title-chunk"
+                  aria-hidden="true"
+                >
+                  {{ playerTitle }}
+                </span>
+              </div>
+              <template v-else>
+                {{ playerTitle }}
+              </template>
+            </div>
+          </div>
+
+          <div class="audio-player__group audio-player__group--main-right">
+          <!-- Music Library (in der Klein-Ansicht ausgeblendet) -->
+          <q-btn
+            v-if="view !== 'small'"
+            dense
+            round
+            flat
+            :ripple="false"
+            class="btn--no-hover toolbar-btn"
+            :class="{
+              'audio-player__btn-dim': !onMusicLibraryPage && queue.length > 0
+            }"
             icon="mdi-bookshelf"
             :to="libraryTarget"
           >
@@ -111,8 +143,8 @@
             round
             flat
             :ripple="false"
-            class="q-ml-sm btn--no-hover toolbar-btn"
-            :color="playlistMenuOpen ? 'primary' : undefined"
+            class="btn--no-hover toolbar-btn"
+            :class="{'audio-player__btn-menu-open': playlistMenuOpen}"
             icon="mdi-playlist-music"
           >
             <q-menu
@@ -296,151 +328,207 @@
             <q-tooltip>Wiedergabeliste</q-tooltip>
           </q-btn>
 
-          <!-- Music page (CD) -->
+          <!-- Music page (CD), in der Klein-Ansicht ausgeblendet -->
           <q-btn
+            v-if="view !== 'small'"
             dense
             round
             flat
             :ripple="false"
-            class="q-ml-sm btn--no-hover toolbar-btn"
-            :color="onMusicPage ? 'primary' : undefined"
+            class="btn--no-hover toolbar-btn"
+            :class="{'audio-player__btn-dim': !onMusicPage}"
             icon="mdi-album"
             @click="openMusicPage"
           >
             <q-tooltip>{{ musicViewTooltip }}</q-tooltip>
           </q-btn>
           </div>
-        </div>
+          </div>
 
-        <div class="audio-player__row audio-player__row--secondary">
-          <div class="audio-player__side audio-player__side--left">
-            <!-- Volume On / Off -->
-            <template v-if="isCompactVolume">
+          <!-- Groß: Zeile 2 (Transport · Timeline · Volume · Steuerung); Klein: per display:contents aufgelöst -->
+          <div class="audio-player__row audio-player__row--secondary">
+          <div class="audio-player__group audio-player__group--transport">
+            <!-- Previous -->
+            <q-btn
+              dense
+              round
+              flat
+              :ripple="false"
+              class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__btn-prev"
+              icon="mdi-skip-previous"
+              :disable="!hasPrevious"
+              @click="previous"
+            >
+              <q-tooltip>Vorheriger Titel (Strg+←)</q-tooltip>
+            </q-btn>
+
+            <!-- Play / Pause -->
+            <q-btn
+              dense
+              round
+              flat
+              :ripple="false"
+              class="btn--no-hover toolbar-btn audio-player__btn-play"
+              color="primary"
+              :icon="isPlaying ? 'mdi-pause' : 'mdi-play'"
+              :disable="queue.length > 0 && !hasTrack"
+              @click="handlePlayClick"
+            >
+              <q-tooltip>
+                {{ queue.length
+                  ? `${isPlaying ? 'Pause' : 'Play'} (Leertaste)`
+                  : 'Musikbibliothek öffnen' }}
+              </q-tooltip>
+            </q-btn>
+
+            <!-- Next -->
+            <q-btn
+              dense
+              round
+              flat
+              :ripple="false"
+              class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__btn-next"
+              icon="mdi-skip-next"
+              :disable="!hasNext"
+              @click="next"
+            >
+              <q-tooltip>Nächster Titel (Strg+→)</q-tooltip>
+            </q-btn>
+          </div>
+
+          <div
+            class="audio-player__group audio-player__group--volume"
+            :class="{'audio-player__control-dim': !queue.length}"
+          >
+            <!-- Volume: Menü (kompakt/mobil oder Klein-Ansicht), sonst Direkt-Mute -->
+            <q-btn
+              v-if="volumeMenuMode"
+              dense
+              round
+              flat
+              :ripple="false"
+              class="btn--no-hover toolbar-btn"
+              :class="{'audio-player__btn-menu-open': volumeMenuOpen}"
+              color="primary"
+              :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
+            >
+              <q-tooltip>Audio aus / an (M)</q-tooltip>
+
+              <q-menu
+                v-model="volumeMenuOpen"
+                anchor="top middle"
+                self="bottom middle"
+                class="audio-volume-menu"
+              >
+                <div class="audio-volume-menu__body">
+                  <q-btn
+                    dense
+                    round
+                    flat
+                    :ripple="false"
+                    class="toolbar-btn audio-volume-menu__mute"
+                    :color="volume > 0 ? 'grey-6' : 'primary'"
+                    icon="mdi-volume-off"
+                    @click="toggleMute"
+                  >
+                    <q-tooltip>{{ volume > 0 ? 'Audio aus' : 'Audio an' }} (M)</q-tooltip>
+                  </q-btn>
+
+                  <QSliderWrapper
+                    v-model="volume"
+                    vertical
+                    class="audio-volume-menu__slider"
+                    :width="30"
+                    :height="148"
+                    track-size="5px"
+                    thumb-size="14px"
+                    :min="0"
+                    :max="1"
+                    :step="0.01"
+                    :format-value="formatVolume"
+                  />
+                </div>
+              </q-menu>
+            </q-btn>
+
+            <template v-else>
               <q-btn
                 dense
                 round
                 flat
                 :ripple="false"
-                class="q-ml-sm btn--no-hover toolbar-btn"
+                class="btn--no-hover toolbar-btn"
                 color="primary"
                 :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
+                @click="toggleMute"
               >
-                <q-tooltip>{{ volume > 0 ? 'Audio aus' : 'Audio an' }}</q-tooltip>
-
-                <q-menu
-                  anchor="top middle"
-                  self="bottom middle"
-                  class="audio-volume-menu"
-                >
-                  <div class="audio-volume-menu__body">
-                    <q-btn
-                      dense
-                      round
-                      flat
-                      :ripple="false"
-                      class="toolbar-btn audio-volume-menu__mute"
-                      :color="volume > 0 ? 'grey-6' : 'primary'"
-                      icon="mdi-volume-off"
-                      @click="toggleMute"
-                    >
-                      <q-tooltip>{{ volume > 0 ? 'Audio aus' : 'Audio an' }}</q-tooltip>
-                    </q-btn>
-
-                    <q-slider
-                      v-model="volume"
-                      vertical
-                      class="audio-volume-menu__slider"
-                      track-size="6px"
-                      thumb-size="15px"
-                      color="primary"
-                      selection-color="secondary"
-                      inner-track-color="black"
-                      :min="0"
-                      :max="1"
-                      :step="0.01"
-                    />
-                  </div>
-                </q-menu>
+                <q-tooltip>Audio aus / an (M)</q-tooltip>
               </q-btn>
-            </template>
 
+              <!-- Volume Slider nur in der Groß-Ansicht auf Desktop -->
+              <QSliderWrapper
+                v-if="$q.screen.gt.sm && view === 'full'"
+                v-model="volume"
+                class="audio-player__volume-slider"
+                :min="0"
+                :max="1"
+                :step="0.01"
+                :format-value="formatVolume"
+              />
+            </template>
+          </div>
+
+          <!-- Playback Timeline (eigene Section, mittig) -->
+          <div
+            class="audio-player__group audio-player__group--timeline"
+            :class="{'audio-player__control-dim': !queue.length}"
+          >
+            <div
+              v-if="$q.screen.gt.sm && view === 'full'"
+              class="audio-player__time"
+            >
+              {{ elapsed }}
+            </div>
+
+            <QSliderWrapper
+              v-model="time"
+              class="audio-player__timeline"
+              :min="0"
+              :max="duration"
+              :step="1"
+              :format-value="formatTime"
+              @pan="onPan"
+              @change="onChange"
+            />
+          </div>
+
+          <!-- Loop direkt rechts der Timeline, links vom Volume (nur Groß-Ansicht) -->
+          <div
+            v-if="view !== 'small'"
+            class="audio-player__group audio-player__group--loop"
+          >
             <q-btn
-              v-else
               dense
               round
               flat
               :ripple="false"
-              class="q-ml-sm btn--no-hover toolbar-btn"
-              color="primary"
-              :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
-              @click="onVolumeButton"
+              class="btn--no-hover toolbar-btn audio-player__btn-sm-icon"
+              :color="isLooping ? undefined : 'grey-6'"
+              :icon="isLooping ? 'mdi-repeat' : 'mdi-repeat-off'"
+              :aria-label="isLooping ? 'Loop aus' : 'Loop an'"
+              @click="toggleLoop"
             >
-              <q-tooltip>Volume On/Off</q-tooltip>
+              <q-tooltip>{{ isLooping ? 'Loop aus' : 'Loop an' }} (L)</q-tooltip>
             </q-btn>
+          </div>
 
-            <!-- Volume Slider (desktop) -->
-            <q-slider
-              v-if="$q.screen.gt.sm"
-              v-model="volume"
-              class="audio-player__volume-slider q-ml-sm"
-              track-size="7px"
-              thumb-size="17px"
-              color="primary"
-              selection-color="secondary"
-              inner-track-color="black"
-              :min="0"
-              :max="1"
-              :step="0.01"
-            />
-            </div>
-
-            <!-- Playback Timeline (Mitte, 50 % der Leiste) -->
-            <div class="audio-player__center audio-player__center--timeline">
-              <div
-                v-if="$q.screen.gt.sm"
-                class="audio-player__time"
-              >
-                {{ elapsed }}
-              </div>
-
-              <q-slider
-                v-model="time"
-                class="audio-player__timeline"
-                track-size="7px"
-                thumb-size="17px"
-                color="primary"
-                selection-color="secondary"
-                inner-track-color="black"
-                :min="0"
-                :max="duration"
-                @pan="onPan"
-                @change="onChange"
-              />
-            </div>
-
-          <div class="audio-player__side audio-player__side--right">
-
-          <!-- Loop (Queue) -->
-          <q-btn
-            dense
-            round
-            flat
-            :ripple="false"
-            class="q-ml-xs btn--no-hover toolbar-btn"
-            :color="isLooping ? 'primary' : 'grey-6'"
-            :icon="isLooping ? 'mdi-repeat' : 'mdi-repeat-off'"
-            :aria-label="isLooping ? 'Loop aus' : 'Loop an'"
-            @click="toggleLoop"
-          >
-            <q-tooltip>{{ isLooping ? 'Loop aus' : 'Loop an' }}</q-tooltip>
-          </q-btn>
+          <div class="audio-player__group audio-player__group--controls">
 
           <!-- Playback error -->
           <q-icon
             v-if="error"
             name="mdi-alert-circle"
             color="negative"
-            class="q-ml-sm"
           >
             <q-tooltip>{{ error }}</q-tooltip>
           </q-icon>
@@ -451,11 +539,15 @@
             round
             flat
             :ripple="false"
-            class="q-ml-xs q-mr-xs btn--no-hover toolbar-btn"
-            color="primary"
+            class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__btn-sm-icon"
+            :class="{'audio-player__btn-menu-open': settingsMenuOpen}"
             icon="mdi-cog-outline"
           >
-            <q-menu anchor="top right" self="bottom right">
+            <q-menu
+              v-model="settingsMenuOpen"
+              anchor="top right"
+              self="bottom right"
+            >
               <div class="q-pa-md" style="min-width: 280px">
                 <div class="row items-center no-wrap q-gutter-sm">
                   <q-icon name="mdi-folder-music-outline" size="22px" />
@@ -480,36 +572,26 @@
                   </span>
                 </div>
 
-                <!-- Rand-Design (nur Overlay-Leiste) -->
+                <!-- Ansicht + Rand-Design (nur Overlay-Leiste) -->
                 <template v-if="!isInline">
                   <q-separator class="q-my-sm" />
 
-                  <q-item-label header>
-                    Rand-Design
-                  </q-item-label>
+                  <QSelectWrapper
+                    v-model="view"
+                    :options="viewOptions"
+                    emit-value
+                    map-options
+                    label="Ansicht"
+                    class="q-mb-sm"
+                  />
 
-                  <q-item
-                    v-for="option in edgeOptions"
-                    :key="option.value"
-                    clickable
-                    v-close-popup
-                    :active="edge === option.value"
-                    active-class="audio-player__edge-active"
-                    @click="configStore.settings.audioPlayerEdge = option.value"
-                  >
-                    <q-item-section avatar>
-                      <q-icon :name="option.icon"/>
-                    </q-item-section>
-
-                    <q-item-section>
-                      <q-item-label>{{ option.label }}</q-item-label>
-                      <q-item-label caption>{{ option.caption }}</q-item-label>
-                    </q-item-section>
-
-                    <q-item-section v-if="edge === option.value" side>
-                      <q-icon name="mdi-check"/>
-                    </q-item-section>
-                  </q-item>
+                  <QSelectWrapper
+                    v-model="edgeModel"
+                    :options="edgeOptions"
+                    emit-value
+                    map-options
+                    label="Rand-Design"
+                  />
                 </template>
 
                 <q-separator class="q-my-sm" />
@@ -527,37 +609,39 @@
             <q-tooltip>Einstellungen</q-tooltip>
           </q-btn>
 
-          <!-- Close player UI -->
-          <q-btn
-            v-if="!onMusicPage"
-            dense
-            round
-            flat
-            :ripple="false"
-            class="q-ml-xs q-mr-xs btn--no-hover toolbar-btn audio-player__close-btn"
-            color="primary"
-            icon="mdi-close"
-            @click="closePlayer"
-          >
-            <q-tooltip>Player schließen</q-tooltip>
-          </q-btn>
-
-          <!-- Ansicht wechseln: mittig ↔ am rechten Rand (nur Overlay) -->
+          <!-- Groß/Klein umschalten (Chevron zeigt die Aufklapp-Richtung) -->
           <q-btn
             v-if="!isInline"
             dense
             round
             flat
             :ripple="false"
-            class="q-ml-xs q-mr-xs btn--no-hover toolbar-btn audio-player__dock-btn"
-            color="primary"
-            :icon="docked ? 'mdi-chevron-left' : 'mdi-chevron-right'"
-            :aria-label="docked ? 'Player einblenden' : 'Player an den Rand schieben'"
-            @click="docked = !docked"
+            class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__collapse-btn"
+            :icon="view === 'small' ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+            :aria-label="view === 'small' ? 'Große Ansicht' : 'Kleine Ansicht'"
+            @click="toggleExpandedView"
           >
-            <q-tooltip>{{ docked ? 'Player einblenden' : 'An den Rand schieben' }}</q-tooltip>
+            <q-tooltip>{{ view === 'small' ? 'Große Ansicht' : 'Kleine Ansicht' }}</q-tooltip>
           </q-btn>
-            </div>
+
+          <!-- An den Rand schieben (nur Overlay) -->
+          <q-btn
+            v-if="!isInline"
+            dense
+            round
+            flat
+            :ripple="false"
+            class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__dock-btn"
+            icon="mdi-chevron-right"
+            aria-label="Player an den Rand schieben"
+            @click="toggleDocked"
+          >
+            <q-tooltip>An den Rand schieben</q-tooltip>
+          </q-btn>
+
+          <!-- Close: nur Leiste ausblenden oder Player stoppen -->
+          <AudioPlayerCloseButton class="audio-player__btn-dim" />
+          </div>
           </div>
         </q-card-section>
       </q-card>
@@ -581,6 +665,10 @@ import {useStoreNarratorUi} from '@/stores/storeNarratorUi'
 import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 import {useMusicStage} from '@/composables/useMusicStage'
 import BtnTabs from '@/components/button/BtnTabs.vue'
+import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
+import QSliderWrapper from '@/components/general/QSliderWrapper.vue'
+import {formatTimestamp} from '@/utils/timeUtils'
+import AudioPlayerCloseButton from '@/components/music/AudioPlayerCloseButton.vue'
 import {
   MUSIC_LIBRARY_PATH,
   MUSIC_PAGE_PATH,
@@ -625,6 +713,8 @@ const isInline = computed(() => props.variant === 'inline')
 /*
  * Kleine Screens/Android: Der Toolbar-Button öffnet statt Mute ein q-menu
  * mit vertikalem Slider + Mute-Toggle. Desktop behält den Direkt-Mute.
+ * In der Klein-Ansicht gilt das Menü immer; nur die Groß-Ansicht hat den
+ * Volume-Slider direkt im UI.
  */
 const isCompactVolume = computed(
   () => $q.platform.is.android || $q.screen.width <= 600
@@ -656,7 +746,6 @@ const {
   playQueue,
   queueOrigin,
   openPlayer,
-  closePlayer,
   focusPlayerRequest
 } = useMusicPlayer()
 
@@ -670,8 +759,14 @@ const {
 
 const musicStore = useStoreMusicLibrary()
 
+// Tooltip-Formatierung der beiden Slider (QSliderWrapper).
+const formatTime = value => formatTimestamp(Number(value) || 0)
+const formatVolume = value => `${Math.round((Number(value) || 0) * 100)} %`
+
 const playlistSearch = ref('')
 const playlistMenuOpen = ref(false)
+const settingsMenuOpen = ref(false)
+const volumeMenuOpen = ref(false)
 const queueList = ref(null)
 const playerCard = ref(null)
 
@@ -707,8 +802,13 @@ function handleGlobalMediaKeys(event) {
     'ArrowUp',
     'ArrowDown'
   ].includes(key)
+  // Buchstaben-Kürzel wie im lokalen Handler der Karte (M = Mute, L = Loop).
+  const letterKey = key.toLowerCase()
+  const isLetter = letterKey === 'm' || letterKey === 'l'
+  // 0–9 = Sprungmarken im Track (0 %, 10 %, … 90 %).
+  const isDigit = /^[0-9]$/.test(key)
 
-  if (!isSpace && !isArrow) {
+  if (!isSpace && !isArrow && !isLetter && !isDigit) {
     return
   }
 
@@ -744,12 +844,32 @@ function handleGlobalMediaKeys(event) {
     return
   }
 
+  if (isLetter) {
+    event.preventDefault()
+    event.stopPropagation()
+
+    if (letterKey === 'm') {
+      toggleMute()
+      return
+    }
+
+    toggleLoop()
+    return
+  }
+
+  if (isDigit) {
+    event.preventDefault()
+    event.stopPropagation()
+    seekFraction(Number(key) / 10)
+    return
+  }
+
   const step = event.shiftKey ? SEEK_STEP_LARGE : SEEK_STEP
 
   if (key === 'ArrowLeft' || key === 'ArrowRight') {
     event.preventDefault()
     event.stopPropagation()
-    seek((Number(currentTime.value) || 0) + (key === 'ArrowRight' ? step : -step))
+    seekByStep(key === 'ArrowRight' ? step : -step)
     return
   }
 
@@ -781,8 +901,12 @@ watch(focusPlayerRequest, async () => {
 })
 
 /*
- * Zweite Ansicht der Overlay-Leiste: mittig (Default) oder am rechten Rand.
- * `docked` ist reine UI-Ansicht und wird nicht persistiert.
+ * Drei Ansichten der Overlay-Leiste (gerätespezifisch in `hgc-config`,
+ * `audioPlayerView`):
+ *   'full'  = Groß, zwei Zeilen (Volume-Slider direkt im UI)
+ *   'small' = Klein, eine Zeile, Volume nur per Menü-Button
+ *   'mini'  = Minimiert, nur Aufklapp-Chevron + X
+ * `docked` schiebt die minimierte Leiste an den rechten Rand (Session).
  */
 const docked = ref(false)
 
@@ -792,39 +916,335 @@ const docked = ref(false)
  */
 const configStore = useStoreConfig()
 
+const VIEW_VALUES = ['full', 'small', 'mini']
+
+const viewOptions = [
+  {value: 'full', label: 'Groß'},
+  {value: 'small', label: 'Klein'},
+  {value: 'mini', label: 'Minimiert'}
+]
+
+const view = computed({
+  get: () => {
+    if (isInline.value) {
+      return 'full'
+    }
+
+    const stored = configStore.settings.audioPlayerView
+
+    return VIEW_VALUES.includes(stored) ? stored : 'full'
+  },
+  set: value => {
+    if (isInline.value || !VIEW_VALUES.includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerView = value
+    configStore.saveStore()
+
+    if (value === 'mini') {
+      docked.value = false
+    }
+  }
+})
+
+// Letzte offene Ansicht (Groß/Klein): Aufklappen springt dorthin zurück.
+const lastExpandedView = ref('full')
+
+watch(view, value => {
+  if (value !== 'mini') {
+    lastExpandedView.value = value
+  }
+}, {immediate: true})
+
+// Minimierte Leiste (Minimiert-Ansicht oder an den Rand geschoben).
+const compactBar = computed(
+  () => !isInline.value && (docked.value || view.value === 'mini')
+)
+
+// Aufklappen aus der minimierten Leiste: zurück in die letzte offene Ansicht.
+function expandFromMini() {
+  view.value = lastExpandedView.value
+}
+
+// Chevron up/down in den offenen Ansichten: Klein (C) ↔ Groß (A).
+function toggleExpandedView() {
+  view.value = view.value === 'small' ? 'full' : 'small'
+}
+
+// Dockt die kompakte Leiste an den rechten Rand an / wieder ab.
+function toggleDocked() {
+  docked.value = !docked.value
+}
+
+/*
+ * Ansichtswechsel animieren:
+ *   - Groß ↔ Klein: Höhe + Radius klappen hoch/runter.
+ *   - Mini/Kompakt ↔ offen: Breite, Radius und Position fahren links/rechts
+ *     (angedockt bleibt die rechte Kante stehen, sonst wächst die Karte
+ *     symmetrisch aus der Mitte).
+ *
+ * Qualitäts-Trick: Vor dem DOM-Wechsel wird die alte Section geklont und
+ * absolut zentriert als Crossfade-Ebene in die Karte gelegt. Die Karte
+ * morpht nur ihre Box (Breite/Höhe/Radius/Position) per WAAPI, während
+ * alter Inhalt weich aus- und neuer Inhalt leicht skaliert/eingeblendet
+ * wird – kein Reflow, kein Quetschen, kein hartes Umschalten. Ein kurzer
+ * Primär-Sheen über der Karte kaschiert den Box-Wechsel.
+ */
+let viewMorph = null
+let viewMorphRequest = 0
+
+function clearViewMorph() {
+  const morph = viewMorph
+  viewMorph = null
+
+  if (!morph) {
+    return
+  }
+
+  morph.animation.onfinish = null
+  morph.animation.cancel()
+
+  for (const animation of morph.animations) {
+    animation.cancel()
+  }
+
+  morph.cleanup()
+}
+
+async function animateViewChange() {
+  if (isInline.value || typeof window === 'undefined') {
+    return
+  }
+
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    return
+  }
+
+  const request = ++viewMorphRequest
+  const card = playerCard.value?.$el
+
+  if (!card) {
+    return
+  }
+
+  // Aktuellen (ggf. animierten) Stand als Startpunkt sichern.
+  const oldRect = card.getBoundingClientRect()
+  const oldRadius = getComputedStyle(card).borderRadius || '24px'
+
+  clearViewMorph()
+
+  // Alte Section vor dem Patch als statischen Crossfade-Klon sichern.
+  const oldSection = card.firstElementChild
+  const oldSectionRect = oldSection?.getBoundingClientRect?.() ?? null
+  const oldClone = oldSection?.cloneNode?.(true) ?? null
+
+  await nextTick()
+
+  if (request !== viewMorphRequest) {
+    return
+  }
+
+  const nextCard = playerCard.value?.$el
+
+  if (!nextCard || typeof nextCard.animate !== 'function') {
+    return
+  }
+
+  const newRect = nextCard.getBoundingClientRect()
+  const widthDelta = Math.abs(newRect.width - oldRect.width)
+  const heightDelta = Math.abs(newRect.height - oldRect.height)
+
+  if (widthDelta <= 1 && heightDelta <= 1) {
+    return
+  }
+
+  const section = nextCard.firstElementChild
+
+  if (!section) {
+    return
+  }
+
+  const sectionRect = section.getBoundingClientRect()
+  const oldCenterX = oldRect.left + oldRect.width / 2
+  const oldCenterY = oldRect.top + oldRect.height / 2
+  const layoutCenterX = docked.value && !isInline.value
+    ? newRect.right - oldRect.width / 2
+    : newRect.left + newRect.width / 2
+  const layoutCenterY = newRect.bottom - oldRect.height / 2
+  const dx = oldCenterX - layoutCenterX
+  const dy = oldCenterY - layoutCenterY
+  const newRadius = getComputedStyle(nextCard).borderRadius || oldRadius
+
+  const horizontal = widthDelta > 48 && widthDelta > heightDelta
+  const expanding = (
+    newRect.width * newRect.height >= oldRect.width * oldRect.height
+  )
+  const duration = horizontal
+    ? (expanding ? 440 : 320)
+    : (expanding ? 380 : 280)
+  const easing = expanding
+    ? 'cubic-bezier(0.16, 1, 0.3, 1)'
+    : 'cubic-bezier(0.32, 0.72, 0, 1)'
+
+  // Neuen Inhalt in Zielgröße zentrieren; Karte clippt die Box-Animation.
+  section.style.position = 'absolute'
+  section.style.left = '50%'
+  section.style.top = '50%'
+  section.style.zIndex = '1'
+  section.style.width = `${sectionRect.width}px`
+  section.style.height = `${sectionRect.height}px`
+  section.style.transform = 'translate(-50%, -50%)'
+  section.style.pointerEvents = 'none'
+
+  // Alten Inhalt als weiche Crossfade-Ebene darüberlegen.
+  if (oldClone && oldSectionRect && oldSectionRect.width > 0) {
+    oldClone.classList.add('audio-player__morph-clone')
+    oldClone.setAttribute('aria-hidden', 'true')
+    oldClone.setAttribute('inert', '')
+    oldClone.style.position = 'absolute'
+    oldClone.style.left = '50%'
+    oldClone.style.top = '50%'
+    oldClone.style.zIndex = '2'
+    oldClone.style.width = `${oldSectionRect.width}px`
+    oldClone.style.height = `${oldSectionRect.height}px`
+    oldClone.style.margin = '0'
+    oldClone.style.transform = 'translate(-50%, -50%)'
+    oldClone.style.pointerEvents = 'none'
+    oldClone.style.userSelect = 'none'
+    nextCard.appendChild(oldClone)
+  }
+
+  nextCard.classList.add('wrapper--morphing')
+
+  let contentAnimation = null
+  let cloneAnimation = null
+
+  const cleanup = () => {
+    contentAnimation?.cancel()
+    cloneAnimation?.cancel()
+    oldClone?.remove()
+    nextCard.classList.remove('wrapper--morphing')
+    section.style.position = ''
+    section.style.left = ''
+    section.style.top = ''
+    section.style.zIndex = ''
+    section.style.width = ''
+    section.style.height = ''
+    section.style.transform = ''
+    section.style.pointerEvents = ''
+  }
+
+  const animation = nextCard.animate(
+    [
+      {
+        width: `${oldRect.width}px`,
+        height: `${oldRect.height}px`,
+        borderRadius: oldRadius,
+        transform: `translate(${dx}px, ${dy}px)`
+      },
+      {
+        width: `${newRect.width}px`,
+        height: `${newRect.height}px`,
+        borderRadius: newRadius,
+        transform: 'translate(0px, 0px)'
+      }
+    ],
+    {duration, easing}
+  )
+
+  contentAnimation = section.animate(
+    [
+      {
+        opacity: 0,
+        transform: 'translate(-50%, -50%) scale(0.975)'
+      },
+      {
+        opacity: 1,
+        transform: 'translate(-50%, -50%) scale(1)'
+      }
+    ],
+    {
+      duration: Math.max(220, duration - 120),
+      delay: expanding ? 70 : 40,
+      easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+      fill: 'both'
+    }
+  )
+
+  cloneAnimation = oldClone
+    ? oldClone.animate(
+      [
+        {
+          opacity: 1,
+          transform: 'translate(-50%, -50%) scale(1)'
+        },
+        {
+          opacity: 0,
+          transform: 'translate(-50%, -50%) scale(0.965)'
+        }
+      ],
+      {
+        duration: expanding ? 190 : 160,
+        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+        fill: 'both'
+      }
+    )
+    : null
+
+  viewMorph = {
+    animation,
+    animations: [contentAnimation, cloneAnimation].filter(Boolean),
+    cleanup
+  }
+
+  animation.onfinish = () => {
+    if (viewMorph?.animation !== animation) {
+      return
+    }
+
+    viewMorph = null
+    cleanup()
+  }
+}
+
+watch([view, docked], () => {
+  animateViewChange()
+})
+
+onBeforeUnmount(clearViewMorph)
+
 const edge = computed(
   () => configStore.settings.audioPlayerEdge ?? 'fade'
 )
+
+// Rand-Design als Select-Modell (speichert wie die Ansicht in `hgc-config`).
+const edgeModel = computed({
+  get: () => edge.value,
+  set: value => {
+    if (!edgeOptions.some(option => option.value === value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerEdge = value
+    configStore.saveStore()
+  }
+})
 
 const edgeClass = computed(
   () => isInline.value ? null : `audio-player-overlay--edge-${edge.value}`
 )
 
+// Volume-Verhalten: Menü in der Klein-Ansicht und auf kompakten Displays.
+const volumeMenuMode = computed(
+  () => view.value !== 'full' || isCompactVolume.value
+)
+
 const edgeOptions = [
-  {
-    value: 'fade',
-    label: 'Verlauf',
-    caption: 'Bloom, Blur, weicher Rand',
-    icon: 'mdi-blur'
-  },
-  {
-    value: 'soft',
-    label: 'Weich',
-    caption: 'Leichter Transparenz-Verlauf',
-    icon: 'mdi-blur-radial'
-  },
-  {
-    value: 'classic',
-    label: 'Klassisch',
-    caption: 'Runde Kante, keine Maske',
-    icon: 'mdi-square-rounded-outline'
-  },
-  {
-    value: 'hard',
-    label: 'Harte Kante',
-    caption: 'Eckig, kein Verlauf',
-    icon: 'mdi-square-outline'
-  }
+  {value: 'fade', label: 'Verlauf'},
+  {value: 'soft', label: 'Weich'},
+  {value: 'classic', label: 'Klassisch'},
+  {value: 'hard', label: 'Harte Kante'}
 ]
 
 // Wird der Player geschlossen, ist die nächste Öffnung wieder mittig.
@@ -925,6 +1345,59 @@ const showPlayer = computed(
 )
 
 /*
+ * Titel-Laufschrift in der Klein-Ansicht: Nur wenn der Text breiter als
+ * die 40-px-Box ist, wird der Titel als Endlos-Marquee (zwei Chunks,
+ * 16-px-Lücke) animiert; die Dauer richtet sich nach der Textlänge
+ * (~30 px/s, min. 5 s). Groß-Ansicht nutzt stattdessen Overflow hidden.
+ */
+const playerTitle = computed(() => (
+  currentTrack.value ? trackTitle(currentTrack.value) : ''
+))
+
+const playerTitleBox = ref(null)
+const playerTitleText = ref(null)
+const titleFlows = ref(false)
+const titleFlowDuration = ref('8s')
+
+function updateTitleFlow() {
+  if (view.value !== 'small') {
+    titleFlows.value = false
+    return
+  }
+
+  const box = playerTitleBox.value
+  const text = playerTitleText.value
+
+  if (!box || !text) {
+    titleFlows.value = false
+    return
+  }
+
+  const textWidth = text.scrollWidth
+  const available = box.clientWidth
+
+  titleFlows.value = textWidth > available + 1
+  const seconds = Math.max(5, (textWidth + 16) / 30)
+  titleFlowDuration.value = `${seconds.toFixed(1)}s`
+}
+
+async function refreshTitleFlow() {
+  await nextTick()
+  updateTitleFlow()
+}
+
+watch([playerTitle, view, showPlayer], refreshTitleFlow, {immediate: true})
+
+onMounted(() => {
+  window.addEventListener('resize', updateTitleFlow)
+  refreshTitleFlow()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', updateTitleFlow)
+})
+
+/*
  * Letzte Nicht-Music-Seite merken. Beim Verlassen der Music-Page die
  * Overlay-Leiste aktivieren, damit sie nach Browser-Back/Tool-Wechsel
  * sofort wieder da ist – ohne den laufenden Track anzufassen.
@@ -946,10 +1419,6 @@ watch(
   },
   {immediate: true}
 )
-
-function onVolumeButton() {
-  toggleMute()
-}
 
 function onFilePicked(file) {
   if (file) {
@@ -1017,6 +1486,16 @@ function goToMusicPage() {
   }
 }
 
+// Leerer Player: Play-Button wird zum Direktzugang zur Musikbibliothek.
+function handlePlayClick() {
+  if (!queue.value.length) {
+    router.push(libraryTarget.value)
+    return
+  }
+
+  togglePlay()
+}
+
 /*
  * Mini-Schalter (Cover ↔ Video): steuert die Bühne der Music-Page.
  * 'continue' = an derselben Sekunde weiter, 'restart' = beide von vorn.
@@ -1055,6 +1534,38 @@ function clampVolume(value) {
   return Math.min(1, Math.max(0, value))
 }
 
+/** Sprungmarke 0–9: Anteil der Track-Länge (0 = Anfang). */
+function seekFraction(fraction) {
+  const length = Number(duration.value) || 0
+
+  if (length <= 0) {
+    return
+  }
+
+  seek(Math.max(0, Math.min(length - 0.25, length * fraction)))
+}
+
+/**
+ * Pfeiltasten-Sprung: am Anfang führt „zurück“ zum vorherigen Titel, am Ende
+ * „vor“ zum nächsten (wie zweimal zurück). Sonst normal um ±step.
+ */
+function seekByStep(step) {
+  const time = Number(currentTime.value) || 0
+  const length = Number(duration.value) || 0
+
+  if (step < 0 && time <= 0.5) {
+    previous()
+    return
+  }
+
+  if (step > 0 && length > 0 && time + step >= length) {
+    next()
+    return
+  }
+
+  seek(time + step)
+}
+
 function handlePlayerKeydown(event) {
   if (event.altKey || event.metaKey) {
     return
@@ -1072,6 +1583,13 @@ function handlePlayerKeydown(event) {
 
   const step = event.shiftKey ? SEEK_STEP_LARGE : SEEK_STEP
 
+  // 0–9 = Sprungmarken im Track (0 %, 10 %, … 90 %).
+  if (/^[0-9]$/.test(event.key)) {
+    event.preventDefault()
+    seekFraction(Number(event.key) / 10)
+    return
+  }
+
   switch (event.key) {
     case ' ':
     case 'Spacebar':
@@ -1087,7 +1605,7 @@ function handlePlayerKeydown(event) {
         return
       }
 
-      seek((Number(currentTime.value) || 0) - step)
+      seekByStep(-step)
       return
 
     case 'ArrowRight':
@@ -1098,7 +1616,7 @@ function handlePlayerKeydown(event) {
         return
       }
 
-      seek((Number(currentTime.value) || 0) + step)
+      seekByStep(step)
       return
 
     case 'ArrowUp':
@@ -1210,6 +1728,44 @@ body.video-fullscreen .audio-player-overlay {
   height: 5px;
 }
 
+/* Ansichts-Morph: GPU-Hinweis + kurzer Primär-Sheen über dem Box-Wechsel. */
+.audio-player-overlay .wrapper.wrapper--morphing {
+  will-change: width, height, transform;
+}
+
+.audio-player-overlay .wrapper.wrapper--morphing::after {
+  content: '';
+
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+
+  border-radius: inherit;
+  pointer-events: none;
+
+  background: radial-gradient(
+    130% 170% at 50% 35%,
+    color-mix(in srgb, var(--q-primary) 26%, transparent),
+    transparent 62%
+  );
+
+  animation: audio-player-morph-sheen 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes audio-player-morph-sheen {
+  0% {
+    opacity: 0;
+  }
+
+  35% {
+    opacity: 0.55;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
 .audio-player-overlay .wrapper {
   pointer-events: auto;
   min-width: 0;
@@ -1270,10 +1826,6 @@ body.body--dark .audio-player-overlay .wrapper {
 .audio-player-overlay--edge-hard .wrapper {
   background: color-mix(in srgb, var(--q-primary) 6%, transparent);
   border-radius: 0;
-}
-
-.audio-player__edge-active {
-  background: color-mix(in srgb, var(--q-primary) 12%, transparent);
 }
 
 /* Aktueller Titel in der Wiedergabeliste: Text primary + dezenter Tint. */
@@ -1408,91 +1960,200 @@ body.body--dark .audio-player-overlay .wrapper {
 }
 
 /*
- * Zweite Ansicht: Die Leiste fährt an den rechten Rand (gleicher Abstand wie
- * unten) und schrumpft; alles außer X und Chevron läuft in `overflow: hidden`
- * hinein. `translateX` richtet die rechte Kante exakt am Rand aus, ohne dass
- * die Zentrierung des Flex-Containers springt.
+ * Eingeklappte Leiste (Mini-Ansicht / an den Rand geschoben): nur
+ * Aufklapp-Chevron + X. Kein Transform-/Masken-Hack mehr – die Karte ist
+ * so breit wie ihre zwei Buttons; angedockt sitzt sie rechts außen.
  */
-.audio-player-overlay--docked .wrapper {
-  max-width: 108px;
-  transform: translateX(calc(50cqw - 50%));
-
-  /* Weicher Rand: das Pill läuft links in die Seite aus. */
-  mask-image: linear-gradient(to right, transparent 0, #000 22px);
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22px);
-}
-
-/*
- * Beide Zeilen sind ein 3-Spalten-Raster: links · Mitte · rechts, die äußeren
- * Spalten sind gleich breit (Inhalte in der Mitte bleiben optisch zentriert).
- */
-.audio-player__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-}
-
-/* Mehr Luft zum Rand: innen links/rechts, nicht der farbige Rahmen. */
-.audio-player-overlay:not(.audio-player-overlay--inline) .audio-player__row {
-  padding-inline: 10px;
-}
-
-.audio-player-overlay--compact .audio-player__row {
-  padding-inline: 6px;
-  gap: 6px;
-}
-
-/* Zeile 2: Timeline in der Mitte genau 50 % der Leiste. */
-.audio-player__row--secondary {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 50%) minmax(0, 1fr);
-}
-
-.audio-player__side {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.audio-player__side--left {
-  justify-content: flex-start;
-}
-
-.audio-player__side--right {
+.audio-player-overlay--docked {
   justify-content: flex-end;
 }
 
-.audio-player__center {
+.audio-player-overlay .wrapper.wrapper--compact-bar {
+  width: auto;
+  max-width: none;
+  margin: 0;
+
+  /* Rand-Designs mit weichem Verlauf würden die kleine Pille anschneiden. */
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+}
+
+/*
+ * Groß-Ansicht: deutlich kleinerer Radius als die 100-px-Pille, sonst
+ * schneidet die Rundung die Buttons in den zwei Zeilen an.
+ */
+.audio-player-overlay .wrapper.wrapper--full-view {
+  border-radius: 24px;
+}
+
+.audio-player__compact-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px !important;
+}
+
+/* Gemeinsame Basis für alle Gruppen (Flex-Zeile, 4-px-Gap). */
+.audio-player__group {
   display: flex;
   align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.audio-player__group--transport-left {
+  justify-content: flex-start;
+}
+
+.audio-player__group--transport-center {
+  justify-content: center;
+  gap: 4px;
+}
+
+.audio-player__group--transport {
+  justify-content: flex-start;
+}
+
+.audio-player__group--main-right {
+  justify-content: flex-end;
+}
+
+.audio-player__group--volume {
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.audio-player__group--timeline {
   justify-content: center;
   gap: 8px;
+  width: 100%;
   min-width: 0;
+}
+
+.audio-player__group--controls {
+  justify-content: flex-end;
 }
 
 .audio-player__title {
   min-width: 0;
-  max-width: 40vw;
 }
 
-.audio-player__center--timeline {
-  width: 100%;
-  gap: 8px;
+/* Groß: zentriert zwischen den Außengruppen, Overflow hidden. */
+.container--full .audio-player__title {
+  max-width: min(50cqw, calc(100cqw - 260px));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/*
+ * Klein: max. 40 px breite Laufschrift zwischen Transport und Timeline.
+ * Läuft nur bei Overflow (Klasse `--active`) als nahtloses Marquee.
+ */
+.container--small .audio-player__title {
+  order: 4;
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 40px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.audio-player__title-flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.audio-player__title-flow--active {
+  animation: audio-player-title-flow var(--title-flow-duration, 8s) linear infinite;
+}
+
+.audio-player__title-chunk {
+  flex: none;
+}
+
+@keyframes audio-player-title-flow {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(calc(-50% - 8px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audio-player__title-flow--active {
+    animation: none;
+  }
 }
 
 .audio-player__timeline {
   flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
+  margin: 0 auto;
 }
 
 .audio-player__time {
   flex: 0 0 auto;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Gedimmte Sekundär-Buttons (Prev/Next, Settings, Chevrons, X):
+ * standardmäßig 50 %; volle Farbe nur bei Hover, Klick/Tap (active) oder
+ * Tastaturfokus. Disabled bleibt gedimmt.
+ */
+.audio-player__btn-dim,
+.audio-player__btn-dim.disabled,
+.audio-player__btn-dim.q-btn--disabled {
+  /* Gegen Quasars `.q-btn.disabled { opacity: 0.7 !important }`:
+     auch deaktivierte Prev/Next bleiben auf 50 % wie die rechte Gruppe. */
+  opacity: 0.5 !important;
+  transition: opacity 0.16s ease, filter 0.18s ease;
+}
+
+/* Trigger-Button eines offenen q-menus leuchtet, bis das Menü schließt. */
+.audio-player__btn-menu-open,
+.audio-player__btn-dim.audio-player__btn-menu-open {
+  opacity: 1 !important;
+  filter: drop-shadow(
+    0 0 6px color-mix(in srgb, var(--q-primary) 55%, transparent)
+  );
+  transition: opacity 0.16s ease, filter 0.18s ease;
+}
+
+.audio-player__btn-dim:not(.disabled):not(.q-btn--disabled):hover,
+.audio-player__btn-dim:not(.disabled):not(.q-btn--disabled):active,
+.audio-player__btn-dim:not(.disabled):not(.q-btn--disabled):focus-visible {
+  opacity: 1 !important;
+}
+
+/* Leerer Player: Timeline/Volume gedimmt, Farbe bleibt; Hover/Fokus voll. */
+.audio-player__control-dim {
+  opacity: 0.5;
+  transition: opacity 0.16s ease;
+}
+
+.audio-player__control-dim:hover,
+.audio-player__control-dim:active,
+.audio-player__control-dim:focus-within {
+  opacity: 1;
+}
+
+/* Kleine Icons (Settings, Loop): Button-Größe/Fläche bleibt unverändert. */
+.audio-player__btn-sm-icon :deep(.q-icon) {
+  font-size: 18px;
+}
+
+.audio-player-overlay--compact .container .audio-player__btn-sm-icon :deep(.q-icon) {
+  font-size: 16px;
 }
 
 /* Mini-Bühnen-Schalter: bewusst kleiner als Standard-BtnTabs. */
@@ -1512,42 +2173,145 @@ body.body--dark .audio-player-overlay .wrapper {
   font-size: 13px;
 }
 
-.audio-player-overlay--compact .audio-player__side,
-.audio-player-overlay--compact .audio-player__center {
-  gap: 6px;
+.audio-player-overlay--compact .audio-player__group {
+  gap: 4px;
 }
 
-/* Docked: nur die rechte Gruppe (X/Chevron) bleibt sichtbar. */
-.audio-player-overlay--docked .audio-player__row--secondary {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.audio-player-overlay--docked .audio-player__center,
-.audio-player-overlay--docked .audio-player__side--left {
-  display: none;
-}
-
-/* Volume-Slider: feste, kompakte Breite statt 25 % der Leiste. */
+/* Volume-Slider: kompakt und schrumpffähig, damit er nie die Timeline trifft. */
 .audio-player__volume-slider {
-  flex: 0 0 165px;
+  flex: 0 1 165px;
   width: 165px;
-  min-width: 120px;
+  min-width: 0;
+  max-width: 165px;
 }
 
 .audio-player-overlay--compact .audio-player__volume-slider {
   flex-basis: 108px;
   width: 108px;
-  min-width: 84px;
+  min-width: 0;
 }
 
-/* Im Mini-Fenster bleiben nur X und Chevron bedienbar; der Rest ist ohnehin
-   vom Kartenrand überdeckt. Kein Opacity-Hide – die Zeilen bleiben sichtbar. */
-.audio-player-overlay--docked
-  .container
-  .audio-player__row
-  > *:not(.audio-player__dock-btn):not(.audio-player__close-btn) {
-  pointer-events: none;
+/*
+ * Ansicht Groß: 2 Zeilen.
+ *   Zeile 1: Bühnen-Schalter links · Titel-Mitte (50 cqw) · Rechts-Gruppe
+ *   Zeile 2: Prev/Play/Next · Timeline (flexibel) · Loop · Volume · Steuerung
+ * Äußere Spalten sind mindestens max-content, damit Buttons nie in die
+ * Timeline laufen; die Mitte gibt zuerst nach.
+ */
+.audio-player-overlay .container.container--full {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: 'tl tc mr';
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
+  padding-inline: 10px !important;
+}
+
+.container--full .audio-player__row--main {
+  display: contents;
+}
+
+.container--full .audio-player__group--transport-left {
+  grid-area: tl;
+}
+
+.container--full .audio-player__group--transport-center {
+  grid-area: tc;
+}
+
+.container--full .audio-player__group--main-right {
+  grid-area: mr;
+}
+
+.container--full .audio-player__row--secondary {
+  grid-column: 1 / -1;
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  column-gap: 8px;
+  min-width: 0;
+}
+
+.container--full .audio-player__group--transport {
+  order: 1;
+}
+
+.container--full .audio-player__group--timeline {
+  order: 2;
+}
+
+.container--full .audio-player__group--loop {
+  order: 3;
+  justify-content: flex-start;
+}
+
+.container--full .audio-player__group--volume {
+  order: 4;
+}
+
+.container--full .audio-player__group--controls {
+  order: 5;
+}
+
+/*
+ * Ansicht Klein: eine Zeile, Reihenfolge:
+ * zurück · Play/Pause · weiter · Titel (max. 40 px, Laufschrift bei Overflow) ·
+ * Timeline · Volume · Wiedergabeliste · Steuerung (Settings · Chevrons · X).
+ * Zeilen und Transport-Gruppen werden per `display: contents` aufgelöst,
+ * die Reihenfolge setzt `order` auf die direkten Flex-Kinder.
+ */
+.audio-player-overlay .container.container--small {
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
+  padding-inline: 10px !important;
+}
+
+.container--small .audio-player__row,
+.container--small .audio-player__group--transport,
+.container--small .audio-player__group--transport-left,
+.container--small .audio-player__group--transport-center {
+  display: contents;
+}
+
+.container--small .audio-player__btn-prev {
+  order: 1;
+}
+
+.container--small .audio-player__btn-play {
+  order: 2;
+}
+
+.container--small .audio-player__btn-next {
+  order: 3;
+}
+
+.container--small .audio-player__group--timeline {
+  order: 5;
+  flex: 1 1 0;
+  width: auto;
+  min-width: 40px;
+  gap: 0;
+}
+
+.container--small .audio-player__group--volume {
+  order: 6;
+}
+
+.container--small .audio-player__group--main-right {
+  order: 7;
+}
+
+.container--small .audio-player__group--controls {
+  order: 8;
+}
+
+.audio-player-overlay--compact .container.container--full,
+.audio-player-overlay--compact .container.container--small {
+  column-gap: 4px;
+  padding-inline: 6px !important;
 }
 
 /*
@@ -1604,9 +2368,6 @@ body.body--dark .audio-player-overlay .wrapper {
 }
 
 .container {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   background: rgba(255, 255, 255, 0.7);
 }
 
@@ -1622,23 +2383,68 @@ body.body--dark .container {
   display: none;
 }
 
-/* Kleine Screens: dünnes Menü über dem Mute-Button (Toggle + vertikaler Slider). */
+/* Volume-Menü: schmale, kompakte Pille; Slider und Mute exakt zentriert. */
 .audio-volume-menu__body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 2px;
 
-  padding: 8px 6px;
+  width: 40px;
+  padding: 4px 0 6px;
 }
 
 .audio-volume-menu__mute {
-  min-width: 32px;
-  min-height: 32px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
 }
 
 .audio-volume-menu__slider {
-  height: 168px;
-  margin: 2px 0 4px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+}
+</style>
+
+<!-- Bewusst unscoped: Das QMenu wird in ein Portal (`body`) gerendert und
+     trägt dort kein Scope-Attribut. Die Klasse ist nur hier vergeben. -->
+<style lang="scss">
+/*
+ * Volume-Menü im Audio-Player-Karten-Design: Glas-Fläche mit Primär-Tönung,
+ * Blur, feiner Primär-Rand + Glow. Es überlappt die Karten-Oberkante leicht
+ * (translateY), damit es wie ein angedocktes Panel wirkt statt wie ein
+ * freischwebender Standard-Dialog.
+ */
+.q-menu.audio-volume-menu {
+  padding: 0 !important;
+
+  overflow: visible;
+
+  border: 1px solid color-mix(in srgb, var(--q-primary) 28%, transparent);
+  border-radius: 20px;
+
+  background: color-mix(in srgb, var(--q-primary) 8%, rgba(255, 255, 255, 0.86));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.28),
+    0 0 24px color-mix(in srgb, var(--q-primary) 26%, transparent);
+
+  transform: translateY(5px);
+}
+
+body.body--dark .q-menu.audio-volume-menu {
+  border-color: color-mix(in srgb, var(--q-primary) 34%, transparent);
+
+  background: color-mix(in srgb, var(--q-primary) 10%, rgba(18, 17, 22, 0.86));
+
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.55),
+    0 0 28px color-mix(in srgb, var(--q-primary) 32%, transparent);
 }
 </style>

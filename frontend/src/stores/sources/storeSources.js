@@ -7,6 +7,9 @@
  * Bewusst getrennt von den kuratierten "empfohlenen Quellen"
  * (data/knowledge/recommendedSources.js), die statisch bleiben.
  *
+ * Online-Inhalte der Musik-/Video-Bibliothek leben vollständig hier
+ * (kind music/video) und werden von den Bibliotheken über Adapter gelesen.
+ *
  * Dieser Store enthält:
  * - load, save & reset store
  * - source CRUD
@@ -18,101 +21,24 @@ import {ref} from 'vue'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
+import {ensureOnlineLibraryMigration} from '@/services/sources/onlineLibraryMigration'
+import {
+  SOURCE_KIND_VALUES,
+  SOURCE_PROVIDER_VALUES,
+  detectSourceLink,
+  normalizeSource,
+  normalizeSourceUrl,
+  sourceExternalKey,
+  sourceUrlKey
+} from '@/utils/sources/sourceModel'
 
-/**
- * Ergänzt fehlendes Schema, ergänzt "https://" und trimmt Textfelder.
- * So bleiben alte/importierte Einträge auch ohne Migration nutzbar.
- */
-export function normalizeSourceUrl(url) {
-  const trimmed = String(url || '').trim()
-
-  if (!trimmed) {
-    return ''
-  }
-
-  return /^https?:\/\//i.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`
-}
-
-/**
- * Vergleichs-Schlüssel einer URL für Dedupe: ohne Protokoll, `www.`,
- * Default-Port, Tracking-Parameter und Fragment. Die gespeicherte und
- * angezeigte URL bleibt unverändert – nur der Abgleich nutzt den Schlüssel.
- */
-export function sourceUrlKey(url) {
-  const normalized = normalizeSourceUrl(url)
-
-  if (!normalized) {
-    return ''
-  }
-
-  try {
-    const parsed = new URL(normalized)
-    const host = parsed.hostname.toLowerCase().replace(/^www\./, '')
-    const path = parsed.pathname.replace(/\/+$/, '')
-    const query = [...parsed.searchParams.entries()]
-      .filter(([key]) => !/^(utm_|fbclid$|gclid$)/i.test(key))
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, value]) => `${key}=${value}`)
-      .join('&')
-
-    return `${host}${path}${query ? `?${query}` : ''}`
-  } catch {
-    return normalized.toLowerCase()
-  }
-}
-
-function normalizeTimestamp(value, fallback) {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value
-  }
-
-  const parsed = Date.parse(value)
-
-  return Number.isFinite(parsed) ? parsed : fallback
-}
-
-function normalizeCategory(value) {
-  return String(value || '').trim()
-}
-
-function normalizeSubLink(subLink) {
-  return {
-    name: String(subLink.name || subLink.title || '').trim(),
-    url: normalizeSourceUrl(subLink.url),
-    description: String(subLink.description || '').trim()
-  }
-}
-
-function normalizeSource(source) {
-  const now = Date.now()
-
-  return {
-    id: source.id || crypto.randomUUID(),
-    name: String(source.name || '').trim(),
-    url: normalizeSourceUrl(source.url),
-    description: String(source.description || '').trim(),
-    category: normalizeCategory(source.category),
-    // Tags sind für V2 vorgemerkt (einheitliches Vokabular + Autocomplete).
-    tags: Array.isArray(source.tags)
-      ? source.tags.map(tag => String(tag).trim()).filter(Boolean)
-      : [],
-    // 'skill' = aus einem Skill-Inhalt entstanden und darf mit ihm gehen.
-    // 'manual' = im Quellen-Tool angelegt und bleibt immer bestehen.
-    // Bestehende Einträge ohne Feld gelten bewusst als manuell.
-    origin: source.origin === 'skill' ? 'skill' : 'manual',
-    subLinks: Array.isArray(source.subLinks)
-      ? source.subLinks
-        .map(normalizeSubLink)
-        .filter(subLink => subLink.name && subLink.url)
-      : [],
-    createdAt: normalizeTimestamp(source.createdAt, now),
-    updatedAt: normalizeTimestamp(source.updatedAt, now),
-    lastUsedAt: Number.isFinite(source.lastUsedAt)
-      ? source.lastUsedAt
-      : null
-  }
+export {
+  SOURCE_KIND_VALUES,
+  SOURCE_PROVIDER_VALUES,
+  detectSourceLink,
+  normalizeSource,
+  normalizeSourceUrl,
+  sourceUrlKey
 }
 
 export const useStoreSources = defineStore(
@@ -129,6 +55,13 @@ export const useStoreSources = defineStore(
     // region FUNCTIONS
 
     async function loadStore() {
+      await ensureOnlineLibraryMigration().catch(error => {
+        console.error(
+          'Online-Migration der Quellen fehlgeschlagen:',
+          error
+        )
+      })
+
       const stored = await storageService.load(STORAGE_KEYS.sources)
 
       if (!Array.isArray(stored)) {
@@ -206,6 +139,60 @@ export const useStoreSources = defineStore(
       ) ?? null
     }
 
+    /**
+     * Findet eine YouTube-/Web-Quelle über Art + Anbieter + externe ID
+     * (z. B. YouTube-Video-ID). Für die Online-Bibliotheken.
+     */
+    function findSourceByExternalId(kind, provider, externalId) {
+      const key = sourceExternalKey({kind, provider, externalId})
+
+      if (!key) {
+        return null
+      }
+
+      return sources.value.find(
+        source => sourceExternalKey(source) === key
+      ) ?? null
+    }
+
+    /**
+     * Ergänzt Quellen aus den Bibliotheks-Seeds (nur fehlende Identitäten).
+     * Bestehende Quellen bleiben unverändert; eine ID aus den Seeds bleibt
+     * erhalten, damit Workouts/Statistik-Referenzen stabil bleiben.
+     */
+    function addLibrarySources(entries) {
+      let changed = false
+
+      for (const raw of Array.isArray(entries) ? entries : []) {
+        const probe = normalizeSource(raw)
+
+        if (!probe.name && !probe.url) {
+          continue
+        }
+
+        const externalKey = sourceExternalKey(probe)
+        const urlKey = sourceUrlKey(probe.url)
+        const existing = sources.value.find(source =>
+          source.id === probe.id ||
+          (externalKey && sourceExternalKey(source) === externalKey) ||
+          (urlKey && sourceUrlKey(source.url) === urlKey)
+        )
+
+        if (existing) {
+          continue
+        }
+
+        sources.value.push(probe)
+        changed = true
+      }
+
+      if (changed) {
+        saveStore()
+      }
+
+      return changed
+    }
+
     function deleteSource(id) {
       sources.value = sources.value.filter(
         source => source.id !== id
@@ -260,6 +247,8 @@ export const useStoreSources = defineStore(
       updateSource,
       getSource,
       findSourceByUrl,
+      findSourceByExternalId,
+      addLibrarySources,
       deleteSource,
       markSourceUsed
     }

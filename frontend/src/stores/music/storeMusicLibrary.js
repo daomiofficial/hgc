@@ -37,15 +37,20 @@ import {defineStore} from 'pinia'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
+import {ensureOnlineLibraryMigration} from '@/services/sources/onlineLibraryMigration'
 import {
   getAudioFiles
 } from '@/utils/localFileSystem'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
+import {assetFingerprint, audioAssetKey} from '@/utils/files/assetKeys'
 import {readTrackMetadata} from '@/services/music/musicMetadata'
 import {fileSystemService} from '@/services/files/fileSystemService'
 import {extractYouTubeId} from '@/utils/youtube'
+import {useStoreSources} from '@/stores/sources/storeSources'
+import {isMusicSource} from '@/utils/sources/libraryAdapters'
 
-const MUSIC_SCHEMA = 5
+// Schema 6: Online-Titel/Playlists sind in `hgc-sources` umgezogen.
+const MUSIC_SCHEMA = 6
 
 // Übliche Cover-Namen im Track-Ordner. Der erste Treffer gewinnt.
 const COVER_FILE_NAMES = [
@@ -141,7 +146,7 @@ function normalizeTrack(track) {
   const audio = normalizeAudio(track.audio, path, fileName)
   const video = normalizeVideo(track.video)
 
-  return {
+  const normalized = {
     id: track.id || crypto.randomUUID(),
     path,
     folderPath: normalizeString(track.folderPath ?? deriveFolderPath(path)),
@@ -161,6 +166,11 @@ function normalizeTrack(track) {
     addedAt: Number.isFinite(track.addedAt) ? track.addedAt : now,
     missing: Boolean(track.missing)
   }
+
+  normalized.assetKey = track.assetKey || audioAssetKey(normalized)
+  normalized.fingerprint = track.fingerprint || assetFingerprint(normalized)
+
+  return normalized
 }
 
 function normalizePlaylist(playlist) {
@@ -179,51 +189,6 @@ function normalizePlaylist(playlist) {
     includeSubfolders: playlist.includeSubfolders !== false,
     createdAt: Number.isFinite(playlist.createdAt) ? playlist.createdAt : now,
     updatedAt: Number.isFinite(playlist.updatedAt) ? playlist.updatedAt : now
-  }
-}
-
-/**
- * Online-Eintrag (YouTube). Bewusst getrennt von `tracks`: kein Dateipfad,
- * kein FSA-Zugriff, nur die Video-ID als Identität.
- */
-function normalizeOnlineTrack(entry) {
-  const youtubeId = normalizeString(entry.youtubeId)
-
-  return {
-    id: entry.id || crypto.randomUUID(),
-    youtubeId,
-    url: normalizeString(entry.url) ||
-      `https://www.youtube.com/watch?v=${youtubeId}`,
-    title: normalizeString(entry.title) || `YouTube ${youtubeId}`,
-    artist: normalizeString(entry.artist),
-    album: normalizeString(entry.album),
-    genre: normalizeString(entry.genre),
-    year: Number.isFinite(entry.year) ? entry.year : null,
-    tags: normalizeTags(entry.tags),
-    rating: clampRating(entry.rating),
-    fileRating: clampRating(entry.fileRating),
-    folderPath: '',
-    missing: false,
-    playlistId: normalizeString(entry.playlistId),
-    audio: normalizeAudio(entry.audio),
-    video: normalizeVideo({
-      youtubeId,
-      url: entry.url
-    }),
-    addedAt: Number.isFinite(entry.addedAt) ? entry.addedAt : Date.now()
-  }
-}
-
-/**
- * Importierte YouTube-Playlist. `playlistId` ist die YouTube-ID, `id` die
- * interne ID, an der die importierten Videos hängen.
- */
-function normalizeOnlinePlaylist(playlist) {
-  return {
-    id: playlist.id || crypto.randomUUID(),
-    playlistId: normalizeString(playlist.playlistId),
-    title: normalizeString(playlist.title) || 'YouTube Playlist',
-    addedAt: Number.isFinite(playlist.addedAt) ? playlist.addedAt : Date.now()
   }
 }
 
@@ -246,12 +211,11 @@ export const useStoreMusicLibrary = defineStore(
   'storeMusicLibrary',
   () => {
     const localFiles = useLocalFileAccessStore()
+    const sourcesStore = useStoreSources()
 
     // region STATE
 
     const tracks = ref([])
-    const onlineTracks = ref([])
-    const onlinePlaylists = ref([])
     const playlists = ref([])
     const directoryName = ref('')
     const directoryPermissionGranted = ref(false)
@@ -282,6 +246,27 @@ export const useStoreMusicLibrary = defineStore(
 
     // region FUNCTIONS
 
+    // Nur gesetzt, wenn die Quellen-Migration fehlschlägt: dann bleiben die
+    // alten Online-Felder beim Speichern erhalten statt still verloren zu gehen.
+    let pendingLegacyOnline = null
+
+    function buildStorePayload() {
+      const payload = {
+        schema: MUSIC_SCHEMA,
+        tracks: tracks.value,
+        playlists: playlists.value,
+        directoryName: directoryName.value,
+        lastSyncAt: lastSyncAt.value
+      }
+
+      if (pendingLegacyOnline) {
+        payload.onlineTracks = pendingLegacyOnline.onlineTracks
+        payload.onlinePlaylists = pendingLegacyOnline.onlinePlaylists
+      }
+
+      return payload
+    }
+
     async function loadStore() {
       if (isLoaded.value) {
         return
@@ -290,6 +275,8 @@ export const useStoreMusicLibrary = defineStore(
       if (!loadPromise) {
         loadPromise = (async () => {
           try {
+            const migrated = await ensureOnlineLibraryMigration()
+              .catch(() => false)
             const saved = await storageService.load(STORAGE_KEYS.music)
 
             if (saved) {
@@ -303,17 +290,28 @@ export const useStoreMusicLibrary = defineStore(
                 ? saved.playlists.map(normalizePlaylist)
                 : []
 
-              onlineTracks.value = Array.isArray(saved.onlineTracks)
-                ? saved.onlineTracks
-                  .map(normalizeOnlineTrack)
-                  .filter(entry => entry.youtubeId)
-                : []
+              const hasLegacyOnline =
+                Array.isArray(saved.onlineTracks) ||
+                Array.isArray(saved.onlinePlaylists)
 
-              onlinePlaylists.value = Array.isArray(saved.onlinePlaylists)
-                ? saved.onlinePlaylists
-                  .map(normalizeOnlinePlaylist)
-                  .filter(playlist => playlist.playlistId)
-                : []
+              if (hasLegacyOnline && !migrated) {
+                pendingLegacyOnline = {
+                  onlineTracks: Array.isArray(saved.onlineTracks)
+                    ? saved.onlineTracks
+                    : [],
+                  onlinePlaylists: Array.isArray(saved.onlinePlaylists)
+                    ? saved.onlinePlaylists
+                    : []
+                }
+              } else if (hasLegacyOnline) {
+                // Migration erfolgreich: Altfelder still aus dem Store entfernen.
+                await storageService.save(
+                  STORAGE_KEYS.music,
+                  buildStorePayload(),
+                  null,
+                  {silent: true}
+                )
+              }
 
               directoryName.value = normalizeString(saved.directoryName)
               lastSyncAt.value = Number.isFinite(saved.lastSyncAt)
@@ -333,15 +331,7 @@ export const useStoreMusicLibrary = defineStore(
     async function saveStore() {
       await ready
 
-      await storageService.save(STORAGE_KEYS.music, {
-        schema: MUSIC_SCHEMA,
-        tracks: tracks.value,
-        onlineTracks: onlineTracks.value,
-        onlinePlaylists: onlinePlaylists.value,
-        playlists: playlists.value,
-        directoryName: directoryName.value,
-        lastSyncAt: lastSyncAt.value
-      })
+      await storageService.save(STORAGE_KEYS.music, buildStorePayload())
     }
 
     // endregion FUNCTIONS
@@ -787,10 +777,9 @@ export const useStoreMusicLibrary = defineStore(
     }
 
     /**
-     * Bearbeitet Titel und YouTube-Verknüpfung eines Eintrags – für lokale
-     * und Online-Tracks derselbe Weg. Der lokale Pfad bleibt unangetastet;
-     * ein lokaler Track darf seine Videoquelle verlieren, ein reiner
-     * Online-Eintrag nicht (sonst wäre nichts mehr abspielbar).
+     * Bearbeitet Titel/Interpret/Genre und die optionale YouTube-Verknüpfung
+     * eines lokalen Eintrags. Der lokale Pfad bleibt unangetastet; eine
+     * Videoquelle darf entfernt werden, die Audiodatei bleibt die Quelle.
      *
      * @param {string|object} trackOrId Eintrag oder dessen ID
      * @param {{title?: string, artist?: string, genre?: string, youtubeUrl?: string}} patch
@@ -806,27 +795,69 @@ export const useStoreMusicLibrary = defineStore(
         ? normalizeString(trackOrId.youtubeId || trackOrId.video?.youtubeId)
         : ''
 
-      let local = tracks.value.find(item => item.id === id)
-      let online = onlineTracks.value.find(item => item.id === id)
+      let track = tracks.value.find(item => item.id === id)
 
-      // Veraltete Kopie (z. B. Queue vor einem Reload): über Pfad/Video-ID suchen.
-      if (!local && !online && fallbackPath) {
-        local = tracks.value.find(item => item.path === fallbackPath)
+      // Veraltete Kopie (z. B. Queue vor einem Reload): über Pfad suchen.
+      if (!track && fallbackPath) {
+        track = tracks.value.find(item => item.path === fallbackPath)
       }
-
-      if (!local && !online && fallbackVideoId) {
-        online = onlineTracks.value.find(
-          item => item.youtubeId === fallbackVideoId
-        )
-      }
-
-      const track = local || online
 
       if (!track) {
+        // Online-Titel leben in hgc-sources (kind music).
+        const source = sourcesStore.sources.find(item =>
+          item.id === id ||
+          (
+            fallbackVideoId &&
+            isMusicSource(item) &&
+            item.externalId === fallbackVideoId
+          )
+        )
+
+        if (source && isMusicSource(source)) {
+          const nextMeta = {...(source.libraryMeta || {})}
+
+          if (Object.prototype.hasOwnProperty.call(patch, 'artist')) {
+            nextMeta.artist = normalizeString(patch.artist)
+          }
+
+          if (Object.prototype.hasOwnProperty.call(patch, 'genre')) {
+            nextMeta.genre = normalizeString(patch.genre)
+          }
+
+          let nextUrl = source.url
+          let nextExternalId = source.externalId
+          let nextProvider = source.provider
+
+          if (Object.prototype.hasOwnProperty.call(patch, 'youtubeUrl')) {
+            const youtubeId = extractYouTubeId(patch.youtubeUrl)
+
+            if (!youtubeId && !normalizeString(patch.youtubeUrl)) {
+              return 'no-source'
+            }
+
+            nextExternalId = youtubeId || ''
+            nextProvider = youtubeId ? 'youtube' : 'web'
+            nextUrl = normalizeString(patch.youtubeUrl) ||
+              (youtubeId ? `https://www.youtube.com/watch?v=${youtubeId}` : source.url)
+          }
+
+          sourcesStore.updateSource({
+            ...source,
+            name: Object.prototype.hasOwnProperty.call(patch, 'title')
+              ? (normalizeString(patch.title) || source.name)
+              : source.name,
+            url: nextUrl,
+            provider: nextProvider,
+            externalId: nextExternalId,
+            libraryMeta: nextMeta
+          })
+
+          return 'saved'
+        }
+
         console.warn('[music] updateTrackMetadata: Eintrag nicht gefunden', {
           id,
-          fallbackPath,
-          fallbackVideoId
+          fallbackPath
         })
 
         return 'missing'
@@ -854,13 +885,6 @@ export const useStoreMusicLibrary = defineStore(
         }
 
         track.video = normalizeVideo({youtubeId, url})
-
-        if (online) {
-          track.youtubeId = youtubeId
-          track.url = youtubeId
-            ? (url || `https://www.youtube.com/watch?v=${youtubeId}`)
-            : ''
-        }
       }
 
       await saveStore()
@@ -988,140 +1012,6 @@ export const useStoreMusicLibrary = defineStore(
 
       return track
     }
-
-    // region ONLINE
-
-    /**
-     * Legt einen YouTube-Eintrag an. Identität ist die Video-ID; dieselbe
-     * URL wird nicht zweimal angelegt.
-     *
-     * @param {{youtubeId: string, url?: string, title?: string}} entry
-     * @returns {object|null}
-     */
-    function addOnlineTrack(entry) {
-      const youtubeId = normalizeString(entry.youtubeId)
-
-      if (!youtubeId) {
-        return null
-      }
-
-      const existing = onlineTracks.value.find(
-        item => item.youtubeId === youtubeId && !item.playlistId
-      )
-
-      if (existing) {
-        return existing
-      }
-
-      const track = normalizeOnlineTrack({
-        youtubeId,
-        url: entry.url,
-        title: entry.title,
-        playlistId: '',
-        addedAt: Date.now()
-      })
-
-      onlineTracks.value = [track, ...onlineTracks.value]
-      saveStore()
-
-      return track
-    }
-
-    function removeOnlineTrack(trackId) {
-      onlineTracks.value = onlineTracks.value.filter(
-        item => item.id !== trackId
-      )
-      saveStore()
-    }
-
-    /**
-     * Legt eine importierte Playlist an (oder liefert die bestehende).
-     *
-     * @param {{playlistId: string, title?: string}} playlist
-     * @returns {object|null}
-     */
-    function addOnlinePlaylist(playlist) {
-      const playlistId = normalizeString(playlist.playlistId)
-
-      if (!playlistId) {
-        return null
-      }
-
-      const existing = onlinePlaylists.value.find(
-        item => item.playlistId === playlistId
-      )
-
-      if (existing) {
-        return existing
-      }
-
-      const record = normalizeOnlinePlaylist({
-        playlistId,
-        title: playlist.title,
-        addedAt: Date.now()
-      })
-
-      onlinePlaylists.value = [...onlinePlaylists.value, record]
-      saveStore()
-
-      return record
-    }
-
-    /**
-     * Hängt die Videos einer importierten Playlist an. Dedupe gilt pro
-     * Playlist, nicht global – dasselbe Video darf in zwei Listen stehen.
-     *
-     * @param {string} playlistRecordId interne Playlist-ID
-     * @param {Array<{youtubeId: string, title?: string}>} entries
-     * @returns {number} Anzahl neu angelegter Einträge
-     */
-    function addOnlinePlaylistTracks(playlistRecordId, entries) {
-      if (!playlistRecordId || !Array.isArray(entries)) {
-        return 0
-      }
-
-      const seen = new Set(
-        onlineTracks.value
-        .filter(item => item.playlistId === playlistRecordId)
-        .map(item => item.youtubeId)
-      )
-      const added = []
-
-      for (const entry of entries) {
-        const youtubeId = normalizeString(entry.youtubeId)
-
-        if (!youtubeId || seen.has(youtubeId)) {
-          continue
-        }
-
-        seen.add(youtubeId)
-        added.push(normalizeOnlineTrack({
-          youtubeId,
-          title: entry.title,
-          playlistId: playlistRecordId,
-          addedAt: Date.now()
-        }))
-      }
-
-      if (added.length) {
-        onlineTracks.value = [...added, ...onlineTracks.value]
-        saveStore()
-      }
-
-      return added.length
-    }
-
-    function removeOnlinePlaylist(playlistRecordId) {
-      onlineTracks.value = onlineTracks.value.filter(
-        item => item.playlistId !== playlistRecordId
-      )
-      onlinePlaylists.value = onlinePlaylists.value.filter(
-        item => item.id !== playlistRecordId
-      )
-      saveStore()
-    }
-
-    // endregion ONLINE
 
     /**
      * Entfernt alle als fehlend markierten Einträge und räumt deren
@@ -1429,8 +1319,6 @@ export const useStoreMusicLibrary = defineStore(
 
     return {
       tracks,
-      onlineTracks,
-      onlinePlaylists,
       playlists,
       directoryName,
       directoryPermissionGranted,
@@ -1466,11 +1354,6 @@ export const useStoreMusicLibrary = defineStore(
       updateTrackMetadata,
       renameTrackFile,
       refreshTrackFromFile,
-      addOnlineTrack,
-      removeOnlineTrack,
-      addOnlinePlaylist,
-      addOnlinePlaylistTracks,
-      removeOnlinePlaylist,
       removeMissingTracks,
 
       createPlaylist,

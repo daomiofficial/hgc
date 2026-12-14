@@ -16,6 +16,53 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
 
+## Offen – APK (Android-App, 14.12.2026)
+
+- **Hülle:** **Capacitor** über den Quasar-Modus (`quasar mode add capacitor`, `quasar build -m capacitor -T android`), **nicht Cordova** (in Quasar Legacy). Zielbild + Ebenenvergleich: `AI-SYSTEM-MAP.md` §0. Ein Bundle, drei Hüllen — `frontend/src` bleibt identisch, keine Storage-Key-Umbenennung.
+- **Kein `src-capacitor`/keine `@capacitor/*`-Dependency vorhanden** (geprüft 14.12.2026) — der Modus ist neu anzulegen.
+
+- [ ] **`B` 🟩 🟠 · 14.12.2026:** Hülle anlegen: `src-capacitor`, `@capacitor/android`, Android Studio, Keystore, `targetSdk`, App-Icon/Splash, Safe-Areas + Statusbar über Config (nicht CSS `env()`), Hardware-Back → `router.back()`.
+- [ ] **`A` 🟨 🟠 · 14.12.2026:** **Dateisystem direkt steuern (FSA-Ersatz):** SAF (`@capacitor/filesystem`) statt `showDirectoryPicker()`; persistente Folder-/File-URIs statt IndexedDB-Handles. Adapter hinter `services/files/fileSystemService.js`, Aufrufer unverändert.
+- [ ] **`A` 🟨 🟡 · 14.12.2026:** **Capability-Layer** (`utils/platform.js`): `{fsa, saf, notifications, ota, nativeShare, node}`; Komponenten fragen die Capability, nicht `Capacitor.isNativePlatform()`. FSA-Buttons nie hart verstecken.
+- [ ] **`A` 🟨 🔴 · 14.12.2026:** **Persistenz-Schicht ↔ App-Anbindung:** austauschbares Storage-Backend (localStorage → Capacitor Preferences / SQLite / IndexedDB) hinter `storageService` (API bleibt async, Envelope + Keys fix, Migration unverändert). Wichtig: „App-Daten löschen" = Totalverlust → Backup/Sync bleibt Pflicht.
+- [ ] **`B` 🟩 🟡 · 14.12.2026:** **Datei-Metadaten in-App ändern:** ID3/POPM/Tags/Rename über SAF-Schreibpfad (`writeInPlace`/`writeWhole`-Adapter), Permission- + Read-Back-Kette wie `applyTrackFileMetadata`; heute Desktop-only.
+- [ ] **`B` 🟩 🟡 · 14.12.2026:** **Speichern/Überschreiben aus der App:** Backup-/Export-Zieldatei im gewählten Ordner, Overwrite-Semantik mit Bestätigung, Temp-Datei-Verfahren > 150 MB, Quota-/Fehlerdialog.
+- [ ] **`B` 🟩 🟡 · 14.12.2026:** Benachrichtigungen (`@capacitor/local-notifications` inkl. Kanäle/Scheduling) ersetzt SW-Notify; OTA-Update via `@capgo/capacitor-updater` oder Store-Update.
+
+## Offen – Android-Intent & externe Quellen („Quellen-Verlauf", 14.12.2026)
+
+- **Ziel:** HGC erscheint als Auswahl beim Teilen/Öffnen aus anderen Apps (YouTube-Link, Bild, Datei), öffnet den Link sofort in HGC und legt ihn in einem **Verlauf externer Quellen** ab; über Device-Sync landet derselbe Verlauf auf allen Geräten.
+- **Datenentscheidung (Vorschlag):** kein zweiter Quellen-Store, sondern derselbe `hgc-sources` mit `origin: 'external'` + `kind: 'link'|'video'|'image'|'file'` + `receivedFrom`/`receivedAt`; das Tool bekommt eine Untersektion/Filter „Extern" (Quellen-Verlauf). Datei-Blobs bleiben gerätelokal, nur Metadaten + URLs syncen.
+
+- [ ] **`B` 🟩 🟠 · 14.12.2026:** Intent-Filter: `ACTION_SEND` (text/plain URL, `image/*`, `application/pdf`) + `ACTION_VIEW`/App-Links für `youtube.com`/`youtu.be`; Kalt-Start-Puffer (Intent triff vor dem Router ein), Dedupe über `assetKey`/URL-Key.
+- [ ] **`A` 🟨 🟠 · 14.12.2026:** Externe Quellen modellieren (`origin: 'external'`, `receivedFrom`, `receivedAt`, `kind`), Untersektion + Filter im Quellen-Tool, `sourceUrlKey`-Dedupe, Sync-Aufnahme in `SYNC_STORES`.
+- [ ] **`B` 🟩 🟡 · 14.12.2026:** Abspielen in der App: YouTube über den gemeinsamen `VideoPlayer` (eingebettet im Quellen-Detail), Bild/Doc über File Link/Asset-Picker, „Quelle speichern/übernehmen" aus dem Verlauf.
+- [ ] **`C` ◻️ 🟡 · 14.12.2026:** Verlaufs-Komfort: „wer hat was erhalten", Gruppen/Freunde als Absender, Löschen/Archiv, Suche; nur Metadaten syncen, nie Dateien.
+
+## Offen – Persistenz/Sync: Tiefenprüfung, Egress & Absicherung (14.12.2026)
+
+- **Begriff (Naming):** gewünscht ist **Delta-Sync / inkrementeller Sync** (auch *incremental*, *differential* oder **pro Record/Chunk**). Für konfliktfreies Zusammenführen ohne Server-Hoheit wäre der Oberbegriff **CRDT** — bewusst *nicht* nötig, wenn Revision + Hash reichen.
+- **Ist-Stand:** Whole-Store-Push pro Änderung in `hgc_sync_docs` (nur Skilltrees sind per-Tree stabil, DB-Chunking steht erst als Entwurf in „Skilltree-Sync Step 2"). Absicherung heute = Zählernummer/Revision + `updatedAt` — zu wenig.
+
+- [ ] **`S` 🟧 🔴 · 14.12.2026:** **Audit + Messung:** Payload-Bytes je Store × Lauf (rauf/runter), Realtime-Signalgröße, Backup-Größe, `evaluateSync`-Reads; Zähler + Status in der UI. Vor jeder Optimierung messen.
+- [ ] **`S` 🟧 🔴 · 14.12.2026:** **Delta-Sync (Egress verkleinern):** Manifest + `contentHash` + `revision` + Tombstones; nur geänderte Records/Chunks pushen und ziehen (Skilltrees, Quellen, Storyline/„Chat" = nur neue Nachrichten per Cursor, Nutrition-Tage, Workout-Statistik-Tage). Kein Push bei leerem Store, Alt-Clients blocken.
+- [ ] **`A` 🟨 🟠 · 14.12.2026:** **„Nur Neuestes"-Regeln** pro Store (`since`/`updatedAt > lastSynced`), gzip/brotli, Autosave entprellen (~0,5–1 s + Mindestabstand), Push-Batching, Pull-Fenster statt Vollliste.
+- [ ] **`A` 🟨 🟠 · 14.12.2026:** **Absicherung statt Zählernummer:** Record-`updatedAt`/`deviceId`, `contentHash` (heute FNV-1a → serverseitig berechnet), **Compare-and-Set** über `expected_revision`/`If-Match` im RPC (optimistic concurrency), idempotente Event-/Eintrags-IDs, Konflikt → Fehler statt stilles Überschreiben, Tombstones für Löschen.
+- [ ] **`A` 🟨 🟠 · 14.12.2026:** **Sicherheitsprüfung Sync/Persistenz:** RLS + Grants auf `hgc_sync_docs`/Chunk-Tabellen, Realtime-Filter, `dataVault` (E2EE) auch für Chunks, keine Klartext-Metadaten in Chunk-Keys/Manifest, Schlüsselrotation bei Passwortwechsel, `SECURITY.md` fortschreiben.
+- [ ] **`A` 🟨 🟠 · 14.12.2026:** **Fix/Aufbereitung + Finalisierung:** ein werfender Store bricht den Lauf nicht ab, Merge-/Konflikt-/Queue-Dialoge, Restore-Pfad, Einzel-Store-Backup, Seed-Hygiene (stabile IDs, Tombstones), Doku in `AI-README.md` §13.
+- [ ] **`A` 🟨 🟠 · 14.12.2026:** **Fehlerprüfung (Testmatrix):** zwei Geräte (offline, Konflikt, Reload mitten im Merge, Konto-A→B, Alt-Client), Egress-Vorher/Nachher, Backup-Import, „frisches Gerät" ohne Duplikate.
+
+## Offen – Desktop-Version (Windows/Linux, 14.12.2026) — für anderen Agenten
+
+- **Hülle:** Quasar-Electron-Modus (`quasar mode add electron`, `quasar build -m electron`), `src-electron`, `electron-updater`; Zielbild `AI-SYSTEM-MAP.md` §0.4. Kein bestehender Electron-Code (geprüft 14.12.2026).
+
+- [ ] **`B` 🟩 🟠 · 14.12.2026:** Electron-Modus + Builds: Windows (NSIS, optional portable), Linux (AppImage/deb, kein Signaturzwang), App-Icon, Fenstergröße/-titel, Persistenz-Pfad im User-Data-Ordner.
+- [ ] **`B` 🟩 🟡 · 14.12.2026:** Dateizugriff: FSA im Renderer **oder** `fs` über IPC (stabiler, aber eigener Adapter) — gleiche Schnittstelle wie APK (`fileSystemService.js`); Entscheidung dokumentieren.
+- [ ] **`B` 🟩 🟡 · 14.12.2026:** Web-Notifications, Auto-Start, Tray, Datei-Verknüpfungen (`.hgc-backup`), „Ordner verbinden"-Flow auf dem Desktop prüfen.
+- [ ] **`C` ◻️ 🟡 · 14.12.2026:** Auto-Update-Kanal + Signatur (Windows-Zertifikat offen), Crash-/Log-Pfad, Release-Artefakte in der Doku.
+
+---
+
 ## Zuletzt erledigt (25.11.2026)
 
 - **Skilltree-Store Phase 1 (per-Tree):** Datenmodell v3 (`hgc-skilltrees` bleibt der Key): Hülle `{schemaVersion:3, trees}`, jeder Tree trägt `updatedAt` + `contentHash` (FNV-1a). Migration v2/legacy ist idempotent; vorhandene Seeds, `composition`, `territory`, `collapsedNodes`/`collapsedSnapshots` und `edgeOverrides` bleiben erhalten. Testlauf mit Vite/ssrLoadModule: Erstmigration, zweiter Load ohne erneuten Write, `saveTree` nur für einen Tree, `mergeTree` mit Server-Stempel – alles grün.
@@ -164,29 +211,53 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 ## Offen – File Link / Media-Registry (14.12.2026)
 
 - **Ziel:** Bestehende Asset-Stores (Video, Audio, Sources) bleiben Wahrheit; neuer `hgc-file-links`-Store gruppiert Assets über `{store, id}`. Keine Massenmigration, keine Storage-Key-Umbenennung.
-- **Layer 1 – Handles:** `hgc-file-handles` (video/music/docs) strikt gerätegebunden (IndexedDB), **nie** Sync/Backup/Share.
+- **Layer 1 – Handles:** bestehender `localFileAccessStore` + IndexedDB (`videoDirectory`/`musicDirectory`/`docsDirectory`), strikt gerätegebunden, **nie** Sync/Backup/Share.
 - **Layer 2 – File Links:** `links[] = {id, title, tags, assets:[{store,id}], coverAsset, createdAt, updatedAt}`; Assets bleiben in ihren Stores.
 - **Lookup:** Suche über Assets; Reverse-Index `assetRef → fileLinkIds` aus `fileLinks`; fehlende Assets bleiben als „nicht verfügbar“ sichtbar.
 - **Interchangeability:** Content-Node behält Typ, bekommt optional `fileLinkId` + `assetRef`; Legacy `videoId`/`musicTrackId`/`sourceId` als Adapter.
 
 ### Phase A – Fundament (keine UI-Umbauten)
 
-- [ ] **`A` · 14.12.2026:** `hgc-file-links`-Store + Schema (`links`, `{store,id}`, Titel, Tags, Cover, Zeitstempel).
-- [ ] **`A` · 14.12.2026:** `hgc-file-handles`-Store (video/music/docs), gerätelokal, aus Sync/Backup ausgeschlossen.
-- [ ] **`A` · 14.12.2026:** Resolver/Service: `fileLink(id)`, `linksForAsset(store,id)`, `assetsForLink(id)`, Missing-State.
-- [ ] **`A` · 14.12.2026:** Adapter für Video-/Audio-/Source-IDs; Content-Node optional `fileLinkId`/`assetRef`, Legacy-Felder bleiben lesbar.
-- [ ] **`A` · 14.12.2026:** Persistenz/Sync/Backup registrieren; idempotente Migration, keine Key-Umbenennung; Export/Import-Grundlage.
-- [ ] **`A` · 14.12.2026:** Tests: Link anlegen, Lookup, Reload, Sync-Merge, fehlendes Asset, Altbestand ohne Link.
-- [ ] **`A` · 14.12.2026:** Bewusst **keine** UI-Änderungen; nur Store, Service, Adapter, Doku.
+- [x] **`A` · 14.12.2026:** `hgc-file-links`-Store + Schema (`links`, `{store,id}`, Titel, Tags, Cover, Zeitstempel).
+- [x] **`A` · 14.12.2026:** Handle-Layer erweitert (`docs` in `localFileAccessStore`/IndexedDB), gerätelokal, nicht im Sync/Backup-JSON.
+- [x] **`A` · 14.12.2026:** Resolver/Service: `fileLink(id)`, `linksForAsset(store,id)`, `assetsForLink(id)`, Missing-State.
+- [x] **`A` · 14.12.2026:** Adapter für Video-/Audio-/Source-IDs; Content-Node optional `fileLinkId`/`assetRef`, Legacy-Felder bleiben lesbar.
+- [x] **`A` · 14.12.2026:** Persistenz/Backup registriert; `hgc-file-links` bewusst noch **nicht** im Sync (referenziert lokale Video-/Audio-Assets); idempotente Normalisierung, keine Key-Umbenennung.
+- [x] **`A` · 14.12.2026:** Tests: Smoke-Test Normalisierung/Dedupe/Merge, Build/Lint; fehlendes Asset im Resolver.
+- [x] **`A` · 14.12.2026:** Bewusst **keine** UI-Änderungen; nur Store, Service, Adapter, Doku.
+- [ ] **`A` · 14.12.2026:** Sync-Anschluss von `hgc-file-links` erst mit portabler Asset-Strategie (Phase C).
 
 ### Phase B – UI & Interchangeability
 
-- [ ] **`B` · 14.12.2026:** Video-Library: lokaler Ordner-Tree (FSA), Playlists, Filter, Suche über Video-Assets.
-- [ ] **`B` · 14.12.2026:** Content-Node-Picker: Asset wählen → „Als File Link erweitern“ (Audio/Bild/Doc/Source), Asset-Wechsel im Node.
+- [x] **`B0` · 14.12.2026:** `assetKey`-Schema + Fingerprint (`utils/files/assetKeys.js`): YouTube-ID, lokaler Pfad, Source-URL; Fingerprint aus Name/Pfad/Dauer/Größe.
+- [x] **`B0` · 14.12.2026:** Backfill in Video-/Audio-/Source-Normalisierung; Resolver-Reihenfolge `id → assetKey → Pfad → Fingerprint`.
+- [x] **`B1` · 14.12.2026:** Video-Library: Ordner-Tree aus lokalen Video-Pfaden + Filter, mobile Ordner-Auswahl, Suche bleibt.
+- [x] **`B1` · 14.12.2026:** File-Link-Badge in der Video-Liste + „File Link anlegen“ aus dem Video-Menü.
+- [x] **`B1` · 14.12.2026:** Video-Playlists (Store + rechte Playlist-Liste, Videos zuordnen, Filter) und File-Link-Badge.
+- [ ] **`B1` · 14.12.2026:** FSA-Scan für noch nicht gematchte lokale Videos, Baum-Performance, gemeinsames Tree-/Playlist-Component mit Music.
+- [x] **`B2` · 14.12.2026:** Content-Node: „File Link anlegen“, Asset-Wechsel im Node-Menü und im Dialog (Video/Audio/Source), Broken-State. Bild/Doc als Link-Asset folgt mit eigenen Stores.
+- [x] **`B3-1` · 14.12.2026:** Audio File-Link-Badge in der Music-Liste; `FileLinkDialog` mit Tabs pro Asset, View/Edit, Öffnen, Titel ändern, Asset entfernen.
+- [x] **`B3-2a` · 14.12.2026:** Gemeinsames `MediaFolderTree` für Video + Music (Scopes Alle/Lokal/Online) und Sources (Online/Kategorien).
+- [ ] **`B3-2a` · 14.12.2026:** Video-FSA-Scan für nicht gematchte Dateien; Baum-Performance (Path-Index/Lazy) und gemeinsames Playlist-Component.
+- [x] **`B3-2b` · 14.12.2026:** File-Link-Dialog: Assets per Suche hinzufügen, entfernen, Titel ändern, Video-Player, mobile Tabs, Öffnen pro Typ.
+- [ ] **`B3-2c` · 14.12.2026:** Relink fehlender Assets (Vorschläge/ersetzen), Audio-Preview im Dialog, gemeinsames Playlist-Component.
+- [x] **`B3-3a` · 14.12.2026:** File-Search-Service: Assets (Video/Audio/Source) + File-Link-Badge, Filter `types/provider/linked/tags/categories/fileLinkId`, Limit/Exclude.
+- [x] **`B3-3b` · 14.12.2026:** Optionale Inhaltssuche über Skill-Titel/Beschreibung/Notiz/Content-Blöcke (`includeContent`, In-Memory-Index mit TTL).
+- [x] **`B3-3c` · 14.12.2026:** `FileSearchInput.vue` (Debounce, Trefferliste, Typ-/Link-Badge, `@select`).
+- [x] **`B3-3d` · 14.12.2026:** Rollout in Video-Library-Suche (Asset-Treffer wählt Video); Content-Node-Asset-Suche nutzt denselben Service.
+- [ ] **`B3-3d` · 14.12.2026:** Rollout in Music-, Sources-, Workout-Suche und Docs/PDF-Textindex.
+- [ ] **`B3-3e` · 14.12.2026:** Persistenter Content-Cache (IndexedDB, `assetKey`+Hash), falls Docs groß werden.
+- [ ] **`B` · 14.12.2026:** Content-Node-Erweiterung: weitere Assets (Bild/Doc) auswählen/hinzufügen, Picker über alle Stores.
 - [ ] **`B` · 14.12.2026:** Music-Page: Audio bleibt Basis; verlinktes Video/Cover aus File Link, Broken-State + Relink-Hinweis.
 - [ ] **`B` · 14.12.2026:** Einheitlicher Asset-Picker (Video/Audio/Source) mit File-Link-Badge; Suche über alle Stores.
 - [ ] **`B` · 14.12.2026:** Sources-Page als gefilterte View (Source-Assets), Export/Import der Teilmenge.
 - [ ] **`B` · 14.12.2026:** Mobile/A11y und Dark-Mode-Prüfung der neuen Picker/Trees.
+
+### Phase B4 – AssetPicker & UI-Konsolidierung
+
+- [x] **`B4` · 14.12.2026:** `AssetPickerDialog.vue` (Suche über `FileSearchInput`, Einzel-/Mehrfachauswahl, Chips, Exclude, Bestätigen) im FileLinkDialog integriert; `mode="dialog"|"menu"` über `AssetPickerPanel`.
+- [x] **`B4` · 14.12.2026:** AssetPicker in Content-Node, Video/Music/Sources/Workout-Suche ausgerollt (Video/Workout über `VideoLibraryFilterToolbar`, Music Audio, Sources source).
+- [ ] **`B4` · 14.12.2026:** SkillTree-Menü Inhalt/Skills, Sources File-Link-View, Export-Teilmenge, Mobile/Dark/A11y-Polish.
 
 ### Phase C – Workout, Docs & Robustheit
 
@@ -196,6 +267,12 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] **`C` · 14.12.2026:** Globale Suche über Assets + File Links; Treffer nach Link gruppieren.
 - [ ] **`C` · 14.12.2026:** Export/Import/Share-Regeln, Orphan-Cleanup, fehlende Assets, Gerätewechsel.
 - [ ] **`C` · 14.12.2026:** Sync-Konflikte `links[]`/`assets[]` by id prüfen; lokale Pfade nie überschreiben.
+
+### Nach Phase C – Abschlussprüfung & UI-Polish
+
+- [ ] **`A` · 14.12.2026:** Alle drei File-Link-Phasen vollständig prüfen: UI → Store → Persistenz → Reload → Backup → Sync; inkl. Live-Tests, Missing/Relink, Mobile.
+- [ ] **`A` · 14.12.2026:** File-Link-UI schön aufbereiten: Video-Tree, Source-View, Content-Node-Picker, Music-Page; konsistente Abstände, Dark Mode, A11y.
+- [ ] **`B` · 14.12.2026:** Erst danach Skilltree-UI-Overhauls (weitere Design-/Toolbar-/Listen-Runden) als eigener Bereich.
 
 ## Offen – Skilltree-Button-Designs (09.12.2026)
 
@@ -611,8 +688,8 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [x] **Bewertung Phase 1+2 (27.11.2026):** `rating` (HGC, 0–5) und `fileRating` (aus POPM, `metaVersion` 2); 5 Sterne im 3-Punkte-Menü, Ein-Klick-Favorit pro Zeile (0 ↔ 5), Badge in der Zeile. Suche mappt `favorite`/`★`/`n/5` auf die Bewertung. Nur `hgc-music`, Datei bleibt unberührt bis „In Datei schreiben“.
 - [x] **Bewertung Phase 2 (27.11.2026):** Schreib-Button im 3-Punkte-Menü (nur MP3, Desktop-Chromium): `showOpenFilePicker` für die Einzeldatei, `resolve()`-Pfadprüfung, `musicRatingWriter` patcht das POPM-Byte per `createWritable({keepExistingData})`; Handle wird verworfen, fehlendes POPM → Hinweis.
 - [ ] **Bewertung – Rest:** FLAC/OGG/M4A (kein POPM), ID3v2.2 und mehrere POPM-Frames (aktuell wird der erste gepatcht), Schreib-Test auf Windows mit gesperrter/OneDrive-Datei.
-- [ ] Volume/Mute/letzter Track persistieren (Ort offen: `hgc-config` oder `hgc-music`).
-- [ ] i18n der Player-Labels; MediaSession-Metadaten + Action-Handler.
+- [ ] **Player-Zustand persistieren:** Volume liegt bereits in `hgc-config.volume` (Watcher in `useMusicPlayer`, Mute = 0), letzte Playlist in `musicLastPlaylistId`. Offen: letzter Track + Wiedergabeposition, separates Mute-Flag.
+- [ ] i18n der übrigen Player-Labels (Ansicht-/Rand-Design-Selects, Tooltips/Menüs; Schließen-Menü ist unter `audioPlayer.close` übersetzt); MediaSession-Metadaten + Action-Handler.
 - [ ] Android-/Browser-Fallback ohne `showDirectoryPicker()`.
 - [ ] Mehrere Musik-Roots (Quellen-Select, `sourceId`, per-Source-Handles); Smart-Playlists (P4/P5).
 - [ ] YouTube als Mini-Player (sichtbares Video, kein Audio-Only).

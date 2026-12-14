@@ -1586,25 +1586,53 @@
         </SkillTreeToolbarButton>
 
         <!-- AUSFAHRBARE EDIT-TOOLBAR -->
-        <q-btn
+        <div
           v-if="isEditMode"
-          class="skill-tree-toolbar__subtree-btn"
-          :class="{ 'skill-tree-toolbar__subtree-btn--active': isSubtreeDragMode }"
-          icon="mdi-file-tree"
-          dense
-          flat
-          :aria-label="isSubtreeDragMode
-            ? 'Subtree-Drag deaktivieren'
-            : 'Subtree-Drag aktivieren'"
-          :aria-pressed="isSubtreeDragMode"
-          @click="isSubtreeDragMode = !isSubtreeDragMode"
+          class="skill-tree-toolbar__edit-subbar"
         >
-          <q-tooltip>
-            {{ isSubtreeDragMode
-              ? 'Subtree-Drag aktiv: alle folgenden Skills wandern mit.'
-              : 'Subtree-Drag aus: nur dieser Skill wird gezogen, die folgenden bleiben stehen.' }}
-          </q-tooltip>
-        </q-btn>
+          <q-btn
+            class="skill-tree-toolbar__subtree-btn"
+            icon="mdi-undo"
+            dense
+            flat
+            :disable="!canUndoSkillTree"
+            aria-label="Rückgängig"
+            @click="undoSkillTree()"
+          >
+            <q-tooltip>Rückgängig (Strg+Z)</q-tooltip>
+          </q-btn>
+
+          <q-btn
+            class="skill-tree-toolbar__subtree-btn"
+            icon="mdi-redo"
+            dense
+            flat
+            :disable="!canRedoSkillTree"
+            aria-label="Wiederholen"
+            @click="redoSkillTree()"
+          >
+            <q-tooltip>Wiederholen (Strg+Y)</q-tooltip>
+          </q-btn>
+
+          <q-btn
+            class="skill-tree-toolbar__subtree-btn"
+            :class="{ 'skill-tree-toolbar__subtree-btn--active': isSubtreeDragMode }"
+            icon="mdi-file-tree"
+            dense
+            flat
+            :aria-label="isSubtreeDragMode
+              ? 'Subtree-Drag deaktivieren'
+              : 'Subtree-Drag aktivieren'"
+            :aria-pressed="isSubtreeDragMode"
+            @click="isSubtreeDragMode = !isSubtreeDragMode"
+          >
+            <q-tooltip>
+              {{ isSubtreeDragMode
+                ? 'Subtree-Drag aktiv: alle folgenden Skills wandern mit.'
+                : 'Subtree-Drag aus: nur dieser Skill wird gezogen, die folgenden bleiben stehen.' }}
+            </q-tooltip>
+          </q-btn>
+        </div>
       </div>
 
       <!-- NUR IM EDIT-MODUS: STRUKTUR ÄNDERN -->
@@ -1784,7 +1812,7 @@
                 </q-item-section>
 
                 <q-item-section>
-                  <q-item-label>Skill einfügen</q-item-label>
+                  <q-item-label>{{ pasteMenuLabel }}</q-item-label>
                 </q-item-section>
               </q-item>
 
@@ -4507,8 +4535,11 @@
     <ContentNodeDialog
       v-model="showContentNodeDialog"
       :data="contentNodeData"
+      :file-link="contentNodeFileLink"
       :max-dimension="imageUploadSize"
       @save="saveContentNode"
+      @create-file-link="createContentNodeFileLink(contentNodeId)"
+      @select-file-link-asset="asset => selectContentNodeFileLinkAsset(contentNodeId, asset)"
     />
 
     <!-- CONTENT-NODE: VIDEO-PLAYER -->
@@ -4518,6 +4549,7 @@
           v-if="contentVideo"
           :video="contentVideo"
           @mini-player="showContentVideo = false"
+          @mini-return="showContentVideo = true"
         />
       </q-card>
     </q-dialog>
@@ -5314,8 +5346,12 @@ import {
   syncSkillSources
 } from '@/services/skilltree/skillSources'
 import {useStoreSources} from '@/stores/sources/storeSources'
+import {useStoreFileLinks} from '@/stores/files/storeFileLinks'
 
-import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+import {
+  useSkillTreeSettingsStore,
+  normalizeEditorHistoryLimit
+} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {useStoreConfig} from '@/stores/storeConfig'
@@ -5333,9 +5369,16 @@ import {
 import {dataVideoLibrary} from '@/data/workout/dataVideoLibrary'
 import {videoMinutes} from '@/utils/skilltree/trackingRewards'
 import {getTrackingRates} from '@/services/skilltree/trackingRewardSettings'
+import {skillClipboardService} from '@/services/skilltree/skillClipboardService'
 import {extractYouTubeId} from '@/utils/youtube'
 import {getVideoKey} from '@/utils/videoIdentity'
 import {readImageFileAsDataUrl, recompressImageDataUrl} from '@/utils/imageUtils'
+import {
+  applyAssetRefToContentData,
+  contentDataAssetRef,
+  resolveAssetRef,
+  resolveFileLink
+} from '@/services/files/fileLinkService'
 import {getLocalDateKey} from '@/utils/dateUtils'
 import {isRichTextEmpty} from '@/utils/richText'
 import {
@@ -5391,6 +5434,7 @@ const workoutBuilderStore = useStoreWorkoutBuilder()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
 const sourcesStore = useStoreSources()
 const musicLibraryStore = useStoreMusicLibrary()
+const fileLinksStore = useStoreFileLinks()
 
 // Einheitliches Belohnungs-Feedback (Zahlen unten, Stufen am Button).
 const {announce, pointFromEvent} = useSkillTrackingFeedback()
@@ -6470,11 +6514,20 @@ watch(showAddMenu, open => {
 // Store geschrieben werden.
 const layoutSubtreeOrigins = ref({})
 
-// Zwischenablage für einzelne Skills. Bewusst NICHT in der Storage-Registry:
-// flüchtiger UI-Zustand, kein Nutzerdokument (kein Backup, kein Sync).
-const SKILL_CLIPBOARD_KEY = 'hgc-skilltree-clipboard'
+// Zwischenablage für Nodes (app-intern, `services/skilltree/skillClipboardService`).
+// Bewusst NICHT in der Storage-Registry: flüchtiger UI-Zustand, kein
+// Nutzerdokument (kein Backup, kein Sync).
 const hasSkillClipboard = ref(false)
-const skillClipboardLabel = ref('')
+const skillClipboardCount = ref(0)
+
+// Eintrag im „+“-Menü: Anzahl statt eines einzelnen Skill-Titels.
+const pasteMenuLabel = computed(() => {
+  if (skillClipboardCount.value > 1) {
+    return `${skillClipboardCount.value} Nodes einfügen`
+  }
+
+  return 'Einfügen'
+})
 
 // Ansicht vs. Bearbeiten: In der Ansicht ist der Graph nur lesbar
 // (kein Verschieben, Anlegen, Verbinden oder Löschen). Details, Mastery
@@ -6722,6 +6775,9 @@ const showContentSettings = ref(false)
 const showContentNodeDialog = ref(false)
 const contentNodeId = ref('')
 const contentNodeData = ref(null)
+const contentNodeFileLink = computed(() =>
+  resolveFileLink(fileLinksStore.getLink(contentNodeData.value?.fileLinkId))
+)
 const showContentVideo = ref(false)
 const contentVideo = ref(null)
 const activeSkillVideoId = ref(null)
@@ -8194,6 +8250,7 @@ function SkillContentNodeWithActions(props) {
     editMode: isEditMode.value,
     zoom: viewportZoom.value,
     video: videoKey ? resolveSkillVideo(videoKey) : null,
+    fileLink: resolveFileLink(fileLinksStore.getLink(props.data?.fileLinkId)),
     track: props.data?.musicTrackId
       ? (musicLibraryStore.tracks.find(
         track => track.id === props.data.musicTrackId
@@ -8207,6 +8264,16 @@ function SkillContentNodeWithActions(props) {
     onEditContent: nodeId => {
       if (!embedded) {
         openContentNodeDialog(nodeId)
+      }
+    },
+    onCreateFileLink: nodeId => {
+      if (!embedded) {
+        createContentNodeFileLink(nodeId)
+      }
+    },
+    onSelectFileLinkAsset: (nodeId, asset) => {
+      if (!embedded) {
+        selectContentNodeFileLinkAsset(nodeId, asset)
       }
     },
     onOpenVideo: video => {
@@ -8274,6 +8341,10 @@ const nodeTypes = {
 }
 
 const KNOWN_NODE_TYPES = new Set(Object.keys(nodeTypes))
+
+// Struktur-Nodes verweisen per `treeId` auf komplette Trees – beim Kopieren
+// würden doppelte Referenzen im selben Canvas entstehen.
+const NON_COPYABLE_NODE_TYPES = new Set(['subtreeFrame', 'subtreeCard'])
 
 /**
  * Unbekannte/fehlende Node-Typen fallen auf `skill` zurück – alle
@@ -10851,6 +10922,9 @@ onUnmounted(() => {
   window.removeEventListener('keyup', handleSelectionPanKeyUp)
   window.removeEventListener('keydown', handleMultiSelectKeyDown)
   window.removeEventListener('keyup', handleMultiSelectKeyUp)
+  window.removeEventListener('keydown', handleClipboardKeydown)
+  window.removeEventListener('keydown', handleHistoryKeydown)
+  clearTimeout(treeHistoryTimer)
   window.removeEventListener('pointermove', syncMultiSelectModifier)
   window.removeEventListener('blur', resetMultiSelectModifier)
   window.removeEventListener('blur', resetSelectionPanning)
@@ -10902,6 +10976,71 @@ function isTypingTarget (target) {
     tag === 'SELECT' ||
     tag === 'BUTTON' ||
     Boolean(target?.isContentEditable)
+}
+
+/**
+ * Strg/Cmd+C kopiert die Auswahl, Strg/Cmd+V fügt sie ein – nur im Canvas,
+ * nicht in Eingabefeldern und nicht, solange ein Dialog sichtbar ist.
+ * Ohne Auswahl macht Strg+C nichts (Kopieren richtet sich nach dem Select).
+ */
+function hasVisibleDialog () {
+  return [...document.querySelectorAll('.q-dialog')]
+    .some(dialog => dialog.getClientRects().length > 0)
+}
+
+function handleClipboardKeydown (event) {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.repeat) {
+    return
+  }
+
+  // Nur echte Texteingaben: ein fokussierter Toolbar-Button darf Strg+C/V
+  // nicht schlucken (isTypingTarget zählt auch BUTTON).
+  const target = event.target
+  const tag = target?.tagName
+
+  if (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    target?.isContentEditable
+  ) {
+    return
+  }
+
+  const key = event.key?.toLowerCase()
+
+  if (key !== 'c' && key !== 'v') {
+    return
+  }
+
+  if (isHydrating.value) {
+    return
+  }
+
+  // Offene Dialoge haben eigene Tastaturpfade (Formulare, Textauswahl).
+  if (hasVisibleDialog()) {
+    return
+  }
+
+  if (key === 'c') {
+    // Eine echte Textauswahl gehört dem Browser (Text kopieren).
+    const selection = window.getSelection()
+
+    if (selection && !selection.isCollapsed && selection.toString().trim()) {
+      return
+    }
+
+    event.preventDefault()
+    copySelectedNodes()
+    return
+  }
+
+  if (!isEditMode.value) {
+    return
+  }
+
+  event.preventDefault()
+  pasteSkill()
 }
 
 function handleSelectionPanKeyDown (event) {
@@ -11144,6 +11283,8 @@ onMounted(async () => {
   window.addEventListener('keyup', handleSelectionPanKeyUp)
   window.addEventListener('keydown', handleMultiSelectKeyDown)
   window.addEventListener('keyup', handleMultiSelectKeyUp)
+  window.addEventListener('keydown', handleClipboardKeydown)
+  window.addEventListener('keydown', handleHistoryKeydown)
   window.addEventListener('pointermove', syncMultiSelectModifier)
   window.addEventListener('blur', resetMultiSelectModifier)
   window.addEventListener('blur', resetSelectionPanning)
@@ -11511,8 +11652,37 @@ function initialOpenEntryNodeIds() {
   return open
 }
 
-function applyStoredTreeState(skillTreeId, savedState) {
-  const skillTree = allSkillTrees.value[skillTreeId]
+/**
+ * Setzt die Positions-Ebenen (Default/Manuell/custom + aktive) aus einem
+ * gespeicherten Layout-Payload – genutzt beim Tree-Laden und bei Undo/Redo.
+ */
+function applyLayoutLayersPayload(storedLayers = {}) {
+  const layers = storedLayers && typeof storedLayers === 'object' ? storedLayers : {}
+
+  layoutLayerSnapshots.value = {
+    [LAYOUT_LAYER_DEFAULT]: layers.default ?? null,
+    [LAYOUT_LAYER_MANUAL]: layers.manual ?? null
+  }
+  layoutCustomLayers.value = (Array.isArray(layers.custom) ? layers.custom : [])
+    .filter(layer => layer?.id && layer.snapshot)
+    .map(layer => ({
+      id: String(layer.id),
+      label: String(layer.label || 'Layout'),
+      snapshot: layer.snapshot
+    }))
+
+  const validLayerIds = new Set([
+    LAYOUT_LAYER_DEFAULT,
+    LAYOUT_LAYER_MANUAL,
+    ...layoutCustomLayers.value.map(layer => layer.id)
+  ])
+
+  layoutActiveLayer.value = validLayerIds.has(layers.active)
+    ? layers.active
+    : LAYOUT_LAYER_DEFAULT
+}
+
+function applyStoredTreeState(skillTreeId, savedState) {  const skillTree = allSkillTrees.value[skillTreeId]
 
   if (savedState) {
     nodes.value = JSON.parse(JSON.stringify(savedState.nodes ?? []))
@@ -11537,28 +11707,7 @@ function applyStoredTreeState(skillTreeId, savedState) {
   nodes.value = normalizeSkillProgressNodes(nodes.value)
 
   // Positions-Ebenen (Default/Manuell) aus dem gespeicherten Tree laden.
-  const storedLayers = savedState?.layoutLayers ?? {}
-  layoutLayerSnapshots.value = {
-    [LAYOUT_LAYER_DEFAULT]: storedLayers.default ?? null,
-    [LAYOUT_LAYER_MANUAL]: storedLayers.manual ?? null
-  }
-  layoutCustomLayers.value = (Array.isArray(storedLayers.custom)
-    ? storedLayers.custom
-    : [])
-    .filter(layer => layer?.id && layer?.snapshot)
-    .map(layer => ({
-      id: String(layer.id),
-      label: String(layer.label || 'Layout'),
-      snapshot: layer.snapshot
-    }))
-  const validLayerIds = new Set([
-    LAYOUT_LAYER_DEFAULT,
-    LAYOUT_LAYER_MANUAL,
-    ...layoutCustomLayers.value.map(layer => layer.id)
-  ])
-  layoutActiveLayer.value = validLayerIds.has(storedLayers.active)
-    ? storedLayers.active
-    : LAYOUT_LAYER_DEFAULT
+  applyLayoutLayersPayload(savedState?.layoutLayers ?? {})
   layoutLayerDirty.value = false
 
   // Eingeklappte Zweige gehören zum gespeicherten UI-Zustand des Trees.
@@ -11641,6 +11790,9 @@ function applyStoredTreeState(skillTreeId, savedState) {
   // States mit den Prerequisites abgleichen, damit migrierte oder
   // unter älteren Regeln entstandene Stände sofort konsistent sind.
   updateSkillAvailability()
+
+  // Neuer Baum / externer Sync-Stand: Undo-Verlauf beginnt bei diesem Stand.
+  resetTreeHistory()
 }
 
 /**
@@ -11788,6 +11940,10 @@ function saveSkillTree() {
     return
   }
 
+  // Jede gespeicherte Änderung (auch Layout-Ebenen und Kappen) für den
+  // Undo-Verlauf vormerken; Bursts werden gebündelt.
+  scheduleTreeHistoryCommit()
+
   const nodesToSave = normalizeSkillProgressNodes(nodes.value)
 
   // Letzte Sicherung: Wenn die Nodes stark wie ein anderer Seed aussehen,
@@ -11815,6 +11971,224 @@ function saveSkillTree() {
     layoutLayersPayload()
   )
 }
+
+// region UNDO / REDO (Strg+Z / Strg+Y, Verlauf in den Settings: 1–100)
+/*
+ * Snapshot-Verlauf über den kompletten Tree-Zustand: Nodes, Kanten,
+ * Edge-Overrides, Einklapp-Zustand, Positions-Ebenen und Mastery-/XP-Kappen.
+ * Änderungen werden 500 ms gebündelt (Tipp-/Drag-Bursts = ein Schritt);
+ * Strg+Z springt einen Schritt zurück, Strg+Y / Strg+Umschalt+Z vor.
+ * Baum-Wechsel und externe Sync-Stände setzen den Verlauf zurück.
+ */
+const TREE_HISTORY_GROUP_MS = 500
+const treeUndoStack = ref([])
+const treeRedoStack = ref([])
+let treeHistoryCurrent = ''
+let treeHistoryTimer = null
+let treeHistoryRestoring = false
+
+const canUndoSkillTree = computed(() => treeUndoStack.value.length > 0)
+const canRedoSkillTree = computed(() => treeRedoStack.value.length > 0)
+
+function treeHistoryLimit() {
+  return normalizeEditorHistoryLimit(skillTreeSettingsStore.editorHistoryLimit)
+}
+
+function takeTreeSnapshot() {
+  return JSON.stringify({
+    nodes: nodes.value,
+    edges: edges.value,
+    edgeOverrides: edgeOverrides.value,
+    collapsedNodes: collapsedNodeIds.value,
+    collapsedSnapshots: collapsedSnapshots.value,
+    selfCollapsedNodes: selfCollapsedNodeIds.value,
+    layoutLayers: layoutLayersPayload(),
+    masteryCap: masteryCapOverride.value ?? null,
+    xpCap: xpCapOverride.value ?? null
+  })
+}
+
+function trimTreeHistory(stack) {
+  const limit = treeHistoryLimit()
+
+  if (stack.length > limit) {
+    stack.splice(0, stack.length - limit)
+  }
+}
+
+function resetTreeHistory() {
+  if (treeHistoryTimer !== null) {
+    clearTimeout(treeHistoryTimer)
+    treeHistoryTimer = null
+  }
+
+  treeUndoStack.value.length = 0
+  treeRedoStack.value.length = 0
+  treeHistoryCurrent = takeTreeSnapshot()
+}
+
+function commitTreeHistory() {
+  if (treeHistoryTimer !== null) {
+    clearTimeout(treeHistoryTimer)
+    treeHistoryTimer = null
+  }
+
+  if (treeHistoryRestoring || isHydrating.value) {
+    return
+  }
+
+  const next = takeTreeSnapshot()
+
+  if (!treeHistoryCurrent || next === treeHistoryCurrent) {
+    return
+  }
+
+  treeUndoStack.value.push(treeHistoryCurrent)
+  trimTreeHistory(treeUndoStack.value)
+  treeRedoStack.value.length = 0
+  treeHistoryCurrent = next
+}
+
+function scheduleTreeHistoryCommit() {
+  if (treeHistoryRestoring || isHydrating.value) {
+    return
+  }
+
+  if (treeHistoryTimer !== null) {
+    clearTimeout(treeHistoryTimer)
+  }
+
+  treeHistoryTimer = setTimeout(commitTreeHistory, TREE_HISTORY_GROUP_MS)
+}
+
+function applyTreeHistorySnapshot(serialized) {
+  const snapshot = JSON.parse(serialized)
+
+  treeHistoryRestoring = true
+
+  // Alte Auswahl löst sich mit den ersetzten Node-Objekten auf.
+  removeSelectedNodes([...(getSelectedNodes.value ?? [])])
+
+  nodes.value = snapshot.nodes ?? []
+  edges.value = snapshot.edges ?? []
+  edgeOverrides.value = snapshot.edgeOverrides ?? {}
+  collapsedNodeIds.value = snapshot.collapsedNodes ?? []
+  collapsedSnapshots.value = snapshot.collapsedSnapshots ?? {}
+  selfCollapsedNodeIds.value = snapshot.selfCollapsedNodes ?? []
+  applyLayoutLayersPayload(snapshot.layoutLayers ?? {})
+  layoutLayerDirty.value = false
+  masteryCapOverride.value = snapshot.masteryCap ?? null
+  xpCapOverride.value = snapshot.xpCap ?? null
+
+  const focusedId = selectedNode.value?.id ?? null
+
+  selectedNode.value = focusedId
+    ? (nodes.value.find(node => node.id === focusedId) ?? null)
+    : null
+
+  // Vue Flow misst die (wiederhergestellten) Nodes nach dem Render neu.
+  nextTick(() => {
+    try {
+      updateNodeInternals()
+    } catch {
+      // Vue Flow noch nicht bereit – der nächste Render misst selbst.
+    }
+
+    nextTick(() => {
+      treeHistoryRestoring = false
+      saveSkillTree()
+    })
+  })
+}
+
+/** @returns {boolean} true, wenn ein Schritt zurückgenommen wurde. */
+function undoSkillTree() {
+  commitTreeHistory()
+
+  if (!treeUndoStack.value.length) {
+    return false
+  }
+
+  treeRedoStack.value.push(treeHistoryCurrent)
+  trimTreeHistory(treeRedoStack.value)
+
+  const previous = treeUndoStack.value.pop()
+
+  treeHistoryCurrent = previous
+  applyTreeHistorySnapshot(previous)
+
+  return true
+}
+
+/** @returns {boolean} true, wenn ein Schritt wiederhergestellt wurde. */
+function redoSkillTree() {
+  commitTreeHistory()
+
+  if (!treeRedoStack.value.length) {
+    return false
+  }
+
+  treeUndoStack.value.push(treeHistoryCurrent)
+  trimTreeHistory(treeUndoStack.value)
+
+  const next = treeRedoStack.value.pop()
+
+  treeHistoryCurrent = next
+  applyTreeHistorySnapshot(next)
+
+  return true
+}
+
+/**
+ * Strg+Z = Undo, Strg+Y / Strg+Umschalt+Z = Redo (Mac: Cmd). Textfelder
+ * behalten ihr natives Undo; offene Dialoge gehen vor.
+ */
+function handleHistoryKeydown(event) {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.repeat) {
+    return
+  }
+
+  const target = event.target
+
+  if (
+    target?.tagName === 'INPUT' ||
+    target?.tagName === 'TEXTAREA' ||
+    target?.isContentEditable
+  ) {
+    return
+  }
+
+  if (hasVisibleDialog()) {
+    return
+  }
+
+  const key = String(event.key || '').toLowerCase()
+  const isRedo = (key === 'y' && !event.shiftKey) || (key === 'z' && event.shiftKey)
+  const isUndo = key === 'z' && !event.shiftKey
+
+  if (!isUndo && !isRedo) {
+    return
+  }
+
+  event.preventDefault()
+  event.stopPropagation()
+
+  if (isRedo) {
+    redoSkillTree()
+  } else {
+    undoSkillTree()
+  }
+}
+
+// Verlauf bei gesenkter Einstellung sofort beschneiden.
+watch(
+  () => skillTreeSettingsStore.editorHistoryLimit,
+  () => {
+    trimTreeHistory(treeUndoStack.value)
+    trimTreeHistory(treeRedoStack.value)
+  }
+)
+// endregion
 
 let pendingTreeFit = false
 let pendingTreeFitTimer = null
@@ -12976,6 +13350,8 @@ const FLAT_NODE_DATA_FIELDS = [
   'embeddedTreeId',
   'contentType',
   'contentSwitchable',
+  'fileLinkId',
+  'assetRef',
   'imageUrl',
   'linkUrl',
   'linkTitle',
@@ -13211,8 +13587,11 @@ function importSkillTree(payload, fileName = '') {
 
     const safeData = {...data}
 
-    // Fremde Sub-Tree-Bindung und flüchtige Runtime-Felder nie mitnehmen.
+    // Fremde Sub-Tree-Bindung, File-Link-Referenzen des Exporteurs und
+    // flüchtige Runtime-Felder nie mitnehmen.
     delete safeData.embeddedTreeId
+    delete safeData.fileLinkId
+    delete safeData.assetRef
     delete safeData.detailSelected
     delete safeData.selected
 
@@ -14110,6 +14489,8 @@ function addContentNode() {
       id,
       contentType: 'image',
       contentSwitchable: true,
+      fileLinkId: null,
+      assetRef: null,
       imageUrl: '',
       musicTrackId: '',
       videoSource: 'youtube',
@@ -14142,6 +14523,97 @@ function openContentNodeDialog(nodeId) {
   contentNodeId.value = nodeId
   contentNodeData.value = {...node.data}
   showContentNodeDialog.value = true
+}
+
+async function createContentNodeFileLink(nodeId) {
+  const node = nodes.value.find(item => item.id === nodeId)
+  let ref = contentDataAssetRef(node?.data)
+
+  if (!node || !ref) {
+    Notify.create({
+      type: 'info',
+      message: 'Für diesen Inhalt gibt es noch kein verknüpfbares Asset.',
+      timeout: 1800
+    })
+
+    return null
+  }
+
+  const resolved = resolveAssetRef(ref)
+
+  if (
+    ['video', 'audio', 'source'].includes(ref.store) &&
+    !resolved.available
+  ) {
+    Notify.create({
+      type: 'warning',
+      message: 'Das Asset ist nicht in der Bibliothek und kann nicht verknüpft werden.',
+      timeout: 2200
+    })
+
+    return null
+  }
+
+  if (resolved.available && resolved.asset) {
+    ref = {
+      ...ref,
+      id: resolved.asset.id,
+      assetKey: resolved.asset.assetKey,
+      title: resolved.title,
+      fingerprint: resolved.asset.fingerprint
+    }
+  }
+
+  const existing = fileLinksStore.linksForAsset(ref.store, ref.id, ref.assetKey)
+  const link = existing[0] ?? await fileLinksStore.createLink({
+    title: node.data?.title || node.data?.linkTitle || 'File Link',
+    assets: [{
+      ...ref,
+      title: node.data?.title || node.data?.linkTitle || '',
+      fingerprint: node.data?.fingerprint ?? null
+    }]
+  })
+
+  updateTextNode(nodeId, {
+    fileLinkId: link.id,
+    assetRef: ref
+  })
+
+  if (contentNodeId.value === nodeId) {
+    contentNodeData.value = {
+      ...(nodes.value.find(item => item.id === nodeId)?.data ?? {})
+    }
+  }
+
+  Notify.create({
+    type: 'positive',
+    message: `File Link „${link.title || 'File Link'}“ verknüpft.`,
+    timeout: 1800
+  })
+
+  return link
+}
+
+function selectContentNodeFileLinkAsset(nodeId, resolvedAsset) {
+  const node = nodes.value.find(item => item.id === nodeId)
+
+  if (!node || !resolvedAsset?.ref) {
+    return
+  }
+
+  const patched = applyAssetRefToContentData(node.data, resolvedAsset)
+
+  updateTextNode(nodeId, {
+    ...patched,
+    fileLinkId: node.data?.fileLinkId || '',
+    assetRef: resolvedAsset.ref
+  })
+
+  if (contentNodeId.value === nodeId) {
+    contentNodeData.value = {
+      ...(nodes.value.find(item => item.id === nodeId)?.data ?? {})
+    }
+  }
 }
 
 function saveContentNode(payload) {
@@ -14474,130 +14946,190 @@ function replaceNodeType(payload) {
 }
 
 /**
- * Liest die Skill-Zwischenablage defensiv: Ein kaputter oder veralteter
- * Eintrag darf den Skilltree nicht blockieren.
+ * Zwischenablage-Status einsammeln (überlebt Reloads und Tree-Wechsel).
  */
-function readSkillClipboard() {
-  try {
-    const raw = localStorage.getItem(SKILL_CLIPBOARD_KEY)
-
-    if (!raw) {
-      return null
-    }
-
-    const payload = JSON.parse(raw)
-
-    if (payload?.format !== 'hgc-skill-clipboard' || !payload.node) {
-      return null
-    }
-
-    return payload
-  } catch {
-    return null
-  }
-}
-
 function refreshSkillClipboard() {
-  const payload = readSkillClipboard()
+  const payload = skillClipboardService.read()
+  const count = payload?.nodes.length ?? 0
 
-  hasSkillClipboard.value = Boolean(payload)
-  skillClipboardLabel.value = payload?.node?.data?.title ?? ''
+  skillClipboardCount.value = count
+  hasSkillClipboard.value = count > 0
 }
 
 /**
- * Legt eine Kopie des Nodes in der Zwischenablage ab (ein fester Key).
- * Enthält bewusst den kompletten Node inkl. Inhalt/Mastery/State.
+ * Legt die übergebenen Nodes in der app-internen Zwischenablage ab (tiefe
+ * Kopie inkl. Inhalt/Mastery/State). Kanten werden bewusst nicht mitkopiert.
+ * Struktur-Nodes (Subtree-Rahmen/-Karte) und Nodes aus eingebetteten Trees
+ * bleiben außen vor.
+ *
+ * @param {object[]} list
+ * @returns {boolean} true, wenn etwas kopiert wurde.
  */
-function copySkill(nodeId) {
-  if (!isEditMode.value) {
-    return
+function copyNodesToClipboard(list) {
+  const source = (Array.isArray(list) ? list : [list]).filter(node =>
+    Boolean(node?.id) &&
+    !node.data?.embeddedTreeId &&
+    !NON_COPYABLE_NODE_TYPES.has(node.type)
+  )
+
+  if (!source.length) {
+    return false
   }
 
-  const node = nodes.value.find(item => item.id === nodeId)
-
-  if (!node) {
-    return
-  }
-
-  const payload = {
-    format: 'hgc-skill-clipboard',
-    formatVersion: 1,
-    copiedAt: Date.now(),
-    sourceTreeId: loadedTreeId.value,
-    node: JSON.parse(JSON.stringify(node))
-  }
-
-  try {
-    // Gleicher Key: Es existiert immer nur EINE Kopie.
-    localStorage.setItem(SKILL_CLIPBOARD_KEY, JSON.stringify(payload))
-  } catch (error) {
-    console.error('[Skilltree] Kopieren fehlgeschlagen:', error)
-
+  if (!skillClipboardService.write(source, {
+    sourceTreeId: loadedTreeId.value
+  })) {
     Notify.create({
       type: 'negative',
-      message: 'Skill konnte nicht kopiert werden (Speicher voll?).'
+      message: 'Node konnte nicht kopiert werden (Speicher voll?).'
     })
 
-    return
+    return false
   }
 
   refreshSkillClipboard()
 
   Notify.create({
     type: 'positive',
-    message: `„${node.data.title}“ kopiert. Über „+ Skill einfügen“ einsetzen.`
+    message: source.length === 1
+      ? `„${source[0]?.data?.title || 'Node'}“ kopiert.`
+      : `${source.length} Nodes kopiert.`
   })
+
+  return true
 }
 
+/**
+ * Menü „Kopieren“: genau diesen Node in die Zwischenablage legen.
+ */
+function copySkill(nodeId) {
+  const node = nodes.value.find(item => item.id === nodeId)
+
+  if (node) {
+    copyNodesToClipboard([node])
+  }
+}
+
+/**
+ * Strg/Cmd+C: die aktuelle Auswahl kopieren. Mehrfachauswahl (`getSelectedNodes`
+ * aus Strg-Klick oder Auswahlbox) hat Vorrang, sonst der im Detail geöffnete
+ * Node. Ohne Auswahl wird nichts kopiert.
+ *
+ * @returns {boolean} true, wenn etwas kopiert wurde.
+ */
+function copySelectedNodes() {
+  const multiSelected = (getSelectedNodes.value ?? [])
+    .map(selected => nodes.value.find(node => node.id === selected.id))
+    .filter(Boolean)
+
+  if (multiSelected.length) {
+    return copyNodesToClipboard(multiSelected)
+  }
+
+  const focused = selectedNode.value
+    ? nodes.value.find(node => node.id === selectedNode.value.id)
+    : null
+
+  return focused ? copyNodesToClipboard([focused]) : false
+}
+
+/**
+ * Fügt die Zwischenablage ein – alle kopierten Nodes. Die Gruppe behält ihre
+ * relative Anordnung und wird um den Viewport-Mittelpunkt platziert. Der
+ * Storage-Key ist global, deshalb funktioniert das auch nach einem Tree-Wechsel.
+ */
 function pasteSkill() {
   if (!isEditMode.value) {
     return
   }
 
-  const payload = readSkillClipboard()
+  const payload = skillClipboardService.read()
 
-  if (!payload?.node) {
+  if (!payload?.nodes.length) {
     refreshSkillClipboard()
 
     Notify.create({
       type: 'warning',
-      message: 'Kein kopierter Skill vorhanden.'
+      message: 'Kein kopierter Inhalt vorhanden.'
     })
 
     return
   }
 
-  const newId = crypto.randomUUID()
-  const clone = JSON.parse(JSON.stringify(payload.node))
+  const sources = payload.nodes.filter(node => Boolean(node?.id))
 
-  clone.id = newId
-  clone.type = normalizeNodeType(clone.type)
-  clone.data = {
-    ...clone.data,
-    id: newId
+  if (!sources.length) {
+    refreshSkillClipboard()
+    return
   }
 
-  if (
-    clone.type !== 'header' &&
-    clone.type !== 'externalLink' &&
-    clone.type !== 'text' &&
-    clone.type !== 'content'
-  ) {
-    clone.data = normalizeSkillProgressData(clone.data)
+  // Gruppe zentriert einsetzen: Versatz vom Mittelpunkt der Kopie zum
+  // sichtbaren Canvas-Mittelpunkt.
+  const target = getViewportCenterPosition()
+  const xs = sources.map(node => Number(node.position?.x) || 0)
+  const ys = sources.map(node => Number(node.position?.y) || 0)
+  const offset = {
+    x: target.x - (Math.min(...xs) + Math.max(...xs)) / 2,
+    y: target.y - (Math.min(...ys) + Math.max(...ys)) / 2
   }
 
-  clone.position = getViewportCenterPosition()
+  const clones = sources.map(source => {
+    const newId = crypto.randomUUID()
+    const clone = JSON.parse(JSON.stringify(source))
+
+    clone.id = newId
+    clone.type = normalizeNodeType(clone.type)
+    clone.data = {
+      ...clone.data,
+      id: newId
+    }
+
+    // Eingebettete Herkunft nicht übernehmen: die Kopie gehört diesem Tree.
+    delete clone.data.embeddedTreeId
+
+    if (
+      clone.type !== 'header' &&
+      clone.type !== 'externalLink' &&
+      clone.type !== 'text' &&
+      clone.type !== 'content'
+    ) {
+      clone.data = normalizeSkillProgressData(clone.data)
+    }
+
+    clone.position = {
+      x: (Number(source.position?.x) || 0) + offset.x,
+      y: (Number(source.position?.y) || 0) + offset.y
+    }
+
+    // Der Klon referenziert dieselben Quellen: eigener Skill-Tag muss dazu
+    // (wie beim Duplizieren), sonst fehlt die Referenz beim Aufräumen.
+    if (Array.isArray(clone.data?.content)) {
+      syncSkillSources({
+        skillId: newId,
+        content: clone.data.content,
+        previousContent: []
+      })
+    }
+
+    return clone
+  })
 
   nodes.value = [
     ...nodes.value,
-    clone
+    ...clones
   ]
 
-  selectedNode.value = clone
+  // Alte Auswahl lösen: der eingefügte Node ist der neue Fokus – sonst
+  // würde das nächste Strg+C wieder die alte Auswahl kopieren.
+  removeSelectedNodes([...(getSelectedNodes.value ?? [])])
+
+  selectedNode.value = clones[0]
 
   Notify.create({
     type: 'positive',
-    message: `„${clone.data.title}“ eingefügt.`
+    message: clones.length === 1
+      ? `„${clones[0]?.data?.title || 'Node'}“ eingefügt.`
+      : `${clones.length} Nodes eingefügt.`
   })
 }
 
@@ -19036,6 +19568,11 @@ function handlePinchZoom(event) {
     return
   }
 
+  // Video im Vollbild: dort bleibt das Mausrad beim Player.
+  if (event.target?.closest?.('.video-container--fullscreen')) {
+    return
+  }
+
   startZoomInteraction()
 
   if (!event.ctrlKey) {
@@ -21853,6 +22390,33 @@ body.body--dark .skill-learn-bar__progress {
   position: relative;
 
   display: inline-flex;
+}
+
+// Edit-Unterleiste: Undo/Redo + Subtree-Drag als Reihe unter dem Stift,
+// rechtsbündig am Stift, damit sie auf schmalen Toolbars nicht überläuft.
+.skill-tree-toolbar__edit-subbar {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+
+  display: flex;
+  gap: 4px;
+}
+
+.skill-tree-toolbar .skill-tree-toolbar__edit-subbar .skill-tree-toolbar__subtree-btn {
+  position: static;
+
+  transform: none;
+
+  &:hover {
+    transform: none;
+  }
+}
+
+.skill-tree-toolbar__edit-subbar .q-btn--disabled,
+.skill-tree-toolbar__edit-subbar .q-btn[disabled] {
+  opacity: 0.35;
 }
 
 // Mobil: dezenter Trenner rechts von „Skilltrees verwalten“.

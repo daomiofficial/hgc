@@ -473,10 +473,25 @@ async function remove(key) {
   }
 }
 
+/**
+ * Prüft nur, ob unter einem Key überhaupt ein Rohwert liegt (ohne Parsen
+ * oder Migrieren). Für Store-Guards, die vorhandene Altbestände niemals
+ * versehentlich mit Defaults überschreiben dürfen.
+ *
+ * @param {string} key Eintrag aus STORAGE_KEYS
+ * @returns {boolean}
+ */
+function hasStoredValue(key) {
+  assertKnownKey(key)
+
+  return readRaw(key) !== null
+}
+
 export const storageService = {
   load,
   save,
   remove,
+  hasStoredValue,
   getSyncInfo,
   getStoreMeta,
   getDeviceId,

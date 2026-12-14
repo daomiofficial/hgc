@@ -11,6 +11,12 @@ const routes = [
       { path: 'music', component: () => import('@/pages/MusicPage.vue') },
       { path: 'music-library', alias: 'musiclibrary', component: () => import('@/pages/MusicLibraryPage.vue') },
       { path: 'rlg', component: () => import('@/pages/RLGPage.vue') },
+      {
+        path: 'quests',
+        alias: ['questlog', 'quest-log', 'quest', 'quest-logs'],
+        component: () => import('@/pages/QuestsPage.vue')
+      },
+      { path: 'groceries', component: () => import('@/pages/GroceriesPage.vue') },
       { path: 'statistics', alias: 'statistic', component: () => import('@/pages/StatisticsPage.vue') },
       { path: 'skill-tree',  alias: ['skill-trees', 'skilltree', 'skilltrees'], component: () => import('@/pages/SkillTreePage.vue') },
       { path: 'skill-tree/manage', component: () => import('@/pages/SkillTreesPage.vue') },

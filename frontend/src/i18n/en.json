@@ -302,7 +302,8 @@
     },
     "pages": {
       "previous": "Left page",
-      "next": "Right page"
+      "next": "Right page",
+      "dataProtected": "Part of your saved RLG pages could not be read safely. The original data is left untouched and will not be overwritten – please create a full backup before further changes."
     },
     "moduleDialog": {
       "close": "Close",
@@ -447,6 +448,10 @@
     "challenges": {
       "title": "Challenges"
     },
+    "groceries": {
+      "mainQuestLog": "Main groceries quest log (for /groceries page)",
+      "noQuestLog": "No groceries quest log yet – create one in the RLG."
+    },
     "dailyquest": {
       "create": "Create daily quests"
     },
@@ -466,6 +471,10 @@
     },
     "quests": {
       "title": "Quests",
+      "mainQuestLog": "Main quest log (for /quests page)",
+      "noQuestLog": "No quest log yet – create one in the RLG.",
+      "questLogPrevious": "Previous quest log",
+      "questLogNext": "Next quest log",
       "modeOnce": "One-time",
       "modeRepeatable": "Repeatable",
       "xpModeSingle": "1 × XP",
@@ -712,7 +721,6 @@
   },
   "offlineFiles": {
     "title": "Offline files",
-    "subtitle": "Connect once – every area uses the same folder.",
     "close": "Close",
     "unsupported": "This device does not support folder access through the browser. Offline files cannot be connected here.",
     "kinds": {
@@ -762,7 +770,7 @@
     "disconnectHint": "Remove the connection – files stay on your device",
     "refreshDone": "{kind} refreshed.",
     "refreshFailed": "{kind} could not be refreshed.",
-    "privacy": "The folders stay on your device. Nothing is uploaded. The browser only asks when you click “Connect” or “Choose folder” here."
+    "privacy": "Stays local – nothing is uploaded."
   },
   "knowledge": {
     "anatomy": {
@@ -793,6 +801,19 @@
     },
     "sources": {
       "add": "Add source",
+      "allSources": "All sources",
+      "kind": "Type",
+      "provider": "Provider",
+      "kinds": {
+        "video": "Video",
+        "music": "Music",
+        "page": "Page",
+        "doc": "Document"
+      },
+      "providers": {
+        "youtube": "YouTube",
+        "web": "Web"
+      },
       "cancel": "Cancel",
       "category": "Category",
       "categoryHint": "Type to search or press Enter to add a new category",
@@ -1052,6 +1073,8 @@
     },
     "sync": {
       "signedOut": "Not signed in – sync is optional.",
+      "historyLimit": "Undo/redo steps",
+      "historyLimitHint": "History for Ctrl+Z / Ctrl+Y (1–100) – applies to Skilltree and Storyline, synced.",
       "auto": "Auto-sync",
       "autoHint": "Syncs automatically on changes (briefly debounced), when leaving and on start. Sign-in required – otherwise everything stays local.",
       "run": "Sync now",
@@ -1546,6 +1569,7 @@
     "typesTitle": "Video types",
     "duration": "Duration",
     "reset": "Reset",
+    "resetAll": "Reset filters",
     "done": "Done",
     "typeBit": "Bits",
     "typeShort": "Shorts",
@@ -1572,7 +1596,10 @@
     "speed": "Playback speed",
     "musicPlayer": "Music player",
     "miniPlayer": "Open in mini player",
+    "exitMiniPlayer": "Back to player",
     "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "fullscreenToMini": "To mini player",
     "markDone": "Mark as done",
     "unmarkDone": "Remove done",
     "retry": "Try again",
@@ -1587,6 +1614,13 @@
       "youtubeDescription": "The video could not be played on YouTube.",
       "genericTitle": "Video unavailable",
       "genericDescription": "The video could not be loaded locally or via YouTube."
+    }
+  },
+  "audioPlayer": {
+    "close": {
+      "tooltip": "Close player",
+      "stop": "Stop & close player",
+      "closeOnly": "Close only"
     }
   }
 }

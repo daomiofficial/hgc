@@ -17,7 +17,7 @@
  */
 
 import {defineStore} from 'pinia'
-import {ref, watch} from 'vue'
+import {computed, ref, watch} from 'vue'
 
 import {
   dataVideoLibrary,
@@ -30,10 +30,19 @@ import {
 } from '@/utils/localFileSystem'
 import {fileSystemService} from '@/services/files/fileSystemService'
 import {matchVideoToLocalFile} from '@/utils/videoMatching'
+import {assetFingerprint, videoAssetKey} from '@/utils/files/assetKeys'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
+import {ensureOnlineLibraryMigration} from '@/services/sources/onlineLibraryMigration'
+import {useStoreSources} from '@/stores/sources/storeSources'
+import {
+  applyVideoPatchToSource,
+  buildVideoSourceData,
+  isVideoSource,
+  sourceToVideo
+} from '@/utils/sources/libraryAdapters'
 
 // region PRESETS
 
@@ -194,6 +203,9 @@ function normalizeLibrary(list) {
 
     const entry = {...video}
 
+    entry.assetKey = entry.assetKey || videoAssetKey(entry)
+    entry.fingerprint = entry.fingerprint || assetFingerprint(entry)
+
     // Workout-Impact pro Video: Default medium, alte Stände bleiben gültig.
     entry.impact = ['low', 'medium', 'high'].includes(entry.impact)
       ? entry.impact
@@ -221,10 +233,15 @@ export const useStoreVideoLibrary = defineStore(
   'storeVideoLibrary',
   () => {
     const localFiles = useLocalFileAccessStore()
+    const sourcesStore = useStoreSources()
 
     // region STATE
 
-    const videos = ref([])
+    // Persistiert werden nur lokale Zuordnungen/lokale Einträge.
+    // Online-Videos leben vollständig in hgc-sources (kind video).
+    const localVideos = ref([])
+    const pendingLegacyVideos = ref([])
+    const playlists = ref([])
     const selectedType = ref([...selectedTypePreset])
     const durationRange = ref({
       ...selectedDurationRangePreset
@@ -233,13 +250,217 @@ export const useStoreVideoLibrary = defineStore(
     const selectedSort = ref(selectedSortOptionPreset)
     const localVideosOnly = ref(false)
     const sortDirection = ref(selectedSortDirectionPreset)
+    const isLoaded = ref(false)
 
     // endregion STATE
+
+
+    // region HELPERS
+
+    function normalizeLocalEntry(entry) {
+      const next = {...entry}
+
+      next.assetKey = videoAssetKey(next)
+      next.fingerprint = assetFingerprint(next)
+      next.impact = ['low', 'medium', 'high'].includes(next.impact)
+        ? next.impact
+        : 'medium'
+
+      return next
+    }
+
+    /**
+     * Kombiniert Quellen (Online-Videos) mit lokalen Zuordnungen.
+     * Lokale Einträge mit youtubeId wirken als Overlay (localFilePath) auf
+     * das Quellen-Video; lokale Videos ohne Quelle bleiben eigenständig.
+     */
+    function buildCombinedVideos() {
+      const localList = [...localVideos.value, ...pendingLegacyVideos.value]
+      const localById = new Map()
+      const localByYoutube = new Map()
+
+      for (const local of localList) {
+        localById.set(local.id, local)
+
+        const youtubeId = String(local.youtubeId || '').trim().toLowerCase()
+
+        if (youtubeId) {
+          localByYoutube.set(youtubeId, local)
+        }
+      }
+
+      const result = []
+      const seenIdentities = new Set()
+      const seenIds = new Set()
+
+      for (const source of sourcesStore.sources) {
+        if (!isVideoSource(source)) {
+          continue
+        }
+
+        const video = sourceToVideo(source)
+
+        if (!video) {
+          continue
+        }
+
+        const identity = videoIdentity(video)
+
+        if (identity && seenIdentities.has(identity)) {
+          continue
+        }
+
+        const youtubeId = String(video.youtubeId || '').trim().toLowerCase()
+        const overlay = localById.get(source.id) ||
+          (youtubeId ? localByYoutube.get(youtubeId) : null)
+
+        if (overlay) {
+          video.localFilePath = overlay.localFilePath ?? null
+          video.localFileMatchType = overlay.localFileMatchType ?? null
+        }
+
+        if (identity) {
+          seenIdentities.add(identity)
+        }
+
+        seenIds.add(video.id)
+        result.push(video)
+      }
+
+      // Lokale Einträge ohne passende Quelle (lokale Dateien oder Altbestand).
+      for (const local of localList) {
+        const identity = videoIdentity(local)
+
+        if (identity && seenIdentities.has(identity)) {
+          continue
+        }
+
+        if (seenIds.has(local.id)) {
+          continue
+        }
+
+        if (identity) {
+          seenIdentities.add(identity)
+        }
+
+        seenIds.add(local.id)
+        result.push(normalizeLocalEntry(local))
+      }
+
+      return result
+    }
+
+    const videos = computed(() => buildCombinedVideos())
+
+    function findVideoById(id) {
+      return videos.value.find(video => video.id === id) || null
+    }
+
+    function resolveVideoId(id) {
+      const match = videos.value.find(video =>
+        video.id === id || video.legacyIds?.includes(id)
+      )
+
+      return match?.id || id
+    }
+
+    function findLocalIndex(video) {
+      const youtubeId = String(video?.youtubeId || '').trim().toLowerCase()
+
+      return localVideos.value.findIndex(entry =>
+        entry.id === video?.id ||
+        (youtubeId && String(entry.youtubeId || '').trim().toLowerCase() === youtubeId)
+      )
+    }
+
+    function writeLocalBinding(video, localFilePath, localFileMatchType) {
+      const index = findLocalIndex(video)
+
+      if (index >= 0) {
+        const existing = localVideos.value[index]
+
+        if (
+          existing.localFilePath === localFilePath &&
+          existing.localFileMatchType === localFileMatchType
+        ) {
+          return false
+        }
+
+        localVideos.value[index] = normalizeLocalEntry({
+          ...existing,
+          localFilePath,
+          localFileMatchType
+        })
+
+        return true
+      }
+
+      localVideos.value.push(normalizeLocalEntry({
+        ...video,
+        localFilePath,
+        localFileMatchType
+      }))
+
+      return true
+    }
+
+    function seedToSource(seed) {
+      const duration = parseDuration(seed.duration)
+      const data = buildVideoSourceData({
+        ...seed,
+        duration
+      })
+
+      return {
+        ...data,
+        id: seed.id || crypto.randomUUID(),
+        createdAt: Date.now(),
+        lastUsedAt: null
+      }
+    }
+
+    function mergeSeedTagsInto(currentTags, seedVideo) {
+      const current = Array.isArray(currentTags) ? currentTags : []
+      const known = new Set(current.map(tag => String(tag).toLowerCase()))
+      const added = (Array.isArray(seedVideo?.tags) ? seedVideo.tags : [])
+        .map(tag => String(tag ?? '').trim())
+        .filter(tag => {
+          if (!tag) {
+            return false
+          }
+
+          const key = tag.toLowerCase()
+
+          if (known.has(key)) {
+            return false
+          }
+
+          known.add(key)
+          return true
+        })
+
+      return added.length ? [...current, ...added] : current
+    }
+
+    // endregion HELPERS
 
 
     // region FUNCTIONS
 
     async function loadStore() {
+      try {
+        await loadStoreState()
+      } finally {
+        isLoaded.value = true
+      }
+    }
+
+    async function loadStoreState() {
+      const migrated = await ensureOnlineLibraryMigration()
+        .catch(() => false)
+
+      await sourcesStore.loadStore()
+
       const saved = await storageService.load(STORAGE_KEYS.videoLibrary)
 
       if (!saved) {
@@ -248,30 +469,29 @@ export const useStoreVideoLibrary = defineStore(
       }
 
       try {
-        const state = saved
+        const state = Array.isArray(saved)
+          ? {videos: saved}
+          : saved
+        const normalized = normalizeLibrary(state.videos ?? [])
 
-        // Backwards compatibility:
-        // Previously localStorage contained only the video array.
-        if (Array.isArray(state)) {
-          videos.value = mergeSeedVideos(state)
-          selectedType.value = [...selectedTypePreset]
-          durationRange.value = { ...selectedDurationRangePreset }
-          selectedCategory.value = selectedCategoryPreset
-          selectedSort.value = selectedSortOptionPreset
-          sortDirection.value = selectedSortDirectionPreset
+        localVideos.value = normalized.filter(video =>
+          Boolean(video.localFilePath) || !video.youtubeId
+        )
 
-          applySeedUpdates()
+        // Nur wenn die Quellen-Migration fehlschlug, bleiben Online-Einträge
+        // vorerst im Video-Store erhalten (kein stiller Datenverlust).
+        pendingLegacyVideos.value = migrated
+          ? []
+          : normalized.filter(video =>
+            Boolean(video.youtubeId) && !video.localFilePath
+          )
 
-          await saveStore()
-          return
-        }
+        sourcesStore.addLibrarySources(dataVideoLibrary.map(seedToSource))
+        await sourcesStore.saveStore()
 
-        // Save selected types.
         let loadedSelectedType =
           state.selectedType ?? [...selectedTypePreset]
 
-        // Backwards compatibility:
-        // Convert the previous single type value into an array.
         if (!Array.isArray(loadedSelectedType)) {
           if (
             !loadedSelectedType ||
@@ -279,18 +499,22 @@ export const useStoreVideoLibrary = defineStore(
           ) {
             loadedSelectedType = []
           } else {
-            loadedSelectedType = [
-              loadedSelectedType
-            ]
+            loadedSelectedType = [loadedSelectedType]
           }
         }
 
-        // Seeds nach Identität (youtubeId) mergen und Duplikate aus
-        // früheren Seed-Versionen aufräumen.
-        videos.value = mergeSeedVideos(state.videos ?? [])
+        playlists.value = Array.isArray(state.playlists)
+          ? state.playlists
+            .filter(playlist => playlist?.id)
+            .map(playlist => ({
+              id: playlist.id,
+              name: playlist.name || 'Playlist',
+              videoIds: Array.isArray(playlist.videoIds)
+                ? [...new Set(playlist.videoIds.map(resolveVideoId))]
+                : []
+            }))
+          : []
 
-        // Neue Seed-Tags in bestehende Library-Einträge übernehmen.
-        // Bestehende Tags und sonstige Nutzeränderungen bleiben erhalten.
         const storedSeedVersion = Number(state.seedVersion) || 0
 
         if (storedSeedVersion < DATA_VIDEO_LIBRARY_VERSION) {
@@ -300,19 +524,15 @@ export const useStoreVideoLibrary = defineStore(
         selectedType.value = loadedSelectedType
         selectedCategory.value =
           state.selectedCategory ?? selectedCategoryPreset
-
         selectedSort.value =
           state.selectedSort ?? selectedSortOptionPreset
-
         durationRange.value = {
           min: state.durationRange?.min
             ?? selectedDurationRangePreset.min,
           max: state.durationRange?.max
             ?? selectedDurationRangePreset.max
         }
-
         localVideosOnly.value = state.localVideosOnly ?? false
-
         sortDirection.value =
           state.sortDirection ?? selectedSortDirectionPreset
 
@@ -331,7 +551,12 @@ export const useStoreVideoLibrary = defineStore(
       await storageService.save(
         STORAGE_KEYS.videoLibrary,
         {
-          videos: videos.value,
+          // Schema 2: Online-Videos liegen in hgc-sources; hier bleiben nur
+          // lokale Einträge/Zuordnungen. Bei fehlgeschlagener Migration bleibt
+          // Schema 1 stehen, damit der nächste Start erneut migriert.
+          schemaVersion: pendingLegacyVideos.value.length ? 1 : 2,
+          videos: [...localVideos.value, ...pendingLegacyVideos.value],
+          playlists: playlists.value,
           selectedType: selectedType.value,
           durationRange: durationRange.value,
           selectedCategory: selectedCategory.value,
@@ -344,115 +569,88 @@ export const useStoreVideoLibrary = defineStore(
     }
 
     function resetStore() {
-      videos.value = [] // TODO: macht das Sinn? Alle videos löschen bei resetStore?
+      localVideos.value = []
+      pendingLegacyVideos.value = []
+      playlists.value = []
       selectedType.value = [...selectedTypePreset]
-      durationRange.value = { ...selectedDurationRangePreset }
+      durationRange.value = {...selectedDurationRangePreset}
       selectedCategory.value = selectedCategoryPreset
       selectedSort.value = selectedSortOptionPreset
       sortDirection.value = selectedSortDirectionPreset
+
+      sourcesStore.sources = sourcesStore.sources.filter(
+        source => source.kind !== 'video'
+      )
+      sourcesStore.saveStore()
 
       saveStore()
     }
 
     /**
-     * Merged fehlende Seeds in eine Library-Liste und räumt Duplikate
-     * auf. Identität ist die youtubeId – nicht die `id`, die sich
-     * zwischen Seed-Versionen geändert hat.
-     */
-    function mergeSeedVideos(list) {
-      const videosList = Array.isArray(list) ? list : []
-      const existing = new Set(
-        videosList.map(videoIdentity).filter(Boolean)
-      )
-
-      const missingSeeds = []
-
-      for (const seed of dataVideoLibrary) {
-        const identity = videoIdentity(seed)
-
-        if (!identity || existing.has(identity)) {
-          continue
-        }
-
-        existing.add(identity)
-
-        missingSeeds.push({
-          ...seed,
-          duration: parseDuration(seed.duration),
-          tags: Array.isArray(seed.tags) ? seed.tags : [],
-          createdAt: Date.now(),
-          lastUsedAt: null,
-          localFilePath: null,
-          localFileMatchType: null
-        })
-      }
-
-      return normalizeLibrary([...videosList, ...missingSeeds])
-    }
-
-    /**
-     * Übernimmt neue Tags aus den Seed-Daten in bereits vorhandene
-     * Library-Einträge. Vorhandene Tags bleiben stehen; Seed-Tags werden
-     * nur ergänzt, wenn sie noch nicht vorhanden sind.
-     *
-     * Wird nur ausgeführt, wenn die gespeicherte Seed-Version älter ist
-     * als DATA_VIDEO_LIBRARY_VERSION. Dadurch werden vom Nutzer später
-     * entfernte Tags nicht bei jedem Laden wieder hinzugefügt.
+     * Übernimmt neue Seed-Tags in vorhandene Library-Einträge (Quellen).
+     * Vorhandene Tags bleiben stehen; nur fehlende Seed-Tags kommen dazu.
      */
     function applySeedUpdates() {
-      const seedVideosByIdentity = new Map(
+      const seedByIdentity = new Map(
         dataVideoLibrary
           .map(video => [videoIdentity(video), video])
           .filter(([identity]) => Boolean(identity))
       )
 
-      videos.value = videos.value.map(video => {
-        const seedVideo = seedVideosByIdentity.get(videoIdentity(video))
-        const currentTags = Array.isArray(video.tags)
-          ? video.tags
-          : []
+      let sourcesChanged = false
 
-        if (!seedVideo) {
-          return Array.isArray(video.tags)
-            ? video
-            : { ...video, tags: currentTags }
+      sourcesStore.sources = sourcesStore.sources.map(source => {
+        if (!isVideoSource(source)) {
+          return source
         }
 
-        const knownTags = new Set(
-          currentTags.map(tag => String(tag).toLowerCase())
-        )
+        const video = sourceToVideo(source)
+        const seed = seedByIdentity.get(videoIdentity(video))
 
-        const addedTags = (Array.isArray(seedVideo.tags) ? seedVideo.tags : [])
-          .map(tag => String(tag ?? '').trim())
-          .filter(tag => {
-            if (!tag) {
-              return false
-            }
-
-            const key = tag.toLowerCase()
-
-            if (knownTags.has(key)) {
-              return false
-            }
-
-            knownTags.add(key)
-            return true
-          })
-
-        if (addedTags.length === 0 && Array.isArray(video.tags)) {
-          return video
+        if (!seed) {
+          return source
         }
+
+        const nextTags = mergeSeedTagsInto(source.tags, seed)
+
+        if (nextTags.length === (source.tags?.length ?? 0)) {
+          return source
+        }
+
+        sourcesChanged = true
 
         return {
-          ...video,
-          tags: [...currentTags, ...addedTags]
+          ...source,
+          tags: nextTags
         }
+      })
+
+      if (sourcesChanged) {
+        sourcesStore.saveStore()
+      }
+
+      localVideos.value = localVideos.value.map(video => {
+        const seed = seedByIdentity.get(videoIdentity(video))
+
+        if (!seed) {
+          return Array.isArray(video.tags)
+            ? video
+            : {...video, tags: []}
+        }
+
+        const nextTags = mergeSeedTagsInto(video.tags, seed)
+
+        return nextTags === video.tags
+          ? video
+          : {...video, tags: nextTags}
       })
     }
 
     async function initializeSeedVideos() {
-      videos.value = mergeSeedVideos([])
-
+      localVideos.value = []
+      pendingLegacyVideos.value = []
+      sourcesStore.addLibrarySources(dataVideoLibrary.map(seedToSource))
+      await sourcesStore.saveStore()
       await saveStore()
     }
 
@@ -461,7 +659,6 @@ export const useStoreVideoLibrary = defineStore(
 
     // region FILTER & SORT
 
-    // Sets the selected video types.
     function setSelectedType(types) {
       selectedType.value = Array.isArray(types)
         ? types
@@ -484,7 +681,7 @@ export const useStoreVideoLibrary = defineStore(
         return
       }
 
-      durationRange.value = { min, max }
+      durationRange.value = {min, max}
       saveStore()
     }
 
@@ -514,7 +711,6 @@ export const useStoreVideoLibrary = defineStore(
     // region VIDEOS
 
     function addVideo(video) {
-      // Schutz gegen Duplikate: gleiche youtubeId = gleiches Video.
       const identity = videoIdentity(video)
 
       if (identity) {
@@ -527,7 +723,16 @@ export const useStoreVideoLibrary = defineStore(
         }
       }
 
-      videos.value.unshift({
+      if (video.youtubeId || video.url) {
+        const source = sourcesStore.addSource({
+          ...buildVideoSourceData(video),
+          tags: Array.isArray(video.tags) ? [...video.tags] : []
+        })
+
+        return sourceToVideo(source)
+      }
+
+      const entry = normalizeLocalEntry({
         ...video,
         id: crypto.randomUUID(),
         tags: Array.isArray(video.tags) ? video.tags : [],
@@ -537,30 +742,67 @@ export const useStoreVideoLibrary = defineStore(
         localFileMatchType: null
       })
 
+      localVideos.value.unshift(entry)
       saveStore()
+      return entry
     }
 
     function updateVideo(updatedVideo) {
-      const index = videos.value.findIndex(
-        video => video.id === updatedVideo.id
-      )
+      const current = findVideoById(updatedVideo.id)
 
-      if (index === -1) {
+      if (!current) {
         return
       }
 
-      videos.value[index] = {
-        ...videos.value[index],
-        ...updatedVideo
+      if (current.sourceId) {
+        const source = sourcesStore.getSource(current.sourceId)
+
+        if (source) {
+          sourcesStore.updateSource(
+            applyVideoPatchToSource(source, updatedVideo)
+          )
+        }
       }
 
-      saveStore()
+      const localIndex = findLocalIndex(current)
+
+      if (localIndex >= 0) {
+        localVideos.value[localIndex] = normalizeLocalEntry({
+          ...localVideos.value[localIndex],
+          ...updatedVideo
+        })
+        saveStore()
+      } else if (!current.sourceId) {
+        return
+      }
     }
 
     function deleteVideo(id) {
-      videos.value = videos.value.filter(
-        video => video.id !== id
+      const video = findVideoById(id)
+
+      if (!video) {
+        return
+      }
+
+      if (video.sourceId) {
+        sourcesStore.deleteSource(video.sourceId)
+      }
+
+      const youtubeId = String(video.youtubeId || '').trim().toLowerCase()
+
+      localVideos.value = localVideos.value.filter(entry =>
+        entry.id !== id &&
+        !(youtubeId && String(entry.youtubeId || '').trim().toLowerCase() === youtubeId)
       )
+
+      pendingLegacyVideos.value = pendingLegacyVideos.value.filter(
+        entry => entry.id !== id
+      )
+
+      playlists.value = playlists.value.map(playlist => ({
+        ...playlist,
+        videoIds: playlist.videoIds.filter(videoId => videoId !== id)
+      }))
 
       saveStore()
     }
@@ -573,47 +815,51 @@ export const useStoreVideoLibrary = defineStore(
     const availableLocalPaths = ref(new Set())
     const directoryPermissionGranted = ref(false)
 
-    // Assigns a local file to a library video.
     function setLocalFile(
       id,
       path,
       matchType = 'automatic'
     ) {
-      const video = videos.value.find(
-        video => video.id === id
-      )
+      const video = findVideoById(id)
 
       if (!video) {
         return
       }
 
-      video.localFilePath = path
-      video.localFileMatchType = matchType
+      if (writeLocalBinding(video, path, matchType)) {
+        saveStore()
+      }
 
-      saveStore()
       refreshLocalAvailability().catch(() => {})
     }
 
-    // Removes the local file assignment from a library video.
     function clearLocalFile(id) {
-      const video = videos.value.find(
-        video => video.id === id
-      )
+      const video = findVideoById(id)
 
       if (!video) {
         return
       }
 
-      video.localFilePath = null
-      video.localFileMatchType = null
+      const index = findLocalIndex(video)
+
+      if (index >= 0) {
+        const entry = localVideos.value[index]
+
+        if (entry.youtubeId) {
+          localVideos.value.splice(index, 1)
+        } else {
+          localVideos.value[index] = normalizeLocalEntry({
+            ...entry,
+            localFilePath: null,
+            localFileMatchType: null
+          })
+        }
+      }
 
       saveStore()
       refreshLocalAvailability().catch(() => {})
     }
 
-    /**
-     * Re-validates directory permissions and verifies existing local files.
-     */
     async function refreshLocalAvailability(providedHandle = null) {
       if (!localFiles.supported) {
         availableLocalPaths.value = new Set()
@@ -642,7 +888,7 @@ export const useStoreVideoLibrary = defineStore(
 
         const paths = [
           ...new Set(
-            videos.value
+            [...localVideos.value, ...pendingLegacyVideos.value]
               .map(video => video.localFilePath)
               .filter(Boolean)
           )
@@ -670,9 +916,6 @@ export const useStoreVideoLibrary = defineStore(
       }
     }
 
-    /**
-     * Checks if a video is currently available offline with verified local file access.
-     */
     function isLocalVideoAvailable(video) {
       if (!video || !video.localFilePath) {
         return false
@@ -683,10 +926,6 @@ export const useStoreVideoLibrary = defineStore(
       return availableLocalPaths.value.has(video.localFilePath)
     }
 
-    /**
-     * Scans the connected local directory and automatically matches local files with library videos.
-     * Can be called with a provided directory handle or will load the persisted handle.
-     */
     async function autoMatchLocalFiles(providedHandle = null) {
       if (!localFiles.supported) {
         availableLocalPaths.value = new Set()
@@ -719,11 +958,18 @@ export const useStoreVideoLibrary = defineStore(
           return false
         }
 
+        const normalizeLocalPath = value =>
+          String(value || '').replace(/\\/g, '/')
+        const existingLocalPaths = new Set(
+          localVideos.value
+            .map(entry => normalizeLocalPath(entry.localFilePath))
+            .filter(Boolean)
+        )
+        const matchedPaths = new Set()
         let changed = false
 
         for (const video of videos.value) {
-          // Manuelle Zuordnungen niemals überschreiben
-          if (video.localFileMatchType === 'manual') {
+          if (video.localFileMatchType === 'manual' || !video.youtubeId) {
             continue
           }
 
@@ -737,12 +983,51 @@ export const useStoreVideoLibrary = defineStore(
             )
 
           if (match && match.score >= 80) {
-            if (video.localFilePath !== match.file.path || video.localFileMatchType !== 'automatic') {
-              video.localFilePath = match.file.path
-              video.localFileMatchType = 'automatic'
+            const matchedPath = normalizeLocalPath(match.file.path)
+            matchedPaths.add(matchedPath)
+
+            if (writeLocalBinding(video, match.file.path, 'automatic')) {
+              changed = true
+            }
+
+            // Falls dieselbe Datei vorher als lokaler Einzeleintrag stand,
+            // durch die Bibliotheks-Zuordnung ersetzen (kein Doppel-Eintrag).
+            const duplicateIndex = localVideos.value.findIndex(entry =>
+              !entry.youtubeId &&
+              normalizeLocalPath(entry.localFilePath) === matchedPath
+            )
+
+            if (duplicateIndex >= 0) {
+              localVideos.value.splice(duplicateIndex, 1)
               changed = true
             }
           }
+        }
+
+        // Nicht gematchte Dateien trotzdem als lokale Videos aufnehmen,
+        // damit der FSA-Ordner vollständig im lokalen Baum auftaucht.
+        for (const file of videoFiles) {
+          const filePath = normalizeLocalPath(file.path)
+
+          if (!filePath || matchedPaths.has(filePath) || existingLocalPaths.has(filePath)) {
+            continue
+          }
+
+          existingLocalPaths.add(filePath)
+          localVideos.value.push(normalizeLocalEntry({
+            id: crypto.randomUUID(),
+            name: file.name.replace(/\.[^.]+$/, ''),
+            localFilePath: file.path,
+            localFileMatchType: 'automatic',
+            category: 'Mixed',
+            type: 'video',
+            tags: [],
+            duration: null,
+            description: '',
+            createdAt: Date.now(),
+            lastUsedAt: null
+          }))
+          changed = true
         }
 
         if (changed) {
@@ -766,17 +1051,26 @@ export const useStoreVideoLibrary = defineStore(
     // region USAGE
 
     function markVideoAsUsed(id) {
-      const video = videos.value.find(
-        video => video.id === id
-      )
+      const video = findVideoById(id)
 
       if (!video) {
         return
       }
 
-      video.lastUsedAt = Date.now()
+      if (video.sourceId) {
+        sourcesStore.markSourceUsed(video.sourceId)
+        return
+      }
 
-      saveStore()
+      const index = findLocalIndex(video)
+
+      if (index >= 0) {
+        localVideos.value[index] = {
+          ...localVideos.value[index],
+          lastUsedAt: Date.now()
+        }
+        saveStore()
+      }
     }
 
     // endregion USAGE
@@ -784,8 +1078,6 @@ export const useStoreVideoLibrary = defineStore(
 
     // region INITIALIZATION
 
-    // loadStore ist async – das Auto-Matching darf erst danach laufen,
-    // damit es mit den tatsächlich geladenen Videos arbeitet.
     async function initializeStore() {
       await loadStore()
       await autoMatchLocalFiles().catch(() => {})
@@ -809,15 +1101,10 @@ export const useStoreVideoLibrary = defineStore(
 
     // region WATCHERS
 
-    // Zentraler Offline-Hub: nach Verbinden/Trennen die lokalen Pfade
-    // neu prüfen, ohne dass die Seiten selbst Permissions anfragen.
     watch(
       () => localFiles.revision,
       () => {
         if (localFiles.videoConnected) {
-          // Nach Verbinden/Neuverbinden den Ordner einmal abgleichen –
-          // damit auch Skilltree/Workout Builder ohne Besuch der
-          // Video-Library die lokalen Pfade kennen.
           autoMatchLocalFiles().catch(() => {})
         } else {
           availableLocalPaths.value = new Set()
@@ -831,14 +1118,61 @@ export const useStoreVideoLibrary = defineStore(
 
     // region PUBLIC API
 
+    function createPlaylist(name = 'Neue Playlist') {
+      const playlist = {
+        id: crypto.randomUUID(),
+        name: String(name || 'Neue Playlist').trim() || 'Neue Playlist',
+        videoIds: []
+      }
+
+      playlists.value = [...playlists.value, playlist]
+      saveStore()
+
+      return playlist
+    }
+
+    function renamePlaylist(id, name) {
+      playlists.value = playlists.value.map(playlist =>
+        playlist.id === id
+          ? {...playlist, name: String(name || '').trim() || playlist.name}
+          : playlist
+      )
+      saveStore()
+    }
+
+    function deletePlaylist(id) {
+      playlists.value = playlists.value.filter(playlist => playlist.id !== id)
+      saveStore()
+    }
+
+    function toggleVideoInPlaylist(playlistId, videoId) {
+      playlists.value = playlists.value.map(playlist => {
+        if (playlist.id !== playlistId) {
+          return playlist
+        }
+
+        const hasVideo = playlist.videoIds.includes(videoId)
+
+        return {
+          ...playlist,
+          videoIds: hasVideo
+            ? playlist.videoIds.filter(id => id !== videoId)
+            : [...playlist.videoIds, videoId]
+        }
+      })
+      saveStore()
+    }
+
     return {
       videos,
+      playlists,
       selectedType,
       durationRange,
       selectedCategory,
       selectedSort,
       localVideosOnly,
       sortDirection,
+      isLoaded,
 
       loadStore,
       saveStore,
@@ -856,6 +1190,10 @@ export const useStoreVideoLibrary = defineStore(
       addVideo,
       updateVideo,
       deleteVideo,
+      createPlaylist,
+      renamePlaylist,
+      deletePlaylist,
+      toggleVideoInPlaylist,
 
       availableLocalPaths,
       directoryPermissionGranted,

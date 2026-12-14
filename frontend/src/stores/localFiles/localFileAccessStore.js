@@ -17,10 +17,13 @@ import {defineStore} from 'pinia'
 
 import {
   clearDirectoryHandle,
+  clearDocsDirectoryHandle,
   clearMusicDirectoryHandle,
   loadDirectoryHandle,
+  loadDocsDirectoryHandle,
   loadMusicDirectoryHandle,
   saveDirectoryHandle,
+  saveDocsDirectoryHandle,
   saveMusicDirectoryHandle,
   withTimeout
 } from '@/utils/localFileSystem'
@@ -42,39 +45,52 @@ const KINDS = {
     load: loadMusicDirectoryHandle,
     save: saveMusicDirectoryHandle,
     clear: clearMusicDirectoryHandle
+  },
+  docs: {
+    label: 'Dokumente-Ordner',
+    pickerId: 'hgc-docs',
+    load: loadDocsDirectoryHandle,
+    save: saveDocsDirectoryHandle,
+    clear: clearDocsDirectoryHandle
   }
 }
 
 export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
   const supported = SUPPORTED
 
-  const handles = ref({video: null, music: null})
-  const permissions = ref({video: 'unknown', music: 'unknown'})
-  const connecting = ref({video: false, music: false})
+  const handles = ref({video: null, music: null, docs: null})
+  const permissions = ref({video: 'unknown', music: 'unknown', docs: 'unknown'})
+  const connecting = ref({video: false, music: false, docs: false})
   /*
    * `stale` = der gespeicherte Griff ist da, antwortet aber nicht (Browser
    * liefert nie ein Ergebnis, z. B. Chromium 587468319). Kein Dauerzustand im
    * Speicher: sobald eine Abfrage wieder antwortet, fällt das Flag.
    */
-  const stale = ref({video: false, music: false})
+  const stale = ref({video: false, music: false, docs: false})
   const initialized = ref(false)
   const revision = ref(0)
 
   let initPromise = null
-  const pending = {video: null, music: null}
+  const pending = {video: null, music: null, docs: null}
 
   const videoHandle = computed(() => handles.value.video)
   const musicHandle = computed(() => handles.value.music)
+  const docsHandle = computed(() => handles.value.docs)
   const videoPermission = computed(() => permissions.value.video)
   const musicPermission = computed(() => permissions.value.music)
+  const docsPermission = computed(() => permissions.value.docs)
   const videoName = computed(() => videoHandle.value?.name ?? '')
   const musicName = computed(() => musicHandle.value?.name ?? '')
+  const docsName = computed(() => docsHandle.value?.name ?? '')
 
   const videoConnected = computed(
     () => Boolean(videoHandle.value) && videoPermission.value === 'granted'
   )
   const musicConnected = computed(
     () => Boolean(musicHandle.value) && musicPermission.value === 'granted'
+  )
+  const docsConnected = computed(
+    () => Boolean(docsHandle.value) && docsPermission.value === 'granted'
   )
 
   function handleFor(kind) {
@@ -110,7 +126,7 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
 
     const connected = kind === 'video'
       ? videoConnected.value
-      : musicConnected.value
+      : (kind === 'music' ? musicConnected.value : docsConnected.value)
 
     if (connected) {
       return 'connected'
@@ -170,22 +186,28 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
 
     initPromise = (async () => {
       if (!supported) {
-        permissions.value = {video: 'unavailable', music: 'unavailable'}
+        permissions.value = {
+          video: 'unavailable',
+          music: 'unavailable',
+          docs: 'unavailable'
+        }
         initialized.value = true
         return
       }
 
       // Auch das Lesen aus IndexedDB kann hängen (blockierte DB) – begrenzt.
-      const [video, music] = await Promise.all([
+      const [video, music, docs] = await Promise.all([
         withTimeout(KINDS.video.load().catch(() => null), 5000, null),
-        withTimeout(KINDS.music.load().catch(() => null), 5000, null)
+        withTimeout(KINDS.music.load().catch(() => null), 5000, null),
+        withTimeout(KINDS.docs.load().catch(() => null), 5000, null)
       ])
 
-      handles.value = {video, music}
+      handles.value = {video, music, docs}
 
       await Promise.all([
         queryPermission('video'),
-        queryPermission('music')
+        queryPermission('music'),
+        queryPermission('docs')
       ])
 
       initialized.value = true
@@ -333,12 +355,16 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
     connecting,
     videoHandle,
     musicHandle,
+    docsHandle,
     videoPermission,
     musicPermission,
+    docsPermission,
     videoName,
     musicName,
+    docsName,
     videoConnected,
     musicConnected,
+    docsConnected,
     init,
     connect,
     disconnect,

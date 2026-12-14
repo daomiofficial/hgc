@@ -40,10 +40,50 @@
         <q-tooltip :delay="500">{{ $t('RLGPage.quest.create') }}</q-tooltip>
       </q-btn>
 
-      <!-- Button: Delete All Quests -->
-      <q-btn flat round class="toolbar-btn" :dense="rlgSettingsStore.settings.modulesDense" icon="delete"
-             @click="openDialog.deleteQuest = true">
-        <q-tooltip :delay="500">{{ $t('global.label.deleteall') }}</q-tooltip>
+      <!-- Button: Module settings („Alle löschen“ lebt im Menü-Kopf) -->
+      <q-btn
+        flat round class="toolbar-btn"
+        :dense="rlgSettingsStore.settings.modulesDense"
+        icon="settings"
+        :aria-label="$t('global.label.settings')"
+      >
+        <q-tooltip :delay="500">{{ $t('global.label.settings') }}</q-tooltip>
+
+        <QMenuWrapper
+          v-model="openDialog.settings"
+          anchor="bottom right"
+          self="top right"
+        >
+          <template #header>
+            <div class="row items-center justify-between no-wrap q-gutter-sm">
+              <div class="text-subtitle2 text-weight-medium ellipsis">
+                {{ $t('global.label.settings') }}
+              </div>
+
+              <q-btn
+                flat round class="toolbar-btn"
+                :dense="rlgSettingsStore.settings.modulesDense"
+                icon="delete"
+                :aria-label="$t('global.label.deleteall')"
+                @click="closeSettingsAndDelete"
+              >
+                <q-tooltip :delay="500">{{ $t('global.label.deleteall') }}</q-tooltip>
+              </q-btn>
+            </div>
+          </template>
+
+          <div class="q-pa-sm" style="min-width: 240px">
+            <QSelectWrapper
+              v-model="difficultyIconSetValue"
+              :options="difficultyIconSetOptions"
+              emit-value
+              map-options
+              stack-label
+              :label="$t('RLGPage.quests.classification.iconSetLabel')"
+              class="full-width"
+            />
+          </div>
+        </QMenuWrapper>
       </q-btn>
     </q-card-section>
 
@@ -415,6 +455,8 @@ import {getNewQuest} from "@/data/RLG/dataService";
 
 import QuestRow from "@/components/RLG/modules/QuestRow.vue";
 import InputDialog from "@/components/general/InputDialog.vue";
+import QMenuWrapper from "@/components/general/QMenuWrapper.vue";
+import QSelectWrapper from "@/components/general/QSelectWrapper.vue";
 import {contentMaxWidth} from "@/utils/layoutUtils";
 import {copyObject} from "@/data/RLG/dataUtils";
 import {DIFFICULTIES, PRIORITIES, QUEST_TYPES, difficultyClass, priorityClass} from "@/data/RLG/questClassification";
@@ -424,8 +466,9 @@ import {useStoreConfig} from "@/stores/storeConfig";
 import {useSkillTreeSettingsStore} from "@/stores/skilltree/settings-store";
 
 const props = defineProps({
+  // Legacy-RLG-Module können numerische IDs haben (z. B. 0).
   id: {
-    type: String,
+    type: [String, Number],
     required: true
   }
 })
@@ -443,7 +486,8 @@ const {t} = useI18n()
 // local
 const openDialog = reactive({
   editQuest: false,
-  deleteQuest: false
+  deleteQuest: false,
+  settings: false
 })
 
 const enableDrag = ref(false)
@@ -716,6 +760,12 @@ function removeQuest(id) {
  */
 function deleteAllQuests() {
   quests.value = []
+}
+
+/** Einstellungsmenü schließen, dann den Lösch-Dialog öffnen. */
+function closeSettingsAndDelete() {
+  openDialog.settings = false
+  openDialog.deleteQuest = true
 }
 
 // endregion

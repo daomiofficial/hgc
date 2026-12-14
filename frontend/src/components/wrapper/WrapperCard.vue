@@ -24,7 +24,8 @@
     class="wrapper-card row flex-center"
     :class="[
       `wrapper-card--${width}`,
-      { 'wrapper-card--no-margin': !margin }
+      { 'wrapper-card--no-margin': !margin },
+      { 'wrapper-card--mobile-full': mobileFull }
     ]"
     :style="wrapperStyle"
   >
@@ -67,6 +68,13 @@ const props = defineProps({
   margin: {
     type: Boolean,
     default: true
+  },
+
+  // Unter 600 px randlose Vollbild-Karte (kein Wrapper-Padding, kein Rahmen,
+  // keine Rundung, kein Schatten) für Library-/Quellen-Seiten.
+  mobileFull: {
+    type: Boolean,
+    default: false
   },
 
   // Kartendarstellung; Default reproduziert die bisherige Dark/Light-Logik
@@ -663,6 +671,26 @@ body.body--dark .wrapper-card__card--plain.wrapper-card__card--soft
 @media (max-width: 799px) {
   .wrapper-card {
     padding: 0;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .wrapper-card--mobile-full {
+    align-items: stretch;
+
+    min-height: calc(100dvh - 44px);
+    padding: 0;
+  }
+
+  .wrapper-card--mobile-full .wrapper-card__card {
+    width: 100%;
+    max-width: none !important;
+    min-height: 100%;
+    margin: 0;
+
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
   }
 }
 </style>

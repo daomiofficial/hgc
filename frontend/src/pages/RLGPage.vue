@@ -42,6 +42,14 @@
         </div>
       </div>
 
+      <q-banner
+        v-if="dataProtected"
+        class="rlg-data-warning"
+        rounded
+      >
+        {{ $t('RLG.pages.dataProtected') }}
+      </q-banner>
+
       <PageBuilder/>
     </div>
   </q-page>
@@ -65,6 +73,12 @@ const storeConfig = useStoreConfig()
 const canGoLeft = computed(() => rlgPagesStore.activePage > 0)
 const canGoRight = computed(() =>
   rlgPagesStore.activePage < rlgPagesStore.pageLayouts.length - 1
+)
+
+// Schreibgeschützte Altbestände (unlesbare/andersartige RLG-Seiten-Keys).
+const dataProtected = computed(() =>
+  rlgPagesStore.dataProtection.mainLocked ||
+  rlgPagesStore.dataProtection.auxLocked
 )
 
 // Aktive Seite gerätebezogen merken (hgc-config, nicht im Sync)
@@ -284,5 +298,13 @@ function hasHorizontalScroll(target) {
   left: 12.5%;
   width: 75%;
   height: 75%;
+}
+
+.rlg-data-warning {
+  margin: 0 16px 12px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--q-warning) 40%, transparent);
+  background: color-mix(in srgb, var(--q-warning) 10%, transparent);
+  font-size: 12px;
 }
 </style>

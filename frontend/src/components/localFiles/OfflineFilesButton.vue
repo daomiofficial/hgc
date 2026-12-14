@@ -1,12 +1,9 @@
 <template>
   <template v-if="store.supported">
-    <q-btn
-      flat
-      round
-      dense
-      icon="mdi-folder-network"
+    <BtnWrapper
       class="offline-files-button relative-position"
-      :size="$q.screen.lt.xs ? 'sm' : 'md'"
+      icon="mdi-folder-network"
+      :size="$q.screen.lt.xs ? 32 : 36"
       :aria-label="$t('header.offline')"
       v-close-popup
       @click="showDialog = true"
@@ -21,7 +18,7 @@
         <div>{{ $t('offlineFiles.tooltip.video') }}: {{ shortStatus('video') }}</div>
         <div>{{ $t('offlineFiles.tooltip.music') }}: {{ shortStatus('music') }}</div>
       </q-tooltip>
-    </q-btn>
+    </BtnWrapper>
   </template>
 </template>
 
@@ -31,6 +28,7 @@ import {storeToRefs} from 'pinia'
 import {useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
 
@@ -83,6 +81,11 @@ function shortStatus(kind) {
 <style scoped>
 .offline-files-button {
   margin-right: 4px;
+}
+
+.offline-files-button :deep(.btn-wrapper__content) {
+  width: 100%;
+  height: 100%;
 }
 
 .offline-files-tooltip {

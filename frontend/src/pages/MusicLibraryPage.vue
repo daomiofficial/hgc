@@ -2,6 +2,7 @@
   <q-page class="music-library-page">
     <wrapper-card
       :width="isWide ? 'full' : 'narrow'"
+      mobile-full
       class="music-library-page__card"
       :style="{ '--music-library-card-max': isWide ? `${$q.screen.width}px` : '800px' }"
     >

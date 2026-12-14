@@ -4,7 +4,9 @@
  *
  * Ein Zustand für AudioPlayer-Leiste und MusicPage: Welche Bühne ist aktiv,
  * an welcher Sekunde wird beim Wechsel fortgesetzt, und wie lange läuft das
- * Video schon (JS kennt die YouTube-Zeit nicht direkt).
+ * Video schon. Die Bühne nutzt den gemeinsamen `VideoPlayer`, der seine
+ * echten Sekunden per `progress` meldet (`markVideoPlayback`); die
+ * Wall-Clock-Schätzung bleibt nur als Fallback.
  * -------------------------------------------------------------------------
  */
 

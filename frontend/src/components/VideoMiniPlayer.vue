@@ -4,6 +4,7 @@
       v-if="isOpen && activeVideo"
       ref="panelRef"
       class="video-mini"
+      :class="{ 'video-mini--expanded': expanded }"
       :style="panelStyle"
       role="dialog"
       aria-label="Mini-Player"
@@ -18,6 +19,20 @@
         />
 
         <span class="video-mini__title">{{ title }}</span>
+
+        <q-btn
+          v-if="canReturnToSource"
+          class="video-mini__head-btn toolbar-btn"
+          flat
+          round
+          dense
+          icon="mdi-arrow-expand"
+          aria-label="Zurück zum Player"
+          @pointerdown.stop
+          @click.stop="handleReturn"
+        >
+          <q-tooltip>Zurück zum Player</q-tooltip>
+        </q-btn>
 
         <q-btn
           class="video-mini__close toolbar-btn"
@@ -37,6 +52,7 @@
           :video="activeVideo"
           :start-time="startTime"
           :start-playing="autoplay"
+          :playback-rate="playbackRate"
           inline
           mini-player
         />
@@ -60,14 +76,18 @@ import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
+import {gestureService} from '@/services/ui/gestureService'
 
 const {
   isOpen,
   activeVideo,
   autoplay,
   startTime,
+  playbackRate,
+  canReturnToSource,
   closeMiniPlayer,
   registerMiniPlayerState,
+  exitMiniToSource,
   handOffToStage
 } = useVideoMiniPlayer()
 
@@ -89,8 +109,13 @@ const width = ref(DEFAULT_WIDTH)
 const position = ref({x: EDGE, y: EDGE})
 const resizeCorners = ['tl', 'tr', 'bl', 'br']
 
+// Vergrößert (Doppelklick/Pinch): Vollbild-API, sonst füllt das Panel den
+// Viewport – so reagiert die Geste auch ohne User-Activation (Trackpad-Pinch).
+const expanded = ref(false)
+
 let dragState = null
 let resizeState = null
+let unbindFullscreenGesture = null
 
 function bottomPadding() {
   return DEFAULT_PADDING + (
@@ -120,11 +145,22 @@ const title = computed(
   () => activeVideo.value?.name || activeVideo.value?.title || 'Video'
 )
 
-const panelStyle = computed(() => ({
-  left: `${Math.round(position.value.x)}px`,
-  top: `${Math.round(position.value.y)}px`,
-  width: `${Math.round(width.value)}px`
-}))
+const panelStyle = computed(() => {
+  if (expanded.value) {
+    return {
+      left: '0px',
+      top: '0px',
+      width: '100vw',
+      height: '100vh'
+    }
+  }
+
+  return {
+    left: `${Math.round(position.value.x)}px`,
+    top: `${Math.round(position.value.y)}px`,
+    width: `${Math.round(width.value)}px`
+  }
+})
 
 function clamp(value, min, max) {
   return Math.min(Math.max(value, min), Math.max(min, max))
@@ -191,6 +227,10 @@ function clampIntoViewport() {
 }
 
 function startDrag(event) {
+  if (expanded.value) {
+    return
+  }
+
   if (event.pointerType === 'mouse' && event.button !== 0) {
     return
   }
@@ -246,6 +286,10 @@ function stopDrag() {
  * vollständig im Viewport (8 px Rand).
  */
 function startResize(event, corner) {
+  if (expanded.value) {
+    return
+  }
+
   if (event.pointerType === 'mouse' && event.button !== 0) {
     return
   }
@@ -313,6 +357,18 @@ function stopResize() {
 }
 
 /**
+ * Pfeil im Kopf: zurück an den Ursprungs-Player (Node) – dort läuft das
+ * Video an derselben Stelle weiter. Erst pausieren (kein doppelter Ton),
+ * Zustand aber vorher sichern.
+ */
+function handleReturn() {
+  const state = playerRef.value?.getPlaybackState?.() ?? null
+
+  playerRef.value?.pause?.()
+  exitMiniToSource(state)
+}
+
+/**
  * X im Kopf: Position merken, damit ein anderer Player (Music-Page) an
  * derselben Stelle übernehmen kann – es soll nie zwei Player geben.
  */
@@ -321,13 +377,107 @@ function handleClose() {
   closeMiniPlayer()
 }
 
+/**
+ * Vergrößern-Geste (Doppelklick/-Tap, Pinch): erst das echte Vollbild des
+ * Players, sonst das Panel auf die volle Viewport-Größe (beim Trackpad-Pinch
+ * fehlt die User-Activation für die Fullscreen-API). Erneute Geste
+ * verkleinert wieder.
+ */
+async function enlargePlayer() {
+  const player = playerRef.value
+  const entered = await player?.enterPlayerFullscreen?.()
+
+  if (!entered) {
+    expanded.value = true
+  }
+}
+
+function shrinkPlayer() {
+  if (expanded.value) {
+    expanded.value = false
+    return
+  }
+
+  playerRef.value?.exitPlayerFullscreen?.()
+}
+
+function isEnlarged() {
+  return expanded.value || Boolean(playerRef.value?.isPlayerFullscreen?.())
+}
+
+/**
+ * Esc im Mini-Player: ausgeklappt → einklappen, Vollbild → Vollbild
+ * verlassen, sonst zurück an den Ursprungs-Player (bzw. Mini schließen).
+ * Offene Dialoge behalten Esc für sich.
+ */
+function handleMiniKeydown(event) {
+  if (event.key !== 'Escape') {
+    return
+  }
+
+  const tag = event.target?.tagName
+
+  if (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    event.target?.isContentEditable
+  ) {
+    return
+  }
+
+  const dialogOpen = [...document.querySelectorAll('.q-dialog')]
+    .some(dialog => dialog.getClientRects().length > 0)
+
+  if (dialogOpen) {
+    return
+  }
+
+  if (expanded.value) {
+    expanded.value = false
+    return
+  }
+
+  if (playerRef.value?.isPlayerFullscreen?.()) {
+    playerRef.value.exitPlayerFullscreen?.()
+    return
+  }
+
+  handleReturn()
+}
+
+function bindGesture() {
+  unbindFullscreenGesture?.()
+  unbindFullscreenGesture = gestureService.bindFullscreenGesture(
+    panelRef.value,
+    {
+      isActive: isEnlarged,
+      enlarge: enlargePlayer,
+      shrink: shrinkPlayer
+    }
+  )
+}
+
+function unbindGesture() {
+  unbindFullscreenGesture?.()
+  unbindFullscreenGesture = null
+}
+
 // Neue Mini-Ansicht: unten rechts platzieren (danach frei verschiebbar).
 // `immediate`, weil die Komponente erst beim Öffnen gemountet wird – sonst
 // bliebe die Startposition beim Default oben links.
-watch(isOpen, open => {
-  if (open) {
-    placeDefault()
+watch(isOpen, async open => {
+  unbindGesture()
+  window.removeEventListener('keydown', handleMiniKeydown)
+  expanded.value = false
+
+  if (!open) {
+    return
   }
+
+  placeDefault()
+  await nextTick()
+  bindGesture()
+  window.addEventListener('keydown', handleMiniKeydown)
 }, {immediate: true})
 
 // Musik-Leiste erscheint: Mini darüber schieben, damit nichts verdeckt wird.
@@ -359,8 +509,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stopDrag()
   stopResize()
+  unbindGesture()
   registerMiniPlayerState(null)
   window.removeEventListener('resize', clampIntoViewport)
+  window.removeEventListener('keydown', handleMiniKeydown)
 })
 </script>
 
@@ -413,8 +565,8 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
 }
 
+.video-mini__head-btn,
 .video-mini__close {
-  margin-right: 10px;
   color: inherit;
   opacity: 0.75;
 
@@ -423,8 +575,48 @@ onBeforeUnmount(() => {
   }
 }
 
+.video-mini__close {
+  margin-right: 10px;
+}
+
 .video-mini__body {
   background: #000;
+}
+
+/*
+ * Vergrößert per Geste (Doppelklick/Pinch): Panel füllt den Viewport, wenn
+ * die Fullscreen-API die Geste nicht annimmt (Trackpad-Pinch).
+ */
+.video-mini--expanded {
+  z-index: 3700;
+
+  border: none;
+  border-radius: 0;
+}
+
+.video-mini--expanded .video-mini__head {
+  cursor: default;
+}
+
+.video-mini--expanded .video-mini__body {
+  display: flex;
+  flex: 1;
+
+  min-height: 0;
+}
+
+.video-mini--expanded :deep(.video-container) {
+  height: 100%;
+
+  aspect-ratio: auto;
+}
+
+.video-mini--expanded :deep(.video-player) {
+  object-fit: contain;
+}
+
+.video-mini--expanded .video-mini__handle {
+  display: none;
 }
 
 /*

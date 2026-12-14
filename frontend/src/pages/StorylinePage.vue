@@ -1132,7 +1132,7 @@
 
             <q-input
               ref="messageInputRef"
-              v-model="message"
+              :model-value="message"
               class="storyline__input"
               outlined
               dense
@@ -1141,10 +1141,11 @@
               error-message="Bitte Dauer oder Distanz angeben."
               placeholder="z. B. wake, walk 30 min – oder freier Text"
               aria-label="Storyline-Eingabe"
-              @update:model-value="handleInput"
+              @update:model-value="handleComposerInput"
               @focus="openSuggestions"
               @click="handleInputClick"
               @blur="handleBlur"
+              @keydown="handleComposerKeydown"
               @keydown.enter.exact.prevent="sendMessage"
               @keydown.tab.exact="handleTabSuggestions"
             />
@@ -1814,7 +1815,10 @@ import {useRLGModuleDialogStore} from '@/stores/RLG/module-dialog-store'
 import {useCharacterProfileStore} from '@/stores/profile/storeCharacterProfile'
 import {useStoreSleep} from '@/stores/RLG/storeSleep'
 import {STORYLINE_KEEPER_QUESTLINE_SEED_ID} from '@/data/questlines/seedQuestlines'
-import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+import {
+  useSkillTreeSettingsStore,
+  normalizeEditorHistoryLimit
+} from '@/stores/skilltree/settings-store'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
 import {useStoreWorkoutBuilder} from '@/stores/workout/storeWorkoutBuilder'
@@ -2711,6 +2715,17 @@ watch(
 const messageInputRef = ref(null)
 const sendButtonRef = ref(null)
 const message = ref('')
+// Undo/Redo fürs Chat-Eingabefeld: nur im Speicher, Schrittzahl aus den
+// Settings (`editorHistoryLimit`, 1–100, im Sync). Tipp-Bursts werden
+// 500 ms zusammengefasst.
+const COMPOSER_HISTORY_GROUP_MS = 500
+function composerHistoryLimit() {
+  return normalizeEditorHistoryLimit(skillTreeSettings.editorHistoryLimit)
+}
+const composerUndoStack = []
+const composerRedoStack = []
+let composerGroupBase = null
+let composerGroupTimer = null
 const suggestionsOpen = ref(false)
 // Löschen eines Chat-Eintrags mit Buchung (Drei-Wege-Dialog).
 const deleteEntryDialogOpen = ref(false)
@@ -3879,6 +3894,7 @@ onBeforeUnmount(() => {
 
   stopComposerResize()
   stopScrollAnim()
+  clearComposerGroupTimer()
   window.removeEventListener('resize', handleResizeClamp)
   window.removeEventListener('orientationchange', handleResizeClamp)
 })
@@ -4163,7 +4179,7 @@ function applyCommand(entry) {
   menuMode.value = 'suggest'
   suggestionsOpen.value = false
   suppressFocusUntil = Date.now() + 300
-  message.value = entry.command
+  setComposerMessage(entry.command)
   messageInputRef.value?.focus?.()
 
   // Subbefehl-Präfix (`skilltree: `): direkt die passenden Ziele zeigen.
@@ -4179,6 +4195,186 @@ function applyCommand(entry) {
  * aufgehen (das model-value-Update würde die Vorschläge neu öffnen).
  */
 let suppressSuggestionsOnce = false
+
+function clearComposerGroupTimer() {
+  if (composerGroupTimer !== null) {
+    clearTimeout(composerGroupTimer)
+    composerGroupTimer = null
+  }
+}
+
+function pushComposerUndo(value) {
+  composerUndoStack.push(value)
+
+  const limit = composerHistoryLimit()
+
+  if (composerUndoStack.length > limit) {
+    composerUndoStack.splice(0, composerUndoStack.length - limit)
+  }
+
+  composerRedoStack.length = 0
+}
+
+function flushComposerGroup() {
+  clearComposerGroupTimer()
+
+  if (composerGroupBase === null) {
+    return
+  }
+
+  const base = composerGroupBase
+  composerGroupBase = null
+
+  if (base !== message.value) {
+    pushComposerUndo(base)
+  }
+}
+
+function scheduleComposerGroup(previous) {
+  if (composerGroupBase === null) {
+    composerGroupBase = previous
+  }
+
+  clearComposerGroupTimer()
+  composerGroupTimer = setTimeout(() => {
+    flushComposerGroup()
+  }, COMPOSER_HISTORY_GROUP_MS)
+}
+
+/**
+ * Programmatische Änderung (Befehl, Vorschlag, Vervollständigung) als
+ * eigener Undo-Schritt; ein laufender Tipp-Burst wird vorher abgeschlossen.
+ */
+function setComposerMessage(value) {
+  const next = String(value ?? '')
+
+  if (next === message.value) {
+    return
+  }
+
+  flushComposerGroup()
+  pushComposerUndo(message.value)
+  message.value = next
+}
+
+/**
+ * Eingabe im Chat-Feld: Wert setzen und Tipp-Änderungen gruppiert für
+ * Undo/Redo vormerken.
+ */
+function handleComposerInput(value) {
+  const next = String(value ?? '')
+  const previous = message.value
+
+  if (next === previous) {
+    handleInput(next)
+
+    return
+  }
+
+  message.value = next
+  scheduleComposerGroup(previous)
+  handleInput(next)
+}
+
+function applyComposerHistory(value) {
+  message.value = value
+  suggestionsOpen.value = false
+  menuMode.value = 'suggest'
+  inputError.value = false
+
+  void nextTick(() => {
+    const element = composerNativeInput()
+    const end = message.value.length
+
+    if (element) {
+      element.focus?.()
+      element.setSelectionRange?.(end, end)
+    } else {
+      messageInputRef.value?.focus?.()
+    }
+  })
+}
+
+function undoComposer() {
+  flushComposerGroup()
+
+  if (!composerUndoStack.length) {
+    return
+  }
+
+  const previous = composerUndoStack.pop()
+  composerRedoStack.push(message.value)
+
+  const limit = composerHistoryLimit()
+
+  if (composerRedoStack.length > limit) {
+    composerRedoStack.splice(0, composerRedoStack.length - limit)
+  }
+
+  applyComposerHistory(previous)
+}
+
+function redoComposer() {
+  flushComposerGroup()
+
+  if (!composerRedoStack.length) {
+    return
+  }
+
+  const next = composerRedoStack.pop()
+  composerUndoStack.push(message.value)
+
+  const limit = composerHistoryLimit()
+
+  if (composerUndoStack.length > limit) {
+    composerUndoStack.splice(0, composerUndoStack.length - limit)
+  }
+
+  applyComposerHistory(next)
+}
+
+// Wird die Verlaufslänge in den Settings gesenkt, schrumpfen die Stapel mit.
+watch(
+  () => skillTreeSettings.editorHistoryLimit,
+  () => {
+    const limit = composerHistoryLimit()
+
+    if (composerUndoStack.length > limit) {
+      composerUndoStack.splice(0, composerUndoStack.length - limit)
+    }
+
+    if (composerRedoStack.length > limit) {
+      composerRedoStack.splice(0, composerRedoStack.length - limit)
+    }
+  }
+)
+
+/**
+ * Strg+Z = Undo, Strg+Y / Strg+Umschalt+Z = Redo (Mac: Cmd). Das native
+ * Input-Undo wird unterdrückt, damit es nicht am eigenen Verlauf vorbeiläuft.
+ */
+function handleComposerKeydown(event) {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+    return
+  }
+
+  const key = String(event.key || '').toLowerCase()
+
+  if (key === 'z') {
+    event.preventDefault()
+    event.stopPropagation()
+
+    if (event.shiftKey) {
+      redoComposer()
+    } else {
+      undoComposer()
+    }
+  } else if (key === 'y') {
+    event.preventDefault()
+    event.stopPropagation()
+    redoComposer()
+  }
+}
 
 function handleInput(value) {
   const hasText = Boolean(String(value || '').trim())
@@ -4211,6 +4407,10 @@ function handleBlur() {
  * öffnet der Fokus-Handler direkt wieder das Vorschlagsmenü.
  */
 function resetComposer() {
+  clearComposerGroupTimer()
+  composerGroupBase = null
+  composerUndoStack.length = 0
+  composerRedoStack.length = 0
   message.value = ''
   suggestionsOpen.value = false
   menuMode.value = 'suggest'
@@ -4278,9 +4478,9 @@ function openCommands() {
 function pickIntent(intent) {
   const command = String(intent?.value || '')
 
-  message.value = ACTIVITY_COMMAND_VALUES.has(command)
-    ? `${command} `
-    : command
+  setComposerMessage(
+    ACTIVITY_COMMAND_VALUES.has(command) ? `${command} ` : command
+  )
   suggestionsOpen.value = false
   inputError.value = false
   suppressFocusUntil = Date.now() + 300
@@ -4345,7 +4545,7 @@ function insertCompletion(text) {
     : raw.length
   const {start, end} = completionRange(raw, caret)
 
-  message.value = raw.slice(0, start) + completion + raw.slice(end)
+  setComposerMessage(raw.slice(0, start) + completion + raw.slice(end))
   suppressSuggestionsOnce = true
 
   void nextTick(() => {

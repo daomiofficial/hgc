@@ -50,6 +50,20 @@ import {
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
 
+// Verlauf für Strg+Z / Strg+Y (Skilltree + Storyline-Chat): 1–100 Schritte.
+export const EDITOR_HISTORY_LIMIT_DEFAULT = 10
+export const EDITOR_HISTORY_LIMIT_MAX = 100
+
+export function normalizeEditorHistoryLimit(value, fallback = EDITOR_HISTORY_LIMIT_DEFAULT) {
+  const number = Math.floor(Number(value))
+
+  if (!Number.isFinite(number) || number < 1) {
+    return fallback
+  }
+
+  return Math.min(EDITOR_HISTORY_LIMIT_MAX, number)
+}
+
 /**
  * Alte Stände hatten `layoutMode` ('compact'|'strict') und ein Preset
  * ('standard'|'focus'|'spine'). Beides läuft jetzt in der Layout-Strategie
@@ -80,6 +94,8 @@ export const useSkillTreeSettingsStore = defineStore(
       masteryShine: true,
       // Node zoomt bei Maus-Hover oder Einzelauswahl auf 2x (rein visuell).
       nodeHoverZoom: false,
+      // Strg+Z/Strg+Y-Verlauf (Skilltree + Storyline-Chat), 1–100 Schritte.
+      editorHistoryLimit: EDITOR_HISTORY_LIMIT_DEFAULT,
       design: 'neon-full-body-borderless',
       // Farbsatz der Rarity-Farben (Default, Neon, Nico Air/Earth, Pastel,
       // Inferno, Heatmap) – Standard für neue Nutzer: Nico Extras (Earth).
@@ -230,6 +246,7 @@ export const useSkillTreeSettingsStore = defineStore(
 
     const masteryShine = ref(defaults.masteryShine)
     const nodeHoverZoom = ref(defaults.nodeHoverZoom)
+    const editorHistoryLimit = ref(defaults.editorHistoryLimit)
     const design = ref(defaults.design)
     const colorDesign = ref(defaults.colorDesign)
     const otherNodeDesign = ref(defaults.otherNodeDesign)
@@ -340,6 +357,9 @@ export const useSkillTreeSettingsStore = defineStore(
 
       masteryShine.value = saved.masteryShine ?? defaults.masteryShine
       nodeHoverZoom.value = saved.nodeHoverZoom ?? defaults.nodeHoverZoom
+      editorHistoryLimit.value = normalizeEditorHistoryLimit(
+        saved.editorHistoryLimit
+      )
 
       // Migration: Der frühere Border-Stil "Arcane Glow" war in Wahrheit
       // Arcane + Fortschritts-Ring. Beim Laden sauber trennen.
@@ -836,6 +856,7 @@ export const useSkillTreeSettingsStore = defineStore(
       return {
         masteryShine: masteryShine.value,
         nodeHoverZoom: nodeHoverZoom.value,
+        editorHistoryLimit: editorHistoryLimit.value,
         design: design.value,
         colorDesign: colorDesign.value,
         otherNodeDesign: otherNodeDesign.value,
@@ -1049,6 +1070,7 @@ export const useSkillTreeSettingsStore = defineStore(
     return {
       masteryShine,
       nodeHoverZoom,
+      editorHistoryLimit,
       design,
       colorDesign,
       otherNodeDesign,

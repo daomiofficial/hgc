@@ -33,6 +33,50 @@
 
       <q-separator />
 
+      <q-separator />
+
+      <q-card-section class="content-node-dialog__file-link">
+        <div class="content-node-dialog__file-link-head">
+          <q-icon name="mdi-link-variant" size="16px" />
+          <span>
+            {{ fileLink ? fileLink.title : 'Kein File Link' }}
+          </span>
+        </div>
+
+        <q-btn
+          v-if="!fileLink"
+          class="toolbar-btn"
+          flat
+          dense
+          no-caps
+          icon="mdi-link-plus"
+          label="File Link anlegen"
+          @click="emit('create-file-link')"
+        />
+
+        <div
+          v-else
+          class="content-node-dialog__file-link-assets"
+        >
+          <q-btn
+            v-for="asset in fileLink.assets"
+            :key="`${asset.ref.store}:${asset.ref.id}`"
+            class="toolbar-btn"
+            :disable="!asset.available"
+            outline
+            dense
+            no-caps
+            :icon="asset.ref.store === 'audio'
+              ? 'mdi-music-note'
+              : (asset.ref.store === 'source'
+                ? 'mdi-link-variant'
+                : 'mdi-play-circle-outline')"
+            :label="asset.title || asset.ref.title || asset.ref.id"
+            @click="emit('select-file-link-asset', asset)"
+          />
+        </div>
+      </q-card-section>
+
       <q-card-section class="content-node-dialog__body">
         <!-- BILD -->
         <div
@@ -217,6 +261,12 @@ const props = defineProps({
     default: null
   },
 
+  // Aufgelöster File Link (Assets inkl. `available`), optional.
+  fileLink: {
+    type: Object,
+    default: null
+  },
+
   // Upload-Grenze aus den Tree-Settings (Default 1024 px).
   maxDimension: {
     type: Number,
@@ -224,7 +274,12 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'save'])
+const emit = defineEmits([
+  'update:modelValue',
+  'save',
+  'create-file-link',
+  'select-file-link-asset'
+])
 
 const musicStore = useStoreMusicLibrary()
 const videoStore = useStoreVideoLibrary()
@@ -400,6 +455,28 @@ function close() {
 
 .content-node-dialog__type-tabs {
   width: 100%;
+}
+
+.content-node-dialog__file-link {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.content-node-dialog__file-link-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  margin-bottom: 6px;
+
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.content-node-dialog__file-link-assets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .content-node-dialog__content {

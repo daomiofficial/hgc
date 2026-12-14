@@ -572,6 +572,26 @@ function closePlayer() {
   isPlayerVisible.value = false
 }
 
+/**
+ * Beendet die Wiedergabe und hängt die Audioquelle ab (Player unmountet):
+ * pausieren, `src` entfernen, Zustand zurücksetzen, Leiste ausblenden.
+ * Queue/Titel bleiben, damit ein späterer Start bei der Bibliothek ansetzt.
+ */
+function stopPlayer() {
+  const player = getAudio()
+
+  if (player) {
+    player.pause()
+    player.removeAttribute('src')
+    player.load()
+  }
+
+  revokeObjectUrl()
+  resetPlaybackState()
+  isPlaying.value = false
+  isPlayerVisible.value = false
+}
+
 /** Bittet die sichtbare Player-Karte um Fokus (Library/Playlist-Start). */
 function focusPlayer() {
   isPlayerVisible.value = true
@@ -652,6 +672,7 @@ export function useMusicPlayer() {
     togglePlayer,
     openPlayer,
     closePlayer,
+    stopPlayer,
     focusPlayer,
     pausePlayback,
     openLibrary,

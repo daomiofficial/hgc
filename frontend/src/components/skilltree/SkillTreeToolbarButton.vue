@@ -4,6 +4,7 @@
     das Toolbar-Design (Varianten, Tone-Tints, Gradient, Dark-Werte).
   -->
   <BtnWrapper
+    design="skilltree"
     class="skilltree-toolbar-button"
     :class="[
       `skilltree-toolbar-button--${variant}`,

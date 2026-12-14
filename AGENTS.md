@@ -3,6 +3,19 @@
 Repo-weite Anweisungen für alle Agenten und Chats. Bewusst dünn gehalten: die
 Architektur- und Wissensbasis steht in `AI-README.md`.
 
+## Prozesswörter (verbindlich)
+
+Diese Wörter steuern, wie ein Auftrag abläuft. Sie sind keine Deko, sondern
+die Arbeitsanweisung des Nutzers; Kombinationen addieren sich.
+
+- **analysieren:** Anschauen, tiefgründig überblicken, Zusammenhänge durchblicken, Ursachen/Fehlerquellen verstehen und sich merken. **Nichts ändern, nichts einbauen** – nur untersuchen und danach klar berichten/reflektieren.
+- **prüfen:** Auf Fehler, Redundanzen, Probleme, kaputte oder unvollständige Zusammenhänge prüfen; ebenso auf alte Datenschemata, Überschreiben von Altbeständen und Migrationsprobleme achten. **Klare, selbstverständliche Fixes direkt einbauen** (inklusive Guards/Absicherungen), Funktion prüfen/erweitern/herstellen. Fixes, bei denen man abwägen muss oder die ein großes Konzept/Entscheidung brauchen, erst reflektieren und nicht blind einbauen. „Prüfen“ heißt grundsätzlich: Zusammenhänge abchecken und alles wieder funktionsfähig machen; am Ende nachprüfen.
+- **fixen:** Prüfen, was gefixt werden muss, Ursache verstehen, Korrektur **direkt einbauen**; Guards, Absicherungen und kleine Migrationsschutz-Maßnahmen dürfen direkt mit eingebaut werden. Fixes und Guards danach **immer nachprüfen** (Logik, ESLint, Build/test wo passend).
+- **umsetzen / einbauen:** Vollständiges Konzept/Plan erstellen, vor dem Einbau prüfen, dann das Feature/den Plan **vollständig einbauen** und anschließend nachprüfen (inklusive Doku/Changelog nach Repo-Regeln). „Einbauen“ ist dasselbe wie „umsetzen“.
+- **konzipieren:** Erst strukturell durchdenken, Architekturmodell und Alternativen entwerfen, Risiken/Zusammenhänge klären und ein sauberes Konzept formulieren. Ohne zusätzliches „umsetzen/einbauen“ wird noch nichts am Code geändert.
+- **planen:** Strukturieren, Verknüpfungen und Abhängigkeiten prüfen, auf Lücken/Vergessenes achten und den Plan vollständig bis **kurz vor Umsetzung** fertigstellen. Erst danach (oder bei ausdrücklichem „umsetzen“) einbauen.
+- **reflektieren:** In kurzen Worten für den Nutzer wiedergeben, welche Informationen und Zusammenhänge verstanden/geprüft wurden, was die Analyse ergab und was als Nächstes passiert. Gern mit Listen, To-dos und Checks aufbereiten; keine unnötige Umsetzung ohne Auftrag.
+
 ## Erklären (verbindlich)
 
 - **Einfache Sprache first:** Jeder Systemblock beginnt mit 1–2 Alltagssätzen: Was passiert für den Nutzer? Erst danach kommen Component-/Service-Namen.
@@ -17,14 +30,15 @@ Architektur- und Wissensbasis steht in `AI-README.md`.
 - **Modul-Zeilen (Vorschläge):** Jeder Vorschlag trägt zusätzlich drei kurze Zeilen – **Offen**, **Nächster Schritt**, **Frage** – direkt unter der Kurzfassung *und* unter der Beschreibung im Detailblock. Der Footer bündelt diese Fragen pro Modul (max. 7).
 - **UI-Schicht zuerst (pro Titel):** Der erste Punkt unter jedem Titel beschreibt, **was der Nutzer sieht** („Was sieht der User", Einstieg, aktueller Stand) — erst danach Technik.
 - **Datei-Zeile:** Direkt danach eine Zeile mit den relevanten Komponenten/Services/Dateien in Backticks (`MainLayout.vue`, `storeConfig.js`).
-- **Offene Fragen (Sammelstelle):** Max. **7**, Ziel **3–5** (Prio 3–4). Unbeantwortete Fragen thematisch bündeln (Sicherheit, Redundanzen, Komponenten zusammenlegen, Vorschläge, Projektphasen) und über den Verlauf mittragen, bis sie beantwortet und umgesetzt sind — erst dann ersetzen. **Marker (Default, 07.12.2026):** Vor jedem Titel genau **zwei** Zeichen – Priorität `Label` + Quadrat (SSS 🟥 · S 🟧 · A 🟨 · B 🟩 · C ◻️ · D ▪️) und Aufwand als **runder** Punkt (E1 🟢 · E2 🟡 · E3 🟠 · E4 🔴). Label in Backticks links vom Symbol, Beispiel: `` `S` 🟧 🟡 ``. Bedeutung: SSS = live kaputt/Blocker · S = phase-kritisch · A = kritische Bugs und wichtige Features · B = geplante Features · C = später · D = geparkt; der Aufwand ist Entscheidungsfaktor für Planung und Phasensplittung. Alte Schreibweise gilt weiter (ein System): Prio 0→SSS, 1→S, 2→A, 3→B. Kein farbiger Titeltext. **Verzögerte Antworten sind normal:** Punkte und offene Infos bleiben gebündelt stehen, auch über mehrere Prompts ohne Reaktion; erst wenn sich viel sammelt, bündeln/komprimieren (nicht streichen). Antworten entlassen den Punkt erst nach Umsetzung.
+- **Offene Fragen (Sammelstelle):** Max. **7**, Ziel **3–5** (Prio 3–4). Fragen immer **durchnummeriert `1.`–`7.`** — der Nutzer antwortet kurz („1. ja", „2. nein") und die Nummer verweist eindeutig auf die Frage. Nummern bleiben über Antworten stabil; erledigte Fragen fallen raus, die restlichen rücken nicht neu durcheinander (Lücken erlaubt). Unbeantwortete Fragen thematisch bündeln (Sicherheit, Redundanzen, Komponenten zusammenlegen, Vorschläge, Projektphasen) und über den Verlauf mittragen, bis sie beantwortet und umgesetzt sind — erst dann ersetzen. **Marker (Default, 07.12.2026, Open-Questions-Format 14.12.2026):** Vor jedem Titel genau **zwei** Zeichen – Priorität `Label` + Quadrat (SSS 🟥 · S 🟧 · A 🟨 · B 🟩 · C ◻️ · D ▪️) und Aufwand als **runder** Punkt (E1 🟢 · E2 🟡 · E3 🟠 · E4 🔴). Label in Backticks links vom Symbol, Beispiel: `` `S` 🟧 🟡 ``. **Jede offene Frage trägt ihre zwei Farb-Icons direkt hinter der Nummer** (Label wie beim Titel in Backticks davor), Format: ``1. `B` 🟩 🟢 Titel`` – immer, auch bei geparkten/älteren Fragen; keine offene Frage ohne Marker. Bedeutung: SSS = live kaputt/Blocker · S = phase-kritisch · A = kritische Bugs und wichtige Features · B = geplante Features · C = später · D = geparkt; der Aufwand ist Entscheidungsfaktor für Planung und Phasensplittung. Alte Schreibweise gilt weiter (ein System): Prio 0→SSS, 1→S, 2→A, 3→B. Kein farbiger Titeltext. **Verzögerte Antworten sind normal:** Punkte und offene Infos bleiben gebündelt stehen, auch über mehrere Prompts ohne Reaktion; erst wenn sich viel sammelt, bündeln/komprimieren (nicht streichen). Antworten entlassen den Punkt erst nach Umsetzung.
+- **Vorschläge über dem Footer (Default):** Direkt über „Offene Fragen" stehen **1–3 kurze Zeilen `Vorschläge: …`** mit freiwilligen Überarbeitungen (Component-Zusammenführungen, Clean-ups, tote CSS-/Code-Reste, Vereinfachungen), sofern sich etwas anbietet. Kurz und konkret, keine Ausführungsromane; bei sehr kurzen Antworten dürfen sie entfallen, wenn nichts auffällt.
 - **Gestaffelt darunter:** Ebene für Ebene (Titel → 1–3 Sätze → nächste Ebene). Weniger Worte, mehr Struktur.
 - **Ab wann:** Antworten ab ~10 Zeilen folgen diesem Format; kürzere bleiben 2–4 Zeilen Prosa.
 - **Form:** pro Schicht **fettes Label** — 1–3 Sätze. Reihenfolge top-down (`UI`, `Store`, `Service`, `Storage`, `Sync`, `Backend/DB`), nie umgekehrt.
 - **Anker:** Nach dem Label zuerst der konkrete Baustein (Komponente, Store, Funktion), dann die Wirkung.
 - **Weglassen statt füllen:** Fehlt eine Schicht, entfällt die Zeile – kein Platzhalter.
 - **Tabellen & Bäume:** erlaubt und erwünscht, wenn sie tragen – Tabellen für Vergleiche/Matrizen, ASCII-Bäume für Hierarchien. Keine Tabellen als Füllmaterial.
-- **Abschluss:** 1–2 Sätze Ergebnis, dann 3–5 offene Fragen (auch ältere).
+- **Abschluss:** 1–2 Sätze Ergebnis; davor (wenn sinnvoll) die 1–3 Zeilen Vorschläge, danach 3–5 offene Fragen (auch ältere).
 - **Verhältnis:** ersetzt weder die Längenregel (50–100 Wörter, Ausnahme 150, hart 200) noch „Einfache Sprache first" (1–2 Alltagssätze vor dem ersten Label).
 
 ## Vor der Arbeit
@@ -88,6 +102,7 @@ Zwei getrennte Dinge, nie vermischen — feste Wörter verwenden, nie nur „Tod
 - **Abstände & Buttons (verbindlich):** Padding/Abstände bevorzugt **gleichmäßig** (eine Skala, X/Y je Achse identisch; Sonderwerte nur als begründete Ausnahme). Buttons nutzen standardmäßig die Default-Klasse `toolbar-btn`.
 - **UI-Gruppen-Toggles:** Multi-Choice-Toggles und Button-Gruppen mit 2+ Optionen immer über `frontend/src/components/button/BtnTabs.vue` (dense, flat, unelevated; aktiv Primary, inaktiv Secondary-Hintergrund) — kein rohes `q-btn-toggle` in neuen UIs; bestehende Menüs bei Gelegenheit umstellen.
 - **Storage-Keys ändern sich nie.** Datenmodelländerungen brauchen eine Migration, keine stillen Umbenennungen.
+- **Redundanzen reduzieren (verbindlich):** Redundanzabbau heißt **nicht**, alle Kommentare zu löschen. Kommentare bleiben — kompakt, präzise und mit Verweis auf wichtige Zusammenhänge (warum, Randbedingungen, betroffene Stores/Dateien). Entfernt/vereinfacht wird überflüssiger Code: nicht mehr genutzte CSS-Regeln/-Klassen, tote Funktionen/Variablen/Imports, doppelte Markup- oder Logikblöcke, unnötig umständliche Funktionen. **Immer unter der Bedingung, dass die bestehende Funktionalität unverändert erhalten bleibt:** vor dem Entfernen prüfen, ob nichts mehr darauf verweist (Template + Skript + dynamische Klassen), danach ESLint/Build und den Ablauf gedanklich/durch Test absichern. Bei Resten im Zweifel stehen lassen oder als Vorschlag nennen.
 - Vor Abschluss: ESLint über die geänderten Dateien; bei Struktur- oder Build-Nähe zusätzlich ein Produktions-Build.
 
 ## Umgebung (Windows / PowerShell)

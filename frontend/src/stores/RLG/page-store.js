@@ -12,7 +12,7 @@
  */
 
 import {defineStore} from 'pinia'
-import {computed, ref} from 'vue'
+import {computed, reactive, ref} from 'vue'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
@@ -20,26 +20,41 @@ import {useStoreConfig} from '@/stores/storeConfig'
 import {dummyData} from '@/data/RLG/dataService'
 import {copyObject} from '@/data/RLG/dataUtils'
 
-/**
- * Repariert einen gespeicherten/gesyncten Modulstand so, dass JEDES
- * Modul die Form hat, die seine Anzeige erwartet.
- *
- * Hintergrund: Bis zum Sync schrieb immer nur EIN Gerät – jedes Modul
- * hatte darum stets alle Felder. Über den Server kann nun ein älterer
- * oder anders erzeugter Stand ankommen, dem ein Feld fehlt (z.B. einem
- * Daily `completedDates`). Ein fehlendes Feld darf NIE die Anzeige
- * crashen: ein Fehler mitten im Render bricht den ganzen Update-Zyklus
- * ab und die Oberfläche "hackt". Deshalb wird beim Laden zentral
- * aufgefüllt, statt in jedem Modul einzeln zu prüfen.
- *
- * Es werden nur FEHLENDE Felder ergänzt – vorhandene Werte bleiben
- * unangetastet (kein Datenverlust).
- *
- * @param {*} entry Ein Modul-Eintrag {type, id, data}
- * @returns {Object|null} reparierter Eintrag (oder null, wenn unbrauchbar)
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/*
+ * RLG-Seiten-Schema & Datenrettung (Bestandsdaten ab 2026):
+ * - `rlg.page` = Array von Modulen der Hauptseite (Altformen: Objekt mit
+ *   `modules`/`layout`/`page`/`page1`/`items` oder Seiten-Buckets).
+ * - `rlg.pages` = `{left: [...], right: [...]}` (Altform: `[left, right]`).
+ * - Modul = `{type, id, data: [{...}, ...]}` (Altform: `data` als Objekt
+ *   oder Felder direkt am Eintrag).
+ * - Nur fehlende Felder ergänzen, nichts löschen; unlesbare Rohdaten sperren
+ *   den jeweiligen Key gegen Schreiben (siehe `dataProtection`).
  */
+
+/** Modul-IDs: aktuell UUID-Strings, Altbestände teils numerisch (0, 1, …). */
+function normalizeModuleId(id) {
+  if (typeof id === 'string' && id.trim().length > 0) {
+    return id
+  }
+
+  if (typeof id === 'number' && Number.isFinite(id)) {
+    return String(id)
+  }
+
+  return ''
+}
+
+function hasModuleId(id) {
+  return normalizeModuleId(id) !== ''
+}
+
 /**
- * Repariert eine Quest rekursiv (Bestandsdaten ohne Klassifikation/Sub-Quests)
+ * Repariert eine Quest rekursiv (Bestandsdaten ohne Klassifikation/Sub-Quests).
+ * Nur fehlende Felder werden ergänzt; Nutzerdaten bleiben unangetastet.
  * @param quest Quest-Datensatz
  */
 function normalizeQuest(quest) {
@@ -58,25 +73,67 @@ function normalizeQuest(quest) {
   if (typeof quest.valueXpMode !== 'string' || !['single', 'perCheck'].includes(quest.valueXpMode)) {
     quest.valueXpMode = 'single'
   }
-  if (quest.valueXpMode === 'perCheck') quest.checked = false
   if (!Array.isArray(quest.children)) quest.children = []
-
   for (const child of quest.children) {
     normalizeQuest(child)
   }
 }
 
-function normalizeModule(entry) {
-  if (!entry || typeof entry !== 'object') {
+/**
+ * Normalisiert ein Modul, ohne Daten wegzuwerfen:
+ * - `data` lag früher/teilweise als Objekt oder direkt am Eintrag vor →
+ *   wird in das erwartete Array `data: [ {...} ]` überführt.
+ * - fehlende IDs bekommen eine stabile Legacy-ID (sonst wären alte Module in
+ *   PageBuilder/Questlog-Auswahl unsichtbar).
+ * - unbekannte Modultypen/Felder bleiben erhalten.
+ */
+function normalizeModule(entry, fallbackId = '') {
+  if (entry === null || entry === undefined) {
     return null
   }
 
-  if (!Array.isArray(entry.data)) {
-    entry.data = []
+  if (!isPlainObject(entry)) {
+    // Defensive Rettung eines primitiven Rests, statt ihn zu verlieren.
+    return {
+      type: '',
+      id: fallbackId,
+      data: [{title: '', value: entry}]
+    }
   }
 
-  if (!entry.data[0] || typeof entry.data[0] !== 'object') {
+  const existingId = normalizeModuleId(entry.id)
+
+  if (!existingId) {
+    entry.id = fallbackId
+  } else if (typeof entry.id !== 'string') {
+    // Legacy-IDs (z. B. 0) als String führen – Questlines/Selects erwarten
+    // Strings; `findModule` vergleicht zusätzlich tolerant.
+    entry.id = existingId
+  }
+
+  if (!Array.isArray(entry.data)) {
+    if (isPlainObject(entry.data)) {
+      entry.data = [entry.data]
+    } else if (entry.data === undefined || entry.data === null) {
+      // Ganz alte Variante: Modulfelder direkt am Eintrag.
+      const legacyData = {}
+      for (const key of Object.keys(entry)) {
+        if (!['type', 'id', 'data'].includes(key)) {
+          legacyData[key] = entry[key]
+        }
+      }
+      entry.data = Object.keys(legacyData).length ? [legacyData] : []
+    } else {
+      entry.data = []
+    }
+  }
+
+  if (entry.data.length === 0) {
     entry.data[0] = {}
+  }
+
+  if (!isPlainObject(entry.data[0])) {
+    entry.data[0] = {title: '', value: entry.data[0]}
   }
 
   const data = entry.data[0]
@@ -143,19 +200,246 @@ function normalizeModule(entry) {
   return entry
 }
 
-/**
- * Repariert ein ganzes Modul-Layout. Ist der Wert kein Array, wird ein
- * leeres geliefert (defensive: ein kaputter Stand darf nichts crashen).
- *
- * @param {*} saved Roher gespeicherter Stand
- * @returns {Array} repariertes Modul-Layout
- */
-function normalizeLayout(saved) {
-  if (!Array.isArray(saved)) {
-    return []
+function createLegacyModuleId(pageIndex, index, type, usedIds) {
+  const base = `legacy-${pageIndex}-${index}-${typeof type === 'string' && type ? type : 'module'}`
+  let id = base
+  let suffix = 1
+
+  while (usedIds.has(id)) {
+    id = `${base}-${suffix}`
+    suffix += 1
   }
 
-  return saved.map(normalizeModule).filter(entry => entry !== null)
+  usedIds.add(id)
+
+  return id
+}
+
+/**
+ * Normalisiert ein Seiten-Layout (Array) und vergibt Legacy-IDs nur für
+ * Einträge ohne ID. Bestehende Module werden nie verworfen.
+ */
+function normalizeLayout(saved, pageIndex, usedIds) {
+  const extracted = extractLayoutList(saved)
+  const list = extracted.recognized ? extracted.list : []
+
+  return list
+    .map((entry, index) => {
+      const fallbackId = isPlainObject(entry) && !hasModuleId(entry.id)
+        ? createLegacyModuleId(pageIndex, index, entry.type, usedIds)
+        : (isPlainObject(entry) ? '' : createLegacyModuleId(pageIndex, index, 'module', usedIds))
+      const module = normalizeModule(entry, fallbackId)
+
+      if (module && hasModuleId(module.id)) {
+        usedIds.add(String(module.id))
+      }
+
+      return module
+    })
+    .filter(entry => entry !== null)
+}
+
+/**
+ * Erkennt die gespeicherte Layout-Form:
+ * - Standard: Modul-Array
+ * - Legacy: Objekt mit `modules`/`layout`/`page`/`page1`/`items` oder
+ *   Einzelmodul `{type, …}`.
+ */
+function extractLayoutList(saved) {
+  if (Array.isArray(saved)) {
+    return {list: saved, recognized: true, migrated: false}
+  }
+
+  if (isPlainObject(saved)) {
+    for (const key of ['modules', 'layout', 'page', 'page1', 'items']) {
+      if (Array.isArray(saved[key])) {
+        return {list: saved[key], recognized: true, migrated: true}
+      }
+    }
+
+    if (typeof saved.type === 'string') {
+      return {list: [saved], recognized: true, migrated: true}
+    }
+  }
+
+  return {list: [], recognized: false, migrated: false}
+}
+
+function pickBucket(source, keys) {
+  for (const key of keys) {
+    if (!(key in source)) {
+      continue
+    }
+
+    const raw = source[key]
+
+    if (raw === undefined || raw === null) {
+      return {value: []}
+    }
+
+    const extracted = extractLayoutList(raw)
+
+    if (!extracted.recognized) {
+      return {invalid: true}
+    }
+
+    return {value: extracted.list, migrated: extracted.migrated}
+  }
+
+  return null
+}
+
+/**
+ * `rlg.pages`: aktuell `{left, right}`; toleriert zusätzlich `[left, right]`,
+ * verschachtelte `pages` und alternative Schlüsselnamen.
+ */
+function parseAuxPages(savedAux) {
+  if (Array.isArray(savedAux)) {
+    if (savedAux.length > 2) {
+      return null
+    }
+
+    const left = savedAux[0]
+    const right = savedAux[1]
+
+    if (left != null && !Array.isArray(left)) return null
+    if (right != null && !Array.isArray(right)) return null
+
+    return {left: left ?? [], right: right ?? [], migrated: true}
+  }
+
+  if (!isPlainObject(savedAux)) {
+    return null
+  }
+
+  const sources = []
+
+  if (Array.isArray(savedAux.pages)) {
+    const pages = savedAux.pages
+    const left = pages[0]
+    const right = pages[2] ?? pages[1]
+    if (left != null && !Array.isArray(left)) return null
+    if (right != null && !Array.isArray(right)) return null
+    return {left: left ?? [], right: right ?? [], migrated: true}
+  }
+
+  if (isPlainObject(savedAux.pages)) {
+    sources.push(savedAux.pages)
+  }
+
+  sources.push(savedAux)
+
+  const left = pickBucketFromSources(sources, ['left', 'page0', 'leftPage'])
+  const right = pickBucketFromSources(sources, ['right', 'page2', 'rightPage'])
+
+  if (left?.invalid || right?.invalid) {
+    return null
+  }
+
+  if (!left && !right) {
+    // Leeres Objekt `{}` ist ein gültiger leerer Bestand (kein Schrott).
+    return Object.keys(savedAux).length === 0
+      ? {left: [], right: [], migrated: false}
+      : null
+  }
+
+  return {
+    left: left ? left.value : undefined,
+    right: right ? right.value : undefined,
+    migrated: Boolean(left?.migrated || right?.migrated)
+  }
+}
+
+function pickBucketFromSources(sources, keys) {
+  for (const source of sources) {
+    const picked = pickBucket(source, keys)
+    if (picked) {
+      return picked
+    }
+  }
+
+  return null
+}
+
+/**
+ * Liest `rlg.page` (Hauptseite) und `rlg.pages` (links/rechts) inklusive
+ * Altformen. Meldet je Key, ob der Inhalt sicher erkannt wurde; bei
+ * unlesbaren/andersartigen Beständen wird der Key schreibgeschützt, damit
+ * originale Nutzerdaten nie überschrieben werden.
+ */
+function parseStoredPages(savedMain, savedAux, mainExists, auxExists) {
+  let left = []
+  let main = []
+  let right = []
+  let mainRecognized = true
+  let auxRecognized = true
+  let migrated = false
+
+  if (!mainExists) {
+    main = []
+  } else if (savedMain === null || savedMain === undefined) {
+    mainRecognized = false
+  } else {
+    const direct = extractLayoutList(savedMain)
+
+    if (direct.recognized) {
+      main = direct.list
+      migrated ||= direct.migrated
+    } else if (isPlainObject(savedMain) && hasPageBuckets(savedMain)) {
+      if (Array.isArray(savedMain.pages)) {
+        const pages = savedMain.pages
+        left = Array.isArray(pages[0]) ? pages[0] : []
+        main = Array.isArray(pages[1]) ? pages[1] : []
+        right = Array.isArray(pages[2]) ? pages[2] : []
+        migrated = true
+      } else {
+        const sources = [savedMain]
+        if (isPlainObject(savedMain.pages)) {
+          sources.unshift(savedMain.pages)
+        }
+        const leftBucket = pickBucketFromSources(sources, ['left', 'page0', 'leftPage'])
+        const mainBucket = pickBucketFromSources(sources, ['main', 'center', 'page1', 'page'])
+        const rightBucket = pickBucketFromSources(sources, ['right', 'page2', 'rightPage'])
+        if (leftBucket?.invalid || mainBucket?.invalid || rightBucket?.invalid) {
+          mainRecognized = false
+        } else {
+          left = leftBucket?.value ?? []
+          main = mainBucket?.value ?? []
+          right = rightBucket?.value ?? []
+          migrated = true
+        }
+      }
+    } else {
+      mainRecognized = false
+    }
+  }
+
+  if (auxExists) {
+    if (savedAux === null || savedAux === undefined) {
+      auxRecognized = false
+    } else {
+      const parsedAux = parseAuxPages(savedAux)
+
+      if (!parsedAux) {
+        auxRecognized = false
+      } else {
+        if (parsedAux.left !== undefined) left = parsedAux.left
+        if (parsedAux.right !== undefined) right = parsedAux.right
+        migrated ||= parsedAux.migrated
+      }
+    }
+  }
+
+  return {left, main, right, mainRecognized, auxRecognized, migrated}
+}
+
+function hasPageBuckets(saved) {
+  if (Array.isArray(saved.pages) || isPlainObject(saved.pages)) {
+    return true
+  }
+
+  return ['left', 'main', 'center', 'right', 'page0', 'page1', 'page2']
+    .some(key => Array.isArray(saved[key]))
 }
 
 // Seiten-Reihenfolge: 0 = links, 1 = Mitte (Bestandsseite), 2 = rechts
@@ -176,6 +460,13 @@ export const useRLGPagesStore = defineStore(
     // Aktive Seite (0/1/2). Gerätespezifisch in `hgc-config.rlgActivePage`
     // gespeichert; beim Laden von dort übernommen.
     const activePage = ref(PAGE_MAIN)
+    // Schutzstatus der RLG-Seiten-Keys: gesperrt = gespeicherte Rohdaten
+    // konnten nicht sicher gelesen werden und werden nie überschrieben.
+    const dataProtection = reactive({
+      mainLocked: false,
+      auxLocked: false,
+      migrated: false
+    })
 
     // endregion STATE
 
@@ -209,6 +500,8 @@ export const useRLGPagesStore = defineStore(
     let mainSnapshot = null
     let auxSnapshot = null
 
+    const warnedLocks = new Set()
+
     function auxPayload() {
       return {
         left: moduleLayoutLeft.value,
@@ -222,13 +515,36 @@ export const useRLGPagesStore = defineStore(
         storageService.load(STORAGE_KEYS.rlgPages)
       ])
 
-      const aux = savedAux && typeof savedAux === 'object' && !Array.isArray(savedAux)
-        ? savedAux
-        : {}
+      const mainExists = storageService.hasStoredValue(STORAGE_KEYS.rlgPage)
+      const auxExists = storageService.hasStoredValue(STORAGE_KEYS.rlgPages)
 
-      moduleLayout.value = normalizeLayout(savedMain)
-      moduleLayoutLeft.value = normalizeLayout(aux.left)
-      moduleLayoutRight.value = normalizeLayout(aux.right)
+      const parsed = parseStoredPages(savedMain, savedAux, mainExists, auxExists)
+      const usedIds = new Set()
+
+      // Altformen nicht verwerfen: nicht erkannte Bestände bleiben gesperrt.
+      dataProtection.mainLocked = mainExists && !parsed.mainRecognized
+      dataProtection.auxLocked = auxExists && !parsed.auxRecognized
+      dataProtection.migrated = Boolean(parsed.migrated)
+
+      if (dataProtection.mainLocked) {
+        console.error(
+          `RLG-Seiten unter "${STORAGE_KEYS.rlgPage}" konnten nicht sicher ` +
+          'gelesen werden. Die Originaldaten bleiben unverändert; Speichern ' +
+          'für diesen Key ist gesperrt.'
+        )
+      }
+
+      if (dataProtection.auxLocked) {
+        console.error(
+          `RLG-Zusatzseiten unter "${STORAGE_KEYS.rlgPages}" konnten nicht ` +
+          'sicher gelesen werden. Die Originaldaten bleiben unverändert; ' +
+          'Speichern für diesen Key ist gesperrt.'
+        )
+      }
+
+      moduleLayoutLeft.value = normalizeLayout(parsed.left, 0, usedIds)
+      moduleLayout.value = normalizeLayout(parsed.main, PAGE_MAIN, usedIds)
+      moduleLayoutRight.value = normalizeLayout(parsed.right, 2, usedIds)
 
       // Zuletzt aktive Seite aus der Geräte-Config übernehmen
       const storeConfig = useStoreConfig()
@@ -240,12 +556,10 @@ export const useRLGPagesStore = defineStore(
         ? savedPage
         : PAGE_MAIN
 
-      // Anzeige-Seed der Hauptseite – NUR im Speicher, nie automatisch
-      // gespeichert (die Snapshots unten gelten danach als „aktuell").
-      // So findet auch `RLGModuleDialog` die Beispiel-Module, ohne dass
-      // die RLG-Seite vorher geöffnet wurde; der erste Sync-Pull bleibt
-      // unberührt, weil auf der Platte weiterhin „leer" steht.
-      if (moduleLayout.value.length === 0) {
+      // Anzeige-Seed der Hauptseite – NUR wenn der Key noch nie existierte,
+      // nie automatisch gespeichert (Snapshots gelten danach als „aktuell").
+      // Vorhandene (auch leere/gesperrte) Bestände werden nie überschrieben.
+      if (!mainExists && parsed.mainRecognized && moduleLayout.value.length === 0) {
         moduleLayout.value = [
           copyObject(dummyData.quests),
           copyObject(dummyData.dailies),
@@ -255,9 +569,9 @@ export const useRLGPagesStore = defineStore(
         ]
       }
 
-      // Rechte Seite: Status-Bars als Erstbefüllung – nur wenn dort noch
-      // nichts liegt (echte Nutzerdaten werden nie überschrieben).
-      if (moduleLayoutRight.value.length === 0) {
+      // Rechte Seite: Status-Bars nur als Erstbefüllung eines fehlenden Keys;
+      // vorhandene Bestände werden nie überschrieben/neu befüllt.
+      if (!auxExists && parsed.auxRecognized && moduleLayoutRight.value.length === 0) {
         moduleLayoutRight.value = [copyObject(dummyData.vitals)]
       }
 
@@ -265,21 +579,56 @@ export const useRLGPagesStore = defineStore(
       auxSnapshot = JSON.stringify(auxPayload())
     }
 
-    async function saveStore() {
-      const mainJson = JSON.stringify(moduleLayout.value)
+    let saveQueue = Promise.resolve()
 
-      if (mainJson !== mainSnapshot) {
-        await storageService.save(STORAGE_KEYS.rlgPage, moduleLayout.value)
-        mainSnapshot = mainJson
+    function warnLocked(key) {
+      if (warnedLocks.has(key)) {
+        return
       }
 
-      const aux = auxPayload()
-      const auxJson = JSON.stringify(aux)
+      warnedLocks.add(key)
+      console.error(
+        `Speichern von "${key}" übersprungen: gespeicherte RLG-Daten waren ` +
+        'nicht sicher lesbar und dürfen nicht überschrieben werden.'
+      )
+    }
 
-      if (auxJson !== auxSnapshot) {
-        await storageService.save(STORAGE_KEYS.rlgPages, aux)
-        auxSnapshot = auxJson
+    async function persistStore() {
+      await ready
+
+      if (dataProtection.mainLocked) {
+        warnLocked(STORAGE_KEYS.rlgPage)
+      } else {
+        const mainJson = JSON.stringify(moduleLayout.value)
+
+        if (mainJson !== mainSnapshot) {
+          await storageService.save(STORAGE_KEYS.rlgPage, moduleLayout.value)
+          mainSnapshot = mainJson
+        }
       }
+
+      if (dataProtection.auxLocked) {
+        warnLocked(STORAGE_KEYS.rlgPages)
+      } else {
+        const aux = auxPayload()
+        const auxJson = JSON.stringify(aux)
+
+        if (auxJson !== auxSnapshot) {
+          await storageService.save(STORAGE_KEYS.rlgPages, aux)
+          auxSnapshot = auxJson
+        }
+      }
+    }
+
+    /** Serialisiert Speichervorgänge und wartet auf den initialen Load. */
+    function saveStore() {
+      saveQueue = saveQueue
+        .then(persistStore)
+        .catch(error => {
+          console.error('[RLG] Speichern der Seiten fehlgeschlagen:', error)
+        })
+
+      return saveQueue
     }
 
     function resetStore() {
@@ -287,11 +636,12 @@ export const useRLGPagesStore = defineStore(
       moduleLayoutLeft.value = []
       moduleLayoutRight.value = []
       activePage.value = PAGE_MAIN
+      dataProtection.migrated = false
 
       mainSnapshot = null
       auxSnapshot = null
 
-      saveStore()
+      return saveStore()
     }
 
     /**
@@ -329,7 +679,12 @@ export const useRLGPagesStore = defineStore(
      * @returns {Object|null}
      */
     function findModule(id) {
-      return allModules.value.find(entry => entry.id === id) ?? null
+      const key = normalizeModuleId(id)
+
+      return allModules.value.find(entry => (
+        entry.id === id ||
+        (key !== '' && normalizeModuleId(entry.id) === key)
+      )) ?? null
     }
 
     /**
@@ -375,6 +730,7 @@ export const useRLGPagesStore = defineStore(
       activeLayout,
       pageLayouts,
       allModules,
+      dataProtection,
       ready,
 
       loadStore,

@@ -1,16 +1,25 @@
 <template>
   <!--
-    Generischer Button-Wrapper: nur Hülle (Fläche, Rahmen, Form, Icon/Label).
-    Keine fachlichen Designs – Farben kommen als Props oder CSS-Variablen
+    Generischer Button-Wrapper: die EINE Hülle für Quasar-`q-btn`.
+    Designs:
+      default  = globaler Standard (flach, randlos, rund bei Icon-Only) –
+                 wie der Sync-/Refresh-Button in Musik-/Video-Bibliothek
+      skilltree = Skilltree-Toolbar-Design (Fläche, Rahmen, Varianten)
+    Farben/Overrides kommen als Props oder CSS-Variablen
     (`--btn-bg`, `--btn-fg`, `--btn-border`, `--btn-hover-bg`).
   -->
   <q-btn
     class="toolbar-btn btn-wrapper"
-    :class="{
-      'btn-wrapper--round': round,
-      'btn-wrapper--bordered': bordered
-    }"
+    :class="[
+      `btn-wrapper--design-${design}`,
+      {
+        'btn-wrapper--round': isRound,
+        'btn-wrapper--bordered': design === 'skilltree' && bordered
+      }
+    ]"
     :style="wrapperStyle"
+    :flat="design === 'default'"
+    :round="isRound"
     dense
     unelevated
     no-caps
@@ -18,7 +27,7 @@
     v-bind="$attrs"
   >
     <span
-      v-if="bordered"
+      v-if="design === 'skilltree' && bordered"
       class="btn-wrapper__frame"
       aria-hidden="true"
     />
@@ -50,6 +59,14 @@ import {computed, useSlots} from 'vue'
 defineOptions({inheritAttrs: false})
 
 const props = defineProps({
+  // 'default' = globaler Standard (wie Sync-/Refresh-Button)
+  // 'skilltree' = Skilltree-Toolbar-Design (Fläche + Rahmen)
+  design: {
+    type: String,
+    default: 'default',
+    validator: value => ['default', 'skilltree'].includes(value)
+  },
+
   icon: {
     type: String,
     default: ''
@@ -77,6 +94,7 @@ const props = defineProps({
   },
 
   // true = Kreis; false = Rechteck mit `radius`.
+  // Im Default-Design sind Icon-Only-Buttons automatisch rund.
   round: {
     type: Boolean,
     default: false
@@ -131,18 +149,34 @@ const hasLabel = computed(
   () => Boolean(props.label) || Boolean(slots.label)
 )
 
+const isRound = computed(
+  () => props.round || (props.design === 'default' && !hasLabel.value)
+)
+
 const wrapperStyle = computed(() => {
   const box = cssLength(props.size)
-  const corner = props.round ? '50%' : cssLength(props.radius)
-
-  return {
+  const corner = isRound.value ? '50%' : cssLength(props.radius)
+  const base = {
     width: hasLabel.value ? 'auto' : box,
     minWidth: box,
     height: box,
     minHeight: box,
     padding: hasLabel.value ? '0 10px' : '0',
     borderRadius: corner,
-    '--btn-radius': corner,
+    '--btn-radius': corner
+  }
+
+  if (props.design === 'default') {
+    return {
+      ...base,
+      ...(props.background ? {background: props.background} : {}),
+      ...(props.foreground ? {color: props.foreground} : {}),
+      ...(props.borderColor ? {border: `1px solid ${props.borderColor}`} : {})
+    }
+  }
+
+  return {
+    ...base,
     ...(props.background ? {'--btn-bg': props.background} : {}),
     ...(props.foreground ? {'--btn-fg': props.foreground} : {}),
     ...(props.borderColor ? {'--btn-border': props.borderColor} : {}),
@@ -158,12 +192,7 @@ const wrapperStyle = computed(() => {
 .btn-wrapper {
   position: relative;
 
-  background: var(--btn-bg, #f5f5f5);
-  color: var(--btn-fg, #222);
-
   border-radius: var(--btn-radius, 8px);
-
-  font-size: 14px;
 
   transition:
     background-color 0.15s ease,
@@ -171,16 +200,12 @@ const wrapperStyle = computed(() => {
     color 0.15s ease,
     filter 0.15s ease;
 
-  &:hover {
-    background: var(--btn-hover-bg, var(--btn-bg, #f5f5f5));
+  :deep(.q-btn__content) {
+    width: 100%;
   }
 
   &--round {
     border-radius: 50%;
-  }
-
-  :deep(.q-btn__content) {
-    width: 100%;
   }
 
   &__frame {
@@ -215,6 +240,27 @@ const wrapperStyle = computed(() => {
 
     font-size: 12px;
     text-overflow: ellipsis;
+  }
+}
+
+/* Design 1: globaler Standard – flach/randlos, Quasar-Farben & Ripple bleiben. */
+.btn-wrapper--design-default {
+  background: transparent;
+
+  &:hover {
+    background: transparent;
+  }
+}
+
+/* Design 2: Skilltree-Toolbar – eigene Fläche, Rahmen und Varianten. */
+.btn-wrapper--design-skilltree {
+  background: var(--btn-bg, #f5f5f5);
+  color: var(--btn-fg, #222);
+
+  font-size: 14px;
+
+  &:hover {
+    background: var(--btn-hover-bg, var(--btn-bg, #f5f5f5));
   }
 }
 </style>

@@ -22,6 +22,7 @@ import {headerGradientIds, resolveHeaderGradient} from '@/data/headerGradients'
 import {normalizeHeaderModeId} from '@/data/headerModes'
 import {headerDesignIds} from '@/data/headerDesigns'
 import {DEFAULT_MUSIC_COVER_ASPECT} from '@/data/musicCoverAspects'
+import {videoCategories} from '@/data/workout/videoCategories'
 import {
   DEFAULT_MUSIC_ARTIST_SOURCE,
   DEFAULT_MUSIC_THIRD_LINE_SOURCE,
@@ -128,6 +129,22 @@ export const useStoreConfig = defineStore(
       // 'restart' = beide starten von vorn.
       musicMediaSwitchMode: 'continue',
 
+      // Video Library: nach dem Anlegen passenden Tree-Eintrag wählen und
+      // die Liste zum neuen Video scrollen (gerätespezifisch, Default an).
+      videoLibraryAutoJump: true,
+
+      // Video Library: Verhalten nach dem Anlegen eines neuen Videos:
+      // 'jump' = Tree + Scroll zur Zeile | 'newest-top' = Sortierung neueste
+      // oben + Listenanfang | 'off' = nichts tun (gerätespezifisch).
+      videoLibraryNewVideoMode: 'jump',
+
+      // Video Library: Standard-Kategorie beim Laden: 'ALL', 'auto' (startet
+      // mit ALL, merkt sich danach die letzte Wahl) oder eine Kategorie.
+      videoLibraryDefaultCategory: 'ALL',
+
+      // Video-Player-Vollbild: Rahmenfarbe (Default borderless).
+      videoPlayerFullscreenBorder: 'none',
+
       // Storyline: gezogene Höhe des Eingabebereichs (px); 0 = natürliche
       // Höhe. hgc-config ist bewusst nicht im Sync → gilt pro Gerät.
       storylineComposerHeight: 0,
@@ -171,6 +188,10 @@ export const useStoreConfig = defineStore(
       // 'fade' = Bloom + Transparenzverlauf (Default), 'soft' = leichter
       // Verlauf, 'classic' = runde Kante ohne Maske, 'hard' = eckig, hart.
       audioPlayerEdge: 'fade',
+
+      // Audio-Player (Overlay): Ansicht – 'full' = zwei Zeilen (A),
+      // 'small' = eine Zeile (C), 'mini' = eingeklappt (B).
+      audioPlayerView: 'full',
 
       // Musikbibliothek/Player: Quelle für Titel und Interpret.
       // 'title'/'artist' = Metadaten, fileName* = Teile des Dateinamens.
@@ -384,6 +405,34 @@ export const useStoreConfig = defineStore(
       settings.musicMediaSwitchMode =
         settings.musicMediaSwitchMode === 'restart' ? 'restart' : 'continue'
 
+      settings.videoLibraryAutoJump = settings.videoLibraryAutoJump !== false
+
+      settings.videoLibraryNewVideoMode = [
+        'jump',
+        'newest-top',
+        'off'
+      ].includes(settings.videoLibraryNewVideoMode)
+        ? settings.videoLibraryNewVideoMode
+        : (settings.videoLibraryAutoJump === false ? 'off' : 'jump')
+
+      settings.videoLibraryDefaultCategory = [
+        'ALL',
+        'auto',
+        ...videoCategories
+      ].includes(settings.videoLibraryDefaultCategory)
+        ? settings.videoLibraryDefaultCategory
+        : 'ALL'
+
+      settings.videoPlayerFullscreenBorder = [
+        'none',
+        'original',
+        'default',
+        'primary',
+        'secondary'
+      ].includes(settings.videoPlayerFullscreenBorder)
+        ? settings.videoPlayerFullscreenBorder
+        : 'none'
+
       // Storyline: Composer-Höhe; 0 = natürlich, sonst 120–900 px.
       const composerHeight = Number(settings.storylineComposerHeight)
       settings.storylineComposerHeight =
@@ -427,6 +476,10 @@ export const useStoreConfig = defineStore(
 
       if (!['fade', 'soft', 'classic', 'hard'].includes(settings.audioPlayerEdge)) {
         settings.audioPlayerEdge = 'fade'
+      }
+
+      if (!['full', 'small', 'mini'].includes(settings.audioPlayerView)) {
+        settings.audioPlayerView = 'full'
       }
 
       // Workout-Builder-UI-Toggles: Altbestand kann null/undefined sein,

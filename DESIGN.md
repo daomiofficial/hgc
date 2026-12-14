@@ -26,6 +26,12 @@ Jede UI besteht aus maximal drei Design-Schichten. Nie eine Schicht
 
 - **Schicht 2 ist überall gleich.** Fläche, Rand, Radius, Schatten, Form,
   Icon/Label-Slots, Default-Padding liegen im Wrapper.
+- **Defaults (verbindlich):** `q-select` → **`QSelectWrapper`**, `q-menu` →
+  **`QMenuWrapper`**, `q-slider` → **`QSliderWrapper`**, `q-dialog` →
+  `DialogShell`, `q-btn` → **immer `BtnWrapper`** (`design="default"` oder
+  `design="skilltree"`), das automatisch `toolbar-btn` trägt. Rohe
+  `q-btn`/Quasar-Bausteine nur mit Grund (z. B. Tabellen-Zellen), dann hier
+  als Abweichung notiert. Kein `q-btn` ohne Wrapper und ohne `toolbar-btn`.
 - **Schicht 3 liefert nur Varianten** (Farben, Zustände, Content), niemals
   eine zweite Hülle um denselben Quasar-Baustein.
 - Kein Feature baut `q-menu`/`q-dialog`/`q-btn`-Hüllen nach, wenn ein
@@ -48,8 +54,9 @@ Jede UI besteht aus maximal drei Design-Schichten. Nie eine Schicht
 | `ButtonInfoDialog.vue` | `components/button/` | Info hinter einem Button; `mini` = kleines Icon, mobil Bottom-Sheet |
 | `InputDialog.vue` | `components/general/` | Eingabe-Karte (Titel + Slot + Speichern/Abbrechen), wird in q-dialog/q-menu gehängt; keine eigene Dialoghülle |
 
-Regeln: neue Dialoge bauen auf `DialogShell`; Aktionen nutzen `toolbar-btn`;
-Labels über i18n, keine hartkodierten `ok`/`close`.
+Regeln: neue Dialoge bauen auf `DialogShell`; Aktionen über `BtnWrapper`
+(`design="default"`, enthält `toolbar-btn`); Labels über i18n, keine
+hartkodierten `ok`/`close`.
 
 ### 2.2 Flächen & Inhalte
 
@@ -66,12 +73,21 @@ Labels über i18n, keine hartkodierten `ok`/`close`.
 
 | Wrapper | Pfad | Rolle |
 |---|---|---|
-| `BtnWrapper.vue` | `components/button/` | Generische Button-Hülle: `icon`/`label` (Slots), `size`, `radius`, `round`, `bordered`, `background`, `foreground`, `borderColor`, `hoverBackground`, `shadow`; Rahmen auf innerer Frame-Ebene |
-| `SkillTreeToolbarButton.vue` | `components/skilltree/` | Baut auf `BtnWrapper`; nur Skilltree-Toolbar-Design (Varianten, Tone, Gradient, Dark) |
+| `BtnWrapper.vue` | `components/button/` | **Die** generische Button-Hülle für jeden `q-btn`; setzt automatisch `toolbar-btn`. Designs: `design="default"` (globaler Standard, flach/randlos/rund bei Icon-Only wie Sync-/Refresh-Button) und `design="skilltree"` (Fläche, Rahmen, Varianten). Props: `icon`/`label` (Slots), `size`, `radius`, `round`, `bordered`, `background`, `foreground`, `borderColor`, `hoverBackground`, `shadow`; Rest per `$attrs` (color, loading, disable, click, aria) |
+| `SkillTreeToolbarButton.vue` | `components/skilltree/` | Baut auf `BtnWrapper design="skilltree"`; nur Skilltree-Toolbar-Design (Varianten, Tone, Gradient, Dark) |
 | `BtnTabs.vue` | `components/button/` | Standard für Multi-Choice-Toggles (2+ Optionen): `q-btn-toggle`, dense/flat/unelevated, aktiv Primary, inaktiv Secondary |
 
-Regeln: jeder `q-btn` trägt `toolbar-btn` (außer der Wrapper gestaltet
-bewusst eigenen Rahmen/Schatten). Button-Gruppen nie roh als `q-btn-toggle`.
+**Design-Namen für Absprachen:**
+- **`default`** = globaler Standard-Button (wie Refresh/Sync in Musik-/Video-
+  Bibliothek): flach, randlos, Icon-Only automatisch rund, Quasar-Farben/Ripple.
+- **`skilltree`** = Skilltree-Toolbar-Button: eigene Fläche + Rahmen, Tone/
+  Varianten.
+
+Regeln: **jeder `q-btn` läuft über `BtnWrapper` und trägt `toolbar-btn`**.
+Design nur über `design` wählen; keine zweite Hülle um `q-btn` nachbauen.
+Bestehende rohe `q-btn` mit `toolbar-btn` sind technische Schuld und werden
+bei Gelegenheit auf `BtnWrapper design="default"` migriert. Button-Gruppen
+nie roh als `q-btn-toggle`.
 
 ### 2.4 Menüs
 
@@ -83,6 +99,8 @@ bewusst eigenen Rahmen/Schatten). Button-Gruppen nie roh als `q-btn-toggle`.
 Regeln: Section-Padding kommt aus der Hülle, nicht aus den Inhalten
 (Header standardmäßig gepolstert, Footer standardmäßig bündig).
 Header/Footer optional; Design-/Resize-Logik gehört in den Wrapper.
+**Default:** Jedes `q-menu` läuft über `QMenuWrapper` (Design, Sections,
+Padding, Resize). Rohe `q-menu` nur mit Grund und als Abweichung notiert.
 
 ### 2.5 Detail-Panels
 
@@ -92,6 +110,36 @@ Header/Footer optional; Design-/Resize-Logik gehört in den Wrapper.
 | `SkillDetailPanel.vue` | `components/skilltree/` | Baut auf `DetailPanelWrapper`; skill-spezifische Sections |
 
 Regeln: Panel-Design (Border, Glow, Rarity, Scroll, Mobile) nur im Wrapper.
+
+### 2.6 Selects & Eingabefelder
+
+| Wrapper | Pfad | Rolle |
+|---|---|---|
+| `QSelectWrapper.vue` | `components/general/` | **Default für jedes `q-select`**: setzt `outlined dense options-dense`, Label inline über `label-slot` (Default an, `labelSlot`-Prop), reicht `modelValue`/`options`/Slots (`option`, `selected`, `label`, `no-option`) und nicht deklarierte Props (`clearable`, `use-input`, `stack-label`, …) an Quasar durch. Props u. a. `label`, `emitValue`, `mapOptions`, `optionLabel`, `optionValue`, `multiple`, `useChips`, `disable`, `hideBottomSpace` |
+
+Regeln: Auswahlfelder immer über `QSelectWrapper` (Label/Design kommen aus
+der Hülle); Feature-CSS stylt nur Inhalte (Chips, IDs, Badges), nie die
+Feld-Hülle neu. Ein eigener Select-Inhalt (Titel + Mini-ID) gehört in eine
+spezifische Komponente, die `QSelectWrapper` nutzt (z. B.
+`components/RLG/QuestLogSelect.vue`).
+
+**Label-Regel (Default):** Das Label steht **inline im Select-Feld** — über
+das `label`-Prop bzw. den `#label`-Slot mit `label-slot` (im
+`QSelectWrapper` standardmäßig aktiv). Ein Label **außerhalb** (eigenes
+Element über dem Feld) ist die Ausnahme: nur wenn das Layout es erzwingt,
+mit `:label-slot="false"` und begründet. Neue Selects und Design-Overhauls
+folgen immer der Inline-Regel.
+
+### 2.7 Slider
+
+| Wrapper | Pfad | Rolle |
+|---|---|---|
+| `QSliderWrapper.vue` | `components/general/` | **Default für jeden `q-slider`**: App-Design (7-px-Track, 17-px-Thumb, `primary`/`secondary`/`black`) plus einheitliches Hover-/Drag-Tooltip (im `body`-Portal, Glas-Pille hell/dunkel). Hover zeigt den Wert an der Mausposition, Drag/Pan den Wert am Thumb; `formatValue` formatiert die Anzeige. Passt sich dem Section-Wrapper an (horizontal 100 % Breite); `width`/`height` überschreiben die Größe (vertikal Default 38 × 200 px). Weitere Props: `min`, `max`, `step`, `snap`, `vertical`, `color`, `selectionColor`, `innerTrackColor`, `trackSize`, `thumbSize`, `disable`, `readonly`, `ariaLabel` |
+
+Regeln: Slider immer über `QSliderWrapper`; Feature-CSS stylt nur die äußere
+Section/Größe (Klasse am Wrapper), nie Tooltip, Track- oder Thumb-Design neu.
+Tooltip-Daten kommen aus `formatValue` (z. B. Zeit oder Prozent), die Schrittweite
+aus `step`/`snap`; vertikale Slider setzen `height` (und ggf. `width`).
 
 ---
 
@@ -106,6 +154,8 @@ Regeln: Panel-Design (Border, Glow, Rarity, Scroll, Mobile) nur im Wrapper.
   allen Seiten.
 - **Dichte:** kompakt ist Standard (Toolbars, Menüs, Settings). Kein
   großzügiges Padding ohne Grund.
+- **Select-Labels:** immer **inline im Feld** (`label`/`label-slot` über
+  `QSelectWrapper`); externes Label über dem Feld nur als begründete Ausnahme.
 - **Dark/Light:** beide Modi prüfen. Flächen/Texte aus Theme-Variablen oder
   `color-mix`, keine Hell-only-Werte im Dark.
 - **Icons:** immer mit Präfix (`mdi-…`, `fas …`), nie bar.
@@ -177,8 +227,10 @@ Design-Overhaul: <Bereich>
 ## 6. Checkliste vor Abschluss eines Umbaus
 
 - [ ] Basis-Wrapper verwendet (kein zweiter q-menu/q-dialog/q-btn-Rahmen)?
+- [ ] Selects über `QSelectWrapper`, Menüs über `QMenuWrapper`?
+- [ ] Select-Label inline im Feld (kein externes Label über dem Feld)?
 - [ ] Section-Padding/Trenner aus dem Wrapper, nicht aus dem Inhalt?
-- [ ] Buttons `toolbar-btn`; Gruppen `BtnTabs`?
+- [ ] Buttons über `BtnWrapper` (`default`/`skilltree`, immer `toolbar-btn`); Gruppen `BtnTabs`?
 - [ ] Abstände auf einer Skala, X/Y konsistent?
 - [ ] Light **und** Dark geprüft?
 - [ ] Mobile (≤600 px) unverändert bzw. bewusst geprüft?
@@ -196,3 +248,6 @@ Design-Overhaul: <Bereich>
   `SkillTree.vue`.
 - Einige Seiten nutzen noch rohe `q-menu`/`q-dialog`-Hüllen statt der
   Basis-Wrapper.
+- **`QSelectWrapper` (14.12.2026) neu:** erst zwei Stellen umgestellt
+  (`QuestLogSelect` für `/quests` und `/groceries`); die übrigen
+  `q-select`-Felder sind noch roh und werden bei Gelegenheit migriert.

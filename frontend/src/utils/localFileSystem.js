@@ -9,6 +9,7 @@ const STORE_NAME = 'fileSystem'
  */
 const VIDEO_DIRECTORY_HANDLE_KEY = 'videoDirectory'
 const MUSIC_DIRECTORY_HANDLE_KEY = 'musicDirectory'
+const DOCS_DIRECTORY_HANDLE_KEY = 'docsDirectory'
 
 const VIDEO_EXTENSIONS = ['mp4', 'webm', 'ogg', 'mov']
 const AUDIO_EXTENSIONS = [
@@ -123,6 +124,16 @@ export async function loadMusicDirectoryHandle() {
   return loadDirectoryHandleByKey(MUSIC_DIRECTORY_HANDLE_KEY)
 }
 
+// Saves the connected docs directory handle persistently.
+export async function saveDocsDirectoryHandle(handle) {
+  return saveDirectoryHandleByKey(DOCS_DIRECTORY_HANDLE_KEY, handle)
+}
+
+// Loads the previously connected docs directory handle.
+export async function loadDocsDirectoryHandle() {
+  return loadDirectoryHandleByKey(DOCS_DIRECTORY_HANDLE_KEY)
+}
+
 // Removes a persisted directory handle from IndexedDB.
 async function removeDirectoryHandleByKey(key) {
   const database = await openDatabase()
@@ -153,6 +164,11 @@ export async function clearDirectoryHandle() {
 // Removes the connected music directory handle.
 export async function clearMusicDirectoryHandle() {
   return removeDirectoryHandleByKey(MUSIC_DIRECTORY_HANDLE_KEY)
+}
+
+// Removes the connected docs directory handle.
+export async function clearDocsDirectoryHandle() {
+  return removeDirectoryHandleByKey(DOCS_DIRECTORY_HANDLE_KEY)
 }
 
 // Returns all files with one of the given extensions, recursively.

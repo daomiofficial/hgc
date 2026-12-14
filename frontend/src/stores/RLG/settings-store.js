@@ -47,6 +47,11 @@ export const useRLGSettingsStore = defineStore(
       showQuestDifficultyColors: false,
       askDifficultyOnCheck: false,
       questFontFamily: '',
+      // Haupt-Questlog für `/quests` (Module-ID über die drei RLG-Seiten).
+      // Im Sync (`rlg.settings`), damit die Wahl geräteübergreifend gilt.
+      mainQuestLogId: '',
+      // Einkaufs-Questlog für `/groceries` (gleiches Modell, eigenes Feld).
+      mainGroceriesLogId: '',
     }
 
     const settings = reactive({...defaults})
@@ -95,6 +100,19 @@ export const useRLGSettingsStore = defineStore(
 
       if (typeof settings.showQuestDifficultyColors !== 'boolean') {
         settings.showQuestDifficultyColors = defaults.showQuestDifficultyColors
+      }
+
+      // Legacy-IDs können numerisch sein; Settings-Felder bleiben Strings.
+      if (typeof settings.mainQuestLogId === 'number' && Number.isFinite(settings.mainQuestLogId)) {
+        settings.mainQuestLogId = String(settings.mainQuestLogId)
+      } else if (typeof settings.mainQuestLogId !== 'string') {
+        settings.mainQuestLogId = defaults.mainQuestLogId
+      }
+
+      if (typeof settings.mainGroceriesLogId === 'number' && Number.isFinite(settings.mainGroceriesLogId)) {
+        settings.mainGroceriesLogId = String(settings.mainGroceriesLogId)
+      } else if (typeof settings.mainGroceriesLogId !== 'string') {
+        settings.mainGroceriesLogId = defaults.mainGroceriesLogId
       }
 
       delete settings.questsStartWithNeutralDifficulty

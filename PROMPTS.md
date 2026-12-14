@@ -1,5 +1,16 @@
 # Prompts
 
+## Prozesswörter (Bedeutung für den Agenten)
+
+Verbindlich in `AGENTS.md` definiert (Kurzfassung):
+- **analysieren:** nur tief prüfen/überblicken/verstehen, nichts ändern.
+- **prüfen:** Fehler, Redundanzen, Alt-/Migrationsdaten und Zusammenhänge prüfen; klare Fixes inkl. Guards direkt einbauen, komplexe erst reflektieren; Funktionsfähigkeit herstellen und nachprüfen.
+- **fixen:** Ursache prüfen, direkt fixen (Guards erlaubt), danach nachprüfen.
+- **umsetzen / einbauen:** vollständig planen, vor Einbau prüfen, einbauen, nachprüfen.
+- **konzipieren:** Architektur/Konzept strukturell durchdenken (noch kein Einbau).
+- **planen:** strukturieren, Verknüpfungen prüfen, Lücken finden, Plan bis kurz vor Umsetzung.
+- **reflektieren:** Verständnis und Zusammenhänge kurz für den Nutzer aufbereiten (Listen, To-dos, Checks).
+
 ## Coding Agent Prompts (Templates)
 **currently in use**:
 - _OpenCode - DeepSeek Flash_
@@ -17,6 +28,14 @@ konzentration in dieser session auf:
 xxxx
 
 session title: xxxx
+
+### New Feature (Formula)
+
+XXXXX
+
+Bitte Konzept prüfen, erweitern, strukturieren, planen und
+nochmal kondensieren und mir sagen wie gut das umsetzbar ist
+in 100 worten.
 
 ### New Main Feature Formula
 
