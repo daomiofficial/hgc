@@ -711,13 +711,3 @@ export async function writeTrackMetadata(fileHandle, data = {}) {
     ? {ok: true, mode: 'rebuild'}
     : {ok: false, reason: 'verify-failed'}
 }
-
-/**
- * Kompatibilitäts-Wrapper: schreibt nur die HGC-Tags.
- *
- * @param {FileSystemFileHandle} fileHandle
- * @param {string[]} tags
- */
-export async function writeTrackTags(fileHandle, tags) {
-  return writeTrackMetadata(fileHandle, {tags})
-}

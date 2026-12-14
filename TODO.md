@@ -144,6 +144,59 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] **`B` · 08.12.2026:** Rendering/Bounds, Klick-/Auswahlverhalten, Umbenennen/Farbe/Löschen.
 - [ ] **`C` · 08.12.2026:** Export/Import, Section-Collapse, Layout-Integration, Mehrfach-Sections pro Node.
 
+### Erweiterung: POV-/Vogelperspektive (13.12.2026)
+
+- **Idee:** Sections nicht nur als Fläche, sondern als **eigene Navigationsebene**: In der Vogelperspektive sieht man nur die Section-Karten (Titel, Farbe, Node-Anzahl, ggf. Mini-Vorschau). Klick auf eine Section zoomt hinein; Breadcrumb/„Zurück“ führt wieder heraus. Innerhalb der Section normale Nodes/Kanten.
+- **Optionaler Top-down-Flow:** Sections als vertikale/flussartige Reihenfolge anordnen; Verbindungen zwischen Sections werden zu **aggregierten Kanten** (Section A → Section B), nicht jede Node-Kante einzeln. Umschaltbar: „Alle Nodes“ ↔ „Sections (POV)“.
+- **Layer-Regel:** Section-Fläche liegt hinter Nodes (V1), POV-Karten ersetzen die Node-Ebene (kein Doppel-Rendering); Zoom-/Pan-State pro Ansicht merken.
+- **Offen:** Section-Grenzen als echte Viewport-Clips, Übergangsanimation, Mobile (Tap statt Hover), Suche springt in Section + Node.
+
+## Offen – Skilltree Subtree-Canvas (13.12.2026)
+
+- **Ziel:** Sub-Tree-Karten/-Frames und eingeklappte Nodes sauber vom Haupt-Canvas trennen, damit Overlays, Kanten und Trefferflächen nicht über Nodes liegen.
+- **Layer 2 – Overlay:** Subtree-Frames als eigene Ebene **unter** den Nodes rendern; Header/Border/Resize-Griffe dürfen Nodes nicht verdecken oder Klicks abfangen. Z-Order: Section/Frame-Fläche → Kanten → Nodes → Overlays/Toolbar.
+- **Layer 2 – eingeklappte Nodes:** Eingeklappte/ausgeblendete Nodes auf einem separaten, nicht interaktiven Layer halten (oder aus dem Render-Layer nehmen), damit sie weder Layout noch Klickflächen stören; beim Ausklappen sauber zurückholen.
+- **Darstellung:** Sub-Tree-States klarer zeigen (eingebettet, referenziert, fehlend, eingeklappt), konsistente Rahmen/Farben, bessere Trennung von Karte und Frame.
+- [ ] **`A` · 13.12.2026:** Layer-/Z-Order-Konzept + Rendering der Frames/Overlays fixen; Trefferflächen prüfen.
+- [ ] **`A` · 13.12.2026:** Eingeklappte Nodes auf eigenen Layer; Layout/Kanten dürfen sie nicht mitzählen.
+- [ ] **`B` · 13.12.2026:** Sub-Tree-Zustände visuell vereinheitlichen, Mobile-/Touch-Trefferflächen, POV-Kombination mit Sections prüfen.
+
+## Offen – File Link / Media-Registry (14.12.2026)
+
+- **Ziel:** Bestehende Asset-Stores (Video, Audio, Sources) bleiben Wahrheit; neuer `hgc-file-links`-Store gruppiert Assets über `{store, id}`. Keine Massenmigration, keine Storage-Key-Umbenennung.
+- **Layer 1 – Handles:** `hgc-file-handles` (video/music/docs) strikt gerätegebunden (IndexedDB), **nie** Sync/Backup/Share.
+- **Layer 2 – File Links:** `links[] = {id, title, tags, assets:[{store,id}], coverAsset, createdAt, updatedAt}`; Assets bleiben in ihren Stores.
+- **Lookup:** Suche über Assets; Reverse-Index `assetRef → fileLinkIds` aus `fileLinks`; fehlende Assets bleiben als „nicht verfügbar“ sichtbar.
+- **Interchangeability:** Content-Node behält Typ, bekommt optional `fileLinkId` + `assetRef`; Legacy `videoId`/`musicTrackId`/`sourceId` als Adapter.
+
+### Phase A – Fundament (keine UI-Umbauten)
+
+- [ ] **`A` · 14.12.2026:** `hgc-file-links`-Store + Schema (`links`, `{store,id}`, Titel, Tags, Cover, Zeitstempel).
+- [ ] **`A` · 14.12.2026:** `hgc-file-handles`-Store (video/music/docs), gerätelokal, aus Sync/Backup ausgeschlossen.
+- [ ] **`A` · 14.12.2026:** Resolver/Service: `fileLink(id)`, `linksForAsset(store,id)`, `assetsForLink(id)`, Missing-State.
+- [ ] **`A` · 14.12.2026:** Adapter für Video-/Audio-/Source-IDs; Content-Node optional `fileLinkId`/`assetRef`, Legacy-Felder bleiben lesbar.
+- [ ] **`A` · 14.12.2026:** Persistenz/Sync/Backup registrieren; idempotente Migration, keine Key-Umbenennung; Export/Import-Grundlage.
+- [ ] **`A` · 14.12.2026:** Tests: Link anlegen, Lookup, Reload, Sync-Merge, fehlendes Asset, Altbestand ohne Link.
+- [ ] **`A` · 14.12.2026:** Bewusst **keine** UI-Änderungen; nur Store, Service, Adapter, Doku.
+
+### Phase B – UI & Interchangeability
+
+- [ ] **`B` · 14.12.2026:** Video-Library: lokaler Ordner-Tree (FSA), Playlists, Filter, Suche über Video-Assets.
+- [ ] **`B` · 14.12.2026:** Content-Node-Picker: Asset wählen → „Als File Link erweitern“ (Audio/Bild/Doc/Source), Asset-Wechsel im Node.
+- [ ] **`B` · 14.12.2026:** Music-Page: Audio bleibt Basis; verlinktes Video/Cover aus File Link, Broken-State + Relink-Hinweis.
+- [ ] **`B` · 14.12.2026:** Einheitlicher Asset-Picker (Video/Audio/Source) mit File-Link-Badge; Suche über alle Stores.
+- [ ] **`B` · 14.12.2026:** Sources-Page als gefilterte View (Source-Assets), Export/Import der Teilmenge.
+- [ ] **`B` · 14.12.2026:** Mobile/A11y und Dark-Mode-Prüfung der neuen Picker/Trees.
+
+### Phase C – Workout, Docs & Robustheit
+
+- [ ] **`C` · 14.12.2026:** Workout-Builder: Asset-Referenzen statt kopierter Video-Objekte (oder bewusste Snapshots), Statistik-Kompatibilität.
+- [ ] **`C` · 14.12.2026:** Docs/PDF/Ordner als Asset-Typen; FSA-Scan für Docs-Ordner.
+- [ ] **`C` · 14.12.2026:** Relink-/Konfliktdialog: Auto-Match (Hash/Größe/Dauer/Name/Ordner), Vorschläge abhaken, Pfad ersetzen.
+- [ ] **`C` · 14.12.2026:** Globale Suche über Assets + File Links; Treffer nach Link gruppieren.
+- [ ] **`C` · 14.12.2026:** Export/Import/Share-Regeln, Orphan-Cleanup, fehlende Assets, Gerätewechsel.
+- [ ] **`C` · 14.12.2026:** Sync-Konflikte `links[]`/`assets[]` by id prüfen; lokale Pfade nie überschreiben.
+
 ## Offen – Skilltree-Button-Designs (09.12.2026)
 
 - **Basis:** Einheitliches `SkillTreeToolbarButton.vue` (quadratisch, Props für Hintergrund/Farbe/Rand/Radius, `variant` default/active/secondary/accent/ghost, `tone` neutral/mastery/xp, `gradient`). Alle Toolbar-Icon-Buttons nutzen es; im Detail-Panel sitzt das Zahnrad rechts am Mastery-/XP-Balken.
@@ -432,6 +485,8 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 - [ ] Stufen-Farben/Skins pro Design; Feinschliff 160×148 (lange Titel, Cover, Mobile, zwei Achsen).
 - [ ] Per-Skill-Override für Fortschritts-Bausteine (bisher global).
 - [ ] Layout v2: Undo/Snapshot vor dem Layout-Lauf, alternative Geschwister-Sortierung (A–Z / Erstellreihenfolge), branch-isoliertes Layout, Header-Bänder (Header als Eltern-Band), Zweit-/Querkanten optional als Bündel zeichnen.
+- [ ] **`A` · 13.12.2026 · Canvas-/Layout-Feinschliff:** Auto-Verschieben weiter stabilisieren (Offscreen-Nodes live, Messung/Reflow, Layout-Sperre, Undo) und das Verhalten der Verbindungslinien insgesamt prüfen; Ziel: ruhiger, vorhersehbarer Canvas ohne Nachzieher/Springen.
+- [ ] **`A` · 13.12.2026 · Kanten-Routing (Option):** Pro Tree/global wählbar: **(1) „dazwischen“** – Linien laufen zentriert zwischen Nodes, berühren keine Skill-/Info-Nodes und weichen bei Bedarf aus; **(2) „direkt drüber“** – gerade Linie über die Nodes hinweg. Default „dazwischen“, Fallback auf direkt, wenn kein kollisionsfreier Pfad existiert. Offen: Orthogonal vs. Spline, Endpunkt-Docking, Performance bei vielen Kanten.
 - [ ] Hervorhebung: Heat-Kalibrierung mit echten Daten, Fokus-Layout (Karten in Reihen), Prerequisite-Mitte v2, Fokus-Queue v2 (Drag, „Heute trainieren"), Fokus-Stufen mit Statistik koppeln, Fallback-Spalte für unverbundene Karten.
 - [ ] 3-Panel-View: eingebettete Sub-Trees, Node-Klick als Sprung, Mobile-Layout, Auto-Fit, optionale Zoom-Synchronisation.
 - [ ] Freischalt-Animation: mehrere Skills gleichzeitig testen, Abbruch definieren, Dauer/Intensität als Setting, Mobile-Performance.
@@ -451,6 +506,14 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ## Persistence, Sync & Backup (V0.7)
 
+- [ ] **Persistenz-Ebenen: Reihenfolge von unten nach oben (13.12.2026, verbindlicher Plan):** 1) Cache (`localStorage`/Envelope, vorhanden) → 2) Einzel-Backup pro Store (teilweise vorhanden) → 3) Single-File-Export/Import (neu) → 4) Local Sync ohne Server (neu) → 5) Sync zu lokalem Server (neues Feature) → 6) Sync zum Community-Server (Payload-Fix). Jede Ebene einzeln nutzbar; Storage-Keys bleiben fix.
+- [ ] **Single-File-/Einzel-Export (Prio B):** Einzelnen Store, Baum oder Workout als Datei exportieren/importieren (JSON, optional komprimiert), Validierung + ID-Remap beim Import; UI im jeweiligen Tool und in den Settings.
+- [ ] **Local Sync ohne Server (Prio A):** Auto-Sync zwischen Browser-Profil und einem lokalen Ordner (FSA/OPFS) als Zwischenschicht vor jedem Server: Manifest + `contentHash`, gedrosselter Auto-Save, Konfliktregel über `updatedAt`/Hash, Wiederherstellung mit Vorschau. Baut auf dem Local-Backup-Service auf.
+- [ ] **Sync zu lokalem Server (Prio B, neues Feature):** Eigenes lokales Backend als Sync-Ziel (Java/Spring, SQLite/Postgres, minimal Auth), Manifest + Chunks statt Whole-Store, Ein-Klick-Start (`.exe`/`.bat`). Unabhängig vom Community-Server nutzbar.
+- [ ] **Community-Server-Sync: Payloads reparieren (Prio A, dringend):** Kein Whole-Store-Push mehr — nur geänderte Skilltree-Chunks + Manifest (`contentHash`, `revision`, Tombstones), gzip/brotli, Delta statt Vollbild; Autosave entprellen (kein Push pro Tastendruck, ~0.5–1 s + Mindestabstand), Egress/Quota messen. Details in „Skilltree-Sync Step 2"; Alt-Clients blocken.
+
+- [ ] **Local Backup Sync Service (Prio A, 13.12.2026):** Vor dem Server-Fix die Persistenz sichern — Nutzer-Backup leicht machen: lokaler Backup-/Sync-Service ohne Cloud (Export/Import erleichtern, Automatik, Zielordner, Wiederherstellung inkl. Prüfung). Ziel: Datenrettung und Umzug funktionieren, bevor Backend/Server umgebaut werden.
+- [ ] **Lokaler Server-Host leicht gemacht (Prio B, 13.12.2026):** Backend/Frontend lokal mit einem Klick startbar machen — `.exe`/`.bat`-Starter, Konfig-Datei, kurze Anleitung; Ziel: Hosten ohne Toolchain-Kenntnisse.
 - [ ] Seed-Hygiene: stabile Seed-IDs (Workouts/Skilltrees), Skilltree-Seed-Updates additiv statt Baum-Ersatz, `saveStore()` nach `loadStore()` raus, `hasData` pro Store statt `{trees:{}}`.
 - [ ] Sync-Robustheit: ein werfender Store darf den Lauf nicht abbrechen; niemals leere Daten pushen; `updatedAt` je Eintrag + Tombstones.
 - [ ] Phasen: Seed-Hygiene · Overlay + Migration (nächste Schema-Version) · Store-Anbindung · Sync-Diagnose/Seed-Verwaltung (Vorschau, Guard, Isolation).
@@ -653,6 +716,7 @@ Aus dem Storyline-Ausbau gesammelt; bewusst als Fragen geparkt, nicht umgesetzt.
 
 - [ ] **Login-Härtung prüfen (User-Idee):** Zweiter Faktor per SMS-Code (wie beschrieben) oder „Verify"-Button per E-Mail (Discord-Vorbild); zusätzlich Mensch-/Bot-Prüfung bei sensiblen Eingaben.
 - [ ] **Mailing-/Marketing-Bot (User-Idee, Vorbild DistroKid):** automatische Cover-/CD-/Poster-Mockups und Jubiläums-Mails (z. B. Album-Jahrestag) als Engagement-Idee.
+- [ ] **Videoinhalte als Werbung für die App (Prio C, 13.12.2026, unbewertet):** Tutorials, Trailer und kurze Erklärvideos als Werbung/Marketing für HGC (Formate, Länge, Platzierung in App/Website/Community, Produktionsaufwand, FOSS-/Community-Verträglichkeit) — Ideen sammeln, keine Umsetzung.
 - [ ] Pilates als Sportart ergänzen.
 - [ ] Lifetime-Happiness-Calculator als Tool.
 - [ ] Capacitor-App (inkl. „Connect Folder" auf Android).

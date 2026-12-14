@@ -63,13 +63,41 @@
         <div class="text-caption text-grey-6">
           Nur bei Dateiname-Quellen (.mp3, .flac usw.)
         </div>
+
+        <q-separator class="q-my-sm" />
+
+        <q-toggle
+          v-model="preferVideo"
+          label="Video statt Cover starten"
+          dense
+          color="primary"
+        />
+
+        <div class="text-caption text-grey-6">
+          Gilt für die Music-Seite; Titel ohne Videoquelle zeigen weiter das Cover.
+        </div>
+
+        <q-select
+          v-model="mediaSwitchMode"
+          :options="switchModeOptions"
+          emit-value
+          map-options
+          dense
+          outlined
+          options-dense
+          label="Beim Wechsel Audio ↔ Video"
+          class="q-mt-sm"
+        />
       </div>
     </q-menu>
   </q-btn>
 </template>
 
 <script setup>
+import {computed} from 'vue'
+
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
+import {useStoreConfig} from '@/stores/storeConfig'
 
 const {
   titleSource,
@@ -77,6 +105,31 @@ const {
   thirdLineSource,
   fileNameWithExtension
 } = useMusicDisplay()
+
+const configStore = useStoreConfig()
+
+// 'video' = Music-Seite startet mit der Video-Bühne, wenn der Titel eins hat.
+const preferVideo = computed({
+  get: () => configStore.settings.musicPreferredMedia === 'video',
+  set: value => {
+    configStore.settings.musicPreferredMedia = value ? 'video' : 'cover'
+    configStore.saveStore?.()
+  }
+})
+
+const mediaSwitchMode = computed({
+  get: () => configStore.settings.musicMediaSwitchMode,
+  set: value => {
+    configStore.settings.musicMediaSwitchMode =
+      value === 'restart' ? 'restart' : 'continue'
+    configStore.saveStore?.()
+  }
+})
+
+const switchModeOptions = [
+  {label: 'An derselben Stelle weiter', value: 'continue'},
+  {label: 'Beide von vorn starten', value: 'restart'}
+]
 
 const titleOptions = [
   {label: 'Titel (Metadaten)', value: 'title'},

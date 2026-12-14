@@ -793,7 +793,7 @@ export const useStoreMusicLibrary = defineStore(
      * Online-Eintrag nicht (sonst wäre nichts mehr abspielbar).
      *
      * @param {string|object} trackOrId Eintrag oder dessen ID
-     * @param {{title?: string, youtubeUrl?: string}} patch
+     * @param {{title?: string, artist?: string, genre?: string, youtubeUrl?: string}} patch
      * @returns {Promise<'saved'|'missing'|'no-source'>}
      */
     async function updateTrackMetadata(trackOrId, patch = {}) {

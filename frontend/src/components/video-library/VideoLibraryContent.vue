@@ -39,27 +39,6 @@
         </q-tooltip>
       </q-btn>
 
-      <!-- BUTTON: CONNECT FOLDER -->
-      <q-btn
-        color="secondary"
-        icon="folder_open"
-        :label="$q.screen.lt.sm ? undefined : 'Connect Folder'"
-        :aria-label="$q.screen.lt.sm ? 'Connect Folder' : undefined"
-        @click="connectLocalFolder"
-        :disable="!supportsFileSystemAccess"
-      >
-        <q-tooltip>
-          <template v-if="supportsFileSystemAccess">
-            Connect a local folder containing videos
-          </template>
-
-          <template v-else>
-            Local folder access is not supported in this browser.
-            Enable the File System Access API or use session upload.
-          </template>
-        </q-tooltip>
-      </q-btn>
-
 
       <!-- MENU: ADDITIONAL ACTIONS -->
       <q-btn
@@ -93,6 +72,16 @@
         </q-menu>
       </q-btn>
     </div>
+
+    <ConnectFolderDialog
+      v-if="!savedDirectoryHandle"
+      label="No local video folder connected."
+      cta="Connect folder"
+      :supported="supportsFileSystemAccess"
+      unsupported-label="Local folder access is not supported in this browser."
+      class="q-mt-sm"
+      @connect="connectLocalFolder"
+    />
   </q-card-section>
 
   <!-- FILTERS -->
@@ -522,6 +511,7 @@ import {formatVideoDuration, formatDurationInput, parseDuration} from '@/utils/t
 import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
 import VideoTagChips from "@/components/video-library/VideoTagChips.vue";
 import ImpactDot from '@/components/workout/ImpactDot.vue'
+import ConnectFolderDialog from '@/components/localFiles/ConnectFolderDialog.vue'
 import SkillProgressDialog from '@/components/skilltree/SkillProgressDialog.vue'
 import {videoMinutes} from '@/utils/skilltree/trackingRewards'
 

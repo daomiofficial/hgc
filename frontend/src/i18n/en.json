@@ -603,6 +603,13 @@
     }
   },
   "home": {
+    "quickAccess": {
+      "title": "Quick access",
+      "video": "Video library",
+      "music": "Music library",
+      "journal": "Journal",
+      "sources": "Sources"
+    },
     "projects": {
       "tools": {
         "info": "Tools written by Daomi for externalizing your self coaching to different tools",

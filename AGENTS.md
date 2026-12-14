@@ -65,6 +65,13 @@ Zwei getrennte Dinge, nie vermischen — feste Wörter verwenden, nie nur „Tod
 - Bei Unklarheit („das Todo da") → **fragen**, nicht raten; im Zweifel Session-Todo annehmen.
 - Aufräumen/Archivieren der `TODO.md` nie als Nebenwirkung einer anderen Aufgabe; getrennte Ansage nötig.
 
+## Antwort-Checklisten (Phasen)
+
+- **Bei phasenartigen Aufgaben** (mehrere Schritte, Umbau, Migration, „Phase A/B/C“): am Ende der Antwort eine kurze **Check/No-Check-Liste** mit `✅` (erledigt) und `⬜` (offen) — max. 7 Punkte, ein Punkt = ein Ergebnis.
+- **Wann:** ab ca. 3 Schritten oder wenn der Nutzer Phasen/Planung verlangt. Kurze Antworten (1–2 Schritte) bleiben ohne Liste.
+- **Form:** `✅ …` / `⬜ …`, keine langen Erklärungen; Details stehen in den Abschnitten darüber.
+- **Pflege:** Offene `⬜`-Punkte wandern in die nächste Antwort, bis sie erledigt sind; erledigte dürfen aus der Liste fallen.
+
 ## Kommunikation
 
 - **Häppchen statt Langtext:** pro Nachricht 1–3 Themen, dann Reaktion abwarten; gilt besonders für Konzeption und Entscheidungsfragen. Details: `AI-README.md` §1 „Zusammenarbeit".

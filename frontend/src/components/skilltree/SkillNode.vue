@@ -2257,6 +2257,9 @@ const handleClick = () => {
 
 // HANDLE SKILL ORB CLICK
 const handleSkillOrbClick = () => {
+  // Orb-Klick öffnet ebenfalls das Detail-Panel (der Orb stoppt sonst
+  // die Propagation zum Node/Klick-Handler).
+  emit('select', props.data.id)
   emit('skill-orb-click', props.data.id)
 }
 

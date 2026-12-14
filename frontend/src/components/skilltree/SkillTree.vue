@@ -25,6 +25,7 @@
         'skill-tree--ui-gap-off': skillTreeSettingsStore.uiToolbarGap === 'off',
         'skill-tree--ui-toolbar-border-off': !skillTreeSettingsStore.uiToolbarBorder,
         'skill-tree--ui-button-border-off': !skillTreeSettingsStore.uiButtonBorder,
+        'skill-tree--subtree-legacy': skillTreeSettingsStore.subtreeLegacyDesign,
         'skill-tree--ui-tree-select-subtle':
           skillTreeSettingsStore.uiTreeSelectBorder === 'subtle',
         'skill-tree--ui-tree-select-primary':
@@ -51,6 +52,7 @@
     @pointercancel="handleVueFlowPointerCancel"
     @pointermove.passive="handleEdgeHover"
     @pointerdown.capture="handleSelectionPointerDown"
+    @contextmenu.capture="handleSelectionExitContextMenu"
     @wheel.passive="startZoomInteraction"
     @dblclick="handleCanvasDoubleClick"
   >
@@ -140,6 +142,14 @@
           @delete-tree="requestDeleteActiveSkillTree"
         />
       </q-btn>
+
+      <!-- Mobil (<600 px): dezenter Trenner rechts von „Skilltrees verwalten“. -->
+      <q-separator
+        v-if="$q.screen.lt.sm"
+        vertical
+        inset
+        class="skill-tree-toolbar__mobile-sep"
+      />
 
       <!-- ZURÜCK ZUM MAIN-TREE, wenn ein Sub-Tree einzeln geöffnet wurde -->
       <SkillTreeToolbarButton
@@ -1277,6 +1287,29 @@
                       toggle-color="primary"
                     />
                   </div>
+
+                  <div
+                    class="skill-tree-settings__field skill-tree-settings__field--inline skill-tree-settings__toggle-row"
+                    @click="skillTreeSettingsStore.subtreeLegacyDesign = !skillTreeSettingsStore.subtreeLegacyDesign"
+                  >
+                    <div class="skill-tree-settings__label">
+                      Subtree-Button: Alt-Design
+                    </div>
+
+                    <q-toggle
+                      v-model="skillTreeSettingsStore.subtreeLegacyDesign"
+                      dense
+                      size="32px"
+                      color="primary"
+                      aria-label="Subtree-Button im alten Grau-Design"
+                      @click.stop
+                    />
+                  </div>
+
+                  <div class="skill-tree-settings__hint">
+                    Aus: Primary-Optik wie „Verbindungen umwandeln“. An: altes
+                    Grau mit hellem Rahmen.
+                  </div>
                 </q-list>
               </q-expansion-item>
 
@@ -1398,49 +1431,6 @@
         </SkillTreeToolbarButton>
       </div>
 
-      <!-- VIEW / EDIT UMSCHALTER (rechts neben dem Filter) -->
-      <div class="skill-tree-toolbar__mode-stack">
-        <SkillTreeToolbarButton
-          class="skill-tree-toolbar__edit-toggle"
-          :class="{ 'skill-tree-toolbar__edit-toggle--editing': isEditMode }"
-          icon="mdi-pencil-outline"
-          :variant="isEditMode ? 'secondary' : 'default'"
-          :aria-label="isEditMode ? 'Bearbeitung beenden' : 'Bearbeitung aktivieren'"
-          :aria-pressed="isEditMode"
-          @click="isEditMode = !isEditMode"
-        >
-          <q-tooltip>
-            {{ isEditMode ? 'Bearbeitung beenden' : 'Bearbeitung aktivieren' }}
-          </q-tooltip>
-        </SkillTreeToolbarButton>
-
-        <!-- AUSFAHRBARE EDIT-TOOLBAR -->
-        <q-btn
-          v-if="isEditMode"
-          class="skill-tree-toolbar__subtree-btn"
-          :class="{ 'skill-tree-toolbar__subtree-btn--active': isSubtreeDragMode }"
-          icon="mdi-file-tree"
-          dense
-          flat
-          :aria-label="isSubtreeDragMode
-            ? 'Subtree-Drag deaktivieren'
-            : 'Subtree-Drag aktivieren'"
-          :aria-pressed="isSubtreeDragMode"
-          @click="isSubtreeDragMode = !isSubtreeDragMode"
-        >
-          <q-tooltip>
-            {{ isSubtreeDragMode
-              ? 'Subtree-Drag aktiv: alle folgenden Skills wandern mit.'
-              : 'Subtree-Drag aus: nur dieser Skill wird gezogen, die folgenden bleiben stehen.' }}
-          </q-tooltip>
-        </q-btn>
-      </div>
-
-      <!-- NUR IM EDIT-MODUS: STRUKTUR ÄNDERN -->
-      <div
-        v-if="isEditMode"
-        class="skill-tree-toolbar__edit-row"
-      >
         <!-- AUSWAHLMODUS: Links-Drag zieht eine Auswahlbox.
              Bei aktivem Modus klappt darunter eine zweite Schaltfläche
              ("Drawer") für das kollektive Umwandeln der Verbindungen aus. -->
@@ -1459,7 +1449,7 @@
           </SkillTreeToolbarButton>
 
           <q-btn
-            v-if="isSelectionMode"
+            v-if="isSelectionMode && isEditMode"
             class="skill-tree-toolbar__bulk-btn"
             :class="{'skill-tree-toolbar__bulk-btn--empty': !selectedBulkEdges.length}"
             icon="mdi-swap-horizontal"
@@ -1579,6 +1569,49 @@
           </q-btn>
         </div>
 
+      <!-- VIEW / EDIT UMSCHALTER (rechts neben dem Filter) -->
+      <div class="skill-tree-toolbar__mode-stack">
+        <SkillTreeToolbarButton
+          class="skill-tree-toolbar__edit-toggle"
+          :class="{ 'skill-tree-toolbar__edit-toggle--editing': isEditMode }"
+          icon="mdi-pencil-outline"
+          :variant="isEditMode ? 'secondary' : 'default'"
+          :aria-label="isEditMode ? 'Bearbeitung beenden' : 'Bearbeitung aktivieren'"
+          :aria-pressed="isEditMode"
+          @click="isEditMode = !isEditMode"
+        >
+          <q-tooltip>
+            {{ isEditMode ? 'Bearbeitung beenden' : 'Bearbeitung aktivieren' }}
+          </q-tooltip>
+        </SkillTreeToolbarButton>
+
+        <!-- AUSFAHRBARE EDIT-TOOLBAR -->
+        <q-btn
+          v-if="isEditMode"
+          class="skill-tree-toolbar__subtree-btn"
+          :class="{ 'skill-tree-toolbar__subtree-btn--active': isSubtreeDragMode }"
+          icon="mdi-file-tree"
+          dense
+          flat
+          :aria-label="isSubtreeDragMode
+            ? 'Subtree-Drag deaktivieren'
+            : 'Subtree-Drag aktivieren'"
+          :aria-pressed="isSubtreeDragMode"
+          @click="isSubtreeDragMode = !isSubtreeDragMode"
+        >
+          <q-tooltip>
+            {{ isSubtreeDragMode
+              ? 'Subtree-Drag aktiv: alle folgenden Skills wandern mit.'
+              : 'Subtree-Drag aus: nur dieser Skill wird gezogen, die folgenden bleiben stehen.' }}
+          </q-tooltip>
+        </q-btn>
+      </div>
+
+      <!-- NUR IM EDIT-MODUS: STRUKTUR ÄNDERN -->
+      <div
+        v-if="isEditMode"
+        class="skill-tree-toolbar__edit-row"
+      >
         <!-- + HINZUFÜGEN: SKILLS UND SUB-TREES -->
         <SkillTreeToolbarButton
           icon="add"
@@ -1843,9 +1876,204 @@
           >
             <div class="skill-layout-menu__body">
               <div class="skill-layout-menu__scroll">
-                <div class="skill-layout-menu__title">
-                  ✨ Layout
+                <div class="skill-layout-menu__layers-head">
+                  <div class="skill-layout-menu__title">
+                    ✨ Layout
+                  </div>
+
+                  <q-btn
+                    class="toolbar-btn"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    :icon="layoutLayerDragUnlocked
+                      ? 'mdi-lock-open-variant-outline'
+                      : 'mdi-lock-outline'"
+                    :aria-pressed="layoutLayerDragUnlocked"
+                    :aria-label="layoutLayerDragUnlocked
+                      ? 'Layout-Reihenfolge sperren'
+                      : 'Layout-Reihenfolge bearbeiten'"
+                    @click="layoutLayerDragUnlocked = !layoutLayerDragUnlocked"
+                  >
+                    <q-tooltip>
+                      {{ layoutLayerDragUnlocked
+                        ? 'Layout-Reihenfolge sperren'
+                        : 'Layout-Reihenfolge bearbeiten' }}
+                    </q-tooltip>
+                  </q-btn>
                 </div>
+
+                <div class="skill-layout-menu__layers">
+                  <q-item
+                    v-for="layer in LAYOUT_FIXED_LAYER_ENTRIES"
+                    :key="layer.value"
+                    clickable
+                    dense
+                    class="skill-layout-menu__layer"
+                    :class="{
+                      'skill-layout-menu__layer--active':
+                        layoutActiveLayer === layer.value
+                    }"
+                    @click="activateLayoutLayer(layer.value)"
+                  >
+                    <q-item-section avatar>
+                      <q-icon :name="layer.icon" size="16px" />
+                    </q-item-section>
+
+                    <q-item-section>
+                      {{ layer.label }}
+                      <span
+                        v-if="layoutActiveLayer === layer.value"
+                        class="skill-layout-menu__layer-state"
+                      >
+                        (aktiv)
+                      </span>
+                    </q-item-section>
+
+                    <q-item-section
+                      v-if="layoutActiveLayer === layer.value"
+                      side
+                    >
+                      <q-icon name="mdi-check" size="14px" />
+                    </q-item-section>
+                  </q-item>
+
+                  <VueDraggable
+                    v-model="layoutCustomLayers"
+                    :animation="140"
+                    :disabled="!layoutLayerDragUnlocked"
+                    handle=".skill-layout-menu__layer-drag"
+                    filter=".no-drag"
+                    :prevent-on-filter="false"
+                    :fallback-tolerance="4"
+                    force-fallback
+                    fallback-on-body
+                    ghost-class="skill-layout-menu__layer--drag-ghost"
+                    class="skill-layout-menu__layers skill-layout-menu__layers--custom"
+                    @end="handleLayoutLayerReorder"
+                  >
+                    <q-item
+                      v-for="layer in layoutCustomLayers"
+                      :key="layer.id"
+                      clickable
+                      dense
+                      class="skill-layout-menu__layer"
+                      :class="{
+                        'skill-layout-menu__layer--active':
+                          layoutActiveLayer === layer.id
+                      }"
+                      @click="activateLayoutLayer(layer.id)"
+                    >
+                      <q-item-section
+                        v-if="layoutLayerDragUnlocked"
+                        avatar
+                        class="skill-layout-menu__layer-drag no-drag"
+                        @click.stop.prevent
+                      >
+                        <q-icon name="mdi-drag-vertical" size="16px" />
+                      </q-item-section>
+
+                      <q-item-section avatar>
+                        <q-icon name="mdi-layers-outline" size="16px" />
+                      </q-item-section>
+
+                      <q-item-section>
+                        {{ layer.label }}
+                        <span
+                          v-if="layoutActiveLayer === layer.id"
+                          class="skill-layout-menu__layer-state"
+                        >
+                          ({{ layoutLayerDirty
+                            ? 'aktuell geändert'
+                            : 'aktiv' }})
+                        </span>
+                      </q-item-section>
+
+                      <q-item-section
+                        v-if="layoutActiveLayer === layer.id"
+                        side
+                      >
+                        <q-icon name="mdi-check" size="14px" />
+                      </q-item-section>
+
+                      <q-item-section
+                        side
+                        class="skill-layout-menu__layer-actions"
+                      >
+                        <q-btn
+                          class="toolbar-btn no-drag"
+                          flat
+                          dense
+                          round
+                          size="sm"
+                          icon="mdi-pencil-outline"
+                          aria-label="Layout umbenennen"
+                          @click.stop="startLayoutRename(layer)"
+                        />
+
+                        <q-btn
+                          class="toolbar-btn no-drag"
+                          flat
+                          dense
+                          round
+                          size="sm"
+                          icon="mdi-trash-can-outline"
+                          aria-label="Layout löschen"
+                          @click.stop="requestLayoutDelete(layer)"
+                        />
+                      </q-item-section>
+                    </q-item>
+                  </VueDraggable>
+
+                  <q-item
+                    clickable
+                    dense
+                    class="skill-layout-menu__layer skill-layout-menu__layer--add"
+                    @click="addLayoutLayer"
+                  >
+                    <q-item-section avatar>
+                      <q-icon name="mdi-plus" size="16px" />
+                    </q-item-section>
+
+                    <q-item-section>
+                      Layout hinzufügen
+                    </q-item-section>
+                  </q-item>
+                </div>
+
+                <q-item
+                  clickable
+                  dense
+                  class="skill-layout-menu__layer"
+                  @click="resetDefaultLayoutLayer"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="mdi-auto-fix" size="16px" />
+                  </q-item-section>
+
+                  <q-item-section>
+                    Default neu layouten
+                  </q-item-section>
+                </q-item>
+
+                <q-item
+                  v-if="layoutActiveLayer === 'manual'"
+                  clickable
+                  dense
+                  class="skill-layout-menu__layer"
+                  @click="showManualLayoutResetConfirm = true"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="mdi-backup-restore" size="16px" />
+                  </q-item-section>
+
+                  <q-item-section>
+                    Manuell auf Default zurücksetzen
+                  </q-item-section>
+                </q-item>
+
+                <q-separator />
 
                 <div class="skill-layout-menu__hint">
                   Ordnet alle <strong>sichtbaren</strong> Nodes neu an.
@@ -2534,14 +2762,14 @@
       :elevate-edges-on-select="false"
       :nodes-draggable="isEditMode"
       :nodes-connectable="isEditMode"
-      :elements-selectable="isEditMode || multiSelectModifierActive"
+      :elements-selectable="isEditMode || isSelectionMode || multiSelectModifierActive"
       :delete-key-code="isEditMode ? 'Backspace' : null"
       @node-click="handleNodeClick"
       @node-dblclick="handleNodeDoubleClick"
       @node-mouse-enter="handleNodeMouseEnter"
       @node-mouse-leave="handleNodeMouseLeave"
       @node-drag="handleSubtreeCardDrag"
-      @node-drag-stop="handleSubtreeCardDragStop"
+      @node-drag-stop="[handleSubtreeCardDragStop, handleLayoutNodeDragStop]"
       @selection-drag-stop="handleSelectedNodesDragStop"
       @pane-click="onPaneClick"
       @nodes-change="handleNodesChange"
@@ -4777,6 +5005,66 @@
       </div>
     </ConfirmDialog>
 
+    <!-- MANUAL LAYOUT RESET -->
+    <ConfirmDialog
+      :visible="showManualLayoutResetConfirm"
+      ok-label="Zurücksetzen"
+      @update:visible="showManualLayoutResetConfirm = false"
+      @onCloseEvent="showManualLayoutResetConfirm = false"
+      @onOkEvent="confirmManualLayoutReset"
+    >
+      <div class="q-pa-md">
+        <div class="text-subtitle1 text-weight-bold q-mb-sm">
+          Manuelles Layout zurücksetzen?
+        </div>
+
+        <div>
+          Die manuelle Anordnung wird durch den aktuellen Default-Stand
+          ersetzt. Default bleibt unverändert.
+        </div>
+      </div>
+    </ConfirmDialog>
+
+    <!-- LAYOUT RENAME -->
+    <q-dialog v-model="showLayoutRenameDialog">
+      <InputDialog
+        title="Layout umbenennen"
+        @onSave="confirmLayoutRename"
+        @onCancel="showLayoutRenameDialog = false"
+      >
+        <div class="q-pa-md">
+          <q-input
+            v-model="layoutRenameValue"
+            outlined
+            dense
+            autofocus
+            label="Name"
+            @keyup.enter="confirmLayoutRename"
+          />
+        </div>
+      </InputDialog>
+    </q-dialog>
+
+    <!-- LAYOUT DELETE -->
+    <ConfirmDialog
+      :visible="showLayoutDeleteConfirm"
+      ok-label="Löschen"
+      @update:visible="showLayoutDeleteConfirm = false"
+      @onCloseEvent="showLayoutDeleteConfirm = false"
+      @onOkEvent="confirmLayoutDelete"
+    >
+      <div class="q-pa-md">
+        <div class="text-subtitle1 text-weight-bold q-mb-sm">
+          Layout löschen?
+        </div>
+
+        <div>
+          Nur diese Positions-Ebene wird entfernt. Default und Manuell bleiben
+          erhalten.
+        </div>
+      </div>
+    </ConfirmDialog>
+
     <!-- EXPORT OPTIONS -->
     <ConfirmDialog
       :visible="showExportDialog"
@@ -4996,6 +5284,7 @@ import SkillProgressDialog from '@/components/skilltree/SkillProgressDialog.vue'
 import {mdiAxis, mdiSitemapOutline} from '@quasar/extras/mdi-v7'
 import LearningTourAutoMenu from '@/components/skilltree/LearningTourAutoMenu.vue'
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
+import InputDialog from '@/components/general/InputDialog.vue'
 import DialogShell from '@/components/dialog/DialogShell.vue'
 import ShareDialog from '@/components/share/ShareDialog.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
@@ -6002,6 +6291,26 @@ let layoutButtonFadeTimer = null
 const LAYOUT_BUTTON_FADE_MS = 1200
 const pendingLayoutStrategy = ref(skillTreeSettingsStore.skillLayoutPreset)
 
+// Zwei Positions-Ebenen pro Tree: Default (Auto-Layout) und Manuell.
+const LAYOUT_LAYER_DEFAULT = 'default'
+const LAYOUT_LAYER_MANUAL = 'manual'
+const layoutActiveLayer = ref(LAYOUT_LAYER_DEFAULT)
+const layoutLayerSnapshots = ref({
+  [LAYOUT_LAYER_DEFAULT]: null,
+  [LAYOUT_LAYER_MANUAL]: null
+})
+const layoutCustomLayers = ref([])
+const layoutLayerDirty = ref(false)
+const layoutLayerDragUnlocked = ref(false)
+let layoutLayerApplyUntil = 0
+let layoutLayerSaveTimer = null
+let layoutLayerCommitTimer = null
+
+const LAYOUT_FIXED_LAYER_ENTRIES = [
+  {value: LAYOUT_LAYER_DEFAULT, label: 'Default', icon: 'mdi-auto-fix'},
+  {value: LAYOUT_LAYER_MANUAL, label: 'Manuell', icon: 'mdi-gesture'}
+]
+
 // Abstand: zuletzt gewählter Wert liegt im Settings-Store (persistiert).
 const layoutSpacingOptions = computed(() => [
   {label: 'Max', value: 'max'},
@@ -6363,13 +6672,15 @@ function resetMultiSelectModifier() {
 
 // Strg+Drag = Auswahlbox, im aktiven Auswahlmodus immer.
 const selectionKeyCode = computed(() => {
-  if (!isEditMode.value) {
+  if (isSelectionMode.value && !isSpacePanning.value) {
+    return true
+  }
+
+  if (!isEditMode.value && !multiSelectModifierActive.value) {
     return null
   }
 
-  return isSelectionMode.value && !isSpacePanning.value
-    ? true
-    : 'Control'
+  return 'Control'
 })
 
 // Vollbild im mobilen Toolbar-Menü (gleiche Funktion wie im Header-Menü).
@@ -7592,6 +7903,19 @@ function SkillNodeWithDesign(props) {
     onSkillOrbClick: () => {
       if (!embedded) {
         toggleSkillOrb(props.data.id)
+      }
+    },
+    // Direkt aus dem Node (nicht über Vue Flow): In der Ansicht ist der
+    // Node nicht draggable, deshalb feuert Vue Flows nodeClick dort nicht.
+    onSelect: nodeId => {
+      if (embedded) {
+        return
+      }
+
+      const node = nodes.value.find(item => item.id === nodeId)
+
+      if (node) {
+        handleNodeClick({node, event: {}})
       }
     },
     onToggleCollapse: nodeId => {
@@ -10178,15 +10502,15 @@ watch(isEditMode, async () => {
   // Blick in die Ansicht, ohne den globalen Modus zu verlassen.
   detailEditMode.value = isEditMode.value && detailPanelEditable.value
 
-  // Außerhalb des Edit-Modus macht eine Mehrfachauswahl keinen Sinn
-  // (Nodes sind nicht draggable) – Markierungen deshalb aufheben.
-  // Der persistierte Auswahlmodus bleibt beim Wechsel in den Edit-Modus
-  // erhalten und wird nur beim Verlassen zurückgesetzt.
+  // Außerhalb des Edit-Modus keine Subtree-Drags; der Auswahlmodus bleibt
+  // aktiv, damit Mehrfachauswahl auch in der Ansicht funktioniert.
   if (!isEditMode.value) {
-    isSelectionMode.value = false
     isSubtreeDragMode.value = false
     subtreePointerRootId = null
-    clearNodeSelection()
+
+    if (!isSelectionMode.value) {
+      clearNodeSelection()
+    }
   }
 
   // Bild-Verschieben gehört zum Edit-Modus.
@@ -10254,10 +10578,108 @@ function collectSubtreeDragNodeIds(rootId) {
 // alte Gruppe wieder ergänzt (Datei-Manager-Verhalten).
 let selectionPointerSnapshot = null
 
+// „Rausklicken“: Rechtsklick oder Halten (Maus/Touch) ≥ 1,75 s beendet den
+// Auswahlmodus. Linker Klick/Drag bleibt Drag/Auswahl.
+const SELECTION_EXIT_HOLD_MS = 1750
+let selectionExitHold = null
+
+const SELECTION_EXIT_IGNORE = [
+  'button',
+  'a',
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable="true"]',
+  '.q-btn',
+  '.q-menu',
+  '.q-dialog',
+  '.skill-detail-panel',
+  '.skill-tree-toolbar',
+  '.skill-learn-bar',
+  '.skill-tree-quick-sliders',
+  '.node-resize-handle'
+].join(', ')
+
+function selectionExitBlocked(target) {
+  return Boolean(target?.closest?.(SELECTION_EXIT_IGNORE))
+}
+
+function cancelSelectionExitHold() {
+  if (!selectionExitHold) {
+    return
+  }
+
+  clearTimeout(selectionExitHold.timer)
+  window.removeEventListener('pointermove', handleSelectionExitHoldMove)
+  window.removeEventListener('pointerup', cancelSelectionExitHold)
+  window.removeEventListener('pointercancel', cancelSelectionExitHold)
+  selectionExitHold = null
+}
+
+function handleSelectionExitHoldMove(event) {
+  if (!selectionExitHold) {
+    return
+  }
+
+  if (
+    Math.hypot(
+      event.clientX - selectionExitHold.x,
+      event.clientY - selectionExitHold.y
+    ) > 8
+  ) {
+    cancelSelectionExitHold()
+  }
+}
+
+function startSelectionExitHold(event) {
+  if (!isSelectionMode.value || event?.button !== 0) {
+    return
+  }
+
+  if (selectionExitBlocked(event.target)) {
+    return
+  }
+
+  cancelSelectionExitHold()
+
+  selectionExitHold = {
+    x: event.clientX,
+    y: event.clientY,
+    timer: setTimeout(() => {
+      cancelSelectionExitHold()
+
+      if (isSelectionMode.value) {
+        isSelectionMode.value = false
+      }
+    }, SELECTION_EXIT_HOLD_MS)
+  }
+
+  window.addEventListener('pointermove', handleSelectionExitHoldMove, {
+    passive: true
+  })
+  window.addEventListener('pointerup', cancelSelectionExitHold, {once: true})
+  window.addEventListener('pointercancel', cancelSelectionExitHold, {
+    once: true
+  })
+}
+
+function handleSelectionExitContextMenu(event) {
+  if (!isSelectionMode.value) {
+    return
+  }
+
+  event.preventDefault()
+  event.stopPropagation()
+  cancelSelectionExitHold()
+  isSelectionMode.value = false
+}
+
 function handleSelectionPointerDown(event) {
   if (event?.button !== 0) {
     return
   }
+
+  startSelectionExitHold(event)
 
   subtreePointerRootId = null
 
@@ -10407,6 +10829,9 @@ watch(showTreeMenu, open => {
 })
 
 onUnmounted(() => {
+  cancelSelectionExitHold()
+  clearTimeout(layoutLayerSaveTimer)
+  clearTimeout(layoutLayerCommitTimer)
   document.documentElement.classList.remove('is-vueflow-interacting')
   clearTimeout(zoomInteractionTimer)
   clearTimeout(animationRestartTimer)
@@ -10660,6 +11085,7 @@ function handleVueFlowMoveEnd() {
 }
 
 function handleVueFlowPointerUp(event) {
+  cancelSelectionExitHold()
   // move-end ist bei einem Klick ohne Bewegung nicht verlässlich. Ohne
   // dieses Reset würde die Pan-Pause dauerhaft aktiv bleiben.
   isVueFlowPanning.value = false
@@ -10679,6 +11105,7 @@ function handleVueFlowPointerUp(event) {
 }
 
 function handleVueFlowPointerCancel() {
+  cancelSelectionExitHold()
   isVueFlowPanning.value = false
   virtualScrollTracking = false
   resetVirtualScroll()
@@ -10987,6 +11414,16 @@ function loadSkillTree(skillTreeId) {
 
   applyStoredTreeState(skillTreeId, savedState)
 
+  // Altbestand ohne Ebenen: aktuellen Stand als Default-Basis merken.
+  if (!layoutLayerSnapshots.value[LAYOUT_LAYER_DEFAULT]) {
+    layoutLayerSnapshots.value = {
+      ...layoutLayerSnapshots.value,
+      [LAYOUT_LAYER_DEFAULT]: snapshotLayoutPositions()
+    }
+  }
+
+  pruneLayoutLayerSnapshots()
+
   // Sub-Tree-/Karten-Kanten sind reine Verweise: „Voraussetzung“ aus
   // Altbeständen wird beim Laden auf „Verwandt“ normalisiert (auch fürs
   // Layout, das die rohen Kanten liest).
@@ -11098,6 +11535,31 @@ function applyStoredTreeState(skillTreeId, savedState) {
   // Phase 1 Fortschritt: numerische Basis für XP/Anzeige-Modi ergänzen.
   // Idempotent und ohne sichtbare Änderung am bestehenden Mastery-Verhalten.
   nodes.value = normalizeSkillProgressNodes(nodes.value)
+
+  // Positions-Ebenen (Default/Manuell) aus dem gespeicherten Tree laden.
+  const storedLayers = savedState?.layoutLayers ?? {}
+  layoutLayerSnapshots.value = {
+    [LAYOUT_LAYER_DEFAULT]: storedLayers.default ?? null,
+    [LAYOUT_LAYER_MANUAL]: storedLayers.manual ?? null
+  }
+  layoutCustomLayers.value = (Array.isArray(storedLayers.custom)
+    ? storedLayers.custom
+    : [])
+    .filter(layer => layer?.id && layer?.snapshot)
+    .map(layer => ({
+      id: String(layer.id),
+      label: String(layer.label || 'Layout'),
+      snapshot: layer.snapshot
+    }))
+  const validLayerIds = new Set([
+    LAYOUT_LAYER_DEFAULT,
+    LAYOUT_LAYER_MANUAL,
+    ...layoutCustomLayers.value.map(layer => layer.id)
+  ])
+  layoutActiveLayer.value = validLayerIds.has(storedLayers.active)
+    ? storedLayers.active
+    : LAYOUT_LAYER_DEFAULT
+  layoutLayerDirty.value = false
 
   // Eingeklappte Zweige gehören zum gespeicherten UI-Zustand des Trees.
   // Unbekannte IDs (Node gelöscht) werden verworfen. Fehlt das Feld ganz,
@@ -11301,6 +11763,19 @@ function repairForeignSkillTrees() {
   })
 }
 
+function layoutLayersPayload() {
+  return {
+    active: layoutActiveLayer.value,
+    [LAYOUT_LAYER_DEFAULT]: layoutLayerSnapshots.value[LAYOUT_LAYER_DEFAULT],
+    [LAYOUT_LAYER_MANUAL]: layoutLayerSnapshots.value[LAYOUT_LAYER_MANUAL],
+    custom: layoutCustomLayers.value.map(layer => ({
+      id: layer.id,
+      label: layer.label,
+      snapshot: layer.snapshot
+    }))
+  }
+}
+
 function saveSkillTree() {
   if (isHydrating.value) {
     return
@@ -11336,7 +11811,8 @@ function saveSkillTree() {
     collapsedSnapshots.value,
     selfCollapsedNodeIds.value,
     masteryCapOverride.value ?? undefined,
-    xpCapOverride.value ?? undefined
+    xpCapOverride.value ?? undefined,
+    layoutLayersPayload()
   )
 }
 
@@ -12335,6 +12811,9 @@ function exportActiveSkillTree(options = {}) {
       ? {appearance: {...skillTreeSettingsStore.treeAppearance[id]}}
       : {}),
     pointStat: skillTreeSettingsStore.skillTreePointStats?.[id] ?? null,
+    layoutLayers: loadedTreeId.value === id
+      ? layoutLayersPayload()
+      : (storedState?.layoutLayers ?? null),
     ...viewState
   }
 
@@ -12867,6 +13346,49 @@ function importSkillTree(payload, fileName = '') {
     }
   }
 
+  const remapLayoutSnapshot = snapshot => {
+    if (!snapshot || typeof snapshot !== 'object') {
+      return null
+    }
+
+    const nodes = {}
+
+    for (const [nodeId, position] of Object.entries(snapshot.nodes ?? {})) {
+      const mappedId = idMap.get(String(nodeId))
+
+      if (mappedId && position) {
+        nodes[mappedId] = {
+          x: Number(position.x) || 0,
+          y: Number(position.y) || 0
+        }
+      }
+    }
+
+    return {
+      nodes,
+      subtrees: snapshot.subtrees && typeof snapshot.subtrees === 'object'
+        ? {...snapshot.subtrees}
+        : {}
+    }
+  }
+
+  const importedLayoutLayers = payload.layoutLayers && typeof payload.layoutLayers === 'object'
+    ? {
+      active: String(payload.layoutLayers.active || LAYOUT_LAYER_DEFAULT),
+      [LAYOUT_LAYER_DEFAULT]: remapLayoutSnapshot(payload.layoutLayers.default),
+      [LAYOUT_LAYER_MANUAL]: remapLayoutSnapshot(payload.layoutLayers.manual),
+      custom: (Array.isArray(payload.layoutLayers.custom)
+        ? payload.layoutLayers.custom
+        : [])
+        .map(layer => ({
+          id: String(layer?.id || ''),
+          label: String(layer?.label || 'Layout'),
+          snapshot: remapLayoutSnapshot(layer?.snapshot)
+        }))
+        .filter(layer => layer.id && layer.snapshot)
+    }
+    : undefined
+
   skillTreeStore.saveSkillTree(
     id,
     nodes,
@@ -12876,7 +13398,9 @@ function importSkillTree(payload, fileName = '') {
     importedCollapsed,
     importedSnapshots,
     importedSelfCollapsed,
-    masteryMax
+    masteryMax,
+    undefined,
+    importedLayoutLayers
   )
 
   // Composition übernehmen: neue Exporte tragen `subtrees`; Altdateien
@@ -14254,6 +14778,12 @@ async function uploadSkillImageFile(file) {
 // region CLASS NODE IMAGE
 
 const showClassImageDeleteConfirm = ref(false)
+const showManualLayoutResetConfirm = ref(false)
+const showLayoutRenameDialog = ref(false)
+const layoutRenameId = ref('')
+const layoutRenameValue = ref('')
+const showLayoutDeleteConfirm = ref(false)
+const layoutDeleteId = ref('')
 const classImageTrashHint = ref(false)
 const classImageFileInput = ref(null)
 let classImageTrashTimer = null
@@ -14356,6 +14886,23 @@ function confirmClassImageDelete() {
 
 function handleNodesChange(changes) {
   changes.forEach(change => {
+    // Manuelles Ziehen in Default übernimmt die Manuell-Ebene; Layout- und
+    // Snapshot-Anwendungen sind ausgenommen.
+    if (
+      change.type === 'position' &&
+      change.position &&
+      isEditMode.value &&
+      !layoutRenderLock.value &&
+      performance.now() >= layoutLayerApplyUntil
+    ) {
+      adoptManualLayoutLayer()
+
+      if (layoutActiveLayer.value !== LAYOUT_LAYER_DEFAULT) {
+        layoutLayerDirty.value = true
+        scheduleLayoutLayerCommit()
+      }
+    }
+
     // Karten/Frames sind keine Skill-Nodes: Position/Größe werden separat
     // gepflegt. Beim (Multi-)Drag aktualisieren wir nur den lokalen
     // Override; in den Store schreibt erst der Drag-Stop.
@@ -14851,7 +15398,8 @@ let autoLayoutTimer = null
 function scheduleAutoLayout() {
   if (
     skillTreeSettingsStore.layoutAuto !== 'auto' ||
-    !isEditMode.value
+    !isEditMode.value ||
+    layoutActiveLayer.value !== LAYOUT_LAYER_DEFAULT
   ) {
     return
   }
@@ -14865,13 +15413,333 @@ function scheduleAutoLayout() {
 
     if (
       skillTreeSettingsStore.layoutAuto !== 'auto' ||
-      !isEditMode.value
+      !isEditMode.value ||
+      layoutActiveLayer.value !== LAYOUT_LAYER_DEFAULT
     ) {
       return
     }
 
     layoutNodes()
   }, 400)
+}
+
+function snapshotLayoutPositions() {
+  const positions = {}
+  const subtrees = {}
+
+  for (const node of nodes.value) {
+    positions[node.id] = {
+      x: node.position.x,
+      y: node.position.y
+    }
+  }
+
+  for (const entry of activeSubtreeEntries.value) {
+    if (entry.frameOrigin) {
+      subtrees[entry.id] = {
+        x: entry.frameOrigin.x,
+        y: entry.frameOrigin.y
+      }
+    }
+  }
+
+  return {nodes: positions, subtrees}
+}
+
+/** Verwaiste Node-IDs (gelöschte Nodes) aus den Snapshots entfernen. */
+function pruneLayoutSnapshot(snapshot, knownIds) {
+  if (!snapshot?.nodes) {
+    return snapshot
+  }
+
+  const nodes = {}
+
+  for (const [nodeId, position] of Object.entries(snapshot.nodes)) {
+    if (knownIds.has(nodeId)) {
+      nodes[nodeId] = position
+    }
+  }
+
+  return {nodes, subtrees: snapshot.subtrees ?? {}}
+}
+
+function pruneLayoutLayerSnapshots() {
+  const knownIds = new Set(nodes.value.map(node => node.id))
+
+  layoutLayerSnapshots.value = {
+    [LAYOUT_LAYER_DEFAULT]: pruneLayoutSnapshot(
+      layoutLayerSnapshots.value[LAYOUT_LAYER_DEFAULT],
+      knownIds
+    ),
+    [LAYOUT_LAYER_MANUAL]: pruneLayoutSnapshot(
+      layoutLayerSnapshots.value[LAYOUT_LAYER_MANUAL],
+      knownIds
+    )
+  }
+
+  layoutCustomLayers.value = layoutCustomLayers.value.map(layer => ({
+    ...layer,
+    snapshot: pruneLayoutSnapshot(layer.snapshot, knownIds)
+  }))
+}
+
+function customLayoutLayer(layerId) {
+  return layoutCustomLayers.value.find(layer => layer.id === layerId) ?? null
+}
+
+function layoutSnapshotOf(layerId) {
+  return customLayoutLayer(layerId)?.snapshot ??
+    layoutLayerSnapshots.value[layerId] ??
+    null
+}
+
+function layoutLayerExists(layerId) {
+  return layerId === LAYOUT_LAYER_DEFAULT ||
+    layerId === LAYOUT_LAYER_MANUAL ||
+    Boolean(customLayoutLayer(layerId))
+}
+
+function setLayoutSnapshot(layerId, snapshot) {
+  const custom = customLayoutLayer(layerId)
+
+  if (custom) {
+    layoutCustomLayers.value = layoutCustomLayers.value.map(layer =>
+      layer.id === layerId ? {...layer, snapshot} : layer
+    )
+
+    return
+  }
+
+  layoutLayerSnapshots.value = {
+    ...layoutLayerSnapshots.value,
+    [layerId]: snapshot
+  }
+}
+
+function scheduleLayoutLayersSave() {
+  if (layoutLayerSaveTimer) {
+    clearTimeout(layoutLayerSaveTimer)
+  }
+
+  layoutLayerSaveTimer = setTimeout(() => {
+    layoutLayerSaveTimer = null
+    saveSkillTree()
+  }, 250)
+}
+
+function scheduleLayoutLayerCommit() {
+  if (layoutLayerCommitTimer) {
+    clearTimeout(layoutLayerCommitTimer)
+  }
+
+  layoutLayerCommitTimer = setTimeout(() => {
+    layoutLayerCommitTimer = null
+
+    if (layoutActiveLayer.value !== LAYOUT_LAYER_DEFAULT) {
+      commitLayoutLayer(layoutActiveLayer.value)
+    }
+  }, 200)
+}
+
+/** Aktuelle Positionen in die angegebene Ebene schreiben. */
+function commitLayoutLayer(layer = layoutActiveLayer.value, markClean = false) {
+  setLayoutSnapshot(layer, snapshotLayoutPositions())
+
+  if (markClean && layoutActiveLayer.value === layer) {
+    layoutLayerDirty.value = false
+  }
+
+  scheduleLayoutLayersSave()
+}
+
+function applyLayoutSnapshot(snapshot) {
+  if (!snapshot?.nodes) {
+    return
+  }
+
+  // Positions-Updates aus dem Snapshot sind kein manueller Drag.
+  layoutLayerApplyUntil = performance.now() + 250
+
+  nodes.value = nodes.value.map(node => {
+    const target = snapshot.nodes[node.id]
+
+    return target
+      ? {...node, position: {x: target.x, y: target.y}}
+      : node
+  })
+
+  const mainTreeId = activeSkillTreeId.value
+
+  if (mainTreeId) {
+    for (const [subTreeId, target] of Object.entries(snapshot.subtrees ?? {})) {
+      skillTreeStore.moveSubtree(mainTreeId, subTreeId, {
+        x: target.x,
+        y: target.y
+      })
+    }
+  }
+
+  nextTick(updateNodeInternals)
+}
+
+/** Zwischen Default, Manuell und eigenen Layouts umschalten. */
+function activateLayoutLayer(layer) {
+  const target = layoutLayerExists(layer) ? layer : LAYOUT_LAYER_DEFAULT
+
+  if (target === layoutActiveLayer.value) {
+    return
+  }
+
+  // Beim Verlassen einer bearbeitbaren Ebene den letzten Stand sichern.
+  if (layoutActiveLayer.value !== LAYOUT_LAYER_DEFAULT) {
+    if (layoutLayerCommitTimer) {
+      clearTimeout(layoutLayerCommitTimer)
+      layoutLayerCommitTimer = null
+    }
+
+    commitLayoutLayer(layoutActiveLayer.value, true)
+  }
+
+  // Erste Nutzung: aktuelle Positionen als Ausgangspunkt übernehmen.
+  if (!layoutSnapshotOf(target)) {
+    setLayoutSnapshot(target, snapshotLayoutPositions())
+  }
+
+  layoutActiveLayer.value = target
+  layoutLayerDirty.value = false
+  applyLayoutSnapshot(layoutSnapshotOf(target))
+  scheduleLayoutLayersSave()
+  saveSkillTree()
+}
+
+/**
+ * Erster manueller Positions-Drag in Default: Manuell-Ebene übernehmen,
+ * Default bleibt unangetastet.
+ */
+function adoptManualLayoutLayer() {
+  if (
+    layoutActiveLayer.value !== LAYOUT_LAYER_DEFAULT ||
+    performance.now() < layoutLayerApplyUntil
+  ) {
+    return
+  }
+
+  if (!layoutLayerSnapshots.value[LAYOUT_LAYER_MANUAL]) {
+    layoutLayerSnapshots.value = {
+      ...layoutLayerSnapshots.value,
+      [LAYOUT_LAYER_MANUAL]: snapshotLayoutPositions()
+    }
+  }
+
+  layoutActiveLayer.value = LAYOUT_LAYER_MANUAL
+  layoutLayerDirty.value = true
+  scheduleLayoutLayersSave()
+
+  Notify.create({
+    type: 'info',
+    message: 'Manuelles Layout aktiv – Änderungen werden dort gespeichert.',
+    timeout: 1600
+  })
+}
+
+function handleLayoutNodeDragStop() {
+  if (layoutActiveLayer.value !== LAYOUT_LAYER_DEFAULT) {
+    commitLayoutLayer(layoutActiveLayer.value, true)
+  }
+}
+
+/** Eigenes Layout hinzufügen (ab Layout 2, Default = 0, Manuell = 1). */
+function addLayoutLayer() {
+  const id = `layout-${Date.now().toString(36)}`
+  const label = `Layout ${layoutCustomLayers.value.length + 2}`
+
+  if (layoutActiveLayer.value !== LAYOUT_LAYER_DEFAULT) {
+    commitLayoutLayer(layoutActiveLayer.value, true)
+  }
+
+  layoutCustomLayers.value = [
+    ...layoutCustomLayers.value,
+    {id, label, snapshot: snapshotLayoutPositions()}
+  ]
+  layoutActiveLayer.value = id
+  layoutLayerDirty.value = false
+  scheduleLayoutLayersSave()
+  saveSkillTree()
+}
+
+function startLayoutRename(layer) {
+  layoutRenameId.value = layer.value
+  layoutRenameValue.value = layer.label
+  showLayoutRenameDialog.value = true
+}
+
+function confirmLayoutRename() {
+  const label = layoutRenameValue.value.trim()
+
+  if (label) {
+    layoutCustomLayers.value = layoutCustomLayers.value.map(layer =>
+      layer.id === layoutRenameId.value ? {...layer, label} : layer
+    )
+    scheduleLayoutLayersSave()
+    saveSkillTree()
+  }
+
+  showLayoutRenameDialog.value = false
+  layoutRenameId.value = ''
+  layoutRenameValue.value = ''
+}
+
+function requestLayoutDelete(layer) {
+  layoutDeleteId.value = layer.value
+  showLayoutDeleteConfirm.value = true
+}
+
+function confirmLayoutDelete() {
+  const id = layoutDeleteId.value
+
+  if (id && customLayoutLayer(id)) {
+    if (layoutActiveLayer.value === id) {
+      activateLayoutLayer(LAYOUT_LAYER_DEFAULT)
+    }
+
+    layoutCustomLayers.value = layoutCustomLayers.value.filter(
+      layer => layer.id !== id
+    )
+
+    scheduleLayoutLayersSave()
+    saveSkillTree()
+  }
+
+  showLayoutDeleteConfirm.value = false
+  layoutDeleteId.value = ''
+}
+
+/** Manuell auf den Default-Stand zurücksetzen. */
+function resetManualLayoutLayer() {
+  const snapshot = layoutSnapshotOf(LAYOUT_LAYER_DEFAULT) ??
+    snapshotLayoutPositions()
+
+  setLayoutSnapshot(LAYOUT_LAYER_MANUAL, snapshot)
+  layoutActiveLayer.value = LAYOUT_LAYER_MANUAL
+  layoutLayerDirty.value = false
+  applyLayoutSnapshot(snapshot)
+  scheduleLayoutLayersSave()
+  saveSkillTree()
+}
+
+function confirmManualLayoutReset() {
+  showManualLayoutResetConfirm.value = false
+  resetManualLayoutLayer()
+}
+
+/** Default-Ebene mit dem aktuell gewählten Layout-Preset neu erzeugen. */
+function resetDefaultLayoutLayer() {
+  confirmLayout()
+}
+
+function handleLayoutLayerReorder() {
+  scheduleLayoutLayersSave()
+  saveSkillTree()
 }
 
 function confirmLayout() {
@@ -16164,9 +17032,22 @@ async function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) 
   updateNodeInternals()
   await nextTick()
 
+  // Vor dem Layout die aktive Manuell-/Custom-Ebene sichern, damit die
+  // Animation nicht in deren Snapshot geschrieben wird.
+  if (layoutActiveLayer.value !== LAYOUT_LAYER_DEFAULT) {
+    if (layoutLayerCommitTimer) {
+      clearTimeout(layoutLayerCommitTimer)
+      layoutLayerCommitTimer = null
+    }
+
+    commitLayoutLayer(layoutActiveLayer.value, true)
+  }
+
   if (selected.startsWith('universe-')) {
     if (treeMode.value === 'universe') {
       layoutUniverseNodes(selected)
+      layoutActiveLayer.value = LAYOUT_LAYER_DEFAULT
+      nextTick(() => commitLayoutLayer(LAYOUT_LAYER_DEFAULT))
       releaseLayoutRender()
 
       return
@@ -16625,6 +17506,8 @@ async function layoutNodes(strategy = skillTreeSettingsStore.skillLayoutPreset) 
       scheduleTreeFit()
     }
 
+    layoutActiveLayer.value = LAYOUT_LAYER_DEFAULT
+    nextTick(() => commitLayoutLayer(LAYOUT_LAYER_DEFAULT))
     releaseLayoutRender()
   }
 
@@ -20972,6 +21855,17 @@ body.body--dark .skill-learn-bar__progress {
   display: inline-flex;
 }
 
+// Mobil: dezenter Trenner rechts von „Skilltrees verwalten“.
+.skill-tree-toolbar__mobile-sep {
+  align-self: center;
+
+  height: 20px;
+  min-height: 20px;
+  margin: 0 2px;
+
+  opacity: 0.28;
+}
+
 // Desktop: Wrapper verhält sich unsichtbar, die Kinder bleiben direkt in
 // der Toolbar. Mobil wird daraus die zweite Zeile.
 .skill-tree-toolbar__edit-row {
@@ -20991,13 +21885,34 @@ body.body--dark .skill-learn-bar__progress {
   min-height: 26px;
   padding: 0 !important;
 
-  background: #f5f5f5 !important;
-  color: #374151 !important;
+  // Neues Default: gleiche Optik wie „Verbindungen umwandeln“ unter Auswahl.
+  background: color-mix(in srgb, var(--q-primary) 38%, transparent) !important;
+  color: rgba(255, 255, 255, 0.8) !important;
 
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--skill-tree-toolbar-accent-border);
   border-radius: 0 0 10px 10px;
 
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+
+  &:hover {
+    background: var(--skill-tree-toolbar-accent-hover) !important;
+    color: #ffffff !important;
+  }
+
+  &--active {
+    background: var(--q-primary) !important;
+    color: #ffffff !important;
+
+    border-color: var(--skill-tree-toolbar-accent-border);
+  }
+}
+
+// Optionales Alt-Design (Settings → UI): grauer Rahmen/Hintergrund.
+.skill-tree--subtree-legacy .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
+  background: #f5f5f5 !important;
+  color: #374151 !important;
+
+  border-color: #d1d5db;
 
   &:hover {
     background: #ececec !important;
@@ -21011,7 +21926,7 @@ body.body--dark .skill-learn-bar__progress {
   }
 }
 
-body.body--dark .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
+body.body--dark .skill-tree--subtree-legacy .skill-tree-toolbar .skill-tree-toolbar__subtree-btn {
   background: #2a2a2a !important;
   color: #f0f0f0 !important;
 
@@ -22043,6 +22958,67 @@ body.body--dark .skill-tree-toolbar .skill-tree-toolbar__tree-btn {
   text-transform: uppercase;
 
   opacity: 0.7;
+}
+
+:global(.skill-layout-menu__layers) {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+
+  margin: 0 -6px;
+}
+
+:global(.skill-layout-menu__layers-head) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+:global(.skill-layout-menu__layers--custom) {
+  margin: 0;
+}
+
+:global(.skill-layout-menu__layer-drag) {
+  cursor: grab;
+
+  opacity: 0.55;
+
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+:global(.skill-layout-menu__layer--drag-ghost) {
+  opacity: 0.35;
+}
+
+:global(.skill-layout-menu__layer) {
+  min-height: 28px;
+  border-radius: 6px;
+
+  font-size: 12px;
+}
+
+:global(.skill-layout-menu__layer--active) {
+  background: color-mix(in srgb, var(--q-primary) 12%, transparent);
+}
+
+:global(.skill-layout-menu__layer--add) {
+  opacity: 0.65;
+}
+
+:global(.skill-layout-menu__layer-actions) {
+  display: flex;
+  flex-direction: row;
+  gap: 0;
+}
+
+:global(.skill-layout-menu__layer-state) {
+  margin-left: 3px;
+
+  font-size: 10.5px;
+
+  opacity: 0.6;
 }
 
 :global(.skill-layout-menu__hint),

@@ -78,44 +78,22 @@
           </q-btn>
         </div>
 
-        <q-banner
+        <ConnectFolderDialog
           v-if="needsReconnect"
-          dense
-          class="bg-warning text-black q-mt-sm rounded-borders"
-        >
-          Die Verbindung zum Musikordner ist getrennt.
-          <template #action>
-            <q-btn
-              flat
-              dense
-              color="black"
-              label="Erneut verbinden"
-              @click="reconnect"
-            />
-          </template>
-        </q-banner>
+          label="Die Verbindung zum Musikordner ist getrennt."
+          cta="Erneut verbinden"
+          class="q-mt-sm"
+          @connect="reconnect"
+        />
 
-        <q-banner
+        <ConnectFolderDialog
           v-else-if="!store.directoryName"
-          dense
-          class="bg-grey-8 text-white q-mt-sm rounded-borders"
-        >
-          <span v-if="supportsFileSystemAccess">
-            Noch kein Musikordner verbunden.
-          </span>
-          <span v-else>
-            Dieser Browser unterstützt keinen lokalen Ordnerzugriff.
-          </span>
-          <template v-if="supportsFileSystemAccess" #action>
-            <q-btn
-              flat
-              dense
-              color="white"
-              label="Ordner verbinden"
-              @click="connect"
-            />
-          </template>
-        </q-banner>
+          label="Noch kein Musikordner verbunden."
+          cta="Ordner verbinden"
+          :supported="supportsFileSystemAccess"
+          class="q-mt-sm"
+          @connect="connect"
+        />
       </q-card-section>
 
       <!-- TABS + Playlist-Aktionen (rechts, auf Tab-Höhe) -->
@@ -1136,6 +1114,7 @@ import MusicDisplaySettingsButton from '@/components/music/MusicDisplaySettingsB
 import EditTrackDialog from '@/components/music/EditTrackDialog.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useTrackMetadataEditor} from '@/composables/useTrackMetadataEditor'
+import ConnectFolderDialog from '@/components/localFiles/ConnectFolderDialog.vue'
 import {fileSystemService} from '@/services/files/fileSystemService'
 import {
   fetchPlaylistItems,

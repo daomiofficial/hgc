@@ -603,6 +603,13 @@
     }
   },
   "home": {
+    "quickAccess": {
+      "title": "Schnellzugriff",
+      "video": "Videobibliothek",
+      "music": "Musikbibliothek",
+      "journal": "Journal",
+      "sources": "Quellen"
+    },
     "projects": {
       "tools": {
         "info": "Von Daomi entwickelte Tools, um dein Selbstcoaching auf verschiedene Werkzeuge auszulagern.",

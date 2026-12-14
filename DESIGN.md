@@ -60,6 +60,7 @@ Labels über i18n, keine hartkodierten `ok`/`close`.
 | `RichTextInput.vue` | `components/general/` | q-editor-Wrapper (Toolbar, Farben, CSV-Tabelle, Mehrfachauswahl); Toolbar dicht, Buttons 22 px ohne Padding |
 | `RichTextView.vue` | `components/general/` | Ausgabe: DOMPurify, Collapse (`collapsible`, `collapsedLines`) |
 | `MiniInfoIcon.vue` | `components/general/` | Inline-Info-Icon mit Tooltip (max. 260 px), `text` + `size` |
+| `ConnectFolderDialog.vue` | `components/localFiles/` | Vollflächige Verbinde-Section: `label` oben, Pseudo-CTA darunter, ganze Fläche = `q-btn` (Hover/Ripple von Quasar); Props `label`, `cta`, `supported`, `unsupportedLabel`, `color`, `textColor`; Event `connect` |
 
 ### 2.3 Buttons & Toggles
 

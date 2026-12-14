@@ -28,7 +28,7 @@
           <template v-if="currentTrack">
             <!-- Cover/Video: Audio bleibt primär, Video ist der zweite Blick. -->
             <q-btn-toggle
-              v-model="mediaView"
+              v-model="stageSelection"
               :options="mediaViewOptions"
               dense
               no-caps
@@ -383,6 +383,7 @@ import EditTrackDialog from '@/components/music/EditTrackDialog.vue'
 import {useTrackMetadataEditor} from '@/composables/useTrackMetadataEditor'
 
 import {getVideoSource, useMusicPlayer} from '@/composables/useMusicPlayer'
+import {useMusicStage} from '@/composables/useMusicStage'
 import {useMusicCover} from '@/composables/useMusicCover'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
@@ -456,10 +457,17 @@ const {
 const currentVideo = computed(() => getVideoSource(currentTrack.value))
 
 /*
- * Anzeige links: Cover (Default) oder Video. Audio bleibt primär, das
- * Video ist nur bei Titeln mit Video-Quelle wählbar.
+ * Anzeige links: Cover (Default) oder Video. Der Zustand liegt im gemeinsamen
+ * Stage-Composable, damit die Player-Leiste dieselbe Bühne umschalten kann.
  */
-const mediaView = ref('cover')
+const {
+  mediaView,
+  stageSelection,
+  switchTime,
+  switchAutoplay,
+  setMediaView,
+  markVideoPlayback
+} = useMusicStage()
 const mediaViewOptions = computed(() => [
   {label: 'Cover', value: 'cover', class: 'toolbar-btn'},
   {
@@ -527,9 +535,10 @@ function adoptMusicMiniPlayer() {
 
   const state = readMiniPlayerState()
 
-  videoStart.value = Math.max(0, Math.floor(Number(state?.currentTime) || 0))
-  videoAutoplay.value = state?.playing !== false
-  mediaView.value = 'video'
+  setMediaView('video', {
+    time: Math.max(0, Math.floor(Number(state?.currentTime) || 0)),
+    autoplay: state?.playing !== false
+  })
   closeVideoMiniPlayer()
 }
 
@@ -552,41 +561,66 @@ watch(videoHandoff, payload => {
     return
   }
 
-  videoStart.value = Math.max(0, Math.floor(payload.currentTime))
-  videoAutoplay.value = payload.playing
-  mediaView.value = 'video'
+  setMediaView('video', {
+    time: Math.max(0, Math.floor(payload.currentTime)),
+    autoplay: payload.playing
+  })
 })
 
-// Video-Modus auf der Music-Page: der Mini-Player weicht (kein Doppelbild).
-watch(mediaView, view => {
-  if (view !== 'video') {
-    // Zurück auf Cover: nächstes Video startet wieder bei 0 ohne Autoplay.
-    videoStart.value = 0
-    videoAutoplay.value = false
+/*
+ * Bühnenwechsel: Video-Start aus `switchTime` (+ Autoplay-Wunsch), beim
+ * Zurückwechseln Audio an die geschätzte Video-Sekunde setzen.
+ * `musicMediaSwitchMode` entscheidet: weiter oder von vorn.
+ */
+watch(mediaView, (view, previous) => {
+  const mode = storeConfig.settings.musicMediaSwitchMode
+
+  if (view === 'video') {
+    const start = mode === 'continue' ? switchTime.value : 0
+
+    videoStart.value = Math.max(0, Math.floor(start))
+    videoAutoplay.value = switchAutoplay.value ?? false
+    markVideoPlayback(videoStart.value, videoAutoplay.value)
+
+    if (miniPlayerOpen.value &&
+      isSameVideo(miniPlayerVideo.value, currentVideo.value)) {
+      const state = readMiniPlayerState()
+
+      videoStart.value = Math.max(0, Math.floor(Number(state?.currentTime) || 0))
+      videoAutoplay.value = state?.playing !== false
+      markVideoPlayback(videoStart.value, videoAutoplay.value)
+      closeVideoMiniPlayer()
+    }
+
     return
   }
 
-  if (!miniPlayerOpen.value) {
-    return
+  // Cover: nächstes Video startet wieder bei 0 ohne Autoplay. Das Audio-Seek
+  // beim Zurückwechseln erledigt `switchStage()` im Stage-Composable.
+  if (previous === 'video') {
+    markVideoPlayback(0, false)
   }
 
-  if (!isSameVideo(miniPlayerVideo.value, currentVideo.value)) {
-    return
-  }
-
-  const state = readMiniPlayerState()
-  videoStart.value = Math.max(0, Math.floor(Number(state?.currentTime) || 0))
-  videoAutoplay.value = state?.playing !== false
-  closeVideoMiniPlayer()
+  videoStart.value = 0
+  videoAutoplay.value = false
 })
 
-// Titel ohne Video: zurück auf Cover, damit der Toggle nie ins Leere zeigt.
+// Titelwechsel: Video-Zustand zurücksetzen; ohne Videoquelle zurück aufs Cover.
 watch(currentVideo, video => {
   videoStart.value = 0
   videoAutoplay.value = false
 
   if (!video) {
-    mediaView.value = 'cover'
+    if (mediaView.value === 'video') {
+      setMediaView('cover')
+    }
+
+    return
+  }
+
+  if (mediaView.value === 'cover' &&
+    storeConfig.settings.musicPreferredMedia === 'video') {
+    setMediaView('video', {time: 0, autoplay: false})
   }
 })
 const {
@@ -599,6 +633,29 @@ const {
 
 const storeConfig = useStoreConfig()
 const musicStore = useStoreMusicLibrary()
+
+/*
+ * Bevorzugte Bühne (Gerät): Die Music-Seite merkt sich Cover/Video und
+ * startet beim nächsten Öffnen mit der Wahl aus den Anzeige-Einstellungen.
+ */
+watch(mediaView, view => {
+  const preferred = view === 'video' ? 'video' : 'cover'
+
+  if (storeConfig.settings.musicPreferredMedia !== preferred) {
+    storeConfig.settings.musicPreferredMedia = preferred
+    storeConfig.saveStore?.()
+  }
+})
+
+/*
+ * Erster Aufbau: bevorzugte Bühne anwenden (Video nur mit Videoquelle).
+ * Weitere Wechsel regelt der `currentVideo`-Watcher oben.
+ */
+if (currentVideo.value &&
+  storeConfig.settings.musicPreferredMedia === 'video') {
+  setMediaView('video', {time: 0, autoplay: false})
+}
+
 const layoutHeaderStore = useLayoutHeaderStore()
 
 // App-Header versteckt? Dann erscheinen die Direktzugänge im Playlist-Kopf.

@@ -440,7 +440,7 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
     return writeTreeRecord(skillTreeId, tree).changed
   }
 
-  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}, collapsedNodes, collapsedSnapshots, selfCollapsedNodes, masteryMax, xpMax) {
+  function saveSkillTree(skillTreeId, nodes, edges, version, edgeOverrides = {}, collapsedNodes, collapsedSnapshots, selfCollapsedNodes, masteryMax, xpMax, layoutLayers) {
     const existing = savedTrees.value.trees[skillTreeId] ?? {}
 
     const next = {
@@ -494,7 +494,13 @@ export const useSkillTreeStore = defineStore('skilltree', () => {
       // verkleinert. Die Composition bleibt beim normalen Speichern
       // unangetastet und wird separat über die Subtree-Helfer gepflegt.
       territory: expandTerritory(existing.territory, nodes),
-      composition: existing.composition ?? {subtrees: []}
+      composition: existing.composition ?? {subtrees: []},
+
+      // Positions-Ebenen (Default/Manuell). Ohne Argument bleibt der Stand
+      // erhalten (Import/Seed/Aufrufer, die das Feld nicht kennen).
+      layoutLayers: layoutLayers === undefined
+        ? existing.layoutLayers
+        : cloneJson(layoutLayers)
     }
 
     writeTreeRecord(skillTreeId, next)

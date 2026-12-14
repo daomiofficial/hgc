@@ -120,6 +120,14 @@ export const useStoreConfig = defineStore(
       // Musikbibliothek: zuletzt offener Tab ('tracks' | 'playlists', pro Gerät).
       musicLibraryTab: 'tracks',
 
+      // Musik-Seite: bevorzugte Bühne ('cover' | 'video'). Global für die
+      // Music-Page; betrifft nur Titel mit Videoquelle.
+      musicPreferredMedia: 'cover',
+
+      // Beim Wechsel Audio ↔ Video: 'continue' = gleiche Sekunde,
+      // 'restart' = beide starten von vorn.
+      musicMediaSwitchMode: 'continue',
+
       // Storyline: gezogene Höhe des Eingabebereichs (px); 0 = natürliche
       // Höhe. hgc-config ist bewusst nicht im Sync → gilt pro Gerät.
       storylineComposerHeight: 0,
@@ -369,6 +377,12 @@ export const useStoreConfig = defineStore(
 
       settings.musicLibraryTab =
         settings.musicLibraryTab === 'playlists' ? 'playlists' : 'tracks'
+
+      settings.musicPreferredMedia =
+        settings.musicPreferredMedia === 'video' ? 'video' : 'cover'
+
+      settings.musicMediaSwitchMode =
+        settings.musicMediaSwitchMode === 'restart' ? 'restart' : 'continue'
 
       // Storyline: Composer-Höhe; 0 = natürlich, sonst 120–900 px.
       const composerHeight = Number(settings.storylineComposerHeight)

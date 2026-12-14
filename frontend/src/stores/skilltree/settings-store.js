@@ -158,6 +158,8 @@ export const useSkillTreeSettingsStore = defineStore(
       uiTreeSelectBorder: 'none',
       uiToolbarBackground: 'default',
       uiToolbarBlur: 0,
+      // Optionales Alt-Design für den Subtree-Drag-Button (grau statt Primary).
+      subtreeLegacyDesign: false,
       // Vom Nutzer erstellte Skilltrees (nur Metadaten, Inhalte liegen
       // im Skilltree-Store unter hgc-skilltrees).
       customSkillTrees: {},
@@ -268,6 +270,7 @@ export const useSkillTreeSettingsStore = defineStore(
     const uiTreeSelectBorder = ref(defaults.uiTreeSelectBorder)
     const uiToolbarBackground = ref(defaults.uiToolbarBackground)
     const uiToolbarBlur = ref(defaults.uiToolbarBlur)
+    const subtreeLegacyDesign = ref(defaults.subtreeLegacyDesign)
     const customSkillTrees = ref({...defaults.customSkillTrees})
     const customTemplates = ref({...defaults.customTemplates})
     const workoutSkillPlaylist = ref([...defaults.workoutSkillPlaylist])
@@ -612,6 +615,7 @@ export const useSkillTreeSettingsStore = defineStore(
         : (legacyOpacity && !Number.isFinite(Number(saved.uiToolbarBlur))
           ? 6
           : defaults.uiToolbarBlur)
+      subtreeLegacyDesign.value = saved.subtreeLegacyDesign === true
 
       // Defensiv: Nur ein echtes Objekt mit brauchbaren Einträgen übernehmen.
       // Eine kaputte Struktur darf die Tree-Auswahl nicht unbrauchbar machen.
@@ -872,6 +876,7 @@ export const useSkillTreeSettingsStore = defineStore(
         uiTreeSelectBorder: uiTreeSelectBorder.value,
         uiToolbarBackground: uiToolbarBackground.value,
         uiToolbarBlur: uiToolbarBlur.value,
+        subtreeLegacyDesign: subtreeLegacyDesign.value,
         customSkillTrees: customSkillTrees.value,
         customTemplates: customTemplates.value,
         workoutSkillPlaylist: workoutSkillPlaylist.value,
@@ -994,6 +999,7 @@ export const useSkillTreeSettingsStore = defineStore(
       uiTreeSelectBorder.value = defaults.uiTreeSelectBorder
       uiToolbarBackground.value = defaults.uiToolbarBackground
       uiToolbarBlur.value = defaults.uiToolbarBlur
+      subtreeLegacyDesign.value = defaults.subtreeLegacyDesign
       customSkillTrees.value = {...defaults.customSkillTrees}
       customTemplates.value = {...defaults.customTemplates}
       workoutSkillPlaylist.value = [...defaults.workoutSkillPlaylist]
@@ -1083,6 +1089,7 @@ export const useSkillTreeSettingsStore = defineStore(
       uiTreeSelectBorder,
       uiToolbarBackground,
       uiToolbarBlur,
+      subtreeLegacyDesign,
       customSkillTrees,
       customTemplates,
       workoutSkillPlaylist,

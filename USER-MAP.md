@@ -165,6 +165,11 @@ requestPermission() (timeout: 30s) -> (UI) Fragt Nutzer nach Lesezugriff (führt
 Daten-Schicht:  
 indexedDB -> 2 keys (videoDirectory, musicDirectory) (enthalten Ordnername, file type) (direkter FSA-Key hidden by browser)  
 
+###### FILE LINK (new feature)
+json link that can hold any file, used to link together files:
+- link music: song + music video + lyrics + chords file
+- link research: multiple video files + audio files + pdf
+
 ###### Modul: Skilltree
 
 Skilltree.vue

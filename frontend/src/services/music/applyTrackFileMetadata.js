@@ -25,6 +25,7 @@ import {writeTrackMetadata} from '@/services/music/musicTagWriter'
  * @param {string} [options.fileName] Neuer Dateiname (nur wenn geändert)
  * @param {number} [options.rating] Bewertung 0–5
  * @param {string[]} [options.tags]
+ * @param {string[]|null} [options.genres] Chips → TCON (null = unverändert)
  * @param {boolean} [options.writeRating] POPM schreiben
  * @param {boolean} [options.writeTags] HGC-TAGS schreiben
  * @param {boolean} [options.rename] Datei umbenennen

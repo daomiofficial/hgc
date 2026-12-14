@@ -9,6 +9,7 @@
 export const hgcProjectsData = [
   {
     name: 'HGC Lifestyle Tools',
+    quickAccess: true,
     infoKey: 'home.projects.tools.info',
     badgeKey: 'home.projects.alpha',
     img: '../hgc_logo_cut.png',

@@ -90,6 +90,30 @@
                     <q-separator/>
                     <div class="q-pa-md q-gutter-sm full-width">
 
+                      <!-- DEV: Schnellzugriff (nur bei aktivem Dev-Schalter) -->
+                      <div
+                        v-if="member.quickAccess && storeConfig.settings.showDevTools"
+                        class="home-quick-access full-width"
+                      >
+                        <span class="home-quick-access__title">{{ $t('home.quickAccess.title') }}</span>
+
+                        <div class="home-quick-access__row">
+                          <q-btn
+                            v-for="action in quickAccessActions"
+                            :key="action.link"
+                            round
+                            dense
+                            flat
+                            size="sm"
+                            class="toolbar-btn"
+                            :to="action.link"
+                          >
+                            <q-icon :name="action.icon" size="18px"/>
+                            <q-tooltip>{{ $t(action.labelKey) }}</q-tooltip>
+                          </q-btn>
+                        </div>
+                      </div>
+
                       <!-- <List of Member Content Items> -->
                       <template
                         v-for="item in section.content"
@@ -317,6 +341,30 @@ const buildInfoLine = getBuildInfoLine()
 // Keys statt Texte: `$t` übersetzt beim Rendern (Sprachwechsel wirkt sofort).
 const projectsData = hgcProjectsData
 
+// Dev-Schnellzugriff oben in der HGC-Tools-Karte.
+const quickAccessActions = [
+  {
+    link: '/video-library',
+    icon: 'mdi-bookshelf',
+    labelKey: 'home.quickAccess.video'
+  },
+  {
+    link: '/music-library',
+    icon: 'mdi-playlist-music',
+    labelKey: 'home.quickAccess.music'
+  },
+  {
+    link: '/journal',
+    icon: 'mdi-notebook-outline',
+    labelKey: 'home.quickAccess.journal'
+  },
+  {
+    link: '/knowledge/sources',
+    icon: 'mdi-book-open-variant',
+    labelKey: 'home.quickAccess.sources'
+  }
+]
+
 // endregion VARIABLES
 
 // region FUNCTIONS
@@ -445,6 +493,38 @@ function solidColor (color) {
 .home-library-split :deep(.q-btn) {
   min-height: 40px;
   border-radius: 4px;
+}
+
+/* Dev-Schnellzugriff: eine Zeile, horizontal scrollbar nur bei Überlauf. */
+.home-quick-access {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.home-quick-access__title {
+  flex: none;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.home-quick-access__row {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.home-quick-access__row::-webkit-scrollbar {
+  display: none;
 }
 
 /* Dev-Tools-Schalter direkt unter dem letzten Button: voll breiter q-btn
