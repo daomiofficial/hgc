@@ -12,7 +12,7 @@
     <div class="algorithm-flow__facts">
       <div class="algorithm-flow__fact">
         <div class="algorithm-flow__fact-title">
-          Eingaben
+          {{ $t('algorithms.inputs') }}
         </div>
         <div class="algorithm-flow__chips">
           <q-chip
@@ -28,7 +28,7 @@
 
       <div class="algorithm-flow__fact">
         <div class="algorithm-flow__fact-title">
-          Filter
+          {{ $t('algorithms.filters') }}
         </div>
         <div class="algorithm-flow__chips">
           <q-chip
@@ -68,13 +68,13 @@
 
       <div class="algorithm-flow__tree">
         <div class="algorithm-flow__node algorithm-flow__node--root">
-          Kandidaten
+          {{ $t('algorithms.candidates') }}
         </div>
 
         <div class="algorithm-flow__arrow"/>
 
         <div class="algorithm-flow__node algorithm-flow__node--filter">
-          Filter anwenden
+          {{ $t('algorithms.applyFilter') }}
         </div>
 
         <div class="algorithm-flow__arrow"/>
@@ -89,7 +89,7 @@
             <div class="algorithm-flow__weight-head">
               <span>{{ row.label }}</span>
               <span class="algorithm-flow__weight-value">
-                {{ row.excluded ? 'ausgeschlossen' : formatPercent(row.percent) }}
+                {{ row.excluded ? $t('algorithms.excluded') : formatPercent(row.percent) }}
               </span>
             </div>
 
@@ -111,9 +111,7 @@
     </div>
 
     <div class="text-caption text-grey-6 algorithm-flow__hint">
-      Prozentwerte = Anteil an der Gewichtungssumme der gezeigten
-      Beispielwerte. Die echte Verteilung hängt von den vorhandenen
-      Kandidaten ab.
+      {{ $t('algorithms.hint') }}
     </div>
   </div>
 </template>

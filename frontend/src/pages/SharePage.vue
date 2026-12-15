@@ -20,7 +20,7 @@
       <q-spinner-dots size="42px" color="primary" />
 
       <div class="text-caption text-grey-7 q-mt-sm">
-        Link wird geladen …
+        {{ $t('share.page.loading') }}
       </div>
     </div>
 
@@ -50,7 +50,7 @@
           no-caps
           color="primary"
           icon="mdi-home-outline"
-          label="Zur Startseite"
+          :label="$t('share.page.backHome')"
           to="/home"
         />
       </q-card-section>
@@ -73,10 +73,10 @@
           <div class="text-caption text-grey-7">
             {{ entry?.label ?? share.kind }}
             <template v-if="share.ownerName">
-              · geteilt von {{ share.ownerName }}
+              {{ $t('share.page.sharedBy', {name: share.ownerName}) }}
             </template>
             <template v-else-if="share.guest">
-              · Gast-Link
+              {{ $t('share.page.guestLink') }}
             </template>
           </div>
 
@@ -110,7 +110,7 @@
 
       <q-card-section v-if="previewItems.length">
         <div class="text-overline text-grey-7 q-mb-xs">
-          Inhalt
+          {{ $t('share.page.content') }}
         </div>
 
         <div class="share-page__preview">
@@ -139,7 +139,7 @@
             v-if="remainingCount > 0"
             class="text-caption text-grey-7 q-mt-xs"
           >
-            … und {{ remainingCount }} weitere
+            {{ $t('share.page.more', {count: remainingCount}) }}
           </div>
         </div>
       </q-card-section>
@@ -156,7 +156,7 @@
             <q-icon name="mdi-clock-outline" />
           </template>
 
-          Gast-Link · gültig bis {{ formatDate(share.expiresAt) }}
+          {{ $t('share.page.guestValidUntil', {date: formatDate(share.expiresAt)}) }}
         </q-banner>
 
         <q-banner
@@ -168,7 +168,7 @@
             <q-icon name="mdi-history" />
           </template>
 
-          Älterer Workout-Link. Der Inhalt wird als neue Vorlage importiert.
+          {{ $t('share.page.legacy') }}
         </q-banner>
 
         <!-- ERFOLG -->
@@ -186,7 +186,7 @@
 
             <div class="col">
               <div class="text-weight-medium">
-                Import erfolgreich
+                {{ $t('share.page.importSuccess') }}
               </div>
 
               <div class="text-caption text-grey-7">
@@ -201,14 +201,14 @@
               no-caps
               color="primary"
               icon="mdi-open-in-app"
-              label="Öffnen"
+              :label="$t('share.page.open')"
               @click="openImported"
             />
 
             <q-btn
               flat
               no-caps
-              label="Weiter ansehen"
+              :label="$t('share.page.continueViewing')"
               @click="imported = null"
             />
           </div>
@@ -224,7 +224,7 @@
             no-caps
             color="primary"
             :icon="entry?.icon ?? 'mdi-download'"
-            :label="entry?.importLabel ?? 'Als Kopie importieren'"
+            :label="entry?.importLabel ?? $t('share.page.importCopy')"
             :loading="importing"
             @click="runImport"
           />
@@ -233,7 +233,7 @@
             flat
             no-caps
             icon="mdi-content-copy"
-            label="Link kopieren"
+            :label="$t('share.dialog.copyLink')"
             @click="copyShareUrl"
           />
 
@@ -242,7 +242,7 @@
           <q-btn
             flat
             no-caps
-            label="Meine Links"
+            :label="$t('share.dialog.myLinks')"
             to="/shares"
           />
         </div>
@@ -255,6 +255,7 @@
 import {computed, onMounted, ref} from 'vue'
 import {Notify} from 'quasar'
 import {useRoute, useRouter} from 'vue-router'
+import {useI18n} from 'vue-i18n'
 
 import {getShareKind} from '@/data/share/shareKinds'
 import {
@@ -267,6 +268,7 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const {t, locale: currentLocale} = useI18n()
 
 const loading = ref(true)
 const loadError = ref(null)
@@ -296,18 +298,18 @@ const remainingCount = computed(() =>
 
 const errorTitle = computed(() => {
   if (loadError.value?.code === 'share_expired') {
-    return 'Link abgelaufen'
+    return t('share.page.expired')
   }
 
   if (loadError.value?.code === 'share_revoked') {
-    return 'Link widerrufen'
+    return t('share.page.revoked')
   }
 
   if (!loadError.value?.code || loadError.value?.code === 'share_request_failed') {
-    return 'Link konnte nicht geladen werden'
+    return t('share.page.loadFailed')
   }
 
-  return 'Link nicht gefunden'
+  return t('share.page.notFound')
 })
 
 const errorIcon = computed(() => {
@@ -375,7 +377,7 @@ async function loadLegacyWorkout(id) {
     return {
       slug: id,
       kind: 'workout',
-      title: workout.name || 'Geteiltes Workout',
+      title: workout.name || t('share.page.sharedWorkout'),
       description: workout.description ?? '',
       payload: {
         name: workout.name,
@@ -412,13 +414,13 @@ async function runImport() {
 
     Notify.create({
       type: 'positive',
-      message: result?.message ?? 'Import erfolgreich.',
+      message: result?.message ?? t('share.page.importSuccess'),
       timeout: 3200
     })
   } catch (error) {
     Notify.create({
       type: 'negative',
-      message: error?.message ?? 'Der Inhalt konnte nicht importiert werden.',
+      message: error?.message ?? t('share.page.importFailed'),
       timeout: 5000
     })
   } finally {
@@ -441,8 +443,8 @@ async function copyShareUrl() {
   Notify.create({
     type: copied ? 'positive' : 'negative',
     message: copied
-      ? 'Link kopiert.'
-      : 'Der Link konnte nicht kopiert werden.',
+      ? t('share.errors.copied')
+      : t('share.errors.copyFailed'),
     timeout: 1800
   })
 }
@@ -458,7 +460,7 @@ function formatDate(value) {
     return '—'
   }
 
-  return new Intl.DateTimeFormat('de-DE', {
+  return new Intl.DateTimeFormat(currentLocale.value === 'de' ? 'de-DE' : 'en-US', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric'

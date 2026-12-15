@@ -84,7 +84,7 @@
 import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
-import {useRLGPagesStore} from "@/stores/RLG/page-store";
+import {useModulePageStore} from "@/composables/useModuleInstance";
 
 import {getNewNote} from "@/data/RLG/dataService";
 import {copyObject} from "@/data/RLG/dataUtils";
@@ -108,7 +108,7 @@ const props = defineProps({
 
 // framework
 const rlgSettingsStore = useRLGSettingsStore()
-const rlgPagesStore = useRLGPagesStore()
+const modulePageStore = useModulePageStore()
 
 // local
 const modelData = ref({})
@@ -127,7 +127,7 @@ const windowWidth = ref(window.innerWidth)
  * Load the data for the module once initially
  */
 onMounted(() => {
-  const entry = rlgPagesStore.findModule(props.id)
+  const entry = modulePageStore.findModule(props.id)
 
   if (entry?.data?.[0]) {
     modelData.value = entry.data[0]
@@ -139,11 +139,11 @@ onMounted(() => {
  * Every time the module is changed, write it into the local storage
  */
 watch(() => modelData.value, () => {
-  const entry = rlgPagesStore.findModule(props.id)
+  const entry = modulePageStore.findModule(props.id)
 
   if (entry?.data?.[0]) {
     entry.data[0].note = modelData.value.note
-    rlgPagesStore.saveStore()
+    modulePageStore.saveStore()
   }
 }, { deep: true })
 

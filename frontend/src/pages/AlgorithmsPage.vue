@@ -2,20 +2,17 @@
   <q-page>
     <wrapper-card>
       <wrapper-header
-        title="Algorithmen"
+        :title="$t('algorithms.title')"
         enable-back-button
         back-button-route-to="/system-map"
       >
         <template #info>
           <p class="q-mb-sm">
-            Hier siehst du die Entscheidungsbäume der zentralen Algorithmen
-            inklusive ihrer Gewichtungen in Prozent.
+            {{ $t('algorithms.info1') }}
           </p>
 
           <p class="q-mb-none">
-            Die Werte sind Beispielverteilungen. Die echte Verteilung hängt
-            von den vorhandenen Kandidaten ab und wird erst im Narrator
-            berechnet.
+            {{ $t('algorithms.info2') }}
           </p>
         </template>
       </wrapper-header>
@@ -25,7 +22,7 @@
           v-model="selectedId"
           outlined
           dense
-          label="Algorithmus"
+          :label="$t('algorithms.selectLabel')"
           :options="algorithmOptions"
           option-label="label"
           option-value="value"

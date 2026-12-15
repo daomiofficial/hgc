@@ -7,13 +7,13 @@
     <span
       class="q-mr-sm q-my-auto"
       style="line-height: 90%; font-size: 2.5vmin; text-align: left; font-weight: 300;"
-    >The</span>
+    >{{ $t('global.title.the') }}</span>
 
     <img
       class="q-mr-sm q-my-auto"
       style="width: 8vmin; height: auto"
       src="/hgc_logo_cut_leaf.png"
-      alt="Quasar logo"
+      :alt="$t('global.title.theHgc')"
     />
 
     <span

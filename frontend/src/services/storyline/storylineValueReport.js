@@ -198,7 +198,7 @@ function systemLines(store) {
   return [
     sleepLine(),
     `Level (${style}): ${labels.join(' → ')}`,
-    `Mastery-Anzeige: ${store.masteryDisplayMode === 'levels' ? '5 Stufen' : 'Balken'}`
+    `Mastery-Anzeige: ${store.masteryDisplayMode === 'levels' ? '5 Level' : 'Balken'}`
   ]
 }
 
@@ -273,7 +273,7 @@ export function buildValuesHtml(filter = '') {
   if (wanted === 'display') {
     blocks.push(`<p><strong>Anzeige</strong></p>${list([
       settingsLines(rates, store)[3],
-      `Mastery: ${store.masteryDisplayMode === 'levels' ? '5 Stufen' : 'Balken'}`
+      `Mastery: ${store.masteryDisplayMode === 'levels' ? '5 Level' : 'Balken'}`
     ])}`)
   }
 

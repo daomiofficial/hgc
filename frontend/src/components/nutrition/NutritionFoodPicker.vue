@@ -16,7 +16,7 @@
       outlined
       dense
       hide-bottom-space
-      :label="label"
+      :label="label || $t('nutrition.foodPicker.searchLabel')"
       class="food-picker__search"
       @filter="onFilter"
       @focus="onFocus"
@@ -56,7 +56,7 @@
               <q-badge
                 v-else-if="scope.opt.type === 'custom'"
                 color="primary"
-                label="Eigenes"
+                :label="$t('nutrition.page.customBadge')"
               />
             </q-item-label>
           </q-item-section>
@@ -68,12 +68,12 @@
                 dense
                 square
                 icon="mdi-history"
-                label="zuletzt"
+                :label="$t('nutrition.page.recently')"
                 color="grey-7"
                 text-color="white"
                 class="option-recent-chip"
               >
-                <q-tooltip>Zuletzt eingetragen</q-tooltip>
+                <q-tooltip>{{ $t('nutrition.page.recentlyTooltip') }}</q-tooltip>
               </q-chip>
 
               <q-btn
@@ -86,7 +86,7 @@
                 @click.stop.prevent="togglePin(scope.opt)"
               >
                 <q-tooltip>
-                  {{ scope.opt.pinned ? 'Pin entfernen' : 'Anpinnen' }}
+                  {{ scope.opt.pinned ? $t('nutrition.page.removePin') : $t('nutrition.page.pin') }}
                 </q-tooltip>
               </q-btn>
             </div>
@@ -97,7 +97,7 @@
 
     <div class="row items-center q-mt-sm q-gutter-none">
       <span class="text-caption food-picker__filter-label">
-        Nur Zustand anzeigen:
+        {{ $t('nutrition.foodPicker.stateFilter') }}
       </span>
 
       <q-chip
@@ -111,9 +111,9 @@
         :icon="isStateIncluded(filter.value) ? 'mdi-check' : undefined"
         @click="toggleStateFilter(filter.value)"
       >
-        {{ filter.label }}
+        {{ stateFilterLabel(filter.value) }}
 
-        <q-tooltip>{{ filter.description }}</q-tooltip>
+        <q-tooltip>{{ stateFilterDescription(filter.value) }}</q-tooltip>
       </q-chip>
 
       <q-btn
@@ -122,7 +122,7 @@
         dense
         no-caps
         size="sm"
-        label="Alle anzeigen"
+        :label="$t('nutrition.page.showAll')"
         class="toolbar-btn"
         @click="clearStateFilters"
       />
@@ -139,7 +139,7 @@
           dense
           hide-bottom-space
           suffix="g"
-          :label="gramsLabel"
+          :label="gramsLabel || $t('nutrition.page.amountEdible')"
         />
       </div>
 
@@ -149,7 +149,7 @@
           no-caps
           color="primary"
           icon="mdi-plus"
-          :label="addLabel"
+          :label="addLabel || $t('nutrition.page.add')"
           class="food-picker__add-btn"
           :disable="!selected || toNumber(grams) <= 0"
           @click="add"
@@ -161,24 +161,27 @@
 
 <script setup>
 import {computed, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
 
 import {STATE_BUCKET_COLORS} from '@/stores/nutrition/nutritionDefinitions'
 import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {STATE_FILTERS} from '@/services/nutrition/nutritionSearch'
 import {parseNutritionSearchInput} from '@/services/nutrition/nutritionSearchInput'
 
+const {t} = useI18n()
+
 defineProps({
   label: {
     type: String,
-    default: 'Lebensmittel suchen'
+    default: ''
   },
   gramsLabel: {
     type: String,
-    default: 'Menge (essbar)'
+    default: ''
   },
   addLabel: {
     type: String,
-    default: 'Hinzufügen'
+    default: ''
   }
 })
 
@@ -198,9 +201,17 @@ let requestId = 0
 
 const emptyText = computed(() => (
   searchQuery.value.trim() === ''
-    ? 'Kein Treffer'
-    : 'Kein Lebensmittel gefunden'
+    ? t('nutrition.page.noResults')
+    : t('nutrition.foodPicker.noFoodFound')
 ))
+
+function stateFilterLabel(value) {
+  return t(`nutrition.stateFilters.${value}.label`)
+}
+
+function stateFilterDescription(value) {
+  return t(`nutrition.stateFilters.${value}.description`)
+}
 
 function onFilter(query, update) {
   searchQuery.value = query

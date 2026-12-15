@@ -1,0 +1,450 @@
+/**
+ * Dailies-Seite (`hgc-dailies-page`): Modul-Konfigurationen, Normalisierung
+ * und Seed-Layout.
+ *
+ * Die Seite nutzt dieselbe Modulform wie die RLG-Seiten
+ * (`{id, type, data: [{...}]}`), damit bestehende Module unverändert über
+ * `ModuleSelector` gerendert werden können. Die `today-*`-Module speichern
+ * hier nur ihre Konfiguration; Inhalte lesen sie read-only aus den
+ * bestehenden Stores.
+ */
+
+import {RLG_MODULE_TYPE_OPTIONS} from '@/data/RLG/rlgModuleTypes'
+import {
+  normalizeContentItems,
+  resolveContentDisplay
+} from '@/data/dailies/contentItems'
+
+export const TODAY_BARS_KEYS = Object.freeze([
+  'dailies',
+  'quests',
+  'training',
+  'nutrition',
+  'sleep'
+])
+
+export const TODAY_DATA_TILES_KEYS = Object.freeze([
+  'sleep',
+  'activeDays',
+  'reps',
+  'xp',
+  'journal'
+])
+
+export const TODAY_RANDOM_CATEGORIES = Object.freeze([
+  'audio',
+  'video',
+  'journal',
+  'sources'
+])
+
+export const TODAY_MODULE_ICONS = Object.freeze({
+  'today-quote': 'mdi-format-quote-open',
+  'today-random': 'mdi-shuffle-variant',
+  'today-quick': 'mdi-lightning-bolt-outline',
+  'today-data': 'mdi-chart-timeline-variant',
+  'today-bars': 'mdi-target',
+  'today-focus': 'mdi-sitemap-outline',
+  'today-achievements': 'mdi-trophy-outline'
+})
+
+export const TODAY_MODULE_TYPES = Object.freeze([
+  'today-quote',
+  'today-random',
+  'today-quick',
+  'today-data',
+  'today-bars',
+  'today-focus',
+  'today-achievements'
+])
+
+export const DAILIES_MODULE_ICONS = Object.freeze({
+  ...Object.fromEntries(
+    RLG_MODULE_TYPE_OPTIONS.map(option => [option.value, option.icon])
+  ),
+  ...TODAY_MODULE_ICONS
+})
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+// region TODAY CONFIG
+
+/**
+ * Liest die Bar-Schalter ohne Mutation (für Computeds/Template).
+ * Fehlende oder kaputte Werte fallen auf den sinnvollen Default `true`.
+ */
+export function resolveTodayBarsConfig(data) {
+  const bars = isPlainObject(data?.bars) ? data.bars : {}
+  const resolved = {}
+
+  for (const key of TODAY_BARS_KEYS) {
+    resolved[key] = typeof bars[key] === 'boolean' ? bars[key] : true
+  }
+
+  return {bars: resolved}
+}
+
+/** Normalisiert `today-bars` in-place (Store-Load und Schreibpfade). */
+export function normalizeTodayBarsData(data) {
+  const target = isPlainObject(data) ? data : {}
+  target.bars = resolveTodayBarsConfig(target).bars
+  return target
+}
+
+/** Liest die Tile-Schalter für `today-data` (Default: alle an). */
+export function resolveTodayDataConfig(data) {
+  const tiles = isPlainObject(data?.tiles) ? data.tiles : {}
+  const resolved = {}
+
+  for (const key of TODAY_DATA_TILES_KEYS) {
+    resolved[key] = typeof tiles[key] === 'boolean' ? tiles[key] : true
+  }
+
+  return {tiles: resolved}
+}
+
+/** Normalisiert `today-data` in-place (Store-Load und Schreibpfade). */
+export function normalizeTodayDataData(data) {
+  const target = isPlainObject(data) ? data : {}
+  target.tiles = resolveTodayDataConfig(target).tiles
+  return target
+}
+
+function legacyTodayQuoteItems(data) {
+  const quotes = Array.isArray(data?.quotes)
+    ? data.quotes
+      .filter(quote => typeof quote === 'string' && quote.trim())
+      .map(quote => quote.trim())
+    : []
+  const videoId = typeof data?.videoId === 'string' ? data.videoId.trim() : ''
+
+  if (data?.mode === 'video' && videoId) {
+    return normalizeContentItems([{kind: 'video', mediaRef: videoId}])
+  }
+
+  return normalizeContentItems(quotes.map(text => ({kind: 'quote', title: text})))
+}
+
+/**
+ * Liest die Impuls-Konfiguration. Bestand ohne `items` wird verlustfrei aus
+ * der alten Form (`mode`, `quotes`, `videoId`) abgeleitet; die Altfelder
+ * bleiben erhalten, falls ältere Stände sie noch erwarten.
+ */
+export function resolveTodayQuoteConfig(data) {
+  const quotes = Array.isArray(data?.quotes)
+    ? data.quotes
+      .filter(quote => typeof quote === 'string' && quote.trim())
+      .map(quote => quote.trim())
+    : []
+  const mode = data?.mode === 'video' ? 'video' : 'quotes'
+  const videoId = typeof data?.videoId === 'string' ? data.videoId : ''
+  const items = Array.isArray(data?.items)
+    ? normalizeContentItems(data.items)
+    : legacyTodayQuoteItems({mode, quotes, videoId})
+
+  return {
+    mode,
+    quotes,
+    videoId,
+    items,
+    display: resolveContentDisplay(data?.display)
+  }
+}
+
+/** Normalisiert `today-quote` in-place (Store-Load und Schreibpfade). */
+export function normalizeTodayQuoteData(data) {
+  const target = isPlainObject(data) ? data : {}
+  const resolved = resolveTodayQuoteConfig(target)
+
+  target.mode = resolved.mode
+  target.quotes = resolved.quotes
+  target.videoId = resolved.videoId
+  target.items = resolved.items
+  target.display = resolved.display
+
+  return target
+}
+
+/** Liest die Kategorie-Schalter für `today-random` (Default: alle an). */
+export function resolveTodayRandomConfig(data) {
+  const raw = data?.categories
+  const resolved = {}
+
+  for (const key of TODAY_RANDOM_CATEGORIES) {
+    if (Array.isArray(raw)) {
+      resolved[key] = raw.includes(key)
+    } else if (isPlainObject(raw) && typeof raw[key] === 'boolean') {
+      resolved[key] = raw[key]
+    } else {
+      resolved[key] = true
+    }
+  }
+
+  return {categories: resolved}
+}
+
+/**
+ * Normalisiert `today-random` in-place. Alt-/Importformen mit `categories`
+ * als Array (Liste aktiver Keys) werden verlustfrei auf das Bool-Objekt
+ * abgebildet; unbekannte Felder bleiben erhalten.
+ */
+export function normalizeTodayRandomData(data) {
+  const target = isPlainObject(data) ? data : {}
+  target.categories = resolveTodayRandomConfig(target).categories
+  return target
+}
+
+export function createTodayModuleData(type, title = '') {
+  if (type === 'today-bars') {
+    return normalizeTodayBarsData({title})
+  }
+
+  if (type === 'today-data') {
+    return normalizeTodayDataData({title})
+  }
+
+  if (type === 'today-quote') {
+    return normalizeTodayQuoteData({
+      title,
+      items: [],
+      display: 'cards'
+    })
+  }
+
+  if (type === 'today-random') {
+    return normalizeTodayRandomData({title})
+  }
+
+  return {title}
+}
+
+// endregion TODAY CONFIG
+
+// region MODULE NORMALIZATION
+
+/**
+ * Normalisiert ein Modul, ohne Nutzerdaten wegzuwerfen (gleiche Regeln wie
+ * der RLG-Page-Store, hier schlank gehalten). Defekte Bestände werden im
+ * Speicher repariert; gespeichert wird erst bei einer echten Änderung.
+ */
+export function normalizeDailiesModule(entry, fallbackId = '') {
+  if (entry === null || entry === undefined) {
+    return null
+  }
+
+  if (!isPlainObject(entry)) {
+    return {
+      type: '',
+      id: fallbackId,
+      data: [{title: '', value: entry}]
+    }
+  }
+
+  const rawId = typeof entry.id === 'string' || typeof entry.id === 'number'
+    ? String(entry.id).trim()
+    : ''
+
+  entry.id = rawId || fallbackId
+  entry.type = typeof entry.type === 'string' ? entry.type : ''
+
+  if (!Array.isArray(entry.data)) {
+    if (isPlainObject(entry.data)) {
+      entry.data = [entry.data]
+    } else if (entry.data === undefined || entry.data === null) {
+      const legacyData = {}
+
+      for (const key of Object.keys(entry)) {
+        if (!['type', 'id', 'data'].includes(key)) {
+          legacyData[key] = entry[key]
+        }
+      }
+
+      entry.data = Object.keys(legacyData).length ? [legacyData] : []
+    } else {
+      entry.data = []
+    }
+  }
+
+  if (entry.data.length === 0) {
+    entry.data[0] = {}
+  }
+
+  if (!isPlainObject(entry.data[0])) {
+    entry.data[0] = {title: '', value: entry.data[0]}
+  }
+
+  const data = entry.data[0]
+
+  if (typeof data.title !== 'string') {
+    data.title = data.title ?? ''
+  }
+
+  switch (entry.type) {
+    case 'dailies':
+      if (!Array.isArray(data.dailyQuests)) {
+        data.dailyQuests = []
+      }
+
+      for (const daily of data.dailyQuests) {
+        if (!daily || typeof daily !== 'object') continue
+        if (!Array.isArray(daily.completedDates)) daily.completedDates = []
+        if (!daily.values || typeof daily.values !== 'object') daily.values = {}
+      }
+      break
+
+    case 'quests':
+      if (!Array.isArray(data.quests)) {
+        data.quests = []
+      }
+      break
+
+    case 'sleep':
+      if (![3, 7, 14, 30].includes(Number(data.rangeDays))) {
+        data.rangeDays = 3
+      }
+      break
+
+    case 'note':
+      if (data.note === undefined) data.note = null
+      break
+
+    case 'bar':
+      if (typeof data.barValue !== 'number') {
+        data.barValue = Number(data.barValue) || 0
+      }
+      break
+
+    case 'ticker':
+      if (typeof data.tickerValue !== 'number') {
+        data.tickerValue = Number(data.tickerValue) || 0
+      }
+      break
+
+    case 'today-bars':
+      normalizeTodayBarsData(data)
+      break
+
+    case 'today-data':
+      normalizeTodayDataData(data)
+      break
+
+    case 'today-quote':
+      normalizeTodayQuoteData(data)
+      break
+
+    case 'today-random':
+      normalizeTodayRandomData(data)
+      break
+
+    default:
+      break
+  }
+
+  return entry
+}
+
+/**
+ * Erkennt die gespeicherte Layout-Form: Standard ist ein Modul-Array;
+ * zusätzlich werden bekannte Wrapper-Objekte toleriert.
+ */
+export function extractDailiesLayoutList(saved) {
+  if (Array.isArray(saved)) {
+    return {list: saved, recognized: true}
+  }
+
+  if (isPlainObject(saved)) {
+    for (const key of ['modules', 'layout', 'items', 'page']) {
+      if (Array.isArray(saved[key])) {
+        return {list: saved[key], recognized: true}
+      }
+    }
+
+    if (typeof saved.type === 'string') {
+      return {list: [saved], recognized: true}
+    }
+  }
+
+  return {list: [], recognized: false}
+}
+
+// endregion MODULE NORMALIZATION
+
+// region DEFAULTS
+
+export function createModuleData(type, {title = '', barColor = ''} = {}) {
+  switch (type) {
+    case 'bar':
+      return {title, barValue: 0, barColor}
+    case 'vitals':
+      return {title, hp: 68, hpMax: 100}
+    case 'ticker':
+      return {title, tickerValue: 0}
+    case 'timer':
+      return {
+        title,
+        message: '',
+        durationHours: 0,
+        durationMinutes: 5,
+        durationSeconds: 0,
+        repeatEnabled: false,
+        repeatIntervalMinutes: 30,
+        timerEndTime: null,
+        timerPaused: false,
+        timerRemaining: 0,
+        timerRepeating: false,
+        timerRepeatNextAt: null
+      }
+    case 'quests':
+      return {title, quests: []}
+    case 'dailies':
+      return {title, dailyQuests: []}
+    case 'sleep':
+      return {title, rangeDays: 3}
+    case 'note':
+      return {title, note: ''}
+    case 'inventory':
+      return {title, items: []}
+    case 'today-bars':
+    case 'today-data':
+    case 'today-quote':
+    case 'today-random':
+    case 'today-quick':
+    case 'today-focus':
+    case 'today-achievements':
+      return createTodayModuleData(type, title)
+    default:
+      return {title}
+  }
+}
+
+export function createModuleEntry(type, {id, title = '', barColor = ''} = {}) {
+  const moduleId = id || crypto.randomUUID()
+
+  return normalizeDailiesModule({
+    type,
+    id: moduleId,
+    data: [createModuleData(type, {title, barColor})]
+  }, moduleId)
+}
+
+/**
+ * Seed-Reihenfolge (nur frische Keys): Impuls → Überrasch mich →
+ * Schnellzugriff → Tagesdaten → Tagesziele → Dailies → Erfolge.
+ * Kein Zählermodul; weitere Heute-Module (z. B. Fokus) nur manuell.
+ * Feste IDs halten den Seed über Reloads deterministisch.
+ */
+export function createDailiesSeedModules() {
+  return [
+    createModuleEntry('today-quote', {id: 'seed-today-quote'}),
+    createModuleEntry('today-random', {id: 'seed-today-random'}),
+    createModuleEntry('today-quick', {id: 'seed-today-quick'}),
+    createModuleEntry('today-data', {id: 'seed-today-data'}),
+    createModuleEntry('today-bars', {id: 'seed-today-bars'}),
+    createModuleEntry('dailies', {id: 'seed-dailies', title: 'Dailies'}),
+    createModuleEntry('today-achievements', {id: 'seed-today-achievements'})
+  ]
+}
+
+// endregion DEFAULTS

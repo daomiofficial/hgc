@@ -3302,7 +3302,7 @@
                 :percent="selectedMasteryLevelProgress"
                 :level="selectedMasteryLevel"
                 :bump="barBumps.mastery"
-                :aria-label="`Stufe ${selectedMasteryLevel} von 5`"
+                :aria-label="`Level ${selectedMasteryLevel} von 5`"
               />
 
               <!-- Balken mit Inset-Labels (HP-Bar-Stil) -->
@@ -3366,7 +3366,7 @@
                 :percent="selectedXpLevelProgress"
                 :level="selectedXpLevel"
                 :bump="barBumps.xp"
-                :aria-label="`XP-Stufe ${selectedXpLevel} von 5`"
+                :aria-label="`XP-Level ${selectedXpLevel} von 5`"
               />
 
               <!-- Balken mit Inset-Labels (HP-Bar-Stil) -->
@@ -3912,7 +3912,7 @@
                     :bump="barBumps.mastery"
                     :editable="canEditMastery && !selectedNodeIsEmbedded"
                     :selectable="canEditMastery && !selectedNodeIsEmbedded"
-                    :aria-label="`Stufe ${selectedMasteryLevel} von 5`"
+                    :aria-label="`Level ${selectedMasteryLevel} von 5`"
                     @update:percent="onMasteryBarPercent"
                     @select-level="setMasteryToLevel"
                   />
@@ -4099,7 +4099,7 @@
                     :bump="barBumps.xp"
                     :editable="canEditXp && !selectedNodeIsEmbedded"
                     :selectable="canEditXp && !selectedNodeIsEmbedded"
-                    :aria-label="`XP-Stufe ${selectedXpLevel} von 5`"
+                    :aria-label="`XP-Level ${selectedXpLevel} von 5`"
                     @update:percent="onXpBarPercent"
                     @select-level="setXpToLevel"
                   />
@@ -4450,7 +4450,7 @@
               >
                 <q-list dense style="min-width: 210px">
                   <q-item-label header class="skill-focus-menu__title">
-                    Fokus-Stufe
+                    Fokus-Level
                   </q-item-label>
 
                   <template
@@ -5151,12 +5151,12 @@
         <q-checkbox
           v-model="exportOptions.focusTiers"
           dense
-          label="Fokus-Stufen"
+          label="Fokus-Level"
           class="skill-export-option"
         />
 
         <div class="skill-export-option__hint">
-          Persönliche Trainingsabsicht (Stufen 1–3).
+          Persönliche Trainingsabsicht (Level 1–3).
         </div>
 
         <q-checkbox
@@ -6999,7 +6999,7 @@ const titleVisibilityOptions = [
 
 const highlightModeOptions = [
   {label: 'Aus', value: 'off'},
-  {label: 'Fokus-Stufen', value: 'focus'},
+  {label: 'Fokus-Level', value: 'focus'},
   {label: 'Fokus × Nutzung', value: 'focusUsage'},
   {label: 'Nutzung (gewichtet)', value: 'usage'},
   {label: 'Zuletzt genutzt', value: 'recency'},
@@ -7060,7 +7060,7 @@ const highlightHint = computed(() => {
     case 'focus':
       return 'Hauptpfad (Q) leuchtet am stärksten, danach F1, F2 und F3; ohne Fokus bleibt der Node gedimmt.'
     case 'focusUsage':
-      return 'Fokus-Stufe setzt die Grundhelligkeit, die tatsächliche Nutzung moduliert sie.'
+      return 'Fokus-Level setzt die Grundhelligkeit, die tatsächliche Nutzung moduliert sie.'
     case 'usage':
       return 'Heller = häufiger genutzt. Ältere Einheiten zählen weniger (Abklingen).'
     case 'recency':
@@ -7527,7 +7527,7 @@ const nextMasteryLevel = computed(
 
 const selectedMasteryLevelCaption = computed(() => {
   if (selectedMasteryLevel.value >= 5) {
-    return 'Maximalstufe erreicht'
+    return 'Maximal-Level erreicht'
   }
 
   const mastery = Number(selectedNode.value?.data?.mastery) || 0
@@ -7691,7 +7691,7 @@ const nextXpLevel = computed(
 
 const selectedXpLevelCaption = computed(() => {
   if (selectedXpLevel.value >= 5) {
-    return 'Maximalstufe erreicht'
+    return 'Maximal-Level erreicht'
   }
 
   const nextLevel = nextXpLevel.value
@@ -7812,7 +7812,7 @@ const selectedSkillPointHint = computed(() => {
   const label = resolveCharacterPointStat(statId)?.label ?? statId
 
   if (selectedMasteryDisplay.value !== 'levels') {
-    return `${label}: zählt nur im Stufen-Modus.`
+    return `${label}: zählt nur im Level-Modus.`
   }
 
   if (!['active', 'mastered'].includes(selectedNode.value?.data?.state)) {
@@ -12387,15 +12387,16 @@ function expandAncestorsOf(nodeId) {
 }
 
 /**
- * Deep-Link (z. B. aus der Skills-Seite): `?tree=&node=` öffnet den Tree,
- * selektiert den Node und zentriert den Canvas darüber. Danach wird die
+ * Deep-Link (`?tree=&node=` aus der Skills-Seite, `?tree=` aus den
+ * Heute-Modulen): öffnet den Tree; ist zusätzlich ein Node angegeben,
+ * wird er selektiert und der Canvas darüber zentriert. Danach wird die
  * Query entfernt, damit ein Reload nicht erneut springt.
  */
 async function focusNodeFromQuery() {
   const treeId = String(route.query.tree ?? '')
   const nodeId = String(route.query.node ?? '')
 
-  if (!treeId || !nodeId || !allSkillTrees.value[treeId]) {
+  if (!treeId || !allSkillTrees.value[treeId]) {
     return
   }
 
@@ -12406,6 +12407,11 @@ async function focusNodeFromQuery() {
 
   if (activeSkillTreeId.value !== treeId) {
     switchSkillTree(treeId)
+  }
+
+  if (!nodeId) {
+    router.replace({query: {}})
+    return
   }
 
   await nextTick()
@@ -18328,7 +18334,7 @@ const learningTourModes = [
   {
     value: 'focus',
     label: 'Fokus',
-    hint: 'Nur Skills mit gesetzter Fokus-Stufe',
+    hint: 'Nur Skills mit gesetztem Fokus-Level',
     icon: 'mdi-target'
   },
   {

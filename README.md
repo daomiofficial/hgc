@@ -47,7 +47,7 @@ npm run dev
 
 ### Readmes
 (developer curated)
-1. ``USER-MAP.md`` = developer-curated handwritten system-map
+1. ``#USER-MAP.md`` = developer-curated handwritten system-map
 (ai-agent curated)
 2. ``AGENTS.md`` = ZENTRALE AI-Agents Datei für Antwortrichtlinien, Rahmengebung und Hinweise an Agenten
 -  ``AI-README.md`` erweiterte Hinweise, best practice, zusammenhänge (hängt kinda zwischen agents und ai-system-map)
@@ -57,7 +57,7 @@ npm run dev
 - ``CHANGELOG.md``
 
 - ``AI-SELF.md`` experimentelles File um den Agenten seine Gefühle und Gedanken ausdrücken zu lassen.
-- ``PROMPTS.md`` experimentelle Prompt Vorlagen für Bildgenerierung für Skills, Skilltrees, Klassen, Items usw.
+- ``#PROMPTS.md`` experimentelle Prompt Vorlagen für Bildgenerierung für Skills, Skilltrees, Klassen, Items usw.
 
 ## Author
 

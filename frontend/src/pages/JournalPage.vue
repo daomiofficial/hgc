@@ -4,7 +4,7 @@
     class="journal-page"
   >
     <wrapper-card class="journal-page__wrapper">
-      <wrapper-header :title="isTemplate ? 'Journal-Vorlage' : 'Journal'">
+      <wrapper-header :title="isTemplate ? $t('journal.templateTitle') : $t('journal.title')">
         <template #actions>
           <q-btn
             class="toolbar-btn"
@@ -13,9 +13,9 @@
             dense
             color="primary"
             icon="settings"
-            aria-label="Journal-Einstellungen"
+            :aria-label="$t('journal.settingsAria')"
           >
-            <q-tooltip>Einstellungen</q-tooltip>
+            <q-tooltip>{{ $t('journal.settings') }}</q-tooltip>
 
             <q-menu
               anchor="bottom right"
@@ -32,9 +32,9 @@
                   </q-item-section>
 
                   <q-item-section>
-                    <q-item-label>Vorlage</q-item-label>
+                    <q-item-label>{{ $t('journal.template') }}</q-item-label>
                     <q-item-label caption>
-                      Starttext für leere Tage
+                      {{ $t('journal.templateCaption') }}
                     </q-item-label>
                   </q-item-section>
                 </q-item>
@@ -48,7 +48,7 @@
         <div class="journal-sheet">
           <div class="journal-sheet__meta">
             <span class="journal-sheet__name">
-              {{ isTemplate ? 'Vorlage' : 'Journal' }}
+              {{ isTemplate ? $t('journal.template') : $t('journal.title') }}
             </span>
             <span
               v-if="!isTemplate"
@@ -58,7 +58,7 @@
             <span
               v-if="showingTemplate"
               class="journal-sheet__template-chip"
-            >Vorlage</span>
+            >{{ $t('journal.template') }}</span>
             <q-space/>
             <span
               class="journal-sheet__status"
@@ -79,9 +79,9 @@
               hide-bottom-space
               :maxlength="MAX_LENGTH"
               :placeholder="isTemplate
-                ? 'Starttext für leere Tage … Markdown ist erlaubt.'
-                : 'Schreib los … Markdown ist erlaubt (**fett**, - Listen, # Titel).'"
-              aria-label="Journal-Text"
+                ? $t('journal.templatePlaceholder')
+                : $t('journal.placeholder')"
+              :aria-label="$t('journal.textAria')"
               @blur="flushSave"
               @keydown="handleEditorKeydown"
               @paste="handleEditorPaste"
@@ -112,10 +112,10 @@
                 dense
                 color="primary"
                 icon="mdi-chevron-left"
-                aria-label="Vorheriger Tag"
+                :aria-label="$t('journal.previousDay')"
                 @click="shiftDay(-1)"
               >
-                <q-tooltip>Vorheriger Tag</q-tooltip>
+                <q-tooltip>{{ $t('journal.previousDay') }}</q-tooltip>
               </q-btn>
 
               <q-btn
@@ -124,7 +124,7 @@
                 dense
                 no-caps
                 color="primary"
-                label="Heute"
+                :label="$t('journal.today')"
                 :disable="isToday"
                 @click="goToday"
               />
@@ -136,11 +136,11 @@
                 dense
                 color="primary"
                 icon="mdi-chevron-right"
-                aria-label="Nächster Tag"
+                :aria-label="$t('journal.nextDay')"
                 :disable="isToday"
                 @click="shiftDay(1)"
               >
-                <q-tooltip>Nächster Tag</q-tooltip>
+                <q-tooltip>{{ $t('journal.nextDay') }}</q-tooltip>
               </q-btn>
             </template>
 
@@ -152,7 +152,7 @@
               no-caps
               color="primary"
               icon="mdi-arrow-left"
-              label="Zum Journal"
+              :label="$t('journal.backToJournal')"
               to="/journal"
             />
 
@@ -165,10 +165,10 @@
               dense
               color="primary"
               :icon="preview ? 'mdi-pencil-outline' : 'mdi-eye-outline'"
-              :aria-label="preview ? 'Schreiben' : 'Vorschau'"
+              :aria-label="preview ? $t('journal.write') : $t('journal.preview')"
               @click="togglePreview"
             >
-              <q-tooltip>{{ preview ? 'Schreiben' : 'Vorschau' }}</q-tooltip>
+              <q-tooltip>{{ preview ? $t('journal.write') : $t('journal.preview') }}</q-tooltip>
             </q-btn>
           </q-toolbar>
         </div>
@@ -180,6 +180,7 @@
 <script setup>
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {useRoute} from 'vue-router'
+import {useI18n} from 'vue-i18n'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -188,6 +189,7 @@ import {getLocalDateKey} from '@/utils/dateUtils'
 import {debounce} from '@/utils/debounce'
 import {renderMarkdown} from '@/utils/markdown'
 
+const {t, locale} = useI18n()
 const store = useStoreJournal()
 const route = useRoute()
 
@@ -212,7 +214,7 @@ const isTemplate = computed(() => route.meta?.journalTemplate === true)
 const isToday = computed(() => selectedDay.value === today)
 
 const saveStatusLabel = computed(
-  () => (saveStatus.value === 'saving' ? 'schreibt …' : 'gespeichert')
+  () => (saveStatus.value === 'saving' ? t('journal.saving') : t('journal.saved'))
 )
 
 const dayLabel = computed(() => {
@@ -226,7 +228,7 @@ const dayLabel = computed(() => {
     return selectedDay.value
   }
 
-  return date.toLocaleDateString('de-DE', {
+  return date.toLocaleDateString(locale.value === 'de' ? 'de-DE' : 'en-US', {
     weekday: 'short',
     day: '2-digit',
     month: '2-digit',

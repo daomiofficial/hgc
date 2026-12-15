@@ -441,8 +441,8 @@
       class="skill-node__level-badge"
       :class="`skill-node__level-badge--${masteryLevel}`"
       :style="{'--badge-fill': `${masteryLevelFill}%`}"
-      :title="`Stufe ${masteryLevel} · ${masteryLevelLabel}`"
-      :aria-label="`Stufe ${masteryLevel}: ${masteryLevelLabel}`"
+      :title="`Level ${masteryLevel} · ${masteryLevelLabel}`"
+      :aria-label="`Level ${masteryLevel}: ${masteryLevelLabel}`"
     >
       {{ masteryLevel }}
     </div>
@@ -487,8 +487,8 @@
       class="skill-node__xp-badge skill-node__xp-badge--level"
       :class="`skill-node__xp-badge--${xpLevel}`"
       :style="{'--badge-fill': `${xpLevelFill}%`}"
-      :title="`XP-Stufe ${xpLevel} · ${xpLevelLabel}`"
-      :aria-label="`XP-Stufe ${xpLevel}: ${xpLevelLabel}`"
+      :title="`XP-Level ${xpLevel} · ${xpLevelLabel}`"
+      :aria-label="`XP-Level ${xpLevel}: ${xpLevelLabel}`"
     >
       {{ xpLevel }}
     </div>

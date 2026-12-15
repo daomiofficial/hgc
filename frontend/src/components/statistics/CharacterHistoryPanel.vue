@@ -8,7 +8,7 @@
         option-value="value"
         emit-value
         map-options
-        label="Statistik"
+        :label="$t('statistics.character.statistic')"
         dense
         outlined
         options-dense
@@ -22,7 +22,7 @@
         option-value="value"
         emit-value
         map-options
-        label="Zeitraum"
+        :label="$t('statistics.character.range')"
         dense
         outlined
         options-dense
@@ -41,7 +41,7 @@
         :tooltip-items="historyTooltipItems"
         :integer-ticks="selectedMetric.integer"
         period="range"
-        :aria-label="`Verlauf: ${selectedMetric.label}`"
+        :aria-label="$t('statistics.character.historyAria', {label: selectedMetric.label})"
       />
 
     </q-card-section>
@@ -50,6 +50,7 @@
 
 <script setup>
 import {computed, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WeeklyLineChart from '@/components/statistics/WeeklyLineChart.vue'
@@ -57,6 +58,7 @@ import {useCharacterHistory} from '@/composables/useCharacterHistory'
 import {CHARACTER_POINT_STATS} from '@/data/profile/characterPoints'
 import {getDateKeyRange, getLocalDateKey} from '@/utils/dateUtils'
 
+const {t} = useI18n({useScope: 'global'})
 const numberFormatter = new Intl.NumberFormat('de-DE')
 
 const {days: allHistoryDays} = useCharacterHistory()
@@ -64,56 +66,56 @@ const {days: allHistoryDays} = useCharacterHistory()
 const metricKey = ref('xp')
 const rangeDays = ref('90')
 
-const rangeOptions = [
-  {label: '30 Tage', value: '30'},
-  {label: '90 Tage', value: '90'},
-  {label: '1 Jahr', value: '365'}
-]
+const rangeOptions = computed(() => [
+  {label: t('statistics.character.ranges.days30'), value: '30'},
+  {label: t('statistics.character.ranges.days90'), value: '90'},
+  {label: t('statistics.character.ranges.year1'), value: '365'}
+])
 
-const metricOptions = [
+const metricOptions = computed(() => [
   {
     value: 'xp',
-    label: 'Charakter-XP',
+    label: t('statistics.character.metrics.xp'),
     format: value => `${numberFormatter.format(value)} XP`
   },
   {
     value: 'level',
-    label: 'Level',
+    label: t('statistics.character.metrics.level'),
     integer: true,
-    format: value => `Level ${value}`
+    format: value => t('statistics.character.level', {level: value})
   },
   {
     value: 'masteryTotal',
-    label: 'Mastery gesamt',
+    label: t('statistics.character.metrics.masteryTotal'),
     format: value => numberFormatter.format(value)
   },
   {
     value: 'masteryAveragePercent',
-    label: 'Ø Mastery',
+    label: t('statistics.character.metrics.masteryAverage'),
     format: value => `${value} %`
   },
   {
     value: 'skillXpTotal',
-    label: 'Skill-XP',
+    label: t('statistics.character.metrics.skillXp'),
     format: value => `${numberFormatter.format(value)} XP`
   },
   {
     value: 'characterPointTotal',
-    label: 'Charakterpunkte gesamt',
+    label: t('statistics.character.metrics.characterPointsTotal'),
     integer: true,
     format: value => numberFormatter.format(value)
   },
   ...CHARACTER_POINT_STATS.map(stat => ({
     value: `point:${stat.id}`,
-    label: `Punkte · ${stat.label}`,
+    label: t('statistics.character.metrics.point', {label: stat.label}),
     integer: true,
     format: value => numberFormatter.format(value)
   }))
-]
+])
 
 const selectedMetric = computed(() => (
-  metricOptions.find(option => option.value === metricKey.value)
-  ?? metricOptions[0]
+  metricOptions.value.find(option => option.value === metricKey.value)
+  ?? metricOptions.value[0]
 ))
 
 const historyDays = computed(() => {

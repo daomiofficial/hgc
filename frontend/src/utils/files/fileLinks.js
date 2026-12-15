@@ -6,6 +6,9 @@
  * `{store, id}` plus Anzeige-Metadaten.
  */
 
+export const FILE_LINKS_SCHEMA_VERSION = 2
+export const FILE_LINK_TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000
+
 export const FILE_LINK_ASSET_STORES = ['video', 'audio', 'source', 'docs']
 export const FILE_LINK_ASSET_ROLES = [
   'video',
@@ -144,6 +147,86 @@ export function normalizeFileLinks(value) {
   }
 
   return [...byId.values()]
+}
+
+/**
+ * Normalisiert Grabsteine gelöschter File Links:
+ * `{ [linkId]: { deletedAt, deviceId } }`.
+ * Alte/ungültige Einträge und abgelaufene Grabsteine (TTL 30 Tage)
+ * werden verworfen.
+ */
+export function normalizeFileLinkTombstones(value, now = Date.now()) {
+  if (!isPlainObject(value)) {
+    return {}
+  }
+
+  const result = {}
+  const cutoff = now - FILE_LINK_TOMBSTONE_TTL_MS
+
+  for (const [rawId, rawEntry] of Object.entries(value)) {
+    const id = String(rawId || '').trim()
+    const deletedAt = Number(rawEntry?.deletedAt)
+
+    if (!id || !Number.isFinite(deletedAt) || deletedAt <= cutoff) {
+      continue
+    }
+
+    result[id] = {
+      deletedAt,
+      deviceId: String(rawEntry?.deviceId || '').trim()
+    }
+  }
+
+  return result
+}
+
+/**
+ * Normalisiert einen kompletten File-Link-Datenstand (Schema v1 oder v2)
+ * auf v2:
+ * - Links + Grabsteine normalisieren, abgelaufene Grabsteine entfernen
+ * - Grabstein gewinnt gegen gleich alte/ältere Links desselben IDs
+ * - ein neuerer lebender Link verdrängt einen älteren Grabstein
+ *
+ * @param {*} value Store-Daten (`{schemaVersion, links, tombstones}`) oder
+ *   Altbestand (Array / `{links}`)
+ * @param {{now?: number}} [options]
+ * @returns {{schemaVersion: number, links: object[], tombstones: object}}
+ */
+export function normalizeFileLinksPayload(value, {now = Date.now()} = {}) {
+  const tombstones = normalizeFileLinkTombstones(value?.tombstones, now)
+  const links = normalizeFileLinks(value)
+  const resultLinks = []
+  const keptTombstones = {...tombstones}
+
+  for (const link of links) {
+    const tombstone = keptTombstones[link.id]
+
+    if (!tombstone) {
+      resultLinks.push(link)
+      continue
+    }
+
+    if (tombstone.deletedAt >= (Number(link.updatedAt) || 0)) {
+      // Löschen gewinnt gegen gleich alte/ältere Links.
+      continue
+    }
+
+    // Neuerer lebender Link hebt den alten Grabstein auf.
+    delete keptTombstones[link.id]
+    resultLinks.push(link)
+  }
+
+  return {
+    schemaVersion: FILE_LINKS_SCHEMA_VERSION,
+    links: resultLinks,
+    tombstones: keptTombstones
+  }
+}
+
+function isPlainObject(value) {
+  return value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value)
 }
 
 export function createFileLinkId() {

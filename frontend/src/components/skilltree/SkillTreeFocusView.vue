@@ -16,6 +16,16 @@
       <div class="skill-tree-focus__title">
         Fokus-Ansicht
       </div>
+
+      <q-space/>
+
+      <BtnWrapper
+        icon="mdi-trophy-outline"
+        :label="$t('Achievements.open')"
+        :size="30"
+        class="skill-tree-focus__achievements"
+        @click="openAchievements"
+      />
     </div>
 
     <div class="skill-tree-focus__columns">
@@ -98,6 +108,7 @@
 import {computed, onMounted, ref} from 'vue'
 import {useRouter} from 'vue-router'
 
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
 import SkillTreeMiniView from '@/components/skilltree/SkillTreeMiniView.vue'
 import {buildSkillTreeCatalog, seedSkillTrees} from '@/data/skilltree/catalog'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
@@ -342,6 +353,10 @@ function backToSkillTree() {
   router.push('/skill-tree')
 }
 
+function openAchievements() {
+  router.push('/achievements')
+}
+
 onMounted(async () => {
   await Promise.all([
     skillTreeSettingsStore.loadStore(),
@@ -378,6 +393,10 @@ onMounted(async () => {
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.02em;
+}
+
+.skill-tree-focus__achievements {
+  flex: 0 0 auto;
 }
 
 .skill-tree-focus__columns {

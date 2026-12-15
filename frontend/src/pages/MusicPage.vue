@@ -7,7 +7,7 @@
       :appearance="showCard ? 'auto' : 'plain'"
       :no-header="design !== 'default'"
     >
-      <wrapper-header title="Music" />
+      <wrapper-header :title="$t('musicPage.title')" />
 
       <div class="music-page__grid">
         <!-- LINKS: Now playing -->
@@ -20,9 +20,9 @@
             icon="mdi-arrow-left"
             to="/music-library"
             class="music-page__back toolbar-btn"
-            aria-label="Zur Musikbibliothek"
+            :aria-label="$t('musicPage.backToLibrary')"
           >
-            <q-tooltip>Zur Musikbibliothek</q-tooltip>
+            <q-tooltip>{{ $t('musicPage.backToLibrary') }}</q-tooltip>
           </q-btn>
 
           <template v-if="currentTrack">
@@ -103,18 +103,18 @@
             />
 
             <div class="text-h6 q-mt-md">
-              Kein Track aktiv
+              {{ $t('musicPage.noTrack') }}
             </div>
 
             <div class="text-body2 text-grey-6 q-mt-xs">
-              Verbinde einen Musikordner und starte einen Titel aus der Bibliothek.
+              {{ $t('musicPage.noTrackHint') }}
             </div>
 
             <q-btn
               class="q-mt-lg toolbar-btn"
               color="primary"
               icon="mdi-playlist-music"
-              label="Bibliothek öffnen"
+              :label="$t('musicPage.openLibrary')"
               @click="openLibrary"
             />
           </div>
@@ -125,12 +125,12 @@
           <header class="music-list__head">
             <div class="music-list__head-main">
               <div class="music-list__eyebrow">
-                Playlist
+                {{ $t('musicPage.playlist') }}
               </div>
 
               <div class="music-list__title-row">
                 <span class="music-list__title">
-                  {{ queueLabel || 'Aktuelle Playlist' }}
+                  {{ queueLabel || $t('musicPage.currentPlaylist') }}
                 </span>
 
                 <span v-if="queue.length" class="music-list__count text-grey-6">
@@ -147,10 +147,10 @@
                 dense
                 icon="mdi-delete-sweep"
                 class="toolbar-btn"
-                aria-label="Wiedergabeliste leeren"
+                :aria-label="$t('musicPage.clearQueue')"
                 @click="clearQueueWithNotice"
               >
-                <q-tooltip>Wiedergabeliste leeren</q-tooltip>
+                <q-tooltip>{{ $t('musicPage.clearQueue') }}</q-tooltip>
               </q-btn>
 
               <q-btn
@@ -159,14 +159,14 @@
                 dense
                 icon="settings"
                 class="music-list__settings toolbar-btn"
-                aria-label="Playlist-Design"
+                :aria-label="$t('musicPage.playlistDesign')"
               >
-                <q-tooltip>Design</q-tooltip>
+                <q-tooltip>{{ $t('musicPage.design') }}</q-tooltip>
 
                 <q-menu anchor="bottom right" self="top right">
                   <q-list style="min-width: 280px; max-width: 340px">
                     <q-item-label header>
-                      Seiten-Design
+                      {{ $t('musicPage.pageDesign') }}
                     </q-item-label>
 
                     <q-item
@@ -196,9 +196,9 @@
 
                     <q-item tag="label" v-ripple>
                       <q-item-section>
-                        <q-item-label>Karte anzeigen</q-item-label>
+                        <q-item-label>{{ $t('musicPage.showCard') }}</q-item-label>
                         <q-item-label caption>
-                          Standard-Margin statt randlos
+                          {{ $t('musicPage.showCardCaption') }}
                         </q-item-label>
                       </q-item-section>
 
@@ -221,10 +221,10 @@
                   dense
                   icon="mdi-chevron-down"
                   class="toolbar-btn"
-                  aria-label="Header anzeigen"
+                  :aria-label="$t('header.show')"
                   @click="revealAppHeader"
                 >
-                  <q-tooltip>Header anzeigen</q-tooltip>
+                  <q-tooltip>{{ $t('header.show') }}</q-tooltip>
                 </q-btn>
 
                 <q-btn
@@ -234,16 +234,20 @@
                   dense
                   :icon="isFullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
                   class="toolbar-btn"
-                  :aria-label="isFullscreen ? 'Vollbild beenden' : 'Vollbild'"
+                  :aria-label="isFullscreen ? $t('header.fullscreenExit') : $t('header.fullscreen')"
                   @click="toggleWebsiteFullscreen"
                 >
-                  <q-tooltip>{{ isFullscreen ? 'Vollbild beenden' : 'Vollbild' }}</q-tooltip>
+                  <q-tooltip>{{ isFullscreen ? $t('header.fullscreenExit') : $t('header.fullscreen') }}</q-tooltip>
                 </q-btn>
               </template>
             </div>
           </header>
 
-          <div v-if="queue.length" class="music-list__body">
+          <div
+            v-if="queue.length"
+            ref="queueListBodyRef"
+            class="music-list__body"
+          >
             <q-list class="music-list">
               <q-item
                 v-for="(track, index) in queue"
@@ -298,7 +302,7 @@
                     round
                     dense
                     :icon="index === queueIndex && isPlaying ? 'mdi-pause' : 'mdi-play'"
-                    :aria-label="index === queueIndex && isPlaying ? 'Pause' : 'Abspielen'"
+                    :aria-label="index === queueIndex && isPlaying ? $t('musicPage.pause') : $t('musicPage.play')"
                     class="music-list__play-btn toolbar-btn"
                     @click.stop="toggleOrPlayAt(index)"
                   />
@@ -311,7 +315,7 @@
                     round
                     dense
                     icon="mdi-dots-vertical"
-                    aria-label="Eintrag-Menü"
+                    :aria-label="$t('musicPage.trackMenu')"
                     class="music-list__row-menu-btn toolbar-btn"
                     @click.stop
                   >
@@ -328,7 +332,7 @@
                           <q-item-section avatar>
                             <q-icon name="mdi-pencil-outline" />
                           </q-item-section>
-                          <q-item-section>Eintrag bearbeiten</q-item-section>
+                          <q-item-section>{{ $t('musicPage.editTrack') }}</q-item-section>
                         </q-item>
 
                         <q-separator />
@@ -341,7 +345,7 @@
                           <q-item-section avatar>
                             <q-icon name="mdi-playlist-remove" />
                           </q-item-section>
-                          <q-item-section>Aus Wiedergabeliste entfernen</q-item-section>
+                          <q-item-section>{{ $t('musicPage.removeFromQueue') }}</q-item-section>
                         </q-item>
                       </q-list>
                     </q-menu>
@@ -359,7 +363,7 @@
             />
 
             <div class="text-body2 text-grey-6 q-mt-sm">
-              Starte einen Titel, um eine Playlist aufzubauen.
+              {{ $t('musicPage.queueEmpty') }}
             </div>
           </div>
         </section>
@@ -379,8 +383,9 @@
 </template>
 
 <script setup>
-import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
+import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import {AppFullscreen, Notify} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -398,10 +403,13 @@ import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import {toggleWebsiteFullscreen} from '@/composables/useWebsiteFullscreen'
+import {scrollLibraryRowIntoView} from '@/utils/libraryFocus'
 import {
   DEFAULT_MUSIC_COVER_ASPECT,
   musicCoverAspectValues
 } from '@/data/musicCoverAspects'
+
+const {t} = useI18n()
 
 const {
   currentTrack,
@@ -418,13 +426,36 @@ const {
   openLibrary,
   focusPlayer,
   removeFromQueue,
-  clearQueue
+  clearQueue,
+  queueFocusRequest,
+  isCurrentQueueIndex
 } = useMusicPlayer()
 
 const {coverUrl} = useMusicCover()
+const queueListBodyRef = ref(null)
+
+async function scrollToCurrentQueueTrack() {
+  await nextTick()
+  await new Promise(resolve => requestAnimationFrame(resolve))
+
+  const active = queueListBodyRef.value?.querySelector?.(
+    '.music-list__item--active'
+  )
+
+  if (!active) {
+    return
+  }
+
+  scrollLibraryRowIntoView(active, {block: 'center'})
+}
 
 // Playlist-Start: Player fokussieren, damit die Tastaturkürzel direkt greifen.
 function playFromQueue(index) {
+  if (isCurrentQueueIndex(index)) {
+    void scrollToCurrentQueueTrack()
+    return
+  }
+
   playQueue(queue.value, index, queueLabel.value)
   focusPlayer()
 }
@@ -449,7 +480,7 @@ function clearQueueWithNotice() {
   }
 
   clearQueue()
-  Notify.create({type: 'positive', message: 'Wiedergabeliste geleert.'})
+  Notify.create({type: 'positive', message: t('musicPage.queueCleared')})
 }
 
 // „Eintrag bearbeiten" (3-Punkte-Menü in der Playlist) – gemeinsamer Editor.
@@ -479,9 +510,9 @@ const {
   markVideoPlayback
 } = useMusicStage()
 const mediaViewOptions = computed(() => [
-  {label: 'Cover', value: 'cover', class: 'toolbar-btn'},
+  {label: t('musicPage.mediaCover'), value: 'cover', class: 'toolbar-btn'},
   {
-    label: 'Video',
+    label: t('musicPage.mediaVideo'),
     value: 'video',
     class: 'toolbar-btn',
     disable: !currentVideo.value
@@ -722,26 +753,26 @@ function revealAppHeader() {
  *   fullscreen = randlos ohne Karte/Kopf + Browser-Vollbild
  * Der Karten-Toggle überlagert `default`/`no-header`.
  */
-const designOptions = [
+const designOptions = computed(() => [
   {
     value: 'default',
-    label: 'Default',
-    caption: 'Karte mit Standard-Margin und Seitenkopf',
+    label: t('musicPage.designDefault'),
+    caption: t('musicPage.designDefaultCaption'),
     icon: 'mdi-card-outline'
   },
   {
     value: 'no-header',
-    label: 'No header',
-    caption: 'Karte mit Margin, ohne Seitenkopf',
+    label: t('musicPage.designNoHeader'),
+    caption: t('musicPage.designNoHeaderCaption'),
     icon: 'mdi-card-text-outline'
   },
   {
     value: 'fullscreen',
-    label: 'Fullscreen',
-    caption: 'Randlos ohne Karte/Kopf, Website-Vollbild',
+    label: t('musicPage.designFullscreen'),
+    caption: t('musicPage.designFullscreenCaption'),
     icon: 'mdi-fullscreen'
   }
-]
+])
 
 const design = computed(() => storeConfig.settings.musicPageDesign)
 
@@ -814,6 +845,11 @@ onMounted(async () => {
 
   // Mini-Player mit laufendem Musik-Track → Stage übernimmt nahtlos.
   adoptMusicMiniPlayer()
+  await scrollToCurrentQueueTrack()
+})
+
+watch(queueFocusRequest, () => {
+  void scrollToCurrentQueueTrack()
 })
 
 /*

@@ -9,12 +9,12 @@
     <q-card :style="$q.dark.isActive ? 'box-shadow: white 0 0 15px 5px' : ''">
       <!-- cookies text -->
       <div class="q-px-lg q-py-md">
-        This website saves <u>cookies</u>, to save your configurations.
+        {{ $t('cookies.textBefore') }} <u>{{ $t('cookies.textCookies') }}</u>{{ $t('cookies.textAfter') }}
         <br>
         <q-list dense>
-          <q-item-label header>Saved Configurations:</q-item-label>
-          <q-item>Dark Mode (set manually)</q-item>
-          <q-item>Challenges (clicked done)</q-item>
+          <q-item-label header>{{ $t('cookies.savedTitle') }}</q-item-label>
+          <q-item>{{ $t('cookies.savedDarkMode') }}</q-item>
+          <q-item>{{ $t('cookies.savedChallenges') }}</q-item>
         </q-list>
       </div>
 
@@ -27,7 +27,7 @@
           class="col"
           :class="$q.dark.isActive ? 'bg-primary' : 'bg-accent'"
           style="min-width: 100px"
-          label="Accept cookies"
+          :label="$t('cookies.accept')"
           @click="acceptCookies"
           v-close-popup
         />
@@ -36,7 +36,7 @@
           flat
           class="col"
           style="min-width: 100px"
-          label="Don't accept cookies"
+          :label="$t('cookies.decline')"
           @click="storeConfig.settings.cookiesAccepted = false"
           v-close-popup
         />

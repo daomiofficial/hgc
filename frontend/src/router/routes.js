@@ -10,13 +10,23 @@ const routes = [
       { path: 'video-library', component: () => import('@/pages/VideoLibraryPage.vue') },
       { path: 'music', component: () => import('@/pages/MusicPage.vue') },
       { path: 'music-library', alias: 'musiclibrary', component: () => import('@/pages/MusicLibraryPage.vue') },
+      {
+        path: 'file-links',
+        alias: ['filelinks', 'links'],
+        component: () => import('@/pages/FileLinksPage.vue')
+      },
       { path: 'rlg', component: () => import('@/pages/RLGPage.vue') },
       {
         path: 'quests',
-        alias: ['questlog', 'quest-log', 'quest', 'quest-logs'],
+        alias: ['questlog', 'quest-log', 'quest', 'quest-logs', 'todo', 'tasks'],
         component: () => import('@/pages/QuestsPage.vue')
       },
       { path: 'groceries', component: () => import('@/pages/GroceriesPage.vue') },
+      {
+        path: 'dailies',
+        alias: ['daily', 'heute', 'today', 'täglich', 'taeglich'],
+        component: () => import('@/pages/DailiesPage.vue')
+      },
       { path: 'statistics', alias: 'statistic', component: () => import('@/pages/StatisticsPage.vue') },
       { path: 'skill-tree',  alias: ['skill-trees', 'skilltree', 'skilltrees'], component: () => import('@/pages/SkillTreePage.vue') },
       { path: 'skill-tree/manage', component: () => import('@/pages/SkillTreesPage.vue') },
@@ -35,6 +45,11 @@ const routes = [
         meta: {journalTemplate: true}
       },
       { path: 'profile', alias: 'character', component: () => import('@/pages/CharacterProfilePage.vue') },
+      {
+        path: 'achievements',
+        alias: ['erfolge'],
+        component: () => import('@/pages/AchievementsPage.vue')
+      },
       { path: 'world-peace-map', alias: 'wpm', component: () => import('@/pages/WorldPeaceMapPage.vue') },
       // FOCUS / ATTENTION (eigene Route je Seite, gemeinsame Hülle)
       { path: 'focus', component: () => import('@/pages/FocusPage.vue') },
@@ -58,7 +73,7 @@ const routes = [
       // Anschlagtafel-Demo (Design-Test).
       { path: 'questboard', component: () => import('@/pages/QuestboardPage.vue') },
       // Eigene Seite für den Sleep-Tracker (Modul ohne RLG-Layout).
-      { path: 'sleep-tracker', alias: ['/sleep', '/sleeptracker'], component: () => import('@/pages/SleepPage.vue') },
+      { path: 'sleep-tracker', alias: ['/sleep', '/sleeptracker', '/wake', '/wach'], component: () => import('@/pages/SleepPage.vue') },
       { path: 'changelog', component: () => import('@/pages/ChangelogPage.vue') },
       // Rechtstexte (Texte in src/data/legal.js)
       { path: 'impressum', alias: 'imprint', component: () => import('@/pages/ImpressumPage.vue') },

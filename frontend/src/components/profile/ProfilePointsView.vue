@@ -16,10 +16,10 @@
             round
             dense
             icon="close"
-            aria-label="Eigenschaft entfernen"
+            :aria-label="$t('profilePage.removeProperty')"
             @click.stop="removeStat(slot.index)"
           >
-            <q-tooltip>Eigenschaft entfernen</q-tooltip>
+            <q-tooltip>{{ $t('profilePage.removeProperty') }}</q-tooltip>
           </q-btn>
 
           <div class="profile-points__head">
@@ -69,13 +69,13 @@
             hide-dropdown-icon
             options-dense
             class="profile-points__add-select"
-            aria-label="Eigenschaft hinzufügen"
+            :aria-label="$t('profilePage.addProperty')"
             @update:model-value="addStat"
           >
             <template #selected>
               <div class="profile-points__add-content">
                 <q-icon name="add" size="26px" />
-                <span>Eigenschaft</span>
+                <span>{{ $t('profilePage.property') }}</span>
               </div>
             </template>
 
@@ -112,13 +112,14 @@
       v-if="!hasAnyPoints"
       class="profile-points__hint"
     >
-      Noch keine Charakterpunkte · Charakterwert pro Tree im Skilltree-Menü setzen
+      {{ $t('profilePage.noPoints') }}
     </div>
   </div>
 </template>
 
 <script setup>
 import {computed} from 'vue'
+import {useI18n} from 'vue-i18n'
 
 import {
   CHARACTER_POINT_BAR_MAX,
@@ -129,6 +130,8 @@ import {
   resolveCharacterPointStat
 } from '@/data/profile/characterPoints'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+
+const {t} = useI18n()
 
 const props = defineProps({
   points: {

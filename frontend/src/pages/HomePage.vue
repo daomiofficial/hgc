@@ -97,21 +97,11 @@
                       >
                         <span class="home-quick-access__title">{{ $t('home.quickAccess.title') }}</span>
 
-                        <div class="home-quick-access__row">
-                          <q-btn
-                            v-for="action in quickAccessActions"
-                            :key="action.link"
-                            round
-                            dense
-                            flat
-                            size="sm"
-                            class="toolbar-btn"
-                            :to="action.link"
-                          >
-                            <q-icon :name="action.icon" size="18px"/>
-                            <q-tooltip>{{ $t(action.labelKey) }}</q-tooltip>
-                          </q-btn>
-                        </div>
+                        <QuickAccessToolbar
+                          :items="quickAccessItems"
+                          :aria-label="$t('home.quickAccess.title')"
+                          class="home-quick-access__toolbar"
+                        />
                       </div>
 
                       <!-- <List of Member Content Items> -->
@@ -313,7 +303,8 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useQuasar } from 'quasar'
 import {useRouter} from 'vue-router'
 
@@ -325,6 +316,7 @@ import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
+import QuickAccessToolbar from '@/components/button/QuickAccessToolbar.vue'
 
 // region VARIABLES
 
@@ -334,6 +326,7 @@ const memberData = ref({})
 const $q = useQuasar()
 const router = useRouter()
 const storeConfig = useStoreConfig()
+const { t } = useI18n()
 
 // Gleiche Versionszeile wie im Settings-Fuß (MAJOR.MINOR.PATCH.BUILD).
 const buildInfoLine = getBuildInfoLine()
@@ -344,26 +337,46 @@ const projectsData = hgcProjectsData
 // Dev-Schnellzugriff oben in der HGC-Tools-Karte.
 const quickAccessActions = [
   {
-    link: '/video-library',
-    icon: 'mdi-bookshelf',
-    labelKey: 'home.quickAccess.video'
-  },
-  {
-    link: '/music-library',
+    key: 'music',
+    to: '/music-library',
     icon: 'mdi-playlist-music',
     labelKey: 'home.quickAccess.music'
   },
   {
-    link: '/journal',
+    key: 'video',
+    to: '/video-library',
+    icon: 'mdi-bookshelf',
+    labelKey: 'home.quickAccess.video'
+  },
+  {
+    key: 'journal',
+    to: '/journal',
     icon: 'mdi-notebook-outline',
     labelKey: 'home.quickAccess.journal'
   },
   {
-    link: '/knowledge/sources',
+    key: 'sources',
+    to: '/knowledge/sources',
     icon: 'mdi-book-open-variant',
     labelKey: 'home.quickAccess.sources'
+  },
+  {
+    key: 'files',
+    to: '/file-links',
+    icon: 'mdi-link-variant',
+    labelKey: 'home.quickAccess.files',
+    tooltipKey: 'home.quickAccess.filesTooltip'
   }
 ]
+
+// `$t` erst beim Rendern: Sprachwechsel wirkt sofort.
+const quickAccessItems = computed(() => quickAccessActions.map(action => ({
+  key: action.key,
+  to: action.to,
+  icon: action.icon,
+  label: t(action.labelKey),
+  ...(action.tooltipKey ? {tooltip: t(action.tooltipKey)} : {})
+})))
 
 // endregion VARIABLES
 
@@ -512,19 +525,9 @@ function solidColor (color) {
   opacity: 0.6;
 }
 
-.home-quick-access__row {
-  display: flex;
+.home-quick-access__toolbar {
   flex: 1 1 auto;
-  align-items: center;
-  gap: 4px;
   min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-
-.home-quick-access__row::-webkit-scrollbar {
-  display: none;
 }
 
 /* Dev-Tools-Schalter direkt unter dem letzten Button: voll breiter q-btn

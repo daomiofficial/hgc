@@ -24,12 +24,16 @@ import {computed, nextTick, watch} from 'vue'
 
 import ModuleSelector from '@/components/RLG/ModuleSelector.vue'
 
+import {provideModulePageStore} from '@/composables/useModuleInstance'
 import {useRLGPagesStore} from "@/stores/RLG/page-store";
 
 // region VARIABLES
 
 // framework
 const rlgPagesStore = useRLGPagesStore()
+
+// Module auf den RLG-Seiten lösen ihren Eintrag über diesen Kontext auf.
+provideModulePageStore(rlgPagesStore)
 
 // local
 const pageLayouts = computed(() => rlgPagesStore.pageLayouts)

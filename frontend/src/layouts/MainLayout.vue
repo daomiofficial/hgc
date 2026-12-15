@@ -44,6 +44,9 @@
     <!-- GLOBALER VIDEO-MINI-PLAYER (schwebend, verschiebbar, seitenunabhängig) -->
     <VideoMiniPlayer/>
 
+    <!-- GLOBALE BILDVORSCHAU FÜR LIBRARY-THUMBNAILS/COVER -->
+    <LibraryImagePreviewDialog/>
+
     <!-- TODO: Cookies Dialog für später aufheben -->
     <!--<ConfirmCookiesDialog/>-->
 
@@ -76,6 +79,7 @@ import {useStoreStorylineSession} from '@/stores/storyline/storeStorylineSession
 import {STORYLINE_KEEPER_QUESTLINE_SEED_ID} from '@/data/questlines/seedQuestlines'
 import {updateFavicon} from '@/utils/dynamicFavicon'
 import {useProfileLevelUp} from '@/composables/useProfileLevelUp'
+import {useSleepPresenceTracker} from '@/composables/useSleepPresenceTracker'
 import {overlayBottomSpace} from '@/composables/useOverlayLayer'
 import {NARRATOR_PADDING_EXCLUDED_ROUTES} from '@/composables/usePageBottomSpace'
 import {initWebsiteFullscreenWatcher} from '@/composables/useWebsiteFullscreen'
@@ -86,6 +90,7 @@ import QuestlineNarrator from '@/components/questlines/QuestlineNarrator.vue'
 import VaultUnlockDialog from '@/components/crypto/VaultUnlockDialog.vue'
 import RLGModuleDialog from '@/components/RLG/RLGModuleDialog.vue'
 import FloatingRewardLayer from '@/components/rewards/FloatingRewardLayer.vue'
+import LibraryImagePreviewDialog from '@/components/library/LibraryImagePreviewDialog.vue'
 import BackgroundStars from "@/data/RLG/BackgroundStars.vue";
 const VideoMiniPlayer = defineAsyncComponent(
   () => import('@/components/VideoMiniPlayer.vue')
@@ -131,6 +136,9 @@ initWebsiteFullscreenWatcher()
 
 // Profil-Level-Up global feiern – egal, auf welcher Seite die XP dazukommen.
 useProfileLevelUp()
+
+// Lokale Präsenz-Slots für die Wake-Statistik (nur bei aktivem Toggle).
+useSleepPresenceTracker()
 
 // region LIFECYCLE HOOKS
 

@@ -19,9 +19,9 @@
           icon="mdi-album"
           to="/music"
           class="q-ml-xs toolbar-btn"
-          aria-label="Zur Music-Page"
+          :aria-label="$t('audioPlayer.backToMusicPage')"
         >
-          <q-tooltip>Zur Music-Page</q-tooltip>
+          <q-tooltip>{{ $t('audioPlayer.backToMusicPage') }}</q-tooltip>
         </q-btn>
 
         <q-btn
@@ -33,7 +33,7 @@
           icon="mdi-arrow-expand"
           @click="expandToPage"
         >
-          <q-tooltip>Musikbibliothek öffnen</q-tooltip>
+          <q-tooltip>{{ $t('musicLibrary.openLibrary') }}</q-tooltip>
         </q-btn>
 
         <q-space />
@@ -52,15 +52,18 @@
       <q-card-section class="q-pt-sm q-pb-sm">
         <div class="row items-center q-gutter-sm">
           <div class="col text-caption text-grey-6">
-            {{ store.directoryName || 'Kein Ordner verbunden' }}
+            {{ store.directoryName || $t('musicLibrary.noFolder') }}
             <span v-if="store.trackCount">
-              · {{ store.availableCount }} Titel
+              · {{ $t('musicLibrary.trackCount', {count: store.availableCount}) }}
             </span>
             <span v-if="store.missingCount">
-              · {{ store.missingCount }} fehlen
+              · {{ $t('musicLibrary.missingCount', {count: store.missingCount}) }}
             </span>
-            <span v-if="store.isScanning && store.scanProgress.total">
-              · Metadaten {{ store.scanProgress.done }}/{{ store.scanProgress.total }}
+            <span v-if="(store.isScanning || store.isLoadingMetadata) && store.scanProgress.total">
+              · {{ $t('musicLibrary.metadataScan', {
+                done: store.scanProgress.done,
+                total: store.scanProgress.total
+              }) }}
             </span>
           </div>
 
@@ -75,7 +78,7 @@
               :disable="!store.directoryPermissionGranted || store.isScanning"
               @click="sync"
             >
-              <q-tooltip>Mit Ordner synchronisieren</q-tooltip>
+              <q-tooltip>{{ $t('musicLibrary.syncWithFolder') }}</q-tooltip>
             </q-btn>
 
             <OfflineFilesButton />
@@ -84,23 +87,23 @@
 
         <ConnectFolderDialog
           v-if="needsReconnect"
-          label="Die Verbindung zum Musikordner ist getrennt."
-          cta="Erneut verbinden"
+          :label="$t('musicLibrary.reconnectLabel')"
+          :cta="$t('musicLibrary.reconnectCta')"
           class="q-mt-sm"
           @connect="reconnect"
         />
 
         <ConnectFolderDialog
           v-else-if="!store.directoryName"
-          label="Noch kein Musikordner verbunden."
-          cta="Ordner verbinden"
+          :label="$t('musicLibrary.noFolderLabel')"
+          :cta="$t('musicLibrary.connectCta')"
           :supported="supportsFileSystemAccess"
           class="q-mt-sm"
           @connect="connect"
         />
       </q-card-section>
 
-      <!-- TABS + Playlist-Aktionen (rechts, auf Tab-Höhe) -->
+      <!-- TABS + Listen-Aktionen (rechts, auf Tab-Höhe) -->
       <div class="music-library__tabbar">
         <q-tabs
           v-model="activeTab"
@@ -109,103 +112,151 @@
           align="left"
           class="text-primary music-library__tabs"
         >
-          <q-tab name="tracks" icon="mdi-music-note" label="Titel" />
-          <q-tab name="playlists" icon="mdi-playlist-music" label="Playlists" />
+          <q-tab name="tracks" icon="mdi-music-note" :label="$t('musicLibrary.tabs.tracks')" />
+          <q-tab name="playlists" icon="mdi-playlist-music" :label="$t('musicLibrary.tabs.playlists')" />
         </q-tabs>
 
         <div
-          v-if="activeTab === 'playlists' && selectedPlaylist"
           class="music-library__tabbar-actions row items-center q-gutter-xs"
         >
           <q-btn
-            color="primary"
+            :color="canPlayActiveList ? 'primary' : 'grey-7'"
             round
             size="md"
             icon="mdi-play"
             class="toolbar-btn"
-            :disable="!playableSelectedPlaylistTracks.length"
-            aria-label="Playlist abspielen"
-            @click="playSelectedPlaylist"
+            :disable="!canPlayActiveList"
+            :aria-label="activeListPlayLabel"
+            @click="playActiveList"
           >
-            <q-tooltip>Playlist abspielen</q-tooltip>
+            <q-tooltip>{{ activeListPlayLabel }}</q-tooltip>
           </q-btn>
 
           <q-btn
-            color="primary"
+            :color="canPlayActiveList ? 'primary' : 'grey-7'"
             round
             size="md"
             icon="mdi-shuffle"
             class="toolbar-btn"
-            :disable="!playableSelectedPlaylistTracks.length"
-            aria-label="Playlist zufällig abspielen"
-            @click="playSelectedPlaylistShuffled"
+            :disable="!canPlayActiveList"
+            :aria-label="activeListShuffleLabel"
+            @click="playActiveListShuffled"
           >
-            <q-tooltip>Zufällig abspielen</q-tooltip>
+            <q-tooltip>{{ activeListShuffleLabel }}</q-tooltip>
           </q-btn>
         </div>
       </div>
 
       <q-separator />
 
-      <!-- TRACKS -->
-      <div
+      <!-- FILTERS -->
+      <LibraryFilterSection
         v-if="activeTab === 'tracks'"
+        v-model:expanded="filtersExpanded"
+        :summary="filterSummaryCompact"
+        searchable
+        :search="search"
+        :search-open="searchOpen"
+        @update:search="search = $event"
+        @update:search-open="searchOpen = $event"
+      >
+        <LibraryFilterToolbar
+          :sort-options="musicSortOptions"
+          :sort="musicSort"
+          default-sort="default"
+          :sort-direction="musicSortDirection"
+          :sort-direction-disabled="musicSort === 'default'"
+          searchable
+          :search="search"
+          :search-open="searchOpen"
+          :search-types="['audio']"
+          search-icon="mdi-magnify"
+          :search-debounce-ms="150"
+          :search-placeholder="$t('musicLibrary.searchPlaceholder')"
+          @update:sort="musicSort = $event"
+          @update:sort-direction="musicSortDirection = $event"
+          @update:search="search = $event"
+          @update:search-open="searchOpen = $event"
+          @reset="resetMusicFilters"
+        >
+          <template #filters>
+            <q-select
+              v-model="genreFilter"
+              :options="store.allGenres"
+              class="filter music-filter-select"
+              dense
+              outlined
+              clearable
+              options-dense
+              :placeholder="$t('libraryFilter.genre')"
+            />
+
+            <q-select
+              v-model="tagFilter"
+              :options="store.allTags"
+              class="filter music-filter-select"
+              dense
+              outlined
+              clearable
+              options-dense
+              :placeholder="$t('libraryFilter.tag')"
+            />
+          </template>
+        </LibraryFilterToolbar>
+      </LibraryFilterSection>
+
+      <!-- TRACKS -->
+      <LibraryPageLayout
+        v-if="activeTab === 'tracks'"
+        v-model="folderSelection"
+        v-model:expanded="expandedFolders"
+        v-model:section="musicFolderScope"
+        :sections="musicTreeSections"
+        :show-tree="$q.screen.gt.sm"
+        :resizable="$q.screen.gt.sm"
+        :tree-width="folderPaneWidth"
+        :tree-border="false"
+        tree-max-height="none"
+        tree-padding="8px"
+        :tree-hint="musicTreeHint"
         class="music-library__body music-library__tracks"
         :class="{ 'music-library__tracks--resizing': resizing }"
       >
-        <!-- Ordnerbaum (Desktop) -->
-        <aside
-          v-if="$q.screen.gt.sm"
-          class="music-library__folders"
-          :style="{ width: `${folderPaneWidth}px`, flexBasis: `${folderPaneWidth}px` }"
-        >
-          <div class="music-library__tree-section">
-            <MediaFileTree
-              v-model="folderSelection"
-              v-model:expanded="expandedFolders"
-              :scope="musicFolderScope"
-              :scopes="musicTreeScopes"
-              :nodes-by-scope="musicTreeNodesByScope"
-              @update:scope="setMusicFolderScope"
-            />
+        <template #node-action="{ node }">
+          <BtnWrapper
+            v-if="node.id === ONLINE_FOLDERS"
+            class="music-library__online-add"
+            icon="mdi-plus"
+            :size="18"
+            icon-size="14px"
+            color="primary"
+            background="color-mix(in srgb, var(--q-primary) 14%, transparent)"
+            :aria-label="$t('musicLibrary.addOnline')"
+            @click.stop="openOnlineDialog"
+          >
+            <q-tooltip :delay="300">{{ $t('musicLibrary.addOnline') }}</q-tooltip>
+          </BtnWrapper>
+        </template>
 
-            <div
-              v-if="musicTreeHint"
-              class="music-library__tree-hint"
-            >
-              {{ musicTreeHint }}
-            </div>
-
-            <q-btn
-              class="toolbar-btn music-library__tree-add q-mt-xs"
-              flat
-              dense
-              no-caps
-              icon="mdi-plus"
-              label="Online hinzufügen"
-              @click="openOnlineDialog"
-            />
+        <template #resizer>
+          <!-- Ziehbarer Trenner: Breite des Ordnerbaums (Desktop) -->
+          <div
+            class="music-library__resizer"
+            role="separator"
+            aria-orientation="vertical"
+            :aria-label="$t('musicLibrary.resizeTreeAria')"
+            :aria-valuemin="FOLDER_WIDTH_MIN"
+            :aria-valuemax="folderWidthMax"
+            :aria-valuenow="folderPaneWidth"
+            tabindex="0"
+            @pointerdown="startResize"
+            @keydown.left.prevent="nudgeResize(-16)"
+            @keydown.right.prevent="nudgeResize(16)"
+            @dblclick="resetResize"
+          >
+            <q-separator vertical />
           </div>
-        </aside>
-
-        <!-- Ziehbarer Trenner: Breite des Ordnerbaums (Desktop) -->
-        <div
-          v-if="$q.screen.gt.sm"
-          class="music-library__resizer"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Breite des Ordnerbaums ändern"
-          :aria-valuemin="FOLDER_WIDTH_MIN"
-          :aria-valuemax="folderWidthMax"
-          :aria-valuenow="folderPaneWidth"
-          tabindex="0"
-          @pointerdown="startResize"
-          @keydown.left.prevent="nudgeResize(-16)"
-          @keydown.right.prevent="nudgeResize(16)"
-          @dblclick="resetResize"
-        >
-          <q-separator vertical />
-        </div>
+        </template>
 
         <section class="music-library__list">
           <!-- Ordnerauswahl (Mobil) -->
@@ -219,69 +270,32 @@
             outlined
             options-dense
             class="q-mb-sm"
+            @update:model-value="syncMusicScopeFromSelection"
           >
             <template #prepend>
               <q-icon name="mdi-folder-outline" />
             </template>
           </q-select>
 
-          <!-- Filter -->
-          <div class="row q-col-gutter-sm q-mb-sm">
-            <FileSearchInput
-              v-model="search"
-              :types="['audio']"
-              class="col-12 col-sm"
-              icon="mdi-magnify"
-              :debounce-ms="150"
-              placeholder="Titel, Pfad, Artist, Album, Favorit …"
-            />
-
-            <q-select
-              v-model="genreFilter"
-              :options="store.allGenres"
-              class="col-6 col-sm-3"
-              dense
-              outlined
-              clearable
-              options-dense
-              placeholder="Genre"
-            />
-
-            <q-select
-              v-model="tagFilter"
-              :options="store.allTags"
-              class="col-6 col-sm-3"
-              dense
-              outlined
-              clearable
-              options-dense
-              placeholder="Tag"
-            />
-          </div>
-
           <!-- Track-Liste -->
           <div class="music-library__track-scroll">
-            <q-list v-if="filteredTracks.length" dense separator>
+            <q-list
+              v-if="filteredTracks.length"
+              dense
+              separator
+              class="library-list"
+            >
               <q-item
-                v-for="track in filteredTracks"
+                v-for="track in visibleTracks"
                 :key="track.id"
+                :data-music-track-id="track.id"
                 clickable
                 :active="isCurrent(track)"
                 active-class="music-library__item--active"
+                class="music-library__item library-list-item"
                 @click="isOnlineTrack(track) ? playOnlineEntry(track) : playTrack(track)"
               >
-                <q-item-section avatar>
-                  <q-img
-                    v-if="isOnlineTrack(track)"
-                    :src="youtubeThumb(track.youtubeId)"
-                    class="music-library__online-thumb"
-                    fit="cover"
-                  />
-                  <q-icon
-                    v-else
-                    :name="isCurrent(track) && isPlaying ? 'mdi-volume-high' : 'mdi-music-note'"
-                  />
-                </q-item-section>
+                <MusicLibraryTrackThumb :track="track" />
 
                 <q-item-section>
                   <q-item-label :class="{ 'text-grey-5': track.missing }">
@@ -324,23 +338,22 @@
                   </div>
                 </q-item-section>
 
-                <q-item-section v-if="fileLinkForTrack(track)" side>
-                  <q-btn
-                    class="toolbar-btn"
-                    flat
-                    dense
-                    round
-                    icon="mdi-link-variant"
-                    color="primary"
-                    aria-label="File Link öffnen"
-                    @click.stop="openTrackFileLink(track)"
-                  >
-                    <q-tooltip>File Link öffnen</q-tooltip>
-                  </q-btn>
+                <q-item-section
+                  v-if="fileLinkForTrack(track)"
+                  side
+                  class="music-library__file-link"
+                >
+                  <FileLinkMiniTabs
+                    :link="fileLinkForTrack(track)"
+                    active-store="audio"
+                    :active-asset-id="track.id"
+                    :active-asset-key="track.assetKey || ''"
+                    @open="openTrackFileLinkAsset(track, $event)"
+                  />
                 </q-item-section>
 
                 <q-item-section v-if="!isOnlineTrack(track) && track.missing" side>
-                  <q-badge color="orange" label="fehlt" />
+                  <q-badge color="orange" :label="$t('musicLibrary.missingBadge')" />
                 </q-item-section>
 
                 <q-item-section v-if="!isOnlineTrack(track)" side>
@@ -353,26 +366,10 @@
                       {{ track.rating }}
                     </span>
 
-                    <q-btn
-                      dense
-                      flat
-                      round
-                      size="sm"
-                      class="toolbar-btn music-library__favorite"
-                      :class="{ 'music-library__favorite--active': track.rating >= 5 }"
-                      :icon="track.rating >= 5 ? 'mdi-star' : 'mdi-star-outline'"
-                      :color="track.rating >= 5 ? 'primary' : undefined"
-                      :aria-label="track.rating >= 5
-                        ? 'Aus Lieblingssongs entfernen'
-                        : 'Als Lieblingssong markieren'"
-                      @click.stop="toggleFavorite(track)"
-                    >
-                      <q-tooltip>
-                        {{ track.rating >= 5
-                          ? 'Aus Lieblingssongs entfernen'
-                          : 'Als Lieblingssong markieren' }}
-                      </q-tooltip>
-                    </q-btn>
+                    <MusicRatingStar
+                      :rating="track.rating || 0"
+                      @update:rating="value => store.setTrackRating(track.id, value)"
+                    />
 
                     <q-spinner
                       v-if="refreshingTrackId === track.id"
@@ -391,7 +388,7 @@
                       size="xs"
                       icon="mdi-playlist-plus"
                       class="toolbar-btn"
-                      aria-label="Zur Wiedergabeliste"
+                      :aria-label="$t('musicLibrary.addToQueueAria')"
                       @click.stop="addTrackToQueue(track)"
                     />
 
@@ -402,7 +399,7 @@
                       size="xs"
                       icon="mdi-play"
                       class="toolbar-btn"
-                      aria-label="Auf der Music-Page abspielen"
+                      :aria-label="$t('musicLibrary.playOnMusicPage')"
                       @click.stop="playOnlineEntry(track)"
                     />
 
@@ -413,7 +410,7 @@
                       size="xs"
                       icon="mdi-close"
                       class="toolbar-btn"
-                      aria-label="Online-Eintrag entfernen"
+                      :aria-label="$t('musicLibrary.removeOnlineAria')"
                       @click.stop="removeOnlineEntry(track)"
                     />
                   </div>
@@ -441,7 +438,19 @@
                           <q-item-section avatar>
                             <q-icon name="mdi-pencil-outline" />
                           </q-item-section>
-                          <q-item-section>Eintrag bearbeiten</q-item-section>
+                          <q-item-section>{{ $t('musicPage.editTrack') }}</q-item-section>
+                        </q-item>
+
+                        <q-item
+                          v-if="fileLinkForTrack(track)"
+                          clickable
+                          v-close-popup
+                          @click.stop="openTrackFileLink(track)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="mdi-link-variant" />
+                          </q-item-section>
+                          <q-item-section>{{ $t('musicLibrary.editFileLink') }}</q-item-section>
                         </q-item>
 
                         <q-separator />
@@ -454,7 +463,7 @@
                           <q-item-section avatar>
                             <q-icon name="mdi-playlist-plus" />
                           </q-item-section>
-                          <q-item-section>Zur Wiedergabeliste</q-item-section>
+                          <q-item-section>{{ $t('musicLibrary.addToQueue') }}</q-item-section>
                         </q-item>
 
                         <q-item
@@ -465,14 +474,14 @@
                           <q-item-section avatar>
                             <q-icon name="mdi-playlist-play" />
                           </q-item-section>
-                          <q-item-section>Als Nächstes</q-item-section>
+                          <q-item-section>{{ $t('musicLibrary.playNext') }}</q-item-section>
                         </q-item>
 
                         <q-separator />
 
                         <div class="music-library__rating-head">
                           <span class="music-library__rating-label">
-                            Bewertung
+                            {{ $t('musicEdit.rating') }}
                           </span>
 
                           <div class="row items-center no-wrap">
@@ -490,7 +499,7 @@
                               :color="star <= (track.rating || 0)
                                 ? 'primary'
                                 : 'grey-6'"
-                              :aria-label="`${star} von 5 Sternen`"
+                              :aria-label="$t('musicEdit.starsAria', {star})"
                               @click.stop="setTrackRating(track, star)"
                             />
                           </div>
@@ -500,12 +509,12 @@
                           v-if="track.fileRating && track.fileRating !== track.rating"
                           class="music-library__rating-file text-caption text-grey-6"
                         >
-                          MP3-Tag: {{ track.fileRating }}/5
+                          {{ $t('musicLibrary.mp3Tag', {rating: track.fileRating}) }}
                         </div>
 
                         <q-separator />
 
-                        <q-item-label header>Zu Playlist</q-item-label>
+                        <q-item-label header>{{ $t('musicLibrary.toPlaylist') }}</q-item-label>
 
                         <q-item
                           v-for="playlist in store.manualPlaylists"
@@ -527,13 +536,19 @@
                           <q-item-section avatar>
                             <q-icon name="mdi-plus" />
                           </q-item-section>
-                          <q-item-section>Neue Playlist …</q-item-section>
+                          <q-item-section>{{ $t('musicLibrary.newPlaylistDots') }}</q-item-section>
                         </q-item>
                       </q-list>
                     </q-menu>
                   </q-btn>
                 </q-item-section>
               </q-item>
+              <div
+                v-if="filteredTracks.length"
+                ref="musicListSentinel"
+                class="library-list-sentinel"
+                aria-hidden="true"
+              />
             </q-list>
 
             <div v-else class="music-library__empty text-grey-6">
@@ -544,7 +559,7 @@
             </div>
           </div>
         </section>
-      </div>
+      </LibraryPageLayout>
 
       <!-- PLAYLISTS -->
       <div
@@ -560,7 +575,7 @@
               outlined
               clearable
               debounce="100"
-              placeholder="Playlist suchen"
+              :placeholder="$t('musicLibrary.playlistSearchPlaceholder')"
               class="col"
               style="min-width: 140px"
             >
@@ -572,7 +587,7 @@
             <q-btn
               color="primary"
               icon="mdi-plus"
-              label="Neue Playlist"
+              :label="$t('musicLibrary.newPlaylist')"
               class="toolbar-btn"
               @click="createManualPlaylist"
             />
@@ -581,7 +596,7 @@
               outline
               color="primary"
               icon="mdi-folder-plus"
-              label="Aus Ordner"
+              :label="$t('musicLibrary.fromFolder')"
               class="toolbar-btn"
               :disable="!store.directoryName"
               @click="openFolderPlaylistDialog"
@@ -608,7 +623,7 @@
               <q-item-section>
                 <q-item-label>{{ playlist.name }}</q-item-label>
                 <q-item-label caption>
-                  {{ playlistTypeLabel(playlist) }} · {{ playlist.count }} Titel
+                  {{ playlistTypeLabel(playlist) }} · {{ $t('musicLibrary.trackCount', {count: playlist.count}) }}
                 </q-item-label>
               </q-item-section>
 
@@ -631,7 +646,7 @@
                         <q-item-section avatar>
                           <q-icon name="mdi-pencil-outline" />
                         </q-item-section>
-                        <q-item-section>Umbenennen</q-item-section>
+                        <q-item-section>{{ $t('musicLibrary.rename') }}</q-item-section>
                       </q-item>
 
                       <q-item
@@ -642,7 +657,7 @@
                         <q-item-section avatar>
                           <q-icon name="mdi-delete-outline" />
                         </q-item-section>
-                        <q-item-section>Löschen</q-item-section>
+                        <q-item-section>{{ $t('global.label.delete') }}</q-item-section>
                       </q-item>
                     </q-list>
                   </q-menu>
@@ -653,8 +668,8 @@
 
           <div v-else class="music-library__empty text-grey-6">
             {{ playlistSearch.trim()
-              ? 'Keine Playlist gefunden.'
-              : 'Noch keine Playlists. Lege eine manuelle Liste an oder erstelle eine aus einem Ordner.' }}
+              ? $t('musicLibrary.noPlaylistFound')
+              : $t('musicLibrary.noPlaylists') }}
           </div>
         </template>
 
@@ -669,7 +684,7 @@
               icon="mdi-arrow-left"
               @click="selectedPlaylistId = null"
             >
-              <q-tooltip>Zurück zu den Playlists</q-tooltip>
+              <q-tooltip>{{ $t('musicLibrary.backToPlaylists') }}</q-tooltip>
             </q-btn>
 
             <div class="col" style="min-width: 0">
@@ -698,7 +713,7 @@
                         <q-item-section avatar>
                           <q-icon name="mdi-pencil-outline" />
                         </q-item-section>
-                        <q-item-section>Umbenennen</q-item-section>
+                        <q-item-section>{{ $t('musicLibrary.rename') }}</q-item-section>
                       </q-item>
 
                       <q-item
@@ -709,7 +724,7 @@
                         <q-item-section avatar>
                           <q-icon name="mdi-delete-outline" />
                         </q-item-section>
-                        <q-item-section>Löschen</q-item-section>
+                        <q-item-section>{{ $t('global.label.delete') }}</q-item-section>
                       </q-item>
                     </q-list>
                   </q-menu>
@@ -718,7 +733,7 @@
 
               <div class="text-caption text-grey-6">
                 {{ playlistTypeLabel(selectedPlaylist) }}
-                · {{ selectedPlaylistTracks.length }} Titel
+                · {{ $t('musicLibrary.trackCount', {count: selectedPlaylistTracks.length}) }}
               </div>
             </div>
 
@@ -734,7 +749,7 @@
               @click="playlistDragEnabled = !playlistDragEnabled"
             >
               <q-tooltip :delay="300">
-                {{ playlistDragEnabled ? 'Playlist sperren' : 'Playlist entsperren' }}
+                {{ playlistDragEnabled ? $t('musicLibrary.lockPlaylist') : $t('musicLibrary.unlockPlaylist') }}
               </q-tooltip>
             </q-btn>
           </div>
@@ -744,25 +759,27 @@
             dense
             class="bg-grey-8 text-white q-mb-sm rounded-borders"
           >
-            Verknüpft mit
-            {{ selectedPlaylist.folderPath || 'dem gesamten Ordner' }}
+            {{ $t('musicLibrary.linkedTo') }}
+            {{ selectedPlaylist.folderPath || $t('musicLibrary.wholeFolder') }}
             <span v-if="selectedPlaylist.includeSubfolders">
-              (inkl. Unterordner)
+              {{ $t('musicLibrary.inclSubfolders') }}
             </span>.
           </q-banner>
 
+          <template v-if="playlistDragItems.length">
           <VueDraggable
-            v-if="playlistDragItems.length"
             v-model="playlistDragItems"
-            class="q-list q-list--dense q-list--separator"
+            class="q-list q-list--dense q-list--separator library-list"
             :class="{ 'q-list--dark': $q.dark.isActive }"
             :disabled="!playlistDragEnabled || selectedPlaylist.type !== 'manual'"
             handle=".music-library__drag-handle"
             @end="onPlaylistDragEnd"
           >
             <q-item
-              v-for="track in playlistDragItems"
+              v-for="track in renderedPlaylistTracks"
               :key="track.id"
+              :data-music-track-id="track.id"
+              class="library-list-item"
             >
               <q-item-section
                 v-if="playlistDragEnabled && selectedPlaylist.type === 'manual'"
@@ -772,13 +789,7 @@
                 <q-icon name="mdi-drag-vertical" size="18px" />
               </q-item-section>
 
-              <q-item-section avatar>
-                <q-icon
-                  :name="track.missing
-                    ? 'mdi-alert-circle-outline'
-                    : 'mdi-music-note'"
-                />
-              </q-item-section>
+              <MusicLibraryTrackThumb :track="track" />
 
               <q-item-section @click="playPlaylistTrack(track)">
                 <q-item-label :class="{ 'text-grey-5': track.missing }">
@@ -801,7 +812,21 @@
               </q-item-section>
 
               <q-item-section v-if="track.missing" side>
-                <q-badge color="orange" label="fehlt" />
+                <q-badge color="orange" :label="$t('musicLibrary.missingBadge')" />
+              </q-item-section>
+
+              <q-item-section
+                v-if="fileLinkForTrack(track)"
+                side
+                class="music-library__file-link"
+              >
+                <FileLinkMiniTabs
+                  :link="fileLinkForTrack(track)"
+                  active-store="audio"
+                  :active-asset-id="track.id"
+                  :active-asset-key="track.assetKey || ''"
+                  @open="openPlaylistTrackFileLinkAsset(track, $event)"
+                />
               </q-item-section>
 
               <q-item-section
@@ -820,9 +845,16 @@
               </q-item-section>
             </q-item>
           </VueDraggable>
+          <div
+            v-if="playlistProgressiveActive"
+            ref="musicPlaylistSentinel"
+            class="library-list-sentinel"
+            aria-hidden="true"
+          />
+          </template>
 
           <div v-else class="music-library__empty text-grey-6">
-            Diese Playlist ist leer.
+            {{ $t('musicLibrary.playlistEmpty') }}
           </div>
         </template>
       </div>
@@ -838,7 +870,7 @@
             dense
             color="orange"
             class="toolbar-btn"
-            :label="`Fehlende entfernen (${store.missingCount})`"
+            :label="$t('musicLibrary.removeMissingButton', {count: store.missingCount})"
             @click="confirmRemoveMissing"
           />
 
@@ -848,7 +880,7 @@
             v-if="showClose"
             flat
             dense
-            label="Schließen"
+            :label="$t('global.label.close')"
             @click="requestClose"
           />
         </q-card-actions>
@@ -859,13 +891,13 @@
   <q-dialog v-model="folderPlaylistDialogVisible">
     <q-card style="width: 380px; max-width: 94vw">
       <q-card-section class="text-h6">
-        Playlist aus Ordner
+        {{ $t('musicLibrary.folderPlaylistTitle') }}
       </q-card-section>
 
       <q-card-section class="q-gutter-sm">
         <q-input
           v-model="folderPlaylistForm.name"
-          label="Name"
+          :label="$t('musicLibrary.name')"
           outlined
           dense
           autofocus
@@ -874,7 +906,7 @@
         <q-select
           v-model="folderPlaylistForm.folderPath"
           :options="folderPlaylistFolderOptions"
-          label="Ordner"
+          :label="$t('musicLibrary.folder')"
           outlined
           dense
           emit-value
@@ -884,7 +916,7 @@
 
         <q-checkbox
           v-model="folderPlaylistForm.includeSubfolders"
-          label="Unterordner einschließen"
+          :label="$t('musicLibrary.includeSubfolders')"
         />
 
         <q-option-group
@@ -895,10 +927,10 @@
       </q-card-section>
 
       <q-card-actions align="right">
-        <q-btn flat label="Abbrechen" v-close-popup />
+        <q-btn flat :label="$t('global.label.cancel')" v-close-popup />
         <q-btn
           color="primary"
-          label="Erstellen"
+          :label="$t('musicLibrary.create')"
           :disable="!folderPlaylistForm.name.trim()"
           @click="createFolderPlaylist"
         />
@@ -910,14 +942,14 @@
   <q-dialog v-model="onlineDialogOpen">
     <q-card style="width: 420px; max-width: 94vw">
       <q-card-section class="row items-center q-pb-none">
-        <div class="text-h6">Online Library</div>
+        <div class="text-h6">{{ $t('musicLibrary.onlineLibrary') }}</div>
         <q-space />
         <q-btn
           flat
           round
           dense
           icon="close"
-          aria-label="Schließen"
+          :aria-label="$t('global.label.close')"
           v-close-popup
         />
       </q-card-section>
@@ -931,7 +963,7 @@
               dense
               outlined
               clearable
-              label="YouTube-Video-URL"
+              :label="$t('musicLibrary.youtubeVideoUrl')"
               placeholder="https://www.youtube.com/watch?v=…"
               @keyup.enter="addOnlineVideo"
             >
@@ -946,7 +978,7 @@
               unelevated
               color="primary"
               icon="mdi-plus"
-              aria-label="Video hinzufügen"
+              :aria-label="$t('musicLibrary.addVideoAria')"
               :disable="!onlineVideoId"
               @click="addOnlineVideo"
             />
@@ -956,19 +988,19 @@
             v-if="onlineVideoIsPlaylist"
             class="text-caption text-orange-8 q-mt-xs"
           >
-            Das ist eine Playlist – der Import folgt in Phase 2.
+            {{ $t('musicLibrary.playlistIsPhase2') }}
           </div>
           <div
             v-else-if="onlineVideoUrl && !onlineVideoId"
             class="text-caption text-negative q-mt-xs"
           >
-            Keine gültige YouTube-Video-URL.
+            {{ $t('musicLibrary.invalidVideoUrl') }}
           </div>
           <div
             v-else-if="onlineVideoId"
             class="text-caption text-positive q-mt-xs"
           >
-            Video erkannt: {{ onlineVideoId }}
+            {{ $t('musicLibrary.videoRecognized', {id: onlineVideoId}) }}
           </div>
         </div>
 
@@ -982,7 +1014,7 @@
               dense
               outlined
               clearable
-              label="YouTube-Playlist-URL"
+              :label="$t('musicLibrary.youtubePlaylistUrl')"
               placeholder="https://www.youtube.com/playlist?list=…"
               @keyup.enter="openPlaylistConfirm"
             >
@@ -997,7 +1029,7 @@
               unelevated
               color="primary"
               icon="mdi-plus"
-              aria-label="Playlist importieren"
+              :aria-label="$t('musicLibrary.importPlaylistAria')"
               :disable="!onlinePlaylistId"
               @click="openPlaylistConfirm"
             />
@@ -1007,22 +1039,22 @@
             v-if="onlinePlaylistUrl && !onlinePlaylistId"
             class="text-caption text-negative q-mt-xs"
           >
-            Keine gültige YouTube-Playlist-URL.
+            {{ $t('musicLibrary.invalidPlaylistUrl') }}
           </div>
           <div
             v-else-if="onlinePlaylistId"
             class="text-caption text-positive q-mt-xs"
           >
-            Playlist erkannt: {{ onlinePlaylistId }}
+            {{ $t('musicLibrary.playlistRecognized', {id: onlinePlaylistId}) }}
           </div>
           <div v-else class="text-caption text-grey-6 q-mt-xs">
-            Import benötigt einen YouTube-Data-API-Key.
+            {{ $t('musicLibrary.apiKeyRequired') }}
           </div>
         </div>
       </q-card-section>
 
       <q-card-actions align="right">
-        <q-btn flat no-caps label="Schließen" v-close-popup />
+        <q-btn flat no-caps :label="$t('global.label.close')" v-close-popup />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -1031,34 +1063,32 @@
   <q-dialog v-model="playlistConfirmOpen">
     <q-card style="width: 440px; max-width: 94vw">
       <q-card-section class="text-h6">
-        Import playlist
+        {{ $t('musicLibrary.importPlaylistTitle') }}
       </q-card-section>
 
       <q-card-section class="q-gutter-sm">
         <div class="text-body2">
-          Playlist <code>{{ onlinePlaylistId }}</code> komplett importieren?
-          Alle Videos werden als Ordner unter „Online Library“ angelegt.
+          {{ $t('musicLibrary.importConfirmBefore') }} <code>{{ onlinePlaylistId }}</code> {{ $t('musicLibrary.importConfirmAfter') }}
         </div>
 
         <q-input
           v-model="playlistApiKeyInput"
           dense
           outlined
-          label="YouTube-Data-API-Key"
-          hint="Google Cloud → YouTube Data API v3; wird nur lokal gespeichert."
+          :label="$t('musicLibrary.apiKeyLabel')"
+          :hint="$t('musicLibrary.apiKeyHint')"
         />
 
         <div class="text-caption text-grey-6">
-          Ohne Key liefert YouTube die Videoliste nicht an den Browser
-          (CORS); der Import kann nicht starten.
+          {{ $t('musicLibrary.apiKeyNote') }}
         </div>
       </q-card-section>
 
       <q-card-actions align="right">
-        <q-btn flat label="Abbrechen" v-close-popup />
+        <q-btn flat :label="$t('global.label.cancel')" v-close-popup />
         <q-btn
           color="primary"
-          label="Importieren"
+          :label="$t('musicLibrary.importButton')"
           :loading="playlistImporting"
           :disable="!playlistApiKeyInput.trim()"
           @click="importPlaylist"
@@ -1087,7 +1117,7 @@
 </template>
 
 <script setup>
-import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
 import {Notify, useQuasar} from 'quasar'
 import {useRoute, useRouter} from 'vue-router'
 import {VueDraggable} from 'vue-draggable-plus'
@@ -1101,14 +1131,29 @@ import EditTrackDialog from '@/components/music/EditTrackDialog.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreFileLinks} from '@/stores/files/storeFileLinks'
 import {useStoreSources} from '@/stores/sources/storeSources'
+import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
+import {useProgressiveList} from '@/composables/useProgressiveList'
+import {resetMusicCoverCache} from '@/services/music/musicCoverService'
+import {
+  createLibraryTreeSections,
+  treeContainsNode
+} from '@/utils/libraryTreeSections'
+import {cssEscape, scrollLibraryRowIntoView} from '@/utils/libraryFocus'
 import {
   isMusicPlaylistSource,
   isMusicSource,
   sourceToOnlineTrack
 } from '@/utils/sources/libraryAdapters'
 import FileLinkDialog from '@/components/files/FileLinkDialog.vue'
-import MediaFileTree from '@/components/files/MediaFileTree.vue'
-import FileSearchInput from '@/components/files/FileSearchInput.vue'
+import FileLinkMiniTabs from '@/components/library/FileLinkMiniTabs.vue'
+import {useFileLinkActions} from '@/composables/useFileLinkActions'
+import {i18n} from '@/boot/i18n'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import LibraryFilterSection from '@/components/library/LibraryFilterSection.vue'
+import LibraryFilterToolbar from '@/components/library/LibraryFilterToolbar.vue'
+import LibraryPageLayout from '@/components/library/LibraryPageLayout.vue'
+import MusicLibraryTrackThumb from '@/components/music/MusicLibraryTrackThumb.vue'
+import MusicRatingStar from '@/components/music/MusicRatingStar.vue'
 import {useTrackMetadataEditor} from '@/composables/useTrackMetadataEditor'
 import ConnectFolderDialog from '@/components/localFiles/ConnectFolderDialog.vue'
 import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
@@ -1122,17 +1167,19 @@ import {
   extractYouTubePlaylistId
 } from '@/utils/youtube'
 
-const ALL_FOLDERS = '__all__'
-const ONLINE_FOLDERS = '__online__'
-const LOCAL_FOLDERS = '__local__'
+const ALL_FOLDERS = 'all'
+const ONLINE_FOLDERS = 'online'
+const LOCAL_FOLDERS = 'local'
 const ROOT_FOLDER = '__root__'
 
 const $q = useQuasar()
+const t = i18n.global.t
 const router = useRouter()
 const route = useRoute()
 const configStore = useStoreConfig()
 const fileLinkStore = useStoreFileLinks()
 const sourcesStore = useStoreSources()
+const localFiles = useLocalFileAccessStore()
 const fileLinkDialogVisible = ref(false)
 const fileLinkDialogId = ref('')
 const {trackTitle, trackMetaLine, trackThirdLine} = useMusicDisplay()
@@ -1162,8 +1209,11 @@ const props = defineProps({
 const emit = defineEmits(['close'])
 
 const {
-  isPlaying,
   currentTrack,
+  isPlayerVisible,
+  isPlaying,
+  queueOrigin,
+  queueLabel,
   playQueue,
   loadQueue,
   addToQueue,
@@ -1171,7 +1221,12 @@ const {
   focusPlayer
 } = useMusicPlayer()
 
-const {openMiniPlayer} = useVideoMiniPlayer()
+const {
+  openMiniPlayer,
+  isOpen: miniPlayerOpen,
+  activeVideo: miniPlayerVideo,
+  source: miniPlayerSource
+} = useVideoMiniPlayer()
 
 const {
   store,
@@ -1196,34 +1251,34 @@ function openTrackFileLink(track) {
   fileLinkDialogVisible.value = true
 }
 
+const {openFileLinkAsset: launchFileLinkAsset} = useFileLinkActions()
+
 function openFileLinkAsset(asset) {
-  const ref = asset?.ref
-  const payload = asset?.asset
-
-  if (!ref || !payload) {
-    return
-  }
-
   fileLinkDialogVisible.value = false
+  launchFileLinkAsset(asset)
+}
 
-  if (ref.store === 'audio') {
-    const track = store.tracks.find(item => item.id === payload.id)
-
-    if (track) {
+function openTrackFileLinkAsset(track, entry) {
+  if (entry?.active && entry.store === 'audio') {
+    if (isOnlineTrack(track)) {
+      playOnlineEntry(track)
+    } else {
       playTrack(track)
     }
 
     return
   }
 
-  if (ref.store === 'video') {
-    openMiniPlayer(payload)
+  launchFileLinkAsset(entry)
+}
+
+function openPlaylistTrackFileLinkAsset(track, entry) {
+  if (entry?.active && entry.store === 'audio') {
+    playPlaylistTrack(track)
     return
   }
 
-  if (ref.store === 'source' && payload.url) {
-    window.open(payload.url, '_blank', 'noopener,noreferrer')
-  }
+  launchFileLinkAsset(entry)
 }
 
 const supportsFileSystemAccess = fileSystemService.isSupported()
@@ -1255,8 +1310,17 @@ const playlistApiKeyInput = ref('')
 
 const activeTab = ref('tracks')
 const search = ref('')
+const searchOpen = ref(false)
+const filtersExpanded = computed({
+  get: () => configStore.settings.musicLibraryFiltersExpanded !== false,
+  set: value => {
+    configStore.settings.musicLibraryFiltersExpanded = Boolean(value)
+  }
+})
 const genreFilter = ref(null)
 const tagFilter = ref(null)
+const musicSort = ref('default')
+const musicSortDirection = ref('asc')
 const folderSelection = ref(ALL_FOLDERS)
 const expandedFolders = ref([ALL_FOLDERS, ONLINE_FOLDERS, LOCAL_FOLDERS])
 const selectedPlaylistId = ref(null)
@@ -1271,6 +1335,12 @@ const folderPlaylistDialogVisible = ref(false)
 const playlistDragEnabled = ref(false)
 const playlistDragItems = ref([])
 const playlistSearch = ref('')
+
+const {
+  visibleItems: visiblePlaylistTracks,
+  sentinelRef: musicPlaylistSentinel,
+  ensureItem: ensureVisiblePlaylistTrack
+} = useProgressiveList(playlistDragItems, {chunkSize: 40})
 
 /*
  * Ordnerbaum-Breite: Während des Ziehens lebt der Wert nur lokal, damit der
@@ -1393,6 +1463,13 @@ function resetResize() {
 
 onBeforeUnmount(stopResize)
 
+watch(
+  () => localFiles.revision,
+  () => {
+    resetMusicCoverCache()
+  }
+)
+
 onMounted(() => {
   if (!rootEl.value || typeof ResizeObserver === 'undefined') {
     return
@@ -1465,10 +1542,10 @@ const folderPlaylistForm = reactive({
   mode: 'linked'
 })
 
-const folderPlaylistModes = [
-  {label: 'Verknüpft (aktualisiert sich)', value: 'linked'},
-  {label: 'Kopie (feste Liste)', value: 'copy'}
-]
+const folderPlaylistModes = computed(() => [
+  {label: t('musicLibrary.modeLinked'), value: 'linked'},
+  {label: t('musicLibrary.modeCopy'), value: 'copy'}
+])
 
 // endregion STATE
 
@@ -1548,11 +1625,11 @@ const localTracks = computed(() => store.tracks)
 const selectedScope = computed(() => {
   const value = folderSelection.value
 
-  if (value === ONLINE_FOLDERS || value?.startsWith(`${ONLINE_FOLDERS}::`)) {
+  if (value === ONLINE_FOLDERS || value?.startsWith(`${ONLINE_FOLDERS}:`)) {
     return 'online'
   }
 
-  if (value === LOCAL_FOLDERS || value?.startsWith(`${LOCAL_FOLDERS}::`)) {
+  if (value === LOCAL_FOLDERS || value?.startsWith(`${LOCAL_FOLDERS}:`)) {
     return 'local'
   }
 
@@ -1561,20 +1638,19 @@ const selectedScope = computed(() => {
 
 const selectedFolderPath = computed(() => {
   const value = folderSelection.value
-  const roots = [ALL_FOLDERS, ONLINE_FOLDERS, LOCAL_FOLDERS]
 
-  if (!value || roots.includes(value) || selectedScope.value === 'online') {
+  if (!value || selectedScope.value !== 'local') {
     return ''
   }
 
-  const separator = value.indexOf('::')
+  const prefix = `${LOCAL_FOLDERS}:`
 
-  return separator >= 0 ? value.slice(separator + 2) : value
+  return value.startsWith(prefix) ? value.slice(prefix.length) : ''
 })
 
 const selectedOnlineNode = computed(() => {
   const value = folderSelection.value
-  const prefix = `${ONLINE_FOLDERS}::`
+  const prefix = `${ONLINE_FOLDERS}:`
 
   return value?.startsWith(prefix) ? value.slice(prefix.length) : ''
 })
@@ -1590,8 +1666,8 @@ const onlineScopedTracks = computed(() => {
     return onlineTracks.value.filter(track => !track.playlistTitle)
   }
 
-  if (node.startsWith('pl::')) {
-    const playlistTitle = decodeURIComponent(node.slice(4))
+  if (node.startsWith('playlist:')) {
+    const playlistTitle = decodeURIComponent(node.slice('playlist:'.length))
 
     return onlineTracks.value.filter(
       track => track.playlistTitle === playlistTitle
@@ -1610,10 +1686,10 @@ const scopedTracks = computed(() => {
     return localTracks.value
   }
 
-  return store.tracks
+  return [...localTracks.value, ...onlineTracks.value]
 })
 
-function buildFolderTree(tracks, scope, rootId, rootLabel) {
+function buildFolderTree(tracks, prefix, rootId, rootLabel) {
   const root = {
     id: rootId,
     label: rootLabel,
@@ -1632,7 +1708,7 @@ function buildFolderTree(tracks, scope, rootId, rootLabel) {
     for (const part of parts) {
       currentPath = currentPath ? `${currentPath}/${part}` : part
 
-      const nodeId = `${scope}::${currentPath}`
+      const nodeId = `${prefix}:${currentPath}`
       let node = nodes.get(nodeId)
 
       if (!node) {
@@ -1667,30 +1743,26 @@ function buildFolderTree(tracks, scope, rootId, rootLabel) {
   return [root]
 }
 
-const folderTree = computed(
-  () => buildFolderTree(store.tracks, ALL_FOLDERS, ALL_FOLDERS, 'Alle Titel')
-)
-
 const onlineFolderTree = computed(() => {
   const tracks = onlineTracks.value
   const loose = tracks.filter(track => !track.playlistTitle)
   const root = {
     id: ONLINE_FOLDERS,
-    label: 'Online Library',
+    label: t('musicLibrary.onlineLibrary'),
     count: tracks.length,
     children: []
   }
 
   root.children.push({
-    id: `${ONLINE_FOLDERS}::unsorted`,
-    label: 'Unsortiert',
+    id: `${ONLINE_FOLDERS}:unsorted`,
+    label: t('musicLibrary.tree.unsorted'),
     count: loose.length,
     children: []
   })
 
   const playlists = onlinePlaylists.value
   .map(playlist => ({
-    id: `${ONLINE_FOLDERS}::pl::${encodeURIComponent(playlist.title)}`,
+    id: `${ONLINE_FOLDERS}:playlist:${encodeURIComponent(playlist.title)}`,
     label: playlist.title,
     count: tracks.filter(
       track => track.playlistTitle === playlist.title
@@ -1708,41 +1780,41 @@ const localFolderTree = computed(
     localTracks.value,
     LOCAL_FOLDERS,
     LOCAL_FOLDERS,
-    'Local Library'
+    t('musicLibrary.localLibrary')
   )
 )
 
 const musicFolderScope = ref('all')
-const musicTreeScopes = [
-  {label: 'Alle', value: 'all'},
-  {label: 'Lokal', value: 'local'},
-  {label: 'Online', value: 'online'}
-]
 
-const musicTreeNodesByScope = computed(() => ({
-  all: folderTree.value,
-  local: localFolderTree.value,
-  online: onlineFolderTree.value
+const musicTreeSections = computed(() => createLibraryTreeSections({
+  localRoot: localFolderTree.value[0],
+  onlineRoot: onlineFolderTree.value[0],
+  labels: {
+    all: t('musicLibrary.tree.all'),
+    local: t('musicLibrary.tree.local'),
+    online: t('musicLibrary.tree.online'),
+    allRoot: t('musicLibrary.tree.allTracks')
+  }
 }))
 
 const musicTreeHint = computed(() => (
   musicFolderScope.value === 'online' && onlineTracks.value.length === 0
-    ? 'Noch keine Online-Quelle'
+    ? t('musicLibrary.tree.noOnlineSource')
     : ''
 ))
 
-function setMusicFolderScope(scope) {
-  musicFolderScope.value = scope
+function syncMusicScopeFromSelection(value) {
+  const selection = String(value || '')
 
-  const root = scope === 'local'
-    ? LOCAL_FOLDERS
-    : (scope === 'online' ? ONLINE_FOLDERS : ALL_FOLDERS)
-
-  if (!expandedFolders.value.includes(root)) {
-    expandedFolders.value = [...expandedFolders.value, root]
+  if (selection === ONLINE_FOLDERS ||
+    selection.startsWith(`${ONLINE_FOLDERS}:`)) {
+    musicFolderScope.value = 'online'
+  } else if (selection === LOCAL_FOLDERS ||
+    selection.startsWith(`${LOCAL_FOLDERS}:`)) {
+    musicFolderScope.value = 'local'
+  } else if (selection === ALL_FOLDERS) {
+    musicFolderScope.value = 'all'
   }
-
-  folderSelection.value = root
 }
 
 
@@ -1757,44 +1829,44 @@ const onlinePlaylistId = computed(
 
 const folderOptions = computed(() => [
   {
-    label: `Alle Titel (${store.tracks.length})`,
+    label: t('musicLibrary.allTracksCount', {count: store.tracks.length}),
     value: ALL_FOLDERS
   },
   {
-    label: `Online Library (${onlineTracks.value.length})`,
+    label: t('musicLibrary.onlineLibraryCount', {count: onlineTracks.value.length}),
     value: ONLINE_FOLDERS
   },
   {
-    label: `Local Library (${localTracks.value.length})`,
+    label: t('musicLibrary.localLibraryCount', {count: localTracks.value.length}),
     value: LOCAL_FOLDERS
   },
   {
-    label: 'Online: Unsortiert',
-    value: `${ONLINE_FOLDERS}::unsorted`
+    label: t('musicLibrary.onlineUnsorted'),
+    value: `${ONLINE_FOLDERS}:unsorted`
   },
   ...onlinePlaylists.value.map(playlist => ({
-    label: `Online: ${playlist.title}`,
-    value: `${ONLINE_FOLDERS}::pl::${encodeURIComponent(playlist.title)}`
+    label: t('musicLibrary.onlinePlaylist', {title: playlist.title}),
+    value: `${ONLINE_FOLDERS}:playlist:${encodeURIComponent(playlist.title)}`
   })),
   ...store.folderPaths.map(path => ({
     label: path,
-    value: `${ALL_FOLDERS}::${path}`
+    value: `${LOCAL_FOLDERS}:${path}`
   }))
 ])
 
 const folderQueueLabel = computed(() => {
   if (selectedScope.value === 'online') {
-    return 'Online Library'
+    return t('musicLibrary.onlineLibrary')
   }
 
   if (selectedScope.value === 'local') {
-    return 'Local Library'
+    return t('musicLibrary.localLibrary')
   }
 
   const path = selectedFolderPath.value
 
   if (!path) {
-    return 'Alle Titel'
+    return t('musicLibrary.tree.allTracks')
   }
 
   return path.split('/').pop()
@@ -1812,13 +1884,17 @@ const hasActiveFilter = computed(
 const emptyMessage = computed(() => {
   if (selectedScope.value === 'online') {
     if (!onlineTracks.value.length) {
-      return 'Noch keine Online-Quelle verbunden.'
+      return t('musicLibrary.noOnlineSource')
     }
 
-    return hasActiveFilter.value ? 'Keine Treffer.' : 'Keine Titel gefunden.'
+    return hasActiveFilter.value
+      ? t('musicLibrary.noMatches')
+      : t('musicLibrary.noTracksFound')
   }
 
-  return hasActiveFilter.value ? 'Keine Treffer.' : 'Keine Titel gefunden.'
+  return hasActiveFilter.value
+    ? t('musicLibrary.noMatches')
+    : t('musicLibrary.noTracksFound')
 })
 
 /*
@@ -1867,13 +1943,97 @@ function ratingSearchTerms(track) {
   return terms
 }
 
+const musicSortOptions = computed(() => [
+  {label: t('libraryFilter.sortDefault'), value: 'default'},
+  {label: t('libraryFilter.sortName'), value: 'name'},
+  {label: t('libraryFilter.sortDuration'), value: 'duration'},
+  {label: t('libraryFilter.sortAdded'), value: 'addedAt'},
+  {label: t('libraryFilter.sortArtist'), value: 'artist'},
+  {label: t('libraryFilter.sortAlbum'), value: 'album'}
+])
+
+const filterSummaryCompact = computed(() => {
+  const parts = []
+
+  if (search.value.trim()) {
+    parts.push(`"${search.value.trim()}"`)
+  }
+
+  if (genreFilter.value) {
+    parts.push(genreFilter.value)
+  }
+
+  if (tagFilter.value) {
+    parts.push(tagFilter.value)
+  }
+
+  if (selectedFolderPath.value) {
+    parts.push(selectedFolderPath.value)
+  }
+
+  if (musicSort.value !== 'default') {
+    const option = musicSortOptions.value.find(item => item.value === musicSort.value)
+    if (option) {
+      parts.push(option.label)
+    }
+  }
+
+  return parts.length > 0 ? parts.join(' · ') : t('libraryFilter.all')
+})
+
+function resetMusicFilters() {
+  search.value = ''
+  searchOpen.value = false
+  genreFilter.value = null
+  tagFilter.value = null
+  musicSort.value = 'default'
+  musicSortDirection.value = 'asc'
+  folderSelection.value = ALL_FOLDERS
+  musicFolderScope.value = 'all'
+}
+
+
+function sortMusicTracks(tracks) {
+  if (musicSort.value === 'default') {
+    return tracks
+  }
+
+  const direction = musicSortDirection.value === 'desc' ? -1 : 1
+  const compareText = (a, b) => String(a || '').localeCompare(
+    String(b || ''),
+    'de',
+    {numeric: true, sensitivity: 'base'}
+  )
+  const compareNumber = (a, b) => (Number(a) || 0) - (Number(b) || 0)
+  const comparators = {
+    name: (a, b) => compareText(trackTitle(a), trackTitle(b)),
+    duration: (a, b) => compareNumber(a.duration, b.duration),
+    addedAt: (a, b) => compareNumber(a.addedAt, b.addedAt),
+    artist: (a, b) => compareText(a.artist, b.artist),
+    album: (a, b) => compareText(a.album, b.album)
+  }
+  const compare = comparators[musicSort.value]
+
+  if (!compare) {
+    return tracks
+  }
+
+  return [...tracks].sort((a, b) =>
+    direction * (
+      compare(a, b) ||
+      compareText(trackTitle(a), trackTitle(b)) ||
+      compareText(a.id, b.id)
+    )
+  )
+}
+
 const filteredTracks = computed(() => {
   const query = search.value.trim().toLowerCase()
   const folder = selectedFolderPath.value
   const genre = genreFilter.value
   const tag = tagFilter.value
 
-  return scopedTracks.value.filter(track => {
+  const list = scopedTracks.value.filter(track => {
     if (
       folder &&
       track.folderPath !== folder &&
@@ -1915,7 +2075,15 @@ const filteredTracks = computed(() => {
 
     return true
   })
+
+  return sortMusicTracks(list)
 })
+
+const {
+  visibleItems: visibleTracks,
+  sentinelRef: musicListSentinel,
+  ensureItem: ensureVisibleTrack
+} = useProgressiveList(filteredTracks, {chunkSize: 40})
 
 const playlistSummaries = computed(
   () => store.playlists.map(playlist => ({
@@ -1942,6 +2110,17 @@ const selectedPlaylist = computed(
   ) || null
 )
 
+const playlistProgressiveActive = computed(() => !(
+  playlistDragEnabled.value &&
+  selectedPlaylist.value?.type === 'manual'
+))
+
+const renderedPlaylistTracks = computed(() => (
+  playlistProgressiveActive.value
+    ? visiblePlaylistTracks.value
+    : playlistDragItems.value
+))
+
 const selectedPlaylistTracks = computed(
   () => store.getPlaylistTracks(selectedPlaylist.value)
 )
@@ -1964,9 +2143,34 @@ const playableSelectedPlaylistTracks = computed(
   () => selectedPlaylistTracks.value.filter(track => !track.missing)
 )
 
+// Sichtbare Titel-Liste (Baum/Suche/Filter/Sortierung) für Play/Shuffle.
+const playableFilteredTracks = computed(
+  () => filteredTracks.value.filter(track => !track.missing)
+)
+
+const activePlayableTracks = computed(() => (
+  activeTab.value === 'playlists'
+    ? playableSelectedPlaylistTracks.value
+    : playableFilteredTracks.value
+))
+
+const canPlayActiveList = computed(() => activePlayableTracks.value.length > 0)
+
+const activeListPlayLabel = computed(() => (
+  activeTab.value === 'playlists'
+    ? t('musicLibrary.playPlaylist')
+    : t('musicLibrary.playTracks')
+))
+
+const activeListShuffleLabel = computed(() => (
+  activeTab.value === 'playlists'
+    ? t('musicLibrary.shufflePlaylist')
+    : t('musicLibrary.shuffleTracks')
+))
+
 const folderPlaylistFolderOptions = computed(() => [
   {
-    label: 'Gesamter Ordner',
+    label: t('musicLibrary.wholeFolderOption'),
     value: ROOT_FOLDER
   },
   ...store.folderPaths.map(path => ({
@@ -1977,6 +2181,272 @@ const folderPlaylistFolderOptions = computed(() => [
 
 // endregion COMPUTED
 
+
+// region PLAYER-FOKUS
+
+const activePlayerAudioTrack = computed(() => {
+  if (!currentTrack.value || !(isPlayerVisible.value || isPlaying.value)) {
+    return null
+  }
+
+  return currentTrack.value
+})
+
+function normalizePlayerPath(value) {
+  return String(value || '').replace(/\\/g, '/')
+}
+
+function resolveActiveMusicTarget() {
+  const audio = activePlayerAudioTrack.value
+  const musicMini = miniPlayerOpen.value &&
+    miniPlayerSource.value === 'music'
+    ? miniPlayerVideo.value
+    : null
+  const candidate = audio ?? musicMini
+
+  if (!candidate) {
+    return null
+  }
+
+  const ids = [candidate.id, candidate.sourceId].filter(Boolean)
+  const path = normalizePlayerPath(candidate.path || candidate.audio?.path || '')
+  const local = store.tracks.find(track => {
+    if (ids.includes(track.id)) {
+      return true
+    }
+
+    return Boolean(path) && normalizePlayerPath(track.path) === path
+  })
+
+  if (local) {
+    return {kind: 'local', track: local}
+  }
+
+  const online = onlineTracks.value.find(track => {
+    if (ids.includes(track.id)) {
+      return true
+    }
+
+    if (track.sourceId && ids.includes(track.sourceId)) {
+      return true
+    }
+
+    return Boolean(candidate.youtubeId) &&
+      track.youtubeId === candidate.youtubeId
+  })
+
+  return online ? {kind: 'online', track: online} : null
+}
+
+function musicPlaylistContainsTrack(playlist, trackId) {
+  if (!playlist || !trackId) {
+    return false
+  }
+
+  if (playlist.type === 'manual') {
+    return Array.isArray(playlist.trackIds) &&
+      playlist.trackIds.includes(trackId)
+  }
+
+  return store.getPlaylistTracks(playlist).some(track => track.id === trackId)
+}
+
+function findMusicPlaylistForTrack(track) {
+  const playlists = store.playlists.filter(playlist =>
+    musicPlaylistContainsTrack(playlist, track.id)
+  )
+
+  if (!playlists.length) {
+    return null
+  }
+
+  if (queueOrigin.value === 'playlists' && queueLabel.value) {
+    const byName = playlists.find(playlist => playlist.name === queueLabel.value)
+
+    if (byName) {
+      return byName
+    }
+  }
+
+  if (selectedPlaylistId.value) {
+    const current = playlists.find(
+      playlist => playlist.id === selectedPlaylistId.value
+    )
+
+    if (current) {
+      return current
+    }
+  }
+
+  return playlists[0]
+}
+
+function musicSectionNodes(sectionId) {
+  return musicTreeSections.value.find(section => section.id === sectionId)?.nodes || []
+}
+
+function musicSectionHasNode(sectionId, nodeId) {
+  return treeContainsNode(musicSectionNodes(sectionId), nodeId)
+}
+
+function localFolderCandidates(folderPath) {
+  const path = normalizePlayerPath(folderPath).replace(/^\/+|\/+$/g, '')
+  const parts = path.split('/').filter(Boolean)
+  const candidates = []
+
+  for (let index = parts.length; index >= 1; index -= 1) {
+    candidates.push(`${LOCAL_FOLDERS}:${parts.slice(0, index).join('/')}`)
+  }
+
+  candidates.push(LOCAL_FOLDERS, ALL_FOLDERS)
+  return candidates
+}
+
+function onlineFolderCandidates(track) {
+  const candidates = []
+
+  if (track?.playlistTitle) {
+    candidates.push(
+      `${ONLINE_FOLDERS}:playlist:${encodeURIComponent(track.playlistTitle)}`
+    )
+  }
+
+  candidates.push(`${ONLINE_FOLDERS}:unsorted`, ONLINE_FOLDERS, ALL_FOLDERS)
+  return candidates
+}
+
+async function selectMusicTreeForTrack(target) {
+  const isOnline = target.kind === 'online'
+  const candidates = isOnline
+    ? onlineFolderCandidates(target.track)
+    : localFolderCandidates(target.track.folderPath)
+  const wantedSection = isOnline ? ONLINE_FOLDERS : LOCAL_FOLDERS
+  let section = musicFolderScope.value
+
+  if (![ALL_FOLDERS, LOCAL_FOLDERS, ONLINE_FOLDERS].includes(section)) {
+    section = ALL_FOLDERS
+  }
+
+  let nodeId = candidates.find(candidate =>
+    musicSectionHasNode(section, candidate)
+  )
+
+  if (!nodeId) {
+    section = wantedSection
+    nodeId = candidates.find(candidate =>
+      musicSectionHasNode(section, candidate)
+    )
+  }
+
+  if (!nodeId) {
+    section = ALL_FOLDERS
+    nodeId = candidates.find(candidate =>
+      musicSectionHasNode(section, candidate)
+    ) || (musicSectionHasNode(ALL_FOLDERS, ALL_FOLDERS) ? ALL_FOLDERS : '')
+  }
+
+  if (!nodeId) {
+    return
+  }
+
+  const expanded = new Set(expandedFolders.value)
+
+  if (section === ALL_FOLDERS) {
+    expanded.add(ALL_FOLDERS)
+  }
+
+  expanded.add(LOCAL_FOLDERS)
+  expanded.add(ONLINE_FOLDERS)
+
+  if (!isOnline) {
+    const path = normalizePlayerPath(target.track.folderPath)
+      .replace(/^\/+|\/+$/g, '')
+    const parts = path.split('/').filter(Boolean)
+    let current = ''
+
+    for (const part of parts) {
+      current = current ? `${current}/${part}` : part
+      expanded.add(`${LOCAL_FOLDERS}:${current}`)
+    }
+  }
+
+  expandedFolders.value = [...expanded]
+  musicFolderScope.value = section
+  await nextTick()
+  folderSelection.value = nodeId
+  await nextTick()
+}
+
+async function scrollMusicTrackRow(trackId, {playlist = false} = {}) {
+  await nextTick()
+
+  if (playlist) {
+    ensureVisiblePlaylistTrack(item => item.id === trackId)
+  } else {
+    ensureVisibleTrack(item => item.id === trackId)
+  }
+
+  await nextTick()
+
+  const root = rootEl.value
+  const scope = playlist ? '.music-library__playlists' : '.music-library__track-scroll'
+  const row = root?.querySelector?.(
+    `${scope} [data-music-track-id="${cssEscape(trackId)}"]`
+  )
+
+  return scrollLibraryRowIntoView(row)
+}
+
+async function focusActiveMusicPlayer({entry = false} = {}) {
+  const target = resolveActiveMusicTarget()
+
+  if (!target) {
+    return false
+  }
+
+  const trackId = target.track.id
+
+  if (entry) {
+    const playlist = findMusicPlaylistForTrack(target.track)
+    const preferPlaylist = Boolean(playlist) && (
+      queueOrigin.value === 'playlists' ||
+      activeTab.value === 'playlists'
+    )
+
+    if (preferPlaylist) {
+      activeTab.value = 'playlists'
+      selectedPlaylistId.value = playlist.id
+      await nextTick()
+      await nextTick()
+      return scrollMusicTrackRow(trackId, {playlist: true})
+    }
+
+    if (activeTab.value === 'playlists') {
+      activeTab.value = 'tracks'
+      await nextTick()
+    }
+
+    await selectMusicTreeForTrack(target)
+    return scrollMusicTrackRow(trackId)
+  }
+
+  if (activeTab.value === 'playlists') {
+    if (
+      !selectedPlaylist.value ||
+      !musicPlaylistContainsTrack(selectedPlaylist.value, trackId)
+    ) {
+      return false
+    }
+
+    return scrollMusicTrackRow(trackId, {playlist: true})
+  }
+
+  if (!filteredTracks.value.some(track => track.id === trackId)) {
+    return false
+  }
+
+  return scrollMusicTrackRow(trackId)
+}
 
 // region LIFECYCLE
 
@@ -2000,9 +2470,34 @@ watch(
     selectedPlaylistId.value = null
     folderPlaylistDialogVisible.value = false
     folderSelection.value = ALL_FOLDERS
+    musicFolderScope.value = 'all'
     refreshOnOpen()
   },
   {immediate: true}
+)
+
+// Bereits offene Bibliothek: Filter-/Baum-/Tab-Wechsel springen nur,
+// wenn der aktive Player-Eintrag in der aktuellen Ansicht sichtbar ist.
+watch(
+  () => [
+    search.value,
+    genreFilter.value,
+    tagFilter.value,
+    musicSort.value,
+    musicSortDirection.value,
+    folderSelection.value,
+    musicFolderScope.value,
+    activeTab.value,
+    selectedPlaylistId.value
+  ],
+  async () => {
+    if (!props.active || !store.isLoaded) {
+      return
+    }
+
+    await nextTick()
+    await focusActiveMusicPlayer({entry: false})
+  }
 )
 
 // Direkt-Link aus dem Player: „Playlist-Bibliothek öffnen“ → Playlists-Tab.
@@ -2099,6 +2594,12 @@ async function refreshOnOpen() {
     sourcesStore.loadStore()
   ])
 
+  await nextTick()
+
+  if (props.active) {
+    await focusActiveMusicPlayer({entry: true})
+  }
+
   if (!store.directoryName) {
     return
   }
@@ -2131,7 +2632,7 @@ function playTrack(track) {
     return
   }
 
-  const playable = filteredTracks.value.filter(item => !item.missing)
+  const playable = playableFilteredTracks.value
   const index = playable.findIndex(item => item.id === track.id)
 
   if (index === -1) {
@@ -2148,14 +2649,14 @@ function openPlaylist(id) {
 
 function playlistTypeLabel(playlist) {
   if (playlist.type === 'folder') {
-    return 'Ordner · verknüpft'
+    return t('musicLibrary.typeFolderLinked')
   }
 
   if (playlist.origin === 'folder') {
-    return 'Ordner · Kopie'
+    return t('musicLibrary.typeFolderCopy')
   }
 
-  return 'Manuell'
+  return t('musicLibrary.typeManual')
 }
 
 function promptText(title, model = '') {
@@ -2169,7 +2670,7 @@ function promptText(title, model = '') {
       cancel: true,
       persistent: true,
       ok: {
-        label: 'OK',
+        label: t('global.label.ok'),
         color: 'primary',
         flat: true
       }
@@ -2185,11 +2686,9 @@ function setTrackRating(track, stars) {
   store.setTrackRating(track.id, track.rating === stars ? 0 : stars)
 }
 
-// Ein-Klick-Favorit in der Zeile: 0 % ↔ 100 % (5 Sterne).
-// Feine Abstufungen bleiben im 3-Punkte-Menü.
-function toggleFavorite(track) {
-  store.setTrackRating(track.id, track.rating >= 5 ? 0 : 5)
-}
+// Klick-Favorit in der Zeile: 0 % ↔ 100 % (5 Sterne); 1–4 über
+// Halten/Ziehen nach links im MusicRatingStar-Menü.
+// Feine Abstufungen bleiben zusätzlich im 3-Punkte-Menü.
 
 // region ONLINE LIBRARY
 
@@ -2215,7 +2714,7 @@ function addOnlineVideo() {
   if (existing && isMusicSource(existing)) {
     Notify.create({
       type: 'info',
-      message: 'Video ist bereits in der Online Library.'
+      message: t('musicLibrary.videoAlreadyOnline')
     })
   } else {
     const url = `https://www.youtube.com/watch?v=${youtubeId}`
@@ -2234,7 +2733,7 @@ function addOnlineVideo() {
 
     Notify.create({
       type: 'positive',
-      message: 'Video zur Online Library hinzugefügt.'
+      message: t('musicLibrary.videoAddedOnline')
     })
   }
 
@@ -2260,8 +2759,8 @@ function addTrackToQueue(track, options = {}) {
     Notify.create({
       type: 'positive',
       message: options.playNext
-        ? 'Als Nächstes eingereiht.'
-        : 'Zur Wiedergabeliste hinzugefügt.'
+        ? t('musicLibrary.queuedNext')
+        : t('musicLibrary.queuedEnd')
     })
   }
 }
@@ -2271,7 +2770,7 @@ function playOnlineEntry(entry) {
   // sonst bliebe der Track stumm (kein `<audio>`-Element beteiligt).
   // Bewusst kein Redirect auf /music: der Mini spielt hier weiter.
   pausePlayback()
-  loadQueue([entry], 'Online Library', 'tracks')
+  loadQueue([entry], t('musicLibrary.onlineLibrary'), 'tracks')
   openMiniPlayer(entry, {autoplay: true, source: 'music'})
 
   if (props.showClose) {
@@ -2282,10 +2781,6 @@ function playOnlineEntry(entry) {
 function isOnlineTrack(track) {
   return Boolean(track?.youtubeId) ||
     (!track?.path && Boolean(track?.video))
-}
-
-function youtubeThumb(youtubeId) {
-  return `https://i.ytimg.com/vi/${youtubeId}/mqdefault.jpg`
 }
 
 function openPlaylistConfirm() {
@@ -2396,15 +2891,15 @@ async function importPlaylist() {
     Notify.create({
       type: 'positive',
       message: added
-        ? `${added} Videos importiert.`
-        : 'Playlist war bereits vollständig importiert.'
+        ? t('musicLibrary.importedCount', {count: added})
+        : t('musicLibrary.playlistAlreadyImported')
     })
   } catch (error) {
     console.error('Playlist-Import fehlgeschlagen:', error)
 
     Notify.create({
       type: 'negative',
-      message: error?.message || 'Playlist konnte nicht importiert werden.'
+      message: error?.message || t('musicLibrary.importFailed')
     })
   } finally {
     playlistImporting.value = false
@@ -2416,12 +2911,12 @@ function addTrackToPlaylist(track, playlist) {
 
   Notify.create({
     type: 'positive',
-    message: `Zu „${playlist.name}“ hinzugefügt.`
+    message: t('musicLibrary.addedToPlaylist', {name: playlist.name})
   })
 }
 
 async function addTrackToNewPlaylist(track) {
-  const name = await promptText('Neue Playlist')
+  const name = await promptText(t('musicLibrary.newPlaylistPrompt'))
 
   if (!name) {
     return
@@ -2438,7 +2933,7 @@ async function addTrackToNewPlaylist(track) {
 }
 
 async function createManualPlaylist() {
-  const name = await promptText('Neue Playlist')
+  const name = await promptText(t('musicLibrary.newPlaylistPrompt'))
 
   if (!name) {
     return
@@ -2453,7 +2948,7 @@ async function createManualPlaylist() {
 }
 
 async function renamePlaylist(playlist) {
-  const name = await promptText('Playlist umbenennen', playlist.name)
+  const name = await promptText(t('musicLibrary.renamePlaylistTitle'), playlist.name)
 
   if (!name) {
     return
@@ -2464,12 +2959,12 @@ async function renamePlaylist(playlist) {
 
 function deletePlaylist(playlist) {
   $q.dialog({
-    title: 'Playlist löschen',
-    message: `„${playlist.name}“ wirklich löschen?`,
+    title: t('musicLibrary.deletePlaylistTitle'),
+    message: t('musicLibrary.deletePlaylistMessage', {name: playlist.name}),
     cancel: true,
     persistent: true,
     ok: {
-      label: 'Löschen',
+      label: t('global.label.delete'),
       color: 'negative',
       flat: true
     }
@@ -2485,16 +2980,16 @@ function deletePlaylist(playlist) {
 function confirmRemoveMissing() {
   const count = store.missingCount
   const label = count === 1
-    ? '1 fehlender Titel'
-    : `${count} fehlende Titel`
+    ? t('musicLibrary.missingOne')
+    : t('musicLibrary.missingMany', {count})
 
   $q.dialog({
-    title: 'Fehlende Titel entfernen',
-    message: `${label} wirklich aus der Bibliothek entfernen?`,
+    title: t('musicLibrary.removeMissingTitle'),
+    message: t('musicLibrary.removeMissingMessage', {label}),
     cancel: true,
     persistent: true,
     ok: {
-      label: 'Entfernen',
+      label: t('musicLibrary.remove'),
       color: 'negative',
       flat: true
     }
@@ -2528,7 +3023,7 @@ function createFolderPlaylist() {
   ) {
     Notify.create({
       type: 'warning',
-      message: 'In diesem Ordner wurden keine Titel gefunden.'
+      message: t('musicLibrary.noTracksInFolder')
     })
 
     return
@@ -2561,20 +3056,8 @@ function playSelectedPlaylist() {
   focusPlayer()
 }
 
-/**
- * Wie `playSelectedPlaylist`, aber in zufälliger Reihenfolge (Fisher-Yates
- * auf einer Kopie – die Playlist selbst bleibt unangetastet).
- */
-function playSelectedPlaylistShuffled() {
-  if (!selectedPlaylist.value) {
-    return
-  }
-
-  const playable = [...playableSelectedPlaylistTracks.value]
-
-  if (!playable.length) {
-    return
-  }
+function shuffledCopy(items) {
+  const playable = [...items]
 
   for (let i = playable.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
@@ -2584,7 +3067,58 @@ function playSelectedPlaylistShuffled() {
     playable[j] = current
   }
 
+  return playable
+}
+
+/**
+ * Wie `playSelectedPlaylist`, aber in zufälliger Reihenfolge (Fisher-Yates
+ * auf einer Kopie – die Playlist selbst bleibt unangetastet).
+ */
+function playSelectedPlaylistShuffled() {
+  if (!selectedPlaylist.value) {
+    return
+  }
+
+  const playable = shuffledCopy(playableSelectedPlaylistTracks.value)
+
+  if (!playable.length) {
+    return
+  }
+
   playQueue(playable, 0, selectedPlaylist.value.name, 'playlists')
+  focusPlayer()
+}
+
+// Tab-Leiste: spielt die aktive Liste (Playlist-Detail oder sichtbare Titel).
+function playActiveList() {
+  if (activeTab.value === 'playlists') {
+    playSelectedPlaylist()
+    return
+  }
+
+  const playable = playableFilteredTracks.value
+
+  if (!playable.length) {
+    return
+  }
+
+  playQueue(playable, 0, folderQueueLabel.value, 'tracks')
+  focusPlayer()
+}
+
+function playActiveListShuffled() {
+  if (activeTab.value === 'playlists') {
+    playSelectedPlaylistShuffled()
+    return
+  }
+
+  const playable = shuffledCopy(playableFilteredTracks.value)
+
+  if (!playable.length) {
+    return
+  }
+
+  playQueue(playable, 0, folderQueueLabel.value, 'tracks')
   focusPlayer()
 }
 
@@ -2655,6 +3189,10 @@ function removeSelectedPlaylistTrack(track) {
   min-height: 0;
 }
 
+.music-library__tracks {
+  align-items: stretch;
+}
+
 /* Tabs links, Play/Shuffle rechts auf derselben Zeile */
 .music-library__tabbar {
   display: flex;
@@ -2679,17 +3217,6 @@ function removeSelectedPlaylistTrack(track) {
 .music-library__tabbar-actions {
   flex: none;
   padding-right: 8px;
-}
-
-.music-library__tracks {
-  display: flex;
-}
-
-.music-library__folders {
-  flex: none;
-  min-height: 0;
-  overflow: auto;
-  padding: 8px;
 }
 
 /*
@@ -2776,56 +3303,15 @@ function removeSelectedPlaylistTrack(track) {
   );
 }
 
-/* Ordnerbaum als ganzer Block horizontal scrollbar, Labels nicht umbrechen. */
-.music-library__tree {
-  min-width: max-content;
-}
-
-.music-library__tree :deep(.q-tree__node-header-content) {
-  align-items: center;
-  flex-wrap: nowrap;
-  white-space: nowrap;
-}
-
-.music-library__tree-label {
-  white-space: nowrap;
-}
-
-.music-library__tree-count {
+/* Kleiner runder + direkt am Online-Library-Knoten, ohne die Zeile zu erhöhen. */
+.music-library__online-add {
+  flex: 0 0 auto;
   margin-left: 3px;
-  white-space: nowrap;
-  font-size: 0.72rem;
-  line-height: 1;
-  color: #9e9e9e;
 }
 
-.music-library__tree-count-value {
-  color: var(--q-primary);
-  font-weight: 500;
-}
-
-/* Drei Bäume untereinander: etwas Luft, kein harter Trenner. */
-.music-library__tree-section + .music-library__tree-section {
-  margin-top: 10px;
-  padding-top: 10px;
-}
-
-/* Sitzt im Header-Slot des Online-Roots: gleiche Zeile, vertikal zentriert. */
-.music-library__tree-add {
-  flex: none;
-  margin-left: 4px;
-}
-
-.music-library__tree-hint {
-  padding: 2px 0 0 24px;
-  font-size: 0.72rem;
-  color: #9e9e9e;
-}
-
-.music-library__online-thumb {
-  width: 40px;
-  height: 24px;
-  border-radius: 4px;
+.music-filter-select {
+  min-width: 140px;
+  max-width: 190px;
 }
 
 body.body--dark .music-library__resizer .q-separator {

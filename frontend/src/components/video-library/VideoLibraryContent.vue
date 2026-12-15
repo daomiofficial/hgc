@@ -3,15 +3,15 @@
   <q-card-section class="q-pt-sm q-pb-sm">
     <div class="row items-center q-gutter-sm">
       <div class="col text-caption text-grey-6">
-        {{ savedDirectoryHandle?.name || localFiles.videoName || 'Kein Ordner verbunden' }}
+        {{ savedDirectoryHandle?.name || localFiles.videoName || $t('videoLibrary.noFolder') }}
         <span v-if="localVideoCount">
-          · {{ availableLocalVideoCount }} lokal
+          · {{ $t('videoLibrary.localCount', {count: availableLocalVideoCount}) }}
         </span>
         <span v-if="missingLocalVideoCount">
-          · {{ missingLocalVideoCount }} fehlen
+          · {{ $t('videoLibrary.missingCount', {count: missingLocalVideoCount}) }}
         </span>
         <span v-if="refreshingVideoFolder">
-          · Aktualisiere …
+          · {{ $t('videoLibrary.refreshing') }}
         </span>
       </div>
 
@@ -26,7 +26,7 @@
           :disable="!savedDirectoryHandle || needsDirectoryPermission || refreshingVideoFolder"
           @click="refreshVideoFolder"
         >
-          <q-tooltip>Mit Ordner synchronisieren</q-tooltip>
+          <q-tooltip>{{ $t('videoLibrary.syncWithFolder') }}</q-tooltip>
         </q-btn>
 
         <OfflineFilesButton />
@@ -36,23 +36,13 @@
 
   <!-- TOOLBAR -->
   <q-card-section class="q-gutter-sm q-pb-none">
-    <div class="row items-center q-gutter-x-sm">
-      <!-- INPUT: SEARCH VIDEO -->
-      <FileSearchInput
-        v-if="activeTab === 'videos'"
-        v-model="search"
-        :types="['video']"
-        placeholder="Search videos..."
-        class="col"
-        @select="onFileSearchSelect"
-      />
-
+    <div class="row items-center justify-end q-gutter-x-sm">
       <!-- BUTTON: ADD VIDEO -->
       <q-btn
         color="primary"
         icon="add"
-        :label="$q.screen.lt.sm ? undefined : 'Add Video'"
-        :aria-label="$q.screen.lt.sm ? 'Add Video' : undefined"
+        :label="$q.screen.lt.sm ? undefined : $t('videoLibrary.addVideo')"
+        :aria-label="$q.screen.lt.sm ? $t('videoLibrary.addVideo') : undefined"
         @click="openAddDialog"
       />
 
@@ -61,12 +51,12 @@
         v-if="needsDirectoryPermission"
         color="accent"
         icon="folder_open"
-        :label="$q.screen.lt.sm ? undefined : 'Reconnect Folder'"
-        :aria-label="$q.screen.lt.sm ? 'Reconnect Folder' : undefined"
+        :label="$q.screen.lt.sm ? undefined : $t('videoLibrary.reconnectFolder')"
+        :aria-label="$q.screen.lt.sm ? $t('videoLibrary.reconnectFolder') : undefined"
         @click="reconnectLocalFolder"
       >
         <q-tooltip>
-          Allow HGC to access the previously connected folder again
+          {{ $t('videoLibrary.reconnectTooltip') }}
         </q-tooltip>
       </q-btn>
 
@@ -79,9 +69,9 @@
         dense
         class="toolbar-btn"
         icon="mdi-dots-vertical"
-        aria-label="More video library actions"
+        :aria-label="$t('videoLibrary.moreActionsAria')"
       >
-        <q-tooltip>More actions</q-tooltip>
+        <q-tooltip>{{ $t('videoLibrary.moreActions') }}</q-tooltip>
 
         <q-menu anchor="bottom right" self="top right">
           <q-list style="min-width: 200px">
@@ -96,7 +86,7 @@
               </q-item-section>
 
               <q-item-section>
-                Missing YouTube IDs
+                {{ $t('videoLibrary.missing.title') }}
               </q-item-section>
             </q-item>
           </q-list>
@@ -106,10 +96,10 @@
 
     <ConnectFolderDialog
       v-if="!savedDirectoryHandle"
-      label="No local video folder connected."
-      cta="Connect folder"
+      :label="$t('videoLibrary.noLocalFolder')"
+      :cta="$t('videoLibrary.connectFolder')"
       :supported="supportsFileSystemAccess"
-      unsupported-label="Local folder access is not supported in this browser."
+      :unsupported-label="$t('videoLibrary.folderUnsupported')"
       class="q-mt-sm"
       @connect="connectLocalFolder"
     />
@@ -125,16 +115,60 @@
         align="left"
         class="text-primary video-library__tabs"
       >
-        <q-tab name="videos" icon="mdi-video-outline" label="Videos" />
-        <q-tab name="playlists" icon="mdi-playlist-play" label="Playlists" />
+        <q-tab name="videos" icon="mdi-video-outline" :label="$t('videoLibrary.tabs.videos')" />
+        <q-tab name="playlists" icon="mdi-playlist-play" :label="$t('videoLibrary.tabs.playlists')" />
       </q-tabs>
     </div>
   </q-card-section>
 
   <!-- FILTERS -->
-  <q-card-section v-if="activeTab === 'videos'">
-    <VideoLibraryFilterToolbar @reset="resetLibraryFilters"/>
+  <q-separator v-if="activeTab === 'videos'" />
 
+  <LibraryFilterSection
+    v-if="activeTab === 'videos'"
+    v-model:expanded="filtersExpanded"
+    :summary="filterSummaryCompact"
+    show-local-only
+    :local-only="storeVideoLibrary.localVideosOnly"
+    searchable
+    :search="search"
+    :search-open="searchOpen"
+    @update:local-only="value => storeVideoLibrary.setLocalVideosOnly(value)"
+    @update:search="search = $event"
+    @update:search-open="searchOpen = $event"
+  >
+    <LibraryFilterToolbar
+      :sort-options="videoFilterSortOptions"
+      :sort="storeVideoLibrary.selectedSort"
+      default-sort="Category"
+      :sort-direction="storeVideoLibrary.sortDirection"
+      searchable
+      :search="search"
+      :search-open="searchOpen"
+      :search-types="['video']"
+      :search-placeholder="$t('videoLibraryFilter.searchPlaceholder')"
+      @update:sort="storeVideoLibrary.setSelectedSort($event)"
+      @update:sort-direction="storeVideoLibrary.setSortDirection($event)"
+      @update:search="search = $event"
+      @update:search-open="searchOpen = $event"
+      @search-select="onFileSearchSelect"
+      @reset="resetLibraryFilters"
+    >
+      <template #filters>
+        <VideoLibraryFilterControls />
+      </template>
+    </LibraryFilterToolbar>
+  </LibraryFilterSection>
+
+  <!-- VIDEOS (LIST + FOLDER TREE) -->
+  <LibraryPageLayout
+    v-if="activeTab === 'videos'"
+    v-model="folderSelection"
+    v-model:expanded="expandedFolders"
+    v-model:section="folderScope"
+    :sections="videoTreeSections"
+    :show-tree="$q.screen.gt.sm"
+  >
     <q-select
       v-if="$q.screen.lt.sm"
       v-model="folderSelection"
@@ -144,64 +178,35 @@
       outlined
       dense
       options-dense
-      label="Ordner"
-      class="q-mt-sm"
+      :label="$t('videoLibrary.folder')"
+      class="q-mb-sm"
       @update:model-value="syncScopeFromSelection"
     />
-  </q-card-section>
-
-  <!-- VIDEOS (LIST + FOLDER TREE) -->
-  <div v-if="activeTab === 'videos'" class="video-library__layout">
-    <aside
-      v-if="$q.screen.gt.sm"
-      class="video-library__folders"
-    >
-      <MediaFileTree
-        v-model="folderSelection"
-        v-model:expanded="expandedFolders"
-        :scope="folderScope"
-        :scopes="folderScopes"
-        :nodes-by-scope="folderNodesByScope"
-        @update:scope="setFolderScope"
-      />
-    </aside>
-
-    <div class="video-library__main">
     <q-separator/>
     <q-list
       ref="videoListRef"
       :key="$q.dark.isActive"
       separator
       style="max-height: 50vh"
-      class="scroll video-library__list"
+      class="scroll video-library__list library-list"
     >
       <q-item
-        v-for="video in videoLibrary"
+        v-for="video in visibleVideos"
         :key="video.id"
         clickable
         :active="isActiveVideo(video)"
         active-class="video-item-active-secondary"
         v-local-thumb="video.localFilePath || ''"
         :data-video-id="video.id"
-        class="video-library__item"
+        class="video-library__item library-list-item"
         @click="selectVideo(video)"
       >
-        <q-item-section side class="video-library__thumb-section">
-          <div class="video-library__thumb-frame">
-            <q-img
-              v-if="videoThumbnailUrl(video)"
-              :src="videoThumbnailUrl(video)"
-              fit="cover"
-              no-spinner
-              class="video-library__thumb-image"
-            />
-            <div
-              v-else
-              class="video-library__thumb-placeholder"
-              aria-hidden="true"
-            />
-          </div>
-        </q-item-section>
+        <LibraryItemThumb
+          :src="videoThumbnailUrl(video)"
+          :alt="video.name"
+          :item-key="video.id"
+          :load-full="() => loadVideoFullImage(video)"
+        />
 
         <q-item-section class="video-library__item-content">
           <div
@@ -225,7 +230,7 @@
               <q-badge
                 v-if="isLocalVideoAvailable(video) && !$q.screen.lt.sm"
                 :class="isActiveVideo(video) ? 'background-blue' : 'background-red'"
-                label="Local"
+                :label="$t('videoLibrary.localBadge')"
               />
               <q-icon
                 v-if="isLocalVideoAvailable(video) && $q.screen.lt.sm"
@@ -233,17 +238,9 @@
                 name="o_offline_pin"
                 size="12px"
               >
-                <q-tooltip>Offline verfügbar</q-tooltip>
+                <q-tooltip>{{ $t('videoLibrary.offlineAvailable') }}</q-tooltip>
               </q-icon>
 
-              <q-icon
-                v-if="videoFileLinks(video).length"
-                name="mdi-link-variant"
-                size="13px"
-                class="q-ml-xs text-primary"
-              >
-                <q-tooltip>In einem File Link</q-tooltip>
-              </q-icon>
             </span>
           </q-item-label>
 
@@ -261,6 +258,20 @@
           />
         </q-item-section>
 
+        <q-item-section
+          v-if="videoFileLinks(video).length"
+          side
+          class="video-library__file-link"
+        >
+          <FileLinkMiniTabs
+            :link="videoFileLinks(video)[0]"
+            active-store="video"
+            :active-asset-id="video.id"
+            :active-asset-key="video.assetKey || ''"
+            @open="openVideoFileLinkAsset(video, $event)"
+          />
+        </q-item-section>
+
         <q-item-section side class="video-library__item-actions">
           <q-btn
             flat
@@ -268,7 +279,7 @@
             dense
             icon="more_vert"
             class="library-btn toolbar-btn"
-            aria-label="Video-Menü"
+            :aria-label="$t('videoLibrary.videoMenuAria')"
             @click.stop
           >
             <q-menu
@@ -284,7 +295,7 @@
                   <q-item-section avatar>
                     <q-icon name="mdi-pencil-outline" />
                   </q-item-section>
-                  <q-item-section>Eintrag bearbeiten</q-item-section>
+                  <q-item-section>{{ $t('videoLibrary.editEntry') }}</q-item-section>
                 </q-item>
 
                 <q-separator />
@@ -297,12 +308,12 @@
                   <q-item-section avatar>
                     <q-icon name="mdi-link-variant" />
                   </q-item-section>
-                  <q-item-section>File Link anlegen</q-item-section>
+                  <q-item-section>{{ $t('videoLibrary.createFileLink') }}</q-item-section>
                 </q-item>
 
                 <template v-if="storeVideoLibrary.playlists.length">
                   <q-separator />
-                  <q-item-label header>Playlists</q-item-label>
+                  <q-item-label header>{{ $t('videoLibrary.tabs.playlists') }}</q-item-label>
 
                   <q-item
                     v-for="playlist in storeVideoLibrary.playlists"
@@ -330,7 +341,7 @@
                   <q-item-section avatar>
                     <q-icon name="mdi-playlist-plus" />
                   </q-item-section>
-                  <q-item-section>Neue Playlist …</q-item-section>
+                  <q-item-section>{{ $t('videoLibrary.newPlaylistDots') }}</q-item-section>
                 </q-item>
 
                 <q-item
@@ -341,7 +352,7 @@
                   <q-item-section avatar>
                     <q-icon name="fitness_center" />
                   </q-item-section>
-                  <q-item-section>Training tracken</q-item-section>
+                  <q-item-section>{{ $t('videoLibrary.trackTraining') }}</q-item-section>
                 </q-item>
 
                 <q-item
@@ -352,7 +363,7 @@
                   <q-item-section avatar>
                     <q-icon name="delete" />
                   </q-item-section>
-                  <q-item-section>Video löschen</q-item-section>
+                  <q-item-section>{{ $t('videoLibrary.deleteVideo') }}</q-item-section>
                 </q-item>
               </q-list>
             </q-menu>
@@ -362,13 +373,17 @@
 
       <q-item v-if="videoLibrary.length === 0">
         <q-item-section class="text-center text-grey">
-          No videos found.
+          {{ $t('videoLibrary.noVideos') }}
         </q-item-section>
       </q-item>
+      <div
+        v-if="videoLibrary.length"
+        ref="videoListSentinel"
+        class="library-list-sentinel"
+        aria-hidden="true"
+      />
     </q-list>
-    </div>
-
-  </div>
+  </LibraryPageLayout>
 
   <!-- PLAYLISTS TAB -->
   <q-card-section v-else class="video-library__playlists-tab">
@@ -380,7 +395,7 @@
           outlined
           clearable
           debounce="100"
-          placeholder="Playlist suchen"
+          :placeholder="$t('musicLibrary.playlistSearchPlaceholder')"
           class="col"
           style="min-width: 140px"
         >
@@ -393,7 +408,7 @@
           class="toolbar-btn"
           color="primary"
           icon="mdi-plus"
-          label="Neue Playlist"
+          :label="$t('videoLibrary.newPlaylist')"
           @click="createVideoPlaylist"
         />
       </div>
@@ -417,7 +432,9 @@
           <q-item-section>
             <q-item-label>{{ playlist.name }}</q-item-label>
             <q-item-label caption>
-              {{ playlist.videoIds.length }} {{ playlist.videoIds.length === 1 ? 'Video' : 'Videos' }}
+              {{ playlist.videoIds.length === 1
+                ? $t('videoLibrary.videoCountOne', {count: playlist.videoIds.length})
+                : $t('videoLibrary.videoCountMany', {count: playlist.videoIds.length}) }}
             </q-item-label>
           </q-item-section>
 
@@ -426,7 +443,7 @@
               class="toolbar-btn"
               flat round dense
               icon="mdi-dots-vertical"
-              aria-label="Playlist-Menü"
+              :aria-label="$t('videoLibrary.playlistMenuAria')"
               @click.stop
             >
               <q-menu anchor="bottom right" self="top right">
@@ -439,7 +456,7 @@
                     <q-item-section avatar>
                       <q-icon name="mdi-pencil-outline" />
                     </q-item-section>
-                    <q-item-section>Umbenennen</q-item-section>
+                    <q-item-section>{{ $t('videoLibrary.rename') }}</q-item-section>
                   </q-item>
 
                   <q-item
@@ -450,7 +467,7 @@
                     <q-item-section avatar>
                       <q-icon name="delete" />
                     </q-item-section>
-                    <q-item-section>Löschen</q-item-section>
+                    <q-item-section>{{ $t('global.label.delete') }}</q-item-section>
                   </q-item>
                 </q-list>
               </q-menu>
@@ -461,8 +478,8 @@
 
       <div v-else class="video-library__playlist-empty text-grey-6">
         {{ playlistSearch.trim()
-          ? 'Keine Playlist gefunden.'
-          : 'Noch keine Playlists. Lege oben eine neue an.' }}
+          ? $t('videoLibrary.noPlaylistFound')
+          : $t('videoLibrary.noPlaylists') }}
       </div>
     </template>
 
@@ -472,16 +489,18 @@
           class="toolbar-btn"
           flat round dense
           icon="mdi-arrow-left"
-          aria-label="Zurück zu den Playlists"
+          :aria-label="$t('musicLibrary.backToPlaylists')"
           @click="selectedPlaylistId = ''"
         >
-          <q-tooltip>Zurück zu den Playlists</q-tooltip>
+          <q-tooltip>{{ $t('musicLibrary.backToPlaylists') }}</q-tooltip>
         </q-btn>
 
         <div class="col" style="min-width: 0">
           <div class="text-subtitle1 ellipsis">{{ selectedPlaylist.name }}</div>
           <div class="text-caption text-grey-6">
-            {{ selectedPlaylist.videoIds.length }} {{ selectedPlaylist.videoIds.length === 1 ? 'Video' : 'Videos' }}
+            {{ selectedPlaylist.videoIds.length === 1
+              ? $t('videoLibrary.videoCountOne', {count: selectedPlaylist.videoIds.length})
+              : $t('videoLibrary.videoCountMany', {count: selectedPlaylist.videoIds.length}) }}
           </div>
         </div>
 
@@ -489,7 +508,7 @@
           class="toolbar-btn"
           flat round dense
           icon="mdi-dots-vertical"
-          aria-label="Playlist-Menü"
+          :aria-label="$t('videoLibrary.playlistMenuAria')"
         >
           <q-menu anchor="bottom right" self="top right">
             <q-list dense style="min-width: 180px">
@@ -501,7 +520,7 @@
                 <q-item-section avatar>
                   <q-icon name="mdi-pencil-outline" />
                 </q-item-section>
-                <q-item-section>Umbenennen</q-item-section>
+                <q-item-section>{{ $t('videoLibrary.rename') }}</q-item-section>
               </q-item>
 
               <q-item
@@ -512,7 +531,7 @@
                 <q-item-section avatar>
                   <q-icon name="delete" />
                 </q-item-section>
-                <q-item-section>Löschen</q-item-section>
+                <q-item-section>{{ $t('global.label.delete') }}</q-item-section>
               </q-item>
             </q-list>
           </q-menu>
@@ -521,17 +540,18 @@
 
       <q-list
         v-if="selectedPlaylistVideos.length"
+        ref="playlistVideoListRef"
         dense
         separator
         class="scroll video-library__playlist-videos"
       >
         <q-item
-          v-for="video in selectedPlaylistVideos"
+          v-for="video in visiblePlaylistVideos"
           :key="video.id"
+          :data-video-id="video.id"
           clickable
           :active="isActiveVideo(video)"
           active-class="video-item-active-secondary"
-          v-local-thumb="video.localFilePath || ''"
           @click="selectVideo(video)"
         >
           <q-item-section avatar>
@@ -550,22 +570,42 @@
             </q-item-label>
           </q-item-section>
 
+          <q-item-section
+            v-if="videoFileLinks(video).length"
+            side
+            class="video-library__file-link"
+          >
+            <FileLinkMiniTabs
+              :link="videoFileLinks(video)[0]"
+              active-store="video"
+              :active-asset-id="video.id"
+              :active-asset-key="video.assetKey || ''"
+              @open="openVideoFileLinkAsset(video, $event)"
+            />
+          </q-item-section>
+
           <q-item-section side>
             <q-btn
               class="toolbar-btn"
               flat round dense
               icon="mdi-playlist-remove"
-              :aria-label="`${video.name} aus Playlist entfernen`"
+              :aria-label="$t('videoLibrary.removeFromPlaylistAria', {name: video.name})"
               @click.stop="removeVideoFromPlaylist(video)"
             >
-              <q-tooltip>Aus Playlist entfernen</q-tooltip>
+              <q-tooltip>{{ $t('videoLibrary.removeFromPlaylist') }}</q-tooltip>
             </q-btn>
           </q-item-section>
         </q-item>
+        <div
+          v-if="selectedPlaylistVideos.length"
+          ref="playlistListSentinel"
+          class="library-list-sentinel"
+          aria-hidden="true"
+        />
       </q-list>
 
       <div v-else class="video-library__playlist-empty text-grey-6">
-        Diese Playlist ist leer. Füge Videos über das 3-Punkte-Menü in der Videos-Ansicht hinzu.
+        {{ $t('videoLibrary.playlistEmpty') }}
       </div>
     </template>
   </q-card-section>
@@ -580,7 +620,7 @@
       <!-- header -->
       <q-card-section class="row items-center">
         <div class="text-h6">
-          {{ editingVideoId ? 'Edit Video' : 'Add Video' }}
+          {{ editingVideoId ? $t('videoLibrary.dialog.editTitle') : $t('videoLibrary.dialog.addTitle') }}
         </div>
 
         <q-space/>
@@ -600,7 +640,7 @@
           v-model="videoForm.name"
           outlined
           dense
-          label="Title"
+          :label="$t('videoLibrary.form.title')"
         />
 
         <q-input
@@ -609,8 +649,8 @@
           outlined
           dense
           readonly
-          label="Lokaler Dateipfad"
-          hint="Datei im verbundenen Videoordner – wird hier nicht verändert."
+          :label="$t('videoLibrary.form.localPath')"
+          :hint="$t('videoLibrary.form.localPathHint')"
         >
           <template #prepend>
             <q-icon name="mdi-folder-play-outline" />
@@ -621,8 +661,8 @@
           v-model="videoForm.originalTitle"
           outlined
           dense
-          label="Original Title"
-          hint="Optional · used for local video matching"
+          :label="$t('videoLibrary.form.originalTitle')"
+          :hint="$t('videoLibrary.form.originalTitleHint')"
         />
 
         <q-input
@@ -630,7 +670,7 @@
           outlined
           dense
           clearable
-          label="YouTube URL or ID"
+          :label="$t('videoLibrary.form.youtube')"
         >
           <template #prepend>
             <q-icon name="mdi-youtube" />
@@ -643,7 +683,7 @@
           outlined
           dense
           readonly
-          label="Online-Pfad"
+          :label="$t('videoLibrary.form.onlinePath')"
         >
           <template #prepend>
             <q-icon name="mdi-link-variant" />
@@ -656,7 +696,7 @@
         >
           <img
             :src="`https://i.ytimg.com/vi/${dialogYoutubeId}/hqdefault.jpg`"
-            alt="YouTube-Vorschau"
+            :alt="$t('videoLibrary.form.youtubePreviewAlt')"
           >
         </div>
 
@@ -664,8 +704,8 @@
           v-model="videoForm.description"
           outlined
           dense
-          label="Description"
-          hint="z. B. Yin Yoga, Grounding Practice, HIIT, cat cow usw."
+          :label="$t('videoLibrary.form.description')"
+          :hint="$t('videoLibrary.form.descriptionHint')"
         />
 
         <div class="row q-gutter-md items-start">
@@ -673,8 +713,8 @@
             v-model="videoForm.duration"
             outlined
             dense
-            label="Duration"
-            hint="z. B. 10m, 45m oder 1h 15m"
+            :label="$t('videoLibrary.form.duration')"
+            :hint="$t('videoLibrary.form.durationHint')"
             class="col"
           />
 
@@ -682,7 +722,7 @@
             v-model="videoForm.type"
             outlined
             dense
-            label="Type"
+            :label="$t('videoLibrary.form.type')"
             :options="typeOptions"
             option-label="label"
             option-value="value"
@@ -696,7 +736,7 @@
           v-model="videoForm.category"
           outlined
           dense
-          label="Category"
+          :label="$t('videoLibrary.form.category')"
           :options="categoryOptions"
         />
 
@@ -709,8 +749,8 @@
           use-chips
           new-value-mode="add-unique"
           input-debounce="0"
-          label="Tags"
-          hint="Select existing tags or type a new one and press Enter"
+          :label="$t('videoLibrary.form.tags')"
+          :hint="$t('videoLibrary.form.tagsHint')"
           :options="tagOptions"
           @filter="filterTagOptions"
           @update:model-value="resetTagOptions"
@@ -721,13 +761,13 @@
       <q-card-actions align="right">
         <q-btn
           flat
-          label="Cancel"
+          :label="$t('global.label.cancel')"
           @click="closeVideoDialog"
         />
 
         <q-btn
           color="primary"
-          label="Save"
+          :label="$t('global.label.save')"
           @click="saveVideo"
         />
       </q-card-actions>
@@ -739,15 +779,15 @@
     <q-card style="width: 450px; max-width: 90vw;">
       <q-card-section>
         <div class="text-h6">
-          Delete Video?
+          {{ $t('videoLibrary.deleteDialog.title') }}
         </div>
       </q-card-section>
 
       <q-card-section>
         <div>
-          Are you sure you want to delete
+          {{ $t('videoLibrary.deleteDialog.confirmBefore') }}
           <strong>{{ videoToDelete?.name }}</strong>
-          from the video library?
+          {{ $t('videoLibrary.deleteDialog.confirmAfter') }}
         </div>
 
         <div
@@ -756,23 +796,22 @@
         >
           <q-icon name="warning" class="q-mr-sm"/>
 
-          This video is currently used in
-          {{ deleteUsageCount }}
-          {{ deleteUsageCount === 1 ? 'workout' : 'workouts' }}.
-          Existing workouts will not be changed.
+          {{ deleteUsageCount === 1
+            ? $t('videoLibrary.deleteDialog.usedOne', {count: deleteUsageCount})
+            : $t('videoLibrary.deleteDialog.usedMany', {count: deleteUsageCount}) }}
         </div>
       </q-card-section>
 
       <q-card-actions align="right">
         <q-btn
           flat
-          label="Cancel"
+          :label="$t('global.label.cancel')"
           @click="cancelDeleteVideo"
         />
 
         <q-btn
           color="negative"
-          label="Delete"
+          :label="$t('global.label.delete')"
           @click="executeDeleteVideo"
         />
       </q-card-actions>
@@ -784,7 +823,7 @@
     <q-card style="width: 500px; max-width: 90vw;">
       <q-card-section class="row items-center">
         <div class="text-h6">
-          Missing YouTube IDs
+          {{ $t('videoLibrary.missing.title') }}
         </div>
 
         <q-space/>
@@ -800,7 +839,9 @@
 
       <q-card-section>
         <div class="text-caption q-mb-sm">
-          {{ missingYouTubeIds.length }} videos are missing locally
+          {{ missingYouTubeIds.length === 1
+            ? $t('videoLibrary.missing.countOne', {count: missingYouTubeIds.length})
+            : $t('videoLibrary.missing.countMany', {count: missingYouTubeIds.length}) }}
         </div>
 
         <q-input
@@ -816,14 +857,14 @@
       <q-card-actions align="right">
         <q-btn
           flat
-          label="Close"
+          :label="$t('global.label.close')"
           v-close-popup
         />
 
         <q-btn
           color="primary"
           icon="content_copy"
-          label="Copy IDs"
+          :label="$t('videoLibrary.missing.copyIds')"
           :disable="!missingIdsText"
           @click="copyMissingIds"
         />
@@ -849,7 +890,11 @@ import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 
-import {extractYouTubeId} from '@/utils/youtube'
+import {
+  extractYouTubeId,
+  loadYouTubeFullThumbnail,
+  youtubeThumbnailUrl
+} from '@/utils/youtube'
 import {fileSystemService} from '@/services/files/fileSystemService'
 import {videoCategories} from '@/data/workout/videoCategories'
 import {
@@ -861,22 +906,40 @@ import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {useStoreFileLinks} from '@/stores/files/storeFileLinks'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useLocalVideoThumbnails} from '@/composables/useLocalVideoThumbnails'
+import {useProgressiveList} from '@/composables/useProgressiveList'
 import {formatVideoDuration, formatDurationInput, parseDuration} from '@/utils/timeUtils'
 
-import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
+import LibraryFilterSection from '@/components/library/LibraryFilterSection.vue'
+import LibraryFilterToolbar from '@/components/library/LibraryFilterToolbar.vue'
+import VideoLibraryFilterControls from '@/components/video-library/VideoLibraryFilterControls.vue'
 import VideoTagChips from "@/components/video-library/VideoTagChips.vue";
 import ImpactDot from '@/components/workout/ImpactDot.vue'
 import ConnectFolderDialog from '@/components/localFiles/ConnectFolderDialog.vue'
 import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
-import MediaFileTree from '@/components/files/MediaFileTree.vue'
-import FileSearchInput from '@/components/files/FileSearchInput.vue'
+import LibraryPageLayout from '@/components/library/LibraryPageLayout.vue'
+import LibraryItemThumb from '@/components/library/LibraryItemThumb.vue'
+import FileLinkMiniTabs from '@/components/library/FileLinkMiniTabs.vue'
+import {useFileLinkActions} from '@/composables/useFileLinkActions'
 import SkillProgressDialog from '@/components/skilltree/SkillProgressDialog.vue'
+import {i18n} from '@/boot/i18n'
 import {videoMinutes} from '@/utils/skilltree/trackingRewards'
+import {
+  VIDEO_FILTER_DEFAULTS,
+  resetVideoLibraryFilterState,
+  videoFilterSortOptions
+} from '@/utils/videoLibraryFilters'
+import {createLibraryTreeSections} from '@/utils/libraryTreeSections'
+import {cssEscape, scrollLibraryRowIntoView} from '@/utils/libraryFocus'
 
 // endregion
 
-const {activeVideoId} = defineProps({
+const {activeVideoId, focusVideoId} = defineProps({
   activeVideoId: {
+    type: String,
+    default: null
+  },
+  // Einmaliger Einstiegs-Fokus (Rückkehr aus Mini-Player / Video Library öffnen).
+  focusVideoId: {
     type: String,
     default: null
   }
@@ -887,6 +950,7 @@ const emit = defineEmits(['select-video', 'playback-list'])
 // region VARIABLES
 // framework
 const $q = useQuasar()
+const t = i18n.global.t
 
 // stores
 const storeVideoLibrary = useStoreVideoLibrary()
@@ -991,8 +1055,36 @@ function videoThumbnailUrl(video) {
 
   const youtubeId = String(video.youtubeId || extractYouTubeId(video.url) || '').trim()
 
+  return youtubeThumbnailUrl(youtubeId, 'mq')
+}
+
+async function loadVideoFullImage(video) {
+  if (!video) {
+    return ''
+  }
+
+  const explicitThumb = video.thumbnail || video.thumbnailUrl || video.cover || video.coverUrl
+
+  if (explicitThumb) {
+    return String(explicitThumb)
+  }
+
+  const localPath = String(video.localFilePath || '')
+
+  if (localPath) {
+    const frame = await loadLocalVideoFullImage(localPath)
+
+    if (frame) {
+      return frame
+    }
+  }
+
+  const youtubeId = String(
+    video.youtubeId || extractYouTubeId(video.url) || ''
+  ).trim()
+
   return youtubeId
-    ? `https://i.ytimg.com/vi/${youtubeId}/mqdefault.jpg`
+    ? loadYouTubeFullThumbnail(youtubeId)
     : ''
 }
 
@@ -1004,7 +1096,7 @@ async function createVideoFileLink(video) {
   if (videoFileLinks(video).length > 0) {
     Notify.create({
       type: 'info',
-      message: `„${video.name}“ ist bereits in einem File Link.`,
+      message: t('videoLibrary.toast.alreadyInFileLink', {name: video.name}),
       timeout: 1800
     })
 
@@ -1012,7 +1104,7 @@ async function createVideoFileLink(video) {
   }
 
   await fileLinks.createLink({
-    title: video.name || video.originalTitle || 'Video',
+    title: video.name || video.originalTitle || t('videoLibrary.thumbnailAlt'),
     assets: [{
       store: 'video',
       id: video.id,
@@ -1025,7 +1117,7 @@ async function createVideoFileLink(video) {
 
   Notify.create({
     type: 'positive',
-    message: `File Link für „${video.name}“ angelegt.`,
+    message: t('videoLibrary.toast.fileLinkCreated', {name: video.name}),
     timeout: 1800
   })
 }
@@ -1041,14 +1133,17 @@ const localFiles = useLocalFileAccessStore()
 const fileLinks = useStoreFileLinks()
 const configStore = useStoreConfig()
 const videoListRef = ref(null)
+const playlistVideoListRef = ref(null)
 
 const {
   requestThumbnail: requestLocalVideoThumbnail,
   thumbnailFor: localVideoThumbnailFor,
+  loadFullThumbnail: loadLocalVideoFullImage,
   resetThumbnails: resetLocalVideoThumbnails
 } = useLocalVideoThumbnails()
 
 const observedLocalThumbPaths = new WeakMap()
+const observedLocalThumbElements = new Set()
 
 const localThumbObserver = typeof IntersectionObserver !== 'undefined'
   ? new IntersectionObserver(entries => {
@@ -1088,6 +1183,7 @@ function observeLocalThumb(el, value) {
     }
 
     observedLocalThumbPaths.set(el, path)
+    observedLocalThumbElements.add(el)
     localThumbObserver.observe(el)
   } else {
     requestLocalVideoThumbnail(path)
@@ -1104,6 +1200,7 @@ const vLocalThumb = {
   unmounted(el) {
     localThumbObserver?.unobserve(el)
     observedLocalThumbPaths.delete(el)
+    observedLocalThumbElements.delete(el)
   }
 }
 
@@ -1112,22 +1209,35 @@ watch(
   () => {
     resetLocalVideoThumbnails()
 
-    for (const video of storeVideoLibrary.videos) {
-      if (video.localFilePath) {
-        requestLocalVideoThumbnail(video.localFilePath)
+    // Nur aktuell sichtbare Zeilen neu beobachten – kein Massen-Preload.
+    for (const el of observedLocalThumbElements) {
+      const path = observedLocalThumbPaths.get(el)
+
+      if (!path) {
+        continue
       }
+
+      observedLocalThumbPaths.delete(el)
+      observeLocalThumb(el, path)
     }
   }
 )
 
 // ref
 const search = ref('')
+const searchOpen = ref(false)
+const filtersExpanded = computed({
+  get: () => configStore.settings.videoLibraryFiltersExpanded !== false,
+  set: value => {
+    configStore.settings.videoLibraryFiltersExpanded = Boolean(value)
+  }
+})
 const folderSelection = ref('all')
 const folderScope = ref('all')
 const selectedPlaylistId = ref('')
 const activeTab = ref('videos')
 const playlistSearch = ref('')
-const expandedFolders = ref(['all', 'local', 'youtube'])
+const expandedFolders = ref(['all', 'local', 'online'])
 
 function normalizeConfiguredDefaultCategory(value) {
   if (!value || value === 'auto') {
@@ -1192,10 +1302,41 @@ watch(
 )
 
 function resetLibraryFilters() {
+  resetVideoLibraryFilterState(
+    storeVideoLibrary,
+    configStore.settings.videoLibraryDefaultCategory
+  )
   search.value = ''
+  searchOpen.value = false
   folderScope.value = 'all'
   folderSelection.value = 'all'
 }
+
+// Kompakte Zusammenfassung fuer die eingeklappte Filter-Section.
+const filterSummaryCompact = computed(() => {
+  const parts = []
+  const range = storeVideoLibrary.durationRange ?? VIDEO_FILTER_DEFAULTS.durationRange
+
+  if (
+    storeVideoLibrary.selectedCategory &&
+    storeVideoLibrary.selectedCategory !== 'ALL'
+  ) {
+    parts.push(storeVideoLibrary.selectedCategory)
+  }
+
+  if (range.min > VIDEO_FILTER_DEFAULTS.durationRange.min ||
+    range.max < VIDEO_FILTER_DEFAULTS.durationRange.max) {
+    parts.push(
+      `${range.min}–${range.max >= 180 ? '180+' : range.max} min`
+    )
+  }
+
+  if (storeVideoLibrary.localVideosOnly) {
+    parts.push('Local')
+  }
+
+  return parts.length > 0 ? parts.join(' · ') : i18n.global.t('videoLibraryFilter.all')
+})
 
 function matchesVideoSearch(video, rawQuery) {
   const query = String(rawQuery ?? '').trim().toLocaleLowerCase('de')
@@ -1333,6 +1474,7 @@ const onlineFolderTree = computed(() => {
     Boolean(video.youtubeId)
   )
   const groups = new Map()
+  const uncategorizedLabel = t('videoLibrary.uncategorized')
 
   for (const video of onlineVideos) {
     const category = String(video.category || '').trim()
@@ -1341,7 +1483,7 @@ const onlineFolderTree = computed(() => {
     if (!groups.has(key)) {
       groups.set(key, {
         id: `ytcat:${encodeURIComponent(key)}`,
-        label: category || 'Ohne Kategorie',
+        label: category || uncategorizedLabel,
         count: 0,
         children: []
       })
@@ -1351,14 +1493,14 @@ const onlineFolderTree = computed(() => {
   }
 
   const children = [...groups.values()].sort((a, b) => {
-    if (a.label === 'Ohne Kategorie') return 1
-    if (b.label === 'Ohne Kategorie') return -1
+    if (a.label === uncategorizedLabel) return 1
+    if (b.label === uncategorizedLabel) return -1
 
     return a.label.localeCompare(b.label, 'de')
   })
 
   return {
-    id: 'youtube',
+    id: 'online',
     label: 'YouTube',
     count: onlineVideos.length,
     children
@@ -1367,44 +1509,31 @@ const onlineFolderTree = computed(() => {
 
 const localFolderNode = computed(() => ({
   id: 'local',
-  label: 'Lokal',
+  label: t('videoLibrary.tree.local'),
   count: storeVideoLibrary.videos.filter(video => video.localFilePath).length,
   children: folderTree.value
 }))
 
-const folderTreeNodes = computed(() => [
-  {
-    id: 'all',
-    label: 'Alle Videos',
-    count: storeVideoLibrary.videos.length,
-    children: [
-      localFolderNode.value,
-      onlineFolderTree.value
-    ]
+const videoTreeSections = computed(() => createLibraryTreeSections({
+  localRoot: localFolderNode.value,
+  onlineRoot: onlineFolderTree.value,
+  allCount: storeVideoLibrary.videos.length,
+  labels: {
+    all: t('videoLibrary.tree.all'),
+    local: t('videoLibrary.tree.local'),
+    online: t('videoLibrary.tree.online'),
+    allRoot: t('videoLibrary.tree.allVideos')
   }
-])
-
-const folderScopes = [
-  {label: 'Alle', value: 'all'},
-  {label: 'Lokal', value: 'local'},
-  {label: 'Online', value: 'online'}
-]
-
-const folderNodesByScope = computed(() => ({
-  all: folderTreeNodes.value,
-  local: [localFolderNode.value],
-  online: [onlineFolderTree.value]
 }))
+
+const folderTreeNodes = computed(
+  () => videoTreeSections.value[0]?.nodes || []
+)
 
 function rootForScope(scope) {
   return scope === 'local'
     ? 'local'
-    : (scope === 'online' ? 'youtube' : 'all')
-}
-
-function setFolderScope(scope) {
-  folderScope.value = scope
-  folderSelection.value = rootForScope(scope)
+    : (scope === 'online' ? 'online' : 'all')
 }
 
 function syncScopeFromSelection(value) {
@@ -1412,9 +1541,11 @@ function syncScopeFromSelection(value) {
 
   if (!selection || selection === 'all') {
     folderScope.value = 'all'
-  } else if (selection === 'local' || selection.startsWith('folder:')) {
+  } else if (selection === 'local' || selection.startsWith('local:') ||
+    selection.startsWith('folder:')) {
     folderScope.value = 'local'
-  } else if (selection === 'youtube' || selection.startsWith('ytcat:')) {
+  } else if (selection === 'online' || selection.startsWith('online:') ||
+    selection.startsWith('ytcat:')) {
     folderScope.value = 'online'
   }
 }
@@ -1438,7 +1569,7 @@ watch(
   () => {
     const value = folderSelection.value
 
-    if (!value || ['all', 'local', 'youtube'].includes(value)) {
+    if (!value || ['all', 'local', 'online'].includes(value)) {
       return
     }
 
@@ -1464,7 +1595,7 @@ function matchesFolderSelection(video) {
     return Boolean(video.localFilePath)
   }
 
-  if (selection === 'youtube') {
+  if (selection === 'online') {
     return Boolean(video.youtubeId)
   }
 
@@ -1544,6 +1675,12 @@ const selectedPlaylistVideos = computed(() => {
     .filter(Boolean)
 })
 
+const {
+  visibleItems: visiblePlaylistVideos,
+  sentinelRef: playlistListSentinel,
+  ensureItem: ensureVisiblePlaylistVideo
+} = useProgressiveList(selectedPlaylistVideos, {chunkSize: 35})
+
 function createVideoPlaylist(name) {
   const fallback = `Playlist ${storeVideoLibrary.playlists.length + 1}`
 
@@ -1557,7 +1694,7 @@ function createVideoPlaylist(name) {
   let created = null
 
   $q.dialog({
-    title: 'Neue Playlist',
+    title: t('videoLibrary.newPlaylist'),
     prompt: {
       model: fallback,
       type: 'text'
@@ -1565,7 +1702,7 @@ function createVideoPlaylist(name) {
     cancel: true,
     persistent: true,
     ok: {
-      label: 'Anlegen',
+      label: t('videoLibrary.create'),
       color: 'primary'
     }
   }).onOk(value => {
@@ -1584,7 +1721,7 @@ function createPlaylistWithVideo(video) {
   const fallback = `Playlist ${storeVideoLibrary.playlists.length + 1}`
 
   $q.dialog({
-    title: 'Neue Playlist',
+    title: t('videoLibrary.newPlaylist'),
     prompt: {
       model: fallback,
       type: 'text'
@@ -1592,7 +1729,7 @@ function createPlaylistWithVideo(video) {
     cancel: true,
     persistent: true,
     ok: {
-      label: 'Anlegen',
+      label: t('videoLibrary.create'),
       color: 'primary'
     }
   }).onOk(value => {
@@ -1603,7 +1740,10 @@ function createPlaylistWithVideo(video) {
     storeVideoLibrary.toggleVideoInPlaylist(playlist.id, video.id)
     Notify.create({
       type: 'positive',
-      message: `„${video.name}“ zu „${playlist.name}“ hinzugefügt.`,
+      message: t('videoLibrary.toast.addedToPlaylist', {
+        video: video.name,
+        playlist: playlist.name
+      }),
       timeout: 1600
     })
   })
@@ -1615,7 +1755,7 @@ function renameVideoPlaylist(playlist) {
   }
 
   $q.dialog({
-    title: 'Playlist umbenennen',
+    title: t('musicLibrary.renamePlaylistTitle'),
     prompt: {
       model: playlist.name,
       type: 'text'
@@ -1623,7 +1763,7 @@ function renameVideoPlaylist(playlist) {
     cancel: true,
     persistent: true,
     ok: {
-      label: 'Speichern',
+      label: t('global.label.save'),
       color: 'primary'
     }
   }).onOk(value => {
@@ -1641,12 +1781,12 @@ function deleteVideoPlaylist(playlist) {
   }
 
   $q.dialog({
-    title: 'Playlist löschen',
-    message: `„${playlist.name}“ wirklich löschen?`,
+    title: t('musicLibrary.deletePlaylistTitle'),
+    message: t('musicLibrary.deletePlaylistMessage', {name: playlist.name}),
     cancel: true,
     persistent: true,
     ok: {
-      label: 'Löschen',
+      label: t('global.label.delete'),
       color: 'negative',
       flat: true
     }
@@ -1759,6 +1899,173 @@ const videoLibrary = computed(() => {
   return uniqueVideos
 })
 
+const {
+  visibleItems: visibleVideos,
+  sentinelRef: videoListSentinel,
+  ensureItem: ensureVisibleVideo
+} = useProgressiveList(videoLibrary, {chunkSize: 35})
+
+// region PLAYER-FOKUS
+
+let initialVideoFocusDone = false
+
+function matchesVideoId(video, id) {
+  if (!video || !id) {
+    return false
+  }
+
+  const wanted = String(id)
+
+  return video.id === wanted ||
+    (Boolean(video.youtubeId) && String(video.youtubeId) === wanted)
+}
+
+function findFocusVideo(id) {
+  if (!id) {
+    return null
+  }
+
+  return storeVideoLibrary.videos.find(video => matchesVideoId(video, id)) ??
+    null
+}
+
+async function scrollVideoRow(videoId, {playlist = false} = {}) {
+  await nextTick()
+
+  if (playlist) {
+    ensureVisiblePlaylistVideo(item => item.id === videoId)
+  } else {
+    ensureVisibleVideo(item => item.id === videoId)
+  }
+
+  await nextTick()
+
+  const list = playlist ? playlistVideoListRef.value : videoListRef.value
+  const root = list?.$el ?? list
+  const row = root?.querySelector?.(
+    `[data-video-id="${cssEscape(videoId)}"]`
+  )
+
+  return scrollLibraryRowIntoView(row)
+}
+
+async function focusActiveVideoInView() {
+  if (!storeVideoLibrary.isLoaded) {
+    return false
+  }
+
+  const video = findFocusVideo(activeVideoId)
+
+  if (!video) {
+    return false
+  }
+
+  if (activeTab.value === 'videos') {
+    const exists = videoLibrary.value.some(item => matchesVideoId(item, video.id))
+
+    if (!exists) {
+      return false
+    }
+
+    return scrollVideoRow(video.id)
+  }
+
+  if (activeTab.value === 'playlists') {
+    if (!selectedPlaylist.value) {
+      return false
+    }
+
+    const exists = selectedPlaylistVideos.value.some(item =>
+      matchesVideoId(item, video.id)
+    )
+
+    if (!exists) {
+      return false
+    }
+
+    return scrollVideoRow(video.id, {playlist: true})
+  }
+
+  return false
+}
+
+async function focusInitialPlayerVideo() {
+  if (initialVideoFocusDone || !storeVideoLibrary.isLoaded) {
+    return
+  }
+
+  const focusId = String(focusVideoId || '').trim()
+
+  if (!focusId) {
+    initialVideoFocusDone = true
+    return
+  }
+
+  initialVideoFocusDone = true
+
+  if (configStore.ready?.then) {
+    await configStore.ready.catch(() => {})
+  }
+
+  await nextTick()
+  const video = findFocusVideo(focusId)
+
+  if (video) {
+    await jumpToNewVideo(video, 'jump', {preserveSearch: false})
+  }
+}
+
+watch(
+  () => [storeVideoLibrary.isLoaded, focusVideoId],
+  () => {
+    if (!storeVideoLibrary.isLoaded) {
+      return
+    }
+
+    if (!focusVideoId) {
+      initialVideoFocusDone = true
+      return
+    }
+
+    if (!initialVideoFocusDone) {
+      void focusInitialPlayerVideo()
+    }
+  },
+  {immediate: true}
+)
+
+// Bereits offene Bibliothek: Filter-/Baum-/Tab-Wechsel springen nur,
+// wenn der aktive Player-Eintrag in der aktuellen Ansicht sichtbar ist.
+watch(
+  () => [
+    search.value,
+    storeVideoLibrary.localVideosOnly,
+    storeVideoLibrary.selectedCategory,
+    Array.isArray(storeVideoLibrary.selectedType)
+      ? storeVideoLibrary.selectedType.join(',')
+      : '',
+    storeVideoLibrary.durationRange?.min ?? null,
+    storeVideoLibrary.durationRange?.max ?? null,
+    storeVideoLibrary.selectedSort,
+    storeVideoLibrary.sortDirection,
+    folderSelection.value,
+    folderScope.value,
+    activeTab.value,
+    selectedPlaylistId.value
+  ],
+  async () => {
+    if (!storeVideoLibrary.isLoaded) {
+      return
+    }
+
+    if (!initialVideoFocusDone && focusVideoId) {
+      return
+    }
+
+    await nextTick()
+    await focusActiveVideoInView()
+  }
+)
 
 // missing youtubeIDs (for local dl)
 const missingIdsDialogVisible = ref(false)
@@ -1810,11 +2117,11 @@ const dialogYoutubeId = computed(
   () => extractYouTubeId(videoForm.youtubeId)
 )
 
-const typeOptions = [
-  { label: 'Bits', value: 'bit' },
-  { label: 'Shorts', value: 'short' },
-  { label: 'Videos', value: 'video' }
-]
+const typeOptions = computed(() => [
+  { label: t('videoLibraryFilter.typeBit'), value: 'bit' },
+  { label: t('videoLibraryFilter.typeShort'), value: 'short' },
+  { label: t('videoLibraryFilter.typeVideo'), value: 'video' }
+])
 
 // Tags already used anywhere in the library (case-insensitive, sorted).
 const existingTags = computed(() => {
@@ -1917,6 +2224,17 @@ function selectVideo(video) {
   emit('select-video', video)
 }
 
+const {openFileLinkAsset: launchFileLinkAsset} = useFileLinkActions()
+
+function openVideoFileLinkAsset(video, entry) {
+  if (entry?.active && entry.store === 'video') {
+    selectVideo(video)
+    return
+  }
+
+  launchFileLinkAsset(entry)
+}
+
 // Der Player nutzt die aktuell sichtbare Liste oben als Wiedergabeliste
 // (Videos-Tab: gefiltert/sortiert; Playlist-Detail: Playlist-Reihenfolge).
 const playbackList = computed(() => {
@@ -1953,7 +2271,7 @@ function trackVideo(video) {
 
   Notify.create({
     type: 'positive',
-    message: `${video.name} tracked.`
+    message: t('workoutBuilder.toast.tracked', {name: video.name})
   })
 }
 
@@ -1983,7 +2301,7 @@ async function connectLocalFolder() {
   if (!localFiles.supported) {
     Notify.create({
       type: 'negative',
-      message: 'Your browser does not support local folder access.'
+      message: t('videoLibrary.toast.unsupported')
     })
     return
   }
@@ -2004,14 +2322,14 @@ async function connectLocalFolder() {
 
     Notify.create({
       type: 'positive',
-      message: `Connected: ${directoryHandle.name}`
+      message: t('videoLibrary.toast.connected', {name: directoryHandle.name})
     })
   } catch (error) {
     console.error(error)
 
     Notify.create({
       type: 'negative',
-      message: 'Could not access the selected folder.'
+      message: t('videoLibrary.toast.accessFailed')
     })
   }
 }
@@ -2036,14 +2354,16 @@ async function reconnectLocalFolder() {
 
     Notify.create({
       type: 'positive',
-      message: `Folder connected: ${savedDirectoryHandle.value.name}`
+      message: t('videoLibrary.toast.folderConnected', {
+        name: savedDirectoryHandle.value.name
+      })
     })
   } catch (error) {
     console.error(error)
 
     Notify.create({
       type: 'negative',
-      message: 'Could not reconnect the selected folder.'
+      message: t('videoLibrary.toast.reconnectFailed')
     })
   }
 }
@@ -2062,7 +2382,7 @@ async function findMissingYouTubeIds() {
 
       Notify.create({
         type: 'warning',
-        message: 'Please reconnect your local folder first.'
+        message: t('videoLibrary.toast.reconnectFirst')
       })
 
       return
@@ -2104,7 +2424,7 @@ async function findMissingYouTubeIds() {
 
     Notify.create({
       type: 'negative',
-      message: 'Could not scan the local video folder.'
+      message: t('videoLibrary.toast.scanFailed')
     })
   }
 }
@@ -2118,14 +2438,14 @@ async function copyMissingIds() {
 
     Notify.create({
       type: 'positive',
-      message: 'YouTube IDs copied.'
+      message: t('videoLibrary.toast.idsCopied')
     })
   } catch (error) {
     console.error(error)
 
     Notify.create({
       type: 'negative',
-      message: 'Could not copy the IDs.'
+      message: t('videoLibrary.toast.copyFailed')
     })
   }
 }
@@ -2228,7 +2548,7 @@ function saveVideo() {
   if (!videoForm.name.trim()) {
     Notify.create({
       type: 'negative',
-      message: 'Please enter a video name.'
+      message: t('videoLibrary.toast.nameRequired')
     })
     return
   }
@@ -2236,7 +2556,7 @@ function saveVideo() {
   if (!youtubeId) {
     Notify.create({
       type: 'negative',
-      message: 'Please enter a valid YouTube URL or video ID.'
+      message: t('videoLibrary.toast.youtubeRequired')
     })
     return
   }
@@ -2251,7 +2571,7 @@ function saveVideo() {
   if (existingVideo) {
     Notify.create({
       type: 'warning',
-      message: 'This video is already in your library.'
+      message: t('videoLibrary.toast.alreadyExists')
     })
     return
   }
@@ -2273,7 +2593,7 @@ function saveVideo() {
 
     Notify.create({
       type: 'positive',
-      message: 'Video updated successfully.'
+      message: t('videoLibrary.toast.updated')
     })
   } else {
     addedVideo = storeVideoLibrary.addVideo({
@@ -2291,7 +2611,7 @@ function saveVideo() {
 
     Notify.create({
       type: 'positive',
-      message: 'Video added to library.'
+      message: t('videoLibrary.toast.added')
     })
   }
 
@@ -2375,7 +2695,7 @@ async function jumpToNewVideo(
 
     targetScope = 'online'
     targetSelection = `ytcat:${encodeURIComponent(categoryKey)}`
-    expandIds.push('youtube')
+    expandIds.push('online')
   } else if (video.localFilePath) {
     const parts = String(video.localFilePath)
       .replace(/\\/g, '/')
@@ -2427,6 +2747,9 @@ async function jumpToNewVideo(
     return
   }
 
+  ensureVisibleVideo(item => item.id === videoId)
+  await nextTick()
+
   const escapedId = typeof CSS !== 'undefined' && CSS.escape
     ? CSS.escape(videoId)
     : videoId
@@ -2452,29 +2775,6 @@ async function refreshLocalAvailability() {
 </script>
 
 <style lang="scss">
-.video-library__layout {
-  display: flex;
-  gap: 12px;
-
-  min-height: 0;
-}
-
-.video-library__folders {
-  flex: 0 0 220px;
-
-  max-height: 50vh;
-  padding: 4px 0;
-
-  overflow-y: auto;
-
-  border-right: 1px solid rgba(0, 0, 0, 0.10);
-}
-
-.video-library__main {
-  flex: 1;
-  min-width: 0;
-}
-
 .video-library__status-actions {
   flex: none;
   gap: 4px;
@@ -2482,69 +2782,6 @@ async function refreshLocalAvailability() {
 
 .video-library__status-actions :deep(.offline-files-button) {
   margin-right: 0;
-}
-
-/* Video-Liste: linke Thumbnail-Spalte, volle Zeilenhöhe, max. 2/12 Breite. */
-.video-library__list {
-  container-type: inline-size;
-}
-
-.video-library__item {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  padding-top: 0;
-  padding-bottom: 0;
-  padding-left: 0;
-}
-
-.video-library__thumb-section {
-  flex: 0 0 auto;
-  width: 16.666%;
-  width: min(16.666cqw, 200px);
-  max-width: 16.666cqw;
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 12px 0 0;
-  box-sizing: border-box;
-  container-type: size;
-  color: inherit;
-}
-
-.video-library__thumb-frame {
-  width: 100%;
-  width: min(100%, calc(100cqh * 16 / 9));
-  max-width: 100%;
-  max-height: 100%;
-  aspect-ratio: 16 / 9;
-  align-self: center;
-  overflow: hidden;
-  border-radius: 6px;
-  background: transparent;
-}
-
-.video-library__thumb-image {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.28);
-}
-
-.video-library__thumb-placeholder {
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
-  border-radius: 6px;
-  background: transparent;
-}
-
-.video-library__item-content,
-.video-library__item-actions {
-  padding-top: 8px;
-  padding-bottom: 8px;
 }
 
 .video-library__item-actions {
@@ -2578,10 +2815,6 @@ async function refreshLocalAvailability() {
   padding: 24px 16px;
   font-size: 13px;
   text-align: center;
-}
-
-body.body--dark .video-library__folders {
-  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .video-meta-overline {

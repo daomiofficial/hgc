@@ -6,15 +6,15 @@
     dense
     :color="color || undefined"
     :icon="icon"
-    :aria-label="ariaLabel"
+    :aria-label="resolvedAriaLabel"
     @click="dialogOpen = true"
   >
-    <q-tooltip>{{ tooltip }}</q-tooltip>
+    <q-tooltip>{{ resolvedTooltip }}</q-tooltip>
   </q-btn>
 
   <q-dialog v-model="dialogOpen">
     <InputDialog
-      title="Tracking-Punkte"
+      :title="$t('trackingPoints.title')"
       @onSave="save"
       @onCancel="dialogOpen = false"
     >
@@ -29,7 +29,7 @@
           outlined
           options-dense
           hide-bottom-space
-          label="Paletten-Design"
+          :label="$t('trackingPoints.paletteDesign')"
           class="tracking-points-dialog__palette"
         >
           <template #selected>
@@ -81,7 +81,7 @@
             min="0"
             max="999"
             step="1"
-            label="XP L"
+            :label="$t('trackingPoints.xpLow')"
             @blur="normalizeField('pointsPerMinuteLow')"
           />
           <q-input
@@ -93,7 +93,7 @@
             min="0"
             max="999"
             step="1"
-            label="XP M"
+            :label="$t('trackingPoints.xpMid')"
             @blur="normalizeField('pointsPerMinute')"
           />
           <q-input
@@ -105,7 +105,7 @@
             min="0"
             max="999"
             step="1"
-            label="XP H"
+            :label="$t('trackingPoints.xpHigh')"
             @blur="normalizeField('pointsPerMinuteHigh')"
           />
           <q-input
@@ -117,7 +117,7 @@
             min="0"
             max="999"
             step="1"
-            label="MP L"
+            :label="$t('trackingPoints.mpLow')"
             @blur="normalizeField('masteryPerMinuteLow')"
           />
           <q-input
@@ -129,7 +129,7 @@
             min="0"
             max="999"
             step="1"
-            label="MP M"
+            :label="$t('trackingPoints.mpMid')"
             @blur="normalizeField('masteryPerMinute')"
           />
           <q-input
@@ -141,7 +141,7 @@
             min="0"
             max="999"
             step="1"
-            label="MP H"
+            :label="$t('trackingPoints.mpHigh')"
             @blur="normalizeField('masteryPerMinuteHigh')"
           />
           <q-input
@@ -153,7 +153,7 @@
             min="0"
             max="999"
             step="1"
-            label="Pro Rep"
+            :label="$t('trackingPoints.perRep')"
             class="tracking-points-grid__wide"
             @blur="normalizeField('pointsPerRep')"
           />
@@ -163,17 +163,17 @@
           <q-checkbox
             v-model="draft.animateIndividually"
             dense
-            label="Einzeln animieren"
+            :label="$t('trackingPoints.animateIndividually')"
           />
           <q-checkbox
             v-model="draft.trackCharacterPoints"
             dense
-            label="Charakterpunkte"
+            :label="$t('trackingPoints.characterPoints')"
           />
           <q-checkbox
             v-model="showStatusBars"
             dense
-            label="Status bars anzeigen"
+            :label="$t('trackingPoints.showStatusBars')"
           />
         </div>
 
@@ -182,7 +182,7 @@
           dense
           no-caps
           color="primary"
-          label="Standard"
+          :label="$t('trackingPoints.reset')"
           class="tracking-points-dialog__reset"
           @click="resetDraft"
         />
@@ -195,6 +195,7 @@
 import {computed, ref, watch} from 'vue'
 import {storeToRefs} from 'pinia'
 import {Notify} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import InputDialog from '@/components/general/InputDialog.vue'
 import {
@@ -221,12 +222,17 @@ import {
   setTrackingRates
 } from '@/services/skilltree/trackingRewardSettings'
 
-defineProps({
+const props = defineProps({
   icon: {type: String, default: 'mdi-star-four-points'},
   color: {type: String, default: ''},
-  ariaLabel: {type: String, default: 'Tracking-Punkte einstellen'},
-  tooltip: {type: String, default: 'Tracking-Punkte'}
+  ariaLabel: {type: String, default: ''},
+  tooltip: {type: String, default: ''}
 })
+
+const {t} = useI18n({useScope: 'global'})
+
+const resolvedAriaLabel = computed(() => props.ariaLabel || t('trackingPoints.aria'))
+const resolvedTooltip = computed(() => props.tooltip || t('trackingPoints.title'))
 
 // Dialog-Zustand liegt im gemeinsamen Store, damit eine Questline-Antwort
 // (open-ui → profile-tracking) den Dialog direkt öffnen kann.
@@ -368,7 +374,7 @@ async function save() {
   } catch (error) {
     Notify.create({
       type: 'negative',
-      message: 'Tracking-Einstellungen konnten nicht gespeichert werden.',
+      message: t('trackingPoints.saveFailed'),
       timeout: 3000
     })
 

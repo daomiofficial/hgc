@@ -7,6 +7,22 @@
         {{ texts.intro }}
       </wrapper-text-block>
 
+      <!-- ROUTEN-TEST: alle App-Pfade als Baum, Klick navigiert direkt. -->
+      <wrapper-inline-header :label="texts.routeTreeLabel"/>
+
+      <wrapper-text-block class="text-body2">
+        {{ texts.routeTreeIntro }}
+      </wrapper-text-block>
+
+      <div class="tools-test__route-tree">
+        <MediaFileTree
+          v-model="selectedRoutePath"
+          v-model:expanded="expandedRouteNodes"
+          :nodes="routeTreeNodes"
+          @update:model-value="goToRoutePath"
+        />
+      </div>
+
       <!-- ANIMATIONS-TEST: rein visuell, bucht nichts -->
       <wrapper-inline-header :label="texts.animationLabel"/>
 
@@ -25,6 +41,19 @@
 
           <div class="text-caption text-grey-7">
             20 XP erscheinen als 20 × „+1 XP“ (Brunnen) statt als eine Zahl.
+          </div>
+        </div>
+
+        <!-- Gemeinsame Vignette für alle Animationstests, Default aus. -->
+        <div class="tools-test__anim-toggle">
+          <q-toggle
+            v-model="vignetteEnabled"
+            dense
+            :label="texts.vignetteToggle"
+          />
+
+          <div class="text-caption text-grey-7">
+            {{ texts.vignetteToggleHint }}
           </div>
         </div>
 
@@ -277,10 +306,11 @@
           within
         />
 
+        <!-- Gemeinsame Bühnen-Vignette (nur mit Toggle an + laufender Szene). -->
         <vignette-layer
-          :active="vignetteActive && vignetteDesign !== 'v1' && vignetteDesign !== 'v10' && vignetteDesign !== 'v13'"
-          :design="vignetteDesign"
-          :fade-out="vignetteFadeOut"
+          :active="sharedVignetteActive && sceneInStage"
+          design="v1"
+          :fade-out="1000"
           within
           @close="closeVignette"
         />
@@ -360,11 +390,11 @@
         </div>
       </div>
 
-      <!-- Black-Layer (z-index 1000) + Level-Up darüber; Klick schließt. -->
+      <!-- Gemeinsame Vollbild-Vignette (nur mit Toggle an + laufender Szene). -->
       <vignette-layer
-        :active="vignetteActive && ['v1', 'v10', 'v13'].includes(vignetteDesign)"
-        :design="vignetteDesign"
-        :fade-out="vignetteDesign === 'v5' ? 2000 : 1000"
+        :active="sharedVignetteActive && !sceneInStage"
+        design="v1"
+        :fade-out="1000"
         @close="closeVignette"
       />
 
@@ -413,6 +443,19 @@
         :y="burstPoint.y"
         :flash="burstFlash"
         :particles="burstParticles"
+      />
+
+      <shine-overlay
+        :key="shineRun"
+        :active="shineActive"
+        :drift="shineDrift"
+      />
+
+      <light-coins-overlay
+        :key="lightCoinsRun"
+        :active="lightCoinsActive"
+        :single="lightCoinsSingle"
+        :rain="lightCoinsRain"
       />
 
       <!-- Reward-Layer liegt global im MainLayout. -->
@@ -480,6 +523,7 @@
 
 <script setup>
 import {computed, onBeforeUnmount, onMounted, reactive, ref} from 'vue'
+import {useRouter} from 'vue-router'
 
 import {getGlobalLanguage} from '@/utils/browserUtils'
 import {useCharacterStats} from '@/composables/useCharacterStats'
@@ -506,8 +550,12 @@ import StreakOverlay from '@/components/overlay/StreakOverlay.vue'
 import HealOverlay from '@/components/overlay/HealOverlay.vue'
 import DamageOverlay from '@/components/overlay/DamageOverlay.vue'
 import XpBurstOverlay from '@/components/overlay/XpBurstOverlay.vue'
+import ShineOverlay from '@/components/overlay/ShineOverlay.vue'
+import LightCoinsOverlay from '@/components/overlay/LightCoinsOverlay.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 import WrapperInlineHeader from '@/components/wrapper/WrapperInlineHeader.vue'
+import MediaFileTree from '@/components/files/MediaFileTree.vue'
+import {APP_ROUTES, resolveAppRouteLabel} from '@/data/appRoutes'
 
 import {useFloatingRewards} from '@/composables/useFloatingRewards'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
@@ -535,6 +583,83 @@ const {
 const skillTreeStore = useSkillTreeStore()
 const skillTreeSettingsStore = useSkillTreeSettingsStore()
 
+// Routen-Baum: alle App-Pfade dynamisch aus `APP_ROUTES` (abgeleitet aus
+// `router/routes.js`), als Segment-Baum gruppiert. Klick navigiert direkt.
+const router = useRouter()
+
+function buildRouteTree(routes) {
+  const routePaths = new Set(routes.map(entry => entry.path))
+  const roots = []
+  const nodesByPath = new Map()
+
+  for (const entry of routes) {
+    const segments = String(entry.path || '').split('/').filter(Boolean)
+    let siblings = roots
+    let currentPath = ''
+
+    for (const segment of segments) {
+      currentPath = `${currentPath}/${segment}`
+
+      let node = nodesByPath.get(currentPath)
+
+      if (!node) {
+        const isRoute = routePaths.has(currentPath)
+        node = {
+          id: currentPath,
+          label: isRoute ? resolveAppRouteLabel(currentPath) : segment,
+          path: isRoute ? currentPath : '',
+          children: []
+        }
+        nodesByPath.set(currentPath, node)
+        siblings.push(node)
+      }
+
+      siblings = node.children
+    }
+  }
+
+  const sortNodes = list => {
+    list.sort((a, b) => a.label.localeCompare(b.label))
+    list.forEach(node => sortNodes(node.children))
+  }
+  sortNodes(roots)
+
+  return roots
+}
+
+function collectBranchIds(nodes, result = []) {
+  for (const node of nodes) {
+    if (node.children?.length) {
+      result.push(node.id)
+      collectBranchIds(node.children, result)
+    }
+  }
+
+  return result
+}
+
+const routeTreeNodes = computed(() => buildRouteTree(APP_ROUTES))
+const expandedRouteNodes = ref(collectBranchIds(routeTreeNodes.value))
+const selectedRoutePath = ref(router.currentRoute.value.path)
+
+function goToRoutePath(path) {
+  if (!path) {
+    return
+  }
+
+  const target = routeTreeNodes.value
+    .flatMap(function flatten(node) {
+      return [node, ...(node.children || []).flatMap(flatten)]
+    })
+    .find(node => node.id === path)
+
+  if (!target?.path || target.path === router.currentRoute.value.path) {
+    return
+  }
+
+  router.push(target.path)
+}
+
 // Farb-Demo (nur diese Seite, nicht persistiert): Startwerte kommen aus
 // der Registry, ein Reload setzt sie automatisch zurück.
 const xpColor = ref(rewardStyles.xp.color)
@@ -543,12 +668,48 @@ const skillLevelColor = ref(rewardStyles['skill-level'].color)
 const levelUpColor = ref(rewardStyles['profile-level'].color)
 const masteredColor = ref(rewardStyles['skill-mastered'].color)
 
-// Szenischer Test: schwarzer Vollbild-Layer + Level-Up darüber.
-// 5 s gesamt: 1 s vor Schluss auf false, damit der Layer 1 s ausfadet.
+// Level-Up-Szene (VG1): 4,5 s, Vignette steuert der gemeinsame Toggle.
 const VIGNETTE_HOLD_MS = 4500
-const vignetteActive = ref(false)
 const vignetteDesign = ref('v1')
 let vignetteTimer = null
+
+// Gemeinsame Vignette für ALLE Animationstests: Der Toggle oben (Default aus)
+// entscheidet, ob eine Szene auf schwarzem Hintergrund läuft. sceneInStage
+// wählt die passende Fläche (Bühne oder globales Vollbild) – jeder Button nutzt
+// dieselbe Vignette, keiner bringt mehr eine eigene mit.
+const vignetteEnabled = ref(false)
+const vignetteRunning = ref(false)
+const sceneInStage = ref(false)
+const sharedVignetteActive = computed(() => (
+  vignetteEnabled.value && vignetteRunning.value
+))
+let sceneTimer = null
+let sceneEndsAt = 0
+
+/**
+ * Merkt eine laufende Test-Szene für die gemeinsame Vignette (Dauer + Fläche).
+ * Die Vignette selbst zeigt/versteckt ausschließlich der Toggle oben.
+ *
+ * @param {number} duration Szenendauer in ms
+ * @param {boolean} stage true = Bühne, false = globales Vollbild
+ */
+function beginTestScene(duration = 0, stage = false) {
+  const now = performance.now()
+  const remaining = Math.max(0, sceneEndsAt - now)
+  const total = Math.max(Number(duration) || 0, remaining)
+
+  clearTimeout(sceneTimer)
+
+  sceneInStage.value = stage
+  vignetteRunning.value = true
+  sceneEndsAt = now + total
+
+  sceneTimer = setTimeout(() => {
+    vignetteRunning.value = false
+    sceneTimer = null
+    sceneEndsAt = 0
+  }, total)
+}
 
 // VG2-Sequenz: Streifen bei 0,5 s, Level-Up bei 3 s, Vignette danach aus.
 const streaksActive = ref(false)
@@ -576,6 +737,44 @@ const burstParticles = ref(false)
 const burstRun = ref(0)
 let burstTimer = null
 
+// Shine-Design-Test: Lichtschein-Flash (SH1/SH2), 4,2 s gesamt (laden/Flash/Fade).
+const shineActive = ref(false)
+const shineDrift = ref(false)
+const shineRun = ref(0)
+let shineTimer = null
+
+function startShineTest(drift = false) {
+  clearTimeout(shineTimer)
+  shineDrift.value = drift
+  shineRun.value += 1
+  shineActive.value = true
+  beginTestScene(4200, false)
+
+  shineTimer = setTimeout(() => {
+    shineActive.value = false
+  }, 4200)
+}
+
+// Light-Coins-Test (LC1/LC2): fallende, drehende Lichtmünzen im Vollbild, ca. 6 s.
+const lightCoinsActive = ref(false)
+const lightCoinsSingle = ref(false)
+const lightCoinsRain = ref(false)
+const lightCoinsRun = ref(0)
+let lightCoinsTimer = null
+
+function startLightCoinsTest(single = false, rain = false) {
+  clearTimeout(lightCoinsTimer)
+  lightCoinsSingle.value = single
+  lightCoinsRain.value = rain
+  lightCoinsRun.value += 1
+  lightCoinsActive.value = true
+  beginTestScene(6000, false)
+
+  lightCoinsTimer = setTimeout(() => {
+    lightCoinsActive.value = false
+  }, 6000)
+}
+
 function startXpBurst(point, color, {
   flash = false,
   particles = false,
@@ -600,20 +799,21 @@ function startXpBurst(point, color, {
 
 function startHealTest(variant, duration = 4000) {
   clearTimeout(healTimer)
-  clearTimeout(vignetteTimer)
   clearTimeout(damageTimer)
+  clearTimeout(streakOnTimer)
+  clearTimeout(streakOffTimer)
+  clearTimeout(levelUpTimer)
 
   healVariant.value = variant
   streaksActive.value = false
   damageActive.value = false
   vignetteDesign.value = 'v1'
-  vignetteActive.value = true
   healActive.value = true
+  beginTestScene(duration, false)
 
   // Ausblenden mit 1 s Fade, danach ist alles weg.
   healTimer = setTimeout(() => {
     healActive.value = false
-    vignetteActive.value = false
   }, duration)
 }
 
@@ -627,14 +827,13 @@ function startDamageTest(variant, duration = 2200) {
 
   healActive.value = false
   damageVariant.value = variant
-  // Volle Vignette (v1) – Damage läuft global wie VG1, nicht in der Bühne.
+  streaksActive.value = false
   vignetteDesign.value = 'v1'
-  vignetteActive.value = true
   damageActive.value = true
+  beginTestScene(duration, false)
 
   damageTimer = setTimeout(() => {
     damageActive.value = false
-    vignetteActive.value = false
   }, duration)
 }
 
@@ -703,15 +902,7 @@ const stageStreakLayers = computed(() => {
   }]
 })
 
-// Ausblenddauer der Vignette je Design (VG5/VG9 faden länger).
-const vignetteFadeOut = computed(() => {
-  if (vignetteDesign.value === 'v5') return 2000
-  if (vignetteDesign.value === 'v7') return 1500
-  if (vignetteDesign.value === 'v8') return 1200
-  if (vignetteDesign.value === 'v9') return 2000
-
-  return 1000
-})
+// VG2–VG9: Streifen-Layer für die Bühne (gemeinsame Vignette regelt der Toggle oben).
 
 // Kurzlegende über der Bühne: sagt, was die aktuelle Szene zeigen soll.
 const stageLegend = computed(() => {
@@ -766,8 +957,9 @@ function startVignetteTest(design = 'v1', point = null) {
   damageActive.value = false
 
   vignetteDesign.value = design
-  vignetteActive.value = true
   streaksActive.value = false
+
+  const stageScene = !(design === 'v1' || design === 'v10' || design === 'v13')
 
   const showLevelUp = () => {
     spawnLevelUp({
@@ -783,7 +975,9 @@ function startVignetteTest(design = 'v1', point = null) {
 
   if (design === 'v5' || design === 'v6') {
     // VG5 (großes Level-Up) und VG6 (normales Level-Up): gleicher Ablauf.
-    // Ab Sekunde 3 faden Vignette + Strahlen 2 s aus, bei Sekunde 5 ist alles weg.
+    // Ab Sekunde 3 faden Strahlen aus; die gemeinsame Vignette endet mit der Szene.
+    beginTestScene(3000, stageScene)
+
     streakOnTimer = setTimeout(() => {
       streaksActive.value = true
     }, 500)
@@ -792,7 +986,6 @@ function startVignetteTest(design = 'v1', point = null) {
 
     streakOffTimer = setTimeout(() => {
       streaksActive.value = false
-      vignetteActive.value = false
     }, 3000)
 
     vignetteTimer = setTimeout(() => {
@@ -811,6 +1004,8 @@ function startVignetteTest(design = 'v1', point = null) {
       v9: {on: 400, level: 4200, off: 6000, hold: 8000}
     }[design]
 
+    beginTestScene(timing.hold, stageScene)
+
     streakOnTimer = setTimeout(() => {
       streaksActive.value = true
     }, timing.on)
@@ -822,7 +1017,6 @@ function startVignetteTest(design = 'v1', point = null) {
     }, timing.off)
 
     vignetteTimer = setTimeout(() => {
-      vignetteActive.value = false
       streaksActive.value = false
     }, timing.hold)
 
@@ -838,6 +1032,8 @@ function startVignetteTest(design = 'v1', point = null) {
     const streakMs = isVg2 ? 4000 : (isRamp ? 10000 : 7000)
     const holdMs = isVg2 ? VIGNETTE_HOLD_MS : (isRamp ? 10500 : 7500)
 
+    beginTestScene(holdMs, stageScene)
+
     streakOnTimer = setTimeout(() => {
       streaksActive.value = true
     }, 500)
@@ -849,18 +1045,14 @@ function startVignetteTest(design = 'v1', point = null) {
     levelUpTimer = setTimeout(showLevelUp, 3000)
 
     vignetteTimer = setTimeout(() => {
-      vignetteActive.value = false
       streaksActive.value = false
     }, holdMs)
 
     return
   }
 
+  beginTestScene(VIGNETTE_HOLD_MS, false)
   showLevelUp()
-
-  vignetteTimer = setTimeout(() => {
-    vignetteActive.value = false
-  }, VIGNETTE_HOLD_MS)
 }
 
 function closeVignette() {
@@ -870,10 +1062,19 @@ function closeVignette() {
   clearTimeout(levelUpTimer)
   clearTimeout(healTimer)
   clearTimeout(damageTimer)
-  vignetteActive.value = false
+  clearTimeout(burstTimer)
+  clearTimeout(shineTimer)
+  clearTimeout(lightCoinsTimer)
+  clearTimeout(sceneTimer)
+  sceneTimer = null
+  sceneEndsAt = 0
+  vignetteRunning.value = false
   streaksActive.value = false
   healActive.value = false
   damageActive.value = false
+  burstActive.value = false
+  shineActive.value = false
+  lightCoinsActive.value = false
 }
 
 /**
@@ -884,7 +1085,7 @@ function closeVignette() {
 const animationDesignGroups = computed(() => [
   {key: 'xp', title: label('XP', 'XP'), variants: [{code: 'XP1', design: 'v1'}, {code: 'XP2', design: 'v2'}, {code: 'XP3', design: 'v3'}, {code: 'XP4', design: 'v4'}, {code: 'XP5', design: 'v5'}, {code: 'XP6', design: 'v6'}]},
   {key: 'mastery', title: label('Mastery', 'Mastery'), variants: [{code: 'MP1', design: 'v1'}, {code: 'MP2', design: 'v2'}, {code: 'MP3', design: 'v3'}]},
-  {key: 'skill-level', title: label('Skill-Stufe', 'Skill level'), variants: [{code: 'SL1', design: 'v1'}, {code: 'SL2', design: 'v2'}]},
+  {key: 'skill-level', title: label('Skill-Level', 'Skill level'), variants: [{code: 'SL1', design: 'v1'}, {code: 'SL2', design: 'v2'}]},
   {key: 'profile-level', title: label('Level-Up', 'Level up'), variants: [{code: 'LU1', design: 'v1'}, {code: 'LU2', design: 'v2'}]},
   {key: 'skill-mastered', title: label('Gemeistert', 'Mastered'), variants: [{code: 'GM1', design: 'v1'}, {code: 'GM2', design: 'v2'}]},
   {key: 'vignette', title: label('Vignette', 'Vignette'), variants: [
@@ -926,7 +1127,9 @@ const animationDesignGroups = computed(() => [
     {code: 'DM5', design: 'v5'},
     {code: 'DM6', design: 'v7'},
     {code: 'DM6-2', design: 'v15'}
-  ]}
+  ]},
+  {key: 'shine', title: label('Shine', 'Shine'), variants: [{code: 'SH1', design: 'v1'}, {code: 'SH2', design: 'v2'}]},
+  {key: 'light-coins', title: label('Light Coins', 'Light Coins'), variants: [{code: 'LC1', design: 'v1'}, {code: 'LC2', design: 'v2'}, {code: 'LC3', design: 'v3'}]}
 ])
 
 /**
@@ -954,6 +1157,11 @@ function triggersTheater(key, variant) {
 
   // Heal und Damage laufen ebenfalls global, nicht in der Bühne.
   if (key === 'heal' || key === 'damage') {
+    return false
+  }
+
+  // Shine und Light Coins laufen immer global im Vollbild.
+  if (key === 'shine' || key === 'light-coins') {
     return false
   }
 
@@ -1021,7 +1229,7 @@ function rewardLines(key) {
 
   if (key === 'skill-level') {
     return [
-      label('Stufe', 'Level'),
+      label('Level', 'Level'),
       'Glow',
       label('Ringe (wachsend)', 'Rings (growing)'),
       label('Funken', 'Sparkles')
@@ -1030,7 +1238,7 @@ function rewardLines(key) {
 
   if (key === 'profile-level') {
     return [
-      label('Stufe rollt', 'Level rolls'),
+      label('Level rollt', 'Level rolls'),
       'Flash',
       'Glow',
       label('Ringe (wachsend)', 'Rings (growing)')
@@ -1083,17 +1291,17 @@ function variantDetails(key, variant) {
 
   if (key === 'vignette') {
     const map = {
-      v1: ['Vignette', 'Level-Up'],
-      v2: [label('Streifen', 'Stripes'), 'Vignette'],
-      v3: [label('Strahlen', 'Rays'), 'Vignette'],
-      v4: [label('Strahlen + Aufbau', 'Rays + build-up'), 'Vignette'],
-      v5: [label('Strahlen', 'Rays'), label('Streifen', 'Stripes'), label('Schwimmen', 'Swim'), 'Vignette'],
-      v6: [label('Strahlen', 'Rays'), label('Streifen', 'Stripes'), label('Schwimmen', 'Swim'), 'Vignette'],
-      v7: [label('Aura (aufladen)', 'Aura (charging)'), label('Funken (schnell)', 'Fast sparkles'), 'Vignette'],
-      v8: [label('Blitz-Strahlen', 'Lightning rays'), label('Grundlicht', 'Base light'), 'Vignette'],
-      v9: [label('Fluss-Säulen', 'Flow columns'), label('ruhige Funken', 'Calm sparkles'), 'Vignette'],
-      v10: [label('Strahlen', 'Rays'), 'Vignette'],
-      v13: [label('Streifen', 'Stripes'), 'Vignette']
+      v1: [label('Level-Up', 'Level up')],
+      v2: [label('Streifen', 'Stripes')],
+      v3: [label('Strahlen', 'Rays')],
+      v4: [label('Strahlen + Aufbau', 'Rays + build-up')],
+      v5: [label('Strahlen', 'Rays'), label('Streifen', 'Stripes'), label('Schwimmen', 'Swim')],
+      v6: [label('Strahlen', 'Rays'), label('Streifen', 'Stripes'), label('Schwimmen', 'Swim')],
+      v7: [label('Aura (aufladen)', 'Aura (charging)'), label('Funken (schnell)', 'Fast sparkles')],
+      v8: [label('Blitz-Strahlen', 'Lightning rays'), label('Grundlicht', 'Base light')],
+      v9: [label('Fluss-Säulen', 'Flow columns'), label('ruhige Funken', 'Calm sparkles')],
+      v10: [label('Strahlen', 'Rays')],
+      v13: [label('Streifen', 'Stripes')]
     }
 
     return [...lines, ...(map[design] ?? [])]
@@ -1115,7 +1323,6 @@ function variantDetails(key, variant) {
 
     return [
       ...lines,
-      label('Vignette (dunkel)', 'Vignette (dark)'),
       ...(map[design] ?? [])
     ]
   }
@@ -1143,8 +1350,70 @@ function variantDetails(key, variant) {
 
     return [
       ...lines,
-      label('Vignette (dunkel)', 'Vignette (dark)'),
       ...(map[design] ?? [])
+    ]
+  }
+
+  if (key === 'light-coins') {
+    if (design === 'v3') {
+      return [
+        ...lines,
+        label('Coin-Regen', 'Coin rain'),
+        label('Oben startend, mittig dichter', 'Starts top, denser in center'),
+        label('Langsam beginnend, mehr werdend', 'Slow start, increasing'),
+        label('3,4 s Aufbau · gesamt ca. 6 s', '3.4 s build-up · approx. 6 s'),
+        label('Vollbild, halbtransparent', 'Full page, translucent')
+      ]
+    }
+
+    if (design === 'v2') {
+      return [
+        ...lines,
+        label('Ein großer Licht-Coin', 'One large light coin'),
+        label('Mitte, langsam fallend', 'Center, slow fall'),
+        label('Drehung + Glanz-Blitz', 'Spin + glint flash'),
+        label('Licht-/Schattenseite', 'Bright/shadow side'),
+        label('Vollbild, halbtransparent', 'Full page, translucent'),
+        label('ca. 6 s', 'approx. 6 s')
+      ]
+    }
+
+    return [
+      ...lines,
+      label('Goldene Licht-Coins', 'Golden light coins'),
+      label('Langsam fallen + eigene Drehung', 'Slow fall + own spin'),
+      label('Glanz-Blitz bei frontaler Drehung', 'Glint flash at face-on'),
+      label('Licht-/Schattenseite beim Schmälerwerden', 'Bright/shadow side while narrowing'),
+      label('1:1–1:3, Vollbild, halbtransparent', '1:1–1:3, full page, translucent'),
+      label('ca. 6 s', 'approx. 6 s')
+    ]
+  }
+
+  if (key === 'shine') {
+    if (design === 'v2') {
+      return [
+        ...lines,
+        label('Lichtschein', 'Light flash'),
+        label('Streifen (Bezier, geblurrt)', 'Stripes (bezier, blurred)'),
+        label('Streifen wandern nach rechts', 'Stripes drift right'),
+        label('Verschiedene Tempi', 'Different speeds'),
+        label('Oval, Rand weich', 'Oval, soft edge'),
+        label(
+          '1,2 s laden · 0,4 s Flash · 2,6 s Fade',
+          '1.2 s charge · 0.4 s flash · 2.6 s fade'
+        )
+      ]
+    }
+
+    return [
+      ...lines,
+      label('Lichtschein', 'Light flash'),
+      label('Streifen (Bezier, geblurrt)', 'Stripes (bezier, blurred)'),
+      label('Oval, Rand weich', 'Oval, soft edge'),
+      label(
+        '1,2 s laden · 0,4 s Flash · 2,6 s Fade',
+        '1.2 s charge · 0.4 s flash · 2.6 s fade'
+      )
     ]
   }
 
@@ -1172,7 +1441,11 @@ function simulationDetails(key, atButton = false) {
  * @returns {string[]}
  */
 function vignetteTestDetails() {
-  return [label('Vollbild (global)', 'Full view (global)'), 'Vignette', 'Level-Up']
+  return [
+    label('Vollbild (global)', 'Full view (global)'),
+    label('Level-Up', 'Level up'),
+    label('Vignette: Toggle oben', 'Vignette: toggle above')
+  ]
 }
 
 /**
@@ -1188,9 +1461,24 @@ function vignetteTestDetails() {
 function triggerDesignVariant(key, variant, event = null) {
   const design = variant?.design ?? 'v1'
 
-  // XP3–XP5/MP3: dieselbe Animation wie V1, aber direkt am Button
-  // (Referenz wie die Checkbox im RLG-Quests-Modul). XP4/XP5 legen
-  // zusätzlich Sterne (und bei XP5 den Vignette-Flash) dahinter.
+  // Shine (SH1/SH2): Lichtschein-Flash im ovalen Bereich; SH2 mit Rechts-Drift.
+  if (key === 'shine') {
+    startShineTest(design === 'v2')
+
+    return
+  }
+
+  // Light Coins (LC1–LC3): fallende Lichtmünzen (LC2 = einer mittig,
+  // LC3 = immer dichter werdender Regen), global.
+  if (key === 'light-coins') {
+    startLightCoinsTest(design === 'v2', design === 'v3')
+
+    return
+  }
+
+  // XP3-XP6/MP3: dieselbe Animation wie V1, aber direkt am Button
+  // (Referenz wie die Checkbox im RLG-Quests-Modul). XP4-XP6 legen
+  // zusätzlich Sterne, Vignette-Flash bzw. Partikel dahinter.
   if (
     (key === 'xp' || key === 'mastery') &&
     ['v3', 'v4', 'v5', 'v6'].includes(design)
@@ -1290,7 +1578,8 @@ function triggerDesignVariant(key, variant, event = null) {
     return
   }
 
-  simulateReward(key, null, design, point)
+  // Belohnungs-Designs: V2 läuft in der Bühne, V1 global – gemeinsame Vignette folgt.
+  simulateReward(key, null, design, point, {stage: triggersTheater(key, variant)})
 }
 
 onBeforeUnmount(() => {
@@ -1301,6 +1590,9 @@ onBeforeUnmount(() => {
   clearTimeout(healTimer)
   clearTimeout(damageTimer)
   clearTimeout(burstTimer)
+  clearTimeout(shineTimer)
+  clearTimeout(lightCoinsTimer)
+  clearTimeout(sceneTimer)
 })
 
 // Kuratierte Palette: Farben aus dem ganzen System, mit sprechendem Label
@@ -1312,7 +1604,7 @@ const COLOR_PRESETS = [
   {label: 'Master Pink', value: '#ff7ad9'},
   {label: 'Master Red Orange', value: '#ed4102'},
   {label: 'Master Gold (Gemeistert & Level-Up)', value: '#ffb01c'},
-  {label: 'Skill-Stufe', value: '#ffb01c'},
+  {label: 'Skill-Level', value: '#ffb01c'},
   {label: 'Gemeistert', value: '#ffb01c'},
   {label: 'Mastered-Node-Rahmen', value: '#f6c453'},
   {label: 'XP Master Blau', value: '#21daeb'},
@@ -1686,14 +1978,29 @@ function simulateAtButton(type, event) {
 }
 
 /**
+ * Dauer der gemeinsamen Vignette für eine Belohnungs-Animation (ms) – richtet
+ * sich nach der Lebensdauer des Belohnungsstils.
+ *
+ * @param {string} type
+ * @returns {number}
+ */
+function rewardSceneDuration(type) {
+  return Number(rewardStyles[type]?.lifetime) || 6000
+}
+
+/**
  * Rein visuelle Belohnungs-Animation. Bucht bewusst NICHTS: kein Store,
  * keine Statistik, keine Punkte — nur die Zahl auf dem Bildschirm.
  *
  * @param {'xp'|'mastery'|'skill-level'|'profile-level'|'skill-mastered'} type
  * @param {MouseEvent|null} event Klick-Event für die Position (optional)
  * @param {string} design Design-Version (`v1` = Standard, `v2` = Test)
+ * @param {{x: number, y: number}|null} [point]
+ * @param {{stage?: boolean}} [options] stage = Szene läuft in der Testbühne
  */
-function simulateReward (type, event, design = 'v1', point = null) {
+function simulateReward (type, event, design = 'v1', point = null, {stage = false} = {}) {
+  beginTestScene(rewardSceneDuration(type), stage)
+
   const rect = event?.currentTarget?.getBoundingClientRect()
   const x = Number.isFinite(point?.x) ? point.x : undefined
   const y = Number.isFinite(point?.y) ? point.y : undefined
@@ -1779,6 +2086,13 @@ const texts = computed(() => ({
     'and sync. All tests are read-only — no data is changed.'
   ),
   run: label('Test starten', 'Run test'),
+  routeTreeLabel: label('Seiten testen (Routen-Baum)', 'Test pages (route tree)'),
+  routeTreeIntro: label(
+    'Alle registrierten App-Pfade, dynamisch aus dem Router abgeleitet. ' +
+    'Klick auf eine Zeile öffnet die Seite direkt.',
+    'All registered app paths, derived dynamically from the router. ' +
+    'Click a row to open the page directly.'
+  ),
   animationLabel: label('Animationen testen', 'Test animations'),
   animationIntro: label(
     'Rein visuell: Die Buttons buchen keine XP, keine Mastery und keine ' +
@@ -1788,10 +2102,15 @@ const texts = computed(() => ({
     'they only show how the reward should look later. Clicking repeatedly ' +
     'runs several animations at once.'
   ),
+  vignetteToggle: label('Vignette an/aus', 'Vignette on/off'),
+  vignetteToggleHint: label(
+    'Gilt für alle Animationen hier – Standard: aus.',
+    'Applies to all animations here – default: off.'
+  ),
   spawnXp: label('XP simulieren', 'Simulate XP'),
   spawnMastery: label('Mastery simulieren', 'Simulate mastery'),
   atButton: label('Am Button', 'At button'),
-  spawnSkillLevel: label('Skill-Stufe simulieren', 'Simulate skill level'),
+  spawnSkillLevel: label('Skill-Level simulieren', 'Simulate skill level'),
   spawnProfileLevel: label('Level-Up simulieren', 'Simulate level up'),
   spawnMastered: label('Gemeistert simulieren', 'Simulate mastered'),
   vignetteTest: label('Vignette-Test + Level-Up', 'Vignette test + level up'),
@@ -1799,7 +2118,7 @@ const texts = computed(() => ({
   stageLabel: label('Testbühne (Design V2–V9)', 'Test stage (design V2–V9)'),
   colorXp: label('XP-Farbe wählen', 'Pick XP color'),
   colorMastery: label('Mastery-Farbe wählen', 'Pick mastery color'),
-  colorSkillLevel: label('Skill-Stufen-Farbe wählen', 'Pick skill level color'),
+  colorSkillLevel: label('Skill-Level-Farbe wählen', 'Pick skill level color'),
   colorLevelUp: label('Level-Up-Farbe wählen', 'Pick level-up color'),
   colorMastered: label('Gemeistert-Farbe wählen', 'Pick mastered color'),
   suggestedColors: label('Vorgeschlagene Farben', 'Suggested colors'),
@@ -1810,6 +2129,11 @@ const texts = computed(() => ({
 </script>
 
 <style scoped lang="scss">
+.tools-test__route-tree {
+  max-width: 420px;
+  padding: 0 16px 16px;
+}
+
 .tools-test__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));

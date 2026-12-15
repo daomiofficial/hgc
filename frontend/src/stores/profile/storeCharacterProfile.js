@@ -35,6 +35,9 @@ const DEFAULT_PROFILE = {
   motto: 'Wachstum ist ein Weg, kein Ziel.',
   avatar: '',
   avatarFit: {...DEFAULT_AVATAR_FIT},
+  // Bevorzugtes Wort für Seiten-/Menütitel: 'character' (Charakter/Character,
+  // Default) oder 'profile' (Profil/Profile).
+  labelWord: 'character',
   createdAt: Date.now()
 }
 
@@ -105,6 +108,7 @@ function normalizeProfile(profile) {
     motto: String(source.motto ?? '').trim(),
     avatar: typeof source.avatar === 'string' ? source.avatar : '',
     avatarFit: normalizeAvatarFit(source.avatarFit),
+    labelWord: source.labelWord === 'profile' ? 'profile' : 'character',
     createdAt: Number.isFinite(source.createdAt)
       ? source.createdAt
       : Date.now()

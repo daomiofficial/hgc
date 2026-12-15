@@ -86,6 +86,19 @@ export async function publishProfileAvatar(avatar) {
   })
 }
 
+/**
+ * Öffentliche Primärfarbe am Cloud-Profil veröffentlichen.
+ * Leerer String entfernt die Farbe; der Server prüft #rrggbb.
+ *
+ * @param {string} color Hex-Farbe oder ''
+ * @returns {Promise<void>}
+ */
+export async function publishProfilePrimaryColor(color) {
+  return callRpc('publish_profile_primary_color', {
+    p_color: color || ''
+  })
+}
+
 // endregion PROFILE
 
 

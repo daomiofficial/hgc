@@ -68,6 +68,12 @@ hartkodierten `ok`/`close`.
 | `RichTextView.vue` | `components/general/` | Ausgabe: DOMPurify, Collapse (`collapsible`, `collapsedLines`) |
 | `MiniInfoIcon.vue` | `components/general/` | Inline-Info-Icon mit Tooltip (max. 260 px), `text` + `size` |
 | `ConnectFolderDialog.vue` | `components/localFiles/` | Vollflächige Verbinde-Section: `label` oben, Pseudo-CTA darunter, ganze Fläche = `q-btn` (Hover/Ripple von Quasar); Props `label`, `cta`, `supported`, `unsupportedLabel`, `color`, `textColor`; Event `connect` |
+| `LibraryPageLayout.vue` | `components/library/` | Gemeinsame Bibliotheks-Hülle: links `LibraryTree`, rechts Main-Slot; Props `showTree`, `treeWidth`, `resizable`, `stackOnMobile`, `treeBorder`, `gap`, `treeMaxHeight`, `treePadding`, `treeHint`; Slots `tree-footer`, `node-action`, `resizer`, Default; lib-spezifische Aktionen bleiben in der Seite. Genutzt von Video Library, Musikbibliothek und Sources |
+| `LibraryTree.vue` | `components/library/` | Baum-Shell: `sections`-Modell (`all` kombiniert Lokal+Online, `local`, `online`; `createLibraryTreeSections`), Tabs über `BtnTabs` (36 px/14 px, wie bisherige Bibliotheks-Schalter), `MediaFileTree` als `q-tree`-Renderer, Hinweis + Footer-Slot; letzte Auswahl pro Section. Wird über `LibraryPageLayout` in Video, Musik und Sources genutzt |
+| `LibraryItemThumb.vue` + `LibraryImagePreviewDialog.vue` | `components/library/` | Gemeinsame Thumbnail-Spalte + Zeilenbasis (`.library-list`/`.library-list-item`): 16:9, volle Zeilenhöhe, max. 2/12 Listenbreite, gleicher Platzhalterrahmen wie Video Library; Low-Res lazy per IntersectionObserver, Klick öffnet die globale Bildvorschau mit dynamischem Full-Size-Nachladen. Musik-Adapter `MusicLibraryTrackThumb.vue` (lokales Cover/YouTube), Listen progressiv über `useProgressiveList` |
+| `LibraryFilterSection.vue` + `LibraryFilterToolbar.vue` | `components/library/` | Gemeinsame einzeilige Filterzeile: links Filter-Label mit Chevron (links = einklappen, rechts = ausklappen), aufgeklappt fest links Suche und Cloud vor den Filter-Inputs, dann spezifische Filter, Sortierung/Richtung/Reset, Suche und optionaler `actions`-Slot; eingeklappt nur Label + Zusammenfassung. Reset/Richtung grau wie inaktive Suche/Cloud. Genutzt von Workout Builder, Video Library, Musikbibliothek und Sources; Video-Filtercontrols in `components/video-library/VideoLibraryFilterControls.vue` |
+| `FileLinkMiniTabs.vue` | `components/library/` | Sehr kleine Chip-Tab-Leiste (18 px, 12-px-Icons, nur Tooltips, `BtnTabs` mit Slot-Durchreichung) für File Links in Musik-, Video- und Sources-Zeilen: Tabs = Asset-Arten, aktiv = Bibliotheks-Store, Klick startet/öffnet das jeweilige Asset |
+| `MusicRatingStar.vue` | `components/music/` | Favoriten-Stern der Musikzeile: Klick/Tap toggelt 0/5; Halten oder Links-Drag öffnet links ein direkt angedocktes `QMenuWrapper` mit 4 Zusatzsternen (1–4, Hauptstern = 5), Preview beim Ziehen, Loslassen committet, Escape/Pointercancel bricht ab |
 
 ### 2.3 Buttons & Toggles
 
@@ -75,7 +81,7 @@ hartkodierten `ok`/`close`.
 |---|---|---|
 | `BtnWrapper.vue` | `components/button/` | **Die** generische Button-Hülle für jeden `q-btn`; setzt automatisch `toolbar-btn`. Designs: `design="default"` (globaler Standard, flach/randlos/rund bei Icon-Only wie Sync-/Refresh-Button) und `design="skilltree"` (Fläche, Rahmen, Varianten). Props: `icon`/`label` (Slots), `size`, `radius`, `round`, `bordered`, `background`, `foreground`, `borderColor`, `hoverBackground`, `shadow`; Rest per `$attrs` (color, loading, disable, click, aria) |
 | `SkillTreeToolbarButton.vue` | `components/skilltree/` | Baut auf `BtnWrapper design="skilltree"`; nur Skilltree-Toolbar-Design (Varianten, Tone, Gradient, Dark) |
-| `BtnTabs.vue` | `components/button/` | Standard für Multi-Choice-Toggles (2+ Optionen): `q-btn-toggle`, dense/flat/unelevated, aktiv Primary, inaktiv Secondary |
+| `BtnTabs.vue` | `components/button/` | Standard für Multi-Choice-Toggles (2+ Optionen): `q-btn-toggle`, dense/flat/unelevated, aktiv Primary, inaktiv Secondary; reicht Slots an `q-btn-toggle` durch (Options-Slots mit Tooltip) |
 
 **Design-Namen für Absprachen:**
 - **`default`** = globaler Standard-Button (wie Refresh/Sync in Musik-/Video-
@@ -93,7 +99,7 @@ nie roh als `q-btn-toggle`.
 
 | Wrapper | Pfad | Rolle |
 |---|---|---|
-| `QMenuWrapper.vue` | `components/general/` | Menü-Hülle mit 3 Sections: `header` (optional), Default-Inhalt, `footer` (optional). Separatoren nur, wenn die Section Inhalt hat. Props: `showHeader`, `headerPadding` (Default **on**, 8 px) / `footerPadding` (Default **off**), `design` (`default`/`dark`, sonst global `hgc-config.menuDesign`), `resizable` (nur >600 px), `initialWidth`/`update:width`, `noParentEvent` |
+| `QMenuWrapper.vue` | `components/general/` | Menü-Hülle mit 3 Sections: `header` (optional), Default-Inhalt, `footer` (optional). Separatoren nur, wenn die Section Inhalt hat. Props: `showHeader`, `headerPadding` (Default **on**, 8 px) / `footerPadding` (Default **off**), `design` (`default`/`dark`, sonst global `hgc-config.menuDesign`), `resizable` (nur >600 px), `initialWidth`/`update:width`, `noParentEvent`, `offset` (Default `[0, 0]`), `persistent` |
 | `SkillTreeMenu.vue` | `components/skilltree/` | Skilltree-Menü: Header (Badge-Umschalter, Suche, Breiten-Chevron), Inhalt (Trees/Skills), Footer (Import/Export/Teilen/Löschen) |
 
 Regeln: Section-Padding kommt aus der Hülle, nicht aus den Inhalten

@@ -57,7 +57,7 @@ defineProps({
   },
   title: {
     type: String,
-    default: 'Asset auswählen'
+    default: ''
   },
   types: {
     type: Array,
@@ -81,7 +81,7 @@ defineProps({
   },
   confirmLabel: {
     type: String,
-    default: 'Übernehmen'
+    default: ''
   }
 })
 

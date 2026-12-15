@@ -2,10 +2,10 @@
   <BtnWrapper
     icon="mdi-cog-outline"
     :size="36"
-    aria-label="Video-Bibliothek-Einstellungen"
+    :aria-label="$t('videoLibrarySettings.aria')"
     @click="menuOpen = !menuOpen"
   >
-    <q-tooltip>Einstellungen</q-tooltip>
+    <q-tooltip>{{ $t('global.label.settings') }}</q-tooltip>
 
     <QMenuWrapper
       v-model="menuOpen"
@@ -19,12 +19,11 @@
           :options="newVideoModeOptions"
           emit-value
           map-options
-          label="Neues Video anzeigen"
+          :label="$t('videoLibrarySettings.newVideoMode')"
         />
 
         <div class="text-caption text-grey-6 q-mt-xs q-mb-sm">
-          Springen: Tree-Auswahl + Scroll zur Zeile. Neueste oben:
-          Sortierung nach neuestem Datum + Listenanfang. Aus: nichts tun.
+          {{ $t('videoLibrarySettings.newVideoModeHint') }}
         </div>
 
         <q-separator class="q-mb-sm" />
@@ -34,12 +33,11 @@
           :options="defaultCategoryOptions"
           emit-value
           map-options
-          label="Kategorie-Filter Standard"
+          :label="$t('videoLibrarySettings.defaultCategory')"
         />
 
         <div class="text-caption text-grey-6 q-mt-xs">
-          Startwert beim Laden. Auto startet mit ALL und merkt sich danach
-          deine letzte Kategorie.
+          {{ $t('videoLibrarySettings.defaultCategoryHint') }}
         </div>
 
         <q-separator class="q-my-sm" />
@@ -49,12 +47,11 @@
           :options="fullscreenBorderOptions"
           emit-value
           map-options
-          label="Vollbild-Rahmen"
+          :label="$t('videoLibrarySettings.fullscreenBorder')"
         />
 
         <div class="text-caption text-grey-6 q-mt-xs">
-          Rahmen des Video-Players im Vollbild. Default = Borderless.
-          Original = bisheriger Button-Rahmen (grau im Dark Mode).
+          {{ $t('videoLibrarySettings.fullscreenBorderHint') }}
         </div>
       </div>
     </QMenuWrapper>
@@ -63,6 +60,7 @@
 
 <script setup>
 import {computed, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
 
 import BtnWrapper from '@/components/button/BtnWrapper.vue'
 import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
@@ -70,14 +68,15 @@ import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {videoCategories} from '@/data/workout/videoCategories'
 
+const {t} = useI18n({useScope: 'global'})
 const configStore = useStoreConfig()
 const menuOpen = ref(false)
 
-const newVideoModeOptions = [
-  {label: 'Zum neuen Video springen', value: 'jump'},
-  {label: 'Neueste oben, Liste nach oben', value: 'newest-top'},
-  {label: 'Nichts tun', value: 'off'}
-]
+const newVideoModeOptions = computed(() => [
+  {label: t('videoLibrarySettings.modeJump'), value: 'jump'},
+  {label: t('videoLibrarySettings.modeNewestTop'), value: 'newest-top'},
+  {label: t('videoLibrarySettings.modeOff'), value: 'off'}
+])
 
 const newVideoMode = computed({
   get: () => configStore.settings.videoLibraryNewVideoMode || 'jump',
@@ -88,13 +87,13 @@ const newVideoMode = computed({
   }
 })
 
-const fullscreenBorderOptions = [
-  {label: 'Borderless', value: 'none'},
-  {label: 'Original', value: 'original'},
-  {label: 'Default (Weiß/Schwarz)', value: 'default'},
-  {label: 'Primary', value: 'primary'},
-  {label: 'Secondary', value: 'secondary'}
-]
+const fullscreenBorderOptions = computed(() => [
+  {label: t('videoLibrarySettings.borderless'), value: 'none'},
+  {label: t('videoLibrarySettings.borderOriginal'), value: 'original'},
+  {label: t('videoLibrarySettings.borderDefault'), value: 'default'},
+  {label: t('videoLibrarySettings.borderPrimary'), value: 'primary'},
+  {label: t('videoLibrarySettings.borderSecondary'), value: 'secondary'}
+])
 
 const fullscreenBorder = computed({
   get: () => configStore.settings.videoPlayerFullscreenBorder || 'none',
@@ -112,14 +111,14 @@ const fullscreenBorder = computed({
   }
 })
 
-const defaultCategoryOptions = [
-  {label: 'ALL', value: 'ALL'},
-  {label: 'Auto', value: 'auto'},
+const defaultCategoryOptions = computed(() => [
+  {label: t('videoLibraryFilter.all'), value: 'ALL'},
+  {label: t('videoLibrarySettings.categoryAuto'), value: 'auto'},
   ...videoCategories.map(category => ({
     label: category,
     value: category
   }))
-]
+])
 
 const defaultCategory = computed({
   get: () => configStore.settings.videoLibraryDefaultCategory || 'ALL',

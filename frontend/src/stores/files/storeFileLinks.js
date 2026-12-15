@@ -1,12 +1,16 @@
 /**
- * File-Link-Store (Phase A)
+ * File-Link-Store (Phase A, Schema v2)
  *
  * Gruppiert Assets aus den bestehenden Stores (Video, Audio, Sources).
  * Keine Dateien, keine Handles, keine Duplikate: nur `{store, id}`.
  * Die Suche läuft weiter über die Asset-Stores; Links werden nachgeschlagen.
  *
- * Persistenz: `ready` verhindert, dass eine frühe Mutation vor dem ersten
- * Laden den bestehenden Stand überschreibt; Schreibvorgänge laufen seriell.
+ * Persistenz:
+ * - `ready` verhindert, dass eine frühe Mutation vor dem ersten Laden den
+ *   bestehenden Stand überschreibt; Schreibvorgänge laufen seriell.
+ * - Schema v2 führt Grabsteine (`tombstones`) für gelöschte Links mit
+ *   `{deletedAt, deviceId}`; sie verhindern Wiederbelebung durch alte
+ *   Geräte-/Server-Stände und werden nach 30 Tagen aufgeräumt.
  */
 
 import {computed, ref} from 'vue'
@@ -19,13 +23,14 @@ import {
   createFileLinkId,
   normalizeAssetRef,
   normalizeFileLink,
-  normalizeFileLinks
+  normalizeFileLinksPayload
 } from '@/utils/files/fileLinks'
 
 export const useStoreFileLinks = defineStore(
   'storeFileLinks',
   () => {
     const links = ref([])
+    const tombstones = ref({})
     const loaded = ref(false)
 
     let loadPromise = null
@@ -34,6 +39,13 @@ export const useStoreFileLinks = defineStore(
     const linkById = computed(
       () => new Map(links.value.map(link => [link.id, link]))
     )
+
+    function currentPayload(now = Date.now()) {
+      return normalizeFileLinksPayload({
+        links: links.value,
+        tombstones: tombstones.value
+      }, {now})
+    }
 
     function getLink(linkId) {
       return linkById.value.get(String(linkId || '')) ?? null
@@ -73,8 +85,27 @@ export const useStoreFileLinks = defineStore(
 
         try {
           const stored = await storageService.load(STORAGE_KEYS.fileLinks)
+          const payload = normalizeFileLinksPayload(stored)
 
-          links.value = normalizeFileLinks(stored)
+          links.value = payload.links
+          tombstones.value = payload.tombstones
+
+          // v1/Altbestand einmalig still auf Schema v2 heben.
+          if (stored !== null && stored !== undefined) {
+            const storedSchema = Number(stored?.schemaVersion) || 1
+
+            if (
+              storedSchema !== payload.schemaVersion ||
+              JSON.stringify(stored) !== JSON.stringify(payload)
+            ) {
+              await storageService.save(
+                STORAGE_KEYS.fileLinks,
+                payload,
+                null,
+                {silent: true}
+              )
+            }
+          }
         } catch (error) {
           console.error('[FileLinks] Laden fehlgeschlagen:', error)
         } finally {
@@ -96,10 +127,12 @@ export const useStoreFileLinks = defineStore(
       .catch(() => {})
       .then(async () => {
         await ready
-        await storageService.save(STORAGE_KEYS.fileLinks, {
-          schemaVersion: 1,
-          links: links.value
-        })
+        const payload = currentPayload()
+
+        links.value = payload.links
+        tombstones.value = payload.tombstones
+
+        await storageService.save(STORAGE_KEYS.fileLinks, payload)
       })
 
       writeQueue = task.catch(() => {})
@@ -116,7 +149,16 @@ export const useStoreFileLinks = defineStore(
 
     async function resetStore() {
       await ready
+      const deletedAt = Date.now()
+      const deviceId = storageService.getDeviceId()
+      const nextTombstones = {...tombstones.value}
+
+      for (const link of links.value) {
+        nextTombstones[link.id] = {deletedAt, deviceId}
+      }
+
       links.value = []
+      tombstones.value = nextTombstones
       loaded.value = true
       await persist()
     }
@@ -135,6 +177,13 @@ export const useStoreFileLinks = defineStore(
       })
 
       links.value = [...links.value, link]
+
+      if (tombstones.value[link.id]) {
+        const nextTombstones = {...tombstones.value}
+        delete nextTombstones[link.id]
+        tombstones.value = nextTombstones
+      }
+
       await persist()
 
       return link
@@ -161,6 +210,12 @@ export const useStoreFileLinks = defineStore(
       })
 
       if (updated) {
+        if (tombstones.value[id]) {
+          const nextTombstones = {...tombstones.value}
+          delete nextTombstones[id]
+          tombstones.value = nextTombstones
+        }
+
         await persist()
       }
 
@@ -177,6 +232,13 @@ export const useStoreFileLinks = defineStore(
       }
 
       links.value = next
+      tombstones.value = {
+        ...tombstones.value,
+        [id]: {
+          deletedAt: Date.now(),
+          deviceId: storageService.getDeviceId()
+        }
+      }
       await persist()
 
       return true
@@ -229,6 +291,7 @@ export const useStoreFileLinks = defineStore(
 
     return {
       links,
+      tombstones,
       loaded,
       ready,
       linkById,

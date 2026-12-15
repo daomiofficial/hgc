@@ -12,7 +12,7 @@
     <q-card style="width: 450px; max-width: 90vw;">
       <q-card-section class="row items-center">
         <div class="text-h6">
-          Statistik-Ziele
+          {{ $t('statistics.goals.title') }}
         </div>
 
         <q-space/>

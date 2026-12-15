@@ -1,7 +1,7 @@
 <template>
   <q-page>
     <wrapper-card>
-      <wrapper-header :title="'Changelog'"/>
+      <wrapper-header :title="$t('changelog.title')"/>
 
       <wrapper-text-block
         v-if="html"
@@ -12,7 +12,7 @@
       </wrapper-text-block>
 
       <wrapper-info-text v-else>
-        Changelog nicht verfügbar.
+        {{ $t('changelog.empty') }}
       </wrapper-info-text>
     </wrapper-card>
   </q-page>

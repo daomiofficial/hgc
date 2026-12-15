@@ -67,7 +67,7 @@
                 type="text"
                 inputmode="numeric"
                 v-model="quest.value"
-                @change="rlgPagesStore.saveStore()"
+                @change="modulePageStore.saveStore()"
               >
                 <counter-popup
                   ref="valueCounter"
@@ -221,7 +221,7 @@
     >
       <q-list dense style="min-width: 240px">
         <q-item-label header>
-          Wie schwer war es?
+          {{ $t('RLGPage.quests.howHard') }}
         </q-item-label>
 
         <q-item
@@ -316,7 +316,7 @@ import {VueDraggable} from 'vue-draggable-plus'
 import {Platform, useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
-import {useRLGPagesStore} from '@/stores/RLG/page-store'
+import {useModulePageStore} from '@/composables/useModuleInstance'
 import {useRLGSettingsStore} from '@/stores/RLG/settings-store'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
@@ -354,7 +354,7 @@ const emit = defineEmits(['edit', 'remove', 'add'])
 
 // region VARIABLES
 
-const rlgPagesStore = useRLGPagesStore()
+const modulePageStore = useModulePageStore()
 const rlgSettingsStore = useRLGSettingsStore()
 const questStatisticsStore = useStoreQuestStatistics()
 const skillTreeSettings = useSkillTreeSettingsStore()
@@ -626,7 +626,7 @@ function onQuestValueChange(value) {
   const next = Math.max(0, Math.floor(Number(value) || 0))
 
   quest.value.value = next
-  rlgPagesStore.saveStore()
+  modulePageStore.saveStore()
   questStatisticsStore.syncQuestValue(quest.value, previous)
 
   if (quest.value.valueXpMode === 'perCheck' && next > previous) {
@@ -658,7 +658,7 @@ function setQuestChecked(value, event = null) {
     untrackChecked()
   }
 
-  rlgPagesStore.saveStore()
+  modulePageStore.saveStore()
 }
 
 function trackChecked(event = null) {
@@ -799,7 +799,7 @@ function onDragEnd() {
     quest.value.children.splice(index, 1)
   }
 
-  rlgPagesStore.saveStore()
+  modulePageStore.saveStore()
 }
 
 // endregion

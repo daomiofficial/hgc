@@ -9,7 +9,7 @@
     <!-- WORKOUT GOAL -->
     <div>
       <div class="text-subtitle1 text-weight-bold">
-        Workout
+        {{ $t('statistics.page.tabs.workout') }}
       </div>
 
       <q-input
@@ -21,13 +21,13 @@
         outlined
         dense
         hide-bottom-space
-        label="Tägliches Workout-Ziel"
-        suffix="min / Tag"
+        :label="$t('statistics.goals.workoutLabel')"
+        :suffix="$t('statistics.goals.workoutSuffix')"
         @update:model-value="value => store.setGoal('workoutDailyMinutes', value)"
       />
 
       <div class="text-caption text-grey q-mt-xs">
-        0 = kein Ziel. Gilt für alle Kategorien zusammen.
+        {{ $t('statistics.goals.workoutHint') }}
       </div>
     </div>
 
@@ -36,7 +36,7 @@
     <!-- TODO GOAL -->
     <div>
       <div class="text-subtitle1 text-weight-bold">
-        ToDo
+        {{ $t('statistics.page.tabs.todo') }}
       </div>
 
       <q-input
@@ -48,22 +48,20 @@
         outlined
         dense
         hide-bottom-space
-        label="Tägliches ToDo-Ziel"
-        suffix="ToDos / Tag"
+        :label="$t('statistics.goals.todoLabel')"
+        :suffix="$t('statistics.goals.todoSuffix')"
         @update:model-value="value => store.setGoal('todoDailyCount', value)"
       />
 
       <div class="text-caption text-grey q-mt-xs">
-        0 = kein Ziel. Gezählt werden erledigte ToDos.
+        {{ $t('statistics.goals.todoHint') }}
       </div>
     </div>
 
     <q-separator/>
 
     <div class="text-caption text-grey">
-      Die Ziele erscheinen als gestrichelte Linie in den Wochenbalken
-      und im Wochenverlauf. Unter dem Chart siehst du außerdem, an wie
-      vielen Tagen das Ziel erreicht wurde.
+      {{ $t('statistics.goals.note') }}
     </div>
   </div>
 </template>

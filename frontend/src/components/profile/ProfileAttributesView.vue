@@ -29,7 +29,7 @@
       v-if="store.attributes.length === 0"
       class="profile-attributes__empty"
     >
-      Noch keine Werte angelegt.
+      {{ $t('profilePage.noAttributes') }}
     </div>
 
     <div class="row justify-end">
@@ -39,7 +39,7 @@
         dense
         no-caps
         icon="mdi-tune-variant"
-        label="Werte bearbeiten"
+        :label="$t('profilePage.editValues')"
         @click="openEditor"
       />
     </div>
@@ -49,9 +49,9 @@
       <q-card class="profile-attributes__dialog">
         <q-card-section class="row items-center">
           <div>
-            <div class="text-h6">Werte</div>
+            <div class="text-h6">{{ $t('profilePage.values') }}</div>
             <div class="text-caption text-grey-7">
-              Eigene Charakterwerte von 0 bis 100.
+              {{ $t('profilePage.valuesHint') }}
             </div>
           </div>
 
@@ -63,7 +63,7 @@
             round
             dense
             icon="close"
-            aria-label="Schließen"
+            :aria-label="$t('global.label.close')"
             @click="showEditor = false"
           />
         </q-card-section>
@@ -81,7 +81,7 @@
                 v-model="attribute.name"
                 dense
                 outlined
-                label="Name"
+                :label="$t('profilePage.name')"
                 class="col"
               />
 
@@ -92,7 +92,7 @@
                 dense
                 color="negative"
                 icon="mdi-trash-can-outline"
-                aria-label="Wert entfernen"
+                :aria-label="$t('profilePage.removeValue')"
                 @click="removeDraft(index)"
               />
             </div>
@@ -118,14 +118,14 @@
             v-if="draft.length === 0"
             class="text-caption text-grey-7"
           >
-            Noch keine Werte. Füge den ersten hinzu.
+            {{ $t('profilePage.noValues') }}
           </div>
 
           <q-btn
             outline
             no-caps
             icon="add"
-            label="Wert hinzufügen"
+            :label="$t('profilePage.addValue')"
             class="full-width"
             @click="addDraft"
           />
@@ -138,7 +138,7 @@
             class="toolbar-btn"
             flat
             no-caps
-            label="Abbrechen"
+            :label="$t('global.label.cancel')"
             @click="showEditor = false"
           />
 
@@ -147,7 +147,7 @@
             unelevated
             color="primary"
             no-caps
-            label="Speichern"
+            :label="$t('global.label.save')"
             @click="saveDraft"
           />
         </q-card-actions>
@@ -158,10 +158,12 @@
 
 <script setup>
 import {ref} from 'vue'
+import {useI18n} from 'vue-i18n'
 
 import {useCharacterProfileStore} from '@/stores/profile/storeCharacterProfile'
 import {PROFILE_ATTRIBUTE_COLORS} from '@/data/profile/profileFieldTypes'
 
+const {t} = useI18n()
 const store = useCharacterProfileStore()
 
 const showEditor = ref(false)

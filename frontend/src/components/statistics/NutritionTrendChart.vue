@@ -23,7 +23,7 @@
       class="chart-svg"
       viewBox="0 0 640 260"
       role="img"
-      aria-label="Verlauf der Tageswerte"
+      :aria-label="$t('statistics.charts.dailyValuesTrendAria')"
     >
       <!-- Y grid + labels (as % of daily target) -->
       <g

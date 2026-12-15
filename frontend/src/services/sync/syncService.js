@@ -65,6 +65,7 @@ import {
 } from '@/migration/migrationService'
 import {mergeStoreData, deepEqual} from '@/services/sync/mergeService'
 import {pendingMergeStore} from '@/services/sync/pendingMerge'
+import {normalizeFileLinksPayload} from '@/utils/files/fileLinks'
 
 // Stores des Syncs, in dieser Reihenfolge abgearbeitet. V0.4/V0.5
 // war nur der Pilot (Workout-Statistiken); V0.5.1 schließt den
@@ -144,6 +145,14 @@ const SYNC_STORES = [
     // Hauptseite) unverändert bleibt. Module tragen ids → Eintrags-Merge.
     key: STORAGE_KEYS.rlgPages,
     label: 'RLG-Zusatzseiten',
+    unit: 'Module',
+    omitField: null
+  },
+  {
+    // Heute-/Dailies-Seite (`/dailies`): eigenes Modul-Array mit IDs. Module
+    // tragen `{id, type, data}` → Eintrags-Merge wie bei rlg.page.
+    key: STORAGE_KEYS.dailiesPage,
+    label: 'Dailies-Seite',
     unit: 'Module',
     omitField: null
   },
@@ -293,6 +302,19 @@ const SYNC_STORE = STORAGE_KEYS.workoutStatistics
  */
 function getSyncStore(storeKey) {
   return SYNC_STORES.find(entry => entry.key === storeKey) ?? null
+}
+
+/**
+ * Hebt File-Link-Daten vor Merge/Pull auf Schema v2 (Links + Grabsteine),
+ * damit auch alte v1-Server-/Basis-Stände dieselbe Merge-Logik nutzen.
+ * `null` bleibt `null` (keine Vergleichsbasis).
+ */
+function normalizeSyncStoreData(storeKey, data) {
+  if (storeKey !== STORAGE_KEYS.fileLinks || data === null || data === undefined) {
+    return data
+  }
+
+  return normalizeFileLinksPayload(data)
 }
 
 /**
@@ -645,11 +667,13 @@ function migrateServerPayload(payload, storeKey) {
         sync: null
       }
 
-    return migrate(envelope, {
+    const migrated = migrate(envelope, {
       deviceId: storageService.getDeviceId(),
       now: Date.now(),
       key: storeKey
     }).data
+
+    return normalizeSyncStoreData(storeKey, migrated)
   } catch (error) {
     throw new Error(
       `Der Serverstand konnte nicht verarbeitet werden: ` +
@@ -1200,7 +1224,10 @@ async function pushStore(
   const accountId = user?.id ?? null
 
   const info = await storageService.getSyncInfo(storeKey)
-  const localData = await storageService.load(storeKey)
+  const localData = normalizeSyncStoreData(
+    storeKey,
+    await storageService.load(storeKey)
+  )
 
   // Gerätespezifische Felder (z.B. fullscreen) bleiben lokal.
   const data = withoutOmittedFields(storeKey, localData ?? {})
@@ -1329,7 +1356,10 @@ async function mergeAndPush(
   const accountId = user?.id ?? null
 
   const info = await storageService.getSyncInfo(storeKey)
-  const base = info?.lastSyncedData ?? null
+  const base = normalizeSyncStoreData(
+    storeKey,
+    info?.lastSyncedData ?? null
+  )
 
   if (base === null) {
     throw new Error(
@@ -1345,7 +1375,10 @@ async function mergeAndPush(
     throw localChangedDuringSyncError()
   }
 
-  const localData = await storageService.load(storeKey)
+  const localData = normalizeSyncStoreData(
+    storeKey,
+    await storageService.load(storeKey)
+  )
   const serverData = migrateServerPayload(serverDoc.payload, storeKey)
 
   // Root-Stempel: bei flachen Stores (RLG-Einstellungen ohne
@@ -1353,12 +1386,13 @@ async function mergeAndPush(
   // Seiten den Feld-Konflikt – sonst gewinnt immer "lokal".
   const stamps = storeStamps(info, serverDoc)
 
-  const {data: mergedRaw, report} = mergeStoreData(
+  const {data: mergedData, report} = mergeStoreData(
     base,
     localData ?? {},
     serverData,
     stamps
   )
+  const mergedRaw = normalizeSyncStoreData(storeKey, mergedData)
 
   // Gerätespezifische Felder (fullscreen) bleiben lokal erhalten.
   const merged = keepOmittedFields(storeKey, mergedRaw, localData)

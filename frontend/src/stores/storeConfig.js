@@ -82,6 +82,9 @@ export const useStoreConfig = defineStore(
       // kein Sync). Default jeweils aufgeklappt.
       workoutTemplatesExpanded: true,
       workoutFiltersExpanded: true,
+      videoLibraryFiltersExpanded: true,
+      musicLibraryFiltersExpanded: true,
+      sourcesFiltersExpanded: true,
 
       // Globale Standard-Lautstärke (0–1) für alle Medien-Player.
       // Startwert 50 %, Änderungen werden sofort übernommen.
@@ -256,6 +259,13 @@ export const useStoreConfig = defineStore(
 
       // Sleep-Tracker: Anzeige-Zeitraum in Tagen (3/7/14/30), gerätespezifisch.
       sleepRangeDays: 3,
+
+      // Sleep-Tracker: lokale Präsenz-Statistik (15-Minuten-Slots mit
+      // Präsenz-Grad 0/1/2, rollierend 35 Tage). Gerätespezifisch, Default
+      // aus, kein Sync; das Ausschalten löscht die gesammelten Tage
+      // (services/sleep/sleepPresence.js).
+      sleepPresenceEnabled: false,
+      sleepPresenceDays: [],
 
       // Lifestyle-Menü: Dev-Tools (u. a. Questlines) einblenden.
       // Gerätespezifisch, Default = User-View.
@@ -527,7 +537,10 @@ export const useStoreConfig = defineStore(
         'showPlaylistTags',
         'showPlaylistDescription',
         'workoutTemplatesExpanded',
-        'workoutFiltersExpanded'
+        'workoutFiltersExpanded',
+        'videoLibraryFiltersExpanded',
+        'musicLibraryFiltersExpanded',
+        'sourcesFiltersExpanded'
       ].forEach(key => {
         if (typeof settings[key] !== 'boolean') {
           settings[key] = true
@@ -657,6 +670,13 @@ export const useStoreConfig = defineStore(
         ? sleepRange
         : 3
 
+      // Sleep-Präsenz: Default aus; Samples müssen eine Liste sein
+      // (Detail-Normalisierung übernimmt der Presence-Service).
+      settings.sleepPresenceEnabled = settings.sleepPresenceEnabled === true
+      settings.sleepPresenceDays = Array.isArray(settings.sleepPresenceDays)
+        ? settings.sleepPresenceDays
+        : []
+
       settings.headerDesign = headerDesignIds.includes(settings.headerDesign)
         ? settings.headerDesign
         : 'default'
@@ -676,6 +696,7 @@ export const useStoreConfig = defineStore(
 
     function resetStore() {
       Object.assign(settings, defaults)
+      settings.sleepPresenceDays = []
       fullscreen.value = false
       applyColors()
       saveStore()

@@ -121,7 +121,7 @@ Server im Klartext lesbar.
 - Kein Anonymous-/Gast-Auth-Flow im aktuellen Stand.
 - Kein Passwort-Reset, keine E-Mail-Verifikation, keine MFA, keine
   Account-Löschung im UI (offen).
-- Profil: `profiles` mit `display_name`, `friend_code`, Avatar.
+- Profil: `profiles` mit `display_name`, `friend_code`, Avatar, Primärfarbe (`primary_color`, nullable, #rrggbb).
 - Freundescode: 10 Hex, wirkt als Bearer-Token für Anfragen, regenerierbar.
 - Account-Guard für Sync: `lastSyncedAccountId` verhindert Cross-Account-Merges.
 
@@ -221,7 +221,7 @@ select pg_get_functiondef('public.hgc_sync_push'::regproc);
 - Challenge-Regeln: aktuell **nur Freunde**, Teilnehmerzahl je nach Modus,
   Einträge nur selbst, beide dürfen beenden/reopen.
 - RLS: Nur Teilnehmer lesen Challenge, Teilnehmer und Einträge; Schreiben
-  ausschließlich über `security definer`-RPCs.
+  ausschließlich über `security definer`-RPCs. Profilfarbe (`profiles.primary_color`, nullable, #rrggbb) ist nur per RPC setzbar und wird über `friend_overview`/`challenge_overview` an Freunde/Teilnehmer geliefert; der Server validiert das Format.
 - **Start ab zwei Zusagen (23.11.2026):** Gruppen-Challenges werden `active`,
   sobald zwei zugesagt haben. Offene Einladungen bleiben auch bei laufender
   Challenge beantwortbar. Ablehnen setzt `hidden_at` statt zu löschen;
@@ -471,7 +471,6 @@ Vor einem Release / bei Review:
 
 ---
 ## 15. Review-Log
-
 | Datum | Prüfer | Änderung / Ergebnis |
 |---|---|---|
 | 17.11.2026 | Agent + Nico | Initiale Security-Strategie; RLS-/Migrations-Drift + Share-MD5 dokumentiert. Share Phase 1 im Client (RPC-Wrapper, Sanitize, 256-KB-Block, Gast-Speicher, Dialog, `appLogger`), Token-Hash auf SHA-256 (SEC-03 erledigt), Migration 06 offen, fehlende Server-Validierung als SEC-16. CSP Report-Only in `public/_headers`; `NoteModule` → `RichTextView`, `hasRichTextContent` sanitisiert; nächster Schritt: Testmatrix + Enforcement. |
@@ -480,10 +479,11 @@ Vor einem Release / bei Review:
 | 21.–22.11.2026 | Agent | UI-Sprache folgt nur noch der Browsersprache (`hgc-locale` entfällt). User-Sprachtexte neu in `hgc-language-texts` (Sync + Fullbackup, Klartext-Payload wie alle Stores). Icon-Bibliothek (`hgc-icons`, Favoriten/zuletzt) mit `id`/`updatedAt` im Sync; damit 16 Stores. Keine neuen Empfänger/Secrets. |
 | 24.11.2026 | Agent | Offline-Files-Dialog bündelt die Ordner-Aktionen (Header + Player-Zahnrad); „Aktualisieren“ prüft zuerst `queryPermission` und scannt nur bei erteilter Freigabe – kein neuer Prompt, keine neuen Empfänger/Secrets. |
 | 27.11.2026 | Agent | Musik-Bewertung schreibt POPM in eine einzelne MP3: `showOpenFilePicker` (Einzeldatei-Recht), Pfadprüfung via `resolve()`, 1-Byte-Patch, Handle nicht persistiert; **Rename** nutzt `move()` oder im Fallback Ordner-`readwrite` (Kopie + löschen); **Tags:** TXXX im vorhandenen ID3-Tag, kein Audio-Rewrite, keine neuen Empfänger. |
-| 27.11.2026 | Agent | Musik-Online-Library: Thumbnails (`i.ytimg.com`) laden erst beim Anzeigen, Videos als `youtube-nocookie`-Embed per Klick; Import über Data API v3, API-Key nur lokal in `hgc-config` (aus Fullbackups entfernt). **Journal-Sync E2EE (Stufe 1):** `services/crypto/` (kdf/aes/dataVault); Master = PBKDF2(Login-Passwort), pro Store HKDF + AES-GCM, versiegelt nur `ENCRYPTED_SYNC_KEYS` (Journal, Storyline, Fokus-Tripel-Vorlagen); kein Schlüssel auf dem Server, Logout sperrt; Passwortwechsel braucht Rotation (TODO); Backups bleiben Klartext; Chat-Crypto nutzt dieselben Bausteine (bytetreu). **28.11.: Re-Unlock statt Sackgasse** – nach 12-h-Cache-Ablauf bei gültiger Session fragt ein globaler Dialog erneut das Login-Passwort ab (nur lokal abgeleitet, kein Upload), wiederholt den Sync; falsches Passwort scheitert erst an AES-GCM. **01.12.:** Node-/Color-Design liegen weiter im Klartext-Sync-Store `hgc-skilltree-settings` (kein neuer Store, keine neuen Empfänger); Persistenz jetzt zentral im Settings-Store (entprellt, erst nach `loadStore`), damit Werte nicht nur bei montierter Skilltree-UI gespeichert werden. **14.12.:** `hgc-file-links` nun im Sync (nur Metadaten/Refs, keine Dateien/Handles; Missing-State bleibt lokal, Import verwirft fremde `fileLinkId`/`assetRef`) und mit `ready`-Gate + serieller Schreibkette gegen Überschreiben vor dem Laden geschützt; File-System-Handles bleiben ausschließlich in IndexedDB. |
+| 27.11.2026 | Agent | Musik-Online-Library: Thumbnails (`i.ytimg.com`) laden erst beim Anzeigen, Videos als `youtube-nocookie`-Embed per Klick; Import über Data API v3, API-Key nur lokal in `hgc-config` (aus Fullbackups entfernt). **Journal-Sync E2EE (Stufe 1):** `services/crypto/` (kdf/aes/dataVault); Master = PBKDF2(Login-Passwort), pro Store HKDF + AES-GCM, versiegelt nur `ENCRYPTED_SYNC_KEYS` (Journal, Storyline, Fokus-Tripel-Vorlagen); kein Schlüssel auf dem Server, Logout sperrt; Passwortwechsel braucht Rotation (TODO); Backups bleiben Klartext; Chat-Crypto nutzt dieselben Bausteine (bytetreu). **28.11.: Re-Unlock statt Sackgasse** – nach 12-h-Cache-Ablauf bei gültiger Session fragt ein globaler Dialog erneut das Login-Passwort ab (nur lokal abgeleitet, kein Upload), wiederholt den Sync; falsches Passwort scheitert erst an AES-GCM. **01.12.:** Node-/Color-Design liegen weiter im Klartext-Sync-Store `hgc-skilltree-settings` (kein neuer Store, keine neuen Empfänger); Persistenz jetzt zentral im Settings-Store (entprellt, erst nach `loadStore`), damit Werte nicht nur bei montierter Skilltree-UI gespeichert werden. **14.12.:** `hgc-file-links` nun im Sync (nur Metadaten/Refs, keine Dateien/Handles; Missing-State bleibt lokal, Import verwirft fremde `fileLinkId`/`assetRef`) und mit `ready`-Gate + serieller Schreibkette gegen Überschreiben vor dem Laden geschützt; Schema v2 ergänzt Grabsteine (`deletedAt`/`deviceId`, TTL 30 Tage) gegen Wiederbelebung gelöschter Links; File-System-Handles bleiben ausschließlich in IndexedDB. |
 | 15.12.2026 | Agent | Lokales Auto-Backup (FSA): neuer Handle `backupDirectory` (readwrite, IndexedDB), vollständiges Backup aller Stores im Full-Backup-Format in `hgc-auto-backup-*.json` (Rotation letzte N), keine automatischen Permission-Prompts, keine Serverübertragung; Auto-Sync to Local als bidirektionaler Datei-Sync (`hgc-local-sync.json`) mit Zähler-/Dreier-Merge, Merge-Basis in IndexedDB, `hgc-config`/`hgc-sync-settings` bleiben gerätelokal (default aus). |
 | 15.12.2026 | Agent | Backup-Härtung: Vollbackup-Preflight (korrupte/neuere/nicht migrierbare Stores brechen Export ab), kein `youtubeApiKey` aus Backup-Dateien, lokaler Key bleibt auch ohne Config-Eintrag erhalten, Import mit Roh-Snapshot-Rollback bei Schreibfehlern, Auto-Backup-Rotation schützt die neueste Datei; Zählerstände ohne Account-ID. |
 | 15.12.2026 | Agent | Backup-Ordner im Offline-Files-Dialog als dritter FSA-Ordner (readwrite): Full-Backup/Full-Import/Auto-Backup nutzen ihn bevorzugt; Picker `startIn` mit Fallback; ungültige Ordnerpfade brechen den Picker nicht ab. Quellen-Schema: Altbestände werden einmal normalisiert persistiert (kein unnormalisierter Sync-Push), Legacy-Merge erhält Herkunft/Unterlinks, externe `origin`/`received*` bleiben erhalten. Auto-Backup intervallbasiert: nächste Fälligkeit aus dem jüngsten `hgc-auto-backup-*`-Dateizeitstempel im Backup-Ordner statt Reload-Trigger. |
+| 15.12.2026 | Agent | Profil-Primärfarbe (`profiles.primary_color`, nullable #rrggbb) per Security-Definer-RPC `publish_profile_primary_color`; Ausgabe nur an Beteiligte über `friend_overview`/`challenge_overview` (Migration `20261215_profiles_primary_color.sql` offen), Format serverseitig geprüft; keine neuen Secrets/Empfänger, eigene Farbe lokal sofort, Cloud-Farbe gewinnt beim Abgleich. |
 
 ---
 ## 16. Referenzen

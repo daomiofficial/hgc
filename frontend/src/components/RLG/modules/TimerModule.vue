@@ -12,8 +12,8 @@
       >
         <div class="text-caption">
           {{ notificationPermission === 'denied'
-          ? 'Benachrichtigungen sind blockiert'
-          : 'Benachrichtigungen aktivieren?' }}
+          ? $t('timerModule.notificationsBlocked')
+          : $t('timerModule.notificationsEnable') }}
         </div>
 
         <q-btn
@@ -21,7 +21,7 @@
           dense
           color="primary"
           :icon="notificationPermission === 'denied' ? 'settings' : 'notifications'"
-          :label="notificationPermission === 'denied' ? 'Einstellungen' : 'Aktivieren'"
+          :label="notificationPermission === 'denied' ? $t('global.label.settings') : $t('timerModule.enable')"
           @click="notificationPermission === 'denied'
             ? showNotificationSettingsHint()
             : requestNotificationPermission()"
@@ -80,7 +80,7 @@
               <div class="timer-picker-spacer"></div>
             </div>
 
-            <div class="timer-picker-label">min</div>
+            <div class="timer-picker-label">{{ $t('timerModule.minShort') }}</div>
           </div>
 
           <!-- Sekunden -->
@@ -115,7 +115,7 @@
           v-model="modelData.message"
           :dense="rlgSettingsStore.settings.dense"
           outlined
-          label="Nachricht"
+          :label="$t('timerModule.message')"
           class="q-mt-xs q-pa-md"
         />
 
@@ -124,7 +124,7 @@
           <q-toggle
             dense
             v-model="repeatEnabled"
-            label="Erneut erinnern"
+            :label="$t('timerModule.repeat')"
           />
 
           <q-select
@@ -133,12 +133,12 @@
             class="q-mt-xs"
             emit-value map-options
             :options="repeatOptions"
-            label="Intervall"
+            :label="$t('timerModule.interval')"
             v-model="repeatIntervalMinutes"
           />
 
           <div v-if="repeatEnabled" class="text-caption text-grey-6 q-mt-xs">
-            Nach Ablauf alle {{ repeatIntervalMinutes }} Minuten erneut, bis du stoppst.
+            {{ $t('timerModule.repeatHint', {minutes: repeatIntervalMinutes}) }}
           </div>
         </div>
 
@@ -173,12 +173,12 @@
         >
           <q-icon name="notifications_active" size="16px" color="primary"/>
           <span class="text-caption">
-            Erinnerung alle {{ repeatIntervalMinutes }} min
+            {{ $t('timerModule.repeatRunning', {minutes: repeatIntervalMinutes}) }}
           </span>
           <q-btn
             flat dense size="sm"
             class="toolbar-btn"
-            label="Stopp"
+            :label="$t('timerModule.stop')"
             @click="stopRepeatAndSave"
           />
         </div>
@@ -224,8 +224,9 @@
 <script setup>
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import {debounce, Notify} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
-import {useRLGPagesStore} from '@/stores/RLG/page-store'
+import {useModulePageStore} from '@/composables/useModuleInstance'
 import {useRLGSettingsStore} from '@/stores/RLG/settings-store'
 import {
   getNotificationPermission,
@@ -248,7 +249,8 @@ const props = defineProps({
 // region VARIABLES
 
 // Stores und Einstellungen
-const rlgPagesStore = useRLGPagesStore()
+const {t} = useI18n()
+const modulePageStore = useModulePageStore()
 const rlgSettingsStore = useRLGSettingsStore()
 
 const DEFAULT_DURATION_HOURS = 0
@@ -288,7 +290,7 @@ const seconds = Array.from(
 )
 
 const modelData = computed(() => {
-  return rlgPagesStore.findModule(props.id)?.data?.[0] ?? {}
+  return modulePageStore.findModule(props.id)?.data?.[0] ?? {}
 })
 
 const pickerIndices = {
@@ -317,10 +319,10 @@ let timerEndTime = null
 let notificationPermissionStatus = null
 
 // Wiederholte Benachrichtigung nach Ablauf
-const repeatOptions = [5, 10, 15, 20, 30, 45, 60, 90, 120].map(minutes => ({
+const repeatOptions = computed(() => [5, 10, 15, 20, 30, 45, 60, 90, 120].map(minutes => ({
   value: minutes,
-  label: `alle ${minutes} Minuten`
-}))
+  label: t('timerModule.repeatOption', {minutes})
+})))
 
 const isRepeating = ref(false)
 let repeatTimeoutId = null
@@ -373,7 +375,7 @@ const handleResize = debounce(() => {
  * Load the module data and initialize notification handling
  */
 onMounted(async () => {
-  const entry = rlgPagesStore.findModule(props.id)
+  const entry = modulePageStore.findModule(props.id)
 
   if (entry) {
     entry.data ??= []
@@ -531,7 +533,7 @@ watch(
     modelData.value.durationMinutes = durationMinutes.value
     modelData.value.durationSeconds = durationSeconds.value
 
-    rlgPagesStore.saveStore()
+    modulePageStore.saveStore()
   }
 )
 
@@ -848,7 +850,7 @@ function persistRun() {
   data.timerRepeating = isRepeating.value
   data.timerRepeatNextAt = repeatNextAt
 
-  rlgPagesStore.saveStore()
+  modulePageStore.saveStore()
 }
 
 /**
@@ -924,7 +926,7 @@ async function requestNotificationPermission() {
   if (!isNotificationSupported()) {
     Notify.create({
       type: 'negative',
-      message: 'Dieser Browser unterstützt keine Benachrichtigungen.'
+      message: t('timerModule.unsupported')
     })
     return
   }
@@ -940,7 +942,7 @@ async function requestNotificationPermission() {
   if (permission === 'granted') {
     Notify.create({
       type: 'positive',
-      message: 'Benachrichtigungen aktiviert.'
+      message: t('timerModule.enabled')
     })
   }
 }
@@ -951,7 +953,7 @@ async function requestNotificationPermission() {
 function showNotificationSettingsHint() {
   Notify.create({
     type: 'warning',
-    message: 'Bitte Benachrichtigungen für HGC in den Browser-Einstellungen erlauben.'
+    message: t('timerModule.blockedHint')
   })
 }
 
@@ -961,7 +963,7 @@ function showNotificationSettingsHint() {
 async function sendNotification() {
   await sendBrowserNotification({
     title: 'HGC Timer',
-    body: modelData.value.message || 'Der Timer ist abgelaufen.',
+    body: modelData.value.message || t('timerModule.finishedBody'),
     tag: `hgc-timer-${Date.now()}-${activeTimerRunId}`,
     icon: '/icons/icon-192x192.png',
     requireInteraction: true,

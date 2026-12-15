@@ -1,7 +1,7 @@
 <template>
   <q-page>
     <wrapper-card>
-      <wrapper-header title="Questlines">
+      <wrapper-header :title="$t('navigation.tools.questlines.title')">
         <template #actions>
           <q-btn
             class="toolbar-btn"
@@ -10,9 +10,9 @@
             dense
             color="primary"
             icon="settings"
-            aria-label="Questline-Einstellungen"
+            :aria-label="$t('questlinesPage.settings')"
           >
-            <q-tooltip>Questline-Einstellungen</q-tooltip>
+            <q-tooltip>{{ $t('questlinesPage.settings') }}</q-tooltip>
 
             <q-menu
               anchor="bottom right"
@@ -20,7 +20,7 @@
             >
               <q-list class="questline-settings-menu">
                 <q-item-label header>
-                  Dialog
+                  {{ $t('questlinesPage.dialog') }}
                 </q-item-label>
 
                 <q-item>
@@ -28,15 +28,13 @@
                     <q-checkbox
                       v-model="questlineDialogModal"
                       dense
-                      label="Im Vordergrund anzeigen"
+                      :label="$t('questlinesPage.foreground')"
                     />
                   </q-item-section>
                 </q-item>
 
                 <q-item-label caption class="q-px-md q-pb-sm">
-                  Aktiv: Der Narrator blockiert die Seite wie ein modaler
-                  Dialog. Aus (Default): Er schwebt über der Seite, bleibt
-                  bei Seitenwechseln offen und die Seite bleibt bedienbar.
+                  {{ $t('questlinesPage.foregroundHint') }}
                 </q-item-label>
 
                 <q-separator/>
@@ -51,9 +49,9 @@
                   </q-item-section>
 
                   <q-item-section>
-                    <q-item-label>An/Aus zurücksetzen</q-item-label>
+                    <q-item-label>{{ $t('questlinesPage.resetActiveDefaults') }}</q-item-label>
                     <q-item-label caption>
-                      Alle Questlines auf Standard (an/aus). Inhalte bleiben.
+                      {{ $t('questlinesPage.resetActiveDefaultsCaption') }}
                     </q-item-label>
                   </q-item-section>
                 </q-item>
@@ -64,18 +62,11 @@
 
         <template #info>
           <p class="q-mb-sm">
-            Semi-automatische Questlines starten durch Trigger – zeitlich
-            (App-Start, Rückkehr, Session) oder situationsbedingt, z. B. beim
-            Seitenwechsel aus der Storyline (Fallback „Storyline Keeper").
+            {{ $t('questlinesPage.info1') }}
           </p>
 
           <p class="q-mb-none">
-            Schnellzugriffe sind nach Seed-Auslieferung und eigenen Questlines
-            getrennt. Das Schloss entsperrt alle drei Bereiche gemeinsam;
-            Einträge lassen sich darin und auch zwischen den Bereichen
-            verschieben. Beim Verschieben nach „Semi-automatisch" wird der
-            Trigger auf App-Start gesetzt, zurück auf manuell. Alles wird lokal
-            im Browser gespeichert.
+            {{ $t('questlinesPage.info2') }}
           </p>
         </template>
 
@@ -88,9 +79,9 @@
             color="primary"
             icon="mdi-arrow-right"
             to="/storyline"
-            aria-label="Zur Storyline"
+            :aria-label="$t('questlinesPage.toStoryline')"
           >
-            <q-tooltip>Zur Storyline</q-tooltip>
+            <q-tooltip>{{ $t('questlinesPage.toStoryline') }}</q-tooltip>
           </q-btn>
         </template>
       </wrapper-header>
@@ -100,11 +91,13 @@
         <div class="row items-center no-wrap q-mb-md">
           <div>
             <div class="text-subtitle1 text-weight-medium">
-              Deine Questlines
+              {{ $t('questlinesPage.yourQuestlines') }}
             </div>
             <div class="text-caption text-grey-6">
               {{ questlines.length }}
-              {{ questlines.length === 1 ? 'Questline' : 'Questlines' }}
+              {{ questlines.length === 1
+                ? $t('questlinesPage.countSingular')
+                : $t('questlinesPage.countPlural') }}
             </div>
           </div>
 
@@ -116,10 +109,10 @@
             round
             dense
             icon="mdi-volume-high"
-            aria-label="Questline-Sounds"
+            :aria-label="$t('questlinesPage.sounds')"
             @click="showSoundSettings = true"
           >
-            <q-tooltip>Questline-Sounds</q-tooltip>
+            <q-tooltip>{{ $t('questlinesPage.sounds') }}</q-tooltip>
           </q-btn>
 
           <q-btn
@@ -127,10 +120,10 @@
             round
             color="primary"
             icon="add"
-            aria-label="Neue Questline anlegen"
+            :aria-label="$t('questlinesPage.newQuestline')"
             @click="openCreateDialog"
           >
-            <q-tooltip>Neue Questline anlegen</q-tooltip>
+            <q-tooltip>{{ $t('questlinesPage.newQuestline') }}</q-tooltip>
           </q-btn>
         </div>
 
@@ -139,7 +132,7 @@
           v-if="questlines.length === 0"
           class="questlines-empty text-caption"
         >
-          Noch keine Questline angelegt – mit „+“ die erste erstellen.
+          {{ $t('questlinesPage.empty') }}
         </div>
 
         <!-- LISTE NACH BEREICHEN -->
@@ -194,8 +187,8 @@
                 :show-lock="false"
                 drag-group="questlines"
                 separators
-                edit-tooltip="Bearbeiten"
-                delete-tooltip="Löschen"
+                :edit-tooltip="$t('questlinesPage.edit')"
+                :delete-tooltip="$t('global.label.delete')"
                 @update:model-value="onSectionUpdate(section.key, $event)"
                 @edit="openEditDialog"
                 @delete="deleteQuestlineNow"
@@ -211,14 +204,14 @@
                         ? 'mdi-chevron-up'
                         : 'mdi-chevron-down'"
                       :aria-label="isExpanded(questline.id)
-                        ? 'Inhalte ausblenden'
-                        : 'Inhalte anzeigen'"
+                        ? $t('questlinesPage.hideContent')
+                        : $t('questlinesPage.showContent')"
                       @click="toggleExpanded(questline.id)"
                     >
                       <q-tooltip>
                         {{ isExpanded(questline.id)
-                          ? 'Inhalte ausblenden'
-                          : 'Inhalte anzeigen' }}
+                          ? $t('questlinesPage.hideContent')
+                          : $t('questlinesPage.showContent') }}
                       </q-tooltip>
                     </q-btn>
                   </q-item-section>
@@ -229,7 +222,7 @@
 
                       <q-badge
                         :color="questline.active ? 'positive' : 'grey-6'"
-                        :label="questline.active ? 'Aktiv' : 'Inaktiv'"
+                        :label="questline.active ? $t('questlinesPage.active') : $t('questlinesPage.inactive')"
                         class="q-ml-sm"
                       />
                     </q-item-label>
@@ -262,10 +255,10 @@
                     round
                     dense
                     icon="mdi-restore"
-                    aria-label="Seed neu laden"
+                    :aria-label="$t('questlinesPage.reloadSeed')"
                     @click.stop="resetQuestlineToSeed(questline)"
                   >
-                    <q-tooltip>Inhalt auf die Seed-Version zurücksetzen</q-tooltip>
+                    <q-tooltip>{{ $t('questlinesPage.reloadSeedTooltip') }}</q-tooltip>
                   </q-btn>
 
                   <q-btn
@@ -277,16 +270,16 @@
                       ? 'mdi-stop-circle-outline'
                       : 'mdi-play-circle-outline'"
                     :color="questline.active ? 'positive' : 'negative'"
-                    :label="questline.active ? 'Stop' : 'Start'"
+                    :label="questline.active ? $t('questlinesPage.stop') : $t('questlinesPage.start')"
                     :aria-label="questline.active
-                      ? 'Questline deaktivieren'
-                      : 'Questline aktivieren und starten'"
+                      ? $t('questlinesPage.deactivateAria')
+                      : $t('questlinesPage.activateAria')"
                     @click="toggleQuestlineActive(questline)"
                   >
                     <q-tooltip>
                       {{ questline.active
-                        ? 'Deaktivieren – stoppt auch die laufende Anzeige'
-                        : 'Aktivieren und jetzt starten' }}
+                        ? $t('questlinesPage.deactivateTooltip')
+                        : $t('questlinesPage.activateTooltip') }}
                     </q-tooltip>
                   </q-btn>
                 </template>
@@ -311,7 +304,7 @@
                         v-if="questline.blocks.length === 0"
                         class="text-caption text-grey-6"
                       >
-                        Diese Questline hat noch keine Inhalte.
+                        {{ $t('questlinesPage.noContent') }}
                       </div>
                     </div>
                   </q-slide-transition>
@@ -341,7 +334,7 @@
       <q-card class="questline-sound-dialog">
         <q-card-section class="row items-center">
           <div class="text-h6">
-            Questline-Sounds
+            {{ $t('questlinesPage.sounds') }}
           </div>
 
           <q-space/>
@@ -352,7 +345,7 @@
             round
             dense
             icon="close"
-            aria-label="Sound-Einstellungen schließen"
+            :aria-label="$t('questlinesPage.soundClose')"
             v-close-popup
           />
         </q-card-section>
@@ -361,13 +354,13 @@
 
         <q-card-section class="q-gutter-y-md">
           <div class="text-caption text-grey-6">
-            Gerätespezifisch und standardmäßig aus. Dateien liegen unter
+            {{ $t('questlinesPage.soundCaption1') }}
             <code>public/sounds/</code>.
           </div>
 
           <div>
             <div class="text-caption q-mb-xs">
-              Lautstärke: {{ soundVolume }} %
+              {{ $t('questlinesPage.soundVolume', {percent: soundVolume}) }}
             </div>
 
             <q-slider
@@ -379,8 +372,7 @@
           </div>
 
           <div class="text-caption text-grey-6">
-            Next-Dialog-Sound und Background Music werden pro Questline im
-            Edit-Dialog gewählt.
+            {{ $t('questlinesPage.soundCaption2') }}
           </div>
         </q-card-section>
 
@@ -390,7 +382,7 @@
             unelevated
             no-caps
             color="primary"
-            label="Fertig"
+            :label="$t('questlinesPage.done')"
             v-close-popup
           />
         </q-card-actions>
@@ -404,6 +396,7 @@
 import {computed, onMounted, reactive, ref} from 'vue'
 import {storeToRefs} from 'pinia'
 import {useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
@@ -428,6 +421,7 @@ import {useStoreQuestlineRunner} from '@/stores/questlines/storeQuestlineRunner'
 
 // region VARIABLES
 const $q = useQuasar()
+const {t} = useI18n()
 
 const store = useStoreQuestlines()
 const {questlines} = storeToRefs(store)
@@ -472,25 +466,25 @@ const questlineSections = computed(() => {
   return [
     {
       key: 'regular',
-      title: 'Semi-automatische Questlines',
-      caption: 'Triggerbasiert – Zeit, App-Start, Seitenwechsel aus der Storyline …',
-      emptyLabel: 'Keine semi-automatischen Questlines.',
+      title: t('questlinesPage.sections.regularTitle'),
+      caption: t('questlinesPage.sections.regularCaption'),
+      emptyLabel: t('questlinesPage.sections.regularEmpty'),
       icon: 'mdi-calendar-clock',
       items: regular
     },
     {
       key: 'seed',
-      title: 'Standard-Schnellzugriffe',
-      caption: 'Von HGC ausgeliefert – verschiebbar nach „Eigen“.',
-      emptyLabel: 'Keine Standard-Schnellzugriffe vorhanden.',
+      title: t('questlinesPage.sections.seedTitle'),
+      caption: t('questlinesPage.sections.seedCaption'),
+      emptyLabel: t('questlinesPage.sections.seedEmpty'),
       icon: 'mdi-package-variant-closed',
       items: seed
     },
     {
       key: 'user',
-      title: 'Eigene Schnellzugriffe',
-      caption: 'Individuelle Questlines und eigene Schnellzugriff-Buttons.',
-      emptyLabel: 'Noch keine eigenen Questlines angelegt.',
+      title: t('questlinesPage.sections.userTitle'),
+      caption: t('questlinesPage.sections.userCaption'),
+      emptyLabel: t('questlinesPage.sections.userEmpty'),
       icon: 'mdi-account-edit-outline',
       items: user
     }
@@ -528,7 +522,7 @@ function notifySectionTrigger(questline, result) {
 
   $q.notify({
     message: `„${questlineTitle(questline)}“: ${trigger.label}`,
-    caption: 'Trigger wurde beim Verschieben angepasst.',
+    caption: t('questlinesPage.triggerAdjustedCaption'),
     color: 'primary',
     icon: trigger.icon,
     position: 'top'
@@ -602,7 +596,9 @@ function blockCountLabel(questline) {
     block => !isRichTextEmpty(block.text)
   ).length
 
-  return `${count} ${count === 1 ? 'Inhalt' : 'Inhalte'}`
+  return count === 1
+    ? t('questlinesPage.countContent', {count})
+    : t('questlinesPage.countContents', {count})
 }
 
 function formatMinutes(minutes) {
@@ -613,13 +609,13 @@ function formatMinutes(minutes) {
   }
 
   return value % 60 === 0
-    ? `${value / 60} Std.`
-    : `${value} Min.`
+    ? t('questlinesPage.hours', {value: value / 60})
+    : t('questlinesPage.minutes', {value})
 }
 
 function triggerDetail(questline) {
   if (questline.trigger === 'interval') {
-    return `alle ${formatMinutes(questline.intervalMinutes)}`
+    return t('questlinesPage.every', {duration: formatMinutes(questline.intervalMinutes)})
   }
 
   if (questline.trigger === 'time-window') {
@@ -658,8 +654,8 @@ function openEditDialog(questline) {
  */
 function resetActiveDefaults() {
   $q.dialog({
-    title: 'An/Aus zurücksetzen',
-    message: 'Alle Questlines auf den Standard-Modus (an/aus) zurücksetzen? Inhalte bleiben erhalten.',
+    title: t('questlinesPage.resetActiveDefaults'),
+    message: t('questlinesPage.resetDialogMessage'),
     cancel: true,
     persistent: true
   }).onOk(() => {
@@ -667,8 +663,10 @@ function resetActiveDefaults() {
 
     $q.notify({
       message: changed > 0
-        ? `${changed} Questline${changed === 1 ? '' : 's'} zurückgesetzt`
-        : 'Alles war bereits auf Standard',
+        ? (changed === 1
+          ? t('questlinesPage.resetDone', {count: changed})
+          : t('questlinesPage.resetDonePlural', {count: changed}))
+        : t('questlinesPage.resetNothing'),
       color: 'primary',
       icon: 'mdi-restore',
       position: 'top'
@@ -684,7 +682,7 @@ function saveQuestline(payload) {
   }
 
   $q.notify({
-    message: payload.id ? 'Questline gespeichert' : 'Questline angelegt',
+    message: payload.id ? t('questlinesPage.saved') : t('questlinesPage.created'),
     color: 'primary',
     icon: 'mdi-check',
     position: 'top'
@@ -725,8 +723,8 @@ function toggleQuestlineActive(questline) {
 
   $q.notify({
     message: activate
-      ? `„${questlineTitle(questline)}“ ist aktiv`
-      : `„${questlineTitle(questline)}“ ist inaktiv`,
+      ? t('questlinesPage.nowActive', {title: questlineTitle(questline)})
+      : t('questlinesPage.nowInactive', {title: questlineTitle(questline)}),
     color: activate ? 'positive' : 'grey-7',
     icon: activate ? 'mdi-play-circle-outline' : 'mdi-stop-circle-outline',
     position: 'top'
@@ -747,8 +745,8 @@ function isSeedQuestline(questline) {
 
 function resetQuestlineToSeed(questline) {
   $q.dialog({
-    title: 'Seed neu laden',
-    message: `„${questlineTitle(questline)}“ wird durch den ausgelieferten Inhalt ersetzt. Eigene Änderungen an den Inhalten gehen verloren.`,
+    title: t('questlinesPage.reloadSeed'),
+    message: t('questlinesPage.reloadSeedDialog', {title: questlineTitle(questline)}),
     cancel: true,
     persistent: true
   }).onOk(() => {

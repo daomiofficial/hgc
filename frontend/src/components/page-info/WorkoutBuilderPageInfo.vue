@@ -58,8 +58,8 @@
             <q-card flat bordered class="full-height">
               <q-card-section class="text-center">
                 <q-icon name="mdi-playlist-play" size="md" class="text-primary"/>
-                <div class="text-subtitle2">Workout</div>
-                <div class="text-caption text-grey">Deine Playlist</div>
+                <div class="text-subtitle2">{{ $t('workoutBuilder.info.workoutCardTitle') }}</div>
+                <div class="text-caption text-grey">{{ $t('workoutBuilder.info.workoutCardSubtitle') }}</div>
               </q-card-section>
             </q-card>
           </div>
@@ -74,8 +74,8 @@
             <q-card flat bordered class="full-height">
               <q-card-section class="text-center">
                 <q-icon name="mdi-play-box-multiple" size="md" class="text-primary"/>
-                <div class="text-subtitle2">Videobibliothek</div>
-                <div class="text-caption text-grey">Videos auswählen</div>
+                <div class="text-subtitle2">{{ $t('workoutBuilder.info.videoLibraryTitle') }}</div>
+                <div class="text-caption text-grey">{{ $t('workoutBuilder.info.videoLibrarySubtitle') }}</div>
               </q-card-section>
             </q-card>
           </div>

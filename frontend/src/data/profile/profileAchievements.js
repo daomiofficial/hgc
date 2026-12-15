@@ -83,3 +83,45 @@ export const PROFILE_ACHIEVEMENTS = [
     unit: 'Tage'
   }
 ]
+
+/**
+ * Berechnet jeden Erfolg aus den Live-Statistiken (`useCharacterStats`).
+ * Einzige Erfolgs-Wahrheit für Profil, Heute-Modul und `/achievements`.
+ */
+export function resolveProfileAchievements(stats) {
+  const metrics = stats && typeof stats === 'object' ? stats : {}
+
+  return PROFILE_ACHIEVEMENTS.map(achievement => {
+    const value = Number(metrics[achievement.metric]) || 0
+    const unlocked = value >= achievement.target
+    const target = Math.max(1, Number(achievement.target) || 1)
+    const progress = Math.min(1, Math.max(0, value / target))
+    const clampedValue = Math.min(value, achievement.target)
+
+    return {
+      ...achievement,
+      value,
+      unlocked,
+      progress,
+      progressLabel: `${clampedValue} ${achievement.unit} / `
+        + `${achievement.target} ${achievement.unit}`
+    }
+  })
+}
+
+/**
+ * Nächster offener Erfolg: höchster Fortschritt zuerst, bei Gleichstand
+ * die geringere Reststrecke. Ohne offene Erfolge `null`.
+ */
+export function getNextProfileAchievement(achievements) {
+  const locked = (achievements ?? []).filter(achievement => !achievement.unlocked)
+
+  if (!locked.length) {
+    return null
+  }
+
+  return locked.slice().sort((a, b) =>
+    (b.progress ?? 0) - (a.progress ?? 0) ||
+    (a.target - a.value) - (b.target - b.value)
+  )[0]
+}

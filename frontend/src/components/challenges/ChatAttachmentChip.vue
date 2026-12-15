@@ -87,10 +87,10 @@
       round
       dense
       icon="close"
-      aria-label="Anhang entfernen"
+      :aria-label="$t('ChallengesPage.chatAttachment.remove')"
       @click="$emit('remove')"
     >
-      <q-tooltip>Anhang entfernen</q-tooltip>
+      <q-tooltip>{{ $t('ChallengesPage.chatAttachment.remove') }}</q-tooltip>
     </q-btn>
   </div>
 </template>

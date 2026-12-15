@@ -1,11 +1,10 @@
 <template>
   <q-page>
     <wrapper-card>
-      <wrapper-header title="Skilltrees verwalten" />
+      <wrapper-header :title="$t('SkillTree.manage.title')" />
 
       <wrapper-text-block class="text-body2">
-        Skilltrees sortieren, ein- oder ausblenden, umbenennen und neue
-        anlegen. Ein Klick auf den Namen öffnet den Tree im Skilltree-View.
+        {{ $t('SkillTree.manage.intro') }}
       </wrapper-text-block>
 
       <div class="row justify-end q-mb-md">
@@ -15,7 +14,7 @@
           dense
           no-caps
           icon="mdi-account-group-outline"
-          label="Community Hub"
+          :label="$t('SkillTree.manage.communityHub')"
           @click="router.push('/community')"
         />
       </div>

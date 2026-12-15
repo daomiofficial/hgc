@@ -25,20 +25,26 @@ import {ensureOnlineLibraryMigration} from '@/services/sources/onlineLibraryMigr
 import {
   SOURCE_KIND_VALUES,
   SOURCE_PROVIDER_VALUES,
+  SOURCE_STORAGE_VALUES,
   detectSourceLink,
+  isLocalSource,
   normalizeSource,
   normalizeSourceUrl,
   sourceExternalKey,
-  sourceUrlKey
+  sourceUrlKey,
+  suggestSourceKindForLocalPath
 } from '@/utils/sources/sourceModel'
 
 export {
   SOURCE_KIND_VALUES,
   SOURCE_PROVIDER_VALUES,
+  SOURCE_STORAGE_VALUES,
   detectSourceLink,
+  isLocalSource,
   normalizeSource,
   normalizeSourceUrl,
-  sourceUrlKey
+  sourceUrlKey,
+  suggestSourceKindForLocalPath
 }
 
 export const useStoreSources = defineStore(
@@ -201,7 +207,7 @@ export const useStoreSources = defineStore(
       for (const raw of Array.isArray(entries) ? entries : []) {
         const probe = normalizeSource(raw)
 
-        if (!probe.name && !probe.url) {
+        if (!probe.name && !probe.url && !probe.localPath) {
           continue
         }
 

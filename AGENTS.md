@@ -16,6 +16,37 @@ die Arbeitsanweisung des Nutzers; Kombinationen addieren sich.
 - **planen:** Strukturieren, Verknüpfungen und Abhängigkeiten prüfen, auf Lücken/Vergessenes achten und den Plan vollständig bis **kurz vor Umsetzung** fertigstellen. Erst danach (oder bei ausdrücklichem „umsetzen“) einbauen.
 - **reflektieren:** In kurzen Worten für den Nutzer wiedergeben, welche Informationen und Zusammenhänge verstanden/geprüft wurden, was die Analyse ergab und was als Nächstes passiert. Gern mit Listen, To-dos und Checks aufbereiten; keine unnötige Umsetzung ohne Auftrag.
 
+## Leader-Workflow (verbindlich, für den Leader-Chat)
+
+Mehrere Schritte über zwei Agenten (Leader = Chat, Worker = Subagent):
+
+1. **Konzept:** Leader arbeitet mit dem Nutzer ein gründliches Konzept aus und schreibt es in `AI-README.md` (Entwurfsstand, klar als Konzept markiert).
+2. **Go:** Leader fasst kurz zusammen und fragt ausdrücklich, ob es losgehen kann. Erst nach „go" startet der Worker.
+3. **Worker:** Leader aktiviert einen Subagenten (`general`), lässt ihn `AGENTS.md`, `AI-README.md`, `TODO.md`, `AI-SYSTEM-MAP.md` (plus `DESIGN.md` bei UI, `SECURITY.md` bei Sicherheit) lesen und gibt die ausgearbeiteten Konzept-Instruktionen mit. Mehrere Runden über die `sessionID`; Worker meldet Ergebnis, Leader gibt Folge-Prompts.
+4. **Review:** Leader prüft final: Diff, Logik, ESLint, Build, Doku/Changelog. Fehler gehen zurück an den Worker.
+5. **Abschluss:** Leader säubert `AI-README.md` vom Konzepttext und schreibt das Feature als umgesetzt in `AI-README.md`, `AI-SYSTEM-MAP.md` (bei Logik) und `CHANGELOG.md`; dann Bescheid für den Live-Test durch den Nutzer.
+
+Während der Worker läuft: keine parallelen Änderungen an denselben Dateien. Git bleibt beim Nutzer (nie committen/pushen).
+
+## Konzipierungs-Antworten (Leader-Chat, verbindlich)
+
+- Bei Konzept-/Phasenanfragen im Leader-Chat: **1–3 Punkte max.** pro Bereich — oben die **Markdown-Überschrift `## Konzepte`** über den `ID`-Einträgen, darunter die **Markdown-Überschrift `## Offene Punkte`** über den `OP`-Einträgen (echte Überschriften-Zeilen mit `##`, nicht fett inline). Jeder Eintrag beginnt **immer direkt mit dem 3-Zeichen-Code** (`ID1`–`ID3` / `OP1`–`OP3`, kein davorstehendes „Konzept"). Kein `ID7`/`OP7`-Maximum mehr; lieber schrittweise programmieren statt Riesenkonzepte.
+- **Format je Punkt (`ID1`–`ID3` bzw. `OP1`–`OP3`, für alle Konzept- und OP-Antworten verbindlich):**
+  - **Immer drei getrennte Zeilen mit hartem Umbruch:** Umbruch vor `UI:` und Umbruch vor der Summary (description), in Markdown z. B. per `<br>` bzw. zwei Leerzeichen am Zeilenende.
+  1. **Titelzeile:** `ID1 || Kurztitel` bzw. `OP1 || Kurztitel` — max. 1 Zeile, ca. **max. 10 Worte**; OP-Titel tragen ihre Marker (`Label` 🟩 + Aufwandspunkt).
+  2. **UI-Flow-Zeile (1–2 Zeilen, Ziel 5–10 Worte, max. 15 Worte):** beginnt mit `UI:` und beschreibt top-down den Weg vom Sichtbaren nach hinten, z. B. `UI: **MainLayout.vue** → **HeaderWrapper.vue** → SettingsMenu → Data & Sync → Button` — erst sichtbare UI/Interaktion, dann Funktionen, dann Persistenz/Server; wichtige Komponenten **fett** hervorheben.
+  3. **Summary (1–3 Zeilen, max. 40 Worte):** Konzept-/Antwortinhalt kompakt (was, wie, Persistenz/Guards).
+- **Reihenfolge pro Punkt (immer):** UI (was sieht der User) → Funktion → Backend/Persistenz-Anbindung → Sicherheit/Guards/etc.
+- In der **Sammelkiste** steht alles, was noch unklar oder nicht besprochen ist: offene Fragen, Features ohne Abnicken, Breaking Changes, Guards/Prüfungen/Absicherungen, Effizienz- und Bugfix-Ideen (gleiche `OP`-Formatregeln). Punkte werden über Antworten mitgetragen, bis sie beantwortet und umgesetzt sind — nichts davon still umsetzen.
+- **Ergebnis-Zeile:** steht **direkt unter dem Titel/Stand** (vor der ersten Trennlinie) und darf **max. 75 Worte** haben; kein Footer mehr.
+- **`## Antwort` (nur bei direkten Fragen):** Wird eine konkrete Frage beantwortet, steht unter dem Ergebnis und **vor** der ersten Trennlinie eine eigene Sektion `## Antwort` mit der kompakten, detaillierten Antwort. Bei reinen Konzept-/Phasenantworten ohne Frage entfällt die Sektion.
+- **Trennlinien:** Zwischen Titel/Stand (inkl. Ergebnis/`## Antwort`), `## Konzepte` und `## Offene Punkte` jeweils eine Markdown-Trennlinie (`---`) setzen.
+- **Verbindliches Muster (jede Konzept-Antwort):**
+  `#/## Kurztitel` → `**Ergebnis:** ...` (max. 75 Worte) → optional `## Antwort` (nur bei Fragen) → `---` → `## Konzepte` → 1–3 Blöcke `IDn || Titel` / `UI: ...` / Summary (je mit hartem Umbruch) → `---` → `## Offene Punkte` → 1–3 `OPn || Marker + Titel` / `UI: ...` / Summary.
+- Außerhalb von Konzipierungs-Antworten gilt weiter die normale Nummerierung `1.`–`7.` für Offene Fragen.
+
+**Aktivierungsregel (verbindlich, 15.12.2026):** Aktuell darf **nur der Leader-Chat** (Session-Titel „Leader…") andere Agenten aktivieren (Subagents, weitere Sessions). Jeder Chat, der nicht „Leader" heißt, aktiviert **keine eigenen Agenten** — darf aber weiterhin einzeln und feature-spezifisch mit dem Nutzer programmieren (kein Verweis an den Leader nötig). Der Leader macht Überblick, Admin, Konzeption, Planung und Agenten-Aktivierung.
+
 ## Erklären (verbindlich)
 
 - **Einfache Sprache first:** Jeder Systemblock beginnt mit 1–2 Alltagssätzen: Was passiert für den Nutzer? Erst danach kommen Component-/Service-Namen.
@@ -56,7 +87,7 @@ die Arbeitsanweisung des Nutzers; Kombinationen addieren sich.
   Architektur-Delta, neue Entscheidungen, offene Punkte/Risiken, Stand/Datum.
 - **Format:** `AI-README.md` Ziel **900 Zeilen**, harte Grenze **1000**. `SECURITY.md` Ziel **450 Zeilen**, harte Grenze **500**. Pro Bullet max. **500 Zeichen**; ein Bullet = ein Thema (mehrere Subthemen im selben Bullet sind okay). Keine Code-Dumps, nichts auslagern.
 - **§13 regelmäßig ausdünnen:** erledigte Punkte entfernen, nur offene Risiken/Entscheidungen behalten.
-- **`USER-MAP.md` = USER ONLY (verbindlich):** Diese Datei ist die handgeschriebene Karte des Nutzers und gehört **ausschließlich ihm**. Agenten **niemals** ändern, ergänzen, kürzen, umformatieren oder „aufräumen“ — auch nicht als Nebenwirkung einer anderen Aufgabe. Nur lesen als Referenz für Ton, Wörter und Logik; Vorschläge dazu ausschließlich in der Antwort und nur, wenn der Nutzer danach fragt.
+- **`#USER-MAP.md` = USER ONLY (verbindlich):** Diese Datei ist die handgeschriebene Karte des Nutzers und gehört **ausschließlich ihm**. Agenten **niemals** ändern, ergänzen, kürzen, umformatieren oder „aufräumen“ — auch nicht als Nebenwirkung einer anderen Aufgabe. Nur lesen als Referenz für Ton, Wörter und Logik; Vorschläge dazu ausschließlich in der Antwort und nur, wenn der Nutzer danach fragt.
 - **`AI-SYSTEM-MAP.md` = Agenten-System-Map (Default):** Die vom Agenten gepflegte Karte — hier werden End-to-End-Flüsse, Feldnamen und Lücken bei Logikänderungen weiter ausgebaut (Tracking/Rewards, Nutrition, Charakterpunkte, FSA, Sync/Backup). Sie darf eine **User-Section** enthalten: Daten **vom/über den Nutzer** (Antwort-Vorgaben, Strukturen, Hinweise), vom Agenten formuliert und gepflegt. Bei Widerspruch gilt der Code, danach die Map korrigieren.
 - Grenze: **`TODO.md`** = ausführlicher Arbeitsstand (alle offenen Todos; Erledigtes nach `TODO-ARCHIVE.md` verschieben, nicht löschen); Struktur, Wissen, Entscheidungen, Risiken → `AI-README.md`.
 - **„todo aufschreiben" (verbindlich):** Sagt der Nutzer „todo aufschreiben" (oder sinngleich), den Punkt ohne Rückfrage als Checkbox in `TODO.md` unter der passenden Kategorie anlegen — kurz, mit Prio und Datum, keine Umsetzung.

@@ -2,7 +2,7 @@
   <div class="asset-picker">
     <div class="asset-picker__header">
       <div class="asset-picker__title">
-        {{ title }}
+        {{ title || $t('assetPicker.title') }}
       </div>
 
       <q-btn
@@ -11,7 +11,7 @@
         dense
         round
         icon="close"
-        aria-label="Schließen"
+        :aria-label="$t('global.label.close')"
         @click="emit('cancel')"
       />
     </div>
@@ -25,7 +25,7 @@
         :include-content="includeContent"
         :filters="filters"
         :exclude-refs="allExcludedRefs"
-        placeholder="Asset suchen…"
+        :placeholder="$t('assetPicker.searchPlaceholder')"
         @select="addResult"
       />
 
@@ -49,8 +49,8 @@
         class="asset-picker__hint"
       >
         {{ multiple
-          ? 'Mehrere Assets auswählen; Treffer antippen zum Hinzufügen.'
-          : 'Ein Asset auswählen.' }}
+          ? $t('assetPicker.multipleHint')
+          : $t('assetPicker.singleHint') }}
       </div>
     </div>
 
@@ -61,7 +61,7 @@
         class="toolbar-btn"
         flat
         no-caps
-        label="Abbrechen"
+        :label="$t('global.label.cancel')"
         @click="emit('cancel')"
       />
 
@@ -69,7 +69,7 @@
         class="toolbar-btn"
         color="primary"
         no-caps
-        :label="confirmLabel"
+        :label="confirmLabel || $t('assetPicker.confirm')"
         :disable="selection.length === 0"
         @click="confirm"
       />
@@ -88,7 +88,7 @@ const props = defineProps({
   },
   title: {
     type: String,
-    default: 'Asset auswählen'
+    default: ''
   },
   types: {
     type: Array,
@@ -112,7 +112,7 @@ const props = defineProps({
   },
   confirmLabel: {
     type: String,
-    default: 'Übernehmen'
+    default: ''
   }
 })
 

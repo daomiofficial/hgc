@@ -10,8 +10,10 @@
     :model-value="modelValue"
     :anchor="anchor"
     :self="self"
+    :offset="offset"
     :no-focus="noFocus"
     :no-parent-event="noParentEvent"
+    :persistent="persistent"
     class="q-menu-wrapper"
     :class="[
       {'q-menu-wrapper--resizable': resizable},
@@ -86,6 +88,16 @@ const props = defineProps({
   self: {
     type: String,
     default: 'top left'
+  },
+
+  offset: {
+    type: Array,
+    default: () => [0, 0]
+  },
+
+  persistent: {
+    type: Boolean,
+    default: false
   },
 
   noFocus: {

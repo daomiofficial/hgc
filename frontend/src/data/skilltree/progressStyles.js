@@ -16,7 +16,7 @@ export const NODE_PROGRESS_MODES = [
   {
     id: 'badges',
     label: '2 Kreise',
-    caption: 'Stufe, Prozent oder Check an den Ecken.'
+    caption: 'Level, Prozent oder Check an den Ecken.'
   },
   {
     id: 'bars',
@@ -26,7 +26,7 @@ export const NODE_PROGRESS_MODES = [
   {
     id: 'milestones',
     label: '5 Striche',
-    caption: 'Fünf Segmente pro Achse (Stufen-Modus).'
+    caption: 'Fünf Segmente pro Achse (Level-Modus).'
   },
   {
     id: 'frame',

@@ -13,6 +13,12 @@
   >
     <!-- SECTION: Header -->
     <q-card-section class="row items-center text-left q-pb-none">
+      <BtnTabs
+        v-model="activeTab"
+        :options="tabOptions"
+        class="sleep-tabs q-mr-sm"
+      />
+
       <div class="h-2 q-pl-sm" :style="'font-size:' + rlgSettingsStore.settings.moduleTitleSize + 'px'">
         {{ modelData.title }}
       </div>
@@ -97,6 +103,24 @@
                 </div>
               </q-item-section>
             </q-item>
+
+            <q-separator/>
+
+            <!-- Lokale Präsenz-Statistik (Default aus, nur auf diesem Gerät) -->
+            <q-item class="sleep-goal-row sleep-presence-row">
+              <q-item-section>
+                <q-toggle
+                  v-model="presenceEnabled"
+                  class="sleep-presence-toggle"
+                  dense
+                  :label="$t('RLG.sleep.presenceToggle')"
+                />
+
+                <q-item-label caption class="sleep-presence-hint">
+                  {{ $t('RLG.sleep.presenceHint') }}
+                </q-item-label>
+              </q-item-section>
+            </q-item>
           </q-list>
         </q-menu>
       </q-btn>
@@ -118,6 +142,8 @@
 
     <!-- SECTION: Tracker + Statistics -->
     <q-card-section :class="rlgSettingsStore.settings.dense ? 'q-pt-sm' : ''">
+      <!-- Tab 1: Sleep (bisheriger Inhalt unverändert) -->
+      <template v-if="activeTab === 'sleep'">
       <!-- Status and actions -->
       <div class="sleep-status row items-center">
         <q-icon
@@ -904,6 +930,144 @@
           </div>
         </div>
       </q-expansion-item>
+      </template>
+
+      <!-- Tab 2: Wake (lokale Präsenz-Statistik, read-only) -->
+      <template v-else>
+        <div v-if="!presenceEnabled" class="sleep-wake-empty">
+          <q-icon name="mdi-account-clock-outline" size="28px" class="sleep-wake-empty__icon"/>
+          <div class="sleep-wake-empty__title">{{ $t('RLG.sleep.presenceOffTitle') }}</div>
+          <div class="sleep-wake-empty__hint">{{ $t('RLG.sleep.presenceOffHint') }}</div>
+        </div>
+
+        <div v-else-if="!presenceSummary.hasPresence" class="sleep-wake-empty">
+          <q-icon name="mdi-chart-timeline-variant" size="28px" class="sleep-wake-empty__icon"/>
+          <div class="sleep-wake-empty__title">{{ $t('RLG.sleep.presenceNoDataTitle') }}</div>
+          <div class="sleep-wake-empty__hint">{{ $t('RLG.sleep.presenceNoDataHint') }}</div>
+        </div>
+
+        <template v-else>
+          <!-- Kennzahlen aus den Präsenz-Slots -->
+          <div class="sleep-summary sleep-wake-summary row q-gutter-sm">
+            <div class="col-12 col-sm sleep-tile">
+              <div class="sleep-tile__label">{{ $t('RLG.sleep.presenceToday') }}</div>
+              <div class="sleep-tile__value sleep-tile__value--small">{{ wakeTodayRange }}</div>
+              <div class="sleep-tile__caption">{{ wakeTodayCaption }}</div>
+            </div>
+
+            <div class="col-12 col-sm sleep-tile">
+              <div class="sleep-tile__label">{{ $t('RLG.sleep.presenceWakeStart') }}</div>
+              <div class="sleep-tile__value">{{ wakeMedianLabel }}</div>
+              <div class="sleep-tile__caption">
+                {{ $t('RLG.sleep.presenceWakeStartCaption', {count: presenceSummary.recordedCount}) }}
+              </div>
+            </div>
+
+            <div class="col-12 col-sm sleep-tile">
+              <div class="sleep-tile__label">{{ $t('RLG.sleep.presenceAverageDay') }}</div>
+              <div class="sleep-tile__value">{{ wakeAverageDayLabel }}</div>
+              <div class="sleep-tile__caption">
+                {{ $t('RLG.sleep.presenceDaysRecorded', {count: presenceSummary.recordedCount}) }}
+              </div>
+            </div>
+          </div>
+
+          <div class="sleep-coverage">
+            {{ $t('RLG.sleep.presenceCoverage', {
+              recorded: presenceSummary.recordedCount,
+              total: presenceSummary.totalDays,
+              percent: presenceSummary.recordedPercent
+            }) }}
+          </div>
+
+          <!-- Präsenzrhythmus: 24-h-Tageszeilen à 96 Slots (15 min) -->
+          <div class="sleep-timeline sleep-wake-chart q-mt-sm">
+            <div class="sleep-timeline__head">
+              <span class="sleep-timeline__title">{{ $t('RLG.sleep.presenceChartTitle') }}</span>
+              <span class="sleep-timeline__range">
+                {{ formatShortDate(wakeChartStartDate) }} – {{ formatShortDate(wakeChartEndDate) }}
+              </span>
+            </div>
+
+            <div class="sleep-wake-chart__body">
+              <div
+                ref="wakeChartScrollRef"
+                class="sleep-wake-chart__scroll"
+                :style="{ maxHeight: wakeChartMaxHeight }"
+              >
+                <div
+                  v-for="row in wakeRows"
+                  :key="row.dateKey"
+                  class="sleep-wake-chart__row"
+                  :style="{ height: `${wakeRowHeight}px` }"
+                >
+                  <span class="sleep-wake-chart__day">{{ formatAxisDay(row.date) }}</span>
+
+                  <div
+                    class="sleep-wake-chart__track"
+                    @pointermove="handleWakePointer($event, row)"
+                    @pointerdown="handleWakePointer($event, row)"
+                    @pointerleave="clearWakeHover($event)"
+                  >
+                    <span
+                      v-for="(run, runIndex) in row.runs"
+                      :key="`run-${runIndex}`"
+                      class="sleep-wake-chart__fill"
+                      :class="{
+                        'sleep-wake-chart__fill--interaction': run.level >= 2
+                      }"
+                      :style="wakeRunStyle(run)"
+                    />
+
+                    <span
+                      v-if="wakeHover && wakeHover.dateKey === row.dateKey"
+                      class="sleep-wake-chart__cursor"
+                      :style="{ left: `${wakeHover.ratio * 100}%` }"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="sleep-wake-chart__axis-row">
+                <span/>
+                <div class="sleep-wake-chart__axis">
+                  <span
+                    v-for="hour in WAKE_AXIS_HOURS"
+                    :key="hour"
+                    :style="{ left: `${(hour / 24) * 100}%` }"
+                  >
+                    {{ hour }}
+                  </span>
+                </div>
+              </div>
+
+              <div
+                v-if="wakeHover"
+                class="sleep-wake-chart__overlay"
+              >
+                <div
+                  class="sleep-timeline__time"
+                  :style="{ left: wakeHoverChipLeft }"
+                >
+                  {{ wakeHover.time }}
+                </div>
+
+                <div
+                  class="sleep-timeline__tooltip sleep-wake-chart__tooltip"
+                  :style="{ left: wakeHoverTooltipLeft }"
+                >
+                  <div class="sleep-timeline__tooltip-label">{{ wakeHover.dateLabel }}</div>
+                  <div class="sleep-timeline__tooltip-line">{{ wakeHover.timeRange }}</div>
+                  <div class="sleep-timeline__tooltip-line">{{ wakeHover.label }}</div>
+                  <div class="sleep-timeline__tooltip-line sleep-timeline__tooltip-duration">
+                    {{ wakeHover.dayTotal }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+      </template>
     </q-card-section>
   </q-card>
 
@@ -1038,10 +1202,20 @@ import {useI18n} from 'vue-i18n'
 
 import {useRLGSettingsStore} from '@/stores/RLG/settings-store'
 import {useStoreConfig} from '@/stores/storeConfig'
-import {useRLGPagesStore} from '@/stores/RLG/page-store'
+import {useModulePageStore} from '@/composables/useModuleInstance'
 import {useStoreSleep} from '@/stores/RLG/storeSleep'
 
 import GlowWrapper from '@/components/general/GlowWrapper.vue'
+import BtnTabs from '@/components/button/BtnTabs.vue'
+
+import {
+  PRESENCE_SLOTS_PER_DAY,
+  buildPresenceSummary,
+  formatMinutesOfDay,
+  formatSlotRange,
+  formatSlotSpan,
+  formatSlotStartTime
+} from '@/services/sleep/sleepPresence'
 
 import {contentMaxWidth} from '@/utils/layoutUtils'
 import {getLocalDateKey} from '@/utils/dateUtils'
@@ -1074,7 +1248,7 @@ const $q = useQuasar()
 const {t, locale} = useI18n()
 const rlgSettingsStore = useRLGSettingsStore()
 const storeConfig = useStoreConfig()
-const rlgPagesStore = useRLGPagesStore()
+const modulePageStore = useModulePageStore()
 const sleepStore = useStoreSleep()
 
 // local
@@ -1252,7 +1426,7 @@ const modelData = computed(() => {
     return props.moduleData
   }
 
-  return rlgPagesStore.findModule(props.id)?.data?.[0] ?? localModelData
+  return modulePageStore.findModule(props.id)?.data?.[0] ?? localModelData
 })
 
 // Zeitraum der Statistik (im Modul gespeichert, nicht in den RLG-Settings)
@@ -1279,6 +1453,14 @@ const rangeOptions = computed(() =>
   }))
 )
 
+// Tabs oben im Modul-Header: Sleep (bisheriger Inhalt) | Wake (Präsenz).
+const activeTab = ref('sleep')
+
+const tabOptions = computed(() => [
+  {label: t('RLG.sleep.tabSleep'), value: 'sleep'},
+  {label: t('RLG.sleep.tabWake'), value: 'wake'}
+])
+
 // Ziel-Button exakt so hoch wie der Zeitraum-Select daneben.
 const goalButtonStyle = computed(() => {
   const size = rlgSettingsStore.settings.modulesDense ? '32px' : '40px'
@@ -1303,6 +1485,23 @@ const goalSleep = computed({
   get: () => String(modelData.value.goalSleep ?? ''),
   set: (value) => {
     modelData.value.goalSleep = String(value ?? '')
+  }
+})
+
+// Präsenz-Tracking (gerätespezifisch in hgc-config, Default aus).
+const presenceEnabled = computed({
+  get: () => storeConfig.settings.sleepPresenceEnabled === true,
+  set: (value) => {
+    const next = value === true
+
+    storeConfig.settings.sleepPresenceEnabled = next
+
+    if (!next) {
+      // Datenschutz: Ausschalten löscht gesammelte Samples sofort.
+      storeConfig.settings.sleepPresenceDays = []
+    }
+
+    storeConfig.saveStore()
   }
 })
 
@@ -1589,6 +1788,201 @@ const currentAwakeTooLong = computed(() =>
   sleepStore.lastEntry?.kind === 'wake'
   && now.value - sleepStore.lastEntry.at > LONG_AWAKE_MS
 )
+
+// Wake-Tab: read-only Auswertung der lokalen Präsenz-Slots (15 min).
+const presenceSummary = computed(() =>
+  buildPresenceSummary(
+    storeConfig.settings.sleepPresenceDays,
+    rangeDays.value,
+    now.value
+  )
+)
+
+/**
+ * Minuten als Dauer formatieren (0 bleibt als "0 min" sichtbar).
+ * @param {number} minutes
+ */
+function formatPresenceDuration(minutes) {
+  const total = Number(minutes)
+
+  if (!Number.isFinite(total) || total <= 0) {
+    return '0 min'
+  }
+
+  return formatDuration(total * 60)
+}
+
+const wakeRows = computed(() => presenceSummary.value.rows)
+
+const wakeChartStartDate = computed(() => (
+  wakeRows.value.length
+    ? wakeRows.value[0].date
+    : new Date(rangeStart.value)
+))
+
+const wakeChartEndDate = computed(() => (
+  wakeRows.value.length
+    ? wakeRows.value[wakeRows.value.length - 1].date
+    : new Date(now.value)
+))
+
+const wakeTodayRange = computed(() => {
+  const today = presenceSummary.value.today
+
+  if (!today.hasData) {
+    return '—'
+  }
+
+  return formatSlotSpan(today.firstSlot, today.lastSlot)
+})
+
+const wakeTodayCaption = computed(() => {
+  const today = presenceSummary.value.today
+
+  if (!today.hasData) {
+    return t('RLG.sleep.presenceTodayNone')
+  }
+
+  return t('RLG.sleep.presenceTodayCaption', {
+    duration: formatPresenceDuration(today.activeMinutes)
+  })
+})
+
+const wakeMedianLabel = computed(() => {
+  const minutes = presenceSummary.value.wakeMedianMinutes
+
+  return minutes === null ? '—' : formatMinutesOfDay(minutes)
+})
+
+const wakeAverageDayLabel = computed(() => {
+  const minutes = presenceSummary.value.averageActiveMinutes
+
+  return minutes === null ? '—' : formatPresenceDuration(minutes)
+})
+
+// Chart: eine Zeile je Tag im Zeitraum, 96 Slots (15 min) als Aktivitätsstreifen.
+const WAKE_AXIS_HOURS = [0, 6, 12, 18, 24]
+
+const wakeRowHeight = computed(() => {
+  if (rangeDays.value >= 14) {
+    return 14
+  }
+
+  return rangeDays.value >= 7 ? 18 : 24
+})
+
+const wakeChartMaxHeight = computed(() => {
+  const contentHeight = wakeRows.value.length * wakeRowHeight.value
+
+  return contentHeight > 240 ? '240px' : `${contentHeight}px`
+})
+
+const wakeChartScrollRef = ref(null)
+
+async function scrollWakeChartToEnd() {
+  await nextTick()
+
+  const element = wakeChartScrollRef.value
+
+  if (element) {
+    element.scrollTop = element.scrollHeight
+  }
+}
+
+watch(
+  () => [rangeDays.value, activeTab.value, wakeRows.value.length],
+  () => {
+    if (activeTab.value === 'wake') {
+      scrollWakeChartToEnd()
+    }
+  }
+)
+
+/**
+ * Slot-Lauf als Prozentposition im 24-h-Track.
+ * @param {{start: number, end: number}} run
+ */
+function wakeRunStyle(run) {
+  return {
+    left: `${(run.start / PRESENCE_SLOTS_PER_DAY) * 100}%`,
+    width: `${((run.end - run.start) / PRESENCE_SLOTS_PER_DAY) * 100}%`
+  }
+}
+
+const wakeHover = ref(null)
+let wakeHoverTimer = null
+
+/**
+ * Hover/Tap auf einer Tageszeile: Datum, Slot-Zeitraum, Status und
+ * Tages-Präsenzdauer ermitteln. Slot-Grad: 0 = keine, 1 = Präsenz,
+ * 2 = Interaktion.
+ * @param {PointerEvent} event
+ * @param {{dateKey: string, date: Date, slots: number[], activeMinutes: number}} row
+ */
+function handleWakePointer(event, row) {
+  const track = event.currentTarget
+  const rect = track.getBoundingClientRect()
+
+  if (!rect.width) {
+    return
+  }
+
+  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+  const slot = Math.min(
+    PRESENCE_SLOTS_PER_DAY - 1,
+    Math.floor(ratio * PRESENCE_SLOTS_PER_DAY)
+  )
+  const level = Number(row.slots[slot]) || 0
+  const label = level >= 2
+    ? t('RLG.sleep.presenceTooltipInteraction')
+    : (level >= 1
+      ? t('RLG.sleep.presenceTooltipActive')
+      : t('RLG.sleep.presenceTooltipInactive'))
+
+  wakeHover.value = {
+    dateKey: row.dateKey,
+    ratio,
+    time: formatSlotStartTime(slot),
+    timeRange: formatSlotRange(slot),
+    label,
+    dateLabel: formatDayLabel(row.date),
+    dayTotal: t('RLG.sleep.presenceTooltipDayTotal', {
+      duration: formatPresenceDuration(row.activeMinutes)
+    })
+  }
+
+  // Touch: Detailkarte nach kurzer Zeit wieder ausblenden
+  if (event.pointerType !== 'mouse') {
+    clearTimeout(wakeHoverTimer)
+    wakeHoverTimer = setTimeout(() => {
+      wakeHover.value = null
+    }, 2500)
+  }
+}
+
+/**
+ * Blendet die Wake-Chart-Details beim Verlassen aus (Touch behält sie kurz).
+ */
+function clearWakeHover(event) {
+  if (event?.pointerType && event.pointerType !== 'mouse') {
+    return
+  }
+
+  wakeHover.value = null
+}
+
+// Tooltip/Chip an den Rändern der Track-Spalte klemmen.
+const wakeHoverTooltipLeft = computed(() => {
+  const ratio = wakeHover.value?.ratio ?? 0
+
+  return `${Math.min(0.86, Math.max(0.14, ratio)) * 100}%`
+})
+
+const wakeHoverChipLeft = computed(() => {
+  const ratio = wakeHover.value?.ratio ?? 0
+
+  return `clamp(40px, ${ratio * 100}%, calc(100% - 40px))`
+})
 
 // Schlafrhythmus-Chart: Wach = obere Linie, Schlaf = untere Linie.
 // Übergänge sind kurze S-Kurven statt harter Sprünge.
@@ -2034,6 +2428,11 @@ onUnmounted(() => {
     clearTimeout(timelineHoverTimer)
     timelineHoverTimer = null
   }
+
+  if (wakeHoverTimer) {
+    clearTimeout(wakeHoverTimer)
+    wakeHoverTimer = null
+  }
 })
 
 /**
@@ -2045,11 +2444,11 @@ watch(
   () => modelData.value,
   () => {
     // Nur speichern, wenn das Modul wirklich an einer RLG-Seite hängt.
-    if (props.moduleData || !rlgPagesStore.findModule(props.id)) {
+    if (props.moduleData || !modulePageStore.findModule(props.id)) {
       return
     }
 
-    rlgPagesStore.saveStore()
+    modulePageStore.saveStore()
   },
   {deep: true}
 )
@@ -2793,6 +3192,31 @@ body.body--light .sleep-add-btn:focus-visible {
 
 .sleep-goal-row {
   padding: 4px 12px;
+}
+
+.sleep-goal-menu .q-separator {
+  margin: 4px 0;
+}
+
+.sleep-presence-row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.sleep-presence-toggle {
+  font-size: 0.8rem;
+}
+
+.sleep-presence-toggle .q-toggle__label {
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.sleep-presence-hint {
+  margin-top: 2px;
+  font-size: 0.65rem;
+  line-height: 1.25;
+  opacity: 0.6;
 }
 
 .sleep-goal-input {
@@ -3592,6 +4016,163 @@ body.body--light .sleep-history__warning {
 .sleep-history__info {
   color: var(--q-primary);
   opacity: 0.7;
+}
+
+// endregion
+
+// region WAKE
+.sleep-tabs {
+  flex: none;
+}
+
+.sleep-wake-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 22px 16px;
+  text-align: center;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--q-primary) 5%, transparent);
+}
+
+.sleep-wake-empty__icon {
+  color: var(--q-primary);
+  opacity: 0.75;
+}
+
+.sleep-wake-empty__title {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.sleep-wake-empty__hint {
+  max-width: 420px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  opacity: 0.65;
+}
+
+.sleep-wake-summary {
+  margin-top: 0;
+}
+
+.sleep-wake-chart__body {
+  --sleep-wake-label-w: 56px;
+  position: relative;
+  margin-top: 4px;
+}
+
+.sleep-wake-chart__scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sleep-wake-chart__row {
+  display: grid;
+  grid-template-columns: var(--sleep-wake-label-w) minmax(0, 1fr);
+  column-gap: 6px;
+  align-items: center;
+}
+
+.sleep-wake-chart__day {
+  font-size: 0.58rem;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0.55;
+}
+
+.sleep-wake-chart__track {
+  position: relative;
+  height: calc(100% - 5px);
+  max-height: 12px;
+  min-height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--q-primary) 10%, transparent);
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, currentColor 10%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 25% 100%;
+}
+
+.sleep-wake-chart__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--q-primary) 70%, transparent);
+}
+
+.sleep-wake-chart__fill--interaction {
+  background: var(--q-primary);
+}
+
+.sleep-wake-chart__cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: currentColor;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.sleep-wake-chart__axis-row {
+  display: grid;
+  grid-template-columns: var(--sleep-wake-label-w) minmax(0, 1fr);
+  column-gap: 6px;
+  margin-top: 2px;
+}
+
+.sleep-wake-chart__axis {
+  position: relative;
+  height: 14px;
+  font-size: 0.58rem;
+  line-height: 1;
+  opacity: 0.5;
+}
+
+.sleep-wake-chart__axis span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.sleep-wake-chart__axis span:first-child {
+  transform: none;
+}
+
+.sleep-wake-chart__axis span:last-child {
+  transform: translateX(-100%);
+}
+
+/* Overlay liegt nur über der Track-Spalte (Label-Spalte links bleibt frei). */
+.sleep-wake-chart__overlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: calc(var(--sleep-wake-label-w) + 6px);
+  pointer-events: none;
+}
+
+.sleep-wake-chart__tooltip {
+  top: 26px;
+  bottom: auto;
+}
+
+@media (max-width: 600px) {
+  .sleep-wake-chart__body {
+    --sleep-wake-label-w: 44px;
+  }
+
+  .sleep-wake-chart__day {
+    font-size: 0.52rem;
+  }
 }
 
 // endregion

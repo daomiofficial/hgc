@@ -7,11 +7,11 @@
       <q-card-section class="row items-center">
         <div>
           <div class="text-h6">
-            {{ isEditing ? 'Rezept bearbeiten' : 'Neues Rezept' }}
+            {{ isEditing ? $t('nutrition.recipe.editTitle') : $t('nutrition.recipe.newTitle') }}
           </div>
 
           <div class="text-caption recipe-dialog__hint">
-            Zutaten werden als ein Eintrag im Tagebuch zusammengefasst.
+            {{ $t('nutrition.recipe.hint') }}
           </div>
         </div>
 
@@ -35,22 +35,24 @@
           outlined
           dense
           hide-bottom-space
-          label="Titel"
-          placeholder="z. B. Protein-Bowl"
+          :label="$t('nutrition.recipe.titleLabel')"
+          :placeholder="$t('nutrition.recipe.titlePlaceholder')"
           maxlength="120"
         />
 
         <div>
           <div class="row items-baseline q-mb-sm">
             <div class="text-subtitle2">
-              Zutaten
+              {{ $t('nutrition.recipe.ingredients') }}
             </div>
 
             <q-space/>
 
             <div class="text-caption recipe-dialog__hint">
               {{ ingredients.length }}
-              {{ ingredients.length === 1 ? 'Zutat' : 'Zutaten' }} ·
+              {{ ingredients.length === 1
+                ? $t('nutrition.page.ingredientSingular')
+                : $t('nutrition.page.ingredientPlural') }} ·
               {{ formatNumber(recipeTotalGrams) }} g
             </div>
           </div>
@@ -108,7 +110,7 @@
                     class="toolbar-btn q-ml-xs"
                     @click="removeIngredient(row.index)"
                   >
-                    <q-tooltip>Zutat entfernen</q-tooltip>
+                    <q-tooltip>{{ $t('nutrition.page.removeIngredient') }}</q-tooltip>
                   </q-btn>
                 </div>
               </q-item-section>
@@ -119,7 +121,7 @@
             v-else
             class="text-caption recipe-dialog__empty"
           >
-            Noch keine Zutaten. Suche unten nach einem Lebensmittel.
+            {{ $t('nutrition.recipe.noIngredients') }}
           </div>
         </div>
 
@@ -127,13 +129,13 @@
 
         <div>
           <div class="text-subtitle2 q-mb-sm">
-            Zutat hinzufügen
+            {{ $t('nutrition.recipe.addIngredient') }}
           </div>
 
           <NutritionFoodPicker
-            label="Lebensmittel suchen"
-            grams-label="Menge (essbar)"
-            add-label="Zutat hinzufügen"
+            :label="$t('nutrition.foodPicker.searchLabel')"
+            :grams-label="$t('nutrition.page.amountEdible')"
+            :add-label="$t('nutrition.recipe.addIngredient')"
             @add="addIngredient"
           />
         </div>
@@ -145,7 +147,7 @@
         <q-btn
           flat
           no-caps
-          label="Abbrechen"
+          :label="$t('global.label.cancel')"
           class="toolbar-btn"
           v-close-popup
         />
@@ -154,7 +156,7 @@
           unelevated
           no-caps
           color="primary"
-          label="Speichern"
+          :label="$t('global.label.save')"
           :disable="!canSave"
           @click="save"
         />
@@ -166,6 +168,7 @@
 <script setup>
 import {computed, reactive, ref, watch} from 'vue'
 import {useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import {NUTRIENT_CODES, useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {NUTRIENT_SERIES} from '@/stores/nutrition/nutritionDefinitions'
@@ -191,6 +194,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'saved'])
 
 const $q = useQuasar()
+const {t, locale} = useI18n()
 const store = useStoreNutrition()
 
 const NUTRIENT_COLORS = Object.freeze(
@@ -292,7 +296,7 @@ function save() {
 
   if (normalizedTitle.length === 0) {
     $q.notify({
-      message: 'Bitte einen Titel eingeben.',
+      message: t('nutrition.recipe.titleRequired'),
       color: 'negative',
       position: 'top'
     })
@@ -301,7 +305,7 @@ function save() {
 
   if (validIngredients.length === 0) {
     $q.notify({
-      message: 'Bitte mindestens eine Zutat hinzufügen.',
+      message: t('nutrition.recipe.ingredientRequired'),
       color: 'negative',
       position: 'top'
     })
@@ -314,7 +318,7 @@ function save() {
 
   if (!saved) {
     $q.notify({
-      message: 'Rezept konnte nicht gespeichert werden.',
+      message: t('nutrition.recipe.saveFailed'),
       color: 'negative',
       position: 'top'
     })
@@ -337,7 +341,7 @@ function formatIngredientNutrient(row, key) {
 }
 
 function formatNumber(value) {
-  return new Intl.NumberFormat('de-DE', {
+  return new Intl.NumberFormat(locale.value === 'de' ? 'de-DE' : 'en-US', {
     maximumFractionDigits: 1
   }).format(toNumber(value))
 }

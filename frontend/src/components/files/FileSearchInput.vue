@@ -63,7 +63,7 @@
                 size="14px"
                 color="primary"
               >
-                <q-tooltip>{{ result.fileLinkTitle || 'File Link' }}</q-tooltip>
+                <q-tooltip>{{ result.fileLinkTitle || $t('fileLinkDialog.fallbackTitle') }}</q-tooltip>
               </q-icon>
             </div>
           </q-item-section>
@@ -74,7 +74,7 @@
         v-else-if="String(modelValue || '').trim()"
         class="file-search-menu__empty"
       >
-        Kein Treffer.
+        {{ $t('assetPicker.noResults') }}
       </div>
     </q-menu>
   </q-input>
@@ -209,7 +209,11 @@ onBeforeUnmount(() => {
 })
 
 defineExpose({
-  focus: () => inputRef.value?.focus?.()
+  focus: () => inputRef.value?.focus?.(),
+  scrollIntoView: () => inputRef.value?.$el?.scrollIntoView?.({
+    block: 'nearest',
+    inline: 'nearest'
+  })
 })
 </script>
 

@@ -309,6 +309,9 @@ store: ``hgc-events`` (globaler history store für statistiken & punkte)
 (Storyline rendert Systemzeilen + Tages-Trenner)
 (Statistik / Charakter-XP	rechnet aus den Zeilen)
 
+###### Modul: Sleep
+Toggle: 
+
 #### Gedanken
 
 Security / Login from other apps:

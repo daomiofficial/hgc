@@ -317,7 +317,7 @@ const germanTexts = {
         lines: [
           'Quelle: Workout-Videos (+1 je angefangene Minute) sowie Sätze und Reps (+1 je Rep).',
           'Nur für aktive oder gemeisterte Skills.',
-          `Wird am Skill gespeichert (Default 0–${MASTERY_MAX}, Stufen 0–5 in ${MASTERY_MAX / 5}er-Schritten); einzelne Trees haben eigene Caps (z. B. Dance 0–1000 in 200er-Stufen).`,
+          `Wird am Skill gespeichert (Default 0–${MASTERY_MAX}, Level 0–5 in ${MASTERY_MAX / 5}er-Schritten); einzelne Trees haben eigene Caps (z. B. Dance 0–1000 in 200er-Schritten).`,
           'Ab dem Tree-Cap gilt der Skill als gemeistert.'
         ]
       }
@@ -356,8 +356,8 @@ const germanTexts = {
   points: {
     label: 'Charakterwerte',
     text:
-      '1 Punkt je Mastery-Stufe (0–5) — nur für aktive oder gemeisterte Skills ' +
-      'und nur, wenn die Anzeige auf „Stufen" steht. Die Zuordnung zu Stärke, ' +
+      '1 Punkt je Mastery-Level (0–5) — nur für aktive oder gemeisterte Skills ' +
+      'und nur, wenn die Anzeige auf „Level" steht. Die Zuordnung zu Stärke, ' +
       'Geschicklichkeit usw. kommt vom Skill oder vom Standard seines Skilltrees; ' +
       '„keine Punkte" schließt einen Skill bewusst aus. Es gibt keine feste ' +
       'Slot-Grenze: die Zahl der Felder wächst mit den Charakterwerten mit.'

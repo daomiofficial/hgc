@@ -15,7 +15,9 @@
       :ripple="!readonly"
       :tabindex="readonly ? -1 : 0"
       :aria-disabled="readonly"
-      :aria-label="`Impact: ${label}${readonly ? '' : ' – klicken zum Wechseln'}`"
+      :aria-label="readonly
+        ? $t('workoutBuilder.impact.aria', {label})
+        : $t('workoutBuilder.impact.ariaToggle', {label})"
       @pointerdown.stop.prevent="onPointerDown"
       @click.stop="onClick"
     >

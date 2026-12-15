@@ -35,9 +35,9 @@
           size="sm"
           :disable="readonly || disable"
           :style="activeTextColor ? {color: activeTextColor} : null"
-          aria-label="Textfarbe"
+          :aria-label="$t('richText.textColor')"
         >
-          <q-tooltip>Textfarbe</q-tooltip>
+          <q-tooltip>{{ $t('richText.textColor') }}</q-tooltip>
 
           <q-menu
             anchor="bottom left"
@@ -114,12 +114,11 @@
       <q-card class="rich-text-input__csv-dialog">
         <q-card-section class="q-pb-none">
           <div class="text-subtitle2">
-            CSV als Tabelle einfügen
+            {{ $t('richText.csvTitle') }}
           </div>
 
           <div class="text-caption rich-text-input__csv-hint">
-            Trennzeichen: Komma, Semikolon oder Tab (z. B. direkt aus Excel).
-            Anführungszeichen werden unterstützt.
+            {{ $t('richText.csvHint') }}
           </div>
         </q-card-section>
 
@@ -132,14 +131,14 @@
             dense
             autogrow
             :rows="6"
-            placeholder="Name;Wert&#10;Kraft;80&#10;Ausdauer;65"
+            :placeholder="$t('richText.csvPlaceholder')"
             @keydown.enter.ctrl.prevent="insertCsv"
           />
 
           <q-checkbox
             v-model="csvHeader"
             dense
-            label="Erste Zeile als Kopfzeile"
+            :label="$t('richText.csvHeader')"
           />
         </q-card-section>
 
@@ -148,14 +147,14 @@
             v-close-popup
             flat
             no-caps
-            label="Abbrechen"
+            :label="$t('global.label.cancel')"
           />
 
           <q-btn
             unelevated
             no-caps
             color="primary"
-            label="Einfügen"
+            :label="$t('richText.insert')"
             :disable="!csvText.trim()"
             @click="insertCsv"
           />
@@ -167,6 +166,7 @@
 
 <script setup>
 import {computed, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
 import {csvToTableHtml, sanitizeRichText} from '@/utils/richText'
 import {useRichTextMultiSelection} from '@/composables/useRichTextMultiSelection'
 
@@ -414,14 +414,16 @@ const emit = defineEmits([
 const editorRef = ref(null)
 
 // Textfarben für den eigenen Toolbar-Picker (Swatch-Leiste + Liste).
-const textColorOptions = [
-  {value: 'color-default', label: 'Standard', swatch: null},
-  {value: 'color-red', label: 'Rot', swatch: '#ef4444'},
-  {value: 'color-orange', label: 'Orange', swatch: '#f97316'},
-  {value: 'color-green', label: 'Grün', swatch: '#16a34a'},
-  {value: 'color-blue', label: 'Blau', swatch: '#2563eb'},
-  {value: 'color-purple', label: 'Violett', swatch: '#a855f7'}
-]
+const {t} = useI18n({useScope: 'global'})
+
+const textColorOptions = computed(() => [
+  {value: 'color-default', label: t('richText.colors.default'), swatch: null},
+  {value: 'color-red', label: t('richText.colors.red'), swatch: '#ef4444'},
+  {value: 'color-orange', label: t('richText.colors.orange'), swatch: '#f97316'},
+  {value: 'color-green', label: t('richText.colors.green'), swatch: '#16a34a'},
+  {value: 'color-blue', label: t('richText.colors.blue'), swatch: '#2563eb'},
+  {value: 'color-purple', label: t('richText.colors.purple'), swatch: '#a855f7'}
+])
 
 // Zuletzt gesetzte Farbe: färbt das Toolbar-Icon als Rückmeldung.
 const activeTextColor = ref(null)

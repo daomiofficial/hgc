@@ -6,7 +6,7 @@
     :format-value="formatMinutes"
     :goal="goal"
     :period="period"
-    aria-label="Trainingsdauer pro Tag"
+    :aria-label="$t('statistics.charts.trainingDurationAria')"
   />
 </template>
 

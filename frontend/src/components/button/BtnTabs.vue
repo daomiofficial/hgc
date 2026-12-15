@@ -23,7 +23,18 @@
     color="secondary"
     toggle-color="primary"
     @update:model-value="value => emit('update:modelValue', value)"
-  />
+  >
+    <template
+      v-for="slotName in Object.keys($slots)"
+      :key="slotName"
+      #[slotName]="slotProps"
+    >
+      <slot
+        :name="slotName"
+        v-bind="slotProps || {}"
+      />
+    </template>
+  </q-btn-toggle>
 </template>
 
 <script setup>

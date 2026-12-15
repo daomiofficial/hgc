@@ -48,13 +48,13 @@
           icon="mdi-help-circle-outline"
           @click="showInfoDialog = true"
         >
-          <q-tooltip>Informationen</q-tooltip>
+          <q-tooltip>{{ $t('header.info') }}</q-tooltip>
         </q-btn>
 
         <q-dialog v-model="showInfoDialog">
           <q-card style="min-width: 300px; max-width: 600px">
             <q-card-section class="row items-center">
-              <div class="text-h6">Informationen</div>
+              <div class="text-h6">{{ $t('header.info') }}</div>
               <q-space/>
               <q-btn
                 flat
@@ -91,10 +91,10 @@
         dense
         class="q-ml-sm header-reveal-btn toolbar-btn"
         icon="mdi-chevron-down"
-        aria-label="Header anzeigen"
+        :aria-label="$t('header.show')"
         @click="layoutHeaderStore.revealHeader(true)"
       >
-        <q-tooltip>Header anzeigen</q-tooltip>
+        <q-tooltip>{{ $t('header.show') }}</q-tooltip>
       </q-btn>
     </div>
   </div>

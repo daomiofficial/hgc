@@ -16,7 +16,22 @@ Verbindlich in `AGENTS.md` definiert (Kurzfassung):
 - _OpenCode - DeepSeek Flash_
 - _ChatGPT - General Idea Refresh/Reflection_
 
+### Wichtige Prompt Worte:
 
+XXXXXX (Feature, Idee, etc.)
+
+- konzipieren
+- strukturieren
+- planen
+- prüfen
+- umsetzen
+- danach nochmal prüfen
+
+(weitere Optionen):
+- analysieren
+- Konzept reflektieren
+- in todo schreiben (offene Entwicklungs-todos)
+- in readme schreiben (system-maps & rulesets)
 
 ### New Session Formula
 

@@ -6,7 +6,7 @@
     <q-card class="file-link-dialog">
       <q-card-section class="file-link-dialog__header">
         <div class="file-link-dialog__title">
-          {{ link?.title || 'File Link' }}
+          {{ link?.title || $t('fileLinkDialog.fallbackTitle') }}
         </div>
 
         <div class="row items-center q-gutter-xs">
@@ -16,10 +16,10 @@
             dense
             round
             :icon="editMode ? 'mdi-eye-outline' : 'mdi-pencil-outline'"
-            :aria-label="editMode ? 'Ansicht' : 'Bearbeiten'"
+            :aria-label="editMode ? $t('fileLinkDialog.view') : $t('fileLinkDialog.edit')"
             @click="editMode = !editMode"
           >
-            <q-tooltip>{{ editMode ? 'Ansicht' : 'Bearbeiten' }}</q-tooltip>
+            <q-tooltip>{{ editMode ? $t('fileLinkDialog.view') : $t('fileLinkDialog.edit') }}</q-tooltip>
           </q-btn>
 
           <q-btn
@@ -28,7 +28,7 @@
             dense
             round
             icon="close"
-            aria-label="Schließen"
+            :aria-label="$t('global.label.close')"
             @click="emit('update:modelValue', false)"
           />
         </div>
@@ -60,11 +60,11 @@
         <q-card-section class="file-link-dialog__body">
           <template v-if="!editMode">
             <div v-if="!currentAsset" class="file-link-dialog__empty">
-              Kein Asset ausgewählt.
+              {{ $t('fileLinkDialog.noAsset') }}
             </div>
 
             <div v-else-if="!currentAsset.available" class="file-link-dialog__empty">
-              Dieses Asset ist auf diesem Gerät nicht verfügbar.
+              {{ $t('fileLinkDialog.assetUnavailable') }}
             </div>
 
             <div v-else class="file-link-dialog__asset">
@@ -92,7 +92,7 @@
                   color="primary"
                   no-caps
                   icon="mdi-open-in-new"
-                  label="Öffnen"
+                  :label="$t('fileLinkDialog.open')"
                   @click="emit('open-asset', currentAsset)"
                 />
               </div>
@@ -104,7 +104,7 @@
               v-model="editTitle"
               outlined
               dense
-              label="Titel"
+              :label="$t('global.label.title')"
               class="file-link-dialog__title-input"
               @blur="commitTitle"
               @keyup.enter="commitTitle"
@@ -125,7 +125,7 @@
                     {{ asset.title || asset.ref.title || asset.ref.id }}
                   </q-item-label>
                   <q-item-label caption>
-                    {{ asset.ref.store }} · {{ asset.available ? 'verfügbar' : 'fehlt' }}
+                    {{ asset.ref.store }} · {{ asset.available ? $t('fileLinkDialog.available') : $t('fileLinkDialog.missing') }}
                   </q-item-label>
                 </q-item-section>
 
@@ -136,7 +136,7 @@
                     dense
                     round
                     icon="mdi-link-variant-off"
-                    aria-label="Asset aus File Link entfernen"
+                    :aria-label="$t('fileLinkDialog.removeAssetAria')"
                     @click="removeAsset(asset.ref)"
                   />
                 </q-item-section>
@@ -149,17 +149,17 @@
                 outline
                 no-caps
                 icon="mdi-plus"
-                label="Asset hinzufügen"
+                :label="$t('fileLinkDialog.addAsset')"
                 @click="assetPickerOpen = true"
               />
             </div>
 
             <AssetPickerDialog
               v-model="assetPickerOpen"
-              title="Asset zum File Link hinzufügen"
+              :title="$t('fileLinkDialog.addAssetTitle')"
               :types="['video', 'audio', 'source']"
               :exclude-refs="existingRefs"
-              confirm-label="Hinzufügen"
+              :confirm-label="$t('fileLinkDialog.confirmAdd')"
               @confirm="addAsset"
             />
 
@@ -168,7 +168,7 @@
                 class="toolbar-btn"
                 color="primary"
                 no-caps
-                label="Fertig"
+                :label="$t('fileLinkDialog.done')"
                 @click="saveEdit"
               />
             </div>
@@ -177,7 +177,7 @@
       </template>
 
       <q-card-section v-else class="file-link-dialog__empty">
-        File Link nicht gefunden.
+        {{ $t('fileLinkDialog.notFound') }}
       </q-card-section>
     </q-card>
   </q-dialog>

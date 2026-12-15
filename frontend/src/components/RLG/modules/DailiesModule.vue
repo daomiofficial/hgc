@@ -40,7 +40,7 @@
           icon="my_location"
           @click="goToToday"
         >
-          <q-tooltip>Heute</q-tooltip>
+          <q-tooltip>{{ $t('RLG.dailies.today') }}</q-tooltip>
         </q-btn>
 
         <!-- Button: Add New Quest -->
@@ -168,6 +168,31 @@
         </template>
       </q-table>
     </q-card-section>
+
+    <!-- SECTION: Empty State (keine Dailies) -->
+    <q-card-section v-else class="daily-empty q-pt-none">
+      <q-icon
+        name="mdi-format-list-checks"
+        size="28px"
+        class="daily-empty__icon"
+      />
+
+      <div class="daily-empty__title">
+        {{ $t('Dailies.dailiesEmpty.title') }}
+      </div>
+
+      <div class="daily-empty__text">
+        {{ $t('Dailies.dailiesEmpty.text') }}
+      </div>
+
+      <BtnWrapper
+        icon="mdi-plus"
+        :label="$t('Dailies.dailiesEmpty.action')"
+        color="primary"
+        :size="32"
+        @click="openDialog.editQuest = true"
+      />
+    </q-card-section>
   </q-card>
 
   <!-- DIALOG: Edit Quest -->
@@ -222,14 +247,14 @@
             type="number"
             min="1"
             :dense="rlgSettingsStore.settings.dense"
-            label="Daily target"
+            :label="$t('RLG.dailies.dailyTarget')"
             v-model.number="questData.dailyTarget"
             :disable="!questData.valueInputActive"
           />
 
           <q-toggle
             v-model="questData.dailyGoalColorsEnabled"
-            label="Daily-Goal-Farben"
+            :label="$t('RLG.dailies.dailyGoalColors')"
             :dense="rlgSettingsStore.settings.dense"
             :disable="!questData.valueInputActive"
           />
@@ -240,7 +265,7 @@
             type="number"
             min="1"
             :dense="rlgSettingsStore.settings.dense"
-            label="Weekly target"
+            :label="$t('RLG.dailies.weeklyTarget')"
             v-model.number="questData.weeklyTarget"
           />
 
@@ -257,7 +282,7 @@
             option-value="value"
             emit-value
             map-options
-            label="XP-Modus"
+            :label="$t('RLG.dailies.xpMode')"
           />
 
           <q-select
@@ -270,7 +295,7 @@
             option-value="value"
             emit-value
             map-options
-            label="Schwierigkeit"
+            :label="$t('RLG.dailies.difficulty')"
           />
 
           <q-input
@@ -280,15 +305,14 @@
             type="number"
             min="0"
             :dense="rlgSettingsStore.settings.dense"
-            label="Minuten pro Ziel"
+            :label="$t('RLG.dailies.minutesPerGoal')"
           />
 
           <div
             v-if="questData.xpMode !== 'none'"
             class="text-caption text-grey-7"
           >
-            Ergibt {{ xpPreview }} XP ({{ trackingRate }} Punkte/Minute im
-            Profil). Wochenziel zählt nur zur Anzeige.
+            {{ $t('RLG.dailies.xpPreview', {xp: xpPreview, rate: trackingRate}) }}
           </div>
         </div>
       </q-card-section>
@@ -326,7 +350,7 @@
         <VueDraggable
           v-model="modelData.dailyQuests"
           handle=".draggablehandle"
-          @end="rlgPagesStore.saveStore()"
+          @end="modulePageStore.saveStore()"
         >
           <!-- single row (one quest) -->
           <q-card
@@ -391,6 +415,7 @@
 <script setup>
 import {computed, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
 import {debounce, getCssVar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 import {VueDraggable} from 'vue-draggable-plus'
 
 import {contentMaxWidth} from "@/utils/layoutUtils";
@@ -399,7 +424,7 @@ import {copyObject} from "@/data/RLG/dataUtils";
 import {getLocalDateKey} from "@/utils/dateUtils";
 
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
-import {useRLGPagesStore} from "@/stores/RLG/page-store";
+import {useModulePageStore} from "@/composables/useModuleInstance";
 import {useStoreQuestStatistics} from "@/stores/RLG/storeQuestStatistics";
 import {useSkillTreeSettingsStore} from "@/stores/skilltree/settings-store";
 import {useStoreConfig} from "@/stores/storeConfig";
@@ -409,6 +434,7 @@ import {questRewardXp} from "@/data/RLG/questDifficultyRewards";
 import CounterPopup from "@/components/RLG/modules/assets/CounterPopup.vue";
 import InputDialog from "@/components/general/InputDialog.vue";
 import DateNavigation from '@/components/general/DateNavigation.vue'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
 
 // region PROPS
 
@@ -424,25 +450,26 @@ const props = defineProps({
 // region VARIABLES
 
 // framework
+const {t, locale} = useI18n()
 const storeConfig = useStoreConfig()
 const rlgSettingsStore = useRLGSettingsStore()
-const rlgPagesStore = useRLGPagesStore()
+const modulePageStore = useModulePageStore()
 const questStatisticsStore = useStoreQuestStatistics()
 const skillTreeSettings = useSkillTreeSettingsStore()
 const {spawn} = useFloatingRewards()
 
-const XP_MODE_OPTIONS = [
-  {label: 'Keine', value: 'none'},
-  {label: 'Schwierigkeit (Checkbox)', value: 'difficulty'},
-  {label: 'Dauer (Minuten pro Ziel)', value: 'duration'}
-]
+const XP_MODE_OPTIONS = computed(() => [
+  {label: t('RLG.dailies.xpModeNone'), value: 'none'},
+  {label: t('RLG.dailies.xpModeDifficulty'), value: 'difficulty'},
+  {label: t('RLG.dailies.xpModeDuration'), value: 'duration'}
+])
 
-const DIFFICULTY_OPTIONS = Object.freeze([
-  {value: 'trivial', label: 'Trivial'},
-  {value: 'easy', label: 'Einfach'},
-  {value: 'normal', label: 'Normal'},
-  {value: 'hard', label: 'Schwer'},
-  {value: 'veryHard', label: 'Sehr schwer'}
+const DIFFICULTY_OPTIONS = computed(() => [
+  {value: 'trivial', label: t('RLGPage.quests.classification.difficulty.trivial')},
+  {value: 'easy', label: t('RLGPage.quests.classification.difficulty.easy')},
+  {value: 'normal', label: t('RLGPage.quests.classification.difficulty.normal')},
+  {value: 'hard', label: t('RLGPage.quests.classification.difficulty.hard')},
+  {value: 'veryHard', label: t('RLGPage.quests.classification.difficulty.veryHard')}
 ])
 
 const trackingRate = computed(
@@ -579,7 +606,7 @@ const pagination = ref({
 })
 
 const modelData = computed(() => {
-  const entry = rlgPagesStore.findModule(props.id)
+  const entry = modulePageStore.findModule(props.id)
 
   if (!entry) {
     return {}
@@ -613,7 +640,7 @@ const columns = ref([
   {
     name: 'name',
     required: true,
-    label: 'Quest',
+    label: t('RLG.dailies.columnQuest'),
     align: 'left',
     field: row => row.name,
     format: val => `${val}`,
@@ -622,15 +649,15 @@ const columns = ref([
     headerStyle: 'width: 10px;'
   },
   // column fields
-  {name: 'monday', align: 'center', label: 'Mon', field: 'monday'},
-  {name: 'tuesday', align: 'center', label: 'Tue', field: 'tuesday'},
-  {name: 'wednesday', align: 'center', label: 'Wed', field: 'wednesday'},
-  {name: 'thursday', align: 'center', label: 'Thu', field: 'thursday'},
-  {name: 'friday', align: 'center', label: 'Fri', field: 'friday'},
-  {name: 'saturday', align: 'center', label: 'Sat', field: 'saturday'},
-  {name: 'sunday', align: 'center', label: 'Sun', field: 'sunday'},
-  {name: 'progress', align: 'center', label: 'Progress', field: 'progress'},
-  {name: 'type', align: 'center', label: 'Type', field: 'type'}
+  {name: 'monday', align: 'center', label: t('RLG.dailies.weekdays.monday'), field: 'monday'},
+  {name: 'tuesday', align: 'center', label: t('RLG.dailies.weekdays.tuesday'), field: 'tuesday'},
+  {name: 'wednesday', align: 'center', label: t('RLG.dailies.weekdays.wednesday'), field: 'wednesday'},
+  {name: 'thursday', align: 'center', label: t('RLG.dailies.weekdays.thursday'), field: 'thursday'},
+  {name: 'friday', align: 'center', label: t('RLG.dailies.weekdays.friday'), field: 'friday'},
+  {name: 'saturday', align: 'center', label: t('RLG.dailies.weekdays.saturday'), field: 'saturday'},
+  {name: 'sunday', align: 'center', label: t('RLG.dailies.weekdays.sunday'), field: 'sunday'},
+  {name: 'progress', align: 'center', label: t('RLG.dailies.columnProgress'), field: 'progress'},
+  {name: 'type', align: 'center', label: t('RLG.dailies.columnType'), field: 'type'}
 ])
 
 // region LIFECYCLE HOOKS
@@ -660,12 +687,16 @@ watch(weekStart, () => {
   reloadListContainer()
 })
 
+watch(locale, () => {
+  reloadListContainer()
+})
+
 /**
  * Process on any change in dailyQuests and save to localStore
  */
 watch(
   () => modelData.value,
-  () => rlgPagesStore.saveStore(),
+  () => modulePageStore.saveStore(),
   { deep: true }
 )
 
@@ -717,7 +748,7 @@ function saveQuest() {
     modelData.value.dailyQuests[index] = questData.value
   }
 
-  rlgPagesStore.saveStore()
+  modulePageStore.saveStore()
   resetQuestMask()
 }
 
@@ -895,13 +926,13 @@ function resetQuestMask() {
 function reloadListContainer() {
   // Reset weekday headers to their original labels and styles
   const originalLabels = {
-    monday: 'Mon',
-    tuesday: 'Tue',
-    wednesday: 'Wed',
-    thursday: 'Thu',
-    friday: 'Fri',
-    saturday: 'Sat',
-    sunday: 'Sun'
+    monday: t('RLG.dailies.weekdays.monday'),
+    tuesday: t('RLG.dailies.weekdays.tuesday'),
+    wednesday: t('RLG.dailies.weekdays.wednesday'),
+    thursday: t('RLG.dailies.weekdays.thursday'),
+    friday: t('RLG.dailies.weekdays.friday'),
+    saturday: t('RLG.dailies.weekdays.saturday'),
+    sunday: t('RLG.dailies.weekdays.sunday')
   }
 
   for (const entry of columns.value) {
@@ -911,7 +942,7 @@ function reloadListContainer() {
     }
 
     if (entry.name === 'type') {
-      entry.label = valueTypeExists.value ? 'Type' : ''
+      entry.label = valueTypeExists.value ? t('RLG.dailies.columnType') : ''
     }
   }
 
@@ -1091,4 +1122,29 @@ function getQuestRowIndex(quest) {
   }
 }
 
+.daily-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px 18px;
+  text-align: center;
+}
+
+.daily-empty__icon {
+  color: var(--q-primary);
+  opacity: 0.75;
+}
+
+.daily-empty__title {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.daily-empty__text {
+  max-width: 320px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  opacity: 0.7;
+}
 </style>

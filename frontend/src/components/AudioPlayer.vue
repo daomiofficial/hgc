@@ -42,10 +42,10 @@
             :ripple="false"
             class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__dock-btn"
             icon="mdi-chevron-left"
-            aria-label="Player einblenden"
+            :aria-label="$t('audioPlayer.showPlayer')"
             @click="toggleDocked"
           >
-            <q-tooltip>Player einblenden</q-tooltip>
+            <q-tooltip>{{ $t('audioPlayer.showPlayer') }}</q-tooltip>
           </q-btn>
 
           <q-btn
@@ -56,10 +56,10 @@
             :ripple="false"
             class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__collapse-btn"
             icon="mdi-chevron-up"
-            aria-label="Player aufklappen"
+            :aria-label="$t('audioPlayer.expandPlayer')"
             @click="expandFromMini"
           >
-            <q-tooltip>Player aufklappen</q-tooltip>
+            <q-tooltip>{{ $t('audioPlayer.expandPlayer') }}</q-tooltip>
           </q-btn>
 
           <AudioPlayerCloseButton class="audio-player__btn-dim" />
@@ -134,7 +134,7 @@
             icon="mdi-bookshelf"
             :to="libraryTarget"
           >
-            <q-tooltip>Musikbibliothek</q-tooltip>
+            <q-tooltip>{{ $t('audioPlayer.musicLibrary') }}</q-tooltip>
           </q-btn>
 
           <!-- Current playlist + music library -->
@@ -162,7 +162,7 @@
                     class="audio-player__library-btn"
                     :color="onMusicLibraryTracks ? undefined : 'primary'"
                     icon="mdi-bookshelf"
-                    label="Musikbibliothek"
+                    :label="$t('audioPlayer.musicLibrary')"
                     :to="libraryTarget"
                     v-close-popup
                   />
@@ -180,7 +180,7 @@
                     class="audio-player__library-btn"
                     :color="onMusicLibraryPlaylists ? undefined : 'primary'"
                     icon="mdi-playlist-music"
-                    label="Playlists"
+                    :label="$t('audioPlayer.playlists')"
                     :to="{ path: '/music-library', query: { tab: 'playlists' } }"
                     v-close-popup
                   />
@@ -195,7 +195,7 @@
                   hide-bottom-space
                   clearable
                   debounce="100"
-                  placeholder="Playlist suchen"
+                  :placeholder="$t('audioPlayer.searchPlaylist')"
                   class="audio-player__playlist-search"
                   @keyup.enter="playFirstPlaylistMatch"
                 >
@@ -211,7 +211,7 @@
                   class="audio-player__playlist-results"
                 >
                   <q-item-label header>
-                    Playlists
+                    {{ $t('audioPlayer.playlists') }}
                   </q-item-label>
 
                   <q-item
@@ -235,14 +235,14 @@
                         {{ playlist.name }}
                       </q-item-label>
                       <q-item-label caption>
-                        {{ playlistTrackCount(playlist) }} Titel
+                        {{ $t('audioPlayer.trackCount', {count: playlistTrackCount(playlist)}) }}
                       </q-item-label>
                     </q-item-section>
                   </q-item>
 
                   <q-item v-if="!playlistMatches.length">
                     <q-item-section class="text-grey-6">
-                      Keine Playlist gefunden.
+                      {{ $t('audioPlayer.noPlaylist') }}
                     </q-item-section>
                   </q-item>
 
@@ -253,7 +253,7 @@
                   class="audio-player__queue-title"
                   role="button"
                   tabindex="0"
-                  aria-label="Music-Seite öffnen"
+                  :aria-label="$t('audioPlayer.openMusicPage')"
                   v-close-popup
                   @click="goToMusicPage"
                   @keydown.enter.prevent="goToMusicPage"
@@ -263,7 +263,7 @@
                     name="mdi-playlist-music"
                     size="16px"
                   />
-                  <span>Wiedergabeliste</span>
+                  <span>{{ $t('audioPlayer.playlist') }}</span>
                   <span
                     v-if="queue.length"
                     class="audio-player__queue-count"
@@ -287,7 +287,7 @@
                   :class="{ 'audio-player__queue-current': index === queueIndex }"
                   active-class="text-primary"
                   v-close-popup
-                  @click="playQueue(queue, index, queueLabel)"
+                  @click="selectQueueTrack(index)"
                 >
                   <q-item-section avatar>
                     <q-icon
@@ -318,14 +318,14 @@
 
                 <q-item v-if="!queue.length">
                   <q-item-section class="text-grey-6">
-                    Keine Titel in der Playlist.
+                    {{ $t('audioPlayer.noTracks') }}
                   </q-item-section>
                 </q-item>
                 </q-list>
               </div>
             </q-menu>
 
-            <q-tooltip>Wiedergabeliste</q-tooltip>
+            <q-tooltip>{{ $t('audioPlayer.playlist') }}</q-tooltip>
           </q-btn>
 
           <!-- Music page (CD), in der Klein-Ansicht ausgeblendet -->
@@ -359,7 +359,7 @@
               :disable="!hasPrevious"
               @click="previous"
             >
-              <q-tooltip>Vorheriger Titel (Strg+←)</q-tooltip>
+              <q-tooltip>{{ $t('audioPlayer.previousTrack') }}</q-tooltip>
             </q-btn>
 
             <!-- Play / Pause -->
@@ -376,8 +376,10 @@
             >
               <q-tooltip>
                 {{ queue.length
-                  ? `${isPlaying ? 'Pause' : 'Play'} (Leertaste)`
-                  : 'Musikbibliothek öffnen' }}
+                  ? $t('audioPlayer.playPauseKey', {
+                    action: isPlaying ? $t('audioPlayer.pause') : $t('audioPlayer.play')
+                  })
+                  : $t('audioPlayer.openMusicLibrary') }}
               </q-tooltip>
             </q-btn>
 
@@ -392,7 +394,7 @@
               :disable="!hasNext"
               @click="next"
             >
-              <q-tooltip>Nächster Titel (Strg+→)</q-tooltip>
+              <q-tooltip>{{ $t('audioPlayer.nextTrack') }}</q-tooltip>
             </q-btn>
           </div>
 
@@ -412,7 +414,7 @@
               color="primary"
               :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
             >
-              <q-tooltip>Audio aus / an (M)</q-tooltip>
+              <q-tooltip>{{ $t('audioPlayer.audioToggle') }}</q-tooltip>
 
               <q-menu
                 v-model="volumeMenuOpen"
@@ -431,7 +433,9 @@
                     icon="mdi-volume-off"
                     @click="toggleMute"
                   >
-                    <q-tooltip>{{ volume > 0 ? 'Audio aus' : 'Audio an' }} (M)</q-tooltip>
+                    <q-tooltip>{{ $t('audioPlayer.audioToggleAction', {
+                      action: volume > 0 ? $t('audioPlayer.audioOff') : $t('audioPlayer.audioOn')
+                    }) }}</q-tooltip>
                   </q-btn>
 
                   <QSliderWrapper
@@ -462,7 +466,7 @@
                 :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
                 @click="toggleMute"
               >
-                <q-tooltip>Audio aus / an (M)</q-tooltip>
+                <q-tooltip>{{ $t('audioPlayer.audioToggle') }}</q-tooltip>
               </q-btn>
 
               <!-- Volume Slider nur in der Groß-Ansicht auf Desktop -->
@@ -515,10 +519,12 @@
               class="btn--no-hover toolbar-btn audio-player__btn-sm-icon"
               :color="isLooping ? undefined : 'grey-6'"
               :icon="isLooping ? 'mdi-repeat' : 'mdi-repeat-off'"
-              :aria-label="isLooping ? 'Loop aus' : 'Loop an'"
+              :aria-label="isLooping ? $t('audioPlayer.loopOff') : $t('audioPlayer.loopOn')"
               @click="toggleLoop"
             >
-              <q-tooltip>{{ isLooping ? 'Loop aus' : 'Loop an' }} (L)</q-tooltip>
+              <q-tooltip>{{ $t('audioPlayer.loopToggle', {
+                action: isLooping ? $t('audioPlayer.loopOff') : $t('audioPlayer.loopOn')
+              }) }}</q-tooltip>
             </q-btn>
           </div>
 
@@ -553,9 +559,9 @@
                   <q-icon name="mdi-folder-music-outline" size="22px" />
 
                   <div class="col" style="min-width: 0">
-                    <div class="text-caption text-grey-6">Musikordner</div>
+                    <div class="text-caption text-grey-6">{{ $t('audioPlayer.musicFolder') }}</div>
                     <div class="text-body2 ellipsis">
-                      {{ musicStore.directoryName || 'Nicht verbunden' }}
+                      {{ musicStore.directoryName || $t('audioPlayer.notConnected') }}
                     </div>
                   </div>
 
@@ -566,9 +572,9 @@
                   v-if="musicStore.directoryName"
                   class="text-caption text-grey-6 q-mt-xs"
                 >
-                  {{ musicStore.availableCount }} Titel
+                  {{ $t('audioPlayer.trackCount', {count: musicStore.availableCount}) }}
                   <span v-if="musicStore.missingCount">
-                    · {{ musicStore.missingCount }} fehlen
+                    · {{ $t('audioPlayer.missingCount', {count: musicStore.missingCount}) }}
                   </span>
                 </div>
 
@@ -581,7 +587,7 @@
                     :options="viewOptions"
                     emit-value
                     map-options
-                    label="Ansicht"
+                    :label="$t('audioPlayer.view')"
                     class="q-mb-sm"
                   />
 
@@ -590,7 +596,7 @@
                     :options="edgeOptions"
                     emit-value
                     map-options
-                    label="Rand-Design"
+                    :label="$t('audioPlayer.edgeDesign')"
                   />
                 </template>
 
@@ -598,7 +604,7 @@
 
                 <!-- Fallback: einzelne Datei ohne Ordner spielen -->
                 <q-file
-                  label="Audiodatei auswählen"
+                  :label="$t('audioPlayer.chooseAudioFile')"
                   accept="audio/*"
                   outlined
                   dense
@@ -606,7 +612,7 @@
                 />
               </div>
             </q-menu>
-            <q-tooltip>Einstellungen</q-tooltip>
+            <q-tooltip>{{ $t('global.label.settings') }}</q-tooltip>
           </q-btn>
 
           <!-- Groß/Klein umschalten (Chevron zeigt die Aufklapp-Richtung) -->
@@ -618,10 +624,10 @@
             :ripple="false"
             class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__collapse-btn"
             :icon="view === 'small' ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-            :aria-label="view === 'small' ? 'Große Ansicht' : 'Kleine Ansicht'"
+            :aria-label="view === 'small' ? $t('audioPlayer.largeView') : $t('audioPlayer.smallView')"
             @click="toggleExpandedView"
           >
-            <q-tooltip>{{ view === 'small' ? 'Große Ansicht' : 'Kleine Ansicht' }}</q-tooltip>
+            <q-tooltip>{{ view === 'small' ? $t('audioPlayer.largeView') : $t('audioPlayer.smallView') }}</q-tooltip>
           </q-btn>
 
           <!-- An den Rand schieben (nur Overlay) -->
@@ -633,10 +639,10 @@
             :ripple="false"
             class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__dock-btn"
             icon="mdi-chevron-right"
-            aria-label="Player an den Rand schieben"
+            :aria-label="$t('audioPlayer.dockPlayerAria')"
             @click="toggleDocked"
           >
-            <q-tooltip>An den Rand schieben</q-tooltip>
+            <q-tooltip>{{ $t('audioPlayer.dockPlayer') }}</q-tooltip>
           </q-btn>
 
           <!-- Close: nur Leiste ausblenden oder Player stoppen -->
@@ -652,6 +658,7 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 import {useRoute, useRouter} from 'vue-router'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useMediaFocus} from '@/composables/useMediaFocus'
@@ -676,6 +683,7 @@ import {
 } from '@/composables/useMusicNavigation'
 
 const $q = useQuasar()
+const {t} = useI18n()
 const route = useRoute()
 const router = useRouter()
 const narratorUi = useStoreNarratorUi()
@@ -746,7 +754,9 @@ const {
   playQueue,
   queueOrigin,
   openPlayer,
-  focusPlayerRequest
+  focusPlayerRequest,
+  requestQueueFocus,
+  isCurrentQueueIndex
 } = useMusicPlayer()
 
 const {
@@ -918,11 +928,11 @@ const configStore = useStoreConfig()
 
 const VIEW_VALUES = ['full', 'small', 'mini']
 
-const viewOptions = [
-  {value: 'full', label: 'Groß'},
-  {value: 'small', label: 'Klein'},
-  {value: 'mini', label: 'Minimiert'}
-]
+const viewOptions = computed(() => [
+  {value: 'full', label: t('audioPlayer.viewFull')},
+  {value: 'small', label: t('audioPlayer.viewSmall')},
+  {value: 'mini', label: t('audioPlayer.viewMini')}
+])
 
 const view = computed({
   get: () => {
@@ -1240,12 +1250,12 @@ const volumeMenuMode = computed(
   () => view.value !== 'full' || isCompactVolume.value
 )
 
-const edgeOptions = [
-  {value: 'fade', label: 'Verlauf'},
-  {value: 'soft', label: 'Weich'},
-  {value: 'classic', label: 'Klassisch'},
-  {value: 'hard', label: 'Harte Kante'}
-]
+const edgeOptions = computed(() => [
+  {value: 'fade', label: t('audioPlayer.edgeFade')},
+  {value: 'soft', label: t('audioPlayer.edgeSoft')},
+  {value: 'classic', label: t('audioPlayer.edgeClassic')},
+  {value: 'hard', label: t('audioPlayer.edgeHard')}
+])
 
 // Wird der Player geschlossen, ist die nächste Öffnung wieder mittig.
 watch(isPlayerVisible, visible => {
@@ -1330,10 +1340,10 @@ const libraryTarget = computed(() => {
 // Button-Ziel hängt am Zustand: auf /music minimiert er zurück.
 const musicViewTooltip = computed(() => {
   if (onMusicPage.value) {
-    return 'Player minimieren'
+    return t('audioPlayer.minimizePlayer')
   }
 
-  return 'Zur Music-Page'
+  return t('audioPlayer.backToMusicPage')
 })
 
 /*
@@ -1484,6 +1494,25 @@ function goToMusicPage() {
   if (!onMusicPage.value) {
     router.push(MUSIC_PAGE_PATH)
   }
+}
+
+/*
+ * Queue-Eintrag anklicken: Der laufende Titel wird nicht neu gestartet.
+ * Stattdessen öffnet sich die Music-Page (Wiedergabeliste rechts) und
+ * scrollt zum aktuellen Eintrag; andere Titel wechseln normal.
+ */
+function selectQueueTrack(index) {
+  if (isCurrentQueueIndex(index)) {
+    requestQueueFocus()
+
+    if (!onMusicPage.value) {
+      router.push(MUSIC_PAGE_PATH)
+    }
+
+    return
+  }
+
+  void playQueue(queue.value, index, queueLabel.value)
 }
 
 // Leerer Player: Play-Button wird zum Direktzugang zur Musikbibliothek.

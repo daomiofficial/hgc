@@ -6,7 +6,7 @@
     <!-- THUMBNAIL -->
     <img
       :src="thumbnailUrl"
-      :alt="videoTitle || 'Video'"
+      :alt="videoTitle || $t('videoLibrary.thumbnailAlt')"
       class="video-thumbnail__image"
     >
 

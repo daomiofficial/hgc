@@ -7,11 +7,11 @@
       <q-card-section class="row items-center">
         <div>
           <div class="text-h6">
-            Rezepte
+            {{ $t('nutrition.recipeLibrary.title') }}
           </div>
 
           <div class="text-caption recipe-library__hint">
-            Eigene Rezepte verwalten – nur deine Rezepte, ohne BLS-Lebensmittel.
+            {{ $t('nutrition.recipeLibrary.hint') }}
           </div>
         </div>
 
@@ -37,7 +37,7 @@
             dense
             clearable
             hide-bottom-space
-            label="Rezept suchen"
+            :label="$t('nutrition.recipeLibrary.search')"
             class="col"
           />
 
@@ -46,7 +46,7 @@
             no-caps
             color="primary"
             icon="mdi-plus"
-            label="Neu"
+            :label="$t('nutrition.recipeLibrary.new')"
             @click="openNewRecipe"
           />
         </div>
@@ -67,7 +67,9 @@
 
               <q-item-label caption>
                 {{ recipe.ingredients.length }}
-                {{ recipe.ingredients.length === 1 ? 'Zutat' : 'Zutaten' }} ·
+                {{ recipe.ingredients.length === 1
+                  ? $t('nutrition.page.ingredientSingular')
+                  : $t('nutrition.page.ingredientPlural') }} ·
                 {{ formatNumber(recipeTotalGrams(recipe)) }} g
               </q-item-label>
             </q-item-section>
@@ -82,7 +84,7 @@
                   class="toolbar-btn"
                   @click="openEditRecipe(recipe)"
                 >
-                  <q-tooltip>Rezept bearbeiten</q-tooltip>
+                  <q-tooltip>{{ $t('nutrition.recipeLibrary.edit') }}</q-tooltip>
                 </q-btn>
 
                 <q-btn
@@ -94,7 +96,7 @@
                   class="toolbar-btn"
                   @click="confirmDelete(recipe)"
                 >
-                  <q-tooltip>Rezept löschen</q-tooltip>
+                  <q-tooltip>{{ $t('nutrition.recipeLibrary.delete') }}</q-tooltip>
                 </q-btn>
               </div>
             </q-item-section>
@@ -105,7 +107,9 @@
           v-else
           class="text-caption recipe-library__empty"
         >
-          {{ search.trim() ? 'Kein Rezept gefunden.' : 'Noch keine Rezepte angelegt.' }}
+          {{ search.trim()
+            ? $t('nutrition.recipeLibrary.noResults')
+            : $t('nutrition.recipeLibrary.empty') }}
         </div>
       </q-card-section>
     </q-card>
@@ -120,6 +124,7 @@
 <script setup>
 import {computed, ref} from 'vue'
 import {useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import {useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {recipeTotalGrams} from '@/services/nutrition/nutritionRecipeModel'
@@ -137,6 +142,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const $q = useQuasar()
+const {t, locale} = useI18n()
 const store = useStoreNutrition()
 
 const search = ref('')
@@ -164,15 +170,15 @@ function openEditRecipe(recipe) {
 
 function confirmDelete(recipe) {
   $q.dialog({
-    title: 'Rezept löschen',
-    message: `„${recipe.title}“ wirklich löschen? Bereits eingetragene Tages-Einträge bleiben als Kopie erhalten.`,
+    title: t('nutrition.recipeLibrary.deleteTitle'),
+    message: t('nutrition.recipeLibrary.deleteMessage', {title: recipe.title}),
     cancel: {
       flat: true,
-      label: 'Abbrechen'
+      label: t('global.label.cancel')
     },
     ok: {
       color: 'negative',
-      label: 'Löschen',
+      label: t('global.label.delete'),
       unelevated: true
     },
     persistent: true
@@ -184,7 +190,7 @@ function confirmDelete(recipe) {
 function formatNumber(value) {
   const parsed = Number(value)
 
-  return new Intl.NumberFormat('de-DE', {
+  return new Intl.NumberFormat(locale.value === 'de' ? 'de-DE' : 'en-US', {
     maximumFractionDigits: 1
   }).format(Number.isFinite(parsed) ? Math.max(0, parsed) : 0)
 }

@@ -28,6 +28,9 @@ export const STORAGE_KEYS = {
   // Zusatzseiten der RLG-Seite (links/rechts). Absichtlich ein eigener Key:
   // `rlg.page` bleibt das unveränderte Array der Hauptseite (Bestand + Sync).
   rlgPages: 'rlg.pages',
+  // Dailies-/Heute-Seite (`/dailies`): eigenes Modul-Layout, getrennt von
+  // `rlg.page`/`rlg.pages`. Module in derselben Eintragsform `{id,type,data}`.
+  dailiesPage: 'hgc-dailies-page',
   rlgSettings: 'rlg.settings',
   questStatistics: 'hgc-quest-statistics',
   skilltrees: 'hgc-skilltrees',

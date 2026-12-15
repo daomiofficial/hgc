@@ -3,7 +3,7 @@
 
     <!-- HEADER -->
     <wrapper-card>
-      <wrapper-header :title="'Statistics'">
+      <wrapper-header :title="$t('statistics.page.title')">
         <template #info>
           <StatisticsPageInfo/>
         </template>
@@ -18,28 +18,28 @@
         >
           <q-tab
             name="character"
-            label="Charakter"
+            :label="$t('statistics.page.tabs.character')"
           />
 
           <q-tab
             name="workout"
-            label="Workout"
+            :label="$t('statistics.page.tabs.workout')"
           />
 
           <q-tab
             name="todo"
-            label="ToDo"
+            :label="$t('statistics.page.tabs.todo')"
           />
 
           <q-tab
             name="nutrition"
-            label="Ernährung"
+            :label="$t('statistics.page.tabs.nutrition')"
           />
 
           <!-- Fünfter Tab: Bewegungs-Aktivitäten. -->
           <q-tab
             name="activities"
-            label="Aktivitäten"
+            :label="$t('statistics.page.tabs.activities')"
           />
         </q-tabs>
 
@@ -54,11 +54,11 @@
           color="primary"
           class="toolbar-btn"
           icon="mdi-target"
-          :label="compactTabs ? undefined : 'Ziele'"
+          :label="compactTabs ? undefined : $t('statistics.page.goals')"
           @click="goalsDialogVisible = true"
         >
           <q-tooltip v-if="compactTabs">
-            Ziele
+            {{ $t('statistics.page.goals') }}
           </q-tooltip>
         </q-btn>
       </q-card-section>
@@ -77,36 +77,36 @@
           >
             <q-tab
               name="raw"
-              label="Rohdaten"
+              :label="$t('statistics.page.rawData')"
             />
 
             <q-tab
               name="day"
-              label="Tag"
+              :label="$t('statistics.page.day')"
             />
 
             <q-tab
               name="week"
-              label="Woche"
+              :label="$t('statistics.page.week')"
             />
 
             <q-tab
               name="week-bars"
               icon="mdi-chart-bar"
-              :label="compactTabs ? undefined : 'Balkendiagramm'"
+              :label="compactTabs ? undefined : $t('statistics.page.barChart')"
             >
               <q-tooltip v-if="compactTabs">
-                Balkendiagramm
+                {{ $t('statistics.page.barChart') }}
               </q-tooltip>
             </q-tab>
 
             <q-tab
               name="week-line"
               icon="mdi-chart-line"
-              :label="compactTabs ? undefined : 'Liniendiagramm'"
+              :label="compactTabs ? undefined : $t('statistics.page.lineChart')"
             >
               <q-tooltip v-if="compactTabs">
-                Liniendiagramm
+                {{ $t('statistics.page.lineChart') }}
               </q-tooltip>
             </q-tab>
 
@@ -177,7 +177,7 @@
                 @click="enableWorkoutDrag = !enableWorkoutDrag"
               >
                 <q-tooltip :delay="300">
-                  {{ enableWorkoutDrag ? 'Lock editing' : 'Unlock editing' }}
+                  {{ enableWorkoutDrag ? $t('statistics.page.lockEditing') : $t('statistics.page.unlockEditing') }}
                 </q-tooltip>
               </q-btn>
 
@@ -191,7 +191,7 @@
                 @click="openAddEntryDialog(getLocalDateKey(selectedDate))"
               >
                 <q-tooltip>
-                  Add workout
+                  {{ $t('statistics.page.addWorkout') }}
                 </q-tooltip>
               </q-btn>
             </div>
@@ -201,8 +201,7 @@
               v-if="enableWorkoutDrag"
               class="text-caption text-grey q-mb-sm"
             >
-              Einträge per Drag verschieben. Über die Tagesgrenze
-              hinausziehen, um den Tag zu wechseln.
+              {{ $t('statistics.page.dragHint') }}
             </div>
 
             <!-- SCROLLABLE STATISTICS LIST -->
@@ -240,7 +239,7 @@
 
                     <!-- DRAG HANDLE -->
                     <q-item-section
-                      v-if="enableWorkoutDrag"
+                      v-if="enableWorkoutDrag && entry.source !== 'challenge'"
                       side
                     >
                       <q-icon
@@ -262,7 +261,7 @@
                               v-if="entry.count > 0"
                               class="statistics-skill-part"
                             >
-                              {{ entry.count }} Reps
+                              {{ entry.count }} {{ $t('workoutBuilder.reps') }}
                             </span>
 
                             <q-btn
@@ -271,9 +270,9 @@
                               dense
                               no-caps
                               class="statistics-skill-part statistics-minutes-btn"
-                              :aria-label="`Wissens-Minuten anpassen (${entry.minutes})`"
+                              :aria-label="$t('statistics.page.adjustKnowledgeAria', {minutes: entry.minutes})"
                             >
-                              {{ entry.minutes }} min Wissen
+                              {{ $t('statistics.page.minKnowledge', {count: entry.minutes}) }}
 
                               <!-- Minuten direkt in der Statistik ändern -->
                               <CounterPopup
@@ -290,9 +289,9 @@
                               dense
                               no-caps
                               class="statistics-skill-part statistics-minutes-btn statistics-minutes-btn--workout"
-                              :aria-label="`Workout-Minuten anpassen (${entry.workoutMinutes})`"
+                              :aria-label="$t('statistics.page.adjustWorkoutAria', {minutes: entry.workoutMinutes})"
                             >
-                              {{ entry.workoutMinutes }} min Workout
+                              {{ $t('statistics.page.minWorkout', {count: entry.workoutMinutes}) }}
 
                               <CounterPopup
                                 :value="entry.workoutMinutes"
@@ -337,7 +336,7 @@
                           <template v-if="entry.type === 'skill'">
                             <template v-if="entry.count > 0">
                               {{ formatSkillTotal(entry) }}
-                              ({{ entry.duration }} s/Rep)
+                              ({{ entry.duration }} {{ $t('workoutBuilder.repDurationShort') }})
                             </template>
                           </template>
 
@@ -346,7 +345,7 @@
                             <template v-if="entry.count > 0">
                               {{ formatSkillTotal(entry) }}
                               <template v-if="entry.duration">
-                                ({{ entry.duration }} s/Rep)
+                                ({{ entry.duration }} {{ $t('workoutBuilder.repDurationShort') }})
                               </template>
                             </template>
                           </template>
@@ -371,7 +370,7 @@
 
                     <!-- CONTROLS -->
                     <q-item-section
-                      v-if="enableWorkoutDrag"
+                      v-if="enableWorkoutDrag && entry.source !== 'challenge'"
                       side
                     >
                       <div class="statistics-controls">
@@ -385,7 +384,7 @@
                           @click.stop="decreaseCount(day.date, entry.id)"
                         >
                           <q-tooltip>
-                            Remove one
+                            {{ $t('statistics.page.removeOne') }}
                           </q-tooltip>
                         </q-btn>
 
@@ -397,7 +396,7 @@
                           @click.stop="increaseCount(day.date, entry.id)"
                         >
                           <q-tooltip>
-                            Add one
+                            {{ $t('statistics.page.addOne') }}
                           </q-tooltip>
                         </q-btn>
 
@@ -409,10 +408,27 @@
                           @click.stop="deleteEntry(day.date, entry.id)"
                         >
                           <q-tooltip>
-                            Delete entry
+                            {{ $t('statistics.page.deleteEntry') }}
                           </q-tooltip>
                         </q-btn>
 
+                      </div>
+                    </q-item-section>
+
+                    <q-item-section
+                      v-else-if="enableWorkoutDrag && entry.source === 'challenge'"
+                      side
+                    >
+                      <div class="statistics-controls">
+                        <q-icon
+                          name="mdi-lock-outline"
+                          size="16px"
+                          class="text-grey-6"
+                        >
+                          <q-tooltip>
+                            {{ $t('ChallengesPage.challenge.statsManaged') }}
+                          </q-tooltip>
+                        </q-icon>
                       </div>
                     </q-item-section>
 
@@ -425,7 +441,7 @@
                 v-if="!enableWorkoutDrag && workoutStatisticsByDay.length === 0"
                 class="text-grey"
               >
-                No workouts tracked yet.
+                {{ $t('statistics.page.noWorkouts') }}
               </div>
 
             </div>
@@ -483,7 +499,7 @@
                   no-caps
                   class="text-grey toolbar-btn"
                   size="sm"
-                  label="Aktivitäten"
+                  :label="$t('statistics.page.activities')"
                   :icon="expandedDays[day.date] ? 'expand_less' : 'expand_more'"
                   @click="toggleDayDetails(day.date)"
                 />
@@ -529,7 +545,7 @@
               v-if="workoutStatisticsByDay.length === 0"
               class="text-grey"
             >
-              No workouts tracked yet.
+              {{ $t('statistics.page.noWorkouts') }}
             </div>
 
           </q-card-section>
@@ -580,7 +596,7 @@
               <div class="q-mt-md">
 
                 <div class="text-caption text-grey q-mb-xs">
-                  Tage
+                  {{ $t('statistics.page.days') }}
                 </div>
 
                 <div
@@ -606,7 +622,7 @@
               v-if="workoutStatisticsByWeek.length === 0"
               class="text-grey"
             >
-              No workouts tracked yet.
+              {{ $t('statistics.page.noWorkouts') }}
             </div>
 
           </q-card-section>
@@ -626,7 +642,7 @@
               outlined
               dense
               options-dense
-              label="Kategorie-Ansicht"
+              :label="$t('statistics.page.categoryView')"
               style="width: 240px; max-width: 100%"
             />
           </q-card-section>
@@ -725,26 +741,26 @@
           >
             <q-tab
               name="raw"
-              label="Rohdaten"
+              :label="$t('statistics.page.rawData')"
             />
 
             <q-tab
               name="week-bars"
               icon="mdi-chart-bar"
-              :label="compactTabs ? undefined : 'Balkendiagramm'"
+              :label="compactTabs ? undefined : $t('statistics.page.barChart')"
             >
               <q-tooltip v-if="compactTabs">
-                Balkendiagramm
+                {{ $t('statistics.page.barChart') }}
               </q-tooltip>
             </q-tab>
 
             <q-tab
               name="week-line"
               icon="mdi-chart-line"
-              :label="compactTabs ? undefined : 'Liniendiagramm'"
+              :label="compactTabs ? undefined : $t('statistics.page.lineChart')"
             >
               <q-tooltip v-if="compactTabs">
-                Liniendiagramm
+                {{ $t('statistics.page.lineChart') }}
               </q-tooltip>
             </q-tab>
 
@@ -815,7 +831,7 @@
                 @click="enableTodoDrag = !enableTodoDrag"
               >
                 <q-tooltip :delay="300">
-                  {{ enableTodoDrag ? 'Lock editing' : 'Unlock editing' }}
+                  {{ enableTodoDrag ? $t('statistics.page.lockEditing') : $t('statistics.page.unlockEditing') }}
                 </q-tooltip>
               </q-btn>
 
@@ -826,8 +842,7 @@
               v-if="enableTodoDrag"
               class="text-caption text-grey q-mb-sm"
             >
-              Einträge per Drag verschieben. Über die Tagesgrenze
-              hinausziehen, um den Tag zu wechseln.
+              {{ $t('statistics.page.dragHint') }}
             </div>
 
             <!-- SCROLLABLE TO-DO LIST -->
@@ -908,7 +923,7 @@
                           @click.stop="storeQuestStatistics.deleteEntry(day.date, entry.id)"
                         >
                           <q-tooltip>
-                            Delete entry
+                            {{ $t('statistics.page.deleteEntry') }}
                           </q-tooltip>
                         </q-btn>
 
@@ -925,7 +940,7 @@
                 v-if="!enableTodoDrag && questStatisticsByDay.length === 0"
                 class="text-grey"
               >
-                No ToDos tracked yet.
+                {{ $t('statistics.page.noTodos') }}
               </div>
 
             </div>
@@ -944,12 +959,12 @@
             >
               <WeeklyBarChart
                 :week="range"
-                :summary="`Gesamt: ${formatTodoCount(range.totalTodos)}`"
+                :summary="$t('statistics.page.total', {value: formatTodoCount(range.totalTodos)})"
                 :format-value="formatTodoCount"
                 :goal="todoDailyGoal"
                 :period="todoPeriod"
                 integer-ticks
-                aria-label="Erledigte ToDos pro Tag"
+                :aria-label="$t('statistics.page.todosPerDayAria')"
               />
               <q-separator class="q-mt-md"/>
             </div>
@@ -974,12 +989,12 @@
             >
               <WeeklyLineChart
                 :week="range"
-                :summary="`Gesamt: ${formatTodoCount(range.totalTodos)}`"
+                :summary="$t('statistics.page.total', {value: formatTodoCount(range.totalTodos)})"
                 :format-value="formatTodoCount"
                 :goal="todoDailyGoal"
                 :period="todoPeriod"
                 integer-ticks
-                aria-label="Erledigte ToDos pro Tag"
+                :aria-label="$t('statistics.page.todosPerDayAria')"
               />
               <q-separator class="q-mt-md"/>
             </div>
@@ -1047,7 +1062,7 @@
             outlined
             dense
             options-dense
-            label="Ansicht"
+            :label="$t('statistics.page.nutrition.view')"
             class="nutrition-control nutrition-control--view"
             @update:model-value="onNutritionViewChange"
           />
@@ -1060,7 +1075,7 @@
             outlined
             dense
             options-dense
-            label="Skala"
+            :label="$t('statistics.page.nutrition.scale')"
             class="nutrition-control nutrition-control--scale"
           />
 
@@ -1069,7 +1084,7 @@
             dense
             no-caps
             icon="mdi-tune-variant"
-            label="Reihen"
+            :label="$t('statistics.page.nutrition.series')"
             class="toolbar-btn nutrition-control--series"
             @click="openSeriesDialog()"
           />
@@ -1082,7 +1097,7 @@
             text-color="white"
             class="nutrition-series-warning"
           >
-            {{ viewSeriesKeys.length }} Reihen
+            {{ $t('statistics.page.nutrition.seriesCount', {count: viewSeriesKeys.length}) }}
           </q-chip>
         </q-card-section>
 
@@ -1092,7 +1107,7 @@
           <div class="row items-center q-mb-md">
             <div>
               <div class="text-h6">
-                Verlauf
+                {{ $t('statistics.page.nutrition.history') }}
               </div>
 
               <div class="text-caption text-grey">
@@ -1107,7 +1122,7 @@
               class="text-right"
             >
               <div class="text-caption text-grey">
-                Ø Kalorien
+                {{ $t('statistics.page.nutrition.averageCalories') }}
               </div>
 
               <div class="text-subtitle1">
@@ -1128,40 +1143,39 @@
             v-else
             class="text-grey"
           >
-            Lade Daten …
+            {{ $t('statistics.page.nutrition.loading') }}
           </div>
 
           <div
             v-if="!nutritionLoading && viewSeriesKeys.length === 0"
             class="text-grey q-mt-sm"
           >
-            Keine Reihen ausgewählt – über „Reihen“ auswählen.
+            {{ $t('statistics.page.nutrition.noSeriesSelected') }}
           </div>
 
           <div
             v-if="needsMicroData && !nutritionLoading"
             class="text-caption text-grey q-mt-sm"
           >
-            Mikronährstoffe
+            {{ $t('statistics.page.nutrition.micros') }}
             {{ nutritionScale === 'percent'
-              ? 'in % des jeweiligen Referenzwerts'
-              : 'in Referenz-Einheit' }}
-            (Bereich/DGE bzw. EU-NRV); fehlende Angaben zählen als 0.
+              ? $t('statistics.page.nutrition.microsPercent')
+              : $t('statistics.page.nutrition.microsUnit') }}
+            {{ $t('statistics.page.nutrition.microsHint') }}
           </div>
 
           <div
             v-if="nutritionScale === 'absolute' && hasMixedUnits && !nutritionLoading"
             class="text-caption text-grey q-mt-xs"
           >
-            Absolute Werte mit verschiedenen Einheiten (kcal, g, mg, µg)
-            teilen sich eine Achse.
+            {{ $t('statistics.page.nutrition.mixedUnitsHint') }}
           </div>
 
           <div
             v-if="needsMicroData && nutritionReferencesError"
             class="text-caption text-negative q-mt-xs"
           >
-            Referenzwerte konnten nicht geladen werden.
+            {{ $t('statistics.page.nutrition.referencesError') }}
           </div>
 
           <!-- HEATMAP (optional, folgt den sichtbaren Reihen) -->
@@ -1189,7 +1203,7 @@
             v-if="!nutritionLoading && !nutritionHasData"
             class="text-grey q-mt-sm"
           >
-            Für diesen Zeitraum sind noch keine Einträge vorhanden.
+            {{ $t('statistics.page.nutrition.noEntries') }}
           </div>
 
           <!-- PER-DAY NUMBERS -->
@@ -1198,7 +1212,7 @@
             class="q-mt-lg"
           >
             <div class="text-caption text-grey q-mb-xs">
-              Tageswerte
+              {{ $t('statistics.page.nutrition.dailyValues') }}
             </div>
 
             <div class="nutrition-day-list">
@@ -1227,7 +1241,7 @@
       <wrapper-card>
         <q-card-section>
           <div class="activities-title">
-            movement activity
+            {{ $t('statistics.page.activitiesTitle') }}
           </div>
 
           <div class="activities-bars">
@@ -1242,7 +1256,10 @@
                 </span>
 
                 <span class="activities-bar__value">
-                  {{ row.minutes }} out of: {{ row.goal }} min/W
+                  {{ $t('statistics.page.activitiesProgress', {
+                    minutes: row.minutes,
+                    goal: row.goal
+                  }) }}
                 </span>
               </div>
 
@@ -1284,11 +1301,11 @@
         <q-card-section class="row items-start q-pb-sm">
           <div>
             <div class="text-h6">
-              Nährwert-Reihen
+              {{ $t('statistics.page.seriesDialog.title') }}
             </div>
 
             <div class="text-caption text-grey">
-              Kalorien-, Makro- und Mikro-Werte frei kombinieren.
+              {{ $t('statistics.page.seriesDialog.caption') }}
             </div>
           </div>
 
@@ -1311,7 +1328,7 @@
             flat
             dense
             no-caps
-            label="Alle"
+            :label="$t('statistics.page.seriesDialog.all')"
             class="toolbar-btn"
             @click="selectAllSeries"
           />
@@ -1320,7 +1337,7 @@
             flat
             dense
             no-caps
-            label="Basis"
+            :label="$t('statistics.page.seriesDialog.base')"
             class="toolbar-btn"
             @click="selectBaseSeries"
           />
@@ -1329,7 +1346,7 @@
             flat
             dense
             no-caps
-            label="Alle Mikros"
+            :label="$t('statistics.page.seriesDialog.allMicros')"
             class="toolbar-btn"
             @click="selectAllMicros"
           />
@@ -1338,7 +1355,7 @@
             flat
             dense
             no-caps
-            label="Keine Mikros"
+            :label="$t('statistics.page.seriesDialog.noMicros')"
             class="toolbar-btn"
             @click="clearMicros"
           />
@@ -1347,7 +1364,7 @@
             flat
             dense
             no-caps
-            label="Keine"
+            :label="$t('statistics.page.seriesDialog.none')"
             class="toolbar-btn"
             @click="clearSeries"
           />
@@ -1358,7 +1375,7 @@
         <q-card-section class="series-dialog__body">
           <div class="series-group">
             <div class="series-group__title">
-              Kalorien & Makros
+              {{ $t('statistics.page.seriesDialog.caloriesMacros') }}
             </div>
 
             <div class="series-group__items">
@@ -1376,7 +1393,7 @@
 
           <div class="series-group">
             <div class="series-group__title">
-              Vitamine
+              {{ $t('statistics.page.seriesDialog.vitamins') }}
             </div>
 
             <div class="series-group__items">
@@ -1394,7 +1411,7 @@
 
           <div class="series-group">
             <div class="series-group__title">
-              Mengen- & Spurenelemente
+              {{ $t('statistics.page.seriesDialog.minerals') }}
             </div>
 
             <div class="series-group__items">
@@ -1415,7 +1432,7 @@
 
         <q-card-actions class="series-dialog__footer">
           <span class="text-caption text-grey">
-            {{ seriesDraft.length }} Reihen
+            {{ $t('statistics.page.nutrition.seriesCount', {count: seriesDraft.length}) }}
           </span>
 
           <span
@@ -1423,7 +1440,7 @@
             class="text-caption text-orange-9 row items-center q-gutter-xs q-ml-sm"
           >
             <q-icon name="mdi-alert-outline" size="14px"/>
-            Viele Linien
+            {{ $t('statistics.page.seriesDialog.manyLines') }}
           </span>
 
           <q-space/>
@@ -1431,7 +1448,7 @@
           <q-btn
             flat
             no-caps
-            label="Abbrechen"
+            :label="$t('global.label.cancel')"
             class="toolbar-btn"
             v-close-popup
           />
@@ -1440,7 +1457,7 @@
             unelevated
             no-caps
             color="primary"
-            label="Fertig"
+            :label="$t('statistics.page.done')"
             @click="applySeriesDraft"
           />
         </q-card-actions>
@@ -1453,7 +1470,7 @@
 
         <q-card-section class="row items-center">
           <div class="text-h6">
-            Add workout
+            {{ $t('statistics.page.addWorkout') }}
           </div>
 
           <q-space/>
@@ -1474,8 +1491,8 @@
             v-model="newEntryText"
             outlined
             autofocus
-            label="Activity"
-            placeholder="e.g. 5km jogged"
+            :label="$t('statistics.page.addDialog.activity')"
+            :placeholder="$t('statistics.page.addDialog.placeholder')"
             @keyup.enter="addTextEntry"
           />
         </q-card-section>
@@ -1483,13 +1500,13 @@
         <q-card-actions align="right">
           <q-btn
             flat
-            label="Cancel"
+            :label="$t('global.label.cancel')"
             @click="closeAddEntryDialog"
           />
 
           <q-btn
             color="primary"
-            label="Add"
+            :label="$t('statistics.page.addDialog.add')"
             @click="addTextEntry"
           />
         </q-card-actions>
@@ -1622,17 +1639,17 @@ watch(
 
 // Ansichten für den Ernährung-Verlauf. Die ersten vier sind Presets;
 // 'custom' nutzt die frei gewählten Reihen (nutritionSeries).
-const NUTRITION_VIEW_OPTIONS = Object.freeze([
-  {label: 'Nur kcal', value: 'kcal'},
-  {label: 'Makros', value: 'macros'},
-  {label: 'Makros & kcal', value: 'macros-kcal'},
-  {label: 'Nur Mikros', value: 'micros'},
-  {label: 'Benutzerdefiniert', value: 'custom'}
+const NUTRITION_VIEW_OPTIONS = computed(() => [
+  {label: t('statistics.page.nutrition.views.kcal'), value: 'kcal'},
+  {label: t('statistics.page.nutrition.views.macros'), value: 'macros'},
+  {label: t('statistics.page.nutrition.views.macrosKcal'), value: 'macros-kcal'},
+  {label: t('statistics.page.nutrition.views.micros'), value: 'micros'},
+  {label: t('statistics.page.nutrition.views.custom'), value: 'custom'}
 ])
 
-const NUTRITION_SCALE_OPTIONS = Object.freeze([
-  {label: '% Referenz', value: 'percent'},
-  {label: 'Absolut', value: 'absolute'}
+const NUTRITION_SCALE_OPTIONS = computed(() => [
+  {label: t('statistics.page.nutrition.scales.percent'), value: 'percent'},
+  {label: t('statistics.page.nutrition.scales.absolute'), value: 'absolute'}
 ])
 
 // Katalog der einzeln wählbaren Reihen (v2) – Basis + Mikros.
@@ -1703,7 +1720,9 @@ const workoutDailyGoal = computed(() => {
   return minutes > 0
     ? {
         value: minutes,
-        label: `Ziel ${formatDuration(minutes * 60)}`
+        label: t('statistics.page.goalLabel', {
+          value: formatDuration(minutes * 60)
+        })
       }
     : null
 })
@@ -1714,7 +1733,9 @@ const todoDailyGoal = computed(() => {
   return count > 0
     ? {
         value: count,
-        label: `Ziel ${formatTodoCount(count)}`
+        label: t('statistics.page.goalLabel', {
+          value: formatTodoCount(count)
+        })
       }
     : null
 })
@@ -1945,7 +1966,9 @@ const workoutCategoryOptions = computed(() => {
   const categoryOptions = [...categories]
     .sort((a, b) => a.localeCompare(b, 'de'))
     .map((category, index) => ({
-      label: category,
+      label: category === 'Sonstiges'
+        ? t('statistics.page.otherCategory')
+        : category,
       value: category,
       color: WORKOUT_CATEGORY_COLORS[
         index % WORKOUT_CATEGORY_COLORS.length
@@ -1954,11 +1977,11 @@ const workoutCategoryOptions = computed(() => {
 
   return [
     {
-      label: 'Alle Kategorien',
+      label: t('statistics.page.allCategories'),
       value: WORKOUT_ALL_CATEGORIES
     },
     {
-      label: 'Alle Kategorien (aufgeteilt)',
+      label: t('statistics.page.allCategoriesSplit'),
       value: WORKOUT_SPLIT_CATEGORIES
     },
     ...categoryOptions
@@ -2056,19 +2079,19 @@ const workoutChartEmptyMessage = computed(() => {
 
   if (workoutCategory.value === WORKOUT_ALL_CATEGORIES) {
     return isMonth
-      ? 'Keine Workouts in diesem Monat.'
-      : 'No workouts tracked yet.'
+      ? t('statistics.page.noWorkoutsMonth')
+      : t('statistics.page.noWorkouts')
   }
 
   if (workoutCategory.value === WORKOUT_SPLIT_CATEGORIES) {
     return isMonth
-      ? 'Keine Workouts in diesem Monat.'
-      : 'Keine Workouts in dieser Woche.'
+      ? t('statistics.page.noWorkoutsMonth')
+      : t('statistics.page.noWorkoutsWeek')
   }
 
   return isMonth
-    ? 'Keine Workouts in dieser Kategorie in diesem Monat.'
-    : 'Keine Workouts in dieser Kategorie.'
+    ? t('statistics.page.noWorkoutsCategoryMonth')
+    : t('statistics.page.noWorkoutsCategory')
 })
 
 const questStatisticsByDay = computed(() => (
@@ -2129,8 +2152,8 @@ const questChartWeeks = computed(() => (
 
 const questChartEmptyMessage = computed(() => (
   todoPeriod.value === 'month'
-    ? 'Keine ToDos in diesem Monat.'
-    : 'No ToDos tracked yet.'
+    ? t('statistics.page.noTodosMonth')
+    : t('statistics.page.noTodos')
 ))
 
 // region HEATMAP STATISTICS
@@ -3055,11 +3078,11 @@ function getDateLabel(date) {
   )
 
   if (date === today) {
-    return 'Today'
+    return t('statistics.page.today')
   }
 
   if (date === yesterday) {
-    return 'Yesterday'
+    return t('statistics.page.yesterday')
   }
 
   const [year, month, day] = date.split('-')
@@ -3083,7 +3106,9 @@ function formatNumber(value) {
 function formatTodoCount(count) {
   const value = Math.max(0, Math.round(Number(count) || 0))
 
-  return `${value} ${value === 1 ? 'ToDo' : 'ToDos'}`
+  return value === 1
+    ? t('statistics.page.todoCountOne', {value})
+    : t('statistics.page.todoCountMany', {value})
 }
 
 /**
@@ -3196,7 +3221,7 @@ function getWeekLabel(date) {
       ) / 7
     )
 
-  return `KW ${weekNumber}`
+  return t('statistics.page.calendarWeek', {week: weekNumber})
 }
 
 function formatDateRange(startDate, endDate) {
@@ -3251,6 +3276,10 @@ function getWeekdayLabel(date) {
     font-size: 0.75rem;
     opacity: 0.45;
   }
+}
+
+html[lang="en"] .statistics-list--empty::after {
+  content: 'Drop entry here';
 }
 
 /* Heatmap: Zeitraum-Auswahl statt Datumsnavigation. */

@@ -13,7 +13,7 @@
     </template>
 
     <div class="text-body2">
-      Neue Version verfügbar – jetzt neu laden, um sie zu verwenden.
+      {{ $t('pwaUpdate.message') }}
     </div>
 
     <template #action>
@@ -21,14 +21,14 @@
         flat
         dense
         no-caps
-        label="Später"
+        :label="$t('pwaUpdate.later')"
         @click="dismiss"
       />
       <q-btn
         flat
         dense
         no-caps
-        :label="syncActivity ? 'Sync läuft …' : 'Jetzt neu laden'"
+        :label="syncActivity ? $t('pwaUpdate.syncing') : $t('pwaUpdate.reloadNow')"
         :disable="syncActivity"
         @click="reload"
       />

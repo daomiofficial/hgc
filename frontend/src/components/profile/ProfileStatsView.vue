@@ -24,6 +24,7 @@
 
 <script setup>
 import {computed} from 'vue'
+import {useI18n} from 'vue-i18n'
 
 const props = defineProps({
   stats: {
@@ -32,34 +33,36 @@ const props = defineProps({
   }
 })
 
+const {t} = useI18n()
+
 const tiles = computed(() => [
   {
-    label: 'Quests erledigt',
+    label: t('profilePage.statsTiles.questsDone'),
     value: props.stats.quests,
     icon: 'mdi-check-decagram-outline'
   },
   {
-    label: 'Skill-Reps',
+    label: t('profilePage.statsTiles.skillReps'),
     value: props.stats.reps,
     icon: 'mdi-dumbbell'
   },
   {
-    label: 'Trainingszeit',
+    label: t('profilePage.statsTiles.trainingTime'),
     value: props.stats.trainingSecondsLabel,
     icon: 'mdi-timer-outline'
   },
   {
-    label: 'Aktive Tage',
+    label: t('profilePage.statsTiles.activeDays'),
     value: props.stats.activeDays,
     icon: 'mdi-calendar-check-outline'
   },
   {
-    label: 'Gemeisterte Skills',
+    label: t('profilePage.statsTiles.masteredSkills'),
     value: props.stats.masteredSkills,
     icon: 'mdi-star-four-points-outline'
   },
   {
-    label: 'Charakter-XP',
+    label: t('profilePage.statsTiles.characterXp'),
     value: props.stats.xp,
     icon: 'mdi-lightning-bolt-outline'
   }

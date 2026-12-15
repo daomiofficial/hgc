@@ -438,7 +438,7 @@ export const SKILL_TREE_TEMPLATES = [
     id: 'milestones-5',
     label: 'Meilensteine (5)',
     category: 'structure',
-    description: 'Fünf Stufen von links nach rechts',
+    description: 'Fünf Level von links nach rechts',
     icon: 'mdi-flag-checkered',
     build: buildMilestones5
   },

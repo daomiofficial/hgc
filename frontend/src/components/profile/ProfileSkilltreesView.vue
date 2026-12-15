@@ -21,7 +21,7 @@
             v-if="tree.isActive"
             color="primary"
             outline
-            label="aktiv"
+            :label="$t('profilePage.activeBadge')"
             class="profile-trees__active-badge"
           />
         </div>
@@ -32,17 +32,20 @@
           round
           dense
           icon="mdi-arrow-top-right"
-          aria-label="Im Skilltree öffnen"
+          :aria-label="$t('profilePage.openInSkilltree')"
           @click="openTree(tree.id)"
         >
-          <q-tooltip>Im Skilltree öffnen</q-tooltip>
+          <q-tooltip>{{ $t('profilePage.openInSkilltree') }}</q-tooltip>
         </q-btn>
       </div>
 
       <div class="profile-trees__details">
         <div class="profile-trees__meta text-caption text-grey-7">
-          {{ tree.mastered }} / {{ tree.total }} gemeistert
-          · {{ tree.active }} aktiv
+          {{ $t('profilePage.treeMeta', {
+            mastered: tree.mastered,
+            total: tree.total,
+            active: tree.active
+          }) }}
         </div>
 
         <q-linear-progress
@@ -60,7 +63,7 @@
       v-if="focusTrees.length === 0"
       class="text-caption text-grey-7"
     >
-      Noch kein Skilltree vorhanden.
+      {{ $t('profilePage.noSkilltree') }}
     </div>
   </div>
 </template>
@@ -68,21 +71,15 @@
 <script setup>
 import {computed} from 'vue'
 import {useRouter} from 'vue-router'
+import {useI18n} from 'vue-i18n'
 
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
-import {normalizeMasteryMax} from '@/utils/skilltree/skillProgress'
-
-const NON_SKILL_NODE_TYPES = new Set([
-  'header',
-  'externalLink',
-  'subtreeCard',
-  'subtreeFrame',
-  'class'
-])
+import {collectFocusTreeSnapshots} from '@/data/skilltree/focusTrees'
 
 const router = useRouter()
+const {t} = useI18n()
 const skillTreeStore = useSkillTreeStore()
 const settingsStore = useSkillTreeSettingsStore()
 
@@ -96,60 +93,14 @@ const hiddenTreeIds = computed(
   () => new Set(settingsStore.hiddenSkillTrees ?? [])
 )
 
-function treeSnapshot(treeId) {
-  const storedTree = skillTreeStore.savedTrees.trees?.[treeId]
-  const nodes = (storedTree?.nodes ?? catalog.value[treeId]?.skills ?? [])
-    .filter(node => node && !NON_SKILL_NODE_TYPES.has(node.type))
-  const masteryMax = normalizeMasteryMax(
-    storedTree?.masteryMax ?? catalog.value[treeId]?.masteryMax
-  )
-
-  const mastered = nodes.filter(node =>
-    node.state === 'mastered' || Number(node.mastery) >= masteryMax
-  ).length
-
-  const active = nodes.filter(node =>
-    node.state === 'active' || Number(node.mastery) >= masteryMax
-  ).length
-
-  return {
-    id: treeId,
-    title: catalog.value[treeId]?.title ?? treeId,
-    total: nodes.length,
-    mastered,
-    active,
-    progress: nodes.length > 0 ? mastered / nodes.length : 0,
-    isActive: settingsStore.activeSkillTreeId === treeId
-  }
-}
-
-const focusTrees = computed(() => {
-  const validIds = Object.keys(catalog.value)
-    .filter(id => !hiddenTreeIds.value.has(id))
-
-  const activeId = settingsStore.activeSkillTreeId
-  const candidates = [
-    ...(settingsStore.focusViewTreeIds ?? []),
-    activeId,
-    ...validIds
-  ]
-
-  const ids = []
-
-  for (const id of candidates) {
-    if (!id || !validIds.includes(id) || ids.includes(id)) {
-      continue
-    }
-
-    ids.push(id)
-
-    if (ids.length >= 3) {
-      break
-    }
-  }
-
-  return ids.map(treeSnapshot)
-})
+const focusTrees = computed(() => collectFocusTreeSnapshots({
+  catalog: catalog.value,
+  savedTrees: skillTreeStore.savedTrees?.trees ?? {},
+  hiddenTreeIds: hiddenTreeIds.value,
+  activeId: settingsStore.activeSkillTreeId,
+  focusViewTreeIds: settingsStore.focusViewTreeIds,
+  limit: 3
+}))
 
 async function openTree(treeId) {
   settingsStore.activeSkillTreeId = treeId

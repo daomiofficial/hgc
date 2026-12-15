@@ -254,7 +254,12 @@ export const useStoreWorkoutStatistics = defineStore(
 
         // Einheitliche Semantik: `duration` ist die Zeit pro Einheit –
         // Videolänge bei `follow`, Sekunden pro Rep bei Sets/Reps/Skill.
-        const totalDuration = duration * count
+        // Challenge-Dauer-Einträge tragen ihre Sekunden separat.
+        const challengeSeconds = entry?.source === 'challenge' &&
+          entry?.challengeMode === 'duration'
+          ? Math.max(0, Number(entry.challengeSeconds) || 0)
+          : 0
+        const totalDuration = duration * count + challengeSeconds
 
         categories[category] =
           (categories[category] ?? 0) + totalDuration
@@ -688,6 +693,274 @@ export const useStoreWorkoutStatistics = defineStore(
       saveStore()
 
       return newEntry
+    }
+
+    /**
+     * Rundet Dauer-Sekunden auf angezeigte Minuten (2 Dezimalstellen).
+     *
+     * @param {number} seconds Dauer in Sekunden
+     * @returns {number} Minuten
+     */
+    function challengeMinutes(seconds) {
+      const minutes = Math.max(0, Number(seconds) || 0) / 60
+
+      return Math.round(minutes * 100) / 100
+    }
+
+    /**
+     * Sucht den Challenge-Statistik-Eintrag, der einen Marker trägt.
+     *
+     * @param {string} entryId Challenge-Eintrags-ID (Server-ID)
+     * @returns {Object|null} Fundstelle
+     */
+    function findChallengeEntryMarker(entryId) {
+      if (!entryId) {
+        return null
+      }
+
+      for (const [date, entries] of Object.entries(statistics.value)) {
+        if (!Array.isArray(entries)) {
+          continue
+        }
+
+        const index = entries.findIndex(entry => {
+          return entry?.source === 'challenge' &&
+            Array.isArray(entry.challengeMarkers) &&
+            entry.challengeMarkers.some(marker => marker.entryId === entryId)
+        })
+
+        if (index === -1) {
+          continue
+        }
+
+        const entry = entries[index]
+        const markerIndex = entry.challengeMarkers.findIndex(
+          marker => marker.entryId === entryId
+        )
+
+        return {
+          date,
+          entries,
+          index,
+          entry,
+          markerIndex,
+          marker: entry.challengeMarkers[markerIndex]
+        }
+      }
+
+      return null
+    }
+
+    /**
+     * Ist ein Challenge-Eintrag bereits in der Statistik gebucht?
+     *
+     * @param {string} entryId Challenge-Eintrags-ID
+     * @returns {boolean} true = bereits gebucht
+     */
+    function hasChallengeEntryMarker(entryId) {
+      return Boolean(findChallengeEntryMarker(entryId))
+    }
+
+    /**
+     * Bucht einen Challenge-Eintrag in die Workout-Statistik. Die Rewards
+     * werden vorher im Service berechnet und als Snapshot übergeben; jeder
+     * Challenge-Eintrag hinterlässt einen Marker für exaktes Rückbuchen.
+     *
+     * @param {Object} payload Buchungsdaten
+     * @returns {{entry: Object|null, applied: boolean}} Ergebnis
+     */
+    function trackChallengeEntry(payload) {
+      const {
+        challengeId,
+        challengeEntryId,
+        name,
+        category,
+        mode = 'reps',
+        reps = 0,
+        seconds = 0,
+        secondsPerRep = 5,
+        axis = 'workout',
+        skillRef = null,
+        mastery = 0,
+        xp = 0,
+        rewardPerUnit = null
+      } = payload
+
+      if (!challengeId || !challengeEntryId) {
+        return {entry: null, applied: false}
+      }
+
+      const existingMarker = findChallengeEntryMarker(challengeEntryId)
+
+      if (existingMarker) {
+        return {entry: existingMarker.entry, applied: false}
+      }
+
+      const date = getLocalDateKey()
+      const isDuration = mode === 'duration'
+      const normalizedMastery = Math.max(0, Math.floor(Number(mastery) || 0))
+      const normalizedXp = Math.max(0, Math.floor(Number(xp) || 0))
+      const marker = isDuration
+        ? {
+          entryId: challengeEntryId,
+          mode,
+          seconds: Math.max(0, Number(seconds) || 0),
+          axis: axis === 'knowledge' ? 'knowledge' : 'workout',
+          mastery: normalizedMastery,
+          xp: normalizedXp
+        }
+        : {
+          entryId: challengeEntryId,
+          mode,
+          reps: Math.max(1, Math.floor(Number(reps) || 0)),
+          mastery: normalizedMastery,
+          xp: normalizedXp
+        }
+
+      if (!statistics.value[date]) {
+        statistics.value[date] = []
+      }
+
+      const existingEntry = statistics.value[date].find(entry => {
+        return entry?.source === 'challenge' &&
+          entry.type === 'skill' &&
+          entry.challengeId === challengeId
+      })
+
+      if (existingEntry) {
+        if (isDuration) {
+          existingEntry.challengeSeconds =
+            Math.max(0, Number(existingEntry.challengeSeconds) || 0) +
+            marker.seconds
+          const field = marker.axis === 'workout'
+            ? 'workoutMinutes'
+            : 'minutes'
+          existingEntry[field] = challengeMinutes(existingEntry.challengeSeconds)
+          existingEntry.challengeAxis = marker.axis
+        } else {
+          existingEntry.count =
+            Math.max(0, Number(existingEntry.count) || 0) + marker.reps
+        }
+
+        existingEntry.mastery =
+          Math.max(0, Number(existingEntry.mastery) || 0) + normalizedMastery
+        existingEntry.xp =
+          Math.max(0, Number(existingEntry.xp) || 0) + normalizedXp
+        existingEntry.challengeMarkers.push(marker)
+
+        if (name && !existingEntry.name) {
+          existingEntry.name = name
+        }
+
+        touch(existingEntry)
+        saveStore()
+
+        return {entry: existingEntry, applied: true}
+      }
+
+      const entry = {
+        id: crypto.randomUUID(),
+        type: 'skill',
+        source: 'challenge',
+        challengeId,
+        challengeMode: isDuration ? 'duration' : 'reps',
+        name: name || '',
+        category: category ?? null,
+        duration: isDuration
+          ? 0
+          : Math.max(1, Math.min(60, Math.floor(Number(secondsPerRep) || 5))),
+        count: isDuration ? 0 : marker.reps,
+        ...(isDuration
+          ? {
+            challengeSeconds: marker.seconds,
+            challengeAxis: marker.axis,
+            [marker.axis === 'workout' ? 'workoutMinutes' : 'minutes']:
+              challengeMinutes(marker.seconds)
+          }
+          : {}),
+        skillRef: skillRef?.treeId && skillRef?.nodeId
+          ? {treeId: skillRef.treeId, nodeId: skillRef.nodeId}
+          : null,
+        rewardPerUnit: rewardPerUnit !== null &&
+          rewardPerUnit !== undefined &&
+          rewardPerUnit !== '' &&
+          Number.isFinite(Number(rewardPerUnit))
+          ? Number(rewardPerUnit)
+          : null,
+        mastery: normalizedMastery,
+        xp: normalizedXp,
+        challengeMarkers: [marker]
+      }
+
+      touch(entry)
+      statistics.value[date].push(entry)
+      saveStore()
+
+      return {entry, applied: true}
+    }
+
+    /**
+     * Nimmt einen Challenge-Eintrag aus der Statistik zurück (Marker
+     * entfernen, Mengen/Rewards-Summen kürzen, leeren Eintrag löschen).
+     * Die Skill-Rewards selbst bucht der aufrufende Service zurück.
+     *
+     * @param {string} entryId Challenge-Eintrags-ID
+     * @returns {{date: string, entry: Object, marker: Object, removed: boolean}|null} Rückbuchung
+     */
+    function removeChallengeEntryTracking(entryId) {
+      const found = findChallengeEntryMarker(entryId)
+
+      if (!found) {
+        return null
+      }
+
+      const {date, entries, index, entry, markerIndex, marker} = found
+
+      entry.challengeMarkers.splice(markerIndex, 1)
+
+      if (entry.challengeMode === 'duration') {
+        entry.challengeSeconds = Math.max(
+          0,
+          (Number(entry.challengeSeconds) || 0) - (Number(marker.seconds) || 0)
+        )
+        const field = marker.axis === 'workout'
+          ? 'workoutMinutes'
+          : 'minutes'
+        entry[field] = challengeMinutes(entry.challengeSeconds)
+      } else {
+        entry.count = Math.max(
+          0,
+          (Number(entry.count) || 0) - (Number(marker.reps) || 0)
+        )
+      }
+
+      entry.mastery = Math.max(
+        0,
+        (Number(entry.mastery) || 0) - (Number(marker.mastery) || 0)
+      )
+      entry.xp = Math.max(
+        0,
+        (Number(entry.xp) || 0) - (Number(marker.xp) || 0)
+      )
+
+      const empty = entry.challengeMarkers.length === 0 ||
+        (entry.challengeMode === 'duration'
+          ? entry.challengeSeconds <= 0
+          : entry.count <= 0)
+
+      if (empty) {
+        entries.splice(index, 1)
+
+        if (entries.length === 0) {
+          delete statistics.value[date]
+        }
+      } else {
+        touch(entry)
+      }
+
+      saveStore()
+
+      return {date, entry, marker, removed: empty}
     }
 
     /**
@@ -1450,6 +1723,9 @@ export const useStoreWorkoutStatistics = defineStore(
       trackVideo,
       trackSkill,
       trackSkillMinutes,
+      hasChallengeEntryMarker,
+      trackChallengeEntry,
+      removeChallengeEntryTracking,
       setEntryCount,
       setEntryMinutes,
       increaseCount,

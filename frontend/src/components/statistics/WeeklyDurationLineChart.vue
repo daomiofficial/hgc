@@ -6,7 +6,7 @@
     :format-value="formatMinutes"
     :goal="goal"
     :period="period"
-    aria-label="Trainingsverlauf pro Tag"
+    :aria-label="$t('statistics.charts.trainingTrendAria')"
   />
 </template>
 

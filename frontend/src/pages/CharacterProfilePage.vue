@@ -1,21 +1,45 @@
 <template>
   <q-page class="character-profile">
     <wrapper-card>
-      <wrapper-header title="Charakter-Profil">
+      <wrapper-header :title="profileTitle">
+        <template #actions>
+          <BtnWrapper
+            class="profile-settings-btn"
+            icon="mdi-cog-outline"
+            :size="36"
+            :aria-label="$t('profilePage.settingsLabel')"
+            @click="settingsMenuOpen = !settingsMenuOpen"
+          >
+            <q-tooltip>{{ $t('profilePage.settingsLabel') }}</q-tooltip>
+
+            <QMenuWrapper
+              v-model="settingsMenuOpen"
+              no-parent-event
+              anchor="bottom right"
+              self="top right"
+            >
+              <div class="profile-settings-menu q-pa-sm">
+                <QSelectWrapper
+                  v-model="labelWord"
+                  :options="labelWordOptions"
+                  emit-value
+                  map-options
+                  :label="$t('profilePage.labelSelect')"
+                />
+              </div>
+            </QMenuWrapper>
+          </BtnWrapper>
+        </template>
         <template #info>
           <div class="q-gutter-sm">
             <p class="q-mb-sm">
-              <strong>Demo 0.1</strong> – das Profil verbindet persönliche
-              Angaben mit Live-Zahlen aus deinen Tools.
+              <strong>{{ $t('profilePage.demo') }}</strong> – {{ $t('profilePage.infoText1') }}
             </p>
             <p class="q-mb-sm">
-              Unter „Anzeigefelder“ kannst du beliebig viele Karten
-              hinzufügen. Jede Karte hat oben links eine eigene Ansicht
-              (Statistiken, Werte, Fokus-Skilltrees, Erfolge).
+              {{ $t('profilePage.infoText2') }}
             </p>
             <p class="q-mb-none">
-              Profil, Werte und Karten liegen lokal im Browser und laufen
-              über denselben Speicher wie die übrigen HGC-Bereiche.
+              {{ $t('profilePage.infoText3') }}
             </p>
           </div>
         </template>
@@ -31,7 +55,7 @@
           <img
             v-if="store.profile.avatar"
             :src="store.profile.avatar"
-            alt="Profilbild"
+            :alt="$t('profilePage.avatarAlt')"
             class="profile-avatar-image"
             :style="avatarImageStyle"
           >
@@ -46,11 +70,11 @@
 
         <div class="profile-hero__info">
           <div class="profile-hero__eyebrow">
-            Charakterprofil
+            {{ $t('profilePage.eyebrow') }}
             <q-badge
               color="primary"
               outline
-              label="Demo 0.1"
+              :label="$t('profilePage.demo')"
               class="profile-demo-badge q-ml-xs"
             />
           </div>
@@ -79,7 +103,7 @@
               icon="mdi-star-four-points-outline"
               class="profile-chip"
             >
-              Stufe {{ stats.level }}
+              {{ $t('profilePage.level', {level: stats.level}) }}
             </q-chip>
 
             <q-chip
@@ -87,7 +111,7 @@
               icon="mdi-calendar-check-outline"
               class="profile-chip"
             >
-              {{ stats.activeDays }} aktive Tage
+              {{ $t('profilePage.activeDays', {count: stats.activeDays}) }}
             </q-chip>
 
             <q-chip
@@ -95,7 +119,7 @@
               icon="mdi-cake-variant-outline"
               class="profile-chip"
             >
-              Dabei seit {{ joinedLabel }}
+              {{ $t('profilePage.joinedSince', {date: joinedLabel}) }}
             </q-chip>
           </div>
         </div>
@@ -107,10 +131,10 @@
             round
             dense
             icon="mdi-pencil-outline"
-            aria-label="Profil bearbeiten"
+            :aria-label="$t('profilePage.editProfile')"
             @click="openEditor"
           >
-            <q-tooltip>Profil bearbeiten</q-tooltip>
+            <q-tooltip>{{ $t('profilePage.editProfile') }}</q-tooltip>
           </q-btn>
 
           <q-btn
@@ -119,10 +143,10 @@
             round
             dense
             icon="mdi-account-group"
-            aria-label="Freunde öffnen"
+            :aria-label="$t('profilePage.openFriends')"
             @click="friendsOpen = true"
           >
-            <q-tooltip>Freunde</q-tooltip>
+            <q-tooltip>{{ $t('settings.menu.friends') }}</q-tooltip>
           </q-btn>
 
           <q-btn
@@ -131,10 +155,10 @@
             round
             dense
             icon="mdi-link-variant"
-            aria-label="Meine Links öffnen"
+            :aria-label="$t('profilePage.openLinks')"
             to="/shares"
           >
-            <q-tooltip>Meine Links</q-tooltip>
+            <q-tooltip>{{ $t('profilePage.myLinks') }}</q-tooltip>
           </q-btn>
 
           <!-- Tracking-Punkte: zentrale Raten für XP/Mastery -->
@@ -143,19 +167,50 @@
       </div>
 
       <div class="profile-xp">
-        <div class="profile-xp__head">
-          <span>Level {{ stats.level }}</span>
-          <span>{{ stats.levelXp }} / {{ stats.xpPerLevel }} XP</span>
+        <div class="profile-xp__top">
+          <div class="profile-xp__rank">
+            <div class="profile-xp__rank-copy">
+              <span class="profile-xp__rank-caption">{{ $t('profilePage.characterLevel') }}</span>
+              <span class="profile-xp__rank-value">{{ $t('profilePage.level', {level: stats.level}) }}</span>
+            </div>
+          </div>
+
+          <div class="profile-xp__meta">
+            <span class="profile-xp__percent">{{ xpPercentText }}</span>
+            <span class="profile-xp__next">
+              {{ $t('profilePage.xpToNext', {xp: xpToNextText, level: stats.level + 1}) }}
+            </span>
+          </div>
         </div>
 
-        <q-linear-progress
-          :value="stats.levelProgress"
-          color="primary"
-          size="10px"
-          rounded
-          track-color="transparent"
-          class="profile-xp__bar"
-        />
+        <div
+          class="profile-xp__track"
+          role="progressbar"
+          :aria-valuemin="0"
+          :aria-valuemax="stats.xpPerLevel"
+          :aria-valuenow="stats.levelXp"
+          :aria-label="$t('profilePage.xpAria', {level: stats.level, xp: levelXpText})"
+        >
+          <div class="profile-xp__rail">
+            <div
+              class="profile-xp__fill"
+              :style="{width: `${xpProgressPercent}%`}"
+            >
+              <span class="profile-xp__fill-stripes" aria-hidden="true"/>
+              <span class="profile-xp__shine" aria-hidden="true"/>
+            </div>
+          </div>
+
+          <span class="profile-xp__sparkles" aria-hidden="true">
+            <span
+              v-for="spark in 6"
+              :key="spark"
+              class="profile-xp__sparkle"
+            />
+          </span>
+
+          <span class="profile-xp__text">{{ levelXpText }}</span>
+        </div>
       </div>
 
       <q-separator/>
@@ -165,18 +220,18 @@
         <div class="profile-fields__head">
           <div>
             <div class="text-subtitle1 text-weight-medium">
-              Anzeigefelder
+              {{ $t('profilePage.fieldsTitle') }}
             </div>
 
             <div class="text-caption text-grey-7">
-              Deine Profilkarten – frei kombinierbar.
+              {{ $t('profilePage.fieldsSubtitle') }}
             </div>
           </div>
 
           <q-badge
             color="grey-7"
             outline
-            :label="`${store.fields.length} Karten`"
+            :label="$t('profilePage.cardsCount', {count: store.fields.length})"
           />
         </div>
 
@@ -196,17 +251,17 @@
           flat
           no-caps
           class="profile-add"
-          aria-label="Anzeigefeld hinzufügen"
+          :aria-label="$t('profilePage.addFieldAria')"
         >
           <div class="profile-add__content">
             <q-icon name="add" size="28px" />
 
             <div>
               <div class="profile-add__title">
-                Anzeigefeld hinzufügen
+                {{ $t('profilePage.addFieldTitle') }}
               </div>
               <div class="profile-add__caption">
-                Statistiken, Werte, Charakterpunkte, Fokus-Skilltrees oder Erfolge
+                {{ $t('profilePage.addFieldCaption') }}
               </div>
             </div>
           </div>
@@ -218,7 +273,7 @@
           >
             <q-list style="min-width: 280px; max-width: 340px;">
               <q-item-label header>
-                Ansicht wählen
+                {{ $t('profilePage.chooseView') }}
               </q-item-label>
 
               <q-item
@@ -233,9 +288,9 @@
                 </q-item-section>
 
                 <q-item-section>
-                  <q-item-label>{{ type.label }}</q-item-label>
+                  <q-item-label>{{ fieldTypeLabel(type.id) }}</q-item-label>
                   <q-item-label caption>
-                    {{ type.description }}
+                    {{ fieldTypeDescription(type.id) }}
                   </q-item-label>
                 </q-item-section>
               </q-item>
@@ -250,9 +305,9 @@
       <q-card class="profile-editor">
         <q-card-section class="row items-center">
           <div>
-            <div class="text-h6">Profil bearbeiten</div>
+            <div class="text-h6">{{ $t('profilePage.editorTitle') }}</div>
             <div class="text-caption text-grey-7">
-              Alles bleibt lokal auf diesem Gerät (und im Cloud-Sync).
+              {{ $t('profilePage.editorCaption') }}
             </div>
           </div>
 
@@ -264,7 +319,7 @@
             round
             dense
             icon="close"
-            aria-label="Schließen"
+            :aria-label="$t('global.label.close')"
             @click="showEditor = false"
           />
         </q-card-section>
@@ -294,7 +349,7 @@
                   <img
                     v-if="draft.avatar"
                     :src="draft.avatar"
-                    alt="Profilbild"
+                    :alt="$t('profilePage.avatarAlt')"
                     class="profile-avatar-image"
                     :style="draftAvatarImageStyle"
                   >
@@ -312,7 +367,7 @@
                 v-if="draft.avatar"
                 class="text-caption text-grey-7 text-center"
               >
-                Bild ziehen · Mausrad oder Slider zum Zoomen
+                {{ $t('profilePage.avatarHint') }}
               </div>
             </div>
 
@@ -323,7 +378,7 @@
                 dense
                 outlined
                 clearable
-                label="Profilbild"
+                :label="$t('profilePage.avatarLabel')"
                 @update:model-value="handleAvatarFile"
               >
                 <template #prepend>
@@ -332,7 +387,7 @@
               </q-file>
 
               <div class="text-caption text-grey-7 q-mt-xs">
-                Wird auf 512 px verkleinert und im Profil gespeichert.
+                {{ $t('profilePage.avatarResizeHint') }}
               </div>
 
               <div
@@ -349,7 +404,7 @@
                   dense
                   color="primary"
                   class="col"
-                  aria-label="Profilbild zoomen"
+                  :aria-label="$t('profilePage.avatarZoomAria')"
                   @update:model-value="setDraftAvatarScale"
                 />
 
@@ -368,7 +423,7 @@
               dense
               no-caps
               icon="mdi-crop-free"
-              label="Ausschnitt zurücksetzen"
+              :label="$t('profilePage.resetCrop')"
               @click="resetAvatarFit"
             />
 
@@ -379,7 +434,7 @@
               no-caps
               color="negative"
               icon="mdi-image-off-outline"
-              label="Bild entfernen"
+              :label="$t('profilePage.removeImage')"
               @click="removeAvatar"
             />
           </div>
@@ -388,8 +443,8 @@
             v-model="draft.name"
             dense
             outlined
-            label="Anzeigename (öffentlich)"
-            hint="Gilt für Profil, Freunde, Chat und Challenges."
+            :label="$t('profilePage.displayName')"
+            :hint="$t('profilePage.displayNameHint')"
             maxlength="40"
           />
 
@@ -397,9 +452,9 @@
             v-model="draft.title"
             dense
             outlined
-            label="Titel / Klasse"
+            :label="$t('profilePage.titleLabel')"
             maxlength="80"
-            hint="z.B. Growth Seeker, Breathwork-Pionier"
+            :hint="$t('profilePage.titleHint')"
           />
 
           <q-input
@@ -407,7 +462,7 @@
             dense
             outlined
             autogrow
-            label="Motto"
+            :label="$t('profilePage.motto')"
             maxlength="180"
           />
         </q-card-section>
@@ -419,7 +474,7 @@
             class="toolbar-btn"
             flat
             no-caps
-            label="Abbrechen"
+            :label="$t('global.label.cancel')"
             @click="showEditor = false"
           />
 
@@ -428,7 +483,7 @@
             unelevated
             color="primary"
             no-caps
-            label="Speichern"
+            :label="$t('global.label.save')"
             :loading="savingProfile"
             :disable="savingProfile"
             @click="saveProfile"
@@ -463,9 +518,13 @@
 <script setup>
 import {computed, onMounted, ref, watch} from 'vue'
 import {Notify} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
+import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
 import TrackingPointsButton from '@/components/general/TrackingPointsButton.vue'
 import ProfileFieldCard from '@/components/profile/ProfileFieldCard.vue'
 import FriendsDialog from '@/components/challenges/FriendsDialog.vue'
@@ -494,6 +553,8 @@ import {
   syncPublicProfile
 } from '@/services/profile/publicProfile'
 import {useFriendsStore} from '@/stores/challenges/storeFriends'
+
+const {t, locale} = useI18n()
 
 const store = useCharacterProfileStore()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
@@ -544,6 +605,56 @@ const AVATAR_DRAG_ZOOM = 1.4
 
 const initials = computed(() => makeInitials(store.profile.name))
 
+function formatXpNumber(value) {
+  return Math.max(0, Number(value) || 0).toLocaleString('de-DE')
+}
+
+const levelXpText = computed(
+  () => `${formatXpNumber(stats.value.levelXp)} / `
+    + `${formatXpNumber(stats.value.xpPerLevel)} XP`
+)
+
+const xpToNextText = computed(() => formatXpNumber(Math.max(
+  0,
+  stats.value.xpPerLevel - stats.value.levelXp
+)))
+
+const xpProgressPercent = computed(() => {
+  const value = Number(stats.value.levelProgress) || 0
+
+  return Math.min(1, Math.max(0, value)) * 100
+})
+
+const xpPercentText = computed(
+  () => `${Math.round(xpProgressPercent.value)} %`
+)
+
+// Kopfzeile + Main-Layout-Button: Default „Charakter“ (EN „Character“),
+// alternative Option „Profil“ (EN „Profile“), wählbar über das Zahnrad.
+const profileTitle = computed(() => t(
+  store.profile.labelWord === 'profile'
+    ? 'settings.menu.profile'
+    : 'settings.menu.character'
+))
+
+const settingsMenuOpen = ref(false)
+
+const labelWordOptions = computed(() => [
+  {label: t('profilePage.labelCharacter'), value: 'character'},
+  {label: t('profilePage.labelProfile'), value: 'profile'}
+])
+
+const labelWord = computed({
+  get: () => store.profile.labelWord === 'profile' ? 'profile' : 'character',
+  set: value => {
+    const next = value === 'profile' ? 'profile' : 'character'
+
+    void store.updateProfile({labelWord: next}).catch(error => {
+      console.warn('Bezeichnung konnte nicht gespeichert werden:', error)
+    })
+  }
+})
+
 const joinedLabel = computed(() => {
   const date = new Date(store.profile.createdAt)
 
@@ -551,8 +662,16 @@ const joinedLabel = computed(() => {
     return '–'
   }
 
-  return date.toLocaleDateString('de-DE', {dateStyle: 'medium'})
+  return date.toLocaleDateString(locale.value === 'de' ? 'de-DE' : 'en-US', {dateStyle: 'medium'})
 })
+
+function fieldTypeLabel(id) {
+  return t(`profilePage.fields.${id}.label`)
+}
+
+function fieldTypeDescription(id) {
+  return t(`profilePage.fields.${id}.description`)
+}
 
 const avatarStyle = computed(() => {
   if (store.profile.avatar) {
@@ -766,7 +885,13 @@ async function saveProfile() {
   savingProfile.value = true
 
   try {
-    await store.updateProfile(draft.value)
+    // labelWord gehört zur Kopfzeile und nicht in den Editor-Draft: Der
+    // zuletzt gültige Stand gewinnt, auch wenn die Bezeichnung währenddessen
+    // umgeschaltet wurde.
+    await store.updateProfile({
+      ...draft.value,
+      labelWord: store.profile.labelWord
+    })
     showEditor.value = false
 
     // Lokaler Profilname/Avatar ist die Quelle; Cloud-Profil nachziehen.
@@ -781,7 +906,7 @@ async function saveProfile() {
   } catch (error) {
     Notify.create({
       type: 'negative',
-      message: 'Profil konnte nicht gespeichert werden',
+      message: t('profilePage.saveFailed'),
       caption: error instanceof Error ? error.message : '',
       icon: 'error',
       position: 'top'
@@ -806,7 +931,7 @@ function loadImage(src) {
     const image = new Image()
 
     image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('Bild konnte nicht gelesen werden.'))
+    image.onerror = () => reject(new Error(t('profilePage.imageReadFailed')))
     image.src = src
   })
 }
@@ -846,7 +971,7 @@ async function handleAvatarFile(file) {
   } catch (error) {
     Notify.create({
       type: 'negative',
-      message: 'Bild konnte nicht verarbeitet werden',
+      message: t('profilePage.imageProcessFailed'),
       caption: error instanceof Error ? error.message : '',
       icon: 'error',
       position: 'top'
@@ -896,6 +1021,23 @@ watch(friendChatOpen, isOpen => {
 <style scoped lang="scss">
 .character-profile {
   padding-bottom: 32px;
+}
+
+/* Header-Zahnrad: Default-Farbe, 50 % Deckkraft, voll bei Hover/Fokus. */
+.character-profile .profile-settings-btn {
+  opacity: 0.5;
+  transition: opacity 0.15s ease;
+}
+
+.character-profile .profile-settings-btn:hover,
+.character-profile .profile-settings-btn:focus-visible,
+.character-profile .profile-settings-btn:active {
+  opacity: 1;
+}
+
+.profile-settings-menu {
+  min-width: 260px;
+  max-width: 90vw;
 }
 
 /* region HERO */
@@ -1026,22 +1168,367 @@ watch(friendChatOpen, isOpen => {
 
 /* region XP */
 
+/*
+ * Game-HUD: dunkler Rail (in Light + Dark lesbar), leuchtender Primary→Cyan-
+ * Fill mit Shimmer/Streifen, schwebende Funken und XP-Wert direkt im Balken.
+ * Alle Effekte sind rein dekorativ und respektieren `prefers-reduced-motion`.
+ */
 .profile-xp {
-  padding: 10px 24px 18px;
-}
-
-.profile-xp__head {
+  position: relative;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 12px;
-  margin-bottom: 6px;
-  font-size: 0.76rem;
-  font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, currentColor 65%, transparent);
+  padding: 16px 24px 20px;
+  background:
+    radial-gradient(
+      circle at 12% 0%,
+      color-mix(in srgb, var(--q-primary) 16%, transparent),
+      transparent 52%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, #21daeb 5%, transparent),
+      transparent 75%
+    );
 }
 
-.profile-xp__bar {
-  background: color-mix(in srgb, currentColor 12%, transparent);
+.profile-xp__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+
+.profile-xp__rank {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.profile-xp__rank-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profile-xp__rank-caption {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: color-mix(in srgb, currentColor 62%, transparent);
+}
+
+.profile-xp__rank-value {
+  font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+  font-weight: 900;
+  letter-spacing: 0.015em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--q-primary);
+  background: linear-gradient(
+    100deg,
+    var(--q-primary) 0%,
+    color-mix(in srgb, var(--q-primary) 55%, #21daeb) 55%,
+    #21daeb 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(
+    0 0 10px color-mix(in srgb, var(--q-primary) 45%, transparent)
+  );
+}
+
+.profile-xp__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.profile-xp__percent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, #21daeb 50%, transparent);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: #b9fbff;
+  background: color-mix(in srgb, #06131d 82%, transparent);
+  box-shadow:
+    0 0 12px color-mix(in srgb, #21daeb 28%, transparent),
+    0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.profile-xp__next {
+  font-size: 0.72rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, currentColor 68%, transparent);
+}
+
+.profile-xp__track {
+  position: relative;
+  isolation: isolate;
+  height: 30px;
+  padding: 3px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--q-primary) 52%, transparent);
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(217, 246, 255, 0.12), transparent 42%),
+    linear-gradient(180deg, #06101a, #0b1d29);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.72),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 6px 20px color-mix(in srgb, var(--q-primary) 24%, transparent);
+}
+
+.profile-xp__rail {
+  position: absolute;
+  inset: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 55%),
+    color-mix(in srgb, #030a12 70%, transparent);
+}
+
+.profile-xp__fill {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--q-primary) 72%, #0a3d4a) 0%,
+    var(--q-primary) 30%,
+    #21daeb 72%,
+    #b8fbff 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.28),
+    0 0 14px color-mix(in srgb, #21daeb 65%, transparent),
+    0 0 26px color-mix(in srgb, var(--q-primary) 42%, transparent);
+  transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.profile-xp__fill-stripes {
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  left: -30%;
+  right: -30%;
+  /*
+   * Waagerechte Kachel (48 px Periode) + Skew erzeugt die schräge Welle.
+   * Die Animation wandert exakt eine Kachelbreite (−48 px) → nahtloser Loop
+   * ohne Schnittkante; die überstehenden Ränder werden vom Fill geclippt.
+   */
+  background-image: linear-gradient(
+    90deg,
+    transparent 0 10px,
+    rgba(255, 255, 255, 0.34) 18px 27px,
+    transparent 35px 48px
+  );
+  background-size: 48px 100%;
+  background-repeat: repeat;
+  animation: profile-xp-stripes 9s linear infinite;
+  filter: blur(1px);
+  transform: skewX(-22deg);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.profile-xp__shine {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -40%;
+  width: 38%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    rgba(255, 255, 255, 0.72),
+    transparent
+  );
+  filter: blur(2px);
+  transform: skewX(-20deg);
+  animation: profile-xp-shine 3.2s ease-in-out infinite;
+}
+
+.profile-xp__sparkles {
+  position: absolute;
+  inset: 3px;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.profile-xp__sparkle {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  opacity: 0;
+  background: #fff;
+  clip-path: polygon(
+    50% 0%, 61% 39%, 100% 50%, 61% 61%,
+    50% 100%, 39% 61%, 0% 50%, 39% 39%
+  );
+  filter: drop-shadow(0 0 5px #8ef7ff);
+  animation: profile-xp-twinkle 2.8s ease-in-out infinite;
+}
+
+.profile-xp__sparkle:nth-child(1) {
+  top: 18%;
+  left: 14%;
+  animation-delay: 0s;
+}
+
+.profile-xp__sparkle:nth-child(2) {
+  top: 58%;
+  left: 29%;
+  width: 7px;
+  height: 7px;
+  animation-delay: 0.7s;
+}
+
+.profile-xp__sparkle:nth-child(3) {
+  top: 24%;
+  left: 45%;
+  animation-delay: 1.3s;
+}
+
+.profile-xp__sparkle:nth-child(4) {
+  top: 60%;
+  left: 61%;
+  width: 7px;
+  height: 7px;
+  animation-delay: 0.25s;
+}
+
+.profile-xp__sparkle:nth-child(5) {
+  top: 20%;
+  left: 77%;
+  animation-delay: 1.75s;
+}
+
+.profile-xp__sparkle:nth-child(6) {
+  top: 56%;
+  left: 91%;
+  width: 6px;
+  height: 6px;
+  animation-delay: 2.15s;
+}
+
+.profile-xp__text {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.045em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 0 10px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@keyframes profile-xp-stripes {
+  from {
+    background-position: 0 0;
+  }
+
+  to {
+    background-position: -48px 0;
+  }
+}
+
+@keyframes profile-xp-shine {
+  0%,
+  55% {
+    left: -40%;
+    opacity: 0;
+  }
+
+  62% {
+    opacity: 1;
+  }
+
+  100% {
+    left: 115%;
+    opacity: 0;
+  }
+}
+
+@keyframes profile-xp-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.5) rotate(0deg);
+  }
+
+  45% {
+    opacity: 1;
+    transform: scale(1.15) rotate(45deg);
+  }
+}
+
+@media (max-width: 599px) {
+  .profile-xp {
+    padding: 14px 16px 18px;
+  }
+
+  .profile-xp__meta {
+    justify-content: flex-start;
+  }
+
+  .profile-xp__track {
+    height: 28px;
+  }
+
+  .profile-xp__text {
+    font-size: 0.74rem;
+    padding: 0 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-xp__fill-stripes,
+  .profile-xp__shine,
+  .profile-xp__sparkle {
+    animation: none;
+  }
+
+  .profile-xp__shine {
+    display: none;
+  }
+
+  .profile-xp__fill {
+    transition: none;
+  }
 }
 
 /* endregion XP */

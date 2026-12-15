@@ -361,6 +361,105 @@
               />
             </div>
 
+            <!-- Statistik & Belohnung -->
+            <div
+              v-if="showTrackingSection"
+              class="challenge-field challenge-group-start"
+            >
+              <div class="challenge-field-label">
+                {{ $t('ChallengesPage.editor.trackingTitle') }}
+              </div>
+
+              <div class="row q-col-gutter-sm">
+                <div class="col-12 col-sm-6">
+                  <QSelectWrapper
+                    v-model="form.tracking.mode"
+                    :options="trackingModeOptions"
+                    emit-value
+                    map-options
+                    hide-bottom-space
+                    :label="$t('ChallengesPage.editor.trackingMode')"
+                  />
+                </div>
+
+                <div class="col-12 col-sm-6">
+                  <QSelectWrapper
+                    v-model="form.tracking.category"
+                    :options="trackingCategoryOptions"
+                    hide-bottom-space
+                    :disable="form.tracking.mode === 'none'"
+                    :label="$t('ChallengesPage.editor.trackingCategory')"
+                  />
+                </div>
+              </div>
+
+              <template v-if="showTrackingFields">
+                <QSelectWrapper
+                  v-model="form.tracking.skillKey"
+                  :options="skillSelectOptions"
+                  emit-value
+                  map-options
+                  hide-bottom-space
+                  :label="$t('ChallengesPage.editor.trackingSkill')"
+                />
+
+                <div class="row q-col-gutter-sm">
+                  <div
+                    v-if="form.tracking.mode === 'reps'"
+                    class="col-6"
+                  >
+                    <q-input
+                      v-model.number="form.tracking.secondsPerRep"
+                      type="number"
+                      inputmode="numeric"
+                      :min="1"
+                      :max="60"
+                      outlined
+                      dense
+                      hide-bottom-space
+                      :label="$t('ChallengesPage.editor.trackingSecondsPerRep')"
+                    />
+                  </div>
+
+                  <div v-else class="col-12 col-sm-6">
+                    <QSelectWrapper
+                      v-model="form.tracking.axis"
+                      :options="trackingAxisOptions"
+                      emit-value
+                      map-options
+                      hide-bottom-space
+                      :label="$t('ChallengesPage.editor.trackingAxis')"
+                    />
+                  </div>
+
+                  <div
+                    :class="form.tracking.mode === 'reps'
+                      ? 'col-6'
+                      : 'col-12 col-sm-6'"
+                  >
+                    <q-input
+                      v-model.number="form.tracking.rewardPerUnit"
+                      type="number"
+                      inputmode="numeric"
+                      :min="0"
+                      :max="999"
+                      clearable
+                      outlined
+                      dense
+                      hide-bottom-space
+                      :disable="!form.tracking.skillKey"
+                      :placeholder="$t('ChallengesPage.editor.trackingRewardPlaceholder')"
+                      :label="trackingRewardLabel"
+                    />
+                  </div>
+                </div>
+              </template>
+
+              <div class="challenge-field-hint">
+                {{ trackingHint }}
+              </div>
+            </div>
+
             <q-banner
               v-if="errorMessage"
               dense
@@ -407,8 +506,29 @@ import {Notify, useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
 import ChallengeDurationInput from '@/components/challenges/ChallengeDurationInput.vue'
+import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
 import {useCloudChallengesStore} from '@/stores/challenges/storeCloudChallenges'
 import {useFriendsStore} from '@/stores/challenges/storeFriends'
+import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
+import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
+import {
+  DEFAULT_TRAINING_CATEGORY,
+  videoCategories
+} from '@/data/workout/videoCategories'
+import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {
+  CHALLENGE_SECONDS_PER_REP_DEFAULT,
+  CHALLENGE_SECONDS_PER_REP_MAX,
+  CHALLENGE_SECONDS_PER_REP_MIN,
+  CHALLENGE_TRACKING_AXIS_KNOWLEDGE,
+  CHALLENGE_TRACKING_AXIS_WORKOUT,
+  CHALLENGE_TRACKING_MODE_DURATION,
+  CHALLENGE_TRACKING_MODE_NONE,
+  CHALLENGE_TRACKING_MODE_REPS,
+  defaultChallengeTrackingMode,
+  normalizeChallengeRewardPerUnit,
+  normalizeChallengeSkillRef
+} from '@/data/challenges/challengeTracking'
 import {
   CHALLENGE_AGGREGATION_DISTINCT_DAYS,
   CHALLENGE_AGGREGATION_MAX,
@@ -454,6 +574,8 @@ const $q = useQuasar()
 
 const cloudStore = useCloudChallengesStore()
 const friendsStore = useFriendsStore()
+const skillStore = useSkillTreeStore()
+const skillSettingsStore = useSkillTreeSettingsStore()
 
 const formRef = ref(null)
 const busy = ref(false)
@@ -498,8 +620,147 @@ const form = reactive({
   targetValue: null,
   timeWindowMinutes: 2,
   durationDirection: 'lower',
-  endsAtDate: ''
+  endsAtDate: '',
+  tracking: {
+    mode: CHALLENGE_TRACKING_MODE_REPS,
+    category: DEFAULT_TRAINING_CATEGORY,
+    skillKey: '',
+    secondsPerRep: CHALLENGE_SECONDS_PER_REP_DEFAULT,
+    axis: CHALLENGE_TRACKING_AXIS_WORKOUT,
+    rewardPerUnit: null
+  }
 })
+
+const trackingCategoryOptions = videoCategories
+
+const showTrackingSection = computed(
+  () => form.type !== CHALLENGE_TYPE_CHECKIN
+)
+
+const showTrackingFields = computed(() => {
+  return showTrackingSection.value &&
+    form.tracking.mode !== CHALLENGE_TRACKING_MODE_NONE
+})
+
+const trackingModeOptions = computed(() => {
+  const options = []
+
+  if (form.metric !== CHALLENGE_METRIC_DURATION) {
+    options.push({
+      label: t('ChallengesPage.editor.trackingModeReps'),
+      value: CHALLENGE_TRACKING_MODE_REPS
+    })
+  }
+
+  options.push({
+    label: t('ChallengesPage.editor.trackingModeDuration'),
+    value: CHALLENGE_TRACKING_MODE_DURATION
+  })
+  options.push({
+    label: t('ChallengesPage.editor.trackingModeNone'),
+    value: CHALLENGE_TRACKING_MODE_NONE
+  })
+
+  return options
+})
+
+const trackingAxisOptions = computed(() => [
+  {
+    label: t('ChallengesPage.editor.trackingAxisWorkout'),
+    value: CHALLENGE_TRACKING_AXIS_WORKOUT
+  },
+  {
+    label: t('ChallengesPage.editor.trackingAxisKnowledge'),
+    value: CHALLENGE_TRACKING_AXIS_KNOWLEDGE
+  }
+])
+
+const trackingRewardLabel = computed(() => {
+  if (form.tracking.mode === CHALLENGE_TRACKING_MODE_REPS) {
+    return t('ChallengesPage.editor.trackingRewardPerRep')
+  }
+
+  return form.tracking.axis === CHALLENGE_TRACKING_AXIS_KNOWLEDGE
+    ? t('ChallengesPage.editor.trackingRewardPerMinuteXp')
+    : t('ChallengesPage.editor.trackingRewardPerMinuteMastery')
+})
+
+const trackingHint = computed(() => {
+  if (form.tracking.mode === CHALLENGE_TRACKING_MODE_NONE) {
+    return t('ChallengesPage.editor.trackingNoneHint')
+  }
+
+  const parts = [t('ChallengesPage.editor.trackingHint')]
+
+  if (form.tracking.mode === CHALLENGE_TRACKING_MODE_DURATION) {
+    parts.push(t(
+      form.metric === CHALLENGE_METRIC_DURATION
+        ? 'ChallengesPage.editor.trackingDurationSecondsHint'
+        : 'ChallengesPage.editor.trackingDurationMinutesHint'
+    ))
+  }
+
+  return parts.join(' ')
+})
+
+const skillOptions = computed(() => {
+  const trees = skillStore.savedTrees?.trees ?? {}
+  const catalog = buildSkillTreeCatalog({
+    customSkillTrees: skillSettingsStore.customSkillTrees ?? {},
+    skillTreeTitles: skillSettingsStore.skillTreeTitles ?? {},
+    skillTreeOrder: skillSettingsStore.skillTreeOrder ?? []
+  })
+  const treeIds = new Set([
+    ...Object.keys(catalog),
+    ...Object.keys(trees)
+  ])
+  const excluded = new Set([
+    'header',
+    'externalLink',
+    'text',
+    'content',
+    'class',
+    'subtreeCard',
+    'subtreeFrame'
+  ])
+  const options = []
+
+  for (const treeId of treeIds) {
+    const storedTree = trees[treeId]
+    const catalogTree = catalog[treeId]
+    const nodes = storedTree?.nodes ?? catalogTree?.skills ?? []
+    const treeTitle = skillSettingsStore.skillTreeTitles?.[treeId] ||
+      storedTree?.title ||
+      catalogTree?.title ||
+      treeId
+
+    for (const node of nodes) {
+      const data = node?.data ?? node
+      const type = node?.type ?? 'skill'
+
+      if (!node?.id || excluded.has(type) || data?.embeddedTreeId) {
+        continue
+      }
+
+      options.push({
+        label: `${treeTitle} · ${data?.title || node.title || 'Skill'}`,
+        value: `${treeId}:${node.id}`,
+        treeId,
+        nodeId: node.id
+      })
+    }
+  }
+
+  return options.sort((a, b) => a.label.localeCompare(b.label))
+})
+
+const skillSelectOptions = computed(() => [
+  {
+    label: t('ChallengesPage.editor.trackingNoSkill'),
+    value: ''
+  },
+  ...skillOptions.value
+])
 
 const open = computed({
   get: () => props.modelValue,
@@ -831,6 +1092,15 @@ watch(
       void friendsStore.loadStore()
     }
 
+    try {
+      await Promise.all([
+        skillStore.loadStore(),
+        skillSettingsStore.loadStore()
+      ])
+    } catch (skillError) {
+      console.warn('Skill-Optionen konnten nicht geladen werden:', skillError)
+    }
+
     resetForm()
     busy.value = false
     errorMessage.value = ''
@@ -1025,6 +1295,12 @@ function resetForm() {
   form.timeWindowMinutes = 2
   form.durationDirection = 'lower'
   form.endsAtDate = ''
+  form.tracking.mode = CHALLENGE_TRACKING_MODE_REPS
+  form.tracking.category = DEFAULT_TRAINING_CATEGORY
+  form.tracking.skillKey = ''
+  form.tracking.secondsPerRep = CHALLENGE_SECONDS_PER_REP_DEFAULT
+  form.tracking.axis = CHALLENGE_TRACKING_AXIS_WORKOUT
+  form.tracking.rewardPerUnit = null
 }
 
 /**
@@ -1036,6 +1312,7 @@ function applyTypeDefaults() {
 
   if (form.type === CHALLENGE_TYPE_QUANTITY) {
     form.metric = CHALLENGE_METRIC_QUANTITY
+    form.tracking.mode = defaultChallengeTrackingMode(CHALLENGE_METRIC_QUANTITY)
     form.unit = ''
     form.timeWindowMinutes = 2
     form.rule = form.mode === CHALLENGE_MODE_COOP
@@ -1046,6 +1323,7 @@ function applyTypeDefaults() {
 
   if (form.type === CHALLENGE_TYPE_BEST) {
     form.metric = CHALLENGE_METRIC_COUNT
+    form.tracking.mode = defaultChallengeTrackingMode(CHALLENGE_METRIC_COUNT)
     form.timeWindowMinutes = 2
     form.durationDirection = 'lower'
     form.aggregation = CHALLENGE_AGGREGATION_MAX
@@ -1056,6 +1334,7 @@ function applyTypeDefaults() {
   }
 
   form.metric = CHALLENGE_METRIC_CHECKIN
+  form.tracking.mode = CHALLENGE_TRACKING_MODE_NONE
   form.aggregation = CHALLENGE_AGGREGATION_DISTINCT_DAYS
   form.timeWindowMinutes = 2
   form.rule = form.mode === CHALLENGE_MODE_COOP
@@ -1100,6 +1379,7 @@ function applyMetricDefaults() {
   }
 
   form.targetValue = null
+  form.tracking.mode = defaultChallengeTrackingMode(form.metric)
 
   if (form.metric === CHALLENGE_METRIC_COUNT) {
     form.aggregation = CHALLENGE_AGGREGATION_MAX
@@ -1109,6 +1389,50 @@ function applyMetricDefaults() {
   form.aggregation = form.durationDirection === 'lower'
     ? CHALLENGE_AGGREGATION_MIN
     : CHALLENGE_AGGREGATION_MAX
+}
+
+/**
+ * Baut die Tracking-Konfiguration (`config.tracking`) für die Challenge.
+ *
+ * @returns {Object} Config-Objekt
+ */
+function buildTrackingConfig() {
+  if (!showTrackingSection.value) {
+    return {}
+  }
+
+  const skill = skillOptions.value.find(
+    option => option.value === form.tracking.skillKey
+  )
+  const secondsRaw = Number(form.tracking.secondsPerRep)
+  const secondsPerRep = form.tracking.secondsPerRep === '' ||
+    form.tracking.secondsPerRep === null ||
+    form.tracking.secondsPerRep === undefined ||
+    !Number.isFinite(secondsRaw)
+    ? CHALLENGE_SECONDS_PER_REP_DEFAULT
+    : Math.max(
+      CHALLENGE_SECONDS_PER_REP_MIN,
+      Math.min(CHALLENGE_SECONDS_PER_REP_MAX, Math.trunc(secondsRaw))
+    )
+  const category = String(form.tracking.category ?? '').trim() ||
+    DEFAULT_TRAINING_CATEGORY
+
+  return {
+    tracking: {
+      mode: form.tracking.mode,
+      category: category.slice(0, 40),
+      skillRef: form.tracking.mode === CHALLENGE_TRACKING_MODE_NONE
+        ? null
+        : normalizeChallengeSkillRef(skill),
+      secondsPerRep,
+      axis: form.tracking.axis === CHALLENGE_TRACKING_AXIS_KNOWLEDGE
+        ? CHALLENGE_TRACKING_AXIS_KNOWLEDGE
+        : CHALLENGE_TRACKING_AXIS_WORKOUT,
+      rewardPerUnit: normalizeChallengeRewardPerUnit(
+        form.tracking.rewardPerUnit
+      )
+    }
+  }
 }
 
 /**
@@ -1161,7 +1485,7 @@ function buildPayload() {
     endsAt: form.endsAtDate
       ? new Date(`${form.endsAtDate}T23:59:59`).toISOString()
       : null,
-    config: {}
+    config: buildTrackingConfig()
   }
 }
 

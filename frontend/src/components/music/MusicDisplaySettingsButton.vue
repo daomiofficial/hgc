@@ -5,9 +5,9 @@
     dense
     class="toolbar-btn"
     icon="mdi-cog-outline"
-    aria-label="Musik-Anzeige-Einstellungen"
+    :aria-label="$t('musicDisplay.aria')"
   >
-    <q-tooltip>Anzeige-Einstellungen</q-tooltip>
+    <q-tooltip>{{ $t('musicDisplay.tooltip') }}</q-tooltip>
 
     <q-menu anchor="bottom right" self="top right">
       <div class="q-pa-sm" style="min-width: 280px">
@@ -21,7 +21,7 @@
           dense
           outlined
           options-dense
-          label="Titel"
+          :label="$t('musicDisplay.title')"
           class="q-mb-sm"
         />
 
@@ -35,7 +35,7 @@
           dense
           outlined
           options-dense
-          label="Interpret"
+          :label="$t('musicDisplay.artist')"
           class="q-mb-sm"
         />
 
@@ -49,32 +49,32 @@
           dense
           outlined
           options-dense
-          label="Dritte Zeile"
+          :label="$t('musicDisplay.thirdLine')"
           class="q-mb-sm"
         />
 
         <q-toggle
           v-model="fileNameWithExtension"
-          label="Dateiendung anzeigen"
+          :label="$t('musicDisplay.fileNameExt')"
           dense
           color="primary"
         />
 
         <div class="text-caption text-grey-6">
-          Nur bei Dateiname-Quellen (.mp3, .flac usw.)
+          {{ $t('musicDisplay.fileNameExtHint') }}
         </div>
 
         <q-separator class="q-my-sm" />
 
         <q-toggle
           v-model="preferVideo"
-          label="Video statt Cover starten"
+          :label="$t('musicDisplay.preferVideo')"
           dense
           color="primary"
         />
 
         <div class="text-caption text-grey-6">
-          Gilt für die Music-Seite; Titel ohne Videoquelle zeigen weiter das Cover.
+          {{ $t('musicDisplay.preferVideoHint') }}
         </div>
 
         <q-select
@@ -85,7 +85,7 @@
           dense
           outlined
           options-dense
-          label="Beim Wechsel Audio ↔ Video"
+          :label="$t('musicDisplay.switchMode')"
           class="q-mt-sm"
         />
       </div>
@@ -95,6 +95,7 @@
 
 <script setup>
 import {computed} from 'vue'
+import {useI18n} from 'vue-i18n'
 
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useStoreConfig} from '@/stores/storeConfig'
@@ -126,34 +127,36 @@ const mediaSwitchMode = computed({
   }
 })
 
-const switchModeOptions = [
-  {label: 'An derselben Stelle weiter', value: 'continue'},
-  {label: 'Beide von vorn starten', value: 'restart'}
-]
+const {t} = useI18n()
 
-const titleOptions = [
-  {label: 'Titel (Metadaten)', value: 'title'},
-  {label: 'Dateiname', value: 'fileName'},
-  {label: 'Dateiname vor „-“', value: 'fileNameBeforeDash'},
-  {label: 'Dateiname nach „-“', value: 'fileNameAfterDash'}
-]
+const switchModeOptions = computed(() => [
+  {label: t('musicDisplay.options.continueAtSame'), value: 'continue'},
+  {label: t('musicDisplay.options.restartBoth'), value: 'restart'}
+])
 
-const artistOptions = [
-  {label: 'Interpret (Metadaten)', value: 'artist'},
-  {label: 'Dateiname vor „-“', value: 'fileNameBeforeDash'},
-  {label: 'Dateiname nach „-“', value: 'fileNameAfterDash'},
-  {label: 'Nichts anzeigen', value: 'none'}
-]
+const titleOptions = computed(() => [
+  {label: t('musicDisplay.options.titleMeta'), value: 'title'},
+  {label: t('musicDisplay.options.fileName'), value: 'fileName'},
+  {label: t('musicDisplay.options.fileNameBeforeDash'), value: 'fileNameBeforeDash'},
+  {label: t('musicDisplay.options.fileNameAfterDash'), value: 'fileNameAfterDash'}
+])
 
-const thirdLineOptions = [
-  {label: 'Keine', value: 'none'},
-  {label: 'Album', value: 'album'},
-  {label: 'Genre', value: 'genre'},
-  {label: 'Jahr', value: 'year'},
-  {label: 'Genre + Jahr', value: 'genreYear'},
-  {label: 'Tags', value: 'tags'},
-  {label: 'Ordner', value: 'folder'},
-  {label: 'Dateiname', value: 'fileName'},
-  {label: 'Pfad', value: 'path'}
-]
+const artistOptions = computed(() => [
+  {label: t('musicDisplay.options.artistMeta'), value: 'artist'},
+  {label: t('musicDisplay.options.fileNameBeforeDash'), value: 'fileNameBeforeDash'},
+  {label: t('musicDisplay.options.fileNameAfterDash'), value: 'fileNameAfterDash'},
+  {label: t('musicDisplay.options.none'), value: 'none'}
+])
+
+const thirdLineOptions = computed(() => [
+  {label: t('musicDisplay.options.noneThird'), value: 'none'},
+  {label: t('musicDisplay.options.album'), value: 'album'},
+  {label: t('musicDisplay.options.genre'), value: 'genre'},
+  {label: t('musicDisplay.options.year'), value: 'year'},
+  {label: t('musicDisplay.options.genreYear'), value: 'genreYear'},
+  {label: t('musicDisplay.options.tags'), value: 'tags'},
+  {label: t('musicDisplay.options.folder'), value: 'folder'},
+  {label: t('musicDisplay.options.fileName'), value: 'fileName'},
+  {label: t('musicDisplay.options.path'), value: 'path'}
+])
 </script>

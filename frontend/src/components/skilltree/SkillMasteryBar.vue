@@ -24,7 +24,7 @@
           'skill-mastery-bar__level-segment--selectable': selectable
         }"
         :disabled="!selectable"
-        :aria-label="`Stufe ${step}`"
+        :aria-label="`Level ${step}`"
         @click.stop="onSelectLevel(step)"
       />
     </div>

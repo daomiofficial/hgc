@@ -161,24 +161,24 @@
   <q-dialog v-model="openDialog.confirmRemove">
     <q-card style="min-width: 350px;">
       <q-card-section>
-        <div class="text-h6">Delete module?</div>
+        <div class="text-h6">{{ $t('RLG.pagebuilder.removeModuleTitle') }}</div>
       </q-card-section>
 
       <q-card-section>
-        Are you sure you want to delete this module?
+        {{ $t('RLG.pagebuilder.removeModuleMessage') }}
       </q-card-section>
 
       <q-card-actions align="right">
         <q-btn
           flat
-          label="Cancel"
+          :label="$t('global.label.cancel')"
           v-close-popup
         />
 
         <q-btn
           flat
           color="negative"
-          label="Delete"
+          :label="$t('global.label.delete')"
           @click="removeConfirmed"
         />
       </q-card-actions>

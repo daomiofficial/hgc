@@ -7,7 +7,7 @@
     <div class="profile-field__head">
       <q-select
         :model-value="field.type"
-        :options="PROFILE_FIELD_TYPES"
+        :options="fieldTypeOptions"
         option-label="label"
         option-value="id"
         emit-value
@@ -16,7 +16,7 @@
         outlined
         options-dense
         class="profile-field__select"
-        aria-label="Anzeigefeld auswählen"
+        :aria-label="$t('profilePage.fieldsAria')"
         @update:model-value="value => emit('update-type', value)"
       >
         <template #prepend>
@@ -48,10 +48,10 @@
         color="grey-7"
         icon="mdi-trash-can-outline"
         class="toolbar-btn"
-        aria-label="Anzeigefeld entfernen"
+        :aria-label="$t('profilePage.removeFieldAria')"
         @click="emit('remove')"
       >
-        <q-tooltip>Feld entfernen</q-tooltip>
+        <q-tooltip>{{ $t('profilePage.removeField') }}</q-tooltip>
       </q-btn>
     </div>
 
@@ -88,6 +88,7 @@
 
 <script setup>
 import {computed} from 'vue'
+import {useI18n} from 'vue-i18n'
 
 import {
   PROFILE_FIELD_TYPES,
@@ -99,6 +100,14 @@ import ProfileAttributesView from '@/components/profile/ProfileAttributesView.vu
 import ProfilePointsView from '@/components/profile/ProfilePointsView.vue'
 import ProfileSkilltreesView from '@/components/profile/ProfileSkilltreesView.vue'
 import ProfileAchievementsView from '@/components/profile/ProfileAchievementsView.vue'
+
+const {t} = useI18n()
+
+const fieldTypeOptions = computed(() => PROFILE_FIELD_TYPES.map(type => ({
+  ...type,
+  label: t(`profilePage.fields.${type.id}.label`),
+  description: t(`profilePage.fields.${type.id}.description`)
+})))
 
 const props = defineProps({
   field: {

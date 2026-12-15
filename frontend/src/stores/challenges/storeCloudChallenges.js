@@ -16,6 +16,8 @@ import {computed, ref} from 'vue'
 
 import {supabase} from '@/services/supabase'
 import {getSessionInfo} from '@/services/auth/session'
+import {useStoreConfig} from '@/stores/storeConfig'
+import {normalizeHexColor} from '@/utils/colorUtils'
 import {
   addChallengeEntry,
   createChallenge,
@@ -60,9 +62,24 @@ export const useCloudChallengesStore = defineStore(
     const isLoggedIn = computed(() => Boolean(session.value))
     const currentUserId = computed(() => session.value?.userId ?? null)
 
+    const storeConfig = useStoreConfig()
+
     const views = computed(() => {
+      const ownColor = normalizeHexColor(storeConfig.activeColorPrimary)
       const mapped = challenges.value.map(challenge => {
-        return toCloudChallengeView(challenge, currentUserId.value)
+        const view = toCloudChallengeView(challenge, currentUserId.value)
+
+        // Eigene Primärfarbe auch lokal sofort anzeigen, bevor der
+        // Profil-Abgleich sie in Supabase aktualisiert hat.
+        if (ownColor && currentUserId.value) {
+          view.participants = view.participants.map(participant => {
+            return participant.id === currentUserId.value
+              ? {...participant, primaryColor: ownColor}
+              : participant
+          })
+        }
+
+        return view
       })
 
       return sortChallengeViews(mapped)

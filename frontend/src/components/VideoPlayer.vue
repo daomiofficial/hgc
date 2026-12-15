@@ -19,6 +19,54 @@
     @touchstart="handleUserInteraction"
     @click="handleUserInteraction"
   >
+    <!-- AUTO-MINI: Kopfzeile mit Titel, Zurück, Vollbild und Schließen -->
+    <div
+      v-if="localAutoMiniActive"
+      class="video-auto-mini-head"
+      @pointerdown.stop
+      @click.stop
+    >
+      <q-icon
+        name="mdi-picture-in-picture-bottom-right"
+        size="16px"
+      />
+      <span class="video-auto-mini-head__title">{{ videoTitle }}</span>
+
+      <BtnWrapper
+        class="video-auto-mini-head__btn"
+        icon="mdi-arrow-expand"
+        :size="28"
+        icon-size="18px"
+        :aria-label="$t('videoPlayer.exitMiniPlayer')"
+        @click.stop="undockAutoMiniToPlayer"
+      >
+        <q-tooltip>{{ $t('videoPlayer.exitMiniPlayer') }}</q-tooltip>
+      </BtnWrapper>
+
+      <BtnWrapper
+        class="video-auto-mini-head__btn"
+        icon="fullscreen"
+        :size="28"
+        icon-size="18px"
+        :aria-label="$t('videoPlayer.fullscreen')"
+        @click.stop="enterPlayerFullscreen"
+      >
+        <q-tooltip>{{ $t('videoPlayer.fullscreen') }}</q-tooltip>
+      </BtnWrapper>
+
+      <BtnWrapper
+        class="video-auto-mini-head__btn"
+        icon="close"
+        :size="28"
+        icon-size="18px"
+        :aria-label="$t('videoPlayer.closeMiniPlayer')"
+        @click.stop="closeAutoMini"
+      >
+        <q-tooltip>{{ $t('videoPlayer.closeMiniPlayer') }}</q-tooltip>
+      </BtnWrapper>
+    </div>
+
+    <div class="video-container__stage">
     <!-- YOUTUBE -->
     <div
       :id="youtubeHostId"
@@ -87,7 +135,7 @@
     <div
       v-if="$slots['top-right']"
       class="video-overlay-top-right"
-      :class="{ 'video-overlay--hidden': isPlaying && !showControls }"
+      :class="{ 'video-overlay--hidden': isPlaying && !showControls && !localAutoMiniActive }"
     >
       <slot name="top-right"/>
     </div>
@@ -128,7 +176,7 @@
     <!-- PREVIOUS - FULLSCREEN - NEXT -->
     <div
       class="video-overlay"
-      :class="{ 'video-overlay--hidden': isPlaying && !showControls }"
+      :class="{ 'video-overlay--hidden': isPlaying && !showControls && !localAutoMiniActive }"
     >
       <!-- Button: Vorheriges Video -->
       <q-btn
@@ -366,6 +414,7 @@
         <q-tooltip>{{ $t('videoPlayer.next') }} (Strg+→)</q-tooltip>
       </q-btn>
     </div>
+    </div>
   </div>
 </template>
 
@@ -389,6 +438,7 @@ import {
 } from '@/composables/useVideoPlaybackManager'
 import {useVideoMiniPlayer, isSameVideo} from '@/composables/useVideoMiniPlayer'
 import {useMediaFocus} from '@/composables/useMediaFocus'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
 // endregion
 
 // region PROPS / EMITS
@@ -625,6 +675,14 @@ const miniModeActive = computed(
   () => props.miniPlayer || isMiniPlayerSource.value || autoMiniDocked.value
 )
 
+const localAutoMiniActive = computed(
+  () => autoMiniDocked.value && !isFullscreen.value
+)
+
+const videoTitle = computed(() =>
+  props.video?.name || props.video?.title || 'Video'
+)
+
 const fullscreenBorderClass = computed(() => {
   const value = storeConfig.settings.videoPlayerFullscreenBorder
 
@@ -673,34 +731,48 @@ const miniModeHint = computed(
 
 // Icon zeigt jeweils den nächsten Zustand des Zyklus.
 const displayModeIcon = computed(() => {
+  if (isFullscreen.value) {
+    return 'mdi-picture-in-picture-bottom-right'
+  }
+
+  if (localAutoMiniActive.value) {
+    return 'fullscreen'
+  }
+
   if (miniModeActive.value) {
     return 'mdi-arrow-expand'
   }
 
-  return isFullscreen.value
-    ? 'mdi-picture-in-picture-bottom-right'
-    : 'fullscreen'
+  return 'fullscreen'
 })
 
 const displayModeLabel = computed(() => {
+  if (isFullscreen.value) {
+    return t('videoPlayer.fullscreenToMini')
+  }
+
+  if (localAutoMiniActive.value) {
+    return t('videoPlayer.fullscreen')
+  }
+
   if (miniModeActive.value) {
     return miniExitLabel.value
   }
 
-  return isFullscreen.value
-    ? t('videoPlayer.fullscreenToMini')
-    : t('videoPlayer.fullscreen')
+  return t('videoPlayer.fullscreen')
 })
 
 // Tooltip inkl. Tastenkürzel (der Button-Zyklus und „F“ sind nicht identisch).
 const displayModeHint = computed(() => {
-  if (miniModeActive.value) {
-    return `${displayModeLabel.value} (Esc)`
+  if (isFullscreen.value) {
+    return displayModeLabel.value
   }
 
-  return isFullscreen.value
-    ? displayModeLabel.value
-    : `${displayModeLabel.value} (F)`
+  if (localAutoMiniActive.value || !miniModeActive.value) {
+    return `${displayModeLabel.value} (F)`
+  }
+
+  return `${displayModeLabel.value} (Esc)`
 })
 
 const errorIcon = computed(() => {
@@ -1475,6 +1547,24 @@ function undockAutoMini() {
 
   autoMiniDocked.value = false
   return true
+}
+
+// Kopfzeile des lokalen Auto-Mini: zurück in den Seiten-Slot (läuft weiter).
+function undockAutoMiniToPlayer() {
+  if (!undockAutoMini()) {
+    return
+  }
+
+  showPlayerControls()
+  nextTick(revealPlayer)
+}
+
+// X im lokalen Auto-Mini: Wiedergabe anhalten und den Mini schließen.
+function closeAutoMini() {
+  pause()
+  controlsMenuOpen.value = false
+  volumeMenuOpen.value = false
+  undockAutoMini()
 }
 
 /*
@@ -2319,6 +2409,12 @@ async function cycleDisplayMode() {
     return
   }
 
+  // Lokaler Auto-Mini: Vollbild an/aus (Zurück über die Kopfzeile).
+  if (localAutoMiniActive.value) {
+    await enterPlayerFullscreen()
+    return
+  }
+
   // Globaler Mini: zurück an den Player bzw. zur Ursprungsseite.
   if (props.miniPlayer) {
     const state = getPlaybackState()
@@ -2725,6 +2821,12 @@ function holdControls(value) {
   container-type: inline-size;
 }
 
+.video-container__stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
 .video-container .video-youtube-host,
 .video-player {
   position: absolute;
@@ -2904,15 +3006,60 @@ function holdControls(value) {
   bottom: var(--video-auto-mini-bottom, 16px);
   z-index: 3600;
 
+  display: flex;
+  flex-direction: column;
+
   width: min(360px, calc(100vw - 32px));
   height: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: auto;
 
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 12px;
   box-shadow: 0 14px 44px rgba(0, 0, 0, 0.5);
 
   animation: video-auto-mini-in 0.18s ease;
+}
+
+.video-container--auto-mini .video-container__stage {
+  flex: 0 0 auto;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.video-auto-mini-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+
+  height: 36px;
+  padding: 0 4px 0 10px;
+
+  background: #1b1922;
+  color: #e9e6f2;
+
+  user-select: none;
+}
+
+.video-auto-mini-head__title {
+  flex: 1;
+  min-width: 0;
+
+  overflow: hidden;
+
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.video-auto-mini-head__btn {
+  flex: 0 0 auto;
+  color: inherit !important;
+  opacity: 0.8;
+}
+
+.video-auto-mini-head__btn:hover {
+  opacity: 1;
 }
 
 @keyframes video-auto-mini-in {

@@ -1,17 +1,9 @@
 <template>
   <aside class="media-file-tree">
-    <BtnTabs
-      v-if="scopes.length > 1"
-      v-model="scopeModel"
-      :options="scopes"
-      spread
-      class="media-file-tree__scopes"
-    />
-
     <q-tree
       v-model:selected="selectedModel"
       v-model:expanded="expandedModel"
-      :nodes="currentNodes"
+      :nodes="nodes"
       node-key="id"
       label-key="label"
       children-key="children"
@@ -28,6 +20,10 @@
         >
           ({{ node.count }})
         </span>
+        <slot
+          name="node-action"
+          :node="node"
+        />
       </template>
     </q-tree>
   </aside>
@@ -35,7 +31,6 @@
 
 <script setup>
 import {computed} from 'vue'
-import BtnTabs from '@/components/button/BtnTabs.vue'
 
 const props = defineProps({
   modelValue: {
@@ -46,31 +41,16 @@ const props = defineProps({
     type: [String, Array],
     default: () => []
   },
-  scope: {
-    type: String,
-    default: ''
-  },
-  scopes: {
+  nodes: {
     type: Array,
     default: () => []
-  },
-  // { [scopeValue]: nodes[] }
-  nodesByScope: {
-    type: Object,
-    default: () => ({})
   }
 })
 
 const emit = defineEmits([
   'update:modelValue',
-  'update:expanded',
-  'update:scope'
+  'update:expanded'
 ])
-
-const scopeModel = computed({
-  get: () => props.scope || props.scopes[0]?.value || '',
-  set: value => emit('update:scope', value)
-})
 
 const selectedModel = computed({
   get: () => props.modelValue,
@@ -81,10 +61,6 @@ const expandedModel = computed({
   get: () => props.expanded,
   set: value => emit('update:expanded', value)
 })
-
-const currentNodes = computed(
-  () => props.nodesByScope[scopeModel.value] ?? []
-)
 </script>
 
 <style scoped lang="scss">
@@ -97,14 +73,17 @@ const currentNodes = computed(
   padding: 4px 0;
 }
 
-.media-file-tree__scopes {
-  margin: 0 6px;
-}
-
 .media-file-tree__tree {
   overflow-y: auto;
 
   font-size: 12px;
+}
+
+.media-file-tree__tree :deep(.q-tree__node-header-content) {
+  align-items: center;
+  min-width: 0;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .media-file-tree__label {

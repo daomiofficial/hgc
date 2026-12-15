@@ -10,7 +10,7 @@
       <q-space/>
 
       <!-- BUTTON: Add Image -->
-      <q-file dense outlined v-model="uploadedImage" label="Upload Image" label-color="primary">
+      <q-file dense outlined v-model="uploadedImage" :label="$t('RLG.inventory.uploadImage')" label-color="primary">
         <template v-slot:prepend>
           <q-icon name="attach_file"/>
         </template>
@@ -51,15 +51,15 @@
 
               <br><br>
 
-              <span><strong>Description:</strong> {{ item.description }}</span>
+              <span><strong>{{ $t('RLG.inventory.description') }}:</strong> {{ item.description }}</span>
 
               <br><br>
 
-              <span><strong>Restriction:</strong> {{ item.restriction }}</span>
+              <span><strong>{{ $t('RLG.inventory.restriction') }}:</strong> {{ item.restriction }}</span>
 
               <br><br>
 
-              <span><strong>Stats:</strong> {{ item.stats }}</span>
+              <span><strong>{{ $t('RLG.inventory.stats') }}:</strong> {{ item.stats }}</span>
             </div>
           </q-tooltip>
         </q-btn>
@@ -72,7 +72,7 @@
 import { onMounted, ref, watch } from 'vue'
 import { debounce } from 'quasar'
 
-import {useRLGPagesStore} from "@/stores/RLG/page-store";
+import {useModulePageStore} from "@/composables/useModuleInstance";
 import {contentMaxWidth} from "@/utils/layoutUtils";
 
 // region PROPS
@@ -90,7 +90,7 @@ const props = defineProps({
 // region VARIABLES
 
 // framework
-const rlgPagesStore = useRLGPagesStore()
+const modulePageStore = useModulePageStore()
 
 // local
 const windowWidth = ref(window.innerWidth)
@@ -105,7 +105,7 @@ const uploadedImage = ref()
  * Load the data for the module once initially
  */
 onMounted(() => {
-  const entry = rlgPagesStore.findModule(props.id)
+  const entry = modulePageStore.findModule(props.id)
 
   if (entry?.data?.[0]) {
     modelData.value = entry.data[0]
@@ -128,10 +128,10 @@ watch(() => uploadedImage.value, () => {
 //  * Every time the ticker is changed, write it into the local storage
 //  */
 // watch(() => modelData.value.tickerValue, () => {
-//   for (const entry of rlgPagesStore.moduleLayout) {
+//   for (const entry of modulePageStore.moduleLayout) {
 //     if (entry.id === props.id) {
 //       entry.data[0].tickerValue = modelData.value.tickerValue
-//       rlgPagesStore.saveStore()
+//       modulePageStore.saveStore()
 //     }
 //   }
 // })

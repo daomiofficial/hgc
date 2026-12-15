@@ -702,6 +702,7 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ## Quellen
 
+- [ ] **`B` 🟩 🟡 – 15.12.2026:** Sources local paths: Verknüpfung zu allen Videos/Inhalten in der App.
 - [ ] Tags: freie Nutzer-Tags pflegbar (einheitliches Vokabular, Suche/Autocomplete, Nutzungszahl). Die Skill-Chips (`skill:<nodeId>`) sind die erste Tag-UI und werden gesondert dargestellt.
 - [ ] Quellen-Anker: optionaler Abschnitt/Sprungmarke (`#…`) je Skill-Quellenblock, damit derselbe Artikel auf verschiedene Abschnitte zeigen kann. Dedupe bleibt ohne Fragment; Anzeige-URL bleibt unverändert.
 - [ ] `subLinks` im Editor pflegbar; Drag-Reihenfolge für „Manuell" + Sortier-Persistenz.

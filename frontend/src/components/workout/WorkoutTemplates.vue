@@ -185,7 +185,7 @@
                     @click.stop="startRename(template)"
                   >
                     <q-tooltip :delay="300">
-                      Umbenennen
+                      {{ $t('workoutBuilder.templates.rename') }}
                     </q-tooltip>
                   </q-btn>
                 </template>

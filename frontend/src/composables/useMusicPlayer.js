@@ -20,6 +20,8 @@ const playlistMenuOpen = ref(false)
 
 // Zähler: bittet die Player-Karte um Tastaturfokus (nach Play/Shuffle).
 const focusPlayerRequest = ref(0)
+// Zähler: bittet die Music-Page, den aktuellen Queue-Eintrag anzuzeigen.
+const queueFocusRequest = ref(0)
 
 const queue = ref([])
 const queueIndex = ref(-1)
@@ -598,6 +600,31 @@ function focusPlayer() {
   focusPlayerRequest.value += 1
 }
 
+/** Bittet die Music-Page, den aktuell laufenden Queue-Eintrag anzuzeigen. */
+function requestQueueFocus() {
+  queueFocusRequest.value += 1
+}
+
+/** Prüft, ob der Queue-Eintrag bereits der aktuell geladene Titel ist. */
+function isCurrentQueueIndex(index, tracks = queue.value) {
+  const item = tracks?.[index]
+  const current = currentTrack.value
+
+  if (!item || !current) {
+    return false
+  }
+
+  if (item === current) {
+    return true
+  }
+
+  if (item.id && current.id && item.id === current.id) {
+    return true
+  }
+
+  return Boolean(item.path && current.path && item.path === current.path)
+}
+
 /**
  * Hält die lokale Audiowiedergabe an, ohne die Queue zu verändern. Wird
  * gebraucht, wenn stattdessen das YouTube-Video im Mini-Player übernimmt.
@@ -651,6 +678,7 @@ export function useMusicPlayer() {
     isLibraryOpen,
     playlistMenuOpen,
     focusPlayerRequest,
+    queueFocusRequest,
 
     queue,
     queueIndex,
@@ -674,6 +702,8 @@ export function useMusicPlayer() {
     closePlayer,
     stopPlayer,
     focusPlayer,
+    requestQueueFocus,
+    isCurrentQueueIndex,
     pausePlayback,
     openLibrary,
     openPlaylistMenu,

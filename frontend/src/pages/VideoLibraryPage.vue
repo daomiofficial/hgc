@@ -10,6 +10,7 @@
 
       <VideoLibraryContent
         :active-video-id="activeVideo?.youtubeId || activeVideo?.id || null"
+        :focus-video-id="initialFocusVideoId"
         @select-video="selectVideo"
         @playback-list="playbackList = $event"
       />
@@ -17,7 +18,10 @@
 
     <!-- VIDEO PLAYER -->
     <wrapper-card width="full" mobile-full>
-      <div class="video-library__player-slot">
+      <div
+        ref="playerSlotRef"
+        class="video-library__player-slot"
+      >
         <VideoPlayer
           ref="playerRef"
           :video="activeVideo"
@@ -45,19 +49,37 @@ import VideoPlayer from '@/components/VideoPlayer.vue'
 
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {isSameVideo, useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
+import {useVideoPlayerHeaderCollapse} from '@/composables/useVideoPlayerHeaderCollapse'
 // endregion
 
 // region VARIABLES
 const storeVideoLibrary = useStoreVideoLibrary()
-const {consumePendingReturn} = useVideoMiniPlayer()
+const {
+  consumePendingReturn,
+  isOpen: miniPlayerOpen,
+  activeVideo: miniPlayerVideo
+} = useVideoMiniPlayer()
 
 // Rückkehr aus dem globalen Mini-Player ("Zurück zu Video Library"):
 // dasselbe Video an derselben Stelle und im selben Play-Zustand fortsetzen.
 const restoredMiniReturn = consumePendingReturn()
 
+// Offener Mini-Player beim direkten Öffnen der Library: dessen Video in der
+// Liste fokussieren und als Seiten-Player übernehmen.
+const miniFocusVideo = miniPlayerOpen.value && miniPlayerVideo.value
+  ? storeVideoLibrary.videos.find(video =>
+    isSameVideo(video, miniPlayerVideo.value)
+  ) ?? null
+  : null
+const initialFocusVideo = restoredMiniReturn?.video ?? miniFocusVideo ?? null
+const initialFocusVideoId = initialFocusVideo
+  ? initialFocusVideo.youtubeId || initialFocusVideo.id
+  : null
+
 const playerRef = ref(null)
+const playerSlotRef = ref(null)
 const activeVideo = ref(
-  restoredMiniReturn?.video ?? storeVideoLibrary.videos[0] ?? null
+  initialFocusVideo ?? storeVideoLibrary.videos[0] ?? null
 )
 const playbackList = ref([])
 const playToken = ref(0)
@@ -71,6 +93,8 @@ watch(
   },
   {immediate: true}
 )
+
+useVideoPlayerHeaderCollapse(playerSlotRef)
 // endregion
 
 // region LIFECYCLE HOOKS

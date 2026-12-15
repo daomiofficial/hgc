@@ -1,11 +1,13 @@
 /**
  * -------------------------------------------------------------------------
- * Öffentliches Profil (Name + Avatar)
+ * Öffentliches Profil (Name + Avatar + Primärfarbe)
  *
  * Beschreibung:
  * Package 1: Der lokale Charakterprofil-Name und `profiles.display_name`
  * sind derselbe öffentliche Anzeigename. Das lokale Profil ist der
- * Editor; diese Helfer gleichen beide Seiten ab.
+ * Editor; diese Helfer gleichen beide Seiten ab. Die App-Primärfarbe
+ * (`hgc-config`) wird zusätzlich als öffentliche Profilfarbe abgeglichen
+ * (Cloud-Farbe gewinnt, fehlende Farbe wird hochgeladen).
  *
  * Regeln:
  * - Bewusst gesetzter Cloud-Name (`display_name_set_by_user`) gewinnt
@@ -18,9 +20,12 @@
  */
 
 import {getSessionInfo} from '@/services/auth/session'
+import {useStoreConfig} from '@/stores/storeConfig'
+import {normalizeHexColor} from '@/utils/colorUtils'
 import {
   getMyProfile,
   publishProfileAvatar,
+  publishProfilePrimaryColor,
   saveMyProfile
 } from '@/services/challenges/friendService'
 
@@ -50,7 +55,7 @@ function normalizeAvatar(value) {
  * @param {{name: string, avatar: string}} profile Lokales Profil
  * @returns {Promise<boolean>} true, wenn veröffentlicht wurde
  */
-export async function pushPublicProfile({name, avatar}) {
+export async function pushPublicProfile({name, avatar, primaryColor}) {
   const session = await getSessionInfo()
 
   if (!session) {
@@ -67,7 +72,92 @@ export async function pushPublicProfile({name, avatar}) {
   // Auch leer: Avatar entfernen soll das Cloud-Bild löschen.
   await publishProfileAvatar(publicAvatar)
 
+  try {
+    const storeConfig = useStoreConfig()
+    await storeConfig.ready
+    const publicPrimaryColor = normalizeHexColor(
+      primaryColor ?? storeConfig.activeColorPrimary
+    )
+
+    if (publicPrimaryColor) {
+      await publishProfilePrimaryColor(publicPrimaryColor)
+    }
+  } catch (error) {
+    console.warn('Primärfarbe konnte nicht veröffentlicht werden:', error)
+  }
+
   return true
+}
+
+/**
+ * Veröffentlicht ausschließlich die Primärfarbe (z. B. nach Änderung in den
+ * Einstellungen). Ohne Session oder gültige Hex-Farbe passiert nichts.
+ *
+ * @param {string} primaryColor Lokale Primärfarbe
+ * @returns {Promise<boolean>} true, wenn veröffentlicht wurde
+ */
+export async function pushPublicPrimaryColor(primaryColor) {
+  const session = await getSessionInfo()
+
+  if (!session) {
+    return false
+  }
+
+  const color = normalizeHexColor(primaryColor)
+
+  if (!color) {
+    return false
+  }
+
+  await publishProfilePrimaryColor(color)
+
+  return true
+}
+
+/**
+ * Gleicht die öffentliche Primärfarbe ab: Eine gesetzte Cloud-Farbe wird
+ * lokal übernommen; fehlt sie, wird die lokale Farbe hochgeladen. Damit
+ * sehen Freunde dieselbe Farbe wie der Nutzer selbst.
+ *
+ * @param {{cloudProfile?: Object}} [options] Bereits geladenes Profil
+ * @returns {Promise<string>} Wirksame Hex-Farbe oder ''
+ */
+export async function syncPublicPrimaryColor({cloudProfile = null} = {}) {
+  const session = await getSessionInfo()
+
+  if (!session) {
+    return ''
+  }
+
+  const cloud = cloudProfile ?? await getMyProfile()
+
+  if (!cloud) {
+    return ''
+  }
+
+  const storeConfig = useStoreConfig()
+
+  await storeConfig.ready
+
+  const localColor = normalizeHexColor(storeConfig.activeColorPrimary)
+  const cloudColor = normalizeHexColor(cloud.primary_color)
+
+  if (cloudColor) {
+    if (cloudColor !== localColor) {
+      storeConfig.settings.colorPrimaryLight = cloudColor
+      storeConfig.applyColors()
+      await storeConfig.saveStore()
+    }
+
+    return cloudColor
+  }
+
+  if (localColor) {
+    await publishProfilePrimaryColor(localColor)
+    return localColor
+  }
+
+  return ''
 }
 
 /**
@@ -99,6 +189,8 @@ export async function syncPublicProfile({name, avatar, cloudProfile = null}) {
       await publishProfileAvatar(publicAvatar)
     }
 
+    await syncPrimaryColorSafely(cloud)
+
     return cloudName && cloudName !== localName ? cloudName : null
   }
 
@@ -111,5 +203,20 @@ export async function syncPublicProfile({name, avatar, cloudProfile = null}) {
     await publishProfileAvatar(publicAvatar)
   }
 
+  await syncPrimaryColorSafely(cloud)
+
   return null
+}
+
+/**
+ * Farbsync darf den Name-/Avatar-Abgleich nie abbrechen.
+ *
+ * @param {Object} cloud Cloud-Profil
+ */
+async function syncPrimaryColorSafely(cloud) {
+  try {
+    await syncPublicPrimaryColor({cloudProfile: cloud})
+  } catch (error) {
+    console.warn('Primärfarbe konnte nicht abgeglichen werden:', error)
+  }
 }

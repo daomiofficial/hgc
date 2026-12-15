@@ -43,35 +43,37 @@
         </q-btn>
       </div>
 
-      <!-- Fokus-Seite: großer Questboard-Einstieg oben mittig. -->
-      <div
-        v-if="treeId"
-        class="focus-page__hero"
-      >
+      <!-- Primärer Einstieg oben mittig: Heute (Tages-Cockpit). -->
+      <div class="focus-page__hero">
         <!-- Bewusst ohne `toolbar-btn`: Der Hero braucht Rand und Glow. -->
         <q-btn
           class="focus-page__hero-btn"
           unelevated
           no-caps
-          icon="mdi-clipboard-text-outline"
-          label="Questboard"
-          to="/questboard"
+          icon="mdi-calendar-today-outline"
+          :label="$t('focusTriplet.entries.today')"
+          to="/dailies"
         />
       </div>
 
-      <!-- Übrige Triplet-Seiten: kleiner Schnellzugriff rechts. -->
-      <div
-        v-else
-        class="focus-page__quick"
-      >
-        <q-btn
-          class="toolbar-btn focus-page__quick-btn"
-          flat
-          dense
-          no-caps
-          icon="mdi-clipboard-text-outline"
-          label="Questboard"
-          to="/questboard"
+      <!-- Schnellzugriff: Quests und Groceries. -->
+      <div class="focus-page__quick">
+        <BtnWrapper
+          class="focus-page__quick-btn"
+          design="default"
+          icon="mdi-format-list-checks"
+          :label="$t('focusTriplet.entries.quests')"
+          :size="32"
+          to="/quests"
+        />
+
+        <BtnWrapper
+          class="focus-page__quick-btn"
+          design="default"
+          icon="mdi-cart-outline"
+          :label="$t('focusTriplet.entries.groceries')"
+          :size="32"
+          to="/groceries"
         />
       </div>
 
@@ -169,6 +171,7 @@ import {computed, onMounted, ref} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
 import SkillTreeMiniView from '@/components/skilltree/SkillTreeMiniView.vue'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
@@ -344,12 +347,14 @@ function pageStyle(offset, height) {
   margin-right: 6px;
 }
 
-/* Schnellzugriff-Zeile direkt unter den Reitern. */
+/* Schnellzugriff-Zeile direkt unter dem Hero (Quests + Groceries). */
 .focus-page__quick {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 
-  padding: 0 8px 4px;
+  padding: 0 16px 6px;
 }
 
 .focus-page__quick-btn {
@@ -357,8 +362,13 @@ function pageStyle(offset, height) {
   letter-spacing: 0.04em;
 }
 
+.focus-page__quick-btn :deep(.btn-wrapper__label) {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
 /*
- * Fokus-Hero: Questboard als wichtigster Einstieg, breit und mittig unter
+ * Fokus-Hero: „Heute“ als wichtigster Einstieg, breit und mittig unter
  * den Reitern. Bewusst größer als ein Toolbar-Button, aber in Primärfarbe.
  */
 .focus-page__hero {
@@ -404,7 +414,7 @@ function pageStyle(offset, height) {
   font-size: 28px;
 }
 
-/* Reihenfolge im Karten-Flex: Questboard, Skilltree, Text darunter. */
+/* Reihenfolge im Karten-Flex: Quests, Skilltree, Text darunter. */
 .focus-page__tree {
   order: 1;
 }

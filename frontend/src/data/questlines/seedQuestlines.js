@@ -33,7 +33,7 @@
 
 import {STORYLINE_HELP_HTML} from '@/data/storyline/storylineHelp'
 
-export const QUESTLINE_SEED_VERSION = 7
+export const QUESTLINE_SEED_VERSION = 8
 export const QUESTLINE_SEED_CONTENT_VERSION = 44
 
 // Harte Obergrenze für Seed-Antworten: pro Block höchstens fünf Buttons.
@@ -52,6 +52,7 @@ export const DAILY_START_QUESTLINE_SEED_ID = 'questline-seed-daily-start'
 export const QUEST_REMINDER_QUESTLINE_SEED_ID = 'questline-seed-quest-reminder'
 export const STORYLINE_KEEPER_QUESTLINE_SEED_ID = 'questline-seed-storyline-keeper'
 export const DAYTIME_OFFER_QUESTLINE_SEED_ID = 'questline-seed-daytime-offer'
+export const MORNING_REMINDER_QUESTLINE_SEED_ID = 'questline-seed-morning-reminder'
 
 // Alter Platzhalter-Block des Workout-Seeds; wird ab Content-Version 2
 // einmalig durch die echten Einstiegs-Blöcke ersetzt.
@@ -663,5 +664,37 @@ export const QUESTLINE_SEEDS = [
       }
     ],
     seedAddedIn: 6
+  },
+  {
+    // Morgens (Standard aus): öffnet auf Wunsch die Heute-/Dailies-Seite.
+    id: MORNING_REMINDER_QUESTLINE_SEED_ID,
+    title: 'Morgen-Reminder',
+    trigger: 'time-window',
+    timeOfDay: '06:00',
+    timeWindowMinutes: 240,
+    // Standard aus: Nutzer aktiviert das dynamische Morgenfenster im Editor.
+    dynamicWakeWindow: false,
+    active: false,
+    blocks: [
+      {
+        id: 'questline-seed-morning-reminder-intro',
+        type: 'text',
+        title: 'Guten Morgen',
+        text: [
+          '<p>Guten Morgen! Zeit für deinen Tagesstart – ',
+          'öffne die Heute-Seite mit deinen Zielen, Daten und Dailies.</p>'
+        ].join(''),
+        responses: [
+          {
+            id: 'questline-seed-morning-reminder-open-dailies',
+            title: 'Heute öffnen',
+            trigger: 'open-route',
+            target: '/dailies',
+            closeNarrator: true
+          }
+        ]
+      }
+    ],
+    seedAddedIn: 8
   }
 ]

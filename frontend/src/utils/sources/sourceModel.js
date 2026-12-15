@@ -9,14 +9,67 @@ import {assetFingerprint, sourceAssetKey} from '@/utils/files/assetKeys'
 import {extractYouTubeId, extractYouTubePlaylistId} from '@/utils/youtube'
 
 export const SOURCE_KIND_VALUES = ['video', 'music', 'page', 'doc']
-export const SOURCE_PROVIDER_VALUES = ['youtube', 'web']
+export const SOURCE_STORAGE_VALUES = ['online', 'local']
+export const SOURCE_PROVIDER_VALUES = ['youtube', 'web', 'local']
 
 export function normalizeKindValue(value) {
   return SOURCE_KIND_VALUES.includes(value) ? value : ''
 }
 
+export function normalizeStorageValue(value) {
+  return SOURCE_STORAGE_VALUES.includes(value) ? value : ''
+}
+
 export function normalizeProviderValue(value) {
   return SOURCE_PROVIDER_VALUES.includes(value) ? value : ''
+}
+
+export function isLocalSource(source) {
+  return Boolean(
+    source &&
+    (
+      source.storage === 'local' ||
+      (source.localPath && !source.url)
+    )
+  )
+}
+
+function normalizeLocalPath(value) {
+  return String(value ?? '').trim()
+}
+
+export function suggestSourceKindForLocalPath(path) {
+  const extension = String(path || '')
+    .trim()
+    .split(/[?#]/)[0]
+    .split('.')
+    .pop()
+    ?.toLowerCase() || ''
+
+  if (['mp4', 'webm', 'ogg', 'mov', 'mkv', 'avi', 'm4v'].includes(extension)) {
+    return 'video'
+  }
+
+  if ([
+    'mp3', 'm4a', 'm4b', 'aac', 'flac', 'ogg', 'oga', 'opus', 'wav'
+  ].includes(extension)) {
+    return 'music'
+  }
+
+  if ([
+    'html', 'htm', 'xhtml'
+  ].includes(extension)) {
+    return 'page'
+  }
+
+  if ([
+    'pdf', 'doc', 'docx', 'txt', 'md', 'markdown', 'rtf', 'odt',
+    'xls', 'xlsx', 'ppt', 'pptx', 'csv', 'epub', 'json', 'xml'
+  ].includes(extension)) {
+    return 'doc'
+  }
+
+  return 'doc'
 }
 
 /**
@@ -238,22 +291,59 @@ function normalizeOptionalTimestamp(value) {
 export function normalizeSource(source) {
   const now = Date.now()
   const input = source && typeof source === 'object' ? source : {}
-  const url = normalizeSourceUrl(input.url)
-  const detected = detectSourceLink(url)
-  const provider = normalizeProviderValue(input.provider) || detected.provider
-  const kind = normalizeKindValue(input.kind) || inferSourceKind(input, provider)
-  const externalId = String(
-    input.externalId ?? (
-      provider === 'youtube' ? detected.externalId : ''
+  const rawLocalPath = normalizeLocalPath(input.localPath) ||
+    normalizeLocalPath(input.path) ||
+    (
+      input.storage === 'local' && !/^https?:\/\//i.test(String(input.url || ''))
+        ? normalizeLocalPath(input.url)
+        : ''
     )
-  ).trim()
+  const storage = (
+    normalizeStorageValue(input.storage) === 'local' ||
+    input.provider === 'local' ||
+    (rawLocalPath && !normalizeTrimmedString(input.url))
+  )
+    ? 'local'
+    : 'online'
+  const url = storage === 'local' ? '' : normalizeSourceUrl(input.url)
+  const localPath = storage === 'local' ? rawLocalPath : ''
+  const detected = storage === 'local'
+    ? {
+      provider: 'local',
+      externalId: '',
+      suggestedKind: suggestSourceKindForLocalPath(localPath)
+    }
+    : detectSourceLink(url)
+  const rawProvider = normalizeProviderValue(input.provider)
+  const provider = storage === 'local'
+    ? 'local'
+    : (
+      rawProvider && rawProvider !== 'local'
+        ? rawProvider
+        : detected.provider
+    )
+  const kind = normalizeKindValue(input.kind) ||
+    (
+      storage === 'local'
+        ? detected.suggestedKind
+        : inferSourceKind(input, provider)
+    )
+  const externalId = storage === 'local'
+    ? ''
+    : String(
+      input.externalId ?? (
+        provider === 'youtube' ? detected.externalId : ''
+      )
+    ).trim()
   const receivedFrom = normalizeTrimmedString(input.receivedFrom)
   const receivedAt = normalizeOptionalTimestamp(input.receivedAt)
 
   const normalized = {
     id: input.id || crypto.randomUUID(),
     name: String(input.name || '').trim(),
+    storage,
     url,
+    localPath,
     description: String(input.description || '').trim(),
     kind,
     provider,

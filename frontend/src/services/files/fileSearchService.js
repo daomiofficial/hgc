@@ -52,7 +52,7 @@ function providerOf(entry) {
   }
 
   if (entry.store === 'source') {
-    return 'url'
+    return entry.asset?.storage === 'local' ? 'local' : 'url'
   }
 
   return 'local'
@@ -76,12 +76,12 @@ function assetEntries() {
       assetKey,
       role,
       asset,
-      title: asset.name || asset.title || asset.fileName || asset.originalTitle || asset.url || asset.id,
+      title: asset.name || asset.title || asset.fileName || asset.originalTitle || asset.url || asset.localPath || asset.id,
       subtitle: [
         asset.artist,
         asset.category,
         asset.mime,
-        asset.localFilePath || asset.path
+        asset.localFilePath || asset.localPath || asset.path
       ].filter(Boolean).join(' · '),
       tags: Array.isArray(asset.tags) ? asset.tags : [],
       fileLinkId: link?.id ?? null,
@@ -97,6 +97,7 @@ function assetEntries() {
         asset.description,
         asset.youtubeId,
         asset.localFilePath,
+        asset.localPath,
         asset.path,
         asset.url,
         ...(Array.isArray(asset.tags) ? asset.tags : [])

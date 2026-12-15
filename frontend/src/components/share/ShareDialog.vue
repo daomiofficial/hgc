@@ -24,11 +24,11 @@
 
         <div class="col">
           <div class="text-h6">
-            {{ share ? 'Link erstellt' : 'Teilen' }}
+            {{ share ? $t('share.dialog.createdTitle') : $t('share.dialog.title') }}
           </div>
 
           <div class="text-caption text-grey-7">
-            {{ kindEntry?.label ?? 'Inhalt' }}
+            {{ kindEntry?.label ?? $t('share.dialog.fallbackKind') }}
             <template v-if="prepared">
               · {{ sizeLabel }}
             </template>
@@ -40,7 +40,7 @@
           round
           dense
           icon="close"
-          aria-label="Schließen"
+          :aria-label="$t('global.label.close')"
           @click="visible = false"
         />
       </q-card-section>
@@ -66,8 +66,7 @@
             class="text-caption q-mt-xs"
           >
             {{ tooLargeLabel }}
-            Entferne hochgeladene Bilder oder verwende kleinere Inhalte.
-            Es wird nichts gekürzt.
+            {{ $t('share.dialog.tooLargeText') }}
           </div>
         </q-banner>
       </q-card-section>
@@ -103,15 +102,14 @@
             v-if="kind === 'skilltree'"
             class="text-caption text-grey-7 q-mt-sm"
           >
-            Sub-Trees, Fortschritt und persönliche Notizen werden nicht
-            mitgeteilt.
+            {{ $t('share.dialog.skilltreeHint') }}
           </div>
 
           <div
             v-else-if="kind === 'workout'"
             class="text-caption text-grey-7 q-mt-sm"
           >
-            Fortschritt und Statistiken bleiben lokal.
+            {{ $t('share.dialog.workoutHint') }}
           </div>
         </q-card-section>
 
@@ -147,7 +145,7 @@
               prepared.payload.playlist?.length > previewItems.length"
             class="text-caption text-grey-7 q-mt-xs"
           >
-            … und weitere
+            {{ $t('share.dialog.more') }}
           </div>
         </q-card-section>
 
@@ -164,12 +162,11 @@
             </template>
 
             <div class="text-weight-medium">
-              Gast-Link · läuft nach 30 Tagen ab
+              {{ $t('share.dialog.guestBannerExpiry') }}
             </div>
 
             <div class="text-caption">
-              Für dauerhafte Links bitte anmelden. Der Link erscheint
-              anschließend lokal unter „Meine Links“.
+              {{ $t('share.dialog.guestBannerText') }}
             </div>
           </q-banner>
         </q-card-section>
@@ -178,7 +175,7 @@
           <q-btn
             flat
             no-caps
-            label="Abbrechen"
+            :label="$t('global.label.cancel')"
             @click="visible = false"
           />
 
@@ -187,7 +184,7 @@
             no-caps
             color="primary"
             icon="mdi-link-variant"
-            label="Link erstellen"
+            :label="$t('share.dialog.create')"
             :loading="creating"
             @click="createLink"
           />
@@ -207,12 +204,11 @@
             </template>
 
             <div class="text-weight-medium">
-              Gast-Link · läuft am {{ formatDate(share.expiresAt) }} ab
+              {{ $t('share.dialog.guestExpiresAt', {date: formatDate(share.expiresAt)}) }}
             </div>
 
             <div class="text-caption">
-              Speichere den Link gut. Widerrufen kannst du ihn nur auf
-              diesem Gerät unter „Meine Links“.
+              {{ $t('share.dialog.guestSaveHint') }}
             </div>
           </q-banner>
 
@@ -234,14 +230,14 @@
                 dense
                 round
                 icon="mdi-content-copy"
-                aria-label="Link kopieren"
+                :aria-label="$t('share.dialog.copyLink')"
                 @click="copyLink"
               />
             </template>
           </q-input>
 
           <div class="text-caption text-grey-7 q-mt-xs">
-            Wer den Link öffnet, kann den Inhalt als Kopie importieren.
+            {{ $t('share.dialog.copyNote') }}
           </div>
         </q-card-section>
 
@@ -251,7 +247,7 @@
             no-caps
             color="primary"
             icon="mdi-content-copy"
-            label="Kopieren"
+            :label="$t('share.dialog.copy')"
             @click="copyLink"
           />
 
@@ -260,7 +256,7 @@
             no-caps
             color="primary"
             icon="mdi-share-variant"
-            label="Teilen"
+            :label="$t('share.dialog.share')"
             @click="nativeShare"
           />
 
@@ -268,7 +264,7 @@
             flat
             no-caps
             icon="mdi-open-in-new"
-            label="Vorschau"
+            :label="$t('share.dialog.preview')"
             @click="openPreview"
           />
 
@@ -277,7 +273,7 @@
           <q-btn
             flat
             no-caps
-            label="Meine Links"
+            :label="$t('share.dialog.myLinks')"
             @click="goToLinks"
           />
         </q-card-actions>
@@ -290,6 +286,7 @@
 import {computed, ref, watch} from 'vue'
 import {Notify} from 'quasar'
 import {useRouter} from 'vue-router'
+import {useI18n} from 'vue-i18n'
 
 import {getShareKind} from '@/data/share/shareKinds'
 import {
@@ -326,6 +323,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const router = useRouter()
+const {t, locale: currentLocale} = useI18n()
 
 const visible = computed({
   get: () => props.modelValue,
@@ -351,17 +349,17 @@ const previewItems = computed(() => {
 const sizeLabel = computed(() => {
   const bytes = prepared.value?.bytes ?? 0
 
-  return `${Math.max(1, Math.ceil(bytes / 1024))} KB von 256 KB`
+  return t('share.dialog.sizeLabel', {kb: Math.max(1, Math.ceil(bytes / 1024))})
 })
 
 const tooLargeLabel = computed(() => {
   const bytes = prepareError.value?.bytes
 
   if (!Number.isFinite(bytes)) {
-    return 'Der Inhalt überschreitet das Limit.'
+    return t('share.dialog.tooLargeDefault')
   }
 
-  return `Aktuell ${Math.ceil(bytes / 1024)} KB (Maximum 256 KB).`
+  return t('share.dialog.tooLargeCurrent', {kb: Math.ceil(bytes / 1024)})
 })
 
 /**
@@ -412,7 +410,7 @@ async function createLink() {
   } catch (error) {
     Notify.create({
       type: 'negative',
-      message: error?.message ?? 'Der Link konnte nicht erstellt werden.',
+      message: error?.message ?? t('share.errors.createFailed'),
       timeout: 5000
     })
   } finally {
@@ -430,8 +428,8 @@ async function copyLink() {
   Notify.create({
     type: copied ? 'positive' : 'negative',
     message: copied
-      ? 'Link kopiert.'
-      : 'Der Link konnte nicht kopiert werden.',
+      ? t('share.errors.copied')
+      : t('share.errors.copyFailed'),
     timeout: 1800
   })
 }
@@ -443,14 +441,18 @@ async function nativeShare() {
 
   const result = await shareLink({
     title: share.value.title,
-    text: `${kindEntry.value?.emoji ?? '🔗'} HGC ${kindEntry.value?.label ?? 'Link'}: ${share.value.title}`,
+    text: t('share.dialog.nativeText', {
+      emoji: kindEntry.value?.emoji ?? '🔗',
+      label: kindEntry.value?.label ?? t('share.dialog.linkFallback'),
+      title: share.value.title
+    }),
     url: share.value.url
   })
 
   if (result === 'copied') {
     Notify.create({
       type: 'positive',
-      message: 'Link kopiert.',
+      message: t('share.errors.copied'),
       timeout: 1800
     })
   }
@@ -482,7 +484,7 @@ function formatDate(value) {
     return '—'
   }
 
-  return new Intl.DateTimeFormat('de-DE', {
+  return new Intl.DateTimeFormat(currentLocale.value === 'de' ? 'de-DE' : 'en-US', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric'

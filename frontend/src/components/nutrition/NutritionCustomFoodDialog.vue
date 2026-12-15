@@ -7,13 +7,13 @@
       <q-card-section class="row items-center">
         <div>
           <div class="text-h6">
-            {{ isEditing ? 'Eigenes Lebensmittel bearbeiten' : 'Neues eigenes Lebensmittel' }}
+            {{ isEditing ? $t('nutrition.customFood.editTitle') : $t('nutrition.customFood.newTitle') }}
           </div>
 
           <div class="text-caption custom-food-dialog__hint">
-            Nährwerte pro 100 g. Leere Felder bedeuten „keine Angabe“.
+            {{ $t('nutrition.customFood.hint') }}
             <template v-if="isEditing">
-              Änderungen gelten auch für bereits eingetragene Tage.
+              {{ $t('nutrition.customFood.editHint') }}
             </template>
           </div>
         </div>
@@ -40,8 +40,8 @@
               outlined
               dense
               hide-bottom-space
-              label="Name"
-              placeholder="z. B. Hanfsamen"
+              :label="$t('nutrition.customFood.name')"
+              :placeholder="$t('nutrition.customFood.namePlaceholder')"
               maxlength="120"
             />
           </div>
@@ -52,7 +52,7 @@
               outlined
               dense
               hide-bottom-space
-              label="Englischer Name (optional)"
+              :label="$t('nutrition.customFood.nameEn')"
               maxlength="120"
             />
           </div>
@@ -60,7 +60,7 @@
 
         <div>
           <div class="text-subtitle2 q-mb-sm">
-            Makronährstoffe pro 100 g
+            {{ $t('nutrition.customFood.macrosTitle') }}
           </div>
 
           <div class="row q-col-gutter-sm">
@@ -88,8 +88,8 @@
         <q-expansion-item
           v-model="showMicronutrients"
           icon="mdi-flask-outline"
-          label="Mikronährstoffe (optional)"
-          caption="Leere Felder werden als fehlende Angabe gespeichert."
+          :label="$t('nutrition.customFood.microTitle')"
+          :caption="$t('nutrition.customFood.microCaption')"
           header-class="custom-food-dialog__micro-header"
         >
           <div class="row q-col-gutter-sm q-pt-sm">
@@ -118,8 +118,8 @@
           outlined
           dense
           hide-bottom-space
-          label="Quelle / Notiz (optional)"
-          placeholder="z. B. Herstellerangabe oder USDA"
+          :label="$t('nutrition.customFood.note')"
+          :placeholder="$t('nutrition.customFood.notePlaceholder')"
           maxlength="240"
         />
       </q-card-section>
@@ -132,7 +132,7 @@
           flat
           no-caps
           :color="food?.archived ? 'primary' : 'negative'"
-          :label="food?.archived ? 'Wiederherstellen' : 'Archivieren'"
+          :label="food?.archived ? $t('nutrition.customFood.restore') : $t('nutrition.customFood.archive')"
           class="toolbar-btn"
           @click="toggleArchived"
         />
@@ -142,7 +142,7 @@
         <q-btn
           flat
           no-caps
-          label="Abbrechen"
+          :label="$t('global.label.cancel')"
           class="toolbar-btn"
           v-close-popup
         />
@@ -151,7 +151,7 @@
           unelevated
           no-caps
           color="primary"
-          label="Speichern"
+          :label="$t('global.label.save')"
           :disable="!canSave"
           @click="save"
         />
@@ -163,6 +163,7 @@
 <script setup>
 import {computed, onMounted, reactive, ref, watch} from 'vue'
 import {useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import {
   MICRONUTRIENT_DEFINITIONS,
@@ -186,6 +187,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'saved'])
 
 const $q = useQuasar()
+const {t} = useI18n()
 const store = useStoreNutrition()
 
 const nameDe = ref('')
@@ -196,10 +198,10 @@ const macroValues = reactive({})
 const microValues = reactive({})
 const nutrientUnits = reactive({})
 
-const macroFields = Object.freeze(
+const macroFields = computed(() =>
   NUTRIENT_SERIES.map(series => ({
     key: series.key,
-    label: series.label,
+    label: t(`nutrition.nutrients.${series.key}`),
     suffix: series.suffix,
     color: series.color,
     code: NUTRIENT_CODES[series.key]
@@ -284,7 +286,7 @@ function save() {
 
   if (!saved) {
     $q.notify({
-      message: 'Eigenes Lebensmittel konnte nicht gespeichert werden.',
+      message: t('nutrition.customFood.saveFailed'),
       color: 'negative',
       position: 'top'
     })
@@ -294,8 +296,8 @@ function save() {
 
   $q.notify({
     message: isEditing.value
-      ? 'Eigenes Lebensmittel aktualisiert'
-      : 'Eigenes Lebensmittel angelegt',
+      ? t('nutrition.customFood.updated')
+      : t('nutrition.customFood.created'),
     color: 'primary',
     icon: 'mdi-check',
     position: 'top'
@@ -312,8 +314,8 @@ function toggleArchived() {
 
   if (!props.food.archived) {
     $q.dialog({
-      title: 'Eigenes Lebensmittel archivieren?',
-      message: 'Es verschwindet aus der Suche, bleibt aber für alte Tagebuch-Einträge erhalten.',
+      title: t('nutrition.customFood.archiveTitle'),
+      message: t('nutrition.customFood.archiveMessage'),
       cancel: true,
       persistent: true
     }).onOk(() => {

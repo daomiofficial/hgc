@@ -22,7 +22,7 @@
       flat
       no-caps
       padding="none"
-      :aria-label="editable ? 'Icon oder Bild ändern' : 'Icon/Bild'"
+      :aria-label="editable ? $t('iconImageMenu.changeAria') : $t('iconImageMenu.iconOrImage')"
     >
       <img
         v-if="showImage"
@@ -46,7 +46,7 @@
       </div>
 
       <q-tooltip v-if="editable">
-        Icon oder Bild ändern
+        {{ $t('iconImageMenu.changeAria') }}
       </q-tooltip>
 
       <q-menu
@@ -59,7 +59,7 @@
         <div class="icon-image-menu__body">
           <div class="icon-image-menu__field">
             <div class="icon-image-menu__field-head">
-              <span class="icon-image-menu__label">Icon</span>
+              <span class="icon-image-menu__label">{{ $t('iconImageMenu.icon') }}</span>
 
               <EmojiPickerButton
                 :model-value="icon || ''"
@@ -72,14 +72,14 @@
               class="icon-image-menu__input"
               :value="icon"
               type="text"
-              aria-label="Icon"
+              :aria-label="$t('iconImageMenu.icon')"
               @input="onIconInput($event.target.value)"
             >
           </div>
 
           <div class="icon-image-menu__field">
             <div class="icon-image-menu__field-head">
-              <span class="icon-image-menu__label">Bild</span>
+              <span class="icon-image-menu__label">{{ $t('iconImageMenu.image') }}</span>
 
               <q-btn
                 class="toolbar-btn"
@@ -87,11 +87,11 @@
                 dense
                 round
                 icon="upload"
-                aria-label="Bild hochladen"
+                :aria-label="$t('iconImageMenu.uploadImage')"
                 :loading="uploading"
                 @click="fileInput?.click()"
               >
-                <q-tooltip>Bild hochladen</q-tooltip>
+                <q-tooltip>{{ $t('iconImageMenu.uploadImage') }}</q-tooltip>
               </q-btn>
             </div>
 
@@ -100,7 +100,7 @@
               class="icon-image-menu__input"
               :value="urlValue"
               type="text"
-              placeholder="Bild-URL einfügen"
+              :placeholder="$t('iconImageMenu.imageUrlPlaceholder')"
               @input="emit('update:image', $event.target.value.trim())"
             >
 
@@ -119,7 +119,7 @@
             dense
             no-caps
             icon="delete"
-            label="Bild entfernen"
+            :label="$t('iconImageMenu.removeImage')"
             @click="emit('remove-image')"
           />
 

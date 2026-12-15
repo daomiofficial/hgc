@@ -300,7 +300,6 @@ function spawnLevelUp ({from, to, color, colorDark, design = 'v1', x, y, track =
   const start = Math.max(1, Math.floor(Number(from) || 1))
   const target = Math.max(start, Math.floor(Number(to) || start))
   const steps = target - start
-  const german = getGlobalLanguage() === 'de'
   const style = rewardStyles['profile-level'] ?? rewardStyles.xp
 
   // Einzelschritt: großzügig, bei mehreren Stufen schneller, aber nie hektisch.
@@ -320,7 +319,7 @@ function spawnLevelUp ({from, to, color, colorDark, design = 'v1', x, y, track =
   const id = spawn({
     type: 'profile-level',
     amount: target,
-    text: `${german ? 'Stufe' : 'Level'} ${start}`,
+    text: `Level ${start}`,
     lifetime,
     color,
     colorDark,
@@ -332,7 +331,7 @@ function spawnLevelUp ({from, to, color, colorDark, design = 'v1', x, y, track =
 
   // Layer rendert Zahl und Präfix getrennt, damit nur die Zahl springt.
   patchItem(id, {
-    prefix: german ? 'Stufe' : 'Level',
+    prefix: 'Level',
     number: start,
     pulse: 0,
     final: false,

@@ -117,7 +117,7 @@
           force-fallback
           fallback-on-body
           ghost-class="quest-drag-ghost"
-          @end="rlgPagesStore.saveStore"
+          @end="modulePageStore.saveStore"
         >
           <!-- single row (one quest, incl. its sub-quests) -->
           <QuestRow
@@ -449,7 +449,7 @@ import {useI18n} from 'vue-i18n'
 import {VueDraggable} from "vue-draggable-plus";
 
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
-import {useRLGPagesStore} from "@/stores/RLG/page-store";
+import {useModulePageStore} from "@/composables/useModuleInstance";
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics';
 import {getNewQuest} from "@/data/RLG/dataService";
 
@@ -478,7 +478,7 @@ const props = defineProps({
 // framework
 const storeConfig = useStoreConfig()
 const rlgSettingsStore = useRLGSettingsStore()
-const rlgPagesStore = useRLGPagesStore()
+const modulePageStore = useModulePageStore()
 const questStatisticsStore = useStoreQuestStatistics()
 const skillTreeSettings = useSkillTreeSettingsStore()
 const {t} = useI18n()
@@ -500,14 +500,14 @@ const addPosition = ref('bottom')
 const addParentId = ref(null)
 
 const modelData = computed(() => {
-  return rlgPagesStore.findModule(props.id)?.data?.[0] ?? {}
+  return modulePageStore.findModule(props.id)?.data?.[0] ?? {}
 })
 
 const quests = computed({
   get: () => modelData.value.quests ?? [],
   set: (value) => {
     modelData.value.quests = value
-    rlgPagesStore.saveStore()
+    modulePageStore.saveStore()
   }
 })
 
@@ -718,7 +718,7 @@ function saveQuest() {
   }
 
   if (replaceQuest(quests.value, quest)) {
-    rlgPagesStore.saveStore()
+    modulePageStore.saveStore()
   } else if (parentId) {
     const parent = findQuest(quests.value, parentId)
 
@@ -737,7 +737,7 @@ function saveQuest() {
       quests.value = [quest, ...quests.value]
     }
 
-    rlgPagesStore.saveStore()
+    modulePageStore.saveStore()
   } else if (position === 'top') {
     quests.value = [quest, ...quests.value]
   } else {

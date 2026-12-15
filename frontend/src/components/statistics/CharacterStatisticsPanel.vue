@@ -7,12 +7,12 @@
       >
         <q-tab
           name="overview"
-          label="Übersicht"
+          :label="$t('statistics.character.tabOverview')"
         />
 
         <q-tab
           name="history"
-          label="Verlauf"
+          :label="$t('statistics.character.tabHistory')"
         />
       </q-tabs>
     </q-card-section>
@@ -27,19 +27,22 @@
       <div class="character-block__head">
         <div>
           <div class="character-block__eyebrow">
-            Charakter-XP
+            {{ $t('statistics.character.xpTitle') }}
           </div>
 
           <div
             class="character-level"
             :style="levelGradientStyle"
           >
-            Level {{ stats.level }}
+            {{ $t('statistics.character.level', {level: stats.level}) }}
           </div>
 
           <div class="text-caption text-grey-7">
-            {{ stats.levelXp }} / {{ stats.xpPerLevel }} XP bis Level
-            {{ stats.level + 1 }}
+            {{ $t('statistics.character.xpToLevel', {
+              current: stats.levelXp,
+              max: stats.xpPerLevel,
+              next: stats.level + 1
+            }) }}
           </div>
         </div>
 
@@ -49,7 +52,7 @@
           </div>
 
           <div class="character-xp-total__label">
-            XP gesamt
+            {{ $t('statistics.character.xpTotal') }}
           </div>
         </div>
       </div>
@@ -64,7 +67,7 @@
       />
 
       <div class="character-subhead">
-        XP-Quellen
+        {{ $t('statistics.character.xpSources') }}
       </div>
 
       <div class="character-xp-sources">
@@ -101,7 +104,7 @@
   <wrapper-card>
     <q-card-section>
       <div class="character-block__eyebrow">
-        Mastery & Skill-XP
+        {{ $t('statistics.character.masterySkillXp') }}
       </div>
 
       <div class="character-tiles">
@@ -127,7 +130,7 @@
       </div>
 
       <div class="character-subhead">
-        Mastery-Stufen
+        {{ $t('statistics.character.masteryLevel') }}
       </div>
 
       <div class="character-levels">
@@ -156,7 +159,7 @@
 
       <template v-if="stats.topSkills.length > 0">
         <div class="character-subhead">
-          Top-Skills nach Mastery
+          {{ $t('statistics.character.topSkills') }}
         </div>
 
         <div class="character-top">
@@ -179,7 +182,7 @@
             <q-badge
               color="primary"
               outline
-              :label="`Stufe ${skill.masteryLevel}`"
+              :label="$t('statistics.character.level', {level: skill.masteryLevel})"
             />
 
             <q-linear-progress
@@ -202,12 +205,11 @@
       <div class="character-block__head">
         <div>
           <div class="character-block__eyebrow">
-            Charakterpunkte
+            {{ $t('statistics.character.characterPoints') }}
           </div>
 
           <div class="text-caption text-grey-7">
-            1 Punkt je Mastery-Stufe · nur aktive und gemeisterte Skills
-            im Stufen-Modus
+            {{ $t('statistics.character.characterPointsHint') }}
           </div>
         </div>
 
@@ -217,7 +219,7 @@
           </div>
 
           <div class="character-xp-total__label">
-            Punkte gesamt
+            {{ $t('statistics.character.pointsTotal') }}
           </div>
         </div>
       </div>
@@ -263,8 +265,7 @@
         v-if="!hasCharacterPoints"
         class="text-caption text-grey-7 q-mt-sm"
       >
-        Noch keine Charakterpunkte · Charakterwert pro Tree im Skilltree
-        setzen.
+        {{ $t('statistics.character.noCharacterPoints') }}
       </div>
     </q-card-section>
   </wrapper-card>
@@ -356,7 +357,7 @@ const masteryTiles = computed(() => [
     icon: 'mdi-lightning-bolt-outline'
   },
   {
-    label: 'Ø XP-Stufe',
+    label: 'Ø XP-Level',
     value: stats.value.skillsWithXp > 0
       ? stats.value.skillXpAverageLevel
       : '–',

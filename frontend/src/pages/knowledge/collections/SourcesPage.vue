@@ -17,18 +17,8 @@
     </wrapper-header>
 
     <wrapper-text-block>
-      <!-- Suche + neue Quelle -->
-      <div class="row items-center no-wrap q-gutter-sm q-mt-md">
-        <FileSearchInput
-          v-model="search"
-          :types="['source']"
-          class="col"
-          hide-bottom-space
-          :placeholder="$t('knowledge.sources.search')"
-          :aria-label="$t('knowledge.sources.search')"
-          @keyup.enter="openFirstResult"
-        />
-
+      <!-- Neue Quelle -->
+      <div class="row items-center justify-end no-wrap q-gutter-sm q-mt-md">
         <q-btn
           class="source-add-btn"
           color="primary"
@@ -50,6 +40,14 @@
               </q-card-section>
 
               <q-card-section class="q-gutter-sm">
+                <BtnTabs
+                  :model-value="newSource.storage"
+                  :options="storageOptions"
+                  spread
+                  class="q-mb-sm"
+                  @update:model-value="onNewStorageChange"
+                />
+
                 <q-input
                   v-model="newSource.name"
                   outlined dense
@@ -68,16 +66,42 @@
                   :label="$t('knowledge.sources.description')"
                 />
 
+                <template v-if="newSource.storage === 'online'">
+                  <q-input
+                    v-model="newSource.url"
+                    outlined dense
+                    type="url"
+                    :label="$t('knowledge.sources.url')"
+                    :hint="$t('knowledge.sources.urlHint')"
+                    :error="newUrlError"
+                    :error-message="$t('knowledge.sources.urlInvalid')"
+                    @update:model-value="onNewUrlChange"
+                  />
+
+                  <QSelectWrapper
+                    v-model="newSource.provider"
+                    :options="providerOptions"
+                    emit-value
+                    map-options
+                    :label="$t('knowledge.sources.provider')"
+                    class="q-mb-sm"
+                  />
+                </template>
+
                 <q-input
-                  v-model="newSource.url"
+                  v-else
+                  v-model="newSource.localPath"
                   outlined dense
-                  type="url"
-                  :label="$t('knowledge.sources.url')"
-                  :hint="$t('knowledge.sources.urlHint')"
-                  :error="newUrlError"
-                  :error-message="$t('knowledge.sources.urlInvalid')"
-                  @update:model-value="onNewUrlChange"
-                />
+                  :label="$t('knowledge.sources.localPath')"
+                  :hint="$t('knowledge.sources.localPathHint')"
+                  :error="newLocalPathError"
+                  :error-message="$t('knowledge.sources.localPathInvalid')"
+                  @update:model-value="onNewLocalPathChange"
+                >
+                  <template #prepend>
+                    <q-icon name="mdi-folder-outline" />
+                  </template>
+                </q-input>
 
                 <QSelectWrapper
                   v-model="newSource.kind"
@@ -85,15 +109,6 @@
                   emit-value
                   map-options
                   :label="$t('knowledge.sources.kind')"
-                  class="q-mb-sm"
-                />
-
-                <QSelectWrapper
-                  v-model="newSource.provider"
-                  :options="providerOptions"
-                  emit-value
-                  map-options
-                  :label="$t('knowledge.sources.provider')"
                   class="q-mb-sm"
                 />
 
@@ -132,24 +147,41 @@
         </q-btn>
       </div>
 
-      <div class="source-layout q-mt-sm">
-        <MediaFileTree
-          :model-value="sourceTreeSelection"
-          :expanded="sourceTreeExpanded"
-          scope="online"
-          :scopes="sourceTreeScopes"
-          :nodes-by-scope="sourceTreeNodesByScope"
-          class="source-tree"
-          @update:model-value="setSourceTreeSelection"
-          @update:expanded="sourceTreeExpanded = $event"
-        />
+      <q-separator class="q-my-sm" />
 
-        <div class="source-main">
-          <!-- Filter: Kategorie + Sortierung -->
-          <div class="source-filters">
+      <!-- FILTERS -->
+      <LibraryFilterSection
+        v-model:expanded="filtersExpanded"
+        :summary="filterSummaryCompact"
+        searchable
+        :search="search"
+        :search-open="searchOpen"
+        flush
+        @update:search="search = $event"
+        @update:search-open="searchOpen = $event"
+      >
+        <LibraryFilterToolbar
+          :sort-options="sortOptions"
+          :sort="sortKey"
+          default-sort="createdAt"
+          :sort-direction="sortDirection"
+          :sort-direction-disabled="sortKey === 'manual'"
+          searchable
+          :search="search"
+          :search-open="searchOpen"
+          :search-types="['source']"
+          :search-placeholder="$t('knowledge.sources.search')"
+          @update:sort="sortKey = $event"
+          @update:sort-direction="sortDirection = $event"
+          @update:search="search = $event"
+          @update:search-open="searchOpen = $event"
+          @search-enter="openFirstResult"
+          @reset="resetSourceFilters"
+        >
+          <template #filters>
             <q-select
               v-model="selectedCategory"
-              class="source-filter"
+              class="filter source-filter-select"
               dense outlined
               clearable
               emit-value
@@ -158,64 +190,65 @@
               :label="$t('knowledge.sources.category')"
               options-dense
             />
+          </template>
 
-            <q-select
-              v-model="sortKey"
-              class="source-filter"
-              dense outlined
-              emit-value
-              map-options
-              :options="sortOptions"
-              :label="$t('knowledge.sources.sortBy')"
-              options-dense
-            />
+        </LibraryFilterToolbar>
 
-            <q-btn
-              flat round
-              class="toolbar-btn"
-              :icon="sortDesc ? 'mdi-sort-descending' : 'mdi-sort-ascending'"
-              :disable="sortKey === 'manual'"
-              :aria-label="sortDesc
-                ? $t('knowledge.sources.sortDescending')
-                : $t('knowledge.sources.sortAscending')"
-              @click="toggleSortDirection"
-            >
-              <q-tooltip>
-                {{ sortDesc
-                  ? $t('knowledge.sources.sortDescending')
-                  : $t('knowledge.sources.sortAscending') }}
-              </q-tooltip>
-            </q-btn>
-
-            <BtnWrapper
-              :icon="editMode ? 'mdi-lock-open-variant-outline' : 'mdi-lock-outline'"
-              :size="36"
-              icon-size="18px"
-              :aria-label="editMode
+        <template #actions>
+          <BtnWrapper
+            :icon="editMode ? 'mdi-lock-open-variant-outline' : 'mdi-lock-outline'"
+            :size="36"
+            icon-size="18px"
+            :aria-label="editMode
+              ? $t('knowledge.sources.lockEdit')
+              : $t('knowledge.sources.unlockEdit')"
+            @click="toggleEditMode"
+          >
+            <q-tooltip>
+              {{ editMode
                 ? $t('knowledge.sources.lockEdit')
-                : $t('knowledge.sources.unlockEdit')"
-              @click="toggleEditMode"
-            >
-              <q-tooltip>
-                {{ editMode
-                  ? $t('knowledge.sources.lockEdit')
-                  : $t('knowledge.sources.unlockEdit') }}
-              </q-tooltip>
-            </BtnWrapper>
-          </div>
+                : $t('knowledge.sources.unlockEdit') }}
+            </q-tooltip>
+          </BtnWrapper>
+        </template>
+      </LibraryFilterSection>
 
+      <LibraryPageLayout
+        v-model="sourceTreeSelection"
+        v-model:expanded="sourceTreeExpanded"
+        v-model:section="sourceTreeSection"
+        :sections="sourceTreeSections"
+        :stack-on-mobile="true"
+        :tree-border="false"
+        tree-width="minmax(190px, 250px)"
+        tree-max-height="360px"
+        tree-padding="0"
+        :gap="16"
+        class="q-mt-sm"
+        @update:model-value="setSourceTreeSelection"
+      >
           <!-- Quellenliste (Suche + Kategorie-Filter + Sortierung) -->
-          <q-list v-if="filteredSources.length" class="text-left q-mt-md" separator>
-        <template v-for="source in filteredSources" :key="source.id">
+          <q-list
+            v-if="filteredSources.length"
+            ref="sourceListRef"
+            class="text-left q-mt-md library-list"
+            separator
+          >
+        <template v-for="source in visibleSources" :key="source.id">
 
           <!-- Quelle -->
           <q-item
             :clickable="!linkOnlyByButton"
+            :data-source-id="source.id"
+            class="library-list-item"
             @click="openSourceLink(source)"
           >
-            <q-item-section avatar>
-              <q-icon name="link" color="primary" size="xs"/>
-            </q-item-section>
+            <LibraryItemThumb
+              :src="sourceThumbnailUrl(source)"
+              :alt="source.name"
+              :item-key="source.id"
+              :load-full="() => loadSourceFullImage(source)"
+            />
 
             <q-item-section>
               <div class="source-meta-overline">
@@ -267,7 +300,7 @@
                 {{ source.description }}
               </q-item-label>
 
-              <q-item-label caption class="ellipsis source-url">{{ source.url }}</q-item-label>
+              <q-item-label caption class="ellipsis source-url">{{ sourceLocation(source) }}</q-item-label>
             </q-item-section>
 
             <q-item-section side top>
@@ -279,9 +312,18 @@
                   {{ formatDate(source.createdAt) }}
                 </span>
 
+                <FileLinkMiniTabs
+                  v-if="fileLinkForSource(source)"
+                  :link="fileLinkForSource(source)"
+                  active-store="source"
+                  :active-asset-id="source.id"
+                  :active-asset-key="source.assetKey || ''"
+                  @open="openSourceFileLinkAsset(source, $event)"
+                />
+
                 <div class="row q-gutter-xs">
                   <q-btn
-                    v-if="linkOnlyByButton"
+                    v-if="linkOnlyByButton && !isLocalSource(source)"
                     class="toolbar-btn"
                     flat round dense
                     icon="open_in_new"
@@ -389,11 +431,17 @@
           </div>
 
         </template>
+        <div
+          v-if="filteredSources.length"
+          ref="sourceListSentinel"
+          class="library-list-sentinel"
+          aria-hidden="true"
+        />
       </q-list>
 
           <!-- Keine Treffer -->
           <div
-            v-else-if="search.trim() || selectedCategory || selectedKind || selectedProvider"
+            v-else-if="search.trim() || selectedCategory || selectedKind || selectedProvider || selectedStorage"
             class="q-mt-md q-pa-lg text-grey-6"
           >
             {{ $t('knowledge.sources.noResults') }}
@@ -403,8 +451,7 @@
           <div v-else class="q-mt-md q-pa-lg text-grey-6">
             {{ $t('knowledge.sources.empty') }}
           </div>
-        </div>
-      </div>
+      </LibraryPageLayout>
     </wrapper-text-block>
     <br>
   </wrapper-card>
@@ -419,6 +466,13 @@
       </q-card-section>
 
       <q-card-section class="q-gutter-md">
+        <BtnTabs
+          :model-value="form.storage"
+          :options="storageOptions"
+          spread
+          @update:model-value="onFormStorageChange"
+        />
+
         <q-input
           v-model="form.name"
           outlined dense
@@ -437,16 +491,42 @@
           :label="$t('knowledge.sources.description')"
         />
 
+        <template v-if="form.storage === 'online'">
+          <q-input
+            v-model="form.url"
+            outlined dense
+            type="url"
+            :label="$t('knowledge.sources.url')"
+            :hint="$t('knowledge.sources.urlHint')"
+            :error="urlError"
+            :error-message="$t('knowledge.sources.urlInvalid')"
+            @update:model-value="onFormUrlChange"
+          />
+
+          <QSelectWrapper
+            v-model="form.provider"
+            :options="providerOptions"
+            emit-value
+            map-options
+            :label="$t('knowledge.sources.provider')"
+            class="q-mb-sm"
+          />
+        </template>
+
         <q-input
-          v-model="form.url"
+          v-else
+          v-model="form.localPath"
           outlined dense
-          type="url"
-          :label="$t('knowledge.sources.url')"
-          :hint="$t('knowledge.sources.urlHint')"
-          :error="urlError"
-          :error-message="$t('knowledge.sources.urlInvalid')"
-          @update:model-value="onFormUrlChange"
-        />
+          :label="$t('knowledge.sources.localPath')"
+          :hint="$t('knowledge.sources.localPathHint')"
+          :error="localPathError"
+          :error-message="$t('knowledge.sources.localPathInvalid')"
+          @update:model-value="onFormLocalPathChange"
+        >
+          <template #prepend>
+            <q-icon name="mdi-folder-outline" />
+          </template>
+        </q-input>
 
         <QSelectWrapper
           v-model="form.kind"
@@ -454,15 +534,6 @@
           emit-value
           map-options
           :label="$t('knowledge.sources.kind')"
-          class="q-mb-sm"
-        />
-
-        <QSelectWrapper
-          v-model="form.provider"
-          :options="providerOptions"
-          emit-value
-          map-options
-          :label="$t('knowledge.sources.provider')"
           class="q-mb-sm"
         />
 
@@ -560,15 +631,19 @@
 </template>
 
 <script setup>
-import {computed, onMounted, reactive, ref} from 'vue'
+import {computed, nextTick, onMounted, reactive, ref, watch} from 'vue'
 import {storeToRefs} from 'pinia'
 import {useI18n} from 'vue-i18n'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
-import MediaFileTree from '@/components/files/MediaFileTree.vue'
-import FileSearchInput from '@/components/files/FileSearchInput.vue'
+import LibraryFilterSection from '@/components/library/LibraryFilterSection.vue'
+import LibraryFilterToolbar from '@/components/library/LibraryFilterToolbar.vue'
+import LibraryItemThumb from '@/components/library/LibraryItemThumb.vue'
+import LibraryPageLayout from '@/components/library/LibraryPageLayout.vue'
+import FileLinkMiniTabs from '@/components/library/FileLinkMiniTabs.vue'
+import BtnTabs from '@/components/button/BtnTabs.vue'
 import BtnWrapper from '@/components/button/BtnWrapper.vue'
 import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
@@ -578,23 +653,50 @@ import {
   SOURCE_KIND_VALUES,
   SOURCE_PROVIDER_VALUES,
   detectSourceLink,
+  isLocalSource,
   normalizeSourceUrl,
+  suggestSourceKindForLocalPath,
   useStoreSources
 } from '@/stores/sources/storeSources'
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useStoreFileLinks} from '@/stores/files/storeFileLinks'
+import {useFileLinkActions} from '@/composables/useFileLinkActions'
 import {isSkillTag, skillIdFromTag} from '@/services/skilltree/skillSources'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
-import {extractYouTubeId} from '@/utils/youtube'
+import {useProgressiveList} from '@/composables/useProgressiveList'
+import {
+  createLibraryTreeSections,
+  treeContainsNode
+} from '@/utils/libraryTreeSections'
+import {cssEscape, scrollLibraryRowIntoView} from '@/utils/libraryFocus'
+import {
+  extractYouTubeId,
+  loadYouTubeFullThumbnail,
+  youtubeThumbnailUrl
+} from '@/utils/youtube'
 
 // VARIABLES
 // store
 const store = useStoreSources()
 const {sources} = storeToRefs(store)
 const configStore = useStoreConfig()
-const {openMiniPlayer} = useVideoMiniPlayer()
+const fileLinks = useStoreFileLinks()
+const {
+  openMiniPlayer,
+  isOpen: miniPlayerOpen,
+  activeVideo: miniPlayerVideo
+} = useVideoMiniPlayer()
+const {
+  currentTrack,
+  isPlayerVisible,
+  isPlaying
+} = useMusicPlayer()
+const {openFileLinkAsset: launchFileLinkAsset} = useFileLinkActions()
+const sourceListRef = ref(null)
 
 // Skill-Namen für die `skill:<nodeId>`-Chips (lazy über den Skilltree-Store).
 const skillTreeStore = useSkillTreeStore()
@@ -606,13 +708,21 @@ const {t} = useI18n()
 
 // search
 const search = ref('')
+const searchOpen = ref(false)
 
 // filters
+const filtersExpanded = computed({
+  get: () => configStore.settings.sourcesFiltersExpanded !== false,
+  set: value => {
+    configStore.settings.sourcesFiltersExpanded = Boolean(value)
+  }
+})
+const selectedStorage = ref('')
 const selectedKind = ref('')
 const selectedProvider = ref('')
 const selectedCategory = ref(null)
 const sortKey = ref('createdAt')
-const sortDesc = ref(true)
+const sortDirection = ref('desc')
 const editMode = ref(false)
 const rowMenuOpenId = ref('')
 const linkOnlyByButton = computed(
@@ -630,7 +740,9 @@ const sourceToDelete = ref(null)
 const form = reactive({
   name: '',
   description: '',
+  storage: 'online',
   url: '',
+  localPath: '',
   kind: 'page',
   provider: 'web',
   externalId: '',
@@ -639,7 +751,9 @@ const form = reactive({
 const newSource = reactive({
   name: '',
   description: '',
+  storage: 'online',
   url: '',
+  localPath: '',
   kind: 'page',
   provider: 'web',
   externalId: '',
@@ -647,8 +761,10 @@ const newSource = reactive({
 })
 const nameError = ref(false)
 const urlError = ref(false)
+const localPathError = ref(false)
 const newNameError = ref(false)
 const newUrlError = ref(false)
+const newLocalPathError = ref(false)
 // Freitext, der im q-select getippt, aber noch nicht mit Enter bestätigt
 // wurde – wird beim Speichern als Kategorie übernommen.
 const newCategoryInput = ref('')
@@ -659,12 +775,53 @@ const UNCATEGORIZED = '__uncategorized__'
 
 // COMPUTED
 const sortOptions = computed(() => [
+  {label: t('knowledge.sources.sortName'), value: 'name'},
   {label: t('knowledge.sources.sortCreatedAt'), value: 'createdAt'},
   {label: t('knowledge.sources.sortLastUsed'), value: 'lastUsedAt'},
-  {label: t('knowledge.sources.sortName'), value: 'name'},
   {label: t('knowledge.sources.sortCategory'), value: 'category'},
   {label: t('knowledge.sources.sortManual'), value: 'manual'}
 ])
+
+const filterSummaryCompact = computed(() => {
+  const parts = []
+
+  if (search.value.trim()) {
+    parts.push(`"${search.value.trim()}"`)
+  }
+
+  if (selectedStorage.value) {
+    parts.push(
+      selectedStorage.value === 'local'
+        ? t('knowledge.sources.storageLocal')
+        : t('knowledge.sources.storageOnline')
+    )
+  }
+
+  if (selectedKind.value) {
+    parts.push(kindLabel(selectedKind.value))
+  }
+
+  if (selectedProvider.value) {
+    parts.push(providerLabel(selectedProvider.value))
+  }
+
+  if (selectedCategory.value) {
+    parts.push(
+      selectedCategory.value === UNCATEGORIZED
+        ? t('knowledge.sources.uncategorized')
+        : selectedCategory.value
+    )
+  }
+
+  if (sortKey.value !== 'createdAt') {
+    const option = sortOptions.value.find(item => item.value === sortKey.value)
+    if (option) {
+      parts.push(option.label)
+    }
+  }
+
+  return parts.length > 0 ? parts.join(' · ') : t('libraryFilter.all')
+})
 
 const kindOptions = computed(() =>
   SOURCE_KIND_VALUES.map(value => ({
@@ -673,11 +830,18 @@ const kindOptions = computed(() =>
   }))
 )
 
+const storageOptions = computed(() => [
+  {label: t('knowledge.sources.storageOnline'), value: 'online'},
+  {label: t('knowledge.sources.storageLocal'), value: 'local'}
+])
+
 const providerOptions = computed(() =>
-  SOURCE_PROVIDER_VALUES.map(value => ({
-    value,
-    label: providerLabel(value)
-  }))
+  SOURCE_PROVIDER_VALUES
+    .filter(value => value !== 'local')
+    .map(value => ({
+      value,
+      label: providerLabel(value)
+    }))
 )
 
 function kindLabel(value) {
@@ -685,13 +849,14 @@ function kindLabel(value) {
 }
 
 function providerLabel(value) {
-  return t(`knowledge.sources.providers.${value}`)
+  return t(`knowledge.sources.providers.${value || 'web'}`)
 }
 
 function providerIcon(value) {
   return {
     youtube: 'mdi-youtube',
-    web: 'mdi-web'
+    web: 'mdi-web',
+    local: 'mdi-folder-outline'
   }[value] || 'mdi-web'
 }
 
@@ -729,17 +894,40 @@ const searchedSources = computed(() => {
     return sources.value
   }
 
-  return sources.value.filter(source =>
-    source.name.toLowerCase().includes(query) ||
-    source.url.toLowerCase().includes(query)
-  )
+  return sources.value.filter(source => {
+    const haystack = [
+      source.name,
+      source.url,
+      source.localPath,
+      source.category
+    ].filter(Boolean).join(' ').toLowerCase()
+
+    return haystack.includes(query)
+  })
 })
+
+function sourceLocation(source) {
+  return isLocalSource(source)
+    ? (source.localPath || '')
+    : (source.url || '')
+}
+
+function sourceStorage(source) {
+  return isLocalSource(source) ? 'local' : 'online'
+}
 
 const categoryFilterOptions = computed(() => {
   const counts = new Map()
   let uncategorized = 0
+  const storageKey = selectedStorage.value
+  const kindKey = selectedKind.value
+  const providerKey = selectedProvider.value
 
   for (const source of searchedSources.value) {
+    if (storageKey && sourceStorage(source) !== storageKey) continue
+    if (kindKey && (source.kind || 'page') !== kindKey) continue
+    if (providerKey && (source.provider || 'web') !== providerKey) continue
+
     if (!source.category) {
       uncategorized++
       continue
@@ -773,30 +961,32 @@ const categoryFilterOptions = computed(() => {
 })
 
 const sourceTreeSelection = ref('all')
-const sourceTreeExpanded = ref(['all'])
-const sourceTreeScopes = [{label: 'Online', value: 'online'}]
+const sourceTreeExpanded = ref(['all', 'local', 'online'])
+const sourceTreeSection = ref('all')
 
 function sortByList(values, a, b) {
   const diff = values.indexOf(a) - values.indexOf(b)
   return diff !== 0 ? diff : String(a).localeCompare(String(b))
 }
 
-/**
- * Baum-Reihenfolge: Kind → Provider → Kategorie (Kategorien alphabetisch,
- * "Ohne Kategorie" zuletzt). Der Baum filtert die Liste über die drei
- * Auswahlstufen; Klick auf eine höhere Ebene setzt die tieferen zurück.
- */
-const sourceTreeNodesByScope = computed(() => {
+function buildSourceTreeRoot(list, {storage, rootId, label}) {
   const byKind = new Map()
 
-  for (const source of searchedSources.value) {
+  for (const source of list) {
     const kind = source.kind || 'page'
-    const provider = source.provider || 'web'
-    const categoryKey = source.category ? source.category.toLowerCase() : UNCATEGORIZED
+    const provider = storage === 'online'
+      ? (source.provider || 'web')
+      : 'local'
+    const categoryKey = source.category
+      ? source.category.toLowerCase()
+      : UNCATEGORIZED
 
     if (!byKind.has(kind)) byKind.set(kind, new Map())
+
     const byProvider = byKind.get(kind)
+
     if (!byProvider.has(provider)) byProvider.set(provider, new Map())
+
     const byCategory = byProvider.get(provider)
     const entry = byCategory.get(categoryKey)
 
@@ -829,17 +1019,24 @@ const sourceTreeNodesByScope = computed(() => {
               return a.label.localeCompare(b.label, undefined, {sensitivity: 'base'})
             })
             .map(([categoryKey, entry]) => ({
-              id: `category|${kind}|${provider}|${encodeURIComponent(categoryKey)}`,
+              id: storage === 'online'
+                ? `online|category|${kind}|${provider}|${encodeURIComponent(categoryKey)}`
+                : `local|category|${kind}|${encodeURIComponent(categoryKey)}`,
               label: entry.label,
               count: entry.count,
               children: []
             }))
 
-          const providerCount = categories.reduce((sum, entry) => sum + entry.count, 0)
+          const providerCount = categories.reduce(
+            (sum, entry) => sum + entry.count,
+            0
+          )
           kindCount += providerCount
 
           return {
-            id: `provider|${kind}|${provider}`,
+            id: storage === 'online'
+              ? `online|provider|${kind}|${provider}`
+              : `local|provider|${kind}`,
             label: providerLabel(provider),
             count: providerCount,
             children: categories
@@ -847,43 +1044,106 @@ const sourceTreeNodesByScope = computed(() => {
         })
 
       return {
-        id: `kind|${kind}`,
+        id: `${storage}|kind|${kind}`,
         label: kindLabel(kind),
         count: kindCount,
-        children: providers
+        children: storage === 'online'
+          ? providers
+          : (providers[0]?.children || [])
       }
     })
 
   return {
-    online: [{
-      id: 'all',
-      label: t('knowledge.sources.allSources'),
-      count: searchedSources.value.length,
-      children: kinds
-    }]
+    id: rootId,
+    label,
+    count: list.length,
+    children: kinds
   }
-})
+}
+
+const localSources = computed(
+  () => searchedSources.value.filter(source => isLocalSource(source))
+)
+const onlineSources = computed(
+  () => searchedSources.value.filter(source => !isLocalSource(source))
+)
+
+const localTreeRoot = computed(() => buildSourceTreeRoot(
+  localSources.value,
+  {
+    storage: 'local',
+    rootId: 'local',
+    label: t('knowledge.sources.localSources')
+  }
+))
+
+const onlineTreeRoot = computed(() => buildSourceTreeRoot(
+  onlineSources.value,
+  {
+    storage: 'online',
+    rootId: 'online',
+    label: t('knowledge.sources.onlineSources')
+  }
+))
+
+const sourceTreeSections = computed(() => createLibraryTreeSections({
+  localRoot: localTreeRoot.value,
+  onlineRoot: onlineTreeRoot.value,
+  allCount: searchedSources.value.length,
+  labels: {
+    all: 'Alle',
+    local: 'Lokal',
+    online: 'Online',
+    allRoot: t('knowledge.sources.allSources')
+  }
+}))
 
 function setSourceTreeSelection(id) {
   sourceTreeSelection.value = id
 
-  if (id === 'all') {
+  if (['all', 'local', 'online'].includes(id)) {
+    selectedStorage.value = id === 'all' ? '' : id
     selectedKind.value = ''
     selectedProvider.value = ''
     selectedCategory.value = null
     return
   }
 
-  const [level, kind = '', provider = '', categoryKey = ''] = String(id).split('|')
-  selectedKind.value = kind
-  selectedProvider.value = level === 'kind' ? '' : provider
+  const parts = String(id).split('|')
+  const storage = parts[0] === 'local' ? 'local' : 'online'
+  const level = parts[1] || ''
 
-  if (level !== 'category') {
-    selectedCategory.value = null
+  selectedStorage.value = storage
+  selectedKind.value = parts[2] || ''
+  selectedProvider.value = ''
+  selectedCategory.value = null
+
+  if (level === 'kind') {
     return
   }
 
-  const decoded = decodeURIComponent(categoryKey || UNCATEGORIZED)
+  if (level === 'provider') {
+    selectedProvider.value = parts[3] || ''
+    return
+  }
+
+  if (level !== 'category') {
+    return
+  }
+
+  let provider = ''
+  let rawCategory
+
+  if (storage === 'online') {
+    provider = parts[3] || ''
+    rawCategory = parts[4] || ''
+  } else {
+    rawCategory = parts[3] || ''
+  }
+
+  selectedProvider.value = provider
+
+  const decoded = decodeURIComponent(rawCategory || UNCATEGORIZED)
 
   if (decoded === UNCATEGORIZED) {
     selectedCategory.value = UNCATEGORIZED
@@ -891,18 +1151,22 @@ function setSourceTreeSelection(id) {
   }
 
   const match = searchedSources.value.find(source =>
-    source.category && source.category.toLowerCase() === decoded
+    sourceStorage(source) === storage &&
+    source.category &&
+    source.category.toLowerCase() === decoded
   )
   selectedCategory.value = match?.category || decoded
 }
 
 const filteredSources = computed(() => {
+  const storageKey = selectedStorage.value
   const kindKey = selectedKind.value
   const providerKey = selectedProvider.value
   const isUncategorized = selectedCategory.value === UNCATEGORIZED
   const categoryKey = selectedCategory.value?.toLowerCase()
 
   const list = searchedSources.value.filter(source => {
+    if (storageKey && sourceStorage(source) !== storageKey) return false
     if (kindKey && (source.kind || 'page') !== kindKey) return false
     if (providerKey && (source.provider || 'web') !== providerKey) return false
     if (isUncategorized) return !source.category
@@ -917,6 +1181,199 @@ const filteredSources = computed(() => {
 
   return list.sort(compareSources)
 })
+
+const {
+  visibleItems: visibleSources,
+  sentinelRef: sourceListSentinel,
+  ensureItem: ensureVisibleSource
+} = useProgressiveList(filteredSources, {chunkSize: 35})
+
+// region PLAYER-FOKUS
+
+const activePlayerAudioTrack = computed(() => {
+  if (!currentTrack.value || !(isPlayerVisible.value || isPlaying.value)) {
+    return null
+  }
+
+  return currentTrack.value
+})
+
+let sourceFocusReady = false
+
+function sourceMatchesYoutube(source, youtubeId) {
+  if (!youtubeId || isLocalSource(source)) {
+    return false
+  }
+
+  return String(source.externalId || '') === youtubeId ||
+    extractYouTubeId(source.url) === youtubeId
+}
+
+function resolveActiveSource() {
+  if (miniPlayerOpen.value && miniPlayerVideo.value) {
+    const video = miniPlayerVideo.value
+    const ids = [video.id, video.sourceId].filter(Boolean).map(String)
+    const youtubeId = video.youtubeId || extractYouTubeId(video.url || '')
+    const match = sources.value.find(source => ids.includes(String(source.id))) ??
+      (youtubeId
+        ? sources.value.find(source => sourceMatchesYoutube(source, youtubeId))
+        : null)
+
+    if (match) {
+      return match
+    }
+  }
+
+  const audio = activePlayerAudioTrack.value
+
+  if (!audio) {
+    return null
+  }
+
+  const ids = [audio.id, audio.sourceId].filter(Boolean).map(String)
+
+  return sources.value.find(source => ids.includes(String(source.id))) ?? null
+}
+
+function sourceSectionNodes(sectionId) {
+  return sourceTreeSections.value.find(section => section.id === sectionId)?.nodes || []
+}
+
+function sourceSectionHasNode(sectionId, nodeId) {
+  return treeContainsNode(sourceSectionNodes(sectionId), nodeId)
+}
+
+function sourceTreeCandidates(source) {
+  const storage = sourceStorage(source)
+  const kind = source.kind || 'page'
+  const provider = storage === 'online'
+    ? (source.provider || 'web')
+    : 'local'
+  const categoryKey = source.category
+    ? source.category.toLowerCase()
+    : UNCATEGORIZED
+  const categoryId = storage === 'online'
+    ? `online|category|${kind}|${provider}|${encodeURIComponent(categoryKey)}`
+    : `local|category|${kind}|${encodeURIComponent(categoryKey)}`
+  const providerId = storage === 'online'
+    ? `online|provider|${kind}|${provider}`
+    : `local|provider|${kind}`
+  const kindId = `${storage}|kind|${kind}`
+
+  return storage === 'online'
+    ? [categoryId, providerId, kindId, 'online']
+    : [categoryId, kindId, 'local']
+}
+
+async function selectSourceTreeForSource(source) {
+  const candidates = sourceTreeCandidates(source)
+  let section = sourceTreeSection.value
+
+  if (!['all', 'local', 'online'].includes(section)) {
+    section = 'all'
+  }
+
+  let nodeId = candidates.find(candidate =>
+    sourceSectionHasNode(section, candidate)
+  )
+
+  if (!nodeId) {
+    section = sourceStorage(source)
+    nodeId = candidates.find(candidate =>
+      sourceSectionHasNode(section, candidate)
+    )
+  }
+
+  if (!nodeId) {
+    section = 'all'
+    nodeId = candidates.find(candidate =>
+      sourceSectionHasNode(section, candidate)
+    ) || (sourceSectionHasNode('all', 'all') ? 'all' : '')
+  }
+
+  if (!nodeId) {
+    return false
+  }
+
+  const storage = sourceStorage(source)
+  const kind = source.kind || 'page'
+  const provider = storage === 'online'
+    ? (source.provider || 'web')
+    : 'local'
+  const expanded = new Set(sourceTreeExpanded.value)
+
+  expanded.add('all')
+  expanded.add('local')
+  expanded.add('online')
+  expanded.add(`${storage}|kind|${kind}`)
+
+  if (storage === 'online') {
+    expanded.add(`online|provider|${kind}|${provider}`)
+  }
+
+  sourceTreeExpanded.value = [...expanded]
+  sourceTreeSection.value = section
+  await nextTick()
+  setSourceTreeSelection(nodeId)
+  await nextTick()
+  return true
+}
+
+async function scrollSourceRow(sourceId) {
+  await nextTick()
+  ensureVisibleSource(item => item.id === sourceId)
+  await nextTick()
+
+  const list = sourceListRef.value?.$el ?? sourceListRef.value
+  const row = list?.querySelector?.(
+    `[data-source-id="${cssEscape(sourceId)}"]`
+  )
+
+  return scrollLibraryRowIntoView(row)
+}
+
+async function focusActiveSourcePlayer({entry = false} = {}) {
+  const source = resolveActiveSource()
+
+  if (!source) {
+    return false
+  }
+
+  if (entry) {
+    await selectSourceTreeForSource(source)
+    return scrollSourceRow(source.id)
+  }
+
+  if (!filteredSources.value.some(item => item.id === source.id)) {
+    return false
+  }
+
+  return scrollSourceRow(source.id)
+}
+
+// Bereits offene Seite: Filter-/Baum-/Sortierwechsel springen nur, wenn
+// die aktive Player-Quelle in der aktuellen Ansicht sichtbar ist.
+watch(
+  () => [
+    search.value,
+    selectedStorage.value,
+    selectedKind.value,
+    selectedProvider.value,
+    selectedCategory.value,
+    sortKey.value,
+    sortDirection.value,
+    sourceTreeSelection.value,
+    sourceTreeSection.value
+  ],
+  async () => {
+    if (!sourceFocusReady) {
+      return
+    }
+
+    await nextTick()
+    await focusActiveSourcePlayer({entry: false})
+  }
+)
 
 // FUNCTIONS
 function compareSources(a, b) {
@@ -942,11 +1399,20 @@ function compareSources(a, b) {
     return a.name.localeCompare(b.name, undefined, {sensitivity: 'base'})
   }
 
-  return sortDesc.value ? -primary : primary
+  return sortDirection.value === 'desc' ? -primary : primary
 }
 
-function toggleSortDirection() {
-  sortDesc.value = !sortDesc.value
+function resetSourceFilters() {
+  search.value = ''
+  searchOpen.value = false
+  selectedStorage.value = ''
+  selectedKind.value = ''
+  selectedProvider.value = ''
+  selectedCategory.value = null
+  sourceTreeSelection.value = 'all'
+  sourceTreeSection.value = 'all'
+  sortKey.value = 'createdAt'
+  sortDirection.value = 'desc'
 }
 
 function toggleEditMode() {
@@ -981,6 +1447,10 @@ function formatDate(timestamp) {
 }
 
 function applyDetectedLink(target, value) {
+  if (target.storage === 'local') {
+    return
+  }
+
   const detected = detectSourceLink(value)
 
   target.provider = detected.provider
@@ -1003,10 +1473,64 @@ function onFormUrlChange(value) {
   applyDetectedLink(form, value)
 }
 
+function applyLocalPathDetection(target, value) {
+  if (target.storage !== 'local') {
+    return
+  }
+
+  const suggested = suggestSourceKindForLocalPath(value)
+
+  if (!target.kind || target.kind === 'page') {
+    target.kind = suggested
+  }
+}
+
+function onNewLocalPathChange(value) {
+  newLocalPathError.value = false
+  applyLocalPathDetection(newSource, value)
+}
+
+function onFormLocalPathChange(value) {
+  localPathError.value = false
+  applyLocalPathDetection(form, value)
+}
+
+function applyStorageChange(target, storage) {
+  target.storage = storage === 'local' ? 'local' : 'online'
+
+  if (target.storage === 'local') {
+    target.provider = 'local'
+    target.externalId = ''
+    return
+  }
+
+  if (target.provider === 'local') {
+    target.provider = 'web'
+  }
+
+  applyDetectedLink(target, target.url)
+}
+
+function onNewStorageChange(storage) {
+  newUrlError.value = false
+  newLocalPathError.value = false
+  applyStorageChange(newSource, storage)
+  applyLocalPathDetection(newSource, newSource.localPath)
+}
+
+function onFormStorageChange(storage) {
+  urlError.value = false
+  localPathError.value = false
+  applyStorageChange(form, storage)
+  applyLocalPathDetection(form, form.localPath)
+}
+
 function resetNewSource() {
   newSource.name = ''
   newSource.description = ''
+  newSource.storage = 'online'
   newSource.url = ''
+  newSource.localPath = ''
   newSource.kind = 'page'
   newSource.provider = 'web'
   newSource.externalId = ''
@@ -1014,6 +1538,7 @@ function resetNewSource() {
   newCategoryInput.value = ''
   newNameError.value = false
   newUrlError.value = false
+  newLocalPathError.value = false
 }
 
 function isValidHttpUrl(value) {
@@ -1024,6 +1549,10 @@ function isValidHttpUrl(value) {
   } catch {
     return false
   }
+}
+
+function isValidLocalPath(value) {
+  return String(value || '').trim().length > 0
 }
 
 /**
@@ -1043,32 +1572,41 @@ function resolveCategory(value) {
 }
 
 function createSource() {
-  newNameError.value = !newSource.name.trim()
-  newUrlError.value = !isValidHttpUrl(newSource.url)
+  const isLocal = newSource.storage === 'local'
 
-  if (newNameError.value || newUrlError.value) {
+  newNameError.value = !newSource.name.trim()
+  newUrlError.value = !isLocal && !isValidHttpUrl(newSource.url)
+  newLocalPathError.value = isLocal && !isValidLocalPath(newSource.localPath)
+
+  if (newNameError.value || newUrlError.value || newLocalPathError.value) {
     return
   }
 
-  const detected = detectSourceLink(newSource.url)
+  const detected = isLocal
+    ? {provider: 'local', externalId: ''}
+    : detectSourceLink(newSource.url)
 
   store.addSource({
     name: newSource.name,
     description: newSource.description,
-    url: newSource.url,
+    storage: isLocal ? 'local' : 'online',
+    url: isLocal ? '' : newSource.url,
+    localPath: isLocal ? newSource.localPath : '',
     kind: newSource.kind,
-    provider: newSource.provider || detected.provider,
-    externalId: newSource.externalId || detected.externalId,
+    provider: isLocal ? 'local' : (newSource.provider || detected.provider),
+    externalId: isLocal ? '' : (newSource.externalId || detected.externalId),
     // Noch nicht mit Enter bestätigten Freitext mitnehmen.
     category: resolveCategory(newSource.category || newCategoryInput.value)
   })
 
   // Neue Quelle sichtbar machen: aktive Suche/Filter lösen.
   search.value = ''
+  selectedStorage.value = ''
   selectedKind.value = ''
   selectedProvider.value = ''
   selectedCategory.value = null
   sourceTreeSelection.value = 'all'
+  sourceTreeSection.value = 'all'
   resetNewSource()
   showAddMenu.value = false
 }
@@ -1131,40 +1669,53 @@ function removeSkillTag(source, tag) {
 }
 
 function openEditDialog(source) {
-  const detected = detectSourceLink(source.url)
+  const isLocal = isLocalSource(source)
+  const detected = isLocal
+    ? {provider: 'local', externalId: '', suggestedKind: 'doc'}
+    : detectSourceLink(source.url)
 
   editingSource.value = source
   form.name = source.name
   form.description = source.description
-  form.url = source.url
+  form.storage = isLocal ? 'local' : 'online'
+  form.url = source.url || ''
+  form.localPath = source.localPath || ''
   form.kind = source.kind || detected.suggestedKind
-  form.provider = source.provider || detected.provider
-  form.externalId = source.externalId ?? detected.externalId
-  form.category = source.category
+  form.provider = isLocal ? 'local' : (source.provider || detected.provider)
+  form.externalId = isLocal ? '' : (source.externalId ?? detected.externalId)
+  form.category = source.category || ''
   formCategoryInput.value = ''
   nameError.value = false
   urlError.value = false
+  localPathError.value = false
   showEditor.value = true
 }
 
 function saveSource() {
-  nameError.value = !form.name.trim()
-  urlError.value = !isValidHttpUrl(form.url)
+  const isLocal = form.storage === 'local'
 
-  if (nameError.value || urlError.value) {
+  nameError.value = !form.name.trim()
+  urlError.value = !isLocal && !isValidHttpUrl(form.url)
+  localPathError.value = isLocal && !isValidLocalPath(form.localPath)
+
+  if (nameError.value || urlError.value || localPathError.value) {
     return
   }
 
-  const detected = detectSourceLink(form.url)
+  const detected = isLocal
+    ? {provider: 'local', externalId: ''}
+    : detectSourceLink(form.url)
 
   store.updateSource({
     ...(store.getSource(editingSource.value?.id) ?? editingSource.value),
     name: form.name,
     description: form.description,
-    url: form.url,
+    storage: isLocal ? 'local' : 'online',
+    url: isLocal ? '' : form.url,
+    localPath: isLocal ? form.localPath : '',
     kind: form.kind,
-    provider: form.provider || detected.provider,
-    externalId: form.externalId || detected.externalId,
+    provider: isLocal ? 'local' : (form.provider || detected.provider),
+    externalId: isLocal ? '' : (form.externalId || detected.externalId),
     // Noch nicht mit Enter bestätigten Freitext mitnehmen.
     category: resolveCategory(form.category || formCategoryInput.value)
   })
@@ -1173,7 +1724,32 @@ function saveSource() {
   showEditor.value = false
 }
 
+function sourceYoutubeId(source) {
+  if (isLocalSource(source)) {
+    return ''
+  }
+
+  return extractYouTubeId(source.externalId) ||
+    extractYouTubeId(source.url)
+}
+
+function sourceThumbnailUrl(source) {
+  return youtubeThumbnailUrl(sourceYoutubeId(source), 'mq')
+}
+
+async function loadSourceFullImage(source) {
+  const youtubeId = sourceYoutubeId(source)
+
+  return youtubeId
+    ? loadYouTubeFullThumbnail(youtubeId)
+    : ''
+}
+
 function youTubeVideoForSource(source) {
+  if (isLocalSource(source)) {
+    return null
+  }
+
   const youtubeId = extractYouTubeId(source.externalId) ||
     extractYouTubeId(source.url)
 
@@ -1192,7 +1768,16 @@ function youTubeVideoForSource(source) {
 // Listeneintrag: YouTube-Videos starten im globalen Mini-Player (wie in der
 // Video Library), alles andere öffnet extern im neuen Tab.
 function openSourceLink(source) {
-  if (!source?.url) {
+  if (!source) {
+    return
+  }
+
+  if (isLocalSource(source)) {
+    store.markSourceUsed(source.id)
+    return
+  }
+
+  if (!source.url) {
     return
   }
 
@@ -1205,6 +1790,19 @@ function openSourceLink(source) {
   }
 
   window.open(source.url, '_blank', 'noopener,noreferrer')
+}
+
+function fileLinkForSource(source) {
+  return fileLinks.linksForAsset('source', source?.id, source?.assetKey)[0] ?? null
+}
+
+function openSourceFileLinkAsset(source, entry) {
+  if (entry?.active && entry.store === 'source') {
+    openSourceLink(source)
+    return
+  }
+
+  launchFileLinkAsset(entry)
 }
 
 function openFirstResult() {
@@ -1241,6 +1839,9 @@ onMounted(async () => {
   }
 
   skillLabels.value = buildSkillLabelMap()
+  await nextTick()
+  await focusActiveSourcePlayer({entry: true})
+  sourceFocusReady = true
 })
 </script>
 
@@ -1248,32 +1849,6 @@ onMounted(async () => {
 .source-dialog {
   width: 100%;
   max-width: 520px;
-}
-
-.source-layout {
-  display: grid;
-  grid-template-columns: minmax(190px, 250px) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-.source-main {
-  min-width: 0;
-}
-
-.source-tree {
-  max-height: 360px;
-  overflow-y: auto;
-}
-
-@media (max-width: 700px) {
-  .source-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .source-tree {
-    max-height: 240px;
-  }
 }
 
 .source-add-menu {
@@ -1292,17 +1867,9 @@ onMounted(async () => {
   border-radius: 6px;
 }
 
-.source-filters {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  width: 100%;
-}
-
-.source-filter {
-  flex: 1 1 0;
-  min-width: 0;
+.source-filter-select {
+  min-width: 170px;
+  max-width: 240px;
 }
 
 .source-meta-overline {

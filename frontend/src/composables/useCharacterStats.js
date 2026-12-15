@@ -106,6 +106,14 @@ function collectWorkoutStats(statistics) {
       if (entry?.type === 'skill') {
         reps += count
         seconds += duration * count
+
+        if (entry?.source === 'challenge' && entry?.challengeMode === 'duration') {
+          const extraSeconds = Math.max(0, Number(entry.challengeSeconds) || 0)
+
+          seconds += extraSeconds
+          durationSeconds += extraSeconds
+        }
+
         return
       }
 
@@ -392,7 +400,7 @@ export function useCharacterStats() {
     )
     const masteryLevels = Array.from({length: 6}, (_, level) => ({
       level,
-      label: level === 0 ? 'Ohne Stufe' : levelLabels[level - 1],
+      label: level === 0 ? 'Ohne Level' : levelLabels[level - 1],
       count: activeEntries.filter(
         skill => skill.masteryLevel === level
       ).length

@@ -42,7 +42,7 @@
         class="row layout-header-text"
         :class="$q.screen.lt.sm ? 'q-px-sm' : 'q-px-md'"
         content-class="lifestyle-tools-menu"
-        label="LIFESTYLE TOOLS"
+        :label="$t('header.lifestyleTools')"
       >
         <lifestyle-tools-menu/>
       </q-btn-dropdown>
@@ -54,7 +54,7 @@
         stretch
         no-caps
         class="row layout-header-text q-px-sm"
-        label="LIFESTYLE TOOLS"
+        :label="$t('header.lifestyleTools')"
         @click="mobileNavOpen = true"
       />
 

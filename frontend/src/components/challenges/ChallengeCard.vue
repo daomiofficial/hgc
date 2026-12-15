@@ -20,7 +20,7 @@
             </div>
 
             <div class="text-h6 ellipsis challenge-title">
-              {{ challenge.title }}
+              {{ challengeTitle }}
             </div>
 
             <q-badge
@@ -44,6 +44,13 @@
             />
           </div>
 
+          <div
+            v-if="challenge.title"
+            class="text-caption ellipsis challenge-title-sub"
+          >
+            {{ challenge.title }}
+          </div>
+
           <div class="text-caption text-grey-7 q-mt-xs">
             <template
               v-for="(part, index) in metaParts"
@@ -51,9 +58,7 @@
             >
               <span v-if="index > 0"> · </span>
 
-              <span :class="{'text-weight-bold': part.strong}">
-                {{ part.text }}
-              </span>
+              <span>{{ part.text }}</span>
             </template>
           </div>
 
@@ -130,324 +135,182 @@
     <q-card-section>
       <!-- Co-op: gemeinsames Ziel -->
       <template v-if="isCoop && challenge.rule === 'team_target'">
-        <div class="row items-end justify-between challenge-team-head">
-          <div class="row items-center q-gutter-sm">
-            <div class="text-subtitle2">
-              {{ $t('ChallengesPage.challenge.teamProgress') }}
-            </div>
-
-            <!-- Gruppen bis 8: Vergleich (gefüllt) / Fortschritt (Segmente) -->
-            <div
-              v-if="showTeamViews"
-              class="challenge-view-toggle"
-              role="group"
-              :aria-label="$t('ChallengesPage.challenge.viewToggle')"
-            >
-              <q-btn
-                v-for="option in viewOptions"
-                :key="option.value"
-                class="toolbar-btn challenge-view-toggle__btn"
+        <!-- Haupt-Bar: Titel/Typ links zweizeilig, Wert rechts; Klick wechselt Ansicht -->
+        <ChallengeBar
+          large
+          :progress="showsSegmentedBar ? null : teamProgress"
+          :clickable="showTeamViews"
+          :aria-label="showTeamViews ? mainBarAriaLabel : ''"
+          :tooltip="showTeamViews ? $t('ChallengesPage.challenge.viewCycleHint') : ''"
+          @click="cycleTeamView"
+        >
+          <template v-if="showsSegmentedBar" #background>
+            <div class="challenge-bar__segments">
+              <div
+                v-for="part in mainBarParts"
+                :key="part.key"
+                class="challenge-segment-bar__part"
                 :class="{
-                  'challenge-view-toggle__btn--active': teamView === option.value
+                  'challenge-segment-bar__part--phase': isPhasesView
                 }"
-                flat
-                dense
-                no-caps
-                :icon="option.icon"
-                :label="option.label"
-                :aria-pressed="teamView === option.value"
-                @click="teamView = option.value"
+                :style="{
+                  width: segmentWidth(part.amount),
+                  '--challenge-part-color': userColor(part.participantId)
+                }"
               />
             </div>
-          </div>
+          </template>
 
-          <div class="text-h5 challenge-team-head__score">
-            {{ formatScore(teamScore) }}
-            <span class="text-caption text-grey-7">
-              / {{ targetText }}
+          <span class="challenge-main-bar__icon-badge">
+            <q-icon
+              name="mdi-account-group-outline"
+              size="20px"
+              class="challenge-bar__icon"
+            />
+          </span>
+          <div class="challenge-main-bar__text">
+            <span class="challenge-main-bar__title">
+              {{ $t('ChallengesPage.challenge.teamProgress') }}
+            </span>
+            <span class="challenge-main-bar__type" aria-live="polite">
+              {{ mainBarTypeLabel }}
             </span>
           </div>
-        </div>
 
-        <!-- Fortschritt-Ansicht: Main-Bar als farbige Eintrags-Segmente -->
-        <div
-          v-if="showsSegmentedBar"
-          class="challenge-segment-bar q-mt-sm"
-          role="img"
-          :aria-label="segmentBarLabel"
+          <template #value>
+            {{ progressText(teamScore) }}
+          </template>
+        </ChallengeBar>
+
+        <!-- Mitspieler-Bars: aufklappbar, standardmäßig zugeklappt -->
+        <q-expansion-item
+          dense
+          class="challenge-users-expansion q-mt-sm"
+          :label="$t('ChallengesPage.challenge.participants')"
         >
-          <div
-            v-for="entry in segmentEntries"
-            :key="`segment-${entry.id}`"
-            class="challenge-segment-bar__part"
-            :style="{
-              width: segmentWidth(entry.amount),
-              backgroundColor: userColor(entry.participantId)
-            }"
-          />
-        </div>
+          <template #header>
+            <q-item-section>
+              <div class="challenge-users-expansion__toggle">
+                <span class="challenge-users-expansion__label">
+                  <q-icon
+                    name="mdi-account-multiple-outline"
+                    size="16px"
+                    class="challenge-users-expansion__icon"
+                  />
+                  {{ $t('ChallengesPage.challenge.participants') }}
+                </span>
 
-        <q-linear-progress
-          v-else
-          :value="teamProgress / 100"
-          color="primary"
-          track-color="grey-3"
-          rounded
-          size="14px"
-          class="q-mt-sm"
-        />
+                <span class="challenge-users-expansion__count">
+                  {{ scores.length }}
+                </span>
+              </div>
+            </q-item-section>
+          </template>
 
-        <!-- Gruppen bis 8: eine dünne Bar je Person -->
-        <div v-if="showTeamViews" class="challenge-user-list q-mt-sm">
-          <div
-            v-for="entry in scores"
-            :key="`team-row-${entry.participant.id}`"
-            class="challenge-user-row"
-            :class="{
-              'challenge-participant--muted': isInactiveParticipant(entry.participant)
-            }"
-          >
-            <PlayerName
-              class="challenge-user-row__name"
-              :name="entry.participant.name"
-              :avatar="participantAvatar(entry.participant)"
-              :size="14"
-            />
-
-            <div
-              class="challenge-user-row__bar"
-              :style="{
-                '--challenge-user-color': userColor(entry.participant.id)
+          <div class="challenge-bar-stack challenge-users-expansion__body">
+            <ChallengeBar
+              v-for="entry in scores"
+              :key="`team-row-${entry.participant.id}`"
+              :progress="userBarProgress(entry)"
+              :color="userColor(entry.participant.id)"
+              :clickable="showTeamViews"
+              :aria-label="showTeamViews ? userBarAriaLabel(entry) : ''"
+              :tooltip="showTeamViews ? $t('ChallengesPage.challenge.viewCycleHint') : ''"
+              :class="{
+                'challenge-participant--muted': isInactiveParticipant(entry.participant)
               }"
+              @click="cycleTeamView"
             >
-              <template v-if="isProgressView">
+              <template v-if="isSegmentedView" #background>
                 <span
-                  v-for="segment in userSegments(entry.participant.id)"
+                  v-for="segment in userBarSegments(entry.participant.id)"
                   :key="segment.id"
                   class="challenge-user-row__segment"
+                  :class="{
+                    'challenge-user-row__segment--phase': isPhasesView
+                  }"
                   :style="{left: segment.left, width: segment.width}"
                 />
               </template>
 
-              <div
-                v-else
-                class="challenge-user-row__fill"
-                :style="{width: `${targetProgress(entry.score)}%`}"
+              <PlayerName
+                class="challenge-user-bar__name"
+                :name="entry.participant.name"
+                :avatar="participantAvatar(entry.participant)"
+                :size="16"
               />
-            </div>
 
-            <span class="challenge-user-row__amount">
-              {{ formatScore(entry.score) }}
-            </span>
+              <template #value>
+                {{ userBarValueLabel(entry) }}
+              </template>
+            </ChallengeBar>
           </div>
-        </div>
+        </q-expansion-item>
+      </template>
 
-        <div
-          v-else
-          class="text-caption text-grey-7 q-mt-xs"
-          :class="isMulti ? 'column q-gutter-y-xs' : 'row justify-between'"
-        >
-          <span
+      <!-- Co-op: jeder für sich -->
+      <template v-else-if="isCoop && challenge.rule === 'each_target'">
+        <div class="challenge-bar-stack">
+          <ChallengeBar
             v-for="entry in scores"
-            :key="`team-score-${entry.participant.id}`"
-            class="row items-center no-wrap"
+            :key="entry.participant.id"
+            :progress="targetProgress(entry.score)"
+            :color="userColor(entry.participant.id)"
             :class="{
               'challenge-participant--muted': isInactiveParticipant(entry.participant)
             }"
           >
             <PlayerName
+              class="challenge-user-bar__name"
               :name="entry.participant.name"
               :avatar="participantAvatar(entry.participant)"
-              :size="14"
+              :size="16"
             />
 
-            <span class="q-ml-xs">
-              : {{ formatScore(entry.score) }}
-            </span>
-          </span>
-        </div>
-      </template>
-
-      <!-- Co-op: jeder für sich -->
-      <template v-else-if="isCoop && challenge.rule === 'each_target'">
-        <div
-          v-for="entry in scores"
-          :key="entry.participant.id"
-          class="q-mb-md"
-          :class="{
-            'challenge-participant--muted': isInactiveParticipant(entry.participant)
-          }"
-        >
-          <div class="row items-center justify-between">
-            <div class="text-subtitle2">
-              <PlayerName
-                :name="entry.participant.name"
-                :avatar="participantAvatar(entry.participant)"
-                :size="14"
-              />
-            </div>
-
-            <div class="row items-center q-gutter-xs">
-              <span class="text-caption text-grey-7">
-                {{ formatScore(entry.score) }} / {{ targetText }}
-              </span>
-
+            <template #value>
               <q-icon
                 v-if="isParticipantTargetReached(entry.score)"
                 name="check_circle"
                 color="positive"
-                size="sm"
+                size="16px"
               />
-            </div>
-          </div>
-
-          <q-linear-progress
-            :value="targetProgress(entry.score) / 100"
-            :color="entry.participant.color"
-            track-color="grey-3"
-            rounded
-            size="10px"
-            class="q-mt-xs"
-          />
+              {{ progressText(entry.score) }}
+            </template>
+          </ChallengeBar>
         </div>
       </template>
 
       <!-- Versus -->
       <template v-else>
-        <template v-if="usesVersusList">
-          <div class="q-gutter-y-sm">
-            <div
-              v-for="entry in scores"
-              :key="entry.participant.id"
-              :class="{
-                'challenge-participant--muted': isInactiveParticipant(entry.participant)
-              }"
-            >
-              <div class="row items-center justify-between">
-                <div class="row items-center q-gutter-xs">
-                  <q-icon
-                    v-if="isLeader(entry)"
-                    name="emoji_events"
-                    color="warning"
-                    size="sm"
-                  />
-
-                  <PlayerName
-                    class="text-subtitle2 text-weight-medium"
-                    :name="entry.participant.name"
-                    :avatar="participantAvatar(entry.participant)"
-                    :size="14"
-                  />
-                </div>
-
-                <span
-                  class="text-h6"
-                  :class="`text-${entry.participant.color}`"
-                >
-                  {{ formatScore(entry.score) }}
-                </span>
-              </div>
-
-              <q-linear-progress
-                v-if="hasTarget"
-                :value="targetProgress(entry.score) / 100"
-                :color="entry.participant.color"
-                track-color="grey-3"
-                rounded
-                size="10px"
-                class="q-mt-xs"
-              />
-            </div>
-          </div>
-        </template>
-
-        <template v-else>
-          <div class="row items-end q-col-gutter-sm">
-            <div
-              class="col-5 text-right"
-              :class="{
-                'challenge-participant--muted': isInactiveParticipant(participantOne)
-              }"
-            >
-              <div class="text-subtitle2 text-weight-medium">
-                <PlayerName
-                  :name="participantOne.name"
-                  :avatar="participantAvatar(participantOne)"
-                  :size="14"
-                  reverse
-                />
-              </div>
-              <div class="text-h5 text-positive">
-                {{ formatScore(scoreOne) }}
-              </div>
-            </div>
-
-            <div class="col-2 text-center text-caption text-grey-7 q-pb-sm">
-              {{ $t('ChallengesPage.challenge.vs') }}
-            </div>
-
-            <div
-              class="col-5 text-left"
-              :class="{
-                'challenge-participant--muted': isInactiveParticipant(participantTwo)
-              }"
-            >
-              <div class="text-subtitle2 text-weight-medium">
-                <PlayerName
-                  :name="participantTwo.name"
-                  :avatar="participantAvatar(participantTwo)"
-                  :size="14"
-                />
-              </div>
-              <div class="text-h5 text-negative">
-                {{ formatScore(scoreTwo) }}
-              </div>
-            </div>
-          </div>
-
-          <!-- Ziel-Fortschritt pro Person -->
-          <div v-if="hasTarget" class="q-mt-md q-gutter-y-sm">
-            <div
-              v-for="entry in scores"
-              :key="entry.participant.id"
-              :class="{
-                'challenge-participant--muted': isInactiveParticipant(entry.participant)
-              }"
-            >
-              <div class="row justify-between text-caption text-grey-7">
-                <span>{{ entry.participant.name }}</span>
-                <span>
-                  {{ formatScore(entry.score) }} / {{ targetText }}
-                </span>
-              </div>
-
-              <q-linear-progress
-                :value="targetProgress(entry.score) / 100"
-                :color="entry.participant.color"
-                track-color="grey-3"
-                rounded
-                size="10px"
-                class="q-mt-xs"
-              />
-            </div>
-          </div>
-
-          <!-- Ohne Ziel: relativer Vergleich (nur bei Summe/Tage sinnvoll) -->
-          <div
-            v-else-if="challenge.aggregation !== 'max' &&
-              challenge.aggregation !== 'min'"
-            class="challenge-progress q-mt-md"
+        <div class="challenge-bar-stack">
+          <ChallengeBar
+            v-for="entry in scores"
+            :key="entry.participant.id"
+            :progress="comparisonProgress(entry)"
+            :color="userColor(entry.participant.id)"
+            :class="{
+              'challenge-participant--muted': isInactiveParticipant(entry.participant)
+            }"
           >
-            <div
-              class="challenge-progress__part challenge-progress__part--one"
-              :style="{width: percentages[0] + '%'}"
+            <q-icon
+              v-if="isLeader(entry)"
+              name="emoji_events"
+              color="warning"
+              size="16px"
             />
-            <div
-              class="challenge-progress__part challenge-progress__part--two"
-              :style="{width: percentages[1] + '%'}"
+
+            <PlayerName
+              class="challenge-user-bar__name"
+              :name="entry.participant.name"
+              :avatar="participantAvatar(entry.participant)"
+              :size="16"
             />
-          </div>
-        </template>
+
+            <template #value>
+              {{ formatScore(entry.score) }}
+            </template>
+          </ChallengeBar>
+        </div>
       </template>
 
       <div class="row items-center justify-center q-gutter-xs q-mt-sm text-grey-8">
@@ -498,7 +361,7 @@
         </div>
       </div>
 
-      <!-- Eigener Wert -->
+      <!-- Eigener Wert (unter Status-Hinweis und Mitspieler-Bereich) -->
       <div v-else-if="canAddEntry" class="q-mt-md">
         <q-btn
           class="toolbar-btn full-width"
@@ -526,40 +389,60 @@
       icon="history"
       :label="$t('ChallengesPage.challenge.history')"
     >
-      <q-list separator>
-        <q-item v-for="entry in entries" :key="entry.id">
-          <q-item-section>
-            <q-item-label class="row items-center no-wrap">
-              <PlayerName
-                :name="participantName(entry.participantId)"
-                :avatar="participantAvatar(participantById(entry.participantId))"
-                :size="14"
-              />
+      <q-separator inset/>
 
-              <span class="q-ml-xs">·</span>
+      <q-list separator class="challenge-history-list">
+        <q-item
+          v-for="entry in entries"
+          :key="entry.id"
+          dense
+          class="challenge-history-row"
+        >
+          <q-item-section class="challenge-history-row__main">
+            <div class="challenge-history-row__line">
+              <span class="challenge-history-row__left">
+                <q-icon
+                  :name="entryIcon()"
+                  size="15px"
+                  class="challenge-history-row__icon"
+                />
 
-              <span class="q-ml-xs">
-                <template v-if="isCheckin">
-                  {{ $t('ChallengesPage.challenge.checkinEntry') }}
-                </template>
+                <PlayerName
+                  class="challenge-history-row__player"
+                  :name="participantName(entry.participantId)"
+                  :avatar="participantAvatar(participantById(entry.participantId))"
+                  :size="14"
+                />
 
-                <template v-else>
-                  {{ formatScore(entry.amount) }}
-                </template>
+                <span class="challenge-history-row__value">
+                  · {{ entryValueLabel(entry) }}
+                </span>
+
+                <span
+                  v-if="entry.note"
+                  class="challenge-history-row__note"
+                >
+                  {{ entry.note }}
+                </span>
               </span>
-            </q-item-label>
 
-            <q-item-label caption>
-              {{ entryCaption(entry) }}
-            </q-item-label>
+              <span class="challenge-history-row__date">
+                {{ formatChallengeDate(entry.createdAt) }}
+              </span>
+            </div>
           </q-item-section>
 
-          <q-item-section v-if="canDeleteEntry(entry)" side>
+          <q-item-section
+            v-if="canDeleteEntry(entry)"
+            side
+            class="challenge-history-row__action"
+          >
             <q-btn
               class="toolbar-btn"
               flat
               round
               dense
+              size="sm"
               icon="delete"
               @click="$emit('remove-entry', challenge, entry)"
             >
@@ -587,6 +470,7 @@ import {
   CHALLENGE_AGGREGATION_MAX,
   CHALLENGE_AGGREGATION_MIN,
   CHALLENGE_METRIC_CHECKIN,
+  CHALLENGE_METRIC_DURATION,
   CHALLENGE_MODE_COOP,
   CHALLENGE_RULE_EACH_TARGET,
   CHALLENGE_RULE_TEAM_TARGET,
@@ -597,16 +481,15 @@ import {
   CHALLENGE_TYPE_QUANTITY,
   CHALLENGE_USER_COLORS,
   formatChallengeDate,
-  formatChallengeDay,
   formatChallengeDuration,
   formatChallengeScore,
   formatChallengeTarget,
+  formatChallengeValue,
   getChallengeColorMap,
   getChallengeLeader,
-  getChallengePercentages,
+  getChallengePhaseBlocks,
   getChallengeScores,
   getChallengeTypeI18nKey,
-  getLocalDateKey,
   getTargetProgress,
   getTeamScore,
   hasCheckedInToday,
@@ -615,6 +498,7 @@ import {
 } from '@/data/challenges/challengeData'
 
 import PlayerName from '@/components/challenges/PlayerName.vue'
+import ChallengeBar from '@/components/challenges/ChallengeBar.vue'
 
 const props = defineProps({
   challenge: {
@@ -645,18 +529,13 @@ defineEmits([
 
 const {t} = useI18n()
 
-// Gruppen-Ansicht: Vergleich (gefüllte Bars) oder Fortschritt (Segmente).
+// Gruppen-Ansicht: drei Darstellungen, Wechsel per Klick auf die Main-Bar.
 // Bewusst nur lokal, nicht persistiert — die Karte startet im Vergleich.
+const TEAM_VIEW_ORDER = ['comparison', 'phases', 'entries']
 const teamView = ref('comparison')
 
-const participantOne = computed(() => props.challenge.participants[0])
-const participantTwo = computed(() => props.challenge.participants[1])
-
 const scores = computed(() => getChallengeScores(props.challenge))
-const scoreOne = computed(() => scores.value[0]?.score ?? null)
-const scoreTwo = computed(() => scores.value[1]?.score ?? null)
 const teamScore = computed(() => getTeamScore(props.challenge))
-const percentages = computed(() => getChallengePercentages(props.challenge))
 const leader = computed(() => getChallengeLeader(props.challenge))
 
 const isPending = computed(
@@ -680,9 +559,6 @@ const isCheckin = computed(
 )
 const isMulti = computed(
   () => props.challenge.participants.length > 2
-)
-const usesVersusList = computed(
-  () => props.challenge.participants.length !== 2
 )
 const isExpired = computed(() => isChallengeExpired(props.challenge))
 
@@ -710,28 +586,30 @@ const showTeamViews = computed(() => {
     isMulti.value
 })
 
-const isProgressView = computed(() => teamView.value === 'progress')
+const isComparisonView = computed(() => teamView.value === 'comparison')
+const isPhasesView = computed(() => teamView.value === 'phases')
+const isEntriesView = computed(() => teamView.value === 'entries')
+const isSegmentedView = computed(() => !isComparisonView.value)
 
 const showsSegmentedBar = computed(() => {
-  return showTeamViews.value && isProgressView.value && hasTarget.value
+  return showTeamViews.value && isSegmentedView.value && hasTarget.value
 })
 
 const colorMap = computed(() => {
   return getChallengeColorMap(props.challenge.participants)
 })
 
-const viewOptions = computed(() => [
-  {
-    value: 'comparison',
-    icon: 'mdi-chart-bar',
-    label: t('ChallengesPage.challenge.viewComparison')
-  },
-  {
-    value: 'progress',
-    icon: 'mdi-chart-timeline-variant',
-    label: t('ChallengesPage.challenge.viewProgress')
+const currentViewLabel = computed(() => {
+  if (isPhasesView.value) {
+    return t('ChallengesPage.challenge.viewPhases')
   }
-])
+
+  if (isEntriesView.value) {
+    return t('ChallengesPage.challenge.viewEntries')
+  }
+
+  return t('ChallengesPage.challenge.viewComparison')
+})
 
 const segmentEntries = computed(() => {
   return [...props.challenge.entries]
@@ -739,9 +617,30 @@ const segmentEntries = computed(() => {
     .sort((a, b) => a.createdAt - b.createdAt)
 })
 
-const segmentBarLabel = computed(() => {
+const phaseBlocks = computed(() => {
+  return getChallengePhaseBlocks(segmentEntries.value)
+})
+
+const mainBarParts = computed(() => {
+  if (isPhasesView.value) {
+    return phaseBlocks.value.map(block => ({
+      key: `phase-${block.id}`,
+      participantId: block.participantId,
+      amount: block.amount
+    }))
+  }
+
+  return segmentEntries.value.map(entry => ({
+    key: `entry-${entry.id}`,
+    participantId: entry.participantId,
+    amount: entry.amount
+  }))
+})
+
+const mainBarAriaLabel = computed(() => {
   return `${t('ChallengesPage.challenge.teamProgress')}: ` +
-    `${formatScore(teamScore.value)} / ${targetText.value}`
+    `${progressText(teamScore.value)}. ${currentViewLabel.value}. ` +
+    `${t('ChallengesPage.challenge.viewCycleHint')}`
 })
 
 const myParticipant = computed(() => {
@@ -838,6 +737,48 @@ const typeLabel = computed(() => {
   return t(getChallengeTypeI18nKey(props.challenge.type))
 })
 
+/*
+ * Kopftitel = Ziel + Einheit (z. B. „300 · Push-ups“); der frühere
+ * Challenge-Titel steht klein darunter. Ohne Ziel dient die Einheit bzw.
+ * der Typ als Titel; Dauer-Ziele bleiben als Zeit (mm:ss) ohne Einheit.
+ */
+const challengeTitle = computed(() => {
+  const unit = String(props.challenge.unit ?? '').trim()
+  const isDuration = props.challenge.metric === CHALLENGE_METRIC_DURATION
+
+  if (hasTarget.value) {
+    if (isDuration) {
+      return targetText.value
+    }
+
+    const value = formatChallengeValue(
+      Number(props.challenge.targetValue),
+      ''
+    )
+
+    return unit ? `${value} · ${unit}` : value
+  }
+
+  if (isDuration) {
+    return typeLabel.value
+  }
+
+  return unit || typeLabel.value
+})
+
+/* Zweite Zeile der großen Haupt-Bar: Ansicht (Gruppe) bzw. Challenge-Typ. */
+const mainBarTypeLabel = computed(() => {
+  if (!showTeamViews.value) {
+    return typeLabel.value
+  }
+
+  const viewLabel = currentViewLabel.value
+
+  return viewLabel === t('ChallengesPage.challenge.teamProgress')
+    ? typeLabel.value
+    : viewLabel
+})
+
 const deadlineText = computed(() => {
   if (!props.challenge.endsAt) {
     return ''
@@ -851,7 +792,11 @@ const deadlineText = computed(() => {
 })
 
 const metaParts = computed(() => {
-  const parts = [{text: typeLabel.value}]
+  const parts = []
+
+  if (challengeTitle.value !== typeLabel.value) {
+    parts.push({text: typeLabel.value})
+  }
 
   if (props.challenge.timeWindowSeconds) {
     parts.push({
@@ -865,23 +810,6 @@ const metaParts = computed(() => {
       text: props.challenge.aggregation === CHALLENGE_AGGREGATION_MIN
         ? t('ChallengesPage.challenge.fasterIsBetter')
         : t('ChallengesPage.challenge.longerIsBetter')
-    })
-  }
-
-  if (
-    props.challenge.unit &&
-    !hasTarget.value &&
-    props.challenge.metric !== CHALLENGE_METRIC_CHECKIN &&
-    props.challenge.aggregation !== CHALLENGE_AGGREGATION_MIN &&
-    props.challenge.aggregation !== CHALLENGE_AGGREGATION_MAX
-  ) {
-    parts.push({text: props.challenge.unit})
-  }
-
-  if (hasTarget.value) {
-    parts.push({
-      text: `${t('ChallengesPage.challenge.target')}: ${targetText.value}`,
-      strong: true
     })
   }
 
@@ -1102,17 +1030,26 @@ function isLeader(entry) {
 }
 
 /**
- * Caption eines Eintrags (Datum + Notiz).
+ * Icon eines Verlaufs-Eintrags.
+ *
+ * @returns {string} MDI-Iconname
+ */
+function entryIcon() {
+  return isCheckin.value
+    ? 'mdi-calendar-check-outline'
+    : 'mdi-plus-circle-outline'
+}
+
+/**
+ * Wert-Text eines Verlaufs-Eintrags.
  *
  * @param {Object} entry Eintrag
  * @returns {string} Anzeigetext
  */
-function entryCaption(entry) {
-  const date = isCheckin.value
-    ? formatChallengeDay(entry.periodKey || getLocalDateKey(entry.createdAt))
-    : formatChallengeDate(entry.createdAt)
-
-  return entry.note ? `${date} – ${entry.note}` : date
+function entryValueLabel(entry) {
+  return isCheckin.value
+    ? t('ChallengesPage.challenge.checkinEntry')
+    : formatScore(entry.amount)
 }
 
 /**
@@ -1156,10 +1093,179 @@ function segmentWidth(amount) {
 }
 
 /**
- * Segmente eines Users für die Fortschritt-Ansicht: ein Segment pro eigenem
- * Eintrag, an der kumulierten X-Position (Start = Summe aller früheren
- * Einträge). Andere User hinterlassen sichtbare Lücken — so entsteht pro
- * Leiste dasselbe Bild wie in der segmentierten Main-Bar, nur gefiltert.
+ * Wert für die rechte Seite einer Bar: mit Ziel als „x / Ziel“ (Einheit nur
+ * am Ziel, Dauer mm:ss), ohne Ziel der bisherige Score-Text.
+ *
+ * @param {number|null} score Score
+ * @returns {string} Anzeigetext
+ */
+function progressText(score) {
+  if (!hasTarget.value) {
+    return formatScore(score)
+  }
+
+  const target = targetText.value
+
+  if (score === null || score === undefined || score === '') {
+    return `– / ${target}`
+  }
+
+  const numeric = Number(score)
+
+  if (!Number.isFinite(numeric)) {
+    return `– / ${target}`
+  }
+
+  const value = props.challenge.metric === CHALLENGE_METRIC_DURATION
+    ? formatChallengeDuration(numeric)
+    : formatChallengeValue(numeric, '')
+
+  return `${value} / ${target}`
+}
+
+/**
+ * Fortschritt einer Versus-Bar. Mit Ziel zählt der Ziel-Fortschritt; ohne
+ * Ziel bei Summe/Tage der Anteil am Gesamtwert, bei Bestleistung relativ zum
+ * besten Wert (Richtung min/max beachtet).
+ *
+ * @param {Object} entry Score-Eintrag
+ * @returns {number} Prozent (0–100)
+ */
+function comparisonProgress(entry) {
+  if (hasTarget.value) {
+    return targetProgress(entry.score)
+  }
+
+  const score = Number(entry.score)
+
+  if (!Number.isFinite(score) || score <= 0) {
+    return 0
+  }
+
+  const values = scores.value
+    .map(item => Number(item.score))
+    .filter(value => Number.isFinite(value) && value > 0)
+
+  if (!values.length) {
+    return 0
+  }
+
+  if (props.challenge.aggregation === CHALLENGE_AGGREGATION_MIN) {
+    return Math.min(100, (Math.min(...values) / score) * 100)
+  }
+
+  if (props.challenge.aggregation === CHALLENGE_AGGREGATION_MAX) {
+    return Math.min(100, (score / Math.max(...values)) * 100)
+  }
+
+  const total = values.reduce((sum, value) => sum + value, 0)
+
+  return total > 0 ? Math.min(100, (score / total) * 100) : 0
+}
+
+/**
+ * Wechselt die Gruppen-Ansicht: Vergleich → Phasen → Einträge → Vergleich.
+ * Ausgelöst durch Klick/Enter/Leertaste auf der Main-Bar.
+ */
+function cycleTeamView() {
+  if (!showTeamViews.value) {
+    return
+  }
+
+  const index = TEAM_VIEW_ORDER.indexOf(teamView.value)
+  const nextIndex = (index + 1) % TEAM_VIEW_ORDER.length
+
+  teamView.value = TEAM_VIEW_ORDER[nextIndex]
+}
+
+/**
+ * Aria-Label einer klickbaren User-Bar (Ansichtswechsel).
+ *
+ * @param {Object} entry Score-Eintrag
+ * @returns {string} Label
+ */
+function userBarAriaLabel(entry) {
+  return `${entry.participant.name}: ${userBarValueLabel(entry)}. ` +
+    `${currentViewLabel.value}. ${t('ChallengesPage.challenge.viewCycleHint')}`
+}
+
+/**
+ * Fortschritt einer Mitspieler-Bar. In der Gruppen-Ansicht „Gemeinsam“
+ * zeigen alle Bars denselben Team-Füllstand wie die Main-Bar.
+ *
+ * @param {Object} entry Score-Eintrag
+ * @returns {number|null} Prozent (0–100) oder null für Segment-Bars
+ */
+function userBarProgress(entry) {
+  if (isSegmentedView.value) {
+    return null
+  }
+
+  if (showTeamViews.value && isComparisonView.value) {
+    return teamProgress.value
+  }
+
+  return targetProgress(entry.score)
+}
+
+/**
+ * Wert-Text einer Mitspieler-Bar. In „Gemeinsam“ werden die Einzelwerte
+ * nicht gezeigt („X“ statt Zahl, Einheit bleibt).
+ *
+ * @param {Object} entry Score-Eintrag
+ * @returns {string} Anzeigetext
+ */
+function userBarValueLabel(entry) {
+  if (showTeamViews.value && isComparisonView.value) {
+    const unit = String(props.challenge.unit ?? '').trim()
+
+    return unit ? `X ${unit}` : 'X'
+  }
+
+  return formatScore(entry.score)
+}
+
+/**
+ * Segmente einer Person für die aktive Gruppen-Ansicht:
+ * Phasen (zusammenhängende Einträge) oder einzelne Einträge.
+ *
+ * @param {string} participantId User-ID
+ * @returns {Array<{id: string, left: string, width: string}>} Segmente
+ */
+function userBarSegments(participantId) {
+  return isPhasesView.value
+    ? userPhaseBlocks(participantId)
+    : userSegments(participantId)
+}
+
+/**
+ * Phasen-Blöcke eines Users: zusammenhängende eigene Einträge sind ein
+ * Block, an der kumulierten X-Position wie in der Main-Bar. Lücken anderer
+ * User bleiben leer.
+ *
+ * @param {string} participantId User-ID
+ * @returns {Array<{id: string, left: string, width: string}>} Phasen
+ */
+function userPhaseBlocks(participantId) {
+  const target = Number(props.challenge.targetValue)
+
+  if (!Number.isFinite(target) || target <= 0) {
+    return []
+  }
+
+  return phaseBlocks.value
+    .filter(block => block.participantId === participantId)
+    .map(block => ({
+      id: block.id,
+      left: `${(block.start / target * 100).toFixed(3)}%`,
+      width: `${(block.amount / target * 100).toFixed(3)}%`
+    }))
+}
+
+/**
+ * Eintrags-Segmente eines Users für die Einträge-Ansicht: ein Segment pro
+ * eigenem Eintrag, an der kumulierten X-Position (Start = Summe aller
+ * früheren Einträge). Andere User hinterlassen sichtbare Lücken.
  *
  * @param {string} participantId User-ID
  * @returns {Array<{id: string, left: string, width: string}>} Segmente
@@ -1220,6 +1326,11 @@ function userSegments(participantId) {
   min-width: 0;
 }
 
+.challenge-title-sub {
+  margin-top: 2px;
+  opacity: 0.55;
+}
+
 .challenge-header-badge {
   flex: 0 0 auto;
   padding: 2px 6px;
@@ -1228,143 +1339,219 @@ function userSegments(participantId) {
   line-height: 1.2;
 }
 
-.challenge-progress {
+/* Inline-Bars: Segment-Hintergründe, User-Stack, Mitspieler-Expansion */
+.challenge-bar__segments {
+  position: absolute;
+  inset: 0;
   display: flex;
-  width: 100%;
-  height: 14px;
-  overflow: hidden;
-  border-radius: 999px;
-  background-color: rgba(128, 128, 128, 0.18);
-}
-
-.challenge-progress__part {
-  height: 100%;
-  transition: width 0.3s ease;
-}
-
-.challenge-progress__part--one {
-  background-color: var(--q-positive);
-}
-
-.challenge-progress__part--two {
-  background-color: var(--q-negative);
-}
-
-/* Gruppen-Ansichten: Toggle, Segment-Leiste und Bars je Person */
-.challenge-team-head {
-  flex-wrap: wrap;
-  row-gap: 4px;
-}
-
-.challenge-team-head__score {
-  margin-left: auto;
-}
-
-.challenge-view-toggle {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 999px;
-  background-color: rgba(128, 128, 128, 0.16);
-}
-
-.challenge-view-toggle__btn {
-  min-height: 24px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  line-height: 1;
-  opacity: 0.7;
-}
-
-.challenge-view-toggle__btn :deep(.q-icon) {
-  font-size: 15px;
-}
-
-.challenge-view-toggle__btn :deep(.q-btn__content) {
-  gap: 4px;
-}
-
-.challenge-view-toggle__btn--active {
-  background-color: color-mix(in srgb, var(--q-primary) 18%, transparent);
-  color: var(--q-primary);
-  opacity: 1;
-}
-
-.challenge-segment-bar {
-  display: flex;
-  width: 100%;
-  height: 14px;
-  overflow: hidden;
-  border-radius: 999px;
-  background-color: rgba(128, 128, 128, 0.18);
 }
 
 .challenge-segment-bar__part {
   flex: 0 0 auto;
   height: 100%;
-  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.22);
+  background-color: color-mix(
+    in srgb,
+    var(--challenge-part-color) 42%,
+    transparent
+  );
+  box-shadow: inset -1px 0 0 color-mix(in srgb, currentColor 22%, transparent);
   transition: width 0.3s ease;
+}
+
+.challenge-segment-bar__part--phase {
+  box-shadow: inset -2px 0 0 color-mix(in srgb, currentColor 45%, transparent);
 }
 
 .challenge-segment-bar__part:last-child {
   box-shadow: none;
 }
 
-.challenge-user-list {
+.challenge-bar__icon {
+  flex: none;
+  color: var(--challenge-bar-color);
+}
+
+.challenge-main-bar__icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--challenge-bar-color) 26%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--challenge-bar-color) 12%, transparent);
+  color: var(--challenge-bar-color);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 14%, transparent);
+}
+
+.challenge-main-bar__text {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-.challenge-user-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(96px, 50%) minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
+  gap: 3px;
   min-width: 0;
 }
 
-.challenge-user-row__name {
-  min-width: 0;
-  max-width: 100%;
-  justify-self: start;
-}
-
-.challenge-user-row__bar {
-  position: relative;
-  width: 100%;
-  height: 6px;
+.challenge-main-bar__title {
   overflow: hidden;
-  border-radius: 999px;
-  background-color: rgba(128, 128, 128, 0.18);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.12;
+  text-overflow: ellipsis;
 }
 
-.challenge-user-row__fill {
-  height: 100%;
-  border-radius: 999px;
-  background-color: var(--challenge-user-color);
-  transition: width 0.3s ease;
+.challenge-main-bar__type {
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.2;
+  opacity: 0.65;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+}
+
+.challenge-user-bar__name {
+  color: var(--challenge-bar-color);
+  font-weight: 500;
 }
 
 .challenge-user-row__segment {
   position: absolute;
   top: 0;
   bottom: 0;
-  background-color: var(--challenge-user-color);
-  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.22);
+  background-color: color-mix(
+    in srgb,
+    var(--challenge-bar-color) 42%,
+    transparent
+  );
+  box-shadow: inset -1px 0 0 color-mix(in srgb, currentColor 22%, transparent);
   transition: left 0.3s ease, width 0.3s ease;
 }
 
-.challenge-user-row__segment:last-child {
+/* Phasen-Block: zusammenhängende Einträge eines Users, ohne Binnentrenner. */
+.challenge-user-row__segment--phase {
   box-shadow: none;
 }
 
-.challenge-user-row__amount {
-  justify-self: end;
+.challenge-bar-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.challenge-users-expansion :deep(.q-item) {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: 999px;
+  background-color: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.challenge-users-expansion__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.challenge-users-expansion__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.challenge-users-expansion__icon {
+  flex: none;
+  color: var(--q-primary);
+  opacity: 0.75;
+}
+
+.challenge-users-expansion__count {
+  font-size: 11px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: rgba(128, 128, 128, 0.95);
+  opacity: 0.6;
+}
+
+.challenge-users-expansion__body {
+  padding-top: 8px;
+}
+
+/* Verlauf: dichte Einzeilen-Liste mit Datum/Uhrzeit rechts */
+.challenge-history-row {
+  min-height: 30px;
+  padding: 0 8px;
+}
+
+.challenge-history-row__main {
+  min-width: 0;
+  padding: 0;
+}
+
+.challenge-history-row__action {
+  padding: 0 0 0 4px;
+}
+
+.challenge-history-row__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.challenge-history-row__left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.challenge-history-row__icon {
+  flex: none;
+  color: var(--q-primary);
+  opacity: 0.65;
+}
+
+.challenge-history-row__player {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.challenge-history-row__value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.challenge-history-row__note {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.55;
+}
+
+.challenge-history-row__date {
+  flex: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0.6;
 }
 
 </style>

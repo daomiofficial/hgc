@@ -35,7 +35,7 @@
 import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {debounce} from 'quasar'
 
-import {useRLGPagesStore} from "@/stores/RLG/page-store";
+import {useModulePageStore} from "@/composables/useModuleInstance";
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
 
 // region PROPS
@@ -52,14 +52,14 @@ const props = defineProps({
 // region VARIABLES
 
 // framework
-const rlgPagesStore = useRLGPagesStore()
+const modulePageStore = useModulePageStore()
 const rlgSettingsStore = useRLGSettingsStore()
 
 // local
 const windowWidth = ref(window.innerWidth)
 
 const modelData = computed(() => {
-  return rlgPagesStore.findModule(props.id)?.data?.[0] ?? {}
+  return modulePageStore.findModule(props.id)?.data?.[0] ?? {}
 })
 
 // endregion
@@ -87,7 +87,7 @@ onUnmounted(() => {
 watch(
   () => modelData.value.tickerValue,
   () => {
-    rlgPagesStore.saveStore()
+    modulePageStore.saveStore()
   },
 )
 

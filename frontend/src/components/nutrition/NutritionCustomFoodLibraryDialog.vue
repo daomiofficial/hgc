@@ -6,9 +6,9 @@
     <q-card class="custom-food-library">
       <q-card-section class="row items-center">
         <div>
-          <div class="text-h6">Eigene Lebensmittel</div>
+          <div class="text-h6">{{ $t('nutrition.customFoodLibrary.title') }}</div>
           <div class="text-caption custom-food-library__hint">
-            Eigene Angaben pro 100 g. Archivierte bleiben für alte Einträge erhalten.
+            {{ $t('nutrition.customFoodLibrary.hint') }}
           </div>
         </div>
 
@@ -19,7 +19,7 @@
           no-caps
           color="primary"
           icon="mdi-plus"
-          label="Neu"
+          :label="$t('nutrition.recipeLibrary.new')"
           @click="openEditor(null)"
         />
 
@@ -44,7 +44,7 @@
               dense
               hide-bottom-space
               clearable
-              label="Eigene Lebensmittel suchen"
+              :label="$t('nutrition.customFoodLibrary.search')"
             >
               <template #prepend>
                 <q-icon name="mdi-magnify" size="18px"/>
@@ -56,7 +56,7 @@
             <q-toggle
               v-model="showArchived"
               dense
-              label="Archivierte"
+              :label="$t('nutrition.customFoodLibrary.archivedToggle')"
             />
           </div>
         </div>
@@ -77,7 +77,7 @@
                 <q-badge
                   v-if="food.archived"
                   color="grey-7"
-                  label="Archiviert"
+                  :label="$t('nutrition.customFoodLibrary.archivedBadge')"
                   class="q-ml-sm"
                 />
               </q-item-label>
@@ -100,7 +100,7 @@
                   class="toolbar-btn"
                   @click="openEditor(food)"
                 >
-                  <q-tooltip>Bearbeiten</q-tooltip>
+                  <q-tooltip>{{ $t('nutrition.customFoodLibrary.edit') }}</q-tooltip>
                 </q-btn>
 
                 <q-btn
@@ -112,7 +112,7 @@
                   @click="toggleArchived(food)"
                 >
                   <q-tooltip>
-                    {{ food.archived ? 'Wiederherstellen' : 'Archivieren' }}
+                    {{ food.archived ? $t('nutrition.customFood.restore') : $t('nutrition.customFood.archive') }}
                   </q-tooltip>
                 </q-btn>
               </div>
@@ -124,7 +124,9 @@
           v-else
           class="custom-food-library__empty"
         >
-          {{ search.trim() ? 'Kein eigenes Lebensmittel gefunden.' : 'Noch keine eigenen Lebensmittel angelegt.' }}
+          {{ search.trim()
+            ? $t('nutrition.customFoodLibrary.noResults')
+            : $t('nutrition.customFoodLibrary.empty') }}
         </div>
       </q-card-section>
 
@@ -140,6 +142,7 @@
 <script setup>
 import {computed, ref} from 'vue'
 import {useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import {NUTRIENT_CODES, useStoreNutrition} from '@/stores/nutrition/storeNutrition'
 import {normalizeCustomFoodName} from '@/services/nutrition/nutritionCustomFoods'
@@ -156,6 +159,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const $q = useQuasar()
+const {t} = useI18n()
 const store = useStoreNutrition()
 
 const search = ref('')
@@ -193,8 +197,8 @@ function onSaved(food) {
 function toggleArchived(food) {
   if (!food.archived) {
     $q.dialog({
-      title: 'Archivieren?',
-      message: 'Das Lebensmittel verschwindet aus der Suche, bleibt aber für alte Einträge erhalten.',
+      title: t('nutrition.customFoodLibrary.archiveTitle'),
+      message: t('nutrition.customFoodLibrary.archiveMessage'),
       cancel: true,
       persistent: true
     }).onOk(() => {
@@ -218,7 +222,7 @@ function macroSummary(food) {
   return values
     .filter(([, value]) => Number.isFinite(value))
     .map(([label, value]) => `${label} ${formatNumber(value)}`)
-    .join(' · ') || 'Keine Makros angegeben'
+    .join(' · ') || t('nutrition.customFoodLibrary.noMacros')
 }
 
 function formatNumber(value) {

@@ -40,7 +40,7 @@ function normalizeUrlKey(value) {
 export function assetFingerprint(asset) {
   return {
     name: String(asset?.name || asset?.fileName || asset?.title || '').trim(),
-    path: normalizePath(asset?.localFilePath || asset?.path),
+    path: normalizePath(asset?.localFilePath || asset?.localPath || asset?.path),
     duration: Number(asset?.duration) || null,
     size: Number(asset?.fileSize || asset?.size) || null,
     lastModified: Number(asset?.lastModified || asset?.fileModifiedAt) || null,
@@ -75,7 +75,15 @@ export function audioAssetKey(track) {
 export function sourceAssetKey(source) {
   const urlKey = normalizeUrlKey(source?.url)
 
-  return urlKey ? `source:${urlKey}` : `source:${source?.id || ''}`
+  if (urlKey) {
+    return `source:${urlKey}`
+  }
+
+  const localPath = normalizePath(source?.localPath)
+
+  return localPath
+    ? `source:local:${localPath}`
+    : `source:${source?.id || ''}`
 }
 
 export function assetKeyFor(store, asset) {

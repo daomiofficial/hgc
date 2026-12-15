@@ -25,6 +25,7 @@ import {
   sendFriendRequest
 } from '@/services/challenges/friendService'
 import {getSessionInfo} from '@/services/auth/session'
+import {syncPublicPrimaryColor} from '@/services/profile/publicProfile'
 
 export const useFriendsStore = defineStore(
   'Friends',
@@ -105,7 +106,23 @@ export const useFriendsStore = defineStore(
           getFriendOverview()
         ])
 
-        profile.value = profileData ?? null
+        let nextProfile = profileData ?? null
+
+        if (nextProfile) {
+          try {
+            const syncedColor = await syncPublicPrimaryColor({
+              cloudProfile: nextProfile
+            })
+
+            if (syncedColor && !nextProfile.primary_color) {
+              nextProfile = {...nextProfile, primary_color: syncedColor}
+            }
+          } catch (colorError) {
+            console.warn('Primärfarbe konnte nicht abgeglichen werden:', colorError)
+          }
+        }
+
+        profile.value = nextProfile
         friends.value = overview.friends
         incoming.value = overview.incoming
         outgoing.value = overview.outgoing

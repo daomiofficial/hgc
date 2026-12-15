@@ -11,7 +11,7 @@
       <img
         v-if="coverUrl"
         :src="coverUrl"
-        :alt="track?.title || 'Cover'"
+        :alt="track?.title || $t('musicPage.mediaCover')"
         class="music-cover__image"
       />
 
@@ -27,9 +27,9 @@
       flat
       class="music-cover__design-btn toolbar-btn"
       icon="mdi-aspect-ratio"
-      aria-label="Cover-Format"
+      :aria-label="$t('musicCover.format')"
     >
-      <q-tooltip>Cover-Format</q-tooltip>
+      <q-tooltip>{{ $t('musicCover.format') }}</q-tooltip>
 
       <q-menu anchor="top right" self="bottom right">
         <q-list dense style="min-width: 170px">
@@ -57,7 +57,7 @@
 
           <q-separator />
 
-          <q-item-label header>Größe</q-item-label>
+          <q-item-label header>{{ $t('musicCover.size') }}</q-item-label>
 
           <q-option-group
             :model-value="size"

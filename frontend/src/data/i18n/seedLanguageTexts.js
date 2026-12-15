@@ -16,7 +16,7 @@
 import {QUESTLINE_SEEDS} from '@/data/questlines/seedQuestlines'
 import {STORYLINE_INTENTS} from '@/data/storyline/storylineIntents'
 
-export const LANGUAGE_TEXT_SEED_VERSION = 14
+export const LANGUAGE_TEXT_SEED_VERSION = 15
 
 const QUESTLINE_TITLES_EN = {
   'questline-seed-wake': 'Wake',
@@ -29,7 +29,8 @@ const QUESTLINE_TITLES_EN = {
   'questline-seed-social': 'Social',
   'questline-seed-daily-start': 'Daily start',
   'questline-seed-quest-reminder': 'Quest reminder',
-  'questline-seed-daytime-offer': 'Afternoon reminder (demo)'
+  'questline-seed-daytime-offer': 'Afternoon reminder (demo)',
+  'questline-seed-morning-reminder': 'Morning reminder'
 }
 
 const QUICK_BUTTON_LABELS_EN = {
@@ -66,6 +67,7 @@ const BLOCK_TITLES_EN = {
   'Frühstück im Tracker': 'Breakfast in the tracker',
   'Frühstück planen': 'Plan breakfast',
   'Guten Morgen': 'Good morning',
+  'Heute öffnen': 'Open today',
   'Hilfe': 'Help',
   'Im Ernährungstracker': 'In the nutrition tracker',
   'Im Workout Builder': 'In the Workout Builder',

@@ -5,7 +5,7 @@
     <!-- Builder Section -->
     <wrapper-card>
       <wrapper-header
-        :title="'Workout Builder'"
+        :title="$t('navigation.tools.builder.title')"
       >
         <template #info>
           <WorkoutBuilderPageInfo/>
@@ -24,93 +24,40 @@
       <!-- Trenner: Templates ↔ Builder (full width) -->
       <q-separator/>
 
-      <!-- FILTERS: Kopfzeile wie Templates, Toolbar darunter -->
-      <q-card-section :class="{ 'q-py-none': !filtersExpanded }">
-        <div
-          class="row items-center no-wrap filter-head-row"
-          :class="{ 'filter-head-row--collapsed': !filtersExpanded }"
+      <!-- FILTERS: gemeinsame Section + Toolbar -->
+      <LibraryFilterSection
+        v-model:expanded="filtersExpanded"
+        :summary="filterSummaryCompact"
+        show-local-only
+        :local-only="storeVideoLibrary.localVideosOnly"
+        searchable
+        :search="librarySearch"
+        :search-open="librarySearchOpen"
+        @update:local-only="value => storeVideoLibrary.setLocalVideosOnly(value)"
+        @update:search="librarySearch = $event"
+        @update:search-open="librarySearchOpen = $event"
+      >
+        <LibraryFilterToolbar
+          :sort-options="videoFilterSortOptions"
+          :sort="storeVideoLibrary.selectedSort"
+          default-sort="Category"
+          :sort-direction="storeVideoLibrary.sortDirection"
+          searchable
+          :search="librarySearch"
+          :search-open="librarySearchOpen"
+          :search-types="['video']"
+          :search-placeholder="$t('videoLibraryFilter.searchPlaceholder')"
+          @update:sort="storeVideoLibrary.setSelectedSort($event)"
+          @update:sort-direction="storeVideoLibrary.setSortDirection($event)"
+          @update:search="librarySearch = $event"
+          @update:search-open="librarySearchOpen = $event"
+          @reset="resetFilters"
         >
-          <q-btn
-            flat
-            no-caps
-            class="toolbar-btn filter-head-toggle"
-            :aria-expanded="filtersExpanded"
-            :aria-label="filtersExpanded
-              ? $t('workoutBuilder.filter.collapse')
-              : $t('workoutBuilder.filter.expand')"
-            @click="filtersExpanded = !filtersExpanded"
-          >
-            <q-icon
-              :name="filtersExpanded ? 'mdi-chevron-down' : 'mdi-chevron-right'"
-              size="24px"
-            />
-
-            <span class="q-ml-xs">{{ $t('workoutBuilder.filter.label') }}</span>
-
-            <template v-if="!filtersExpanded">
-              <span class="filter-active-summary q-ml-xs">
-                {{ filterSummaryCompact }}
-              </span>
-            </template>
-
-            <q-tooltip :delay="300">
-              {{ filtersExpanded
-                ? $t('workoutBuilder.filter.collapse')
-                : $t('workoutBuilder.filter.expand') }}
-            </q-tooltip>
-          </q-btn>
-
-          <!-- Aktionen: nur in der aufgeklappten Ansicht -->
-          <template v-if="filtersExpanded">
-            <q-btn
-              flat
-              class="toolbar-btn filter-head-action"
-              :icon="storeVideoLibrary.localVideosOnly
-                ? 'mdi-cloud-off-outline'
-                : 'mdi-cloud-outline'"
-              :color="storeVideoLibrary.localVideosOnly ? 'primary' : 'grey-7'"
-              :aria-label="$t('workoutBuilder.filter.onlyLocal')"
-              @click.stop="toggleLibraryLocalOnly"
-            >
-              <q-tooltip>
-                {{
-                  storeVideoLibrary.localVideosOnly
-                    ? $t('workoutBuilder.filter.showAllVideos')
-                    : $t('workoutBuilder.filter.onlyLocal')
-                }}
-              </q-tooltip>
-            </q-btn>
-
-            <q-btn
-              flat
-              class="toolbar-btn filter-head-action"
-              :icon="librarySearchOpen ? 'close' : 'search'"
-              :color="librarySearchOpen || librarySearch ? 'primary' : 'grey-7'"
-              :aria-label="$t('workoutBuilder.filter.search')"
-              @click.stop="toggleLibrarySearch"
-            >
-              <q-tooltip>
-                {{ librarySearchOpen
-                  ? $t('workoutBuilder.filter.closeSearch')
-                  : $t('workoutBuilder.filter.openSearch') }}
-              </q-tooltip>
-            </q-btn>
+          <template #filters>
+            <VideoLibraryFilterControls />
           </template>
-        </div>
-
-        <div
-          v-show="filtersExpanded"
-          class="q-mt-xs"
-        >
-          <VideoLibraryFilterToolbar
-            searchable
-            hide-actions
-            inline-sort-direction
-            v-model:search="librarySearch"
-            v-model:search-open="librarySearchOpen"
-          />
-        </div>
-      </q-card-section>
+        </LibraryFilterToolbar>
+      </LibraryFilterSection>
 
       <!-- Trenner: Filter ↔ Builder (inline, transparent) -->
       <q-separator class="section-separator section-separator--inline"/>
@@ -1459,7 +1406,13 @@ import VideoTagChips from '@/components/video-library/VideoTagChips.vue'
 import ExpandableVideoText from '@/components/video-library/ExpandableVideoText.vue'
 import VideoPlayer from "@/components/VideoPlayer.vue";
 import WorkoutBuilderPageInfo from "@/components/page-info/WorkoutBuilderPageInfo.vue";
-import VideoLibraryFilterToolbar from "@/components/video-library/VideoLibraryFilterToolbar.vue";
+import LibraryFilterSection from '@/components/library/LibraryFilterSection.vue'
+import LibraryFilterToolbar from '@/components/library/LibraryFilterToolbar.vue'
+import VideoLibraryFilterControls from '@/components/video-library/VideoLibraryFilterControls.vue'
+import {
+  resetVideoLibraryFilterState,
+  videoFilterSortOptions
+} from '@/utils/videoLibraryFilters'
 import ButtonInfoDialog from '@/components/button/ButtonInfoDialog.vue'
 
 // region VARIABLES
@@ -1694,19 +1647,13 @@ function checkboxPoint(video) {
   }
 }
 
-// Aktionen aus der Filter-Toolbar (jetzt in der Kopfzeile).
-function toggleLibraryLocalOnly() {
-  storeVideoLibrary.setLocalVideosOnly(!storeVideoLibrary.localVideosOnly)
-}
-
-function toggleLibrarySearch() {
-  if (librarySearchOpen.value) {
-    librarySearch.value = ''
-    librarySearchOpen.value = false
-    return
-  }
-
-  librarySearchOpen.value = true
+function resetFilters() {
+  resetVideoLibraryFilterState(
+    storeVideoLibrary,
+    storeConfig.settings.videoLibraryDefaultCategory
+  )
+  librarySearch.value = ''
+  librarySearchOpen.value = false
 }
 
 const videoPlaylist = computed({
@@ -3605,42 +3552,6 @@ function repetitionWidth(value) {
 </script>
 
 <style lang="scss">
-// SORT OPTIONS / FILTERS
-.filters {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 8px;
-  min-width: 0;
-  width: 100%;
-  overflow-x: auto;
-}
-
-.filter {
-  flex: 0 0 auto;
-}
-
-.filter-type {
-  min-width: 150px;
-  max-width: 220px;
-}
-
-@media (min-width: 768px) {
-  .filters {
-    justify-content: flex-end;
-  }
-}
-
-@media (max-width: 767px) {
-  .filters {
-    justify-content: flex-start;
-    scrollbar-width: none;
-  }
-
-  .filters::-webkit-scrollbar {
-    display: none;
-  }
-}
-
 .repetition-control {
   display: flex;
   align-items: center;
@@ -3986,81 +3897,6 @@ function repetitionWidth(value) {
   opacity: 0.2;
 }
 
-// FILTER-KOPFZEILE: Chevron + Titel als ein Button (volle Breite).
-.filter-head-row {
-  height: 40px;
-  min-height: 40px;
-}
-
-.filter-head-toggle {
-  flex: 1 1 auto;
-  min-width: 0;
-
-  height: 36px;
-  min-height: 36px;
-  padding: 0 8px;
-
-  border-radius: 6px;
-}
-
-.filter-head-toggle .q-btn__content {
-  flex-wrap: nowrap;
-  justify-content: flex-start;
-  gap: 2px;
-
-  min-width: 0;
-}
-
-.filter-head-toggle:hover {
-  background: color-mix(in srgb, currentColor 5%, transparent);
-}
-
-// Zugeklappt: Button füllt die Section randlos, ohne Radius.
-.filter-head-row--collapsed {
-  margin-left: -16px;
-  margin-right: -16px;
-}
-
-.filter-head-row--collapsed .filter-head-toggle {
-  height: 40px;
-  min-height: 40px;
-  padding-left: 16px;
-  padding-right: 16px;
-
-  border-radius: 0;
-}
-
-// Aktionen rechts in der Filter-Kopfzeile (vorher am Toolbar-Ende).
-.filter-head-action {
-  flex: 0 0 auto;
-
-  width: 36px !important;
-  min-width: 36px !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  padding: 0 !important;
-
-  border: 0 !important;
-  border-radius: 6px !important;
-
-  .q-icon {
-    font-size: 24px;
-  }
-}
-
-@media (max-width: 599px) {
-  .filter-head-action {
-    width: 36px !important;
-    min-width: 36px !important;
-    height: 36px !important;
-    min-height: 36px !important;
-
-    .q-icon {
-      font-size: 24px;
-    }
-  }
-}
-
 // Inline-Trenner: eingerückt, 50 % transparent.
 .section-separator--inline {
   margin-left: 16px;
@@ -4076,19 +3912,6 @@ function repetitionWidth(value) {
     margin-right: 8px;
   }
 }
-
-.filter-active-summary {
-  flex: 0 1 auto;
-  min-width: 0;
-
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-
-  opacity: 0.7;
-}
-
-// Filter-Toolbar sitzt in der zweiten Zeile der Section.
 
 // LISTEN-KOPFZEILEN (Playlist + Library)
 // Label darf schrumpfen (Ellipse), die Buttons bleiben in einer Zeile.

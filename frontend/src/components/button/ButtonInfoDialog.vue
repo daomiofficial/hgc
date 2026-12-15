@@ -41,7 +41,7 @@
             round
             dense
             icon="close"
-            aria-label="Schließen"
+            :aria-label="$t('global.label.close')"
             v-close-popup
           />
         </q-card-section>
@@ -54,7 +54,7 @@
           <q-btn
             flat
             no-caps
-            label="Schließen"
+            :label="$t('global.label.close')"
             v-close-popup
           />
         </q-card-actions>

@@ -68,7 +68,7 @@
           round
           class="counter-popup__btn counter-popup__step"
           :label="`-${step}`"
-          :aria-label="`Minus ${step}`"
+          :aria-label="$t('RLG.counter.minusStep', {step})"
           @click="localValue -= step"
         />
 
@@ -78,7 +78,7 @@
           round
           class="counter-popup__btn"
           icon="remove"
-          aria-label="Minus eins"
+          :aria-label="$t('RLG.counter.minusOne')"
           @click="localValue--"
         />
 
@@ -88,7 +88,7 @@
           round
           class="counter-popup__btn"
           icon="add"
-          aria-label="Plus eins"
+          :aria-label="$t('RLG.counter.plusOne')"
           @click="localValue++"
         />
 
@@ -100,7 +100,7 @@
           round
           class="counter-popup__btn counter-popup__step"
           :label="`+${step}`"
-          :aria-label="`Plus ${step}`"
+          :aria-label="$t('RLG.counter.plusStep', {step})"
           @click="localValue += step"
         />
       </div>
@@ -112,8 +112,11 @@
 import { computed, ref, watch } from 'vue'
 import { getCssVar } from 'quasar'
 import { useStoreConfig } from '@/stores/storeConfig'
+import { useI18n } from 'vue-i18n'
 
 // region PROPS
+
+const {t} = useI18n()
 
 const props = defineProps({
   // Haupt-Wert, der von der Komponente verändert wird

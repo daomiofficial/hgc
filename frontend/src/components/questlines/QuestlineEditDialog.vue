@@ -166,6 +166,45 @@
         </div>
 
         <div
+          v-if="draft.trigger === 'time-window'"
+          class="questline-editor__dynamic-wake q-mt-sm"
+        >
+          <q-checkbox
+            v-model="draft.dynamicWakeWindow"
+            dense
+            color="primary"
+            :label="$t('questlineEditor.dynamicWakeWindow')"
+          />
+
+          <div class="text-caption text-grey-7">
+            {{ $t('questlineEditor.dynamicWakeWindowHint') }}
+          </div>
+
+          <div
+            v-if="draft.dynamicWakeWindow && dynamicWakePreview"
+            class="text-caption q-mt-xs"
+          >
+            <template
+              v-if="dynamicWakePreview.source === 'fallback'"
+            >
+              {{ $t('questlineEditor.dynamicFallback', {
+                count: dynamicWakePreview.sampleDays,
+                min: dynamicWakePreview.minDays
+              }) }}
+            </template>
+            <template v-else>
+              {{ $t('questlineEditor.dynamicActive', {
+                start: formatMinutesOfDay(dynamicWakePreview.startMinutes),
+                end: formatMinutesOfDay(dynamicWakePreview.endMinutes)
+              }) }}
+              · {{ dynamicWakePreview.source === 'sleep'
+                ? $t('questlineEditor.dynamicSourceSleep')
+                : $t('questlineEditor.dynamicSourcePresence') }}
+            </template>
+          </div>
+        </div>
+
+        <div
           v-if="draft.trigger === 'wake-window'"
           class="text-caption q-mt-xs"
         >
@@ -1633,6 +1672,8 @@ import {wakeAverageInfo} from '@/utils/sleep/sleepAverage'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import {previewSound, stopPreviewSound} from '@/composables/useQuestlineAudio'
 import {useQuestlineLabels} from '@/composables/useQuestlineLabels'
+import {useWakeWindow} from '@/composables/useWakeWindow'
+import {formatMinutesOfDay} from '@/services/sleep/sleepPresence'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
@@ -1668,6 +1709,7 @@ const workoutStore = useStoreWorkouts()
 const questlineAdminStore = useStoreQuestlines()
 const rlgPagesStore = useRLGPagesStore()
 const sleepStore = useStoreSleep()
+const {getEffectiveWakeWindow} = useWakeWindow()
 
 // Ø-Aufwachzeit für den `wake-window`-Trigger (nur Anzeige, nicht gespeichert).
 const wakeInfo = computed(() => wakeAverageInfo(sleepStore.entries))
@@ -1681,6 +1723,20 @@ const wakeInfoLabel = computed(() => {
 })
 
 const draft = ref(createDraft())
+
+// Live-Vorschau des effektiven Fensters (nur lesend, keine Persistenz):
+// dynamischer Präsenz-/Wake-Median ±3 h oder sauberer Manuell-Fallback.
+const dynamicWakePreview = computed(() => {
+  if (
+    draft.value.trigger !== 'time-window' ||
+    draft.value.dynamicWakeWindow !== true
+  ) {
+    return null
+  }
+
+  return getEffectiveWakeWindow(draft.value)
+})
+
 const {questlineTitle, blockTitle, responseTitle} = useQuestlineLabels()
 const titleError = ref(false)
 const narratorImageError = ref(false)
@@ -2514,6 +2570,7 @@ function createDraft() {
       timeOfDay: DEFAULT_QUESTLINE_TIME_OF_DAY,
       timeWindowBeforeMinutes: DEFAULT_QUESTLINE_WINDOW_BEFORE_MINUTES,
       timeWindowAfterMinutes: DEFAULT_QUESTLINE_WINDOW_AFTER_MINUTES,
+      dynamicWakeWindow: false,
       narratorMode: DEFAULT_QUESTLINE_NARRATOR_MODE,
       pageStartMode: 'mini',
       presentation: 'dialog',
@@ -2537,6 +2594,7 @@ function createDraft() {
     timeWindowAfterMinutes: props.questline.timeWindowAfterMinutes
       ?? props.questline.timeWindowMinutes
       ?? DEFAULT_QUESTLINE_WINDOW_AFTER_MINUTES,
+    dynamicWakeWindow: props.questline.dynamicWakeWindow === true,
     narratorMode: props.questline.narratorMode
       ?? DEFAULT_QUESTLINE_NARRATOR_MODE,
     pageStartMode: props.questline.pageStartMode === 'full' ? 'full' : 'mini',    presentation: props.questline.presentation === 'bubble'
@@ -3620,6 +3678,7 @@ function save() {
     timeOfDay: draft.value.timeOfDay,
     timeWindowBeforeMinutes: draft.value.timeWindowBeforeMinutes,
     timeWindowAfterMinutes: draft.value.timeWindowAfterMinutes,
+    dynamicWakeWindow: draft.value.dynamicWakeWindow === true,
     narratorMode: draft.value.narratorMode,
     pageStartMode: draft.value.pageStartMode === 'full' ? 'full' : 'mini',
     presentation: draft.value.presentation === 'bubble' ? 'bubble' : 'dialog',

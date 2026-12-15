@@ -25,7 +25,7 @@
             v-if="achievement.unlocked"
             color="primary"
             outline
-            label="offen"
+            :label="$t('profilePage.unlocked')"
           />
         </div>
 
@@ -46,8 +46,11 @@
 
 <script setup>
 import {computed} from 'vue'
+import {useI18n} from 'vue-i18n'
 
-import {PROFILE_ACHIEVEMENTS} from '@/data/profile/profileAchievements'
+import {resolveProfileAchievements} from '@/data/profile/profileAchievements'
+
+const {t} = useI18n()
 
 const props = defineProps({
   stats: {
@@ -56,27 +59,7 @@ const props = defineProps({
   }
 })
 
-function metricValue(metric) {
-  return Number(props.stats[metric]) || 0
-}
-
-function formatValue(value, unit) {
-  return `${value} ${unit}`
-}
-
-const achievements = computed(() => PROFILE_ACHIEVEMENTS.map(achievement => {
-  const value = metricValue(achievement.metric)
-  const unlocked = value >= achievement.target
-  const progress = Math.min(value, achievement.target)
-
-  return {
-    ...achievement,
-    value,
-    unlocked,
-    progressLabel: `${formatValue(progress, achievement.unit)} / `
-      + formatValue(achievement.target, achievement.unit)
-  }
-}))
+const achievements = computed(() => resolveProfileAchievements(props.stats))
 </script>
 
 <style scoped lang="scss">

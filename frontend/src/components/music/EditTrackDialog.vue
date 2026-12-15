@@ -5,7 +5,7 @@
   >
     <q-card class="edit-track">
       <q-card-section class="row items-center q-pb-none">
-        <div class="text-h6">Eintrag bearbeiten</div>
+        <div class="text-h6">{{ $t('musicEdit.title') }}</div>
 
         <q-space />
 
@@ -15,7 +15,7 @@
           dense
           icon="close"
           class="toolbar-btn"
-          aria-label="Schließen"
+          :aria-label="$t('global.label.close')"
           v-close-popup
         />
       </q-card-section>
@@ -29,7 +29,7 @@
           outlined
           dense
           hide-bottom-space
-          label="Dateiname"
+          :label="$t('musicEdit.fileName')"
           :disable="!form.writeFile"
           :error="Boolean(fileNameError)"
           :error-message="fileNameError"
@@ -47,7 +47,7 @@
           v-if="fileWriteCapable"
           dense
           class="edit-track__more"
-          label="Mehr"
+          :label="$t('musicEdit.more')"
         >
           <div class="edit-track__more-body">
             <q-input
@@ -55,7 +55,7 @@
               outlined
               dense
               hide-bottom-space
-              label="Titel"
+              :label="$t('musicEdit.titleLabel')"
               maxlength="160"
             />
 
@@ -64,14 +64,14 @@
               outlined
               dense
               hide-bottom-space
-              label="Interpret"
+              :label="$t('musicEdit.artist')"
               maxlength="160"
             />
           </div>
         </q-expansion-item>
 
         <div class="edit-track__section">
-          <div class="edit-track__caption">Quellen</div>
+          <div class="edit-track__caption">{{ $t('musicEdit.sources') }}</div>
 
           <div class="edit-track__source-group">
             <div class="edit-track__source-label">MP3</div>
@@ -82,7 +82,7 @@
                   <img
                     v-if="thumbnailUrl"
                     :src="thumbnailUrl"
-                    alt="YouTube-Vorschau"
+                    :alt="$t('musicEdit.youtubeThumbAlt')"
                   >
                   <q-icon
                     v-else
@@ -112,7 +112,7 @@
                   dense
                   hide-bottom-space
                   clearable
-                  label="Online"
+                  :label="$t('musicEdit.online')"
                   placeholder="https://www.youtube.com/watch?v=…"
                   class="col"
                   @keyup.enter="save"
@@ -129,8 +129,8 @@
                 dense
                 hide-bottom-space
                 readonly
-                label="Lokal"
-                placeholder="Kein lokaler Pfad"
+                :label="$t('musicEdit.local')"
+                :placeholder="$t('musicEdit.noLocalPath')"
                 class="edit-track__path edit-track__path--readonly"
               >
                 <template #prepend>
@@ -142,7 +142,7 @@
                 v-if="form.youtube && !youtubeId"
                 class="edit-track__error text-negative"
               >
-                Keine gültige YouTube-Video-URL.
+                {{ $t('musicEdit.invalidYoutube') }}
               </div>
             </div>
           </div>
@@ -156,7 +156,7 @@
                   <img
                     v-if="thumbnailUrl"
                     :src="thumbnailUrl"
-                    alt="YouTube-Vorschau"
+                    :alt="$t('musicEdit.youtubeThumbAlt')"
                   >
                   <q-icon
                     v-else
@@ -186,8 +186,8 @@
                   dense
                   hide-bottom-space
                   clearable
-                  label="Online"
-                  placeholder="gleiche URL wie MP3 (vorerst)"
+                  :label="$t('musicEdit.online')"
+                  :placeholder="$t('musicEdit.sameUrlPlaceholder')"
                   class="col"
                 >
                   <template #prepend>
@@ -204,8 +204,8 @@
                 hide-bottom-space
                 readonly
                 disable
-                label="Lokal"
-                placeholder="Noch nicht verknüpft"
+                :label="$t('musicEdit.local')"
+                :placeholder="$t('musicEdit.notLinked')"
                 class="edit-track__path edit-track__path--readonly"
               >
                 <template #prepend>
@@ -217,7 +217,7 @@
         </div>
 
         <div class="edit-track__section">
-          <div class="edit-track__caption">Bewertung</div>
+          <div class="edit-track__caption">{{ $t('musicEdit.rating') }}</div>
 
           <div class="row items-center no-wrap">
             <q-btn
@@ -230,14 +230,14 @@
               class="toolbar-btn"
               :icon="star <= form.rating ? 'mdi-star' : 'mdi-star-outline'"
               :color="star <= form.rating ? 'primary' : 'grey-6'"
-              :aria-label="`${star} von 5 Sternen`"
+              :aria-label="$t('musicEdit.starsAria', {star})"
               @click="setRating(star)"
             />
           </div>
         </div>
 
         <div class="edit-track__section">
-          <div class="edit-track__caption">Datei</div>
+          <div class="edit-track__caption">{{ $t('musicEdit.file') }}</div>
 
           <div
             v-if="localPath"
@@ -252,7 +252,7 @@
             class="edit-track__path edit-track__path--readonly"
           >
             <q-icon name="mdi-cloud-outline" />
-            <span class="ellipsis">Kein lokaler Pfad (Online-Eintrag)</span>
+            <span class="ellipsis">{{ $t('musicEdit.noLocalEntry') }}</span>
           </div>
 
           <q-select
@@ -263,7 +263,7 @@
             use-input
             new-value-mode="add-unique"
             input-debounce="0"
-            label="Tags"
+            :label="$t('musicEdit.tags')"
             dense
             hide-bottom-space
             outlined
@@ -278,8 +278,8 @@
             use-input
             new-value-mode="add-unique"
             input-debounce="0"
-            label="Genre"
-            hint="Enter fügt ein Genre hinzu"
+            :label="$t('musicEdit.genre')"
+            :hint="$t('musicEdit.genreHint')"
             dense
             outlined
             options-dense
@@ -289,25 +289,24 @@
             v-if="isLocal && fileWriteCapable"
             dense
             class="edit-track__more"
-            label="Mehr"
+            :label="$t('musicEdit.more')"
           >
             <div
               v-if="form.writeFile && tagSpace"
               class="edit-track__status text-grey-6"
             >
               <template v-if="tagSpace.ok">
-                Freier Platz im ID3-Tag: <strong>{{ tagSpace.freeBytes }} B</strong>
-                <span v-if="tagSpace.hasHgc"> · HGC-Tags vorhanden (wird ersetzt)</span>
-                <span v-if="tagSpace.freeBytes < 100"> · reicht vermutlich nicht für neue Tags</span>
+                {{ $t('musicEdit.tagSpaceFree', {bytes: tagSpace.freeBytes}).split(String(tagSpace.freeBytes))[0] }}<strong>{{ tagSpace.freeBytes }} B</strong>
+                <span v-if="tagSpace.hasHgc"> {{ $t('musicEdit.tagSpaceHasHgc') }}</span>
+                <span v-if="tagSpace.freeBytes < 100"> {{ $t('musicEdit.tagSpaceLow') }}</span>
               </template>
               <template v-else>
-                Kein lesbarer ID3v2-Tag – Schreiben nicht möglich.
+                {{ $t('musicEdit.tagNoReadable') }}
               </template>
             </div>
 
             <div class="edit-track__status text-grey-6">
-              Maximal 30 Tags · ID3v2.3/2.4 · Datei-Writes nur am PC in
-              Chromium-Browsern.
+              {{ $t('musicEdit.tagLimits') }}
             </div>
           </q-expansion-item>
 
@@ -315,8 +314,7 @@
             v-else-if="isLocal && !fileWriteCapable"
             class="edit-track__status text-grey-6"
           >
-            Datei-Tags und Umbenennen gehen nur am PC in Chromium-Browsern –
-            hier bleiben Änderungen in HGC.
+            {{ $t('musicEdit.tagDesktopOnly') }}
           </div>
         </div>
       </q-card-section>
@@ -331,7 +329,7 @@
           <q-checkbox
             v-model="form.writeFile"
             dense
-            label="Änderungen in die MP3 schreiben"
+            :label="$t('musicEdit.writeFile')"
           />
 
           <q-icon
@@ -340,8 +338,7 @@
             class="edit-track__info"
           >
             <q-tooltip>
-              Bewertung (POPM), Titel/Interpret, Tags (TXXX) und ein geänderter
-              Dateiname landen in der Datei. Ohne Haken bleibt alles in HGC.
+              {{ $t('musicEdit.writeInfo') }}
             </q-tooltip>
           </q-icon>
         </div>
@@ -358,7 +355,7 @@
         <q-btn
           flat
           no-caps
-          label="Abbrechen"
+          :label="$t('global.label.cancel')"
           class="toolbar-btn"
           v-close-popup
         />
@@ -371,7 +368,7 @@
             unelevated
             no-caps
             color="primary"
-            label="Speichern"
+            :label="$t('global.label.save')"
             class="toolbar-btn"
             :disable="!canSave"
             @click="save"
@@ -380,7 +377,7 @@
           <q-tooltip max-width="320px">
             <div class="edit-track__summary">
               <div class="edit-track__summary-title">
-                Wird in die MP3 geschrieben
+                {{ $t('musicEdit.writtenTitle') }}
               </div>
 
               <div
@@ -402,7 +399,7 @@
           unelevated
           no-caps
           color="primary"
-          label="Speichern"
+          :label="$t('global.label.save')"
           class="toolbar-btn"
           :disable="!canSave"
           @click="save"
@@ -415,8 +412,11 @@
 <script setup>
 import {computed, reactive, watch} from 'vue'
 import {Notify} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import {extractYouTubeId} from '@/utils/youtube'
+
+const {t} = useI18n()
 
 const MAX_TAGS = 30
 
@@ -518,22 +518,22 @@ const fileNameError = computed(() => {
   }
 
   if (!name) {
-    return 'Dateiname darf nicht leer sein.'
+    return t('musicEdit.errors.fileNameEmpty')
   }
 
   if (/[\\/:*?"<>|]/.test(name)) {
-    return 'Ungültige Zeichen: \\ / : * ? " < > |'
+    return t('musicEdit.errors.invalidChars')
   }
 
   if (name.startsWith('.')) {
-    return 'Dateiname darf nicht mit einem Punkt beginnen.'
+    return t('musicEdit.errors.fileNameDot')
   }
 
   const oldExtension = (track.fileName.match(/\.[^.]+$/) || [''])[0].toLowerCase()
   const nextExtension = (name.match(/\.[^.]+$/) || [''])[0].toLowerCase()
 
   if (oldExtension && nextExtension !== oldExtension) {
-    return `Die Endung muss ${oldExtension} bleiben.`
+    return t('musicEdit.errors.extensionMustRemain', {ext: oldExtension})
   }
 
   return ''
@@ -547,14 +547,14 @@ const canSave = computed(() => (
 
 const blockReason = computed(() => {
   if (urlInvalid.value) {
-    return 'YouTube-URL nicht erkannt.'
+    return t('musicEdit.errors.youtubeNotRecognized')
   }
 
   if (fileNameError.value) {
     return fileNameError.value
   }
 
-  return 'Titel oder YouTube-URL eingeben.'
+  return t('musicEdit.errors.enterTitleOrUrl')
 })
 
 /*
@@ -576,20 +576,20 @@ const summary = computed(() => {
     })
   }
 
-  push('Dateiname', form.fileName, track.fileName)
-  push('Titel', form.title, track.title)
-  push('Interpret', form.artist, track.artist)
-  push('MP3 online', form.youtube, track.video?.url || track.youtubeId || '')
-  push('MP3 lokal', localPath.value, localPath.value)
-  push('Video online', form.youtube, track.video?.url || track.youtubeId || '')
-  push('Video lokal', '', '')
+  push(t('musicEdit.summaryFileName'), form.fileName, track.fileName)
+  push(t('musicEdit.summaryTitle'), form.title, track.title)
+  push(t('musicEdit.summaryArtist'), form.artist, track.artist)
+  push(t('musicEdit.summaryMp3Online'), form.youtube, track.video?.url || track.youtubeId || '')
+  push(t('musicEdit.summaryMp3Local'), localPath.value, localPath.value)
+  push(t('musicEdit.summaryVideoOnline'), form.youtube, track.video?.url || track.youtubeId || '')
+  push(t('musicEdit.summaryVideoLocal'), '', '')
   push(
-    'Bewertung',
+    t('musicEdit.summaryRating'),
     form.rating ? `${form.rating}/5` : '—',
     track.rating ? `${track.rating}/5` : '—'
   )
-  push('Tags', form.tags.join(', '), (track.tags || []).join(', '))
-  push('Genre', form.genres.join(', '), track.genre)
+  push(t('musicEdit.summaryTags'), form.tags.join(', '), (track.tags || []).join(', '))
+  push(t('musicEdit.summaryGenre'), form.genres.join(', '), track.genre)
 
   return rows
 })
@@ -641,7 +641,7 @@ function save() {
   if (urlInvalid.value) {
     Notify.create({
       type: 'negative',
-      message: 'YouTube-URL nicht erkannt. Bitte Video-Link oder ID prüfen.'
+      message: t('musicEdit.errors.youtubeCheck')
     })
 
     return
@@ -660,7 +660,7 @@ function save() {
   if (tags.length > MAX_TAGS) {
     Notify.create({
       type: 'warning',
-      message: `Maximal ${MAX_TAGS} Tags pro Datei – die übrigen wurden nicht übernommen.`
+      message: t('musicEdit.errors.tooManyTags', {max: MAX_TAGS})
     })
     tags.length = MAX_TAGS
   }

@@ -61,6 +61,7 @@ export function useQuestLogs(settingKey = MAIN_QUEST_LOG_SETTING) {
           value: toLogKey(module.id),
           id: module.id,
           title: module.data?.[0]?.title || t('RLGPage.quests.title'),
+          data: module.data ?? [],
           page: [1, 0, 2][position]
         }))
     )

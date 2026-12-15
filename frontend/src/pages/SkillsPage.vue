@@ -21,10 +21,10 @@
                 flat
                 round
                 dense
-                aria-label="Zurück"
+                :aria-label="$t('global.label.back')"
                 @click="goBack"
               >
-                <q-tooltip>Zurück</q-tooltip>
+                <q-tooltip>{{ $t('global.label.back') }}</q-tooltip>
               </q-btn>
 
               <q-tabs
@@ -38,11 +38,11 @@
               >
                 <q-tab
                   name="skills"
-                  label="Skills"
+                  :label="$t('skillsPage.tabs.skills')"
                 />
                 <q-tab
                   name="description"
-                  label="Description"
+                  :label="$t('skillsPage.tabs.description')"
                 />
               </q-tabs>
             </div>
@@ -62,7 +62,7 @@
                   outlined
                   options-dense
                   class="skills-page__tree-filter"
-                  label="Skilltree"
+                  :label="$t('skillsPage.treeFilter')"
                 />
 
                 <SkillList
@@ -92,7 +92,7 @@
 
                 <div class="skills-page__field">
                   <div class="skills-page__field-label">
-                    Titel
+                    {{ $t('global.label.title') }}
                   </div>
 
                   <div class="skills-page__title-row">
@@ -106,10 +106,10 @@
                       flat
                       dense
                       round
-                      aria-label="Im Skilltree öffnen"
+                      :aria-label="$t('skillsPage.openInTree')"
                       @click="openInSkillTree"
                     >
-                      <q-tooltip>Im Skilltree öffnen</q-tooltip>
+                      <q-tooltip>{{ $t('skillsPage.openInTree') }}</q-tooltip>
                     </q-btn>
                   </div>
 
@@ -129,7 +129,7 @@
                     v-if="duplicateOccurrences.length > 1"
                     class="skills-page__duplicates"
                   >
-                    <span class="skills-page__field-label">Auch in</span>
+                    <span class="skills-page__field-label">{{ $t('skillsPage.alsoIn') }}</span>
 
                     <q-btn
                       v-for="occurrence in duplicateOccurrences"
@@ -158,7 +158,7 @@
                 v-else
                 class="skills-page__empty"
               >
-                Kein Skill gefunden.
+                {{ $t('skillsPage.noSkill') }}
               </div>
             </div>
           </div>
@@ -209,7 +209,7 @@
                 v-else
                 class="skills-page__empty"
               >
-                Kein Skill gefunden.
+                {{ $t('skillsPage.noSkill') }}
               </div>
             </div>
 

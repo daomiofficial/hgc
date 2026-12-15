@@ -30,14 +30,15 @@ import {isRichTextEmpty} from '@/utils/richText'
 import {
   normalizeQuestlineIntervalMinutes,
   normalizeQuestlineWindowBeforeMinutes,
-  normalizeQuestlineWindowAfterMinutes,
-  questlineTimeOfDayMinutes
+  normalizeQuestlineWindowAfterMinutes
 } from '@/data/questlines/questlineTriggers'
 import {emitStorylineEvent} from '@/data/storyline/storylineEvents'
 import {STORYLINE_KEEPER_QUESTLINE_SEED_ID} from '@/data/questlines/seedQuestlines'
 import {useStoreQuestlines} from '@/stores/questlines/storeQuestlines'
 import {useStoreSleep} from '@/stores/RLG/storeSleep'
 import {averageWakeMinutes} from '@/utils/sleep/sleepAverage'
+import {useWakeWindow} from '@/composables/useWakeWindow'
+import {isMinutesInWindow} from '@/services/sleep/wakeWindow'
 
 // Schutz gegen Doppel-Trigger: visibilitychange + focus feuern bei der
 // Rückkehr oft direkt hintereinander.
@@ -56,6 +57,7 @@ export const useStoreQuestlineRunner = defineStore(
   () => {
     const questlineStore = useStoreQuestlines()
     const sleepStore = useStoreSleep()
+    const {getEffectiveWakeWindow} = useWakeWindow()
 
     // region STATE
 
@@ -434,6 +436,12 @@ export const useStoreQuestlineRunner = defineStore(
      * und `wake-window`.) Außerhalb darf sie weder automatisch noch manuell
      * starten.
      *
+     * `time-window` nutzt `dynamicWakeWindow` über das gemeinsame
+     * `getEffectiveWakeWindow` (dynamischer Präsenz-/Wake-Median ±3 h, sonst
+     * manuelles Fenster; zu wenig Daten fallen sauber auf manuell zurück).
+     * Start + Dauer werden zirkulär geprüft, damit Fenster über Mitternacht
+     * funktionieren.
+     *
      * @param {Object} questline
      * @param {number} now
      * @returns {boolean}
@@ -448,9 +456,18 @@ export const useStoreQuestlineRunner = defineStore(
 
       const date = new Date(now)
       const minutesNow = (date.getHours() * 60) + date.getMinutes()
-      const center = questline.trigger === 'wake-window'
-        ? averageWakeMinutes(sleepStore.entries, {now})
-        : questlineTimeOfDayMinutes(questline.timeOfDay)
+
+      if (questline.trigger === 'time-window') {
+        const effective = getEffectiveWakeWindow(questline, now)
+
+        return !isMinutesInWindow(
+          minutesNow,
+          effective.startMinutes,
+          effective.durationMinutes
+        )
+      }
+
+      const center = averageWakeMinutes(sleepStore.entries, {now})
       const before = normalizeQuestlineWindowBeforeMinutes(
         questline.timeWindowBeforeMinutes
       )

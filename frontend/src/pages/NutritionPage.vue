@@ -2,21 +2,20 @@
   <q-page>
     <wrapper-card>
       <!-- HEADER -->
-      <wrapper-header :title="'Kalorien Tracker'">
+      <wrapper-header :title="$t('nutrition.page.title')">
         <template #info>
           <p class="q-mb-sm">
-            Lebensmitteldaten: BLS 4.0 (Bundeslebensmittelschlüssel),
+            {{ $t('nutrition.page.infoDataSource') }}
             <a
               href="https://www.blsdb.de"
               target="_blank"
               rel="noopener"
               class="text-primary"
-            >blsdb.de</a>, Lizenz CC BY 4.0.
+            >blsdb.de</a>, {{ $t('nutrition.page.infoDataLicense') }}
           </p>
 
           <p class="q-mb-none">
-            Deine Einträge und Zielwerte werden ausschließlich lokal in deinem
-            Browser gespeichert.
+            {{ $t('nutrition.page.infoLocal') }}
           </p>
         </template>
       </wrapper-header>
@@ -105,7 +104,7 @@
 
         <div class="col-12 col-sm-auto text-center text-sm-left">
           <div class="hero-label">
-            Tagesziel
+            {{ $t('nutrition.page.dailyGoal') }}
           </div>
 
           <div class="hero-target">
@@ -123,7 +122,7 @@
           </q-chip>
 
           <div class="hero-progress text-caption q-mt-sm">
-            {{ caloriePercent }} % erreicht
+            {{ $t('nutrition.page.percentReached', {percent: caloriePercent}) }}
           </div>
 
           <div class="q-mt-md">
@@ -132,7 +131,7 @@
               dense
               no-caps
               icon="mdi-tune-variant"
-              label="Ziele"
+              :label="$t('nutrition.page.goals')"
               class="toolbar-btn"
               @click="showSettingsDialog = true"
             />
@@ -210,7 +209,7 @@
           aria-controls="micronutrients-panel"
           @click="showMicronutrients = !showMicronutrients"
         >
-          <span class="micronutrients-toggle__label">Mikronährstoffe</span>
+          <span class="micronutrients-toggle__label">{{ $t('nutrition.page.micronutrients') }}</span>
 
           <q-icon
             :name="showMicronutrients ? 'mdi-chevron-up' : 'mdi-chevron-down'"
@@ -226,25 +225,23 @@
             class="micronutrients-panel"
           >
             <div class="micronutrient-row micronutrient-row--head">
-              <span class="micronutrient-label">Nährstoff</span>
-              <span class="micronutrient-value">Heute</span>
+              <span class="micronutrient-label">{{ $t('nutrition.page.nutrient') }}</span>
+              <span class="micronutrient-value">{{ $t('nutrition.page.today') }}</span>
 
               <span class="micronutrient-refs micronutrient-refs--head">
                 <span
                   class="micronutrient-ref"
-                  :title="'Kuratierter Min–Max-Bereich (DGE/EFSA/NIH/WHO, ' + DEFAULT_DGE_GROUP_LABEL + ')'"
-                >Bereich</span>
+                  :title="$t('nutrition.page.rangeTooltip', {group: DEFAULT_DGE_GROUP_LABEL})"
+                >{{ $t('nutrition.page.range') }}</span>
                 <span
                   class="micronutrient-ref"
-                  title="Tagesbedarf EU (NRV, Erwachsene)"
+                  :title="$t('nutrition.page.nrvTitle')"
                 >EU</span>
               </span>
             </div>
 
             <div class="micronutrients-reference-note">
-              Bereich: Min/Max-Ø aus DGE/EFSA/NIH/WHO
-              ({{ DEFAULT_DGE_GROUP_LABEL }}) · EU: NRV Erwachsene ·
-              Min = Unterversorgung, Max = Obergrenze.
+              {{ $t('nutrition.page.rangeNote', {group: DEFAULT_DGE_GROUP_LABEL}) }}
             </div>
 
             <div class="micronutrients-reference-legend">
@@ -253,14 +250,14 @@
                 :key="status.key"
                 class="micronutrients-reference-legend__item"
                 :class="'micronutrients-reference-legend__item--' + status.key"
-              >{{ status.label }}</span>
+              >{{ referenceStatusLabel(status.key) }}</span>
             </div>
 
             <div
               v-if="referencesLoading"
               class="micronutrients-reference-loading"
             >
-              Referenzwerte werden geladen …
+              {{ $t('nutrition.page.referencesLoading') }}
             </div>
 
             <div
@@ -315,7 +312,7 @@
               v-if="hasPartialMicronutrients"
               class="micronutrients-note"
             >
-              * Mindestwert, da für einzelne Lebensmittel keine Angabe vorliegt.
+              {{ $t('nutrition.page.microPartialNote') }}
             </div>
           </div>
         </q-slide-transition>
@@ -399,14 +396,14 @@
                       <q-badge
                         v-if="scope.opt.type === 'recipe'"
                         color="secondary"
-                        label="Rezept"
+                        :label="$t('nutrition.page.recipeBadge')"
                         class="q-ml-sm"
                       />
 
                       <q-badge
                         v-else-if="scope.opt.type === 'custom'"
                         color="primary"
-                        label="Eigenes"
+                        :label="$t('nutrition.page.customBadge')"
                         class="q-ml-sm"
                       />
                     </q-item-label>
@@ -415,7 +412,9 @@
                       <template v-if="scope.opt.type === 'recipe'">
                         <span class="ellipsis">
                           {{ scope.opt.ingredientCount }}
-                          {{ scope.opt.ingredientCount === 1 ? 'Zutat' : 'Zutaten' }} ·
+                          {{ scope.opt.ingredientCount === 1
+                            ? $t('nutrition.page.ingredientSingular')
+                            : $t('nutrition.page.ingredientPlural') }} ·
                           {{ formatNumber(scope.opt.totalGrams) }} g
                         </span>
                       </template>
@@ -451,12 +450,12 @@
                         dense
                         square
                         icon="mdi-history"
-                        label="zuletzt"
+                        :label="$t('nutrition.page.recently')"
                         color="grey-7"
                         text-color="white"
                         class="option-recent-chip"
                       >
-                        <q-tooltip>Zuletzt eingetragen</q-tooltip>
+                        <q-tooltip>{{ $t('nutrition.page.recentlyTooltip') }}</q-tooltip>
                       </q-chip>
 
                       <q-btn
@@ -469,7 +468,7 @@
                         color="grey-6"
                         @click.stop.prevent="openCustomFoodEditor(scope.opt)"
                       >
-                        <q-tooltip>Eigenes Lebensmittel bearbeiten</q-tooltip>
+                        <q-tooltip>{{ $t('nutrition.page.editCustomFood') }}</q-tooltip>
                       </q-btn>
 
                       <q-btn
@@ -483,7 +482,7 @@
                         @click.stop.prevent="togglePin(scope.opt)"
                       >
                         <q-tooltip>
-                          {{ scope.opt.pinned ? 'Pin entfernen' : 'Anpinnen' }}
+                          {{ scope.opt.pinned ? $t('nutrition.page.removePin') : $t('nutrition.page.pin') }}
                         </q-tooltip>
                       </q-btn>
                     </div>
@@ -497,10 +496,10 @@
               round
               class="toolbar-btn"
               icon="mdi-food-apple-outline"
-              aria-label="Eigene Lebensmittel"
+              :aria-label="$t('nutrition.page.customFoods')"
               @click="showCustomFoodLibrary = true"
             >
-              <q-tooltip>Eigene Lebensmittel</q-tooltip>
+              <q-tooltip>{{ $t('nutrition.page.customFoods') }}</q-tooltip>
             </q-btn>
 
             <q-btn
@@ -508,17 +507,17 @@
               round
               class="toolbar-btn recipe-library-btn"
               icon="mdi-bookshelf"
-              aria-label="Rezepte verwalten"
+              :aria-label="$t('nutrition.page.manageRecipes')"
               @click="showRecipeLibrary = true"
             >
-              <q-tooltip>Rezepte verwalten</q-tooltip>
+              <q-tooltip>{{ $t('nutrition.page.manageRecipes') }}</q-tooltip>
             </q-btn>
           </div>
 
           <div class="add-panel__filters">
             <span class="add-panel__filter-label">
               <q-icon name="mdi-filter-variant" size="14px"/>
-              Filter
+              {{ $t('nutrition.page.filter') }}
             </span>
 
             <q-chip
@@ -530,9 +529,9 @@
               :icon="recipeOnly ? 'mdi-check' : 'mdi-book-open-variant'"
               @click="toggleRecipeOnly"
             >
-              Rezepte
+              {{ $t('nutrition.page.recipes') }}
 
-              <q-tooltip>Nur eigene Rezepte anzeigen</q-tooltip>
+              <q-tooltip>{{ $t('nutrition.page.recipesOnlyHint') }}</q-tooltip>
             </q-chip>
 
             <q-separator
@@ -542,7 +541,7 @@
 
             <template v-if="!recipeOnly">
               <span class="add-panel__filter-label">
-                Zustand
+                {{ $t('nutrition.page.state') }}
               </span>
 
               <q-chip
@@ -556,9 +555,9 @@
                 :icon="isStateIncluded(filter.value) ? 'mdi-check' : undefined"
                 @click="toggleStateFilter(filter.value)"
               >
-                {{ filter.label }}
+                {{ stateFilterLabel(filter.value) }}
 
-                <q-tooltip>{{ filter.description }}</q-tooltip>
+                <q-tooltip>{{ stateFilterDescription(filter.value) }}</q-tooltip>
               </q-chip>
 
               <q-btn
@@ -567,7 +566,7 @@
                 dense
                 no-caps
                 size="sm"
-                label="Alle anzeigen"
+                :label="$t('nutrition.page.showAll')"
                 class="toolbar-btn add-panel__clear-filter"
                 @click="clearStateFilters"
               />
@@ -577,7 +576,7 @@
               v-else
               class="add-panel__filter-note"
             >
-              Rezepte haben keinen BLS-Zustand.
+              {{ $t('nutrition.page.recipesNoState') }}
             </span>
           </div>
 
@@ -595,7 +594,7 @@
                 dense
                 hide-bottom-space
                 suffix="g"
-                label="Menge (essbar)"
+                :label="$t('nutrition.page.amountEdible')"
               />
 
               <q-input
@@ -607,7 +606,7 @@
                 readonly
                 hide-bottom-space
                 suffix="g"
-                label="Menge (essbar)"
+                :label="$t('nutrition.page.amountEdible')"
               />
             </div>
 
@@ -619,12 +618,12 @@
                 class="toolbar-btn add-food-settings-btn"
                 :color="weighedMode ? 'primary' : 'grey-7'"
                 icon="mdi-cog-outline"
-                aria-label="Portions- und Rezeptmengen"
+                :aria-label="$t('nutrition.page.portionSettingsAria')"
               >
                 <q-tooltip>
                   {{ selectedIsRecipe
-                    ? 'Rezept-Schnellwahl (S/M/L/XL) anpassen'
-                    : 'Portionsoptionen und Rezept-Schnellwahl' }}
+                    ? $t('nutrition.page.recipeQuickTooltip')
+                    : $t('nutrition.page.portionTooltip') }}
                 </q-tooltip>
 
                 <q-menu anchor="bottom right" self="top right">
@@ -638,19 +637,17 @@
                       class="q-gutter-y-sm"
                     >
                       <div class="text-subtitle2">
-                        Portion
+                        {{ $t('nutrition.page.portion') }}
                       </div>
 
                       <div class="text-caption text-grey-7">
-                        Standard ist die essbare Menge. Optional kannst du das
-                        Gewicht mit Knochen/Schale und den essbaren Anteil
-                        eingeben.
+                        {{ $t('nutrition.page.portionHint') }}
                       </div>
 
                       <q-toggle
                         :model-value="weighedMode"
                         dense
-                        label="Mit Knochen/Schale gewogen"
+                        :label="$t('nutrition.page.weighedToggle')"
                         @update:model-value="setWeighedMode"
                       />
 
@@ -664,7 +661,7 @@
                           dense
                           hide-bottom-space
                           suffix="g"
-                          label="Gewogen (mit Knochen/Schale)"
+                          :label="$t('nutrition.page.weighedLabel')"
                         />
 
                         <q-input
@@ -677,11 +674,11 @@
                           dense
                           hide-bottom-space
                           suffix="%"
-                          label="Essbarer Anteil"
+                          :label="$t('nutrition.page.edibleShare')"
                         />
 
                         <div class="text-caption search-filter-label">
-                          = {{ formatNumber(effectiveGrams) }} g essbar
+                          {{ $t('nutrition.page.edibleResult', {grams: formatNumber(effectiveGrams)}) }}
                         </div>
                       </template>
                     </q-card-section>
@@ -690,12 +687,11 @@
 
                     <q-card-section class="q-gutter-y-sm">
                       <div class="text-subtitle2">
-                        Rezept-Schnellwahl
+                        {{ $t('nutrition.page.recipeQuick') }}
                       </div>
 
                       <div class="text-caption text-grey-7">
-                        Mengen für S/M/L/XL in Gramm. Gilt nur für Rezepte;
-                        die Stufen bleiben fest.
+                        {{ $t('nutrition.page.recipeQuickHint') }}
                       </div>
 
                       <div
@@ -721,7 +717,7 @@
                       </div>
 
                       <div class="text-caption search-filter-label">
-                        Änderungen werden automatisch lokal gespeichert.
+                        {{ $t('nutrition.page.autoSaved') }}
                       </div>
                     </q-card-section>
                   </q-card>
@@ -734,7 +730,7 @@
             v-if="selectedIsRecipe"
             class="recipe-size-presets"
           >
-            <span class="recipe-size-presets__label">Schnellwahl</span>
+            <span class="recipe-size-presets__label">{{ $t('nutrition.page.quickSelect') }}</span>
 
             <q-chip
               v-for="size in recipeSizes"
@@ -750,8 +746,10 @@
               {{ size.label }} · {{ formatNumber(size.grams) }} g
 
               <q-tooltip>
-                {{ size.label }}: Rezept mit
-                {{ formatNumber(size.grams) }} g eintragen
+                {{ $t('nutrition.page.recipeQuickAdd', {
+                  label: size.label,
+                  grams: formatNumber(size.grams)
+                }) }}
               </q-tooltip>
             </q-chip>
           </div>
@@ -766,10 +764,15 @@
             />
 
             <span>
-              Rezept: {{ selectedRecipe.ingredients.length }}
-              {{ selectedRecipe.ingredients.length === 1 ? 'Zutat' : 'Zutaten' }} ·
-              {{ formatNumber(recipeTotalGrams(selectedRecipe)) }} g gesamt.
-              Die Menge skaliert alle Zutaten.
+              {{ selectedRecipe.ingredients.length === 1
+                ? $t('nutrition.page.recipeHintSingular', {
+                  count: selectedRecipe.ingredients.length,
+                  grams: formatNumber(recipeTotalGrams(selectedRecipe))
+                })
+                : $t('nutrition.page.recipeHintPlural', {
+                  count: selectedRecipe.ingredients.length,
+                  grams: formatNumber(recipeTotalGrams(selectedRecipe))
+                }) }}
             </span>
           </div>
 
@@ -778,7 +781,7 @@
             class="add-panel__error"
           >
             <q-icon name="mdi-alert-circle-outline" size="14px"/>
-            Lebensmitteldaten konnten nicht geladen werden.
+            {{ $t('nutrition.page.catalogError') }}
           </div>
           </div>
 
@@ -786,7 +789,7 @@
             unelevated
             no-caps
             color="primary"
-            label="Hinzufügen"
+            :label="$t('nutrition.page.add')"
             icon-right="mdi-chevron-down"
             class="add-food-btn add-panel__submit"
             :disable="!selectedFood || effectiveGrams <= 0 || (selectedIsRecipe && !selectedRecipe)"
@@ -801,7 +804,7 @@
       <q-card-section>
         <div class="row items-center q-mb-sm">
           <div class="text-subtitle1 text-weight-medium">
-            Einträge
+            {{ $t('nutrition.page.entries') }}
             <span class="text-caption">{{ dayLabel }}</span>
           </div>
 
@@ -812,7 +815,7 @@
             dense
             no-caps
             icon="mdi-restore"
-            label="Tag zurücksetzen"
+            :label="$t('nutrition.page.resetDay')"
             class="toolbar-btn"
             :disable="entries.length === 0"
             @click="resetDay"
@@ -823,7 +826,7 @@
           v-if="entries.length === 0"
           class="entries-empty text-caption"
         >
-          Noch nichts eingetragen.
+          {{ $t('nutrition.page.noEntries') }}
         </div>
 
         <q-list
@@ -847,14 +850,14 @@
                       : 'mdi-chevron-down'"
                     class="toolbar-btn"
                     :aria-label="isRecipeEntryExpanded(entry.id)
-                      ? 'Zutaten ausblenden'
-                      : 'Zutaten anzeigen'"
+                      ? $t('nutrition.page.hideIngredients')
+                      : $t('nutrition.page.showIngredients')"
                     @click="toggleRecipeEntry(entry.id)"
                   >
                     <q-tooltip>
                       {{ isRecipeEntryExpanded(entry.id)
-                        ? 'Zutaten ausblenden'
-                        : 'Zutaten anzeigen' }}
+                        ? $t('nutrition.page.hideIngredients')
+                        : $t('nutrition.page.showIngredients') }}
                     </q-tooltip>
                   </q-btn>
                 </q-item-section>
@@ -872,7 +875,7 @@
 
                     <q-badge
                       color="secondary"
-                      label="Rezept"
+                      :label="$t('nutrition.page.recipeBadge')"
                       class="q-ml-sm"
                     />
                   </q-item-label>
@@ -894,7 +897,7 @@
                     <span
                       v-if="entryHasPartialNutrients(index)"
                       class="entry-partial"
-                      title="Mindestwert – für einzelne Zutaten fehlt die Angabe."
+                      :title="$t('nutrition.page.partialTitle')"
                     >*</span>
                   </q-item-label>
                 </q-item-section>
@@ -981,10 +984,10 @@
                         icon="mdi-delete-outline"
                         class="toolbar-btn"
                         color="grey-7"
-                        aria-label="Zutat entfernen"
+                        :aria-label="$t('nutrition.page.removeIngredient')"
                         @click="removeRecipeIngredient(index, ingredientIndex)"
                       >
-                        <q-tooltip>Zutat entfernen</q-tooltip>
+                        <q-tooltip>{{ $t('nutrition.page.removeIngredient') }}</q-tooltip>
                       </q-btn>
                     </div>
                   </div>
@@ -1032,7 +1035,7 @@
                     @click="toggleEntryPin(entry)"
                   >
                     <q-tooltip>
-                      {{ store.isPinned(entry.foodId) ? 'Pin entfernen' : 'Anpinnen' }}
+                      {{ store.isPinned(entry.foodId) ? $t('nutrition.page.removePin') : $t('nutrition.page.pin') }}
                     </q-tooltip>
                   </q-btn>
 
@@ -1071,7 +1074,7 @@
       <q-card style="width: 450px; max-width: 90vw;">
         <q-card-section class="row items-center">
           <div class="text-h6">
-            Tagesziele
+            {{ $t('nutrition.page.settingsTitle') }}
           </div>
 
           <q-space/>
@@ -1114,14 +1117,14 @@
 
           <div class="values-hint text-caption q-mt-md">
             <q-icon name="mdi-content-save-outline" size="14px"/>
-            Änderungen werden automatisch lokal gespeichert.
+            {{ $t('nutrition.page.autoSaved') }}
           </div>
         </q-card-section>
 
         <q-card-actions align="right">
           <q-btn
             color="primary"
-            label="Fertig"
+            :label="$t('nutrition.page.done')"
             v-close-popup
           />
         </q-card-actions>
@@ -1150,6 +1153,7 @@
 // region IMPORTS
 import {computed, nextTick, onMounted, reactive, ref, watch} from 'vue'
 import {useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import {getLocalDateKey} from '@/utils/dateUtils'
 import {
@@ -1209,6 +1213,7 @@ const CALORIE_CIRCUMFERENCE = 2 * Math.PI * CALORIE_RING.radius
 
 // region VARIABLES
 const $q = useQuasar()
+const {t, locale} = useI18n()
 
 const store = useStoreNutrition()
 
@@ -1224,10 +1229,10 @@ const isToday = computed(() => selectedDateKey.value === getLocalDateKey())
 // Kurzbezeichnung des angezeigten Tages für Überschriften.
 const dayLabel = computed(() => {
   if (isToday.value) {
-    return '· heute'
+    return t('nutrition.page.todayLabel')
   }
 
-  return `· ${selectedDate.value.toLocaleDateString('de-DE', {
+  return `· ${selectedDate.value.toLocaleDateString(locale.value === 'de' ? 'de-DE' : 'en-US', {
     weekday: 'short',
     day: '2-digit',
     month: '2-digit'
@@ -1301,13 +1306,13 @@ const totals = reactive({
   fat: 0
 })
 
-const targetFields = NUTRIENT_SERIES.map(({key, label, suffix, color}) => ({
+const targetFields = computed(() => NUTRIENT_SERIES.map(({key, suffix, color}) => ({
   key,
-  label,
+  label: t(`nutrition.nutrients.${key}`),
   suffix,
   color,
   step: key === 'calories' ? 10 : 1
-}))
+})))
 
 const numberFormatter = new Intl.NumberFormat('de-DE', {
   maximumFractionDigits: 1
@@ -1345,8 +1350,8 @@ const hasStateFilter = computed(() => includedStates.value.length > 0)
 
 const searchLabel = computed(() => (
   recipeOnly.value
-    ? 'Rezept suchen (z. B. Bowl)'
-    : 'Rezept/Lebensmittel suchen (z. B. Hafer)'
+    ? t('nutrition.page.searchRecipePlaceholder')
+    : t('nutrition.page.searchFoodPlaceholder')
 ))
 
 const selectedIsRecipe = computed(() => isRecipeId(selectedFood.value))
@@ -1360,21 +1365,21 @@ const selectedRecipe = computed(() => {
 const emptySearchText = computed(() => {
   if (searchQuery.value.trim() === '') {
     if (recipeOnly.value) {
-      return 'Noch keine Rezepte angelegt.'
+      return t('nutrition.page.noRecipes')
     }
 
-    return 'Noch keine Pins oder Rezepte - pinne Lebensmittel oder lege ein Rezept an.'
+    return t('nutrition.page.noPinsOrRecipes')
   }
 
   if (recipeOnly.value) {
-    return 'Kein Rezept gefunden.'
+    return t('nutrition.page.noRecipeFound')
   }
 
   if (hasStateFilter.value) {
-    return 'Kein Treffer mit den aktiven Zustandsfiltern (Rezepte sind ausgeblendet).'
+    return t('nutrition.page.noFilterMatch')
   }
 
-  return 'Kein Treffer'
+  return t('nutrition.page.noResults')
 })
 
 const macros = computed(() => MACRO_DEFINITIONS.map(definition => {
@@ -1385,6 +1390,7 @@ const macros = computed(() => MACRO_DEFINITIONS.map(definition => {
 
   return {
     ...definition,
+    label: t(`nutrition.nutrients.${definition.key}`),
     current: totals[definition.key],
     target: store.target[definition.key],
     percent,
@@ -1465,18 +1471,18 @@ const calorieOverflowArcOffset = computed(() => (
 
 const statusText = computed(() => {
   if (!hasCalorieTarget.value) {
-    return 'Kein Tagesziel gesetzt'
+    return t('nutrition.page.noGoal')
   }
 
   if (remainingCalories.value < 0) {
-    return `${formatNumber(Math.abs(remainingCalories.value))} kcal über Ziel`
+    return t('nutrition.page.overGoal', {kcal: formatNumber(Math.abs(remainingCalories.value))})
   }
 
   if (remainingCalories.value === 0) {
-    return 'Tagesziel erreicht'
+    return t('nutrition.page.goalReached')
   }
 
-  return `${formatNumber(remainingCalories.value)} kcal übrig`
+  return t('nutrition.page.remaining', {kcal: formatNumber(remainingCalories.value)})
 })
 
 /**
@@ -1518,10 +1524,12 @@ const statusIcon = computed(() => {
  */
 const lapLabel = computed(() => {
   if (caloriePercent.value >= 200) {
-    return 'Maximum'
+    return t('nutrition.page.maximum')
   }
 
-  return calorieOverflowPercent.value > 0 ? '2. Lauf' : '1. Lauf'
+  return calorieOverflowPercent.value > 0
+    ? t('nutrition.page.secondLap')
+    : t('nutrition.page.firstLap')
 })
 // endregion
 
@@ -1997,7 +2005,7 @@ async function addSelectedFood() {
   syncGramsDraft()
 
   $q.notify({
-    message: isRecipe ? 'Rezept hinzugefügt' : 'Lebensmittel hinzugefügt',
+    message: isRecipe ? t('nutrition.page.recipeAdded') : t('nutrition.page.foodAdded'),
     color: 'primary',
     icon: 'mdi-check',
     position: 'top'
@@ -2035,7 +2043,7 @@ async function resetDay() {
   await refreshTotals()
 
   $q.notify({
-    message: 'Tageswerte zurückgesetzt',
+    message: t('nutrition.page.dayReset'),
     color: 'primary',
     icon: 'mdi-restore',
     position: 'top'
@@ -2123,7 +2131,7 @@ function syncGramsDraft() {
 
 function entryName(entry) {
   if (entry?.type === 'recipe') {
-    return entry.title || 'Rezept'
+    return entry.title || t('nutrition.page.recipeBadge')
   }
 
   return foodCache[entry?.foodId]?.nameDe ?? entry?.foodId ?? ''
@@ -2147,9 +2155,10 @@ function entryWeighedLabel(entry) {
     return ''
   }
 
-  return `${formatNumber(entry.weighedGrams)} g gewogen · ${
-    formatNumber(entry.edibleShare)
-  } % essbar`
+  return t('nutrition.page.weighedEntry', {
+    grams: formatNumber(entry.weighedGrams),
+    share: formatNumber(entry.edibleShare)
+  })
 }
 
 /**
@@ -2344,7 +2353,7 @@ async function removeRecipeIngredient(index, ingredientIndex) {
 
   if (removesEntry) {
     $q.notify({
-      message: 'Rezept-Eintrag entfernt',
+      message: t('nutrition.page.recipeEntryRemoved'),
       color: 'primary',
       icon: 'mdi-delete-outline',
       position: 'top'
@@ -2378,6 +2387,14 @@ function formatNumber(value) {
   return numberFormatter.format(toNumber(value))
 }
 
+function stateFilterLabel(value) {
+  return t(`nutrition.stateFilters.${value}.label`)
+}
+
+function stateFilterDescription(value) {
+  return t(`nutrition.stateFilters.${value}.description`)
+}
+
 function formatMicronutrient(value) {
   if (value === 0) {
     return '0'
@@ -2393,22 +2410,21 @@ function formatMicronutrient(value) {
  * Fehlt eine Referenz, bleibt die Zelle bewusst leer (–), damit sie nicht
  * mit einer echten 0 verwechselt wird.
  */
-const REFERENCE_STATUS_LEGEND = Object.freeze([
-  {key: 'very-low', label: 'deutlich unter'},
-  {key: 'low', label: 'etwas unter'},
-  {key: 'on', label: 'im Ziel'},
-  {key: 'high', label: 'über'},
-  {key: 'very-high', label: 'stark über'}
+const REFERENCE_STATUS_LEGEND = computed(() => [
+  {key: 'very-low'},
+  {key: 'low'},
+  {key: 'on'},
+  {key: 'high'},
+  {key: 'very-high'}
 ])
 
-const REFERENCE_STATUS_BY_KEY = new Map(
-  REFERENCE_STATUS_LEGEND.map(status => [status.key, status])
-)
+const REFERENCE_STATUS_BY_KEY = computed(() => new Map(
+  REFERENCE_STATUS_LEGEND.value.map(status => [status.key, status])
+))
 
-const REFERENCE_STATUS_NONE = Object.freeze({
-  key: 'none',
-  label: 'keine Angabe'
-})
+function referenceStatusLabel(key) {
+  return t(`nutrition.page.referenceStatus.${key}`)
+}
 
 function buildReferenceCell(nutrient, reference) {
   if (!reference) {
@@ -2416,7 +2432,7 @@ function buildReferenceCell(nutrient, reference) {
       percentText: '–',
       amountText: '–',
       status: 'none',
-      title: 'Keine Referenz hinterlegt'
+      title: t('nutrition.page.noReference')
     }
   }
 
@@ -2427,15 +2443,13 @@ function buildReferenceCell(nutrient, reference) {
   const current = Number.isFinite(nutrient.value)
     ? nutrient.value * factor
     : null
-  const status = REFERENCE_STATUS_BY_KEY.get(
-    getReferenceStatusKey(reference, current)
-  ) ?? REFERENCE_STATUS_NONE
+  const statusKey = getReferenceStatusKey(reference, current) ?? 'none'
 
   return {
     percentText: formatReferencePercent(percent, reference),
     amountText: formatReferenceAmount(reference),
-    status: status.key,
-    title: referenceTitle(reference, percent, status.label)
+    status: statusKey,
+    title: referenceTitle(reference, percent, referenceStatusLabel(statusKey))
   }
 }
 
@@ -2464,7 +2478,7 @@ function formatReferenceAmount(reference) {
 
   if (reference.valueKind === 'number') {
     const prefix = reference.source === 'bounds' && reference.max === null
-      ? 'ab '
+      ? t('nutrition.page.fromValue')
       : ''
 
     return `${prefix}${formatNumber(reference.value)} ${reference.unit}`
@@ -2477,21 +2491,25 @@ function referenceTitle(reference, percent, statusLabel) {
   const source = reference.source === 'eu'
     ? 'EU'
     : reference.source === 'bounds'
-      ? 'Bereich'
+      ? t('nutrition.page.range')
       : 'DGE'
   const parts = [`${source}: ${reference.label}`]
 
   if (reference.target !== null) {
-    parts.push(`Empfehlung: ${formatReferenceAmount(reference)}`)
+    parts.push(t('nutrition.page.referenceRecommendation', {
+      value: formatReferenceAmount(reference)
+    }))
   }
 
   if (percent !== null) {
-    parts.push(`Heute: ${formatReferencePercent(percent, reference)}`)
-    parts.push(`Status: ${statusLabel}`)
+    parts.push(t('nutrition.page.referenceToday', {
+      value: formatReferencePercent(percent, reference)
+    }))
+    parts.push(t('nutrition.page.referenceStatusLine', {label: statusLabel}))
   }
 
   if (reference.valueKind === 'range') {
-    parts.push('Prozent bezieht sich auf die Untergrenze')
+    parts.push(t('nutrition.page.referenceRangeNote'))
   }
 
   if (reference.minNote) {
@@ -2507,7 +2525,7 @@ function referenceTitle(reference, percent, statusLabel) {
   }
 
   if (reference.approximate) {
-    parts.push('näherungsweise Zuordnung')
+    parts.push(t('nutrition.page.referenceApproximate'))
   }
 
   return parts.join(' · ')

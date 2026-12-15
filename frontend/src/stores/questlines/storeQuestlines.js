@@ -9,6 +9,7 @@
  * {
  *   id, title, trigger, manualGroup: 'seed' | 'user', active, lastRunAt,
  *   intervalMinutes, timeOfDay, timeWindowMinutes,
+ *   timeWindowBeforeMinutes, timeWindowAfterMinutes, dynamicWakeWindow,
  *   narratorMode: 'default' | 'narrator',
  *   narratorImageUrl,
  *   narratorName,
@@ -38,6 +39,8 @@ import {
   normalizeQuestlineIntervalMinutes,
   normalizeQuestlineTimeOfDay,
   normalizeQuestlineTimeWindowMinutes,
+  normalizeQuestlineWindowAfterMinutes,
+  normalizeQuestlineWindowBeforeMinutes,
   QUESTLINE_TRIGGERS
 } from '@/data/questlines/questlineTriggers'
 import {
@@ -237,6 +240,19 @@ function normalizeQuestline(questline) {
     timeWindowMinutes: normalizeQuestlineTimeWindowMinutes(
       questline.timeWindowMinutes
     ),
+    // Vor-/Nachlauf des manuellen Zeitfensters (auch Fallback des
+    // dynamischen Morgenfensters); Altbestand fällt auf Defaults bzw.
+    // `timeWindowMinutes` zurück.
+    timeWindowBeforeMinutes: normalizeQuestlineWindowBeforeMinutes(
+      questline.timeWindowBeforeMinutes
+    ),
+    timeWindowAfterMinutes: normalizeQuestlineWindowAfterMinutes(
+      questline.timeWindowAfterMinutes,
+      questline.timeWindowMinutes
+    ),
+    // Nur bei `trigger: 'time-window'` relevant: ±3 h um die dynamische
+    // Median-Aufstehzeit statt manuellem Fenster (Default aus).
+    dynamicWakeWindow: questline.dynamicWakeWindow === true,
     // Aktiv = die Trigger-Logik darf diese Questline starten.
     active: questline.active === true,
     // Laufzeit-Metadatum: wann die Questline zuletzt gestartet wurde.

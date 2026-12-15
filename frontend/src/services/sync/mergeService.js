@@ -491,6 +491,57 @@ function mergeArrays(base, local, server, report, stamps) {
  * gelten für die Felder, deren Eintrag keinen eigenen `updatedAt`
  * hat (flache Stores wie RLG-Einstellungen).
  */
+/**
+ * Merge einer Grabstein-Map (`{ [id]: { deletedAt, deviceId } }`):
+ * Vereinigung der IDs; bei gleicher ID gewinnt der neuere `deletedAt`
+ * (Gleichstand: gleiche Einträge bleiben, sonst lokal).
+ */
+function mergeTombstoneMaps(base, local, server, report) {
+  const baseMap = isPlainObject(base) ? base : {}
+  const result = {}
+  const ids = new Set([
+    ...Object.keys(local),
+    ...Object.keys(server)
+  ])
+
+  for (const id of ids) {
+    const localEntry = local[id]
+    const serverEntry = server[id]
+
+    if (localEntry && serverEntry) {
+      const localAt = Number(localEntry.deletedAt) || 0
+      const serverAt = Number(serverEntry.deletedAt) || 0
+
+      if (deepEqual(localEntry, serverEntry)) {
+        result[id] = clone(localEntry)
+        continue
+      }
+
+      result[id] = clone(localAt >= serverAt ? localEntry : serverEntry)
+      report.combined++
+      continue
+    }
+
+    if (localEntry) {
+      result[id] = clone(localEntry)
+
+      if (!baseMap[id]) {
+        report.localNew++
+      }
+
+      continue
+    }
+
+    result[id] = clone(serverEntry)
+
+    if (!baseMap[id]) {
+      report.fromServer++
+    }
+  }
+
+  return result
+}
+
 function mergeObjects(base, local, server, report, stamps) {
   const result = {}
 
@@ -511,6 +562,20 @@ function mergeObjects(base, local, server, report, stamps) {
     const baseValue = inBase ? base[key] : undefined
 
     if (inLocal && inServer) {
+      if (
+        key === 'tombstones' &&
+        isPlainObject(localValue) &&
+        isPlainObject(serverValue)
+      ) {
+        result[key] = mergeTombstoneMaps(
+          inBase ? baseValue : {},
+          localValue,
+          serverValue,
+          report
+        )
+        continue
+      }
+
       const merged = mergeNode(
         inBase ? baseValue : null,
         localValue,

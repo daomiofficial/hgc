@@ -371,6 +371,11 @@ import FriendsDialog from '@/components/challenges/FriendsDialog.vue'
 import {useChallengePageStore} from '@/stores/challenges/storeChallengePage'
 import {useCloudChallengesStore} from '@/stores/challenges/storeCloudChallenges'
 import {useFriendsStore} from '@/stores/challenges/storeFriends'
+import {useSkillTrackingFeedback} from '@/composables/useSkillTrackingFeedback'
+import {
+  revertChallengeEntryTracking,
+  trackChallengeEntry
+} from '@/services/tracking/trackChallengeEntry'
 import {
   CHALLENGE_STATUS_ACTIVE,
   CHALLENGE_STATUS_DECLINED,
@@ -388,6 +393,7 @@ const {t} = useI18n()
 const challengeStore = useChallengePageStore()
 const cloudStore = useCloudChallengesStore()
 const friendsStore = useFriendsStore()
+const {announce} = useSkillTrackingFeedback()
 
 const friendsOpen = ref(false)
 const route = useRoute()
@@ -720,12 +726,14 @@ function openEntry(challenge, participant) {
  * @param {{amount: number, note: string}} payload Wert und Notiz
  */
 async function saveEntry({amount, note}) {
-  if (!entryChallenge.value) {
+  const challenge = entryChallenge.value
+
+  if (!challenge) {
     return
   }
 
-  await cloudStore.addEntry(
-    entryChallenge.value.id,
+  const cloudEntry = await cloudStore.addEntry(
+    challenge.id,
     amount,
     note,
     entryClientId.value
@@ -734,6 +742,52 @@ async function saveEntry({amount, note}) {
   entryChallenge.value = null
   entryParticipant.value = null
   entryClientId.value = null
+
+  if (!cloudEntry?.id) {
+    return
+  }
+
+  try {
+    const result = trackChallengeEntry({
+      challenge,
+      entryId: cloudEntry.id,
+      amount
+    })
+
+    announceChallengeRewards(result)
+  } catch (error) {
+    console.warn('Challenge-Wert konnte nicht in die Statistik gebucht werden:', error)
+
+    Notify.create({
+      type: 'warning',
+      message: t('ChallengesPage.challenge.statFailed'),
+      timeout: 3000
+    })
+  }
+}
+
+/**
+ * Spielt die Belohnungs-Animationen für einen Challenge-Eintrag ab:
+ * Skill-Mastery/-XP und (wenn kein Skill-XP gebucht wurde) die
+ * Charakter-XP aus dem Statistik-Eintrag.
+ *
+ * @param {Object} result Ergebnis aus `trackChallengeEntry`
+ */
+function announceChallengeRewards(result) {
+  const rewards = result?.rewards ?? {}
+
+  if (rewards.mastery > 0 || rewards.xp > 0) {
+    announce({result})
+  }
+
+  if ((result?.characterXp ?? 0) > 0 && !(rewards.xp > 0)) {
+    announce({
+      result: {
+        ...result,
+        rewards: {mastery: 0, xp: result.characterXp}
+      }
+    })
+  }
 }
 
 /**
@@ -772,6 +826,12 @@ async function checkIn(challenge) {
 async function removeEntry(challenge, entry) {
   try {
     await cloudStore.removeEntry(entry.id)
+
+    try {
+      revertChallengeEntryTracking(entry.id)
+    } catch (error) {
+      console.warn('Challenge-Statistik konnte nicht zurückgebucht werden:', error)
+    }
   } catch (error) {
     Notify.create({
       type: 'negative',

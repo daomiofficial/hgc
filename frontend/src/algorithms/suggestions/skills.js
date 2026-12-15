@@ -37,7 +37,7 @@ export const SKILL_SUGGESTION_DEFINITION = {
       id: 'focus',
       title: 'Fokus',
       formula: 'Gewicht = focusTier',
-      note: 'Beispiel: je ein Kandidat pro Fokus-Stufe.',
+      note: 'Beispiel: je ein Kandidat pro Fokus-Level.',
       weights: [
         {label: 'Primärer Fokus (3)', weight: 3},
         {label: 'Sekundärer Fokus (2)', weight: 2},

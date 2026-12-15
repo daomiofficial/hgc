@@ -12,11 +12,11 @@
     <div class="row items-center q-mb-md">
       <div>
         <div class="text-h5">
-          Meine Links
+          {{ $t('share.links.title') }}
         </div>
 
         <div class="text-caption text-grey-7">
-          Geteilte Skilltrees und Workouts verwalten.
+          {{ $t('share.links.subtitle') }}
         </div>
       </div>
 
@@ -27,7 +27,7 @@
         round
         dense
         icon="mdi-refresh"
-        aria-label="Neu laden"
+        :aria-label="$t('share.links.reload')"
         :loading="loading"
         @click="load"
       />
@@ -43,12 +43,11 @@
       </template>
 
       <div class="text-weight-medium">
-        Du bist nicht angemeldet.
+        {{ $t('share.links.notSignedIn') }}
       </div>
 
       <div class="text-caption">
-        Gast-Links liegen nur auf diesem Gerät und laufen nach 30 Tagen ab.
-        Für dauerhafte Links und eine serverseitige Liste bitte anmelden.
+        {{ $t('share.links.guestHint') }}
       </div>
     </q-banner>
 
@@ -70,11 +69,11 @@
       />
 
       <div class="text-subtitle1">
-        Noch keine Links
+        {{ $t('share.links.emptyTitle') }}
       </div>
 
       <div class="text-caption text-grey-7">
-        Teile einen Skilltree oder ein Workout, um hier einen Link zu sehen.
+        {{ $t('share.links.emptyHint') }}
       </div>
     </div>
 
@@ -111,7 +110,7 @@
                 v-if="link.source === 'guest'"
                 outline
                 color="warning"
-                label="Gast"
+                :label="$t('share.links.guestBadge')"
               />
 
               <q-badge
@@ -122,12 +121,14 @@
               <span>· {{ formatDate(link.createdAt) }}</span>
 
               <span v-if="link.expiresAt">
-                · bis {{ formatDate(link.expiresAt) }}
+                · {{ $t('share.links.until', {date: formatDate(link.expiresAt)}) }}
               </span>
 
               <span v-if="link.importCount">
                 · {{ link.importCount }}
-                {{ link.importCount === 1 ? 'Import' : 'Importe' }}
+                {{ link.importCount === 1
+                  ? $t('share.links.importSingular')
+                  : $t('share.links.importPlural') }}
               </span>
             </div>
           </div>
@@ -138,11 +139,11 @@
               round
               dense
               icon="mdi-content-copy"
-              aria-label="Link kopieren"
+              :aria-label="$t('share.dialog.copyLink')"
               :disable="link.status !== 'active'"
               @click="copyLink(link)"
             >
-              <q-tooltip>Link kopieren</q-tooltip>
+              <q-tooltip>{{ $t('share.dialog.copyLink') }}</q-tooltip>
             </q-btn>
 
             <q-btn
@@ -150,11 +151,11 @@
               round
               dense
               icon="mdi-open-in-new"
-              aria-label="Link öffnen"
+              :aria-label="$t('share.links.open')"
               :disable="link.status !== 'active'"
               @click="openLink(link)"
             >
-              <q-tooltip>Vorschau öffnen</q-tooltip>
+              <q-tooltip>{{ $t('share.links.openTooltip') }}</q-tooltip>
             </q-btn>
 
             <q-btn
@@ -163,11 +164,11 @@
               dense
               color="negative"
               icon="mdi-link-variant-off"
-              aria-label="Link widerrufen"
+              :aria-label="$t('share.links.revoke')"
               :disable="link.status !== 'active'"
               @click="confirmRevoke(link)"
             >
-              <q-tooltip>Widerrufen</q-tooltip>
+              <q-tooltip>{{ $t('share.links.revokeTooltip') }}</q-tooltip>
             </q-btn>
           </div>
         </q-card-section>
@@ -179,6 +180,7 @@
 <script setup>
 import {computed, onMounted, ref} from 'vue'
 import {Notify, useQuasar} from 'quasar'
+import {useI18n} from 'vue-i18n'
 
 import {getShareKind} from '@/data/share/shareKinds'
 import {
@@ -191,6 +193,7 @@ import {
 } from '@/services/share/shareService'
 
 const $q = useQuasar()
+const {t, locale: currentLocale} = useI18n()
 
 const loading = ref(false)
 const authenticated = ref(false)
@@ -233,7 +236,7 @@ async function load() {
 
         Notify.create({
           type: 'negative',
-          message: error?.message ?? 'Links konnten nicht geladen werden.',
+          message: error?.message ?? t('share.links.loadFailed'),
           timeout: 4000
         })
       }
@@ -275,14 +278,14 @@ function kindIcon(kind) {
 
 function statusLabel(status) {
   if (status === 'revoked') {
-    return 'widerrufen'
+    return t('share.links.statusRevoked')
   }
 
   if (status === 'expired') {
-    return 'abgelaufen'
+    return t('share.links.statusExpired')
   }
 
-  return 'aktiv'
+  return t('share.links.statusActive')
 }
 
 function statusColor(status) {
@@ -303,8 +306,8 @@ async function copyLink(link) {
   Notify.create({
     type: copied ? 'positive' : 'negative',
     message: copied
-      ? 'Link kopiert.'
-      : 'Der Link konnte nicht kopiert werden.',
+      ? t('share.errors.copied')
+      : t('share.errors.copyFailed'),
     timeout: 1800
   })
 }
@@ -315,16 +318,16 @@ function openLink(link) {
 
 function confirmRevoke(link) {
   $q.dialog({
-    title: 'Link widerrufen?',
+    title: t('share.links.revokeDialogTitle'),
     message: link.source === 'guest'
-      ? 'Der Gast-Link wird sofort ungültig. Die Zeile bleibt auf diesem Gerät sichtbar.'
-      : 'Der Link wird sofort ungültig. Du kannst ihn danach nicht wieder aktivieren.',
+      ? t('share.links.revokeDialogGuest')
+      : t('share.links.revokeDialogAccount'),
     cancel: {
-      label: 'Abbrechen',
+      label: t('global.label.cancel'),
       flat: true
     },
     ok: {
-      label: 'Widerrufen',
+      label: t('share.links.revokeTooltip'),
       color: 'negative',
       unelevated: true
     },
@@ -345,13 +348,13 @@ function confirmRevoke(link) {
 
       Notify.create({
         type: 'positive',
-        message: 'Link widerrufen.',
+        message: t('share.links.revokeDone'),
         timeout: 2200
       })
     } catch (error) {
       Notify.create({
         type: 'negative',
-        message: error?.message ?? 'Der Link konnte nicht widerrufen werden.',
+        message: error?.message ?? t('share.links.revokeFailed'),
         timeout: 4000
       })
     }
@@ -369,7 +372,7 @@ function formatDate(value) {
     return '—'
   }
 
-  return new Intl.DateTimeFormat('de-DE', {
+  return new Intl.DateTimeFormat(currentLocale.value === 'de' ? 'de-DE' : 'en-US', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric'

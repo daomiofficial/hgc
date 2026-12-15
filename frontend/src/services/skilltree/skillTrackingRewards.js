@@ -18,6 +18,7 @@ import {getTrackingRates} from '@/services/skilltree/trackingRewardSettings'
 import {
   knowledgeMinutesXp,
   knowledgeXpAmount,
+  normalizeTrackingPoints,
   repMasteryAmount,
   workoutMasteryAmount
 } from '@/utils/skilltree/trackingRewards'
@@ -27,13 +28,28 @@ function skillStore() {
 }
 
 /**
+ * Optionaler Challenge-Override (0–999) oder Profil-Standard.
+ *
+ * @param {*} override Override-Wert
+ * @param {number} fallback Profil-Standard
+ * @returns {number} Rate
+ */
+function resolveRate(override, fallback) {
+  if (override === null || override === undefined || override === '') {
+    return fallback
+  }
+
+  return normalizeTrackingPoints(override, fallback)
+}
+
+/**
  * Bucht Reps als Mastery auf einen Skill.
  *
  * @param {{treeId: string, nodeId: string}|null} skillRef
  * @param {number} reps
  * @returns {{mastery: number, xp: number}}
  */
-export function applyRepRewards(skillRef, reps) {
+export function applyRepRewards(skillRef, reps, pointsPerRepOverride = null) {
   const store = skillStore()
   const node = store.getSkillNode(skillRef)
 
@@ -42,11 +58,12 @@ export function applyRepRewards(skillRef, reps) {
   }
 
   const {pointsPerRep} = getTrackingRates()
+  const rate = resolveRate(pointsPerRepOverride, pointsPerRep)
 
   return {
     mastery: store.addSkillMastery(
       skillRef,
-      repMasteryAmount(node.data?.state, reps, pointsPerRep)
+      repMasteryAmount(node.data?.state, reps, rate)
     ),
     xp: 0
   }
@@ -60,7 +77,12 @@ export function applyRepRewards(skillRef, reps) {
  * @param {'low'|'medium'|'high'} [impact] Workout-Variante (Default medium)
  * @returns {number} gebuchte Mastery
  */
-export function applyWorkoutRewards(skillRef, durationSeconds, impact = 'medium') {
+export function applyWorkoutRewards(
+  skillRef,
+  durationSeconds,
+  impact = 'medium',
+  rateOverride = null
+) {
   const store = skillStore()
   const node = store.getSkillNode(skillRef)
 
@@ -69,11 +91,12 @@ export function applyWorkoutRewards(skillRef, durationSeconds, impact = 'medium'
   }
 
   const rates = getTrackingRates()
-  const rate = impact === 'low'
+  const baseRate = impact === 'low'
     ? rates.masteryPerMinuteLow
     : impact === 'high'
       ? rates.masteryPerMinuteHigh
       : rates.masteryPerMinute
+  const rate = resolveRate(rateOverride, baseRate)
 
   return store.addSkillMastery(
     skillRef,
@@ -88,7 +111,11 @@ export function applyWorkoutRewards(skillRef, durationSeconds, impact = 'medium'
  * @param {number} durationSeconds
  * @returns {number} gebuchte XP
  */
-export function applyKnowledgeRewards(skillRef, durationSeconds) {
+export function applyKnowledgeRewards(
+  skillRef,
+  durationSeconds,
+  pointsPerMinuteOverride = null
+) {
   const store = skillStore()
   const node = store.getSkillNode(skillRef)
 
@@ -97,10 +124,11 @@ export function applyKnowledgeRewards(skillRef, durationSeconds) {
   }
 
   const {pointsPerMinute} = getTrackingRates()
+  const rate = resolveRate(pointsPerMinuteOverride, pointsPerMinute)
 
   return store.addSkillXp(
     skillRef,
-    knowledgeXpAmount(node.data?.state, durationSeconds, pointsPerMinute)
+    knowledgeXpAmount(node.data?.state, durationSeconds, rate)
   )
 }
 
@@ -143,14 +171,15 @@ export function adjustSkillMinutesRewards(entry, deltaMinutes, axis = 'knowledge
   )
 
   if (minutes > 0) {
+    const override = entry.rewardPerUnit ?? null
     const applied = isWorkout
       ? store.addSkillMastery(
         entry.skillRef,
-        workoutMasteryAmount(state, minutes * 60, masteryPerMinute)
+        workoutMasteryAmount(state, minutes * 60, resolveRate(override, masteryPerMinute))
       )
       : store.addSkillXp(
         entry.skillRef,
-        knowledgeMinutesXp(state, minutes, pointsPerMinute)
+        knowledgeMinutesXp(state, minutes, resolveRate(override, pointsPerMinute))
       )
 
     if (isWorkout) {
@@ -212,7 +241,11 @@ export function adjustEntryRewards(entry, deltaReps) {
   const storedXp = Math.max(0, Number(entry.xp) || 0)
 
   if (amount > 0) {
-    const applied = applyRepRewards(entry.skillRef, amount)
+    const applied = applyRepRewards(
+      entry.skillRef,
+      amount,
+      entry.rewardPerUnit ?? null
+    )
 
     entry.mastery = storedMastery + applied.mastery
     entry.xp = storedXp + applied.xp

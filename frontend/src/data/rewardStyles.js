@@ -53,8 +53,8 @@ export const rewardStyles = {
     fx: true,
     sparkles: 7,
     sparkleSpread: 44,
-    label: (amount, german) => `${german ? 'Stufe' : 'Level'} ${amount}`,
-    subtitle: (german) => german ? 'Skill-Stufe' : 'Skill level'
+    label: (amount) => `Level ${amount}`,
+    subtitle: (german) => german ? 'Skill-Level' : 'Skill level'
   },
 
   'skill-mastered': {
@@ -71,7 +71,7 @@ export const rewardStyles = {
     sparkles: 9,
     sparkleSpread: 62,
     label: (amount, german) => german ? 'Gemeistert' : 'Mastered',
-    subtitle: (german) => german ? 'Skill auf Stufe 5' : 'Skill at level 5'
+    subtitle: (german) => german ? 'Skill auf Level 5' : 'Skill at level 5'
   },
 
   'profile-level': {

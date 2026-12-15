@@ -15,13 +15,18 @@ import {fileSystemService} from '@/services/files/fileSystemService'
 
 const THUMB_WIDTH = 320
 const THUMB_HEIGHT = 180
+const FULL_WIDTH = 1280
+const FULL_HEIGHT = 720
 const MAX_CONCURRENT = 2
+const MAX_FULL_CACHE = 5
 const META_TIMEOUT = 8000
 const SEEK_TIMEOUT = 4000
 
 const thumbnails = reactive(new Map())
+const fullThumbnails = new Map()
 const failedPaths = new Set()
 const pendingPaths = new Set()
+const fileHandlePromises = new Map()
 const queue = []
 let activeCount = 0
 let permissionGranted = false
@@ -61,7 +66,12 @@ function waitForMediaEvent(media, eventName, timeoutMs) {
   })
 }
 
-async function createThumbnailFromFile(file) {
+async function createThumbnailFromFile(
+  file,
+  width = THUMB_WIDTH,
+  height = THUMB_HEIGHT,
+  quality = 0.72
+) {
   const objectUrl = URL.createObjectURL(file)
   const video = document.createElement('video')
 
@@ -97,8 +107,8 @@ async function createThumbnailFromFile(file) {
     }
 
     const canvas = document.createElement('canvas')
-    canvas.width = THUMB_WIDTH
-    canvas.height = THUMB_HEIGHT
+    canvas.width = width
+    canvas.height = height
 
     const context = canvas.getContext('2d')
 
@@ -106,7 +116,7 @@ async function createThumbnailFromFile(file) {
       return ''
     }
 
-    const targetRatio = THUMB_WIDTH / THUMB_HEIGHT
+    const targetRatio = width / height
     const sourceRatio = sourceWidth / sourceHeight
     let sx = 0
     let sy = 0
@@ -129,11 +139,11 @@ async function createThumbnailFromFile(file) {
       sh,
       0,
       0,
-      THUMB_WIDTH,
-      THUMB_HEIGHT
+      width,
+      height
     )
 
-    return canvas.toDataURL('image/jpeg', 0.72)
+    return canvas.toDataURL('image/jpeg', quality)
   } finally {
     video.removeAttribute('src')
     video.load?.()
@@ -161,6 +171,21 @@ async function ensureDirectoryHandle() {
   return permissionGranted ? handle : null
 }
 
+async function resolveVideoHandle(path, directoryHandle) {
+  if (!fileHandlePromises.has(path)) {
+    fileHandlePromises.set(path, (async () => {
+      const fileHandle = await fileSystemService.resolveFile(
+        directoryHandle,
+        path
+      )
+
+      return await fileSystemService.readFile(fileHandle)
+    })().catch(() => null))
+  }
+
+  return fileHandlePromises.get(path)
+}
+
 async function processThumbnail(path) {
   const generation = cacheGeneration
 
@@ -175,14 +200,10 @@ async function processThumbnail(path) {
       return
     }
 
-    const fileHandle = await fileSystemService.resolveFile(
-      directoryHandle,
-      path
-    )
-    const file = await fileSystemService.readFile(fileHandle)
+    const file = await resolveVideoHandle(path, directoryHandle)
 
-    if (generation !== cacheGeneration) {
-      return
+    if (!file || generation !== cacheGeneration) {
+      throw new Error('Videodatei nicht verfügbar.')
     }
 
     const dataUrl = await createThumbnailFromFile(file)
@@ -200,6 +221,55 @@ async function processThumbnail(path) {
     if (generation === cacheGeneration) {
       failedPaths.add(path)
     }
+  }
+}
+
+async function loadFullThumbnail(path) {
+  const key = String(path || '')
+
+  if (!key) {
+    return ''
+  }
+
+  if (fullThumbnails.has(key)) {
+    return fullThumbnails.get(key)
+  }
+
+  const generation = cacheGeneration
+
+  try {
+    const directoryHandle = await ensureDirectoryHandle()
+
+    if (!directoryHandle) {
+      return ''
+    }
+
+    const file = await resolveVideoHandle(key, directoryHandle)
+
+    if (!file || generation !== cacheGeneration) {
+      return ''
+    }
+
+    const dataUrl = await createThumbnailFromFile(
+      file,
+      FULL_WIDTH,
+      FULL_HEIGHT,
+      0.86
+    )
+
+    if (!dataUrl || generation !== cacheGeneration) {
+      return ''
+    }
+
+    fullThumbnails.set(key, dataUrl)
+
+    if (fullThumbnails.size > MAX_FULL_CACHE) {
+      fullThumbnails.delete(fullThumbnails.keys().next().value)
+    }
+
+    return dataUrl
+  } catch {
+    return ''
   }
 }
 
@@ -250,8 +320,10 @@ export function useLocalVideoThumbnails() {
   function resetThumbnails() {
     cacheGeneration += 1
     thumbnails.clear()
+    fullThumbnails.clear()
     failedPaths.clear()
     pendingPaths.clear()
+    fileHandlePromises.clear()
     queue.length = 0
     permissionGranted = false
   }
@@ -259,6 +331,7 @@ export function useLocalVideoThumbnails() {
   return {
     requestThumbnail,
     thumbnailFor,
+    loadFullThumbnail,
     resetThumbnails
   }
 }

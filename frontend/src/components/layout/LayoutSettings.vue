@@ -20,11 +20,33 @@
             no-caps
             dense
             align="left"
-            icon="mdi-account-circle-outline"
-            :label="$t('settings.menu.profile')"
             class="layout-settings__profile-button toolbar-btn"
             @click="openCharacterProfile"
-          />
+          >
+            <span class="layout-settings__profile-content">
+              <span
+                class="layout-settings__profile-avatar"
+                aria-hidden="true"
+              >
+                <img
+                  v-if="profileAvatar"
+                  :src="profileAvatar"
+                  alt=""
+                  class="layout-settings__profile-avatar-img"
+                  :style="profileAvatarStyle"
+                >
+                <span
+                  v-else-if="profileInitial"
+                  class="layout-settings__profile-initial"
+                >{{ profileInitial }}</span>
+                <q-icon
+                  v-else
+                  name="mdi-account-circle-outline"
+                />
+              </span>
+              <span class="layout-settings__profile-label">{{ profileLabel }}</span>
+            </span>
+          </q-btn>
 
           <q-btn
             flat
@@ -55,7 +77,7 @@
             @click="showAccountDialog = true"
           >
             <q-tooltip v-if="syncUserEmail">
-              Angemeldet als {{ syncUserEmail }}
+              {{ $t('settings.account.signedInAs', {email: syncUserEmail}) }}
             </q-tooltip>
           </q-btn>
         </div>
@@ -588,7 +610,7 @@
                     <div class="text-body2 q-mt-xs">
                       {{ $t('settings.sync.infoBackupBody') }}
                       <b>
-                        Backup →
+                        {{ $t('settings.sync.backupArrow') }}
                         <q-icon
                           name="download"
                           size="14px"
@@ -598,7 +620,7 @@
                       </b>
                       {{ $t('settings.sync.infoDeviceA') }}
                       <b>
-                        Backup →
+                        {{ $t('settings.sync.backupArrow') }}
                         <q-icon
                           name="upload"
                           size="14px"
@@ -1075,7 +1097,7 @@
           size="18px"
           color="primary"
         />
-        <span class="text-caption">Admin-Zugriff wird geprüft …</span>
+        <span class="text-caption">{{ $t('settings.admin.checking') }}</span>
       </q-card-section>
 
       <q-card-section
@@ -1083,7 +1105,7 @@
         class="q-gutter-sm"
       >
         <div class="text-caption">
-          Zuerst mit dem Admin-Konto anmelden.
+          {{ $t('settings.admin.signInFirst') }}
         </div>
 
         <q-input
@@ -1118,14 +1140,14 @@
         v-else-if="adminAccess.error"
         class="text-negative text-caption"
       >
-        Admin-System nicht erreichbar. Ist die SQL-Migration ausgeführt?
+        {{ $t('settings.admin.unavailable') }}
       </q-card-section>
 
       <q-card-section
         v-else-if="!adminAccess.isAdmin"
         class="text-caption"
       >
-        {{ adminAccess.email }} ist kein Admin-Konto.
+        {{ $t('settings.admin.notAdmin', {email: adminAccess.email}) }}
       </q-card-section>
 
       <q-card-section
@@ -1133,7 +1155,7 @@
         class="q-gutter-sm"
       >
         <div class="text-caption">
-          Angemeldet als {{ adminAccess.email }} · Admin-Passwort eingeben.
+          {{ $t('settings.admin.signedInPrompt', {email: adminAccess.email}) }}
         </div>
 
         <q-input
@@ -1141,7 +1163,7 @@
           dense
           outlined
           type="password"
-          label="Admin-Passwort"
+          :label="$t('settings.admin.password')"
           autocomplete="off"
           @keyup.enter="submitAdminPassword"
         />
@@ -1157,7 +1179,7 @@
           unelevated
           no-caps
           color="primary"
-          label="Admin-Modus entsperren"
+          :label="$t('settings.admin.unlock')"
           :loading="adminBusy"
           :disable="!adminPassword"
           @click="submitAdminPassword"
@@ -1171,7 +1193,7 @@
             color="positive"
             size="18px"
           />
-          <span class="text-caption">Admin-Modus aktiv</span>
+          <span class="text-caption">{{ $t('settings.admin.active') }}</span>
         </q-card-section>
 
         <!-- SECTION: Debugging -->
@@ -1234,12 +1256,12 @@
   >
     <q-card style="min-width: 320px; max-width: 420px;">
       <q-card-section>
-        <div class="text-h6">Zwei Stände vorhanden</div>
+        <div class="text-h6">{{ $t('settings.sync.bootstrap.title') }}</div>
         <div
           v-if="bootstrapContext?.storeLabel"
           class="text-caption text-grey-7"
         >
-          Bereich: {{ bootstrapContext.storeLabel }}
+          {{ $t('settings.sync.areaLabel', {label: bootstrapContext.storeLabel}) }}
         </div>
       </q-card-section>
 
@@ -1250,25 +1272,24 @@
         class="q-gutter-sm"
       >
         <div class="text-body2">
-          Auf dem Server liegt ein Stand
-          (Zählstand {{ bootstrapContext.serverDoc.revision }},
-          zuletzt {{ bootstrapContext.serverTime }},
-          Gerät {{ bootstrapContext.serverDevice }}),
-          und auf diesem Gerät stehen
-          <b>{{ bootstrapContext.localEntries }}</b> Einträge.
-          Was soll gelten?
+          {{ $t('settings.sync.bootstrap.bodyBefore', {
+            revision: bootstrapContext.serverDoc.revision,
+            time: bootstrapContext.serverTime,
+            device: bootstrapContext.serverDevice
+          }) }}
+          <b>{{ bootstrapContext.localEntries }}</b>
+          {{ $t('settings.sync.bootstrap.bodyAfter') }}
         </div>
 
         <div class="text-caption text-grey-7">
-          Nichts wird stillschweigend überschrieben –
-          du entscheidest über ein vorheriges Backup.
+          {{ $t('settings.sync.bootstrap.note') }}
         </div>
 
         <q-checkbox
           v-if="!syncBackupAsk"
           v-model="inlineBackupWanted"
           dense
-          label="Vorher lokales Backup anlegen"
+          :label="$t('settings.sync.backupCheckbox')"
         />
       </q-card-section>
 
@@ -1280,7 +1301,7 @@
           unelevated
           color="primary"
           no-caps
-          label="Serverstand laden (diese Daten werden ersetzt)"
+          :label="$t('settings.sync.bootstrap.loadServer')"
           :disable="syncBusy"
           @click="requestBootstrapReplace"
         />
@@ -1289,7 +1310,7 @@
           outline
           color="primary"
           no-caps
-          label="Lokalen Stand behalten &amp; hochladen"
+          :label="$t('settings.sync.bootstrap.keepLocal')"
           :disable="syncBusy"
           @click="applyBootstrapLocal"
         />
@@ -1297,7 +1318,7 @@
         <q-btn
           flat
           no-caps
-          label="Abbrechen"
+          :label="$t('global.label.cancel')"
           v-close-popup
         />
       </q-card-actions>
@@ -1317,16 +1338,13 @@
   >
     <q-card style="min-width: 320px; max-width: 420px;">
       <q-card-section>
-        <div class="text-h6">Vor dem Ersetzen sichern?</div>
+        <div class="text-h6">{{ $t('settings.sync.backupChoice.title') }}</div>
       </q-card-section>
 
       <q-separator/>
 
       <q-card-section class="text-body2">
-        Der lokale Stand wird durch den Serverstand ersetzt.
-        Vorher ein lokales Backup anlegen? Es wird als Datei
-        heruntergeladen und lässt sich jederzeit über
-        "Vollständiges Backup einspielen" zurückholen.
+        {{ $t('settings.sync.backupChoice.text') }}
       </q-card-section>
 
       <q-card-actions
@@ -1337,7 +1355,7 @@
           unelevated
           color="primary"
           no-caps
-          label="Ja, sichern &amp; laden"
+          :label="$t('settings.sync.backupChoice.saveAndLoad')"
           :disable="syncBusy"
           @click="resolveBackupChoice(true)"
         />
@@ -1346,7 +1364,7 @@
           outline
           color="primary"
           no-caps
-          label="Nein, direkt laden"
+          :label="$t('settings.sync.backupChoice.loadDirect')"
           :disable="syncBusy"
           @click="resolveBackupChoice(false)"
         />
@@ -1354,7 +1372,7 @@
         <q-btn
           flat
           no-caps
-          label="Abbrechen"
+          :label="$t('global.label.cancel')"
           v-close-popup
         />
       </q-card-actions>
@@ -1374,12 +1392,12 @@
   >
     <q-card style="min-width: 320px; max-width: 440px;">
       <q-card-section>
-        <div class="text-h6">Konflikt – automatisch nicht möglich</div>
+        <div class="text-h6">{{ $t('settings.sync.conflict.title') }}</div>
         <div
           v-if="conflictContext?.label"
           class="text-caption text-grey-7"
         >
-          Bereich: {{ conflictContext.label }}
+          {{ $t('settings.sync.areaLabel', {label: conflictContext.label}) }}
         </div>
       </q-card-section>
 
@@ -1390,27 +1408,21 @@
         class="q-gutter-sm"
       >
         <div class="text-body2">
-          Auf dem Server liegt Zählstand
-          {{ conflictServer.revision }}
-          (zuletzt {{ new Date(conflictServer.updated_at).toLocaleString('de-DE') }}),
-          und hier lokal hat es Änderungen gegeben.
-          Ohne Vergleichsbasis (noch nie zusammengeführt)
-          kann ich sicherheitshalber nichts zusammenführen –
-          es wird nichts überschrieben.
+          {{ $t('settings.sync.conflict.body', {
+            revision: conflictServer.revision,
+            date: new Date(conflictServer.updated_at).toLocaleString('de-DE')
+          }) }}
         </div>
 
         <div class="text-caption text-grey-7">
-          Entweder weiter lokal arbeiten und später erneut
-          synchronisieren – oder den Serverstand laden. Die
-          Zusammenführung greift automatisch, sobald einmal
-          erfolgreich synchronisiert wurde.
+          {{ $t('settings.sync.conflict.hint') }}
         </div>
 
         <q-checkbox
           v-if="!syncBackupAsk"
           v-model="inlineBackupWanted"
           dense
-          label="Vorher lokales Backup anlegen"
+          :label="$t('settings.sync.backupCheckbox')"
         />
       </q-card-section>
 
@@ -1418,7 +1430,7 @@
         <q-btn
           flat
           no-caps
-          label="Verstanden"
+          :label="$t('settings.sync.conflict.understood')"
           v-close-popup
         />
 
@@ -1426,7 +1438,7 @@
           unelevated
           color="negative"
           no-caps
-          label="Serverstand laden"
+          :label="$t('settings.sync.loadServer')"
           :disable="syncBusy"
           @click="requestConflictReplace"
         />
@@ -1444,12 +1456,12 @@
   >
     <q-card style="min-width: 340px; max-width: 460px;">
       <q-card-section>
-        <div class="text-h6">Merge unterbrochen</div>
+        <div class="text-h6">{{ $t('settings.sync.pendingMerge.title') }}</div>
         <div
           v-if="pendingMergeContext?.storeLabel"
           class="text-caption text-grey-7"
         >
-          Bereich: {{ pendingMergeContext.storeLabel }}
+          {{ $t('settings.sync.areaLabel', {label: pendingMergeContext.storeLabel}) }}
         </div>
       </q-card-section>
 
@@ -1457,12 +1469,10 @@
 
       <q-card-section class="text-body2 q-gutter-xs">
         <div>
-          Der letzte Merge wurde nicht abgeschlossen (z.B. durch einen
-          Reload mitten im Merge). Es wurde nichts automatisch
-          überschrieben.
+          {{ $t('settings.sync.pendingMerge.text') }}
         </div>
         <div class="text-caption text-grey-7">
-          Server-Zählstand:
+          {{ $t('settings.sync.serverRevision') }}
           {{ pendingMergeContext?.serverDoc?.revision ?? '–' }}
         </div>
       </q-card-section>
@@ -1473,7 +1483,7 @@
           no-caps
           align="left"
           icon="cloud_download"
-          label="Serverstand laden"
+          :label="$t('settings.sync.loadServer')"
           :disable="pendingMergeBusy || !pendingMergeContext?.serverDoc"
           @click="pendingMergeLoadServer"
         />
@@ -1482,7 +1492,7 @@
           no-caps
           align="left"
           icon="cloud_upload"
-          label="Lokalen Stand hochladen"
+          :label="$t('settings.sync.localUpload')"
           :loading="pendingMergeBusy"
           :disable="pendingMergeBusy || !pendingMergeContext?.localEntries"
           @click="pendingMergeKeepLocal"
@@ -1493,7 +1503,7 @@
           no-caps
           align="left"
           icon="merge_type"
-          label="Erneut zusammenführen"
+          :label="$t('settings.sync.retryMerge')"
           :loading="pendingMergeBusy"
           :disable="pendingMergeBusy"
           @click="pendingMergeRetry"
@@ -1502,7 +1512,7 @@
           flat
           no-caps
           align="left"
-          label="Später"
+          :label="$t('settings.sync.later')"
           @click="showPendingMergeDialog = false"
         />
       </q-card-actions>
@@ -1518,9 +1528,9 @@
         <q-icon name="rule" size="24px" />
 
         <div>
-          <div class="text-h6">Offene Sync-Entscheidungen</div>
+          <div class="text-h6">{{ $t('settings.sync.queue.title') }}</div>
           <div class="text-caption text-grey-7">
-            {{ decisionQueueOpenCount }} Bereich(e) brauchen eine Entscheidung
+            {{ $t('settings.sync.queue.subtitle', {count: decisionQueueOpenCount}) }}
           </div>
         </div>
 
@@ -1531,7 +1541,7 @@
           round
           dense
           icon="close"
-          aria-label="Schließen"
+          :aria-label="$t('global.label.close')"
           :disable="decisionQueueBusy"
           @click="showDecisionQueueDialog = false"
         />
@@ -1550,11 +1560,11 @@
               <q-item-label>{{ item.storeLabel }}</q-item-label>
 
               <q-item-label caption>
-                Server: Zählstand {{ item.serverDoc?.revision ?? '–' }}
+                {{ $t('settings.sync.queue.server', {revision: item.serverDoc?.revision ?? '–'}) }}
                 <template v-if="item.serverDoc">
                   · {{ item.serverEntries }} {{ item.unit }}
                 </template>
-                · Lokal: {{ item.localEntries }} {{ item.unit }}
+                · {{ $t('settings.sync.queue.local', {count: item.localEntries, unit: item.unit}) }}
               </q-item-label>
 
               <q-item-label caption class="text-grey-7">
@@ -1582,7 +1592,7 @@
                 map-options
                 dense
                 outlined
-                label="Aktion"
+                :label="$t('settings.sync.queue.action')"
                 class="q-mt-xs"
                 :disable="decisionQueueBusy || item.status === 'done'"
                 @update:model-value="resetDecisionItem(item)"
@@ -1598,12 +1608,11 @@
         <q-checkbox
           v-model="queueBackupWanted"
           dense
-          label="Vor dem Ersetzen ein lokales Backup anlegen"
+          :label="$t('settings.sync.backupCheckboxLong')"
           :disable="decisionQueueBusy"
         >
           <q-tooltip max-width="260px">
-            Gilt für Server-Downloads in dieser Queue. Vorher wird eine
-            vollständige Backup-Datei erstellt.
+            {{ $t('settings.sync.queue.backupHint') }}
           </q-tooltip>
         </q-checkbox>
       </q-card-section>
@@ -1612,7 +1621,7 @@
         <q-btn
           flat
           no-caps
-          label="Später"
+          :label="$t('settings.sync.later')"
           :disable="decisionQueueBusy"
           @click="showDecisionQueueDialog = false"
         />
@@ -1622,7 +1631,7 @@
           color="primary"
           no-caps
           icon="play_arrow"
-          label="Ausführen"
+          :label="$t('settings.sync.queue.run')"
           :loading="decisionQueueBusy"
           :disable="decisionQueueBusy || !decisionQueueHasChoice"
           @click="applyDecisionQueue"
@@ -1640,7 +1649,7 @@
         <q-icon name="sync" size="24px" />
 
         <div>
-          <div class="text-h6">Sync-Ergebnis</div>
+          <div class="text-h6">{{ $t('settings.sync.result.title') }}</div>
           <div class="text-caption text-grey-7">
             {{ syncResultSubtitle }}
           </div>
@@ -1653,7 +1662,7 @@
           round
           dense
           icon="close"
-          aria-label="Schließen"
+          :aria-label="$t('global.label.close')"
           @click="showSyncResultDialog = false"
         />
       </q-card-section>
@@ -1693,7 +1702,7 @@
               </q-item-label>
 
               <q-item-label caption>
-                Server-Zählstand:
+                {{ $t('settings.sync.serverRevision') }}
                 {{ formatSyncRevision(entry.serverBefore) }}
                 → {{ formatSyncRevision(entry.revisionAfter) }}
                 <span
@@ -1705,10 +1714,14 @@
               </q-item-label>
 
               <q-item-label caption>
-                Server-Daten: {{ formatSyncRevision(entry.serverEntriesBefore) }}
-                {{ entry.unit }} ·
-                Lokal: {{ formatSyncRevision(entry.localBefore) }}
-                {{ entry.unit }}
+                {{ $t('settings.sync.result.serverData', {
+                  value: formatSyncRevision(entry.serverEntriesBefore),
+                  unit: entry.unit
+                }) }} ·
+                {{ $t('settings.sync.result.localData', {
+                  value: formatSyncRevision(entry.localBefore),
+                  unit: entry.unit
+                }) }}
               </q-item-label>
 
               <q-item-label
@@ -1728,7 +1741,7 @@
         <q-btn
           flat
           no-caps
-          label="Schließen"
+          :label="$t('global.label.close')"
           v-close-popup
         />
       </q-card-actions>
@@ -1764,6 +1777,7 @@ import {useQuasar, Dialog, Notify, AppFullscreen} from "quasar";
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useLayoutHeaderStore} from '@/stores/layoutHeaderStore'
 import { useRLGPagesStore } from '@/stores/RLG/page-store'
+import { useDailiesPageStore } from '@/stores/dailiesPageStore'
 import { useRLGSettingsStore } from '@/stores/RLG/settings-store'
 import { useStoreWorkoutStatistics } from '@/stores/workout/storeWorkoutStatistics'
 import { useStoreWorkouts } from '@/stores/workout/storeWorkouts'
@@ -1783,6 +1797,10 @@ import { useStoreFileLinks } from '@/stores/files/storeFileLinks'
 import { useLocalFileAccessStore } from '@/stores/localFiles/localFileAccessStore'
 import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
 import {useFriendsStore} from '@/stores/challenges/storeFriends'
+import {
+  normalizeAvatarFit,
+  useCharacterProfileStore
+} from '@/stores/profile/storeCharacterProfile'
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {storageService} from '@/services/storage/storageService'
@@ -1851,6 +1869,8 @@ import CloudChallengeDialog from '@/components/challenges/CloudChallengeDialog.v
 import FriendChatWindow from '@/components/challenges/FriendChatWindow.vue'
 import ToggleDarkMode from '@/components/toggle/ToggleDarkMode.vue'
 import {useChatNotifications} from '@/composables/useChatNotifications'
+import {isPlaceholderName, pushPublicPrimaryColor} from '@/services/profile/publicProfile'
+import {debounce} from '@/utils/debounce'
 import {headerGradients, resolveHeaderGradient} from '@/data/headerGradients'
 import {headerDesigns} from '@/data/headerDesigns'
 import {headerModes} from '@/data/headerModes'
@@ -1909,10 +1929,12 @@ const $router = useRouter()
 const storeConfig = useStoreConfig()
 const localAccessStore = useLocalFileAccessStore()
 const friendsStore = useFriendsStore()
+const characterProfileStore = useCharacterProfileStore()
 const layoutHeaderStore = useLayoutHeaderStore()
 useChatNotifications()
 // for backup
 const rlgPagesStore = useRLGPagesStore()
+const dailiesPageStore = useDailiesPageStore()
 const rlgSettingsStore = useRLGSettingsStore()
 const workoutsStore = useStoreWorkouts()
 const workoutStatisticsStore = useStoreWorkoutStatistics()
@@ -1957,6 +1979,38 @@ const showFriendsUnread = computed(
   () => storeConfig.settings.unreadBadgeFriends !== false &&
     totalUnread.value > 0
 )
+
+// Profil-Button im Settings-Menü: Bild > Anfangsbuchstabe > Icon.
+// Platzhalter-Namen (neuer Charakter) und leere Stände zeigen das Icon.
+const profileAvatar = computed(
+  () => String(characterProfileStore.profile?.avatar || '').trim()
+)
+
+const profileInitial = computed(() => {
+  const name = String(characterProfileStore.profile?.name || '').trim()
+
+  if (isPlaceholderName(name)) {
+    return ''
+  }
+
+  return Array.from(name)[0]?.toUpperCase() || ''
+})
+
+const profileAvatarStyle = computed(() => {
+  const fit = normalizeAvatarFit(characterProfileStore.profile?.avatarFit)
+
+  return {
+    transform: `translate(${fit.x}%, ${fit.y}%) scale(${fit.scale})`
+  }
+})
+
+// Vom Nutzer wählbares Wort (Default Charakter → Button „Char“,
+// alternative Option Profil); umschaltbar über die Profil-Einstellungen.
+const profileLabel = computed(() => t(
+  characterProfileStore.profile?.labelWord === 'profile'
+    ? 'settings.menu.profile'
+    : 'settings.menu.characterShort'
+))
 
 const showSettingsUnread = computed(
   () => storeConfig.settings.unreadBadgeSettings === true &&
@@ -2177,15 +2231,19 @@ function formatSyncRelative(at) {
   const diff = Math.max(0, Date.now() - at)
 
   if (diff < 60 * 1000) {
-    return 'gerade eben'
+    return t('settings.sync.relativeJustNow')
   }
 
   if (diff < 60 * 60 * 1000) {
-    return `vor ${Math.floor(diff / (60 * 1000))} Min.`
+    return t('settings.sync.relativeMinutes', {
+      count: Math.floor(diff / (60 * 1000))
+    })
   }
 
   if (diff < 24 * 60 * 60 * 1000) {
-    return `vor ${Math.floor(diff / (60 * 60 * 1000))} Std.`
+    return t('settings.sync.relativeHours', {
+      count: Math.floor(diff / (60 * 60 * 1000))
+    })
   }
 
   return ''
@@ -2429,15 +2487,15 @@ function decisionOptions(item) {
   const options = []
 
   if (item.serverDoc) {
-    options.push({label: 'Serverstand laden (ersetzt lokal)', value: 'server'})
+    options.push({label: t('settings.sync.queue.optionServer'), value: 'server'})
   }
 
   if (item.localEntries > 0) {
-    options.push({label: 'Lokal behalten & hochladen', value: 'local'})
+    options.push({label: t('settings.sync.queue.optionLocal'), value: 'local'})
   }
 
   if (item.kind === 'pendingMerge' && item.canRetry) {
-    options.push({label: 'Erneut zusammenführen', value: 'retry'})
+    options.push({label: t('settings.sync.queue.optionRetry'), value: 'retry'})
   }
 
   return options
@@ -2513,7 +2571,7 @@ async function applyDecisionQueue() {
     await withSyncLock(async () => {
       for (const item of items) {
         item.status = 'busy'
-        item.message = 'läuft …'
+        item.message = t('settings.sync.queue.running')
 
         try {
           if (item.choice === 'server') {
@@ -2524,8 +2582,9 @@ async function applyDecisionQueue() {
             revisedKeys.push(item.storeKey)
 
             item.status = 'done'
-            item.message =
-              `Serverstand übernommen · Zählstand ${item.serverDoc.revision}`
+            item.message = t('settings.sync.queue.serverApplied', {
+              revision: item.serverDoc.revision
+            })
             setSyncResultEntry(item.storeKey, {
               status: 'downloaded',
               revisionAfter: item.serverDoc.revision,
@@ -2535,7 +2594,7 @@ async function applyDecisionQueue() {
               {key: item.storeKey, label: item.storeLabel},
               'down',
               item.serverDoc.revision,
-              `runtergeladen · Zählstand ${item.serverDoc.revision}`
+              t('settings.sync.logDownloaded', {count: item.serverDoc.revision})
             ))
           } else if (item.choice === 'local') {
             const revision = await pushStore(item.storeKey, {
@@ -2544,7 +2603,7 @@ async function applyDecisionQueue() {
             pendingMergeStore.clear(item.storeKey)
 
             item.status = 'done'
-            item.message = `hochgeladen · Zählstand ${revision}`
+            item.message = t('settings.sync.logUploaded', {count: revision})
             setSyncResultEntry(item.storeKey, {
               status: 'uploaded',
               revisionAfter: revision,
@@ -2554,7 +2613,7 @@ async function applyDecisionQueue() {
               {key: item.storeKey, label: item.storeLabel},
               'up',
               revision,
-              `hochgeladen · Zählstand ${revision}`
+              t('settings.sync.logUploaded', {count: revision})
             ))
           } else if (item.choice === 'retry') {
             const mergeResult = await mergeAndPush(
@@ -2569,9 +2628,8 @@ async function applyDecisionQueue() {
 
             item.status = 'done'
             item.message = mergeResult.adopted
-              ? 'Inhalte identisch – nur Zählstand übernommen'
-              : `zusammengeführt & hochgeladen · Zählstand ` +
-                `${mergeResult.revision}`
+              ? t('settings.sync.status.identicalOnlyRev')
+              : t('settings.sync.logMergedUploaded', {count: mergeResult.revision})
             setSyncResultEntry(item.storeKey, {
               status: mergeResult.adopted ? 'unchanged' : 'merged',
               revisionAfter: mergeResult.revision,
@@ -2582,9 +2640,8 @@ async function applyDecisionQueue() {
               mergeResult.adopted ? 'none' : 'both',
               mergeResult.revision,
               mergeResult.adopted
-                ? `Inhalte identisch · Zählstand ${mergeResult.revision}`
-                : `zusammengeführt & hochgeladen · Zählstand ` +
-                  `${mergeResult.revision}`
+                ? t('settings.sync.logIdentical', {count: mergeResult.revision})
+                : t('settings.sync.logMergedUploaded', {count: mergeResult.revision})
             ))
           }
         } catch (error) {
@@ -2597,13 +2654,13 @@ async function applyDecisionQueue() {
           item.message = error?.message ?? String(error)
           setSyncResultEntry(item.storeKey, {
             status: 'error',
-            text: `fehlgeschlagen: ${item.message}`
+            text: t('settings.sync.status.failedWith', {message: item.message})
           })
           upsertSyncLogEntry(makeSyncLogEntry(
             {key: item.storeKey, label: item.storeLabel},
             'error',
             null,
-            'fehlgeschlagen'
+            t('settings.sync.status.failedShort')
           ))
         }
       }
@@ -2620,18 +2677,17 @@ async function applyDecisionQueue() {
       item => item.status === 'error'
     ).length
 
-    syncLogLine.value =
-      `Manuell: ${new Date().toLocaleTimeString('de-DE')} – ` +
-      (failed
-        ? `${failed} Bereich(e) fehlgeschlagen`
-        : 'Entscheidungen ausgeführt')
+    const decisionTime = new Date().toLocaleTimeString(uiLocale())
+    syncLogLine.value = failed
+      ? t('settings.sync.manualLineFailed', {time: decisionTime, count: failed})
+      : t('settings.sync.manualLineDone', {time: decisionTime})
 
     if (failed) {
       Notify.create({
         group: 'sync-decision-queue',
         type: 'warning',
-        message: `${failed} Bereich(e) konnten nicht angewendet werden`,
-        caption: 'Die übrigen Entscheidungen wurden ausgeführt.',
+        message: t('settings.sync.queue.failedCount', {count: failed}),
+        caption: t('settings.sync.queue.failedCaption'),
         position: 'top',
         timeout: 6000,
       })
@@ -2642,19 +2698,19 @@ async function applyDecisionQueue() {
 
     Notify.create({
       type: 'positive',
-      message: 'Entscheidungen angewendet',
+      message: t('settings.sync.queue.applied'),
       caption: backupFilename
-        ? `Vorheriges Backup: ${backupFilename}`
-        : 'Die betroffenen Bereiche wurden neu geladen.',
+        ? t('settings.sync.queue.appliedBackup', {filename: backupFilename})
+        : t('settings.sync.queue.appliedReloaded'),
       icon: 'done_all',
       position: 'top',
       timeout: 5000,
     })
   } catch (error) {
     showSyncError(
-      'Entscheidungen konnten nicht angewendet werden',
+      t('settings.sync.queue.errorTitle'),
       error,
-      'Die offenen Sync-Entscheidungen wurden nicht vollständig ausgeführt.'
+      t('settings.sync.queue.errorFallback')
     )
   } finally {
     decisionQueueBusy.value = false
@@ -2904,15 +2960,15 @@ async function submitAdminPassword() {
     }
 
     adminError.value = {
-      not_admin: 'Dieses Konto hat keine Admin-Rolle.',
-      not_authenticated: 'Bitte zuerst anmelden.',
-      rate_limited: 'Zu viele Versuche. Bitte 15 Minuten warten.',
-      not_configured: 'Kein Admin-Passwort gesetzt (SQL-Bootstrap fehlt).',
-      invalid: 'Admin-Passwort ist falsch.'
-    }[result?.reason] ?? 'Admin-Zugriff verweigert.'
+      not_admin: t('settings.admin.errorNotAdmin'),
+      not_authenticated: t('settings.admin.errorNotAuthenticated'),
+      rate_limited: t('settings.admin.errorRateLimited'),
+      not_configured: t('settings.admin.errorNotConfigured'),
+      invalid: t('settings.admin.errorInvalid')
+    }[result?.reason] ?? t('settings.admin.errorDenied')
   } catch (error) {
     console.error('Admin-Passwortprüfung fehlgeschlagen', error)
-    adminError.value = 'Admin-Prüfung nicht erreichbar (SQL-Migration ausgeführt?).'
+    adminError.value = t('settings.admin.errorUnreachable')
   } finally {
     adminBusy.value = false
   }
@@ -2953,8 +3009,8 @@ function handlePwaCheckResult(event) {
   if (status === 'available') {
     Notify.create({
       type: 'info',
-      message: 'Neue Version verfügbar',
-      caption: 'Oben erscheint ein Hinweis. Dort kannst du neu laden.',
+      message: t('settings.sync.pwa.availableTitle'),
+      caption: t('settings.sync.pwa.availableCaption'),
       icon: 'system_update',
       position: 'top',
       timeout: 5000,
@@ -2965,8 +3021,8 @@ function handlePwaCheckResult(event) {
   if (status === 'downloading') {
     Notify.create({
       type: 'info',
-      message: 'Neue Version wird geladen …',
-      caption: 'Du wirst benachrichtigt, sobald sie bereit ist.',
+      message: t('settings.sync.pwa.downloadingTitle'),
+      caption: t('settings.sync.pwa.downloadingCaption'),
       icon: 'cloud_download',
       position: 'top',
       timeout: 5000,
@@ -2977,8 +3033,8 @@ function handlePwaCheckResult(event) {
   if (status === 'current') {
     Notify.create({
       type: 'positive',
-      message: 'Du bist aktuell',
-      caption: 'Es gibt keine neuere Version.',
+      message: t('settings.sync.pwa.currentTitle'),
+      caption: t('settings.sync.pwa.currentCaption'),
       icon: 'done_all',
       position: 'top',
       timeout: 3000,
@@ -2989,8 +3045,8 @@ function handlePwaCheckResult(event) {
   if (status === 'unavailable') {
     Notify.create({
       type: 'warning',
-      message: 'Update-Prüfung nicht verfügbar',
-      caption: 'Im Entwicklungsmodus gibt es keinen Service Worker.',
+      message: t('settings.sync.pwa.unavailableTitle'),
+      caption: t('settings.sync.pwa.unavailableCaption'),
       icon: 'info',
       position: 'top',
       timeout: 4000,
@@ -3001,14 +3057,20 @@ function handlePwaCheckResult(event) {
   if (status === 'error') {
     Notify.create({
       type: 'negative',
-      message: 'Update-Prüfung fehlgeschlagen',
-      caption: 'Bitte später erneut versuchen.',
+      message: t('settings.sync.pwa.errorTitle'),
+      caption: t('settings.sync.pwa.errorCaption'),
       icon: 'error',
       position: 'top',
       timeout: 4000,
     })
   }
 }
+
+const publishPrimaryColor = debounce(color => {
+  void pushPublicPrimaryColor(color).catch(error => {
+    console.warn('Primärfarbe konnte nicht veröffentlicht werden:', error)
+  })
+}, 500)
 
 /**
  * Primärfarbe des aktiven Modus setzen/anwenden.
@@ -3019,12 +3081,14 @@ function updateActivePrimary(color) {
   storeConfig.settings.colorPrimaryLight = color
   // TODO Dark/Light: const field = $q.dark.isActive ? 'colorPrimaryDark' : 'colorPrimaryLight'
   storeConfig.applyColors()
+  publishPrimaryColor(color)
 }
 
 function resetActivePrimary() {
   storeConfig.settings.colorPrimaryLight = activePrimaryDefault.value
   // TODO Dark/Light: Feld je aktivem Modus wählen.
   storeConfig.applyColors()
+  publishPrimaryColor(activePrimaryDefault.value)
 }
 
 /**
@@ -3219,8 +3283,11 @@ async function handleFullBackupExport() {
 
       Notify.create({
         type: 'positive',
-        message: 'Vollständiges Backup gespeichert',
-        caption: `${Object.keys(backup.stores).length} Bereiche · ${filename}`,
+        message: t('settings.sync.backupExport.savedTitle'),
+        caption: t('settings.sync.backupExport.savedCaption', {
+          count: Object.keys(backup.stores).length,
+          filename
+        }),
         icon: 'check_circle',
         position: 'top',
         timeout: 3000,
@@ -3233,19 +3300,21 @@ async function handleFullBackupExport() {
 
     Notify.create({
       type: 'positive',
-      message: 'Vollständiges Backup heruntergeladen',
-      caption: `${Object.keys(backup.stores).length} Bereiche gesichert.`,
+      message: t('settings.sync.backupExport.downloadedTitle'),
+      caption: t('settings.sync.backupExport.downloadedCaption', {
+        count: Object.keys(backup.stores).length
+      }),
       icon: 'check_circle',
       position: 'top',
       timeout: 3000,
     })
   } catch (error) {
     Dialog.create({
-      title: 'Export fehlgeschlagen',
+      title: t('settings.sync.backupExport.failedTitle'),
       message: error instanceof Error
         ? error.message
-        : 'Das Backup konnte nicht erstellt werden.',
-      ok: { label: 'Schließen', flat: true },
+        : t('settings.sync.backupExport.failedFallback'),
+      ok: { label: t('global.label.close'), flat: true },
     })
   }
 }
@@ -3277,11 +3346,11 @@ async function handleFullBackupImport(file) {
     backup = await readFullBackupFile(file)
   } catch (error) {
     Dialog.create({
-      title: 'Backup ungültig',
+      title: t('settings.sync.backupImport.invalidTitle'),
       message: error instanceof Error
         ? error.message
-        : 'Die Datei konnte nicht gelesen werden.',
-      ok: { label: 'Schließen', flat: true },
+        : t('settings.sync.backupImport.invalidFallback'),
+      ok: { label: t('global.label.close'), flat: true },
     })
 
     fullBackupFile.value = null
@@ -3289,15 +3358,13 @@ async function handleFullBackupImport(file) {
   }
 
   Dialog.create({
-    title: 'Vollständiges Backup einspielen?',
-    message:
-      `Backup vom ${new Date(backup.exportedAt).toLocaleString()} ` +
-      `(${Object.keys(backup.stores).length} Bereiche). ` +
-      'ALLE aktuellen HGC-Daten werden 1:1 durch den Backup-Stand ersetzt. ' +
-      'Dein aktueller Stand wird vorher automatisch als separate Datei ' +
-      'in deinen Download-Ordner gesichert – jederzeit umkehrbar.',
-    cancel: { label: 'Abbrechen', flat: true },
-    ok: { label: 'Sichern & Alles ersetzen', color: 'negative' },
+    title: t('settings.sync.backupImport.confirmTitle'),
+    message: t('settings.sync.backupImport.confirmMessage', {
+      date: new Date(backup.exportedAt).toLocaleString(),
+      count: Object.keys(backup.stores).length
+    }),
+    cancel: { label: t('global.label.cancel'), flat: true },
+    ok: { label: t('settings.sync.backupImport.saveAndReplace'), color: 'negative' },
     persistent: true,
   }).onCancel(() => {
     fullBackupFile.value = null
@@ -3320,16 +3387,10 @@ async function handleFullBackupImport(file) {
       if ($q.platform.is.mobile && !savedToFolder) {
         const proceed = await new Promise((resolve) => {
           Dialog.create({
-            title: 'Sicherung gestartet',
-            message:
-              'Dein aktueller Stand wurde als Datei gesichert: ' +
-              `<b>${filename}</b>. ` +
-              'Sie liegt in den Downloads deines Browsers – ' +
-              'auf dem Handy gibt es dafür keine Vorschau. ' +
-              'Danach werden alle HGC-Daten ersetzt. ' +
-              'Abbrechen verändert nichts.',
-            cancel: { label: 'Abbrechen', flat: true },
-            ok: { label: 'Weiter mit dem Import', color: 'negative' },
+            title: t('settings.sync.backupImport.safetyStartedTitle'),
+            message: t('settings.sync.backupImport.safetyStartedMessage', {filename}),
+            cancel: { label: t('global.label.cancel'), flat: true },
+            ok: { label: t('settings.sync.backupImport.continueImport'), color: 'negative' },
             persistent: true,
           })
             .onOk(() => resolve(true))
@@ -3339,7 +3400,7 @@ async function handleFullBackupImport(file) {
         if (!proceed) {
           Notify.create({
             type: 'info',
-            message: 'Import abgebrochen – deine Daten wurden nicht verändert',
+            message: t('settings.sync.backupImport.cancelled'),
             icon: 'info',
             position: 'top',
             timeout: 2500,
@@ -3353,26 +3414,30 @@ async function handleFullBackupImport(file) {
       settingsMenuOpen.value = false
 
       Dialog.create({
-        title: 'Backup eingespielt',
+        title: t('settings.sync.backupImport.importedTitle'),
         message:
-          `${result.importedKeys.length} Bereiche übernommen` +
+          t('settings.sync.backupImport.importedCount', {
+            count: result.importedKeys.length
+          }) +
           (result.removedKeys.length > 0
-            ? `, ${result.removedKeys.length} entfernt. `
-            : '. ') +
-          `Dein vorheriger Stand: ${filename}. ` +
-          'Die App wird jetzt neu gestartet.',
-        ok: { label: 'Neu starten' },
+            ? t('settings.sync.backupImport.removedSuffix', {
+              count: result.removedKeys.length
+            })
+            : t('settings.sync.backupImport.removedNone')) +
+          t('settings.sync.backupImport.previousState', {filename}) +
+          t('settings.sync.backupImport.restarting'),
+        ok: { label: t('settings.sync.backupImport.restart') },
         persistent: true,
       }).onOk(() => {
         $router.go(0)
       })
     } catch (error) {
       Dialog.create({
-        title: 'Import fehlgeschlagen',
+        title: t('settings.sync.backupImport.failedTitle'),
         message: error instanceof Error
           ? error.message
-          : 'Die Daten konnten nicht eingespielt werden.',
-        ok: { label: 'Schließen', flat: true },
+          : t('settings.sync.backupImport.failedFallback'),
+        ok: { label: t('global.label.close'), flat: true },
       })
     } finally {
       fullBackupImporting.value = false
@@ -3623,7 +3688,7 @@ function showSyncError(title, error, fallback) {
   Dialog.create({
     title,
     message: technical
-      ? `${message} (Technischer Grund: ${technical})`
+      ? t('settings.sync.status.technicalReason', {message, technical})
       : message,
     ok: {label: t('global.label.close'), flat: true},
   })
@@ -3758,7 +3823,7 @@ function handleAutoSyncState(info) {
       Notify.create({
         group: 'auto-sync-store-error',
         type: 'warning',
-        message: `Auto-Sync: ${failures.length} Bereich(e) nicht aktualisiert`,
+        message: t('settings.sync.autoFailedStores', {count: failures.length}),
         caption: failures.map(failure => failure.label).join(', '),
         position: 'top',
         timeout: 5000,
@@ -3771,11 +3836,12 @@ function handleAutoSyncState(info) {
       Notify.create({
         group: 'auto-sync-attention',
         type: 'warning',
-        message:
-          `Auto-Sync: ${needsAttention.length} Bereich(e) ` +
-          'brauchen eine Entscheidung',
-        caption:
-          `${needsAttention.join(', ')} – bitte manuell synchronisieren.`,
+        message: t('settings.sync.autoNeedsAttention', {
+          count: needsAttention.length
+        }),
+        caption: t('settings.sync.autoNeedsAttentionCaption', {
+          labels: needsAttention.join(', ')
+        }),
         icon: 'sync_problem',
         position: 'top',
         timeout: 6000,
@@ -3808,6 +3874,7 @@ async function reloadRevisedStores(keys) {
     [STORAGE_KEYS.sleep]: () => sleepStore.loadStore(),
     [STORAGE_KEYS.rlgPage]: () => rlgPagesStore.loadStore(),
     [STORAGE_KEYS.rlgPages]: () => rlgPagesStore.loadStore(),
+    [STORAGE_KEYS.dailiesPage]: () => dailiesPageStore.loadStore(),
     [STORAGE_KEYS.rlgSettings]: () => rlgSettingsStore.loadStore(),
     [STORAGE_KEYS.nutrition]: () => nutritionStore.loadStore(),
     [STORAGE_KEYS.statisticsGoals]: () => statisticsGoalsStore.loadStore(),
@@ -3842,8 +3909,8 @@ function handleAutoSyncMerged(result) {
 
   Notify.create({
     type: 'info',
-    message: 'Automatisch zusammengeführt',
-    caption: `${labels} – beide Geräte zeigen jetzt denselben Stand.`,
+    message: t('settings.sync.autoMerged'),
+    caption: t('settings.sync.autoMergedCaption', {labels}),
     icon: 'merge_type',
     position: 'top',
     timeout: 4000,
@@ -3893,18 +3960,20 @@ async function handleSyncRun() {
             label: store.label,
             message: error?.message ?? String(error)
           })
-          run.lines.push(`${store.label}: fehlgeschlagen`)
+          run.lines.push(t('settings.sync.status.syncLineFailed', {label: store.label}))
 
           setSyncResultEntry(store.key, {
             status: 'error',
-            text: `fehlgeschlagen: ${error?.message ?? String(error)}`
+            text: t('settings.sync.status.failedWith', {
+              message: error?.message ?? String(error)
+            })
           })
 
           upsertSyncLogEntry(makeSyncLogEntry(
             store,
             'error',
             null,
-            'fehlgeschlagen'
+            t('settings.sync.status.failedShort')
           ))
         }
       }
@@ -3924,9 +3993,9 @@ async function handleSyncRun() {
     }
   } catch (error) {
     showSyncError(
-      'Synchronisierung fehlgeschlagen',
+      t('settings.sync.syncFailedTitle'),
       error,
-      'Unbekannter Fehler beim Synchronisieren.'
+      t('settings.sync.syncFailedFallback')
     )
   } finally {
     syncActivity.value = false
@@ -3973,7 +4042,7 @@ async function applySyncResult(run, store, result) {
     ),
     localBefore: result.localEntries ?? null,
     status: 'pending',
-    text: 'wird verarbeitet …'
+    text: t('settings.sync.status.processing')
   })
 
   switch (result.action) {
@@ -3983,23 +4052,23 @@ async function applySyncResult(run, store, result) {
       run.any = true
       run.lines.push(
         revision === null
-          ? `${store.label}: noch nichts vorhanden`
-          : `${store.label}: aktuell (Zählstand ${revision})`
+          ? t('settings.sync.status.syncLineNoData', {label: store.label})
+          : t('settings.sync.status.syncLineCurrent', {label: store.label, revision})
       )
       upsertSyncLogEntry(makeSyncLogEntry(
         store,
         'none',
         revision,
         revision === null
-          ? 'noch nichts vorhanden'
-          : `aktuell · Zählstand ${revision}`
+          ? t('settings.sync.logNothing')
+          : t('settings.sync.logCurrent', {count: revision})
       ))
       setSyncResultEntry(store.key, {
         status: 'unchanged',
         revisionAfter: revision,
         text: revision === null
-          ? 'nichts vorhanden'
-          : 'aktuell – nichts zu tun'
+          ? t('settings.sync.status.noData')
+          : t('settings.sync.status.currentShort')
       })
 
       // Altbestand ohne Konto-ID: jetzt dem aktuellen Konto zuordnen,
@@ -4014,17 +4083,20 @@ async function applySyncResult(run, store, result) {
       })
 
       run.any = true
-      run.lines.push(`${store.label}: hochgeladen (Zählstand ${revision})`)
+      run.lines.push(t('settings.sync.status.syncLineUploaded', {
+        label: store.label,
+        revision
+      }))
       upsertSyncLogEntry(makeSyncLogEntry(
         store,
         'up',
         revision,
-        `hochgeladen · Zählstand ${revision}`
+        t('settings.sync.logUploaded', {count: revision})
       ))
       setSyncResultEntry(store.key, {
         status: 'uploaded',
         revisionAfter: revision,
-        text: `hochgeladen · Zählstand ${revision}`
+        text: t('settings.sync.logUploaded', {count: revision})
       })
       break
     }
@@ -4039,17 +4111,17 @@ async function applySyncResult(run, store, result) {
       run.any = true
       run.restartNeeded = true
       run.revisedKeys.push(store.key)
-      run.lines.push(`${store.label}: Serverstand übernommen`)
+      run.lines.push(t('settings.sync.status.syncLineServerApplied', {label: store.label}))
       upsertSyncLogEntry(makeSyncLogEntry(
         store,
         'down',
         revision,
-        `runtergeladen · Zählstand ${revision}`
+        t('settings.sync.logDownloaded', {count: revision})
       ))
       setSyncResultEntry(store.key, {
         status: 'downloaded',
         revisionAfter: revision,
-        text: `runtergeladen · Zählstand ${revision}`
+        text: t('settings.sync.logDownloaded', {count: revision})
       })
       break
     }
@@ -4072,25 +4144,23 @@ async function applySyncResult(run, store, result) {
       run.lines.push(
         `${store.label}: ` +
         (mergeResult.adopted
-          ? 'Inhalte identisch, Zählstand übernommen'
-          : 'zusammengeführt & hochgeladen')
+          ? t('settings.sync.status.identicalComma')
+          : t('settings.sync.status.mergedUploaded'))
       )
       upsertSyncLogEntry(makeSyncLogEntry(
         store,
         mergeResult.adopted ? 'none' : 'both',
         mergeResult.revision,
         mergeResult.adopted
-          ? `Inhalte identisch · Zählstand ${mergeResult.revision}`
-          : `zusammengeführt & hochgeladen · Zählstand ` +
-            `${mergeResult.revision}`
+          ? t('settings.sync.logIdentical', {count: mergeResult.revision})
+          : t('settings.sync.logMergedUploaded', {count: mergeResult.revision})
       ))
       setSyncResultEntry(store.key, {
         status: mergeResult.adopted ? 'unchanged' : 'merged',
         revisionAfter: mergeResult.revision,
         text: mergeResult.adopted
-          ? 'Inhalte identisch – nur Zählstand übernommen'
-          : `zusammengeführt & hochgeladen · Zählstand ` +
-            `${mergeResult.revision}`
+          ? t('settings.sync.status.identicalOnlyRev')
+          : t('settings.sync.logMergedUploaded', {count: mergeResult.revision})
       })
       break
     }
@@ -4105,17 +4175,17 @@ async function applySyncResult(run, store, result) {
         serverDoc: result.server,
         localEntries: result.localEntries ?? 0,
         localUpdatedAt: result.localUpdatedAt ?? null,
-        hint: 'Dieser Bereich wurde zuletzt mit einem anderen Konto synchronisiert. Nichts wird automatisch übernommen.'
+        hint: t('settings.sync.status.hintAccountChanged')
       })
       upsertSyncLogEntry(makeSyncLogEntry(
         store,
         'attention',
         result.server?.revision ?? null,
-        'anderes Konto – bitte manuell prüfen'
+        t('settings.sync.status.logAccountChanged')
       ))
       setSyncResultEntry(store.key, {
         status: 'waiting',
-        text: 'anderes Konto – Entscheidung nötig'
+        text: t('settings.sync.status.statusAccountChanged')
       })
       break
 
@@ -4131,17 +4201,17 @@ async function applySyncResult(run, store, result) {
         localEntries: result.localEntries ?? 0,
         localUpdatedAt: result.localUpdatedAt ?? null,
         canRetry: canRetryPendingMerge(result.pendingMerge, result.server),
-        hint: 'Der letzte Merge wurde unterbrochen.'
+        hint: t('settings.sync.status.hintPendingMerge')
       })
       upsertSyncLogEntry(makeSyncLogEntry(
         store,
         'attention',
         result.server?.revision ?? null,
-        'Merge unterbrochen – bitte manuell prüfen'
+        t('settings.sync.status.logPendingMerge')
       ))
       setSyncResultEntry(store.key, {
         status: 'waiting',
-        text: 'Merge unterbrochen – Entscheidung nötig'
+        text: t('settings.sync.status.statusPendingMerge')
       })
       break
 
@@ -4155,17 +4225,17 @@ async function applySyncResult(run, store, result) {
         serverDoc: result.server,
         localEntries: result.localEntries ?? 0,
         localUpdatedAt: result.localUpdatedAt ?? null,
-        hint: 'Beide Seiten haben Daten, aber es gibt noch keine gemeinsame Basis.'
+        hint: t('settings.sync.status.hintBootstrap')
       })
       upsertSyncLogEntry(makeSyncLogEntry(
         store,
         'attention',
         result.server.revision,
-        'wartet auf Entscheidung'
+        t('settings.sync.logWaiting')
       ))
       setSyncResultEntry(store.key, {
         status: 'waiting',
-        text: 'Erst-Sync – Entscheidung nötig'
+        text: t('settings.sync.status.statusBootstrap')
       })
       break
 
@@ -4179,17 +4249,17 @@ async function applySyncResult(run, store, result) {
         serverDoc: result.server,
         localEntries: result.localEntries ?? 0,
         localUpdatedAt: result.localUpdatedAt ?? null,
-        hint: 'Server-Zählstand kleiner oder ohne Basis – Überschreiben ist eine bewusste Entscheidung.'
+        hint: t('settings.sync.status.hintConflict')
       })
       upsertSyncLogEntry(makeSyncLogEntry(
         store,
         'attention',
         result.server?.revision ?? null,
-        'wartet auf Entscheidung'
+        t('settings.sync.logWaiting')
       ))
       setSyncResultEntry(store.key, {
         status: 'waiting',
-        text: 'Konflikt – Entscheidung nötig'
+        text: t('settings.sync.status.statusConflict')
       })
       break
   }
@@ -4239,7 +4309,7 @@ function finishSyncRun(run) {
     Notify.create({
       group: 'sync-store-error',
       type: 'negative',
-      message: `Synchronisierung: ${run.errors.length} Bereich(e) fehlgeschlagen`,
+      message: t('settings.sync.syncErrorsNotify', {count: run.errors.length}),
       caption: run.errors
         .map(error => `${error.label}: ${error.message}`)
         .join(' • '),
@@ -4274,7 +4344,7 @@ function finishSyncRun(run) {
 
   Notify.create({
     type: 'positive',
-    message: 'Synchronisiert',
+    message: t('settings.sync.synced'),
     caption,
     icon: 'done_all',
     position: 'top',
@@ -4367,7 +4437,7 @@ async function performServerReplace(storeKey, serverDoc, withBackup) {
         store,
         'down',
         serverDoc.revision,
-        `runtergeladen · Zählstand ${serverDoc.revision}`
+        t('settings.sync.logDownloaded', {count: serverDoc.revision})
       ))
       setSyncResultEntry(storeKey, {
         status: 'downloaded',
@@ -4388,19 +4458,19 @@ async function performServerReplace(storeKey, serverDoc, withBackup) {
 
     Notify.create({
       type: 'positive',
-      message: 'Serverstand übernommen',
+      message: t('settings.sync.status.serverAppliedShort'),
       caption: filename
-        ? `Dein vorheriger Stand: ${filename}`
-        : 'Der Bereich wurde neu geladen.',
+        ? t('settings.sync.status.previousState', {filename})
+        : t('settings.sync.status.areaReloaded'),
       icon: 'cloud_download',
       position: 'top',
       timeout: 5000,
     })
   } catch (error) {
     showSyncError(
-      'Übernahme fehlgeschlagen',
+      t('settings.sync.status.applyFailedTitle'),
       error,
-      'Der Serverstand konnte nicht geladen werden.'
+      t('settings.sync.status.applyFailedFallback')
     )
   } finally {
     syncActivity.value = false
@@ -4461,18 +4531,20 @@ async function applyBootstrapLocal() {
 
     Notify.create({
       type: 'positive',
-      message: 'Lokaler Stand hochgeladen',
-      caption:
-        `Zählstand ${revision} – vorheriger Serverstand: ${filename}`,
+      message: t('settings.sync.status.localUploadedShort'),
+      caption: t('settings.sync.status.localUploadedCaptionRev', {
+        revision,
+        filename
+      }),
       icon: 'cloud_upload',
       position: 'top',
       timeout: 5000,
     })
   } catch (error) {
     showSyncError(
-      'Hochladen fehlgeschlagen',
+      t('settings.sync.status.uploadFailedTitle'),
       error,
-      'Der lokale Stand konnte nicht hochgeladen werden.'
+      t('settings.sync.status.uploadFailedFallback')
     )
   } finally {
     syncActivity.value = false
@@ -4529,17 +4601,17 @@ async function pendingMergeKeepLocal() {
 
     Notify.create({
       type: 'positive',
-      message: 'Lokaler Stand hochgeladen',
-      caption: 'Der unterbrochene Merge wurde durch den lokalen Stand ersetzt.',
+      message: t('settings.sync.status.localUploadedShort'),
+      caption: t('settings.sync.status.localUploadedCaptionPending'),
       icon: 'cloud_upload',
       position: 'top',
       timeout: 5000,
     })
   } catch (error) {
     showSyncError(
-      'Lokaler Stand konnte nicht hochgeladen werden',
+      t('settings.sync.status.localUploadFailedTitle'),
       error,
-      'Der unterbrochene Merge konnte nicht aufgelöst werden.'
+      t('settings.sync.status.localUploadFailedFallback')
     )
   } finally {
     syncActivity.value = false
@@ -4572,9 +4644,8 @@ async function pendingMergeRetry() {
         status: mergeResult.adopted ? 'unchanged' : 'merged',
         revisionAfter: mergeResult.revision,
         text: mergeResult.adopted
-          ? 'Inhalte identisch – nur Zählstand übernommen'
-          : `zusammengeführt & hochgeladen · Zählstand ` +
-            `${mergeResult.revision}`
+          ? t('settings.sync.status.identicalOnlyRev')
+          : t('settings.sync.logMergedUploaded', {count: mergeResult.revision})
       })
     })
 
@@ -4584,17 +4655,17 @@ async function pendingMergeRetry() {
 
     Notify.create({
       type: 'positive',
-      message: 'Merge abgeschlossen',
-      caption: 'Der unterbrochene Merge wurde erneut ausgeführt.',
+      message: t('settings.sync.status.mergeDone'),
+      caption: t('settings.sync.status.mergeDoneCaption'),
       icon: 'merge_type',
       position: 'top',
       timeout: 5000,
     })
   } catch (error) {
     showSyncError(
-      'Merge konnte nicht abgeschlossen werden',
+      t('settings.sync.status.mergeFailedTitle'),
       error,
-      'Der unterbrochene Merge konnte nicht erneut ausgeführt werden.'
+      t('settings.sync.status.mergeFailedFallback')
     )
   } finally {
     syncActivity.value = false
@@ -4627,33 +4698,31 @@ function buildMergeLines(report) {
   const lines = []
 
   if (report.fromServer) {
-    lines.push(`${report.fromServer} Einträge vom Server übernommen`)
+    lines.push(t('settings.sync.mergeReport.fromServer', {count: report.fromServer}))
   }
 
   if (report.localNew) {
-    lines.push(`${report.localNew} Einträge lokal angelegt`)
+    lines.push(t('settings.sync.mergeReport.localNew', {count: report.localNew}))
   }
 
   if (report.combined) {
-    lines.push(
-      `${report.combined} Einträge auf beiden Geräten geändert – zusammengeführt`
-    )
+    lines.push(t('settings.sync.mergeReport.combined', {count: report.combined}))
   }
 
   if (report.counters) {
-    lines.push(`davon ${report.counters} Zähler additiv zusammengeführt`)
+    lines.push(t('settings.sync.mergeReport.counters', {count: report.counters}))
   }
 
   if (report.lwwFields) {
-    lines.push(`${report.lwwFields} Feldänderungen nach neuerem Stand entschieden`)
+    lines.push(t('settings.sync.mergeReport.lwwFields', {count: report.lwwFields}))
   }
 
   if (report.deleted) {
-    lines.push(`${report.deleted} Einträge gelöscht (Löschen gewinnt)`)
+    lines.push(t('settings.sync.mergeReport.deleted', {count: report.deleted}))
   }
 
   if (!lines.length) {
-    lines.push('Keine inhaltlichen Unterschiede')
+    lines.push(t('settings.sync.mergeReport.none'))
   }
 
   return lines
@@ -4678,10 +4747,11 @@ function showMergeDoneDialog(merges) {
   })
 
   Dialog.create({
-    title: 'Zusammengeführt',
-    message: `${blocks.join('\n')} – beide Geräte zeigen jetzt ` +
-      'denselben Stand. Die Bereiche wurden neu geladen.',
-    ok: {label: 'Schließen'},
+    title: t('settings.sync.mergeReport.doneTitle'),
+    message: t('settings.sync.mergeReport.doneMessage', {
+      blocks: blocks.join('\n')
+    }),
+    ok: {label: t('global.label.close')},
   })
 }
 
@@ -4767,6 +4837,7 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', handleUnreadVisibility)
   clearInterval(unreadTimer)
   unreadTimer = null
+  publishPrimaryColor.flush()
 })
 
 // endregion
@@ -4801,6 +4872,51 @@ onUnmounted(() => {
 .layout-settings__topbar .layout-settings__profile-button :deep(.q-btn__content) {
   flex-wrap: nowrap;
   white-space: nowrap;
+}
+
+.layout-settings__profile-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Gleiche Kantenlänge wie das frühere Button-Icon (1.715em = QBtn-Line-Height). */
+.layout-settings__profile-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1.715em;
+  height: 1.715em;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.layout-settings__profile-avatar-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform-origin: center center;
+}
+
+.layout-settings__profile-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #fff;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1;
+  background: linear-gradient(
+    135deg,
+    var(--q-primary),
+    color-mix(in srgb, var(--q-primary) 45%, #111)
+  );
 }
 
 /*

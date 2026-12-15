@@ -221,9 +221,12 @@ export const useStoreMusicLibrary = defineStore(
     const directoryPermissionGranted = ref(false)
     const availablePaths = ref(new Set())
     const isScanning = ref(false)
+    const isLoadingMetadata = ref(false)
     const scanProgress = ref({done: 0, total: 0})
     const lastSyncAt = ref(null)
     const isLoaded = ref(false)
+    let metadataChain = Promise.resolve()
+    let metadataRuns = 0
 
     // endregion STATE
 
@@ -280,6 +283,13 @@ export const useStoreMusicLibrary = defineStore(
             const saved = await storageService.load(STORAGE_KEYS.music)
 
             if (saved) {
+              // Zuerst Stammdaten setzen: der Aufräum-Save unten schreibt den
+              // kompletten Store und darf Ordner/Zeitstempel nicht leeren.
+              directoryName.value = normalizeString(saved.directoryName)
+              lastSyncAt.value = Number.isFinite(saved.lastSyncAt)
+                ? saved.lastSyncAt
+                : null
+
               tracks.value = Array.isArray(saved.tracks)
                 ? saved.tracks
                   .map(normalizeTrack)
@@ -312,11 +322,6 @@ export const useStoreMusicLibrary = defineStore(
                   {silent: true}
                 )
               }
-
-              directoryName.value = normalizeString(saved.directoryName)
-              lastSyncAt.value = Number.isFinite(saved.lastSyncAt)
-                ? saved.lastSyncAt
-                : null
             }
           } finally {
             isLoaded.value = true
@@ -393,6 +398,10 @@ export const useStoreMusicLibrary = defineStore(
         const granted = await localFiles.refreshPermission('music')
 
         directoryPermissionGranted.value = granted
+
+        if (granted) {
+          void queuePendingMetadataOnOpen().catch(() => {})
+        }
 
         return granted
       } catch (error) {
@@ -506,7 +515,7 @@ export const useStoreMusicLibrary = defineStore(
       scanProgress.value = {done: 0, total: entries.length}
 
       const queue = [...entries]
-      const workerCount = Math.min(4, queue.length)
+      const workerCount = Math.min(2, queue.length)
 
       const workers = Array.from({length: workerCount}, async () => {
         while (queue.length) {
@@ -536,10 +545,93 @@ export const useStoreMusicLibrary = defineStore(
             done: scanProgress.value.done + 1,
             total: scanProgress.value.total
           }
+
+          if (scanProgress.value.done % 25 === 0) {
+            await saveStore()
+          }
         }
       })
 
       await Promise.all(workers)
+    }
+
+    /**
+     * Falls nach einem früheren Scan noch Metadaten fehlen (z. B. Tab vor
+     * Abschluss geschlossen), im Hintergrund nachziehen – Namen/Pfade stehen
+     * bereits aus dem Store zur Verfügung.
+     */
+    async function queuePendingMetadataOnOpen() {
+      if (metadataRuns > 0) {
+        return
+      }
+
+      await localFiles.init()
+
+      const directoryHandle = localFiles.musicHandle
+
+      if (!directoryHandle) {
+        return
+      }
+
+      const granted = await localFiles.refreshPermission('music')
+
+      if (!granted) {
+        return
+      }
+
+      const pendingTracks = tracks.value.filter(track =>
+        !track.missing && (track.metaVersion || 0) < 2
+      )
+
+      if (!pendingTracks.length) {
+        return
+      }
+
+      const files = await getAudioFiles(directoryHandle)
+      const handleByPath = new Map(files.map(file => [file.path, file.handle]))
+      const entries = pendingTracks
+        .map(track => ({
+          track,
+          fileHandle: handleByPath.get(track.path)
+        }))
+        .filter(entry => entry.fileHandle)
+
+      if (entries.length) {
+        queueMetadataParse(entries)
+      }
+    }
+
+    /**
+     * Startet die Metadaten-Lesung im Hintergrund, damit Ordner-Scan und
+     * sichtbare Liste nicht auf alle Audiodateien warten. Die Baumstruktur
+     * braucht nur Namen/Pfade; Titel/Interpret/Genre folgen nach und nach.
+     */
+    function queueMetadataParse(entries) {
+      if (!entries.length) {
+        return
+      }
+
+      metadataRuns += 1
+      isLoadingMetadata.value = true
+
+      const run = async () => {
+        await parsePendingMetadata(entries)
+        await saveStore()
+      }
+
+      metadataChain = metadataChain
+        .then(run, run)
+        .catch(error => {
+          console.warn('Musik-Metadaten konnten nicht geladen werden:', error)
+        })
+        .finally(() => {
+          metadataRuns = Math.max(0, metadataRuns - 1)
+
+          if (metadataRuns === 0) {
+            isLoadingMetadata.value = false
+            scanProgress.value = {done: 0, total: 0}
+          }
+        })
     }
 
     /**
@@ -637,11 +729,10 @@ export const useStoreMusicLibrary = defineStore(
         directoryName.value = directoryHandle.name
         lastSyncAt.value = Date.now()
 
-        // Erst die Liste sichern, dann Metadaten nachziehen. Bricht die
-        // App während des Parsens ab, bleibt die Bibliothek trotzdem da.
+        // Erst die Namens-/Pfadliste sichern; Metadaten laufen danach im
+        // Hintergrund, damit Baum und Liste sofort nutzbar sind.
         await saveStore()
-        await parsePendingMetadata(pendingMetadata)
-        await saveStore()
+        queueMetadataParse(pendingMetadata)
 
         return true
       } catch (error) {
@@ -1324,6 +1415,7 @@ export const useStoreMusicLibrary = defineStore(
       directoryPermissionGranted,
       availablePaths,
       isScanning,
+      isLoadingMetadata,
       scanProgress,
       lastSyncAt,
       isLoaded,

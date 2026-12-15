@@ -52,7 +52,7 @@ import {debounce, getCssVar} from 'quasar'
 
 import {rewardStyles} from '@/data/rewardStyles'
 import {useRLGSettingsStore} from '@/stores/RLG/settings-store'
-import {useRLGPagesStore} from '@/stores/RLG/page-store'
+import {useModulePageStore} from '@/composables/useModuleInstance'
 import {useCharacterStats} from '@/composables/useCharacterStats'
 import {contentMaxWidth} from '@/utils/layoutUtils'
 
@@ -72,11 +72,11 @@ const props = defineProps({
 
 // framework
 const rlgSettingsStore = useRLGSettingsStore()
-const rlgPagesStore = useRLGPagesStore()
+const modulePageStore = useModulePageStore()
 const {stats} = useCharacterStats()
 
 const modelData = computed(() => {
-  return rlgPagesStore.findModule(props.id)?.data?.[0] ?? {}
+  return modulePageStore.findModule(props.id)?.data?.[0] ?? {}
 })
 
 const windowWidth = ref(window.innerWidth)

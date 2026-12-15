@@ -13,14 +13,13 @@
 
         <div class="vault-unlock__text">
           <div class="text-subtitle1">
-            Daten-Tresor entsperren
+            {{ $t('vaultUnlock.title') }}
           </div>
 
           <div class="text-caption text-grey-6">
-            Storyline, Journal und Fokus-Tripel sind verschlüsselt. Gib dein
-            <strong>Login-Passwort</strong> ein – daraus wird der Schlüssel
-            lokal neu abgeleitet (kein zusätzlicher Schlüssel, kein Upload).
-            Danach läuft der Sync automatisch weiter.
+            {{ $t('vaultUnlock.descriptionBefore') }}
+            <strong>{{ $t('vaultUnlock.password') }}</strong>
+            {{ $t('vaultUnlock.descriptionAfter') }}
           </div>
         </div>
       </q-card-section>
@@ -32,7 +31,7 @@
           outlined
           dense
           autofocus
-          label="Login-Passwort"
+          :label="$t('vaultUnlock.password')"
           autocomplete="current-password"
           :error="Boolean(errorMessage)"
           :error-message="errorMessage"
@@ -44,7 +43,7 @@
               round
               dense
               :icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
-              :aria-label="showPassword ? 'Passwort verbergen' : 'Passwort anzeigen'"
+              :aria-label="showPassword ? $t('vaultUnlock.hidePassword') : $t('vaultUnlock.showPassword')"
               @click="showPassword = !showPassword"
             />
           </template>
@@ -55,7 +54,7 @@
         <q-btn
           flat
           no-caps
-          label="Später"
+          :label="$t('vaultUnlock.later')"
           @click="cancel"
         />
 
@@ -63,7 +62,7 @@
           unelevated
           no-caps
           color="primary"
-          label="Entsperren"
+          :label="$t('vaultUnlock.unlock')"
           :loading="busy"
           @click="submit"
         />
@@ -74,6 +73,7 @@
 
 <script setup>
 import {ref} from 'vue'
+import {useI18n} from 'vue-i18n'
 
 import {
   closeVaultUnlock,
@@ -81,6 +81,7 @@ import {
   useVaultUnlock
 } from '@/composables/useVaultUnlock'
 
+const {t} = useI18n({useScope: 'global'})
 const {unlockOpen} = useVaultUnlock()
 
 const password = ref('')
@@ -100,7 +101,7 @@ async function submit() {
     const unlocked = await submitVaultUnlock(password.value)
 
     if (!unlocked) {
-      errorMessage.value = 'Passwort konnte den Tresor nicht entsperren.'
+      errorMessage.value = t('vaultUnlock.unlockFailed')
       return
     }
 

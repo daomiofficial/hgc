@@ -17,6 +17,8 @@
  * -------------------------------------------------------------------------
  */
 
+import {normalizeHexColor} from '@/utils/colorUtils'
+
 export const CHALLENGE_TYPE_QUANTITY = 'quantity'
 export const CHALLENGE_TYPE_BEST = 'best'
 export const CHALLENGE_TYPE_CHECKIN = 'checkin'
@@ -57,10 +59,9 @@ const CHALLENGE_MULTI_PARTICIPANT_COLORS = [
 ]
 
 /**
- * Feste Farbpalette für die Gruppen-Ansichten (Vergleich/Fortschritt).
- * Bewusst Hex statt Quasar-Farbnamen: unabhängig vom Theme und pro Person
- * unterscheidbar. Die Primary-Farbe des Users liegt nur lokal in
- * `hgc-config` und ist für Freunde nicht abrufbar.
+ * Fallback-Farbpalette für Challenge-Bars, wenn ein Teilnehmer keine gültige
+ * öffentliche Primärfarbe (`profiles.primary_color`) mitbringt. Bewusst Hex
+ * statt Quasar-Farbnamen: unabhängig vom Theme und pro Person unterscheidbar.
  */
 export const CHALLENGE_USER_COLORS = [
   '#4f8cff',
@@ -74,39 +75,68 @@ export const CHALLENGE_USER_COLORS = [
 ]
 
 /**
- * Stabile Farbe je Teilnehmer für die Gruppen-Ansichten. Der Startpunkt
- * kommt aus einem Hash der User-ID (derselbe User bekommt meist dieselbe
- * Farbe); Kollisionen innerhalb einer Challenge rutschen auf den nächsten
- * freien Platz, damit sich niemand eine Farbe teilt.
+ * Farbe je Teilnehmer: bevorzugt die eigene öffentliche Primärfarbe des
+ * Users (`primaryColor`, aus `profiles.primary_color`). Fehlt sie oder ist
+ * sie ungültig, bekommt die Person eine deterministische Fallback-Farbe aus
+ * `CHALLENGE_USER_COLORS`, die keine bereits vergebene Farbe (auch keine
+ * definierte Primärfarbe eines anderen Teilnehmers) doppelt.
  *
- * @param {Array<Object>} participants Teilnehmer mit `id`
+ * @param {Array<Object>} participants Teilnehmer mit `id` und `primaryColor`
  * @returns {Object<string, string>} User-ID → Hex-Farbe
  */
 export function getChallengeColorMap(participants) {
   const list = Array.isArray(participants) ? participants : []
   const map = {}
   const used = new Set()
+  const pending = []
 
   for (const participant of list) {
     const id = String(participant?.id ?? '')
-    const start = hashString(id) % CHALLENGE_USER_COLORS.length
+    const primary = normalizeHexColor(participant?.primaryColor)
 
-    let index = start
-
-    for (let step = 0; step < CHALLENGE_USER_COLORS.length; step += 1) {
-      const candidate = (start + step) % CHALLENGE_USER_COLORS.length
-
-      if (!used.has(candidate)) {
-        index = candidate
-        break
-      }
+    if (primary) {
+      map[id] = primary
+      used.add(primary)
+    } else {
+      pending.push(id)
     }
+  }
 
-    used.add(index)
-    map[id] = CHALLENGE_USER_COLORS[index]
+  for (const id of pending) {
+    map[id] = pickFallbackColor(id, used)
   }
 
   return map
+}
+
+/**
+ * Sucht eine noch nicht verwendete Fallback-Farbe (Hash-Start, lineares
+ * Weiterschieben bei Kollisionen).
+ *
+ * @param {string} id User-ID
+ * @param {Set<string>} used Bereits vergebene Farben
+ * @returns {string} Hex-Farbe
+ */
+function pickFallbackColor(id, used) {
+  const start = hashString(id) % CHALLENGE_USER_COLORS.length
+
+  for (let step = 0; step < CHALLENGE_USER_COLORS.length; step += 1) {
+    const candidate = CHALLENGE_USER_COLORS[
+      (start + step) % CHALLENGE_USER_COLORS.length
+    ]
+
+    if (!used.has(candidate)) {
+      used.add(candidate)
+      return candidate
+    }
+  }
+
+  // Mehr Teilnehmer als Palettenfarben: Hash-Farbe als letzter Ausweg.
+  const fallback = CHALLENGE_USER_COLORS[start]
+
+  used.add(fallback)
+
+  return fallback
 }
 
 /**
@@ -123,6 +153,46 @@ function hashString(value) {
   }
 
   return Math.abs(hash)
+}
+
+/**
+ * Fasst chronologisch sortierte Einträge zu Phasen zusammen:
+ * Aufeinanderfolgende Einträge derselben Person docken zu einem Block an;
+ * wechselt die Person, beginnt eine neue Phase. `start` ist die kumulierte
+ * Menge aller früheren Einträge (für die X-Position im Ziel-Fortschritt).
+ *
+ * @param {Array<Object>} entries Chronologisch sortierte Einträge
+ * @returns {Array<{id: string, participantId: string, amount: number, start: number}>}
+ */
+export function getChallengePhaseBlocks(entries) {
+  const list = Array.isArray(entries) ? entries : []
+  const blocks = []
+  let cursor = 0
+
+  for (const entry of list) {
+    const amount = Number(entry?.amount)
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      continue
+    }
+
+    const last = blocks[blocks.length - 1]
+
+    if (last && last.participantId === entry.participantId) {
+      last.amount += amount
+    } else {
+      blocks.push({
+        id: entry.id,
+        participantId: entry.participantId,
+        amount,
+        start: cursor
+      })
+    }
+
+    cursor += amount
+  }
+
+  return blocks
 }
 
 /**
@@ -823,7 +893,8 @@ export function toCloudChallengeView(cloudChallenge, currentUserId) {
       name: participant.displayName,
       role: participant.role,
       acceptedAt: participant.acceptedAt,
-      hiddenAt: participant.hiddenAt ?? null
+      hiddenAt: participant.hiddenAt ?? null,
+      primaryColor: participant.primaryColor ?? null
     })
   )
 

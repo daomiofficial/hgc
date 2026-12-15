@@ -7,7 +7,7 @@
       :class="{ 'video-mini--expanded': expanded }"
       :style="panelStyle"
       role="dialog"
-      aria-label="Mini-Player"
+      :aria-label="$t('videoMiniPlayer.dialogAria')"
     >
       <header
         class="video-mini__head"
@@ -17,14 +17,14 @@
           class="video-mini__resize-handle"
           role="button"
           tabindex="0"
-          aria-label="Mini-Player vergrößern"
+          :aria-label="$t('videoMiniPlayer.maximize')"
           @pointerdown.stop="startResize($event, 'tl')"
         >
           <q-icon
             name="mdi-arrow-top-left-bottom-right"
             size="16px"
           />
-          <q-tooltip>Ziehen zum Vergrößern</q-tooltip>
+          <q-tooltip>{{ $t('videoMiniPlayer.dragToResize') }}</q-tooltip>
         </span>
 
         <q-icon
@@ -54,7 +54,7 @@
           round
           dense
           icon="close"
-          aria-label="Mini-Player schließen"
+          :aria-label="$t('videoMiniPlayer.close')"
           @pointerdown.stop
           @click.stop="handleClose"
         />

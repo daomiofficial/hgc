@@ -9,6 +9,7 @@ import {STORAGE_KEYS} from '@/services/storage/storageKeys'
 import {useStoreLanguageTexts} from '@/stores/i18n/storeLanguageTexts'
 import {useStoreIconLibrary} from '@/stores/icons/storeIconLibrary'
 import {useRLGPagesStore} from '@/stores/RLG/page-store'
+import {useDailiesPageStore} from '@/stores/dailiesPageStore'
 import {useRLGSettingsStore} from '@/stores/RLG/settings-store'
 import {useStoreQuestStatistics} from '@/stores/RLG/storeQuestStatistics'
 import {useStoreSleep} from '@/stores/RLG/storeSleep'
@@ -48,6 +49,7 @@ export async function reloadStoresForKeys(keys) {
   add(STORAGE_KEYS.iconLibrary, () => useStoreIconLibrary().loadStore())
   add(STORAGE_KEYS.rlgPage, () => useRLGPagesStore().loadStore())
   add(STORAGE_KEYS.rlgPages, () => useRLGPagesStore().loadStore())
+  add(STORAGE_KEYS.dailiesPage, () => useDailiesPageStore().loadStore())
   add(STORAGE_KEYS.rlgSettings, () => useRLGSettingsStore().loadStore())
   add(STORAGE_KEYS.questStatistics, () => useStoreQuestStatistics().loadStore())
   add(STORAGE_KEYS.sleep, () => useStoreSleep().loadStore())

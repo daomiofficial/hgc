@@ -15,10 +15,10 @@
             round
             icon="mdi-arrow-left-right"
             class="q-mr-xs toolbar-btn"
-            :aria-label="isWide ? 'Schmale Ansicht' : 'Volle Breite'"
+            :aria-label="isWide ? $t('musicLibraryPage.narrowView') : $t('musicLibraryPage.wideView')"
             @click="toggleWidth"
           >
-            <q-tooltip>{{ isWide ? 'Schmale Ansicht' : 'Volle Breite' }}</q-tooltip>
+            <q-tooltip>{{ isWide ? $t('musicLibraryPage.narrowView') : $t('musicLibraryPage.wideView') }}</q-tooltip>
           </q-btn>
 
           <MusicDisplaySettingsButton/>
@@ -31,9 +31,9 @@
             icon="mdi-album"
             to="/music"
             class="q-ml-xs toolbar-btn"
-            aria-label="Zur Music-Page"
+            :aria-label="$t('musicLibraryPage.toMusicPage')"
           >
-            <q-tooltip>Zur Music-Page</q-tooltip>
+            <q-tooltip>{{ $t('musicLibraryPage.toMusicPage') }}</q-tooltip>
           </q-btn>
         </template>
       </wrapper-header>

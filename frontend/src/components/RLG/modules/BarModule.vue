@@ -66,7 +66,7 @@ import {debounce} from 'quasar'
 import ColorInputField from "@/components/general/ColorInputField.vue";
 
 import {useRLGSettingsStore} from "@/stores/RLG/settings-store";
-import {useRLGPagesStore} from "@/stores/RLG/page-store";
+import {useModulePageStore} from "@/composables/useModuleInstance";
 import {contentMaxWidth} from "@/utils/layoutUtils";
 
 const props = defineProps({
@@ -80,10 +80,10 @@ const props = defineProps({
 
 // framework
 const rlgSettingsStore = useRLGSettingsStore()
-const rlgPagesStore = useRLGPagesStore()
+const modulePageStore = useModulePageStore()
 
 const modelData = computed(() => {
-  return rlgPagesStore.findModule(props.id)?.data?.[0] ?? {}
+  return modulePageStore.findModule(props.id)?.data?.[0] ?? {}
 })
 
 const windowWidth = ref(window.innerWidth)
@@ -119,7 +119,7 @@ onUnmounted(() => {
 watch(
   () => modelData.value.barValue,
   () => {
-    rlgPagesStore.saveStore()
+    modulePageStore.saveStore()
   },
 )
 
@@ -133,7 +133,7 @@ watch(
  */
 function updateBarColor(color) {
   modelData.value.barColor = color
-  rlgPagesStore.saveStore()
+  modulePageStore.saveStore()
 }
 
 // endregion

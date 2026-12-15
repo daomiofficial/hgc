@@ -2,9 +2,9 @@
   Gemeinsame Seite für einen Questlog (`/quests`, `/groceries`).
 
   Zeigt genau einen RLG-Questlog (über das Setting `settingKey` gewählt,
-  Fallback: erster vorhandener). Kopf wie `/rlg`: zwei Chevrons (noch ohne
-  Verknüpfung) und dazwischen das Zahnrad; dessen Menü enthält nur den
-  `QuestLogSelect`.
+  Fallback: erster vorhandener). Kopf wie `/rlg`: Chevrons wechseln zwischen
+  `/quests` und `/groceries` (ohne Wrap), dazwischen das Zahnrad; dessen Menü
+  enthält nur den `QuestLogSelect`.
 -->
 <template>
   <q-page>
@@ -18,15 +18,17 @@
       </q-banner>
 
       <div class="quest-log-page__head">
-        <!-- Konzept: Questlog links/rechts wechseln – noch ohne Verknüpfung. -->
+        <!-- Seitennavigation: /quests ↔ /groceries, ohne Wrap. -->
         <div class="quest-log-page__nav-slot">
           <q-btn
+            v-if="canGoPrevious"
             class="toolbar-btn quest-log-page__nav"
             round
             unelevated
             size="12px"
             icon="mdi-chevron-left"
             :aria-label="$t('RLGPage.quests.questLogPrevious')"
+            @click="goPreviousPage"
           >
             <q-tooltip :delay="500">{{ $t('RLGPage.quests.questLogPrevious') }}</q-tooltip>
           </q-btn>
@@ -58,12 +60,14 @@
 
         <div class="quest-log-page__nav-slot">
           <q-btn
+            v-if="canGoNext"
             class="toolbar-btn quest-log-page__nav"
             round
             unelevated
             size="12px"
             icon="mdi-chevron-right"
             :aria-label="$t('RLGPage.quests.questLogNext')"
+            @click="goNextPage"
           >
             <q-tooltip :delay="500">{{ $t('RLGPage.quests.questLogNext') }}</q-tooltip>
           </q-btn>
@@ -71,9 +75,12 @@
       </div>
 
       <div class="quest-log-page__log">
-        <QuestsModule
+        <ModuleSelector
           v-if="mainQuestLog"
+          type="quests"
           :id="mainQuestLog.id"
+          :data="mainQuestLog.data"
+          index="0"
         />
 
         <q-card v-else class="quest-log-page__empty">
@@ -86,8 +93,9 @@
 
 <script setup>
 import {computed, ref} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
 
-import QuestsModule from '@/components/RLG/modules/QuestsModule.vue'
+import ModuleSelector from '@/components/RLG/ModuleSelector.vue'
 import QuestLogSelect from '@/components/RLG/QuestLogSelect.vue'
 import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import {useQuestLogs} from '@/composables/useQuestLogs'
@@ -112,6 +120,42 @@ const props = defineProps({
 })
 
 const {mainQuestLog} = useQuestLogs(props.settingKey)
+
+const route = useRoute()
+const router = useRouter()
+const QUEST_LOG_PAGES = ['/quests', '/groceries']
+// Aliase auf die kanonischen Seiten abbilden, damit die Chevrons auch bei
+// `/todo`, `/tasks` & Co. funktionieren.
+const QUEST_LOG_ALIASES = {
+  '/questlog': '/quests',
+  '/quest-log': '/quests',
+  '/quest': '/quests',
+  '/quest-logs': '/quests',
+  '/todo': '/quests',
+  '/tasks': '/quests'
+}
+const currentPageIndex = computed(
+  () => QUEST_LOG_PAGES.indexOf(
+    QUEST_LOG_ALIASES[route.path] ?? route.path
+  )
+)
+const canGoPrevious = computed(() => currentPageIndex.value > 0)
+const canGoNext = computed(
+  () => currentPageIndex.value >= 0 &&
+    currentPageIndex.value < QUEST_LOG_PAGES.length - 1
+)
+
+function goPreviousPage() {
+  if (canGoPrevious.value) {
+    router.push(QUEST_LOG_PAGES[currentPageIndex.value - 1])
+  }
+}
+
+function goNextPage() {
+  if (canGoNext.value) {
+    router.push(QUEST_LOG_PAGES[currentPageIndex.value + 1])
+  }
+}
 
 const pagesStore = useRLGPagesStore()
 const dataProtected = computed(() =>

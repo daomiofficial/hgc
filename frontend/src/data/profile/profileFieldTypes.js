@@ -27,7 +27,7 @@ export const PROFILE_FIELD_TYPES = [
     id: 'points',
     label: 'Charakterpunkte',
     icon: 'mdi-radar',
-    description: 'Punkte aus Skill-Stufen – nach Eigenschaften verteilt.'
+    description: 'Punkte aus Skill-Level – nach Eigenschaften verteilt.'
   },
   {
     id: 'skilltrees',
