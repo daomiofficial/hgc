@@ -11,6 +11,7 @@
       <VideoLibraryContent
         :active-video-id="activeVideo?.youtubeId || activeVideo?.id || null"
         @select-video="selectVideo"
+        @playback-list="playbackList = $event"
       />
     </wrapper-card>
 
@@ -18,9 +19,12 @@
     <wrapper-card width="full" mobile-full>
       <div class="video-library__player-slot">
         <VideoPlayer
+          ref="playerRef"
           :video="activeVideo"
           :autoplay="false"
           :auto-mini-play-token="playToken"
+          @previous="playSiblingVideo(-1)"
+          @next="playSiblingVideo(1)"
           auto-mini
         />
       </div>
@@ -30,7 +34,7 @@
 
 <script setup>
 // region IMPORTS
-import {ref, watch} from 'vue'
+import {nextTick, onMounted, ref, watch} from 'vue'
 
 import WrapperCard from "@/components/wrapper/WrapperCard.vue";
 import WrapperHeader from "@/components/wrapper/WrapperHeader.vue";
@@ -40,12 +44,22 @@ import VideoLibrarySettingsButton from '@/components/video-library/VideoLibraryS
 import VideoPlayer from '@/components/VideoPlayer.vue'
 
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
+import {isSameVideo, useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 // endregion
 
 // region VARIABLES
 const storeVideoLibrary = useStoreVideoLibrary()
+const {consumePendingReturn} = useVideoMiniPlayer()
 
-const activeVideo = ref(storeVideoLibrary.videos[0] ?? null)
+// Rückkehr aus dem globalen Mini-Player ("Zurück zu Video Library"):
+// dasselbe Video an derselben Stelle und im selben Play-Zustand fortsetzen.
+const restoredMiniReturn = consumePendingReturn()
+
+const playerRef = ref(null)
+const activeVideo = ref(
+  restoredMiniReturn?.video ?? storeVideoLibrary.videos[0] ?? null
+)
+const playbackList = ref([])
 const playToken = ref(0)
 
 watch(
@@ -60,7 +74,20 @@ watch(
 // endregion
 
 // region LIFECYCLE HOOKS
-//
+
+onMounted(() => {
+  if (!restoredMiniReturn) {
+    return
+  }
+
+  nextTick(() => {
+    playerRef.value?.resumeFromMiniPlayer?.({
+      currentTime: restoredMiniReturn.currentTime,
+      playing: restoredMiniReturn.playing
+    })
+  })
+})
+
 // endregion
 
 // region FUNCTIONS
@@ -69,6 +96,30 @@ watch(
 function selectVideo(video) {
   activeVideo.value = video
   playToken.value += 1
+}
+
+// Overlay-Pfeile/Kurztasten: durch die sichtbare Liste oben blättern und
+// das Zielvideo im aktuellen Modus (groß, Fullscreen oder Mini) starten.
+function playSiblingVideo(direction) {
+  const list = playbackList.value
+
+  if (!list.length) {
+    return
+  }
+
+  const currentIndex = list.findIndex(video =>
+    isSameVideo(video, activeVideo.value)
+  )
+  const target = currentIndex === -1
+    ? list[direction > 0 ? 0 : list.length - 1]
+    : list[currentIndex + direction]
+
+  if (!target) {
+    return
+  }
+
+  activeVideo.value = target
+  playerRef.value?.playWhenReady?.()
 }
 
 // endregion

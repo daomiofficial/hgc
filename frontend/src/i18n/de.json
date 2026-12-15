@@ -725,7 +725,8 @@
     "unsupported": "Dieses Gerät unterstützt keine Ordner-Freigabe über den Browser. Offline-Dateien können hier nicht verbunden werden.",
     "kinds": {
       "video": "Video-Ordner",
-      "music": "Musik-Ordner"
+      "music": "Musik-Ordner",
+      "backup": "Backup-Ordner"
     },
     "tooltip": {
       "video": "Videos",
@@ -800,6 +801,7 @@
       "visit": "Besuchen"
     },
     "sources": {
+      "actions": "Aktionen",
       "add": "Quelle hinzufügen",
       "allSources": "Alle Quellen",
       "kind": "Typ",
@@ -825,6 +827,7 @@
       "editorNew": "Neue Quelle",
       "empty": "Noch keine Quellen. Füge deine erste Quelle hinzu, um deine eigene Sammlung zu starten.",
       "intro": "Deine persönliche Sammlung von Quellen. Füge Links hinzu, die du behalten möchtest, und öffne sie direkt.",
+      "lockEdit": "Ansicht sperren",
       "name": "Name",
       "newSource": "Neue Quelle",
       "noResults": "Keine passenden Quellen gefunden.",
@@ -843,10 +846,16 @@
       "sortName": "Name",
       "title": "Quellen",
       "uncategorized": "Ohne Kategorie",
+      "unlockEdit": "Bearbeiten entsperren",
       "url": "URL",
       "urlHint": "https://beispiel.de",
       "urlInvalid": "Bitte eine gültige http(s)-URL eingeben.",
-      "visit": "Besuchen"
+      "visit": "Besuchen",
+      "settings": {
+        "title": "Quellen-Einstellungen",
+        "linkOnlyByButton": "Link nur über Verweis-Button öffnen",
+        "linkOnlyByButtonHint": "Aus: Der ganze Listeneintrag ist klickbar (YouTube im Mini-Player, externe Seiten im neuen Tab). An: Links öffnen sich nur über den Verweis-Button."
+      }
     },
     "yoga": {
       "title": "Yoga"
@@ -1073,13 +1082,43 @@
     },
     "sync": {
       "signedOut": "Nicht angemeldet – Sync ist optional.",
+      "localBackup": "Auto-Backup",
+      "localBackupHint": "Sichert alle Bereiche automatisch als vollständiges Backup in den verbundenen lokalen Ordner (per FSA). Läuft bei Änderungen und im gewählten Intervall; mehrere Stände bleiben erhalten.",
+      "localBackupFolder": "Backup-Ordner",
+
+      "localBackupFolderConnected": "Ordner: {name}",
+      "localBackupNoFolder": "Kein Backup-Ordner verbunden.",
+      "localBackupChooseFolder": "Ordner wählen",
+      "localBackupConnectFolder": "Ordner verbinden",
+      "localBackupChangeFolder": "Ordner wechseln",
+      "localBackupInterval": "Intervall",
+      "localBackupKeep": "Backups behalten",
+      "localBackupKeepOption": "{count} Backups",
+      "localBackupRun": "Jetzt sichern",
+      "localBackupNever": "Noch kein Backup in dieser Sitzung.",
+      "localAutoSync": "Auto-Sync to Local",
+      "localAutoSyncSoon": "Bald",
+      "localAutoSyncNever": "Noch kein lokaler Abgleich in dieser Sitzung.",
+      "localAutoSyncRun": "Jetzt lokal abgleichen",
+      "localAutoSyncInterval": "Abgleich-Intervall",
+      "localAutoSyncHint": "Gleiche Zähler-/Merge-Logik wie der Cloud-Sync, aber mit dem lokalen Backup-Ordner: Änderungen werden hochgeladen, heruntergeladen und bei beidseitigen Änderungen per Dreier-Merge zusammengeführt.",
+      "autoServer": "Auto-Sync to Server",
+      "layerSettings": "Einstellungen",
+      "localBackupIntervals": {
+        "5m": "5 Minuten",
+        "15m": "15 Minuten",
+        "hourly": "Stündlich",
+        "daily": "Täglich",
+        "weekly": "Wöchentlich"
+      },
       "historyLimit": "Rückgängig-/Wiederholen-Schritte",
       "historyLimitHint": "Verlauf für Strg+Z / Strg+Y (1–100) – gilt für Skilltree und Storyline, wird synchronisiert.",
       "auto": "Auto-Sync",
       "autoHint": "Synchronisiert automatisch bei Änderungen (kurz entprellt), beim Weggehen und beim Start. Nur mit Anmeldung – sonst bleibt alles lokal.",
       "run": "Jetzt synchronisieren",
       "runBlocked": "Auto-Sync ist aktiv – läuft automatisch. Ausschalten, um manuell (mit Dialogen) zu synchronisieren.",
-      "log": "Protokoll",
+      "log": "Sync-Protokoll",
+      "logButton": "Protokoll",
       "logNew": "neu",
       "logEmpty": "Noch kein Lauf in dieser Sitzung.",
       "logChecking": "wird geprüft …",
@@ -1597,6 +1636,7 @@
     "musicPlayer": "Musikplayer",
     "miniPlayer": "Im Mini-Player öffnen",
     "exitMiniPlayer": "Zurück zum Player",
+    "backToPage": "Zurück zu {page}",
     "fullscreen": "Vollbild",
     "exitFullscreen": "Vollbild beenden",
     "fullscreenToMini": "Zum Mini-Player",

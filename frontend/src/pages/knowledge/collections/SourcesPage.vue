@@ -5,6 +5,10 @@
       enable-back-button
       back-button-route-to="/knowledge"
     >
+      <template #actions>
+        <SourcesSettingsButton />
+      </template>
+
       <template #info>
         <div class="text-body2 text-left">
           {{ $t('knowledge.sources.intro') }}
@@ -182,6 +186,22 @@
                   : $t('knowledge.sources.sortAscending') }}
               </q-tooltip>
             </q-btn>
+
+            <BtnWrapper
+              :icon="editMode ? 'mdi-lock-open-variant-outline' : 'mdi-lock-outline'"
+              :size="36"
+              icon-size="18px"
+              :aria-label="editMode
+                ? $t('knowledge.sources.lockEdit')
+                : $t('knowledge.sources.unlockEdit')"
+              @click="toggleEditMode"
+            >
+              <q-tooltip>
+                {{ editMode
+                  ? $t('knowledge.sources.lockEdit')
+                  : $t('knowledge.sources.unlockEdit') }}
+              </q-tooltip>
+            </BtnWrapper>
           </div>
 
           <!-- Quellenliste (Suche + Kategorie-Filter + Sortierung) -->
@@ -189,41 +209,41 @@
         <template v-for="source in filteredSources" :key="source.id">
 
           <!-- Quelle -->
-          <q-item>
+          <q-item
+            :clickable="!linkOnlyByButton"
+            @click="openSourceLink(source)"
+          >
             <q-item-section avatar>
               <q-icon name="link" color="primary" size="xs"/>
             </q-item-section>
 
             <q-item-section>
+              <div class="source-meta-overline">
+                <q-icon
+                  v-if="source.provider"
+                  :name="providerIcon(source.provider)"
+                  size="12px"
+                  class="source-meta-icon"
+                  :title="providerLabel(source.provider)"
+                  role="img"
+                  :aria-label="providerLabel(source.provider)"
+                />
+                <q-icon
+                  v-if="source.kind"
+                  :name="kindIcon(source.kind)"
+                  size="12px"
+                  class="source-meta-icon"
+                  :title="kindLabel(source.kind)"
+                  role="img"
+                  :aria-label="kindLabel(source.kind)"
+                />
+                <span class="source-meta-overline__category">
+                  {{ source.category || $t('knowledge.sources.uncategorized') }}
+                </span>
+              </div>
+
               <q-item-label>
                 <span class="source-name">{{ source.name }}</span>
-                <q-badge
-                  v-if="source.kind"
-                  class="source-kind-badge"
-                  outline
-                  color="primary"
-                >
-                  <q-icon :name="kindIcon(source.kind)" size="11px" class="q-mr-xs" />
-                  {{ kindLabel(source.kind) }}
-                </q-badge>
-
-                <q-badge
-                  v-if="source.provider"
-                  class="source-provider-badge"
-                  outline
-                  color="grey-7"
-                >
-                  {{ providerLabel(source.provider) }}
-                </q-badge>
-
-                <q-badge
-                  v-if="source.category"
-                  class="source-category"
-                  outline
-                  color="primary"
-                >
-                  {{ source.category }}
-                </q-badge>
 
                 <q-badge
                   v-if="skillTagsOf(source).length"
@@ -240,46 +260,102 @@
               </q-item-label>
 
               <q-item-label
-                v-if="source.description || sortKey === 'createdAt'"
+                v-if="source.description"
                 caption
+                class="source-description"
               >
-                <template v-if="sortKey === 'createdAt'">{{ formatDate(source.createdAt) }}</template>
-                <template v-if="sortKey === 'createdAt' && source.description"> · </template>
-                <template v-if="source.description">{{ source.description }}</template>
+                {{ source.description }}
               </q-item-label>
 
-              <q-item-label caption class="ellipsis">{{ source.url }}</q-item-label>
+              <q-item-label caption class="ellipsis source-url">{{ source.url }}</q-item-label>
             </q-item-section>
 
-            <q-item-section side>
-              <div class="row q-gutter-xs">
-                <q-btn
-                  class="toolbar-btn"
-                  flat round dense
-                  icon="open_in_new"
-                  :href="source.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  :aria-label="$t('knowledge.sources.visit')"
-                  @click="store.markSourceUsed(source.id)"
-                />
+            <q-item-section side top>
+              <div class="source-item-side">
+                <span
+                  v-if="sortKey === 'createdAt'"
+                  class="source-date"
+                >
+                  {{ formatDate(source.createdAt) }}
+                </span>
 
-                <q-btn
-                  class="toolbar-btn"
-                  flat round dense
-                  icon="edit"
-                  :aria-label="$t('knowledge.sources.edit')"
-                  @click="openEditDialog(source)"
-                />
+                <div class="row q-gutter-xs">
+                  <q-btn
+                    v-if="linkOnlyByButton"
+                    class="toolbar-btn"
+                    flat round dense
+                    icon="open_in_new"
+                    :href="source.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    :aria-label="$t('knowledge.sources.visit')"
+                    @click.stop="store.markSourceUsed(source.id)"
+                  />
 
-                <q-btn
-                  class="toolbar-btn"
-                  flat round dense
-                  icon="delete"
-                  color="negative"
-                  :aria-label="$t('knowledge.sources.delete')"
-                  @click="openDeleteDialog(source)"
-                />
+                  <BtnWrapper
+                    v-if="!editMode"
+                    icon="mdi-dots-vertical"
+                    :size="28"
+                    icon-size="18px"
+                    :aria-label="$t('knowledge.sources.actions')"
+                    @click.stop="toggleRowMenu(source.id)"
+                  >
+                    <q-tooltip>{{ $t('knowledge.sources.actions') }}</q-tooltip>
+
+                    <QMenuWrapper
+                      :model-value="rowMenuOpenId === source.id"
+                      no-parent-event
+                      anchor="bottom right"
+                      self="top right"
+                      @update:model-value="value => setRowMenuOpen(source.id, value)"
+                    >
+                      <q-list dense style="min-width: 170px">
+                        <q-item
+                          clickable
+                          @click.stop="openEditFromRowMenu(source)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="edit" />
+                          </q-item-section>
+                          <q-item-section>
+                            {{ $t('knowledge.sources.edit') }}
+                          </q-item-section>
+                        </q-item>
+
+                        <q-item
+                          clickable
+                          @click.stop="openDeleteFromRowMenu(source)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="delete" color="negative" />
+                          </q-item-section>
+                          <q-item-section>
+                            {{ $t('knowledge.sources.delete') }}
+                          </q-item-section>
+                        </q-item>
+                      </q-list>
+                    </QMenuWrapper>
+                  </BtnWrapper>
+
+                  <template v-else>
+                    <q-btn
+                      class="toolbar-btn"
+                      flat round dense
+                      icon="edit"
+                      :aria-label="$t('knowledge.sources.edit')"
+                      @click.stop="openEditDialog(source)"
+                    />
+
+                    <q-btn
+                      class="toolbar-btn"
+                      flat round dense
+                      icon="delete"
+                      color="negative"
+                      :aria-label="$t('knowledge.sources.delete')"
+                      @click.stop="openDeleteDialog(source)"
+                    />
+                  </template>
+                </div>
               </div>
             </q-item-section>
           </q-item>
@@ -493,7 +569,10 @@ import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 import MediaFileTree from '@/components/files/MediaFileTree.vue'
 import FileSearchInput from '@/components/files/FileSearchInput.vue'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
+import SourcesSettingsButton from '@/components/sources/SourcesSettingsButton.vue'
 
 import {
   SOURCE_KIND_VALUES,
@@ -502,15 +581,20 @@ import {
   normalizeSourceUrl,
   useStoreSources
 } from '@/stores/sources/storeSources'
+import {useStoreConfig} from '@/stores/storeConfig'
 import {isSkillTag, skillIdFromTag} from '@/services/skilltree/skillSources'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
+import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
+import {extractYouTubeId} from '@/utils/youtube'
 
 // VARIABLES
 // store
 const store = useStoreSources()
 const {sources} = storeToRefs(store)
+const configStore = useStoreConfig()
+const {openMiniPlayer} = useVideoMiniPlayer()
 
 // Skill-Namen für die `skill:<nodeId>`-Chips (lazy über den Skilltree-Store).
 const skillTreeStore = useSkillTreeStore()
@@ -529,6 +613,11 @@ const selectedProvider = ref('')
 const selectedCategory = ref(null)
 const sortKey = ref('createdAt')
 const sortDesc = ref(true)
+const editMode = ref(false)
+const rowMenuOpenId = ref('')
+const linkOnlyByButton = computed(
+  () => configStore.settings.sourcesLinkOnlyByButton === true
+)
 
 // dialogs
 const showAddMenu = ref(false)
@@ -597,6 +686,13 @@ function kindLabel(value) {
 
 function providerLabel(value) {
   return t(`knowledge.sources.providers.${value}`)
+}
+
+function providerIcon(value) {
+  return {
+    youtube: 'mdi-youtube',
+    web: 'mdi-web'
+  }[value] || 'mdi-web'
 }
 
 function kindIcon(value) {
@@ -853,6 +949,33 @@ function toggleSortDirection() {
   sortDesc.value = !sortDesc.value
 }
 
+function toggleEditMode() {
+  editMode.value = !editMode.value
+  rowMenuOpenId.value = ''
+}
+
+function toggleRowMenu(sourceId) {
+  rowMenuOpenId.value = rowMenuOpenId.value === sourceId ? '' : sourceId
+}
+
+function setRowMenuOpen(sourceId, open) {
+  if (open) {
+    rowMenuOpenId.value = sourceId
+  } else if (rowMenuOpenId.value === sourceId) {
+    rowMenuOpenId.value = ''
+  }
+}
+
+function openEditFromRowMenu(source) {
+  rowMenuOpenId.value = ''
+  openEditDialog(source)
+}
+
+function openDeleteFromRowMenu(source) {
+  rowMenuOpenId.value = ''
+  openDeleteDialog(source)
+}
+
 function formatDate(timestamp) {
   return new Date(timestamp).toLocaleDateString()
 }
@@ -1050,15 +1173,46 @@ function saveSource() {
   showEditor.value = false
 }
 
+function youTubeVideoForSource(source) {
+  const youtubeId = extractYouTubeId(source.externalId) ||
+    extractYouTubeId(source.url)
+
+  if (!youtubeId) {
+    return null
+  }
+
+  return {
+    id: source.id,
+    name: source.name,
+    youtubeId,
+    url: source.url
+  }
+}
+
+// Listeneintrag: YouTube-Videos starten im globalen Mini-Player (wie in der
+// Video Library), alles andere öffnet extern im neuen Tab.
+function openSourceLink(source) {
+  if (!source?.url) {
+    return
+  }
+
+  store.markSourceUsed(source.id)
+
+  const video = youTubeVideoForSource(source)
+
+  if (video && openMiniPlayer(video, {autoplay: true})) {
+    return
+  }
+
+  window.open(source.url, '_blank', 'noopener,noreferrer')
+}
+
 function openFirstResult() {
   if (!search.value.trim() || !filteredSources.value.length) {
     return
   }
 
-  const source = filteredSources.value[0]
-
-  store.markSourceUsed(source.id)
-  window.open(source.url, '_blank', 'noopener,noreferrer')
+  openSourceLink(filteredSources.value[0])
 }
 
 function openDeleteDialog(source) {
@@ -1151,19 +1305,52 @@ onMounted(async () => {
   min-width: 0;
 }
 
+.source-meta-overline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  margin-bottom: 2px;
+
+  font-size: 9px;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+
+  opacity: 0.6;
+}
+
+.source-meta-icon {
+  flex: 0 0 auto;
+}
+
+.source-meta-overline__category {
+  font-weight: 400;
+}
+
 .source-name {
   overflow-wrap: anywhere;
 }
 
-.source-kind-badge,
-.source-provider-badge,
-.source-category {
-  margin-left: 6px;
-  vertical-align: middle;
+.source-description {
+  font-size: 11px;
 }
 
-.source-provider-badge {
-  opacity: 0.85;
+.source-url {
+  opacity: 0.5;
+}
+
+.source-item-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.source-date {
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Skill-Verknüpfung: bewusst anders als die Kategorie (Icon + Primärfarbe). */

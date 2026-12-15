@@ -4,8 +4,11 @@
  * Ziele:
  * - höchstens zwei Videos gleichzeitig abspielen (CPU/iframes),
  * - beim dritten Start das älteste pausieren,
- * - Tastatur (Leertaste/Pfeile) nur am zuletzt aktiven Player,
- * - alle pausieren, wenn der Tab in den Hintergrund geht.
+ * - Tastatur (Leertaste/Pfeile) nur am zuletzt aktiven Player.
+ *
+ * Tab-/Browser-Hintergrund pausiert Videos bewusst NICHT: Die Wiedergabe
+ * läuft weiter (z. B. Audio beim Tab-Wechsel). Browser drosseln höchstens
+ * Timer, nicht das laufende <video>/den YouTube-iframe.
  *
  * Die Player registrieren sich beim Mount und melden play/pause. Der
  * Manager kennt keine Stores und keine UI – nur Pause-Funktionen.
@@ -77,12 +80,4 @@ export function pauseAllVideoPlayers() {
   for (const entry of players.values()) {
     entry.pause?.()
   }
-}
-
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      pauseAllVideoPlayers()
-    }
-  })
 }

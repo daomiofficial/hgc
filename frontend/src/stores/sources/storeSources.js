@@ -54,25 +54,60 @@ export const useStoreSources = defineStore(
 
     // region FUNCTIONS
 
-    async function loadStore() {
-      await ensureOnlineLibraryMigration().catch(error => {
-        console.error(
-          'Online-Migration der Quellen fehlgeschlagen:',
-          error
-        )
-      })
+    let loadPromise = null
 
-      const stored = await storageService.load(STORAGE_KEYS.sources)
+    function loadStore() {
+      if (!loadPromise) {
+        loadPromise = (async () => {
+          await ensureOnlineLibraryMigration().catch(error => {
+            console.error(
+              'Online-Migration der Quellen fehlgeschlagen:',
+              error
+            )
+          })
 
-      if (!Array.isArray(stored)) {
-        return
+          const stored = await storageService.load(STORAGE_KEYS.sources)
+
+          if (!Array.isArray(stored)) {
+            return
+          }
+
+          const normalized = stored.map(normalizeSource)
+
+          sources.value = normalized
+
+          // Altbestände/Importe einmal im neuen Schema persistieren, damit
+          // ein späterer Sync-Push keine unnormalisierten Daten hochlädt.
+          if (JSON.stringify(normalized) !== JSON.stringify(stored)) {
+            try {
+              await storageService.save(
+                STORAGE_KEYS.sources,
+                normalized,
+                null,
+                {silent: true}
+              )
+            } catch (error) {
+              console.error(
+                'Normalisierte Quellen konnten nicht gespeichert werden:',
+                error
+              )
+            }
+          }
+        })().finally(() => {
+          loadPromise = null
+        })
       }
 
-      sources.value = stored.map(normalizeSource)
+      return loadPromise
     }
 
-    async function saveStore() {
-      await storageService.save(STORAGE_KEYS.sources, sources.value)
+    async function saveStore({silent = false} = {}) {
+      await storageService.save(
+        STORAGE_KEYS.sources,
+        sources.value,
+        null,
+        {silent}
+      )
     }
 
     function resetStore() {
@@ -175,7 +210,11 @@ export const useStoreSources = defineStore(
         const existing = sources.value.find(source =>
           source.id === probe.id ||
           (externalKey && sourceExternalKey(source) === externalKey) ||
-          (urlKey && sourceUrlKey(source.url) === urlKey)
+          (
+            urlKey &&
+            source.kind === probe.kind &&
+            sourceUrlKey(source.url) === urlKey
+          )
         )
 
         if (existing) {

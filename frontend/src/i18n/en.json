@@ -725,7 +725,8 @@
     "unsupported": "This device does not support folder access through the browser. Offline files cannot be connected here.",
     "kinds": {
       "video": "Video folder",
-      "music": "Music folder"
+      "music": "Music folder",
+      "backup": "Backup folder"
     },
     "tooltip": {
       "video": "Videos",
@@ -800,6 +801,7 @@
       "visit": "Visit"
     },
     "sources": {
+      "actions": "Actions",
       "add": "Add source",
       "allSources": "All sources",
       "kind": "Type",
@@ -825,6 +827,7 @@
       "editorNew": "New source",
       "empty": "No sources yet. Add your first source to start your own collection.",
       "intro": "Your personal collection of sources. Add links you want to keep and open them directly.",
+      "lockEdit": "Lock view mode",
       "name": "Name",
       "newSource": "New source",
       "noResults": "No matching sources.",
@@ -843,10 +846,16 @@
       "sortName": "Name",
       "title": "Sources",
       "uncategorized": "Uncategorized",
+      "unlockEdit": "Unlock editing",
       "url": "URL",
       "urlHint": "https://example.com",
       "urlInvalid": "Please enter a valid http(s) URL.",
-      "visit": "Visit"
+      "visit": "Visit",
+      "settings": {
+        "title": "Sources settings",
+        "linkOnlyByButton": "Open links only via visit button",
+        "linkOnlyByButtonHint": "Off: The whole list entry is clickable (YouTube in the mini player, external pages in a new tab). On: Links open only via the visit button."
+      }
     },
     "yoga": {
       "title": "Yoga"
@@ -1073,13 +1082,43 @@
     },
     "sync": {
       "signedOut": "Not signed in – sync is optional.",
+      "localBackup": "Auto backup",
+      "localBackupHint": "Automatically saves all areas as a full backup into the connected local folder (via FSA). Runs on changes and at the chosen interval; multiple snapshots are kept.",
+      "localBackupFolder": "Backup folder",
+
+      "localBackupFolderConnected": "Folder: {name}",
+      "localBackupNoFolder": "No backup folder connected.",
+      "localBackupChooseFolder": "Choose folder",
+      "localBackupConnectFolder": "Connect folder",
+      "localBackupChangeFolder": "Change folder",
+      "localBackupInterval": "Interval",
+      "localBackupKeep": "Keep backups",
+      "localBackupKeepOption": "{count} backups",
+      "localBackupRun": "Back up now",
+      "localBackupNever": "No backup in this session yet.",
+      "localAutoSync": "Auto sync to local",
+      "localAutoSyncSoon": "Soon",
+      "localAutoSyncNever": "No local sync in this session yet.",
+      "localAutoSyncRun": "Sync local now",
+      "localAutoSyncInterval": "Sync interval",
+      "localAutoSyncHint": "Same counter/merge logic as cloud sync, but with the local backup folder: changes are uploaded, downloaded and three-way merged when both sides changed.",
+      "autoServer": "Auto sync to server",
+      "layerSettings": "Settings",
+      "localBackupIntervals": {
+        "5m": "5 minutes",
+        "15m": "15 minutes",
+        "hourly": "Hourly",
+        "daily": "Daily",
+        "weekly": "Weekly"
+      },
       "historyLimit": "Undo/redo steps",
       "historyLimitHint": "History for Ctrl+Z / Ctrl+Y (1–100) – applies to Skilltree and Storyline, synced.",
       "auto": "Auto-sync",
       "autoHint": "Syncs automatically on changes (briefly debounced), when leaving and on start. Sign-in required – otherwise everything stays local.",
       "run": "Sync now",
       "runBlocked": "Auto-sync is active – it runs automatically. Turn it off to sync manually (with dialogs).",
-      "log": "Log",
+      "log": "Sync log",
+      "logButton": "Log",
       "logNew": "new",
       "logEmpty": "No run in this session yet.",
       "logChecking": "checking …",
@@ -1597,6 +1636,7 @@
     "musicPlayer": "Music player",
     "miniPlayer": "Open in mini player",
     "exitMiniPlayer": "Back to player",
+    "backToPage": "Back to {page}",
     "fullscreen": "Fullscreen",
     "exitFullscreen": "Exit fullscreen",
     "fullscreenToMini": "To mini player",

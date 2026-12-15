@@ -13,6 +13,20 @@
         class="video-mini__head"
         @pointerdown="startDrag"
       >
+        <span
+          class="video-mini__resize-handle"
+          role="button"
+          tabindex="0"
+          aria-label="Mini-Player vergrößern"
+          @pointerdown.stop="startResize($event, 'tl')"
+        >
+          <q-icon
+            name="mdi-arrow-top-left-bottom-right"
+            size="16px"
+          />
+          <q-tooltip>Ziehen zum Vergrößern</q-tooltip>
+        </span>
+
         <q-icon
           name="mdi-picture-in-picture-bottom-right"
           size="16px"
@@ -21,17 +35,17 @@
         <span class="video-mini__title">{{ title }}</span>
 
         <q-btn
-          v-if="canReturnToSource"
+          v-if="canReturnToSource || canReturnToOrigin"
           class="video-mini__head-btn toolbar-btn"
           flat
           round
           dense
           icon="mdi-arrow-expand"
-          aria-label="Zurück zum Player"
+          :aria-label="returnLabel"
           @pointerdown.stop
           @click.stop="handleReturn"
         >
-          <q-tooltip>Zurück zum Player</q-tooltip>
+          <q-tooltip>{{ returnLabel }}</q-tooltip>
         </q-btn>
 
         <q-btn
@@ -72,11 +86,14 @@
 
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {useRouter} from 'vue-router'
 
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {gestureService} from '@/services/ui/gestureService'
+import {i18n} from '@/boot/i18n'
+import {resolveAppRouteLabel} from '@/data/appRoutes'
 
 const {
   isOpen,
@@ -84,12 +101,17 @@ const {
   autoplay,
   startTime,
   playbackRate,
+  originPath,
   canReturnToSource,
+  canReturnToOrigin,
   closeMiniPlayer,
   registerMiniPlayerState,
-  exitMiniToSource,
+  returnFromMini,
   handOffToStage
 } = useVideoMiniPlayer()
+
+const router = useRouter()
+const t = i18n.global.t
 
 // Musik-Leiste (Audio-Player) sitzt unten mittig – Mini rutscht darüber.
 const {isPlayerVisible: isMusicPlayerVisible} = useMusicPlayer()
@@ -144,6 +166,18 @@ function heightFor(value) {
 const title = computed(
   () => activeVideo.value?.name || activeVideo.value?.title || 'Video'
 )
+
+// Auf derselben Seite: "Zurück zum Player". Nach Seitenwechsel: zurück zur
+// Ursprungsseite (z. B. "Zurück zu Video Library").
+const returnLabel = computed(() => {
+  if (canReturnToOrigin.value && originPath.value) {
+    return t('videoPlayer.backToPage', {
+      page: resolveAppRouteLabel(originPath.value)
+    })
+  }
+
+  return t('videoPlayer.exitMiniPlayer')
+})
 
 const panelStyle = computed(() => {
   if (expanded.value) {
@@ -365,7 +399,12 @@ function handleReturn() {
   const state = playerRef.value?.getPlaybackState?.() ?? null
 
   playerRef.value?.pause?.()
-  exitMiniToSource(state)
+
+  const targetPath = returnFromMini(state)
+
+  if (targetPath) {
+    router.push(targetPath)
+  }
 }
 
 /**
@@ -554,6 +593,30 @@ onBeforeUnmount(() => {
   }
 }
 
+/* Sichtbarer Drag-Griff oben links: zieht den Mini diagonal größer/kleiner. */
+.video-mini__resize-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+
+  color: inherit;
+  opacity: 0.7;
+  cursor: nwse-resize;
+  touch-action: none;
+
+  transition: opacity 0.15s ease, background 0.15s ease;
+
+  &:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+
 .video-mini__title {
   flex: 1;
   min-width: 0;
@@ -615,7 +678,8 @@ onBeforeUnmount(() => {
   object-fit: contain;
 }
 
-.video-mini--expanded .video-mini__handle {
+.video-mini--expanded .video-mini__handle,
+.video-mini--expanded .video-mini__resize-handle {
   display: none;
 }
 

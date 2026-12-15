@@ -103,6 +103,10 @@ function normalizeTrimmedString(value) {
 }
 
 function normalizeOptionalNumber(value, integer = false) {
+  if (value === null || value === undefined || value === '') {
+    return null
+  }
+
   const number = Number(value)
 
   if (!Number.isFinite(number)) {
@@ -176,6 +180,61 @@ function normalizeSubLink(subLink) {
   }
 }
 
+/**
+ * Alte/importierte Unterlinks können Duplikate enthalten; gleiche
+ * Name+URL werden zusammengeführt, vorhandene Beschreibung bleibt.
+ */
+function normalizeSubLinkList(value) {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  const byKey = new Map()
+
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') {
+      continue
+    }
+
+    const subLink = normalizeSubLink(raw)
+
+    if (!subLink.name || !subLink.url) {
+      continue
+    }
+
+    const key = `${subLink.name.toLowerCase()}|${subLink.url}`
+
+    if (!byKey.has(key)) {
+      byKey.set(key, subLink)
+      continue
+    }
+
+    const existing = byKey.get(key)
+
+    if (!existing.description && subLink.description) {
+      existing.description = subLink.description
+    }
+  }
+
+  return [...byKey.values()]
+}
+
+function normalizeOptionalTimestamp(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value
+  }
+
+  const raw = normalizeTrimmedString(value)
+
+  if (!raw) {
+    return null
+  }
+
+  const parsed = Date.parse(raw)
+
+  return Number.isFinite(parsed) ? parsed : null
+}
+
 export function normalizeSource(source) {
   const now = Date.now()
   const input = source && typeof source === 'object' ? source : {}
@@ -188,6 +247,8 @@ export function normalizeSource(source) {
       provider === 'youtube' ? detected.externalId : ''
     )
   ).trim()
+  const receivedFrom = normalizeTrimmedString(input.receivedFrom)
+  const receivedAt = normalizeOptionalTimestamp(input.receivedAt)
 
   const normalized = {
     id: input.id || crypto.randomUUID(),
@@ -200,19 +261,26 @@ export function normalizeSource(source) {
     category: normalizeCategory(input.category),
     tags: normalizeStringList(input.tags),
     // 'skill' = aus einem Skill-Inhalt entstanden und darf mit ihm gehen.
+    // 'external' = aus einem externen Teilen-/Öffnen-Flow übernommen.
     // 'manual' = im Quellen-Tool angelegt und bleibt immer bestehen.
-    origin: input.origin === 'skill' ? 'skill' : 'manual',
-    subLinks: Array.isArray(input.subLinks)
-      ? input.subLinks
-        .map(normalizeSubLink)
-        .filter(subLink => subLink.name && subLink.url)
-      : [],
+    origin: ['skill', 'external'].includes(input.origin)
+      ? input.origin
+      : 'manual',
+    subLinks: normalizeSubLinkList(input.subLinks),
     libraryMeta: normalizeSourceLibraryMeta(input.libraryMeta),
     createdAt: normalizeTimestamp(input.createdAt, now),
     updatedAt: normalizeTimestamp(input.updatedAt, now),
     lastUsedAt: Number.isFinite(input.lastUsedAt)
       ? input.lastUsedAt
       : null
+  }
+
+  if (receivedFrom) {
+    normalized.receivedFrom = receivedFrom
+  }
+
+  if (receivedAt !== null) {
+    normalized.receivedAt = receivedAt
   }
 
   normalized.assetKey = sourceAssetKey(normalized)

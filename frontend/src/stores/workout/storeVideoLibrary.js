@@ -621,7 +621,8 @@ export const useStoreVideoLibrary = defineStore(
 
         return {
           ...source,
-          tags: nextTags
+          tags: nextTags,
+          updatedAt: Date.now()
         }
       })
 

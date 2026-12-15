@@ -882,7 +882,7 @@ const {activeVideoId} = defineProps({
   }
 })
 
-const emit = defineEmits(['select-video'])
+const emit = defineEmits(['select-video', 'playback-list'])
 
 // region VARIABLES
 // framework
@@ -1913,8 +1913,25 @@ function onFileSearchSelect(result) {
   }
 }
 
-function selectVideo(video) {  emit('select-video', video)
+function selectVideo(video) {
+  emit('select-video', video)
 }
+
+// Der Player nutzt die aktuell sichtbare Liste oben als Wiedergabeliste
+// (Videos-Tab: gefiltert/sortiert; Playlist-Detail: Playlist-Reihenfolge).
+const playbackList = computed(() => {
+  if (activeTab.value === 'videos') {
+    return videoLibrary.value
+  }
+
+  return selectedPlaylist.value ? selectedPlaylistVideos.value : []
+})
+
+watch(
+  playbackList,
+  list => emit('playback-list', list),
+  {immediate: true}
+)
 
 function trackVideo(video) {
   // Charakterpunkte an: gemeinsames Fortschritts-Menü (Duration vorbelegt).

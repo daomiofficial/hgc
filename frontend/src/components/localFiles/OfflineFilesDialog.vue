@@ -50,22 +50,34 @@
                   <q-icon
                     :name="kind === 'video'
                       ? 'mdi-video-outline'
-                      : 'mdi-music-note'"
+                      : kind === 'music'
+                        ? 'mdi-music-note'
+                        : 'mdi-backup-restore'"
                     size="22px"
                   />
 
-                  <span class="offline-files-section__title">
-                    {{ kindLabel(kind) }}
-                  </span>
+                  <div class="col column offline-files-section__labels">
+                    <span class="offline-files-section__title">
+                      {{ kindLabel(kind) }}
+                    </span>
 
-                  <q-chip
-                    dense
-                    square
+                    <span
+                      v-if="handleName(kind)"
+                      class="offline-files-section__folder ellipsis"
+                    >
+                      {{ handleName(kind) }}
+                    </span>
+                  </div>
+
+                  <q-icon
+                    :name="statusIcon(kind)"
                     :color="statusColor(kind)"
-                    text-color="white"
-                    :label="statusLabel(kind)"
-                    class="offline-files-status"
-                  />
+                    size="15px"
+                    class="offline-files-status-icon"
+                    :aria-label="statusTooltip(kind)"
+                  >
+                    <q-tooltip>{{ statusTooltip(kind) }}</q-tooltip>
+                  </q-icon>
                 </div>
               </template>
 
@@ -75,13 +87,6 @@
                   class="text-caption text-negative"
                 >
                   {{ $t('offlineFiles.deniedHint') }}
-                </div>
-
-                <div
-                  v-if="handleName(kind)"
-                  class="offline-files-handle text-primary ellipsis"
-                >
-                  {{ handleName(kind) }}
                 </div>
 
                 <div
@@ -182,15 +187,16 @@
             </q-expansion-item>
           </q-list>
 
-          <div class="offline-files-privacy text-caption text-grey-7">
-            {{ $t('offlineFiles.privacy') }}
-          </div>
         </template>
       </q-card-section>
 
       <q-separator/>
 
-      <q-card-actions align="right">
+      <q-card-actions align="right" class="offline-files-footer">
+        <span class="text-caption text-grey-7 offline-files-privacy">
+          {{ $t('offlineFiles.privacy') }}
+        </span>
+
         <q-btn
           flat
           no-caps
@@ -227,7 +233,7 @@ const musicLibrary = useStoreMusicLibrary()
 const videoLibrary = useStoreVideoLibrary()
 
 // Ordner neu einlesen – pro Ordner ein eigener Ladezustand.
-const refreshing = ref({video: false, music: false})
+const refreshing = ref({video: false, music: false, backup: false})
 
 /*
  * Bei jedem Öffnen neu prüfen: Der Store lebt länger als der Dialog und
@@ -243,16 +249,15 @@ watch(() => props.modelValue, async (open) => {
 
   await Promise.all([
     store.refreshPermission('video'),
-    store.refreshPermission('music')
+    store.refreshPermission('music'),
+    store.refreshPermission('backup')
   ])
 }, {immediate: true})
 
-const kinds = ['video', 'music']
+const kinds = ['video', 'music', 'backup']
 
 function kindLabel(kind) {
-  return t(kind === 'video'
-    ? 'offlineFiles.kinds.video'
-    : 'offlineFiles.kinds.music')
+  return t(`offlineFiles.kinds.${kind}`)
 }
 
 // Screenreader: „Video-Ordner verbinden" statt nur „Verbinden".
@@ -269,7 +274,11 @@ function handleName(kind) {
 }
 
 function isConnected(kind) {
-  return kind === 'video' ? store.videoConnected : store.musicConnected
+  return kind === 'video'
+    ? store.videoConnected
+    : kind === 'music'
+      ? store.musicConnected
+      : store.backupConnected
 }
 
 // Ein vorhandener Griff, der nicht mehr nutzbar ist → nur Neuwählen hilft.
@@ -281,13 +290,32 @@ function permissionFor(kind) {
   return store.permissionFor(kind)
 }
 
-function statusLabel(kind) {
-  return t(`offlineFiles.status.${store.statusFor(kind)}`)
+function statusTooltip(kind) {
+  return t(`offlineFiles.shortStatus.${store.statusFor(kind)}`)
+}
+
+function statusIcon(kind) {
+  switch (store.statusFor(kind)) {
+    case 'connecting':
+      return 'mdi-progress-clock'
+    case 'connected':
+      return 'mdi-check-circle-outline'
+    case 'renewPermission':
+      return 'mdi-shield-refresh-outline'
+    case 'denied':
+      return 'mdi-lock-outline'
+    case 'noAnswer':
+      return 'mdi-timer-off-outline'
+    case 'disconnected':
+      return 'mdi-link-variant-off'
+    default:
+      return 'mdi-folder-outline'
+  }
 }
 
 function statusColor(kind) {
   if (store.connecting[kind]) {
-    return 'grey'
+    return 'grey-6'
   }
 
   if (isConnected(kind)) {
@@ -295,18 +323,18 @@ function statusColor(kind) {
   }
 
   if (!hasHandle(kind)) {
-    return 'grey'
+    return 'grey-5'
   }
 
-  if (store.staleFor(kind) || store.permissionFor(kind) === 'timeout') {
+  if (
+    store.staleFor(kind) ||
+    store.permissionFor(kind) === 'timeout' ||
+    store.permissionFor(kind) === 'denied'
+  ) {
     return 'negative'
   }
 
-  if (store.permissionFor(kind) === 'denied') {
-    return 'negative'
-  }
-
-  return 'orange'
+  return 'orange-6'
 }
 
 async function connect(kind) {
@@ -353,6 +381,14 @@ async function refresh(kind) {
       return
     }
 
+    if (kind === 'backup') {
+      Notify.create({
+        type: 'positive',
+        message: t('offlineFiles.refreshDone', {kind: kindLabel(kind)})
+      })
+      return
+    }
+
     const ok = kind === 'video'
       ? await videoLibrary.autoMatchLocalFiles(handle)
       : await musicLibrary.syncWithFolder(handle)
@@ -388,33 +424,46 @@ async function refresh(kind) {
   border-radius: 8px 8px 0 0;
 }
 
-.offline-files-status {
-  height: 18px;
-  min-height: 18px;
-  padding: 0 6px;
-  font-size: 0.66rem;
-  letter-spacing: 0.02em;
+.offline-files-status-icon {
+  flex: 0 0 auto;
+  opacity: 0.9;
 }
 
 .offline-files-section__title {
   font-weight: 500;
+  line-height: 1.2;
+}
+
+.offline-files-section__labels {
+  min-width: 0;
+}
+
+.offline-files-section__folder {
+  margin-top: 1px;
+  color: #9e9e9e;
+  font-size: 0.72rem;
+  line-height: 1.15;
 }
 
 .offline-files-section__actions {
   flex-wrap: wrap;
 }
 
+.offline-files-footer {
+  align-items: center;
+  gap: 8px;
+}
+
 .offline-files-privacy {
-  padding: 8px 16px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
   font-size: 0.72rem;
+  text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.offline-files-handle {
-  margin-top: 2px;
-  font-size: 0.78rem;
-  font-weight: 500;
-}
+
 </style>

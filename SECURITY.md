@@ -326,7 +326,7 @@ pgcrypto-Schema). Der Roh-Token liegt ausschließlich lokal beim Ersteller.
 
 ## 10. Lokale Dateien & Offline
 
-- File System Access: Handles in IndexedDB (`videoDirectory`, `musicDirectory`); Berechtigungen nur nach explizitem Klick (`localFileAccessStore`), Seiten prüfen nur `queryPermission()`. **Schreiben** auf eine MP3 per `showOpenFilePicker` + `createWritable({keepExistingData})` (nur POPM-Byte). **Rename** bevorzugt `FileSystemHandle.move()` (Einzeldatei); Fallback ist Kopie + `removeEntry` im Musikordner und braucht `readwrite` auf den Ordner. **Tags** schreiben TXXX `HGC-TAGS` in den vorhandenen ID3-Tag (nur mit Padding, Audio bleibt unverändert). Handles werden nicht gespeichert.
+- File System Access: Handles in IndexedDB (`videoDirectory`, `musicDirectory`, `docsDirectory`, `backupDirectory`); Berechtigungen nur nach explizitem Klick (`localFileAccessStore`), Seiten prüfen nur `queryPermission()`. **Schreiben** auf eine MP3 per `showOpenFilePicker` + `createWritable({keepExistingData})` (nur POPM-Byte). **Rename** bevorzugt `FileSystemHandle.move()` (Einzeldatei); Fallback ist Kopie + `removeEntry` im Musikordner und braucht `readwrite` auf den Ordner. **Tags** schreiben TXXX `HGC-TAGS` in den vorhandenen ID3-Tag (nur mit Padding, Audio bleibt unverändert). Handles werden nicht gespeichert. **Backup-Ordner** (`backup`, readwrite): automatische lokale Vollbackups im Full-Backup-Format aller Stores mit Rotation der letzten N Dateien; automatische Läufe schreiben nur bei bereits erteilter Permission und lösen nie einen Browser-Prompt aus.
 - Keine Dateiinhalte werden hochgeladen; nur Pfade/Metadaten in lokalen Stores.
 - `hgc-video-library` und `hgc-music` sind **nicht im Cloud-Sync**, aber im
   Vollbackup. Lokale Pfade sind gerätespezifisch und können beim Teilen
@@ -450,7 +450,6 @@ vereinfachtem Guest-Chat-Modell.
 | SEC-18 | Auth | Kein eigenes CAPTCHA/Rate-Limit auf Login/SignUp | mittel | offen | Supabase-Limits prüfen + Turnstile |
 
 ---
-
 ## 14. Verifikations-Checkliste
 
 Vor einem Release / bei Review:
@@ -471,7 +470,6 @@ Vor einem Release / bei Review:
 - [ ] Diese Datei aktualisiert (Stand, Risiken, Migrationen).
 
 ---
-
 ## 15. Review-Log
 
 | Datum | Prüfer | Änderung / Ergebnis |
@@ -483,9 +481,11 @@ Vor einem Release / bei Review:
 | 24.11.2026 | Agent | Offline-Files-Dialog bündelt die Ordner-Aktionen (Header + Player-Zahnrad); „Aktualisieren“ prüft zuerst `queryPermission` und scannt nur bei erteilter Freigabe – kein neuer Prompt, keine neuen Empfänger/Secrets. |
 | 27.11.2026 | Agent | Musik-Bewertung schreibt POPM in eine einzelne MP3: `showOpenFilePicker` (Einzeldatei-Recht), Pfadprüfung via `resolve()`, 1-Byte-Patch, Handle nicht persistiert; **Rename** nutzt `move()` oder im Fallback Ordner-`readwrite` (Kopie + löschen); **Tags:** TXXX im vorhandenen ID3-Tag, kein Audio-Rewrite, keine neuen Empfänger. |
 | 27.11.2026 | Agent | Musik-Online-Library: Thumbnails (`i.ytimg.com`) laden erst beim Anzeigen, Videos als `youtube-nocookie`-Embed per Klick; Import über Data API v3, API-Key nur lokal in `hgc-config` (aus Fullbackups entfernt). **Journal-Sync E2EE (Stufe 1):** `services/crypto/` (kdf/aes/dataVault); Master = PBKDF2(Login-Passwort), pro Store HKDF + AES-GCM, versiegelt nur `ENCRYPTED_SYNC_KEYS` (Journal, Storyline, Fokus-Tripel-Vorlagen); kein Schlüssel auf dem Server, Logout sperrt; Passwortwechsel braucht Rotation (TODO); Backups bleiben Klartext; Chat-Crypto nutzt dieselben Bausteine (bytetreu). **28.11.: Re-Unlock statt Sackgasse** – nach 12-h-Cache-Ablauf bei gültiger Session fragt ein globaler Dialog erneut das Login-Passwort ab (nur lokal abgeleitet, kein Upload), wiederholt den Sync; falsches Passwort scheitert erst an AES-GCM. **01.12.:** Node-/Color-Design liegen weiter im Klartext-Sync-Store `hgc-skilltree-settings` (kein neuer Store, keine neuen Empfänger); Persistenz jetzt zentral im Settings-Store (entprellt, erst nach `loadStore`), damit Werte nicht nur bei montierter Skilltree-UI gespeichert werden. **14.12.:** `hgc-file-links` nun im Sync (nur Metadaten/Refs, keine Dateien/Handles; Missing-State bleibt lokal, Import verwirft fremde `fileLinkId`/`assetRef`) und mit `ready`-Gate + serieller Schreibkette gegen Überschreiben vor dem Laden geschützt; File-System-Handles bleiben ausschließlich in IndexedDB. |
+| 15.12.2026 | Agent | Lokales Auto-Backup (FSA): neuer Handle `backupDirectory` (readwrite, IndexedDB), vollständiges Backup aller Stores im Full-Backup-Format in `hgc-auto-backup-*.json` (Rotation letzte N), keine automatischen Permission-Prompts, keine Serverübertragung; Auto-Sync to Local als bidirektionaler Datei-Sync (`hgc-local-sync.json`) mit Zähler-/Dreier-Merge, Merge-Basis in IndexedDB, `hgc-config`/`hgc-sync-settings` bleiben gerätelokal (default aus). |
+| 15.12.2026 | Agent | Backup-Härtung: Vollbackup-Preflight (korrupte/neuere/nicht migrierbare Stores brechen Export ab), kein `youtubeApiKey` aus Backup-Dateien, lokaler Key bleibt auch ohne Config-Eintrag erhalten, Import mit Roh-Snapshot-Rollback bei Schreibfehlern, Auto-Backup-Rotation schützt die neueste Datei; Zählerstände ohne Account-ID. |
+| 15.12.2026 | Agent | Backup-Ordner im Offline-Files-Dialog als dritter FSA-Ordner (readwrite): Full-Backup/Full-Import/Auto-Backup nutzen ihn bevorzugt; Picker `startIn` mit Fallback; ungültige Ordnerpfade brechen den Picker nicht ab. Quellen-Schema: Altbestände werden einmal normalisiert persistiert (kein unnormalisierter Sync-Push), Legacy-Merge erhält Herkunft/Unterlinks, externe `origin`/`received*` bleiben erhalten. Auto-Backup intervallbasiert: nächste Fälligkeit aus dem jüngsten `hgc-auto-backup-*`-Dateizeitstempel im Backup-Ordner statt Reload-Trigger. |
 
 ---
-
 ## 16. Referenzen
 
 - `AI-README.md` §16 — Kurzfassung
@@ -496,5 +496,4 @@ Vor einem Release / bei Review:
 - `frontend/src/services/sync/syncService.js` — Auth, Push/Pull/Merge, Account-Guard
 - `frontend/src/services/challenges/chatCrypto.js` / `chatIdentity.js` — E2EE
 - `frontend/src/stores/localFiles/localFileAccessStore.js` — Offline-Permissions
-- `frontend/src/services/backup/fullBackupService.js` — Backups
-- `frontend/src/utils/localFileSystem.js` — IndexedDB-Handles
+- `frontend/src/services/backup/fullBackupService.js` / `frontend/src/utils/localFileSystem.js` — Backups & IndexedDB-Handles

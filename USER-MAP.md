@@ -71,9 +71,65 @@ Befehl: "Design Overhaul: XXXX-Bereich"
 - header & footer section padding default off, optional via prop
 
 ##### BACKEND
-**Backend Layer 1: Local-Browser-Cache-Backend** (IndexedDB & localStorage) (gone when Cache deleted))
 
-**Backend Layer 1.5: Local Backup (Download & Upload)** (using a local json file download ~0.5-5MB)
+**Backend Layer 1: Local Browser-Cache**
+→ _saves data (tables) to browser storage_
+- store: ``LocalStorage`` & ``IndexedDB``
+- **Warning: data is gone when cache is deleted!**
+
+**Backend Layer 2: Manual Backup**
+→ _saves data (file) to local storage (manual)_
+- store: ``hgc-backup-*.json``
+- import-saveguard: ``hgc-backup-*-preimport.json`` (saves previous dataset, before import, if import breaks)
+- see *"Backup"* in settings *"Data & Sync"* section
+
+**Backend Layer 3: Auto Backup**
+→ _saves data (file) to local storage (automatic)_
+- store: ``hgc-auto-backup-*.json``
+- uses interval to auto-backup to chosen folder (FSA)
+
+--- IMPLEMENTED TILL HERE ---
+
+**Backend Layer 4: Auto Sync to Local**
+→ _syncs data (file) to/from local storage (automatic in/out)_
+- store: ``UNDEFINED``
+- ...
+
+**Backend Layer 5: Auto Sync between Devices**
+→ _syncs data (file) to/from device storage to device storage (automatic sync via send/receive)_
+- store: ``UNDEFINED``
+- using a local intranet server
+- ...
+
+**Backend Layer 6: Auto Sync to Intranet**
+→ _syncs data (tables) to/from local server storage (automatic in/out)_
+- store: ``UNDEFINED``
+- using a local intranet server
+- ...
+
+**Backend Layer 7: Auto Sync to Server**
+→ _syncs data (tables) to/from global server storage (automatic in/out) (_HGC COMMUNITY HUB/SERVER_)_
+- store: ``UNDEFINED``
+- cross device sync
+- community hub
+- **Info: servers cost money, this is the issue**
+- ...
+
+###### Backend-Architecture
+
+**Layer 1 - Base Files & File Links**
+1. FSA (File System Access) folder connections:
+- audio folder / files (store)
+- video folder / files (store)
+2. Sources (store)
+3. File Link(s) (of Base Files)
+4. 
+**Layer 2 - Function Layer**
+- workout templates
+- trees (skilltrees), skills
+- playlists (audio, video, etc.)
+- 
+
 
 ###### **Backend Layer 2: Backend-Auto-Sync-Schicht**
 

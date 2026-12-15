@@ -10,6 +10,8 @@ const STORE_NAME = 'fileSystem'
 const VIDEO_DIRECTORY_HANDLE_KEY = 'videoDirectory'
 const MUSIC_DIRECTORY_HANDLE_KEY = 'musicDirectory'
 const DOCS_DIRECTORY_HANDLE_KEY = 'docsDirectory'
+const BACKUP_DIRECTORY_HANDLE_KEY = 'backupDirectory'
+const LOCAL_SYNC_STATE_KEY = 'localSyncState'
 
 const VIDEO_EXTENSIONS = ['mp4', 'webm', 'ogg', 'mov']
 const AUDIO_EXTENSIONS = [
@@ -134,6 +136,16 @@ export async function loadDocsDirectoryHandle() {
   return loadDirectoryHandleByKey(DOCS_DIRECTORY_HANDLE_KEY)
 }
 
+// Saves the connected local auto-backup directory handle persistently.
+export async function saveBackupDirectoryHandle(handle) {
+  return saveDirectoryHandleByKey(BACKUP_DIRECTORY_HANDLE_KEY, handle)
+}
+
+// Loads the previously connected local auto-backup directory handle.
+export async function loadBackupDirectoryHandle() {
+  return loadDirectoryHandleByKey(BACKUP_DIRECTORY_HANDLE_KEY)
+}
+
 // Removes a persisted directory handle from IndexedDB.
 async function removeDirectoryHandleByKey(key) {
   const database = await openDatabase()
@@ -169,6 +181,20 @@ export async function clearMusicDirectoryHandle() {
 // Removes the connected docs directory handle.
 export async function clearDocsDirectoryHandle() {
   return removeDirectoryHandleByKey(DOCS_DIRECTORY_HANDLE_KEY)
+}
+
+// Removes the connected local auto-backup directory handle.
+export async function clearBackupDirectoryHandle() {
+  return removeDirectoryHandleByKey(BACKUP_DIRECTORY_HANDLE_KEY)
+}
+
+// Device-localer Zustand des Auto-Sync to Local (Revisionen + Merge-Basis).
+export async function loadLocalSyncState() {
+  return loadDirectoryHandleByKey(LOCAL_SYNC_STATE_KEY)
+}
+
+export async function saveLocalSyncState(state) {
+  return saveDirectoryHandleByKey(LOCAL_SYNC_STATE_KEY, state)
 }
 
 // Returns all files with one of the given extensions, recursively.

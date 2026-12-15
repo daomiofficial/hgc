@@ -455,11 +455,23 @@
         >
           <q-separator inset/>
 
-          <q-card-section class="q-gutter-xs">
-            <div class="row items-center q-mb-xs">
+          <div class="layout-settings__sync">
+            <div class="sync-layer-row">
               <div class="text-overline text-grey-7 col">
                 {{ $t('settings.menu.sync') }}
               </div>
+
+              <BtnWrapper
+                icon="mdi-history"
+                :size="24"
+                icon-size="13px"
+                :label="$t('settings.sync.logButton')"
+                class="sync-log-open-btn"
+                :aria-label="$t('settings.sync.log')"
+                @click="syncLogDialogOpen = true"
+              >
+                <q-tooltip>{{ $t('settings.sync.log') }}</q-tooltip>
+              </BtnWrapper>
 
               <ButtonInfoDialog
                 mini
@@ -615,24 +627,198 @@
               :min="1"
               :max="EDITOR_HISTORY_LIMIT_MAX"
               :label="$t('settings.sync.historyLimit')"
-              :hint="$t('settings.sync.historyLimitHint')"
-              class="q-mt-xs"
             />
+
+            <q-separator />
+
+            <!-- MANUAL BACKUP -->
+            <div class="sync-layer-row">
+              <span class="text-overline text-grey-7 col">
+                {{ $t('settings.sync.backup') }}
+              </span>
+
+              <BtnWrapper
+                icon="download"
+                :size="26"
+                icon-size="16px"
+                :aria-label="$t('settings.sync.backupSave')"
+                @click="handleFullBackupExport"
+              >
+                <q-tooltip>{{ $t('settings.sync.backupSave') }}</q-tooltip>
+              </BtnWrapper>
+
+              <BtnWrapper
+                icon="upload"
+                :size="26"
+                icon-size="16px"
+                background="var(--q-primary)"
+                foreground="#fff"
+                :aria-label="$t('settings.sync.backupRestore')"
+                :loading="fullBackupImporting"
+                @click="openBackupFilePicker"
+              >
+                <q-tooltip>{{ $t('settings.sync.backupRestore') }}</q-tooltip>
+              </BtnWrapper>
+            </div>
+
+            <q-file
+              ref="fullBackupFileInput"
+              v-model="fullBackupFile"
+              class="hidden"
+              accept=".json,application/json"
+              @update:model-value="handleFullBackupImport"
+            />
+
+            <q-separator />
+
+            <!-- AUTO BACKUP -->
+            <div class="sync-layer-row">
+              <span class="text-overline text-grey-7 col">
+                {{ $t('settings.sync.localBackup') }}
+              </span>
+
+              <q-toggle
+                v-model="localAutoBackupEnabled"
+                dense
+                size="sm"
+                class="q-mb-none"
+                icon="mdi-backup-restore"
+                :disable="!localAccessStore.supported"
+              />
+
+              <BtnWrapper
+                icon="mdi-folder-outline"
+                :size="26"
+                icon-size="16px"
+                :loading="localAccessStore.connecting.backup"
+                :disable="!localAccessStore.supported"
+                :class="{'text-primary': localAccessStore.backupConnected}"
+                :aria-label="$t('settings.sync.localBackupFolder')"
+                @click="handleBackupFolderConnect"
+              >
+                <q-tooltip>{{ backupFolderTooltip }}</q-tooltip>
+              </BtnWrapper>
+
+              <BtnWrapper
+                icon="mdi-content-save-outline"
+                :size="26"
+                icon-size="16px"
+                :loading="localBackupState.running"
+                :disable="!localAccessStore.supported"
+                :class="{'text-negative': localBackupState.lastError}"
+                :aria-label="$t('settings.sync.localBackupRun')"
+                @click="handleLocalBackupRun"
+              >
+                <q-tooltip>{{ localBackupStatusLine }}</q-tooltip>
+              </BtnWrapper>
+
+              <BtnWrapper
+                icon="mdi-cog-outline"
+                :size="26"
+                icon-size="16px"
+                :aria-label="$t('settings.sync.layerSettings')"
+                @click="localBackupSettingsOpen = !localBackupSettingsOpen"
+              >
+                <q-tooltip>{{ $t('settings.sync.layerSettings') }}</q-tooltip>
+
+                <QMenuWrapper
+                  v-model="localBackupSettingsOpen"
+                  no-parent-event
+                  anchor="bottom right"
+                  self="top right"
+                >
+                  <div class="sync-settings-menu column q-gutter-sm">
+                    <QSelectWrapper
+                      v-model="localAutoBackupInterval"
+                      :options="localBackupIntervalOptions"
+                      emit-value
+                      map-options
+                      :label="$t('settings.sync.localBackupInterval')"
+                    />
+
+                    <QSelectWrapper
+                      v-model="localAutoBackupKeep"
+                      :options="localBackupKeepOptions"
+                      emit-value
+                      map-options
+                      :label="$t('settings.sync.localBackupKeep')"
+                    />
+                  </div>
+                </QMenuWrapper>
+              </BtnWrapper>
+            </div>
+
+            <q-separator />
+
+            <!-- AUTO SYNC TO LOCAL -->
+            <div class="sync-layer-row">
+              <span class="text-overline text-grey-7 col">
+                {{ $t('settings.sync.localAutoSync') }}
+              </span>
+
+              <q-toggle
+                v-model="localAutoSyncEnabled"
+                dense
+                size="sm"
+                class="q-mb-none"
+                icon="mdi-folder-sync-outline"
+                :disable="!localAccessStore.supported"
+              />
+
+              <BtnWrapper
+                icon="mdi-sync"
+                :size="26"
+                icon-size="16px"
+                :loading="localFileSyncState.running"
+                :disable="!localAccessStore.supported"
+                :class="{'text-negative': localFileSyncState.lastError}"
+                :aria-label="$t('settings.sync.localAutoSyncRun')"
+                @click="handleLocalFileSyncRun"
+              >
+                <q-tooltip>{{ localFileSyncStatusLine }}</q-tooltip>
+              </BtnWrapper>
+
+              <BtnWrapper
+                icon="mdi-cog-outline"
+                :size="26"
+                icon-size="16px"
+                :aria-label="$t('settings.sync.layerSettings')"
+                @click="localSyncSettingsOpen = !localSyncSettingsOpen"
+              >
+                <q-tooltip>{{ $t('settings.sync.layerSettings') }}</q-tooltip>
+
+                <QMenuWrapper
+                  v-model="localSyncSettingsOpen"
+                  no-parent-event
+                  anchor="bottom right"
+                  self="top right"
+                >
+                  <div class="sync-settings-menu column q-gutter-sm">
+                    <QSelectWrapper
+                      v-model="localAutoSyncInterval"
+                      :options="localBackupIntervalOptions"
+                      emit-value
+                      map-options
+                      :label="$t('settings.sync.localAutoSyncInterval')"
+                    />
+                  </div>
+                </QMenuWrapper>
+              </BtnWrapper>
+            </div>
 
             <q-separator />
 
             <!-- KONTO-STATUS -->
             <template v-if="!syncUserEmail">
-              <div class="row items-center q-gutter-sm">
-                <div class="col text-caption text-grey-7">
-                  {{ $t('settings.sync.signedOut') }}
-                </div>
+              <div class="sync-layer-row">
+                <span class="text-overline text-grey-7 col">
+                  {{ $t('settings.sync.autoServer') }}
+                </span>
 
-                <q-btn
-                  flat
-                  no-caps
-                  dense
+                <BtnWrapper
                   icon="mdi-login"
+                  :size="26"
+                  icon-size="16px"
                   :label="$t('settings.menu.signIn')"
                   @click="showAccountDialog = true"
                 />
@@ -641,159 +827,63 @@
 
             <!-- SYNC (nur angemeldet) -->
             <template v-else>
-              <!-- SYNC -->
-              <div class="row items-center q-gutter-sm">
+              <div class="sync-layer-row">
+                <span class="text-overline text-grey-7 col">
+                  {{ $t('settings.sync.autoServer') }}
+                </span>
+
                 <q-toggle
                   v-model="syncAuto"
                   dense
+                  size="sm"
                   class="q-mb-none"
-                  icon="mdi-autorenew"
-                >
-                  {{ $t('settings.sync.auto') }}
-                  <q-tooltip>
-                    {{ $t('settings.sync.autoHint') }}
-                  </q-tooltip>
-                </q-toggle>
+                  icon="mdi-cloud-sync-outline"
+                />
 
-                <q-btn
-                  flat
-                  no-caps
-                  dense
-                  align="left"
+                <BtnWrapper
                   icon="mdi-cloud-sync"
-                  :label="$t('settings.sync.run')"
-                  class="col"
+                  :size="26"
+                  icon-size="16px"
                   :loading="syncBusy || syncAutoRunning"
                   :disable="syncAuto"
+                  :aria-label="$t('settings.sync.run')"
                   @click="handleSyncRun"
                 >
-                  <!-- Auto-Sync ist an: Knopf bleibt sichtbar, erklärt
-                       sich aber, statt klickbar zu sein. -->
-                  <q-tooltip v-if="syncAuto">
-                    {{ $t('settings.sync.runBlocked') }}
+                  <q-tooltip>
+                    {{ syncAuto ? $t('settings.sync.runBlocked') : $t('settings.sync.run') }}
                   </q-tooltip>
-                </q-btn>
-              </div>
+                </BtnWrapper>
 
-              <div
-                v-if="syncLogLine"
-                class="text-caption text-grey-7"
-              >
-                {{ syncLogLine }}
-              </div>
+                <BtnWrapper
+                  icon="mdi-cog-outline"
+                  :size="26"
+                  icon-size="16px"
+                  :aria-label="$t('settings.sync.layerSettings')"
+                  @click="serverSyncSettingsOpen = !serverSyncSettingsOpen"
+                >
+                  <q-tooltip>{{ $t('settings.sync.layerSettings') }}</q-tooltip>
 
-              <q-expansion-item
-                dense
-                dense-toggle
-                icon="mdi-history"
-                :label="$t('settings.sync.log')"
-                :caption="syncLogCaption"
-                class="sync-log"
-              >
-                <q-separator inset/>
-
-                <div class="q-px-sm q-py-xs">
-                  <div
-                    v-for="entry in syncLogEntries"
-                    :key="entry.key"
-                    class="sync-log-line"
-                    :class="{'is-fresh': isFreshSyncEntry(entry)}"
+                  <QMenuWrapper
+                    v-model="serverSyncSettingsOpen"
+                    no-parent-event
+                    anchor="bottom right"
+                    self="top right"
                   >
-                    <q-icon
-                      :name="entry.icon"
-                      size="14px"
-                      :class="entry.iconClass"
-                    />
-                    <span class="text-weight-medium">
-                      {{ entry.label }}
-                    </span>
-                    <span class="sync-log-count">
-                      · {{ formatSyncRevision(entry.revision) }}
-                    </span>
-                    <q-badge
-                      outline
-                      color="grey-6"
-                      class="sync-log-badge"
-                    >
-                      {{ syncStoreBadgeText(entry) }}
-                    </q-badge>
-                    <span
-                      class="sync-log-time"
-                      :class="{'sync-log-time--latest': isLatestSyncEntry(entry)}"
-                      :title="formatSyncRelative(entry.at)"
-                    >
-                      {{ formatSyncTimestamp(entry.at) }}
-                    </span>
-                    <q-tooltip max-width="320px">
-                      <div class="text-caption text-weight-medium">
-                        {{ entry.label }}
-                      </div>
-                      <div class="text-caption">
-                        {{ syncStoreMigrationText(entry) }}
-                      </div>
-                      <div class="text-caption q-mt-xs">
-                        {{ $t('settings.sync.logAction', {text: entry.text}) }}
-                      </div>
-                    </q-tooltip>
-                  </div>
-
-                  <div
-                    v-if="!syncLogEntries.length"
-                    class="text-caption text-grey-7"
-                  >
-                    {{ $t('settings.sync.logEmpty') }}
-                  </div>
-                </div>
-              </q-expansion-item>
+                    <div class="sync-settings-menu column q-gutter-sm">
+                      <QSelectWrapper
+                        v-model="syncAutoInterval"
+                        :options="localBackupIntervalOptions"
+                        emit-value
+                        map-options
+                        :label="$t('settings.sync.localAutoSyncInterval')"
+                      />
+                    </div>
+                  </QMenuWrapper>
+                </BtnWrapper>
+              </div>
             </template>
 
-            <q-separator class="q-my-sm"/>
-
-            <div class="row items-center q-gutter-sm">
-              <span class="text-overline text-grey-7">{{ $t('settings.sync.backup') }}</span>
-
-              <q-btn
-                flat
-                round
-                dense
-                size="sm"
-                icon="download"
-                :aria-label="$t('settings.sync.backupSave')"
-                @click="handleFullBackupExport"
-              >
-                <q-tooltip>
-                  {{ $t('settings.sync.backupSaveHint') }}
-                </q-tooltip>
-              </q-btn>
-
-              <q-btn
-                unelevated
-                round
-                dense
-                size="sm"
-                color="primary"
-                icon="upload"
-                :aria-label="$t('settings.sync.backupRestore')"
-                :loading="fullBackupImporting"
-                @click="openBackupFilePicker"
-              >
-                <q-tooltip max-width="260px">
-                  {{ $t('settings.sync.backupRestoreHint') }}
-                </q-tooltip>
-              </q-btn>
-            </div>
-
-            <!-- Verstecktes Datei-Feld: wird vom „Einspielen“-Button
-                 geöffnet, damit die Aktion nicht wie ein Formularfeld
-                 aussieht. -->
-            <q-file
-              ref="fullBackupFileInput"
-              v-model="fullBackupFile"
-              class="hidden"
-              accept=".json,application/json"
-              @update:model-value="handleFullBackupImport"
-            />
-          </q-card-section>
+          </div>
         </q-expansion-item>
 
         <!-- UPDATE: manuelle PWA-Prüfung jetzt unten links neben der Version -->
@@ -837,6 +927,13 @@
     />
   </q-btn>
 
+
+  <!-- DIALOG: SYNC-PROTOKOLL -->
+  <SyncLogDialog
+    v-model:visible="syncLogDialogOpen"
+    :entries="syncLogDialogEntries"
+    :log-line="syncLogLine"
+  />
 
   <!-- ------------------------------- -->
   <!-- DIALOG: KONTO / ANMELDUNG       -->
@@ -1683,6 +1780,7 @@ import {
 import { useSkillTreeStore } from '@/stores/skilltree/skilltree-store'
 import { useStoreSources } from '@/stores/sources/storeSources'
 import { useStoreFileLinks } from '@/stores/files/storeFileLinks'
+import { useLocalFileAccessStore } from '@/stores/localFiles/localFileAccessStore'
 import {useStoreUiSurfaces} from '@/stores/storeUiSurfaces'
 import {useFriendsStore} from '@/stores/challenges/storeFriends'
 
@@ -1699,10 +1797,22 @@ import {
 } from '@/services/pwaUpdate'
 import {
   downloadFullBackup,
+  saveFullBackupToDirectory,
   readFullBackupFile,
   importFullBackup,
   downloadStoresAsBackup
 } from '@/services/backup/fullBackupService'
+import {fileSystemService} from '@/services/files/fileSystemService'
+import {
+  LOCAL_BACKUP_INTERVALS,
+  LOCAL_BACKUP_KEEP_OPTIONS,
+  localBackup,
+  localBackupState
+} from '@/services/backup/localBackupService'
+import {
+  localFileSync,
+  localFileSyncState
+} from '@/services/sync/localFileSync'
 
 import {
   SYNC_STORE,
@@ -1730,6 +1840,10 @@ import {syncActivity} from '@/services/sync/syncActivity'
 
 import ColorInputField from "@/components/general/ColorInputField.vue";
 import LanguageMenuButton from '@/components/general/LanguageMenuButton.vue'
+import SyncLogDialog from '@/components/dialog/SyncLogDialog.vue'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
+import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
 import UnreadCountBadge from '@/components/general/UnreadCountBadge.vue'
 import ButtonInfoDialog from '@/components/button/ButtonInfoDialog.vue'
 import FriendsDialog from '@/components/challenges/FriendsDialog.vue'
@@ -1793,6 +1907,7 @@ const $router = useRouter()
 
 // stores
 const storeConfig = useStoreConfig()
+const localAccessStore = useLocalFileAccessStore()
 const friendsStore = useFriendsStore()
 const layoutHeaderStore = useLayoutHeaderStore()
 useChatNotifications()
@@ -1866,6 +1981,7 @@ const syncEmail = ref('')
 const syncPassword = ref('')
 const syncUserEmail = ref(null)
 const syncLogEntries = ref([])
+const syncLogDialogOpen = ref(false)
 // Schema-/Datenversion je Store für den Hover-Tooltip im Protokoll.
 const syncStoreMeta = ref({})
 const syncBusy = ref(false)
@@ -1905,9 +2021,94 @@ const pendingMergeCanRetry = computed(() => {
   return server.revision === pending.serverRevisionBefore
 })
 
+// Lokales Auto-Backup / Auto-Sync to Local (FSA-Ordner, gerätespezifisch).
+const localAutoBackupEnabled = computed({
+  get: () => storeConfig.settings.localAutoBackupEnabled === true,
+  set: value => {
+    void enableLocalAutoBackup(value)
+  }
+})
+
+const localAutoBackupInterval = computed({
+  get: () => storeConfig.settings.localAutoBackupInterval || '15m',
+  set: value => {
+    void localBackup.setInterval(value)
+  }
+})
+
+const localAutoBackupKeep = computed({
+  get: () => Number(storeConfig.settings.localAutoBackupKeep) || 5,
+  set: value => {
+    void localBackup.setKeep(value)
+  }
+})
+
+const localBackupIntervalOptions = computed(() =>
+  LOCAL_BACKUP_INTERVALS.map(item => ({
+    label: t(`settings.sync.localBackupIntervals.${item.id}`),
+    value: item.id
+  }))
+)
+
+const localBackupKeepOptions = computed(() =>
+  LOCAL_BACKUP_KEEP_OPTIONS.map(value => ({
+    label: t('settings.sync.localBackupKeepOption', {count: value}),
+    value
+  }))
+)
+
+const backupFolderLabel = computed(() => {
+  if (localAccessStore.backupConnected) {
+    return t('settings.sync.localBackupChangeFolder')
+  }
+
+  if (
+    localAccessStore.backupHandle &&
+    localAccessStore.permissionFor('backup') === 'prompt'
+  ) {
+    return t('settings.sync.localBackupConnectFolder')
+  }
+
+  return t('settings.sync.localBackupChooseFolder')
+})
+
+const localBackupStatusLine = computed(() =>
+  localBackupState.line || t('settings.sync.localBackupNever')
+)
+
+const backupFolderTooltip = computed(() => {
+  const label = backupFolderLabel.value
+  const name = localAccessStore.backupName
+
+  return name ? `${label} · ${name}` : label
+})
+
+const localAutoSyncEnabled = computed({
+  get: () => storeConfig.settings.localAutoSyncEnabled === true,
+  set: value => {
+    void localFileSync.setEnabled(value)
+  }
+})
+
+const localAutoSyncInterval = computed({
+  get: () => storeConfig.settings.localAutoSyncInterval || '15m',
+  set: value => {
+    void localFileSync.setInterval(value)
+  }
+})
+
+const localFileSyncStatusLine = computed(() =>
+  localFileSyncState.line || t('settings.sync.localAutoSyncNever')
+)
+
+const localBackupSettingsOpen = ref(false)
+const localSyncSettingsOpen = ref(false)
+const serverSyncSettingsOpen = ref(false)
+
 // Auto-Sync (V0.5+): Schalter neben dem Sync-Knopf. Greift nur mit
 // Sitzung; ohne Anmeldung bleibt alles lokal (Quelle der Wahrheit).
 const syncAuto = ref(false)
+const syncAutoInterval = ref('5m')
 const syncAutoRunning = ref(false)       // stiller Lauf aktiv (Knopf-Ladezustand)
 const syncLogLine = ref('')              // Kurzzeile: letzter Lauf (Auto/Manuell)
 const syncLogRunAt = ref(0)              // Start des letzten Laufs (für "neu"-Marker)
@@ -2461,21 +2662,23 @@ async function applyDecisionQueue() {
   }
 }
 
-// Protokoll-Kopf: Anzahl der Bereiche bzw. "noch leer"; zusätzlich
-// die Zahl der Bereiche, die im letzten Lauf tatsächlich geändert wurden.
-const syncLogCaption = computed(() => {
-  const count = syncLogEntries.value.length
-
-  if (!count) {
-    return t('settings.sync.logCaptionEmpty')
-  }
-
-  const changed = syncLogEntries.value.filter(isFreshSyncEntry).length
-
-  return changed
-    ? t('settings.sync.logCaptionFresh', {count, changed})
-    : t('settings.sync.logCaption', {count})
-})
+// Aufbereitete Zeilen für den Sync-Protokoll-Dialog.
+const syncLogDialogEntries = computed(() =>
+  syncLogEntries.value.map(entry => ({
+    key: entry.key,
+    label: entry.label,
+    icon: entry.icon,
+    iconClass: entry.iconClass,
+    count: formatSyncRevision(entry.revision),
+    badge: syncStoreBadgeText(entry),
+    time: formatSyncTimestamp(entry.at),
+    relative: formatSyncRelative(entry.at),
+    migration: syncStoreMigrationText(entry),
+    action: t('settings.sync.logAction', {text: entry.text}),
+    fresh: isFreshSyncEntry(entry),
+    latest: isLatestSyncEntry(entry)
+  }))
+)
 
 // Icons/Farben je Sync-Richtung im Protokoll.
 const SYNC_LOG_ICONS = {
@@ -2867,6 +3070,100 @@ async function reset(resetSettings = false, resetPage = false) {
 
 // endregion
 
+// region FUNCTIONS - LOCAL AUTO-BACKUP
+
+/**
+ * Stellt sicher, dass ein Backup-Ordner verbunden ist:
+ * - bereits verbunden → direkt verwenden
+ * - Handle vorhanden → Permission anfragen, bei Bedarf neu wählen
+ * - kein Handle → normaler Directory-Picker; der gewählte Ordner wird
+ *   als Backup-Ordner gespeichert (auch aus Full-Backup/Import heraus).
+ */
+async function ensureBackupFolder({forcePick = false} = {}) {
+  if (!localAccessStore.supported) {
+    return false
+  }
+
+  if (localAccessStore.backupConnected && !forcePick) {
+    return true
+  }
+
+  const force = forcePick ||
+    localAccessStore.staleFor('backup') ||
+    localAccessStore.permissionFor('backup') === 'denied'
+
+  let ok = await localAccessStore.connect('backup', {forcePick: force})
+
+  if (
+    !ok &&
+    !force &&
+    localAccessStore.backupHandle &&
+    localAccessStore.permissionFor('backup') !== 'granted'
+  ) {
+    // Schreibrecht verweigert/abgelaufen: Ordner neu wählen lassen.
+    ok = await localAccessStore.connect('backup', {forcePick: true})
+  }
+
+  return Boolean(ok && localAccessStore.backupConnected)
+}
+
+async function handleBackupFolderConnect() {
+  const forcePick = localAccessStore.backupConnected ||
+    localAccessStore.staleFor('backup') ||
+    localAccessStore.permissionFor('backup') === 'denied'
+
+  const ok = await ensureBackupFolder({forcePick})
+
+  if (ok && storeConfig.settings.localAutoBackupEnabled === true) {
+    void localBackup.runBackup()
+  }
+}
+
+async function enableLocalAutoBackup(value) {
+  if (value && localAccessStore.supported && !localAccessStore.backupConnected) {
+    const ok = await ensureBackupFolder()
+
+    if (!ok) {
+      // Kein Ordner gewählt → Auto-Backup bleibt aus.
+      storeConfig.settings.localAutoBackupEnabled = false
+      await storeConfig.saveStore?.()
+      return
+    }
+  }
+
+  await localBackup.setEnabled(value)
+}
+
+async function ensureLocalBackupFolderReady() {
+  if (!localAccessStore.supported) {
+    return false
+  }
+
+  if (localAccessStore.backupConnected) {
+    return true
+  }
+
+  return ensureBackupFolder()
+}
+
+async function handleLocalBackupRun() {
+  if (!await ensureLocalBackupFolderReady()) {
+    return
+  }
+
+  await localBackup.runBackup({manual: true})
+}
+
+async function handleLocalFileSyncRun() {
+  if (!await ensureLocalBackupFolderReady()) {
+    return
+  }
+
+  await localFileSync.runSync({manual: true})
+}
+
+// endregion
+
 // region FUNCTIONS - FULL BACKUP (V0.2)
 
 /**
@@ -2874,12 +3171,64 @@ async function reset(resetSettings = false, resetPage = false) {
  * Der sichtbare Button bleibt kompakt; das eigentliche QFile ist
  * versteckt und übernimmt Auswahl + Validierung.
  */
-function openBackupFilePicker() {
+async function openBackupFilePicker() {
+  if (await ensureLocalBackupFolderReady()) {
+    const directory = localAccessStore.handleFor('backup')
+
+    try {
+        const handles = await fileSystemService.pickFile({
+          id: 'hgc-backup-import',
+          multiple: false,
+          startIn: directory,
+          types: [{
+            description: 'HGC Backup',
+            accept: {'application/json': ['.json']}
+          }]
+        })
+        const handle = Array.isArray(handles) ? handles[0] : handles
+
+        if (!handle) {
+          return
+        }
+
+      const file = await handle.getFile()
+      await handleFullBackupImport(file)
+      return
+    } catch (error) {
+      if (error?.name === 'AbortError') {
+        return
+      }
+
+      console.warn(
+        '[Backup] FSA-Dateipicker fehlgeschlagen – Fallback Datei-Dialog:',
+        error
+      )
+    }
+  }
+
   fullBackupFileInput.value?.pickFiles()
 }
 
 async function handleFullBackupExport() {
   try {
+    // Backup-Ordner hat Vorrang; ohne Auswahl wird der per Picker gewählte
+    // Ordner als Backup-Ordner verbunden und direkt dorthin gesichert.
+    if (await ensureLocalBackupFolderReady()) {
+      const directory = localAccessStore.handleFor('backup')
+      const { backup, filename } = await saveFullBackupToDirectory(directory)
+
+      Notify.create({
+        type: 'positive',
+        message: 'Vollständiges Backup gespeichert',
+        caption: `${Object.keys(backup.stores).length} Bereiche · ${filename}`,
+        icon: 'check_circle',
+        position: 'top',
+        timeout: 3000,
+      })
+      return
+    }
+
+    // Kein FSA/Ordner verfügbar → bewährter Browser-Download.
     const { backup } = await downloadFullBackup()
 
     Notify.create({
@@ -2899,6 +3248,24 @@ async function handleFullBackupExport() {
       ok: { label: 'Schließen', flat: true },
     })
   }
+}
+
+async function createPreImportSafetyBackup(suffix = '-preimport') {
+  if (localAccessStore.backupConnected) {
+    try {
+      const directory = localAccessStore.handleFor('backup')
+      const result = await saveFullBackupToDirectory(directory, {suffix})
+
+      return {...result, savedToFolder: true}
+    } catch (error) {
+      console.warn(
+        '[Backup] Preimport-Sicherung im Backup-Ordner fehlgeschlagen – Fallback Download:',
+        error
+      )
+    }
+  }
+
+  return downloadFullBackup({suffix})
 }
 
 async function handleFullBackupImport(file) {
@@ -2941,13 +3308,16 @@ async function handleFullBackupImport(file) {
 
     try {
       // Sicherheitsnetz: aktueller Stand geht als eigene Datei raus,
-      // BEVOR irgendetwas überschrieben wird.
-      const { filename } = await downloadFullBackup({ suffix: '-preimport' })
+      // BEVOR irgendetwas überschrieben wird (Bevorzugt Backup-Ordner,
+      // sonst Browser-Download).
+      const { filename, savedToFolder } = await createPreImportSafetyBackup(
+        '-preimport'
+      )
 
       // Auf dem Handy landet der Download unsichtbar in Downloads –
       // dort gibt es vor dem Weitermachen eine sichtbare Rückfrage.
       // Am PC zeigt der Browser den Download ohnehin an.
-      if ($q.platform.is.mobile) {
+      if ($q.platform.is.mobile && !savedToFolder) {
         const proceed = await new Promise((resolve) => {
           Dialog.create({
             title: 'Sicherung gestartet',
@@ -4322,6 +4692,11 @@ async function loadSyncSettings() {
 
   syncBackupAsk.value = settings?.backupAskBeforeReplace ?? true
   syncAuto.value = settings?.autoSync === true
+  syncAutoInterval.value = LOCAL_BACKUP_INTERVALS.some(
+    item => item.id === settings?.autoSyncInterval
+  )
+    ? settings.autoSyncInterval
+    : '5m'
 }
 
 watch(syncBackupAsk, async () => {
@@ -4348,6 +4723,10 @@ watch(syncAuto, (value) => {
   void autoSync.setEnabled(value)
 })
 
+watch(syncAutoInterval, (value) => {
+  void autoSync.setInterval(value)
+})
+
 // Beim Start der App den Anmelde-/Sync-Status und die
 // Sync-Einstellungen ermitteln (beim Öffnen der Sektion
 // zusätzlich über @show).
@@ -4369,9 +4748,13 @@ onMounted(async () => {
   await refreshSyncStatus()
 
   // Gespeicherte Einstellung greifen lassen (startet bei "an" sofort
-  // einen stillen Lauf – Netz 3).
+  // einen stillen Lauf - Netz 3).
   await autoSync.init()
   syncAuto.value = autoSync.isEnabled()
+
+  // Lokales Auto-Backup + Auto-Sync to Local (FSA) initialisieren.
+  await localBackup.init()
+  await localFileSync.init()
 })
 
 // PWA-Update: Ergebnis der manuellen Prüfung anzeigen.
@@ -4460,6 +4843,43 @@ onUnmounted(() => {
   min-height: 30px;
 }
 
+/* Daten-&-Sync-Section: gleiche Außenkante (16 px) und gleichmäßige
+   kleine vertikale/horizontale Abstände wie die übrigen Settings-Listen. */
+.layout-settings__sync {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 16px 10px;
+}
+
+.layout-settings__sync > .q-separator {
+  margin: 0;
+}
+
+.sync-layer-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 28px;
+  min-width: 0;
+}
+
+.sync-layer-row > .col {
+  min-width: 0;
+}
+
+.sync-log-open-btn :deep(.btn-wrapper__label) {
+  font-size: 11px;
+  font-weight: 300;
+  opacity: 0.8;
+}
+
+.sync-settings-menu {
+  min-width: 230px;
+  padding: 10px 12px;
+}
+
 /*
  * Nur der Update-Button wird leicht nach links gezogen, damit sein Icon mit
  * der Textkante fluchtet. Auf alle Buttons angewandt würde es die
@@ -4483,55 +4903,6 @@ onUnmounted(() => {
 
 .build-info-btn :deep(.q-btn__content) {
   line-height: 1;
-}
-
-/* V0.7: Sync-Protokoll – eine kompakte Zeile je Bereich */
-.sync-log-line {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  line-height: 1.5;
-  padding: 1px 2px;
-  border-left: 2px solid transparent;
-  border-radius: 3px;
-}
-
-.sync-log-line + .sync-log-line {
-  margin-top: 2px;
-}
-
-.sync-log-line.is-fresh {
-  border-left-color: var(--q-primary);
-}
-
-.sync-log-count {
-  flex: 0 0 auto;
-  color: #9e9e9e;
-  font-variant-numeric: tabular-nums;
-}
-
-.sync-log-badge {
-  flex: 0 0 auto;
-  font-size: 9px;
-  line-height: 1.3;
-  padding: 0 4px;
-  letter-spacing: 0.02em;
-}
-
-.sync-log-time {
-  flex: 0 0 auto;
-  margin-left: auto;
-  color: #9e9e9e;
-  font-size: 10px;
-  white-space: nowrap;
-}
-
-/* Datum/Uhrzeit des letzten Laufs: nur fett, normale Textfarbe.
-   Bei zwei Stores aus demselben Lauf sind beide Zeitstempel fett. */
-.sync-log-time--latest {
-  color: inherit;
-  font-weight: 700;
 }
 
 /* Tooltip-Trigger im Sync-Info-Dialog (Store-Liste) */

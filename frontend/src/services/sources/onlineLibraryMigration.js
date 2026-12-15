@@ -117,7 +117,9 @@ function mergeSourceInto(existing, payload) {
     category: base.category || next.category,
     tags: unionTags(base.tags, next.tags),
     subLinks: [...(base.subLinks ?? []), ...(next.subLinks ?? [])],
-    origin: base.origin === 'skill' ? 'skill' : (next.origin || 'manual'),
+    origin: base.origin || next.origin || 'manual',
+    receivedFrom: base.receivedFrom || next.receivedFrom || '',
+    receivedAt: base.receivedAt ?? next.receivedAt ?? null,
     libraryMeta: mergeLibraryMeta(base.libraryMeta, next.libraryMeta),
     createdAt: Math.min(base.createdAt, next.createdAt),
     updatedAt: Math.max(base.updatedAt, next.updatedAt),
@@ -161,8 +163,8 @@ export function migrateLegacyOnlineData({
   video = null,
   now = Date.now()
 } = {}) {
-  const normalizedSources = (Array.isArray(sources) ? sources : [])
-    .map(normalizeSource)
+  const previousSources = Array.isArray(sources) ? sources : []
+  const normalizedSources = previousSources.map(normalizeSource)
   const index = buildSourceIndex(normalizedSources)
   const result = [...normalizedSources]
 
@@ -184,14 +186,6 @@ export function migrateLegacyOnlineData({
       normalizeString(item.url)
     )
   )
-
-  if (
-    !musicOnlineTracks.length &&
-    !musicOnlinePlaylists.length &&
-    !videoOnline.length
-  ) {
-    return {sources: normalizedSources, changed: false}
-  }
 
   function upsert(payload, {legacyId = '', matchCategory = null} = {}) {
     const probe = normalizeSource(payload)
@@ -255,6 +249,17 @@ export function migrateLegacyOnlineData({
 
       if (externalKey) {
         index.byExternal.set(externalKey, merged)
+      }
+
+      const mergedUrlKey = sourceUrlKey(merged.url)
+      const mergedExternalKey = sourceExternalKey(merged)
+
+      if (mergedUrlKey) {
+        index.byUrl.set(mergedUrlKey, merged)
+      }
+
+      if (mergedExternalKey) {
+        index.byExternal.set(mergedExternalKey, merged)
       }
 
       return merged
@@ -446,7 +451,11 @@ export function migrateLegacyOnlineData({
   }
 
   const nextSources = result.map(normalizeSource)
-  const changed = JSON.stringify(nextSources) !== JSON.stringify(normalizedSources)
+  // Gegen den ROHEN Ausgangsstand vergleichen: Auch ohne Altfelder müssen
+  // alte Quellen (fehlende Schema-Felder, Duplikate, fehlende Stempel) einmal
+  // normalisiert gespeichert werden, sonst bleibt der Altstand im Storage
+  // und würde später unnormalisiert gepusht/synchronisiert.
+  const changed = JSON.stringify(nextSources) !== JSON.stringify(previousSources)
 
   return {sources: nextSources, changed}
 }
@@ -482,7 +491,9 @@ async function runMigration() {
   // Schreibprüfung: erst danach dürfen die Altfelder aufgeräumt werden.
   const verify = await storageService.load(STORAGE_KEYS.sources)
 
-  return Array.isArray(verify) && verify.length >= sources.length
+  return Array.isArray(verify) &&
+    verify.length >= existingSources.length &&
+    JSON.stringify(verify) === JSON.stringify(sources)
 }
 
 /**

@@ -16,12 +16,15 @@ import {computed, ref} from 'vue'
 import {defineStore} from 'pinia'
 
 import {
+  clearBackupDirectoryHandle,
   clearDirectoryHandle,
   clearDocsDirectoryHandle,
   clearMusicDirectoryHandle,
+  loadBackupDirectoryHandle,
   loadDirectoryHandle,
   loadDocsDirectoryHandle,
   loadMusicDirectoryHandle,
+  saveBackupDirectoryHandle,
   saveDirectoryHandle,
   saveDocsDirectoryHandle,
   saveMusicDirectoryHandle,
@@ -52,36 +55,62 @@ const KINDS = {
     load: loadDocsDirectoryHandle,
     save: saveDocsDirectoryHandle,
     clear: clearDocsDirectoryHandle
+  },
+  backup: {
+    label: 'Backup-Ordner',
+    pickerId: 'hgc-backup',
+    load: loadBackupDirectoryHandle,
+    save: saveBackupDirectoryHandle,
+    clear: clearBackupDirectoryHandle,
+    write: true
   }
 }
 
 export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
   const supported = SUPPORTED
 
-  const handles = ref({video: null, music: null, docs: null})
-  const permissions = ref({video: 'unknown', music: 'unknown', docs: 'unknown'})
-  const connecting = ref({video: false, music: false, docs: false})
+  const handles = ref({video: null, music: null, docs: null, backup: null})
+  const permissions = ref({
+    video: 'unknown',
+    music: 'unknown',
+    docs: 'unknown',
+    backup: 'unknown'
+  })
+  const connecting = ref({
+    video: false,
+    music: false,
+    docs: false,
+    backup: false
+  })
   /*
    * `stale` = der gespeicherte Griff ist da, antwortet aber nicht (Browser
    * liefert nie ein Ergebnis, z. B. Chromium 587468319). Kein Dauerzustand im
    * Speicher: sobald eine Abfrage wieder antwortet, fällt das Flag.
    */
-  const stale = ref({video: false, music: false, docs: false})
+  const stale = ref({
+    video: false,
+    music: false,
+    docs: false,
+    backup: false
+  })
   const initialized = ref(false)
   const revision = ref(0)
 
   let initPromise = null
-  const pending = {video: null, music: null, docs: null}
+  const pending = {video: null, music: null, docs: null, backup: null}
 
   const videoHandle = computed(() => handles.value.video)
   const musicHandle = computed(() => handles.value.music)
   const docsHandle = computed(() => handles.value.docs)
+  const backupHandle = computed(() => handles.value.backup)
   const videoPermission = computed(() => permissions.value.video)
   const musicPermission = computed(() => permissions.value.music)
   const docsPermission = computed(() => permissions.value.docs)
+  const backupPermission = computed(() => permissions.value.backup)
   const videoName = computed(() => videoHandle.value?.name ?? '')
   const musicName = computed(() => musicHandle.value?.name ?? '')
   const docsName = computed(() => docsHandle.value?.name ?? '')
+  const backupName = computed(() => backupHandle.value?.name ?? '')
 
   const videoConnected = computed(
     () => Boolean(videoHandle.value) && videoPermission.value === 'granted'
@@ -92,6 +121,13 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
   const docsConnected = computed(
     () => Boolean(docsHandle.value) && docsPermission.value === 'granted'
   )
+  const backupConnected = computed(
+    () => Boolean(backupHandle.value) && backupPermission.value === 'granted'
+  )
+
+  function permissionMode(kind) {
+    return KINDS[kind]?.write ? 'readwrite' : 'read'
+  }
 
   function handleFor(kind) {
     return handles.value[kind] ?? null
@@ -126,7 +162,11 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
 
     const connected = kind === 'video'
       ? videoConnected.value
-      : (kind === 'music' ? musicConnected.value : docsConnected.value)
+      : kind === 'music'
+        ? musicConnected.value
+        : kind === 'backup'
+          ? backupConnected.value
+          : docsConnected.value
 
     if (connected) {
       return 'connected'
@@ -163,7 +203,9 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
       return 'unavailable'
     }
 
-    const state = await fileSystemService.queryPermissionState(handle)
+    const state = await fileSystemService.queryPermissionState(handle, {
+      mode: permissionMode(kind)
+    })
 
     setStale(kind, state === 'timeout')
     permissions.value = {...permissions.value, [kind]: state}
@@ -189,25 +231,28 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
         permissions.value = {
           video: 'unavailable',
           music: 'unavailable',
-          docs: 'unavailable'
+          docs: 'unavailable',
+          backup: 'unavailable'
         }
         initialized.value = true
         return
       }
 
       // Auch das Lesen aus IndexedDB kann hängen (blockierte DB) – begrenzt.
-      const [video, music, docs] = await Promise.all([
+      const [video, music, docs, backup] = await Promise.all([
         withTimeout(KINDS.video.load().catch(() => null), 5000, null),
         withTimeout(KINDS.music.load().catch(() => null), 5000, null),
-        withTimeout(KINDS.docs.load().catch(() => null), 5000, null)
+        withTimeout(KINDS.docs.load().catch(() => null), 5000, null),
+        withTimeout(KINDS.backup.load().catch(() => null), 5000, null)
       ])
 
-      handles.value = {video, music, docs}
+      handles.value = {video, music, docs, backup}
 
       await Promise.all([
         queryPermission('video'),
         queryPermission('music'),
-        queryPermission('docs')
+        queryPermission('docs'),
+        queryPermission('backup')
       ])
 
       initialized.value = true
@@ -248,9 +293,12 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
         let handle = handleFor(kind)
 
         if (forcePick || !handle) {
+          const startIn = kind === 'backup' ? handle : null
+
           handle = await fileSystemService.pickDirectory({
             id: config.pickerId,
-            mode: 'read'
+            mode: config.write ? 'readwrite' : 'read',
+            startIn
           })
 
           await config.save(handle)
@@ -263,7 +311,9 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
           return true
         }
 
-        const state = await fileSystemService.requestPermissionState(handle)
+        const state = await fileSystemService.requestPermissionState(handle, {
+          mode: permissionMode(kind)
+        })
 
         // Keine Antwort: Griff ist unbrauchbar, aber vorhanden → Ordner neu wählen.
         if (state === 'timeout') {
@@ -356,15 +406,19 @@ export const useLocalFileAccessStore = defineStore('localFileAccess', () => {
     videoHandle,
     musicHandle,
     docsHandle,
+    backupHandle,
     videoPermission,
     musicPermission,
     docsPermission,
+    backupPermission,
     videoName,
     musicName,
     docsName,
+    backupName,
     videoConnected,
     musicConnected,
     docsConnected,
+    backupConnected,
     init,
     connect,
     disconnect,

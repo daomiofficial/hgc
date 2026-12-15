@@ -145,6 +145,15 @@ export const useStoreConfig = defineStore(
       // Video-Player-Vollbild: Rahmenfarbe (Default borderless).
       videoPlayerFullscreenBorder: 'none',
 
+      // Lokales Auto-Backup (FSA, gerätespezifisch, Default aus).
+      localAutoBackupEnabled: false,
+      localAutoBackupInterval: '15m',
+      localAutoBackupKeep: 5,
+
+      // Auto-Sync to Local (Stufe 2, vorerst Platzhalter; Default aus).
+      localAutoSyncEnabled: false,
+      localAutoSyncInterval: '15m',
+
       // Storyline: gezogene Höhe des Eingabebereichs (px); 0 = natürliche
       // Höhe. hgc-config ist bewusst nicht im Sync → gilt pro Gerät.
       storylineComposerHeight: 0,
@@ -259,6 +268,10 @@ export const useStoreConfig = defineStore(
         contents: false,
         hidden: false
       },
+
+      // Quellen: Link nur über den Verweis-Button öffnen (Default aus =
+      // ganzer Listeneintrag klickbar). Gerätespezifisch, kein Sync.
+      sourcesLinkOnlyByButton: false,
     }
 
     const settings = reactive({...defaults})
@@ -320,6 +333,10 @@ export const useStoreConfig = defineStore(
         contents: searchSources?.contents === true,
         hidden: searchSources?.hidden === true
       }
+
+      // Quellen: Verweis-Button erzwingen (Default aus).
+      settings.sourcesLinkOnlyByButton =
+        settings.sourcesLinkOnlyByButton === true
 
       // Altbestand: eine gemeinsame `colorPrimary` → beide Modi übernehmen,
       // solange dort noch kein eigener Wert liegt. Danach entfällt das Feld.
@@ -432,6 +449,27 @@ export const useStoreConfig = defineStore(
       ].includes(settings.videoPlayerFullscreenBorder)
         ? settings.videoPlayerFullscreenBorder
         : 'none'
+
+      // Lokales Auto-Backup / Auto-Sync to Local: Defaults aus, Werte prüfen.
+      settings.localAutoBackupEnabled = settings.localAutoBackupEnabled === true
+      settings.localAutoSyncEnabled = settings.localAutoSyncEnabled === true
+
+      const localIntervals = ['5m', '15m', 'hourly', 'daily', 'weekly']
+      settings.localAutoBackupInterval = localIntervals.includes(
+        settings.localAutoBackupInterval
+      )
+        ? settings.localAutoBackupInterval
+        : '15m'
+      settings.localAutoSyncInterval = localIntervals.includes(
+        settings.localAutoSyncInterval
+      )
+        ? settings.localAutoSyncInterval
+        : '15m'
+
+      const localKeep = Number(settings.localAutoBackupKeep)
+      settings.localAutoBackupKeep = [3, 5, 10].includes(localKeep)
+        ? localKeep
+        : 5
 
       // Storyline: Composer-Höhe; 0 = natürlich, sonst 120–900 px.
       const composerHeight = Number(settings.storylineComposerHeight)

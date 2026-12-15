@@ -85,12 +85,28 @@ async function ensurePermission(handle, {mode = 'readwrite', request = true} = {
 
 export function createFileSystemService() {
   /** Ordner-Picker (User-Gesture). Liefert das Handle oder `null`. */
-  async function pickDirectory({id, mode = 'read'} = {}) {
+  async function pickDirectory({id, mode = 'read', startIn = null} = {}) {
     if (!isFileSystemAccessSupported()) {
       throw fileError(
         FILE_ERROR.unsupported,
         'Dieser Browser unterstützt keinen Ordner-Zugriff.'
       )
+    }
+
+    if (startIn) {
+      try {
+        return await window.showDirectoryPicker({id, mode, startIn})
+      } catch (error) {
+        // Abbruch des Users nie als Fehler-Fallback neu öffnen.
+        if (error?.name === 'AbortError') {
+          throw error
+        }
+
+        console.warn(
+          '[fileSystem] startIn-Ordner fehlgeschlagen – Standard-Picker:',
+          error
+        )
+      }
     }
 
     return window.showDirectoryPicker({id, mode})
@@ -105,12 +121,25 @@ export function createFileSystemService() {
       )
     }
 
-    const handles = await window.showOpenFilePicker({
-      id,
-      multiple,
-      startIn,
-      types
-    })
+    const openPicker = options => window.showOpenFilePicker(options)
+
+    if (startIn) {
+      try {
+        const handles = await openPicker({id, multiple, startIn, types})
+        return multiple ? (handles || []) : (handles?.[0] || null)
+      } catch (error) {
+        if (error?.name === 'AbortError') {
+          throw error
+        }
+
+        console.warn(
+          '[fileSystem] startIn-Ordner fehlgeschlagen – Standard-Dateipicker:',
+          error
+        )
+      }
+    }
+
+    const handles = await openPicker({id, multiple, types})
 
     return multiple ? (handles || []) : (handles?.[0] || null)
   }
@@ -340,6 +369,72 @@ export function createFileSystemService() {
     return target
   }
 
+  /**
+   * Schreibt eine Textdatei in einen Ordner (create/overwrite, ohne Prompt).
+   * Der Schreibrecht-Check läuft ohne `requestPermission`, damit automatische
+   * Läufe nie einen Browser-Prompt auslösen.
+   */
+  async function writeTextFile(directory, fileName, text) {
+    if (!directory) {
+      throw fileError(FILE_ERROR.missing, 'Kein Ordner verbunden.')
+    }
+
+    const allowed = await ensurePermission(directory, {
+      mode: 'readwrite',
+      request: false
+    })
+
+    if (!allowed) {
+      throw fileError(
+        FILE_ERROR.permission,
+        'Der Ordner braucht Schreibrechte. Bitte erneut verbinden.'
+      )
+    }
+
+    const handle = await directory.getFileHandle(fileName, {create: true})
+    const writable = await handle.createWritable()
+
+    try {
+      await writable.write(text)
+      await writable.close()
+    } catch (error) {
+      try {
+        await writable.abort()
+      } catch {
+        // Abort ist best effort.
+      }
+
+      throw error
+    }
+
+    return handle
+  }
+
+  /** Listet Dateinamen direkt im Ordner (optional mit Prefix), sortiert. */
+  async function listFileNames(directory, {prefix = ''} = {}) {
+    const names = []
+
+    if (!directory || typeof directory.entries !== 'function') {
+      return names
+    }
+
+    for await (const [name, entry] of directory.entries()) {
+      if (entry?.kind === 'file' && (!prefix || name.startsWith(prefix))) {
+        names.push(name)
+      }
+    }
+
+    return names.sort()
+  }
+
+  /** Liest eine Textdatei aus dem Ordner über ihren Dateinamen. */
+  async function readTextFileByName(directory, fileName) {
+    const handle = await resolveFile(directory, fileName)
+    const file = await readFile(handle)
+
+    return file.text()
+  }
+
   /** Entfernt eine Datei aus einem Ordner (nur mit Ordner-Schreibrecht). */
   async function removeFile(directory, fileName) {
     await ensurePermission(directory)
@@ -429,6 +524,9 @@ export function createFileSystemService() {
     readBytes,
     writeInPlace,
     writeWhole,
+    writeTextFile,
+    listFileNames,
+    readTextFileByName,
     exists,
     copyFile,
     removeFile,

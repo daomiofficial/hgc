@@ -1,26 +1,27 @@
 /**
  * -------------------------------------------------------------------------
- * Full Backup Service (V0.2)
+ * Full Backup Service (V0.2, gehärtet 15.12.2026)
  *
- * Beschreibung:
  * Vollständiges HGC-Backup über die komplette Storage-Registry:
  * exportiert ALLE Stores als eine JSON-Datei und spielt sie 1:1 wieder ein.
  *
  * Prinzip:
- * - Export: pro Key storageService.load() → nur die Store-Daten (data),
- *   ohne Envelope-Hülle. deviceId/updatedAt sind Geräte-Sachen: Beim
- *   Import baut storageService.save() die Hülle für das Zielgerät frisch.
- * - Import: Datei prüfen (Format, Formatversion, Schema-Version),
- *   ALLE Stores zuerst im Speicher auf die aktuelle Schema-Version
- *   migrieren (all-or-nothing), erst danach schreiben. Ist die Validierung
- *   fehlgeschlagen, wurde noch nichts verändert.
+ * - Export: Preflight prüft alle gespeicherten Keys (kein beschädigtes JSON,
+ *   keine neuere Schema-Version, Migration muss durchlaufen), danach werden
+ *   die Store-Daten ohne Envelope/Hülle gesammelt. Zusätzlich landen die
+ *   Sync-Zählerstände (updatedAt/lastSyncedAt/lastSyncedRevision) in
+ *   `counters`; Geräte-Secrets (youtubeApiKey) nie im Backup.
+ * - Exportziele: Browser-Download oder direkter FSA-Backup-Ordner.
+ * - Import: Datei validieren, alle Stores im Speicher all-or-nothing auf die
+ *   aktuelle Schema-Version migrieren, dann schreiben. Schlägt ein Schreib-
+ *   vorgang fehl, wird der exakte Rohzustand aller Registry-Keys per
+ *   Snapshot wiederhergestellt. Lokaler youtubeApiKey bleibt immer erhalten.
  * - 1:1-Spiegel: Registry-Keys ohne Eintrag in der Datei werden entfernt,
  *   damit der Zustand exakt der Backup-Datei entspricht.
  *
  * Sicherheitsnetz (UI-Vertrag):
- * - LayoutSettings lädt VOR dem Import den aktuellen Stand automatisch
- *   als "...-preimport.json" herunter. Schlägt das Schreiben fehl
- *   (z.B. Speicher voll), ist diese Datei der Rettungsanker.
+ * - LayoutSettings sichert den aktuellen Stand VOR dem Import zusätzlich als
+ *   "-preimport"-Datei (bevorzugt im Backup-Ordner, sonst Download).
  *
  * Regeln:
  * - schreibt NICHT direkt auf localStorage (nur über storageService)
@@ -28,6 +29,7 @@
  *
  * Wird verwendet von:
  * - LayoutSettings.vue (Datenverwaltung)
+ * - localBackupService.js (Auto-Backup)
  * -------------------------------------------------------------------------
  */
 
@@ -38,6 +40,7 @@ import {
   migrate
 } from '@/migration/migrationService'
 import {pendingMergeStore} from '@/services/sync/pendingMerge'
+import {fileSystemService} from '@/services/files/fileSystemService'
 
 // Erkennungsmerkmale unserer Backup-Dateien.
 // "format" identifiziert die Datei generell als HGC-Vollbackup,
@@ -50,18 +53,8 @@ const CURRENT_HGC_BACKUP_FORMAT_VERSION = 1
 // region EXPORT
 
 /**
- * Liest alle registrierten Stores über den storageService aus.
- * Keys ohne gespeicherten Stand werden ausgelassen – fehlend im
- * Backup heißt "noch nie gespeichert", nicht "gelöscht".
- *
- * @returns {Promise<Object<string, *>>} Key → Store-Daten
- */
-/**
  * Gerätespezifische Geheimnisse gehören nicht in die Klartext-Backup-Datei.
  * Der YouTube-API-Key bleibt lokal und wird beim Import bewahrt.
- *
- * @param {*} data
- * @returns {*}
  */
 function stripDeviceSecrets(data) {
   if (!data || typeof data !== 'object' || !('youtubeApiKey' in data)) {
@@ -74,6 +67,11 @@ function stripDeviceSecrets(data) {
   return copy
 }
 
+/**
+ * Liest alle registrierten Stores über den storageService aus.
+ * Keys ohne gespeicherten Stand werden ausgelassen – fehlend im Backup
+ * heißt "noch nie gespeichert", nicht "gelöscht".
+ */
 async function collectAllStores() {
   const stores = {}
 
@@ -90,35 +88,110 @@ async function collectAllStores() {
   return stores
 }
 
-/**
- * Baut die Backup-Datei im Speicher (ohne Download).
- * Verändert weder Stores noch gespeicherte Daten.
- *
- * @returns {Promise<Object>} Backup-Objekt
- */
+/** Sammelt die Sync-Zählerstände je Store (ohne Account-ID). */
+async function collectStoreCounters(storeKeys) {
+  const counters = {}
+
+  for (const key of storeKeys) {
+    const info = await storageService.getSyncInfo(key)
+
+    if (!info) {
+      continue
+    }
+
+    counters[key] = {
+      updatedAt: info.updatedAt ?? null,
+      lastSyncedAt: info.lastSyncedAt ?? null,
+      lastSyncedRevision: info.lastSyncedRevision ?? null
+    }
+  }
+
+  return counters
+}
+
+/** Preflight: bricht ab, statt korrupte/neuere/alte Daten falsch zu sichern. */
+async function assertBackupableStores() {
+  for (const key of Object.values(STORAGE_KEYS)) {
+    if (!storageService.hasStoredValue(key)) {
+      continue
+    }
+
+    const meta = await storageService.getStoreMeta(key)
+
+    if (!meta) {
+      throw new Error(
+        `Der Bereich "${key}" ist gespeichert, aber nicht lesbar (beschädigtes JSON). ` +
+        'Backup abgebrochen, damit keine unvollständige Sicherung entsteht.'
+      )
+    }
+
+    if (meta.schemaVersion > CURRENT_SCHEMA_VERSION) {
+      throw new Error(
+        `Der Bereich "${key}" hat Schema-Version ${meta.schemaVersion}, ` +
+        `diese App kennt nur ${CURRENT_SCHEMA_VERSION}. ` +
+        'Backup abgebrochen, damit neuere Daten nicht als älter gesichert werden.'
+      )
+    }
+
+    // Migration vorab prüfen: storageService.load() fällt bei Fehlern still
+    // auf Altdaten zurück – die dürfen nicht als aktuelle Schema-Version
+    // ins Backup wandern.
+    if (meta.schemaVersion < CURRENT_SCHEMA_VERSION) {
+      const raw = storageService.getRawSnapshot(key)
+
+      try {
+        const parsed = JSON.parse(raw)
+        migrate(parsed, {
+          deviceId: storageService.getDeviceId(),
+          now: Date.now(),
+          key
+        })
+      } catch (error) {
+        throw new Error(
+          `Der Bereich "${key}" konnte nicht auf Schema-Version ` +
+          `${CURRENT_SCHEMA_VERSION} migriert werden; Backup abgebrochen.`,
+          {cause: error}
+        )
+      }
+    }
+  }
+}
+
+/** Baut die vollständige Backup-Datei im Speicher (ohne Schreiben). */
 async function createFullBackup() {
+  await assertBackupableStores()
+  const stores = await collectAllStores()
+
   return {
     format: HGC_BACKUP_FORMAT,
     formatVersion: CURRENT_HGC_BACKUP_FORMAT_VERSION,
     schemaVersion: CURRENT_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
-    stores: await collectAllStores()
+    // Zählerstände/Sync-Metadaten je Store (gleiche Revisionen wie der
+    // Cloud-Sync) – Grundlage für den Zähler-Merge lokaler Jobs.
+    counters: await collectStoreCounters(Object.keys(stores)),
+    stores
   }
 }
 
 /**
- * @returns {string} Dateiname wie "hgc-backup-2026-10-19.json"
+ * @returns {string} Dateiname wie "hgc-backup-2026-10-19_14-30-00.json"
  */
 function buildBackupFilename(suffix = '') {
   const now = new Date()
-
+  const pad = value => String(value).padStart(2, '0')
   const date = [
     now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, '0'),
-    String(now.getDate()).padStart(2, '0')
+    pad(now.getMonth() + 1),
+    pad(now.getDate())
+  ].join('-')
+  const time = [
+    pad(now.getHours()),
+    pad(now.getMinutes()),
+    pad(now.getSeconds())
   ].join('-')
 
-  return `hgc-backup-${date}${suffix}.json`
+  return `hgc-backup-${date}_${time}${suffix}.json`
 }
 
 /**
@@ -173,6 +246,28 @@ async function downloadFullBackup({suffix = ''} = {}) {
 }
 
 /**
+ * Schreibt ein vollständiges Backup direkt in einen per FSA verbundenen
+ * Backup-Ordner (kein Browser-Download). Nutzt dasselbe Format wie der
+ * manuelle Download und ist damit voll importierbar.
+ */
+async function saveFullBackupToDirectory(directory, {suffix = ''} = {}) {
+  if (!directory) {
+    throw new Error('Kein Backup-Ordner verbunden.')
+  }
+
+  const backup = await createFullBackup()
+  const filename = buildBackupFilename(suffix)
+
+  await fileSystemService.writeTextFile(
+    directory,
+    filename,
+    JSON.stringify(backup, null, 2)
+  )
+
+  return {backup, filename}
+}
+
+/**
  * Baut aus einem beliebigen Datenstand eine formatkonforme
  * Backup-Datei und startet den Download. Wird vom Sync (V0.4)
  * genutzt, um den Server-Snapshot vor dem Überschreiben zu sichern –
@@ -216,23 +311,7 @@ function downloadStoresAsBackup(
  * @throws Klare Fehlermeldung bei ungültiger Datei, unbekanntem
  *   Format oder Versionen, die diese App nicht verarbeiten kann
  */
-async function readFullBackupFile(file) {
-  let text
-
-  try {
-    text = await file.text()
-  } catch {
-    throw new Error('Die Datei konnte nicht gelesen werden.')
-  }
-
-  let backup
-
-  try {
-    backup = JSON.parse(text)
-  } catch {
-    throw new Error('Die Datei enthält kein gültiges JSON.')
-  }
-
+function validateFullBackup(backup) {
   if (
     backup === null ||
     typeof backup !== 'object' ||
@@ -300,6 +379,30 @@ async function readFullBackupFile(file) {
 }
 
 /**
+ * Liest und validiert eine Backup-Datei vom Datenträger.
+ * @param {File} file Vom Nutzer ausgewählte Backup-Datei
+ */
+async function readFullBackupFile(file) {
+  let text
+
+  try {
+    text = await file.text()
+  } catch {
+    throw new Error('Die Datei konnte nicht gelesen werden.')
+  }
+
+  let backup
+
+  try {
+    backup = JSON.parse(text)
+  } catch {
+    throw new Error('Die Datei enthält kein gültiges JSON.')
+  }
+
+  return validateFullBackup(backup)
+}
+
+/**
  * Spielt ein Vollbackup ein (1:1-Spiegel) und gibt eine
  * Zusammenfassung zurück. Wirft bei allen Fehlern, bevor
  * oder nachdem geschrieben wird – die UI zeigt die Meldung.
@@ -348,24 +451,58 @@ async function importFullBackup(file) {
     migratedStores[key] = migrated.data
   }
 
-  // Jetzt schreiben. Schlägt hier etwas fehl (z.B. Speicher voll),
-  // können Teile bereits überschrieben sein – das von der UI vorher
-  // heruntergeladene "-preimport.json" ist der Rettungsanker.
   // Gerätespezifischer YouTube-Key bleibt lokal: Backups enthalten ihn nicht,
-  // ein Import darf ihn deshalb auch nicht löschen.
-  if (migratedStores[STORAGE_KEYS.config]) {
-    const currentConfig = await storageService.load(STORAGE_KEYS.config)
-    const currentKey = typeof currentConfig?.youtubeApiKey === 'string'
-      ? currentConfig.youtubeApiKey
-      : ''
+  // ein Import darf ihn weder übernehmen noch löschen.
+  const configKey = STORAGE_KEYS.config
+  const currentConfig = await storageService.load(configKey).catch(() => null)
+  const currentKey = typeof currentConfig?.youtubeApiKey === 'string'
+    ? currentConfig.youtubeApiKey
+    : ''
 
-    if (currentKey) {
-      migratedStores[STORAGE_KEYS.config].youtubeApiKey = currentKey
+  if (migratedStores[configKey] !== undefined) {
+    if (
+      migratedStores[configKey] === null ||
+      typeof migratedStores[configKey] !== 'object' ||
+      Array.isArray(migratedStores[configKey])
+    ) {
+      migratedStores[configKey] = {}
+    }
+
+    delete migratedStores[configKey].youtubeApiKey
+  }
+
+  if (currentKey) {
+    const configBase = migratedStores[configKey] &&
+      typeof migratedStores[configKey] === 'object' &&
+      !Array.isArray(migratedStores[configKey])
+      ? migratedStores[configKey]
+      : {}
+
+    migratedStores[configKey] = {...configBase, youtubeApiKey: currentKey}
+  }
+
+  // Rollback-Snapshot: exakter Vorzustand aller Registry-Keys, falls ein
+  // Schreibvorgang mittendrin fehlschlägt (z. B. Quota voll).
+  const rawSnapshot = new Map()
+
+  for (const key of Object.values(STORAGE_KEYS)) {
+    rawSnapshot.set(key, storageService.getRawSnapshot(key))
+  }
+
+  const rollback = () => {
+    for (const [key, raw] of rawSnapshot) {
+      try {
+        storageService.restoreRawSnapshot(key, raw)
+      } catch {
+        // Best effort; die UI hat zusätzlich die preimport-Datei.
+      }
     }
   }
 
-  for (const [key, data] of Object.entries(migratedStores)) {
-    try {
+  const removedKeys = []
+
+  try {
+    for (const [key, data] of Object.entries(migratedStores)) {
       // Import ist ein bewusster Daten-Neustart: Die alte Sync-Basis,
       // Revision und Konto-Zuordnung gehören zu den ERSETZTEN Daten
       // und würden sonst einen falschen Dreier-Merge erzeugen.
@@ -377,25 +514,23 @@ async function importFullBackup(file) {
         lastSyncedData: null,
         lastSyncSummary: null
       })
-    } catch (error) {
-      throw new Error(
-        `Der Bereich "${key}" konnte nicht gespeichert werden: ` +
-        `${error instanceof Error ? error.message : 'Unbekannter Fehler'}. ` +
-        'Einige Daten wurden möglicherweise bereits überschrieben – ' +
-        'nutze die zuvor gesicherte preimport-Backup-Datei zum Zurücksetzen.',
-        {cause: error}
-      )
     }
-  }
 
-  // 1:1-Spiegel: Registry-Keys ohne Eintrag in der Datei entfernen.
-  const removedKeys = []
-
-  for (const key of Object.values(STORAGE_KEYS)) {
-    if (!(key in migratedStores)) {
-      await storageService.remove(key)
-      removedKeys.push(key)
+    // 1:1-Spiegel: Registry-Keys ohne Eintrag in der Datei entfernen.
+    for (const key of Object.values(STORAGE_KEYS)) {
+      if (!(key in migratedStores)) {
+        await storageService.remove(key)
+        removedKeys.push(key)
+      }
     }
+  } catch (error) {
+    rollback()
+    throw new Error(
+      'Der Backup-Import ist fehlgeschlagen und wurde zurückgerollt: ' +
+      `${error instanceof Error ? error.message : 'Unbekannter Fehler'}. ` +
+      'Dein vorheriger Stand bleibt erhalten.',
+      {cause: error}
+    )
   }
 
   // Ein Fullbackup-Import ist ein bewusster Neustart der lokalen Daten:
@@ -411,7 +546,10 @@ async function importFullBackup(file) {
 // endregion IMPORT
 
 export {
+  createFullBackup,
+  validateFullBackup,
   downloadFullBackup,
+  saveFullBackupToDirectory,
   readFullBackupFile,
   importFullBackup,
   downloadStoresAsBackup

@@ -140,7 +140,7 @@
         class="fullscreen-btn q-mr-xs"
         @click="navigateVideo('previous')"
       >
-        <q-tooltip>{{ $t('videoPlayer.previous') }}</q-tooltip>
+        <q-tooltip>{{ $t('videoPlayer.previous') }} (Strg+←)</q-tooltip>
       </q-btn>
 
       <!-- Button: Optionen (ausfahrbare Mini-Toolbar) -->
@@ -363,7 +363,7 @@
         class="fullscreen-btn q-ml-xs"
         @click="navigateVideo('next')"
       >
-        <q-tooltip>{{ $t('videoPlayer.next') }}</q-tooltip>
+        <q-tooltip>{{ $t('videoPlayer.next') }} (Strg+→)</q-tooltip>
       </q-btn>
     </div>
   </div>
@@ -372,8 +372,9 @@
 <script setup>
 // region IMPORTS
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {onBeforeRouteLeave} from 'vue-router'
+import {onBeforeRouteLeave, useRoute, useRouter} from 'vue-router'
 
+import {resolveAppRouteLabel} from '@/data/appRoutes'
 import {fileSystemService} from '@/services/files/fileSystemService'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {i18n} from '@/boot/i18n'
@@ -541,8 +542,14 @@ const {
   openMiniPlayer: showVideoMiniPlayer,
   closeMiniPlayer,
   registerMiniSource,
-  exitMiniToSource
+  exitMiniToSource,
+  returnFromMini,
+  originPath: miniOriginPath,
+  canReturnToOrigin
 } = useVideoMiniPlayer()
+
+const route = useRoute()
+const router = useRouter()
 
 const {activeMedia, setActiveMedia} = useMediaFocus()
 
@@ -642,9 +649,19 @@ const miniModeIcon = computed(
     : 'mdi-picture-in-picture-bottom-right'
 )
 
+const miniExitLabel = computed(() => {
+  if (props.miniPlayer && canReturnToOrigin.value && miniOriginPath.value) {
+    return t('videoPlayer.backToPage', {
+      page: resolveAppRouteLabel(miniOriginPath.value)
+    })
+  }
+
+  return t('videoPlayer.exitMiniPlayer')
+})
+
 const miniModeLabel = computed(
   () => miniModeActive.value
-    ? t('videoPlayer.exitMiniPlayer')
+    ? miniExitLabel.value
     : t('videoPlayer.miniPlayer')
 )
 
@@ -667,7 +684,7 @@ const displayModeIcon = computed(() => {
 
 const displayModeLabel = computed(() => {
   if (miniModeActive.value) {
-    return t('videoPlayer.exitMiniPlayer')
+    return miniExitLabel.value
   }
 
   return isFullscreen.value
@@ -827,6 +844,7 @@ watch(
     pendingResume = null
     pendingSeek = 0
     hasPlaybackStarted = false
+    autoMiniManualDock = false
 
     await playVideo(props.video)
     await nextTick()
@@ -1208,6 +1226,13 @@ async function playVideo(video) {
   }
 }
 
+// Merkt den Play-Wunsch für das nächste Laden vor (z. B. Playlist-Wechsel):
+// Der `playbackKey`-Watcher lädt das neue Video und startet es dann selbst.
+function playWhenReady() {
+  playRequested = true
+  hasPlaybackStarted = true
+}
+
 // Plays the currently loaded video.
 function play() {
   playRequested = true
@@ -1340,11 +1365,13 @@ function stopYoutubeProgressPolling() {
 // Exposes playback controls to parent components.
 defineExpose({
   play,
+  playWhenReady,
   pause,
   restart,
   preloadOnly,
   holdControls,
   startInMini,
+  resumeFromMiniPlayer,
   getPlaybackState,
   enterPlayerFullscreen,
   exitPlayerFullscreen: leavePlayerFullscreen,
@@ -1374,6 +1401,11 @@ let autoMiniSuppressedUntil = 0
  * Routenwechsel) – nicht nur während es gerade läuft.
  */
 let hasPlaybackStarted = false
+
+/* Manuell aus Vollbild/Menü in den lokalen Auto-Mini gedockt: Der
+ * Sichtbarkeits-Wächter darf ihn nicht sofort in den sichtbaren Slot
+ * zurückholen (z. B. Video Library, Player im großen Fenster). */
+let autoMiniManualDock = false
 
 function getPlaybackState() {
   const time = localVideo.value
@@ -1435,11 +1467,28 @@ function dockAutoMini() {
 }
 
 function undockAutoMini() {
+  autoMiniManualDock = false
+
   if (!autoMiniDocked.value) {
     return false
   }
 
   autoMiniDocked.value = false
+  return true
+}
+
+/*
+ * Manueller Mini auf der Auto-Mini-Seite (Fullscreen-Button/Menü): derselbe
+ * gemountete Player dockt lokal an, statt den globalen Mini über dem
+ * sichtbaren großen Player zu öffnen.
+ */
+function enterAutoMiniMode() {
+  if (!props.autoMini || !props.video || props.miniPlayer || props.inline) {
+    return false
+  }
+
+  autoMiniManualDock = true
+  autoMiniDocked.value = true
   return true
 }
 
@@ -1460,6 +1509,7 @@ function startInMini() {
     closeMiniPlayer()
   }
 
+  autoMiniManualDock = false
   autoMiniDocked.value = true
   autoMiniSuppressedUntil = 0
   hasPlaybackStarted = true
@@ -1512,6 +1562,10 @@ function setupAutoMiniObserver() {
     }
 
     if (entry.intersectionRatio > 0.35) {
+      if (autoMiniManualDock) {
+        return
+      }
+
       if (!undockAutoMini()) {
         returnFromMiniToSource()
       }
@@ -1594,8 +1648,14 @@ function handleKeyboardShortcuts(event) {
     return
   }
 
-  // Browser-/OS-Kürzel nicht kapern (Strg+M, Alt+F, Cmd+F …).
-  if (event.ctrlKey || event.metaKey || event.altKey) {
+  // Strg+←/→ = direkt vorheriges/nächstes Video (wie beim Audio-Player);
+  // andere Browser-/OS-Kürzel nicht kapern (Strg+M, Alt+F, Cmd+F …).
+  const isCtrlArrow = event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+
+  if ((event.ctrlKey || event.metaKey || event.altKey) && !isCtrlArrow) {
     return
   }
 
@@ -1634,6 +1694,11 @@ function handleKeyboardShortcuts(event) {
     (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
   ) {
     event.preventDefault()
+
+    if (isCtrlArrow) {
+      navigateVideo(event.key === 'ArrowRight' ? 'next' : 'previous')
+      return
+    }
 
     // Wie im Audio-Player: Shift = großer Sprung.
     const step = event.shiftKey ? 30 : 5
@@ -2242,8 +2307,27 @@ async function cycleDisplayMode() {
   if (isFullscreen.value) {
     await leavePlayerFullscreen()
 
+    // Video Library: lokaler Auto-Mini statt globalem Mini über dem Slot.
+    if (enterAutoMiniMode()) {
+      return
+    }
+
     if (!miniModeActive.value) {
       openInMiniPlayer()
+    }
+
+    return
+  }
+
+  // Globaler Mini: zurück an den Player bzw. zur Ursprungsseite.
+  if (props.miniPlayer) {
+    const state = getPlaybackState()
+
+    pause()
+    const targetPath = returnFromMini(state)
+
+    if (targetPath) {
+      router.push(targetPath)
     }
 
     return
@@ -2360,6 +2444,7 @@ function openInMiniPlayer(options = {}) {
   }
 
   autoMiniDocked.value = false
+  autoMiniManualDock = false
 
   const state = getPlaybackState()
   const time = Number(options.startTime ?? state.currentTime) || 0
@@ -2372,7 +2457,8 @@ function openInMiniPlayer(options = {}) {
     autoplay: shouldPlay,
     startTime: time,
     playbackRate: speed.value,
-    originId: playerInstanceId
+    originId: playerInstanceId,
+    originPath: props.autoMini ? route.fullPath : null
   })) {
     return false
   }
@@ -2399,6 +2485,10 @@ async function toggleMiniPlayerMode() {
   // Aus dem Vollbild heraus wäre der Mini im Top-Layer unsichtbar.
   if (isFullscreen.value) {
     await leavePlayerFullscreen()
+  }
+
+  if (enterAutoMiniMode()) {
+    return
   }
 
   openInMiniPlayer()

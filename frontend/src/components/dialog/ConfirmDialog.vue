@@ -2,7 +2,9 @@
   <DialogShell
     :model-value="visible"
     :title="title"
-    :persistent="isPersistent"
+    :persistent="isPersistent || floating"
+    :floating="floating"
+    :draggable="draggable"
     :parchment="parchment"
     @update:model-value="value => emit('update:visible', value)"
   >
@@ -47,6 +49,19 @@ const props = defineProps({
   },
   isPersistent: {
     type: Boolean
+  },
+  /*
+   * Floating/nicht-modal (Default aus): kein Backdrop, Hintergrund bleibt
+   * bedienbar, bleibt offen bis X/Schließen-Button geklickt wird.
+   */
+  floating: {
+    type: Boolean,
+    default: false
+  },
+  // Verschiebbar über den Header (Default aus).
+  draggable: {
+    type: Boolean,
+    default: false
   },
   disableCloseEvent: {
     type: Boolean

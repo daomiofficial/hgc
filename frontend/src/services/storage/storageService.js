@@ -359,7 +359,9 @@ async function save(key, data, syncPatch = null, {silent = false} = {}) {
     sync: {
       deviceId: getDeviceId(),
       updatedAt: syncStamp,
-      lastSyncedAt: syncPatch ? syncStamp : existingSync?.lastSyncedAt ?? null,
+      lastSyncedAt: syncPatch
+        ? ('lastSyncedAt' in patch ? patch.lastSyncedAt : syncStamp)
+        : existingSync?.lastSyncedAt ?? null,
       // V0.5: Basis des Dreier-Merges + kurze Sync-Zusammenfassung
       // für die Statuszeile. Explizit per "in" geprüft, damit ein
       // Patch ohne diese Felder den Bestand NICHT auf null setzt.
@@ -487,6 +489,32 @@ function hasStoredValue(key) {
   return readRaw(key) !== null
 }
 
+/**
+ * Roh-Snapshot eines Keys (nur für atomaren Full-Import-Rollback).
+ * Umgeht Migration/Parsing, damit der exakte Vorzustand wiederherstellbar ist.
+ */
+function getRawSnapshot(key) {
+  assertKnownKey(key)
+
+  return readRaw(key)
+}
+
+/** Stellt einen zuvor gesicherten Roh-Snapshot wieder her (Rollback). */
+function restoreRawSnapshot(key, raw) {
+  assertKnownKey(key)
+
+  try {
+    if (raw === null) {
+      localStorage.removeItem(key)
+    } else {
+      localStorage.setItem(key, raw)
+    }
+  } catch (error) {
+    console.error(`Rollback für "${key}" fehlgeschlagen:`, error)
+    throw error
+  }
+}
+
 export const storageService = {
   load,
   save,
@@ -495,6 +523,8 @@ export const storageService = {
   getSyncInfo,
   getStoreMeta,
   getDeviceId,
+  getRawSnapshot,
+  restoreRawSnapshot,
   onStoreChanged
 }
 

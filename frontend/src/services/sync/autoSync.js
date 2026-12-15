@@ -60,6 +60,28 @@ const REALTIME_DEBOUNCE_MS = 500
 // fünf Minuten ein stiller Lauf – holt nach, was offline liegen blieb.
 const INTERVAL_MS = 5 * 60 * 1000
 
+export const AUTO_SYNC_INTERVALS = [
+  {id: '5m', ms: 5 * 60 * 1000},
+  {id: '15m', ms: 15 * 60 * 1000},
+  {id: 'hourly', ms: 60 * 60 * 1000},
+  {id: 'daily', ms: 24 * 60 * 60 * 1000},
+  {id: 'weekly', ms: 7 * 24 * 60 * 60 * 1000}
+]
+
+const DEFAULT_INTERVAL_ID = '5m'
+
+function normalizeIntervalId(value) {
+  return AUTO_SYNC_INTERVALS.some(item => item.id === value)
+    ? value
+    : DEFAULT_INTERVAL_ID
+}
+
+function intervalMsFor(id) {
+  return AUTO_SYNC_INTERVALS.find(item => item.id === id)?.ms ?? INTERVAL_MS
+}
+
+let intervalId = DEFAULT_INTERVAL_ID
+
 // Interner Zustand – bewusst Modul-Ebene (ein Auto-Sync pro App).
 let enabled = false
 let running = false          // ein stiller Lauf läuft gerade
@@ -395,6 +417,45 @@ function unwireBrowserEvents() {
  *
  * @param {boolean} value true = an
  */
+function startInterval() {
+  if (intervalTimer !== null) {
+    clearInterval(intervalTimer)
+    intervalTimer = null
+  }
+
+  if (!enabled) {
+    return
+  }
+
+  intervalTimer = setInterval(() => {
+    cancelScheduled()
+    void runOnce({full: true})
+  }, intervalMsFor(intervalId))
+}
+
+async function setIntervalId(value) {
+  const next = normalizeIntervalId(value)
+
+  if (next === intervalId) return
+
+  intervalId = next
+
+  try {
+    const existing = await storageService.load(STORAGE_KEYS.syncSettings)
+
+    await storageService.save(STORAGE_KEYS.syncSettings, {
+      ...(existing ?? {}),
+      autoSyncInterval: intervalId
+    })
+  } catch (error) {
+    console.error('Auto-Sync-Intervall konnte nicht gespeichert werden:', error)
+  }
+
+  if (enabled) {
+    startInterval()
+  }
+}
+
 async function setEnabled(value) {
   const next = Boolean(value)
 
@@ -414,12 +475,7 @@ async function setEnabled(value) {
     realtimeSync.setHandler(handleRealtimeChange)
     realtimeSync.start()
 
-    if (intervalTimer === null) {
-      intervalTimer = setInterval(() => {
-        cancelScheduled()
-        void runOnce({full: true})
-      }, INTERVAL_MS)
-    }
+    startInterval()
 
     // Netz 3: beim Einschalten/Start einmal sofort nachholen.
     void runOnce({full: true})
@@ -475,6 +531,8 @@ async function init() {
   try {
     const settings = await storageService.load(STORAGE_KEYS.syncSettings)
 
+    intervalId = normalizeIntervalId(settings?.autoSyncInterval)
+
     if (settings?.autoSync === true) {
       await setEnabled(true)
     }
@@ -516,8 +574,11 @@ export const autoSync = {
   DEBOUNCE_MS,
   REALTIME_DEBOUNCE_MS,
   INTERVAL_MS,
+  AUTO_SYNC_INTERVALS,
   isEnabled,
   isRunning,
+  getInterval: () => intervalId,
+  setInterval: setIntervalId,
   setEnabled,
   setHandlers,
   init,

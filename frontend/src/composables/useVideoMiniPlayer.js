@@ -28,6 +28,14 @@ const handoff = ref(null)
 // Welcher Player die aktuelle Mini-Ansicht geöffnet hat (Rückweg-Ziel).
 const originId = ref(null)
 
+// Route, auf die der Mini zurückführen kann, wenn der Ursprungs-Player
+// (z. B. Video Library) beim Seitenwechsel unmountet wurde.
+const originPath = ref(null)
+
+// Nach dem Zurücknavigieren: Video + Zustand, den die Zielseite beim Mount
+// übernimmt (z. B. Video Library setzt dasselbe Video an derselben Stelle fort).
+const pendingReturn = ref(null)
+
 // Registrierte Ursprungs-Player (nicht der Mini selbst).
 const sources = ref([])
 
@@ -66,6 +74,9 @@ export function useVideoMiniPlayer() {
     // 'music' = Online-Track: die Music-Page übernimmt die Wiedergabe.
     source.value = options.source === 'music' ? 'music' : 'video'
     originId.value = options.originId ?? null
+    originPath.value = typeof options.originPath === 'string' && options.originPath
+      ? options.originPath
+      : null
     isOpen.value = true
 
     return true
@@ -79,6 +90,7 @@ export function useVideoMiniPlayer() {
     playbackRate.value = 1
     source.value = 'video'
     originId.value = null
+    originPath.value = null
   }
 
   /** Zustand der laufenden Mini-Wiedergabe (Zeit, läuft?) oder `null`. */
@@ -128,6 +140,62 @@ export function useVideoMiniPlayer() {
   const canReturnToSource = computed(
     () => Boolean(findSource(activeVideo.value))
   )
+
+  /** Kein Player mehr da, aber die Ursprungsseite ist bekannt (Routenwechsel). */
+  const canReturnToOrigin = computed(
+    () => !canReturnToSource.value && Boolean(originPath.value)
+  )
+
+  /**
+   * Einheitlicher Rückweg (Kopf-Pfeil, Overlay-Button, Esc): erst an den
+   * gemounteten Player, sonst zurück zur Ursprungsseite navigieren und den
+   * Zustand dort übernehmen. Gibt die Ziel-Route zurück, wenn navigiert
+   * werden muss; sonst `null`.
+   */
+  function returnFromMini(state = null) {
+    const video = activeVideo.value
+
+    if (!video) {
+      return null
+    }
+
+    const payload = state ?? readMiniPlayerState() ?? {
+      currentTime: startTime.value,
+      playing: autoplay.value
+    }
+    const target = findSource(video)
+
+    if (target?.resume) {
+      closeMiniPlayer()
+      target.resume(payload)
+      return null
+    }
+
+    const path = originPath.value
+
+    closeMiniPlayer()
+
+    if (path) {
+      pendingReturn.value = {
+        video,
+        currentTime: Number(payload.currentTime) || 0,
+        playing: payload.playing !== false
+      }
+      return path
+    }
+
+    handOffToStage(video, payload)
+
+    return null
+  }
+
+  /** Zustand der Rückkehr in die Ursprungsseite abholen (einmalig). */
+  function consumePendingReturn() {
+    const payload = pendingReturn.value
+
+    pendingReturn.value = null
+    return payload
+  }
 
   /**
    * Mini schließen und die Wiedergabe an den Ursprungs-Player zurückgeben.
@@ -183,12 +251,17 @@ export function useVideoMiniPlayer() {
     playbackRate,
     source,
     handoff,
+    originPath,
+    pendingReturn,
     canReturnToSource,
+    canReturnToOrigin,
     openMiniPlayer,
     closeMiniPlayer,
     readMiniPlayerState,
     registerMiniPlayerState,
     exitMiniToSource,
+    returnFromMini,
+    consumePendingReturn,
     registerMiniSource,
     handOffToStage,
     clearHandoff

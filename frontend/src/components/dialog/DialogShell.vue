@@ -18,7 +18,8 @@
 <template>
   <q-dialog
     :model-value="modelValue"
-    :persistent="persistent"
+    :persistent="persistent || floating"
+    :seamless="floating"
     :maximized="maximized"
     :position="position"
     transition-show="scale"
@@ -28,15 +29,32 @@
     <q-card
       class="dialog-shell"
       :class="{'dialog-shell--parchment': parchment}"
-      :style="{ width: `${width}px`, maxWidth: 'calc(100vw - 32px)' }"
+      :style="cardStyle"
     >
       <div
         v-if="title || $slots.header"
         class="dialog-shell__head"
+        :class="{
+          'dialog-shell__head--floating': floating,
+          'dialog-shell__head--draggable': draggable
+        }"
+        @pointerdown="startDrag"
       >
         <slot name="header">
           <div class="text-subtitle1 text-weight-bold">{{ title }}</div>
         </slot>
+
+        <q-btn
+          v-if="floating"
+          flat
+          round
+          dense
+          icon="close"
+          class="dialog-shell__close toolbar-btn"
+          :aria-label="$t('global.label.close')"
+          @pointerdown.stop
+          @click="emit('update:modelValue', false)"
+        />
       </div>
 
       <slot/>
@@ -53,7 +71,9 @@
 </template>
 
 <script setup>
-defineProps({
+import {computed, onBeforeUnmount, ref, watch} from 'vue'
+
+const props = defineProps({
   modelValue: {
     type: Boolean,
     default: false
@@ -68,6 +88,19 @@ defineProps({
     default: 420
   },
   persistent: {
+    type: Boolean,
+    default: false
+  },
+  /*
+   * Floating/nicht-modal: kein Backdrop, Hintergrund bleibt bedienbar,
+   * Dialog bleibt bis zum expliziten Schließen (X/Button) offen.
+   */
+  floating: {
+    type: Boolean,
+    default: false
+  },
+  // Verschiebbar über den Header (nur Header zieht; Buttons/Inputs nicht).
+  draggable: {
     type: Boolean,
     default: false
   },
@@ -91,6 +124,76 @@ defineProps({
 })
 
 const emit = defineEmits(['update:modelValue'])
+
+const dragOffset = ref({x: 0, y: 0})
+let dragState = null
+
+function startDrag(event) {
+  if (!props.draggable) {
+    return
+  }
+
+  if (event.pointerType === 'mouse' && event.button !== 0) {
+    return
+  }
+
+  if (event.target?.closest?.('button, a, input, select, textarea, [data-no-drag]')) {
+    return
+  }
+
+  dragState = {
+    startX: event.clientX,
+    startY: event.clientY,
+    baseX: dragOffset.value.x,
+    baseY: dragOffset.value.y
+  }
+
+  window.addEventListener('pointermove', handleDrag)
+  window.addEventListener('pointerup', stopDrag, {once: true})
+  window.addEventListener('pointercancel', stopDrag, {once: true})
+  event.preventDefault()
+}
+
+function handleDrag(event) {
+  if (!dragState) {
+    return
+  }
+
+  dragOffset.value = {
+    x: dragState.baseX + event.clientX - dragState.startX,
+    y: dragState.baseY + event.clientY - dragState.startY
+  }
+}
+
+function stopDrag() {
+  dragState = null
+  window.removeEventListener('pointermove', handleDrag)
+  window.removeEventListener('pointerup', stopDrag)
+  window.removeEventListener('pointercancel', stopDrag)
+}
+
+watch(
+  () => props.modelValue,
+  value => {
+    if (!value) {
+      stopDrag()
+      dragOffset.value = {x: 0, y: 0}
+    }
+  }
+)
+
+onBeforeUnmount(stopDrag)
+
+const cardStyle = computed(() => ({
+  width: `${props.width}px`,
+  maxWidth: 'calc(100vw - 32px)',
+  ...(props.draggable
+    ? {
+      transform: `translate(${dragOffset.value.x}px, ${dragOffset.value.y}px)`,
+      willChange: 'transform'
+    }
+    : {})
+}))
 </script>
 
 <style scoped>
@@ -208,6 +311,31 @@ body.body--dark .dialog-shell--parchment {
 
 .dialog-shell__head {
   padding: 16px 16px 8px;
+}
+
+.dialog-shell__head--floating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dialog-shell__head--floating > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dialog-shell__close {
+  flex: 0 0 auto;
+}
+
+.dialog-shell__head--draggable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.dialog-shell__head--draggable:active {
+  cursor: grabbing;
 }
 
 .dialog-shell__actions {
