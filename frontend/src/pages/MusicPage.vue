@@ -38,6 +38,14 @@
               class="music-page__media-toggle"
             />
 
+            <!-- Vergleich: BtnTabs Design B (gleiches Design, aber Wrapper) -->
+            <BtnTabs
+              v-model="stageSelection"
+              :options="mediaViewOptions"
+              design="b"
+              class="music-page__media-toggle"
+            />
+
             <div
               v-if="showVideo"
               class="music-page__video"
@@ -370,8 +378,9 @@
       </div>
     </wrapper-card>
 
-    <EditTrackDialog
+    <MusicEntryDialog
       v-model="editDialogOpen"
+      mode="edit"
       :track="editTrack"
       :tag-options="editTagOptions"
       :genre-options="editGenreOptions"
@@ -389,9 +398,10 @@ import {useI18n} from 'vue-i18n'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
+import BtnTabs from '@/components/button/BtnTabs.vue'
 import MusicCover from '@/components/MusicCover.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
-import EditTrackDialog from '@/components/music/EditTrackDialog.vue'
+import MusicEntryDialog from '@/components/music/MusicEntryDialog.vue'
 import {useTrackMetadataEditor} from '@/composables/useTrackMetadataEditor'
 
 import {getVideoSource, useMusicPlayer} from '@/composables/useMusicPlayer'

@@ -6,7 +6,7 @@
       :size="$q.screen.lt.xs ? 32 : 36"
       :aria-label="$t('header.offline')"
       v-close-popup
-      @click="showDialog = true"
+      @click="uiSurfaces.openOfflineDialog()"
     >
       <span
         class="offline-files-button__dot"
@@ -24,7 +24,6 @@
 
 <script setup>
 import {computed, onMounted} from 'vue'
-import {storeToRefs} from 'pinia'
 import {useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
@@ -37,7 +36,7 @@ const {t} = useI18n()
 const store = useLocalFileAccessStore()
 
 // Dialog-Zustand im gemeinsamen Store (Questline-Antworten dürfen ihn öffnen).
-const {offlineDialogOpen: showDialog} = storeToRefs(useStoreUiSurfaces())
+const uiSurfaces = useStoreUiSurfaces()
 
 onMounted(() => {
   void store.init()

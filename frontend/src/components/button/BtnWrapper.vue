@@ -94,8 +94,15 @@ const props = defineProps({
   },
 
   // true = Kreis; false = Rechteck mit `radius`.
-  // Im Default-Design sind Icon-Only-Buttons automatisch rund.
+  // Im Default-Design sind Icon-Only-Buttons automatisch rund,
+  // außer bei `square` (quadratisch mit `radius`, z. B. wie ein QSelect).
   round: {
+    type: Boolean,
+    default: false
+  },
+
+  // Icon-Only-Button eckig mit `radius` statt automatisch rund.
+  square: {
     type: Boolean,
     default: false
   },
@@ -150,7 +157,8 @@ const hasLabel = computed(
 )
 
 const isRound = computed(
-  () => props.round || (props.design === 'default' && !hasLabel.value)
+  () => props.round ||
+    (!props.square && props.design === 'default' && !hasLabel.value)
 )
 
 const wrapperStyle = computed(() => {

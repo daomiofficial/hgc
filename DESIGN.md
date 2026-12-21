@@ -121,7 +121,7 @@ Regeln: Panel-Design (Border, Glow, Rarity, Scroll, Mobile) nur im Wrapper.
 
 | Wrapper | Pfad | Rolle |
 |---|---|---|
-| `QSelectWrapper.vue` | `components/general/` | **Default für jedes `q-select`**: setzt `outlined dense options-dense`, Label inline über `label-slot` (Default an, `labelSlot`-Prop), reicht `modelValue`/`options`/Slots (`option`, `selected`, `label`, `no-option`) und nicht deklarierte Props (`clearable`, `use-input`, `stack-label`, …) an Quasar durch. Props u. a. `label`, `emitValue`, `mapOptions`, `optionLabel`, `optionValue`, `multiple`, `useChips`, `disable`, `hideBottomSpace` |
+| `QSelectWrapper.vue` | `components/general/` | **Default für jedes `q-select`**: setzt `outlined dense options-dense`, Label inline über `label-slot` (Default an, `labelSlot`-Prop), reicht `modelValue`/`options`/Slots (`option`, `selected`, `label`, `no-option`) und nicht deklarierte Props (`clearable`, `use-input`, `stack-label`, …) an Quasar durch. Props u. a. `label`, `emitValue`, `mapOptions`, `optionLabel`, `optionValue`, `multiple`, `useChips`, `disable`, `hideBottomSpace`. `design`: `default` (normales Feld) \| `chip` (flach, klein, ohne Label, Badge-/Caret-Optik wie der Rarity-Chip im Skill-Detail-Panel) |
 
 Regeln: Auswahlfelder immer über `QSelectWrapper` (Label/Design kommen aus
 der Hülle); Feature-CSS stylt nur Inhalte (Chips, IDs, Badges), nie die

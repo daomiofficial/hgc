@@ -17,6 +17,7 @@
       <BtnTabs
         v-model="categoryFilter"
         :options="filterOptions"
+        design="d"
         class="skill-tree-manager__filter"
       />
 
@@ -710,7 +711,7 @@ import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import SkillTreeTemplatePreview from '@/components/skilltree/SkillTreeTemplatePreview.vue'
 import DialogShell from '@/components/dialog/DialogShell.vue'
 import ConfirmDialog from '@/components/dialog/ConfirmDialog.vue'
-import BtnTabs from '@/components/general/BtnTabs.vue'
+import BtnTabs from '@/components/button/BtnTabs.vue'
 import {
   CHARACTER_POINT_NONE,
   CHARACTER_POINT_STATS,

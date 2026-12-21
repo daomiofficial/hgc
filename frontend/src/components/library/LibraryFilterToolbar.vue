@@ -4,39 +4,45 @@
     <slot name="filters"/>
 
     <!-- Sortierung -->
-    <q-select
+    <LibraryFilterField
       v-if="sortOptions.length"
-      class="filter library-filter-sort"
-      dense
-      outlined
-      :model-value="sortModel"
-      :options="sortOptions"
-      option-label="label"
-      option-value="value"
-      emit-value
-      map-options
-      :label="$t('libraryFilter.sortBy')"
-      options-dense
-      behavior="menu"
-      @update:model-value="value => emit('update:sort', value)"
+      :measure="[$t('libraryFilter.sortBy'), selectedSortLabel]"
+      :min-width="fieldMinWidth"
+      :max-width="fieldMaxWidth"
     >
-      <template #option="scope">
-        <q-item v-bind="scope.itemProps">
-          <q-item-section>
-            <div class="row items-center no-wrap q-gutter-xs">
-              <span>{{ scope.opt.label }}</span>
-              <q-badge
-                v-if="defaultSort && scope.opt.value === defaultSort"
-                outline
-                color="primary"
-                class="library-filter-default-badge"
-                :label="$t('libraryFilter.default')"
-              />
-            </div>
-          </q-item-section>
-        </q-item>
-      </template>
-    </q-select>
+      <q-select
+        class="filter library-filter-sort"
+        dense
+        outlined
+        :model-value="sortModel"
+        :options="sortOptions"
+        option-label="label"
+        option-value="value"
+        emit-value
+        map-options
+        :label="$t('libraryFilter.sortBy')"
+        options-dense
+        behavior="menu"
+        @update:model-value="value => emit('update:sort', value)"
+      >
+        <template #option="scope">
+          <q-item v-bind="scope.itemProps">
+            <q-item-section>
+              <div class="row items-center no-wrap q-gutter-xs">
+                <span>{{ scope.opt.label }}</span>
+                <q-badge
+                  v-if="defaultSort && scope.opt.value === defaultSort"
+                  outline
+                  color="primary"
+                  class="library-filter-default-badge"
+                  :label="$t('libraryFilter.default')"
+                />
+              </div>
+            </q-item-section>
+          </q-item>
+        </template>
+      </q-select>
+    </LibraryFilterField>
 
     <BtnWrapper
       v-if="sortOptions.length"
@@ -44,6 +50,8 @@
       color="grey-7"
       :icon="sortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
       :disable="sortDirectionDisabled"
+      square
+      radius="6"
       :aria-label="sortDirection === 'asc'
         ? $t('libraryFilter.ascending')
         : $t('libraryFilter.descending')"
@@ -62,37 +70,22 @@
       color="grey-7"
       :size="$q.screen.lt.sm ? 32 : 36"
       class="filter-icon-btn adjacent-filter-btn"
+      square
+      radius="6"
       :aria-label="$t('libraryFilter.resetAll')"
       @click="emit('reset')"
     >
       <q-tooltip>{{ $t('libraryFilter.resetAll') }}</q-tooltip>
     </BtnWrapper>
-
-    <!-- Suche -->
-    <FileSearchInput
-      v-if="searchable && searchOpen"
-      ref="searchInputRef"
-      v-model="searchValue"
-      :types="searchTypes"
-      class="filter search-input"
-      :icon="searchIcon"
-      :debounce-ms="searchDebounceMs"
-      hide-bottom-space
-      :placeholder="searchPlaceholder"
-      :aria-label="searchPlaceholder"
-      @select="result => emit('search-select', result)"
-      @keyup.enter="emit('search-enter')"
-      @keyup.esc="closeSearch"
-    />
   </div>
 </template>
 
 <script setup>
-import {computed, nextTick, ref, watch} from 'vue'
+import {computed} from 'vue'
 import {useQuasar} from 'quasar'
 
 import BtnWrapper from '@/components/button/BtnWrapper.vue'
-import FileSearchInput from '@/components/files/FileSearchInput.vue'
+import LibraryFilterField from '@/components/library/LibraryFilterField.vue'
 
 const props = defineProps({
   sortOptions: {
@@ -115,55 +108,41 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
-  searchable: {
-    type: Boolean,
-    default: false
-  },
-  search: {
-    type: String,
-    default: ''
-  },
-  searchOpen: {
-    type: Boolean,
-    default: false
-  },
-  searchTypes: {
-    type: Array,
-    default: null
-  },
-  searchIcon: {
-    type: String,
-    default: 'search'
-  },
-  searchPlaceholder: {
-    type: String,
-    default: ''
-  },
-  searchDebounceMs: {
+  fieldMinWidth: {
     type: Number,
-    default: 160
+    default: 120
+  },
+  fieldMaxWidth: {
+    type: Number,
+    default: 320
   }
 })
 
 const emit = defineEmits([
   'update:sort',
   'update:sortDirection',
-  'update:search',
-  'update:searchOpen',
-  'search-select',
-  'search-enter',
   'reset'
 ])
 
 const $q = useQuasar()
-const searchInputRef = ref(null)
 
 const sortModel = computed(() => props.sort)
 const sortDirection = computed(() => props.sortDirection)
 
-const searchValue = computed({
-  get: () => props.search ?? '',
-  set: value => emit('update:search', value ?? '')
+const selectedSortLabel = computed(() => {
+  const match = props.sortOptions.find(option => (
+    typeof option === 'object'
+      ? option.value === sortModel.value
+      : option === sortModel.value
+  ))
+
+  if (match == null) {
+    return sortModel.value || ''
+  }
+
+  return typeof match === 'object'
+    ? String(match.label ?? match.value ?? '')
+    : String(match)
 })
 
 function toggleSortDirection() {
@@ -174,25 +153,6 @@ function toggleSortDirection() {
 
   emit('update:sortDirection', 'asc')
 }
-
-function closeSearch() {
-  emit('update:search', '')
-  emit('update:searchOpen', false)
-}
-
-watch(
-  () => props.searchOpen,
-  async open => {
-    if (!open) {
-      return
-    }
-
-    await nextTick()
-    searchInputRef.value?.focus?.()
-    await nextTick()
-    searchInputRef.value?.scrollIntoView?.()
-  }
-)
 </script>
 
 <style scoped lang="scss">
@@ -202,22 +162,6 @@ watch(
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
-}
-
-.search-input {
-  width: 220px;
-}
-
-@media (max-width: 767px) {
-  .search-input {
-    width: 170px;
-  }
-}
-
-@media (max-width: 599px) {
-  .search-input {
-    width: 150px;
-  }
 }
 
 .adjacent-filter-btn + .adjacent-filter-btn {

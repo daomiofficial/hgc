@@ -1,128 +1,122 @@
 <template>
-  <!-- STATUS -->
-  <q-card-section class="q-pt-sm q-pb-sm">
-    <div class="row items-center q-gutter-sm">
-      <div class="col text-caption text-grey-6">
-        {{ savedDirectoryHandle?.name || localFiles.videoName || $t('videoLibrary.noFolder') }}
-        <span v-if="localVideoCount">
-          · {{ $t('videoLibrary.localCount', {count: availableLocalVideoCount}) }}
-        </span>
-        <span v-if="missingLocalVideoCount">
-          · {{ $t('videoLibrary.missingCount', {count: missingLocalVideoCount}) }}
-        </span>
-        <span v-if="refreshingVideoFolder">
-          · {{ $t('videoLibrary.refreshing') }}
-        </span>
-      </div>
-
-      <div class="video-library__status-actions row items-center">
-        <q-btn
-          dense
-          flat
-          round
-          class="toolbar-btn"
-          icon="mdi-sync"
-          :loading="refreshingVideoFolder"
-          :disable="!savedDirectoryHandle || needsDirectoryPermission || refreshingVideoFolder"
-          @click="refreshVideoFolder"
-        >
-          <q-tooltip>{{ $t('videoLibrary.syncWithFolder') }}</q-tooltip>
-        </q-btn>
-
-        <OfflineFilesButton />
-      </div>
-    </div>
-  </q-card-section>
-
-  <!-- TOOLBAR -->
-  <q-card-section class="q-gutter-sm q-pb-none">
-    <div class="row items-center justify-end q-gutter-x-sm">
-      <!-- BUTTON: ADD VIDEO -->
-      <q-btn
-        color="primary"
-        icon="add"
-        :label="$q.screen.lt.sm ? undefined : $t('videoLibrary.addVideo')"
-        :aria-label="$q.screen.lt.sm ? $t('videoLibrary.addVideo') : undefined"
-        @click="openAddDialog"
-      />
-
+  <!-- TOOLBAR: Reconnect in einer Zeile (nur wenn relevant) -->
+  <LibraryToolbarRow
+    v-if="needsDirectoryPermission"
+    class="video-library__toolbar"
+  >
+    <template #actions>
       <!-- BUTTON: RECONNECT FOLDER -->
-      <q-btn
+      <BtnWrapper
         v-if="needsDirectoryPermission"
+        icon="mdi-folder-open-outline"
         color="accent"
-        icon="folder_open"
-        :label="$q.screen.lt.sm ? undefined : $t('videoLibrary.reconnectFolder')"
+        background="color-mix(in srgb, var(--q-accent) 16%, transparent)"
+        :size="36"
+        icon-size="20px"
+        :label="$q.screen.lt.sm ? '' : $t('videoLibrary.reconnectFolder')"
         :aria-label="$q.screen.lt.sm ? $t('videoLibrary.reconnectFolder') : undefined"
         @click="reconnectLocalFolder"
       >
         <q-tooltip>
           {{ $t('videoLibrary.reconnectTooltip') }}
         </q-tooltip>
-      </q-btn>
+      </BtnWrapper>
+    </template>
+  </LibraryToolbarRow>
 
+  <q-separator
+    v-if="needsDirectoryPermission"
+    class="library-separator"
+  />
 
-      <!-- MENU: ADDITIONAL ACTIONS -->
-      <q-btn
-        v-if="savedDirectoryHandle && !needsDirectoryPermission"
-        flat
-        round
-        dense
-        class="toolbar-btn"
-        icon="mdi-dots-vertical"
-        :aria-label="$t('videoLibrary.moreActionsAria')"
-      >
-        <q-tooltip>{{ $t('videoLibrary.moreActions') }}</q-tooltip>
-
-        <q-menu anchor="bottom right" self="top right">
-          <q-list style="min-width: 200px">
-            <q-item
-              v-if="savedDirectoryHandle && !needsDirectoryPermission"
-              clickable
-              v-close-popup
-              @click="findMissingYouTubeIds"
-            >
-              <q-item-section avatar>
-                <q-icon name="download" />
-              </q-item-section>
-
-              <q-item-section>
-                {{ $t('videoLibrary.missing.title') }}
-              </q-item-section>
-            </q-item>
-          </q-list>
-        </q-menu>
-      </q-btn>
-    </div>
-
+  <div
+    v-if="!savedDirectoryHandle"
+    class="library-toolbar-connect"
+  >
     <ConnectFolderDialog
-      v-if="!savedDirectoryHandle"
       :label="$t('videoLibrary.noLocalFolder')"
       :cta="$t('videoLibrary.connectFolder')"
       :supported="supportsFileSystemAccess"
       :unsupported-label="$t('videoLibrary.folderUnsupported')"
-      class="q-mt-sm"
       @connect="connectLocalFolder"
     />
-  </q-card-section>
+  </div>
+
+  <!-- Trennlinie: Header-Zeile ↔ Tab-/Aktionszeile -->
+  <q-separator class="library-separator" />
 
   <!-- TABS: Videos / Playlists -->
-  <q-card-section class="q-pt-none q-pb-none">
-    <div class="video-library__tabbar">
-      <q-tabs
-        v-model="activeTab"
-        dense
-        no-caps
-        align="left"
-        class="text-primary video-library__tabs"
+  <LibraryToolbar v-model="activeTab" :tabs="videoTabs">
+    <template #actions>
+      <!-- MENU: ADDITIONAL ACTIONS -->
+      <LibraryMoreActionsMenu
+        show-import
+        @import="openYouTubePlaylistImport"
       >
-        <q-tab name="videos" icon="mdi-video-outline" :label="$t('videoLibrary.tabs.videos')" />
-        <q-tab name="playlists" icon="mdi-playlist-play" :label="$t('videoLibrary.tabs.playlists')" />
-      </q-tabs>
-    </div>
-  </q-card-section>
+        <template #before>
+          <q-item
+            v-if="savedDirectoryHandle && !needsDirectoryPermission"
+            clickable
+            v-close-popup
+            @click="findMissingYouTubeIds"
+          >
+            <q-item-section avatar>
+              <q-icon name="download" />
+            </q-item-section>
+
+            <q-item-section>
+              {{ $t('videoLibrary.missing.title') }}
+            </q-item-section>
+          </q-item>
+        </template>
+      </LibraryMoreActionsMenu>
+
+      <LibraryViewMenu
+        :view="listView"
+        :two-per-row="twoPerRow"
+        :mirror-left-column="mirrorLeftColumn"
+        :info-centered="infoCentered"
+        :auto-jump="autoJump"
+        show-local-badge-style
+        :local-badge-icon="localBadgeIcon"
+        @update:view="setListView"
+        @update:two-per-row="twoPerRow = $event"
+        @update:mirror-left-column="mirrorLeftColumn = $event"
+        @update:info-centered="infoCentered = $event"
+        @update:auto-jump="autoJump = $event"
+        @update:local-badge-icon="localBadgeIcon = $event"
+      />
+
+      <BtnWrapper
+        background="var(--q-secondary)"
+        foreground="#ffffff"
+        icon="mdi-play"
+        :size="36"
+        icon-size="20px"
+        :disable="!canPlayActiveList"
+        :aria-label="activeListPlayLabel"
+        @click="playActiveList"
+      >
+        <q-tooltip>{{ activeListPlayLabel }}</q-tooltip>
+      </BtnWrapper>
+
+      <BtnWrapper
+        background="var(--q-secondary)"
+        foreground="#ffffff"
+        icon="mdi-shuffle"
+        :size="36"
+        icon-size="20px"
+        :disable="!canPlayActiveList"
+        :aria-label="activeListShuffleLabel"
+        @click="playActiveListShuffled"
+      >
+        <q-tooltip>{{ activeListShuffleLabel }}</q-tooltip>
+      </BtnWrapper>
+    </template>
+  </LibraryToolbar>
 
   <!-- FILTERS -->
-  <q-separator v-if="activeTab === 'videos'" />
+  <q-separator v-if="activeTab === 'videos'" class="library-separator" />
 
   <LibraryFilterSection
     v-if="activeTab === 'videos'"
@@ -133,25 +127,20 @@
     searchable
     :search="search"
     :search-open="searchOpen"
+    :search-types="['video']"
+    :search-placeholder="$t('videoLibraryFilter.searchPlaceholder')"
     @update:local-only="value => storeVideoLibrary.setLocalVideosOnly(value)"
     @update:search="search = $event"
     @update:search-open="searchOpen = $event"
+    @search-select="onFileSearchSelect"
   >
     <LibraryFilterToolbar
       :sort-options="videoFilterSortOptions"
       :sort="storeVideoLibrary.selectedSort"
       default-sort="Category"
       :sort-direction="storeVideoLibrary.sortDirection"
-      searchable
-      :search="search"
-      :search-open="searchOpen"
-      :search-types="['video']"
-      :search-placeholder="$t('videoLibraryFilter.searchPlaceholder')"
       @update:sort="storeVideoLibrary.setSelectedSort($event)"
       @update:sort-direction="storeVideoLibrary.setSortDirection($event)"
-      @update:search="search = $event"
-      @update:search-open="searchOpen = $event"
-      @search-select="onFileSearchSelect"
       @reset="resetLibraryFilters"
     >
       <template #filters>
@@ -168,7 +157,66 @@
     v-model:section="folderScope"
     :sections="videoTreeSections"
     :show-tree="$q.screen.gt.sm"
+    :resizable="$q.screen.gt.sm"
+    :tree-width="treeWidth"
+    :tree-border="false"
+    tree-max-height="none"
+    tree-padding="8px"
+    :tree-add-label="$t('videoLibrary.addVideo')"
+    tree-status-kind="video"
+    :tree-status-label="folderStatusLabel"
+    class="video-library__body"
+    :class="{ 'video-library__body--resizing': resizing }"
+    @tree-add="openAddDialog"
   >
+    <template #node-action="{ node }">
+      <BtnWrapper
+        v-if="node.id === 'online'"
+        class="video-library__online-add"
+        icon="mdi-plus"
+        :size="18"
+        icon-size="14px"
+        color="primary"
+        background="color-mix(in srgb, var(--q-primary) 14%, transparent)"
+        :aria-label="$t('videoLibrary.addVideo')"
+        @click.stop="openAddDialog"
+      >
+        <q-tooltip :delay="300">{{ $t('videoLibrary.addVideo') }}</q-tooltip>
+      </BtnWrapper>
+
+      <BtnWrapper
+        v-else-if="node.id === YOUTUBE_PLAYLIST_IMPORT_NODE_ID"
+        class="video-library__online-add"
+        icon="mdi-plus"
+        :size="18"
+        icon-size="14px"
+        color="primary"
+        background="color-mix(in srgb, var(--q-primary) 14%, transparent)"
+        :aria-label="$t('youtubePlaylist.importTitle')"
+        @click.stop="openYouTubePlaylistImport"
+      >
+        <q-tooltip :delay="300">{{ $t('youtubePlaylist.importTitle') }}</q-tooltip>
+      </BtnWrapper>
+    </template>
+
+    <template #resizer>
+      <div
+        class="library-tree-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        :aria-label="$t('libraryInfo.resizeTree')"
+        :aria-valuemin="widthMin"
+        :aria-valuemax="widthMax"
+        :aria-valuenow="treeWidth"
+        tabindex="0"
+        @pointerdown="startResize"
+        @keydown.left.prevent="nudgeResize(-16)"
+        @keydown.right.prevent="nudgeResize(16)"
+        @dblclick="resetResize"
+      >
+        <q-separator vertical />
+      </div>
+    </template>
     <q-select
       v-if="$q.screen.lt.sm"
       v-model="folderSelection"
@@ -182,26 +230,32 @@
       class="q-mb-sm"
       @update:model-value="syncScopeFromSelection"
     />
-    <q-separator/>
-    <q-list
+    <q-separator class="library-separator"/>
+    <LibraryListWrapper
       ref="videoListRef"
+      dense
       :key="$q.dark.isActive"
-      separator
-      style="max-height: 50vh"
-      class="scroll video-library__list library-list"
+      class="scroll video-library__list"
+      :items="visibleVideos"
+      item-key="id"
+      :view="listView"
+      :two-per-row="twoPerRow"
+      :mirror-left-column="mirrorLeftColumn"
+      :info-centered="infoCentered"
     >
-      <q-item
-        v-for="video in visibleVideos"
-        :key="video.id"
+      <template #row="{ item: video, mirror, index }">
+      <LibraryRowWrapper
+        :index="index"
+        :mirror="mirror"
         clickable
         :active="isActiveVideo(video)"
         active-class="video-item-active-secondary"
         v-local-thumb="video.localFilePath || ''"
         :data-video-id="video.id"
-        class="video-library__item library-list-item"
+        class="video-library__item"
         @click="selectVideo(video)"
       >
-        <LibraryItemThumb
+        <ThumbnailWrapper
           :src="videoThumbnailUrl(video)"
           :alt="video.name"
           :item-key="video.id"
@@ -221,41 +275,57 @@
             <span class="video-meta-overline__category">{{ video.category }}</span>
             <span v-if="video.duration">• {{ formatVideoDuration(video.duration) }}</span>
           </div>
-          <q-item-label class="row items-center q-gutter-sm">
-            <span>
-              <!-- VIDEO TITLE -->
+          <q-item-label class="video-library__title-row">
+            <!-- VIDEO TITLE: einzeilig mit Ellipsis wie die übrigen Listenzeilen. -->
+            <span class="video-library__title ellipsis">
               {{ video.name }}
-
-              <!-- OFFLINE BADGE / ICON -->
-              <q-badge
-                v-if="isLocalVideoAvailable(video) && !$q.screen.lt.sm"
-                :class="isActiveVideo(video) ? 'background-blue' : 'background-red'"
-                :label="$t('videoLibrary.localBadge')"
-              />
-              <q-icon
-                v-if="isLocalVideoAvailable(video) && $q.screen.lt.sm"
-                :class="isActiveVideo(video) ? 'offline-icon-active' : 'text-primary'"
-                name="o_offline_pin"
-                size="12px"
-              >
-                <q-tooltip>{{ $t('videoLibrary.offlineAvailable') }}</q-tooltip>
-              </q-icon>
-
             </span>
+
+            <span
+              v-if="listView === 'compact' && video.tags?.length"
+              class="library-inline-tags"
+            >
+              <q-badge
+                v-for="tag in video.tags.slice(0, 3)"
+                :key="`compact-${tag}`"
+                outline
+                color="primary"
+                :label="tag"
+              />
+            </span>
+
+            <!-- OFFLINE BADGE / ICON -->
+            <q-badge
+              v-if="isLocalVideoAvailable(video) && !$q.screen.lt.sm && !localBadgeIcon"
+              :class="isActiveVideo(video) ? 'background-blue' : 'background-red'"
+              :label="$t('videoLibrary.localBadge')"
+            />
+            <q-icon
+              v-if="isLocalVideoAvailable(video) && ($q.screen.lt.sm || localBadgeIcon)"
+              :class="isActiveVideo(video) ? 'offline-icon-active' : 'text-primary'"
+              name="o_offline_pin"
+              :size="localBadgeIcon ? '13px' : '12px'"
+            >
+              <q-tooltip>{{ $t('videoLibrary.offlineAvailable') }}</q-tooltip>
+            </q-icon>
           </q-item-label>
 
           <q-item-label
             v-if="video.description"
             caption
+            lines="1"
+            class="library-row-extra"
             style="font-size: 11px;"
           >
             {{ video.description }}
           </q-item-label>
 
-          <VideoTagChips
-            :tags="video.tags"
-            style="margin-top: 6px"
-          />
+          <div class="library-tags-row library-row-extra">
+            <VideoTagChips
+              :tags="video.tags"
+              style="margin-top: 6px"
+            />
+          </div>
         </q-item-section>
 
         <q-item-section
@@ -272,6 +342,26 @@
           />
         </q-item-section>
 
+        <q-item-section
+          side
+          class="video-library__rating"
+        >
+          <div class="row items-center no-wrap q-gutter-xs">
+            <span
+              v-if="video.rating && video.rating < 5"
+              class="video-library__rating-badge"
+            >
+              <q-icon name="mdi-star" size="13px" />
+              {{ video.rating }}
+            </span>
+
+            <MusicRatingStar
+              :rating="video.rating || 0"
+              @update:rating="value => storeVideoLibrary.setVideoRating(video.id, value)"
+            />
+          </div>
+        </q-item-section>
+
         <q-item-section side class="video-library__item-actions">
           <q-btn
             flat
@@ -280,11 +370,14 @@
             icon="more_vert"
             class="library-btn toolbar-btn"
             :aria-label="$t('videoLibrary.videoMenuAria')"
-            @click.stop
+            @click.stop="toggleVideoRowMenu(video.id)"
           >
-            <q-menu
+            <QMenuWrapper
+              :model-value="openVideoRowMenuId === video.id"
+              no-parent-event
               anchor="bottom right"
               self="top right"
+              @update:model-value="value => setVideoRowMenuOpen(video.id, value)"
             >
               <q-list dense style="min-width: 220px">
                 <q-item
@@ -366,23 +459,30 @@
                   <q-item-section>{{ $t('videoLibrary.deleteVideo') }}</q-item-section>
                 </q-item>
               </q-list>
-            </q-menu>
+            </QMenuWrapper>
           </q-btn>
         </q-item-section>
-      </q-item>
+      </LibraryRowWrapper>
 
-      <q-item v-if="videoLibrary.length === 0">
-        <q-item-section class="text-center text-grey">
-          {{ $t('videoLibrary.noVideos') }}
-        </q-item-section>
-      </q-item>
-      <div
-        v-if="videoLibrary.length"
-        ref="videoListSentinel"
-        class="library-list-sentinel"
-        aria-hidden="true"
-      />
-    </q-list>
+      </template>
+
+      <template #empty>
+        <q-item>
+          <q-item-section class="text-center text-grey">
+            {{ $t('videoLibrary.noVideos') }}
+          </q-item-section>
+        </q-item>
+      </template>
+
+      <template #sentinel>
+        <div
+          v-if="videoLibrary.length"
+          ref="videoListSentinel"
+          class="library-list-sentinel"
+          aria-hidden="true"
+        />
+      </template>
+    </LibraryListWrapper>
   </LibraryPageLayout>
 
   <!-- PLAYLISTS TAB -->
@@ -415,6 +515,7 @@
 
       <q-list
         v-if="filteredVideoPlaylists.length"
+        ref="playlistListRef"
         dense
         separator
         class="scroll video-library__playlist-list"
@@ -615,164 +716,196 @@
   <!-- ------- -->
 
   <!-- DIALOG: ADD / EDIT VIDEO -->
-  <q-dialog v-model="videoDialogVisible">
-    <q-card style="width: 500px; max-width: 90vw;">
-      <!-- header -->
-      <q-card-section class="row items-center">
-        <div class="text-h6">
-          {{ editingVideoId ? $t('videoLibrary.dialog.editTitle') : $t('videoLibrary.dialog.addTitle') }}
+  <DialogShell
+    v-model="videoDialogVisible"
+    :width="540"
+  >
+    <q-card-section class="video-entry-dialog__head row items-center no-wrap">
+      <div class="text-subtitle1 text-weight-bold">
+        {{ editingVideoId ? $t('videoLibrary.dialog.editTitle') : $t('videoLibrary.dialog.addTitle') }}
+      </div>
+
+      <q-space />
+
+      <BtnWrapper
+        icon="mdi-close"
+        :size="32"
+        icon-size="18px"
+        :aria-label="$t('global.label.close')"
+        @click="closeVideoDialog"
+      >
+        <q-tooltip>{{ $t('global.label.close') }}</q-tooltip>
+      </BtnWrapper>
+    </q-card-section>
+
+    <q-separator />
+
+    <q-card-section
+      class="video-entry-dialog__body"
+      @keydown.enter="handleVideoDialogEnter"
+    >
+      <div class="video-entry-dialog__url-row row items-center no-wrap">
+        <div class="video-entry-dialog__thumb">
+          <img
+            v-if="dialogYoutubeId"
+            :src="`https://i.ytimg.com/vi/${dialogYoutubeId}/hqdefault.jpg`"
+            :alt="$t('videoLibrary.form.youtubePreviewAlt')"
+          >
+          <q-icon
+            v-else
+            name="mdi-youtube"
+            size="22px"
+            class="video-entry-dialog__thumb-placeholder"
+          />
+          <q-icon
+            v-if="dialogYoutubeId"
+            name="mdi-check-circle"
+            size="13px"
+            color="positive"
+            class="video-entry-dialog__thumb-status"
+          />
         </div>
-
-        <q-space/>
-
-        <q-btn
-          flat round dense
-          icon="close"
-          @click="closeVideoDialog"
-        />
-      </q-card-section>
-
-      <q-separator/>
-
-      <!-- content -->
-      <q-card-section class="q-gutter-md">
-        <q-input
-          v-model="videoForm.name"
-          outlined
-          dense
-          :label="$t('videoLibrary.form.title')"
-        />
-
-        <q-input
-          v-if="editingVideo?.localFilePath"
-          :model-value="editingVideo.localFilePath"
-          outlined
-          dense
-          readonly
-          :label="$t('videoLibrary.form.localPath')"
-          :hint="$t('videoLibrary.form.localPathHint')"
-        >
-          <template #prepend>
-            <q-icon name="mdi-folder-play-outline" />
-          </template>
-        </q-input>
-
-        <q-input
-          v-model="videoForm.originalTitle"
-          outlined
-          dense
-          :label="$t('videoLibrary.form.originalTitle')"
-          :hint="$t('videoLibrary.form.originalTitleHint')"
-        />
 
         <q-input
           v-model="videoForm.youtubeId"
           outlined
           dense
           clearable
+          hide-bottom-space
+          class="col"
           :label="$t('videoLibrary.form.youtube')"
         >
           <template #prepend>
             <q-icon name="mdi-youtube" />
           </template>
         </q-input>
+      </div>
 
-        <q-input
-          v-if="dialogYoutubeId"
-          :model-value="`https://www.youtube.com/watch?v=${dialogYoutubeId}`"
-          outlined
-          dense
-          readonly
-          :label="$t('videoLibrary.form.onlinePath')"
-        >
-          <template #prepend>
-            <q-icon name="mdi-link-variant" />
-          </template>
-        </q-input>
+      <q-input
+        v-model="videoForm.name"
+        outlined
+        dense
+        hide-bottom-space
+        :label="$t('videoLibrary.form.title')"
+      />
 
-        <div
-          v-if="dialogYoutubeId"
-          class="edit-video__preview"
-        >
-          <img
-            :src="`https://i.ytimg.com/vi/${dialogYoutubeId}/hqdefault.jpg`"
-            :alt="$t('videoLibrary.form.youtubePreviewAlt')"
-          >
-        </div>
-
-        <q-input
-          v-model="videoForm.description"
-          outlined
-          dense
-          :label="$t('videoLibrary.form.description')"
-          :hint="$t('videoLibrary.form.descriptionHint')"
-        />
-
-        <div class="row q-gutter-md items-start">
+      <q-expansion-item
+        v-model="detailsOpen"
+        dense
+        class="video-entry-dialog__details"
+        :label="$t('videoLibrary.dialog.moreDetails')"
+      >
+        <div class="video-entry-dialog__details-body">
           <q-input
-            v-model="videoForm.duration"
+            v-if="dialogYoutubeId"
+            :model-value="dialogYoutubeUrl"
             outlined
             dense
-            :label="$t('videoLibrary.form.duration')"
-            :hint="$t('videoLibrary.form.durationHint')"
-            class="col"
+            readonly
+            hide-bottom-space
+            :label="$t('videoLibrary.form.onlinePath')"
+          >
+            <template #prepend>
+              <q-icon name="mdi-link-variant" />
+            </template>
+          </q-input>
+
+          <q-input
+            v-if="editingVideo?.localFilePath"
+            :model-value="editingVideo.localFilePath"
+            outlined
+            dense
+            readonly
+            hide-bottom-space
+            :label="$t('videoLibrary.form.localPath')"
+            :hint="$t('videoLibrary.form.localPathHint')"
+          >
+            <template #prepend>
+              <q-icon name="mdi-folder-play-outline" />
+            </template>
+          </q-input>
+
+          <q-input
+            v-model="videoForm.originalTitle"
+            outlined
+            dense
+            hide-bottom-space
+            :label="$t('videoLibrary.form.originalTitle')"
+            :hint="$t('videoLibrary.form.originalTitleHint')"
           />
 
-          <q-select
-            v-model="videoForm.type"
+          <q-input
+            v-model="videoForm.description"
             outlined
             dense
-            :label="$t('videoLibrary.form.type')"
-            :options="typeOptions"
-            option-label="label"
-            option-value="value"
-            emit-value
-            map-options
-            class="col"
+            autogrow
+            hide-bottom-space
+            :label="$t('videoLibrary.form.description')"
+            :hint="$t('videoLibrary.form.descriptionHint')"
+          />
+
+          <div class="row video-entry-dialog__pair items-start">
+            <q-input
+              v-model="videoForm.duration"
+              outlined
+              dense
+              hide-bottom-space
+              :label="$t('videoLibrary.form.duration')"
+              :hint="$t('videoLibrary.form.durationHint')"
+              class="col"
+            />
+
+            <QSelectWrapper
+              v-model="videoForm.type"
+              class="col"
+              :label="$t('videoLibrary.form.type')"
+              :options="typeOptions"
+              emit-value
+              map-options
+            />
+          </div>
+
+          <QSelectWrapper
+            v-model="videoForm.category"
+            :label="$t('videoLibrary.form.category')"
+            :options="categoryOptions"
+          />
+
+          <QSelectWrapper
+            v-model="videoForm.tags"
+            :label="$t('videoLibrary.form.tags')"
+            :options="tagOptions"
+            :hint="$t('videoLibrary.form.tagsHint')"
+            multiple
+            use-input
+            use-chips
+            new-value-mode="add-unique"
+            input-debounce="0"
+            @filter="filterTagOptions"
+            @update:model-value="resetTagOptions"
           />
         </div>
+      </q-expansion-item>
+    </q-card-section>
 
-        <q-select
-          v-model="videoForm.category"
-          outlined
-          dense
-          :label="$t('videoLibrary.form.category')"
-          :options="categoryOptions"
-        />
-
-        <q-select
-          v-model="videoForm.tags"
-          outlined
-          dense
-          multiple
-          use-input
-          use-chips
-          new-value-mode="add-unique"
-          input-debounce="0"
-          :label="$t('videoLibrary.form.tags')"
-          :hint="$t('videoLibrary.form.tagsHint')"
-          :options="tagOptions"
-          @filter="filterTagOptions"
-          @update:model-value="resetTagOptions"
-        />
-      </q-card-section>
-
-      <!-- footer -->
-      <q-card-actions align="right">
-        <q-btn
-          flat
+    <template #actions>
+      <div class="video-entry-dialog__actions">
+        <BtnWrapper
+          class="video-entry-dialog__action"
           :label="$t('global.label.cancel')"
           @click="closeVideoDialog"
         />
-
-        <q-btn
+        <BtnWrapper
+          class="video-entry-dialog__action video-entry-dialog__action--save"
           color="primary"
+          background="var(--q-secondary)"
+          foreground="var(--q-primary)"
           :label="$t('global.label.save')"
           @click="saveVideo"
         />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
+      </div>
+    </template>
+  </DialogShell>
 
   <!-- DIALOG: DELETE CONFIRMATION -->
   <q-dialog v-model="deleteDialogVisible">
@@ -872,6 +1005,13 @@
     </q-card>
   </q-dialog>
 
+  <!-- YouTube-Playlist-Import (Import-Zweig unter Online Library) -->
+  <YouTubePlaylistImportDialog
+    v-model="youtubePlaylistImportOpen"
+    kind="video"
+    @imported="onYouTubePlaylistImported"
+  />
+
   <!-- Gemeinsames Fortschritts-Menü (nur Dialog, Trigger sind die Zeilen) -->
   <SkillProgressDialog
     ref="skillProgressDialog"
@@ -886,14 +1026,17 @@ import {computed, nextTick, onMounted, reactive, ref, watch} from 'vue'
 import {Notify, useQuasar} from 'quasar'
 
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
+import {useStoreSources} from '@/stores/sources/storeSources'
 import {useStoreWorkouts} from '@/stores/workout/storeWorkouts'
 import {useStoreWorkoutStatistics} from '@/stores/workout/storeWorkoutStatistics'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 
 import {
   extractYouTubeId,
+  extractYouTubeStartTime,
   loadYouTubeFullThumbnail,
-  youtubeThumbnailUrl
+  youtubeThumbnailUrl,
+  youtubeWatchUrl
 } from '@/utils/youtube'
 import {fileSystemService} from '@/services/files/fileSystemService'
 import {videoCategories} from '@/data/workout/videoCategories'
@@ -909,18 +1052,29 @@ import {useLocalVideoThumbnails} from '@/composables/useLocalVideoThumbnails'
 import {useProgressiveList} from '@/composables/useProgressiveList'
 import {formatVideoDuration, formatDurationInput, parseDuration} from '@/utils/timeUtils'
 
+import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import LibraryFilterSection from '@/components/library/LibraryFilterSection.vue'
 import LibraryFilterToolbar from '@/components/library/LibraryFilterToolbar.vue'
+import LibraryToolbarRow from '@/components/library/LibraryToolbarRow.vue'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import DialogShell from '@/components/dialog/DialogShell.vue'
+import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
 import VideoLibraryFilterControls from '@/components/video-library/VideoLibraryFilterControls.vue'
 import VideoTagChips from "@/components/video-library/VideoTagChips.vue";
 import ImpactDot from '@/components/workout/ImpactDot.vue'
 import ConnectFolderDialog from '@/components/localFiles/ConnectFolderDialog.vue'
-import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
 import LibraryPageLayout from '@/components/library/LibraryPageLayout.vue'
-import LibraryItemThumb from '@/components/library/LibraryItemThumb.vue'
+import LibraryListWrapper from '@/components/library/LibraryListWrapper.vue'
+import LibraryRowWrapper from '@/components/library/LibraryRowWrapper.vue'
+import LibraryMoreActionsMenu from '@/components/library/LibraryMoreActionsMenu.vue'
+import YouTubePlaylistImportDialog from '@/components/library/YouTubePlaylistImportDialog.vue'
+import LibraryToolbar from '@/components/library/LibraryToolbar.vue'
+import LibraryViewMenu from '@/components/library/LibraryViewMenu.vue'
+import ThumbnailWrapper from '@/components/library/ThumbnailWrapper.vue'
 import FileLinkMiniTabs from '@/components/library/FileLinkMiniTabs.vue'
 import {useFileLinkActions} from '@/composables/useFileLinkActions'
 import SkillProgressDialog from '@/components/skilltree/SkillProgressDialog.vue'
+import MusicRatingStar from '@/components/music/MusicRatingStar.vue'
 import {i18n} from '@/boot/i18n'
 import {videoMinutes} from '@/utils/skilltree/trackingRewards'
 import {
@@ -928,8 +1082,18 @@ import {
   resetVideoLibraryFilterState,
   videoFilterSortOptions
 } from '@/utils/videoLibraryFilters'
+import {useLibraryTreeResize} from '@/composables/useLibraryTreeResize'
 import {createLibraryTreeSections} from '@/utils/libraryTreeSections'
-import {cssEscape, scrollLibraryRowIntoView} from '@/utils/libraryFocus'
+import {submitOnEnter} from '@/utils/enterSubmit'
+import {
+  YOUTUBE_PLAYLIST_IMPORT_NODE_ID,
+  getYoutubePlaylistMarkers,
+  parseYoutubePlaylistNodeId,
+  youtubePlaylistNodeId
+} from '@/utils/sources/youtubePlaylists'
+import {markYouTubePlaylistSeen} from '@/services/sources/youtubePlaylistImport'
+import {showNotification} from '@/utils/notificationHelper'
+import {cssEscape, scrollLibraryListToTop, scrollLibraryRowIntoView} from '@/utils/libraryFocus'
 
 // endregion
 
@@ -954,6 +1118,7 @@ const t = i18n.global.t
 
 // stores
 const storeVideoLibrary = useStoreVideoLibrary()
+const sourcesStore = useStoreSources()
 
 // Workout-Impact pro Video: Klick zykelt low → medium → high.
 const IMPACT_CYCLE = ['low', 'medium', 'high']
@@ -982,25 +1147,6 @@ function isActiveVideo(video) {
 
   return video.youtubeId === activeVideoId || video.id === activeVideoId
 }
-
-const localVideoCount = computed(() =>
-  storeVideoLibrary.videos.filter(video => Boolean(video.localFilePath)).length
-)
-
-const availableLocalVideoCount = computed(() =>
-  storeVideoLibrary.videos.filter(video =>
-    Boolean(video.localFilePath) &&
-    storeVideoLibrary.isLocalVideoAvailable(video)
-  ).length
-)
-
-const missingLocalVideoCount = computed(() => {
-  if (!localFiles.videoConnected) {
-    return 0
-  }
-
-  return Math.max(0, localVideoCount.value - availableLocalVideoCount.value)
-})
 
 async function refreshVideoFolder() {
   if (refreshingVideoFolder.value) {
@@ -1031,6 +1177,9 @@ async function refreshVideoFolder() {
     refreshingVideoFolder.value = false
   }
 }
+
+// Header der Video Library darf den Ordner-Refresh auslösen.
+defineExpose({refreshVideoFolder})
 
 function videoThumbnailUrl(video) {
   if (!video) {
@@ -1132,7 +1281,75 @@ const trackCharacterPoints = computed(
 const localFiles = useLocalFileAccessStore()
 const fileLinks = useStoreFileLinks()
 const configStore = useStoreConfig()
+
+// Ziehbare Trennlinie zwischen Baum und Video-Liste (pro Gerät gespeichert).
+const {
+  treeWidth,
+  widthMax,
+  resizing,
+  startResize,
+  nudgeResize,
+  resetResize
+} = useLibraryTreeResize({
+  widthKey: 'videoLibraryFolderWidth',
+  wideWidthKey: 'videoLibraryWideWidth',
+  wideSettingKey: 'videoLibraryWide'
+})
+
+// Listen-Ansicht (Standard = mit Tag-Zeile, Kompakt = ohne), pro Gerät.
+const listView = computed(
+  () => configStore.settings.libraryListView === 'compact' ? 'compact' : 'standard'
+)
+
+function setListView(value) {
+  configStore.settings.libraryListView = value === 'compact' ? 'compact' : 'standard'
+  configStore.saveStore?.()
+}
+
+// Ansichts-Menü: 2 pro Zeile, Spiegelung, Info-Ausrichtung (gerätespezifisch).
+const twoPerRow = computed({
+  get: () => configStore.settings.libraryListTwoPerRow === true,
+  set: value => {
+    configStore.settings.libraryListTwoPerRow = value === true
+    configStore.saveStore?.()
+  }
+})
+
+const mirrorLeftColumn = computed({
+  get: () => configStore.settings.libraryListMirrorLeftColumn === true,
+  set: value => {
+    configStore.settings.libraryListMirrorLeftColumn = value === true
+    configStore.saveStore?.()
+  }
+})
+
+
+
+const infoCentered = computed({
+  get: () => configStore.settings.libraryListInfoAlign === 'center',
+  set: value => {
+    configStore.settings.libraryListInfoAlign = value === true ? 'center' : 'top'
+    configStore.saveStore?.()
+  }
+})
+
+// Lokaler Badge in der Video-Liste: Badge-Text (Default) oder nur Offline-Icon.
+const localBadgeIcon = computed({
+  get: () => configStore.settings.libraryListLocalBadgeIcon === true,
+  set: value => {
+    configStore.settings.libraryListLocalBadgeIcon = value === true
+    configStore.saveStore?.()
+  }
+})
+const autoJump = computed({
+  get: () => configStore.settings.libraryListAutoJump === true,
+  set: value => {
+    configStore.settings.libraryListAutoJump = value === true
+    configStore.saveStore?.()
+  }
+})
 const videoListRef = ref(null)
+const playlistListRef = ref(null)
 const playlistVideoListRef = ref(null)
 
 const {
@@ -1234,8 +1451,13 @@ const filtersExpanded = computed({
 })
 const folderSelection = ref('all')
 const folderScope = ref('all')
+const youtubePlaylistImportOpen = ref(false)
 const selectedPlaylistId = ref('')
 const activeTab = ref('videos')
+const videoTabs = computed(() => [
+  {name: 'videos', icon: 'mdi-video-outline', label: t('videoLibrary.tabs.videos')},
+  {name: 'playlists', icon: 'mdi-playlist-play', label: t('videoLibrary.tabs.playlists')}
+])
 const playlistSearch = ref('')
 const expandedFolders = ref(['all', 'local', 'online'])
 
@@ -1395,7 +1617,11 @@ const baseFilteredVideos = computed(() => {
   const selectedCategory = storeVideoLibrary.selectedCategory
 
   if (selectedCategory !== 'ALL') {
-    videos = videos.filter(video => video.category === selectedCategory)
+    // Importierte Playlist-Einträge gehören keinem Kategorie-Ordner an.
+    videos = videos.filter(video =>
+      !video.importedFromPlaylist &&
+      video.category === selectedCategory
+    )
   }
 
   const {min, max} = storeVideoLibrary.durationRange
@@ -1469,14 +1695,51 @@ const folderTree = computed(() => {
 
 const UNCATEGORIZED_ONLINE = '__uncategorized__'
 
+// Importierte YouTube-Playlists: Marker-Quellen in hgc-sources.
+const importedYouTubePlaylists = computed(() =>
+  getYoutubePlaylistMarkers(sourcesStore.sources, 'video')
+)
+
+const importedPlaylistTreeNodes = computed(() =>
+  importedYouTubePlaylists.value.map(playlist => {
+    const count = storeVideoLibrary.videos.filter(video =>
+      Array.isArray(video.playlistIds) &&
+      video.playlistIds.includes(playlist.playlistId)
+    ).length
+
+    return {
+      id: youtubePlaylistNodeId(playlist.playlistId),
+      label: playlist.title,
+      count,
+      children: [],
+      ...(playlist.isNew ? {badge: t('youtubePlaylist.badgeNew')} : {})
+    }
+  })
+)
+
+const importTreeRoot = computed(() => {
+  const children = importedPlaylistTreeNodes.value
+  const hasNew = children.some(child => child.badge)
+  const count = children.reduce((sum, child) => sum + (Number(child.count) || 0), 0)
+
+  return {
+    id: YOUTUBE_PLAYLIST_IMPORT_NODE_ID,
+    label: t('youtubePlaylist.treeImport'),
+    count,
+    children,
+    ...(hasNew ? {badge: t('youtubePlaylist.badgeNew')} : {})
+  }
+})
+
 const onlineFolderTree = computed(() => {
   const onlineVideos = storeVideoLibrary.videos.filter(video =>
     Boolean(video.youtubeId)
   )
+  const normalOnlineVideos = onlineVideos.filter(video => !video.importedFromPlaylist)
   const groups = new Map()
   const uncategorizedLabel = t('videoLibrary.uncategorized')
 
-  for (const video of onlineVideos) {
+  for (const video of normalOnlineVideos) {
     const category = String(video.category || '').trim()
     const key = category || UNCATEGORIZED_ONLINE
 
@@ -1492,7 +1755,7 @@ const onlineFolderTree = computed(() => {
     groups.get(key).count += 1
   }
 
-  const children = [...groups.values()].sort((a, b) => {
+  const categoryChildren = [...groups.values()].sort((a, b) => {
     if (a.label === uncategorizedLabel) return 1
     if (b.label === uncategorizedLabel) return -1
 
@@ -1501,15 +1764,16 @@ const onlineFolderTree = computed(() => {
 
   return {
     id: 'online',
-    label: 'YouTube',
+    label: t('musicLibrary.onlineLibrary'),
     count: onlineVideos.length,
-    children
+    // Import-Zweig steht immer als erster Eintrag unter Online Library.
+    children: [importTreeRoot.value, ...categoryChildren]
   }
 })
 
 const localFolderNode = computed(() => ({
   id: 'local',
-  label: t('videoLibrary.tree.local'),
+  label: t('musicLibrary.localLibrary'),
   count: storeVideoLibrary.videos.filter(video => video.localFilePath).length,
   children: folderTree.value
 }))
@@ -1545,7 +1809,9 @@ function syncScopeFromSelection(value) {
     selection.startsWith('folder:')) {
     folderScope.value = 'local'
   } else if (selection === 'online' || selection.startsWith('online:') ||
-    selection.startsWith('ytcat:')) {
+    selection.startsWith('ytcat:') ||
+    selection === YOUTUBE_PLAYLIST_IMPORT_NODE_ID ||
+    Boolean(parseYoutubePlaylistNodeId(selection))) {
     folderScope.value = 'online'
   }
 }
@@ -1580,9 +1846,64 @@ watch(
 
     if (value.startsWith('ytcat:') && !treeContainsNode(onlineFolderTree.value.children, value)) {
       folderSelection.value = rootForScope(folderScope.value)
+      return
+    }
+
+    const playlistId = parseYoutubePlaylistNodeId(value)
+
+    if (
+      playlistId &&
+      !importedYouTubePlaylists.value.some(playlist => playlist.playlistId === playlistId)
+    ) {
+      folderSelection.value = rootForScope(folderScope.value)
     }
   }
 )
+
+// "new" verschwindet beim Öffnen einer Playlist; leerer Import-Ordner warnt.
+watch(folderSelection, value => {
+  const selection = String(value || '')
+
+  if (selection === YOUTUBE_PLAYLIST_IMPORT_NODE_ID) {
+    if ((Number(importTreeRoot.value.count) || 0) === 0) {
+      void showNotification(
+        'warning',
+        t('youtubePlaylist.emptyImportHint'),
+        4500
+      )
+    }
+
+    return
+  }
+
+  const playlistId = parseYoutubePlaylistNodeId(selection)
+
+  if (playlistId) {
+    void markYouTubePlaylistSeen('video', playlistId)
+  }
+})
+
+function openYouTubePlaylistImport() {
+  youtubePlaylistImportOpen.value = true
+}
+
+function onYouTubePlaylistImported(result = {}) {
+  const added = Number(result.addedCount) || 0
+
+  Notify.create({
+    type: 'positive',
+    message: added
+      ? t('youtubePlaylist.importedCount', {count: added})
+      : (result.created
+        ? t('youtubePlaylist.importedNone')
+        : t('youtubePlaylist.alreadyImported'))
+  })
+
+  const expanded = new Set(expandedFolders.value)
+  expanded.add('online')
+  expanded.add(YOUTUBE_PLAYLIST_IMPORT_NODE_ID)
+  expandedFolders.value = [...expanded]
+}
 
 function matchesFolderSelection(video) {
   const selection = folderSelection.value
@@ -1599,6 +1920,19 @@ function matchesFolderSelection(video) {
     return Boolean(video.youtubeId)
   }
 
+  if (selection === YOUTUBE_PLAYLIST_IMPORT_NODE_ID) {
+    return Boolean(video.youtubeId) &&
+      Array.isArray(video.playlistIds) &&
+      video.playlistIds.length > 0
+  }
+
+  const importPlaylistId = parseYoutubePlaylistNodeId(selection)
+
+  if (importPlaylistId) {
+    return Array.isArray(video.playlistIds) &&
+      video.playlistIds.includes(importPlaylistId)
+  }
+
   if (selection.startsWith('folder:')) {
     const folder = selection.slice('folder:'.length)
     const path = String(video.localFilePath || '').replace(/\\/g, '/')
@@ -1607,7 +1941,7 @@ function matchesFolderSelection(video) {
   }
 
   if (selection.startsWith('ytcat:')) {
-    if (!video.youtubeId) {
+    if (!video.youtubeId || video.importedFromPlaylist) {
       return false
     }
 
@@ -1929,7 +2263,30 @@ function findFocusVideo(id) {
     null
 }
 
+function autoJumpEnabled() {
+  return configStore.settings.libraryListAutoJump === true
+}
+
+function activeVideoListElement() {
+  if (activeTab.value === 'playlists') {
+    return selectedPlaylistId.value
+      ? playlistVideoListRef.value
+      : playlistListRef.value
+  }
+
+  return videoListRef.value
+}
+
+async function scrollVideoListToTop() {
+  await nextTick()
+  return scrollLibraryListToTop(activeVideoListElement())
+}
+
 async function scrollVideoRow(videoId, {playlist = false} = {}) {
+  if (!autoJumpEnabled()) {
+    return scrollVideoListToTop()
+  }
+
   await nextTick()
 
   if (playlist) {
@@ -1952,6 +2309,10 @@ async function scrollVideoRow(videoId, {playlist = false} = {}) {
 async function focusActiveVideoInView() {
   if (!storeVideoLibrary.isLoaded) {
     return false
+  }
+
+  if (!autoJumpEnabled()) {
+    return scrollVideoListToTop()
   }
 
   const video = findFocusVideo(activeVideoId)
@@ -2051,7 +2412,8 @@ watch(
     folderSelection.value,
     folderScope.value,
     activeTab.value,
-    selectedPlaylistId.value
+    selectedPlaylistId.value,
+    configStore.settings.libraryListAutoJump
   ],
   async () => {
     if (!storeVideoLibrary.isLoaded) {
@@ -2085,12 +2447,33 @@ const missingIdsCopyText = computed(() =>
 // indicators
 const videoDialogVisible = ref(false)
 const editingVideoId = ref(null)
+const detailsOpen = ref(false)
 const deleteDialogVisible = ref(false)
 const videoToDelete = ref(null)
 const supportsFileSystemAccess = fileSystemService.isSupported()
 const savedDirectoryHandle = ref(null)
 const needsDirectoryPermission = ref(false)
 const refreshingVideoFolder = ref(false)
+const openVideoRowMenuId = ref('')
+
+function toggleVideoRowMenu(videoId) {
+  openVideoRowMenuId.value = openVideoRowMenuId.value === videoId ? '' : videoId
+}
+
+function setVideoRowMenuOpen(videoId, open) {
+  if (open) {
+    openVideoRowMenuId.value = videoId
+  } else if (openVideoRowMenuId.value === videoId) {
+    openVideoRowMenuId.value = ''
+  }
+}
+
+// Ordner-Name für die Baum-Zeile (Anzahl steht bereits am Baum-Knoten).
+const folderStatusLabel = computed(() => (
+  savedDirectoryHandle.value?.name ||
+  localFiles.videoName ||
+  t('videoLibrary.noFolder')
+))
 
 // input object for adding video to library
 const videoForm = reactive({
@@ -2116,6 +2499,11 @@ const editingVideo = computed(
 const dialogYoutubeId = computed(
   () => extractYouTubeId(videoForm.youtubeId)
 )
+
+const dialogYoutubeUrl = computed(() => youtubeWatchUrl(
+  dialogYoutubeId.value,
+  extractYouTubeStartTime(videoForm.youtubeId)
+))
 
 const typeOptions = computed(() => [
   { label: t('videoLibraryFilter.typeBit'), value: 'bit' },
@@ -2220,7 +2608,10 @@ function onFileSearchSelect(result) {
   }
 }
 
+const shuffleOrder = ref([])
+
 function selectVideo(video) {
+  shuffleOrder.value = []
   emit('select-video', video)
 }
 
@@ -2237,13 +2628,90 @@ function openVideoFileLinkAsset(video, entry) {
 
 // Der Player nutzt die aktuell sichtbare Liste oben als Wiedergabeliste
 // (Videos-Tab: gefiltert/sortiert; Playlist-Detail: Playlist-Reihenfolge).
-const playbackList = computed(() => {
+const activeVideoList = computed(() => {
   if (activeTab.value === 'videos') {
     return videoLibrary.value
   }
 
   return selectedPlaylist.value ? selectedPlaylistVideos.value : []
 })
+
+const playableActiveVideos = computed(
+  () => activeVideoList.value.filter(Boolean)
+)
+
+const canPlayActiveList = computed(
+  () => playableActiveVideos.value.length > 0
+)
+
+const activeListPlayLabel = computed(() => (
+  activeTab.value === 'playlists'
+    ? t('videoLibrary.playPlaylist')
+    : t('videoLibrary.playVideos')
+))
+
+const activeListShuffleLabel = computed(() => (
+  activeTab.value === 'playlists'
+    ? t('videoLibrary.shufflePlaylist')
+    : t('videoLibrary.shuffleVideos')
+))
+
+// Filter-, Sortier-, Baum- oder Tab-Wechsel heben eine Shuffle-Reihenfolge auf.
+watch(activeVideoList, () => {
+  shuffleOrder.value = []
+})
+
+const playbackList = computed(() => {
+  const list = playableActiveVideos.value
+
+  if (!shuffleOrder.value.length) {
+    return list
+  }
+
+  const byId = new Map(list.map(video => [video.id, video]))
+  const ordered = shuffleOrder.value
+    .map(id => byId.get(id))
+    .filter(Boolean)
+
+  return ordered.length === list.length ? ordered : list
+})
+
+function shuffledVideoCopy(items) {
+  const copy = [...items]
+
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const current = copy[i]
+
+    copy[i] = copy[j]
+    copy[j] = current
+  }
+
+  return copy
+}
+
+function playActiveList() {
+  shuffleOrder.value = []
+
+  const first = playableActiveVideos.value[0]
+
+  if (!first) {
+    return
+  }
+
+  emit('select-video', first)
+}
+
+function playActiveListShuffled() {
+  const list = shuffledVideoCopy(playableActiveVideos.value)
+
+  if (!list.length) {
+    return
+  }
+
+  shuffleOrder.value = list.map(video => video.id)
+  emit('select-video', list[0])
+}
 
 watch(
   playbackList,
@@ -2452,6 +2920,7 @@ async function copyMissingIds() {
 
 function openAddDialog() {
   editingVideoId.value = null
+  detailsOpen.value = false
   resetVideoForm()
   resetTagOptions()
   videoDialogVisible.value = true
@@ -2459,10 +2928,14 @@ function openAddDialog() {
 
 function openEditDialog(video) {
   editingVideoId.value = video.id
+  detailsOpen.value = false
 
   videoForm.name = video.name
   videoForm.originalTitle = video.originalTitle ?? ''
-  videoForm.youtubeId = video.youtubeId
+  videoForm.youtubeId = youtubeWatchUrl(
+    video.youtubeId,
+    extractYouTubeStartTime(video.url) || video.startTime
+  )
   videoForm.description = video.description ?? ''
   videoForm.duration = formatDurationInput(video.duration)
   videoForm.category = video.category
@@ -2541,8 +3014,14 @@ function normalizeTags(tags) {
     })
 }
 
+function handleVideoDialogEnter(event) {
+  submitOnEnter(event, saveVideo)
+}
+
 function saveVideo() {
   const youtubeId = extractYouTubeId(videoForm.youtubeId)
+  const startTime = extractYouTubeStartTime(videoForm.youtubeId)
+  const youtubeUrl = youtubeWatchUrl(youtubeId, startTime)
   const tags = normalizeTags(videoForm.tags)
 
   if (!videoForm.name.trim()) {
@@ -2584,6 +3063,8 @@ function saveVideo() {
       name: videoForm.name.trim(),
       originalTitle: videoForm.originalTitle.trim() || undefined,
       youtubeId,
+      url: youtubeUrl,
+      startTime,
       description: videoForm.description.trim(),
       duration: parseDuration(videoForm.duration),
       category: videoForm.category,
@@ -2600,6 +3081,8 @@ function saveVideo() {
       name: videoForm.name.trim(),
       originalTitle: videoForm.originalTitle.trim() || undefined,
       youtubeId,
+      url: youtubeUrl,
+      startTime,
       category: videoForm.category,
       type: videoForm.type,
       duration: parseDuration(videoForm.duration),
@@ -2638,6 +3121,16 @@ async function jumpToNewVideo(
 
   if (!videoId) {
     return
+  }
+
+  if (!autoJumpEnabled()) {
+    if (mode === 'newest-top') {
+      storeVideoLibrary.setSelectedSort('Recently added')
+      storeVideoLibrary.setSortDirection('desc')
+      await nextTick()
+    }
+
+    return scrollVideoListToTop()
   }
 
   activeTab.value = 'videos'
@@ -2690,12 +3183,29 @@ async function jumpToNewVideo(
   let targetSelection = 'all'
   const expandIds = []
 
-  if (youtubeId) {
-    const categoryKey = String(video.category || '').trim() || UNCATEGORIZED_ONLINE
+  const importedPlaylistId = video.importedFromPlaylist &&
+    Array.isArray(video.playlistIds)
+    ? video.playlistIds.find(playlistId =>
+      importedYouTubePlaylists.value.some(playlist => playlist.playlistId === playlistId)
+    ) || ''
+    : ''
 
-    targetScope = 'online'
-    targetSelection = `ytcat:${encodeURIComponent(categoryKey)}`
-    expandIds.push('online')
+  if (importedPlaylistId && storeVideoLibrary.selectedCategory !== 'ALL') {
+    storeVideoLibrary.setSelectedCategory('ALL')
+  }
+
+  if (youtubeId) {
+    if (importedPlaylistId) {
+      targetScope = 'online'
+      targetSelection = youtubePlaylistNodeId(importedPlaylistId)
+      expandIds.push('online', YOUTUBE_PLAYLIST_IMPORT_NODE_ID)
+    } else {
+      const categoryKey = String(video.category || '').trim() || UNCATEGORIZED_ONLINE
+
+      targetScope = 'online'
+      targetSelection = `ytcat:${encodeURIComponent(categoryKey)}`
+      expandIds.push('online')
+    }
   } else if (video.localFilePath) {
     const parts = String(video.localFilePath)
       .replace(/\\/g, '/')
@@ -2775,30 +3285,67 @@ async function refreshLocalAvailability() {
 </script>
 
 <style lang="scss">
-.video-library__status-actions {
-  flex: none;
-  gap: 4px;
-}
-
-.video-library__status-actions :deep(.offline-files-button) {
-  margin-right: 0;
-}
-
 .video-library__item-actions {
   align-self: center;
   align-items: center;
   justify-content: center;
 }
 
-.video-library__tabbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.video-library__online-add {
+  flex: 0 0 auto;
+  margin-left: 3px;
 }
 
-.video-library__tabs {
-  flex: 1 1 auto;
+.video-library__rating-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--q-primary);
+}
+
+.video-library__title-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
+  overflow: hidden;
+}
+
+.video-library__title {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.video-library__title-row > :not(.video-library__title) {
+  flex: 0 0 auto;
+}
+
+/* Listenbereich füllt die feste Body-Höhe komplett aus (kein Leerraum unter
+   der Liste, wenn der Baum höher ist); Liste und Baum scrollen intern. */
+.video-library__body {
+  height: 50vh;
+  min-height: 280px;
+}
+
+.video-library__body .library-layout__main {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.video-library__body .library-layout__tree {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.video-library__body .video-library__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
 }
 
 .video-library__playlists-tab {
@@ -2854,19 +3401,123 @@ async function refreshLocalAvailability() {
   border: 0 !important;
 }
 
-// Vorschau im Edit-Dialog (YouTube-Thumbnail).
-.edit-video__preview {
-  overflow: hidden;
+/* Video-Dialog: kompakte URL-Zeile, Details eingeklappt,
+   nur der mittlere Body scrollt, Footer bleibt fest. */
+.dialog-shell:has(.video-entry-dialog__body) {
+  display: flex !important;
+  flex-direction: column;
+  max-height: min(90vh, 720px) !important;
+  overflow: hidden !important;
+}
+
+.dialog-shell:has(.video-entry-dialog__body) > .q-separator,
+.dialog-shell:has(.video-entry-dialog__body) > .dialog-shell__actions {
+  flex: 0 0 auto;
+}
+
+.video-entry-dialog__head {
+  flex: 0 0 auto;
+  gap: 8px;
+  padding: 8px 16px;
+  min-height: 44px;
+}
+
+.video-entry-dialog__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  max-height: max(160px, calc(90vh - 152px));
+  padding: 12px 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.video-entry-dialog__url-row {
+  align-items: center;
+  gap: 8px;
+}
+
+.video-entry-dialog__pair {
+  gap: 8px;
+}
+
+.video-entry-dialog__thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 64px;
   aspect-ratio: 16 / 9;
-  border-radius: 12px;
+  overflow: hidden;
+  border-radius: 8px;
   background: #000;
 }
 
-.edit-video__preview img {
+.video-entry-dialog__thumb img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.video-entry-dialog__thumb-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  opacity: 0.7;
+  color: currentColor;
+}
+
+.video-entry-dialog__thumb-status {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px;
+  border-radius: 50%;
+  background: var(--q-dark, #1d1d1d);
+}
+
+.video-entry-dialog__details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0 4px;
+}
+
+.video-entry-dialog__actions {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 16px;
+}
+
+.video-entry-dialog__action {
+  flex: 0 0 auto;
+  min-width: 96px;
+}
+
+.video-entry-dialog__action .btn-wrapper__label {
+  font-size: 13px;
+}
+
+.video-entry-dialog__action--save:hover {
+  background: color-mix(in srgb, var(--q-secondary) 86%, currentColor) !important;
+}
+
+@media (max-width: 599px) {
+  .video-entry-dialog__actions {
+    padding: 8px 12px;
+  }
+
+  .video-entry-dialog__action {
+    flex: 1 1 0;
+  }
 }
 
 // VIDEO ITEM

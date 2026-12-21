@@ -1,14 +1,45 @@
 <template>
-  <q-page>
+  <q-page class="video-library-page">
     <!-- VIDEO LIBRARY -->
-    <wrapper-card width="full" mobile-full>
+    <wrapper-card :width="isWide ? 'full' : 'narrow'" mobile-full>
       <wrapper-header :title="$t('navigation.libraries.video')">
         <template #actions>
+          <BtnWrapper
+            icon="mdi-sync"
+            :size="36"
+            icon-size="20px"
+            :aria-label="$t('videoLibrary.syncWithFolder')"
+            @click="contentRef?.refreshVideoFolder?.()"
+          >
+            <q-tooltip>{{ $t('videoLibrary.syncWithFolder') }}</q-tooltip>
+          </BtnWrapper>
+
+          <OfflineFilesButton />
+
+          <q-btn
+            dense
+            flat
+            round
+            icon="mdi-arrow-left-right"
+            class="q-mr-xs toolbar-btn"
+            :aria-label="isWide ? $t('musicLibraryPage.narrowView') : $t('musicLibraryPage.wideView')"
+            @click="toggleWidth"
+          >
+            <q-tooltip>{{ isWide ? $t('musicLibraryPage.narrowView') : $t('musicLibraryPage.wideView') }}</q-tooltip>
+          </q-btn>
+
           <VideoLibrarySettingsButton/>
+        </template>
+
+        <template #info>
+          <div class="text-body2 text-left">
+            {{ $t('libraryInfo.video') }}
+          </div>
         </template>
       </wrapper-header>
 
       <VideoLibraryContent
+        ref="contentRef"
         :active-video-id="activeVideo?.youtubeId || activeVideo?.id || null"
         :focus-video-id="initialFocusVideoId"
         @select-video="selectVideo"
@@ -38,15 +69,18 @@
 
 <script setup>
 // region IMPORTS
-import {nextTick, onMounted, ref, watch} from 'vue'
+import {computed, nextTick, onMounted, ref, watch} from 'vue'
 
 import WrapperCard from "@/components/wrapper/WrapperCard.vue";
 import WrapperHeader from "@/components/wrapper/WrapperHeader.vue";
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
 
 import VideoLibraryContent from '@/components/video-library/VideoLibraryContent.vue'
 import VideoLibrarySettingsButton from '@/components/video-library/VideoLibrarySettingsButton.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 
+import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {isSameVideo, useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 import {useVideoPlayerHeaderCollapse} from '@/composables/useVideoPlayerHeaderCollapse'
@@ -54,6 +88,20 @@ import {useVideoPlayerHeaderCollapse} from '@/composables/useVideoPlayerHeaderCo
 
 // region VARIABLES
 const storeVideoLibrary = useStoreVideoLibrary()
+const configStore = useStoreConfig()
+const contentRef = ref(null)
+
+const isWide = computed({
+  get: () => configStore.settings.videoLibraryWide === true,
+  set: value => {
+    configStore.settings.videoLibraryWide = value === true
+    configStore.saveStore?.()
+  }
+})
+
+function toggleWidth() {
+  isWide.value = !isWide.value
+}
 const {
   consumePendingReturn,
   isOpen: miniPlayerOpen,
@@ -150,6 +198,10 @@ function playSiblingVideo(direction) {
 </script>
 
 <style lang="scss">
+.video-library-page :deep(.hgc-fade-separator) {
+  display: none;
+}
+
 /* Reserviert die Player-Fläche auch im gedockten Auto-Mini (kein Layoutsprung). */
 .video-library__player-slot {
   width: 100%;

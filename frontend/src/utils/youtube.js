@@ -210,3 +210,144 @@ export function extractYouTubePlaylistId(value) {
 
   return list && /^[A-Za-z0-9_-]+$/.test(list) ? list : null
 }
+
+/**
+ * Parst YouTube-Zeitangaben (`t=245s`, `t=4m5s`, `t=1h2m3s`, `start=245`)
+ * in ganze Sekunden. Unbekannte/ungültige Werte ergeben 0.
+ */
+function parseYouTubeStartValue(value) {
+  const input = String(value ?? '').trim().toLowerCase()
+
+  if (!input) {
+    return 0
+  }
+
+  if (/^\d+(?:\.\d+)?$/.test(input)) {
+    return Math.max(0, Math.floor(Number(input) || 0))
+  }
+
+  const match = input.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?$/)
+
+  if (!match || (!match[1] && !match[2] && !match[3])) {
+    return 0
+  }
+
+  const seconds = (Number(match[1]) || 0) * 3600 +
+    (Number(match[2]) || 0) * 60 +
+    (Number(match[3]) || 0)
+
+  return Math.max(0, Math.floor(seconds))
+}
+
+export function normalizeYouTubeStartTime(value) {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0
+  }
+
+  return parseYouTubeStartValue(value)
+}
+
+/**
+ * Liest den Startzeitpunkt (`t` oder `start`, auch im Hash) aus einer
+ * YouTube-URL. Gibt 0 zurück, wenn keiner vorhanden ist.
+ */
+export function extractYouTubeStartTime(value) {
+  const input = String(value ?? '').trim()
+
+  if (!input) {
+    return 0
+  }
+
+  const url = parseYouTubeUrl(input)
+
+  if (url) {
+    const fromQuery = parseYouTubeStartValue(
+      url.searchParams.get('t') ?? url.searchParams.get('start')
+    )
+
+    if (fromQuery > 0) {
+      return fromQuery
+    }
+
+    const hash = String(url.hash || '').replace(/^#/, '')
+
+    if (hash) {
+      const hashParams = new URLSearchParams(hash)
+      const fromHash = parseYouTubeStartValue(
+        hashParams.get('t') ?? hashParams.get('start')
+      )
+
+      if (fromHash > 0) {
+        return fromHash
+      }
+    }
+  }
+
+  return 0
+}
+
+/**
+ * Kanonische YouTube-Watch-URL inklusive `t=<Sekunden>s`, sofern ein
+ * Startzeitpunkt gesetzt ist.
+ */
+export function youtubeWatchUrl(youtubeId, startTime = 0) {
+  const id = String(youtubeId ?? '').trim()
+
+  if (!id) {
+    return ''
+  }
+
+  const seconds = normalizeYouTubeStartTime(startTime)
+
+  return `https://www.youtube.com/watch?v=${id}${seconds > 0 ? `&t=${seconds}s` : ''}`
+}
+
+/**
+ * Schreibt/entfernt den Startzeitpunkt in einer YouTube-URL, ohne andere
+ * Query-Parameter zu verlieren. Nicht-YouTube-URLs bleiben unverändert.
+ */
+export function withYouTubeStartTime(url, startTime = 0) {
+  const raw = String(url ?? '').trim()
+
+  if (!raw) {
+    return ''
+  }
+
+  const seconds = normalizeYouTubeStartTime(startTime)
+
+  // Direkte YouTube-ID: kanonische Watch-URL erzeugen.
+  if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) {
+    return youtubeWatchUrl(raw, seconds)
+  }
+
+  if (!extractYouTubeId(raw)) {
+    return raw
+  }
+
+  const parsed = parseYouTubeUrl(raw)
+
+  if (!parsed) {
+    return raw
+  }
+
+  parsed.searchParams.delete('t')
+  parsed.searchParams.delete('start')
+
+  if (seconds > 0) {
+    parsed.searchParams.set('t', `${seconds}s`)
+  }
+
+  if (parsed.hash) {
+    const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''))
+
+    if (hashParams.has('t') || hashParams.has('start')) {
+      hashParams.delete('t')
+      hashParams.delete('start')
+      const nextHash = hashParams.toString()
+      parsed.hash = nextHash ? `#${nextHash}` : ''
+    }
+  }
+
+  return parsed.toString()
+}
+

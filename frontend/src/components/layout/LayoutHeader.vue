@@ -114,7 +114,10 @@
 
   <!-- Einmal global: der Offline-Button existiert auch im Audio-Player,
        dort aber ohne eigenen Dialog. -->
-  <OfflineFilesDialog v-model="offlineDialogOpen" />
+  <OfflineFilesDialog
+    v-model="offlineDialogOpen"
+    :open-kind="offlineDialogKind"
+  />
 </template>
 
 <script setup>
@@ -162,7 +165,7 @@ const {headerVisible, instant} = storeToRefs(layoutHeaderStore)
 // Ansicht-/Layout-Menü und Offline-Dialog: Zustand im gemeinsamen Store,
 // damit Questline-Antworten sie öffnen können. Der Dialog hängt genau
 // einmal hier – der Offline-Button selbst rendert nur den Button.
-const {layoutMenuOpen, offlineDialogOpen} = storeToRefs(useStoreUiSurfaces())
+const {layoutMenuOpen, offlineDialogOpen, offlineDialogKind} = storeToRefs(useStoreUiSurfaces())
 
 /*
  * Header-Hintergrund aus dem gewählten Preset (data/headerGradients.js).

@@ -41,8 +41,8 @@
             <q-expansion-item
               v-for="kind in kinds"
               :key="kind"
+              v-model="sectionOpen[kind]"
               class="offline-files-section"
-              :default-opened="false"
               dense
             >
               <template #header>
@@ -209,7 +209,7 @@
 </template>
 
 <script setup>
-import {ref, watch} from 'vue'
+import {reactive, ref, watch} from 'vue'
 import {Notify, useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
@@ -221,6 +221,11 @@ const props = defineProps({
   modelValue: {
     type: Boolean,
     default: false
+  },
+  // Sektion, die beim Öffnen automatisch aufgeklappt wird ('' = keine).
+  openKind: {
+    type: String,
+    default: ''
   }
 })
 
@@ -234,15 +239,24 @@ const videoLibrary = useStoreVideoLibrary()
 
 // Ordner neu einlesen – pro Ordner ein eigener Ladezustand.
 const refreshing = ref({video: false, music: false, backup: false})
+const sectionOpen = reactive({video: false, music: false, backup: false})
 
 /*
  * Bei jedem Öffnen neu prüfen: Der Store lebt länger als der Dialog und
  * `init()` fragt nach dem ersten Lauf keine Berechtigung mehr ab. Ohne das
  * bleibt der Status nach Browser-Neustart/Rechte-Änderung veraltet.
  */
-watch(() => props.modelValue, async (open) => {
+watch(() => [props.modelValue, props.openKind], async ([open, kind]) => {
   if (!open) {
     return
+  }
+
+  sectionOpen.video = false
+  sectionOpen.music = false
+  sectionOpen.backup = false
+
+  if (kind && Object.prototype.hasOwnProperty.call(sectionOpen, kind)) {
+    sectionOpen[kind] = true
   }
 
   await store.init()

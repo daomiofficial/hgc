@@ -58,6 +58,7 @@
             searchable
             :search="search"
             :search-open="searchOpen"
+            :search-placeholder="$t('fileLinksPage.searchPlaceholder')"
             flush
             @update:search="search = $event"
             @update:search-open="searchOpen = $event"
@@ -67,14 +68,8 @@
               :sort="sortKey"
               default-sort="updatedAt"
               :sort-direction="sortDirection"
-              searchable
-              :search="search"
-              :search-open="searchOpen"
-              :search-placeholder="$t('fileLinksPage.searchPlaceholder')"
               @update:sort="sortKey = $event"
               @update:sort-direction="sortDirection = $event"
-              @update:search="search = $event"
-              @update:search-open="searchOpen = $event"
               @reset="resetFilters"
             >
               <template #filters>
@@ -103,12 +98,12 @@
             tree-max-height="360px"
             tree-padding="0"
             :gap="16"
-            class="q-mt-sm"
+            class="q-mt-xs"
           >
             <!-- Liste der File Links -->
             <q-list
               v-if="filteredLinks.length"
-              class="text-left q-mt-md library-list"
+              class="text-left q-mt-sm library-list"
               separator
             >
               <q-item

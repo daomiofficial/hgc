@@ -7,7 +7,19 @@
  */
 
 import {assetFingerprint, videoAssetKey} from '@/utils/files/assetKeys'
-import {extractYouTubeId} from '@/utils/youtube'
+import {
+  extractYouTubeId,
+  extractYouTubeStartTime,
+  normalizeYouTubeStartTime,
+  withYouTubeStartTime,
+  youtubeWatchUrl
+} from '@/utils/youtube'
+
+function normalizeVideoRating(value) {
+  const rating = Math.round(Number(value))
+
+  return Number.isFinite(rating) ? Math.min(5, Math.max(0, rating)) : 0
+}
 
 function sourceHasYoutubeId(source) {
   return Boolean(
@@ -42,6 +54,56 @@ export function isMusicPlaylistSource(source) {
   )
 }
 
+/**
+ * YouTube-Playlist-IDs, zu denen ein Eintrag gehört. `playlistIds` ist die
+ * neue additive Liste (Mehrfachzugehörigkeit); das alte `playlistId` bleibt
+ * als Fallback für bestehende Musik-Importe erhalten.
+ */
+export function getSourcePlaylistIds(source) {
+  const meta = source?.libraryMeta || {}
+  const raw = [
+    ...(Array.isArray(meta.playlistIds) ? meta.playlistIds : []),
+    meta.playlistId
+  ]
+
+  return [...new Set(
+    raw
+      .map(value => String(value ?? '').trim())
+      .filter(Boolean)
+  )]
+}
+
+/**
+ * Eintrag, der aus einem YouTube-Playlist-Import stammt (nicht der Marker).
+ * Nur diese Quellen werden aus normalen Kategorien/Online-Playlists
+ * herausgehalten und ausschließlich im Import-Zweig geführt.
+ */
+export function isImportedPlaylistItemSource(source) {
+  if (!source || source.libraryMeta?.isPlaylist === true) {
+    return false
+  }
+
+  const meta = source.libraryMeta || {}
+
+  return meta.importOnly === true ||
+    Boolean(String(meta.playlistId || '').trim())
+}
+
+/**
+ * Startzeitpunkt (Sekunden) einer Quelle: explizit in `libraryMeta.startTime`
+ * oder als Fallback aus der gespeicherten YouTube-URL (`t`/`start`).
+ */
+export function getSourceStartTime(source) {
+  const meta = source?.libraryMeta || {}
+  const explicit = normalizeYouTubeStartTime(meta.startTime)
+
+  if (explicit > 0) {
+    return explicit
+  }
+
+  return extractYouTubeStartTime(source?.url)
+}
+
 export function sourceToVideo(source) {
   if (!isVideoSource(source)) {
     return null
@@ -50,6 +112,12 @@ export function sourceToVideo(source) {
   const meta = source.libraryMeta || {}
   const youtubeId = String(source.externalId || '').trim() ||
     (extractYouTubeId(source.url) || '')
+  const startTime = getSourceStartTime(source)
+  const rawUrl = source.url ||
+    (youtubeId ? youtubeWatchUrl(youtubeId, startTime) : '')
+  const url = youtubeId
+    ? withYouTubeStartTime(rawUrl, startTime)
+    : rawUrl
 
   const video = {
     id: source.id,
@@ -57,19 +125,23 @@ export function sourceToVideo(source) {
     name: String(source.name || meta.originalTitle || (youtubeId ? `YouTube ${youtubeId}` : source.url)).trim(),
     originalTitle: String(meta.originalTitle || '').trim(),
     youtubeId,
-    url: source.url || (youtubeId ? `https://www.youtube.com/watch?v=${youtubeId}` : ''),
+    url,
+    startTime,
     description: String(source.description || '').trim(),
     duration: Number.isFinite(meta.duration) ? meta.duration : null,
     category: String(source.category || '').trim() || 'Mixed',
     type: String(meta.videoType || '').trim() || 'video',
     tags: Array.isArray(source.tags) ? [...source.tags] : [],
     impact: ['low', 'medium', 'high'].includes(meta.impact) ? meta.impact : 'medium',
+    rating: normalizeVideoRating(meta.rating),
     playbackRate: Number.isFinite(meta.playbackRate) && meta.playbackRate > 0 ? meta.playbackRate : 1,
     repetitions: Number.isFinite(meta.repetitions) && meta.repetitions > 0 ? meta.repetitions : 1,
     createdAt: source.createdAt,
     updatedAt: source.updatedAt,
     lastUsedAt: source.lastUsedAt ?? null,
-    legacyIds: Array.isArray(meta.legacyIds) ? [...meta.legacyIds] : []
+    legacyIds: Array.isArray(meta.legacyIds) ? [...meta.legacyIds] : [],
+    playlistIds: getSourcePlaylistIds(source),
+    importedFromPlaylist: isImportedPlaylistItemSource(source)
   }
 
   video.assetKey = videoAssetKey(video)
@@ -86,16 +158,23 @@ export function sourceToOnlineTrack(source) {
   const meta = source.libraryMeta || {}
   const youtubeId = String(source.externalId || '').trim() ||
     (extractYouTubeId(source.url) || '')
-  const url = source.url ||
-    (youtubeId ? `https://www.youtube.com/watch?v=${youtubeId}` : '')
+  const startTime = getSourceStartTime(source)
+  const rawUrl = source.url ||
+    (youtubeId ? youtubeWatchUrl(youtubeId, startTime) : '')
+  const url = youtubeId
+    ? withYouTubeStartTime(rawUrl, startTime)
+    : rawUrl
   const title = String(source.name || '').trim() ||
     (youtubeId ? `YouTube ${youtubeId}` : url)
+
+  const playlistIds = getSourcePlaylistIds(source)
 
   return {
     id: source.id,
     sourceId: source.id,
     youtubeId,
     url,
+    startTime,
     title,
     artist: String(meta.artist || '').trim(),
     album: String(meta.album || '').trim(),
@@ -106,14 +185,17 @@ export function sourceToOnlineTrack(source) {
     fileRating: Number.isFinite(meta.fileRating) ? meta.fileRating : 0,
     folderPath: '',
     missing: false,
-    playlistId: String(meta.playlistId || source.category || '').trim(),
+    playlistId: String(meta.playlistId || playlistIds[0] || source.category || '').trim(),
     playlistTitle: String(source.category || meta.playlistTitle || '').trim(),
+    playlistIds,
+    importedFromPlaylist: isImportedPlaylistItemSource(source),
     audio: null,
     video: youtubeId
       ? {
         kind: 'youtube',
         youtubeId,
-        url
+        url,
+        startTime
       }
       : null,
     addedAt: source.createdAt
@@ -123,8 +205,12 @@ export function sourceToOnlineTrack(source) {
 export function buildVideoSourceData(video) {
   const youtubeId = String(video?.youtubeId || extractYouTubeId(video?.url) || '')
     .trim()
-  const url = String(video?.url || '').trim() ||
-    (youtubeId ? `https://www.youtube.com/watch?v=${youtubeId}` : '')
+  const rawUrl = String(video?.url || '').trim()
+  const startTime = normalizeYouTubeStartTime(video?.startTime) ||
+    extractYouTubeStartTime(rawUrl)
+  const url = rawUrl
+    ? (youtubeId ? withYouTubeStartTime(rawUrl, startTime) : rawUrl)
+    : (youtubeId ? youtubeWatchUrl(youtubeId, startTime) : '')
 
   return {
     name: String(video?.name || video?.originalTitle || (youtubeId ? `YouTube ${youtubeId}` : url)).trim(),
@@ -138,8 +224,10 @@ export function buildVideoSourceData(video) {
     libraryMeta: {
       originalTitle: video?.originalTitle,
       duration: video?.duration,
+      startTime,
       videoType: video?.type,
       impact: video?.impact,
+      rating: normalizeVideoRating(video?.rating),
       playbackRate: video?.playbackRate,
       repetitions: video?.repetitions,
       legacyIds: Array.isArray(video?.legacyIds) ? video.legacyIds : []

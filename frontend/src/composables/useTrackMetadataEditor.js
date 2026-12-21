@@ -2,7 +2,7 @@
  * -------------------------------------------------------------------------
  * Gemeinsamer Editor für Track-Metadaten (Bibliothek + /music)
  *
- * Ein Dialog (`EditTrackDialog`) und ein Speicherpfad für alle Einstiege:
+ * Ein Dialog (`MusicEntryDialog`) und ein Speicherpfad für alle Einstiege:
  * Store-Werte aktualisieren, danach – wenn möglich – POPM/TIT2/TPE1/TXXX
  * über `applyTrackFileMetadata()` in die lokale Datei schreiben.
  * -------------------------------------------------------------------------
@@ -172,7 +172,7 @@ export function useTrackMetadataEditor() {
   /**
    * Speichert den Dialog-Stand: Store zuerst, dann optional die Datei.
    *
-   * @param {object} payload Aus `EditTrackDialog`
+   * @param {object} payload Aus `MusicEntryDialog`
    * @returns {Promise<'saved'|'no-source'|'missing'|'error'>}
    */
   async function save(payload) {

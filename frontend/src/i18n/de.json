@@ -1,4 +1,68 @@
 {
+  "questRow": {
+    "showMore": "mehr anzeigen",
+    "showLess": "weniger anzeigen"
+  },
+  "libraryView": {
+    "menuLabel": "Listen-Ansicht öffnen",
+    "menuShort": "Ansicht",
+    "autoJump": "Auto-Jump zum Ausgewählten",
+    "autoJumpHint": "Aus = Liste startet immer oben",
+    "standard": "Standard (4 Zeilen)",
+    "compact": "Kompakt (2 Zeilen)",
+    "twoPerRow": "2 Einträge pro Zeile",
+    "twoLines": "2 Zeilen",
+    "fourLines": "4 Zeilen",
+    "mirrorLeftColumn": "Linke Spalte spiegeln",
+    "infoCentered": "Infos mittig",
+    "infoCenteredHint": "Aus = Infos oben (Standard)",
+    "localBadgeIcon": "Lokaler Badge als Icon",
+    "localBadgeIconHint": "Aus = Badge „Lokal“, An = kleines Offline-Icon",
+    "compactHint": "Aus = Standard (4 Zeilen)"
+  },
+  "libraryMoreActions": {
+    "aria": "Weitere Aktionen der Bibliothek",
+    "label": "Weitere Aktionen",
+    "mergeLocalOnlinePlaylist": "Mit YouTube-Playlist verknüpfen"
+  },
+  "youtubePlaylist": {
+    "importTitle": "YouTube-Playlist importieren",
+    "load": "Playlist laden",
+    "loading": "Playlist wird geladen …",
+    "importAction": "Playlist importieren",
+    "itemCount": "{count} Einträge",
+    "importedCount": "{count} Einträge importiert.",
+    "importedNone": "Playlist importiert – keine neuen Einträge.",
+    "alreadyImported": "Playlist war bereits vollständig importiert.",
+    "importFailed": "Import fehlgeschlagen.",
+    "treeImport": "Import",
+    "emptyImportHint": "Leer – keine importierten Playlists vorhanden. Importiere eine Playlist über das 3-Punkte-Menü → „YouTube-Playlist importieren“.",
+    "badgeNew": "new",
+    "optionPlaylist": "Import: {title} ({count})",
+    "mergeTitle": "Mit YouTube-Playlist verknüpfen",
+    "mergeAction": "Playlist abgleichen",
+    "applyLinks": "Verknüpfungen übernehmen",
+    "status": {
+      "linked": "Bereits verknüpft",
+      "existing": "In Bibliothek vorhanden",
+      "localMatch": "Lokal gefunden",
+      "conflict": "Konflikt",
+      "unmatched": "Nicht zugeordnet"
+    },
+    "options": {
+      "importUnmatched": "Nicht zugeordnete Videos als Online-Videos übernehmen",
+      "createPlaylist": "Playlist zusätzlich anlegen"
+    },
+    "result": "{linked} verknüpft · {existing} bereits vorhanden · {unmatched} nicht zugeordnet",
+    "mergeFailed": "Abgleich fehlgeschlagen",
+    "noLocalMatches": "Keine passenden lokalen Videos gefunden."
+  },
+  "libraryInfo": {
+    "refresh": "Aktualisieren",
+    "resizeTree": "Baumbreite ändern",
+    "music": "Deine Musikbibliothek: Ordner verbinden, Titel synchronisieren, abspielen und Playlists verwalten.",
+    "video": "Deine Video-Bibliothek: YouTube- und lokale Videos verwalten, filtern, abspielen und Playlists anlegen."
+  },
   "ChallengesPage": {
     "archive": {
       "caption": "Beendete und abgelehnte Herausforderungen",
@@ -893,7 +957,10 @@
       "journal": "Journal",
       "sources": "Quellen",
       "files": "Dateien",
-      "filesTooltip": "File Links öffnen"
+      "filesTooltip": "File Links öffnen",
+      "labels": "Labels anzeigen",
+      "labelsOn": "An: Icon + Label",
+      "labelsOff": "Aus: nur Icons"
     },
     "projects": {
       "tools": {
@@ -1156,8 +1223,7 @@
       "editorNew": "Neue Quelle",
       "empty": "Noch keine Quellen. Füge deine erste Quelle hinzu, um deine eigene Sammlung zu starten.",
       "intro": "Deine persönliche Sammlung von Quellen. Füge Links hinzu, die du behalten möchtest, und öffne sie direkt.",
-      "lockEdit": "Ansicht sperren",
-      "name": "Name",
+        "name": "Name",
       "newSource": "Neue Quelle",
       "noResults": "Keine passenden Quellen gefunden.",
       "required": "Pflichtfeld",
@@ -1175,8 +1241,7 @@
       "sortName": "Name",
       "title": "Quellen",
       "uncategorized": "Ohne Kategorie",
-      "unlockEdit": "Bearbeiten entsperren",
-      "url": "URL",
+        "url": "URL",
       "urlHint": "https://beispiel.de",
       "urlInvalid": "Bitte eine gültige http(s)-URL eingeben.",
       "visit": "Besuchen",
@@ -1301,7 +1366,10 @@
       "title": "Entwickler-Tools",
       "short": "Dev-Tools",
       "caption": "User-View = aus",
-      "aria": "Menü-Einstellungen"
+      "aria": "Menü-Einstellungen",
+      "toolbarTop": "Toolbar oben",
+      "toolbarTopOn": "An: Toolbar als Header oben",
+      "toolbarTopOff": "Aus: Toolbar als Footer unten"
     },
     "aboutus": {
       "subtitle": "Lerne uns kennen",
@@ -2387,11 +2455,12 @@
     "openSearch": "Suche öffnen",
     "closeSearch": "Suche schließen",
     "resetAll": "Filter zurücksetzen",
-    "sortBy": "Sortieren nach",
+    "sortBy": "Sortierung",
     "ascending": "Aufsteigend",
     "descending": "Absteigend",
     "genre": "Genre",
     "tag": "Tag",
+    "noTags": "Keine Tags vorhanden",
     "sortDefault": "Standard",
     "sortName": "Name",
     "sortDuration": "Dauer",
@@ -2705,16 +2774,16 @@
   },
   "musicEdit": {
     "title": "Eintrag bearbeiten",
+    "addTitle": "Eintrag hinzufügen",
+    "details": "Weitere Details",
     "fileName": "Dateiname",
     "more": "Mehr",
     "titleLabel": "Titel",
     "artist": "Interpret",
     "sources": "Quellen",
-    "online": "Online",
     "local": "Lokal",
     "noLocalPath": "Kein lokaler Pfad",
     "invalidYoutube": "Keine gültige YouTube-Video-URL.",
-    "sameUrlPlaceholder": "gleiche URL wie MP3 (vorerst)",
     "notLinked": "Noch nicht verknüpft",
     "rating": "Bewertung",
     "starsAria": "{star} von 5 Sternen",
@@ -2750,6 +2819,7 @@
       "extensionMustRemain": "Die Endung muss {ext} bleiben.",
       "youtubeNotRecognized": "YouTube-URL nicht erkannt.",
       "enterTitleOrUrl": "Titel oder YouTube-URL eingeben.",
+      "enterVideoUrl": "YouTube-Video-URL eingeben.",
       "youtubeCheck": "YouTube-URL nicht erkannt. Bitte Video-Link oder ID prüfen.",
       "tooManyTags": "Maximal {max} Tags pro Datei – die übrigen wurden nicht übernommen."
     }
@@ -3121,8 +3191,6 @@
     "addVideo": "Video hinzufügen",
     "reconnectFolder": "Ordner neu verbinden",
     "reconnectTooltip": "HGC erlauben, wieder auf den zuvor verbundenen Ordner zuzugreifen",
-    "moreActionsAria": "Weitere Video-Bibliothek-Aktionen",
-    "moreActions": "Weitere Aktionen",
     "noLocalFolder": "Kein lokaler Videoordner verbunden.",
     "connectFolder": "Ordner verbinden",
     "folderUnsupported": "Lokaler Ordnerzugriff wird in diesem Browser nicht unterstützt.",
@@ -3140,6 +3208,10 @@
     "trackTraining": "Training tracken",
     "deleteVideo": "Video löschen",
     "noVideos": "Keine Videos gefunden.",
+    "playVideos": "Videos abspielen",
+    "playPlaylist": "Playlist abspielen",
+    "shuffleVideos": "Videos zufällig abspielen",
+    "shufflePlaylist": "Playlist zufällig abspielen",
     "newPlaylist": "Neue Playlist",
     "create": "Anlegen",
     "playlistMenuAria": "Playlist-Menü",
@@ -3160,7 +3232,8 @@
     },
     "dialog": {
       "editTitle": "Video bearbeiten",
-      "addTitle": "Video hinzufügen"
+      "addTitle": "Video hinzufügen",
+      "moreDetails": "Weitere Details"
     },
     "form": {
       "title": "Titel",
@@ -3188,10 +3261,10 @@
       "usedMany": "Dieses Video wird aktuell in {count} Workouts verwendet. Bestehende Workouts werden nicht verändert."
     },
     "missing": {
-      "title": "Fehlende YouTube-IDs",
+      "title": "YouTube-Videos ohne lokale Datei",
       "countOne": "{count} Video fehlt lokal",
       "countMany": "{count} Videos fehlen lokal",
-      "copyIds": "IDs kopieren"
+      "copyIds": "YouTube-IDs kopieren"
     },
     "toast": {
       "alreadyInFileLink": "„{name}“ ist bereits in einem File Link.",
@@ -3232,6 +3305,12 @@
     "categoryAuto": "Auto"
   },
   "musicLibrary": {
+    "viewMenuLabel": "Listen-Ansicht öffnen",
+    "viewMenuShort": "Ansicht",
+    "viewStandard": "Standard (4 Zeilen)",
+    "viewCompact": "Kompakt (2 Zeilen)",
+    "twoPerRow": "2 pro Zeile",
+    "mirrorLeftColumn": "Linke Spalte spiegeln",
     "openLibrary": "Musikbibliothek öffnen",
     "noFolder": "Kein Ordner verbunden",
     "trackCount": "{count} Titel",
@@ -3243,7 +3322,7 @@
     "noFolderLabel": "Noch kein Musikordner verbunden.",
     "connectCta": "Ordner verbinden",
     "tabs": {
-      "tracks": "Titel",
+      "tracks": "Musik",
       "playlists": "Playlists"
     },
     "searchPlaceholder": "Titel, Pfad, Artist, Album, Favorit …",
@@ -3281,22 +3360,16 @@
     "onlineLibrary": "Online Library",
     "localLibrary": "Local Library",
     "addVideoAria": "Video hinzufügen",
-    "playlistIsPhase2": "Das ist eine Playlist – der Import folgt in Phase 2.",
+    "playlistInVideoField": "Das ist eine Playlist-URL – bitte unter Online Library → Import importieren.",
     "invalidVideoUrl": "Keine gültige YouTube-Video-URL.",
     "videoRecognized": "Video erkannt: {id}",
     "youtubeVideoUrl": "YouTube-Video-URL",
     "youtubePlaylistUrl": "YouTube-Playlist-URL",
-    "importPlaylistAria": "Playlist importieren",
     "invalidPlaylistUrl": "Keine gültige YouTube-Playlist-URL.",
-    "playlistRecognized": "Playlist erkannt: {id}",
     "apiKeyRequired": "Import benötigt einen YouTube-Data-API-Key.",
-    "importPlaylistTitle": "Playlist importieren",
-    "importConfirmBefore": "Playlist",
-    "importConfirmAfter": "komplett importieren? Alle Videos werden als Ordner unter „Online Library“ angelegt.",
     "apiKeyLabel": "YouTube-Data-API-Key",
     "apiKeyHint": "Google Cloud → YouTube Data API v3; wird nur lokal gespeichert.",
     "apiKeyNote": "Ohne Key liefert YouTube die Videoliste nicht an den Browser (CORS); der Import kann nicht starten.",
-    "importButton": "Importieren",
     "modeLinked": "Verknüpft (aktualisiert sich)",
     "modeCopy": "Kopie (feste Liste)",
     "tree": {
@@ -3329,9 +3402,6 @@
     "videoAddedOnline": "Video zur Online Library hinzugefügt.",
     "queuedNext": "Als Nächstes eingereiht.",
     "queuedEnd": "Zur Wiedergabeliste hinzugefügt.",
-    "importedCount": "{count} Videos importiert.",
-    "playlistAlreadyImported": "Playlist war bereits vollständig importiert.",
-    "importFailed": "Playlist konnte nicht importiert werden.",
     "addedToPlaylist": "Zu „{name}“ hinzugefügt.",
     "deletePlaylistTitle": "Playlist löschen",
     "deletePlaylistMessage": "„{name}“ wirklich löschen?",

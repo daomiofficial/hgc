@@ -45,7 +45,13 @@ import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {assetFingerprint, audioAssetKey} from '@/utils/files/assetKeys'
 import {readTrackMetadata} from '@/services/music/musicMetadata'
 import {fileSystemService} from '@/services/files/fileSystemService'
-import {extractYouTubeId} from '@/utils/youtube'
+import {
+  extractYouTubeId,
+  extractYouTubeStartTime,
+  normalizeYouTubeStartTime,
+  withYouTubeStartTime,
+  youtubeWatchUrl
+} from '@/utils/youtube'
 import {useStoreSources} from '@/stores/sources/storeSources'
 import {isMusicSource} from '@/utils/sources/libraryAdapters'
 
@@ -119,11 +125,15 @@ function normalizeVideo(video) {
     return null
   }
 
+  const startTime = normalizeYouTubeStartTime(video?.startTime) ||
+    extractYouTubeStartTime(video?.url)
+  const rawUrl = normalizeString(video.url) || youtubeWatchUrl(youtubeId, startTime)
+
   return {
     kind: 'youtube',
     youtubeId,
-    url: normalizeString(video.url) ||
-      `https://www.youtube.com/watch?v=${youtubeId}`
+    url: withYouTubeStartTime(rawUrl, startTime),
+    startTime
   }
 }
 
@@ -224,6 +234,7 @@ export const useStoreMusicLibrary = defineStore(
     const isLoadingMetadata = ref(false)
     const scanProgress = ref({done: 0, total: 0})
     const lastSyncAt = ref(null)
+    const localOnly = ref(false)
     const isLoaded = ref(false)
     let metadataChain = Promise.resolve()
     let metadataRuns = 0
@@ -259,7 +270,8 @@ export const useStoreMusicLibrary = defineStore(
         tracks: tracks.value,
         playlists: playlists.value,
         directoryName: directoryName.value,
-        lastSyncAt: lastSyncAt.value
+        lastSyncAt: lastSyncAt.value,
+        localOnly: localOnly.value
       }
 
       if (pendingLegacyOnline) {
@@ -289,6 +301,7 @@ export const useStoreMusicLibrary = defineStore(
               lastSyncAt.value = Number.isFinite(saved.lastSyncAt)
                 ? saved.lastSyncAt
                 : null
+              localOnly.value = saved.localOnly === true
 
               tracks.value = Array.isArray(saved.tracks)
                 ? saved.tracks
@@ -856,15 +869,29 @@ export const useStoreMusicLibrary = defineStore(
       return availablePaths.value.has(track.path)
     }
 
+    function setLocalOnly(value) {
+      localOnly.value = Boolean(value)
+      saveStore()
+    }
+
     function setTrackTags(trackId, tags) {
       const track = tracks.value.find(item => item.id === trackId)
 
-      if (!track) {
+      if (track) {
+        track.tags = normalizeTags(tags)
+        saveStore()
         return
       }
 
-      track.tags = normalizeTags(tags)
-      saveStore()
+      // Online-Titel leben in hgc-sources; Tags liegen dort top-level.
+      const source = sourcesStore.sources.find(item => item.id === trackId)
+
+      if (source && isMusicSource(source)) {
+        sourcesStore.updateSource({
+          ...source,
+          tags: normalizeTags(tags)
+        })
+      }
     }
 
     /**
@@ -921,15 +948,23 @@ export const useStoreMusicLibrary = defineStore(
 
           if (Object.prototype.hasOwnProperty.call(patch, 'youtubeUrl')) {
             const youtubeId = extractYouTubeId(patch.youtubeUrl)
+            const rawYoutubeUrl = normalizeString(patch.youtubeUrl)
 
-            if (!youtubeId && !normalizeString(patch.youtubeUrl)) {
+            if (!youtubeId && !rawYoutubeUrl) {
               return 'no-source'
             }
 
+            const startTime = extractYouTubeStartTime(rawYoutubeUrl)
+
             nextExternalId = youtubeId || ''
             nextProvider = youtubeId ? 'youtube' : 'web'
-            nextUrl = normalizeString(patch.youtubeUrl) ||
-              (youtubeId ? `https://www.youtube.com/watch?v=${youtubeId}` : source.url)
+            nextUrl = youtubeId
+              ? withYouTubeStartTime(
+                rawYoutubeUrl || youtubeWatchUrl(youtubeId),
+                startTime
+              )
+              : (rawYoutubeUrl || source.url)
+            nextMeta.startTime = startTime
           }
 
           sourcesStore.updateSource({
@@ -968,14 +1003,18 @@ export const useStoreMusicLibrary = defineStore(
 
       if (Object.prototype.hasOwnProperty.call(patch, 'youtubeUrl')) {
         const youtubeId = extractYouTubeId(patch.youtubeUrl)
-        const url = normalizeString(patch.youtubeUrl)
+        const rawYoutubeUrl = normalizeString(patch.youtubeUrl)
 
         if (!youtubeId && !track.audio) {
           console.warn('[music] updateTrackMetadata: Quelle fehlt', {id})
           return 'no-source'
         }
 
-        track.video = normalizeVideo({youtubeId, url})
+        track.video = normalizeVideo({
+          youtubeId,
+          url: rawYoutubeUrl,
+          startTime: extractYouTubeStartTime(rawYoutubeUrl)
+        })
       }
 
       await saveStore()
@@ -990,12 +1029,24 @@ export const useStoreMusicLibrary = defineStore(
     function setTrackRating(trackId, rating) {
       const track = tracks.value.find(item => item.id === trackId)
 
-      if (!track) {
+      if (track) {
+        track.rating = clampRating(rating)
+        saveStore()
         return
       }
 
-      track.rating = clampRating(rating)
-      saveStore()
+      // Online-Titel: Bewertung additiv in libraryMeta.rating pflegen.
+      const source = sourcesStore.sources.find(item => item.id === trackId)
+
+      if (source && isMusicSource(source)) {
+        sourcesStore.updateSource({
+          ...source,
+          libraryMeta: {
+            ...(source.libraryMeta || {}),
+            rating: clampRating(rating)
+          }
+        })
+      }
     }
 
     /**
@@ -1418,6 +1469,7 @@ export const useStoreMusicLibrary = defineStore(
       isLoadingMetadata,
       scanProgress,
       lastSyncAt,
+      localOnly,
       isLoaded,
 
       trackCount,
@@ -1440,6 +1492,7 @@ export const useStoreMusicLibrary = defineStore(
       getFileHandleForTrack,
       getCoverFile,
       isTrackAvailable,
+      setLocalOnly,
       setTrackTags,
       setTrackRating,
       setTrackFileRating,

@@ -15,7 +15,7 @@
       </wrapper-text-block>
 
       <div class="tools-test__route-tree">
-        <MediaFileTree
+        <FileTreeWrapper
           v-model="selectedRoutePath"
           v-model:expanded="expandedRouteNodes"
           :nodes="routeTreeNodes"
@@ -554,7 +554,7 @@ import ShineOverlay from '@/components/overlay/ShineOverlay.vue'
 import LightCoinsOverlay from '@/components/overlay/LightCoinsOverlay.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 import WrapperInlineHeader from '@/components/wrapper/WrapperInlineHeader.vue'
-import MediaFileTree from '@/components/files/MediaFileTree.vue'
+import FileTreeWrapper from '@/components/files/FileTreeWrapper.vue'
 import {APP_ROUTES, resolveAppRouteLabel} from '@/data/appRoutes'
 
 import {useFloatingRewards} from '@/composables/useFloatingRewards'

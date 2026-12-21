@@ -1,4 +1,68 @@
 {
+  "questRow": {
+    "showMore": "Show more",
+    "showLess": "Show less"
+  },
+  "libraryView": {
+    "menuLabel": "Open list view options",
+    "menuShort": "View",
+    "autoJump": "Auto jump to selected",
+    "autoJumpHint": "Off = list always starts at top",
+    "standard": "Standard (4 lines)",
+    "compact": "Compact (2 lines)",
+    "twoPerRow": "2 entries per row",
+    "twoLines": "2 lines",
+    "fourLines": "4 lines",
+    "mirrorLeftColumn": "Mirror left column",
+    "infoCentered": "Info centered",
+    "infoCenteredHint": "Off = info top (default)",
+    "localBadgeIcon": "Local badge as icon",
+    "localBadgeIconHint": "Off = “Local” badge, on = small offline icon",
+    "compactHint": "Off = standard (4 lines)"
+  },
+  "libraryMoreActions": {
+    "aria": "More library actions",
+    "label": "More actions",
+    "mergeLocalOnlinePlaylist": "Link with YouTube playlist"
+  },
+  "youtubePlaylist": {
+    "importTitle": "Import YouTube playlist",
+    "load": "Load playlist",
+    "loading": "Loading playlist …",
+    "importAction": "Import playlist",
+    "itemCount": "{count} items",
+    "importedCount": "{count} items imported.",
+    "importedNone": "Playlist imported – no new items.",
+    "alreadyImported": "Playlist was already fully imported.",
+    "importFailed": "Import failed.",
+    "treeImport": "Import",
+    "emptyImportHint": "Empty – no imported playlists found. Import a playlist via the 3-dot menu → “Import YouTube playlist”.",
+    "badgeNew": "new",
+    "optionPlaylist": "Import: {title} ({count})",
+    "mergeTitle": "Link with YouTube playlist",
+    "mergeAction": "Match playlist",
+    "applyLinks": "Apply links",
+    "status": {
+      "linked": "Already linked",
+      "existing": "Already in library",
+      "localMatch": "Local match",
+      "conflict": "Conflict",
+      "unmatched": "Unmatched"
+    },
+    "options": {
+      "importUnmatched": "Import unmatched videos as online videos",
+      "createPlaylist": "Also create playlist"
+    },
+    "result": "{linked} linked · {existing} already present · {unmatched} unmatched",
+    "mergeFailed": "Matching failed",
+    "noLocalMatches": "No matching local videos found."
+  },
+  "libraryInfo": {
+    "refresh": "Refresh",
+    "resizeTree": "Resize tree width",
+    "music": "Your music library: connect a folder, sync tracks, play music and manage playlists.",
+    "video": "Your video library: manage, filter and play YouTube and local videos, and create playlists."
+  },
   "ChallengesPage": {
     "archive": {
       "caption": "Finished and declined challenges",
@@ -893,7 +957,10 @@
       "journal": "Journal",
       "sources": "Sources",
       "files": "Files",
-      "filesTooltip": "Open File Links"
+      "filesTooltip": "Open File Links",
+      "labels": "Show labels",
+      "labelsOn": "On: icon + label",
+      "labelsOff": "Off: icons only"
     },
     "projects": {
       "tools": {
@@ -1156,8 +1223,7 @@
       "editorNew": "New source",
       "empty": "No sources yet. Add your first source to start your own collection.",
       "intro": "Your personal collection of sources. Add links you want to keep and open them directly.",
-      "lockEdit": "Lock view mode",
-      "name": "Name",
+        "name": "Name",
       "newSource": "New source",
       "noResults": "No matching sources.",
       "required": "Required",
@@ -1166,7 +1232,7 @@
       "skillTags": "Linked skills",
       "skillTagsHint": "Comes from skill content. Removing the chip turns it into a general source – it stays.",
       "sortAscending": "Ascending",
-      "sortBy": "Sort by",
+      "sortBy": "Sort",
       "sortCategory": "Category",
       "sortCreatedAt": "Recently added",
       "sortDescending": "Descending",
@@ -1175,8 +1241,7 @@
       "sortName": "Name",
       "title": "Sources",
       "uncategorized": "Uncategorized",
-      "unlockEdit": "Unlock editing",
-      "url": "URL",
+        "url": "URL",
       "urlHint": "https://example.com",
       "urlInvalid": "Please enter a valid http(s) URL.",
       "visit": "Visit",
@@ -1301,7 +1366,10 @@
       "title": "Developer tools",
       "short": "Dev tools",
       "caption": "User view = off",
-      "aria": "Menu settings"
+      "aria": "Menu settings",
+      "toolbarTop": "Toolbar on top",
+      "toolbarTopOn": "On: toolbar as header on top",
+      "toolbarTopOff": "Off: toolbar as footer at bottom"
     },
     "aboutus": {
       "subtitle": "Get introduced",
@@ -2387,11 +2455,12 @@
     "openSearch": "Open search",
     "closeSearch": "Close search",
     "resetAll": "Reset filters",
-    "sortBy": "Sort by",
+    "sortBy": "Sort",
     "ascending": "Ascending",
     "descending": "Descending",
     "genre": "Genre",
     "tag": "Tag",
+    "noTags": "No tags available",
     "sortDefault": "Default",
     "sortName": "Name",
     "sortDuration": "Duration",
@@ -2705,16 +2774,16 @@
   },
   "musicEdit": {
     "title": "Edit item",
+    "addTitle": "Add entry",
+    "details": "More details",
     "fileName": "File name",
     "more": "More",
     "titleLabel": "Title",
     "artist": "Artist",
     "sources": "Sources",
-    "online": "Online",
     "local": "Local",
     "noLocalPath": "No local path",
     "invalidYoutube": "Invalid YouTube video URL.",
-    "sameUrlPlaceholder": "same URL as MP3 (for now)",
     "notLinked": "Not linked yet",
     "rating": "Rating",
     "starsAria": "{star} of 5 stars",
@@ -2750,6 +2819,7 @@
       "extensionMustRemain": "The extension must remain {ext}.",
       "youtubeNotRecognized": "YouTube URL not recognized.",
       "enterTitleOrUrl": "Enter a title or YouTube URL.",
+      "enterVideoUrl": "Enter a YouTube video URL.",
       "youtubeCheck": "YouTube URL not recognized. Please check the video link or ID.",
       "tooManyTags": "Maximum {max} tags per file – the extra ones were not applied."
     }
@@ -3121,8 +3191,6 @@
     "addVideo": "Add video",
     "reconnectFolder": "Reconnect folder",
     "reconnectTooltip": "Allow HGC to access the previously connected folder again",
-    "moreActionsAria": "More video library actions",
-    "moreActions": "More actions",
     "noLocalFolder": "No local video folder connected.",
     "connectFolder": "Connect folder",
     "folderUnsupported": "Local folder access is not supported in this browser.",
@@ -3140,6 +3208,10 @@
     "trackTraining": "Track training",
     "deleteVideo": "Delete video",
     "noVideos": "No videos found.",
+    "playVideos": "Play videos",
+    "playPlaylist": "Play playlist",
+    "shuffleVideos": "Shuffle videos",
+    "shufflePlaylist": "Shuffle playlist",
     "newPlaylist": "New playlist",
     "create": "Create",
     "playlistMenuAria": "Playlist menu",
@@ -3160,7 +3232,8 @@
     },
     "dialog": {
       "editTitle": "Edit video",
-      "addTitle": "Add video"
+      "addTitle": "Add video",
+      "moreDetails": "More details"
     },
     "form": {
       "title": "Title",
@@ -3188,10 +3261,10 @@
       "usedMany": "This video is currently used in {count} workouts. Existing workouts will not be changed."
     },
     "missing": {
-      "title": "Missing YouTube IDs",
+      "title": "YouTube videos without a local file",
       "countOne": "{count} video is missing locally",
       "countMany": "{count} videos are missing locally",
-      "copyIds": "Copy IDs"
+      "copyIds": "Copy YouTube IDs"
     },
     "toast": {
       "alreadyInFileLink": "„{name}“ is already in a File Link.",
@@ -3232,6 +3305,12 @@
     "categoryAuto": "Auto"
   },
   "musicLibrary": {
+    "viewMenuLabel": "Open list view options",
+    "viewMenuShort": "View",
+    "viewStandard": "Standard (4 lines)",
+    "viewCompact": "Compact (2 lines)",
+    "twoPerRow": "2 per row",
+    "mirrorLeftColumn": "Mirror left column",
     "openLibrary": "Open music library",
     "noFolder": "No folder connected",
     "trackCount": "{count} tracks",
@@ -3243,7 +3322,7 @@
     "noFolderLabel": "No music folder connected yet.",
     "connectCta": "Connect folder",
     "tabs": {
-      "tracks": "Tracks",
+      "tracks": "Music",
       "playlists": "Playlists"
     },
     "searchPlaceholder": "Title, path, artist, album, favourite …",
@@ -3281,22 +3360,16 @@
     "onlineLibrary": "Online Library",
     "localLibrary": "Local Library",
     "addVideoAria": "Add video",
-    "playlistIsPhase2": "This is a playlist – import follows in phase 2.",
+    "playlistInVideoField": "This is a playlist URL – please import it under Online Library → Import.",
     "invalidVideoUrl": "Invalid YouTube video URL.",
     "videoRecognized": "Video recognised: {id}",
     "youtubeVideoUrl": "YouTube video URL",
     "youtubePlaylistUrl": "YouTube playlist URL",
-    "importPlaylistAria": "Import playlist",
     "invalidPlaylistUrl": "Invalid YouTube playlist URL.",
-    "playlistRecognized": "Playlist recognised: {id}",
     "apiKeyRequired": "Import requires a YouTube Data API key.",
-    "importPlaylistTitle": "Import playlist",
-    "importConfirmBefore": "Import playlist",
-    "importConfirmAfter": "completely? All videos will be created as a folder under „Online Library“.",
     "apiKeyLabel": "YouTube Data API key",
     "apiKeyHint": "Google Cloud → YouTube Data API v3; stored locally only.",
     "apiKeyNote": "Without a key, YouTube does not deliver the video list to the browser (CORS); the import cannot start.",
-    "importButton": "Import",
     "modeLinked": "Linked (updates itself)",
     "modeCopy": "Copy (fixed list)",
     "tree": {
@@ -3329,9 +3402,6 @@
     "videoAddedOnline": "Video added to the Online Library.",
     "queuedNext": "Queued to play next.",
     "queuedEnd": "Added to the queue.",
-    "importedCount": "{count} videos imported.",
-    "playlistAlreadyImported": "Playlist was already fully imported.",
-    "importFailed": "Playlist could not be imported.",
     "addedToPlaylist": "Added to „{name}“.",
     "deletePlaylistTitle": "Delete playlist",
     "deletePlaylistMessage": "Really delete „{name}“?",

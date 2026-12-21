@@ -1,0 +1,215 @@
+/* Gemeinsame Listen-/Zeilenbasis für Video-, Audio- und Quellen-Bibliothek. */
+.library-list {
+  container-type: inline-size;
+}
+
+.library-list-item {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 0;
+}
+
+.library-list-item > .q-item__section--main {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+/* Rechte Aktionsspalte (Stern, 3 Punkte, File-Link-Badges): immer vertikal
+   zentriert, unabhängig von der Info-Ausrichtung, mit kleinem Padding/Gap. */
+.library-list-item > .q-item__section--side:not(.thumbnail-wrapper) {
+  align-items: center;
+  justify-content: center !important;
+  gap: 4px;
+  padding: 4px;
+}
+
+.library-list-sentinel {
+  width: 100%;
+  height: 1px;
+  pointer-events: none;
+}
+
+/* Listen-Ansicht (hgc-config.libraryListView):
+   - Standard = feste 4-Zeilen-Höhe (einheitliche Thumbnail-Größe, auch ohne
+     Tags), Zusatzzeilen (3. Zeile, Beschreibung, Tags) bleiben sichtbar.
+   - Kompakt = 2 Zeilen; Zusatzzeilen (`.library-row-extra`) werden ausgeblendet,
+     Tags erscheinen klein inline in der Titelzeile (`.library-inline-tags`).
+   Die Thumbnail-Spalte wächst per Volle-Zeilenhöhe automatisch mit. */
+.library-list--standard .library-list-item {
+  min-height: 96px;
+}
+
+.library-list--compact .library-list-item {
+  min-height: 58px;
+}
+
+.library-list--compact .library-row-extra {
+  display: none !important;
+}
+
+.library-inline-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+/* Infos neben dem Thumbnail: oben (Default) oder mittig (Ansichts-Menü). */
+.library-list--info-top .library-list-item > .q-item__section--main {
+  justify-content: flex-start;
+}
+
+.library-list--info-center .library-list-item > .q-item__section--main {
+  justify-content: center;
+}
+
+/* 2 pro Zeile + Spiegelung (Video/Sources; Musik hat eigene Regeln). */
+.library-list--two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+}
+
+.library-list--two-col > .q-item-type {
+  min-width: 0;
+  padding-right: 16px;
+  padding-left: 16px;
+  border-top: 1px solid color-mix(in srgb, currentColor 2.5%, transparent);
+}
+
+.library-list--two-col > .q-item-type:nth-child(-n + 2) {
+  border-top: 0;
+}
+
+.library-list--two-col > .q-item-type:nth-child(even) {
+  border-left: 1px solid color-mix(in srgb, currentColor 2.5%, transparent);
+}
+
+.library-list--two-col .thumbnail-wrapper {
+  width: min(16.666cqw, 200px);
+  max-width: 16.666cqw;
+}
+
+.library-list--two-col > .library-list-item--mirror {
+  flex-direction: row-reverse;
+}
+
+.library-list--two-col > .library-list-item--mirror > .q-item__section--main {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.library-list--two-col > .library-list-item--mirror > .q-item__section--side:not(.thumbnail-wrapper) {
+  align-items: center;
+  justify-content: center !important;
+  padding: 4px;
+}
+
+.library-list--two-col > .library-list-item--mirror > .thumbnail-wrapper {
+  padding-right: 0;
+  padding-left: 12px;
+}
+
+/* Ziehbare Trennlinie zwischen Bibliotheks-Baum und Liste (Video/Sources;
+   Musik hat eine eigene gleich aussehende Regel). */
+.library-tree-resizer {
+  display: flex;
+  align-self: stretch;
+  justify-content: center;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+/* Standard-Trenner in den Bibliotheken: solide Default-Separator-Farbe mit
+   voller Deckkraft (überschreibt die weiche Primary-Fade-Linie der Card). */
+.q-separator.library-separator {
+  opacity: 0.5 !important;
+  height: 1px !important;
+  margin: 0 !important;
+  background: rgba(0, 0, 0, 0.12) !important;
+}
+
+body.body--dark .q-separator.library-separator {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+
+/* Zeilen-Trenner nur zwischen den Einträgen (Songs/Videos): 20 % Opacity. */
+.library-list .q-separator {
+  opacity: 0.2 !important;
+}
+
+.library-tree-resizer .q-separator {
+  width: 2px;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.06);
+  transition: background-color 0.15s ease;
+}
+
+.library-tree-resizer:hover .q-separator,
+.library-tree-resizer:focus-visible .q-separator {
+  background: var(--q-primary);
+}
+
+body.body--dark .library-tree-resizer .q-separator {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+body.body--dark .library-tree-resizer:hover .q-separator,
+body.body--dark .library-tree-resizer:focus-visible .q-separator {
+  background: var(--q-primary);
+}
+
+/* Zeilen-Separatoren eingerückt (16 px) und mit 50 % Opacity. */
+.library-list-item {
+  position: relative;
+}
+
+.library-list.q-list--separator.library-list--sep-inset > .library-list-item + .library-list-item {
+  border-top: 0;
+}
+
+.library-list.q-list--separator.library-list--sep-inset > .library-list-item + .library-list-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 16px;
+  left: 16px;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.12);
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+body.body--dark .library-list.q-list--separator.library-list--sep-inset > .library-list-item + .library-list-item::before {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+
+/* 2-pro-Zeile: 2/4-Zeilen-Einstellung muss hier genauso greifen wie einspaltig. */
+.library-list--two-col.library-list--compact {
+  grid-auto-rows: minmax(58px, auto);
+}
+
+.library-list--two-col.library-list--standard {
+  grid-auto-rows: minmax(96px, auto);
+}
+
+.library-list--two-col.library-list--compact .library-list-item {
+  min-height: 58px;
+}
+
+.library-list--two-col.library-list--standard .library-list-item {
+  min-height: 96px;
+}
+
+.library-list--two-col.library-list--compact .library-row-extra {
+  display: none !important;
+}

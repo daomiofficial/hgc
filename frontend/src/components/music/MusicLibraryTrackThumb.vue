@@ -1,5 +1,5 @@
 <template>
-  <LibraryItemThumb
+  <ThumbnailWrapper
     :src="onlineThumbnailSrc"
     :alt="track?.title || track?.name || ''"
     :load-thumb="isOnline ? null : loadThumb"
@@ -12,7 +12,7 @@
 <script setup>
 import {computed} from 'vue'
 
-import LibraryItemThumb from '@/components/library/LibraryItemThumb.vue'
+import ThumbnailWrapper from '@/components/library/ThumbnailWrapper.vue'
 import {
   cancelTrackCoverThumb,
   loadTrackCoverFull,

@@ -1,12 +1,12 @@
 <template>
-<card-layout>
+<wrapper-card>
 <!--<q-card flat bordered>-->
   test
 <!--</q-card>-->
-</card-layout>
+</wrapper-card>
 </template>
 
 <script setup>
 // components
-import CardLayout from '@/components/wrapper/WrapperCard.vue'
+import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 </script>

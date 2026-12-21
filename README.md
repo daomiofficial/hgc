@@ -59,6 +59,18 @@ npm run dev
 - ``AI-SELF.md`` experimentelles File um den Agenten seine Gefühle und Gedanken ausdrücken zu lassen.
 - ``#PROMPTS.md`` experimentelle Prompt Vorlagen für Bildgenerierung für Skills, Skilltrees, Klassen, Items usw.
 
+## AI Answer Schemas (S / M / L)
+
+AI agents in this repository answer in three size schemas. **S is the default**; request a larger one explicitly at the start of a prompt:
+
+| Schema | Trigger | Max. words | What you get |
+|---|---|---|---|
+| **S** (short, default) | none, or `S:` | 50 | Short, plain-language answer; max. 3 compact points. |
+| **M** (medium) | `M:` or "mehr Infos" | 150 | Result + 3–5 key points. |
+| **L** (long) | `L:` only | 400 | Full structured answer with proposals/questions. |
+
+Word count covers everything visible (headings, lists); the trigger does not count. If S had to omit important context, an italic 3–4 word note at the end may recommend M (e.g. *Mehr Kontext: M*). Process words (e.g. "prüfen", "konzipieren") control the work, not the answer length. Ask the agent "What is schema S/M/L?" to get a short explanation.
+
 ## Author
 
 **Nicolas Müller** — [@Daomi](https://github.com/DaomiOfficial)  

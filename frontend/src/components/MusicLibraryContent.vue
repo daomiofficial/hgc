@@ -48,115 +48,96 @@
         />
       </q-card-section>
 
-      <!-- STATUS -->
-      <q-card-section class="q-pt-sm q-pb-sm">
-        <div class="row items-center q-gutter-sm">
-          <div class="col text-caption text-grey-6">
-            {{ store.directoryName || $t('musicLibrary.noFolder') }}
-            <span v-if="store.trackCount">
-              · {{ $t('musicLibrary.trackCount', {count: store.availableCount}) }}
-            </span>
-            <span v-if="store.missingCount">
-              · {{ $t('musicLibrary.missingCount', {count: store.missingCount}) }}
-            </span>
-            <span v-if="(store.isScanning || store.isLoadingMetadata) && store.scanProgress.total">
-              · {{ $t('musicLibrary.metadataScan', {
-                done: store.scanProgress.done,
-                total: store.scanProgress.total
-              }) }}
-            </span>
-          </div>
-
-          <div class="music-library__status-actions row items-center">
-            <q-btn
-              dense
-              flat
-              round
-              class="toolbar-btn"
-              icon="mdi-sync"
-              :loading="store.isScanning"
-              :disable="!store.directoryPermissionGranted || store.isScanning"
-              @click="sync"
-            >
-              <q-tooltip>{{ $t('musicLibrary.syncWithFolder') }}</q-tooltip>
-            </q-btn>
-
-            <OfflineFilesButton />
-          </div>
-        </div>
-
+      <div
+        v-if="needsReconnect || !store.directoryName"
+        class="library-toolbar-connect"
+      >
         <ConnectFolderDialog
           v-if="needsReconnect"
           :label="$t('musicLibrary.reconnectLabel')"
           :cta="$t('musicLibrary.reconnectCta')"
-          class="q-mt-sm"
           @connect="reconnect"
         />
 
         <ConnectFolderDialog
-          v-else-if="!store.directoryName"
+          v-else
           :label="$t('musicLibrary.noFolderLabel')"
           :cta="$t('musicLibrary.connectCta')"
           :supported="supportsFileSystemAccess"
-          class="q-mt-sm"
           @connect="connect"
         />
-      </q-card-section>
+      </div>
+
+      <!-- Trennlinie: Header-Zeile ↔ Tab-/Aktionszeile -->
+      <q-separator class="library-separator" />
 
       <!-- TABS + Listen-Aktionen (rechts, auf Tab-Höhe) -->
-      <div class="music-library__tabbar">
-        <q-tabs
-          v-model="activeTab"
-          dense
-          no-caps
-          align="left"
-          class="text-primary music-library__tabs"
-        >
-          <q-tab name="tracks" icon="mdi-music-note" :label="$t('musicLibrary.tabs.tracks')" />
-          <q-tab name="playlists" icon="mdi-playlist-music" :label="$t('musicLibrary.tabs.playlists')" />
-        </q-tabs>
+      <LibraryToolbar v-model="activeTab" :tabs="musicTabs">
+        <template #actions>
+          <LibraryMoreActionsMenu
+            show-import
+            @import="openYouTubePlaylistImport"
+          />
 
-        <div
-          class="music-library__tabbar-actions row items-center q-gutter-xs"
-        >
-          <q-btn
-            :color="canPlayActiveList ? 'primary' : 'grey-7'"
-            round
-            size="md"
+          <!-- Ansichts-Menü: 2/4 Zeilen, 2 pro Zeile, linke Spalte spiegeln -->
+          <LibraryViewMenu
+            :view="listView"
+            :two-per-row="twoPerRow"
+            :mirror-left-column="mirrorLeftColumn"
+            :info-centered="infoCentered"
+            :auto-jump="autoJump"
+            @update:view="setListView"
+            @update:two-per-row="twoPerRow = $event"
+            @update:mirror-left-column="mirrorLeftColumn = $event"
+            @update:info-centered="infoCentered = $event"
+            @update:auto-jump="autoJump = $event"
+          />
+
+          <BtnWrapper
+            background="var(--q-secondary)"
+            foreground="#ffffff"
             icon="mdi-play"
-            class="toolbar-btn"
+            :size="36"
+            icon-size="20px"
             :disable="!canPlayActiveList"
             :aria-label="activeListPlayLabel"
             @click="playActiveList"
           >
             <q-tooltip>{{ activeListPlayLabel }}</q-tooltip>
-          </q-btn>
+          </BtnWrapper>
 
-          <q-btn
-            :color="canPlayActiveList ? 'primary' : 'grey-7'"
-            round
-            size="md"
+          <BtnWrapper
+            background="var(--q-secondary)"
+            foreground="#ffffff"
             icon="mdi-shuffle"
-            class="toolbar-btn"
+            :size="36"
+            icon-size="20px"
             :disable="!canPlayActiveList"
             :aria-label="activeListShuffleLabel"
             @click="playActiveListShuffled"
           >
             <q-tooltip>{{ activeListShuffleLabel }}</q-tooltip>
-          </q-btn>
-        </div>
-      </div>
+          </BtnWrapper>
+        </template>
+      </LibraryToolbar>
 
-      <q-separator />
+      <q-separator class="library-separator" />
 
       <!-- FILTERS -->
       <LibraryFilterSection
         v-if="activeTab === 'tracks'"
         v-model:expanded="filtersExpanded"
         :summary="filterSummaryCompact"
+        show-local-only
+        :local-only="store.localOnly"
         searchable
         :search="search"
         :search-open="searchOpen"
+        :search-types="['audio']"
+        search-icon="mdi-magnify"
+        :search-debounce-ms="150"
+        :search-placeholder="$t('musicLibrary.searchPlaceholder')"
+        @update:local-only="value => store.setLocalOnly(value)"
         @update:search="search = $event"
         @update:search-open="searchOpen = $event"
       >
@@ -166,41 +147,48 @@
           default-sort="default"
           :sort-direction="musicSortDirection"
           :sort-direction-disabled="musicSort === 'default'"
-          searchable
-          :search="search"
-          :search-open="searchOpen"
-          :search-types="['audio']"
-          search-icon="mdi-magnify"
-          :search-debounce-ms="150"
-          :search-placeholder="$t('musicLibrary.searchPlaceholder')"
           @update:sort="musicSort = $event"
           @update:sort-direction="musicSortDirection = $event"
-          @update:search="search = $event"
-          @update:search-open="searchOpen = $event"
           @reset="resetMusicFilters"
         >
           <template #filters>
-            <q-select
-              v-model="genreFilter"
-              :options="store.allGenres"
-              class="filter music-filter-select"
-              dense
-              outlined
-              clearable
-              options-dense
-              :placeholder="$t('libraryFilter.genre')"
-            />
+            <LibraryFilterField
+              :measure="[$t('libraryFilter.genre'), genreFilter || '']"
+            >
+              <q-select
+                v-model="genreFilter"
+                :options="store.allGenres"
+                class="filter music-filter-select"
+                dense
+                outlined
+                clearable
+                options-dense
+                :label="$t('libraryFilter.genre')"
+              />
+            </LibraryFilterField>
 
-            <q-select
-              v-model="tagFilter"
-              :options="store.allTags"
-              class="filter music-filter-select"
-              dense
-              outlined
-              clearable
-              options-dense
-              :placeholder="$t('libraryFilter.tag')"
-            />
+            <LibraryFilterField
+              :measure="[$t('libraryFilter.tag'), tagFilter || '']"
+            >
+              <q-select
+                v-model="tagFilter"
+                :options="store.allTags"
+                class="filter music-filter-select"
+                dense
+                outlined
+                clearable
+                options-dense
+                :label="$t('libraryFilter.tag')"
+              >
+                <template #no-option>
+                  <q-item>
+                    <q-item-section class="text-grey">
+                      {{ $t('libraryFilter.noTags') }}
+                    </q-item-section>
+                  </q-item>
+                </template>
+              </q-select>
+            </LibraryFilterField>
           </template>
         </LibraryFilterToolbar>
       </LibraryFilterSection>
@@ -219,8 +207,12 @@
         tree-max-height="none"
         tree-padding="8px"
         :tree-hint="musicTreeHint"
+        :tree-add-label="$t('musicLibrary.addOnline')"
+        tree-status-kind="music"
+        :tree-status-label="folderStatusLabel"
         class="music-library__body music-library__tracks"
         :class="{ 'music-library__tracks--resizing': resizing }"
+        @tree-add="openAddEntryDialog"
       >
         <template #node-action="{ node }">
           <BtnWrapper
@@ -232,9 +224,23 @@
             color="primary"
             background="color-mix(in srgb, var(--q-primary) 14%, transparent)"
             :aria-label="$t('musicLibrary.addOnline')"
-            @click.stop="openOnlineDialog"
+            @click.stop="openAddEntryDialog"
           >
             <q-tooltip :delay="300">{{ $t('musicLibrary.addOnline') }}</q-tooltip>
+          </BtnWrapper>
+
+          <BtnWrapper
+            v-else-if="node.id === YOUTUBE_PLAYLIST_IMPORT_NODE_ID"
+            class="music-library__online-add"
+            icon="mdi-plus"
+            :size="18"
+            icon-size="14px"
+            color="primary"
+            background="color-mix(in srgb, var(--q-primary) 14%, transparent)"
+            :aria-label="$t('youtubePlaylist.importTitle')"
+            @click.stop="openYouTubePlaylistImport"
+          >
+            <q-tooltip :delay="300">{{ $t('youtubePlaylist.importTitle') }}</q-tooltip>
           </BtnWrapper>
         </template>
 
@@ -245,7 +251,7 @@
             role="separator"
             aria-orientation="vertical"
             :aria-label="$t('musicLibrary.resizeTreeAria')"
-            :aria-valuemin="FOLDER_WIDTH_MIN"
+            :aria-valuemin="folderWidthMin"
             :aria-valuemax="folderWidthMax"
             :aria-valuenow="folderPaneWidth"
             tabindex="0"
@@ -279,20 +285,27 @@
 
           <!-- Track-Liste -->
           <div class="music-library__track-scroll">
-            <q-list
+            <LibraryListWrapper
               v-if="filteredTracks.length"
               dense
-              separator
               class="library-list"
+              :items="visibleTracks"
+              item-key="id"
+              :view="listView"
+              :two-per-row="twoPerRow"
+              :mirror-left-column="mirrorLeftColumn"
+              :info-centered="infoCentered"
             >
-              <q-item
-                v-for="track in visibleTracks"
-                :key="track.id"
+              <template #row="{ item: track, mirror, index }">
+              <LibraryRowWrapper
+                :index="index"
+                :mirror="mirror"
                 :data-music-track-id="track.id"
                 clickable
                 :active="isCurrent(track)"
                 active-class="music-library__item--active"
-                class="music-library__item library-list-item"
+                class="music-library__item"
+                :class="{ 'music-library__item--mirror': mirror }"
                 @click="isOnlineTrack(track) ? playOnlineEntry(track) : playTrack(track)"
               >
                 <MusicLibraryTrackThumb :track="track" />
@@ -300,6 +313,18 @@
                 <q-item-section>
                   <q-item-label :class="{ 'text-grey-5': track.missing }">
                     {{ trackTitle(track) }}
+                    <span
+                      v-if="listView === 'compact' && track.tags?.length"
+                      class="library-inline-tags"
+                    >
+                      <q-badge
+                        v-for="tag in track.tags.slice(0, 3)"
+                        :key="`compact-${tag}`"
+                        outline
+                        color="primary"
+                        :label="tag"
+                      />
+                    </span>
                   </q-item-label>
 
                   <q-item-label
@@ -314,13 +339,14 @@
                     v-if="trackThirdLine(track)"
                     caption
                     lines="1"
+                    class="library-row-extra"
                   >
                     {{ trackThirdLine(track) }}
                   </q-item-label>
 
                   <div
                     v-if="track.tags && track.tags.length"
-                    class="row q-gutter-xs q-mt-xs"
+                    class="row q-gutter-xs q-mt-xs library-tags-row library-row-extra"
                   >
                     <q-badge
                       v-for="tag in track.tags.slice(0, 3)"
@@ -423,9 +449,15 @@
                     round
                     class="toolbar-btn"
                     icon="mdi-dots-vertical"
-                    @click.stop
+                    @click.stop="toggleMusicRowMenu(track.id)"
                   >
-                    <q-menu>
+                    <QMenuWrapper
+                      :model-value="openMusicRowMenuId === track.id"
+                      no-parent-event
+                      anchor="bottom right"
+                      self="top right"
+                      @update:model-value="value => setMusicRowMenuOpen(track.id, value)"
+                    >
                       <q-list
                         dense
                         style="min-width: 220px; max-height: 320px; overflow-y: auto"
@@ -539,17 +571,20 @@
                           <q-item-section>{{ $t('musicLibrary.newPlaylistDots') }}</q-item-section>
                         </q-item>
                       </q-list>
-                    </q-menu>
+                    </QMenuWrapper>
                   </q-btn>
                 </q-item-section>
-              </q-item>
-              <div
-                v-if="filteredTracks.length"
-                ref="musicListSentinel"
-                class="library-list-sentinel"
-                aria-hidden="true"
-              />
-            </q-list>
+              </LibraryRowWrapper>
+              </template>
+
+              <template #sentinel>
+                <div
+                  ref="musicListSentinel"
+                  class="library-list-sentinel"
+                  aria-hidden="true"
+                />
+              </template>
+            </LibraryListWrapper>
 
             <div v-else class="music-library__empty text-grey-6">
               <q-spinner v-if="store.isScanning" size="24px" />
@@ -938,174 +973,24 @@
     </q-card>
   </q-dialog>
 
-  <!-- Online Library: YouTube-Video hinzufügen -->
-  <q-dialog v-model="onlineDialogOpen">
-    <q-card style="width: 420px; max-width: 94vw">
-      <q-card-section class="row items-center q-pb-none">
-        <div class="text-h6">{{ $t('musicLibrary.onlineLibrary') }}</div>
-        <q-space />
-        <q-btn
-          flat
-          round
-          dense
-          icon="close"
-          :aria-label="$t('global.label.close')"
-          v-close-popup
-        />
-      </q-card-section>
+  <!-- YouTube-Playlist-Import (Import-Zweig unter Online Library) -->
+  <YouTubePlaylistImportDialog
+    v-model="youtubePlaylistImportOpen"
+    kind="music"
+    @imported="onYouTubePlaylistImported"
+  />
 
-      <q-card-section class="q-gutter-md">
-        <div>
-          <div class="row items-start no-wrap q-gutter-sm">
-            <q-input
-              v-model="onlineVideoUrl"
-              class="col"
-              dense
-              outlined
-              clearable
-              :label="$t('musicLibrary.youtubeVideoUrl')"
-              placeholder="https://www.youtube.com/watch?v=…"
-              @keyup.enter="addOnlineVideo"
-            >
-              <template #prepend>
-                <q-icon name="mdi-youtube" />
-              </template>
-            </q-input>
-
-            <q-btn
-              round
-              dense
-              unelevated
-              color="primary"
-              icon="mdi-plus"
-              :aria-label="$t('musicLibrary.addVideoAria')"
-              :disable="!onlineVideoId"
-              @click="addOnlineVideo"
-            />
-          </div>
-
-          <div
-            v-if="onlineVideoIsPlaylist"
-            class="text-caption text-orange-8 q-mt-xs"
-          >
-            {{ $t('musicLibrary.playlistIsPhase2') }}
-          </div>
-          <div
-            v-else-if="onlineVideoUrl && !onlineVideoId"
-            class="text-caption text-negative q-mt-xs"
-          >
-            {{ $t('musicLibrary.invalidVideoUrl') }}
-          </div>
-          <div
-            v-else-if="onlineVideoId"
-            class="text-caption text-positive q-mt-xs"
-          >
-            {{ $t('musicLibrary.videoRecognized', {id: onlineVideoId}) }}
-          </div>
-        </div>
-
-        <q-separator />
-
-        <div>
-          <div class="row items-start no-wrap q-gutter-sm">
-            <q-input
-              v-model="onlinePlaylistUrl"
-              class="col"
-              dense
-              outlined
-              clearable
-              :label="$t('musicLibrary.youtubePlaylistUrl')"
-              placeholder="https://www.youtube.com/playlist?list=…"
-              @keyup.enter="openPlaylistConfirm"
-            >
-              <template #prepend>
-                <q-icon name="mdi-playlist-play" />
-              </template>
-            </q-input>
-
-            <q-btn
-              round
-              dense
-              unelevated
-              color="primary"
-              icon="mdi-plus"
-              :aria-label="$t('musicLibrary.importPlaylistAria')"
-              :disable="!onlinePlaylistId"
-              @click="openPlaylistConfirm"
-            />
-          </div>
-
-          <div
-            v-if="onlinePlaylistUrl && !onlinePlaylistId"
-            class="text-caption text-negative q-mt-xs"
-          >
-            {{ $t('musicLibrary.invalidPlaylistUrl') }}
-          </div>
-          <div
-            v-else-if="onlinePlaylistId"
-            class="text-caption text-positive q-mt-xs"
-          >
-            {{ $t('musicLibrary.playlistRecognized', {id: onlinePlaylistId}) }}
-          </div>
-          <div v-else class="text-caption text-grey-6 q-mt-xs">
-            {{ $t('musicLibrary.apiKeyRequired') }}
-          </div>
-        </div>
-      </q-card-section>
-
-      <q-card-actions align="right">
-        <q-btn flat no-caps :label="$t('global.label.close')" v-close-popup />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
-
-  <!-- Online Library: Playlist-Import bestätigen -->
-  <q-dialog v-model="playlistConfirmOpen">
-    <q-card style="width: 440px; max-width: 94vw">
-      <q-card-section class="text-h6">
-        {{ $t('musicLibrary.importPlaylistTitle') }}
-      </q-card-section>
-
-      <q-card-section class="q-gutter-sm">
-        <div class="text-body2">
-          {{ $t('musicLibrary.importConfirmBefore') }} <code>{{ onlinePlaylistId }}</code> {{ $t('musicLibrary.importConfirmAfter') }}
-        </div>
-
-        <q-input
-          v-model="playlistApiKeyInput"
-          dense
-          outlined
-          :label="$t('musicLibrary.apiKeyLabel')"
-          :hint="$t('musicLibrary.apiKeyHint')"
-        />
-
-        <div class="text-caption text-grey-6">
-          {{ $t('musicLibrary.apiKeyNote') }}
-        </div>
-      </q-card-section>
-
-      <q-card-actions align="right">
-        <q-btn flat :label="$t('global.label.cancel')" v-close-popup />
-        <q-btn
-          color="primary"
-          :label="$t('musicLibrary.importButton')"
-          :loading="playlistImporting"
-          :disable="!playlistApiKeyInput.trim()"
-          @click="importPlaylist"
-        />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
-
-  <!-- Eintrag bearbeiten: alle Datei-Metadaten an einer Stelle -->
-  <EditTrackDialog
+  <!-- Gemeinsamer Eintrag-Dialog: Anlegen (+) und Bearbeiten. -->
+  <MusicEntryDialog
     v-model="editTrackDialogOpen"
+    :mode="entryDialogMode"
     :track="editTrackTarget"
     :tag-options="tagOptions"
     :genre-options="genreOptions"
     :write-capable="editWriteCapable"
     :tag-space="editTagSpace"
     @save="saveTrackEdit"
+    @add-video="addOnlineEntry"
   />
 
   <FileLinkDialog
@@ -1127,7 +1012,8 @@ import {useMusicFolderActions} from '@/composables/useMusicFolderActions'
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {MUSIC_LIBRARY_PATH} from '@/composables/useMusicNavigation'
 import MusicDisplaySettingsButton from '@/components/music/MusicDisplaySettingsButton.vue'
-import EditTrackDialog from '@/components/music/EditTrackDialog.vue'
+import MusicEntryDialog from '@/components/music/MusicEntryDialog.vue'
+import YouTubePlaylistImportDialog from '@/components/library/YouTubePlaylistImportDialog.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreFileLinks} from '@/stores/files/storeFileLinks'
 import {useStoreSources} from '@/stores/sources/storeSources'
@@ -1138,33 +1024,44 @@ import {
   createLibraryTreeSections,
   treeContainsNode
 } from '@/utils/libraryTreeSections'
-import {cssEscape, scrollLibraryRowIntoView} from '@/utils/libraryFocus'
+import {cssEscape, scrollLibraryListToTop, scrollLibraryRowIntoView} from '@/utils/libraryFocus'
 import {
-  isMusicPlaylistSource,
   isMusicSource,
   sourceToOnlineTrack
 } from '@/utils/sources/libraryAdapters'
+import {
+  YOUTUBE_PLAYLIST_IMPORT_NODE_ID,
+  getYoutubePlaylistMarkers,
+  isYoutubePlaylistSelection,
+  parseYoutubePlaylistNodeId,
+  youtubePlaylistNodeId
+} from '@/utils/sources/youtubePlaylists'
+import {markYouTubePlaylistSeen} from '@/services/sources/youtubePlaylistImport'
+import {showNotification} from '@/utils/notificationHelper'
 import FileLinkDialog from '@/components/files/FileLinkDialog.vue'
 import FileLinkMiniTabs from '@/components/library/FileLinkMiniTabs.vue'
 import {useFileLinkActions} from '@/composables/useFileLinkActions'
 import {i18n} from '@/boot/i18n'
 import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import LibraryFilterSection from '@/components/library/LibraryFilterSection.vue'
+import LibraryFilterField from '@/components/library/LibraryFilterField.vue'
 import LibraryFilterToolbar from '@/components/library/LibraryFilterToolbar.vue'
+import LibraryListWrapper from '@/components/library/LibraryListWrapper.vue'
+import LibraryRowWrapper from '@/components/library/LibraryRowWrapper.vue'
+import LibraryMoreActionsMenu from '@/components/library/LibraryMoreActionsMenu.vue'
 import LibraryPageLayout from '@/components/library/LibraryPageLayout.vue'
+import LibraryToolbar from '@/components/library/LibraryToolbar.vue'
+import LibraryViewMenu from '@/components/library/LibraryViewMenu.vue'
 import MusicLibraryTrackThumb from '@/components/music/MusicLibraryTrackThumb.vue'
 import MusicRatingStar from '@/components/music/MusicRatingStar.vue'
 import {useTrackMetadataEditor} from '@/composables/useTrackMetadataEditor'
 import ConnectFolderDialog from '@/components/localFiles/ConnectFolderDialog.vue'
-import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
 import {fileSystemService} from '@/services/files/fileSystemService'
 import {
-  fetchPlaylistItems,
-  fetchPlaylistMeta
-} from '@/services/music/youtubePlaylist'
-import {
   extractYouTubeId,
-  extractYouTubePlaylistId
+  extractYouTubeStartTime,
+  youtubeWatchUrl
 } from '@/utils/youtube'
 
 const ALL_FOLDERS = 'all'
@@ -1177,6 +1074,51 @@ const t = i18n.global.t
 const router = useRouter()
 const route = useRoute()
 const configStore = useStoreConfig()
+
+// Listen-Ansicht (Standard = mit Tag-Zeile, Kompakt = ohne), pro Gerät.
+const listView = computed(
+  () => configStore.settings.libraryListView === 'compact' ? 'compact' : 'standard'
+)
+
+function setListView(value) {
+  configStore.settings.libraryListView = value === 'compact' ? 'compact' : 'standard'
+  configStore.saveStore?.()
+}
+
+// Ansichts-Menü: Listen-Ansicht + 2-pro-Zeile + Spiegelung (gerätespezifisch).
+const infoCentered = computed({
+  get: () => configStore.settings.libraryListInfoAlign === 'center',
+  set: value => {
+    configStore.settings.libraryListInfoAlign = value === true ? 'center' : 'top'
+    configStore.saveStore?.()
+  }
+})
+
+const autoJump = computed({
+  get: () => configStore.settings.libraryListAutoJump === true,
+  set: value => {
+    configStore.settings.libraryListAutoJump = value === true
+    configStore.saveStore?.()
+  }
+})
+
+const twoPerRow = computed({
+  get: () => configStore.settings.musicLibraryTwoPerRow === true,
+  set: value => {
+    configStore.settings.musicLibraryTwoPerRow = value === true
+    configStore.saveStore?.()
+  }
+})
+
+const mirrorLeftColumn = computed({
+  get: () => configStore.settings.musicLibraryMirrorLeftColumn === true,
+  set: value => {
+    configStore.settings.musicLibraryMirrorLeftColumn = value === true
+    configStore.saveStore?.()
+  }
+})
+
+
 const fileLinkStore = useStoreFileLinks()
 const sourcesStore = useStoreSources()
 const localFiles = useLocalFileAccessStore()
@@ -1236,6 +1178,12 @@ const {
   removeMissing
 } = useMusicFolderActions()
 
+// Header der Musikbibliothek darf den Ordner-Sync auslösen.
+defineExpose({sync})
+
+// Ordner-Name für die Baum-Zeile (Anzahl steht bereits am Baum-Knoten).
+const folderStatusLabel = computed(() => store.directoryName || t('musicLibrary.noFolder'))
+
 function fileLinkForTrack(track) {
   return fileLinkStore.linksForAsset('audio', track?.id, track?.assetKey)[0] ?? null
 }
@@ -1283,10 +1231,9 @@ function openPlaylistTrackFileLinkAsset(track, entry) {
 
 const supportsFileSystemAccess = fileSystemService.isSupported()
 
-// Online Library (YouTube): Dialog + aktuell geöffnetes Video.
-const onlineDialogOpen = ref(false)
-const onlineVideoUrl = ref('')
-const onlinePlaylistUrl = ref('')
+// Gemeinsamer Eintrag-Dialog: 'add' = + im Baum, 'edit' = Eintrag bearbeiten.
+const entryDialogMode = ref('edit')
+const youtubePlaylistImportOpen = ref(false)
 
 // Eintrag bearbeiten: ein Editor für alle Einstiege (Bibliothek + /music).
 const {
@@ -1297,18 +1244,30 @@ const {
   refreshingTrackId,
   tagOptions,
   genreOptions,
-  openEditor: openEditTrackDialog,
+  openEditor: openTrackEditor,
   save: saveTrackEdit
 } = useTrackMetadataEditor()
 
-// Playlist-Import (Phase 2): Bestätigung + API-Key.
-const playlistConfirmOpen = ref(false)
-const playlistImporting = ref(false)
-const playlistApiKeyInput = ref('')
+async function openEditTrackDialog(track) {
+  entryDialogMode.value = 'edit'
+  await openTrackEditor(track)
+}
+
+function openAddEntryDialog() {
+  entryDialogMode.value = 'add'
+  editTrackTarget.value = null
+  editTagSpace.value = null
+  editWriteCapable.value = false
+  editTrackDialogOpen.value = true
+}
 
 // region STATE
 
 const activeTab = ref('tracks')
+const musicTabs = computed(() => [
+  {name: 'tracks', icon: 'mdi-music-note', label: t('musicLibrary.tabs.tracks')},
+  {name: 'playlists', icon: 'mdi-playlist-music', label: t('musicLibrary.tabs.playlists')}
+])
 const search = ref('')
 const searchOpen = ref(false)
 const filtersExpanded = computed({
@@ -1324,6 +1283,42 @@ const musicSortDirection = ref('asc')
 const folderSelection = ref(ALL_FOLDERS)
 const expandedFolders = ref([ALL_FOLDERS, ONLINE_FOLDERS, LOCAL_FOLDERS])
 const selectedPlaylistId = ref(null)
+const openMusicRowMenuId = ref('')
+
+function toggleMusicRowMenu(trackId) {
+  openMusicRowMenuId.value = openMusicRowMenuId.value === trackId ? '' : trackId
+}
+
+function setMusicRowMenuOpen(trackId, open) {
+  if (open) {
+    openMusicRowMenuId.value = trackId
+  } else if (openMusicRowMenuId.value === trackId) {
+    openMusicRowMenuId.value = ''
+  }
+}
+
+// "new" verschwindet beim Öffnen einer Playlist; leerer Import-Ordner warnt.
+watch(folderSelection, value => {
+  const selection = String(value || '')
+
+  if (selection === YOUTUBE_PLAYLIST_IMPORT_NODE_ID) {
+    if ((Number(importTreeRoot.value.count) || 0) === 0) {
+      void showNotification(
+        'warning',
+        t('youtubePlaylist.emptyImportHint'),
+        4500
+      )
+    }
+
+    return
+  }
+
+  const playlistId = parseYoutubePlaylistNodeId(selection)
+
+  if (playlistId) {
+    void markYouTubePlaylistSeen('music', playlistId)
+  }
+})
 
 // Letzte Playlist pro Gerät merken (nur setzen, nie löschen).
 watch(selectedPlaylistId, value => {
@@ -1350,8 +1345,8 @@ const {
  * Im Breit-Modus (Music-Library-Seite, `musicLibraryWide`) startet der Baum
  * bei einem Drittel der Kartenbreite; die Liste bekommt die restlichen 2/3.
  */
-const FOLDER_WIDTH_MIN = 140
-const FOLDER_WIDTH_MAX = 420
+const FOLDER_WIDTH_MIN_RATIO = 0.2
+const FOLDER_WIDTH_MAX_RATIO = 0.5
 const FOLDER_WIDTH_DEFAULT = 210
 
 const rootEl = ref(null)
@@ -1361,18 +1356,29 @@ const isWidePage = computed(
   () => !props.showTitle && configStore.settings.musicLibraryWide === true
 )
 
-const folderWidthMax = computed(() => {
-  if (!isWidePage.value || containerWidth.value <= 0) {
-    return FOLDER_WIDTH_MAX
-  }
+const widthBasis = () => (
+  containerWidth.value > 0 ? containerWidth.value : 800
+)
 
-  return Math.max(FOLDER_WIDTH_MIN, Math.round(containerWidth.value * 0.5))
-})
+// Grenzen: mind. 1/5 (20 %) und höchstens 1/2 (50 %) der Containerbreite.
+const folderWidthMin = computed(() =>
+  Math.round(widthBasis() * FOLDER_WIDTH_MIN_RATIO)
+)
+
+const folderWidthMax = computed(() =>
+  Math.max(
+    folderWidthMin.value,
+    Math.round(widthBasis() * FOLDER_WIDTH_MAX_RATIO)
+  )
+)
 
 function clampFolderWidth(value) {
   const width = Math.round(Number(value))
   const safe = Number.isFinite(width) ? width : FOLDER_WIDTH_DEFAULT
-  return Math.min(folderWidthMax.value, Math.max(FOLDER_WIDTH_MIN, safe))
+  return Math.min(
+    folderWidthMax.value,
+    Math.max(folderWidthMin.value, safe)
+  )
 }
 
 /*
@@ -1570,37 +1576,26 @@ const onlineTracks = computed(() =>
     .filter(Boolean)
 )
 
+// YouTube-Playlists liegen als Marker-Quellen in hgc-sources und bekommen
+// im Online-Baum den eigenen Zweig "Import" → Playlist-Ordner.
+const importedYouTubePlaylists = computed(() =>
+  getYoutubePlaylistMarkers(sourcesStore.sources, 'music')
+)
+
+// Normale Online-Titel ohne Playlist-Import-Einträge (Kategorien/unsorted).
+const normalOnlineTracks = computed(() =>
+  onlineTracks.value.filter(track => !track.importedFromPlaylist)
+)
+
 /*
- * Playlist-Ordner im Online-Baum kommen aus den Quellen:
- * Marker-Quellen (libraryMeta.isPlaylist) plus Kategorien von Musik-Quellen.
+ * Playlist-Ordner im normalen Online-Baum entstehen nur noch aus Kategorien
+ * normaler Musik-Quellen. Importierte YouTube-Playlists stehen ausschließlich
+ * im Import-Zweig (siehe `onlineFolderTree`).
  */
 const onlinePlaylists = computed(() => {
   const groups = new Map()
 
-  for (const source of sourcesStore.sources) {
-    if (!isMusicPlaylistSource(source)) {
-      continue
-    }
-
-    const title = String(
-      source.category ||
-      source.libraryMeta?.playlistTitle ||
-      source.name ||
-      'Playlist'
-    ).trim()
-
-    if (!title) {
-      continue
-    }
-
-    groups.set(title, {
-      id: title,
-      title,
-      playlistId: source.externalId || source.libraryMeta?.playlistId || ''
-    })
-  }
-
-  for (const track of onlineTracks.value) {
+  for (const track of normalOnlineTracks.value) {
     const title = String(track.playlistTitle || '').trim()
 
     if (title && !groups.has(title)) {
@@ -1625,7 +1620,8 @@ const localTracks = computed(() => store.tracks)
 const selectedScope = computed(() => {
   const value = folderSelection.value
 
-  if (value === ONLINE_FOLDERS || value?.startsWith(`${ONLINE_FOLDERS}:`)) {
+  if (value === ONLINE_FOLDERS || value?.startsWith(`${ONLINE_FOLDERS}:`) ||
+    isYoutubePlaylistSelection(value)) {
     return 'online'
   }
 
@@ -1655,7 +1651,27 @@ const selectedOnlineNode = computed(() => {
   return value?.startsWith(prefix) ? value.slice(prefix.length) : ''
 })
 
+const selectedImportPlaylistId = computed(() =>
+  parseYoutubePlaylistNodeId(folderSelection.value)
+)
+
 const onlineScopedTracks = computed(() => {
+  if (folderSelection.value === YOUTUBE_PLAYLIST_IMPORT_NODE_ID) {
+    return onlineTracks.value.filter(track =>
+      Array.isArray(track.playlistIds) &&
+      track.playlistIds.length > 0
+    )
+  }
+
+  const importPlaylistId = selectedImportPlaylistId.value
+
+  if (importPlaylistId) {
+    return onlineTracks.value.filter(track =>
+      Array.isArray(track.playlistIds) &&
+      track.playlistIds.includes(importPlaylistId)
+    )
+  }
+
   const node = selectedOnlineNode.value
 
   if (!node) {
@@ -1663,13 +1679,13 @@ const onlineScopedTracks = computed(() => {
   }
 
   if (node === 'unsorted') {
-    return onlineTracks.value.filter(track => !track.playlistTitle)
+    return normalOnlineTracks.value.filter(track => !track.playlistTitle)
   }
 
   if (node.startsWith('playlist:')) {
     const playlistTitle = decodeURIComponent(node.slice('playlist:'.length))
 
-    return onlineTracks.value.filter(
+    return normalOnlineTracks.value.filter(
       track => track.playlistTitle === playlistTitle
     )
   }
@@ -1743,15 +1759,49 @@ function buildFolderTree(tracks, prefix, rootId, rootLabel) {
   return [root]
 }
 
+const importedPlaylistTreeNodes = computed(() =>
+  importedYouTubePlaylists.value.map(playlist => {
+    const count = onlineTracks.value.filter(track =>
+      Array.isArray(track.playlistIds) &&
+      track.playlistIds.includes(playlist.playlistId)
+    ).length
+
+    return {
+      id: youtubePlaylistNodeId(playlist.playlistId),
+      label: playlist.title,
+      count,
+      children: [],
+      ...(playlist.isNew ? {badge: t('youtubePlaylist.badgeNew')} : {})
+    }
+  })
+)
+
+const importTreeRoot = computed(() => {
+  const children = importedPlaylistTreeNodes.value
+  const hasNew = children.some(child => child.badge)
+  const count = children.reduce((sum, child) => sum + (Number(child.count) || 0), 0)
+
+  return {
+    id: YOUTUBE_PLAYLIST_IMPORT_NODE_ID,
+    label: t('youtubePlaylist.treeImport'),
+    count,
+    children,
+    ...(hasNew ? {badge: t('youtubePlaylist.badgeNew')} : {})
+  }
+})
+
 const onlineFolderTree = computed(() => {
   const tracks = onlineTracks.value
-  const loose = tracks.filter(track => !track.playlistTitle)
+  const loose = normalOnlineTracks.value.filter(track => !track.playlistTitle)
   const root = {
     id: ONLINE_FOLDERS,
     label: t('musicLibrary.onlineLibrary'),
     count: tracks.length,
     children: []
   }
+
+  // Import-Zweig steht immer als erster Eintrag unter Online Library.
+  root.children.push(importTreeRoot.value)
 
   root.children.push({
     id: `${ONLINE_FOLDERS}:unsorted`,
@@ -1764,7 +1814,7 @@ const onlineFolderTree = computed(() => {
   .map(playlist => ({
     id: `${ONLINE_FOLDERS}:playlist:${encodeURIComponent(playlist.title)}`,
     label: playlist.title,
-    count: tracks.filter(
+    count: normalOnlineTracks.value.filter(
       track => track.playlistTitle === playlist.title
     ).length,
     children: []
@@ -1807,7 +1857,8 @@ function syncMusicScopeFromSelection(value) {
   const selection = String(value || '')
 
   if (selection === ONLINE_FOLDERS ||
-    selection.startsWith(`${ONLINE_FOLDERS}:`)) {
+    selection.startsWith(`${ONLINE_FOLDERS}:`) ||
+    isYoutubePlaylistSelection(selection)) {
     musicFolderScope.value = 'online'
   } else if (selection === LOCAL_FOLDERS ||
     selection.startsWith(`${LOCAL_FOLDERS}:`)) {
@@ -1817,15 +1868,6 @@ function syncMusicScopeFromSelection(value) {
   }
 }
 
-
-const onlineVideoId = computed(() => extractYouTubeId(onlineVideoUrl.value))
-const onlineVideoIsPlaylist = computed(
-  () => !onlineVideoId.value &&
-    Boolean(extractYouTubePlaylistId(onlineVideoUrl.value))
-)
-const onlinePlaylistId = computed(
-  () => extractYouTubePlaylistId(onlinePlaylistUrl.value)
-)
 
 const folderOptions = computed(() => [
   {
@@ -1840,6 +1882,17 @@ const folderOptions = computed(() => [
     label: t('musicLibrary.localLibraryCount', {count: localTracks.value.length}),
     value: LOCAL_FOLDERS
   },
+  {
+    label: t('youtubePlaylist.treeImport'),
+    value: YOUTUBE_PLAYLIST_IMPORT_NODE_ID
+  },
+  ...importedPlaylistTreeNodes.value.map(playlist => ({
+    label: t('youtubePlaylist.optionPlaylist', {
+      title: playlist.label,
+      count: playlist.count
+    }),
+    value: playlist.id
+  })),
   {
     label: t('musicLibrary.onlineUnsorted'),
     value: `${ONLINE_FOLDERS}:unsorted`
@@ -1971,6 +2024,10 @@ const filterSummaryCompact = computed(() => {
     parts.push(selectedFolderPath.value)
   }
 
+  if (store.localOnly) {
+    parts.push('Local')
+  }
+
   if (musicSort.value !== 'default') {
     const option = musicSortOptions.value.find(item => item.value === musicSort.value)
     if (option) {
@@ -1990,6 +2047,7 @@ function resetMusicFilters() {
   musicSortDirection.value = 'asc'
   folderSelection.value = ALL_FOLDERS
   musicFolderScope.value = 'all'
+  store.setLocalOnly(false)
 }
 
 
@@ -2034,6 +2092,10 @@ const filteredTracks = computed(() => {
   const tag = tagFilter.value
 
   const list = scopedTracks.value.filter(track => {
+    if (store.localOnly && !track.path) {
+      return false
+    }
+
     if (
       folder &&
       track.folderPath !== folder &&
@@ -2305,6 +2367,10 @@ function localFolderCandidates(folderPath) {
 function onlineFolderCandidates(track) {
   const candidates = []
 
+  if (track?.importedFromPlaylist && track.playlistIds?.length) {
+    candidates.push(youtubePlaylistNodeId(track.playlistIds[0]))
+  }
+
   if (track?.playlistTitle) {
     candidates.push(
       `${ONLINE_FOLDERS}:playlist:${encodeURIComponent(track.playlistTitle)}`
@@ -2314,6 +2380,10 @@ function onlineFolderCandidates(track) {
   candidates.push(`${ONLINE_FOLDERS}:unsorted`, ONLINE_FOLDERS, ALL_FOLDERS)
   return candidates
 }
+
+// Auto-Jump nach dem Anlegen/Import: blockiert den aktiven-Player-Fokus,
+// damit er unsere Zielzeile nicht wieder verschiebt.
+let revealActive = false
 
 async function selectMusicTreeForTrack(target) {
   const isOnline = target.kind === 'online'
@@ -2357,6 +2427,7 @@ async function selectMusicTreeForTrack(target) {
 
   expanded.add(LOCAL_FOLDERS)
   expanded.add(ONLINE_FOLDERS)
+  expanded.add(YOUTUBE_PLAYLIST_IMPORT_NODE_ID)
 
   if (!isOnline) {
     const path = normalizePlayerPath(target.track.folderPath)
@@ -2377,7 +2448,25 @@ async function selectMusicTreeForTrack(target) {
   await nextTick()
 }
 
+function autoJumpEnabled() {
+  return configStore.settings.libraryListAutoJump === true
+}
+
+function musicListScrollElement(playlist = activeTab.value === 'playlists') {
+  const selector = playlist ? '.music-library__playlists' : '.music-library__track-scroll'
+  return rootEl.value?.querySelector?.(selector) ?? null
+}
+
+async function scrollMusicListToTop({playlist = activeTab.value === 'playlists'} = {}) {
+  await nextTick()
+  return scrollLibraryListToTop(musicListScrollElement(playlist))
+}
+
 async function scrollMusicTrackRow(trackId, {playlist = false} = {}) {
+  if (!autoJumpEnabled()) {
+    return scrollMusicListToTop({playlist})
+  }
+
   await nextTick()
 
   if (playlist) {
@@ -2397,7 +2486,76 @@ async function scrollMusicTrackRow(trackId, {playlist = false} = {}) {
   return scrollLibraryRowIntoView(row)
 }
 
+async function revealAddedOnlineTrack(track) {
+  if (!track?.id) {
+    return false
+  }
+
+  if (!autoJumpEnabled()) {
+    return scrollMusicListToTop()
+  }
+
+  revealActive = true
+
+  try {
+    if (activeTab.value !== 'tracks') {
+      activeTab.value = 'tracks'
+      await nextTick()
+    }
+
+    // Online-Einträge sind im Lokal-only-Filter immer ausgeblendet.
+    if (store.localOnly) {
+      store.setLocalOnly(false)
+    }
+
+    // Blockierende Suche/Filter nur lösen, wenn sie den neuen Eintrag ausblenden.
+    const query = search.value.trim().toLowerCase()
+
+    if (query) {
+      const haystack = [
+        track.title,
+        track.artist,
+        track.genre,
+        ...(track.tags || [])
+      ].join(' ').toLowerCase()
+
+      if (!haystack.includes(query)) {
+        search.value = ''
+        searchOpen.value = false
+      }
+    }
+
+    if (genreFilter.value) {
+      const wanted = String(genreFilter.value).toLowerCase()
+      const genres = String(track.genre || '')
+        .split(',')
+        .map(value => value.trim().toLowerCase())
+
+      if (!genres.includes(wanted)) {
+        genreFilter.value = null
+      }
+    }
+
+    if (tagFilter.value && !(track.tags || []).includes(tagFilter.value)) {
+      tagFilter.value = null
+    }
+
+    await selectMusicTreeForTrack({kind: 'online', track})
+    return await scrollMusicTrackRow(track.id)
+  } catch (error) {
+    console.warn('[Music] Auto-Jump zur neuen Zeile fehlgeschlagen:', error)
+    return false
+  } finally {
+    await nextTick()
+    revealActive = false
+  }
+}
+
 async function focusActiveMusicPlayer({entry = false} = {}) {
+  if (!autoJumpEnabled()) {
+    return scrollMusicListToTop()
+  }
+
   const target = resolveActiveMusicTarget()
 
   if (!target) {
@@ -2483,19 +2641,26 @@ watch(
     search.value,
     genreFilter.value,
     tagFilter.value,
+    store.localOnly,
     musicSort.value,
     musicSortDirection.value,
     folderSelection.value,
     musicFolderScope.value,
     activeTab.value,
-    selectedPlaylistId.value
+    selectedPlaylistId.value,
+    configStore.settings.libraryListAutoJump
   ],
   async () => {
-    if (!props.active || !store.isLoaded) {
+    if (revealActive || !props.active || !store.isLoaded) {
       return
     }
 
     await nextTick()
+
+    if (revealActive) {
+      return
+    }
+
     await focusActiveMusicPlayer({entry: false})
   }
 )
@@ -2692,24 +2857,20 @@ function setTrackRating(track, stars) {
 
 // region ONLINE LIBRARY
 
-function openOnlineDialog() {
-  onlineVideoUrl.value = ''
-  onlinePlaylistUrl.value = ''
-  onlineDialogOpen.value = true
-}
-
-function addOnlineVideo() {
-  const youtubeId = onlineVideoId.value
+function addOnlineEntry(payload = {}) {
+  const youtubeId = extractYouTubeId(payload.youtubeUrl)
 
   if (!youtubeId) {
     return
   }
 
+  const startTime = extractYouTubeStartTime(payload.youtubeUrl)
   const existing = sourcesStore.findSourceByExternalId(
     'music',
     'youtube',
     youtubeId
   )
+  let source = existing
 
   if (existing && isMusicSource(existing)) {
     Notify.create({
@@ -2717,17 +2878,26 @@ function addOnlineVideo() {
       message: t('musicLibrary.videoAlreadyOnline')
     })
   } else {
-    const url = `https://www.youtube.com/watch?v=${youtubeId}`
+    const title = String(payload.title || '').trim() || `YouTube ${youtubeId}`
+    const rating = Math.min(
+      5,
+      Math.max(0, Math.round(Number(payload.rating) || 0))
+    )
 
-    sourcesStore.addSource({
-      name: `YouTube ${youtubeId}`,
-      url,
+    source = sourcesStore.addSource({
+      name: title,
+      url: youtubeWatchUrl(youtubeId, startTime),
       kind: 'music',
       provider: 'youtube',
       externalId: youtubeId,
       category: '',
+      tags: Array.isArray(payload.tags) ? payload.tags : [],
       libraryMeta: {
-        isPlaylist: false
+        isPlaylist: false,
+        startTime,
+        artist: String(payload.artist || '').trim(),
+        genre: String(payload.genre || '').trim(),
+        rating
       }
     })
 
@@ -2737,8 +2907,13 @@ function addOnlineVideo() {
     })
   }
 
-  onlineVideoUrl.value = ''
-  onlineDialogOpen.value = false
+  editTrackDialogOpen.value = false
+
+  const track = source ? sourceToOnlineTrack(source) : null
+
+  if (track) {
+    void revealAddedOnlineTrack(track)
+  }
 }
 
 function removeOnlineEntry(entry) {
@@ -2783,127 +2958,27 @@ function isOnlineTrack(track) {
     (!track?.path && Boolean(track?.video))
 }
 
-function openPlaylistConfirm() {
-  if (!onlinePlaylistId.value) {
-    return
-  }
-
-  playlistApiKeyInput.value = configStore.settings.youtubeApiKey || ''
-  playlistConfirmOpen.value = true
+function openYouTubePlaylistImport() {
+  youtubePlaylistImportOpen.value = true
 }
 
-async function importPlaylist() {
-  const playlistId = onlinePlaylistId.value
-  const apiKey = String(playlistApiKeyInput.value || '').trim()
+function onYouTubePlaylistImported(result = {}) {
+  const added = Number(result.addedCount) || 0
 
-  if (!playlistId || !apiKey || playlistImporting.value) {
-    return
-  }
+  Notify.create({
+    type: 'positive',
+    message: added
+      ? t('youtubePlaylist.importedCount', {count: added})
+      : (result.created
+        ? t('youtubePlaylist.importedNone')
+        : t('youtubePlaylist.alreadyImported'))
+  })
 
-  playlistImporting.value = true
-
-  try {
-    const meta = await fetchPlaylistMeta(playlistId, apiKey)
-    const items = await fetchPlaylistItems(playlistId, apiKey)
-    const title = String(meta?.title || '').trim() || `Playlist ${playlistId}`
-    const playlistUrl = `https://www.youtube.com/playlist?list=${playlistId}`
-    const marker = sourcesStore.findSourceByExternalId(
-      'music',
-      'youtube',
-      playlistId
-    )
-
-    if (marker) {
-      sourcesStore.updateSource({
-        ...marker,
-        name: marker.libraryMeta?.isPlaylist ? title : marker.name,
-        url: marker.url || playlistUrl,
-        category: title,
-        kind: 'music',
-        provider: 'youtube',
-        externalId: playlistId,
-        libraryMeta: {
-          ...(marker.libraryMeta || {}),
-          isPlaylist: true,
-          playlistId,
-          playlistTitle: title
-        }
-      })
-    } else {
-      sourcesStore.addSource({
-        name: title,
-        url: playlistUrl,
-        kind: 'music',
-        provider: 'youtube',
-        externalId: playlistId,
-        category: title,
-        libraryMeta: {
-          isPlaylist: true,
-          playlistId,
-          playlistTitle: title
-        }
-      })
-    }
-
-    let added = 0
-
-    for (const item of Array.isArray(items) ? items : []) {
-      const youtubeId = String(item?.youtubeId || '').trim()
-
-      if (!youtubeId) {
-        continue
-      }
-
-      const duplicate = sourcesStore.sources.some(source =>
-        isMusicSource(source) &&
-        (
-          source.externalId === youtubeId ||
-          extractYouTubeId(source.url) === youtubeId
-        ) &&
-        String(source.category || '').trim() === title
-      )
-
-      if (duplicate) {
-        continue
-      }
-
-      sourcesStore.addSource({
-        name: String(item?.title || '').trim() || `YouTube ${youtubeId}`,
-        url: `https://www.youtube.com/watch?v=${youtubeId}`,
-        kind: 'music',
-        provider: 'youtube',
-        externalId: youtubeId,
-        category: title,
-        libraryMeta: {
-          isPlaylist: false,
-          playlistId,
-          playlistTitle: title
-        }
-      })
-
-      added += 1
-    }
-
-    configStore.settings.youtubeApiKey = apiKey
-    playlistConfirmOpen.value = false
-    onlinePlaylistUrl.value = ''
-
-    Notify.create({
-      type: 'positive',
-      message: added
-        ? t('musicLibrary.importedCount', {count: added})
-        : t('musicLibrary.playlistAlreadyImported')
-    })
-  } catch (error) {
-    console.error('Playlist-Import fehlgeschlagen:', error)
-
-    Notify.create({
-      type: 'negative',
-      message: error?.message || t('musicLibrary.importFailed')
-    })
-  } finally {
-    playlistImporting.value = false
-  }
+  // Import-Zweig aufklappen, damit der neue Playlist-Ordner samt Badge sichtbar ist.
+  const expanded = new Set(expandedFolders.value)
+  expanded.add(ONLINE_FOLDERS)
+  expanded.add(YOUTUBE_PLAYLIST_IMPORT_NODE_ID)
+  expandedFolders.value = [...expanded]
 }
 
 function addTrackToPlaylist(track, playlist) {
@@ -3194,31 +3269,6 @@ function removeSelectedPlaylistTrack(track) {
 }
 
 /* Tabs links, Play/Shuffle rechts auf derselben Zeile */
-.music-library__tabbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.music-library__status-actions {
-  flex: none;
-  gap: 4px;
-}
-
-.music-library__status-actions :deep(.offline-files-button) {
-  margin-right: 0;
-}
-
-.music-library__tabs {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.music-library__tabbar-actions {
-  flex: none;
-  padding-right: 8px;
-}
-
 /*
  * Ziehbarer Trenner zwischen Ordnerbaum und Songliste. Die sichtbare Linie
  * ist ein q-separator, die Trefferfläche ist 9 px breit (Maus/Touch).
@@ -3228,7 +3278,7 @@ function removeSelectedPlaylistTrack(track) {
   display: flex;
   align-self: stretch;
   justify-content: center;
-  width: 9px;
+  width: 12px;
   cursor: col-resize;
   touch-action: none;
   outline: none;
@@ -3237,7 +3287,7 @@ function removeSelectedPlaylistTrack(track) {
 .music-library__resizer .q-separator {
   width: 2px;
   height: 100%;
-  background: rgba(0, 0, 0, 0.12);
+  background: rgba(0, 0, 0, 0.06);
   transition: background-color 0.15s ease;
 }
 
@@ -3309,11 +3359,6 @@ function removeSelectedPlaylistTrack(track) {
   margin-left: 3px;
 }
 
-.music-filter-select {
-  min-width: 140px;
-  max-width: 190px;
-}
-
 body.body--dark .music-library__resizer .q-separator {
   background: rgba(255, 255, 255, 0.14);
 }
@@ -3324,13 +3369,84 @@ body.body--dark .music-library__resizer .q-separator {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: 8px 12px;
+  padding: 0;
 }
 
 .music-library__track-scroll {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+
+/*
+ * Standard-Ansicht (4 Zeilen): Die Side-Sektionen rechts (File-Link, Badge,
+ * Bewertung, Menü) oben bündig statt vertikal mittig (Quasar setzt auf
+ * `q-item__section` `justify-center`; nur die rechte Titelliste).
+ */
+.music-library__track-scroll :deep(.library-list--standard .music-library__item > .q-item__section--side:not(.thumbnail-wrapper)) {
+  justify-content: center !important;
+  align-items: center;
+  padding: 4px;
+}
+
+/*
+ * 2-pro-Zeile: gleich breite Spalten, Separatoren als Rasterlinien statt
+ * Quasars `q-list--separator` (deshalb wird `separator` dann abgeschaltet).
+ */
+.music-library__track-scroll :deep(.library-list--two-col) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+}
+
+.music-library__track-scroll :deep(.library-list--two-col > .q-item-type) {
+  min-width: 0;
+  /* Beide Zellen gleich gepolstert, damit die Thumbnails symmetrisch zur
+     Mittellinie stehen (links gespiegelt, rechts normal). */
+  padding-right: 16px;
+  padding-left: 16px;
+  border-top: 1px solid color-mix(in srgb, currentColor 2.5%, transparent);
+}
+
+.music-library__track-scroll :deep(.library-list--two-col > .q-item-type:nth-child(-n+2)) {
+  border-top: 0;
+}
+
+.music-library__track-scroll :deep(.library-list--two-col > .q-item-type:nth-child(even)) {
+  border-left: 1px solid color-mix(in srgb, currentColor 2.5%, transparent);
+}
+
+.music-library__track-scroll :deep(.library-list--two-col > .library-list-sentinel) {
+  grid-column: 1 / -1;
+}
+
+/* Thumbnail proportional zur Listengesamtbreite (wie in der Einzelspalte),
+   damit es in der 2er-Ansicht genauso hoch bleibt statt zu schrumpfen. */
+.music-library__track-scroll :deep(.library-list--two-col .thumbnail-wrapper) {
+  width: min(16.666cqw, 200px);
+  max-width: 16.666cqw;
+}
+
+/* Spiegel-Modus: linke Spalte horizontal gespiegelt (Thumb rechts,
+   Text rechtsbündig, Side-Sektionen links); rechte Spalte bleibt normal. */
+.music-library__track-scroll :deep(.library-list--two-col > .music-library__item--mirror) {
+  flex-direction: row-reverse;
+}
+
+.music-library__track-scroll :deep(.library-list--two-col > .music-library__item--mirror > .q-item__section--main) {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.music-library__track-scroll :deep(.library-list--two-col > .music-library__item--mirror > .q-item__section--side:not(.thumbnail-wrapper)) {
+  align-items: center;
+  justify-content: center !important;
+  padding: 4px;
+}
+
+.music-library__track-scroll :deep(.library-list--two-col > .music-library__item--mirror > .thumbnail-wrapper) {
+  padding-right: 0;
+  padding-left: 12px;
 }
 
 .music-library__drag-handle {
@@ -3361,3 +3477,4 @@ body.body--dark .music-library__resizer .q-separator {
   background: rgba(124, 58, 237, 0.12);
 }
 </style>
+

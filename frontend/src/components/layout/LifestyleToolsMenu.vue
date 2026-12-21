@@ -1,5 +1,11 @@
 <template>
   <q-list class="lifestyle-tools-menu-list">
+        <!-- Toolbar oben (Header) statt unten (Footer) -->
+        <template v-if="toolbarAtTop">
+          <LifestyleMenuToolbar/>
+          <q-separator/>
+        </template>
+
 
         <!-- Storyline; mit Dev-Tools zusätzlich Questlines links daneben -->
         <div
@@ -231,90 +237,24 @@
           </template>
         </div>
 
-        <q-separator/>
-
-        <!-- Bibliotheken: kurze Labels, volle Namen im Tooltip -->
-        <div class="lifestyle-menu-libraries row items-center justify-start q-py-sm q-px-md">
-          <q-btn
-            flat
-            dense
-            no-caps
-            class="toolbar-btn lifestyle-menu-btn"
-            color="primary"
-            icon="mdi-playlist-music"
-            :label="$t('navigation.libraries.musicShort')"
-            to="/music-library"
-            v-close-popup
-          >
-            <q-tooltip>{{ $t('navigation.libraries.music') }}</q-tooltip>
-          </q-btn>
-
-          <q-btn
-            flat
-            dense
-            no-caps
-            class="toolbar-btn lifestyle-menu-btn"
-            color="primary"
-            icon="mdi-bookshelf"
-            :label="$t('navigation.libraries.videoShort')"
-            to="/video-library"
-            v-close-popup
-          >
-            <q-tooltip>{{ $t('navigation.libraries.video') }}</q-tooltip>
-          </q-btn>
-
-          <q-space/>
-
-          <!-- Menü-Einstellungen: User-View / Dev-Tools -->
-          <q-btn
-            flat
-            dense
-            size="sm"
-            color="grey"
-            icon="mdi-cog-outline"
-            class="toolbar-btn lifestyle-menu-settings-btn"
-            :aria-label="$t('navigation.devTools.aria')"
-          >
-            <q-tooltip>{{ $t('navigation.devTools.aria') }}</q-tooltip>
-
-            <q-menu
-              anchor="bottom right"
-              self="top right"
-            >
-              <q-item
-                clickable
-                role="switch"
-                :aria-checked="storeConfig.settings.showDevTools"
-                @click="toggleShowDevTools"
-              >
-                <q-item-section>
-                  <q-item-label>{{ $t('navigation.devTools.title') }}</q-item-label>
-                  <q-item-label caption>{{ $t('navigation.devTools.caption') }}</q-item-label>
-                </q-item-section>
-
-                <q-item-section side>
-                  <q-toggle
-                    v-model="storeConfig.settings.showDevTools"
-                    dense
-                    @click.stop
-                    @update:model-value="storeConfig.saveStore()"
-                  />
-                </q-item-section>
-              </q-item>
-            </q-menu>
-          </q-btn>
-        </div>
+        <template v-if="!toolbarAtTop">
+          <q-separator/>
+          <LifestyleMenuToolbar/>
+        </template>
   </q-list>
 </template>
 
 <script setup>
+import {computed} from 'vue'
 import {useRoute} from 'vue-router'
 
+import LifestyleMenuToolbar from '@/components/layout/LifestyleMenuToolbar.vue'
 import {lifestyleTools} from '@/data/lifestyleTools'
 import {useStoreConfig} from '@/stores/storeConfig'
 
 const route = useRoute()
 const storeConfig = useStoreConfig()
+const toolbarAtTop = computed(() => storeConfig.settings.lifestyleToolbarTop === true)
 
 // Aktive Route → Primary, sonst Secondary (beides aus den Quasar-Variablen).
 function isActiveLink(link) {
@@ -350,13 +290,7 @@ const menuTools = lifestyleTools.filter(tool => (
   tool.link !== '/questlines'
 ))
 
-/**
- * Ganze Menüzeile schaltet die Dev-Tools (Header und Homepage teilen den Wert).
- */
-function toggleShowDevTools() {
-  storeConfig.settings.showDevTools = !storeConfig.settings.showDevTools
-  storeConfig.saveStore()
-}
+// Toolbar oben/unten + Dev-Tools schaltet LifestyleMenuToolbar.vue.
 </script>
 
 <style>

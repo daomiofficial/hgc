@@ -475,6 +475,25 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 
+/* Ein-Klick-Favorit: gefüllter Stern mit sanftem Glow. */
+.music-library__favorite {
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.music-library__favorite--active {
+  background: color-mix(in srgb, var(--q-primary) 16%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--q-primary) 55%, transparent);
+}
+
+.music-library__favorite--active .q-icon {
+  filter: drop-shadow(
+    0 0 5px color-mix(in srgb, var(--q-primary) 75%, transparent)
+  );
+}
+
 .music-library__rating-star--dragging {
   cursor: ew-resize;
   background: color-mix(in srgb, var(--q-primary) 16%, transparent);

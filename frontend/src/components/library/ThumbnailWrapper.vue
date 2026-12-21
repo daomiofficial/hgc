@@ -1,13 +1,13 @@
-<template>
+﻿<template>
   <q-item-section
     side
-    class="library-item-thumb"
+    class="thumbnail-wrapper"
   >
     <div
       ref="frameEl"
-      class="library-item-thumb__frame"
+      class="thumbnail-wrapper__frame"
       :class="{
-        'library-item-thumb__frame--previewable': canPreview
+        'thumbnail-wrapper__frame--previewable': canPreview
       }"
       :role="canPreview ? 'button' : undefined"
       :tabindex="canPreview ? 0 : undefined"
@@ -22,11 +22,11 @@
         :alt="alt"
         fit="cover"
         no-spinner
-        class="library-item-thumb__image"
+        class="thumbnail-wrapper__image"
       />
       <div
         v-else
-        class="library-item-thumb__placeholder"
+        class="thumbnail-wrapper__placeholder"
         aria-hidden="true"
       />
     </div>
@@ -37,6 +37,7 @@
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 
 import {openLibraryImagePreview} from '@/composables/useLibraryImagePreview'
+import '@/css/library-list.css'
 
 const props = defineProps({
   src: {
@@ -240,37 +241,9 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style>
-/* Gemeinsame Listen-/Zeilenbasis für Video-, Audio- und Quellen-Bibliothek. */
-.library-list {
-  container-type: inline-size;
-}
-
-.library-list-item {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  padding-top: 0;
-  padding-bottom: 0;
-  padding-left: 0;
-}
-
-.library-list-item > .q-item__section--main,
-.library-list-item > .q-item__section--side:not(.library-item-thumb) {
-  padding-top: 8px;
-  padding-bottom: 8px;
-}
-
-.library-list-sentinel {
-  width: 100%;
-  height: 1px;
-  pointer-events: none;
-}
-</style>
-
 <style scoped>
 /* Gleiche Thumbnail-Spalte wie die Video Library: volle Zeilenhöhe, 16:9, max. 2/12 Breite. */
-.library-item-thumb {
+.thumbnail-wrapper {
   flex: 0 0 auto;
   width: 16.666%;
   width: min(16.666cqw, 200px);
@@ -285,7 +258,7 @@ onBeforeUnmount(() => {
   color: inherit;
 }
 
-.library-item-thumb__frame {
+.thumbnail-wrapper__frame {
   width: 100%;
   width: min(100%, calc(100cqh * 16 / 9));
   max-width: 100%;
@@ -297,16 +270,16 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 
-.library-item-thumb__frame--previewable {
+.thumbnail-wrapper__frame--previewable {
   cursor: zoom-in;
 }
 
-.library-item-thumb__frame--previewable:focus-visible {
+.thumbnail-wrapper__frame--previewable:focus-visible {
   outline: 2px solid var(--q-primary);
   outline-offset: 2px;
 }
 
-.library-item-thumb__image {
+.thumbnail-wrapper__image {
   display: block;
   width: 100%;
   height: 100%;
@@ -314,11 +287,11 @@ onBeforeUnmount(() => {
   transition: transform 0.18s ease;
 }
 
-.library-item-thumb__frame--previewable:hover .library-item-thumb__image {
+.thumbnail-wrapper__frame--previewable:hover .thumbnail-wrapper__image {
   transform: scale(1.025);
 }
 
-.library-item-thumb__placeholder {
+.thumbnail-wrapper__placeholder {
   width: 100%;
   height: 100%;
   box-sizing: border-box;
@@ -327,3 +300,4 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 </style>
+

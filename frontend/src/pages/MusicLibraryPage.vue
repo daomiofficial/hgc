@@ -8,6 +8,19 @@
     >
       <wrapper-header :title="$t('navigation.libraries.music')">
         <template #actions>
+          <!-- Ordner-Refresh -->
+          <BtnWrapper
+            icon="mdi-sync"
+            :size="36"
+            icon-size="20px"
+            :aria-label="$t('musicLibrary.syncWithFolder')"
+            @click="contentRef?.sync?.()"
+          >
+            <q-tooltip>{{ $t('musicLibrary.syncWithFolder') }}</q-tooltip>
+          </BtnWrapper>
+
+          <OfflineFilesButton />
+
           <!-- Seite schmal (800 px) ↔ volle Breite -->
           <q-btn
             dense
@@ -36,24 +49,33 @@
             <q-tooltip>{{ $t('musicLibraryPage.toMusicPage') }}</q-tooltip>
           </q-btn>
         </template>
+
+        <template #info>
+          <div class="text-body2 text-left">
+            {{ $t('libraryInfo.music') }}
+          </div>
+        </template>
       </wrapper-header>
 
-      <MusicLibraryContent :show-title="false"/>
+      <MusicLibraryContent ref="contentRef" :show-title="false"/>
     </wrapper-card>
   </q-page>
 </template>
 
 <script setup>
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
 import {useQuasar} from 'quasar'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
 import MusicDisplaySettingsButton from '@/components/music/MusicDisplaySettingsButton.vue'
 import MusicLibraryContent from '@/components/MusicLibraryContent.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
 
 const $q = useQuasar()
 const configStore = useStoreConfig()
+const contentRef = ref(null)
 
 const isWide = computed({
   get: () => configStore.settings.musicLibraryWide === true,
@@ -79,6 +101,10 @@ function toggleWidth() {
  * Die Bibliothek braucht eine feste Höhe, damit Ordnerbaum und
  * Track-Liste intern scrollen statt die ganze Seite zu verlängern.
  */
+.music-library-page :deep(.hgc-fade-separator) {
+  display: none;
+}
+
 .music-library-page :deep(.music-library-content) {
   height: calc(100vh - 220px);
   min-height: 420px;

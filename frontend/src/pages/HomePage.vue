@@ -98,7 +98,6 @@
                         <span class="home-quick-access__title">{{ $t('home.quickAccess.title') }}</span>
 
                         <QuickAccessToolbar
-                          :items="quickAccessItems"
                           :aria-label="$t('home.quickAccess.title')"
                           class="home-quick-access__toolbar"
                         />
@@ -303,8 +302,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { ref } from 'vue'
 import { useQuasar } from 'quasar'
 import {useRouter} from 'vue-router'
 
@@ -326,57 +324,12 @@ const memberData = ref({})
 const $q = useQuasar()
 const router = useRouter()
 const storeConfig = useStoreConfig()
-const { t } = useI18n()
 
 // Gleiche Versionszeile wie im Settings-Fuß (MAJOR.MINOR.PATCH.BUILD).
 const buildInfoLine = getBuildInfoLine()
 
 // Keys statt Texte: `$t` übersetzt beim Rendern (Sprachwechsel wirkt sofort).
 const projectsData = hgcProjectsData
-
-// Dev-Schnellzugriff oben in der HGC-Tools-Karte.
-const quickAccessActions = [
-  {
-    key: 'music',
-    to: '/music-library',
-    icon: 'mdi-playlist-music',
-    labelKey: 'home.quickAccess.music'
-  },
-  {
-    key: 'video',
-    to: '/video-library',
-    icon: 'mdi-bookshelf',
-    labelKey: 'home.quickAccess.video'
-  },
-  {
-    key: 'journal',
-    to: '/journal',
-    icon: 'mdi-notebook-outline',
-    labelKey: 'home.quickAccess.journal'
-  },
-  {
-    key: 'sources',
-    to: '/knowledge/sources',
-    icon: 'mdi-book-open-variant',
-    labelKey: 'home.quickAccess.sources'
-  },
-  {
-    key: 'files',
-    to: '/file-links',
-    icon: 'mdi-link-variant',
-    labelKey: 'home.quickAccess.files',
-    tooltipKey: 'home.quickAccess.filesTooltip'
-  }
-]
-
-// `$t` erst beim Rendern: Sprachwechsel wirkt sofort.
-const quickAccessItems = computed(() => quickAccessActions.map(action => ({
-  key: action.key,
-  to: action.to,
-  icon: action.icon,
-  label: t(action.labelKey),
-  ...(action.tooltipKey ? {tooltip: t(action.tooltipKey)} : {})
-})))
 
 // endregion VARIABLES
 

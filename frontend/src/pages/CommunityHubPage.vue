@@ -10,17 +10,17 @@
       </wrapper-text-block>
 
       <div class="community-hub__tabs">
-        <BtnTabs
-          v-model="activeTab"
-          :options="tabOptions"
-          spread
+        <q-btn
+          class="toolbar-btn"
+          unelevated
+          dense
+          no-caps
+          color="primary"
+          label="Trees"
         />
       </div>
 
-      <div
-        v-if="activeTab === 'trees'"
-        class="community-hub__list"
-      >
+      <div class="community-hub__list">
         <q-card
           v-for="entry in entries"
           :key="entry.id"
@@ -150,7 +150,6 @@ import {computed, onMounted, ref} from 'vue'
 import {Notify} from 'quasar'
 import {useRouter} from 'vue-router'
 
-import BtnTabs from '@/components/general/BtnTabs.vue'
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
 import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
@@ -163,8 +162,6 @@ const router = useRouter()
 const settings = useSkillTreeSettingsStore()
 
 const entries = COMMUNITY_SKILLTREES
-const activeTab = ref('trees')
-const tabOptions = [{label: 'Trees', value: 'trees'}]
 
 const currentEmail = ref('')
 const isLoggedIn = computed(() => Boolean(currentEmail.value))

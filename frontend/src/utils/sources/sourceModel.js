@@ -6,7 +6,12 @@
  */
 
 import {assetFingerprint, sourceAssetKey} from '@/utils/files/assetKeys'
-import {extractYouTubeId, extractYouTubePlaylistId} from '@/utils/youtube'
+import {
+  extractYouTubeId,
+  extractYouTubePlaylistId,
+  extractYouTubeStartTime,
+  normalizeYouTubeStartTime
+} from '@/utils/youtube'
 
 export const SOURCE_KIND_VALUES = ['video', 'music', 'page', 'doc']
 export const SOURCE_STORAGE_VALUES = ['online', 'local']
@@ -84,7 +89,8 @@ export function detectSourceLink(url) {
   return {
     provider,
     externalId: provider === 'youtube' ? (playlistId || videoId || '') : '',
-    suggestedKind: provider === 'youtube' ? 'video' : 'page'
+    suggestedKind: provider === 'youtube' ? 'video' : 'page',
+    startTime: extractYouTubeStartTime(url)
   }
 }
 
@@ -203,8 +209,14 @@ export function normalizeSourceLibraryMeta(meta) {
 
   return {
     playlistId: normalizeTrimmedString(source.playlistId),
+    playlistIds: normalizeStringList(source.playlistIds),
     playlistTitle: normalizeTrimmedString(source.playlistTitle),
     isPlaylist: source.isPlaylist === true,
+    // Importierte YouTube-Playlist: Einträge liegen nur im Import-Zweig,
+    // nicht in Kategorien/Playlists-Tab; isNew steuert das "new"-Badge.
+    importOnly: source.importOnly === true,
+    importedAt: normalizeOptionalNumber(source.importedAt),
+    isNew: source.isNew === true,
     artist: normalizeTrimmedString(source.artist),
     album: normalizeTrimmedString(source.album),
     genre: normalizeTrimmedString(source.genre),
@@ -213,6 +225,7 @@ export function normalizeSourceLibraryMeta(meta) {
     fileRating: normalizeRating(source.fileRating),
     originalTitle: normalizeTrimmedString(source.originalTitle),
     duration: normalizeOptionalNumber(source.duration),
+    startTime: normalizeYouTubeStartTime(source.startTime),
     videoType: normalizeTrimmedString(source.videoType),
     impact,
     playbackRate: normalizeOptionalNumber(source.playbackRate) || 1,
@@ -371,6 +384,16 @@ export function normalizeSource(source) {
 
   if (receivedAt !== null) {
     normalized.receivedAt = receivedAt
+  }
+
+  // Startzeitpunkt aus der URL übernehmen, falls noch kein Wert im Meta steht
+  // (ältere Quellen mit `?t=...` bleiben so direkt nutzbar).
+  if (storage === 'online' && !normalized.libraryMeta.startTime) {
+    const urlStartTime = extractYouTubeStartTime(url)
+
+    if (urlStartTime > 0) {
+      normalized.libraryMeta.startTime = urlStartTime
+    }
   }
 
   normalized.assetKey = sourceAssetKey(normalized)

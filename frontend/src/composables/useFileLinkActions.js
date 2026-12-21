@@ -10,7 +10,13 @@ import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 import {useStoreSources} from '@/stores/sources/storeSources'
 import {isLocalSource} from '@/utils/sources/sourceModel'
-import {extractYouTubeId} from '@/utils/youtube'
+import {
+  extractYouTubeId,
+  extractYouTubeStartTime,
+  normalizeYouTubeStartTime,
+  withYouTubeStartTime,
+  youtubeWatchUrl
+} from '@/utils/youtube'
 
 function openExternalUrl(url) {
   if (!url) {
@@ -29,12 +35,16 @@ function sourceToVideo(source) {
     return null
   }
 
+  const startTime = normalizeYouTubeStartTime(source?.libraryMeta?.startTime) ||
+    extractYouTubeStartTime(source?.url)
+  const rawUrl = source.url || youtubeWatchUrl(youtubeId, startTime)
+
   return {
     id: source.id,
     name: source.name || source.url || `YouTube ${youtubeId}`,
     youtubeId,
-    url: source.url ||
-      `https://www.youtube.com/watch?v=${youtubeId}`
+    url: withYouTubeStartTime(rawUrl, startTime),
+    startTime
   }
 }
 

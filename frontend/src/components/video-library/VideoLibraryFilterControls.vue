@@ -1,6 +1,10 @@
 <template>
   <!-- COMBINED FILTER: DURATION + TYPE -->
-  <div class="filter filter-duration-type-input">
+  <LibraryFilterField
+    class="filter filter-duration-type-input"
+    :measure="[$t('videoLibraryFilter.durationType'), filterSummary]"
+    :reserve-right="48"
+  >
     <q-input
       :model-value="filterSummary"
       dense
@@ -24,28 +28,26 @@
         fit
       >
         <q-card style="min-width: 280px; max-width: 90vw">
-          <!-- TYPE CHECKBOXES -->
-          <q-card-section class="q-pb-sm">
-            <div class="text-subtitle2 q-mb-sm">
-              {{ $t('videoLibraryFilter.typesTitle') }}
+          <!-- TYPE CHECKBOXES: eine Zeile, gleichmäßig verteilt -->
+          <q-card-section class="q-py-sm">
+            <div class="video-filter-types-row q-mb-xs">
+              <q-checkbox
+                v-for="option in typeOptions"
+                :key="option.value"
+                :model-value="typeSelection.includes(option.value)"
+                :label="$t(option.labelKey)"
+                dense
+                class="video-filter-type-checkbox"
+                @update:model-value="checked => toggleType(option.value, checked)"
+              />
             </div>
-
-            <q-checkbox
-              v-for="option in typeOptions"
-              :key="option.value"
-              :model-value="typeSelection.includes(option.value)"
-              :label="$t(option.labelKey)"
-              dense
-              class="full-width"
-              @update:model-value="checked => toggleType(option.value, checked)"
-            />
           </q-card-section>
 
           <q-separator/>
 
           <!-- DURATION RANGE -->
-          <q-card-section>
-            <div class="row items-center justify-between q-mb-md">
+          <q-card-section class="q-py-sm">
+            <div class="row items-center justify-between q-mb-xs">
               <div class="text-subtitle2">
                 {{ $t('videoLibraryFilter.duration') }}
               </div>
@@ -62,9 +64,10 @@
               :min="0"
               :max="180"
               :step="5"
+              class="video-filter-range"
             />
 
-            <div class="row justify-between text-caption text-grey q-mt-sm">
+            <div class="row justify-between text-caption text-grey q-mt-xs">
               <span>0 min</span>
               <span>180+ min</span>
             </div>
@@ -88,45 +91,52 @@
         </q-card>
       </q-menu>
     </q-input>
-  </div>
+  </LibraryFilterField>
 
   <!-- FILTER: CATEGORY -->
-  <q-select
-    v-model="selection"
+  <LibraryFilterField
     class="filter library-filter-category"
-    dense
-    outlined
-    :options="filterCategoryOptions"
-    option-label="label"
-    option-value="value"
-    emit-value
-    map-options
-    :label="$t('videoLibraryFilter.category')"
-    options-dense
-    behavior="menu"
+    :measure="[$t('videoLibraryFilter.category'), selection || '']"
   >
-    <template #option="scope">
-      <q-item v-bind="scope.itemProps">
-        <q-item-section>
-          <div class="row items-center no-wrap q-gutter-xs">
-            <span>{{ scope.opt.label }}</span>
-            <q-badge
-              v-if="scope.opt.value === defaultCategoryOption"
-              outline
-              color="primary"
-              class="video-filter-default-badge"
-              :label="$t('libraryFilter.default')"
-            />
-          </div>
-        </q-item-section>
-      </q-item>
-    </template>
-  </q-select>
+    <q-select
+      v-model="selection"
+      class="filter library-filter-category"
+      dense
+      outlined
+      :options="filterCategoryOptions"
+      option-label="label"
+      option-value="value"
+      emit-value
+      map-options
+      :label="$t('videoLibraryFilter.category')"
+      options-dense
+      behavior="menu"
+    >
+      <template #option="scope">
+        <q-item v-bind="scope.itemProps">
+          <q-item-section>
+            <div class="row items-center no-wrap q-gutter-xs">
+              <span>{{ scope.opt.label }}</span>
+              <q-badge
+                v-if="scope.opt.value === defaultCategoryOption"
+                outline
+                color="primary"
+                class="video-filter-default-badge"
+                :label="$t('libraryFilter.default')"
+              />
+            </div>
+          </q-item-section>
+        </q-item>
+      </template>
+    </q-select>
+  </LibraryFilterField>
 </template>
 
 <script setup>
 import {computed, ref} from 'vue'
 import {i18n} from '@/boot/i18n'
+
+import LibraryFilterField from '@/components/library/LibraryFilterField.vue'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {videoCategories} from '@/data/workout/videoCategories'
@@ -157,6 +167,13 @@ const typeOptions = [
   {labelKey: 'videoLibraryFilter.typeVideo', value: 'video'}
 ]
 
+// Kompakte Kürzel im aktiven Filter-Label (B/S/V statt Bits/Shorts/Videos).
+const TYPE_SHORT_LABELS = {
+  bit: 'B',
+  short: 'S',
+  video: 'V'
+}
+
 const selectedTypeLabel = computed(() => {
   const selected = typeSelection.value
 
@@ -164,25 +181,19 @@ const selectedTypeLabel = computed(() => {
     return t('videoLibraryFilter.all')
   }
 
-  const allSelected = typeOptions.every(option =>
-    selected.includes(option.value)
-  )
-
-  if (allSelected) {
-    return t('videoLibraryFilter.all')
-  }
-
-  return typeOptions
+  const labels = typeOptions
     .filter(option => selected.includes(option.value))
-    .map(option => t(option.labelKey))
-    .join(', ')
+    .map(option => TYPE_SHORT_LABELS[option.value])
+    .join('/')
+
+  return labels || t('videoLibraryFilter.all')
 })
 
 const filterSummary = computed(() => {
   const {min, max} = durationRange.value
   const maxLabel = max === 180 ? '180+' : max
 
-  return `${min}–${maxLabel} min · ${selectedTypeLabel.value}`
+  return `${selectedTypeLabel.value} · ${min}–${maxLabel} min`
 })
 
 const selection = computed({
@@ -222,16 +233,6 @@ function resetCombinedFilter() {
 </script>
 
 <style scoped lang="scss">
-.filter-duration-type-input {
-  min-width: 150px;
-  max-width: 220px;
-}
-
-.library-filter-category {
-  min-width: 150px;
-  max-width: 220px;
-}
-
 .combined-filter-input {
   :deep(input) {
     cursor: pointer !important;
@@ -242,6 +243,28 @@ function resetCombinedFilter() {
       border-style: solid !important;
     }
   }
+}
+
+.video-filter-types-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.video-filter-type-checkbox {
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+}
+
+.video-filter-type-checkbox :deep(.q-checkbox__label) {
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.video-filter-range {
+  margin: 0;
 }
 
 .dropdown-icon {

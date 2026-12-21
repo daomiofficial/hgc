@@ -16,6 +16,7 @@ export const useStoreUiSurfaces = defineStore('storeUiSurfaces', () => {
   const settingsMenuOpen = ref(false)
   const layoutMenuOpen = ref(false)
   const offlineDialogOpen = ref(false)
+  const offlineDialogKind = ref('')
   const profileTrackingOpen = ref(false)
 
   function openSettingsMenu() {
@@ -26,7 +27,10 @@ export const useStoreUiSurfaces = defineStore('storeUiSurfaces', () => {
     layoutMenuOpen.value = true
   }
 
-  function openOfflineDialog() {
+  function openOfflineDialog(kind = '') {
+    offlineDialogKind.value = ['video', 'music', 'backup'].includes(kind)
+      ? kind
+      : ''
     offlineDialogOpen.value = true
   }
 
@@ -38,6 +42,7 @@ export const useStoreUiSurfaces = defineStore('storeUiSurfaces', () => {
     settingsMenuOpen.value = false
     layoutMenuOpen.value = false
     offlineDialogOpen.value = false
+    offlineDialogKind.value = ''
     profileTrackingOpen.value = false
   }
 
@@ -45,6 +50,7 @@ export const useStoreUiSurfaces = defineStore('storeUiSurfaces', () => {
     settingsMenuOpen,
     layoutMenuOpen,
     offlineDialogOpen,
+    offlineDialogKind,
     profileTrackingOpen,
 
     openSettingsMenu,

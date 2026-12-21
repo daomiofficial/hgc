@@ -165,6 +165,57 @@ export const useStoreSources = defineStore(
     }
 
     /**
+     * Schreibt mehrere Quellen-Änderungen in einem Rutsch (ein Save):
+     * `updates` sind Patches per ID, `additions` neue Quellen. Wird für den
+     * YouTube-Playlist-Import genutzt, damit eine Playlist nicht pro Eintrag
+     * einzeln persistiert wird. Unbekannte Update-IDs werden ignoriert.
+     */
+    async function applySourceBatch({additions = [], updates = []} = {}) {
+      let changed = false
+
+      for (const patch of Array.isArray(updates) ? updates : []) {
+        const id = String(patch?.id || '')
+        const index = sources.value.findIndex(source => source.id === id)
+
+        if (index === -1) {
+          continue
+        }
+
+        sources.value[index] = normalizeSource({
+          ...sources.value[index],
+          ...patch,
+          id,
+          updatedAt: Date.now()
+        })
+        changed = true
+      }
+
+      for (const raw of Array.isArray(additions) ? additions : []) {
+        if (!raw || typeof raw !== 'object') {
+          continue
+        }
+
+        const next = normalizeSource({
+          ...raw,
+          id: raw.id || crypto.randomUUID()
+        })
+
+        if (sources.value.some(source => source.id === next.id)) {
+          continue
+        }
+
+        sources.value.push(next)
+        changed = true
+      }
+
+      if (changed) {
+        await saveStore()
+      }
+
+      return changed
+    }
+
+    /**
      * Findet eine Quelle über den kanonisierten URL-Schlüssel
      * (ohne Protokoll, www., Tracking und Fragment).
      */
@@ -291,6 +342,7 @@ export const useStoreSources = defineStore(
       addSource,
       updateSource,
       getSource,
+      applySourceBatch,
       findSourceByUrl,
       findSourceByExternalId,
       addLibrarySources,

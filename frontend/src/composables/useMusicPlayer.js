@@ -1,8 +1,13 @@
 import { computed, ref, watch } from 'vue'
 import { useStoreMusicLibrary } from '@/stores/music/storeMusicLibrary'
 import { useStoreConfig } from '@/stores/storeConfig'
-import { useVideoMiniPlayer } from '@/composables/useVideoMiniPlayer'
 import { fileSystemService } from '@/services/files/fileSystemService'
+import {
+  extractYouTubeStartTime,
+  normalizeYouTubeStartTime,
+  withYouTubeStartTime,
+  youtubeWatchUrl
+} from '@/utils/youtube'
 
 /*
  * Zentraler Musik-Player-State.
@@ -41,8 +46,6 @@ let audio = null
 let currentObjectUrl = ''
 let rememberVolume = 1
 
-// Video-Mini-Player: YouTube-Tracks laufen dort statt über `<audio>`.
-const {closeMiniPlayer} = useVideoMiniPlayer()
 let volumeInitialized = false
 
 const hasTrack = computed(() => Boolean(currentTrack.value))
@@ -162,14 +165,30 @@ export function getVideoSource(track) {
   }
 
   if (track.video?.youtubeId) {
-    return track.video
+    const startTime = normalizeYouTubeStartTime(track.video.startTime) ||
+      extractYouTubeStartTime(track.video.url) ||
+      normalizeYouTubeStartTime(track.startTime) ||
+      extractYouTubeStartTime(track.url)
+    const rawUrl = track.video.url ||
+      youtubeWatchUrl(track.video.youtubeId, startTime)
+
+    return {
+      ...track.video,
+      url: withYouTubeStartTime(rawUrl, startTime),
+      startTime
+    }
   }
 
   if (track.youtubeId) {
+    const startTime = normalizeYouTubeStartTime(track.startTime) ||
+      extractYouTubeStartTime(track.url)
+    const rawUrl = track.url || youtubeWatchUrl(track.youtubeId, startTime)
+
     return {
       kind: 'youtube',
       youtubeId: track.youtubeId,
-      url: track.url
+      url: withYouTubeStartTime(rawUrl, startTime),
+      startTime
     }
   }
 
@@ -241,9 +260,8 @@ async function loadQueueIndex(index) {
     return true
   }
 
-  // Lokales Audio übernimmt: eine laufende Video-Mini-Ansicht würde doppelt klingen.
-  closeMiniPlayer()
-
+  // Lokales Audio läuft unabhängig vom Video-Mini-Player: Audio- und
+  // Video-Wiedergabe dürfen parallel bestehen.
   const file = await resolveTrackFile(item)
 
   if (!file) {

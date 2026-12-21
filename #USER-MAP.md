@@ -48,6 +48,10 @@ Alle Tools & Services im HGC-Code können als Module betrachtet werden.
 
 ####### Hinweis: Für AI-Readme siehe unten.
 
+##### AI-AGENT
+2 Sätze "nur antworten wenn nötig" (Kurz & Präzise halten)
+2 Sätze "Erleben → Wirkung → Technik" (Laienverständlichkeit)
+
 ##### FRONTEND
 
 Design.md (globale Design Choices)
@@ -64,11 +68,23 @@ Befehl: "Design Overhaul: XXXX-Bereich"
 
 ``BtnWrapper.vue`` -> ``SkillTreeToolbarButton.vue``
 ``BtnTabs.vue`` (q-btn-group, multi choice toggle wrapper)
+-> # ``BtnWrapper``  
 
 ``DetailPanelWrapper.vue`` -> ``SkillDetailPanel.vue`` (wrapper & inhalt von skilltrees detail panel)
 ``QMenuWrapper.vue`` -> ``SkillTreeMenu.vue`` (wrapper & inhalt von skilltrees menü)
 - header, inhalt & footer section
 - header & footer section padding default off, optional via prop
+
+MAIN NAVIGATION:
+(wrapper)
+``MainLayout.vue`` (MAIN LAYOUT WRAPPER)
+- -> ``LayoutHeader.vue``
+- -> q-page-container
+(pages)
+``HomePage.vue``
+- -> ``QuickAccessToolbar.vue`` (toolbar: music, videos, journal, sources, file link)
+- ``LifestyleToolsMenu.vue``
+- -> using ``lifestyleTools.js`` as source for labels/etc.
 
 ##### BACKEND
 
@@ -221,8 +237,30 @@ requestPermission() (timeout: 30s) -> (UI) Fragt Nutzer nach Lesezugriff (führt
 Daten-Schicht:  
 indexedDB -> 2 keys (videoDirectory, musicDirectory) (enthalten Ordnername, file type) (direkter FSA-Key hidden by browser)  
 
+##### LIBRARIES (Audio, Video, Sources, File Link)
+(q-page)  
+Wrapper: ``WrapperCard.vue``  
+Header + Buttons: ``WrapperHeader.vue`` (toolbar 1)  
+Library Toolbar: ``LibraryToolbar.vue`` (toolbar 2)  
+Filter Toolbar: (toolbar 3)
+- ``LibraryFilterSection.vue``
+- -> ``LibraryFilterToolbar.vue``
+
+Page Split: ``LibraryPageLayout.vue`` (Split-Gerüst, Resizer-Slot)
+
+Tree (links):
+- ``LibraryTreeWrapper.vue`` (tree toolbar) ()
+- -> ``FileTreeWrapper.vue`` (tree itself)
+
+Liste (rechts):
+- ``LibraryListWrapper.vue`` (q-list, View-Klassen, Mirror, Seperatoren, #row-slot)
+- -> ``LibraryRowWrapper.vue`` (q-item-basis) (lib spezifische Row-Komponent: offen)
+- -> ``ThumbnailWrapper.vue`` (Thumbnail)
+
+
+
 ###### FILE LINK (new feature)
-json link that can hold any file, used to link together files:
+JSON link that can hold any file, used to link together files:
 - link music: song + music video + lyrics + chords file
 - link research: multiple video files + audio files + pdf
 - usw.

@@ -30,10 +30,69 @@ export function useProgressiveList(source, {
   )
 
   let observer = null
+  let heldScroller = null
+  let previousInlineOverscrollY = ''
 
   function disconnect() {
     observer?.disconnect()
     observer = null
+  }
+
+  function findScrollContainer(element) {
+    let node = element?.parentElement ?? null
+
+    while (node && node !== document.body && node !== document.documentElement) {
+      if (/(auto|scroll|overlay)/.test(getComputedStyle(node).overflowY)) {
+        return node
+      }
+
+      node = node.parentElement
+    }
+
+    return null
+  }
+
+  function releaseScrollChainHold() {
+    if (!heldScroller) {
+      return
+    }
+
+    heldScroller.style.overscrollBehaviorY = previousInlineOverscrollY
+    heldScroller = null
+    previousInlineOverscrollY = ''
+  }
+
+  /*
+   * Solange weitere Einträge nachladen (`hasMore`), darf der Scroll am
+   * Listenende nicht auf die Seite durchschlagen, bevor der nächste Chunk
+   * gerendert ist. `contain` hält den Scroll im Scroller fest; ohne weitere
+   * Einträge wird natives Scroll-Chaining (Liste → Seite) wiederhergestellt.
+   */
+  function syncScrollChainHold() {
+    if (!hasMore.value) {
+      releaseScrollChainHold()
+      return
+    }
+
+    const target = findScrollContainer(sentinelRef.value)
+
+    if (!target) {
+      releaseScrollChainHold()
+      return
+    }
+
+    if (heldScroller && heldScroller !== target) {
+      releaseScrollChainHold()
+    }
+
+    if (!heldScroller) {
+      heldScroller = target
+      previousInlineOverscrollY = target.style.overscrollBehaviorY
+    }
+
+    if (target.style.overscrollBehaviorY !== 'contain') {
+      target.style.overscrollBehaviorY = 'contain'
+    }
   }
 
   async function observeSentinel() {
@@ -114,6 +173,7 @@ export function useProgressiveList(source, {
     [visibleCount, hasMore, sentinelRef],
     () => {
       observeSentinel()
+      syncScrollChainHold()
     },
     {flush: 'post'}
   )
@@ -127,7 +187,10 @@ export function useProgressiveList(source, {
     )
   }
 
-  onBeforeUnmount(disconnect)
+  onBeforeUnmount(() => {
+    disconnect()
+    releaseScrollChainHold()
+  })
 
   return {
     visibleItems,

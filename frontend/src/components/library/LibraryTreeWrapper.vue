@@ -1,17 +1,45 @@
 <template>
   <div class="library-tree">
-    <BtnTabs
-      v-if="sections.length > 1"
-      v-model="sectionModel"
-      :options="sectionOptions"
-      spread
-      class="library-tree__tabs"
-    />
+    <div
+      v-if="sections.length > 1 || treeAddLabel"
+      class="library-tree__head"
+    >
+      <BtnTabs
+        v-if="sections.length > 1"
+        v-model="sectionModel"
+        :options="sectionOptions"
+        design="c"
+        spread
+        class="library-tree__tabs"
+      />
 
-    <MediaFileTree
+      <!-- Schnell-Anlegen rechts neben der Bereichs-Gruppe. -->
+      <BtnWrapper
+        v-if="treeAddLabel"
+        class="library-tree__add"
+        icon="mdi-plus"
+        :size="36"
+        icon-size="20px"
+        background="var(--q-secondary)"
+        foreground="var(--q-primary)"
+        square
+        radius="8"
+        :aria-label="treeAddLabel"
+        @click="emit('add')"
+      >
+        <q-tooltip>{{ treeAddLabel }}</q-tooltip>
+
+        <!-- Optionales Menü (z. B. „Neue Quelle“) direkt am Baum-Plus. -->
+        <slot name="tree-add-menu" />
+      </BtnWrapper>
+    </div>
+
+    <FileTreeWrapper
       :model-value="modelValue"
       :expanded="expanded"
       :nodes="currentNodes"
+      :status-kind="statusKind"
+      :status-label="statusLabel"
       @update:model-value="value => emit('update:modelValue', value)"
       @update:expanded="value => emit('update:expanded', value)"
     >
@@ -24,7 +52,7 @@
           v-bind="slotProps"
         />
       </template>
-    </MediaFileTree>
+    </FileTreeWrapper>
 
     <div
       v-if="activeHint"
@@ -44,7 +72,8 @@
 import {computed, watch} from 'vue'
 
 import BtnTabs from '@/components/button/BtnTabs.vue'
-import MediaFileTree from '@/components/files/MediaFileTree.vue'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import FileTreeWrapper from '@/components/files/FileTreeWrapper.vue'
 import {treeContainsNode} from '@/utils/libraryTreeSections'
 
 const props = defineProps({
@@ -67,13 +96,28 @@ const props = defineProps({
   hint: {
     type: String,
     default: ''
+  },
+  // Tooltip/Label des „+“-Buttons rechts neben der Bereichs-Gruppe.
+  treeAddLabel: {
+    type: String,
+    default: ''
+  },
+  // Ordner-Status klein rechts neben dem lokalen Wurzel-Knoten im Baum.
+  statusKind: {
+    type: String,
+    default: ''
+  },
+  statusLabel: {
+    type: String,
+    default: ''
   }
 })
 
 const emit = defineEmits([
   'update:modelValue',
   'update:expanded',
-  'update:section'
+  'update:section',
+  'add'
 ])
 
 const selectionMemory = new Map()
@@ -172,8 +216,20 @@ watch(
   min-width: 0;
 }
 
-.library-tree__tabs {
+.library-tree__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 6px 6px;
+}
+
+.library-tree__tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.library-tree__add {
+  flex: 0 0 auto;
 }
 
 /* Tabs in der Größe der bisherigen Bibliotheks-Schalter (36 px / 14 px). */
@@ -181,6 +237,7 @@ watch(
   min-height: 36px;
   height: 36px;
   font-size: 14px;
+  border: 0 !important;
 }
 
 .library-tree__hint {

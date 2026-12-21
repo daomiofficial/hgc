@@ -199,7 +199,7 @@ notifications (timer module)
 - [ ] `data/RLG/dataService.js`: `formatDate` auf `getLocalDateKey` umstellen (UTC-Bug) + `crypto.randomUUID` → `crypto.randomUUID()` (Z. 58, 251).
 - [ ] `NoteModule.vue`: Notes über `RichTextView`/`sanitizeRichText` rendern statt rohem `v-html`.
 - [ ] `RLGPage.vue` + `DailiesModule.vue`: `:deep()` in globalen Styles entfernen (wird nicht angewendet).
-- [ ] `WrapperCard.vue` + `QuestsModule.vue`: Resize-Listener mit Referenz speichern und in `onUnmounted` entfernen.
+- [ ] `QPageCardWrapper` + `QuestsModule.vue`: Resize-Listener mit Referenz speichern und in `onUnmounted` entfernen.
 - [ ] `SkillTree`/`storeVideoLibrary`: `loadStore()` nur speichern, wenn sich Daten wirklich geändert haben (Auto-Sync-Trigger).
 
 **Struktur**

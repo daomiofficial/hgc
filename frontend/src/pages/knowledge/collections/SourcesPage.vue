@@ -1,11 +1,35 @@
 <template>
-  <wrapper-card class="text-center" width="full" mobile-full>
+  <wrapper-card class="text-center sources-page" :width="isWide ? 'full' : 'narrow'" mobile-full>
     <wrapper-header
       :title="$t('knowledge.sources.title')"
       enable-back-button
       back-button-route-to="/knowledge"
     >
       <template #actions>
+        <BtnWrapper
+          icon="mdi-sync"
+          :size="36"
+          icon-size="20px"
+          :aria-label="$t('libraryInfo.refresh')"
+          @click="store.loadStore()"
+        >
+          <q-tooltip>{{ $t('libraryInfo.refresh') }}</q-tooltip>
+        </BtnWrapper>
+
+        <OfflineFilesButton />
+
+        <q-btn
+          dense
+          flat
+          round
+          icon="mdi-arrow-left-right"
+          class="q-mr-xs toolbar-btn"
+          :aria-label="isWide ? $t('musicLibraryPage.narrowView') : $t('musicLibraryPage.wideView')"
+          @click="toggleWidth"
+        >
+          <q-tooltip>{{ isWide ? $t('musicLibraryPage.narrowView') : $t('musicLibraryPage.wideView') }}</q-tooltip>
+        </q-btn>
+
         <SourcesSettingsButton />
       </template>
 
@@ -16,139 +40,31 @@
       </template>
     </wrapper-header>
 
-    <wrapper-text-block>
-      <!-- Neue Quelle -->
-      <div class="row items-center justify-end no-wrap q-gutter-sm q-mt-md">
-        <q-btn
-          class="source-add-btn"
-          color="primary"
-          icon="add"
-          :aria-label="$t('knowledge.sources.add')"
-        >
-          <q-menu
-            v-model="showAddMenu"
-            anchor="bottom right"
-            self="top right"
-            :offset="[0, 8]"
-            @before-show="resetNewSource"
-          >
-            <q-card class="source-add-menu" flat>
-              <q-card-section class="q-pb-none">
-                <div class="text-subtitle1 text-weight-medium">
-                  {{ $t('knowledge.sources.newSource') }}
-                </div>
-              </q-card-section>
+    <q-separator class="library-separator" />
 
-              <q-card-section class="q-gutter-sm">
-                <BtnTabs
-                  :model-value="newSource.storage"
-                  :options="storageOptions"
-                  spread
-                  class="q-mb-sm"
-                  @update:model-value="onNewStorageChange"
-                />
+    <!-- Toolbar: Quellen-Aktionen/Ansicht (Sources hat keine Tabs/Play-Aktionen) -->
+    <LibraryToolbar>
+      <template #actions>
+        <LibraryMoreActionsMenu />
 
-                <q-input
-                  v-model="newSource.name"
-                  outlined dense
-                  autofocus
-                  :label="$t('knowledge.sources.name')"
-                  :error="newNameError"
-                  :error-message="$t('knowledge.sources.required')"
-                  @update:model-value="newNameError = false"
-                />
+        <LibraryViewMenu
+          :view="listView"
+          :two-per-row="twoPerRow"
+          :mirror-left-column="mirrorLeftColumn"
+          :info-centered="infoCentered"
+          :auto-jump="autoJump"
+          @update:view="setListView"
+          @update:two-per-row="twoPerRow = $event"
+          @update:mirror-left-column="mirrorLeftColumn = $event"
+          @update:info-centered="infoCentered = $event"
+          @update:auto-jump="autoJump = $event"
+        />
+      </template>
+    </LibraryToolbar>
 
-                <q-input
-                  v-model="newSource.description"
-                  outlined dense
-                  autogrow
-                  type="textarea"
-                  :label="$t('knowledge.sources.description')"
-                />
+    <q-separator class="library-separator" />
 
-                <template v-if="newSource.storage === 'online'">
-                  <q-input
-                    v-model="newSource.url"
-                    outlined dense
-                    type="url"
-                    :label="$t('knowledge.sources.url')"
-                    :hint="$t('knowledge.sources.urlHint')"
-                    :error="newUrlError"
-                    :error-message="$t('knowledge.sources.urlInvalid')"
-                    @update:model-value="onNewUrlChange"
-                  />
-
-                  <QSelectWrapper
-                    v-model="newSource.provider"
-                    :options="providerOptions"
-                    emit-value
-                    map-options
-                    :label="$t('knowledge.sources.provider')"
-                    class="q-mb-sm"
-                  />
-                </template>
-
-                <q-input
-                  v-else
-                  v-model="newSource.localPath"
-                  outlined dense
-                  :label="$t('knowledge.sources.localPath')"
-                  :hint="$t('knowledge.sources.localPathHint')"
-                  :error="newLocalPathError"
-                  :error-message="$t('knowledge.sources.localPathInvalid')"
-                  @update:model-value="onNewLocalPathChange"
-                >
-                  <template #prepend>
-                    <q-icon name="mdi-folder-outline" />
-                  </template>
-                </q-input>
-
-                <QSelectWrapper
-                  v-model="newSource.kind"
-                  :options="kindOptions"
-                  emit-value
-                  map-options
-                  :label="$t('knowledge.sources.kind')"
-                  class="q-mb-sm"
-                />
-
-                <q-select
-                  v-model="newSource.category"
-                  outlined dense
-                  clearable
-                  use-input
-                  input-debounce="0"
-                  new-value-mode="add-unique"
-                  :options="categoryNames"
-                  :label="$t('knowledge.sources.category')"
-                  :hint="$t('knowledge.sources.categoryHint')"
-                  options-dense
-                  @input-value="newCategoryInput = $event"
-                />
-              </q-card-section>
-
-              <q-card-actions align="right">
-                <q-btn
-                  class="toolbar-btn"
-                  flat
-                  no-caps
-                  :label="$t('knowledge.sources.cancel')"
-                  v-close-popup
-                />
-                <q-btn
-                  color="primary"
-                  no-caps
-                  :label="$t('knowledge.sources.save')"
-                  @click="createSource"
-                />
-              </q-card-actions>
-            </q-card>
-          </q-menu>
-        </q-btn>
-      </div>
-
-      <q-separator class="q-my-sm" />
-
+    <div class="sources-page__body">
       <!-- FILTERS -->
       <LibraryFilterSection
         v-model:expanded="filtersExpanded"
@@ -156,9 +72,11 @@
         searchable
         :search="search"
         :search-open="searchOpen"
-        flush
+        :search-types="['source']"
+        :search-placeholder="$t('knowledge.sources.search')"
         @update:search="search = $event"
         @update:search-open="searchOpen = $event"
+        @search-enter="openFirstResult"
       >
         <LibraryFilterToolbar
           :sort-options="sortOptions"
@@ -166,16 +84,8 @@
           default-sort="createdAt"
           :sort-direction="sortDirection"
           :sort-direction-disabled="sortKey === 'manual'"
-          searchable
-          :search="search"
-          :search-open="searchOpen"
-          :search-types="['source']"
-          :search-placeholder="$t('knowledge.sources.search')"
           @update:sort="sortKey = $event"
           @update:sort-direction="sortDirection = $event"
-          @update:search="search = $event"
-          @update:search-open="searchOpen = $event"
-          @search-enter="openFirstResult"
           @reset="resetSourceFilters"
         >
           <template #filters>
@@ -194,23 +104,6 @@
 
         </LibraryFilterToolbar>
 
-        <template #actions>
-          <BtnWrapper
-            :icon="editMode ? 'mdi-lock-open-variant-outline' : 'mdi-lock-outline'"
-            :size="36"
-            icon-size="18px"
-            :aria-label="editMode
-              ? $t('knowledge.sources.lockEdit')
-              : $t('knowledge.sources.unlockEdit')"
-            @click="toggleEditMode"
-          >
-            <q-tooltip>
-              {{ editMode
-                ? $t('knowledge.sources.lockEdit')
-                : $t('knowledge.sources.unlockEdit') }}
-            </q-tooltip>
-          </BtnWrapper>
-        </template>
       </LibraryFilterSection>
 
       <LibraryPageLayout
@@ -220,30 +113,184 @@
         :sections="sourceTreeSections"
         :stack-on-mobile="true"
         :tree-border="false"
-        tree-width="minmax(190px, 250px)"
-        tree-max-height="360px"
-        tree-padding="0"
+        :resizable="$q.screen.gt.sm"
+        :tree-width="treeWidth"
+        tree-max-height="none"
+        tree-padding="8px"
         :gap="16"
-        class="q-mt-sm"
+        :tree-add-label="$t('knowledge.sources.add')"
+        class="q-mt-sm sources-page__layout"
+        :class="{ 'sources-page__body--resizing': resizing }"
         @update:model-value="setSourceTreeSelection"
+        @tree-add="showAddMenu = !showAddMenu"
       >
+
+        <template #tree-add-menu>
+<q-menu
+          v-model="showAddMenu"
+          no-parent-event
+          anchor="bottom right"
+          self="top right"
+          :offset="[0, 8]"
+          @before-show="resetNewSource"
+        >
+          <q-card
+            class="source-add-menu"
+            flat
+            @keydown.enter="handleNewSourceEnter"
+          >
+            <q-card-section class="q-pb-none">
+              <div class="text-subtitle1 text-weight-medium">
+                {{ $t('knowledge.sources.newSource') }}
+              </div>
+            </q-card-section>
+
+            <q-card-section class="q-gutter-sm">
+              <BtnTabs
+                :model-value="newSource.storage"
+                :options="storageOptions"
+                spread
+                class="q-mb-sm"
+                @update:model-value="onNewStorageChange"
+              />
+
+              <q-input
+                v-model="newSource.name"
+                outlined dense
+                autofocus
+                :label="$t('knowledge.sources.name')"
+                :error="newNameError"
+                :error-message="$t('knowledge.sources.required')"
+                @update:model-value="newNameError = false"
+              />
+
+              <q-input
+                v-model="newSource.description"
+                outlined dense
+                autogrow
+                type="textarea"
+                :label="$t('knowledge.sources.description')"
+              />
+
+              <template v-if="newSource.storage === 'online'">
+                <q-input
+                  v-model="newSource.url"
+                  outlined dense
+                  type="url"
+                  :label="$t('knowledge.sources.url')"
+                  :hint="$t('knowledge.sources.urlHint')"
+                  :error="newUrlError"
+                  :error-message="$t('knowledge.sources.urlInvalid')"
+                  @update:model-value="onNewUrlChange"
+                />
+
+                <QSelectWrapper
+                  v-model="newSource.provider"
+                  :options="providerOptions"
+                  emit-value
+                  map-options
+                  :label="$t('knowledge.sources.provider')"
+                  class="q-mb-sm"
+                />
+              </template>
+
+              <q-input
+                v-else
+                v-model="newSource.localPath"
+                outlined dense
+                :label="$t('knowledge.sources.localPath')"
+                :hint="$t('knowledge.sources.localPathHint')"
+                :error="newLocalPathError"
+                :error-message="$t('knowledge.sources.localPathInvalid')"
+                @update:model-value="onNewLocalPathChange"
+              >
+                <template #prepend>
+                  <q-icon name="mdi-folder-outline" />
+                </template>
+              </q-input>
+
+              <QSelectWrapper
+                v-model="newSource.kind"
+                :options="kindOptions"
+                emit-value
+                map-options
+                :label="$t('knowledge.sources.kind')"
+                class="q-mb-sm"
+              />
+
+              <q-select
+                v-model="newSource.category"
+                outlined dense
+                clearable
+                use-input
+                input-debounce="0"
+                new-value-mode="add-unique"
+                :options="categoryNames"
+                :label="$t('knowledge.sources.category')"
+                :hint="$t('knowledge.sources.categoryHint')"
+                options-dense
+                @input-value="newCategoryInput = $event"
+              />
+            </q-card-section>
+
+            <q-card-actions align="right">
+              <q-btn
+                class="toolbar-btn"
+                flat
+                no-caps
+                :label="$t('knowledge.sources.cancel')"
+                v-close-popup
+              />
+              <q-btn
+                color="primary"
+                no-caps
+                :label="$t('knowledge.sources.save')"
+                @click="createSource"
+              />
+            </q-card-actions>
+          </q-card>
+        </q-menu>
+        </template>
+        <template #resizer>
+          <div
+            class="library-tree-resizer"
+            role="separator"
+            aria-orientation="vertical"
+            :aria-label="$t('libraryInfo.resizeTree')"
+            :aria-valuemin="widthMin"
+            :aria-valuemax="widthMax"
+            :aria-valuenow="treeWidth"
+            tabindex="0"
+            @pointerdown="startResize"
+            @keydown.left.prevent="nudgeResize(-16)"
+            @keydown.right.prevent="nudgeResize(16)"
+            @dblclick="resetResize"
+          >
+            <q-separator vertical />
+          </div>
+        </template>
           <!-- Quellenliste (Suche + Kategorie-Filter + Sortierung) -->
-          <q-list
+          <LibraryListWrapper
             v-if="filteredSources.length"
             ref="sourceListRef"
-            class="text-left q-mt-md library-list"
-            separator
+            class="text-left sources-page__list"
+            :items="visibleSources"
+            item-key="id"
+            :view="listView"
+            :two-per-row="twoPerRow"
+            :mirror-left-column="mirrorLeftColumn"
+            :info-centered="infoCentered"
           >
-        <template v-for="source in visibleSources" :key="source.id">
-
+            <template #row="{ item: source, mirror, index }">
           <!-- Quelle -->
-          <q-item
+          <LibraryRowWrapper
+            :index="index"
+            :mirror="mirror"
             :clickable="!linkOnlyByButton"
             :data-source-id="source.id"
-            class="library-list-item"
             @click="openSourceLink(source)"
           >
-            <LibraryItemThumb
+            <ThumbnailWrapper
               :src="sourceThumbnailUrl(source)"
               :alt="source.name"
               :item-key="source.id"
@@ -295,12 +342,12 @@
               <q-item-label
                 v-if="source.description"
                 caption
-                class="source-description"
+                class="source-description library-row-extra"
               >
                 {{ source.description }}
               </q-item-label>
 
-              <q-item-label caption class="ellipsis source-url">{{ sourceLocation(source) }}</q-item-label>
+              <q-item-label caption class="ellipsis source-url library-row-extra">{{ sourceLocation(source) }}</q-item-label>
             </q-item-section>
 
             <q-item-section side top>
@@ -335,7 +382,6 @@
                   />
 
                   <BtnWrapper
-                    v-if="!editMode"
                     icon="mdi-dots-vertical"
                     :size="28"
                     icon-size="18px"
@@ -357,7 +403,7 @@
                           @click.stop="openEditFromRowMenu(source)"
                         >
                           <q-item-section avatar>
-                            <q-icon name="edit" />
+                            <q-icon name="mdi-pencil-outline" />
                           </q-item-section>
                           <q-item-section>
                             {{ $t('knowledge.sources.edit') }}
@@ -369,7 +415,7 @@
                           @click.stop="openDeleteFromRowMenu(source)"
                         >
                           <q-item-section avatar>
-                            <q-icon name="delete" color="negative" />
+                            <q-icon name="mdi-delete-outline" color="negative" />
                           </q-item-section>
                           <q-item-section>
                             {{ $t('knowledge.sources.delete') }}
@@ -378,29 +424,10 @@
                       </q-list>
                     </QMenuWrapper>
                   </BtnWrapper>
-
-                  <template v-else>
-                    <q-btn
-                      class="toolbar-btn"
-                      flat round dense
-                      icon="edit"
-                      :aria-label="$t('knowledge.sources.edit')"
-                      @click.stop="openEditDialog(source)"
-                    />
-
-                    <q-btn
-                      class="toolbar-btn"
-                      flat round dense
-                      icon="delete"
-                      color="negative"
-                      :aria-label="$t('knowledge.sources.delete')"
-                      @click.stop="openDeleteDialog(source)"
-                    />
-                  </template>
                 </div>
               </div>
             </q-item-section>
-          </q-item>
+          </LibraryRowWrapper>
 
           <!-- Unterlinks der Quelle -->
           <div v-if="source.subLinks && source.subLinks.length" class="source-sublinks">
@@ -430,14 +457,16 @@
             </q-item>
           </div>
 
-        </template>
-        <div
-          v-if="filteredSources.length"
-          ref="sourceListSentinel"
-          class="library-list-sentinel"
-          aria-hidden="true"
-        />
-      </q-list>
+            </template>
+
+            <template #sentinel>
+              <div
+                ref="sourceListSentinel"
+                class="library-list-sentinel"
+                aria-hidden="true"
+              />
+            </template>
+          </LibraryListWrapper>
 
           <!-- Keine Treffer -->
           <div
@@ -452,13 +481,15 @@
             {{ $t('knowledge.sources.empty') }}
           </div>
       </LibraryPageLayout>
-    </wrapper-text-block>
-    <br>
+    </div>
   </wrapper-card>
 
   <!-- Quelle bearbeiten -->
   <q-dialog v-model="showEditor">
-    <q-card class="source-dialog">
+    <q-card
+      class="source-dialog"
+      @keydown.enter="handleEditSourceEnter"
+    >
       <q-card-section class="q-pb-none">
         <div class="text-h6">
           {{ $t('knowledge.sources.editorEdit') }}
@@ -632,19 +663,25 @@
 
 <script setup>
 import {computed, nextTick, onMounted, reactive, ref, watch} from 'vue'
+import {useQuasar} from 'quasar'
 import {storeToRefs} from 'pinia'
 import {useI18n} from 'vue-i18n'
 
 import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 import WrapperHeader from '@/components/wrapper/WrapperHeader.vue'
-import WrapperTextBlock from '@/components/wrapper/WrapperTextBlock.vue'
 import LibraryFilterSection from '@/components/library/LibraryFilterSection.vue'
 import LibraryFilterToolbar from '@/components/library/LibraryFilterToolbar.vue'
-import LibraryItemThumb from '@/components/library/LibraryItemThumb.vue'
+import ThumbnailWrapper from '@/components/library/ThumbnailWrapper.vue'
 import LibraryPageLayout from '@/components/library/LibraryPageLayout.vue'
+import LibraryListWrapper from '@/components/library/LibraryListWrapper.vue'
+import LibraryRowWrapper from '@/components/library/LibraryRowWrapper.vue'
+import LibraryMoreActionsMenu from '@/components/library/LibraryMoreActionsMenu.vue'
+import LibraryToolbar from '@/components/library/LibraryToolbar.vue'
+import LibraryViewMenu from '@/components/library/LibraryViewMenu.vue'
 import FileLinkMiniTabs from '@/components/library/FileLinkMiniTabs.vue'
 import BtnTabs from '@/components/button/BtnTabs.vue'
 import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
 import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
 import SourcesSettingsButton from '@/components/sources/SourcesSettingsButton.vue'
@@ -661,29 +698,108 @@ import {
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useStoreFileLinks} from '@/stores/files/storeFileLinks'
 import {useFileLinkActions} from '@/composables/useFileLinkActions'
+import {submitOnEnter} from '@/utils/enterSubmit'
 import {isSkillTag, skillIdFromTag} from '@/services/skilltree/skillSources'
 import {useSkillTreeStore} from '@/stores/skilltree/skilltree-store'
 import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 import {buildSkillTreeCatalog} from '@/data/skilltree/catalog'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {useVideoMiniPlayer} from '@/composables/useVideoMiniPlayer'
+import {useLibraryTreeResize} from '@/composables/useLibraryTreeResize'
 import {useProgressiveList} from '@/composables/useProgressiveList'
 import {
   createLibraryTreeSections,
   treeContainsNode
 } from '@/utils/libraryTreeSections'
-import {cssEscape, scrollLibraryRowIntoView} from '@/utils/libraryFocus'
+import {cssEscape, scrollLibraryListToTop, scrollLibraryRowIntoView} from '@/utils/libraryFocus'
 import {
   extractYouTubeId,
+  extractYouTubeStartTime,
   loadYouTubeFullThumbnail,
-  youtubeThumbnailUrl
+  normalizeYouTubeStartTime,
+  withYouTubeStartTime,
+  youtubeThumbnailUrl,
+  youtubeWatchUrl
 } from '@/utils/youtube'
 
 // VARIABLES
 // store
+const $q = useQuasar()
 const store = useStoreSources()
 const {sources} = storeToRefs(store)
 const configStore = useStoreConfig()
+
+// Ziehbare Trennlinie zwischen Quellen-Baum und Liste (pro Gerät gespeichert).
+const {
+  treeWidth,
+  widthMin,
+  widthMax,
+  resizing,
+  startResize,
+  nudgeResize,
+  resetResize
+} = useLibraryTreeResize({
+  widthKey: 'sourcesLibraryFolderWidth',
+  wideWidthKey: 'sourcesLibraryWideWidth',
+  wideSettingKey: 'sourcesLibraryWide'
+})
+
+const isWide = computed({
+  get: () => configStore.settings.sourcesLibraryWide === true,
+  set: value => {
+    configStore.settings.sourcesLibraryWide = value === true
+    configStore.saveStore?.()
+  }
+})
+
+function toggleWidth() {
+  isWide.value = !isWide.value
+}
+
+// Listen-Ansicht (Standard = mit Tag-Zeile, Kompakt = ohne), pro Gerät.
+const listView = computed(
+  () => configStore.settings.libraryListView === 'compact' ? 'compact' : 'standard'
+)
+
+function setListView(value) {
+  configStore.settings.libraryListView = value === 'compact' ? 'compact' : 'standard'
+  configStore.saveStore?.()
+}
+
+// Ansichts-Menü: 2 pro Zeile, Spiegelung, Info-Ausrichtung (gerätespezifisch).
+const twoPerRow = computed({
+  get: () => configStore.settings.libraryListTwoPerRow === true,
+  set: value => {
+    configStore.settings.libraryListTwoPerRow = value === true
+    configStore.saveStore?.()
+  }
+})
+
+const mirrorLeftColumn = computed({
+  get: () => configStore.settings.libraryListMirrorLeftColumn === true,
+  set: value => {
+    configStore.settings.libraryListMirrorLeftColumn = value === true
+    configStore.saveStore?.()
+  }
+})
+
+
+
+const infoCentered = computed({
+  get: () => configStore.settings.libraryListInfoAlign === 'center',
+  set: value => {
+    configStore.settings.libraryListInfoAlign = value === true ? 'center' : 'top'
+    configStore.saveStore?.()
+  }
+})
+
+const autoJump = computed({
+  get: () => configStore.settings.libraryListAutoJump === true,
+  set: value => {
+    configStore.settings.libraryListAutoJump = value === true
+    configStore.saveStore?.()
+  }
+})
 const fileLinks = useStoreFileLinks()
 const {
   openMiniPlayer,
@@ -723,7 +839,6 @@ const selectedProvider = ref('')
 const selectedCategory = ref(null)
 const sortKey = ref('createdAt')
 const sortDirection = ref('desc')
-const editMode = ref(false)
 const rowMenuOpenId = ref('')
 const linkOnlyByButton = computed(
   () => configStore.settings.sourcesLinkOnlyByButton === true
@@ -1320,6 +1435,10 @@ async function selectSourceTreeForSource(source) {
 }
 
 async function scrollSourceRow(sourceId) {
+  if (!autoJumpEnabled()) {
+    return scrollSourceListToTop()
+  }
+
   await nextTick()
   ensureVisibleSource(item => item.id === sourceId)
   await nextTick()
@@ -1332,7 +1451,20 @@ async function scrollSourceRow(sourceId) {
   return scrollLibraryRowIntoView(row)
 }
 
+function autoJumpEnabled() {
+  return configStore.settings.libraryListAutoJump === true
+}
+
+async function scrollSourceListToTop() {
+  await nextTick()
+  return scrollLibraryListToTop(sourceListRef.value)
+}
+
 async function focusActiveSourcePlayer({entry = false} = {}) {
+  if (!autoJumpEnabled()) {
+    return scrollSourceListToTop()
+  }
+
   const source = resolveActiveSource()
 
   if (!source) {
@@ -1363,7 +1495,8 @@ watch(
     sortKey.value,
     sortDirection.value,
     sourceTreeSelection.value,
-    sourceTreeSection.value
+    sourceTreeSection.value,
+    configStore.settings.libraryListAutoJump
   ],
   async () => {
     if (!sourceFocusReady) {
@@ -1413,11 +1546,10 @@ function resetSourceFilters() {
   sourceTreeSection.value = 'all'
   sortKey.value = 'createdAt'
   sortDirection.value = 'desc'
-}
 
-function toggleEditMode() {
-  editMode.value = !editMode.value
-  rowMenuOpenId.value = ''
+  if (!autoJumpEnabled()) {
+    void scrollSourceListToTop()
+  }
 }
 
 function toggleRowMenu(sourceId) {
@@ -1595,6 +1727,9 @@ function createSource() {
     kind: newSource.kind,
     provider: isLocal ? 'local' : (newSource.provider || detected.provider),
     externalId: isLocal ? '' : (newSource.externalId || detected.externalId),
+    libraryMeta: {
+      startTime: isLocal ? 0 : (detected.startTime || 0)
+    },
     // Noch nicht mit Enter bestätigten Freitext mitnehmen.
     category: resolveCategory(newSource.category || newCategoryInput.value)
   })
@@ -1609,6 +1744,10 @@ function createSource() {
   sourceTreeSection.value = 'all'
   resetNewSource()
   showAddMenu.value = false
+
+  if (!autoJumpEnabled()) {
+    void scrollSourceListToTop()
+  }
 }
 
 const skillTagsOf = source =>
@@ -1668,6 +1807,14 @@ function removeSkillTag(source, tag) {
   }
 }
 
+function handleNewSourceEnter(event) {
+  submitOnEnter(event, createSource)
+}
+
+function handleEditSourceEnter(event) {
+  submitOnEnter(event, saveSource)
+}
+
 function openEditDialog(source) {
   const isLocal = isLocalSource(source)
   const detected = isLocal
@@ -1678,7 +1825,11 @@ function openEditDialog(source) {
   form.name = source.name
   form.description = source.description
   form.storage = isLocal ? 'local' : 'online'
-  form.url = source.url || ''
+  const editStartTime = normalizeYouTubeStartTime(source.libraryMeta?.startTime) ||
+    extractYouTubeStartTime(source.url)
+  form.url = isLocal
+    ? ''
+    : withYouTubeStartTime(source.url || '', editStartTime)
   form.localPath = source.localPath || ''
   form.kind = source.kind || detected.suggestedKind
   form.provider = isLocal ? 'local' : (source.provider || detected.provider)
@@ -1703,11 +1854,13 @@ function saveSource() {
   }
 
   const detected = isLocal
-    ? {provider: 'local', externalId: ''}
+    ? {provider: 'local', externalId: '', startTime: 0}
     : detectSourceLink(form.url)
+  const existing = store.getSource(editingSource.value?.id) ??
+    editingSource.value
 
   store.updateSource({
-    ...(store.getSource(editingSource.value?.id) ?? editingSource.value),
+    ...(existing ?? {}),
     name: form.name,
     description: form.description,
     storage: isLocal ? 'local' : 'online',
@@ -1716,6 +1869,10 @@ function saveSource() {
     kind: form.kind,
     provider: isLocal ? 'local' : (form.provider || detected.provider),
     externalId: isLocal ? '' : (form.externalId || detected.externalId),
+    libraryMeta: {
+      ...(existing?.libraryMeta || {}),
+      startTime: isLocal ? 0 : (detected.startTime || 0)
+    },
     // Noch nicht mit Enter bestätigten Freitext mitnehmen.
     category: resolveCategory(form.category || formCategoryInput.value)
   })
@@ -1757,11 +1914,16 @@ function youTubeVideoForSource(source) {
     return null
   }
 
+  const startTime = normalizeYouTubeStartTime(source.libraryMeta?.startTime) ||
+    extractYouTubeStartTime(source.url)
+  const rawUrl = source.url || youtubeWatchUrl(youtubeId, startTime)
+
   return {
     id: source.id,
     name: source.name,
     youtubeId,
-    url: source.url
+    url: withYouTubeStartTime(rawUrl, startTime),
+    startTime
   }
 }
 
@@ -1846,6 +2008,70 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.sources-page :deep(.hgc-fade-separator) {
+  display: none;
+}
+
+/* Volle Kartenbreite ohne Außen-Padding: Filter, Baum und Liste laufen
+   bündig bis an die Kartenränder wie in Video-/Musikbibliothek. */
+.sources-page__body {
+  min-width: 0;
+}
+
+/* Feste Abschnittshöhe wie die Video Library: Baum und Quellenliste
+   scrollen intern statt die Seite zu verlängern; q-mt-sm bleibt als
+   kleiner Abstand über der Liste erhalten. */
+.sources-page__body :deep(.sources-page__layout) {
+  height: 50vh;
+  min-height: 280px;
+}
+
+.sources-page__body :deep(.sources-page__layout .library-layout__main) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sources-page__body :deep(.sources-page__layout .library-layout__tree) {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.sources-page__body :deep(.sources-page__layout .sources-page__list) {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+
+@media (max-width: 1023.98px) {
+  .sources-page__body :deep(.sources-page__layout > .library-tree-resizer) {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .sources-page__body :deep(.sources-page__layout) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sources-page__body :deep(.sources-page__layout .library-layout__main) {
+    flex: 1 1 auto;
+    height: auto;
+  }
+
+  .sources-page__body :deep(.sources-page__layout .library-layout__tree) {
+    flex: 0 1 auto;
+    max-height: 240px;
+  }
+}
+
+
+
 .source-dialog {
   width: 100%;
   max-width: 520px;
@@ -1854,17 +2080,6 @@ onMounted(async () => {
 .source-add-menu {
   width: 360px;
   max-width: 90vw;
-}
-
-/* Quadratisch, exakt so hoch wie das dense Suchfeld (40 px),
-   nur leicht abgerundet statt rund. */
-.source-add-btn {
-  flex: 0 0 40px;
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 6px;
 }
 
 .source-filter-select {
@@ -1910,7 +2125,7 @@ onMounted(async () => {
 .source-item-side {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
 .source-date {

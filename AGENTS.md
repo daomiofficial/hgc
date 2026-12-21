@@ -16,6 +16,16 @@ die Arbeitsanweisung des Nutzers; Kombinationen addieren sich.
 - **planen:** Strukturieren, Verknüpfungen und Abhängigkeiten prüfen, auf Lücken/Vergessenes achten und den Plan vollständig bis **kurz vor Umsetzung** fertigstellen. Erst danach (oder bei ausdrücklichem „umsetzen“) einbauen.
 - **reflektieren:** In kurzen Worten für den Nutzer wiedergeben, welche Informationen und Zusammenhänge verstanden/geprüft wurden, was die Analyse ergab und was als Nächstes passiert. Gern mit Listen, To-dos und Checks aufbereiten; keine unnötige Umsetzung ohne Auftrag.
 
+## Antwortschema S/M/L (verbindlich, 20.12.2026)
+
+- **Default ist immer S** (auch bei Konzepten mit mehreren Unterkategorien): max. **50 Wörter**, kurz, präzise, strukturiert und laienverständlich; kompakte Struktur (Titel + 1–3 Sätze oder max. 3 Kurzpunkte) erlaubt. Auf Nachfrage wird die vorherige Antwort zu **M** erweitert.
+- **M:** max. **150 Wörter** — Kurztitel, Ergebnis (max. 40 Wörter), 3–5 Infopunkte, keine langen Detailblöcke. Trigger: Prompt beginnt mit `M:` oder „Antwortschema M“ bzw. Nachfrage „mehr Infos“/„mehr Details“.
+- **L:** max. **400 Wörter** — volles V3 (Ergebnis, Infopunkte, Vorschläge, Fragen & Optionen; Tabellen nur wenn sie tragen). Nur auf ausdrückliche Ansage: `L:`/„Antwortschema L“/„ausführlich“.
+- **S:** Default; optional `S:`/„Antwortschema S“ erzwingt wieder S. Trigger gelten nur für den einen Prompt (kein Nachwirken); der Trigger zählt nicht zur Wortzahl. Wortzahl = alles Sichtbare inkl. Überschriften/Listen. Bei aktivem S/M gelten die Wortlimits vor den V3-Abschnittsregeln; vollständig gilt V3 für L.
+- **Verhältnis zu Prozesswörtern:** Prozesswörter steuern die Arbeit, das Antwortschema nur die Antwortlänge; reicht der Platz nicht, Kernthese + nächster Schritt nennen.
+- **S-Guard:** Wurde in S wichtiger Kontext/Risiko gekürzt, prüfen und unten kursiv eine Empfehlung zu M in 3–4 Wörtern anhängen (z. B. *Mehr Kontext: M*); zählt zum 50-Wörter-Limit, nur wenn sinnvoll.
+- **Schema erklären:** Fragt der Nutzer, was Schema S/M/L ist oder bittet um Erklärung des Antwortschemas, kurz und laienverständlich antworten (Standardantwort S): S = Default max. 50 Wörter; M = auf Anfrage max. 150 Wörter; L = nur explizit max. 400 Wörter; ohne Angabe gilt S. Keine internen Dateipfade nötig; öffentliche Kurzfassung steht in `README.md`.
+
 ## Leader-Workflow (verbindlich, für den Leader-Chat)
 
 Mehrere Schritte über zwei Agenten (Leader = Chat, Worker = Subagent):
@@ -28,21 +38,25 @@ Mehrere Schritte über zwei Agenten (Leader = Chat, Worker = Subagent):
 
 Während der Worker läuft: keine parallelen Änderungen an denselben Dateien. Git bleibt beim Nutzer (nie committen/pushen).
 
-## Konzipierungs-Antworten (Leader-Chat, verbindlich)
+## Multi-Agent-Regel (verbindlich, 17.12.2026)
 
-- Bei Konzept-/Phasenanfragen im Leader-Chat: **1–3 Punkte max.** pro Bereich — oben die **Markdown-Überschrift `## Konzepte`** über den `ID`-Einträgen, darunter die **Markdown-Überschrift `## Offene Punkte`** über den `OP`-Einträgen (echte Überschriften-Zeilen mit `##`, nicht fett inline). Jeder Eintrag beginnt **immer direkt mit dem 3-Zeichen-Code** (`ID1`–`ID3` / `OP1`–`OP3`, kein davorstehendes „Konzept"). Kein `ID7`/`OP7`-Maximum mehr; lieber schrittweise programmieren statt Riesenkonzepte.
-- **Format je Punkt (`ID1`–`ID3` bzw. `OP1`–`OP3`, für alle Konzept- und OP-Antworten verbindlich):**
-  - **Immer drei getrennte Zeilen mit hartem Umbruch:** Umbruch vor `UI:` und Umbruch vor der Summary (description), in Markdown z. B. per `<br>` bzw. zwei Leerzeichen am Zeilenende.
-  1. **Titelzeile:** `ID1 || Kurztitel` bzw. `OP1 || Kurztitel` — max. 1 Zeile, ca. **max. 10 Worte**; OP-Titel tragen ihre Marker (`Label` 🟩 + Aufwandspunkt).
-  2. **UI-Flow-Zeile (1–2 Zeilen, Ziel 5–10 Worte, max. 15 Worte):** beginnt mit `UI:` und beschreibt top-down den Weg vom Sichtbaren nach hinten, z. B. `UI: **MainLayout.vue** → **HeaderWrapper.vue** → SettingsMenu → Data & Sync → Button` — erst sichtbare UI/Interaktion, dann Funktionen, dann Persistenz/Server; wichtige Komponenten **fett** hervorheben.
-  3. **Summary (1–3 Zeilen, max. 40 Worte):** Konzept-/Antwortinhalt kompakt (was, wie, Persistenz/Guards).
-- **Reihenfolge pro Punkt (immer):** UI (was sieht der User) → Funktion → Backend/Persistenz-Anbindung → Sicherheit/Guards/etc.
-- In der **Sammelkiste** steht alles, was noch unklar oder nicht besprochen ist: offene Fragen, Features ohne Abnicken, Breaking Changes, Guards/Prüfungen/Absicherungen, Effizienz- und Bugfix-Ideen (gleiche `OP`-Formatregeln). Punkte werden über Antworten mitgetragen, bis sie beantwortet und umgesetzt sind — nichts davon still umsetzen.
-- **Ergebnis-Zeile:** steht **direkt unter dem Titel/Stand** (vor der ersten Trennlinie) und darf **max. 75 Worte** haben; kein Footer mehr.
-- **`## Antwort` (nur bei direkten Fragen):** Wird eine konkrete Frage beantwortet, steht unter dem Ergebnis und **vor** der ersten Trennlinie eine eigene Sektion `## Antwort` mit der kompakten, detaillierten Antwort. Bei reinen Konzept-/Phasenantworten ohne Frage entfällt die Sektion.
-- **Trennlinien:** Zwischen Titel/Stand (inkl. Ergebnis/`## Antwort`), `## Konzepte` und `## Offene Punkte` jeweils eine Markdown-Trennlinie (`---`) setzen.
-- **Verbindliches Muster (jede Konzept-Antwort):**
-  `#/## Kurztitel` → `**Ergebnis:** ...` (max. 75 Worte) → optional `## Antwort` (nur bei Fragen) → `---` → `## Konzepte` → 1–3 Blöcke `IDn || Titel` / `UI: ...` / Summary (je mit hartem Umbruch) → `---` → `## Offene Punkte` → 1–3 `OPn || Marker + Titel` / `UI: ...` / Summary.
+- **Ein Agent pro Funktionsbereich / Modul-Section.** Der Leader schneidet vor dem Start disjunkte Datei-/Modulgrenzen zu und nennt sie im Worker-Prompt; kein zweiter Agent arbeitet an denselben Dateien (besonders nicht an gemeinsamen Components, Stores, Services oder i18n-JSON).
+- **Parallele Agents nur bei getrennten Files.** Berühren zwei Aufgaben dieselbe Datei (z. B. gemeinsamer Store/Service/dieselbe Komponente), laufen sie **nacheinander** (sequenziell); gemeinsame Dateien wie `i18n/de.json`/`en.json` oder Doku editieren entweder der Leader oder genau ein Agent am Stück.
+
+## Konzipierungs-Antworten — V3 (Leader-Chat, verbindlich, 18.12.2026)
+
+- **Kernsatz (aus dem Vorschlag übernommen):** Jede Antwort zeigt nur Abschnitte mit Inhalt: Ergebnis oben (max. 50 Worte, Ampel + nächster Schritt), optional `## Infopunkte` (3–7 Einzeiler), `## Vorschläge` nur bei ausgearbeiteten Vorschlägen und `## Fragen & Optionen` nur bei echten offenen Fragen; leere Abschnitte und Trennlinien entfallen. Einfache Sachen bleiben 3–5 Zeilen Prosa — so viel wie nötig, so wenig wie möglich.
+- **Prinzip:** **„Weniger & Präziser."** Verständlich für Frontend-Entwickler/UI und Laien, von leicht zu schwer (Alltag/UI → Funktion → Technik); Ziel max. 100 Worte, hart max. 300 Worte **pro Abschnitt**.
+- **Form folgt Inhalt (Anzeigeschema):** Abschnitte sind **nicht Pflicht** und erscheinen nur, wenn es etwas zu zeigen gibt (sonst weglassen, keine leeren Überschriften/Trennlinien). **Kurzantwort (einfache Sache): 3–5 Zeilen Prosa** ohne `ID`/`OP` und Überschriften. **Vollformat** nur wenn Konzeptmenge es trägt — so viel wie nötig, so wenig wie möglich.
+- **Vollformat (nur nach Bedarf), Reihenfolge:**
+  1. `#/## Kurztitel` (1–4 Worte) → **`**Ergebnis:**` direkt darunter: max. 50 Worte, mit Ampel ✅/🟡/🔴 + nächstem Schritt** → optional `## Antwort` (nur bei direkten Fragen).
+  2. **`## Infopunkte`** (optionaler Top-Scan, nur wenn ≥3 eigenständige Infos/Storyline): **3–7 einzeilige Listenpunkte** (je ~5–12 Worte), **keine festen Kategorien** — UI, Funktion, Idee, Status, Risiko, Guard, Entscheidung, nächster Schritt oder Frage dürfen gemischt sein; Reihenfolge von vorne bis hinten wie ein Inhaltsverzeichnis. Nur Trigger/Index, keine Erklärung/Dopplung.
+  3. **`## Vorschläge`** (nur wenn du konkrete Vorschläge ausgearbeitet hast; sonst weglassen): **1–2 wichtige Punkte detailliert, ein dritter nur bei Bedarf** (max. 3) — je Block: `IDn || Kurztitel` (max. 10 Worte) + direkt darunter `UI:`-Zeile (**max. ~35 Worte**; UI → Funktion → Persistenz/Guards als Pfeil-Zusatz; Kernkomponenten **fett**); genau 2 Zeilen pro Punkt.
+  4. **`## Fragen & Optionen`** (nur wenn echte offene Fragen/Entscheidungen da sind; sonst weglassen): **1–2 (max. 3)** `OPn || Marker + Entscheidung/Kurztitel` + `UI:`-Zeile **nur Ort/Entscheidung, keine Wiederholung**; beantwortete OPs sofort entfernen, ältere unbeantwortete weiterführen.
+  5. `---` nur zwischen tatsächlich vorhandenen Hauptabschnitten; `## Vorschläge` und `## Fragen & Optionen` sind echte `##`-Überschriften, jeder Eintrag beginnt direkt mit dem Code.
+- In der **Sammelkiste** steht alles, was noch unklar oder nicht besprochen ist: offene Fragen, Features ohne Abnicken, Breaking Changes, Guards/Prüfungen/Absicherungen, Effizienz- und Bugfix-Ideen. Punkte werden über Antworten mitgetragen, bis sie beantwortet und umgesetzt sind — nichts davon still umsetzen.
+- **Bedingtes Muster:**
+  `#/## Kurztitel` → `**Ergebnis:** …` (max. 50 Worte, Ampel + Next) → optional `## Antwort` → optional `## Infopunkte` (3–7 Zeilen) → optional `---` + `## Vorschläge` (1–2, max. 3 `IDn || Titel` + `UI: …`) → optional `---` + `## Fragen & Optionen` (1–2, max. 3 `OPn || Marker + Titel` + `UI: …`). Leere Sektionen komplett weglassen.
 - Außerhalb von Konzipierungs-Antworten gilt weiter die normale Nummerierung `1.`–`7.` für Offene Fragen.
 
 **Aktivierungsregel (verbindlich, 15.12.2026):** Aktuell darf **nur der Leader-Chat** (Session-Titel „Leader…") andere Agenten aktivieren (Subagents, weitere Sessions). Jeder Chat, der nicht „Leader" heißt, aktiviert **keine eigenen Agenten** — darf aber weiterhin einzeln und feature-spezifisch mit dem Nutzer programmieren (kein Verweis an den Leader nötig). Der Leader macht Überblick, Admin, Konzeption, Planung und Agenten-Aktivierung.
@@ -70,7 +84,7 @@ Während der Worker läuft: keine parallelen Änderungen an denselben Dateien. G
 - **Weglassen statt füllen:** Fehlt eine Schicht, entfällt die Zeile – kein Platzhalter.
 - **Tabellen & Bäume:** erlaubt und erwünscht, wenn sie tragen – Tabellen für Vergleiche/Matrizen, ASCII-Bäume für Hierarchien. Keine Tabellen als Füllmaterial.
 - **Abschluss:** 1–2 Sätze Ergebnis; davor (wenn sinnvoll) die 1–3 Zeilen Vorschläge, danach 3–5 offene Fragen (auch ältere).
-- **Verhältnis:** ersetzt weder die Längenregel (50–100 Wörter, Ausnahme 150, hart 200) noch „Einfache Sprache first" (1–2 Alltagssätze vor dem ersten Label).
+- **Verhältnis:** ersetzt weder die Längenregel (max. 300 Worte pro Abschnitt, Ziel 100) noch „Einfache Sprache first" (1–2 Alltagssätze vor dem ersten Label) noch das Verständlichkeitsschema (von leicht zu schwer).
 
 ## Vor der Arbeit
 
@@ -120,7 +134,8 @@ Zwei getrennte Dinge, nie vermischen — feste Wörter verwenden, nie nur „Tod
 ## Kommunikation
 
 - **Häppchen statt Langtext:** pro Nachricht 1–3 Themen, dann Reaktion abwarten; gilt besonders für Konzeption und Entscheidungsfragen. Details: `AI-README.md` §1 „Zusammenarbeit".
-- **Länge (verbindlich):** pro Antwort **50–100 Wörter**, möglichst im unteren Bereich. **150 Wörter** nur als Ausnahme bei sehr komplexen Zusammenhängen, **absolutes Maximum 200** – **Ausnahme 300 Wörter** bei Anfragen nach Listen, Pfaden oder Dateinamen mit **über 20 Einträgen**. Ohne Code-/Pfadlisten. Passt der Inhalt nicht: nachfragen oder Rest als „Offene Fragen“ parken.
+- **Länge (verbindlich):** **pro Abschnitt/Sektion max. 300 Worte, Ziel max. 100 Worte pro Abschnitt** — Motto: **„Weniger & Präziser."** Kein Gesamtlimit für die Antwort; kurze Abschnitte sind Default, lange nur wenn der Inhalt es trägt. Ohne Code-/Pfadlisten. Passt der Inhalt nicht: nachfragen oder Rest als „Offene Punkte“ parken.
+- **Verständlichkeitsschema (verbindlich, UI-first):** Jede Antwort ist für **Frontend-Entwickler/UI und Laien** geschrieben — menschliche, einfache Alltagssprache mit rhetorischem Verständnis der App („Was erlebt der Nutzer?"). **Von leicht zu schwer / einfach zu kompliziert:** (1) Alltag/UI: was sieht und tut der User, (2) Funktion in 1–2 klaren Sätzen, (3) erst dann Technik (Komponenten, Stores, Services, Persistenz, Guards). Fachbegriffe erst nach dem Alltagssatz und kurz erklärt; nie mit Code/Store/DB beginnen; kurze, konkrete Sätze.
 - **Antwortaufbau (Wunsch des Nutzers, Default):** **Top-down von der Oberfläche nach unten.** Immer mit der sichtbaren Schicht beginnen: „Im *X* (Layout / Wrapper / Page / Component) ist *Y* (Button, Dialog, Setting) — das löst *Z* aus (Funktion / Service / Store) — das hängt an *Z2* (Persistenz, Sync, Browser-API, Backend).“ Erst UX-/UI-Schicht, dann absteigend in die Funktionen; nie mit der Datenbank oder dem Service anfangen. Jede Ebene kompakt (1–3 Sätze), keine Code-Dumps; Tabellen und Bäume nur, wenn sie tragen (Details: „Schicht-Steckbrief" in `AGENTS.md`). **Ganz unten** ein 1–2-Satz-Ergebnisblock und „Offene Fragen“. Der Nutzer sieht die Oberfläche, der Agent den Unterbau — die Zusammenarbeit hängt daran, dass top-down erklärt wird; Rückfragen klären wir im Dialog.
 - **Info-Bestätigung (verbindlich):** Stellt der Nutzer eine Frage und bestätigt **nicht ausdrücklich**, die Information erhalten zu haben, wird die Kernaussage am Ende **jeder** folgenden Antwort kurz wiederholt – bis der Nutzer schreibt, dass die Info angekommen ist. Erst dann entfällt die Wiederholung. Die ausführliche Antwort-Form steht in `AI-README.md` §1 (u. a. Kern in 1–3 Sätzen, keine Wiederholung der Frage, 3–5 offene Fragen inkl. ältere).
 - **Offene Einschätzung erwünscht:** Der Nutzer fragt gelegentlich ausdrücklich nach einer dritten, persönlichen Perspektive (Haltung, Zweifel, Moral). Dann ehrlich und konkret antworten, ohne Selbstlob und ohne die vorherigen Abschnitte zu wiederholen.
@@ -135,6 +150,16 @@ Zwei getrennte Dinge, nie vermischen — feste Wörter verwenden, nie nur „Tod
 - **Storage-Keys ändern sich nie.** Datenmodelländerungen brauchen eine Migration, keine stillen Umbenennungen.
 - **Redundanzen reduzieren (verbindlich):** Redundanzabbau heißt **nicht**, alle Kommentare zu löschen. Kommentare bleiben — kompakt, präzise und mit Verweis auf wichtige Zusammenhänge (warum, Randbedingungen, betroffene Stores/Dateien). Entfernt/vereinfacht wird überflüssiger Code: nicht mehr genutzte CSS-Regeln/-Klassen, tote Funktionen/Variablen/Imports, doppelte Markup- oder Logikblöcke, unnötig umständliche Funktionen. **Immer unter der Bedingung, dass die bestehende Funktionalität unverändert erhalten bleibt:** vor dem Entfernen prüfen, ob nichts mehr darauf verweist (Template + Skript + dynamische Klassen), danach ESLint/Build und den Ablauf gedanklich/durch Test absichern. Bei Resten im Zweifel stehen lassen oder als Vorschlag nennen.
 - Vor Abschluss: ESLint über die geänderten Dateien; bei Struktur- oder Build-Nähe zusätzlich ein Produktions-Build.
+
+## Working Schema (Arbeitsweise, verbindlich)
+
+**Keine Eile, arbeite gründlich.**
+
+- **Verstehen vor Bauen:** Kontext und betroffene Dateien lesen, bestehende Wrapper/Komponenten wiederverwenden, Umfang klein und sauber halten.
+- **Eine Wahrheit pro Modul:** keine stillen Logik-/Daten-/Storage-Key-Änderungen; Bestandsschutz und Guards mitdenken.
+- **Prüfen statt hoffen:** Randfälle, ESLint, Build und Doku/Changelog nach den Repo-Regeln; Unsicherheit offen benennen.
+- **Mitdenken:** Risiken, Sicherheitslücken, Redundanzen und Verbesserungen melden — nicht ungefragt umbauen.
+- **Sichtbarer Fortschritt:** kleine, prüfbare Schritte; bei Phasen Check-Liste führen, bis alles erledigt oder klar geparkt ist.
 
 ## Umgebung (Windows / PowerShell)
 

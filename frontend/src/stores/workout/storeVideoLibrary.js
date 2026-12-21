@@ -266,6 +266,11 @@ export const useStoreVideoLibrary = defineStore(
         ? next.impact
         : 'medium'
 
+      const rating = Math.round(Number(next.rating))
+      next.rating = Number.isFinite(rating)
+        ? Math.min(5, Math.max(0, rating))
+        : 0
+
       return next
     }
 
@@ -576,6 +581,7 @@ export const useStoreVideoLibrary = defineStore(
       durationRange.value = {...selectedDurationRangePreset}
       selectedCategory.value = selectedCategoryPreset
       selectedSort.value = selectedSortOptionPreset
+      localVideosOnly.value = false
       sortDirection.value = selectedSortDirectionPreset
 
       sourcesStore.sources = sourcesStore.sources.filter(
@@ -776,6 +782,17 @@ export const useStoreVideoLibrary = defineStore(
       } else if (!current.sourceId) {
         return
       }
+    }
+
+    function setVideoRating(id, rating) {
+      const video = findVideoById(id)
+
+      if (!video) {
+        return
+      }
+
+      const nextRating = Math.min(5, Math.max(0, Math.round(Number(rating) || 0)))
+      updateVideo({...video, rating: nextRating})
     }
 
     function deleteVideo(id) {
@@ -1190,6 +1207,7 @@ export const useStoreVideoLibrary = defineStore(
 
       addVideo,
       updateVideo,
+      setVideoRating,
       deleteVideo,
       createPlaylist,
       renamePlaylist,

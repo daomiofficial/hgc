@@ -2,6 +2,7 @@
   <div
     ref="videoContainer"
     class="video-container"
+    tabindex="-1"
     :class="[
       fullscreenBorderClass,
       {
@@ -428,7 +429,10 @@ import {fileSystemService} from '@/services/files/fileSystemService'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {i18n} from '@/boot/i18n'
 import {useStoreConfig} from '@/stores/storeConfig'
-import {extractYouTubeId} from '@/utils/youtube'
+import {
+  extractYouTubeId,
+  normalizeYouTubeStartTime
+} from '@/utils/youtube'
 import {useMusicPlayer} from '@/composables/useMusicPlayer'
 import {
   isActiveVideoPlayer,
@@ -904,7 +908,8 @@ const playbackKey = computed(() => {
   return [
     video.id ?? '',
     extractYouTubeId(video.youtubeId || video.id) ?? '',
-    video.localFilePath ?? ''
+    video.localFilePath ?? '',
+    normalizeYouTubeStartTime(video.startTime ?? video.video?.startTime) ?? 0
   ].join('|')
 })
 
@@ -921,13 +926,8 @@ watch(
     await playVideo(props.video)
     await nextTick()
 
-    // fokus player after video change
-    if (localVideo.value) {
-      localVideo.value.focus({ preventScroll: true })
-    } else {
-      const iframe = videoContainer.value?.querySelector('iframe')
-      iframe?.focus()
-    }
+    // Fokus auf den Player (nie auf den YouTube-iframe: der schluckt F/M/…).
+    focusPlayer()
   }
 )
 
@@ -948,11 +948,33 @@ watch(isFullscreen, value => emit('fullscreen-change', value))
 
 // region FUNCTIONS
 /**
+ * Startzeitpunkt aus der Videoquelle (z. B. YouTube-Link mit `t=245s`).
+ * Greift nur, wenn kein expliziter `startTime`-Prop (Mini/Rückkehr) gesetzt ist.
+ */
+function intrinsicVideoStartTime() {
+  const video = props.video
+
+  return normalizeYouTubeStartTime(
+    video?.startTime ?? video?.video?.startTime
+  )
+}
+
+function requestedStartTime() {
+  const explicit = Number(props.startTime)
+
+  if (Number.isFinite(explicit) && explicit > 0) {
+    return explicit
+  }
+
+  return intrinsicVideoStartTime()
+}
+
+/**
  * Setzt die Startposition (Mini-Player) auf ein `<video>`-Element. Läuft
  * erst, wenn die Metadaten da sind – sonst wird der Seek ignoriert.
  */
 function applyStartTime(element) {
-  const start = Number(props.startTime)
+  const start = requestedStartTime()
 
   if (!element || !Number.isFinite(start) || start <= 0) {
     return
@@ -1272,8 +1294,15 @@ async function playVideo(video) {
   try {
     youtubePlayer.setPlaybackRate(props.playbackRate)
 
-    // Startposition: `startTime` (Mini) oder die Rückkehr-Position.
-    const startAt = Math.max(0, Number(props.startTime) || 0, pendingSeek)
+    // Startposition: explizite Position (Mini/Rückkehr) hat Vorrang vor dem
+    // in der Videoquelle gespeicherten YouTube-Startzeitpunkt.
+    const explicitStart = Math.max(
+      Number(pendingSeek) > 0 ? Number(pendingSeek) : 0,
+      Number(props.startTime) > 0 ? Number(props.startTime) : 0
+    )
+    const startAt = explicitStart > 0
+      ? explicitStart
+      : intrinsicVideoStartTime()
 
     pendingSeek = 0
 
@@ -1715,6 +1744,28 @@ watch(isPlaying, playing => {
     closeMiniPlayer()
   }
 })
+
+// Auto-Mini übernimmt die Tastatur: Fokus aus einem YouTube-iframe holen
+// (dort ankommende Tasten erreichen das Fenster nicht) und Player aktiv halten.
+watch(autoMiniDocked, async docked => {
+  if (!docked) {
+    return
+  }
+
+  setActiveVideoPlayer(playerInstanceId)
+  await nextTick()
+
+  const container = videoContainer.value
+  const active = document.activeElement
+
+  if (
+    container &&
+    active instanceof HTMLIFrameElement &&
+    container.contains(active)
+  ) {
+    container.focus({preventScroll: true})
+  }
+})
 // endregion
 
 // region CONTROLS
@@ -1809,6 +1860,20 @@ function handleKeyboardShortcuts(event) {
     return
   }
 
+  const key = event.key.toLowerCase()
+
+  // F = Vollbild dieses Players: im Vollbild immer verlassen (auch ohne
+  // aktives Video-Medium/Fokus, z. B. bei Fokus in einem Menü) und im
+  // Auto-Mini auch dann, wenn der Seitenfokus woanders liegt.
+  if (
+    key === 'f' &&
+    (isFullscreen.value || (props.autoMini && autoMiniDocked.value))
+  ) {
+    event.preventDefault()
+    togglePlayerFullscreen()
+    return
+  }
+
   // Tasten des Players: nur wenn dieses Video das aktive Medium ist (oder
   // Fokus hat) – sonst würde z. B. „M“ beim bloßen Überfahren auch den Ton
   // des offenen Audio-Players schalten.
@@ -1818,8 +1883,6 @@ function handleKeyboardShortcuts(event) {
   ) {
     return
   }
-
-  const key = event.key.toLowerCase()
 
   // M = Mute / Unmute
   if (key === 'm') {
@@ -2370,11 +2433,20 @@ function clearPlayerFullscreenLayout() {
 }
 
 function focusPlayer() {
-  if (localVideo.value) {
-    localVideo.value.focus()
-  } else {
-    videoContainer.value?.querySelector('iframe')?.focus()
+  if (!videoContainer.value) {
+    return
   }
+
+  // Lokales Video außerhalb des Vollbilds behält seinen nativen Fokus.
+  // Im Vollbild und bei YouTube immer den Container fokussieren:
+  // YouTube-iframes schlucken Tastendrücke (F/M/C/Ziffern erreichen das
+  // Fenster nicht), der Container mit tabindex="-1" reicht sie weiter.
+  if (localVideo.value && !isFullscreen.value) {
+    localVideo.value.focus({preventScroll: true})
+    return
+  }
+
+  videoContainer.value.focus?.({preventScroll: true})
 }
 
 async function unlockOrientation() {
@@ -2819,6 +2891,7 @@ function holdControls(value) {
   background: black;
   overflow: hidden;
   container-type: inline-size;
+  outline: none;
 }
 
 .video-container__stage {

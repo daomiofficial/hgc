@@ -17,6 +17,7 @@ import {getCssVar, setCssVar} from "quasar";
 // TODO Dark/Light getrennt: Dark wieder importieren, wenn der zweite Modus aktiv wird.
 
 import {STORAGE_KEYS} from '@/services/storage/storageKeys'
+import {DEFAULT_QUICK_ACCESS_ITEMS, normalizeQuickAccessItems} from '@/data/quickAccessTools'
 import {storageService} from '@/services/storage/storageService'
 import {headerGradientIds, resolveHeaderGradient} from '@/data/headerGradients'
 import {normalizeHeaderModeId} from '@/data/headerModes'
@@ -115,6 +116,17 @@ export const useStoreConfig = defineStore(
       // Musikbibliothek: Seite breit (WrapperCard width="full") statt 800 px.
       musicLibraryWide: false,
 
+      // Video-/Sources-Bibliothek: schmale (800 px) ↔ weite Ansicht.
+      videoLibraryWide: false,
+      sourcesLibraryWide: false,
+
+      // Video-/Sources-Bibliothek: Baum-Breite (0 = automatisch ein Drittel)
+      // für Schmal- und Breit-Modus (pro Gerät).
+      videoLibraryFolderWidth: 0,
+      videoLibraryWideWidth: 0,
+      sourcesLibraryFolderWidth: 0,
+      sourcesLibraryWideWidth: 0,
+
       // Musikbibliothek: Ordnerbaum-Breite im Breit-Modus (px, 0 = auto 1/3).
       musicLibraryWideWidth: 0,
 
@@ -123,6 +135,33 @@ export const useStoreConfig = defineStore(
 
       // Musikbibliothek: zuletzt offener Tab ('tracks' | 'playlists', pro Gerät).
       musicLibraryTab: 'tracks',
+
+      // Bibliotheks-Listen (Musik/Video/Sources): 'standard' = mit Tags,
+      // 'compact' = ohne Tag-Zeile, engere Zeilen (pro Gerät).
+      libraryListView: 'compact',
+
+      // Musikbibliothek: zwei Titel pro Zeile statt einem (gerätespezifisch,
+      // Default aus). Ab ≤600 px fällt die Liste auf eine Spalte zurück.
+      musicLibraryTwoPerRow: false,
+
+      // Musikbibliothek: in der 2er-Ansicht die linke Spalte horizontal
+      // spiegeln (nur wirksam mit musicLibraryTwoPerRow; Default aus).
+      musicLibraryMirrorLeftColumn: false,
+
+      // Video-/Sources-Bibliothek: generische 2-pro-Zeile-Optionen
+      // (Musik nutzt weiter die musicLibrary*-Keys).
+      libraryListTwoPerRow: false,
+      libraryListMirrorLeftColumn: false,
+
+      // Listen-Infos neben dem Thumbnail: 'top' (Default) oder 'center'.
+      libraryListInfoAlign: 'top',
+
+      // Bibliotheks-Listen: automatisch zum aktiven/ausgewählten Eintrag
+      // springen (Default aus = Liste zeigt immer ihren Anfang).
+      libraryListAutoJump: false,
+
+      // Video-Liste: lokale Badges als Text-Badge (Default) oder nur Icon.
+      libraryListLocalBadgeIcon: false,
 
       // Musik-Seite: bevorzugte Bühne ('cover' | 'video'). Global für die
       // Music-Page; betrifft nur Titel mit Videoquelle.
@@ -271,6 +310,15 @@ export const useStoreConfig = defineStore(
       // Gerätespezifisch, Default = User-View.
       showDevTools: false,
 
+      // Lifestyle-Menü: Toolbar-Zeile (Musik/Videos/Einstellungen)
+      // unten (Footer, Default) oder oben (Header).
+      lifestyleToolbarTop: false,
+
+      // Quick-Access-Toolbar: aktive Einträge (Default Musik + Videos) und
+      // Labels an/aus (Icon-only).
+      quickAccessItems: {...DEFAULT_QUICK_ACCESS_ITEMS},
+      quickAccessLabels: true,
+
       // Bibliothekssuche: Quellen-Toggles (gerätespezifisch).
       librarySearchSources: {
         trees: true,
@@ -412,12 +460,22 @@ export const useStoreConfig = defineStore(
 
       // Musikbibliothek: breite Seite (Default schmal).
       settings.musicLibraryWide = settings.musicLibraryWide === true
+      settings.videoLibraryWide = settings.videoLibraryWide === true
+      settings.sourcesLibraryWide = settings.sourcesLibraryWide === true
 
       // Breit-Modus: gespeicherte Baum-Breite (0 = automatisch ein Drittel).
-      const wideWidth = Number(settings.musicLibraryWideWidth)
-      settings.musicLibraryWideWidth = Number.isFinite(wideWidth) && wideWidth > 0
-        ? Math.min(2000, Math.max(200, Math.round(wideWidth)))
-        : 0
+      const normalizeTreeWidth = value => {
+        const width = Number(value)
+        return Number.isFinite(width) && width > 0
+          ? Math.min(2000, Math.max(200, Math.round(width)))
+          : 0
+      }
+
+      settings.musicLibraryWideWidth = normalizeTreeWidth(settings.musicLibraryWideWidth)
+      settings.videoLibraryFolderWidth = normalizeTreeWidth(settings.videoLibraryFolderWidth)
+      settings.videoLibraryWideWidth = normalizeTreeWidth(settings.videoLibraryWideWidth)
+      settings.sourcesLibraryFolderWidth = normalizeTreeWidth(settings.sourcesLibraryFolderWidth)
+      settings.sourcesLibraryWideWidth = normalizeTreeWidth(settings.sourcesLibraryWideWidth)
 
       settings.musicLastPlaylistId = typeof settings.musicLastPlaylistId === 'string'
         ? settings.musicLastPlaylistId.trim()
@@ -425,6 +483,26 @@ export const useStoreConfig = defineStore(
 
       settings.musicLibraryTab =
         settings.musicLibraryTab === 'playlists' ? 'playlists' : 'tracks'
+
+      settings.libraryListView =
+        settings.libraryListView === 'standard' ? 'standard' : 'compact'
+
+      settings.quickAccessItems = normalizeQuickAccessItems(settings.quickAccessItems)
+      settings.quickAccessLabels = settings.quickAccessLabels !== false
+
+      // Musikbibliothek: 2-pro-Zeile + Spiegelung der linken Spalte.
+      settings.musicLibraryTwoPerRow = settings.musicLibraryTwoPerRow === true
+      settings.musicLibraryMirrorLeftColumn =
+        settings.musicLibraryMirrorLeftColumn === true
+
+      // Video-/Sources-Bibliothek: gleiche Optionen, eigene Keys.
+      settings.libraryListTwoPerRow = settings.libraryListTwoPerRow === true
+      settings.libraryListMirrorLeftColumn =
+        settings.libraryListMirrorLeftColumn === true
+      settings.libraryListInfoAlign =
+        settings.libraryListInfoAlign === 'center' ? 'center' : 'top'
+      settings.libraryListAutoJump = settings.libraryListAutoJump === true
+      settings.libraryListLocalBadgeIcon = settings.libraryListLocalBadgeIcon === true
 
       settings.musicPreferredMedia =
         settings.musicPreferredMedia === 'video' ? 'video' : 'cover'

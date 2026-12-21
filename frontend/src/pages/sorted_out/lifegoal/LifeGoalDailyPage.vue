@@ -1,9 +1,9 @@
 <template>
-<card-layout>test</card-layout>
+<wrapper-card>test</wrapper-card>
 </template>
 
 <script setup>
 // components
-import CardLayout from '@/components/wrapper/WrapperCard.vue'
+import WrapperCard from '@/components/wrapper/WrapperCard.vue'
 
 </script>

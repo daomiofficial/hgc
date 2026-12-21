@@ -33,6 +33,8 @@
         searchable
         :search="librarySearch"
         :search-open="librarySearchOpen"
+        :search-types="['video']"
+        :search-placeholder="$t('videoLibraryFilter.searchPlaceholder')"
         @update:local-only="value => storeVideoLibrary.setLocalVideosOnly(value)"
         @update:search="librarySearch = $event"
         @update:search-open="librarySearchOpen = $event"
@@ -42,15 +44,8 @@
           :sort="storeVideoLibrary.selectedSort"
           default-sort="Category"
           :sort-direction="storeVideoLibrary.sortDirection"
-          searchable
-          :search="librarySearch"
-          :search-open="librarySearchOpen"
-          :search-types="['video']"
-          :search-placeholder="$t('videoLibraryFilter.searchPlaceholder')"
           @update:sort="storeVideoLibrary.setSelectedSort($event)"
           @update:sort-direction="storeVideoLibrary.setSortDirection($event)"
-          @update:search="librarySearch = $event"
-          @update:search-open="librarySearchOpen = $event"
           @reset="resetFilters"
         >
           <template #filters>

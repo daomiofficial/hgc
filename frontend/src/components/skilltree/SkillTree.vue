@@ -9986,6 +9986,8 @@ const flowNodes = computed(() => {
   const nodeOrder = new Map(
     nodes.value.map((node, index) => [node.id, index])
   )
+  const selectedFocusId = selectedNode.value?.id ?? null
+  const zoomFocusId = zoomFocusNodeId.value
 
   const skillNodes = nodes.value.map(node => {
     const size = nodeDimensions.value[node.id] || DEFAULT_NODE_SIZE
@@ -10035,7 +10037,11 @@ const flowNodes = computed(() => {
 
     foldedDescendants.sort((a, b) => a.order - b.order)
 
-    const heat = heatMap.get(node.id)
+    // Ausgewählte Skills bleiben in normaler Ansicht: Der Hervorhebungs-/
+    // Fokusfilter (Glow/Fade/Ring) wirkt nur auf nicht ausgewählte Nodes.
+    const isDetailSelected = selectedFocusId === node.id ||
+      zoomFocusId === node.id
+    const heat = isDetailSelected ? null : heatMap.get(node.id)
     const hasHeat = heat != null &&
       node.type !== 'header' &&
       node.type !== 'externalLink' &&
@@ -10047,8 +10053,7 @@ const flowNodes = computed(() => {
       // wie im Edit-Modus – rein visuell, ohne Vue-Flow-Selektion.
       class: [
         node.class,
-        selectedNode.value?.id === node.id ||
-        zoomFocusNodeId.value === node.id
+        isDetailSelected
           ? 'detail-selected'
           : '',
         zoomSelectedNodeIds.value.has(node.id)
@@ -10096,8 +10101,7 @@ const flowNodes = computed(() => {
         // Für die Hover-Hervorhebung im Node selbst. Ein normaler Klick
         // (auch Tap) hält die Einklapp-Chevrons sichtbar – wichtig für
         // Node-Typen ohne Detail-Panel (Text/Inhalt/Link/Klasse).
-        detailSelected: selectedNode.value?.id === node.id ||
-          zoomFocusNodeId.value === node.id
+        detailSelected: isDetailSelected
       }
     }
   })

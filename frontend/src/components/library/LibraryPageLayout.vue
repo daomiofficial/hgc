@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div
     class="library-layout"
     :class="layoutClasses"
@@ -8,16 +8,27 @@
       v-if="showTree"
       class="library-layout__tree"
     >
-      <LibraryTree
+      <LibraryTreeWrapper
         :model-value="modelValue"
         :expanded="expanded"
         :sections="sections"
         :section="section"
         :hint="treeHint"
+        :tree-add-label="treeAddLabel"
+        :status-kind="statusKind"
+        :status-label="treeStatusLabel"
         @update:model-value="value => emit('update:modelValue', value)"
         @update:expanded="value => emit('update:expanded', value)"
         @update:section="value => emit('update:section', value)"
+        @add="emit('tree-add')"
       >
+        <template
+          v-if="$slots['tree-add-menu']"
+          #tree-add-menu
+        >
+          <slot name="tree-add-menu" />
+        </template>
+
         <template #footer="slotProps">
           <slot
             name="tree-footer"
@@ -34,7 +45,7 @@
             v-bind="slotProps"
           />
         </template>
-      </LibraryTree>
+      </LibraryTreeWrapper>
     </aside>
 
     <slot
@@ -51,7 +62,7 @@
 <script setup>
 import {computed} from 'vue'
 
-import LibraryTree from '@/components/library/LibraryTree.vue'
+import LibraryTreeWrapper from '@/components/library/LibraryTreeWrapper.vue'
 
 const props = defineProps({
   modelValue: {
@@ -105,13 +116,28 @@ const props = defineProps({
   treeHint: {
     type: String,
     default: ''
+  },
+  // Label/Tooltip für den „+“-Button in der Baum-Kopfzeile (leer = aus).
+  treeAddLabel: {
+    type: String,
+    default: ''
+  },
+  // Ordner-Status (Name + Anzahl) rechts neben dem lokalen Wurzel-Knoten.
+  treeStatusKind: {
+    type: String,
+    default: ''
+  },
+  treeStatusLabel: {
+    type: String,
+    default: ''
   }
 })
 
 const emit = defineEmits([
   'update:modelValue',
   'update:expanded',
-  'update:section'
+  'update:section',
+  'tree-add'
 ])
 
 function cssLength(value) {
@@ -168,16 +194,17 @@ const layoutStyle = computed(() => ({
   border-color: rgba(255, 255, 255, 0.12);
 }
 
+/* Main ist in jeder Breite Flex-Spalte: Die LibraryListWrapper-Liste (und der
+   Track-/Playlist-Scroll in Musik) füllt so die feste Section-Höhe und scrollt
+   intern; ohne --resizable (unter 1024 px/mobil) wuchs sie sonst aus dem
+   overflow:hidden-Bereich heraus und wurde geclippt. Scroll-Chaining am Rand
+   bleibt nativ (Rest scrollt die Seite). */
 .library-layout__main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
-}
-
-.library-layout--resizable .library-layout__main {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  flex: 1 1 auto;
 }
 
 @media (max-width: 700px) {
@@ -195,3 +222,4 @@ const layoutStyle = computed(() => ({
   }
 }
 </style>
+

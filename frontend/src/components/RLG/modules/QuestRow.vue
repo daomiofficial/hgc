@@ -127,11 +127,32 @@
             {{ quest.name }}
           </div>
 
+          <!-- Description: 1 Zeile; „mehr anzeigen“ nur, wenn der Text überläuft -->
           <div
             v-if="quest.description"
-            class="quest-description text-grey-7"
+            ref="descriptionWrapEl"
+            class="quest-description-wrap"
+            :class="{ 'quest-description-wrap--expanded': descriptionExpanded }"
           >
-            {{ quest.description }}
+            <div
+              ref="descriptionEl"
+              class="quest-description"
+              :class="{ 'quest-description--expanded': descriptionExpanded }"
+            >
+              {{ quest.description }}
+            </div>
+            <!-- Nativer Button statt q-btn: Inline-Textlink ohne Button-Polsterung -->
+            <button
+              v-if="descriptionOverflow"
+              type="button"
+              class="quest-description-toggle no-drag"
+              :aria-expanded="descriptionExpanded"
+              @pointerdown.stop
+              @click.stop="toggleDescriptionExpanded"
+              @keydown.stop
+            >
+              {{ descriptionExpanded ? $t('questRow.showLess') : $t('questRow.showMore') }}
+            </button>
           </div>
 
           <!-- Types -->
@@ -311,7 +332,7 @@
 </template>
 
 <script setup>
-import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {VueDraggable} from 'vue-draggable-plus'
 import {Platform, useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
@@ -367,6 +388,14 @@ const isMobile = Platform.is.mobile
 
 // Menü offen halten, auch wenn die Maus die Zeile verlässt
 const menuOpen = ref(false)
+
+// Beschreibung: standardmäßig 1 Zeile; „mehr anzeigen“ nur bei Überlauf.
+const descriptionWrapEl = ref(null)
+const descriptionEl = ref(null)
+const descriptionExpanded = ref(false)
+const descriptionOverflow = ref(false)
+let descriptionObserver = null
+let descriptionMeasureFrame = null
 
 // Zahlen-Picker der Werte-Quest (liegt im Input, wird auch vom Zeilenklick
 // geöffnet).
@@ -469,26 +498,136 @@ function toggleExpanded() {
   }
 }
 
-onMounted(() => {
-  const el = headerEl.value?.$el
+function toggleDescriptionExpanded() {
+  descriptionExpanded.value = !descriptionExpanded.value
+}
 
-  if (!el || typeof ResizeObserver === 'undefined') {
+// Messung im eingeklappten Zustand (ohne Expanded-Klassen) und mit gelöstem
+// Line-Clamp, damit scrollHeight in jedem Browser die volle Texthöhe liefert.
+// Die Klassen werden synchron wiederhergestellt → kein sichtbares Flackern.
+function measureDescriptionOverflow() {
+  const el = descriptionEl.value
+
+  if (!el) {
     return
   }
 
-  headerObserver = new ResizeObserver(entries => {
-    const height = entries[0]?.target?.getBoundingClientRect().height ?? 0
+  const wrapEl = descriptionWrapEl.value
+  const wasExpanded = descriptionExpanded.value
 
-    if (height > 0) {
-      headerHalf.value = Math.round(height / 2)
+  if (wasExpanded) {
+    el.classList.remove('quest-description--expanded')
+    wrapEl?.classList.remove('quest-description-wrap--expanded')
+  }
+
+  const singleLineHeight = el.clientHeight
+
+  if (singleLineHeight <= 0) {
+    if (wasExpanded) {
+      el.classList.add('quest-description--expanded')
+      wrapEl?.classList.add('quest-description-wrap--expanded')
     }
-  })
 
-  headerObserver.observe(el)
+    return
+  }
+
+  el.classList.add('quest-description--measuring')
+  const fullHeight = el.scrollHeight
+  el.classList.remove('quest-description--measuring')
+
+  if (wasExpanded) {
+    el.classList.add('quest-description--expanded')
+    wrapEl?.classList.add('quest-description-wrap--expanded')
+  }
+
+  const overflowing = fullHeight > singleLineHeight + 1
+
+  descriptionOverflow.value = overflowing
+
+  // Expand nur zurücksetzen, wenn der Text nicht mehr überläuft.
+  if (!overflowing && descriptionExpanded.value) {
+    descriptionExpanded.value = false
+  }
+}
+
+function scheduleDescriptionMeasure() {
+  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+    return
+  }
+
+  if (descriptionMeasureFrame !== null) {
+    return
+  }
+
+  descriptionMeasureFrame = window.requestAnimationFrame(() => {
+    descriptionMeasureFrame = null
+    measureDescriptionOverflow()
+  })
+}
+
+watch(descriptionEl, el => {
+  if (descriptionObserver) {
+    descriptionObserver.disconnect()
+
+    if (el) {
+      descriptionObserver.observe(el)
+    }
+  }
+
+  if (el) {
+    scheduleDescriptionMeasure()
+  }
+}, {flush: 'post'})
+
+watch(() => quest.value.description, description => {
+  if (!description) {
+    descriptionExpanded.value = false
+    descriptionOverflow.value = false
+
+    return
+  }
+
+  nextTick(scheduleDescriptionMeasure)
+})
+
+onMounted(() => {
+  const el = headerEl.value?.$el
+
+  if (el && typeof ResizeObserver !== 'undefined') {
+    headerObserver = new ResizeObserver(entries => {
+      const height = entries[0]?.target?.getBoundingClientRect().height ?? 0
+
+      if (height > 0) {
+        headerHalf.value = Math.round(height / 2)
+      }
+    })
+
+    headerObserver.observe(el)
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    descriptionObserver = new ResizeObserver(scheduleDescriptionMeasure)
+
+    if (descriptionEl.value) {
+      descriptionObserver.observe(descriptionEl.value)
+    }
+  }
+
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    document.fonts.ready.then(scheduleDescriptionMeasure)
+  }
+
+  scheduleDescriptionMeasure()
 })
 
 onBeforeUnmount(() => {
   headerObserver?.disconnect()
+  descriptionObserver?.disconnect()
+
+  if (descriptionMeasureFrame !== null && typeof window !== 'undefined') {
+    window.cancelAnimationFrame(descriptionMeasureFrame)
+    descriptionMeasureFrame = null
+  }
 })
 
 // Neue Quest in dieser Kindliste anlegen: dieselbe Dialoglogik wie oben/unten
@@ -1040,17 +1179,77 @@ body:has(.quest-drag-ghost) .quest-children--drag::before {
   line-height: 1.3;
 }
 
+// Beschreibung + optionaler Toggle teilen sich eine Zeile, damit im
+// Normalzustand keine zusätzliche Zeile entsteht. Die Textfarbe entspricht
+// dem bisherigen text-grey-7 und dient zugleich als Basis für die Mischfarbe.
+.quest-description-wrap {
+  --quest-description-color: #757575;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 1px;
+  color: var(--quest-description-color);
+}
+
+.quest-description-wrap--expanded {
+  display: block;
+}
+
 .quest-description {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--quest-font-family, inherit);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
 
   line-height: 1.15;
   font-size: 0.75rem;
+}
 
+.quest-description--expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+// Nur für die synchrone Overflow-Messung: volle Texthöhe messbar machen.
+.quest-description--measuring {
+  display: block !important;
+  -webkit-line-clamp: unset !important;
+  overflow: visible !important;
+}
+
+.quest-description-toggle {
+  flex: none;
+  appearance: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+  color: color-mix(in srgb, var(--q-primary) 20%, var(--quest-description-color));
+  border-radius: 2px;
+}
+
+.quest-description-toggle:hover {
+  text-decoration: underline;
+}
+
+.quest-description-toggle:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--q-primary) 70%, transparent);
+  outline-offset: 1px;
+}
+
+.quest-description-wrap--expanded .quest-description-toggle {
+  display: inline-block;
   margin-top: 1px;
 }
 

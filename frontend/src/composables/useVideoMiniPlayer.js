@@ -7,7 +7,7 @@
  *
  * `handoff` übernimmt die Wiedergabe beim Schließen: Die Music-Page liest
  * die Position aus und startet ihren eigenen Video-Bereich dort weiter,
- * damit nie zwei Player parallel laufen.
+ * damit dieselbe Wiedergabe nicht doppelt läuft.
  *
  * `sources` ist der Rückweg: Jeder sichtbare VideoPlayer registriert sich mit
  * seiner Position und einer `resume`-Funktion. Der Mini-Player kann damit
