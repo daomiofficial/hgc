@@ -1,4 +1,6 @@
 import { Notify, useQuasar } from 'quasar'
+import { useI18n } from 'vue-i18n'
+
 import { useStoreMusicLibrary } from '@/stores/music/storeMusicLibrary'
 import { fileSystemService } from '@/services/files/fileSystemService'
 
@@ -7,8 +9,36 @@ import { fileSystemService } from '@/services/files/fileSystemService'
  * Library-Dialog). Der Store kennt nur Daten und File System Access –
  * Rückmeldungen und Bestätigungen gehören in die UI-Schicht.
  */
+
+let lastNotifiedSyncIssue = null
+
+export function syncIssueMessage(t, issue) {
+  const code = issue?.code || 'unknown'
+  const detail = String(issue?.detail || '').trim() || '–'
+
+  return t(`musicLibrary.syncIssues.${code}`, {detail})
+}
+
+export function notifySyncIssue(store, t, issue = store.syncIssue) {
+  if (!issue || issue === lastNotifiedSyncIssue) {
+    return false
+  }
+
+  lastNotifiedSyncIssue = issue
+
+  Notify.create({
+    type: 'warning',
+    message: t('musicLibrary.syncFailed', {
+      reason: syncIssueMessage(t, issue)
+    })
+  })
+
+  return true
+}
+
 export function useMusicFolderActions() {
   const $q = useQuasar()
+  const {t} = useI18n()
   const store = useStoreMusicLibrary()
   const supportsFileSystemAccess = fileSystemService.isSupported()
 
@@ -32,6 +62,10 @@ export function useMusicFolderActions() {
         message: `Musikordner verbunden: ${store.directoryName}`
       })
 
+      if (store.syncIssue) {
+        notifySyncIssue(store, t)
+      }
+
       return true
     } catch (connectError) {
       if (connectError?.name === 'AbortError') {
@@ -53,10 +87,12 @@ export function useMusicFolderActions() {
     const connected = await store.reconnectFolder()
 
     if (!connected) {
-      Notify.create({
-        type: 'warning',
-        message: 'Ordnerverbindung nicht möglich – bitte den Ordner erneut auswählen.'
-      })
+      if (!notifySyncIssue(store, t)) {
+        Notify.create({
+          type: 'warning',
+          message: 'Ordnerverbindung nicht möglich – bitte den Ordner erneut auswählen.'
+        })
+      }
 
       return false
     }
@@ -73,11 +109,7 @@ export function useMusicFolderActions() {
     const synced = await store.syncWithFolder()
 
     if (!synced) {
-      Notify.create({
-        type: 'warning',
-        message: 'Synchronisierung nicht möglich – bitte die Ordnerverbindung prüfen.'
-      })
-
+      notifySyncIssue(store, t)
       return false
     }
 
@@ -114,6 +146,7 @@ export function useMusicFolderActions() {
     connect,
     reconnect,
     sync,
-    removeMissing
+    removeMissing,
+    notifySyncIssue: () => notifySyncIssue(store, t)
   }
 }

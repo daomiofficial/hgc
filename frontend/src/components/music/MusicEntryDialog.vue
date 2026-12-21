@@ -1,405 +1,400 @@
+<!--
+  MUSIC ENTRY DIALOG
+
+  Audio-Wrapper um `LibraryEntryDialog`: Formular, Validierung, View-Rows,
+  Datei-Infos, Kommentar und Feld-Mini-Dialoge. Speichern/Persistenz laufen
+  über `useTrackMetadataEditor` (MusicLibraryContent/MusicPage) bzw.
+  `add-video` für neue Online-Einträge.
+-->
 <template>
-  <q-dialog
+  <LibraryEntryDialog
     :model-value="modelValue"
-    @update:model-value="setOpen"
+    :mode="mode"
+    :heading="isAdd ? $t('musicEdit.addTitle') : $t('musicEdit.title')"
+    :url="form.youtube"
+    :url-label="$t('musicLibrary.youtubeVideoUrl')"
+    url-placeholder="https://www.youtube.com/watch?v=…"
+    :url-status="youtubeId ? 'valid' : (urlRaw ? 'invalid' : '')"
+    :preview-url="thumbnailUrl"
+    :preview-alt="$t('musicEdit.youtubeThumbAlt')"
+    :name="form.title"
+    :name-label="$t('musicEdit.titleLabel')"
+    :name-maxlength="160"
+    :details-label="$t('musicEdit.details')"
+    :dirty="dirty"
+    :saving="saving"
+    :save-disabled="!canSave"
+    :view-rows="viewRows"
+    :view-title="viewTitle"
+    :view-badges="viewBadges"
+    :view-thumb-icon="viewThumbIcon"
+    @update:model-value="value => emit('update:modelValue', value)"
+    @update:url="value => form.youtube = value"
+    @update:name="value => form.title = value"
+    @cancel-edit="resetDraft"
+    @edit-field="openFieldEdit"
+    @close="emit('close')"
+    @save="requestMainSave"
   >
-    <q-card
-      class="edit-track"
-      @keydown.enter="handleDialogEnter"
-    >
-      <q-card-section class="row items-center q-pb-none">
-        <div class="text-h6">
-          {{ isAdd ? $t('musicEdit.addTitle') : $t('musicEdit.title') }}
-        </div>
+    <template #url-action>
+      <BtnWrapper
+        v-if="isAdd"
+        round
+        :size="36"
+        icon="mdi-plus"
+        color="primary"
+        background="var(--q-primary)"
+        foreground="#ffffff"
+        :aria-label="$t('musicLibrary.addVideoAria')"
+        :disable="!youtubeId || saving"
+        @click="submitAdd"
+      />
+    </template>
 
-        <q-space />
+    <template #url-hint>
+      <div
+        v-if="playlistDetected"
+        class="text-caption text-orange-8"
+      >
+        {{ $t('musicLibrary.playlistInVideoField') }}
+      </div>
+      <div
+        v-else-if="urlInvalid"
+        class="text-caption text-negative"
+      >
+        {{ isAdd ? $t('musicLibrary.invalidVideoUrl') : $t('musicEdit.invalidYoutube') }}
+      </div>
+      <div
+        v-else-if="isAdd && youtubeId"
+        class="text-caption text-positive"
+      >
+        {{ $t('musicLibrary.videoRecognized', {id: youtubeId}) }}
+      </div>
+    </template>
 
-        <q-btn
-          flat
-          round
-          dense
-          icon="close"
-          class="toolbar-btn"
-          :aria-label="$t('global.label.close')"
-          v-close-popup
+    <!-- Spezifische Audio-Felder: eingeklappt unter „Weitere Details“. -->
+    <template #specific>
+      <div class="edit-track__specific">
+        <QSelectWrapper
+          v-model="form.tags"
+          :label="$t('musicEdit.tags')"
+          :options="tagOptions"
+          multiple
+          use-chips
+          use-input
+          new-value-mode="add-unique"
+          input-debounce="0"
+          hide-bottom-space
         />
-      </q-card-section>
 
-      <q-separator class="q-mt-sm" />
+        <q-input
+          v-model="form.comment"
+          outlined
+          dense
+          autogrow
+          hide-bottom-space
+          :label="$t('libraryEntryDialog.fields.comment')"
+          :placeholder="$t('libraryEntryDialog.commentPlaceholder')"
+        />
 
-      <q-card-section class="edit-track__body">
-        <div class="edit-track__top">
-          <div>
-            <div class="edit-track__url-row">
-              <div class="edit-track__thumb-row">
-                <img
-                  v-if="thumbnailUrl"
-                  :src="thumbnailUrl"
-                  :alt="$t('musicEdit.youtubeThumbAlt')"
-                >
-                <q-icon
-                  v-else
-                  name="mdi-youtube"
-                  size="16px"
-                  class="edit-track__thumb-placeholder"
-                />
-                <q-icon
-                  v-if="youtubeId"
-                  name="mdi-check-circle"
-                  size="12px"
-                  color="positive"
-                  class="edit-track__thumb-status"
-                />
-                <q-icon
-                  v-else-if="urlValue.trim()"
-                  name="mdi-close-circle"
-                  size="12px"
-                  color="negative"
-                  class="edit-track__thumb-status"
-                />
-              </div>
+        <q-input
+          v-model="form.artist"
+          outlined
+          dense
+          hide-bottom-space
+          :label="$t('musicEdit.artist')"
+          maxlength="160"
+        />
 
+        <QSelectWrapper
+          v-model="form.genres"
+          :label="$t('musicEdit.genre')"
+          :options="genreOptions"
+          :hint="$t('musicEdit.genreHint')"
+          multiple
+          use-chips
+          use-input
+          new-value-mode="add-unique"
+          input-debounce="0"
+        />
+
+        <div
+          v-if="isEdit"
+          class="edit-track__section"
+        >
+          <div class="edit-track__caption">{{ $t('musicEdit.file') }}</div>
+
+          <q-input
+            v-if="mp3WriteCapable"
+            v-model="form.fileName"
+            outlined
+            dense
+            hide-bottom-space
+            :label="$t('musicEdit.fileName')"
+            :disable="!form.writeFile"
+            :error="Boolean(fileNameError)"
+            :error-message="fileNameError"
+          />
+
+          <div
+            v-else-if="localPath"
+            class="edit-track__path edit-track__path--readonly"
+          >
+            <q-icon name="mdi-folder-music-outline" />
+            <span class="ellipsis">{{ savedSnapshot.fileName || track?.fileName }}</span>
+          </div>
+
+          <div class="edit-track__source-group">
+            <div class="edit-track__source-label">MP3</div>
+
+            <div class="edit-track__source-body">
               <q-input
-                v-model="form.youtube"
+                :model-value="localPath"
                 outlined
                 dense
                 hide-bottom-space
-                clearable
-                class="col"
-                :label="$t('musicLibrary.youtubeVideoUrl')"
-                placeholder="https://www.youtube.com/watch?v=…"
+                readonly
+                :label="$t('musicEdit.local')"
+                :placeholder="$t('musicEdit.noLocalPath')"
+                class="edit-track__path edit-track__path--readonly"
               >
                 <template #prepend>
-                  <q-icon name="mdi-youtube" />
+                  <q-icon name="mdi-folder-music-outline" />
                 </template>
               </q-input>
-
-              <q-btn
-                v-if="isAdd"
-                round
-                dense
-                unelevated
-                color="primary"
-                icon="mdi-plus"
-                :aria-label="$t('musicLibrary.addVideoAria')"
-                :disable="!youtubeId"
-                @click="submitAdd"
-              />
-            </div>
-
-            <div
-              v-if="playlistDetected"
-              class="text-caption text-orange-8 q-mt-xs"
-            >
-              {{ $t('musicLibrary.playlistInVideoField') }}
-            </div>
-            <div
-              v-else-if="urlInvalid"
-              class="text-caption text-negative q-mt-xs"
-            >
-              {{ isAdd ? $t('musicLibrary.invalidVideoUrl') : $t('musicEdit.invalidYoutube') }}
-            </div>
-            <div
-              v-else-if="isAdd && youtubeId"
-              class="text-caption text-positive q-mt-xs"
-            >
-              {{ $t('musicLibrary.videoRecognized', {id: youtubeId}) }}
             </div>
           </div>
-        </div>
 
-        <!-- Rest des Eintrags: standardmäßig eingeklappt. -->
-        <q-expansion-item
-          v-model="detailsOpen"
-          dense
-          class="edit-track__details"
-          :label="$t('musicEdit.details')"
-        >
-          <div class="edit-track__details-body">
-            <q-input
-              v-if="isEdit && fileWriteCapable"
-              v-model="form.fileName"
-              outlined
-              dense
-              hide-bottom-space
-              :label="$t('musicEdit.fileName')"
-              :disable="!form.writeFile"
-              :error="Boolean(fileNameError)"
-              :error-message="fileNameError"
-            />
+          <div class="edit-track__source-group">
+            <div class="edit-track__source-label">Video</div>
 
-            <div
-              v-else-if="isEdit && localPath"
-              class="edit-track__path edit-track__path--readonly"
-            >
-              <q-icon name="mdi-folder-music-outline" />
-              <span class="ellipsis">{{ track?.fileName }}</span>
-            </div>
-
-            <q-input
-              v-model="form.title"
-              outlined
-              dense
-              hide-bottom-space
-              :label="$t('musicEdit.titleLabel')"
-              maxlength="160"
-            />
-
-            <q-input
-              v-model="form.artist"
-              outlined
-              dense
-              hide-bottom-space
-              :label="$t('musicEdit.artist')"
-              maxlength="160"
-            />
-
-            <div
-              v-if="isEdit"
-              class="edit-track__section"
-            >
-              <div class="edit-track__caption">{{ $t('musicEdit.sources') }}</div>
-
-              <div class="edit-track__source-group">
-                <div class="edit-track__source-label">MP3</div>
-
-                <div class="edit-track__source-body">
-                  <q-input
-                    :model-value="localPath"
-                    outlined
-                    dense
-                    hide-bottom-space
-                    readonly
-                    :label="$t('musicEdit.local')"
-                    :placeholder="$t('musicEdit.noLocalPath')"
-                    class="edit-track__path edit-track__path--readonly"
-                  >
-                    <template #prepend>
-                      <q-icon name="mdi-folder-music-outline" />
-                    </template>
-                  </q-input>
-                </div>
-              </div>
-
-              <div class="edit-track__source-group">
-                <div class="edit-track__source-label">Video</div>
-
-                <div class="edit-track__source-body">
-                  <!-- TODO: eigene lokale Videoquelle verknüpfen (FSA-Handle). -->
-                  <q-input
-                    model-value=""
-                    outlined
-                    dense
-                    hide-bottom-space
-                    readonly
-                    disable
-                    :label="$t('musicEdit.local')"
-                    :placeholder="$t('musicEdit.notLinked')"
-                    class="edit-track__path edit-track__path--readonly"
-                  >
-                    <template #prepend>
-                      <q-icon name="mdi-file-video-outline" />
-                    </template>
-                  </q-input>
-                </div>
-              </div>
-            </div>
-
-            <div class="edit-track__section">
-              <div class="edit-track__caption">{{ $t('musicEdit.rating') }}</div>
-
-              <div class="row items-center no-wrap">
-                <q-btn
-                  v-for="star in 5"
-                  :key="star"
-                  dense
-                  flat
-                  round
-                  size="sm"
-                  class="toolbar-btn"
-                  :icon="star <= form.rating ? 'mdi-star' : 'mdi-star-outline'"
-                  :color="star <= form.rating ? 'primary' : 'grey-6'"
-                  :aria-label="$t('musicEdit.starsAria', {star})"
-                  @click="setRating(star)"
-                />
-              </div>
-            </div>
-
-            <div class="edit-track__section">
-              <div class="edit-track__caption">{{ $t('musicEdit.file') }}</div>
-
-              <template v-if="isEdit">
-                <div
-                  v-if="localPath"
-                  class="edit-track__path edit-track__path--readonly"
-                >
-                  <q-icon name="mdi-folder-music-outline" />
-                  <span class="ellipsis">{{ localPath }}</span>
-                </div>
-
-                <div
-                  v-else
-                  class="edit-track__path edit-track__path--readonly"
-                >
-                  <q-icon name="mdi-cloud-outline" />
-                  <span class="ellipsis">{{ $t('musicEdit.noLocalEntry') }}</span>
-                </div>
-              </template>
-
-              <q-select
-                v-model="form.tags"
-                :options="tagOptions"
-                multiple
-                use-chips
-                use-input
-                new-value-mode="add-unique"
-                input-debounce="0"
-                :label="$t('musicEdit.tags')"
+            <div class="edit-track__source-body">
+              <!-- TODO: eigene lokale Videoquelle verknüpfen (FSA-Handle). -->
+              <q-input
+                model-value=""
+                outlined
                 dense
                 hide-bottom-space
-                outlined
-                options-dense
-              />
-
-              <q-select
-                v-model="form.genres"
-                :options="genreOptions"
-                multiple
-                use-chips
-                use-input
-                new-value-mode="add-unique"
-                input-debounce="0"
-                :label="$t('musicEdit.genre')"
-                :hint="$t('musicEdit.genreHint')"
-                dense
-                outlined
-                options-dense
-              />
-
-              <q-expansion-item
-                v-if="isLocal && fileWriteCapable"
-                dense
-                class="edit-track__more"
-                :label="$t('musicEdit.more')"
+                readonly
+                disable
+                :label="$t('musicEdit.local')"
+                :placeholder="$t('musicEdit.notLinked')"
+                class="edit-track__path edit-track__path--readonly"
               >
-                <div
-                  v-if="form.writeFile && tagSpace"
-                  class="edit-track__status text-grey-6"
-                >
-                  <template v-if="tagSpace.ok">
-                    {{ $t('musicEdit.tagSpaceFree', {bytes: tagSpace.freeBytes}).split(String(tagSpace.freeBytes))[0] }}<strong>{{ tagSpace.freeBytes }} B</strong>
-                    <span v-if="tagSpace.hasHgc"> {{ $t('musicEdit.tagSpaceHasHgc') }}</span>
-                    <span v-if="tagSpace.freeBytes < 100"> {{ $t('musicEdit.tagSpaceLow') }}</span>
-                  </template>
-                  <template v-else>
-                    {{ $t('musicEdit.tagNoReadable') }}
-                  </template>
-                </div>
-
-                <div class="edit-track__status text-grey-6">
-                  {{ $t('musicEdit.tagLimits') }}
-                </div>
-              </q-expansion-item>
-
-              <div
-                v-else-if="isLocal && !fileWriteCapable"
-                class="edit-track__status text-grey-6"
-              >
-                {{ $t('musicEdit.tagDesktopOnly') }}
-              </div>
+                <template #prepend>
+                  <q-icon name="mdi-file-video-outline" />
+                </template>
+              </q-input>
             </div>
           </div>
-        </q-expansion-item>
-      </q-card-section>
+        </div>
 
-      <q-separator />
+        <div class="edit-track__section">
+          <div class="edit-track__caption">{{ $t('musicEdit.rating') }}</div>
 
-      <q-card-actions class="edit-track__actions" align="right">
-        <div
-          v-if="isEdit && fileWriteCapable"
-          class="edit-track__write-row"
-        >
-          <q-checkbox
-            v-model="form.writeFile"
-            dense
-            :label="$t('musicEdit.writeFile')"
+          <div class="row items-center no-wrap">
+            <BtnWrapper
+              v-for="star in 5"
+              :key="star"
+              :size="28"
+              icon-size="18px"
+              :icon="star <= form.rating ? 'mdi-star' : 'mdi-star-outline'"
+              :color="star <= form.rating ? 'primary' : 'grey-6'"
+              :aria-label="$t('musicEdit.starsAria', {star})"
+              @click="setRating(star)"
+            />
+          </div>
+
+          <FileRatingBadge
+            variant="row"
+            :file-rating="track?.fileRating || 0"
+            :rating="savedSnapshot.rating || 0"
           />
+        </div>
 
-          <q-icon
-            name="mdi-information-outline"
-            size="14px"
-            class="edit-track__info"
+        <q-expansion-item
+          v-if="isLocal && mp3WriteCapable"
+          dense
+          class="edit-track__more"
+          :label="$t('musicEdit.more')"
+        >
+          <div
+            v-if="form.writeFile && tagSpace"
+            class="edit-track__status text-grey-6"
           >
-            <q-tooltip>
-              {{ $t('musicEdit.writeInfo') }}
-            </q-tooltip>
-          </q-icon>
-        </div>
+            <template v-if="tagSpace.ok">
+              {{ $t('musicEdit.tagSpaceFree', {bytes: tagSpace.freeBytes}).split(String(tagSpace.freeBytes))[0] }}<strong>{{ tagSpace.freeBytes }} B</strong>
+              <span v-if="tagSpace.hasHgc"> {{ $t('musicEdit.tagSpaceHasHgc') }}</span>
+              <span v-if="tagSpace.freeBytes < 100"> {{ $t('musicEdit.tagSpaceLow') }}</span>
+            </template>
+            <template v-else>
+              {{ $t('musicEdit.tagNoReadable') }}
+            </template>
+          </div>
 
-        <q-space />
+          <div class="edit-track__status text-grey-6">
+            {{ $t('musicEdit.tagLimits') }}
+          </div>
+        </q-expansion-item>
 
         <div
-          v-if="!canSave"
-          class="edit-track__hint text-caption text-negative"
+          v-else-if="isLocal && writeUnavailableMessage"
+          class="edit-track__status text-grey-6"
         >
-          {{ blockReason }}
+          {{ writeUnavailableMessage }}
         </div>
+      </div>
+    </template>
 
-        <q-btn
-          flat
-          no-caps
-          :label="$t('global.label.cancel')"
-          class="toolbar-btn"
-          v-close-popup
+    <template #actions-leading>
+      <div
+        v-if="isEdit && isLocal"
+        class="edit-track__write-row"
+      >
+        <q-checkbox
+          v-model="form.writeFile"
+          dense
+          :disable="!fileWriteCapable"
+          :label="$t('fileRating.writeToFile')"
         />
 
-        <div
-          v-if="isEdit && fileWriteCapable && form.writeFile"
-          class="edit-track__save-wrap"
+        <q-icon
+          name="mdi-information-outline"
+          size="14px"
+          class="edit-track__info"
         >
-          <q-btn
-            unelevated
-            no-caps
-            color="primary"
-            :label="$t('global.label.save')"
-            class="toolbar-btn"
-            :disable="!canSave"
-            @click="handleSave"
-          />
-
-          <q-tooltip max-width="320px">
-            <div class="edit-track__summary">
-              <div class="edit-track__summary-title">
-                {{ $t('musicEdit.writtenTitle') }}
-              </div>
-
-              <div
-                v-for="row in summary"
-                :key="row.label"
-                class="edit-track__summary-row"
-              >
-                <span class="edit-track__summary-label">{{ row.label }}</span>
-                <span :class="{'edit-track__summary-changed': row.changed}">
-                  {{ row.value }}
-                </span>
-              </div>
-            </div>
+          <q-tooltip>
+            {{ writeUnavailableMessage || $t('musicEdit.writeInfoAny') }}
           </q-tooltip>
+        </q-icon>
+      </div>
+    </template>
+
+    <template #actions-hint>
+      <div
+        v-if="!canSave"
+        class="edit-track__hint text-caption text-negative"
+      >
+        {{ blockReason }}
+      </div>
+    </template>
+
+    <template #save-tooltip>
+      <q-tooltip
+        v-if="isEdit && fileWriteCapable && form.writeFile"
+        max-width="320px"
+      >
+        <div class="edit-track__summary">
+          <div class="edit-track__summary-title">
+            {{ $t('musicEdit.writtenTitleAny') }}
+          </div>
+
+          <div
+            v-for="row in summary"
+            :key="row.label"
+            class="edit-track__summary-row"
+          >
+            <span class="edit-track__summary-label">{{ row.label }}</span>
+            <span :class="{'edit-track__summary-changed': row.changed}">
+              {{ row.value }}
+            </span>
+          </div>
+        </div>
+      </q-tooltip>
+    </template>
+
+    <template #value-tags>
+      <div
+        v-if="savedSnapshot.tags.length"
+        class="row items-center q-gutter-xs"
+      >
+        <q-badge
+          v-for="tag in savedSnapshot.tags"
+          :key="tag"
+          outline
+          color="primary"
+          :label="tag"
+        />
+      </div>
+      <span v-else class="text-grey-6">—</span>
+    </template>
+
+    <template #value-rating>
+      <LibraryEntryRating
+        :rating="savedSnapshot.rating"
+        :file-rating="track?.fileRating || 0"
+      />
+    </template>
+  </LibraryEntryDialog>
+
+  <LibraryEntryFieldDialog
+    v-model="fieldEdit.open"
+    :title="fieldDialogTitle"
+    :error="fieldError"
+    :saving="saving"
+    :save-disabled="!fieldCanSave"
+    @close="closeFieldEdit"
+    @save="requestFieldSave"
+  >
+    <template v-if="fieldMeta">
+      <QSelectWrapper
+        v-if="fieldMeta.kind === 'chips'"
+        v-model="fieldEdit.draft"
+        :label="fieldMeta.label"
+        :options="fieldMeta.options"
+        :hint="fieldMeta.hint"
+        multiple
+        use-chips
+        use-input
+        new-value-mode="add-unique"
+        input-debounce="0"
+      />
+
+      <div
+        v-else-if="fieldMeta.kind === 'rating'"
+        class="edit-track__field-rating"
+      >
+        <div class="row items-center no-wrap">
+          <BtnWrapper
+            v-for="star in 5"
+            :key="star"
+            :size="32"
+            icon-size="20px"
+            :icon="star <= (fieldEdit.draft || 0) ? 'mdi-star' : 'mdi-star-outline'"
+            :color="star <= (fieldEdit.draft || 0) ? 'primary' : 'grey-6'"
+            :aria-label="$t('musicEdit.starsAria', {star})"
+            @click="setFieldRating(star)"
+          />
         </div>
 
-        <q-btn
-          v-else
-          unelevated
-          no-caps
-          color="primary"
-          :label="$t('global.label.save')"
-          class="toolbar-btn"
-          :disable="!canSave"
-          @click="handleSave"
+        <FileRatingBadge
+          variant="row"
+          :file-rating="track?.fileRating || 0"
+          :rating="savedSnapshot.rating || 0"
         />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
+      </div>
+
+      <template v-else>
+        <q-input
+          v-model="fieldEdit.draft"
+          outlined
+          dense
+          hide-bottom-space
+          :label="fieldMeta.label"
+          :type="fieldMeta.kind === 'textarea' ? 'textarea' : 'text'"
+          :autogrow="fieldMeta.kind === 'textarea' ? true : undefined"
+          :placeholder="fieldMeta.placeholder || ''"
+        />
+
+        <div
+          v-if="fieldEdit.key === 'fileName'"
+          class="text-caption text-grey-6"
+        >
+          {{ writeUnavailableMessage || $t('musicEdit.writeInfoAny') }}
+        </div>
+      </template>
+    </template>
+  </LibraryEntryFieldDialog>
 </template>
 
 <script setup>
@@ -407,13 +402,31 @@ import {computed, reactive, ref, watch} from 'vue'
 import {Notify} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
+import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
+import {isRatingWriteSupported} from '@/services/rating/ratingScales'
+import {readFileInfo} from '@/services/files/fileInfoService'
 import {
   extractYouTubeId,
-  extractYouTubePlaylistId
+  extractYouTubePlaylistId,
+  extractYouTubeStartTime,
+  youtubeWatchUrl
 } from '@/utils/youtube'
-import {submitOnEnter} from '@/utils/enterSubmit'
+import {
+  entryValuesEqual,
+  formatFileSize,
+  formatFileTimestamp,
+  normalizeEntryList
+} from '@/utils/libraryEntry'
+
+import LibraryEntryDialog from '@/components/library/LibraryEntryDialog.vue'
+import LibraryEntryFieldDialog from '@/components/library/LibraryEntryFieldDialog.vue'
+import LibraryEntryRating from '@/components/library/LibraryEntryRating.vue'
+import FileRatingBadge from '@/components/library/FileRatingBadge.vue'
+import BtnWrapper from '@/components/button/BtnWrapper.vue'
+import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
 
 const {t} = useI18n()
+const store = useStoreMusicLibrary()
 
 const MAX_TAGS = 30
 
@@ -448,10 +461,22 @@ const props = defineProps({
     default: () => []
   },
 
-  // FSA-Schreiben möglich (Chromium-Desktop) und Datei vorhanden.
+  // FSA-Schreiben möglich (Chromium-Desktop) und unterstütztes Rating-Format.
   writeCapable: {
     type: Boolean,
     default: false
+  },
+
+  // Zusätzlich MP3-Tag-/Rename-Schreibpfad (ID3 TXXX/TIT2/TPE1/TCON).
+  mp3WriteCapable: {
+    type: Boolean,
+    default: false
+  },
+
+  // Warum Schreiben nicht verfügbar ist ('desktop-only'|'unsupported'|'no-handle').
+  writeUnavailableReason: {
+    type: String,
+    default: ''
   },
 
   // Freie Bytes im ID3-Tag (aus `inspectTrackTagSpace`), optional.
@@ -464,74 +489,235 @@ const props = defineProps({
 const emit = defineEmits([
   'update:modelValue',
   'save',
-  'add-video'
+  'add-video',
+  'close'
 ])
 
 const isEdit = computed(() => props.mode !== 'add')
 const isAdd = computed(() => props.mode === 'add')
 
-const form = reactive({
-  title: '',
-  artist: '',
-  youtube: '',
-  rating: 0,
-  tags: [],
-  genres: [],
-  fileName: '',
-  writeFile: true
-})
+function clampRating(value) {
+  const rating = Math.round(Number(value))
+  return Number.isFinite(rating) ? Math.min(5, Math.max(0, rating)) : 0
+}
 
-const detailsOpen = ref(false)
+function normalizeTags(tags) {
+  return normalizeEntryList(tags)
+}
+
+function normalizeGenres(genres) {
+  return normalizeEntryList(genres)
+}
+
+function genresFromString(value) {
+  return normalizeEntryList(
+    String(value || '')
+      .split(',')
+      .map(item => item.trim())
+      .filter(Boolean)
+  )
+}
+
+function emptyValues() {
+  return {
+    title: '',
+    artist: '',
+    youtube: '',
+    comment: '',
+    rating: 0,
+    tags: [],
+    genres: [],
+    fileName: '',
+    writeFile: false
+  }
+}
+
+function snapshotOf(source) {
+  const value = source || {}
+
+  return {
+    title: String(value.title ?? '').trim(),
+    artist: String(value.artist ?? '').trim(),
+    youtube: String(value.youtube ?? '').trim(),
+    comment: String(value.comment ?? '').trim(),
+    rating: clampRating(value.rating),
+    tags: normalizeTags(value.tags),
+    genres: normalizeGenres(value.genres),
+    fileName: String(value.fileName ?? '').trim(),
+    writeFile: Boolean(value.writeFile)
+  }
+}
+
+const form = reactive(emptyValues())
+const savedSnapshot = reactive(emptyValues())
+const saving = ref(false)
+const fieldEdit = reactive({
+  open: false,
+  key: '',
+  draft: ''
+})
+const fileInfo = reactive({size: null, modifiedAt: null, createdAt: null})
+let fileInfoToken = 0
+
+function cloneValues(values) {
+  return {
+    ...values,
+    tags: [...(values.tags || [])],
+    genres: [...(values.genres || [])]
+  }
+}
+
+function applySnapshot(target, values) {
+  const next = cloneValues(values)
+  Object.assign(target, next)
+  target.tags = [...next.tags]
+  target.genres = [...next.genres]
+}
 
 const localPath = computed(
   () => props.track?.audio?.path || props.track?.path || ''
 )
 
-const isLocal = computed(() => Boolean(props.track?.audio) || Boolean(localPath.value))
+const isLocal = computed(
+  () => Boolean(props.track?.audio) || Boolean(localPath.value)
+)
 
 const isMp3 = computed(() => /\.mp3$/i.test(
   String(props.track?.fileName || props.track?.path || '')
 ))
 
+const ratingFormatSupported = computed(
+  () => isRatingWriteSupported(
+    props.track?.fileName || props.track?.path || '',
+    'audio'
+  )
+)
+
+// Schreib-Haken nur für unterstützte Rating-Formate (MP3/WAV/FLAC/M4A/M4B).
 const fileWriteCapable = computed(
-  () => isEdit.value && props.writeCapable && isLocal.value && isMp3.value
+  () => isEdit.value &&
+    isLocal.value &&
+    ratingFormatSupported.value &&
+    props.writeCapable
+)
+
+const mp3WriteCapable = computed(
+  () => isEdit.value &&
+    isLocal.value &&
+    isMp3.value &&
+    props.mp3WriteCapable
 )
 
 const canRename = computed(
-  () => fileWriteCapable.value && Boolean(props.track?.fileName)
+  () => mp3WriteCapable.value && Boolean(props.track?.fileName)
 )
 
-// `clearable` setzt den Wert auf `null` – daher überall als String lesen.
-const titleValue = computed(() => String(form.title ?? ''))
-const urlValue = computed(() => String(form.youtube ?? ''))
-
-const youtubeId = computed(() => extractYouTubeId(urlValue.value))
-
-const playlistDetected = computed(
-  () => !youtubeId.value &&
-    Boolean(extractYouTubePlaylistId(urlValue.value))
-)
-
-const urlInvalid = computed(
-  () => Boolean(urlValue.value.trim()) && !youtubeId.value
-)
-
-const thumbnailUrl = computed(
-  () => (youtubeId.value
-    ? `https://i.ytimg.com/vi/${youtubeId.value}/hqdefault.jpg`
-    : '')
-)
-
-const fileNameError = computed(() => {
-  const track = props.track
-
-  if (!track?.fileName) {
+const writeUnavailableMessage = computed(() => {
+  if (!isEdit.value || !isLocal.value || fileWriteCapable.value) {
     return ''
   }
 
-  const name = String(form.fileName ?? '').trim()
+  const reason = props.writeUnavailableReason
 
-  if (name === track.fileName) {
+  if (reason === 'no-handle') {
+    return t('fileRating.writeNoHandle')
+  }
+
+  if (reason === 'desktop-only') {
+    return t('musicEdit.tagDesktopOnly')
+  }
+
+  if (reason === 'unsupported' || !ratingFormatSupported.value) {
+    return t('musicEdit.ratingUnsupported')
+  }
+
+  return t('musicEdit.tagDesktopOnly')
+})
+
+function resetForm() {
+  applySnapshot(form, emptyValues())
+  applySnapshot(savedSnapshot, emptyValues())
+  saving.value = false
+  fileInfo.size = null
+  fileInfo.modifiedAt = null
+  fileInfo.createdAt = null
+}
+
+function fillForm(track) {
+  form.title = track?.title || ''
+  form.artist = track?.artist || ''
+  form.youtube = track?.video?.url || track?.video?.youtubeId ||
+    track?.url || track?.youtubeId || ''
+  form.comment = track?.comment || ''
+  form.rating = Number(track?.rating) || 0
+  form.tags = normalizeTags(track?.tags || [])
+  form.genres = genresFromString(track?.genre || '')
+  form.fileName = track?.fileName || ''
+  // Bewusst nicht vorab angehakt: native Datei-Tags nur auf ausdrückliche Aktion.
+  form.writeFile = false
+
+  applySnapshot(savedSnapshot, snapshotOf(form))
+  saving.value = false
+}
+
+watch(
+  () => [props.modelValue, props.mode, props.track?.id],
+  ([open]) => {
+    if (!open) {
+      saving.value = false
+      fieldEdit.open = false
+      return
+    }
+
+    if (isAdd.value) {
+      resetForm()
+    } else if (props.track) {
+      fillForm(props.track)
+    } else {
+      resetForm()
+    }
+
+    void loadFileInfo()
+  },
+  {immediate: true}
+)
+
+// Schreib-Haken aus: Dateiname zurücksetzen, sonst blockiert der Fehler.
+watch(
+  () => form.writeFile,
+  enabled => {
+    if (!enabled) {
+      form.fileName = savedSnapshot.fileName || props.track?.fileName || ''
+    }
+  }
+)
+
+const urlRaw = computed(() => String(form.youtube ?? '').trim())
+const titleValue = computed(() => String(form.title ?? ''))
+const youtubeId = computed(() => extractYouTubeId(urlRaw.value))
+const playlistDetected = computed(
+  () => !youtubeId.value && Boolean(extractYouTubePlaylistId(urlRaw.value))
+)
+const urlInvalid = computed(
+  () => Boolean(urlRaw.value) && !youtubeId.value
+)
+const thumbnailUrl = computed(() => youtubeId.value
+  ? `https://i.ytimg.com/vi/${youtubeId.value}/hqdefault.jpg`
+  : '')
+const dirty = computed(
+  () => !entryValuesEqual(snapshotOf(form), snapshotOf(savedSnapshot))
+)
+
+function fileNameErrorFor(value) {
+  const original = savedSnapshot.fileName || props.track?.fileName || ''
+
+  if (!original) {
+    return ''
+  }
+
+  const name = String(value ?? '').trim()
+
+  if (name === original) {
     return ''
   }
 
@@ -547,7 +733,7 @@ const fileNameError = computed(() => {
     return t('musicEdit.errors.fileNameDot')
   }
 
-  const oldExtension = (track.fileName.match(/\.[^.]+$/) || [''])[0].toLowerCase()
+  const oldExtension = (original.match(/\.[^.]+$/) || [''])[0].toLowerCase()
   const nextExtension = (name.match(/\.[^.]+$/) || [''])[0].toLowerCase()
 
   if (oldExtension && nextExtension !== oldExtension) {
@@ -555,7 +741,9 @@ const fileNameError = computed(() => {
   }
 
   return ''
-})
+}
+
+const fileNameError = computed(() => fileNameErrorFor(form.fileName))
 
 const canSave = computed(() => {
   if (isAdd.value) {
@@ -565,7 +753,7 @@ const canSave = computed(() => {
   return (
     !urlInvalid.value &&
     !fileNameError.value &&
-    Boolean(titleValue.value.trim() || urlValue.value.trim())
+    Boolean(titleValue.value.trim() || urlRaw.value)
   )
 })
 
@@ -616,222 +804,617 @@ const summary = computed(() => {
     })
   }
 
-  push(t('musicEdit.summaryFileName'), form.fileName, track.fileName)
-  push(t('musicEdit.summaryTitle'), form.title, track.title)
-  push(t('musicEdit.summaryArtist'), form.artist, track.artist)
-  push(t('musicEdit.summaryMp3Online'), form.youtube, track.video?.url || track.youtubeId || '')
-  push(t('musicEdit.summaryMp3Local'), localPath.value, localPath.value)
-  push(t('musicEdit.summaryVideoOnline'), form.youtube, track.video?.url || track.youtubeId || '')
-  push(t('musicEdit.summaryVideoLocal'), '', '')
+  if (mp3WriteCapable.value) {
+    push(t('musicEdit.summaryFileName'), form.fileName, track.fileName)
+    push(t('musicEdit.summaryTitle'), form.title, track.title)
+    push(t('musicEdit.summaryArtist'), form.artist, track.artist)
+    push(t('musicEdit.summaryMp3Online'), form.youtube, track.video?.url || track.youtubeId || '')
+    push(t('musicEdit.summaryMp3Local'), localPath.value, localPath.value)
+    push(t('musicEdit.summaryVideoOnline'), form.youtube, track.video?.url || track.youtubeId || '')
+    push(t('musicEdit.summaryVideoLocal'), '', '')
+  }
+
   push(
     t('musicEdit.summaryRating'),
     form.rating ? `${form.rating}/5` : '—',
     track.rating ? `${track.rating}/5` : '—'
   )
-  push(t('musicEdit.summaryTags'), form.tags.join(', '), (track.tags || []).join(', '))
-  push(t('musicEdit.summaryGenre'), form.genres.join(', '), track.genre)
+
+  if (mp3WriteCapable.value) {
+    push(t('musicEdit.summaryTags'), form.tags.join(', '), (track.tags || []).join(', '))
+    push(t('musicEdit.summaryGenre'), form.genres.join(', '), track.genre)
+  }
 
   return rows
 })
 
-function setRating(stars) {
-  form.rating = form.rating === stars ? 0 : stars
-}
+// region FILE INFO
+async function loadFileInfo() {
+  fileInfoToken += 1
+  const token = fileInfoToken
+  fileInfo.size = null
+  fileInfo.modifiedAt = null
+  fileInfo.createdAt = null
 
-function resetForm() {
-  form.title = ''
-  form.artist = ''
-  form.youtube = ''
-  form.rating = 0
-  form.tags = []
-  form.genres = []
-  form.fileName = ''
-  form.writeFile = false
-}
+  if (!isEdit.value || !isLocal.value || !props.track) {
+    return
+  }
 
-function fillForm(track) {
-  form.title = track?.title || ''
-  form.artist = track?.artist || ''
-  form.youtube = track?.video?.url || track?.video?.youtubeId ||
-    track?.url || track?.youtubeId || ''
-  form.rating = track?.rating || 0
-  form.tags = [...(track?.tags || [])]
-  form.genres = String(track?.genre || '')
-    .split(',')
-    .map(item => item.trim())
-    .filter(Boolean)
-  form.fileName = track?.fileName || ''
-  form.writeFile = fileWriteCapable.value
-}
+  try {
+    const handle = await store.getFileHandleForTrack(props.track)
+    const info = await readFileInfo(handle)
 
-watch(
-  () => [props.modelValue, props.mode, props.track],
-  ([open]) => {
-    if (!open) {
+    if (!info || token !== fileInfoToken) {
       return
     }
 
-    detailsOpen.value = false
+    fileInfo.size = info.size
+    fileInfo.modifiedAt = info.modifiedAt
+    fileInfo.createdAt = info.createdAt
+  } catch (error) {
+    console.warn('Datei-Infos des Musik-Tracks nicht lesbar:', error)
+  }
+}
+// endregion FILE INFO
 
-    if (isAdd.value) {
-      resetForm()
-    } else {
-      fillForm(props.track)
+// region VIEW
+const savedUrlText = computed(() => {
+  const raw = String(savedSnapshot.youtube || '').trim()
+
+  if (!raw) {
+    return ''
+  }
+
+  const id = extractYouTubeId(raw)
+
+  return id
+    ? youtubeWatchUrl(id, extractYouTubeStartTime(raw))
+    : raw
+})
+
+const viewTitle = computed(
+  () => savedSnapshot.title || savedSnapshot.fileName || props.track?.title || ''
+)
+
+const viewThumbIcon = computed(() => (
+  extractYouTubeId(savedSnapshot.youtube) ? 'mdi-youtube' : 'mdi-music-note'
+))
+
+const viewBadges = computed(() => {
+  const badges = []
+  const hasYoutube = Boolean(extractYouTubeId(savedSnapshot.youtube))
+  const local = Boolean(props.track?.audio) || Boolean(localPath.value)
+
+  if (local) {
+    badges.push({label: t('libraryEntryDialog.badgeLocal'), color: 'primary'})
+  }
+
+  if (hasYoutube) {
+    badges.push({label: 'YouTube', color: 'grey-7'})
+  }
+
+  if (!local && !hasYoutube) {
+    badges.push({label: t('libraryEntryDialog.badgeOnline'), color: 'grey-7'})
+  }
+
+  return badges
+})
+
+function fieldFormKey(key) {
+  if (key === 'url') {
+    return 'youtube'
+  }
+
+  if (key === 'genre') {
+    return 'genres'
+  }
+
+  return key
+}
+
+const viewRows = computed(() => {
+  const values = savedSnapshot
+  const track = props.track
+  const urlText = savedUrlText.value
+  const fileName = values.fileName || track?.fileName || ''
+  const local = localPath.value
+  const hasLocal = Boolean(track?.audio) || Boolean(local)
+
+  return [
+    {
+      key: 'tags',
+      label: t('musicEdit.tags'),
+      value: values.tags.join(', '),
+      editable: true
+    },
+    {
+      key: 'comment',
+      label: t('libraryEntryDialog.fields.comment'),
+      value: values.comment,
+      empty: !values.comment,
+      multiline: true,
+      editable: true
+    },
+    {
+      key: 'url',
+      label: t('musicLibrary.youtubeVideoUrl'),
+      value: urlText,
+      empty: !urlText,
+      mono: true,
+      editable: true
+    },
+    {
+      key: 'artist',
+      label: t('musicEdit.artist'),
+      value: values.artist,
+      empty: !values.artist,
+      editable: true
+    },
+    {
+      key: 'album',
+      label: t('libraryEntryDialog.fields.album'),
+      value: String(track?.album || ''),
+      empty: !track?.album
+    },
+    {
+      key: 'year',
+      label: t('libraryEntryDialog.fields.year'),
+      value: Number.isFinite(Number(track?.year)) && Number(track?.year) > 0
+        ? String(track.year)
+        : '',
+      empty: !(Number.isFinite(Number(track?.year)) && Number(track?.year) > 0)
+    },
+    {
+      key: 'genre',
+      label: t('musicEdit.genre'),
+      value: values.genres.join(', '),
+      empty: !values.genres.length,
+      editable: true
+    },
+    ...(hasLocal
+      ? [
+        {
+          key: 'fileName',
+          label: t('musicEdit.fileName'),
+          value: fileName,
+          empty: !fileName,
+          mono: true,
+          editable: Boolean(canRename.value)
+        },
+        {
+          key: 'localPath',
+          label: t('libraryEntryDialog.fields.localPath'),
+          value: local,
+          empty: !local,
+          mono: true
+        },
+        {
+          key: 'fileSize',
+          label: t('libraryEntryDialog.fields.fileSize'),
+          value: formatFileSize(fileInfo.size),
+          empty: fileInfo.size === null
+        },
+        {
+          key: 'fileModified',
+          label: t('libraryEntryDialog.fields.fileModified'),
+          value: formatFileTimestamp(fileInfo.modifiedAt),
+          empty: fileInfo.modifiedAt === null
+        },
+        ...(fileInfo.createdAt === null
+          ? []
+          : [{
+            key: 'fileCreated',
+            label: t('libraryEntryDialog.fields.fileCreated'),
+            value: formatFileTimestamp(fileInfo.createdAt),
+            empty: false
+          }])
+      ]
+      : []),
+    {
+      key: 'rating',
+      label: t('musicEdit.rating'),
+      value: String(values.rating),
+      editable: true
     }
+  ]
+})
+// endregion VIEW
+
+// region FIELD EDIT
+const FIELD_META = {
+  tags: {
+    key: 'tags',
+    kind: 'chips',
+    labelKey: 'musicEdit.tags',
+    optionsKey: 'tagOptions'
   },
-  {immediate: true}
-)
-
-// Schreib-Haken aus: Dateiname zurücksetzen, sonst blockiert der Fehler.
-watch(
-  () => form.writeFile,
-  enabled => {
-    if (!enabled) {
-      form.fileName = props.track?.fileName || ''
-    }
+  comment: {
+    key: 'comment',
+    kind: 'textarea',
+    labelKey: 'libraryEntryDialog.fields.comment',
+    placeholderKey: 'libraryEntryDialog.commentPlaceholder'
+  },
+  url: {
+    key: 'url',
+    kind: 'text',
+    labelKey: 'musicLibrary.youtubeVideoUrl',
+    placeholder: 'https://www.youtube.com/watch?v=…'
+  },
+  artist: {
+    key: 'artist',
+    kind: 'text',
+    labelKey: 'musicEdit.artist'
+  },
+  genre: {
+    key: 'genre',
+    kind: 'chips',
+    labelKey: 'musicEdit.genre',
+    hintKey: 'musicEdit.genreHint',
+    optionsKey: 'genreOptions'
+  },
+  fileName: {
+    key: 'fileName',
+    kind: 'text',
+    labelKey: 'musicEdit.fileName'
+  },
+  rating: {
+    key: 'rating',
+    kind: 'rating',
+    labelKey: 'musicEdit.rating'
   }
-)
-
-function setOpen(value) {
-  emit('update:modelValue', value)
 }
 
-function normalizeTagList() {
-  const tags = [...new Set(
-    (Array.isArray(form.tags) ? form.tags : [])
-      .map(tag => String(tag).trim())
-      .filter(Boolean)
-  )]
+const fieldMeta = computed(() => {
+  const meta = FIELD_META[fieldEdit.key]
 
-  if (tags.length > MAX_TAGS) {
-    Notify.create({
-      type: 'warning',
-      message: t('musicEdit.errors.tooManyTags', {max: MAX_TAGS})
-    })
-    tags.length = MAX_TAGS
+  if (!meta) {
+    return null
   }
-
-  return tags
-}
-
-function normalizeGenreList() {
-  return [...new Set(
-    (Array.isArray(form.genres) ? form.genres : [])
-      .map(item => String(item).trim())
-      .filter(Boolean)
-  )]
-}
-
-function commonPayload() {
-  const tags = normalizeTagList()
-  const genres = normalizeGenreList()
 
   return {
-    title: titleValue.value.trim(),
-    artist: String(form.artist ?? '').trim(),
-    rating: form.rating,
-    tags,
-    genres,
-    genre: genres.join(', ')
+    ...meta,
+    label: t(meta.labelKey),
+    hint: meta.hintKey ? t(meta.hintKey) : '',
+    placeholder: meta.placeholderKey ? t(meta.placeholderKey) : (meta.placeholder || ''),
+    options: meta.optionsKey === 'tagOptions'
+      ? props.tagOptions
+      : meta.optionsKey === 'genreOptions'
+        ? props.genreOptions
+        : []
+  }
+})
+
+const fieldDialogTitle = computed(() => (
+  fieldMeta.value
+    ? t('libraryEntryDialog.editField', {field: fieldMeta.value.label})
+    : ''
+))
+
+function valueForDraft(key) {
+  const formKey = fieldFormKey(key)
+  const value = savedSnapshot[formKey]
+
+  if (key === 'tags' || key === 'genre') {
+    return [...(value || [])]
+  }
+
+  if (key === 'rating') {
+    return Number(value) || 0
+  }
+
+  return String(value ?? '')
+}
+
+function openFieldEdit(key) {
+  if (saving.value) {
+    return
+  }
+
+  if (key === 'fileName' && !canRename.value) {
+    return
+  }
+
+  if (!FIELD_META[key]) {
+    return
+  }
+
+  fieldEdit.key = key
+  fieldEdit.draft = valueForDraft(key)
+  fieldEdit.open = true
+}
+
+function closeFieldEdit() {
+  fieldEdit.open = false
+  fieldEdit.key = ''
+  fieldEdit.draft = ''
+}
+
+function setFieldRating(stars) {
+  const current = Number(fieldEdit.draft) || 0
+  fieldEdit.draft = current === stars ? 0 : stars
+}
+
+const fieldError = computed(() => {
+  if (!fieldEdit.open) {
+    return ''
+  }
+
+  const key = fieldEdit.key
+
+  if (key === 'url') {
+    const raw = String(fieldEdit.draft ?? '').trim()
+
+    if (raw && !extractYouTubeId(raw)) {
+      return t('musicEdit.errors.youtubeNotRecognized')
+    }
+
+    if (!raw && !savedSnapshot.title.trim()) {
+      return t('musicEdit.errors.enterTitleOrUrl')
+    }
+
+    if (!raw && !isLocal.value) {
+      return t('musicEdit.errors.enterVideoUrl')
+    }
+
+    return ''
+  }
+
+  if (key === 'fileName') {
+    return fileNameErrorFor(fieldEdit.draft)
+  }
+
+  if (key === 'tags') {
+    const tags = normalizeEntryList(fieldEdit.draft)
+
+    if (tags.length > MAX_TAGS) {
+      return t('musicEdit.errors.tooManyTags', {max: MAX_TAGS})
+    }
+  }
+
+  return ''
+})
+
+const fieldDirty = computed(() => {
+  const key = fieldEdit.key
+
+  if (!key) {
+    return false
+  }
+
+  if (key === 'tags' || key === 'genre') {
+    return !entryValuesEqual(
+      normalizeEntryList(fieldEdit.draft),
+      normalizeEntryList(savedSnapshot[fieldFormKey(key)])
+    )
+  }
+
+  if (key === 'rating') {
+    return Number(fieldEdit.draft) !== Number(savedSnapshot.rating)
+  }
+
+  return String(fieldEdit.draft ?? '').trim() !==
+    String(savedSnapshot[fieldFormKey(key)] ?? '').trim()
+})
+
+const fieldCanSave = computed(
+  () => !saving.value && fieldDirty.value && !fieldError.value
+)
+
+function commitField(key, draft) {
+  const formKey = fieldFormKey(key)
+
+  if (key === 'tags' || key === 'genre') {
+    const list = normalizeEntryList(draft)
+    savedSnapshot[formKey] = [...list]
+    form[formKey] = [...list]
+    return
+  }
+
+  if (key === 'rating') {
+    const rating = clampRating(draft)
+    savedSnapshot.rating = rating
+    form.rating = rating
+    return
+  }
+
+  const value = String(draft ?? '').trim()
+  savedSnapshot[formKey] = value
+  form[formKey] = value
+}
+// endregion FIELD EDIT
+
+// region SAVE
+function valuesWithOverride(valuesSource, key, draft) {
+  const values = snapshotOf(valuesSource)
+  const formKey = fieldFormKey(key)
+
+  if (key === 'tags' || key === 'genre') {
+    values[formKey] = normalizeEntryList(draft)
+  } else if (key === 'rating') {
+    values.rating = clampRating(draft)
+  } else {
+    values[formKey] = String(draft ?? '').trim()
+  }
+
+  return values
+}
+
+function tagsForPayload(values) {
+  const all = normalizeTags(values.tags)
+
+  if (all.length <= MAX_TAGS) {
+    return all
+  }
+
+  Notify.create({
+    type: 'warning',
+    message: t('musicEdit.errors.tooManyTags', {max: MAX_TAGS})
+  })
+
+  return all.slice(0, MAX_TAGS)
+}
+
+function buildEditPayload(valuesSource, {renameOnly = false} = {}) {
+  const values = snapshotOf(valuesSource)
+  const fileName = String(values.fileName ?? '').trim()
+  const writeFile = Boolean(fileWriteCapable.value && values.writeFile)
+  const writeMp3Extras = writeFile && mp3WriteCapable.value
+
+  return {
+    title: values.title,
+    artist: values.artist,
+    comment: values.comment,
+    rating: values.rating,
+    tags: tagsForPayload(values),
+    genres: values.genres,
+    genre: values.genres.join(', '),
+    youtubeUrl: values.youtube,
+    fileName,
+    // Auch 0 (unrate) ist ein gültiger Schreibauftrag: Tag wird entfernt.
+    writeRating: renameOnly ? false : writeFile,
+    writeTags: renameOnly ? false : writeMp3Extras,
+    rename: renameOnly
+      ? Boolean(canRename.value && fileName)
+      : writeMp3Extras &&
+        canRename.value &&
+        Boolean(fileName) &&
+        fileName !== (props.track?.fileName || '')
   }
 }
 
-function save() {
-  if (urlInvalid.value) {
-    Notify.create({
-      type: 'negative',
-      message: t('musicEdit.errors.youtubeCheck')
-    })
+function buildAddPayload(valuesSource) {
+  const values = snapshotOf(valuesSource)
 
+  return {
+    title: values.title,
+    artist: values.artist,
+    comment: values.comment,
+    rating: values.rating,
+    tags: tagsForPayload(values),
+    genres: values.genres,
+    genre: values.genres.join(', '),
+    youtubeUrl: values.youtube
+  }
+}
+
+function setRating(stars) {
+  form.rating = Number(form.rating) === stars ? 0 : stars
+}
+
+function submitAdd() {
+  if (saving.value) {
     return
   }
 
   if (!canSave.value) {
+    Notify.create({
+      type: 'negative',
+      message: blockReason.value || t('musicEdit.errors.youtubeCheck')
+    })
     return
   }
 
-  const fileName = String(form.fileName ?? '').trim()
-  const writeFile = fileWriteCapable.value && form.writeFile
+  saving.value = true
 
-  emit('save', {
-    ...commonPayload(),
-    youtubeUrl: urlValue.value.trim(),
-    fileName,
-    writeRating: writeFile && form.rating > 0,
-    writeTags: writeFile,
-    rename: writeFile &&
-      canRename.value &&
-      Boolean(fileName) &&
-      fileName !== (props.track?.fileName || '')
+  emit('add-video', buildAddPayload(form), {
+    field: null,
+    done: () => {
+      saving.value = false
+    }
   })
 }
 
-function submitAdd() {
-  if (!youtubeId.value) {
+function requestMainSave() {
+  if (saving.value) {
+    return
+  }
+
+  if (!canSave.value) {
+    const message = blockReason.value || t('musicEdit.errors.enterTitleOrUrl')
+
     if (urlInvalid.value || playlistDetected.value) {
       Notify.create({
         type: 'negative',
-        message: t('musicEdit.errors.youtubeCheck')
+        message: isAdd.value ? t('musicEdit.errors.youtubeCheck') : t('musicEdit.errors.youtubeNotRecognized')
+      })
+    } else {
+      Notify.create({
+        type: 'negative',
+        message
       })
     }
 
     return
   }
 
-  if (!canSave.value) {
+  if (isAdd.value) {
+    submitAdd()
     return
   }
 
-  emit('add-video', {
-    ...commonPayload(),
-    youtubeUrl: urlValue.value.trim()
+  saving.value = true
+
+  emit('save', buildEditPayload(form), {
+    field: null,
+    done: () => {
+      saving.value = false
+    }
   })
 }
 
-function handleSave() {
-  if (isAdd.value) {
-    submitAdd()
-  } else {
-    save()
+function requestFieldSave() {
+  if (saving.value || !fieldCanSave.value || !fieldEdit.key) {
+    return
   }
+
+  const key = fieldEdit.key
+  const draft = key === 'tags' || key === 'genre'
+    ? normalizeEntryList(fieldEdit.draft)
+    : key === 'rating'
+      ? clampRating(fieldEdit.draft)
+      : String(fieldEdit.draft ?? '').trim()
+
+  let values = valuesWithOverride(savedSnapshot, key, draft)
+
+  // Eine Dateinamens-Änderung ist nur als echter Datei-Rename möglich –
+  // der Klick auf „Speichern“ im Feld-Dialog ist die ausdrückliche Aktion.
+  if (key === 'fileName') {
+    values = {...values, writeFile: true}
+  }
+
+  saving.value = true
+
+  emit('save', buildEditPayload(values, {renameOnly: key === 'fileName'}), {
+    field: key,
+    done: ok => {
+      saving.value = false
+
+      if (!ok) {
+        return
+      }
+
+      commitField(key, draft)
+      closeFieldEdit()
+
+      if (key === 'fileName') {
+        void loadFileInfo()
+      }
+    }
+  })
 }
 
-function handleDialogEnter(event) {
-  submitOnEnter(event, handleSave)
+function resetDraft() {
+  applySnapshot(form, savedSnapshot)
 }
+// endregion SAVE
 </script>
 
 <style scoped lang="scss">
-.edit-track {
-  width: 520px;
-  max-width: 94vw;
-}
-
-/* Inhalt scrollt, die Aktionszeile bleibt immer erreichbar. */
-.edit-track__body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-height: 62vh;
-  overflow-y: auto;
-}
-
-/* Dünne, ruhige Felder: schmaler Radius, kein Schatten. */
-.edit-track__body :deep(.q-field--outlined .q-field__control) {
-  border-radius: 8px;
-}
-
-.edit-track__top {
+/* Audio-spezifische Felder in der gemeinsamen „Weitere Details“-Expansion. */
+.edit-track__specific {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.edit-track__url-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
 }
 
 .edit-track__section {
@@ -841,19 +1424,15 @@ function handleDialogEnter(event) {
 }
 
 .edit-track__caption {
-  color: rgba(255, 255, 255, 0.55);
+  color: color-mix(in srgb, currentColor 55%, transparent);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-.edit-track__actions {
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .edit-track__hint {
+  flex: 1 1 140px;
   min-width: 0;
   margin-right: 6px;
 }
@@ -865,7 +1444,7 @@ function handleDialogEnter(event) {
   gap: 6px;
   min-width: 0;
   padding: 6px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
   border-radius: 8px;
   font-family: monospace;
   font-size: 12px;
@@ -882,7 +1461,7 @@ function handleDialogEnter(event) {
 }
 
 .edit-track__source-label {
-  color: rgba(255, 255, 255, 0.75);
+  color: color-mix(in srgb, currentColor 75%, transparent);
   font-size: 11px;
   font-weight: 600;
 }
@@ -891,52 +1470,6 @@ function handleDialogEnter(event) {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-/* Mini-Vorschau pro URL-Zeile; Höhe = Eingabefeld, Breite 16:9. */
-.edit-track__thumb-row {
-  position: relative;
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 72px;
-  height: 40px;
-  overflow: hidden;
-  border-radius: 6px;
-  background: #000;
-}
-
-.edit-track__thumb-row img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.edit-track__thumb-placeholder {
-  opacity: 0.4;
-}
-
-.edit-track__thumb-status {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.65);
-}
-
-.edit-track__details-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 4px 0 2px;
-}
-
-.edit-track__details :deep(.q-item) {
-  padding-left: 0;
-  padding-right: 0;
-  min-height: 36px;
 }
 
 .edit-track__status {
@@ -954,10 +1487,6 @@ function handleDialogEnter(event) {
   display: flex;
   align-items: center;
   gap: 2px;
-}
-
-.edit-track__save-wrap {
-  display: inline-flex;
 }
 
 .edit-track__summary {
@@ -988,5 +1517,11 @@ function handleDialogEnter(event) {
 .edit-track__info {
   opacity: 0.55;
   cursor: help;
+}
+
+.edit-track__field-rating {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 </style>

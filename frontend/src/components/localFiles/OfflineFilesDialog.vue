@@ -81,6 +81,8 @@
                 </div>
               </template>
 
+              <q-separator inset />
+
               <q-card-section class="q-pa-md offline-files-section__body">
                 <div
                   v-if="permissionFor(kind) === 'denied'"
@@ -161,8 +163,8 @@
                     icon="mdi-refresh"
                     :label="$t('offlineFiles.actions.refresh')"
                     :aria-label="ariaAction(kind, 'refresh')"
-                    :loading="refreshing[kind]"
-                    :disable="!isConnected(kind) || refreshing[kind]"
+                    :loading="refreshing[kind] || (kind === 'music' && musicLibrary.isSyncing)"
+                    :disable="!isConnected(kind) || refreshing[kind] || (kind === 'music' && musicLibrary.isSyncing)"
                     @click="refresh(kind)"
                   />
 
@@ -209,13 +211,17 @@
 </template>
 
 <script setup>
-import {reactive, ref, watch} from 'vue'
+import {nextTick, reactive, ref, watch} from 'vue'
 import {Notify, useQuasar} from 'quasar'
 import {useI18n} from 'vue-i18n'
 
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
+import {
+  notifySyncIssue,
+  syncIssueMessage
+} from '@/composables/useMusicFolderActions'
 
 const props = defineProps({
   modelValue: {
@@ -242,31 +248,99 @@ const refreshing = ref({video: false, music: false, backup: false})
 const sectionOpen = reactive({video: false, music: false, backup: false})
 
 /*
- * Bei jedem Öffnen neu prüfen: Der Store lebt länger als der Dialog und
- * `init()` fragt nach dem ersten Lauf keine Berechtigung mehr ab. Ohne das
- * bleibt der Status nach Browser-Neustart/Rechte-Änderung veraltet.
+ * Die passende Sektion wird kurz nach dem Öffnen (nächster DOM-Tick +
+ * 80 ms) aufgeklappt, damit Dialog und Aufklapp-Animation sichtbar sind,
+ * ohne spürbar zu warten.
  */
-watch(() => [props.modelValue, props.openKind], async ([open, kind]) => {
-  if (!open) {
+const OPEN_KIND_DELAY_MS = 80
+let openKindTimer = null
+
+function clearOpenKindTimer() {
+  if (openKindTimer !== null) {
+    clearTimeout(openKindTimer)
+    openKindTimer = null
+  }
+}
+
+function scheduleOpenKind() {
+  clearOpenKindTimer()
+
+  const kind = props.openKind
+
+  if (
+    !props.modelValue ||
+    !kind ||
+    !Object.prototype.hasOwnProperty.call(sectionOpen, kind)
+  ) {
     return
   }
 
-  sectionOpen.video = false
-  sectionOpen.music = false
-  sectionOpen.backup = false
+  nextTick(() => {
+    if (!props.modelValue || props.openKind !== kind) {
+      return
+    }
 
-  if (kind && Object.prototype.hasOwnProperty.call(sectionOpen, kind)) {
-    sectionOpen[kind] = true
+    clearOpenKindTimer()
+    openKindTimer = setTimeout(() => {
+      openKindTimer = null
+
+      if (props.modelValue && props.openKind === kind) {
+        sectionOpen[kind] = true
+      }
+    }, OPEN_KIND_DELAY_MS)
+  })
+}
+
+watch(
+  () => props.modelValue,
+  async open => {
+    clearOpenKindTimer()
+
+    if (!open) {
+      return
+    }
+
+    sectionOpen.video = false
+    sectionOpen.music = false
+    sectionOpen.backup = false
+
+    scheduleOpenKind()
+
+    await store.init()
+
+    if (!props.modelValue) {
+      return
+    }
+
+    await Promise.all([
+      store.refreshPermission('video'),
+      store.refreshPermission('music'),
+      store.refreshPermission('backup')
+    ])
+  },
+  {immediate: true}
+)
+
+watch(
+  () => props.openKind,
+  () => {
+    if (props.modelValue) {
+      scheduleOpenKind()
+    } else {
+      clearOpenKindTimer()
+    }
   }
+)
 
-  await store.init()
-
-  await Promise.all([
-    store.refreshPermission('video'),
-    store.refreshPermission('music'),
-    store.refreshPermission('backup')
-  ])
-}, {immediate: true})
+// Musik-Sync-Fehler auch außerhalb der Musikbibliothek einmal melden.
+watch(
+  () => musicLibrary.syncIssue,
+  issue => {
+    if (issue) {
+      notifySyncIssue(musicLibrary, t)
+    }
+  }
+)
 
 const kinds = ['video', 'music', 'backup']
 
@@ -371,7 +445,10 @@ async function disconnect(kind) {
  * statt eines stillen Fehlschlags.
  */
 async function refresh(kind) {
-  if (refreshing.value[kind]) {
+  if (
+    refreshing.value[kind] ||
+    (kind === 'music' && musicLibrary.isSyncing)
+  ) {
     return
   }
 
@@ -389,7 +466,12 @@ async function refresh(kind) {
     if (!granted) {
       Notify.create({
         type: 'warning',
-        message: t('offlineFiles.refreshFailed', {kind: kindLabel(kind)})
+        message: kind === 'music'
+          ? t('offlineFiles.refreshFailedWithReason', {
+            kind: kindLabel(kind),
+            reason: syncIssueMessage(t, {code: 'permission'})
+          })
+          : t('offlineFiles.refreshFailed', {kind: kindLabel(kind)})
       })
 
       return
@@ -406,6 +488,11 @@ async function refresh(kind) {
     const ok = kind === 'video'
       ? await videoLibrary.autoMatchLocalFiles(handle)
       : await musicLibrary.syncWithFolder(handle)
+
+    if (!ok && kind === 'music') {
+      notifySyncIssue(musicLibrary, t)
+      return
+    }
 
     Notify.create({
       type: ok ? 'positive' : 'warning',

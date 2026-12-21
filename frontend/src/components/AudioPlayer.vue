@@ -32,8 +32,9 @@
         <!-- MINI / DOCKED: nur Chevron (auf-/einklappen) und X -->
         <q-card-section
           v-if="compactBar"
-          class="q-pa-none container audio-player__compact-bar"
+          class="q-pa-none container"
         >
+          <div class="audio-player__compact-bar">
           <q-btn
             v-if="docked"
             dense
@@ -63,15 +64,19 @@
           </q-btn>
 
           <AudioPlayerCloseButton class="audio-player__btn-dim" />
+          </div>
         </q-card-section>
 
         <q-card-section
           v-else
           class="q-pa-none container"
-          :class="isInline || view !== 'small'
-            ? 'container--full'
-            : 'container--small'"
         >
+          <div
+            class="audio-player__toolbar"
+            :class="isInline || view !== 'small'
+              ? 'container--full'
+              : 'container--small'"
+          >
           <!-- Groß: Zeile 1 (Bühne · Titel · Rechts-Gruppe); Klein: per display:contents aufgelöst -->
           <div class="audio-player__row audio-player__row--main">
           <div class="audio-player__group audio-player__group--transport-left">
@@ -84,7 +89,7 @@
           </div>
 
           <div class="audio-player__group audio-player__group--transport-center">
-            <!-- Titel: Groß zentriert + Overflow hidden; Klein max. 40 px Laufschrift -->
+            <!-- Titel: Groß zentriert + Overflow hidden; Klein max. 60 px Laufschrift -->
             <div
               v-if="currentTrack"
               ref="playerTitleBox"
@@ -145,6 +150,7 @@
             :ripple="false"
             class="btn--no-hover toolbar-btn"
             :class="{'audio-player__btn-menu-open': playlistMenuOpen}"
+            :color="queue.length ? 'primary' : undefined"
             icon="mdi-playlist-music"
           >
             <q-menu
@@ -355,6 +361,7 @@
               flat
               :ripple="false"
               class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__btn-prev"
+              color="primary"
               icon="mdi-skip-previous"
               :disable="!hasPrevious"
               @click="previous"
@@ -390,6 +397,7 @@
               flat
               :ripple="false"
               class="btn--no-hover toolbar-btn audio-player__btn-dim audio-player__btn-next"
+              color="primary"
               icon="mdi-skip-next"
               :disable="!hasNext"
               @click="next"
@@ -400,60 +408,67 @@
 
           <div
             class="audio-player__group audio-player__group--volume"
-            :class="{'audio-player__control-dim': !queue.length}"
+            :class="{'audio-player__volume-group--dim': !hasTrack && !volumeMenuOpen && volume > 0}"
           >
-            <!-- Volume: Menü (kompakt/mobil oder Klein-Ansicht), sonst Direkt-Mute -->
-            <q-btn
-              v-if="volumeMenuMode"
-              dense
-              round
-              flat
-              :ripple="false"
-              class="btn--no-hover toolbar-btn"
-              :class="{'audio-player__btn-menu-open': volumeMenuOpen}"
-              color="primary"
-              :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
-            >
-              <q-tooltip>{{ $t('audioPlayer.audioToggle') }}</q-tooltip>
-
-              <q-menu
-                v-model="volumeMenuOpen"
-                anchor="top middle"
-                self="bottom middle"
-                class="audio-volume-menu"
+            <!-- Volume: Groß-Ansicht Desktop = Direkt-Mute + Inline-Slider,
+                 sonst Quer-Popover (Mute · Slider · %).
+                 Volume 0 % = Default-Farbe, voll; Song aktiv (hasTrack) und
+                 Volume > 0 % = Primary, voll; ohne Song = gedimmt (Gruppe). -->
+            <template v-if="volumeMenuMode">
+              <q-btn
+                dense
+                round
+                flat
+                :ripple="false"
+                class="btn--no-hover toolbar-btn audio-player__volume-btn"
+                :class="{'audio-player__btn-menu-open': volumeMenuOpen}"
+                :color="volume > 0 ? 'primary' : undefined"
+                :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
               >
-                <div class="audio-volume-menu__body">
-                  <q-btn
-                    dense
-                    round
-                    flat
-                    :ripple="false"
-                    class="toolbar-btn audio-volume-menu__mute"
-                    :color="volume > 0 ? 'grey-6' : 'primary'"
-                    icon="mdi-volume-off"
-                    @click="toggleMute"
-                  >
-                    <q-tooltip>{{ $t('audioPlayer.audioToggleAction', {
-                      action: volume > 0 ? $t('audioPlayer.audioOff') : $t('audioPlayer.audioOn')
-                    }) }}</q-tooltip>
-                  </q-btn>
+                <q-tooltip>{{ $t('audioPlayer.audioToggle') }}</q-tooltip>
 
-                  <QSliderWrapper
-                    v-model="volume"
-                    vertical
-                    class="audio-volume-menu__slider"
-                    :width="30"
-                    :height="148"
-                    track-size="5px"
-                    thumb-size="14px"
-                    :min="0"
-                    :max="1"
-                    :step="0.01"
-                    :format-value="formatVolume"
-                  />
-                </div>
-              </q-menu>
-            </q-btn>
+                <q-menu
+                  v-model="volumeMenuOpen"
+                  anchor="top middle"
+                  self="bottom middle"
+                  :offset="[0, 8]"
+                  class="audio-volume-menu"
+                >
+                  <div class="audio-volume-menu__body">
+                    <q-btn
+                      dense
+                      round
+                      flat
+                      :ripple="false"
+                      class="toolbar-btn audio-volume-menu__mute"
+                      :class="{'audio-volume-menu__mute--muted': volume <= 0}"
+                      color="primary"
+                      icon="mdi-volume-off"
+                      :aria-label="volume > 0 ? $t('audioPlayer.audioOff') : $t('audioPlayer.audioOn')"
+                      @click="toggleMute"
+                    >
+                      <q-tooltip>{{ $t('audioPlayer.audioToggleAction', {
+                        action: volume > 0 ? $t('audioPlayer.audioOff') : $t('audioPlayer.audioOn')
+                      }) }}</q-tooltip>
+                    </q-btn>
+
+                    <QSliderWrapper
+                      v-model="volume"
+                      class="audio-volume-menu__slider"
+                      :class="{'audio-player__volume-slider--muted': volume <= 0}"
+                      :width="120"
+                      :min="0"
+                      :max="1"
+                      :step="0.01"
+                      :format-value="formatVolume"
+                      :aria-label="$t('audioPlayer.volume')"
+                    />
+
+                    <span class="audio-volume-menu__value">{{ formatVolume(volume) }}</span>
+                  </div>
+                </q-menu>
+              </q-btn>
+            </template>
 
             <template v-else>
               <q-btn
@@ -461,8 +476,8 @@
                 round
                 flat
                 :ripple="false"
-                class="btn--no-hover toolbar-btn"
-                color="primary"
+                class="btn--no-hover toolbar-btn audio-player__volume-btn"
+                :color="volume > 0 ? 'primary' : undefined"
                 :icon="volume > 0 ? 'mdi-volume-high' : 'mdi-volume-off'"
                 @click="toggleMute"
               >
@@ -474,6 +489,7 @@
                 v-if="$q.screen.gt.sm && view === 'full'"
                 v-model="volume"
                 class="audio-player__volume-slider"
+                :class="{'audio-player__volume-slider--muted': volume <= 0}"
                 :min="0"
                 :max="1"
                 :step="0.01"
@@ -598,6 +614,15 @@
                     map-options
                     :label="$t('audioPlayer.edgeDesign')"
                   />
+
+                  <QSelectWrapper
+                    v-model="animationModel"
+                    :options="animationOptions"
+                    emit-value
+                    map-options
+                    :label="$t('audioPlayer.animation')"
+                    class="q-mt-sm"
+                  />
                 </template>
 
                 <q-separator class="q-my-sm" />
@@ -647,6 +672,7 @@
 
           <!-- Close: nur Leiste ausblenden oder Player stoppen -->
           <AudioPlayerCloseButton class="audio-player__btn-dim" />
+          </div>
           </div>
           </div>
         </q-card-section>
@@ -719,10 +745,8 @@ const props = defineProps({
 const isInline = computed(() => props.variant === 'inline')
 
 /*
- * Kleine Screens/Android: Der Toolbar-Button öffnet statt Mute ein q-menu
- * mit vertikalem Slider + Mute-Toggle. Desktop behält den Direkt-Mute.
- * In der Klein-Ansicht gilt das Menü immer; nur die Groß-Ansicht hat den
- * Volume-Slider direkt im UI.
+ * Kleine Screens/Android: Der Toolbar-Button öffnet das Quer-Popover
+ * (Mute + Slider + %). Desktop-Großansicht behält Direkt-Mute + Inline-Slider.
  */
 const isCompactVolume = computed(
   () => $q.platform.is.android || $q.screen.width <= 600
@@ -987,19 +1011,46 @@ function toggleDocked() {
   docked.value = !docked.value
 }
 
+// Animation: 'a' = Karte skaliert per FLIP inkl. Inhalt; 'b' = nur die
+// Section-Hülle/der Rahmen morphe, die Toolbar schaltet sofort um;
+// 'c' = Kartenfenster (Width/Height/Radius) wächst/schrumpft, Toolbar bleibt
+// unskaliert im Zielmaß zentriert (Clipping-Window).
+const ANIMATION_VALUES = ['a', 'b', 'c']
+
+const animationMode = computed(() => {
+  const stored = configStore.settings.audioPlayerAnimation
+
+  return ANIMATION_VALUES.includes(stored) ? stored : 'a'
+})
+
+const animationOptions = computed(() => [
+  {value: 'a', label: t('audioPlayer.animationA')},
+  {value: 'b', label: t('audioPlayer.animationB')},
+  {value: 'c', label: t('audioPlayer.animationC')}
+])
+
+const animationModel = computed({
+  get: () => animationMode.value,
+  set: value => {
+    if (!ANIMATION_VALUES.includes(value)) {
+      return
+    }
+
+    configStore.settings.audioPlayerAnimation = value
+    configStore.saveStore()
+  }
+})
+
 /*
- * Ansichtswechsel animieren:
- *   - Groß ↔ Klein: Höhe + Radius klappen hoch/runter.
- *   - Mini/Kompakt ↔ offen: Breite, Radius und Position fahren links/rechts
- *     (angedockt bleibt die rechte Kante stehen, sonst wächst die Karte
- *     symmetrisch aus der Mitte).
- *
- * Qualitäts-Trick: Vor dem DOM-Wechsel wird die alte Section geklont und
- * absolut zentriert als Crossfade-Ebene in die Karte gelegt. Die Karte
- * morpht nur ihre Box (Breite/Höhe/Radius/Position) per WAAPI, während
- * alter Inhalt weich aus- und neuer Inhalt leicht skaliert/eingeblendet
- * wird – kein Reflow, kein Quetschen, kein hartes Umschalten. Ein kurzer
- * Primär-Sheen über der Karte kaschiert den Box-Wechsel.
+ * Ansichtswechsel:
+ * - Animation A: FLIP-Morph der gesamten Karte (transform translate/scale +
+ *   Content-Fade); die Toolbar skaliert mit der Karte.
+ * - Animation B: Nur die Section-Hülle (Rahmen, Fläche, Radius, Schatten)
+ *   morphe per FLIP; die Toolbar schaltet sofort um und blendet auf, ohne
+ *   mitzuskalieren. Die Hülle liegt als Overlay über der Seite, solange die
+ *   echte Karte ihre Fläche/Rahmen versteckt (`wrapper--shell-ghost`).
+ * Beide: GPU-Transform, kein Width/Height-Layout pro Frame, `prefers-reduced-motion`
+ * schaltet die Animation komplett ab.
  */
 let viewMorph = null
 let viewMorphRequest = 0
@@ -1022,6 +1073,97 @@ function clearViewMorph() {
   morph.cleanup()
 }
 
+function captureShellStyle(card, section) {
+  const cardStyle = getComputedStyle(card)
+  const sectionStyle = getComputedStyle(section)
+
+  return {
+    padding: cardStyle.padding,
+    backgroundColor: cardStyle.backgroundColor,
+    backgroundImage: cardStyle.backgroundImage,
+    boxShadow: cardStyle.boxShadow,
+    filter: cardStyle.filter,
+    backdropFilter: cardStyle.backdropFilter,
+    webkitBackdropFilter: cardStyle.webkitBackdropFilter,
+    maskImage: cardStyle.maskImage,
+    webkitMaskImage: cardStyle.webkitMaskImage,
+    innerBackgroundColor: sectionStyle.backgroundColor,
+    innerBackgroundImage: sectionStyle.backgroundImage
+  }
+}
+
+function createMorphShell({
+  shellStyle,
+  oldRadius,
+  newRadius,
+  newRect,
+  dx,
+  dy,
+  sx,
+  sy,
+  duration,
+  easing
+}) {
+  const shell = document.createElement('div')
+  shell.className = 'audio-player__morph-shell'
+  shell.setAttribute('aria-hidden', 'true')
+
+  const style = shell.style
+
+  style.position = 'fixed'
+  style.left = `${newRect.left}px`
+  style.top = `${newRect.top}px`
+  style.width = `${newRect.width}px`
+  style.height = `${newRect.height}px`
+  style.boxSizing = 'border-box'
+  style.overflow = 'hidden'
+  style.pointerEvents = 'none'
+  style.zIndex = '3499'
+  style.padding = shellStyle.padding
+  style.backgroundImage = shellStyle.backgroundImage
+  style.backgroundColor = shellStyle.backgroundColor
+  style.boxShadow = shellStyle.boxShadow
+  style.filter = shellStyle.filter
+  style.backdropFilter = shellStyle.backdropFilter
+  style.webkitBackdropFilter = shellStyle.webkitBackdropFilter
+  style.maskImage = shellStyle.maskImage
+  style.webkitMaskImage = shellStyle.webkitMaskImage
+  style.borderRadius = `${oldRadius}px`
+  style.transformOrigin = 'center'
+  style.willChange = 'transform'
+
+  const inner = document.createElement('div')
+
+  inner.style.width = '100%'
+  inner.style.height = '100%'
+  inner.style.backgroundColor = shellStyle.innerBackgroundColor
+  inner.style.backgroundImage = shellStyle.innerBackgroundImage
+  shell.appendChild(inner)
+  document.body.appendChild(shell)
+
+  // Sichtbarer Eckenradius = CSS-Radius × Scale: Start elliptisch vorkompensieren.
+  const safeSx = Math.max(Math.abs(sx), 0.05)
+  const safeSy = Math.max(Math.abs(sy), 0.05)
+  const startRadius = `${oldRadius / safeSx}px / ${oldRadius / safeSy}px`
+  const endRadius = `${newRadius}px / ${newRadius}px`
+
+  const animation = shell.animate(
+    [
+      {
+        transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`,
+        borderRadius: startRadius
+      },
+      {
+        transform: 'translate(0px, 0px) scale(1, 1)',
+        borderRadius: endRadius
+      }
+    ],
+    {duration, easing}
+  )
+
+  return {shell, animation}
+}
+
 async function animateViewChange() {
   if (isInline.value || typeof window === 'undefined') {
     return
@@ -1038,16 +1180,18 @@ async function animateViewChange() {
     return
   }
 
-  // Aktuellen (ggf. animierten) Stand als Startpunkt sichern.
+  const mode = animationMode.value
   const oldRect = card.getBoundingClientRect()
-  const oldRadius = getComputedStyle(card).borderRadius || '24px'
+  const oldRadius = Number.parseFloat(getComputedStyle(card).borderRadius) || 24
+  const oldSection = card.firstElementChild
+  const wasCompactBar = card.classList.contains('wrapper--compact-bar')
+  const shellStyle = (
+    mode === 'b' && oldSection
+      ? captureShellStyle(card, oldSection)
+      : null
+  )
 
   clearViewMorph()
-
-  // Alte Section vor dem Patch als statischen Crossfade-Klon sichern.
-  const oldSection = card.firstElementChild
-  const oldSectionRect = oldSection?.getBoundingClientRect?.() ?? null
-  const oldClone = oldSection?.cloneNode?.(true) ?? null
 
   await nextTick()
 
@@ -1075,141 +1219,325 @@ async function animateViewChange() {
     return
   }
 
-  const sectionRect = section.getBoundingClientRect()
-  const oldCenterX = oldRect.left + oldRect.width / 2
-  const oldCenterY = oldRect.top + oldRect.height / 2
-  const layoutCenterX = docked.value && !isInline.value
-    ? newRect.right - oldRect.width / 2
-    : newRect.left + newRect.width / 2
-  const layoutCenterY = newRect.bottom - oldRect.height / 2
-  const dx = oldCenterX - layoutCenterX
-  const dy = oldCenterY - layoutCenterY
-  const newRadius = getComputedStyle(nextCard).borderRadius || oldRadius
-
-  const horizontal = widthDelta > 48 && widthDelta > heightDelta
   const expanding = (
     newRect.width * newRect.height >= oldRect.width * oldRect.height
   )
-  const duration = horizontal
-    ? (expanding ? 440 : 320)
-    : (expanding ? 380 : 280)
+  // Einheitliche Animationsdauer für alle Designs (A/B/C) und alle Wechsel
+  // (Groß/Klein/Mini, auf/zu).
+  const duration = 280
   const easing = expanding
     ? 'cubic-bezier(0.16, 1, 0.3, 1)'
     : 'cubic-bezier(0.32, 0.72, 0, 1)'
 
-  // Neuen Inhalt in Zielgröße zentrieren; Karte clippt die Box-Animation.
-  section.style.position = 'absolute'
-  section.style.left = '50%'
-  section.style.top = '50%'
-  section.style.zIndex = '1'
-  section.style.width = `${sectionRect.width}px`
-  section.style.height = `${sectionRect.height}px`
-  section.style.transform = 'translate(-50%, -50%)'
-  section.style.pointerEvents = 'none'
+  const sx = newRect.width > 0 ? oldRect.width / newRect.width : 1
+  const sy = newRect.height > 0 ? oldRect.height / newRect.height : 1
+  const dx = (
+    oldRect.left + oldRect.width / 2
+  ) - (
+    newRect.left + newRect.width / 2
+  )
+  const dy = (
+    oldRect.top + oldRect.height / 2
+  ) - (
+    newRect.top + newRect.height / 2
+  )
 
-  // Alten Inhalt als weiche Crossfade-Ebene darüberlegen.
-  if (oldClone && oldSectionRect && oldSectionRect.width > 0) {
-    oldClone.classList.add('audio-player__morph-clone')
-    oldClone.setAttribute('aria-hidden', 'true')
-    oldClone.setAttribute('inert', '')
-    oldClone.style.position = 'absolute'
-    oldClone.style.left = '50%'
-    oldClone.style.top = '50%'
-    oldClone.style.zIndex = '2'
-    oldClone.style.width = `${oldSectionRect.width}px`
-    oldClone.style.height = `${oldSectionRect.height}px`
-    oldClone.style.margin = '0'
-    oldClone.style.transform = 'translate(-50%, -50%)'
-    oldClone.style.pointerEvents = 'none'
-    oldClone.style.userSelect = 'none'
-    nextCard.appendChild(oldClone)
+  const newRadius = (
+    Number.parseFloat(getComputedStyle(nextCard).borderRadius) || oldRadius
+  )
+
+  const contentFadeDuration = Math.min(
+    240,
+    Math.max(160, Math.round(duration * 0.65))
+  )
+
+  if (mode === 'c') {
+    const toolbar = nextCard.querySelector(
+      '.audio-player__toolbar, .audio-player__compact-bar'
+    )
+
+    if (!toolbar) {
+      return
+    }
+
+    const toolbarRect = toolbar.getBoundingClientRect()
+    const nextStyle = getComputedStyle(nextCard)
+    const toolbarBoxSizing = getComputedStyle(toolbar).boxSizing
+
+    // Kartenfenster startet exakt an der alten Box (Layout mit animierter
+    // Breite/Höhe wächst vom selben Rand/Topf wie die neue Box).
+    const layoutCenterX = docked.value && !isInline.value
+      ? newRect.right - oldRect.width / 2
+      : newRect.left + newRect.width / 2
+    const layoutCenterY = newRect.bottom - oldRect.height / 2
+    const dxC = (
+      oldRect.left + oldRect.width / 2
+    ) - layoutCenterX
+    const dyC = (
+      oldRect.top + oldRect.height / 2
+    ) - layoutCenterY
+
+    nextCard.classList.add('wrapper--morph-c')
+
+    // Section füllt die Karte durchgängig (Fläche + Rahmen bleiben stabil);
+    // die Toolbar bleibt im Zielmaß zentriert und wird nur beschnitten.
+    section.style.position = 'absolute'
+    section.style.left = nextStyle.paddingLeft
+    section.style.right = nextStyle.paddingRight
+    section.style.top = nextStyle.paddingTop
+    section.style.bottom = nextStyle.paddingBottom
+    section.style.width = 'auto'
+    section.style.height = 'auto'
+
+    toolbar.style.width = `${toolbarRect.width}px`
+    toolbar.style.height = `${toolbarRect.height}px`
+    toolbar.style.boxSizing = toolbarBoxSizing
+
+    let contentAnimation = null
+
+    const cleanup = () => {
+      contentAnimation?.cancel()
+      nextCard.classList.remove('wrapper--morph-c')
+      section.style.position = ''
+      section.style.left = ''
+      section.style.right = ''
+      section.style.top = ''
+      section.style.bottom = ''
+      section.style.width = ''
+      section.style.height = ''
+      toolbar.style.width = ''
+      toolbar.style.height = ''
+      toolbar.style.boxSizing = ''
+    }
+
+    // Transform nur anwenden, wenn die Karte ihre Position/Layout-Mitte
+    // wirklich wechselt (z. B. Dock → Mitte). Reine Größenwechsel bleiben
+    // ohne Transform-Layer, damit backdrop-filter/Glow exakt wie im
+    // Ruhezustand rendern (kein dunkleres Compositing).
+    const needsTranslate = Math.abs(dxC) > 0.5 || Math.abs(dyC) > 0.5
+    const startFrame = {
+      width: `${oldRect.width}px`,
+      height: `${oldRect.height}px`,
+      borderRadius: `${oldRadius}px`
+    }
+    const endFrame = {
+      width: `${newRect.width}px`,
+      height: `${newRect.height}px`,
+      borderRadius: `${newRadius}px`
+    }
+
+    if (needsTranslate) {
+      startFrame.transform = `translate(${dxC}px, ${dyC}px)`
+      endFrame.transform = 'translate(0px, 0px)'
+    }
+
+    const cardAnimation = nextCard.animate(
+      [startFrame, endFrame],
+      {duration, easing}
+    )
+
+    contentAnimation = toolbar.animate(
+      [
+        {opacity: 0},
+        {opacity: 1}
+      ],
+      {
+        duration: Math.min(300, Math.max(180, Math.round(duration * 0.75))),
+        delay: Math.round(duration * 0.12),
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        fill: 'both'
+      }
+    )
+
+    viewMorph = {
+      animation: cardAnimation,
+      animations: [contentAnimation],
+      cleanup
+    }
+
+    cardAnimation.onfinish = () => {
+      if (viewMorph?.animation !== cardAnimation) {
+        return
+      }
+
+      viewMorph = null
+      cleanup()
+    }
+
+    return
   }
+
+  if (mode === 'b' && shellStyle) {
+    const {shell, animation: shellAnimation} = createMorphShell({
+      shellStyle,
+      oldRadius,
+      newRadius,
+      newRect,
+      dx,
+      dy,
+      sx,
+      sy,
+      duration,
+      easing
+    })
+
+    nextCard.classList.add('wrapper--shell-ghost')
+
+    let contentAnimation = null
+
+    const cleanup = () => {
+      contentAnimation?.cancel()
+      shell.remove()
+      nextCard.classList.remove('wrapper--shell-ghost')
+    }
+
+    contentAnimation = section.animate(
+      [
+        {opacity: 0},
+        {opacity: 1}
+      ],
+      {
+        duration: Math.min(280, Math.max(180, contentFadeDuration)),
+        delay: Math.round(duration * 0.15),
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        fill: 'both'
+      }
+    )
+
+    viewMorph = {
+      animation: shellAnimation,
+      animations: [contentAnimation],
+      cleanup
+    }
+
+    shellAnimation.onfinish = () => {
+      if (viewMorph?.animation !== shellAnimation) {
+        return
+      }
+
+      viewMorph = null
+      cleanup()
+    }
+
+    return
+  }
+
+  // Animation A: Karte per FLIP (Box skaliert), Inhalt bleibt unskaliert
+  // (Gegen-Scale passend zum jeweils aktuellen Karten-Scale) – Buttons werden
+  // nicht mehr mitgezogen/verzerrt, sondern nur vom Kartenfenster beschnitten.
+  const safeSx = Math.max(Math.abs(sx), 0.05)
+  const safeSy = Math.max(Math.abs(sy), 0.05)
+  const startRadius = `${oldRadius / safeSx}px / ${oldRadius / safeSy}px`
+  const endRadius = `${newRadius}px / ${newRadius}px`
+  const contentEl = nextCard.querySelector(
+    '.audio-player__toolbar, .audio-player__compact-bar'
+  ) || section
 
   nextCard.classList.add('wrapper--morphing')
 
   let contentAnimation = null
-  let cloneAnimation = null
+  let inverseFrame = 0
+  let morphActive = true
 
-  const cleanup = () => {
-    contentAnimation?.cancel()
-    cloneAnimation?.cancel()
-    oldClone?.remove()
-    nextCard.classList.remove('wrapper--morphing')
-    section.style.position = ''
-    section.style.left = ''
-    section.style.top = ''
-    section.style.zIndex = ''
-    section.style.width = ''
-    section.style.height = ''
-    section.style.transform = ''
-    section.style.pointerEvents = ''
+  const stopInverseScale = () => {
+    morphActive = false
+
+    if (inverseFrame) {
+      cancelAnimationFrame(inverseFrame)
+      inverseFrame = 0
+    }
+
+    contentEl.style.transform = ''
   }
 
-  const animation = nextCard.animate(
+  const cleanup = () => {
+    stopInverseScale()
+    contentAnimation?.cancel()
+    nextCard.classList.remove('wrapper--morphing')
+  }
+
+  const cardAnimation = nextCard.animate(
     [
       {
-        width: `${oldRect.width}px`,
-        height: `${oldRect.height}px`,
-        borderRadius: oldRadius,
-        transform: `translate(${dx}px, ${dy}px)`
+        transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`,
+        borderRadius: startRadius
       },
       {
-        width: `${newRect.width}px`,
-        height: `${newRect.height}px`,
-        borderRadius: newRadius,
-        transform: 'translate(0px, 0px)'
+        transform: 'translate(0px, 0px) scale(1, 1)',
+        borderRadius: endRadius
       }
     ],
     {duration, easing}
   )
 
-  contentAnimation = section.animate(
-    [
-      {
-        opacity: 0,
-        transform: 'translate(-50%, -50%) scale(0.975)'
-      },
-      {
-        opacity: 1,
-        transform: 'translate(-50%, -50%) scale(1)'
-      }
-    ],
+  const updateInverseScale = () => {
+    inverseFrame = 0
+
+    if (!morphActive) {
+      return
+    }
+
+    const matrix = getComputedStyle(nextCard).transform
+    const match = matrix && matrix.match(/matrix\(([^)]+)\)/)
+
+    if (match) {
+      const parts = match[1].split(',').map(Number)
+      const scaleX = Math.abs(parts[0]) || 1
+      const scaleY = Math.abs(parts[3]) || 1
+
+      contentEl.style.transform = `scale(${1 / scaleX}, ${1 / scaleY})`
+    }
+
+    inverseFrame = requestAnimationFrame(updateInverseScale)
+  }
+
+  // Startwert exakt zum ersten Frame setzen (kein verzerrter erster Frame).
+  contentEl.style.transform = `scale(${
+    1 / Math.max(Math.abs(sx), 0.0001)
+  }, ${
+    1 / Math.max(Math.abs(sy), 0.0001)
+  })`
+  inverseFrame = requestAnimationFrame(updateInverseScale)
+
+  const miniMorph = (
+    wasCompactBar || nextCard.classList.contains('wrapper--compact-bar')
+  )
+  const miniContentDelay = miniMorph ? Math.round(duration * 0.58) : 0
+  const miniContentDuration = miniMorph
+    ? Math.max(120, duration - miniContentDelay)
+    : contentFadeDuration
+
+  /*
+   * Mini-Morph (starkes nicht-uniformes Scaling): Toolbar-Inhalt bleibt bis
+   * kurz vor Ende komplett versteckt und blendet erst im Zielmaß mit leichtem
+   * Blur auf – kein langgezogener Inhalt während des Schrumpfens/Wachsens.
+   */
+  contentAnimation = contentEl.animate(
+    miniMorph
+      ? [
+        {opacity: 0, filter: 'blur(8px)'},
+        {opacity: 1, filter: 'blur(0px)'}
+      ]
+      : [
+        {opacity: 0},
+        {opacity: 1}
+      ],
     {
-      duration: Math.max(220, duration - 120),
-      delay: expanding ? 70 : 40,
+      duration: miniContentDuration,
+      delay: miniContentDelay,
       easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       fill: 'both'
     }
   )
 
-  cloneAnimation = oldClone
-    ? oldClone.animate(
-      [
-        {
-          opacity: 1,
-          transform: 'translate(-50%, -50%) scale(1)'
-        },
-        {
-          opacity: 0,
-          transform: 'translate(-50%, -50%) scale(0.965)'
-        }
-      ],
-      {
-        duration: expanding ? 190 : 160,
-        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-        fill: 'both'
-      }
-    )
-    : null
-
   viewMorph = {
-    animation,
-    animations: [contentAnimation, cloneAnimation].filter(Boolean),
+    animation: cardAnimation,
+    animations: [contentAnimation],
     cleanup
   }
 
-  animation.onfinish = () => {
-    if (viewMorph?.animation !== animation) {
+  cardAnimation.onfinish = () => {
+    if (viewMorph?.animation !== cardAnimation) {
       return
     }
 
@@ -1232,7 +1560,7 @@ const edge = computed(
 const edgeModel = computed({
   get: () => edge.value,
   set: value => {
-    if (!edgeOptions.some(option => option.value === value)) {
+    if (!edgeOptions.value.some(option => option.value === value)) {
       return
     }
 
@@ -1245,10 +1573,18 @@ const edgeClass = computed(
   () => isInline.value ? null : `audio-player-overlay--edge-${edge.value}`
 )
 
-// Volume-Verhalten: Menü in der Klein-Ansicht und auf kompakten Displays.
+// Volume-Verhalten: Popover in der Klein-Ansicht und auf kompakten Displays.
 const volumeMenuMode = computed(
   () => view.value !== 'full' || isCompactVolume.value
 )
+
+// Popover-Status nicht hängen lassen, wenn Menü/Player unmountet oder in die
+// Groß-Ansicht gewechselt wird (sonst blockiert der Zustand die Dim-Logik).
+watch([isPlayerVisible, volumeMenuMode], ([visible, menuMode]) => {
+  if (!visible || !menuMode) {
+    volumeMenuOpen.value = false
+  }
+})
 
 const edgeOptions = computed(() => [
   {value: 'fade', label: t('audioPlayer.edgeFade')},
@@ -1757,9 +2093,58 @@ body.video-fullscreen .audio-player-overlay {
   height: 5px;
 }
 
-/* Ansichts-Morph: GPU-Hinweis + kurzer Primär-Sheen über dem Box-Wechsel. */
+/* Ansichts-Morph: reiner Transform-Layer + kurzer Primär-Sheen über dem Wechsel. */
 .audio-player-overlay .wrapper.wrapper--morphing {
-  will-change: width, height, transform;
+  will-change: transform;
+  transition: none !important;
+}
+
+.audio-player-overlay .wrapper.wrapper--morphing .audio-player__toolbar,
+.audio-player-overlay .wrapper.wrapper--morphing .audio-player__compact-bar {
+  will-change: transform, opacity;
+  transform-origin: center;
+}
+
+/*
+ * Animation C: Kartenfenster animiert Breite/Höhe/Radius; Section füllt die
+ * Karte durchgehend (Fläche/Rahmen/Edge-Design bleiben wie im Ruhezustand),
+ * die Toolbar bleibt unskaliert im Zielmaß zentriert und wird vom Fenster
+ * weich beschnitten.
+ */
+.audio-player-overlay .wrapper.wrapper--morph-c {
+  position: relative;
+  overflow: hidden;
+  transition: none !important;
+}
+
+.audio-player-overlay .wrapper.wrapper--morph-c .audio-player__toolbar,
+.audio-player-overlay .wrapper.wrapper--morph-c .audio-player__compact-bar {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  flex: none;
+  max-width: none;
+}
+
+/*
+ * Animation B: Die echte Karte zeigt während des Hüllen-Morphs nur den Inhalt
+ * (Toolbar); Fläche, Rahmen, Radius und Schatten liefert das Shell-Overlay.
+ */
+.audio-player-overlay .wrapper.wrapper--shell-ghost {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+  transition: none !important;
+}
+
+.audio-player-overlay .wrapper.wrapper--shell-ghost .container {
+  background: transparent !important;
 }
 
 .audio-player-overlay .wrapper.wrapper--morphing::after {
@@ -2077,14 +2462,14 @@ body.body--dark .audio-player-overlay .wrapper {
 }
 
 /*
- * Klein: max. 40 px breite Laufschrift zwischen Transport und Timeline.
+ * Klein: max. 60 px breite Laufschrift zwischen Transport und Timeline.
  * Läuft nur bei Overflow (Klasse `--active`) als nahtloses Marquee.
  */
 .container--small .audio-player__title {
   order: 4;
   flex: 0 1 auto;
   width: auto;
-  max-width: 40px;
+  max-width: 60px;
   overflow: hidden;
   white-space: nowrap;
 }
@@ -2158,13 +2543,41 @@ body.body--dark .audio-player-overlay .wrapper {
   transition: opacity 0.16s ease, filter 0.18s ease;
 }
 
+/* Volume-Trigger: bei offenem Popover Glow; Deckkraft/Farbe laufen über
+   Gruppen-Dim (kein Song) und `:color` (Primary nur über 0 %). */
+.audio-player__volume-btn {
+  transition: opacity 0.16s ease, filter 0.18s ease, color 0.16s ease;
+}
+
+.audio-player__volume-btn.audio-player__btn-menu-open {
+  opacity: 1 !important;
+}
+
+/* Stumm (0 %): Volume-Slider auf 50 % Deckkraft gedimmt. */
+.audio-player__volume-slider--muted {
+  opacity: 0.5;
+  transition: opacity 0.16s ease;
+}
+
 .audio-player__btn-dim:not(.disabled):not(.q-btn--disabled):hover,
 .audio-player__btn-dim:not(.disabled):not(.q-btn--disabled):active,
 .audio-player__btn-dim:not(.disabled):not(.q-btn--disabled):focus-visible {
   opacity: 1 !important;
 }
 
-/* Leerer Player: Timeline/Volume gedimmt, Farbe bleibt; Hover/Fokus voll. */
+/* Prev/Next übernehmen wie Volume Primary; Dimmen/Undimmen regelt `audio-player__btn-dim`. */
+
+/*
+ * Volume-Gruppe ohne ausgewählten Song: dauerhaft 50 % gedimmt, unabhängig
+ * von Hover/Fokus (die Dimmung soll nach Menü-Schließen/Abwählen sofort und
+ * sauber zurückkommen). Nur bei offenem Popover, 0 % oder aktivem Song voll.
+ */
+.audio-player__volume-group--dim {
+  opacity: 0.5;
+  transition: opacity 0.16s ease;
+}
+
+/* Leerer Player: Timeline-Gruppe 50 % gedimmt, Hover/Fokus/Aktiv voll. */
 .audio-player__control-dim {
   opacity: 0.5;
   transition: opacity 0.16s ease;
@@ -2227,7 +2640,7 @@ body.body--dark .audio-player-overlay .wrapper {
  * Äußere Spalten sind mindestens max-content, damit Buttons nie in die
  * Timeline laufen; die Mitte gibt zuerst nach.
  */
-.audio-player-overlay .container.container--full {
+.audio-player-overlay .audio-player__toolbar.container--full {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-areas: 'tl tc mr';
@@ -2286,12 +2699,12 @@ body.body--dark .audio-player-overlay .wrapper {
 
 /*
  * Ansicht Klein: eine Zeile, Reihenfolge:
- * zurück · Play/Pause · weiter · Titel (max. 40 px, Laufschrift bei Overflow) ·
+ * zurück · Play/Pause · weiter · Titel (max. 60 px, Laufschrift bei Overflow) ·
  * Timeline · Volume · Wiedergabeliste · Steuerung (Settings · Chevrons · X).
  * Zeilen und Transport-Gruppen werden per `display: contents` aufgelöst,
  * die Reihenfolge setzt `order` auf die direkten Flex-Kinder.
  */
-.audio-player-overlay .container.container--small {
+.audio-player-overlay .audio-player__toolbar.container--small {
   display: flex;
   align-items: center;
   column-gap: 8px;
@@ -2337,8 +2750,8 @@ body.body--dark .audio-player-overlay .wrapper {
   order: 8;
 }
 
-.audio-player-overlay--compact .container.container--full,
-.audio-player-overlay--compact .container.container--small {
+.audio-player-overlay--compact .audio-player__toolbar.container--full,
+.audio-player-overlay--compact .audio-player__toolbar.container--small {
   column-gap: 4px;
   padding-inline: 6px !important;
 }
@@ -2363,8 +2776,13 @@ body.body--dark .audio-player-overlay .wrapper {
 
 .audio-player-overlay--inline .container {
   /* q-pa-none setzt 0 !important – hier bewusst zurückholen. */
+  display: flex;
   min-height: 112px;
   padding: 14px 12px !important;
+}
+
+.audio-player-overlay--inline .audio-player__toolbar {
+  width: 100%;
 }
 
 .audio-player-fade-enter-active,
@@ -2412,30 +2830,45 @@ body.body--dark .container {
   display: none;
 }
 
-/* Volume-Menü: schmale, kompakte Pille; Slider und Mute exakt zentriert. */
+/* Volume-Menü: flache Quer-Pille (Mute · Slider · Prozentwert). */
 .audio-volume-menu__body {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
+  gap: 8px;
 
-  width: 40px;
-  padding: 4px 0 6px;
+  padding: 6px 10px 6px 8px;
 }
 
 .audio-volume-menu__mute {
+  flex: none;
   width: 28px;
   height: 28px;
   min-width: 28px;
   min-height: 28px;
   padding: 0;
+  opacity: 0.5 !important;
+  transition: opacity 0.16s ease;
+}
+
+/* Stumm (0 %): Volume-off-Icon bleibt, Button voll + Primary. */
+.audio-volume-menu__mute--muted {
+  opacity: 1 !important;
 }
 
 .audio-volume-menu__slider {
   flex: none;
   margin: 0;
-  padding: 0;
+}
+
+.audio-volume-menu__value {
+  flex: none;
+  min-width: 38px;
+
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  opacity: 0.85;
 }
 </style>
 
@@ -2444,17 +2877,13 @@ body.body--dark .container {
 <style lang="scss">
 /*
  * Volume-Menü im Audio-Player-Karten-Design: Glas-Fläche mit Primär-Tönung,
- * Blur, feiner Primär-Rand + Glow. Es überlappt die Karten-Oberkante leicht
- * (translateY), damit es wie ein angedocktes Panel wirkt statt wie ein
- * freischwebender Standard-Dialog.
+ * Blur, feiner Primär-Rand + Glow. Öffnet mit Abstand über dem Button.
  */
 .q-menu.audio-volume-menu {
   padding: 0 !important;
 
-  overflow: visible;
-
   border: 1px solid color-mix(in srgb, var(--q-primary) 28%, transparent);
-  border-radius: 20px;
+  border-radius: 14px;
 
   background: color-mix(in srgb, var(--q-primary) 8%, rgba(255, 255, 255, 0.86));
   backdrop-filter: blur(14px);
@@ -2463,8 +2892,6 @@ body.body--dark .container {
   box-shadow:
     0 16px 38px rgba(0, 0, 0, 0.28),
     0 0 24px color-mix(in srgb, var(--q-primary) 26%, transparent);
-
-  transform: translateY(5px);
 }
 
 body.body--dark .q-menu.audio-volume-menu {

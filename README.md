@@ -65,7 +65,7 @@ AI agents in this repository answer in three size schemas. **S is the default**;
 
 | Schema | Trigger | Max. words | What you get |
 |---|---|---|---|
-| **S** (short, default) | none, or `S:` | 50 | Short, plain-language answer; max. 3 compact points. |
+| **S** (short, default) | none, or `S:` | 50 soft / 60 hard | Short, plain-language answer; max. 3 compact points. |
 | **M** (medium) | `M:` or "mehr Infos" | 150 | Result + 3–5 key points. |
 | **L** (long) | `L:` only | 400 | Full structured answer with proposals/questions. |
 

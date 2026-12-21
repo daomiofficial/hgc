@@ -4,6 +4,9 @@
     :alt="track?.title || track?.name || ''"
     :load-thumb="isOnline ? null : loadThumb"
     :cancel-thumb="isOnline ? null : cancelThumb"
+    :load-hq="loadHq"
+    :cancel-hq="cancelHq"
+    :low-res-width="isOnline ? 320 : 256"
     :load-full="loadFull"
     :item-key="track?.id || track?.path || ''"
   />
@@ -14,8 +17,10 @@ import {computed} from 'vue'
 
 import ThumbnailWrapper from '@/components/library/ThumbnailWrapper.vue'
 import {
+  cancelTrackCoverHq,
   cancelTrackCoverThumb,
   loadTrackCoverFull,
+  requestTrackCoverHq,
   requestTrackCoverThumb
 } from '@/services/music/musicCoverService'
 import {
@@ -55,6 +60,20 @@ function loadThumb() {
 
 function cancelThumb() {
   cancelTrackCoverThumb(props.track)
+}
+
+function loadHq() {
+  if (isOnline.value) {
+    return loadYouTubeFullThumbnail(youtubeId.value)
+  }
+
+  return requestTrackCoverHq(props.track)
+}
+
+function cancelHq() {
+  if (!isOnline.value) {
+    cancelTrackCoverHq(props.track)
+  }
 }
 
 function loadFull() {

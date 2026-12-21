@@ -385,8 +385,11 @@
       :tag-options="editTagOptions"
       :genre-options="editGenreOptions"
       :write-capable="editWriteCapable"
+      :mp3-write-capable="editMp3WriteCapable"
+      :write-unavailable-reason="editWriteUnavailableReason"
       :tag-space="editTagSpace"
-      @save="saveTrackEdit"
+      @save="handleSaveTrackEdit"
+      @close="editDialogOpen = false"
     />
   </q-page>
 </template>
@@ -499,11 +502,18 @@ const {
   target: editTrack,
   tagSpace: editTagSpace,
   writeCapable: editWriteCapable,
+  mp3WriteCapable: editMp3WriteCapable,
+  writeUnavailableReason: editWriteUnavailableReason,
   tagOptions: editTagOptions,
   genreOptions: editGenreOptions,
   openEditor: openTrackEditor,
   save: saveTrackEdit
 } = useTrackMetadataEditor()
+
+async function handleSaveTrackEdit(payload, meta = {}) {
+  const result = await saveTrackEdit(payload, {close: !meta.field})
+  meta.done?.(result === 'saved')
+}
 
 const currentVideo = computed(() => getVideoSource(currentTrack.value))
 

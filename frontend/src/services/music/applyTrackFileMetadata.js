@@ -12,10 +12,7 @@
  */
 
 import {fileSystemService} from '@/services/files/fileSystemService'
-import {
-  inspectTrackRating,
-  writePopmRating
-} from '@/services/music/musicRatingWriter'
+import {writeFileRating} from '@/services/rating/fileRatingService'
 import {writeTrackMetadata} from '@/services/music/musicTagWriter'
 
 /**
@@ -54,24 +51,32 @@ export async function applyTrackFileMetadata({
     return {permission: false, steps}
   }
 
+  // Ohne Datei-Aktion weder Berechtigung anfragen noch schreiben.
+  if (!writeRating && !writeTags && !rename) {
+    return {permission: true, steps}
+  }
+
   const permission = await fileSystemService.ensurePermission(handle)
 
   if (!permission) {
     return {permission: false, steps}
   }
 
-  // 1) Bewertung (POPM, 1 Byte) – nur bei vorhandenem Frame.
-  if (writeRating && rating > 0) {
+  // 1) Bewertung nativ (MP3/WAV POPM, FLAC Vorbis, M4A/M4B MP4). 0 entfernt den Tag.
+  if (writeRating) {
     try {
-      const file = await fileSystemService.readFile(handle)
-      const popm = await inspectTrackRating(file)
+      const result = await writeFileRating(handle, rating, {
+        fileName: handle.name || fileName
+      })
 
-      if (!popm.ok) {
-        steps.rating = {ok: false, reason: popm.reason || 'no-popm'}
-      } else {
-        await writePopmRating(handle, popm.ratingOffset, rating)
-        steps.rating = {ok: true}
-      }
+      steps.rating = result.ok
+        ? {
+          ok: true,
+          rating: result.rating,
+          status: result.status,
+          removed: Boolean(result.removed)
+        }
+        : {ok: false, reason: result.reason || 'write-failed'}
     } catch (error) {
       steps.rating = {ok: false, reason: 'write-failed', error: error?.message}
     }

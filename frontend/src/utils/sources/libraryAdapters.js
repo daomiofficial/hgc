@@ -128,6 +128,7 @@ export function sourceToVideo(source) {
     url,
     startTime,
     description: String(source.description || '').trim(),
+    comment: String(meta.comment || '').trim(),
     duration: Number.isFinite(meta.duration) ? meta.duration : null,
     category: String(source.category || '').trim() || 'Mixed',
     type: String(meta.videoType || '').trim() || 'video',
@@ -180,6 +181,7 @@ export function sourceToOnlineTrack(source) {
     album: String(meta.album || '').trim(),
     genre: String(meta.genre || '').trim(),
     year: Number.isFinite(meta.year) ? meta.year : null,
+    comment: String(meta.comment || '').trim(),
     tags: Array.isArray(source.tags) ? [...source.tags] : [],
     rating: Number.isFinite(meta.rating) ? meta.rating : 0,
     fileRating: Number.isFinite(meta.fileRating) ? meta.fileRating : 0,
@@ -223,6 +225,7 @@ export function buildVideoSourceData(video) {
     tags: Array.isArray(video?.tags) ? [...video.tags] : [],
     libraryMeta: {
       originalTitle: video?.originalTitle,
+      comment: String(video?.comment || '').trim(),
       duration: video?.duration,
       startTime,
       videoType: video?.type,

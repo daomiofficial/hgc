@@ -515,8 +515,8 @@ export const useRLGPagesStore = defineStore(
         storageService.load(STORAGE_KEYS.rlgPages)
       ])
 
-      const mainExists = storageService.hasStoredValue(STORAGE_KEYS.rlgPage)
-      const auxExists = storageService.hasStoredValue(STORAGE_KEYS.rlgPages)
+      const mainExists = await storageService.hasStoredValue(STORAGE_KEYS.rlgPage)
+      const auxExists = await storageService.hasStoredValue(STORAGE_KEYS.rlgPages)
 
       const parsed = parseStoredPages(savedMain, savedAux, mainExists, auxExists)
       const usedIds = new Set()

@@ -18,13 +18,13 @@ die Arbeitsanweisung des Nutzers; Kombinationen addieren sich.
 
 ## Antwortschema S/M/L (verbindlich, 20.12.2026)
 
-- **Default ist immer S** (auch bei Konzepten mit mehreren Unterkategorien): max. **50 Wörter**, kurz, präzise, strukturiert und laienverständlich; kompakte Struktur (Titel + 1–3 Sätze oder max. 3 Kurzpunkte) erlaubt. Auf Nachfrage wird die vorherige Antwort zu **M** erweitert.
+- **Default ist immer S** (auch bei Konzepten mit mehreren Unterkategorien): **soft max. 50 Wörter, hard max. 60 Wörter**, kurz, präzise, strukturiert und laienverständlich; kompakte Struktur (Titel + 1–3 Sätze oder max. 3 Kurzpunkte) erlaubt. Auf Nachfrage wird die vorherige Antwort zu **M** erweitert.
 - **M:** max. **150 Wörter** — Kurztitel, Ergebnis (max. 40 Wörter), 3–5 Infopunkte, keine langen Detailblöcke. Trigger: Prompt beginnt mit `M:` oder „Antwortschema M“ bzw. Nachfrage „mehr Infos“/„mehr Details“.
 - **L:** max. **400 Wörter** — volles V3 (Ergebnis, Infopunkte, Vorschläge, Fragen & Optionen; Tabellen nur wenn sie tragen). Nur auf ausdrückliche Ansage: `L:`/„Antwortschema L“/„ausführlich“.
 - **S:** Default; optional `S:`/„Antwortschema S“ erzwingt wieder S. Trigger gelten nur für den einen Prompt (kein Nachwirken); der Trigger zählt nicht zur Wortzahl. Wortzahl = alles Sichtbare inkl. Überschriften/Listen. Bei aktivem S/M gelten die Wortlimits vor den V3-Abschnittsregeln; vollständig gilt V3 für L.
 - **Verhältnis zu Prozesswörtern:** Prozesswörter steuern die Arbeit, das Antwortschema nur die Antwortlänge; reicht der Platz nicht, Kernthese + nächster Schritt nennen.
-- **S-Guard:** Wurde in S wichtiger Kontext/Risiko gekürzt, prüfen und unten kursiv eine Empfehlung zu M in 3–4 Wörtern anhängen (z. B. *Mehr Kontext: M*); zählt zum 50-Wörter-Limit, nur wenn sinnvoll.
-- **Schema erklären:** Fragt der Nutzer, was Schema S/M/L ist oder bittet um Erklärung des Antwortschemas, kurz und laienverständlich antworten (Standardantwort S): S = Default max. 50 Wörter; M = auf Anfrage max. 150 Wörter; L = nur explizit max. 400 Wörter; ohne Angabe gilt S. Keine internen Dateipfade nötig; öffentliche Kurzfassung steht in `README.md`.
+- **S-Guard:** Wurde in S wichtiger Kontext/Risiko gekürzt, prüfen und unten kursiv eine Empfehlung zu M in 3–4 Wörtern anhängen (z. B. *Mehr Kontext: M*); zählt zum Wortlimit (soft 50 / hard 60), nur wenn sinnvoll.
+- **Schema erklären:** Fragt der Nutzer, was Schema S/M/L ist oder bittet um Erklärung des Antwortschemas, kurz und laienverständlich antworten (Standardantwort S): S = Default soft max. 50, hard max. 60 Wörter; M = auf Anfrage max. 150 Wörter; L = nur explizit max. 400 Wörter; ohne Angabe gilt S. Keine internen Dateipfade nötig; öffentliche Kurzfassung steht in `README.md`.
 
 ## Leader-Workflow (verbindlich, für den Leader-Chat)
 

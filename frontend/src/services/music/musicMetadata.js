@@ -10,6 +10,7 @@
 
 import {parseTagValue} from '@/services/music/musicTagWriter'
 import {fileSystemService} from '@/services/files/fileSystemService'
+import {readFileRating} from '@/services/rating/fileRatingService'
 
 function normalizeString(value) {
   return String(value || '').trim()
@@ -50,39 +51,77 @@ function readHgcTags(metadata) {
   return {tags: [...new Set(tags)], found}
 }
 
-/*
- * `music-metadata` liefert POPM als `common.rating`-Liste mit 0..1
- * (0/undefined = unbewertet). Wir nehmen den höchsten Wert und runden
- * auf 1–5 Sterne – dieselbe Skala wie das HGC-Rating.
- */
-function readFileRating(ratings) {
-  if (!Array.isArray(ratings)) {
-    return 0
-  }
-
-  const normalized = ratings.reduce((max, entry) => {
-    const value = Number(entry?.rating)
-    return Number.isFinite(value) ? Math.max(max, value) : max
-  }, 0)
-
-  return normalized > 0 ? Math.min(5, 1 + Math.round(normalized * 4)) : 0
-}
-
 /**
- * Liest die wichtigsten Tags einer Audiodatei.
+ * Liest die wichtigsten Tags einer Audiodatei. Das native Rating wird über
+ * den zentralen Rating-Service gelesen (POPM/Vorbis/MP4 inkl. Status);
+ * Verzeichnis-/Tag-Fehler brechen den Scan nicht ab.
  *
  * @param {FileSystemFileHandle} fileHandle
  * @returns {Promise<{title: string, artist: string, album: string,
- *   genre: string, year: number|null, rating: number}|null>}
+ *   genre: string, year: number|null, comment: string, rating: number,
+ *   fileRatingStatus: string, tags: string[], hasHgcTags: boolean,
+ *   parseFailed?: boolean}|null>}
  */
+let musicMetadataModule = null
+
+function loadMusicMetadata() {
+  if (!musicMetadataModule) {
+    musicMetadataModule = import('music-metadata').catch(error => {
+      musicMetadataModule = null
+      throw error
+    })
+  }
+
+  return musicMetadataModule
+}
+
+function normalizeNativeComment(comments) {
+  return (Array.isArray(comments) ? comments : [])
+    .map(comment => normalizeString(
+      typeof comment === 'string' ? comment : comment?.text
+    ))
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function emptyMetadata() {
+  return {
+    title: '',
+    artist: '',
+    album: '',
+    genre: '',
+    year: null,
+    comment: '',
+    tags: [],
+    hasHgcTags: false
+  }
+}
+
 export async function readTrackMetadata(fileHandle) {
   try {
     const file = await fileSystemService.readFile(fileHandle)
-    const {parseBlob} = await import('music-metadata')
-    const metadata = await parseBlob(file, {
-      duration: false,
-      skipCovers: true
-    })
+    const name = file.name || fileHandle?.name || ''
+    const nativeRating = await readFileRating(file, name, 'audio')
+    let metadata = null
+
+    try {
+      const {parseBlob} = await loadMusicMetadata()
+      metadata = await parseBlob(file, {
+        duration: false,
+        skipCovers: true
+      })
+    } catch (error) {
+      console.warn('Musik-Metadaten konnten nicht gelesen werden:', error)
+    }
+
+    if (!metadata) {
+      return {
+        ...emptyMetadata(),
+        rating: nativeRating.rating,
+        fileRatingStatus: nativeRating.status,
+        parseFailed: true
+      }
+    }
 
     const common = metadata.common || {}
     const hgc = readHgcTags(metadata)
@@ -95,7 +134,9 @@ export async function readTrackMetadata(fileHandle) {
         ? common.genre.map(normalizeString).filter(Boolean).join(', ')
         : normalizeString(common.genre),
       year: Number.isFinite(common.year) ? common.year : null,
-      rating: readFileRating(common.rating),
+      comment: normalizeNativeComment(common.comment),
+      rating: nativeRating.rating,
+      fileRatingStatus: nativeRating.status,
       tags: hgc.tags,
       hasHgcTags: hgc.found
     }

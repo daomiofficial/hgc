@@ -130,6 +130,12 @@
       </template>
     </q-select>
   </LibraryFilterField>
+
+  <!-- FILTER: RATING (Stern-Menü) -->
+  <LibraryRatingFilterButton
+    :model-value="ratingFilter"
+    @update:model-value="emit('update:ratingFilter', $event)"
+  />
 </template>
 
 <script setup>
@@ -137,6 +143,7 @@ import {computed, ref} from 'vue'
 import {i18n} from '@/boot/i18n'
 
 import LibraryFilterField from '@/components/library/LibraryFilterField.vue'
+import LibraryRatingFilterButton from '@/components/library/LibraryRatingFilterButton.vue'
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {videoCategories} from '@/data/workout/videoCategories'
@@ -144,6 +151,15 @@ import {
   VIDEO_FILTER_DEFAULTS,
   normalizeConfiguredDefaultCategory
 } from '@/utils/videoLibraryFilters'
+
+defineProps({
+  ratingFilter: {
+    type: [Number, String],
+    default: 0
+  }
+})
+
+const emit = defineEmits(['update:ratingFilter'])
 
 const storeVideoLibrary = useStoreVideoLibrary()
 const configStore = useStoreConfig()

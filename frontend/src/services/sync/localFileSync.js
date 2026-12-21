@@ -244,7 +244,7 @@ async function applyStoreData(key, data) {
   }
 
   if (data === null || data === undefined) {
-    if (storageService.hasStoredValue(key)) {
+    if (await storageService.hasStoredValue(key)) {
       await storageService.remove(key)
     }
 

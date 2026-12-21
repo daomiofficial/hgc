@@ -16,9 +16,9 @@
  */
 
 import {fileSystemService} from '@/services/files/fileSystemService'
+import {starsToPopmByte as scaleStarsToPopmByte} from '@/services/rating/ratingScales'
 
 // Windows-/foobar-kompatible 5-Sterne-Skala (0 = unbewertet).
-const POPM_BYTES = [0, 1, 64, 128, 196, 255]
 
 function syncSafeToInt(bytes, offset) {
   return (
@@ -45,12 +45,7 @@ function uint32BE(bytes, offset) {
  * @returns {number}
  */
 export function starsToPopmByte(stars) {
-  const value = Math.round(Number(stars))
-  const clamped = Number.isFinite(value)
-    ? Math.min(5, Math.max(0, value))
-    : 0
-
-  return POPM_BYTES[clamped]
+  return scaleStarsToPopmByte(stars)
 }
 
 /**

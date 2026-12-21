@@ -40,6 +40,7 @@ import {
   detectSchemaVersion,
   migrate
 } from '@/migration/migrationService'
+import {deleteIdbItem, readIdbItem, writeIdbItem} from './storageIdb'
 
 /**
  * Die Device-ID lebt bewusst AUSSERHALB der Key-Registry:
@@ -141,7 +142,32 @@ function onStoreChanged(listener) {
 
 // region RAW ACCESS
 
-function readRaw(key) {
+// Ab dieser Größe wird ein Store direkt in IndexedDB statt localStorage
+// gehalten (asynchron, kein ~5-MB-Limit; z. B. Musikbibliothek >10.000 Titel).
+// Kleine Stores bleiben für schnellen Zugriff in localStorage.
+const LOCAL_STORAGE_SOFT_LIMIT_CHARS = 250000
+
+// Keys, die in dieser Sitzung bereits aus localStorage nach IndexedDB
+// ausgelagert wurden. Danach wird direkt in IndexedDB geschrieben.
+const idbBackedKeys = new Set()
+
+function isQuotaError(error) {
+  return error?.name === 'QuotaExceededError' ||
+    error?.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    error?.code === 22 ||
+    error?.code === 1014
+}
+
+async function readRaw(key) {
+  const fromIdb = await readIdbItem(key)
+
+  if (fromIdb !== null) {
+    idbBackedKeys.add(key)
+    return fromIdb
+  }
+
+  idbBackedKeys.delete(key)
+
   try {
     return localStorage.getItem(key)
   } catch (error) {
@@ -150,18 +176,77 @@ function readRaw(key) {
   }
 }
 
-function writeRaw(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch (error) {
-    console.error(
-      `Daten unter "${key}" konnten nicht gespeichert werden ` +
-      '(Speicher voll?):',
-      error
-    )
+async function writeRawString(key, raw) {
+  const preferIdb = idbBackedKeys.has(key) ||
+    raw.length >= LOCAL_STORAGE_SOFT_LIMIT_CHARS
 
-    throw error
+  if (preferIdb) {
+    const stored = await writeIdbItem(key, raw)
+
+    if (stored) {
+      idbBackedKeys.add(key)
+
+      try {
+        localStorage.removeItem(key)
+      } catch {
+        // Auslagerung ist auch mit altem localStorage-Rest gültig.
+      }
+
+      return
+    }
+
+    // IndexedDB nicht verfügbar: localStorage als letzter Versuch.
+    try {
+      localStorage.setItem(key, raw)
+      idbBackedKeys.delete(key)
+      return
+    } catch (error) {
+      console.error(
+        `Daten unter "${key}" konnten nicht gespeichert werden ` +
+        '(Speicher voll?):',
+        error
+      )
+      throw error
+    }
   }
+
+  try {
+    localStorage.setItem(key, raw)
+    // Kein veralteter IDB-Rest (z. B. aus einem anderen Tab).
+    await deleteIdbItem(key)
+    return
+  } catch (localError) {
+    const stored = await writeIdbItem(key, raw)
+
+    if (!stored) {
+      console.error(
+        `Daten unter "${key}" konnten nicht gespeichert werden ` +
+        '(Speicher voll?):',
+        localError
+      )
+      throw localError
+    }
+
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      // ignorieren
+    }
+
+    idbBackedKeys.add(key)
+
+    if (!isQuotaError(localError)) {
+      console.warn(
+        `localStorage-Schreiben für "${key}" fehlgeschlagen; ` +
+        'nach IndexedDB ausgelagert:',
+        localError
+      )
+    }
+  }
+}
+
+async function writeRaw(key, value) {
+  await writeRawString(key, JSON.stringify(value))
 }
 
 // endregion RAW ACCESS
@@ -205,8 +290,8 @@ function getDataBestEffort(value) {
  * Liest die Sync-Metadaten eines vorhandenen Envelopes,
  * damit sie beim Speichern nicht verloren gehen.
  */
-function readExistingSyncInfo(key) {
-  const raw = readRaw(key)
+async function readExistingSyncInfo(key) {
+  const raw = await readRaw(key)
 
   if (raw === null) {
     return null
@@ -244,7 +329,7 @@ function readExistingSyncInfo(key) {
 async function load(key) {
   assertKnownKey(key)
 
-  const raw = readRaw(key)
+  const raw = await readRaw(key)
 
   if (raw === null) {
     return null
@@ -289,7 +374,7 @@ async function load(key) {
     // Storage und die migrierten Daten gelten zumindest für
     // diese Sitzung.
     try {
-      writeRaw(key, migrated)
+      await writeRaw(key, migrated)
     } catch {
       // Fehler wurde in writeRaw bereits geloggt.
     }
@@ -344,7 +429,7 @@ async function save(key, data, syncPatch = null, {silent = false} = {}) {
     )
   }
 
-  const existingSync = readExistingSyncInfo(key)
+  const existingSync = await readExistingSyncInfo(key)
   const now = Date.now()
 
   // Ohne Patch: updatedAt = jetzt, Bestands-Sync-Metadaten bleiben.
@@ -383,7 +468,7 @@ async function save(key, data, syncPatch = null, {silent = false} = {}) {
     }
   }
 
-  writeRaw(key, envelope)
+  await writeRaw(key, envelope)
 
   // Auto-Sync (V0.5+): ein normaler Speichervorgang (OHNE syncPatch)
   // gilt als "Nutzer hat etwas geändert". Die Meldung ist bewusst
@@ -410,7 +495,7 @@ async function save(key, data, syncPatch = null, {silent = false} = {}) {
 async function getSyncInfo(key) {
   assertKnownKey(key)
 
-  const sync = readExistingSyncInfo(key)
+  const sync = await readExistingSyncInfo(key)
 
   return sync === null ? null : {...sync}
 }
@@ -430,7 +515,7 @@ async function getSyncInfo(key) {
 async function getStoreMeta(key) {
   assertKnownKey(key)
 
-  const raw = readRaw(key)
+  const raw = await readRaw(key)
 
   if (raw === null) {
     return null
@@ -463,15 +548,23 @@ async function getStoreMeta(key) {
 async function remove(key) {
   assertKnownKey(key)
 
+  let localError = null
+
   try {
     localStorage.removeItem(key)
   } catch (error) {
+    localError = error
     console.error(
       `Daten unter "${key}" konnten nicht entfernt werden:`,
       error
     )
+  }
 
-    throw error
+  await deleteIdbItem(key)
+  idbBackedKeys.delete(key)
+
+  if (localError) {
+    throw localError
   }
 }
 
@@ -481,33 +574,40 @@ async function remove(key) {
  * versehentlich mit Defaults überschreiben dürfen.
  *
  * @param {string} key Eintrag aus STORAGE_KEYS
- * @returns {boolean}
+ * @returns {Promise<boolean>}
  */
-function hasStoredValue(key) {
+async function hasStoredValue(key) {
   assertKnownKey(key)
 
-  return readRaw(key) !== null
+  return (await readRaw(key)) !== null
 }
 
 /**
  * Roh-Snapshot eines Keys (nur für atomaren Full-Import-Rollback).
  * Umgeht Migration/Parsing, damit der exakte Vorzustand wiederherstellbar ist.
  */
-function getRawSnapshot(key) {
+async function getRawSnapshot(key) {
   assertKnownKey(key)
 
-  return readRaw(key)
+  return await readRaw(key)
 }
 
 /** Stellt einen zuvor gesicherten Roh-Snapshot wieder her (Rollback). */
-function restoreRawSnapshot(key, raw) {
+async function restoreRawSnapshot(key, raw) {
   assertKnownKey(key)
 
   try {
     if (raw === null) {
-      localStorage.removeItem(key)
+      try {
+        localStorage.removeItem(key)
+      } catch {
+        // ignorieren
+      }
+
+      await deleteIdbItem(key)
+      idbBackedKeys.delete(key)
     } else {
-      localStorage.setItem(key, raw)
+      await writeRawString(key, raw)
     }
   } catch (error) {
     console.error(`Rollback für "${key}" fehlgeschlagen:`, error)

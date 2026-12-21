@@ -1,15 +1,26 @@
 /**
  * Lazy Cover-/Thumbnail-Service für die Musikbibliothek.
  *
- * - liest lokale Cover nur für tatsächlich sichtbare Zeilen
+ * - liest lokale Cover nur für sichtbare Zeilen bzw. Listen-Prefetch
  * - teilt Ordner-Cover (cover.jpg & Co.) zwischen allen Titeln eines Ordners
- * - drosselt Dateizugriffe über eine kleine Queue (max. 2 parallel)
- * - erzeugt kleine 320×180-JPEG-Thumbnails für die Liste; das Vollbild wird
- *   erst beim Klick in den Vorschau-Dialog geladen
- * - cached aufgelöste Handles, Ordner-Cover und Thumb-URLs bis zum Ordnerwechsel
+ * - läuft über den gemeinsamen libraryLoadingService (Prio visible/prefetch,
+ *   Medien-Drosselung, Abbruch wartender Jobs)
+ * - Listen-Thumb 256×144: zuerst Ordner-Cover (geteilt/gecacht), nur wenn
+ *   keins vorhanden Embedded-Cover als Fallback (ganze Audiodatei vermeiden)
+ * - Vollbild/Player: weiter Embedded zuerst, Ordner-Cover als Fallback
+ * - LRU-begrenzte Caches; Reset storniert Service-Jobs und räumt alles auf
  */
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {fileSystemService} from '@/services/files/fileSystemService'
+import {
+  libraryLoadingService,
+  LOAD_PRIORITY
+} from '@/services/library/libraryLoadingService'
+import {
+  clearHqCache,
+  getHqCached,
+  setHqCached
+} from '@/services/library/thumbnailHqCache'
 
 const COVER_FILE_NAMES = [
   'cover.jpg', 'cover.jpeg', 'cover.png', 'cover.webp',
@@ -18,21 +29,31 @@ const COVER_FILE_NAMES = [
   'album.jpg', 'album.jpeg', 'album.png', 'album.webp'
 ]
 
-const THUMB_WIDTH = 320
-const THUMB_HEIGHT = 180
+const THUMB_WIDTH = 256
+const THUMB_HEIGHT = 144
 const THUMB_QUALITY = 0.78
-const MAX_CONCURRENT = 2
+const HQ_WIDTH = 1024
+const HQ_HEIGHT = 576
+const HQ_QUALITY = 0.82
+
+const COVER_OWNER = 'music-cover'
+const COVER_SCOPE_PREFIX = 'music:cover:'
+
+const MAX_TRACK_THUMB_ENTRIES = 800
+const MAX_FOLDER_COVER_BLOBS = 80
+const MAX_FOLDER_THUMBS = 120
+const MAX_FILE_HANDLES = 400
+const MAX_FOLDER_HANDLES = 80
 
 const trackThumbEntries = new Map()
+const trackHqEntries = new Map()
 const folderCoverBlobs = new Map()
 const folderThumbPromises = new Map()
+const folderThumbUrls = new Set()
 const fileHandlePromises = new Map()
 const folderHandlePromises = new Map()
 const createdObjectUrls = new Set()
 
-const highQueue = []
-const lowQueue = []
-let activeCount = 0
 let rootPromise = null
 let parseBlobPromise = null
 let activeFullPreviewUrl = ''
@@ -40,6 +61,34 @@ let cacheGeneration = 0
 
 function getLocalFilesStore() {
   return useLocalFileAccessStore()
+}
+
+function touchMapEntry(map, key) {
+  if (!map.has(key)) {
+    return
+  }
+
+  const value = map.get(key)
+  map.delete(key)
+  map.set(key, value)
+}
+
+function setLimitedMapEntry(map, key, value, limit) {
+  if (map.has(key)) {
+    map.delete(key)
+  }
+
+  map.set(key, value)
+
+  while (map.size > limit) {
+    const oldest = map.keys().next().value
+
+    if (oldest === key) {
+      break
+    }
+
+    map.delete(oldest)
+  }
 }
 
 function ensureMusicRoot() {
@@ -67,19 +116,29 @@ function ensureMusicRoot() {
 function getFolderHandle(folderPath) {
   const key = String(folderPath || '')
 
-  if (!folderHandlePromises.has(key)) {
-    folderHandlePromises.set(key, (async () => {
-      const root = await ensureMusicRoot()
-
-      if (!root) {
-        return null
-      }
-
-      return await fileSystemService.findDirectory(root, key)
-    })().catch(() => null))
+  if (folderHandlePromises.has(key)) {
+    touchMapEntry(folderHandlePromises, key)
+    return folderHandlePromises.get(key)
   }
 
-  return folderHandlePromises.get(key)
+  const promise = (async () => {
+    const root = await ensureMusicRoot()
+
+    if (!root) {
+      return null
+    }
+
+    return await fileSystemService.findDirectory(root, key)
+  })().catch(() => null)
+
+  setLimitedMapEntry(
+    folderHandlePromises,
+    key,
+    promise,
+    MAX_FOLDER_HANDLES
+  )
+
+  return promise
 }
 
 function getTrackFileHandle(path) {
@@ -89,19 +148,24 @@ function getTrackFileHandle(path) {
     return Promise.resolve(null)
   }
 
-  if (!fileHandlePromises.has(key)) {
-    fileHandlePromises.set(key, (async () => {
-      const root = await ensureMusicRoot()
-
-      if (!root) {
-        return null
-      }
-
-      return await fileSystemService.findFile(root, key)
-    })().catch(() => null))
+  if (fileHandlePromises.has(key)) {
+    touchMapEntry(fileHandlePromises, key)
+    return fileHandlePromises.get(key)
   }
 
-  return fileHandlePromises.get(key)
+  const promise = (async () => {
+    const root = await ensureMusicRoot()
+
+    if (!root) {
+      return null
+    }
+
+    return await fileSystemService.findFile(root, key)
+  })().catch(() => null)
+
+  setLimitedMapEntry(fileHandlePromises, key, promise, MAX_FILE_HANDLES)
+
+  return promise
 }
 
 async function readEmbeddedPicture(file) {
@@ -192,66 +256,157 @@ async function createThumbnailUrl(blob, generation) {
   }
 }
 
+async function createHqThumbnailUrl(blob, generation) {
+  if (!blob) {
+    return ''
+  }
+
+  try {
+    const bitmap = await createImageBitmap(blob)
+
+    if (generation !== cacheGeneration) {
+      bitmap.close?.()
+      return ''
+    }
+
+    const canvas = document.createElement('canvas')
+
+    canvas.width = HQ_WIDTH
+    canvas.height = HQ_HEIGHT
+
+    const context = canvas.getContext('2d')
+
+    if (!context) {
+      bitmap.close?.()
+      return URL.createObjectURL(blob)
+    }
+
+    const targetRatio = HQ_WIDTH / HQ_HEIGHT
+    const sourceRatio = bitmap.width / bitmap.height
+    let sx = 0
+    let sy = 0
+    let sw = bitmap.width
+    let sh = bitmap.height
+
+    if (sourceRatio > targetRatio) {
+      sw = bitmap.height * targetRatio
+      sx = (bitmap.width - sw) / 2
+    } else if (sourceRatio < targetRatio) {
+      sh = bitmap.width / targetRatio
+      sy = (bitmap.height - sh) / 2
+    }
+
+    context.drawImage(bitmap, sx, sy, sw, sh, 0, 0, HQ_WIDTH, HQ_HEIGHT)
+    bitmap.close?.()
+
+    const hqBlob = await new Promise(resolve => {
+      canvas.toBlob(resolve, 'image/jpeg', HQ_QUALITY)
+    })
+
+    if (generation !== cacheGeneration) {
+      return ''
+    }
+
+    return URL.createObjectURL(hqBlob || blob)
+  } catch {
+    if (generation !== cacheGeneration) {
+      return ''
+    }
+
+    return URL.createObjectURL(blob)
+  }
+}
+
+/**
+ * Ordner-Cover inklusive Fehltreffer cachen (Promise bleibt im Map-Eintrag,
+ * damit jeder Ordner nur einmal gesucht wird – auch wenn er kein Cover hat).
+ */
 function getFolderCoverBlob(folderPath) {
   const key = String(folderPath || '')
 
-  if (!folderCoverBlobs.has(key)) {
-    folderCoverBlobs.set(key, (async () => {
-      const folderHandle = await getFolderHandle(key)
-
-      if (!folderHandle) {
-        return null
-      }
-
-      for (const fileName of COVER_FILE_NAMES) {
-        try {
-          const fileHandle = await fileSystemService.findFile(
-            folderHandle,
-            fileName
-          )
-
-          if (!fileHandle) {
-            continue
-          }
-
-          return await fileSystemService.readFile(fileHandle)
-        } catch {
-          // Nächsten Dateinamen probieren.
-        }
-      }
-
-      return null
-    })().catch(() => null))
-
-    if (folderCoverBlobs.size > 80) {
-      const oldest = folderCoverBlobs.keys().next().value
-
-      if (oldest !== key) {
-        folderCoverBlobs.delete(oldest)
-      }
-    }
+  if (folderCoverBlobs.has(key)) {
+    touchMapEntry(folderCoverBlobs, key)
+    return folderCoverBlobs.get(key)
   }
 
-  return folderCoverBlobs.get(key)
+  const promise = (async () => {
+    const folderHandle = await getFolderHandle(key)
+
+    if (!folderHandle) {
+      return null
+    }
+
+    for (const fileName of COVER_FILE_NAMES) {
+      try {
+        const fileHandle = await fileSystemService.findFile(
+          folderHandle,
+          fileName
+        )
+
+        if (!fileHandle) {
+          continue
+        }
+
+        return await fileSystemService.readFile(fileHandle)
+      } catch {
+        // Nächsten Dateinamen probieren.
+      }
+    }
+
+    return null
+  })().catch(() => null)
+
+  setLimitedMapEntry(
+    folderCoverBlobs,
+    key,
+    promise,
+    MAX_FOLDER_COVER_BLOBS
+  )
+
+  return promise
 }
 
 function getFolderCoverThumb(folderPath) {
   const key = String(folderPath || '')
 
-  if (!folderThumbPromises.has(key)) {
-    folderThumbPromises.set(key, (async () => {
-      const generation = cacheGeneration
-      const blob = await getFolderCoverBlob(key)
-
-      if (!blob) {
-        return ''
-      }
-
-      return await createThumbnailUrl(blob, generation)
-    })().catch(() => ''))
+  if (folderThumbPromises.has(key)) {
+    touchMapEntry(folderThumbPromises, key)
+    return folderThumbPromises.get(key)
   }
 
-  return folderThumbPromises.get(key)
+  const generation = cacheGeneration
+  const promise = (async () => {
+    const blob = await getFolderCoverBlob(key)
+
+    if (!blob) {
+      return ''
+    }
+
+    const url = await createThumbnailUrl(blob, generation)
+
+    if (url) {
+      folderThumbUrls.add(url)
+    }
+
+    return url
+  })().catch(() => '')
+
+  setLimitedMapEntry(
+    folderThumbPromises,
+    key,
+    promise,
+    MAX_FOLDER_THUMBS
+  )
+
+  return promise
+}
+
+function rememberFolderUrl(url) {
+  if (url) {
+    folderThumbUrls.add(url)
+  }
+
+  return url
 }
 
 async function loadTrackCoverThumb(track, entry, generation) {
@@ -261,6 +416,20 @@ async function loadTrackCoverThumb(track, entry, generation) {
     return ''
   }
 
+  // 1. Ordner-Cover zuerst: geteilt und gecacht, ohne die Audiodatei zu lesen.
+  const folderThumb = await getFolderCoverThumb(String(track.folderPath || ''))
+
+  if (generation !== cacheGeneration) {
+    return ''
+  }
+
+  if (folderThumb) {
+    // Nicht gelesen: das Vollbild prüft Embedded weiterhin zuerst.
+    entry.hasEmbedded = null
+    return rememberFolderUrl(folderThumb)
+  }
+
+  // 2. Fallback nur ohne Ordner-Cover: eingebettetes Cover lesen.
   const fileHandle = await getTrackFileHandle(path)
   let embedded = null
 
@@ -277,96 +446,61 @@ async function loadTrackCoverThumb(track, entry, generation) {
     return ''
   }
 
+  entry.hasEmbedded = Boolean(embedded)
+
   if (embedded) {
-    entry.hasEmbedded = true
     return await createThumbnailUrl(embedded, generation)
   }
 
-  entry.hasEmbedded = false
-
-  return await getFolderCoverThumb(
-    String(track.folderPath || '')
-  )
+  return ''
 }
 
-function pumpQueue() {
-  while (activeCount < MAX_CONCURRENT) {
-    const job = highQueue.length
-      ? highQueue.shift()
-      : lowQueue.shift()
-
-    if (!job) {
-      break
-    }
-
-    if (job.cancelled) {
-      continue
-    }
-
-    job.started = true
-    activeCount += 1
-
-    Promise.resolve()
-      .then(job.run)
-      .then(
-        result => {
-          if (job.cancelled || job.generation !== cacheGeneration) {
-            job.resolve('')
-            return
-          }
-
-          job.resolve(result)
-        },
-        error => {
-          job.reject(error)
-        }
-      )
-      .finally(() => {
-        activeCount -= 1
-        pumpQueue()
-      })
+function removeThumbEntry(key, entry) {
+  if (entry?.thumbUrl && !folderThumbUrls.has(entry.thumbUrl)) {
+    URL.revokeObjectURL(entry.thumbUrl)
+    createdObjectUrls.delete(entry.thumbUrl)
   }
+
+  trackThumbEntries.delete(key)
 }
 
-function scheduleJob(run, {priority = 'low'} = {}) {
-  let resolveJob
-  let rejectJob
-
-  const promise = new Promise((resolve, reject) => {
-    resolveJob = resolve
-    rejectJob = reject
-  })
-
-  const job = {
-    run,
-    resolve: resolveJob,
-    reject: rejectJob,
-    generation: cacheGeneration,
-    started: false,
-    cancelled: false
-  }
-
-  if (priority === 'high') {
-    highQueue.push(job)
-  } else {
-    lowQueue.push(job)
-  }
-
-  pumpQueue()
-
-  return {promise, job}
-}
-
-function cancelJob(job) {
-  if (!job || job.started || job.cancelled) {
+function trimTrackThumbEntries(keepKey) {
+  if (trackThumbEntries.size <= MAX_TRACK_THUMB_ENTRIES) {
     return
   }
 
-  job.cancelled = true
-  job.resolve('')
+  // Zuerst abgeschlossene Einträge (älteste zuerst) entfernen.
+  for (const [key, entry] of [...trackThumbEntries]) {
+    if (trackThumbEntries.size <= MAX_TRACK_THUMB_ENTRIES) {
+      return
+    }
+
+    if (key === keepKey) {
+      continue
+    }
+
+    if (entry.status === 'done' || entry.status === 'empty') {
+      removeThumbEntry(key, entry)
+    }
+  }
+
+  // Danach alte wartende Prefetch-Einträge abbrechen (sichtbare bleiben).
+  for (const [key, entry] of [...trackThumbEntries]) {
+    if (trackThumbEntries.size <= MAX_TRACK_THUMB_ENTRIES) {
+      return
+    }
+
+    if (key === keepKey || entry.priority < LOAD_PRIORITY.prefetch) {
+      continue
+    }
+
+    entry.cancelled = true
+    entry.handle?.cancel()
+    trackThumbEntries.delete(key)
+  }
 }
 
-export function requestTrackCoverThumb(track) {
+function scheduleTrackThumb(track, {priority, prefetched}) {
   const key = String(track?.path || '')
 
   if (!key || track?.missing) {
@@ -376,30 +510,49 @@ export function requestTrackCoverThumb(track) {
   const existing = trackThumbEntries.get(key)
 
   if (existing) {
+    touchMapEntry(trackThumbEntries, key)
+
+    if (priority < existing.priority) {
+      existing.priority = priority
+      existing.handle?.setPriority(priority)
+    }
+
+    if (!prefetched) {
+      existing.prefetched = false
+    }
+
     return existing.promise
   }
 
+  const generation = cacheGeneration
   const entry = {
     path: key,
     status: 'queued',
     thumbUrl: '',
     hasEmbedded: null,
     cancelled: false,
-    job: null,
+    prefetched: Boolean(prefetched),
+    priority,
+    handle: null,
     promise: null
   }
 
-  const generation = cacheGeneration
-  const {promise, job} = scheduleJob(
-    () => loadTrackCoverThumb(track, entry, generation),
-    {priority: 'low'}
-  )
+  const handle = libraryLoadingService.enqueue({
+    owner: COVER_OWNER,
+    kind: 'music-cover-thumb',
+    key,
+    scope: `${COVER_SCOPE_PREFIX}${String(track.folderPath || '')}`,
+    priority,
+    run: () => loadTrackCoverThumb(track, entry, generation)
+  })
 
-  entry.job = job
-  entry.promise = promise
+  entry.handle = handle
+  entry.promise = handle.promise
+
   trackThumbEntries.set(key, entry)
+  trimTrackThumbEntries(key)
 
-  promise.then(
+  handle.promise.then(
     url => {
       if (entry.cancelled) {
         return
@@ -416,28 +569,182 @@ export function requestTrackCoverThumb(track) {
     }
   )
 
-  return promise
+  return entry.promise
+}
+
+export function requestTrackCoverThumb(track) {
+  return scheduleTrackThumb(track, {
+    priority: LOAD_PRIORITY.visible,
+    prefetched: false
+  })
+}
+
+/**
+ * Lädt die Cover der aktuellen Liste im Hintergrund vor (Prio 3).
+ * Sichtbare Zeilen stufen denselben Job später auf Prio 1 hoch.
+ */
+export function prefetchTrackCoverThumbs(tracks) {
+  const list = Array.isArray(tracks) ? tracks : []
+  const promises = []
+
+  for (const track of list) {
+    const key = String(track?.path || '')
+
+    if (!key || track?.missing) {
+      continue
+    }
+
+    promises.push(scheduleTrackThumb(track, {
+      priority: LOAD_PRIORITY.current,
+      prefetched: true
+    }))
+  }
+
+  return Promise.allSettled(promises)
 }
 
 export function cancelTrackCoverThumb(track) {
   const key = String(track?.path || '')
   const entry = trackThumbEntries.get(key)
 
-  if (!entry || entry.thumbUrl) {
+  if (!entry || entry.thumbUrl || entry.cancelled) {
     return
   }
 
-  const job = entry.job
+  // Nur wartende Jobs stornieren; laufende dürfen fertig werden und cachen.
+  const cancelled = entry.handle?.cancel()
 
-  if (job && !job.started && !job.cancelled) {
-    entry.cancelled = true
-    cancelJob(job)
-    trackThumbEntries.delete(key)
+  if (!cancelled) {
+    return
+  }
+
+  entry.cancelled = true
+  trackThumbEntries.delete(key)
+}
+
+export function cancelPrefetchedTrackCovers() {
+  for (const [key, entry] of [...trackThumbEntries]) {
+    if (!entry.prefetched || entry.cancelled) {
+      continue
+    }
+
+    if (entry.status === 'done' || entry.status === 'empty') {
+      continue
+    }
+
+    const cancelled = entry.handle?.cancel()
+
+    if (cancelled) {
+      entry.cancelled = true
+      trackThumbEntries.delete(key)
+    }
+  }
+}
+
+/**
+ * Lädt eine HQ-Listen-Version (max. 1024×576, 16:9) für sichtbare Zeilen
+ * bei Zoom/Ruhe-Debounce. Quelle wie beim Low-Res-Thumb: Ordner-Cover zuerst,
+ * sonst eingebettetes Cover. MB-LRU-Cache über `thumbnailHqCache`.
+ */
+export function requestTrackCoverHq(track) {
+  const path = String(track?.path || '')
+
+  if (!path || track?.missing) {
+    return Promise.resolve('')
+  }
+
+  const cacheKey = `music:${path}`
+  const cached = getHqCached(cacheKey)
+
+  if (cached) {
+    return Promise.resolve(cached)
+  }
+
+  const existing = trackHqEntries.get(path)
+
+  if (existing) {
+    touchMapEntry(trackHqEntries, path)
+    return existing.promise
+  }
+
+  const generation = cacheGeneration
+  const handle = libraryLoadingService.enqueue({
+    owner: COVER_OWNER,
+    kind: 'music-cover-hq',
+    key: path,
+    scope: `${COVER_SCOPE_PREFIX}${String(track.folderPath || '')}`,
+    priority: LOAD_PRIORITY.visible,
+    run: async () => {
+      let blob = await getFolderCoverBlob(String(track.folderPath || ''))
+
+      if (generation !== cacheGeneration || !blob) {
+        blob = null
+      }
+
+      if (!blob) {
+        const fileHandle = await getTrackFileHandle(path)
+
+        if (fileHandle) {
+          try {
+            const file = await fileSystemService.readFile(fileHandle)
+            blob = await readEmbeddedPicture(file)
+          } catch {
+            blob = null
+          }
+        }
+      }
+
+      if (!blob || generation !== cacheGeneration) {
+        return ''
+      }
+
+      return await createHqThumbnailUrl(blob, generation)
+    }
+  })
+
+  const entry = {handle, promise: null}
+  entry.promise = handle.promise
+    .then(url => {
+      if (!url || generation !== cacheGeneration) {
+        return ''
+      }
+
+      return setHqCached(cacheKey, {
+        url,
+        bytes: HQ_WIDTH * HQ_HEIGHT * 4,
+        revoke: true
+      })
+    })
+    .catch(() => '')
+    .finally(() => {
+      if (trackHqEntries.get(path) === entry) {
+        trackHqEntries.delete(path)
+      }
+    })
+
+  setLimitedMapEntry(trackHqEntries, path, entry, 400)
+
+  return entry.promise
+}
+
+export function cancelTrackCoverHq(track) {
+  const path = String(track?.path || '')
+  const entry = trackHqEntries.get(path)
+
+  if (!entry) {
+    return
+  }
+
+  entry.handle?.cancel()
+
+  if (trackHqEntries.get(path) === entry) {
+    trackHqEntries.delete(path)
   }
 }
 
 /**
  * Lädt das Original-Cover erst beim Öffnen der Großansicht.
+ * Reihenfolge: eingebettetes Cover, dann Ordner-Cover (wie bisher).
  */
 export async function loadTrackCoverFull(track) {
   const path = String(track?.path || '')
@@ -484,17 +791,23 @@ export async function loadTrackCoverFull(track) {
 export function resetMusicCoverCache() {
   cacheGeneration += 1
 
-  for (const job of [...highQueue, ...lowQueue]) {
-    job.cancelled = true
-    job.resolve('')
+  for (const entry of trackHqEntries.values()) {
+    entry.handle?.cancel()
   }
 
-  highQueue.length = 0
-  lowQueue.length = 0
+  for (const entry of trackThumbEntries.values()) {
+    entry.cancelled = true
+    entry.handle?.cancel()
+  }
+
+  libraryLoadingService.cancelOwner(COVER_OWNER)
+  clearHqCache('music:')
 
   trackThumbEntries.clear()
+  trackHqEntries.clear()
   folderCoverBlobs.clear()
   folderThumbPromises.clear()
+  folderThumbUrls.clear()
   fileHandlePromises.clear()
   folderHandlePromises.clear()
 

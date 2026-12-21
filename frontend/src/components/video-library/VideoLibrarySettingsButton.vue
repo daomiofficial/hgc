@@ -53,6 +53,21 @@
         <div class="text-caption text-grey-6 q-mt-xs">
           {{ $t('videoLibrarySettings.fullscreenBorderHint') }}
         </div>
+
+        <q-separator class="q-my-sm" />
+
+        <q-toggle
+          v-model="autoWriteRatingToFile"
+          :label="$t('videoLibrarySettings.writeRatingToFile')"
+          dense
+          color="primary"
+        />
+
+        <div class="text-caption text-grey-6">
+          {{ $t('videoLibrarySettings.writeRatingToFileHint') }}
+        </div>
+
+        <RatingFileBatchButton kind="video" />
       </div>
     </QMenuWrapper>
   </BtnWrapper>
@@ -65,6 +80,7 @@ import {useI18n} from 'vue-i18n'
 import BtnWrapper from '@/components/button/BtnWrapper.vue'
 import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
+import RatingFileBatchButton from '@/components/library/RatingFileBatchButton.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {videoCategories} from '@/data/workout/videoCategories'
 
@@ -119,6 +135,14 @@ const defaultCategoryOptions = computed(() => [
     value: category
   }))
 ])
+
+const autoWriteRatingToFile = computed({
+  get: () => configStore.settings.autoWriteRatingToFile === true,
+  set: value => {
+    configStore.settings.autoWriteRatingToFile = value === true
+    configStore.saveStore?.()
+  }
+})
 
 const defaultCategory = computed({
   get: () => configStore.settings.videoLibraryDefaultCategory || 'ALL',

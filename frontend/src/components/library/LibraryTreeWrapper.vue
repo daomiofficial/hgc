@@ -1,5 +1,7 @@
 <template>
   <div class="library-tree">
+    <slot name="status" />
+
     <div
       v-if="sections.length > 1 || treeAddLabel"
       class="library-tree__head"

@@ -19,6 +19,7 @@ import {withTimeout} from '@/utils/localFileSystem'
 
 const READ_TIMEOUT = 10000
 const WRITE_TIMEOUT = 30000
+const REWRITE_TIMEOUT = 120000
 const PERMISSION_TIMEOUT = 30000
 
 export const FILE_ERROR = {
@@ -327,6 +328,68 @@ export function createFileSystemService() {
     return true
   }
 
+  /**
+   * Schreibt eine Datei aus Segmenten neu (atomarer Temp-Datei-Commit).
+   * Segmente: `{data}` (Bytes) oder `{sourceStart, sourceEnd}` (Kopie aus
+   * der Ursprungsdatei, blockweise – speichert große Medien nicht komplett).
+   * Für Container-Rewrites mit Größenänderung (ID3/FLAC/MP4).
+   */
+  async function rewriteFile(handle, segments, {chunkSize = 1024 * 1024} = {}) {
+    if (!handle) {
+      throw fileError(FILE_ERROR.missing, 'Keine Datei-Referenz vorhanden.')
+    }
+
+    const file = await readFile(handle)
+    const writable = await handle.createWritable({keepExistingData: false})
+    let outputPosition = 0
+
+    async function writeChunk(data) {
+      await writable.write({
+        type: 'write',
+        position: outputPosition,
+        data
+      })
+      outputPosition += data.length
+    }
+
+    try {
+      for (const segment of Array.isArray(segments) ? segments : []) {
+        if (segment?.data) {
+          await writeChunk(segment.data)
+          continue
+        }
+
+        const start = Math.max(0, Number(segment?.sourceStart) || 0)
+        const end = Math.min(file.size, Number(segment?.sourceEnd ?? file.size))
+
+        for (let position = start; position < end; position += chunkSize) {
+          const slice = file.slice(position, Math.min(end, position + chunkSize))
+          const buffer = await slice.arrayBuffer()
+          await writeChunk(new Uint8Array(buffer))
+        }
+      }
+
+      const closed = await withTimeout(writable.close(), REWRITE_TIMEOUT, null)
+      if (closed === null) {
+        throw fileError(FILE_ERROR.timeout, 'Schreiben der Datei antwortet nicht.')
+      }
+    } catch (error) {
+      try {
+        await writable.abort()
+      } catch {
+        // Aufräumen; der ursprüngliche Fehler zählt.
+      }
+
+      if (error?.code) {
+        throw error
+      }
+
+      throw fileError(FILE_ERROR.write, error?.message || 'Schreiben fehlgeschlagen.')
+    }
+
+    return true
+  }
+
   /** Schreibt komplette Bytes (Tag-Rebuild) – Rest der Datei bleibt erhalten. */
   async function writeWhole(handle, data, {keepExistingData = true} = {}) {
     return writeInPlace(handle, {position: 0, data}, {keepExistingData})
@@ -524,6 +587,7 @@ export function createFileSystemService() {
     readBytes,
     writeInPlace,
     writeWhole,
+    rewriteFile,
     writeTextFile,
     listFileNames,
     readTextFileByName,

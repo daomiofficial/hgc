@@ -257,7 +257,34 @@ Liste (rechts):
 - -> ``LibraryRowWrapper.vue`` (q-item-basis) (lib spezifische Row-Komponent: offen)
 - -> ``ThumbnailWrapper.vue`` (Thumbnail)
 
+###### local file loading
+Service:
+``libraryLoadingService.js``
 
+###### rating
+
+Service:
+``fileRatingService.js`` using ``ratingScales.js``
+
+APP (HGC):
+- using HGC-``rating`` in JSON (App-Daten)
+
+LOCAL (*native* rating tags per data type):
+(y = reads & writes, n = reads only)
+AUDIO
+- Y - MP3/WAV: ID3 ``POPM`` (0-255)
+- Y - FLAC: Vorbis ``RATING`` (lesend Fallback ``FMPS_RATING`` (0-1))
+- Y - M4A/M4B: ``rate``; sonst Freeform ``----:com.apple.iTunes:RATING``
+- N - AAC: nur HGC-Meta, kein Datei-Tag 
+- geplant: WMA ``WM/SharedUserRating`` (HGC scannt WMA noch nicht) (1-99)
+AUDIO+VIDEO
+- Y - OGG/OGA/OPUS: Vorbis ``RATING`` (0-5) (lesend Fallback ``FMPS_RATING``)
+- Y - WebM: Matroska ``RATING`` (0–5)
+VIDEO
+- Y - MP4/MOV: ``rate``; sonst Freeform ``----:com.apple.iTunes:RATING`` 
+
+OTHER
+- PDF/DOCX/Video: nur HGC-Meta, kein Datei-Tag
 
 ###### FILE LINK (new feature)
 JSON link that can hold any file, used to link together files:

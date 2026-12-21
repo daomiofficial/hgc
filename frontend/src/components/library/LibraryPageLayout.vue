@@ -15,7 +15,7 @@
         :section="section"
         :hint="treeHint"
         :tree-add-label="treeAddLabel"
-        :status-kind="statusKind"
+        :status-kind="treeStatusKind"
         :status-label="treeStatusLabel"
         @update:model-value="value => emit('update:modelValue', value)"
         @update:expanded="value => emit('update:expanded', value)"
@@ -34,6 +34,13 @@
             name="tree-footer"
             v-bind="slotProps"
           />
+        </template>
+
+        <template
+          v-if="$slots['tree-status']"
+          #status
+        >
+          <slot name="tree-status" />
         </template>
 
         <template

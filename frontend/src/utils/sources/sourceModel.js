@@ -223,6 +223,7 @@ export function normalizeSourceLibraryMeta(meta) {
     year: normalizeOptionalNumber(source.year, true),
     rating: normalizeRating(source.rating),
     fileRating: normalizeRating(source.fileRating),
+    comment: normalizeTrimmedString(source.comment),
     originalTitle: normalizeTrimmedString(source.originalTitle),
     duration: normalizeOptionalNumber(source.duration),
     startTime: normalizeYouTubeStartTime(source.startTime),

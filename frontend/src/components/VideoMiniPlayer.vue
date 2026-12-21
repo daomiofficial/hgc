@@ -104,10 +104,9 @@ const {
   originPath,
   canReturnToSource,
   canReturnToOrigin,
-  closeMiniPlayer,
   registerMiniPlayerState,
   returnFromMini,
-  handOffToStage
+  dismissMiniPlayer
 } = useVideoMiniPlayer()
 
 const router = useRouter()
@@ -408,12 +407,13 @@ function handleReturn() {
 }
 
 /**
- * X im Kopf: Position merken, damit ein anderer Player (Music-Page) an
- * derselben Stelle übernehmen kann – es soll nie zwei Player geben.
+ * X im Kopf: Wiedergabe komplett schließen – Mini-Panel stoppen und den
+ * aktiven Ursprungs-Player zurücksetzen, damit derselbe Film beim nächsten
+ * Seitenwechsel nicht wieder als Mini auftaucht.
  */
 function handleClose() {
-  handOffToStage(activeVideo.value)
-  closeMiniPlayer()
+  playerRef.value?.pause?.()
+  dismissMiniPlayer()
 }
 
 /**

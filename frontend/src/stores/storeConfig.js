@@ -160,6 +160,10 @@ export const useStoreConfig = defineStore(
       // springen (Default aus = Liste zeigt immer ihren Anfang).
       libraryListAutoJump: false,
 
+      // Bewertung über die Sterne automatisch in lokale Audiodateien
+      // schreiben (Default aus; Gerätespezifisch, kein Sync).
+      autoWriteRatingToFile: false,
+
       // Video-Liste: lokale Badges als Text-Badge (Default) oder nur Icon.
       libraryListLocalBadgeIcon: false,
 
@@ -243,6 +247,13 @@ export const useStoreConfig = defineStore(
       // Audio-Player (Overlay): Ansicht – 'full' = zwei Zeilen (A),
       // 'small' = eine Zeile (C), 'mini' = eingeklappt (B).
       audioPlayerView: 'full',
+
+      // Audio-Player (Overlay): Ansichts-Animation – 'a' = Karte morpht per
+      // FLIP (Inhalt skaliert mit + Fade), 'b' = nur die Section-Hülle/Rahmen
+      // morphe, Toolbar schaltet sofort um und blendet auf, 'c' = Kartenfenster
+      // wächst/schrumpft per Width/Height/Radius, Toolbar bleibt unscaled im
+      // Zielmaß und wird beschnitten (Content-Fade).
+      audioPlayerAnimation: 'a',
 
       // Musikbibliothek/Player: Quelle für Titel und Interpret.
       // 'title'/'artist' = Metadaten, fileName* = Teile des Dateinamens.
@@ -330,6 +341,10 @@ export const useStoreConfig = defineStore(
       // Quellen: Link nur über den Verweis-Button öffnen (Default aus =
       // ganzer Listeneintrag klickbar). Gerätespezifisch, kein Sync.
       sourcesLinkOnlyByButton: false,
+
+      // Bibliotheks-Eintragsdialog (Ansicht): pro Metafeld ein-/ausblenden.
+      // Gerätespezifisch, kein Sync. Fehlende/neue Felder sind sichtbar.
+      libraryEntryFieldVisibility: {},
     }
 
     const settings = reactive({...defaults})
@@ -490,6 +505,16 @@ export const useStoreConfig = defineStore(
       settings.quickAccessItems = normalizeQuickAccessItems(settings.quickAccessItems)
       settings.quickAccessLabels = settings.quickAccessLabels !== false
 
+      const rawFieldVisibility = settings.libraryEntryFieldVisibility
+      settings.libraryEntryFieldVisibility =
+        rawFieldVisibility && typeof rawFieldVisibility === 'object' &&
+          !Array.isArray(rawFieldVisibility)
+          ? Object.fromEntries(
+            Object.entries(rawFieldVisibility)
+              .filter(([, value]) => typeof value === 'boolean')
+          )
+          : {}
+
       // Musikbibliothek: 2-pro-Zeile + Spiegelung der linken Spalte.
       settings.musicLibraryTwoPerRow = settings.musicLibraryTwoPerRow === true
       settings.musicLibraryMirrorLeftColumn =
@@ -502,6 +527,7 @@ export const useStoreConfig = defineStore(
       settings.libraryListInfoAlign =
         settings.libraryListInfoAlign === 'center' ? 'center' : 'top'
       settings.libraryListAutoJump = settings.libraryListAutoJump === true
+      settings.autoWriteRatingToFile = settings.autoWriteRatingToFile === true
       settings.libraryListLocalBadgeIcon = settings.libraryListLocalBadgeIcon === true
 
       settings.musicPreferredMedia =
@@ -606,6 +632,10 @@ export const useStoreConfig = defineStore(
 
       if (!['full', 'small', 'mini'].includes(settings.audioPlayerView)) {
         settings.audioPlayerView = 'full'
+      }
+
+      if (!['a', 'b', 'c'].includes(settings.audioPlayerAnimation)) {
+        settings.audioPlayerAnimation = 'a'
       }
 
       // Workout-Builder-UI-Toggles: Altbestand kann null/undefined sein,

@@ -834,7 +834,8 @@ onMounted(async () => {
   if (!props.miniPlayer) {
     unregisterMiniSource = registerMiniSource(playerInstanceId, {
       getVideo: () => props.video,
-      resume: resumeFromMiniPlayer
+      resume: resumeFromMiniPlayer,
+      close: closeFromMini
     })
   }
 
@@ -1588,12 +1589,46 @@ function undockAutoMiniToPlayer() {
   nextTick(revealPlayer)
 }
 
-// X im lokalen Auto-Mini: Wiedergabe anhalten und den Mini schließen.
+/*
+ * X im lokalen Auto-Mini: Wiedergabe stoppen, Mini schließen und den
+ * Start-Merker zurücksetzen – sonst würde `handOffToMiniPlayer` beim
+ * Seitenwechsel denselben Film wieder als globalen Mini öffnen.
+ */
 function closeAutoMini() {
   pause()
+  playRequested = false
+  hasPlaybackStarted = false
+  pendingResume = null
+  pendingSeek = 0
+  autoMiniSuppressedUntil = Date.now() + 2500
+  isPlaying.value = false
+  setVideoPlayerPlaying(playerInstanceId, false)
   controlsMenuOpen.value = false
   volumeMenuOpen.value = false
   undockAutoMini()
+}
+
+/*
+ * Gleiches vollständige Schließen für den globalen Mini-Player (X): Quelle
+ * pausieren und alle Auto-Mini-/Rückkehr-Merker löschen, damit weder Route-
+ * Wechsel noch Sichtbarkeit den Film erneut in den Mini holen.
+ */
+function closeFromMini() {
+  pause()
+  playRequested = false
+  hasPlaybackStarted = false
+  pendingResume = null
+  pendingSeek = 0
+  autoMiniManualDock = false
+  autoMiniSuppressedUntil = Date.now() + 2500
+  isPlaying.value = false
+  setVideoPlayerPlaying(playerInstanceId, false)
+  controlsMenuOpen.value = false
+  volumeMenuOpen.value = false
+
+  if (autoMiniDocked.value) {
+    autoMiniDocked.value = false
+  }
 }
 
 /*

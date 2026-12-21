@@ -17,6 +17,10 @@ import {fileSystemService} from '@/services/files/fileSystemService'
 import {inspectTrackTagSpace} from '@/services/music/musicTagWriter'
 import {applyTrackFileMetadata} from '@/services/music/applyTrackFileMetadata'
 import {readTrackMetadata} from '@/services/music/musicMetadata'
+import {
+  MUSIC_METADATA_VERSION,
+  isRatingWriteSupported
+} from '@/services/rating/ratingScales'
 
 export function useTrackMetadataEditor() {
   const store = useStoreMusicLibrary()
@@ -26,6 +30,8 @@ export function useTrackMetadataEditor() {
   const target = ref(null)
   const tagSpace = ref(null)
   const writeCapable = ref(false)
+  const mp3WriteCapable = ref(false)
+  const writeUnavailableReason = ref('')
   const refreshingTrackId = ref(null)
 
   const tagOptions = computed(() => store.allTags)
@@ -45,24 +51,58 @@ export function useTrackMetadataEditor() {
   async function openEditor(track) {
     target.value = track
     tagSpace.value = null
-    writeCapable.value = fileSystemService.canWrite() &&
-      Boolean(track?.audio) &&
-      isMp3Track(track)
+    writeCapable.value = false
+    mp3WriteCapable.value = false
+    writeUnavailableReason.value = ''
     open.value = true
 
-    if (!writeCapable.value) {
+    const fileName = track?.fileName || track?.path || ''
+    const formatSupported = isRatingWriteSupported(fileName, 'audio')
+
+    if (!fileSystemService.canWrite() || !track?.audio) {
+      writeUnavailableReason.value = 'desktop-only'
       return
     }
 
-    try {
-      const handle = await store.getFileHandleForTrack(track)
-      const file = handle ? await fileSystemService.readFile(handle) : null
+    if (!formatSupported && !isMp3Track(track)) {
+      writeUnavailableReason.value = 'unsupported'
+      return
+    }
 
-      if (file) {
-        tagSpace.value = await inspectTrackTagSpace(file)
+    let handle = null
+
+    try {
+      handle = await store.getFileHandleForTrack(track)
+    } catch {
+      // Handle bleibt null → unten als fehlender Zugriff gemeldet.
+    }
+
+    if (target.value !== track) {
+      return
+    }
+
+    if (!handle) {
+      writeUnavailableReason.value = 'no-handle'
+      return
+    }
+
+    if (isMp3Track(track)) {
+      mp3WriteCapable.value = true
+
+      try {
+        const file = await fileSystemService.readFile(handle)
+        if (file) {
+          tagSpace.value = await inspectTrackTagSpace(file)
+        }
+      } catch (error) {
+        console.warn('Freier ID3-Platz nicht lesbar:', error)
       }
-    } catch (error) {
-      console.warn('Freier ID3-Platz nicht lesbar:', error)
+    }
+
+    if (formatSupported) {
+      writeCapable.value = true
+    } else {
+      writeUnavailableReason.value = 'unsupported'
     }
   }
 
@@ -86,9 +126,14 @@ export function useTrackMetadataEditor() {
       'no-popm': 'Kein POPM-Feld in der Datei.',
       'no-id3': 'Kein ID3-Tag gefunden.',
       'no-space': 'Kein Platz im ID3-Tag.',
-      'too-large': 'Datei ist zu groß für den Tag-Neubau.',
+      'too-large': 'Datei ist zu groß für die Tag-Änderung.',
       'verify-failed': 'Prüfung nach dem Schreiben fehlgeschlagen.',
-      unsupported: 'ID3-Format wird nicht unterstützt.',
+      unsupported: 'Datei-Format wird nicht unterstützt.',
+      malformed: 'Datei konnte nicht gelesen werden.',
+      permission: 'Schreibberechtigung für die Datei fehlt.',
+      missing: 'Lokale Datei nicht gefunden.',
+      'no-local': 'Kein lokaler Dateipfad vorhanden.',
+      timeout: 'Zeitüberschreitung beim Schreiben der Datei.',
       'write-failed': 'Schreiben fehlgeschlagen.',
       aborted: 'Vorgang abgebrochen.'
     }
@@ -149,16 +194,20 @@ export function useTrackMetadataEditor() {
         return null
       }
 
-      if (metadata.title) {
-        track.title = metadata.title
+      if (!metadata.parseFailed) {
+        if (metadata.title) {
+          track.title = metadata.title
+        }
+
+        track.artist = metadata.artist
+        track.album = metadata.album
+        track.genre = metadata.genre
+        track.year = metadata.year
       }
 
-      track.artist = metadata.artist
-      track.album = metadata.album
-      track.genre = metadata.genre
-      track.year = metadata.year
       track.fileRating = metadata.rating
-      track.metaVersion = 2
+      track.fileRatingStatus = metadata.fileRatingStatus || 'none'
+      track.metaVersion = MUSIC_METADATA_VERSION
       store.saveStore?.()
 
       return track
@@ -175,7 +224,7 @@ export function useTrackMetadataEditor() {
    * @param {object} payload Aus `MusicEntryDialog`
    * @returns {Promise<'saved'|'no-source'|'missing'|'error'>}
    */
-  async function save(payload) {
+  async function save(payload, {close = true} = {}) {
     const track = target.value
 
     if (!track) {
@@ -199,6 +248,7 @@ export function useTrackMetadataEditor() {
         title: payload.title,
         artist: payload.artist,
         genre: payload.genre,
+        comment: payload.comment,
         youtubeUrl: payload.youtubeUrl
       })
     } catch (error) {
@@ -226,9 +276,13 @@ export function useTrackMetadataEditor() {
 
     const failures = []
     let fileSteps = null
+    const touchesFile = Boolean(
+      payload.writeRating || payload.writeTags || payload.rename
+    )
 
-    // Alle Datei-Änderungen laufen über den zentralen Service.
-    if (writeCapable.value) {
+    // Alle Datei-Änderungen laufen über den zentralen Service – nur wenn
+    // der Nutzer „In Datei schreiben“ (oder Tags/Rename) ausdrücklich wählt.
+    if (writeCapable.value && touchesFile) {
       try {
         const handle = await store.getFileHandleForTrack(track)
 
@@ -253,7 +307,16 @@ export function useTrackMetadataEditor() {
           fileSteps = steps
 
           if (steps.rating?.ok) {
-            store.setTrackFileRating(track.id, payload.rating)
+            store.setTrackFileRating(
+              track.id,
+              payload.rating,
+              steps.rating.removed ? 'none' : (steps.rating.status || 'ok')
+            )
+          } else if (steps.rating && steps.rating.ok === false) {
+            store.setTrackFileRatingStatus?.(
+              track.id,
+              steps.rating.reason === 'unsupported' ? 'unsupported' : 'error'
+            )
           }
 
           if (steps.rename?.ok) {
@@ -312,7 +375,9 @@ export function useTrackMetadataEditor() {
       })
     }
 
-    open.value = false
+    if (close) {
+      open.value = false
+    }
 
     return 'saved'
   }
@@ -322,6 +387,8 @@ export function useTrackMetadataEditor() {
     target,
     tagSpace,
     writeCapable,
+    mp3WriteCapable,
+    writeUnavailableReason,
     refreshingTrackId,
     tagOptions,
     genreOptions,

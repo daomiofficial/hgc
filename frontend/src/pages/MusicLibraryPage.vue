@@ -14,9 +14,15 @@
             :size="36"
             icon-size="20px"
             :aria-label="$t('musicLibrary.syncWithFolder')"
+            :loading="musicStore.isSyncing"
+            :disable="musicStore.isSyncing"
             @click="contentRef?.sync?.()"
           >
-            <q-tooltip>{{ $t('musicLibrary.syncWithFolder') }}</q-tooltip>
+            <q-tooltip>
+              {{ musicStore.isSyncing
+                ? $t('musicLibrary.syncing')
+                : $t('musicLibrary.syncWithFolder') }}
+            </q-tooltip>
           </BtnWrapper>
 
           <OfflineFilesButton />
@@ -72,9 +78,11 @@ import OfflineFilesButton from '@/components/localFiles/OfflineFilesButton.vue'
 import MusicDisplaySettingsButton from '@/components/music/MusicDisplaySettingsButton.vue'
 import MusicLibraryContent from '@/components/MusicLibraryContent.vue'
 import {useStoreConfig} from '@/stores/storeConfig'
+import {useStoreMusicLibrary} from '@/stores/music/storeMusicLibrary'
 
 const $q = useQuasar()
 const configStore = useStoreConfig()
+const musicStore = useStoreMusicLibrary()
 const contentRef = ref(null)
 
 const isWide = computed({

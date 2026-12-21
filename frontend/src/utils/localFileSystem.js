@@ -25,6 +25,10 @@ const AUDIO_EXTENSIONS = [
  * bekommen eine großzügige Grenze (11-GB-Mediathek), aber keine unbegrenzte.
  */
 const SCAN_TIMEOUT = 60000
+// Musikordner können sehr groß sein (tausende Titel, ggf. Cloud/Netzlaufwerk);
+// ein zu früher Abbruch würde die Bibliothek fälschlich als „leer" werten.
+const AUDIO_SCAN_TIMEOUT = 5 * 60 * 1000
+const SCAN_TIMED_OUT = Symbol('scan-timed-out')
 
 // Löst mit dem Ergebnis oder nach `ms` mit `fallback` auf. Fehler laufen weiter.
 export function withTimeout(promise, ms, fallback = null) {
@@ -240,12 +244,20 @@ export async function getVideoFiles(directoryHandle) {
 }
 
 // Returns all audio files contained in the directory and its subdirectories.
-export async function getAudioFiles(directoryHandle) {
-  return withTimeout(
+export async function getAudioFiles(directoryHandle, {timeoutMs = AUDIO_SCAN_TIMEOUT} = {}) {
+  const files = await withTimeout(
     getFilesByExtension(directoryHandle, AUDIO_EXTENSIONS),
-    SCAN_TIMEOUT,
-    []
+    timeoutMs,
+    SCAN_TIMED_OUT
   )
+
+  if (files === SCAN_TIMED_OUT) {
+    const error = new Error('Zeitüberschreitung beim Lesen des Musikordners.')
+    error.code = 'scan-timeout'
+    throw error
+  }
+
+  return files
 }
 // endregion
 

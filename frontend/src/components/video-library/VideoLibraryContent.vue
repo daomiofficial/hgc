@@ -144,7 +144,7 @@
       @reset="resetLibraryFilters"
     >
       <template #filters>
-        <VideoLibraryFilterControls />
+        <VideoLibraryFilterControls v-model:rating-filter="ratingFilter" />
       </template>
     </LibraryFilterToolbar>
   </LibraryFilterSection>
@@ -259,6 +259,9 @@
           :src="videoThumbnailUrl(video)"
           :alt="video.name"
           :item-key="video.id"
+          :load-hq="() => loadVideoHqThumbnail(video)"
+          :cancel-hq="() => cancelVideoHqThumbnail(video)"
+          :low-res-width="320"
           :load-full="() => loadVideoFullImage(video)"
         />
 
@@ -347,17 +350,29 @@
           class="video-library__rating"
         >
           <div class="row items-center no-wrap q-gutter-xs">
-            <span
-              v-if="video.rating && video.rating < 5"
-              class="video-library__rating-badge"
+            <div
+              v-if="(video.rating && video.rating < 5) ||
+                (video.fileRating > 0 && video.fileRating !== (video.rating || 0))"
+              class="video-library__rating-col"
             >
-              <q-icon name="mdi-star" size="13px" />
-              {{ video.rating }}
-            </span>
+              <span
+                v-if="video.rating && video.rating < 5"
+                class="video-library__rating-badge"
+              >
+                <q-icon name="mdi-star" size="13px" />
+                {{ video.rating }}
+              </span>
+
+              <FileRatingBadge
+                variant="row"
+                :file-rating="video.fileRating || 0"
+                :rating="video.rating || 0"
+              />
+            </div>
 
             <MusicRatingStar
               :rating="video.rating || 0"
-              @update:rating="value => storeVideoLibrary.setVideoRating(video.id, value)"
+              @update:rating="value => updateVideoRating(video, value)"
             />
           </div>
         </q-item-section>
@@ -390,6 +405,39 @@
                   </q-item-section>
                   <q-item-section>{{ $t('videoLibrary.editEntry') }}</q-item-section>
                 </q-item>
+
+                <q-separator />
+
+                <div class="video-library__rating-head">
+                  <span class="video-library__rating-label">
+                    {{ $t('videoLibrary.ratingLabel') }}
+                  </span>
+
+                  <div class="video-library__rating-side">
+                    <div class="row items-center no-wrap">
+                      <BtnWrapper
+                        v-for="star in 5"
+                        :key="star"
+                        :size="28"
+                        icon-size="18px"
+                        :icon="star <= (video.rating || 0)
+                          ? 'mdi-star'
+                          : 'mdi-star-outline'"
+                        :color="star <= (video.rating || 0)
+                          ? 'primary'
+                          : 'grey-6'"
+                        :aria-label="$t('musicEdit.starsAria', {star})"
+                        @click.stop="setVideoRating(video, star)"
+                      />
+                    </div>
+
+                    <FileRatingBadge
+                      variant="menu"
+                      :file-rating="video.fileRating || 0"
+                      :rating="video.rating || 0"
+                    />
+                  </div>
+                </div>
 
                 <q-separator />
 
@@ -716,196 +764,17 @@
   <!-- ------- -->
 
   <!-- DIALOG: ADD / EDIT VIDEO -->
-  <DialogShell
+  <VideoEntryDialog
     v-model="videoDialogVisible"
-    :width="540"
-  >
-    <q-card-section class="video-entry-dialog__head row items-center no-wrap">
-      <div class="text-subtitle1 text-weight-bold">
-        {{ editingVideoId ? $t('videoLibrary.dialog.editTitle') : $t('videoLibrary.dialog.addTitle') }}
-      </div>
+    :mode="videoDialogMode"
+    :video="editingVideo"
+    :write-disabled-reason="videoWriteDisabledReason"
+    :writing-rating="writingVideoRating"
+    @save="saveVideo"
+    @write-rating="writeVideoRatingToFile"
+    @close="closeVideoDialog"
+  />
 
-      <q-space />
-
-      <BtnWrapper
-        icon="mdi-close"
-        :size="32"
-        icon-size="18px"
-        :aria-label="$t('global.label.close')"
-        @click="closeVideoDialog"
-      >
-        <q-tooltip>{{ $t('global.label.close') }}</q-tooltip>
-      </BtnWrapper>
-    </q-card-section>
-
-    <q-separator />
-
-    <q-card-section
-      class="video-entry-dialog__body"
-      @keydown.enter="handleVideoDialogEnter"
-    >
-      <div class="video-entry-dialog__url-row row items-center no-wrap">
-        <div class="video-entry-dialog__thumb">
-          <img
-            v-if="dialogYoutubeId"
-            :src="`https://i.ytimg.com/vi/${dialogYoutubeId}/hqdefault.jpg`"
-            :alt="$t('videoLibrary.form.youtubePreviewAlt')"
-          >
-          <q-icon
-            v-else
-            name="mdi-youtube"
-            size="22px"
-            class="video-entry-dialog__thumb-placeholder"
-          />
-          <q-icon
-            v-if="dialogYoutubeId"
-            name="mdi-check-circle"
-            size="13px"
-            color="positive"
-            class="video-entry-dialog__thumb-status"
-          />
-        </div>
-
-        <q-input
-          v-model="videoForm.youtubeId"
-          outlined
-          dense
-          clearable
-          hide-bottom-space
-          class="col"
-          :label="$t('videoLibrary.form.youtube')"
-        >
-          <template #prepend>
-            <q-icon name="mdi-youtube" />
-          </template>
-        </q-input>
-      </div>
-
-      <q-input
-        v-model="videoForm.name"
-        outlined
-        dense
-        hide-bottom-space
-        :label="$t('videoLibrary.form.title')"
-      />
-
-      <q-expansion-item
-        v-model="detailsOpen"
-        dense
-        class="video-entry-dialog__details"
-        :label="$t('videoLibrary.dialog.moreDetails')"
-      >
-        <div class="video-entry-dialog__details-body">
-          <q-input
-            v-if="dialogYoutubeId"
-            :model-value="dialogYoutubeUrl"
-            outlined
-            dense
-            readonly
-            hide-bottom-space
-            :label="$t('videoLibrary.form.onlinePath')"
-          >
-            <template #prepend>
-              <q-icon name="mdi-link-variant" />
-            </template>
-          </q-input>
-
-          <q-input
-            v-if="editingVideo?.localFilePath"
-            :model-value="editingVideo.localFilePath"
-            outlined
-            dense
-            readonly
-            hide-bottom-space
-            :label="$t('videoLibrary.form.localPath')"
-            :hint="$t('videoLibrary.form.localPathHint')"
-          >
-            <template #prepend>
-              <q-icon name="mdi-folder-play-outline" />
-            </template>
-          </q-input>
-
-          <q-input
-            v-model="videoForm.originalTitle"
-            outlined
-            dense
-            hide-bottom-space
-            :label="$t('videoLibrary.form.originalTitle')"
-            :hint="$t('videoLibrary.form.originalTitleHint')"
-          />
-
-          <q-input
-            v-model="videoForm.description"
-            outlined
-            dense
-            autogrow
-            hide-bottom-space
-            :label="$t('videoLibrary.form.description')"
-            :hint="$t('videoLibrary.form.descriptionHint')"
-          />
-
-          <div class="row video-entry-dialog__pair items-start">
-            <q-input
-              v-model="videoForm.duration"
-              outlined
-              dense
-              hide-bottom-space
-              :label="$t('videoLibrary.form.duration')"
-              :hint="$t('videoLibrary.form.durationHint')"
-              class="col"
-            />
-
-            <QSelectWrapper
-              v-model="videoForm.type"
-              class="col"
-              :label="$t('videoLibrary.form.type')"
-              :options="typeOptions"
-              emit-value
-              map-options
-            />
-          </div>
-
-          <QSelectWrapper
-            v-model="videoForm.category"
-            :label="$t('videoLibrary.form.category')"
-            :options="categoryOptions"
-          />
-
-          <QSelectWrapper
-            v-model="videoForm.tags"
-            :label="$t('videoLibrary.form.tags')"
-            :options="tagOptions"
-            :hint="$t('videoLibrary.form.tagsHint')"
-            multiple
-            use-input
-            use-chips
-            new-value-mode="add-unique"
-            input-debounce="0"
-            @filter="filterTagOptions"
-            @update:model-value="resetTagOptions"
-          />
-        </div>
-      </q-expansion-item>
-    </q-card-section>
-
-    <template #actions>
-      <div class="video-entry-dialog__actions">
-        <BtnWrapper
-          class="video-entry-dialog__action"
-          :label="$t('global.label.cancel')"
-          @click="closeVideoDialog"
-        />
-        <BtnWrapper
-          class="video-entry-dialog__action video-entry-dialog__action--save"
-          color="primary"
-          background="var(--q-secondary)"
-          foreground="var(--q-primary)"
-          :label="$t('global.label.save')"
-          @click="saveVideo"
-        />
-      </div>
-    </template>
-  </DialogShell>
 
   <!-- DIALOG: DELETE CONFIRMATION -->
   <q-dialog v-model="deleteDialogVisible">
@@ -1022,7 +891,7 @@
 <script setup>
 // region IMPORTS
 
-import {computed, nextTick, onMounted, reactive, ref, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {Notify, useQuasar} from 'quasar'
 
 import {useStoreVideoLibrary} from '@/stores/workout/storeVideoLibrary'
@@ -1033,12 +902,15 @@ import {useSkillTreeSettingsStore} from '@/stores/skilltree/settings-store'
 
 import {
   extractYouTubeId,
-  extractYouTubeStartTime,
   loadYouTubeFullThumbnail,
-  youtubeThumbnailUrl,
-  youtubeWatchUrl
+  youtubeThumbnailUrl
 } from '@/utils/youtube'
 import {fileSystemService} from '@/services/files/fileSystemService'
+import {isRatingWriteSupported} from '@/services/rating/ratingScales'
+import {
+  libraryLoadingService,
+  LOAD_PRIORITY
+} from '@/services/library/libraryLoadingService'
 import {videoCategories} from '@/data/workout/videoCategories'
 import {
   getVideoFiles,
@@ -1049,16 +921,17 @@ import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {useStoreFileLinks} from '@/stores/files/storeFileLinks'
 import {useStoreConfig} from '@/stores/storeConfig'
 import {useLocalVideoThumbnails} from '@/composables/useLocalVideoThumbnails'
+import {useAutoRatingFileWrite} from '@/composables/useAutoRatingFileWrite'
 import {useProgressiveList} from '@/composables/useProgressiveList'
-import {formatVideoDuration, formatDurationInput, parseDuration} from '@/utils/timeUtils'
+import {formatVideoDuration} from '@/utils/timeUtils'
+import {matchesRatingFilter} from '@/utils/ratingFilter'
 
 import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import LibraryFilterSection from '@/components/library/LibraryFilterSection.vue'
 import LibraryFilterToolbar from '@/components/library/LibraryFilterToolbar.vue'
 import LibraryToolbarRow from '@/components/library/LibraryToolbarRow.vue'
 import BtnWrapper from '@/components/button/BtnWrapper.vue'
-import DialogShell from '@/components/dialog/DialogShell.vue'
-import QSelectWrapper from '@/components/general/QSelectWrapper.vue'
+import VideoEntryDialog from '@/components/video-library/VideoEntryDialog.vue'
 import VideoLibraryFilterControls from '@/components/video-library/VideoLibraryFilterControls.vue'
 import VideoTagChips from "@/components/video-library/VideoTagChips.vue";
 import ImpactDot from '@/components/workout/ImpactDot.vue'
@@ -1066,6 +939,7 @@ import ConnectFolderDialog from '@/components/localFiles/ConnectFolderDialog.vue
 import LibraryPageLayout from '@/components/library/LibraryPageLayout.vue'
 import LibraryListWrapper from '@/components/library/LibraryListWrapper.vue'
 import LibraryRowWrapper from '@/components/library/LibraryRowWrapper.vue'
+import FileRatingBadge from '@/components/library/FileRatingBadge.vue'
 import LibraryMoreActionsMenu from '@/components/library/LibraryMoreActionsMenu.vue'
 import YouTubePlaylistImportDialog from '@/components/library/YouTubePlaylistImportDialog.vue'
 import LibraryToolbar from '@/components/library/LibraryToolbar.vue'
@@ -1084,7 +958,6 @@ import {
 } from '@/utils/videoLibraryFilters'
 import {useLibraryTreeResize} from '@/composables/useLibraryTreeResize'
 import {createLibraryTreeSections} from '@/utils/libraryTreeSections'
-import {submitOnEnter} from '@/utils/enterSubmit'
 import {
   YOUTUBE_PLAYLIST_IMPORT_NODE_ID,
   getYoutubePlaylistMarkers,
@@ -1237,6 +1110,47 @@ async function loadVideoFullImage(video) {
     : ''
 }
 
+function loadVideoHqThumbnail(video) {
+  if (!video) {
+    return Promise.resolve('')
+  }
+
+  const explicitThumb = video.thumbnail || video.thumbnailUrl || video.cover || video.coverUrl
+
+  if (explicitThumb) {
+    return Promise.resolve('')
+  }
+
+  const youtubeId = String(
+    video.youtubeId || extractYouTubeId(video.url) || ''
+  ).trim()
+  const localPath = String(video.localFilePath || '')
+
+  if (localPath) {
+    return requestLocalVideoHqThumbnail(localPath).then(url => {
+      if (url) {
+        return url
+      }
+
+      return youtubeId
+        ? loadYouTubeFullThumbnail(youtubeId)
+        : ''
+    })
+  }
+
+  return youtubeId
+    ? loadYouTubeFullThumbnail(youtubeId)
+    : Promise.resolve('')
+}
+
+function cancelVideoHqThumbnail(video) {
+  const localPath = String(video?.localFilePath || '')
+
+  if (localPath) {
+    cancelLocalVideoHqThumbnail(localPath)
+  }
+}
+
 async function createVideoFileLink(video) {
   if (!video?.id) {
     return
@@ -1356,8 +1270,11 @@ const {
   requestThumbnail: requestLocalVideoThumbnail,
   thumbnailFor: localVideoThumbnailFor,
   loadFullThumbnail: loadLocalVideoFullImage,
+  requestHqThumbnail: requestLocalVideoHqThumbnail,
+  cancelHqThumbnail: cancelLocalVideoHqThumbnail,
   resetThumbnails: resetLocalVideoThumbnails
 } = useLocalVideoThumbnails()
+const {autoWriteVideoRating} = useAutoRatingFileWrite()
 
 const observedLocalThumbPaths = new WeakMap()
 const observedLocalThumbElements = new Set()
@@ -1443,6 +1360,7 @@ watch(
 // ref
 const search = ref('')
 const searchOpen = ref(false)
+const ratingFilter = ref(0)
 const filtersExpanded = computed({
   get: () => configStore.settings.videoLibraryFiltersExpanded !== false,
   set: value => {
@@ -1458,6 +1376,64 @@ const videoTabs = computed(() => [
   {name: 'videos', icon: 'mdi-video-outline', label: t('videoLibrary.tabs.videos')},
   {name: 'playlists', icon: 'mdi-playlist-play', label: t('videoLibrary.tabs.playlists')}
 ])
+
+const VIDEO_META_SCOPE_PREFIX = 'video:meta:'
+const videoMetaRuleId = `video-library-meta-${Math.random().toString(36).slice(2)}`
+let videoMetaFolderScope = ''
+
+function applyVideoMetadataPriorityRules() {
+  libraryLoadingService.setScopePriority(
+    VIDEO_META_SCOPE_PREFIX,
+    LOAD_PRIORITY.current,
+    {prefix: true, id: videoMetaRuleId}
+  )
+
+  const selection = String(folderSelection.value || '')
+  const folder = activeTab.value === 'videos' && selection.startsWith('folder:')
+    ? selection.slice('folder:'.length)
+    : ''
+  const nextScope = folder
+    ? `${VIDEO_META_SCOPE_PREFIX}${folder.replace(/\/+$/, '')}/`
+    : ''
+
+  if (videoMetaFolderScope && videoMetaFolderScope !== nextScope) {
+    libraryLoadingService.clearScopePriority(videoMetaFolderScope, {
+      prefix: true,
+      id: videoMetaRuleId
+    })
+    videoMetaFolderScope = ''
+  }
+
+  if (nextScope) {
+    libraryLoadingService.setScopePriority(
+      nextScope,
+      LOAD_PRIORITY.prefetch,
+      {prefix: true, id: videoMetaRuleId}
+    )
+    videoMetaFolderScope = nextScope
+  }
+}
+
+watch(
+  [activeTab, folderSelection],
+  applyVideoMetadataPriorityRules,
+  {immediate: true}
+)
+
+onBeforeUnmount(() => {
+  libraryLoadingService.clearScopePriority(VIDEO_META_SCOPE_PREFIX, {
+    prefix: true,
+    id: videoMetaRuleId
+  })
+
+  if (videoMetaFolderScope) {
+    libraryLoadingService.clearScopePriority(videoMetaFolderScope, {
+      prefix: true,
+      id: videoMetaRuleId
+    })
+    videoMetaFolderScope = ''
+  }
+})
 const playlistSearch = ref('')
 const expandedFolders = ref(['all', 'local', 'online'])
 
@@ -1530,6 +1506,7 @@ function resetLibraryFilters() {
   )
   search.value = ''
   searchOpen.value = false
+  ratingFilter.value = 0
   folderScope.value = 'all'
   folderSelection.value = 'all'
 }
@@ -1551,6 +1528,14 @@ const filterSummaryCompact = computed(() => {
     parts.push(
       `${range.min}–${range.max >= 180 ? '180+' : range.max} min`
     )
+  }
+
+  if (ratingFilter.value === 'unrated') {
+    parts.push(i18n.global.t('libraryFilter.ratingUnrated'))
+  } else if (Number(ratingFilter.value) > 0) {
+    parts.push(i18n.global.t('libraryFilter.ratingAtLeastShort', {
+      rating: Number(ratingFilter.value)
+    }))
   }
 
   if (storeVideoLibrary.localVideosOnly) {
@@ -1621,6 +1606,14 @@ const baseFilteredVideos = computed(() => {
     videos = videos.filter(video =>
       !video.importedFromPlaylist &&
       video.category === selectedCategory
+    )
+  }
+
+  const activeRatingFilter = ratingFilter.value
+
+  if (activeRatingFilter !== 0) {
+    videos = videos.filter(video =>
+      matchesRatingFilter(video.rating, activeRatingFilter)
     )
   }
 
@@ -2447,7 +2440,6 @@ const missingIdsCopyText = computed(() =>
 // indicators
 const videoDialogVisible = ref(false)
 const editingVideoId = ref(null)
-const detailsOpen = ref(false)
 const deleteDialogVisible = ref(false)
 const videoToDelete = ref(null)
 const supportsFileSystemAccess = fileSystemService.isSupported()
@@ -2475,68 +2467,116 @@ const folderStatusLabel = computed(() => (
   t('videoLibrary.noFolder')
 ))
 
-// input object for adding video to library
-const videoForm = reactive({
-  name: '',
-  originalTitle: '',
-  youtubeId: '',
-  description: '',
-  duration: '',
-  category: 'Mixed',
-  type: 'short',
-  tags: []
+const videoDialogMode = ref('edit')
+const writingVideoRating = ref(false)
+
+function updateVideoRating(video, value) {
+  const nextRating = Math.min(5, Math.max(0, Math.round(Number(value) || 0)))
+
+  storeVideoLibrary.setVideoRating(video.id, nextRating)
+  void autoWriteVideoRating(video, nextRating)
+}
+
+function setVideoRating(video, stars) {
+  updateVideoRating(video, video.rating === stars ? 0 : stars)
+}
+
+const videoWriteDisabledReason = computed(() => {
+  const video = editingVideo.value
+
+  if (!video?.localFilePath) {
+    return t('fileRating.writeNoLocal')
+  }
+
+  if (!isRatingWriteSupported(video.localFilePath, 'video')) {
+    return t('fileRating.writeUnsupported')
+  }
+
+  if (!fileSystemService.canWrite()) {
+    return t('fileRating.writeDesktopOnly')
+  }
+
+  if (!localFiles.videoHandle) {
+    return t('fileRating.writeNoHandle')
+  }
+
+  return ''
 })
 
-const categoryOptions = videoCategories
+const canWriteVideoRating = computed(
+  () => !videoWriteDisabledReason.value && !writingVideoRating.value
+)
 
-// Eintrag, der gerade bearbeitet wird (für Pfad-Anzeige im Dialog).
+function videoRatingFailureMessage(reason) {
+  const keys = {
+    unsupported: 'writeUnsupported',
+    'no-local': 'writeNoLocal',
+    missing: 'writeMissing',
+    permission: 'writePermission',
+    'too-large': 'writeTooLarge',
+    timeout: 'writeTimeout',
+    'verify-failed': 'writeVerifyFailed',
+    malformed: 'writeMalformed'
+  }
+
+  return t(`fileRating.${keys[reason] || 'writeFailed'}`)
+}
+
+async function writeVideoRatingToFile() {
+  const video = editingVideo.value
+
+  if (!video || writingVideoRating.value) {
+    return
+  }
+
+  if (!canWriteVideoRating.value) {
+    if (videoWriteDisabledReason.value) {
+      Notify.create({
+        type: 'warning',
+        message: videoWriteDisabledReason.value
+      })
+    }
+
+    return
+  }
+
+  writingVideoRating.value = true
+
+  try {
+    const rating = Number(video.rating) || 0
+    const result = await storeVideoLibrary.writeVideoFileRating(video.id, rating)
+
+    if (result?.ok) {
+      Notify.create({
+        type: 'positive',
+        message: rating > 0
+          ? t('fileRating.writeSuccess', {rating})
+          : t('fileRating.writeRemoved')
+      })
+    } else {
+      Notify.create({
+        type: 'negative',
+        timeout: 7000,
+        message: videoRatingFailureMessage(result?.reason)
+      })
+    }
+  } catch (error) {
+    console.error('[Video] Bewertung schreiben fehlgeschlagen:', error)
+    Notify.create({
+      type: 'negative',
+      message: t('fileRating.writeFailed')
+    })
+  } finally {
+    writingVideoRating.value = false
+  }
+}
+
+// Eintrag, der gerade bearbeitet wird (für Store-Toasts/Datei-Bewertung).
 const editingVideo = computed(
   () => storeVideoLibrary.videos.find(
     video => video.id === editingVideoId.value
   ) || null
 )
-
-const dialogYoutubeId = computed(
-  () => extractYouTubeId(videoForm.youtubeId)
-)
-
-const dialogYoutubeUrl = computed(() => youtubeWatchUrl(
-  dialogYoutubeId.value,
-  extractYouTubeStartTime(videoForm.youtubeId)
-))
-
-const typeOptions = computed(() => [
-  { label: t('videoLibraryFilter.typeBit'), value: 'bit' },
-  { label: t('videoLibraryFilter.typeShort'), value: 'short' },
-  { label: t('videoLibraryFilter.typeVideo'), value: 'video' }
-])
-
-// Tags already used anywhere in the library (case-insensitive, sorted).
-const existingTags = computed(() => {
-  const tags = new Map()
-
-  for (const video of storeVideoLibrary.videos) {
-    for (const tag of video.tags ?? []) {
-      const label = String(tag ?? '').trim()
-
-      if (!label) {
-        continue
-      }
-
-      const key = label.toLowerCase()
-
-      if (!tags.has(key)) {
-        tags.set(key, label)
-      }
-    }
-  }
-
-  return [...tags.values()].sort(
-    (a, b) => a.localeCompare(b)
-  )
-})
-
-const tagOptions = ref([...existingTags.value])
 
 const deleteUsageCount = computed(() => {
   if (!videoToDelete.value) {
@@ -2920,156 +2960,87 @@ async function copyMissingIds() {
 
 function openAddDialog() {
   editingVideoId.value = null
-  detailsOpen.value = false
-  resetVideoForm()
-  resetTagOptions()
+  videoDialogMode.value = 'add'
   videoDialogVisible.value = true
 }
 
 function openEditDialog(video) {
   editingVideoId.value = video.id
-  detailsOpen.value = false
-
-  videoForm.name = video.name
-  videoForm.originalTitle = video.originalTitle ?? ''
-  videoForm.youtubeId = youtubeWatchUrl(
-    video.youtubeId,
-    extractYouTubeStartTime(video.url) || video.startTime
-  )
-  videoForm.description = video.description ?? ''
-  videoForm.duration = formatDurationInput(video.duration)
-  videoForm.category = video.category
-  videoForm.type = video.type
-  videoForm.tags = Array.isArray(video.tags)
-    ? [...video.tags]
-    : []
-
-  resetTagOptions()
+  videoDialogMode.value = 'edit'
   videoDialogVisible.value = true
 }
 
 function closeVideoDialog() {
   videoDialogVisible.value = false
   editingVideoId.value = null
-  resetVideoForm()
 }
 
-function resetVideoForm() {
-  videoForm.name = ''
-  videoForm.originalTitle = ''
-  videoForm.youtubeId = ''
-  videoForm.description = ''
-  videoForm.duration = ''
-  videoForm.category = 'Mixed'
-  videoForm.type = 'short'
-  videoForm.tags = []
-}
+function saveVideo(payload = {}, meta = {}) {
+  const {field = null, done} = meta || {}
+  const youtubeId = String(payload.youtubeId || '').trim()
 
-function resetTagOptions() {
-  const selectedTags = new Set(
-    videoForm.tags.map(tag => String(tag).toLowerCase())
-  )
-
-  tagOptions.value = existingTags.value.filter(
-    tag => !selectedTags.has(tag.toLowerCase())
-  )
-}
-
-function filterTagOptions(value, update) {
-  const query = String(value ?? '').trim().toLowerCase()
-  const selectedTags = new Set(
-    videoForm.tags.map(tag => String(tag).toLowerCase())
-  )
-
-  update(() => {
-    tagOptions.value = existingTags.value.filter(tag => {
-      const label = tag.toLowerCase()
-
-      return (
-        !selectedTags.has(label) &&
-        (!query || label.includes(query))
-      )
-    })
-  })
-}
-
-function normalizeTags(tags) {
-  const seen = new Set()
-
-  return (Array.isArray(tags) ? tags : [])
-    .map(tag => String(tag ?? '').trim())
-    .filter(tag => {
-      if (!tag) {
-        return false
-      }
-
-      const key = tag.toLowerCase()
-
-      if (seen.has(key)) {
-        return false
-      }
-
-      seen.add(key)
-      return true
-    })
-}
-
-function handleVideoDialogEnter(event) {
-  submitOnEnter(event, saveVideo)
-}
-
-function saveVideo() {
-  const youtubeId = extractYouTubeId(videoForm.youtubeId)
-  const startTime = extractYouTubeStartTime(videoForm.youtubeId)
-  const youtubeUrl = youtubeWatchUrl(youtubeId, startTime)
-  const tags = normalizeTags(videoForm.tags)
-
-  if (!videoForm.name.trim()) {
+  if (!payload.name?.trim()) {
     Notify.create({
       type: 'negative',
       message: t('videoLibrary.toast.nameRequired')
     })
+    done?.(false)
     return
   }
 
-  if (!youtubeId) {
+  if (!youtubeId && !isStandaloneLocalVideo(editingVideo.value)) {
     Notify.create({
       type: 'negative',
       message: t('videoLibrary.toast.youtubeRequired')
     })
+    done?.(false)
     return
   }
 
   // Prevent duplicate YouTube videos
-  const existingVideo = storeVideoLibrary.videos.find(
-    video =>
-      video.youtubeId === youtubeId &&
-      video.id !== editingVideoId.value
-  )
+  const existingVideo = youtubeId
+    ? storeVideoLibrary.videos.find(
+      video =>
+        video.youtubeId === youtubeId &&
+        video.id !== editingVideoId.value
+    )
+    : null
 
   if (existingVideo) {
     Notify.create({
       type: 'warning',
       message: t('videoLibrary.toast.alreadyExists')
     })
+    done?.(false)
     return
   }
+
+  const basePatch = {
+    name: payload.name.trim(),
+    originalTitle: String(payload.originalTitle || '').trim() || undefined,
+    description: String(payload.description || '').trim(),
+    comment: String(payload.comment || '').trim(),
+    duration: payload.duration,
+    category: payload.category || 'Mixed',
+    type: payload.type || 'short',
+    rating: Number(payload.rating) || 0,
+    tags: Array.isArray(payload.tags) ? payload.tags : []
+  }
+  const youtubePatch = youtubeId
+    ? {
+      youtubeId,
+      url: payload.url,
+      startTime: payload.startTime ?? null
+    }
+    : {youtubeId: '', url: '', startTime: null}
 
   let addedVideo = null
 
   if (editingVideoId.value) {
     storeVideoLibrary.updateVideo({
       id: editingVideoId.value,
-      name: videoForm.name.trim(),
-      originalTitle: videoForm.originalTitle.trim() || undefined,
-      youtubeId,
-      url: youtubeUrl,
-      startTime,
-      description: videoForm.description.trim(),
-      duration: parseDuration(videoForm.duration),
-      category: videoForm.category,
-      type: videoForm.type,
-      tags
+      ...basePatch,
+      ...youtubePatch
     })
 
     Notify.create({
@@ -3078,24 +3049,23 @@ function saveVideo() {
     })
   } else {
     addedVideo = storeVideoLibrary.addVideo({
-      name: videoForm.name.trim(),
-      originalTitle: videoForm.originalTitle.trim() || undefined,
-      youtubeId,
-      url: youtubeUrl,
-      startTime,
-      category: videoForm.category,
-      type: videoForm.type,
-      duration: parseDuration(videoForm.duration),
-      description: videoForm.description.trim(),
+      ...basePatch,
+      ...youtubePatch,
       playbackRate: 1,
-      repetitions: 1,
-      tags
+      repetitions: 1
     })
 
     Notify.create({
       type: 'positive',
       message: t('videoLibrary.toast.added')
     })
+  }
+
+  done?.(true)
+
+  // Feld-Mini-Dialoge bleiben in der Ansicht des Eintrags offen.
+  if (field) {
+    return
   }
 
   closeVideoDialog()
@@ -3110,6 +3080,15 @@ function saveVideo() {
   if (addedVideo && newVideoMode !== 'off') {
     void jumpToNewVideo(addedVideo, newVideoMode)
   }
+}
+
+function isStandaloneLocalVideo(video) {
+  return Boolean(
+    video &&
+    video.localFilePath &&
+    !video.youtubeId &&
+    !video.sourceId
+  )
 }
 
 async function jumpToNewVideo(
@@ -3305,6 +3284,50 @@ async function refreshLocalAvailability() {
   color: var(--q-primary);
 }
 
+.video-library__rating-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.video-library__rating-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 2px 8px 2px 16px;
+}
+
+.video-library__rating-label {
+  font-size: 12px;
+  line-height: 32px;
+  white-space: nowrap;
+}
+
+.video-library__rating-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.video-library__dialog-rating {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.video-library__dialog-caption {
+  color: color-mix(in srgb, currentColor 55%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .video-library__title-row {
   display: flex;
   flex-wrap: nowrap;
@@ -3399,125 +3422,6 @@ async function refreshLocalAvailability() {
 // ...
 .library-btn {
   border: 0 !important;
-}
-
-/* Video-Dialog: kompakte URL-Zeile, Details eingeklappt,
-   nur der mittlere Body scrollt, Footer bleibt fest. */
-.dialog-shell:has(.video-entry-dialog__body) {
-  display: flex !important;
-  flex-direction: column;
-  max-height: min(90vh, 720px) !important;
-  overflow: hidden !important;
-}
-
-.dialog-shell:has(.video-entry-dialog__body) > .q-separator,
-.dialog-shell:has(.video-entry-dialog__body) > .dialog-shell__actions {
-  flex: 0 0 auto;
-}
-
-.video-entry-dialog__head {
-  flex: 0 0 auto;
-  gap: 8px;
-  padding: 8px 16px;
-  min-height: 44px;
-}
-
-.video-entry-dialog__body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  max-height: max(160px, calc(90vh - 152px));
-  padding: 12px 16px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.video-entry-dialog__url-row {
-  align-items: center;
-  gap: 8px;
-}
-
-.video-entry-dialog__pair {
-  gap: 8px;
-}
-
-.video-entry-dialog__thumb {
-  position: relative;
-  flex: 0 0 auto;
-  width: 64px;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 8px;
-  background: #000;
-}
-
-.video-entry-dialog__thumb img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.video-entry-dialog__thumb-placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  opacity: 0.7;
-  color: currentColor;
-}
-
-.video-entry-dialog__thumb-status {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  padding: 1px;
-  border-radius: 50%;
-  background: var(--q-dark, #1d1d1d);
-}
-
-.video-entry-dialog__details-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px 0 4px;
-}
-
-.video-entry-dialog__actions {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 16px;
-}
-
-.video-entry-dialog__action {
-  flex: 0 0 auto;
-  min-width: 96px;
-}
-
-.video-entry-dialog__action .btn-wrapper__label {
-  font-size: 13px;
-}
-
-.video-entry-dialog__action--save:hover {
-  background: color-mix(in srgb, var(--q-secondary) 86%, currentColor) !important;
-}
-
-@media (max-width: 599px) {
-  .video-entry-dialog__actions {
-    padding: 8px 12px;
-  }
-
-  .video-entry-dialog__action {
-    flex: 1 1 0;
-  }
 }
 
 // VIDEO ITEM

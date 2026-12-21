@@ -189,6 +189,8 @@
                 </template>
               </q-select>
             </LibraryFilterField>
+
+            <LibraryRatingFilterButton v-model="ratingFilter" />
           </template>
         </LibraryFilterToolbar>
       </LibraryFilterSection>
@@ -214,6 +216,16 @@
         :class="{ 'music-library__tracks--resizing': resizing }"
         @tree-add="openAddEntryDialog"
       >
+        <template #tree-status>
+          <div
+            v-if="store.isSyncing"
+            class="music-library__sync-status row items-center no-wrap text-caption text-grey-6"
+          >
+            <q-spinner size="14px" />
+            <span class="ellipsis">{{ syncStatusText }}</span>
+          </div>
+        </template>
+
         <template #node-action="{ node }">
           <BtnWrapper
             v-if="node.id === ONLINE_FOLDERS"
@@ -384,17 +396,29 @@
 
                 <q-item-section v-if="!isOnlineTrack(track)" side>
                   <div class="row items-center no-wrap q-gutter-xs">
-                    <span
-                      v-if="track.rating && track.rating < 5"
-                      class="music-library__rating-badge"
+                    <div
+                      v-if="(track.rating && track.rating < 5) ||
+                        (track.fileRating > 0 && track.fileRating !== (track.rating || 0))"
+                      class="music-library__rating-col"
                     >
-                      <q-icon name="mdi-star" size="13px" />
-                      {{ track.rating }}
-                    </span>
+                      <span
+                        v-if="track.rating && track.rating < 5"
+                        class="music-library__rating-badge"
+                      >
+                        <q-icon name="mdi-star" size="13px" />
+                        {{ track.rating }}
+                      </span>
+
+                      <FileRatingBadge
+                        variant="row"
+                        :file-rating="track.fileRating || 0"
+                        :rating="track.rating || 0"
+                      />
+                    </div>
 
                     <MusicRatingStar
                       :rating="track.rating || 0"
-                      @update:rating="value => store.setTrackRating(track.id, value)"
+                      @update:rating="value => updateTrackRating(track, value)"
                     />
 
                     <q-spinner
@@ -407,6 +431,18 @@
 
                 <q-item-section v-if="isOnlineTrack(track)" side>
                   <div class="row items-center no-wrap q-gutter-xs">
+                    <BtnWrapper
+                      icon="mdi-pencil-outline"
+                      icon-size="15px"
+                      :size="28"
+                      :aria-label="$t('musicPage.editTrack')"
+                      @click.stop="openEditTrackDialog(track)"
+                    >
+                      <q-tooltip :delay="300">
+                        {{ $t('musicPage.editTrack') }}
+                      </q-tooltip>
+                    </BtnWrapper>
+
                     <q-btn
                       dense
                       flat
@@ -516,32 +552,33 @@
                             {{ $t('musicEdit.rating') }}
                           </span>
 
-                          <div class="row items-center no-wrap">
-                            <q-btn
-                              v-for="star in 5"
-                              :key="star"
-                              dense
-                              flat
-                              round
-                              size="sm"
-                              class="toolbar-btn"
-                              :icon="star <= (track.rating || 0)
-                                ? 'mdi-star'
-                                : 'mdi-star-outline'"
-                              :color="star <= (track.rating || 0)
-                                ? 'primary'
-                                : 'grey-6'"
-                              :aria-label="$t('musicEdit.starsAria', {star})"
-                              @click.stop="setTrackRating(track, star)"
+                          <div class="music-library__rating-side">
+                            <div class="row items-center no-wrap">
+                              <q-btn
+                                v-for="star in 5"
+                                :key="star"
+                                dense
+                                flat
+                                round
+                                size="sm"
+                                class="toolbar-btn"
+                                :icon="star <= (track.rating || 0)
+                                  ? 'mdi-star'
+                                  : 'mdi-star-outline'"
+                                :color="star <= (track.rating || 0)
+                                  ? 'primary'
+                                  : 'grey-6'"
+                                :aria-label="$t('musicEdit.starsAria', {star})"
+                                @click.stop="setTrackRating(track, star)"
+                              />
+                            </div>
+
+                            <FileRatingBadge
+                              variant="menu"
+                              :file-rating="track.fileRating || 0"
+                              :rating="track.rating || 0"
                             />
                           </div>
-                        </div>
-
-                        <div
-                          v-if="track.fileRating && track.fileRating !== track.rating"
-                          class="music-library__rating-file text-caption text-grey-6"
-                        >
-                          {{ $t('musicLibrary.mp3Tag', {rating: track.fileRating}) }}
                         </div>
 
                         <q-separator />
@@ -587,7 +624,7 @@
             </LibraryListWrapper>
 
             <div v-else class="music-library__empty text-grey-6">
-              <q-spinner v-if="store.isScanning" size="24px" />
+              <q-spinner v-if="store.isSyncing" size="24px" />
               <span v-else>
                 {{ emptyMessage }}
               </span>
@@ -988,9 +1025,12 @@
     :tag-options="tagOptions"
     :genre-options="genreOptions"
     :write-capable="editWriteCapable"
+    :mp3-write-capable="editMp3WriteCapable"
+    :write-unavailable-reason="editWriteUnavailableReason"
     :tag-space="editTagSpace"
-    @save="saveTrackEdit"
+    @save="handleSaveTrackEdit"
     @add-video="addOnlineEntry"
+    @close="editTrackDialogOpen = false"
   />
 
   <FileLinkDialog
@@ -1019,7 +1059,15 @@ import {useStoreFileLinks} from '@/stores/files/storeFileLinks'
 import {useStoreSources} from '@/stores/sources/storeSources'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {useProgressiveList} from '@/composables/useProgressiveList'
-import {resetMusicCoverCache} from '@/services/music/musicCoverService'
+import {
+  cancelPrefetchedTrackCovers,
+  prefetchTrackCoverThumbs,
+  resetMusicCoverCache
+} from '@/services/music/musicCoverService'
+import {
+  libraryLoadingService,
+  LOAD_PRIORITY
+} from '@/services/library/libraryLoadingService'
 import {
   createLibraryTreeSections,
   treeContainsNode
@@ -1046,9 +1094,12 @@ import BtnWrapper from '@/components/button/BtnWrapper.vue'
 import QMenuWrapper from '@/components/general/QMenuWrapper.vue'
 import LibraryFilterSection from '@/components/library/LibraryFilterSection.vue'
 import LibraryFilterField from '@/components/library/LibraryFilterField.vue'
+import LibraryRatingFilterButton from '@/components/library/LibraryRatingFilterButton.vue'
+import {matchesRatingFilter} from '@/utils/ratingFilter'
 import LibraryFilterToolbar from '@/components/library/LibraryFilterToolbar.vue'
 import LibraryListWrapper from '@/components/library/LibraryListWrapper.vue'
 import LibraryRowWrapper from '@/components/library/LibraryRowWrapper.vue'
+import FileRatingBadge from '@/components/library/FileRatingBadge.vue'
 import LibraryMoreActionsMenu from '@/components/library/LibraryMoreActionsMenu.vue'
 import LibraryPageLayout from '@/components/library/LibraryPageLayout.vue'
 import LibraryToolbar from '@/components/library/LibraryToolbar.vue'
@@ -1056,6 +1107,7 @@ import LibraryViewMenu from '@/components/library/LibraryViewMenu.vue'
 import MusicLibraryTrackThumb from '@/components/music/MusicLibraryTrackThumb.vue'
 import MusicRatingStar from '@/components/music/MusicRatingStar.vue'
 import {useTrackMetadataEditor} from '@/composables/useTrackMetadataEditor'
+import {useAutoRatingFileWrite} from '@/composables/useAutoRatingFileWrite'
 import ConnectFolderDialog from '@/components/localFiles/ConnectFolderDialog.vue'
 import {fileSystemService} from '@/services/files/fileSystemService'
 import {
@@ -1068,6 +1120,8 @@ const ALL_FOLDERS = 'all'
 const ONLINE_FOLDERS = 'online'
 const LOCAL_FOLDERS = 'local'
 const ROOT_FOLDER = '__root__'
+const MUSIC_META_SCOPE_PREFIX = 'music:meta:'
+const metaScopeRuleId = `music-library-meta-${Math.random().toString(36).slice(2)}`
 
 const $q = useQuasar()
 const t = i18n.global.t
@@ -1175,7 +1229,8 @@ const {
   connect,
   reconnect,
   sync,
-  removeMissing
+  removeMissing,
+  notifySyncIssue
 } = useMusicFolderActions()
 
 // Header der Musikbibliothek darf den Ordner-Sync auslösen.
@@ -1183,6 +1238,23 @@ defineExpose({sync})
 
 // Ordner-Name für die Baum-Zeile (Anzahl steht bereits am Baum-Knoten).
 const folderStatusLabel = computed(() => store.directoryName || t('musicLibrary.noFolder'))
+
+const syncStatusText = computed(() => {
+  if (store.isScanning || store.isPreparingMetadata) {
+    return t('musicLibrary.scanningFolder')
+  }
+
+  if (store.isLoadingMetadata) {
+    const done = Number(store.scanProgress?.done) || 0
+    const total = Number(store.scanProgress?.total) || 0
+
+    return total > 0
+      ? t('musicLibrary.metadataScan', {done, total})
+      : t('musicLibrary.syncing')
+  }
+
+  return ''
+})
 
 function fileLinkForTrack(track) {
   return fileLinkStore.linksForAsset('audio', track?.id, track?.assetKey)[0] ?? null
@@ -1241,12 +1313,20 @@ const {
   target: editTrackTarget,
   tagSpace: editTagSpace,
   writeCapable: editWriteCapable,
+  mp3WriteCapable: editMp3WriteCapable,
+  writeUnavailableReason: editWriteUnavailableReason,
   refreshingTrackId,
   tagOptions,
   genreOptions,
   openEditor: openTrackEditor,
   save: saveTrackEdit
 } = useTrackMetadataEditor()
+const {autoWriteAudioRating} = useAutoRatingFileWrite()
+
+async function handleSaveTrackEdit(payload, meta = {}) {
+  const result = await saveTrackEdit(payload, {close: !meta.field})
+  meta.done?.(result === 'saved')
+}
 
 async function openEditTrackDialog(track) {
   entryDialogMode.value = 'edit'
@@ -1258,6 +1338,8 @@ function openAddEntryDialog() {
   editTrackTarget.value = null
   editTagSpace.value = null
   editWriteCapable.value = false
+  editMp3WriteCapable.value = false
+  editWriteUnavailableReason.value = ''
   editTrackDialogOpen.value = true
 }
 
@@ -1278,6 +1360,7 @@ const filtersExpanded = computed({
 })
 const genreFilter = ref(null)
 const tagFilter = ref(null)
+const ratingFilter = ref(0)
 const musicSort = ref('default')
 const musicSortDirection = ref('asc')
 const folderSelection = ref(ALL_FOLDERS)
@@ -1473,6 +1556,7 @@ watch(
   () => localFiles.revision,
   () => {
     resetMusicCoverCache()
+    syncTrackCoverPrefetch()
   }
 )
 
@@ -1930,6 +2014,7 @@ const hasActiveFilter = computed(
     search.value.trim() ||
     genreFilter.value ||
     tagFilter.value ||
+    ratingFilter.value !== 0 ||
     selectedFolderPath.value
   )
 )
@@ -2020,6 +2105,14 @@ const filterSummaryCompact = computed(() => {
     parts.push(tagFilter.value)
   }
 
+  if (ratingFilter.value === 'unrated') {
+    parts.push(t('libraryFilter.ratingUnrated'))
+  } else if (Number(ratingFilter.value) > 0) {
+    parts.push(t('libraryFilter.ratingAtLeastShort', {
+      rating: Number(ratingFilter.value)
+    }))
+  }
+
   if (selectedFolderPath.value) {
     parts.push(selectedFolderPath.value)
   }
@@ -2043,6 +2136,7 @@ function resetMusicFilters() {
   searchOpen.value = false
   genreFilter.value = null
   tagFilter.value = null
+  ratingFilter.value = 0
   musicSort.value = 'default'
   musicSortDirection.value = 'asc'
   folderSelection.value = ALL_FOLDERS
@@ -2116,6 +2210,10 @@ const filteredTracks = computed(() => {
     }
 
     if (tag && !track.tags.includes(tag)) {
+      return false
+    }
+
+    if (!matchesRatingFilter(track.rating, ratingFilter.value)) {
       return false
     }
 
@@ -2608,6 +2706,150 @@ async function focusActiveMusicPlayer({entry = false} = {}) {
 
 // region LIFECYCLE
 
+let metaScopeRuleApplied = false
+let metaFolderRuleScope = ''
+let coverPrefetchScheduled = false
+
+function clearMetadataPriorityRules() {
+  libraryLoadingService.clearScopePriority(MUSIC_META_SCOPE_PREFIX, {
+    prefix: true,
+    id: metaScopeRuleId
+  })
+
+  if (metaFolderRuleScope) {
+    libraryLoadingService.clearScopePriority(metaFolderRuleScope, {
+      prefix: true,
+      id: metaScopeRuleId
+    })
+  }
+
+  metaScopeRuleApplied = false
+  metaFolderRuleScope = ''
+}
+
+function applyMetadataPriorityRules() {
+  if (!props.active) {
+    if (metaScopeRuleApplied || metaFolderRuleScope) {
+      clearMetadataPriorityRules()
+    }
+
+    return
+  }
+
+  libraryLoadingService.setScopePriority(
+    MUSIC_META_SCOPE_PREFIX,
+    LOAD_PRIORITY.current,
+    {prefix: true, id: metaScopeRuleId}
+  )
+  metaScopeRuleApplied = true
+
+  const folder = activeTab.value === 'tracks'
+    ? selectedFolderPath.value
+    : ''
+  const nextFolderScope = folder
+    ? `${MUSIC_META_SCOPE_PREFIX}${folder.replace(/\/+$/, '')}/`
+    : ''
+
+  if (metaFolderRuleScope && metaFolderRuleScope !== nextFolderScope) {
+    libraryLoadingService.clearScopePriority(metaFolderRuleScope, {
+      prefix: true,
+      id: metaScopeRuleId
+    })
+    metaFolderRuleScope = ''
+  }
+
+  if (nextFolderScope) {
+    libraryLoadingService.setScopePriority(
+      nextFolderScope,
+      LOAD_PRIORITY.prefetch,
+      {prefix: true, id: metaScopeRuleId}
+    )
+    metaFolderRuleScope = nextFolderScope
+  }
+}
+
+watch(
+  [() => props.active, activeTab, selectedFolderPath],
+  applyMetadataPriorityRules,
+  {immediate: true}
+)
+
+const coverPrefetchTracks = computed(() => {
+  if (!props.active) {
+    return []
+  }
+
+  const list = activeTab.value === 'playlists'
+    ? selectedPlaylistTracks.value
+    : filteredTracks.value
+
+  return list.filter(track => Boolean(track.path) && !track.missing)
+})
+
+let coverPrefetchTimer = null
+
+function syncTrackCoverPrefetch() {
+  if (!coverPrefetchTracks.value.length) {
+    if (coverPrefetchScheduled) {
+      cancelPrefetchedTrackCovers()
+      coverPrefetchScheduled = false
+    }
+
+    return
+  }
+
+  cancelPrefetchedTrackCovers()
+  coverPrefetchScheduled = true
+  void prefetchTrackCoverThumbs(coverPrefetchTracks.value)
+}
+
+/*
+ * Nicht auf jeden Metadaten-Batch reagieren (Sortierung/Titel ändern die
+ * gefilterte Liste laufend): nur bei Listen-/Filter-/Sortierwechseln oder
+ * neuer Trefferzahl leicht entprellt den Cover-Prefetch neu starten.
+ */
+function scheduleTrackCoverPrefetch() {
+  if (coverPrefetchTimer !== null) {
+    clearTimeout(coverPrefetchTimer)
+  }
+
+  coverPrefetchTimer = setTimeout(() => {
+    coverPrefetchTimer = null
+    syncTrackCoverPrefetch()
+  }, 250)
+}
+
+watch(
+  [
+    () => props.active,
+    activeTab,
+    selectedFolderPath,
+    selectedPlaylistId,
+    search,
+    genreFilter,
+    tagFilter,
+    musicSort,
+    musicSortDirection,
+    () => coverPrefetchTracks.value.length
+  ],
+  scheduleTrackCoverPrefetch,
+  {immediate: true}
+)
+
+onBeforeUnmount(() => {
+  clearMetadataPriorityRules()
+
+  if (coverPrefetchTimer !== null) {
+    clearTimeout(coverPrefetchTimer)
+    coverPrefetchTimer = null
+  }
+
+  if (coverPrefetchScheduled) {
+    cancelPrefetchedTrackCovers()
+    coverPrefetchScheduled = false
+  }
+})
+
 /*
  * Beim Öffnen: Berechtigung prüfen und die Liste höchstens alle
  * 5 Minuten neu scannen. Dazwischen bleibt der zuletzt gespeicherte
@@ -2780,8 +3022,19 @@ async function refreshOnOpen() {
 
   if (stale) {
     await store.syncWithFolder()
+  } else {
+    void store.resumePendingMetadata().catch(() => {})
   }
 }
+
+watch(
+  () => store.syncIssue,
+  issue => {
+    if (issue) {
+      notifySyncIssue()
+    }
+  }
+)
 
 // endregion LIFECYCLE
 
@@ -2846,9 +3099,19 @@ function promptText(title, model = '') {
   })
 }
 
+function updateTrackRating(track, value) {
+  const nextRating = Math.min(5, Math.max(0, Math.round(Number(value) || 0)))
+
+  store.setTrackRating(track.id, nextRating)
+
+  if (!isOnlineTrack(track)) {
+    void autoWriteAudioRating(track, nextRating)
+  }
+}
+
 // Klick auf den aktiven Stern löscht die Bewertung (Toggle).
 function setTrackRating(track, stars) {
-  store.setTrackRating(track.id, track.rating === stars ? 0 : stars)
+  updateTrackRating(track, track.rating === stars ? 0 : stars)
 }
 
 // Klick-Favorit in der Zeile: 0 % ↔ 100 % (5 Sterne); 1–4 über
@@ -2857,10 +3120,11 @@ function setTrackRating(track, stars) {
 
 // region ONLINE LIBRARY
 
-function addOnlineEntry(payload = {}) {
+function addOnlineEntry(payload = {}, meta = {}) {
   const youtubeId = extractYouTubeId(payload.youtubeUrl)
 
   if (!youtubeId) {
+    meta.done?.(false)
     return
   }
 
@@ -2897,6 +3161,7 @@ function addOnlineEntry(payload = {}) {
         startTime,
         artist: String(payload.artist || '').trim(),
         genre: String(payload.genre || '').trim(),
+        comment: String(payload.comment || '').trim(),
         rating
       }
     })
@@ -2908,6 +3173,7 @@ function addOnlineEntry(payload = {}) {
   }
 
   editTrackDialogOpen.value = false
+  meta.done?.(true)
 
   const track = source ? sourceToOnlineTrack(source) : null
 
@@ -3259,6 +3525,15 @@ function removeSelectedPlaylistTrack(track) {
   min-height: 0;
 }
 
+.music-library__sync-status {
+  flex: 0 0 auto;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px 4px 14px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
 .music-library__body {
   flex: 1 1 auto;
   min-height: 0;
@@ -3308,7 +3583,7 @@ function removeSelectedPlaylistTrack(track) {
 /* „Bewertung“ links, Sterne rechts – eine Zeile. */
 .music-library__rating-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
 
@@ -3318,7 +3593,23 @@ function removeSelectedPlaylistTrack(track) {
 
 .music-library__rating-label {
   font-size: 12px;
+  line-height: 32px;
   white-space: nowrap;
+}
+
+.music-library__rating-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.music-library__rating-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
 }
 
 .music-library__rating-file {

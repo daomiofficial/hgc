@@ -29,6 +29,18 @@ import {
   getVideoFiles
 } from '@/utils/localFileSystem'
 import {fileSystemService} from '@/services/files/fileSystemService'
+import {
+  readHandleFileRating,
+  writeFileRating
+} from '@/services/rating/fileRatingService'
+import {
+  libraryLoadingService,
+  LOAD_PRIORITY
+} from '@/services/library/libraryLoadingService'
+import {
+  normalizeFileRatingStatus,
+  normalizeHygRating
+} from '@/services/rating/ratingScales'
 import {matchVideoToLocalFile} from '@/utils/videoMatching'
 import {assetFingerprint, videoAssetKey} from '@/utils/files/assetKeys'
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
@@ -51,6 +63,20 @@ const selectedDurationRangePreset = {
   min: 0,
   max: 180
 }
+const VIDEO_METADATA_VERSION = 1
+const VIDEO_METADATA_OWNER = 'video-metadata'
+const VIDEO_META_SCOPE_PREFIX = 'video:meta:'
+
+function normalizeLocalPath(value) {
+  return String(value || '').replace(/\\/g, '/')
+}
+
+function deriveVideoFolderPath(value) {
+  const parts = normalizeLocalPath(value).split('/')
+  parts.pop()
+  return parts.join('/')
+}
+
 const selectedCategoryPreset = 'ALL'
 const selectedSortOptionPreset = 'Category'
 const selectedSortDirectionPreset = 'desc'
@@ -138,7 +164,7 @@ function mergeDuplicateVideos(base, duplicate) {
 
   merged.tags = unionTags(base.tags, duplicate.tags)
 
-  for (const field of ['name', 'originalTitle', 'youtubeId', 'description', 'duration', 'category', 'type']) {
+  for (const field of ['name', 'originalTitle', 'description', 'comment', 'youtubeId', 'duration', 'category', 'type']) {
     const current = merged[field]
 
     if ((current === undefined || current === null || current === '') && duplicate[field]) {
@@ -251,6 +277,7 @@ export const useStoreVideoLibrary = defineStore(
     const localVideosOnly = ref(false)
     const sortDirection = ref(selectedSortDirectionPreset)
     const isLoaded = ref(false)
+    let ratingReadRun = null
 
     // endregion STATE
 
@@ -266,9 +293,12 @@ export const useStoreVideoLibrary = defineStore(
         ? next.impact
         : 'medium'
 
-      const rating = Math.round(Number(next.rating))
-      next.rating = Number.isFinite(rating)
-        ? Math.min(5, Math.max(0, rating))
+      next.rating = normalizeHygRating(next.rating)
+      next.fileRating = normalizeHygRating(next.fileRating)
+      next.comment = String(next.comment || '').trim()
+      next.fileRatingStatus = normalizeFileRatingStatus(next.fileRatingStatus)
+      next.metaVersion = Number.isFinite(Number(next.metaVersion))
+        ? Number(next.metaVersion)
         : 0
 
       return next
@@ -322,6 +352,11 @@ export const useStoreVideoLibrary = defineStore(
         if (overlay) {
           video.localFilePath = overlay.localFilePath ?? null
           video.localFileMatchType = overlay.localFileMatchType ?? null
+
+          if (overlay.localFilePath) {
+            video.fileRating = normalizeHygRating(overlay.fileRating)
+            video.fileRatingStatus = normalizeFileRatingStatus(overlay.fileRatingStatus)
+          }
         }
 
         if (identity) {
@@ -391,11 +426,20 @@ export const useStoreVideoLibrary = defineStore(
           return false
         }
 
-        localVideos.value[index] = normalizeLocalEntry({
+        const next = {
           ...existing,
           localFilePath,
           localFileMatchType
-        })
+        }
+
+        // Neuer Pfad = Datei-Rating neu lesen (Meta-Version zurücksetzen).
+        if (normalizeLocalPath(existing.localFilePath) !== normalizeLocalPath(localFilePath)) {
+          next.fileRating = 0
+          next.fileRatingStatus = 'none'
+          next.metaVersion = 0
+        }
+
+        localVideos.value[index] = normalizeLocalEntry(next)
 
         return true
       }
@@ -403,7 +447,10 @@ export const useStoreVideoLibrary = defineStore(
       localVideos.value.push(normalizeLocalEntry({
         ...video,
         localFilePath,
-        localFileMatchType
+        localFileMatchType,
+        fileRating: 0,
+        fileRatingStatus: 'none',
+        metaVersion: 0
       }))
 
       return true
@@ -479,17 +526,19 @@ export const useStoreVideoLibrary = defineStore(
           : saved
         const normalized = normalizeLibrary(state.videos ?? [])
 
-        localVideos.value = normalized.filter(video =>
-          Boolean(video.localFilePath) || !video.youtubeId
-        )
+        localVideos.value = normalized
+          .filter(video => Boolean(video.localFilePath) || !video.youtubeId)
+          .map(normalizeLocalEntry)
 
         // Nur wenn die Quellen-Migration fehlschlug, bleiben Online-Einträge
         // vorerst im Video-Store erhalten (kein stiller Datenverlust).
         pendingLegacyVideos.value = migrated
           ? []
-          : normalized.filter(video =>
-            Boolean(video.youtubeId) && !video.localFilePath
-          )
+          : normalized
+            .filter(video =>
+              Boolean(video.youtubeId) && !video.localFilePath
+            )
+            .map(normalizeLocalEntry)
 
         sourcesStore.addLibrarySources(dataVideoLibrary.map(seedToSource))
         await sourcesStore.saveStore()
@@ -552,7 +601,7 @@ export const useStoreVideoLibrary = defineStore(
       }
     }
 
-    async function saveStore() {
+    async function saveStore({silent = false} = {}) {
       await storageService.save(
         STORAGE_KEYS.videoLibrary,
         {
@@ -569,7 +618,9 @@ export const useStoreVideoLibrary = defineStore(
           localVideosOnly: localVideosOnly.value,
           sortDirection: sortDirection.value,
           seedVersion: DATA_VIDEO_LIBRARY_VERSION
-        }
+        },
+        null,
+        {silent}
       )
     }
 
@@ -844,8 +895,24 @@ export const useStoreVideoLibrary = defineStore(
         return
       }
 
-      if (writeLocalBinding(video, path, matchType)) {
+      const changed = writeLocalBinding(video, path, matchType)
+
+      if (changed) {
         saveStore()
+        void (async () => {
+          try {
+            const handle = await getFileHandleForVideo(video)
+            if (!handle) {
+              return
+            }
+
+            const fileName = normalizeLocalPath(path).split('/').pop()
+            const result = await readHandleFileRating(handle, fileName, 'video')
+            setVideoLocalFileRating(video.id, result.rating, result.status)
+          } catch (error) {
+            console.warn('Datei-Rating des lokalen Videos nicht lesbar:', error)
+          }
+        })()
       }
 
       refreshLocalAvailability().catch(() => {})
@@ -869,7 +936,10 @@ export const useStoreVideoLibrary = defineStore(
           localVideos.value[index] = normalizeLocalEntry({
             ...entry,
             localFilePath: null,
-            localFileMatchType: null
+            localFileMatchType: null,
+            fileRating: 0,
+            fileRatingStatus: 'none',
+            metaVersion: 0
           })
         }
       }
@@ -944,6 +1014,227 @@ export const useStoreVideoLibrary = defineStore(
       return availableLocalPaths.value.has(video.localFilePath)
     }
 
+    /**
+     * Liefert das File-Handle zum lokalen Video. `request: true` ist nur
+     * aus einer User-Geste (Schreib-Aktion) erlaubt und erneuert die
+     * Schreibberechtigung; sonst wird nur der aktuelle Stand geprüft.
+     */
+    async function getFileHandleForVideo(videoOrId, {request = false} = {}) {
+      const video = typeof videoOrId === 'string'
+        ? findVideoById(videoOrId)
+        : videoOrId
+      const path = normalizeLocalPath(video?.localFilePath)
+
+      if (!path) {
+        return null
+      }
+
+      try {
+        await localFiles.init()
+
+        const directoryHandle = localFiles.videoHandle
+        if (!directoryHandle) {
+          return null
+        }
+
+        const granted = request
+          ? await fileSystemService
+            .ensurePermission(directoryHandle, {mode: 'readwrite'})
+            .catch(() => false)
+          : await localFiles.refreshPermission('video')
+
+        if (!granted) {
+          return null
+        }
+
+        return await fileSystemService.findFile(directoryHandle, path)
+      } catch (error) {
+        console.warn('Lokales Video-Handle nicht auflösbar:', error)
+        return null
+      }
+    }
+
+    function setVideoLocalFileRating(videoId, rating, status = null) {
+      const video = findVideoById(videoId)
+      if (!video) {
+        return false
+      }
+
+      const index = findLocalIndex(video)
+      if (index < 0) {
+        return false
+      }
+
+      const existing = localVideos.value[index]
+
+      localVideos.value[index] = normalizeLocalEntry({
+        ...existing,
+        fileRating: normalizeHygRating(rating),
+        fileRatingStatus: status === null
+          ? existing.fileRatingStatus
+          : normalizeFileRatingStatus(status),
+        metaVersion: VIDEO_METADATA_VERSION
+      })
+
+      saveStore()
+      return true
+    }
+
+    /**
+     * Schreibt die HGC-Bewertung explizit in die lokale Videodatei
+     * (MP4/MOV; 0 entfernt das native Rating). Aktualisiert danach
+     * `fileRating`/`fileRatingStatus` aus dem verifizierten Re-Read.
+     */
+    async function writeVideoFileRating(videoOrId, rating) {
+      const video = typeof videoOrId === 'string'
+        ? findVideoById(videoOrId)
+        : findVideoById(videoOrId?.id) || videoOrId
+
+      if (!video) {
+        return {ok: false, reason: 'missing'}
+      }
+
+      const localPath = normalizeLocalPath(video.localFilePath)
+      if (!localPath) {
+        return {ok: false, reason: 'no-local'}
+      }
+
+      const fileName = localPath.split('/').pop()
+      const handle = await getFileHandleForVideo(video, {request: true})
+
+      if (!handle) {
+        return {ok: false, reason: 'missing'}
+      }
+
+      const result = await writeFileRating(handle, rating, {
+        fileName,
+        kind: 'video'
+      })
+
+      if (result.ok) {
+        setVideoLocalFileRating(
+          video.id,
+          result.rating,
+          result.status || (result.rating > 0 ? 'ok' : 'none')
+        )
+      } else {
+        setVideoLocalFileRating(
+          video.id,
+          video.fileRating || 0,
+          result.reason === 'unsupported' ? 'unsupported' : 'error'
+        )
+      }
+
+      return result
+    }
+
+    async function readPendingLocalRatings(videoFiles) {
+      const handleByPath = new Map()
+
+      for (const file of Array.isArray(videoFiles) ? videoFiles : []) {
+        const key = normalizeLocalPath(file?.path)
+        if (key && file?.handle) {
+          handleByPath.set(key, file)
+        }
+      }
+
+      if (!handleByPath.size) {
+        return false
+      }
+
+      const targets = []
+
+      for (const entry of localVideos.value) {
+        if (
+          !entry?.localFilePath ||
+          (entry.metaVersion || 0) >= VIDEO_METADATA_VERSION
+        ) {
+          continue
+        }
+
+        const file = handleByPath.get(normalizeLocalPath(entry.localFilePath))
+        if (file) {
+          targets.push({entryId: entry.id, file})
+        }
+      }
+
+      if (!targets.length) {
+        return false
+      }
+
+      const cache = new Map()
+      let changed = false
+
+      function readOne(target) {
+        const key = normalizeLocalPath(target.file.path)
+        if (!cache.has(key)) {
+          cache.set(
+            key,
+            readHandleFileRating(target.file.handle, target.file.name, 'video')
+              .catch(() => ({rating: 0, status: 'error'}))
+          )
+        }
+
+        return cache.get(key)
+      }
+
+      const jobs = targets.map(target => {
+        const path = normalizeLocalPath(target.file.path)
+        const folderPath = deriveVideoFolderPath(path)
+
+        const handle = libraryLoadingService.enqueue({
+          owner: VIDEO_METADATA_OWNER,
+          kind: 'video-rating',
+          key: path,
+          scope: `${VIDEO_META_SCOPE_PREFIX}${folderPath ? `${folderPath}/` : ''}`,
+          priority: LOAD_PRIORITY.idle,
+          run: () => readOne(target)
+        })
+
+        return handle.promise.then(result => {
+          if (result === undefined) {
+            return
+          }
+
+          const current = localVideos.value.find(item => item.id === target.entryId)
+
+          if (!current) {
+            return
+          }
+
+          current.fileRating = normalizeHygRating(result?.rating)
+          current.fileRatingStatus = normalizeFileRatingStatus(result?.status)
+          current.metaVersion = VIDEO_METADATA_VERSION
+          changed = true
+        })
+      })
+
+      await Promise.all(jobs)
+
+      if (changed) {
+        await saveStore({silent: true})
+      }
+
+      return changed
+    }
+
+    function queuePendingLocalRatings(videoFiles) {
+      if (ratingReadRun) {
+        return ratingReadRun
+      }
+
+      ratingReadRun = readPendingLocalRatings(videoFiles)
+        .catch(error => {
+          console.warn('Video-Datei-Bewertungen konnten nicht gelesen werden:', error)
+          return false
+        })
+        .finally(() => {
+          ratingReadRun = null
+        })
+
+      return ratingReadRun
+    }
+
     async function autoMatchLocalFiles(providedHandle = null) {
       if (!localFiles.supported) {
         availableLocalPaths.value = new Set()
@@ -976,8 +1267,6 @@ export const useStoreVideoLibrary = defineStore(
           return false
         }
 
-        const normalizeLocalPath = value =>
-          String(value || '').replace(/\\/g, '/')
         const existingLocalPaths = new Set(
           localVideos.value
             .map(entry => normalizeLocalPath(entry.localFilePath))
@@ -1043,7 +1332,11 @@ export const useStoreVideoLibrary = defineStore(
             duration: null,
             description: '',
             createdAt: Date.now(),
-            lastUsedAt: null
+            lastUsedAt: null,
+            rating: 0,
+            fileRating: 0,
+            fileRatingStatus: 'none',
+            metaVersion: 0
           }))
           changed = true
         }
@@ -1051,6 +1344,9 @@ export const useStoreVideoLibrary = defineStore(
         if (changed) {
           saveStore()
         }
+
+        // Native Ratings nur für neue/ungelesene lokale Dateien (metaVersion).
+        void queuePendingLocalRatings(videoFiles)
 
         await refreshLocalAvailability(directoryHandle)
 
@@ -1221,6 +1517,10 @@ export const useStoreVideoLibrary = defineStore(
       refreshLocalAvailability,
       isLocalVideoAvailable,
       autoMatchLocalFiles,
+      getFileHandleForVideo,
+      setVideoLocalFileRating,
+      writeVideoFileRating,
+      queuePendingLocalRatings,
 
       markVideoAsUsed
     }

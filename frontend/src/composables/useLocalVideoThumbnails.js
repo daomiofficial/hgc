@@ -12,11 +12,21 @@ import {reactive} from 'vue'
 
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {fileSystemService} from '@/services/files/fileSystemService'
+import {
+  libraryLoadingService,
+  LOAD_PRIORITY
+} from '@/services/library/libraryLoadingService'
+import {
+  clearHqCache,
+  getHqCached,
+  setHqCached
+} from '@/services/library/thumbnailHqCache'
 
 const THUMB_WIDTH = 320
 const THUMB_HEIGHT = 180
 const FULL_WIDTH = 1280
 const FULL_HEIGHT = 720
+const HQ_QUALITY = 0.84
 const MAX_CONCURRENT = 2
 const MAX_FULL_CACHE = 5
 const META_TIMEOUT = 8000
@@ -295,6 +305,7 @@ function pumpQueue() {
 
 export function useLocalVideoThumbnails() {
   fileAccessStore = useLocalFileAccessStore()
+  const hqJobs = new Map()
 
   function requestThumbnail(path) {
     const key = String(path || '')
@@ -317,8 +328,111 @@ export function useLocalVideoThumbnails() {
     return thumbnails.get(String(path || '')) || ''
   }
 
+  /**
+   * HQ-Listenthumbnail (1280×720) für sichtbare Zeilen bei Zoom/Ruhe.
+   * Läuft über den gemeinsamen libraryLoadingService (Prio visible) und den
+   * MB-begrenzten HQ-Cache; pro Pfad wird nur ein Job gleichzeitig gehalten.
+   */
+  function requestHqThumbnail(path) {
+    const key = String(path || '')
+
+    if (!key) {
+      return Promise.resolve('')
+    }
+
+    const cacheKey = `video:${key}`
+    const cached = getHqCached(cacheKey)
+
+    if (cached) {
+      return Promise.resolve(cached)
+    }
+
+    const existing = hqJobs.get(key)
+
+    if (existing) {
+      return existing.promise
+    }
+
+    const generation = cacheGeneration
+    const folderPath = key.split('/').slice(0, -1).join('/')
+    const handle = libraryLoadingService.enqueue({
+      owner: 'video-thumbnail-hq',
+      kind: 'video-thumb-hq',
+      key,
+      scope: `video:thumb:${folderPath}`,
+      priority: LOAD_PRIORITY.visible,
+      run: async () => {
+        const directoryHandle = await ensureDirectoryHandle()
+
+        if (!directoryHandle) {
+          throw new Error('Kein Videoordner verbunden.')
+        }
+
+        const file = await resolveVideoHandle(key, directoryHandle)
+
+        if (!file || generation !== cacheGeneration) {
+          return ''
+        }
+
+        return await createThumbnailFromFile(
+          file,
+          FULL_WIDTH,
+          FULL_HEIGHT,
+          HQ_QUALITY
+        )
+      }
+    })
+
+    const entry = {handle, promise: null}
+    entry.promise = handle.promise
+      .then(url => {
+        if (!url || generation !== cacheGeneration) {
+          return ''
+        }
+
+        return setHqCached(cacheKey, {
+          url,
+          bytes: FULL_WIDTH * FULL_HEIGHT * 4,
+          revoke: false
+        })
+      })
+      .catch(() => '')
+      .finally(() => {
+        if (hqJobs.get(key) === entry) {
+          hqJobs.delete(key)
+        }
+      })
+
+    hqJobs.set(key, entry)
+
+    return entry.promise
+  }
+
+  function cancelHqThumbnail(path) {
+    const key = String(path || '')
+    const entry = hqJobs.get(key)
+
+    if (!entry) {
+      return
+    }
+
+    entry.handle?.cancel()
+
+    if (hqJobs.get(key) === entry) {
+      hqJobs.delete(key)
+    }
+  }
+
   function resetThumbnails() {
     cacheGeneration += 1
+
+    for (const entry of hqJobs.values()) {
+      entry.handle?.cancel()
+    }
+
+    hqJobs.clear()
+    clearHqCache('video:')
+    libraryLoadingService.cancelOwner('video-thumbnail-hq')
     thumbnails.clear()
     fullThumbnails.clear()
     failedPaths.clear()
@@ -332,6 +446,8 @@ export function useLocalVideoThumbnails() {
     requestThumbnail,
     thumbnailFor,
     loadFullThumbnail,
+    requestHqThumbnail,
+    cancelHqThumbnail,
     resetThumbnails
   }
 }

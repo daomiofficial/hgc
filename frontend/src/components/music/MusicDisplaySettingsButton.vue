@@ -88,6 +88,21 @@
           :label="$t('musicDisplay.switchMode')"
           class="q-mt-sm"
         />
+
+        <q-separator class="q-my-sm" />
+
+        <q-toggle
+          v-model="autoWriteRatingToFile"
+          :label="$t('musicDisplay.writeRatingToFile')"
+          dense
+          color="primary"
+        />
+
+        <div class="text-caption text-grey-6">
+          {{ $t('musicDisplay.writeRatingToFileHint') }}
+        </div>
+
+        <RatingFileBatchButton kind="audio" />
       </div>
     </q-menu>
   </q-btn>
@@ -99,6 +114,7 @@ import {useI18n} from 'vue-i18n'
 
 import {useMusicDisplay} from '@/composables/useMusicDisplay'
 import {useStoreConfig} from '@/stores/storeConfig'
+import RatingFileBatchButton from '@/components/library/RatingFileBatchButton.vue'
 
 const {
   titleSource,
@@ -123,6 +139,14 @@ const mediaSwitchMode = computed({
   set: value => {
     configStore.settings.musicMediaSwitchMode =
       value === 'restart' ? 'restart' : 'continue'
+    configStore.saveStore?.()
+  }
+})
+
+const autoWriteRatingToFile = computed({
+  get: () => configStore.settings.autoWriteRatingToFile === true,
+  set: value => {
+    configStore.settings.autoWriteRatingToFile = value === true
     configStore.saveStore?.()
   }
 })

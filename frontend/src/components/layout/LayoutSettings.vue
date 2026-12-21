@@ -123,6 +123,35 @@
 
         <q-separator/>
 
+        <!-- SETTING: BEWERTUNG AUTOMATISCH IN DATEI SCHREIBEN (Default aus) -->
+        <q-item
+          dense
+          class="layout-settings__option"
+        >
+          <q-item-section avatar>
+            <q-icon name="mdi-star-outline" />
+          </q-item-section>
+
+          <q-item-section>
+            <q-item-label>{{ $t('settings.menu.autoWriteRating') }}</q-item-label>
+            <q-item-label caption>{{ $t('settings.menu.autoWriteRatingCaption') }}</q-item-label>
+          </q-item-section>
+
+          <q-item-section side>
+            <q-toggle
+              v-model="storeConfig.settings.autoWriteRatingToFile"
+              dense
+              size="sm"
+              class="q-mb-none"
+              icon="mdi-star"
+              :aria-label="$t('settings.menu.autoWriteRating')"
+              @update:model-value="storeConfig.saveStore()"
+            />
+          </q-item-section>
+        </q-item>
+
+        <q-separator/>
+
         <!-- ---------------------------------- -->
         <!-- SECTION: DESIGN -->
         <!-- ---------------------------------- -->

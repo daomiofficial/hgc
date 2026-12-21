@@ -239,6 +239,30 @@ export function useVideoMiniPlayer() {
     }
   }
 
+  /**
+   * Mini schließen und die Wiedergabe ganz beenden: alle Ursprungs-Player
+   * desselben Videos werden gestoppt/zurückgesetzt, damit der Mini nach
+   * Seitenwechsel nicht wieder auftaucht (im Gegensatz zu `closeMiniPlayer`
+   * für Rückkehr/Übergabe, das den Ursprung weiterlaufen lässt).
+   */
+  function dismissMiniPlayer() {
+    const video = activeVideo.value
+
+    if (video) {
+      const matching = sources.value.filter(entry =>
+        isSameVideo(entry.getVideo?.(), video)
+      )
+
+      for (const entry of matching) {
+        entry.close?.()
+      }
+    }
+
+    pendingReturn.value = null
+    handoff.value = null
+    closeMiniPlayer()
+  }
+
   function clearHandoff() {
     handoff.value = null
   }
@@ -257,6 +281,7 @@ export function useVideoMiniPlayer() {
     canReturnToOrigin,
     openMiniPlayer,
     closeMiniPlayer,
+    dismissMiniPlayer,
     readMiniPlayerState,
     registerMiniPlayerState,
     exitMiniToSource,

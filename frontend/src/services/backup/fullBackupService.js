@@ -112,7 +112,7 @@ async function collectStoreCounters(storeKeys) {
 /** Preflight: bricht ab, statt korrupte/neuere/alte Daten falsch zu sichern. */
 async function assertBackupableStores() {
   for (const key of Object.values(STORAGE_KEYS)) {
-    if (!storageService.hasStoredValue(key)) {
+    if (!(await storageService.hasStoredValue(key))) {
       continue
     }
 
@@ -137,7 +137,7 @@ async function assertBackupableStores() {
     // auf Altdaten zurück – die dürfen nicht als aktuelle Schema-Version
     // ins Backup wandern.
     if (meta.schemaVersion < CURRENT_SCHEMA_VERSION) {
-      const raw = storageService.getRawSnapshot(key)
+      const raw = await storageService.getRawSnapshot(key)
 
       try {
         const parsed = JSON.parse(raw)
@@ -486,13 +486,13 @@ async function importFullBackup(file) {
   const rawSnapshot = new Map()
 
   for (const key of Object.values(STORAGE_KEYS)) {
-    rawSnapshot.set(key, storageService.getRawSnapshot(key))
+    rawSnapshot.set(key, await storageService.getRawSnapshot(key))
   }
 
-  const rollback = () => {
+  const rollback = async () => {
     for (const [key, raw] of rawSnapshot) {
       try {
-        storageService.restoreRawSnapshot(key, raw)
+        await storageService.restoreRawSnapshot(key, raw)
       } catch {
         // Best effort; die UI hat zusätzlich die preimport-Datei.
       }
@@ -524,7 +524,7 @@ async function importFullBackup(file) {
       }
     }
   } catch (error) {
-    rollback()
+    await rollback()
     throw new Error(
       'Der Backup-Import ist fehlgeschlagen und wurde zurückgerollt: ' +
       `${error instanceof Error ? error.message : 'Unbekannter Fehler'}. ` +

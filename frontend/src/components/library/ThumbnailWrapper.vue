@@ -39,6 +39,8 @@ import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {openLibraryImagePreview} from '@/composables/useLibraryImagePreview'
 import '@/css/library-list.css'
 
+const HQ_SETTLE_MS = 650
+
 const props = defineProps({
   src: {
     type: String,
@@ -58,6 +60,20 @@ const props = defineProps({
   cancelThumb: {
     type: Function,
     default: null
+  },
+  // Optionaler HQ-Loader für sichtbare Zeilen bei Zoom/Ruhe-Debounce.
+  loadHq: {
+    type: Function,
+    default: null
+  },
+  cancelHq: {
+    type: Function,
+    default: null
+  },
+  // Breite des Low-Res-Bildes; bei angezeigter Breite × DPR größer → HQ.
+  lowResWidth: {
+    type: Number,
+    default: 256
   },
   // Direkte Full-Size-Quelle oder asynchroner Loader für den Dialog.
   fullSrc: {
@@ -82,17 +98,29 @@ const frameEl = ref(null)
 const visible = ref(false)
 const loadedSrc = ref('')
 const loadingThumb = ref(false)
+const hqSrc = ref('')
+const frameWidth = ref(0)
 
 let observer = null
+let hqObserver = null
+let resizeObserver = null
 let requestToken = 0
+let hqRequestToken = 0
+let hqTimer = null
+let hqPending = false
+let hqFailed = false
+let strictVisible = false
 let imageVisible = false
 
-const displaySrc = computed(
+const lowSrc = computed(
   () => (props.loadThumb ? loadedSrc.value : props.src)
 )
 
+const displaySrc = computed(() => hqSrc.value || lowSrc.value)
+
 const showImage = computed(
-  () => Boolean(displaySrc.value) && (props.loadThumb ? true : visible.value)
+  () => Boolean(displaySrc.value) &&
+    (props.loadThumb ? true : (visible.value || Boolean(hqSrc.value)))
 )
 
 const canPreview = computed(() => Boolean(
@@ -101,9 +129,150 @@ const canPreview = computed(() => Boolean(
   (props.fullSrc || props.loadFull || displaySrc.value)
 ))
 
-function disconnectObserver() {
+function disconnectLowObserver() {
   observer?.disconnect()
   observer = null
+}
+
+function disconnectObserver() {
+  disconnectLowObserver()
+  hqObserver?.disconnect()
+  hqObserver = null
+}
+
+function clearHqTimer() {
+  if (hqTimer !== null) {
+    clearTimeout(hqTimer)
+    hqTimer = null
+  }
+}
+
+function cancelPendingHq() {
+  clearHqTimer()
+
+  if (hqPending) {
+    hqRequestToken += 1
+    hqPending = false
+    props.cancelHq?.()
+  }
+}
+
+function lowResReady() {
+  if (!props.loadThumb) {
+    return Boolean(props.src) && visible.value
+  }
+
+  return Boolean(loadedSrc.value)
+}
+
+function needsHq() {
+  if (!props.loadHq) {
+    return false
+  }
+
+  const width = frameWidth.value || frameEl.value?.clientWidth || 0
+
+  if (!width) {
+    return false
+  }
+
+  const dpr = typeof window !== 'undefined' &&
+    Number.isFinite(window.devicePixelRatio)
+    ? window.devicePixelRatio
+    : 1
+  const lowWidth = Number(props.lowResWidth) || 256
+
+  return width * dpr > lowWidth + 0.5
+}
+
+async function startHqLoad() {
+  if (
+    !props.loadHq ||
+    hqSrc.value ||
+    hqFailed ||
+    !strictVisible ||
+    !lowResReady() ||
+    !needsHq()
+  ) {
+    return
+  }
+
+  const token = ++hqRequestToken
+  hqPending = true
+
+  try {
+    const url = await props.loadHq()
+
+    if (token !== hqRequestToken) {
+      return
+    }
+
+    const value = String(url || '')
+
+    if (value) {
+      hqSrc.value = value
+    } else {
+      hqFailed = true
+    }
+  } catch {
+    if (token === hqRequestToken) {
+      hqFailed = true
+    }
+  } finally {
+    if (token === hqRequestToken) {
+      hqPending = false
+    }
+  }
+}
+
+function scheduleHq() {
+  if (!props.loadHq || hqSrc.value || hqFailed) {
+    return
+  }
+
+  const active = strictVisible && lowResReady() && needsHq()
+
+  if (!active) {
+    clearHqTimer()
+
+    if (hqPending) {
+      hqRequestToken += 1
+      hqPending = false
+      props.cancelHq?.()
+    }
+
+    return
+  }
+
+  if (hqTimer !== null || hqPending) {
+    return
+  }
+
+  hqTimer = setTimeout(() => {
+    hqTimer = null
+    void startHqLoad()
+  }, HQ_SETTLE_MS)
+}
+
+function updateFrameWidth() {
+  const width = frameEl.value?.clientWidth || 0
+
+  if (width !== frameWidth.value) {
+    frameWidth.value = width
+  }
+
+  scheduleHq()
+}
+
+function handleHqVisibility(isVisible) {
+  strictVisible = isVisible
+
+  if (isVisible) {
+    scheduleHq()
+    return
+  }
+
+  cancelPendingHq()
 }
 
 async function startThumbLoad() {
@@ -124,7 +293,8 @@ async function startThumbLoad() {
     loadedSrc.value = url || ''
 
     if (loadedSrc.value) {
-      disconnectObserver()
+      disconnectLowObserver()
+      scheduleHq()
     }
   } catch {
     // Kein Cover verfügbar – Platzhalter bleibt.
@@ -144,8 +314,10 @@ function handleVisibility(isVisible) {
     if (props.loadThumb) {
       void startThumbLoad()
     } else if (props.src) {
-      disconnectObserver()
+      disconnectLowObserver()
     }
+
+    scheduleHq()
     return
   }
 
@@ -154,6 +326,8 @@ function handleVisibility(isVisible) {
     loadingThumb.value = false
     props.cancelThumb?.()
   }
+
+  cancelPendingHq()
 }
 
 function observeFrame() {
@@ -165,6 +339,7 @@ function observeFrame() {
 
   if (typeof IntersectionObserver === 'undefined') {
     handleVisibility(true)
+    handleHqVisibility(true)
     return
   }
 
@@ -180,12 +355,28 @@ function observeFrame() {
     threshold: 0
   })
 
+  hqObserver = new IntersectionObserver(entries => {
+    const entry = entries[entries.length - 1]
+
+    if (entry) {
+      handleHqVisibility(entry.isIntersecting)
+    }
+  }, {
+    root: null,
+    rootMargin: '0px',
+    threshold: 0
+  })
+
   observer.observe(frameEl.value)
+  hqObserver.observe(frameEl.value)
 }
 
 function resetState() {
   requestToken += 1
+  hqRequestToken += 1
   disconnectObserver()
+  cancelPendingHq()
+  hqPending = false
 
   if (props.loadThumb && !loadedSrc.value) {
     props.cancelThumb?.()
@@ -194,6 +385,10 @@ function resetState() {
   visible.value = false
   loadedSrc.value = ''
   loadingThumb.value = false
+  hqSrc.value = ''
+  hqFailed = false
+  strictVisible = false
+  frameWidth.value = 0
   imageVisible = false
 }
 
@@ -212,28 +407,56 @@ function openPreview() {
   })
 }
 
+function handleWindowResize() {
+  updateFrameWidth()
+}
+
 watch(
   () => props.itemKey,
   () => {
     resetState()
     observeFrame()
+    updateFrameWidth()
   }
 )
 
 watch(
-  [() => props.src, () => props.loadThumb],
+  [() => props.src, () => props.loadThumb, () => props.loadHq, () => props.lowResWidth],
   () => {
     if (imageVisible && props.loadThumb && !loadedSrc.value) {
       void startThumbLoad()
     }
+
+    scheduleHq()
   }
 )
 
-onMounted(observeFrame)
+onMounted(() => {
+  observeFrame()
+  updateFrameWidth()
+
+  if (typeof ResizeObserver !== 'undefined' && frameEl.value) {
+    resizeObserver = new ResizeObserver(() => updateFrameWidth())
+    resizeObserver.observe(frameEl.value)
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', handleWindowResize)
+  }
+})
 
 onBeforeUnmount(() => {
   requestToken += 1
+  hqRequestToken += 1
   disconnectObserver()
+  cancelPendingHq()
+  hqPending = false
+  resizeObserver?.disconnect()
+  resizeObserver = null
+
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('resize', handleWindowResize)
+  }
 
   if (props.loadThumb && !loadedSrc.value && loadingThumb.value) {
     props.cancelThumb?.()

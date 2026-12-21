@@ -16,6 +16,11 @@ Aufräumen nach `TODO-ARCHIVE.md` verschieben, nicht löschen.
 
 ---
 
+## Offen – Konfliktdialog Rating (21.12.2026)
+
+- **Kontext:** Batch-Button „Ratings in Dateien schreiben“ (Musik + Video) ist umgesetzt: schreibt nur fehlende lokale Datei-Ratings (`rating > 0`, `fileRating === 0`); abweichende Datei-Ratings werden im ConfirmDialog nur gelistet, nicht überschrieben.
+- [ ] **`B` 🟩 🟠 · 21.12.2026:** Konfliktdialog/-service für abweichende Datei-Ratings (Anzeige + spätere bewusste Übernahme/Überschreiben).
+
 ## Offen – APK (Android-App, 14.12.2026)
 
 - **Hülle:** **Capacitor** über den Quasar-Modus (`quasar mode add capacitor`, `quasar build -m capacitor -T android`), **nicht Cordova** (in Quasar Legacy). Zielbild + Ebenenvergleich: `AI-SYSTEM-MAP.md` §0. Ein Bundle, drei Hüllen — `frontend/src` bleibt identisch, keine Storage-Key-Umbenennung.

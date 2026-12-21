@@ -125,6 +125,15 @@ function openOfflineFiles() {
   font-size: 12px;
 }
 
+/*
+ * Aktiver Baum-Eintrag = der rechts geöffnete Bereich. Quasars Default
+ * färbt ihn grau (#9e9e9e); wir heben ihn stattdessen in der Primary-Farbe
+ * hervor (Light/Dark über die Theme-Variable).
+ */
+.media-file-tree__tree :deep(.q-tree__node--selected .q-tree__node-header-content) {
+  color: var(--q-primary);
+}
+
 .media-file-tree__tree :deep(.q-tree__node-header-content) {
   align-items: center;
   min-width: 0;

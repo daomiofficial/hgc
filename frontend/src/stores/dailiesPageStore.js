@@ -79,7 +79,7 @@ export const useDailiesPageStore = defineStore(STORE_KEY, () => {
   let warnedLocked = false
 
   async function loadStore() {
-    const exists = storageService.hasStoredValue(STORAGE_KEYS.dailiesPage)
+    const exists = await storageService.hasStoredValue(STORAGE_KEYS.dailiesPage)
 
     if (!exists) {
       modules.value = createDailiesSeedModules()

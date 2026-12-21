@@ -23,8 +23,10 @@
  * - Kopien einer Ordner-Playlist sind `manual` mit `origin: 'folder'`
  *
  * Metadaten: Beim Sync werden für neue bzw. noch nicht gelesene Tracks
- * (metaVersion < 2) Titel/Artist/Album/Genre/Jahr sowie das POPM-Rating
- * gelesen. Cover bleiben lazy in useMusicCover.
+ * (metaVersion < 3) Titel/Artist/Album/Genre/Jahr sowie das native
+ * Datei-Rating (POPM/Vorbis/MP4 + Status) gelesen. Cover bleiben lazy in
+ * useMusicCover. HGC-`rating` bleibt die Wahrheit; Datei-Tags werden nur
+ * auf ausdrückliche Aktion geschrieben.
  *
  * Bewusst NICHT im Sync (wie die Video Library): Pfade sind
  * gerätespezifisch. Im Fullbackup ist der Store über die Key-Registry
@@ -44,6 +46,14 @@ import {
 import {useLocalFileAccessStore} from '@/stores/localFiles/localFileAccessStore'
 import {assetFingerprint, audioAssetKey} from '@/utils/files/assetKeys'
 import {readTrackMetadata} from '@/services/music/musicMetadata'
+import {
+  libraryLoadingService,
+  LOAD_PRIORITY
+} from '@/services/library/libraryLoadingService'
+import {
+  MUSIC_METADATA_VERSION,
+  normalizeFileRatingStatus
+} from '@/services/rating/ratingScales'
 import {fileSystemService} from '@/services/files/fileSystemService'
 import {
   extractYouTubeId,
@@ -57,6 +67,8 @@ import {isMusicSource} from '@/utils/sources/libraryAdapters'
 
 // Schema 6: Online-Titel/Playlists sind in `hgc-sources` umgezogen.
 const MUSIC_SCHEMA = 6
+const MUSIC_METADATA_OWNER = 'music-metadata'
+const MUSIC_META_SCOPE_PREFIX = 'music:meta:'
 
 // Übliche Cover-Namen im Track-Ordner. Der erste Treffer gewinnt.
 const COVER_FILE_NAMES = [
@@ -168,10 +180,12 @@ function normalizeTrack(track) {
     album: normalizeString(track.album),
     genre: normalizeString(track.genre),
     year: Number.isFinite(track.year) ? track.year : null,
+    comment: normalizeString(track.comment),
     duration: Number.isFinite(track.duration) ? track.duration : null,
     tags: normalizeTags(track.tags),
     rating: clampRating(track.rating),
     fileRating: clampRating(track.fileRating),
+    fileRatingStatus: normalizeFileRatingStatus(track.fileRatingStatus),
     metaVersion: Number.isFinite(track.metaVersion) ? track.metaVersion : 0,
     addedAt: Number.isFinite(track.addedAt) ? track.addedAt : now,
     missing: Boolean(track.missing)
@@ -231,13 +245,25 @@ export const useStoreMusicLibrary = defineStore(
     const directoryPermissionGranted = ref(false)
     const availablePaths = ref(new Set())
     const isScanning = ref(false)
+    const isPreparingMetadata = ref(false)
     const isLoadingMetadata = ref(false)
+    const isSyncing = computed(
+      () => isScanning.value ||
+        isPreparingMetadata.value ||
+        isLoadingMetadata.value
+    )
     const scanProgress = ref({done: 0, total: 0})
+    const syncIssue = ref(null)
     const lastSyncAt = ref(null)
     const localOnly = ref(false)
     const isLoaded = ref(false)
     let metadataChain = Promise.resolve()
     let metadataRuns = 0
+    let metadataGeneration = 0
+    let metadataPreparation = null
+    let lastMetadataSaveAt = 0
+    let syncPromise = null
+    let syncHandle = null
 
     // endregion STATE
 
@@ -346,10 +372,22 @@ export const useStoreMusicLibrary = defineStore(
       return loadPromise
     }
 
-    async function saveStore() {
+    async function saveStore({silent = false} = {}) {
       await ready
 
-      await storageService.save(STORAGE_KEYS.music, buildStorePayload())
+      await storageService.save(
+        STORAGE_KEYS.music,
+        buildStorePayload(),
+        null,
+        {silent}
+      )
+    }
+
+    function setSyncIssue(code, detail = '') {
+      syncIssue.value = {
+        code,
+        detail: String(detail || '').slice(0, 180)
+      }
     }
 
     // endregion FUNCTIONS
@@ -412,10 +450,6 @@ export const useStoreMusicLibrary = defineStore(
 
         directoryPermissionGranted.value = granted
 
-        if (granted) {
-          void queuePendingMetadataOnOpen().catch(() => {})
-        }
-
         return granted
       } catch (error) {
         console.error('Musikordner-Berechtigung konnte nicht geprüft werden:', error)
@@ -438,6 +472,7 @@ export const useStoreMusicLibrary = defineStore(
 
         if (!connected) {
           directoryPermissionGranted.value = false
+          setSyncIssue('connect')
           return false
         }
 
@@ -450,6 +485,7 @@ export const useStoreMusicLibrary = defineStore(
       } catch (error) {
         console.error('Musikordner konnte nicht erneut verbunden werden:', error)
         directoryPermissionGranted.value = false
+        setSyncIssue('connect', error?.message)
 
         return false
       }
@@ -520,52 +556,127 @@ export const useStoreMusicLibrary = defineStore(
      *
      * @param {Array<{track: Object, fileHandle: FileSystemFileHandle}>} entries
      */
-    async function parsePendingMetadata(entries) {
+    async function parsePendingMetadata(entries, generation) {
       if (!entries.length) {
         return
       }
 
-      scanProgress.value = {done: 0, total: entries.length}
+      const total = entries.length
 
-      const queue = [...entries]
-      const workerCount = Math.min(2, queue.length)
+      scanProgress.value = {done: 0, total}
 
-      const workers = Array.from({length: workerCount}, async () => {
-        while (queue.length) {
-          const entry = queue.shift()
-          const metadata = await readTrackMetadata(entry.fileHandle)
+      const pendingResults = []
+      let done = 0
+      let lastFlushAt = Date.now()
+      let progressSaveTask = Promise.resolve()
 
-          if (metadata) {
-            if (metadata.title) {
-              entry.track.title = metadata.title
-            }
+      lastMetadataSaveAt = Date.now()
 
-            entry.track.artist = metadata.artist
-            entry.track.album = metadata.album
-            entry.track.genre = metadata.genre
-            entry.track.year = metadata.year
-            entry.track.fileRating = metadata.rating
-            entry.track.metaVersion = 2
+      function applyMetadata(track, metadata) {
+        if (!metadata) {
+          return
+        }
 
-            // Datei ist die Wahrheit, sobald sie einen HGC-TAGS-Frame trägt
-            // (auch leer). Ohne Frame bleiben App-Tags erhalten.
-            if (metadata.hasHgcTags) {
-              entry.track.tags = metadata.tags ?? []
-            }
+        if (!metadata.parseFailed) {
+          if (metadata.title) {
+            track.title = metadata.title
           }
 
-          scanProgress.value = {
-            done: scanProgress.value.done + 1,
-            total: scanProgress.value.total
+          track.artist = metadata.artist
+          track.album = metadata.album
+          track.genre = metadata.genre
+          track.year = metadata.year
+
+          // Nativer Kommentar-Tag wird nur beim ersten Einlesen gelesen und
+          // befüllt, solange noch kein HGC-Kommentar existiert (nie schreiben).
+          if (!track.comment && metadata.comment) {
+            track.comment = metadata.comment
           }
 
-          if (scanProgress.value.done % 25 === 0) {
-            await saveStore()
+          // Datei ist die Wahrheit, sobald sie einen HGC-TAGS-Frame trägt
+          // (auch leer). Ohne Frame bleiben App-Tags erhalten.
+          if (metadata.hasHgcTags) {
+            track.tags = metadata.tags ?? []
           }
         }
+
+        track.fileRating = metadata.rating
+        track.fileRatingStatus = normalizeFileRatingStatus(metadata.fileRatingStatus)
+        track.metaVersion = MUSIC_METADATA_VERSION
+      }
+
+      async function flushProgress({force = false} = {}) {
+        const now = Date.now()
+        const batchReady = pendingResults.length >= 24 ||
+          now - lastFlushAt >= 250 ||
+          done >= total
+
+        if (!force && !batchReady) {
+          return
+        }
+
+        if (generation !== metadataGeneration) {
+          return
+        }
+
+        lastFlushAt = now
+
+        const batch = pendingResults.splice(0)
+
+        for (const item of batch) {
+          applyMetadata(item.track, item.metadata)
+        }
+
+        scanProgress.value = {done, total}
+
+        // Zwischenstände gedrosselt und still sichern: kein voller
+        // JSON-/localStorage-Write und kein Auto-Sync-Impuls alle 25 Titel.
+        if (done < total && now - lastMetadataSaveAt >= 2500) {
+          lastMetadataSaveAt = now
+          progressSaveTask = progressSaveTask
+            .catch(() => {})
+            .then(() => saveStore({silent: true}))
+          await progressSaveTask
+        }
+      }
+
+      const tasks = entries.map(entry => {
+        if (generation !== metadataGeneration) {
+          return Promise.resolve()
+        }
+
+        const path = String(entry.track?.path || '')
+        const folderPath = entry.track?.folderPath ||
+          deriveFolderPath(path)
+
+        const handle = libraryLoadingService.enqueue({
+          owner: MUSIC_METADATA_OWNER,
+          kind: 'music-metadata',
+          key: path,
+          scope: `${MUSIC_META_SCOPE_PREFIX}${folderPath ? `${folderPath}/` : ''}`,
+          priority: LOAD_PRIORITY.idle,
+          run: () => readTrackMetadata(entry.fileHandle)
+        })
+
+        return handle.promise.then(async metadata => {
+          if (generation !== metadataGeneration) {
+            return
+          }
+
+          done += 1
+          pendingResults.push({track: entry.track, metadata})
+          await flushProgress()
+        })
       })
 
-      await Promise.all(workers)
+      await Promise.all(tasks)
+
+      if (generation !== metadataGeneration) {
+        return
+      }
+
+      await flushProgress({force: true})
+      await progressSaveTask.catch(() => {})
     }
 
     /**
@@ -573,45 +684,79 @@ export const useStoreMusicLibrary = defineStore(
      * Abschluss geschlossen), im Hintergrund nachziehen – Namen/Pfade stehen
      * bereits aus dem Store zur Verfügung.
      */
-    async function queuePendingMetadataOnOpen() {
-      if (metadataRuns > 0) {
-        return
+    function queuePendingMetadataOnOpen() {
+      if (metadataPreparation) {
+        return metadataPreparation
       }
 
-      await localFiles.init()
-
-      const directoryHandle = localFiles.musicHandle
-
-      if (!directoryHandle) {
-        return
+      if (metadataRuns > 0 || isScanning.value || syncPromise) {
+        return Promise.resolve()
       }
 
-      const granted = await localFiles.refreshPermission('music')
+      isPreparingMetadata.value = true
+      const generationAtStart = metadataGeneration
+      metadataPreparation = (async () => {
+        await localFiles.init()
 
-      if (!granted) {
-        return
-      }
+        const directoryHandle = localFiles.musicHandle
 
-      const pendingTracks = tracks.value.filter(track =>
-        !track.missing && (track.metaVersion || 0) < 2
-      )
+        if (!directoryHandle) {
+          return
+        }
 
-      if (!pendingTracks.length) {
-        return
-      }
+        const granted = await localFiles.refreshPermission('music')
 
-      const files = await getAudioFiles(directoryHandle)
-      const handleByPath = new Map(files.map(file => [file.path, file.handle]))
-      const entries = pendingTracks
-        .map(track => ({
-          track,
-          fileHandle: handleByPath.get(track.path)
-        }))
-        .filter(entry => entry.fileHandle)
+        if (!granted) {
+          return
+        }
 
-      if (entries.length) {
-        queueMetadataParse(entries)
-      }
+        const pendingTracks = tracks.value.filter(track =>
+          !track.missing && (track.metaVersion || 0) < MUSIC_METADATA_VERSION
+        )
+
+        if (!pendingTracks.length) {
+          return
+        }
+
+        let files
+
+        try {
+          files = await getAudioFiles(directoryHandle)
+        } catch (error) {
+          console.warn('Musikordner für ausstehende Metadaten nicht lesbar:', error)
+
+          if (error?.code === 'scan-timeout' && generationAtStart === metadataGeneration) {
+            setSyncIssue('timeout')
+          }
+
+          return
+        }
+
+        if (
+          isScanning.value ||
+          syncPromise ||
+          generationAtStart !== metadataGeneration
+        ) {
+          return
+        }
+
+        const handleByPath = new Map(files.map(file => [file.path, file.handle]))
+        const entries = pendingTracks
+          .map(track => ({
+            track,
+            fileHandle: handleByPath.get(track.path)
+          }))
+          .filter(entry => entry.fileHandle)
+
+        if (entries.length) {
+          queueMetadataParse(entries)
+        }
+      })().finally(() => {
+        metadataPreparation = null
+        isPreparingMetadata.value = false
+      })
+
+      return metadataPreparation
     }
 
     /**
@@ -626,9 +771,15 @@ export const useStoreMusicLibrary = defineStore(
 
       metadataRuns += 1
       isLoadingMetadata.value = true
+      const generation = metadataGeneration
 
       const run = async () => {
-        await parsePendingMetadata(entries)
+        await parsePendingMetadata(entries, generation)
+
+        if (generation !== metadataGeneration) {
+          return
+        }
+
         await saveStore()
       }
 
@@ -636,6 +787,10 @@ export const useStoreMusicLibrary = defineStore(
         .then(run, run)
         .catch(error => {
           console.warn('Musik-Metadaten konnten nicht geladen werden:', error)
+
+          if (generation === metadataGeneration) {
+            setSyncIssue('save', error?.message)
+          }
         })
         .finally(() => {
           metadataRuns = Math.max(0, metadataRuns - 1)
@@ -657,19 +812,24 @@ export const useStoreMusicLibrary = defineStore(
      * @param {FileSystemDirectoryHandle|null} providedHandle
      * @returns {Promise<boolean>} true, wenn gescannt wurde
      */
-    async function syncWithFolder(providedHandle = null) {
-      if (isScanning.value) {
-        return false
-      }
+    async function performSyncWithFolder(providedHandle) {
+      syncIssue.value = null
 
       try {
+        if (!localFiles.supported) {
+          setSyncIssue('unsupported')
+          return false
+        }
+
         await localFiles.init()
 
         const directoryHandle = providedHandle || localFiles.musicHandle
+        syncHandle = directoryHandle || syncHandle || null
 
         if (!directoryHandle) {
           directoryPermissionGranted.value = false
           availablePaths.value = new Set()
+          setSyncIssue('no-handle')
           return false
         }
 
@@ -678,13 +838,28 @@ export const useStoreMusicLibrary = defineStore(
 
         if (!granted) {
           availablePaths.value = new Set()
+          setSyncIssue('permission')
           return false
         }
 
         isScanning.value = true
         scanProgress.value = {done: 0, total: 0}
 
-        const files = await getAudioFiles(directoryHandle)
+        let files
+
+        try {
+          files = await getAudioFiles(directoryHandle)
+        } catch (error) {
+          if (error?.code === 'scan-timeout') {
+            setSyncIssue('timeout')
+          } else {
+            setSyncIssue('scan', error?.message)
+          }
+
+          console.error('Musikordner konnte nicht gelesen werden:', error)
+          return false
+        }
+
         const byPath = new Map(
           tracks.value.map(track => [track.path, track])
         )
@@ -704,7 +879,7 @@ export const useStoreMusicLibrary = defineStore(
             existing.missing = false
             nextTracks.push(existing)
 
-            if ((existing.metaVersion || 0) < 2) {
+            if ((existing.metaVersion || 0) < MUSIC_METADATA_VERSION) {
               pendingMetadata.push({
                 track: existing,
                 fileHandle: file.handle
@@ -737,23 +912,83 @@ export const useStoreMusicLibrary = defineStore(
           nextTracks.push(track)
         }
 
+        // Laufende Metadaten-Läufe alter Bibliothek abbrechen; neue Ziele
+        // werden danach auf die reaktiven Track-Objekte gemappt.
+        metadataGeneration += 1
+        libraryLoadingService.cancelOwner(MUSIC_METADATA_OWNER)
         tracks.value = nextTracks.sort(compareTracks)
+
+        const reactiveByPath = new Map(
+          tracks.value.map(track => [track.path, track])
+        )
+
+        for (const entry of pendingMetadata) {
+          entry.track = reactiveByPath.get(entry.track.path) || entry.track
+        }
+
         availablePaths.value = seenPaths
         directoryName.value = directoryHandle.name
+        directoryPermissionGranted.value = true
         lastSyncAt.value = Date.now()
 
         // Erst die Namens-/Pfadliste sichern; Metadaten laufen danach im
         // Hintergrund, damit Baum und Liste sofort nutzbar sind.
-        await saveStore()
+        try {
+          await saveStore()
+        } catch (error) {
+          console.error('Musikbibliothek konnte nicht gespeichert werden:', error)
+          setSyncIssue('save', error?.message)
+          return false
+        }
+
         queueMetadataParse(pendingMetadata)
 
         return true
       } catch (error) {
         console.error('Musikordner konnte nicht synchronisiert werden:', error)
+        setSyncIssue('unknown', error?.message)
         return false
       } finally {
         isScanning.value = false
       }
+    }
+
+    /**
+     * Gleicht die Library mit dem Ordnerinhalt ab.
+     *
+     * - neue Datei  → neuer Track
+     * - bekannte Datei → Metadaten aktualisieren, `missing` zurücksetzen
+     * - fehlende Datei → `missing: true`, Eintrag bleibt erhalten
+     *
+     * Parallele Aufrufe für denselben Ordner teilen sich den laufenden Scan,
+     * statt fälschlich `false` („nicht möglich") zu melden.
+     *
+     * @param {FileSystemDirectoryHandle|null} providedHandle
+     * @returns {Promise<boolean>} true, wenn gescannt wurde
+     */
+    function syncWithFolder(providedHandle = null) {
+      if (syncPromise) {
+        const sameJob = !providedHandle ||
+          !syncHandle ||
+          providedHandle === syncHandle
+
+        if (sameJob) {
+          return syncPromise
+        }
+
+        return syncPromise
+          .catch(() => false)
+          .then(() => syncWithFolder(providedHandle))
+      }
+
+      syncHandle = providedHandle || localFiles.musicHandle || null
+      syncPromise = performSyncWithFolder(providedHandle)
+        .finally(() => {
+          syncPromise = null
+          syncHandle = null
+        })
+
+      return syncPromise
     }
 
     // endregion SYNC
@@ -942,6 +1177,10 @@ export const useStoreMusicLibrary = defineStore(
             nextMeta.genre = normalizeString(patch.genre)
           }
 
+          if (Object.prototype.hasOwnProperty.call(patch, 'comment')) {
+            nextMeta.comment = normalizeString(patch.comment)
+          }
+
           let nextUrl = source.url
           let nextExternalId = source.externalId
           let nextProvider = source.provider
@@ -1001,6 +1240,10 @@ export const useStoreMusicLibrary = defineStore(
         track.genre = normalizeString(patch.genre)
       }
 
+      if (Object.prototype.hasOwnProperty.call(patch, 'comment')) {
+        track.comment = normalizeString(patch.comment)
+      }
+
       if (Object.prototype.hasOwnProperty.call(patch, 'youtubeUrl')) {
         const youtubeId = extractYouTubeId(patch.youtubeUrl)
         const rawYoutubeUrl = normalizeString(patch.youtubeUrl)
@@ -1051,9 +1294,9 @@ export const useStoreMusicLibrary = defineStore(
 
     /**
      * Aktualisiert das zuletzt gelesene Datei-Rating, nachdem es erfolgreich
-     * in die MP3 geschrieben wurde.
+     * in die Datei geschrieben (oder entfernt) wurde.
      */
-    function setTrackFileRating(trackId, rating) {
+    function setTrackFileRating(trackId, rating, status = null) {
       const track = tracks.value.find(item => item.id === trackId)
 
       if (!track) {
@@ -1061,6 +1304,22 @@ export const useStoreMusicLibrary = defineStore(
       }
 
       track.fileRating = clampRating(rating)
+
+      if (status !== null && status !== undefined) {
+        track.fileRatingStatus = normalizeFileRatingStatus(status)
+      }
+
+      saveStore()
+    }
+
+    function setTrackFileRatingStatus(trackId, status) {
+      const track = tracks.value.find(item => item.id === trackId)
+
+      if (!track) {
+        return
+      }
+
+      track.fileRatingStatus = normalizeFileRatingStatus(status)
       saveStore()
     }
 
@@ -1129,25 +1388,29 @@ export const useStoreMusicLibrary = defineStore(
       const metadata = await readTrackMetadata(handle)
 
       if (metadata) {
-        if (metadata.title) {
-          track.title = metadata.title
+        if (!metadata.parseFailed) {
+          if (metadata.title) {
+            track.title = metadata.title
+          }
+
+          track.artist = metadata.artist
+          track.album = metadata.album
+          track.genre = metadata.genre
+          track.year = metadata.year
+
+          /*
+           * Lokale Datei hat Vorrang, sobald sie einen HGC-TAGS-Frame trägt –
+           * auch wenn er leer ist. Fehlt der Frame, bleiben App-Tags stehen
+           * (nie in die Datei geschrieben, z. B. Android oder Haken aus).
+           */
+          if (metadata.hasHgcTags) {
+            track.tags = metadata.tags ?? []
+          }
         }
 
-        track.artist = metadata.artist
-        track.album = metadata.album
-        track.genre = metadata.genre
-        track.year = metadata.year
         track.fileRating = metadata.rating
-        track.metaVersion = 2
-
-        /*
-         * Lokale Datei hat Vorrang, sobald sie einen HGC-TAGS-Frame trägt –
-         * auch wenn er leer ist. Fehlt der Frame, bleiben App-Tags stehen
-         * (nie in die Datei geschrieben, z. B. Android oder Haken aus).
-         */
-        if (metadata.hasHgcTags) {
-          track.tags = metadata.tags ?? []
-        }
+        track.fileRatingStatus = normalizeFileRatingStatus(metadata.fileRatingStatus)
+        track.metaVersion = MUSIC_METADATA_VERSION
 
         saveStore()
       }
@@ -1466,7 +1729,10 @@ export const useStoreMusicLibrary = defineStore(
       directoryPermissionGranted,
       availablePaths,
       isScanning,
+      isPreparingMetadata,
       isLoadingMetadata,
+      isSyncing,
+      syncIssue,
       scanProgress,
       lastSyncAt,
       localOnly,
@@ -1488,6 +1754,7 @@ export const useStoreMusicLibrary = defineStore(
       reconnectFolder,
       refreshAvailability,
       syncWithFolder,
+      resumePendingMetadata: queuePendingMetadataOnOpen,
 
       getFileHandleForTrack,
       getCoverFile,
@@ -1496,6 +1763,7 @@ export const useStoreMusicLibrary = defineStore(
       setTrackTags,
       setTrackRating,
       setTrackFileRating,
+      setTrackFileRatingStatus,
       updateTrackMetadata,
       renameTrackFile,
       refreshTrackFromFile,

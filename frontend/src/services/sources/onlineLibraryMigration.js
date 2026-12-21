@@ -386,6 +386,7 @@ export function migrateLegacyOnlineData({
         year: entry.year,
         rating: entry.rating,
         fileRating: entry.fileRating,
+        comment: entry.comment,
         playlistId: playlistMeta?.playlistId || '',
         playlistTitle: playlistMeta?.playlistTitle || ''
       }
@@ -432,6 +433,7 @@ export function migrateLegacyOnlineData({
       lastUsedAt: Number.isFinite(item.lastUsedAt) ? item.lastUsedAt : null,
       libraryMeta: {
         originalTitle: item.originalTitle,
+        comment: item.comment,
         duration: normalizeDurationValue(item.duration),
         videoType: item.type,
         impact: item.impact,
