@@ -145,6 +145,9 @@
       v-if="expanded && (hasChildren || ctx.dragUnlocked)"
       class="skill-tree-manager-node__children"
       :class="{'skill-tree-manager-node__children--edit': ctx.dragUnlocked}"
+      @pointerdown.stop
+      @mousedown.stop
+      @touchstart.stop
     >
       <VueDraggable
         :model-value="node.children"
@@ -161,6 +164,7 @@
         class="skill-tree-manager__children"
         :class="{'skill-tree-manager__children--drag': ctx.dragUnlocked}"
         @update:model-value="ctx.setNodeChildren(node.id, $event)"
+        @start="ctx.onDragStart"
         @end="ctx.onDragEnd"
       >
         <SkillTreeManagerNode
@@ -307,6 +311,7 @@ onBeforeUnmount(() => {
 }
 
 .skill-tree-manager__drag-ghost {
+  height: auto !important;
   opacity: 0.4;
 
   .skill-tree-manager-node__children {
@@ -412,7 +417,7 @@ onBeforeUnmount(() => {
 
 // Im Drag-Modus gehört die untere Hälfte der Kopfzeile zur Kindliste:
 // obere Hälfte = davor einsortieren, untere Hälfte = als Kind aufnehmen.
-body:has(.skill-tree-manager__drag-ghost)
+.skill-tree-manager--dragging
   .skill-tree-manager__children--drag::before {
   content: '';
   position: absolute;

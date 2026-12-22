@@ -107,6 +107,54 @@ export function canSetTreeVisualParent(parents, childId, parentId) {
 }
 
 /**
+ * Sortiert Tree-Einträge wie die Manager-Liste: Pins zuerst, danach der
+ * gewählte Modus. Die Reihenfolge bleibt bei der Waldbildung pro
+ * Geschwistergruppe erhalten.
+ *
+ * @param {Array<{id: string, title: string}>} entries
+ * @param {{
+ *   sortMode?: string,
+ *   pins?: string[],
+ *   lastUsedOf?: (id: string) => number,
+ *   skillCountOf?: (id: string) => number
+ * }} [options]
+ * @returns {Array<{id: string, title: string}>}
+ */
+export function sortTreeVisualEntries(entries, {
+  sortMode = 'manual',
+  pins = [],
+  lastUsedOf = () => 0,
+  skillCountOf = () => 0
+} = {}) {
+  const list = Array.isArray(entries) ? entries.slice() : []
+  const metric = fn => id => {
+    const value = Number(fn(id))
+    return Number.isFinite(value) ? value : 0
+  }
+
+  if (sortMode === 'name') {
+    list.sort((a, b) => String(a.title ?? '').localeCompare(
+      String(b.title ?? ''),
+      'de',
+      {sensitivity: 'base'}
+    ))
+  } else if (sortMode === 'recent') {
+    const lastUsed = metric(lastUsedOf)
+    list.sort((a, b) => lastUsed(b.id) - lastUsed(a.id))
+  } else if (sortMode === 'size') {
+    const skillCount = metric(skillCountOf)
+    list.sort((a, b) => skillCount(b.id) - skillCount(a.id))
+  }
+
+  const pinned = new Set(Array.isArray(pins) ? pins : [])
+
+  return [
+    ...list.filter(entry => pinned.has(entry.id)),
+    ...list.filter(entry => !pinned.has(entry.id))
+  ]
+}
+
+/**
  * Baut aus einer geordneten Tree-Liste und der Eltern-Map einen verschachtelten
  * Anzeigewald. Ist der Parent nicht in `trees` (gefiltert/ausgeblendet), rückt
  * das Kind zum nächsten sichtbaren Parent bzw. zur Wurzel hoch.

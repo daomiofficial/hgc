@@ -3,7 +3,10 @@
     class="skill-tree-manager"
     :class="[
       `skill-tree-manager--${variant}`,
-      {'skill-tree-manager--drag-unlocked': dragUnlocked}
+      {
+        'skill-tree-manager--drag-unlocked': dragUnlocked,
+        'skill-tree-manager--dragging': dragging
+      }
     ]"
   >
     <!-- TOOLBAR: Titel links, Filter mittig, Aktionen rechts -->
@@ -109,6 +112,7 @@
         ghost-class="skill-tree-manager__drag-ghost"
         class="skill-tree-manager__list"
         :class="{'skill-tree-manager__list--drag': dragUnlocked}"
+        @start="handleDragStart"
         @end="handleForestDragEnd"
       >
         <SkillTreeManagerNode
@@ -592,7 +596,7 @@
 </template>
 
 <script setup>
-import {computed, provide, ref, watch} from 'vue'
+import {computed, onBeforeUnmount, provide, ref, watch} from 'vue'
 import {VueDraggable} from 'vue-draggable-plus'
 import {Notify} from 'quasar'
 
@@ -631,7 +635,8 @@ import {normalizeMasteryMax} from '@/utils/skilltree/skillProgress'
 import {
   buildTreeVisualForest,
   normalizeTreeVisualParents,
-  sanitizeTreeVisualForest
+  sanitizeTreeVisualForest,
+  sortTreeVisualEntries
 } from '@/utils/skilltree/treeHierarchy'
 import {useStoreConfig} from '@/stores/storeConfig'
 
@@ -747,29 +752,15 @@ function lastUsedStamp(id) {
 }
 
 // Pins immer oben, danach der gewählte Sortiermodus.
-const sortedTrees = computed(() => {
-  const list = orderedTrees.value.slice()
-  const mode = sortMode.value
-
-  if (mode === 'name') {
-    list.sort((a, b) => a.title.localeCompare(
-      b.title,
-      'de',
-      {sensitivity: 'base'}
-    ))
-  } else if (mode === 'recent') {
-    list.sort((a, b) => lastUsedStamp(b.id) - lastUsedStamp(a.id))
-  } else if (mode === 'size') {
-    list.sort((a, b) => treeSkillCount(b.id) - treeSkillCount(a.id))
+const sortedTrees = computed(() => sortTreeVisualEntries(
+  orderedTrees.value,
+  {
+    sortMode: sortMode.value,
+    pins: pins.value,
+    lastUsedOf: lastUsedStamp,
+    skillCountOf: treeSkillCount
   }
-
-  const pinned = new Set(pins.value)
-
-  return [
-    ...list.filter(tree => pinned.has(tree.id)),
-    ...list.filter(tree => !pinned.has(tree.id))
-  ]
-})
+))
 
 // Anzeige/Filter: „Klassen“ zeigt nur markierte Trees. Beim Drag wird
 // die sichtbare Reihenfolge als manuelle Ordnung übernommen.
@@ -830,6 +821,27 @@ const visualParentMap = computed(() => normalizeTreeVisualParents(
 // sichtbaren Liste (ausgeblendet/gefiltert) werden übersprungen, die Kinder
 // rücken zum nächsten sichtbaren Elternteil bzw. zur Wurzel hoch.
 const displayRoots = ref([])
+const dragging = ref(false)
+
+function handleDragStart() {
+  dragging.value = true
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pointerup', stopDragging)
+    window.addEventListener('pointercancel', stopDragging)
+  }
+}
+
+function stopDragging() {
+  dragging.value = false
+
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('pointerup', stopDragging)
+    window.removeEventListener('pointercancel', stopDragging)
+  }
+}
+
+onBeforeUnmount(stopDragging)
 
 function rebuildDisplayRoots() {
   displayRoots.value = buildTreeVisualForest(
@@ -938,13 +950,13 @@ function nearestDisplayedAncestor(parentId, parents, displayedIds) {
  * ausgeblendete Trees) und Zwischenketten unsichtbarer Eltern bleiben erhalten.
  */
 function handleForestDragEnd() {
+  stopDragging()
+
   const forest = sanitizeTreeVisualForest(displayRoots.value)
   const {order: orderedIds, parents: forestParents} = collectForestState(forest)
 
-  // Sofort bereinigten Wald zeigen (schützt vor Zyklen/Selbsteinbettung).
-  displayRoots.value = forest
-
   if (orderedIds.length === 0) {
+    displayRoots.value = forest
     return
   }
 
@@ -1589,6 +1601,7 @@ provide('skillTreeManagerContext', {
   isExpanded,
   toggleExpanded,
   setNodeChildren,
+  onDragStart: handleDragStart,
   onDragEnd: handleForestDragEnd
 })
 

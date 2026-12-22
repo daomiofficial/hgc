@@ -5211,8 +5211,48 @@
           Für geteilte Trees: Beschreibung neutral und faktisch halten,
           persönliche Einordnungen in die Notiz schreiben.
         </div>
+
+        <div class="skill-export-titletree">
+          <q-btn
+            flat
+            dense
+            no-caps
+            icon="mdi-file-tree-outline"
+            label="Titelbaum anzeigen"
+            class="toolbar-btn"
+            @click="openTitleTreeDialog"
+          >
+            <q-tooltip>
+              Nur Titel und Unterkategorien als JSON-Text anzeigen
+            </q-tooltip>
+          </q-btn>
+        </div>
       </div>
     </ConfirmDialog>
+
+    <!-- TITELBAUM-ANSICHT (nur lesen) -->
+    <DialogShell
+      v-model="showTitleTreeDialog"
+      title="Titelbaum"
+      :width="460"
+    >
+      <div class="skill-title-tree-dialog">
+        <BtnTabs
+          v-model="titleTreeViewMode"
+          :options="titleTreeViewModeOptions"
+          design="d"
+        />
+
+        <q-input
+          :model-value="titleTreeJson"
+          type="textarea"
+          outlined
+          readonly
+          class="skill-title-tree-dialog__json"
+          input-style="font-family: monospace; font-size: 12px; line-height: 1.45; min-height: 280px; height: 280px; resize: none;"
+        />
+      </div>
+    </DialogShell>
 
     <!-- SKILL LÖSCHEN -->
     <ConfirmDialog
@@ -5433,7 +5473,12 @@ import {
   titleListOf
 } from '@/utils/skilltree/titleVariants'
 import {resolveSkillPointStat} from '@/utils/skilltree/skillPoints'
-import {removeTreeFromVisualParents} from '@/utils/skilltree/treeHierarchy'
+import {
+  buildTreeVisualForest,
+  normalizeTreeVisualParents,
+  removeTreeFromVisualParents,
+  sortTreeVisualEntries
+} from '@/utils/skilltree/treeHierarchy'
 import {
   CHARACTER_POINT_NONE,
   CHARACTER_POINT_STATS,
@@ -6433,6 +6478,62 @@ const exportOptions = ref({
   state: true,
   focusTiers: false
 })
+const showTitleTreeDialog = ref(false)
+const titleTreeViewMode = ref('visible')
+const titleTreeViewModeOptions = [
+  {label: 'Eingeblendet', value: 'visible'},
+  {label: 'Alle', value: 'all'}
+]
+
+function titleTreeSkillCount(id) {
+  const savedNodes = skillTreeStore.savedTrees?.trees?.[id]?.nodes
+
+  if (Array.isArray(savedNodes)) {
+    return savedNodes.length
+  }
+
+  return allSkillTrees.value[id]?.skills?.length ?? 0
+}
+
+function titleTreeLastUsed(id) {
+  return Number(skillTreeSettingsStore.skillTreeLastUsed?.[id]) || 0
+}
+
+function toTitleTreeJsonNodes(nodes) {
+  return (Array.isArray(nodes) ? nodes : []).map(node => ({
+    title: node.title,
+    children: toTitleTreeJsonNodes(node.children)
+  }))
+}
+
+const titleTreeJson = computed(() => {
+  const all = allSkillTrees.value
+  const includeHidden = titleTreeViewMode.value === 'all'
+  const entries = Object.entries(all)
+    .filter(([id]) => includeHidden || !hiddenSkillTreeIds.value.includes(id))
+    .map(([id, tree]) => ({id, title: tree.title}))
+  const ordered = sortTreeVisualEntries(entries, {
+    sortMode: skillTreeSettingsStore.skillTreeSort ?? 'manual',
+    pins: skillTreeSettingsStore.skillTreePins ?? [],
+    lastUsedOf: titleTreeLastUsed,
+    skillCountOf: titleTreeSkillCount
+  })
+  const forest = buildTreeVisualForest(
+    ordered,
+    normalizeTreeVisualParents(
+      skillTreeSettingsStore.skillTreeVisualParents,
+      new Set(Object.keys(all))
+    )
+  )
+
+  return JSON.stringify(toTitleTreeJsonNodes(forest), null, 2)
+})
+
+function openTitleTreeDialog() {
+  titleTreeViewMode.value = 'visible'
+  showTitleTreeDialog.value = true
+}
+
 const showDeleteSkillConfirm = ref(false)
 const nodeToDelete = ref(null)
 
@@ -21875,6 +21976,29 @@ body.body--dark .skill-detail-panel__state-chip {
   line-height: 1.3;
 
   opacity: 0.55;
+}
+
+.skill-export-titletree {
+  margin-top: 12px;
+  padding-top: 8px;
+
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.skill-title-tree-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  padding: 8px 16px 16px;
+}
+
+.skill-title-tree-dialog__json {
+  :deep(.q-field__native) {
+    overflow-y: auto;
+
+    white-space: pre;
+  }
 }
 
 .skill-detail-panel__title {
